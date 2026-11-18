@@ -223,7 +223,8 @@ def main():
         out.append('private:')
         cur = None
         if mem:
-            out.append('\tchar\tm_pad_lead[%d - sizeof( %s )];' % (min(mem), b))
+            # DEFINE_CUSTOM_AI declares an empty m_ScheduleLoader member before this
+            out.append('\tchar\tm_pad_lead[%d - sizeof( %s )%s];' % (min(mem), b, ' - 1' if hasai else ''))
             cur = min(mem)
         for off in sorted(mem):
             typ, nm, cnt, sz = mem[off]
@@ -241,7 +242,7 @@ def main():
             if cur is not None and cur < sizes[c]:
                 out.append('\tchar\tm_pad_%x[%d];' % (cur, sizes[c] - cur))
             elif cur is None:
-                out.append('\tchar\tm_pad[%d - sizeof( %s )];' % (sizes[c], b))
+                out.append('\tchar\tm_pad[%d - sizeof( %s )%s];' % (sizes[c], b, ' - 1' if hasai else ''))
             out.append('\t// sizeof %d (%#x)' % (sizes[c], sizes[c]))
         out.append('};')
         out.append('')

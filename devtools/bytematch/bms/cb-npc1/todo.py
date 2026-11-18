@@ -37,7 +37,7 @@ def main():
                 continue
             body.append(l)
         print(f'//## {sz} {st} {rest}')
-        print('\n'.join(body))
+        print('\n'.join(body[:28] + (['  ... (%d more lines)' % (len(body) - 28)] if len(body) > 28 else [])))
 
 
 if __name__ == '__main__':

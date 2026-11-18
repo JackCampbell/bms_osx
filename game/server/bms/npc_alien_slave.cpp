@@ -2,6 +2,7 @@
 
 #include "cbase.h"
 #include "ai_baseactor.h"
+#include "ai_default.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -81,10 +82,21 @@ public:
 	virtual bool InnateWeaponLOSCondition( Vector const& a0, Vector const& a1, bool a2 );
 	virtual bool CreateBehaviors();
 
+	enum
+	{
+		SCHED_VORTIGAUNT_RANGE_ATTACK = LAST_SHARED_SCHEDULE,
+		SCHED_VORTIGAUNT_TAKE_COVER,
+		SCHED_VORTIGAUNT_DISPEL_ATTACK,
+		SCHED_VORTIGAUNT_CHASE_ENEMY,
+		SCHED_VORT_TELEPORT,
+	};
+
+	bool IsPossessed() const;
+
 	DEFINE_CUSTOM_AI;
 
 private:
-	char	m_pad_lead[4200 - sizeof( CAI_BaseActor )];
+	char	m_pad_lead[4200 - sizeof( CAI_BaseActor ) - 1];
 	int	m_BodyTargetBone;	// 0x1068
 	char	m_pad_106c[648];
 	Vector	m_vShotDirection;	// 0x12f4
@@ -119,7 +131,7 @@ void CNPC_AlienSlave::OnRestore()
 
 Class_T CNPC_AlienSlave::Classify()
 {
-	return BaseClass::Classify();
+	return CLASS_ALIEN_MILITARY;
 }
 
 void CNPC_AlienSlave::TraceAttack( CTakeDamageInfo const& a0, Vector const& a1, trace_t * a2, CDmgAccumulator* a3 )
@@ -134,11 +146,21 @@ void CNPC_AlienSlave::Event_Killed( CTakeDamageInfo const& a0 )
 
 void CNPC_AlienSlave::Touch( CBaseEntity* a0 )
 {
-	BaseClass::Touch( a0 );
+	CBaseEntity::Touch( a0 );
+
+	if ( !m_bIsPossessed && a0->IsPlayer() )
+	{
+		SetCondition( COND_GIVE_WAY );
+	}
 }
 
 void CNPC_AlienSlave::StopLoopingSounds()
 {
+	StopSound( "NPC_Vortigaunt.StartHealLoop" );
+	StopSound( "NPC_Vortigaunt.StartShootLoop" );
+	StopSound( "NPC_Vortigaunt.SuitCharge" );
+	StopSound( "NPC_Vortigaunt.ZapPowerup" );
+
 	BaseClass::StopLoopingSounds();
 }
 
@@ -154,7 +176,10 @@ float CNPC_AlienSlave::SequenceDuration( CStudioHdr* a0, int a1 )
 
 int CNPC_AlienSlave::SelectWeightedSequence( Activity a0 )
 {
-	return BaseClass::SelectWeightedSequence( a0 );
+	if ( a0 == ACT_RUN )
+		return m_nRunZapSequence;
+
+	return CBaseAnimating::SelectWeightedSequence( a0 );
 }
 
 void CNPC_AlienSlave::HandleAnimEvent( animevent_t* a0 )
@@ -179,11 +204,13 @@ Disposition_t CNPC_AlienSlave::IRelationType( CBaseEntity* a0 )
 
 Vector CNPC_AlienSlave::GetAttackSpread( CBaseCombatWeapon* a0, CBaseEntity* a1 )
 {
-	return BaseClass::GetAttackSpread( a0, a1 );
+	return VECTOR_CONE_1DEGREES;
 }
 
 void CNPC_AlienSlave::OnScheduleChange()
 {
+	StopLoopingSounds();
+
 	BaseClass::OnScheduleChange();
 }
 
@@ -209,32 +236,44 @@ void CNPC_AlienSlave::StartTask( Task_t const* a0 )
 
 void CNPC_AlienSlave::RunTask( Task_t const* a0 )
 {
+	if ( a0->iTask == TASK_GET_PATH_TO_ENEMY_LOS )
+	{
+		Task_t task = { TASK_GET_PATH_TO_ENEMY_LKP_LOS, a0->flTaskData };
+		RunTask( &task );
+	}
+
 	BaseClass::RunTask( a0 );
 }
 
 bool CNPC_AlienSlave::IsInterruptable()
 {
+	if ( IsCurSchedule( SCHED_VORTIGAUNT_RANGE_ATTACK ) )
+		return false;
+
 	return BaseClass::IsInterruptable();
 }
 
 bool CNPC_AlienSlave::CanFlinch()
 {
+	if ( IsCurSchedule( SCHED_VORTIGAUNT_RANGE_ATTACK ) || IsCurSchedule( SCHED_MELEE_ATTACK1 ) )
+		return false;
+
 	return BaseClass::CanFlinch();
 }
 
 void CNPC_AlienSlave::DeathSound( CTakeDamageInfo const& a0 )
 {
-	BaseClass::DeathSound( a0 );
+	EmitSound( "NPC_Vortigaunt.Death" );
 }
 
 void CNPC_AlienSlave::AlertSound()
 {
-	BaseClass::AlertSound();
+	EmitSound( "NPC_Vortigaunt.Alert" );
 }
 
 void CNPC_AlienSlave::IdleSound()
 {
-	BaseClass::IdleSound();
+	EmitSound( "NPC_Vortigaunt.Idle" );
 }
 
 void CNPC_AlienSlave::PainSound( CTakeDamageInfo const& a0 )
@@ -249,12 +288,15 @@ bool CNPC_AlienSlave::ShouldPlayIdleSound()
 
 float CNPC_AlienSlave::MaxYawSpeed()
 {
-	return BaseClass::MaxYawSpeed();
+	if ( GetActivity() == ACT_RANGE_ATTACK1 )
+		return 0.0f;
+
+	return 45.0f;
 }
 
 Vector CNPC_AlienSlave::FacingPosition()
 {
-	return BaseClass::FacingPosition();
+	return WorldSpaceCenter();
 }
 
 int CNPC_AlienSlave::RangeAttack1Conditions( float a0, float a1 )
@@ -264,7 +306,13 @@ int CNPC_AlienSlave::RangeAttack1Conditions( float a0, float a1 )
 
 int CNPC_AlienSlave::MeleeAttack1Conditions( float a0, float a1 )
 {
-	return BaseClass::MeleeAttack1Conditions( a0, a1 );
+	if ( a1 > sk_alien_slave_claw_range.GetFloat() )
+		return COND_NONE;
+
+	if ( a0 < 0.7f )
+		return COND_NONE;
+
+	return COND_CAN_MELEE_ATTACK1;
 }
 
 int CNPC_AlienSlave::MeleeAttack2Conditions( float a0, float a1 )
@@ -314,3 +362,8 @@ LINK_ENTITY_TO_CLASS( npc_alien_slave_dummy, CNPC_AlienSlave );	// sizeof 4920
 AI_BEGIN_CUSTOM_NPC( npc_cnpc_alienslave, CNPC_AlienSlave )
 AI_END_CUSTOM_NPC()
 
+
+bool CNPC_AlienSlave::IsPossessed() const
+{
+	return m_bIsPossessed;
+}

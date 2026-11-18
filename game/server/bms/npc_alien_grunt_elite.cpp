@@ -59,7 +59,7 @@ public:
 	DEFINE_CUSTOM_AI;
 
 private:
-	char	m_pad[4644 - sizeof( CAI_BaseActor )];
+	char	m_pad[4644 - sizeof( CAI_BaseActor ) - 1];
 	// sizeof 4644 (0x1224)
 };
 

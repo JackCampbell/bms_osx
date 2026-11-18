@@ -84,7 +84,7 @@ public:
 	DEFINE_CUSTOM_AI;
 
 private:
-	char	m_pad_lead[4476 - sizeof( CAI_BaseActor )];
+	char	m_pad_lead[4476 - sizeof( CAI_BaseActor ) - 1];
 	bool	m_bFireRight;	// 0x117c
 	char	m_pad_117d[3];
 	EHANDLE	m_pSecondWeapon;	// 0x1180

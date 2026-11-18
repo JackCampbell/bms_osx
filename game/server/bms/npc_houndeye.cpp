@@ -69,7 +69,7 @@ public:
 	DEFINE_CUSTOM_AI;
 
 private:
-	char	m_pad_lead[3780 - sizeof( CAI_BehaviorHost<CAI_BaseNPC> )];
+	char	m_pad_lead[3780 - sizeof( CAI_BehaviorHost<CAI_BaseNPC> ) - 1];
 	EHANDLE	m_hBlocker;	// 0xec4
 	int	m_eHoundeyeType;	// 0xec8
 	float	m_flNextIdleSound;	// 0xecc

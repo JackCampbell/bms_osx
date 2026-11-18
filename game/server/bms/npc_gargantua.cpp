@@ -65,7 +65,7 @@ public:
 	DEFINE_CUSTOM_AI;
 
 private:
-	char	m_pad_lead[4204 - sizeof( CAI_BaseActor )];
+	char	m_pad_lead[4204 - sizeof( CAI_BaseActor ) - 1];
 	EHANDLE	m_hTriggerPush;	// 0x106c
 	char	m_pad_1070[212];
 	CBoneFollowerManager	m_BoneFollowerManager;	// 0x1144

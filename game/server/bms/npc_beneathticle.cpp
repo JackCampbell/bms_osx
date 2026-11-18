@@ -33,7 +33,7 @@ public:
 	DEFINE_CUSTOM_AI;
 
 private:
-	char	m_pad_lead[3656 - sizeof( CAI_BaseNPC )];
+	char	m_pad_lead[3656 - sizeof( CAI_BaseNPC ) - 1];
 	CNetworkVar( bool, m_bIsGlowing );	// 0xe48
 	char	m_pad_e49[3];
 	CNetworkVar( float, m_flTongueLength );	// 0xe4c

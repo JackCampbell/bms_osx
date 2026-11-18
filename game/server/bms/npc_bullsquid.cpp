@@ -66,7 +66,7 @@ public:
 	DEFINE_CUSTOM_AI;
 
 private:
-	char	m_pad_lead[3772 - sizeof( CAI_BehaviorHost<CAI_BlendedNPC> )];
+	char	m_pad_lead[3772 - sizeof( CAI_BehaviorHost<CAI_BlendedNPC> ) - 1];
 	int	m_eBullsquidType;	// 0xebc
 	float	m_flNextForceBash;	// 0xec0
 	EHANDLE	m_hBlocker;	// 0xec4
