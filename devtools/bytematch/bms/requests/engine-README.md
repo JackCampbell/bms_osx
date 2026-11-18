@@ -5,12 +5,12 @@ Header changes outside `engine/` that the engine_srv numbers depend on. Owner la
 **Round 3 (bms-engine-r3).** bms-headers-r2 and bms-tier-r2 are merged into the branch, so every
 older patch below is in. The open requests are applied in the working tree by
 `devtools/bytematch/bms/engine/overlay.sh` and the numbers in `lane-engine-r3.md` are measured with
-them:
+them (`engine-viewsetup-csgo.patch` was retired: bms-headers-r2 5131ed37 has the same
+CS:GO `CViewSetup` layout):
 
 | Patch | Owner | Change | Evidence |
 |---|---|---|---|
 | `engine-iprediction-server-ticks.patch` | bms-headers-r2 | CS:GO `IPrediction::PreEntityPacketReceived( int commands_acknowledged, int current_world_update_packet, int server_ticks_elapsed )` | retail engine.so passes `GetServerTickCount() - last_server_tick` as a third argument; retail client.so `CPrediction::PreEntityPacketReceived` reads `[ebp+0x14]`. bms-client implements it |
-| `engine-viewsetup-csgo.patch` | bms-headers-r2 | CS:GO `CViewSetup` block between `m_OrthoBottom` and `fov` (`m_bCustomViewMatrix`, `matrix3x4_t m_matCustomViewMatrix`, `m_bCustomProjMatrix`, `VMatrix m_matCustomProjMatrix`, `m_pCSMVolumeCuller`; 0x7c bytes), then `bool m_bCSMView:1` and a `bool` (name unknown) after `m_ViewToProjection`; sizeof 0x148 | retail `_GLOBAL__sub_I_r_areaportal.cpp` constructs a static `CViewSetup`: stores at +0x1c, +0x24, +0x38, +0x6c, +0xb0, +0xe4/+0xe8/+0xec, +0x100..0x102, `and byte [+0x144], 0xfe`, byte +0x145; `CRender` view-stack offsets shift by 0x7c/0x80. Every client.dll user of `CViewSetup` changes |
 | `engine-igametypes.patch` | bms-headers-r2 | `IGameTypes::IsInitialized() const`, `KeyValues *GetAllCampaigns()` after `Initialize` | retail `IGameTypes` vtable: 2 dtors + 3 pure slots; `CGameTypes` implements the three |
 | `engine-sourceappinfo-bms.patch` | bms-headers-r2 | `k_App_BMS` (11) and `{ "Black Mesa", "bms", 362890, k_App_BMS }` in `s_SteamAppInfo` | retail engine_srv `s_SteamAppInfo[11]`; `CBlackMesaWorkshopBase::Initialize` calls `GetAppSteamAppId( 11 )` |
 | `engine-utlstringmap-initsize.patch` | bms-tier-r3 | CS:GO `CUtlStringMap( bool caseInsensitive = true, int initsize = 32 )` (`m_Vector( initsize )`) | retail `CGameTypes` ctor stores grow size 32 in both string maps' vectors |
