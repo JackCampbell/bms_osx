@@ -22,6 +22,11 @@ if [ ! -f "$SHIM/SDL2/_real_SDL_config.h" ]; then
 fi
 for p in $PROJS; do
   [ -f "$SRC/$p/${p}_linux32.mak" ] || cp /Volumes/Expansion/mac-ports/blackmesa-work/linux/leak/src/$p/${p}_linux32.mak "$SRC/$p/"
+  # The pilot makefiles predate files this lane added to the .vpc (tier1: exprevaluator, interfaces).
+  for f in $(command grep -v -E '\[\$(WINDOWS|X360|OSX|PS3)[^]]*\]' "$SRC/$p/$p.vpc" |
+             sed -n 's/^[[:space:]]*\$File[[:space:]]*"\([^"]*\.c\(pp\)\{0,1\}\)".*/\1/p' | tr '\\' '/'); do
+    command grep -q "$(basename "$f") " "$SRC/$p/${p}_linux32.mak" || echo "warning: $p: $f is in $p.vpc but not in ${p}_linux32.mak" >&2
+  done
   # build_proj.sh sets GCC_ExtraCompilerFlags on the make command line, which overrides the
   # project's own value (vstdlib.vpc: -U_FORTIFY_SOURCE), so carry it over explicitly.
   own=$(sed -n 's/^GCC_ExtraCompilerFlags=//p' "$SRC/$p/${p}_linux32.mak" | head -1)
