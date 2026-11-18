@@ -79,7 +79,7 @@ struct P4Client_t
 //-----------------------------------------------------------------------------
 // Purpose: Interface to accessing P4 commands
 //-----------------------------------------------------------------------------
-#define P4_INTERFACE_VERSION		"VP4002"
+#define P4_INTERFACE_VERSION		"VP4001"
 
 abstract_class IP4  : public IAppSystem
 {
