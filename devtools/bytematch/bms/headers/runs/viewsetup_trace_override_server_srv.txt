@@ -1,0 +1,8 @@
+exact 17592 / 20507 -> 17597 / 20507: +6 -1 (net +5)
++ NextBot.o _ZN22NextBotCombatCharacter5TouchEP11CBaseEntity
++ NextBotPathFollow.o _ZN12PathFollower8ClimbingEP8INextBotPKN4Path7SegmentERK6VectorS8_f
++ ai_moveprobe.o _ZNK13CAI_MoveProbe9CheckStepERKNS_15CheckStepArgs_tEPNS_17CheckStepResult_tE
++ movehelper_server.o _ZN17CMoveHelperServer12AddToTouchedERK10CGameTraceRK6Vector
++ physics_main_shared.o _ZN11CBaseEntity28PhysicsCheckForEntityUntouchEv
++ util_shared.o _Z23UTIL_ClipTraceToPlayersRK6VectorS1_jP12ITraceFilterP10CGameTrace
+- physics_main_shared.o _ZN11CBaseEntity27PhysicsNotifyOtherOfUntouchEPS_S0_
