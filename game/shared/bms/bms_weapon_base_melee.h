@@ -34,6 +34,9 @@ public:
 	virtual float	GetMeleeForce( WeaponAttackMode_t mode ) const;
 
 	virtual void	Swing( WeaponAttackMode_t mode );
+
+protected:
+	bool			m_bMeleeHit;
 };
 
 #endif // BMS_WEAPON_BASE_MELEE_H
