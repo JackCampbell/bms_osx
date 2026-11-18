@@ -61,6 +61,7 @@ engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
 | ccl-world-b-headers, ccl-world-b-ivrenderview (bms-ccl-world-b 352a7ad2) | applied (34) | engine side: headers-ivrenderview-engine.patch |
 | engine-iprediction-server-ticks, engine-igametypes, engine-sourceappinfo-bms (bms-engine-r3 74d26394) | applied (34) | |
 | engine-viewsetup-csgo | already in (30) | same layout (0x148) |
+| server-r2-ivdebugoverlay-screentextline (bms-server-r2 b796ca71) | applied (35) | engine forwarder in headers-ivdebugoverlay-engine.patch |
 | CS:GO CTraceListData for EngineTrace004 (bms-engine-r3) | ready, not landed | see entry 34; needs engine code in the same merge |
 | server lane: `CSoundParameters` 172 bytes | no change needed | already 176 since (14); see below |
 
@@ -424,6 +425,18 @@ engine user (enginetrace.cpp `SetupLeafAndEntityListRay/Box`,
 `TraceRayAgainstLeafAndEntityList`) uses the old members, so the header can't
 change alone. bms-engine-r3: send the enginetrace.cpp side (CS:GO bodies)
 as a request and the header lands in the same step.
+
+### 35. `IVDebugOverlay` slot 7: line-offset `AddScreenTextOverlay`
+
+From bms-server-r2: retail's `IVDebugOverlay` has an extra slot 7,
+`AddScreenTextOverlay( flXPos, flYPos, iLine, flDuration, r, g, b, a, text )`,
+after the SDK one (not in CS:GO), so every later slot is one further on.
+For bms-engine-r3: `CIVDebugOverlay` must implement it
+(`requests/headers-ivdebugoverlay-engine.patch` forwards to the existing
+`CDebugOverlay::AddScreenTextOverlay` with a line offset). For
+bms-client-r2: every `debugoverlay->` call past slot 6 shifts by 4 bytes on
+rebuild; nothing to change in client code unless it implements the
+interface.
 
 ## Not done
 
