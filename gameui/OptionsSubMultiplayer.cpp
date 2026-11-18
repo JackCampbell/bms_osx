@@ -1070,7 +1070,7 @@ void CrosshairImagePanelAdvanced::UpdateVisibility()
 //-----------------------------------------------------------------------------
 // Purpose: Basic help dialog
 //-----------------------------------------------------------------------------
-COptionsSubMultiplayer::COptionsSubMultiplayer(vgui::Panel *parent) : vgui::PropertyPage(parent, "OptionsSubMultiplayer") 
+COptionsSubMultiplayer::COptionsSubMultiplayer(vgui::Panel *parent, const char *name) : vgui::PropertyPage(parent, name) 
 {
 	Button *cancel = new Button( this, "Cancel", "#GameUI_Cancel" );
 	cancel->SetCommand( "Close" );

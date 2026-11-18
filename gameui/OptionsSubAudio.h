@@ -26,7 +26,7 @@ class COptionsSubAudio : public vgui::PropertyPage
 	DECLARE_CLASS_SIMPLE( COptionsSubAudio, vgui::PropertyPage );
 
 public:
-	COptionsSubAudio(vgui::Panel *parent);
+	COptionsSubAudio(vgui::Panel *parent, const char *name);
 	~COptionsSubAudio();
 
 	virtual void OnResetData();

@@ -21,7 +21,7 @@ class COptionsSubDifficulty : public vgui::PropertyPage
 	DECLARE_CLASS_SIMPLE( COptionsSubDifficulty, vgui::PropertyPage );
 
 public:
-	COptionsSubDifficulty(vgui::Panel *parent);
+	COptionsSubDifficulty(vgui::Panel *parent, const char *name);
 
 	virtual void OnResetData();
 	virtual void OnApplyChanges();

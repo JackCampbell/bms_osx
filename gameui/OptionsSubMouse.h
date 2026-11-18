@@ -32,7 +32,7 @@ class COptionsSubMouse : public vgui::PropertyPage
 	DECLARE_CLASS_SIMPLE( COptionsSubMouse, vgui::PropertyPage );
 
 public:
-	COptionsSubMouse(vgui::Panel *parent);
+	COptionsSubMouse(vgui::Panel *parent, const char *name);
 	~COptionsSubMouse();
 
 	virtual void OnResetData();
