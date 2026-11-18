@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 REQ=devtools/bytematch/bms/requests
 PATCHES=(
-  # none: every bms-small-r2 request landed (bms-headers-r2 9f02e13e+, bms-tier-r3 7261e496, bms-xengine d3b3a46c)
+  small-vpklib-crypto              # coordinator/bms-build: common/crypto.cpp in vpklib (unowned path)
 )
 for p in "${PATCHES[@]+"${PATCHES[@]}"}"; do
   if [ "${1:-}" = -R ]; then
