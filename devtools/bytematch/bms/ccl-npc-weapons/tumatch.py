@@ -30,7 +30,7 @@ def masked_eq(rb, code, mask):
     return len(rb) == len(code) and all(m == 0 or a == b for a, b, m in zip(rb, code, mask))
 
 
-RENAMED = {244: 'game/client/fx_tracer.cpp'}
+RENAMED = {244: "game/client/fx_tracer.cpp", 245: "game/client/bms/bms_gib_manager_client.cpp"}
 
 
 def lane_tus():

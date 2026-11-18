@@ -50,3 +50,15 @@
   `client_bms.vpc` did not otherwise contain; I pointed my VPC line at `fx_tracer.cpp` and rewrote it to
   the Black Mesa version (24-unit muzzle offset, `GetTracerEntity`, CS:GO `IsLocalPlayer`). It now
   includes `bms/c_bms_player.h`. Retail `C_BaseCombatWeapon` slot 438 is `IsCarriedByLocalPlayer()`.
+
+## bms-cb-weapons-r2 / bms-cb-world (`game/shared/bms/bms_gib_manager_shared.h`)
+
+- I measure the client gib manager (link 245, now `bms/bms_gib_manager_client.cpp`, by analogy with
+  the server's `bms_gib_manager_server.cpp`) with the `bms_gib_manager_shared.h` hunk of cb-world's
+  `cb-world-weapons.patch`. Client `ShouldSuppressGib` (0x3e4520) compares
+  `m_GibLists[i].Count() >= m_nMaxGibCount[i]` unsigned (`setae`); I cast, but the member is probably
+  `unsigned int`.
+- Client `RemoveGib` (0x3e4790) calls CS:GO's `CClientEntityList::AddToDeleteList` (retail 0x46bc70,
+  misnamed `CAntlionGibManager::RemoveGib`); client `ShouldRemoveGib` (0x3e46b0) uses CS:GO's
+  `FrustumCache()` (retail 0x6ea5d0) and a 0xc0-byte `Frustum_t` for `R_CullBox`. Neither exists in
+  our client/mathlib headers (bms-client-r2 / bms-tier-r3); both are stubs.
