@@ -77,6 +77,20 @@ enum ImageFormat
 	IMAGE_FORMAT_ATI2N,			// One-surface ATI2N / DXN format
 	IMAGE_FORMAT_ATI1N,			// Two-surface ATI1N format
 
+	// Depth, shadow depth and float/10-bit render target formats (deferred renderer, CSM)
+	IMAGE_FORMAT_D16,
+	IMAGE_FORMAT_D32,
+	IMAGE_FORMAT_D24S8,
+	IMAGE_FORMAT_D24X8,
+	IMAGE_FORMAT_D16_SHADOW,
+	IMAGE_FORMAT_D24X8_SHADOW,
+	IMAGE_FORMAT_D24S8_SHADOW,
+	IMAGE_FORMAT_D32_SHADOW,
+	IMAGE_FORMAT_R16F,
+	IMAGE_FORMAT_G16R16F,
+	IMAGE_FORMAT_A2B10G10R10,
+	IMAGE_FORMAT_A2R10G10B10,
+
 #if defined( _X360 )
 	// Depth-stencil texture formats
 	IMAGE_FORMAT_X360_DST16,

@@ -144,6 +144,9 @@ struct MaterialSystem_Config_t
 
 	int m_nVRModeAdapter;
 
+	int m_nUnknown1;
+	bool m_bUnknown2;
+
 	MaterialSystem_Config_t()
 	{
 		memset( this, 0, sizeof( *this ) );
@@ -222,6 +225,8 @@ struct MaterialSystem_Config_t
 		m_DepthBias_ShadowMap = 262144;
 		m_WindowedSizeLimitWidth = 1280;
 		m_WindowedSizeLimitHeight = 1024;
+		m_nUnknown1 = 4;
+		m_bUnknown2 = true;
 	}
 };
 

@@ -34,6 +34,7 @@ static SoundChannels g_pChannelNames[] =
 	{ CHAN_STREAM, "CHAN_STREAM" },
 	{ CHAN_STATIC, "CHAN_STATIC" },
 	{ CHAN_VOICE2, "CHAN_VOICE2" },
+	{ CHAN_MUSIC, "CHAN_MUSIC" },
 };
 
 struct VolumeLevel
@@ -339,7 +340,9 @@ CSoundParametersInternal::CSoundParametersInternal()
 	play_to_owner_only = false;
 	had_missing_wave_files = false;
 	uses_gender_token = false;
-
+	m_flBPM = 0.0f;
+	m_flSignature = 0.0f;
+	m_flFadeTime = 0.0f;
 }
 
 CSoundParametersInternal::CSoundParametersInternal( const CSoundParametersInternal& src )
@@ -362,6 +365,9 @@ CSoundParametersInternal::~CSoundParametersInternal()
 	m_pSoundNames = NULL;
 	m_nSoundNames = 0;
 	m_nConvertedNames = 0;
+	m_flBPM = 0.0f;
+	m_flSignature = 0.0f;
+	m_flFadeTime = 0.0f;
 }
 
 void CSoundParametersInternal::CopyFrom( const CSoundParametersInternal& src )
@@ -416,6 +422,10 @@ void CSoundParametersInternal::CopyFrom( const CSoundParametersInternal& src )
 
 	had_missing_wave_files = src.had_missing_wave_files;
 	uses_gender_token = src.uses_gender_token;
+
+	m_flBPM = src.m_flBPM;
+	m_flFadeTime = src.m_flFadeTime;
+	m_flSignature = src.m_flSignature;
 }
 
 #define CompareInterval( i1, i2 ) ( memcmp( &(i1), &(i2), sizeof(i1) ) == 0 )
@@ -436,6 +446,12 @@ bool CSoundParametersInternal::operator == ( const CSoundParametersInternal& oth
 	if ( delay_msec != other.delay_msec )
 		return false;
 	if ( play_to_owner_only != other.play_to_owner_only )
+		return false;
+	if ( m_flBPM != other.m_flBPM )
+		return false;
+	if ( m_flSignature != other.m_flSignature )
+		return false;
+	if ( m_flFadeTime != other.m_flFadeTime )
 		return false;
 
 	if ( m_nSoundNames != other.m_nSoundNames )

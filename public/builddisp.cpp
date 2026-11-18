@@ -206,6 +206,13 @@ void CCoreDispSurface::Init( void )
 		}
 
 		m_Alphas[i] = 1.0f;
+		m_MultiBlends[i].Init( 0.0f, 0.0f, 0.0f, 0.0f );
+		m_AlphaBlends[i].Init( 0.0f, 0.0f, 0.0f, 0.0f );
+
+		for( int j = 0; j < MAX_MULTIBLEND_CHANNELS; j++ )
+		{
+			m_vBlendColors[i][j].Init( 1.0f, 1.0f, 1.0f );
+		}
 	}
 
 	m_PointStartIndex = -1;
