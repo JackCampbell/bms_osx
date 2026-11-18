@@ -489,7 +489,7 @@ void CMatRenderContextBase::LoadMatrix( const VMatrix& matrix )
 
 void CMatRenderContextBase::LoadMatrix( const matrix3x4_t& matrix )
 {
-	m_pCurMatrixItem->matrix = matrix;
+	m_pCurMatrixItem->matrix.Init( matrix );
 	m_pCurMatrixItem->flags = MSF_DIRTY; // clearing identity implicitly
 	CurrentMatrixChanged();
 }
@@ -639,11 +639,8 @@ void CMatRenderContextBase::RecomputeViewState()
 		viewMatrix[1][3] * viewMatrix[1][2] + 
 		viewMatrix[2][3] * viewMatrix[2][2] );
 
-	// FIXME Implement computation of m_vecViewForward, etc
-	m_vecViewForward.Init();
-	m_vecViewRight.Init();
-
-	// FIXME: Is this correct?
+	m_vecViewForward.Init( -viewMatrix[2][0], -viewMatrix[2][1], -viewMatrix[2][2] );
+	m_vecViewRight.Init( viewMatrix[0][0], viewMatrix[0][1], viewMatrix[0][2] );
 	m_vecViewUp.Init( viewMatrix[1][0], viewMatrix[1][1], viewMatrix[1][2] );
 }
 
