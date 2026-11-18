@@ -185,3 +185,32 @@ public:
 	}
 };
 #define shaderDynamicTest_core_ps20b psh_forgot_to_set_dynamic_PIXELFOGTYPE + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_core_ps20b[1] = 
+{
+	{ "PIXELFOGTYPE", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_core_ps20b[5] = 
+{
+	{ "CONVERT_TO_SRGB", 0, 1 },
+	{ "CUBEMAP", 0, 1 },
+	{ "FLOWMAP", 0, 1 },
+	{ "CORECOLORTEXTURE", 0, 1 },
+	{ "REFRACT", 0, 1 },
+};
+static const ShaderComboSemantics_t core_ps20b_combos =
+{
+	"core_ps20b", s_DynamicComboArray_core_ps20b, 1, s_StaticComboArray_core_ps20b, 5 
+};
+
+class ConstructMe_core_ps20b
+{
+public:
+	ConstructMe_core_ps20b()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &core_ps20b_combos );
+	}
+};
+
+static ConstructMe_core_ps20b s_ConstructMe_core_ps20b;

@@ -108,3 +108,25 @@ public:
 	}
 };
 #define shaderDynamicTest_color_projection_ps20 psh_forgot_to_set_dynamic_NEED_BLINDMK + psh_forgot_to_set_dynamic_NEED_ANOMYLIZE + psh_forgot_to_set_dynamic_NEED_MONOCHROME + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_color_projection_ps20[3] = 
+{
+	{ "NEED_BLINDMK", 0, 1 },
+	{ "NEED_ANOMYLIZE", 0, 1 },
+	{ "NEED_MONOCHROME", 0, 1 },
+};
+static const ShaderComboSemantics_t color_projection_ps20_combos =
+{
+	"color_projection_ps20", s_DynamicComboArray_color_projection_ps20, 3, NULL, 0 
+};
+
+class ConstructMe_color_projection_ps20
+{
+public:
+	ConstructMe_color_projection_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &color_projection_ps20_combos );
+	}
+};
+
+static ConstructMe_color_projection_ps20 s_ConstructMe_color_projection_ps20;

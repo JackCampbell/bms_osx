@@ -83,3 +83,24 @@ public:
 	}
 };
 #define shaderDynamicTest_volume_clouds_vs20 vsh_forgot_to_set_dynamic_COMPRESSED_VERTS + vsh_forgot_to_set_dynamic_SKINNING + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_volume_clouds_vs20[2] = 
+{
+	{ "COMPRESSED_VERTS", 0, 1 },
+	{ "SKINNING", 0, 1 },
+};
+static const ShaderComboSemantics_t volume_clouds_vs20_combos =
+{
+	"volume_clouds_vs20", s_DynamicComboArray_volume_clouds_vs20, 2, NULL, 0 
+};
+
+class ConstructMe_volume_clouds_vs20
+{
+public:
+	ConstructMe_volume_clouds_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &volume_clouds_vs20_combos );
+	}
+};
+
+static ConstructMe_volume_clouds_vs20 s_ConstructMe_volume_clouds_vs20;

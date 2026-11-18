@@ -58,3 +58,23 @@ public:
 	}
 };
 #define shaderDynamicTest_cable_vs20 vsh_forgot_to_set_dynamic_DOWATERFOG + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_cable_vs20[1] = 
+{
+	{ "DOWATERFOG", 0, 1 },
+};
+static const ShaderComboSemantics_t cable_vs20_combos =
+{
+	"cable_vs20", s_DynamicComboArray_cable_vs20, 1, NULL, 0 
+};
+
+class ConstructMe_cable_vs20
+{
+public:
+	ConstructMe_cable_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &cable_vs20_combos );
+	}
+};
+
+static ConstructMe_cable_vs20 s_ConstructMe_cable_vs20;

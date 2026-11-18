@@ -32,6 +32,7 @@
 #endif
 
 ConVar r_flashlight_version2( "r_flashlight_version2", "0", FCVAR_CHEAT | FCVAR_DEVELOPMENTONLY );
+static ConVar mat_fullbright( "mat_fullbright", "0", FCVAR_CHEAT );
 
 void InitParamsEyes_DX8_DX9( CBaseVSShader *pShader, IMaterialVar** params, const char *pMaterialName, 
 							Eyes_DX8_DX9_Vars_t &info )
@@ -198,10 +199,6 @@ static void DrawFlashlight( bool bDX9, CBaseVSShader *pShader, IMaterialVar** pa
 		// Specify that we have XYZ texcoords that need to be divided by W before the pixel shader.
 		// NOTE Tried to divide XY by Z, but doesn't work.
 		// The dx9.0c runtime says that we shouldn't have a non-zero dimension when using vertex and pixel shaders.
-		if ( !bDX9 )
-		{
-			pShaderAPI->SetTextureTransformDimension( SHADER_TEXTURE_STAGE0, 0, true );
-		}
 		
 		VMatrix worldToTexture;
 		ITexture *pFlashlightDepthTexture;

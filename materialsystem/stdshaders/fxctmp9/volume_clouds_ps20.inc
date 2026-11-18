@@ -31,3 +31,18 @@ public:
 	}
 };
 #define shaderDynamicTest_volume_clouds_ps20 0
+static const ShaderComboSemantics_t volume_clouds_ps20_combos =
+{
+	"volume_clouds_ps20", NULL, 0, NULL, 0 
+};
+
+class ConstructMe_volume_clouds_ps20
+{
+public:
+	ConstructMe_volume_clouds_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &volume_clouds_ps20_combos );
+	}
+};
+
+static ConstructMe_volume_clouds_ps20 s_ConstructMe_volume_clouds_ps20;

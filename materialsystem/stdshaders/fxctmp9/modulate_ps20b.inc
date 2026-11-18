@@ -110,3 +110,29 @@ public:
 	}
 };
 #define shaderDynamicTest_modulate_ps20b psh_forgot_to_set_dynamic_PIXELFOGTYPE + psh_forgot_to_set_dynamic_WRITE_DEPTH_TO_DESTALPHA + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_modulate_ps20b[2] = 
+{
+	{ "PIXELFOGTYPE", 0, 1 },
+	{ "WRITE_DEPTH_TO_DESTALPHA", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_modulate_ps20b[1] = 
+{
+	{ "CONVERT_TO_SRGB", 0, 1 },
+};
+static const ShaderComboSemantics_t modulate_ps20b_combos =
+{
+	"modulate_ps20b", s_DynamicComboArray_modulate_ps20b, 2, s_StaticComboArray_modulate_ps20b, 1 
+};
+
+class ConstructMe_modulate_ps20b
+{
+public:
+	ConstructMe_modulate_ps20b()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &modulate_ps20b_combos );
+	}
+};
+
+static ConstructMe_modulate_ps20b s_ConstructMe_modulate_ps20b;
