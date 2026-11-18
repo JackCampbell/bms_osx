@@ -262,7 +262,9 @@ public:
 	virtual RenderGroup_t	GetRenderGroup() { return RENDER_GROUP_COUNT; }
 	virtual int				DrawModel( int flags );
 
+	void		SetupCookieTexture( void );
 	void		UpdateLight( void );
+	void		UpdateGodRays( void );
 
 	int			m_nUnknown68c;
 	bool		m_bLEditorSelected;

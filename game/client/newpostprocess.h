@@ -25,6 +25,7 @@ public:
 	void AddGodRaysDir( newGodRaysDir_t *pRays );
 	void RemoveGodRaysDir( newGodRaysDir_t *pRays );
 	void RemoveGodRaysPoint( newGodRaysPoint_t *pRays );
+	void AddGodRaysSpot( newGodRaysSpot_t *pRays );
 	void RemoveGodRaysSpot( newGodRaysSpot_t *pRays );
 
 	void SetXogGlobal( C_NewXogGlobal *pXog );

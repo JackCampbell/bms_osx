@@ -95,15 +95,18 @@ struct newLightSpot_t
 	bool		m_bHasCookie;
 	CTextureReference m_CookieTexture;
 	VMatrix		m_matCookie;
-	int			m_nUnknown158;
-	int			m_nUnknown15c;
-	int			m_nUnknown160;
-	float		m_flUnknown164;
-	float		m_flUnknown168;
-	float		m_flUnknown16c[4];
-	bool		m_bUnknown17c;
-	float		m_flUnknown180;
-	float		m_flUnknown184;
+	int			m_nCookieFrames;
+	int			m_nCookieFramesX;
+	int			m_nCookieFramesY;
+	float		m_flCookieFrameU;
+	float		m_flCookieFrameV;
+	float		m_flUnknown16c;
+	float		m_flUnknown170;
+	float		m_flCookieFps;
+	float		m_flUnknown178;
+	bool		m_bCookieScrollMode;
+	float		m_flCookieScrollSpeedU;
+	float		m_flCookieScrollSpeedV;
 	Vector		m_vecUnknown188;
 	Vector		m_vecUnknown194;
 	int			m_nQualityLevel;	// compared with CNewRenderer's procedural light quality
@@ -231,18 +234,18 @@ inline void newLightSpot_t::Reset()
 	m_bHasCookie = false;
 	m_CookieTexture.Shutdown( false );
 	MatrixSetIdentity( m_matCookie );
-	m_nUnknown158 = 1;
-	m_nUnknown15c = 0;
-	m_nUnknown160 = 0;
-	m_flUnknown164 = 1.0f;
-	m_flUnknown168 = 1.0f;
-	m_flUnknown16c[0] = 0.0f;
-	m_flUnknown16c[1] = 0.0f;
-	m_flUnknown16c[2] = 0.0f;
-	m_flUnknown16c[3] = 0.0f;
-	m_bUnknown17c = false;
-	m_flUnknown180 = 0.0f;
-	m_flUnknown184 = 1.0f;
+	m_nCookieFrames = 1;
+	m_nCookieFramesX = 0;
+	m_nCookieFramesY = 0;
+	m_flCookieFrameU = 1.0f;
+	m_flCookieFrameV = 1.0f;
+	m_flUnknown16c = 0.0f;
+	m_flUnknown170 = 0.0f;
+	m_flCookieFps = 0.0f;
+	m_flUnknown178 = 0.0f;
+	m_bCookieScrollMode = false;
+	m_flCookieScrollSpeedU = 0.0f;
+	m_flCookieScrollSpeedV = 1.0f;
 	m_bEditorSelected = false;
 	m_nQualityLevel = 1;
 	m_bUnknown1ac = false;
@@ -301,6 +304,7 @@ public:
 
 	// Map light entities (C_NewLightPoint, C_NewLightSpot)
 	void RemovePointLight( newLightPoint_t *pLight );
+	void AddSpotLight( newLightSpot_t *pLight );
 	void RemoveSpotLight( newLightSpot_t *pLight );
 
 	// Code-created (dynamic) lights. Create returns NULL when procedural lights are off, the
