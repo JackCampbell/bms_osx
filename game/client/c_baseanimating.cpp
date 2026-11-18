@@ -283,7 +283,7 @@ BEGIN_DATADESC( C_ClientRagdoll )
 
 END_DATADESC()
 
-C_ClientRagdoll::C_ClientRagdoll( bool bRestoring )
+C_ClientRagdoll::C_ClientRagdoll( bool bRestoring, bool fullInit )
 {
 	m_iCurrentFriction = 0;
 	m_iFrictionAnimState = RAGDOLL_FRICTION_NONE;
@@ -6557,4 +6557,10 @@ C_ClientRagdoll *C_BaseAnimating::UnknownVirtual264( void )
 
 void C_BaseAnimating::UnknownVirtual271( int nOldSequence, int nNewSequence )
 {
+}
+
+bool C_ClientRagdoll::SetClientRagdollParams( const SClientRagdollParams &params )
+{
+	m_gibParams = params;
+	return true;
 }

@@ -347,7 +347,7 @@ public:
 	// pvs info. NOTE: Do not override these!!
 	virtual void					SetDormant( bool bDormant );
 	virtual bool					IsDormant( void );
-	virtual void					UnknownVirtual80( void ) {}
+	virtual void					UnknownVirtual80( bool bArg ) {}
 
 	// Tells the entity that it's about to be destroyed due to the client receiving
 	// an uncompressed update that's caused it to destroy all entities & recreate them.
