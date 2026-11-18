@@ -150,7 +150,7 @@ public:
 	void									BindLocalCubemap( ITexture *pTexture, const Vector &vecOrigin )
 	{
 		BaseClass::BindLocalCubemap( pTexture, vecOrigin );
-		m_queue.QueueCall( m_pHardwareContext, &IMatRenderContext::BindLocalCubemap, pTexture, RefToVal( vecOrigin ) );
+		m_queue.QueueCall( m_pHardwareContext, &IMatRenderContext::BindLocalCubemap, pTexture, vecOrigin );
 	}
 	DEFINE_QUEUED_CALL_AFTER_BASE_1(		BindLightmapPage, int, IMatRenderContext, m_pHardwareContext );
 	DEFINE_QUEUED_CALL_2(					DepthRange, float, float, IMatRenderContext, m_pHardwareContext );
@@ -266,7 +266,7 @@ public:
 	bool									IsCascadedShadowMapping() const { return true; }
 	void									SetCascadedShadowMapping( bool bEnable ) { m_bCascadedShadowMapping = bEnable; m_queue.QueueCall( m_pHardwareContext, &IMatRenderContext::SetCascadedShadowMapping, bEnable ); }
 	bool									IsCSMDeferred() const { return true; }
-	void									SetCSMDeferred( bool bEnable ) { m_bCSMDeferred = bEnable; m_queue.QueueCall( m_pHardwareContext, &IMatRenderContext::SetCSMDeferred, bEnable ); }
+	void									SetCSMDeferred( bool bEnable ) { m_bCascadedShadowMapping = bEnable; m_queue.QueueCall( m_pHardwareContext, &IMatRenderContext::SetCSMDeferred, bEnable ); }
 	void									SetCascadedShadowMappingState( const CascadedShadowMappingState_t &state, ITexture *pDepthTextureAtlas ) { m_queue.QueueCall( m_pHardwareContext, &IMatRenderContext::SetCascadedShadowMappingState, RefToVal( state ), pDepthTextureAtlas ); }
 	void									SetCSMQualityMode( CSMQualityMode_t mode ) { m_CSMQualityMode = mode; m_queue.QueueCall( m_pHardwareContext, &IMatRenderContext::SetCSMQualityMode, mode ); }
 	CSMQualityMode_t						GetCSMQualityMode() const { return CSMQUALITY_VERY_LOW; }
@@ -277,7 +277,7 @@ public:
 	DEFINE_QUEUED_CALL_1(					SetGBufferQualityLevel, int, IMatRenderContext, m_pHardwareContext );
 	DEFINE_QUEUED_CALL_1(					SetGBLightBufferQualityLevel, int, IMatRenderContext, m_pHardwareContext );
 	DEFINE_QUEUED_CALL_1(					SetGBNormalCompressMode, int, IMatRenderContext, m_pHardwareContext );
-	void									SetGBufferState( const GPU_GBufferState_t &state ) { m_queue.QueueCall( m_pHardwareContext, &IMatRenderContext::SetGBufferState, RefToVal( state ) ); }
+	void									SetGBufferState( const GPU_GBufferState_t &state ) { m_queue.QueueCall( m_pHardwareContext, &IMatRenderContext::SetGBufferState, state ); }
 	DEFINE_QUEUED_CALL_1(					SetGBufferTexDepth, ITexture *, IMatRenderContext, m_pHardwareContext );
 	DEFINE_QUEUED_CALL_1(					SetGBufferTexNormal, ITexture *, IMatRenderContext, m_pHardwareContext );
 	DEFINE_QUEUED_CALL_1(					SetGBufferTexData, ITexture *, IMatRenderContext, m_pHardwareContext );
@@ -294,14 +294,14 @@ public:
 	DEFINE_QUEUED_CALL_1(					SetCSM_StaticMapRT, ITexture *, IMatRenderContext, m_pHardwareContext );
 	DEFINE_QUEUED_CALL_1(					SetCSM_AtlasMap, ITexture *, IMatRenderContext, m_pHardwareContext );
 	DEFINE_QUEUED_CALL_1(					SetCSM_AtlasMapRT, ITexture *, IMatRenderContext, m_pHardwareContext );
-	void									SetGodRayState( const GPU_GodRayState_t &state ) { m_queue.QueueCall( m_pHardwareContext, &IMatRenderContext::SetGodRayState, RefToVal( state ) ); }
+	void									SetGodRayState( const GPU_GodRayState_t &state ) { m_queue.QueueCall( m_pHardwareContext, &IMatRenderContext::SetGodRayState, state ); }
 	DEFINE_QUEUED_CALL_1(					SetGodRayBackBuffer, ITexture *, IMatRenderContext, m_pHardwareContext );
 	DEFINE_QUEUED_CALL_1(					SetGodRayBlur, ITexture *, IMatRenderContext, m_pHardwareContext );
 	DEFINE_QUEUED_CALL_1(					SetGodRayMask, ITexture *, IMatRenderContext, m_pHardwareContext );
-	void									SetXogState( const GPU_XogState_t &state ) { m_queue.QueueCall( m_pHardwareContext, &IMatRenderContext::SetXogState, RefToVal( state ) ); }
+	void									SetXogState( const GPU_XogState_t &state ) { m_queue.QueueCall( m_pHardwareContext, &IMatRenderContext::SetXogState, state ); }
 	DEFINE_QUEUED_CALL_1(					SetXogGradientTex, ITexture *, IMatRenderContext, m_pHardwareContext );
-	void									SetNihiShieldState( const GPU_NIHI_SHIELD_DATA_t &state ) { m_queue.QueueCall( m_pHardwareContext, &IMatRenderContext::SetNihiShieldState, RefToVal( state ) ); }
-	void									SetNextGenBloomState( const GPU_NEXTGEN_BLOOM_t &state ) { m_queue.QueueCall( m_pHardwareContext, &IMatRenderContext::SetNextGenBloomState, RefToVal( state ) ); }
+	void									SetNihiShieldState( const GPU_NIHI_SHIELD_DATA_t &state ) { m_queue.QueueCall( m_pHardwareContext, &IMatRenderContext::SetNihiShieldState, state ); }
+	void									SetNextGenBloomState( const GPU_NEXTGEN_BLOOM_t &state ) { m_queue.QueueCall( m_pHardwareContext, &IMatRenderContext::SetNextGenBloomState, state ); }
 
 	DEFINE_QUEUED_CALL_AFTER_BASE_1(		SetHeightClipMode, MaterialHeightClipMode_t, IMatRenderContext, m_pHardwareContext );
 	DEFINE_QUEUED_CALL_AFTER_BASE_1(		SetHeightClipZ, float, IMatRenderContext, m_pHardwareContext );

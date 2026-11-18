@@ -23,6 +23,12 @@ devtools/bytematch/bms/matsys/srcvt.py: all vtables emitted by the 24 materialsy
   (retail switch goes to case 48; case order matters for register allocation).
 - shaderlib/ShaderDLL.h: IShaderDLL::AddShaderComboInformation (CS:GO shader combo registry).
 - bitmap/imageformat.h: 12 formats after ATI1N (D16..A2R10G10B10), see matsys-bitmap.patch.
+- imaterial.h: VERTEX_FORMAT_PAD_POS_NORM 0x800, VERTEX_LAST_BIT 11 (bone weights at bit 12 in
+  CMatQueuedMesh::OnGetDynamicMesh; name from CS:GO).
+- Crowbar state structs: retail copies GPU_GodRayState_t, GPU_GBufferState_t, GPU_NIHI_SHIELD_DATA_t
+  and CascadedShadowMappingState_t member by member (movss floats, mov ints, byte bools, element loops
+  for VMatrix/Vector4D arrays), so they hold scalar members plus Vector4D (whose copy constructor makes
+  the copy non-trivial); int arrays of at most 16 still copy unrolled. Member names are ours.
 - imesh.h: INDEX_BUFFER_SIZE 65536 (retail GetMaxIndicesToRender / GetMaxToRender immediates).
 - materialsystem_config.h: MaterialSystem_Config_t is 0x88 bytes; an int (default 4) at 0x80 and a
   bool (default true) at 0x84, set last in the constructor (retail g_config static init). Names are ours.
@@ -72,10 +78,23 @@ index 1aa0c246..e2d3935d 100644
  	virtual float GetLookupWeight( int i ) = 0;
  
 diff --git a/public/materialsystem/imaterial.h b/public/materialsystem/imaterial.h
-index 7af7aa15..abe6d0e5 100644
+index 7af7aa15..4d40d59a 100644
 --- a/public/materialsystem/imaterial.h
 +++ b/public/materialsystem/imaterial.h
-@@ -504,6 +504,9 @@ public:
+@@ -53,8 +53,11 @@ class Vector;
+ // Indicates that compressed vertex elements are to be used (see also VertexCompressionType_t)
+ #define	VERTEX_FORMAT_COMPRESSED		0x400
+ 
++// Position or normal (if present) should be 4D not 3D
++#define VERTEX_FORMAT_PAD_POS_NORM		0x800
++
+ // Update this if you add or remove bits...
+-#define	VERTEX_LAST_BIT					10
++#define	VERTEX_LAST_BIT					11
+ 
+ #define	VERTEX_BONE_WEIGHT_BIT			(VERTEX_LAST_BIT + 1)
+ #define	USER_DATA_SIZE_BIT				(VERTEX_LAST_BIT + 4)
+@@ -504,6 +507,9 @@ public:
  	// Are we translucent?
  	virtual bool			IsTranslucent() = 0;
  
@@ -86,7 +105,7 @@ index 7af7aa15..abe6d0e5 100644
  	virtual bool			IsAlphaTested() = 0;
  
 diff --git a/public/materialsystem/imaterialsystem.h b/public/materialsystem/imaterialsystem.h
-index 2f91eb08..e1adc623 100644
+index 2f91eb08..64d6954d 100644
 --- a/public/materialsystem/imaterialsystem.h
 +++ b/public/materialsystem/imaterialsystem.h
 @@ -294,6 +294,7 @@ private:
@@ -143,7 +162,7 @@ index 2f91eb08..e1adc623 100644
  	// creates a texture compositor that will attempt to composite a new textuer from the steps of the specified KeyValues.
  	virtual ITextureCompositor*	NewTextureCompositor( int w, int h, const char* pCompositeName, int nTeamNum, uint64 randomSeed, KeyValues* stageDesc, uint32 texCompositeCreateFlags = 0 ) = 0;
  
-@@ -1093,6 +1107,81 @@ public:
+@@ -1093,6 +1107,132 @@ public:
  
  	// Performs final verification of all compositor templates (after they've all been initially loaded).
  	virtual bool				VerifyTextureCompositorTemplates( ) = 0;
@@ -162,7 +181,26 @@ index 2f91eb08..e1adc623 100644
 +//-----------------------------------------------------------------------------
 +struct CascadedShadowMappingState_t
 +{
-+	uint8 m_Data[0x338];
++	int m_nNumCascades;
++	bool m_bIsRenderingViewModels;
++	bool m_bData0;
++	int m_nData0;
++	float m_flData0;
++	float m_flData1;
++	bool m_bData1;
++	float m_flData2;
++	float m_flData3;
++	float m_flData4;
++	float m_flData5;
++	int m_nData1[3];
++	float m_flData6;
++	matrix3x4_t m_matData0;
++	VMatrix m_matWorldToShadowTexMatrices[4];
++	Vector4D m_vecCascadeAtlasUVOffsets[4];
++	Vector4D m_vecCamPosition;
++	Vector4D m_vecData0[4];
++	VMatrix m_matData1;
++	VMatrix m_matData2[4];
 +};
 +
 +enum GPU_GBUFFER_MODES_TYPE_T
@@ -172,26 +210,40 @@ index 2f91eb08..e1adc623 100644
 +
 +struct GPU_GBCsmData_t;
 +
-+struct GPU_GBufferLight_t
-+{
-+	int m_nData[3];
-+	float m_flValue;
-+};
-+
 +struct GPU_GBufferState_t
 +{
-+	int m_nData0[32];
-+	GPU_GBufferLight_t m_Lights[6];
-+	float m_flData0[8];
-+	int m_nMatrix0[16];
-+	int m_nData1[30][4];
++	int m_nData0[16];
++	int m_nData1[16];
++	int m_nLight0[3];
++	float m_flLight0;
++	int m_nLight1[3];
++	float m_flLight1;
++	int m_nLight2[3];
++	float m_flLight2;
++	int m_nLight3[3];
++	float m_flLight3;
++	int m_nLight4[3];
++	float m_flLight4;
++	int m_nLight5[3];
++	float m_flLight5;
++	Vector4D m_vecData0;
++	Vector4D m_vecData1;
++	VMatrix m_matData0;
++	VMatrix m_matData1[6];
++	Vector4D m_vecData2[6];
 +	int m_nData2[6];
-+	Vector m_vecData0[2];
-+	int m_nData3[3];
++	float m_flData0;
 +	float m_flData1;
-+	int m_nData4[32];
++	float m_flData2;
++	float m_flData3;
++	float m_flData4;
++	float m_flData5;
++	int m_nData3[3];
++	float m_flData6;
++	int m_nData4[16];
++	int m_nData5[16];
 +	bool m_bData0;
-+	int m_nData5;
++	int m_nData6;
 +};
 +
 +struct GPU_GodRayState_t
@@ -199,10 +251,26 @@ index 2f91eb08..e1adc623 100644
 +	float m_flData0;
 +	int m_nData0[7];
 +	bool m_bData0;
-+	int m_nData1[32];
-+	Vector m_vecData0[3];
-+	GPU_GBufferLight_t m_Data2[3];
-+	Vector m_vecData1[4];
++	int m_nData1[16];
++	int m_nData2[16];
++	float m_flData1;
++	float m_flData2;
++	float m_flData3;
++	float m_flData4;
++	float m_flData5;
++	float m_flData6;
++	float m_flData7;
++	float m_flData8;
++	float m_flData9;
++	int m_nData3[3];
++	float m_flData10;
++	int m_nData4[3];
++	float m_flData11;
++	int m_nData5[3];
++	float m_flData12;
++	Vector4D m_vecData0;
++	Vector4D m_vecData1;
++	Vector4D m_vecData2;
 +};
 +
 +struct GPU_XogState_t
@@ -213,10 +281,12 @@ index 2f91eb08..e1adc623 100644
 +struct GPU_NIHI_SHIELD_DATA_t
 +{
 +	bool m_bEnabled;
-+	float m_flData0[8];
++	Vector4D m_vecData0;
++	Vector4D m_vecData1;
 +	int m_nData0[3];
 +	float m_flData1;
-+	uint8 m_Data[0x280];
++	Vector4D m_vecData2[20];
++	Vector4D m_vecData3[20];
 +};
 +
 +struct GPU_NEXTGEN_BLOOM_t
@@ -225,7 +295,7 @@ index 2f91eb08..e1adc623 100644
  };
  
  
-@@ -1107,7 +1196,7 @@ public:
+@@ -1107,7 +1247,7 @@ public:
  
  	virtual void				Flush( bool flushHardware = false ) = 0;
  
@@ -234,7 +304,7 @@ index 2f91eb08..e1adc623 100644
  
  	// pass in an ITexture (that is build with "rendertarget" "1") or
  	// pass in NULL for the regular backbuffer.
-@@ -1294,6 +1383,50 @@ public:
+@@ -1294,6 +1434,50 @@ public:
  
  	virtual void SetFlashlightState( const FlashlightState_t &state, const VMatrix &worldToTexture ) = 0;
  
@@ -285,7 +355,7 @@ index 2f91eb08..e1adc623 100644
  	// Gets the current height clip mode
  	virtual MaterialHeightClipMode_t GetHeightClipMode( ) = 0;
  
-@@ -1427,6 +1560,7 @@ public:
+@@ -1427,6 +1611,7 @@ public:
  
  	// Returns the currently bound local cubemap
  	virtual ITexture *GetLocalCubemap( ) = 0;
@@ -293,7 +363,7 @@ index 2f91eb08..e1adc623 100644
  
  	// This is a version of clear buffers which will only clear the buffer at pixels which pass the stencil test
  	virtual void ClearBuffersObeyStencil( bool bClearColor, bool bClearDepth ) = 0;
-@@ -1518,6 +1652,7 @@ public:
+@@ -1518,6 +1703,7 @@ public:
  	virtual void LoadLookup( ColorCorrectionHandle_t handle, const char *pLookupName ) = 0;
  	virtual void UnlockLookup( ColorCorrectionHandle_t handle ) = 0;
  	virtual void SetLookupWeight( ColorCorrectionHandle_t handle, float flWeight ) = 0;
