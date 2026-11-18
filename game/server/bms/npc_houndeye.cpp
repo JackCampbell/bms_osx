@@ -261,13 +261,13 @@ int CNPC_Houndeye::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
 {
 	CTakeDamageInfo info = a0;
 
-	if ( info.GetDamageType() & DMG_BULLET )
+	if ( a0.GetDamageType() & DMG_BULLET )
 	{
-		if ( info.GetAmmoType() == GetAmmoDef()->Index( "357" ) )
+		if ( a0.GetAmmoType() == GetAmmoDef()->Index( "357" ) )
 		{
 			info.ScaleDamage( sk_houndeye_357_dmg_scale.GetFloat() );
 		}
-		else if ( info.GetDamageType() & DMG_BUCKSHOT )
+		else if ( a0.GetDamageType() & DMG_BUCKSHOT )
 		{
 			info.ScaleDamage( sk_houndeye_buckshot_dmg_scale.GetFloat() );
 		}
@@ -277,7 +277,7 @@ int CNPC_Houndeye::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
 		}
 	}
 
-	if ( info.GetDamageType() & DMG_CLUB )
+	if ( a0.GetDamageType() & DMG_CLUB )
 	{
 		info.ScaleDamage( sk_houndeye_blunt_dmg_scale.GetFloat() );
 	}
