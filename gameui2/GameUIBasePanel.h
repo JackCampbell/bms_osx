@@ -119,7 +119,7 @@ protected:
 	void PushModal();
 	void PopModal();
 
-private:
+protected:
 	template < class T > friend class SBasePanelFactory;
 
 	CUtlVector< vgui::HPanel > m_PreviousModals;
@@ -134,13 +134,11 @@ private:
 	bool m_bFullscreen;
 	bool m_bPendingModal;
 
-protected:
 	bool m_bModal;
-
-private:
 	int m_nTitleInsetX;
 	int m_nTitleInsetY;
 	vgui::HFont m_hTitleFont;
+
 	vgui::Label *m_pTitleLabel;
 	Color m_TitleFgColor;
 	Color m_TitleBgColor;

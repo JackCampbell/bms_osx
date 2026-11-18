@@ -12,6 +12,7 @@ FILES = [
     'GameConsole.cpp',
     'GameConsoleDialog.cpp',
     'GameUIBasePanel.cpp',
+    'GameUIConfirmationPanel.cpp',
     'GameUIRootPanel.cpp',
     'GameUI_Interface.cpp',
     'MainMenuMusic.cpp',
