@@ -184,6 +184,8 @@ public:
 	virtual CBaseEntity		*CreateAmmoBox( void );
 
 	void					PlayerThink( void );
+	bool					EquipLongJump( bool bSilent );
+	bool					ApplyBattery( float flPower, bool bSilent );
 	void					DestroyRagdoll( void );
 	void					ClearRecoil( bool bClearPunch );
 

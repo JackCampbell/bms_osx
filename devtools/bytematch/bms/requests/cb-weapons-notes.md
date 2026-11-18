@@ -31,6 +31,37 @@ Retail `CMoveData` is 176 bytes (ours 164); `CHLMoveData` (`m_bIsSprinting` at 0
   `sv_long_jump_hold` and clears, and `CBlackMesaMoveData`'s constructor zeroes.
   Names are guesses.
 
+## bms-tier: `cb-weapons-convar.patch`, `cb-weapons-iconvar.patch` (public/tier1/convar.h, iconvar.h)
+
+Header side of the retail `ConVar` (layout from lane-tier.md): `CVValue_t m_Value` with the
+values XOR'd with the parent pointer and a vector value, `CUtlVector<FnChangeCallback_t>`
+callbacks, virtual `GetFloat`/`GetInt`/`GetVector` after `Init` and the four `SetValue`s,
+`InternalSetVectorValue`, `ChangeStringValue( const char *, const CVValue_t & )`, and
+`IConVar::SetValue( const Vector & )`. The inline readers are what every module inlines:
+
+    if ( m_pParent != this ) return m_pParent->GetFloat();   // virtual
+    return value ^ this;
+
+With it, every inlined convar read in this lane matches (`CBasePickup::CBasePickup`,
+`CItem_Syringe::OnTryPickUp`, `CItem_Battery::OnTryPickUp`). `convar.cpp` and the
+`ConVarRef` readers (now forwarding to the getters) are untouched beyond compiling; the tier
+lane owns the implementation.
+
+## build: `-std=gnu++11`
+
+`cb-weapons/cc.sh` passes `BASE_CXXFLAGS=-std=gnu++11` (COMMON.md build-flow finding). With
+`-std=c++11` GCC does not treat `stpcpy` as a builtin, so every `DataMapInit<>` with a
+`DEFINE_FUNCTION` (the generated name `strcpy`+`strcat`) misses; bms-server's l5 build has 107
+`DataMapInit` near-misses, most likely this.
+
+## Server-wide: SendProp offset flags (bits 20+)
+
+Retail `SENDINFO` offsets of vector network vars carry flags: plain `CNetworkVector` 1,
+`m_angRotation`/`m_vecVelocity`/player recoil vectors 3, `m_vecOrigin` 5 (datatables lane:
+129 vector props with 1, 30 float elements with 3, 12 vectors with 5, ...). Every
+`ServerClassInit<>` sending such a prop misses by those immediates (e.g. `DT_BasePickup`:
+`0x50031c`, `0x300328`). The encoding mechanism is not reconstructed yet.
+
 ## Also overlaid (already committed on bms-headers, not yet merged into bms-server)
 
 - `public/SoundEmitterSystem/isoundemittersystembase.h` (6f912a2f): `CSoundParameters` music
@@ -45,6 +76,8 @@ Other crowbar lanes include these instead of declaring their own copies:
 | header | classes |
 |---|---|
 | `game/shared/bms/bms_movedata.h` | `CBlackMesaMoveData`, `CBlackMesaJumpData` |
+| `game/shared/bms/bms_shareddefs.h` | `GetBoneMergePosition()` |
+| `game/server/bms/item_basepickup.h` | `CBasePickup`, `SF_PICKUP_*` |
 | `game/server/bms/bms_player.h` | `CBlackMesaPlayer` (vtable 524/528 words equal to retail, sizeof and 36 member offsets checked by `cb-weapons/probe/`), `PlayerPersistentData_t`, `SpeechPriorityType`, `ToBlackMesaPlayer()` |
 
 `CBlackMesaPlayer`'s constructor, destructor, datadesc and send tables are in
