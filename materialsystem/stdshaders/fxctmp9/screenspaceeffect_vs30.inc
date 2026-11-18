@@ -66,7 +66,7 @@ public:
 		return ( 1 * m_nVERTEXCOLOR ) + ( 2 * m_nX360APPCHOOSER ) + 0;
 	}
 };
-#define shaderStaticTest_screenspaceeffect_vs30 vsh_forgot_to_set_static_VERTEXCOLOR + 0
+#define shaderStaticTest_screenspaceeffect_vs30 0
 class screenspaceeffect_vs30_Dynamic_Index
 {
 public:
