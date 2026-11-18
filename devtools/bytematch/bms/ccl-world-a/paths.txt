@@ -11,7 +11,7 @@
 208	game/client/bms/coop/c_director_resource.cpp
 209	game/client/bms/c_animated_follower.cpp
 211	game/client/bms/c_bm_ambient_generic.cpp
-213	game/client/bms/init_0213_CEnvParticleBeam.cpp
+213	game/client/bms/c_env_particle_beam.cpp
 214	game/client/bms/init_0214_CEnv_ParticleTesla.cpp
 215	game/client/bms/init_0215_CEnv_Pinch.cpp
 217	game/client/bms/init_0217_CBMS_FuncTrackTrain.cpp

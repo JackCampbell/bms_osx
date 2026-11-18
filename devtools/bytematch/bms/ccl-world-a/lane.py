@@ -206,7 +206,7 @@ def cmd_diff(a):
 def norm(s):
     s = re.sub(r'^(call|j\w+) 0x[0-9a-f]+$', r'\1 X', s)
     s = re.sub(r'\[ebx( [+-] 0x[0-9a-f]+)?\]', '[ebx+G]', s)
-    return re.sub(r'^add ebx, 0x[0-9a-f]+$', 'add ebx, G', s)
+    return re.sub(r'^add ebx, (0x[0-9a-f]+|\d+)$', 'add ebx, G', s)
 
 
 def main():
