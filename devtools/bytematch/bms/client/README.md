@@ -13,18 +13,25 @@ symbols lane's `symbols/out/26713286/client.lnx.map` (confidence per name).
 | `fieldcmp.py <class>` | retail RecvTable/datamap offsets of a class next to the SDK MP clang layout |
 | `found_names.tsv` | retail addresses named by unique code identity with our objects, where the client map differs or has no name |
 | `rdis.py <addr>...` / `rdis.py --fields <addr> [reg]` | annotated retail disassembly (map names, strings) / field offsets a function touches |
+| `ctorcmp.py <retail addr> <obj.o> <symbol>` | aligns `[this + disp]` accesses of a retail function with ours and prints offset shifts (constructors work best) |
+| `layoutcheck.py [--var V] [--header H] [--size N] <class>` | compiles `offsetof`/`sizeof` probes with the client compile line from `obj_logs/build_game_client_<V>.log` and lists every datatable/datamap offset that differs from retail |
 
 Typical loop (needs the server lane's shared patch, see `../requests/`):
 
 ```sh
 P=/Volumes/Storage/sco/bms-survey/client-scratch/patches
-PATCHES="$P/server_shared.patch ../requests/bms-client-shared-ragdollsep.patch" \
-  devtools/bytematch/bms/client/snapbuild.sh l2 client_linux32_bms.mak
+PCH=0 devtools/bytematch/bms/client/snapbuild.sh r6 client_linux32_bms.mak
 devtools/bytematch/.venv-bms/bin/python devtools/bytematch/bms/client/fnmatch_client.py \
   --retail-map /Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map \
-  /Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/client.so game/client/obj_l2
+  /Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/client.so game/client/obj_r6
 ```
 
-`client_linux32_bms.mak` comes from `vpc_linux /linux32 /f /nop4 /bms +client` with
-`../requests/bms-client-vpc_scripts.patch` applied. Large outputs (result JSON, retail
+`client_linux32_bms.mak` comes from `GAME=bms FORCE=1 ../linux/gen_makefiles.sh` (leak VPC, real
+precompiled headers, so build with `PCH=0`) with `../requests/server-vpc-bms-game.patch` and
+`../requests/bms-client-vpc_scripts.patch` applied and the `modules.tsv` client row pointing at
+`client_linux32_bms.mak`; then `NO_BUILD=1 ../linux/tree_report.sh <v> client` reports on
+`game/client/obj_<v>_client_bms` (copy of `obj_<v>`). Local overlays used for the r2 numbers:
+`bms-client-shared-ragdollsep`, `bms-client-shared-breakable-server-only`,
+`bms-client-shared-achievementmgr-quota`, `headers-appsystem-tier1`, `bms-client-image_env`,
+`bms-client-networkvar-noconstruct`, `server-r2-networkvar-set` (all in `../requests/`). Large outputs (result JSON, retail
 disassembly, TU maps) are in `/Volumes/Storage/sco/bms-survey/client-scratch/`.
