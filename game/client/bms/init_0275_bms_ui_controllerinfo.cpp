@@ -823,3 +823,82 @@ void ProxyUIEngineClient::ListDlcEntries( int *pCount, ProxyUIDlcEntry *pEntries
 			RequestDlcImage( nAppId );
 	}
 }
+
+const char *ProxyUIEngineClient::GetControllerType()
+{
+	ISteamUtils *pSteamUtils = BMSGameUI()->GetSteamUtils();
+	bool bSteamDeck = false;
+	if ( pSteamUtils )
+		bSteamDeck = pSteamUtils->IsSteamRunningOnSteamDeck();
+
+	IInputSystem *pInputSystem = BMSGameUI()->GetInputSystem();
+	ISteamInput *pSteamInput = SteamInput();
+	if ( pSteamInput && pInputSystem && pInputSystem->IsSteamControllerActive() )
+	{
+		int nController = pInputSystem->GetLastActiveController();
+		InputHandle_t hController = pInputSystem->GetSteamControllerHandle( nController );
+		if ( hController )
+		{
+			// The Steamworks headers predate the Steam Deck: 14 is its input type, and its origins
+			// are at or past k_EInputActionOrigin_Count
+			ESteamInputType eType = pSteamInput->GetInputTypeForHandle( hController );
+			if ( eType == (ESteamInputType)14 )
+				return "steamdeck";
+
+			if ( bSteamDeck )
+			{
+				EInputActionOrigin eOrigin = pInputSystem->GetSteamInputActionOrigin( nController, "menu_select", false );
+				if ( eOrigin >= k_EInputActionOrigin_Count || eOrigin == k_EInputActionOrigin_None )
+					return "steamdeck";
+			}
+
+			switch ( eType )
+			{
+			case k_ESteamInputType_SteamController:
+				return bSteamDeck ? "steamdeck" : "steamcontroller";
+			case k_ESteamInputType_XBox360Controller:
+			case k_ESteamInputType_XBoxOneController:
+				return "xbox";
+			case k_ESteamInputType_GenericGamepad:
+				return "generic";
+			case k_ESteamInputType_PS3Controller:
+			case k_ESteamInputType_PS4Controller:
+				return "playstation4";
+			case k_ESteamInputType_PS5Controller:
+				return "playstation5";
+			case k_ESteamInputType_SwitchJoyConPair:
+			case k_ESteamInputType_SwitchJoyConSingle:
+			case k_ESteamInputType_SwitchProController:
+				if ( pInputSystem->GetSteamInputActionOrigin( nController, "menu_select", false ) == k_EInputActionOrigin_Switch_B )
+					return "nintendo-positional";
+				return "nintendo";
+			default:
+				break;
+			}
+		}
+	}
+
+	return bSteamDeck ? "steamdeck" : "";
+}
+
+CON_COMMAND( bms_ui_controllerinfo, "Print the Steam Input state the UI picks button glyphs from." )
+{
+	ISteamUtils *pSteamUtils = BMSGameUI()->GetSteamUtils();
+	IInputSystem *pInputSystem = BMSGameUI()->GetInputSystem();
+	ISteamInput *pSteamInput = SteamInput();
+	Msg( "steam deck: %d\n", pSteamUtils ? pSteamUtils->IsSteamRunningOnSteamDeck() : false );
+	Msg( "steam input active: %d\n", pInputSystem ? pInputSystem->IsSteamControllerActive() : false );
+	if ( pInputSystem && pSteamInput )
+	{
+		int nControllers = pInputSystem->GetNumSteamControllersConnected();
+		Msg( "devices: %d, active: %d\n", nControllers, pInputSystem->GetLastActiveController() );
+		for ( int i = 0; i < nControllers; i++ )
+		{
+			InputHandle_t hController = pInputSystem->GetSteamControllerHandle( i );
+			Msg( "controller %d: handle %llu, input type %d, menu_select origin %d (this SDK knows origins below %d)\n",
+				i, hController, hController ? pSteamInput->GetInputTypeForHandle( hController ) : -1,
+				pInputSystem->GetSteamInputActionOrigin( i, "menu_select", false ), k_EInputActionOrigin_Count );
+		}
+	}
+	Msg( "ui controller type: '%s'\n", g_pProxyUIEngineClient->GetControllerType() );
+}
