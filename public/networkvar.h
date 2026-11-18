@@ -178,8 +178,8 @@ static inline void DispatchNetworkStateChanged( T *pObj, void *pVar )
 	NetworkVar_##name name; 
 
 template<typename T>
-FORCEINLINE void NetworkVarConstruct( T &x ) { x = T(0); }
-FORCEINLINE void NetworkVarConstruct( color32_s &x ) { x.r = x.g = x.b = x.a = 0; }
+FORCEINLINE void NetworkVarConstruct( T &x ) {}
+FORCEINLINE void NetworkVarConstruct( color32_s &x ) {}
 
 template< class Type, class Changer >
 class CNetworkVarBase
@@ -187,7 +187,6 @@ class CNetworkVarBase
 public:
 	inline CNetworkVarBase()
 	{
-		NetworkVarConstruct( m_Value );
 	}
 
 	template< class C >

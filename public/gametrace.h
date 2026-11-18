@@ -15,7 +15,6 @@
 #include "utlvector.h"
 #include "ihandleentity.h"
 #include "ispatialpartition.h"
-#include "engine/IEngineTrace.h"
 
 #if defined( CLIENT_DLL )
 	class C_BaseEntity;
@@ -61,7 +60,7 @@ public:
 
 	int			hitgroup;				// 0 == generic, non-zero is specific body part
 	short		physicsbone;			// physics bone hit by trace in studio
-
+	unsigned short	worldSurfaceIndex;	// Index of the msurface2_t, if applicable
 #if defined( CLIENT_DLL )
 		C_BaseEntity *m_pEnt;
 #else
@@ -96,6 +95,19 @@ typedef CGameTrace trace_t;
 
 #define TLD_DEF_LEAF_MAX	256
 #define TLD_DEF_ENTITY_MAX	1024
+
+class ITraceListData
+{
+public:
+	virtual ~ITraceListData() {}
+
+	virtual void Reset() = 0;
+	virtual bool IsEmpty() = 0;
+	// CanTraceRay will return true if the current volume encloses the ray
+	// NOTE: The leaflist trace will NOT check this.  Traces are intersected
+	// against the culled volume exclusively.
+	virtual bool CanTraceRay( const Ray_t &ray ) = 0;
+};
 
 class CTraceListData : public IPartitionEnumerator, public ITraceListData
 {
