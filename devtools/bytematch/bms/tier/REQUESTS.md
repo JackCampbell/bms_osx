@@ -127,3 +127,18 @@ Both values in `public/tier1/convar.h` match retail; no change.
   reserves 0x8003c bytes of stack, a 0x80000 = 1024 x 512 `commands` array; GameUI's
   `CC_GameMenuCompletionFunc` stops at `slot > 0x3ff`. (Engine `Host_Map_f` keeps no completion array
   in retail: 0x9c-byte frame.)
+
+## bms-ccl-world-b: "CS:GO-style VPROF" in C_CascadeLight::ClientThink (lane-ccl-world-b.md)
+
+No tier0 change. On Linux CS:GO's `VPROF` expands to the same code as ours: `VPROF_1` uses
+`TM_ZONE` (CS:GO) instead of `tmZone` (ours), and both are empty with telemetry off; CS:GO's
+`CVProfScope` derives from `CVProfSnMarkerScope`, which outside PS3 is an empty class with an empty
+constructor; `CVProfile::EnterScope`/`ExitScope` and `~CVProfScope` are identical.
+
+Retail `C_CascadeLight::ClientThink` (client.so 0x5049e0, 299 B) and bms-ccl-world-b's object (378 B)
+are identical except the exception landing pad: retail calls the out-of-line
+`CVProfile::ExitScope` (0x247e90) before `_Unwind_Resume`, ours inlines it. Compiling their TU
+(read-only, their tree at 3f44fab6) with a CS:GO-style `CVProfScope` gives the same 378 bytes. Our
+engine builds already call the out-of-line `ExitScope` from landing pads (264-877 call relocations
+per build, retail engine_srv 139), so the header produces retail's form; inlining it here is an
+inline-budget decision in `c_env_cascade_light.cpp`.
