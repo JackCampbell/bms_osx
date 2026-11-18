@@ -11,6 +11,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..',
 FILES = [
     'GameConsole.cpp',
     'GameConsoleDialog.cpp',
+    'GameUIRootPanel.cpp',
     'GameUI_Interface.cpp',
     'MainMenuMusic.cpp',
     'RunGameEngine.cpp',

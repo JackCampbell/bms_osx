@@ -68,8 +68,8 @@ index 557379ab..e0764226 100644
 +	virtual void DecayLights() = 0;						// [CL_DecayLights]
 +	virtual bool Unknown154() = 0;
 +	virtual bool IsTransitioningToLoad() = 0;			// [HostState_IsTransitioningToLoad]
-+	virtual void Unknown156( void *p1, void *p2 ) = 0;
-+	virtual void Unknown157( void *p1, void *p2 ) = 0;
++	virtual void GetStartupImage( char *pOutBuffer, int nOutBufferSize ) = 0;			// "console/startup%s" + widescreen suffix
++	virtual void GetMainMenuBackgroundImage( char *pOutBuffer, int nOutBufferSize ) = 0;	// "console/%s%s" from CL_GetBackgroundLevelName
 +	virtual int Unknown158() = 0;
 +	virtual bool IsSecureServerAllowed() = 0;			// [Host_IsSecureServerAllowed]
 +	virtual int Unknown160() = 0;
