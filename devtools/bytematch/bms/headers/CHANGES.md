@@ -42,3 +42,16 @@ functions exact, "B" bytes exact.
   `SendProxy_EHandleToInt` masks the serial with 0x7ff and shifts it by 12;
   the datatables lane's 23-bit `SendPropEHandle`s.
 - No requests.
+
+## 3. `IVEngineServer` (VEngineServer023)
+
+- `ManageAddonsForActiveSession( bool, const char *, const char * )` after
+  `GetIServer()` (slot 120) and `IWorkshop *GetWorkshop()` after
+  `SetPausedForced()` (slot 125).
+- Evidence: `CVEngineServer` `_ZTV` (127 slots); retail
+  `ManageAddonsForActiveSession` is empty, `GetWorkshop` returns the engine's
+  `g_pWorkshop` (a `CBlackMesaWorkshopBase`, derived from `IWorkshop`); the
+  server calls slot 125 on `engine` in several `LevelInitPreEntity`s.
+- Request: `headers-vengineserver-engine.patch` (implementations; declares
+  `extern IWorkshop *g_pWorkshop`, which Crowbar's
+  `CBlackMesaWorkshopBase.cpp` defines; not in our tree yet).

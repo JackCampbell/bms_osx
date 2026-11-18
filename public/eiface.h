@@ -60,6 +60,7 @@ class CSteamID;
 class IReplayFactory;
 class IReplaySystem;
 class IServer;
+class IWorkshop;
 
 typedef struct player_info_s player_info_t;
 
@@ -418,6 +419,8 @@ public:
 	// Exposed for server plugin authors
 	virtual IServer *GetIServer() = 0;
 
+	virtual void ManageAddonsForActiveSession( bool bIsAdding, const char *pszAddonName, const char *pszAddonPath ) = 0;
+
 	virtual bool IsPlayerNameLocked( const edict_t *pEdict ) = 0;
 	virtual bool CanPlayerChangeName( const edict_t *pEdict ) = 0;
 
@@ -445,6 +448,8 @@ public:
 	virtual eFindMapResult FindMap( /* in/out */ char *pMapName, int nMapNameMax ) = 0;
 	
 	virtual void SetPausedForced( bool bPaused, float flDuration = -1.f ) = 0;
+
+	virtual IWorkshop *GetWorkshop() = 0;
 };
 
 // These only differ in new items added to the end
