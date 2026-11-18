@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Lane metric: match the manifest's functions of each lane TU against our compiled objects.
+
+usage: tumatch.py [--obj DIR] [--list] [--json OUT] [TU-substring ...]
+Without TU arguments, every file of the lane list (LANE_LIST) is measured. For each TU the
+manifest's functions (own .text and COMDAT tail, static initializer included) are looked up by
+mangled name in our objects (the TU's own object first, then any object in --obj) and compared
+relocation-masked at the retail address. A TU is "exact" when all its functions are.
+--list prints every non-exact function with its status (missing / sizediff / same_ops / ...).
+"""
+import argparse
+import collections
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TREE = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
+sys.path.insert(0, os.path.join(HERE, '..', 'linux'))
+from fnmatch_named import load_retail, obj_functions, retail_bytes, masked_eq, classify  # noqa: E402
+
+RETAIL = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/server_srv.so'
+MANIFEST = os.path.join(HERE, '..', 'manifest-server', 'server.manifest.json')
+LANE_LIST = os.environ.get('LANE_LIST', '/Volumes/Storage/sco/bms-survey/briefs/crowbar-server-world.txt')
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--obj', default=os.path.join(TREE, 'game', 'server', 'obj_cbw'))
+    ap.add_argument('--list', action='store_true')
+    ap.add_argument('--json')
+    ap.add_argument('tus', nargs='*')
+    a = ap.parse_args()
+    d = json.load(open(MANIFEST))
+    ff = d['function_fields']
+    lane = [l.strip() for l in open(LANE_LIST) if l.strip()]
+    tus = [t for t in d['tus'] if t['file'] in lane]
+    if a.tus:
+        tus = [t for t in tus if any(s in t['file'] for s in a.tus)]
+    R = load_retail(RETAIL)
+    objs = {}
+    if os.path.isdir(a.obj):
+        for fn in sorted(os.listdir(a.obj)):
+            if fn.endswith('.o'):
+                objs[fn[:-2]] = os.path.join(a.obj, fn)
+    cache = {}
+
+    def funcs(o):
+        if o not in cache:
+            try:
+                cache[o] = {f['name']: f for f in obj_functions(o)}
+            except Exception:
+                cache[o] = {}
+        return cache[o]
+
+    allf = None
+    tot = collections.Counter()
+    out = []
+    for t in tus:
+        base = os.path.splitext(os.path.basename(t['file']))[0]
+        own = funcs(objs[base]) if base in objs else {}
+        n = ne = b = be = 0
+        miss = []
+        for row in t['functions']:
+            f = dict(zip(ff, row))
+            n += 1
+            b += f['size']
+            ours = own.get(f['name'])
+            if ours is None:
+                if allf is None:
+                    allf = {}
+                    for o in objs.values():
+                        for k, v in funcs(o).items():
+                            allf.setdefault(k, v)
+                ours = allf.get(f['name'])
+            rb = retail_bytes(R, f['srv'], f['size'])
+            if ours is None:
+                st = 'missing'
+            elif ours['size'] == f['size'] and masked_eq(rb, ours['code'], ours['mask']):
+                st = 'exact'
+            else:
+                st = ('sizediff_' if ours['size'] != f['size'] else '') + classify(ours['code'], rb)
+            if st == 'exact':
+                ne += 1
+                be += f['size']
+            else:
+                miss.append((f['srv'], f['size'], st, f['phase'], f['dem']))
+        tot.update(fn=n, fe=ne, b=b, be=be, tu=1, tue=int(n == ne))
+        out.append(dict(file=t['file'], n=n, exact=ne, bytes=b, bytes_exact=be, miss=miss))
+        print(f"{'OK ' if n == ne else '   '}{ne:4}/{n:<4} {be:7}/{b:<7} {t['file']}")
+        if a.list:
+            for m in miss:
+                print(f"      {m[0]:#x} {m[1]:6} {m[2]:22} {m[3]:5} {m[4]}")
+    pct = lambda x, y: 100.0 * x / y if y else 0
+    print(f"TOTAL TUs exact {tot['tue']}/{tot['tu']}  functions {tot['fe']}/{tot['fn']} ({pct(tot['fe'], tot['fn']):.1f}%)"
+          f"  bytes {tot['be']}/{tot['b']} ({pct(tot['be'], tot['b']):.1f}%)")
+    if a.json:
+        json.dump(out, open(a.json, 'w'), indent=0)
+
+
+if __name__ == '__main__':
+    main()
