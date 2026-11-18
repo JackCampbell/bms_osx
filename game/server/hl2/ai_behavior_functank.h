@@ -92,7 +92,7 @@ public:
 	bool HasFuncTank( void )							{ return ( m_hFuncTank != NULL ); }
 	void SetFuncTank( CHandle<CFuncTank> hFuncTank );
 	CFuncTank *GetFuncTank() { return m_hFuncTank; }
-	void AimGun( void );
+	void AimGun( float flInterval );
 
 	void Dismount( void );
 

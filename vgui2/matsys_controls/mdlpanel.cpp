@@ -410,12 +410,12 @@ void CMDLPanel::OnPaint3D()
 	if ( vgui::MaterialSystemHardwareConfig()->GetHDRType() == HDR_TYPE_NONE )
 	{
 		ITexture *pMyCube = HasLightProbe() ? GetLightProbeCubemap( false ) : m_DefaultEnvCubemap;
-		pRenderContext->BindLocalCubemap( pMyCube );
+		pRenderContext->BindLocalCubemap( pMyCube, vec3_origin );
 	}
 	else
 	{
 		ITexture *pMyCube = HasLightProbe() ? GetLightProbeCubemap( true ) : m_DefaultHDREnvCubemap;
-		pRenderContext->BindLocalCubemap( pMyCube );
+		pRenderContext->BindLocalCubemap( pMyCube, vec3_origin );
 	}
 
 	PrePaint3D( pRenderContext );

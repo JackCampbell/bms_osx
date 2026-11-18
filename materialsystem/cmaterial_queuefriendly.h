@@ -67,6 +67,8 @@ public:
 	virtual void			DeleteIfUnreferenced();	
 	virtual void			RecomputeStateSnapshots();
 	virtual bool			IsTranslucent();
+	virtual void			IncrementTranslucencyCount() { m_pRealTimeVersion->IncrementTranslucencyCount(); }
+	virtual void			DecrementTranslucencyCount() { m_pRealTimeVersion->DecrementTranslucencyCount(); }
 	virtual bool			NeedsPowerOfTwoFrameBufferTexture( bool bCheckSpecificToThisFrame = true );
 	virtual bool			NeedsFullFrameBufferTexture( bool bCheckSpecificToThisFrame = true );
 	virtual void			AlphaModulate( float alpha );

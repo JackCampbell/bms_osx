@@ -47,7 +47,7 @@ IVDebugOverlay				*g_pDebugOverlay = NULL;
 IDownloadSystem				*g_pDownloadSystem = NULL;
 #endif
 
-vgui::ILocalize				*g_pVGuiLocalize = NULL;
+extern vgui::ILocalize		*g_pVGuiLocalize;
 CServerReplayContext		*g_pServerReplayContext = NULL;
 IClientReplay				*g_pClient = NULL;
 IServerReplay				*g_pServer = NULL;

@@ -11,6 +11,7 @@
 #pragma once
 #endif
 
+class CBaseEntity;
 class CBasePlayer;
 class CUserCmd;
 
@@ -24,6 +25,10 @@ public:
 	virtual void	StartLagCompensation( CBasePlayer *player, CUserCmd *cmd ) = 0;
 	virtual void	FinishLagCompensation( CBasePlayer *player ) = 0;
 	virtual bool	IsCurrentlyDoingLagCompensation() const = 0;
+
+	// Non-player entities with "LagCompensate" set are rewound along with players
+	virtual void	AddAdditionalEntity( CBaseEntity *pEntity ) = 0;
+	virtual void	RemoveAdditionalEntity( CBaseEntity *pEntity ) = 0;
 };
 
 extern ILagCompensationManager *lagcompensation;

@@ -56,6 +56,7 @@
 #include "tier1/utlstring.h"
 #include "tier1/UtlSortVector.h"
 #include "bspfile.h"
+#include "mathlib/vector4d.h"
 #include "tier1/utldict.h"
 #include "tier1/tier1.h"
 #include "byteswap.h"
@@ -350,6 +351,13 @@ public:
 	virtual int					GetWhitelistSpewFlags();
 	virtual void				SetWhitelistSpewFlags( int flags );
 	virtual void				InstallDirtyDiskReportFunc( FSDirtyDiskReportFunc_t func );
+
+	virtual void				AddVPKFile( const char *pPath, const char *pPathID, SearchPathAdd_t addType );
+	virtual void				RemoveVPKFile( const char *pPath );
+	virtual void				MoveOrAddVPKFile( const char *pPath, const char *pPathID, SearchPathAdd_t addType );
+	virtual void				GetVPKFileNames( CUtlVector<CUtlString> &destVector );
+	virtual void				FindFileAbsoluteList( CUtlVector< CUtlString > &outAbsolutePathNames, const char *pWildCard, const char *pPathID );
+	virtual void				RegisterVPKWithFileTracker( CPackedStore *pPackedStore );
 
 	// Low-level file caching
 	virtual FileCacheHandle_t CreateFileCache();
@@ -783,12 +791,12 @@ protected:
 	const char*					FindFirstHelper( const char *pWildCard, const char *pPathID, FileFindHandle_t *pHandle, int *pFoundStoreID );
 	bool						FindNextFileHelper( FindData_t *pFindData, int *pFoundStoreID );
 	bool						FindNextFileInVPKOrPakHelper( FindData_t *pFindData );
+	void						FindFileAbsoluteListHelper( CUtlVector< CUtlString > &outAbsolutePathNames, FindData_t &findData, const char *pAbsoluteFindName );
 
 	void						RemoveAllMapSearchPaths( void );
 	void						AddMapPackFile( const char *pPath, const char *pPathID, SearchPathAdd_t addType );
 	void						AddPackFiles( const char *pPath, const CUtlSymbol &pathID, SearchPathAdd_t addType );
 	bool						PreparePackFile( CPackFile &packfile, int offsetofpackinmetafile, int64 filelen );
-	void						AddVPKFile( const char *pPath, const char *pPathID, SearchPathAdd_t addType );
 	bool						RemoveVPKFile( const char *pPath, const char *pPathID );
 
 	void						HandleOpenRegularFile( CFileOpenInfo &openInfo, bool bIsAbsolutePath );

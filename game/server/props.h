@@ -112,6 +112,13 @@ public:
 
 	QAngle			m_preferredCarryAngles;
 
+	bool			m_bIsCustomExplosionOverrideEnabled;
+	string_t		m_strCustomExplosionParticle;
+	string_t		m_strCustomExplosionParticleUnderwater;
+	string_t		m_strCustomExplosionScriptSound;
+	string_t		m_strCustomExplosionScriptSoundUnderwater;
+	string_t		m_strCustomExplosionAttachment;
+
 public:
 // IBreakableWithPropData
 	void			SetDmgModBullet( float flDmgMod ) { m_flDmgModBullet = flDmgMod; }
@@ -143,10 +150,22 @@ public:
 	bool			HasInteraction( propdata_interactions_t Interaction ) { return ( m_iInteractions & (1 << Interaction) ) != 0; }
 	void			SetMultiplayerBreakMode( mp_break_t mode ) { m_mpBreakMode = mode; }
 	mp_break_t		GetMultiplayerBreakMode( void ) const { return m_mpBreakMode; }
-
 // derived by multiplayer phys props:
 	virtual void	SetPhysicsMode(int iMode) {}
 	virtual int		GetPhysicsMode() { return PHYSICS_MULTIPLAYER_SOLID; }
+
+	void			SetCustomExplosionOverride( bool bOverride ) { m_bIsCustomExplosionOverrideEnabled = bOverride; }
+	bool			GetCustomExplosionOverride( void ) const { return m_bIsCustomExplosionOverrideEnabled; }
+	void			SetCustomExplosionParticle( string_t iszParticle ) { m_strCustomExplosionParticle = iszParticle; }
+	string_t		GetCustomExplosionParticle( void ) const { return m_strCustomExplosionParticle; }
+	void			SetCustomExplosionParticleUnderwater( string_t iszParticle ) { m_strCustomExplosionParticleUnderwater = iszParticle; }
+	string_t		GetCustomExplosionParticleUnderwater( void ) const { return m_strCustomExplosionParticleUnderwater; }
+	void			SetCustomExplosionScriptSound( string_t iszSound ) { m_strCustomExplosionScriptSound = iszSound; }
+	string_t		GetCustomExplosionScriptSound( void ) const { return m_strCustomExplosionScriptSound; }
+	void			SetCustomExplosionScriptSoundUnderwater( string_t iszSound ) { m_strCustomExplosionScriptSoundUnderwater = iszSound; }
+	string_t		GetCustomExplosionScriptSoundUnderwater( void ) const { return m_strCustomExplosionScriptSoundUnderwater; }
+	void			SetCustomExplosionAttachment( string_t iszAttachment ) { m_strCustomExplosionAttachment = iszAttachment; }
+	string_t		GetCustomExplosionAttachment( void ) const { return m_strCustomExplosionAttachment; }
 
 	// Copy fade from another breakable prop
 	void CopyFadeFrom( CBreakableProp *pSource );
@@ -154,7 +173,7 @@ public:
 protected:
 
 	bool			UpdateHealth( int iNewHealth, CBaseEntity *pActivator );
-	virtual void	OnBreak( const Vector &vecVelocity, const AngularImpulse &angVel, CBaseEntity *pBreaker ) {}
+	virtual void	OnBreak( const Vector &vecVelocity, const AngularImpulse &angVel, CBaseEntity *pBreaker, const CTakeDamageInfo &info ) {}
 
 protected:
 
@@ -246,6 +265,7 @@ private:
 	EHANDLE					m_hFlareEnt;
 	string_t				m_iszPuntSound;
 	bool					m_bUsePuntSound;
+	CNetworkVar( bool, m_bClientPhysics );
 };
 
 // Spawnflags
@@ -309,6 +329,10 @@ public:
 	float				m_flMinRandAnimTime;
 	float				m_flMaxRandAnimTime;
 	short				m_nPendingSequence;
+	bool				m_bAnimationDone;
+	bool				m_bHoldAnimation;
+	bool				m_bAnimateEveryFrame;
+	int					m_SpawnSolid;
 
 	bool				m_bStartDisabled;
 	bool				m_bDisableBoneFollowers;
@@ -322,6 +346,7 @@ protected:
 
 	// Contained Bone Follower manager
 	CBoneFollowerManager	m_BoneFollowerManager;
+	bool				m_IgnoreNPCCollisions;
 };
 
 //-----------------------------------------------------------------------------
@@ -403,6 +428,9 @@ private:
 
 	bool		m_bThrownByPlayer;
 	bool		m_bFirstCollisionAfterLaunch;
+
+	float		m_flPhysicsDamageScale;
+	float		m_flPhysicsDamageLimit;
 
 protected:
 	CNetworkVar( bool, m_bAwake );

@@ -795,9 +795,9 @@ const char *CPropAPC::GetTracerType( void )
 //-----------------------------------------------------------------------------
 // Allows the shooter to change the impact effect of his bullets
 //-----------------------------------------------------------------------------
-void CPropAPC::DoImpactEffect( trace_t &tr, int nDamageType )
+void CPropAPC::DoImpactEffect( trace_t &tr, float flDamage, int nDamageType )
 {
-	UTIL_ImpactTrace( &tr, nDamageType, "HelicopterImpact" );
+	UTIL_ImpactTrace( &tr, flDamage, nDamageType, "HelicopterImpact" );
 } 
 
 

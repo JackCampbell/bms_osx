@@ -2761,7 +2761,7 @@ public:
 	virtual void OnStopControlled();
 	virtual const char *GetTracerType( void );
 	virtual Vector WorldBarrelPosition( void );
-	virtual void DoImpactEffect( trace_t &tr, int nDamageType );
+	virtual void DoImpactEffect( trace_t &tr, float flDamage, int nDamageType );
 
 private:
 	void CreateSounds();
@@ -2971,7 +2971,7 @@ void CFuncTankAirboatGun::DoMuzzleFlash( void )
 //-----------------------------------------------------------------------------
 // Allows the shooter to change the impact effect of his bullets
 //-----------------------------------------------------------------------------
-void CFuncTankAirboatGun::DoImpactEffect( trace_t &tr, int nDamageType )
+void CFuncTankAirboatGun::DoImpactEffect( trace_t &tr, float flDamage, int nDamageType )
 {
 	// The airboat spits out so much crap that we need to do cheaper versions
 	// of the impact effects. Also, we need to do less of them.
@@ -2979,7 +2979,7 @@ void CFuncTankAirboatGun::DoImpactEffect( trace_t &tr, int nDamageType )
 		return;
 
 	m_flLastImpactEffectTime = gpGlobals->curtime;
-	UTIL_ImpactTrace( &tr, nDamageType, "AirboatGunImpact" );
+	UTIL_ImpactTrace( &tr, flDamage, nDamageType, "AirboatGunImpact" );
 } 
 
 
