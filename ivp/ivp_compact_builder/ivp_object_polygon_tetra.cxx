@@ -169,6 +169,7 @@ int IVP_Object_Polygon_Tetra::check_concavity_and_manage(IVP_Tri_Edge *edge, P_C
 }
 
 		       
+#line 171
 int IVP_Tri_Edge::check_concavity(IVP_Tri_Edge *other_edge)
 {
     // calcs concavity and test if edge could be popped

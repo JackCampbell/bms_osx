@@ -200,6 +200,7 @@ const IVP_Compact_Ledge *IVP_Synapse::get_ledge() const
 }
 
 
+#line 205
 void IVP_Synapse_Real::print()
 {
     char *stat_text = NULL;
@@ -236,6 +237,7 @@ void IVP_Mindist_Manager::print_mindists()
     }
 }
 
+#line 242
 void IVP_Mindist::init_mindist(IVP_Real_Object *pop0, IVP_Real_Object *pop1,const IVP_Compact_Edge *e0,const  IVP_Compact_Edge *e1){
   IVP_Synapse_Real *syn0 = this->get_synapse(0);
   IVP_Synapse_Real *syn1 = this->get_synapse(1);

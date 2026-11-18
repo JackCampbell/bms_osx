@@ -2175,6 +2175,7 @@ int IVP_Synapse_Friction::get_material_index() const {
 
 
 
+#line 2260
 IVP_BOOL IVP_Synapse_Friction::is_same_as(const IVP_Synapse_Real *syn1) const
 {
     const IVP_Synapse_Friction *syn0 = this;

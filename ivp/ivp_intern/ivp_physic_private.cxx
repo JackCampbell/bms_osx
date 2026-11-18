@@ -628,6 +628,7 @@ void IVP_Friction_System::fs_recalc_all_contact_points() {
 }
 
 // is union find necessary after removing of dist ?
+#line 646
 IVP_BOOL IVP_Friction_System::dist_removed_update_pair_info(IVP_Contact_Point *old_dist)
 {
     //manage info of obj pairs

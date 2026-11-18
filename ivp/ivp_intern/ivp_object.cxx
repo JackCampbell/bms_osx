@@ -365,6 +365,7 @@ IVP_Real_Object::IVP_Real_Object(IVP_Cluster *cluster,IVP_SurfaceManager *surfac
     this->client_data = templ_obj->client_data;
 }
 
+#line 410
 void IVP_Real_Object::set_new_surface_manager( IVP_SurfaceManager *new_sm){
     IVP_BOOL c_enabled = is_collision_detection_enabled();
     this->enable_collision_detection(IVP_FALSE);
@@ -776,6 +777,7 @@ void IVP_Real_Object::calc_at_quaternion(IVP_Time      current_time,
 
 
 
+#line 859
 void IVP_Real_Object::init_object_core(IVP_Environment *i_environment, const IVP_Template_Real_Object *templ){
     // used for instances
     IVP_U_Float_Point center;

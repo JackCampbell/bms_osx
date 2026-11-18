@@ -312,6 +312,7 @@ void IVP_Contact_Point::reset_time(IVP_Time offset){
     last_time_of_recalc_friction_s_vals -= offset;
 }
 
+#line 375
 void IVP_Contact_Point::recalc_friction_s_vals(){
     IVP_Environment *env = get_synapse(0)->get_object()->get_environment();
     

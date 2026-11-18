@@ -104,6 +104,7 @@ IVP_Actuator_Spring::~IVP_Actuator_Spring()
 }
 
 
+#line 109
 void IVP_Actuator_Spring_Active::active_float_changed(IVP_U_Active_Float *af){
     if (af == active_float_spring_len){
 	set_len( af->get_float_value());

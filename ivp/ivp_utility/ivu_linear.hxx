@@ -154,6 +154,7 @@ public:
  *			run best on Pentium and Pentium II CPU.
  ********************************************************************************/
 
+#line 169
 #if defined(IVP_NO_DOUBLE)
 class IVP_U_Point: public IVP_U_Float_Point {
 public:

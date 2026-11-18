@@ -18,6 +18,7 @@ void IVP_Mindist_Recursive::mindist_rescue_push(){
     // will be solved later
 }
 
+#line 22
 void IVP_Mindist_Recursive::do_impact(){
     IVP_Environment *env = get_environment();
 
