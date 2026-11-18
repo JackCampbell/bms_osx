@@ -109,7 +109,7 @@ public:
 	// Controller
 	CBaseCombatCharacter *GetController( void );
 	bool StartControl( CBaseCombatCharacter *pController );
-	void StopControl( void );
+	virtual void StopControl( void );
 	Vector GetTargetPosition()						{ return m_vTargetPosition; }
 	void SetTargetPosition( const Vector &vecPos )	{ m_vTargetPosition = vecPos; }
 

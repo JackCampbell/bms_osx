@@ -66,6 +66,7 @@ private:
 	void InputSetInactive( inputdata_t &inputdata );
 
 	string_t m_strOverlayMaterial;
+	CNetworkVar( bool, m_bAcceptsInput );
 
 	CNetworkVar( float, m_flWidth ); 
 	CNetworkVar( float, m_flHeight );

@@ -1210,7 +1210,6 @@ void CBaseEntity::VPhysicsUpdate( IPhysicsObject *pPhysics )
 	}
 }
 
-#ifdef GAME_DLL
 int CBaseEntity::GetRagdollSeparationAttemptCount() const
 {
 	return m_nRagdollSeparationAttemptCount;
@@ -1252,7 +1251,6 @@ void CBaseEntity::ClearRagdollSeparationAttemptCount()
 	m_nRagdollSeparationConsecutiveAttemptCount = 0;
 	m_nPreviousRagdollSeparationAttemptTick = 0;
 }
-#endif
 
 //-----------------------------------------------------------------------------
 // Purpose: Init this object's physics as a static
