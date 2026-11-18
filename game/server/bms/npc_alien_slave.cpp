@@ -10,6 +10,9 @@
 #include "ai_behavior_standoff.h"
 #include "ai_behavior_force_leap.h"
 #include "ai_default.h"
+#include "ai_senses.h"
+#include "ai_senses.h"
+#include "ai_senses.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -115,10 +118,12 @@ public:
 
 	bool IsPossessed() const;
 
+	static float m_flDispelTestTime;
+
 	DEFINE_CUSTOM_AI;
 
 private:
-	char	m_pad_lead[4200 - sizeof( CAI_BaseActor ) - 1];
+	float	m_flNextIdleSoundTime;	// 0x1064
 	int	m_BodyTargetBone;	// 0x1068
 	CAI_ActBusyBehavior		m_ActBusyBehavior;	// 0x106c
 	CAI_StandoffBehavior	m_StandoffBehavior;	// 0x10e4
@@ -219,14 +224,25 @@ void CNPC_AlienSlave::StopLoopingSounds()
 	BaseClass::StopLoopingSounds();
 }
 
-Vector CNPC_AlienSlave::BodyTarget( Vector const& a0, bool a1 )
+Vector CNPC_AlienSlave::BodyTarget( const Vector &posSrc, bool bNoisy )
 {
-	return BaseClass::BodyTarget( a0, a1 );
+	if ( m_BodyTargetBone != -1 )
+	{
+		Vector vecPosition;
+		QAngle angAngles;
+		GetBonePosition( m_BodyTargetBone, vecPosition, angAngles );
+		return vecPosition;
+	}
+
+	return BaseClass::BodyTarget( posSrc, bNoisy );
 }
 
-float CNPC_AlienSlave::SequenceDuration( CStudioHdr* a0, int a1 )
+float CNPC_AlienSlave::SequenceDuration( CStudioHdr *pStudioHdr, int iSequence )
 {
-	return BaseClass::SequenceDuration( a0, a1 );
+	if ( GetActivity() == ACT_RANGE_ATTACK1 && sk_alien_slave_charge_time.GetFloat() > 0.0f )
+		return BaseClass::SequenceDuration( pStudioHdr, iSequence ) * sk_alien_slave_charge_time.GetFloat();
+
+	return BaseClass::SequenceDuration( pStudioHdr, iSequence );
 }
 
 int CNPC_AlienSlave::SelectWeightedSequence( Activity a0 )
@@ -242,9 +258,25 @@ void CNPC_AlienSlave::HandleAnimEvent( animevent_t* a0 )
 	BaseClass::HandleAnimEvent( a0 );
 }
 
-Activity CNPC_AlienSlave::NPC_TranslateActivity( Activity a0 )
+Activity CNPC_AlienSlave::NPC_TranslateActivity( Activity eNewActivity )
 {
-	return BaseClass::NPC_TranslateActivity( a0 );
+	if ( m_bIsPossessed )
+	{
+		if ( m_NPCState == NPC_STATE_ALERT || m_NPCState == NPC_STATE_COMBAT )
+		{
+			if ( eNewActivity == ACT_IDLE )
+				return ACT_IDLE_STIMULATED;
+
+			if ( eNewActivity == ACT_WALK )
+				return ACT_WALK_AIM;
+		}
+		else if ( m_NPCState == NPC_STATE_IDLE && !IsMoving() )
+		{
+			return ACT_IDLE_ANGRY;
+		}
+	}
+
+	return BaseClass::NPC_TranslateActivity( eNewActivity );
 }
 
 int CNPC_AlienSlave::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
@@ -252,9 +284,23 @@ int CNPC_AlienSlave::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
 	return BaseClass::OnTakeDamage_Alive( a0 );
 }
 
-Disposition_t CNPC_AlienSlave::IRelationType( CBaseEntity* a0 )
+Disposition_t CNPC_AlienSlave::IRelationType( CBaseEntity *pTarget )
 {
-	return BaseClass::IRelationType( a0 );
+	if ( m_bIsPossessed )
+		return BaseClass::IRelationType( pTarget );
+
+	if ( pTarget && m_bIsInFearOfClass[ pTarget->Classify() ] )
+	{
+		if ( m_nAngryMessagePoints < sk_alien_slave_angry_points_limit.GetInt() )
+			return D_FR;
+
+		if ( m_iHealth > sk_alien_slave_health.GetInt() * sk_alien_slave_angry_become_coward_on_health_value_of.GetFloat() )
+			return D_HT;
+
+		return D_FR;
+	}
+
+	return D_LI;
 }
 
 Vector CNPC_AlienSlave::GetAttackSpread( CBaseCombatWeapon* a0, CBaseEntity* a1 )
@@ -271,12 +317,33 @@ void CNPC_AlienSlave::OnScheduleChange()
 
 int CNPC_AlienSlave::SelectSchedule()
 {
+	if ( m_bPlayTeleportAnimOnSpawn )
+	{
+		m_bPlayTeleportAnimOnSpawn = false;
+		return SCHED_VORT_TELEPORT;
+	}
+
+	if ( !m_bIsPossessed && HasCondition( COND_GIVE_WAY ) )
+		return SCHED_MOVE_AWAY;
+
 	return BaseClass::SelectSchedule();
 }
 
-int CNPC_AlienSlave::SelectFailSchedule( int a0, int a1, int a2 )
+int CNPC_AlienSlave::SelectFailSchedule( int failedSchedule, int failedTask, AI_TaskFailureCode_t taskFailCode )
 {
-	return BaseClass::SelectFailSchedule( a0, a1, a2 );
+	if ( GetEnemy() )
+	{
+		if ( failedSchedule == SCHED_TAKE_COVER_FROM_ENEMY || failedSchedule == SCHED_BACK_AWAY_FROM_ENEMY )
+		{
+			if ( GetSenses()->CanSeeEntity( GetEnemy() ) )
+				return SCHED_VORTIGAUNT_RANGE_ATTACK;
+		}
+
+		if ( failedSchedule == SCHED_CHASE_ENEMY )
+			return SCHED_ESTABLISH_LINE_OF_FIRE;
+	}
+
+	return BaseClass::SelectFailSchedule( failedSchedule, failedTask, taskFailCode );
 }
 
 int CNPC_AlienSlave::TranslateSchedule( int a0 )
@@ -289,15 +356,16 @@ void CNPC_AlienSlave::StartTask( Task_t const* a0 )
 	BaseClass::StartTask( a0 );
 }
 
-void CNPC_AlienSlave::RunTask( Task_t const* a0 )
+void CNPC_AlienSlave::RunTask( const Task_t *pTask )
 {
-	if ( a0->iTask == TASK_GET_PATH_TO_ENEMY_LOS )
+	if ( pTask->iTask == TASK_GET_PATH_TO_ENEMY_LOS )
 	{
-		Task_t task = { TASK_GET_PATH_TO_ENEMY_LKP_LOS, a0->flTaskData };
+		Task_t task = { TASK_GET_PATH_TO_ENEMY_LKP_LOS, pTask->flTaskData };
 		RunTask( &task );
+		return;
 	}
 
-	BaseClass::RunTask( a0 );
+	BaseClass::RunTask( pTask );
 }
 
 bool CNPC_AlienSlave::IsInterruptable()
@@ -331,22 +399,34 @@ void CNPC_AlienSlave::IdleSound()
 	EmitSound( "NPC_Vortigaunt.Idle" );
 }
 
-void CNPC_AlienSlave::PainSound( CTakeDamageInfo const& a0 )
+void CNPC_AlienSlave::PainSound( const CTakeDamageInfo &info )
 {
-	BaseClass::PainSound( a0 );
+	if ( gpGlobals->curtime > m_flNextPainSoundTime )
+	{
+		EmitSound( "NPC_Vortigaunt.Pain" );
+		m_flNextPainSoundTime = gpGlobals->curtime + RandomFloat( 1.0f, 4.0f );
+	}
 }
 
 bool CNPC_AlienSlave::ShouldPlayIdleSound()
 {
-	return BaseClass::ShouldPlayIdleSound();
+	if ( HasSpawnFlags( SF_NPC_GAG ) || gpGlobals->curtime < m_flNextIdleSoundTime )
+		return false;
+
+	m_flNextIdleSoundTime = gpGlobals->curtime + RandomFloat( 3.0f, 6.0f );
+	return random->RandomInt( 0, 2 ) == 0;
 }
 
 float CNPC_AlienSlave::MaxYawSpeed()
 {
-	if ( GetActivity() == ACT_RANGE_ATTACK1 )
+	switch ( GetActivity() )
+	{
+	case ACT_RANGE_ATTACK1:
 		return 0.0f;
 
-	return 45.0f;
+	default:
+		return 45.0f;
+	}
 }
 
 Vector CNPC_AlienSlave::FacingPosition()
@@ -354,22 +434,50 @@ Vector CNPC_AlienSlave::FacingPosition()
 	return WorldSpaceCenter();
 }
 
-int CNPC_AlienSlave::RangeAttack1Conditions( float a0, float a1 )
+int CNPC_AlienSlave::RangeAttack1Conditions( float flDot, float flDist )
 {
-	return BaseClass::RangeAttack1Conditions( a0, a1 );
+	if ( m_flNextAttack > gpGlobals->curtime )
+		return COND_NONE;
+
+	if ( IsCurSchedule( SCHED_SCENE_GENERIC ) )
+		return COND_NONE;
+
+	if ( flDist <= 70 )
+		return COND_TOO_CLOSE_TO_ATTACK;
+
+	if ( flDist > InnateRange1MaxRange() )
+		return COND_TOO_FAR_TO_ATTACK;
+
+	if ( flDot < 0.707106781187 )
+		return COND_NOT_FACING_ATTACK;
+
+	return COND_CAN_RANGE_ATTACK1;
 }
 
-int CNPC_AlienSlave::MeleeAttack1Conditions( float a0, float a1 )
+int CNPC_AlienSlave::MeleeAttack1Conditions( float flDot, float flDist )
 {
-	if ( a1 <= sk_alien_slave_claw_range.GetFloat() && a0 >= 0.7f )
-		return COND_CAN_MELEE_ATTACK1;
+	if ( flDist > sk_alien_slave_claw_range.GetFloat() )
+		return COND_NONE;
 
-	return COND_NONE;
+	if ( flDot < 0.7 )
+		return COND_NONE;
+
+	return COND_CAN_MELEE_ATTACK1;
 }
 
-int CNPC_AlienSlave::MeleeAttack2Conditions( float a0, float a1 )
+int CNPC_AlienSlave::MeleeAttack2Conditions( float flDot, float flDist )
 {
-	return BaseClass::MeleeAttack2Conditions( a0, a1 );
+	if ( !sk_alien_slave_dispel_enable.GetBool() )
+		return COND_NONE;
+
+	if ( m_flDispelTestTime > gpGlobals->curtime )
+		return COND_NONE;
+
+	if ( flDist > sk_alien_slave_dispel_range.GetFloat() )
+		return COND_NONE;
+
+	m_flDispelTestTime = gpGlobals->curtime + sk_alien_slave_dispel_time.GetFloat();
+	return COND_CAN_MELEE_ATTACK2;
 }
 
 float CNPC_AlienSlave::InnateRange1MaxRange()
@@ -525,6 +633,8 @@ AI_BEGIN_CUSTOM_NPC( npc_cnpc_alienslave, CNPC_AlienSlave )
 
 AI_END_CUSTOM_NPC()
 
+
+float CNPC_AlienSlave::m_flDispelTestTime;
 
 bool CNPC_AlienSlave::IsPossessed() const
 {
