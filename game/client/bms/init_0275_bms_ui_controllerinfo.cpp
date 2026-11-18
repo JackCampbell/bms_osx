@@ -11,6 +11,8 @@
 #include "tier1/ilocalize.h"
 #include "vgui/ISurface.h"
 #include "gamerules.h"
+#include "tier0/icommandline.h"
+#include "inetchannelinfo.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -466,4 +468,97 @@ bool ProxyUIEngineClient::CompareExchangeShareableTextureLock( unsigned int nExp
 unsigned int ProxyUIEngineClient::LoadShareableTextureLock()
 {
 	return GetProxyUIRootPanel()->LoadShareableTextureLock();
+}
+
+const char *ProxyUIEngineClient::GetConsoleVariableAsString( const char *pName )
+{
+	ConVar *pVar = BMSGameUI()->GetCvar()->FindVar( pName );
+	if ( !pVar )
+		return "";
+	return pVar->GetString();
+}
+
+void ProxyUIEngineClient::GetMainMenuBackgroundName( char *pBuffer, int nBufferSize )
+{
+	memset( pBuffer, 0, nBufferSize );
+	BMSGameUI()->GetEngine()->GetMainMenuBackgroundName( pBuffer, nBufferSize );
+}
+
+void ProxyUIEngineClient::GetChapterName( char *pBuffer, int nBufferSize )
+{
+	memset( pBuffer, 0, nBufferSize );
+	BMSGameUI()->GetEngine()->GetChapterName( pBuffer, nBufferSize );
+}
+
+static ProxyUIEngineClient s_ProxyUIEngineClient;
+IProxyUIEngineClient *g_pProxyUIEngineClient = &s_ProxyUIEngineClient;
+
+IProxyUIEngineClient *GetProxyUIEngineClient()
+{
+	return g_pProxyUIEngineClient;
+}
+
+bool ProxyUI_UseOldGameUI()
+{
+	return CommandLine()->FindParm( "-oldgameui" ) != 0;
+}
+
+void ProxyUI_RequestTeamSelection()
+{
+	BMSGameUI()->RequestTeamSelection();
+}
+
+void ProxyUI_SendMessage( ProxyUIMessage &message )
+{
+	const char *pszMessage = message.GetString();
+	BMSGameUI()->SendMessage( pszMessage );
+}
+
+struct ProxyUICurrentServer_t
+{
+	uint16 m_usQueryPort;
+	uint16 m_usConnectionPort;
+	uint32 m_unIP;
+};
+
+static ProxyUICurrentServer_t s_CurrentServer;
+
+static AppId_t GetSteamAppID()
+{
+	if ( steamapicontext && steamapicontext->SteamUtils() )
+		return steamapicontext->SteamUtils()->GetAppID();
+	return 0;
+}
+static bool s_bServerHistoryChanged;
+
+void ProxyUI_OnConnectToServer( uint32 unIP, int nConnectionPort, int nQueryPort )
+{
+	INetChannelInfo *pNetChannel = BMSGameUI()->GetEngine()->GetNetChannelInfo();
+	if ( !unIP || !nQueryPort || !pNetChannel || pNetChannel->IsLoopback() )
+		return;
+
+	s_CurrentServer.m_unIP = DWordSwap( unIP );
+	s_CurrentServer.m_usConnectionPort = nConnectionPort;
+	s_CurrentServer.m_usQueryPort = nQueryPort;
+	if ( steamapicontext && steamapicontext->SteamMatchmaking() )
+	{
+		steamapicontext->SteamMatchmaking()->AddFavoriteGame( GetSteamAppID(),
+			s_CurrentServer.m_unIP, s_CurrentServer.m_usConnectionPort, s_CurrentServer.m_usQueryPort, k_unFavoriteFlagHistory, time( NULL ) );
+	}
+	s_bServerHistoryChanged = true;
+}
+
+void ProxyUI_OnDisconnectFromServer()
+{
+	if ( s_CurrentServer.m_unIP )
+	{
+		s_CurrentServer.m_unIP = 0;
+		s_CurrentServer.m_usConnectionPort = 0;
+		s_CurrentServer.m_usQueryPort = 0;
+		s_bServerHistoryChanged = true;
+	}
+}
+
+ProxyUIEngineClient::~ProxyUIEngineClient()
+{
 }
