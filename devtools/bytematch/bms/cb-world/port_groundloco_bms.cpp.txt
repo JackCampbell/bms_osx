@@ -230,3 +230,62 @@ void CGroundBotAILocomotion::FaceTowards( const Vector &target )
 		body->OnYawUpdate( desiredYaw );
 	}
 }
+
+bool CGroundBotAILocomotion::DetectCollision( trace_t *pTrace, int &recursionLimit, const Vector &from, const Vector &to, const Vector &vecMins, const Vector &vecMaxs )
+{
+	CBaseEntity *ignore = m_ignorePhysicsPropTimer.IsElapsed() ? NULL : m_ignorePhysicsProp;
+	CGroundLocomotionCollisionTraceFilter filter( GetBot(), ignore, COLLISION_GROUP_NONE );
+
+	IBody *body = GetBot()->GetBodyInterface();
+
+	TraceHull( from, to, vecMins, vecMaxs, body->GetSolidMask(), &filter, pTrace );
+
+	if ( !pTrace->DidHit() )
+		return false;
+
+	//
+	// A collision occurred - resolve it
+	//
+
+	// bust through "flimsy" breakables and keep on going
+	if ( pTrace->DidHitNonWorldEntity() && pTrace->m_pEnt != NULL )
+	{
+		CBaseEntity *other = pTrace->m_pEnt;
+
+		if ( !other->MyCombatCharacterPointer() && IsEntityTraversable( other, IMMEDIATELY ) /*&& IsFlimsy( other )*/ )
+		{
+			if ( recursionLimit <= 0 ) 
+				return true;
+
+			--recursionLimit;
+
+			// break the weak breakable we collided with
+			CTakeDamageInfo damageInfo( GetBot()->GetEntity(), GetBot()->GetEntity(), 100.0f, DMG_CRUSH );
+			CalculateExplosiveDamageForce( &damageInfo, GetMotionVector(), pTrace->endpos );
+			other->TakeDamage( damageInfo );
+
+			// retry trace now that the breakable is out of the way
+			return DetectCollision( pTrace, recursionLimit, from, to, vecMins, vecMaxs );
+		}
+	}
+
+	/// @todo Only invoke OnContact() and Touch() once per collision pair
+	// inform other components of collision
+	if ( GetBot()->ShouldTouch( pTrace->m_pEnt ) )
+	{
+		GetBot()->OnContact( pTrace->m_pEnt, pTrace );
+	}
+
+	INextBot *them = dynamic_cast< INextBot * >( pTrace->m_pEnt );
+	if ( them && them->ShouldTouch( m_nextBot ) )
+	{
+		/// @todo construct mirror of trace
+		them->OnContact( m_nextBot );
+	}
+	else
+	{
+		pTrace->m_pEnt->Touch( GetBot()->GetEntity() );
+	}
+
+	return true;
+}

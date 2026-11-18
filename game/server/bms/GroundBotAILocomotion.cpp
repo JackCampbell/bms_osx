@@ -476,10 +476,10 @@ void CGroundBotAILocomotion::DriveTo( const Vector &pos )
  */
 bool CGroundBotAILocomotion::DetectCollision( trace_t *pTrace, int &recursionLimit, const Vector &from, const Vector &to, const Vector &vecMins, const Vector &vecMaxs )
 {
-	IBody *body = GetBot()->GetBodyInterface();
-
 	CBaseEntity *ignore = m_ignorePhysicsPropTimer.IsElapsed() ? NULL : m_ignorePhysicsProp;
-	CGroundLocomotionCollisionTraceFilter filter( GetBot(), ignore, body->GetCollisionGroup() );
+	CGroundLocomotionCollisionTraceFilter filter( GetBot(), ignore, COLLISION_GROUP_NONE );
+
+	IBody *body = GetBot()->GetBodyInterface();
 
 	TraceHull( from, to, vecMins, vecMaxs, body->GetSolidMask(), &filter, pTrace );
 
