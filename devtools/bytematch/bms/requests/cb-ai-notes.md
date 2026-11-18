@@ -77,6 +77,8 @@ the derived factories); virtuals in retail vtable order; bodies are stubs that f
 | `ai_baseflyer.h` | `CAI_BaseFlyer` : `CAI_BaseAviator<CAI_BaseNPC>` | 0xe68 | |
 | `ai_baseswimmer.h` | `CAI_BaseSwimmer` : `CAI_BaseFlyer` | 0xe6c | |
 | `ai_basehelicopter.h` | `CAI_BaseHelicopter` : `CAI_BaseAviator<CAI_TrackPather>`, `CTargetMotionEvent` | 0xfb4 | `m_RotorSound` is 20 bytes of storage until bms-cb-world's `dopplereffecthelper.h` is merged |
+| `ai_basesentry.h` | `CAI_BaseSentry` : `CAI_BaseNPC` | 0xecc | `DEFINE_CUSTOM_AI` last (loader 0xec8) |
+| `ai_baselandvehicle.h` | `CAI_BaseLandVehicle` : `CAI_BlendedNPC` | 0xe68 | aim-cone fields 0xe50-0xe60 unnamed; loader 0xe64 |
 | `ai_baseaviator.h` | `template CAI_BaseAviator<BASE>` | base + 0x2c | flight-model virtuals 616-645 (on CAI_BaseNPC) |
 | `ai_behaviortreehost.h` | `template CAI_BehaviorTreeHost<BASE>` | base + 0x44 | `BEGIN_BEHAVIORTREEHOST_DATADESC( typedef )` + `DEFINE_BEHAVIORTREEHOST_FIELDS()` emit the instantiation's datamap under the retail typedef name (`CNPC_HazardousEnvironmentCombatUnit_BehaviorTreeHost`) |
 
