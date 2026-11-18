@@ -19,6 +19,12 @@ inline Vector &CodeLightOrigin( newLightPoint_t *pLight )
 	return *reinterpret_cast< Vector * >( pLight->m_nUnknown08 );
 }
 
+// newLightPoint_t +0x34
+inline float &CodeLightUnknown34( newLightPoint_t *pLight )
+{
+	return *reinterpret_cast< float * >( &pLight->m_nUnknown34[0] );
+}
+
 // newLightShadowFace_t +0x2c
 inline Vector &CodeLightFaceOrigin( newLightShadowFace_t &face )
 {
