@@ -1113,7 +1113,7 @@ void SectionedListPanel::ApplySettings(KeyValues *inResourceData)
 	}
 	if (IsProportional())
 	{
-		m_iLineSpacing = scheme()->GetProportionalScaledValueEx(GetScheme(), m_iLineSpacing);
+		m_iLineSpacing = scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), m_iLineSpacing);
 	}
 
 	m_iSectionGap = inResourceData->GetInt("sectiongap", 0);
@@ -1124,8 +1124,8 @@ void SectionedListPanel::ApplySettings(KeyValues *inResourceData)
 	m_iLineGap = inResourceData->GetInt( "linegap", 0 );
 	if (IsProportional())
 	{
-		m_iSectionGap = scheme()->GetProportionalScaledValueEx(GetScheme(), m_iSectionGap);
-		m_iLineGap = scheme()->GetProportionalScaledValueEx( GetScheme(), m_iLineGap );
+		m_iSectionGap = scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), m_iSectionGap);
+		m_iLineGap = scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), m_iLineGap );
 	}
 }
 
