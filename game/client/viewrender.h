@@ -413,6 +413,7 @@ public:
 	virtual void		  SetCurrentlyDrawingEntity( C_BaseEntity *pEnt );
 
 	virtual bool		UpdateShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView );
+	virtual bool		UpdateCSMShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView, bool bFlag0, bool bFlag1, bool bFlag2, bool bFlag3, bool bFlag4, bool bDynamic );
 
 	int GetBaseDrawFlags() { return m_BaseDrawFlags; }
 	virtual bool ShouldForceNoVis()  { return m_bForceNoVis; }

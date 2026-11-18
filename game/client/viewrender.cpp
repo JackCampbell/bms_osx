@@ -1308,6 +1308,13 @@ bool CViewRender::UpdateShadowDepthTexture( ITexture *pRenderTarget, ITexture *p
 	return true;
 }
 
+// Placeholder until the retail body (client.so 0x708640) is reconstructed.
+bool CViewRender::UpdateCSMShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView, bool bFlag0, bool bFlag1, bool bFlag2, bool bFlag3, bool bFlag4, bool bDynamic )
+{
+	return UpdateShadowDepthTexture( pRenderTarget, pDepthTexture, shadowView );
+}
+#line 1310
+
 //-----------------------------------------------------------------------------
 // Purpose: Renders world and all entities, etc.
 //-----------------------------------------------------------------------------
