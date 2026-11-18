@@ -21,10 +21,8 @@ class C_NPC_AlienSlave : public C_AI_BaseNPC
 	DECLARE_CLIENTCLASS();
 
 public:
-	C_NPC_AlienSlave()
+	C_NPC_AlienSlave() : m_pEyeEffect( NULL ), m_pTelekinesisEffect( NULL )
 	{
-		m_pEyeEffect = NULL;
-		m_pTelekinesisEffect = NULL;
 	}
 
 	virtual void	OnDataChanged( DataUpdateType_t updateType );
@@ -59,9 +57,12 @@ void C_NPC_AlienSlave::OnDataChanged( DataUpdateType_t updateType )
 	m_iLeftHandAttachment = LookupAttachment( "leftclaw" );
 	m_iRightHandAttachment = LookupAttachment( "rightclaw" );
 
-	if ( m_bIsPossessed && !m_pEyeEffect )
+	if ( m_bIsPossessed )
 	{
-		m_pEyeEffect = ParticleProp()->Create( "vortigaunt_evil_eye_test", PATTACH_POINT_FOLLOW, LookupAttachment( "eyes" ) );
+		if ( !m_pEyeEffect )
+		{
+			m_pEyeEffect = ParticleProp()->Create( "vortigaunt_evil_eye_test", PATTACH_POINT_FOLLOW, LookupAttachment( "eyes" ) );
+		}
 	}
 
 	if ( !m_bIsPossessed && m_pEyeEffect )
