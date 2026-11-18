@@ -417,16 +417,13 @@ bool CAI_BaseZombie::FindNearestPhysicsObject( int iMaxMass )
 		if ( !FVisible( pList[i] ) )
 			continue;
 
-		if ( hl2_episodic.GetBool() )
-		{
-			// Skip things that the enemy can't see. Do we want this as a general thing? 
-			// The case for this feature is that zombies who are pursuing the player will
-			// stop along the way to swat objects at the player who is around the corner or 
-			// otherwise not in a place that the object has a hope of hitting. This diversion
-			// makes the zombies very late (in a random fashion) getting where they are going. (sjb 1/2/06)
-			if( !GetEnemy()->FVisible( pList[i] ) )
-				continue;
-		}
+		// Skip things that the enemy can't see. Do we want this as a general thing? 
+		// The case for this feature is that zombies who are pursuing the player will
+		// stop along the way to swat objects at the player who is around the corner or 
+		// otherwise not in a place that the object has a hope of hitting. This diversion
+		// makes the zombies very late (in a random fashion) getting where they are going. (sjb 1/2/06)
+		if( !GetEnemy()->FVisible( pList[i] ) )
+			continue;
 
 		// Make this the last check, since it makes a string.
 		// Don't swat server ragdolls!
@@ -434,6 +431,9 @@ bool CAI_BaseZombie::FindNearestPhysicsObject( int iMaxMass )
 			continue;
 			
 		if ( FClassnameIs( pList[ i ], "prop_ragdoll" ) )
+			continue;
+
+		if ( FClassnameIs( pList[ i ], "prop_flare" ) )
 			continue;
 
 		// The object must also be closer to the zombie than it is to the enemy
@@ -876,8 +876,8 @@ int CAI_BaseZombie::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 		Scorch( ZOMBIE_SCORCH_RATE, ZOMBIE_MIN_RENDERCOLOR );
 	}
 
-	// Take some percentage of damage from bullets (unless hit in the crab). Always take full buckshot & sniper damage
-	if ( !m_bHeadShot && (info.GetDamageType() & DMG_BULLET) && !(info.GetDamageType() & (DMG_BUCKSHOT|DMG_SNIPER)) )
+	// Take some percentage of damage from bullets (unless hit in the crab). Always take full buckshot damage
+	if ( !m_bHeadShot && (info.GetDamageType() & DMG_BULLET) && !(info.GetDamageType() & DMG_BUCKSHOT) )
 	{
 		info.ScaleDamage( ZOMBIE_BULLET_DAMAGE_SCALE );
 	}
@@ -891,16 +891,14 @@ int CAI_BaseZombie::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 
 	// flDamageThreshold is what percentage of the creature's max health
 	// this amount of damage represents. (clips at 1.0)
-	float flDamageThreshold = MIN( 1, info.GetDamage() / m_iMaxHealth );
+	float flDamageThreshold = MIN( info.GetDamage() / m_iMaxHealth, 1 );
 	
 	// Being chopped up by a sharp physics object is a pretty special case
 	// so we handle it with some special code. Mainly for 
 	// Ravenholm's helicopter traps right now (sjb).
 	bool bChopped = IsChopped(info);
-	bool bSquashed = false;
-	bool bKilledByVehicle = ( ( info.GetDamageType() & DMG_VEHICLE ) != 0 );
 
-	if( !m_fIsTorso && (bChopped || bSquashed) && !bKilledByVehicle && !(info.GetDamageType() & DMG_REMOVENORAGDOLL) )
+	if( !m_fIsTorso && bChopped && !(info.GetDamageType() & DMG_REMOVENORAGDOLL) )
 	{
 		if( bChopped )
 		{
@@ -944,31 +942,14 @@ int CAI_BaseZombie::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 
 		if( ShouldBecomeTorso( info, flDamageThreshold ) )
 		{
-			bool bHitByCombineCannon = (inputInfo.GetAmmoType() == GetAmmoDef()->Index("CombineHeavyCannon"));
-
 			if ( CanBecomeLiveTorso() )
 			{
 				BecomeTorso( vec3_origin, inputInfo.GetDamageForce() * 0.50 );
 
-				if ( ( info.GetDamageType() & DMG_BLAST) && random->RandomInt( 0, 1 ) == 0 )
-				{
-					Ignite( 5.0 + random->RandomFloat( 0.0, 5.0 ) );
-				}
-
-				// For Combine cannon impacts
-				if ( hl2_episodic.GetBool() )
-				{
-					if ( bHitByCombineCannon )
-					{
-						// Catch on fire.
-						Ignite( 5.0f + random->RandomFloat( 0.0f, 5.0f ) );
-					}
-				}
-
 				if (flDamageThreshold >= 1.0)
 				{
 					m_iHealth = 0;
-					BecomeRagdollOnClient( info.GetDamageForce() );
+					BecomeRagdoll( inputInfo, inputInfo.GetDamageForce() );
 				}
 			}
 			else if ( random->RandomInt(1, 3) == 1 )
@@ -2430,11 +2411,15 @@ void CAI_BaseZombie::ReleaseHeadcrab( const CTakeDamageInfo &info, const Vector 
 
 	if( fRagdollCrab )
 	{
-		//Vector vecForce = Vector( 0, 0, random->RandomFloat( 700, 1100 ) );
-		CBaseEntity *pGib = CreateRagGib( GetHeadcrabModel(), vecOrigin, GetLocalAngles(), vecVelocity, 15, ShouldIgniteZombieGib() );
+		CBaseEntity *pGib = CreateServerRagdollSubmodel( this, GetHeadcrabModel(), vecOrigin, GetLocalAngles(), COLLISION_GROUP_INTERACTIVE_DEBRIS, vecVelocity );
 
 		if ( pGib )
 		{
+			FixupBurningServerRagdoll( pGib );
+			PhysSetEntityGameFlags( pGib, FVPHYSICS_NO_SELF_COLLISIONS );
+			float flHealth = MAX( fabs( info.GetDamage() ), 10.0f );
+			pGib->SetHealth( flHealth );
+
 			CBaseAnimating *pAnimatingGib = dynamic_cast<CBaseAnimating*>(pGib);
 
 			// don't collide with this thing ever
@@ -2551,7 +2536,7 @@ void CAI_BaseZombie::ReleaseHeadcrab( const CTakeDamageInfo &info, const Vector 
 
 	if( fRagdollBody )
 	{
-		BecomeRagdollOnClient( vec3_origin );
+		BecomeRagdoll( info, vecVelocity );
 	}
 }
 

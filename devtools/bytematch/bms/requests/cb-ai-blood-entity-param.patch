@@ -1,0 +1,38 @@
+diff --git a/game/shared/util_shared.cpp b/game/shared/util_shared.cpp
+index 554ecf4b..733b8d30 100644
+--- a/game/shared/util_shared.cpp
++++ b/game/shared/util_shared.cpp
+@@ -773,7 +773,7 @@ void UTIL_Tracer( const Vector &vecStart, const Vector &vecEnd, int iEntIndex,
+ }
+ 
+ 
+-void UTIL_BloodDrips( const Vector &origin, const Vector &direction, int color, int amount )
++void UTIL_BloodDrips( const Vector &origin, const Vector &direction, int color, int amount, CBaseEntity *pEntity )
+ {
+ 	if ( !UTIL_ShouldShowBlood( color ) )
+ 		return;
+@@ -889,7 +889,7 @@ void UTIL_BloodDecalTrace( trace_t *pTrace, int bloodColor )
+ //			color - 
+ //			amount - 
+ //-----------------------------------------------------------------------------
+-void UTIL_BloodImpact( const Vector &pos, const Vector &dir, int color, int amount )
++void UTIL_BloodImpact( const Vector &pos, const Vector &dir, int color, int amount, CBaseEntity *pEntity )
+ {
+ 	CEffectData	data;
+ 
+diff --git a/game/shared/util_shared.h b/game/shared/util_shared.h
+index 6900b063..457b3887 100644
+--- a/game/shared/util_shared.h
++++ b/game/shared/util_shared.h
+@@ -346,9 +346,9 @@ void		UTIL_Tracer( const Vector &vecStart, const Vector &vecEnd, int iEntIndex =
+ 
+ bool		UTIL_IsLowViolence( void );
+ bool		UTIL_ShouldShowBlood( int bloodColor );
+-void		UTIL_BloodDrips( const Vector &origin, const Vector &direction, int color, int amount );
++void		UTIL_BloodDrips( const Vector &origin, const Vector &direction, int color, int amount, CBaseEntity *pEntity = NULL );
+ 
+-void		UTIL_BloodImpact( const Vector &pos, const Vector &dir, int color, int amount );
++void		UTIL_BloodImpact( const Vector &pos, const Vector &dir, int color, int amount, CBaseEntity *pEntity = NULL );
+ void		UTIL_BloodDecalTrace( trace_t *pTrace, int bloodColor );
+ void		UTIL_DecalTrace( trace_t *pTrace, char const *decalName );
+ bool		UTIL_IsSpaceEmpty( CBaseEntity *pMainEnt, const Vector &vMin, const Vector &vMax );
