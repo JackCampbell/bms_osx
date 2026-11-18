@@ -4345,6 +4345,9 @@ BEGIN_DATADESC( CBaseVPhysicsTrigger )
 	DEFINE_INPUTFUNC( FIELD_VOID, "Toggle", InputToggle ),
 END_DATADESC()
 
+IMPLEMENT_SERVERCLASS_ST( CBaseVPhysicsTrigger, DT_BaseVPhysicsTrigger )
+END_SEND_TABLE()
+
 //------------------------------------------------------------------------------
 // Spawn
 //------------------------------------------------------------------------------

@@ -117,7 +117,7 @@ public:
 	void Spawn( void );
 	void MultiTouch( CBaseEntity *pOther );
 	void MultiWaitOver( void );
-	void ActivateMultiTrigger(CBaseEntity *pActivator);
+	virtual void ActivateMultiTrigger(CBaseEntity *pActivator);
 
 	DECLARE_DATADESC();
 
@@ -142,6 +142,7 @@ class CBaseVPhysicsTrigger : public CBaseEntity
 
 public:
 	DECLARE_DATADESC();
+	DECLARE_SERVERCLASS();
 
 	virtual void Spawn();
 	virtual void UpdateOnRemove();
@@ -161,7 +162,7 @@ public:
 	
 
 protected:
-	bool						m_bDisabled;
+	CNetworkVarForDerived( bool, m_bDisabled );
 	string_t					m_iFilterName;
 	CHandle<class CBaseFilter>	m_hFilter;
 };

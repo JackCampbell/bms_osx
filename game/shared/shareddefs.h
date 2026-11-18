@@ -691,7 +691,8 @@ struct FireBulletsInfo_t
 		m_vecDirShooting.Init( VEC_T_NAN, VEC_T_NAN, VEC_T_NAN );
 #endif
 		m_bPrimaryAttack = true;
-		m_bUseServerRandomSeed = false;
+		m_flUnknown50 = 200.0f;
+		m_flImpactSoundVolume = 64.0f;
 	}
 
 	FireBulletsInfo_t( int nShots, const Vector &vecSrc, const Vector &vecDir, const Vector &vecSpread, float flDistance, int nAmmoType, bool bPrimaryAttack = true )
@@ -710,7 +711,8 @@ struct FireBulletsInfo_t
 		m_pAdditionalIgnoreEnt = NULL;
 		m_flDamageForceScale = 1.0f;
 		m_bPrimaryAttack = bPrimaryAttack;
-		m_bUseServerRandomSeed = false;
+		m_flUnknown50 = 200.0f;
+		m_flImpactSoundVolume = 64.0f;
 	}
 
 	int m_iShots;
@@ -727,7 +729,8 @@ struct FireBulletsInfo_t
 	CBaseEntity *m_pAttacker;
 	CBaseEntity *m_pAdditionalIgnoreEnt;
 	bool m_bPrimaryAttack;
-	bool m_bUseServerRandomSeed;
+	float m_flUnknown50;			// name unknown
+	float m_flImpactSoundVolume;	// name unknown; SOUND_BULLET_IMPACT volume in FireBullets
 };
 
 //-----------------------------------------------------------------------------
