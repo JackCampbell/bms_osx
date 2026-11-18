@@ -354,6 +354,7 @@ enum
 	LUMP_FACES_HDR					= 58,	// HDR maps may have different face data.
 	LUMP_MAP_FLAGS                  = 59,   // extended level-wide flags. not present in all levels
 	LUMP_OVERLAY_FADES				= 60,	// Fade distances for overlays
+	LUMP_DISP_MULTIBLEND			= 61,	// Displacement multiblend info (CDispMultiBlend per vert)
 };
 
 
@@ -637,6 +638,9 @@ public:
 };
 
 #define MAX_MULTIBLEND_CHANNELS		4
+
+#define DISP_INFO_FLAG_HAS_MULTIBLEND	0x40000000
+#define DISP_INFO_FLAG_MAGIC			0x80000000
 
 class CDispMultiBlend
 {

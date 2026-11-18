@@ -1,0 +1,68 @@
+//========= Copyright Valve Corporation, All rights reserved. ============//
+//
+// Purpose: 
+//
+//=============================================================================//
+
+#include "cbase.h"
+#include "bms_warmupstate.h"
+#include "bm_mp_gamerules.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+static ConVar mp_warmup_time( "mp_warmup_time", "30", FCVAR_GAMEDLL|FCVAR_NOTIFY, "Length of the warm up round in seconds.", true, 0.0f, false, 0.0f );
+static ConVar mp_warmup_intermission_time( "mp_warmup_intermission_time", "5", FCVAR_GAMEDLL|FCVAR_NOTIFY, "Post-warmup freeze time in seconds.", true, 0.0f, false, 0.0f );
+
+BEGIN_SEND_TABLE_NOBASE( CBM_GameRulesStateWarmup, DT_BM_GameRulesStateWarmup )
+	SendPropFloat( SENDINFO( m_flStateDoneTime ) ),
+	SendPropInt( SENDINFO( m_nNextState ) ),
+	SendPropBool( SENDINFO( m_bIsInIntermission ) ),
+END_SEND_TABLE()
+
+void CBM_GameRulesStateWarmup::OnStateEnter( void )
+{
+	m_flStateDoneTime = gpGlobals->curtime + mp_warmup_time.GetFloat();
+	m_bIsInIntermission = false;
+
+	IGameEvent *event = gameeventmanager->CreateEvent( "warmup_start" );
+	gameeventmanager->FireEvent( event );
+}
+
+void CBM_GameRulesStateWarmup::OnStateLeave( void )
+{
+}
+
+float CBM_GameRulesStateWarmup::GetIntermissionTime( void ) const
+{
+	return mp_warmup_intermission_time.GetFloat();
+}
+
+bool CBM_GameRulesStateWarmup::HasPostStateIntermission( void ) const
+{
+	return true;
+}
+
+bool CBM_GameRulesStateWarmup::IsStateDone( void )
+{
+	return IsInIntermission() && GetRemainingTime() <= 0.0f;
+}
+
+void CBM_GameRulesStateWarmup::OnStateThink( void )
+{
+	if ( !IsInIntermission() && GetRemainingTime() <= 0.0f )
+	{
+		GoToIntermission();
+	}
+}
+
+void CBM_GameRulesStateWarmup::GoToIntermission( void )
+{
+	BaseClass::GoToIntermission();
+
+	CBM_MP_GameRules *pRules = BlackMesaMPGameRules();
+	if ( pRules )
+	{
+		pRules->FreezeAllPlayers();
+	}
+}
