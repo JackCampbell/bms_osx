@@ -271,7 +271,7 @@ def run(mod, obj_hits_fn=None, xval=True):
         # disagreements that still name the right Class::method (changed parameters, clones)
         from common import demangle_elf, qualname
         nm = sorted({x for _, g, t in dis for x in (g, t) if x})
-        dq = {n: qualname(d) for n, d in zip(nm, demangle_elf([n.lstrip('_') for n in nm]))}
+        dq = {n: qualname(d) for n, d in zip(nm, demangle_elf(nm))}
         xv['vs_srv_same_qualname'] = dict(collections.Counter(m for m, g, t in dis if g and dq.get(g) == dq.get(t)))
         xv['vs_srv'] = {lab(k): v for k, v in c.items()}
         xv['vs_srv_bytes'] = {lab(k): v for k, v in cb.items()}

@@ -244,6 +244,7 @@ class ELFImage:
                     tinames[L - 4] = s.decode()
         dem = dict(zip(tinames.values(), demangle_elf(['_ZTS' + n for n in tinames.values()])))
         self.typeinfo = {a: dem[n].replace('typeinfo name for ', '') for a, n in tinames.items()}
+        self.typeinfo_raw = dict(tinames)
         tlo, thi = self.text['addr'], self.text['addr'] + self.text['size']
         self.vtables = []
         tiaddrs = set(self.typeinfo)

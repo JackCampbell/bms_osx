@@ -11,9 +11,10 @@ from gccanchor import alias_key
 def score(mod, res, R, srv):
     c = collections.Counter()
     bad = collections.defaultdict(list)
+    twin = any(v[3] == 'srv-twin' for v in srv.values())
     for t, (r, conf, meth, ev) in res.items():
         s = srv.get(t)
-        if s is None or s[2] < 0.9:
+        if s is None or s[2] < 0.9 or (twin and s[3] != 'srv-twin'):
             continue
         got = R.funcs[r].mangled or ''
         ok = alias_key(got) == alias_key(s[0])

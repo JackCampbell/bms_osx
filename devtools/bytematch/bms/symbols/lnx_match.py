@@ -154,6 +154,38 @@ def rename_mangled(mangled, newcls):
     return 'ZN' + cv + ''.join(_src(x) for x in newcls.split('::')) + meth + 'E' + params
 
 
+_SUBST = re.compile(r'S[0-9A-Z]*_')
+
+
+_prefix_cache = {}
+
+
+def rescope_mangled(mangled, oldcls, newraw):
+    """Re-scope an Itanium member name from class `oldcls` (demangled) to the class whose RTTI type name
+    is `newraw` (e.g. '14CEntityFactoryI6CWorldE', 'N4vgui5PanelE'). Handles template classes. None if the
+    class prefix cannot be located or the substitution structure would change."""
+    m = mangled.lstrip('_')
+    if not m.startswith('ZN'):
+        return None
+    p = 2
+    while p < len(m) and m[p] in 'rVK':
+        p += 1
+    cv, body = m[2:p], m[p:]
+    key = (body, oldcls)
+    if key not in _prefix_cache:
+        cands = [(k, w) for k in range(1, min(len(body), 400)) for w in (False, True)]
+        dem = demangle_elf(['_ZTS' + (f'N{body[:k]}E' if w else body[:k]) for k, w in cands])
+        _prefix_cache[key] = next((k for (k, w), d in zip(cands, dem) if d == 'typeinfo name for ' + oldcls), None)
+    k = _prefix_cache[key]
+    if k is None:
+        return None
+    new = newraw[1:-1] if newraw.startswith('N') and newraw.endswith('E') else newraw
+    rest = body[k:]
+    if _SUBST.search(re.sub(r'S[tabsiod](?![0-9A-Z]*_)', '', rest)):
+        return None   # substitutions may refer to the old class components
+    return '_ZN' + cv + new + rest
+
+
 class LMatcher(Matcher):
     def __init__(self, T, M, tf, mf):
         super().__init__(T, M, tf, mf, crt={})
@@ -298,6 +330,20 @@ class LMatcher(Matcher):
                     mp[i] = (j, 0.8)
         return mp
 
+    def _derived_mangled(self, rm, rep, c):
+        """Mangled name for target class c's override of the reference method rm (at rep)."""
+        if not rm:
+            return None
+        raw = getattr(self.T, 'typeinfo_raw', {}).get(self.T.ti_of_cls.get(c))
+        d = self.M.funcs[rep].name or ''
+        if raw and '::' in qualname(d) and 'thunk to ' not in d:
+            name, _ = split_params(d)
+            mg = rescope_mangled(rm, name.rsplit('::', 1)[0], raw)
+            if mg:
+                return mg
+        mg = rename_mangled(rm, c)
+        return '_' + mg if mg else None
+
     def anchor_vtables_itanium(self, scored=False):
         votes = collections.defaultdict(collections.Counter)
         names = collections.defaultdict(collections.Counter)
@@ -338,7 +384,7 @@ class LMatcher(Matcher):
                 (meth, tail), rep = mm
                 dem = f'{c}::{meth}{tail}' if not meth.startswith('~') else f'{c}::~{c.rsplit("::", 1)[-1].split("<")[0]}{tail}'
                 rm = self.M.funcs[rep].mangled
-                mg = rename_mangled(rm, c) if rm else None
+                mg = self._derived_mangled(rm, rep, c)
                 tag = 'inherits it in the reference' if x == c else f'class absent from reference; slot of {x}'
                 names[ft][(mg or dem, dem)] += w
                 why.setdefault((ft, (mg or dem, dem)), f'vtable {c} slot {i} overrides {meth} ({tag})')

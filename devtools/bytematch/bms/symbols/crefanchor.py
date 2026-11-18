@@ -12,6 +12,7 @@ known. Stages, each only for target functions not yet paired:
                 instructions, sizes within 10%
   cref-order    equal-length gaps between consecutive monotone anchors (link order = VPC $File order,
                 functions of a TU stay together), paired in order when sizes agree
+  cref-near     remaining gap functions whose mnemonic sequences are >= 90% similar (mutual best)
 
 -> {target addr: (ref addr, conf, method, evidence)}"""
 import bisect, collections, os, re
@@ -24,6 +25,7 @@ R_386_GOT32, R_386_GOT32X = 3, 43
 MIN_FIXED = 8
 SAMEOPS_MIN_INSNS = 12
 ORDER_MAX_GAP = 12
+NEAR_RATIO, NEAR_MARGIN, NEAR_MAX_GAP = 0.9, 0.05, 40
 
 
 def reloc_offsets(path):
@@ -295,7 +297,60 @@ def anchors(mod, T, R, seeds=None):
                                               f'{R.funcs[y].mangled or hex(y)} in {R.obj_of.get(y, "?")}, size '
                                               f'{T.funcs[x].size} vs {R.funcs[y].size}'])
             stats['order'] += 1
+    near(T, R, rf, pats, out, chain, stats)
     return out, dict(stats)
+
+
+def _mnems(img, a, pats=None):
+    if pats is not None:
+        code, mask = pats[a]
+        c = canon(code, mask) if code else None
+    else:
+        c = canon(img.read(a, img.funcs[a].size))
+    return [s[0] for s, _ in c] if c else None
+
+
+def near(T, R, rf, pats, out, chain, stats):
+    """cref-near: inside the gaps left between monotone anchors, pair functions whose mnemonic sequences
+    are >= NEAR_RATIO similar (mutual best, margin NEAR_MARGIN): drifted functions of the same TU."""
+    import difflib
+    for t, v in out.items():
+        chain.setdefault(t, v[0])
+    mono = _monotone(chain)
+    tst, rst = sorted(T.funcs), sorted(rf)
+    paired_r = set(chain.values())
+    tm, rm = {}, {}
+    for (t0, r0), (t1, r1) in zip(mono, mono[1:]):
+        i0, i1 = bisect.bisect_right(tst, t0), bisect.bisect_left(tst, t1)
+        j0, j1 = bisect.bisect_right(rst, r0), bisect.bisect_left(rst, r1)
+        gt = [a for a in tst[i0:i1] if a not in chain and T.funcs[a].size >= 16]
+        gr = [a for a in rst[j0:j1] if a not in paired_r and R.funcs[a].size >= 16]
+        if not gt or not gr or len(gt) > NEAR_MAX_GAP or len(gr) > NEAR_MAX_GAP:
+            continue
+        sc = {}
+        for x in gt:
+            for y in gr:
+                a, b = T.funcs[x].size, R.funcs[y].size
+                if min(a, b) / max(a, b) < 0.7:
+                    continue
+                if x not in tm:
+                    tm[x] = _mnems(T, x)
+                if y not in rm:
+                    rm[y] = _mnems(R, y, pats)
+                if not tm[x] or not rm[y] or len(tm[x]) < 8:
+                    continue
+                sc[(x, y)] = difflib.SequenceMatcher(None, tm[x], rm[y], autojunk=False).ratio()
+        for (x, y), s in sc.items():
+            if s < NEAR_RATIO:
+                continue
+            alt_x = max((v for (p, q), v in sc.items() if p == x and q != y), default=0)
+            alt_y = max((v for (p, q), v in sc.items() if q == y and p != x), default=0)
+            if s - max(alt_x, alt_y) < NEAR_MARGIN or x in out:
+                continue
+            out[x] = (y, 0.8, 'cref-near', [f'mnemonic sequence {s:.2f} similar to compiled {R.funcs[y].mangled or hex(y)} '
+                                            f'in {R.obj_of.get(y, "?")} (next {max(alt_x, alt_y):.2f}), between ordered '
+                                            f'anchors'])
+            stats['near'] += 1
 
 
 def _monotone(chain):
