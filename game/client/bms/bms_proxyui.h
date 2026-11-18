@@ -191,19 +191,32 @@ private:
 
 ProxyGameUI *BMSGameUI();
 
-// A JSON object sent to the external UI ({ "id": ..., members... }).
+// A JSON object sent to the external UI ({ "id": ..., members... }). Members of arrays pass a NULL name.
 class ProxyUIMessage
 {
 public:
 	ProxyUIMessage( const char *pszId );
 	~ProxyUIMessage();
 
+	void AddBool( const char *pszName, bool bValue );
+	void AddInt( const char *pszName, int nValue );
+	void AddFloat( const char *pszName, float flValue );
+	void AddString( const char *pszName, const char *pszValue );
+	void BeginArray( const char *pszName );
+	void EndArray();
+	void BeginObject( const char *pszName );
+	void EndObject();
+
+	// Closes every open array and object.
 	const char *GetString();
 
 private:
 	struct Impl;
 	Impl *m_pImpl;
 };
+
+// Parses a JSON object from the external UI into KeyValues named "message"; NULL if it isn't one.
+KeyValues *ProxyUI_ParseMessage( const char *pszMessage );
 
 // ProxyUIEngineClient's file (link 275).
 IProxyUIEngineClient *GetProxyUIEngineClient();

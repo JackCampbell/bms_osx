@@ -6,3 +6,5 @@
 # CBlackMesaTeamMenu's destructors, OnCommand, slot 286 and OnKeyCodePressed follow CBlackMesaLoadFadePanel's
 # Update thunk and panel-map helpers; they open the team menu's TU (289, ccl-world-a).
 0x425600 0x425950 289
+# ProxyUIRootPanel's input forwarders call BMSGameUI() out of line, so they open TU 280, not 278.
+0x4142a0 0x414650 280
