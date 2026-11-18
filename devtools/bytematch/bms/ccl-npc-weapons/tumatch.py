@@ -30,6 +30,9 @@ def masked_eq(rb, code, mask):
     return len(rb) == len(code) and all(m == 0 or a == b for a, b, m in zip(rb, code, mask))
 
 
+RENAMED = {244: 'game/client/fx_tracer.cpp'}
+
+
 def lane_tus():
     out = []
     for l in open(LIST):
@@ -37,7 +40,7 @@ def lane_tus():
             continue
         path, rest = l.split('\t', 1)
         link = int(re.search(r'link (\d+)', rest).group(1))
-        out.append((link, path.strip()))
+        out.append((link, RENAMED.get(link, path.strip())))
     return out
 
 

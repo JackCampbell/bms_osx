@@ -10,4 +10,5 @@ while IFS=$'\t' read -r path rest; do
     if [ -s "$f" ]; then files+=("$f"); break; fi
   done
 done < /Volumes/Storage/sco/bms-survey/briefs/crowbar-client-npc-weapons.txt
+files+=(game/client/fx_tracer.cpp)
 "$HERE/cc.sh" "${files[@]}"

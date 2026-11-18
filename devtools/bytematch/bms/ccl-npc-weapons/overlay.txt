@@ -3,3 +3,5 @@
 ccl-npc-weapons-baseentity-prediction-virtuals.patch
 ccl-npc-weapons-fclassnameis-namesmatch.patch
 ccl-npc-weapons-breakableprop-clientphysics.patch
+ccl-npc-weapons-baseentity-unknownvirtual198-slot.patch
+ccl-npc-weapons-baseplayer-static-islocalplayer.patch

@@ -37,3 +37,16 @@
   `bool m_bClientPhysics` at +0xa01 (`DT_BreakableProp`, datatables fragment init_0345), in
   `C_BaseAnimating`'s tail padding. `C_PhysicsProp_Teleprop` (c_npc_nihi_teles.cpp) puts its first
   member at +0xa02 because of it.
+- `ccl-npc-weapons-baseentity-unknownvirtual198-slot.patch`: retail `C_BaseEntity` slot 198 is
+  `IsPlayer` (overridden only by players/panels), 199 `IsBaseCombatCharacter` (overridden by every
+  `C_BaseCombatCharacter`), 204/205 `IsBaseCombatWeapon`/`MyCombatWeaponPointer` (weapon overrides
+  0x267490/0x2674a0, called via +0x330/+0x334), 206 a default `return false`. Our placeholder
+  `UnknownVirtual198` sits between `IsAlive` and `IsPlayer`, shifting all of these by one; the patch
+  moves it after `MyCombatWeaponPointer`. Seen in c_bms_player (0x3ae900 calls +0x318) and fx_tracer.
+- `ccl-npc-weapons-baseplayer-static-islocalplayer.patch`: CS:GO's
+  `static bool C_BasePlayer::IsLocalPlayer( const C_BaseEntity *pl )` (retail 0x4e3090, misnamed
+  `UpdatePartitionListEntry` in the map), used by fx_tracer.cpp.
+- **fx_tracer.cpp:** link 244 (stub `init_0244_r_drawtracers.cpp`) is Valve's `fx_tracer.cpp`, which
+  `client_bms.vpc` did not otherwise contain; I pointed my VPC line at `fx_tracer.cpp` and rewrote it to
+  the Black Mesa version (24-unit muzzle offset, `GetTracerEntity`, CS:GO `IsLocalPlayer`). It now
+  includes `bms/c_bms_player.h`. Retail `C_BaseCombatWeapon` slot 438 is `IsCarriedByLocalPlayer()`.
