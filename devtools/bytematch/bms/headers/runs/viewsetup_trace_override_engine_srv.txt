@@ -1,0 +1,3 @@
+exact 6243 / 6587 -> 6245 / 6587: +2 -0 (net +2)
++ enginetrace.o _ZN12CEngineTrace16ClipTraceToTraceER10CGameTracePS0_
++ enginetrace.o _ZN12CEngineTrace17ClipRayToHitboxesERK5Ray_tjP12ICollideableP10CGameTrace
