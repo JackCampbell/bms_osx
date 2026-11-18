@@ -1,0 +1,5 @@
+# START END LINK: retail client.so functions in [START, END) that the client manifest puts in the
+# wrong TU (adjacency guesses), moved into LINK by tumatch.py.
+# CBlackMesaScoreboardDialog slots 241/243/245/246/248 and their helpers follow CTE_BrassEjectManager
+# (TU 281, ccl-npc-weapons) but belong to the scoreboard TU.
+0x417840 0x417f20 282

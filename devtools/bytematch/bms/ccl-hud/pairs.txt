@@ -17,3 +17,20 @@ CCommonHudImageCache::CacheImage(int, int) 0x443ea0
 Create_CHudArmor() 0x426a00
 HudArmorBootUp() 0x4277f0
 Create_CHudAir() 0x3e6420
+# link 282 CBlackMesaScoreboardDialog (0x417840-0x417f1f were given to TU 281 by the manifest)
+ScoreboardPlayerSortFunc(ScoreboardPlayer_t const*, ScoreboardPlayer_t const*) 0x417a80
+CBlackMesaScoreboardDialog::ScrollToLocalPlayer() 0x417cd0
+CBlackMesaScoreboardDialog::OnMouseWheel(int) 0x417d70
+CBlackMesaScoreboardDialog::GetColumns(int, ScoreboardColumns_t&) 0x417e10
+CBlackMesaScoreboardDialog::GetHeaderTall() 0x418ba0
+CBlackMesaScoreboardDialog::PaintSpectators(bool, int, int, ScoreboardColumns_t&) 0x418c60
+CBlackMesaScoreboardDialog::PaintScrollBar() 0x4192d0
+CBlackMesaScoreboardDialog::PaintTeamHeader(bool, int, int, int, ScoreboardColumns_t&) 0x4194b0
+_ZN26CBlackMesaScoreboardDialogD2Ev 0x41a430
+_ZN26CBlackMesaScoreboardDialogC2EP9IViewPort 0x41a6c0
+_ZN26CBlackMesaScoreboardDialogC1EP9IViewPort 0x41ae10
+CBlackMesaScoreboardDialog::UpdatePlayerInfo() 0x41b550
+CBlackMesaScoreboardDialog::GetAvatar(int, int, int, int, float) 0x41bcc0
+CBlackMesaScoreboardDialog::PaintPlayerRow(bool, ScoreboardPlayer_t*, int, int, int, ScoreboardColumns_t&) 0x41bfc0
+CBlackMesaScoreboardDialog::PaintRows(bool, int) 0x41d0e0
+CBlackMesaScoreboardDialog::UpdateLayout() 0x41d2f0

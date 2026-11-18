@@ -79,6 +79,14 @@ public:
 	bool					m_bIronSightsClassicZoom;	// 0x17e4
 	bool					m_bIronSightsSticky;
 	bool					m_bAutoCrouchJump;
+private:
+	char					m_pad17e7[0x19a4 - 0x17e7];
+public:
+	bool					m_bPlayerDominated[MAX_PLAYERS + 1];		// 0x19a4
+	bool					m_bPlayerDominatingMe[MAX_PLAYERS + 1];	// 0x19c6
+
+	bool IsPlayerDominated( int iPlayerIndex ) { return iPlayerIndex >= 1 && iPlayerIndex <= MAX_PLAYERS && m_bPlayerDominated[iPlayerIndex]; }
+	bool IsPlayerDominatingMe( int iPlayerIndex ) { return iPlayerIndex >= 1 && iPlayerIndex <= MAX_PLAYERS && m_bPlayerDominatingMe[iPlayerIndex]; }
 };
 
 static_assert( sizeof( C_BasePlayer ) == 0x16cc, "C_BasePlayer is 5836 bytes in retail" );

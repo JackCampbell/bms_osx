@@ -24,6 +24,25 @@ sys.path.insert(0, HERE)
 from tus import lane_links  # noqa: E402
 
 
+def apply_boundaries(tus):
+    """boundaries.txt: "START END LINK" moves retail functions in [START, END) into LINK."""
+    fn = os.path.join(HERE, 'boundaries.txt')
+    if not os.path.exists(fn):
+        return
+    for line in open(fn):
+        line = line.split('#')[0].split()
+        if len(line) != 3:
+            continue
+        lo, hi, dst = int(line[0], 16), int(line[1], 16), int(line[2])
+        moved = []
+        for t in tus.values():
+            keep = []
+            for f in t['functions']:
+                (moved if lo <= int(f[0], 16) < hi and t['link_index'] != dst else keep).append(f)
+            t['functions'] = keep
+        tus[dst]['functions'] = sorted(tus[dst]['functions'] + moved, key=lambda f: int(f[0], 16))
+
+
 def objname(path):
     return os.path.basename(path)[:-4] + '.o'
 
@@ -45,6 +64,7 @@ def main():
             byaddr[v[0]] = (n, R['conf'][v])
     m = json.load(open(MANIFEST))
     tus = {t['link_index']: t for t in m['tus']}
+    apply_boundaries(tus)
     objs = {}
     for fn in sorted(os.listdir(a.objdir)):
         if fn.endswith('.o'):
