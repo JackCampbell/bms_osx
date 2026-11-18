@@ -254,7 +254,10 @@ class CAchievementPrematureExpulsion : public CBaseAchievement
 
 	virtual void FireGameEvent_Internal( IGameEvent *event )
 	{
-		if ( FStrEq( "weapon_gluon_fired", event->GetName() ) && event->GetFloat( "ammo_used" ) >= sk_ammo_energy_max.GetInt() )
+		if ( !FStrEq( "weapon_gluon_fired", event->GetName() ) )
+			return;
+
+		if ( event->GetFloat( "ammo_used" ) >= sk_ammo_energy_max.GetInt() )
 		{
 			CBaseEntity *pOwner = UTIL_EntityByIndex( event->GetInt( "owner" ) );
 			if ( pOwner && pOwner->IsPlayer() )
@@ -278,8 +281,8 @@ class CAchievementGrayMatterPropulsion : public CBaseAchievement
 
 	virtual void Event_EntityKilled( CBaseEntity *pVictim, CBaseEntity *pAttacker, CBaseEntity *pInflictor, IGameEvent *event )
 	{
-		CAI_BaseNPC *pNPC = pVictim->MyNPCPointer();
-		if ( pNPC && pNPC->GetState() == NPC_STATE_IDLE )
+		CBaseCombatCharacter *pCombatCharacter = pVictim->MyCombatCharacterPointer();
+		if ( pCombatCharacter && pCombatCharacter->LastHitGroup() == HITGROUP_HEAD )
 		{
 			IncrementCount();
 		}
@@ -432,10 +435,16 @@ class CAchievementHyperSaturationConundrum : public CBaseAchievement
 
 	virtual void Event_EntityKilled( CBaseEntity *pVictim, CBaseEntity *pAttacker, CBaseEntity *pInflictor, IGameEvent *event )
 	{
-		if ( pVictim && pVictim->IsPlayer() && ( event->GetInt( "damagebits" ) & DMG_DROWN ) && !V_strncmp( STRING( gpGlobals->mapname ), "bm_c3a2", 7 ) )
-		{
-			IncrementCount();
-		}
+		if ( !pVictim || !pVictim->IsPlayer() )
+			return;
+
+		if ( !( event->GetInt( "damagebits" ) & DMG_DROWN ) )
+			return;
+
+		if ( V_strncmp( STRING( gpGlobals->mapname ), "bm_c3a2", 7 ) )
+			return;
+
+		IncrementCount();
 	}
 };
 DECLARE_ACHIEVEMENT( CAchievementHyperSaturationConundrum, 25, "BMS_HYPER_SATURATION_CONUNDRUM", 1 );
