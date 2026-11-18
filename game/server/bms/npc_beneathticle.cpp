@@ -13,6 +13,23 @@ ConVar sk_beneathicle_strike_distance( "sk_beneathicle_strike_distance", "32", 0
 ConVar sk_beneathicle_health( "sk_beneathicle_health", "50", 0 );
 ConVar sk_beneathicle_bite_dmg_to_player( "sk_beneathicle_bite_dmg_to_player", "15", 0 );
 
+int g_interactionBeneathicleVictimDangle;
+int g_interactionBeneathicleVictimReleased;
+int g_interactionBeneathicleVictimGrab;
+int g_interactionBeneathicleVictimBite;
+static int AE_BENEATHICLE_PUKEGIB;
+static int AE_BENEATHICLE_BITE;
+static int AE_BENEATHICLE_SPIT;
+static int ACT_BENEATHICLE_SLURP;
+static int ACT_BENEATHICLE_BITE_HUMAN;
+static int ACT_BENEATHICLE_BITE_PLAYER;
+static int ACT_BENEATHICLE_CHEW_HUMAN;
+static int ACT_BENEATHICLE_BARF_HUMAN;
+static int ACT_BENEATHICLE_TONGUE_WRAP;
+static int ACT_BENEATHICLE_TASTE_SPIT;
+static int ACT_BENEATHICLE_BITE_SMALL_THINGS;
+static int ACT_BENEATHICLE_CHEW_SMALL_THINGS;
+
 class CNPC_Beneathticle : public CAI_BaseNPC
 {
 public:
@@ -158,6 +175,26 @@ END_DATADESC()
 LINK_ENTITY_TO_CLASS( npc_beneathticle, CNPC_Beneathticle );	// sizeof 3748
 
 AI_BEGIN_CUSTOM_NPC( npc_cnpc_beneathticle, CNPC_Beneathticle )
+
+	DECLARE_INTERACTION( g_interactionBeneathicleVictimDangle )
+	DECLARE_INTERACTION( g_interactionBeneathicleVictimReleased )
+	DECLARE_INTERACTION( g_interactionBeneathicleVictimGrab )
+	DECLARE_INTERACTION( g_interactionBeneathicleVictimBite )
+
+	DECLARE_ANIMEVENT( AE_BENEATHICLE_PUKEGIB )
+	DECLARE_ANIMEVENT( AE_BENEATHICLE_BITE )
+	DECLARE_ANIMEVENT( AE_BENEATHICLE_SPIT )
+
+	DECLARE_ACTIVITY( ACT_BENEATHICLE_SLURP )
+	DECLARE_ACTIVITY( ACT_BENEATHICLE_BITE_HUMAN )
+	DECLARE_ACTIVITY( ACT_BENEATHICLE_BITE_PLAYER )
+	DECLARE_ACTIVITY( ACT_BENEATHICLE_CHEW_HUMAN )
+	DECLARE_ACTIVITY( ACT_BENEATHICLE_BARF_HUMAN )
+	DECLARE_ACTIVITY( ACT_BENEATHICLE_TONGUE_WRAP )
+	DECLARE_ACTIVITY( ACT_BENEATHICLE_TASTE_SPIT )
+	DECLARE_ACTIVITY( ACT_BENEATHICLE_BITE_SMALL_THINGS )
+	DECLARE_ACTIVITY( ACT_BENEATHICLE_CHEW_SMALL_THINGS )
+
 AI_END_CUSTOM_NPC()
 
 CNPC_Beneathticle::CNPC_Beneathticle()

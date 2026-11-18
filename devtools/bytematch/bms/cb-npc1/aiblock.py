@@ -52,9 +52,15 @@ def main():
     items = []          # (kind, name, value-or-None, text-or-None)
     pending = None
     for i, l in enumerate(out):
-        m = re.search(r'mov\s+dword ptr \[ebx \+ 0x[0-9a-f]+\], eax\s+; ((?:ACT|AE)_\w+)$', l)
+        m = re.search(r'mov\s+dword ptr \[ebx \+ 0x[0-9a-f]+\], eax\s+; (?:_ZN\d+\w+?\d+)?((?:ACT|AE)_\w+?)E?$', l)
         if m:
-            items.append([m.group(1)[:3] if m.group(1).startswith('ACT') else 'AE_', m.group(1), None, None])
+            member = '; _ZN' in l
+            items.append([m.group(1)[:3] if m.group(1).startswith('ACT') else 'AE_', m.group(1), 'member' if member else None, None])
+            pending = None
+            continue
+        m = re.search(r'; ((?:ACT|AE)_\w+)@GOT$', l)
+        if m and any(re.search(r'mov\s+dword ptr \[e\wx\], eax', x) for x in out[i + 1:i + 3]):
+            items.append(['ACT' if m.group(1).startswith('ACT') else 'AE_', m.group(1), 'extern', None])
             pending = None
             continue
         m = re.search(r"; '([A-Za-z_0-9]+)'$", l)
@@ -88,7 +94,7 @@ def main():
                 pending[3] = text[len(pre):-1]
                 pending = None
         m = re.search(r'; (g_interaction\w+)$', l)
-        if m and 'GetInteractionID' in out[i - 1]:
+        if m and any('GetInteractionID' in x for x in out[max(0, i - 4):i]):
             items.append(['INTERACTION', m.group(1), None, None])
     # variables
     print('// ---- variables')
@@ -97,9 +103,16 @@ def main():
             print(f'int {n};')
     seen = set()
     for k, n, v, t in items:
-        if k in ('ACT', 'AE_') and n not in seen:
+        if k in ('ACT', 'AE_') and n not in seen and v is None:
             seen.add(n)
             print(f'static int {n};')
+    for n in dict.fromkeys(n for k, n, v, t in items if v == 'extern'):
+        print(f'extern int {n};')
+    members = [n for k, n, v, t in items if k in ('ACT', 'AE_') and v == 'member']
+    if members:
+        print('// ---- members')
+        for n in dict.fromkeys(members):
+            print(f'MEMBER {n}')
     # enums in value order
     for k in ('SQUAD_SLOT_', 'TASK_', 'COND_', 'SCHED_'):
         ent = sorted([(v, n) for kk, n, v, t in items if kk == k], key=lambda x: x[0])

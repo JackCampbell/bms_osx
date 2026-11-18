@@ -13,6 +13,8 @@ ConVar sk_human_medic_heal_recharge_time( "sk_human_medic_heal_recharge_time", "
 ConVar sk_human_medic_min_target_health( "sk_human_medic_min_target_health", "0", 0 );
 ConVar sk_human_medic_heal_distance( "sk_human_medic_heal_distance", "0", 0 );
 
+static int ACT_CIT_HEAL;
+
 class CNPC_Human_Medic : public CAI_BaseMarine
 {
 public:
@@ -89,5 +91,8 @@ bool CNPC_Human_Medic::ShouldBehaviorSelectSchedule( CAI_BehaviorBase* a0 )
 LINK_ENTITY_TO_CLASS( npc_human_medic, CNPC_Human_Medic );	// sizeof 5328
 
 AI_BEGIN_CUSTOM_NPC( npc_cnpc_human_medic, CNPC_Human_Medic )
+
+	DECLARE_ACTIVITY( ACT_CIT_HEAL )
+
 AI_END_CUSTOM_NPC()
 
