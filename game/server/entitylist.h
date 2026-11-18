@@ -110,6 +110,7 @@ public:
 
 	// entity is about to be removed, notify the listeners
 	void NotifyCreateEntity( CBaseEntity *pEnt );
+	void NotifyPreSpawn( CBaseEntity *pEnt );
 	void NotifySpawn( CBaseEntity *pEnt );
 	void NotifyRemoveEntity( CBaseHandle hEnt );
 	// iteration functions
@@ -343,9 +344,12 @@ public:
 class IEntityListener
 {
 public:
+	virtual ~IEntityListener() {}
+	virtual void OnEntityPreSpawned( CBaseEntity *pEntity ) {};
 	virtual void OnEntityCreated( CBaseEntity *pEntity ) {};
 	virtual void OnEntitySpawned( CBaseEntity *pEntity ) {};
 	virtual void OnEntityDeleted( CBaseEntity *pEntity ) {};
+	virtual void OnEntityFlagsChanged( CBaseEntity *pEntity, int flagsAdded, int flagsRemoved ) {};
 };
 
 // singleton

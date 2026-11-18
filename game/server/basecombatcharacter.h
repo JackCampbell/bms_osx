@@ -274,11 +274,13 @@ public:
 	virtual int				BloodColor();
 	virtual Activity		GetDeathActivity( void );
 
-	virtual bool			CorpseGib( const CTakeDamageInfo &info );
+	bool					CorpseGib( const CTakeDamageInfo &info );
 	virtual void			CorpseFade( void );	// Called instead of GibNPC() when gibs are disabled
 	virtual bool			HasHumanGibs( void );
 	virtual bool			HasAlienGibs( void );
+	virtual bool			ShouldKnowOfVictimsDeath( CBaseEntity *pVictim ) { return false; }
 	virtual bool			ShouldGib( const CTakeDamageInfo &info ) { return false; }	// Always ragdoll, unless specified by the leaf class
+	virtual void			FireWeaponBullets( const Vector &vecOrigin, const QAngle &vecAngles, int iWeaponID, int iMode, int iSeed );
 
 	float GetDamageAccumulator() { return m_flDamageAccumulator; }
 	int	  GetDamageCount( void ) { return m_iDamageCount; }	// # of times NPC has been damaged.  used for tracking 1-shot kills.
@@ -355,6 +357,9 @@ public:
 	virtual	Vector		GetAttackSpread( CBaseCombatWeapon *pWeapon, CBaseEntity *pTarget = NULL );
 	virtual	float		GetSpreadBias(  CBaseCombatWeapon *pWeapon, CBaseEntity *pTarget );
 	virtual void		DoMuzzleFlash();
+	virtual void		OnMyWeaponFired( CBaseCombatWeapon *weapon );	// call this when this character fires a weapon to allow other systems to react
+	float				GetTimeSinceWeaponFired( void ) const { return m_weaponFiredTimer.GetElapsedTime(); }	// returns the time, in seconds, since this character fired a weapon
+	bool				IsFiringWeapon( void ) const { return m_weaponFiredTimer.HasStarted() && m_weaponFiredTimer.IsLessThen( 1.0f ); }	// return true if this character is currently firing their weapon
 
 	// Interactions
 	static void			InitInteractionSystem();
@@ -394,6 +399,7 @@ public:
 	void				SetNextAttack( float flWait ) { m_flNextAttack = flWait; }
 
 	bool				m_bForceServerRagdoll;
+	bool				m_bForceServerGibs;
 
 	// Pickup prevention
 	bool				IsAllowedToPickupWeapons( void ) { return !m_bPreventWeaponPickup; }
@@ -516,6 +522,9 @@ protected:
 	CNetworkArray( CBaseCombatWeaponHandle, m_hMyWeapons, MAX_WEAPONS );
 
 	CNetworkHandle( CBaseCombatWeapon, m_hActiveWeapon );
+
+	CountdownTimer m_inCombatThrottleTimer;
+	IntervalTimer m_weaponFiredTimer;
 
 	friend class CCleanupDefaultRelationShips;
 	

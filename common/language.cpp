@@ -57,6 +57,11 @@ static const Language_t s_LanguageNames[] =
 	{	"Bulgarian",			"bulgarian",	"#GameUI_Language_Bulgarian",			"bg_BG",	k_Lang_Bulgarian,	1026 } ,
 	{	"Greek",				"greek",		"#GameUI_Language_Greek",				"el_GR",	k_Lang_Greek,		1032 },
 	{	"Ukrainian",			"ukrainian",	"#GameUI_Language_Ukrainian",			"uk_UA",	k_Lang_Ukrainian,	1058 },
+	{	"Mexican_Spanish",		"mspanish",		"#GameUI_Language_Mexican_Spanish",		"es-MX",	k_Lang_Mexican_Spanish,	2058 },
+	{	"Indonesian",			"indonesian",	"#GameUI_Language_indonesian",			"id-ID",	k_Lang_Indonesian,	1057 },
+	{	"Lithuanian",			"lithuanian",	"#GameUI_Language_lithuanian",			"lt-LT",	k_Lang_Lithuanian,	1063 },
+	{	"Vietnamese",			"vietnamese",	"#GameUI_Language_vietnamese",			"vi - VN",	k_Lang_Vietnamese,	1066 },
+	{	"Arabic",				"arabic",		"#GameUI_Language_arabic",				"ar - SA",	k_Lang_Arabic,	1025 },
 };	
 
 //-----------------------------------------------------------------------------

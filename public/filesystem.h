@@ -16,6 +16,7 @@
 #include "tier1/interface.h"
 #include "tier1/utlsymbol.h"
 #include "tier1/utlstring.h"
+#include "tier1/utlvector.h"
 #include "appframework/IAppSystem.h"
 #include "tier1/checksum_crc.h"
 #include "tier1/checksum_md5.h"
@@ -34,6 +35,7 @@ class KeyValues;
 class IFileList;
 class IThreadPool;
 class CMemoryFileBacking;
+class CPackedStore;
 
 typedef void * FileHandle_t;
 typedef void * FileCacheHandle_t;
@@ -883,6 +885,17 @@ public:
 
 	// Installs a callback used to display a dirty disk dialog
 	virtual void			InstallDirtyDiskReportFunc( FSDirtyDiskReportFunc_t func ) = 0;
+
+	// VPK files
+	virtual void			AddVPKFile( const char *pPath, const char *pPathID, SearchPathAdd_t addType = PATH_ADD_TO_TAIL ) = 0;
+	virtual void			RemoveVPKFile( const char *pPath ) = 0;
+	virtual void			MoveOrAddVPKFile( const char *pPath, const char *pPathID, SearchPathAdd_t addType = PATH_ADD_TO_TAIL ) = 0;
+	virtual void			GetVPKFileNames( CUtlVector<CUtlString> &destVector ) = 0;
+
+	// Returns the absolute paths of all files matching a wildcard
+	virtual void			FindFileAbsoluteList( CUtlVector< CUtlString > &outAbsolutePathNames, const char *pWildCard, const char *pPathID ) = 0;
+
+	virtual void			RegisterVPKWithFileTracker( CPackedStore *pPackedStore ) = 0;
 
 	//--------------------------------------------------------
 	// Low-level file caching. Cached files are loaded into memory and used

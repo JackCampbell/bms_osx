@@ -111,7 +111,7 @@ void CAI_BehaviorBase::RunTask( const Task_t *pTask )
 
 //-------------------------------------
 
-void CAI_BehaviorBase::AimGun( void )
+void CAI_BehaviorBase::AimGun( float flInterval )
 {
 	m_fOverrode = false;
 }

@@ -111,7 +111,7 @@ ConVar	spec_freeze_distance_min( "spec_freeze_distance_min", "96", FCVAR_CHEAT, 
 ConVar	spec_freeze_distance_max( "spec_freeze_distance_max", "200", FCVAR_CHEAT, "Maximum random distance from the target to stop when framing them in observer freeze cam." );
 #endif
 
-static ConVar	cl_first_person_uses_world_model ( "cl_first_person_uses_world_model", "0", FCVAR_ARCHIVE, "Causes the third person model to be drawn instead of the view model" );
+static ConVar	cl_first_person_uses_world_model ( "cl_first_person_uses_world_model", "0", 0, "Causes the third person model to be drawn instead of the view model" );
 
 ConVar demo_fov_override( "demo_fov_override", "0", FCVAR_CLIENTDLL | FCVAR_DONTRECORD, "If nonzero, this value will be used to override FOV during demo playback." );
 
@@ -123,6 +123,8 @@ ConVar cl_meathook_neck_pivot_ingame_up( "cl_meathook_neck_pivot_ingame_up", "7.
 ConVar cl_meathook_neck_pivot_ingame_fwd( "cl_meathook_neck_pivot_ingame_fwd", "3.0" );
 
 static ConVar	cl_clean_textures_on_death( "cl_clean_textures_on_death", "0", FCVAR_DEVELOPMENTONLY,  "If enabled, attempts to purge unused textures every time a freeze cam is shown" );
+
+ConVar cl_toggle_duck( "cl_toggle_duck", "0", FCVAR_CLIENTDLL | FCVAR_ARCHIVE | FCVAR_USERINFO, "Toggle Crouch" );
 
 
 void RecvProxy_LocalVelocityX( const CRecvProxyData *pData, void *pStruct, void *pOut );
@@ -235,7 +237,9 @@ END_RECV_TABLE()
  		RecvPropFloat		( RECVINFO(m_vecVelocity[1]), 0, RecvProxy_LocalVelocityY ),
  		RecvPropFloat		( RECVINFO(m_vecVelocity[2]), 0, RecvProxy_LocalVelocityZ ),
 
-		RecvPropVector		( RECVINFO( m_vecBaseVelocity ) ),
+		RecvPropFloat		( RECVINFO(m_vecBaseVelocity[0]) ),
+		RecvPropFloat		( RECVINFO(m_vecBaseVelocity[1]) ),
+		RecvPropFloat		( RECVINFO(m_vecBaseVelocity[2]) ),
 
 		RecvPropEHandle		( RECVINFO( m_hConstraintEntity)),
 		RecvPropVector		( RECVINFO( m_vecConstraintCenter) ),
@@ -247,6 +251,8 @@ END_RECV_TABLE()
 
 		RecvPropInt			( RECVINFO( m_nWaterLevel ) ),
 		RecvPropFloat		( RECVINFO( m_flLaggedMovementValue )),
+		RecvPropFloat		( RECVINFO( m_AirFinished )),
+		RecvPropInt			( RECVINFO( m_ArmorValue ) ),
 
 	END_RECV_TABLE()
 
@@ -296,6 +302,12 @@ END_RECV_TABLE()
 
 		RecvPropString( RECVINFO(m_szLastPlaceName) ),
 
+		RecvPropVector( RECVINFO( m_vecLadderNormal ) ),
+		RecvPropInt( RECVINFO( m_ladderSurfaceProps ) ),
+		RecvPropEHandle( RECVINFO( m_hViewEntity ) ),
+		RecvPropBool( RECVINFO( m_bShouldDrawPlayerWhileUsingViewEntity ) ),
+		RecvPropInt( RECVINFO( m_quickSwitchFire_originalWeapon ) ),
+
 #if defined USES_ECON_ITEMS
 		RecvPropUtlVector( RECVINFO_UTLVECTOR( m_hMyWearables ), MAX_WEARABLES_SENT_FROM_SERVER,	RecvPropEHandle(NULL, 0, 0) ),
 #endif
@@ -335,12 +347,13 @@ BEGIN_PREDICTION_DATA_NO_BASE( CPlayerLocalData )
 	DEFINE_PRED_FIELD( m_bDucked, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE ),
 	DEFINE_PRED_FIELD( m_bDucking, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE ),
 	DEFINE_PRED_FIELD( m_bInDuckJump, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE ),
-	DEFINE_PRED_FIELD( m_flDucktime, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
-	DEFINE_PRED_FIELD( m_flDuckJumpTime, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
-	DEFINE_PRED_FIELD( m_flJumpTime, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD_TOL( m_flDucktime, FIELD_FLOAT, FTYPEDESC_INSENDTABLE, 1.0f ),
+	DEFINE_PRED_FIELD_TOL( m_flDuckJumpTime, FIELD_FLOAT, FTYPEDESC_INSENDTABLE, 1.0f ),
+	DEFINE_PRED_FIELD_TOL( m_flJumpTime, FIELD_FLOAT, FTYPEDESC_INSENDTABLE, 1.0f ),
 	DEFINE_PRED_FIELD_TOL( m_flFallVelocity, FIELD_FLOAT, FTYPEDESC_INSENDTABLE, 0.5f ),
 //	DEFINE_PRED_FIELD( m_nOldButtons, FIELD_INTEGER, FTYPEDESC_INSENDTABLE ),
 	DEFINE_FIELD( m_nOldButtons, FIELD_INTEGER ),
+	DEFINE_FIELD( m_flOldForwardMove, FIELD_FLOAT ),
 	DEFINE_PRED_FIELD( m_flStepSize, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
 	DEFINE_FIELD( m_flFOVRate, FIELD_FLOAT ),
 
@@ -357,23 +370,25 @@ BEGIN_PREDICTION_DATA( C_BasePlayer )
 	DEFINE_PRED_FIELD( m_iFOVStart, FIELD_INTEGER, 0 ),
 
 	DEFINE_PRED_FIELD( m_hVehicle, FIELD_EHANDLE, FTYPEDESC_INSENDTABLE ),
-	DEFINE_PRED_FIELD_TOL( m_flMaxspeed, FIELD_FLOAT, FTYPEDESC_INSENDTABLE, 0.5f ),
+	DEFINE_PRED_FIELD_TOL( m_flMaxspeed, FIELD_FLOAT, FTYPEDESC_OVERRIDE | FTYPEDESC_INSENDTABLE, 0.5f ),
 	DEFINE_PRED_FIELD( m_iHealth, FIELD_INTEGER, FTYPEDESC_INSENDTABLE ),
 	DEFINE_PRED_FIELD( m_iBonusProgress, FIELD_INTEGER, FTYPEDESC_INSENDTABLE ),
 	DEFINE_PRED_FIELD( m_iBonusChallenge, FIELD_INTEGER, FTYPEDESC_INSENDTABLE ),
 	DEFINE_PRED_FIELD( m_fOnTarget, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE ),
 	DEFINE_PRED_FIELD( m_nNextThinkTick, FIELD_INTEGER, FTYPEDESC_INSENDTABLE ),
 	DEFINE_PRED_FIELD( m_lifeState, FIELD_CHARACTER, FTYPEDESC_INSENDTABLE ),
-	DEFINE_PRED_FIELD( m_nWaterLevel, FIELD_CHARACTER, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_nWaterLevel, FIELD_CHARACTER, FTYPEDESC_OVERRIDE | FTYPEDESC_INSENDTABLE ),
 	
-	DEFINE_PRED_FIELD_TOL( m_vecBaseVelocity, FIELD_VECTOR, FTYPEDESC_INSENDTABLE, 0.05 ),
+	DEFINE_PRED_FIELD_TOL( m_vecBaseVelocity, FIELD_VECTOR, FTYPEDESC_OVERRIDE | FTYPEDESC_INSENDTABLE, 0.05 ),
 
 	DEFINE_FIELD( m_nButtons, FIELD_INTEGER ),
 	DEFINE_FIELD( m_flWaterJumpTime, FIELD_FLOAT ),
 	DEFINE_FIELD( m_nImpulse, FIELD_INTEGER ),
 	DEFINE_FIELD( m_flStepSoundTime, FIELD_FLOAT ),
 	DEFINE_FIELD( m_flSwimSoundTime, FIELD_FLOAT ),
+	DEFINE_FIELD( m_bHasWalkMovedSinceLastJump, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_vecLadderNormal, FIELD_VECTOR ),
+	DEFINE_FIELD( m_ladderSurfaceProps, FIELD_INTEGER ),
 	DEFINE_FIELD( m_flPhysics, FIELD_INTEGER ),
 	DEFINE_AUTO_ARRAY( m_szAnimExtension, FIELD_CHARACTER ),
 	DEFINE_FIELD( m_afButtonLast, FIELD_INTEGER ),
@@ -413,7 +428,10 @@ C_BasePlayer::C_BasePlayer() : m_iv_vecViewOffset( "C_BasePlayer::m_iv_vecViewOf
 	m_vecOldViewAngles.Init();
 #endif
 
-	m_pFlashlight = NULL;
+	m_hViewEntity = NULL;
+	m_bShouldDrawPlayerWhileUsingViewEntity = false;
+	m_quickSwitchFire_originalWeapon = NULL;
+	m_bFlashlightOn = false;
 
 	m_pCurrentVguiScreen = NULL;
 	m_pCurrentCommand = NULL;
@@ -441,7 +459,12 @@ C_BasePlayer::C_BasePlayer() : m_iv_vecViewOffset( "C_BasePlayer::m_iv_vecViewOf
 	m_nForceVisionFilterFlags = 0;
 	m_nLocalPlayerVisionFlags = 0;
 
+	m_afButtonForced = 0;
+	m_afButtonDisabled = 0;
+
 	ListenForGameEvent( "base_player_teleported" );
+
+	m_bHasWalkMovedSinceLastJump = false;
 }
 
 //-----------------------------------------------------------------------------
@@ -454,8 +477,6 @@ C_BasePlayer::~C_BasePlayer()
 	{
 		s_pLocalPlayer = NULL;
 	}
-
-	delete m_pFlashlight;
 }
 
 
@@ -923,6 +944,14 @@ void C_BasePlayer::PostDataUpdate( DataUpdateType_t updateType )
 	{
 		ResetLatched();
 	}
+
+	if ( updateType == DATA_UPDATE_CREATED && IsLocalPlayer() )
+	{
+		UnknownVirtual318();
+	}
+
+	m_flLastNetworkTimeStamp = engine->GetLastTimeStamp();
+	m_nLastNetworkTickBase = m_nTickBase;
 }
 
 //-----------------------------------------------------------------------------
@@ -1216,6 +1245,8 @@ void C_BasePlayer::TeamChange( int iNewTeam )
 }
 
 
+static CFlashlightEffect *s_pFlashlight = NULL;
+
 //-----------------------------------------------------------------------------
 // Purpose: Creates, destroys, and updates the flashlight effect as needed.
 //-----------------------------------------------------------------------------
@@ -1224,28 +1255,30 @@ void C_BasePlayer::UpdateFlashlight()
 	// The dim light is the flashlight.
 	if ( IsEffectActive( EF_DIMLIGHT ) )
 	{
-		if (!m_pFlashlight)
+		if ( !m_bFlashlightOn )
 		{
 			// Turned on the headlight; create it.
-			m_pFlashlight = new CFlashlightEffect(index);
+			s_pFlashlight = new CFlashlightEffect(index);
 
-			if (!m_pFlashlight)
+			if (!s_pFlashlight)
 				return;
 
-			m_pFlashlight->TurnOn();
+			s_pFlashlight->TurnOn();
+			m_bFlashlightOn = true;
 		}
 
 		Vector vecForward, vecRight, vecUp;
 		EyeVectors( &vecForward, &vecRight, &vecUp );
 
 		// Update the light with the new position and direction.		
-		m_pFlashlight->UpdateLight( EyePosition(), vecForward, vecRight, vecUp, FLASHLIGHT_DISTANCE );
+		s_pFlashlight->UpdateLight( EyePosition(), vecForward, vecRight, vecUp, FLASHLIGHT_DISTANCE );
 	}
-	else if (m_pFlashlight)
+	else if ( m_bFlashlightOn )
 	{
 		// Turned off the flashlight; delete it.
-		delete m_pFlashlight;
-		m_pFlashlight = NULL;
+		delete s_pFlashlight;
+		s_pFlashlight = NULL;
+		m_bFlashlightOn = false;
 	}
 }
 
@@ -2571,15 +2604,8 @@ void C_BasePlayer::LeaveVehicle( void )
 
 float C_BasePlayer::GetMinFOV()	const
 {
-	if ( gpGlobals->maxClients == 1 )
-	{
-		// Let them do whatever they want, more or less, in single player
-		return 5;
-	}
-	else
-	{
-		return 75;
-	}
+	// Let them do whatever they want, more or less, in single player
+	return 5;
 }
 
 float C_BasePlayer::GetFinalPredictedTime() const

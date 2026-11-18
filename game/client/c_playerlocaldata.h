@@ -27,6 +27,8 @@ public:
 	DECLARE_EMBEDDED_NETWORKVAR();
 
 	CPlayerLocalData() :
+		m_bDuckFlag( false ),
+		m_bUnknown4d( false ),
 		m_iv_vecPunchAngle( "CPlayerLocalData::m_iv_vecPunchAngle" ),
 		m_iv_vecPunchAngleVel( "CPlayerLocalData::m_iv_vecPunchAngleVel" )
 	{
@@ -47,11 +49,14 @@ public:
 	bool					m_bDucking;
 	bool					m_bInDuckJump;
 	float					m_flDucktime;
+	bool					m_bDuckFlag;
+	bool					m_bUnknown4d;
 	float					m_flDuckJumpTime;
 	float					m_flJumpTime;
 	int						m_nStepside;
 	float					m_flFallVelocity;
 	int						m_nOldButtons;
+	float					m_flOldForwardMove;
 	// Base velocity that was passed in to server physics so 
 	//  client can predict conveyors correctly.  Server zeroes it, so we need to store here, too.
 	Vector					m_vecClientBaseVelocity;  

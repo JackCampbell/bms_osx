@@ -513,6 +513,9 @@ public:
 
 	//---------------------------------
 	
+	virtual Vector		GetSuppressionPoint();
+	virtual bool		AllowPathSimplification();
+
 	virtual void		PostConstructor( const char *szClassname );
 	virtual void		Activate( void );
 	virtual void		Precache( void ); // derived calls at start of Spawn()
@@ -612,7 +615,7 @@ public:
 
 	virtual void		MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int iTracerType );
 	virtual const char	*GetTracerType( void );
-	virtual void		DoImpactEffect( trace_t &tr, int nDamageType );
+	virtual void		DoImpactEffect( trace_t &tr, float flDamage, int nDamageType );
 		
 	enum
 	{
@@ -678,12 +681,12 @@ public:
 	
 	//---------------------------------
 	
-	const Task_t*		GetTask( void );
+	virtual const Task_t*	GetTask( void );
 	int					TaskIsRunning( void );
 	
 	virtual void		TaskFail( AI_TaskFailureCode_t );
-	void				TaskFail( const char *pszGeneralFailText )	{ TaskFail( MakeFailCode( pszGeneralFailText ) ); }
-	void				TaskComplete( bool fIgnoreSetFailedCondition = false );
+	virtual void		TaskFail( const char *pszGeneralFailText )	{ TaskFail( MakeFailCode( pszGeneralFailText ) ); }
+	virtual void		TaskComplete( bool fIgnoreSetFailedCondition = false );
 
 	void				TaskInterrupt()								{ m_ScheduleState.iTaskInterrupt++; }
 	void				ClearTaskInterrupt()						{ m_ScheduleState.iTaskInterrupt = 0; }
@@ -694,7 +697,7 @@ public:
 
 	virtual const char *TaskName(int taskID);
 
-	float				GetTimeTaskStarted() const					{ return m_ScheduleState.timeCurTaskStarted; }
+	virtual float		GetTimeTaskStarted() const					{ return m_ScheduleState.timeCurTaskStarted; }
 	virtual int			GetLocalTaskId( int globalTaskId)			{ return GetClassScheduleIdSpace()->TaskGlobalToLocal( globalTaskId ); }
 
 	virtual const char *GetSchedulingErrorName()					{ return "CAI_BaseNPC"; }
@@ -715,7 +718,7 @@ protected:
 	virtual bool		CanFlinch( void );
 	virtual void		CheckFlinches( void );
 	virtual void		PlayFlinchGesture( void );
-	int					SelectFlinchSchedule( void );
+	virtual int			SelectFlinchSchedule( void );
 
 	virtual	bool		IsAllowedToDodge( void );
 
@@ -829,14 +832,14 @@ public:
 	virtual const char*	ConditionName(int conditionID);
 	
 	virtual void		RemoveIgnoredConditions ( void );
-	void				SetCondition( int iCondition /*, bool state = true*/ );
-	bool				HasCondition( int iCondition );
-	bool				HasCondition( int iCondition, bool bUseIgnoreConditions );
+	virtual void		SetCondition( int iCondition /*, bool state = true*/ );
+	virtual bool		HasCondition( int iCondition );
+	virtual bool		HasCondition( int iCondition, bool bUseIgnoreConditions );
 	bool				HasInterruptCondition( int iCondition );
 	bool				HasConditionsToInterruptSchedule( int nLocalScheduleID );
 
-	void				ClearCondition( int iCondition );
-	void				ClearConditions( int *pConditions, int nConditions );
+	virtual void		ClearCondition( int iCondition );
+	virtual void		ClearConditions( int *pConditions, int nConditions );
 	void				SetIgnoreConditions( int *pConditions, int nConditions );
 	void				ClearIgnoreConditions( int *pConditions, int nConditions );
 	bool				ConditionInterruptsCurSchedule( int iCondition );
@@ -1271,7 +1274,7 @@ public:
 	virtual float 		GetTimeToNavGoal();
 	
 	// NPCs can override this to tweak with how costly particular movements are
-	virtual	bool		MovementCost( int moveType, const Vector &vecStart, const Vector &vecEnd, float *pCost );
+	virtual	bool		MovementCost( int moveType, const Vector &vecStart, const Vector &vecEnd, int iSrcNode, int iDestNode, float *pCost );
 
 	// Turns a directional vector into a yaw value that points down that vector.
 	float				VecToYaw( const Vector &vecDir );
@@ -1423,7 +1426,7 @@ public:
 	virtual	void		MaintainTurnActivity( void );
 
 	virtual bool		FInAimCone( const Vector &vecSpot );
-	virtual void		AimGun();
+	virtual void		AimGun( float flInterval );
 	virtual void		SetAim( const Vector &aimDir );
 	virtual	void		RelaxAim( void );
 	virtual CBaseEntity *GetAlternateMoveShootTarget() { return NULL; }
@@ -1616,6 +1619,7 @@ public:
 	void				SetSquadName( string_t name )	{ m_SquadName = name; 	}
 	bool				IsInSquad() const				{ return m_pSquad != NULL; }
 	virtual bool		IsSilentSquadMember() const 	{ return false; }
+	virtual void		OnSquadInitialized() {}
 
 	int					NumWeaponsInSquad( const char *pszWeaponClassname );
 
@@ -1730,7 +1734,7 @@ public:
 	virtual Activity	GetReloadActivity( CAI_Hint* pHint );
 
 	virtual void		SetTurnActivity( void );
-	bool				UpdateTurnGesture( void );
+	virtual bool		UpdateTurnGesture( void );
 
 	// Returns the time when the door will be open
 	float				OpenDoorAndWait( CBaseEntity *pDoor );
@@ -1748,11 +1752,11 @@ public:
 	virtual float		GetHitgroupDamageMultiplier( int iHitGroup, const CTakeDamageInfo &info );
 	void				TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator );
 	void				DecalTrace( trace_t *pTrace, char const *decalName );
-	void				ImpactTrace( trace_t *pTrace, int iDamageType, const char *pCustomImpactName );
+	void				ImpactTrace( trace_t *pTrace, float flDamage, int iDamageType, const char *pCustomImpactName );
 	virtual	bool		PlayerInSpread( const Vector &sourcePos, const Vector &targetPos, float flSpread, float maxDistOffCenter, bool ignoreHatedPlayers = true );
 	CBaseEntity *		PlayerInRange( const Vector &vecLocation, float flDist );
 	bool				PointInSpread( CBaseCombatCharacter *pCheckEntity, const Vector &sourcePos, const Vector &targetPos, const Vector &testPoint, float flSpread, float maxDistOffCenter );
-	bool				IsSquadmateInSpread( const Vector &sourcePos, const Vector &targetPos, float flSpread, float maxDistOffCenter );
+	virtual bool		IsSquadmateInSpread( const Vector &sourcePos, const Vector &targetPos, float flSpread, float maxDistOffCenter );
 
 	//---------------------------------
 	// combat functions
