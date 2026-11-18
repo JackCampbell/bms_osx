@@ -6,6 +6,7 @@
 #   tree_report.sh r3                 whole tree -> devtools/bytematch/bms/reports/linux.md
 #   tree_report.sh r3 engine_srv      lane mode: one module (incremental make), rows printed only
 # Env: JOBS (make -j and parallel matcher runs, default 4), NO_BUILD=1 (report on existing objects),
+#      SMOKE=1|each (headless dedicated-server run with the linked _srv modules, see report.py),
 #      plus build_tree.sh's ARCH/EXTRA/TARGET/OUT/STANDINS. Stand-ins and makefiles must exist
 #      (standins.sh, gen_makefiles.sh).
 set -euo pipefail

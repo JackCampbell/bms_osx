@@ -7,12 +7,14 @@ Prints the projects to build for the given modules.tsv ids (default: every in-sc
 dependency order: static libraries, then import libraries (libtier0, libvstdlib, libtogl), then
 the modules. One line per project, tab separated:
 
-    projdir  makefile  conftype  config  output
+    projdir  makefile  conftype  config  output  extraflags
 
-config is "srv" for <proj>_linux32_srv.mak / *_srv_* makefiles, else "client". output is the
-in-container path the archive must be written to (OUTPUTFILE override; VPC writes bare
-"tier1.a" into the project dir), taken from where the module makefiles' LIBFILES expect it.
-For dll/exe projects output is the makefile's own GAMEOUTPUTFILE/OUTPUTFILE (relative path).
+config is "srv" for <proj>_linux32_srv.mak / *_srv_* makefiles, else "client". For archives,
+output is the in-container path the module makefiles' LIBFILES expect (GAMEOUTPUTFILE
+override; jpeglib.a is installed as libjpeg.a); for dll/exe projects it is the makefile's own
+GAMEOUTPUTFILE/OUTPUTFILE (relative path). extraflags is the project's own
+GCC_ExtraCompilerFlags (e.g. vstdlib's -U_FORTIFY_SOURCE), which build scripts must keep.
+Both VPC flavours are parsed: SDK makefiles and the leak VPC's debug+release makefiles.
 """
 import argparse, json, os, re, sys
 
@@ -55,14 +57,24 @@ def var(text, name):
     return m.group(1).strip() if m else ''
 
 
+def release_text(text):
+    """The leak VPC writes debug and release blocks into one makefile; keep header + release."""
+    m = re.search(r'^ifeq "\$\(CFG\)" "release"\n(.*?)^endif # \(CFG=release\)', text, re.M | re.S)
+    if not m:
+        return text
+    head = text[:text.index('ifeq "$(CFG)" "debug"')] if 'ifeq "$(CFG)" "debug"' in text else ''
+    return head + m.group(1)
+
+
 def parse(src, projdir, mak):
-    text = open(os.path.join(src, projdir, mak), errors='replace').read()
+    text = release_text(open(os.path.join(src, projdir, mak), errors='replace').read())
     libs = []
     for item in block(text, 'LIBFILES'):
         libs.extend(item.split())
     return dict(projdir=projdir, makefile=mak, name=var(text, 'NAME'), conftype=var(text, 'CONFTYPE'),
                 sources=block(text, 'CPPFILES'), output=var(text, 'OUTPUTFILE'), gameoutput=var(text, 'GAMEOUTPUTFILE'),
                 importlib=var(text, 'IMPORTLIBRARY'), libfiles=libs,
+                extraflags=var(text, 'GCC_ExtraCompilerFlags'),
                 config='srv' if var(text, 'TARGET_PLATFORM_EXT') == '_srv' else 'client')
 
 
@@ -141,7 +153,7 @@ class Tree:
             else:
                 out = p['gameoutput'] or p['output']
             rows.append(dict(projdir=p['projdir'], makefile=p['makefile'], conftype=p['conftype'],
-                             config=p['config'], output=out))
+                             config=p['config'], output=out, extraflags=p['extraflags']))
         return rows, sorted(missing)
 
 
@@ -159,15 +171,21 @@ def main():
     ap.add_argument('--modules', default=os.path.join(HERE, 'modules.tsv'))
     ap.add_argument('--all', action='store_true', help='include out-of-scope modules')
     ap.add_argument('--json', action='store_true')
+    ap.add_argument('--flags', nargs=2, metavar=('PROJDIR', 'MAKEFILE'),
+                    help="print the project's own GCC_ExtraCompilerFlags (release) and exit")
     ap.add_argument('ids', nargs='*')
     a = ap.parse_args()
+    if a.flags:
+        print(parse(a.src, a.flags[0], a.flags[1])['extraflags'])
+        return
     sel = select(read_modules(a.modules, want_all=True), a.ids, a.all)
     rows, missing = Tree(a.src).plan(sel)
     if a.json:
         json.dump(dict(projects=rows, external_archives=missing), sys.stdout, indent=1)
     else:
         for r in rows:
-            print('\t'.join([r['projdir'], r['makefile'], r['conftype'], r['config'], r['output']]))
+            print('\t'.join([r['projdir'], r['makefile'], r['conftype'], r['config'], r['output'],
+                             r['extraflags']]))
         if missing:
             print('# external archives (stand-ins): ' + ' '.join(missing), file=sys.stderr)
 

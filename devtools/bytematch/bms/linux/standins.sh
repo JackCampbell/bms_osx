@@ -17,6 +17,8 @@
 #   thirdparty/libedit-3.1/src/{histedit.h,.libs/libedit.a}   upstream libedit-20150325-3.1 (+ scout
 #                         libtinfo.a members: retail resolves termcap through a dlopen shim instead)
 #   thirdparty/telemetry/lib/libtelemetryx86.link.a   standins/telemetry_stub.c
+#   thirdparty/gperftools-2.0/.libs/libtcmalloc_minimal.so   retail libtcmalloc_minimal.so.4
+#                         (VPC $File of dedicated_main/launcher_main)
 #   syslib/               -l<name> targets missing from the image (LIBRARY_PATH): libcurl-gnutls.so,
 #                         libfontconfig.so, libfreetype.so (scout i386 runtimes), libtcmalloc_minimal.so
 set -euo pipefail
@@ -44,6 +46,8 @@ fi
 cp "$RETAIL/libsteam_api.so" "$RETAIL/libopenvr_api.so" "$D/lib/public/linux32/"
 cp "$RETAIL/libSDL2-2.0.so.0" "$D/lib/public/linux32/libSDL2.so"
 cp "$RETAIL/libtcmalloc_minimal.so.4" "$D/syslib/libtcmalloc_minimal.so"
+mkdir -p "$D/thirdparty/gperftools-2.0/.libs"
+cp "$RETAIL/libtcmalloc_minimal.so.4" "$D/thirdparty/gperftools-2.0/.libs/libtcmalloc_minimal.so"
 [ -f "$D/src/$LIBEDIT.tar.gz" ] || curl -sSfL -o "$D/src/$LIBEDIT.tar.gz" \
   "https://thrysoee.dk/editline/$LIBEDIT.tar.gz"
 if [ ! -f "$D/lib/common/linux32/libcryptopp.a" ]; then

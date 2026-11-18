@@ -14,7 +14,7 @@ Names: *_srv modules use their own .symtab; stripped modules use the symbol surv
 build- and layout-checked. Each static library is matched once, inside the first module that
 links it (srv modules first, so tier1 is measured in engine_srv as in the pilot).
 """
-import argparse, collections, concurrent.futures, datetime, json, os, subprocess, sys
+import argparse, collections, concurrent.futures, datetime, json, os, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -129,6 +129,11 @@ def main():
     ap.add_argument('--jobs', type=int, default=int(os.environ.get('JOBS', 4)))
     ap.add_argument('--no-match', action='store_true', help='build status and layout only')
     ap.add_argument('--out', help='markdown output (default devtools/bytematch/bms/reports/linux.md)')
+    ap.add_argument('--smoke', choices=['all', 'each'], default=os.environ.get('SMOKE') and
+                    ('each' if os.environ['SMOKE'] == 'each' else 'all'),
+                    help='headless dedicated-server run (smoke/smoke.sh) with our linked _srv modules: '
+                         'all = one run with every one swapped in, each = also one run per module '
+                         '(env SMOKE=1|each; SMOKE_MODULES restricts the ids)')
     a = ap.parse_args()
     var, src = a.variant, a.src
     V = os.path.join(os.environ.get('OUT', os.path.join(src, 'obj_bms')), var)
@@ -193,7 +198,12 @@ def main():
                     retail_counts[ck] = retail_named_count(job['retail'], job['maps'])
                 results[job['key']] = dict(job=job, **summarize(path, retail_counts[ck] if job['kind'] == 'module' else 0))
 
+    smoke = run_smoke(src, V, sel, layouts, a.smoke) if a.smoke else []
+
     if lane:
+        for t in smoke:
+            print('smoke %s (%s): %s%s' % (t['tag'], ' '.join(t['files']), t['verdict'],
+                                            (' - ' + t['failure']) if t.get('failure') else ''))
         for m in sel:
             st, r, lo = status[m['id']], results.get(m['id']), layouts[m['id']]
             print('%s: %d/%d TUs compiled, %d failed%s' % (m['id'], st['objs'], st['tus'], len(st['failed']),
@@ -214,13 +224,46 @@ def main():
                 print('  layout: not linked')
         return
 
-    md = write_md(var, src, sel, T, status, results, layouts)
+    md = write_md(var, src, sel, T, status, results, layouts, smoke)
     path = a.out or os.path.join(HERE, '..', 'reports', 'linux.md')
     os.makedirs(os.path.dirname(path), exist_ok=True)
     open(path, 'w').write(md)
     json.dump(dict(status=status, results={k: {kk: vv for kk, vv in v.items() if kk != 'job'} for k, v in results.items()},
-                   layouts=layouts), open(os.path.join(V, 'report.json'), 'w'), indent=1)
+                   layouts=layouts, smoke=smoke), open(os.path.join(V, 'report.json'), 'w'), indent=1)
     print('wrote %s' % os.path.normpath(path))
+
+
+def run_smoke(src, V, sel, layouts, mode):
+    """Run smoke/smoke.sh with linked _srv modules (and srcds_linux) swapped into the retail
+    dedicated server. Returns one dict per run: tag, files, verdict, failure, out."""
+    script = os.path.join(src, 'devtools', 'bytematch', 'bms', 'smoke', 'smoke.sh')
+    if not os.path.exists(script):
+        return [dict(tag='-', files=[], verdict='not run', failure='smoke harness missing: ' + script)]
+    only = set(os.environ.get('SMOKE_MODULES', '').split())
+    mods = [m for m in sel if layouts.get(m['id']) and (m['id'].endswith('_srv') or m['id'] == 'srcds_linux')
+            and (not only or m['id'] in only)]
+    runs = [('all', mods)] + ([(m['id'], [m]) for m in mods] if mode == 'each' else [])
+    out = []
+    for tag, ms in runs:
+        if not ms:
+            continue
+        d = os.path.join(V, 'smoke', 'override-' + tag)
+        rundir = os.path.join(V, 'smoke', 'run-' + tag)
+        shutil.rmtree(d, ignore_errors=True)
+        shutil.rmtree(rundir, ignore_errors=True)
+        os.makedirs(d)
+        for m in ms:
+            shutil.copy2(layouts[m['id']]['ours'], os.path.join(d, os.path.basename(m['retail'])))
+        files = sorted(os.listdir(d))
+        print('smoke %s: %s' % (tag, ' '.join(files)), file=sys.stderr)
+        subprocess.run(['sh', script, '--override', d, '--out', rundir], capture_output=True, text=True)
+        res = os.path.join(rundir, 'result.json')
+        if os.path.exists(res):
+            r = json.load(open(res))
+            out.append(dict(tag=tag, files=files, verdict=r.get('verdict', '?'), failure=r.get('failure'), out=rundir))
+        else:
+            out.append(dict(tag=tag, files=files, verdict='no result', failure=None, out=rundir))
+    return out
 
 
 def git(src, *args):
@@ -230,7 +273,7 @@ def git(src, *args):
         return ''
 
 
-def write_md(var, src, sel, T, status, results, layouts):
+def write_md(var, src, sel, T, status, results, layouts, smoke=()):
     L = []
     mods = [r for k, r in results.items() if r['job']['kind'] == 'module']
     libs = [r for k, r in results.items() if r['job']['kind'] == 'lib']
@@ -321,6 +364,19 @@ def write_md(var, src, sel, T, status, results, layouts):
             d = layout.md_details(m['id'], lo)
             if d:
                 L.extend(d)
+    if smoke:
+        L.append('')
+        L.append('## Runtime smoke test')
+        L.append('')
+        L.append('`devtools/bytematch/bms/smoke/smoke.sh --override` (headless retail dedicated server, '
+                 'scout container) with our linked modules swapped in.')
+        L.append('')
+        L.append('| run | swapped files | verdict | first failure |')
+        L.append('|---|---|---|---|')
+        for t in smoke:
+            L.append('| %s | %s | %s | %s |' % (t['tag'], ' '.join('`%s`' % f for f in t['files']), t['verdict'],
+                                              (t.get('failure') or '').replace('|', '\\|')[:300]))
+        L.append('')
     L.append('')
     return '\n'.join(L)
 
