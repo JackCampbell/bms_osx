@@ -74,6 +74,9 @@ IVP_Contact_Point::IVP_Contact_Point( IVP_Mindist *md)
     IVP_Synapse_Real *syn1 = md->get_sorted_synapse(1);
     synapse[1].init_synapse_friction(this, syn1->get_object(), syn1->edge, syn1->get_status());
 
+	syn0->get_object()->get_surface_manager()->add_reference_to_ledge(syn0->edge->get_compact_ledge());
+	syn1->get_object()->get_surface_manager()->add_reference_to_ledge(syn1->edge->get_compact_ledge());
+
     IVP_Environment *env = md->get_environment();
     this->last_time_of_recalc_friction_s_vals = env->get_current_time();
 
@@ -91,7 +94,15 @@ IVP_Contact_Point::IVP_Contact_Point( IVP_Mindist *md)
 	const IVP_Compact_Edge *e1 = syn1->edge;
 	IVP_U_Point wHesse_vecF_Fos;
 	IVP_CLS.calc_hesse_vec_object_not_normized(e1, e1->get_compact_ledge(), &wHesse_vecF_Fos);
-	inv_triangle_det = 1.0f / ( wHesse_vecF_Fos.real_length() + 1e-18 );
+	IVP_DOUBLE len = wHesse_vecF_Fos.real_length();
+#if _DEBUG
+	if ( len == 0.0f )
+	{
+		IVP_CLS.calc_hesse_vec_object_not_normized(e1, e1->get_compact_ledge(), &wHesse_vecF_Fos);
+	}
+	IVP_ASSERT(len != 0.0f);
+#endif
+	inv_triangle_det = 1.0f / (len + 1e-18f);
     }
 
     this->old_energy_dynamic_fr=0.0f;
@@ -109,9 +120,8 @@ IVP_Contact_Point::IVP_Contact_Point( IVP_Mindist *md)
     slowly_turn_on_keeper = IVP_SLOWLY_TURN_ON_KEEPER;
     l_friction_system=NULL;
     two_friction_values=IVP_FALSE;
-    last_contact_point_ws.set_to_zero();
-    last_contact_point_ws.hesse_val = 0.0f;
-    
+    this->last_contact_point_ws.set_to_zero();
+	this->last_contact_point_ws.hesse_val = 0;
 }
 
 
@@ -244,6 +254,19 @@ void IVP_Contact_Point::static_friction_single(const IVP_Event_Sim *es,IVP_FLOAT
 bool IVP_Contact_Point::friction_force_local_constraint_2d_wheel( IVP_Core *core_a, IVP_Impact_Solver_Long_Term *info,
 																  const IVP_Event_Sim *es, IVP_FLOAT &flEnergy )
 {
+	// Dampening on vehicle wheels - just from the world.
+	// TODO: Figure out how to deal with dampening on wheel and adding the world to it.
+	// Change to damp_object()
+    IVP_Material *materials[2];
+    get_material_info( materials );
+	IVP_DOUBLE flDamping = materials[1]->get_damping();
+	if ( flDamping != 0.0f )
+	{
+		IVP_U_Float_Point rot_damp;
+		rot_damp.set( 0.0f, 0.0f, 0.0f );
+		core_a->damp_object( es->delta_time, &rot_damp, flDamping );
+	}
+
 	IVP_Constraint_Car_Object *wheel = core_a->car_wheel;
 	IVP_Constraint_Solver_Car *solver = wheel->solver_car;
 
@@ -305,7 +328,7 @@ bool IVP_Contact_Point::friction_force_local_constraint_2d_wheel( IVP_Core *core
 	
 	const IVP_DOUBLE tpm00 = tpm.get_elem( 0, 0 );
 	const IVP_DOUBLE tpm01 = tpm.get_elem( 0, 1 );
-	const IVP_DOUBLE tpm10 = tpm.get_elem( 1, 0 );
+	//const IVP_DOUBLE tpm10 = tpm.get_elem( 1, 0 );
 	const IVP_DOUBLE tpm11 = tpm.get_elem( 1, 1 );
 	
 	IVP_RETURN_TYPE ret = IVP_Inline_Math::invert_2x2_matrix( tpm00, tpm01, tpm01, tpm11, &inv_mat2x2[0], &inv_mat2x2[1],&inv_mat2x2[2],&inv_mat2x2[3] );
@@ -400,7 +423,7 @@ bool IVP_Contact_Point::friction_force_local_constraint_2d_wheel( IVP_Core *core
 				if ( 1 ) // update reference point
 				{
 					//span_s_1 *= 0.95f;
-					static IVP_DOUBLE extra_factor = .9f;
+					const IVP_DOUBLE extra_factor = .9f;
 					IVP_DOUBLE s_factor = extra_factor * impulses.k[1] / ( old1 * body_impulse_factor );
 					core_a->car_wheel->last_skid_value = 0.3f * ( 1.0f - s_factor ) * this->now_friction_pressure * solver->body_object->get_core()->get_inv_mass();
 					if ( s_factor < 1.0f )
@@ -459,7 +482,7 @@ IVP_FLOAT IVP_Contact_Point::friction_force_local_constraint_2d(const IVP_Event_
 	
 	const IVP_DOUBLE tpm00 = tpm.get_elem( 0, 0 );
 	const IVP_DOUBLE tpm01 = tpm.get_elem( 0, 1 );
-	const IVP_DOUBLE tpm10 = tpm.get_elem( 1, 0 );
+	//const IVP_DOUBLE tpm10 = tpm.get_elem( 1, 0 );
 	const IVP_DOUBLE tpm11 = tpm.get_elem( 1, 1 );
 	
 	IVP_RETURN_TYPE ret = IVP_Inline_Math::invert_2x2_matrix( tpm00, tpm01, tpm01, tpm11, &inv_mat2x2[0], &inv_mat2x2[1],&inv_mat2x2[2],&inv_mat2x2[3] );
@@ -500,7 +523,12 @@ void IVP_Contact_Point::friction_force_local_constraint_1d(const IVP_Event_Sim *
     IVP_Core *core[2];
     core[0]=this->get_synapse(0)->get_object()->friction_core;
     core[1]=this->get_synapse(1)->get_object()->friction_core;
-    
+#if FRICTION_MASS_SCALE
+	IVP_FLOAT massScale[2];
+	IVP_FLOAT invMassScale[2];
+	ComputeMassScale( core[0], core[1], massScale, invMassScale );
+#endif
+
     IVP_IF(0) {
       IVP_U_Float_Point debug_way_world;
       debug_way_world.set_multiple(&world_offset_contact,spring_len);
@@ -522,7 +550,7 @@ void IVP_Contact_Point::friction_force_local_constraint_1d(const IVP_Event_Sim *
     IVP_U_Float_Point world_speed[2];
     for(i=0;i<2;i++) {
 	IVP_Core *c = core[i];
-	if(!c->physical_unmoveable){
+	if(!c->physical_unmoveable && !c->pinned){
 	    c->get_surface_speed(&tmp_contact_info->contact_point_cs[i],&world_speed[i]);
 	} else {
 	    world_speed[i].set_to_zero();
@@ -544,7 +572,7 @@ void IVP_Contact_Point::friction_force_local_constraint_1d(const IVP_Event_Sim *
 	translation_vec[i].set_to_zero();
 	rotation_vec[i].set_to_zero();
 	
-	if(!c->physical_unmoveable) {
+	if(!c->physical_unmoveable && !c->pinned) {
 	    IVP_U_Matrix *mat=&c->m_world_f_core_last_psi;
 	   
 	    IVP_U_Float_Point push_world_vec;
@@ -553,6 +581,10 @@ void IVP_Contact_Point::friction_force_local_constraint_1d(const IVP_Event_Sim *
 	    mat->vimult3(&push_world_vec,&push_core_vec[i]);
 	    IVP_U_Float_Point test_trans,test_rot;
 	    c->test_push_core(&tmp_contact_info->contact_point_cs[i],&push_core_vec[i],&push_world_vec,&test_trans,&test_rot);
+#if FRICTION_MASS_SCALE
+		test_trans.mult( invMassScale[i]);
+		test_rot.mult( invMassScale[i]);
+#endif
 	    translation_vec[i].set(&test_trans);
 	    rotation_vec[i].set(&test_rot);
 	    IVP_U_Float_Point test_world;
@@ -579,7 +611,7 @@ void IVP_Contact_Point::friction_force_local_constraint_1d(const IVP_Event_Sim *
     for(i=0;i<2;i++) {
 	IVP_Core *c = core[i];
 	
-	if(!c->physical_unmoveable) {
+	if(!c->physical_unmoveable && !c->pinned) {
 	    c->speed.add_multiple(&translation_vec[i],push_val);
 	    c->rot_speed.add_multiple(&rotation_vec[i],push_val);
 	}
@@ -1400,15 +1432,16 @@ void IVP_Friction_System::split_friction_system(IVP_Core *split_father)
     IVP_Friction_System *fr_sys=this;
     
     IVP_Friction_System *new_fr_sys=new IVP_Friction_System(l_environment);
-
-     IVP_IF( fr_sys->l_environment->get_debug_manager()->check_fs ) {
-        printf("split_fs %f %lx %lx  cores ",fr_sys->l_environment->get_current_time().get_time(),(long)fr_sys,(long)new_fr_sys);
-	for (int i = fr_sys->cores_of_friction_system.len()-1; i>=0;i--){
-	    IVP_Core *my_core = fr_sys->cores_of_friction_system.element_at(i);
-	    printf("%lx ",(long)my_core);
+#if !defined(_X360)
+	IVP_IF( fr_sys->l_environment->get_debug_manager()->check_fs ) {
+		printf("split_fs %f %lx %lx  cores ",fr_sys->l_environment->get_current_time().get_time(),(long)fr_sys,(long)new_fr_sys);
+		for (int i = fr_sys->cores_of_friction_system.len()-1; i>=0;i--){
+			IVP_Core *my_core = fr_sys->cores_of_friction_system.element_at(i);
+			printf("%lx ",(long)my_core);
+		}
+		printf("\n");
 	}
-	printf("\n");
-     }
+#endif
 
     //printf("splitting_now father %lx\n",(long)split_father&0x0000ffff);
     //fr_sys->debug_fs_out_ascii();
@@ -1691,7 +1724,7 @@ IVP_DOUBLE IVP_Mutual_Energizer::calc_energy_potential(IVP_DOUBLE speed_pot,IVP_
 		tmp = 0;
 	}
 
-    return 0.5f*(energy_now-E0-E1);
+    return 0.5f*tmp;
 }
 
 // rot moment in a direction

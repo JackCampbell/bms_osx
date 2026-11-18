@@ -44,7 +44,7 @@ void IVP_Compact_Edge::byte_swap()
 	// XXX COMPILER SPECIFIC XXX
 	uint bitfields = *(uint*)(this); 
 
-#if defined (__POWERPC__)
+#if defined (__POWERPC__) || defined (_X360)
 
 #elif defined (WIN32)
 
@@ -87,7 +87,7 @@ void IVP_Compact_Triangle::byte_swap()
 
 	uint bitfields = *(uint*)(this);
 
-#if defined (__POWERPC__)
+#if defined (__POWERPC__) || defined (_X360)
 
 #elif defined (WIN32)
 
@@ -148,7 +148,7 @@ void IVP_Compact_Ledge::byte_swap()
 	
 	uint bitfields = *(uint*)( &ledgetree_node_offset + 1 ); // as can't get addr of bitfield member..
 
-#if defined (__POWERPC__)
+#if defined (__POWERPC__) || defined (_X360)
 
 #elif defined (WIN32)
 
@@ -211,7 +211,7 @@ static void ProcessPoint( IVP_Compact_Poly_Point& point, IVP_U_BigVector<IVP_Com
 
 void IVP_Compact_Ledge::byte_swap_all(IVP_U_BigVector<IVP_Compact_Poly_Point>* pre_swapped_points)
 {
-#if defined (__POWERPC__)
+#if defined (__POWERPC__) || defined (_X360)
 	byte_swap();
 #endif
 
@@ -222,7 +222,7 @@ void IVP_Compact_Ledge::byte_swap_all(IVP_U_BigVector<IVP_Compact_Poly_Point>* p
 
 	for ( int j = 0; j < n_triangles; ++j)
 	{
-#if defined (__POWERPC__)
+#if defined (__POWERPC__) || defined (_X360)
 		triangles[j].byte_swap();
 #endif
 
@@ -234,12 +234,12 @@ void IVP_Compact_Ledge::byte_swap_all(IVP_U_BigVector<IVP_Compact_Poly_Point>* p
 		ProcessPoint( points[i1], pre_swapped_points);
 		ProcessPoint( points[i2], pre_swapped_points);
 
-#if defined (WIN32)
+#if defined (WIN32) && !defined (_X360)
 		triangles[j].byte_swap();
 #endif
 	}
 
-#if defined (WIN32)
+#if defined (WIN32) && !defined (_X360)
 	byte_swap();
 #endif
 }
@@ -266,11 +266,20 @@ void IVP_Compact_Ledgetree_Node::byte_swap()
 
 void IVP_Compact_Ledgetree_Node::byte_swap_all(IVP_U_BigVector<IVP_Compact_Poly_Point>* pre_swapped_points)
 {
-#if defined (__POWERPC__)
+#if defined (__POWERPC__) || defined (_X360)
 	//
 	// swaps offsets and data, so we can recurse and not crash!!
 	//
 	byte_swap();
+
+	const IVP_Compact_Ledge* ledge = get_compact_hull(); //returns const only?!
+	if(ledge != NULL)
+	{
+		//
+		// just swap the convex hull ledge, no recursion
+		//
+		const_cast<IVP_Compact_Ledge*>(ledge)->byte_swap_all(pre_swapped_points);
+	}
 #endif
 
 	// recurse
@@ -287,7 +296,16 @@ void IVP_Compact_Ledgetree_Node::byte_swap_all(IVP_U_BigVector<IVP_Compact_Poly_
 		const_cast<IVP_Compact_Ledgetree_Node*>(r)->byte_swap_all(pre_swapped_points);
 	}
 
-#if defined WIN32
+#if defined WIN32 && !defined(_X360)
+	const IVP_Compact_Ledge* ledge = get_compact_hull(); //returns const only?!
+	if(ledge != NULL)
+	{
+		//
+		// just swap the convex hull ledge, no recursion
+		//
+		const_cast<IVP_Compact_Ledge*>(ledge)->byte_swap_all(pre_swapped_points);
+	}
+
 	//
 	// just swaps data
 	//
