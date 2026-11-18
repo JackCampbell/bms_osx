@@ -21,7 +21,7 @@
 #include "tier1/utlvector.h"
 #include "tier1/utlstring.h"
 #include "icvar.h"
-
+#include "mathlib/vector.h"
 #ifdef _WIN32
 #define FORCEINLINE_CVAR FORCEINLINE
 #elif POSIX
@@ -351,11 +351,13 @@ public:
 	virtual	bool				IsCommand( void ) const;
 
 	// Install a change callback (there shouldn't already be one....)
-	void InstallChangeCallback( FnChangeCallback_t callback );
+	void InstallChangeCallback( FnChangeCallback_t callback, bool bInvoke = true );
+	void RemoveChangeCallback( FnChangeCallback_t callbackToRemove );
 
 	// Retrieve value
-	FORCEINLINE_CVAR float			GetFloat( void ) const;
-	FORCEINLINE_CVAR int			GetInt( void ) const;
+	virtual float				GetFloat( void ) const;
+	virtual int					GetInt( void ) const;
+	virtual Vector				GetVector( void ) const;
 	FORCEINLINE_CVAR bool			GetBool() const {  return !!GetInt(); }
 	FORCEINLINE_CVAR char const	   *GetString( void ) const;
 
@@ -366,6 +368,7 @@ public:
 	virtual void				SetValue( const char *value );
 	virtual void				SetValue( float value );
 	virtual void				SetValue( int value );
+	virtual void				SetValue( const Vector &value );
 		
 	// Reset to default value
 	void						Revert( void );
@@ -383,15 +386,29 @@ public:
 	FORCEINLINE_CVAR bool		IsCompetitiveRestricted() const;
 	bool						SetCompetitiveMode( bool bCompetitive );
 
+	// Value
+	struct CVValue_t
+	{
+		char						*m_pszString;
+		int							m_StringLength;
+
+		// Values, stored XORed with the address of the owning ConVar
+		float						m_fValue;
+		int							m_nValue;
+		Vector						m_vecValue;
+	};
+
 private:
+	bool						InternalSetVectorFromString( const char *value );
 	// Called by CCvar when the value of a var is changing.
 	virtual void				InternalSetValue(const char *value);
 	// For CVARs marked FCVAR_NEVER_AS_STRING
 	virtual void				InternalSetFloatValue( float fNewValue, bool bForce = false );
 	virtual void				InternalSetIntValue( int nValue );
+	virtual void				InternalSetVectorValue( const Vector &value );
 
 	virtual bool				ClampValue( float& value );
-	virtual void				ChangeStringValue( const char *tempVal, float flOldValue );
+	virtual void				ChangeStringValue( const char *tempVal, const CVValue_t &oldValue );
 
 	void						Create( const char *pName, const char *pDefaultValue, int flags = 0,
 									const char *pHelpString = 0, bool bMin = false, float fMin = 0.0,
@@ -414,14 +431,7 @@ private:
 	// Static data
 	const char					*m_pszDefaultValue;
 	
-	// Value
-	// Dynamically allocated
-	char						*m_pszString;
-	int							m_StringLength;
-
-	// Values
-	float						m_fValue;
-	int							m_nValue;
+	CVValue_t					m_Value;
 
 	// Min/Max values
 	bool						m_bHasMin;
@@ -439,7 +449,7 @@ private:
 
 	
 	// Call this function when ConVar changes
-	FnChangeCallback_t			m_fnChangeCallback;
+	CUtlVector< FnChangeCallback_t > m_fnChangeCallbacks;
 };
 
 
@@ -447,18 +457,45 @@ private:
 // Purpose: Return ConVar value as a float
 // Output : float
 //-----------------------------------------------------------------------------
-FORCEINLINE_CVAR float ConVar::GetFloat( void ) const
+inline float ConVar::GetFloat( void ) const
 {
-	return m_pParent->m_fValue;
+	if ( m_pParent == this )
+	{
+		uint32 nValue = *(const uint32 *)&m_Value.m_fValue ^ (uint32)this;
+		return *(float *)&nValue;
+	}
+
+	return m_pParent->GetFloat();
 }
 
 //-----------------------------------------------------------------------------
 // Purpose: Return ConVar value as an int
 // Output : int
 //-----------------------------------------------------------------------------
-FORCEINLINE_CVAR int ConVar::GetInt( void ) const 
+inline int ConVar::GetInt( void ) const 
 {
-	return m_pParent->m_nValue;
+	if ( m_pParent == this )
+		return m_Value.m_nValue ^ (int)this;
+
+	return m_pParent->GetInt();
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Return ConVar value as a vector
+// Output : Vector
+//-----------------------------------------------------------------------------
+inline Vector ConVar::GetVector( void ) const 
+{
+	if ( m_pParent == this )
+	{
+		uint32 nValue[3];
+		nValue[0] = *(const uint32 *)&m_Value.m_vecValue.x ^ (uint32)this;
+		nValue[1] = *(const uint32 *)&m_Value.m_vecValue.y ^ (uint32)this;
+		nValue[2] = *(const uint32 *)&m_Value.m_vecValue.z ^ (uint32)this;
+		return Vector( *(float *)&nValue[0], *(float *)&nValue[1], *(float *)&nValue[2] );
+	}
+
+	return m_pParent->GetVector();
 }
 
 
@@ -471,7 +508,7 @@ FORCEINLINE_CVAR const char *ConVar::GetString( void ) const
 	if ( m_nFlags & FCVAR_NEVER_AS_STRING )
 		return "FCVAR_NEVER_AS_STRING";
 
-	return ( m_pParent->m_pszString ) ? m_pParent->m_pszString : "";
+	return ( m_pParent->m_Value.m_pszString ) ? m_pParent->m_Value.m_pszString : "";
 }
 
 //-----------------------------------------------------------------------------
@@ -554,7 +591,7 @@ FORCEINLINE_CVAR const char *ConVarRef::GetName() const
 //-----------------------------------------------------------------------------
 FORCEINLINE_CVAR float ConVarRef::GetFloat( void ) const
 {
-	return m_pConVarState->m_fValue;
+	return m_pConVarState->GetFloat();
 }
 
 //-----------------------------------------------------------------------------
@@ -562,7 +599,7 @@ FORCEINLINE_CVAR float ConVarRef::GetFloat( void ) const
 //-----------------------------------------------------------------------------
 FORCEINLINE_CVAR int ConVarRef::GetInt( void ) const 
 {
-	return m_pConVarState->m_nValue;
+	return m_pConVarState->GetInt();
 }
 
 //-----------------------------------------------------------------------------
@@ -571,7 +608,7 @@ FORCEINLINE_CVAR int ConVarRef::GetInt( void ) const
 FORCEINLINE_CVAR const char *ConVarRef::GetString( void ) const 
 {
 	Assert( !IsFlagSet( FCVAR_NEVER_AS_STRING ) );
-	return m_pConVarState->m_pszString;
+	return m_pConVarState->m_Value.m_pszString;
 }
 
 FORCEINLINE_CVAR bool ConVarRef::GetMin( float& minVal ) const
