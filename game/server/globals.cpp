@@ -24,4 +24,5 @@
 
 Vector			g_vecAttackDir;
 int				g_iSkillLevel;
+int				g_iSkillPuzzleLevel;
 bool			g_fGameOver;

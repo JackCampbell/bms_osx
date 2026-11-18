@@ -197,6 +197,9 @@ public:
 
 	bool			IsCurrentlyDoingLagCompensation() const OVERRIDE { return m_isCurrentlyDoingCompensation; }
 
+	void			AddAdditionalEntity( CBaseEntity *pEntity ) OVERRIDE {}
+	void			RemoveAdditionalEntity( CBaseEntity *pEntity ) OVERRIDE {}
+
 private:
 	void			BacktrackPlayer( CBasePlayer *player, float flTargetTime );
 
