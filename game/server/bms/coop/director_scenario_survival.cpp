@@ -58,10 +58,10 @@ void CDirectorScenarioSurvival::Shutdown( void )
 {
 	m_pScene.release();
 
-	FOR_EACH_VEC( m_Scenes, i )
+	for ( SceneDef &scene : m_Scenes )
 	{
-		m_Scenes[i].pKeyValues->deleteThis();
-		m_Scenes[i].pKeyValues = NULL;
+		scene.pKeyValues->deleteThis();
+		scene.pKeyValues = NULL;
 	}
 
 	m_Scenes.RemoveAll();
@@ -188,8 +188,9 @@ int CDirectorScenarioSurvival::LoadScene( int iScene )
 	if ( m_Scenes.Count() <= 0 )
 		return -1;
 
+	int nSeed = m_Scenes.Count() & m_nWave;
 	CUniformRandomStream random;
-	random.SetSeed( m_Scenes.Count() & m_nWave );
+	random.SetSeed( nSeed );
 
 	if ( iScene < 0 )
 	{
