@@ -78,7 +78,7 @@ def main():
             n += 1
             b += f['size']
             ours = own.get(f['name'])
-            if ours is None:
+            if ours is None and own:
                 if allf is None:
                     allf = {}
                     for o in objs.values():
