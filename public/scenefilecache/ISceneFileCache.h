@@ -36,6 +36,9 @@ public:
 
 	// Physically reloads image from disk
 	virtual void		Reload() = 0;
+
+	// Adds a scene that is not in the image (loose .vcd)
+	virtual void		DynamicAddCache( char const *pFilename, const SceneCachedData_t *pData ) = 0;
 };
 
 #define SCENE_FILE_CACHE_INTERFACE_VERSION "SceneFileCache002"

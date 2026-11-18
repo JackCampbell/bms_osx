@@ -33,6 +33,7 @@ END_DATADESC()
 
 void CTakeDamageInfo::Init( CBaseEntity *pInflictor, CBaseEntity *pAttacker, CBaseEntity *pWeapon, const Vector &damageForce, const Vector &damagePosition, const Vector &reportedPosition, float flDamage, int bitsDamageType, int iCustomDamage )
 {
+	m_flDamageForForce = 0.f;
 	m_hInflictor = pInflictor;
 	if ( pAttacker )
 	{
@@ -53,7 +54,23 @@ void CTakeDamageInfo::Init( CBaseEntity *pInflictor, CBaseEntity *pAttacker, CBa
 	m_iDamageCustom = iCustomDamage;
 
 	m_flMaxDamage = flDamage;
-	m_vecDamageForce = damageForce;
+	bool bValidForce = damageForce.IsValid();
+	if ( damageForce != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) && bValidForce )
+	{
+		float flForce = damageForce.Length();
+		if ( flForce > 0.0f )
+		{
+			m_vecDamageForce = damageForce.Normalized() * MIN( flForce, 65536.0f );
+		}
+		else
+		{
+			m_vecDamageForce = vec3_origin;
+		}
+	}
+	else
+	{
+		m_vecDamageForce = vec3_origin;
+	}
 	m_vecDamagePosition = damagePosition;
 	m_vecReportedPosition = reportedPosition;
 	m_iAmmoType = -1;
@@ -61,7 +78,8 @@ void CTakeDamageInfo::Init( CBaseEntity *pInflictor, CBaseEntity *pAttacker, CBa
 	m_iPlayerPenetrationCount = 0;
 	m_flDamageBonus = 0.f;
 	m_bForceFriendlyFire = false;
-	m_flDamageForForce = 0.f;
+	m_iUnknown64 = 0;
+	m_eCritType = CRIT_NONE;
 }
 
 CTakeDamageInfo::CTakeDamageInfo()
@@ -245,6 +263,7 @@ void AddMultiDamage( const CTakeDamageInfo &info, CBaseEntity *pEntity )
 	g_MultiDamage.SetReportedPosition( info.GetReportedPosition() );
 	g_MultiDamage.SetMaxDamage( MAX( g_MultiDamage.GetMaxDamage(), info.GetDamage() ) );
 	g_MultiDamage.SetAmmoType( info.GetAmmoType() );
+	g_MultiDamage.SetCritType( info.GetCritType() );
 
 	if ( g_MultiDamage.GetPlayerPenetrationCount() == 0 )
 	{
@@ -450,6 +469,19 @@ void CTakeDamageInfo::DebugGetDamageTypeString(unsigned int damageType, char *ou
 	}
 }
 
+void CTakeDamageInfo::SetCritType( ECritType eType )
+{
+	if ( eType == CRIT_NONE )
+	{
+		// always let CRIT_NONE override the current setting
+		m_eCritType = eType;
+	}
+	else
+	{
+		// don't let CRIT_MINI override CRIT_FULL
+		m_eCritType = ( eType > m_eCritType ) ? eType : m_eCritType;
+	}
+}
 
 /*
 // instant damage

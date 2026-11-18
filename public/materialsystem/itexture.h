@@ -72,6 +72,11 @@ public:
 	virtual void IncrementReferenceCount( void ) = 0;
 	virtual void DecrementReferenceCount( void ) = 0;
 
+	// Shareable (cross-process) textures
+	virtual void *GetShareableHandle() = 0;
+	virtual bool CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired ) = 0;
+	virtual uint32 LoadShareableTextureLock() = 0;
+
 	inline void AddRef() { IncrementReferenceCount(); }
 	inline void Release() { DecrementReferenceCount(); }
 

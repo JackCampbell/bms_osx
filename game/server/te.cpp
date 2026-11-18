@@ -119,7 +119,7 @@ private:
 	//			*suppress_host - 
 	// Output : static bool
 	//-----------------------------------------------------------------------------
-	bool SuppressTE( IRecipientFilter& filter )
+	virtual bool SuppressTE( IRecipientFilter& filter )
 	{
 		if ( GetSuppressHost() )
 		{
