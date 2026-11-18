@@ -703,13 +703,13 @@ public:
 
 	// Set appropriate flags and store off data when these fields are about to change
 	virtual	void					OnLatchInterpolatedVariables( int flags );
-	virtual int						UnknownVirtual146( void );
 	// For predictable entities, stores last networked value
 	void							OnStoreLastNetworkedValue();
 
 	// Initialize things given a new model.
 	virtual CStudioHdr				*OnNewModel();
 	virtual void					OnNewParticleEffect( const char *pszParticleName, CNewParticleEffect *pNewParticleEffect );
+	virtual void					UnknownVirtual148( void );
 
 	bool							IsSimulatedEveryTick() const;
 	bool							IsAnimatedEveryTick() const;
@@ -718,9 +718,8 @@ public:
 
 	void							Interp_Reset( VarMapping_t *map );
 	virtual void					ResetLatched();
-	virtual void					UnknownVirtual150( void );
 	
-	float							GetInterpolationAmount( int flags );
+	virtual float					GetInterpolationAmount( int flags );
 	float							GetLastChangeTime( int flags );
 
 	// Interpolate the position for rendering
