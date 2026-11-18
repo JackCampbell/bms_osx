@@ -10,6 +10,9 @@ Patches in this directory named `cb-npc1-*.patch` (shared headers; npc1 measured
 
 ## Notes for owners (no patches)
 
+- For bms-cb-ai-r3 (game/server/bms/ai_baseswimmer.h): retail has a non-virtual `bool CAI_BaseSwimmer::CanMeleeAttack()`
+  (0x5ad1c0, 81 bytes, in ai_baseswimmer.cpp); `CNPC_Ichthyosaur::GetMaxAngularAccel` calls it.
+
 - For bms-server-r2 (game/shared/util_shared.h / public/networkvar.h): retail constructs `CountdownTimer`
   members (alien grunts, 0x1200..0x121c) with a real virtual call to `NetworkStateChanged(void*)` (vtable +4)
   on each network-var store; our build devirtualizes the empty inline and drops it. Factories with timers
