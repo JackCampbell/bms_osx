@@ -8,6 +8,7 @@ usage: cb.py build [tu-substr ...]     compile TUs (default: all lane files) int
        cb.py tdiff <tu-substr> <mangled|/regex/> [-n N] [--retail-only]   symbolized side-by-side (tdiff.py)
        cb.py variants <tu-substr> <fn-regex> <src.cpp ...>   compile candidate copies of a TU, report matches
        cb.py rmiss <tu-substr ...>     annotated retail disassembly of every non-exact function
+       cb.py dec <tu-substr ...> [-a]  headless-Ghidra C of non-exact (-a: all) retail functions -> DEC/<tu>.c
        cb.py stop                      stop the persistent scout container
 
 The compile command is the server lane's logged one (recipe r3, server_bms.vpc defines); the
@@ -29,6 +30,7 @@ RETAIL = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bm
 IMAGE = 'registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0'
 CONTAINER = 'bms-cb-ai-r3-scout'
 OBJ = os.path.join(TREE, 'game', 'server', 'obj_cbai')
+DEC = '/Volumes/Expansion/mac-ports/blackmesa-work/cb-ai/ghidra/dec'
 MANIFEST = os.path.join(TREE, 'devtools', 'bytematch', 'bms', 'manifest-server', 'server.manifest.json')
 FILES = [l.strip() for l in open(os.path.join(HERE, 'files.txt')) if l.strip()]
 CMD = open(os.path.join(HERE, 'compile_cmd.txt')).read().strip()
@@ -259,6 +261,23 @@ def main():
         if names:
             subprocess.call([os.path.join(TREE, 'devtools/bytematch/.venv-bms/bin/python'),
                              os.path.join(HERE, '..', 'server', 'rdis.py'), '--max', '500'] + names)
+    elif cmd == 'dec':
+        import fnmatch_named as fm
+        R = fm.load_retail(RETAIL)
+        mt = manifest_tus()
+        show = '-a' in rest
+        rest = [x for x in rest if x != '-a']
+        os.makedirs(DEC, exist_ok=True)
+        for f in select(rest):
+            rows, _ = status_rows(R, f, mt[f])
+            stem = os.path.splitext(os.path.basename(f))[0]
+            lst = os.path.join(DEC, stem + '.lst')
+            with open(lst, 'w') as fh:
+                for m, s in rows:
+                    if show or s != 'exact':
+                        fh.write(f"{m['srv']:#x} {m['dem']}\n")
+            subprocess.call([os.path.join(HERE, 'ghidra', 'decomp.sh'), lst, os.path.join(DEC, stem + '.c')])
+            print(os.path.join(DEC, stem + '.c'))
     elif cmd == 'variants':
         variants(select(rest[:1])[0], rest[1], rest[2:])
     elif cmd == 'stop':
