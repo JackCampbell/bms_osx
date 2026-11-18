@@ -125,6 +125,8 @@ public:
 	bool				GetMaterialVarFlag( MaterialVarFlags_t flag ) const		{ return m_pMaterialPage->GetMaterialVarFlag( flag ); }
 
 	bool				IsTranslucent()									{ return m_pMaterialPage->IsTranslucent(); }
+	void				IncrementTranslucencyCount()					{ m_pMaterialPage->IncrementTranslucencyCount(); }
+	void				DecrementTranslucencyCount()					{ m_pMaterialPage->DecrementTranslucencyCount(); }
 	bool				IsTranslucentInternal( float fAlphaModulation ) const { return m_pMaterialPage->IsTranslucentInternal( fAlphaModulation ); }
 	bool				IsAlphaTested()									{ return m_pMaterialPage->IsAlphaTested(); }
 	bool				IsVertexLit()									{ return m_pMaterialPage->IsVertexLit(); }

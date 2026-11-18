@@ -72,6 +72,7 @@ public:
 	virtual HScheme GetScheme(VPANEL vguiPanel) = 0;
 	// gets whether or not this panel should scale with screen resolution
 	virtual bool IsProportional(VPANEL vguiPanel) = 0;
+	virtual int GetProportionalMode(VPANEL vguiPanel) = 0;
 	// returns true if auto-deletion flag is set
 	virtual bool IsAutoDeleteSet(VPANEL vguiPanel) = 0;
 	// deletes the Panel * associated with the vpanel

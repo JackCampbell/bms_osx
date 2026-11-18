@@ -197,6 +197,7 @@ public:
 	virtual int GetLightmapHeight( int lightmap ) const = 0;
 
 	virtual ITexture *GetLocalCubemap( void ) = 0;
+	virtual void GetLocalParallaxCubemapVolume( Vector &vecOrigin, Vector &vecMins, Vector &vecMaxs ) const = 0;
 
 //	virtual bool RenderZOnlyWithHeightClipEnabled( void ) = 0;
 	virtual void ForceDepthFuncEquals( bool bEnable ) = 0;
@@ -207,6 +208,7 @@ public:
 	virtual void RemoveMaterial( IMaterialInternal *pMaterial ) = 0;
 	virtual void RemoveMaterialSubRect( IMaterialInternal *pMaterial ) = 0;
 	virtual bool InFlashlightMode() const = 0;
+	virtual bool IsCascadedShadowMapping() const = 0;
 
 	// Can we use editor materials?
 	virtual bool CanUseEditorMaterials() const = 0;

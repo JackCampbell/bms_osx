@@ -245,7 +245,7 @@ public:
 	virtual float GetAcceleration( void ) { return 15; }
 
 	virtual void	MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int iTracerType );
-	virtual void	DoImpactEffect( trace_t &tr, int nDamageType );
+	virtual void	DoImpactEffect( trace_t &tr, float flDamage, int nDamageType );
 
 	void	MoveHead( void );
 	void	UpdateDesiredPosition( void );
@@ -2775,9 +2775,9 @@ Vector CNPC_CombineGunship::GetEnemyTarget( void )
 // Purpose: 
 // Input  : &tr - 
 //-----------------------------------------------------------------------------
-void CNPC_CombineGunship::DoImpactEffect( trace_t &tr, int nDamageType )
+void CNPC_CombineGunship::DoImpactEffect( trace_t &tr, float flDamage, int nDamageType )
 {
-	UTIL_ImpactTrace( &tr, nDamageType, "ImpactGunship" );
+	UTIL_ImpactTrace( &tr, flDamage, nDamageType, "ImpactGunship" );
 
 	// These glow effects don't sort properly, so they're cut for E3 2003 (sjb)
 #if 0 

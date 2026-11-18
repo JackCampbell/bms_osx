@@ -260,7 +260,7 @@ void CPropJeep::Activate()
 // Input  : &tr - 
 //			nDamageType - 
 //-----------------------------------------------------------------------------
-void CPropJeep::DoImpactEffect( trace_t &tr, int nDamageType )
+void CPropJeep::DoImpactEffect( trace_t &tr, float flDamage, int nDamageType )
 {
 	//Draw our beam
 	DrawBeam( tr.startpos, tr.endpos, 2.4 );
@@ -270,7 +270,7 @@ void CPropJeep::DoImpactEffect( trace_t &tr, int nDamageType )
 		CPVSFilter filter( tr.endpos );
 		te->GaussExplosion( filter, 0.0f, tr.endpos, tr.plane.normal, 0 );
 
-		UTIL_ImpactTrace( &tr, m_nBulletType );
+		UTIL_ImpactTrace( &tr, 0.0f, m_nBulletType );
 	}
 }
 
@@ -982,7 +982,7 @@ void CPropJeep::FireChargedCannon( void )
 	if ( tr.DidHitWorld() && !(tr.surface.flags & SURF_SKY) )
 	{
 		//Try wall penetration
-		UTIL_ImpactTrace( &tr, m_nBulletType, "ImpactJeep" );
+		UTIL_ImpactTrace( &tr, 0.0f, m_nBulletType, "ImpactJeep" );
 		UTIL_DecalTrace( &tr, "RedGlowFade" );
 
 		CPVSFilter filter( tr.endpos );
@@ -1013,7 +1013,7 @@ void CPropJeep::FireChargedCannon( void )
 	//Kick up an effect
 	if ( !(tr.surface.flags & SURF_SKY) )
 	{
-  		UTIL_ImpactTrace( &tr, m_nBulletType, "ImpactJeep" );
+  		UTIL_ImpactTrace( &tr, 0.0f, m_nBulletType, "ImpactJeep" );
 
 		//Do a gauss explosion
 		CPVSFilter filter( tr.endpos );

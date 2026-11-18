@@ -31,7 +31,7 @@ $Configuration	"Debug"
 	{
 		$AdditionalIncludeDirectories		"$BASE;$SRCDIR\ivp\havana\havok;$SRCDIR\ivp\havana"
         $PreprocessorDefinitions			"$BASE;VPHYSICS_EXPORTS;HAVANA_CONSTRAINTS;HAVOK_MOPP"
-		$Create/UsePrecompiledHeader		"Use Precompiled Header (/Yu)"
+		$Create/UsePrecompiledHeader		"Use Precompiled Header (/Yu)" [$WINDOWS]
 		$Create/UsePCHThroughFile			"hk_base/base.h"
 	}
 
@@ -81,7 +81,7 @@ $Configuration	"Release"
 	{
 		$AdditionalIncludeDirectories		"$BASE;$SRCDIR\ivp\havana\havok;$SRCDIR\ivp\havana"
 		$PreprocessorDefinitions			"$BASE;VPHYSICS_EXPORTS;HAVANA_CONSTRAINTS;HAVOK_MOPP"
-		$Create/UsePrecompiledHeader		"Use Precompiled Header (/Yu)"
+		$Create/UsePrecompiledHeader		"Use Precompiled Header (/Yu)" [$WINDOWS]
 		$Create/UsePCHThroughFile			"hk_base/base.h"
 	}
 
@@ -164,14 +164,14 @@ $Project "hk_base"
 		{
 			$Compiler
 			{
-				$Create/UsePrecompiledHeader		"Create Precompiled Header (/Yc)"
+				$Create/UsePrecompiledHeader		"Create Precompiled Header (/Yc)" [$WINDOWS]
 			}
 		}
 		$Configuration	"Release"
 		{
 			$Compiler
 			{
-				$Create/UsePrecompiledHeader		"Create Precompiled Header (/Yc)"
+				$Create/UsePrecompiledHeader		"Create Precompiled Header (/Yc)" [$WINDOWS]
 			}
 		}
 	}

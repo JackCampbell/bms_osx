@@ -89,6 +89,7 @@ public:
 
 	inline int GetSequence() { return m_nSequence; }
 	virtual void SetSequence(int nSequence);
+	virtual void OnSequenceChanged( int nPrevSequence, int nNewSequence ) {}
 	/* inline */ void ResetSequence(int nSequence);
 	// FIXME: push transitions support down into CBaseAnimating?
 	virtual bool IsActivityFinished( void ) { return m_bSequenceFinished; }
@@ -97,7 +98,7 @@ public:
 	bool		 IsSequenceLooping( CStudioHdr *pStudioHdr, int iSequence );
 	inline bool	 IsSequenceLooping( int iSequence ) { return IsSequenceLooping(GetModelPtr(),iSequence); }
 	inline float SequenceDuration( void ) { return SequenceDuration( m_nSequence ); }
-	float	SequenceDuration( CStudioHdr *pStudioHdr, int iSequence );
+	virtual float	SequenceDuration( CStudioHdr *pStudioHdr, int iSequence );
 	inline float SequenceDuration( int iSequence ) { return SequenceDuration(GetModelPtr(), iSequence); }
 	float	GetSequenceCycleRate( CStudioHdr *pStudioHdr, int iSequence );
 	inline float	GetSequenceCycleRate( int iSequence ) { return GetSequenceCycleRate(GetModelPtr(),iSequence); }
@@ -106,7 +107,7 @@ public:
 	inline float GetSequenceGroundSpeed( int iSequence ) { return GetSequenceGroundSpeed(GetModelPtr(), iSequence); }
 	void	ResetActivityIndexes ( void );
 	void    ResetEventIndexes ( void );
-	int		SelectWeightedSequence ( Activity activity );
+	virtual int	SelectWeightedSequence ( Activity activity );
 	int		SelectWeightedSequence ( Activity activity, int curSequence );
 	int		SelectWeightedSequenceFromModifiers( Activity activity, CUtlSymbol *pActivityModifiers, int iModifierCount );
 	int		SelectHeaviestSequence ( Activity activity );
@@ -304,9 +305,15 @@ public:
 	bool IsDissolving() { return ( (GetFlags() & FL_DISSOLVING) != 0 ); }
 	void TransferDissolveFrom( CBaseAnimating *pAnim );
 
+	CNetworkVar( int, m_nDeathFlags );
+	CNetworkArray( color32, m_ModulationColors, 3 );
+
 	// animation needs
 	float				m_flGroundSpeed;	// computed linear movement rate for current sequence
 	float				m_flLastEventCheck;	// cycle index of when events were last checked
+
+	float				m_flNextDetailFx;
+	int					m_nLastDetailFX;
 
 	virtual void SetLightingOriginRelative( CBaseEntity *pLightingOriginRelative );
 	void SetLightingOriginRelative( string_t strLightingOriginRelative );
@@ -315,6 +322,8 @@ public:
 	virtual void SetLightingOrigin( CBaseEntity *pLightingOrigin );
 	void SetLightingOrigin( string_t strLightingOrigin );
 	CBaseEntity *GetLightingOrigin();
+
+	virtual bool IsViewModel() const { return false; }
 
 	const float* GetPoseParameterArray() { return m_flPoseParameter.Base(); }
 	const float* GetEncodedControllerArray() { return m_flEncodedController.Base(); }

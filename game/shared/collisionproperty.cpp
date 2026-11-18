@@ -472,6 +472,11 @@ bool CCollisionProperty::ShouldTouchTrigger( int triggerSolidFlags ) const
 	return true;
 }
 
+IPhysicsObject *CCollisionProperty::GetVPhysicsObject() const
+{
+	return m_pOuter ? m_pOuter->VPhysicsGetObject() : NULL;
+}
+
 const matrix3x4_t *CCollisionProperty::GetRootParentToWorldTransform() const
 {
 	if ( IsSolidFlagSet( FSOLID_ROOT_PARENT_ALIGNED ) )
@@ -484,6 +489,19 @@ const matrix3x4_t *CCollisionProperty::GetRootParentToWorldTransform() const
 		}
 	}
 	return NULL;
+}
+
+uint CCollisionProperty::GetRequiredTriggerFlags() const
+{
+	// debris only touches certain triggers
+	if ( GetCollisionGroup() == COLLISION_GROUP_DEBRIS )
+		return FSOLID_TRIGGER_TOUCH_DEBRIS;
+
+	// triggers don't touch other triggers (might be solid to other ents as well as trigger)
+	if ( IsSolidFlagSet( FSOLID_TRIGGER ) )
+		return 0;
+
+	return FSOLID_TRIGGER;
 }
 
 //-----------------------------------------------------------------------------

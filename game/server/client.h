@@ -18,7 +18,7 @@ class CUserCmd;
 class CBasePlayer;
 
 
-void ClientActive( edict_t *pEdict, bool bLoadGame );
+void ClientActive( edict_t *pEdict, bool bLoadGame, bool bIsFakeClient );
 void ClientPutInServer( edict_t *pEdict, const char *playername );
 void ClientCommand( CBasePlayer *pSender, const CCommand &args );
 void ClientPrecache( void );

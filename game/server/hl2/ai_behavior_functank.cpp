@@ -541,7 +541,7 @@ void CAI_FuncTankBehavior::SetFuncTank( CHandle<CFuncTank> hFuncTank )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-void CAI_FuncTankBehavior::AimGun( void )
+void CAI_FuncTankBehavior::AimGun( float flInterval )
 {
 	if ( m_bMounted && m_hFuncTank)
 	{
@@ -551,7 +551,7 @@ void CAI_FuncTankBehavior::AimGun( void )
 		return;
 	}
 
-	BaseClass::AimGun();
+	BaseClass::AimGun( flInterval );
 }
 
 //-----------------------------------------------------------------------------

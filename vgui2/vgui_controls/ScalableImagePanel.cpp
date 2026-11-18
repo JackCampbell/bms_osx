@@ -230,8 +230,8 @@ void ScalableImagePanel::ApplySettings(KeyValues *inResourceData)
 	if ( IsProportional() )
 	{
 		// scale the x and y up to our screen co-ords
-		m_iCornerHeight = scheme()->GetProportionalScaledValueEx(GetScheme(), m_iCornerHeight);
-		m_iCornerWidth = scheme()->GetProportionalScaledValueEx(GetScheme(), m_iCornerWidth);
+		m_iCornerHeight = scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), m_iCornerHeight);
+		m_iCornerWidth = scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), m_iCornerWidth);
 	}
 
 	const char *imageName = inResourceData->GetString("image", "");

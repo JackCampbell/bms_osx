@@ -172,6 +172,8 @@ public:
 	virtual void			WorldSpaceSurroundingBounds( Vector* pVecWorldMins, Vector *pVecWorldMaxs );
 	virtual bool			ShouldTouchTrigger( int triggerSolidFlags ) const { return false; }
 	virtual const matrix3x4_t	*GetRootParentToWorldTransform() const { return NULL; }
+	virtual uint			GetRequiredTriggerFlags() const { return 0; }
+	virtual IPhysicsObject	*GetVPhysicsObject() const { return NULL; }
 
 	// IClientRenderable overrides.
 public:
@@ -243,6 +245,9 @@ public:
 		return m_ModelToWorld;
 	}
 
+	virtual IMaterialVar **GetMaterialVarsToColorModulatate( unsigned int &nCount ) { nCount = 0; return NULL; }
+	virtual float GetColorModulationAlpha() { return m_flDiffuseModulation[3]; }
+
 public:
 	bool Init( int index, StaticPropLump_t &lump, model_t *pModel );
 	// KD Tree
@@ -294,36 +299,47 @@ private:
 
 private:
 	friend class CStaticPropMgr;
+
+	// These mirror StaticPropLump_t; Init copies the lump over them
 	Vector					m_Origin;
 	QAngle					m_Angles;
+	unsigned short			m_PropType;
+	unsigned short			m_FirstLeaf;
+	unsigned short			m_LeafCount;
+	unsigned char			m_nSolidType;
+	int						m_Skin;
+	float					m_FadeMinDist;
+	float					m_FadeMaxDist;
+	// FIXME: This sucks. Need to store the lighting origin off
+	// because the time at which the static props are unserialized
+	// doesn't necessarily match the time at which we can initialize the light cache
+	Vector					m_LightingOrigin;
+	float					m_flForcedFadeScale;
+	unsigned short			m_nMinDXLevel;
+	unsigned short			m_nMaxDXLevel;
+	unsigned int			m_Flags;
+	unsigned short			m_nLightmapResolutionX;
+	unsigned short			m_nLightmapResolutionY;
+	color32					m_DiffuseModulation;
+	unsigned int			m_FlagsEx;
+
 	model_t*				m_pModel;
 	SpatialPartitionHandle_t	m_Partition;
 	ModelInstanceHandle_t	m_ModelInstance;
-	unsigned char			m_Alpha;
-	unsigned char			m_nSolidType;
-	unsigned char			m_Skin;
-	unsigned char			m_Flags;
-	unsigned short			m_FirstLeaf;
-	unsigned short			m_LeafCount;
-	CBaseHandle				m_EntHandle;	// FIXME: Do I need client + server handles?
 	ClientRenderHandle_t	m_RenderHandle;
+	CBaseHandle				m_EntHandle;	// FIXME: Do I need client + server handles?
+	unsigned char			m_Alpha;
 	unsigned short			m_FadeIndex;	// Index into the m_StaticPropFade dictionary
-	float					m_flForcedFadeScale;
 
 	// bbox is the same for both GetBounds and GetRenderBounds since static props never move.
 	// GetRenderBounds is interpolated data, and GetBounds is last networked.
 	Vector					m_RenderBBoxMin;
 	Vector					m_RenderBBoxMax;
-	matrix3x4_t				m_ModelToWorld;
-	float					m_flRadius;
-
 	Vector					m_WorldRenderBBoxMin;
 	Vector					m_WorldRenderBBoxMax;
-
-	// FIXME: This sucks. Need to store the lighting origin off
-	// because the time at which the static props are unserialized
-	// doesn't necessarily match the time at which we can initialize the light cache
-	Vector					m_LightingOrigin;
+	matrix3x4_t				m_ModelToWorld;
+	float					m_flRadius;
+	float					m_flDiffuseModulation[4];
 };
 
 
@@ -376,6 +392,9 @@ public:
 	//===================================================================
 
 	virtual bool PropHasBakedLightingDisabled( IHandleEntity *pHandleEntity) const;
+	virtual void DisableCSMRenderingForStaticProp( int nIndex );
+	virtual void RestoreStaticProps();
+	void UpdatePropVisibility( int nIndex, int nVisible );
 
 	// Internal methods
 	const Vector &ViewOrigin() const { return m_vecLastViewOrigin; }
@@ -479,16 +498,15 @@ CStaticProp::~CStaticProp()
 //-----------------------------------------------------------------------------
 bool CStaticProp::Init( int index, StaticPropLump_t &lump, model_t *pModel )
 {
+	V_memcpy( &m_Origin, &lump, sizeof( StaticPropLump_t ) );
 	m_EntHandle.Init(index, STATICPROP_EHANDLE_MASK >> NUM_ENT_ENTRY_BITS);
 	m_Partition = PARTITION_INVALID_HANDLE;
-	m_flForcedFadeScale = lump.m_flForcedFadeScale;
-	VectorCopy( lump.m_Origin, m_Origin );
-	VectorCopy( lump.m_Angles, m_Angles );
-	m_pModel = pModel;
-	m_FirstLeaf = lump.m_FirstLeaf;
-	m_LeafCount = lump.m_LeafCount;
-	m_nSolidType = lump.m_Solid;
 	m_FadeIndex = INVALID_FADE_INDEX;
+	m_pModel = pModel;
+	m_flDiffuseModulation[0] = lump.m_DiffuseModulation.r / 255.0f;
+	m_flDiffuseModulation[1] = lump.m_DiffuseModulation.g / 255.0f;
+	m_flDiffuseModulation[2] = lump.m_DiffuseModulation.b / 255.0f;
+	m_flDiffuseModulation[3] = lump.m_DiffuseModulation.a / 255.0f;
 
 	MDLCACHE_CRITICAL_SECTION_( g_pMDLCache );
 
@@ -498,12 +516,7 @@ bool CStaticProp::Init( int index, StaticPropLump_t &lump, model_t *pModel )
 	{
 		if ( !( pStudioHdr->flags & STUDIOHDR_FLAGS_STATIC_PROP ) )
 		{
-			static int nBitchCount = 0;
-			if( nBitchCount < 100 )
-			{
-				Warning( "model %s used as a static prop, but not compiled as a static prop\n", pStudioHdr->pszName() );
-				nBitchCount++;
-			}
+			ConColorMsg( Color( 0, 255, 255 ), "Model %s used as a static prop, but not compiled as a static prop!\n", pStudioHdr->pszName() );
 		}
 
 		if ( pStudioHdr->flags & STUDIOHDR_FLAGS_NO_FORCED_FADE )
@@ -531,19 +544,18 @@ bool CStaticProp::Init( int index, StaticPropLump_t &lump, model_t *pModel )
 	}
 
 	m_Alpha = 255;
-	m_Skin = (unsigned char)lump.m_Skin;
-	m_Flags = ( lump.m_Flags & (STATIC_PROP_SCREEN_SPACE_FADE | STATIC_PROP_FLAG_FADES | STATIC_PROP_NO_PER_VERTEX_LIGHTING) );
+	m_FlagsEx = lump.m_FlagsEx;
 
 	int nCurrentDXLevel = g_pMaterialSystemHardwareConfig->GetDXSupportLevel();
-	bool bNoDraw = ( lump.m_nMinDXLevel && lump.m_nMinDXLevel >	nCurrentDXLevel );
-	bNoDraw = bNoDraw || ( lump.m_nMaxDXLevel && lump.m_nMaxDXLevel < nCurrentDXLevel );
+	bool bNoDraw = ( m_nMinDXLevel && m_nMinDXLevel > nCurrentDXLevel );
+	bNoDraw = bNoDraw || ( m_nMaxDXLevel && m_nMaxDXLevel < nCurrentDXLevel );
 	if ( bNoDraw )
 	{
 		m_Flags |= STATIC_PROP_NO_DRAW;
 	}
 
 	// Cache the model to world matrix since it never changes.
-	AngleMatrix( lump.m_Angles, lump.m_Origin, m_ModelToWorld );
+	AngleMatrix( m_Angles, m_Origin, m_ModelToWorld );
 
 	// Cache the collision bounding box since it'll never change.
 	modelinfo->GetModelRenderBounds( m_pModel, m_RenderBBoxMin, m_RenderBBoxMax );
@@ -552,11 +564,7 @@ bool CStaticProp::Init( int index, StaticPropLump_t &lump, model_t *pModel )
 
 	// FIXME: Sucky, but unless we want to re-read the static prop lump when the client is
 	// initialized (possible, but also gross), we need to cache off the illum center now
-	if (lump.m_Flags & STATIC_PROP_USE_LIGHTING_ORIGIN)
-	{
-		m_LightingOrigin = lump.m_LightingOrigin;
-	}
-	else
+	if ( !( m_Flags & STATIC_PROP_USE_LIGHTING_ORIGIN ) )
 	{
 		modelinfo->GetIlluminationPoint( m_pModel, this, m_Origin, m_Angles, &m_LightingOrigin );
 	}
@@ -771,7 +779,7 @@ int CStaticProp::GetFxBlend( )
 
 void CStaticProp::GetColorModulation( float* color )
 {
-	color[0] = color[1] = color[2] = 1.0f;
+	V_memcpy( color, m_flDiffuseModulation, 3 * sizeof( float ) );
 }
 
 
@@ -1294,6 +1302,10 @@ void CStaticPropMgr::UnserializeLeafList( CUtlBuffer& buf )
 	}
 }
 
+void CStaticPropMgr::UpdatePropVisibility( int nIndex, int nVisible )
+{
+}
+
 template <typename SerializedLumpType>
 void UnserializeLump( StaticPropLump_t* _output, CUtlBuffer& buf )
 {
@@ -1802,6 +1814,23 @@ bool CStaticPropMgr::PropHasBakedLightingDisabled( IHandleEntity *pHandleEntity 
 	const CStaticProp &prop = m_StaticProps[nIndex];
 
 	return ( (prop.Flags() & STATIC_PROP_NO_PER_VERTEX_LIGHTING ) != 0 );
+}
+
+void CStaticPropMgr::DisableCSMRenderingForStaticProp( int nIndex )
+{
+	if ( nIndex >= m_StaticProps.Count() )
+		return;
+
+	CStaticProp &prop = m_StaticProps[nIndex];
+	if ( !( prop.m_Flags & STATIC_PROP_NO_PER_VERTEX_LIGHTING ) )
+	{
+		prop.m_FlagsEx |= STATIC_PROP_FLAGS_EX_DISABLE_CSM;
+	}
+}
+
+void CStaticPropMgr::RestoreStaticProps()
+{
+	RecomputeStaticLighting();
 }
 
 //-----------------------------------------------------------------------------

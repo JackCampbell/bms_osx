@@ -1073,7 +1073,7 @@ void CAI_BaseNPC::DecalTrace( trace_t *pTrace, char const *decalName )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-void CAI_BaseNPC::ImpactTrace( trace_t *pTrace, int iDamageType, const char *pCustomImpactName )
+void CAI_BaseNPC::ImpactTrace( trace_t *pTrace, float flDamage, int iDamageType, const char *pCustomImpactName )
 {
 	if ( m_fNoDamageDecal )
 	{
@@ -1081,7 +1081,7 @@ void CAI_BaseNPC::ImpactTrace( trace_t *pTrace, int iDamageType, const char *pCu
 		// @Note (toml 04-23-03): e3, don't decal face on damage if still alive
 		return;
 	}
-	BaseClass::ImpactTrace( pTrace, iDamageType, pCustomImpactName );
+	BaseClass::ImpactTrace( pTrace, flDamage, iDamageType, pCustomImpactName );
 }
 
 //---------------------------------------------------------
@@ -1506,7 +1506,7 @@ void CBaseEntity::HandleShotImpactingGlass( const FireBulletsInfo_t &info,
 	//		 would do exactly the same anyway...
 
 	// Impact the other side (will look like an exit effect)
-	DoImpactEffect( penetrationTrace, GetAmmoDef()->DamageType(info.m_iAmmoType) );
+	DoImpactEffect( penetrationTrace, info.m_flDamage, GetAmmoDef()->DamageType(info.m_iAmmoType) );
 
 	data.m_vNormal = penetrationTrace.plane.normal;
 	data.m_vOrigin = penetrationTrace.endpos;
@@ -1604,15 +1604,15 @@ void CAI_BaseNPC::MakeDamageBloodDecal ( int cCount, float flNoise, trace_t *ptr
 // Input  : &tr - 
 //			nDamageType - 
 //-----------------------------------------------------------------------------
-void CAI_BaseNPC::DoImpactEffect( trace_t &tr, int nDamageType )
+void CAI_BaseNPC::DoImpactEffect( trace_t &tr, float flDamage, int nDamageType )
 {
 	if ( GetActiveWeapon() != NULL )
 	{
-		GetActiveWeapon()->DoImpactEffect( tr, nDamageType );
+		GetActiveWeapon()->DoImpactEffect( tr, flDamage, nDamageType );
 		return;
 	}
 
-	BaseClass::DoImpactEffect( tr, nDamageType );
+	BaseClass::DoImpactEffect( tr, flDamage, nDamageType );
 }
 
 //---------------------------------------------------------
@@ -2687,7 +2687,7 @@ void CAI_BaseNPC::RelaxAim( )
 }
 
 //-----------------------------------------------------------------------------
-void CAI_BaseNPC::AimGun()
+void CAI_BaseNPC::AimGun( float flInterval )
 {
 	if (GetEnemy())
 	{
@@ -2870,7 +2870,7 @@ void CAI_BaseNPC::PostMovement()
 		if ( CapabilitiesGet() & bits_CAP_AIM_GUN )
 		{
 			AI_PROFILE_SCOPE( CAI_BaseNPC_PM_AimGun );
-			AimGun();
+			AimGun( flInterval );
 		}
 		else
 		{
@@ -12094,10 +12094,20 @@ void CAI_BaseNPC::SetNavType( Navigation_t navType )
 	m_pNavigator->SetNavType( navType );
 }
 
+Vector CAI_BaseNPC::GetSuppressionPoint()
+{
+	return vec3_invalid;
+}
+
+bool CAI_BaseNPC::AllowPathSimplification()
+{
+	return true;
+}
+
 //-----------------------------------------------------------------------------
 // NPCs can override this to tweak with how costly particular movements are
 //-----------------------------------------------------------------------------
-bool CAI_BaseNPC::MovementCost( int moveType, const Vector &vecStart, const Vector &vecEnd, float *pCost )
+bool CAI_BaseNPC::MovementCost( int moveType, const Vector &vecStart, const Vector &vecEnd, int iSrcNode, int iDestNode, float *pCost )
 {
 	// We have nothing to say on the matter, but derived classes might
 	return false;
