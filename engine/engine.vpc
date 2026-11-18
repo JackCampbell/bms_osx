@@ -96,6 +96,7 @@ $Project "engine"
 				"baseclientstate.cpp"			\
 				"cbenchmark.cpp"				\
 				"CBlackMesaWorkshopBase.cpp"	\
+				"CBlackMesaWorkshopClient.cpp" [!$DEDICATED]	\
 				"cdll_engine_int.cpp" [!$DEDICATED]			\
 				"cl_main.cpp"		[!$DEDICATED]			\
 				"cl_demo.cpp"		[!$DEDICATED]			\
