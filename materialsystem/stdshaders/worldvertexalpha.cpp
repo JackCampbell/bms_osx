@@ -228,7 +228,6 @@ BEGIN_VS_SHADER( WorldVertexAlpha,
 				SET_FLAGS2( MATERIAL_VAR2_LIGHTING_LIGHTMAP );
 				pShaderShadow->EnableTexture( SHADER_SAMPLER0, true );
 				pShaderShadow->EnableTexture( SHADER_SAMPLER1, true );
-				pShaderShadow->OverbrightValue( SHADER_TEXTURE_STAGE1, OVERBRIGHT );
 
 				pShaderShadow->EnableBlending( true );
 
@@ -244,8 +243,6 @@ BEGIN_VS_SHADER( WorldVertexAlpha,
 					colorFlag |= SHADER_DRAW_COLOR;
 				}
 
-				pShaderShadow->DrawFlags( colorFlag | SHADER_DRAW_POSITION | SHADER_DRAW_TEXCOORD1 | 
-					                      SHADER_DRAW_LIGHTMAP_TEXCOORD0 );
 			}
 			DYNAMIC_STATE
 			{
