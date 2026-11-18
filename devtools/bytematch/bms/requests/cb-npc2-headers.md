@@ -29,6 +29,13 @@ framework inlines that the NPCs use; without them those functions can't match.
    `CNPC_Snark::CreateBehaviors` sets both from `sk_weapon_snark_jumprange`/`jumpspeed`
    (stores to the behavior's +0x14/+0x18, inlined).
 
+5. `CAI_BaseZombie` layout (`ai_basezombie.h` at bms-cb-ai-r2 5c8759f8, no patch: the cause is
+   upstream of these fields): retail has `m_fIsTorso` at 0xe56 and `m_fIsHeadless` at 0xe57
+   (`CNPC_Zombie_*::SetZombieModel`), the header gives 0xe55/0xe56; retail
+   `sizeof(CNPC_Zombie_Security)` = `sizeof(CAI_BaseZombie)` = 0xf34, the header gives 0xf38.
+   With those fixed, `npc_zombie_security/scientist/grunt.cpp` gain their last 3/6/6 functions
+   (factory `GetEntitySize`/`Create`, `SetZombieModel`, torso `Spawn`), all same instructions today.
+
 Also needed here, filed by bms-cb-ai-r2 (this lane measures with copies in
 `cb-npc2/overlay-patches/from-cb-ai-*.patch`): `cb-ai-const-mp-flags.patch` (the `FL_*`
 block; `CNPC_Leech::Spawn`/`Touch` use `FL_SWIM` 0x1000, `FL_BASEVELOCITY` 0x1000000),
