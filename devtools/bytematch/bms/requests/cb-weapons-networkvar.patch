@@ -1,8 +1,16 @@
 diff --git a/public/networkvar.h b/public/networkvar.h
-index 14c6f22a..c8ec6205 100644
+index 14c6f22a..363a8254 100644
 --- a/public/networkvar.h
 +++ b/public/networkvar.h
-@@ -204,7 +204,7 @@ public:
+@@ -187,7 +187,6 @@ class CNetworkVarBase
+ public:
+ 	inline CNetworkVarBase()
+ 	{
+-		NetworkVarConstruct( m_Value );
+ 	}
+ 
+ 	template< class C >
+@@ -204,7 +203,7 @@ public:
  	
  	const Type& Set( const Type &val )
  	{

@@ -1,0 +1,39 @@
+//========= Copyright Valve Corporation, All rights reserved. ============//
+//
+// Purpose: Base class of the Black Mesa melee weapons.
+//
+//=============================================================================//
+
+#ifndef BMS_WEAPON_BASE_MELEE_H
+#define BMS_WEAPON_BASE_MELEE_H
+#ifdef _WIN32
+#pragma once
+#endif
+
+#include "bms_weapon_base.h"
+
+#ifdef CLIENT_DLL
+#define CBlackMesaBaseWeaponMelee C_BlackMesaBaseWeaponMelee
+#endif
+
+class CBlackMesaBaseWeaponMelee : public CBlackMesaBaseWeapon
+{
+public:
+	DECLARE_CLASS( CBlackMesaBaseWeaponMelee, CBlackMesaBaseWeapon );
+	DECLARE_NETWORKCLASS();
+	DECLARE_PREDICTABLE();
+
+	CBlackMesaBaseWeaponMelee();
+
+	virtual void	ItemPostFrame( void );
+	virtual void	PrimaryAttack( void );
+	virtual float	GetFireRate( WeaponAttackMode_t mode ) const;
+	virtual bool	IsMeleeWeapon( void ) const;
+	virtual float	GetMeleeDamage( WeaponAttackMode_t mode ) const;
+	virtual float	GetMeleeRange( WeaponAttackMode_t mode ) const;
+	virtual float	GetMeleeForce( WeaponAttackMode_t mode ) const;
+
+	virtual void	Swing( WeaponAttackMode_t mode );
+};
+
+#endif // BMS_WEAPON_BASE_MELEE_H

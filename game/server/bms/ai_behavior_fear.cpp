@@ -9,27 +9,22 @@
 #include "ai_behavior_fear.h"
 #include "ai_hint.h"
 #include "ai_navigator.h"
+#include "globalstate.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-BEGIN_DATADESC( CAI_FearBehavior )
-	DEFINE_FIELD( m_flTimeToSafety, FIELD_TIME ),
-	DEFINE_FIELD( m_flTimePlayerLastVisible, FIELD_TIME ),
-	DEFINE_FIELD( m_hSafePlaceHint, FIELD_EHANDLE ),
-	DEFINE_FIELD( m_hMovingToHint, FIELD_EHANDLE ),
-	DEFINE_EMBEDDED( m_SafePlaceMoveMonitor ),
-	DEFINE_FIELD( m_flDeferUntil, FIELD_TIME ),
-END_DATADESC();
 
 #define BEHAVIOR_FEAR_SAFETY_TIME		5
 #define FEAR_SAFE_PLACE_TOLERANCE		36.0f
 #define FEAR_ENEMY_TOLERANCE_CLOSE_DIST_SQR		Square(300.0f) // (25 feet)
 #define FEAR_ENEMY_TOLERANCE_TOO_CLOSE_DIST_SQR	Square( 60.0f ) // (5 Feet)
 
-ConVar ai_enable_fear_behavior( "ai_enable_fear_behavior", "1" );
+#define FEAR_PLAYER_DIST		720.0f
 
-ConVar ai_fear_player_dist("ai_fear_player_dist", "720" );
+ConVar ai_fear_player_dist( "ai_fear_player_dist", "128" );
+
+Activity ACT_RUN_PANICKED;
 
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -112,7 +107,7 @@ void CAI_FearBehavior::RunTask( const Task_t *pTask )
 
 					if( pHint == NULL )
 					{
-						TaskFail("Fear: Couldn't find hint node\n");
+						TaskFail( FAIL_NO_HINT_NODE );
 						m_flDeferUntil = gpGlobals->curtime + 3.0f;// Don't bang the hell out of this behavior. If we don't find a node, take a short break and run regular AI.
 					}
 					else
@@ -260,24 +255,7 @@ bool CAI_FearBehavior::CanSelectSchedule()
 	if( m_flDeferUntil > gpGlobals->curtime )
 		return false;
 
-	CBaseEntity *pEnemy = GetEnemy();
-
-	if( pEnemy == NULL )
-		return false;
-
-	//if( !HasCondition(COND_SEE_PLAYER) )
-	//	return false;
-
-	if( !ai_enable_fear_behavior.GetBool() )
-		return false;
-	
-	if( GetOuter()->IRelationType(pEnemy) != D_FR )
-		return false;
-
-	if( !pEnemy->ClassMatches("npc_hunter") )
-		return false;
-
-	return true;
+	return GetEnemy() != NULL;
 }
 
 //-----------------------------------------------------------------------------
@@ -288,9 +266,10 @@ void CAI_FearBehavior::GatherConditions()
 
 	ClearCondition( COND_FEAR_ENEMY_CLOSE );
 	ClearCondition( COND_FEAR_ENEMY_TOO_CLOSE );
-	if( GetEnemy() )
+	CBaseEntity *pEnemy = GetEnemy();
+	if( pEnemy )
 	{
-		float flEnemyDistSqr = GetAbsOrigin().DistToSqr(GetEnemy()->GetAbsOrigin());
+		float flEnemyDistSqr = GetAbsOrigin().DistToSqr(pEnemy->GetAbsOrigin());
 
 		if( flEnemyDistSqr < FEAR_ENEMY_TOLERANCE_TOO_CLOSE_DIST_SQR )
 		{
@@ -300,7 +279,7 @@ void CAI_FearBehavior::GatherConditions()
 				SpoilSafePlace();
 			}
 		}
-		else if( flEnemyDistSqr < FEAR_ENEMY_TOLERANCE_CLOSE_DIST_SQR && GetEnemy()->GetEnemy() == GetOuter() )	
+		else if( flEnemyDistSqr < FEAR_ENEMY_TOLERANCE_CLOSE_DIST_SQR && pEnemy->GetEnemy() == GetOuter() )	
 		{
 			// Only become scared of an enemy at this range if they're my enemy, too
 			SetCondition( COND_FEAR_ENEMY_CLOSE );
@@ -310,6 +289,9 @@ void CAI_FearBehavior::GatherConditions()
 			}
 		}
 	}
+
+	if( GlobalEntity_GetState( "predisaster" ) == GLOBAL_ON || GetOuter()->HasMemory( bits_MEMORY_PROVOKED ) )
+		return;
 
 	ClearCondition(COND_FEAR_SEPARATED_FROM_PLAYER);
 
@@ -325,7 +307,7 @@ void CAI_FearBehavior::GatherConditions()
 	}
 
 	// Here's the visibility check. We can't skip this because it's time-sensitive
-	if( GetOuter()->FVisible(pPlayer) )
+	if( pPlayer != NULL && GetOuter()->FVisible(pPlayer) )
 	{
 		m_flTimePlayerLastVisible = gpGlobals->curtime;
 	}
@@ -412,7 +394,7 @@ void CAI_FearBehavior::BuildScheduleTestBits()
 {
 	BaseClass::BuildScheduleTestBits();
 
-	if( GetOuter()->GetState() != NPC_STATE_SCRIPT )
+	if( GetOuter()->GetState() != NPC_STATE_SCRIPT && !GetOuter()->HasMemory( bits_MEMORY_PROVOKED ) )
 	{
 		// Stop doing ANYTHING if we get scared.
 		//GetOuter()->SetCustomInterruptCondition( COND_HEAR_DANGER );
@@ -422,6 +404,19 @@ void CAI_FearBehavior::BuildScheduleTestBits()
 			GetOuter()->SetCustomInterruptCondition( GetClassScheduleIdSpace()->ConditionLocalToGlobal(COND_FEAR_SEPARATED_FROM_PLAYER) );
 		}
 	}
+}
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+Activity CAI_FearBehavior::NPC_TranslateActivity( Activity activity )
+{
+	switch ( activity )
+	{
+	case ACT_RUN:
+		return ACT_RUN_PANICKED;
+	}
+
+	return BaseClass::NPC_TranslateActivity( activity );
 }
 
 //-----------------------------------------------------------------------------
@@ -450,14 +445,21 @@ int CAI_FearBehavior::TranslateSchedule( int scheduleType )
 CAI_Hint *CAI_FearBehavior::FindFearWithdrawalDest()
 {
 	CAI_Hint *pHint;
-	CHintCriteria hintCriteria;
 	CAI_BaseNPC *pOuter = GetOuter();
+	CHintCriteria hintCriteria;
 
 	Assert(pOuter != NULL);
 
 	hintCriteria.AddHintType( HINT_PLAYER_ALLY_FEAR_DEST );
-	hintCriteria.SetFlag( bits_HINT_NODE_VISIBLE_TO_PLAYER | bits_HINT_NOT_CLOSE_TO_ENEMY /*| bits_HINT_NODE_IN_VIEWCONE | bits_HINT_NPC_IN_NODE_FOV*/ );
-	hintCriteria.AddIncludePosition( AI_GetSinglePlayer()->GetAbsOrigin(), ( ai_fear_player_dist.GetFloat() ) );
+	if ( GetOuter()->HasMemory( bits_MEMORY_PROVOKED ) )
+	{
+		hintCriteria.SetFlag( bits_HINT_NODE_NOT_VISIBLE_TO_PLAYER | bits_HINT_NOT_CLOSE_TO_ENEMY );
+	}
+	else
+	{
+		hintCriteria.SetFlag( bits_HINT_NODE_VISIBLE_TO_PLAYER | bits_HINT_NOT_CLOSE_TO_ENEMY /*| bits_HINT_NODE_IN_VIEWCONE | bits_HINT_NPC_IN_NODE_FOV*/ );
+		hintCriteria.AddIncludePosition( AI_GetSinglePlayer()->GetAbsOrigin(), FEAR_PLAYER_DIST );
+	}
 
 	pHint = CAI_HintManager::FindHint( pOuter, hintCriteria );
 
@@ -479,6 +481,8 @@ CAI_Hint *CAI_FearBehavior::FindFearWithdrawalDest()
 }
 
 AI_BEGIN_CUSTOM_SCHEDULE_PROVIDER( CAI_FearBehavior )
+
+	DECLARE_ACTIVITY( ACT_RUN_PANICKED )
 
 	DECLARE_TASK( TASK_FEAR_GET_PATH_TO_SAFETY_HINT )
 	DECLARE_TASK( TASK_FEAR_WAIT_FOR_SAFETY )
@@ -536,6 +540,7 @@ AI_BEGIN_CUSTOM_SCHEDULE_PROVIDER( CAI_FearBehavior )
 		SCHED_FEAR_STAY_IN_SAFE_PLACE,
 
 		"	Tasks"
+		"		TASK_SET_FAIL_SCHEDULE				SCHEDULE:SCHED_RUN_FROM_ENEMY"
 		"		TASK_FEAR_WAIT_FOR_SAFETY			0"
 		""
 		"	Interrupts"
@@ -550,3 +555,12 @@ AI_BEGIN_CUSTOM_SCHEDULE_PROVIDER( CAI_FearBehavior )
 
 
 AI_END_CUSTOM_SCHEDULE_PROVIDER()
+
+BEGIN_DATADESC( CAI_FearBehavior )
+	DEFINE_EMBEDDED( m_SafePlaceMoveMonitor ),
+	DEFINE_FIELD( m_flTimeToSafety, FIELD_TIME ),
+	DEFINE_FIELD( m_flTimePlayerLastVisible, FIELD_TIME ),
+	DEFINE_FIELD( m_hSafePlaceHint, FIELD_EHANDLE ),
+	DEFINE_FIELD( m_hMovingToHint, FIELD_EHANDLE ),
+	DEFINE_FIELD( m_flDeferUntil, FIELD_TIME ),
+END_DATADESC();

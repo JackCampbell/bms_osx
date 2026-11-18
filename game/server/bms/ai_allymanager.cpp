@@ -7,12 +7,13 @@
 #include "cbase.h"
 #include "entitylist.h"
 #include "ai_basenpc.h"
-#include "npc_citizen17.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
 #define MAX_ALLIES	10
+
+#define SF_CITIZEN_NOT_COMMANDABLE	( 1 << 20 )
 
 class CAI_AllyManager : public CBaseEntity
 {
@@ -58,7 +59,7 @@ BEGIN_DATADESC( CAI_AllyManager )
 	DEFINE_FIELD( m_iAlliesLast,	FIELD_INTEGER ),
 	DEFINE_FIELD( m_iMedicsLast, 	FIELD_INTEGER ),
 
-	DEFINE_THINKFUNC( WatchCounts ),
+	DEFINE_FUNCTION( WatchCounts ),
 
 	// Inputs
 	DEFINE_INPUTFUNC( FIELD_INTEGER, "SetMaxAllies", InputSetMaxAllies ),
@@ -156,19 +157,6 @@ void CAI_AllyManager::CountAllies( int *pTotal, int *pMedics )
 				( ( ppAIs[i]->GetAbsOrigin() - vPlayerPos ).LengthSqr() > 150*12 ||
 				  fabsf( ppAIs[i]->GetAbsOrigin().z - vPlayerPos.z ) > 192 ) )
 				continue;
-
-			if( FClassnameIs( ppAIs[i], "npc_citizen" ) ) 
-			{  
-				CNPC_Citizen *pCitizen = assert_cast<CNPC_Citizen *>(ppAIs[i]);
-				if ( !pCitizen->CanJoinPlayerSquad() )
-					continue;
-
-				if ( pCitizen->WasInPlayerSquad() && !pCitizen->IsInPlayerSquad() )
-					continue;
-
-				if ( ppAIs[i]->HasSpawnFlags( SF_CITIZEN_MEDIC ) )
-					(*pMedics)++;
-			}
 
 			(*pTotal)++;
 		}
