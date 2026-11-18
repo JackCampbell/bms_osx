@@ -92,7 +92,7 @@ public:
 	bool BridgeSelectFailSchedule( int failedSchedule, int failedTask, AI_TaskFailureCode_t taskFailCode, int *pResult );
 	bool BridgeStartTask( const Task_t *pTask );
 	bool BridgeRunTask( const Task_t *pTask);
-	bool BridgeAimGun( void );
+	bool BridgeAimGun( float flInterval );
 	int BridgeTranslateSchedule( int scheduleType );
 	bool BridgeGetSchedule( int localScheduleID, CAI_Schedule **ppResult );
 	bool BridgeTaskName(int taskID, const char **);
@@ -163,10 +163,13 @@ protected:
 	virtual int	SelectFailSchedule( int failedSchedule, int failedTask, AI_TaskFailureCode_t taskFailCode );
 	virtual void StartTask( const Task_t *pTask );
 	virtual void RunTask( const Task_t *pTask );
-	virtual void AimGun( void );
+	virtual void AimGun( float flInterval );
 	virtual int TranslateSchedule( int scheduleType );
 	virtual CAI_Schedule *GetSchedule(int schedule);
 	virtual const char *GetSchedulingErrorName();
+public:
+	virtual void BuildScheduleTestBitsNotActive() {} // Called in place of BuildScheduleTestBits() when the behavior is NOT the active one.
+protected:
 	virtual void BuildScheduleTestBits() {}
 	bool IsCurSchedule( int schedId, bool fIdeal = true );
 
@@ -406,6 +409,8 @@ public:
 	virtual void	ForceSelectedGo(CBaseEntity *pPlayer, const Vector &targetPos, const Vector &traceDir, bool bRun);
 	virtual void	ForceSelectedGoRandom(void);
 
+	virtual void	BuildScheduleTestBitsNotActive() {}
+
 	// Bridges
 	void			Precache();
 	void			NPCInit();
@@ -421,7 +426,7 @@ public:
 	int 			TranslateSchedule( int scheduleType );
 	void 			StartTask( const Task_t *pTask );
 	void 			RunTask( const Task_t *pTask );
-	void			AimGun( void );
+	void			AimGun( float flInterval );
 	CAI_Schedule *	GetSchedule(int localScheduleID);
 	const char *	TaskName(int taskID);
 	void			BuildScheduleTestBits();
@@ -599,10 +604,10 @@ inline bool CAI_BehaviorBase::BridgeRunTask( const Task_t *pTask)
 
 //-------------------------------------
 
-inline bool CAI_BehaviorBase::BridgeAimGun( void )
+inline bool CAI_BehaviorBase::BridgeAimGun( float flInterval )
 {
 	m_fOverrode = true;
-	AimGun();
+	AimGun( flInterval );
 	return m_fOverrode;
 }
 
@@ -1146,11 +1151,11 @@ inline void CAI_BehaviorHost<BASE_NPC>::RunTask( const Task_t *pTask )
 //-------------------------------------
 
 template <class BASE_NPC>
-inline void CAI_BehaviorHost<BASE_NPC>::AimGun( void )
+inline void CAI_BehaviorHost<BASE_NPC>::AimGun( float flInterval )
 {
-	if ( m_pCurBehavior && m_pCurBehavior->BridgeAimGun() )
+	if ( m_pCurBehavior && m_pCurBehavior->BridgeAimGun( flInterval ) )
 		return;
-	BaseClass::AimGun();
+	BaseClass::AimGun( flInterval );
 }
 
 //-------------------------------------
@@ -1180,6 +1185,16 @@ inline const char *CAI_BehaviorHost<BASE_NPC>::TaskName(int taskID)
 template <class BASE_NPC>
 inline void CAI_BehaviorHost<BASE_NPC>::BuildScheduleTestBits()
 {
+	// Iterate over behaviors and call BuildScheduleTestBitsNotActive() on each behavior
+	// not currently active.
+	for( int i = 0 ; i < m_Behaviors.Count() ; i++ )
+	{
+		if( m_Behaviors[i] != m_pCurBehavior )
+		{
+			m_Behaviors[i]->BuildScheduleTestBitsNotActive();
+		}
+	}
+
 	if ( m_pCurBehavior )
 		m_pCurBehavior->BridgeBuildScheduleTestBits(); 
 	BaseClass::BuildScheduleTestBits();

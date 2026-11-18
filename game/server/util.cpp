@@ -1897,6 +1897,8 @@ int DispatchSpawn( CBaseEntity *pEntity )
 		EHANDLE pEntSafe;
 		pEntSafe = pEntity;
 
+		gEntList.NotifyPreSpawn( pEntity );
+
 		// Initialize these or entities who don't link to the world won't have anything in here
 		// is this necessary?
 		//pEntity->SetAbsMins( pEntity->GetOrigin() - Vector(1,1,1) );

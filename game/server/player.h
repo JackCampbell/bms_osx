@@ -282,7 +282,7 @@ public:
 	// Returns true if this player wants pPlayer to be moved back in time when this player runs usercmds.
 	// Saves a lot of overhead on the server if we can cull out entities that don't need to lag compensate
 	// (like team members, entities out of our PVS, etc).
-	virtual bool			WantsLagCompensationOnEntity( const CBasePlayer	*pPlayer, const CUserCmd *pCmd, const CBitVec<MAX_EDICTS> *pEntityTransmitBits ) const;
+	virtual bool			WantsLagCompensationOnEntity( const CBaseEntity	*pEntity, const CUserCmd *pCmd, const CBitVec<MAX_EDICTS> *pEntityTransmitBits ) const;
 
 	virtual void			Spawn( void );
 	virtual void			Activate( void );
@@ -389,7 +389,7 @@ public:
 	// Handle view smoothing when going up stairs
 	void					SmoothViewOnStairs( Vector& eyeOrigin );
 	virtual float			CalcRoll (const QAngle& angles, const Vector& velocity, float rollangle, float rollspeed);
-	void					CalcViewRoll( QAngle& eyeAngles );
+	virtual void			CalcViewRoll( QAngle& eyeAngles );
 
 	virtual int				Save( ISave &save );
 	virtual int				Restore( IRestore &restore );
@@ -417,10 +417,6 @@ public:
 	void					Weapon_DropSlot( int weaponSlot );
 	CBaseCombatWeapon		*GetLastWeapon( void ) { return m_hLastWeapon.Get(); }
 
-	virtual void			OnMyWeaponFired( CBaseCombatWeapon *weapon );	// call this when this player fires a weapon to allow other systems to react
-	virtual float			GetTimeSinceWeaponFired( void ) const;			// returns the time, in seconds, since this player fired a weapon
-	virtual bool			IsFiringWeapon( void ) const;					// return true if this player is currently firing their weapon
-
 	bool					HasAnyAmmoOfType( int nAmmoIndex );
 
 	// JOHN:  sends custom messages if player HUD data has changed  (eg health, ammo)
@@ -436,8 +432,8 @@ public:
 
 	virtual void			SetFlashlightEnabled( bool bState ) { };
 	virtual int				FlashlightIsOn( void ) { return false; }
-	virtual void			FlashlightTurnOn( void ) { };
-	virtual void			FlashlightTurnOff( void ) { };
+	virtual bool			FlashlightTurnOn( bool playSound = false ) { return false; };
+	virtual void			FlashlightTurnOff( bool playSound = false ) { };
 	virtual bool			IsIlluminatedByFlashlight( CBaseEntity *pEntity, float *flReturnDot ) {return false; }
 	
 	void					UpdatePlayerSound ( void );
@@ -517,14 +513,18 @@ public:
 	virtual void 			SelectItem( const char *pstr, int iSubType = 0 );
 	void					ItemPreFrame( void );
 	virtual void			ItemPostFrame( void );
-	virtual CBaseEntity		*GiveNamedItem( const char *szName, int iSubType = 0 );
+	virtual void			QuickSwitchFire_Step1( void );
+	virtual void			QuickSwitchFire_Step2( void );
+	virtual CBaseEntity		*GiveNamedItem( const char *szName, int iSubType = 0, int iPrimaryAmmo = -1, int iSecondaryAmmo = -1, bool bForce = false );
+	virtual void			GiveNamedItemPreSpawn( CBaseEntity *pItem, bool bForce ) {}
+	virtual void			GiveNamedItemPostSpawn( CBaseEntity *pItem, bool bForce ) {}
 	void					EnableControl(bool fControl);
 	virtual void			CheckTrainUpdate( void );
 	void					AbortReload( void );
 
 	void					SendAmmoUpdate(void);
 
-	void					WaterMove( void );
+	virtual void			WaterMove( void );
 	float					GetWaterJumpTime() const;
 	void					SetWaterJumpTime( float flWaterJumpTime );
 	float					GetSwimSoundTime( void ) const;
@@ -719,6 +719,12 @@ public:
 	virtual void CommitSuicide( bool bExplode = false, bool bForce = false );
 	virtual void CommitSuicide( const Vector &vecForce, bool bExplode = false, bool bForce = false );
 
+	virtual void UpdateCollisionBounds( void );
+	virtual const char *GetBurnPainSound( void ) { return "HL2Player.BurnPain"; }
+	virtual const char *GetFallPainSound( void ) { return "Player.FallDamage"; }
+	virtual const char *GetDrownStartSound( void ) { return "Player.Drownstart"; }
+	virtual const char *GetDrownContinueSound( void ) { return "Player.Drowncontinue"; }
+
 	// For debugging...
 	void	ForceOrigin( const Vector &vecOrigin );
 
@@ -872,6 +878,8 @@ public:
 	int						m_afButtonDisabled;	// A mask of input flags that are cleared automatically
 	int						m_afButtonForced;	// These are forced onto the player's inputs
 
+	CHandle<CBaseCombatWeapon>	m_quickSwitchFire_originalWeapon;
+
 	CNetworkVar( bool, m_fOnTarget );		//Is the crosshair on a target?
 
 	char					m_szAnimExtension[32];
@@ -904,11 +912,11 @@ private:
 
 protected:
 
-	void					CalcPlayerView( Vector& eyeOrigin, QAngle& eyeAngles, float& fov );
-	void					CalcVehicleView( IServerVehicle *pVehicle, Vector& eyeOrigin, QAngle& eyeAngles, 	
+	virtual void			CalcPlayerView( Vector& eyeOrigin, QAngle& eyeAngles, float& fov );
+	virtual void			CalcVehicleView( IServerVehicle *pVehicle, Vector& eyeOrigin, QAngle& eyeAngles, 	
 								float& zNear, float& zFar, float& fov );
-	void					CalcObserverView( Vector& eyeOrigin, QAngle& eyeAngles, float& fov );
-	void					CalcViewModelView( const Vector& eyeOrigin, const QAngle& eyeAngles);
+	virtual void			CalcObserverView( Vector& eyeOrigin, QAngle& eyeAngles, float& fov );
+	virtual void			CalcViewModelView( const Vector& eyeOrigin, const QAngle& eyeAngles);
 
 	virtual	void			Internal_HandleMapEvent( inputdata_t &inputdata ){}
 
@@ -919,6 +927,8 @@ protected:
 	Vector					m_vecAdditionalPVSOrigin; 
 	// Extra PVS origin if we are using a camera object
 	Vector					m_vecCameraPVSOrigin;
+
+	bool					m_bDuckEnabled;
 
 	CNetworkHandle( CBaseEntity, m_hUseEntity );			// the player is currently controlling this entity because of +USE latched, NULL if no entity
 
@@ -1082,7 +1092,9 @@ private:
 	float					m_flWaterJumpTime;  // used to be called teleport_time
 	Vector					m_vecWaterJumpVel;
 	int						m_nImpulse;
+	int						m_ladderSurfaceProps;
 	float					m_flSwimSoundTime;
+	bool					m_bHasWalkMovedSinceLastJump;
 	Vector					m_vecLadderNormal;
 
 	float					m_flFlashTime;
@@ -1124,6 +1136,7 @@ private:
 	bool					m_bPlayerUnderwater;
 
 	EHANDLE					m_hViewEntity;
+	bool					m_bShouldDrawPlayerWhileUsingViewEntity;
 
 	// Movement constraints
 	CNetworkHandle( CBaseEntity, m_hConstraintEntity );
@@ -1212,8 +1225,6 @@ private:
 
 	CUtlLinkedList< CPlayerSimInfo >  m_vecPlayerSimInfo;
 	CUtlLinkedList< CPlayerCmdInfo >  m_vecPlayerCmdInfo;
-
-	IntervalTimer m_weaponFiredTimer;
 
 	// Store the last time we successfully processed a usercommand
 	float			m_flLastUserCommandTime;
@@ -1340,20 +1351,6 @@ inline bool CBasePlayer::TouchedPhysics( void )
 	return m_touchedPhysObject; 
 }
 
-inline void CBasePlayer::OnMyWeaponFired( CBaseCombatWeapon *weapon )
-{
-	m_weaponFiredTimer.Start();
-}
-
-inline float CBasePlayer::GetTimeSinceWeaponFired( void ) const
-{
-	return m_weaponFiredTimer.GetElapsedTime();
-}
-
-inline bool CBasePlayer::IsFiringWeapon( void ) const
-{
-	return m_weaponFiredTimer.HasStarted() && m_weaponFiredTimer.IsLessThen( 1.0f );
-}
 
 
 

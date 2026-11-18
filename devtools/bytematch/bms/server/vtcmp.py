@@ -59,6 +59,8 @@ def main():
     both = not a.slots and not a.fields
     ref = check_layouts.load_reference(os.path.join(LAYOUTS, 'reference.json.gz'))[a.context]
     tree = os.path.abspath(a.tree)
+    if os.path.exists(os.path.join(tree, 'game', 'server', 'server_bms.vpc')):
+        srclayouts.CONTEXTS['server'].update(vpc='game/server/server_bms.vpc', drop=[])
     decls, includers = srclayouts.scan_decls(tree)
     want = {c: None for c in a.classes}
     probes, fails, _ = srclayouts.probe_context(tree, a.context, want, decls, includers,

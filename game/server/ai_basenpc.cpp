@@ -2687,7 +2687,7 @@ void CAI_BaseNPC::RelaxAim( )
 }
 
 //-----------------------------------------------------------------------------
-void CAI_BaseNPC::AimGun()
+void CAI_BaseNPC::AimGun( float flInterval )
 {
 	if (GetEnemy())
 	{
@@ -2870,7 +2870,7 @@ void CAI_BaseNPC::PostMovement()
 		if ( CapabilitiesGet() & bits_CAP_AIM_GUN )
 		{
 			AI_PROFILE_SCOPE( CAI_BaseNPC_PM_AimGun );
-			AimGun();
+			AimGun( flInterval );
 		}
 		else
 		{
@@ -12094,10 +12094,20 @@ void CAI_BaseNPC::SetNavType( Navigation_t navType )
 	m_pNavigator->SetNavType( navType );
 }
 
+Vector CAI_BaseNPC::GetSuppressionPoint()
+{
+	return vec3_invalid;
+}
+
+bool CAI_BaseNPC::AllowPathSimplification()
+{
+	return true;
+}
+
 //-----------------------------------------------------------------------------
 // NPCs can override this to tweak with how costly particular movements are
 //-----------------------------------------------------------------------------
-bool CAI_BaseNPC::MovementCost( int moveType, const Vector &vecStart, const Vector &vecEnd, float *pCost )
+bool CAI_BaseNPC::MovementCost( int moveType, const Vector &vecStart, const Vector &vecEnd, int iSrcNode, int iDestNode, float *pCost )
 {
 	// We have nothing to say on the matter, but derived classes might
 	return false;
