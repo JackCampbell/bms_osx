@@ -6,6 +6,7 @@
 
 #include "cbase.h"
 #include "functionproxy.h"
+#include "bms_weapon_base.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -18,9 +19,21 @@ public:
 
 void CTauCharge::OnBind( void *pC_BaseEntity )
 {
-	// TODO: retail reads C_BlackMesaBaseWeapon vtable slot 479 (a float the tau cannon overrides
-	// with a client-only member at +0xae0) from dynamic_cast<C_BlackMesaBaseWeapon *>( pPlayer->GetActiveWeapon() );
-	// that virtual is not declared in bms_weapon_base.h yet.
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	if ( pPlayer )
+	{
+		C_BaseCombatWeapon *pWeapon = pPlayer->GetActiveWeapon();
+		if ( pWeapon )
+		{
+			C_BlackMesaBaseWeapon *pBMWeapon = dynamic_cast< C_BlackMesaBaseWeapon * >( pWeapon );
+			if ( pBMWeapon )
+			{
+				SetFloatResult( pBMWeapon->GetChargeLevel() );
+				return;
+			}
+		}
+	}
+
 	SetFloatResult( 0.0f );
 }
 
