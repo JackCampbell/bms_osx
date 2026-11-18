@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <stdarg.h>
 #include <string.h>
-
+#undef strlen
 #include <ctype.h>
 
 #if !defined(__MWERKS__) || !defined(__POWERPC__)

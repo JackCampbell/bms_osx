@@ -28,6 +28,9 @@ extern char *	p_make_string_fast(const char *templat, ...); // doesn't check ove
 
 int p_strcmp(const char *s1, const char *s2);
 int p_strlen(const char *s);
+#ifdef IVP_VERSION_SDK
+#define strlen p_strlen
+#endif
 char *p_read_first_token(FILE *fp);
 char *p_get_next_token();
 int   p_get_num();
