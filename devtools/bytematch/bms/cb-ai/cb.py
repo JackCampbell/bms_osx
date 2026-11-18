@@ -6,6 +6,7 @@ usage: cb.py build [tu-substr ...]     compile TUs (default: all lane files) int
        cb.py todo <tu-substr> [-a]     retail functions of one TU with our status (-a: include exact)
        cb.py diff <tu-substr> <regex> [lines]   side-by-side disassembly (fndiff.py)
        cb.py tdiff <tu-substr> <mangled|/regex/> [-n N] [--retail-only]   symbolized side-by-side (tdiff.py)
+       cb.py variants <tu-substr> <fn-regex> <src.cpp ...>   compile candidate copies of a TU, report matches
        cb.py stop                      stop the persistent scout container
 
 The compile command is the server lane's logged one (recipe r3, server_bms.vpc defines); the
@@ -176,6 +177,50 @@ def todo(files, show_all):
             print(f"{m['srv']:#09x} {m['size']:6} {m['phase']:5} {s:28} {m['dem']}")
 
 
+def variants(f, pattern, sources):
+    """Compile candidate copies of TU f (placed next to it) and report pattern-matching functions."""
+    import re
+    import shutil
+    import fnmatch_named as fm
+    ensure_container()
+    d = os.path.dirname(os.path.join(TREE, f))
+    stem = os.path.splitext(os.path.basename(f))[0]
+    tmp = []
+    lines = []
+    for i, src in enumerate(sources):
+        name = f'{stem}__v{i}.cpp'
+        shutil.copy(src, os.path.join(d, name))
+        rel = os.path.relpath(os.path.join(d, name), TREE)
+        tmp.append((src, os.path.join(d, name), os.path.join(OBJ, f'__v{i}.o')))
+        lines.append(f'{CMD} -o obj_cbai/__v{i}.o -c /workspace/src/game/server/../../{rel} '
+                     f'> obj_cbai/__v{i}.log 2>&1 || echo "FAILED {i}"')
+    os.makedirs(OBJ, exist_ok=True)
+    with open(os.path.join(OBJ, 'variants.sh'), 'w') as fh:
+        fh.write('\n'.join(lines) + '\n')
+    jobs = int(os.environ.get('JOBS', '6'))
+    r = subprocess.run(['docker', 'exec', '-w', '/workspace/src/game/server', CONTAINER, 'bash', '-c',
+                        f'tr "\\n" "\\0" < obj_cbai/variants.sh | xargs -0 -P{jobs} -I{{}} bash -c "{{}}"'],
+                       capture_output=True, text=True)
+    R = fm.load_retail(RETAIL)
+    rx = re.compile(pattern)
+    for i, (src, copy, obj) in enumerate(tmp):
+        os.remove(copy)
+        if not os.path.exists(obj):
+            print(f'{src}: FAILED')
+            continue
+        res = []
+        for fn in fm.obj_functions(obj):
+            if not rx.search(fn['name']):
+                continue
+            st = 'missing'
+            for addr, size in R['names'].get(fn['name'], []):
+                rb = fm.retail_bytes(R, addr, size)
+                st = 'exact' if size == fn['size'] and fm.masked_eq(rb, fn['code'], fn['mask']) else \
+                    f"diff {fn['size']}/{size}"
+            res.append(f"{fn['name'][:60]}={st}")
+        print(f'{src}: ' + ', '.join(res))
+
+
 def main():
     a = sys.argv[1:]
     if not a:
@@ -201,6 +246,8 @@ def main():
         f = select(rest[:1])[0]
         subprocess.call([os.path.join(TREE, 'devtools/bytematch/.venv-bms/bin/python'),
                          os.path.join(HERE, 'tdiff.py'), RETAIL, os.path.join(OBJ, objname(f))] + rest[1:])
+    elif cmd == 'variants':
+        variants(select(rest[:1])[0], rest[1], rest[2:])
     elif cmd == 'stop':
         subprocess.run(['docker', 'rm', '-f', CONTAINER])
     else:
