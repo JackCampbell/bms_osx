@@ -8,3 +8,9 @@ CHudBuildInfo::GetBuildDate() 0x430560
 CHudBuildInfo::GetBuildTime() 0x4306a0
 CHudBuildInfo::GetMonthFromString(char const*) 0x430750
 Create_CHudPlayerInformation() 0x450000
+cl_reload_imagecache(CCommand const&) 0x4439d0
+GetHudImageTextureID(int, int) 0x443a30
+GetHudImageScale(int, int, float*, float*) 0x443af0
+_ZN20CCommonHudImageCacheC2Ev 0x443cc0
+_ZN20CCommonHudImageCacheC1Ev 0x443cc0
+CCommonHudImageCache::CacheImage(int, int) 0x443ea0
