@@ -82,6 +82,20 @@ envelopePoint_t envDefaultZombieMoanVolume[] =
 };
 
 
+envelopePoint_t envZombieMoanIgnited[] =
+{
+	{	1.0f, 1.0f,
+		0.5f, 1.0f,
+	},
+	{	1.0f, 1.0f,
+		30.0f, 30.0f,
+	},
+	{	0.0f, 0.0f,
+		0.5f, 1.0f,
+	},
+};
+
+
 // if the zombie doesn't find anything closer than this, it doesn't swat.
 #define ZOMBIE_FARTHEST_PHYSICS_OBJECT	40.0*12.0
 #define ZOMBIE_PHYSICS_SEARCH_DEPTH	100
@@ -1216,17 +1230,18 @@ bool CAI_BaseZombie::ShouldIgnite( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 void CAI_BaseZombie::Ignite( float flFlameLifetime, bool bNPCOnly, float flSize, bool bCalledByLevelDesigner )
 {
+	if ( IsOnFire() || !IsAlive() )
+		return;
+
 	BaseClass::Ignite( flFlameLifetime, bNPCOnly, flSize, bCalledByLevelDesigner );
 
-#ifdef HL2_EPISODIC
-	if ( HL2GameRules()->IsAlyxInDarknessMode() == true && GetEffectEntity() != NULL )
+	if ( GetEffectEntity() != NULL )
 	{
 		GetEffectEntity()->AddEffects( EF_DIMLIGHT );
 	}
-#endif // HL2_EPISODIC
 
 	// Set the zombie up to burn to death in about ten seconds.
-	SetHealth( MIN( m_iHealth, FLAME_DIRECT_DAMAGE_PER_SEC * (ZOMBIE_BURN_TIME + random->RandomFloat( -ZOMBIE_BURN_TIME_NOISE, ZOMBIE_BURN_TIME_NOISE)) ) );
+	SetHealth( Min( (float)m_iHealth, FLAME_DIRECT_DAMAGE_PER_SEC * (ZOMBIE_BURN_TIME + random->RandomFloat( -ZOMBIE_BURN_TIME_NOISE, ZOMBIE_BURN_TIME_NOISE)) ) );
 
 	// FIXME: use overlays when they come online
 	//AddOverlay( ACT_ZOM_WALK_ON_FIRE, false );
@@ -1254,6 +1269,19 @@ void CAI_BaseZombie::Ignite( float flFlameLifetime, bool bNPCOnly, float flSize,
 			// to prevent the baseNPC & baseAnimating code from throwing red level errors.
 			SetActivity( burningActivity );
 		}
+	}
+
+	ENVELOPE_CONTROLLER.SoundDestroy( m_pMoanSound );
+	m_pMoanSound = NULL;
+
+	RemoveSpawnFlags( SF_NPC_GAG );
+
+	MoanSound( envZombieMoanIgnited, ARRAYSIZE( envZombieMoanIgnited ) );
+
+	if ( m_pMoanSound )
+	{
+		ENVELOPE_CONTROLLER.SoundChangePitch( m_pMoanSound, 120, 1.0 );
+		ENVELOPE_CONTROLLER.SoundChangeVolume( m_pMoanSound, 1, 1.0 );
 	}
 }
 
