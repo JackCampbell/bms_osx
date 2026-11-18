@@ -1,0 +1,26 @@
+# bms-cb-ai lane tools
+
+Crowbar AI server files (`files.txt`, from `briefs/crowbar-server-ai.txt`) against retail
+`bms/bin/server_srv.so`. Report: `/Volumes/Storage/sco/bms-survey/lane-cb-ai.md`.
+
+```sh
+devtools/bytematch/bms/cb-ai/overlay.sh          # uncommitted header overlay (other lanes' work + requests)
+P=devtools/bytematch/.venv-bms/bin/python CB=devtools/bytematch/bms/cb-ai/cb.py
+$P $CB build [tu-substr ...]     # compile in a persistent scout container -> game/server/obj_cbai/
+$P $CB match [--json F] [...]    # per-TU exact functions/bytes against the manifest's retail functions
+$P $CB todo <tu-substr> [-a]     # retail functions of a TU with our status
+$P $CB rmiss <tu-substr ...>     # annotated retail disassembly of every non-exact function
+$P $CB tdiff <tu> /regex/        # symbolized side-by-side diff (tier lane's tdiff.py)
+$P $CB variants <tu> <fn-regex> a.cpp b.cpp ...   # compile candidate copies of a TU in parallel
+devtools/bytematch/bms/cb-ai/overlay.sh -r       # remove the overlay before committing
+```
+
+| file | use |
+|---|---|
+| `genbeh.py <tu>` | skeleton .h/.cpp for a `CAI_*Behavior` TU: declarations, enum values and schedule texts from the retail `InitCustomSchedules`, datadesc/ConVars from the datatables lane, stubs for logic methods |
+| `vt.py CLASS` | retail vtable slots and bases (layouts lane data) |
+| `rodata.py ADDR [f/d/i/s]` | constants in retail `.rodata` |
+| `classify.py` | constants returned by plain retail `Classify()` bodies (Class_T evidence) |
+| `compile_cmd.txt` | the server lane's compile command (recipe r3) with `-std=gnu++11` |
+
+Scratch (disassembly dumps, match JSON): `/Volumes/Expansion/mac-ports/blackmesa-work/cb-ai/`.
