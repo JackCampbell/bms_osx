@@ -40,13 +40,41 @@ public:
 		SetNextPrimaryAttack( gpGlobals->curtime + 0.15f + SequenceDuration(), false );
 	}
 
+	void			HeadcrabThink( void )
+	{
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( !pPlayer )
+			return;
+
+		if ( pPlayer->GetWaterLevel() >= WL_Eyes && GetActivity() != ACT_VM_HOLSTER )
+		{
+			SendWeaponAnim( ACT_VM_HOLSTER );
+			SetNextPrimaryAttack( FLT_MAX, false );
+			return;
+		}
+
+		if ( gpGlobals->curtime > m_flNextDamage )
+		{
+			WeaponSound( SPECIAL1 );
+
+			if ( pPlayer->OnTakeDamage( CTakeDamageInfo( this, this, 2.0f, DMG_SLASH ) ) > 0 )
+			{
+				m_flNextDamage = gpGlobals->curtime + RandomFloat( 0.5f, 1.25f );
+			}
+		}
+
+		pPlayer->ViewPunch( QAngle( RandomFloat( -3.0f, 3.0f ), RandomFloat( -7.5f, 7.5f ), 0 ) );
+	}
+
 	virtual void	ItemPostFrame( void )
 	{
+		HeadcrabThink();
 		BaseClass::ItemPostFrame();
 	}
 
 	virtual void	ItemBusyFrame( void )
 	{
+		HeadcrabThink();
 		BaseClass::ItemBusyFrame();
 	}
 
