@@ -1452,9 +1452,24 @@ void CMatSystemSurface::DrawOutlinedCircle(int x, int y, int radius, int segment
 //-----------------------------------------------------------------------------
 // Loads a particular texture (material)
 //-----------------------------------------------------------------------------
-int CMatSystemSurface::CreateNewTextureID( bool procedural /*=false*/ )
+int CMatSystemSurface::CreateNewTextureID( bool procedural /*=false*/, bool bShareable /*=false*/ )
 {
-	return TextureDictionary()->CreateTexture( procedural );
+	return TextureDictionary()->CreateTexture( procedural, bShareable );
+}
+
+void *CMatSystemSurface::GetTextureShareableHandle( int id )
+{
+	return TextureDictionary()->GetShareableHandle( id );
+}
+
+bool CMatSystemSurface::CompareExchangeTextureShareableLock( int id, uint32 nExpected, uint32 nDesired )
+{
+	return TextureDictionary()->CompareExchangeShareableTextureLock( id, nExpected, nDesired );
+}
+
+uint32 CMatSystemSurface::LoadTextureShareableLock( int id )
+{
+	return TextureDictionary()->LoadShareableTextureLock( id );
 }
 
 void CMatSystemSurface::DestroyTextureID( int id )

@@ -152,6 +152,7 @@ CMatRenderContextBase::CMatRenderContextBase() :
 	m_bEnableClipping = true;
 	m_bFlashlightEnable = false;
 	m_bFullFrameDepthIsValid = false;
+	m_bCascadedShadowMapping = false;
 
 	for ( i = 0; i < NUM_MATRIX_MODES; i++ )
 	{
@@ -177,7 +178,7 @@ InitReturnVal_t CMatRenderContextBase::Init( )
 	MEM_ALLOC_CREDIT();
 	if ( !sm_nInitializeCount )
 	{
-		int nSize = 2200 * 1024;
+		int nSize = 4400 * 1024;
 		int nCommitSize = 32 * 1024;
 
 #ifdef SWDS
@@ -382,15 +383,17 @@ void CMatRenderContextBase::SetRenderTargetEx( int nRenderTargetID, ITexture *pN
 	m_RenderTargetStack.Push( newTOS );
 }
 
-void CMatRenderContextBase::BindLocalCubemap( ITexture *pTexture )
+void CMatRenderContextBase::BindLocalCubemap( ITexture *pTexture, const Vector &vecOrigin )
 {
 	if( pTexture )
 	{
 		m_pLocalCubemapTexture = pTexture;
+		m_vecLocalCubemapOrigin = vecOrigin;
 	}
 	else
 	{
 		m_pLocalCubemapTexture = TextureManager()->ErrorTexture();
+		m_vecLocalCubemapOrigin.Init( -32768.0f, -32768.0f, -32768.0f );
 	}
 }
 
@@ -486,7 +489,7 @@ void CMatRenderContextBase::LoadMatrix( const VMatrix& matrix )
 
 void CMatRenderContextBase::LoadMatrix( const matrix3x4_t& matrix )
 {
-	m_pCurMatrixItem->matrix = matrix;
+	m_pCurMatrixItem->matrix.Init( matrix );
 	m_pCurMatrixItem->flags = MSF_DIRTY; // clearing identity implicitly
 	CurrentMatrixChanged();
 }
@@ -636,11 +639,8 @@ void CMatRenderContextBase::RecomputeViewState()
 		viewMatrix[1][3] * viewMatrix[1][2] + 
 		viewMatrix[2][3] * viewMatrix[2][2] );
 
-	// FIXME Implement computation of m_vecViewForward, etc
-	m_vecViewForward.Init();
-	m_vecViewRight.Init();
-
-	// FIXME: Is this correct?
+	m_vecViewForward.Init( -viewMatrix[2][0], -viewMatrix[2][1], -viewMatrix[2][2] );
+	m_vecViewRight.Init( viewMatrix[0][0], viewMatrix[0][1], viewMatrix[0][2] );
 	m_vecViewUp.Init( viewMatrix[1][0], viewMatrix[1][1], viewMatrix[1][2] );
 }
 
@@ -1792,7 +1792,12 @@ void CMatRenderContext::CommitRenderTargetAndViewport( void )
 		// If we're dealing with the back buffer
 		if ( element.m_pRenderTargets[rt] == NULL )
 		{
-			g_pShaderAPI->SetRenderTargetEx(rt); // No texture parameter here indicates back buffer
+			ShaderAPITextureHandle_t hDepthTexture = SHADER_RENDERTARGET_DEPTHBUFFER;
+			if ( element.m_pDepthTexture )
+			{
+				hDepthTexture = static_cast<ITextureInternal*>( element.m_pDepthTexture )->GetTextureHandle( 0 );
+			}
+			g_pShaderAPI->SetRenderTargetEx( rt, SHADER_RENDERTARGET_BACKBUFFER, hDepthTexture );
 			
 			if ( IsPC() )
 			{
@@ -1877,16 +1882,22 @@ void CMatRenderContext::SetFrameBufferCopyTexture( ITexture *pTexture, int textu
 	m_pCurrentFrameBufferCopyTexture[textureIndex] = pTexture;
 }
 
-void CMatRenderContext::BindLocalCubemap( ITexture *pTexture )
+void CMatRenderContext::BindLocalCubemap( ITexture *pTexture, const Vector &vecOrigin )
 {
 	ITexture *pPreviousTexture = m_pLocalCubemapTexture;
 
-	CMatRenderContextBase::BindLocalCubemap( pTexture );
+	CMatRenderContextBase::BindLocalCubemap( pTexture, vecOrigin );
 
 	if( m_pLocalCubemapTexture != pPreviousTexture )
 	{
 		g_pShaderAPI->FlushBufferedPrimitives();
 	}
+}
+
+void CMatRenderContext::GetLocalParallaxCubemapVolume( Vector &vecOrigin, Vector &vecMins, Vector &vecMaxs ) const
+{
+	vecOrigin = m_vecLocalCubemapOrigin;
+	MaterialSystem()->LookupParallaxCubemapVolume( vecOrigin, vecMins, vecMaxs );
 }
 
 void CMatRenderContext::SetNonInteractivePacifierTexture( ITexture *pTexture, float flNormalizedX, float flNormalizedY, float flNormalizedSize )
@@ -2932,46 +2943,6 @@ bool CMatRenderContext::GetFlashlightMode( ) const
 void CMatRenderContext::SetFlashlightStateEx( const FlashlightState_t &state, const VMatrix &worldToTexture, ITexture *pFlashlightDepthTexture )
 {
 	g_pShaderAPI->SetFlashlightStateEx( state, worldToTexture, pFlashlightDepthTexture );
-	if ( IsPC() && g_config.dxSupportLevel <= 70 )
-	{
-		// Going to go ahead and set a single hardware light here to do all lighting except for
-		// the spotlight falloff function, which is done with a texture.
-		SetAmbientLight( 0.0f, 0.0f, 0.0f );
-		static Vector4D blackCube[6];
-		int i;
-		for( i = 0; i < 6; i++ )
-		{
-			blackCube[i].Init( 0.0f, 0.0f, 0.0f, 0.0f );
-		}
-		SetAmbientLightCube( blackCube );		
-
-		// Disable all the lights except for the first one.
-		for( i = 1; i < HardwareConfig()->MaxNumLights(); ++i )
-		{
-			LightDesc_t desc;
-			desc.m_Type = MATERIAL_LIGHT_DISABLE;
-			SetLight( i, desc );
-		}
-
-		LightDesc_t desc;
-		desc.m_Type = MATERIAL_LIGHT_POINT;
-		desc.m_Attenuation0 = state.m_fConstantAtten;
-		desc.m_Attenuation1 = state.m_fLinearAtten;
-		desc.m_Attenuation2 = state.m_fQuadraticAtten;
-		// flashlightfixme: I don't know why this scale has to be here to get fixed function lighting to work.
-		desc.m_Color.x = state.m_Color[0] * 17000.0f;
-		desc.m_Color.y = state.m_Color[1] * 17000.0f;
-		desc.m_Color.z = state.m_Color[2] * 17000.0f;
-		desc.m_Position = state.m_vecLightOrigin;
-
-		QAngle angles;
-		QuaternionAngles( state.m_quatOrientation, angles );
-		AngleVectors( angles, &desc.m_Direction );
-
-		desc.m_Range = state.m_FarZ;
-		desc.m_Falloff = 0.0f;
-		SetLight( 0, desc );
-	}
 }
 
 void CMatRenderContext::SetScissorRect( const int nLeft, const int nTop, const int nRight, const int nBottom, const bool bEnableScissor )

@@ -67,6 +67,7 @@ public:
 
 	// revisit: is this a good interface for textures?
 
+	virtual bool				GetLocalParallaxCubemapVolume( Vector &origin, Vector &mins, Vector &maxs ) const;
 	virtual ITexture *			GetTextureValue( void );
 	virtual void				SetTextureValue( ITexture * );
 	void						SetTextureValueQueued( ITexture *texture );
@@ -858,6 +859,24 @@ void CMaterialVar::GetFourCCValue( FourCC *type, void **ppData )
 
 //-----------------------------------------------------------------------------
 // texture
+//-----------------------------------------------------------------------------
+// Parallax-corrected cubemap volume for env_cubemap texture vars
+//-----------------------------------------------------------------------------
+bool CMaterialVar::GetLocalParallaxCubemapVolume( Vector &origin, Vector &mins, Vector &maxs ) const
+{
+	origin.Init( 0.0f, 0.0f, 0.0f );
+	mins.Init( -16777216.0f, -16777216.0f, -16777216.0f );
+	maxs.Init( 16777216.0f, 16777216.0f, 16777216.0f );
+
+	bool bFound = false;
+	if ( m_Type == MATERIAL_VAR_TYPE_TEXTURE && IsTextureInternalEnvCubemap( m_pTexture ) )
+	{
+		MaterialSystem()->GetLocalParallaxCubemapVolume( origin, mins, maxs );
+		bFound = true;
+	}
+	return bFound;
+}
+
 //-----------------------------------------------------------------------------
 ITexture *CMaterialVar::GetTextureValue( void )
 {

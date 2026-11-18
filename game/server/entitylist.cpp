@@ -81,6 +81,17 @@ public:
 			return;
 		RemoveEntity(pEntity);
 	}
+	virtual void OnEntityFlagsChanged( CBaseEntity *pEntity, int flagsAdded, int flagsRemoved )
+	{
+		if ( flagsAdded & FL_AIMTARGET )
+		{
+			AddEntity( pEntity );
+		}
+		if ( flagsRemoved & FL_AIMTARGET )
+		{
+			RemoveEntity( pEntity );
+		}
+	}
 	void AddEntity( CBaseEntity *pEntity )
 	{
 		if ( pEntity->IsMarkedForDeletion() )
@@ -437,21 +448,14 @@ void CGlobalEntityList::ReportEntityFlagsChanged( CBaseEntity *pEntity, unsigned
 {
 	if ( pEntity->IsMarkedForDeletion() )
 		return;
-	// UNDONE: Move this into IEntityListener instead?
-	unsigned int flagsChanged = flagsOld ^ flagsNow;
-	if ( flagsChanged & FL_AIMTARGET )
-	{
-		unsigned int flagsAdded = flagsNow & flagsChanged;
-		unsigned int flagsRemoved = flagsOld & flagsChanged;
 
-		if ( flagsAdded & FL_AIMTARGET )
-		{
-			g_AimManager.AddEntity( pEntity );
-		}
-		if ( flagsRemoved & FL_AIMTARGET )
-		{
-			g_AimManager.RemoveEntity( pEntity );
-		}
+	unsigned int flagsChanged = flagsOld ^ flagsNow;
+	unsigned int flagsAdded = flagsNow & flagsChanged;
+	unsigned int flagsRemoved = flagsOld & flagsChanged;
+
+	for ( int i = 0; i < m_entityListeners.Count(); i++ )
+	{
+		m_entityListeners[i]->OnEntityFlagsChanged( pEntity, flagsAdded, flagsRemoved );
 	}
 }
 
@@ -1140,6 +1144,17 @@ void CGlobalEntityList::NotifyCreateEntity( CBaseEntity *pEnt )
 	}
 }
 
+void CGlobalEntityList::NotifyPreSpawn( CBaseEntity *pEnt )
+{
+	if ( !pEnt )
+		return;
+
+	for ( int i = m_entityListeners.Count()-1; i >= 0; i-- )
+	{
+		m_entityListeners[i]->OnEntityPreSpawned( pEnt );
+	}
+}
+
 void CGlobalEntityList::NotifySpawn( CBaseEntity *pEnt )
 {
 	if ( !pEnt )
@@ -1471,7 +1486,7 @@ public:
 			{
 				edict_t *pEdict = engine->PEntityOfEntIndex( nPlayerIndex );
 				ClientPutInServer( pEdict, "unnamed" );
-				ClientActive( pEdict, false );
+				ClientActive( pEdict, false, false );
 
 				CBasePlayer *pPlayer = ( CBasePlayer * )CBaseEntity::Instance( pEdict );
 				SceneManager_ClientActive( pPlayer );

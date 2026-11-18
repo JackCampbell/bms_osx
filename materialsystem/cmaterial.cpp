@@ -96,6 +96,8 @@ public:
 	bool	GetMaterialVarFlag( MaterialVarFlags_t flag ) const;
 
 	bool	IsTranslucent();
+	void	IncrementTranslucencyCount() {}
+	void	DecrementTranslucencyCount() {}
 	bool	IsTranslucentInternal( float fAlphaModulation ) const; //need to centralize the logic without relying on the *current* alpha modulation being that which is stored in m_pShaderParams[ALPHA].
 	bool	IsAlphaTested();
 	bool	IsVertexLit();
@@ -344,6 +346,8 @@ private:
 	// Used only by procedural materials; it essentially is an in-memory .VMT file
 	KeyValues			*m_pVMTKeyValues;
 
+	unsigned short		m_nUnknown;
+
 #if defined( _DEBUG )
 	// Makes it easier to see what's going on
 	char				*m_pDebugName;
@@ -481,6 +485,7 @@ CMaterial::CMaterial( char const* materialName, const char *pTextureGroupName, K
 	m_pShader = NULL;
 	m_pShaderParams = NULL;
 	m_RefCount = 0;
+	m_nUnknown = 0;
 	m_representativeTexture = NULL;
 	m_pReplacementProxy = NULL;
 	m_VarCount = 0;

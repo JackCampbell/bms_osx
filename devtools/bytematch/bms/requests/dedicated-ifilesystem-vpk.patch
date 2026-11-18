@@ -1,0 +1,65 @@
+diff --git a/public/filesystem.h b/public/filesystem.h
+index 018b7e43..4508cd71 100644
+--- a/public/filesystem.h
++++ b/public/filesystem.h
+@@ -16,6 +16,7 @@
+ #include "tier1/interface.h"
+ #include "tier1/utlsymbol.h"
+ #include "tier1/utlstring.h"
++#include "tier1/utlvector.h"
+ #include "appframework/IAppSystem.h"
+ #include "tier1/checksum_crc.h"
+ #include "tier1/checksum_md5.h"
+@@ -34,6 +35,7 @@ class KeyValues;
+ class IFileList;
+ class IThreadPool;
+ class CMemoryFileBacking;
++class CPackedStore;
+ 
+ typedef void * FileHandle_t;
+ typedef void * FileCacheHandle_t;
+@@ -884,6 +886,17 @@ public:
+ 	// Installs a callback used to display a dirty disk dialog
+ 	virtual void			InstallDirtyDiskReportFunc( FSDirtyDiskReportFunc_t func ) = 0;
+ 
++	// VPK files
++	virtual void			AddVPKFile( const char *pPath, const char *pPathID, SearchPathAdd_t addType = PATH_ADD_TO_TAIL ) = 0;
++	virtual void			RemoveVPKFile( const char *pPath ) = 0;
++	virtual void			MoveOrAddVPKFile( const char *pPath, const char *pPathID, SearchPathAdd_t addType = PATH_ADD_TO_TAIL ) = 0;
++	virtual void			GetVPKFileNames( CUtlVector<CUtlString> &destVector ) = 0;
++
++	// Returns the absolute paths of all files matching a wildcard
++	virtual void			FindFileAbsoluteList( CUtlVector< CUtlString > &outAbsolutePathNames, const char *pWildCard, const char *pPathID ) = 0;
++
++	virtual void			RegisterVPKWithFileTracker( CPackedStore *pPackedStore ) = 0;
++
+ 	//--------------------------------------------------------
+ 	// Low-level file caching. Cached files are loaded into memory and used
+ 	// to satisfy read requests (sync and async) until the cache is destroyed.
+diff --git a/public/filesystem_passthru.h b/public/filesystem_passthru.h
+index f4478b8d..299379f6 100644
+--- a/public/filesystem_passthru.h
++++ b/public/filesystem_passthru.h
+@@ -92,6 +92,9 @@ public:
+ 	virtual void *QueryInterface( const char *pInterfaceName )													{ return m_pFileSystemPassThru->QueryInterface( pInterfaceName ); }
+ 	virtual InitReturnVal_t Init()																				{ return m_pFileSystemPassThru->Init(); }
+ 	virtual void Shutdown()																						{ m_pFileSystemPassThru->Shutdown(); }
++	virtual const AppSystemInfo_t* GetDependencies()															{ return m_pFileSystemPassThru->GetDependencies(); }
++	virtual AppSystemTier_t GetTier()																			{ return m_pFileSystemPassThru->GetTier(); }
++	virtual void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )								{ m_pFileSystemPassThru->Reconnect( factory, pInterfaceName ); }
+ 
+ 	virtual void			RemoveAllSearchPaths( void )														{ m_pFileSystemPassThru->RemoveAllSearchPaths(); }
+ 	virtual void			AddSearchPath( const char *pPath, const char *pathID, SearchPathAdd_t addType )		{ m_pFileSystemPassThru->AddSearchPath( pPath, pathID, addType ); }
+@@ -232,6 +235,12 @@ public:
+ 	virtual void SetWhitelistSpewFlags( int spewFlags )
+ 		{ m_pFileSystemPassThru->SetWhitelistSpewFlags( spewFlags ); }
+ 	virtual void InstallDirtyDiskReportFunc( FSDirtyDiskReportFunc_t func ) { m_pFileSystemPassThru->InstallDirtyDiskReportFunc( func ); }
++	virtual void AddVPKFile( const char *pPath, const char *pPathID, SearchPathAdd_t addType ) { m_pFileSystemPassThru->AddVPKFile( pPath, pPathID, addType ); }
++	virtual void RemoveVPKFile( const char *pPath ) { m_pFileSystemPassThru->RemoveVPKFile( pPath ); }
++	virtual void MoveOrAddVPKFile( const char *pPath, const char *pPathID, SearchPathAdd_t addType ) { m_pFileSystemPassThru->MoveOrAddVPKFile( pPath, pPathID, addType ); }
++	virtual void GetVPKFileNames( CUtlVector<CUtlString> &destVector ) { m_pFileSystemPassThru->GetVPKFileNames( destVector ); }
++	virtual void FindFileAbsoluteList( CUtlVector< CUtlString > &outAbsolutePathNames, const char *pWildCard, const char *pPathID ) { m_pFileSystemPassThru->FindFileAbsoluteList( outAbsolutePathNames, pWildCard, pPathID ); }
++	virtual void RegisterVPKWithFileTracker( CPackedStore *pPackedStore ) { m_pFileSystemPassThru->RegisterVPKWithFileTracker( pPackedStore ); }
+ 
+ 	virtual FileCacheHandle_t CreateFileCache() { return m_pFileSystemPassThru->CreateFileCache(); }
+ 	virtual void AddFilesToFileCache( FileCacheHandle_t cacheId, const char **ppFileNames, int nFileNames, const char *pPathID ) { m_pFileSystemPassThru->AddFilesToFileCache( cacheId, ppFileNames, nFileNames, pPathID ); }

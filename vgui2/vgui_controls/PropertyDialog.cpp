@@ -108,7 +108,7 @@ void PropertyDialog::PerformLayout()
 	int iBottom = m_iSheetInsetBottom;
 	if ( IsProportional() )
 	{
-		iBottom = scheme()->GetProportionalScaledValueEx( GetScheme(), iBottom );
+		iBottom = scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), iBottom );
 	}
 
 	int x, y, wide, tall;

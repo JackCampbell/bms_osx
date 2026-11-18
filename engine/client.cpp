@@ -233,9 +233,9 @@ extern IVEngineClient *engineClient;
 // Purpose: A svc_signonnum has been received, perform a client side setup
 // Output : void CL_SignonReply
 //-----------------------------------------------------------------------------
-bool CClientState::SetSignonState ( int state, int count )
+bool CClientState::SetSignonState ( int state, int count, NET_SignonState *msg )
 {
-	if ( !CBaseClientState::SetSignonState( state, count ) )
+	if ( !CBaseClientState::SetSignonState( state, count, msg ) )
 	{
 		CL_Retry();
 		return false;

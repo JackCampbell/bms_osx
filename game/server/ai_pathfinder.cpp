@@ -346,7 +346,7 @@ AI_Waypoint_t *CAI_Pathfinder::FindBestPath(int startID, int endID)
 
 			Vector r1 = pSmallestNode->GetPosition(GetHullType());
 			Vector r2 = pAInode[testID]->GetPosition(GetHullType());
-			float dist   = GetOuter()->GetNavigator()->MovementCost( moveType, r1, r2 ); // MovementCost takes ref parameters!!
+			float dist   = GetOuter()->GetNavigator()->MovementCost( moveType, r1, r2, smallestID, testID ); // MovementCost takes ref parameters!!
 
 			if ( dist == FLT_MAX )
 				continue;
