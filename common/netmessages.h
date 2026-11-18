@@ -748,7 +748,7 @@ class SVC_TempEntities: public CNetMessage
 
 	SVC_TempEntities() { m_bReliable = false; }
 
-	int	GetGroup() const { return INetChannelInfo::EVENTS; }
+	int	GetGroup() const { return INetChannelInfo::TEMPENTS; }
 
 	int			m_nNumEntries;
 	int			m_nLength;

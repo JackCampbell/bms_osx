@@ -445,7 +445,7 @@ void CVProfNode::Validate( CValidator &validator, tchar *pchName )
 struct TimeSums_t
 {
 	const tchar *pszProfileScope;
-	int			calls;
+	unsigned	calls;
 	double 		time;
 	double 		timeLessChildren;
 	double		peak;
@@ -1459,6 +1459,11 @@ CVProfile::CVProfile()
 	BudgetGroupNameToBudgetGroupID( VPROF_BUDGETGROUP_TOOLS,					BUDGETFLAG_OTHER | BUDGETFLAG_CLIENT );
 	BudgetGroupNameToBudgetGroupID( VPROF_BUDGETGROUP_TEXTURE_CACHE,			BUDGETFLAG_CLIENT );
 	BudgetGroupNameToBudgetGroupID( VPROF_BUDGETGROUP_REPLAY,					BUDGETFLAG_SERVER );
+	BudgetGroupNameToBudgetGroupID( _T("GBUFFER"),							BUDGETFLAG_CLIENT );
+	BudgetGroupNameToBudgetGroupID( _T("DEFERRED_LIGHTS"),					BUDGETFLAG_CLIENT );
+	BudgetGroupNameToBudgetGroupID( _T("DEFERRED_SHADOWS"),					BUDGETFLAG_CLIENT );
+	BudgetGroupNameToBudgetGroupID( _T("NEW_POSTPROCESS"),					BUDGETFLAG_CLIENT );
+#line 1462
 //	BudgetGroupNameToBudgetGroupID( VPROF_BUDGETGROUP_DISP_HULLTRACES );
 
 	m_bPMEInit = false;

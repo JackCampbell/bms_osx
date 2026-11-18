@@ -15,6 +15,7 @@
 #include "utlvector.h"
 #include "ihandleentity.h"
 #include "ispatialpartition.h"
+#include "engine/IEngineTrace.h"
 
 #if defined( CLIENT_DLL )
 	class C_BaseEntity;
@@ -96,7 +97,7 @@ typedef CGameTrace trace_t;
 #define TLD_DEF_LEAF_MAX	256
 #define TLD_DEF_ENTITY_MAX	1024
 
-class CTraceListData : public IPartitionEnumerator
+class CTraceListData : public IPartitionEnumerator, public ITraceListData
 {
 public:
 
@@ -119,13 +120,16 @@ public:
 		m_aEntityList.RemoveAll();
 	}
 
-	void Reset( void )
+	virtual void Reset( void )
 	{
 		m_nLeafCount = 0;
 		m_nEntityCount = 0;
 	}
 
-	bool	IsEmpty( void ) const			{ return ( m_nLeafCount == 0 && m_nEntityCount == 0 ); }
+	virtual bool IsEmpty( void )			{ return ( m_nLeafCount == 0 && m_nEntityCount == 0 ); }
+
+	// The lists don't record the volume they were built for, so callers trace the full world
+	virtual bool CanTraceRay( const Ray_t &ray )	{ return false; }
 
 	int		LeafCount( void ) const			{ return m_nLeafCount; }
 	int		LeafCountMax( void ) const		{ return m_aLeafList.Count(); }

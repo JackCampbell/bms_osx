@@ -1409,6 +1409,8 @@ CDispCollTree::CDispCollTree()
 	m_nContents = -1;
 	m_nSurfaceProps[0] = 0;
 	m_nSurfaceProps[1] = 0;
+	m_nSurfaceProps[2] = 0;
+	m_nSurfaceProps[3] = 0;
 
 	m_vecStabDir.Init();
 	m_mins.Init( FLT_MAX, FLT_MAX, FLT_MAX );

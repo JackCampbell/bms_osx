@@ -29,6 +29,7 @@ public:
 	virtual bool RemoveLookup( ColorCorrectionHandle_t handle ) = 0;
 
 	virtual void  SetLookupWeight( ColorCorrectionHandle_t handle, float flWeight ) = 0;
+	virtual void  SetExclusive( ColorCorrectionHandle_t handle, bool bExclusive ) = 0;
 	virtual float GetLookupWeight( ColorCorrectionHandle_t handle ) = 0;
 	virtual float GetLookupWeight( int i ) = 0;
 
