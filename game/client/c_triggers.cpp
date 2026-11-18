@@ -17,7 +17,7 @@ IMPLEMENT_CLIENTCLASS_DT( C_BaseTrigger, DT_BaseTrigger, CBaseTrigger )
 	RecvPropBool( RECVINFO( m_bClientSidePredicted ) ),
 	RecvPropInt( RECVINFO( m_spawnflags ) ),
 END_RECV_TABLE()
-
+#if 0 // NamesMatch( const char *, const char * ) is in c_baseentity.h
 FORCEINLINE bool NamesMatch( const char *pszQuery, string_t nameToMatch )
 {
 	if ( nameToMatch == NULL_STRING )
@@ -55,7 +55,7 @@ FORCEINLINE bool NamesMatch( const char *pszQuery, string_t nameToMatch )
 
 	return false;
 }
-
+#endif
 //-----------------------------------------------------------------------------
 // Purpose: Returns true if this entity passes the filter criteria, false if not.
 // Input  : pOther - The entity to be filtered.

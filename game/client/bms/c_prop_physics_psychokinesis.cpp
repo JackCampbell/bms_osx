@@ -11,7 +11,7 @@
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
+#if 0 // NamesMatch( const char *, const char * ) is in c_baseentity.h
 FORCEINLINE bool NamesMatch( const char *pszQuery, const char *pszNameToMatch )
 {
 	if ( !pszNameToMatch )
@@ -46,7 +46,7 @@ FORCEINLINE bool NamesMatch( const char *pszQuery, const char *pszNameToMatch )
 
 	return false;
 }
-
+#endif
 class C_PropPhysicsPsychokinesis : public C_PhysicsProp
 {
 public:
