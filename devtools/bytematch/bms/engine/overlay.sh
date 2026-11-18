@@ -1,21 +1,15 @@
 #!/bin/bash
-# Working-tree overlay of the other lanes' headers the engine_srv numbers are measured with (none
-# of it is committed here): public/ and common/ from bms-headers, the tier header dirs from
-# bms-tier, bms-headers' tier1.h request, the Steamworks 1.52 headers (steamworks152.py) and
-# this lane's remaining request patches. Refs default to the heads measured last; override with
-# HEADERS=<ref> TIER=<ref>.
+# Working-tree overlay of this lane's open requests in other lanes' paths (none of it is committed
+# here): IPrediction, CViewSetup, IGameTypes and SourceAppInfo (bms-headers-r2), and a copy of bms-ccl-world-b's IVRenderView top-view request. The numbers in
+# lane-engine-r3.md are measured with it applied. Everything else is in bms-xengine 79fb2cc9.
 # usage: overlay.sh        apply
-#        overlay.sh -R     restore public/ and common/ to HEAD
+#        overlay.sh -R     revert
 cd "$(dirname "$0")/../../../.."
-HEADERS=${HEADERS:-0807fcd0}
-TIER=${TIER:-5cda2acc}
+R=devtools/bytematch/bms/requests
+P="$R/engine-iprediction-server-ticks.patch $R/engine-viewsetup-csgo.patch $R/engine-igametypes.patch $R/engine-sourceappinfo-bms.patch $R/engine-ivrenderview-topview.patch"
 if [ "${1:-}" = -R ]; then
-  git restore --source=HEAD --worktree -- public common && git clean -fdq -- public common
-  echo "public/ and common/ restored to HEAD"; exit
+  for p in $P; do git apply -R "$p"; done
+  echo "overlay reverted"; exit
 fi
-git restore --source="$HEADERS" --worktree -- public common
-git restore --source="$TIER" --worktree -- public/tier0 public/tier1 public/mathlib public/vstdlib
-git show "$HEADERS:devtools/bytematch/bms/requests/headers-appsystem-tier1.patch" | git apply -
-python3 devtools/bytematch/bms/engine/steamworks152.py
-for p in devtools/bytematch/bms/requests/engine-steamworks152-*.patch devtools/bytematch/bms/requests/engine-csgo-*.patch; do git apply "$p"; done
-echo "overlay: bms-headers $HEADERS, bms-tier $TIER"
+for p in $P; do git apply "$p"; done
+echo "overlay applied"

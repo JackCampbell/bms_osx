@@ -1,0 +1,24 @@
+diff --git a/public/engine/igametypes.h b/public/engine/igametypes.h
+index 70b50d4d..b743bb76 100644
+--- a/public/engine/igametypes.h
++++ b/public/engine/igametypes.h
+@@ -12,6 +12,8 @@
+ 
+ #include "tier0/platform.h"
+ 
++class KeyValues;
++
+ #define VENGINE_GAMETYPES_VERSION "VENGINE_GAMETYPES_VERSION001"
+ 
+ abstract_class IGameTypes
+@@ -21,6 +23,10 @@ public:
+ 
+ 	// Loads the game type definitions; force reloads them
+ 	virtual bool Initialize( bool force = false ) = 0;
++	virtual bool IsInitialized() const = 0;
++
++	// Black Mesa: the "Campaigns" section of the metadata
++	virtual KeyValues *GetAllCampaigns() = 0;
+ };
+ 
+ extern IGameTypes *g_pGameTypes;
