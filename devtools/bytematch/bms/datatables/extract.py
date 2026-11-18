@@ -437,7 +437,7 @@ class Extractor:
             for k in range(n):
                 q = p + RECVPROP_SIZE * k
                 t = mem.u32(q + 4)
-                if mem.ident(mem.u32(q)) is None or t is None or t > 8:
+                if not mem.cstr(mem.u32(q), 256) or t is None or t > 8:
                     return None
             return a
         return self.scan(hit, heap=True)
@@ -614,7 +614,8 @@ class Extractor:
                 if q(52):
                     fd['tolerance'] = f32(q(52))
                 fields.append(fd)
-        d = dict(cls=cls, addr=self.rel(a), base=mem.cstr(mem.u32(base + 8)) if base else None, fields=fields)
+        d = dict(cls=cls, addr=self.rel(a), base=mem.cstr(mem.u32(base + 8)) if base else None,
+                 base_addr=self.rel(base) if base else None, fields=fields)
         sym = self.m.name_at(a)
         if sym:
             d['sym'] = sym
@@ -771,14 +772,37 @@ class Extractor:
         out['serverclasses'] = self.order_list(sc, serverclasses, 8)
         cc = []
         for a in clientclasses:
-            cc.append(dict(name=mem.cstr(mem.u32(a + 8)), table=mem.cstr(mem.u32(mem.u32(a + 12) + 12)),
-                           create_fn=self.func(mem.u32(a)), create_event_fn=self.func(mem.u32(a + 4)),
-                           class_id=s32(mem.u32(a + 20)), addr=self.rel(a), tu=self.tu(('class', a))))
+            d = dict(name=mem.cstr(mem.u32(a + 8)), table=mem.cstr(mem.u32(mem.u32(a + 12) + 12)),
+                     create_fn=self.func(mem.u32(a)), create_event_fn=self.func(mem.u32(a + 4)),
+                     class_id=s32(mem.u32(a + 20)), addr=self.rel(a), tu=self.tu(('class', a)))
+            # the C++ class is whatever the create function constructs
+            for k, args in (('create_fn', [1, 1]), ('create_event_fn', [])):
+                fn = mem.u32(a if k == 'create_fn' else a + 4)
+                if fn and self.in_text(fn):
+                    obj = (self.m._heap + 15) & ~15
+                    ret, err = self.m.call(fn, args, limit=2_000_000)
+                    if obj not in self.m.alloc_sizes and not err and ret and self.m.in_image(ret):
+                        obj = ret
+                    if obj in self.m.alloc_sizes or obj == ret:
+                        v = self.vtables.get(self.m.r32(obj))
+                        if v:
+                            d['cls'] = self.class_name.get(v[0], v[0])
+                            if err:
+                                d['cls_note'] = 'create function faulted: ' + err[:60]
+                                # the fault may hit a base constructor; prefer C_<Name> if it derives from that base
+                                guess = 'C_' + d['name'][1:] if d['name'].startswith('C') else 'C_' + d['name']
+                                t = next((n for n in self.ti_by_name if self.class_name.get(n) == guess), None)
+                                if t and guess != d['cls'] and v[0] in self.ancestors(t):
+                                    d['cls_note'] += '; constructor stopped in %s' % d['cls']
+                                    d['cls'] = guess
+                            break
+            cc.append(d)
         out['clientclasses'] = self.order_list(cc, clientclasses, 16)
         out['factories'] = factories
         for c in convars:
             c['tu'] = self.tu(('convar', int(c['addr'], 16) + BASE))
         out['convars'] = convars
+        out['rtti_classes'] = sorted(self.primary_vt)
         self.add_demangled(out)
         return out
 
@@ -787,17 +811,19 @@ class Extractor:
         mem = self.mem
         s = set(addrs)
         nexts = {mem.u32(a + next_off) for a in addrs}
-        heads = [a for a in addrs if a not in nexts]
-        pos = {}
-        for h in heads:
-            p = h
-            while p in s and p not in pos:
-                pos[p] = len(pos)
+        chains = []
+        for h in (a for a in addrs if a not in nexts):
+            chain, p = [], h
+            while p in s and p not in chain:
+                chain.append(p)
                 p = mem.u32(p + next_off)
-        by = {int(d['addr'], 16) + BASE: d for d in items}
-        for a, d in by.items():
-            d['list_index'] = pos.get(a)
-        return sorted(items, key=lambda d: (d['list_index'] is None, d['list_index'] or 0))
+            chains.append(chain)
+        main = max(chains, key=len) if chains else []
+        pos = {a: i for i, a in enumerate(main)}
+        keep = [d for d in items if int(d['addr'], 16) + BASE in pos]
+        for d in keep:
+            d['list_index'] = pos[int(d['addr'], 16) + BASE]
+        return sorted(keep, key=lambda d: d['list_index'])
 
     def tu_index(self, i):
         if i is None or i < 0:
