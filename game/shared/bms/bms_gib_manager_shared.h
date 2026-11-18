@@ -27,7 +27,7 @@ enum EBlackMesaGibType
 struct SBlackMesaGibCriteria
 {
 	CBaseEntity *m_pEntity;
-	int m_iGibType;
+	float m_flDamage;
 	float m_flHealth;
 	int m_bitsDamageType;
 };
