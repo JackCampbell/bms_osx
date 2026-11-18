@@ -1,0 +1,50 @@
+#!/bin/bash
+# Compile game/server/bms TUs with the server project's flags and match them against retail.
+#
+# usage: tu.sh [-v] <name> [<name> ...]     name: npc_leech or npc_leech.cpp
+#   -v   list every function (status, ours/retail size) instead of only the summary
+# Objects: game/server/obj_npc2/<name>.o; JSON per TU: obj_logs/npc2/<name>.json.
+# Env: JOBS (parallel compiles, default 4), RETAIL, PY.
+set -uo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+TREE=$(cd "$HERE/../../../.." && pwd)
+IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0}
+RETAIL=${RETAIL:-/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/server_srv.so}
+PY=${PY:-$TREE/devtools/bytematch/.venv-bms/bin/python}
+[ -x "$PY" ] || PY=/Users/yashsingh/.t3/worktrees/source-engine/t3-41e39ccd-5d351e312cfae4a8/devtools/bytematch/.venv-bms/bin/python
+VERBOSE=0
+[ "${1:-}" = "-v" ] && { VERBOSE=1; shift; }
+OBJ=$TREE/game/server/obj_npc2; LOG=$TREE/obj_logs/npc2
+mkdir -p "$OBJ" "$LOG"
+CMD=$(cat "$HERE/compile_cmd.txt")
+script=$LOG/compile.sh
+echo 'cd /workspace/src/game/server' > "$script"
+names=()
+for n in "$@"; do
+  n=${n%.cpp}; n=${n##*/}; names+=("$n")
+  c=${CMD//@OBJ@//workspace/src/game/server/obj_npc2/$n.o}
+  c=${c//@SRC@//workspace/src/game/server/bms/$n.cpp}
+  echo "( $c > /workspace/src/obj_logs/npc2/$n.err 2>&1 || echo FAIL $n )" >> "$script"
+done
+# measurement-only header overlays (see overlay/README.md), mounted over the tree
+mounts=()
+if [ "${NO_OVERLAY:-0}" != 1 ]; then
+  for root in "$HERE/overlay" "$LOG/overlay-lanes"; do
+    [ -d "$root" ] || continue
+    while IFS= read -r f; do
+      rel=${f#$root/}
+      [ "$root" != "$HERE/overlay" ] && [ -e "$HERE/overlay/$rel" ] && continue
+      mounts+=(-v "$f:/workspace/src/$rel:ro")
+    done < <(find "$root" -type f ! -name README.md)
+  done
+fi
+docker run --rm --platform linux/amd64 -v "$TREE":/workspace/src "${mounts[@]}" "$IMAGE" \
+  bash -c "cat /workspace/src/obj_logs/npc2/compile.sh | xargs -d '\n' -P ${JOBS:-4} -I{} bash -c '{}'"
+for n in "${names[@]}"; do
+  if grep -q ' error' "$LOG/$n.err"; then
+    echo "== $n: compile errors"; grep -E 'error' "$LOG/$n.err" | head -${ERRS:-15}; continue
+  fi
+  printf '%-28s ' "$n"
+  "$PY" "$HERE/../linux/fnmatch_named.py" --quiet --no-search --json "$LOG/$n.json" "$RETAIL" "$OBJ/$n.o" | head -1
+  if [ $VERBOSE = 1 ]; then "$PY" "$HERE/fnlist.py" "$LOG/$n.json"; fi
+done
