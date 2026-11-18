@@ -20,12 +20,18 @@ LIB = dict(togl='libtogl', shaderapidx9='shaderapidx9', dbg='stdshader_dbg', dx9
 cs = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
 
 
-def dis(code):
+def dis(code, mask=False):
     out = []
     for i in cs.disasm(code, 0):
         op = i.op_str
         if i.mnemonic == 'call' and op.startswith('0x'):
             op = 'X'
+        if mask:
+            op = re.sub(r'\[ebx( [+-] 0x[0-9a-f]+)?\]', '[ebx+G]', op)
+            if i.mnemonic.startswith('j') and op.startswith('0x'):
+                op = 'X'
+            if i.mnemonic == 'add' and op.startswith('ebx, '):
+                op = 'ebx, G'
         out.append(f"{i.mnemonic} {op}")
     return out
 
@@ -35,6 +41,7 @@ def main():
     ap.add_argument('-m', required=True, choices=LIB)
     ap.add_argument('--ctx', type=int, default=3)
     ap.add_argument('--full', action='store_true')
+    ap.add_argument('--mask', action='store_true', help='mask GOT-relative operands and branch targets')
     ap.add_argument('--max', type=int, default=20)
     ap.add_argument('objs')
     ap.add_argument('pat')
@@ -53,7 +60,7 @@ def main():
             continue
         seen.add(fn['name'])
         for addr, size in R['names'].get(fn['name'], [])[:1]:
-            x, y = dis(fn['code']), dis(retail_bytes(R, addr, size))
+            x, y = dis(fn['code'], a.mask), dis(retail_bytes(R, addr, size), a.mask)
             c = R['conf'].get((addr, size))
             print(f"== {dm.get(fn['name'])} ours={fn['size']} retail={size} @{addr:#x} conf={c}")
             if a.full:
