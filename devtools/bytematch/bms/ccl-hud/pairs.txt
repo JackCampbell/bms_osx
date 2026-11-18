@@ -34,3 +34,9 @@ CBlackMesaScoreboardDialog::GetAvatar(int, int, int, int, float) 0x41bcc0
 CBlackMesaScoreboardDialog::PaintPlayerRow(bool, ScoreboardPlayer_t*, int, int, int, ScoreboardColumns_t&) 0x41bfc0
 CBlackMesaScoreboardDialog::PaintRows(bool, int) 0x41d0e0
 CBlackMesaScoreboardDialog::UpdateLayout() 0x41d2f0
+# link 288 CBlackMesaLoadFadePanel
+GetLoadFadeTime() 0x423b50
+_ZN23CBlackMesaLoadFadePanelC1EPN4vgui5PanelEPKcS4_ 0x423ba0
+_ZN23CBlackMesaLoadFadePanelC2EPN4vgui5PanelEPKcS4_ 0x424390
+CBlackMesaLoadFadePanel::GetRandomKeyName(KeyValues*) 0x424b80
+CBlackMesaLoadFadePanel::LoadMapInfo(char const*) 0x424cd0
