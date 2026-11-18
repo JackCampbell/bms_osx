@@ -377,7 +377,8 @@ class Extractor:
 
     def run(self):
         vts = self.vtables_from_symbols() if self.mode == 'symbols' else self.vtables_from_scan()
-        mangled, where = [], []
+        classes_here = {v['name'] for v in self.ti.values()} | set(vts)
+        mangled, where, from_map = [], [], []
         for cls, v in vts.items():
             for ti, t in enumerate(v['tables']):
                 t['slots'] = [None] * len(t['slot_targets'])
@@ -398,8 +399,13 @@ class Extractor:
                     else:
                         mangled.append(n)
                         where.append((t, si))
+                        from_map.append(src in ('map', 'thunk') and tgt)
                 del t['slot_targets']
-        for (t, si), d in zip(where, demangle(mangled)):
+        for (t, si), d, mapped in zip(where, demangle(mangled), from_map):
+            # code-similarity names from a map can belong to a class this module doesn't have
+            if mapped is not False and owner_of(d) not in classes_here:
+                t['slots'][si] = f'sub_{mapped:x}'
+                continue
             t['slots'][si] = d
         classes = {}
         for cls, v in vts.items():
@@ -415,6 +421,29 @@ class Extractor:
         total = sum(len(t['slots']) for c in classes.values() for t in c['tables'])
         return {'module': os.path.basename(self.img.path), 'mode': self.mode, 'classes': classes,
                 'stats': {'vtables': len(vts), 'typeinfo': len(self.ti), 'slots': total, 'named_slots': named}}
+
+
+def owner_of(demangled):
+    """'non-virtual thunk to vgui::Panel::SetSize(int, int)' -> 'vgui::Panel' ('' for free functions)."""
+    s = re.sub(r'^(?:non-virtual|virtual) thunk to ', '', demangled)
+    depth, head = 0, s
+    for i, ch in enumerate(s):
+        if ch == '<':
+            depth += 1
+        elif ch == '>':
+            depth -= 1
+        elif ch == '(' and depth == 0:
+            head = s[:i]
+            break
+    depth, cut = 0, -1
+    for i, ch in enumerate(head):
+        if ch == '<':
+            depth += 1
+        elif ch == '>':
+            depth -= 1
+        elif depth == 0 and head[i:i + 2] == '::':
+            cut = i
+    return head[:cut] if cut >= 0 else ''
 
 
 def read_map(path):
