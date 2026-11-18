@@ -8,7 +8,8 @@ filesystem/filesystem_async.cpp  modified  94  20625  0x57d70-0x5cdea
 filesystem/filesystem_stdio.cpp  leak-unchanged-candidate  61  7101  0x5cdf0-0x5e94d
 filesystem/linux_support.cpp  leak-unchanged  6  2148  0x5e950-0x5f1e5
 filesystem/packfile.cpp  leak-unchanged-candidate  49  14439  0x5f1f0-0x62af9
-filesystem/QueuedLoader.cpp  leak-unchanged-candidate  155  42476  0x62b00-0x6d2ef
+filesystem/QueuedLoader.cpp  leak-unchanged-candidate  119  27298  0x62b00-0x6d2ef
+public/filesystem_init.cpp  leak-unchanged-candidate  37  15237  0x695f0-0x6d229
 public/tier0/memoverride.cpp  leak-unchanged  15  810  0x6d2f0-0x6d657
 public/zip_utils.cpp  leak-unchanged-candidate  84  25374  0x6d660-0x73a9a
 dedicated/console/textconsole.cpp  leak-unchanged  5  113  0x73aa0-0x73b2b
@@ -49,8 +50,8 @@ appframework/posixapp.cpp  leak-unchanged-candidate  15  2399  0xae3b0-0xaecfa
 mathlib/mathlib_base.cpp  modified  207  69201  0xaed00-0xc0066
 mathlib/sse.cpp  leak-unchanged-candidate  9  1276  0xc0070-0xc0556
 mathlib/sseconst.cpp  leak-unchanged-candidate  2  297  0xc0560-0xc064e
-mathlib/vmatrix.cpp  modified  63  23280  0xc0650-0xc6240
-mathlib/color_conversion.cpp  modified  17  3388  0xc6240-0xc6f95
+mathlib/vmatrix.cpp  modified  62  22704  0xc0650-0xc5ff6
+mathlib/color_conversion.cpp  leak-unchanged-candidate  16  3319  0xc6240-0xc6f4d
 
 # lib:tier2
 tier2/tier2.cpp  leak-unchanged-candidate  3  175  0xc6fa0-0xc7015
@@ -59,7 +60,7 @@ tier2/tier2.cpp  leak-unchanged-candidate  3  175  0xc6fa0-0xc7015
 vpklib/packedstore.cpp  leak-unchanged-candidate  77  46103  0xc7020-0xd25ed
 
 # archive:libcryptopp
-<archive:libcryptopp>  third-party  4958  889406  0xd25f0-0x1b6269
+<archive:libcryptopp>  third-party  4639  823694  0xd25f0-0x1a584c
 
 # module
 common/crypto.cpp  leak-unchanged-candidate  61  30332  0xd2700-0xe4299
@@ -67,12 +68,17 @@ common/crypto.cpp  leak-unchanged-candidate  61  30332  0xd2700-0xe4299
 # lib:vpklib
 common/simplebitstring.cpp  leak-unchanged-candidate  7  1279  0xe7860-0xe7d59
 
+# lib:appframework
+public/filesystem_init.cpp  modified  1  1  0x1a584c-0x1a584d
+
+# archive:libedit
+<archive:libedit>  third-party  318  65711  0x1a5850-0x1b6269
+
 # lib:tier1
 tier1/checksum_md5.cpp  leak-unchanged  10  3610  0x1b6270-0x1b70d6
 
 # module
 filesystem/filetracker.cpp  leak-unchanged-candidate  1  123  0x40570-0x405eb
-public/filesystem_init.cpp  modified  1  59  0x408d0-0x4090b
 
 # in the leak VPC list but no retail function (removed, empty, fully inlined, or an archive member the linker did not pull)
 common/SteamAppStartup.cpp  empty  leak_ext_defs=0
@@ -103,7 +109,6 @@ tier1/tokenreader.cpp  not-linked  leak_ext_defs=12
 tier1/uniqueid.cpp  not-linked  leak_ext_defs=9
 tier1/utlbinaryblock.cpp  not-linked  leak_ext_defs=9
 tier1/utlbufferutil.cpp  not-linked  leak_ext_defs=26
-public/filesystem_init.cpp  not-linked  leak_ext_defs=29
 mathlib/3dnow.cpp  not-linked  leak_ext_defs=0
 mathlib/almostequal.cpp  not-linked  leak_ext_defs=1
 mathlib/anorms.cpp  not-linked  leak_ext_defs=0

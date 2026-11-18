@@ -11,8 +11,8 @@
    "classes": {
     "modified": {
      "files": 60,
-     "functions": 3813,
-     "bytes": 1033621
+     "functions": 3803,
+     "bytes": 1030011
     },
     "leak-unchanged-candidate": {
      "files": 83,
@@ -20,9 +20,9 @@
      "bytes": 830523
     },
     "leak-unchanged": {
-     "files": 67,
-     "functions": 1125,
-     "bytes": 315208
+     "files": 68,
+     "functions": 1135,
+     "bytes": 318818
     },
     "crowbar-new": {
      "files": 3,
@@ -40,7 +40,7 @@
      "bytes": 967
     },
     "not-linked": {
-     "files": 73,
+     "files": 72,
      "functions": 0,
      "bytes": 0
     },
@@ -59,7 +59,7 @@
     "symbol": 5464,
     "sinit": 189,
     "none": 71,
-    "gap-prev": 41,
+    "gap-prev": 40,
     "comdat": 678,
     "class": 407,
     "qualname": 403,
@@ -67,7 +67,7 @@
     "template": 24,
     "symbol-multi": 35,
     "class-def": 4,
-    "gap-single": 28,
+    "gap-single": 29,
     "elsewhere": 23,
     "gap-multi": 1,
     "third-party-name": 79
@@ -91,19 +91,19 @@
      "bytes": 81498
     },
     "modified": {
-     "files": 12,
-     "functions": 1138,
-     "bytes": 327934
+     "files": 11,
+     "functions": 1120,
+     "bytes": 323912
     },
     "leak-unchanged-candidate": {
-     "files": 17,
-     "functions": 599,
-     "bytes": 189044
+     "files": 19,
+     "functions": 616,
+     "bytes": 192422
     },
     "third-party": {
-     "files": 2,
-     "functions": 4970,
-     "bytes": 901723
+     "files": 3,
+     "functions": 4969,
+     "bytes": 901722
     },
     "crowbar-new": {
      "files": 1,
@@ -116,7 +116,7 @@
      "bytes": 967
     },
     "not-linked": {
-     "files": 63,
+     "files": 62,
      "functions": 0,
      "bytes": 0
     },
@@ -127,28 +127,30 @@
     },
     "unassigned": {
      "files": 0,
-     "functions": 1,
-     "bytes": 227
+     "functions": 3,
+     "bytes": 872
     }
    },
    "evidence": {
     "symbol": 1497,
-    "third-party-name": 4597,
+    "third-party-name": 4887,
     "sinit": 38,
     "none": 71,
-    "between": 255,
+    "between": 283,
     "qualname": 47,
     "class": 31,
-    "comdat": 170,
-    "gap-prev": 354,
+    "comdat": 166,
+    "symbol-multi": 35,
+    "class-def": 11,
+    "gap-prev": 1,
     "template": 1,
     "elsewhere": 23,
-    "class-def": 10,
-    "gap-multi": 1
+    "gap-multi": 3,
+    "gap-single": 1
    },
    "vpc_order_check": {
-    "objects": 16,
-    "in_vpc_order": 15
+    "objects": 17,
+    "in_vpc_order": 16
    }
   },
   "datacache": {
@@ -488,14 +490,14 @@
    },
    "classes": {
     "leak-unchanged-candidate": {
-     "files": 38,
-     "functions": 1054,
-     "bytes": 193766
+     "files": 39,
+     "functions": 1055,
+     "bytes": 194677
     },
     "modified": {
-     "files": 18,
-     "functions": 1032,
-     "bytes": 252135
+     "files": 17,
+     "functions": 1029,
+     "bytes": 250579
     },
     "crowbar-new": {
      "files": 2,
@@ -524,8 +526,8 @@
     },
     "unassigned": {
      "files": 0,
-     "functions": 5,
-     "bytes": 713
+     "functions": 7,
+     "bytes": 1358
     }
    },
    "evidence": {
@@ -539,8 +541,9 @@
     "gap-single": 53,
     "template": 3,
     "elsewhere": 23,
-    "gap-prev": 6,
-    "third-party-name": 319
+    "gap-multi": 2,
+    "third-party-name": 319,
+    "gap-prev": 4
    },
    "vpc_order_check": {
     "objects": 30,
@@ -723,19 +726,19 @@
  },
  "totals": {
   "leak-unchanged": {
-   "files": 123,
-   "functions": 2607,
-   "bytes": 808274
+   "files": 124,
+   "functions": 2617,
+   "bytes": 811884
   },
   "leak-unchanged-candidate": {
-   "files": 248,
-   "functions": 7271,
-   "bytes": 2367483
+   "files": 251,
+   "functions": 7289,
+   "bytes": 2371772
   },
   "modified": {
-   "files": 137,
-   "functions": 13780,
-   "bytes": 2981783
+   "files": 135,
+   "functions": 13749,
+   "bytes": 2972595
   },
   "crowbar-new": {
    "files": 12,
@@ -748,12 +751,12 @@
    "bytes": 8703
   },
   "third-party": {
-   "files": 13,
-   "functions": 5714,
-   "bytes": 1273858
+   "files": 14,
+   "functions": 5713,
+   "bytes": 1273857
   },
   "not-linked": {
-   "files": 519,
+   "files": 517,
    "functions": 0,
    "bytes": 0
   },
@@ -764,8 +767,8 @@
   },
   "unassigned": {
    "files": 0,
-   "functions": 12,
-   "bytes": 1842
+   "functions": 16,
+   "bytes": 3132
   },
   "removed": {
    "files": 0,
@@ -781,13 +784,13 @@
  "distinct_files": {
   "modified": {
    "files": 103,
-   "functions": 9983,
-   "bytes": 1904254
+   "functions": 9958,
+   "bytes": 1899008
   },
   "leak-unchanged-candidate": {
-   "files": 161,
-   "functions": 5062,
-   "bytes": 1732575
+   "files": 162,
+   "functions": 5042,
+   "bytes": 1720716
   },
   "leak-unchanged": {
    "files": 82,
@@ -816,8 +819,8 @@
    "bytes": 6891711,
    "by_name_source": {
     "unnamed": {
-     "functions": 5442,
-     "bytes": 1161538
+     "functions": 5417,
+     "bytes": 1159976
     },
     "other heuristics": {
      "functions": 900,
@@ -836,43 +839,43 @@
      "bytes": 19006
     },
     "third-party": {
-     "functions": 5424,
-     "bytes": 1703550
+     "functions": 5449,
+     "bytes": 1705112
     }
    }
   },
   "client_only_files": {
    "listed": 100,
    "placed": 95,
-   "functions": 4806,
-   "bytes": 1406928,
+   "functions": 4785,
+   "bytes": 1405299,
    "named": 2497,
    "named_bytes": 986965
   },
   "unnamed_regions": {
-   "count": 1543,
-   "functions": 5442,
-   "bytes": 1161538,
+   "count": 1542,
+   "functions": 5417,
+   "bytes": 1159976,
    "by_category": {
     "unplaced": {
-     "functions": 179,
-     "bytes": 35714
+     "functions": 241,
+     "bytes": 58535
     },
     "shared library": {
-     "functions": 337,
-     "bytes": 98382
+     "functions": 299,
+     "bytes": 78283
     },
     "shared file (client-side code)": {
      "functions": 530,
      "bytes": 150293
     },
     "client-only file": {
-     "functions": 2309,
-     "bytes": 419963
+     "functions": 2288,
+     "bytes": 418334
     },
     "client-only library": {
-     "functions": 2087,
-     "bytes": 457186
+     "functions": 2059,
+     "bytes": 454531
     }
    }
   }

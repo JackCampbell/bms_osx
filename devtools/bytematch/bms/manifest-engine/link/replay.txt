@@ -49,7 +49,7 @@ tier1/utlstring.cpp  leak-unchanged-candidate  53  11432  0x65e30-0x68c09
 tier1/characterset.cpp  leak-unchanged-candidate  1  162  0x68c10-0x68cb2
 tier1/exprevaluator.cpp  crowbar-new  19  8241  0x68cc0-0x6ad38  [static initializer _GLOBAL__sub_I_exprevaluator.cpp between tier1/utlstring.cpp and tier2/tier2.cpp; leak has external/vpc/tier1/exprevaluator.cpp; source: leak external/vpc/tier1/exprevaluator.cpp]
 tier1/generichash.cpp  leak-unchanged-candidate  12  1947  0x6ad40-0x6b527
-tier1/qsort_s.cpp  modified  2  980  0x6b530-0x6bcf5
+tier1/qsort_s.cpp  leak-unchanged-candidate  1  911  0x6b530-0x6b8bf
 
 # added
 external/vpc/interfaces/interfaces.cpp  crowbar-added-file  5  967  0x6b8c0-0x6bca6  [functions defined in leak external/vpc/interfaces/interfaces.cpp, which the leak VPC list lacks]
@@ -61,7 +61,7 @@ tier2/tier2.cpp  leak-unchanged-candidate  3  175  0x6bd00-0x6bd75
 mathlib/mathlib_base.cpp  modified  207  69201  0x6bd80-0x7d0e6
 mathlib/sse.cpp  leak-unchanged-candidate  9  1276  0x7d0f0-0x7d5d6
 mathlib/sseconst.cpp  leak-unchanged-candidate  2  297  0x7d5e0-0x7d6ce
-mathlib/vmatrix.cpp  modified  63  23280  0x7d6d0-0x832c0
+mathlib/vmatrix.cpp  modified  62  22704  0x7d6d0-0x83076
 mathlib/color_conversion.cpp  leak-unchanged-candidate  16  3319  0x832c0-0x83fcd
 
 # lib:replay_common

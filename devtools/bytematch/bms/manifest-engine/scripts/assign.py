@@ -84,7 +84,16 @@ ZLIB = re.compile(
     r'bi_flush|bi_windup|copy_block|tr_static_init)(\.\w+\.\d+)?$')
 
 
-def _thirdparty_name(f):
+# libedit's C API and static helpers (only applied to modules that link libedit)
+LIBEDIT = re.compile(
+    r'^(el_\w+|ch_\w+|c_\w+|cv_\w+|ce_\w+|ed_\w+|em_\w+|vi_\w+|hist_\w+|history\w*|tty_\w+|terminal_\w+|'
+    r'term_\w+|map_\w+|keymacro_\w+|key_\w+|read_\w+|re_\w+|sig_\w+|parse_\w+|prompt_\w+|refresh_\w+|'
+    r'search_\w+|tok_\w+|fn_\w+|rl_\w+|readline\w*|add_history|init_tinfo_functions|_el_\w+|_fn_\w+|'
+    r'ct_\w+|wcsdup|wcstok|fgetln|strlcpy|strlcat|vis\w*|strvis\w*|unvis\w*|strunvis\w*|filename_completion\w*|'
+    r'completion_matches|tilde_expand|username_completion\w*|fn_tilde_expand|setup_tinfo\w*)(\.\w+\.\d+)?$')
+
+
+def _thirdparty_name(f, edit=False):
     """-> archive stem for code from a prebuilt third-party archive, recognised by name."""
     d = f.dem or ''
     if 'CryptoPP::' in d:
@@ -96,6 +105,8 @@ def _thirdparty_name(f):
         return 'libcurl'
     if ZLIB.match(n):
         return 'libz'
+    if edit and LIBEDIT.match(n):
+        return 'libedit'
     return None
 
 
@@ -162,10 +173,11 @@ def assign(funcs, db, refs=None):
             for p in f.files:
                 if p.endswith('.h'):
                     f.hdr = p
+    edit = any(t.origin == 'archive:libedit' for t in tus)
     for f in funcs:
         if f.kind == 'toolchain' or f.cands or not f.name or f.block == 'startup':
             continue
-        stem = _thirdparty_name(f) or ('libcrypto' if f.kind == 'third-party' else None)
+        stem = _thirdparty_name(f, edit) or ('libcrypto' if f.kind == 'third-party' else None)
         if stem and f.base not in db.mg_tu:
             t = _archive_tu(tus, stem)
             f.kind, f.tu, f.ev, f.conf, f.cands = 'third-party', t.idx, 'third-party-name', 0.9, {t.idx}
@@ -394,10 +406,10 @@ def _fill(seq, tus, db, allow_gap=True):
         if i in first:
             continue
         # insert after the anchored object with the largest rank below it
-        pos = 0
-        for k, t in enumerate(order):
-            if tus[t].rank < tus[i].rank:
-                pos = k + 1
+        pred = max((t for t in anchored if tus[t].rank < tus[i].rank), key=lambda t: tus[t].rank, default=None)
+        pos = order.index(pred) + 1 if pred is not None else 0
+        while pos < len(order) and order[pos] not in first and tus[order[pos]].rank < tus[i].rank:
+            pos += 1
         order.insert(pos, i)
     opos = {t: k for k, t in enumerate(order)}
     idx = [k for k, f in enumerate(seq) if _anchor(f)]

@@ -171,7 +171,8 @@ tier1/bitbuf.cpp  leak-unchanged  78  17953  0x1dae00-0x1df600
 tier1/byteswap.cpp  leak-unchanged  3  1562  0x1df600-0x1dfbe3
 tier1/characterset.cpp  leak-unchanged  1  162  0x1dfbf0-0x1dfc92
 tier1/checksum_crc.cpp  leak-unchanged  4  583  0x1dfca0-0x1dfef4
-tier1/checksum_md5.cpp  modified  11  3837  0x1dff00-0x1e0e53
+tier1/checksum_md5.cpp  leak-unchanged  10  3610  0x1dff00-0x1e0d66
+tier1/checksum_sha1.cpp  modified  1  227  0x1e0d70-0x1e0e53
 tier1/commandbuffer.cpp  leak-unchanged  22  5483  0x1e0e60-0x1e2448
 tier1/convar.cpp  modified  105  16291  0x1e2450-0x1e6642
 tier1/datamanager.cpp  leak-unchanged-candidate  43  12925  0x1e6650-0x1e99da
@@ -243,7 +244,6 @@ engine/server_pch.cpp  leak-unchanged  1  123  0x256d0-0x2574b
 public/networkvar.cpp  empty  leak_ext_defs=0
 engine/enginethreads.cpp  empty  leak_ext_defs=0
 engine/servermsghandler.cpp  empty  leak_ext_defs=0
-tier1/checksum_sha1.cpp  not-linked  leak_ext_defs=10
 tier1/diff.cpp  not-linked  leak_ext_defs=5
 tier1/keyvaluesjson.cpp  not-linked  leak_ext_defs=12
 tier1/kvpacker.cpp  not-linked  leak_ext_defs=2

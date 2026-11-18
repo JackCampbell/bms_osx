@@ -8,18 +8,18 @@ Cells are files / functions / KB of `.text`. `not-linked` = static-library membe
 
 | module | fns | KB | leak-unchanged | leak-unchanged-candidate | modified | crowbar-new | crowbar-added-file | third-party | removed | not-linked | empty | toolchain (crt/libgcc) | unassigned |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| engine | 7788 | 2234 | 67 / 1125 / 308 | 83 / 2585 / 811 | 60 / 3813 / 1009 | 3 / 47 / 17 | 1 / 5 / 1 | 4 / 141 / 70 |  | 73 / 0 / 0 |  | 71 fns / 18 | 1 fns / 0 |
-| dedicated | 7095 | 1492 | 16 / 292 / 80 | 17 / 599 / 185 | 12 / 1138 / 320 | 1 / 19 / 8 | 1 / 5 / 1 | 2 / 4970 / 881 |  | 63 / 0 / 0 |  | 71 fns / 18 | 1 fns / 0 |
+| engine | 7788 | 2234 | 68 / 1135 / 311 | 83 / 2585 / 811 | 60 / 3803 / 1006 | 3 / 47 / 17 | 1 / 5 / 1 | 4 / 141 / 70 |  | 72 / 0 / 0 |  | 71 fns / 18 | 1 fns / 0 |
+| dedicated | 7095 | 1492 | 16 / 292 / 80 | 19 / 616 / 188 | 11 / 1120 / 316 | 1 / 19 / 8 | 1 / 5 / 1 | 3 / 4969 / 881 |  | 62 / 0 / 0 |  | 71 fns / 18 | 3 fns / 1 |
 | datacache | 1295 | 366 | 2 / 98 / 26 | 17 / 459 / 139 | 4 / 646 / 177 | 2 / 20 / 5 | 1 / 5 / 1 |  |  | 46 / 0 / 0 |  | 66 fns / 18 | 1 fns / 0 |
 | materialsystem | 5516 | 1038 | 5 / 26 / 3 | 32 / 1001 / 395 | 22 / 4403 / 615 | 1 / 19 / 8 |  |  |  | 63 / 0 / 0 |  | 66 fns / 18 | 1 fns / 0 |
 | studiorender | 1844 | 814 | 3 / 566 / 309 | 21 / 544 / 278 | 6 / 642 / 200 | 1 / 19 / 8 | 1 / 5 / 1 |  |  | 79 / 0 / 0 |  | 66 fns / 18 | 2 fns / 1 |
 | soundemittersystem | 800 | 230 | 2 / 17 / 1 | 11 / 346 / 110 | 3 / 347 / 92 | 1 / 19 / 8 | 1 / 5 / 1 |  |  | 28 / 0 / 0 |  | 66 fns / 18 |  |
 | scenefilecache | 556 | 142 | 1 / 15 / 1 | 8 / 194 / 59 | 3 / 264 / 51 |  | 1 / 5 / 1 | 1 / 12 / 12 |  | 30 / 0 / 0 |  | 66 fns / 18 |  |
-| replay | 2831 | 750 |  | 38 / 1054 / 189 | 18 / 1032 / 246 | 2 / 73 / 13 | 1 / 5 / 1 | 6 / 591 / 282 |  | 77 / 0 / 0 |  | 71 fns / 18 | 5 fns / 1 |
+| replay | 2831 | 750 |  | 39 / 1055 / 190 | 17 / 1029 / 245 | 2 / 73 / 13 | 1 / 5 / 1 | 6 / 591 / 282 |  | 77 / 0 / 0 |  | 71 fns / 18 | 7 fns / 1 |
 | vstdlib | 987 | 257 | 2 / 16 / 1 | 14 / 303 / 87 | 6 / 575 / 142 | 1 / 19 / 8 | 1 / 5 / 1 |  |  | 26 / 0 / 0 |  | 69 fns / 18 |  |
 | tier0 | 577 | 95 | 24 / 437 / 60 | 2 / 11 / 3 | 1 / 58 / 14 |  |  |  |  |  |  | 70 fns / 18 | 1 fns / 0 |
 | shaderapiempty | 1123 | 119 | 1 / 15 / 1 | 5 / 175 / 56 | 2 / 862 / 43 |  | 1 / 5 / 1 |  |  | 34 / 0 / 0 |  | 66 fns / 18 |  |
-| **total** | 30412 | 7538 | 123 / 2607 / 789 | 248 / 7271 / 2312 | 137 / 13780 / 2912 | 12 / 235 / 75 | 9 / 45 / 8 | 13 / 5714 / 1244 |  | 519 / 0 / 0 |  | 748 fns / 196 | 12 fns / 2 |
+| **total** | 30412 | 7538 | 124 / 2617 / 793 | 251 / 7289 / 2316 | 135 / 13749 / 2903 | 12 / 235 / 75 | 9 / 45 / 8 | 14 / 5713 / 1244 |  | 517 / 0 / 0 |  | 748 fns / 196 | 16 fns / 3 |
 
 Distinct files over all modules (a library member linked into several modules counts once, with its least favourable class and its largest copy):
 
@@ -27,8 +27,8 @@ Distinct files over all modules (a library member linked into several modules co
 |---|---|---|---|
 | crowbar-new | 6 | 121 | 26 |
 | crowbar-added-file | 1 | 5 | 1 |
-| modified | 103 | 9983 | 1860 |
-| leak-unchanged-candidate | 161 | 5062 | 1692 |
+| modified | 103 | 9958 | 1854 |
+| leak-unchanged-candidate | 162 | 5042 | 1680 |
 | leak-unchanged | 82 | 1736 | 575 |
 | third-party | 8 | 84 | 79 |
 
@@ -37,13 +37,13 @@ Distinct files over all modules (a library member linked into several modules co
 | module | strong (symbol, template, static init, `__FILE__`) | signature changed | position (between, class, comdat) | gap heuristics | unresolved | third-party by name | no evidence (toolchain) | twin mapped |
 |---|---|---|---|---|---|---|---|---|
 | engine | 72.9% / 83.1% | 5.2% / 1.8% | 19.1% / 11.4% | 0.9% / 1.6% | 0.0% / 0.0% | 1.0% / 1.2% | 0.9% / 0.8% | 87.4% |
-| dedicated | 21.6% / 31.8% | 0.7% / 0.7% | 6.9% / 8.3% | 5.0% / 5.3% | 0.0% / 0.0% | 64.8% / 52.6% | 1.0% / 1.2% | 99.9% |
+| dedicated | 21.6% / 31.8% | 0.7% / 0.7% | 7.7% / 9.6% | 0.0% / 0.0% | 0.0% / 0.1% | 68.9% / 56.6% | 1.0% / 1.2% | 99.9% |
 | datacache | 70.9% / 81.9% | 2.2% / 0.4% | 19.9% / 11.7% | 0.5% / 0.0% | 0.1% / 0.0% | 0.0% / 0.0% | 5.1% / 4.8% | 99.6% |
 | materialsystem | 62.7% / 78.7% | 4.8% / 0.3% | 31.2% / 19.1% | 0.0% / 0.1% | 0.0% / 0.0% | 0.0% / 0.0% | 1.2% / 1.7% | 99.8% |
 | studiorender | 83.6% / 91.9% | 1.0% / 0.1% | 11.8% / 5.7% | 0.0% / 0.0% | 0.1% / 0.1% | 0.0% / 0.0% | 3.6% / 2.2% | 99.7% |
 | soundemittersystem | 76.0% / 79.1% | 2.2% / 0.5% | 13.5% / 12.8% | 0.0% / 0.0% | 0.0% / 0.0% | 0.0% / 0.0% | 8.2% / 7.6% | 99.4% |
 | scenefilecache | 77.7% / 76.7% | 3.8% / 6.3% | 6.1% / 4.5% | 0.5% / 0.0% | 0.0% / 0.0% | 0.0% / 0.0% | 11.9% / 12.4% | 99.1% |
-| replay | 51.2% / 51.2% | 2.3% / 6.7% | 30.4% / 22.3% | 2.1% / 0.7% | 0.0% / 0.0% | 11.3% / 16.4% | 2.7% / 2.5% | 97.4% |
+| replay | 51.2% / 51.2% | 2.3% / 6.7% | 30.4% / 22.3% | 2.0% / 0.7% | 0.1% / 0.1% | 11.3% / 16.4% | 2.7% / 2.5% | 97.4% |
 | vstdlib | 70.9% / 77.9% | 2.3% / 0.6% | 19.6% / 14.5% | 0.2% / 0.0% | 0.0% / 0.0% | 0.0% / 0.0% | 7.0% / 6.9% | 99.5% |
 | tier0 | 82.1% / 74.7% | 0.0% / 0.0% | 5.5% / 6.3% | 0.0% / 0.0% | 0.0% / 0.0% | 0.0% / 0.0% | 12.3% / 19.0% | 99.1% |
 | shaderapiempty | 71.5% / 78.2% | 9.2% / 0.7% | 13.4% / 6.4% | 0.0% / 0.0% | 0.0% / 0.0% | 0.0% / 0.0% | 5.9% / 14.8% | 99.6% |
@@ -81,11 +81,11 @@ Distinct files over all modules (a library member linked into several modules co
 | source | functions | KB |
 |---|---|---|
 | engine_srv/_srv pool | 7016 | 1951 |
-| third-party | 5424 | 1664 |
+| third-party | 5449 | 1665 |
 | HL2 macOS reference | 3679 | 1569 |
-| unnamed | 5442 | 1134 |
+| unnamed | 5417 | 1133 |
 | other heuristics | 900 | 395 |
 | toolchain | 66 | 19 |
 
-Client-only leak files (in the client VPC list, not the `/dedicated` one): 100; 95 placed in engine.so with 4806 functions / 1374 KB, of which 2497 functions / 964 KB are named.
-Unnamed first-party regions: 1543 runs, 5442 functions, 1134 KB (list: `engine.client.json` `regions`).
+Client-only leak files (in the client VPC list, not the `/dedicated` one): 100; 95 placed in engine.so with 4785 functions / 1372 KB, of which 2497 functions / 964 KB are named.
+Unnamed first-party regions: 1542 runs, 5417 functions, 1133 KB (list: `engine.client.json` `regions`).
