@@ -11,6 +11,7 @@
 #include "ai_blended_movement.h"
 #include "ai_baseactor.h"
 #include "ai_behaviortreehost.h"
+#include "bms_basedetenator.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -191,10 +192,10 @@ int CNPC_XenGrunt::MeleeAttack1Conditions( float flDot, float flDist )
 	float flMinDist = sk_xen_grunt_melee1_distance_minimum.GetFloat();
 	float flMaxDist = sk_xen_grunt_melee1_distance_maximum.GetFloat();
 	float flConeAngle = sk_xen_grunt_melee1_cone_angle.GetFloat();
-	if ( flDist >= flMinDist && flDist <= flMaxDist && flDot >= flConeAngle )
-		return COND_CAN_MELEE_ATTACK1;
+	if ( flDist < flMinDist || flDist > flMaxDist || flDot < flConeAngle )
+		return COND_NONE;
 
-	return COND_NONE;
+	return COND_CAN_MELEE_ATTACK1;
 }
 
 //-----------------------------------------------------------------------------
@@ -211,10 +212,10 @@ int CNPC_XenGrunt::MeleeAttack2Conditions( float flDot, float flDist )
 	float flMinDist = sk_xen_grunt_melee2_distance_minimum.GetFloat();
 	float flMaxDist = sk_xen_grunt_melee2_distance_maximum.GetFloat();
 	float flConeAngle = sk_xen_grunt_melee2_cone_angle.GetFloat();
-	if ( flDist >= flMinDist && flDist <= flMaxDist && flDot >= flConeAngle )
-		return COND_CAN_MELEE_ATTACK2;
+	if ( flDist < flMinDist || flDist > flMaxDist || flDot < flConeAngle )
+		return COND_NONE;
 
-	return COND_NONE;
+	return COND_CAN_MELEE_ATTACK2;
 }
 
 //-----------------------------------------------------------------------------
@@ -239,32 +240,40 @@ bool CNPC_XenGrunt::ValidEyeTarget( const Vector &lookTargetPos )
 float CNPC_XenGrunt::MaxYawSpeed()
 {
 	float flScale = m_bIsSwarmingEnabled ? 0.125f : 0.5f;
+	float flYawSpeed;
 
 	switch ( GetActivity() )
 	{
 	case ACT_TURN_LEFT:
 	case ACT_TURN_RIGHT:
-		return flScale * 45.0f;
+		flYawSpeed = 45.0f;
+		break;
 
 	case ACT_RUN:
 	case ACT_RUN_HURT:
 	case ACT_MELEE_ATTACK1:
 	case ACT_MELEE_ATTACK2:
-		return flScale * 15.0f;
+		flYawSpeed = 15.0f;
+		break;
 
 	case ACT_WALK:
 	case ACT_WALK_CROUCH:
-		return flScale * 20.0f;
+		flYawSpeed = 20.0f;
+		break;
 
 	case ACT_WALK_AIM:
 	case ACT_RUN_AIM:
 	case ACT_RANGE_ATTACK1:
 	case ACT_RANGE_ATTACK2:
-		return flScale * 25.0f;
+		flYawSpeed = 25.0f;
+		break;
 
 	default:
-		return flScale * 35.0f;
+		flYawSpeed = 35.0f;
+		break;
 	}
+
+	return flYawSpeed * flScale;
 }
 
 //-----------------------------------------------------------------------------
@@ -439,7 +448,7 @@ bool CNPC_XenGrunt::ValidHeadTarget( const Vector &lookTargetPos )
 {
 	Vector vFacing = HeadDirection3D();
 	Vector vecToTarget = lookTargetPos - EyePosition();
-	VectorNormalize( vecToTarget );
+	vecToTarget.NormalizeInPlace();
 
 	return DotProduct( vFacing, vecToTarget ) > 0.5f;
 }
@@ -453,7 +462,7 @@ void CNPC_XenGrunt::StartTouch( CBaseEntity *pOther )
 		float flSpeed = GetAbsVelocity().Length() + pOther->GetAbsVelocity().Length();
 
 		Vector vecDir = pOther->EyePosition() - EyePosition();
-		VectorNormalize( vecDir );
+		vecDir.NormalizeInPlace();
 
 		Vector vecForce = vecDir * flSpeed;
 		float flDamage = MIN( vecForce.Length() * 0.02f, 50.0f );
@@ -534,6 +543,75 @@ END_DATADESC()
 //-----------------------------------------------------------------------------
 void CNPC_XenGrunt::ShootHornet( bool bSwarm )
 {
+	Vector vecMuzzle;
+	if ( !GetAttachment( "muzzle", vecMuzzle ) )
+		return;
+
+	CBaseEntity *pEnemy = GetEnemy();
+	Vector vecBodyDir = BodyDirection3D();
+	Vector vecHeadDir = HeadDirection3D();
+
+	Vector vecTarget;
+	if ( pEnemy )
+	{
+		Vector vecPredictedPos;
+		UTIL_PredictedPosition( this, 0.625f, &vecPredictedPos );
+
+		Vector vecEnemyPredictedPos;
+		UTIL_PredictedPosition( pEnemy, 0.625f, &vecEnemyPredictedPos );
+
+		Vector vecOffset = vecEnemyPredictedPos - pEnemy->GetAbsOrigin();
+		vecTarget = pEnemy->BodyTarget( vecPredictedPos ) + vecOffset;
+	}
+	else
+	{
+		vecTarget = vecMuzzle + vecBodyDir * 65536.0f;
+	}
+
+	Vector vecToTarget = vecTarget - vecMuzzle;
+	vecToTarget.NormalizeInPlace();
+
+	Vector vecShootDir = ( DotProduct( vecToTarget, vecHeadDir ) > 0.70710677f ) ? vecToTarget : vecBodyDir;
+
+	QAngle angShoot;
+	VectorAngles( vecShootDir, angShoot );
+
+	Vector vecRight, vecUp;
+	AngleVectors( angShoot, NULL, &vecRight, &vecUp );
+
+	Vector vecAngVelocity = RandomVector( -360.0f, 360.0f );
+
+	static ConVarRef sk_detenator_hornet_intial_speed( "sk_detenator_hornet_intial_speed" );
+	Vector vecVelocity = vecShootDir * sk_detenator_hornet_intial_speed.GetFloat();
+
+	float flRadius = bSwarm ? sk_xen_grunt_hornet_swarm_projectiles_offset_radius.GetFloat() : 0.0f;
+	float flStep = bSwarm ? ( 2.0f * M_PI_F ) / sk_xen_grunt_hornet_swarm_projectiles_amount.GetFloat() : 2.0f * M_PI_F;
+	float flRadiusScale = bSwarm ? sk_xen_grunt_hornet_swarm_radius_scale.GetFloat() : 1.0f;
+
+	for ( float flAngle = 0.0f; flAngle < 2.0f * M_PI_F; flAngle += flStep )
+	{
+		float flSin = sinf( flAngle + 1.5f * M_PI_F );
+		float flCos = cosf( flAngle + 1.5f * M_PI_F );
+
+		Vector vecSpawn = vecMuzzle;
+		vecSpawn += ( vecUp * flSin + vecRight * flCos ) * flRadius;
+
+		CBlackMesaBaseDetonator *pHornet = CBlackMesaBaseDetonator::Create( DETENATOR_HORNET, vecSpawn, angShoot, vecVelocity, vecAngVelocity, this );
+		if ( !pHornet )
+			continue;
+
+		float flStartAngle = bSwarm ? flAngle : RandomFloat( -M_PI_F, M_PI_F );
+		float flNoiseFactor = RandomFloat( bSwarm ? 0.125f : 0.0f, bSwarm ? 0.875f : 0.4375f );
+
+		variant_t value;
+		pHornet->AcceptInput( "DisableSeeking", this, this, value, 0 );
+		value.SetFloat( flStartAngle );
+		pHornet->AcceptInput( "SetSwarmingWithStartingAngle", this, this, value, 0 );
+		value.SetFloat( flNoiseFactor );
+		pHornet->AcceptInput( "SetSwarmingWithNoiseFactor", this, this, value, 0 );
+		value.SetFloat( flRadiusScale );
+		pHornet->AcceptInput( "SetSwarmingWithRadiusScale", this, this, value, 0 );
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -553,7 +631,7 @@ bool CNPC_XenGrunt::OverrideMoveFacing( const AILocalMoveGoal_t &move, float flI
 	if ( pEnemy && pEnemy->FVisible( this ) )
 	{
 		Vector vecToEnemy = GetEnemyLKP() - EyePosition();
-		VectorNormalize( vecToEnemy );
+		vecToEnemy.NormalizeInPlace();
 
 		float flDot = DotProduct( move.dir, vecToEnemy );
 		if ( flDot > -0.38268343f )
@@ -590,7 +668,9 @@ void CNPC_XenGrunt::AddJumpCooldown( bool bForce )
 	if ( !bForce && m_flNextJumpAvailableTime >= flCurTime )
 		return;
 
-	m_flNextJumpAvailableTime = flCurTime + RandomFloat( sk_xen_grunt_jump_cooldown_minimum.GetFloat(), sk_xen_grunt_jump_cooldown_maximum.GetFloat() );
+	float flMinCooldown = sk_xen_grunt_jump_cooldown_minimum.GetFloat();
+	float flMaxCooldown = sk_xen_grunt_jump_cooldown_maximum.GetFloat();
+	m_flNextJumpAvailableTime = flCurTime + RandomFloat( flMinCooldown, flMaxCooldown );
 }
 
 //-----------------------------------------------------------------------------
@@ -690,7 +770,7 @@ void CNPC_XenGrunt::Spawn()
 
 	m_iMaxHealth = sk_xen_grunt_health.GetInt();
 	m_iHealth = GetMaxHealth();
-	m_flGroundSpeed = 0;
+	m_flNextAttack = 0;
 	AddSpawnFlags( SF_NPC_LONG_RANGE );
 
 	CapabilitiesClear();
