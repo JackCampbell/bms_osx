@@ -16,10 +16,11 @@
 class CNPC_Tentacle : public CAI_BaseNPC
 {
 	DECLARE_CLASS( CNPC_Tentacle, CAI_BaseNPC );
+
+public:
 	DECLARE_DATADESC();
 	DEFINE_CUSTOM_AI;
 
-public:
 	CNPC_Tentacle() :
 		m_flInitialYaw( 0 ),
 		m_flMaxYaw( 0 ),
