@@ -300,7 +300,7 @@ public:
 
 	const char				*GetTracerType( void );
 	void					MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int iTracerType );
-	void					DoImpactEffect( trace_t &tr, int nDamageType );
+	void					DoImpactEffect( trace_t &tr, float flDamage, int nDamageType );
 
 #if !defined( NO_ENTITY_PREDICTION )
 	void					AddToPlayerSimulationList( CBaseEntity *other );

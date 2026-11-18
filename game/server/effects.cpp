@@ -2211,7 +2211,7 @@ void CEnvGunfire::ShootThink()
 
 		if( tr.fraction != 1.0 )
 		{
-			DoImpactEffect( tr, DMG_BULLET );
+			DoImpactEffect( tr, 0.0f, DMG_BULLET );
 		}
 
 		vecEnd = tr.endpos;

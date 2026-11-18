@@ -1432,7 +1432,7 @@ Vector UTIL_RandomBloodVector( void )
 // Input   :
 // Output  :
 //------------------------------------------------------------------------------
-void UTIL_ImpactTrace( trace_t *pTrace, int iDamageType, const char *pCustomImpactName )
+void UTIL_ImpactTrace( trace_t *pTrace, float flDamage, int iDamageType, const char *pCustomImpactName )
 {
 	CBaseEntity *pEntity = pTrace->m_pEnt;
 
@@ -1443,7 +1443,7 @@ void UTIL_ImpactTrace( trace_t *pTrace, int iDamageType, const char *pCustomImpa
 	if ( pTrace->fraction == 1.0 )
 		return;
 
-	pEntity->ImpactTrace( pTrace, iDamageType, pCustomImpactName );
+	pEntity->ImpactTrace( pTrace, flDamage, iDamageType, pCustomImpactName );
 }
 
 /*

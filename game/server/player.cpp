@@ -8639,15 +8639,15 @@ void CBasePlayer::RemoveSuit( void )
 // Input  : &tr - 
 //			nDamageType - 
 //-----------------------------------------------------------------------------
-void CBasePlayer::DoImpactEffect( trace_t &tr, int nDamageType )
+void CBasePlayer::DoImpactEffect( trace_t &tr, float flDamage, int nDamageType )
 {
 	if ( GetActiveWeapon() )
 	{
-		GetActiveWeapon()->DoImpactEffect( tr, nDamageType );
+		GetActiveWeapon()->DoImpactEffect( tr, flDamage, nDamageType );
 		return;
 	}
 
-	BaseClass::DoImpactEffect( tr, nDamageType );
+	BaseClass::DoImpactEffect( tr, flDamage, nDamageType );
 }
 
 //-----------------------------------------------------------------------------

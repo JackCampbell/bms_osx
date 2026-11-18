@@ -1073,7 +1073,7 @@ void CAI_BaseNPC::DecalTrace( trace_t *pTrace, char const *decalName )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-void CAI_BaseNPC::ImpactTrace( trace_t *pTrace, int iDamageType, const char *pCustomImpactName )
+void CAI_BaseNPC::ImpactTrace( trace_t *pTrace, float flDamage, int iDamageType, const char *pCustomImpactName )
 {
 	if ( m_fNoDamageDecal )
 	{
@@ -1081,7 +1081,7 @@ void CAI_BaseNPC::ImpactTrace( trace_t *pTrace, int iDamageType, const char *pCu
 		// @Note (toml 04-23-03): e3, don't decal face on damage if still alive
 		return;
 	}
-	BaseClass::ImpactTrace( pTrace, iDamageType, pCustomImpactName );
+	BaseClass::ImpactTrace( pTrace, flDamage, iDamageType, pCustomImpactName );
 }
 
 //---------------------------------------------------------
@@ -1506,7 +1506,7 @@ void CBaseEntity::HandleShotImpactingGlass( const FireBulletsInfo_t &info,
 	//		 would do exactly the same anyway...
 
 	// Impact the other side (will look like an exit effect)
-	DoImpactEffect( penetrationTrace, GetAmmoDef()->DamageType(info.m_iAmmoType) );
+	DoImpactEffect( penetrationTrace, info.m_flDamage, GetAmmoDef()->DamageType(info.m_iAmmoType) );
 
 	data.m_vNormal = penetrationTrace.plane.normal;
 	data.m_vOrigin = penetrationTrace.endpos;
@@ -1604,15 +1604,15 @@ void CAI_BaseNPC::MakeDamageBloodDecal ( int cCount, float flNoise, trace_t *ptr
 // Input  : &tr - 
 //			nDamageType - 
 //-----------------------------------------------------------------------------
-void CAI_BaseNPC::DoImpactEffect( trace_t &tr, int nDamageType )
+void CAI_BaseNPC::DoImpactEffect( trace_t &tr, float flDamage, int nDamageType )
 {
 	if ( GetActiveWeapon() != NULL )
 	{
-		GetActiveWeapon()->DoImpactEffect( tr, nDamageType );
+		GetActiveWeapon()->DoImpactEffect( tr, flDamage, nDamageType );
 		return;
 	}
 
-	BaseClass::DoImpactEffect( tr, nDamageType );
+	BaseClass::DoImpactEffect( tr, flDamage, nDamageType );
 }
 
 //---------------------------------------------------------
