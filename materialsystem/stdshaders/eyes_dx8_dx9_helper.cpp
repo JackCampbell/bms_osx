@@ -107,9 +107,10 @@ static void SetDepthFlashlightParams( CBaseVSShader *pShader, IShaderDynamicAPI 
 }
 
 
-static void DrawFlashlight( bool bDX9, CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAPI *pShaderAPI, 
+static void DrawFlashlight( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAPI *pShaderAPI, 
 						   IShaderShadow* pShaderShadow, Eyes_DX8_DX9_Vars_t &info, VertexCompressionType_t vertexCompression )
 {
+	const bool bDX9 = true;
 	if( pShaderShadow )
 	{
 		pShaderShadow->EnableDepthWrites( false );
@@ -177,7 +178,7 @@ static void DrawFlashlight( bool bDX9, CBaseVSShader *pShader, IMaterialVar** pa
 			if ( g_pHardwareConfig->SupportsPixelShaders_2_b() )
 			{
 				pShaderShadow->EnableTexture( SHADER_SAMPLER4, true );			// Shadow depth map
-				pShaderShadow->SetShadowDepthFiltering( SHADER_SAMPLER4 );
+				// pShaderShadow->SetShadowDepthFiltering( SHADER_SAMPLER4 );
 				pShaderShadow->EnableTexture( SHADER_SAMPLER5, true );			// Shadow noise rotation map
 			}
 		}
@@ -313,10 +314,11 @@ static void DrawFlashlight( bool bDX9, CBaseVSShader *pShader, IMaterialVar** pa
 	pShader->Draw();
 }
 
-static void DrawUsingVertexShader( bool bDX9, CBaseVSShader *pShader, IMaterialVar** params, 
+static void DrawUsingVertexShader( CBaseVSShader *pShader, IMaterialVar** params, 
 								  IShaderDynamicAPI *pShaderAPI, IShaderShadow* pShaderShadow,
 								  Eyes_DX8_DX9_Vars_t &info, VertexCompressionType_t vertexCompression )
 {
+	const bool bDX9 = true;
 	SHADOW_STATE
 	{
 		pShaderShadow->EnableTexture( SHADER_SAMPLER0, true );	// Base
@@ -511,21 +513,20 @@ static void DrawUsingVertexShader( bool bDX9, CBaseVSShader *pShader, IMaterialV
 	pShader->Draw();
 }
 
-static void DrawEyes_DX8_DX9_Internal( bool bDX9, CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAPI *pShaderAPI,
+static void DrawEyes_DX8_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAPI *pShaderAPI,
 	IShaderShadow* pShaderShadow, bool bHasFlashlight, Eyes_DX8_DX9_Vars_t &info, VertexCompressionType_t vertexCompression )
 {
 	if( !bHasFlashlight )
 	{
-		DrawUsingVertexShader( bDX9, pShader, params, pShaderAPI, pShaderShadow, info, vertexCompression );
+		DrawUsingVertexShader( pShader, params, pShaderAPI, pShaderShadow, info, vertexCompression );
 	}
 	else
 	{
-		DrawFlashlight( bDX9, pShader, params, pShaderAPI, pShaderShadow, info, vertexCompression );
+		DrawFlashlight( pShader, params, pShaderAPI, pShaderShadow, info, vertexCompression );
 	}
 }
 
-extern ConVar r_flashlight_version2;
-void DrawEyes_DX8_DX9( bool bDX9, CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAPI *pShaderAPI,
+void DrawEyes_DX8_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAPI *pShaderAPI,
 					  IShaderShadow* pShaderShadow, Eyes_DX8_DX9_Vars_t &info, VertexCompressionType_t vertexCompression )
 {
 	SHADOW_STATE
@@ -533,15 +534,32 @@ void DrawEyes_DX8_DX9( bool bDX9, CBaseVSShader *pShader, IMaterialVar** params,
 		SET_FLAGS2( MATERIAL_VAR2_LIGHTING_VERTEX_LIT );
 	}
 	bool bHasFlashlight = pShader->UsingFlashlight( params );
-	if( bHasFlashlight && ( IsX360() || r_flashlight_version2.GetInt() ) )
+	bool bUsingGBuffer = pShader->UsingGBuffer( params );
+	bool bForward = g_pConfig->bEditMode || pShader->CanUseEditorMaterials() || bHasFlashlight ||
+		g_pHardwareConfig->GetDXSupportLevel() < 95;
+
+	int nGBufferMode = 2;
+	if ( !pShader->IsSnapshotting() )
 	{
-		DrawEyes_DX8_DX9_Internal( bDX9, pShader, params, pShaderAPI, pShaderShadow, false, info, vertexCompression );
-		if ( pShaderShadow )
+		int nFixedLighting = pShaderAPI->GetIntRenderingParameter( INT_RENDERPARM_ENABLE_FIXED_LIGHTING );
+		ClampFixedLightingAndWarn( nFixedLighting, 0, 1 );
+		bForward = bForward || nFixedLighting;
+		nGBufferMode = pShaderAPI->GetGBufferMode();
+	}
+
+	if ( !bForward )
+	{
+		if ( bUsingGBuffer )
 		{
-			pShader->SetInitialShadowState( );
+			DrawGBEyes_GBuffer( pShader, params, pShaderAPI, pShaderShadow, info, vertexCompression, nGBufferMode );
+		}
+		else
+		{
+			DrawGBEyes( pShader, params, pShaderAPI, pShaderShadow, info, vertexCompression, nGBufferMode );
 		}
 	}
-	DrawEyes_DX8_DX9_Internal( bDX9, pShader, params, pShaderAPI, pShaderShadow, bHasFlashlight, info, vertexCompression );
+	else
+	{
+		DrawEyes_DX8_DX9_Internal( pShader, params, pShaderAPI, pShaderShadow, bHasFlashlight, info, vertexCompression );
+	}
 }
-
-

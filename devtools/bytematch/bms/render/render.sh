@@ -38,7 +38,7 @@ for m in $MODS; do
   esac
   mkdir -p obj_logs/res/$TAG
   echo "== $lib"
-  $PY "$RB/fnmatch_named.py" --quiet --no-search --retail-map $S/$lib.lnx.map \
+  $PY "$RB/fnmatch_named.py" --quiet --no-search --retail-map "$("$HERE/maps/merged.sh" $lib)" \
     --json obj_logs/res/$TAG/$m.json $R/$lib.so $objs | sed -n '1p;3p'
   $PY "$SRC/devtools/bytematch/bms/matsys/tu_summary.py" obj_logs/res/$TAG/$m.json \
     ${BASE:+$BASE/$m.json} | grep -v "100.0   100.0"
