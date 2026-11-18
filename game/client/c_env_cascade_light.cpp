@@ -1590,6 +1590,306 @@ void CC_CSM_Status( const CCommand& args )
 	g_CascadeLightManager.DumpStatus();
 }
 
+static inline void SetCascadeRenderFlags( SunLightState_t &lightState, int nCascade, bool bWorld, bool bStaticProps, bool bEntities, bool bViewModels, bool bTranslucent )
+{
+	bool *pFlags = lightState.m_CascadeRenderFlags[nCascade];
+	pFlags[0] = bWorld;
+	pFlags[1] = bStaticProps;
+	pFlags[2] = bEntities;
+	pFlags[3] = bViewModels;
+	pFlags[4] = bTranslucent;
+}
+
+bool CCascadeLightManager::InitRenderTargets()
+{
+	VPROF_BUDGET( "CCascadeLightManager::InitRenderTargets", VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING );
+	
+	CsmDbgMsg( "C_CascadeLight::InitRenderTargets\n" );
+
+	ImageFormat dstFormat = g_pMaterialSystemHardwareConfig->GetCSMDepthTextureFormat_Low();	// Vendor-dependent depth texture format
+	ImageFormat dstFormatStatic = g_pMaterialSystemHardwareConfig->GetCSMDepthTextureFormat_Low();
+	if ( dstFormat == IMAGE_FORMAT_UNKNOWN || dstFormatStatic == IMAGE_FORMAT_UNKNOWN )
+	{
+		Msg( ">>>>>>>>>>>>>>>>>>>>>>>>> CSM Texture Formats Unkown <<<<<<<<<<<<<<<<<<<<<<< \n" );
+	}
+
+	if (
+		!cl_csm_enabled.GetBool() ||
+		!g_pMaterialSystemHardwareConfig->SupportsCascadedShadowMapping() ||
+		!g_pMaterialSystemHardwareConfig->SupportsShadowDepthTextures() ||
+		dstFormat == IMAGE_FORMAT_UNKNOWN || dstFormatStatic == IMAGE_FORMAT_UNKNOWN
+		)
+	{
+		DeinitRenderTargets();
+
+		cl_csm_enabled.SetValue( 0 );
+		return false;
+	}
+
+	if ( m_bRenderTargetsAllocated )
+		return true;
+	
+	m_bRenderTargetsAllocated = true;
+			
+	ImageFormat nullFormat = g_pMaterialSystemHardwareConfig->GetNullTextureFormat();			// Vendor-dependent null texture format (takes as little memory as possible)
+
+	// Don't allow the shadow buffer render target's to get resized to always be <= the size of the backbuffer on the PC.
+	// This allows us to use 1024x1024 or larger shadow depth buffers when 1024x768 backbuffers, for example.
+	RenderTargetSizeMode_t sizeMode = RT_SIZE_NO_CHANGE;
+
+	m_nCurRenderTargetQualityMode = GetCSMQualityMode();
+	m_bUnknown993c = false;
+	m_bUnknown993d = false;
+
+	int nMemoryUsage = cl_csm_memoryusage.GetInt();
+	int nCSMMode = 0;
+
+	SunLightState_t &curLightState = m_curState.m_CSMParallelSplit.GetLightState();
+	SunLightState_t &viewModelLightState = m_curViewModelState.m_CSMParallelSplit.GetLightState();
+	SunLightState_t &staticLightState = m_staticState.m_CSMParallelSplit.GetLightState();
+
+	switch ( (int)m_nCurRenderTargetQualityMode )
+	{
+	case CSMQUALITY_VERY_LOW:
+		m_nDepthTextureResolution = 4;
+		m_nUnknown10 = 4096;
+		m_nUnknown9938 = 0;
+		m_bUnknown993c = true;
+		m_bUnknown993d = false;
+		m_staticState.m_CSMParallelSplit.Init( 4096, 1, true );
+		SetCascadeRenderFlags( staticLightState, 0, true, true, false, false, cl_csm_translucent_shadows.GetBool() );
+		SetCascadeRenderFlags( staticLightState, 1, false, false, false, false, false );
+		SetCascadeRenderFlags( staticLightState, 2, false, false, false, false, false );
+		SetCascadeRenderFlags( staticLightState, 3, false, false, false, false, false );
+		m_curState.m_CSMParallelSplit.Clear();
+		m_curViewModelState.m_CSMParallelSplit.Clear();
+		break;
+
+	case CSMQUALITY_LOW:
+		if ( nMemoryUsage == 1 )
+		{
+			m_nDepthTextureResolution = 1536;
+			m_nUnknown10 = 2048;
+		}
+		else if ( nMemoryUsage == 2 )
+		{
+			m_nDepthTextureResolution = 2048;
+			m_nUnknown10 = 4096;
+		}
+		else
+		{
+			m_nDepthTextureResolution = 1024;
+			m_nUnknown10 = 2048;
+		}
+		m_nUnknown9938 = 1;
+		m_bUnknown993c = true;
+		m_bUnknown993d = false;
+		m_staticState.m_CSMParallelSplit.Init( m_nUnknown10, 1, true );
+		SetCascadeRenderFlags( staticLightState, 0, true, true, false, false, cl_csm_translucent_shadows.GetBool() );
+		SetCascadeRenderFlags( staticLightState, 1, false, false, false, false, false );
+		SetCascadeRenderFlags( staticLightState, 2, false, false, false, false, false );
+		SetCascadeRenderFlags( staticLightState, 3, false, false, false, false, false );
+		m_curState.m_CSMParallelSplit.Init( m_nDepthTextureResolution, 1, false );
+		SetCascadeRenderFlags( curLightState, 0, false, false, true, false, false );
+		SetCascadeRenderFlags( curLightState, 1, false, false, false, false, false );
+		SetCascadeRenderFlags( curLightState, 2, false, false, false, false, false );
+		SetCascadeRenderFlags( curLightState, 3, false, false, false, false, false );
+		m_curViewModelState.m_CSMParallelSplit.Clear();
+		break;
+
+	case CSMQUALITY_MEDIUM:
+		if ( nMemoryUsage == 1 )
+		{
+			m_nDepthTextureResolution = 1536;
+			m_nUnknown10 = 2048;
+		}
+		else if ( nMemoryUsage == 2 )
+		{
+			m_nDepthTextureResolution = 2048;
+			m_nUnknown10 = 4096;
+		}
+		else
+		{
+			m_nDepthTextureResolution = 1024;
+			m_nUnknown10 = 2048;
+		}
+		m_nUnknown9938 = 1;
+		m_bUnknown993c = true;
+		m_bUnknown993d = false;
+		m_staticState.m_CSMParallelSplit.Init( m_nUnknown10, 1, true );
+		SetCascadeRenderFlags( staticLightState, 0, true, true, false, false, cl_csm_translucent_shadows.GetBool() );
+		SetCascadeRenderFlags( staticLightState, 1, false, false, false, false, false );
+		SetCascadeRenderFlags( staticLightState, 2, false, false, false, false, false );
+		SetCascadeRenderFlags( staticLightState, 3, false, false, false, false, false );
+		m_curState.m_CSMParallelSplit.Init( m_nDepthTextureResolution, 1, false );
+		SetCascadeRenderFlags( curLightState, 0, false, false, true, false, false );
+		SetCascadeRenderFlags( curLightState, 1, false, false, false, false, false );
+		SetCascadeRenderFlags( curLightState, 2, false, false, false, false, false );
+		SetCascadeRenderFlags( curLightState, 3, false, false, false, false, false );
+		m_curViewModelState.m_CSMParallelSplit.Clear();
+		nCSMMode = 2;
+		break;
+
+	case CSMQUALITY_HIGH:
+		if ( nMemoryUsage == 1 )
+		{
+			m_nDepthTextureResolution = 2048;
+			m_nUnknown10 = 4096;
+		}
+		else if ( nMemoryUsage == 2 )
+		{
+			m_nDepthTextureResolution = 4096;
+			m_nUnknown10 = 4096;
+		}
+		else if ( nMemoryUsage == 0 )
+		{
+			m_nDepthTextureResolution = 1536;
+			m_nUnknown10 = 2048;
+		}
+		else
+		{
+			m_nDepthTextureResolution = 1024;
+			m_nUnknown10 = 2048;
+		}
+		m_nUnknown9938 = 4;
+		m_bUnknown993c = true;
+		m_bUnknown993d = true;
+		m_staticState.m_CSMParallelSplit.Init( m_nUnknown10, 1, true );
+		SetCascadeRenderFlags( staticLightState, 0, true, true, false, false, cl_csm_translucent_shadows.GetBool() );
+		SetCascadeRenderFlags( staticLightState, 1, false, false, false, false, false );
+		SetCascadeRenderFlags( staticLightState, 2, false, false, false, false, false );
+		SetCascadeRenderFlags( staticLightState, 3, false, false, false, false, false );
+		m_curState.m_CSMParallelSplit.Init( m_nDepthTextureResolution / 2, MAX_SUN_LIGHT_SHADOW_CASCADE_SIZE, false );
+		SetCascadeRenderFlags( curLightState, 0, false, true, true, false, cl_csm_translucent_shadows.GetBool() );
+		SetCascadeRenderFlags( curLightState, 1, false, true, true, false, cl_csm_translucent_shadows.GetBool() );
+		SetCascadeRenderFlags( curLightState, 2, false, false, true, false, false );
+		SetCascadeRenderFlags( curLightState, 3, false, false, false, false, false );
+		m_curViewModelState.m_CSMParallelSplit.Init( m_nDepthTextureResolution / 2, MAX_SUN_LIGHT_SHADOW_CASCADE_SIZE, false );
+		SetCascadeRenderFlags( viewModelLightState, 0, true, false, false, true, cl_csm_translucent_shadows.GetBool() );
+		SetCascadeRenderFlags( viewModelLightState, 1, false, false, false, false, false );
+		SetCascadeRenderFlags( viewModelLightState, 2, false, false, false, false, false );
+		SetCascadeRenderFlags( viewModelLightState, 3, false, false, false, false, false );
+		nCSMMode = 2;
+		break;
+
+	case 4:
+		if ( nMemoryUsage == 1 )
+		{
+			m_nDepthTextureResolution = 2048;
+			m_nUnknown10 = 0;
+		}
+		else if ( nMemoryUsage == 2 )
+		{
+			m_nDepthTextureResolution = 4096;
+			m_nUnknown10 = 0;
+		}
+		else if ( nMemoryUsage == 0 )
+		{
+			m_nDepthTextureResolution = 1536;
+			m_nUnknown10 = 0;
+		}
+		else
+		{
+			m_nDepthTextureResolution = 1024;
+			m_nUnknown10 = 2048;
+		}
+		m_nUnknown9938 = 4;
+		m_bUnknown993c = false;
+		m_bUnknown993d = true;
+		m_staticState.m_CSMParallelSplit.Clear();
+		m_curState.m_CSMParallelSplit.Init( m_nDepthTextureResolution / 2, MAX_SUN_LIGHT_SHADOW_CASCADE_SIZE, false );
+		SetCascadeRenderFlags( curLightState, 0, true, true, true, false, cl_csm_translucent_shadows.GetBool() );
+		SetCascadeRenderFlags( curLightState, 1, true, true, true, false, cl_csm_translucent_shadows.GetBool() );
+		SetCascadeRenderFlags( curLightState, 2, true, true, true, false, cl_csm_translucent_shadows.GetBool() );
+		SetCascadeRenderFlags( curLightState, 3, false, false, false, false, false );
+		m_curViewModelState.m_CSMParallelSplit.Init( m_nDepthTextureResolution / 2, MAX_SUN_LIGHT_SHADOW_CASCADE_SIZE, false );
+		SetCascadeRenderFlags( viewModelLightState, 0, true, true, true, true, cl_csm_translucent_shadows.GetBool() );
+		SetCascadeRenderFlags( viewModelLightState, 1, false, false, false, false, false );
+		SetCascadeRenderFlags( viewModelLightState, 2, false, false, false, false, false );
+		SetCascadeRenderFlags( viewModelLightState, 3, false, false, false, false, false );
+		nCSMMode = 2;
+		break;
+
+	default:
+		break;
+	}
+
+	materials->BeginRenderTargetAllocation();
+
+	m_DummyColorTexture.InitRenderTarget( m_nDepthTextureResolution, m_nDepthTextureResolution, sizeMode, nullFormat, 
+		MATERIAL_RT_DEPTH_NONE, false, "_rt_CSMShadowDummy" );
+	if ( m_nUnknown9938 > 0 )
+	{
+		m_ShadowDepthTexture.InitRenderTarget( m_nDepthTextureResolution, m_nDepthTextureResolution, sizeMode, dstFormat, 
+			MATERIAL_RT_DEPTH_NONE, false, "_rt_CSMShadowDepth" );
+	}
+	if ( m_bUnknown993c || cl_csm_cascade_static_force_on.GetBool() )
+	{
+		m_ShadowDepthTextureStatic.InitRenderTarget( m_nUnknown10, m_nUnknown10, sizeMode, dstFormatStatic, 
+			MATERIAL_RT_DEPTH_NONE, false, "_rt_CSMShadowDepthStatic" );
+	}
+
+	KeyValues *pVMTKeyValues = new KeyValues( "csmshadowbuffer" );
+	pVMTKeyValues->SetInt( "$STATIC", 0 );
+	pVMTKeyValues->SetInt( "$VIEWMODEL", 0 );
+	pVMTKeyValues->SetInt( "$ENABLE_BLEND", 1 );
+	pVMTKeyValues->SetInt( "$CSM_MODE", nCSMMode );
+	m_pMaterials[0] = g_pMaterialSystem->FindProceduralMaterial( "__csmshadowbuffer001", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pMaterials[0]->IncrementReferenceCount();
+
+	pVMTKeyValues = new KeyValues( "csmshadowbuffer" );
+	pVMTKeyValues->SetInt( "$STATIC", 1 );
+	pVMTKeyValues->SetInt( "$VIEWMODEL", 0 );
+	pVMTKeyValues->SetInt( "$ENABLE_BLEND", 0 );
+	pVMTKeyValues->SetInt( "$CSM_MODE", nCSMMode );
+	m_pMaterials[3] = g_pMaterialSystem->FindProceduralMaterial( "__csmshadowbuffer100", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pMaterials[3]->IncrementReferenceCount();
+
+	pVMTKeyValues = new KeyValues( "csmshadowbuffer" );
+	pVMTKeyValues->SetInt( "$STATIC", 0 );
+	pVMTKeyValues->SetInt( "$VIEWMODEL", 1 );
+	pVMTKeyValues->SetInt( "$ENABLE_BLEND", 0 );
+	pVMTKeyValues->SetInt( "$CSM_MODE", nCSMMode );
+	m_pMaterials[1] = g_pMaterialSystem->FindProceduralMaterial( "__csmshadowbuffer010", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pMaterials[1]->IncrementReferenceCount();
+
+	pVMTKeyValues = new KeyValues( "csmshadowbuffer" );
+	pVMTKeyValues->SetInt( "$STATIC", 0 );
+	pVMTKeyValues->SetInt( "$VIEWMODEL", 1 );
+	pVMTKeyValues->SetInt( "$ENABLE_BLEND", 1 );
+	pVMTKeyValues->SetInt( "$CSM_MODE", nCSMMode );
+	m_pMaterials[2] = g_pMaterialSystem->FindProceduralMaterial( "__csmshadowbuffer011", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pMaterials[2]->IncrementReferenceCount();
+
+	pVMTKeyValues = new KeyValues( "depthCopy" );
+	pVMTKeyValues->SetInt( "$WRITE_COLOR_MODE", 1 );
+	m_pMaterials[4] = g_pMaterialSystem->FindProceduralMaterial( "__depthCopy1", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pMaterials[4]->IncrementReferenceCount();
+
+	int nBackBufferWidth, nBackBufferHeight;
+	materials->GetBackBufferDimensions( nBackBufferWidth, nBackBufferHeight );
+	m_ShadowBufferTexture.Init( materials->CreateNamedRenderTargetTextureEx( "_rt_CSMShadowBuffer", nBackBufferWidth, nBackBufferHeight, RT_SIZE_FULL_FRAME_BUFFER,
+		materials->GetBackBufferFormat(), MATERIAL_RT_DEPTH_SHARED, TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT, CREATERENDERTARGETFLAGS_NOEDRAM ) );
+
+	materials->EndRenderTargetAllocation();
+
+	if ( !m_DummyColorTexture.IsValid() )
+	{
+		DeinitRenderTargets();
+
+		cl_csm_enabled.SetValue(0);
+		
+		return false;
+	}
+
+	V_memset( &m_flRotX, 0, sizeof( m_flRotX ) );
+	V_memset( &m_flRotY, 0, sizeof( m_flRotY ) );
+
+	m_bStaticCacheDirty = true;
+
+	return true;
+}
+
 CSMQualityMode_t CCascadeLightManager::GetCSMQualityMode()
 {
 	ConVarRef mat_unlock_gfx_highend_unsupported( "mat_unlock_gfx_highend_unsupported" );
