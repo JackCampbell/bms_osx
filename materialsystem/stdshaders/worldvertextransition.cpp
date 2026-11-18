@@ -128,27 +128,15 @@ BEGIN_VS_SHADER( WorldVertexTransition_DX9, "Help for WorldVertexTransition" )
 
 	SHADER_INIT_PARAMS()
 	{
-		SetupVars( s_info );
-		InitParamsLightmappedGeneric_DX9( this, params, pMaterialName, s_info );
 	}
 
 	SHADER_INIT
 	{
-		SetupVars( s_info );
-		InitLightmappedGeneric_DX9( this, params, s_info );
 	}
 
 	SHADER_DRAW
 	{
-		if ( UsingEditor( params ) )
-		{
-			WorldVertexTransitionEditor_DX8_Vars_t info;
-			SetupVars( info );
-			DrawWorldVertexTransitionEditor_DX8( this, params, pShaderAPI, pShaderShadow, info );
-			return;
-		}
-
-		DrawLightmappedGeneric_DX9( this, params, pShaderAPI, pShaderShadow, s_info, pContextDataPtr );
+		Msg( "WorldVertexTransition is not supported anymore. Use Lightmapgeneric instead." );
 	}
 END_SHADER
 

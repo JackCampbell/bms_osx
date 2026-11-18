@@ -21,7 +21,8 @@ def init_functions(M):
     ia = M.elf.get_section_by_name('.init_array')
     ptrs = [struct.unpack('<I', ia.data()[o:o + 4])[0] for o in range(0, ia['sh_size'], 4)]
     starts = sorted(set(M.names) | set(ptrs))
-    ptrs += [a for a, n in sorted(M.names.items()) if 'static_initialization' in n and a not in ptrs]
+    ptrs += [a for a, n in sorted(M.names.items())
+             if ('static_initialization' in n or n.startswith('_GLOBAL__sub_I_')) and a not in ptrs]
     for p in ptrs:
         nxt = next((s for s in starts if s > p), p + 4096)
         yield p, M.names.get(p), M.sizes.get(p) or (nxt - p)

@@ -63,8 +63,8 @@ BEGIN_VS_SHADER( LightmappedGeneric,
 		SHADER_PARAM( ALPHATESTREFERENCE, SHADER_PARAM_TYPE_FLOAT, "0.0", "" )	
 
 		SHADER_PARAM( SOFTEDGES, SHADER_PARAM_TYPE_BOOL, "0", "Enable soft edges to distance coded textures.")
-	    SHADER_PARAM( EDGESOFTNESSSTART, SHADER_PARAM_TYPE_FLOAT, "0.6", "Start value for soft edges for distancealpha.");
-		SHADER_PARAM( EDGESOFTNESSEND, SHADER_PARAM_TYPE_FLOAT, "0.5", "End value for soft edges for distancealpha.");
+		SHADER_PARAM( EDGESOFTNESSSTART, SHADER_PARAM_TYPE_FLOAT, "0.6", "Start value for soft edges for distancealpha." )
+		SHADER_PARAM( EDGESOFTNESSEND, SHADER_PARAM_TYPE_FLOAT, "0.5", "End value for soft edges for distancealpha." )
 
 		SHADER_PARAM( OUTLINE, SHADER_PARAM_TYPE_BOOL, "0", "Enable outline for distance coded textures.")
 		SHADER_PARAM( OUTLINECOLOR, SHADER_PARAM_TYPE_COLOR, "[1 1 1]", "color of outline for distance coded images." )
@@ -73,6 +73,29 @@ BEGIN_VS_SHADER( LightmappedGeneric,
 		SHADER_PARAM( OUTLINESTART1, SHADER_PARAM_TYPE_FLOAT, "0.0", "inner start value for outline")
 		SHADER_PARAM( OUTLINEEND0, SHADER_PARAM_TYPE_FLOAT, "0.0", "inner end value for outline")
 		SHADER_PARAM( OUTLINEEND1, SHADER_PARAM_TYPE_FLOAT, "0.0", "outer end value for outline")
+		SHADER_PARAM( HEIGHTMAP, SHADER_PARAM_TYPE_TEXTURE, "models/shadertest/shader1_normal", "height map" )
+		SHADER_PARAM( POMSCALE, SHADER_PARAM_TYPE_FLOAT, "0.1", "height scale of the pom Default 10" )
+		SHADER_PARAM( POMMINSAMPLES, SHADER_PARAM_TYPE_FLOAT, "10", "min samples for pom Default 10" )
+		SHADER_PARAM( POMMAXSAMPLES, SHADER_PARAM_TYPE_FLOAT, "100", "max samples for pom Default 100" )
+		SHADER_PARAM( POMSCALEY, SHADER_PARAM_TYPE_FLOAT, "0", "height scale of the pom Default 10" )
+		SHADER_PARAM( SPECULARCOLOR, SHADER_PARAM_TYPE_COLOR, "[ 0 0 0 ]", "specular color" )
+		SHADER_PARAM( SPECULARGLOSS, SHADER_PARAM_TYPE_FLOAT, "0", "gloss" )
+		SHADER_PARAM( SPECMAP_MODE, SHADER_PARAM_TYPE_INTEGER, "0", "specmap mode" )
+		SHADER_PARAM( SPECMAP_TEXTURE, SHADER_PARAM_TYPE_TEXTURE, "0", "specmap texture" )
+		SHADER_PARAM( MOSS_ENABLE, SHADER_PARAM_TYPE_INTEGER, "0", "MOSS_ENABLE" )
+		SHADER_PARAM( MOSS_TEXTURE, SHADER_PARAM_TYPE_TEXTURE, "0", "MOSS_TEXTURE" )
+		SHADER_PARAM( MOSS_REF_DIRECTION, SHADER_PARAM_TYPE_VEC3, "[ 0 0 0 ]", "MOSS_REF_DIRECTION" )
+		SHADER_PARAM( MOSS_ANGLE_THETA, SHADER_PARAM_TYPE_FLOAT, "0", "MOSS_ANGLE_THETA" )
+		SHADER_PARAM( MOSS_ANGLE_PHI, SHADER_PARAM_TYPE_FLOAT, "0", "MOSS_ANGLE_PHI" )
+		SHADER_PARAM( MOSS_ANGLE_FALLOFF, SHADER_PARAM_TYPE_FLOAT, "0", "MOSS_ANGLE_FALLOFF" )
+		SHADER_PARAM( MOSS_BLEND_FACTOR, SHADER_PARAM_TYPE_FLOAT, "0", "MOSS_BLEND_FACTOR" )
+		SHADER_PARAM( MOSS_SCALE, SHADER_PARAM_TYPE_FLOAT, "1.0f", "MOSS_SCALE" )
+		SHADER_PARAM( MOSS_SCALE_TURN_ON_ABSOLUTE, SHADER_PARAM_TYPE_BOOL, "0", "MOSS_SCALE_TURN_ON_ABSOLUTE" )
+		SHADER_PARAM( GBUFFER_FORCE, SHADER_PARAM_TYPE_BOOL, "0", "GBUFFER_FORCE" )
+		SHADER_PARAM( DECALS_GBUFFER_FORCE_DISABLE, SHADER_PARAM_TYPE_BOOL, "0", "DECALS_GBUFFER_FORCE_DISABLE" )
+		SHADER_PARAM( ENVMAPPARALLAXORIGIN, SHADER_PARAM_TYPE_VEC3, "[0 0 0]", "Center of the parallax box (the cubemap capture origin)" )
+		SHADER_PARAM( ENVMAPPARALLAXBOXMIN, SHADER_PARAM_TYPE_VEC3, "[-16777216 -16777216 -16777216]", "World-space AABB minimum of the correction box" )
+		SHADER_PARAM( ENVMAPPARALLAXBOXMAX, SHADER_PARAM_TYPE_VEC3, "[16777216 16777216 16777216]", "World-space AABB maximum of the correction box" )
 END_SHADER_PARAMS
 
 	void SetupVars( LightmappedGeneric_DX9_Vars_t& info )
@@ -134,6 +157,29 @@ END_SHADER_PARAMS
 		info.m_nOutlineStart1 = OUTLINESTART1;
 		info.m_nOutlineEnd0 = OUTLINEEND0;
 		info.m_nOutlineEnd1 = OUTLINEEND1;
+		info.m_nHeightMap = HEIGHTMAP;
+		info.m_nPOMMaxSamples = POMMAXSAMPLES;
+		info.m_nPOMMinSamples = POMMINSAMPLES;
+		info.m_nPOMScale = POMSCALE;
+		info.m_nPOMScaleY = POMSCALEY;
+		info.m_nSpecularColor = SPECULARCOLOR;
+		info.m_nSpecularGloss = SPECULARGLOSS;
+		info.m_nSpecMapMode = SPECMAP_MODE;
+		info.m_nSpecMapTexture = SPECMAP_TEXTURE;
+		info.m_nMossEnable = MOSS_ENABLE;
+		info.m_nMossTexture = MOSS_TEXTURE;
+		info.m_nMossRefDirection = MOSS_REF_DIRECTION;
+		info.m_nMossAngleTheta = MOSS_ANGLE_THETA;
+		info.m_nMossAnglePhi = MOSS_ANGLE_PHI;
+		info.m_nMossAngleFalloff = MOSS_ANGLE_FALLOFF;
+		info.m_nMossBlendFactor = MOSS_BLEND_FACTOR;
+		info.m_nMossScale = MOSS_SCALE;
+		info.m_nMossScaleTurnOnAbsolute = MOSS_SCALE_TURN_ON_ABSOLUTE;
+		info.m_nGBufferForce = GBUFFER_FORCE;
+		info.m_nDecalsGBufferForceDisable = DECALS_GBUFFER_FORCE_DISABLE;
+		info.m_nEnvmapParallaxOrigin = ENVMAPPARALLAXORIGIN;
+		info.m_nEnvmapParallaxBoxMin = ENVMAPPARALLAXBOXMIN;
+		info.m_nEnvmapParallaxBoxMax = ENVMAPPARALLAXBOXMAX;
 	}
 
 	SHADER_FALLBACK
