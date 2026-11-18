@@ -381,7 +381,7 @@ void C_ClientRagdoll::OnRestore( void )
 	RagdollMoved();
 }
 
-void C_ClientRagdoll::ImpactTrace( trace_t *pTrace, int iDamageType, const char *pCustomImpactName )
+void C_ClientRagdoll::ImpactTrace( trace_t *pTrace, float flDamage, int iDamageType, const char *pCustomImpactName )
 {
 	VPROF( "C_ClientRagdoll::ImpactTrace" );
 
@@ -682,7 +682,7 @@ C_BaseAnimating::C_BaseAnimating() :
 
 	m_nPrevSequence = -1;
 	m_nRestoreSequence = -1;
-	m_pRagdoll		= NULL;
+	m_pRagdoll		= NULL; Q_memset( &m_mdlDetailFx, 0, sizeof( m_mdlDetailFx ) );
 	m_builtRagdoll = false;
 	m_hitboxBoneCacheHandle = 0;
 	int i;
@@ -737,7 +737,7 @@ C_BaseAnimating::C_BaseAnimating() :
 
 	m_bDynamicModelAllowed = false;
 	m_bDynamicModelPending = false;
-	m_bResetSequenceInfoOnLoad = false;
+	m_bResetSequenceInfoOnLoad = false; m_bUnknown9ea = false;
 
 	Q_memset(&m_mouth, 0, sizeof(m_mouth));
 	m_flCycle = 0;
@@ -5688,7 +5688,7 @@ void C_BaseAnimating::Clear( void )
 	Q_memset(&m_mouth, 0, sizeof(m_mouth));
 	m_flCycle = 0;
 	m_flOldCycle = 0;
-	m_bResetSequenceInfoOnLoad = false;
+	m_bResetSequenceInfoOnLoad = false; m_bUnknown9ea = false;
 	m_bDynamicModelPending = false;
 	m_AutoRefModelIndex.Clear();
 	BaseClass::Clear();	
@@ -6523,4 +6523,13 @@ void C_BaseAnimating::MoveBoneAttachments( C_BaseAnimating* attachTarget )
 			m_BoneAttachments.Remove(0);
 		}
 	}
+}
+
+C_ClientRagdoll *C_BaseAnimating::UnknownVirtual264( void )
+{
+	return NULL;
+}
+
+void C_BaseAnimating::UnknownVirtual271( int nOldSequence, int nNewSequence )
+{
 }

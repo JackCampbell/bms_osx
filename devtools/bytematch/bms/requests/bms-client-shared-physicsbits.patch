@@ -1,0 +1,11 @@
+--- a/game/shared/baseentity_shared.h	2026-11-18 07:34:17
++++ b/game/shared/baseentity_shared.h	2026-11-18 07:34:17
+@@ -53,6 +53,8 @@
+ 	ANGLES_CHANGED		= 0x2,
+ 	VELOCITY_CHANGED	= 0x4,
+ 	ANIMATION_CHANGED	= 0x8,
++	BOUNDS_CHANGED		= 0x10,
++	SEQUENCE_CHANGED	= 0x20,
+ };
+ 
+ 
