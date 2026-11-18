@@ -9,9 +9,16 @@
 #pragma once
 
 #include "vgui_controls/Frame.h"
+#include "vgui_controls/PHandle.h"
+#include "tier1/utlvector.h"
 
 class KeyValues;
 class CGameUIBasePanel;
+
+namespace vgui
+{
+class Label;
+};
 
 enum EGameUIPanel
 {
@@ -81,26 +88,88 @@ public:
 
 	virtual void SetTitle( const char *title, bool surfaceTitle );
 	virtual void SetTitle( const wchar_t *title, bool surfaceTitle );
-	virtual void Close();
+	virtual void ApplySettings( KeyValues *inResourceData );
+	virtual void ApplySchemeSettings( vgui::IScheme *pScheme );
+	virtual void LoadControlSettings( const char *dialogResourceName, const char *pathID = NULL, KeyValues *pPreloadedKeyValues = NULL, KeyValues *pConditions = NULL );
+	virtual void PaintBackground();
+	virtual void OnSetFocus();
+	virtual void OnMousePressed( vgui::MouseCode code );
+	virtual vgui::Panel *NavigateBack();
+	virtual void OnClose();
 
 	virtual void SetData( KeyValues *pData );
 	virtual void OnActivated();
 	virtual void RunFrame();
-	virtual void OnHideConsole();
-	virtual void OnDataApplied();
 
-	void SetParentPanel( CGameUIBasePanel *pParent );
+	MESSAGE_FUNC( Close, "Close" );
+	MESSAGE_FUNC_CHARPTR( OnNavigateTo, "OnNavigateTo", panelName );
+	MESSAGE_FUNC( OnMovedPopupToFront, "OnMovedPopupToFront" );
+
+	virtual void OnLayoutReloaded();
+
+	CGameUIBasePanel *SetParentPanel( CGameUIBasePanel *pParent );
+	void FocusDefault();
 	void ReloadLayout();
 
 	int GetPanelType() const { return m_ePanel; }
 	int GetLayer() const { return m_eLayer; }
-	bool ShouldBlurBackground() const { return m_bBlurBackground; }
+	bool ShouldBlurBackground() const { return m_bModal; }
 
-	char m_Unknown0[0x340 - 0x223];
+protected:
+	void PushModal();
+	void PopModal();
+
+private:
+	template < class T > friend class SBasePanelFactory;
+
+	CUtlVector< vgui::HPanel > m_PreviousModals;
+	char m_szResourceFile[MAX_PATH];
 	int m_ePanel;
 	int m_eLayer;
-	char m_Unknown1[0x355 - 0x348];
-	bool m_bBlurBackground;
+	vgui::Panel *m_pDefaultFocus;
+	vgui::DHANDLE< CGameUIBasePanel > m_hParentPanel;
+	bool m_bHasParentPanel;
+	bool m_bLayoutLoaded;
+	bool m_bMoveToFront;
+	bool m_bFullscreen;
+	bool m_bPendingModal;
+
+protected:
+	bool m_bModal;
+
+private:
+	int m_nTitleInsetX;
+	int m_nTitleInsetY;
+	vgui::HFont m_hTitleFont;
+	vgui::Label *m_pTitleLabel;
+	Color m_TitleFgColor;
+	Color m_TitleBgColor;
+	Color m_ContentTopColor;
+	Color m_ContentBottomColor;
+	Color m_ContentBorderColor;
 };
+
+template < class T >
+class SBasePanelFactory : public IBasePanelFactory
+{
+public:
+	SBasePanelFactory( int ePanel, int eLayer )
+	{
+		m_ePanel = ePanel;
+		m_eLayer = eLayer;
+		BasePanelFactories().Set( this, ePanel );
+	}
+
+	virtual CGameUIBasePanel *Create( vgui::Panel *pParent, const char *pszName )
+	{
+		T *pPanel = new T( pParent, pszName );
+		pPanel->m_ePanel = m_ePanel;
+		pPanel->m_eLayer = m_eLayer;
+		return pPanel;
+	}
+};
+
+#define DECLARE_GAMEUI_PANEL( className, ePanel, eLayer ) \
+	static SBasePanelFactory< className > g_##className##Factory( ePanel, eLayer );
 
 #endif // GAMEUIBASEPANEL_H
