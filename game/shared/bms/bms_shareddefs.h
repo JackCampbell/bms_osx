@@ -76,6 +76,10 @@ enum BlackMesaDetenatorID_t
 
 const char *WeaponIDToClassname( int iWeaponID );
 int ClassnameToWeaponID( const char *pszClassname );
+#ifndef CLIENT_DLL
+class CBaseAnimating;
+CBaseAnimating *CreateWeaponTracedBoneMergeEntity( const char *pszClassname, CBaseAnimating *pOwner );
+#endif
 const char *DamageIDToClassname( unsigned int iDamageID );
 unsigned int ClassnameToDamageID( const char *pszClassname );
 const char *ItemIDToClassname( int iItemID );

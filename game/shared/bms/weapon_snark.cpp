@@ -6,9 +6,11 @@
 
 #include "cbase.h"
 #include "bms_weapon_base_thrown.h"
+#include "npcevent.h"
 #include "bms_shareddefs.h"
 
 #ifndef CLIENT_DLL
+#include "ai_basenpc.h"
 #include "bms_player.h"
 #endif
 
@@ -85,10 +87,63 @@ public:
 		pPlayer->OnMyWeaponFired( this );
 	}
 
+#ifndef CLIENT_DLL
+	void			ThrowSnark( CBaseCombatCharacter *pOperator, float flForwardSpeed, float flUpSpeed )
+	{
+		Vector vecVelocity( 0, 0, 0 );
+		AngularImpulse angImpulse( 0, 0, 0 );
+
+		if ( !pOperator )
+			return;
+
+		QAngle angAim;
+		pOperator->GetAimAngles( angAim );
+
+		Vector vecForward, vecUp;
+		AngleVectors( angAim, &vecForward, NULL, &vecUp );
+
+		vecVelocity = vecForward * flForwardSpeed + vecUp * flUpSpeed;
+		vecVelocity += pOperator->GetAbsVelocity() * 1.2f;
+		angImpulse = AngularImpulse( 750, RandomFloat( -750, 750 ), 0 );
+
+		pOperator->RemoveAmmo( 1, GetPrimaryAmmoType() );
+
+		CBaseAnimating *pSnark = CreateWeaponTracedBoneMergeEntity( "npc_snark", GetOwner() );
+		if ( !pSnark )
+			return;
+
+		pSnark->ApplyLocalVelocityImpulse( vecVelocity );
+		pSnark->ApplyLocalAngularVelocityImpulse( angImpulse );
+
+		if ( g_pGameRules && g_pGameRules->IsMultiplayer() && g_pGameRules->IsTeamplay() )
+		{
+			CAI_BaseNPC *pNPC = dynamic_cast< CAI_BaseNPC * >( pSnark );
+			if ( pNPC && g_pGameRules->IsTeamplay() )
+			{
+				pNPC->ChangeTeam( pOperator->GetTeamNumber() );
+				pNPC->AddEntityRelationship( pOperator, D_HT, 99 );
+			}
+		}
+	}
+
 	virtual void	Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
 	{
-		BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
+		switch ( pEvent->Event() )
+		{
+		case EVENT_WEAPON_THROW:
+			ThrowSnark( pOperator, sk_weapon_snark_throw_fspeed.GetFloat(), sk_weapon_snark_throw_uspeed.GetFloat() );
+			break;
+
+		case EVENT_WEAPON_THROW2:
+			ThrowSnark( pOperator, sk_weapon_snark_lob_fspeed.GetFloat(), sk_weapon_snark_lob_uspeed.GetFloat() );
+			break;
+
+		default:
+			BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
+			break;
+		}
 	}
+#endif
 };
 
 acttable_t	CWeapon_Snark::m_acttable[] = 
