@@ -193,7 +193,7 @@ public:
 	void					InputPerformForcedWeaponDeploy( inputdata_t &inputdata );
 
 	CBlackMesaJumpData		*GetJumpData() { return &m_JumpData; }
-	bool					IsSprinting( void ) const { return m_bIsSprinting; }
+	bool					IsSprinting( void ) const;
 	bool					IsWalking( void ) const { return m_bIsWalking; }
 
 public:
