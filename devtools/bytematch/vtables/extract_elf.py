@@ -372,20 +372,35 @@ class Extractor:
         if th:
             inner = self.img.func_name.get(th[1]) or self.name_map.get(th[1])
             if inner and inner.startswith('_Z'):
-                return f'_ZThn{-th[0]}_{inner[2:]}' if th[0] < 0 else f'_ZTh{th[0]}_{inner[2:]}', 'thunk'
+                return (f'_ZThn{-th[0]}_{inner[2:]}' if th[0] < 0 else f'_ZTh{th[0]}_{inner[2:]}',
+                        'thunk' if th[1] in self.img.func_name else 'thunk-map')
         return None, None
 
     def run(self):
         vts = self.vtables_from_symbols() if self.mode == 'symbols' else self.vtables_from_scan()
-        classes_here = {v['name'] for v in self.ti.values()} | set(vts)
+        parents = {v['name']: [b[0] for b in self.bases(a) if b[0]] for a, v in self.ti.items()}
+        lineage = {}
+
+        def ancestors(c, seen=()):
+            if c not in lineage:
+                out = {c}
+                for p in parents.get(c, ()):
+                    if p not in seen:
+                        out |= ancestors(p, seen + (c,))
+                lineage[c] = out
+            return lineage[c]
+
         mangled, where, from_map = [], [], []
         for cls, v in vts.items():
             for ti, t in enumerate(v['tables']):
                 t['slots'] = [None] * len(t['slot_targets'])
                 t['addrs'] = []
+                # where each name came from: symbol, import, thunk, map, thunk-map, pure or None
+                t['src'] = [None] * len(t['slot_targets'])
                 for si, (kind, tgt) in enumerate(t['slot_targets']):
                     if kind == 'pure':
                         t['slots'][si] = '__cxa_pure_virtual'
+                        t['src'][si] = 'pure'
                         t['addrs'].append(tgt)
                         continue
                     if kind == 'ext':
@@ -397,14 +412,17 @@ class Extractor:
                     if n is None:
                         t['slots'][si] = f'sub_{tgt:x}'
                     else:
+                        t['src'][si] = src
                         mangled.append(n)
-                        where.append((t, si))
-                        from_map.append(src in ('map', 'thunk') and tgt)
+                        where.append((t, si, cls))
+                        from_map.append(src in ('map', 'thunk-map') and tgt)
                 del t['slot_targets']
-        for (t, si), d, mapped in zip(where, demangle(mangled), from_map):
-            # code-similarity names from a map can belong to a class this module doesn't have
-            if mapped is not False and owner_of(d) not in classes_here:
+        for (t, si, cls), d, mapped in zip(where, demangle(mangled), from_map):
+            # code-similarity names from a map can belong to an unrelated class; an overrider is
+            # always a method of the vtable's class or one of its bases
+            if mapped is not False and owner_of(d) not in ancestors(cls):
                 t['slots'][si] = f'sub_{mapped:x}'
+                t['src'][si] = None
                 continue
             t['slots'][si] = d
         classes = {}
@@ -446,12 +464,23 @@ def owner_of(demangled):
     return head[:cut] if cut >= 0 else ''
 
 
-def read_map(path):
+def read_map(path, methods=None):
+    """ADDR NAME [SIZE [CONFIDENCE METHOD ...]] -> {addr: name}.
+
+    `methods` keeps only names found by those methods; 'METHOD:N' also requires SIZE >= N."""
+    want = None
+    if methods is not None:
+        want = {}
+        for m in methods:
+            name, _, size = m.partition(':')
+            want[name] = int(size or 0)
     out = {}
     for line in open(path, encoding='latin-1'):
         if line.startswith('#') or not line.strip():
             continue
         p = re.split(r'\s+', line.strip())
+        if want is not None and (len(p) < 5 or p[4] not in want or int(p[2]) < want[p[4]]):
+            continue
         if len(p) >= 2 and p[0].startswith('0x'):
             name = p[1]
             if re.match(r'^Z[NKLT0-9]', name):
@@ -464,6 +493,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--out', required=True)
     ap.add_argument('--map', action='append', default=[], help='MODULE=FILE name map for a stripped module')
+    ap.add_argument('--map-methods', help='comma-separated METHOD column values to accept from the maps')
     ap.add_argument('--mode', default='auto', choices=['auto', 'symbols', 'rtti-scan'])
     ap.add_argument('modules', nargs='+')
     a = ap.parse_args()
@@ -471,7 +501,7 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     for path in a.modules:
         mod = os.path.basename(path)[:-3] if path.endswith('.so') else os.path.basename(path)
-        nm = read_map(maps[mod]) if mod in maps else None
+        nm = read_map(maps[mod], set(a.map_methods.split(',')) if a.map_methods else None) if mod in maps else None
         res = Extractor(ElfImage(path), nm, a.mode).run()
         res['module'] = mod
         res['path'] = path
