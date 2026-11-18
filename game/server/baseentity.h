@@ -69,6 +69,7 @@ class CTeam;
 class Vector;
 struct gamevcollisionevent_t;
 class CBaseAnimating;
+class CBaseAnimatingOverlay;
 class CBasePlayer;
 class IServerVehicle;
 struct solid_t;
@@ -373,6 +374,9 @@ public:
 	CBaseEntity( bool bServerOnly=false );
 	virtual ~CBaseEntity();
 
+	virtual void OnNewLightSelectedFromPicker() {}
+	virtual void OnNewXogSelectedFromPicker() {}
+
 	// prediction system
 	DECLARE_PREDICTABLE();
 	// network data
@@ -559,6 +563,7 @@ public:
 	virtual void PostConstructor( const char *szClassname );
 	virtual void PostClientActive( void );
 	virtual void ParseMapData( CEntityMapData *mapData );
+	virtual void OnParseMapDataFinished();
 	virtual bool KeyValue( const char *szKeyName, const char *szValue );
 	virtual bool KeyValue( const char *szKeyName, float flValue );
 	virtual bool KeyValue( const char *szKeyName, const Vector &vecValue );
@@ -784,7 +789,7 @@ public:
 
 public:
 	// was pev->speed
-	float		m_flSpeed;
+	CNetworkVarForDerived( float, m_flSpeed );
 	// was pev->renderfx
 	CNetworkVar( unsigned char, m_nRenderFX );
 	// was pev->rendermode
@@ -874,6 +879,7 @@ public:
 
 	// Returns a CBaseAnimating if the entity is derived from CBaseAnimating.
 	virtual CBaseAnimating*	GetBaseAnimating() { return 0; }
+	virtual CBaseAnimatingOverlay *GetBaseAnimatingOverlay() { return 0; }
 
 	virtual IResponseSystem *GetResponseSystem();
 	virtual void	DispatchResponse( const char *conceptName );
@@ -921,7 +927,7 @@ public:
 	// UNDONE: Make this data?
 	virtual int				BloodColor( void );
 
-	void					TraceBleed( float flDamage, const Vector &vecDir, trace_t *ptr, int bitsDamageType );
+	virtual void			TraceBleed( float flDamage, const Vector &vecDir, trace_t *ptr, int bitsDamageType );
 	virtual bool			IsTriggered( CBaseEntity *pActivator ) {return true;}
 	virtual bool			IsNPC( void ) const { return false; }
 	CAI_BaseNPC				*MyNPCPointer( void ); 
@@ -932,7 +938,7 @@ public:
 	bool					IsWorld() { return entindex() == 0; }
 	virtual char const		*DamageDecal( int bitsDamageType, int gameMaterial );
 	virtual void			DecalTrace( trace_t *pTrace, char const *decalName );
-	virtual void			ImpactTrace( trace_t *pTrace, int iDamageType, const char *pCustomImpactName = NULL );
+	virtual void			ImpactTrace( trace_t *pTrace, float flDamage, int iDamageType, const char *pCustomImpactName = NULL );
 
 	void			AddPoints( int score, bool bAllowNegativeScore );
 	void			AddPointsToTeam( int score, bool bAllowNegativeScore );
@@ -947,8 +953,9 @@ public:
 	virtual bool	IsBaseTrain( void ) const { return false; }
 	bool			IsBSPModel() const;
 	bool			IsCombatCharacter() { return MyCombatCharacterPointer() == NULL ? false : true; }
-	bool			IsInWorld( void ) const;
+	virtual bool	IsInWorld( bool bCheckVelocity = true ) const;
 	virtual bool	IsCombatItem( void ) const { return false; }
+	virtual bool	IsDetonator( void ) const { return false; }
 
 	virtual bool	IsBaseCombatWeapon( void ) const { return false; }
 	virtual bool	IsWearable( void ) const { return false; }
@@ -1003,6 +1010,7 @@ public:
 
 	// Physics simulation
 	virtual void			PhysicsSimulate( void );
+	virtual void			PhysicsLandedOnGround( float flFallVelocity ) {}
 
 public:
 	// HACKHACK:Get the trace_t from the last physics touch call (replaces the even-hackier global trace vars)
@@ -1062,7 +1070,7 @@ public:
 	virtual void MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int iTracerType );
 	virtual int	GetTracerAttachment( void );
 	virtual void FireBullets( const FireBulletsInfo_t &info );
-	virtual void DoImpactEffect( trace_t &tr, int nDamageType ); // give shooter a chance to do a custom impact.
+	virtual void DoImpactEffect( trace_t &tr, float flDamage, int nDamageType ); // give shooter a chance to do a custom impact.
 
 	// OLD VERSION! Use the struct version
 	void FireBullets( int cShots, const Vector &vecSrc, const Vector &vecDirShooting, 
@@ -1179,6 +1187,7 @@ public:
 	virtual const QAngle &EyeAngles( void );		// Direction of eyes in world space
 	virtual const QAngle &LocalEyeAngles( void );	// Direction of eyes
 	virtual Vector	EarPosition( void );			// position of ears
+	virtual void	GetAimAngles( QAngle &angles );
 
 	Vector	EyePosition( void ) const;			// position of eyes
 	const QAngle &EyeAngles( void ) const;		// Direction of eyes in world space
@@ -1430,6 +1439,7 @@ public:
 	virtual void	UpdatePhysicsShadowToCurrentPosition( float deltaTime );
 	virtual int		VPhysicsGetObjectList( IPhysicsObject **pList, int listMax );
 	virtual bool	VPhysicsIsFlesh( void );
+	virtual bool	CanPushEntity( CBaseEntity *pEntity ) const { return true; }
 	// --------------------------------------------------------------------
 
 public:
@@ -1668,7 +1678,7 @@ private:
 	EHANDLE			m_pBlocker;
 
 	// was pev->gravity;
-	float			m_flGravity;  // rename to m_flGravityScale;
+	CNetworkVarForDerived( float, m_flGravity );  // rename to m_flGravityScale;
 	// was pev->friction
 	CNetworkVarForDerived( float, m_flFriction );
 	CNetworkVar( float, m_flElasticity );
@@ -1802,6 +1812,25 @@ public:
 	}
 
 	virtual bool ShouldBlockNav() const { return true; }
+
+	virtual bool ShouldForceTransmitsForTeam( int iTeam ) { return false; }
+
+	bool			ShouldLagCompensate() const;
+
+	int				GetRagdollSeparationAttemptCount() const;
+	int				GetRagdollSeparationConsecutiveAttemptCount() const;
+	int				PreviousRagdollSeparationAttemptTick() const;
+	bool			IncrementRagdollSeparationAttemptCount();
+	void			ClearRagdollSeparationAttemptCount();
+
+private:
+	bool	m_bLagCompensate;
+
+	CThreadFastMutex m_CalcAbsolutePositionMutex;
+
+	int		m_nRagdollSeparationAttemptCount;
+	int		m_nRagdollSeparationConsecutiveAttemptCount;
+	int		m_nPreviousRagdollSeparationAttemptTick;
 };
 
 // Send tables exposed in this module.

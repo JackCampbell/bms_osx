@@ -284,7 +284,7 @@ void CNPC_Bullseye::DecalTrace( trace_t *pOldTrace, char const *decalName )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-void CNPC_Bullseye::ImpactTrace( trace_t *pTrace, int iDamageType, const char *pCustomImpactName )
+void CNPC_Bullseye::ImpactTrace( trace_t *pTrace, float flDamage, int iDamageType, const char *pCustomImpactName )
 {
 	// Get direction of original trace
 	Vector vTraceDir = pTrace->endpos - pTrace->startpos;
@@ -303,7 +303,7 @@ void CNPC_Bullseye::ImpactTrace( trace_t *pTrace, int iDamageType, const char *p
 	if ( ( pEntity ) && ( pEntity->IsBSPModel() == false ) )
 		return;
 
-	BaseClass::ImpactTrace( pTrace, iDamageType, pCustomImpactName );
+	BaseClass::ImpactTrace( pTrace, flDamage, iDamageType, pCustomImpactName );
 }
 
 //-----------------------------------------------------------------------------

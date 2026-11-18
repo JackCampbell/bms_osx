@@ -32,6 +32,7 @@ BEGIN_SIMPLE_DATADESC( CAI_MoveAndShootOverlay )
 	DEFINE_FIELD( m_bNoShootWhileMove, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_initialDelay, FIELD_FLOAT ),
 	DEFINE_FIELD( m_flSuspendUntilTime, FIELD_TIME ),
+	DEFINE_FIELD( m_flAnimDelay, FIELD_FLOAT ),
 END_DATADESC()
 
 #define MOVESHOOT_DO_NOT_SUSPEND	-1.0f
