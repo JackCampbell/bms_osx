@@ -4,6 +4,11 @@
 #include "particle_parse.h"
 #include "ai_behavior.h"
 #include "ai_basenpc.h"
+#include "ai_behavior_assault.h"
+#include "ai_behavior_drown.h"
+#include "ai_behavior_force_leap.h"
+#include "ammodef.h"
+#include "npcevent.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -30,6 +35,11 @@ ConVar bm_sv_houndeye_tinnitus( "sv_houndeye_tinnitus", "0", FCVAR_ARCHIVE );
 #include "hl2_shareddefs.h"
 
 #define HOUNDEYE_SUICIDE	1
+#define HOUNDEYE_KNOCKBACK	2
+
+int ACT_HOUNDEYE_PORTAL_LEAP;
+int AE_HOUND_PRE_RANGE_ATTACK1;
+int AE_HOUND_RANGE_ATTACK1;
 
 class CNPC_Houndeye : public CAI_BehaviorHost<CAI_BaseNPC>
 {
@@ -67,10 +77,16 @@ public:
 	void InputEnableMemUpdatePerFrame( inputdata_t &inputdata );
 	void InputDisableMemUpdatePerFrame( inputdata_t &inputdata );
 
+	void DoSonicBlast( float flScale );
+	void Explode();
+	void Knockback();
+
 	DEFINE_CUSTOM_AI;
 
 private:
-	char	m_pad_lead[3780 - sizeof( CAI_BehaviorHost<CAI_BaseNPC> ) - 1];
+	CAI_DrowningBehavior	m_DrowningBehavior;	// 0xe58
+	CAI_ForceLeapBehavior	m_ForceLeapBehavior;	// 0xe6c
+	CAI_AssaultBehavior	m_AssaultBehavior;	// 0xe90
 	EHANDLE	m_hBlocker;	// 0xec4
 	int	m_eHoundeyeType;	// 0xec8
 	float	m_flNextIdleSound;	// 0xecc
@@ -82,7 +98,66 @@ private:
 
 void CNPC_Houndeye::Spawn()
 {
+	Precache();
+
+	SetState( NPC_STATE_IDLE );
+
 	BaseClass::Spawn();
+
+	m_eHoundeyeType = 0;
+	if ( FClassnameIs( this, "npc_houndeye_suicide" ) )
+	{
+		m_eHoundeyeType = HOUNDEYE_SUICIDE;
+	}
+	else if ( FClassnameIs( this, "npc_houndeye_knockback" ) )
+	{
+		m_eHoundeyeType = HOUNDEYE_KNOCKBACK;
+	}
+
+	if ( m_eHoundeyeType == HOUNDEYE_SUICIDE )
+	{
+		SetModel( "models/xenians/houndeye_suicide.mdl" );
+	}
+	else if ( m_eHoundeyeType == HOUNDEYE_KNOCKBACK )
+	{
+		SetModel( "models/xenians/houndeye_knockback.mdl" );
+	}
+	else
+	{
+		SetModel( "models/xenians/houndeye.mdl" );
+	}
+
+	SetMoveType( MOVETYPE_STEP );
+	SetHullType( (Hull_t)10 );
+	SetHullSizeNormal();
+
+	SetSolid( SOLID_BBOX );
+	AddSolidFlags( FSOLID_NOT_STANDABLE );
+
+	CapabilitiesClear();
+	CapabilitiesAdd( bits_CAP_MOVE_GROUND | bits_CAP_INNATE_RANGE_ATTACK1 | bits_CAP_SQUAD );
+
+	CollisionProp()->SetSurroundingBoundsType( USE_HITBOXES );
+
+	SetBloodColor( BLOOD_COLOR_YELLOW );
+
+	if ( m_eHoundeyeType == HOUNDEYE_KNOCKBACK )
+	{
+		SetHealth( sk_houndeye_health_knockback.GetInt() );
+		SetMaxHealth( sk_houndeye_health_knockback.GetInt() );
+	}
+	else
+	{
+		SetHealth( sk_houndeye_health.GetInt() );
+		SetMaxHealth( sk_houndeye_health.GetInt() );
+	}
+
+	m_flFieldOfView = 0.5f;
+
+	NPCInit();
+
+	m_flNextIdleSound = 0;
+	m_bEnableMemoryUpdateEveryFrame = false;
 }
 
 void CNPC_Houndeye::Precache()
@@ -112,7 +187,19 @@ Class_T CNPC_Houndeye::Classify()
 
 void CNPC_Houndeye::Event_Killed( CTakeDamageInfo const& a0 )
 {
+	StopParticleEffects( this );
+
+	if ( LastHitGroup() == HITGROUP_HEAD )
+	{
+		SetBodygroup( FindBodygroupByName( "eye" ), 1 );
+	}
+
 	BaseClass::Event_Killed( a0 );
+
+	if ( m_eHoundeyeType == HOUNDEYE_SUICIDE )
+	{
+		Explode();
+	}
 }
 
 void CNPC_Houndeye::StartTouch( CBaseEntity* a0 )
@@ -128,12 +215,79 @@ void CNPC_Houndeye::StartTouch( CBaseEntity* a0 )
 
 void CNPC_Houndeye::HandleAnimEvent( animevent_t* a0 )
 {
+	if ( a0->Event() == AE_HOUND_PRE_RANGE_ATTACK1 )
+	{
+		if ( m_eHoundeyeType == HOUNDEYE_SUICIDE )
+		{
+			CTakeDamageInfo info( GetWorldEntity(), GetWorldEntity(), Vector( 0, 0, 1024 ), GetAbsOrigin(), 8192.0f, DMG_ALWAYSGIB | DMG_SONIC | DMG_SHOCK | DMG_BLAST );
+			TakeDamage( info );
+		}
+		else if ( m_eHoundeyeType == HOUNDEYE_KNOCKBACK )
+		{
+			m_flNextIdleSound = gpGlobals->curtime + 0.4f;
+			EmitSound( "npc_houndeye_knockback.Charge" );
+		}
+		else if ( m_eHoundeyeType == 0 )
+		{
+			m_flNextIdleSound = gpGlobals->curtime + 0.4f;
+			EmitSound( "npc_houndeye.Charge" );
+		}
+		return;
+	}
+
+	if ( a0->Event() == AE_HOUND_RANGE_ATTACK1 )
+	{
+		if ( m_eHoundeyeType == HOUNDEYE_SUICIDE )
+		{
+			CTakeDamageInfo info( GetWorldEntity(), GetWorldEntity(), Vector( 0, 0, 1024 ), GetAbsOrigin(), 8192.0f, DMG_ALWAYSGIB | DMG_SONIC | DMG_SHOCK | DMG_BLAST );
+			TakeDamage( info );
+		}
+		else if ( m_eHoundeyeType == HOUNDEYE_KNOCKBACK )
+		{
+			Knockback();
+		}
+		else if ( m_eHoundeyeType == 0 )
+		{
+			DoSonicBlast( 1.0f );
+		}
+		m_fLastBlastAttack = gpGlobals->curtime;
+		return;
+	}
+
 	BaseClass::HandleAnimEvent( a0 );
 }
 
 int CNPC_Houndeye::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
 {
-	return BaseClass::OnTakeDamage_Alive( a0 );
+	CTakeDamageInfo info = a0;
+
+	if ( info.GetDamageType() & DMG_BULLET )
+	{
+		if ( info.GetAmmoType() == GetAmmoDef()->Index( "357" ) )
+		{
+			info.ScaleDamage( sk_houndeye_357_dmg_scale.GetFloat() );
+		}
+		else if ( info.GetDamageType() & DMG_BUCKSHOT )
+		{
+			info.ScaleDamage( sk_houndeye_buckshot_dmg_scale.GetFloat() );
+		}
+		else
+		{
+			info.ScaleDamage( sk_houndeye_bullet_dmg_scale.GetFloat() );
+		}
+	}
+
+	if ( info.GetDamageType() & DMG_CLUB )
+	{
+		info.ScaleDamage( sk_houndeye_blunt_dmg_scale.GetFloat() );
+	}
+
+	if ( m_eHoundeyeType == HOUNDEYE_SUICIDE )
+	{
+		info.SetDamage( 8192.0f );
+	}
+
+	return BaseClass::OnTakeDamage_Alive( info );
 }
 
 bool CNPC_Houndeye::ShouldGib( CTakeDamageInfo const& a0 )
@@ -176,16 +330,40 @@ void CNPC_Houndeye::NPCThink()
 
 int CNPC_Houndeye::SelectSchedule()
 {
+	if ( BehaviorSelectSchedule() )
+		return BaseClass::SelectSchedule();
+
 	return BaseClass::SelectSchedule();
 }
 
 int CNPC_Houndeye::SelectFailSchedule( int a0, int a1, int a2 )
 {
+	if ( m_hBlocker && IsPathTaskFailure( (AI_TaskFailureCode_t)a2 ) )
+	{
+		if ( ( GetAbsOrigin() - m_hBlocker->GetAbsOrigin() ).Length() < InnateRange1MaxRange() * 0.5f )
+			return SCHED_RANGE_ATTACK1;
+	}
+
 	return BaseClass::SelectFailSchedule( a0, a1, a2 );
 }
 
 void CNPC_Houndeye::StartTask( Task_t const* a0 )
 {
+	switch ( a0->iTask )
+	{
+	case TASK_SMALL_FLINCH:
+		Remember( bits_MEMORY_FLINCHED );
+		SetIdealActivity( GetFlinchActivity( false, false ) );
+		m_flNextFlinchTime = gpGlobals->curtime + random->RandomFloat( 1.5f, 3.0f );
+		break;
+
+	case TASK_BIG_FLINCH:
+		Remember( bits_MEMORY_FLINCHED );
+		SetIdealActivity( GetFlinchActivity( true, false ) );
+		m_flNextFlinchTime = gpGlobals->curtime + random->RandomFloat( 0.5f, 1.5f );
+		break;
+	}
+
 	BaseClass::StartTask( a0 );
 }
 
@@ -201,7 +379,7 @@ void CNPC_Houndeye::BuildScheduleTestBits()
 
 bool CNPC_Houndeye::OnBehaviorChangeStatus( CAI_BehaviorBase* a0, bool a1 )
 {
-	return BaseClass::OnBehaviorChangeStatus( a0, a1 );
+	return dynamic_cast<CAI_DrowningBehavior *>( a0 ) != NULL;
 }
 
 void CNPC_Houndeye::DeathSound( CTakeDamageInfo const& a0 )
@@ -291,7 +469,11 @@ bool CNPC_Houndeye::UseAttackSquadSlots()
 
 bool CNPC_Houndeye::CreateBehaviors()
 {
-	return BaseClass::CreateBehaviors();
+	AddBehavior( &m_ForceLeapBehavior );
+	AddBehavior( &m_DrowningBehavior );
+	AddBehavior( &m_AssaultBehavior );
+
+	return true;
 }
 
 bool CNPC_Houndeye::OnInsufficientStopDist( AILocalMoveGoal_t* a0, float a1, AIMoveResult_t* a2 )
@@ -309,6 +491,19 @@ bool CNPC_Houndeye::OnInsufficientStopDist( AILocalMoveGoal_t* a0, float a1, AIM
 }
 
 void CNPC_Houndeye::InputAssault( inputdata_t &inputdata )
+{
+	m_AssaultBehavior.SetParameters( AllocPooledString( inputdata.value.String() ), CUE_DONT_WAIT, RALLY_POINT_SELECT_DEFAULT );
+}
+
+void CNPC_Houndeye::DoSonicBlast( float flScale )
+{
+}
+
+void CNPC_Houndeye::Explode()
+{
+}
+
+void CNPC_Houndeye::Knockback()
 {
 }
 
@@ -343,5 +538,8 @@ LINK_ENTITY_TO_CLASS( npc_houndeye_suicide, CNPC_Houndeye );	// sizeof 3800
 LINK_ENTITY_TO_CLASS( npc_houndeye_knockback, CNPC_Houndeye );	// sizeof 3800
 
 AI_BEGIN_CUSTOM_NPC( npc_cnpc_houndeye, CNPC_Houndeye )
+	DECLARE_ACTIVITY( ACT_HOUNDEYE_PORTAL_LEAP )
+	DECLARE_ANIMEVENT( AE_HOUND_PRE_RANGE_ATTACK1 )
+	DECLARE_ANIMEVENT( AE_HOUND_RANGE_ATTACK1 )
 AI_END_CUSTOM_NPC()
 
