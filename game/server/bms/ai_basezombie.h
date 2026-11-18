@@ -27,6 +27,8 @@
 
 #define ZOMBIE_BODYGROUP_HEADCRAB	1	// The crab on our head
 
+#define SF_ZOMBIE_NO_HEADCRAB		( 1 << 16 )
+
 // Pass these to claw attack so we know where to draw the blood.
 #define ZOMBIE_BLOOD_LEFT_HAND		0
 #define ZOMBIE_BLOOD_RIGHT_HAND		1

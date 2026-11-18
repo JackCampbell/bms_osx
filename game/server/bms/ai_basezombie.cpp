@@ -47,6 +47,7 @@
 #include "weapon_physcannon.h"
 #include "ammodef.h"
 #include "vehicle_base.h"
+#include "physics_prop_ragdoll.h"
  
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -460,6 +461,13 @@ Class_T	CAI_BaseZombie::Classify( void )
 	if ( IsSlumped() )
 		return CLASS_NONE;
 
+	if ( IsInAScript() || GetState() == NPC_STATE_SCRIPT || IsCurSchedule( SCHED_SCENE_GENERIC, false ) )
+	{
+		// Playing dead in a scripted sequence.
+		if ( GetActivity() == ACT_ZOM_FAKE_DEAD )
+			return CLASS_NONE;
+	}
+
 	return( CLASS_ZOMBIE ); 
 }
 
@@ -780,13 +788,6 @@ bool CAI_BaseZombie::ShouldBecomeTorso( const CTakeDamageInfo &info, float flDam
 		return true;
 	}
 
-	if ( hl2_episodic.GetBool() )
-	{
-		// Always split after a cannon hit
-		if ( info.GetAmmoType() == GetAmmoDef()->Index("CombineHeavyCannon") )
-			return true;
-	}
-
 #if 0
 	if( info.GetDamageType() & DMG_BUCKSHOT )
 	{
@@ -812,9 +813,6 @@ HeadcrabRelease_t CAI_BaseZombie::ShouldReleaseHeadcrab( const CTakeDamageInfo &
 		if ( info.GetDamageType() & DMG_REMOVENORAGDOLL )
 			return RELEASE_NO;
 
-		if ( info.GetDamageType() & DMG_SNIPER )
-			return RELEASE_RAGDOLL;
-
 		// If I was killed by a bullet...
 		if ( info.GetDamageType() & DMG_BULLET )
 		{
@@ -828,6 +826,9 @@ HeadcrabRelease_t CAI_BaseZombie::ShouldReleaseHeadcrab( const CTakeDamageInfo &
 			}
 			else
 			{
+				if ( HasSpawnFlags( SF_ZOMBIE_NO_HEADCRAB ) )
+					return RELEASE_NO;
+
 				// Killed by a shot to body or something. Crab is ok!
 				return RELEASE_IMMEDIATE;
 			}
@@ -1028,12 +1029,10 @@ void CAI_BaseZombie::MoanSound( envelopePoint_t *pEnvelope, int iEnvelopeSize )
 	if( !m_pMoanSound )
 	{
 		// Don't set this up until the code calls for it.
-		const char *pszSound = GetMoanSound( m_iMoanSound );
-		m_flMoanPitch = random->RandomInt( ZOMBIE_BASEMIN, ZOMBIE_BASEMAX );
-
-		//m_pMoanSound = ENVELOPE_CONTROLLER.SoundCreate( entindex(), CHAN_STATIC, pszSound, ATTN_NORM );
 		CPASAttenuationFilter filter( this );
-		m_pMoanSound = ENVELOPE_CONTROLLER.SoundCreate( filter, entindex(), CHAN_STATIC, pszSound, ATTN_NORM );
+		m_flMoanPitch = RandomInt( ZOMBIE_BASEMIN, ZOMBIE_BASEMAX );
+
+		m_pMoanSound = ENVELOPE_CONTROLLER.SoundCreate( filter, entindex(), CHAN_STATIC, GetMoanSound( m_iMoanSound ), ATTN_NORM );
 
 		ENVELOPE_CONTROLLER.Play( m_pMoanSound, 1.0, m_flMoanPitch );
 	}
@@ -1042,7 +1041,7 @@ void CAI_BaseZombie::MoanSound( envelopePoint_t *pEnvelope, int iEnvelopeSize )
 	envDefaultZombieMoanVolumeFast[ 1 ].durationMin = ZOMBIE_DECAYMIN;
 	envDefaultZombieMoanVolumeFast[ 1 ].durationMax = ZOMBIE_DECAYMAX;
 
-	if( random->RandomInt( 1, 2 ) == 1 )
+	if( RandomInt( 0, 1 ) == 0 )
 	{
 		IdleSound();
 	}
@@ -1060,7 +1059,7 @@ void CAI_BaseZombie::MoanSound( envelopePoint_t *pEnvelope, int iEnvelopeSize )
 //-----------------------------------------------------------------------------
 bool CAI_BaseZombie::IsChopped( const CTakeDamageInfo &info )
 {
-	float flDamageThreshold = MIN( 1, info.GetDamage() / m_iMaxHealth );
+	float flDamageThreshold = MIN( info.GetDamage() / m_iMaxHealth, 1 );
 
 	if ( m_iHealth > 0 || flDamageThreshold <= 0.5 )
 		return false;
@@ -1106,7 +1105,7 @@ void CAI_BaseZombie::DieChopped( const CTakeDamageInfo &info )
 
 	if( !m_fIsHeadless && !bSquashed )
 	{
-		if( random->RandomInt( 0, 1 ) == 0 )
+		if( RandomInt( 0, 1 ) == 0 )
 		{
 			// Drop a live crab half of the time.
 			ReleaseHeadcrab( info, EyePosition(), forceVector * 0.005, true, false, false );
@@ -1707,13 +1706,10 @@ void CAI_BaseZombie::HandleAnimEvent( animevent_t *pEvent )
 //-----------------------------------------------------------------------------
 void CAI_BaseZombie::Spawn( void )
 {
+	Precache();
+
 	SetSolid( SOLID_BBOX );
 	SetMoveType( MOVETYPE_STEP );
-
-#ifdef _XBOX
-	// Always fade the corpse
-	AddSpawnFlags( SF_NPC_FADE_CORPSE );
-#endif // _XBOX
 
 	m_NPCState			= NPC_STATE_NONE;
 
@@ -1723,8 +1719,9 @@ void CAI_BaseZombie::Spawn( void )
 	m_flNextSwat = gpGlobals->curtime;
 	m_flNextSwatScan = gpGlobals->curtime;
 	m_pMoanSound = NULL;
+	m_fIsHeadless = false;
 
-	m_flNextMoanSound = gpGlobals->curtime + 9999;
+	m_flNextMoanSound = gpGlobals->curtime + RandomFloat( 4.0, 5.0 );
 
 	SetZombieModel();
 
@@ -1736,6 +1733,10 @@ void CAI_BaseZombie::Spawn( void )
 	GetEnemies()->SetFreeKnowledgeDuration( 6.0 );
 
 	m_ActBusyBehavior.SetUseRenderBounds(true);
+
+	CollisionProp()->SetSurroundingBoundsType( USE_HITBOXES );
+
+	m_flNextMoanSound = gpGlobals->curtime + random->RandomFloat( 1.0, 4.0 );
 }
 
 
@@ -1746,12 +1747,29 @@ void CAI_BaseZombie::Precache( void )
 {
 	UTIL_PrecacheOther( GetHeadcrabClassname() );
 
-	PrecacheScriptSound( "E3_Phystown.Slicer" );
-	PrecacheScriptSound( "NPC_BaseZombie.PoundDoor" );
-	PrecacheScriptSound( "NPC_BaseZombie.Swat" );
+	PrecacheScriptSound( "npc_zombie.PoundDoor" );
+	PrecacheScriptSound( "npc_zombie.Swat" );
+	PrecacheScriptSound( "npc_zombie.Alert" );
+	PrecacheScriptSound( "npc_zombie.Attack" );
+	PrecacheScriptSound( "npc_zombie.AttackHit" );
+	PrecacheScriptSound( "npc_zombie.AttackMiss" );
+	PrecacheScriptSound( "npc_zombie.Die" );
+	PrecacheScriptSound( "npc_zombie.Footstep" );
+	PrecacheScriptSound( "npc_zombie.Footscuff" );
+	PrecacheScriptSound( "npc_zombie.Idle" );
+	PrecacheScriptSound( "npc_zombie.Moan0" );
+	PrecacheScriptSound( "npc_zombie.Moan1" );
+	PrecacheScriptSound( "npc_zombie.Moan2" );
+	PrecacheScriptSound( "npc_zombie.Moan3" );
+	PrecacheScriptSound( "npc_zombie.Moan4" );
+	PrecacheScriptSound( "npc_zombie.Moan5" );
+	PrecacheScriptSound( "npc_zombie.Pain" );
 
-	PrecacheModel( GetLegsModel() );
-	PrecacheModel( GetTorsoModel() );
+	if ( GetLegsModel() )
+		PrecacheModel( GetLegsModel() );
+
+	if ( GetTorsoModel() )
+		PrecacheModel( GetTorsoModel() );
 
 	PrecacheParticleSystem( "blood_impact_zombie_01" );
 
@@ -1778,6 +1796,7 @@ void CAI_BaseZombie::StartTouch( CBaseEntity *pOther )
 //---------------------------------------------------------
 bool CAI_BaseZombie::CreateBehaviors()
 {
+	AddBehavior( &m_DrowningBehavior );
 	AddBehavior( &m_ActBusyBehavior );
 
 	return BaseClass::CreateBehaviors();
@@ -1959,20 +1978,9 @@ int CAI_BaseZombie::SelectSchedule ( void )
 //---------------------------------------------------------
 bool CAI_BaseZombie::IsSlumped( void )
 {
-	if( hl2_episodic.GetBool() )
+	if( m_ActBusyBehavior.IsInsideActBusy() && !m_ActBusyBehavior.IsStopBusying() )
 	{
-		if( m_ActBusyBehavior.IsInsideActBusy() && !m_ActBusyBehavior.IsStopBusying() )
-		{
-			return true;
-		}
-	}
-	else
-	{
-		int sequence = GetSequence();
-		if ( sequence != -1 )
-		{
-			return ( strncmp( GetSequenceName( sequence ), "slump", 5 ) == 0 );
-		}
+		return true;
 	}
 
 	return false;
@@ -2077,6 +2085,21 @@ void CAI_BaseZombie::GatherConditions( void )
 //---------------------------------------------------------
 void CAI_BaseZombie::PrescheduleThink( void )
 {
+	if( gpGlobals->curtime > m_flNextMoanSound )
+	{
+		if( CanPlayMoanSound() )
+		{
+			// Classic guy idles instead of moans.
+			IdleSound();
+
+			m_flNextMoanSound = gpGlobals->curtime + random->RandomFloat( 2.0, 5.0 );
+		}
+		else
+		{
+			m_flNextMoanSound = gpGlobals->curtime + random->RandomFloat( 1.0, 2.0 );
+		}
+	}
+
 	BaseClass::PrescheduleThink();
 	
 #if 0
@@ -2276,21 +2299,16 @@ void CAI_BaseZombie::BecomeTorso( const Vector &vecTorsoForce, const Vector &vec
 		ApplyAbsVelocityImpulse( vecTorsoForce * (1.0 / 100.0) );
 	}
 
-	float flFadeTime = 0.0;
-
-	if( HasSpawnFlags( SF_NPC_FADE_CORPSE ) )
-	{
-		flFadeTime = 5.0;
-	}
-
 	if ( m_fIsTorso == true )
 	{
-		// -40 on Z to make up for the +40 on Z that we did above. This stops legs spawning above the head.
-		CBaseEntity *pGib = CreateRagGib( GetLegsModel(), GetAbsOrigin() - Vector(0, 0, 40), GetAbsAngles(), vecLegsForce, flFadeTime );
+		CBaseEntity *pGib = CreateServerRagdollSubmodel( this, GetLegsModel(), EyePosition(), GetLocalAngles(), COLLISION_GROUP_INTERACTIVE_DEBRIS, vec3_origin );
 
 		// don't collide with this thing ever
 		if ( pGib )
 		{
+			FixupBurningServerRagdoll( pGib );
+			PhysSetEntityGameFlags( pGib, FVPHYSICS_NO_SELF_COLLISIONS );
+			pGib->SetHealth( 15 );
 			pGib->SetOwnerEntity( this );
 		}
 	}
@@ -2303,15 +2321,6 @@ void CAI_BaseZombie::BecomeTorso( const Vector &vecTorsoForce, const Vector &vec
 //---------------------------------------------------------
 void CAI_BaseZombie::Event_Killed( const CTakeDamageInfo &info )
 {
-	if ( info.GetDamageType() & DMG_VEHICLE )
-	{
-		Vector vecDamageDir = info.GetDamageForce();
-		VectorNormalize( vecDamageDir );
-
-		// Big blood splat
-		UTIL_BloodSpray( WorldSpaceCenter(), vecDamageDir, BLOOD_COLOR_YELLOW, 8, FX_BLOODSPRAY_CLOUD );
-	}
-
    	BaseClass::Event_Killed( info );
 }
 
@@ -3043,4 +3052,5 @@ AI_END_CUSTOM_NPC()
 //-----------------------------------------------------------------------------
 void CAI_BaseZombie::InputBecomeTorso( inputdata_t &inputdata )
 {
+	BecomeTorso( vec3_origin, vec3_origin );
 }
