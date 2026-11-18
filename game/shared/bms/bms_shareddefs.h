@@ -19,4 +19,27 @@ class CBaseAnimating;
 
 bool GetBoneMergePosition( CBaseAnimating *pEntity, Vector *pOrigin, QAngle *pAngles, CBaseAnimating *pFollow );
 
+// Returned by CBaseCombatWeapon::GetWeaponID() and the weapon pickups' GetItemID()
+enum BlackMesaWeaponID_t
+{
+	WEAPON_357 = 0,
+	WEAPON_CROSSBOW,
+	WEAPON_CROWBAR,
+	WEAPON_FRAG,
+	WEAPON_GLOCK,
+	WEAPON_GLUON,
+	WEAPON_HIVEHAND,
+	WEAPON_MP5,
+	WEAPON_RPG,
+	WEAPON_SATCHEL,
+	WEAPON_SHOTGUN,
+	WEAPON_SNARK,
+	WEAPON_TAU,
+	WEAPON_TRIPMINE,
+	WEAPON_HEADCRAB,
+	WEAPON_ASSASSIN_GLOCK,
+
+	WEAPON_MAX
+};
+
 #endif // BMS_SHAREDDEFS_H
