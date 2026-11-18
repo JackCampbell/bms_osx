@@ -24,3 +24,17 @@ placeholder name for now.
 | `ccl-world-a-clientclass-mapclassname.patch` | bms-headers-r2 | CS:GO `ClientClass::m_pMapClassname`, zeroed in the constructor: every retail client-class initializer stores 0 at `ClientClass + 0x18` |
 | `ccl-world-a-link-entity-mapclassname.patch` | bms-server-r2 | client `LINK_ENTITY_TO_CLASS` sets `__g_<class>ClientClass.m_pMapClassname` after `GetClassMap().Add` (retail TU 211 initializer); CS:GO's `LINK_ENTITY_TO_CLASS_CLIENTONLY` for client-only entities without a ClientClass |
 | `ccl-world-a-particleprop-create-matoffset.patch` | bms-server-r2 | CS:GO `CParticleProperty::Create( name, attach, point, offset, matrix3x4_t *vecOffsetMatrix = NULL )`: retail call sites push five arguments; `particle_property.cpp` needs the matching definition (CS:GO 9cec48a) |
+
+## bms-client-r2: `C_PhysicsProp::m_bAwake` is at 0xa02 (ours 0xa01)
+
+DT_PhysicsProp receives `m_bAwake` at +0xa02; ours compiles it at +0xa01, and the first members
+of the derived `C_PropPhysicsPsychokinesis` and `C_Prop_Flare` are at +0xa04 in retail (ours
++0xa03 through tail padding). One byte is missing before `m_bAwake` (in `C_BreakableProp` or
+`C_PhysicsProp`); `ccl-world-a-physicsprop-awake-offset.patch` inserts a placeholder `bool` so the
+lane can measure. With it, TU 268 goes from 14 to 18 of 22 functions.
+
+## bms-client-r2: client `FClassnameIs` uses `NamesMatch`
+
+The PsychokinesisCharge proxy (TU 268) inlines CS:GO's `NamesMatch` (pointer-equality shortcut,
+ASCII case folding, trailing `*`) where it tests the bound entity's classname, with the NULL
+check inside. TU 268 carries a local `FORCEINLINE NamesMatch( const char *, const char * )` for now.
