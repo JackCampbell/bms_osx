@@ -2,7 +2,8 @@
 # Write this lane's local edits to files it doesn't own as request patches.
 # usage: reqpatch.sh      -> devtools/bytematch/bms/requests/cb-world-<owner>.patch
 # The baseline is HEAD plus the other lanes' pending request patches this lane measures with
-# (bms-server-r2's requests/server-r2-*.patch, applied by server/overlay.sh, and $OVERLAY/*.patch),
+# (bms-server-r2's requests/server-r2-*.patch, applied by server/overlay.sh, the other Crowbar lanes'
+# requests/cb-*.patch and $OVERLAY/*.patch),
 # so the patches hold only this lane's own edits.
 # Owned (never exported): the lane list, new untracked files, devtools/bytematch/bms/.
 # New files meant for other lanes are marked intent-to-add (git add -N) so they are exported.
@@ -15,8 +16,9 @@ OVERLAY=${OVERLAY:-/Volumes/Storage/sco/bms-survey/cb-world-scratch/overlay/acti
 REQ=devtools/bytematch/bms/requests
 idx=$(mktemp)
 GIT_INDEX_FILE=$idx git read-tree HEAD
-for p in "$REQ"/server-r2-*.patch "$OVERLAY"/*.patch; do
+for p in "$REQ"/server-r2-*.patch "$REQ"/cb-*.patch "$OVERLAY"/*.patch; do
   [ -s "$p" ] || continue
+  case "$p" in "$REQ"/cb-world-*) continue ;; esac
   GIT_INDEX_FILE=$idx git apply --cached --whitespace=nowarn "$p" 2>/dev/null || echo "skipped (already in HEAD or stale): $p" >&2
 done
 base=$(GIT_INDEX_FILE=$idx git write-tree)
@@ -28,8 +30,9 @@ BRIEFS=$(dirname "$LIST")
 crowbar_owner() {
   local base=${1%.*}
   for b in "$BRIEFS"/crowbar-server-*.txt; do
-    grep -qxF "$base.cpp" "$b" && { basename "$b" .txt | sed 's/^crowbar-server-//'; return; }
+    if grep -qxF "$base.cpp" "$b"; then basename "$b" .txt | sed 's/^crowbar-server-//'; return 0; fi
   done
+  return 0
 }
 owners=$(mktemp)
 server=""
