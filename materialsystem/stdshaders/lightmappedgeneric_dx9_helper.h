@@ -119,6 +119,15 @@ void InitLightmappedGeneric_DX9( CBaseVSShader *pShader, IMaterialVar** params, 
 void DrawLightmappedGeneric_DX9( CBaseVSShader *pShader, IMaterialVar** params, 
 								 IShaderDynamicAPI *pShaderAPI, IShaderShadow* pShaderShadow, 
 								 LightmappedGeneric_DX9_Vars_t &info, CBasePerMaterialContextData **pContextDataPtr	 );
+void DrawLightmappedGeneric_DX9_New( CBaseVSShader *pShader, IMaterialVar** params, bool hasFlashlight,
+									 IShaderDynamicAPI *pShaderAPI, IShaderShadow* pShaderShadow,
+									 LightmappedGeneric_DX9_Vars_t &info, CBasePerMaterialContextData **pContextDataPtr );
+void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
+							  IShaderDynamicAPI *pShaderAPI, IShaderShadow* pShaderShadow,
+							  LightmappedGeneric_DX9_Vars_t &info, CBasePerMaterialContextData **pContextDataPtr );
+void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFlashlight,
+					  IShaderDynamicAPI *pShaderAPI, IShaderShadow* pShaderShadow,
+					  LightmappedGeneric_DX9_Vars_t &info, int nGBufferMode, CBasePerMaterialContextData **pContextDataPtr );
 
 
 #endif // LIGHTMAPPEDGENERIC_DX9_HELPER_H
