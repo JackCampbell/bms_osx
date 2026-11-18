@@ -36,7 +36,8 @@ limits it to one module context; exit status 1 on any mismatch or failed probe.
 - **Retail**: `_srv` modules keep `_ZTV` symbols with sizes; stripped modules are scanned
   for typeinfo (`__cxxabiv1` vptr relocations) and `offset_to_top, &typeinfo` pairs. The scan
   reproduces the symbol result exactly on `server_srv.so`. Stripped slots are named from the
-  symbol lane's `<module>.lnx.retail.map`, then by propagation through base/derived tables
+  symbol lane's `<module>.lnx.map`, keeping only the methods in `paths.MAP_METHODS` and names
+  whose class is the vtable's class or a base, then by propagation through base/derived tables
   and same-shaped classes in other modules (`retail_sigs.py`).
 - **sizeof**: `CEntityFactory<T>::GetEntitySize()`, client `_C_*_CreateObject` factories,
   and `operator new(N)` whose object gets a constructor call or offset-0 vptr store.
