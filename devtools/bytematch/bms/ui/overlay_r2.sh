@@ -4,7 +4,7 @@
 #
 # usage: overlay_r2.sh        restore the shared paths to HEAD, then apply $REQ
 #        overlay_r2.sh -R     only restore the shared paths to HEAD
-# Env: REQ (patches, applied in order), STEAM152=0 skips the Steamworks 1.52 headers (bms-engine-r2's
+# Env: REQ (patches, applied in order; ones already in HEAD are skipped), STEAM152=1 regenerates the Steamworks 1.52 headers (bms-engine-r2's
 #      steamworks152.py into public/steam). Applied steps are listed in obj_logs/overlay/heads.txt.
 cd "$(dirname "$0")/../../../.."
 SHARED="public common tier0 tier1 tier2 tier3 vstdlib mathlib interfaces bitmap"
@@ -20,12 +20,13 @@ git clean -fdq -- $SHARED
 [ "${1:-}" = -R ] && { echo "restored $SHARED"; exit 0; }
 
 echo "HEAD $(git rev-parse --short HEAD)" > $OUT/heads.txt
-if [ "${STEAM152:-1}" = 1 ]; then
+if [ "${STEAM152:-0}" = 1 ]; then
   git show bms-engine-r2:devtools/bytematch/bms/engine/steamworks152.py > $OUT/steamworks152.py
   python3 $OUT/steamworks152.py --out public/steam && echo "steamworks 1.52 headers (bms-engine-r2 $(git rev-parse --short bms-engine-r2))"
   echo "steam152 bms-engine-r2 $(git rev-parse --short bms-engine-r2)" >> $OUT/heads.txt
 fi
 for p in $REQ; do
+  git apply -R --check "$p" 2>/dev/null && { echo "in tree $p"; continue; }
   git apply --whitespace=nowarn "$p" && echo "applied $p" || echo "FAILED $p"
   echo "req $p" >> $OUT/heads.txt
 done
