@@ -489,13 +489,10 @@ void CBlackMesaScoreboardDialog::UpdatePlayerInfo()
 		player.m_bLocalPlayer = gr->IsLocalPlayer( i );
 		player.m_bDeveloper = BmsUI_IsDeveloper( i );
 		player.m_iStatusIcon = -1;
-		if ( pLocalPlayer )
-		{
-			if ( pLocalPlayer->IsPlayerDominated( i ) )
-				player.m_iStatusIcon = m_iTexDominated;
-			else if ( pLocalPlayer->IsPlayerDominatingMe( i ) )
-				player.m_iStatusIcon = m_iTexNemesis;
-		}
+		if ( pLocalPlayer && pLocalPlayer->IsPlayerDominated( i ) )
+			player.m_iStatusIcon = m_iTexDominated;
+		else if ( pLocalPlayer && pLocalPlayer->IsPlayerDominatingMe( i ) )
+			player.m_iStatusIcon = m_iTexNemesis;
 
 		char szName[32];
 		UTIL_MakeSafeName( gr->GetPlayerName( i ), szName, sizeof( szName ) );
@@ -518,7 +515,8 @@ void CBlackMesaScoreboardDialog::UpdatePlayerInfo()
 		int iLocalTeam = pLocalPlayer ? pLocalPlayer->GetTeamNumber() : 0;
 		int iHEVScore = gr->GetTeamScore( TEAM_HEV );
 		int iHECUScore = gr->GetTeamScore( TEAM_HECU );
-		if ( iHEVScore < iHECUScore || ( iLocalTeam == TEAM_HECU && iHEVScore == iHECUScore ) )
+		bool bHECUFirst = iHEVScore < iHECUScore || ( iLocalTeam == TEAM_HECU && iHEVScore == iHECUScore );
+		if ( bHECUFirst )
 		{
 			m_iTeamOrder[0] = TEAM_HECU;
 			m_iTeamOrder[1] = TEAM_HEV;
