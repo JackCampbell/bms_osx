@@ -29,6 +29,9 @@ public:
 	void Jump( Vector  const * );
 	virtual void StartTask( const Task_t *pTask );
 
+	void SetJumpRange( float flRange ) { m_flJumpRange = flRange; }
+	void SetJumpSpeed( float flSpeed ) { m_flJumpSpeed = flSpeed; }
+
 	enum
 	{
 		SCHED_JUMP_TO_ENEMY = BaseClass::NEXT_SCHEDULE,

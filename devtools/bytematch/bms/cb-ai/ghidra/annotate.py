@@ -59,8 +59,8 @@ def main():
             return '%s/*%g*/' % (m.group(0), f)
         return m.group(0)
 
-    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-    import vt
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import vtsyms as vt
     vts = vt.load()
     slots = {}
 
