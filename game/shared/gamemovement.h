@@ -45,6 +45,7 @@ public:
 	virtual			~CGameMovement( void );
 
 	virtual void	ProcessMovement( CBasePlayer *pPlayer, CMoveData *pMove );
+	virtual void	Reset( void );
 
 	virtual void	StartTrackPredictionErrors( CBasePlayer *pPlayer );
 	virtual void	FinishTrackPredictionErrors( CBasePlayer *pPlayer );
@@ -53,15 +54,21 @@ public:
 	virtual Vector	GetPlayerMaxs( bool ducked ) const;
 	virtual Vector	GetPlayerViewOffset( bool ducked ) const;
 
+	virtual bool		IsMovingPlayerStuck( void ) const;
+	virtual CBasePlayer	*GetMovingPlayer( void ) const;
+	virtual void		UnblockPusher( CBasePlayer *pPlayer, CBaseEntity *pPusher );
+
+	virtual void	SetupMovementBounds( CMoveData *pMove );
+
 // For sanity checking getting stuck on CMoveData::SetAbsOrigin
 	virtual void	TracePlayerBBox( const Vector& start, const Vector& end, unsigned int fMask, int collisionGroup, trace_t& pm );
 	
 	// allows derived classes to exclude entities from trace
-	virtual void	TryTouchGround( const Vector& start, const Vector& end, const Vector& mins, const Vector& maxs, unsigned int fMask, int collisionGroup, trace_t& pm );
+	void			TryTouchGround( const Vector& start, const Vector& end, const Vector& mins, const Vector& maxs, unsigned int fMask, int collisionGroup, trace_t& pm );
 
 
 #define BRUSH_ONLY true
-	virtual unsigned int PlayerSolidMask( bool brushOnly = false );	///< returns the solid mask for the given player, so bots can have a more-restrictive set
+	virtual unsigned int PlayerSolidMask( bool brushOnly = false, CBasePlayer *testPlayer = NULL ) const;	///< returns the solid mask for the given player, so bots can have a more-restrictive set
 	CBasePlayer		*player;
 	CMoveData *GetMoveData() { return mv; }
 protected:
@@ -93,10 +100,10 @@ protected:
 
 	virtual void	WaterMove( void );
 
-	void			WaterJump( void );
+	virtual void	WaterJump( void );
 
 	// Handles both ground friction and water friction
-	void			Friction( void );
+	virtual void	Friction( void );
 
 	virtual void	AirAccelerate( Vector& wishdir, float wishspeed, float accel );
 
@@ -110,7 +117,7 @@ protected:
 	virtual void	WalkMove( void );
 
 	// Try to keep a walking player on the ground when running down slopes etc
-	void			StayOnGround( void );
+	virtual void	StayOnGround( void );
 
 	// Handle MOVETYPE_WALK.
 	virtual void	FullWalkMove();
@@ -141,11 +148,11 @@ protected:
 
 
 	// Decompoosed gravity
-	void			StartGravity( void );
-	void			FinishGravity( void );
+	virtual void	StartGravity( void );
+	virtual void	FinishGravity( void );
 
 	// Apply normal ( undecomposed ) gravity
-	void			AddGravity( void );
+	virtual void	AddGravity( void );
 
 	// Handle movement in noclip mode.
 	void			FullNoClipMove( float factor, float maxacceleration );
@@ -182,7 +189,7 @@ protected:
 	// returns the blocked flags:
 	// 0x01 == floor
 	// 0x02 == step / wall
-	int				ClipVelocity( Vector& in, Vector& normal, Vector& out, float overbounce );
+	virtual int	ClipVelocity( Vector& in, Vector& normal, Vector& out, float overbounce );
 
 	// If pmove.origin is in a solid position,
 	// try nudging slightly on all axis to
@@ -193,6 +200,7 @@ protected:
 	// Sets refWaterLevel and refWaterType appropriately.
 	// If in water, applies current to baseVelocity, and returns true.
 	virtual bool			CheckWater( void );
+	virtual void	GetWaterCheckPosition( int waterLevel, Vector *pos );
 	
 	// Determine if player is in water, on ground, etc.
 	virtual void CategorizePosition( void );
@@ -207,8 +215,8 @@ protected:
 
 	void			PlayerWaterSounds( void );
 
-	void ResetGetPointContentsCache();
-	int GetPointContentsCached( const Vector &point, int slot );
+	void ResetGetWaterContentsForPointCache();
+	int GetWaterContentsForPointCached( const Vector &point, int slot );
 
 	// Ducking
 	virtual void	Duck( void );
@@ -216,18 +224,18 @@ protected:
 	virtual void	FinishUnDuck( void );
 	virtual void	FinishDuck( void );
 	virtual bool	CanUnduck();
-	void			UpdateDuckJumpEyeOffset( void );
-	bool			CanUnDuckJump( trace_t &trace );
-	void			StartUnDuckJump( void );
-	void			FinishUnDuckJump( trace_t &trace );
-	void			SetDuckedEyeOffset( float duckFraction );
-	void			FixPlayerCrouchStuck( bool moveup );
+	virtual void	UpdateDuckJumpEyeOffset( void );
+	virtual bool	CanUnDuckJump( trace_t &trace );
+	virtual void	StartUnDuckJump( void );
+	virtual void	FinishUnDuckJump( trace_t &trace );
+	virtual void	SetDuckedEyeOffset( float duckFraction );
+	virtual void	FixPlayerCrouchStuck( bool moveup );
 
 	float			SplineFraction( float value, float scale );
 
-	void			CategorizeGroundSurface( trace_t &pm );
+	virtual void	CategorizeGroundSurface( trace_t &pm );
 
-	bool			InWater( void );
+	virtual bool	InWater( void );
 
 	// Commander view movement
 	void			IsometricMove( void );
@@ -246,6 +254,9 @@ protected:
 	virtual void	SetGroundEntity( trace_t *pm );
 
 	virtual void	StepMove( Vector &vecDestination, trace_t &trace );
+
+	virtual ITraceFilter *LockTraceFilter( int collisionGroup );
+	virtual void	UnlockTraceFilter( ITraceFilter *&pFilter );
 
 	// when we step on ground that's too steep, search to see if there's any ground nearby that isn't too steep
 	void			TryTouchGroundInQuadrants( const Vector& start, const Vector& end, unsigned int fMask, int collisionGroup, trace_t& pm );
@@ -268,15 +279,16 @@ protected:
 	int m_CachedGetPointContents[ MAX_PLAYERS ][ MAX_PC_CACHE_SLOTS ];
 	Vector m_CachedGetPointContentsPoint[ MAX_PLAYERS ][ MAX_PC_CACHE_SLOTS ];	
 
-	Vector			m_vecProximityMins;		// Used to be globals in sv_user.cpp.
-	Vector			m_vecProximityMaxs;
-
-	float			m_fFrameTime;
-
 //private:
 	int				m_iSpeedCropped;
 
 	float			m_flStuckCheckTime[MAX_PLAYERS+1][2]; // Last time we did a full test
+
+	bool			m_bProcessingMovement;
+	bool			m_bInStuckTest;
+
+	ITraceListData	*m_pTraceListData;
+	int				m_nTraceCount;
 
 	// special function for teleport-with-duck for episodic
 #ifdef HL2_EPISODIC

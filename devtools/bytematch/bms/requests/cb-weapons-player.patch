@@ -1,0 +1,17 @@
+diff --git a/game/server/bms/bms_player.h b/game/server/bms/bms_player.h
+index 68400317..2275bf94 100644
+--- a/game/server/bms/bms_player.h
++++ b/game/server/bms/bms_player.h
+@@ -159,6 +159,12 @@ public:
+ 	virtual float			GetSpawnTime() const;
+ 	virtual void			TryToPutPlayerInGame( void );
+ 	virtual bool			IsPlayerAbleToSpawn() const;
++	void					GiveDefaultItems( void );
++	void					ClearAllDominations( void );
++	void					RemoveDominationIndex( CBlackMesaPlayer *pPlayer );
++	void					RemoveLongJump( void );
++	void					OnClientSettingsChanged( void );
++
+ 	virtual bool			UsesSpawnpointWeapons() const;
+ 	virtual void			SetUsesSpawnpointWeapons( bool bUses );
+ 	virtual float			GetHitgroupDamageScale( int iHitGroup, const CTakeDamageInfo &info );
