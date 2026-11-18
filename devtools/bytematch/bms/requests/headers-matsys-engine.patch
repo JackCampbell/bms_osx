@@ -1,0 +1,22 @@
+diff --git a/engine/modelloader.cpp b/engine/modelloader.cpp
+index 7c18cabc..d535792f 100644
+--- a/engine/modelloader.cpp
++++ b/engine/modelloader.cpp
+@@ -2486,7 +2486,7 @@ void Mod_LoadCubemapSamples( void )
+ 
+ 	if ( count )
+ 	{
+-		pRenderContext->BindLocalCubemap( lh.GetMap()->m_pCubemapSamples[0].pTexture );
++		pRenderContext->BindLocalCubemap( lh.GetMap()->m_pCubemapSamples[0].pTexture, lh.GetMap()->m_pCubemapSamples[0].origin );
+ 	}
+ 	else
+ 	{
+@@ -2503,7 +2503,7 @@ void Mod_LoadCubemapSamples( void )
+ 			pTexture = materials->FindTexture( "engine/defaultcubemap", TEXTURE_GROUP_CUBE_MAP, true, nCreateFlags );
+ 		}
+ 		pTexture->IncrementReferenceCount();
+-		pRenderContext->BindLocalCubemap( pTexture );
++		pRenderContext->BindLocalCubemap( pTexture, vec3_origin );
+ 	}
+ }
+ 
