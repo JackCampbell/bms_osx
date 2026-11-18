@@ -1,10 +1,14 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 
 #include "cbase.h"
+#include "particle_parse.h"
+#include "props.h"
+#include "soundenvelope.h"
 #include "ai_basenpc.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
+extern const char *DetenatorIDToClassname( int iDetonatorID );
 
 ConVar g_Gonarch_hemorrhage( "g_Gonarch_hemorrhage", "1", 0, "If 1, guard will emit a bleeding particle effect when wounded." );
 ConVar sk_gonarch_health( "sk_gonarch_health", "1500", FCVAR_GAMEDLL|FCVAR_CHEAT );
@@ -361,7 +365,12 @@ private:
 	COutputEvent	m_OnGonarchDeathPhase1;	// 0x7940
 	COutputEvent	m_OnGonarchDeathPhase2;	// 0x7958
 	COutputEvent	m_OnGonarchDeathPhase3;	// 0x7970
-	char	m_pad_7988[24];
+	CSoundPatch	*m_pBreathSound;	// 0x7988
+	int		m_iUnknown798c;
+	CSoundPatch	*m_pGrowlHighSound;	// 0x7990
+	CSoundPatch	*m_pGrowlIdleSound;	// 0x7994
+	CSoundPatch	*m_pConfusedSound;	// 0x7998
+	int		m_iUnknown799c;
 	string_t	m_strShoveTargets;	// 0x79a0
 	string_t	m_strTauntNODETargets;	// 0x79a4
 	string_t	m_strCoverTargetsHI;	// 0x79a8
@@ -386,6 +395,50 @@ void CNPC_Gonarch::Spawn()
 void CNPC_Gonarch::Precache()
 {
 	BaseClass::Precache();
+
+	PropBreakablePrecacheAll( GetModelName() );
+	PropBreakablePrecacheAll( MAKE_STRING( "models/xenians/gonarch_dmg2.mdl" ) );
+
+	UTIL_PrecacheOther( "npc_baby_headcrab" );
+	UTIL_PrecacheOther( DetenatorIDToClassname( 7 ) );
+
+	PrecacheModel( "models/spitball_large.mdl" );
+	PrecacheModel( "models/spitball_small.mdl" );
+
+	PrecacheScriptSound( "NPC_Gonarch.Shove" );
+	PrecacheScriptSound( "NPC_Gonarch.HitHard" );
+
+	if ( HasSpawnFlags( 0x20000 ) )
+	{
+		PrecacheScriptSound( "NPC_Gonarch.Inside.StepLight" );
+		PrecacheScriptSound( "NPC_Gonarch.Inside.StepHeavy" );
+	}
+	else
+	{
+		PrecacheScriptSound( "NPC_Gonarch.StepLight" );
+		PrecacheScriptSound( "NPC_Gonarch.StepHeavy" );
+	}
+
+	PrecacheScriptSound( "NPC_Gonarch.NearStepLight" );
+	PrecacheScriptSound( "NPC_Gonarch.NearStepHeavy" );
+	PrecacheScriptSound( "NPC_Gonarch.FarStepLight" );
+	PrecacheScriptSound( "NPC_Gonarch.FarStepHeavy" );
+	PrecacheScriptSound( "NPC_Gonarch.BreatheLoop" );
+	PrecacheScriptSound( "NPC_Gonarch.ShellCrack" );
+	PrecacheScriptSound( "npc_gonarch.pain" );
+	PrecacheModel( "sprites/grubflare1.vmt" );
+	PrecacheScriptSound( "NPC_Gonarch.Anger" );
+	PrecacheScriptSound( "NPC_Gonarch.Roar" );
+	PrecacheScriptSound( "NPC_Gonarch.Die" );
+	PrecacheScriptSound( "NPC_Gonarch.GrowlHigh" );
+	PrecacheScriptSound( "NPC_Gonarch.GrowlIdle" );
+	PrecacheScriptSound( "NPC_Gonarch.BreathSound" );
+	PrecacheScriptSound( "NPC_Gonarch.Confused" );
+	PrecacheScriptSound( "NPC_Gonarch.Fallover" );
+	PrecacheScriptSound( "NPC_Gonarch.FrustratedRoar" );
+
+	PrecacheParticleSystem( "blood_Gonarch_injured_light" );
+	PrecacheParticleSystem( "blood_Gonarch_injured_heavy" );
 }
 
 void CNPC_Gonarch::Activate()
@@ -430,7 +483,15 @@ void CNPC_Gonarch::UpdateOnRemove()
 
 void CNPC_Gonarch::StopLoopingSounds()
 {
-	BaseClass::StopLoopingSounds();
+	CSoundEnvelopeController::GetController().SoundDestroy( m_pBreathSound );
+	CSoundEnvelopeController::GetController().SoundDestroy( m_pGrowlHighSound );
+	CSoundEnvelopeController::GetController().SoundDestroy( m_pGrowlIdleSound );
+	CSoundEnvelopeController::GetController().SoundDestroy( m_pConfusedSound );
+
+	m_pBreathSound = NULL;
+	m_pGrowlHighSound = NULL;
+	m_pGrowlIdleSound = NULL;
+	m_pConfusedSound = NULL;
 }
 
 bool CNPC_Gonarch::BecomeRagdollOnClient( Vector const& a0 )
@@ -665,7 +726,10 @@ int CNPC_Gonarch::SelectScheduleMapACaveRun()
 
 void CNPC_Gonarch::SelectModel()
 {
-	;
+	if ( !STRING( GetModelName() )[0] )
+	{
+		SetModelName( AllocPooledString( "models/xenians/gonarch.mdl" ) );
+	}
 }
 
 void CNPC_Gonarch::InputSetShoveTarget( inputdata_t &inputdata )
@@ -711,6 +775,11 @@ void CNPC_Gonarch::InputSetGoalTargetGonACave( inputdata_t &inputdata )
 
 void CNPC_Gonarch::InputRagdoll( inputdata_t &inputdata )
 {
+	if ( IsAlive() )
+	{
+		m_iHealth = 1;
+		TakeDamage( CTakeDamageInfo( this, this, 1.0f, DMG_CRUSH ) );
+	}
 }
 
 void CNPC_Gonarch::InputSummonedCrabDied( inputdata_t &inputdata )
@@ -809,6 +878,12 @@ void CNPC_Gonarch::InputSetDamageThresholdPercent( inputdata_t &inputdata )
 
 void CNPC_Gonarch::InputSetModel( inputdata_t &inputdata )
 {
+	const char *pszModel = inputdata.value.String();
+	if ( pszModel && pszModel[0] )
+	{
+		PrecacheModel( pszModel );
+		SetModel( pszModel );
+	}
 }
 
 void CNPC_Gonarch::InputEnableTouchKill( inputdata_t &inputdata )
