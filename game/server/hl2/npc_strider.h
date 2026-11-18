@@ -196,7 +196,7 @@ public:
 	Vector			Weapon_ShootPosition();
 
 	void			MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int iTracerType );
-	void			DoImpactEffect( trace_t &tr, int nDamageType );
+	void			DoImpactEffect( trace_t &tr, float flDamage, int nDamageType );
 	void			DoMuzzleFlash( void );
 
 	bool			CanShootThrough( const trace_t &tr, const Vector &vecTarget );

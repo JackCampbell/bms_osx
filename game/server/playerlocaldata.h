@@ -51,6 +51,7 @@ public:
 	CNetworkVar( bool, m_bInDuckJump );
 	// During ducking process, amount of time before full duc
 	CNetworkVar( float, m_flDucktime );
+	CNetworkVar( bool, m_bDuckFlag );	// name unknown; set/cleared by CGameMovement::Duck
 	CNetworkVar( float, m_flDuckJumpTime );
 	// Jump time, time to auto unduck (since we auto crouch jump now).
 	CNetworkVar( float, m_flJumpTime );
@@ -60,6 +61,7 @@ public:
 	CNetworkVar( float, m_flFallVelocity );
 	// Previous button state
 	int m_nOldButtons;
+	float m_flOldForwardMove;
 	class CSkyCamera *m_pOldSkyCamera;
 	// Base velocity that was passed in to server physics so 
 	//  client can predict conveyors correctly.  Server zeroes it, so we need to store here, too.

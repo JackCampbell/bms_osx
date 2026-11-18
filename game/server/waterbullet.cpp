@@ -101,7 +101,7 @@ void CWaterBullet::Touch( CBaseEntity *pOther )
 
 	trace_t	tr;
 	UTIL_TraceLine( vecStart, vecEnd, MASK_SHOT, NULL, &tr );
-	UTIL_ImpactTrace( &tr, DMG_BULLET );
+	UTIL_ImpactTrace( &tr, 0.0f, DMG_BULLET );
 
 	UTIL_Remove( this );
 }
