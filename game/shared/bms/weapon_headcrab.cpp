@@ -1,0 +1,100 @@
+//========= Copyright Valve Corporation, All rights reserved. ============//
+//
+// Purpose: Headcrab latched onto the player's head
+//
+//=============================================================================//
+
+#include "cbase.h"
+#include "bms_weapon_base.h"
+#include "bms_shareddefs.h"
+#include "npcevent.h"
+
+#ifndef CLIENT_DLL
+#include "bms_player.h"
+#endif
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+#ifdef CLIENT_DLL
+#define CWeapon_Headcrab C_Weapon_Headcrab
+#endif
+
+class CWeapon_Headcrab : public CBlackMesaBaseWeapon
+{
+public:
+	DECLARE_CLASS( CWeapon_Headcrab, CBlackMesaBaseWeapon );
+	DECLARE_NETWORKCLASS();
+	DECLARE_PREDICTABLE();
+	DECLARE_DATADESC();
+
+	virtual int		GetWeaponID( void ) const;
+	virtual bool	VisibleInWeaponSelection( void );
+	virtual bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL );
+	virtual bool	IsMeleeWeapon( void ) const;
+
+	virtual void	PrimaryAttack( void )
+	{
+		WeaponSound( SPECIAL2 );
+		SendWeaponAnim( RandomInt( 0, (int)( 6.0f - clamp( gpGlobals->curtime - m_flPickupTime, 0.0f, 6.0f ) ) ) == 0 ? ACT_VM_HOLSTER : ACT_VM_PRIMARYATTACK );
+		SetNextPrimaryAttack( gpGlobals->curtime + 0.15f + SequenceDuration(), false );
+	}
+
+	virtual void	ItemPostFrame( void )
+	{
+		BaseClass::ItemPostFrame();
+	}
+
+	virtual void	ItemBusyFrame( void )
+	{
+		BaseClass::ItemBusyFrame();
+	}
+
+	virtual void	OnPickedUp( CBaseCombatCharacter *pNewOwner )
+	{
+		BaseClass::OnPickedUp( pNewOwner );
+	}
+
+	virtual void	Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
+	{
+		BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
+	}
+
+private:
+	float			m_flNextDamage;
+	float			m_flPickupTime;
+	CHandle< CBaseCombatWeapon > m_hLastWeapon;
+};
+
+BEGIN_DATADESC( CWeapon_Headcrab )
+	DEFINE_FIELD( m_flNextDamage, FIELD_FLOAT ),
+	DEFINE_FIELD( m_flPickupTime, FIELD_FLOAT ),
+	DEFINE_FIELD( m_hLastWeapon, FIELD_EHANDLE ),
+END_DATADESC()
+
+IMPLEMENT_NETWORKCLASS_ALIASED( Weapon_Headcrab, DT_Weapon_Headcrab )
+
+BEGIN_NETWORK_TABLE( CWeapon_Headcrab, DT_Weapon_Headcrab )
+END_NETWORK_TABLE()
+
+LINK_ENTITY_TO_CLASS( weapon_headcrab, CWeapon_Headcrab );
+
+bool CWeapon_Headcrab::VisibleInWeaponSelection( void )
+{
+	return false;
+}
+
+bool CWeapon_Headcrab::Holster( CBaseCombatWeapon *pSwitchingTo )
+{
+	return IsMarkedForDeletion();
+}
+
+bool CWeapon_Headcrab::IsMeleeWeapon( void ) const
+{
+	return true;
+}
+
+int CWeapon_Headcrab::GetWeaponID( void ) const
+{
+	return WEAPON_HEADCRAB;
+}
