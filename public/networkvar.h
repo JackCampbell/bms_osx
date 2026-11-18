@@ -187,7 +187,6 @@ class CNetworkVarBase
 public:
 	inline CNetworkVarBase()
 	{
-		NetworkVarConstruct( m_Value );
 	}
 
 	template< class C >
@@ -204,7 +203,7 @@ public:
 	
 	const Type& Set( const Type &val )
 	{
-		if ( memcmp( &m_Value, &val, sizeof(Type) ) )
+		if ( m_Value != val )
 		{
 			NetworkStateChanged();
 			m_Value = val;
