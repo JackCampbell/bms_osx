@@ -16,7 +16,7 @@ $Configuration
 	$Compiler
 	{
 		$AdditionalIncludeDirectories		"$BASE;.\hl2,.\hl2\elements,$SRCDIR\game\shared\hl2,.\bms,$SRCDIR\game\shared\bms"
-		$PreprocessorDefinitions			"$BASE;HL2_CLIENT_DLL;NEXT_BOT;GLOWS_ENABLE"
+		$PreprocessorDefinitions			"$BASE;HL2_CLIENT_DLL;RAD_TELEMETRY_DISABLED;NEXT_BOT;GLOWS_ENABLE"
 	}
 }
 
