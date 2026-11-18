@@ -99,3 +99,31 @@ in alphabetical order). Adaptations, all codegen-neutral elsewhere: CS:GO's `Fru
 Note for the client/build lanes: retail client.so also keeps tier2 `camerautils.o` copies of four of
 the same functions (`ComputeViewMatrix(VMatrix*, const Camera_t&)` is byte-identical at 0x823e60), so
 linking mathlib's `camera.o` and tier2's `camerautils.o` into one module may need attention.
+
+## bms-small-r2 whole-file requests (5a5d9513)
+
+| Patch | Files | Decision |
+|---|---|---|
+| `small-wf-tier1` | `tier1/strtools.cpp`, `tier1/convar.cpp`, `tier1/tier1.vpc`, `interfaces/interfaces.cpp`, new `interfaces/interfaces.vpc` | Applied (coordinator-approved together with the build patch). |
+| `small-wf-build` | `gen_makefiles.sh` LIBS, `vpc_scripts/projects.vgc`, `vpc_scripts/source_posix_base.vpc` | Applied except the `image_env.sh` hunk (already on bms-xengine); coordinator granted the out-of-lane lines for this change. |
+| `small-wf-headers` | `public/interfaces/interfaces.h`, `public/tier1/convar.h` (COMMAND_COMPLETION_MAXITEMS 1024), `public/tier1/strtools.h` | Applied (lane paths). The `public/p4lib/ip4.h` hunk (VP4001) is bms-headers-r2's; `interfaces.cpp` no longer includes `ip4.h`, so the lane does not need it. |
+
+Measured on every retail `_srv` module that links tier1 (`meas_srv.sh`): +18 functions in each
+(shaderapiempty_srv +3), 0 lost; tier0, vstdlib, mathlib, tier2, tier3, appframework unchanged.
+
+## Console completion constants (coordinator question, bms-ui-r2 vs bms-tier / bms-small-r2)
+
+Both values in `public/tier1/convar.h` match retail; no change.
+
+- `COMMAND_COMPLETION_ITEM_LENGTH` 512: every symbol-bearing retail module mangles the item array as
+  `char (*)[512]` and none as `[64]` (engine_srv 15, server_srv 12, dedicated/vstdlib/materialsystem
+  _srv 5 each: `ConCommand::ConCommand(..., int (*)(char const*, char (*)[512]))`,
+  `DefaultCompletionFunc`, `MapList_ListMaps`, the `Host_*_CompletionFunc`s). Retail GameUI.so's
+  `CC_GameMenuCompletionFunc` (0x1ecc10) passes 0x200 to `V_snprintf` and advances the item pointer by
+  0x200. bms-ui-r2's "64" comes from GameUI's name map, whose mangled name
+  (`_ZL25CC_GameMenuCompletionFuncPKcPA64_c`) was taken from a compiled `BasePanel.o` built with the
+  leak's header (`cref-order`, "compiled ... in BasePanel.o"), so it is not retail evidence.
+- `COMMAND_COMPLETION_MAXITEMS` 1024: retail `ConCommand::AutoCompleteSuggest` (engine_srv 0x1e6000)
+  reserves 0x8003c bytes of stack, a 0x80000 = 1024 x 512 `commands` array; GameUI's
+  `CC_GameMenuCompletionFunc` stops at `slot > 0x3ff`. (Engine `Host_Map_f` keeps no completion array
+  in retail: 0x9c-byte frame.)
