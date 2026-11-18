@@ -28,6 +28,8 @@ pairs=(
   "matsys_controls_in_GameUI|GameUI.so|GameUI|$L/vgui2/matsys_controls/obj_$V"
   "ServerBrowser|ServerBrowser.so|ServerBrowser|$L/serverbrowser/obj_$V"
   "controls_in_ServerBrowser|ServerBrowser.so|ServerBrowser|$L/vgui2/vgui_controls/obj_$V"
+  "GameUI2|GameUI2.so|GameUI2|$L/gameui2/obj_$V"
+  "controls_in_GameUI2|GameUI2.so|GameUI2|$L/vgui2/vgui_controls/obj_$V"
 )
 for p in "${pairs[@]}"; do
   IFS='|' read -r name so map objs <<< "$p"
