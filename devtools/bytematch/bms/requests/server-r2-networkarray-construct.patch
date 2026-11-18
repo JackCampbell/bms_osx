@@ -1,5 +1,5 @@
 diff --git a/public/networkvar.h b/public/networkvar.h
-index 14c6f22a..215c6397 100644
+index 363a8254..a4b26f2c 100644
 --- a/public/networkvar.h
 +++ b/public/networkvar.h
 @@ -178,8 +178,8 @@ static inline void DispatchNetworkStateChanged( T *pObj, void *pVar )
@@ -13,12 +13,3 @@ index 14c6f22a..215c6397 100644
  
  template< class Type, class Changer >
  class CNetworkVarBase
-@@ -204,7 +204,7 @@ public:
- 	
- 	const Type& Set( const Type &val )
- 	{
--		if ( memcmp( &m_Value, &val, sizeof(Type) ) )
-+		if ( m_Value != val )
- 		{
- 			NetworkStateChanged();
- 			m_Value = val;
