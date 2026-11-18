@@ -104,7 +104,7 @@ public:
 #endif // GLOWS_ENABLE
 
 public:
-
+	int				m_iMaxHealth;
 	float			m_flNextAttack;
 
 protected:
