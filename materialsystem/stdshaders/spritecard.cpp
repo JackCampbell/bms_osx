@@ -153,15 +153,6 @@ SHADER_INIT_PARAMS()
 
 SHADER_FALLBACK
 {
-#ifdef STDSHADER_DX9_DLL_EXPORT
-	if ( g_pHardwareConfig->GetDXSupportLevel() < 90 )
-		return "SpriteCard_DX8";
-#endif
-#ifdef STDSHADER_DX8_DLL_EXPORT
-	// STDSHADER_DX8_DLL_EXPORT
-	if ( g_pHardwareConfig->GetDXSupportLevel() < 80 )
-		return "Wireframe";
-#endif
 	return 0;
 }
 

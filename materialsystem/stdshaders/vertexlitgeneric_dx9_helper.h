@@ -9,6 +9,17 @@
 #define VERTEXLITGENERIC_DX9_HELPER_H
 
 #include <string.h>
+#include "convar.h"
+
+static ConVar mat_fullbright( "mat_fullbright", "0", FCVAR_CHEAT );
+static ConVar r_lightwarpidentity( "r_lightwarpidentity", "0", FCVAR_CHEAT );
+static ConVar mat_luxels( "mat_luxels", "0", FCVAR_CHEAT );
+static ConVar r_vertexlit_disable_csm_ifnodirlight( "r_vertexlit_disable_csm_ifnodirlight", "0" );
+static ConVar r_vertexlit_disable_redirect_to_New( "r_vertexlit_disable_redirect_to_New", "0" );
+static ConVar dev_web_burn_test_factor( "dev_web_burn_test_factor", "-1", FCVAR_CHEAT );
+static ConVar dev_web_glow_threshold( "dev_web_glow_threshold", "-1", FCVAR_CHEAT );
+static ConVar r_treesway_force_off( "r_treesway_force_off", "0", FCVAR_CHEAT );
+static ConVar r_emissiveblend_force_off( "r_emissiveblend_force_off", "0", FCVAR_CHEAT );
 
 
 //-----------------------------------------------------------------------------

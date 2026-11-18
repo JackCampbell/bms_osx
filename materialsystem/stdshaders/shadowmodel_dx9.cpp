@@ -50,9 +50,6 @@ SHADER_INIT_PARAMS()
 
 SHADER_FALLBACK
 {
-	if ( g_pHardwareConfig->GetDXSupportLevel() < 90 )
-		return "ShadowModel_DX8";
-
 	return 0;
 }
 

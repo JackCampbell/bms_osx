@@ -13,6 +13,10 @@
 #include "lightmappedgeneric_ps20.inc"
 #include "lightmappedgeneric_vs20.inc"
 #include "lightmappedgeneric_ps20b.inc"
+#include "lightmappedgeneric_vs30.inc"
+#include "lightmappedgeneric_ps30.inc"
+#include "lightmappedcleaned_vs30.inc"
+#include "lightmappedcleaned_ps30.inc"
 
 #include "tier0/memdbgon.h"
 

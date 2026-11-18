@@ -11,6 +11,8 @@
 #include <string.h>
 #include "BaseVSShader.h"
 
+static ConVar r_lightmapped_disable_redirect_to_New( "r_lightmapped_disable_redirect_to_New", "0" );
+
 
 //-----------------------------------------------------------------------------
 // Forward declarations

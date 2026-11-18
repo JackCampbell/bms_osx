@@ -11,10 +11,34 @@ from combos import Image, find_semantics, BIN
 import capstone
 
 
+def argval(M, regs, slots, src):
+    if src.startswith('e'):
+        return regs.get(src)
+    try:
+        return int(src, 0)
+    except ValueError:
+        return None
+
+
 def scan(M, sems, ad, size):
     cs = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
     events, strs = [], []
+    regs, slots, args = {}, {}, {}
     for i in cs.disasm(M.read(ad, size), ad):
+        m = re.match(r'(e\w\w), \[ebx ([+-]) (0x[0-9a-f]+)\]$', i.op_str)
+        if i.mnemonic == 'lea' and m:
+            t = (M.got + int(m.group(3), 16) * (1 if m.group(2) == '+' else -1)) & 0xffffffff
+            d = M.describe(t)
+            regs[m.group(1)] = d[1:-1].encode().decode('unicode_escape') if d and d[0] in "'\"" else ('obj', t)
+        m = re.match(r'dword ptr \[esp(?: \+ (0x[0-9a-f]+|\d+))?\], (\w+)$', i.op_str)
+        if i.mnemonic == 'mov' and m:
+            args[int(m.group(1) or '0', 0)] = argval(M, regs, slots, m.group(2))
+        m = re.match(r'dword ptr \[ebp - (0x[0-9a-f]+|\d+)\], (e\w\w)$', i.op_str)
+        if i.mnemonic == 'mov' and m:
+            slots[int(m.group(1), 0)] = regs.get(m.group(2))
+        m = re.match(r'(e\w\w), dword ptr \[ebp - (0x[0-9a-f]+|\d+)\]$', i.op_str)
+        if i.mnemonic == 'mov' and m:
+            regs[m.group(1)] = slots.get(int(m.group(2), 0))
         m = re.search(r'\[ebx ([+-]) (0x[0-9a-f]+)\]', i.op_str)
         if m and i.mnemonic != 'call':
             t = (M.got + int(m.group(2), 16) * (1 if m.group(1) == '+' else -1)) & 0xffffffff
@@ -26,12 +50,18 @@ def scan(M, sems, ad, size):
         if i.mnemonic == 'call' and i.op_str.startswith('0x'):
             n = M.names.get(int(i.op_str, 16)) or M.plt.get(int(i.op_str, 16) & ~15) or ''
             if 'ConVarC' in n:
-                events.append(('convar', strs[-2:]))
+                nargs = {'_ZN6ConVarC2EPKcS1_i': 3, '_ZN6ConVarC2EPKcS1_iS1_': 4,
+                         '_ZN6ConVarC2EPKcS1_iS1_bfbf': 8, '_ZN6ConVarC2EPKcS1_iS1_PFvP7IConVarS1_fE': 5,
+                         '_ZN6ConVarC2EPKcS1_iS1_bfbfPFvP7IConVarS1_fE': 9}.get(n, 4)
+                events.append(('convar', strs[-2:], [args.get(4 * k) for k in range(1, nargs + 1)], n))
             elif 'InsertBefore' in n or 'Grow' in n:
                 p = [s for s in strs if s.startswith('$')]
                 if p:
                     events.append(('param', p[-1]))
             strs = []
+            args = {}
+            for r in ('eax', 'ecx', 'edx'):
+                regs.pop(r, None)
     return events
 
 

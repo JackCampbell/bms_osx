@@ -12,6 +12,8 @@
 
 #include "vertexlitgeneric_dx9_helper.h"
 
+static ConVar r_rimlight( "r_rimlight", "1", FCVAR_NONE );
+
 //-----------------------------------------------------------------------------
 // Forward declarations
 //-----------------------------------------------------------------------------
