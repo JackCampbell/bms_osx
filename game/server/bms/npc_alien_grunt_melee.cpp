@@ -2,6 +2,8 @@
 
 #include "cbase.h"
 #include "ai_baseactor.h"
+#include "ai_squadslot.h"
+#include "ai_default.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -73,6 +75,25 @@ public:
 	virtual const char* GetSquadSlotDebugName( int a0 );
 	virtual bool CreateBehaviors();
 
+	enum
+	{
+		SQUAD_SLOT_CHARGE = LAST_SHARED_SQUADSLOT,
+	};
+
+	enum
+	{
+		SCHED_MGRUNT_CHARGE = LAST_SHARED_SCHEDULE,
+	};
+
+	void RangeAttack();
+	float InnateMelee1MaxRange() const;
+	float InnateMelee2MaxRange() const;
+	void ThrowSnark();
+	void AnnounceAttack();
+	void ShoveHitWorldSound();
+	void ShoveHitEntitySound();
+	void RangeAttackSound();
+
 	DEFINE_CUSTOM_AI;
 
 private:
@@ -102,12 +123,12 @@ void CNPC_AlienGrunt_Melee::Precache()
 
 Class_T CNPC_AlienGrunt_Melee::Classify()
 {
-	return BaseClass::Classify();
+	return CLASS_ALIEN_MILITARY;
 }
 
 float CNPC_AlienGrunt_Melee::GetIdealAccel() const
 {
-	return BaseClass::GetIdealAccel();
+	return GetIdealSpeed() * 2;
 }
 
 void CNPC_AlienGrunt_Melee::HandleAnimEvent( animevent_t* a0 )
@@ -117,7 +138,7 @@ void CNPC_AlienGrunt_Melee::HandleAnimEvent( animevent_t* a0 )
 
 Vector CNPC_AlienGrunt_Melee::GetAttackSpread( CBaseCombatWeapon* a0, CBaseEntity* a1 )
 {
-	return BaseClass::GetAttackSpread( a0, a1 );
+	return VECTOR_CONE_5DEGREES;
 }
 
 void CNPC_AlienGrunt_Melee::GatherConditions()
@@ -147,22 +168,22 @@ bool CNPC_AlienGrunt_Melee::QueryHearSound( CSound* a0 )
 
 void CNPC_AlienGrunt_Melee::DeathSound( CTakeDamageInfo const& a0 )
 {
-	BaseClass::DeathSound( a0 );
+	EmitSound( "npc_sounds_alien_grunt.Die" );
 }
 
 void CNPC_AlienGrunt_Melee::AlertSound()
 {
-	BaseClass::AlertSound();
+	EmitSound( "npc_sounds_alien_grunt.Alert" );
 }
 
 void CNPC_AlienGrunt_Melee::IdleSound()
 {
-	BaseClass::IdleSound();
+	EmitSound( "npc_sounds_alien_grunt.Idle" );
 }
 
 void CNPC_AlienGrunt_Melee::PainSound( CTakeDamageInfo const& a0 )
 {
-	BaseClass::PainSound( a0 );
+	EmitSound( "npc_sounds_alien_grunt.Pain" );
 }
 
 float CNPC_AlienGrunt_Melee::MaxYawSpeed()
@@ -172,17 +193,19 @@ float CNPC_AlienGrunt_Melee::MaxYawSpeed()
 
 bool CNPC_AlienGrunt_Melee::OverrideMove( float a0 )
 {
+	if ( IsCurSchedule( SCHED_MGRUNT_CHARGE ) )
+		return false;
+
 	return BaseClass::OverrideMove( a0 );
 }
 
 void CNPC_AlienGrunt_Melee::OnUpdateShotRegulator()
 {
-	BaseClass::OnUpdateShotRegulator();
 }
 
 int CNPC_AlienGrunt_Melee::RangeAttack1Conditions( float a0, float a1 )
 {
-	return BaseClass::RangeAttack1Conditions( a0, a1 );
+	return COND_NONE;
 }
 
 int CNPC_AlienGrunt_Melee::MeleeAttack1Conditions( float a0, float a1 )
@@ -197,7 +220,7 @@ int CNPC_AlienGrunt_Melee::MeleeAttack2Conditions( float a0, float a1 )
 
 float CNPC_AlienGrunt_Melee::InnateRange1MinRange()
 {
-	return BaseClass::InnateRange1MinRange();
+	return FLT_MAX;
 }
 
 float CNPC_AlienGrunt_Melee::InnateRange1MaxRange()
@@ -207,6 +230,9 @@ float CNPC_AlienGrunt_Melee::InnateRange1MaxRange()
 
 const char* CNPC_AlienGrunt_Melee::GetSquadSlotDebugName( int a0 )
 {
+	if ( a0 == SQUAD_SLOT_CHARGE )
+		return "SQUAD_SLOT_CHARGE";
+
 	return BaseClass::GetSquadSlotDebugName( a0 );
 }
 
@@ -226,3 +252,39 @@ LINK_ENTITY_TO_CLASS( npc_alien_grunt_melee, CNPC_AlienGrunt_Melee );	// sizeof 
 AI_BEGIN_CUSTOM_NPC( npc_cnpc_aliengrunt_melee, CNPC_AlienGrunt_Melee )
 AI_END_CUSTOM_NPC()
 
+void CNPC_AlienGrunt_Melee::RangeAttack()
+{
+}
+
+float CNPC_AlienGrunt_Melee::InnateMelee1MaxRange() const
+{
+	return sk_mgrunt_melee_range.GetFloat();
+}
+
+float CNPC_AlienGrunt_Melee::InnateMelee2MaxRange() const
+{
+	return sk_mgrunt_melee_jump_range.GetFloat();
+}
+
+void CNPC_AlienGrunt_Melee::ThrowSnark()
+{
+}
+
+void CNPC_AlienGrunt_Melee::AnnounceAttack()
+{
+	EmitSound( "npc_sounds_alien_grunt.AnnounceAttack" );
+}
+
+void CNPC_AlienGrunt_Melee::ShoveHitWorldSound()
+{
+	EmitSound( "npc_sounds_alien_grunt.ShoveHit" );
+}
+
+void CNPC_AlienGrunt_Melee::ShoveHitEntitySound()
+{
+	EmitSound( "Player.FallGib" );
+}
+
+void CNPC_AlienGrunt_Melee::RangeAttackSound()
+{
+}
