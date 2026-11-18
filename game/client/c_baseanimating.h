@@ -47,6 +47,7 @@ class CBoneList;
 class KeyValues;
 class CJiggleBones;
 class IBoneSetup;
+class C_ClientRagdoll;
 FORWARD_DECLARE_HANDLE( memhandle_t );
 typedef unsigned short MDLHandle_t;
 
@@ -87,6 +88,17 @@ typedef unsigned int			ClientSideAnimationListHandle_t;
 
 #define		INVALID_CLIENTSIDEANIMATION_LIST_HANDLE	(ClientSideAnimationListHandle_t)~0
 
+// Model detail effect (cl_mdldetailfx_*): blood/slime overlay state saved in the datadesc.
+struct MdlDetailFx_t
+{
+	bool	bIntialized;
+	bool	bActive;
+	short	nType;
+	float	endTime;
+	float	sOffset;
+	float	tOffset;
+	float	scale;
+};
 
 class C_BaseAnimating : public C_BaseEntity, private IModelLoadCallback
 {
@@ -151,6 +163,7 @@ public:
 	virtual int	InternalDrawModel( int flags );
 	virtual bool OnInternalDrawModel( ClientModelRenderInfo_t *pInfo );
 	virtual bool OnPostInternalDrawModel( ClientModelRenderInfo_t *pInfo );
+	virtual int UnknownVirtual251( void ) { return 0; }
 	void		DoInternalDrawModel( ClientModelRenderInfo_t *pInfo, DrawModelState_t *pState, matrix3x4_t *pBoneToWorldArray = NULL );
 
 	//
@@ -229,6 +242,7 @@ public:
 	C_BaseAnimating*	GetBoneAttachment( int i );
 	virtual void		NotifyBoneAttached( C_BaseAnimating* attachTarget );
 	virtual void		UpdateBoneAttachments( void );
+	virtual C_ClientRagdoll		*UnknownVirtual264( void );
 
 	//bool solveIK(float a, float b, const Vector &Foot, const Vector &Knee1, Vector &Knee2);
 	//void DebugIK( mstudioikchain_t *pikchain );
@@ -319,6 +333,7 @@ public:
 
 	int								GetSequence();
 	virtual void					SetSequence(int nSequence);
+	virtual void					UnknownVirtual271( int nOldSequence, int nNewSequence );
 	inline void						ResetSequence(int nSequence);
 	float							GetSequenceGroundSpeed( CStudioHdr *pStudioHdr, int iSequence );
 	inline float					GetSequenceGroundSpeed( int iSequence ) { return GetSequenceGroundSpeed(GetModelPtr(), iSequence); }
@@ -445,6 +460,7 @@ public:
 	virtual bool					ShouldResetSequenceOnNewModel( void );
 
 	virtual bool					IsViewModel() const;
+	virtual MdlDetailFx_t			*GetMdlDetailFx( void ) { return &m_mdlDetailFx; }
 	virtual void					UpdateOnRemove( void );
 
 protected:
@@ -481,8 +497,9 @@ private:
 	void							RemoveBaseAnimatingInterpolatedVars();
 
 public:
+	int								m_nDeathFlags;
+	MdlDetailFx_t					m_mdlDetailFx;
 	CRagdoll						*m_pRagdoll;
-
 	// Texture group to use
 	int								m_nSkin;
 
@@ -592,7 +609,7 @@ protected:
 	CInterpolatedVar< float >		m_iv_flCycle;
 	float							m_flOldCycle;
 	bool							m_bNoModelParticles;
-
+	int								m_nUnknown990[3];
 private:
 	float							m_flOldModelScale;
 	int								m_nOldSequence;
@@ -622,6 +639,7 @@ private:
 	bool							m_bDynamicModelAllowed;
 	bool							m_bDynamicModelPending;
 	bool							m_bResetSequenceInfoOnLoad;
+	bool							m_bUnknown9ea;
 	CRefCountedModelIndex			m_AutoRefModelIndex;
 public:
 	void							EnableDynamicModels() { m_bDynamicModelAllowed = true; }
@@ -635,6 +653,7 @@ private:
 	mutable CStudioHdr				*m_pStudioHdr;
 	mutable MDLHandle_t				m_hStudioHdr;
 	CThreadFastMutex				m_StudioHdrInitLock;
+	bool							m_bUnknownA00;
 };
 
 enum 
@@ -659,7 +678,7 @@ public:
 
 	virtual void Release( void );
 	virtual void SetupWeights( const matrix3x4_t *pBoneToWorld, int nFlexWeightCount, float *pFlexWeights, float *pFlexDelayedWeights );
-	virtual void ImpactTrace( trace_t *pTrace, int iDamageType, const char *pCustomImpactName );
+	virtual void ImpactTrace( trace_t *pTrace, float flDamage, int iDamageType, const char *pCustomImpactName );
 	void ClientThink( void );
 	void ReleaseRagdoll( void ) { m_bReleaseRagdoll = true;	}
 	bool ShouldSavePhysics( void ) { return true; }
