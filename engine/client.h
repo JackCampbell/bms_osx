@@ -72,7 +72,7 @@ public: // IConnectionlessPacketHandler interface:
 public: // CBaseClientState overrides:
 	void Disconnect( const char *pszReason, bool bShowMainMenu );
 	void FullConnect( netadr_t &adr );
-	bool SetSignonState ( int state, int count );
+	bool SetSignonState ( int state, int count, NET_SignonState *msg );
 	void PacketStart(int incoming_sequence, int outgoing_acknowledged);
 	void PacketEnd( void );
 	void FileReceived( const char *fileName, unsigned int transferID );

@@ -31,6 +31,7 @@ public:
 	// the game window specified in SetGameWindow. 
 	virtual bool	InputAttachToGameWindow() = 0;
 	virtual void	InputDetachFromGameWindow() = 0;
+	virtual void	InputReattachToGameWindow() = 0;
 
 	virtual void	PlayStartupVideos( void ) = 0;
 

@@ -1712,10 +1712,6 @@ void CGameServer::SetHibernating( bool bHibernating )
 
 		// Heartbeat ASAP
 		Steam3Server().SendUpdatedServerDetails();
-		if ( Steam3Server().SteamGameServer() )
-		{
-			Steam3Server().SteamGameServer()->ForceHeartbeat();
-		}
 	}
 }
 
@@ -2226,7 +2222,7 @@ bool SV_ActivateServer()
 		if ( replay->IsActive() )
 		{
 			// replay master already running, just activate client
-			replay->m_MasterClient->ActivatePlayer();
+			replay->m_MasterClient->ActivatePlayer( false );
 			replay->StartMaster( replay->m_MasterClient );
 		}
 		else
@@ -2266,7 +2262,7 @@ bool SV_ActivateServer()
 			if ( hltv->IsActive() && hltv->IsMasterProxy() )
 			{
 				// HLTV master already running, just activate client
-				hltv->m_MasterClient->ActivatePlayer();
+				hltv->m_MasterClient->ActivatePlayer( false );
 				hltv->StartMaster( hltv->m_MasterClient );
 			}
 			else
@@ -2296,10 +2292,6 @@ bool SV_ActivateServer()
 
 	// Heartbeat the master server in case we turned SrcTV on or off.
 	Steam3Server().SendUpdatedServerDetails();
-	if ( Steam3Server().SteamGameServer() )
-	{
-		Steam3Server().SteamGameServer()->ForceHeartbeat();
-	}
 
 	COM_TimestampedLog( "SV_ActivateServer(finished)" );
 

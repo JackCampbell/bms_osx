@@ -610,7 +610,7 @@ void CVMTPreviewPanel::Paint( void )
 	pRenderContext->SetNumBoneWeights( 0 );
 	pRenderContext->Bind( m_Material );
  	pRenderContext->BindLightmapTexture( m_pLightmapTexture );
-	pRenderContext->BindLocalCubemap( m_DefaultEnvCubemap );
+	pRenderContext->BindLocalCubemap( m_DefaultEnvCubemap, vec3_origin );
 
 	if ( m_bDrawIn3DMode || m_Material->IsSpriteCard() )
 	{
