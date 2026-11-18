@@ -1551,7 +1551,7 @@ void CAI_BaseZombie::HandleAnimEvent( animevent_t *pEvent )
 				return;
 			}
 
-			EmitSound( "NPC_BaseZombie.Swat" );
+			EmitSound( "npc_zombie.Swat" );
 			PhysicsImpactSound( pEnemy, pPhysObj, CHAN_BODY, pPhysObj->GetMaterialIndex(), physprops->GetSurfaceIndex("flesh"), 0.5, 800 );
 
 			Vector physicsCenter = pPhysicsEntity->WorldSpaceCenter();
@@ -1590,9 +1590,9 @@ void CAI_BaseZombie::HandleAnimEvent( animevent_t *pEvent )
 		right = right * 100;
 		forward = forward * 200;
 
-		QAngle qa( -15, -20, -10 );
+		QAngle qa = UTIL_QAngleFromConVar( sk_zombie_viewpunch_slash_right );
 		Vector vec = right + forward;
-		ClawAttack( GetClawAttackRange(), sk_zombie_dmg_one_slash.GetFloat(), qa, vec, ZOMBIE_BLOOD_RIGHT_HAND );
+		ClawAttack( GetClawAttackRange(), sk_zombie_dmg_one_slash.GetInt(), qa, vec, ZOMBIE_BLOOD_RIGHT_HAND );
 		return;
 	}
 
@@ -1604,19 +1604,19 @@ void CAI_BaseZombie::HandleAnimEvent( animevent_t *pEvent )
 		right = right * -100;
 		forward = forward * 200;
 
-		QAngle qa( -15, 20, -10 );
+		QAngle qa = UTIL_QAngleFromConVar( sk_zombie_viewpunch_slash_left );
 		Vector vec = right + forward;
-		ClawAttack( GetClawAttackRange(), sk_zombie_dmg_one_slash.GetFloat(), qa, vec, ZOMBIE_BLOOD_LEFT_HAND );
+		ClawAttack( GetClawAttackRange(), sk_zombie_dmg_one_slash.GetInt(), qa, vec, ZOMBIE_BLOOD_LEFT_HAND );
 		return;
 	}
 
 	if ( pEvent->Event() == AE_ZOMBIE_ATTACK_BOTH )
 	{
 		Vector forward;
-		QAngle qaPunch( 45, random->RandomInt(-5,5), random->RandomInt(-5,5) );
+		QAngle qaPunch = UTIL_QAngleFromConVar( sk_zombie_viewpunch_slash_both );
 		AngleVectors( GetLocalAngles(), &forward );
 		forward = forward * 200;
-		ClawAttack( GetClawAttackRange(), sk_zombie_dmg_one_slash.GetFloat(), qaPunch, forward, ZOMBIE_BLOOD_BOTH_HANDS );
+		ClawAttack( GetClawAttackRange(), sk_zombie_dmg_one_slash.GetInt(), qaPunch, forward, ZOMBIE_BLOOD_BOTH_HANDS );
 		return;
 	}
 
