@@ -438,6 +438,21 @@ FORCEINLINE void InitIntParam( int nIndex, IMaterialVar **params, int nValue )
 	}
 }
 
+inline void ClampFixedLightingAndWarn( int &nFixedLighting, int nMin, int nMax )
+{
+	if ( nFixedLighting < nMin || nFixedLighting > nMax )
+	{
+		Warning( "========================================================================\n" );
+		Warning( "========================================================================\n" );
+		Warning( "========================================================================\n" );
+		Warning( "Material uses an out of range FIXED_LIGHTING of %d. Should be in [%d,%d].\nGive a programmer a repro case, or look at your modified vmt files\n", nFixedLighting, nMin, nMax );
+		Warning( "========================================================================\n" );
+		Warning( "========================================================================\n" );
+		Warning( "========================================================================\n" );
+		nFixedLighting = 0;
+	}
+}
+
 
 class ConVar;
 

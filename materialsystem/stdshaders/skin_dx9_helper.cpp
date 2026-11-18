@@ -972,15 +972,41 @@ void DrawSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamic
 
 {
 	bool bHasFlashlight = pShader->UsingFlashlight( params );
-	if ( bHasFlashlight && ( IsX360() || r_flashlight_version2.GetInt() ) )
+	bool bIsTranslucent = pShader->IsTranslucent( params );
+	bool bUsingGBuffer = pShader->UsingGBuffer( params );
+	bool bForward = g_pConfig->bEditMode || pShader->CanUseEditorMaterials();
+
+	int nGBufferMode;
+	if ( pShader->IsSnapshotting() )
 	{
-		DrawSkin_DX9_Internal( pShader, params, pShaderAPI,
-			pShaderShadow, false, info, vertexCompression, pContextDataPtr++ );
-		if ( pShaderShadow )
+		if ( bUsingGBuffer && bIsTranslucent )
+			return;
+		nGBufferMode = 2;
+	}
+	else
+	{
+		int nFixedLighting = pShaderAPI->GetIntRenderingParameter( INT_RENDERPARM_ENABLE_FIXED_LIGHTING );
+		ClampFixedLightingAndWarn( nFixedLighting, 0, 1 );
+		bForward = bForward || nFixedLighting;
+		nGBufferMode = pShaderAPI->GetGBufferMode();
+		if ( nGBufferMode == GPU_GBUFFER_MODE_ON && bIsTranslucent )
+			return;
+	}
+
+	if ( !bForward )
+	{
+		if ( bUsingGBuffer )
 		{
-			pShader->SetInitialShadowState( );
+			DrawGBSkin_GBuffer_DX9( pShader, params, pShaderAPI, pShaderShadow, info, vertexCompression, pContextDataPtr );
+		}
+		else
+		{
+			DrawGBSkin_DX9( pShader, params, pShaderAPI, pShaderShadow, bHasFlashlight, info, vertexCompression, nGBufferMode, pContextDataPtr );
 		}
 	}
-	DrawSkin_DX9_Internal( pShader, params, pShaderAPI,
-		pShaderShadow, bHasFlashlight, info, vertexCompression, pContextDataPtr );
+	else
+	{
+		DrawSkin_DX9_Internal( pShader, params, pShaderAPI,
+			pShaderShadow, bHasFlashlight, info, vertexCompression, pContextDataPtr );
+	}
 }

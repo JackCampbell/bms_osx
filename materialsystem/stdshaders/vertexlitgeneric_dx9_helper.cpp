@@ -33,6 +33,9 @@
 
 static inline bool WantsSkinShader( IMaterialVar** params, const VertexLitGeneric_DX9_Vars_t &info )
 {
+	if ( ( info.m_nWebShader != -1 ) && ( params[info.m_nWebShader]->GetIntValue() == 1 ) )
+		return true;
+
 	if ( info.m_nPhong == -1)								// Don't use skin without Phong
 		return false;
 	
@@ -1450,15 +1453,54 @@ void DrawVertexLitGeneric_DX9( CBaseVSShader *pShader, IMaterialVar** params, IS
 		DrawSkin_DX9( pShader, params, pShaderAPI, pShaderShadow, info, vertexCompression, pContextDataPtr );
 		return;
 	}
-	
-	bool bReceiveFlashlight = bVertexLitGeneric;
-	bool bNewFlashlight = IsX360();
-	if ( bNewFlashlight )
-	{
-		bReceiveFlashlight = bReceiveFlashlight || ( GetIntParam( info.m_nReceiveFlashlight, params ) != 0 );
-	}
-	bool bHasFlashlight = bReceiveFlashlight && pShader->UsingFlashlight( params );
 
-	DrawVertexLitGeneric_DX9_Internal( pShader, params, pShaderAPI,
-		pShaderShadow, bVertexLitGeneric, bHasFlashlight, info, vertexCompression, pContextDataPtr );
+	bool bDepthBlend = ( info.m_nDepthBlend != -1 ) && ( params[info.m_nDepthBlend]->GetIntValue() != 0 );
+	bool bIsTranslucent = pShader->IsTranslucent( params );
+	bool bUsingGBuffer = pShader->UsingGBuffer( params );
+	bool bForward = ( !bUsingGBuffer && !bVertexLitGeneric ) || g_pConfig->bEditMode || pShader->CanUseEditorMaterials() || bDepthBlend;
+	if ( !bForward )
+		bForward = g_pHardwareConfig->GetDXSupportLevel() < 95;
+
+	int nGBufferMode;
+	if ( pShader->IsSnapshotting() )
+	{
+		if ( bUsingGBuffer && bIsTranslucent )
+			return;
+		nGBufferMode = 2;
+	}
+	else
+	{
+		int nFixedLighting = pShaderAPI->GetIntRenderingParameter( INT_RENDERPARM_ENABLE_FIXED_LIGHTING );
+		ClampFixedLightingAndWarn( nFixedLighting, 0, 1 );
+		bForward = bForward || nFixedLighting;
+		nGBufferMode = pShaderAPI->GetGBufferMode();
+		if ( nGBufferMode == GPU_GBUFFER_MODE_ON && bIsTranslucent )
+			return;
+	}
+
+	if ( !bForward )
+	{
+		if ( bUsingGBuffer )
+		{
+			DrawGBProp_GBuffer_DX9( pShader, params, pShaderAPI, pShaderShadow, bVertexLitGeneric, info, vertexCompression, pContextDataPtr );
+		}
+		else
+		{
+			DrawGBProp_DX9( pShader, params, pShaderAPI, pShaderShadow, bVertexLitGeneric, false, info, vertexCompression, nGBufferMode, pContextDataPtr );
+		}
+	}
+	else
+	{
+		bool bHasFlashlight = bVertexLitGeneric && pShader->UsingFlashlight( params );
+		if ( r_vertexlit_disable_redirect_to_New.GetBool() )
+		{
+			DrawVertexLitGeneric_DX9_Internal( pShader, params, pShaderAPI,
+				pShaderShadow, bVertexLitGeneric, bHasFlashlight, info, vertexCompression, pContextDataPtr );
+		}
+		else
+		{
+			DrawVertexLitGeneric_DX9_Internal( pShader, params, pShaderAPI,
+				pShaderShadow, bVertexLitGeneric, bHasFlashlight, info, vertexCompression, pContextDataPtr );
+		}
+	}
 }

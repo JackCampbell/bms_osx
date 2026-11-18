@@ -32,6 +32,14 @@ void DrawSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamic
 				   VertexLitGeneric_DX9_Vars_t &info, VertexCompressionType_t vertexCompression,
 				   CBasePerMaterialContextData **pContextDataPtr );
 
-				   
+void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAPI *pShaderAPI,
+							 IShaderShadow* pShaderShadow,
+							 VertexLitGeneric_DX9_Vars_t &info, VertexCompressionType_t vertexCompression,
+							 CBasePerMaterialContextData **pContextDataPtr );
+void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAPI *pShaderAPI,
+					 IShaderShadow* pShaderShadow, bool bHasFlashlight,
+					 VertexLitGeneric_DX9_Vars_t &info, VertexCompressionType_t vertexCompression,
+					 int nGBufferMode, CBasePerMaterialContextData **pContextDataPtr );
+
 
 #endif // SKIN_DX9_HELPER_H
