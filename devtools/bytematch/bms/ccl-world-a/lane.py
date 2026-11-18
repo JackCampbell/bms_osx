@@ -26,12 +26,18 @@ MANIFEST = os.path.join(BMS, 'manifest-client', 'client.manifest.json')
 RETAIL = fm_retail = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/client.so'
 
 
-# Manifest boundary errors: retail functions the manifest gives to a lane TU that belong to a TU
-# outside the lane. (link, first, end, owner)
-NOT_OURS = [
+# Manifest boundary errors: retail functions [first, end) the manifest gives to TU `link` that belong
+# to TU `to` (None: a TU outside the lane). (link, first, end, to)
+MOVED = [
     # PrecacheHUDPostProcessingEffects::Cache and its neighbours are TU 206's (its static init
-    # registers that client effect); TU 204's own code ends with the render-targets constructor.
-    (204, 0x3a9e90, 0x3aa640, 'link 206 (bms-ccl-hud)'),
+    # registers that client effect, bms-ccl-hud); TU 204's own code ends with the render-targets
+    # constructor.
+    (204, 0x3a9e90, 0x3aa640, None),
+    # PrecacheHitSounds' PrecacheResources and CBlackMesaHitSounds::Init open TU 241.
+    (240, 0x3dd730, 0x3dd8b0, 241),
+    # The $dtrail_* material reader and its neighbours follow TU 241's implicit destructors and
+    # open TU 242.
+    (241, 0x3ddd30, 0x3de080, 242),
 ]
 
 
@@ -57,13 +63,17 @@ def lane_tus(padding=None):
     for t in out:
         t['path'] = cur.get(t['link'], t['path'])
         t['fns'] = [dict(addr=int(f[0], 16), size=f[1], name=f[2], conf=f[3]) for f in by[t['link']]['functions']]
-        for link, lo, hi, _ in NOT_OURS:
-            if link == t['link']:
-                t['fns'] = [f for f in t['fns'] if not lo <= f['addr'] < hi]
-        if R is not None:
+        t['items'] = by[t['link']].get('items', {})
+    links = {t['link']: t for t in out}
+    for link, lo, hi, to in MOVED:
+        moved = [f for f in links[link]['fns'] if lo <= f['addr'] < hi]
+        links[link]['fns'] = [f for f in links[link]['fns'] if not lo <= f['addr'] < hi]
+        if to is not None:
+            links[to]['fns'] = sorted(links[to]['fns'] + moved, key=lambda f: f['addr'])
+    if R is not None:
+        for t in out:
             # alignment padding the manifest took for a function: "jmp over" + nops
             t['fns'] = [f for f in t['fns'] if not is_padding(fm.retail_bytes(R, f['addr'], f['size']))]
-        t['items'] = by[t['link']].get('items', {})
     return out
 
 
