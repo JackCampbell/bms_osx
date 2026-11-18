@@ -42,12 +42,48 @@ enum BlackMesaWeaponID_t
 	WEAPON_MAX
 };
 
+// Returned by DetenatorIDToClassname() for grenades and projectiles
+enum BMDetenatorID
+{
+	DETENATOR_MP5_CONTACT = 0,
+	DETENATOR_FRAG,
+	DETENATOR_TRIPMINE,
+	DETENATOR_SATCHEL,
+	DETENATOR_RPG,
+	DETENATOR_APACHE_RPG,
+	DETENATOR_BOLT,
+	DETENATOR_SPIT,
+	DETENATOR_ELECTRIC_BALL,
+	DETENATOR_TANK_SHELL,
+	DETENATOR_MORTAR_SMALL,
+	DETENATOR_MORTAR_LARGE,
+	DETENATOR_HORNET,
+	DETENATOR_NUKE,
+	DETENATOR_TOW,
+	DETENATOR_ELECTRIC_BALL_LARGE,
+	DETENATOR_THUNDERBALL,
+	DETENATOR_ELECTROCLUSTER_PARENT,
+	DETENATOR_ELECTROCLUSTER_INTERMEDIATE,
+	DETENATOR_ELECTROCLUSTER_CHUNK,
+	DETENATOR_ELECTRIC_BALL_2,
+	DETENATOR_ELECTRIC_BALL_LARGE_2,
+
+	DETENATOR_MAX
+};
+
 #define ITEM_MAX		30
 #define AMMO_MAX		17
-#define DETENATOR_MAX	22
 
 const char *WeaponIDToClassname( int iWeaponID );
 int ClassnameToWeaponID( const char *pszClassname );
+#ifndef CLIENT_DLL
+class CBaseAnimating;
+CBaseAnimating *CreateWeaponTracedBoneMergeEntity( const char *pszClassname, CBaseAnimating *pOwner );
+bool GenerateWeaponTracedBoneMergePosition( CBaseAnimating *pEntity, Vector &vecOrigin, QAngle &angAngles, CBaseAnimating *pOwner );
+bool GenerateWeaponTracedBoneMergePositionDentenatorVersion( CBaseAnimating *pEntity, Vector &vecOrigin, QAngle &angAngles, CBaseAnimating *pOwner );
+#endif
+const char *DamageIDToClassname( unsigned int iDamageID );
+unsigned int ClassnameToDamageID( const char *pszClassname );
 const char *ItemIDToClassname( int iItemID );
 int ClassnameToItemID( const char *pszClassname );
 const char *AmmoIDToAmmoName( int iAmmoID );
