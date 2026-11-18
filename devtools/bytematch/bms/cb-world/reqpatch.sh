@@ -16,16 +16,18 @@ REQ=devtools/bytematch/bms/requests
 idx=$(mktemp)
 GIT_INDEX_FILE=$idx git read-tree HEAD
 for p in "$REQ"/server-r2-*.patch "$OVERLAY"/*.patch; do
-  [ -s "$p" ] && GIT_INDEX_FILE=$idx git apply --cached --whitespace=nowarn "$p"
+  [ -s "$p" ] || continue
+  GIT_INDEX_FILE=$idx git apply --cached --whitespace=nowarn "$p" 2>/dev/null || echo "skipped (already in HEAD or stale): $p" >&2
 done
 base=$(GIT_INDEX_FILE=$idx git write-tree)
 rm -f "$idx"
-files=$(git diff --name-only "$base" | while read f; do [ -f "$f" ] && git ls-files --error-unmatch "$f" >/dev/null 2>&1 && echo "$f"; done \
+files=$(git diff --name-only "$base" | while read f; do [ -f "$f" ] && git ls-files --error-unmatch "$f" >/dev/null 2>&1 && ! git diff --quiet HEAD -- "$f" && echo "$f"; done \
   | grep -vxF -f "$LIST" | grep -v '^devtools/bytematch/bms/' || true)
-server=$(echo "$files" | grep -E '^game/(server|shared)/' || true)
+weapons=$(echo "$files" | grep -E '^game/(server|shared)/bms/' || true)
+server=$(echo "$files" | grep -E '^game/(server|shared)/' | grep -vE '^game/(server|shared)/bms/' || true)
 tier=$(echo "$files" | grep -E '^(tier0|tier1|mathlib|vstdlib|public/(tier0|tier1|mathlib|vstdlib))/' || true)
 headers=$(echo "$files" | grep -E '^(public|common)/' | grep -vE '^public/(tier0|tier1|mathlib|vstdlib)/' || true)
-for pair in "server:$server" "tier:$tier" "headers:$headers"; do
+for pair in "weapons:$weapons" "server:$server" "tier:$tier" "headers:$headers"; do
   owner=${pair%%:*}; fl=${pair#*:}
   out=$REQ/cb-world-$owner.patch
   if [ -n "$fl" ]; then git diff "$base" -- $fl > "$out"; echo "$out: $(echo $fl | wc -w) files"; else rm -f "$out"; fi
