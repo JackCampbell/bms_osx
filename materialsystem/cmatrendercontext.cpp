@@ -178,7 +178,7 @@ InitReturnVal_t CMatRenderContextBase::Init( )
 	MEM_ALLOC_CREDIT();
 	if ( !sm_nInitializeCount )
 	{
-		int nSize = 2200 * 1024;
+		int nSize = 4400 * 1024;
 		int nCommitSize = 32 * 1024;
 
 #ifdef SWDS
@@ -1792,7 +1792,12 @@ void CMatRenderContext::CommitRenderTargetAndViewport( void )
 		// If we're dealing with the back buffer
 		if ( element.m_pRenderTargets[rt] == NULL )
 		{
-			g_pShaderAPI->SetRenderTargetEx(rt); // No texture parameter here indicates back buffer
+			ShaderAPITextureHandle_t hDepthTexture = SHADER_RENDERTARGET_DEPTHBUFFER;
+			if ( element.m_pDepthTexture )
+			{
+				hDepthTexture = static_cast<ITextureInternal*>( element.m_pDepthTexture )->GetTextureHandle( 0 );
+			}
+			g_pShaderAPI->SetRenderTargetEx( rt, SHADER_RENDERTARGET_BACKBUFFER, hDepthTexture );
 			
 			if ( IsPC() )
 			{
@@ -2938,46 +2943,6 @@ bool CMatRenderContext::GetFlashlightMode( ) const
 void CMatRenderContext::SetFlashlightStateEx( const FlashlightState_t &state, const VMatrix &worldToTexture, ITexture *pFlashlightDepthTexture )
 {
 	g_pShaderAPI->SetFlashlightStateEx( state, worldToTexture, pFlashlightDepthTexture );
-	if ( IsPC() && g_config.dxSupportLevel <= 70 )
-	{
-		// Going to go ahead and set a single hardware light here to do all lighting except for
-		// the spotlight falloff function, which is done with a texture.
-		SetAmbientLight( 0.0f, 0.0f, 0.0f );
-		static Vector4D blackCube[6];
-		int i;
-		for( i = 0; i < 6; i++ )
-		{
-			blackCube[i].Init( 0.0f, 0.0f, 0.0f, 0.0f );
-		}
-		SetAmbientLightCube( blackCube );		
-
-		// Disable all the lights except for the first one.
-		for( i = 1; i < HardwareConfig()->MaxNumLights(); ++i )
-		{
-			LightDesc_t desc;
-			desc.m_Type = MATERIAL_LIGHT_DISABLE;
-			SetLight( i, desc );
-		}
-
-		LightDesc_t desc;
-		desc.m_Type = MATERIAL_LIGHT_POINT;
-		desc.m_Attenuation0 = state.m_fConstantAtten;
-		desc.m_Attenuation1 = state.m_fLinearAtten;
-		desc.m_Attenuation2 = state.m_fQuadraticAtten;
-		// flashlightfixme: I don't know why this scale has to be here to get fixed function lighting to work.
-		desc.m_Color.x = state.m_Color[0] * 17000.0f;
-		desc.m_Color.y = state.m_Color[1] * 17000.0f;
-		desc.m_Color.z = state.m_Color[2] * 17000.0f;
-		desc.m_Position = state.m_vecLightOrigin;
-
-		QAngle angles;
-		QuaternionAngles( state.m_quatOrientation, angles );
-		AngleVectors( angles, &desc.m_Direction );
-
-		desc.m_Range = state.m_FarZ;
-		desc.m_Falloff = 0.0f;
-		SetLight( 0, desc );
-	}
 }
 
 void CMatRenderContext::SetScissorRect( const int nLeft, const int nTop, const int nRight, const int nBottom, const bool bEnableScissor )

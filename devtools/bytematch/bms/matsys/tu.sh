@@ -20,7 +20,7 @@ for t in "$@"; do
 done
 mkdir -p "$SRC/obj_logs/tu"
 log=$SRC/obj_logs/tu/$(echo "$@" | tr ' ' '_' | cut -c1-80).log
-TARGET="$targets" MAKEVARS="ARCH_FLAGS='-m32 -march=i686 -msse -mfpmath=sse'" \
+TARGET="$targets" MAKEVARS="ARCH_FLAGS='-m32 -march=i686 -msse -mfpmath=sse' BASE_CXXFLAGS=-std=${STD:-gnu++11}" \
   "$SRC/devtools/bytematch/bms/linux/build_proj.sh" "$SRC" "$PROJ" "$MAK" "$VAR" \
   -fPIC -finline-functions -fno-tree-vectorize > "$log" 2>&1
 if grep -qE ' error:|\*\*\* ' "$log"; then

@@ -14,8 +14,8 @@ if ! grep -q -- "--retail-map" "$M"; then
   git show bms-build:devtools/bytematch/bms/linux/fnmatch_named.py > "$M"
 fi
 rm -rf materialsystem/obj_c materialsystem/shaderlib/obj_c
-JOBS=${JOBS:-6} devtools/bytematch/bms/linux/build_batch.sh c materialsystem:materialsystem_linux32.mak
-JOBS=${JOBS:-6} devtools/bytematch/bms/linux/build_batch.sh c materialsystem/shaderlib:shaderlib_linux32.mak > /dev/null
+MAKEVARS_EXTRA="BASE_CXXFLAGS=-std=${STD:-gnu++11}" JOBS=${JOBS:-6} devtools/bytematch/bms/linux/build_batch.sh c materialsystem:materialsystem_linux32.mak
+MAKEVARS_EXTRA="BASE_CXXFLAGS=-std=${STD:-gnu++11}" JOBS=${JOBS:-6} devtools/bytematch/bms/linux/build_batch.sh c materialsystem/shaderlib:shaderlib_linux32.mak > /dev/null
 mkdir -p obj_logs/res
 devtools/bytematch/.venv-bms/bin/python "$M" --quiet --no-search --retail-map "$MAP" --json obj_logs/res/$1.json \
   $R/bin/materialsystem.so materialsystem/obj_c materialsystem/shaderlib/obj_c/ShaderDLL.o materialsystem/shaderlib/obj_c/shaderlib_cvar.o

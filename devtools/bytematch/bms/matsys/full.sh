@@ -8,10 +8,10 @@ cd "$SRC"
 VAR=${VAR:-s}
 MAK=${MAK:-materialsystem_linux32_srv.mak}
 rm -rf materialsystem/obj_$VAR
-JOBS=${JOBS:-6} devtools/bytematch/bms/linux/build_batch.sh $VAR materialsystem:$MAK
+MAKEVARS_EXTRA="BASE_CXXFLAGS=-std=${STD:-gnu++11}" JOBS=${JOBS:-6} devtools/bytematch/bms/linux/build_batch.sh $VAR materialsystem:$MAK
 # shaderlib: only ShaderDLL.cpp and shaderlib_cvar.cpp are linked into materialsystem
 rm -rf materialsystem/shaderlib/obj_$VAR
-JOBS=${JOBS:-6} devtools/bytematch/bms/linux/build_batch.sh $VAR materialsystem/shaderlib:shaderlib_linux32_srv.mak > /dev/null
+MAKEVARS_EXTRA="BASE_CXXFLAGS=-std=${STD:-gnu++11}" JOBS=${JOBS:-6} devtools/bytematch/bms/linux/build_batch.sh $VAR materialsystem/shaderlib:shaderlib_linux32_srv.mak > /dev/null
 grep -E ' error:' obj_logs/build_materialsystem_$VAR.log | sed 's|/workspace/src/||' | head -20
 R=/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286
 mkdir -p obj_logs/res
