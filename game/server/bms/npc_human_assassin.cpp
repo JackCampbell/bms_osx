@@ -362,11 +362,6 @@ BEGIN_DATADESC( CNPC_Human_Assassin )	// base CAI_BaseActor
 	DEFINE_EMBEDDED( m_Sentences ),	// +0x11a8 td=CAI_SentenceBase
 END_DATADESC()
 
-IMPLEMENT_SERVERCLASS_ST( CNPC_Human_Assassin, DT_NPC_Human_Assassin )
-END_SEND_TABLE()
-
-LINK_ENTITY_TO_CLASS( npc_human_assassin, CNPC_Human_Assassin );	// sizeof 4544
-
 AI_BEGIN_CUSTOM_NPC( npc_cnpc_human_assassin, CNPC_Human_Assassin )
 
 	DECLARE_CONDITION( COND_ASSASSIN_FORCE_FLIP )
@@ -448,4 +443,11 @@ AI_BEGIN_CUSTOM_NPC( npc_cnpc_human_assassin, CNPC_Human_Assassin )
 	)
 
 AI_END_CUSTOM_NPC()
+
+IMPLEMENT_SERVERCLASS_ST( CNPC_Human_Assassin, DT_NPC_Human_Assassin )
+END_SEND_TABLE()
+
+LINK_ENTITY_TO_CLASS( npc_human_assassin, CNPC_Human_Assassin );	// sizeof 4544
+
+
 
