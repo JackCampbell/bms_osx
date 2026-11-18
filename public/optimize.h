@@ -44,10 +44,22 @@ struct Vertex_t
 	unsigned char boneWeightIndex[MAX_NUM_BONES_PER_VERT];
 	unsigned char numBones;
 
-	unsigned short origMeshVertID;
+	int origMeshVertID;
 
 	// for sw skinned verts, these are indices into the global list of bones
 	// for hw skinned verts, these are hardware bone indices
+	char boneID[MAX_NUM_BONES_PER_VERT];
+};
+
+// Vertex_t with the original 16-bit mesh vertex index
+struct OriginalVertex_t
+{
+	DECLARE_BYTESWAP_DATADESC();
+	unsigned char boneWeightIndex[MAX_NUM_BONES_PER_VERT];
+	unsigned char numBones;
+
+	unsigned short origMeshVertID;
+
 	char boneID[MAX_NUM_BONES_PER_VERT];
 };
 
