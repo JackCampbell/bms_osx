@@ -1,0 +1,14 @@
+diff --git a/game/shared/takedamageinfo.h b/game/shared/takedamageinfo.h
+index 43dfdf49..8e7c8026 100644
+--- a/game/shared/takedamageinfo.h
++++ b/game/shared/takedamageinfo.h
+@@ -133,6 +133,9 @@ protected:
+ 
+ 	float			m_flDamageForForce;
+ 
++	float			m_flUnknown64;			// Black Mesa: read as a float by damage code; name unknown
++	int				m_eCritType;			// Black Mesa: CTakeDamageInfo::SetCritType( ECritType ) writes it
++
+ 	DECLARE_SIMPLE_DATADESC();
+ };
+ 
