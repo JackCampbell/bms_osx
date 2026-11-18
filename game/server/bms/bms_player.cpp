@@ -42,6 +42,7 @@
 #include "info_camera_link.h"
 #include "point_camera.h"
 #include "script_intro.h"
+#include "ammodef.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -1808,11 +1809,12 @@ void CBlackMesaPlayer::OnFinishDuck(  )
 
 //-----------------------------------------------------------------------------
 // TODO(decomp) CBlackMesaPlayerAnimState is declared by bm_playeranimstate (weapons lane);
-// only the member SetupBones needs is declared here until that header exists.
+// only the members this file needs are declared here until that header exists.
 class CBlackMesaPlayerAnimState
 {
 public:
 	const QAngle &GetRenderAngles();
+	void Update( float eyeYaw, float eyePitch );
 };
 
 void CBlackMesaPlayer::SetupBones( matrix3x4_t *pBoneToWorld, int boneMask )
@@ -3830,10 +3832,46 @@ void CBlackMesaPlayer::AddTripmine( CBaseEntity *pTripmine )
 }
 
 //-----------------------------------------------------------------------------
-CBaseEntity		* CBlackMesaPlayer::CreateAmmoBox(  )
+void CBlackMesaPlayer::CreateAmmoBox(  )
 {
-	// TODO(decomp) 0x5fb0d0
-	return NULL;
+	CUtlVector< SDroppedAmmo > ammo;
+	ammo.AddMultipleToTail( AMMO_MAX );
+
+	for ( int i = 1; i < AMMO_MAX; i++ )
+	{
+		ammo[i].m_iAmount = GetAmmoCount( i );
+		ammo[i].m_iAmmoType = i;
+	}
+
+	// Add whatever is left in the weapons' clips
+	for ( int i = 0; i < MAX_WEAPONS; i++ )
+	{
+		if ( !m_hMyWeapons[i] )
+			continue;
+
+		if ( m_hMyWeapons[i]->UsesPrimaryAmmo() )
+		{
+			int iAmmoType = m_hMyWeapons[i]->GetPrimaryAmmoType();
+			if ( iAmmoType > 0 && iAmmoType < AMMO_MAX && m_hMyWeapons[i]->m_iClip1 > 0 )
+			{
+				int iMaxCarry = GetAmmoDef()->MaxCarry( iAmmoType );
+				ammo[iAmmoType].m_iAmount = MIN( ammo[iAmmoType].m_iAmount + m_hMyWeapons[i]->m_iClip1, iMaxCarry );
+			}
+		}
+
+		if ( m_hMyWeapons[i]->UsesSecondaryAmmo() )
+		{
+			int iAmmoType = m_hMyWeapons[i]->GetSecondaryAmmoType();
+			if ( iAmmoType > 0 && iAmmoType < AMMO_MAX && m_hMyWeapons[i]->m_iClip2 > 0 )
+			{
+				int iMaxCarry = GetAmmoDef()->MaxCarry( iAmmoType );
+				ammo[iAmmoType].m_iAmount = MIN( ammo[iAmmoType].m_iAmount + m_hMyWeapons[i]->m_iClip2, iMaxCarry );
+			}
+		}
+	}
+
+	DropAmmoBox( ammo );
+	RemoveAllWeapons();
 }
 
 //-----------------------------------------------------------------------------
@@ -3962,22 +4000,147 @@ void CBlackMesaPlayer::CheatImpulseCommands( int iImpulse )
 //-----------------------------------------------------------------------------
 void CBlackMesaPlayer::PostThink(  )
 {
-	// TODO(decomp) 0x5fd6d0
+	UpdateFXVolume();
+
 	BaseClass::PostThink();
+
+	QAngle angles = GetLocalAngles();
+	angles[PITCH] = 0;
+	SetLocalAngles( angles );
+
+	// Store the eye angles pitch so the client can compute its animation state correctly.
+	const QAngle &eyeAngles = EyeAngles();
+	m_angEyeAngles.SetX( eyeAngles.x );
+	m_angEyeAngles.SetY( eyeAngles.y );
+	m_angEyeAngles.SetZ( eyeAngles.z );
+
+	m_PlayerAnimState->Update( m_angEyeAngles[YAW], m_angEyeAngles[PITCH] );
+
+	if ( !g_fGameOver && !IsPlayerLockedInPlace() && IsAlive() )
+	{
+		HandleAdmireGlovesAnimation();
+	}
+
+	if ( player_debug_hulls.GetBool() )
+	{
+	}
 }
 
 //-----------------------------------------------------------------------------
 int CBlackMesaPlayer::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 {
-	// TODO(decomp) 0x5fdc40
+	if ( info.GetDamageType() & DMG_DROWN )
+	{
+		if ( m_idrowndmg == m_idrownrestored )
+		{
+			EmitSound( GetDrownStartSound() );
+		}
+		else
+		{
+			EmitSound( GetDrownContinueSound() );
+		}
+	}
+
+	if ( info.GetDamageType() & DMG_BURN )
+	{
+		EmitSound( GetBurnPainSound() );
+	}
+
+	if ( ( info.GetDamageType() & DMG_SLASH ) && ( m_afPhysicsFlags & PFLAG_USING ) )
+	{
+		SuspendUse( 0.5f );
+	}
+
+	// Let the client know about damage
+	CSingleUserRecipientFilter user( this );
+	user.MakeReliable();
+	UserMessageBegin( user, "TakeDamage" );
+		WRITE_LONG( info.GetDamageType() );
+		WRITE_SHORT( info.GetInflictor() ? info.GetInflictor()->entindex() : entindex() );
+		WRITE_VEC3COORD( info.GetInflictor() ? info.GetInflictor()->GetAbsOrigin() : GetLocalOrigin() );
+	MessageEnd();
+
+	PainSound( info );
+
+	// Drop the current expression when the player gets hurt badly
+	int nLowHealth = GetMaxHealth() * 0.25f;
+	if ( m_iHealth <= nLowHealth && m_iHealthBeforeDamage > nLowHealth )
+	{
+		if ( m_hExpressionSceneEnt )
+		{
+			StopScriptedScene( this, m_hExpressionSceneEnt );
+		}
+
+		m_flNextRandomExpressionTime = gpGlobals->curtime;
+	}
+
 	return BaseClass::OnTakeDamage_Alive( info );
 }
 
 //-----------------------------------------------------------------------------
 void CBlackMesaPlayer::Event_Killed( const CTakeDamageInfo &info )
 {
-	// TODO(decomp) 0x5fdf50
+	// TODO(decomp) retail first drops a live grenade when the active weapon is a primed
+	// weapon_frag (CBlackMesaBaseDetonator::Create( DETENATOR_FRAG, ... ) with the remaining
+	// fuse time); CWeapon_Frag is declared only in weapon_frag.cpp (weapons lane).
+
+	m_bHoldingUse = false;
+
+	Speak( "TLK_PLAYER_DEATH" );
+
 	BaseClass::Event_Killed( info );
+
+	if ( !g_pGameRules->IsMultiplayer() )
+	{
+		RemoveAllItems( true );
+	}
+	else if ( BlackMesaMPGameRules()->ShouldCanistersDropOnDeath() )
+	{
+		CreateAmmoBox();
+	}
+
+	StateTransition( STATE_DYING );
+
+	CBaseEntity *pKiller = NULL;
+	if ( info.GetAttacker() && info.GetAttacker()->IsPlayer() )
+	{
+		pKiller = ToBlackMesaPlayer( info.GetAttacker() );
+	}
+
+	ResetDomination( info.GetAttacker() );
+
+	ClearZoomOwner();
+
+	int nDeathFlags = ShouldPlayerGib( info );
+
+	if ( pKiller )
+	{
+		m_hObserverTarget.Set( pKiller );
+		SetFOV( this, 0 );
+	}
+	else
+	{
+		m_hObserverTarget.Set( NULL );
+	}
+
+	DeathCamEntity();
+
+	RemoveLongJump();
+
+	if ( g_pGameRules->ShouldCreateRagdoll( this ) )
+	{
+		CreateRagdollEntity( nDeathFlags );
+	}
+
+	m_iHealth = 0;
+
+	if ( GetPlayerProxy() )
+	{
+		variant_t variant;
+		GetPlayerProxy()->FireNamedOutput( "PlayerDied", variant, this, this );
+	}
+
+	NotifyScriptsOfDeath();
 }
 
 //-----------------------------------------------------------------------------
@@ -4135,8 +4298,66 @@ void CBlackMesaPlayer::SetupVisibility( CBaseEntity *pViewEntity, unsigned char 
 //-----------------------------------------------------------------------------
 void CBlackMesaPlayer::Event_KilledOther( CBaseEntity *pVictim, const CTakeDamageInfo &info )
 {
-	// TODO(decomp) 0x5fede0
 	BaseClass::Event_KilledOther( pVictim, info );
+
+	// Tell all my allies that I killed something
+	CAI_BaseNPC **ppAIs = g_AI_Manager.AccessAIs();
+	for ( int i = 0; i < g_AI_Manager.NumAIs(); i++ )
+	{
+		if ( ppAIs[i] && ppAIs[i]->IRelationType( this ) == D_LI )
+		{
+			ppAIs[i]->OnPlayerKilledOther( pVictim, info );
+		}
+	}
+
+	if ( !pVictim || !pVictim->IsPlayer() )
+		return;
+
+	CBlackMesaPlayer *pVictimPlayer = ToBlackMesaPlayer( pVictim );
+
+	bool bWasDominating = IsDominating( pVictimPlayer );
+	bool bWasDominated = pVictimPlayer->IsDominating( this );
+	UpdateDomination( pVictim );
+	bool bIsDominating = IsDominating( pVictimPlayer );
+
+	bool bRevenge = false;
+	if ( !g_pGameRules || g_pGameRules->IsMultiplayer() )
+	{
+		if ( entindex() != pVictimPlayer->entindex() )
+		{
+			bRevenge = pVictimPlayer->m_iKillsAgainstPlayer[entindex()] < bm_domination_streak.GetInt();
+		}
+	}
+
+	const char *pszDomination;
+	if ( bRevenge && bWasDominated )
+	{
+		pszDomination = "domination:revenge";
+	}
+	else if ( !bWasDominating && bIsDominating )
+	{
+		pszDomination = "domination:dominated";
+	}
+	else
+	{
+		pszDomination = "domination:none";
+	}
+
+	const char *pszVictimClass = "default";
+	const CUtlVector< SPlayerModelData > &models = GetBlackMesaGameInstanceData().GetAcceptablePlayerModels()->GetModelDataVector();
+	for ( int i = 0; i < models.Count(); i++ )
+	{
+		if ( models[i].m_iszModel == GetModelName() )
+		{
+			if ( models[i].m_iszCriteria != NULL_STRING )
+			{
+				pszVictimClass = STRING( models[i].m_iszCriteria );
+			}
+			break;
+		}
+	}
+
+	SpeakIfAllowed( "TLK_PLAYER_KILLED_PLAYER", SPEECH_PRIORITY_NORMAL, CFmtStr( "%s,victimclass:%s", pszDomination, pszVictimClass ) );
 }
 
 //-----------------------------------------------------------------------------

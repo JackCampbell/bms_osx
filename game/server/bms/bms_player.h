@@ -226,7 +226,7 @@ public:
 	virtual void			CheckSuitZoom( void );
 	virtual bool			ShouldKeepLockedAutoaimTarget( EHANDLE hLockedTarget );
 	virtual void			SuspendUse( float flDuration );
-	virtual CBaseEntity		*CreateAmmoBox( void );
+	virtual void			CreateAmmoBox( void );
 
 	void					PlayerThink( void );
 	bool					EquipLongJump( bool bSilent );

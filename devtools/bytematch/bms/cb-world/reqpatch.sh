@@ -40,6 +40,7 @@ for f in $files; do
   case "$f" in
     game/server/*|game/shared/*)
       o=$(crowbar_owner "$f")
+      [ "$o" = "$(basename "$LIST" .txt | sed 's/^crowbar-server-//')" ] && continue
       if [ -n "$o" ]; then echo "$o $f" >> "$owners"; else server="$server $f"; fi ;;
   esac
 done
