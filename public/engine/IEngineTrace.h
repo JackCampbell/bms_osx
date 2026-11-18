@@ -15,7 +15,6 @@
 #include "basehandle.h"
 #include "utlvector.h" //need CUtlVector for IEngineTrace::GetBrushesIn*()
 #include "mathlib/vector4d.h"
-#include "mathlib/mathlib.h"
 #include "bspflags.h"
 
 class Vector;
@@ -120,21 +119,6 @@ abstract_class IEntityEnumerator
 public:
 	// This gets called with each handle
 	virtual bool EnumEntity( IHandleEntity *pHandleEntity ) = 0; 
-};
-
-
-//-----------------------------------------------------------------------------
-// Leaf and entity lists for repeated traces in one volume
-//-----------------------------------------------------------------------------
-abstract_class ITraceListData
-{
-public:
-	virtual ~ITraceListData() {}
-
-	virtual void Reset() = 0;
-	virtual bool IsEmpty() = 0;
-	// True if the current volume encloses the ray
-	virtual bool CanTraceRay( const Ray_t &ray ) = 0;
 };
 
 
@@ -266,7 +250,7 @@ public:
 	virtual void GetDisplacementMesh( int nIndex, virtualmeshlist_t *pMeshTriList ) = 0;
 
 	//retrieve brush planes and contents, returns true if data is being returned in the output pointers, false if the brush doesn't exist
-	virtual bool GetBrushInfo( int iBrush, int &ContentsOut, BrushSideInfo_t *pBrushSideInfoOut, int iBrushSideInfoArraySize ) = 0;
+	virtual int GetBrushInfo( int iBrush, int &ContentsOut, BrushSideInfo_t *pBrushSideInfoOut, int iBrushSideInfoArraySize ) = 0;
 
 	virtual bool PointOutsideWorld( const Vector &ptTest ) = 0; //Tests a point to see if it's outside any playable area
 

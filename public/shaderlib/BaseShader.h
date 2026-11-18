@@ -259,6 +259,7 @@ public:
 
 	bool UsingFlashlight( IMaterialVar **params ) const;
 	bool UsingEditor( IMaterialVar **params ) const;
+	bool UsingGBuffer( IMaterialVar **params ) const;
 
 	void DrawFlashlight_dx70( IMaterialVar** params, IShaderDynamicAPI *pShaderAPI, 
 							  IShaderShadow* pShaderShadow, 
