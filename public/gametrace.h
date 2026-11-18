@@ -60,7 +60,7 @@ public:
 
 	int			hitgroup;				// 0 == generic, non-zero is specific body part
 	short		physicsbone;			// physics bone hit by trace in studio
-
+	unsigned short	worldSurfaceIndex;	// Index of the msurface2_t, if applicable
 #if defined( CLIENT_DLL )
 		C_BaseEntity *m_pEnt;
 #else
