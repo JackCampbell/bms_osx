@@ -89,7 +89,7 @@ $Configuration	"Release"
 	{
 		$AdditionalIncludeDirectories		"$BASE;$SRCDIR\ivp\ivp_intern;$SRCDIR\ivp\ivp_collision;$SRCDIR\ivp\ivp_physics;$SRCDIR\ivp\ivp_surface_manager;$SRCDIR\ivp\ivp_utility;$SRCDIR\ivp\ivp_controller;$SRCDIR\ivp\ivp_compact_builder;$SRCDIR\ivp\havana\havok;$SRCDIR\ivp\havana"
 		$PreprocessorDefinitions			"$BASE;VPHYSICS_EXPORTS;IVP_VERSION_SDK;HAVANA_CONSTRAINTS;HAVOK_MOPP"
-		$Create/UsePrecompiledHeader		"Use Precompiled Header (/Yu)"
+		$Create/UsePrecompiledHeader		"Use Precompiled Header (/Yu)" [$WINDOWS]
 		$Create/UsePCHThroughFile			"ivp_physics.hxx"
 	}
 
@@ -239,7 +239,7 @@ $Project "ivp_physics"
 			{
 				$Compiler
 				{
-					$Create/UsePrecompiledHeader		"Create Precompiled Header (/Yc)"
+					$Create/UsePrecompiledHeader		"Create Precompiled Header (/Yc)" [$WINDOWS]
 					$Create/UsePCHThroughFile			"ivp_physics.hxx"
 				}
 			}
@@ -247,7 +247,7 @@ $Project "ivp_physics"
 			{
 				$Compiler
 				{
-					$Create/UsePrecompiledHeader		"Create Precompiled Header (/Yc)"
+					$Create/UsePrecompiledHeader		"Create Precompiled Header (/Yc)" [$WINDOWS]
 				}
 			}
 		}

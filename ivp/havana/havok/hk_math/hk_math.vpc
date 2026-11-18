@@ -31,7 +31,7 @@ $Configuration	"Debug"
 	{
 		$AdditionalIncludeDirectories		"$BASE;$SRCDIR\ivp\havana\havok;$SRCDIR\ivp\havana;$SRCDIR\ivp\ivp_utility"
         $PreprocessorDefinitions			"$BASE;VPHYSICS_EXPORTS;HAVANA_CONSTRAINTS;HAVOK_MOPP;_DEBUG;_LIB;HK_DEBUG"
-		$Create/UsePrecompiledHeader		"Use Precompiled Header (/Yu)"
+		$Create/UsePrecompiledHeader		"Use Precompiled Header (/Yu)" [$WINDOWS]
 		$Create/UsePCHThroughFile			"hk_math/vecmath.h"
 	}
 
@@ -86,7 +86,7 @@ $Configuration	"Release"
 	{
 		$AdditionalIncludeDirectories		"$BASE;$SRCDIR\ivp\havana\havok;$SRCDIR\ivp\havana;$SRCDIR\ivp\ivp_utility"
 		$PreprocessorDefinitions			"$BASE;VPHYSICS_EXPORTS;HAVANA_CONSTRAINTS;HAVOK_MOPP"
-		$Create/UsePrecompiledHeader		"Use Precompiled Header (/Yu)"
+		$Create/UsePrecompiledHeader		"Use Precompiled Header (/Yu)" [$WINDOWS]
 		$Create/UsePCHThroughFile			"hk_math/vecmath.h"
 	}
 
@@ -173,14 +173,14 @@ $Project "hk_math"
 		{
 			$Compiler
 			{
-				$Create/UsePrecompiledHeader		"Create Precompiled Header (/Yc)"
+				$Create/UsePrecompiledHeader		"Create Precompiled Header (/Yc)" [$WINDOWS]
 			}
 		}
 		$Configuration	"Debug"
 		{
 			$Compiler
 			{
-				$Create/UsePrecompiledHeader		"Create Precompiled Header (/Yc)"
+				$Create/UsePrecompiledHeader		"Create Precompiled Header (/Yc)" [$WINDOWS]
 			}
 		}
 	}
