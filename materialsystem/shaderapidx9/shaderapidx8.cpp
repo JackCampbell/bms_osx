@@ -3582,6 +3582,9 @@ void CShaderAPIDx8::ResetRenderState( bool bFullReset )
 		SetStandardVertexShaderConstants( OVERBRIGHT );
 	}
 
+	//Set the default compressed depth range written to dest alpha. Only need to compress it for 8bit alpha to get a useful gradient.
+	SetFloatRenderingParameter( FLOAT_RENDERPARM_DEST_ALPHA_DEPTH_SCALE, (g_pHardwareConfig->GetHDRType() == HDR_TYPE_FLOAT) ? 8192.0f : 192.0f );
+
 	m_CachedAmbientLightCube = STATE_CHANGED;
 
 	// Set the constant color
