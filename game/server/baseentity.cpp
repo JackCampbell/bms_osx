@@ -2988,11 +2988,6 @@ bool CBaseEntity::NameMatchesComplex( const char *pszNameOrWildcard )
 	return NamesMatch( pszNameOrWildcard, m_iName );
 }
 
-bool CBaseEntity::ClassMatchesComplex( const char *pszClassOrWildcard )
-{
-	return NamesMatch( pszClassOrWildcard, m_iClassname );
-}
-
 void CBaseEntity::MakeDormant( void )
 {
 	AddEFlags( EFL_DORMANT );

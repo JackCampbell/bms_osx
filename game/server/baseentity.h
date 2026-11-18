@@ -2020,11 +2020,16 @@ FORCEINLINE bool NamesMatch( const char *pszQuery, string_t nameToMatch )
 	return false;
 }
 
+inline bool CBaseEntity::ClassMatchesComplex( const char *pszClassOrWildcard )
+{
+	return NamesMatch( pszClassOrWildcard, m_iClassname );
+}
+
 inline bool CBaseEntity::ClassMatches( const char *pszClassOrWildcard )
 {
 	if ( IDENT_STRINGS(m_iClassname, pszClassOrWildcard ) )
 		return true;
-	return NamesMatch( pszClassOrWildcard, m_iClassname );
+	return ClassMatchesComplex( pszClassOrWildcard );
 }
 
 inline const char* CBaseEntity::GetClassname()
@@ -2037,7 +2042,7 @@ inline bool CBaseEntity::ClassMatches( string_t nameStr )
 {
 	if ( IDENT_STRINGS(m_iClassname, nameStr ) )
 		return true;
-	return NamesMatch( STRING(nameStr), m_iClassname );
+	return ClassMatchesComplex( STRING(nameStr) );
 }
 
 inline int CBaseEntity::GetSpawnFlags( void ) const
