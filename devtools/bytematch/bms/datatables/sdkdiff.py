@@ -258,7 +258,8 @@ def main():
     # The leak carries Valve's HL1:Source game code; Crowbar reuses many of its class names for new code,
     # so classes found only under hl1/ directories are reported separately.
     leak_classes, leak_convars, hl1_classes = set(), set(), set()
-    for sub in ('game', 'public', 'engine', 'tier1', 'vstdlib', 'materialsystem', 'datacache', 'common'):
+    for sub in ('game', 'public', 'engine', 'common', 'tier0', 'tier1', 'tier2', 'tier3', 'vstdlib', 'materialsystem',
+                'datacache', 'vgui2', 'vguimatsurface', 'filesystem', 'inputsystem', 'soundsystem', 'replay'):
         p = os.path.join(leak, sub)
         if os.path.isdir(p):
             _, cv, cl = sdkparse.parse_tree(p, skip=r'/hl1(/|$)')

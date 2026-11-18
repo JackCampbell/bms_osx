@@ -44,27 +44,27 @@
  },
  "convars_server_srv": {
   "total": 2551,
-  "new": 1787,
+  "new": 1786,
   "sk": 1281
  },
  "convars_client": {
   "total": 1470,
-  "new": 686,
+  "new": 679,
   "sk": 68
  },
  "convars_engine": {
   "total": 960,
-  "new": 51,
+  "new": 23,
   "sk": 0
  },
  "convars_engine_srv": {
   "total": 538,
-  "new": 31,
+  "new": 16,
   "sk": 0
  },
  "classes": {
   "total": 1203,
-  "crowbar_new": 465,
+  "crowbar_new": 455,
   "valve_not_in_sdk": 11,
   "valve_not_in_sdk_list": [
    "CAmmoBox",
@@ -92,7 +92,7 @@
    "CNPC_Tentacle"
   ],
   "crowbar_new_by_module": {
-   "server_srv": 330,
+   "server_srv": 320,
    "client": 173,
    "engine": 0,
    "engine_srv": 0
@@ -101,15 +101,12 @@
  "crowbar_new_classes": [
   "CAI_BaseColleague",
   "CAI_BaseFlyer",
-  "CAI_BaseFlyingBot",
   "CAI_BaseHelicopter",
   "CAI_BaseLandVehicle",
   "CAI_BaseMarine",
-  "CAI_BasePhysicsFlyingBot",
   "CAI_BaseSentry",
   "CAI_BaseSwimmer",
   "CAI_BaseZombie",
-  "CAI_BehaviorBase",
   "CAI_BehaviorHeal",
   "CAI_ChargeBehavior",
   "CAI_ChaseBehavior",
@@ -125,7 +122,6 @@
   "CAI_MoveAwayBehavior",
   "CAI_PhysicsBashBehavior",
   "CAI_RotorWash",
-  "CAI_SentenceBase",
   "CAI_XenGruntBase",
   "CAI_XenGruntMotor",
   "CAI_XontrollerBase",
@@ -144,10 +140,7 @@
   "CBSpitWave",
   "CBabyCrab",
   "CBaseCharger",
-  "CBaseHeadcrab",
-  "CBaseNPCMaker",
   "CBasePickup",
-  "CBasePropDoor",
   "CBasePropTrain",
   "CBehaviorTreeNodeBase",
   "CBehaviorTreeNodeCompositeBase",
@@ -358,8 +351,6 @@
   "COAR_Awesome_Train",
   "COAR_Yellow_Apprehension",
   "CParticleEmitterHelper",
-  "CPhysConstraint",
-  "CPhysForce",
   "CPhysicsProp_Teleprop",
   "CPointWeaponStrip",
   "CPropBreakableRagdoll",
@@ -384,7 +375,6 @@
   "CRoundTime",
   "CSpriteTeam",
   "CStopAllSounds",
-  "CTEBaseBeam",
   "CTEWeaponBullets",
   "CTE_TauBeam",
   "CTargetHelicopterCrash",

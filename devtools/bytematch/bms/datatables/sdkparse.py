@@ -225,10 +225,10 @@ def parse_file(path, text=None):
     return out
 
 
-CONVAR = re.compile(r'\bConVar(?:Ref)?\s+\w+\s*\(\s*"([^"]+)"')
-CONCMD = re.compile(r'\bCON_COMMAND(?:_F|_EXTERN|_EXTERN_F|_F_SHARED|_SHARED)?\s*\(\s*(\w+)')
+CONVAR = re.compile(r'\b(?:ConVar(?:Ref)?\s+\w+|ConVar\w*)\s*\(\s*"([^"]+)"')
+CONCMD = re.compile(r'\b\w*CON_COMMAND\w*\s*\(\s*(\w+)')
 CONCMD2 = re.compile(r'\bConCommand\s+\w+\s*\(\s*"([^"]+)"')
-CLASSDECL = re.compile(r'\b(?:class|struct)\s+(?:DLL_CLASS_IMPORT\s+|ALIGN\d+\s+)?(\w+)\s*(?::[^;{]*)?\{')
+CLASSDECL = re.compile(r'\b(?:class|struct|abstract_class)\s+(?:DLL_CLASS_IMPORT\s+|ALIGN\d+\s+)?(\w+)\s*(?::[^;{]*)?\{')
 
 
 def walk(root, exts=('.cpp', '.h', '.inl'), skip=None):
