@@ -3210,7 +3210,7 @@ bool CAI_Navigator::SimplifyFlyPath(  const AI_ProgressFlyPathParams_t &params )
 // Input  :
 // Output :
 //-----------------------------------------------------------------------------
-float CAI_Navigator::MovementCost( int moveType, Vector &vecStart, Vector &vecEnd )
+float CAI_Navigator::MovementCost( int moveType, Vector &vecStart, Vector &vecEnd, int iSrcNode, int iDestNode )
 {
 	float cost;
 	
@@ -3222,7 +3222,7 @@ float CAI_Navigator::MovementCost( int moveType, Vector &vecStart, Vector &vecEn
 	}
 
 	// Allow the NPC to override the movement cost
-	GetOuter()->MovementCost( moveType, vecStart, vecEnd, &cost );
+	GetOuter()->MovementCost( moveType, vecStart, vecEnd, iSrcNode, iDestNode, &cost );
 	
 	return cost;
 }

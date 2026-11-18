@@ -153,6 +153,8 @@ static CIKSaveRestoreOps s_IKSaveRestoreOp;
 
 BEGIN_DATADESC( CBaseAnimating )
 
+	DEFINE_FIELD( m_flNextDetailFx, FIELD_TIME ),
+	DEFINE_FIELD( m_nLastDetailFX, FIELD_INTEGER ),
 	DEFINE_FIELD( m_flGroundSpeed, FIELD_FLOAT ),
 	DEFINE_FIELD( m_flLastEventCheck, FIELD_TIME ),
 	DEFINE_FIELD( m_bSequenceFinished, FIELD_BOOLEAN ),
@@ -260,12 +262,23 @@ IMPLEMENT_SERVERCLASS_ST(CBaseAnimating, DT_BaseAnimating)
 	SendPropFloat( SENDINFO( m_fadeMinDist ), 0, SPROP_NOSCALE ),
 	SendPropFloat( SENDINFO( m_fadeMaxDist ), 0, SPROP_NOSCALE ),
 	SendPropFloat( SENDINFO( m_flFadeScale ), 0, SPROP_NOSCALE ),
+	SendPropInt( SENDINFO( m_nDeathFlags ), 2, SPROP_UNSIGNED ),
+	SendPropArray3( SENDINFO_ARRAY3( m_ModulationColors ), SendPropInt( SENDINFO_ARRAY( m_ModulationColors ), 32, SPROP_UNSIGNED ) ),
 
 END_SEND_TABLE()
 
 
 CBaseAnimating::CBaseAnimating()
 {
+	m_nDeathFlags = 0;
+	m_flNextDetailFx = 0.0f;
+	m_nLastDetailFX = -1;
+	for ( int i = 0; i < m_ModulationColors.Count(); i++ )
+	{
+		color32 &clr = m_ModulationColors.GetForModify( i );
+		clr.r = clr.g = clr.b = clr.a = 255;
+	}
+
 	m_vecForce.GetForModify().Init();
 	m_nForceBone = 0;
 

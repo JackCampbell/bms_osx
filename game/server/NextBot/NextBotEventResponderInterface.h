@@ -70,6 +70,7 @@ public:
 
 	virtual void OnSight( CBaseEntity *subject );			// when subject initially enters bot's visual awareness
 	virtual void OnLostSight( CBaseEntity *subject );		// when subject leaves enters bot's visual awareness
+	virtual void OnThreatChanged( CBaseEntity *subject );	// when the bot's primary threat changes
 
 	virtual void OnSound( CBaseEntity *source, const Vector &pos, KeyValues *keys );				// when an entity emits a sound. "pos" is world coordinates of sound. "keys" are from sound's GameData
 	virtual void OnSpokeConcept( CBaseCombatCharacter *who, AIConcept_t concept, AI_Response *response );	// when an Actor speaks a concept
@@ -254,6 +255,14 @@ inline void INextBotEventResponder::OnLostSight( CBaseEntity *subject )
 	for ( INextBotEventResponder *sub = FirstContainedResponder(); sub; sub = NextContainedResponder( sub ) )
 	{
 		sub->OnLostSight( subject );
+	}	
+}
+
+inline void INextBotEventResponder::OnThreatChanged( CBaseEntity *subject )
+{
+	for ( INextBotEventResponder *sub = FirstContainedResponder(); sub; sub = NextContainedResponder( sub ) )
+	{
+		sub->OnThreatChanged( subject );
 	}	
 }
 

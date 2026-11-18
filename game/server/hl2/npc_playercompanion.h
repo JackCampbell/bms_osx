@@ -233,7 +233,7 @@ public:
 	bool			ShouldBeAiming();
 	virtual bool	IsAllowedToAim();
 	bool			HasAimLOS( CBaseEntity *pAimTarget );
-	void			AimGun();
+	void			AimGun( float flInterval );
 	CBaseEntity		*GetAlternateMoveShootTarget();
 
 	//---------------------------------
@@ -287,7 +287,7 @@ public:
 	bool			IsValidMoveAwayDest( const Vector &vecDest );
 	bool 			ValidateNavGoal();
 	bool 			OverrideMove( float flInterval );				// Override to take total control of movement (return true if done so)
-	bool			MovementCost( int moveType, const Vector &vecStart, const Vector &vecEnd, float *pCost );
+	bool			MovementCost( int moveType, const Vector &vecStart, const Vector &vecEnd, int iSrcNode, int iDestNode, float *pCost );
 	float			GetIdealSpeed() const;
 	float			GetIdealAccel() const;
 	bool			OnObstructionPreSteer( AILocalMoveGoal_t *pMoveGoal, float distClear, AIMoveResult_t *pResult );

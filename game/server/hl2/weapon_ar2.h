@@ -52,7 +52,7 @@ public:
 
 	Activity	GetPrimaryAttackActivity( void );
 	
-	void	DoImpactEffect( trace_t &tr, int nDamageType );
+	void	DoImpactEffect( trace_t &tr, float flDamage, int nDamageType );
 
 	virtual const Vector& GetBulletSpread( void )
 	{
