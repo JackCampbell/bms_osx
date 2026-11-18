@@ -1,0 +1,60 @@
+diff --color -ru a/game/server/bms/ai_baselandvehicle.cpp b/game/server/bms/ai_baselandvehicle.cpp
+--- a/game/server/bms/ai_baselandvehicle.cpp
++++ b/game/server/bms/ai_baselandvehicle.cpp
+@@ -9,6 +9,21 @@
+ 
+ 
+ 
++CAI_BaseLandVehicle::CAI_BaseLandVehicle()
++{
++	m_angAimDelta.Invalidate();
++	m_angAimLocal.Invalidate();
++}
++
++void CAI_BaseLandVehicle::SetTargetPosition( const Vector &vecTarget )
++{
++}
++
++void CAI_BaseLandVehicle::ClearTargetPosition()
++{
++	m_angAimLocal.Invalidate();
++}
++
+ void CAI_BaseLandVehicle::Spawn()
+ {
+ 	BaseClass::Spawn();
+diff --color -ru a/game/server/bms/ai_baselandvehicle.h b/game/server/bms/ai_baselandvehicle.h
+--- a/game/server/bms/ai_baselandvehicle.h
++++ b/game/server/bms/ai_baselandvehicle.h
+@@ -18,7 +18,10 @@
+ public:
+ 	DECLARE_CLASS( CAI_BaseLandVehicle, CAI_BlendedNPC );
+ 	DECLARE_DATADESC();
++	DEFINE_CUSTOM_AI;	// schedule loader is the first member (0xe35), sizeof 0xe64
+ 
++	CAI_BaseLandVehicle();
++
+ 	virtual void Spawn();
+ 	virtual Class_T Classify();
+ 	virtual bool PassesDamageFilter( CTakeDamageInfo const& a0 );
+@@ -33,7 +36,11 @@
+ 	virtual void UpdateEfficiency( bool a0 );
+ 	virtual void AimGun( float a0 );
+ 	virtual bool CurrentWeaponLOSCondition( Vector const& a0, bool a1 );
++	virtual float GetGunSpeed() const = 0;
+ 	virtual void OnUpdateTurret( float a0 );
++
++	void SetTargetPosition( const Vector &vecTarget );
++	void ClearTargetPosition();
+ 	void InputForcePathNode( inputdata_t &inputdata );
+ 	void InputKill( inputdata_t &inputdata );
+ 
+@@ -46,8 +53,6 @@
+ 	float	m_flUnknownE58;	// 0xe58
+ 	float	m_flUnknownE5C;	// 0xe5c
+ 	int		m_iUnknownE60;	// 0xe60
+-
+-	DEFINE_CUSTOM_AI;	// schedule loader at 0xe64, sizeof 0xe68
+ };
+ 
+ #endif // AI_BASELANDVEHICLE_H
