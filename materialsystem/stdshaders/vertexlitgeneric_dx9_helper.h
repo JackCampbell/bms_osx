@@ -143,6 +143,66 @@ struct VertexLitGeneric_DX9_Vars_t
 	int m_nBlendTintByBaseAlpha;
 
 	int m_nTintReplacesBaseColor;
+
+	int m_nDisableCSMLookup;
+
+	int m_nHeightMap;
+	int m_nPOMMinSamples;
+	int m_nPOMMaxSamples;
+	int m_nPOMScale;
+	int m_nPOMSilhouettes;
+	int m_nPOMMinU;
+	int m_nPOMMaxU;
+	int m_nPOMMinV;
+	int m_nPOMMaxV;
+
+	int m_nTreeSway;
+	int m_nTreeSwayHeight;
+	int m_nTreeSwayStartHeight;
+	int m_nTreeSwayRadius;
+	int m_nTreeSwayStartRadius;
+	int m_nTreeSwaySpeed;
+	int m_nTreeSwaySpeedHighWindMultiplier;
+	int m_nTreeSwayStrength;
+	int m_nTreeSwayScrumbleSpeed;
+	int m_nTreeSwayScrumbleStrength;
+	int m_nTreeSwayScrumbleFrequency;
+	int m_nTreeSwayFalloffExp;
+	int m_nTreeSwayScrumbleFalloffExp;
+	int m_nTreeSwaySpeedLerpStart;
+	int m_nTreeSwaySpeedLerpEnd;
+
+	int m_nSpecularColor;
+	int m_nSpecularGloss;
+	int m_nSpecMapMode;
+	int m_nSpecMapTexture;
+
+	int m_nMossEnable;
+	int m_nMossTexture;
+	int m_nMossRefDirection;
+	int m_nMossAngleTheta;
+	int m_nMossAnglePhi;
+	int m_nMossAngleFalloff;
+	int m_nMossBlendFactor;
+	int m_nMossScale;
+
+	int m_nAlphaTest2;
+	int m_nAlphaTest2Texture;
+
+	int m_nWarpIndexDiff;
+	int m_nWarpIndexSpec;
+
+	int m_nWebShader;
+	int m_nWebMaskTexture;
+	int m_nWebBurnFactor;
+	int m_nWebGlowThreshold;
+	int m_nWebGlowColor;
+
+	int m_nHalfLambertGBufferOff;
+
+	int m_nEnvmapParallaxOrigin;
+	int m_nEnvmapParallaxBoxMin;
+	int m_nEnvmapParallaxBoxMax;
 };
 
 void InitParamsVertexLitGeneric_DX9( CBaseVSShader *pShader, IMaterialVar** params, const char *pMaterialName, bool bVertexLitGeneric, VertexLitGeneric_DX9_Vars_t &info );

@@ -77,6 +77,7 @@ BEGIN_VS_SHADER( EyeRefract_dx9, "Help for Eyes" )
 		info.m_nAmbientOcclColor = AMBIENTOCCLCOLOR;
 		info.m_nEyeballRadius = EYEBALLRADIUS;
 		info.m_nDiffuseWarpTexture = LIGHTWARPTEXTURE;
+		info.m_nWarpIndexDiff = WARPINDEX_DIFF;
 	}
 
 	// Cloak Pass
