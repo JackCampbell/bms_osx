@@ -21,6 +21,8 @@ THIRD_PARTY = re.compile(
     r'png_|inflate|deflate|crc32|adler32|zlib|zError|zcalloc|zcfree|get_crc_table|compress|uncompress|_tr_|gz|'
     r'lzma_|Lzma|jpeg_|jinit|SDL_|opus_|silk_|celt_|speex_|vorbis_|ogg_|ov_|FT_|FTC_|hb_|idea_|Camellia|camellia|'
     r'SEED_|seed_|CRYPTO|MDC2|private_|fips_|FIPS_|BN|EC|bio|PEM|ERR|curlx_|Curl|ares_|nghttp2_|uv_|'
+    # Crypto++ (filesystem_stdio, dedicated): members, templates and thunks in namespace CryptoPP
+    r'_Z(?:T[hv][^N]*)?NK?8CryptoPP|'
     # statically linked libgcc unwinder / compiler runtime
     r'uw_|_Unwind_|__gcc_personality|execute_cfa_program|execute_stack_op|extract_cie_info|search_object|'
     r'linear_search_fdes|binary_search_|classify_object_over_fdes|init_object|add_fdes|read_encoded_value|'
@@ -55,11 +57,14 @@ def feats_of(img, path, tag):
     return cached(key, lambda: {a: extract(img, f) for a, f in img.funcs.items()})
 
 
-def third_party(T):
+def third_party(T, names=None):
     """Label functions as statically linked third-party code: named by a third-party pattern, or
-    lying between two such named functions."""
-    named = sorted(a for a, f in T.funcs.items() if f.mangled)
-    lab = {a: bool(THIRD_PARTY.match(T.funcs[a].mangled)) for a in named}
+    lying between two such named functions. names: extra {addr: mangled} (high-confidence map names)."""
+    nm = {a: f.mangled for a, f in T.funcs.items() if f.mangled}
+    for a, n in (names or {}).items():
+        nm.setdefault(a, n)
+    named = sorted(nm)
+    lab = {a: bool(THIRD_PARTY.match(nm[a])) for a in named}
     out = set(a for a in named if lab[a])
     import bisect
     for a in T.funcs:
@@ -211,7 +216,6 @@ def run(mod, obj_hits_fn=None, xval=True):
         load_ref(kind, p)
     t1 = time.time()
     hits = obj_hits_fn(T) if obj_hits_fn else {}
-    tpset = third_party(T)
     srv = {}
     if os.environ.get('NO_SRV') != '1':
         import srvport
@@ -228,6 +232,7 @@ def run(mod, obj_hits_fn=None, xval=True):
     mf = load_ref(*passes[-1])[1] if passes else {}
     last = load_ref(*passes[-1])[2] if passes else '(none)'
     pool_added = sum(1 for a in M.funcs if a in getattr(M, 'pool_src', {}))
+    tpset = third_party(T, {a: rec_name(i, M) for a, i in mt.t2m.items() if i['conf'] >= 0.9 and rec_name(i, M)})
     xv = {}
     xbad = []
     if srv and os.environ.get('XVAL_SRV', '1') == '1':

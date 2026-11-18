@@ -72,9 +72,14 @@ def apply(mod, prec):
             r['tier'] = 'high' if cap >= 0.9 else 'medium' if cap >= 0.7 else 'low'
             r['evidence'] = list(r['evidence']) + [f'confidence capped at measured precision of {base} vs _srv names ({cap})']
             changed += 1
+    relabeled = relabel_third_party(rows)
     json.dump(rows, open(jp, 'w'), indent=0)
     write_tables(mod, rows, stats['target'])
     own = [r for r in rows if not r['third_party']]
+    tp = [r for r in rows if r['third_party']]
+    stats.update(thirdparty_funcs=len(tp), thirdparty_bytes=sum(r['size'] for r in tp), own_funcs=len(own),
+                 own_bytes=sum(r['size'] for r in own),
+                 thirdparty_relabeled=relabeled + stats.get('thirdparty_relabeled', 0))
     ob = sum(r['size'] for r in own)
     tiers, tiers_b = collections.Counter(), collections.Counter()
     meth, meth_b = collections.Counter(), collections.Counter()
@@ -99,6 +104,31 @@ def apply(mod, prec):
                                   table=prec, drop_below=DROP_BELOW))
     json.dump(stats, open(sp, 'w'), indent=1)
     return changed, hinted
+
+
+def relabel_third_party(rows):
+    """Mark statically linked third-party code from the final names (confidence >= 0.9): rows named by
+    run_lnx.THIRD_PARTY, and rows without such a name between two of them. Returns rows newly marked."""
+    import bisect
+    from run_lnx import THIRD_PARTY
+    named = [(int(r['address'], 16), bool(THIRD_PARTY.match(r['name']))) for r in rows
+             if r.get('name') and r.get('confidence', 0) >= 0.9]
+    named.sort()
+    keys = [a for a, _ in named]
+    n = 0
+    for r in rows:
+        if r['third_party']:
+            continue
+        a = int(r['address'], 16)
+        i = bisect.bisect_left(keys, a)
+        if i < len(keys) and keys[i] == a:
+            hit = named[i][1]
+        else:
+            hit = 0 < i < len(keys) and named[i - 1][1] and named[i][1]
+        if hit:
+            r['third_party'] = True
+            n += 1
+    return n
 
 
 def write_tables(mod, rows, target):
