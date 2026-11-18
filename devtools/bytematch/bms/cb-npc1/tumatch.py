@@ -8,7 +8,7 @@ object in OBJDIR defines the same symbol with relocation-masked bytes identical 
 (fnmatch_named's rules). "own" is the TU's own .text, "tail" the COMDAT functions the manifest puts
 after it (template/inline instances may also come from other TUs' objects, so every object is searched).
 """
-import argparse, collections, json, os, sys
+import argparse, collections, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'linux'))
@@ -19,6 +19,8 @@ import mf  # noqa: E402
 TREE = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
 RETAIL = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/server_srv.so'
 LIST = '/Volumes/Storage/sco/bms-survey/briefs/crowbar-server-npc1.txt'
+# GCC's clone suffix numbers (.part.N, .isra.N, .constprop.N) are a per-TU counter, not part of the name.
+CLONE = re.compile(r'\.(part|isra|constprop)\.\d+')
 
 
 def main():
@@ -36,6 +38,8 @@ def main():
         if fn.endswith('.o'):
             for f in obj_functions(os.path.join(a.objdir, fn)):
                 ours.setdefault(f['name'], []).append((fn, f))
+                if CLONE.search(f['name']):
+                    ours.setdefault(CLONE.sub(r'.\1', f['name']), []).append((fn, f))
     d = mf.load()
     tot = collections.Counter()
     out = []
@@ -48,7 +52,7 @@ def main():
             ph = 'own' if f['phase'] == 'text' else 'tail'
             rb = retail_bytes(R, f['srv'], f['size'])
             st, cls = 'missing', ''
-            for objn, of in ours.get(f['name'], []):
+            for objn, of in ours.get(f['name'], []) or ours.get(CLONE.sub(r'.\1', f['name']), []):
                 if of['size'] == f['size'] and masked_eq(rb, of['code'], of['mask']):
                     st = 'exact'
                     break

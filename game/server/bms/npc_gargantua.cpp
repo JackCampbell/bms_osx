@@ -7,6 +7,10 @@
 #include "particle_parse.h"
 #include "props.h"
 #include "ai_baseactor.h"
+#include "ai_behavior_actbusy.h"
+#include "ai_behavior_assault.h"
+#include "ai_behavior_chase.h"
+#include "ai_behavior_taunt.h"
 #include "physics_bone_follower.h"
 #include "triggers.h"
 
@@ -21,6 +25,22 @@ ConVar sk_gargantua_trig_push_z( "sk_gargantua_trig_push_z", "30", 0 );
 ConVar sk_gargantua_debug_allow_death( "sk_gargantua_debug_allow_death", "0", 0 );
 ConVar sk_gargantua_flame_length( "sk_gargantua_flame_length", "450", 0 );
 ConVar sk_gargantua_crush_distance( "sk_gargantua_crush_distance", "128", 0 );
+
+static int ACT_ROAR;
+static int AE_GARG_PUSH_TRIGGER;
+static int AE_SCREEN_SHAKE;
+static int AE_GARG_FLAME_LEFT;
+static int AE_GARG_FLAME_RIGHT;
+static int AE_GARG_SCREENSHAKE;
+static int AE_GARG_REMOVE;
+static int AE_MELEE_ATTACK_LEFT;
+static int AE_MELEE_ATTACK_RIGHT;
+
+enum
+{
+	SCHED_GARGANTUA_ROAR = LAST_SHARED_SCHEDULE,
+	SCHED_GARGANTUA_PATROL,
+};
 
 class CNPC_Gargantua : public CAI_BaseActor
 {
@@ -76,9 +96,13 @@ public:
 	DEFINE_CUSTOM_AI;
 
 private:
-	char	m_pad_lead[4204 - sizeof( CAI_BaseActor ) - 1];
+	EHANDLE	m_hFlameLeft;	// 0x1064
+	EHANDLE	m_hFlameRight;	// 0x1068
 	EHANDLE	m_hTriggerPush;	// 0x106c
-	char	m_pad_1070[212];
+	CAI_ChaseBehavior	m_ChaseBehavior;	// 0x1070
+	CAI_TauntBehavior	m_TauntBehavior;	// 0x1084
+	CAI_ActBusyBehavior	m_ActBusyBehavior;	// 0x1098
+	CAI_AssaultBehavior	m_AssaultBehavior;	// 0x1110
 	CBoneFollowerManager	m_BoneFollowerManager;	// 0x1144
 	CParticleEmitterHelper	m_EyeParticle;	// 0x115c
 	CDopplerEffectHelper	m_BreathSound;	// 0x1164
@@ -156,6 +180,9 @@ void CNPC_Gargantua::Precache()
 	PrecacheScriptSound( "npc_sounds_gargantua.Pain" );
 	PrecacheScriptSound( "npc_sounds_gargantua.Die" );
 
+	m_EyeParticle.Precache();
+	m_BreathSound.Precache();
+
 	BaseClass::Precache();
 }
 
@@ -176,12 +203,25 @@ void CNPC_Gargantua::TraceAttack( CTakeDamageInfo const& a0, Vector const& a1, t
 
 void CNPC_Gargantua::UpdateOnRemove()
 {
+	m_BoneFollowerManager.DestroyBoneFollowers();
+
 	BaseClass::UpdateOnRemove();
 }
 
 bool CNPC_Gargantua::CreateVPhysics()
 {
-	return BaseClass::CreateVPhysics();
+	if ( !m_BoneFollowerManager.GetNumBoneFollowers() )
+	{
+		const char *pszBoneNames[128];
+		for ( int i = 0; i < GetModelPtr()->numbones(); i++ )
+		{
+			pszBoneNames[i] = GetModelPtr()->pBone( i )->pszName();
+		}
+
+		m_BoneFollowerManager.InitBoneFollowers( this, GetModelPtr()->numbones(), pszBoneNames );
+	}
+
+	return true;
 }
 
 float CNPC_Gargantua::GetIdealSpeed() const
@@ -212,26 +252,66 @@ void CNPC_Gargantua::RunAI()
 
 void CNPC_Gargantua::OnScheduleChange()
 {
+	if ( m_hFlameLeft )
+	{
+		variant_t value;
+		value.SetFloat( 0.05f );
+		m_hFlameLeft->AcceptInput( "SetLife", this, this, value, 0 );
+	}
+
+	if ( m_hFlameRight )
+	{
+		variant_t value;
+		value.SetFloat( 0.05f );
+		m_hFlameRight->AcceptInput( "SetLife", this, this, value, 0 );
+	}
+
 	BaseClass::OnScheduleChange();
 }
 
 int CNPC_Gargantua::SelectSchedule()
 {
+	if ( BehaviorSelectSchedule() )
+		return BaseClass::SelectSchedule();
+
 	return BaseClass::SelectSchedule();
 }
 
 int CNPC_Gargantua::SelectFailSchedule( int a0, int a1, int a2 )
 {
+	if ( a2 == FAIL_NO_ROUTE || a0 == SCHED_CHASE_ENEMY )
+		return SCHED_ESTABLISH_LINE_OF_FIRE;
+
+	if ( a0 == SCHED_ESTABLISH_LINE_OF_FIRE )
+	{
+		CBaseEntity *pEnemy = GetEnemy();
+		if ( pEnemy )
+		{
+			RememberUnreachable( pEnemy );
+		}
+
+		if ( BehaviorSelectSchedule() )
+			return BaseClass::SelectSchedule();
+	}
+
 	return BaseClass::SelectFailSchedule( a0, a1, a2 );
 }
 
 int CNPC_Gargantua::TranslateSchedule( int a0 )
 {
+	if ( a0 == SCHED_ALERT_FACE || a0 == SCHED_ALERT_STAND )
+		return SCHED_GARGANTUA_PATROL;
+
 	return BaseClass::TranslateSchedule( a0 );
 }
 
 void CNPC_Gargantua::BuildScheduleTestBits()
 {
+	if ( IsCurSchedule( SCHED_GARGANTUA_PATROL ) && GetEnemy() && IsUnreachable( GetEnemy() ) )
+	{
+		SetCustomInterruptCondition( COND_SEE_ENEMY );
+	}
+
 	BaseClass::BuildScheduleTestBits();
 }
 
@@ -285,7 +365,16 @@ Vector CNPC_Gargantua::FacingPosition()
 
 int CNPC_Gargantua::RangeAttack1Conditions( float a0, float a1 )
 {
-	return BaseClass::RangeAttack1Conditions( a0, a1 );
+	if ( a1 < InnateRange1MinRange() )
+		return COND_TOO_CLOSE_TO_ATTACK;
+
+	if ( a1 > InnateRange1MaxRange() )
+		return COND_TOO_FAR_TO_ATTACK;
+
+	if ( a0 < 0.5 )
+		return COND_NOT_FACING_ATTACK;
+
+	return COND_CAN_RANGE_ATTACK1;
 }
 
 int CNPC_Gargantua::MeleeAttack1Conditions( float a0, float a1 )
@@ -316,27 +405,52 @@ bool CNPC_Gargantua::ShouldProbeCollideAgainstEntity( CBaseEntity* a0 )
 
 bool CNPC_Gargantua::CreateBehaviors()
 {
+	AddBehavior( &m_ChaseBehavior );
+	AddBehavior( &m_TauntBehavior );
+	AddBehavior( &m_ActBusyBehavior );
+	AddBehavior( &m_AssaultBehavior );
+
 	return BaseClass::CreateBehaviors();
 }
 
 void CNPC_Gargantua::InputChasePlayer( inputdata_t &inputdata )
 {
+	SetTarget( AI_GetSinglePlayer() );
+	m_ChaseBehavior.SetActive( true );
 }
 
 void CNPC_Gargantua::InputEndChase( inputdata_t &inputdata )
 {
+	SetTarget( NULL );
+	m_ChaseBehavior.SetActive( false );
 }
 
 void CNPC_Gargantua::InputFindTriggers( inputdata_t &inputdata )
 {
+	m_hTriggerPush = gEntList.FindEntityByClassname( NULL, "trigger_gargantua_shake" );
+
+	if ( m_hTriggerPush )
+	{
+		variant_t emptyVariant;
+		m_hTriggerPush->AcceptInput( "SetGargantua", this, this, emptyVariant, 0 );
+	}
 }
 
 void CNPC_Gargantua::InputGargantuaExplode( inputdata_t &inputdata )
 {
+	CTakeDamageInfo info( this, this, Vector( 0, 0, 100 ), GetAbsOrigin(), GetHealth() + 1337, DMG_BLAST | DMG_ALWAYSGIB );
+
+	Event_Killed( info );
+
+	if ( !Event_Gibbed( info ) )
+	{
+		Event_Dying();
+	}
 }
 
 void CNPC_Gargantua::InputAssault( inputdata_t &inputdata )
 {
+	m_AssaultBehavior.SetParameters( AllocPooledString( inputdata.value.String() ), CUE_DONT_WAIT, RALLY_POINT_SELECT_DEFAULT );
 }
 
 void CTriggerGargantuaShake::Spawn()
@@ -351,6 +465,9 @@ void CTriggerGargantuaShake::SanityCheckThink()
 
 void CTriggerGargantuaShake::InputGargantua( inputdata_t &inputdata )
 {
+	SetThink( &CTriggerGargantuaShake::SanityCheckThink );
+	m_hGargantua = inputdata.pActivator;
+	SetNextThink( gpGlobals->curtime );
 }
 
 void CTriggerGargantuaShake::InputPush( inputdata_t &inputdata )
@@ -389,5 +506,52 @@ LINK_ENTITY_TO_CLASS( npc_gargantua, CNPC_Gargantua );	// sizeof 4496
 LINK_ENTITY_TO_CLASS( trigger_gargantua_shake, CTriggerGargantuaShake );	// sizeof 1180
 
 AI_BEGIN_CUSTOM_NPC( npc_cnpc_gargantua, CNPC_Gargantua )
+
+	DECLARE_ANIMEVENT( AE_GARG_PUSH_TRIGGER )
+	DECLARE_ANIMEVENT( AE_SCREEN_SHAKE )
+	DECLARE_ANIMEVENT( AE_GARG_FLAME_LEFT )
+	DECLARE_ANIMEVENT( AE_GARG_FLAME_RIGHT )
+	DECLARE_ANIMEVENT( AE_GARG_SCREENSHAKE )
+	DECLARE_ANIMEVENT( AE_GARG_REMOVE )
+	DECLARE_ANIMEVENT( AE_MELEE_ATTACK_LEFT )
+	DECLARE_ANIMEVENT( AE_MELEE_ATTACK_RIGHT )
+
+	DECLARE_ACTIVITY( ACT_ROAR )
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_GARGANTUA_ROAR,
+
+		"	Tasks"
+		"		TASK_STOP_MOVING	0"
+		"		TASK_WAIT			0.5"
+		"		TASK_PLAY_SEQUENCE	ACTIVITY:ACT_ROAR"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_GARGANTUA_PATROL,
+
+		"	Tasks"
+		"		TASK_STOP_MOVING				0"
+		"		TASK_WAIT						0.5"
+		"		TASK_WANDER						720432"
+		"		TASK_FACE_PATH					0"
+		"		TASK_WALK_PATH					0"
+		"		TASK_WAIT_FOR_MOVEMENT			0"
+		"		TASK_STOP_MOVING				0"
+		"		TASK_FACE_REASONABLE			0"
+		"		TASK_WAIT_RANDOM				1.5"
+		"	Interrupts"
+		"		COND_NEW_ENEMY"
+		"		COND_LIGHT_DAMAGE"
+		"		COND_HEAVY_DAMAGE"
+		"		COND_HEAR_BULLET_IMPACT"
+		"		COND_CAN_RANGE_ATTACK1"
+		"		COND_CAN_RANGE_ATTACK2"
+		"		COND_CAN_MELEE_ATTACK1"
+		"		COND_CAN_MELEE_ATTACK2"
+	)
+
 AI_END_CUSTOM_NPC()
 
