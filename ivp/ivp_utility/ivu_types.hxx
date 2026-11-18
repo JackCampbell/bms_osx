@@ -7,6 +7,7 @@
 
 #ifdef _LINUX
 	#include <signal.h>
+#define IVP_PIII
 #endif
 
 #ifdef WIN32
