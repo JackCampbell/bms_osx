@@ -195,6 +195,7 @@ public:
 	CBlackMesaJumpData		*GetJumpData() { return &m_JumpData; }
 	bool					IsSprinting( void ) const;
 	bool					IsWalking( void ) const { return m_bIsWalking; }
+	void					OnFullyConnected( void );
 
 public:
 	CNetworkVarEmbedded( CBlackMesaJumpData, m_JumpData );
