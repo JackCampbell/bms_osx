@@ -214,6 +214,7 @@ void CSessionBlockPublisher::PublishBlock( CServerRecordingSessionBlock *pBlock 
 	pBlock->SetLocked( true );
 
 	// Asynchronously publish to fileserver
+	extern ConVar replay_fileserver_offload_enable;
 	PublishFileParams_t params;
 	params.m_pOutFilename = pBlock->m_szFullFilename;
 	params.m_pSrcData = pSafeBlockData;
@@ -222,7 +223,7 @@ void CSessionBlockPublisher::PublishBlock( CServerRecordingSessionBlock *pBlock 
 	params.m_nCompressorType = COMPRESSORTYPE_BZ2;
 	params.m_bHash = true;
 	params.m_bFreeSrcData = true;
-	params.m_bDeleteFile = false;
+	params.m_bDeleteFile = replay_fileserver_offload_enable.GetBool();
 	params.m_pUserData = pBlock;
 	pBlock->m_pPublisher = SV_PublishFile( params );
 }
