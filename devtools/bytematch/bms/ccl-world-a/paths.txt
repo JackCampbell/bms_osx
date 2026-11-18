@@ -7,7 +7,7 @@
 203	game/client/bms/init_0203_VClientPrediction002.cpp
 204	game/client/bms/init_0204_ClientRenderTargets001.cpp
 205	game/client/bms/init_0205.cpp
-207	game/client/bms/init_0207_CBotAI.cpp
+207	game/client/bms/c_BotAI.cpp
 208	game/client/bms/coop/c_director_resource.cpp
 209	game/client/bms/c_animated_follower.cpp
 211	game/client/bms/c_bm_ambient_generic.cpp
