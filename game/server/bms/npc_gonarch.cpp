@@ -6,6 +6,24 @@
 #include "soundenvelope.h"
 #include "ai_basenpc.h"
 #include "ai_squadslot.h"
+#include "ai_hint.h"
+#include "ai_localnavigator.h"
+#include "ai_memory.h"
+#include "ai_moveprobe.h"
+#include "npcevent.h"
+#include "IEffects.h"
+#include "ndebugoverlay.h"
+#include "soundent.h"
+#include "ai_squad.h"
+#include "ai_network.h"
+#include "ai_pathfinder.h"
+#include "ai_navigator.h"
+#include "ai_senses.h"
+#include "iservervehicle.h"
+#include "player_pickup.h"
+#include "decals.h"
+#include "te_effect_dispatch.h"
+#include "particle_system.h"
 #include "Sprite.h"
 #include "physics_prop_ragdoll.h"
 
@@ -16,6 +34,10 @@
 #define	MIN_BLAST_DAMAGE		25.0f
 #define MIN_CRUSH_DAMAGE		20.0f
 extern const char *DetenatorIDToClassname( int iDetonatorID );
+
+inline void TraceHull_SkipPhysics( const Vector &vecAbsStart, const Vector &vecAbsEnd, const Vector &hullMin, 
+					 const Vector &hullMax,	unsigned int mask, const CBaseEntity *ignore, 
+					 int collisionGroup, trace_t *ptr, float minMass );
 
 ConVar g_Gonarch_hemorrhage( "g_Gonarch_hemorrhage", "1", 0, "If 1, guard will emit a bleeding particle effect when wounded." );
 ConVar sk_gonarch_health( "sk_gonarch_health", "1500", FCVAR_GAMEDLL|FCVAR_CHEAT );
@@ -534,6 +556,21 @@ struct GonarchParams_t
 
 #define MAX_FAILED_PHYSOBJECTS 8
 
+#define	ENVELOPE_CONTROLLER		(CSoundEnvelopeController::GetController())
+
+#define GONARCH_MAX_OBJECTS				128
+#define	GONARCH_MIN_OBJECT_MASS			8
+#define	GONARCH_MAX_OBJECT_MASS			750
+#define	GONARCH_FARTHEST_PHYSICS_OBJECT	350
+#define GONARCH_OBJECTFINDING_FOV			DOT_45DEGREE // 1/sqrt(2)
+
+//Melee definitions
+#define	GONARCH_MELEE1_RANGE		256.0f
+#define	GONARCH_MELEE1_CONE		-1.0f
+
+#define	GONARCH_CHARGE_MIN			256
+#define	GONARCH_CHARGE_MAX			4096
+
 class CNPC_Gonarch : public CAI_BaseNPC
 {
 public:
@@ -660,6 +697,27 @@ public:
 	unsigned char GetBleedingLevel( void ) const;
 	bool	RememberFailedPhysicsTarget( CBaseEntity *pTarget );
 
+	inline bool CanStandAtPoint( const Vector &vecPos, Vector *pOut );
+	void	GetPhysicsShoveDir( CBaseEntity *pObject, float flMass, Vector *pOut );
+	void	Footstep( bool bHeavy );
+	void	ChargeLookAhead( void );
+	bool	EnemyIsRightInFrontOfMe( CBaseEntity **pEntity );
+	bool	HandleChargeImpact( Vector vecImpact, CBaseEntity *pEntity );
+	bool	ShouldCharge( const Vector &startPos, const Vector &endPos, bool bCheckForCancel );
+	void	ImpactShock( const Vector &origin, float radius, float magnitude, CBaseEntity *pIgnored = NULL );
+	void	Shove( void );
+	void	UpdateHead( void );
+	void	UpdatePhysicsTarget( bool bPreferObjectsAlongTargetVector, float flRadius = GONARCH_FARTHEST_PHYSICS_OBJECT );
+	void	MaintainPhysicsTarget( void );
+	void	ChargeDamage( CBaseEntity *pTarget );
+	void	StartSounds( void );
+	void	SetHeavyDamageAnim( const Vector &vecSource );
+	float	ChargeSteer( void );
+	CBaseEntity *FindPhysicsObjectTarget( const PhysicsObjectCriteria_t &criteria );
+	Vector	GetPhysicsHitPosition( CBaseEntity *pObject, CBaseEntity *pTarget, Vector *vecTrajectory, float *flClearDistance );
+	bool	CanStandAtShoveTarget( CBaseEntity *pShoveObject, CBaseEntity *pTarget, Vector *pOut );
+	CBaseEntity *GetNextShoveTarget( CBaseEntity *pLastEntity, AISightIter_t &iter );
+
 private:
 	GonarchParams_t	myParams;	// 0xe38
 	int		m_nMortarUnknown7538;	// 0x7538 (SetupMortarParams)
@@ -680,8 +738,8 @@ private:
 	float	m_flMortarUnknown7574;
 	bool	m_bMortarUnknown7578;
 	int		m_iDeathTaunt;	// 0x757c (1 taunt, 2 teabag; read by SelectFailSchedule)
-	float	m_nFlinchActivity;	// 0x7580
-	int		m_nHeavyFlinchActivity;	// 0x7584 (SetHeavyDamageAnim)
+	int		m_nFlinchActivity;	// 0x7580
+	int		m_nFlinchActivityQuick;	// 0x7584
 	bool	m_bPlayerInHealingPool;	// 0x7588
 	float	m_fPlayerInHealingPool_Time;	// 0x758c
 	float	m_nPlayerInHealingPool_DmgCounter;	// 0x7590
@@ -931,10 +989,6 @@ float CNPC_Gonarch::GetAutoAimRadius()
 	return 2000.0f;
 }
 
-void CNPC_Gonarch::TraceAttack( CTakeDamageInfo const& a0, Vector const& a1, trace_t * a2, CDmgAccumulator* a3 )
-{
-	BaseClass::TraceAttack( a0, a1, a2, a3 );
-}
 
 void CNPC_Gonarch::Event_Killed( CTakeDamageInfo const& a0 )
 {
@@ -1285,25 +1339,13 @@ bool CNPC_Gonarch::OverrideMove( float a0 )
 	return BaseClass::OverrideMove( a0 );
 }
 
-bool CNPC_Gonarch::OverrideMoveFacing( AILocalMoveGoal_t const& a0, float a1 )
-{
-	return BaseClass::OverrideMoveFacing( a0, a1 );
-}
 
-bool CNPC_Gonarch::IsUnreachable( CBaseEntity* a0 )
-{
-	return BaseClass::IsUnreachable( a0 );
-}
 
 int CNPC_Gonarch::RangeAttack1Conditions( float a0, float a1 )
 {
 	return BaseClass::RangeAttack1Conditions( a0, a1 );
 }
 
-int CNPC_Gonarch::MeleeAttack1Conditions( float a0, float a1 )
-{
-	return BaseClass::MeleeAttack1Conditions( a0, a1 );
-}
 
 bool CNPC_Gonarch::IsLightDamage( CTakeDamageInfo const& a0 )
 {
@@ -1557,6 +1599,1468 @@ void CNPC_Gonarch::SetupStateData( GONARCHSTATE_t state )
 void CNPC_Gonarch::SetupMortarParams( GONARCHSTATE_t state )
 {
 }
+
+int CNPC_Gonarch::MeleeAttack1Conditions( float flDot, float flDist )
+{
+	// Don't attack again too soon
+	if ( GetNextAttack() > gpGlobals->curtime && m_tGSState != GONARCHSTATE_PHASE2_CHASEMAP && m_tGSState != GONARCHSTATE_CRYSTALCAVE_MAPC && m_tGSState != GONARCHSTATE_CHASE_MAPC )
+		return 0;
+
+	// While charging, we can't melee attack
+	if ( IsCurSchedule( SCHED_GONARCH_CHARGE ) )
+		return 0;
+
+	if ( m_tGSState == GONARCHSTATE_PHASE2_CHASEMAP || m_tGSState == GONARCHSTATE_FINAL_ARENA || m_tGSState == GONARCHSTATE_CHASE_MAPC )
+	{
+		// Predict where they'll be and see if that's within range
+		Vector vecExtrapolatedPos;
+		UTIL_PredictedPosition( GetEnemy(), 0.25f, &vecExtrapolatedPos );
+		if ( ( GetAbsOrigin() - vecExtrapolatedPos ).Length() > GONARCH_MELEE1_RANGE )
+		{
+			// Must be close enough
+			if ( flDist > GONARCH_MELEE1_RANGE )
+				return COND_TOO_FAR_TO_ATTACK;
+		}
+	}
+	else
+	{
+		// Must be close enough
+		if ( flDist > GONARCH_MELEE1_RANGE )
+			return COND_TOO_FAR_TO_ATTACK;
+	}
+
+	// Must be within a viable cone
+	if ( flDot < GONARCH_MELEE1_CONE )
+		return COND_NOT_FACING_ATTACK;
+
+	// If the enemy is on top of me, I'm allowed to hit the sucker
+	if ( GetEnemy()->GetGroundEntity() == this )
+		return COND_CAN_MELEE_ATTACK1;
+
+	trace_t	tr;
+	TraceHull_SkipPhysics( WorldSpaceCenter(), GetEnemy()->WorldSpaceCenter(), Vector(-10,-10,-10), Vector(10,10,10), MASK_SHOT_HULL, this, COLLISION_GROUP_NONE, &tr, VPhysicsGetObject()->GetMass() * 0.5 );
+
+	// If we hit anything, go for it
+	if ( tr.fraction < 1.0f )
+		return COND_CAN_MELEE_ATTACK1;
+
+	return 0;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+bool CNPC_Gonarch::ShouldCharge( const Vector &startPos, const Vector &endPos, bool bCheckForCancel )
+{
+	// Don't charge in tight spaces unless forced to
+	if ( m_tGSState == GONARCHSTATE_CHASE_MAPC && !(m_hChargeTarget.Get() && m_hChargeTarget->IsAlive()) )
+		return false;
+
+	// Must have a target
+	if ( !GetEnemy() )
+		return false;
+
+	// No one else in the squad can be charging already
+	if ( IsStrategySlotRangeOccupied( SQUAD_SLOT_GONARCH_CHARGE, SQUAD_SLOT_GONARCH_CHARGE ) )
+		return false;
+
+	// Don't check the distance once we start charging
+	if ( !bCheckForCancel )
+	{
+		float distance = UTIL_DistApprox2D( startPos, endPos );
+
+		// Must be within our tolerance range
+		if ( ( distance < GONARCH_CHARGE_MIN ) || ( distance > GONARCH_CHARGE_MAX ) )
+			return false;
+	}
+
+	//FIXME: We'd like to exclude small physics objects from this check!
+
+	// We only need to hit the endpos with the edge of our bounding box
+	Vector vecDir = endPos - startPos;
+	VectorNormalize( vecDir );
+	float flWidth = WorldAlignSize().x * 0.5;
+	Vector vecTargetPos = endPos - (vecDir * flWidth);
+
+	// See if we can directly move there
+	AIMoveTrace_t moveTrace;
+	GetMoveProbe()->MoveLimit( NAV_GROUND, startPos, vecTargetPos, MASK_NPCSOLID_BRUSHONLY, GetEnemy(), &moveTrace );
+	
+	// Draw the probe
+	if ( g_debug_gonarch.GetInt() == 1 )
+	{
+		Vector	enemyDir	= (vecTargetPos - startPos);
+		float	enemyDist	= VectorNormalize( enemyDir );
+
+		NDebugOverlay::BoxDirection( startPos, GetHullMins(), GetHullMaxs() + Vector(enemyDist,0,0), enemyDir, 0, 255, 0, 18, 1.0f );
+	}
+
+	// If we're not blocked, charge
+	if ( IsMoveBlocked( moveTrace ) )
+	{
+		// Don't allow it if it's too close to us
+		if ( UTIL_DistApprox( WorldSpaceCenter(), moveTrace.vEndPosition ) < GONARCH_CHARGE_MIN )
+			return false;
+
+		// Allow some special cases to not block us
+		if ( moveTrace.pObstruction != NULL )
+		{
+			// If we've hit the world, see if it's a cliff
+			if ( moveTrace.pObstruction == GetContainingEntity( INDEXENT(0) ) )
+			{	
+				// Can't be too far above/below the target
+				if ( fabs( moveTrace.vEndPosition.z - vecTargetPos.z ) > StepHeight() )
+					return false;
+
+				// Allow it if we got pretty close
+				if ( UTIL_DistApprox( moveTrace.vEndPosition, vecTargetPos ) < 64 )
+					return true;
+			}
+
+			// Hit things that will take damage
+			if ( moveTrace.pObstruction->m_takedamage != DAMAGE_NO )
+				return true;
+
+			// Hit things that will move
+			if ( moveTrace.pObstruction->GetMoveType() == MOVETYPE_VPHYSICS )
+				return true;
+		}
+
+		return false;
+	}
+
+	return true;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void CNPC_Gonarch::Shove( void )
+{
+	if ( GetNextAttack() > gpGlobals->curtime )
+		return;
+
+	CBaseEntity *pHurt = NULL;
+	CBaseEntity *pTarget;
+
+	pTarget = ( m_hShoveTarget == NULL ) ? GetEnemy() : m_hShoveTarget.Get();
+
+	if ( pTarget == NULL )
+	{
+		m_hShoveTarget = NULL;
+		return;
+	}
+
+	//Always damage bullseyes if we're scripted to hit them
+	if ( pTarget->Classify() == CLASS_BULLSEYE )
+	{
+		pTarget->TakeDamage( CTakeDamageInfo( this, this, 1.0f, DMG_CRUSH ) );
+		m_hShoveTarget = NULL;
+		return;
+	}
+
+	float damage = ( pTarget->IsPlayer() ) ? sk_gonarch_dmg_shove.GetFloat() : 250;
+
+	// If the target's still inside the shove cone, ensure we hit him	
+	Vector vecForward, vecEnd;
+	AngleVectors( GetAbsAngles(), &vecForward );
+  	float flDistSqr = ( pTarget->WorldSpaceCenter() - WorldSpaceCenter() ).LengthSqr();
+  	Vector2D v2LOS = ( pTarget->WorldSpaceCenter() - WorldSpaceCenter() ).AsVector2D();
+  	Vector2DNormalize(v2LOS);
+  	float flDot	= DotProduct2D (v2LOS, vecForward.AsVector2D() );
+	if ( flDistSqr < (GONARCH_MELEE1_RANGE*GONARCH_MELEE1_RANGE) && flDot >= GONARCH_MELEE1_CONE )
+	{
+		vecEnd = pTarget->WorldSpaceCenter();
+	}
+	else
+	{
+		vecEnd = WorldSpaceCenter() + ( BodyDirection3D() * GONARCH_MELEE1_RANGE );
+	}
+
+	// Use the melee trace to ensure we hit everything there
+	trace_t tr;
+	CTakeDamageInfo	dmgInfo( this, this, damage, DMG_SLASH );
+	CTraceFilterMelee traceFilter( this, COLLISION_GROUP_NONE, &dmgInfo, 1.0, true );
+	Ray_t ray;
+	ray.Init( WorldSpaceCenter(), vecEnd, Vector(-16,-16,-16), Vector(16,16,16) );
+	enginetrace->TraceRay( ray, MASK_SHOT_HULL, &traceFilter, &tr );
+	pHurt = tr.m_pEnt;
+
+	// Knock things around
+	ImpactShock( tr.endpos, 100.0f, 250.0f );
+
+	if ( pHurt )
+	{
+		Vector	traceDir = ( tr.endpos - tr.startpos );
+		VectorNormalize( traceDir );
+
+		// Generate enough force to make a 75kg guy move away at 600 in/sec
+		Vector vecForce = traceDir * ImpulseScale( 75, 600 );
+		CTakeDamageInfo info( this, this, vecForce, tr.endpos, damage, DMG_CLUB );
+		pHurt->TakeDamage( info );
+
+		m_hShoveTarget = NULL;
+
+		EmitSound( "NPC_Gonarch.Shove" );
+
+		// If the player, throw him around
+		if ( pHurt->IsPlayer() )
+		{
+			//Punch the view
+			pHurt->ViewPunch( QAngle(20,0,-20) );
+			
+			//Shake the screen
+			UTIL_ScreenShake( pHurt->GetAbsOrigin(), 100.0, 1.5, 1.0, 2, SHAKE_START );
+
+			//Red damage indicator
+			color32 red = {128,0,0,128};
+			UTIL_ScreenFade( pHurt, red, 1.0f, 0.1f, FFADE_IN );
+
+			Vector forward, up;
+			AngleVectors( GetLocalAngles(), &forward, NULL, &up );
+			pHurt->ApplyAbsVelocityImpulse( forward * 400 + up * 150 );
+
+
+		}	
+		else
+		{
+			CBaseCombatCharacter *pVictim = ToBaseCombatCharacter( pHurt );
+			
+			if ( pVictim )
+			{
+
+				// FIXME: This causes NPCs that are not physically motivated to hop into the air strangely -- jdw
+				// pVictim->ApplyAbsVelocityImpulse( BodyDirection2D() * 400 + Vector( 0, 0, 250 ) );
+			}
+
+			m_hShoveTarget = NULL;
+		}
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+class CTraceFilterCharge : public CTraceFilterEntitiesOnly
+{
+public:
+	// It does have a base, but we'll never network anything below here..
+	DECLARE_CLASS_NOBASE( CTraceFilterCharge );
+	
+	CTraceFilterCharge( const IHandleEntity *passentity, int collisionGroup, CNPC_Gonarch *pAttacker )
+		: m_pPassEnt(passentity), m_collisionGroup(collisionGroup), m_pAttacker(pAttacker)
+	{
+	}
+	
+	virtual bool ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask )
+	{
+		if ( !StandardFilterRules( pHandleEntity, contentsMask ) )
+			return false;
+
+		if ( !PassServerEntityFilter( pHandleEntity, m_pPassEnt ) )
+			return false;
+
+		// Don't test if the game code tells us we should ignore this collision...
+		CBaseEntity *pEntity = EntityFromEntityHandle( pHandleEntity );
+		
+		if ( pEntity )
+		{
+			if ( !pEntity->ShouldCollide( m_collisionGroup, contentsMask ) )
+				return false;
+			
+			if ( !g_pGameRules->ShouldCollide( m_collisionGroup, pEntity->GetCollisionGroup() ) )
+				return false;
+
+			if ( pEntity->m_takedamage == DAMAGE_NO )
+				return false;
+
+			// Translate the vehicle into its driver for damage
+			if ( pEntity->GetServerVehicle() != NULL )
+			{
+				CBaseEntity *pDriver = pEntity->GetServerVehicle()->GetPassenger();
+
+				if ( pDriver != NULL )
+				{
+					pEntity = pDriver;
+				}
+			}
+	
+			Vector	attackDir = pEntity->WorldSpaceCenter() - m_pAttacker->WorldSpaceCenter();
+			VectorNormalize( attackDir );
+
+			float	flDamage = ( pEntity->IsPlayer() ) ? sk_gonarch_dmg_shove.GetFloat() : 250;;
+
+			CTakeDamageInfo info( m_pAttacker, m_pAttacker, flDamage, DMG_CRUSH );
+			CalculateMeleeDamageForce( &info, attackDir, info.GetAttacker()->WorldSpaceCenter(), 4.0f );
+
+			CBaseCombatCharacter *pVictimBCC = pEntity->MyCombatCharacterPointer();
+
+			// Only do these comparisons between NPCs
+			if ( pVictimBCC )
+			{
+				// Can only damage other NPCs that we hate
+				if ( m_pAttacker->IRelationType( pEntity ) == D_HT )
+				{
+					pEntity->TakeDamage( info );
+					return true;
+				}
+			}
+			else
+			{
+				// Otherwise just damage passive objects in our way
+				pEntity->TakeDamage( info );
+				Pickup_ForcePlayerToDropThisObject( pEntity );
+			}
+		}
+
+		return false;
+	}
+
+public:
+	const IHandleEntity *m_pPassEnt;
+	int					m_collisionGroup;
+	CNPC_Gonarch	*m_pAttacker;
+};
+
+#define	MIN_FOOTSTEP_NEAR_DIST	Square( 80*12.0f )// ft
+
+//-----------------------------------------------------------------------------
+// Purpose: Plays a footstep sound with temporary distance fades
+// Input  : bHeavy - Larger back hoof is considered a "heavy" step
+//-----------------------------------------------------------------------------
+void CNPC_Gonarch::Footstep( bool bHeavy )
+{
+	CBasePlayer *pPlayer = AI_GetSinglePlayer();
+	Assert( pPlayer != NULL );
+	if ( pPlayer == NULL )
+		return;
+
+	float flDistanceToPlayerSqr = ( pPlayer->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr();
+	float flNearVolume = RemapValClamped( flDistanceToPlayerSqr, Square(10*12.0f), MIN_FOOTSTEP_NEAR_DIST, VOL_NORM, 0.0f );
+
+	EmitSound_t soundParams;
+	CPASAttenuationFilter filter( this );
+
+	if ( bHeavy )
+	{
+		if ( flNearVolume > 0.0f )
+		{
+			soundParams.m_pSoundName = "NPC_Gonarch.NearStepHeavy";
+			soundParams.m_flVolume = flNearVolume;
+			soundParams.m_nFlags = SND_CHANGE_VOL;
+			EmitSound( filter, entindex(), soundParams );
+		}
+
+		EmitSound( "NPC_Gonarch.FarStepHeavy" );
+	}
+	else
+	{
+		if ( flNearVolume > 0.0f )
+		{
+			soundParams.m_pSoundName = "NPC_Gonarch.NearStepLight";
+			soundParams.m_flVolume = flNearVolume;
+			soundParams.m_nFlags = SND_CHANGE_VOL;
+			EmitSound( filter, entindex(), soundParams );
+		}
+
+		EmitSound( "NPC_Gonarch.FarStepLight" );
+	}
+}
+
+float GetCurrentGravity( void );
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+// Input  : *pObject - 
+//			*pOut - 
+//-----------------------------------------------------------------------------
+void CNPC_Gonarch::GetPhysicsShoveDir( CBaseEntity *pObject, float flMass, Vector *pOut )
+{
+	const Vector vecStart = pObject->WorldSpaceCenter();
+	const Vector vecTarget = GetEnemy()->WorldSpaceCenter();
+	
+	const float flBaseSpeed = 800.0f;
+	float flSpeed = RemapValClamped( flMass, 0.0f, 150.0f, flBaseSpeed * 2.0f, flBaseSpeed );
+
+	// Try the most direct route
+	Vector vecToss = VecCheckThrow( this, vecStart, vecTarget, flSpeed, 1.0f );
+
+	// If this failed then try a little faster (flattens the arc)
+	if ( vecToss == vec3_origin )
+	{
+		vecToss = VecCheckThrow( this, vecStart, vecTarget, flSpeed * 1.25f, 1.0f );
+		if ( vecToss == vec3_origin )
+		{
+			const float flGravity = GetCurrentGravity();
+
+			vecToss = (vecTarget - vecStart);
+
+			// throw at a constant time
+			float time = vecToss.Length( ) / flSpeed;
+			vecToss = vecToss * (1.0f / time);
+
+			// adjust upward toss to compensate for gravity loss
+			vecToss.z += flGravity * time * 0.5f;
+		}
+	}
+
+	// Save out the result
+	if ( pOut )
+	{
+		*pOut = vecToss;
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+// Input  : *pEvent - 
+//-----------------------------------------------------------------------------
+void CNPC_Gonarch::SetHeavyDamageAnim( const Vector &vecSource )
+{
+	Vector vFacing = BodyDirection2D();
+	Vector vDamageDir = ( vecSource - WorldSpaceCenter() );
+
+	vDamageDir.z = 0.0f;
+
+	VectorNormalize( vDamageDir );
+
+	Vector vDamageRight, vDamageUp;
+	VectorVectors( vDamageDir, vDamageRight, vDamageUp );
+
+	float damageDot = DotProduct( vFacing, vDamageDir );
+	float damageRightDot = DotProduct( vFacing, vDamageRight );
+
+	// See if it's in front
+	if ( damageDot > 0.0f )
+	{
+		// See if it's right
+		if ( damageRightDot > 0.0f )
+		{
+			m_nFlinchActivity = ACT_GONARCH_PHYSHIT_FR;
+			m_nFlinchActivityQuick = ACT_GONARCH_PHYSHIT_FR_QUICK;
+		}
+		else
+		{
+			m_nFlinchActivity = ACT_GONARCH_PHYSHIT_FL;
+			m_nFlinchActivityQuick = ACT_GONARCH_PHYSHIT_FL_QUICK;
+		}
+	}
+	else
+	{
+		// Otherwise it's from behind
+		if ( damageRightDot < 0.0f )
+		{
+			m_nFlinchActivity = ACT_GONARCH_PHYSHIT_RR;
+			m_nFlinchActivityQuick = ACT_GONARCH_PHYSHIT_RR_QUICK;
+		}
+		else
+		{
+			m_nFlinchActivity = ACT_GONARCH_PHYSHIT_RL;
+			m_nFlinchActivityQuick = ACT_GONARCH_PHYSHIT_RL_QUICK;
+		}
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+// Input  : &info - 
+//-----------------------------------------------------------------------------
+void CNPC_Gonarch::TraceAttack( const CTakeDamageInfo &inputInfo, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator )
+{
+	CTakeDamageInfo info = inputInfo;
+
+	// Bullets are weak against us, buckshot less so
+	if ( info.GetDamageType() & DMG_BUCKSHOT )
+	{
+		info.ScaleDamage( 0.5f );
+	}
+	else if ( info.GetDamageType() & DMG_BULLET )
+	{
+		info.ScaleDamage( 0.25f );
+	}
+
+	// Make sure we haven't rounded down to a minimal amount
+	if ( info.GetDamage() < 1.0f )
+	{
+		info.SetDamage( 1.0f );
+	}
+
+	BaseClass::TraceAttack( info, vecDir, ptr, pAccumulator );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+// Input  : *pTask - 
+//-----------------------------------------------------------------------------
+void ApplyChargeDamage( CBaseEntity *pGonarch, CBaseEntity *pTarget, float flDamage )
+{
+	Vector attackDir = ( pTarget->WorldSpaceCenter() - pGonarch->WorldSpaceCenter() );
+	VectorNormalize( attackDir );
+	Vector offset = RandomVector( -32, 32 ) + pTarget->WorldSpaceCenter();
+
+	// Generate enough force to make a 75kg guy move away at 700 in/sec
+	Vector vecForce = attackDir * ImpulseScale( 75, 700 );
+
+	// Deal the damage
+	CTakeDamageInfo	info( pGonarch, pGonarch, vecForce, offset, flDamage, DMG_CLUB );
+	pTarget->TakeDamage( info );
+
+
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: A simple trace filter class to skip small moveable physics objects
+//-----------------------------------------------------------------------------
+class CTraceFilterSkipPhysics : public CTraceFilter
+{
+public:
+	// It does have a base, but we'll never network anything below here..
+	DECLARE_CLASS_NOBASE( CTraceFilterSkipPhysics );
+	
+	CTraceFilterSkipPhysics( const IHandleEntity *passentity, int collisionGroup, float minMass )
+		: m_pPassEnt(passentity), m_collisionGroup(collisionGroup), m_minMass(minMass)
+	{
+	}
+	virtual bool ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask )
+	{
+		if ( !StandardFilterRules( pHandleEntity, contentsMask ) )
+			return false;
+
+		if ( !PassServerEntityFilter( pHandleEntity, m_pPassEnt ) )
+			return false;
+
+		// Don't test if the game code tells us we should ignore this collision...
+		CBaseEntity *pEntity = EntityFromEntityHandle( pHandleEntity );
+		if ( pEntity )
+		{
+			if ( !pEntity->ShouldCollide( m_collisionGroup, contentsMask ) )
+				return false;
+			
+			if ( !g_pGameRules->ShouldCollide( m_collisionGroup, pEntity->GetCollisionGroup() ) )
+				return false;
+
+			// don't test small moveable physics objects (unless it's an NPC)
+			if ( !pEntity->IsNPC() && pEntity->GetMoveType() == MOVETYPE_VPHYSICS )
+			{
+				IPhysicsObject *pPhysics = pEntity->VPhysicsGetObject();
+				Assert(pPhysics);
+				if ( pPhysics->IsMoveable() && pPhysics->GetMass() < m_minMass )
+					return false;
+			}
+
+			// If we hit an antlion, don't stop, but kill it
+			if ( pEntity->Classify() == CLASS_ANTLION )
+			{
+				CBaseEntity *pGuard = (CBaseEntity*)EntityFromEntityHandle( m_pPassEnt );
+				ApplyChargeDamage( pGuard, pEntity, pEntity->GetHealth() );
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+
+
+private:
+	const IHandleEntity *m_pPassEnt;
+	int m_collisionGroup;
+	float m_minMass;
+};
+
+inline void TraceHull_SkipPhysics( const Vector &vecAbsStart, const Vector &vecAbsEnd, const Vector &hullMin, 
+					 const Vector &hullMax,	unsigned int mask, const CBaseEntity *ignore, 
+					 int collisionGroup, trace_t *ptr, float minMass )
+{
+	Ray_t ray;
+	ray.Init( vecAbsStart, vecAbsEnd, hullMin, hullMax );
+	CTraceFilterSkipPhysics traceFilter( ignore, collisionGroup, minMass );
+	enginetrace->TraceRay( ray, mask, &traceFilter, ptr );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Return true if our charge target is right in front of the guard
+// Output : Returns true on success, false on failure.
+//-----------------------------------------------------------------------------
+bool CNPC_Gonarch::EnemyIsRightInFrontOfMe( CBaseEntity **pEntity )
+{
+	if ( !GetEnemy() )
+		return false;
+
+	if ( (GetEnemy()->WorldSpaceCenter() - WorldSpaceCenter()).LengthSqr() < (156*156) )
+	{
+		Vector vecLOS = ( GetEnemy()->GetAbsOrigin() - GetAbsOrigin() );
+		vecLOS.z = 0;
+		VectorNormalize( vecLOS );
+		Vector vBodyDir = BodyDirection2D();
+		if ( DotProduct( vecLOS, vBodyDir ) > 0.8 )
+		{
+			// He's in front of me, and close. Make sure he's not behind a wall.
+			trace_t tr;
+			UTIL_TraceLine( WorldSpaceCenter(), GetEnemy()->EyePosition(), MASK_SOLID, this, COLLISION_GROUP_NONE, &tr );
+			if ( tr.m_pEnt == GetEnemy() )
+			{
+				*pEntity = tr.m_pEnt;
+				return true;
+			}
+		}
+	}
+
+	return false;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: While charging, look ahead and see if we're going to run into anything.
+//			If we are, start the gesture so it looks like we're anticipating the hit.
+//-----------------------------------------------------------------------------
+void CNPC_Gonarch::ChargeLookAhead( void )
+{
+	trace_t	tr;
+	Vector vecForward;
+	GetVectors( &vecForward, NULL, NULL );
+	Vector vecTestPos = GetAbsOrigin() + ( vecForward * m_flGroundSpeed * 0.75 );
+	Vector testHullMins = GetHullMins();
+	testHullMins.z += (StepHeight() * 2);
+	TraceHull_SkipPhysics( GetAbsOrigin(), vecTestPos, testHullMins, GetHullMaxs(), MASK_SHOT_HULL, this, COLLISION_GROUP_NONE, &tr, VPhysicsGetObject()->GetMass() * 0.5 );
+
+	//NDebugOverlay::Box( tr.startpos, testHullMins, GetHullMaxs(), 0, 255, 0, true, 0.1f );
+	//NDebugOverlay::Box( vecTestPos, testHullMins, GetHullMaxs(), 255, 0, 0, true, 0.1f );
+
+	if ( tr.fraction != 1.0 )
+	{
+		// Start playing the hit animation
+		AddGesture( (Activity) ACT_GONARCH_CHARGE_ANTICIPATION );
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Handles the guard charging into something. Returns true if it hit the world.
+//-----------------------------------------------------------------------------
+bool CNPC_Gonarch::HandleChargeImpact( Vector vecImpact, CBaseEntity *pEntity )
+{
+	// Cause a shock wave from this point which will disrupt nearby physics objects
+	ImpactShock( vecImpact, 128, 350 );
+
+	// Did we hit anything interesting?
+	if ( !pEntity || pEntity->IsWorld() )
+	{
+		// Robin: Due to some of the finicky details in the motor, the guard will hit
+		//		  the world when it is blocked by our enemy when trying to step up 
+		//		  during a moveprobe. To get around this, we see if the enemy's within
+		//		  a volume in front of the guard when we hit the world, and if he is,
+		//		  we hit him anyway.
+		EnemyIsRightInFrontOfMe( &pEntity );
+
+		// Did we manage to find him? If not, increment our charge miss count and abort.
+		if ( pEntity->IsWorld() )
+		{
+			m_iChargeMisses++;
+			return true;
+		}
+	}
+
+	// Hit anything we don't like
+	if ( IRelationType( pEntity ) == D_HT && ( GetNextAttack() < gpGlobals->curtime ) )
+	{
+		EmitSound( "NPC_Gonarch.Shove" );
+
+		if ( !IsPlayingGesture( (Activity) ACT_GONARCH_CHARGE_HIT ) )
+		{
+			RestartGesture( (Activity) ACT_GONARCH_CHARGE_HIT );
+		}
+		
+		ChargeDamage( pEntity );
+		
+		pEntity->ApplyAbsVelocityImpulse( ( BodyDirection2D() * 400 ) + Vector( 0, 0, 200 ) );
+
+		if ( !pEntity->IsAlive() && GetEnemy() == pEntity )
+		{
+			SetEnemy( NULL );
+		}
+
+		SetNextAttack( gpGlobals->curtime + 2.0f );
+		SetActivity( (Activity) ACT_GONARCH_CHARGE_STOP );
+
+		// We've hit something, so clear our miss count
+		m_iChargeMisses = 0;
+		return false;
+	}
+
+	// Hit something we don't hate. If it's not moveable, crash into it.
+	if ( pEntity->GetMoveType() == MOVETYPE_NONE || pEntity->GetMoveType() == MOVETYPE_PUSH )
+		return true;
+
+	// If it's a vphysics object that's too heavy, crash into it too.
+	if ( pEntity->GetMoveType() == MOVETYPE_VPHYSICS )
+	{
+		IPhysicsObject *pPhysics = pEntity->VPhysicsGetObject();
+		if ( pPhysics )
+		{
+			// If the object is being held by the player, knock it out of his hands
+			if ( pPhysics->GetGameFlags() & FVPHYSICS_PLAYER_HELD )
+			{
+				Pickup_ForcePlayerToDropThisObject( pEntity );
+				return false;
+			}
+
+			if ( (!pPhysics->IsMoveable() || pPhysics->GetMass() > VPhysicsGetObject()->GetMass() * 0.5f ) )
+				return true;
+		}
+	}
+
+	return false;
+
+	/*
+	
+	ROBIN: Wrote & then removed this. If we want to have large rocks that the guard
+		   should smack around, then we should enable it.
+
+	else
+	{
+		// If we hit a physics prop, smack the crap out of it. (large rocks)
+		// Factor the object mass into it, because we want to move it no matter how heavy it is.
+		if ( pEntity->GetMoveType() == MOVETYPE_VPHYSICS )
+		{
+			CTakeDamageInfo info( this, this, 250, DMG_BLAST );
+			info.SetDamagePosition( vecImpact );
+			float flForce = ImpulseScale( pEntity->VPhysicsGetObject()->GetMass(), 250 );
+			flForce *= random->RandomFloat( 0.85, 1.15 );
+
+			// Calculate the vector and stuff it into the takedamageinfo
+			Vector vecForce = BodyDirection3D();
+			VectorNormalize( vecForce );
+			vecForce *= flForce;
+			vecForce *= phys_pushscale.GetFloat();
+			info.SetDamageForce( vecForce );
+
+			pEntity->VPhysicsTakeDamage( info );
+		}
+	}
+	*/
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+// Output : float
+//-----------------------------------------------------------------------------
+float CNPC_Gonarch::ChargeSteer( void )
+{
+	trace_t	tr;
+	Vector	testPos, steer, forward, right;
+	QAngle	angles;
+	const float	testLength = m_flGroundSpeed * 0.15f;
+
+	//Get our facing
+	GetVectors( &forward, &right, NULL );
+
+	steer = forward;
+
+	const float faceYaw	= UTIL_VecToYaw( forward );
+
+	//Offset right
+	VectorAngles( forward, angles );
+	angles[YAW] += 45.0f;
+	AngleVectors( angles, &forward );
+
+	//Probe out
+	testPos = GetAbsOrigin() + ( forward * testLength );
+
+	//Offset by step height
+	Vector testHullMins = GetHullMins();
+	testHullMins.z += (StepHeight() * 2);
+
+	//Probe
+	TraceHull_SkipPhysics( GetAbsOrigin(), testPos, testHullMins, GetHullMaxs(), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr, VPhysicsGetObject()->GetMass() * 0.5f );
+
+	//Debug info
+	if ( g_debug_gonarch.GetInt() == 1 )
+	{
+		if ( tr.fraction == 1.0f )
+		{
+  			NDebugOverlay::BoxDirection( GetAbsOrigin(), testHullMins, GetHullMaxs() + Vector(testLength,0,0), forward, 0, 255, 0, 8, 0.1f );
+   		}
+   		else
+   		{
+  			NDebugOverlay::BoxDirection( GetAbsOrigin(), testHullMins, GetHullMaxs() + Vector(testLength,0,0), forward, 255, 0, 0, 8, 0.1f );
+		}
+	}
+
+	//Add in this component
+	steer += ( right * 0.5f ) * ( 1.0f - tr.fraction );
+
+	//Offset left
+	angles[YAW] -= 90.0f;
+	AngleVectors( angles, &forward );
+
+	//Probe out
+	testPos = GetAbsOrigin() + ( forward * testLength );
+
+	// Probe
+	TraceHull_SkipPhysics( GetAbsOrigin(), testPos, testHullMins, GetHullMaxs(), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr, VPhysicsGetObject()->GetMass() * 0.5f );
+
+	//Debug
+	if ( g_debug_gonarch.GetInt() == 1 )
+	{
+		if ( tr.fraction == 1.0f )
+		{
+			NDebugOverlay::BoxDirection( GetAbsOrigin(), testHullMins, GetHullMaxs() + Vector(testLength,0,0), forward, 0, 255, 0, 8, 0.1f );
+		}
+		else
+		{
+			NDebugOverlay::BoxDirection( GetAbsOrigin(), testHullMins, GetHullMaxs() + Vector(testLength,0,0), forward, 255, 0, 0, 8, 0.1f );
+		}
+	}
+
+	//Add in this component
+	steer -= ( right * 0.5f ) * ( 1.0f - tr.fraction );
+
+	//Debug
+	if ( g_debug_gonarch.GetInt() == 1 )
+	{
+		NDebugOverlay::Line( GetAbsOrigin(), GetAbsOrigin() + ( steer * 512.0f ), 255, 255, 0, true, 0.1f );
+		NDebugOverlay::Cross3D( GetAbsOrigin() + ( steer * 512.0f ), Vector(2,2,2), -Vector(2,2,2), 255, 255, 0, true, 0.1f );
+
+		NDebugOverlay::Line( GetAbsOrigin(), GetAbsOrigin() + ( BodyDirection3D() * 256.0f ), 255, 0, 255, true, 0.1f );
+		NDebugOverlay::Cross3D( GetAbsOrigin() + ( BodyDirection3D() * 256.0f ), Vector(2,2,2), -Vector(2,2,2), 255, 0, 255, true, 0.1f );
+	}
+
+	return UTIL_AngleDiff( UTIL_VecToYaw( steer ), faceYaw );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+// Input  : *pTask - 
+//-----------------------------------------------------------------------------
+void CNPC_Gonarch::UpdateHead( void )
+{
+	float yaw = GetPoseParameter( m_poseHead_Yaw );
+	float pitch = GetPoseParameter( m_poseHead_Pitch );
+
+	// If we should be watching our enemy, turn our head
+	if ( ShouldWatchEnemy() && ( GetEnemy() != NULL ) )
+	{
+		Vector	enemyDir = GetEnemy()->WorldSpaceCenter() - WorldSpaceCenter();
+		VectorNormalize( enemyDir );
+		
+		float angle = VecToYaw( BodyDirection3D() );
+		float angleDiff = VecToYaw( enemyDir );
+		angleDiff = UTIL_AngleDiff( angleDiff, angle + yaw );
+
+		SetPoseParameter( m_poseHead_Yaw, UTIL_Approach( yaw + angleDiff, yaw, 50 ) );
+
+		angle = UTIL_VecToPitch( BodyDirection3D() );
+		angleDiff = UTIL_VecToPitch( enemyDir );
+		angleDiff = UTIL_AngleDiff( angleDiff, angle + pitch );
+
+		SetPoseParameter( m_poseHead_Pitch, UTIL_Approach( pitch + angleDiff, pitch, 50 ) );
+	}
+	else
+	{
+		// Otherwise turn the head back to its normal position
+		SetPoseParameter( m_poseHead_Yaw,	UTIL_Approach( 0, yaw, 10 ) );
+		SetPoseParameter( m_poseHead_Pitch, UTIL_Approach( 0, pitch, 10 ) );
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void CNPC_Gonarch::MaintainPhysicsTarget( void )
+{
+	if ( m_hPhysicsTarget == NULL || GetEnemy() == NULL )
+		return;
+
+	// Update our current target to make sure it's still valid
+	float flTargetDistSqr = ( m_hPhysicsTarget->WorldSpaceCenter() - m_vecPhysicsTargetStartPos ).LengthSqr();
+	bool bTargetMoved = ( flTargetDistSqr > Square(30*12.0f) );
+	bool bEnemyCloser = ( ( GetEnemy()->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr() <= flTargetDistSqr );
+
+	// Make sure this hasn't moved too far or that the player is now closer
+	if ( bTargetMoved || bEnemyCloser )
+	{
+		ClearCondition( COND_GONARCH_PHYSICS_TARGET );
+		SetCondition( COND_GONARCH_PHYSICS_TARGET_INVALID );
+		m_hPhysicsTarget = NULL;
+		return;
+	}
+	else
+	{
+		SetCondition( COND_GONARCH_PHYSICS_TARGET );
+		ClearCondition( COND_GONARCH_PHYSICS_TARGET_INVALID );
+	}
+
+	if ( g_debug_gonarch.GetInt() == 3 )
+	{
+		NDebugOverlay::Cross3D( m_hPhysicsTarget->WorldSpaceCenter(), -Vector(32,32,32), Vector(32,32,32), 255, 255, 255, true, 1.0f );
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void CNPC_Gonarch::UpdatePhysicsTarget( bool bPreferObjectsAlongTargetVector, float flRadius )
+{
+	if ( GetEnemy() == NULL )
+		return;
+
+	// Already have a target, don't bother looking
+	if ( m_hPhysicsTarget != NULL )
+		return;
+
+	// Too soon to check again
+	if ( m_flPhysicsCheckTime > gpGlobals->curtime )
+		return;
+
+	// Attempt to find a valid shove target
+	PhysicsObjectCriteria_t criteria;
+	criteria.pTarget = GetEnemy();
+	criteria.vecCenter = GetEnemy()->GetAbsOrigin();
+	criteria.flRadius = flRadius;
+	criteria.flTargetCone = GONARCH_OBJECTFINDING_FOV;
+	criteria.bPreferObjectsAlongTargetVector = bPreferObjectsAlongTargetVector;
+	criteria.flNearRadius = (20*12); // TODO: It may preferable to disable this for legacy products as well -- jdw
+
+	m_hPhysicsTarget = FindPhysicsObjectTarget( criteria );
+		
+	// Found one, so interrupt us if we care
+	if ( m_hPhysicsTarget != NULL )
+	{
+		SetCondition( COND_GONARCH_PHYSICS_TARGET );
+		m_vecPhysicsTargetStartPos = m_hPhysicsTarget->WorldSpaceCenter();
+	}
+
+	// Don't search again for another second
+	m_flPhysicsCheckTime = gpGlobals->curtime + 1.0f;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Let the probe know I can run through small debris
+//-----------------------------------------------------------------------------
+bool CNPC_Gonarch::IsUnreachable(CBaseEntity *pEntity)
+{
+	float UNREACHABLE_DIST_TOLERANCE_SQ = (240 * 240);
+
+	// Note that it's ok to remove elements while I'm iterating
+	// as long as I iterate backwards and remove them using FastRemove
+	for (int i=m_UnreachableEnts.Size()-1;i>=0;i--)
+	{
+		// Remove any dead elements
+		if (m_UnreachableEnts[i].hUnreachableEnt == NULL)
+		{
+			m_UnreachableEnts.FastRemove(i);
+		}
+		else if (pEntity == m_UnreachableEnts[i].hUnreachableEnt)
+		{
+			// Test for reachability on any elements that have timed out
+			if ( gpGlobals->curtime > m_UnreachableEnts[i].fExpireTime ||
+				pEntity->GetAbsOrigin().DistToSqr(m_UnreachableEnts[i].vLocationWhenUnreachable) > UNREACHABLE_DIST_TOLERANCE_SQ)
+			{
+				m_UnreachableEnts.FastRemove(i);
+				return false;
+			}
+			return true;
+		}
+	}
+	return false;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Return the point at which the guard wants to stand on to knock the physics object at the target entity
+// Input  : *pObject - Object to be shoved.
+//			*pTarget - Target to be shoved at.
+//			*vecTrajectory - Trajectory to our target
+//			*flClearDistance - Distance behind the entity we're clear to use
+// Output : Position at which to attempt to strike the object
+//-----------------------------------------------------------------------------
+Vector CNPC_Gonarch::GetPhysicsHitPosition( CBaseEntity *pObject, CBaseEntity *pTarget, Vector *vecTrajectory, float *flClearDistance )
+{
+	// Get the trajectory we want to knock the object along
+	Vector vecToTarget = pTarget->WorldSpaceCenter() - pObject->WorldSpaceCenter();
+	VectorNormalize( vecToTarget );
+	vecToTarget.z = 0;
+
+	// Get the distance we want to be from the object when we hit it
+	IPhysicsObject *pPhys = pObject->VPhysicsGetObject();
+	Vector extent = physcollision->CollideGetExtent( pPhys->GetCollide(), pObject->GetAbsOrigin(), pObject->GetAbsAngles(), -vecToTarget );
+	float flDist = ( extent - pObject->WorldSpaceCenter() ).Length() + CollisionProp()->BoundingRadius() + 32.0f;
+	
+	if ( vecTrajectory != NULL )
+	{
+		*vecTrajectory = vecToTarget;
+	}
+
+	if ( flClearDistance != NULL )
+	{
+		*flClearDistance = flDist;
+	}
+
+	// Position at which we'd like to be
+	return (pObject->WorldSpaceCenter() + ( vecToTarget * -flDist ));
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: See if we're able to stand on the ground at this point
+// Input  : &vecPos - Position to try
+//			*pOut - Result position (only valid if we return true)
+// Output : Returns true on success, false on failure.
+//-----------------------------------------------------------------------------
+inline bool CNPC_Gonarch::CanStandAtPoint( const Vector &vecPos, Vector *pOut )
+{
+	Vector vecStart = vecPos + Vector( 0, 0, (4*12) );
+	Vector vecEnd = vecPos - Vector( 0, 0, (4*12) );
+	trace_t	tr;
+	bool bTraceCleared = false;
+
+	// Start high and try to go lower, looking for the ground between here and there
+	// We do this first because it's more likely to succeed in the typical guard arenas (with open terrain)
+	UTIL_TraceHull( vecStart, vecEnd, GetHullMins(), GetHullMaxs(), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
+	if ( tr.startsolid && !tr.allsolid )
+	{
+		// We started in solid but didn't end up there, see if we can stand where we ended up
+		UTIL_TraceHull( tr.endpos, tr.endpos, GetHullMins(), GetHullMaxs(), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
+		
+		// Must not be in solid
+		bTraceCleared = ( !tr.allsolid && !tr.startsolid );
+	}
+	else
+	{
+		// Must not be in solid and must have found a floor (otherwise we're potentially hanging over a ledge)
+		bTraceCleared = ( tr.allsolid == false && tr.fraction < 1.0f );
+	}
+
+	// Either we're clear or we're still unlucky
+	if ( bTraceCleared == false )
+	{
+		if ( g_debug_gonarch.GetInt() == 3 )
+		{
+			NDebugOverlay::Box( vecPos, GetHullMins(), GetHullMaxs(), 255, 0, 0, 0, 15.0f );
+		}
+		return false;
+	}
+
+	if ( pOut )
+	{
+		*pOut = tr.endpos;
+	}
+
+	if ( g_debug_gonarch.GetInt() == 3 )
+	{
+		NDebugOverlay::Box( (*pOut), GetHullMins(), GetHullMaxs(), 0, 255, 0, 0, 15.0f );
+	}
+
+	return true;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Determines whether or not the guard can stand in a position to strike a specified object
+// Input  : *pShoveObject - Object being shoved
+//			*pTarget - Target we're shoving the object at
+//			*pOut - The position we decide to stand at
+// Output : Returns true if the guard can stand and deliver.
+//-----------------------------------------------------------------------------
+bool CNPC_Gonarch::CanStandAtShoveTarget( CBaseEntity *pShoveObject, CBaseEntity *pTarget, Vector *pOut )
+{
+	// Get the position we want to be at to swing at the object
+	float flClearDistance;
+	Vector vecTrajectory;
+	Vector vecHitPosition = GetPhysicsHitPosition( pShoveObject, pTarget, &vecTrajectory, &flClearDistance );
+	Vector vecStandPosition;
+
+	if ( g_debug_gonarch.GetInt() == 3 )
+	{
+		NDebugOverlay::HorzArrow( pShoveObject->WorldSpaceCenter(), pShoveObject->WorldSpaceCenter() + vecTrajectory * 64.0f, 16.0f, 255, 255, 0, 16, true, 15.0f );
+	}
+
+	// If we failed, try around the sides
+	if ( CanStandAtPoint( vecHitPosition, &vecStandPosition ) == false )
+	{
+		// Get the angle (in reverse) to the target
+		float flRad = atan2( -vecTrajectory.y, -vecTrajectory.x );
+		float flRadOffset = DEG2RAD( 45.0f );
+
+		// Build an offset vector, rotating around the base
+		Vector vecSkewTrajectory;
+		SinCos( flRad + flRadOffset, &vecSkewTrajectory.y, &vecSkewTrajectory.x );
+		vecSkewTrajectory.z = 0.0f;
+		
+		// Try to the side
+		if ( CanStandAtPoint( ( pShoveObject->WorldSpaceCenter() + ( vecSkewTrajectory * flClearDistance ) ), &vecStandPosition ) == false )
+		{
+			// Try the other side
+			SinCos( flRad - flRadOffset, &vecSkewTrajectory.y, &vecSkewTrajectory.x );
+			vecSkewTrajectory.z = 0.0f;			
+			if ( CanStandAtPoint( ( pShoveObject->WorldSpaceCenter() + ( vecSkewTrajectory * flClearDistance ) ), &vecStandPosition ) == false )
+				return false;
+		}
+	}
+
+	// Found it, report it
+	if ( pOut != NULL )
+	{
+		*pOut = vecStandPosition;
+	}
+
+	return true;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Iterate through a number of lists depending on our criteria
+//-----------------------------------------------------------------------------
+CBaseEntity *CNPC_Gonarch::GetNextShoveTarget( CBaseEntity *pLastEntity, AISightIter_t &iter )
+{
+	// Try to find scripted items first
+	if ( m_strShoveTargets != NULL_STRING )
+	{
+		CBaseEntity *pFound = gEntList.FindEntityByName( pLastEntity, m_strShoveTargets );
+		if ( pFound )
+			return pFound;
+	}
+
+	// Failing that, use our senses
+	if ( iter != (AISightIter_t)(-1) )
+		return GetSenses()->GetNextSeenEntity( &iter );
+
+    return GetSenses()->GetFirstSeenEntity( &iter, SEEN_MISC );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Search for a physics item to swat at the player
+// Output : Returns the object we're going to swat.
+//-----------------------------------------------------------------------------
+CBaseEntity *CNPC_Gonarch::FindPhysicsObjectTarget( const PhysicsObjectCriteria_t &criteria )
+{
+	// Must have a valid target entity
+ 	if ( criteria.pTarget == NULL )
+		return NULL;
+
+	if ( g_debug_gonarch.GetInt() == 3 )
+	{
+		NDebugOverlay::Circle( GetAbsOrigin(), QAngle( -90, 0, 0 ), criteria.flRadius, 255, 0, 0, 8, true, 2.0f );
+	}
+
+	// Get the vector to our target, from ourself
+	Vector vecDirToTarget = criteria.pTarget->GetAbsOrigin() - GetAbsOrigin();
+	VectorNormalize( vecDirToTarget );
+	vecDirToTarget.z = 0;
+
+	// Cost is determined by distance to the object, modified by how "in line" it is with our target direction of travel
+	// Use the distance to the player as the base cost for throwing an object (avoids pushing things too close to the player)
+	float flLeastCost = ( criteria.bPreferObjectsAlongTargetVector ) ? ( criteria.pTarget->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr() : Square( criteria.flRadius );
+	float flCost;
+
+	AISightIter_t iter = (AISightIter_t)(-1);
+	CBaseEntity *pObject = NULL;
+	CBaseEntity	*pNearest = NULL;
+	Vector vecBestHitPosition = vec3_origin;
+
+	// Look through the list of sensed objects for possible targets
+	while( ( pObject = GetNextShoveTarget( pObject, iter ) ) != NULL )
+	{
+		// If we couldn't shove this object last time, don't try again
+		if ( m_FailedPhysicsTargets.Find( pObject ) != m_FailedPhysicsTargets.InvalidIndex() )
+			continue;
+
+		// Ignore things less than half a foot in diameter
+		if ( pObject->CollisionProp()->BoundingRadius() < 6.0f )
+			continue;
+
+		IPhysicsObject *pPhysObj = pObject->VPhysicsGetObject();
+		if ( pPhysObj == NULL )
+			continue;
+
+		// Ignore motion disabled props
+		if ( pPhysObj->IsMoveable() == false )
+			continue;
+
+		// Ignore things lighter than 5kg
+		if ( pPhysObj->GetMass() < 5.0f )
+			continue;
+
+		// Ignore objects moving too quickly (they'll be too hard to catch otherwise)
+		Vector	velocity;
+		pPhysObj->GetVelocity( &velocity, NULL );
+		if ( velocity.LengthSqr() > (16*16) )
+			continue;
+
+		// Get the direction from us to the physics object
+		Vector vecDirToObject = pObject->WorldSpaceCenter() - GetAbsOrigin();
+		VectorNormalize( vecDirToObject );
+		vecDirToObject.z = 0;
+		
+		Vector vecObjCenter = pObject->WorldSpaceCenter();
+		float flDistSqr = 0.0f;
+		float flDot = 0.0f;
+
+		// If we want to find things along the vector to the target, do so
+		if ( criteria.bPreferObjectsAlongTargetVector )
+		{
+			// Object must be closer than our target
+			if ( ( GetAbsOrigin() - vecObjCenter ).LengthSqr() > ( GetAbsOrigin() - criteria.pTarget->GetAbsOrigin() ).LengthSqr() )
+				continue;
+
+			// Calculate a "cost" to this object
+			flDistSqr = ( GetAbsOrigin() - vecObjCenter ).LengthSqr();
+			flDot = DotProduct( vecDirToTarget, vecDirToObject );
+			
+			// Ignore things outside our allowed cone
+			if ( flDot < criteria.flTargetCone )
+				continue;
+
+			// The more perpendicular we are, the higher the cost
+			float flCostScale = RemapValClamped( flDot, 1.0f, criteria.flTargetCone, 1.0f, 4.0f );
+			flCost = flDistSqr * flCostScale;
+		}
+		else
+		{
+			// Straight distance cost
+			flCost = ( criteria.vecCenter - vecObjCenter ).LengthSqr();
+		}
+
+		// This must be a less costly object to use
+		if ( flCost >= flLeastCost )
+		{
+			if ( g_debug_gonarch.GetInt() == 3 )
+			{
+				NDebugOverlay::Box( vecObjCenter, -Vector(16,16,16), Vector(16,16,16), 255, 0, 0, 0, 2.0f );
+			}
+
+			continue;
+		}
+
+		// Check for a (roughly) clear trajectory path from the object to target
+		trace_t	tr;
+		UTIL_TraceLine( vecObjCenter, criteria.pTarget->BodyTarget( vecObjCenter ), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
+		
+		// See how close to our target we got (we still look good hurling things that won't necessarily hit)
+		if ( ( tr.endpos - criteria.pTarget->WorldSpaceCenter() ).LengthSqr() > Square(criteria.flNearRadius) )
+			continue;
+
+		// Must be able to stand at a position to hit the object
+		Vector vecHitPosition;
+		if ( CanStandAtShoveTarget( pObject, criteria.pTarget, &vecHitPosition ) == false )
+		{
+			if ( g_debug_gonarch.GetInt() == 3 )
+			{
+				NDebugOverlay::HorzArrow( GetAbsOrigin(), pObject->WorldSpaceCenter(), 32.0f, 255, 0, 0, 64, true, 2.0f );
+			}
+			continue;
+		}
+
+		// Take this as the best object so far
+		pNearest = pObject;
+		flLeastCost = flCost;
+		vecBestHitPosition = vecHitPosition;
+		
+		if ( g_debug_gonarch.GetInt() == 3 )
+		{
+			NDebugOverlay::HorzArrow( GetAbsOrigin(), pObject->WorldSpaceCenter(), 16.0f, 255, 255, 0, 0, true, 2.0f );
+		}
+	}
+
+	// Set extra info if we've succeeded
+	if ( pNearest != NULL )
+	{
+		m_vecPhysicsHitPosition = vecBestHitPosition;
+	
+		if ( g_debug_gonarch.GetInt() == 3 )
+		{
+			NDebugOverlay::HorzArrow( GetAbsOrigin(), pNearest->WorldSpaceCenter(), 32.0f, 0, 255, 0, 128, true, 2.0f );
+		}
+	}
+
+	return pNearest;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Allows for modification of the interrupt mask for the current schedule.
+//			In the most cases the base implementation should be called first.
+//-----------------------------------------------------------------------------
+void CNPC_Gonarch::ImpactShock( const Vector &origin, float radius, float magnitude, CBaseEntity *pIgnored )
+{
+	// Also do a local physics explosion to push objects away
+	float	adjustedDamage, flDist;
+	Vector	vecSpot;
+	float	falloff = 1.0f / 2.5f;
+
+	CBaseEntity *pEntity = NULL;
+
+	// Find anything within our radius
+	while ( ( pEntity = gEntList.FindEntityInSphere( pEntity, origin, radius ) ) != NULL )
+	{
+		// Don't affect the ignored target
+		if ( pEntity == pIgnored )
+			continue;
+		if ( pEntity == this )
+			continue;
+
+		// UNDONE: Ask the object if it should get force if it's not MOVETYPE_VPHYSICS?
+		if ( pEntity->GetMoveType() == MOVETYPE_VPHYSICS || ( pEntity->VPhysicsGetObject() && pEntity->IsPlayer() == false ) )
+		{
+			vecSpot = pEntity->BodyTarget( GetAbsOrigin() );
+			
+			// decrease damage for an ent that's farther from the bomb.
+			flDist = ( GetAbsOrigin() - vecSpot ).Length();
+
+			if ( radius == 0 || flDist <= radius )
+			{
+				adjustedDamage = flDist * falloff;
+				adjustedDamage = magnitude - adjustedDamage;
+		
+				if ( adjustedDamage < 1 )
+				{
+					adjustedDamage = 1;
+				}
+
+				CTakeDamageInfo info( this, this, adjustedDamage, DMG_BLAST );
+				CalculateExplosiveDamageForce( &info, (vecSpot - GetAbsOrigin()), GetAbsOrigin() );
+
+				pEntity->VPhysicsTakeDamage( info );
+			}
+		}
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+// Input  : *pTarget - 
+//-----------------------------------------------------------------------------
+void CNPC_Gonarch::ChargeDamage( CBaseEntity *pTarget )
+{
+	if ( pTarget == NULL )
+		return;
+
+	CBasePlayer *pPlayer = ToBasePlayer( pTarget );
+
+	if ( pPlayer != NULL )
+	{
+		//Kick the player angles
+		pPlayer->ViewPunch( QAngle( 20, 20, -30 ) );	
+
+		Vector	dir = pPlayer->WorldSpaceCenter() - WorldSpaceCenter();
+		VectorNormalize( dir );
+		dir.z = 0.0f;
+		
+		Vector vecNewVelocity = dir * 250.0f;
+		vecNewVelocity[2] += 128.0f;
+		pPlayer->SetAbsVelocity( vecNewVelocity );
+
+		color32 red = {128,0,0,128};
+		UTIL_ScreenFade( pPlayer, red, 1.0f, 0.1f, FFADE_IN );
+	}
+	
+	// Player takes less damage
+	float flDamage = ( pPlayer == NULL ) ? 250 : sk_gonarch_dmg_charge.GetFloat();
+	
+	// If it's being held by the player, break that bond
+	Pickup_ForcePlayerToDropThisObject( pTarget );
+
+	// Calculate the physics force
+	ApplyChargeDamage( this, pTarget, flDamage );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+// Input  : &inputdata - 
+//-----------------------------------------------------------------------------
+void CNPC_Gonarch::StartSounds( void )
+{
+	//Initialize the additive sound channels
+	CPASAttenuationFilter filter( this );
+
+	if ( m_pGrowlHighSound == NULL )
+	{
+		m_pGrowlHighSound = ENVELOPE_CONTROLLER.SoundCreate( filter, entindex(), CHAN_VOICE, "NPC_Gonarch.GrowlHigh",	ATTN_NORM );
+		
+		if ( m_pGrowlHighSound )
+		{
+			ENVELOPE_CONTROLLER.Play( m_pGrowlHighSound,0.0f, 100 );
+		}
+	}
+
+	if ( m_pGrowlIdleSound == NULL )
+	{
+		m_pGrowlIdleSound = ENVELOPE_CONTROLLER.SoundCreate( filter, entindex(), CHAN_STATIC, "NPC_Gonarch.GrowlIdle",	ATTN_NORM );
+
+		if ( m_pGrowlIdleSound )
+		{
+			ENVELOPE_CONTROLLER.Play( m_pGrowlIdleSound,0.0f, 100 );
+		}
+	}
+
+	if ( m_pBreathSound == NULL )
+	{
+		m_pBreathSound	= ENVELOPE_CONTROLLER.SoundCreate( filter, entindex(), CHAN_ITEM, "NPC_Gonarch.BreathSound",		ATTN_NORM );
+		
+		if ( m_pBreathSound )
+		{
+			ENVELOPE_CONTROLLER.Play( m_pBreathSound,	0.0f, 100 );
+		}
+	}
+
+	if ( m_pConfusedSound == NULL )
+	{
+		m_pConfusedSound = ENVELOPE_CONTROLLER.SoundCreate( filter, entindex(), CHAN_WEAPON,"NPC_Gonarch.Confused",	ATTN_NORM );
+
+		if ( m_pConfusedSound )
+		{
+			ENVELOPE_CONTROLLER.Play( m_pConfusedSound,	0.0f, 100 );
+		}
+	}
+
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+bool CNPC_Gonarch::OverrideMoveFacing( const AILocalMoveGoal_t &move, float flInterval )
+{
+  	Vector		vecFacePosition = vec3_origin;
+	CBaseEntity	*pFaceTarget = NULL;
+	bool		bFaceTarget = false;
+
+	// FIXME: this will break scripted sequences that walk when they have an enemy
+	if ( m_hChargeTarget )
+	{
+		vecFacePosition = m_hChargeTarget->GetAbsOrigin();
+		pFaceTarget = m_hChargeTarget;
+		bFaceTarget = true;
+	}
+#ifdef HL2_EPISODIC
+	else if ( GetEnemy() && IsCurSchedule( SCHED_GONARCH_CANT_ATTACK ) )
+	{
+		// Always face our enemy when randomly patrolling around
+		vecFacePosition = GetEnemy()->EyePosition();
+		pFaceTarget = GetEnemy();
+		bFaceTarget = true;
+	}
+#endif	// HL2_EPISODIC
+	else if ( GetEnemy() && GetNavigator()->GetMovementActivity() == ACT_RUN )
+  	{
+		Vector vecEnemyLKP = GetEnemyLKP();
+		
+		// Only start facing when we're close enough
+		if ( ( UTIL_DistApprox( vecEnemyLKP, GetAbsOrigin() ) < 512 ) || IsCurSchedule( SCHED_GONARCH_PATROL_RUN ) )
+		{
+			vecFacePosition = vecEnemyLKP;
+			pFaceTarget = GetEnemy();
+			bFaceTarget = true;
+		}
+	}
+
+	// Face
+	if ( bFaceTarget )
+	{
+		AddFacingTarget( pFaceTarget, vecFacePosition, 1.0, 0.2 );
+	}
+
+	return BaseClass::OverrideMoveFacing( move, flInterval );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+// Input  : &info - 
+// Output : Returns true on success, false on failure.
+//-----------------------------------------------------------------------------
 
 void CNPC_Gonarch::SelectModel()
 {
