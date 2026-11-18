@@ -76,40 +76,48 @@ private:
 	{
 		switch ( m_iActivityVariation )
 		{
+		case 0:		return ACT_IDLE_EXTEND_1;
 		case 1:		return ACT_IDLE_EXTEND_2;
 		case 2:		return ACT_IDLE_EXTEND_3;
-		default:	return ACT_IDLE_EXTEND_1;
 		}
+
+		return ACT_IDLE_EXTEND_1;
 	}
 
 	Activity		GetExtendActivity( void )
 	{
 		switch ( m_iActivityVariation )
 		{
+		case 0:		return ACT_EXTEND_1;
 		case 1:		return ACT_EXTEND_2;
 		case 2:		return ACT_EXTEND_3;
-		default:	return ACT_EXTEND_1;
 		}
+
+		return ACT_EXTEND_1;
 	}
 
 	Activity		GetIdleRetractActivity( void )
 	{
 		switch ( m_iActivityVariation )
 		{
+		case 0:		return ACT_IDLE_RETRACT_1;
 		case 1:		return ACT_IDLE_RETRACT_2;
 		case 2:		return ACT_IDLE_RETRACT_3;
-		default:	return ACT_IDLE_RETRACT_1;
 		}
+
+		return ACT_IDLE_RETRACT_1;
 	}
 
 	Activity		GetRetractActivity( void )
 	{
 		switch ( m_iActivityVariation )
 		{
+		case 0:		return ACT_RETRACT_1;
 		case 1:		return ACT_RETRACT_2;
 		case 2:		return ACT_RETRACT_3;
-		default:	return ACT_RETRACT_1;
 		}
+
+		return ACT_RETRACT_1;
 	}
 
 	void			Frighten( void )
@@ -218,11 +226,7 @@ void CNPCPlantLight::Spawn( void )
 
 	BaseClass::Spawn();
 
-	const char *pszModel = PLANTLIGHT_MODEL;
-	if ( m_iPlantType == PLANTLIGHT_TYPE_STALKER )
-		pszModel = PLANTLIGHT_STALKER_MODEL;
-
-	SetModel( pszModel );
+	SetModel( m_iPlantType != PLANTLIGHT_TYPE_STALKER ? PLANTLIGHT_MODEL : PLANTLIGHT_STALKER_MODEL );
 
 	CapabilitiesClear();
 	ClearAllSchedules();
