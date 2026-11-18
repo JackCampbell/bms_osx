@@ -494,7 +494,7 @@ void CVehicleController::event_object_deleted( IVP_Event_Object *pEvent )
 {
 	// the car system's constraint solver is going to delete itself now, so NULL the car system.
 
-	m_pCarSystem->event_object_deleted( pEvent );	
+
 	m_pCarSystem = NULL;
 	ShutdownCarSystem();
 }
