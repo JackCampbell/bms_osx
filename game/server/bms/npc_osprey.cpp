@@ -12,6 +12,7 @@
 #include "pathtrack.h"
 #include "saverestore_utlvector.h"
 #include "TemplateEntities.h"
+#include "mapentities.h"
 #include "particle_parse.h"
 #include "props.h"
 
@@ -19,6 +20,8 @@
 #include "tier0/memdbgon.h"
 
 #define OSPREY_MODEL	"models/props_vehicles/osprey.mdl"
+
+#define SF_OSPREY_NO_WOBBLE	0x00010000
 
 ConVar sk_osprey_health( "sk_osprey_health", "0", 0 );
 
@@ -46,7 +49,7 @@ class CGruntList
 public:
 	DECLARE_SIMPLE_DATADESC();
 
-	EHANDLE		Entity;
+	CHandle<CAI_BaseNPC>	Entity;
 	string_t	sTemplateData;
 	string_t	sTemplateName;
 };
@@ -59,10 +62,7 @@ public:
 	DECLARE_DATADESC();
 	DEFINE_CUSTOM_AI;
 
-	CNPC_Osprey() : CAI_BaseHelicopter( "npc_sounds_osprey.HoverLoop" )
-	{
-		m_iOspreyState = OSPREY_STATE_WAITING;
-	}
+	CNPC_Osprey() : CAI_BaseHelicopter( "npc_sounds_osprey.HoverLoop" ) {}
 
 	virtual void	Spawn();
 	virtual void	Precache();
@@ -228,11 +228,14 @@ CBaseEntity *CNPC_Osprey::GetCurrentTarget()
 //-----------------------------------------------------------------------------
 int CNPC_Osprey::SelectSchedule()
 {
-	if ( m_iOspreyState == OSPREY_STATE_WAITING )
+	switch ( m_iOspreyState )
+	{
+	case OSPREY_STATE_WAITING:
 		return SCHED_OSPREY_DORMANT;
 
-	if ( m_iOspreyState == OSPREY_STATE_RAPPELLING )
+	case OSPREY_STATE_RAPPELLING:
 		return SCHED_OSPREY_RAPPEL;
+	}
 
 	return SCHED_IDLE_STAND;
 }
@@ -622,7 +625,27 @@ void CNPC_Osprey::StartTask( const Task_t *pTask )
 //-----------------------------------------------------------------------------
 void CNPC_Osprey::GetAngleLimits( float &flPitch, float &flYaw, float &flRoll )
 {
-	BaseClass::GetAngleLimits( flPitch, flYaw, flRoll );
+	Vector vecForward, vecRight, vecUp;
+	GetVectors( &vecForward, &vecRight, &vecUp );
+
+	Vector vecPitchDir, vecYawDir, vecRollDir;
+	GetFaceDirection( vecPitchDir, vecYawDir, vecRollDir );
+
+	flPitch = RAD2DEG( acos( DotProduct( vecPitchDir, vecForward ) ) );
+	flPitch = clamp( flPitch, GetThetaPitchLimit().x, GetThetaPitchLimit().y );
+
+	flYaw = ( vecYawDir.x == 0 && vecYawDir.y == 0 ) ? 0 : RAD2DEG( atan2( vecYawDir.y, vecYawDir.x ) );
+	flYaw = GetYawOffset() + clamp( flYaw, GetThetaYawLimit().x, GetThetaYawLimit().y );
+
+	flRoll = RAD2DEG( acos( DotProduct( vecRollDir, vecRight ) ) );
+	flRoll = clamp( flRoll, GetThetaRollLimit().x, GetThetaRollLimit().y );
+
+	if ( HasSpawnFlags( SF_OSPREY_NO_WOBBLE ) )
+		return;
+
+	flPitch += sin( ( gpGlobals->curtime + 1.0f ) * RemapVal( GetHealth(), 0, GetMaxHealth(), 4.0f, 0.8f ) ) * 2.0f;
+	flYaw += sin( ( gpGlobals->curtime + 1.0f ) * RemapVal( GetHealth(), 0, GetMaxHealth(), 2.0f, 0.8f ) );
+	flRoll += cos( ( gpGlobals->curtime + 1.0f ) * RemapVal( GetHealth(), 0, GetMaxHealth(), 5.0f, 0.8f ) ) * 0.5f;
 }
 
 //-----------------------------------------------------------------------------
@@ -647,5 +670,126 @@ void CNPC_Osprey::Event_Killed( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 void CNPC_Osprey::RunTask( const Task_t *pTask )
 {
-	BaseClass::RunTask( pTask );
+	switch ( pTask->iTask )
+	{
+	case TASK_OSPREY_LEVELOUT:
+		{
+			Vector vecForward;
+			AngleVectors( GetLocalAngles(), &vecForward );
+
+			float flPitchDiff = AngleDiff( 0, vecForward.x );
+			float flRollDiff = AngleDiff( 0, vecForward.z );
+			float flYawDiff = 0;
+
+			if ( ( m_iOspreyState == OSPREY_STATE_WAITING || PathTrackForceAngles() ) && GetCurrentTarget() )
+			{
+				Vector vecTargetForward;
+				AngleVectors( GetCurrentTarget()->GetAbsAngles(), &vecTargetForward );
+				flYawDiff = fabs( AngleDiff( vecTargetForward.y, vecForward.y ) );
+			}
+
+			if ( GetAbsVelocity().Length() > 50 || flYawDiff > 1 || fabs( flPitchDiff ) > 1 || fabs( flRollDiff ) > 1 || pTask->flTaskData <= m_flIdealDistance )
+				return;
+
+			if ( m_iOspreyState == OSPREY_STATE_WAITING )
+			{
+				SetAbsVelocity( vec3_origin );
+				SetLocalAngularVelocity( vec3_angle );
+			}
+		}
+		break;
+
+	case TASK_OSPREY_RAPPEL:
+		{
+			bool bLeftRappelling = m_hCurrentGrunts[0] && m_hCurrentGrunts[0]->IsAlive() && !m_hCurrentGrunts[0]->GetGroundEntity() && ( m_hCurrentGrunts[0]->GetFlags() & FL_FLY );
+			bool bRightRappelling = m_hCurrentGrunts[1] && m_hCurrentGrunts[1]->IsAlive() && !m_hCurrentGrunts[1]->GetGroundEntity() && ( m_hCurrentGrunts[1]->GetFlags() & FL_FLY );
+
+			if ( bLeftRappelling && bRightRappelling )
+				return;
+
+			if ( m_ReinforcementIndex.Count() < 1 )
+			{
+				if ( bLeftRappelling || bRightRappelling )
+					return;
+
+				break;
+			}
+
+			bool bUseLeft = bRightRappelling && !bLeftRappelling;
+
+			for ( int i = 0; i < m_ReinforcementIndex.Count(); i++ )
+			{
+				int iGrunt = m_ReinforcementIndex[i];
+				if ( !m_GruntRoster.IsValidIndex( iGrunt ) )
+					continue;
+
+				CGruntList &grunt = m_GruntRoster[iGrunt];
+				if ( grunt.Entity && grunt.Entity->IsAlive() )
+					continue;
+
+				if ( grunt.sTemplateData != NULL_STRING )
+				{
+					CBaseEntity *pEntity = NULL;
+					MapEntity_ParseEntity( pEntity, STRING( grunt.sTemplateData ), NULL );
+					grunt.Entity = dynamic_cast< CAI_BaseNPC * >( pEntity );
+				}
+
+				m_ReinforcementIndex.FastRemove( i );
+				i--;
+
+				CAI_BaseNPC *pGrunt = grunt.Entity;
+				if ( !pGrunt )
+					continue;
+
+				m_hCurrentGrunts[ bUseLeft ? 0 : 1 ] = pGrunt;
+
+				for ( int j = 0; j < m_BoneFollowerManager.GetNumBoneFollowers(); j++ )
+				{
+					PhysDisableEntityCollisions( m_BoneFollowerManager.GetBoneFollower( j )->hFollower, pGrunt );
+				}
+
+				Vector vecForward, vecRight, vecUp;
+				GetVectors( &vecForward, &vecRight, &vecUp );
+
+				int iAttachment = LookupAttachment( bUseLeft ? "left" : "right" );
+				Vector vecAttachment;
+				GetAttachment( iAttachment, vecAttachment );
+				vecAttachment += vecUp * -88.0f;
+
+				if ( m_hRappelTarget )
+				{
+					variant_t value;
+					value.SetFloat( fabs( vecAttachment.z - m_hRappelTarget->GetAbsOrigin().z ) );
+					pGrunt->AcceptInput( "RopeLength", this, this, value, 0 );
+				}
+
+				variant_t attachment;
+				attachment.SetInt( iAttachment );
+				pGrunt->AcceptInput( "RappelAttachment", this, this, attachment, 0 );
+
+				pGrunt->AddSpawnFlags( SF_NPC_FADE_CORPSE );
+				pGrunt->SetAbsOrigin( vecAttachment );
+				pGrunt->SetEnemy( GetEnemy() );
+				pGrunt->AddFlag( FL_FLY );
+				pGrunt->SetAbsAngles( QAngle( 0, UTIL_AngleMod( CalcIdealYaw( -vecForward ) ), 0 ) );
+				pGrunt->SetOwnerEntity( this );
+				pGrunt->SetGroundEntity( NULL );
+				pGrunt->RemoveSpawnFlags( SF_NPC_TEMPLATE );
+				pGrunt->RemoveSpawnFlags( SF_NPC_FALL_TO_GROUND );
+				pGrunt->KeyValue( "waitingtorappel", "1" );
+				pGrunt->SetCollisionGroup( COLLISION_GROUP_NPC_SCRIPTED );
+				DispatchSpawn( pGrunt );
+				pGrunt->Activate();
+				pGrunt->BeginRappel();
+				return;
+			}
+		}
+		break;
+
+	default:
+		BaseClass::RunTask( pTask );
+		return;
+	}
+
+	TaskComplete();
 }

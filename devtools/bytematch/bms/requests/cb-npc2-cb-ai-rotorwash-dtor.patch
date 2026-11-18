@@ -1,0 +1,27 @@
+diff --git a/game/server/bms/ai_rotorwash.cpp b/game/server/bms/ai_rotorwash.cpp
+index cb906154..027a4a78 100644
+--- a/game/server/bms/ai_rotorwash.cpp
++++ b/game/server/bms/ai_rotorwash.cpp
+@@ -30,6 +30,10 @@ CAI_RotorWash::CAI_RotorWash()
+ 	m_flPushForceMax = 0;
+ }
+ 
++CAI_RotorWash::~CAI_RotorWash()
++{
++}
++
+ void CAI_RotorWash::Init( CAI_BaseNPC *pOuter )
+ {
+ 	SetOuter( pOuter );
+diff --git a/game/server/bms/ai_rotorwash.h b/game/server/bms/ai_rotorwash.h
+index 34dc13c7..62c37e8e 100644
+--- a/game/server/bms/ai_rotorwash.h
++++ b/game/server/bms/ai_rotorwash.h
+@@ -29,6 +29,7 @@ public:
+ 	DECLARE_SIMPLE_DATADESC();
+ 
+ 	CAI_RotorWash();
++	~CAI_RotorWash();	// out of line in retail
+ 
+ 	void	Init( CAI_BaseNPC *pOuter );
+ 	void	SetRadius( float flRadius );
