@@ -130,6 +130,7 @@ private:
 	float		m_radius;
 	string_t	m_targetEntityName;
 	float		m_flInnerRadius;
+	int			m_iIgnoredEntity;
 	
 	COutputEvent	m_OnPushedPlayer;	
 };
