@@ -39,11 +39,8 @@ class CHudCrosshair : public CHudElement, public vgui::Panel
 	DECLARE_CLASS_SIMPLE( CHudCrosshair, vgui::Panel );
 public:
 	CHudCrosshair( const char *pElementName ) :
-		CHudElement( pElementName ), BaseClass( NULL, "HudCrosshair" )
+		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), "HudCrosshair" )
 	{
-		vgui::Panel *pParent = g_pClientMode->GetViewport();
-		SetParent( pParent );
-
 		SetHiddenBits( HIDEHUD_PLAYERDEAD | HIDEHUD_CROSSHAIR | HIDEHUD_NEEDSUIT );
 	}
 
@@ -160,10 +157,13 @@ void CHudCrosshair::OnThink()
 	trace_t tr;
 	UTIL_TraceLine( vecStart, vecEnd, MASK_SOLID, (IHandleEntity *)this, COLLISION_GROUP_NONE, &tr );
 
-	if ( ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid ) && tr.m_pEnt && tr.m_pEnt->IsPlayer() && tr.m_pEnt != pPlayer )
+	if ( ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid ) && tr.m_pEnt && tr.m_pEnt->UnknownVirtual198() && tr.m_pEnt != pPlayer )
 	{
-		if ( g_pGameRules->IsTeamplay() && pPlayer->GetTeamNumber() == tr.m_pEnt->GetTeamNumber() )
-			return;
+		if ( g_pGameRules->IsTeamplay() )
+		{
+			if ( pPlayer->GetTeamNumber() == tr.m_pEnt->GetTeamNumber() )
+				return;
+		}
 
 		m_bAimingAtEnemy = true;
 	}
