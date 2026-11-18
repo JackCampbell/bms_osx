@@ -25,6 +25,36 @@ public:
 	virtual int DrawModel( int flags );
 
 private:
+	void SetupLight( void )
+	{
+		if ( m_iPlantType == 0 )
+		{
+			g_NewRenderer.GetLightPreset( "PlantLight.Light", (color32 *)&m_LightColor, NULL, &m_nLightStyle );
+			m_flGlowScale = 0.2f;
+		}
+		else
+		{
+			g_NewRenderer.GetLightPreset( "PlantLightStalker.Light", (color32 *)&m_LightColor, NULL, &m_nLightStyle );
+			m_flGlowScale = 0.3f;
+		}
+
+		m_pLight = g_NewRenderer.CreateCodePointLight( 1 );
+		if ( m_pLight )
+		{
+			m_pLight->m_bActive = true;
+			m_pLight->m_nUnknown34[1] = 2;
+			m_pLight->m_vecColor.x = GammaToLinearFullRange( m_LightColor.r() / 255.0f );
+			m_pLight->m_vecColor.y = GammaToLinearFullRange( m_LightColor.g() / 255.0f );
+			m_pLight->m_vecColor.z = GammaToLinearFullRange( m_LightColor.b() / 255.0f );
+			m_pLight->m_flMaxDist = m_intensityCurrent;
+			CodeLightStyle( m_pLight ) = m_nLightStyle;
+			m_pLight->m_flRange = random->RandomInt( 64, 128 );
+			g_NewRenderer.AddCodeLight( m_pLight );
+		}
+
+		m_GlowMaterial.Init( "particle/particle_glow_04_additive", TEXTURE_GROUP_OTHER );
+	}
+
 	newCodeLight_Point_t *m_pLight;
 	Color m_LightColor;
 	int m_nLightStyle;
@@ -58,32 +88,7 @@ void C_NPC_PlantLight::OnDataChanged( DataUpdateType_t updateType )
 {
 	if ( updateType == DATA_UPDATE_CREATED )
 	{
-		if ( m_iPlantType == 0 )
-		{
-			g_NewRenderer.GetLightPreset( "PlantLight.Light", (color32 *)&m_LightColor, NULL, &m_nLightStyle );
-			m_flGlowScale = 0.2f;
-		}
-		else
-		{
-			g_NewRenderer.GetLightPreset( "PlantLightStalker.Light", (color32 *)&m_LightColor, NULL, &m_nLightStyle );
-			m_flGlowScale = 0.3f;
-		}
-
-		m_pLight = g_NewRenderer.CreateCodePointLight( 1 );
-		if ( m_pLight )
-		{
-			m_pLight->m_bActive = true;
-			m_pLight->m_nUnknown34[1] = 2;
-			m_pLight->m_vecColor.x = GammaToLinearFullRange( m_LightColor.r() / 255.0f );
-			m_pLight->m_vecColor.y = GammaToLinearFullRange( m_LightColor.g() / 255.0f );
-			m_pLight->m_vecColor.z = GammaToLinearFullRange( m_LightColor.b() / 255.0f );
-			m_pLight->m_flMaxDist = m_intensityCurrent;
-			CodeLightUnknown7bc( m_pLight ) = m_nLightStyle;
-			m_pLight->m_flRange = random->RandomInt( 64, 128 );
-			g_NewRenderer.AddCodeLight( m_pLight );
-		}
-
-		m_GlowMaterial.Init( "particle/particle_glow_04_additive", TEXTURE_GROUP_OTHER );
+		SetupLight();
 	}
 
 	BaseClass::OnDataChanged( updateType );
