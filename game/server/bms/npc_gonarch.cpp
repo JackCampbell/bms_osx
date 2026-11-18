@@ -3396,6 +3396,33 @@ void CNPC_Gonarch::InputSetShoveTarget( inputdata_t &inputdata )
 
 void CNPC_Gonarch::InputSetChargeTarget( inputdata_t &inputdata )
 {
+	if ( !IsAlive() )
+		return;
+
+	// Pull the target out of the string
+	char parseString[255];
+	Q_strncpy(parseString, inputdata.value.String(), sizeof(parseString));
+
+	char *pszParam = strtok(parseString," ");
+	CBaseEntity *pTarget = gEntList.FindEntityByName( NULL, pszParam, NULL, inputdata.pActivator, inputdata.pCaller );
+	if ( !pTarget )
+	{
+		Warning( "ERROR: Guard %s cannot find charge target '%s'\n", STRING(GetEntityName()), pszParam );
+		return;
+	}
+
+	// Make sure we don't stack charge targets
+	if ( m_hChargeTarget )
+	{
+		if ( GetEnemy() == m_hChargeTarget )
+		{
+			SetEnemy( NULL );
+		}
+	}
+
+	SetCondition( COND_GONARCH_HAS_CHARGE_TARGET );
+	m_hChargeTarget = pTarget;
+	m_hChargeTargetPosition = pTarget;
 }
 
 void CNPC_Gonarch::InputClearChargeTarget( inputdata_t &inputdata )
@@ -3405,30 +3432,170 @@ void CNPC_Gonarch::InputClearChargeTarget( inputdata_t &inputdata )
 
 void CNPC_Gonarch::InputSetBallSpitTarget( inputdata_t &inputdata )
 {
+	if ( !IsAlive() )
+		return;
+
+	CBaseEntity *pOldEnemy = GetEnemy();
+	SetEnemy( NULL );
+
+	// Pull the target out of the string
+	char parseString[255];
+	Q_strncpy(parseString, inputdata.value.String(), sizeof(parseString));
+
+	char *pszParam = strtok(parseString," ");
+	CBaseEntity *pTarget = gEntList.FindEntityByName( NULL, pszParam, NULL, inputdata.pActivator, inputdata.pCaller );
+	if ( !pTarget )
+	{
+		Warning( "ERROR: Gonarch %s cannot find BallSpit target '%s'\n", STRING(GetEntityName()), pszParam );
+		return;
+	}
+
+	SetCondition( COND_GONARCH_HAS_SPIT_TARGET );
+	m_hBallSpitTarget = pTarget;
+	m_vecBallSpitTargetPos = pTarget->GetAbsOrigin();
+	SetEnemy( pOldEnemy );
+	SetSchedule( SCHED_GONARCH_BALLSPIT_AT_TARGET );
 }
 
 void CNPC_Gonarch::InputSetMortarSpitTarget( inputdata_t &inputdata )
 {
+	if ( !IsAlive() )
+		return;
+
+	// Pull the target out of the string
+	char parseString[255];
+	Q_strncpy(parseString, inputdata.value.String(), sizeof(parseString));
+
+	char *pszParam = strtok(parseString," ");
+	CBaseEntity *pTarget = gEntList.FindEntityByName( NULL, pszParam, NULL, inputdata.pActivator, inputdata.pCaller );
+	if ( !pTarget )
+	{
+		Warning( "ERROR: Gonarch %s cannot find MortarSpit target '%s'\n", STRING(GetEntityName()), pszParam );
+		return;
+	}
+
+	m_hMortarSpitTarget = pTarget;
+	m_vecMortarSpitTargetPos = pTarget->GetAbsOrigin();
+	SetSchedule( SCHED_GONARCH_SPIT_AT_TARGET );
 }
 
 void CNPC_Gonarch::InputSetMortarSpitTarget_Single( inputdata_t &inputdata )
 {
+	if ( !IsAlive() )
+		return;
+
+	// Pull the target out of the string
+	char parseString[255];
+	Q_strncpy(parseString, inputdata.value.String(), sizeof(parseString));
+
+	char *pszParam = strtok(parseString," ");
+	CBaseEntity *pTarget = gEntList.FindEntityByName( NULL, pszParam, NULL, inputdata.pActivator, inputdata.pCaller );
+	if ( !pTarget )
+	{
+		Warning( "ERROR: Gonarch %s cannot find MortarSpit target '%s'\n", STRING(GetEntityName()), pszParam );
+		return;
+	}
+
+	m_hMortarSpitTarget = pTarget;
+	m_vecMortarSpitTargetPos = pTarget->GetAbsOrigin();
+	m_bMortarUnknown7578 = true;
+	SetSchedule( SCHED_GONARCH_SPIT_AT_TARGET );
 }
 
 void CNPC_Gonarch::InputSetChaseTarget( inputdata_t &inputdata )
 {
+	if ( !IsAlive() )
+		return;
+
+	// Pull the target out of the string
+	char parseString[255];
+	Q_strncpy(parseString, inputdata.value.String(), sizeof(parseString));
+
+	char *pszParam = strtok(parseString," ");
+	CBaseEntity *pTarget = gEntList.FindEntityByName( NULL, pszParam, NULL, inputdata.pActivator, inputdata.pCaller );
+	if ( !pTarget )
+	{
+		m_hChaseTarget = NULL;
+		Warning( "ERROR: Gonarch %s cannot find CHASE target '%s'\n", STRING(GetEntityName()), pszParam );
+		return;
+	}
+
+	m_hChaseTarget = pTarget;
+	SetSchedule( SCHED_GONARCH_CHASE_TARGET );
 }
 
 void CNPC_Gonarch::InputSetGoalTarget( inputdata_t &inputdata )
 {
+	if ( !IsAlive() )
+		return;
+
+	// Pull the target out of the string
+	char parseString[255];
+	Q_strncpy(parseString, inputdata.value.String(), sizeof(parseString));
+
+	char *pszParam = strtok(parseString," ");
+	CBaseEntity *pTarget = gEntList.FindEntityByName( NULL, pszParam, NULL, inputdata.pActivator, inputdata.pCaller );
+	if ( !pTarget )
+	{
+		m_hChaseTarget = NULL;
+		Warning( "ERROR: Gonarch %s cannot find CHASE target '%s'\n", STRING(GetEntityName()), pszParam );
+		return;
+	}
+
+	m_bChseTargetClear = true;
+	m_hChaseTarget = pTarget;
+	SetSchedule( SCHED_GONARCH_CHASE_TARGET );
 }
 
 void CNPC_Gonarch::InputSetGoalTargetFinalArena3( inputdata_t &inputdata )
 {
+	if ( !IsAlive() )
+		return;
+
+	// Pull the target out of the string
+	char parseString[255];
+	Q_strncpy(parseString, inputdata.value.String(), sizeof(parseString));
+
+	char *pszParam = strtok(parseString," ");
+	CBaseEntity *pTarget = gEntList.FindEntityByName( NULL, pszParam, NULL, inputdata.pActivator, inputdata.pCaller );
+	if ( !pTarget )
+	{
+		m_hChaseTarget = NULL;
+		Warning( "ERROR: Gonarch %s cannot find CHASE target '%s'\n", STRING(GetEntityName()), pszParam );
+		return;
+	}
+
+	m_bChseTargetClear = true;
+	m_hChaseTarget = pTarget;
+	m_bGodMode = true;
+	m_bStayStaionaryFinalArena3 = true;
+	myParams.m_iMaxLiveCrabs = dev_gn_max_livecrabs_fa3_death_Seq.GetInt() * 0.5f;
+	SetSchedule( SCHED_GONARCH_CHASE_TARGET_LOWER_ARENA );
 }
 
 void CNPC_Gonarch::InputSetGoalTargetGonACave( inputdata_t &inputdata )
 {
+	if ( !IsAlive() )
+		return;
+
+	// Pull the target out of the string
+	char parseString[255];
+	Q_strncpy(parseString, inputdata.value.String(), sizeof(parseString));
+
+	char *pszParam = strtok(parseString," ");
+	CBaseEntity *pTarget = gEntList.FindEntityByName( NULL, pszParam, NULL, inputdata.pActivator, inputdata.pCaller );
+	if ( !pTarget )
+	{
+		m_hChaseTargetGonACave = NULL;
+		Warning( "ERROR: Gonarch %s cannot find CHASE target '%s'\n", STRING(GetEntityName()), pszParam );
+		return;
+	}
+
+	m_bChseTargetClear = true;
+	m_hChaseTargetGonACave = pTarget;
+	m_tGSState = GONARCHSTATE_GONA_RUN_TO_CAVE;
+	SetupStateData( GONARCHSTATE_GONA_RUN_TO_CAVE );
+	SetSchedule( SCHED_GONARCH_CHASE_MAPA_CAVES );
 }
 
 void CNPC_Gonarch::InputRagdoll( inputdata_t &inputdata )
@@ -3460,6 +3627,17 @@ void CNPC_Gonarch::InputSummonedCrabDied( inputdata_t &inputdata )
 
 void CNPC_Gonarch::InputChangeInternalState( inputdata_t &inputdata )
 {
+	m_tGSState = inputdata.value.Int();
+
+	if ( m_tGSState == GONARCHSTATE_MAPB_CLIFF )
+	{
+		if ( !GetEnemy() )
+		{
+			SetEnemy( UTIL_GetLocalPlayer() );
+		}
+	}
+
+	SetupStateData( (GONARCHSTATE_t)m_tGSState );
 }
 
 void CNPC_Gonarch::InputChangeGodMode( inputdata_t &inputdata )
@@ -3474,10 +3652,26 @@ void CNPC_Gonarch::InputChangeNPCState( inputdata_t &inputdata )
 
 void CNPC_Gonarch::InputSetPhase2( inputdata_t &inputdata )
 {
+	if ( !IsAlive() )
+		return;
+
+	m_iHealth = sk_gonarch_health2.GetFloat();
+	m_tGSState = GONARCHSTATE_PHASE2_CHASEMAP;
+	SetupStateData( GONARCHSTATE_PHASE2_CHASEMAP );
+	m_bUnknown7677 = false;
+	InputSetChargeTarget( inputdata );
 }
 
 void CNPC_Gonarch::InputSetPhase3( inputdata_t &inputdata )
 {
+	if ( !IsAlive() )
+		return;
+
+	m_iHealth = sk_gonarch_health3.GetFloat();
+	m_tGSState = GONARCHSTATE_FINAL_ARENA;
+	SetupStateData( GONARCHSTATE_FINAL_ARENA );
+	m_bUnknown7677 = false;
+	InputSetChargeTarget( inputdata );
 }
 
 void CNPC_Gonarch::InputSetAcidMortarVolume( inputdata_t &inputdata )
@@ -3505,6 +3699,10 @@ void CNPC_Gonarch::InputTurnOnHealingPool( inputdata_t &inputdata )
 
 void CNPC_Gonarch::InputTurnOFFHealingPool( inputdata_t &inputdata )
 {
+	m_bPlayerInHealingPool = false;
+	m_fPlayerInHealingPool_Time = 0;
+	m_nPlayerInHealingPool_DmgCounter = 0;
+	SetupStateData( (GONARCHSTATE_t)m_tGSState );
 }
 
 void CNPC_Gonarch::InputStartPlayerDeathTaunt( inputdata_t &inputdata )
