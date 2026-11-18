@@ -1158,6 +1158,7 @@ struct CascadedShadowMappingState_t
 enum GPU_GBUFFER_MODES_TYPE_T
 {
 	GPU_GBUFFER_MODE_OFF = 0,
+	GPU_GBUFFER_MODE_ON = 1,
 };
 
 // Retail copies it member by member (SetGpuCsmData): three bools, an int, four floats,
