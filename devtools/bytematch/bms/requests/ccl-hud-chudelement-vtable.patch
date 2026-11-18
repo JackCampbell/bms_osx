@@ -1,0 +1,24 @@
+diff --git a/game/client/hudelement.h b/game/client/hudelement.h
+index b903de5d..f2d7d225 100644
+--- a/game/client/hudelement.h
++++ b/game/client/hudelement.h
+@@ -55,6 +55,9 @@ public:
+ 	virtual bool				IsActive( void ) { return m_bActive; };
+ 	virtual void				SetActive( bool bActive );
+ 
++	// Black Mesa: retail slot 13, every element uses the base version
++	virtual int					GetHudElementSlot( void ) { return -1; }
++
+ 	// Hidden bits. 
+ 	// HIDEHUD_ flags that note when this element should be hidden in the HUD
+ 	virtual void				SetHiddenBits( int iBits );
+@@ -62,6 +65,9 @@ public:
+ 	bool						IsParentedToClientDLLRootPanel() const;
+ 	void						SetParentedToClientDLLRootPanel( bool parented );
+ 
++	// Return true if this HUD element expects an entry in  HudLayout.res
++	virtual bool				WantsHudLayoutEntry( void ) const { return true; }
++
+ 	// memory handling, uses calloc so members are zero'd out on instantiation
+     void *operator new( size_t stAllocateBlock )	
+ 	{												
