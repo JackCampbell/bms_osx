@@ -1111,7 +1111,7 @@ void Label::GetSettings( KeyValues *outResourceData )
 
 	if ( m_bUseProportionalInsets )
 	{
-		outResourceData->SetInt("textinsetx", scheme()->GetProportionalNormalizedValueEx( GetScheme(), _textInset[0] ) );
+		outResourceData->SetInt("textinsetx", scheme()->GetProportionalNormalizedValueEx( GetProportionalMode(), GetScheme(), _textInset[0] ) );
 		outResourceData->SetInt("textinsety", _textInset[1]);
 	}
 	else
@@ -1253,7 +1253,7 @@ void Label::ApplySettings( KeyValues *inResourceData )
 	m_bUseProportionalInsets = inResourceData->GetInt("use_proportional_insets", 0) > 0;
 	if ( m_bUseProportionalInsets )
 	{
-		inset_x = scheme()->GetProportionalScaledValueEx( GetScheme(), inset_x );
+		inset_x = scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), inset_x );
 	}
 
 	SetTextInset( inset_x, inset_y );

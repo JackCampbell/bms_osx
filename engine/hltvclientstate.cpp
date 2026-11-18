@@ -197,11 +197,11 @@ static inline void HLTV_CopyExitingEnt( CEntityReadInfo &u )
 // Purpose: A svc_signonnum has been received, perform a client side setup
 // Output : void CL_SignonReply
 //-----------------------------------------------------------------------------
-bool CHLTVClientState::SetSignonState ( int state, int count )
+bool CHLTVClientState::SetSignonState ( int state, int count, NET_SignonState *msg )
 {
 	//	ConDMsg ("CL_SignonReply: %i\n", cl.signon);
 
-	if ( !CBaseClientState::SetSignonState( state, count ) )
+	if ( !CBaseClientState::SetSignonState( state, count, msg ) )
 		return false;
 	
 	Assert ( m_nSignonState == state );

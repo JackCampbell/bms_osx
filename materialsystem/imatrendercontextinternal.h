@@ -37,6 +37,9 @@ public:
 	virtual void ForceDepthFuncEquals( bool) = 0;
 
 	virtual bool InFlashlightMode() const = 0;
+	virtual bool IsCascadedShadowMapping() const = 0;
+	virtual bool IsCSMDeferred() const = 0;
+	virtual CSMQualityMode_t GetCSMQualityMode() const = 0;
 	virtual void BindStandardTexture( Sampler_t, StandardTextureId_t ) = 0;
 	virtual void GetLightmapDimensions( int *, int *) = 0;
 	virtual MorphFormat_t GetBoundMorphFormat() = 0;

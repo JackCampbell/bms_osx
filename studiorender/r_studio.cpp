@@ -149,11 +149,11 @@ IMaterial* CStudioRender::R_StudioSetupSkinAndLighting( IMatRenderContext *pRend
 				int nNoCull = (int) ppMaterials[index]->IsTwoSided();
 				if ( m_pRC->m_nForcedMaterialType == OVERRIDE_SSAO_DEPTH_WRITE )
 				{
-					pMaterial = m_pSSAODepthWrite[nAlphaTest][nNoCull];
+					pMaterial = m_pSSAODepthWrite[nAlphaTest][nNoCull][0];
 				}
 				else
 				{
-					pMaterial = m_pDepthWrite[nAlphaTest][nNoCull];
+					pMaterial = m_pDepthWrite[nAlphaTest][nNoCull][0];
 				}
 
 				// If we're alpha tested, we should set up the texture variables from the original material

@@ -12,6 +12,8 @@
 #include "tier1/lzmaDecoder.h"
 #include "scenefilecache/SceneImageFile.h"
 #include "choreoscene.h"
+#include <string>
+#include <unordered_map>
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -49,6 +51,8 @@ public:
 	virtual short			GetSceneCachedSound( int iScene, int iSound );
 	virtual const char		*GetSceneString( short stringId );
 
+	virtual void			DynamicAddCache( char const *pFilename, const SceneCachedData_t *pData );
+
 private:
 	// alternate implementation - uses a resident baked image of the file cache, contains all the compiled VCDs
 	// single i/o read at startup to mount the image
@@ -57,6 +61,7 @@ private:
 
 private:
 	CUtlBuffer						m_SceneImageFile;
+	std::unordered_map< std::string, unsigned int >	m_DynamicCache;
 };
 
 bool CSceneFileCache::Connect( CreateInterfaceFn factory )
@@ -117,6 +122,7 @@ InitReturnVal_t CSceneFileCache::Init()
 void CSceneFileCache::Shutdown()
 {
 	m_SceneImageFile.Purge();
+	m_DynamicCache.clear();
 }
 
 // Physically reloads image from disk
@@ -160,6 +166,20 @@ bool CSceneFileCache::GetSceneCachedData( char const *pFilename, SceneCachedData
 	SceneImageHeader_t *pHeader = (SceneImageHeader_t *)m_SceneImageFile.Base();
 	if ( !pHeader || iScene < 0 || iScene >= pHeader->nNumScenes )
 	{
+		char szFilename[MAX_PATH];
+		V_strncpy( szFilename, pFilename, sizeof( szFilename ) );
+		V_SetExtension( szFilename, ".vcd", sizeof( szFilename ) );
+		V_FixSlashes( szFilename, '/' );
+
+		std::unordered_map< std::string, unsigned int >::const_iterator it = m_DynamicCache.find( szFilename );
+		if ( it != m_DynamicCache.end() )
+		{
+			pData->sceneId = -1;
+			pData->msecs = it->second;
+			pData->numSounds = 0;
+			return true;
+		}
+
 		// not available
 		pData->sceneId = -1;
 		pData->msecs = 0;
@@ -333,3 +353,8 @@ bool CSceneFileCache::GetSceneDataFromImage( const char *pFileName, int iScene, 
 
 static CSceneFileCache g_SceneFileCache;
 EXPOSE_SINGLE_INTERFACE_GLOBALVAR( CSceneFileCache, ISceneFileCache, SCENE_FILE_CACHE_INTERFACE_VERSION, g_SceneFileCache );
+
+void CSceneFileCache::DynamicAddCache( char const *pFilename, const SceneCachedData_t *pData )
+{
+	m_DynamicCache[ pFilename ] = pData->msecs;
+}

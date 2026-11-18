@@ -462,6 +462,12 @@ bool CDedicatedSteamApplication::Create( )
 }
 
 
+static bool s_GameInfoSuggestFN( CFSSteamSetupInfo const *pFsSteamSetupInfo, char *pchPathBuffer, int nBufferLength, bool *pbBubbleDirectories )
+{
+	V_strncpy( pchPathBuffer, "bms", nBufferLength );
+	return true;
+}
+
 
 //-----------------------------------------------------------------------------
 //
@@ -523,6 +529,8 @@ int main(int argc, char **argv)
 
 	if ( !InitInstance() )
 		return -1;
+
+	SetSuggestGameInfoDirFn( s_GameInfoSuggestFN );
 
 	CDedicatedAppSystemGroup dedicatedSystems;
 	CDedicatedSteamApplication steamApplication( &dedicatedSystems );
