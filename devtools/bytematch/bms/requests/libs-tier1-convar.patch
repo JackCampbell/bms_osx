@@ -10,6 +10,8 @@ Values are stored XORed with `this`: retail ConVar::GetInt is
 (GetFloat the same on the float's bits), and InternalSetIntValue stores
   m_fValue = float bits ^ this, m_nValue = value ^ this. Callers inline that body
 (e.g. CReplaySystem::IsReplayEnabled, CDataCacheSection::Lock).
+IConVar also gains SetValue( const Vector & ) after SetValue( int ) (retail secondary vtable:
+SetValue x4, GetName, IsFlagSet), so ConVarRef::GetName calls +0x10.
 This patch is the header part only, enough to compile the callers identically;
 tier1/convar.cpp needs the matching implementation (CVValue_t contents, Vector values).
 
@@ -18,19 +20,10 @@ Measured in bms-libs (fn%/bytes%, other request patches applied, before -> after
   studiorender 92.5/83.1 -> 92.6/82.9 (+2 exact, no losses; denominator grew).
 
 diff --git a/public/tier1/convar.h b/public/tier1/convar.h
-index 5043b6bc..45bebc9c 100644
+index 5043b6bc..5ed3ecbf 100644
 --- a/public/tier1/convar.h
 +++ b/public/tier1/convar.h
-@@ -315,6 +315,8 @@ private:
- //-----------------------------------------------------------------------------
- // Purpose: A console variable
- //-----------------------------------------------------------------------------
-+class Vector;
-+
- class ConVar : public ConCommandBase, public IConVar
- {
- friend class CCvar;
-@@ -354,8 +356,9 @@ public:
+@@ -354,8 +354,9 @@ public:
  	void InstallChangeCallback( FnChangeCallback_t callback );
  
  	// Retrieve value
@@ -42,7 +35,7 @@ index 5043b6bc..45bebc9c 100644
  	FORCEINLINE_CVAR bool			GetBool() const {  return !!GetInt(); }
  	FORCEINLINE_CVAR char const	   *GetString( void ) const;
  
-@@ -366,6 +369,7 @@ public:
+@@ -366,6 +367,7 @@ public:
  	virtual void				SetValue( const char *value );
  	virtual void				SetValue( float value );
  	virtual void				SetValue( int value );
@@ -50,7 +43,7 @@ index 5043b6bc..45bebc9c 100644
  		
  	// Reset to default value
  	void						Revert( void );
-@@ -389,9 +393,11 @@ private:
+@@ -389,9 +391,11 @@ private:
  	// For CVARs marked FCVAR_NEVER_AS_STRING
  	virtual void				InternalSetFloatValue( float fNewValue, bool bForce = false );
  	virtual void				InternalSetIntValue( int nValue );
@@ -63,7 +56,7 @@ index 5043b6bc..45bebc9c 100644
  
  	void						Create( const char *pName, const char *pDefaultValue, int flags = 0,
  									const char *pHelpString = 0, bool bMin = false, float fMin = 0.0,
-@@ -447,18 +453,25 @@ private:
+@@ -447,18 +451,25 @@ private:
  // Purpose: Return ConVar value as a float
  // Output : float
  //-----------------------------------------------------------------------------
@@ -93,3 +86,24 @@ index 5043b6bc..45bebc9c 100644
  }
  
  
+diff --git a/public/tier1/iconvar.h b/public/tier1/iconvar.h
+index cdbbda8a..080c6597 100644
+--- a/public/tier1/iconvar.h
++++ b/public/tier1/iconvar.h
+@@ -96,6 +96,8 @@ typedef void ( *FnChangeCallback_t )( IConVar *var, const char *pOldValue, float
+ //-----------------------------------------------------------------------------
+ // Abstract interface for ConVars
+ //-----------------------------------------------------------------------------
++class Vector;
++
+ abstract_class IConVar
+ {
+ public:
+@@ -103,6 +105,7 @@ public:
+ 	virtual void SetValue( const char *pValue ) = 0;
+ 	virtual void SetValue( float flValue ) = 0;
+ 	virtual void SetValue( int nValue ) = 0;
++	virtual void SetValue( const Vector &vValue ) = 0;
+ 
+ 	// Return name of command
+ 	virtual const char *GetName( void ) const = 0;
