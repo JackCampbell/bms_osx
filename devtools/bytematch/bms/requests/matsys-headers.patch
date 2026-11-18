@@ -1,61 +1,28 @@
-diff --git a/public/appframework/IAppSystem.h b/public/appframework/IAppSystem.h
-index 33bcbb2e..0d78b19d 100644
---- a/public/appframework/IAppSystem.h
-+++ b/public/appframework/IAppSystem.h
-@@ -32,6 +32,22 @@ enum InitReturnVal_t
- 	INIT_LAST_VAL,
- };
- 
-+enum AppSystemTier_t
-+{
-+	APP_SYSTEM_TIER0 = 0,
-+	APP_SYSTEM_TIER1,
-+	APP_SYSTEM_TIER2,
-+	APP_SYSTEM_TIER3,
-+
-+	APP_SYSTEM_TIER_OTHER,
-+};
-+
-+struct AppSystemInfo_t
-+{
-+	const char *m_pModuleName;
-+	const char *m_pInterfaceName;
-+};
-+
- 
- abstract_class IAppSystem
- {
-@@ -47,6 +63,15 @@ public:
- 	// Init, shutdown
- 	virtual InitReturnVal_t Init() = 0;
- 	virtual void Shutdown() = 0;
-+
-+	// Returns all dependent libraries
-+	virtual const AppSystemInfo_t* GetDependencies() = 0;
-+
-+	// Returns the tier
-+	virtual AppSystemTier_t GetTier() = 0;
-+
-+	// Reconnect to a particular interface
-+	virtual void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName ) = 0;
- };
- 
- 
-@@ -68,6 +93,14 @@ public:
- 	// Init, shutdown
- 	virtual InitReturnVal_t Init() { return INIT_OK; }
- 	virtual void Shutdown() {}
-+
-+	virtual const AppSystemInfo_t* GetDependencies() { return NULL; }
-+	virtual AppSystemTier_t GetTier() { return APP_SYSTEM_TIER_OTHER; }
-+
-+	virtual void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )
-+	{
-+		ReconnectInterface( factory, pInterfaceName );
-+	}
- };
- 
- 
+Request from bms-matsys to bms-headers: materialsystem / shader API interfaces of Black Mesa 26713286.
+
+Apply after bms-libs' libs-iappsystem.patch + libs-tier1-appsystem.patch (CS:GO IAppSystem).
+Every slot below was placed from the retail _srv vtables (layouts lane data,
+materialsystem_srv.so and shaderapiempty_srv.so) and checked with
+devtools/bytematch/bms/matsys/srcvt.py: all vtables emitted by the 24 materialsystem TUs match.
+
+- imaterialsystem.h: IMaterialSystem (CSM/G-buffer format getters, CS:GO
+  Finish/ReEnableRenderTargetAllocation instead of OverrideRenderTargetAllocation,
+  parallax cubemap volume API), IMatRenderContext (BindLocalCubemap(tex, origin), CSM,
+  G-buffer, god rays, Xog, Nihilanth shield, bloom, GetLocalParallaxCubemapVolume,
+  SetExclusive), Crowbar state structs (sizes from retail queued-call copies).
+- imaterialsystemhardwareconfig.h: 27 new queries, GetTextureStageCount removed,
+  PlatformRequiresNonNullPixelShaders virtual, CS:GO CSMQualityMode_t/CSMShaderMode_t.
+- imaterial.h (+2), imaterialvar.h (+1 at slot 0), itexture.h (+3 shareable), IColorCorrection.h (+1).
+- shaderapi: IShaderDynamicAPI (+35 state getters, 3 fixed-function calls removed),
+  IShaderAPI (shareable textures, deferred/CSM setters, const shadow formats,
+  AddShaderComboInformation + ShaderComboSemantics_t), IShaderShadow (CS:GO trimmed,
+  GetLightMapScaleFactor), IShaderUtil (+3 CSM).
+- bitmap/imageformat.h: 12 formats after ATI1N (D16..A2R10G10B10), see matsys-bitmap.patch.
+
+Measured in bms-matsys (materialsystem_srv.so, named functions / bytes):
+  65.8/19.3 (24 TUs, pristine) -> 90.0/44.6 with this + the bms-libs IAppSystem patches
+  and the lane's materialsystem/ changes.
+
 diff --git a/public/bitmap/imageformat.h b/public/bitmap/imageformat.h
 index 196397e0..fe980841 100644
 --- a/public/bitmap/imageformat.h
@@ -81,20 +48,6 @@ index 196397e0..fe980841 100644
  #if defined( _X360 )
  	// Depth-stencil texture formats
  	IMAGE_FORMAT_X360_DST16,
-diff --git a/public/filesystem_passthru.h b/public/filesystem_passthru.h
-index f4478b8d..5ee26d1e 100644
---- a/public/filesystem_passthru.h
-+++ b/public/filesystem_passthru.h
-@@ -92,6 +92,9 @@ public:
- 	virtual void *QueryInterface( const char *pInterfaceName )													{ return m_pFileSystemPassThru->QueryInterface( pInterfaceName ); }
- 	virtual InitReturnVal_t Init()																				{ return m_pFileSystemPassThru->Init(); }
- 	virtual void Shutdown()																						{ m_pFileSystemPassThru->Shutdown(); }
-+	virtual const AppSystemInfo_t* GetDependencies()															{ return m_pFileSystemPassThru->GetDependencies(); }
-+	virtual AppSystemTier_t GetTier()																			{ return m_pFileSystemPassThru->GetTier(); }
-+	virtual void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )								{ m_pFileSystemPassThru->Reconnect( factory, pInterfaceName ); }
- 
- 	virtual void			RemoveAllSearchPaths( void )														{ m_pFileSystemPassThru->RemoveAllSearchPaths(); }
- 	virtual void			AddSearchPath( const char *pPath, const char *pathID, SearchPathAdd_t addType )		{ m_pFileSystemPassThru->AddSearchPath( pPath, pathID, addType ); }
 diff --git a/public/materialsystem/IColorCorrection.h b/public/materialsystem/IColorCorrection.h
 index 1aa0c246..e2d3935d 100644
 --- a/public/materialsystem/IColorCorrection.h
@@ -771,35 +724,3 @@ index 5fe01995..a06ee340 100644
  };
  
  #endif // ISHADERUTIL_H
-diff --git a/public/tier2/tier2.h b/public/tier2/tier2.h
-index 68bb6bb3..1a2a94c7 100644
---- a/public/tier2/tier2.h
-+++ b/public/tier2/tier2.h
-@@ -121,6 +121,11 @@ public:
- 		}
- 		BaseClass::Disconnect();
- 	}
-+
-+	virtual AppSystemTier_t GetTier()
-+	{
-+		return APP_SYSTEM_TIER2;
-+	}
- };
- 
- 
-diff --git a/public/tier3/tier3.h b/public/tier3/tier3.h
-index 7f533531..abea07ca 100644
---- a/public/tier3/tier3.h
-+++ b/public/tier3/tier3.h
-@@ -107,6 +107,11 @@ public:
- 		}
- 		BaseClass::Disconnect();
- 	}
-+
-+	virtual AppSystemTier_t GetTier()
-+	{
-+		return APP_SYSTEM_TIER3;
-+	}
- };
- 
- 

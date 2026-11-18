@@ -1,3 +1,5 @@
+Request from bms-matsys (bitmap/ has no owner lane): retail g_ImageFormatInfo has 12 Crowbar formats after ATI2N (index 40..51). Pairs with the imageformat.h hunk in matsys-headers.patch.
+
 diff --git a/bitmap/imageformat.cpp b/bitmap/imageformat.cpp
 index bce9b67c..e8c92ed3 100644
 --- a/bitmap/imageformat.cpp

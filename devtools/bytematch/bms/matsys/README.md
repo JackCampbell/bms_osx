@@ -8,8 +8,9 @@ Report: `/Volumes/Storage/sco/bms-survey/lane-matsys.md`.
 1. `./setup_sdl2.sh` once: puts the scout image's SDL2 headers plus an i386
    `_real_SDL_config.h` into `thirdparty/SDL2` (untracked; headers only). Without it
    `cmaterialsystem.cpp` and `cmatrendercontext.cpp` don't compile.
-2. Apply the header requests this lane depends on (they belong to other lanes):
-   `git apply ../requests/matsys-headers.patch ../requests/matsys-tier.patch ../requests/matsys-bitmap.patch`.
+2. `./apply_requests.sh`: applies the header requests this lane depends on (owned by other
+   lanes): bms-libs' `libs-iappsystem.patch` + `libs-tier1-appsystem.patch` (CS:GO IAppSystem),
+   then `matsys-headers.patch` and `matsys-bitmap.patch`.
 3. Copy `materialsystem_linux32.mak` from the pilot tree
    (`/Volumes/Expansion/mac-ports/blackmesa-work/linux/leak/src/materialsystem/`), then
    `JOBS=6 ../linux/build_batch.sh r3 materialsystem:materialsystem_linux32.mak`.
