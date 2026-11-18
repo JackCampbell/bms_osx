@@ -24,8 +24,15 @@ class CSoundPatch;
 class CBlackMesaPlayer;
 class CLogicPlayerProxy;
 struct SPlayerModelData;
-struct SDroppedAmmo;
 enum BMWeaponID : unsigned int;
+
+struct SDroppedAmmo
+{
+	SDroppedAmmo() : m_iAmmoType( 0 ), m_iAmount( 0 ) {}
+
+	int m_iAmmoType;
+	int m_iAmount;
+};
 
 enum BlackMesaPlayerState
 {
@@ -33,6 +40,7 @@ enum BlackMesaPlayerState
 	STATE_INTRO,
 	STATE_OBSERVER,
 	STATE_DYING,
+	STATE_CONNECTING,
 	NUM_PLAYER_STATES
 };
 
@@ -42,6 +50,7 @@ struct CBlackMesaPlayerStateInfo
 	const char *m_pStateName;
 
 	void (CBlackMesaPlayer::*pfnEnterState)();
+	void (CBlackMesaPlayer::*pfnLeaveState)();
 	void (CBlackMesaPlayer::*pfnThink)();
 };
 
@@ -182,12 +191,12 @@ public:
 	virtual CMultiplayer_Expresser *GetMultiplayerExpresser();
 	virtual void			CheckTimeBasedDamage( void );
 	virtual float			GetSpawnTime() const;
-	virtual void			TryToPutPlayerInGame( void );
+	virtual bool			TryToPutPlayerInGame( void );
 	virtual bool			IsPlayerAbleToSpawn() const;
 	void					GiveDefaultItems( void );
 	void					ClearAllDominations( void );
 	void					RemoveDominationIndex( CBlackMesaPlayer *pPlayer );
-	void					RemoveLongJump( void );
+	bool					RemoveLongJump( void );
 	void					OnClientSettingsChanged( void );
 	void					NoteWeaponFired( void );
 	void					DoAnimationEvent( PlayerAnimEvent_t event, int nData = 0 );
@@ -254,7 +263,7 @@ public:
 	void					PerformForcedWeaponDeployByID( BMWeaponID iWeaponID );
 	BMWeaponID				GetForcedWeaponDeployID( void );
 
-	bool					GetCharacterModelData( const char *pszCharacter, const char **ppszModel, const SPlayerModelData **ppData );
+	void					GetCharacterModelData( const char *pszCharacter, const char **ppszModel, const SPlayerModelData **ppData );
 	int						ValidatePlayerSkin( int nSkin );
 	void					SetCharacterSkin( int nSkin );
 	void					SetCharacterType( const char *pszCharacter );
@@ -271,14 +280,15 @@ public:
 	void					OnFinishDuck( void );
 	static bool				CanPickupObject( CBaseEntity *pObject, float massLimit, float sizeLimit );
 	void					SetSprintingEnabled( bool bEnabled );
+	void					SetSprinting( bool bSprinting );
 	void					OnAutoRunChanged( bool bAutoRun );
 	void					CheckNPCFlashlightIlluminance( void );
 	void					CreateRagdollEntity( int nDeathFlags );
-	CBaseEntity				*DeathCamEntity( void );
+	void					DeathCamEntity( void );
 	bool					IsReadyToSpawn( void ) const;
 	void					HandleFadeToBlack( void );
 	CBaseEntity				*FindNearestObservableTarget( Vector vecOrigin, float flMaxDist );
-	CBaseEntity				*FindInitialObserverTarget( void );
+	void					FindInitialObserverTarget( void );
 	void					BuildObservableEntityList( void );
 	Activity				GetFlinchActivity( void );
 	void					OnAutoBalance( void );
@@ -290,6 +300,8 @@ public:
 	void					RemoveAllTripmines( void );
 	void					NotifyScriptsOfDeath( void );
 	void					DropAmmoBox( const CUtlVector< SDroppedAmmo > &ammo );
+	void					SimulateSprint( void );
+	void					SimulateRecoil( void );
 	void					ClearPlayUseDenySound( void );
 	CLogicPlayerProxy		*GetPlayerProxy( void );
 	void					FirePlayerProxyOutput( const char *pszOutputName, variant_t variant, CBaseEntity *pActivator, CBaseEntity *pCaller );
@@ -328,7 +340,7 @@ public:
 	bool					m_bPlayedFreezeCamSound;
 	CUtlVector< EHANDLE >	m_hObservableEntities;
 	CNetworkHandle( CBaseEntity, m_hRagdoll );
-	EHANDLE					m_hPlayerProxy;
+	CNetworkHandle( CBaseEntity, m_hPlayerProxy );
 	float					m_flTimeUseSuspended;
 	float					m_flTargetFindTime;
 	bool					m_bUseCappedPhysicsDamageTable;
@@ -351,7 +363,7 @@ public:
 	string_t				m_iszExpressionScene;
 	EHANDLE					m_hExpressionSceneEnt;
 	float					m_flNextRandomExpressionTime;
-	int						m_iLastDamageType;
+	int						m_iHealthBeforeDamage;
 	CountdownTimer			m_PainSoundTimer;
 	CNetworkQAngle( m_recoilPunchAngles );
 	CNetworkVector( m_recoilPositionOffset );
