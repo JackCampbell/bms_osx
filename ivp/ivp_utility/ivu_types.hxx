@@ -48,8 +48,8 @@
 #if defined(NDEBUG) + defined(DEBUG) != 1
        Exactly DEBUG or NDEBUG has to be defined, check Makefile
 #endif
-
-#define CORE *(int *)0 = 0  /* send fatal signal */
+extern "C" void Error( const char *pMsg, ... );
+#define CORE Error( "IVP Failed at %s %d\n", __FILE__, __LINE__ )
 
 #if defined (PSXII)
 #	if defined (__MWERKS__)
