@@ -174,7 +174,7 @@ index e7c6bb18..7a8b8a93 100644
  
  inline int CBaseEntity::GetSpawnFlags( void ) const
 diff --git a/game/server/colorcorrection.cpp b/game/server/colorcorrection.cpp
-index 16d01222..c02cd2c2 100644
+index f932c435..61475668 100644
 --- a/game/server/colorcorrection.cpp
 +++ b/game/server/colorcorrection.cpp
 @@ -8,6 +8,7 @@
@@ -185,7 +185,7 @@ index 16d01222..c02cd2c2 100644
  
  // memdbgon must be the last include file in a .cpp file!!!
  #include "tier0/memdbgon.h"
-@@ -25,55 +26,6 @@ static const char *s_pFadeOutContextThink = "ColorCorrectionFadeOutThink";
+@@ -25,56 +26,6 @@ static const char *s_pFadeOutContextThink = "ColorCorrectionFadeOutThink";
  //------------------------------------------------------------------------------
  // Purpose : Shadow control entity
  //------------------------------------------------------------------------------
@@ -233,6 +233,7 @@ index 16d01222..c02cd2c2 100644
 -
 -	CNetworkVar( float, m_MinFalloff );
 -	CNetworkVar( float, m_MaxFalloff );
+-	CNetworkVar( bool, m_Exclusive );
 -	CNetworkVar( float, m_flCurWeight );
 -	CNetworkString( m_netlookupFilename, MAX_PATH );
 -
@@ -243,10 +244,10 @@ index 16d01222..c02cd2c2 100644
  
 diff --git a/game/server/colorcorrection.h b/game/server/colorcorrection.h
 new file mode 100644
-index 00000000..c46540d2
+index 00000000..a9e57932
 --- /dev/null
 +++ b/game/server/colorcorrection.h
-@@ -0,0 +1,65 @@
+@@ -0,0 +1,66 @@
 +//========= Copyright Valve Corporation, All rights reserved. ============//
 +//
 +// Purpose: Color correction entity.
@@ -305,6 +306,7 @@ index 00000000..c46540d2
 +
 +	CNetworkVar( float, m_MinFalloff );
 +	CNetworkVar( float, m_MaxFalloff );
++	CNetworkVar( bool, m_Exclusive );
 +	CNetworkVar( float, m_flCurWeight );
 +	CNetworkString( m_netlookupFilename, MAX_PATH );
 +
@@ -368,3 +370,17 @@ index c8fc8dd0..d8b2e3ab 100644
  
  	SURROUNDING_TYPE_BIT_COUNT = 3
  };
+diff --git a/game/shared/igamemovement.h b/game/shared/igamemovement.h
+index 8791eaf3..78ee95a6 100644
+--- a/game/shared/igamemovement.h
++++ b/game/shared/igamemovement.h
+@@ -73,6 +73,9 @@ public:
+ 	float			m_flConstraintWidth;
+ 	float			m_flConstraintSpeedFactor;
+ 
++	float			m_flUnused;					// name unknown; no server code touches it
++	float			m_flJumpPressedTime;		// long jump hold timer
++
+ 	void			SetAbsOrigin( const Vector &vec );
+ 	const Vector	&GetAbsOrigin() const;
+ 

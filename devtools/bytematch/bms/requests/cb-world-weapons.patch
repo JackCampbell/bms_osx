@@ -52,6 +52,68 @@ index 00000000..c55dce2c
 +EXTERN_SEND_TABLE( DT_BotAIAnimationLayer );
 +
 +#endif // BOTAIANIMATIONLAYER_H
+diff --git a/game/shared/bms/bms_basedetenator.h b/game/shared/bms/bms_basedetenator.h
+new file mode 100644
+index 00000000..651a91b8
+--- /dev/null
++++ b/game/shared/bms/bms_basedetenator.h
+@@ -0,0 +1,56 @@
++//========= Copyright Crowbar Collective, All rights reserved. ============//
++//
++// Purpose: Base class of the Black Mesa grenades and projectiles ("detenators")
++//
++//=============================================================================//
++
++#ifndef BMS_BASEDETENATOR_H
++#define BMS_BASEDETENATOR_H
++#ifdef _WIN32
++#pragma once
++#endif
++
++#include "bms_shareddefs.h"
++
++#ifdef CLIENT_DLL
++class C_BaseCombatCharacter;
++#define CBaseCombatCharacter C_BaseCombatCharacter
++#else
++class CBaseCombatCharacter;
++#endif
++
++// Indexes DetenatorIDToClassname()
++enum BMDetenatorID
++{
++	DETENATOR_MP5_CONTACT = 0,
++	DETENATOR_FRAG,
++	DETENATOR_TRIPMINE,
++	DETENATOR_SATCHEL,
++	DETENATOR_RPG,
++	DETENATOR_APACHE_RPG,
++	DETENATOR_BOLT,
++	DETENATOR_SPIT,
++	DETENATOR_ELECTRIC_BALL,
++	DETENATOR_TANK_SHELL,
++	DETENATOR_MORTAR_SMALL,
++	DETENATOR_MORTAR_LARGE,
++	DETENATOR_HORNET,
++	DETENATOR_NUKE,
++	DETENATOR_TOW,
++	DETENATOR_ELECTRIC_BALL_LARGE,
++	DETENATOR_THUNDERBALL,
++	DETENATOR_ELECTROCLUSTER_PARENT,
++	DETENATOR_ELECTROCLUSTER_INTERMEDIATE,
++	DETENATOR_ELECTROCLUSTER_CHUNK,
++	DETENATOR_ELECTRIC_BALL_2,
++	DETENATOR_ELECTRIC_BALL_LARGE_2,
++};
++
++class CBlackMesaBaseDetonator
++{
++public:
++	static CBlackMesaBaseDetonator *Create( BMDetenatorID iID, const Vector &vecOrigin, const Vector &vecDirection, float flSpeed, CBaseCombatCharacter *pOwner, CBaseAnimating *pLauncher );
++	static CBlackMesaBaseDetonator *Create( BMDetenatorID iID, const Vector &vecOrigin, float flSpeed, CBaseCombatCharacter *pOwner, CBaseAnimating *pLauncher );
++};
++
++#endif // BMS_BASEDETENATOR_H
 diff --git a/game/shared/bms/bms_gib_manager_shared.h b/game/shared/bms/bms_gib_manager_shared.h
 new file mode 100644
 index 00000000..67764368
@@ -145,3 +207,34 @@ index 00000000..0fe621a6
 +};
 +
 +#endif // ENTITY_PLAYER_BASE_H
+diff --git a/game/shared/bms/env_laser_dot.h b/game/shared/bms/env_laser_dot.h
+new file mode 100644
+index 00000000..e6d57fca
+--- /dev/null
++++ b/game/shared/bms/env_laser_dot.h
+@@ -0,0 +1,25 @@
++//========= Copyright Crowbar Collective, All rights reserved. ============//
++//
++// Purpose: Laser dot that rockets (RPG, TOW) home in on
++//
++//=============================================================================//
++
++#ifndef ENV_LASER_DOT_H
++#define ENV_LASER_DOT_H
++#ifdef _WIN32
++#pragma once
++#endif
++
++DECLARE_AUTO_LIST( iRocketTargetAutoList );
++
++class CEnvLaserDot : public CBaseEntity, public iRocketTargetAutoList
++{
++public:
++	DECLARE_CLASS( CEnvLaserDot, CBaseEntity );
++
++	static CEnvLaserDot *Create( const Vector &origin, CBaseEntity *pOwner );
++
++	virtual void Update( CBaseEntity *pTarget, const Vector &vecOrigin, const Vector &vecNormal );
++};
++
++#endif // ENV_LASER_DOT_H
