@@ -70,3 +70,11 @@ bms-headers), and the only bms-tier-r2 headers a server TU sees are `convar.h`/`
 
 `tier-build-image-env.patch` landed on bms-xengine (fcd00fdd) and was removed. The merge changed
 nothing in the lane's paths.
+
+## Scan 3 (2026-11-18 12:00, after integration 1)
+
+| Patch (branch) | Files in scope | Decision | Evidence / effect |
+|---|---|---|---|
+| `cb-weapons-tokenset` (cb-weapons-r2) | `public/tier1/tokenset.h` (new) | Applied | CS:GO header (Kisak-Strike 9cec48a); template-only, no lane object includes it. Needed by Black Mesa's `DamageIDToClassname`/`ClassnameToDamageID`. |
+| `engine-utlstringmap-initsize` (engine-r3) | `public/tier1/UtlStringMap.h` | Already in | Same constructor as the CS:GO `UtlStringMap.h` taken from `small-utlstringmap`. |
+| `cb-weapons-gamerules` (now also as `server-r2-cb-weapons-gamerules`) | `public/tier0/memalloc.h` | Already in | |
