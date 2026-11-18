@@ -5,9 +5,9 @@ Build 26713286. 31869 of 31869 functions placed in 831 translation units; 31850 
 | class | files | functions | bytes |
 |---|---:|---:|---:|
 | sdk-unchanged | 353 | 12948 | 4106486 |
-| sdk-modified | 138 | 7741 | 2434608 |
+| sdk-modified | 139 | 7754 | 2436053 |
 | sdk-relocated | 7 | 287 | 117944 |
-| crowbar-new | 333 | 10825 | 3620683 |
+| crowbar-new | 332 | 10812 | 3619238 |
 | runtime | 1 | 68 | 18354 |
 | sdk-removed | 135 | 0 | 0 |
 
@@ -16,7 +16,7 @@ Code match of SDK files against the scout g++-4.8 reference objects (same-name f
 | class | identical | same-shape | mostly-identical | bodies-differ | no reference |
 |---|---:|---:|---:|---:|---:|
 | sdk-unchanged | 68 | 43 | 98 | 114 | 30 |
-| sdk-modified | 4 | 5 | 41 | 84 | 4 |
+| sdk-modified | 4 | 5 | 41 | 85 | 4 |
 
 ## Per directory
 
@@ -27,7 +27,7 @@ Code match of SDK files against the scout g++-4.8 reference objects (same-name f
 | game/shared | 84 | 49 | 32 | 0 | 3 | 3087 | 948851 |
 | game/shared/bms | 76 | 0 | 0 | 1 | 75 | 2197 | 587273 |
 | game/server/hl2 | 15 | 13 | 2 | 0 | 0 | 863 | 323150 |
-| tier1 (libtier1.a) | 23 | 13 | 8 | 0 | 2 | 810 | 233594 |
+| tier1 (libtier1.a) | 23 | 13 | 9 | 0 | 1 | 810 | 233594 |
 | public | 18 | 15 | 2 | 0 | 1 | 485 | 195000 |
 | game/server/NextBot | 10 | 8 | 2 | 0 | 0 | 424 | 152904 |
 | game/shared (libchoreoobjects.a) | 4 | 4 | 0 | 0 | 0 | 480 | 123064 |

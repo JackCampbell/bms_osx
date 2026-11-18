@@ -316,7 +316,7 @@ def main(argv):
     for i, e in enumerate(ev):
         for p in e.get('files', ()):
             for k, s in enumerate(slots):
-                if s['base'] == basename(p) and s['path'] in (None, p):
+                if s['base'] == basename(p) and s['path'] is None:
                     s.update(path=p, ident='__FILE__')
 
     # extra slots: SDK/leak TUs without a static initializer, placed by their anchors
