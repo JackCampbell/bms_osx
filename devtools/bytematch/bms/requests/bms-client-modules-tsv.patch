@@ -1,0 +1,11 @@
+diff --git a/devtools/bytematch/bms/linux/modules.tsv b/devtools/bytematch/bms/linux/modules.tsv
+index e9f19679..5a13d206 100644
+--- a/devtools/bytematch/bms/linux/modules.tsv
++++ b/devtools/bytematch/bms/linux/modules.tsv
+@@ -48,5 +48,5 @@ srcds_linux	srcds_linux	dedicated_main	dedicated_main_linux32.mak	-	in
+ bms_linux	bms_linux	launcher_main	launcher_main_linux32.mak	-	in	retail is Crowbar's launcher (links tcmalloc); ours is Valve's hl2_linux
+ server	bms/bin/server.so	game/server	server_linux32_hl2mp.mak	server	in	SDK 2013 MP hl2mp project until server_bms.vpc exists
+ server_srv	bms/bin/server_srv.so	game/server	server_linux32_srv_hl2mp.mak	-	in	SDK 2013 MP hl2mp project until server_bms.vpc exists
+-client	bms/bin/client.so	game/client	client_linux32_hl2mp.mak	client	in	SDK 2013 MP hl2mp project until client_bms.vpc exists
++client	bms/bin/client.so	game/client	client_linux32_bms.mak	client	in	client_bms.vpc (GAME=bms gen_makefiles.sh)
+ video_services	bin/video_services.so	video	video_services_linux32.mak	-	out	stale prebuilt (all GCC 4.8.1 steamrt2), never relinked

@@ -241,7 +241,7 @@ public:
 	void	DropMine( void );
 	void	UpdateContainerGunFacing( Vector &vecMuzzle, Vector &vecToTarget, Vector &vecAimDir, float *flTargetRange );
 	bool	FireCannonRound( void );
-	void	DoImpactEffect( trace_t &tr, int nDamageType );
+	void	DoImpactEffect( trace_t &tr, float flDamage, int nDamageType );
 	void	StartCannon( void );
 	void	StopCannon( void );
 	void	MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int iTracerType );
@@ -2917,11 +2917,11 @@ bool CNPC_CombineDropship::FireCannonRound( void )
 //------------------------------------------------------------------------------
 // Scare AIs in the area where bullets are impacting
 //------------------------------------------------------------------------------
-void CNPC_CombineDropship::DoImpactEffect( trace_t &tr, int nDamageType )
+void CNPC_CombineDropship::DoImpactEffect( trace_t &tr, float flDamage, int nDamageType )
 {
 	CSoundEnt::InsertSound( SOUND_DANGER | SOUND_CONTEXT_REACT_TO_SOURCE, tr.endpos, 120.0f, 0.3f, this );
 
-	BaseClass::DoImpactEffect( tr, nDamageType );
+	BaseClass::DoImpactEffect( tr, flDamage, nDamageType );
 }
 
 //------------------------------------------------------------------------------

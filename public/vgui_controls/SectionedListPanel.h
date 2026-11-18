@@ -201,7 +201,7 @@ public:
 
     virtual void ScrollToItem(int iItem);
 
-	virtual void SetProportional(bool state);
+	virtual void SetProportional(bool state, int nProportionalMode = 0);
 
 	HFont GetHeaderFont( void ) const;
 	void SetHeaderFont( HFont hFont );

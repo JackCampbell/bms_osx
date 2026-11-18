@@ -81,8 +81,8 @@ class CCommand;
 #define FCVAR_INTERNAL_USE		(1<<15)	// This var isn't archived, but is exposed to players--and its use is allowed in competitive play.
 #define FCVAR_ALLOWED_IN_COMPETITIVE	(1<<18) // This convar can be changed in competitive (strict) settings mode even though it is not archived. Meant for one-offs like cl_showfps that are not user facing settings but are benign
 // #define FCVAR_AVAILABLE			(1<<19)
-// #define FCVAR_AVAILABLE			(1<<26)
-// #define FCVAR_AVAILABLE			(1<<27)
+#define FCVAR_VECTOR			(1<<26)	// The value is a vector of three floats ("x y z"), read with GetVector()
+#define FCVAR_VECTOR_ANGLES		(1<<27)	// A vector of angles in degrees, stored as the sine of each half angle
 
 #define FCVAR_MATERIAL_THREAD_MASK ( FCVAR_RELOAD_MATERIALS | FCVAR_RELOAD_TEXTURES | FCVAR_MATERIAL_SYSTEM_THREAD )	
 
@@ -96,6 +96,7 @@ typedef void ( *FnChangeCallback_t )( IConVar *var, const char *pOldValue, float
 //-----------------------------------------------------------------------------
 // Abstract interface for ConVars
 //-----------------------------------------------------------------------------
+class Vector;
 abstract_class IConVar
 {
 public:
@@ -103,6 +104,7 @@ public:
 	virtual void SetValue( const char *pValue ) = 0;
 	virtual void SetValue( float flValue ) = 0;
 	virtual void SetValue( int nValue ) = 0;
+	virtual void SetValue( const Vector &vValue ) = 0;
 
 	// Return name of command
 	virtual const char *GetName( void ) const = 0;

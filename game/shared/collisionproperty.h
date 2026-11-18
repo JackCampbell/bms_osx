@@ -91,6 +91,8 @@ public:
 	virtual void			WorldSpaceSurroundingBounds( Vector *pVecMins, Vector *pVecMaxs );
 	virtual bool			ShouldTouchTrigger( int triggerSolidFlags ) const;
 	virtual const matrix3x4_t *GetRootParentToWorldTransform() const;
+	virtual uint			GetRequiredTriggerFlags() const;
+	virtual IPhysicsObject	*GetVPhysicsObject() const;
 
 public:
 	// Spatial partition management

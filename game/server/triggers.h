@@ -42,6 +42,7 @@ enum
 class CBaseTrigger : public CBaseToggle
 {
 	DECLARE_CLASS( CBaseTrigger, CBaseToggle );
+	DECLARE_SERVERCLASS();
 public:
 	CBaseTrigger();
 	
@@ -49,8 +50,8 @@ public:
 	virtual void PostClientActive( void );
 	void InitTrigger( void );
 
-	void Enable( void );
-	void Disable( void );
+	virtual void Enable( void );
+	virtual void Disable( void );
 	void Spawn( void );
 	void UpdateOnRemove( void );
 	void TouchTest(  void );
@@ -58,6 +59,7 @@ public:
 	// Input handlers
 	virtual void InputEnable( inputdata_t &inputdata );
 	virtual void InputDisable( inputdata_t &inputdata );
+	virtual void InputDisableAndEndTouch( inputdata_t &inputdata );
 	virtual void InputToggle( inputdata_t &inputdata );
 	virtual void InputTouchTest ( inputdata_t &inputdata );
 
@@ -68,9 +70,9 @@ public:
 	virtual bool PassesTriggerFilters(CBaseEntity *pOther);
 	virtual void StartTouch(CBaseEntity *pOther);
 	virtual void EndTouch(CBaseEntity *pOther);
-	virtual void StartTouchAll() {}
-	virtual void EndTouchAll() {}
-	bool IsTouching( CBaseEntity *pOther );
+	virtual void OnStartTouchAll( CBaseEntity *pOther ) {}
+	virtual void OnEndTouchAll( CBaseEntity *pOther ) {}
+	virtual bool IsTouching( CBaseEntity *pOther ) const;
 
 	CBaseEntity *GetTouchedEntityOfType( const char *sClassName );
 
@@ -81,7 +83,7 @@ public:
 
 	bool PointIsWithin( const Vector &vecPoint );
 
-	bool		m_bDisabled;
+	CNetworkVarForDerived( bool, m_bDisabled );
 	string_t	m_iFilterName;
 	CHandle<class CBaseFilter>	m_hFilter;
 
@@ -98,6 +100,8 @@ protected:
 	// Entities currently being touched by this trigger
 	CUtlVector< EHANDLE >	m_hTouchingEntities;
 
+	CNetworkVar( bool, m_bClientSidePredicted );
+
 	DECLARE_DATADESC();
 };
 
@@ -113,7 +117,7 @@ public:
 	void Spawn( void );
 	void MultiTouch( CBaseEntity *pOther );
 	void MultiWaitOver( void );
-	void ActivateMultiTrigger(CBaseEntity *pActivator);
+	virtual void ActivateMultiTrigger(CBaseEntity *pActivator);
 
 	DECLARE_DATADESC();
 
@@ -138,6 +142,7 @@ class CBaseVPhysicsTrigger : public CBaseEntity
 
 public:
 	DECLARE_DATADESC();
+	DECLARE_SERVERCLASS();
 
 	virtual void Spawn();
 	virtual void UpdateOnRemove();
@@ -157,7 +162,7 @@ public:
 	
 
 protected:
-	bool						m_bDisabled;
+	CNetworkVarForDerived( bool, m_bDisabled );
 	string_t					m_iFilterName;
 	CHandle<class CBaseFilter>	m_hFilter;
 };

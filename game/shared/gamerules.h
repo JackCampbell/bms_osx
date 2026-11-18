@@ -186,6 +186,10 @@ public:
 		return true; 
 	}
 
+	virtual float CalcMaxSafeFallSpeed( void ) { return PLAYER_MAX_SAFE_FALL_SPEED; }
+	virtual bool IsTeamplay( void ) { return FALSE; };// is this deathmatch game being played with team rules?
+	virtual bool IsCoOp( void ) { return FALSE; }// is this a coop game?
+
 #ifdef CLIENT_DLL
 
 	virtual bool IsBonusChallengeTimeBased( void );
@@ -257,14 +261,37 @@ public:
 		}
 	}
 
+	virtual bool IsSkillPuzzleLevel( int iLevel ) { return GetSkillPuzzleLevel() == iLevel; }
+	virtual int	GetSkillPuzzleLevel() { return g_iSkillPuzzleLevel; }
+	virtual void OnSkillPuzzleLevelChanged( int iNewLevel ) {};
+	virtual void SetSkillPuzzleLevel( int iLevel )
+	{
+		int oldLevel = g_iSkillPuzzleLevel; 
+
+		if ( iLevel < 1 )
+		{
+			iLevel = 1;
+		}
+		else if ( iLevel > 3 )
+		{
+			iLevel = 3; 
+		}
+
+		g_iSkillPuzzleLevel = iLevel;
+
+		if( g_iSkillPuzzleLevel != oldLevel )
+		{
+			OnSkillPuzzleLevelChanged( g_iSkillPuzzleLevel );
+		}
+	}
+
 	virtual bool FAllowFlashlight( void ) = 0;// Are players allowed to switch on their flashlight?
 	virtual bool FShouldSwitchWeapon( CBasePlayer *pPlayer, CBaseCombatWeapon *pWeapon ) = 0;// should the player switch to this weapon?
 
 // Functions to verify the single/multiplayer status of a game
 	virtual bool IsDeathmatch( void ) = 0;//is this a deathmatch game?
-	virtual bool IsTeamplay( void ) { return FALSE; };// is this deathmatch game being played with team rules?
-	virtual bool IsCoOp( void ) = 0;// is this a coop game?
 	virtual const char *GetGameDescription( void ) { return "Half-Life 2"; }  // this is the game name that gets seen in the server browser
+	virtual bool IsSavingAllowed( void ) { return true; }
 	
 // Client connection/disconnection
 	virtual bool ClientConnected( edict_t *pEntity, const char *pszName, const char *pszAddress, char *reject, int maxrejectlen ) = 0;// a client just connected to the server (player hasn't spawned yet)
@@ -275,7 +302,6 @@ public:
 	virtual float FlPlayerFallDamage( CBasePlayer *pPlayer ) = 0;// this client just hit the ground after a fall. How much damage?
 	virtual bool  FPlayerCanTakeDamage( CBasePlayer *pPlayer, CBaseEntity *pAttacker, const CTakeDamageInfo &info ) {return TRUE;};// can this player take damage from this attacker?
 	virtual bool ShouldAutoAim( CBasePlayer *pPlayer, edict_t *target ) { return TRUE; }
-	virtual float GetAutoAimScale( CBasePlayer *pPlayer ) { return 1.0f; }
 	virtual int	GetAutoAimMode()	{ return AUTOAIM_ON; }
 
 	virtual bool ShouldUseRobustRadiusDamage(CBaseEntity *pEntity) { return false; }
@@ -284,6 +310,7 @@ public:
 	virtual bool  FlPlayerFallDeathDoesScreenFade( CBasePlayer *pl ) { return TRUE; }
 
 	virtual bool AllowDamage( CBaseEntity *pVictim, const CTakeDamageInfo &info ) = 0;
+	virtual bool ShouldCreateRagdoll( CBasePlayer *pPlayer ) const { return false; }
 
 
 // Client spawn/respawn control
@@ -292,7 +319,7 @@ public:
 	virtual bool FPlayerCanRespawn( CBasePlayer *pPlayer ) = 0;// is this player allowed to respawn now?
 	virtual float FlPlayerSpawnTime( CBasePlayer *pPlayer ) = 0;// When in the future will this player be able to spawn?
 	virtual CBaseEntity *GetPlayerSpawnSpot( CBasePlayer *pPlayer );// Place this player on their spawnspot and face them the proper direction.
-	virtual bool IsSpawnPointValid( CBaseEntity *pSpot, CBasePlayer *pPlayer );
+	virtual bool IsSpawnPointValid( CBaseEntity *pSpot, CBasePlayer *pPlayer, bool bCheckPVS = false );
 
 	virtual bool AllowAutoTargetCrosshair( void ) { return TRUE; };
 	virtual bool ClientCommand( CBaseEntity *pEdict, const CCommand &args );  // handles the user commands;  returns TRUE if command handled properly
@@ -401,7 +428,7 @@ public:
 	virtual void OnNavMeshLoad( void ) { return; }
 
 	// game-specific factories
-	virtual CTacticalMissionManager *TacticalMissionManagerFactory( void );
+	CTacticalMissionManager *TacticalMissionManagerFactory( void );
 
 	virtual void ProcessVerboseLogOutput( void ){}
 

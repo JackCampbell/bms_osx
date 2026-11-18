@@ -78,6 +78,9 @@ public:
 	static bool SymbolMatches( char const* pName, MaterialVarSym_t symbol );
 	static void DeleteUnreferencedTextures( bool enable );
 
+	// Parallax-corrected cubemap volume of this var's texture (cubemap vars only)
+	virtual bool GetLocalParallaxCubemapVolume( Vector &origin, Vector &mins, Vector &maxs ) const = 0;
+
 	virtual ITexture		*GetTextureValue( void ) = 0;
 
 	virtual char const *	GetName( void ) const = 0;

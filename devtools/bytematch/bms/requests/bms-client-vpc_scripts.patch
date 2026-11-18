@@ -1,0 +1,10 @@
+--- a/vpc_scripts/projects.vgc	2026-11-18 10:09:52
++++ b/vpc_scripts/projects.vgc	2026-11-18 10:09:52
+@@ -113,6 +113,7 @@
+ 	"game\client\client_cstrike.vpc"	[($WIN32||$POSIX) && $CSTRIKE]
+ 	"game\client\client_portal.vpc"		[($WIN32||$X360||$POSIX) && $PORTAL]
+ 	"game\client\client_hl2mp.vpc"		[($WIN32||$POSIX) && $HL2MP]
++	"game\client\client_bms.vpc"		[($WIN32||$POSIX) && $BMS]
+ 	"game\client\client_hl1.vpc"		[($WIN32||$POSIX) && $HL1]
+ 	"game\client\client_hl1mp.vpc"		[($WIN32||$POSIX) && $HL1MP]
+ }

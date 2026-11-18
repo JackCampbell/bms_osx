@@ -53,8 +53,11 @@ class Vector;
 // Indicates that compressed vertex elements are to be used (see also VertexCompressionType_t)
 #define	VERTEX_FORMAT_COMPRESSED		0x400
 
+// Position or normal (if present) should be 4D not 3D
+#define VERTEX_FORMAT_PAD_POS_NORM		0x800
+
 // Update this if you add or remove bits...
-#define	VERTEX_LAST_BIT					10
+#define	VERTEX_LAST_BIT					11
 
 #define	VERTEX_BONE_WEIGHT_BIT			(VERTEX_LAST_BIT + 1)
 #define	USER_DATA_SIZE_BIT				(VERTEX_LAST_BIT + 4)
@@ -503,6 +506,9 @@ public:
 
 	// Are we translucent?
 	virtual bool			IsTranslucent() = 0;
+
+	virtual void			IncrementTranslucencyCount() = 0;
+	virtual void			DecrementTranslucencyCount() = 0;
 
 	// Are we alphatested?
 	virtual bool			IsAlphaTested() = 0;

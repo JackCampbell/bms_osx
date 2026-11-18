@@ -11,6 +11,7 @@
 
 #ifndef MATHLIB_H
 #include "mathlib/mathlib.h"
+#include "mathlib/vector4d.h"
 #endif
 
 #include "datamap.h"
@@ -353,6 +354,7 @@ enum
 	LUMP_FACES_HDR					= 58,	// HDR maps may have different face data.
 	LUMP_MAP_FLAGS                  = 59,   // extended level-wide flags. not present in all levels
 	LUMP_OVERLAY_FADES				= 60,	// Fade distances for overlays
+	LUMP_DISP_MULTIBLEND			= 61,	// Displacement multiblend info (CDispMultiBlend per vert)
 };
 
 
@@ -633,6 +635,20 @@ class CDispTri
 public:
 	DECLARE_BYTESWAP_DATADESC();
 	unsigned short m_uiTags;		// Displacement triangle tags.
+};
+
+#define MAX_MULTIBLEND_CHANNELS		4
+
+#define DISP_INFO_FLAG_HAS_MULTIBLEND	0x40000000
+#define DISP_INFO_FLAG_MAGIC			0x80000000
+
+class CDispMultiBlend
+{
+public:
+	DECLARE_BYTESWAP_DATADESC();
+	Vector4D	m_vMultiBlend;
+	Vector4D	m_vAlphaBlend;
+	Vector		m_vMultiBlendColors[ MAX_MULTIBLEND_CHANNELS ];
 };
 
 class ddispinfo_t
@@ -965,12 +981,39 @@ enum emittype_t
 #define DWL_FLAGS_INAMBIENTCUBE		0x0001	// This says that the light was put into the per-leaf ambient cubes.
 
 
+#define LUMP_WORLDLIGHTS_VERSION	1
+
+// Version 0 of the worldlight lump (before shadow_cast_offset)
+struct dworldlight_version0_t
+{
+	DECLARE_BYTESWAP_DATADESC();
+	Vector		origin;
+	Vector		intensity;
+	Vector		normal;			// for surfaces and spotlights
+	int			cluster;
+	emittype_t	type;
+	int			style;
+	float		stopdot;		// start of penumbra for emit_spotlight
+	float		stopdot2;		// end of penumbra for emit_spotlight
+	float		exponent;		// 
+	float		radius;			// cutoff distance
+	// falloff for emit_spotlight + emit_point: 
+	// 1 / (constant_attn + linear_attn * dist + quadratic_attn * dist^2)
+	float		constant_attn;	
+	float		linear_attn;
+	float		quadratic_attn;
+	int			flags;			// Uses a combination of the DWL_FLAGS_ defines.
+	int			texinfo;		// 
+	int			owner;			// entity that this light it relative to
+};
+
 struct dworldlight_t
 {
 	DECLARE_BYTESWAP_DATADESC();
 	Vector		origin;
 	Vector		intensity;
 	Vector		normal;			// for surfaces and spotlights
+	Vector		shadow_cast_offset;	// gets added to the light origin when this light is used as a shadow caster (only if DWL_FLAGS_CASTENTITYSHADOWS flag is set)
 	int			cluster;
 	emittype_t	type;
     int			style;
