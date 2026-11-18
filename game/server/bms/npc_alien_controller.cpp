@@ -3,6 +3,7 @@
 #include "cbase.h"
 #include "ai_behavior.h"
 #include "ai_baseflyer.h"
+#include "ai_behavior_assault.h"
 #include "ai_utils.h"
 #include "dopplereffecthelper.h"
 
@@ -25,7 +26,9 @@ ConVar sk_controller_take_ownership_over_slaves_chance( "sk_controller_take_owne
 ConVar sk_controller_maximum_controlled_slaves_count( "sk_controller_maximum_controlled_slaves_count", "4", 0 );
 ConVar sk_controller_wait_for_movement_timeout( "sk_controller_wait_for_movement_timeout", "5.0", 0 );
 
-class CNPC_AlienController : public CAI_BehaviorHost<CAI_BaseFlyer>
+class CNPC_Xort;
+
+class CNPC_AlienController : public CAI_BehaviorHost<CAI_BaseFlyer>, public IMotionEvent
 {
 public:
 	CNPC_AlienController();
@@ -74,9 +77,10 @@ public:
 	DEFINE_CUSTOM_AI;
 
 private:
-	char	m_pad_lead[3784 - sizeof( CAI_BehaviorHost<CAI_BaseFlyer> ) - 1];
+	CAI_AssaultBehavior	m_AssaultBehavior;	// 0xe90
+	float	m_flTaskTime;	// 0xec4 (unsaved; StartTask sets it, RunTask reads it)
 	CAI_ShotRegulator	m_BallRegulator;	// 0xec8
-	char	m_pad_ee8[32];
+	CAI_ShotRegulator	m_ShotRegulator2;	// 0xee8
 	CDopplerEffectHelper	m_HoverSound;	// 0xf08
 	char	m_pad_f1c[4];
 	EHANDLE	m_hChosenThrowObj;	// 0xf20
@@ -88,7 +92,7 @@ private:
 	char	m_pad_f39[3];
 	float	m_flFlightAltitude;	// 0xf3c
 	EHANDLE	m_hSelectedSlave;	// 0xf40
-	char	m_pad_f44[20];
+	CUtlVector< CHandle< CNPC_Xort > >	m_hOwnedSlaves;	// 0xf44
 	// sizeof 3928 (0xf58)
 };
 
@@ -264,6 +268,8 @@ Vector CNPC_AlienController::GetMaxAngularAccel()
 
 bool CNPC_AlienController::CreateBehaviors()
 {
+	AddBehavior( &m_AssaultBehavior );
+
 	return BaseClass::CreateBehaviors();
 }
 

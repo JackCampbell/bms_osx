@@ -4,6 +4,11 @@
 #include "particle_parse.h"
 #include "props.h"
 #include "ai_baseactor.h"
+#include "ai_behavior_actbusy.h"
+#include "ai_behavior_assault.h"
+#include "ai_behavior_follow.h"
+#include "ai_behavior_standoff.h"
+#include "ai_behavior_force_leap.h"
 #include "ai_default.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -101,7 +106,11 @@ public:
 private:
 	char	m_pad_lead[4200 - sizeof( CAI_BaseActor ) - 1];
 	int	m_BodyTargetBone;	// 0x1068
-	char	m_pad_106c[648];
+	CAI_ActBusyBehavior		m_ActBusyBehavior;	// 0x106c
+	CAI_StandoffBehavior	m_StandoffBehavior;	// 0x10e4
+	CAI_AssaultBehavior		m_AssaultBehavior;	// 0x11b0
+	CAI_FollowBehavior		m_FollowBehavior;	// 0x11e4
+	CAI_ForceLeapBehavior	m_ForceLeapBehavior;	// 0x12d0
 	Vector	m_vShotDirection;	// 0x12f4
 	int	m_nLightningSprite;	// 0x1300
 	float	m_flNextPainSoundTime;	// 0x1304
@@ -361,6 +370,12 @@ bool CNPC_AlienSlave::InnateWeaponLOSCondition( Vector const& a0, Vector const& 
 
 bool CNPC_AlienSlave::CreateBehaviors()
 {
+	AddBehavior( &m_ForceLeapBehavior );
+	AddBehavior( &m_ActBusyBehavior );
+	AddBehavior( &m_AssaultBehavior );
+	AddBehavior( &m_FollowBehavior );
+	AddBehavior( &m_StandoffBehavior );
+
 	return BaseClass::CreateBehaviors();
 }
 
