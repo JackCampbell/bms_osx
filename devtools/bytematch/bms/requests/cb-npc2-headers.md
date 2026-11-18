@@ -6,23 +6,22 @@ framework inlines that the NPCs use; without them those functions can't match.
 
 ## bms-headers-r2
 
-1. `cb-npc2-const-fl-block.patch` (`public/const.h`): Black Mesa uses the multiplayer
-   `m_fFlags` block (with `FL_ANIMDUCKING`) even though `HL2_DLL` is defined. Retail:
-   `FL_SWIM` is `0x1000` (`CNPC_Leech::Spawn`), `FL_BASEVELOCITY` is `0x1000000`
-   (`CNPC_Leech::Touch`). The patch drops `HL2_DLL` from the singleplayer condition.
-2. `cb-npc2-networkvar-array-set.patch` (`public/networkvar.h`): the `CNetworkArray` setter
+1. `cb-npc2-networkvar-array-set.patch` (`public/networkvar.h`): the `CNetworkArray` setter
    compares with `m_Value[i] != val` instead of `memcmp` (CS:GO), like
    `server-r2-networkvar-set.patch` does for `CNetworkVarBase::Set`.
 
 ## bms-server-r2
 
-3. `cb-npc2-npcevent-event.patch` (`game/shared/npcevent.h`): CS:GO `animevent_t::Event()`;
-   Crowbar code switches on `pEvent->Event()`, which reads the 16-bit event at offset 2 when
-   `type & AE_TYPE_NEWEVENTSYSTEM` (retail `test byte ptr [ev+0x11], 4`), else the int at
-   offset 0.
-4. `cb-npc2-ai_basenpc-getorcreateactivityid.patch` (`game/server/ai_basenpc.h`): declares
+2. `cb-npc2-ai_basenpc-getorcreateactivityid.patch` (`game/server/ai_basenpc.h`): declares
    `static int CAI_BaseNPC::GetOrCreateActivityID( const char * )` (retail symbol
    `_ZN11CAI_BaseNPC21GetOrCreateActivityIDEPKc`, defined in `ai_activity.cpp`), used by Crowbar NPC schedule setup.
+
+Also needed here, filed by bms-cb-ai-r2 (this lane measures with copies in
+`cb-npc2/overlay-patches/from-cb-ai-*.patch`): `cb-ai-const-mp-flags.patch` (the `FL_*`
+block; `CNPC_Leech::Spawn`/`Touch` use `FL_SWIM` 0x1000, `FL_BASEVELOCITY` 0x1000000),
+`cb-ai-eventlist-animevent.patch` (`animevent_t::Event()`), `cb-ai-takedamageinfo-float64.patch`
+(`CNPC_NihilanthPylon::TraceAttack` copies +0x64 with `movss`). This lane's earlier
+`cb-npc2-const-fl-block.patch` and `cb-npc2-npcevent-event.patch` are withdrawn in their favour.
 
 Landed and withdrawn: retail `ConVar` getters (bms-tier-r2), 108-byte `CTakeDamageInfo`
 and the 27-entry Black Mesa `Class_T` (bms-server-r2), `MAX_EDICT_BITS` 12 (bms-headers).
