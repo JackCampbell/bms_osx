@@ -522,13 +522,14 @@ int CBaseShader::ComputeModulationFlags( IMaterialVar** params, IShaderDynamicAP
 		mod |= SHADER_USING_EDITOR;
 	}
 
+	if ( UsingGBuffer(params) )
+	{
+		mod |= SHADER_USING_GBUFFER;
+	}
+
 	if( IS_FLAG2_SET( MATERIAL_VAR2_USE_FIXED_FUNCTION_BAKED_LIGHTING ) )
 	{
-		AssertOnce( IS_FLAG2_SET( MATERIAL_VAR2_NEEDS_BAKED_LIGHTING_SNAPSHOTS ) );
-		if( IS_FLAG2_SET( MATERIAL_VAR2_NEEDS_BAKED_LIGHTING_SNAPSHOTS ) )
-		{
-			mod |= SHADER_USING_FIXED_FUNCTION_BAKED_LIGHTING;
-		}
+		Error( "USE_FIXED_FUNCTION_BAKED_LIGHTING is not supported anymore" );
 	}
 
 	s_pShaderAPI = NULL;
@@ -1164,6 +1165,18 @@ bool CBaseShader::UsingEditor( IMaterialVar **params ) const
 	else
 	{
 		return s_pShaderAPI->InEditorMode();
+	}
+}
+
+bool CBaseShader::UsingGBuffer( IMaterialVar **params ) const
+{
+	if( IsSnapshotting() )
+	{
+		return CShader_IsFlag2Set( params, MATERIAL_VAR2_USE_GBUFFER );
+	}
+	else
+	{
+		return s_pShaderAPI->GetGBufferMode() == GPU_GBUFFER_MODE_ON;
 	}
 }
 
