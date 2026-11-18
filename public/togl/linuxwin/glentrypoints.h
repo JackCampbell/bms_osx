@@ -303,6 +303,7 @@ public:
 	int m_nOpenGLVersionMinor;  // if GL_VERSION is 2.1.0, this will be set to 1.
 	int m_nOpenGLVersionPatch;  // if GL_VERSION is 2.1.0, this will be set to 0.
 	bool m_bHave_OpenGL;
+	bool m_bUseBoneUniformBuffers;
 	
 	char *m_pGLDriverStrings[cGLTotalDriverStrings];
 	GLDriverProvider_t m_nDriverProvider;		
@@ -320,6 +321,20 @@ public:
 	#undef GL_FUNC_VOID
 	#undef GL_FUNC
 	#undef GL_EXT
+
+	// Hashed into m_szShaderCacheKey: identifies the driver and the options that change the
+	// translated GLSL, so cached program binaries from another configuration aren't reused.
+#pragma pack(push, 1)
+	struct ShaderCacheKeyData_t
+	{
+		uint32 m_nVersion;
+		uint32 m_nDriverStringCRC[cGLTotalDriverStrings];
+		uint32 m_nFlags;
+		uint32 m_nReserved[2];
+	};
+#pragma pack(pop)
+	ShaderCacheKeyData_t m_ShaderCacheKeyData;
+	char m_szShaderCacheKey[28];
 
 	bool HasSwapTearExtension() const
 	{
