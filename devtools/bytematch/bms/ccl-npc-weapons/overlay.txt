@@ -6,3 +6,4 @@ ccl-npc-weapons-breakableprop-clientphysics.patch
 ccl-npc-weapons-baseentity-unknownvirtual198-slot.patch
 ccl-npc-weapons-baseplayer-static-islocalplayer.patch
 /Volumes/Storage/sco/bms-survey/ccl-npc-weapons-scratch/cb-world-gib-shared-h.patch
+ccl-npc-weapons-cliententitylist-addtodeletelist.patch

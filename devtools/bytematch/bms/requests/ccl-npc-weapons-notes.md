@@ -62,3 +62,12 @@
   misnamed `CAntlionGibManager::RemoveGib`); client `ShouldRemoveGib` (0x3e46b0) uses CS:GO's
   `FrustumCache()` (retail 0x6ea5d0) and a 0xc0-byte `Frustum_t` for `R_CullBox`. Neither exists in
   our client/mathlib headers (bms-client-r2 / bms-tier-r3); both are stubs.
+- `ccl-npc-weapons-cliententitylist-addtodeletelist.patch`: Black Mesa's
+  `CClientEntityList::AddToDeleteList( C_BaseEntity * )` (retail 0x46bc70 in cliententitylist.o: skips
+  entities with `EFL_KILLME`, queues them while a deferred-delete flag at +0x3006c is set, else
+  `Release()`). Used by c_stickybolt (`C_Grenade_Bolt`), the client gib manager and others. The patch
+  declares it with a `Release()` body; the queue is left to bms-client-r2.
+- **c_stickybolt.cpp:** link 246 (stub `init_0246_sk_detenator_bolt_client_lifetime.cpp`) is Valve's
+  `c_stickybolt.cpp`, not otherwise in `client_bms.vpc`; my VPC line now points at it and I rewrote it to
+  Black Mesa's version (lifetime ConVar, "BoltStaticImpact"/"BoltDynamicImpact", client-only
+  `C_Grenade_Bolt`). Black Mesa sends the hit entity index in `CEffectData::m_nMaterial`.

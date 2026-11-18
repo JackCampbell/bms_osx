@@ -59,10 +59,9 @@ bool CBlackMesaGibManager::ShouldRemoveGib( CHandle< C_BaseAnimating > hGib, int
 
 void CBlackMesaGibManager::RemoveGib( C_BaseAnimating *pGib, int iGibType )
 {
-	// TODO: retail hands the gib to CS:GO's CClientEntityList::AddToDeleteList.
 	if ( pGib )
 	{
-		pGib->Release();
+		ClientEntityList().AddToDeleteList( pGib );
 	}
 }
 
