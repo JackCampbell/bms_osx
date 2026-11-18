@@ -47,6 +47,13 @@ With it, every inlined convar read in this lane matches (`CBasePickup::CBasePick
 `ConVarRef` readers (now forwarding to the getters) are untouched beyond compiling; the tier
 lane owns the implementation.
 
+## bms-headers: `cb-weapons-IAppSystem.patch` (public/appframework/IAppSystem.h)
+
+Measuring aid only: bms-headers already has the CS:GO `IAppSystem` (with
+`interfaces/interfaces.h`); this overlay adds the same three slots with inline bodies so the
+cb-weapons tree compiles without that header set. It moves `ICvar::FindVar` to slot 0x3c
+(`BlackMesa_EDS_Display_Changed` in entityinfosystem.cpp).
+
 ## build: `-std=gnu++11`
 
 `cb-weapons/cc.sh` passes `BASE_CXXFLAGS=-std=gnu++11` (COMMON.md build-flow finding). With
