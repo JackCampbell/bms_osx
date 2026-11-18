@@ -22,7 +22,10 @@ if [ ! -f "$SHIM/SDL2/_real_SDL_config.h" ]; then
 fi
 for p in $PROJS; do
   [ -f "$SRC/$p/${p}_linux32.mak" ] || cp /Volumes/Expansion/mac-ports/blackmesa-work/linux/leak/src/$p/${p}_linux32.mak "$SRC/$p/"
-  extra="-fPIC -finline-functions -fno-tree-vectorize"
+  # build_proj.sh sets GCC_ExtraCompilerFlags on the make command line, which overrides the
+  # project's own value (vstdlib.vpc: -U_FORTIFY_SOURCE), so carry it over explicitly.
+  own=$(sed -n 's/^GCC_ExtraCompilerFlags=//p' "$SRC/$p/${p}_linux32.mak" | head -1)
+  extra="-fPIC -finline-functions -fno-tree-vectorize $own"
   [ "$p" = tier0 ] && extra="$extra -I/usr/include/SDL2 -I/workspace/src/obj_logs/sdl2shim -include /workspace/src/tier0/pch_tier0.h"
   MAKEVARS_EXTRA="BASE_CXXFLAGS=-std=${STD:-gnu++11}" EXTRA="$extra" JOBS=${JOBS:-5} \
     "$SRC/devtools/bytematch/bms/linux/build_batch.sh" "$V" "$p:${p}_linux32.mak"
