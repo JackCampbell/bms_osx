@@ -9,5 +9,5 @@ game/shared/activitylist.cpp	cb-weapons request activities: REGISTER_SHARED_ACTI
 game/server/ai_activity.cpp	cb-weapons request activities: ADD_ACTIVITY_TO_SR list as retail InitDefaultActivitySR
 public/tier0/memalloc.h	cb-weapons request gamerules: CMemZeroOnNew (CS:GO tier0; zeroed operator new via g_pMemAlloc)
 game/shared/gamerules.h	cb-weapons request gamerules: CGameRules derives from CMemZeroOnNew first (retail RTTI); ShouldAutoAim returns false
-public/dmxloader/dmxelement.h	cb-weapons request dmxloader: CDmxElement::UnpackIntoStructure( void*, const DmxElementUnpackStructure_t*, const char *pszSuffix ) (retail signature)
+public/dmxloader/dmxelement.h	cb-weapons request dmxloader: retail UnpackIntoStructure signature; CS:GO 32-byte DmxElementUnpackStructure_t (type name, sub-structure) and DMXELEMENT_UNPACK_STRUCT
 dmxloader/dmxelement.cpp	cb-weapons request dmxloader: forwarding definition; suffix override not reconstructed

@@ -42,4 +42,6 @@ enum BlackMesaWeaponID_t
 	WEAPON_MAX
 };
 
+const char *WeaponIDToClassname( int iWeaponID );
+
 #endif // BMS_SHAREDDEFS_H

@@ -63,4 +63,37 @@ public:
 
 IParamsManager *GetParamsManager( void );
 
+//-----------------------------------------------------------------------------
+// Registers params type T under a definition name used by the DMX files' paramDef
+//-----------------------------------------------------------------------------
+template < class T >
+class CParamsDefinition : public iParamsDefinition
+{
+public:
+	CParamsDefinition( const char *pszName )
+	{
+		V_strncpy( m_szName, pszName, sizeof( m_szName ) );
+		m_hHandle = GetParamsManager()->RegisterParamsDefinition( this );
+	}
+
+	virtual const char *GetName( void ) const { return m_szName; }
+	virtual ParamsHandle_t GetHandle( void ) const { return m_hHandle; }
+	virtual IParamsInstance *CreateInstance( void ) const
+	{
+		T *pInstance = new T;
+		pInstance->m_pDefinition = this;
+		return pInstance;
+	}
+	virtual const DmxElementUnpackStructure_t *GetDMXStructure( void ) const { return m_pDMXParams; }
+
+	static DmxElementUnpackStructure_t *m_pDMXParams;
+
+private:
+	char			m_szName[33];
+	ParamsHandle_t	m_hHandle;
+};
+
+#define REGISTER_PARAMS_DEFINITION( className, definitionName ) \
+	static CParamsDefinition< className > s_##className##Factory( definitionName );
+
 #endif // BM_PARAMS_MANAGER_H
