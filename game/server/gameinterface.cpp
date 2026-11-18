@@ -2670,11 +2670,11 @@ bool CServerGameClients::ClientConnect( edict_t *pEdict, const char *pszName, co
 // Purpose: Called when a player is fully active (i.e. ready to receive messages)
 // Input  : *pEntity - the player
 //-----------------------------------------------------------------------------
-void CServerGameClients::ClientActive( edict_t *pEdict, bool bLoadGame )
+void CServerGameClients::ClientActive( edict_t *pEdict, bool bLoadGame, bool bIsFakeClient )
 {
 	MDLCACHE_CRITICAL_SECTION();
 	
-	::ClientActive( pEdict, bLoadGame );
+	::ClientActive( pEdict, bLoadGame, bIsFakeClient );
 
 	// If we just loaded from a save file, call OnRestore on valid entities
 	EndRestoreEntities();
