@@ -2,9 +2,16 @@
 
 #include "cbase.h"
 #include "ai_baseactor.h"
+#include "ai_squadslot.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
+
+extern ConVar sk_alien_grunt_turn_speed;
+extern ConVar sk_alien_grunt_hornet_min_range;
+extern ConVar sk_alien_grunt_hornet_max_range;
+extern ConVar sk_alien_grunt_melee_range;
+extern ConVar sk_alien_grunt_melee_jump_range;
 
 
 class CNPC_AlienGruntElite : public CAI_BaseActor
@@ -34,6 +41,18 @@ public:
 	virtual int MeleeAttack2Conditions( float a0, float a1 );
 	virtual float InnateRange1MinRange();
 	virtual float InnateRange1MaxRange();
+
+	enum
+	{
+		SQUAD_SLOT_CHARGE = LAST_SHARED_SQUADSLOT,
+	};
+
+	float InnateMelee1MaxRange() const;
+	float InnateMelee2MaxRange() const;
+	void AnnounceAttack();
+	void ShoveHitWorldSound();
+	void ShoveHitEntitySound();
+	void RangeAttackSound();
 	virtual const char* GetSquadSlotDebugName( int a0 );
 	virtual bool CreateBehaviors();
 
@@ -56,7 +75,7 @@ void CNPC_AlienGruntElite::Precache()
 
 Class_T CNPC_AlienGruntElite::Classify()
 {
-	return BaseClass::Classify();
+	return CLASS_ALIEN_MILITARY;
 }
 
 float CNPC_AlienGruntElite::GetIdealAccel() const
@@ -71,7 +90,7 @@ void CNPC_AlienGruntElite::HandleAnimEvent( animevent_t* a0 )
 
 Vector CNPC_AlienGruntElite::GetAttackSpread( CBaseCombatWeapon* a0, CBaseEntity* a1 )
 {
-	return BaseClass::GetAttackSpread( a0, a1 );
+	return VECTOR_CONE_5DEGREES;
 }
 
 int CNPC_AlienGruntElite::SelectSchedule()
@@ -81,11 +100,28 @@ int CNPC_AlienGruntElite::SelectSchedule()
 
 void CNPC_AlienGruntElite::StartTask( Task_t const* a0 )
 {
-	BaseClass::StartTask( a0 );
+	if ( IsCurSchedule( SCHED_MOVE_AWAY_FROM_ENEMY ) && a0->iTask == TASK_MOVE_AWAY_PATH )
+	{
+		Task_t task = { TASK_MOVE_AWAY_PATH, 128.0f };
+		BaseClass::StartTask( &task );
+	}
+	else
+	{
+		BaseClass::StartTask( a0 );
+	}
 }
 
 void CNPC_AlienGruntElite::RunTask( Task_t const* a0 )
 {
+	if ( a0->iTask == TASK_MELEE_ATTACK2 )
+	{
+		AutoMovement();
+		if ( IsActivityFinished() )
+		{
+			TaskComplete();
+		}
+	}
+
 	BaseClass::RunTask( a0 );
 }
 
@@ -96,27 +132,27 @@ bool CNPC_AlienGruntElite::QueryHearSound( CSound* a0 )
 
 void CNPC_AlienGruntElite::DeathSound( CTakeDamageInfo const& a0 )
 {
-	BaseClass::DeathSound( a0 );
+	EmitSound( "npc_sounds_alien_grunt.Die" );
 }
 
 void CNPC_AlienGruntElite::AlertSound()
 {
-	BaseClass::AlertSound();
+	EmitSound( "npc_sounds_alien_grunt.Alert" );
 }
 
 void CNPC_AlienGruntElite::IdleSound()
 {
-	BaseClass::IdleSound();
+	EmitSound( "npc_sounds_alien_grunt.Idle" );
 }
 
 void CNPC_AlienGruntElite::PainSound( CTakeDamageInfo const& a0 )
 {
-	BaseClass::PainSound( a0 );
+	EmitSound( "npc_sounds_alien_grunt.Pain" );
 }
 
 float CNPC_AlienGruntElite::MaxYawSpeed()
 {
-	return BaseClass::MaxYawSpeed();
+	return sk_alien_grunt_turn_speed.GetFloat();
 }
 
 void CNPC_AlienGruntElite::OnUpdateShotRegulator()
@@ -126,7 +162,22 @@ void CNPC_AlienGruntElite::OnUpdateShotRegulator()
 
 int CNPC_AlienGruntElite::RangeAttack1Conditions( float a0, float a1 )
 {
-	return BaseClass::RangeAttack1Conditions( a0, a1 );
+	if ( !GetEnemy() )
+		return COND_NONE;
+
+	if ( a1 < InnateRange1MinRange() )
+		return COND_TOO_CLOSE_TO_ATTACK;
+
+	if ( a1 > InnateRange1MaxRange() )
+		return COND_TOO_FAR_TO_ATTACK;
+
+	if ( a0 < 0.8660254f )
+		return COND_NOT_FACING_ATTACK;
+
+	if ( GetShotRegulator()->IsInRestInterval() )
+		return COND_NONE;
+
+	return COND_CAN_RANGE_ATTACK1;
 }
 
 int CNPC_AlienGruntElite::MeleeAttack1Conditions( float a0, float a1 )
@@ -141,16 +192,19 @@ int CNPC_AlienGruntElite::MeleeAttack2Conditions( float a0, float a1 )
 
 float CNPC_AlienGruntElite::InnateRange1MinRange()
 {
-	return BaseClass::InnateRange1MinRange();
+	return sk_alien_grunt_hornet_min_range.GetFloat();
 }
 
 float CNPC_AlienGruntElite::InnateRange1MaxRange()
 {
-	return BaseClass::InnateRange1MaxRange();
+	return sk_alien_grunt_hornet_max_range.GetFloat();
 }
 
 const char* CNPC_AlienGruntElite::GetSquadSlotDebugName( int a0 )
 {
+	if ( a0 == SQUAD_SLOT_CHARGE )
+		return "SQUAD_SLOT_CHARGE";
+
 	return BaseClass::GetSquadSlotDebugName( a0 );
 }
 
@@ -170,3 +224,32 @@ LINK_ENTITY_TO_CLASS( npc_alien_grunt_elite, CNPC_AlienGruntElite );	// sizeof 4
 AI_BEGIN_CUSTOM_NPC( npc_cnpc_aliengruntelite, CNPC_AlienGruntElite )
 AI_END_CUSTOM_NPC()
 
+float CNPC_AlienGruntElite::InnateMelee1MaxRange() const
+{
+	return sk_alien_grunt_melee_range.GetFloat();
+}
+
+float CNPC_AlienGruntElite::InnateMelee2MaxRange() const
+{
+	return sk_alien_grunt_melee_jump_range.GetFloat();
+}
+
+void CNPC_AlienGruntElite::AnnounceAttack()
+{
+	EmitSound( "npc_sounds_alien_grunt.AnnounceAttack" );
+}
+
+void CNPC_AlienGruntElite::ShoveHitWorldSound()
+{
+	EmitSound( "npc_sounds_alien_grunt.ShoveHit" );
+}
+
+void CNPC_AlienGruntElite::ShoveHitEntitySound()
+{
+	EmitSound( "Player.FallGib" );
+}
+
+void CNPC_AlienGruntElite::RangeAttackSound()
+{
+	EmitSound( "weapon_hivehand.Single_NPC" );
+}
