@@ -1,8 +1,9 @@
-public/SoundEmitterSystem/isoundemittersystembase.h	bms-headers 6f912a2f (CSoundParameters bpm/signature/fadetime)
-public/networkvar.h	cb-weapons request: CNetworkVarBase ctor does not construct, Set() compares with !=
-game/shared/igamemovement.h	cb-weapons request: CMoveData m_flOldForwardMove + two Black Mesa fields
-public/dt_send.h	bms-headers (SendProp priority)
-public/dt_send.cpp	bms-headers (SendProp priority)
-public/tier1/convar.h	cb-weapons request: retail ConVar layout and virtual getters (CS:GO XOR values, vector cvars)
-public/tier1/iconvar.h	cb-weapons request: IConVar::SetValue(const Vector&)
-public/appframework/IAppSystem.h	cb-weapons request (= bms-headers IAppSystem): GetDependencies/GetTier/Reconnect
+public/networkvar.h	cb-weapons request networkvar: CNetworkVarBase ctor does not construct, Set() compares with !=
+game/shared/igamemovement.h	cb-weapons request igamemovement: CMoveData m_flOldForwardMove + two Black Mesa fields
+game/shared/basecombatweapon_shared.h	cb-weapons request basecombatweapon: retail CBaseCombatWeapon vtable (WeaponAttackMode_t, GetWeaponID, controller slots, ...)
+game/shared/basecombatweapon_shared.cpp	cb-weapons request basecombatweapon: definitions for the new/changed virtuals
+game/server/ai_basenpc.cpp	cb-weapons request basecombatweapon: GetFireRate( WEAPON_ATTACK_PRIMARY )
+game/server/basecombatcharacter.cpp	cb-weapons request basecombatweapon: GetBulletSpread( GetCurrentAttackMode(), proficiency )
+game/shared/ai_activity.h	cb-weapons request activities: Black Mesa shared activity enum (retail ActivityList_RegisterSharedActivities, 1974 entries)
+game/shared/activitylist.cpp	cb-weapons request activities: REGISTER_SHARED_ACTIVITY list in retail order
+game/server/ai_activity.cpp	cb-weapons request activities: ADD_ACTIVITY_TO_SR list as retail InitDefaultActivitySR

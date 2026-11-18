@@ -1,7 +1,8 @@
 #!/bin/bash
 # Files outside the lane that are changed in the working tree only (never committed here).
-# overlay.txt lists them: <path> TAB <origin>. Origins starting with "cb-weapons request" are
-# this lane's requests; their diffs go to devtools/bytematch/bms/requests/cb-weapons-<name>.patch.
+# overlay.txt lists them: <path> TAB <origin>. Origins of the form "cb-weapons request <name>: ..."
+# are this lane's requests; the diffs of all files with the same <name> go to
+# devtools/bytematch/bms/requests/cb-weapons-<name>.patch.
 # usage: overlay.sh status | patches
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -14,10 +15,9 @@ status)
     printf '%-60s %-9s %s\n' "$f" "$st" "$why"
   done < "$HERE/overlay.txt" ;;
 patches)
-  while IFS=$'\t' read -r f why; do
-    case "$why" in "cb-weapons request"*) ;; *) continue ;; esac
-    name=$(basename "$f" | sed 's/\.[^.]*$//')
-    git diff HEAD -- "$f" > "devtools/bytematch/bms/requests/cb-weapons-$name.patch"
+  for name in $(awk -F'\t' '$2 ~ /^cb-weapons request [A-Za-z0-9_-]+:/ { split($2, w, /[ :]/); print w[3] }' "$HERE/overlay.txt" | sort -u); do
+    files=$(awk -F'\t' -v n="cb-weapons request $name:" 'index($2, n) == 1 { print $1 }' "$HERE/overlay.txt")
+    git diff HEAD -- $files > "devtools/bytematch/bms/requests/cb-weapons-$name.patch"
     echo "requests/cb-weapons-$name.patch"
-  done < "$HERE/overlay.txt" ;;
+  done ;;
 esac
