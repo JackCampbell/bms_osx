@@ -1,0 +1,39 @@
+Request from bms-small-r2 to the build lane (devtools/bytematch/bms/linux): build srcds_linux
+from the /dedicated VPC configuration.
+
+Retail srcds_linux opens libtier0_srv.so, libvstdlib_srv.so and dedicated_srv.so and NEEDs only
+libdl, libpthread and libc, i.e. dedicated_main was built with /dedicated (_DLL_EXT=_srv.so,
+-DDEDICATED, no tcmalloc via [$LINUXALL&&!$DEDICATED] in source_exe_posix_base.vpc). Ours came
+from the client run: it linked tcmalloc_minimal and loaded the client dedicated.so/engine.so stack,
+which is the integration-1 smoke failure (SIGSEGV in engine.so __cxa_finalize at unload; with
+tcmalloc dropped alone it fails earlier, "VMaterialSystem081 failed during stage CONNECTION").
+With this change: dedicated_main_linux32_srv.mak (leak VPC /dedicated, no VPC errors), srcds_linux
+strings and NEEDED match retail, and the srcds_linux smoke swap passes
+(smoke-scratch/runs/20261118-120856). No source change needed in dedicated_main.
+
+diff --git a/devtools/bytematch/bms/linux/gen_makefiles.sh b/devtools/bytematch/bms/linux/gen_makefiles.sh
+index 1550f869..025c9f51 100755
+--- a/devtools/bytematch/bms/linux/gen_makefiles.sh
++++ b/devtools/bytematch/bms/linux/gen_makefiles.sh
+@@ -47,7 +47,7 @@ LIBS="tier1 tier2 tier3 mathlib appframework bitmap vtf dmxloader choreoobjects
+   matsys_controls vgui_controls vgui_surfacelib shaderlib particles replay_common vpklib jpeglib
+   lzma raytrace ivp_physics havana_constraints hk_base hk_math ivp_compactbuilder"
+ SRVONLY="tier0 vstdlib engine dedicated datacache materialsystem studiorender vphysics
+-  soundemittersystem scenefilecache shaderapiempty replay $LIBS"
++  soundemittersystem scenefilecache shaderapiempty replay dedicated_main $LIBS"
+ 
+ plus() { for p in $*; do printf '+%s ' "$p"; done; }
+ CMDS="cd /workspace/src
+diff --git a/devtools/bytematch/bms/linux/modules.tsv b/devtools/bytematch/bms/linux/modules.tsv
+index ce13e242..d14ddfbe 100644
+--- a/devtools/bytematch/bms/linux/modules.tsv
++++ b/devtools/bytematch/bms/linux/modules.tsv
+@@ -44,7 +44,7 @@ bugreporter_public	bin/bugreporter_public.so	utils/bugreporter_public	bugreporte
+ serverplugin_empty	bin/serverplugin_empty.so	utils/serverplugin_sample	serverplugin_empty_linux32.mak	-	in
+ sourcevr	bin/sourcevr.so	sourcevr	sourcevr_linux32.mak	-	in
+ vtex_dll	bin/vtex_dll.so	utils/vtex	vtex_dll_linux32.mak	-	in
+-srcds_linux	srcds_linux	dedicated_main	dedicated_main_linux32.mak	-	in
++srcds_linux	srcds_linux	dedicated_main	dedicated_main_linux32_srv.mak	-	in
+ bms_linux	bms_linux	launcher_main	launcher_main_linux32.mak	-	in	retail is Crowbar's launcher (links tcmalloc); ours is Valve's hl2_linux
+ server	bms/bin/server.so	game/server	server_linux32_bms.mak	server	in	game/server/server_bms.vpc (bms-server; retail TU set and link order)
+ server_srv	bms/bin/server_srv.so	game/server	server_linux32_srv_bms.mak	-	in	game/server/server_bms.vpc (bms-server; retail TU set and link order)

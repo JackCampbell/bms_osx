@@ -23,13 +23,6 @@ $Configuration
 		$EnableLargeAddresses		"Support Addresses Larger Than 2 Gigabytes (/LARGEADDRESSAWARE)"
 		$FixedBaseAddress			"Generate a relocation section (/FIXED:NO)"
 	}
-
-	// srcds_linux is a dedicated-server binary even in a client VPC run: no tcmalloc
-	// (retail NEEDED is only libdl, libpthread and libc).
-	$Linker [$LINUXALL]
-	{
-		$GCC_ExtraLinkerFlags			""
-	}
 }
 
 $Project "Dedicated_main"
@@ -45,11 +38,6 @@ $Project "Dedicated_main"
 	{
 		$File	"$SRCDIR\launcher\res\launcher.ico"
 		$File	"dedicated_main.rc"
-	}
-
-	$Folder	"Link Libraries" [$LINUXALL]
-	{
-		-$File	"$SRCDIR/thirdparty/gperftools-2.0/.libs/libtcmalloc_minimal.so"
 	}
 
 }

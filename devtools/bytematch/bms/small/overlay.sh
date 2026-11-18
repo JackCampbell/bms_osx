@@ -8,6 +8,7 @@ REQ=devtools/bytematch/bms/requests
 PATCHES=(
   small-gametrace-worldsurfaceindex # bms-headers: CS:GO CGameTrace::worldSurfaceIndex
   small-istudiorender-overridetype  # bms-headers: CS:GO OverrideType_t plus a G-buffer value
+  tier-appsystemgroup             # bms-tier-r3 for bms-headers: CS:GO IAppSystemGroup (GetCurrentStage)
 )
 for p in "${PATCHES[@]}"; do
   if [ "${1:-}" = -R ]; then
