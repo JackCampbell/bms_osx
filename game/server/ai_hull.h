@@ -23,6 +23,11 @@ enum Hull_t
 	HULL_LARGE,				// Antlion Guard
 	HULL_LARGE_CENTERED,	// Mortar Synth
 	HULL_MEDIUM_TALL,		// Hunter
+	HULL_HOUNDEYE,
+	HULL_GARGANTUA,
+	HULL_AGRUNT,
+	HULL_BULLSQUID,
+	HULL_NIHILANTH,
 //--------------------------------------------
 	NUM_HULLS,
 	HULL_NONE				// No Hull (appears after num hulls as we don't want to count it)
@@ -40,6 +45,11 @@ enum Hull_Bits_t
 	bits_LARGE_HULL				=	0x00000080,
 	bits_LARGE_CENTERED_HULL	=	0x00000100,
 	bits_MEDIUM_TALL_HULL		=	0x00000200,
+	bits_HOUNDEYE_HULL			=	0x00000400,
+	bits_GARGANTUA_HULL			=	0x00000800,
+	bits_AGRUNT_HULL			=	0x00001000,
+	bits_BULLSQUID_HULL			=	0x00002000,
+	bits_NIHILANTH_HULL			=	0x00004000,
 	bits_HULL_BITS_MASK			=	0x000002ff,
 };
 
