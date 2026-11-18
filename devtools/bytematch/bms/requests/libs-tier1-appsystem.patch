@@ -1,3 +1,5 @@
+SUPERSEDED by bms-headers headers-appsystem-tier1.patch; kept for reference, do not apply.
+
 Request from bms-libs to bms-tier: CTier1AppSystem as in CS:GO (no primary-app-system
 gating, GetTier() returns APP_SYSTEM_TIER1). Needs libs-iappsystem.patch (bms-headers).
 Retail CTier1AppSystem<IStudioRender,0>::Connect/Disconnect/Init/Shutdown/GetTier in

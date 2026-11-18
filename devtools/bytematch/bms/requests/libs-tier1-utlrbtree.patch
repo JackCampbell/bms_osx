@@ -1,3 +1,5 @@
+SUPERSEDED by bms-tier 322a22b4 (TF2-era utlrbtree); kept for reference, do not apply.
+
 Request from bms-libs to bms-tier: CUtlRBTree::Purge resets m_FirstFree and m_LastAlloc
 (as in the CS:GO-era tier1, leak external/vpc/public/tier1/utlrbtree.h), keeping the
 leak's RemoveAll (retail's out-of-line RemoveAll clears all four fields, so the CS:GO

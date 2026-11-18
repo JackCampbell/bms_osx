@@ -1,3 +1,5 @@
+SUPERSEDED by bms-headers 48aa4ac8 (CS:GO IAppSystem); kept for reference, do not apply.
+
 Request from bms-libs to bms-headers: CS:GO-era IAppSystem (3 extra slots).
 
 Retail vtables (every _srv module) have 8 IAppSystem slots: Connect, Disconnect,

@@ -1,3 +1,5 @@
+SUPERSEDED by bms-tier 322a22b4 (signed IsIdxValid); kept for reference, do not apply.
+
 Request from bms-libs to bms-tier: CUtlMemory::IsIdxValid as in the CS:GO-era tier1
 (leak external/vpc/public/tier1/utlmemory.h): signed two-sided check instead of the
 single unsigned compare. Retail inlines it as `cmp [m_nAllocationCount], idx; jle`

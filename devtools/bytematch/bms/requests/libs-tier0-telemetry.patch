@@ -1,3 +1,5 @@
+SUPERSEDED by bms-tier 23142700 (Telemetry off on Linux); kept for reference, do not apply.
+
 Request from bms-libs to bms-tier: no RAD Telemetry on Linux.
 
 Retail Linux modules contain no Telemetry code (no g_Telemetry / tmZone in any _srv module;
