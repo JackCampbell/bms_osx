@@ -8,6 +8,7 @@
 #include "bms_weapon_base.h"
 #include "bms_shareddefs.h"
 #include "npcevent.h"
+#include "ammodef.h"
 
 #ifndef CLIENT_DLL
 #include "bms_player.h"
@@ -71,7 +72,21 @@ public:
 
 	virtual bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL )
 	{
-		return BaseClass::Holster( pSwitchingTo );
+		bool bRet = BaseClass::Holster( pSwitchingTo );
+		if ( bRet )
+		{
+			CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+			if ( pPlayer )
+			{
+				SetThink( &CWeapon_HiveHand::RegenAmmoThink );
+				SetNextThink( m_flRegenAmmoTimer );
+
+				StopSound( pPlayer->entindex(), "weapon_hivehand.Pickup" );
+				StopSound( pPlayer->entindex(), "weapon_hivehand.BackgroundLoop" );
+			}
+		}
+
+		return bRet;
 	}
 
 	virtual void	Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
@@ -81,6 +96,27 @@ public:
 
 	void			RegenAmmoThink( void )
 	{
+		if ( m_iPrimaryAmmoType != -1 )
+		{
+			CBasePlayer *pPlayer = ToBasePlayer( GetOwnerEntity() );
+			if ( pPlayer )
+			{
+				if ( GetAmmoDef()->MaxCarry( GetPrimaryAmmoType() ) > pPlayer->GetAmmoCount( GetPrimaryAmmoType() ) )
+				{
+					if ( m_flRegenAmmoTimer < gpGlobals->curtime )
+					{
+						pPlayer->GiveAmmo( 1, GetPrimaryAmmoType(), true );
+						m_flRegenAmmoTimer = gpGlobals->curtime + sk_weapon_hivehand_plr_regen_tick.GetFloat();
+					}
+				}
+				else
+				{
+					SetThink( NULL );
+				}
+			}
+		}
+
+		SetNextThink( m_flRegenAmmoTimer );
 	}
 
 	void			HornetAttack( WeaponAttackMode_t mode )
