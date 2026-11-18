@@ -15,6 +15,7 @@ PATCHES=(
   small-utlstringmap              # bms-tier-r2: CS:GO CUtlStringMap
   small-utlsymbol-find            # bms-tier-r2: CS:GO write-locked CUtlSymbolTableMT::Find
   small-gametrace-worldsurfaceindex # bms-headers: CS:GO CGameTrace::worldSurfaceIndex
+  small-istudiorender-overridetype  # bms-headers: CS:GO OverrideType_t plus a G-buffer value
 )
 for p in "${PATCHES[@]}"; do
   if [ "${1:-}" = -R ]; then
