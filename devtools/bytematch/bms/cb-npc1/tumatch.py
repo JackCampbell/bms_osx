@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Per-TU match of the lane's objects against the retail functions the manifest assigns to each TU.
+
+usage: tumatch.py [--list] [--json out] [--tu SUBSTR] [--objdir DIR]
+
+The lane's TU list is briefs/crowbar-server-npc1.txt. A retail function counts as exact when an
+object in OBJDIR defines the same symbol with relocation-masked bytes identical to retail
+(fnmatch_named's rules). "own" is the TU's own .text, "tail" the COMDAT functions the manifest puts
+after it (template/inline instances may also come from other TUs' objects, so every object is searched).
+"""
+import argparse, collections, json, os, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', 'linux'))
+sys.path.insert(0, os.path.join(HERE, '..', 'server'))
+from fnmatch_named import load_retail, obj_functions, retail_bytes, masked_eq, classify  # noqa: E402
+import mf  # noqa: E402
+
+TREE = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
+RETAIL = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/server_srv.so'
+LIST = '/Volumes/Storage/sco/bms-survey/briefs/crowbar-server-npc1.txt'
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--list', action='store_true', help='print every function with its status')
+    ap.add_argument('--misses', action='store_true', help='print only missing/differing functions')
+    ap.add_argument('--json')
+    ap.add_argument('--tu', default='')
+    ap.add_argument('--objdir', default=os.path.join(TREE, 'game', 'server', 'obj_npc1'))
+    a = ap.parse_args()
+    files = [l.strip() for l in open(LIST) if l.strip()]
+    R = load_retail(RETAIL)
+    ours = {}
+    for fn in sorted(os.listdir(a.objdir)):
+        if fn.endswith('.o'):
+            for f in obj_functions(os.path.join(a.objdir, fn)):
+                ours.setdefault(f['name'], []).append((fn, f))
+    d = mf.load()
+    tot = collections.Counter()
+    out = []
+    for t in d['tus']:
+        if t['file'] not in files or a.tu not in t['file']:
+            continue
+        c = collections.Counter()
+        rows = []
+        for f in t['functions']:
+            ph = 'own' if f['phase'] == 'text' else 'tail'
+            rb = retail_bytes(R, f['srv'], f['size'])
+            st, cls = 'missing', ''
+            for objn, of in ours.get(f['name'], []):
+                if of['size'] == f['size'] and masked_eq(rb, of['code'], of['mask']):
+                    st = 'exact'
+                    break
+                st = 'diff'
+                cls = ('sizediff_' if of['size'] != f['size'] else '') + classify(of['code'], rb) + f' ours={of["size"]}'
+            c[ph + '_n'] += 1
+            c[ph + '_b'] += f['size']
+            if st == 'exact':
+                c[ph + '_x'] += 1
+                c[ph + '_xb'] += f['size']
+            rows.append(dict(srv=hex(f['srv']), size=f['size'], phase=ph, status=st, cls=cls, name=f['dem']))
+        tot.update(c)
+        full = c['own_n'] == c['own_x'] and c['tail_n'] == c['tail_x']
+        print(f"{t['file'][len('game/server/bms/'):]:32} own {c['own_x']:4}/{c['own_n']:<4} {c['own_xb']:7}/{c['own_b']:<7} "
+              f"tail {c['tail_x']:4}/{c['tail_n']:<4} {c['tail_xb']:6}/{c['tail_b']:<6}{'  FULL' if full else ''}")
+        if a.list or a.misses:
+            for r in rows:
+                if a.list or r['status'] != 'exact':
+                    print(f"    {r['srv']} {r['size']:6} {r['phase']:4} {r['status']:7} {r['cls']:28} {r['name']}")
+        out.append(dict(file=t['file'], counts=dict(c), rows=rows))
+    n = tot['own_n'] + tot['tail_n']; x = tot['own_x'] + tot['tail_x']
+    b = tot['own_b'] + tot['tail_b']; xb = tot['own_xb'] + tot['tail_xb']
+    print(f"TOTAL own {tot['own_x']}/{tot['own_n']} fns {tot['own_xb']}/{tot['own_b']} B | "
+          f"all {x}/{n} fns ({100.0 * x / max(n, 1):.1f}%) {xb}/{b} B ({100.0 * xb / max(b, 1):.1f}%) | "
+          f"full TUs {sum(1 for o in out if o['counts'].get('own_n',0)==o['counts'].get('own_x',0) and o['counts'].get('tail_n',0)==o['counts'].get('tail_x',0))}/{len(out)}")
+    if a.json:
+        json.dump(out, open(a.json, 'w'), indent=0)
+
+
+if __name__ == '__main__':
+    main()
