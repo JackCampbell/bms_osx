@@ -65,6 +65,7 @@ for n in "${names[@]}"; do
   if grep -q ' error' "$LOG/$n.err"; then
     echo "== $n: compile errors"; grep -E 'error' "$LOG/$n.err" | head -${ERRS:-15}; continue
   fi
+  "$PY" "$HERE/clonefix.py" "$OBJ/$n.o"
   printf '%-28s ' "$n"
   "$PY" "$HERE/../linux/fnmatch_named.py" --quiet --no-search --json "$LOG/$n.json" "$RETAIL" "$OBJ/$n.o" | head -1
   if [ $VERBOSE = 1 ]; then "$PY" "$HERE/fnlist.py" "$LOG/$n.json"; fi

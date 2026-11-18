@@ -200,10 +200,18 @@ def main():
     im = retail_image()
     o = Obj(a.obj)
     rx = re.compile(a.pattern)
+    clone = re.compile(r'\.(part|isra|constprop)\.\d+$')
     for name, shndx, start, size in o.funcs:
-        if not rx.search(name) or name not in im.names:
+        if not rx.search(name):
             continue
-        raddr, rsize = im.names[name]
+        rname = name
+        if rname not in im.names and clone.search(name):
+            # GCC numbers clones per TU; take the retail clone of the same function and kind
+            base = clone.sub(r'.\1.', name)
+            rname = next((n for n in im.names if clone.sub(r'.\1.', n) == base), None)
+        if rname not in im.names:
+            continue
+        raddr, rsize = im.names[rname]
         ours = o.lines(shndx, start, size)
         ret = retail_lines(im, raddr, rsize)
         print(f'== {name} ours={size} retail={rsize} @{raddr:#x}')

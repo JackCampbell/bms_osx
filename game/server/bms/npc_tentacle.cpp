@@ -122,15 +122,14 @@ bool CNPC_Tentacle::CreateVPhysics( void )
 	if ( !m_BoneFollowerManager.GetNumBoneFollowers() )
 	{
 		const char *pBoneNames[MAXSTUDIOBONES];
-		CStudioHdr *pStudioHdr = GetModelPtr();
 
 		int i;
-		for ( i = 0; i < pStudioHdr->numbones(); i++ )
+		for ( i = 0; i < GetModelPtr()->numbones(); i++ )
 		{
-			pBoneNames[i] = pStudioHdr->pBone( i )->pszName();
+			pBoneNames[i] = GetModelPtr()->pBone( i )->pszName();
 		}
 
-		m_BoneFollowerManager.InitBoneFollowers( this, pStudioHdr->numbones(), pBoneNames );
+		m_BoneFollowerManager.InitBoneFollowers( this, GetModelPtr()->numbones(), pBoneNames );
 	}
 
 	return true;
