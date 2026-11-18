@@ -18,9 +18,11 @@ TARGET=${TARGET:-objs}
 docker run --rm --platform linux/amd64 \
   -v "$SRC":/workspace/src \
   -v "$HERE/fake_cpuinfo":/proc/cpuinfo:ro \
+  -v "$HERE/image_env.sh":/image_env.sh:ro \
   -w /workspace/src/$PROJ \
   "$IMAGE" bash -c "
     set -e
+    . /image_env.sh
     cat > /tmp/objs.mak <<'EOF'
 include \$(MAKEFILE_ARG)
 objs: \$(OBJS)
