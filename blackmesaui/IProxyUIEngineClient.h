@@ -80,7 +80,25 @@ struct ProxyUIModEntry
 	bool isActive;
 };
 
-struct ProxyUIServerEntry;
+// Steam's gameserveritem_t, as BlackMesaUIInstance::onMatchmakingServerResponded reads it (sizeof 0x2a0)
+struct ProxyUIServerEntry
+{
+	char name[128];
+	char map[128];
+	char gameDirectory[128];
+	char gameDescription[128];
+	char connectionAddressString[128];
+	unsigned int steamApplicationId;
+	int ping;
+	int playersOnServerCurrently;
+	int playersOnServerMaximum;
+	int botsOnServerCurrently;
+	bool isPasswordProtected;
+	bool isSecure;
+	unsigned int lastPlayed;
+	unsigned short queryPort;
+	bool isResponding;
+};
 
 class IProxyUIEngineClient
 {

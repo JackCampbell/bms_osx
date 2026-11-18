@@ -17,6 +17,7 @@
 #include <QThread>
 #include <QTimer>
 #include <QElapsedTimer>
+#include <QDateTime>
 #include <QMouseEvent>
 #include <QKeyEvent>
 #include <QWheelEvent>
@@ -652,8 +653,25 @@ void BlackMesaUIInstance::reload()
 
 void BlackMesaUIInstance::onMatchmakingServerResponded( const ProxyUIServerEntry &server, void *pQuery )
 {
-	Q_UNUSED( server );
-	Q_UNUSED( pQuery );
+	QVariantMap serverEntry;
+	serverEntry["name"] = QString::fromUtf8( server.name );
+	serverEntry["map"] = QString::fromUtf8( server.map );
+	serverEntry["gameDirectory"] = QString::fromUtf8( server.gameDirectory );
+	serverEntry["gameDescription"] = QString::fromUtf8( server.gameDescription );
+	serverEntry["connectionAddressString"] = QString::fromUtf8( server.connectionAddressString );
+	serverEntry["steamApplicationId"] = server.steamApplicationId;
+	serverEntry["ping"] = server.ping;
+	serverEntry["playersOnServerCurrently"] = server.playersOnServerCurrently;
+	serverEntry["playersOnServerMaximum"] = server.playersOnServerMaximum;
+	serverEntry["botsOnServerCurrently"] = server.botsOnServerCurrently;
+	serverEntry["isPasswordProtected"] = server.isPasswordProtected;
+	serverEntry["isSecure"] = server.isSecure;
+	serverEntry["lastPlayed"] = QDateTime::fromSecsSinceEpoch( server.lastPlayed );
+	serverEntry["lastPlayedTimestamp"] = server.lastPlayed;
+	serverEntry["queryPort"] = server.queryPort;
+	serverEntry["isResponding"] = server.isResponding;
+
+	emit m_pPublicEngineClient->matchmakingServerResponded( serverEntry, QString::number( reinterpret_cast<quintptr>( pQuery ), 16 ).toUpper() );
 }
 
 bool BlackMesaUIInstance::event( QEvent *pEvent )
