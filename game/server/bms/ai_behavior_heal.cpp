@@ -6,6 +6,10 @@
 
 #include "cbase.h"
 #include "ai_behavior_heal.h"
+#include "ai_squad.h"
+#include "ai_navigator.h"
+#include "ai_motor.h"
+#include "npcevent.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -15,9 +19,19 @@ int AE_HEAL;
 int AE_CITIZEN_HEAL;
 
 //-----------------------------------------------------------------------------
+CAI_BehaviorHeal::CAI_BehaviorHeal()
+{
+	m_flNextHealTime = 0;
+	m_flHealRearmTime = 0;
+	m_flAmount = 0;
+	m_flHealthThreshold = 0;
+	m_flMaxHealDistance = 0;
+}
+
+//-----------------------------------------------------------------------------
 int CAI_BehaviorHeal::SelectSchedule( void )
 {
-	return BaseClass::SelectSchedule();
+	return SCHED_HEAL;
 }
 
 //-----------------------------------------------------------------------------
@@ -29,87 +43,239 @@ void CAI_BehaviorHeal::OnScheduleChange( void )
 //-----------------------------------------------------------------------------
 int CAI_BehaviorHeal::SelectFailSchedule( int failedSchedule, int failedTask, AI_TaskFailureCode_t taskFailCode )
 {
+	if ( failedTask == TASK_HEAL )
+	{
+		// Get rid of the medkit we were holding
+		for ( CBaseEntity *pChild = GetOuter()->FirstMoveChild(); pChild; pChild = pChild->NextMovePeer() )
+		{
+			if ( !Q_strncmp( pChild->GetClassname(), "item_", 5 ) )
+			{
+				UTIL_Remove( pChild );
+			}
+		}
+	}
+
 	return BaseClass::SelectFailSchedule( failedSchedule, failedTask, taskFailCode );
 }
 
 //-----------------------------------------------------------------------------
 void CAI_BehaviorHeal::StartTask( const Task_t *pTask )
 {
-	BaseClass::StartTask( pTask );
+	if ( !pTask )
+		return;
+
+	switch ( pTask->iTask )
+	{
+	case TASK_HEAL_GET_PATH_TO_TARGET:
+		{
+			CBaseEntity *pTarget = FindHealTarget();
+			if ( pTarget )
+			{
+				GetOuter()->SetTarget( pTarget );
+
+				AI_NavGoal_t goal;
+				goal.type = GOALTYPE_LOCATION;
+				goal.dest = GetOuter()->GetTarget()->WorldSpaceCenter();
+				goal.pTarget = GetOuter()->GetTarget();
+
+				if ( !GetNavigator()->SetGoal( goal ) )
+				{
+					TaskFail( FAIL_NO_ROUTE );
+				}
+				else
+				{
+					TaskComplete();
+				}
+				return;
+			}
+
+			TaskFail( FAIL_NO_TARGET );
+		}
+		break;
+
+	case TASK_HEAL:
+		{
+			CBaseEntity *pTarget = GetOuter()->GetTarget();
+			if ( pTarget && GetAbsOrigin().DistTo( pTarget->GetAbsOrigin() ) <= m_flMaxHealDistance && ShouldHealTarget( pTarget ) )
+			{
+				GetOuter()->SpeakSentence( 2 );
+				GetOuter()->SetIdealActivity( GetOuter()->NPC_TranslateActivity( ACT_HEAL ) );
+				return;
+			}
+
+			TaskFail( FAIL_NO_TARGET );
+		}
+		break;
+
+	default:
+		BaseClass::StartTask( pTask );
+		break;
+	}
 }
 
 //-----------------------------------------------------------------------------
-void CAI_BehaviorHeal::OnHealTarget( CBaseEntity *pEntity )
+void CAI_BehaviorHeal::OnHealTarget( CBaseEntity *pTarget )
 {
+	if ( !pTarget )
+		return;
+
+	int iMaxHealth = pTarget->GetMaxHealth();
+	float flNewHealth = floor( pTarget->GetHealth() + m_flAmount + 0.5f );
+	pTarget->SetHealth( MIN( iMaxHealth, (int)flNewHealth ) );
+	pTarget->RemoveFlag( FL_ATCONTROLS );
+	GetOuter()->SetTarget( NULL );
 }
 
 //-----------------------------------------------------------------------------
 void CAI_BehaviorHeal::Precache( void )
 {
-	BaseClass::Precache();
+	CBaseEntity::PrecacheScriptSound( "item.PickupMedkit" );
 }
 
 //-----------------------------------------------------------------------------
-void CAI_BehaviorHeal::FindHealTarget( void )
+CBaseEntity *CAI_BehaviorHeal::FindHealTarget( void )
 {
+	if ( GetOuter()->GetSquad() )
+	{
+		AISquadIter_t iter;
+		for ( CAI_BaseNPC *pMember = GetOuter()->GetSquad()->GetFirstMember( &iter ); pMember; pMember = GetOuter()->GetSquad()->GetNextMember( &iter ) )
+		{
+			if ( pMember->IsNPC() && ShouldHealTarget( pMember ) )
+				return pMember;
+		}
+	}
+
+	return NULL;
 }
 
 //-----------------------------------------------------------------------------
 void CAI_BehaviorHeal::HandleAnimEvent( animevent_t *pEvent )
 {
+	if ( !pEvent )
+		return;
+
+	int nEvent = pEvent->Event();
+	if ( nEvent == AE_HEAL || nEvent == AE_CITIZEN_HEAL )
+	{
+		if ( GetOuter()->GetTarget() )
+		{
+			GetOuter()->GetTarget()->EmitSound( "item.PickupMedkit" );
+			OnHealTarget( GetOuter()->GetTarget() );
+		}
+
+		m_flNextHealTime = gpGlobals->curtime + m_flHealRearmTime;
+		return;
+	}
+
 	BaseClass::HandleAnimEvent( pEvent );
 }
 
 //-----------------------------------------------------------------------------
 bool CAI_BehaviorHeal::CanSelectSchedule( void )
 {
-	return BaseClass::CanSelectSchedule();
+	if ( m_flNextHealTime > gpGlobals->curtime )
+		return false;
+
+	if ( !GetOuter()->IsInterruptable() )
+		return false;
+
+	if ( IsCurSchedule( SCHED_HEAL ) )
+		return false;
+
+	return !( GetOuter()->GetFlags() & FL_FLY );
 }
 
 //-----------------------------------------------------------------------------
 void CAI_BehaviorHeal::RunTask( const Task_t *pTask )
 {
-	BaseClass::RunTask( pTask );
+	if ( !pTask )
+		return;
+
+	switch ( pTask->iTask )
+	{
+	case TASK_HEAL:
+		{
+			if ( GetOuter()->IsSequenceFinished() )
+			{
+				TaskComplete();
+				return;
+			}
+
+			if ( !GetOuter()->GetTarget() )
+			{
+				TaskFail( FAIL_NO_TARGET );
+				return;
+			}
+
+			GetOuter()->GetTarget()->AddFlag( FL_ATCONTROLS );
+			GetMotor()->SetIdealYawToTargetAndUpdate( GetOuter()->GetTarget()->GetAbsOrigin() );
+		}
+		break;
+
+	default:
+		BaseClass::StartTask( pTask );
+		break;
+	}
 }
 
 //-----------------------------------------------------------------------------
-void CAI_BehaviorHeal::ShouldHealTarget( CBaseEntity *pEntity )
+bool CAI_BehaviorHeal::ShouldHealTarget( CBaseEntity *pTarget )
 {
+	if ( !pTarget || !pTarget->IsAlive() || pTarget == GetOuter() )
+		return false;
+
+	if ( pTarget->GetHealth() == pTarget->GetMaxHealth() )
+		return false;
+
+	if ( pTarget->GetHealth() <= 0 )
+		return false;
+
+	return pTarget->GetHealth() <= m_flHealthThreshold;
 }
 
 //-----------------------------------------------------------------------------
-void CAI_BehaviorHeal::IsHealing( void )
+bool CAI_BehaviorHeal::IsHealing( void )
 {
+	return IsCurSchedule( SCHED_HEAL );
 }
 
 //-----------------------------------------------------------------------------
 void CAI_BehaviorHeal::SetHealRearmTime( float flValue )
 {
+	m_flHealRearmTime = flValue;
 }
 
 //-----------------------------------------------------------------------------
 void CAI_BehaviorHeal::SetHealAmount( float flValue )
 {
+	m_flAmount = flValue;
 }
 
 //-----------------------------------------------------------------------------
 void CAI_BehaviorHeal::OnKilled( void )
 {
+	if ( GetOuter()->GetTarget() )
+	{
+		GetOuter()->GetTarget()->RemoveFlag( FL_ATCONTROLS );
+	}
 }
 
 //-----------------------------------------------------------------------------
 void CAI_BehaviorHeal::SetHealthThreshold( float flValue )
 {
+	m_flHealthThreshold = flValue;
 }
 
 //-----------------------------------------------------------------------------
-void CAI_BehaviorHeal::IsAvailableToHeal( void )
+bool CAI_BehaviorHeal::IsAvailableToHeal( void )
 {
+	return gpGlobals->curtime >= m_flNextHealTime;
 }
 
 //-----------------------------------------------------------------------------
 void CAI_BehaviorHeal::SetMaxHealDistance( float flValue )
 {
+	m_flMaxHealDistance = flValue;
 }
 
 AI_BEGIN_CUSTOM_SCHEDULE_PROVIDER( CAI_BehaviorHeal )
