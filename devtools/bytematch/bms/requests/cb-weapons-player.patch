@@ -1,16 +1,19 @@
 diff --git a/game/server/bms/bms_player.h b/game/server/bms/bms_player.h
-index 68400317..e6adc3ee 100644
+index b51dbceb..980a8014 100644
 --- a/game/server/bms/bms_player.h
 +++ b/game/server/bms/bms_player.h
-@@ -15,6 +15,7 @@
+@@ -15,8 +15,10 @@
  #include "hl_movedata.h"
  #include "bms_movedata.h"
  #include "utldict.h"
 +#include "Multiplayer/multiplayer_animstate.h"
  
  class CBlackMesaPlayerAnimState;
++class CBlackMesaBaseWeapon;
  class CMultiplayer_Expresser;
-@@ -159,6 +160,14 @@ public:
+ class CSoundPatch;
+ 
+@@ -159,6 +161,15 @@ public:
  	virtual float			GetSpawnTime() const;
  	virtual void			TryToPutPlayerInGame( void );
  	virtual bool			IsPlayerAbleToSpawn() const;
@@ -21,6 +24,7 @@ index 68400317..e6adc3ee 100644
 +	void					OnClientSettingsChanged( void );
 +	void					NoteWeaponFired( void );
 +	void					DoAnimationEvent( PlayerAnimEvent_t event, int nData = 0 );
++	CBlackMesaBaseWeapon	*GetActiveBlackMesaWeapon( void ) const;
 +
  	virtual bool			UsesSpawnpointWeapons() const;
  	virtual void			SetUsesSpawnpointWeapons( bool bUses );
