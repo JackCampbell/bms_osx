@@ -268,13 +268,13 @@ IVP_DOUBLE IVP_SurMan_PS_Plane::get_area_size(){
   return sum;
 }
 
-IVP_DOUBLE IVP_SurMan_PS_Plane::get_qlen_of_all_edges(){
+IVP_DOUBLE IVP_SurMan_PS_Plane::get_len_of_all_edges(){
   IVP_DOUBLE sum = 0.0;
   for (int i = 0; i< points.len(); i++){
     int in = (i+1) % points.len();
     IVP_U_Point *a = points.element_at(i);
     IVP_U_Point *b = points.element_at(in);
-    sum += a->quad_distance_to(b);
+    sum += IVP_Inline_Math::ivp_sqrtf(a->quad_distance_to(b));
   }
   return sum;
 }
@@ -340,7 +340,7 @@ IVP_Compact_Ledge *IVP_SurfaceBuilder_Pointsoup::try_to_build_convex_ledge_from_
 	    }
 	    // check area size of facet
 	    IVP_DOUBLE area_sum = plane->get_area_size();
-	    IVP_DOUBLE qedge_sum = plane->get_qlen_of_all_edges();
+	    IVP_DOUBLE edge_sum = plane->get_len_of_all_edges();
 
 	    // swap area
 	    if (area_sum < 0){
@@ -350,7 +350,7 @@ IVP_Compact_Ledge *IVP_SurfaceBuilder_Pointsoup::try_to_build_convex_ledge_from_
 		//point_indizes.reverse();
 	    }
 	    
-	    if ( area_sum  <  0.5 * P_MIN_EDGE_LEN * IVP_Inline_Math::ivp_sqrtf(qedge_sum)){
+	    if ( area_sum  <  0.5 * P_MIN_EDGE_LEN * edge_sum){
 	      // degenarete area -> find and delete interior point
 	      // search point which is farest from point 0
 	      IVP_DOUBLE max_dist = -1.0;
