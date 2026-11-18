@@ -156,7 +156,7 @@ public:
 private:
 
 	TrainVelocityType_t GetTrainVelocityType();
-	void UpdateTrainVelocity( CPathTrack *pnext, CPathTrack *pNextNext, const Vector &nextPos, float flInterval );
+	virtual void UpdateTrainVelocity( CPathTrack *pnext, CPathTrack *pNextNext, const Vector &nextPos, float flInterval );
 
 	TrainOrientationType_t GetTrainOrientationType();
 	void UpdateTrainOrientation( CPathTrack *pnext, CPathTrack *pNextNext, const Vector &nextPos, float flInterval );
@@ -176,7 +176,7 @@ private:
 	float		m_oldSpeed;
 	float		m_flBlockDamage;			// Damage to inflict when blocked.
 	float		m_height;
-	float		m_maxSpeed;
+	CNetworkVarForDerived( float, m_maxSpeed );
 	float		m_dir;
 
 
@@ -199,7 +199,7 @@ private:
 	COutputEvent m_OnStart,m_OnNext; 
 
 	bool		m_bManualSpeedChanges;		// set when we want to send entity IO to govern speed and obey our TrainVelocityType_t
-	float		m_flDesiredSpeed;			// target speed, when m_bManualSpeedChanges is set
+	CNetworkVarForDerived( float, m_flDesiredSpeed );			// target speed, when m_bManualSpeedChanges is set
 	float		m_flSpeedChangeTime;
 	float		m_flAccelSpeed;
 	float		m_flDecelSpeed;

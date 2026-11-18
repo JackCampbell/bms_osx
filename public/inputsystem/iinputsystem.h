@@ -18,6 +18,14 @@
 #include "inputsystem/AnalogCode.h"
 
 #include "steam/isteamcontroller.h"
+#include "steam/isteaminput.h"
+
+enum
+{
+	INPUT_SOURCE_NONE = 0,
+	INPUT_SOURCE_KEYBOARD_MOUSE,
+	INPUT_SOURCE_CONTROLLER,
+};
 
 //-----------------------------------------------------------------------------
 // Main interface for input. This is a low-level interface
@@ -69,27 +77,12 @@ public:
 	// to be called in overridden wndprocs connected to the root panel.
 	virtual void PostUserEvent( const InputEvent_t &event ) = 0;
 
-	// Returns the number of joysticks
-	virtual int GetJoystickCount() const = 0;
-
-	// Enable/disable joystick, it has perf costs
-	virtual void EnableJoystickInput( int nJoystick, bool bEnable ) = 0;
-
-	// Enable/disable diagonal joystick POV (simultaneous POV buttons down)
-	virtual void EnableJoystickDiagonalPOV( int nJoystick, bool bEnable ) = 0;
-
-	// Sample the joystick and append events to the input queue
-	virtual void SampleDevices( void ) = 0;
-
 	// FIXME: Currently force-feedback is only supported on the Xbox 360
 	virtual void SetRumble( float fLeftMotor, float fRightMotor, int userId = INVALID_USER_ID ) = 0;
 	virtual void StopRumble( void ) = 0;
 
 	// Resets the input state
 	virtual void ResetInputState() = 0;
-
-	// Sets a player as the primary user - all other controllers will be ignored.
-	virtual void SetPrimaryUserId( int userId ) = 0;
 
 	// Convert back + forth between ButtonCode/AnalogCode + strings
 	virtual const char *ButtonCodeToString( ButtonCode_t code ) const = 0;
@@ -112,11 +105,6 @@ public:
 	// Sets the cursor position
 	virtual void SetCursorPosition( int x, int y ) = 0;
 
-	// NVNT get address to haptics interface
-	virtual void *GetHapticsInterfaceAddress() const = 0;
-
-	virtual void SetNovintPure( bool bPure ) = 0;
-
 	// read and clear accumulated raw input values
 	virtual bool GetRawMouseAccumulators( int& accumX, int& accumY ) = 0;
 
@@ -127,19 +115,33 @@ public:
 	// being initialized.
 	virtual void SetConsoleTextMode( bool bConsoleTextMode ) = 0;
 
-	virtual ISteamController* SteamControllerInterface() = 0;
-	virtual uint32 GetNumSteamControllersConnected() = 0;
+	virtual bool GetRadialMenuStickValues( int nSlot, float &fX, float &fY ) = 0;
+
+	// Steam Input (SteamInput005, action manifest)
+	virtual bool IsSteamInputAvailable() = 0;
 	virtual bool IsSteamControllerActive() = 0;
 	virtual bool IsSteamControllerConnected() = 0;
-	virtual int GetSteamControllerIndexForSlot( int nSlot ) = 0;
-	virtual bool GetRadialMenuStickValues( int nSlot, float &fX, float &fY ) = 0;
-	virtual void ActivateSteamControllerActionSetForSlot( uint64 nSlot, GameActionSet_t eActionSet ) = 0;
+	virtual int GetNumSteamControllersConnected() = 0;
+
+	// Registers an action from the action manifest; returns its index, or -1
+	virtual int RegisterDigitalAction( const char *pszActionName ) = 0;
+	virtual int RegisterAnalogAction( const char *pszActionName ) = 0;
+	virtual bool GetDigitalActionData( int nController, int nAction, InputDigitalActionData_t *pData ) = 0;
+	virtual bool GetAnalogActionData( int nController, int nAction, InputAnalogActionData_t *pData ) = 0;
+
+	virtual InputHandle_t GetSteamControllerHandle( int nController ) = 0;
+	virtual InputDigitalActionHandle_t GetDigitalActionHandle( const char *pszActionName ) = 0;
+	virtual InputAnalogActionHandle_t GetAnalogActionHandle( const char *pszActionName ) = 0;
+	virtual InputActionSetHandle_t GetCurrentActionSetForController( int nController ) = 0;
 	virtual ControllerActionSetHandle_t GetActionSetHandle( GameActionSet_t eActionSet ) = 0;
 	virtual ControllerActionSetHandle_t GetActionSetHandle( const char* szActionSet ) = 0;
 
 	// Gets the action origin (i.e. which physical input) maps to the given action for the given action set
-	virtual EControllerActionOrigin GetSteamControllerActionOrigin( const char* action, GameActionSet_t action_set ) = 0;
-	virtual EControllerActionOrigin GetSteamControllerActionOrigin( const char* action, ControllerActionSetHandle_t action_set_handle ) = 0;
+	virtual EInputActionOrigin GetSteamControllerActionOrigin( const char* action, GameActionSet_t action_set ) = 0;
+	virtual EInputActionOrigin GetSteamControllerActionOrigin( const char* action, ControllerActionSetHandle_t action_set_handle ) = 0;
+
+	// Path of the Steam Input glyph image for an origin
+	virtual const char *GetSteamInputActionIcon( EInputActionOrigin origin ) = 0;
 
 	// Maps a Steam Controller action origin to a string (consisting of a single character) in our SC icon font
 	virtual const wchar_t* GetSteamControllerFontCharacterForActionOrigin( EControllerActionOrigin origin ) = 0;
@@ -152,9 +154,16 @@ public:
 	// force us to skip initialization of Steam (which messes up dedicated servers).
 	virtual void SetSkipControllerInitialization( bool bSkip ) = 0;
 
+	virtual void ActivateSteamControllerActionSetForSlot( int nSlot, GameActionSet_t eActionSet ) = 0;
+	virtual EInputActionOrigin GetSteamInputActionOrigin( int nController, const char *pszActionName, bool bAnalog ) = 0;
+
+	// INPUT_SOURCE_KEYBOARD_MOUSE or INPUT_SOURCE_CONTROLLER
+	virtual int GetLastInputSource() = 0;
+	virtual int GetLastActiveController() = 0;
+
 	// Helper - activate same action set for all controller slots.
 	void ActivateSteamControllerActionSet( GameActionSet_t eActionSet ) {
-		ActivateSteamControllerActionSetForSlot( 0xffffffffffffffff, eActionSet );
+		ActivateSteamControllerActionSetForSlot( -1, eActionSet );
 	}
 };
 

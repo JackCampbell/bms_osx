@@ -1,7 +1,18 @@
 diff --git a/public/networkvar.h b/public/networkvar.h
-index 14c6f22a..c8ec6205 100644
+index 14c6f22a..215c6397 100644
 --- a/public/networkvar.h
 +++ b/public/networkvar.h
+@@ -178,8 +178,8 @@ static inline void DispatchNetworkStateChanged( T *pObj, void *pVar )
+ 	NetworkVar_##name name; 
+ 
+ template<typename T>
+-FORCEINLINE void NetworkVarConstruct( T &x ) { x = T(0); }
+-FORCEINLINE void NetworkVarConstruct( color32_s &x ) { x.r = x.g = x.b = x.a = 0; }
++FORCEINLINE void NetworkVarConstruct( T &x ) {}
++FORCEINLINE void NetworkVarConstruct( color32_s &x ) {}
+ 
+ template< class Type, class Changer >
+ class CNetworkVarBase
 @@ -204,7 +204,7 @@ public:
  	
  	const Type& Set( const Type &val )
