@@ -8,6 +8,9 @@
 #include "props.h"
 #include "soundent.h"
 #include "npcevent.h"
+#include "ai_squad.h"
+#include "ai_localnavigator.h"
+#include "ai_moveprobe.h"
 #include "ai_blended_movement.h"
 #include "ai_baseactor.h"
 #include "ai_behaviortreehost.h"
@@ -690,6 +693,37 @@ void CNPC_XenGrunt::MeleeAttack( bool bRight )
 //-----------------------------------------------------------------------------
 void CNPC_XenGrunt::LocalNavigatorCheckForObstacles( float flInterval )
 {
+	float flCurTime = gpGlobals->curtime;
+	if ( m_flNextObstacleCheckTime >= flCurTime )
+		return;
+
+	m_flNextObstacleCheckTime = flCurTime + RandomFloat( 0.125f, 0.5f );
+
+	if ( GetSquad() )
+	{
+		AISquadIter_t iter;
+		for ( CAI_BaseNPC *pMember = GetSquad()->GetFirstMember( &iter ); pMember; pMember = GetSquad()->GetNextMember( &iter ) )
+		{
+			if ( !pMember->IsAlive() || pMember == this )
+				continue;
+
+			float flRadius = pMember->CollisionProp()->BoundingRadius() * 1.125f;
+			Vector vecPos = pMember->GetAbsOrigin() + pMember->GetAbsVelocity() * flInterval;
+			GetLocalNavigator()->AddObstacle( vecPos, flRadius, AIMST_AVOID_NPC );
+		}
+	}
+
+	CBaseEntity *pEntity;
+	for ( CEntitySphereQuery sphere( GetAbsOrigin(), 256.0f, FL_CLIENT | FL_FAKECLIENT | FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+	{
+		CBaseCombatCharacter *pBCC = dynamic_cast<CBaseCombatCharacter *>( pEntity );
+		if ( !pBCC || pBCC == this || pBCC->IsMarkedForDeletion() || IRelationType( pBCC ) == D_HT )
+			continue;
+
+		float flRadius = pBCC->CollisionProp()->BoundingRadius() * 1.125f;
+		Vector vecPos = pBCC->GetAbsOrigin() + pBCC->GetAbsVelocity() * flInterval;
+		GetLocalNavigator()->AddObstacle( vecPos, flRadius, AIMST_AVOID_DANGER );
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -698,10 +732,12 @@ bool CNPC_XenGrunt::OverrideMoveFacing( const AILocalMoveGoal_t &move, float flI
 	CBaseCombatCharacter *pEnemy = GetEnemyCombatCharacterPointer();
 	if ( pEnemy && pEnemy->FVisible( this ) )
 	{
-		Vector vecToEnemy = GetEnemyLKP() - EyePosition();
+		Vector vecEnemyLKP = GetEnemyLKP();
+		Vector vecMoveDir = move.dir;
+		Vector vecToEnemy = vecEnemyLKP - EyePosition();
 		vecToEnemy.NormalizeInPlace();
 
-		float flDot = DotProduct( move.dir, vecToEnemy );
+		float flDot = DotProduct( vecMoveDir, vecToEnemy );
 		if ( flDot > -0.38268343f )
 		{
 			AddFacingTarget( pEnemy, pEnemy->WorldSpaceCenter(), 1.0f, ( flDot + 0.38268343f ) * 0.25f );
@@ -720,13 +756,82 @@ bool CNPC_XenGrunt::OverrideMove( float flInterval )
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_XenGrunt::GatherAvoidanceConditions( const Vector &vecPos )
+void CNPC_XenGrunt::GatherAvoidanceConditions( const Vector &vecThreatDir )
 {
+	float flCurTime = gpGlobals->curtime;
+	if ( m_flNextDodgeAvailableTime > flCurTime )
+		return;
+
+	m_flNextDodgeAvailableTime = flCurTime + sk_xen_grunt_dodge_span_abosolute_minimum.GetFloat();
+
+	ClearCondition( COND_XEN_GRUNT_WANT_DODGE_LEFT );
+	ClearCondition( COND_XEN_GRUNT_WANT_DODGE_RIGHT );
+
+	float flLedgeDist = sk_xen_grunt_dodge_ledge_distance_check.GetFloat();
+
+	Vector vecForward, vecRight, vecUp;
+	AngleVectors( GetAbsAngles(), &vecForward, &vecRight, &vecUp );
+
+	Vector vecThreatFlat( vecThreatDir.x, vecThreatDir.y, 0 );
+	vecThreatFlat.NormalizeInPlace();
+	Vector vecForwardFlat( vecForward.x, vecForward.y, 0 );
+	vecForwardFlat.NormalizeInPlace();
+
+	if ( abs( DotProduct( vecThreatFlat, vecForwardFlat ) ) < 0.5f )
+		return;
+
+	CAI_MoveProbe *pMoveProbe = GetMoveProbe();
+
+	Vector vecTestPos = GetAbsOrigin() + vecUp * 16.0f - vecRight * flLedgeDist;
+	if ( pMoveProbe->TestGroundMove( GetAbsOrigin(), vecTestPos, MASK_NPCWORLDSTATIC, 100.0f, AITGM_IGNORE_INITIAL_STAND_POS, NULL ) )
+	{
+		SetCondition( COND_XEN_GRUNT_WANT_DODGE_LEFT );
+	}
+
+	vecTestPos = GetAbsOrigin() + vecUp * 16.0f + vecRight * flLedgeDist;
+	if ( pMoveProbe->TestGroundMove( GetAbsOrigin(), vecTestPos, MASK_NPCWORLDSTATIC, 100.0f, AITGM_IGNORE_INITIAL_STAND_POS, NULL ) )
+	{
+		SetCondition( COND_XEN_GRUNT_WANT_DODGE_RIGHT );
+	}
+
+	if ( HasCondition( COND_XEN_GRUNT_WANT_DODGE_LEFT ) && HasCondition( COND_XEN_GRUNT_WANT_DODGE_RIGHT ) )
+	{
+		ClearCondition( RandomFloat( 0.0f, 1.0f ) < 0.5f ? COND_XEN_GRUNT_WANT_DODGE_LEFT : COND_XEN_GRUNT_WANT_DODGE_RIGHT );
+	}
 }
 
 //-----------------------------------------------------------------------------
 void CNPC_XenGrunt::UpdateEnemyGunDirectionAvoidance()
 {
+	float flCurTime = gpGlobals->curtime;
+	if ( flCurTime < m_flNextDodgeCheckTime )
+		return;
+
+	float flMinSpan = sk_xen_grunt_dodge_span_randomization_minimum.GetFloat();
+	float flMaxSpan = sk_xen_grunt_dodge_span_randomization_maximum.GetFloat();
+	m_flNextDodgeCheckTime = flCurTime + RandomFloat( flMinSpan, flMaxSpan );
+
+	float flChance = sk_xen_grunt_dodge_chance.GetFloat();
+	if ( RandomFloat( 0.0f, 1.0f ) > flChance )
+		return;
+
+	CBaseCombatCharacter *pEnemy = GetEnemyCombatCharacterPointer();
+	if ( !pEnemy )
+		pEnemy = UTIL_GetLocalPlayer();
+
+	if ( !pEnemy )
+		return;
+
+	Vector vecToMe = EyePosition() - pEnemy->EyePosition();
+	VectorNormalize( vecToMe );
+
+	Vector vecAim;
+	AngleVectors( pEnemy->EyeAngles(), &vecAim, NULL, NULL );
+
+	if ( DotProduct( vecToMe, vecAim ) >= 0.9659258f && pEnemy->FVisible( this ) )
+	{
+		GatherAvoidanceConditions( vecAim );
+	}
 }
 
 //-----------------------------------------------------------------------------

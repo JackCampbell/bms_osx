@@ -68,3 +68,13 @@ block; `CNPC_Leech::Spawn`/`Touch` use `FL_SWIM` 0x1000, `FL_BASEVELOCITY` 0x100
 
 Landed and withdrawn: retail `ConVar` getters (bms-tier-r2), 108-byte `CTakeDamageInfo`
 and the 27-entry Black Mesa `Class_T` (bms-server-r2), `MAX_EDICT_BITS` 12 (bms-headers).
+
+## Notes (round 4)
+
+- bms-cb-ai-r3 dbbd03b0 commits `requests/cb-ai-behaviorhost-no-debugflag.patch` as an empty file. cb-npc2 measures with
+  `cb-npc2/overlay-patches/behaviorhost-no-debugflag.patch` (same intent: `CAI_BehaviorHost::m_fDebugInCreateBehaviors`
+  back under `#ifdef DEBUG`); without it the four zombie TUs drop from whole-TU exact (the zombie base shifts by 1 byte).
+- bms-cb-ai-r3: `cb-npc2-cb-ai-aviator-anglelimits-inline.patch` declares `CAI_BaseAviator<>::GetAngleLimits` `inline`
+  (the osprey's override inlines the base call; the aviator copies in osprey/protozoan stay exact).
+- `BreakOrDropPlayerHeldItem( CBaseEntity *, CBaseEntity *, CTakeDamageInfo *, float )` (player_pickup.cpp) has no header
+  declaration yet; npc_xen_grunt.cpp declares it locally (bms-server-r2: player_pickup.h would be the place).
