@@ -7,6 +7,7 @@ Reads dec/<TU>.c from dectu.sh and the lane objects in game/server/obj_npc1.
 import os, re, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+LIM = int(os.environ.get('LIM', '60'))
 DEC = '/Volumes/Expansion/mac-ports/blackmesa-work/cb-npc1/dec'
 
 
@@ -14,12 +15,13 @@ def main():
     tu = sys.argv[1]
     mx = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() else 400
     names_only = '--names' in sys.argv
+    only = next((a.split('=',1)[1] for a in sys.argv if a.startswith('--only=')), None)
     out = subprocess.run([sys.executable, os.path.join(HERE, 'tumatch.py'), '--tu', tu + '.cpp', '--misses'],
                          capture_output=True, text=True).stdout
     want = {}
     for l in out.split('\n'):
         m = re.match(r'\s+(0x[0-9a-f]+)\s+(\d+)\s+\w+\s+(missing|diff)\s+(.*)$', l)
-        if m and int(m.group(2)) <= mx:
+        if m and int(m.group(2)) <= mx and (not only or re.search(only, m.group(4))):
             want[int(m.group(1), 16)] = (int(m.group(2)), m.group(3), m.group(4).strip())
     if names_only:
         for a, (sz, st, rest) in sorted(want.items()):
@@ -37,7 +39,7 @@ def main():
                 continue
             body.append(l)
         print(f'//## {sz} {st} {rest}')
-        print('\n'.join(body[:28] + (['  ... (%d more lines)' % (len(body) - 28)] if len(body) > 28 else [])))
+        print('\n'.join(body[:LIM] + (['  ... (%d more lines)' % (len(body) - LIM)] if len(body) > LIM else [])))
 
 
 if __name__ == '__main__':
