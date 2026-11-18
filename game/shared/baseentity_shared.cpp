@@ -160,6 +160,11 @@ const Vector& CBaseEntity::GetViewOffset() const
 	return m_vecViewOffset; 
 }
 
+void CBaseEntity::GetAimAngles( QAngle &angles )
+{
+	angles = EyeAngles();
+}
+
 
 //-----------------------------------------------------------------------------
 // center point of entity
@@ -669,7 +674,7 @@ void CBaseEntity::DecalTrace( trace_t *pTrace, char const *decalName )
 //-----------------------------------------------------------------------------
 // Purpose: Base handling for impacts against entities
 //-----------------------------------------------------------------------------
-void CBaseEntity::ImpactTrace( trace_t *pTrace, int iDamageType, const char *pCustomImpactName )
+void CBaseEntity::ImpactTrace( trace_t *pTrace, float flDamage, int iDamageType, const char *pCustomImpactName )
 {
 	VPROF( "CBaseEntity::ImpactTrace" );
 	Assert( pTrace->m_pEnt );
@@ -688,6 +693,7 @@ void CBaseEntity::ImpactTrace( trace_t *pTrace, int iDamageType, const char *pCu
 #else
 	data.m_nEntIndex = pEntity->entindex();
 #endif
+	data.m_flMagnitude = flDamage;
 
 	// Send it on its way
 	if ( !pCustomImpactName )
@@ -1203,6 +1209,50 @@ void CBaseEntity::VPhysicsUpdate( IPhysicsObject *pPhysics )
 	break;
 	}
 }
+
+#ifdef GAME_DLL
+int CBaseEntity::GetRagdollSeparationAttemptCount() const
+{
+	return m_nRagdollSeparationAttemptCount;
+}
+
+int CBaseEntity::GetRagdollSeparationConsecutiveAttemptCount() const
+{
+	return m_nRagdollSeparationConsecutiveAttemptCount;
+}
+
+int CBaseEntity::PreviousRagdollSeparationAttemptTick() const
+{
+	return m_nPreviousRagdollSeparationAttemptTick;
+}
+
+bool CBaseEntity::IncrementRagdollSeparationAttemptCount()
+{
+	if ( m_nPreviousRagdollSeparationAttemptTick == gpGlobals->tickcount )
+		return false;
+
+	m_nRagdollSeparationAttemptCount++;
+
+	if ( gpGlobals->tickcount - m_nPreviousRagdollSeparationAttemptTick > 1 )
+	{
+		m_nRagdollSeparationConsecutiveAttemptCount = 0;
+	}
+	else
+	{
+		m_nRagdollSeparationConsecutiveAttemptCount++;
+	}
+
+	m_nPreviousRagdollSeparationAttemptTick = gpGlobals->tickcount;
+	return true;
+}
+
+void CBaseEntity::ClearRagdollSeparationAttemptCount()
+{
+	m_nRagdollSeparationAttemptCount = 0;
+	m_nRagdollSeparationConsecutiveAttemptCount = 0;
+	m_nPreviousRagdollSeparationAttemptTick = 0;
+}
+#endif
 
 //-----------------------------------------------------------------------------
 // Purpose: Init this object's physics as a static
@@ -1915,7 +1965,7 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
 				{
 					if ( bDoServerEffects == true )
 					{
-						DoImpactEffect( tr, nDamageType );
+						DoImpactEffect( tr, flActualDamage, nDamageType );
 					}
 					else
 					{
@@ -2157,10 +2207,10 @@ void CBaseEntity::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir
 //-----------------------------------------------------------------------------
 // Allows the shooter to change the impact effect of his bullets
 //-----------------------------------------------------------------------------
-void CBaseEntity::DoImpactEffect( trace_t &tr, int nDamageType )
+void CBaseEntity::DoImpactEffect( trace_t &tr, float flDamage, int nDamageType )
 {
 	// give shooter a chance to do a custom impact.
-	UTIL_ImpactTrace( &tr, nDamageType );
+	UTIL_ImpactTrace( &tr, flDamage, nDamageType );
 } 
 
 

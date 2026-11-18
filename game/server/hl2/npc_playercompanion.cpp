@@ -2116,7 +2116,7 @@ bool CNPC_PlayerCompanion::HasAimLOS( CBaseEntity *pAimTarget )
 
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
-void CNPC_PlayerCompanion::AimGun()
+void CNPC_PlayerCompanion::AimGun( float flInterval )
 {
 	Vector vecAimDir;
 
@@ -2189,7 +2189,7 @@ void CNPC_PlayerCompanion::AimGun()
 		}
 	}
 
-	BaseClass::AimGun();
+	BaseClass::AimGun( flInterval );
 }
 
 //-----------------------------------------------------------------------------
@@ -2965,9 +2965,9 @@ bool CNPC_PlayerCompanion::OverrideMove( float flInterval )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-bool CNPC_PlayerCompanion::MovementCost( int moveType, const Vector &vecStart, const Vector &vecEnd, float *pCost )
+bool CNPC_PlayerCompanion::MovementCost( int moveType, const Vector &vecStart, const Vector &vecEnd, int iSrcNode, int iDestNode, float *pCost )
 {
-	bool bResult = BaseClass::MovementCost( moveType, vecStart, vecEnd, pCost );
+	bool bResult = BaseClass::MovementCost( moveType, vecStart, vecEnd, iSrcNode, iDestNode, pCost );
 	if ( moveType == bits_CAP_MOVE_GROUND )
 	{
 		if ( IsCurSchedule( SCHED_TAKE_COVER_FROM_BEST_SOUND ) )
