@@ -1,0 +1,15 @@
+diff --git a/game/shared/gamemovement.cpp b/game/shared/gamemovement.cpp
+index 7b610b87..3e9442cb 100644
+--- a/game/shared/gamemovement.cpp
++++ b/game/shared/gamemovement.cpp
+@@ -3497,6 +3497,10 @@ void ResetStuckOffsets( CBasePlayer *pPlayer )
+ 	pPlayer->m_StuckLast = 0;
+ }
+ 
++#if defined( CLIENT_DLL )
++static ConVar cl_pred_checkstuck( "cl_pred_checkstuck", "0", FCVAR_DEVELOPMENTONLY, "Perform the additional 'stuck' traces on the client side during prediction." );
++#endif
++#line 3500
+ //-----------------------------------------------------------------------------
+ // Purpose: 
+ // Input  : &input - 

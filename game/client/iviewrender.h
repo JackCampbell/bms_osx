@@ -134,10 +134,12 @@ public:
 	virtual void		SetCurrentlyDrawingEntity( C_BaseEntity *pEnt ) = 0;
 
 	virtual bool		UpdateShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView ) = 0;
-
-	virtual void		FreezeFrame( float flFreezeTime ) = 0;
+	// Black Mesa: cascaded shadow map depth views; the six flags are stored on the depth view (meaning not recovered)
+	virtual bool		UpdateCSMShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView, bool bFlag0, bool bFlag1, bool bFlag2, bool bFlag3, bool bFlag4, bool bDynamic ) = 0;
 
 	virtual IReplayScreenshotSystem *GetReplayScreenshotSystem() = 0;
+
+	virtual void		FreezeFrame( float flFreezeTime ) = 0;
 };
 
 extern IViewRender *view;
