@@ -2222,7 +2222,31 @@ bool CNPC_Gonarch::ShouldProbeCollideAgainstEntity( CBaseEntity* a0 )
 
 int CNPC_Gonarch::SelectScheduleIntro()
 {
-	return 0;
+	m_bGodMode = true;
+
+	if ( !m_bUnknown79bc )
+	{
+		m_bUnknown79bc = true;
+		return SCHED_GONARCH_SUMMON;
+	}
+
+	if ( !m_bUnknown79be )
+	{
+		m_bUnknown79be = true;
+		return SCHED_GONARCH_ROAR;
+	}
+
+	if ( !m_bUnknown79bd )
+	{
+		m_bUnknown79bd = true;
+		return SCHED_GONARCH_SPIT_BALLSACK;
+	}
+
+	myParams.Reset();
+	m_bGodMode = false;
+	m_tGSState = GONARCHSTATE_PHASE1_MAPA;
+	SetupStateData( GONARCHSTATE_PHASE1_MAPA );
+	return SCHED_GONARCH_ROAR;
 }
 
 int CNPC_Gonarch::SelectScheduleDefault()
