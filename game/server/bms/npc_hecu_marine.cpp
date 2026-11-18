@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 
 #include "cbase.h"
+#include "props.h"
 #include "ai_blended_movement.h"
 #include "ai_baseactor.h"
 #include "ai_behaviortreehost.h"
@@ -108,6 +109,10 @@ public:
 	virtual bool ValidHeadTarget( Vector const& a0 );
 
 private:
+	void LocalNavigatorCheckForObstacles( float flInterval );
+	void GatherAvoidanceConditions( const Vector &vecPos );
+	bool IsInJumpCooldown() const;
+
 	DEFINE_CUSTOM_AI;	// m_ScheduleLoader at 0x10a4
 
 private:
@@ -145,12 +150,19 @@ void CNPC_HazardousEnvironmentCombatUnit::Spawn()
 
 void CNPC_HazardousEnvironmentCombatUnit::Precache()
 {
+	if ( !GetModelName() )
+	{
+		SetModelName( MAKE_STRING( "models/humans/marine.mdl" ) );
+	}
+
+	PropBreakablePrecacheAll( GetModelName() );
+
 	BaseClass::Precache();
 }
 
 Class_T CNPC_HazardousEnvironmentCombatUnit::Classify()
 {
-	return BaseClass::Classify();
+	return CLASS_ALIEN_MILITARY;
 }
 
 int CNPC_HazardousEnvironmentCombatUnit::OnTakeDamage( CTakeDamageInfo const& a0 )
@@ -158,9 +170,12 @@ int CNPC_HazardousEnvironmentCombatUnit::OnTakeDamage( CTakeDamageInfo const& a0
 	return BaseClass::OnTakeDamage( a0 );
 }
 
-bool CNPC_HazardousEnvironmentCombatUnit::CanStandOn( CBaseEntity* a0 ) const
+bool CNPC_HazardousEnvironmentCombatUnit::CanStandOn( CBaseEntity *pSurface ) const
 {
-	return BaseClass::CanStandOn( a0 );
+	if ( pSurface && dynamic_cast<CBaseCombatCharacter *>( pSurface ) )
+		return false;
+
+	return BaseClass::CanStandOn( pSurface );
 }
 
 void CNPC_HazardousEnvironmentCombatUnit::StartTouch( CBaseEntity* a0 )
@@ -173,14 +188,21 @@ void CNPC_HazardousEnvironmentCombatUnit::HandleAnimEvent( animevent_t* a0 )
 	BaseClass::HandleAnimEvent( a0 );
 }
 
-Activity CNPC_HazardousEnvironmentCombatUnit::NPC_TranslateActivity( Activity a0 )
+Activity CNPC_HazardousEnvironmentCombatUnit::NPC_TranslateActivity( Activity eNewActivity )
 {
-	return BaseClass::NPC_TranslateActivity( a0 );
+	if ( eNewActivity == ACT_IDLE )
+		eNewActivity = ACT_IDLE_ANGRY;
+
+	return BaseClass::NPC_TranslateActivity( eNewActivity );
 }
 
-Disposition_t CNPC_HazardousEnvironmentCombatUnit::IRelationType( CBaseEntity* a0 )
+Disposition_t CNPC_HazardousEnvironmentCombatUnit::IRelationType( CBaseEntity *pTarget )
 {
-	return BaseClass::IRelationType( a0 );
+	const char *pszClassname = pTarget->GetClassname();
+	if ( pszClassname && ( strstr( pszClassname, "player" ) || strstr( pszClassname, "npc_human_" ) ) )
+		return D_HT;
+
+	return BaseClass::IRelationType( pTarget );
 }
 
 CAI_Motor * CNPC_HazardousEnvironmentCombatUnit::CreateMotor()
@@ -205,22 +227,26 @@ void CNPC_HazardousEnvironmentCombatUnit::RunTask( Task_t const* a0 )
 
 void CNPC_HazardousEnvironmentCombatUnit::CheckFlinches()
 {
-	BaseClass::CheckFlinches();
 }
 
-void CNPC_HazardousEnvironmentCombatUnit::ClearCondition( int a0 )
+void CNPC_HazardousEnvironmentCombatUnit::ClearCondition( int iCondition )
 {
-	BaseClass::ClearCondition( a0 );
+	if ( iCondition == COND_HEAVY_DAMAGE )
+	{
+		m_flAccumulatedDamage = 0;
+	}
+
+	BaseClass::ClearCondition( iCondition );
 }
 
 int CNPC_HazardousEnvironmentCombatUnit::GetSoundInterests()
 {
-	return BaseClass::GetSoundInterests();
+	return SOUND_WORLD | SOUND_COMBAT | SOUND_PLAYER | SOUND_DANGER | SOUND_BULLET_IMPACT | SOUND_CARCASS | SOUND_PHYSICS_DANGER | SOUND_MOVE_AWAY;
 }
 
-void CNPC_HazardousEnvironmentCombatUnit::DeathSound( CTakeDamageInfo const& a0 )
+void CNPC_HazardousEnvironmentCombatUnit::DeathSound( const CTakeDamageInfo &info )
 {
-	BaseClass::DeathSound( a0 );
+	EmitSound( "npc_sounds_alien_grunt.Die" );
 }
 
 void CNPC_HazardousEnvironmentCombatUnit::AlertSound()
@@ -230,12 +256,12 @@ void CNPC_HazardousEnvironmentCombatUnit::AlertSound()
 
 void CNPC_HazardousEnvironmentCombatUnit::IdleSound()
 {
-	BaseClass::IdleSound();
+	EmitSound( "npc_sounds_alien_grunt.Idle" );
 }
 
-void CNPC_HazardousEnvironmentCombatUnit::PainSound( CTakeDamageInfo const& a0 )
+void CNPC_HazardousEnvironmentCombatUnit::PainSound( const CTakeDamageInfo &info )
 {
-	BaseClass::PainSound( a0 );
+	EmitSound( "npc_sounds_alien_grunt.Pain" );
 }
 
 bool CNPC_HazardousEnvironmentCombatUnit::MovementCost( int a0, Vector const& a1, Vector const& a2, int a3, int a4, float* a5 )
@@ -255,17 +281,31 @@ bool CNPC_HazardousEnvironmentCombatUnit::IsJumpLegal( Vector const& a0, Vector 
 
 float CNPC_HazardousEnvironmentCombatUnit::GetMaxJumpSpeed() const
 {
-	return BaseClass::GetMaxJumpSpeed();
+	return sk_hecu_marine_jump_horizontal_speed_maximum.GetFloat();
 }
 
 float CNPC_HazardousEnvironmentCombatUnit::GetJumpGravity() const
 {
-	return BaseClass::GetJumpGravity();
+	return sk_hecu_marine_jump_gravity.GetFloat();
 }
 
-bool CNPC_HazardousEnvironmentCombatUnit::OverrideMove( float a0 )
+bool CNPC_HazardousEnvironmentCombatUnit::OverrideMove( float flInterval )
 {
-	return BaseClass::OverrideMove( a0 );
+	LocalNavigatorCheckForObstacles( flInterval );
+	return BaseClass::OverrideMove( flInterval );
+}
+
+void CNPC_HazardousEnvironmentCombatUnit::LocalNavigatorCheckForObstacles( float flInterval )
+{
+}
+
+void CNPC_HazardousEnvironmentCombatUnit::GatherAvoidanceConditions( const Vector &vecPos )
+{
+}
+
+bool CNPC_HazardousEnvironmentCombatUnit::IsInJumpCooldown() const
+{
+	return m_flNextJumpAvailableTime > gpGlobals->curtime;
 }
 
 bool CNPC_HazardousEnvironmentCombatUnit::OverrideMoveFacing( AILocalMoveGoal_t const& a0, float a1 )
@@ -273,9 +313,9 @@ bool CNPC_HazardousEnvironmentCombatUnit::OverrideMoveFacing( AILocalMoveGoal_t 
 	return BaseClass::OverrideMoveFacing( a0, a1 );
 }
 
-bool CNPC_HazardousEnvironmentCombatUnit::ValidEyeTarget( Vector const& a0 )
+bool CNPC_HazardousEnvironmentCombatUnit::ValidEyeTarget( const Vector &lookTargetPos )
 {
-	return BaseClass::ValidEyeTarget( a0 );
+	return ValidHeadTarget( lookTargetPos );
 }
 
 int CNPC_HazardousEnvironmentCombatUnit::MeleeAttack1Conditions( float a0, float a1 )
@@ -288,9 +328,9 @@ int CNPC_HazardousEnvironmentCombatUnit::MeleeAttack2Conditions( float a0, float
 	return BaseClass::MeleeAttack2Conditions( a0, a1 );
 }
 
-bool CNPC_HazardousEnvironmentCombatUnit::IsHeavyDamage( CTakeDamageInfo const& a0 )
+bool CNPC_HazardousEnvironmentCombatUnit::IsHeavyDamage( const CTakeDamageInfo &info )
 {
-	return BaseClass::IsHeavyDamage( a0 );
+	return m_flAccumulatedDamage > sk_hecu_marine_health.GetFloat() * 0.3955078125f;
 }
 
 bool CNPC_HazardousEnvironmentCombatUnit::ValidHeadTarget( Vector const& a0 )
