@@ -1,5 +1,9 @@
 // Copyright (C) Ipion Software GmbH 1999-2000. All rights reserved.
 
+#ifndef WIN32
+#	pragma interface
+#endif
+
 
 class IVP_Controller_Buoyancy;
 class IVP_Compact_Triangle;

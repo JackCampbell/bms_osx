@@ -2,6 +2,9 @@
 // Copyright (C) Ipion Software GmbH 1999-2000. All rights reserved.
 
 
+#ifndef WIN32
+#	pragma implementation "ivp_ray_solver.hxx"
+#endif
 #include <ivp_physics.hxx>
 
 #include <ivu_min_hash.hxx>
@@ -12,9 +15,6 @@
 #include <ivp_clustering_longrange.hxx>
 #include <ivp_compact_surface.hxx>
 
-#ifndef WIN32
-#	pragma implementation "ivp_ray_solver.hxx"
-#endif
 
 #include <ivp_ray_solver.hxx>
 

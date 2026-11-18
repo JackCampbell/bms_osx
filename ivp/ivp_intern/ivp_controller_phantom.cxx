@@ -1,11 +1,11 @@
 // Copyright (C) Ipion Software GmbH 1999-2000. All rights reserved.
 
-#include <ivp_physics.hxx>
-
-
 #ifndef WIN32
 #	 pragma implementation "ivp_phantom.hxx"
 #endif
+#include <ivp_physics.hxx>
+
+
 #include <ivp_phantom.hxx>
 
 #include <ivp_mindist_intern.hxx>

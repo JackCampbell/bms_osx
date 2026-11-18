@@ -1,14 +1,14 @@
 // Copyright (C) Ipion Software GmbH 1999-2000. All rights reserved.
 
+#ifndef WIN32
+#	pragma implementation "ivp_sim_unit.hxx"
+#endif
 #include <ivp_physics.hxx>
 
 #if !defined(WIN32) && !defined(PSXII) && !defined(GEKKO) && !defined(PLATFORM_BSD)
 #	include <alloca.h>
 #endif
 
-#ifndef WIN32
-#	pragma implementation "ivp_sim_unit.hxx"
-#endif
 
 
 #include <ivp_controller.hxx>

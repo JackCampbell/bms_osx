@@ -10,12 +10,12 @@
 // add on for convenience. It is based on event-callbacks to update the
 // values when it is necessary. It is used e.g. for IVP_Actuator_Forces.
 
-#include <ivp_physics.hxx>
-#include <string.h>
 #ifndef WIN32
 #	pragma implementation "ivu_active_value.hxx"
 #	pragma implementation "ivu_active_value_hash.hxx"
 #endif
+#include <ivp_physics.hxx>
+#include <string.h>
 
 #include <ivu_active_value.hxx>
 #include <ivu_active_value_hash.hxx>

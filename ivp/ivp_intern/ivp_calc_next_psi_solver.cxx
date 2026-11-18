@@ -1,10 +1,10 @@
 // Copyright (C) Ipion Software GmbH 1999-2000. All rights reserved.
 
-#include <ivp_physics.hxx>
-
 #ifndef WIN32
 #	pragma implementation "ivp_calc_next_psi_solver.hxx"
 #endif
+#include <ivp_physics.hxx>
+
 #include <ivu_float.hxx>
 #include <ivp_core_macros.hxx>
 #include <ivp_calc_next_psi_solver.hxx>

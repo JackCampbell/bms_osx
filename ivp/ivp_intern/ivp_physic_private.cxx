@@ -1,13 +1,13 @@
 // Copyright (C) Ipion Software GmbH 1999-2000. All rights reserved.
 
-#include <ivp_physics.hxx>
-
 #ifndef WIN32
 #	pragma implementation "ivp_physic_private.hxx"
 #	pragma implementation "ivp_listener_object.hxx"
 #	pragma implementation "ivp_listener_collision.hxx"
 #	pragma implementation "ivp_controller.hxx"
 #endif
+#include <ivp_physics.hxx>
+
 
 #include <ivp_listener_object.hxx>
 #include <ivp_listener_collision.hxx>

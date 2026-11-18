@@ -1,14 +1,14 @@
 // Copyright (C) Ipion Software GmbH 1999-2000. All rights reserved.
 
 
+#ifndef WIN32
+#	pragma implementation "ivp_surman_polygon.hxx"
+#endif
 #include <ivp_physics.hxx>
 
 #include <ivp_compact_ledge.hxx>
 #include <ivp_compact_surface.hxx>
 
-#ifndef WIN32
-#	pragma implementation "ivp_surman_polygon.hxx"
-#endif
 
 #include <ivp_surman_polygon.hxx>
 #include <ivp_compact_ledge_solver.hxx>

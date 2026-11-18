@@ -1,14 +1,14 @@
 // Copyright (C) Ipion Software GmbH 1999-2000. All rights reserved.
 
+#ifndef WIN32
+#	pragma implementation "ivp_controller_buoyancy.hxx"
+#endif
 #include <ivp_physics.hxx>
 
 #if defined(LINUX) || defined(SUN) || (defined(__MWERKS__) && defined(__POWERPC__))
 #   include <alloca.h>
 #endif
 
-#ifndef WIN32
-#	pragma implementation "ivp_controller_buoyancy.hxx"
-#endif
 
 #include <ivp_cache_object.hxx>
 #include <ivp_controller_buoyancy.hxx>

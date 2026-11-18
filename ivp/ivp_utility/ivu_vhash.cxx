@@ -1,12 +1,12 @@
 // Copyright (C) Ipion Software GmbH 1999-2000. All rights reserved.
 
+#ifndef WIN32
+#	pragma implementation "ivu_set.hxx"
+#endif
 #include <ivp_physics.hxx>
 #include <ivu_hash.hxx>
 #include <ivu_vhash.hxx>
 
-#ifndef WIN32
-#	pragma implementation "ivu_set.hxx"
-#endif
 
 #include <ivu_set.hxx>
 

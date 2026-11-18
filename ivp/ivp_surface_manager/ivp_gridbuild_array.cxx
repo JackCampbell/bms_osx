@@ -1,5 +1,8 @@
 // Copyright (C) Ipion Software GmbH 1999-2000. All rights reserved.
 
+#ifndef WIN32
+#	pragma implementation "ivp_gridbuild_array.hxx"
+#endif
 #include <ivp_physics.hxx>
 #if defined(LINUX)
 #	include <memory.h>
@@ -7,9 +10,6 @@
 
 #include <ivu_memory.hxx>
 
-#ifndef WIN32
-#	pragma implementation "ivp_gridbuild_array.hxx"
-#endif
 
 #include <ivp_compact_grid.hxx>
 #include <ivp_gridbuild_array.hxx>

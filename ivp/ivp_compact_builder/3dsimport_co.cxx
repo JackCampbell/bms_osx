@@ -4,11 +4,11 @@
  */
 
 
-#include <ivp_physics.hxx>
-#include <ctype.h>
 #ifndef WIN32
 #	pragma implementation "ivp_surbuild_3ds.hxx"
 #endif
+#include <ivp_physics.hxx>
+#include <ctype.h>
 
 #include <ivp_surbuild_3ds.hxx>
 #include <ivu_geometry.hxx>

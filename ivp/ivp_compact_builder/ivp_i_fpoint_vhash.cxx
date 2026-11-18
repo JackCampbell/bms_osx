@@ -1,5 +1,8 @@
 // Copyright (C) Ipion Software GmbH 1999-2000. All rights reserved.
 
+#ifndef WIN32
+#	pragma implementation "ivp_i_fpoint_vhash.hxx"
+#endif
 #include <ivp_physics.hxx>
 #if defined(LINUX)
 #	include <string.h>
@@ -7,9 +10,6 @@
 
 #include <ivu_linear.hxx>
 
-#ifndef WIN32
-#	pragma implementation "ivp_i_fpoint_vhash.hxx"
-#endif
 
 #include <ivp_i_fpoint_vhash.hxx>
 

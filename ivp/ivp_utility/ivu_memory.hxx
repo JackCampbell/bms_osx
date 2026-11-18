@@ -3,15 +3,14 @@
 #ifndef IVP_MEM_INCLUDED
 #define IVP_MEM_INCLUDED
 
-#ifdef PLATFORM_64BITS
-#define IVU_MEM_ALIGN 0x50 //align to chach line data 32Byte
-#define IVU_MEM_MASK 0xffffffffffffffe0;
-#define IVU_MEMORY_BLOCK_SIZE 0x7fe0	// size of block loaded by
-#else
+#ifndef WIN32
+#	pragma interface
+#endif
+
+
 #define IVU_MEM_ALIGN 0x20 //align to chach line data 32Byte
 #define IVU_MEM_MASK 0xffffffe0; 
 #define IVU_MEMORY_BLOCK_SIZE (0x8000-IVU_MEM_ALIGN)	// size of block loaded by 
-#endif
 
 struct p_Memory_Elem {
     struct p_Memory_Elem *next;

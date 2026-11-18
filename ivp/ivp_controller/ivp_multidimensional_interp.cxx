@@ -1,4 +1,7 @@
 
+#ifndef WIN32
+#	pragma implementation "ivp_multidimensional_interp.hxx"
+#endif
 #include <ivp_physics.hxx>
 
 #if defined(LINUX)||defined(SUN)||(__MWERKS__ && __POWERPC__)
@@ -6,9 +9,6 @@
 #endif
 
 
-#ifndef WIN32
-#	pragma implementation "ivp_multidimensional_interp.hxx"
-#endif
 
 #include "ivp_multidimensional_interp.hxx"
 

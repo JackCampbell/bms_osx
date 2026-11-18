@@ -1,5 +1,8 @@
 // Copyright (C) Ipion Software GmbH 1999-2000. All rights reserved.
 
+#ifndef WIN32
+#	pragma implementation "ivu_memory.hxx"
+#endif
 #include <ivp_physics.hxx>
 #include <stdlib.h>
 
@@ -11,9 +14,6 @@
 #endif
 #endif
 
-#ifndef WIN32
-#	pragma implementation "ivu_memory.hxx"
-#endif
 
 #include "ivu_memory.hxx"
 

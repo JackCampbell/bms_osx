@@ -10,6 +10,10 @@
 #ifndef _IVP_POLYGON_INCLUDED
 #define _IVP_POLYGON_INCLUDED
 
+#ifndef WIN32
+#	pragma interface
+#endif
+
 #include "ivp_core.hxx"
 
 #include <hk_physics/physics.h>
