@@ -253,6 +253,17 @@ void NDebugOverlay::ScreenText( float flXpos, float flYpos, const char *text, in
 }
 
 //-----------------------------------------------------------------------------
+// Purpose: Draw debug text at a line offset from a position on the screen
+//-----------------------------------------------------------------------------
+void NDebugOverlay::ScreenTextLine( float flXpos, float flYpos, int line, const char *text, int r, int g, int b, int a, float flDuration )
+{
+	if ( debugoverlay )
+	{
+		debugoverlay->AddScreenTextOverlay( flXpos, flYpos, line, flDuration, r, g, b, a, text );
+	}
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: Draw a colored 3D cross of the given hull size at the given position
 //-----------------------------------------------------------------------------
 void NDebugOverlay::Cross3D(const Vector &position, const Vector &mins, const Vector &maxs, int r, int g, int b, bool noDepthTest, float fDuration )

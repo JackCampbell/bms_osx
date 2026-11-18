@@ -2010,6 +2010,14 @@ bool C_BasePlayer::IsLocalPlayer( void ) const
 	return ( GetLocalPlayer() == this );
 }
 
+bool C_BasePlayer::IsLocalPlayer( const C_BaseEntity *pl )
+{
+	if ( !pl || !pl->IsPlayer() )
+		return false;
+
+	return ( pl == s_pLocalPlayer );
+}
+
 int	C_BasePlayer::GetUserID( void )
 {
 	player_info_t pi;

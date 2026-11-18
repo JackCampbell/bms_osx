@@ -703,13 +703,13 @@ public:
 
 	// Set appropriate flags and store off data when these fields are about to change
 	virtual	void					OnLatchInterpolatedVariables( int flags );
-	virtual int						UnknownVirtual146( void );
 	// For predictable entities, stores last networked value
 	void							OnStoreLastNetworkedValue();
 
 	// Initialize things given a new model.
 	virtual CStudioHdr				*OnNewModel();
 	virtual void					OnNewParticleEffect( const char *pszParticleName, CNewParticleEffect *pNewParticleEffect );
+	virtual void					UnknownVirtual148( void );
 
 	bool							IsSimulatedEveryTick() const;
 	bool							IsAnimatedEveryTick() const;
@@ -718,9 +718,8 @@ public:
 
 	void							Interp_Reset( VarMapping_t *map );
 	virtual void					ResetLatched();
-	virtual void					UnknownVirtual150( void );
 	
-	float							GetInterpolationAmount( int flags );
+	virtual float					GetInterpolationAmount( int flags );
 	float							GetLastChangeTime( int flags );
 
 	// Interpolate the position for rendering
@@ -820,7 +819,7 @@ public:
 	void							ShutdownPredictable( void );
 
 	virtual void					SetPredictable( bool state );
-	virtual void					UnknownVirtual179( void ) {}
+	virtual void					HandlePredictionError( bool bErrorInThisEntity ) {}
 	virtual bool					PredictionErrorShouldResetLatchedForAllPredictables( void ) { return true; } //legacy behavior is that any prediction error causes all predictables to reset latched
 	virtual bool					PredictionIsPhysicallySimulated( void ) { return false; } //by default, all prediction is driven by player commands, return true if your prediction is based on server simulation ticks
 	bool							GetPredictable( void ) const;
@@ -1015,7 +1014,6 @@ public:
 	/////////////////
 
 	virtual bool					IsPlayer( void ) const { return false; };
-	virtual bool					UnknownVirtual199( void ) { return false; }
 	virtual bool					IsBaseCombatCharacter( void ) { return false; };
 	virtual C_BaseCombatCharacter	*MyCombatCharacterPointer( void ) { return NULL; }
 	virtual bool					IsNPC( void ) { return false; }
@@ -1025,6 +1023,7 @@ public:
 	virtual bool					IsBaseObject( void ) const { return false; }
 	virtual bool					IsBaseCombatWeapon( void ) const { return false; }
 	virtual class C_BaseCombatWeapon		*MyCombatWeaponPointer() { return NULL; }
+	virtual bool					UnknownVirtual206( void ) { return false; }
 	virtual bool					IsCombatItem( void ) const { return false; }
 
 	virtual bool					IsBaseTrain( void ) const { return false; }
@@ -1744,13 +1743,49 @@ protected:
 
 EXTERN_RECV_TABLE(DT_BaseEntity);
 
+FORCEINLINE bool NamesMatch( const char *pszQuery, const char *pszNameToMatch )
+{
+	if ( pszNameToMatch == NULL )
+		return (!pszQuery || *pszQuery == 0 || *pszQuery == '*');
+
+	// If the pointers are identical, we're identical
+	if ( pszNameToMatch == pszQuery )
+		return true;
+
+	while ( *pszNameToMatch && *pszQuery )
+	{
+		unsigned char cName = *pszNameToMatch;
+		unsigned char cQuery = *pszQuery;
+		// simple ascii case conversion
+		if ( cName == cQuery )
+			;
+		else if ( cName - 'A' <= (unsigned char)'Z' - 'A' && cName - 'A' + 'a' == cQuery )
+			;
+		else if ( cName - 'a' <= (unsigned char)'z' - 'a' && cName - 'a' + 'A' == cQuery )
+			;
+		else
+			break;
+		++pszNameToMatch;
+		++pszQuery;
+	}
+
+	if ( *pszQuery == 0 && *pszNameToMatch == 0 )
+		return true;
+
+	// @TODO (toml 03-18-03): Perhaps support real wildcards. Right now, only thing supported is trailing *
+	if ( *pszQuery == '*' )
+		return true;
+
+	return false;
+}
+
 inline bool FClassnameIs( C_BaseEntity *pEntity, const char *szClassname )
 { 
 	Assert( pEntity );
 	if ( pEntity == NULL )
 		return false;
 
-	return !strcmp( pEntity->GetClassname(), szClassname ) ? true : false; 
+	return NamesMatch( szClassname, pEntity->GetClassname() );
 }
 
 #define SetThink( a ) ThinkSet( static_cast <void (CBaseEntity::*)(void)> (a), 0, NULL )

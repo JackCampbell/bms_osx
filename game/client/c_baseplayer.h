@@ -223,6 +223,7 @@ public:
 
 
 	bool						IsLocalPlayer( void ) const;
+	static bool					IsLocalPlayer( const C_BaseEntity *pl );
 
 	// Global/static methods
 	virtual void				ThirdPersonSwitch( bool bThirdperson );

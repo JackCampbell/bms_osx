@@ -45,7 +45,7 @@ public:
 	void	ItemPreFrame( void );
 	void	ItemBusyFrame( void );
 	void	PrimaryAttack( void );
-	void	AddViewKick( void );
+	void	AddViewKick( float flScale );
 	void	DryFire( void );
 
 	void	UpdatePenaltyTime( void );
@@ -54,7 +54,7 @@ public:
 
 	virtual bool Reload( void );
 
-	virtual const Vector& GetBulletSpread( void )
+	virtual const Vector& GetBulletSpread( WeaponAttackMode_t mode ) const
 	{		
 		static Vector cone;
 
@@ -80,7 +80,7 @@ public:
 		return 3; 
 	}
 
-	virtual float GetFireRate( void ) 
+	virtual float GetFireRate( WeaponAttackMode_t mode ) const 
 	{
 		return 0.5f; 
 	}
@@ -321,7 +321,7 @@ bool CWeaponPistol::Reload( void )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-void CWeaponPistol::AddViewKick( void )
+void CWeaponPistol::AddViewKick( float flScale )
 {
 	CBasePlayer *pPlayer  = ToBasePlayer( GetOwner() );
 	

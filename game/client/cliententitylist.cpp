@@ -176,6 +176,15 @@ void CClientEntityList::RecomputeHighestEntityUsed( void )
 // Input  : index - 
 //-----------------------------------------------------------------------------
 
+void CClientEntityList::AddToDeleteList( C_BaseEntity *pEnt )
+{
+	// TODO: retail (0x46bc70) queues the entity while deletion is deferred instead of releasing it.
+	if ( pEnt && !pEnt->IsMarkedForDeletion() )
+	{
+		pEnt->Release();
+	}
+}
+
 C_BaseEntity* CClientEntityList::GetBaseEntity( int entnum )
 {
 	IClientUnknown *pEnt = GetListedEntity( entnum );

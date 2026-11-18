@@ -22,19 +22,6 @@
 
 #define ZOMBIE_MELEE_REACH	55
 
-extern int AE_ZOMBIE_ATTACK_RIGHT;
-extern int AE_ZOMBIE_ATTACK_LEFT;
-extern int AE_ZOMBIE_ATTACK_BOTH;
-extern int AE_ZOMBIE_SWATITEM;
-extern int AE_ZOMBIE_STARTSWAT;
-extern int AE_ZOMBIE_STEP_LEFT;
-extern int AE_ZOMBIE_STEP_RIGHT;
-extern int AE_ZOMBIE_SCUFF_LEFT;
-extern int AE_ZOMBIE_SCUFF_RIGHT;
-extern int AE_ZOMBIE_ATTACK_SCREAM;
-extern int AE_ZOMBIE_GET_UP;
-extern int AE_ZOMBIE_POUND;
-
 #define ZOMBIE_BODYGROUP_HEADCRAB	1	// The crab on our head
 
 // Pass these to claw attack so we know where to draw the blood.

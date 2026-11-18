@@ -74,11 +74,7 @@ int V_strnicmp( const char *s1, const char *s2, int n );
 //			sep - Character to use as separator. UNDONE: allow multiple separator chars
 // Output : Returns a pointer to the next token to be parsed.
 //-----------------------------------------------------------------------------
-const char *nexttoken(char *token, size_t nMaxTokenLen, const char *str, char sep);
-template <size_t maxLenInChars> inline const char *nexttoken( OUT_Z_ARRAY char (&pToken)[maxLenInChars], const char *str, char sep)
-{
-	return nexttoken( pToken, maxLenInChars, str, sep );
-}
+const char *nexttoken(char *token, const char *str, char sep);
 
 
 #ifdef POSIX
@@ -751,6 +747,10 @@ bool V_GetCurrentDirectory( OUT_Z_CAP(maxLen) char *pOut, int maxLen );
 
 // Set the working directory thus.
 bool V_SetCurrentDirectory( const char *pDirName );
+
+// Parses space-separated integers; missing entries are zero
+void V_StringToIntArray( int *pVector, int count, const char *pString );
+void V_StringToColor32( struct color32_s *color, const char *pString );
 
 
 // This function takes a slice out of pStr and stores it in pOut.

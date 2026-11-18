@@ -88,19 +88,79 @@ void CWeapon_Gluon::ItemPostFrame( void )
 
 void CWeapon_Gluon::PrimaryAttack( void )
 {
-	// TODO: beam startup, charge and damage ticks (retail 2133 bytes)
-	BaseClass::PrimaryAttack();
+	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+	if ( !pPlayer || pPlayer->GetWaterLevel() == WL_Eyes || !HasPrimaryAmmo() )
+	{
+		CancelPrimaryAttack();
+		WeaponSound( EMPTY );
+		SetWeaponIdleTime( gpGlobals->curtime );
+		SetNextPrimaryAttack( gpGlobals->curtime + 0.25f, false );
+		return;
+	}
+
+	switch ( m_iFiringState )
+	{
+	case GLUON_FIRE_OFF:
+		SendWeaponAnim( GetPrimaryAttackActivity() );
+		SetWeaponIdleTime( gpGlobals->curtime + 0.1f );
+		WeaponSound( SPECIAL1 );
+		m_iFiringState = GLUON_FIRE_STARTUP;
+		m_flStartFireTime = gpGlobals->curtime;
+#ifndef CLIENT_DLL
+		m_flNextDamageTime = 0.0f;
+		ResetGluonAmmo();
+#endif
+		m_bHitSomething = false;
+		break;
+
+	case GLUON_FIRE_STARTUP:
+		if ( m_flStartFireTime + 0.1f <= gpGlobals->curtime )
+		{
+			Vector vecSrc = pPlayer->EyePosition();
+			QAngle angAim;
+			pPlayer->GetAimAngles( angAim );
+			Vector vecForward;
+			AngleVectors( angAim, &vecForward, NULL, NULL );
+
+			RandomSeed( GetPredictionRandomSeed( true ) & 255 );
+			QAngle angPunch( SharedRandomFloat( "gluonrecoil", 1.0f, 1.5f ), RandomFloat( -1.5f, -1.0f ), 0.0f );
+			pPlayer->ViewPunch( angPunch );
+
+			UTIL_ScreenShake( vecSrc, 10.0f, 25.0f, 0.5f, 128.0f, SHAKE_START );
+
+			m_iFiringState = GLUON_FIRE_CHARGING;
+#ifndef CLIENT_DLL
+			m_flNextDamageTime = 0.0f;
+			TakeGluonAmmo();
+#endif
+		}
+		break;
+
+	case GLUON_FIRE_CHARGING:
+		if ( FireGluonBeam() )
+		{
+			pPlayer->OnMyWeaponFired( this );
+		}
+		else
+		{
+			CancelPrimaryAttack();
+		}
+#ifndef CLIENT_DLL
+		TakeGluonAmmo();
+#endif
+		break;
+	}
 }
 
 void CWeapon_Gluon::Drop( const Vector &vecVelocity )
 {
-	// TODO: stops the beam effects (retail 883 bytes)
+	CancelPrimaryAttack();
 	BaseClass::Drop( vecVelocity );
 }
 
 bool CWeapon_Gluon::Holster( CBaseCombatWeapon *pSwitchingTo )
 {
-	// TODO: stops the beam effects (retail 883 bytes)
+	CancelPrimaryAttack();
 	return BaseClass::Holster( pSwitchingTo );
 }
 
@@ -150,8 +210,17 @@ void CWeapon_Gluon::CancelPrimaryAttack( void )
 	if ( m_iFiringState == GLUON_FIRE_OFF )
 		return;
 
-	// TODO: stop sounds and effects, reset state (retail 867 bytes)
+	StopWeaponSound( SPECIAL1 );
+	WeaponSound( SPECIAL2 );
+	SetWeaponIdleTime( gpGlobals->curtime );
+	SetNextPrimaryAttack( gpGlobals->curtime + 0.25f, false );
 	m_iFiringState = GLUON_FIRE_OFF;
+	m_bHitSomething = false;
+
+#ifndef CLIENT_DLL
+	m_flNextDamageTime = 0.0f;
+	CancelPrimaryAttack_DLL();
+#endif
 }
 
 bool CWeapon_Gluon::IsFireState( int iState ) const
@@ -173,5 +242,20 @@ bool CWeapon_Gluon::FireGluonBeam( void )
 
 void CWeapon_Gluon::WeaponPerformGluonTrace( CBlackMesaPlayer *pPlayer, trace_t &tr )
 {
-	// TODO: retail 576 bytes
+	Vector vecSrc;
+	vecSrc = pPlayer->Weapon_ShootPosition();
+	QAngle angAim;
+	pPlayer->GetAimAngles( angAim );
+
+	Vector vecForward, vecRight, vecUp;
+	AngleVectors( angAim, &vecForward, &vecRight, &vecUp );
+
+#ifndef CLIENT_DLL
+	WeaponPerformGluonTrace_DLL( vecForward, vecRight, vecUp );
+#endif
+
+	Vector vecSpread = sk_weapon_gluon_plr_spread.GetVector();
+
+	CTraceFilterSkipTwoEntities filter( pPlayer, this, COLLISION_GROUP_NONE );
+	UTIL_TraceLine( vecSrc, vecSrc + vecForward * MAX_TRACE_LENGTH, MASK_SHOT, &filter, &tr );
 }
