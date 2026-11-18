@@ -30,7 +30,7 @@ def main():
     fp = re.compile(a.file) if a.file else None
     total = collections.Counter()
     for o in man['objects']:
-        if fp and not fp.search(o['path']):
+        if fp and not fp.search(o['path'] or ''):
             continue
         if o.get('third_party'):
             continue
