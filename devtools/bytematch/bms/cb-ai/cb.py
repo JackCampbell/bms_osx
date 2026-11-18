@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""Compile and match the bms-cb-ai lane's TUs against retail server_srv.so.
+
+usage: cb.py build [tu-substr ...]     compile TUs (default: all lane files) into game/server/obj_cbai/
+       cb.py match [--json F] [tu-substr ...]   per-TU table: retail functions exact / present / missing
+       cb.py todo <tu-substr> [-a]     retail functions of one TU with our status (-a: include exact)
+       cb.py diff <tu-substr> <regex> [lines]   side-by-side disassembly (fndiff.py)
+       cb.py stop                      stop the persistent scout container
+
+The compile command is the server lane's logged one (recipe r3, server_bms.vpc defines); the
+lane file list is /Volumes/Storage/sco/bms-survey/briefs/crowbar-server-ai.txt (copied to files.txt).
+Env: JOBS (default 4).
+"""
+import collections
+import json
+import os
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TREE = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
+LINUX = os.path.join(TREE, 'devtools', 'bytematch', 'bms', 'linux')
+sys.path.insert(0, LINUX)
+RETAIL = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/server_srv.so'
+IMAGE = 'registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0'
+CONTAINER = 'bms-cb-ai-scout'
+OBJ = os.path.join(TREE, 'game', 'server', 'obj_cbai')
+MANIFEST = os.path.join(TREE, 'devtools', 'bytematch', 'bms', 'manifest-server', 'server.manifest.json')
+FILES = [l.strip() for l in open(os.path.join(HERE, 'files.txt')) if l.strip()]
+CMD = open(os.path.join(HERE, 'compile_cmd.txt')).read().strip()
+
+
+def objname(f):
+    return os.path.splitext(os.path.basename(f))[0] + '.o'
+
+
+def select(args):
+    if not args:
+        return FILES
+    out = [f for f in FILES if any(a in f for a in args)]
+    if not out:
+        sys.exit(f'no lane file matches {args}')
+    return out
+
+
+def ensure_container():
+    r = subprocess.run(['docker', 'inspect', '-f', '{{.State.Running}}', CONTAINER],
+                       capture_output=True, text=True)
+    if r.stdout.strip() == 'true':
+        return
+    subprocess.run(['docker', 'rm', '-f', CONTAINER], capture_output=True)
+    subprocess.check_call(['docker', 'run', '-d', '--name', CONTAINER, '--platform', 'linux/amd64',
+                           '-v', f'{TREE}:/workspace/src',
+                           '-v', f'{LINUX}/fake_cpuinfo:/proc/cpuinfo:ro',
+                           IMAGE, 'sleep', 'infinity'], stdout=subprocess.DEVNULL)
+
+
+def build(files):
+    ensure_container()
+    os.makedirs(OBJ, exist_ok=True)
+    jobs = int(os.environ.get('JOBS', '4'))
+    lines = []
+    for f in files:
+        o = objname(f)
+        lines.append(f'{CMD} -o obj_cbai/{o} -c /workspace/src/game/server/../../{f} '
+                     f'> obj_cbai/{o[:-2]}.log 2>&1 || echo "FAILED {f}"')
+    script = os.path.join(OBJ, 'build.sh')
+    with open(script, 'w') as fh:
+        fh.write('\n'.join(lines) + '\n')
+    for f in files:
+        try:
+            os.remove(os.path.join(OBJ, objname(f)))
+        except FileNotFoundError:
+            pass
+    r = subprocess.run(['docker', 'exec', '-w', '/workspace/src/game/server', CONTAINER, 'bash', '-c',
+                        f'tr "\\n" "\\0" < obj_cbai/build.sh | xargs -0 -P{jobs} -I{{}} bash -c "{{}}"'],
+                       capture_output=True, text=True)
+    failed = [l for l in r.stdout.splitlines() if l.startswith('FAILED')]
+    for l in failed:
+        f = l.split()[1]
+        print(l)
+        log = open(os.path.join(OBJ, objname(f)[:-2] + '.log')).read()
+        errs = [x for x in log.splitlines() if ' error' in x or 'error:' in x]
+        print('\n'.join(errs[:15]))
+    return not failed
+
+
+def manifest_tus():
+    d = json.load(open(MANIFEST))
+    ff = d['function_fields']
+    by = {}
+    for t in d['tus']:
+        by[t['file']] = [dict(zip(ff, f)) for f in t['functions']]
+    return by
+
+
+def our_functions(f):
+    import fnmatch_named as fm
+    p = os.path.join(OBJ, objname(f))
+    if not os.path.exists(p):
+        return None
+    return fm.obj_functions(p)
+
+
+_ALL = None
+
+
+def all_functions():
+    """name -> function over every lane object (functions the manifest puts in a neighbouring TU)."""
+    global _ALL
+    if _ALL is None:
+        _ALL = {}
+        for f in FILES:
+            for fn in our_functions(f) or []:
+                _ALL.setdefault(fn['name'], fn)
+    return _ALL
+
+
+def status_rows(R, f, mfuncs):
+    import fnmatch_named as fm
+    ours = our_functions(f)
+    by = dict(all_functions())
+    for fn in ours or []:
+        by[fn['name']] = fn
+    rows = []
+    for m in mfuncs:
+        fn = by.get(m['name'])
+        st = 'missing'
+        if fn is not None:
+            rb = fm.retail_bytes(R, m['srv'], m['size'])
+            if fn['size'] == m['size'] and fm.masked_eq(rb, fn['code'], fn['mask']):
+                st = 'exact'
+            else:
+                st = f"diff({fn['size']}/{m['size']} {fm.classify(fn['code'], rb)})"
+        rows.append((m, st))
+    return rows, ours is not None
+
+
+def match(files, jsonpath=None):
+    import fnmatch_named as fm
+    R = fm.load_retail(RETAIL)
+    mt = manifest_tus()
+    tot = collections.Counter()
+    out = {}
+    for f in files:
+        rows, built = status_rows(R, f, mt[f])
+        n = len(rows); nb = sum(m['size'] for m, _ in rows)
+        ex = [m for m, s in rows if s == 'exact']
+        pres = [m for m, s in rows if s != 'missing']
+        eb = sum(m['size'] for m in ex)
+        full = n == len(ex)
+        tot.update(n=n, nb=nb, ex=len(ex), eb=eb, pres=len(pres), full=int(full), tus=1)
+        out[f] = dict(n=n, bytes=nb, exact=len(ex), exact_bytes=eb, present=len(pres), full=full,
+                      built=built, misses=[m['name'] for m, s in rows if s != 'exact'])
+        flag = 'FULL' if full else ('    ' if built else 'NOBJ')
+        print(f"{flag} {len(ex):4}/{n:<4} {eb:7}/{nb:<7} present={len(pres):4}  {f}")
+    pct = lambda a, b: 100.0 * a / b if b else 0
+    print(f"TOTAL functions {tot['ex']}/{tot['n']} ({pct(tot['ex'], tot['n']):.1f}%) "
+          f"bytes {tot['eb']}/{tot['nb']} ({pct(tot['eb'], tot['nb']):.1f}%) "
+          f"full TUs {tot['full']}/{tot['tus']}")
+    if jsonpath:
+        json.dump(out, open(jsonpath, 'w'), indent=1)
+
+
+def todo(files, show_all):
+    import fnmatch_named as fm
+    R = fm.load_retail(RETAIL)
+    mt = manifest_tus()
+    for f in files:
+        print('==', f)
+        rows, _ = status_rows(R, f, mt[f])
+        for m, s in rows:
+            if s == 'exact' and not show_all:
+                continue
+            print(f"{m['srv']:#09x} {m['size']:6} {m['phase']:5} {s:28} {m['dem']}")
+
+
+def main():
+    a = sys.argv[1:]
+    if not a:
+        sys.exit(__doc__)
+    cmd, rest = a[0], a[1:]
+    if cmd == 'build':
+        ok = build(select(rest))
+        sys.exit(0 if ok else 1)
+    elif cmd == 'match':
+        jp = None
+        if rest[:1] == ['--json']:
+            jp, rest = rest[1], rest[2:]
+        match(select(rest), jp)
+    elif cmd == 'todo':
+        show = '-a' in rest
+        rest = [x for x in rest if x != '-a']
+        todo(select(rest), show)
+    elif cmd == 'diff':
+        f = select(rest[:1])[0]
+        subprocess.call([os.path.join(TREE, 'devtools/bytematch/.venv-bms/bin/python'),
+                         os.path.join(LINUX, 'fndiff.py'), RETAIL, os.path.join(OBJ, objname(f))] + rest[1:])
+    elif cmd == 'stop':
+        subprocess.run(['docker', 'rm', '-f', CONTAINER])
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == '__main__':
+    main()
