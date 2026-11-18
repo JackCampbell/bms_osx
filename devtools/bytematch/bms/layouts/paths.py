@@ -9,6 +9,8 @@ DEPOT = os.environ.get('BMS_LINUX_DEPOT', '/Volumes/Expansion/mac-ports/blackmes
 SYMBOL_MAPS = os.environ.get('BMS_SYMBOL_MAPS', '/Volumes/Storage/sco/bms-survey/symbols/out/26713286')
 SCRATCH = os.environ.get('BMS_LAYOUTS_SCRATCH', '/Volumes/Storage/sco/bms-survey/layouts-scratch')
 RETAIL = os.path.join(SCRATCH, 'retail')
+# datamap field offsets from the datatables lane (<module>.json with 'datamaps')
+DATATABLES = os.environ.get('BMS_DATATABLES', '/Volumes/Storage/sco/bms-survey/datatables-scratch')
 SOURCE = os.path.join(SCRATCH, 'source')
 
 TREES = {
