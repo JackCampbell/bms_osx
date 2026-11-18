@@ -9,6 +9,7 @@
 #include "BotAIBody.h"
 #include "animation.h"
 #include "datacache/imdlcache.h"
+#include "activitylist.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -101,7 +102,7 @@ void CBotAIBody::Reset( void )
 
 	m_currentActivity = ACT_IDLE;
 	m_desiredActivity = ACT_IDLE;
-	m_actualPosture = CROUCH;
+	m_iSequence = 1;
 	m_activityFlags = 0;
 	m_desiredActivityFlags = 1;
 
@@ -110,6 +111,56 @@ void CBotAIBody::Reset( void )
 
 	m_lastTouchPos = m_pBot->GetPosition();
 	m_moveYawPoseParameter = -1;
+}
+
+bool CBotAIBody::StartActivity( Activity act, unsigned int flags )
+{
+	// don't interrupt a non-interruptible activity
+	if ( HasActivityType( ACTIVITY_UNINTERRUPTIBLE ) )
+	{
+		GetBot()->DebugConColorMsg( NEXTBOT_ANIMATION, Color( 255, 0, 0, 255 ), "IBody::StartActivity %s failed, current activity %s is ACTIVITY_UNINTERRUPTIBLE\n", ActivityList_NameForIndex( act ), ActivityList_NameForIndex( m_currentActivity ) );
+		return false;
+	}
+
+	if ( m_currentActivity == ACT_GLIDE )
+	{
+		ILocomotion *mover = GetBot()->GetLocomotionInterface();
+		if ( mover && !mover->IsOnGround() && !mover->IsUsingLadder() )
+		{
+			GetBot()->DebugConColorMsg( NEXTBOT_ANIMATION, Color( 255, 0, 0, 255 ), "IBody::StartActivity failed, actor is falling\n" );
+			return false;
+		}
+	}
+
+	MDLCACHE_CRITICAL_SECTION();
+
+	m_iSequence = ::SelectWeightedSequence( m_pBot->GetModelPtr(), act, m_pBot->GetSequence() );
+	if ( m_iSequence == ACT_INVALID )
+	{
+		GetBot()->DebugConColorMsg( NEXTBOT_ANIMATION, Color( 255, 0, 0, 255 ), "IBody::StartActivity failed, activity not available\n" );
+		return false;
+	}
+
+	if ( m_currentActivity != ACT_INVALID )
+	{
+		GetBot()->OnAnimationActivityInterrupted( m_currentActivity );
+	}
+
+	m_pBot->SetPlaybackRate( 1.0f );
+	m_pBot->ResetSequence( m_iSequence );
+	m_pBot->SetCycle( 0.0f );
+	m_pBot->ResetSequenceInfo();
+
+	m_activityFlags = flags;
+	m_currentActivity = act;
+
+	if ( act != ACT_LAND && act != ACT_GLIDE && !( flags & ACTIVITY_TRANSITORY ) )
+	{
+		m_desiredActivity = act;
+		m_desiredActivityFlags = flags;
+	}
+
+	return true;
 }
 
 void CBotAIBody::OnLandOnGround( CBaseEntity *ground )

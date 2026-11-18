@@ -58,7 +58,7 @@ private:
 	Activity m_desiredActivity;
 	unsigned int m_activityFlags;
 	unsigned int m_desiredActivityFlags;
-	PostureType m_actualPosture;
+	int m_iSequence;
 	CountdownTimer m_touchTriggerTimer;
 	Vector m_lastTouchPos;
 	float m_flHullWidth;
