@@ -76,7 +76,7 @@ public:
 	virtual void			GameFrame( bool simulating );
 	virtual void			LevelShutdown( void );
 
-	virtual void			ClientActive( edict_t *pEntity, bool bLoadGame );
+	virtual void			ClientActive( edict_t *pEntity, bool bLoadGame, bool bIsFakeClient );
 	virtual void			ClientDisconnect( edict_t *pEntity );
 	virtual void			ClientPutInServer( edict_t *pEntity, char const *playername );
 	virtual void			SetCommandClient( int index );
