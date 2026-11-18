@@ -27,7 +27,7 @@ LINUX = os.path.join(TREE, 'devtools', 'bytematch', 'bms', 'linux')
 sys.path.insert(0, LINUX)
 RETAIL = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/server_srv.so'
 IMAGE = 'registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0'
-CONTAINER = 'bms-cb-ai-scout'
+CONTAINER = 'bms-cb-ai-r2-scout'
 OBJ = os.path.join(TREE, 'game', 'server', 'obj_cbai')
 MANIFEST = os.path.join(TREE, 'devtools', 'bytematch', 'bms', 'manifest-server', 'server.manifest.json')
 FILES = [l.strip() for l in open(os.path.join(HERE, 'files.txt')) if l.strip()]
