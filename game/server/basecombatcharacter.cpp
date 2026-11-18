@@ -3199,7 +3199,7 @@ void CBaseCombatCharacter::SetActiveWeapon( CBaseCombatWeapon *pNewWeapon )
 Vector CBaseCombatCharacter::GetAttackSpread( CBaseCombatWeapon *pWeapon, CBaseEntity *pTarget )
 {
 	if ( pWeapon )
-		return pWeapon->GetBulletSpread(GetCurrentWeaponProficiency());
+		return pWeapon->GetBulletSpread( pWeapon->GetCurrentAttackMode(), GetCurrentWeaponProficiency() );
 	return VECTOR_CONE_15DEGREES;
 }
 

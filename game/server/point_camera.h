@@ -37,6 +37,7 @@ public:
 	void InputSetOnAndTurnOthersOff( inputdata_t &inputdata );
 	void InputSetOn( inputdata_t &inputdata );
 	void InputSetOff( inputdata_t &inputdata );
+	void InputSetFrameRate( inputdata_t &inputdata );
 
 private:
 	float m_TargetFOV;
@@ -51,6 +52,7 @@ private:
 	CNetworkVar( float, m_flFogMaxDensity );
 	CNetworkVar( bool, m_bActive );
 	CNetworkVar( bool, m_bUseScreenAspectRatio );
+	CNetworkVar( int, m_nFrameRate );
 
 	// Allows the mapmaker to control whether a camera is active or not
 	bool	m_bIsOn;
