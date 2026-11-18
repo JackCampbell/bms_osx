@@ -1,9 +1,9 @@
 # object link order of server_srv.so (loose objects, then archive members as pulled)
 
    0  loose                    common/language.cpp                                                    sdk-modified               9 fn      863 B
-   1  loose                    common/randoverride.cpp                                                sdk-unchanged              2 fn       49 B
-   2  loose                    game/server/bms/bms_triggers.cpp                                       crowbar-new              121 fn     4087 B
-   3  loose                    game/server/bms/ai_allymanager.cpp                                     sdk-relocated             57 fn     4086 B
+   1  loose                    common/randoverride.cpp                                                sdk-modified             108 fn     1729 B
+   2  loose                    game/server/bms/bms_triggers.cpp                                       crowbar-new               14 fn     2403 B
+   3  loose                    game/server/bms/ai_allymanager.cpp                                     sdk-relocated             58 fn     4090 B
    4  loose                    game/server/serverbenchmark_base.cpp                                   sdk-unchanged             20 fn     5339 B
    5  loose                    game/server/vote_controller.cpp                                        sdk-modified             126 fn    41847 B
    6  loose                    game/shared/achievementmgr.cpp                                         sdk-modified             108 fn    25823 B
@@ -22,17 +22,17 @@
   19  loose                    game/shared/baseprojectile.cpp                                         sdk-modified              19 fn     3167 B
   20  loose                    game/shared/baseviewmodel_shared.cpp                                   sdk-modified              32 fn     8041 B
   21  loose                    game/shared/base_playeranimstate.cpp                                   sdk-unchanged             60 fn    20905 B
-  22  loose                    game/shared/beam_shared.cpp                                            sdk-modified              69 fn    55363 B
+  22  loose                    game/shared/beam_shared.cpp                                            sdk-modified              68 fn    38779 B
   23  loose                    game/shared/bms/bm_ai_depositions.cpp                                  crowbar-new                1 fn      123 B
-  24  loose                    game/shared/bms/bm_playeranimstate.cpp                                 crowbar-new               58 fn    20793 B
+  24  loose                    game/shared/bms/bm_playeranimstate.cpp                                 crowbar-new               59 fn    37377 B
   25  loose                    game/shared/bms/bms_ammodef.cpp                                        crowbar-new                2 fn     3220 B
-  26  loose                    game/shared/bms/bms_gamemovement.cpp                                   crowbar-new               31 fn    14081 B
-  27  loose                    game/shared/bms/bms_gamevars_shared.cpp                                crowbar-new               15 fn     2685 B
+  26  loose                    game/shared/bms/bms_gamemovement.cpp                                   crowbar-new               30 fn    13022 B
+  27  loose                    game/shared/bms/bms_gamevars_shared.cpp                                crowbar-new               16 fn     3744 B
   28  loose                    game/shared/bms/bms_gib_manager_shared.cpp                             crowbar-new                1 fn      123 B
   29  loose                    game/shared/bms/bms_movedata.cpp                                       crowbar-new               11 fn     1536 B
-  30  loose                    game/shared/bms/bms_player_shared.cpp                                  crowbar-new              215 fn    47902 B
-  31  loose                    game/shared/bms/bms_ragdoll_manager.cpp                                crowbar-new               41 fn    17499 B
-  32  loose                    game/shared/bms/bms_shareddefs.cpp                                     crowbar-new                1 fn      203 B
+  30  loose                    game/shared/bms/bms_player_shared.cpp                                  crowbar-new              214 fn    47875 B
+  31  loose                    game/shared/bms/bms_ragdoll_manager.cpp                                crowbar-new               19 fn     7980 B
+  32  loose                    game/shared/bms/bms_shareddefs.cpp                                     crowbar-new               24 fn     9749 B
   33  loose                    game/shared/bms/bms_shared_utils.cpp                                   crowbar-new                1 fn      123 B
   34  loose                    game/shared/bms/bms_usermessages.cpp                                   crowbar-new                1 fn      123 B
   35  loose                    game/shared/bms/bm_damage.cpp                                          crowbar-new                1 fn      123 B
@@ -67,10 +67,10 @@
   64  loose                    game/shared/bms/hl_gamemovement.cpp                                    sdk-relocated             40 fn    22909 B
   65  loose                    game/shared/bms/info_teleport_destination.cpp                          crowbar-new               14 fn     1436 B
   66  loose                    game/shared/bms/lensflare.cpp                                          crowbar-new               42 fn    27473 B
-  67  loose                    game/shared/bms/bm_params_manager.cpp                                  crowbar-new               73 fn    11214 B
+  67  loose                    game/shared/bms/bm_params_manager.cpp                                  crowbar-new               67 fn    11035 B
   68  loose                    game/shared/bms/bm_params_player.cpp                                   crowbar-new                1 fn      123 B
-  69  loose                    game/shared/bms/bm_params_weapons.cpp                                  crowbar-new               21 fn     3458 B
-  70  loose                    game/shared/bms/playercollector.cpp                                    crowbar-new                3 fn      857 B
+  69  loose                    game/shared/bms/bm_params_weapons.cpp                                  crowbar-new               24 fn     3385 B
+  70  loose                    game/shared/bms/playercollector.cpp                                    crowbar-new                6 fn     1109 B
   71  loose                    game/shared/bms/prop_xen_healingpool.cpp                               crowbar-new               37 fn     6444 B
   72  loose                    game/shared/bms/prop_xen_pushpad.cpp                                   crowbar-new               19 fn    10673 B
   73  loose                    game/shared/bms/te_bullet.cpp                                          crowbar-new               27 fn    19759 B
@@ -139,16 +139,16 @@
  136  loose                    game/shared/predictableid.cpp                                          sdk-unchanged             20 fn     1474 B
  137  loose                    game/shared/predictioncopy_helpers.cpp                                 crowbar-new                1 fn      123 B
  138  loose                    game/shared/props_shared.cpp                                           sdk-modified              28 fn    25660 B
- 139  loose                    game/shared/querycache.cpp                                             sdk-unchanged             30 fn     5510 B
- 140  loose                    game/shared/ragdoll_shared.cpp                                         sdk-modified              20 fn    13146 B
+ 139  loose                    game/shared/querycache.cpp                                             sdk-unchanged             29 fn     5471 B
+ 140  loose                    game/shared/ragdoll_shared.cpp                                         sdk-modified              21 fn    13185 B
  141  loose                    game/shared/rope_helpers.cpp                                           sdk-unchanged              4 fn      945 B
  142  loose                    game/shared/saverestore.cpp                                            sdk-unchanged            189 fn    41925 B
  143  loose                    game/shared/SceneCache.cpp                                             sdk-modified               9 fn     3012 B
  144  loose                    game/shared/sceneentity_shared.cpp                                     sdk-unchanged              7 fn      794 B
  145  loose                    game/shared/script_intro_shared.cpp                                    sdk-unchanged              2 fn      413 B
- 146  loose                    game/shared/sequence_Transitioner.cpp                                  sdk-modified              11 fn     2457 B
+ 146  loose                    game/shared/sequence_Transitioner.cpp                                  sdk-modified               4 fn     1702 B
  147  loose                    game/shared/sessionmanager.cpp                                         crowbar-new                1 fn      123 B
- 148  loose                    game/shared/sheetsimulator.cpp                                         sdk-unchanged             40 fn     9976 B
+ 148  loose                    game/shared/sheetsimulator.cpp                                         sdk-modified              47 fn    10731 B
  149  loose                    game/shared/simtimer.cpp                                               sdk-unchanged             13 fn     1658 B
  150  loose                    game/shared/singleplay_gamerules.cpp                                   sdk-unchanged             52 fn     1902 B
  151  loose                    game/shared/SoundEmitterSystem.cpp                                     sdk-unchanged             44 fn    23391 B
@@ -166,8 +166,8 @@
  163  loose                    game/shared/voice_gamemgr.cpp                                          sdk-unchanged             15 fn     2803 B
  164  loose                    game/shared/weapon_parse.cpp                                           sdk-modified               1 fn      123 B
  165  loose                    game/shared/weapon_proficiency.cpp                                     sdk-unchanged              2 fn      160 B
- 166  loose                    public/bone_setup.cpp                                                  sdk-modified             162 fn    86620 B
- 167  loose                    public/CharacterFile.cpp                                               crowbar-new               14 fn     3997 B
+ 166  loose                    public/bone_setup.cpp                                                  sdk-unchanged            146 fn    85187 B
+ 167  loose                    public/CharacterFile.cpp                                               crowbar-new               30 fn     5430 B
  168  loose                    public/collisionutils.cpp                                              sdk-unchanged             51 fn    36488 B
  169  loose                    public/dt_send.cpp                                                     sdk-modified              42 fn     7002 B
  170  loose                    public/dt_utlvector_common.cpp                                         sdk-unchanged              4 fn      322 B
@@ -185,8 +185,8 @@
  182  loose                    public/simple_physics.cpp                                              sdk-unchanged              4 fn      761 B
  183  loose                    public/SoundParametersInternal.cpp                                     sdk-unchanged             21 fn     5495 B
  184  loose                    public/stringregistry.cpp                                              sdk-unchanged             19 fn     4436 B
- 185  loose                    public/studio.cpp                                                      sdk-unchanged             83 fn    25717 B
- 186  loose                    public/tier0/afxmem_override.cpp                                       sdk-modified              13 fn      703 B
+ 185  loose                    public/studio.cpp                                                      sdk-unchanged             81 fn    25610 B
+ 186  loose                    public/tier0/afxmem_override.cpp                                       sdk-modified              15 fn      810 B
  187  loose                    game/server/ai_activity.cpp                                            sdk-unchanged              6 fn    65446 B
  188  loose                    game/server/ai_baseactor.cpp                                           sdk-modified             304 fn    44175 B
  189  loose                    game/server/ai_basehumanoid.cpp                                        sdk-modified              14 fn     3865 B
@@ -222,8 +222,8 @@
  219  loose                    game/server/ai_moveshoot.cpp                                           sdk-modified              13 fn     4221 B
  220  loose                    game/server/ai_movesolver.cpp                                          sdk-unchanged              9 fn     4073 B
  221  loose                    game/server/ai_namespaces.cpp                                          sdk-unchanged             14 fn     1152 B
- 222  loose                    game/server/ai_navigator.cpp                                           sdk-unchanged            163 fn    56317 B
- 223  loose                    game/server/ai_network.cpp                                             sdk-modified              28 fn     8183 B
+ 222  loose                    game/server/ai_navigator.cpp                                           sdk-unchanged            162 fn    56302 B
+ 223  loose                    game/server/ai_network.cpp                                             sdk-modified              29 fn     8198 B
  224  loose                    game/server/ai_networkmanager.cpp                                      sdk-modified              79 fn    53382 B
  225  loose                    game/server/ai_node.cpp                                                sdk-unchanged             12 fn     2310 B
  226  loose                    game/server/ai_pathfinder.cpp                                          sdk-unchanged             49 fn    27932 B
@@ -254,14 +254,14 @@
  251  loose                    game/server/baseflex.cpp                                               sdk-unchanged            107 fn    50934 B
  252  loose                    game/server/basemultiplayerplayer.cpp                                  sdk-unchanged             41 fn     5776 B
  253  loose                    game/server/basetempentity.cpp                                         sdk-unchanged             15 fn     1266 B
- 254  loose                    game/server/baseviewmodel.cpp                                          sdk-unchanged             14 fn     2218 B
- 255  loose                    game/server/base_gameinterface.cpp                                     sdk-unchanged              3 fn      202 B
+ 254  loose                    game/server/baseviewmodel.cpp                                          sdk-unchanged             13 fn     2196 B
+ 255  loose                    game/server/base_gameinterface.cpp                                     sdk-unchanged              4 fn      224 B
  256  loose                    game/server/base_transmit_proxy.cpp                                    sdk-unchanged              7 fn      477 B
  257  loose                    game/server/bitstring.cpp                                              sdk-unchanged              1 fn      123 B
  258  loose                    game/server/bmodels.cpp                                                sdk-modified             100 fn    19720 B
- 259  loose                    game/server/bms/achievementsystem.cpp                                  crowbar-new               12 fn     3336 B
+ 259  loose                    game/server/bms/achievementsystem.cpp                                  crowbar-new               14 fn     3382 B
  260  loose                    game/server/bms/ai_behavior_assault_marine.cpp                         crowbar-new                1 fn      123 B
- 261  loose                    game/server/bms/ai_behavior_assault_shared.cpp                         crowbar-new               90 fn    27629 B
+ 261  loose                    game/server/bms/ai_behavior_assault_shared.cpp                         crowbar-new               88 fn    27583 B
  262  loose                    game/server/bms/behaviortreenode_base.cpp                              crowbar-new               18 fn      856 B
  263  loose                    game/server/bms/behaviortreenode_composite_base.cpp                    crowbar-new               13 fn     1549 B
  264  loose                    game/server/bms/behaviortreenode_cooldown.cpp                          crowbar-new               12 fn     1023 B
@@ -298,19 +298,19 @@
  295  loose                    game/server/bms/ai_behavior_makecover.cpp                              crowbar-new               20 fn     5173 B
  296  loose                    game/server/bms/ai_behavior_moveaway.cpp                               crowbar-new               13 fn     2481 B
  297  loose                    game/server/bms/ai_behavior_physbash.cpp                               crowbar-new               22 fn     8345 B
- 298  loose                    game/server/bms/ai_behavior_rappel.cpp                                 sdk-relocated             39 fn    13005 B
- 299  loose                    game/server/bms/ai_behavior_taunt.cpp                                  crowbar-new               18 fn     5092 B
- 300  loose                    game/server/bms/ai_goal_throw_prop.cpp                                 crowbar-new               23 fn     3758 B
+ 298  loose                    game/server/bms/ai_behavior_rappel.cpp                                 sdk-relocated             33 fn    11946 B
+ 299  loose                    game/server/bms/ai_behavior_taunt.cpp                                  crowbar-new                6 fn      880 B
+ 300  loose                    game/server/bms/ai_goal_throw_prop.cpp                                 crowbar-new               30 fn     6587 B
  301  loose                    game/server/bms/ai_motor_track.cpp                                     crowbar-new                1 fn      123 B
- 302  loose                    game/server/bms/ai_rotorwash.cpp                                       crowbar-new               24 fn     7484 B
+ 302  loose                    game/server/bms/ai_rotorwash.cpp                                       crowbar-new               35 fn     9926 B
  303  loose                    game/server/bms/animated_follower.cpp                                  crowbar-new               16 fn     5197 B
  304  loose                    game/server/bms/autoaimsystem.cpp                                      crowbar-new               42 fn     7570 B
  305  loose                    game/server/bms/bms_achievements.cpp                                   crowbar-new              223 fn    19018 B
  306  loose                    game/server/bms/bms_auto_map_loader.cpp                                crowbar-new               18 fn     3786 B
- 307  loose                    game/server/bms/bms_bot_temp.cpp                                       crowbar-new               76 fn    18909 B
+ 307  loose                    game/server/bms/bms_bot_temp.cpp                                       crowbar-new               22 fn     7833 B
  308  loose                    game/server/bms/bms_client.cpp                                         crowbar-new                1 fn      123 B
  309  loose                    game/server/bms/bms_game_instance_data.cpp                             crowbar-new                1 fn      123 B
- 310  loose                    game/server/bms/bms_hitgroup_special.cpp                               crowbar-new                2 fn     1188 B
+ 310  loose                    game/server/bms/bms_hitgroup_special.cpp                               crowbar-new               56 fn    12264 B
  311  loose                    game/server/bms/bms_mp_statistics.cpp                                  crowbar-new               52 fn    21377 B
  312  loose                    game/server/bms/bms_pickup_controller.cpp                              crowbar-new               40 fn    15976 B
  313  loose                    game/server/bms/bms_player.cpp                                         crowbar-new              194 fn    87789 B
@@ -318,9 +318,9 @@
  315  loose                    game/server/bms/bms_tracerbullet.cpp                                   crowbar-new               20 fn     5959 B
  316  loose                    game/server/bms/bm_ambient_generic.cpp                                 crowbar-new                1 fn      175 B
  317  loose                    game/server/bms/bm_eventlog.cpp                                        crowbar-new                7 fn      350 B
- 318  loose                    game/server/bms/bm_heatmap.cpp                                         crowbar-new               26 fn     4191 B
+ 318  loose                    game/server/bms/bm_heatmap.cpp                                         crowbar-new               25 fn     4149 B
  319  loose                    game/server/bms/bm_voicemanager.cpp                                    crowbar-new                1 fn      233 B
- 320  loose                    game/server/bms/ai_bot_attack.cpp                                      crowbar-new              106 fn    58900 B
+ 320  loose                    game/server/bms/ai_bot_attack.cpp                                      crowbar-new              107 fn    58942 B
  321  loose                    game/server/bms/ai_bot_attack_melee.cpp                                crowbar-new               25 fn     2344 B
  322  loose                    game/server/bms/ai_bot_behavior.cpp                                    crowbar-new                1 fn      203 B
  323  loose                    game/server/bms/ai_bot_dead.cpp                                        crowbar-new                9 fn     1252 B
@@ -333,8 +333,8 @@
  330  loose                    game/server/bms/BotAILocoMotion.cpp                                    crowbar-new               51 fn      978 B
  331  loose                    game/server/bms/BotAIVision.cpp                                        crowbar-new               44 fn     6891 B
  332  loose                    game/server/bms/GroundBotAI.cpp                                        crowbar-new                1 fn      123 B
- 333  loose                    game/server/bms/GroundBotAILocomotion.cpp                              crowbar-new               62 fn    21732 B
- 334  loose                    game/server/bms/bot_zombie.cpp                                         crowbar-new               39 fn     4525 B
+ 333  loose                    game/server/bms/GroundBotAILocomotion.cpp                              crowbar-new               61 fn    21552 B
+ 334  loose                    game/server/bms/bot_zombie.cpp                                         crowbar-new               40 fn     4705 B
  335  loose                    game/server/bms/chapterunlocksystem.cpp                                crowbar-new                5 fn      784 B
  336  loose                    game/server/bms/charactersystem.cpp                                    crowbar-new               26 fn    14656 B
  337  loose                    game/server/bms/attackcomponent_base.cpp                               crowbar-new               13 fn      875 B
@@ -343,11 +343,11 @@
  340  loose                    game/server/bms/gamesystem_attackprocessor.cpp                         crowbar-new               10 fn     1181 B
  341  loose                    game/server/bms/coop/director.cpp                                      crowbar-new               20 fn     4308 B
  342  loose                    game/server/bms/coop/director_resource.cpp                             crowbar-new               16 fn     5148 B
- 343  loose                    game/server/bms/coop/director_scenario_survival.cpp                    crowbar-new               51 fn    14912 B
+ 343  loose                    game/server/bms/coop/director_scenario_survival.cpp                    crowbar-new               30 fn     9953 B
  344  loose                    game/server/bms/coop/director_scene_elimination.cpp                    crowbar-new                1 fn      123 B
  345  loose                    game/server/bms/coop/director_spawners.cpp                             crowbar-new                1 fn      123 B
- 346  loose                    game/server/bms/coop/director_spawn_object.cpp                         crowbar-new               12 fn      836 B
- 347  loose                    game/server/bms/cratespewmanager.cpp                                   crowbar-new                9 fn     1631 B
+ 346  loose                    game/server/bms/coop/director_spawn_object.cpp                         crowbar-new               29 fn     5655 B
+ 347  loose                    game/server/bms/cratespewmanager.cpp                                   crowbar-new               13 fn     1771 B
  348  loose                    game/server/bms/dopplereffecthelper.cpp                                crowbar-new               10 fn     3310 B
  349  loose                    game/server/bms/dynamiclighthelper.cpp                                 crowbar-new                1 fn      123 B
  350  loose                    game/server/bms/entity_mp_gamerules.cpp                                crowbar-new               12 fn      955 B
@@ -395,16 +395,16 @@
  392  loose                    game/server/bms/grenade_tank_shell.cpp                                 crowbar-new               13 fn     2002 B
  393  loose                    game/server/bms/grenade_thunderball.cpp                                crowbar-new               20 fn    14087 B
  394  loose                    game/server/bms/grenade_tow.cpp                                        crowbar-new               15 fn     2242 B
- 395  loose                    game/server/bms/grenade_tripmine.cpp                                   crowbar-new               26 fn    16178 B
+ 395  loose                    game/server/bms/grenade_tripmine.cpp                                   crowbar-new               22 fn    15897 B
  396  loose                    game/server/bms/bms_dm_entityfilter.cpp                                crowbar-new                1 fn      165 B
- 397  loose                    game/server/bms/inboundtramhack.cpp                                    crowbar-new                4 fn      389 B
+ 397  loose                    game/server/bms/inboundtramhack.cpp                                    crowbar-new                8 fn      670 B
  398  loose                    game/server/bms/info_dlightmap_update.cpp                              crowbar-new               12 fn     1461 B
  399  loose                    game/server/bms/info_multiplayer_spawn.cpp                             crowbar-new               14 fn     1161 B
  400  loose                    game/server/bms/info_observer_menu.cpp                                 crowbar-new               28 fn     6048 B
  401  loose                    game/server/bms/info_stopallsounds.cpp                                 crowbar-new               10 fn      811 B
  402  loose                    game/server/bms/info_target_command_point.cpp                          crowbar-new               11 fn     1832 B
- 403  loose                    game/server/bms/info_timescale_controller.cpp                          crowbar-new               13 fn     1460 B
- 404  loose                    game/server/bms/item_ammo.cpp                                          crowbar-new               68 fn     4725 B
+ 403  loose                    game/server/bms/info_timescale_controller.cpp                          crowbar-new               12 fn     1082 B
+ 404  loose                    game/server/bms/item_ammo.cpp                                          crowbar-new               69 fn     5103 B
  405  loose                    game/server/bms/item_ammo_box.cpp                                      crowbar-new               28 fn     6195 B
  406  loose                    game/server/bms/item_ammo_canister.cpp                                 crowbar-new               17 fn     8917 B
  407  loose                    game/server/bms/item_ammo_crate.cpp                                    crowbar-new               19 fn     6081 B
@@ -422,8 +422,8 @@
  419  loose                    game/server/bms/misc_dead_hev.cpp                                      crowbar-new               18 fn     7085 B
  420  loose                    game/server/bms/misc_marionettist.cpp                                  crowbar-new               39 fn    13365 B
  421  loose                    game/server/bms/misc_psychokinesis_projectile.cpp                      crowbar-new               16 fn     2428 B
- 422  loose                    game/server/bms/misc_xen_shield.cpp                                    crowbar-new               93 fn    38113 B
- 423  loose                    game/server/bms/mp_round_time.cpp                                      crowbar-new               18 fn     2048 B
+ 422  loose                    game/server/bms/misc_xen_shield.cpp                                    crowbar-new               92 fn    37983 B
+ 423  loose                    game/server/bms/mp_round_time.cpp                                      crowbar-new               19 fn     2178 B
  424  loose                    game/server/bms/bm_nav_area.cpp                                        crowbar-new               60 fn    14054 B
  425  loose                    game/server/bms/bm_nav_file.cpp                                        crowbar-new                1 fn      123 B
  426  loose                    game/server/bms/bm_nav_mesh.cpp                                        crowbar-new                1 fn      203 B
@@ -441,14 +441,14 @@
  438  loose                    game/server/bms/npc_beneathticle.cpp                                   crowbar-new               42 fn    25963 B
  439  loose                    game/server/bms/npc_boid.cpp                                           crowbar-new               41 fn    19471 B
  440  loose                    game/server/bms/npc_bullsquid.cpp                                      crowbar-new              179 fn    25502 B
- 441  loose                    game/server/bms/npc_gargantua.cpp                                      crowbar-new               74 fn    25903 B
- 442  loose                    game/server/bms/npc_gman.cpp                                           sdk-relocated             20 fn     5746 B
+ 441  loose                    game/server/bms/npc_gargantua.cpp                                      crowbar-new               72 fn    25443 B
+ 442  loose                    game/server/bms/npc_gman.cpp                                           sdk-relocated             22 fn     6206 B
  443  loose                    game/server/bms/npc_gonarch.cpp                                        crowbar-new              170 fn   182102 B
- 444  loose                    game/server/bms/npc_gonarchold.cpp                                     crowbar-new                1 fn      123 B
- 445  loose                    game/server/bms/npc_gonarcMortar.cpp                                   crowbar-new               64 fn    27695 B
+ 444  loose                    game/server/bms/npc_gonarchold.cpp                                     crowbar-new                7 fn      290 B
+ 445  loose                    game/server/bms/npc_gonarcMortar.cpp                                   crowbar-new               63 fn    27639 B
  446  loose                    game/server/bms/npc_grunt_snark_grenade.cpp                            crowbar-new                1 fn      175 B
  447  loose                    game/server/bms/npc_headcrab.cpp                                       crowbar-new                1 fn      123 B
- 448  loose                    game/server/bms/npc_hecu_marine.cpp                                    crowbar-new              128 fn    39923 B
+ 448  loose                    game/server/bms/npc_hecu_marine.cpp                                    crowbar-new              123 fn    39812 B
  449  loose                    game/server/bms/npc_houndeye.cpp                                       crowbar-new               51 fn    17883 B
  450  loose                    game/server/bms/npc_human_assassin.cpp                                 crowbar-new               66 fn    28159 B
  451  loose                    game/server/bms/npc_human_commander.cpp                                crowbar-new               21 fn     7131 B
@@ -464,8 +464,8 @@
  461  loose                    game/server/bms/npc_nihiMortars.cpp                                    crowbar-new                1 fn      123 B
  462  loose                    game/server/bms/npc_nihi_animbeam.cpp                                  crowbar-new               22 fn    33807 B
  463  loose                    game/server/bms/npc_nihi_Ballz.cpp                                     crowbar-new               32 fn    43935 B
- 464  loose                    game/server/bms/npc_nihi_portals.cpp                                   crowbar-new               27 fn     7549 B
- 465  loose                    game/server/bms/npc_nihi_Shield.cpp                                    crowbar-new               60 fn    43443 B
+ 464  loose                    game/server/bms/npc_nihi_portals.cpp                                   crowbar-new               23 fn     7449 B
+ 465  loose                    game/server/bms/npc_nihi_Shield.cpp                                    crowbar-new               64 fn    43543 B
  466  loose                    game/server/bms/npc_nihi_teles.cpp                                     crowbar-new               48 fn    12831 B
  467  loose                    game/server/bms/npc_osprey.cpp                                         crowbar-new               60 fn    21711 B
  468  loose                    game/server/bms/npc_plantlight.cpp                                     crowbar-new               28 fn    13514 B
@@ -479,8 +479,8 @@
  476  loose                    game/server/bms/npc_vehicle_lav.cpp                                    crowbar-new               42 fn    11108 B
  477  loose                    game/server/bms/npc_xentacle.cpp                                       crowbar-new               39 fn    14375 B
  478  loose                    game/server/bms/npc_xentree.cpp                                        crowbar-new               37 fn    14727 B
- 479  loose                    game/server/bms/npc_xenturret.cpp                                      crowbar-new               33 fn    15162 B
- 480  loose                    game/server/bms/npc_xen_grunt.cpp                                      crowbar-new              130 fn    44981 B
+ 479  loose                    game/server/bms/npc_xenturret.cpp                                      crowbar-new               38 fn    15273 B
+ 480  loose                    game/server/bms/npc_xen_grunt.cpp                                      crowbar-new              125 fn    44870 B
  481  loose                    game/server/bms/npc_xontroller.cpp                                     crowbar-new              167 fn    71010 B
  482  loose                    game/server/bms/npc_xort.cpp                                           crowbar-new               95 fn    70297 B
  483  loose                    game/server/bms/npc_xortEB.cpp                                         crowbar-new               95 fn    66939 B
@@ -606,8 +606,8 @@
  603  loose                    game/server/h_ai.cpp                                                   sdk-unchanged              5 fn     6510 B
  604  loose                    game/server/info_camera_link.cpp                                       sdk-unchanged             18 fn     4088 B
  605  loose                    game/server/init_factory.cpp                                           sdk-modified               0 fn        0 B
- 606  loose                    game/server/info_overlay_accessor.cpp                                  sdk-unchanged             16 fn     1659 B
- 607  loose                    game/server/intermission.cpp                                           sdk-unchanged              8 fn      848 B
+ 606  loose                    game/server/info_overlay_accessor.cpp                                  sdk-unchanged             14 fn     1569 B
+ 607  loose                    game/server/intermission.cpp                                           sdk-unchanged             10 fn      938 B
  608  loose                    game/server/item_world.cpp                                             sdk-modified              37 fn     8953 B
  609  loose                    game/server/lightglow.cpp                                              sdk-unchanged             18 fn     5504 B
  610  loose                    game/server/lights.cpp                                                 sdk-modified              29 fn     7609 B
@@ -629,8 +629,8 @@
  626  loose                    game/server/nav_area.cpp                                               sdk-unchanged            161 fn    88458 B
  627  loose                    game/server/nav_colors.cpp                                             sdk-unchanged              7 fn     4560 B
  628  loose                    game/server/nav_edit.cpp                                               sdk-unchanged             98 fn    51534 B
- 629  loose                    game/server/nav_entities.cpp                                           sdk-unchanged             77 fn    18717 B
- 630  loose                    game/server/nav_file.cpp                                               sdk-modified              33 fn    31116 B
+ 629  loose                    game/server/nav_entities.cpp                                           sdk-unchanged             75 fn    18096 B
+ 630  loose                    game/server/nav_file.cpp                                               sdk-modified              35 fn    31737 B
  631  loose                    game/server/nav_generate.cpp                                           sdk-unchanged             80 fn    64409 B
  632  loose                    game/server/nav_ladder.cpp                                             sdk-unchanged             20 fn    12024 B
  633  loose                    game/server/nav_merge.cpp                                              sdk-modified              19 fn    11520 B
@@ -653,11 +653,11 @@
  650  loose                    game/server/NextBot/NextBotVisionInterface.cpp                         sdk-unchanged             30 fn    16107 B
  651  loose                    game/server/NextBot/Path/NextBotChasePath.cpp                          sdk-unchanged              3 fn     1170 B
  652  loose                    game/server/NextBot/Path/NextBotPath.cpp                               sdk-unchanged             17 fn    15137 B
- 653  loose                    game/server/NextBot/Path/NextBotPathFollow.cpp                         sdk-modified              24 fn    28973 B
+ 653  loose                    game/server/NextBot/Path/NextBotPathFollow.cpp                         sdk-modified              22 fn    28929 B
  654  loose                    game/server/NextBot/Player/NextBotPlayer.cpp                           sdk-unchanged              1 fn      471 B
- 655  loose                    game/server/NextBot/Player/NextBotPlayerBody.cpp                       sdk-unchanged             44 fn    11280 B
- 656  loose                    game/server/NextBot/Player/NextBotPlayerLocomotion.cpp                 sdk-modified              52 fn    12023 B
- 657  loose                    game/server/NextBot/simple_bot.cpp                                     sdk-unchanged            162 fn    71065 B
+ 655  loose                    game/server/NextBot/Player/NextBotPlayerBody.cpp                       sdk-unchanged             45 fn    11302 B
+ 656  loose                    game/server/NextBot/Player/NextBotPlayerLocomotion.cpp                 sdk-unchanged             52 fn    11970 B
+ 657  loose                    game/server/NextBot/simple_bot.cpp                                     sdk-modified             163 fn    71140 B
  658  loose                    game/server/npc_vehicledriver.cpp                                      sdk-unchanged             50 fn    24056 B
  659  loose                    game/server/particle_fire.cpp                                          sdk-unchanged             14 fn     1593 B
  660  loose                    game/server/particle_light.cpp                                         sdk-unchanged             10 fn      851 B
@@ -803,8 +803,8 @@
  800  archive:libtier1.a       tier1/tier1.cpp                                                        sdk-modified               3 fn      130 B
  801  archive:libtier1.a       tier1/utlbuffer.cpp                                                    sdk-unchanged             69 fn    22816 B
  802  archive:libtier1.a       tier1/utlstring.cpp                                                    sdk-modified              53 fn    11684 B
- 803  archive:libtier1.a       tier1/utlsymbol.cpp                                                    sdk-modified              53 fn    21540 B
- 804  archive:libtier1.a       tier1/qsort_s.cpp                                                      sdk-modified               6 fn     1878 B
+ 803  archive:libtier1.a       tier1/utlsymbol.cpp                                                    sdk-modified              35 fn    13358 B
+ 804  archive:libtier1.a       tier1/qsort_s.cpp                                                      sdk-modified              24 fn    10060 B
  805  archive:libtier1.a       tier1/exprevaluator.cpp                                                crowbar-new                1 fn       59 B
  806  archive:libchoreoobjects.a game/shared/choreoactor.cpp                                            sdk-unchanged             24 fn     3390 B
  807  archive:libchoreoobjects.a game/shared/choreochannel.cpp                                          sdk-unchanged             44 fn    13961 B

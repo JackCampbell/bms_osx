@@ -96,7 +96,11 @@ def explicit_spec_class(dem):
 
 
 def is_template_instance(dem):
-    return '<' in demangled_core(dem or '') and explicit_spec_class(dem) is None
+    """Implicit template instance (COMDAT). Instances over a lambda or other local type of a .cpp
+    function have internal linkage and stay in the TU's .text."""
+    core = demangled_core(dem or '')
+    return '<' in core and explicit_spec_class(dem) is None and 'lambda' not in core and \
+        '{anonymous}' not in core
 
 
 def aff_class(f):
@@ -246,9 +250,37 @@ def main(argv):
             meth = core.rsplit('::', 1)[-1] if '::' in core else ''
             special = meth.startswith('~') or meth == cls.rsplit('::', 1)[-1] or meth.startswith('operator=')
             kind = 'comdat' if (special and cls in I.classes) else 'unknown'
-        return dict(kind=kind, cands=cands, hdr=hdr, via=via, files=files)
+        # functions that cannot live in a COMDAT section
+        clone = S.CLONE.search(n0) is not None
+        base0 = look[0] if look else n0
+        text_sure = (base0.startswith('_ZL') or n0.startswith('__tcf_') or explicit_spec_class(dem) is not None or
+                     any(not S.is_header(r[1]) and not r[5] and not r[6] for r in recs) or
+                     (bool(refs) and not any(S.norm(n) in ref_comdat for n in look)))
+        if clone and not base0.startswith('_ZL'):
+            text_sure = False
+        phase = 'text' if text_sure else 'tail' if kind == 'comdat' and not clone else None
+        return dict(kind=kind, cands=cands, hdr=hdr, via=via, files=files, phase=phase)
 
     ev = [classify_fn(f) for f in main_f]
+    # validation: MS_HOLDOUT=<fraction> hides that share of the .cpp anchors (they become unknown
+    # functions) and reports how many the other evidence puts back into their TU
+    # MS_HOLDOUT_TU=<fraction> hides every anchor of that share of the .cpp files instead (a TU then
+    # looks like a Crowbar file: only data, static-initializer, name and class evidence remain)
+    holdout = {}
+    if os.environ.get('MS_HOLDOUT') or os.environ.get('MS_HOLDOUT_TU'):
+        import random
+        rnd = random.Random(int(os.environ.get('MS_SEED', '1')))
+        hide_tu = set()
+        if os.environ.get('MS_HOLDOUT_TU'):
+            paths = sorted({p for e in ev if e['kind'] == 'anchor' for p in e['cands']})
+            hide_tu = {p for p in paths if rnd.random() < float(os.environ['MS_HOLDOUT_TU'])}
+        for i, e in enumerate(ev):
+            if e['kind'] != 'anchor' or e['via'] != 'index':
+                continue
+            if (hide_tu and set(e['cands']) & hide_tu) or \
+                    (os.environ.get('MS_HOLDOUT') and rnd.random() < float(os.environ['MS_HOLDOUT'])):
+                holdout[i] = e['cands']
+                ev[i] = dict(kind='unknown', cands=[], hdr=[], via=None, files=[], phase=None)
 
     # ---------- slots and their identity ----------
     slots = [dict(base=f['names'][0][len('_GLOBAL__sub_I_'):], startup=f['a'], kind='startup') for f in startup]
@@ -364,6 +396,8 @@ def main(argv):
     # ---------- emission scores ----------
     N = len(main_f)
     A_STRONG, A_WEAK, A_MISS, DATA_W, CLASS_W, NAME_W, INIT_W, MOVE = 10.0, 3.0, -3.0, 2.0, 1.5, 2.0, 10.0, -1.0
+    PHASE = -8.0
+    phase = [e.get('phase') for e in ev]
     slot_key = collections.defaultdict(list)
     for k, s in enumerate(slots):
         slot_key[squash(s['base'])].append(k)
@@ -448,39 +482,55 @@ def main(argv):
         miss.append(A_MISS if e['strong'] else 0.0)
 
     def viterbi(rows):
-        """Monotone path: each function stays in its predecessor's slot or moves to any later one."""
+        """Monotone two-phase path. Each TU is [own .text functions][COMDAT sections it emitted first];
+        a function stays in its predecessor's slot (text -> text, text/tail -> tail) or starts the
+        text phase of any later slot. Known COMDATs are penalised in the text phase, functions that
+        cannot be COMDAT (statics, explicit specialisations, .cpp definitions) in the tail."""
         ar = np.arange(NS)
-        V = None
-        bp = np.zeros((N, NS), dtype=np.int32)
+        Vt = Vc = None
+        bt = np.zeros((N, NS), dtype=np.int16)   # text-state backpointer: state id (tail = NS + slot)
+        bc = np.zeros((N, NS), dtype=np.int16)
         for i in range(N):
             em = np.full(NS, miss[i])
             for k, v in rows[i].items():
                 em[k] = v
-            if V is None:
-                V, bp[i] = em, ar
+            et = em + (PHASE if phase[i] == 'tail' else 0.0)
+            # unforced functions stay in the text phase until the TU's first known COMDAT
+            ec = em + (PHASE if phase[i] == 'text' else -0.01 if phase[i] is None else 0.0)
+            if Vt is None:
+                Vt, Vc = et, ec + PHASE
+                bt[i], bc[i] = ar, ar
                 continue
-            pm = np.maximum.accumulate(V)
+            best = np.maximum(Vt, Vc)
+            best_id = np.where(Vt >= Vc, ar, ar + NS)
+            pm = np.maximum.accumulate(best)
             is_new = np.empty(NS, dtype=bool)
             is_new[0] = True
-            is_new[1:] = V[1:] > pm[:-1]
+            is_new[1:] = best[1:] > pm[:-1]
             am = np.maximum.accumulate(np.where(is_new, ar, 0))
             come = np.full(NS, -np.inf)
             come[1:] = pm[:-1] + MOVE
-            from_idx = np.zeros(NS, dtype=np.int32)
-            from_idx[1:] = am[:-1]
+            from_id = np.zeros(NS, dtype=np.int64)
+            from_id[1:] = best_id[am[:-1]]
             # on ties enter the later slot as late as possible: unevidenced code between two
             # TUs' evidence stays with the earlier TU
-            stay = V > come
-            V = np.where(stay, V, come) + em
-            bp[i] = np.where(stay, ar, from_idx)
+            stay = Vt > come
+            nVt = np.where(stay, Vt, come) + et
+            bt[i] = np.where(stay, ar, from_id)
+            from_tail = Vc >= Vt
+            nVc = np.where(from_tail, Vc, Vt) + ec
+            bc[i] = np.where(from_tail, ar + NS, ar)
+            Vt, Vc = nVt, nVc
         lab = np.zeros(N, dtype=np.int32)
-        k = int(np.argmax(V))
+        ph = np.zeros(N, dtype=np.int8)
+        st = int(np.argmax(np.concatenate([Vt, Vc])))
         for i in range(N - 1, -1, -1):
-            lab[i] = k
-            k = bp[i][k]
-        return lab
+            k, tail = st % NS, st >= NS
+            lab[i], ph[i] = k, tail
+            st = int(bc[i][k] if tail else bt[i][k])
+        return lab, ph
 
-    lab = viterbi(rows)
+    lab, ph = viterbi(rows)
     cls_slot = collections.defaultdict(collections.Counter)
     for i, f in enumerate(main_f):
         e = ev[i]
@@ -496,7 +546,7 @@ def main(argv):
             tot = sum(cls_slot[c].values())
             for k, v in cls_slot[c].most_common(2):
                 rows[i][k] = rows[i].get(k, 0) + CLASS_W * v / tot
-    lab = viterbi(rows)
+    lab, ph = viterbi(rows)
 
     out_f = []
     for i, f in enumerate(main_f):
@@ -518,8 +568,15 @@ def main(argv):
             how = 'adjacency'
         out_f.append(dict(a=f['a'], size=f['size'], name=f['names'][0] if f['names'] else None,
                           dem=f['dem'][0] if f['dem'] else None, slot=k, kind=e['kind'], how=how,
+                          phase='tail' if ph[i] else 'text',
                           cands=e['cands'], via=e.get('via'), hdr=e.get('hdr', []),
                           dvotes={str(x): v for x, v in e['dvotes'].items()}, cmp=CMP.get(f['a'])))
+    if holdout:
+        judged = [(i, c) for i, c in holdout.items() if any(p in path_slot for p in c)]
+        ok = sum(1 for i, c in judged if slots[int(lab[i])].get('path') in c)
+        print(f'holdout: {len(judged)} hidden anchors with a TU of their own, {ok} placed back '
+              f'({100 * ok / max(1, len(judged)):.1f}%)')
+        return
     res = dict(slots=slots, funcs=out_f, data_ranges={str(k): v for k, v in rng.items()},
                owner={str(D.objs[oi][0]): k for oi, k in owner.items()}, first_lib=first_lib)
     json.dump(res, open(cfg.scratch('assign_srv.json'), 'w'))

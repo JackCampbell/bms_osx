@@ -196,7 +196,8 @@ def main(argv):
             n = S.norm(nm) if nm else None
             cmpv = CMP.get(a)
             row = dict(srv=a, so=PORT.get(a, [None])[0], size=f['size'], name=nm, dem=f['dem'][0] if f['dem'] else None,
-                       kind=kind, how=af['how'] if af else f['region'], sdk_def=(af or {}).get('cands', [])[:2],
+                       kind=kind, how=af['how'] if af else f['region'], phase=(af or {}).get('phase', f['region']),
+                       sdk_def=(af or {}).get('cands', [])[:2],
                        header=(af or {}).get('hdr', [])[:1], ref=cmpv[0] if cmpv else None)
             if len(f['names']) > 1:
                 row['aliases'] = f['names'][1:]
@@ -255,6 +256,8 @@ def main(argv):
                         classification=cls, code_match=grade, why=why, stats=stats,
                         n_functions=len(functions), bytes=sum(r['size'] for r in functions),
                         n_comdat=sum(1 for r in functions if r['kind'] == 'comdat'),
+                        n_comdat_tail=sum(1 for r in functions if r['phase'] == 'tail'),
+                        n_text=sum(1 for r in functions if r['phase'] != 'tail'),
                         evidence=dict(ev), classes=[c for c, _ in classes.most_common()],
                         srv_range=[addrs[0], addrs[-1] + rf[addrs[-1]]['size']] if addrs else None,
                         data_bss=A['data_ranges'].get(str(k)),
@@ -295,6 +298,10 @@ def main(argv):
                       'kind: anchor (defined in a .cpp of the SDK/leak index), comdat (header inline / template '
                       'instance; placed in the first TU that emitted it), unknown (no SDK definition), moved (SDK '
                       'function whose SDK file has no TU of its own), local-hdr (static function from a header)',
+                      'phase: text (the TU\'s own .text) or tail (after the TU\'s first COMDAT: inline/template '
+                      'code; unknown functions here are most likely inline in a header)',
+                      'how: evidence that placed the function in this TU (anchor, anchor-same-name, '
+                      'static-init, data, class, adjacency = only its neighbours)',
                       'ref: same-name comparison against the scout g++-4.8 SDK/leak reference objects'],
                totals={}, tus=tus, sdk_removed=removed)
     tot = collections.defaultdict(lambda: dict(files=0, functions=0, bytes=0))
@@ -308,7 +315,7 @@ def main(argv):
     man['coverage'] = dict(functions=sum(t['n_functions'] for t in tus), srv_functions=len(R['funcs']),
                            ported_to_server_so=nso)
     os.makedirs(cfg.LANE, exist_ok=True)
-    fields = ['srv', 'so', 'size', 'kind', 'how', 'name', 'dem', 'sdk_def', 'header', 'ref', 'aliases']
+    fields = ['srv', 'so', 'size', 'kind', 'phase', 'how', 'name', 'dem', 'sdk_def', 'header', 'ref', 'aliases']
     man['function_fields'] = fields
 
     def packed(t):
