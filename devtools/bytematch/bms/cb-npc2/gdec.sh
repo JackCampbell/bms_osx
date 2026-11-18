@@ -20,8 +20,11 @@ for f in t['functions']:
     if f['kind'] != 'startup' and rx.search(f['dem'] or f['name']):
         print(hex(f['srv']), f['dem'])
 EOF
-"$GH/support/analyzeHeadless" "$WORK/proj" bms -process server_srv.so -noanalysis -readOnly \
+"$GH/support/analyzeHeadless" "$WORK/proj" bms -process server_srv.so -noanalysis \
   -scriptPath "$HERE/ghidra" -postScript DecompAddrs.java "$ADDRS" "$OUT/$TU.c" > "$OUT/$TU.ghidra.log" 2>&1 \
   || { tail -20 "$OUT/$TU.ghidra.log"; exit 1; }
 rm -f "$ADDRS"
+PY=${PY:-$TREE/devtools/bytematch/.venv-bms/bin/python}
+[ -x "$PY" ] || PY=/Users/yashsingh/.t3/worktrees/source-engine/t3-41e39ccd-5d351e312cfae4a8/devtools/bytematch/.venv-bms/bin/python
+"$PY" "$HERE/gsym.py" "$OUT/$TU.c"
 echo "$OUT/$TU.c: $(grep -c '^// ====' "$OUT/$TU.c") functions"

@@ -22,6 +22,17 @@ public class DecompAddrs extends GhidraScript {
 				if (!l.isBlank()) lines.add(l.trim());
 			}
 		}
+		// without auto-analysis the PIC thunks have no call fixups; set them so %ebx/%ecx become GOT constants
+		String[] regs = {"ax", "bx", "cx", "dx", "si", "di"};
+		for (String r : regs) {
+			for (ghidra.program.model.symbol.Symbol sym : currentProgram.getSymbolTable().getSymbols("__x86.get_pc_thunk." + r)) {
+				Address ta = sym.getAddress();
+				disassemble(ta);
+				Function tf = getFunctionAt(ta);
+				if (tf == null) tf = createFunction(ta, null);
+				if (tf != null) tf.setCallFixup("get_pc_thunk_" + r);
+			}
+		}
 		DecompInterface ifc = new DecompInterface();
 		DecompileOptions opts = new DecompileOptions();
 		ifc.setOptions(opts);
@@ -32,11 +43,14 @@ public class DecompAddrs extends GhidraScript {
 		try (PrintWriter out = new PrintWriter(new FileWriter(args[1]))) {
 			for (String l : lines) {
 				String[] parts = l.split("\\s+", 2);
-				Address a = toAddr(Long.decode(parts[0]));
+				// manifest addresses are ELF virtual addresses; Ghidra loads the .so at its image base
+				Address a = currentProgram.getImageBase().add(Long.decode(parts[0]));
+				disassemble(a);
 				Function f = getFunctionAt(a);
 				if (f == null) {
-					disassemble(a);
 					f = createFunction(a, null);
+				} else {
+					ghidra.app.cmd.function.CreateFunctionCmd.fixupFunctionBody(currentProgram, f, monitor);
 				}
 				out.println("// ==== " + l);
 				if (f == null) {
