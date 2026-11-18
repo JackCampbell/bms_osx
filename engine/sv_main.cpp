@@ -1712,10 +1712,6 @@ void CGameServer::SetHibernating( bool bHibernating )
 
 		// Heartbeat ASAP
 		Steam3Server().SendUpdatedServerDetails();
-		if ( Steam3Server().SteamGameServer() )
-		{
-			Steam3Server().SteamGameServer()->ForceHeartbeat();
-		}
 	}
 }
 
@@ -2296,10 +2292,6 @@ bool SV_ActivateServer()
 
 	// Heartbeat the master server in case we turned SrcTV on or off.
 	Steam3Server().SendUpdatedServerDetails();
-	if ( Steam3Server().SteamGameServer() )
-	{
-		Steam3Server().SteamGameServer()->ForceHeartbeat();
-	}
 
 	COM_TimestampedLog( "SV_ActivateServer(finished)" );
 

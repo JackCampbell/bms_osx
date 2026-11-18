@@ -1,8 +1,13 @@
 # Request patches from the engine lane (`bms-engine`)
 
-Header changes outside `engine/` that the engine_srv numbers depend on. Each was measured
-locally with `devtools/bytematch/bms/engine/apply_requests.sh` (applies all of them to the
-working tree; `-R` reverts). Owner lane in brackets.
+Header changes outside `engine/` that the engine_srv numbers depend on. Owner lane in brackets.
+
+**Status (bms-engine-r2):** bms-headers applied every bms-headers patch below except
+`engine-iappsystem.patch` (superseded by its own CS:GO `IAppSystem`) by `0807fcd0`; the tier1
+`GetTier` change is bms-tier's (`headers-appsystem-tier1.patch`). The engine numbers are now
+measured with `devtools/bytematch/bms/engine/overlay.sh`, which puts bms-headers' `public/` and
+`common/` and bms-tier's tier headers into the working tree, plus the two Steamworks 1.52 items
+at the end of the table, which are still open. The older patches stay here for reference.
 
 | Patch | Owner | Change | Evidence |
 |---|---|---|---|
@@ -18,6 +23,9 @@ working tree; `-R` reverts). Owner lane in brackets.
 | `engine-multiblend-disp.patch` | bms-headers | CS:GO multiblend displacements: `CCoreDispSurface::m_MultiBlends[4]`, `m_AlphaBlends[4]`, `m_vBlendColors[4][4]` after `m_Alphas` (Init: zero, zero, (1,1,1)); `CCoreDispInfo` gains an (uninitialized) dword after `m_pTris`; `CDispCollTree::m_nSurfaceProps[4]` | `CCoreDispSurface::CalcLuxelCoords` reads `m_nLuxelU` at 0x258 (was 0x118); retail `Init` stores; `CCoreDispInfo` ctor skips +0x300; `CDispCollTree` ctor writes four shorts at 0x6c..0x72; retail `InitDispInfo(..., CDispMultiBlend const*)`. engine_srv +76 exact. The multiblend `InitDispInfo` overloads and loaders are not reconstructed yet |
 | `engine-modelinfo.patch` | bms-headers | CS:GO `IVModelInfo::UsesEnvCubemap`/`UsesStaticLighting` after `UnregisterModelLoadCallback` | retail `CModelInfoServer` vtable; bodies test model flags 0x400 and 0x2000/0x200 with `r_bakedvertexlit_streams` |
 | `engine-tier1-gettier.patch` | bms-tier | `CTier1AppSystem::GetTier` returns `APP_SYSTEM_TIER1` | retail `CTier1AppSystem<IDedicatedServerAPI,0>::GetTier` |
+| `../engine/steamworks152.py` (script, not a patch) | bms-headers | `public/steam/` becomes the Steamworks SDK 1.52 headers: taken from the gbe_fork repo's `sdk_includes` at its "SDK 1.52" commit `98b149b9`, with the emulator's own edits undone (CRLF/BOM, `STEAM_WIN32`, versioned-interface includes, `S_API_EXPORT`, `steam_bool`, un-deprecated `SendUser*`, `m_pSteamApps` in `CSteamGameServerAPIContext`). Files 1.52 lacks stay | retail engine_srv requests `SteamClient020`, `SteamGameServer014`, `SteamUtils010`, `SteamNetworking006`, `STEAMHTTP_INTERFACE_VERSION003`, `STEAMUGC_INTERFACE_VERSION015` (only SDK 1.52 has this set); `CSteam3Server` zeroes a 32-byte context and `Activate` fills exactly 8 accessors (client, game server, utils, networking, stats, HTTP, inventory, UGC). engine_srv +55 exact (41 in `sv_steamauth.o`). The HL2 tree's Valve 1.60 headers were the reference for what the emulator changed |
+| `engine-csgo-disp-multiblend.patch` (against bms-headers `0807fcd0`) | bms-headers | CS:GO `CoreDispVert_t` multiblend fields after `m_Alpha` (`Vector4D m_MultiBlend`, `Vector4D m_AlphaBlend`, `Vector m_vBlendColors[4]`; 0x90 -> 0xe0 bytes); CS:GO `CCoreDispInfo::InitDispInfo( ..., int nFlags, const CDispMultiBlend *pvMultiBlends )` overloads (store `nFlags` in the dword after `m_pTris`, now `m_nFlags`; init the vertex blend data to 0/0/(1,1,1); copy the blends when `DISP_INFO_FLAG_HAS_MULTIBLEND` is set and blends are given, else clear the flag); `DISP_INFO_FLAG_HAS_MULTIBLEND` 0x40000000, `DISP_INFO_FLAG_MAGIC` 0x80000000; `LUMP_DISP_MULTIBLEND` = 61 (CS:GO uses 63) | retail `GetTriPos` etc. index verts with `imul 0xe0`; retail `InitDispInfo(int, int, float, float*, Vector*, float*, int, CDispMultiBlend const*)` stores 0 at +0x8c, 0x90..0xac and 1.0f at 0xb0 + 12*i, `nFlags` at `this+0x300`, tests 0x40000000; the loaders open lump 0x3d and read 0x50-byte blends when `minTess & 0x40000000`. engine_srv +36 exact (builddisp 54 -> 81 of 82) with the engine-side loader changes |
+| `engine-steamworks152-steamid.patch` | bms-headers | `common/steamid.cpp`: `k_unSteamUserDesktopInstance` is `k_unSteamUserDefaultInstance` in SDK 1.52 | compile fix only (same value, 1) |
 
 The sendprop, spatial partition and Ray_t patches with the engine-side `CSpatialPartition` changes
 moved engine_srv from 5077 to 5172 exact, 0 regressions.
