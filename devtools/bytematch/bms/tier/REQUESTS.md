@@ -61,8 +61,12 @@ bms-headers), and the only bms-tier-r2 headers a server TU sees are `convar.h`/`
 
 | Patch | Owner | Why |
 |---|---|---|
-| `tier-build-image-env.patch` | bms-build | `image_env.sh` ends in `[ -d /standins/syslib ] && export ...`; without the stand-in mount (every `build_batch.sh` run) the sourced file returns 1 and the container's `set -e` exits before `make`, so nothing compiles and the log is empty. |
 | `tier-engine.patch` | bms-engine-r3 | Unchanged from bms-tier (see `requests/tier-requests.md`). |
 | `tier-appsystemgroup.patch` | bms-headers-r2 | `public/appframework/IAppSystemGroup.h` as CS:GO's (Kisak-Strike 9cec48a), keeping the virtual `~IAppSystemGroup` and without `CreateAppWindow`/`SetAppWindowTitle` (retail vtable: 12 slots, dtor first, `LoadModuleDLL` last). Adds `ReloadModule`, `AddNonAppSystemFactory`, `RemoveNonAppSystemFactory`, `ReconnectSystems`, `LoadDependentSystems`, `ComputeDependencies`, `SortDependentLibraries`, `FindSystemName`, `SortLessFunc`, `sm_pSortDependencies`, all present in retail engine_srv and dedicated_srv; `GetErrorStage`/`m_nErrorStage` become `GetCurrentStage`/`m_nCurrentStage`, stage 1 is `DEPENDENCIES`. Layout unchanged (0x64). Needed by the lane's CS:GO `AppSystemGroup.cpp`. |
 | `tier-filesystem-init-posix.patch` | bms-headers-r2 | `public/filesystem_init.cpp`: `FileSystem_GetFileSystemDLLName` has no `stat`/`filesystem_steam` fallback on Linux (retail engine_srv 0x64400, dedicated_srv 0x6a830, launcher 0x69d0: 632 bytes, 0x23c frame, returns `FS_OK` after the `filesystem_stdio` snprintf). With it `filesystem_init.o` is 50/50 exact (was 49/50). Same line count. engine, dedicated and launcher compile this file too. |
 | `tier-launcher-currentstage.patch` | bms-small-r2 | `launcher/launcher.cpp` calls `GetCurrentStage()` (retail has no `GetErrorStage`); against bms-small-r2's file. Needed to compile with `tier-appsystemgroup.patch`. |
+
+## Integration 1 (bms-xengine 79fb2cc9)
+
+`tier-build-image-env.patch` landed on bms-xengine (fcd00fdd) and was removed. The merge changed
+nothing in the lane's paths.
