@@ -11,66 +11,7 @@
 #pragma once
 #endif
 
-#include "materialsystem/MaterialSystemUtil.h"
-#include "mathlib/vmatrix.h"
-
-struct newLightShadowFace_t
-{
-	int			m_nShadowType;
-	float		m_flParams[7];
-	int			m_nParams[6];
-	float		m_flMinusOne;
-	int			m_nUnknown3c[2];
-	bool		m_bFlags[4];
-	int			m_nIndex;
-	int			m_nUnknown4c[4];
-	VMatrix		m_matShadow;
-	bool		m_bNeedsUpdate;
-	bool		m_bRendered;
-	int			m_nUpdateCount;
-	bool		m_bState[5];
-};
-
-struct newLightPoint_t
-{
-	virtual void Reset();
-
-	bool		m_bActive;
-	int			m_nUnknown08[3];
-	float		m_flRange;
-	Vector		m_vecOrigin;
-	Vector		m_vecColor;
-	float		m_flMaxDist;
-	int			m_nUnknown34[2];
-	bool		m_bFaceEnabled[6];
-	newLightShadowFace_t m_Faces[6];
-	bool		m_bHasCookie;
-	CTextureReference m_CookieTexture;
-	VMatrix		m_matCookie;
-	bool		m_bUnknown494;
-	Vector		m_vecUnknown498;
-	Vector		m_vecUnknown4a4;
-	int			m_nUnknown4b0;
-	int			m_nUnknown4b4;
-	bool		m_bUnknown4b8;
-	bool		m_bUnknown4b9;
-	bool		m_bDrawnThisFrame;
-	bool		m_bUnknown4bb;
-	char		m_Data[0x2c0];
-};
-
-struct newLightSpot_t
-{
-	virtual void Reset();
-
-	byte		m_Unknown04[0x60];
-	newLightShadowFace_t m_Face;
-	byte		m_Unknown110[0x4];
-	CTextureReference m_CookieTexture;
-	byte		m_Unknown118[0x96];
-	bool		m_bDrawnThisFrame;
-	byte		m_Unknown1af[0x2c1];
-};
+#include "newrenderer.h"
 
 struct newGodRaysDir_t
 {

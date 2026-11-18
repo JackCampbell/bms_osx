@@ -7,7 +7,7 @@
 
 #include "cbase.h"
 #include "c_newlights.h"
-#include "newlightrenderer.h"
+#include "newrenderer.h"
 #include "newpostprocess.h"
 #include "toolframework_client.h"
 
@@ -127,7 +127,7 @@ void C_NewLightPoint::Activate( void )
 
 void C_NewLightPoint::Release( void )
 {
-	g_NewLightRenderer.RemovePointLight( &m_Light );
+	g_NewRenderer.RemovePointLight( &m_Light );
 	g_NewPostProcess.RemoveGodRaysPoint( &m_GodRays );
 	BaseClass::Release();
 }
@@ -218,7 +218,7 @@ void C_NewLightSpot::Spawn( void )
 
 void C_NewLightSpot::Release( void )
 {
-	g_NewLightRenderer.RemoveSpotLight( &m_Light );
+	g_NewRenderer.RemoveSpotLight( &m_Light );
 	g_NewPostProcess.RemoveGodRaysSpot( &m_GodRays );
 	BaseClass::Release();
 }
@@ -279,7 +279,7 @@ void C_NewLightSpawner::Release( void )
 	Msg( "NewLightsSpawner >>>> Removing %d Lights.... \n", m_nNumLights );
 	for ( int i = 0; i < m_nLightsCreated; i++ )
 	{
-		g_NewLightRenderer.RemoveSpawnedLight( m_pLights[i] );
+		g_NewRenderer.RemoveCodeLight( m_pLights[i] );
 		m_pLights[i] = NULL;
 	}
 	Msg( "NewLightsSpawner >>>> %d Lights REMOVED!! \n", m_nNumLights );
@@ -299,10 +299,10 @@ void C_NewRendererSettings::OnDataChanged( DataUpdateType_t type )
 {
 	BaseClass::OnDataChanged( type );
 
-	g_NewLightRenderer.SetNerf4Ways( m_nNerf4Ways != 0 );
-	g_NewLightRenderer.SetDisableGbufferOnSecondaryCams( m_nDisableGbufferOnSecondaryCams != 0 );
-	g_NewLightRenderer.SetDisableGbufferOnRefractions( m_nDisableGbufferOnRefractions != 0 );
-	g_NewLightRenderer.SetDisableGbufferOnReflections( m_nDisableGbufferOnReflections != 0 );
+	g_NewRenderer.SetNerf4Ways( m_nNerf4Ways != 0 );
+	g_NewRenderer.SetDisableGbufferOnSecondaryCams( m_nDisableGbufferOnSecondaryCams != 0 );
+	g_NewRenderer.SetDisableGbufferOnRefractions( m_nDisableGbufferOnRefractions != 0 );
+	g_NewRenderer.SetDisableGbufferOnReflections( m_nDisableGbufferOnReflections != 0 );
 }
 
 void C_NewRendererSettings::Spawn( void )
@@ -366,7 +366,7 @@ void newLightPoint_t::Reset()
 	m_CookieTexture.Shutdown( false );
 	MatrixSetIdentity( m_matCookie );
 	m_bUnknown494 = false;
-	m_nUnknown4b0 = 1;
+	m_nQualityLevel = 1;
 	m_bUnknown4b8 = false;
 	m_bUnknown4b9 = false;
 	memset( m_Data, 0, sizeof( m_Data ) );
