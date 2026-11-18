@@ -335,11 +335,11 @@ bool CSteam3Server::AddUGCToSearchPath( PublishedFileId_t nFileID )
 	{
 		if ( g_pFullFileSystem->IsDirectory( szFolder ) )
 		{
-			g_pFullFileSystem->AddSearchPath( szFolder, "GAME" );
+			g_pFullFileSystem->AddSearchPath( szFolder, "GAME", PATH_ADD_TO_HEAD );
 		}
 		else if ( g_pFullFileSystem->FileExists( szFolder ) )
 		{
-			g_pFullFileSystem->AddVPKFile( szFolder, "GAME" );
+			g_pFullFileSystem->AddVPKFile( szFolder, "GAME", PATH_ADD_TO_HEAD );
 		}
 
 		MsgAndLog( "    Workshop item %llu mounted at: %s.\n", nFileID, szFolder );

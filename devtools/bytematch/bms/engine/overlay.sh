@@ -17,5 +17,5 @@ git restore --source="$HEADERS" --worktree -- public common
 git restore --source="$TIER" --worktree -- public/tier0 public/tier1 public/mathlib public/vstdlib
 git show "$HEADERS:devtools/bytematch/bms/requests/headers-appsystem-tier1.patch" | git apply -
 python3 devtools/bytematch/bms/engine/steamworks152.py
-for p in devtools/bytematch/bms/requests/engine-steamworks152-*.patch; do git apply "$p"; done
+for p in devtools/bytematch/bms/requests/engine-steamworks152-*.patch devtools/bytematch/bms/requests/engine-csgo-*.patch; do git apply "$p"; done
 echo "overlay: bms-headers $HEADERS, bms-tier $TIER"
