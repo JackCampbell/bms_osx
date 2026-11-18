@@ -49,8 +49,8 @@ public:
 
 	CWeapon_Tau()
 	{
-		m_flChargeStartTime = 0;
 		m_bChargeComplete = false;
+		m_flChargeStartTime = 0;
 	}
 
 	~CWeapon_Tau()
