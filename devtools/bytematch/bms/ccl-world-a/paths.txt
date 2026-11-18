@@ -34,7 +34,7 @@
 266	game/client/bms/init_0266_CProp_Flare.cpp
 267	game/client/bms/init_0267_CPropChargerBase.cpp
 268	game/client/bms/init_0268_CPropPhysicsPsychokinesis.cpp
-270	game/client/bms/init_0270_CBasePropTrain.cpp
+270	game/client/bms/c_prop_trains.cpp
 277	game/client/bms/init_0277_GameConsole004.cpp
 279	game/client/bms/init_0279.cpp
 283	game/client/bms/init_0283.cpp
