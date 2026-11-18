@@ -21,7 +21,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-ConVar bms_show_build_info( "bms_show_build_info", "0", FCVAR_CLIENTDLL );
+ConVar bms_show_build_info( "bms_show_build_info", "0", FCVAR_DEVELOPMENTONLY );
 
 using namespace vgui;
 
