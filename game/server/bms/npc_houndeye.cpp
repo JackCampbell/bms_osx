@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 
 #include "cbase.h"
+#include "particle_parse.h"
 #include "ai_behavior.h"
 #include "ai_basenpc.h"
 
@@ -86,6 +87,21 @@ void CNPC_Houndeye::Spawn()
 
 void CNPC_Houndeye::Precache()
 {
+	PrecacheScriptSound( "npc_houndeye.Blast" );
+	PrecacheScriptSound( "npc_houndeye.Charge" );
+	PrecacheScriptSound( "npc_houndeye.Die" );
+	PrecacheScriptSound( "npc_houndeye.Pain" );
+	PrecacheScriptSound( "npc_houndeye.Alert" );
+	PrecacheScriptSound( "npc_houndeye.Idle" );
+
+	PrecacheParticleSystem( "houndeye_sonic_attack" );
+	PrecacheParticleSystem( "houndeye_explosion" );
+	PrecacheParticleSystem( "houndeye_knockback_attack" );
+
+	PropBreakablePrecacheAll( MAKE_STRING( "models/xenians/houndeye.mdl" ) );
+	PropBreakablePrecacheAll( MAKE_STRING( "models/xenians/houndeye_suicide.mdl" ) );
+	PropBreakablePrecacheAll( MAKE_STRING( "models/xenians/houndeye_knockback.mdl" ) );
+
 	BaseClass::Precache();
 }
 
@@ -175,6 +191,11 @@ void CNPC_Houndeye::StartTask( Task_t const* a0 )
 
 void CNPC_Houndeye::BuildScheduleTestBits()
 {
+	if ( IsCurSchedule( SCHED_RANGE_ATTACK1 ) )
+	{
+		ClearCustomInterruptConditions();
+	}
+
 	BaseClass::BuildScheduleTestBits();
 }
 
