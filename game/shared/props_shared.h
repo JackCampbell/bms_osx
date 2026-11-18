@@ -245,16 +245,20 @@ struct breakablepropparams_t
 		defBurstScale = 0;
 		defCollisionGroup = COLLISION_GROUP_NONE;
 		nDefaultSkin = 0;
+		iGibType = 0;
+		bUnknown44 = false;
 	}
 
-	const Vector &origin;
-	const QAngle &angles;
-	const Vector &velocity;
-	const AngularImpulse &angularVelocity;
+	Vector origin;
+	QAngle angles;
+	Vector velocity;
+	AngularImpulse angularVelocity;
 	float impactEnergyScale;
 	float defBurstScale;
 	int defCollisionGroup;
 	int nDefaultSkin;
+	int iGibType;		// EBlackMesaGibType, passed to the gib manager
+	bool bUnknown44;
 };
 
 const char *GetMassEquivalent(float flMass);

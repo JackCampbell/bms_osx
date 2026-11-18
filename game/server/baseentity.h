@@ -1968,6 +1968,20 @@ inline void CBaseEntity::SetName( string_t newName )
 }
 
 
+inline bool CBaseEntity::NameMatches( const char *pszNameOrWildcard )
+{
+	if ( IDENT_STRINGS(m_iName, pszNameOrWildcard) )
+		return true;
+	return NameMatchesComplex( pszNameOrWildcard );
+}
+
+inline bool CBaseEntity::NameMatches( string_t nameStr )
+{
+	if ( IDENT_STRINGS(m_iName, nameStr) )
+		return true;
+	return NameMatchesComplex( STRING(nameStr) );
+}
+
 FORCEINLINE bool NamesMatch( const char *pszQuery, string_t nameToMatch )
 {
 	if ( nameToMatch == NULL_STRING )
@@ -2006,30 +2020,11 @@ FORCEINLINE bool NamesMatch( const char *pszQuery, string_t nameToMatch )
 	return false;
 }
 
-inline bool CBaseEntity::ClassMatchesComplex( const char *pszClassOrWildcard )
-{
-	return NamesMatch( pszClassOrWildcard, m_iClassname );
-}
-
-inline bool CBaseEntity::NameMatches( const char *pszNameOrWildcard )
-{
-	if ( IDENT_STRINGS(m_iName, pszNameOrWildcard) )
-		return true;
-	return NameMatchesComplex( pszNameOrWildcard );
-}
-
-inline bool CBaseEntity::NameMatches( string_t nameStr )
-{
-	if ( IDENT_STRINGS(m_iName, nameStr) )
-		return true;
-	return NameMatchesComplex( STRING(nameStr) );
-}
-
 inline bool CBaseEntity::ClassMatches( const char *pszClassOrWildcard )
 {
 	if ( IDENT_STRINGS(m_iClassname, pszClassOrWildcard ) )
 		return true;
-	return ClassMatchesComplex( pszClassOrWildcard );
+	return NamesMatch( pszClassOrWildcard, m_iClassname );
 }
 
 inline const char* CBaseEntity::GetClassname()
@@ -2042,7 +2037,7 @@ inline bool CBaseEntity::ClassMatches( string_t nameStr )
 {
 	if ( IDENT_STRINGS(m_iClassname, nameStr ) )
 		return true;
-	return ClassMatchesComplex( STRING(nameStr) );
+	return NamesMatch( STRING(nameStr), m_iClassname );
 }
 
 inline int CBaseEntity::GetSpawnFlags( void ) const
