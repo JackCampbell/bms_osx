@@ -137,8 +137,10 @@ private:
 	void			SetCachedNearestNode(const Vector &checkPos, int nodeID, Hull_t nHull);
 	int				GetCachedNode(const Vector &checkPos, Hull_t nHull, int *pCachePos);
 
+public:
 	int				ListNodesInBox( CNodeList &list, int maxListCount, const Vector &mins, const Vector &maxs, INodeListFilter *pFilter );
 
+private:
 	//---------------------------------
 
 	enum

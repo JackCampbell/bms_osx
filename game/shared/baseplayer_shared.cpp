@@ -42,6 +42,7 @@
 #endif // CSTRIKE_DLL
 
 #include "in_buttons.h"
+#include "bms/bms_shareddefs.h"
 #include "engine/IEngineSound.h"
 #include "tier0/vprof.h"
 #include "SoundEmitterSystem/isoundemittersystembase.h"
@@ -223,6 +224,64 @@ bool CBasePlayer::UsingStandardWeaponsInVehicle( void )
 }
 
 //-----------------------------------------------------------------------------
+// Purpose: +quickfrag / +quicktripmine: switch to the weapon, then fire it
+//-----------------------------------------------------------------------------
+void CBasePlayer::QuickSwitchFire_Step1( void )
+{
+	if ( m_nButtons & IN_QUICKFRAG )
+	{
+		CBaseCombatWeapon *pWeapon = GetActiveWeapon();
+		if ( pWeapon->GetWeaponID() == WEAPON_FRAG )
+		{
+			m_nButtons |= IN_ATTACK;
+		}
+		else
+		{
+			m_quickSwitchFire_originalWeapon = pWeapon->GetWeaponID() + 1;
+			SelectItem( "weapon_frag" );
+		}
+	}
+
+	if ( m_nButtons & IN_QUICKTRIPMINE )
+	{
+		CBaseCombatWeapon *pWeapon = GetActiveWeapon();
+		if ( pWeapon->GetWeaponID() == WEAPON_TRIPMINE )
+		{
+			m_nButtons |= IN_ATTACK;
+		}
+		else
+		{
+			m_quickSwitchFire_originalWeapon = pWeapon->GetWeaponID() + 1;
+			SelectItem( "weapon_tripmine" );
+		}
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Switch back to the weapon held before the quick switch
+//-----------------------------------------------------------------------------
+void CBasePlayer::QuickSwitchFire_Step2( void )
+{
+	if ( m_nButtons & ( IN_QUICKFRAG | IN_QUICKTRIPMINE ) )
+		return;
+
+	if ( m_quickSwitchFire_originalWeapon <= 0 )
+		return;
+
+	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
+	if ( pWeapon->GetWeaponID() == WEAPON_FRAG && pWeapon->GetSequenceActivity( pWeapon->GetSequence() ) == ACT_VM_THROW )
+		return;
+
+	const char *pszClassname = WeaponIDToClassname( m_quickSwitchFire_originalWeapon - 1 );
+	if ( pszClassname && pszClassname[0] )
+	{
+		SelectItem( pszClassname );
+	}
+
+	m_quickSwitchFire_originalWeapon = -1;
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: Called every usercmd by the player PostThink
 //-----------------------------------------------------------------------------
 void CBasePlayer::ItemPostFrame()
@@ -276,6 +335,8 @@ void CBasePlayer::ItemPostFrame()
 	{
 		if ( GetActiveWeapon() && (!IsInAVehicle() || UsingStandardWeaponsInVehicle()) )
 		{
+			QuickSwitchFire_Step1();
+
 #if defined( CLIENT_DLL )
 			// Not predicting this weapon
 			if ( GetActiveWeapon()->IsPredicted() )
@@ -284,6 +345,8 @@ void CBasePlayer::ItemPostFrame()
 			{
 				GetActiveWeapon()->ItemPostFrame( );
 			}
+
+			QuickSwitchFire_Step2();
 		}
 	}
 
@@ -2083,3 +2146,34 @@ bool fogparams_t::operator !=( const fogparams_t& other ) const
 	return false;
 }
 
+//-----------------------------------------------------------------------------
+// Purpose: Strips off IN_xxx flags from the player's input
+//-----------------------------------------------------------------------------
+void CBasePlayer::DisableButtons( int nButtons )
+{
+	m_afButtonDisabled |= nButtons;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Re-enables stripped IN_xxx flags to the player's input
+//-----------------------------------------------------------------------------
+void CBasePlayer::EnableButtons( int nButtons )
+{
+	m_afButtonDisabled &= ~nButtons;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Strips off IN_xxx flags from the player's input
+//-----------------------------------------------------------------------------
+void CBasePlayer::ForceButtons( int nButtons )
+{
+	m_afButtonForced |= nButtons;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Re-enables stripped IN_xxx flags to the player's input
+//-----------------------------------------------------------------------------
+void CBasePlayer::UnforceButtons( int nButtons )
+{
+	m_afButtonForced &= ~nButtons;
+}

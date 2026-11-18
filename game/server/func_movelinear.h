@@ -21,11 +21,13 @@ class CFuncMoveLinear : public CBaseToggle
 {
 public:
 	DECLARE_CLASS( CFuncMoveLinear, CBaseToggle );
+	DECLARE_SERVERCLASS();
 
 	void		Spawn( void );
 	void		Precache( void );
 	bool		CreateVPhysics( void );
 	bool		ShouldSavePhysics( void );
+	void		SetupFluidController( void );
 
 	void		MoveTo(Vector vPosition, float flSpeed);
 	void		Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
@@ -35,6 +37,9 @@ public:
 	void		SetPosition( float flPosition );
 
 	int			DrawDebugTextOverlays(void);
+
+	IMPLEMENT_NETWORK_VAR_FOR_DERIVED( m_fFlags );
+	IMPLEMENT_NETWORK_VAR_FOR_DERIVED( m_vecVelocity );
 
 	// Input handlers
 	void InputOpen( inputdata_t &inputdata );
@@ -49,6 +54,7 @@ public:
 	string_t	m_soundStart;			// start and looping sound
 	string_t	m_soundStop;			// stop sound
 	string_t	m_currentSound;			// sound I'm playing
+	string_t	m_waterMaterial;
 
 	float		m_flBlockDamage;		// Damage inflicted when blocked.
 	float		m_flStartPosition;		// Position of brush when spawned
@@ -59,5 +65,7 @@ public:
 	// Outputs
 	COutputEvent m_OnFullyOpen;
 	COutputEvent m_OnFullyClosed;
+
+	CNetworkString( m_netWaterMaterial, 256 );
 };
 #endif // FUNC_MOVELINEAR_H

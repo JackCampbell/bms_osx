@@ -98,6 +98,9 @@ public:
 
 	EHANDLE m_hIgnoreEntity;
 	string_t m_iszIngoreEnt;
+	string_t m_szSetScheduleOnSpawn;
+
+	void SpawnScheduleCheck( CAI_BaseNPC *pChild );
 };
 
 

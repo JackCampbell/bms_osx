@@ -7,3 +7,4 @@
 #include "bms_shareddefs.h"
 #include "bms_basedetenator.h"
 #include "bms_viewmodel.h"
+#include "weapon_gluon_shared.h"

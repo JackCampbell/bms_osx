@@ -76,6 +76,21 @@ int CAI_BaseNPC::GetActivityID(const char* actName)
 	return m_pActivitySR->GetStringID(actName);
 }
 
+//-----------------------------------------------------------------------------
+// Purpose: Given and activity name, return the activity ID, registering it
+//			as a private activity if it doesn't exist yet
+//-----------------------------------------------------------------------------
+int CAI_BaseNPC::GetOrCreateActivityID( const char *pszActName )
+{
+	int nActivity = GetActivityID( pszActName );
+	if ( nActivity == ACT_INVALID )
+	{
+		nActivity = ActivityList_RegisterPrivateActivity( pszActName );
+		AddActivityToSR( pszActName, nActivity );
+	}
+	return nActivity;
+}
+
 #define ADD_ACTIVITY_TO_SR(activityname) AddActivityToSR(#activityname,activityname)
 
 //-----------------------------------------------------------------------------

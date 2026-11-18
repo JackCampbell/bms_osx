@@ -1,0 +1,13 @@
+diff --git a/game/shared/bms/bms_gib_manager_shared.h b/game/shared/bms/bms_gib_manager_shared.h
+index 67764368..1346a4cd 100644
+--- a/game/shared/bms/bms_gib_manager_shared.h
++++ b/game/shared/bms/bms_gib_manager_shared.h
+@@ -27,7 +27,7 @@ enum EBlackMesaGibType
+ struct SBlackMesaGibCriteria
+ {
+ 	CBaseEntity *m_pEntity;
+-	int m_iGibType;
++	float m_flDamage;
+ 	float m_flHealth;
+ 	int m_bitsDamageType;
+ };
