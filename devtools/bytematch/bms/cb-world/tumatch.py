@@ -28,6 +28,8 @@ MOVES = [
     ('tier1/qsort_s.cpp', 'tier1/exprevaluator.cpp', 0xba15f0, 0xba3670),
     # the CServerGameTags registration and CBMSDMMapEntityFilter belong to bms_dm_entityfilter
     ('game/server/bms/inboundtramhack.cpp', 'game/server/bms/bms_dm_entityfilter.cpp', 0x66d640, 0x66d780),
+    # bms_bot_temp's text starts with its CServerGameTags registration and BotPutInServer
+    ('game/server/bms/bms_auto_map_loader.cpp', 'game/server/bms/bms_bot_temp.cpp', 0x5dcfe0, 0x5dd190),
     # IDirectorSpawnObject's inline destructor is director_spawn_object's COMDAT tail
     ('game/server/bms/cratespewmanager.cpp', 'game/server/bms/coop/director_spawn_object.cpp', 0x636eb0, 0x636f00),
 ]

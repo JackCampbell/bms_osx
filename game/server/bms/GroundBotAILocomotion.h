@@ -21,6 +21,19 @@ struct SBotAIGroundLocomotionParams : public SBotAILocomotionParams
 	float m_flWalkSpeed;
 };
 
+class CGroundLocomotionCollisionTraceFilter : public CTraceFilterSimple
+{
+public:
+	CGroundLocomotionCollisionTraceFilter( INextBot *me, const IHandleEntity *passentity, int collisionGroup ) : CTraceFilterSimple( passentity, collisionGroup )
+	{
+		m_me = me;
+	}
+
+	virtual bool ShouldHitEntity( IHandleEntity *pServerEntity, int contentsMask );
+
+	INextBot *m_me;
+};
+
 class CGroundBotAILocomotion : public CBotAILocomotion
 {
 public:

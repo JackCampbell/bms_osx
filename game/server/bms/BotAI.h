@@ -99,6 +99,7 @@ public:
 	const CKnownEntity *SelectCloserThreat( const CKnownEntity *threat1, const CKnownEntity *threat2 ) const;
 
 	int GetDifficulty( void ) const { return m_iDifficulty; }
+	const CUtlVector< CHandle< CBotAI > > &GetNeighbors( void ) const { return m_neighbors; }
 
 protected:
 	CBotAILocomotion *m_locomotor;
@@ -113,7 +114,7 @@ protected:
 	int m_iDifficulty;
 	int m_iUnknown968;
 	bool m_bUnknown96C;
-	CUtlVector< CHandle< CBotAI > > m_unknown970;
+	CUtlVector< CHandle< CBotAI > > m_neighbors;
 };
 
 class CBotAIDefaultIntention : public CBotAIIntention

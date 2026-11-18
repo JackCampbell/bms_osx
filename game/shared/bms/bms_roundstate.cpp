@@ -7,17 +7,11 @@
 #include "cbase.h"
 #include "bms_roundstate.h"
 #include "bm_mp_gamerules.h"
+#include "bms_mp_statistics.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-// bms_mp_statistics.cpp
-class CBM_MP_statistics
-{
-public:
-	void TopRequest( void );
-};
-extern CBM_MP_statistics *GetStatistics( void );
 
 extern ConVar mp_timelimit;
 

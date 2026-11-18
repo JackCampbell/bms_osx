@@ -126,6 +126,8 @@ public:
 		virtual int SelectScheduleAttack();
 	};
 
+	DEFINE_CUSTOM_AI;	// schedule loader at 0x1145, in CAI_PlayerAlly's tail padding
+
 protected:
 	Vector	m_vecTossVelocity;	// 0x1148
 	EHANDLE	m_hForcedGrenadeTarget;	// 0x1154
@@ -171,8 +173,7 @@ protected:
 	Vector	m_vecAlternativeFireTarget;	// 0x148c
 	int		m_iTacticalVariant;	// 0x1498
 	int		m_iPathfindingVariant;	// 0x149c
-
-	DEFINE_CUSTOM_AI;	// schedule loader at 0x14a0, sizeof 0x14a4
+	int		m_iWeaponChoice;	// 0x14a0 (name unknown): set by ChooseWeapon, read by SelectModel/SelectWeapon; sizeof 0x14a4
 };
 
 #endif // AI_BASEMARINE_H

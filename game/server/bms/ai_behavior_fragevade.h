@@ -42,6 +42,7 @@ public:
 	DEFINE_CUSTOM_SCHEDULE_PROVIDER;
 
 private:
+	int		m_iUnknown14;	// +0x14 (name unknown, never touched by retail methods); sizeof 0x18
 };
 
 #endif // AI_BEHAVIOR_FRAGEVADE_H

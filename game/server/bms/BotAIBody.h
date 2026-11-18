@@ -53,19 +53,19 @@ public:
 	void OnYawUpdate( float flYaw );
 
 private:
-	int m_iUnknown14;
+	CBotAI *m_pBot;
 	Activity m_currentActivity;
-	int m_iUnknown1C;
+	Activity m_desiredActivity;
 	unsigned int m_activityFlags;
-	int m_iUnknown24;
-	int m_iUnknown28;
-	CountdownTimer m_timer;
-	Vector m_vecUnknown38;
+	unsigned int m_desiredActivityFlags;
+	int m_iSequence;
+	CountdownTimer m_touchTriggerTimer;
+	Vector m_lastTouchPos;
 	float m_flHullWidth;
 	float m_flLieHullHeight;
 	float m_flStandHullHeight;
 	float m_flCrouchHullHeight;
-	int m_iUnknown54;
+	int m_moveYawPoseParameter;
 	mutable Vector m_hullMins;
 	mutable Vector m_hullMaxs;
 	Vector m_vecUnknown70;

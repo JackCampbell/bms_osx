@@ -91,4 +91,12 @@ public:
 	CUtlMap< int, TeamColors_t, unsigned short > m_TeamColors;
 };
 
+inline CBM_MP_Teamplay_GameRules *BlackMesaMPTeamplayGameRules()
+{
+	if ( g_pGameRules && g_pGameRules->IsMultiplayer() && g_pGameRules->IsTeamplay() )
+		return static_cast< CBM_MP_Teamplay_GameRules * >( g_pGameRules );
+
+	return NULL;
+}
+
 #endif // BM_MP_TEAMPLAY_GAMERULES_H
