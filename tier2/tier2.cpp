@@ -1,34 +1,50 @@
-//========= Copyright Valve Corporation, All rights reserved. ============//
+//===== Copyright (c) 2005-2005, Valve Corporation, All rights reserved. ======//
 //
 // Purpose: A higher level link library for general use in the game and tools.
 //
-//===========================================================================//
+//=============================================================================//
 
 #include <tier2/tier2.h>
 #include "tier0/dbg.h"
-#include "filesystem.h"
-#include "materialsystem/imaterialsystem.h"
-#include "materialsystem/imaterialsystemhardwareconfig.h"
-#include "materialsystem/IColorCorrection.h"
-#include "materialsystem/idebugtextureinfo.h"
-#include "materialsystem/ivballoctracker.h"
-#include "inputsystem/iinputsystem.h"
-#include "networksystem/inetworksystem.h"
-#include "p4lib/ip4.h"
-#include "mdllib/mdllib.h"
-#include "filesystem/IQueuedLoader.h"
+#include "tier2/resourceprecacher.h"
+#include "datacache/iprecachesystem.h"
+
+// NOTE: This has to be the last file included!
+#include "tier0/memdbgon.h"
 
 
 //-----------------------------------------------------------------------------
-// These tier2 libraries must be set by any users of this library.
-// They can be set by calling ConnectTier2Libraries or InitDefaultFileSystem.
-// It is hoped that setting this, and using this library will be the common mechanism for
-// allowing link libraries to access tier2 library interfaces
+// Used by the resource system for fast resource frame counter
+//-----------------------------------------------------------------------------
+uint32 g_nResourceFrameCount;
+CBaseResourcePrecacher *CBaseResourcePrecacher::sm_pFirst[PRECACHE_SYSTEM_COUNT] = { 0 };
+static bool s_bPrecachesRegistered;
+
+
+//-----------------------------------------------------------------------------
+// Registers all resource precachers (created by PRECACHE_ macros) with precache system
+//-----------------------------------------------------------------------------
+void CBaseResourcePrecacher::RegisterAll()
+{
+	for ( int iSystem = 0; iSystem < PRECACHE_SYSTEM_COUNT; iSystem++ )
+	{
+		g_pPrecacheSystem->Register( sm_pFirst[iSystem], (PrecacheSystem_t) iSystem );
+	}
+}
+
+
+//-----------------------------------------------------------------------------
+// Call this to connect to all tier 2 libraries.
+// It's up to the caller to check the globals it cares about to see if ones are missing
 //-----------------------------------------------------------------------------
 void ConnectTier2Libraries( CreateInterfaceFn *pFactoryList, int nFactoryCount )
 {
-	// Interface globals are filled in by ConnectInterfaces() (interfaces.cpp) through ConnectTier1Libraries().
-	// NOTE: retail also registers the CS:GO resource precachers here (CBaseResourcePrecacher::RegisterAll()).
+	if ( g_pPrecacheSystem && !s_bPrecachesRegistered )
+	{
+		// Make all the PRECACHE_ macros register w/precache system now that it's connected
+		CBaseResourcePrecacher::RegisterAll(); 
+		s_bPrecachesRegistered = true;
+	}
 }
 
 void DisconnectTier2Libraries()

@@ -18,6 +18,8 @@
 #include "clientmode_shared.h"
 #include "hl2mp/clientmode_hl2mpnormal.h"
 #include "steam/steamclientpublic.h"
+#include "prediction.h"
+#include "igamemovement.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -40,6 +42,12 @@ STANDIN float CInput::Joystick_GetPitch( void ) { return 0.0f; }
 STANDIN float CInput::Joystick_GetYaw( void ) { return 0.0f; }
 STANDIN bool CInput::EnableJoystickMode() { return false; }
 STANDIN void CInput::JoyStickMove( float frametime, CUserCmd *cmd ) {}
+
+// CBlackMesaPrediction, VClientPrediction002 and CBlackMesaMoveData (link 203)
+static CPrediction g_StandinPrediction;
+STANDIN CPrediction *prediction = &g_StandinPrediction;
+static CMoveData g_StandinMoveData;
+STANDIN CMoveData *g_pMoveData = &g_StandinMoveData;
 
 // Crowbar's client mode
 STANDIN IClientMode *GetClientModeNormal() { return NULL; }

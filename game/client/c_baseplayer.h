@@ -223,6 +223,7 @@ public:
 
 
 	bool						IsLocalPlayer( void ) const;
+	static bool					IsLocalPlayer( const C_BaseEntity *pl );
 
 	// Global/static methods
 	virtual void				ThirdPersonSwitch( bool bThirdperson );
@@ -391,6 +392,13 @@ public:
 	void					UpdateFogBlend( void );
 
 	float					GetFOVTime( void ){ return m_flFOVTime; }
+
+	float					PredictedServerTime() const;
+
+	void	DisableButtons( int nButtons );
+	void	EnableButtons( int nButtons );
+	void	ForceButtons( int nButtons );
+	void	UnforceButtons( int nButtons );
 
 	virtual void			OnAchievementAchieved( int iAchievement ) {}
 	virtual bool			UnknownVirtual389( void ) { return false; }
@@ -657,6 +665,8 @@ private:
 	// One for left and one for right side of step
 	StepSoundCache_t		m_StepSoundCache[ 2 ];
 
+public:
+	// Black Mesa: read by the HUD's air meter (CHudAir)
 	float					m_AirFinished;
 
 public:
