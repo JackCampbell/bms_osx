@@ -118,7 +118,7 @@ void CHudArmor::OnThink()
 	pController->StopAnimationSequence( this, "TextFGColor" );
 	pController->StopAnimationSequence( this, "TextBGColor" );
 
-	if ( nArmor < m_nWarnIfLessThan )
+	if ( m_nWarnIfLessThan > nArmor )
 	{
 		if ( nArmor < 1 )
 		{
