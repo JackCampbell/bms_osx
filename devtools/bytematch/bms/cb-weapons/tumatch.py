@@ -8,7 +8,7 @@ tail it emitted first), the compiled object's function of the same symbol name i
 with fnmatch_named's relocation masking. Prints per-TU functions/bytes exact; -v lists every
 retail function with its status, --miss only the misses. `all` = every file of the lane list.
 """
-import argparse, json, os, sys, collections
+import argparse, json, os, re, sys, collections
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TREE = os.path.abspath(os.path.join(HERE, '../../../..'))
@@ -34,6 +34,19 @@ MOVE = {
     'iParamsDefinition::': 'game/shared/bms/bm_params_weapons.cpp',
     'CParamsDefinition<weaponParams_t>::': 'game/shared/bms/bm_params_weapons.cpp',
 }
+
+
+# GCC numbers .part/.isra/.constprop clones per TU, so ours can carry another number than retail's;
+# a missing retail clone is paired with our only same-base, same-kind clone that retail doesn't name.
+CLONE = re.compile(r'\.(part|isra|constprop)\.\d+$')
+
+
+def clone_partner(name, ours, retail_names):
+    if not CLONE.search(name):
+        return None
+    key = CLONE.sub(r'.\1.', name)
+    cands = [n for n in ours if CLONE.search(n) and CLONE.sub(r'.\1.', n) == key and n not in retail_names]
+    return ours[cands[0]] if len(cands) == 1 else None
 
 
 def corrected_tus(m):
@@ -78,10 +91,11 @@ def main():
             for fn in obj_functions(o):
                 ours.setdefault(fn['name'], fn)
         rows = []
+        retail_names = {dict(zip(F, rec))['name'] for rec in t['functions']}
         for rec in t['functions']:
             r = dict(zip(F, rec))
             name, size = r['name'], r['size']
-            fn = ours.get(name)
+            fn = ours.get(name) or clone_partner(name, ours, retail_names)
             if fn is None:
                 st = 'missing'
             else:

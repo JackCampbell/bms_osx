@@ -3316,7 +3316,7 @@ static CBreakableProp *BreakModelCreate_Prop( CBaseEntity *pOwner, breakmodel_t 
 
 static CBaseAnimating *BreakModelCreate_Ragdoll( CBaseEntity *pOwner, breakmodel_t *pModel, const Vector &position, const QAngle &angles )
 {
-	CBaseAnimating *pAnimating = CreateServerRagdollSubmodel( dynamic_cast<CBaseAnimating *>(pOwner), pModel->modelName, position, angles, pModel->collisionGroup );
+	CBaseAnimating *pAnimating = CreateServerRagdollSubmodel( dynamic_cast<CBaseAnimating *>(pOwner), pModel->modelName, position, angles, pModel->collisionGroup, vec3_origin );
 	return pAnimating;
 }
 
@@ -5698,6 +5698,8 @@ public:
 
 	void	Materialize( void );
 
+	void	InputRespawn( inputdata_t &inputdata );
+
 private:
 
 	Vector m_vOriginalSpawnOrigin;
@@ -5707,6 +5709,8 @@ private:
 	Vector m_vOriginalMaxs;
 
 	float m_flRespawnTime;
+
+	COutputEvent m_OnMaterialize;
 };
 
 LINK_ENTITY_TO_CLASS( prop_physics_respawnable, CPhysicsPropRespawnable );
@@ -5718,6 +5722,8 @@ BEGIN_DATADESC( CPhysicsPropRespawnable )
 	DEFINE_FIELD( m_vOriginalSpawnAngles, FIELD_VECTOR ),
 	DEFINE_FIELD( m_vOriginalMins, FIELD_VECTOR ),
 	DEFINE_FIELD( m_vOriginalMaxs, FIELD_VECTOR ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "InputRespawn", InputRespawn ),
+	DEFINE_OUTPUT( m_OnMaterialize, "OnMaterialize" ),
 END_DATADESC()
 
 CPhysicsPropRespawnable::CPhysicsPropRespawnable( void )
@@ -5789,8 +5795,38 @@ void CPhysicsPropRespawnable::Materialize( void )
 		return;
 	}
 
+	m_OnMaterialize.FireOutput( this, this );
+
 	RemoveEffects( EF_NODRAW );
 	Spawn();
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Hide the prop and respawn it at its original spot after the respawn time
+//-----------------------------------------------------------------------------
+void CPhysicsPropRespawnable::InputRespawn( inputdata_t &inputdata )
+{
+	PhysCleanupFrictionSounds( this );
+
+	VPhysicsDestroyObject();
+
+	CBaseEntity::PhysicsRemoveTouchedList( this );
+	CBaseEntity::PhysicsRemoveGroundList( this );
+	DestroyAllDataObjects();
+
+	AddEffects( EF_NODRAW );
+
+	if ( IsOnFire() || IsDissolving() )
+	{
+		UTIL_Remove( GetEffectEntity() );
+	}
+
+	Teleport( &m_vOriginalSpawnOrigin, &m_vOriginalSpawnAngles, NULL );
+
+	SetContextThink( NULL, 0, "PROP_CLEARFLAGS" );
+
+	SetThink( &CPhysicsPropRespawnable::Materialize );
+	SetNextThink( gpGlobals->curtime + m_flRespawnTime );
 }
 
 

@@ -774,7 +774,7 @@ void UTIL_Tracer( const Vector &vecStart, const Vector &vecEnd, int iEntIndex,
 }
 
 
-void UTIL_BloodDrips( const Vector &origin, const Vector &direction, int color, int amount )
+void UTIL_BloodDrips( const Vector &origin, const Vector &direction, int color, int amount, CBaseEntity *pEntity )
 {
 	if ( !UTIL_ShouldShowBlood( color ) )
 		return;
@@ -890,7 +890,7 @@ void UTIL_BloodDecalTrace( trace_t *pTrace, int bloodColor )
 //			color - 
 //			amount - 
 //-----------------------------------------------------------------------------
-void UTIL_BloodImpact( const Vector &pos, const Vector &dir, int color, int amount )
+void UTIL_BloodImpact( const Vector &pos, const Vector &dir, int color, int amount, CBaseEntity *pEntity )
 {
 	CEffectData	data;
 
@@ -949,6 +949,13 @@ void UTIL_StringToFloatArray( float *pVector, int count, const char *pString )
 void UTIL_StringToVector( float *pVector, const char *pString )
 {
 	UTIL_StringToFloatArray( pVector, 3, pString );
+}
+
+QAngle UTIL_QAngleFromConVar( ConVar &conVar )
+{
+	QAngle angle;
+	UTIL_StringToFloatArray( angle.Base(), 3, conVar.GetString() );
+	return angle;
 }
 
 void UTIL_StringToIntArray( int *pVector, int count, const char *pString )

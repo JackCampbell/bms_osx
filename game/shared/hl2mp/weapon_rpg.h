@@ -178,7 +178,7 @@ public:
 	void	Precache( void );
 
 	void	PrimaryAttack( void );
-	virtual float GetFireRate( void ) { return 1; };
+	virtual float GetFireRate( WeaponAttackMode_t mode ) const { return 1; };
 	void	ItemPostFrame( void );
 
 	void	Activate( void );

@@ -766,7 +766,7 @@ void CBeam::DoSparks( const Vector &start, const Vector &end )
 // Purpose: Damages anything in the beam.
 // Input  : ptr - 
 //-----------------------------------------------------------------------------
-void CBeam::BeamDamage( trace_t *ptr )
+void CBeam::BeamDamage( trace_t *ptr, int nDamageType )
 {
 	RelinkBeam();
 #if !defined( CLIENT_DLL )
@@ -778,18 +778,10 @@ void CBeam::BeamDamage( trace_t *ptr )
 			ClearMultiDamage();
 			Vector dir = ptr->endpos - GetAbsOrigin();
 			VectorNormalize( dir );
-			int nDamageType = DMG_ENERGYBEAM;
-
-#ifndef HL1_DLL
-			if (m_nDissolveType == 0)
+			if ( nDamageType <= 0 )
 			{
-				nDamageType = DMG_DISSOLVE;
+				nDamageType = DMG_ENERGYBEAM;
 			}
-			else if ( m_nDissolveType > 0 )
-			{
-				nDamageType = DMG_DISSOLVE | DMG_SHOCK; 
-			}
-#endif
 
 			CTakeDamageInfo info( this, this, m_flDamage * (gpGlobals->curtime - m_flFireTime), nDamageType );
 			CalculateMeleeDamageForce( &info, dir, ptr->endpos );
