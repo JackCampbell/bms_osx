@@ -14,3 +14,8 @@ regressions; with the full lane overlay the retail-side dedicated component goes
 
 Local use without touching devtools/:
 `MAKEVARS_EXTRA="BASE_CXXFLAGS=-std=gnu++0x" build_batch.sh <variant> ...`
+
+The launchers depend on it entirely: `srcds_linux` `main` (944 bytes) and `bms_linux` `main` (359)
+miss under `-std=c++11` (970 and 321 bytes compiled) and are byte-exact under `-std=gnu++0x`.
+One function regresses in dedicated_srv.so (`CFileHandle::Read`: GCC now inlines
+`CMemoryFileHandle::Read`, which retail calls out of line).
