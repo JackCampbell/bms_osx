@@ -456,7 +456,7 @@ public:
 
 	int				m_nButtons;
 
-	CHandle<C_BaseCombatWeapon>	m_quickSwitchFire_originalWeapon;
+	int				m_quickSwitchFire_originalWeapon;	// weapon ID + 1
 
 	CUserCmd		*m_pCurrentCommand;
 	CUserCmd		m_LastCmd;
