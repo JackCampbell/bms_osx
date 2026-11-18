@@ -55,6 +55,9 @@ public:
 	bool StopAnimationSequence( Panel *pWithinParent, const char *sequenceName );
 	void CancelAnimationsForPanel( Panel *pWithinParent );
 
+	// stops the running animation of one variable of a panel
+	void CancelAnimation( Panel *panel, const char *variable );
+
 	// gets the length of an animation sequence, in seconds
 	float GetAnimationSequenceLength(const char *sequenceName);
 

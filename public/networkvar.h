@@ -23,6 +23,17 @@
 
 #define MyOffsetOf( type, var ) ( (int)&((type*)0)->var )
 
+
+
+//
+// Networkvar flags.
+//
+#define NETWORKVAR_IS_A_VECTOR				0x0001		// Is it any type of network vector?
+#define NETWORKVAR_VECTOR_XYZ_FLAG			0x0002		// Is it a CNetworkVectorXYZ?
+#define NETWORKVAR_VECTOR_XY_SEPARATEZ_FLAG	0x0004		// Is it a CNetworkVectorXY_SeparateZ?
+
+#define NETWORKVAR_ALL_FLAGS ( NETWORKVAR_IS_A_VECTOR | NETWORKVAR_VECTOR_XYZ_FLAG | NETWORKVAR_VECTOR_XY_SEPARATEZ_FLAG )
+
 #ifdef _DEBUG
 	extern bool g_bUseNetworkVars;
 	#define CHECK_USENETWORKVARS if(g_bUseNetworkVars)
