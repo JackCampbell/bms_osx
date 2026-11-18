@@ -83,6 +83,12 @@ BEGIN_VS_SHADER_FLAGS( Shadow, "Help for Shadow", SHADER_NOT_EDITABLE )
 		}
 		DYNAMIC_STATE
 		{
+			if ( UsingGBuffer( params ) )
+			{
+				Draw( false );
+				return;
+			}
+
 			BindTexture( SHADER_SAMPLER0, BASETEXTURE, FRAME );
 
 			SetVertexShaderTextureTransform( VERTEX_SHADER_SHADER_SPECIFIC_CONST_0, BASETEXTURETRANSFORM );
