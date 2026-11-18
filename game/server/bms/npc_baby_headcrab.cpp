@@ -186,11 +186,13 @@ int ACT_HEADCRAB_CEILING_LAND;
 //-----------------------------------------------------------------------------
 // Skill settings.
 //-----------------------------------------------------------------------------
-ConVar	sk_headcrab_health( "sk_headcrab_health","0");
-ConVar	sk_headcrab_fast_health( "sk_headcrab_fast_health","0");
-ConVar	sk_headcrab_poison_health( "sk_headcrab_poison_health","0");
-ConVar	sk_headcrab_melee_dmg( "sk_headcrab_melee_dmg","0");
-ConVar	sk_headcrab_poison_npc_damage( "sk_headcrab_poison_npc_damage", "0" );
+ConVar	sk_headcrab_health( "sk_headcrab_health","25");
+ConVar	sk_headcrab_fast_health( "sk_headcrab_fast_health","25");
+ConVar	sk_headcrab_poison_health( "sk_headcrab_poison_health","25");
+ConVar	sk_headcrab_melee_dmg( "sk_headcrab_melee_dmg","25");
+ConVar	sk_bebcrab_melee_dmg( "sk_bebcrab_melee_dmg","8");
+ConVar	sk_headcrab_poison_npc_damage( "sk_headcrab_poison_npc_damage", "10" );
+ConVar	sk_bebcrab_health( "sk_bebcrab_health","10");
 
 BEGIN_DATADESC( CBaseHeadcrab )
 
@@ -2437,6 +2439,569 @@ void CHeadcrab::BiteSound( void )
 }
 
 
+//=============================================================================
+// Baby headcrab
+//=============================================================================
+
+BEGIN_DATADESC( CBabyCrab )
+
+	DEFINE_FIELD( m_iRunMode,			FIELD_INTEGER ),
+	DEFINE_FIELD( m_flRealGroundSpeed,	FIELD_FLOAT ),
+	DEFINE_FIELD( m_flSlowRunTime,		FIELD_TIME ),
+	DEFINE_FIELD( m_flPauseTime,			FIELD_TIME ),
+	DEFINE_FIELD( m_vecJumpVel,			FIELD_VECTOR ),
+
+END_DATADESC()
+
+float CBabyCrab::MaxYawSpeed( void )
+{
+	switch ( GetActivity() )
+	{
+	case ACT_RUN:
+	case ACT_WALK:
+		return 150;
+
+	default:
+		return 120;
+	}
+}
+
+void CBabyCrab::AlertSound( void )
+{
+	EmitSound( "NPC_FastHeadcrab.Alert" );
+}
+
+void CBabyCrab::BiteSound( void )
+{
+	EmitSound( "NPC_FastHeadcrab.Bite" );
+}
+
+void CBabyCrab::AttackSound( void )
+{
+	EmitSound( "NPC_FastHeadcrab.Attack" );
+}
+
+int CBabyCrab::CalcDamageInfo( CTakeDamageInfo *pInfo )
+{
+	pInfo->Set( this, this, sk_bebcrab_melee_dmg.GetFloat(), DMG_SLASH );
+	CalculateMeleeDamageForce( pInfo, GetAbsVelocity(), GetAbsOrigin() );
+	return pInfo->GetDamage();
+}
+
+bool CBabyCrab::ShouldProbeCollideAgainstEntity( CBaseEntity *pEntity )
+{
+	if ( pEntity->Classify() == CLASS_BABYCRAB )
+		return false;
+
+	return BaseClass::ShouldProbeCollideAgainstEntity( pEntity );
+}
+
+bool CBabyCrab::QuerySeeEntity( CBaseEntity *pSightEnt, bool bOnlyHateOrFearIfNPC )
+{
+	if( m_NPCState != NPC_STATE_COMBAT )
+	{
+		if( fabs( pSightEnt->GetAbsOrigin().z - GetAbsOrigin().z ) >= 150 )
+		{
+			// Don't see things much higher or lower than me unless
+			// I'm already pissed.
+			return false;
+		}
+	}
+
+	return BaseClass::QuerySeeEntity(pSightEnt, bOnlyHateOrFearIfNPC);
+}
+
+void CBabyCrab::PainSound( const CTakeDamageInfo &info )
+{
+	if( IsOnFire() && random->RandomInt( 0, HEADCRAB_BURN_SOUND_FREQUENCY ) > 0 )
+	{
+		// Don't squeak every think when burning.
+		return;
+	}
+}
+
+void CBabyCrab::JumpAttack( bool bRandomJump, const Vector &vecPos, bool bThrown )
+{
+	Vector vecJumpVel;
+	if ( !bRandomJump )
+	{
+		float gravity = GetCurrentGravity();
+		if ( gravity <= 1 )
+		{
+			gravity = 1;
+		}
+
+		// How fast does the headcrab need to travel to reach the position given gravity?
+		float flActualHeight = vecPos.z - GetAbsOrigin().z;
+		float height = flActualHeight;
+		if ( height < 16 )
+		{
+			height = 16;
+		}
+		else
+		{
+			float flMaxHeight = bThrown ? 400 : 120;
+			if ( height > flMaxHeight )
+			{
+				height = flMaxHeight;
+			}
+		}
+
+		// overshoot the jump by an additional 8 inches
+		// NOTE: This calculation jumps at a position INSIDE the box of the enemy (player)
+		// so if you make the additional height too high, the crab can land on top of the
+		// enemy's head.  If we want to jump high, we'll need to move vecPos to the surface/outside
+		// of the enemy's box.
+		
+		float additionalHeight = 0;
+		if ( height < 32 )
+		{
+			additionalHeight = 8;
+		}
+
+		height += additionalHeight;
+
+		// NOTE: This equation here is from vf^2 = vi^2 + 2*a*d
+		float speed = sqrt( 2 * gravity * height );
+		float time = speed / gravity;
+
+		// add in the time it takes to fall the additional height
+		// So the impact takes place on the downward slope at the original height
+		time += sqrt( (2 * additionalHeight) / gravity );
+
+		// Scale the sideways velocity to get there at the right time
+		VectorSubtract( vecPos, GetAbsOrigin(), vecJumpVel );
+		vecJumpVel /= time;
+
+		// Speed to offset gravity at the desired height.
+		vecJumpVel.z = speed;
+
+		// Don't jump too far/fast.
+		float flJumpSpeed = vecJumpVel.Length();
+		float flMaxSpeed = bThrown ? 1000.0f : 650.0f;
+		if ( flJumpSpeed > flMaxSpeed )
+		{
+			vecJumpVel *= flMaxSpeed / flJumpSpeed;
+		}
+	}
+	else
+	{
+		//
+		// Jump hop, don't care where.
+		//
+		Vector forward, up;
+		AngleVectors( GetLocalAngles(), &forward, NULL, &up );
+		vecJumpVel = Vector( forward.x, forward.y, up.z ) * 350;
+	}
+
+	AttackSound();
+	Leap( vecJumpVel );
+}
+
+void CBabyCrab::Spawn( void )
+{
+	Precache();
+	SetModel( "models/xenians/bebcrab.mdl" );
+	SetModelScale( 1.0f );
+	SetViewOffset( Vector( 6, 0, 11 ) );
+	m_flFieldOfView = -1.0f;
+
+	BaseClass::Spawn();
+
+	SetCollisionGroup( BMSCOLLISION_GROUP_BABYCRAB );
+	SetDistLook( 4096.0f );
+
+	m_iHealth = sk_bebcrab_health.GetFloat();
+
+	m_iRunMode = HEADCRAB_RUNMODE_IDLE;
+	m_flPauseTime = 999999;
+	m_flNextChirpTime = gpGlobals->curtime + RandomInt( 15, 25 );
+
+	NPCInit();
+
+	// See if we're supposed to start burrowed
+	if ( m_bStartBurrowed )
+	{
+		SetBurrowed( true );
+		SetSchedule( SCHED_HEADCRAB_BURROW_WAIT );
+	}
+
+	if ( GetSpawnFlags() & SF_HEADCRAB_START_HANGING )
+	{
+		SetSchedule( SCHED_HEADCRAB_CEILING_WAIT );
+		m_flIlluminatedTime = -1;
+	}
+}
+
+void CBabyCrab::Precache( void )
+{
+	PrecacheModel( "models/xenians/bebcrab.mdl" );
+
+	PrecacheScriptSound( "NPC_FastHeadcrab.Idle" );
+	PrecacheScriptSound( "NPC_FastHeadcrab.Alert" );
+	PrecacheScriptSound( "NPC_FastHeadcrab.Pain" );
+	PrecacheScriptSound( "NPC_FastHeadcrab.Die" );
+	PrecacheScriptSound( "NPC_FastHeadcrab.Bite" );
+	PrecacheScriptSound( "NPC_FastHeadcrab.Attack" );
+
+	BaseClass::Precache();
+}
+
+void CBabyCrab::RunTask( const Task_t *pTask )
+{
+	switch ( pTask->iTask )
+	{
+	case TASK_RANGE_ATTACK1:
+	case TASK_RANGE_ATTACK2:
+		
+		if ( GetEnemy() )
+			// Fast headcrab faces the target in flight.
+			GetMotor()->SetIdealYawAndUpdate( GetEnemy()->GetAbsOrigin() - GetAbsOrigin(), AI_KEEP_YAW_SPEED );
+		
+		// Call back up into base headcrab for collision.
+		BaseClass::RunTask( pTask );
+		break;
+
+	case TASK_HEADCRAB_HOP_ASIDE:
+		if ( GetEnemy() )
+			GetMotor()->SetIdealYawAndUpdate( GetEnemy()->GetAbsOrigin() - GetAbsOrigin(), AI_KEEP_YAW_SPEED );
+
+		if( GetFlags() & FL_ONGROUND )
+		{
+			SetGravity(1.0);
+			SetMoveType( MOVETYPE_STEP );
+
+			if( GetEnemy() && ( GetEnemy()->GetAbsOrigin() - GetAbsOrigin() ).Length() > HEADCRAB_MAX_JUMP_DIST )
+			{
+				TaskFail( "");
+			}
+
+			TaskComplete();
+		}
+		break;
+
+	default:
+		BaseClass::RunTask( pTask );
+		break;
+	}
+}
+
+#define HEADCRAB_ACCELERATION 0.1
+void CBabyCrab::PrescheduleThink( void )
+{
+#if 1 // #IF 0 this to stop the accelrating/decelerating movement.
+	if( IsAlive() && GetNavigator()->IsGoalActive() )
+	{
+		switch( m_iRunMode )
+		{
+		case HEADCRAB_RUNMODE_IDLE:
+			if ( GetActivity() == ACT_RUN )
+			{
+				m_flRealGroundSpeed = m_flGroundSpeed;
+				m_iRunMode = HEADCRAB_RUNMODE_ACCELERATE;
+				m_flPlaybackRate = HEADCRAB_RUN_MINSPEED;
+			}
+			break;
+
+		case HEADCRAB_RUNMODE_FULLSPEED:
+			if( gpGlobals->curtime > m_flSlowRunTime )
+			{
+				m_iRunMode = HEADCRAB_RUNMODE_DECELERATE;
+			}
+			break;
+
+		case HEADCRAB_RUNMODE_ACCELERATE:
+			if( m_flPlaybackRate < HEADCRAB_RUN_MAXSPEED )
+			{
+				m_flPlaybackRate += HEADCRAB_ACCELERATION;
+			}
+
+			if( m_flPlaybackRate >= HEADCRAB_RUN_MAXSPEED )
+			{
+				m_flPlaybackRate = HEADCRAB_RUN_MAXSPEED;
+				m_iRunMode = HEADCRAB_RUNMODE_FULLSPEED;
+
+				m_flSlowRunTime = gpGlobals->curtime + random->RandomFloat( 0.1, 1.0 );
+			}
+			break;
+
+		case HEADCRAB_RUNMODE_DECELERATE:
+			m_flPlaybackRate -= HEADCRAB_ACCELERATION;
+
+			if( m_flPlaybackRate <= HEADCRAB_RUN_MINSPEED )
+			{
+				m_flPlaybackRate = HEADCRAB_RUN_MINSPEED;
+
+				// Now stop the crab.
+				m_iRunMode = HEADCRAB_RUNMODE_PAUSE;
+				SetActivity( ACT_IDLE );
+				GetNavigator()->SetMovementActivity(ACT_IDLE);
+				m_flPauseTime = gpGlobals->curtime + random->RandomFloat( 0.2, 0.5 );
+				m_flRealGroundSpeed = 0.0;
+			}
+			break;
+
+		case HEADCRAB_RUNMODE_PAUSE:
+			{
+				if( gpGlobals->curtime > m_flPauseTime )
+				{
+					m_iRunMode = HEADCRAB_RUNMODE_IDLE;
+					SetActivity( ACT_RUN );
+					GetNavigator()->SetMovementActivity(ACT_RUN);
+					m_flPauseTime = gpGlobals->curtime - 1;
+					m_flRealGroundSpeed = m_flGroundSpeed;
+				}
+			}
+			break;
+
+		default:
+			Warning( "BIG TIME HEADCRAB ERROR\n" );
+			break;
+		}
+
+		m_flGroundSpeed = m_flRealGroundSpeed * m_flPlaybackRate;
+	}
+	else
+	{
+		m_flPauseTime = gpGlobals->curtime - 1;
+	}
+#endif
+
+	BaseClass::PrescheduleThink();
+}
+
+void CBabyCrab::StartTask( const Task_t *pTask )
+{
+	switch ( pTask->iTask )
+	{
+	case TASK_HEADCRAB_HOP_ASIDE:
+		{
+			Vector vecDir, vecForward, vecRight;
+			bool fJumpIsLeft;
+			trace_t tr;
+
+			GetVectors( &vecForward, &vecRight, NULL );
+
+			fJumpIsLeft = false;
+			if( random->RandomInt( 0, 100 ) < 50 )
+			{
+				fJumpIsLeft = true;
+				vecRight.Negate();
+			}
+
+			vecDir = ( vecRight + ( vecForward * 2 ) );
+			VectorNormalize( vecDir );
+			vecDir *= 150.0;
+
+			// This could be a problem. Since I'm adjusting the headcrab's gravity for flight, this check actually
+			// checks farther ahead than the crab will actually jump. (sjb)
+			AI_TraceHull( GetAbsOrigin(), GetAbsOrigin() + vecDir,GetHullMins(), GetHullMaxs(), MASK_SHOT, this, GetCollisionGroup(), &tr );
+
+			//NDebugOverlay::Line( tr.startpos, tr.endpos, 0, 255, 0, false, 1.0 );
+
+			if( tr.fraction == 1.0 )
+			{
+				AIMoveTrace_t moveTrace;
+				GetMoveProbe()->MoveLimit( NAV_JUMP, GetAbsOrigin(), tr.endpos, MASK_NPCSOLID, GetEnemy(), &moveTrace );
+
+				// FIXME: Where should this happen?
+				m_vecJumpVel = moveTrace.vJumpVelocity;
+
+				if( !IsMoveBlocked( moveTrace ) )
+				{
+					SetAbsVelocity( m_vecJumpVel );// + 0.5f * Vector(0,0,GetCurrentGravity()) * flInterval;
+					SetGravity( UTIL_ScaleForGravity( 1600 ) );
+					SetGroundEntity( NULL );
+					SetNavType( NAV_JUMP );
+
+					if( fJumpIsLeft )
+					{
+						SetIdealActivity( (Activity)ACT_HEADCRAB_HOP_LEFT );
+						GetNavigator()->SetMovementActivity( (Activity) ACT_HEADCRAB_HOP_LEFT );
+					}
+					else
+					{
+						SetIdealActivity( (Activity)ACT_HEADCRAB_HOP_RIGHT );
+						GetNavigator()->SetMovementActivity( (Activity) ACT_HEADCRAB_HOP_RIGHT );
+					}
+				}
+				else
+				{
+					// Can't jump, just fall through.
+					TaskComplete();
+				}
+			}
+			else
+			{
+				// Can't jump, just fall through.
+				TaskComplete();
+			}
+		}
+		break;
+
+	default:
+		{
+			BaseClass::StartTask( pTask );
+		}
+	}
+}
+
+int CBabyCrab::OnTakeDamage_Alive( const CTakeDamageInfo &info )
+{
+	CTakeDamageInfo newInfo = info;
+
+	// Baby crabs don't take fall damage
+	if ( info.GetDamageType() & DMG_FALL )
+	{
+		newInfo.SetDamage( 0 );
+	}
+
+	return BaseClass::OnTakeDamage_Alive( newInfo );
+}
+
+int CBabyCrab::TranslateSchedule( int scheduleType )
+{
+	switch( scheduleType )
+	{
+	case SCHED_IDLE_STAND:
+		return SCHED_PATROL_WALK;
+
+	case SCHED_RANGE_ATTACK1:
+		return SCHED_FAST_HEADCRAB_RANGE_ATTACK1;
+	}
+
+	return BaseClass::TranslateSchedule( scheduleType );
+}
+
+int CBabyCrab::SelectSchedule( void )
+{
+	if ( m_bCrawlFromCanister )
+	{
+		m_bCrawlFromCanister = false;
+		return SCHED_HEADCRAB_CRAWL_FROM_CANISTER;
+	}
+
+	// If we're hidden or waiting until seen, don't do much at all
+	if ( m_bHidden || HasSpawnFlags(SF_NPC_WAIT_TILL_SEEN) )
+	{
+		if( HasCondition( COND_HEADCRAB_UNHIDE ) )
+		{
+			// We've decided to unhide 
+			return SCHED_HEADCRAB_UNHIDE;
+		}
+
+		return m_bBurrowed ? ( int )SCHED_HEADCRAB_BURROW_WAIT : ( int )SCHED_IDLE_STAND;
+	}
+
+	if ( GetSpawnFlags() & SF_HEADCRAB_START_HANGING && IsHangingFromCeiling() == false )
+	{
+		return SCHED_HEADCRAB_CEILING_WAIT;
+	}
+
+	if ( IsHangingFromCeiling() )
+	{
+		bool bIsAlyxInDarknessMode = false;
+#ifdef HL2_EPISODIC
+		bIsAlyxInDarknessMode = HL2GameRules()->IsAlyxInDarknessMode();
+#endif // HL2_EPISODIC
+
+		if ( bIsAlyxInDarknessMode == false && ( HasCondition( COND_CAN_RANGE_ATTACK1 ) || HasCondition( COND_NEW_ENEMY ) ) )
+			return SCHED_HEADCRAB_CEILING_DROP;
+
+		if ( HasCondition( COND_LIGHT_DAMAGE ) || HasCondition( COND_HEAVY_DAMAGE ) )
+			return SCHED_HEADCRAB_CEILING_DROP;
+
+		return SCHED_HEADCRAB_CEILING_WAIT;
+	}
+
+	if ( m_bBurrowed )
+	{
+		if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
+			return SCHED_HEADCRAB_BURROW_OUT;
+
+		return SCHED_HEADCRAB_BURROW_WAIT;
+	}
+
+	if( HasCondition( COND_HEADCRAB_IN_WATER ) )
+	{
+		// No matter what, drown in water
+		return SCHED_HEADCRAB_DROWN;
+	}
+
+	if( HasCondition( COND_HEADCRAB_ILLEGAL_GROUNDENT ) )
+	{
+		// You're on an NPC's head. Get off.
+		return SCHED_HEADCRAB_HOP_RANDOMLY;
+	}
+
+	if ( HasCondition( COND_HEADCRAB_BARNACLED ) )
+	{
+		// Caught by a barnacle!
+		return SCHED_HEADCRAB_BARNACLED;
+	}
+
+	switch ( m_NPCState )
+	{
+		case NPC_STATE_ALERT:
+		{
+			if (HasCondition( COND_LIGHT_DAMAGE ) || HasCondition( COND_HEAVY_DAMAGE ))
+			{
+				if ( fabs( GetMotor()->DeltaIdealYaw() ) < ( 1.0 - m_flFieldOfView) * 60 ) // roughly in the correct direction
+				{
+					return SCHED_TAKE_COVER_FROM_ORIGIN;
+				}
+				else if ( SelectWeightedSequence( ACT_SMALL_FLINCH ) != -1 )
+				{
+					m_flNextFlinchTime = gpGlobals->curtime + random->RandomFloat( 1, 3 );
+					return SCHED_SMALL_FLINCH;
+				}
+			}
+			else if (HasCondition( COND_HEAR_DANGER ) ||
+					 HasCondition( COND_HEAR_PLAYER ) ||
+					 HasCondition( COND_HEAR_WORLD  ) ||
+					 HasCondition( COND_HEAR_COMBAT ))
+			{
+				return SCHED_ALERT_FACE_BESTSOUND;
+			}
+			else
+			{
+				return SCHED_PATROL_WALK;
+			}
+			break;
+		}
+	}
+
+	if ( HasCondition( COND_FLOATING_OFF_GROUND ) )
+	{
+		SetGravity( 1.0 );
+		SetGroundEntity( NULL );
+		return SCHED_FALL_TO_GROUND;
+	}
+
+	if ( GetHintNode() && GetHintNode()->HintType() == HINT_HEADCRAB_BURROW_POINT )
+	{
+		// Only burrow if we're not within leap attack distance of our enemy.
+		if ( ( GetEnemy() == NULL ) || ( ( GetEnemy()->GetAbsOrigin() - GetAbsOrigin() ).Length() > HEADCRAB_MAX_JUMP_DIST ) )
+		{
+			return SCHED_HEADCRAB_RUN_TO_SPECIFIC_BURROW;
+		}
+		else
+		{
+			// Forget about burrowing, we've got folks to leap at!
+			GrabHintNode( NULL );
+		}
+	}
+
+	int nSchedule = BaseClass::SelectSchedule();
+	if ( nSchedule == SCHED_SMALL_FLINCH )
+	{
+		 m_flNextFlinchTime = gpGlobals->curtime + random->RandomFloat( 1, 3 );
+	}
+
+	return nSchedule;
+}
+
+
 //---------------------------------------------------------
 // Save/Restore
 //---------------------------------------------------------
@@ -2787,6 +3352,7 @@ void CFastHeadcrab::StartTask( const Task_t *pTask )
 
 LINK_ENTITY_TO_CLASS( npc_headcrab, CHeadcrab );
 LINK_ENTITY_TO_CLASS( npc_headcrab_fast, CFastHeadcrab );
+LINK_ENTITY_TO_CLASS( npc_headcrab_baby, CBabyCrab );
 
 
 //-----------------------------------------------------------------------------
@@ -3897,6 +4463,9 @@ AI_BEGIN_CUSTOM_NPC( npc_headcrab_poison, CBlackHeadcrab )
 
 AI_END_CUSTOM_NPC()
 
+
+AI_BEGIN_CUSTOM_NPC( npc_headcrab_baby, CBabyCrab )
+AI_END_CUSTOM_NPC()
 
 AI_BEGIN_CUSTOM_NPC( npc_headcrab_fast, CFastHeadcrab )
 	DECLARE_SQUADSLOT( SQUAD_SLOT_ENGAGE1 )

@@ -1,4 +1,5 @@
-// Decompile functions listed in a file (one hex address per line, optional name after it)
+// Decompile functions listed in a file (one hex file-relative address per line, optional name after it;
+// the image base Ghidra chose is added)
 // and write their C to an output file. Run with analyzeHeadless -process -postScript.
 // Script args: <address list file> <output file>
 // @category bms
@@ -34,7 +35,7 @@ public class DecompList extends GhidraScript {
 		try (PrintWriter w = new PrintWriter(new FileWriter(args[1]))) {
 			for (String l : lines) {
 				String a = l.split("\\s+")[0];
-				Address addr = toAddr(Long.parseLong(a.replace("0x", ""), 16));
+				Address addr = currentProgram.getImageBase().add(Long.parseLong(a.replace("0x", ""), 16));
 				Function f = getFunctionAt(addr);
 				if (f == null) {
 					f = createFunction(addr, null);

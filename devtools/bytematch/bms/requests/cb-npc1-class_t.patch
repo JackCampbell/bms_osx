@@ -1,5 +1,5 @@
 diff --git a/game/server/baseentity.h b/game/server/baseentity.h
-index e7695cc0..a8ed315a 100644
+index e7695cc0..1a630999 100644
 --- a/game/server/baseentity.h
 +++ b/game/server/baseentity.h
 @@ -91,38 +91,59 @@ typedef CUtlVector< CBaseEntity* > EntityList_t;
@@ -38,7 +38,7 @@ index e7695cc0..a8ed315a 100644
 +	CLASS_BMS_20,
 +	CLASS_EARTH_FAUNA,			// 21: crow
 +	CLASS_BMS_22,
-+	CLASS_BMS_23,
++	CLASS_BABYCRAB,				// 23
 +	CLASS_ALIEN_CONTROLLER,		// 24: controller, xontroller
 +	CLASS_ICHTHYOSAUR,			// 25
 +	CLASS_NIHILANTH_PYLON,		// 26: pylons, portals

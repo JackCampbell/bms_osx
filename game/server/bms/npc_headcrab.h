@@ -226,6 +226,54 @@ public:
 };
 
 
+//-----------------------------------------------------------------------------
+// Purpose: Baby headcrab (Black Mesa), derived from the fast headcrab.
+//-----------------------------------------------------------------------------
+class CBabyCrab : public CBaseHeadcrab
+{
+	DECLARE_DATADESC();
+public:
+	DECLARE_CLASS( CBabyCrab, CBaseHeadcrab );
+
+	void	Precache( void );
+	void	Spawn( void );
+	Class_T	Classify( void ) { return( m_bHidden ? CLASS_NONE : CLASS_BABYCRAB ); }
+	bool	QuerySeeEntity(CBaseEntity *pSightEnt, bool bOnlyHateOrFearIfNPC = false);
+	int		OnTakeDamage_Alive( const CTakeDamageInfo &info );
+
+	float	MaxYawSpeed( void );
+	float	InnateRange1MinRange( void ) { return 64.0f; }
+	float	InnateRange1MaxRange( void ) { return 256.0f; }
+
+	void	PrescheduleThink( void );
+	void	RunTask( const Task_t *pTask );
+	void	StartTask( const Task_t *pTask );
+
+	int		SelectSchedule( void );
+	int		TranslateSchedule( int scheduleType );
+
+	bool	ShouldProbeCollideAgainstEntity( CBaseEntity *pEntity );
+	void	JumpAttack( bool bRandomJump, const Vector &vecPos = vec3_origin, bool bThrown = false );
+	int		CalcDamageInfo( CTakeDamageInfo *pInfo );
+
+	int		m_iRunMode;
+	float	m_flRealGroundSpeed;
+	float	m_flSlowRunTime;
+	float	m_flPauseTime;
+	Vector	m_vecJumpVel;
+	float	m_flNextChirpTime;
+
+	void	BiteSound( void );
+	void	PainSound( const CTakeDamageInfo &info );
+	void	DeathSound( const CTakeDamageInfo &info ) {}
+	void	IdleSound( void ) {}
+	void	AlertSound( void );
+	void	AttackSound( void );
+
+	DEFINE_CUSTOM_AI;
+};
+
+
 //=========================================================
 //=========================================================
 // Treacherous black headcrab
