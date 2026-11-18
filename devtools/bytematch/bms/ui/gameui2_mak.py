@@ -14,6 +14,7 @@ FILES = [
     'GameUIBasePanel.cpp',
     'GameUIConfirmationPanel.cpp',
     'GameUIMainMenu.cpp',
+    'GameUIOptionsPanel.cpp',
     'GameUIRootPanel.cpp',
     'GameUI_Interface.cpp',
     'MainMenuMusic.cpp',
