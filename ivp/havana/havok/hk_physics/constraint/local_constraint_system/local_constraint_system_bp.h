@@ -23,13 +23,12 @@ public:
 
 		hk_Local_Constraint_System_BP()
 			:	m_damp( 1.0f ),
-				m_tau( 1.0f ),
-				m_n_iterations( 0 ),
-				m_minErrorTicks( 1 ),
-				m_errorTolerance( 0.03 ),
-				m_active( true )
+				m_tau( 1.0f )
 		{
-			;
+			m_active = true;
+			m_n_iterations = 0;
+			m_errorTolerance = 0.03f;
+			m_minErrorTicks = 1;
 		}
 };
 
