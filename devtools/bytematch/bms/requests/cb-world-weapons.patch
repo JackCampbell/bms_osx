@@ -1,0 +1,83 @@
+diff --git a/game/shared/bms/BotAIAnimationLayer.h b/game/shared/bms/BotAIAnimationLayer.h
+new file mode 100644
+index 00000000..c55dce2c
+--- /dev/null
++++ b/game/shared/bms/BotAIAnimationLayer.h
+@@ -0,0 +1,48 @@
++//========= Copyright Crowbar Collective, All rights reserved. ============//
++//
++// Purpose: Animation layer of the BotAI bots, networked to the client
++//
++//=============================================================================//
++
++#ifndef BOTAIANIMATIONLAYER_H
++#define BOTAIANIMATIONLAYER_H
++#ifdef _WIN32
++#pragma once
++#endif
++
++#include "networkvar.h"
++
++#ifdef CLIENT_DLL
++class C_BotAI;
++#define CBotAI C_BotAI
++#else
++class CBotAI;
++#endif
++
++class CAnimationLayer;
++
++class CBotAIAnimationLayer
++{
++public:
++	DECLARE_CLASS_NOBASE( CBotAIAnimationLayer );
++	DECLARE_EMBEDDED_NETWORKVAR();
++
++	CBotAIAnimationLayer();
++
++	void Bind( CBotAI *pOwner, int iLayer );
++	void Update( CAnimationLayer *pLayer );
++
++private:
++	CBotAI *m_pOwner;
++	int m_iLayer;
++	float m_flLastUpdate;
++
++	CNetworkVar( int, m_nSequence );
++	CNetworkVar( float, m_flStartTime );
++	CNetworkVar( int, m_nOrder );
++	CNetworkVar( bool, m_bLooping );
++};
++
++EXTERN_SEND_TABLE( DT_BotAIAnimationLayer );
++
++#endif // BOTAIANIMATIONLAYER_H
+diff --git a/game/shared/bms/entity_player_base.h b/game/shared/bms/entity_player_base.h
+new file mode 100644
+index 00000000..0fe621a6
+--- /dev/null
++++ b/game/shared/bms/entity_player_base.h
+@@ -0,0 +1,23 @@
++//========= Copyright Crowbar Collective, All rights reserved. ============//
++//
++// Purpose: Player-like character entity (entity_player_base)
++//
++//=============================================================================//
++
++#ifndef ENTITY_PLAYER_BASE_H
++#define ENTITY_PLAYER_BASE_H
++#ifdef _WIN32
++#pragma once
++#endif
++
++#include "basecombatcharacter.h"
++
++DECLARE_AUTO_LIST( IPlayerBaseAutoList );
++
++class CEntityPlayerBase : public CBaseCombatCharacter, public IPlayerBaseAutoList
++{
++public:
++	DECLARE_CLASS( CEntityPlayerBase, CBaseCombatCharacter );
++};
++
++#endif // ENTITY_PLAYER_BASE_H

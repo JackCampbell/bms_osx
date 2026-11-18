@@ -8,7 +8,7 @@ mangled name in our objects (the TU's own object first, then any object in --obj
 relocation-masked at the retail address. A TU is "exact" when all its functions are.
 --list prints every non-exact function with its status (missing / sizediff / same_ops / ...).
 """
-import argparse
+import re, argparse
 import collections
 import json
 import os
@@ -28,9 +28,15 @@ MOVES = [
     ('tier1/qsort_s.cpp', 'tier1/exprevaluator.cpp', 0xba15f0, 0xba3670),
     # the CServerGameTags registration and CBMSDMMapEntityFilter belong to bms_dm_entityfilter
     ('game/server/bms/inboundtramhack.cpp', 'game/server/bms/bms_dm_entityfilter.cpp', 0x66d640, 0x66d780),
+    # bms_bot_temp's text starts with its CServerGameTags registration and BotPutInServer
+    ('game/server/bms/bms_auto_map_loader.cpp', 'game/server/bms/bms_bot_temp.cpp', 0x5dcfe0, 0x5dd190),
     # IDirectorSpawnObject's inline destructor is director_spawn_object's COMDAT tail
     ('game/server/bms/cratespewmanager.cpp', 'game/server/bms/coop/director_spawn_object.cpp', 0x636eb0, 0x636f00),
 ]
+
+
+# GCC numbers .part/.isra/.constprop clones per TU; the number is not part of the code.
+CLONE = re.compile(r'(\.(?:part|isra|constprop))\.\d+')
 
 
 def main():
@@ -57,7 +63,10 @@ def main():
     def funcs(o):
         if o not in cache:
             try:
-                cache[o] = {f['name']: f for f in obj_functions(o)}
+                cache[o] = {}
+                for f in obj_functions(o):
+                    cache[o][f['name']] = f
+                    cache[o].setdefault(CLONE.sub(r'\1', f['name']), f)
             except Exception:
                 cache[o] = {}
         return cache[o]
@@ -79,7 +88,7 @@ def main():
             f = dict(zip(ff, row))
             n += 1
             b += f['size']
-            ours = own.get(f['name'])
+            ours = own.get(f['name']) or own.get(CLONE.sub(r'\1', f['name']))
             if ours is None and own:
                 if allf is None:
                     allf = {}

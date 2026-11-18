@@ -50,6 +50,7 @@ namespace vgui
 #if defined( VGUI_USEKEYBINDINGMAPS )
 struct PanelKeyBindingMap;
 #endif
+class CSizerBase;
 //-----------------------------------------------------------------------------
 // Purpose: Helper functions to construct vgui panels
 //
@@ -503,7 +504,8 @@ public:
 
 	// proportional mode settings
 	virtual bool IsProportional() { return _flags.IsFlagSet( IS_PROPORTIONAL ); }
-	virtual void SetProportional(bool state);
+	virtual int GetProportionalMode() { return m_nProportionalMode; }
+	virtual void SetProportional(bool state, int nProportionalMode = 0);
 
 	// input interest
 	virtual void SetMouseInputEnabled( bool state );
@@ -811,6 +813,14 @@ private:
 	MESSAGE_FUNC( InternalMove, "Move" );
 	virtual void InternalFocusChanged(bool lost);	// called when the focus gets changed
 
+public:
+	// sizers
+	virtual void GetSizerMinimumSize( int &wide, int &tall );
+	virtual void GetSizerClientArea( int &x, int &y, int &wide, int &tall );
+	CSizerBase *GetSizer();
+	void SetSizer( CSizerBase *pSizer );
+private:
+
 	void PreparePanelMap( PanelMap_t *panelMap );
 
 	bool InternalRequestInfo( PanelAnimationMap *map, KeyValues *outputData );
@@ -887,6 +897,7 @@ private:
 	byte			_pinToSiblingCorner;		// the corner of the sibling panel we're pinned to
 	byte			_pinCornerToSibling;		// the corner of our panel that we're pinning to our sibling
 	PHandle			m_pinSibling;
+	int				m_nProportionalMode = 0;	// base height for proportional values: 0 = 480, 1 = 1080
 
 	CUtlString	m_sNavUpName;
 	PHandle		m_NavUp;
@@ -941,6 +952,9 @@ private:
 	//=============================================================================
 	// HPE_END
 	//=============================================================================	
+
+	CSizerBase		*m_pSizer;
+
 	friend class BuildGroup;
 	friend class BuildModeDialog;
 	friend class PHandle;
@@ -1033,6 +1047,116 @@ enum EOperator
 	OP_SET,
 };
 int ComputePos( Panel* pPanel, const char *pszInput, int &nPos, const int& nSize, const int& nParentSize, const bool& bX, EOperator eOp );
+
+//-----------------------------------------------------------------------------
+// Purpose: Sizers lay out a panel's children (Panel::SetSizer, Panel::PerformLayout)
+//-----------------------------------------------------------------------------
+enum ESizerOrientation
+{
+	ESLD_HORIZONTAL,
+	ESLD_VERTICAL,
+};
+
+enum SizerElementType_t
+{
+	ESET_SIZER,
+	ESET_PANEL,
+	ESET_SPACER,
+};
+
+class SizerAddArgs_t
+{
+public:
+	SizerAddArgs_t()
+	{
+		m_flExpandFactor = 0.0f;
+		m_nPadding = 5;
+		m_bMinorExpand = true;
+		m_nMinX = -1;
+		m_nMinY = -1;
+		m_bIgnoreMemberMin = false;
+	}
+
+	SizerAddArgs_t &Expand( float flExpandFactor ) { m_flExpandFactor = flExpandFactor; return *this; }
+	SizerAddArgs_t &Padding( int nPadding ) { m_nPadding = nPadding; return *this; }
+	SizerAddArgs_t &MinorExpand( bool bMinorExpand ) { m_bMinorExpand = bMinorExpand; return *this; }
+	SizerAddArgs_t &MinSize( int nX, int nY ) { m_nMinX = nX; m_nMinY = nY; return *this; }
+	SizerAddArgs_t &IgnoreMemberMin( bool bIgnoreMemberMin = true ) { m_bIgnoreMemberMin = bIgnoreMemberMin; return *this; }
+
+	float m_flExpandFactor;
+	int m_nPadding;
+	bool m_bMinorExpand;
+	int m_nMinX;
+	int m_nMinY;
+	bool m_bIgnoreMemberMin;
+};
+
+class CSizerBase
+{
+public:
+	CSizerBase();
+	virtual ~CSizerBase();
+
+	int GetElementCount() { return m_Members.Count(); }
+	SizerElementType_t GetElementType( int i );
+	Panel *GetPanel( int i );
+
+	void RemoveAllMembers( bool bDelete );
+
+	void GetMinSize( int &OutX, int &OutY );
+
+	void RecursiveInvalidateCachedSize();
+
+	virtual void DoLayout( int BaseX, int BaseY, int SizeX, int SizeY ) = 0;
+	virtual void CalculateSize() = 0;
+
+protected:
+	class CSizerMember
+	{
+	public:
+		SizerElementType_t GetElementType() const;
+		Panel *GetPanel() const;
+
+		void Fill( const SizerAddArgs_t &args );
+		void Discard( bool bDelete );
+		void DiscardOwnedSizer();
+
+		bool IsVisible();
+		void GetMemberMinSize( int &OutX, int &OutY );
+		void RecursiveInvalidateCachedSize();
+		void Place( int BaseX, int BaseY, int SizeX, int SizeY );
+
+		Panel *m_pPanel;
+		CSizerBase *m_pSizer;
+		int m_nPadding;
+		float m_flExpandFactor;
+		bool m_bMinorExpand;
+		bool m_bIgnoreMemberMin;
+		int m_nMinX;
+		int m_nMinY;
+	};
+
+	CUtlVector< CSizerMember > m_Members;
+	int m_nMinXSize;
+	int m_nMinYSize;
+};
+
+class CBoxSizer : public CSizerBase
+{
+public:
+	CBoxSizer( ESizerOrientation eOrientation );
+
+	virtual void CalculateSize();
+	virtual void DoLayout( int BaseX, int BaseY, int SizeX, int SizeY );
+
+protected:
+	int GetMajor( int x, int y ) const { return m_eOrientation == ESLD_HORIZONTAL ? x : y; }
+	int GetMinor( int x, int y ) const { return m_eOrientation == ESLD_VERTICAL ? x : y; }
+	int GetX( int nMajor, int nMinor ) const { return m_eOrientation == ESLD_HORIZONTAL ? nMajor : nMinor; }
+	int GetY( int nMajor, int nMinor ) const { return m_eOrientation == ESLD_VERTICAL ? nMajor : nMinor; }
+
+	ESizerOrientation m_eOrientation;
+};
 
 
 } // namespace vgui

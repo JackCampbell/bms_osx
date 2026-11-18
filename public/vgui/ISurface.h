@@ -175,7 +175,12 @@ public:
 	virtual bool IsTextureIDValid(int id) = 0;
 	virtual bool DeleteTextureByID(int id) = 0;
 
-	virtual int CreateNewTextureID( bool procedural = false ) = 0;
+	virtual int CreateNewTextureID( bool procedural = false, bool bShareable = false ) = 0;
+
+	// textures created shareable: ITexture shareable handle and lock of the texture behind an id
+	virtual void *GetTextureShareableHandle( int id ) = 0;
+	virtual bool CompareExchangeTextureShareableLock( int id, uint32 nExpected, uint32 nDesired ) = 0;
+	virtual uint32 LoadTextureShareableLock( int id ) = 0;
 
 	virtual void GetScreenSize(int &wide, int &tall) = 0;
 	virtual void SetAsTopMost(VPANEL panel, bool state) = 0;
@@ -293,8 +298,9 @@ public:
 	// gets the absolute coordinates of the screen (in windows space)
 	virtual void GetAbsoluteWindowBounds(int &x, int &y, int &wide, int &tall) = 0;
 
-	// gets the base resolution used in proportional mode
-	virtual void GetProportionalBase( int &width, int &height ) = 0;
+	// gets the base resolution used in proportional mode (not part of the interface any more;
+	// ISchemeManager scales by the panel's proportional mode)
+	void GetProportionalBase( int &width, int &height ) { width = 640; height = 480; }
 
 	virtual void CalculateMouseVisible() = 0;
 	virtual bool NeedKBInput() = 0;
