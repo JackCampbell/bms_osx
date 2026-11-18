@@ -21,7 +21,7 @@ class CProcessUtils : public CTier1AppSystem< IProcessUtils >
 	typedef CTier1AppSystem< IProcessUtils > BaseClass;
 
 public:
-	CProcessUtils() : BaseClass( false ) {}
+	CProcessUtils() {}
 
 	// Inherited from IAppSystem
 	virtual InitReturnVal_t Init();
