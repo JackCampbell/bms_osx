@@ -38,43 +38,11 @@ public:
 	IBotAIRegister *m_pNext;
 };
 
-class CBotAIPrecacher : public CBaseResourcePrecacher
-{
-public:
-	CBotAIPrecacher() : CBaseResourcePrecacher( GLOBAL, "BotAI" ) { m_bPrecached = false; }
+IMPLEMENT_AUTO_LIST( IBotAIAutoList );
 
-	virtual void Cache( IPrecacheHandler *pPrecacheHandler, bool bPrecache, ResourceList_t hResourceList, bool bIgnoreConditionals );
-
-private:
-	bool m_bPrecached;
-};
-
-static CBotAIPrecacher s_BotAIPrecacher;
-
-void CBotAIPrecacher::Cache( IPrecacheHandler *pPrecacheHandler, bool bPrecache, ResourceList_t hResourceList, bool bIgnoreConditionals )
-{
-	bool bCache;
-	if ( bPrecache )
-	{
-		bCache = NextForceCache.GetInt() || ( g_pGameRules ? ( g_pGameRules->IsCoOp() || bIgnoreConditionals ) : bIgnoreConditionals );
-		m_bPrecached = true;
-	}
-	else
-	{
-		bPrecache = m_bPrecached;
-		bCache = bIgnoreConditionals;
-	}
-
-	if ( !bCache )
-		return;
-
-	for ( IBotAIRegister *pRegister = IBotAIRegister::GetHead(); pRegister; pRegister = pRegister->m_pNext )
-	{
-		pRegister->Precache( pPrecacheHandler, bPrecache, hResourceList );
-	}
-
-	pPrecacheHandler->CacheResource( ENTITY, "entity_player_base", bPrecache, hResourceList, NULL );
-}
+// CS:GO keeps change-tracking flags of the network var in bits 20+ of the send prop offset.
+#define SENDINFO_NETVARFLAGS( varName, flags )				#varName, _hacky_dtsend_offsetof( currentSendDTClass::MakeANetworkVar_##varName, varName ) | ( ( flags ) << 20 ), sizeof( ( (currentSendDTClass *)0 )->varName )
+#define SENDINFO_VECTORELEM_NETVARFLAGS( varName, i, flags )	#varName "[" #i "]", _hacky_dtsend_offsetof( currentSendDTClass::MakeANetworkVar_##varName, varName.m_Value[i] ) | ( ( flags ) << 20 ), sizeof( ( (currentSendDTClass *)0 )->varName.m_Value[0] )
 
 IMPLEMENT_SERVERCLASS_ST( CBotAI, DT_BotAI )
 	SendPropExclude( "DT_BaseAnimatingOverlay", "overlay_vars" ),
@@ -106,19 +74,56 @@ IMPLEMENT_SERVERCLASS_ST( CBotAI, DT_BotAI )
 	SendPropExclude( "DT_BaseAnimating", "m_flFadeScale" ),
 	SendPropExclude( "DT_BaseCombatCharacter", "bcc_localdata" ),
 	SendPropExclude( "DT_BaseCombatCharacter", "m_hActiveWeapon" ),
-	SendPropUtlVector( SENDINFO_UTLVECTOR( m_clientAnimatedOverlay ), 32, SendPropDataTable( NULL, 0, &REFERENCE_SEND_TABLE( DT_BotAIAnimationLayer ) ) ),
+	SendPropUtlVector( SENDINFO_UTLVECTOR( m_clientAnimatedOverlay ), 6, SendPropDataTable( NULL, 0, &REFERENCE_SEND_TABLE( DT_BotAIAnimationLayer ) ) ),
 	SendPropInt( SENDINFO( m_nWaterLevel ), 2, SPROP_UNSIGNED ),
 	SendPropInt( SENDINFO( m_fFlags ), 11, SPROP_UNSIGNED | SPROP_CHANGES_OFTEN, SendProxy_CropFlagsToPlayerFlagBitsLength ),
 	SendPropFloat( SENDINFO( m_sequenceStartTime ) ),
 	SendPropExclude( "DT_BaseEntity", "m_vecOrigin" ),
-	SendPropVectorXY( SENDINFO( m_vecOrigin ), -1, SPROP_CHANGES_OFTEN | SPROP_COORD_MP_LOWPRECISION, 0.0f, HIGH_DEFAULT, SendProxy_OriginXY, 2 ),
-	SendPropFloat( SENDINFO_VECTORELEM( m_vecOrigin, 2 ), -1, SPROP_CHANGES_OFTEN | SPROP_COORD_MP_LOWPRECISION, 0.0f, HIGH_DEFAULT, SendProxy_OriginZ, 6 ),
-	SendPropAngle( SENDINFO_VECTORELEM( m_angRotation, 0 ), 8, 0, SendProxy_BreakAngle ),
-	SendPropAngle( SENDINFO_VECTORELEM( m_angRotation, 1 ), 8, SPROP_CHANGES_OFTEN, SendProxy_BreakAngle, 7 ),
-	SendPropAngle( SENDINFO_VECTORELEM( m_angRotation, 2 ), 8, 0, SendProxy_BreakAngle ),
+	SendPropVectorXY( SENDINFO_NETVARFLAGS( m_vecOrigin, 5 ), -1, SPROP_CHANGES_OFTEN | SPROP_COORD_MP_LOWPRECISION, 0.0f, HIGH_DEFAULT, SendProxy_OriginXY, 2 ),
+	SendPropFloat( SENDINFO_VECTORELEM_NETVARFLAGS( m_vecOrigin, 2, 5 ), -1, SPROP_CHANGES_OFTEN | SPROP_COORD_MP_LOWPRECISION, 0.0f, HIGH_DEFAULT, SendProxy_OriginZ, 6 ),
+	SendPropAngle( SENDINFO_VECTORELEM_NETVARFLAGS( m_angRotation, 0, 3 ), 8, 0, SendProxy_BreakAngle ),
+	SendPropAngle( SENDINFO_VECTORELEM_NETVARFLAGS( m_angRotation, 1, 3 ), 8, SPROP_CHANGES_OFTEN, SendProxy_BreakAngle, 7 ),
+	SendPropAngle( SENDINFO_VECTORELEM_NETVARFLAGS( m_angRotation, 2, 3 ), 8, 0, SendProxy_BreakAngle ),
 END_SEND_TABLE()
 
-IMPLEMENT_AUTO_LIST( IBotAIAutoList );
+class CBotAIPrecacher : public CBaseResourcePrecacher
+{
+public:
+	CBotAIPrecacher() : CBaseResourcePrecacher( GLOBAL, "CBotAIPrecacher" ) { m_bPrecached = false; }
+
+	virtual void Cache( IPrecacheHandler *pPrecacheHandler, bool bPrecache, ResourceList_t hResourceList, bool bIgnoreConditionals )
+	{
+		bool bCache = bIgnoreConditionals;
+		if ( bPrecache )
+		{
+			if ( NextForceCache.GetBool() )
+				bCache = true;
+			else if ( g_pGameRules )
+				bCache |= g_pGameRules->IsCoOp();
+
+			m_bPrecached = true;
+		}
+		else
+		{
+			bPrecache = m_bPrecached;
+		}
+
+		if ( !bCache )
+			return;
+
+		for ( IBotAIRegister *pRegister = IBotAIRegister::GetHead(); pRegister; pRegister = pRegister->m_pNext )
+		{
+			pRegister->Precache( pPrecacheHandler, bPrecache, hResourceList );
+		}
+
+		pPrecacheHandler->CacheResource( ENTITY, "entity_player_base", bPrecache, hResourceList, NULL );
+	}
+
+private:
+	bool m_bPrecached;
+};
+
+static CBotAIPrecacher s_botAIPrecacher;
 
 bool CBotAI::IsAbleToBlockMovementOf( const INextBot *botInMotion ) const
 {
@@ -157,7 +162,7 @@ void CBotAI::Spawn( void )
 
 	BaseClass::Spawn();
 
-	CollisionProp()->SetSurroundingBoundsType( USE_HITBOXES );
+	CollisionProp()->SetSurroundingBoundsType( USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS );
 	SetAIWalkable( false );
 	AddFlag( FL_NPC );
 	AddFlag( FL_AIMTARGET );
@@ -171,7 +176,8 @@ bool CBotAI::IsCandiateForMeleeAttack( const CKnownEntity *threat ) const
 	if ( !GetLocomotionInterface()->IsOnGround() )
 		return false;
 
-	if ( IsRangeGreaterThan( threat->GetEntity(), GetMeleeAttackRange() ) )
+	float flRange = GetMeleeAttackRange();
+	if ( IsRangeGreaterThan( threat->GetEntity(), flRange ) )
 		return false;
 
 	float flCone = GetMeleeAttackCone();
@@ -226,16 +232,19 @@ void CBotAI::Update( void )
 
 	INextBot::Update();
 
-	if ( NextDebugAnims.GetBool() && IsAlive() )
+	if ( NextDebugAnims.GetBool() )
 	{
-		MDLCACHE_CRITICAL_SECTION();
-
-		CStudioHdr *pStudioHdr = GetModelPtr();
-		if ( pStudioHdr && NextDebugAnims.GetInt() == entindex() )
+		if ( IsAlive() )
 		{
-			for ( int i = 0; i < pStudioHdr->GetNumPoseParameters(); i++ )
+			MDLCACHE_CRITICAL_SECTION();
+
+			CStudioHdr *pStudioHdr = GetModelPtr();
+			if ( pStudioHdr && NextDebugAnims.GetInt() == entindex() )
 			{
-				engine->Con_NPrintf( i + 10, "%s: %f", pStudioHdr->pPoseParameter( i ).pszName(), GetPoseParameter( i ) );
+				for ( int i = 0; i < pStudioHdr->GetNumPoseParameters(); i++ )
+				{
+					engine->Con_NPrintf( i + 10, "%s: %f", pStudioHdr->pPoseParameter( i ).pszName(), GetPoseParameter( i ) );
+				}
 			}
 		}
 	}
@@ -342,11 +351,7 @@ bool CBotAI::IsAttentionFocused( void ) const
 
 bool CBotAI::IsAttentionFocusedOn( CBaseEntity *pEntity ) const
 {
-	CBaseEntity *pFocus = m_hAttentionFocus;
-	if ( !pFocus || !pEntity )
-		return false;
-
-	return pFocus->entindex() == pEntity->entindex();
+	return m_hAttentionFocus.Get() && pEntity && m_hAttentionFocus->entindex() == pEntity->entindex();
 }
 
 const CKnownEntity *CBotAI::SelectCloserThreat( const CKnownEntity *threat1, const CKnownEntity *threat2 ) const
@@ -360,16 +365,15 @@ const CKnownEntity *CBotAI::SelectCloserThreat( const CKnownEntity *threat1, con
 	return threat2;
 }
 
-CBotAI::CBotAI()
+CBotAI::CBotAI() :
+	m_locomotor( NULL ),
+	m_body( NULL ),
+	m_intention( NULL ),
+	m_vision( NULL ),
+	m_iDifficulty( 1 ),
+	m_iUnknown968( 0 ),
+	m_bUnknown96C( false )
 {
-	m_locomotor = NULL;
-	m_body = NULL;
-	m_intention = NULL;
-	m_vision = NULL;
-	m_iDifficulty = 1;
-	m_iUnknown968 = 0;
-	m_bUnknown96C = false;
-
 	UseClientSideAnimation();
 
 	m_clientAnimatedOverlay.SetCount( 6 );
