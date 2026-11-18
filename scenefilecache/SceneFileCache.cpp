@@ -51,7 +51,10 @@ public:
 	virtual short			GetSceneCachedSound( int iScene, int iSound );
 	virtual const char		*GetSceneString( short stringId );
 
-	virtual void			DynamicAddCache( char const *pFilename, const SceneCachedData_t *pData );
+	virtual void			DynamicAddCache( char const *pFilename, const SceneCachedData_t *pData )
+	{
+		m_DynamicCache[ pFilename ] = pData->msecs;
+	}
 
 private:
 	// alternate implementation - uses a resident baked image of the file cache, contains all the compiled VCDs
@@ -353,8 +356,3 @@ bool CSceneFileCache::GetSceneDataFromImage( const char *pFileName, int iScene, 
 
 static CSceneFileCache g_SceneFileCache;
 EXPOSE_SINGLE_INTERFACE_GLOBALVAR( CSceneFileCache, ISceneFileCache, SCENE_FILE_CACHE_INTERFACE_VERSION, g_SceneFileCache );
-
-void CSceneFileCache::DynamicAddCache( char const *pFilename, const SceneCachedData_t *pData )
-{
-	m_DynamicCache[ pFilename ] = pData->msecs;
-}
