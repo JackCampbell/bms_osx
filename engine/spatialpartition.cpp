@@ -89,7 +89,9 @@ enum EntityInfoFlags_t
 struct EntityInfo_t
 {
 	Vector						m_vecMin;			// Min/Max of entity
+	float						m_flPad0;
 	Vector						m_vecMax;
+	float						m_flPad1;
 	IHandleEntity *				m_pHandleEntity;	// Entity handle.
 	unsigned short				m_fList;			// Which lists is it in?
 	uint8						m_flags;
@@ -326,7 +328,6 @@ public:
 	virtual void UnhideElement( SpatialPartitionHandle_t handle, SpatialTempHandle_t tempHandle );
 
 	virtual void InstallQueryCallback( IPartitionQueryCallback *pCallback );
-	virtual void InstallQueryCallback_V1( IPartitionQueryCallback *pCallback );
 	virtual void RemoveQueryCallback( IPartitionQueryCallback *pCallback );
 
 	virtual void SuppressLists( SpatialPartitionListMask_t nListMask, bool bSuppress );
@@ -378,7 +379,6 @@ private:
 	CVoxelTree												m_VoxelTrees[NUM_TREES];
 
 	IPartitionQueryCallback									*m_pQueryCallback[MAX_QUERY_CALLBACK];		// Query callbacks.
-	bool													m_bUseOldQueryCallback[MAX_QUERY_CALLBACK];
 	int														m_nQueryCallbackCount;						// Number of query callbacks.
 
 	// Debug!
@@ -2458,27 +2458,9 @@ void CSpatialPartition::InstallQueryCallback( IPartitionQueryCallback *pCallback
 	if ( !pCallback || ( m_nQueryCallbackCount >= MAX_QUERY_CALLBACK ) )
 		return;
 
-	m_pQueryCallback[m_nQueryCallbackCount] = pCallback;
-	m_bUseOldQueryCallback[m_nQueryCallbackCount] = false;
-	++m_nQueryCallbackCount;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: Add a callback to the query callback list.  Functions get called 
-//          right before a query occurs.
-//   Input: pCallback - pointer to the callback function to add
-//-----------------------------------------------------------------------------
-void CSpatialPartition::InstallQueryCallback_V1( IPartitionQueryCallback *pCallback )
-{
-	// Verify data.
-	Assert( pCallback && m_nQueryCallbackCount < MAX_QUERY_CALLBACK );
-	if ( !pCallback || ( m_nQueryCallbackCount >= MAX_QUERY_CALLBACK ) )
-		return;
-
 	// NOTE: the query callbacks are not mutexed. Only add and remove when threads are joined
 
 	m_pQueryCallback[m_nQueryCallbackCount] = pCallback;
-	m_bUseOldQueryCallback[m_nQueryCallbackCount] = true;
 	++m_nQueryCallbackCount;
 }
 
@@ -2514,21 +2496,11 @@ void CSpatialPartition::InvokeQueryCallbacks( SpatialPartitionListMask_t listMas
 	{
 		if ( !bDone )
 		{
-			if ( m_bUseOldQueryCallback[iQuery] )
-			{
-				m_pQueryCallback[iQuery]->OnPreQuery_V1();
-			}
-			else
-			{
-				m_pQueryCallback[iQuery]->OnPreQuery( listMask );
-			}
+			m_pQueryCallback[iQuery]->OnPreQuery( listMask );
 		}
 		else
 		{
-			if ( !m_bUseOldQueryCallback[iQuery] )
-			{
-				m_pQueryCallback[iQuery]->OnPostQuery( listMask );
-			}
+			m_pQueryCallback[iQuery]->OnPostQuery( listMask );
 		}
 	}
 }

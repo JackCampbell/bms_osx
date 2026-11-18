@@ -495,19 +495,19 @@ void HTML::RunJavascript( const char *pchScript )
 //-----------------------------------------------------------------------------
 // Purpose: helper to convert UI mouse codes to CEF ones
 //-----------------------------------------------------------------------------
-ISteamHTMLSurface::EHTMLMouseButton ConvertMouseCodeToCEFCode( MouseCode code )
+EHTMLMouseButton ConvertMouseCodeToCEFCode( MouseCode code )
 {
 	switch( code )
 	{
 	default:
 	case MOUSE_LEFT:
-		return ISteamHTMLSurface::eHTMLMouseButton_Left;
+		return eHTMLMouseButton_Left;
 		break;
 	case MOUSE_RIGHT:
-		return ISteamHTMLSurface::eHTMLMouseButton_Right;
+		return eHTMLMouseButton_Right;
 		break;
 	case MOUSE_MIDDLE:
-		return ISteamHTMLSurface::eHTMLMouseButton_Middle;
+		return eHTMLMouseButton_Middle;
 		break;
 	}
 }
@@ -654,18 +654,18 @@ int GetKeyModifiers()
 	// Any time a key is pressed reset modifier list as well
 	int nModifierCodes = 0;
 	if (vgui::input()->IsKeyDown( KEY_LCONTROL ) || vgui::input()->IsKeyDown( KEY_RCONTROL ))
-		nModifierCodes |= ISteamHTMLSurface::k_eHTMLKeyModifier_CtrlDown;
+		nModifierCodes |= k_eHTMLKeyModifier_CtrlDown;
 
 	if (vgui::input()->IsKeyDown( KEY_LALT ) || vgui::input()->IsKeyDown( KEY_RALT ))
-		nModifierCodes |= ISteamHTMLSurface::k_eHTMLKeyModifier_AltDown;
+		nModifierCodes |= k_eHTMLKeyModifier_AltDown;
 
 	if (vgui::input()->IsKeyDown( KEY_LSHIFT ) || vgui::input()->IsKeyDown( KEY_RSHIFT ))
-		nModifierCodes |= ISteamHTMLSurface::k_eHTMLKeyModifier_ShiftDown;
+		nModifierCodes |= k_eHTMLKeyModifier_ShiftDown;
 
 #ifdef OSX
 	// for now pipe through the cmd-key to be like the control key so we get copy/paste
 	if (vgui::input()->IsKeyDown( KEY_LWIN ) || vgui::input()->IsKeyDown( KEY_RWIN ))
-		nModifierCodes |= ISteamHTMLSurface::k_eHTMLKeyModifier_CtrlDown;
+		nModifierCodes |= k_eHTMLKeyModifier_CtrlDown;
 #endif
 
 	return nModifierCodes;
@@ -678,7 +678,7 @@ int GetKeyModifiers()
 void HTML::OnKeyTyped(wchar_t unichar)
 {
 	if (m_SteamAPIContext.SteamHTMLSurface())
-		m_SteamAPIContext.SteamHTMLSurface()->KeyChar( m_unBrowserHandle, unichar, (ISteamHTMLSurface::EHTMLKeyModifiers)GetKeyModifiers() );
+		m_SteamAPIContext.SteamHTMLSurface()->KeyChar( m_unBrowserHandle, unichar, (EHTMLKeyModifiers)GetKeyModifiers() );
 }
 
 
@@ -812,7 +812,7 @@ void HTML::OnKeyCodeTyped(KeyCode code)
 	}
 
 	if (m_SteamAPIContext.SteamHTMLSurface())
-		m_SteamAPIContext.SteamHTMLSurface()->KeyDown( m_unBrowserHandle, KeyCode_VGUIToVirtualKey(code), (ISteamHTMLSurface::EHTMLKeyModifiers)GetKeyModifiers() );
+		m_SteamAPIContext.SteamHTMLSurface()->KeyDown( m_unBrowserHandle, KeyCode_VGUIToVirtualKey(code), (EHTMLKeyModifiers)GetKeyModifiers() );
 }
 
 
@@ -822,7 +822,7 @@ void HTML::OnKeyCodeTyped(KeyCode code)
 void HTML::OnKeyCodeReleased(KeyCode code)
 {
 	if (m_SteamAPIContext.SteamHTMLSurface())
-		m_SteamAPIContext.SteamHTMLSurface()->KeyUp( m_unBrowserHandle, KeyCode_VGUIToVirtualKey( code ), (ISteamHTMLSurface::EHTMLKeyModifiers)GetKeyModifiers() );
+		m_SteamAPIContext.SteamHTMLSurface()->KeyUp( m_unBrowserHandle, KeyCode_VGUIToVirtualKey( code ), (EHTMLKeyModifiers)GetKeyModifiers() );
 }
 
 
@@ -1430,128 +1430,128 @@ void HTML::BrowserSetCursor( HTML_SetCursor_t *pCmd )
 
 	switch ( pCmd->eMouseCursor )
 	{
-	case ISteamHTMLSurface::dc_user:
+	case dc_user:
 		cursor = dc_user; 
 		break;
-	case ISteamHTMLSurface::dc_none:
+	case dc_none:
 		cursor = dc_none;
 		break;
 	default:
-	case ISteamHTMLSurface::dc_arrow:
+	case dc_arrow:
 		cursor = dc_arrow;
 		break;
-	case ISteamHTMLSurface::dc_ibeam:
+	case dc_ibeam:
 		cursor = dc_ibeam;
 		break;
-	case ISteamHTMLSurface::dc_hourglass:
+	case dc_hourglass:
 		cursor = dc_hourglass;
 		break;
-	case ISteamHTMLSurface::dc_waitarrow:
+	case dc_waitarrow:
 		cursor = dc_waitarrow;
 		break;
-	case ISteamHTMLSurface::dc_crosshair:
+	case dc_crosshair:
 		cursor = dc_crosshair;
 		break;
-	case ISteamHTMLSurface::dc_up:
+	case dc_up:
 		cursor = dc_up;
 		break;
-	/*case ISteamHTMLSurface::dc_sizenw:
+	/*case dc_sizenw:
 		cursor = dc_sizenw;
 		break;
-	case ISteamHTMLSurface::dc_sizese:
+	case dc_sizese:
 		cursor = dc_sizese;
 		break;
-	case ISteamHTMLSurface::dc_sizene:
+	case dc_sizene:
 		cursor = dc_sizene;
 		break;
-	case ISteamHTMLSurface::dc_sizesw:
+	case dc_sizesw:
 		cursor = dc_sizesw;
 		break;
-	case ISteamHTMLSurface::dc_sizew:
+	case dc_sizew:
 		cursor = dc_sizew;
 		break;
-	case ISteamHTMLSurface::dc_sizee:
+	case dc_sizee:
 		cursor = dc_sizee;
 		break;
-	case ISteamHTMLSurface::dc_sizen:
+	case dc_sizen:
 		cursor = dc_sizen;
 		break;
-	case ISteamHTMLSurface::dc_sizes:
+	case dc_sizes:
 		cursor = dc_sizes;
 		break;*/
-	case ISteamHTMLSurface::dc_sizewe:
+	case dc_sizewe:
 		cursor = dc_sizewe;
 		break;
-	case ISteamHTMLSurface::dc_sizens:
+	case dc_sizens:
 		cursor = dc_sizens;
 		break;
-	case ISteamHTMLSurface::dc_sizeall:
+	case dc_sizeall:
 		cursor = dc_sizeall;
 		break;
-	case ISteamHTMLSurface::dc_no:
+	case dc_no:
 		cursor = dc_no;
 		break;
-	case ISteamHTMLSurface::dc_hand:
+	case dc_hand:
 		cursor = dc_hand;
 		break;
-	case ISteamHTMLSurface::dc_blank:
+	case dc_blank:
 		cursor = dc_blank;
 		break;
-/*	case ISteamHTMLSurface::dc_middle_pan:
+/*	case dc_middle_pan:
 		cursor = dc_middle_pan;
 		break;
-	case ISteamHTMLSurface::dc_north_pan:
+	case dc_north_pan:
 		cursor = dc_north_pan;
 		break;
-	case ISteamHTMLSurface::dc_north_east_pan:
+	case dc_north_east_pan:
 		cursor = dc_north_east_pan;
 		break;
-	case ISteamHTMLSurface::dc_east_pan:
+	case dc_east_pan:
 		cursor = dc_east_pan;
 		break;
-	case ISteamHTMLSurface::dc_south_east_pan:
+	case dc_south_east_pan:
 		cursor = dc_south_east_pan;
 		break;
-	case ISteamHTMLSurface::dc_south_pan:
+	case dc_south_pan:
 		cursor = dc_south_pan;
 		break;
-	case ISteamHTMLSurface::dc_south_west_pan:
+	case dc_south_west_pan:
 		cursor = dc_south_west_pan;
 		break;
-	case ISteamHTMLSurface::dc_west_pan:
+	case dc_west_pan:
 		cursor = dc_west_pan;
 		break;
-	case ISteamHTMLSurface::dc_north_west_pan:
+	case dc_north_west_pan:
 		cursor = dc_north_west_pan;
 		break;
-	case ISteamHTMLSurface::dc_alias:
+	case dc_alias:
 		cursor = dc_alias;
 		break;
-	case ISteamHTMLSurface::dc_cell:
+	case dc_cell:
 		cursor = dc_cell;
 		break;
-	case ISteamHTMLSurface::dc_colresize:
+	case dc_colresize:
 		cursor = dc_colresize;
 		break;
-	case ISteamHTMLSurface::dc_copycur:
+	case dc_copycur:
 		cursor = dc_copycur;
 		break;
-	case ISteamHTMLSurface::dc_verticaltext:
+	case dc_verticaltext:
 		cursor = dc_verticaltext;
 		break;
-	case ISteamHTMLSurface::dc_rowresize:
+	case dc_rowresize:
 		cursor = dc_rowresize;
 		break;
-	case ISteamHTMLSurface::dc_zoomin:
+	case dc_zoomin:
 		cursor = dc_zoomin;
 		break;
-	case ISteamHTMLSurface::dc_zoomout:
+	case dc_zoomout:
 		cursor = dc_zoomout;
 		break;
-	case ISteamHTMLSurface::dc_custom:
+	case dc_custom:
 		cursor = dc_custom;
 		break;
-	case ISteamHTMLSurface::dc_help:
+	case dc_help:
 		cursor = dc_help;
 		break;*/
 

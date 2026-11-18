@@ -1,0 +1,25 @@
+diff --git a/common/netmessages.h b/common/netmessages.h
+index b9064baf..0b307a66 100644
+--- a/common/netmessages.h
++++ b/common/netmessages.h
+@@ -748,7 +748,7 @@ class SVC_TempEntities: public CNetMessage
+ 
+ 	SVC_TempEntities() { m_bReliable = false; }
+ 
+-	int	GetGroup() const { return INetChannelInfo::EVENTS; }
++	int	GetGroup() const { return INetChannelInfo::TEMPENTS; }
+ 
+ 	int			m_nNumEntries;
+ 	int			m_nLength;
+diff --git a/public/inetchannelinfo.h b/public/inetchannelinfo.h
+index 41fe186e..a37e5609 100644
+--- a/public/inetchannelinfo.h
++++ b/public/inetchannelinfo.h
+@@ -32,6 +32,7 @@ public:
+ 		ENTITIES,		// all other entity bytes
+ 		SOUNDS,			// game sounds
+ 		EVENTS,			// event messages
++		TEMPENTS,		// temp entities
+ 		USERMESSAGES,	// user messages
+ 		ENTMESSAGES,	// entity messages
+ 		VOICE,			// voice data

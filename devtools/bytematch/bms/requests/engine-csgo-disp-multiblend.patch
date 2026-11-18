@@ -1,0 +1,135 @@
+diff --git a/public/bspfile.h b/public/bspfile.h
+index 97d06f8b..90659c67 100644
+--- a/public/bspfile.h
++++ b/public/bspfile.h
+@@ -354,6 +354,7 @@ enum
+ 	LUMP_FACES_HDR					= 58,	// HDR maps may have different face data.
+ 	LUMP_MAP_FLAGS                  = 59,   // extended level-wide flags. not present in all levels
+ 	LUMP_OVERLAY_FADES				= 60,	// Fade distances for overlays
++	LUMP_DISP_MULTIBLEND			= 61,	// Displacement multiblend info (CDispMultiBlend per vert)
+ };
+ 
+ 
+@@ -638,6 +639,9 @@ public:
+ 
+ #define MAX_MULTIBLEND_CHANNELS		4
+ 
++#define DISP_INFO_FLAG_HAS_MULTIBLEND	0x40000000
++#define DISP_INFO_FLAG_MAGIC			0x80000000
++
+ class CDispMultiBlend
+ {
+ public:
+diff --git a/public/builddisp.cpp b/public/builddisp.cpp
+index e350eb29..b718e1bd 100644
+--- a/public/builddisp.cpp
++++ b/public/builddisp.cpp
+@@ -757,7 +757,7 @@ void CCoreDispInfo::InitSurf( int parentIndex, Vector points[4], Vector normals[
+ //-----------------------------------------------------------------------------
+ //-----------------------------------------------------------------------------
+ void CCoreDispInfo::InitDispInfo( int power, int minTess, float smoothingAngle,
+-		                          float *alphas, Vector *dispVectorField,  float *dispDistances )
++		                          float *alphas, Vector *dispVectorField,  float *dispDistances, int nFlags, const CDispMultiBlend *pvMultiBlends )
+ {
+ 	Assert( power >= MIN_MAP_DISP_POWER && power <= MAX_MAP_DISP_POWER );
+ 
+@@ -765,6 +765,7 @@ void CCoreDispInfo::InitDispInfo( int power, int minTess, float smoothingAngle,
+ 	// general displacement data
+ 	//
+ 	m_Power = power;
++	m_nFlags = nFlags;
+ 
+ 	if ( ( minTess & 0x80000000 ) != 0 )
+ 	{
+@@ -806,6 +807,13 @@ void CCoreDispInfo::InitDispInfo( int power, int minTess, float smoothingAngle,
+ 		}
+ 
+ 		m_pVerts[i].m_Alpha = 0.0f;
++
++		m_pVerts[i].m_MultiBlend.Init();
++		m_pVerts[i].m_AlphaBlend.Init();
++		for( int j = 0; j < MAX_MULTIBLEND_CHANNELS; j++ )
++		{
++			m_pVerts[i].m_vBlendColors[ j ].Init( 1.0f, 1.0f, 1.0f );
++		}
+ 	}
+ 
+ 	for( i = 0; i < nIndexCount; i++ )
+@@ -832,6 +840,23 @@ void CCoreDispInfo::InitDispInfo( int power, int minTess, float smoothingAngle,
+ 		}
+ 	}
+ 
++	if ( ( m_nFlags & DISP_INFO_FLAG_HAS_MULTIBLEND ) != 0 && pvMultiBlends )
++	{
++		for( i = 0; i < size; i++ )
++		{
++			m_pVerts[i].m_MultiBlend = pvMultiBlends[ i ].m_vMultiBlend;
++			m_pVerts[i].m_AlphaBlend = pvMultiBlends[ i ].m_vAlphaBlend;
++			for( int j = 0; j < MAX_MULTIBLEND_CHANNELS; j++ )
++			{
++				m_pVerts[i].m_vBlendColors[ j ] = pvMultiBlends[ i ].m_vMultiBlendColors[ j ];
++			}
++		}
++	}
++	else
++	{
++		m_nFlags &= ~DISP_INFO_FLAG_HAS_MULTIBLEND;
++	}
++
+ 	// Init triangle information.
+ 	int nTriCount = GetTriCount();
+ 	if ( nTriCount != 0 )
+@@ -846,7 +871,7 @@ void CCoreDispInfo::InitDispInfo( int power, int minTess, float smoothingAngle,
+ 
+ 
+ void CCoreDispInfo::InitDispInfo( int power, int minTess, float smoothingAngle, const CDispVert *pVerts,
+-								  const CDispTri *pTris )
++								  const CDispTri *pTris, int nFlags, const CDispMultiBlend *pvMultiBlends )
+ {
+ 	Vector vectors[MAX_DISPVERTS];
+ 	float dists[MAX_DISPVERTS];
+@@ -860,7 +885,7 @@ void CCoreDispInfo::InitDispInfo( int power, int minTess, float smoothingAngle,
+ 		alphas[i] = pVerts[i].m_flAlpha;
+ 	}
+ 
+-	InitDispInfo( power, minTess, smoothingAngle, alphas, vectors, dists );
++	InitDispInfo( power, minTess, smoothingAngle, alphas, vectors, dists, nFlags, pvMultiBlends );
+ 
+ 	int nTris = NUM_DISP_POWER_TRIS( power );
+ 	for ( int iTri = 0; iTri < nTris; ++iTri )
+diff --git a/public/builddisp.h b/public/builddisp.h
+index b47d09b1..81cd2a43 100644
+--- a/public/builddisp.h
++++ b/public/builddisp.h
+@@ -688,6 +688,9 @@ struct CoreDispVert_t
+ 
+ 	// additional per-vertex data
+ 	float			m_Alpha;							// displacement alpha values (per displacement vertex)
++	Vector4D		m_MultiBlend;						// multiblend weights
++	Vector4D		m_AlphaBlend;						// multiblend alpha weights
++	Vector			m_vBlendColors[ MAX_MULTIBLEND_CHANNELS ];	// multiblend colors
+ };
+ 
+ // New, need to use this at the node level
+@@ -776,10 +779,10 @@ public:
+ 				   bool bHasMappingAxes, Vector& uAxis, Vector& vAxis );
+ 
+ 	void InitDispInfo( int power, int minTess, float smoothingAngle, 
+-		               float *alphas, Vector *dispVectorField, float *dispDistances );
++		               float *alphas, Vector *dispVectorField, float *dispDistances, int nFlags, const CDispMultiBlend *pvMultiBlends );
+ 
+ 	// This just unpacks the contents of the verts into arrays and calls InitDispInfo.
+-	void InitDispInfo( int power, int minTess, float smoothingAngle, const CDispVert *pVerts, const CDispTri *pTris );
++	void InitDispInfo( int power, int minTess, float smoothingAngle, const CDispVert *pVerts, const CDispTri *pTris, int nFlags, const CDispMultiBlend *pvMultiBlends );
+ 					   
+ //	bool Create( int creationFlags );
+ 	bool Create( void );
+@@ -934,7 +937,7 @@ private:
+ 	// Triangle data..
+ 	CoreDispTri_t		*m_pTris;
+ 
+-	int					m_nReserved;
++	int					m_nFlags;
+ 
+ 	// render specific data
+ 	int					m_RenderIndexCount;		// number of indices used in rendering

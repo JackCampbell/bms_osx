@@ -47,8 +47,8 @@ PanelListPanel::PanelListPanel( vgui::Panel *parent, char const *panelName ) : E
 
 	if ( IsProportional() )
 	{
-		m_iDefaultHeight = scheme()->GetProportionalScaledValueEx( GetScheme(), DEFAULT_HEIGHT );
-		m_iPanelBuffer = scheme()->GetProportionalScaledValueEx( GetScheme(), PANELBUFFER );
+		m_iDefaultHeight = scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), DEFAULT_HEIGHT );
+		m_iPanelBuffer = scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), PANELBUFFER );
 	}
 	else
 	{
