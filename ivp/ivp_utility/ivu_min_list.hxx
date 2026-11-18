@@ -35,10 +35,10 @@ class IVP_U_Min_List {
 public:
     IVP_U_MINLIST_FIXED_POINT min_value;
 #ifdef IVP_U_MINLIST_USELONG
-    IVP_U_MINLIST_INDEX	first_long;
+    unsigned short	first_long;
 #endif
-    IVP_U_MINLIST_INDEX	first_element;
-    IVP_U_MINLIST_INDEX	counter;
+    unsigned short	first_element;
+    unsigned short	counter;
     
     IVP_U_Min_List(int size=4);
     ~IVP_U_Min_List();
