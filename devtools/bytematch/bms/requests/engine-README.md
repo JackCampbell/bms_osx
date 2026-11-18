@@ -1,8 +1,13 @@
 # Request patches from the engine lane (`bms-engine`)
 
-Header changes outside `engine/` that the engine_srv numbers depend on. Each was measured
-locally with `devtools/bytematch/bms/engine/apply_requests.sh` (applies all of them to the
-working tree, including the Steamworks 1.52 header overlay; `-R` reverts). Owner lane in brackets.
+Header changes outside `engine/` that the engine_srv numbers depend on. Owner lane in brackets.
+
+**Status (bms-engine-r2):** bms-headers applied every bms-headers patch below except
+`engine-iappsystem.patch` (superseded by its own CS:GO `IAppSystem`) by `0807fcd0`; the tier1
+`GetTier` change is bms-tier's (`headers-appsystem-tier1.patch`). The engine numbers are now
+measured with `devtools/bytematch/bms/engine/overlay.sh`, which puts bms-headers' `public/` and
+`common/` and bms-tier's tier headers into the working tree, plus the two Steamworks 1.52 items
+at the end of the table, which are still open. The older patches stay here for reference.
 
 | Patch | Owner | Change | Evidence |
 |---|---|---|---|

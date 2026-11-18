@@ -31,6 +31,7 @@ public:
 
 	STEAM_GAMESERVER_CALLBACK( CSteam3Server, OnValidateAuthTicketResponse, ValidateAuthTicketResponse_t, m_CallbackValidateAuthTicketResponse );
 	STEAM_GAMESERVER_CALLBACK( CSteam3Server, OnComputeNewPlayerCompatibilityResponse, ComputeNewPlayerCompatibilityResult_t, m_CallbackPlayerCompatibilityResponse );
+	STEAM_GAMESERVER_CALLBACK( CSteam3Server, OnWorkshopItemDownloaded, DownloadItemResult_t, m_CallbackWorkshopItemDownloaded );
 
 #endif
 
@@ -41,6 +42,9 @@ public:
 		eServerTypeTVRelay
 	};
   	void Activate( EServerType serverType );
+	bool InitializeUGC();
+	bool AddUGCToSearchPath( PublishedFileId_t nFileID );
+	bool DownloadSubscribedUGCs();
 	void NotifyOfLevelChange();
 	void NotifyOfServerNameChange();
 	void SendUpdatedServerDetails();
@@ -98,6 +102,7 @@ private:
     bool m_bWantsSecure;
     bool m_bInitialized;
 	bool m_bWantsPersistentAccountLogon;
+	bool m_bWorkshopInitialized;
     
     // The port that we are listening for queries on.
 	uint32		m_unIP;
@@ -107,6 +112,8 @@ private:
 	CUtlString m_sAccountToken;
 
 	CSteamID m_SteamIDGroupForBlocking;
+
+	CUtlVector< PublishedFileId_t > m_vecSubscribedFileIDs;
 };
 
 // singleton accessor

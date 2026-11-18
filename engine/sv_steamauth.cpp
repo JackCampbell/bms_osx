@@ -105,7 +105,8 @@ CSteam3Server::CSteam3Server()
 	m_CallbackLoggedOff( this, &CSteam3Server::OnLoggedOff ),
 	m_CallbackValidateAuthTicketResponse( this, &CSteam3Server::OnValidateAuthTicketResponse ),
 	m_CallbackPlayerCompatibilityResponse( this, &CSteam3Server::OnComputeNewPlayerCompatibilityResponse ),
-	m_CallbackGSPolicyResponse( this, &CSteam3Server::OnGSPolicyResponse )
+	m_CallbackGSPolicyResponse( this, &CSteam3Server::OnGSPolicyResponse ),
+	m_CallbackWorkshopItemDownloaded( this, &CSteam3Server::OnWorkshopItemDownloaded )
 #endif
 {
 	m_bHasActivePlayers = false;
@@ -120,6 +121,7 @@ CSteam3Server::CSteam3Server()
 	m_steamIDLanOnly.InstancedSet( 0,0, k_EUniversePublic, k_EAccountTypeInvalid );
 	m_SteamIDGS.InstancedSet( 1, 0, k_EUniverseInvalid, k_EAccountTypeInvalid );
 	m_QueryPort = 0;
+	m_bWorkshopInitialized = false;
 }
 
 //-----------------------------------------------------------------------------
@@ -295,6 +297,70 @@ steam_no_good:
 	SendUpdatedServerDetails();
 }
 
+//-----------------------------------------------------------------------------
+// Purpose: set up the dedicated server's workshop content folder
+//-----------------------------------------------------------------------------
+bool CSteam3Server::InitializeUGC()
+{
+	char szWorkshopPath[MAX_PATH];
+	if ( SteamGameServerUGC() )
+	{
+		AppId_t nAppID = GetSteamInfIDVersionInfo().AppID;
+		g_pFullFileSystem->RelativePathToFullPath( "addons/workshop", "MOD", szWorkshopPath, sizeof( szWorkshopPath ) );
+		if ( SteamGameServerUGC()->BInitWorkshopForGameServer( nAppID, szWorkshopPath ) )
+		{
+			MsgAndLog( "    Workshop initialized successfully.\n" );
+			m_bWorkshopInitialized = true;
+			return true;
+		}
+	}
+
+	WarningAndLog( "**********************************************************\n" );
+	WarningAndLog( "*          Unable to initialize Steam Workshop!          *\n" );
+	WarningAndLog( "**********************************************************\n" );
+	WarningAndLog( "* --------> Workshop functionality unavailable <-------- *\n" );
+	WarningAndLog( "**********************************************************\n" );
+	return false;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: mount an installed workshop item (folder or VPK)
+//-----------------------------------------------------------------------------
+bool CSteam3Server::AddUGCToSearchPath( PublishedFileId_t nFileID )
+{
+	uint64 nSizeOnDisk = 0;
+	uint32 nTimeStamp = 0;
+	char szFolder[MAX_PATH] = { 0 };
+	if ( SteamGameServerUGC()->GetItemInstallInfo( nFileID, &nSizeOnDisk, szFolder, sizeof( szFolder ), &nTimeStamp ) )
+	{
+		if ( g_pFullFileSystem->IsDirectory( szFolder ) )
+		{
+			g_pFullFileSystem->AddSearchPath( szFolder, "GAME" );
+		}
+		else if ( g_pFullFileSystem->FileExists( szFolder ) )
+		{
+			g_pFullFileSystem->AddVPKFile( szFolder, "GAME" );
+		}
+
+		MsgAndLog( "    Workshop item %llu mounted at: %s.\n", nFileID, szFolder );
+		return true;
+	}
+
+	WarningAndLog( "    Workshop item %llu failed to mount.\n", nFileID );
+	return false;
+}
+
+void CSteam3Server::OnWorkshopItemDownloaded( DownloadItemResult_t *pResult )
+{
+	if ( pResult->m_eResult != k_EResultOK )
+	{
+		WarningAndLog( "Workshop item %llu failed to download: (steam error code = %d)\n", pResult->m_nPublishedFileId, pResult->m_eResult );
+		return;
+	}
+
+	MsgAndLog( "Workshop item %llu successfully downloaded.\n", pResult->m_nPublishedFileId );
+	AddUGCToSearchPath( pResult->m_nPublishedFileId );
+}
 
 //-----------------------------------------------------------------------------
 // Purpose: game server stopped, shutdown Steam game server session
@@ -422,7 +488,7 @@ void CSteam3Server::OnLogonSuccess( SteamServersConnected_t *pLogonSuccess )
 		{
 			SteamIPAddress_t addr = SteamGameServer()->GetPublicIP();
 			uint32 ip = addr.m_unIPv4;
-			MsgAndLog( "   Public IP is %d.%d.%d.%d.\n", (ip >> 24) & 255, (ip >> 16) & 255, (ip >> 8) & 255, ip & 255 );
+			MsgAndLog( "    Public IP is %d.%d.%d.%d.\n", (ip >> 24) & 255, (ip >> 16) & 255, (ip >> 8) & 255, ip & 255 );
 		}
 	}
 
@@ -431,21 +497,26 @@ void CSteam3Server::OnLogonSuccess( SteamServersConnected_t *pLogonSuccess )
 		m_SteamIDGS = SteamGameServer()->GetSteamID();
 		if ( m_SteamIDGS.BAnonGameServerAccount() )
 		{
-			MsgAndLog( "Assigned anonymous gameserver Steam ID %s.\n", m_SteamIDGS.Render() );
+			MsgAndLog( "    Assigned anonymous gameserver Steam ID %s.\n", m_SteamIDGS.Render() );
 		}
 		else if ( m_SteamIDGS.BPersistentGameServerAccount() )
 		{
-			MsgAndLog( "Assigned persistent gameserver Steam ID %s.\n", m_SteamIDGS.Render() );
+			MsgAndLog( "    Assigned persistent gameserver Steam ID %s.\n", m_SteamIDGS.Render() );
 		}
 		else
 		{
-			WarningAndLog( "Assigned Steam ID %s, which is of an unexpected type!\n", m_SteamIDGS.Render() );
+			WarningAndLog( "    Assigned Steam ID %s, which is of an unexpected type!\n", m_SteamIDGS.Render() );
 			Assert( !"Unexpected steam ID type!" );
 		}
 	}
 	else
 	{
 		m_SteamIDGS = k_steamIDNotInitYetGS;
+	}
+
+	if ( sv.IsDedicated() && InitializeUGC() )
+	{
+		DownloadSubscribedUGCs();
 	}
 
 	// send updated server details
@@ -1050,6 +1121,74 @@ void CSteam3Server::UpdateGroupSteamID( bool bForce )
 	m_SteamIDGroupForBlocking.Set( unAccountID, m_SteamIDGS.GetEUniverse(), k_EAccountTypeClan );
 	if ( SteamGameServer() )
 		SteamGameServer()->AssociateWithClan( m_SteamIDGroupForBlocking );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: mount or download the workshop items listed in subscribed_file_ids.txt
+//-----------------------------------------------------------------------------
+bool CSteam3Server::DownloadSubscribedUGCs()
+{
+	if ( !BLoggedOn() || !SteamGameServerUGC() || !m_bWorkshopInitialized )
+		return false;
+
+	const char *pszFileName = "subscribed_file_ids.txt";
+	FileHandle_t hFile = g_pFullFileSystem->Open( pszFileName, "r", "MOD" );
+	if ( !hFile )
+	{
+		MsgAndLog( "%s not present -- skipping UGC downloads.\n", pszFileName );
+		return false;
+	}
+
+	CUtlBuffer buf( 0, 0, CUtlBuffer::TEXT_BUFFER );
+	if ( !g_pFullFileSystem->ReadToBuffer( hFile, buf ) )
+	{
+		WarningAndLog( "Failed to read %s -- no UGC will be downloaded.\n", pszFileName );
+		g_pFullFileSystem->Close( hFile );
+		return false;
+	}
+	g_pFullFileSystem->Close( hFile );
+
+	m_vecSubscribedFileIDs.Purge();
+
+	char szLine[32];
+	for ( ;; )
+	{
+		buf.GetLine( szLine, sizeof( szLine ) );
+		if ( !szLine[0] )
+			break;
+
+		Q_StripPrecedingAndTrailingWhitespace( szLine );
+		if ( szLine[0] )
+		{
+			m_vecSubscribedFileIDs.AddToTail( V_strtoui64( szLine, NULL, 10 ) );
+		}
+	}
+
+	MsgAndLog( "%d workshop addons requested.\n", m_vecSubscribedFileIDs.Count() );
+
+	bool bResult = true;
+	for ( PublishedFileId_t nFileID : m_vecSubscribedFileIDs )
+	{
+		uint32 nItemState = SteamGameServerUGC()->GetItemState( nFileID );
+		if ( ( nItemState & ( k_EItemStateInstalled | k_EItemStateNeedsUpdate ) ) == k_EItemStateInstalled )
+		{
+			if ( ( nItemState & k_EItemStateInstalled ) && !AddUGCToSearchPath( nFileID ) )
+			{
+				bResult = false;
+			}
+		}
+		else if ( SteamGameServerUGC()->DownloadItem( nFileID, false ) )
+		{
+			MsgAndLog( "Downloading workshop item %llu..\n", nFileID );
+		}
+		else
+		{
+			WarningAndLog( "Failed to download workshop item %llu!\n", nFileID );
+			bResult = false;
+		}
+	}
+
+	return bResult;
 }
 
 static void sv_setsteamgroup_f( IConVar *pConVar, const char *pOldString, float flOldValue )
