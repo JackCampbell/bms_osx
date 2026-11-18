@@ -111,6 +111,9 @@ BEGIN_VS_SHADER( UnlitTwoTexture_DX9, "Help for UnlitTwoTexture_DX9" )
 
 	SHADER_DRAW
 	{
+		if ( UsingGBuffer( params ) )
+			return;
+
 		// Skip the standard rendering if cloak pass is fully opaque
 		bool bDrawStandardPass = true;
 		if ( params[CLOAKPASSENABLED]->GetIntValue() && ( pShaderShadow == NULL ) ) // && not snapshotting

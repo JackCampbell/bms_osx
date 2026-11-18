@@ -53,21 +53,8 @@ BEGIN_VS_SHADER( MonitorScreen_DX9,
 	{
 		if( params && !params[BASETEXTURE]->IsDefined() )
 		{
-			if( IS_FLAG_DEFINED( MATERIAL_VAR_MODEL ) )
-			{
-				return "VertexLitGeneric_DX6";
-			}
-			else
-			{
-				return "LightmappedGeneric_DX6";
-			}
+			return "LightmappedGeneric";
 		}
-
-		if ( !(g_pHardwareConfig->SupportsPixelShaders_2_0() && g_pHardwareConfig->SupportsVertexShaders_2_0()) ||
-			(g_pHardwareConfig->GetDXSupportLevel() < 90) )
-		{
-			return "MonitorScreen_DX8";
-		}		
 
 		return 0;
 	}
@@ -86,6 +73,9 @@ BEGIN_VS_SHADER( MonitorScreen_DX9,
 
 	SHADER_DRAW
 	{
+		if ( UsingGBuffer( params ) )
+			return;
+
 		bool bHasTexture2 = params[TEXTURE2]->IsTexture();
 		BlendType_t nBlendType = EvaluateBlendRequirements( BASETEXTURE, true );
 		bool bFullyOpaque = (nBlendType != BT_BLENDADD) && (nBlendType != BT_BLEND) && !IS_FLAG_SET(MATERIAL_VAR_ALPHATEST); //dest alpha is free for special use

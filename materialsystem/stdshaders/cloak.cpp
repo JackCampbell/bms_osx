@@ -116,6 +116,8 @@ BEGIN_VS_SHADER( Cloak_DX90, "Help for Cloak" )
 	{
 		Cloak_DX9_Vars_t info;
 		SetupVars( info );
+		if ( UsingGBuffer( params ) )
+			return;
 		DrawCloak_DX9( this, params, pShaderAPI, pShaderShadow, info, vertexCompression );
 	}
 END_SHADER

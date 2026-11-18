@@ -102,7 +102,10 @@ BEGIN_VS_SHADER( Refract_DX90, "Help for Refract" )
 	{
 		Refract_DX9_Vars_t info;
 		SetupVars( info );
-		
+
+		if ( UsingGBuffer( params ) )
+			return;
+
 		// If ( snapshotting ) or ( we need to draw this frame )
 		bool bHasFlashlight = this->UsingFlashlight( params );
 		if ( ( pShaderShadow != NULL ) || ( bHasFlashlight == false ) )
