@@ -135,3 +135,30 @@ public:
 	}
 };
 #define shaderDynamicTest_unlitgeneric_vs20 vsh_forgot_to_set_dynamic_COMPRESSED_VERTS + vsh_forgot_to_set_dynamic_DOWATERFOG + vsh_forgot_to_set_dynamic_SKINNING + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_unlitgeneric_vs20[3] = 
+{
+	{ "COMPRESSED_VERTS", 0, 1 },
+	{ "DOWATERFOG", 0, 1 },
+	{ "SKINNING", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_unlitgeneric_vs20[1] = 
+{
+	{ "VERTEXCOLOR", 0, 1 },
+};
+static const ShaderComboSemantics_t unlitgeneric_vs20_combos =
+{
+	"unlitgeneric_vs20", s_DynamicComboArray_unlitgeneric_vs20, 3, s_StaticComboArray_unlitgeneric_vs20, 1 
+};
+
+class ConstructMe_unlitgeneric_vs20
+{
+public:
+	ConstructMe_unlitgeneric_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &unlitgeneric_vs20_combos );
+	}
+};
+
+static ConstructMe_unlitgeneric_vs20 s_ConstructMe_unlitgeneric_vs20;

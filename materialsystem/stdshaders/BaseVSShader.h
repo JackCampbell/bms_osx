@@ -18,6 +18,16 @@
 #include "convar.h"
 #include <renderparm.h>
 
+static ConVar r_bloomtintr( "r_bloomtintr", "0.3" );
+static ConVar r_bloomtintg( "r_bloomtintg", "0.59" );
+static ConVar r_bloomtintb( "r_bloomtintb", "0.11" );
+static ConVar r_bloomtintexponent( "r_bloomtintexponent", "2.2" );
+static ConVar r_bloomtintr_nextgen( "r_bloomtintr_nextgen", "1.0" );
+static ConVar r_bloomtintg_nextgen( "r_bloomtintg_nextgen", "1.0" );
+static ConVar r_bloomtintb_nextgen( "r_bloomtintb_nextgen", "1.0" );
+static ConVar r_bloomtintexponent_nextgen( "r_bloomtintexponent_nextgen", "0.750" );
+static ConVar r_bloom_nextgen_threshold( "r_bloom_nextgen_threshold", "0.35" );
+
 #ifdef _X360
 #define SUPPORT_DX8 0
 #define SUPPORT_DX7 0

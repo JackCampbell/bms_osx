@@ -31,3 +31,18 @@ public:
 	}
 };
 #define shaderDynamicTest_shadowmodel_ps20 0
+static const ShaderComboSemantics_t shadowmodel_ps20_combos =
+{
+	"shadowmodel_ps20", NULL, 0, NULL, 0 
+};
+
+class ConstructMe_shadowmodel_ps20
+{
+public:
+	ConstructMe_shadowmodel_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &shadowmodel_ps20_combos );
+	}
+};
+
+static ConstructMe_shadowmodel_ps20 s_ConstructMe_shadowmodel_ps20;

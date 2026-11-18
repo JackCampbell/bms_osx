@@ -460,3 +460,43 @@ public:
 	}
 };
 #define shaderDynamicTest_vertexlit_and_unlit_generic_vs20 vsh_forgot_to_set_dynamic_COMPRESSED_VERTS + vsh_forgot_to_set_dynamic_DYNAMIC_LIGHT + vsh_forgot_to_set_dynamic_STATIC_LIGHT_VERTEX + vsh_forgot_to_set_dynamic_STATIC_LIGHT_LIGHTMAP + vsh_forgot_to_set_dynamic_DOWATERFOG + vsh_forgot_to_set_dynamic_SKINNING + vsh_forgot_to_set_dynamic_LIGHTING_PREVIEW + vsh_forgot_to_set_dynamic_NUM_LIGHTS + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_vertexlit_and_unlit_generic_vs20[8] = 
+{
+	{ "COMPRESSED_VERTS", 0, 1 },
+	{ "DYNAMIC_LIGHT", 0, 1 },
+	{ "STATIC_LIGHT_VERTEX", 0, 1 },
+	{ "STATIC_LIGHT_LIGHTMAP", 0, 1 },
+	{ "DOWATERFOG", 0, 1 },
+	{ "SKINNING", 0, 1 },
+	{ "LIGHTING_PREVIEW", 0, 1 },
+	{ "NUM_LIGHTS", 0, 2 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_vertexlit_and_unlit_generic_vs20[9] = 
+{
+	{ "VERTEXCOLOR", 0, 1 },
+	{ "CUBEMAP", 0, 1 },
+	{ "HALFLAMBERT", 0, 1 },
+	{ "FLASHLIGHT", 0, 1 },
+	{ "SEAMLESS_BASE", 0, 1 },
+	{ "SEAMLESS_DETAIL", 0, 1 },
+	{ "SEPARATE_DETAIL_UVS", 0, 1 },
+	{ "USE_STATIC_CONTROL_FLOW", 0, 1 },
+	{ "DONT_GAMMA_CONVERT_VERTEX_COLOR", 0, 1 },
+};
+static const ShaderComboSemantics_t vertexlit_and_unlit_generic_vs20_combos =
+{
+	"vertexlit_and_unlit_generic_vs20", s_DynamicComboArray_vertexlit_and_unlit_generic_vs20, 8, s_StaticComboArray_vertexlit_and_unlit_generic_vs20, 9 
+};
+
+class ConstructMe_vertexlit_and_unlit_generic_vs20
+{
+public:
+	ConstructMe_vertexlit_and_unlit_generic_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &vertexlit_and_unlit_generic_vs20_combos );
+	}
+};
+
+static ConstructMe_vertexlit_and_unlit_generic_vs20 s_ConstructMe_vertexlit_and_unlit_generic_vs20;

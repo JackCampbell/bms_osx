@@ -58,3 +58,23 @@ public:
 	}
 };
 #define shaderDynamicTest_lightmappedgeneric_decal_vs20 vsh_forgot_to_set_dynamic_DOWATERFOG + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_lightmappedgeneric_decal_vs20[1] = 
+{
+	{ "DOWATERFOG", 0, 1 },
+};
+static const ShaderComboSemantics_t lightmappedgeneric_decal_vs20_combos =
+{
+	"lightmappedgeneric_decal_vs20", s_DynamicComboArray_lightmappedgeneric_decal_vs20, 1, NULL, 0 
+};
+
+class ConstructMe_lightmappedgeneric_decal_vs20
+{
+public:
+	ConstructMe_lightmappedgeneric_decal_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &lightmappedgeneric_decal_vs20_combos );
+	}
+};
+
+static ConstructMe_lightmappedgeneric_decal_vs20 s_ConstructMe_lightmappedgeneric_decal_vs20;

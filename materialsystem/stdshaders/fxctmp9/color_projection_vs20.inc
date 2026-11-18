@@ -31,3 +31,18 @@ public:
 	}
 };
 #define shaderDynamicTest_color_projection_vs20 0
+static const ShaderComboSemantics_t color_projection_vs20_combos =
+{
+	"color_projection_vs20", NULL, 0, NULL, 0 
+};
+
+class ConstructMe_color_projection_vs20
+{
+public:
+	ConstructMe_color_projection_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &color_projection_vs20_combos );
+	}
+};
+
+static ConstructMe_color_projection_vs20 s_ConstructMe_color_projection_vs20;

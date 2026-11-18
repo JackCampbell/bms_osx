@@ -210,3 +210,33 @@ public:
 	}
 };
 #define shaderDynamicTest_lightmappedreflective_ps20b psh_forgot_to_set_dynamic_PIXELFOGTYPE + psh_forgot_to_set_dynamic_WRITE_DEPTH_TO_DESTALPHA + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_lightmappedreflective_ps20b[2] = 
+{
+	{ "PIXELFOGTYPE", 0, 1 },
+	{ "WRITE_DEPTH_TO_DESTALPHA", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_lightmappedreflective_ps20b[5] = 
+{
+	{ "CONVERT_TO_SRGB", 0, 1 },
+	{ "BASETEXTURE", 0, 1 },
+	{ "REFLECT", 0, 1 },
+	{ "REFRACT", 0, 1 },
+	{ "ENVMAPMASK", 0, 1 },
+};
+static const ShaderComboSemantics_t lightmappedreflective_ps20b_combos =
+{
+	"lightmappedreflective_ps20b", s_DynamicComboArray_lightmappedreflective_ps20b, 2, s_StaticComboArray_lightmappedreflective_ps20b, 5 
+};
+
+class ConstructMe_lightmappedreflective_ps20b
+{
+public:
+	ConstructMe_lightmappedreflective_ps20b()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &lightmappedreflective_ps20b_combos );
+	}
+};
+
+static ConstructMe_lightmappedreflective_ps20b s_ConstructMe_lightmappedreflective_ps20b;
