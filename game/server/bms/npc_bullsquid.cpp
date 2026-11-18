@@ -86,7 +86,7 @@ void CNPC_Bullsquid::Precache()
 
 Class_T CNPC_Bullsquid::Classify()
 {
-	return CLASS_BULLSQUID;
+	return CLASS_ALIEN_PREDATOR;
 }
 
 bool CNPC_Bullsquid::PassesDamageFilter( CTakeDamageInfo const& a0 )

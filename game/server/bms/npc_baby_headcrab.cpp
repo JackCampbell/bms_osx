@@ -2490,7 +2490,7 @@ int CBabyCrab::CalcDamageInfo( CTakeDamageInfo *pInfo )
 
 bool CBabyCrab::ShouldProbeCollideAgainstEntity( CBaseEntity *pEntity )
 {
-	if ( pEntity->Classify() == CLASS_BABYCRAB )
+	if ( pEntity->Classify() == CLASS_UNKNOWN_23 )
 		return false;
 
 	return BaseClass::ShouldProbeCollideAgainstEntity( pEntity );
@@ -2608,7 +2608,7 @@ void CBabyCrab::Spawn( void )
 
 	BaseClass::Spawn();
 
-	SetCollisionGroup( BMSCOLLISION_GROUP_BABYCRAB );
+	SetCollisionGroup( 22 );	// BMSCOLLISION_GROUP_BABYCRAB in requests/cb-npc1-collision-groups.patch
 	SetDistLook( 4096.0f );
 
 	m_iHealth = sk_bebcrab_health.GetFloat();

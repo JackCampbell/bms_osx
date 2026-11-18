@@ -237,7 +237,7 @@ public:
 
 	void	Precache( void );
 	void	Spawn( void );
-	Class_T	Classify( void ) { return( m_bHidden ? CLASS_NONE : CLASS_BABYCRAB ); }
+	Class_T	Classify( void ) { return( m_bHidden ? CLASS_NONE : CLASS_UNKNOWN_23 ); }
 	bool	QuerySeeEntity(CBaseEntity *pSightEnt, bool bOnlyHateOrFearIfNPC = false);
 	int		OnTakeDamage_Alive( const CTakeDamageInfo &info );
 

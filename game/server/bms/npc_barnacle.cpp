@@ -1673,31 +1673,6 @@ void CNPC_Barnacle::BitePrey( void )
 		return;
 	}
 
-	// in episodic, where barnacles can eat antlions, vanish the ragdoll because the gibs will spray everywhere
-	// and hide it.
-	if ( enemyClass == CLASS_ANTLION )
-	{
-		
-#ifndef _XBOX
-		m_nBloodColor = pVictim->BloodColor(); 
-#endif
-		m_flNextBloodTime = 0.0f;
-		SprayBlood();
-
-		m_flDigestFinish = gpGlobals->curtime + 10.0;
-		if (m_hRagdoll)
-		{
-			UTIL_Remove( m_hRagdoll );
-		}
-
-
-		if ( m_bSwallowingPoison )
-		{	// hurt me
-			TakeDamage( CTakeDamageInfo( this, this, m_iHealth, DMG_ACID ) );
-		}
-
-		return;
-	}
 
 #endif
 
