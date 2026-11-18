@@ -5,7 +5,8 @@ so the lane's Crowbar NPC files are measured against retail's framework before t
 lanes land the changes. Nothing here is part of the build. Sources, lowest priority first:
 
 1. `obj_logs/npc2/overlay-lanes/`: unmerged header commits of other lanes, exported by
-   `../sync_overlay.sh` (default `bms-headers-r2`).
+   `../sync_overlay.sh` (default `bms-headers-r2` public/common headers and `bms-cb-ai-r2`
+   `game/server/bms/*.h`, e.g. the drowning/jump behaviors and `ai_basezombie.h`).
 2. Patches applied to copies of the current tree files (skipped once the tree contains them):
    `../overlay-patches/*.patch` (copies of other lanes' pending requests, `from-<lane>-*`),
    `../../requests/cb-npc2-*.patch` (this lane's requests, see `../../requests/cb-npc2-headers.md`)
@@ -23,6 +24,8 @@ lanes land the changes. Nothing here is part of the build. Sources, lowest prior
 | `overlay-patches/from-cb-ai-takedamageinfo-float64.patch` | `CTakeDamageInfo` +0x64 is a float | `CNPC_NihilanthPylon::TraceAttack` copies it with `movss` | bms-server-r2 (filed by bms-cb-ai-r2) |
 | `requests/cb-npc2-ai_basenpc.patch` | `CAI_BaseNPC::GetOrCreateActivityID`; `Break` protected | `CNPC_Tentacle` schedule setup; `CNPCPuffballFungus::Event_Killed` calls `Break` | bms-server-r2 |
 | `requests/cb-npc2-util-partition-mask.patch` | `UTIL_EntitiesInBox`/`AlongRay`/`InSphere` take a partition mask (default `PARTITION_ENGINE_NON_STATIC_EDICTS`), the list wrappers pass it | retail symbols `_Z21UTIL_EntitiesInSphereRK6VectorfP20CFlaggedEntitiesEnumi` etc.; puffball passes 0x10 | bms-server-r2 |
+| `overlay-patches/from-cb-ai-util-shared-blood-qangle.patch` | `UTIL_BloodImpact`/`UTIL_BloodDrips` take a trailing `CBaseEntity *` | `CNPC_Snark::SnarkExplode` | bms-server-r2 (filed by bms-cb-ai-r2) |
+| `requests/cb-npc2-cb-ai-jump-setters.patch` | inline `SetJumpRange`/`SetJumpSpeed` on cb-ai's `CAI_JumpBehavior` (patched onto the header exported from bms-cb-ai-r2) | `CNPC_Snark::CreateBehaviors` stores +0x14/+0x18 directly | bms-cb-ai-r2 |
 | `overlay-patches/from-cb-ai-cond-hear-grenade.patch` | shared `COND_HEAR_GRENADE` (custom conditions start at 72) | puffball/xentacle `COND_*` ids | bms-server-r2 (filed by bms-cb-ai-r2) |
 
 Landed since round 1 and dropped here: retail `ConVar` (bms-tier-r2), 108-byte

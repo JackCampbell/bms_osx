@@ -22,11 +22,19 @@ framework inlines that the NPCs use; without them those functions can't match.
    `EnumerateElements*`); the inline list wrappers take it too, defaulting to
    `PARTITION_ENGINE_NON_STATIC_EDICTS` (0x10, what `CNPCPuffballFungus::GatherConditions` passes).
 
+## bms-cb-ai-r2
+
+4. `cb-npc2-cb-ai-jump-setters.patch` (`game/server/bms/ai_behavior_jump.h`, your header): inline
+   `SetJumpRange( float )`/`SetJumpSpeed( float )` for `m_flJumpRange`/`m_flJumpSpeed`;
+   `CNPC_Snark::CreateBehaviors` sets both from `sk_weapon_snark_jumprange`/`jumpspeed`
+   (stores to the behavior's +0x14/+0x18, inlined).
+
 Also needed here, filed by bms-cb-ai-r2 (this lane measures with copies in
 `cb-npc2/overlay-patches/from-cb-ai-*.patch`): `cb-ai-const-mp-flags.patch` (the `FL_*`
 block; `CNPC_Leech::Spawn`/`Touch` use `FL_SWIM` 0x1000, `FL_BASEVELOCITY` 0x1000000),
 `cb-ai-eventlist-animevent.patch` (`animevent_t::Event()`), `cb-ai-cond-hear-grenade.patch`
-(custom `COND_*` start at 72 in puffball and xentacle), `cb-ai-takedamageinfo-float64.patch`
+(custom `COND_*` start at 72 in puffball and xentacle), `cb-ai-util-shared-blood-qangle.patch`
+(`CNPC_Snark::SnarkExplode` calls the 5-argument `UTIL_BloodImpact`), `cb-ai-takedamageinfo-float64.patch`
 (`CNPC_NihilanthPylon::TraceAttack` copies +0x64 with `movss`). This lane's earlier
 `cb-npc2-const-fl-block.patch` and `cb-npc2-npcevent-event.patch` are withdrawn in their favour.
 
