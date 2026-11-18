@@ -633,13 +633,13 @@ private:
 	CNetworkVar( unsigned char, m_nMuzzleFlashParity );
 	unsigned char m_nOldMuzzleFlashParity;
 
+	bool							m_bModelEffectsInitialized;
 	bool							m_bInitModelEffects;
 
 	// Dynamic models
 	bool							m_bDynamicModelAllowed;
 	bool							m_bDynamicModelPending;
 	bool							m_bResetSequenceInfoOnLoad;
-	bool							m_bUnknown9ea;
 	CRefCountedModelIndex			m_AutoRefModelIndex;
 public:
 	void							EnableDynamicModels() { m_bDynamicModelAllowed = true; }
@@ -698,6 +698,8 @@ public:
 	float m_flEffectTime;
 
 private:
+	int m_nUnknownA10[4];
+	unsigned char m_nUnknownA20[3][4];
 	int m_iCurrentFriction;
 	int m_iMinFriction;
 	int m_iMaxFriction;

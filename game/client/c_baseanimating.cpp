@@ -737,7 +737,7 @@ C_BaseAnimating::C_BaseAnimating() :
 
 	m_bDynamicModelAllowed = false;
 	m_bDynamicModelPending = false;
-	m_bResetSequenceInfoOnLoad = false; m_bUnknown9ea = false;
+	m_bResetSequenceInfoOnLoad = false; m_bModelEffectsInitialized = false;
 
 	Q_memset(&m_mouth, 0, sizeof(m_mouth));
 	m_flCycle = 0;
@@ -1253,8 +1253,11 @@ int C_BaseAnimating::GetHitboxBone( int hitboxIndex )
 //-----------------------------------------------------------------------------
 void C_BaseAnimating::InitModelEffects( void )
 {
+	m_bModelEffectsInitialized = true;
 	m_bInitModelEffects = true;
 	TermRopes();
+	ParticleProp()->StopParticlesInvolving( this );
+	m_bUnknownA00 = false;
 }
 
 //-----------------------------------------------------------------------------
@@ -5688,7 +5691,7 @@ void C_BaseAnimating::Clear( void )
 	Q_memset(&m_mouth, 0, sizeof(m_mouth));
 	m_flCycle = 0;
 	m_flOldCycle = 0;
-	m_bResetSequenceInfoOnLoad = false; m_bUnknown9ea = false;
+	m_bResetSequenceInfoOnLoad = false;
 	m_bDynamicModelPending = false;
 	m_AutoRefModelIndex.Clear();
 	BaseClass::Clear();	
