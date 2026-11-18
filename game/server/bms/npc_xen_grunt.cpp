@@ -1,0 +1,761 @@
+//========= Copyright Crowbar Collective, All rights reserved. ============//
+//
+// Purpose: Xen alien grunt (behavior tree driven)
+//
+//=============================================================================//
+
+#include "cbase.h"
+#include "props.h"
+#include "soundent.h"
+#include "npcevent.h"
+#include "ai_blended_movement.h"
+#include "ai_baseactor.h"
+#include "ai_behaviortreehost.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+ConVar sk_xen_grunt_health( "sk_xen_grunt_health", "165.0", 0 );
+ConVar sk_xen_grunt_burst_interval_min( "sk_xen_grunt_burst_interval_min", "0.125", 0 );
+ConVar sk_xen_grunt_burst_interval_max( "sk_xen_grunt_burst_interval_max", "0.175", 0 );
+ConVar sk_xen_grunt_burst_shot_count_min( "sk_xen_grunt_burst_shot_count_min", "8", 0 );
+ConVar sk_xen_grunt_burst_shot_count_max( "sk_xen_grunt_burst_shot_count_max", "12", 0 );
+ConVar sk_xen_grunt_shot_rest_interval_min( "sk_xen_grunt_shot_rest_interval_min", "0.5", 0 );
+ConVar sk_xen_grunt_shot_rest_interval_max( "sk_xen_grunt_shot_rest_interval_max", "0.75", 0 );
+ConVar sk_xen_grunt_jump_rise_maximum( "sk_xen_grunt_jump_rise_maximum", "192.0", 0 );
+ConVar sk_xen_grunt_jump_distance_maximum( "sk_xen_grunt_jump_distance_maximum", "512.0", 0 );
+ConVar sk_xen_grunt_jump_drop_maximum( "sk_xen_grunt_jump_drop_maximum", "384.0", 0 );
+ConVar sk_xen_grunt_jump_horizontal_speed_maximum( "sk_xen_grunt_jump_horizontal_speed_maximum", "384.0", 0 );
+ConVar sk_xen_grunt_jump_gravity( "sk_xen_grunt_jump_gravity", "1.0", 0 );
+ConVar sk_xen_grunt_jump_cooldown_minimum( "sk_xen_grunt_jump_cooldown_minimum", "3.5", 0 );
+ConVar sk_xen_grunt_jump_cooldown_maximum( "sk_xen_grunt_jump_cooldown_maximum", "7.0", 0 );
+ConVar sk_xen_grunt_range1_distance_minimum( "sk_xen_grunt_range1_distance_minimum", "96.0", 0 );
+ConVar sk_xen_grunt_range1_distance_maximum( "sk_xen_grunt_range1_distance_maximum", "6144.0", 0 );
+ConVar sk_xen_grunt_range1_cone_angle( "sk_xen_grunt_range1_cone_angle", "0.86602540378443864676372317075294", 0 );
+ConVar sk_xen_grunt_melee1_distance_minimum( "sk_xen_grunt_melee1_distance_minimum", "0.0", 0 );
+ConVar sk_xen_grunt_melee1_distance_maximum( "sk_xen_grunt_melee1_distance_maximum", "64.0", 0 );
+ConVar sk_xen_grunt_melee1_cone_angle( "sk_xen_grunt_melee1_cone_angle", "0.86602540378443864676372317075294", 0 );
+ConVar sk_xen_grunt_melee2_distance_minimum( "sk_xen_grunt_melee2_distance_minimum", "64.0", 0 );
+ConVar sk_xen_grunt_melee2_distance_maximum( "sk_xen_grunt_melee2_distance_maximum", "192.0", 0 );
+ConVar sk_xen_grunt_melee2_cone_angle( "sk_xen_grunt_melee2_cone_angle", "0.7933533402912351645797769615013", 0 );
+ConVar sk_xen_grunt_melee_delta_z_maximum( "sk_xen_grunt_melee_delta_z_maximum", "64.0", 0 );
+ConVar sk_xen_grunt_melee_damage( "sk_xen_grunt_melee_damage", "25.0", 0 );
+ConVar sk_xen_grunt_melee_trace_distance( "sk_xen_grunt_melee_trace_distance", "32.0", 0 );
+ConVar sk_xen_grunt_melee_force( "sk_xen_grunt_melee_force", "512.0", 0 );
+ConVar sk_xen_grunt_melee_viewpunch_low( "sk_xen_grunt_melee_viewpunch_low", "0", 0 );
+ConVar sk_xen_grunt_melee_viewpunch_high( "sk_xen_grunt_melee_viewpunch_high", "0", 0 );
+ConVar sk_xen_grunt_hornet_swarm_projectiles_amount( "sk_xen_grunt_hornet_swarm_projectiles_amount", "4", 0 );
+ConVar sk_xen_grunt_hornet_swarm_projectiles_offset_radius( "sk_xen_grunt_hornet_swarm_projectiles_offset_radius", "12.0", 0 );
+ConVar sk_xen_grunt_hornet_swarm_burst_interval_scale( "sk_xen_grunt_hornet_swarm_burst_interval_scale", "1.0", 0 );
+ConVar sk_xen_grunt_hornet_swarm_burst_shot_count_scale( "sk_xen_grunt_hornet_swarm_burst_shot_count_scale", "2.0", 0 );
+ConVar sk_xen_grunt_hornet_swarm_shot_rest_interval_scale( "sk_xen_grunt_hornet_swarm_shot_rest_interval_scale", "2.0", 0 );
+ConVar sk_xen_grunt_hornet_swarm_radius_scale( "sk_xen_grunt_hornet_swarm_radius_scale", "1.5", 0 );
+ConVar sk_xen_grunt_dodge_chance( "sk_xen_grunt_dodge_chance", "1.0", 0 );
+ConVar sk_xen_grunt_dodge_span_abosolute_minimum( "sk_xen_grunt_dodge_span_abosolute_minimum", "0.5625", 0 );
+ConVar sk_xen_grunt_dodge_span_randomization_minimum( "sk_xen_grunt_dodge_span_randomization_minimum", "1.75", 0 );
+ConVar sk_xen_grunt_dodge_span_randomization_maximum( "sk_xen_grunt_dodge_span_randomization_maximum", "5.25", 0 );
+ConVar sk_xen_grunt_dodge_ledge_distance_check( "sk_xen_grunt_dodge_ledge_distance_check", "160.0", 0 );
+
+int ACT_DODGE_LEFT;
+int ACT_DODGE_RIGHT;
+
+extern int AE_AGRUNT_RANGE_ATTACK1;
+extern int AE_AGRUNT_MELEE_ATTACK_LOW;
+extern int AE_AGRUNT_MELEE_ATTACK_HIGH;
+
+enum
+{
+	TASK_XEN_GRUNT_RANGE_ATTACK1_SWARM_DISABLE = LAST_SHARED_TASK + 22,
+	TASK_XEN_GRUNT_RANGE_ATTACK1_SWARM_ENABLE,
+};
+
+enum
+{
+	COND_XEN_GRUNT_WANT_DODGE_LEFT = LAST_SHARED_CONDITION,
+	COND_XEN_GRUNT_WANT_DODGE_RIGHT,
+	COND_XEN_GRUNT_HEALTH_MEDIUM,
+	COND_XEN_GRUNT_HEALTH_LOW,
+};
+
+class CNPC_XenGrunt;
+
+//-----------------------------------------------------------------------------
+class CAI_XenGruntMotor : public CAI_BlendedMotor
+{
+	DECLARE_CLASS( CAI_XenGruntMotor, CAI_BlendedMotor );
+	DECLARE_DATADESC();
+public:
+	CAI_XenGruntMotor( CNPC_XenGrunt *pOuter );
+
+	virtual void			MoveJumpStart( const Vector &velocity );
+	virtual int				MoveJumpExecute();
+	virtual AIMoveResult_t	MoveJumpStop();
+
+	CNPC_XenGrunt			*GetOuter();
+};
+
+//-----------------------------------------------------------------------------
+class CAI_XenGruntBase : public CAI_BaseActor
+{
+	DECLARE_CLASS( CAI_XenGruntBase, CAI_BaseActor );
+	DECLARE_DATADESC();
+};
+
+typedef CAI_BehaviorTreeHost<CAI_XenGruntBase> CNPC_XenGrunt_BehaviorTreeHost;
+
+//-----------------------------------------------------------------------------
+class CNPC_XenGrunt : public CNPC_XenGrunt_BehaviorTreeHost
+{
+	DECLARE_CLASS( CNPC_XenGrunt, CNPC_XenGrunt_BehaviorTreeHost );
+	DECLARE_DATADESC();
+public:
+	virtual void		Spawn();
+	virtual void		Precache();
+	virtual Class_T		Classify();
+	virtual int			OnTakeDamage( const CTakeDamageInfo &info );
+	virtual bool		CanStandOn( CBaseEntity *pSurface ) const;
+	virtual void		StartTouch( CBaseEntity *pOther );
+	virtual void		HandleAnimEvent( animevent_t *pEvent );
+	virtual CAI_Motor	*CreateMotor();
+	virtual void		GatherConditions();
+	virtual void		StartTask( const Task_t *pTask );
+	virtual void		RunTask( const Task_t *pTask );
+	virtual void		CheckFlinches();
+	virtual void		ClearCondition( int iCondition );
+	virtual int			GetSoundInterests();
+	virtual void		DeathSound( const CTakeDamageInfo &info );
+	virtual void		AlertSound();
+	virtual void		IdleSound();
+	virtual void		PainSound( const CTakeDamageInfo &info );
+	virtual float		MaxYawSpeed();
+	virtual bool		IsJumpLegal( const Vector &startPos, const Vector &apex, const Vector &endPos ) const;
+	virtual float		GetMaxJumpSpeed() const;
+	virtual float		GetJumpGravity() const;
+	virtual bool		OverrideMove( float flInterval );
+	virtual bool		OverrideMoveFacing( const AILocalMoveGoal_t &move, float flInterval );
+	virtual bool		ValidEyeTarget( const Vector &lookTargetPos );
+	virtual void		OnUpdateShotRegulator();
+	virtual int			RangeAttack1Conditions( float flDot, float flDist );
+	virtual int			MeleeAttack1Conditions( float flDot, float flDist );
+	virtual int			MeleeAttack2Conditions( float flDot, float flDist );
+	virtual float		InnateRange1MinRange();
+	virtual float		InnateRange1MaxRange();
+	virtual bool		IsHeavyDamage( const CTakeDamageInfo &info );
+	virtual bool		ValidHeadTarget( const Vector &lookTargetPos );
+
+	void				AddJumpCooldown( bool bForce );
+	bool				IsInJumpCooldown() const;
+
+private:
+	void				ShootHornet( bool bSwarm );
+	void				MeleeAttack( bool bLow );
+	void				LocalNavigatorCheckForObstacles( float flInterval );
+	void				GatherAvoidanceConditions( const Vector &vecPos );
+	void				UpdateEnemyGunDirectionAvoidance();
+
+	DEFINE_CUSTOM_AI;
+
+	bool				m_bIsSwarmingEnabled;
+	float				m_flNextObstacleCheckTime;
+	float				m_flNextJumpAvailableTime;
+	float				m_flLastTakeDamageTime;
+	float				m_flTakeDamageAccumulationDuration;
+	float				m_flAccumulatedDamage;
+	float				m_flNextDodgeAvailableTime;
+	float				m_flNextDodgeCheckTime;
+};
+
+//-----------------------------------------------------------------------------
+inline CNPC_XenGrunt *CAI_XenGruntMotor::GetOuter()
+{
+	return static_cast<CNPC_XenGrunt *>( BaseClass::GetOuter() );
+}
+
+//-----------------------------------------------------------------------------
+Class_T CNPC_XenGrunt::Classify()
+{
+	return CLASS_ALIEN_MILITARY;
+}
+
+//-----------------------------------------------------------------------------
+int CNPC_XenGrunt::MeleeAttack1Conditions( float flDot, float flDist )
+{
+	CBaseEntity *pEnemy = GetEnemy();
+	if ( !pEnemy )
+		return COND_NONE;
+
+	float flMaxDeltaZ = sk_xen_grunt_melee_delta_z_maximum.GetFloat();
+	if ( abs( EyePosition().z - pEnemy->EyePosition().z ) > flMaxDeltaZ )
+		return COND_NONE;
+
+	float flMinDist = sk_xen_grunt_melee1_distance_minimum.GetFloat();
+	float flMaxDist = sk_xen_grunt_melee1_distance_maximum.GetFloat();
+	float flConeAngle = sk_xen_grunt_melee1_cone_angle.GetFloat();
+	if ( flDist >= flMinDist && flDist <= flMaxDist && flDot >= flConeAngle )
+		return COND_CAN_MELEE_ATTACK1;
+
+	return COND_NONE;
+}
+
+//-----------------------------------------------------------------------------
+int CNPC_XenGrunt::MeleeAttack2Conditions( float flDot, float flDist )
+{
+	CBaseEntity *pEnemy = GetEnemy();
+	if ( !pEnemy )
+		return COND_NONE;
+
+	float flMaxDeltaZ = sk_xen_grunt_melee_delta_z_maximum.GetFloat();
+	if ( abs( EyePosition().z - pEnemy->EyePosition().z ) > flMaxDeltaZ )
+		return COND_NONE;
+
+	float flMinDist = sk_xen_grunt_melee2_distance_minimum.GetFloat();
+	float flMaxDist = sk_xen_grunt_melee2_distance_maximum.GetFloat();
+	float flConeAngle = sk_xen_grunt_melee2_cone_angle.GetFloat();
+	if ( flDist >= flMinDist && flDist <= flMaxDist && flDot >= flConeAngle )
+		return COND_CAN_MELEE_ATTACK2;
+
+	return COND_NONE;
+}
+
+//-----------------------------------------------------------------------------
+float CNPC_XenGrunt::InnateRange1MinRange()
+{
+	return sk_xen_grunt_range1_distance_minimum.GetFloat();
+}
+
+//-----------------------------------------------------------------------------
+float CNPC_XenGrunt::InnateRange1MaxRange()
+{
+	return sk_xen_grunt_range1_distance_maximum.GetFloat();
+}
+
+//-----------------------------------------------------------------------------
+bool CNPC_XenGrunt::ValidEyeTarget( const Vector &lookTargetPos )
+{
+	return ValidHeadTarget( lookTargetPos );
+}
+
+//-----------------------------------------------------------------------------
+float CNPC_XenGrunt::MaxYawSpeed()
+{
+	float flScale = m_bIsSwarmingEnabled ? 0.125f : 0.5f;
+
+	switch ( GetActivity() )
+	{
+	case ACT_TURN_LEFT:
+	case ACT_TURN_RIGHT:
+		return flScale * 45.0f;
+
+	case ACT_RUN:
+	case ACT_RUN_HURT:
+	case ACT_MELEE_ATTACK1:
+	case ACT_MELEE_ATTACK2:
+		return flScale * 15.0f;
+
+	case ACT_WALK:
+	case ACT_WALK_CROUCH:
+		return flScale * 20.0f;
+
+	case ACT_WALK_AIM:
+	case ACT_RUN_AIM:
+	case ACT_RANGE_ATTACK1:
+	case ACT_RANGE_ATTACK2:
+		return flScale * 25.0f;
+
+	default:
+		return flScale * 35.0f;
+	}
+}
+
+//-----------------------------------------------------------------------------
+float CNPC_XenGrunt::GetMaxJumpSpeed() const
+{
+	return sk_xen_grunt_jump_horizontal_speed_maximum.GetFloat();
+}
+
+//-----------------------------------------------------------------------------
+float CNPC_XenGrunt::GetJumpGravity() const
+{
+	return sk_xen_grunt_jump_gravity.GetFloat();
+}
+
+//-----------------------------------------------------------------------------
+void CNPC_XenGrunt::CheckFlinches()
+{
+}
+
+//-----------------------------------------------------------------------------
+int CNPC_XenGrunt::GetSoundInterests()
+{
+	return SOUND_WORLD | SOUND_COMBAT | SOUND_PLAYER | SOUND_DANGER | SOUND_BULLET_IMPACT | SOUND_CARCASS | SOUND_PHYSICS_DANGER | SOUND_MOVE_AWAY;
+}
+
+//-----------------------------------------------------------------------------
+bool CNPC_XenGrunt::IsHeavyDamage( const CTakeDamageInfo &info )
+{
+	return m_flAccumulatedDamage > sk_xen_grunt_health.GetFloat() * 0.3955078125f;
+}
+
+//-----------------------------------------------------------------------------
+int CNPC_XenGrunt::OnTakeDamage( const CTakeDamageInfo &info )
+{
+	float flCurTime = gpGlobals->curtime;
+	if ( m_flTakeDamageAccumulationDuration + flCurTime < m_flLastTakeDamageTime )
+	{
+		m_flAccumulatedDamage = 0;
+	}
+
+	if ( HasCondition( COND_HEAVY_DAMAGE ) )
+	{
+		m_flAccumulatedDamage = 0;
+	}
+
+	m_flLastTakeDamageTime = flCurTime;
+	m_flAccumulatedDamage += info.GetDamage() * ( ( info.GetDamageType() & ( DMG_SHOCK | DMG_SONIC | DMG_ENERGYBEAM ) ) ? 0.703125f : 1.0f );
+
+	return BaseClass::OnTakeDamage( info );
+}
+
+//-----------------------------------------------------------------------------
+void CNPC_XenGrunt::ClearCondition( int iCondition )
+{
+	if ( iCondition == COND_HEAVY_DAMAGE )
+	{
+		m_flAccumulatedDamage = 0;
+	}
+
+	BaseClass::ClearCondition( iCondition );
+}
+
+//-----------------------------------------------------------------------------
+bool CNPC_XenGrunt::CanStandOn( CBaseEntity *pSurface ) const
+{
+	if ( pSurface && dynamic_cast<CBaseCombatCharacter *>( pSurface ) )
+		return false;
+
+	return BaseClass::CanStandOn( pSurface );
+}
+
+//-----------------------------------------------------------------------------
+void CNPC_XenGrunt::IdleSound()
+{
+	EmitSound( "npc_sounds_alien_grunt.Idle" );
+}
+
+//-----------------------------------------------------------------------------
+void CNPC_XenGrunt::AlertSound()
+{
+	EmitSound( "npc_sounds_alien_grunt.Alert" );
+}
+
+//-----------------------------------------------------------------------------
+void CNPC_XenGrunt::PainSound( const CTakeDamageInfo &info )
+{
+	EmitSound( "npc_sounds_alien_grunt.Pain" );
+}
+
+//-----------------------------------------------------------------------------
+void CNPC_XenGrunt::DeathSound( const CTakeDamageInfo &info )
+{
+	EmitSound( "npc_sounds_alien_grunt.Die" );
+}
+
+//-----------------------------------------------------------------------------
+void CNPC_XenGrunt::Precache()
+{
+	if ( !GetModelName() )
+	{
+		SetModelName( MAKE_STRING( "models/xenians/agrunt.mdl" ) );
+	}
+
+	UTIL_PrecacheOther( "grenade_hornet" );
+
+	PrecacheScriptSound( "npc_sounds_alien_grunt.Idle" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.Alert" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.Pain" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.Die" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.ShoveHit" );
+	PrecacheScriptSound( "weapon_hivehand.Single_NPC" );
+
+	PropBreakablePrecacheAll( GetModelName() );
+
+	BaseClass::Precache();
+}
+
+//-----------------------------------------------------------------------------
+void CNPC_XenGrunt::OnUpdateShotRegulator()
+{
+	BaseClass::OnUpdateShotRegulator();
+
+	float flIntervalScale = sk_xen_grunt_hornet_swarm_burst_interval_scale.GetFloat();
+	float flShotCountScale = sk_xen_grunt_hornet_swarm_burst_shot_count_scale.GetFloat();
+	float flRestIntervalScale = sk_xen_grunt_hornet_swarm_shot_rest_interval_scale.GetFloat();
+
+	GetShotRegulator()->SetBurstInterval( sk_xen_grunt_burst_interval_min.GetFloat() * ( m_bIsSwarmingEnabled ? flIntervalScale : 1.0f ), ( m_bIsSwarmingEnabled ? flIntervalScale : 1.0f ) * sk_xen_grunt_burst_interval_max.GetFloat() );
+	GetShotRegulator()->SetBurstShotCountRange( sk_xen_grunt_burst_shot_count_min.GetFloat() * ( m_bIsSwarmingEnabled ? flShotCountScale : 1.0f ), ( m_bIsSwarmingEnabled ? flShotCountScale : 1.0f ) * sk_xen_grunt_burst_shot_count_max.GetFloat() );
+	GetShotRegulator()->SetRestInterval( sk_xen_grunt_shot_rest_interval_min.GetFloat() * ( m_bIsSwarmingEnabled ? flRestIntervalScale : 1.0f ), ( m_bIsSwarmingEnabled ? flRestIntervalScale : 1.0f ) * sk_xen_grunt_shot_rest_interval_max.GetFloat() );
+}
+
+//-----------------------------------------------------------------------------
+int CNPC_XenGrunt::RangeAttack1Conditions( float flDot, float flDist )
+{
+	if ( !GetEnemy() )
+		return COND_NONE;
+
+	float flMinRange = InnateRange1MinRange();
+	float flMaxRange = InnateRange1MaxRange();
+	float flConeAngle = sk_xen_grunt_range1_cone_angle.GetFloat();
+
+	if ( flDist < flMinRange )
+		return COND_TOO_CLOSE_TO_ATTACK;
+
+	if ( flDist > flMaxRange )
+		return COND_TOO_FAR_TO_ATTACK;
+
+	if ( flDot < flConeAngle )
+		return COND_NOT_FACING_ATTACK;
+
+	if ( GetShotRegulator()->IsInRestInterval() )
+		return COND_NONE;
+
+	return COND_CAN_RANGE_ATTACK1;
+}
+
+//-----------------------------------------------------------------------------
+bool CNPC_XenGrunt::IsJumpLegal( const Vector &startPos, const Vector &apex, const Vector &endPos ) const
+{
+	if ( IsInJumpCooldown() )
+		return false;
+
+	const float MAX_JUMP_RISE = sk_xen_grunt_jump_rise_maximum.GetFloat();
+	const float MAX_JUMP_DISTANCE = sk_xen_grunt_jump_distance_maximum.GetFloat();
+	const float MAX_JUMP_DROP = sk_xen_grunt_jump_drop_maximum.GetFloat();
+
+	return BaseClass::IsJumpLegal( startPos, apex, endPos, MAX_JUMP_RISE, MAX_JUMP_DROP, MAX_JUMP_DISTANCE );
+}
+
+//-----------------------------------------------------------------------------
+bool CNPC_XenGrunt::ValidHeadTarget( const Vector &lookTargetPos )
+{
+	Vector vFacing = HeadDirection3D();
+	Vector vecToTarget = lookTargetPos - EyePosition();
+	VectorNormalize( vecToTarget );
+
+	return DotProduct( vFacing, vecToTarget ) > 0.5f;
+}
+
+//-----------------------------------------------------------------------------
+void CNPC_XenGrunt::StartTouch( CBaseEntity *pOther )
+{
+	CBaseCombatCharacter *pBCC = pOther ? dynamic_cast<CBaseCombatCharacter *>( pOther ) : NULL;
+	if ( pBCC )
+	{
+		float flSpeed = GetAbsVelocity().Length() + pOther->GetAbsVelocity().Length();
+
+		Vector vecDir = pOther->EyePosition() - EyePosition();
+		VectorNormalize( vecDir );
+
+		Vector vecForce = vecDir * flSpeed;
+		float flDamage = MIN( vecForce.Length() * 0.02f, 50.0f );
+		if ( flDamage > 10.0f )
+		{
+			CTakeDamageInfo info( this, this, vecForce, EyePosition(), flDamage, DMG_CRUSH );
+			pBCC->TakeDamage( info );
+		}
+	}
+
+	BaseClass::StartTouch( pOther );
+}
+
+//-----------------------------------------------------------------------------
+void CNPC_XenGrunt::RunTask( const Task_t *pTask )
+{
+	BaseClass::RunTask( pTask );
+}
+
+//-----------------------------------------------------------------------------
+AIMoveResult_t CAI_XenGruntMotor::MoveJumpStop()
+{
+	GetOuter()->AddJumpCooldown( true );
+	return BaseClass::MoveJumpStop();
+}
+
+//-----------------------------------------------------------------------------
+int CAI_XenGruntMotor::MoveJumpExecute()
+{
+	GetOuter()->AddJumpCooldown( false );
+	return BaseClass::MoveJumpExecute();
+}
+
+//-----------------------------------------------------------------------------
+void CAI_XenGruntMotor::MoveJumpStart( const Vector &velocity )
+{
+	if ( GetOuter()->IsInJumpCooldown() )
+		return;
+
+	GetOuter()->AddJumpCooldown( false );
+	BaseClass::MoveJumpStart( velocity );
+}
+
+//-----------------------------------------------------------------------------
+BEGIN_DATADESC( CNPC_XenGrunt )
+	DEFINE_FIELD( m_flNextObstacleCheckTime, FIELD_TIME ),
+	DEFINE_FIELD( m_flNextJumpAvailableTime, FIELD_TIME ),
+	DEFINE_FIELD( m_bIsSwarmingEnabled, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_flLastTakeDamageTime, FIELD_TIME ),
+	DEFINE_FIELD( m_flTakeDamageAccumulationDuration, FIELD_FLOAT ),
+	DEFINE_FIELD( m_flAccumulatedDamage, FIELD_FLOAT ),
+	DEFINE_FIELD( m_flNextDodgeAvailableTime, FIELD_TIME ),
+	DEFINE_FIELD( m_flNextDodgeCheckTime, FIELD_TIME ),
+END_DATADESC()
+
+BEGIN_BEHAVIORTREEHOST_DATADESC( CNPC_XenGrunt_BehaviorTreeHost )
+	DEFINE_BEHAVIORTREEHOST_FIELDS()
+END_DATADESC()
+
+typedef CBehaviorTreeNodeNPCRootBase<CNPC_XenGrunt_BehaviorTreeHost> CNPC_XenGrunt_BehaviorTreeRoot;
+BEGIN_BEHAVIORTREEHOST_DATADESC( CNPC_XenGrunt_BehaviorTreeRoot )
+	DEFINE_BEHAVIORTREEROOT_FIELDS()
+END_DATADESC()
+
+typedef CBehaviorTreeNodeNPCTaskBase<CNPC_XenGrunt_BehaviorTreeHost> CNPC_XenGrunt_BehaviorTreeTask;
+BEGIN_BEHAVIORTREEHOST_DATADESC( CNPC_XenGrunt_BehaviorTreeTask )
+	DEFINE_BEHAVIORTREETASK_FIELDS()
+END_DATADESC()
+
+BEGIN_DATADESC( CAI_XenGruntMotor )
+END_DATADESC()
+
+LINK_ENTITY_TO_CLASS( npc_xen_grunt, CNPC_XenGrunt );
+
+BEGIN_DATADESC( CAI_XenGruntBase )
+END_DATADESC()
+
+//-----------------------------------------------------------------------------
+void CNPC_XenGrunt::ShootHornet( bool bSwarm )
+{
+}
+
+//-----------------------------------------------------------------------------
+void CNPC_XenGrunt::MeleeAttack( bool bLow )
+{
+}
+
+//-----------------------------------------------------------------------------
+void CNPC_XenGrunt::LocalNavigatorCheckForObstacles( float flInterval )
+{
+}
+
+//-----------------------------------------------------------------------------
+bool CNPC_XenGrunt::OverrideMoveFacing( const AILocalMoveGoal_t &move, float flInterval )
+{
+	CBaseCombatCharacter *pEnemy = GetEnemyCombatCharacterPointer();
+	if ( pEnemy && pEnemy->FVisible( this ) )
+	{
+		Vector vecToEnemy = GetEnemyLKP() - EyePosition();
+		VectorNormalize( vecToEnemy );
+
+		float flDot = DotProduct( move.dir, vecToEnemy );
+		if ( flDot > -0.38268343f )
+		{
+			AddFacingTarget( pEnemy, pEnemy->WorldSpaceCenter(), 1.0f, ( flDot + 0.38268343f ) * 0.25f );
+		}
+	}
+
+	LocalNavigatorCheckForObstacles( flInterval );
+	return BaseClass::OverrideMoveFacing( move, flInterval );
+}
+
+//-----------------------------------------------------------------------------
+bool CNPC_XenGrunt::OverrideMove( float flInterval )
+{
+	LocalNavigatorCheckForObstacles( flInterval );
+	return BaseClass::OverrideMove( flInterval );
+}
+
+//-----------------------------------------------------------------------------
+void CNPC_XenGrunt::GatherAvoidanceConditions( const Vector &vecPos )
+{
+}
+
+//-----------------------------------------------------------------------------
+void CNPC_XenGrunt::UpdateEnemyGunDirectionAvoidance()
+{
+}
+
+//-----------------------------------------------------------------------------
+void CNPC_XenGrunt::AddJumpCooldown( bool bForce )
+{
+	float flCurTime = gpGlobals->curtime;
+	if ( !bForce && m_flNextJumpAvailableTime >= flCurTime )
+		return;
+
+	m_flNextJumpAvailableTime = flCurTime + RandomFloat( sk_xen_grunt_jump_cooldown_minimum.GetFloat(), sk_xen_grunt_jump_cooldown_maximum.GetFloat() );
+}
+
+//-----------------------------------------------------------------------------
+bool CNPC_XenGrunt::IsInJumpCooldown() const
+{
+	return m_flNextJumpAvailableTime > gpGlobals->curtime;
+}
+
+//-----------------------------------------------------------------------------
+CAI_XenGruntMotor::CAI_XenGruntMotor( CNPC_XenGrunt *pOuter )
+ :	BaseClass( pOuter )
+{
+}
+
+//-----------------------------------------------------------------------------
+CAI_Motor *CNPC_XenGrunt::CreateMotor()
+{
+	return new CAI_XenGruntMotor( this );
+}
+
+//-----------------------------------------------------------------------------
+AI_BEGIN_CUSTOM_NPC( npc_xen_grunt, CNPC_XenGrunt )
+
+	DECLARE_ACTIVITY( ACT_DODGE_LEFT )
+	DECLARE_ACTIVITY( ACT_DODGE_RIGHT )
+
+	DECLARE_ANIMEVENT( AE_AGRUNT_RANGE_ATTACK1 )
+	DECLARE_ANIMEVENT( AE_AGRUNT_MELEE_ATTACK_LOW )
+	DECLARE_ANIMEVENT( AE_AGRUNT_MELEE_ATTACK_HIGH )
+
+	DECLARE_TASK( TASK_XEN_GRUNT_RANGE_ATTACK1_SWARM_DISABLE )
+	DECLARE_TASK( TASK_XEN_GRUNT_RANGE_ATTACK1_SWARM_ENABLE )
+
+	DECLARE_CONDITION( COND_XEN_GRUNT_WANT_DODGE_LEFT )
+	DECLARE_CONDITION( COND_XEN_GRUNT_WANT_DODGE_RIGHT )
+	DECLARE_CONDITION( COND_XEN_GRUNT_HEALTH_MEDIUM )
+	DECLARE_CONDITION( COND_XEN_GRUNT_HEALTH_LOW )
+
+AI_END_CUSTOM_NPC()
+
+//-----------------------------------------------------------------------------
+void CNPC_XenGrunt::StartTask( const Task_t *pTask )
+{
+	switch ( pTask->iTask )
+	{
+	case TASK_XEN_GRUNT_RANGE_ATTACK1_SWARM_DISABLE:
+		if ( m_bIsSwarmingEnabled )
+		{
+			m_bIsSwarmingEnabled = false;
+			OnUpdateShotRegulator();
+			GetShotRegulator()->Reset( true );
+		}
+		TaskComplete();
+		break;
+
+	case TASK_XEN_GRUNT_RANGE_ATTACK1_SWARM_ENABLE:
+		if ( !m_bIsSwarmingEnabled )
+		{
+			m_bIsSwarmingEnabled = true;
+			OnUpdateShotRegulator();
+			GetShotRegulator()->Reset( true );
+		}
+		TaskComplete();
+		break;
+
+	case TASK_ANNOUNCE_ATTACK:
+		CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_DANGER | SOUND_MOVE_AWAY, GetAbsOrigin(), 256, 2.5f, this );
+		EmitSound( "npc_sounds_alien_grunt.Alert" );
+		TaskComplete();
+		break;
+
+	default:
+		BaseClass::StartTask( pTask );
+		break;
+	}
+}
+
+//-----------------------------------------------------------------------------
+void CNPC_XenGrunt::Spawn()
+{
+	Precache();
+	SetModel( STRING( GetModelName() ) );
+
+	BaseClass::Spawn();
+
+	SetSolid( SOLID_BBOX );
+	AddSolidFlags( FSOLID_NOT_STANDABLE );
+
+	SetHullType( HULL_AGRUNT );
+	SetHullSizeNormal();
+
+	SetMoveType( MOVETYPE_STEP );
+	SetNavType( NAV_GROUND );
+	SetDefaultEyeOffset();
+	m_flFieldOfView = -0.7f;
+	SetBloodColor( BLOOD_COLOR_YELLOW );
+
+	m_iMaxHealth = sk_xen_grunt_health.GetInt();
+	m_iHealth = GetMaxHealth();
+	m_flGroundSpeed = 0;
+	AddSpawnFlags( SF_NPC_LONG_RANGE );
+
+	CapabilitiesClear();
+	CapabilitiesAdd( bits_CAP_MOVE_GROUND );
+	CapabilitiesAdd( bits_CAP_USE | bits_CAP_DOORS_GROUP );
+	CapabilitiesAdd( bits_CAP_SQUAD | bits_CAP_FRIENDLY_DMG_IMMUNE | bits_CAP_NO_HIT_SQUADMATES );
+	CapabilitiesAdd( bits_CAP_INNATE_RANGE_ATTACK1 | bits_CAP_USE_SHOT_REGULATOR | bits_CAP_AIM_GUN );
+	CapabilitiesAdd( bits_CAP_INNATE_MELEE_ATTACK1 | bits_CAP_INNATE_MELEE_ATTACK2 );
+	CapabilitiesAdd( bits_CAP_TURN_HEAD | bits_CAP_ANIMATEDFACE );
+
+	m_HackedGunPos = Vector( 0, 0, 48 );
+
+	OnUpdateShotRegulator();
+	GetShotRegulator()->Reset( true );
+
+	NPCInit();
+
+	SetDistLook( 4096.0f );
+}
+
+//-----------------------------------------------------------------------------
+void CNPC_XenGrunt::HandleAnimEvent( animevent_t *pEvent )
+{
+	int nEvent = pEvent->Event();
+	if ( nEvent == AE_AGRUNT_RANGE_ATTACK1 )
+	{
+		EmitSound( "weapon_hivehand.Single_NPC" );
+		ShootHornet( m_bIsSwarmingEnabled );
+		return;
+	}
+
+	if ( nEvent == AE_AGRUNT_MELEE_ATTACK_LOW )
+	{
+		MeleeAttack( true );
+		return;
+	}
+
+	if ( nEvent == AE_AGRUNT_MELEE_ATTACK_HIGH )
+	{
+		MeleeAttack( false );
+		return;
+	}
+
+	BaseClass::HandleAnimEvent( pEvent );
+}
+
+//-----------------------------------------------------------------------------
+void CNPC_XenGrunt::GatherConditions()
+{
+	int iMaxHealth = GetMaxHealth();
+	int iHealth = m_iHealth;
+
+	ClearCondition( COND_XEN_GRUNT_HEALTH_MEDIUM );
+	ClearCondition( COND_XEN_GRUNT_HEALTH_LOW );
+
+	if ( iHealth < iMaxHealth * 0.3515625f )
+	{
+		SetCondition( COND_XEN_GRUNT_HEALTH_LOW );
+	}
+	else if ( iHealth < iMaxHealth * 0.6591797f )
+	{
+		SetCondition( COND_XEN_GRUNT_HEALTH_MEDIUM );
+	}
+
+	UpdateEnemyGunDirectionAvoidance();
+
+	BaseClass::GatherConditions();
+}
