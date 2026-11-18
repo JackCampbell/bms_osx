@@ -309,20 +309,27 @@ void CNPC_Osprey::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir
 {
 	if ( info.GetDamageType() & DMG_BLAST )
 	{
-		if ( ptr->hitgroup == 1 )
+		switch ( ptr->hitgroup )
 		{
+		case 1:
 			DispatchParticleEffect( "osprey_smoke_propeller", PATTACH_POINT_FOLLOW, this, "propeller_right" );
-		}
-		else if ( ptr->hitgroup == 2 )
-		{
+			break;
+
+		case 2:
 			DispatchParticleEffect( "osprey_smoke_propeller", PATTACH_POINT_FOLLOW, this, "propeller_left" );
-		}
-		else
+			break;
+
+		default:
 		{
 			Vector vecRight;
 			AngleVectors( GetAbsAngles(), NULL, &vecRight, NULL );
-			DispatchParticleEffect( "heli_smoke_small", PATTACH_POINT_FOLLOW, this, DotProduct( vecRight, vecDir ) < 0 ? "fuel_left" : "fuel_right" );
+			if ( DotProduct( vecDir, vecRight ) >= 0 )
+				DispatchParticleEffect( "heli_smoke_small", PATTACH_POINT_FOLLOW, this, "fuel_right" );
+			else
+				DispatchParticleEffect( "heli_smoke_small", PATTACH_POINT_FOLLOW, this, "fuel_left" );
 			DispatchParticleEffect( "osprey_smoke_center", PATTACH_POINT_FOLLOW, this, "center" );
+		}
+			break;
 		}
 	}
 
