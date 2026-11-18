@@ -72,8 +72,7 @@ protected:
 	COutputEvent	m_OnPlayerUse;	// 0x14e8
 	char	m_pad_1500[60];
 	int		m_ExpressionType;	// 0x153c
-	char	m_pad_1540[16];
-	// sizeof 0x1550
+	// sizeof 0x1540: derived classes' schedule loaders sit at 0x1540, their members start at 0x1544
 };
 
 #endif // AI_BASECOLLEAGUE_H
