@@ -1254,6 +1254,8 @@ int CNPC_Gonarch::TranslateSchedule( int a0 )
 	return BaseClass::TranslateSchedule( a0 );
 }
 
+void ApplyChargeDamage( CBaseEntity *pGonarch, CBaseEntity *pTarget, float flDamage );
+
 void CNPC_Gonarch::StartTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
@@ -1803,9 +1805,212 @@ void CNPC_Gonarch::StartTask( const Task_t *pTask )
 	}
 }
 
-void CNPC_Gonarch::RunTask( Task_t const* a0 )
+void CNPC_Gonarch::RunTask( const Task_t *pTask )
 {
-	BaseClass::RunTask( a0 );
+	switch (pTask->iTask)
+	{
+	case TAsk_GONARCH_SET_FLINCH_ACTIVITY:
+	case TAsk_GONARCH_SET_FLINCH_ACTIVITY_QUICK:
+		
+		AutoMovement( );
+		
+		if ( IsActivityFinished() )
+		{
+			TaskComplete();
+		}
+		break;
+
+	case TAsk_GONARCH_SHOVE_PHYSOBJECT:
+	case TAsk_GONARCH_OPPORTUNITY_THROW:
+	
+		if ( IsActivityFinished() )
+		{
+			TaskComplete();
+		}
+
+		break;
+
+	case TASK_WAIT_FOR_MOVEMENT:
+	{
+		if ( m_tGSState == GONARCHSTATE_PHASE2_CHASEMAP )
+		{
+			// See if we're going to run into anything soon
+			ChargeLookAhead();
+
+			if ( HasCondition(COND_CAN_MELEE_ATTACK1) )
+			{
+				CBaseEntity *pEntity = GetEnemy();
+
+				if (pEntity && pEntity->IsPlayer())
+				{
+					EmitSound( "NPC_Gonarch.Shove" );
+
+					if ( !IsPlayingGesture( (Activity) ACT_GONARCH_CHARGE_HIT ) )
+					{
+						RestartGesture( (Activity) ACT_GONARCH_CHARGE_HIT );
+					}
+					
+					ChargeDamage( pEntity );
+					
+					pEntity->ApplyAbsVelocityImpulse( ( BodyDirection2D() * 400 ) + Vector( 0, 0, 200 ) );
+
+					if ( !pEntity->IsAlive() && GetEnemy() == pEntity )
+					{
+						SetEnemy( NULL );
+					}
+
+					SetNextAttack( gpGlobals->curtime + 2.0f );
+					SetActivity( (Activity) ACT_GONARCH_CHARGE_STOP );
+
+					// We've hit something, so clear our miss count
+					m_iChargeMisses = 0;
+					AutoMovement();
+					TaskComplete();
+					return;
+				}
+			}
+		}
+
+		BaseClass::RunTask( pTask );
+
+	}
+	break;
+
+	case TAsk_GONARCH_WAIT_TIMED_COVER:
+		if ( gpGlobals->curtime > m_fHidingTime )
+		{
+			TaskComplete();
+		}
+		break;
+
+	case TAsk_GONARCH_CHARGE:
+	case TAsk_GONARCH_CHARGE_QUICK:
+		{
+			Activity eActivity = GetActivity();
+
+			// See if we're trying to stop after hitting/missing our target
+			if ( eActivity == ACT_GONARCH_CHARGE_STOP || eActivity == ACT_GONARCH_CHARGE_CRASH || eActivity == ACT_GONARCH_CHARGE_CRASH_QUICK ) 
+			{
+				m_hChargeTarget = NULL;
+
+				if ( IsActivityFinished() )
+				{
+					myParams.m_AttackTimers[GON_ATK_CHARGE].DoAttack( 0 );
+					TaskComplete();
+					return;
+				}
+
+				// Still in the process of slowing down. Run movement until it's done.
+				AutoMovement();
+				return;
+			}
+
+			// Check for manual transition
+			if ( ( eActivity == ACT_GONARCH_CHARGE_START || eActivity == ACT_GONARCH_CHARGE_START_QUICK ) && ( IsActivityFinished() ) )
+			{
+				SetActivity( (Activity) ACT_GONARCH_CHARGE_RUN );
+				myParams.m_bHeavyDmgInterruptDisable = true;
+			}
+
+			// See if we're still running
+			if ( eActivity == ACT_GONARCH_CHARGE_RUN || eActivity == ACT_GONARCH_CHARGE_START || eActivity == ACT_GONARCH_CHARGE_START_QUICK ) 
+			{
+				if ( HasCondition( COND_NEW_ENEMY ) || HasCondition( COND_LOST_ENEMY ) || HasCondition( COND_ENEMY_DEAD ) )
+				{
+					SetActivity( (Activity) ACT_GONARCH_CHARGE_STOP );
+					return;
+				}
+				else 
+				{
+					if ( GetEnemy() != NULL )
+					{
+						Vector	goalDir = ( GetEnemy()->GetAbsOrigin() - GetAbsOrigin() );
+						VectorNormalize( goalDir );
+
+						if ( DotProduct( BodyDirection2D(), goalDir ) < 0.2f )
+						{
+							m_iChargeMisses++;
+							m_bDecidedNotToStop = false;
+							SetActivity( (Activity) ACT_GONARCH_CHARGE_STOP );
+						}
+						else
+						{
+							m_bDecidedNotToStop = false;
+						}
+					}
+				}
+			}
+
+			// Steer towards our target
+			float idealYaw;
+			if ( GetEnemy() == NULL )
+			{
+				idealYaw = GetMotor()->GetIdealYaw();
+			}
+			else
+			{
+				idealYaw = CalcIdealYaw( GetEnemy()->GetAbsOrigin() );
+			}
+
+			// Add in our steering offset
+			idealYaw += ChargeSteer();
+			
+			// Turn to face
+			GetMotor()->SetIdealYawAndUpdate( idealYaw );
+
+			// See if we're going to run into anything soon
+			ChargeLookAhead();
+
+			// Let our animations simply move us forward. Keep the result
+			// of the movement so we know whether we've hit our target.
+			AIMoveTrace_t moveTrace;
+			if ( AutoMovement( GetEnemy(), &moveTrace ) == false )
+			{
+				// Only stop if we hit the world
+				if ( HandleChargeImpact( moveTrace.vEndPosition, moveTrace.pObstruction ) )
+				{
+					// If we're starting up, this is an error
+					if ( eActivity == ACT_GONARCH_CHARGE_START || eActivity == ACT_GONARCH_CHARGE_START_QUICK )
+					{
+						myParams.m_AttackTimers[GON_ATK_CHARGE].DoAttack( 0 );
+						TaskFail( "Unable to make initial movement of charge\n" );
+						return;
+					}
+
+					// Crash unless we're trying to stop already
+					if ( eActivity != ACT_GONARCH_CHARGE_STOP )
+					{
+						if ( ( moveTrace.fStatus != AIMR_BLOCKED_WORLD || moveTrace.vHitNormal != vec3_origin ) && RandomInt( 0, 100 ) >= 10 )
+						{
+							if ( ( m_tGSState == GONARCHSTATE_PHASE1_MAPA || m_tGSState == GONARCHSTATE_CUSTOM_AI ) && RandomInt( 0, 100 ) < 50 )
+							{
+								SetActivity( (Activity) ACT_GONARCH_CHARGE_CRASH );
+								return;
+							}
+
+							SetActivity( (Activity) ACT_GONARCH_CHARGE_CRASH_QUICK );
+							return;
+						}
+
+						SetActivity( (Activity) ACT_GONARCH_CHARGE_STOP );
+					}
+				}
+				else if ( moveTrace.pObstruction )
+				{
+					// If we hit a baby headcrab, don't stop, but kill it
+					if ( moveTrace.pObstruction->Classify() == CLASS_BABYCRAB )
+					{
+						ApplyChargeDamage( this, moveTrace.pObstruction, moveTrace.pObstruction->GetHealth() );
+					}
+				}
+			}
+		}
+		break;
+
+	default:
+		BaseClass::RunTask(pTask);
+		break;
+	}
 }
 
 void CNPC_Gonarch::BuildScheduleTestBits()
@@ -3368,9 +3573,11 @@ void CNPC_Gonarch::UpdatePhysicsTarget( bool bPreferObjectsAlongTargetVector, fl
 	if ( bCheckTime && m_flPhysicsCheckTime > gpGlobals->curtime )
 		return;
 
+	// Attempt to find a valid shove target
+	PhysicsObjectCriteria_t criteria;
+
 	if ( bSearchFromSelf )
 	{
-		PhysicsObjectCriteria_t criteria;
 		criteria.pTarget = GetEnemy();
 		criteria.vecCenter = GetAbsOrigin();
 		criteria.flRadius = flRadius;
@@ -3383,8 +3590,6 @@ void CNPC_Gonarch::UpdatePhysicsTarget( bool bPreferObjectsAlongTargetVector, fl
 
 	if ( m_hPhysicsTarget == NULL && bSearchFromEnemy )
 	{
-		// Attempt to find a valid shove target
-		PhysicsObjectCriteria_t criteria;
 		criteria.pTarget = GetEnemy();
 		criteria.vecCenter = GetEnemy()->GetAbsOrigin();
 		criteria.flRadius = flRadius;
@@ -3407,39 +3612,41 @@ void CNPC_Gonarch::UpdatePhysicsTarget( bool bPreferObjectsAlongTargetVector, fl
 				iRand = RandomInt( 0, 100 );
 				if ( m_tGSState == GONARCHSTATE_PHASE1_MAPA || m_tGSState == GONARCHSTATE_CUSTOM_AI )
 				{
-					bool bHard = m_iHealth < GetMaxHealth() * 0.6 && g_pGameRules->IsSkillLevel( SKILL_HARD );
+					bool bHard = m_iHealth < GetMaxHealth() * 0.6f && g_pGameRules->IsSkillLevel( SKILL_HARD );
 
-					if ( myParams.m_flUnknown00 >= 1000 )
-						iChance = dev_gnwt_PhysAttack_InChase_mapA.GetInt();
-					else
+					if ( myParams.m_flUnknown00 < 1000 )
 						iChance = dev_gnwt_PhysAttack_InChase_1K_mapA.GetInt();
+					else
+						iChance = dev_gnwt_PhysAttack_InChase_mapA.GetInt();
 
 					if ( bHard )
 					{
 						GON_ATK_STATE_t &timer = myParams.m_AttackTimers[GON_ATK_PHYSATTACK];
-						if ( gpGlobals->curtime <= timer.m_flNextAttackTime || ( timer.m_nMaxInWindow <= timer.m_AttackTimes.Count() && timer.m_nMaxInWindow != 0 ) )
+						if ( gpGlobals->curtime <= timer.m_flNextAttackTime || ( timer.m_AttackTimes.Count() >= timer.m_nMaxInWindow && timer.m_nMaxInWindow != 0 ) )
 							iChance = 0;
 					}
 				}
 				else
 				{
-					iChance = dev_gnwt_PhysAttack_InChase_fa.GetFloat();
+					float flChance = dev_gnwt_PhysAttack_InChase_fa.GetFloat();
 
 					GON_ATK_STATE_t &timer = myParams.m_AttackTimers[GON_ATK_PHYSATTACK];
-					if ( gpGlobals->curtime <= timer.m_flNextAttackTime || ( timer.m_nMaxInWindow <= timer.m_AttackTimes.Count() && timer.m_nMaxInWindow != 0 ) )
+					if ( gpGlobals->curtime <= timer.m_flNextAttackTime || ( timer.m_AttackTimes.Count() >= timer.m_nMaxInWindow && timer.m_nMaxInWindow != 0 ) )
 						iChance = 0;
+					else
+						iChance = flChance;
 				}
 			}
 			else
 			{
 				iRand = RandomInt( 0, 100 );
-				if ( myParams.m_flUnknown00 >= 1000 )
-					iChance = dev_gnwt_PhysAttack_InChase.GetInt();
-				else
+				if ( myParams.m_flUnknown00 < 1000 )
 					iChance = dev_gnwt_PhysAttack_InChase_1k.GetInt();
+				else
+					iChance = dev_gnwt_PhysAttack_InChase.GetInt();
 			}
 
-			if ( iRand < iChance )
+			if ( iChance > iRand )
 				SetCondition( COND_GONARCH_PHYSICS_TARGET_CHASE );
 		}
 		else
