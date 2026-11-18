@@ -1969,6 +1969,7 @@ public:
 
 	static int			GetScheduleID	(const char* schedName);
 	static int			GetActivityID	(const char* actName);
+	static int			GetOrCreateActivityID( const char *pszActName );
 	static int			GetConditionID	(const char* condName);
 	static int			GetTaskID		(const char* taskName);
 	static int			GetSquadSlotID	(const char* slotName);
@@ -2093,10 +2094,12 @@ public:
 	CUtlVector<AIScheduleChoice_t>	m_ScheduleHistory;
 #endif//AI_MONITOR_FOR_OSCILLATION
 
-private:
+protected:
 
 	// Break into pieces!
 	void				Break( CBaseEntity *pBreaker );
+
+private:
 	void				InputBreak( inputdata_t &inputdata );
 
 	friend void 		CC_NPC_Go();

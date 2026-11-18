@@ -878,7 +878,7 @@ public:
 	int						m_afButtonDisabled;	// A mask of input flags that are cleared automatically
 	int						m_afButtonForced;	// These are forced onto the player's inputs
 
-	CHandle<CBaseCombatWeapon>	m_quickSwitchFire_originalWeapon;
+	CNetworkVar( int, m_quickSwitchFire_originalWeapon );	// weapon ID + 1
 
 	CNetworkVar( bool, m_fOnTarget );		//Is the crosshair on a target?
 
