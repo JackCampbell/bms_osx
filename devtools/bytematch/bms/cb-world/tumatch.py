@@ -22,6 +22,13 @@ from fnmatch_named import load_retail, obj_functions, retail_bytes, masked_eq, c
 RETAIL = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/server_srv.so'
 MANIFEST = os.path.join(HERE, '..', 'manifest-server', 'server.manifest.json')
 LANE_LIST = os.environ.get('LANE_LIST', '/Volumes/Storage/sco/bms-survey/briefs/crowbar-server-world.txt')
+# Manifest corrections: (from TU, to TU, lo, hi) moves the functions at srv addresses [lo, hi).
+MOVES = [
+    # archive member whose own .text the manifest merged into qsort_s
+    ('tier1/qsort_s.cpp', 'tier1/exprevaluator.cpp', 0xba15f0, 0xba3670),
+    # the CServerGameTags registration and CBMSDMMapEntityFilter belong to bms_dm_entityfilter
+    ('game/server/bms/inboundtramhack.cpp', 'game/server/bms/bms_dm_entityfilter.cpp', 0x66d640, 0x66d780),
+]
 
 
 def main():
@@ -56,6 +63,11 @@ def main():
     allf = None
     tot = collections.Counter()
     out = []
+    byfile = {t['file']: t for t in d['tus']}
+    for src, dst, lo, hi in MOVES:
+        moved = [r for r in byfile[src]['functions'] if lo <= r[0] < hi]
+        byfile[src]['functions'] = [r for r in byfile[src]['functions'] if not lo <= r[0] < hi]
+        byfile[dst]['functions'] = sorted(byfile[dst]['functions'] + moved, key=lambda r: r[0])
     for t in tus:
         base = os.path.splitext(os.path.basename(t['file']))[0]
         own = funcs(objs[base]) if base in objs else {}

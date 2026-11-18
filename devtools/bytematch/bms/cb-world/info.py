@@ -33,6 +33,8 @@ def main():
     ap.add_argument('--all-slots', action='store_true')
     ap.add_argument('--class', dest='classes', action='append', default=[])
     ap.add_argument('--no-funcs', action='store_true')
+    ap.add_argument('--dis', nargs='?', const='', default=None,
+                    help='retail disassembly of the TU functions (non-COMDAT, or matching REGEX)')
     ap.add_argument('tu')
     a = ap.parse_args()
     d = json.load(open(MANIFEST))
@@ -77,6 +79,49 @@ def main():
         if os.path.exists(p):
             print(f"-- datatables {base}:")
             print(open(p).read())
+        if a.dis is not None:
+            dis(t, ff, a.dis)
+
+
+_IM = None
+
+
+def dis(t, ff, pat):
+    global _IM
+    import sys
+    import capstone
+    sys.path.insert(0, os.path.join(BMS, 'server'))
+    import rdis
+    if _IM is None:
+        _IM = rdis.Image(rdis.SO)
+    im = _IM
+    cs = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+    cs.detail = True
+    rx = re.compile(pat) if pat else None
+    for row in t['functions']:
+        f = dict(zip(ff, row))
+        if rx and not rx.search(f['dem']):
+            continue
+        if not rx and f['kind'] == 'comdat':
+            continue
+        addr, size = f['srv'], f['size']
+        print(f"== {f['dem']}  [{f['name']}] @{addr:#x} size {size}")
+        for ins in cs.disasm(im.bytes_at(addr, size), addr):
+            note = ''
+            if ins.group(capstone.CS_GRP_CALL) or ins.group(capstone.CS_GRP_JUMP):
+                op = ins.operands[0] if ins.operands else None
+                if op is not None and op.type == capstone.x86.X86_OP_IMM and not (addr <= op.imm < addr + size):
+                    note = im.name_at(op.imm) or ''
+            else:
+                X = capstone.x86
+                for op in ins.operands:
+                    if op.type != X.X86_OP_MEM or op.mem.index != 0 or op.mem.base in (0, X.X86_REG_EBP, X.X86_REG_ESP):
+                        continue
+                    disp = op.mem.disp
+                    if op.mem.base == X.X86_REG_EBX or disp < -0x100 or disp > 0x10000:
+                        tt = (im.got + disp) & 0xffffffff
+                        note = im.gotent.get(tt) or im.name_at(tt) or ''
+            print(f'  {ins.address:8x}  {ins.mnemonic:7} {ins.op_str:44} {("; " + note) if note else ""}')
 
 
 if __name__ == '__main__':
