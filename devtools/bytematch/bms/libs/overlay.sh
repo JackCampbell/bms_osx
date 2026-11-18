@@ -31,6 +31,13 @@ git show bms-tier:$REQ/tier-icvar-cvar-linkage.patch | git apply
 # bms-matsys: material system and shader API interfaces
 git show bms-matsys:$REQ/matsys-headers.patch | git apply
 
+# bms-dedicated: IFileSystem VPK slots (its IAppSystem pass-through hunk is already in bms-headers')
+git show bms-dedicated:$REQ/dedicated-ifilesystem-vpk.patch | python3 -c '
+import re, sys
+p = sys.stdin.read()
+p = re.sub(r"@@ -92,6 \+92,9 @@.*?(?=\n@@ )", "", p, flags=re.S)
+sys.stdout.write(p.replace("\n\n@@", "\n@@"))' | git apply
+
 # bms-libs requests not covered above
 for p in libs-tier1-convar libs-scenefilecache libs-soundemitter libs-idatacache libs-shaderapi libs-istudiorender; do
   git apply "$REQ/$p.patch"
