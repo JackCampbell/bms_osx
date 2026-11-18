@@ -591,12 +591,6 @@ public:
 	}
 };
 
-// Black Mesa float rendering parameters (public/renderparm.h in Crowbar's tree)
-enum
-{
-	FLOAT_RENDERPARM_DEST_ALPHA_DEPTH_SCALE = 0,
-};
-
 #define MAX_DEFORMATION_PARAMETERS 16
 #define DEFORMATION_STACK_DEPTH 10
 
