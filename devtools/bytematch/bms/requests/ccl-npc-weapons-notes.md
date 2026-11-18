@@ -33,3 +33,7 @@
   `NamesMatch` (pointer-equality shortcut, ASCII case folding, trailing `*`) on `GetClassname()`,
   inlined in `CMaterialProxyBeneathticleCharge::OnBind` (0x3c4160). Same text as cb-ai's server
   `NamesMatch`, taking a `const char *`.
+- `ccl-npc-weapons-breakableprop-clientphysics.patch`: retail `C_BreakableProp` has a networked
+  `bool m_bClientPhysics` at +0xa01 (`DT_BreakableProp`, datatables fragment init_0345), in
+  `C_BaseAnimating`'s tail padding. `C_PhysicsProp_Teleprop` (c_npc_nihi_teles.cpp) puts its first
+  member at +0xa02 because of it.
