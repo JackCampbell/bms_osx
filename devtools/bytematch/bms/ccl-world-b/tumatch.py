@@ -44,6 +44,8 @@ MOVES = [
     (0x51b3e0, 7, 365, 366),
     (0x51bdd0, 7, 366, 367),     # C_FuncOccluder slot 16
     (0x5a2df0, 7, 455, 456),
+    (0x4fa200, 247, 351, 352),   # CSMPrecache::ClientEffectRegister::Cache
+    (0x4fa300, 7, 351, 352),     # C_CascadeLight slot 16
     (0x52ac50, 7, 378, 379),
     (0x533370, 7, 379, 380),
     (0x535ab0, 7, 380, 381),

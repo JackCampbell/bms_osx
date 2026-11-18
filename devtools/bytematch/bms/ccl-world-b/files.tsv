@@ -1,6 +1,6 @@
 # link index (.init_array / client_bms.vpc order)	source path (object = basename)
 343	game/client/c_basetoggle.cpp
-352	game/client/bms/init_0352_csm_rot_x_neg.cpp
+352	game/client/c_env_cascade_light.cpp
 362	game/client/c_func_brush.cpp
 366	game/client/c_func_movelinear.cpp
 379	game/client/c_newlights.cpp
