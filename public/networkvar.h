@@ -187,7 +187,6 @@ class CNetworkVarBase
 public:
 	inline CNetworkVarBase()
 	{
-		NetworkVarConstruct( m_Value );
 	}
 
 	template< class C >

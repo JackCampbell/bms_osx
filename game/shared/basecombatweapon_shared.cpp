@@ -404,7 +404,7 @@ bool CBaseCombatWeapon::UsesClipsForAmmo1( void ) const
 
 bool CBaseCombatWeapon::IsMeleeWeapon() const
 {
-	return GetWpnData().m_bMeleeWeapon;
+	return false;
 }
 
 //-----------------------------------------------------------------------------
@@ -463,6 +463,24 @@ int CBaseCombatWeapon::GetSlot( void ) const
 int CBaseCombatWeapon::GetPosition( void ) const
 {
 	return GetWpnData().iPosition;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Bucket and position used by the controller weapon selection
+//-----------------------------------------------------------------------------
+int CBaseCombatWeapon::GetSlot_controller( void ) const
+{
+	return GetWpnData().iSlot;
+}
+
+int CBaseCombatWeapon::GetPosition_controller( void ) const
+{
+	return GetWpnData().iPosition;
+}
+
+float CBaseCombatWeapon::GetWeaponFov( void ) const
+{
+	return 0.0f;
 }
 
 //-----------------------------------------------------------------------------
@@ -1460,9 +1478,14 @@ bool CBaseCombatWeapon::Deploy( )
 	return bResult;
 }
 
-Activity CBaseCombatWeapon::GetDrawActivity( void )
+Activity CBaseCombatWeapon::GetDrawActivity( void ) const
 {
 	return ACT_VM_DRAW;
+}
+
+Activity CBaseCombatWeapon::GetHolsterActivity( void ) const
+{
+	return ACT_VM_HOLSTER;
 }
 
 //-----------------------------------------------------------------------------
@@ -1842,17 +1865,6 @@ int CBaseCombatWeapon::GetBulletType( void )
 }
 
 //-----------------------------------------------------------------------------
-// Purpose: Base class default for getting spread
-// Input  :
-// Output :
-//-----------------------------------------------------------------------------
-const Vector& CBaseCombatWeapon::GetBulletSpread( void )
-{
-	static Vector cone = VECTOR_CONE_15DEGREES;
-	return cone;
-}
-
-//-----------------------------------------------------------------------------
 const WeaponProficiencyInfo_t *CBaseCombatWeapon::GetProficiencyValues()
 {
 	static WeaponProficiencyInfo_t defaultWeaponProficiencyTable[] =
@@ -1869,21 +1881,11 @@ const WeaponProficiencyInfo_t *CBaseCombatWeapon::GetProficiencyValues()
 }
 
 //-----------------------------------------------------------------------------
-// Purpose: Base class default for getting firerate
-// Input  :
-// Output :
-//-----------------------------------------------------------------------------
-float CBaseCombatWeapon::GetFireRate( void )
-{
-	return 0;
-}
-
-//-----------------------------------------------------------------------------
 // Purpose: Base class default for playing shoot sound
 // Input  :
 // Output :
 //-----------------------------------------------------------------------------
-void CBaseCombatWeapon::WeaponSound( WeaponSound_t sound_type, float soundtime /* = 0.0f */ )
+void CBaseCombatWeapon::WeaponSound( WeaponSound_t sound_type, float soundtime /* = 0.0f */, bool bSkipPrediction /* = false */ )
 {
 	// If we have some sounds from the weapon classname.txt file, play a random one of them
 	const char *shootsound = GetShootSound( sound_type );
@@ -2096,7 +2098,7 @@ Activity CBaseCombatWeapon::GetSecondaryAttackActivity( void )
 //-----------------------------------------------------------------------------
 // Purpose: Adds in view kick and weapon accuracy degradation effect
 //-----------------------------------------------------------------------------
-void CBaseCombatWeapon::AddViewKick( void )
+void CBaseCombatWeapon::AddViewKick( float flScale )
 {
 	//NOTENOTE: By default, weapon will not kick up (defined per weapon)
 }
@@ -2296,7 +2298,7 @@ void CBaseCombatWeapon::PrimaryAttack( void )
 	// To make the firing framerate independent, we may have to fire more than one bullet here on low-framerate systems, 
 	// especially if the weapon we're firing has a really fast rate of fire.
 	info.m_iShots = 0;
-	float fireRate = GetFireRate();
+	float fireRate = GetFireRate( WEAPON_ATTACK_PRIMARY );
 
 	while ( m_flNextPrimaryAttack <= gpGlobals->curtime )
 	{
@@ -2329,7 +2331,7 @@ void CBaseCombatWeapon::PrimaryAttack( void )
 	info.m_vecSpread = pPlayer->GetAttackSpread( this );
 #else
 	//!!!HACKHACK - what does the client want this function for? 
-	info.m_vecSpread = GetActiveWeapon()->GetBulletSpread();
+	info.m_vecSpread = GetActiveWeapon()->GetBulletSpread( WEAPON_ATTACK_PRIMARY );
 #endif // CLIENT_DLL
 
 	pPlayer->FireBullets( info );
@@ -2341,7 +2343,7 @@ void CBaseCombatWeapon::PrimaryAttack( void )
 	}
 
 	//Add our view kick in
-	AddViewKick();
+	AddViewKick( 1.0f );
 }
 
 //-----------------------------------------------------------------------------

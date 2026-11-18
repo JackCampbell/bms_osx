@@ -15,6 +15,8 @@
 #include "mathlib/vector.h"
 #include "materialsystem/MaterialSystemUtil.h"
 
+class CVolumeCuller;
+
 
 //-----------------------------------------------------------------------------
 // Flags passed in with view setup
@@ -52,9 +54,14 @@ public:
 		m_bOrtho = false;
 		m_bOffCenter = false;
 		m_bCacheFullSceneState = false;
+		m_bCustomViewMatrix = false;
+		m_bCustomProjMatrix = false;
 //		m_bUseExplicitViewVector = false;
         m_bViewToProjectionOverride = false;
 		m_eStereoEye = STEREO_EYE_MONO;
+		m_bCSMView = false;
+		m_pCSMVolumeCuller = NULL;
+		m_bUnknown325 = false;
 	}
 
 // shared by 2D & 3D views
@@ -83,6 +90,15 @@ public:
 	float		m_OrthoTop;
 	float		m_OrthoRight;
 	float		m_OrthoBottom;
+
+	// Note: This really should be called "m_bCustomCameraMatrix", because m_matCustomViewMatrix is interpreted as world->camera, not world->view.
+	bool		m_bCustomViewMatrix;
+	matrix3x4_t	m_matCustomViewMatrix;
+
+	bool		m_bCustomProjMatrix;
+	VMatrix		m_matCustomProjMatrix;
+
+	const CVolumeCuller *m_pCSMVolumeCuller;
 
 	// horizontal FOV in degrees
 	float		fov;				
@@ -129,6 +145,13 @@ public:
 	// This does NOT override the Z range - that will be set up as normal (i.e. the values in this matrix will be ignored).
     bool        m_bViewToProjectionOverride;
     VMatrix     m_ViewToProjection;
+
+	// True if this is a CSM depth view. The CSM world->view matrix doesn't have an XY translation (that's moved into the CSM ortho view->projection 
+	// matrix to address continuity issues), so the usual assumptions made about camera/view space do not necessarily apply.
+	bool		m_bCSMView:1;
+
+	// Black Mesa: byte at +325, cleared by the constructor; purpose not recovered
+	bool		m_bUnknown325;
 };
 
 

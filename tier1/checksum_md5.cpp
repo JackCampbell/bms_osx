@@ -303,3 +303,41 @@ void MD5_ProcessSingleBuffer( const void *p, int len, MD5Value_t &md5Result )
 	MD5Update( &ctx, (unsigned char const *)p, len );
 	MD5Final( md5Result.bits, &ctx );
 }
+
+//-----------------------------------------------------------------------------
+// Purpose: writes the digest as 25 base-36 digits (zero padded) plus a terminator
+//-----------------------------------------------------------------------------
+void MD5_ToBase36( const unsigned char *pDigest, char *pszOut )
+{
+	static const char szBase36Characters[] = "0123456789abcdefghijklmnopqrstuvwxyz";
+	const int nDigits = 25;
+
+	unsigned char digest[MD5_DIGEST_LENGTH];
+	V_memcpy( digest, pDigest, sizeof( digest ) );
+
+	int nPos = nDigits;
+	for ( ;; )
+	{
+		unsigned int nRemainder = 0;
+		int bZero = 1;
+		for ( int i = 0; i < MD5_DIGEST_LENGTH; ++i )
+		{
+			unsigned int nValue = ( nRemainder << 8 ) | digest[i];
+			digest[i] = nValue / 36;
+			nRemainder = nValue % 36;
+			if ( digest[i] )
+			{
+				bZero = 0;
+			}
+		}
+		pszOut[--nPos] = szBase36Characters[nRemainder];
+		if ( bZero )
+			break;
+	}
+
+	while ( nPos > 0 )
+	{
+		pszOut[--nPos] = '0';
+	}
+	pszOut[nDigits] = '\0';
+}

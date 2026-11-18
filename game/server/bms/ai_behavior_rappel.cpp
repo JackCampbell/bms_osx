@@ -19,6 +19,8 @@ BEGIN_DATADESC( CAI_RappelBehavior )
 	DEFINE_FIELD( m_bOnGround, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_hLine, FIELD_EHANDLE ),
 	DEFINE_FIELD( m_vecRopeAnchor, FIELD_POSITION_VECTOR ),
+	DEFINE_FIELD( m_flRopeLength, FIELD_FLOAT ),
+	DEFINE_FIELD( m_iOwnerAttachment, FIELD_INTEGER ),
 END_DATADESC();
 
 //=========================================================
@@ -39,8 +41,8 @@ public:
 BEGIN_DATADESC( CRopeAnchor )
 	DEFINE_FIELD( m_hRope, FIELD_EHANDLE ),
 
-	DEFINE_THINKFUNC( FallThink ),
-	DEFINE_THINKFUNC( RemoveThink ),
+	DEFINE_FUNCTION( FallThink ),
+	DEFINE_FUNCTION( RemoveThink ),
 END_DATADESC();
 
 LINK_ENTITY_TO_CLASS( rope_anchor, CRopeAnchor );
@@ -105,8 +107,10 @@ void CRopeAnchor::RemoveThink()
 CAI_RappelBehavior::CAI_RappelBehavior()
 {
 	m_hLine = NULL;
+	m_flRopeLength = MAX_TRACE_LENGTH;
 	m_bWaitingToRappel = false;
 	m_bOnGround = true;
+	m_iOwnerAttachment = -1;
 }
 
 //-----------------------------------------------------------------------------
@@ -160,18 +164,8 @@ void CAI_RappelBehavior::SetDescentSpeed()
 
 void CAI_RappelBehavior::CleanupOnDeath( CBaseEntity *pCulprit, bool bFireDeathOutput )
 {
-	BaseClass::CleanupOnDeath( pCulprit, bFireDeathOutput );
-
 	//This will remove the beam and create a rope if the NPC dies while rappeling down.
-	if ( m_hLine )
-	{
-		 CAI_BaseNPC *pNPC = GetOuter();
-
-		 if ( pNPC )
-		 {
-			 CutZipline();
-		 }
-	}
+	CutZipline();
 }
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -297,18 +291,23 @@ void CAI_RappelBehavior::GatherConditions()
 {
 	BaseClass::GatherConditions();
 
-	if( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
+	if( HasCondition( COND_CAN_RANGE_ATTACK1 ) && GetOuter()->GetShotRegulator()->ShouldShoot() )
 	{
-		// Shoot at the enemy so long as I'm six feet or more above them.
-		if( (GetAbsOrigin().z - GetEnemy()->GetAbsOrigin().z >= 36.0f) && GetOuter()->GetShotRegulator()->ShouldShoot() )
-		{
-			Activity activity = GetOuter()->TranslateActivity( ACT_GESTURE_RANGE_ATTACK1 );
-			Assert( activity != ACT_INVALID );
-			GetOuter()->AddGesture( activity );
-			// FIXME: this seems a bit wacked
-			GetOuter()->Weapon_SetActivity( GetOuter()->Weapon_TranslateActivity( ACT_RANGE_ATTACK1 ), 0 );
+		Activity activity = GetOuter()->TranslateActivity( ACT_GESTURE_RANGE_ATTACK1 );
+		Assert( activity != ACT_INVALID );
+		GetOuter()->AddGesture( activity );
+		// FIXME: this seems a bit wacked
+		GetOuter()->Weapon_SetActivity( GetOuter()->Weapon_TranslateActivity( ACT_RANGE_ATTACK1 ), 0 );
 
-			GetOuter()->OnRangeAttack1();
+		GetOuter()->OnRangeAttack1();
+	}
+
+	if( HasCondition( COND_NO_PRIMARY_AMMO ) )
+	{
+		Activity activity = GetOuter()->TranslateActivity( ACT_GESTURE_RELOAD );
+		if ( !GetOuter()->IsPlayingGesture( activity ) )
+		{
+			GetOuter()->GetShotRegulator()->FireNoEarlierThan( gpGlobals->curtime + GetOuter()->GetLayerDuration( GetOuter()->AddGesture( activity ) ) );
 		}
 	}
 }
@@ -319,22 +318,17 @@ void CAI_RappelBehavior::GatherConditions()
 //-----------------------------------------------------------------------------
 int CAI_RappelBehavior::SelectSchedule()
 {
+	int schedule = SCHED_RAPPEL;
 	if ( HasCondition( COND_BEGIN_RAPPEL ) )
 	{
 		m_bWaitingToRappel = false;
-		return SCHED_RAPPEL;
+	}
+	else if ( m_bWaitingToRappel )
+	{
+		schedule = SCHED_RAPPEL_WAIT;
 	}
 
-	if ( m_bWaitingToRappel )
-	{
-		return SCHED_RAPPEL_WAIT;
-	}
-	else
-	{
-		return SCHED_RAPPEL;
-	}
-	
-	return BaseClass::SelectSchedule();
+	return schedule;
 }
 
 //-----------------------------------------------------------------------------
@@ -363,15 +357,29 @@ void CAI_RappelBehavior::BeginRappel()
 //-----------------------------------------------------------------------------
 void CAI_RappelBehavior::CutZipline()
 {
-	if( m_hLine )
-	{
-		UTIL_Remove( m_hLine );
-	}
+	if( !GetOuter() || !m_hLine )
+		return;
+
+	UTIL_Remove( m_hLine );
 
 	CBaseEntity *pAnchor = CreateEntityByName( "rope_anchor" );
 	pAnchor->SetOwnerEntity( GetOuter() ); // Boy, this is a hack!!
 	pAnchor->SetAbsOrigin( m_vecRopeAnchor );
 	pAnchor->Spawn();
+}
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+void CAI_RappelBehavior::SetRopeLength( float flRopeLength )
+{
+	m_flRopeLength = flRopeLength;
+}
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+void CAI_RappelBehavior::SetOwnerAttachment( int iOwnerAttachment )
+{
+	m_iOwnerAttachment = iOwnerAttachment;
 }
 
 //-----------------------------------------------------------------------------

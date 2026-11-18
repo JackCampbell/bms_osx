@@ -1,0 +1,50 @@
+//========= Copyright Valve Corporation, All rights reserved. ============//
+//
+// Purpose: 
+//
+//=============================================================================//
+
+#include "cbase.h"
+#include "bms_intermissionstate.h"
+#include "bm_mp_gamerules.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+extern ConVar mp_chattime;
+
+BEGIN_SEND_TABLE_NOBASE( CBM_GameRulesStateIntermission, DT_BM_GameRulesStateIntermission )
+	SendPropFloat( SENDINFO( m_flStateDoneTime ) ),
+	SendPropInt( SENDINFO( m_nNextState ) ),
+	SendPropBool( SENDINFO( m_bIsInIntermission ) ),
+END_SEND_TABLE()
+
+void CBM_GameRulesStateIntermission::OnStateThink( void )
+{
+}
+
+bool CBM_GameRulesStateIntermission::IsInIntermission( void ) const
+{
+	return true;
+}
+
+void CBM_GameRulesStateIntermission::OnStateLeave( void )
+{
+	CBM_MP_GameRules *pRules = dynamic_cast< CBM_MP_GameRules * >( m_pGameRules );
+	if ( pRules )
+	{
+		pRules->ChangeLevel();
+	}
+}
+
+void CBM_GameRulesStateIntermission::OnStateEnter( void )
+{
+	CBM_MP_GameRules *pRules = dynamic_cast< CBM_MP_GameRules * >( m_pGameRules );
+	if ( pRules )
+	{
+		pRules->FreezeAllPlayers();
+		pRules->EndMultiplayerGame();
+	}
+
+	m_flStateDoneTime = gpGlobals->curtime + mp_chattime.GetFloat();
+}

@@ -1,0 +1,268 @@
+diff --git a/game/server/ai_basenpc.cpp b/game/server/ai_basenpc.cpp
+index b2c775b7..fb74c528 100644
+--- a/game/server/ai_basenpc.cpp
++++ b/game/server/ai_basenpc.cpp
+@@ -6950,7 +6950,7 @@ void CAI_BaseNPC::OnUpdateShotRegulator( )
+ 		return;
+ 
+ 	// Default values
+-	m_ShotRegulator.SetBurstInterval( pWeapon->GetFireRate(), pWeapon->GetFireRate() );
++	m_ShotRegulator.SetBurstInterval( pWeapon->GetFireRate( WEAPON_ATTACK_PRIMARY ), pWeapon->GetFireRate( WEAPON_ATTACK_PRIMARY ) );
+ 	m_ShotRegulator.SetBurstShotCountRange( pWeapon->GetMinBurst(), pWeapon->GetMaxBurst() );
+ 	m_ShotRegulator.SetRestInterval( pWeapon->GetMinRestTime(), pWeapon->GetMaxRestTime() );
+ 
+diff --git a/game/server/basecombatcharacter.cpp b/game/server/basecombatcharacter.cpp
+index 6890b663..2fcea89f 100644
+--- a/game/server/basecombatcharacter.cpp
++++ b/game/server/basecombatcharacter.cpp
+@@ -3220,7 +3220,7 @@ void CBaseCombatCharacter::SetActiveWeapon( CBaseCombatWeapon *pNewWeapon )
+ Vector CBaseCombatCharacter::GetAttackSpread( CBaseCombatWeapon *pWeapon, CBaseEntity *pTarget )
+ {
+ 	if ( pWeapon )
+-		return pWeapon->GetBulletSpread(GetCurrentWeaponProficiency());
++		return pWeapon->GetBulletSpread( pWeapon->GetCurrentAttackMode(), GetCurrentWeaponProficiency() );
+ 	return VECTOR_CONE_15DEGREES;
+ }
+ 
+diff --git a/game/shared/basecombatweapon_shared.cpp b/game/shared/basecombatweapon_shared.cpp
+index 616dcf47..5df452e4 100644
+--- a/game/shared/basecombatweapon_shared.cpp
++++ b/game/shared/basecombatweapon_shared.cpp
+@@ -404,7 +404,7 @@ bool CBaseCombatWeapon::UsesClipsForAmmo1( void ) const
+ 
+ bool CBaseCombatWeapon::IsMeleeWeapon() const
+ {
+-	return GetWpnData().m_bMeleeWeapon;
++	return false;
+ }
+ 
+ //-----------------------------------------------------------------------------
+@@ -465,6 +465,24 @@ int CBaseCombatWeapon::GetPosition( void ) const
+ 	return GetWpnData().iPosition;
+ }
+ 
++//-----------------------------------------------------------------------------
++// Purpose: Bucket and position used by the controller weapon selection
++//-----------------------------------------------------------------------------
++int CBaseCombatWeapon::GetSlot_controller( void ) const
++{
++	return GetWpnData().iSlot;
++}
++
++int CBaseCombatWeapon::GetPosition_controller( void ) const
++{
++	return GetWpnData().iPosition;
++}
++
++float CBaseCombatWeapon::GetWeaponFov( void ) const
++{
++	return 0.0f;
++}
++
+ //-----------------------------------------------------------------------------
+ // Purpose: 
+ //-----------------------------------------------------------------------------
+@@ -1460,11 +1478,16 @@ bool CBaseCombatWeapon::Deploy( )
+ 	return bResult;
+ }
+ 
+-Activity CBaseCombatWeapon::GetDrawActivity( void )
++Activity CBaseCombatWeapon::GetDrawActivity( void ) const
+ {
+ 	return ACT_VM_DRAW;
+ }
+ 
++Activity CBaseCombatWeapon::GetHolsterActivity( void ) const
++{
++	return ACT_VM_HOLSTER;
++}
++
+ //-----------------------------------------------------------------------------
+ // Purpose: 
+ //-----------------------------------------------------------------------------
+@@ -1841,17 +1864,6 @@ int CBaseCombatWeapon::GetBulletType( void )
+ 	return 0;
+ }
+ 
+-//-----------------------------------------------------------------------------
+-// Purpose: Base class default for getting spread
+-// Input  :
+-// Output :
+-//-----------------------------------------------------------------------------
+-const Vector& CBaseCombatWeapon::GetBulletSpread( void )
+-{
+-	static Vector cone = VECTOR_CONE_15DEGREES;
+-	return cone;
+-}
+-
+ //-----------------------------------------------------------------------------
+ const WeaponProficiencyInfo_t *CBaseCombatWeapon::GetProficiencyValues()
+ {
+@@ -1868,22 +1880,12 @@ const WeaponProficiencyInfo_t *CBaseCombatWeapon::GetProficiencyValues()
+ 	return defaultWeaponProficiencyTable;
+ }
+ 
+-//-----------------------------------------------------------------------------
+-// Purpose: Base class default for getting firerate
+-// Input  :
+-// Output :
+-//-----------------------------------------------------------------------------
+-float CBaseCombatWeapon::GetFireRate( void )
+-{
+-	return 0;
+-}
+-
+ //-----------------------------------------------------------------------------
+ // Purpose: Base class default for playing shoot sound
+ // Input  :
+ // Output :
+ //-----------------------------------------------------------------------------
+-void CBaseCombatWeapon::WeaponSound( WeaponSound_t sound_type, float soundtime /* = 0.0f */ )
++void CBaseCombatWeapon::WeaponSound( WeaponSound_t sound_type, float soundtime /* = 0.0f */, bool bSkipPrediction /* = false */ )
+ {
+ 	// If we have some sounds from the weapon classname.txt file, play a random one of them
+ 	const char *shootsound = GetShootSound( sound_type );
+@@ -2096,7 +2098,7 @@ Activity CBaseCombatWeapon::GetSecondaryAttackActivity( void )
+ //-----------------------------------------------------------------------------
+ // Purpose: Adds in view kick and weapon accuracy degradation effect
+ //-----------------------------------------------------------------------------
+-void CBaseCombatWeapon::AddViewKick( void )
++void CBaseCombatWeapon::AddViewKick( float flScale )
+ {
+ 	//NOTENOTE: By default, weapon will not kick up (defined per weapon)
+ }
+@@ -2296,7 +2298,7 @@ void CBaseCombatWeapon::PrimaryAttack( void )
+ 	// To make the firing framerate independent, we may have to fire more than one bullet here on low-framerate systems, 
+ 	// especially if the weapon we're firing has a really fast rate of fire.
+ 	info.m_iShots = 0;
+-	float fireRate = GetFireRate();
++	float fireRate = GetFireRate( WEAPON_ATTACK_PRIMARY );
+ 
+ 	while ( m_flNextPrimaryAttack <= gpGlobals->curtime )
+ 	{
+@@ -2329,7 +2331,7 @@ void CBaseCombatWeapon::PrimaryAttack( void )
+ 	info.m_vecSpread = pPlayer->GetAttackSpread( this );
+ #else
+ 	//!!!HACKHACK - what does the client want this function for? 
+-	info.m_vecSpread = GetActiveWeapon()->GetBulletSpread();
++	info.m_vecSpread = GetActiveWeapon()->GetBulletSpread( WEAPON_ATTACK_PRIMARY );
+ #endif // CLIENT_DLL
+ 
+ 	pPlayer->FireBullets( info );
+@@ -2341,7 +2343,7 @@ void CBaseCombatWeapon::PrimaryAttack( void )
+ 	}
+ 
+ 	//Add our view kick in
+-	AddViewKick();
++	AddViewKick( 1.0f );
+ }
+ 
+ //-----------------------------------------------------------------------------
+diff --git a/game/shared/basecombatweapon_shared.h b/game/shared/basecombatweapon_shared.h
+index d4964d83..c4d126b6 100644
+--- a/game/shared/basecombatweapon_shared.h
++++ b/game/shared/basecombatweapon_shared.h
+@@ -140,6 +140,15 @@ namespace vgui2
+ // Purpose: Base weapon class, shared on client and server
+ //-----------------------------------------------------------------------------
+ 
++// Black Mesa weapons read spread, fire rate and so on per attack mode
++enum WeaponAttackMode_t
++{
++	WEAPON_ATTACK_PRIMARY = 0,
++	WEAPON_ATTACK_SECONDARY,
++
++	WEAPON_ATTACK_MODE_COUNT
++};
++
+ #if defined USES_ECON_ITEMS
+ #define BASECOMBATWEAPON_DERIVED_FROM		CEconEntity
+ #else 
+@@ -187,6 +196,8 @@ public:
+ 	virtual bool			IsBaseCombatWeapon( void ) const { return true; }
+ 	virtual CBaseCombatWeapon *MyCombatWeaponPointer( void ) { return this; }
+ 
++	virtual int				GetWeaponID( void ) const { return 0; }
++
+ 	// A derived weapon class should return true here so that weapon sounds, etc, can
+ 	//  apply the proper filter
+ 	virtual bool			IsPredicted( void ) const { return false; }
+@@ -284,10 +295,12 @@ public:
+ 	virtual void			FinishReload( void );
+ 	virtual void			AbortReload( void );
+ 	virtual bool			Reload( void );
++	virtual Activity		GetReloadActivity( void ) { return ACT_VM_RELOAD; }
+ 	bool					DefaultReload( int iClipSize1, int iClipSize2, int iActivity );
+ 	bool					ReloadsSingly( void ) const;
+ 
+-	virtual bool			AutoFiresFullClip( void ) const { return false; }
++	virtual bool			AutoFiresFullClip( void ) { return false; }
++	virtual bool			CanOverload( void ) { return false; }
+ 	virtual void			UpdateAutoFire( void );
+ 
+ 	// Weapon firing
+@@ -297,21 +310,27 @@ public:
+ 	// Firing animations
+ 	virtual Activity		GetPrimaryAttackActivity( void );
+ 	virtual Activity		GetSecondaryAttackActivity( void );
+-	virtual Activity		GetDrawActivity( void );
++	virtual Activity		GetDrawActivity( void ) const;
++	virtual Activity		GetHolsterActivity( void ) const;
+ 	virtual float			GetDefaultAnimSpeed( void ) { return 1.0; }
+ 
+ 	// Bullet launch information
+ 	virtual int				GetBulletType( void );
+-	virtual const Vector&	GetBulletSpread( void );
+-	virtual Vector			GetBulletSpread( WeaponProficiency_t proficiency )		{ return GetBulletSpread(); }
++	virtual WeaponAttackMode_t GetCurrentAttackMode( void ) const { return WEAPON_ATTACK_PRIMARY; }
++	virtual const Vector&	GetBulletSpread( WeaponAttackMode_t mode ) const
++	{
++		static Vector defaultSpread = VECTOR_CONE_15DEGREES;
++		return defaultSpread;
++	}
++	virtual Vector			GetBulletSpread( WeaponAttackMode_t mode, WeaponProficiency_t proficiency )		{ return GetBulletSpread( mode ); }
+ 	virtual float			GetSpreadBias( WeaponProficiency_t proficiency )			{ return 1.0; }
+-	virtual float			GetFireRate( void );
+-	virtual int				GetMinBurst() { return 1; }
+-	virtual int				GetMaxBurst() { return 1; }
+-	virtual float			GetMinRestTime() { return 0.3; }
+-	virtual float			GetMaxRestTime() { return 0.6; }
+-	virtual int				GetRandomBurst() { return random->RandomInt( GetMinBurst(), GetMaxBurst() ); }
+-	virtual void			WeaponSound( WeaponSound_t sound_type, float soundtime = 0.0f );
++	virtual float			GetFireRate( WeaponAttackMode_t mode ) const { return 0; }
++	virtual int				GetMinBurst() const { return 1; }
++	virtual int				GetMaxBurst() const { return 1; }
++	virtual float			GetMinRestTime() const { return 0.3; }
++	virtual float			GetMaxRestTime() const { return 0.6; }
++	virtual int				GetRandomBurst() const { return random->RandomInt( GetMinBurst(), GetMaxBurst() ); }
++	virtual void			WeaponSound( WeaponSound_t sound_type, float soundtime = 0.0f, bool bSkipPrediction = false );
+ 	virtual void			StopWeaponSound( WeaponSound_t sound_type );
+ 	virtual const WeaponProficiencyInfo_t *GetProficiencyValues();
+ 
+@@ -330,7 +349,7 @@ public:
+ 	inline void				SetActivity( Activity eActivity ) { m_Activity = eActivity; }
+ 	inline Activity			GetActivity( void ) const { return m_Activity; }
+ 
+-	virtual void			AddViewKick( void );	// Add in the view kick for the weapon
++	virtual void			AddViewKick( float flScale );	// Add in the view kick for the weapon
+ 
+ 	virtual char			*GetDeathNoticeName( void );	// Get the string to print death notices with
+ 
+@@ -373,13 +392,16 @@ public:
+ 	virtual int				GetWeaponFlags( void ) const;
+ 	virtual int				GetSlot( void ) const;
+ 	virtual int				GetPosition( void ) const;
++	virtual int				GetSlot_controller( void ) const;
++	virtual int				GetPosition_controller( void ) const;
+ 	virtual char const		*GetName( void ) const;
+ 	virtual char const		*GetPrintName( void ) const;
+ 	virtual char const		*GetShootSound( int iIndex ) const;
+ 	virtual int				GetRumbleEffect() const;
+ 	virtual bool			UsesClipsForAmmo1( void ) const;
+ 	virtual bool			UsesClipsForAmmo2( void ) const;
+-	bool					IsMeleeWeapon() const;
++	virtual bool			IsMeleeWeapon() const;
++	virtual float			GetWeaponFov( void ) const;
+ 
+ 	// derive this function if you mod uses encrypted weapon info files
+ 	virtual const unsigned char *GetEncryptionKey( void );
