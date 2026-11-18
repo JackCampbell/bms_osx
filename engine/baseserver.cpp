@@ -790,6 +790,19 @@ bool CBaseServer::ProcessConnectionlessPacket(netpacket_t * packet)
 	return true;
 }
 
+int CBaseServer::GetNumHumanPlayers() const
+{
+	int count = 0;
+	for ( int i = 0; i < m_Clients.Count(); i++ )
+	{
+		if ( m_Clients[i]->IsConnected() && !m_Clients[i]->IsFakeClient() && !m_Clients[i]->IsHLTV() )
+		{
+			count++;
+		}
+	}
+	return count;
+}
+
 int CBaseServer::GetNumFakeClients() const
 {
 	int count = 0; 
@@ -2099,7 +2112,7 @@ CBaseClient *CBaseServer::CreateFakeClient( const char *name )
 	fakeclient->SetUserCVar( "cl_flipviewmodels", "0" );
 
 	// create client in game.dll
-	fakeclient->ActivatePlayer();
+	fakeclient->ActivatePlayer( true );
 
 	fakeclient->m_nSignonTick = m_nTickCount;
 			

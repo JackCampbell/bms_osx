@@ -101,6 +101,7 @@ public: // IServer implementation
 	virtual void	SetPassword(const char *password);
 
 	virtual void	DisconnectClient(IClient *client, const char *reason );
+	virtual int		GetNumHumanPlayers() const;
 	
 	virtual void	WriteDeltaEntities( CBaseClient *client, CClientFrame *to, CClientFrame *from,	bf_write &pBuf );
 	virtual void	WriteTempEntities( CBaseClient *client, CFrameSnapshot *to, CFrameSnapshot *from, bf_write &pBuf, int nMaxEnts );

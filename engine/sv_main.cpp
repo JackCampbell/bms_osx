@@ -2226,7 +2226,7 @@ bool SV_ActivateServer()
 		if ( replay->IsActive() )
 		{
 			// replay master already running, just activate client
-			replay->m_MasterClient->ActivatePlayer();
+			replay->m_MasterClient->ActivatePlayer( false );
 			replay->StartMaster( replay->m_MasterClient );
 		}
 		else
@@ -2266,7 +2266,7 @@ bool SV_ActivateServer()
 			if ( hltv->IsActive() && hltv->IsMasterProxy() )
 			{
 				// HLTV master already running, just activate client
-				hltv->m_MasterClient->ActivatePlayer();
+				hltv->m_MasterClient->ActivatePlayer( false );
 				hltv->StartMaster( hltv->m_MasterClient );
 			}
 			else
