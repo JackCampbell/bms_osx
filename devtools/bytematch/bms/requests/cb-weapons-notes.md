@@ -1,5 +1,10 @@
 # Requests from bms-cb-weapons
 
+Measured effect on bms-server's own files: eight l5 objects (subs, baseanimating,
+baseentity, player, basecombatcharacter, props, triggers, beam_shared) rebuilt with all
+overlays below plus `-std=gnu++11` go from 1,941 to 2,060 exact functions of 2,631-2,637
+named (73.8% to 78.1%) and from 29.1% to 38.1% of bytes.
+
 Each patch is applied in the cb-weapons working tree (never committed there) and measured.
 `devtools/bytematch/bms/cb-weapons/overlay.sh status` lists the overlays.
 
