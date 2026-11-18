@@ -1,4 +1,4 @@
-# Requests from bms-cb-ai (bms-cb-ai-r2)
+# Requests from bms-cb-ai (bms-cb-ai-r3, continuing bms-cb-ai-r2)
 
 Patches in this directory are applied as an uncommitted overlay by
 `devtools/bytematch/bms/cb-ai/overlay.sh` for this lane's measurements (together with
@@ -16,13 +16,23 @@ Patches in this directory are applied as an uncommitted overlay by
 
 ## bms-headers-r2
 
-- `cb-ai-const-mp-flags.patch`: Black Mesa defines `HL2_DLL` but uses the multiplayer `FL_*` block of
-  `public/const.h` (`FL_ANIMDUCKING`, `FL_FLY` 1<<11, `FL_ONFIRE` 1<<28, ...), like its engine.
+- Landed and removed: `cb-ai-const-mp-flags.patch`, `cb-ai-cond-hear-grenade.patch`,
+  `cb-ai-takedamageinfo-float64.patch`.
+- `cb-ai-debugoverlay-persist.patch` (`public/engine/ivdebugoverlay.h`): retail
+  `NDEBUG_PERSIST_TILL_NEXT_SERVER` is 0.01023f, the CS:GO value (`CBlackMesaDirector::DebugDraw`,
+  `CDirectorScenarioSurvival::DebugDraw` pass 0x3c279bbb).
 
 ## bms-server-r2
 
-- `cb-ai-takedamageinfo-float64.patch`: `CTakeDamageInfo` +0x64 is a float (copied with `movss` in
-  `CBotDead::CBotDead(const CTakeDamageInfo &)`), not `int m_iUnknown64`.
+- `cb-ai-debugoverlay-screentextline.patch` (`game/shared/debugoverlay_shared.h`): declares Black Mesa's
+  `NDebugOverlay::ScreenTextLine( float x, float y, int line, const char *, int r, int g, int b, int a,
+  float duration )` (retail `_ZN13NDebugOverlay14ScreenTextLineEffiPKciiiif`, 119 bytes). Its body calls
+  `IVDebugOverlay` slot 7 (`+0x1c`) with `( x, y, line, duration, r, g, b, a, text )`: the CS:GO-era
+  `AddScreenTextOverlay` overload with a line offset, which our `ivdebugoverlay.h` doesn't have
+  (bms-headers-r2 / bms-engine-r3 for the interface, bms-server-r2 for the definition).
+- `CBaseEntity::m_spawnflags` is a network variable in retail: `RemoveSpawnFlags` inlined in
+  `CAI_BaseZombie::OnStateChange` goes through the change-accessor path (`NetworkStateChanged` on +0x114).
+  No patch yet; measured cost here is one zombie function.
 - `cb-ai-nextbot-mybotaipointer.patch`: `NextBotCombatCharacter` has a new virtual
   `MyBotAIPointer() const` at slot 344 (before `Ignite(float, CBaseEntity*)`).
 - Committed on bms-cb-ai-r2 at the coordinator's request (no longer a request patch): Black Mesa's shared
@@ -99,3 +109,37 @@ Return types of Black Mesa's brand-new virtuals were read from retail bodies; un
 - The `CBehaviorTreeNodeSafePointerSaveRestoreOperations` functions and their CUtlRBTree COMDATs
   (0x57f620-0x5805a0) belong to `behaviortreenode_saverestoreoperations.cpp`, not
   `behaviortreenode_repeatuntilfail.cpp` (they sit between the two TUs' link positions).
+
+## bms-cb-world
+
+- `BotAI.h` (committed, 2f636bc2) includes `BotAIAnimationLayer.h`, which is only staged, not committed,
+  in the bms-cb-world worktree. Every TU including `BotAI.h` (six of this lane's `ai_bot_*` TUs, and
+  theirs) fails to compile on a branch that merges bms-cb-world. This lane measures with a local copy.
+
+## Delivered to other lanes (committed on bms-cb-ai-r3)
+
+- cb-weapons: `coop/director.h` (`CBlackMesaDirector final`, sizeof 0x11c, `extern IDirector *g_pDirector`),
+  interfaces in `coop/idirector.h`.
+- cb-npc2: `CAI_BaseAviator<>` constructor (200/1200) and real bodies incl. `UpdateAnimations`;
+  `CAI_BaseFlyer` declares one task and one condition (unregistered) and three schedules, so
+  `NEXT_TASK`/`NEXT_CONDITION` are `LAST_SHARED_* + 1` and `NEXT_SCHEDULE` is `LAST_SHARED_SCHEDULE + 3`;
+  `CAI_JumpBehavior::SetJumpRange/SetJumpSpeed`.
+- cb-npc1: `CAI_BaseMarine` data size 0x14a4 (`m_iWeaponChoice` at 0x14a0, loader at 0x1145),
+  `CAI_BaseColleague` sizeof 0x1540, `CAI_FragEvadeBehavior` 0x18; `CBehaviorTreeNodeNPCRootBase<HOST>` /
+  `CBehaviorTreeNodeNPCTaskBase<HOST>` with `DEFINE_BEHAVIORTREEROOT_FIELDS()` /
+  `DEFINE_BEHAVIORTREETASK_FIELDS()` (see the comment in `ai_behaviortreehost.h` for the typedef pattern;
+  `TraverseKeyValuesNode` is still a stub).
+
+## bms-cb-weapons-r2
+
+- `bm_nav_mesh.cpp`/`bm_nav_area.cpp` (yours) have no headers. The director needs
+  `CBlackMesaNavMesh::CollectPlayerBaseAreas( CUtlVector<CBlackMesaNavArea *> & ) const`,
+  `CBlackMesaNavArea::FindRandomSpot() const` and `CBlackMesaNavArea::m_nNextGameVistedIndex`;
+  `director_scenario_survival.cpp` declares the first two classes locally until `bm_nav_mesh.h` exists.
+  Retail's `CNavArea::m_center` is at +0x2c (`SpawnPlayerBase` reads it there).
+
+## bms-server-r2 (CountdownTimer)
+
+- Same finding as cb-npc1's: retail `CountdownTimer` stores go through a real virtual
+  `NetworkStateChanged` call. It costs this lane the survival scenario and elimination scene
+  constructors, `OnSceneStarted` and `OnSceneCompleted`.

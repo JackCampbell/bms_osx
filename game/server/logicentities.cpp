@@ -1318,6 +1318,8 @@ private:
 	void InputMultiply( inputdata_t &inputdata );
 	void InputSetValue( inputdata_t &inputdata );
 	void InputSetValueNoFire( inputdata_t &inputdata );
+	void InputSetMaxValueNoFire( inputdata_t &inputdata );
+	void InputSetMinValueNoFire( inputdata_t &inputdata );
 	void InputSubtract( inputdata_t &inputdata );
 	void InputSetHitMax( inputdata_t &inputdata );
 	void InputSetHitMin( inputdata_t &inputdata );
@@ -1330,6 +1332,8 @@ private:
 	COutputFloat m_OnGetValue;	// Used for polling the counter value.
 	COutputEvent m_OnHitMin;
 	COutputEvent m_OnHitMax;
+	COutputEvent m_OnChangedFromMin;
+	COutputEvent m_OnChangedFromMax;
 
 	DECLARE_DATADESC();
 };
@@ -1354,6 +1358,8 @@ BEGIN_DATADESC( CMathCounter )
 	DEFINE_INPUTFUNC(FIELD_FLOAT, "Multiply", InputMultiply),
 	DEFINE_INPUTFUNC(FIELD_FLOAT, "SetValue", InputSetValue),
 	DEFINE_INPUTFUNC(FIELD_FLOAT, "SetValueNoFire", InputSetValueNoFire),
+	DEFINE_INPUTFUNC(FIELD_FLOAT, "SetMaxValueNoFire", InputSetMaxValueNoFire),
+	DEFINE_INPUTFUNC(FIELD_FLOAT, "SetMinValueNoFire", InputSetMinValueNoFire),
 	DEFINE_INPUTFUNC(FIELD_FLOAT, "Subtract", InputSubtract),
 	DEFINE_INPUTFUNC(FIELD_FLOAT, "SetHitMax", InputSetHitMax),
 	DEFINE_INPUTFUNC(FIELD_FLOAT, "SetHitMin", InputSetHitMin),
@@ -1365,6 +1371,10 @@ BEGIN_DATADESC( CMathCounter )
 	DEFINE_OUTPUT(m_OutValue, "OutValue"),
 	DEFINE_OUTPUT(m_OnHitMin, "OnHitMin"),
 	DEFINE_OUTPUT(m_OnHitMax, "OnHitMax"),
+	DEFINE_OUTPUT(m_OnChangedFromMin, "OnChangedFromMin"),
+	DEFINE_OUTPUT(m_OnChangedFromMax, "OnChangedFromMax"),
+
+
 	DEFINE_OUTPUT(m_OnGetValue, "OnGetValue"),
 
 END_DATADESC()
@@ -1573,8 +1583,68 @@ void CMathCounter::InputSetValueNoFire( inputdata_t &inputdata )
 	}
 
 	m_OutValue.Init( flNewValue );
+
 }
 
+//-----------------------------------------------------------------------------
+// Purpose: Input handler for updating the MAX value.
+// Input  : Float value to set.
+//-----------------------------------------------------------------------------
+void CMathCounter::InputSetMaxValueNoFire( inputdata_t &inputdata )
+{
+	if( m_bDisabled )
+	{
+		DevMsg("Math Counter %s ignoring SETMAXVALUENOFIRE because it is disabled\n", GetDebugName() );
+		return;
+	}
+
+	float flNewValue = inputdata.value.Float();
+	if ( flNewValue < m_flMin )
+	{
+		DevMsg("Math Counter %s ignoring SETMAXVALUENOFIRE because the value is less than the Minimum Value!\n", GetDebugName() );
+		return;
+	}
+
+	m_flMax = flNewValue;
+
+	float flCurValue = m_OutValue.Get();
+	if (( m_flMin != 0 ) || (m_flMax != 0 ))
+	{
+		flCurValue = clamp(flCurValue, m_flMin, m_flMax);
+	}
+
+	m_OutValue.Init( flCurValue );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Input handler for updating the MAX value.
+// Input  : Float value to set.
+//-----------------------------------------------------------------------------
+void CMathCounter::InputSetMinValueNoFire( inputdata_t &inputdata )
+{
+	if( m_bDisabled )
+	{
+		DevMsg("Math Counter %s ignoring SETMINVALUENOFIRE because it is disabled\n", GetDebugName() );
+		return;
+	}
+
+	float flNewValue = inputdata.value.Float();
+	if ( flNewValue > m_flMax )
+	{
+		DevMsg("Math Counter %s ignoring SETMINVALUENOFIRE because the value is greater than the Maximum Value!\n", GetDebugName() );
+		return;
+	}
+
+	m_flMin = flNewValue;
+
+	float flCurValue = m_OutValue.Get();
+	if (( m_flMin != 0 ) || (m_flMax != 0 ))
+	{
+		flCurValue = clamp(flCurValue, m_flMin, m_flMax);
+	}
+
+	m_OutValue.Init( flCurValue );
+}
 
 //-----------------------------------------------------------------------------
 // Purpose: Input handler for subtracting from the current value.
@@ -1636,6 +1706,12 @@ void CMathCounter::UpdateOutValue(CBaseEntity *pActivator, float fNewValue)
 		}
 		else
 		{
+			// Fire an output if we just changed from the maximum value
+			if ( m_OutValue.Get() == m_flMax )
+			{
+				m_OnChangedFromMax.FireOutput( pActivator, this );
+			}
+			
 			m_bHitMax = false;
 		}
 
@@ -1652,6 +1728,11 @@ void CMathCounter::UpdateOutValue(CBaseEntity *pActivator, float fNewValue)
 		}
 		else
 		{
+			// Fire an output if we just changed from the minimum value
+			if ( m_OutValue.Get() == m_flMin )
+			{
+				m_OnChangedFromMin.FireOutput( pActivator, this );
+			}
 			m_bHitMin = false;
 		}
 
@@ -1671,7 +1752,6 @@ void CMathCounter::UpdateOutValue(CBaseEntity *pActivator, float fNewValue)
 //			This can also be used to fire a random output from a set of outputs.
 //-----------------------------------------------------------------------------
 #define MAX_LOGIC_CASES 16
-
 class CLogicCase : public CLogicalEntity
 {
 	DECLARE_CLASS( CLogicCase, CLogicalEntity );

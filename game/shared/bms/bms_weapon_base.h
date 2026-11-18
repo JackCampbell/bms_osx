@@ -66,8 +66,10 @@ public:
 	virtual float	CalcViewmodelBob( void );
 	virtual bool	ForceWeaponSwitch( void ) const;
 	virtual float	GetWeaponFov( void ) const;
+#ifndef CLIENT_DLL
 	virtual void	Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator );
 	virtual void	Operator_ForceNPCFire( CBaseCombatCharacter *pOperator, bool bSecondary );
+#endif
 	virtual bool	CanLower( void );
 	virtual bool	Ready( void );
 	virtual bool	Lower( void );
@@ -91,6 +93,9 @@ public:
 	virtual void	SecondaryAttackNPC( void );
 	virtual float	GetShotSoundRadius( void );
 	virtual float	GetImpactSoundRadius( void );
+#ifdef CLIENT_DLL
+	virtual float	GetChargeLevel( void ) const	{ return 0.0f; }	// C_Weapon_Tau; read by the TauCharge material proxy
+#endif
 	virtual void	OnSprintEntered( void );
 	virtual void	OnSprintLeaved( void );
 	virtual bool	ShouldPlaySprintAnim( void ) const;

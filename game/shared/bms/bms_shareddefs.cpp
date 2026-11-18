@@ -6,6 +6,11 @@
 
 #include "cbase.h"
 #include "bms_shareddefs.h"
+#include "usermessages.h"
+#include "shake.h"
+#include "voice_gamemgr.h"
+#include "haptics/haptic_msgs.h"
+#include "tier1/tokenset.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -185,4 +190,90 @@ int ClassnameToDetenatorID( const char *pszClassname )
 	}
 
 	return -1;
+}
+
+void RegisterUserMessages( void )
+{
+	usermessages->Register( "Geiger", 1 );
+	usermessages->Register( "Train", 1 );
+	usermessages->Register( "HudText", -1 );
+	usermessages->Register( "SayText", -1 );
+	usermessages->Register( "SayText2", -1 );
+	usermessages->Register( "TextMsg", -1 );
+	usermessages->Register( "HudMsg", -1 );
+	usermessages->Register( "ResetHUD", 1);		// called every respawn
+	usermessages->Register( "GameTitle", 0 );
+	usermessages->Register( "ItemPickup", -1 );
+	usermessages->Register( "ShowMenu", -1 );
+	usermessages->Register( "Shake", 13 );
+	usermessages->Register( "Fade", 10 );
+	usermessages->Register( "VGUIMenu", -1 );	// Show VGUI menu
+	usermessages->Register( "Rumble", 3 );	// Send a rumble to a controller
+	usermessages->Register( "Battery", 2 );
+	usermessages->Register( "Damage", 18 );		// BUG: floats are sent for coords, no variable bitfields in hud & fixed size Msg
+	usermessages->Register( "VoiceMask", VOICE_MAX_PLAYERS_DW*4 * 2 + 1 );
+	usermessages->Register( "RequestState", 0 );
+	usermessages->Register( "CloseCaption", -1 ); // Show a caption (by string id number)(duration in 10th of a second)
+	usermessages->Register( "HintText", -1 );	// Displays hint text display
+	usermessages->Register( "KeyHintText", -1 );	// Displays hint text display
+	usermessages->Register( "SquadMemberDied", 0 );
+	usermessages->Register( "AmmoDenied", 2 );
+	usermessages->Register( "CreditsMsg", 1 );
+	usermessages->Register( "LogoTimeMsg", 4 );
+	usermessages->Register( "AchievementEvent", -1 );
+	usermessages->Register( "AmmoPickup", -1 );
+	usermessages->Register( "TakeDamage", -1 );
+	usermessages->Register( "TakeNoFallDamage", -1 );
+	usermessages->Register( "TakeHealth", -1 );
+	usermessages->Register( "TakeArmor", -1 );
+	usermessages->Register( "TakeRadiationAmmo", -1 );
+	usermessages->Register( "StartTouchPool", -1 );
+	usermessages->Register( "EndTouchPool", -1 );
+	usermessages->Register( "IntroCredits", -1 );
+
+#ifndef _X360
+	// NVNT register haptic user messages
+	RegisterHapticMessages();
+#endif
+}
+
+static const tokenset_t< unsigned int > s_damageClassNames[] =
+{
+	{ "GENERIC",				DMG_GENERIC },
+	{ "CRUSH",					DMG_CRUSH },
+	{ "BULLET",					DMG_BULLET },
+	{ "SLASH",					DMG_SLASH },
+	{ "BURN",					DMG_BURN },
+	{ "FREEZE",					(1 << 4) },
+	{ "FALL",					DMG_FALL },
+	{ "BLAST",					DMG_BLAST },
+	{ "CLUB",					DMG_CLUB },
+	{ "SHOCK",					DMG_SHOCK },
+	{ "SONIC",					DMG_SONIC },
+	{ "ENERGYBEAM",				DMG_ENERGYBEAM },
+	{ "PREVENT_PHYSICS_FORCE",	DMG_PREVENT_PHYSICS_FORCE },
+	{ "NEVERGIB",				DMG_NEVERGIB },
+	{ "ALWAYSGIB",				DMG_ALWAYSGIB },
+	{ "DROWN",					DMG_DROWN },
+	{ "PARALYZE",				DMG_PARALYZE },
+	{ "NERVEGAS",				DMG_NERVEGAS },
+	{ "POISON",					DMG_POISON },
+	{ "RADIATION",				DMG_RADIATION },
+	{ "DROWNRECOVER",			DMG_DROWNRECOVER },
+	{ "ACID",					DMG_ACID },
+	{ "SLOWBURN",				DMG_SLOWBURN },
+	{ "SLOWFREEZE",				(1 << 22) },
+	{ "REMOVENORAGDOLL",		(1 << 23) },
+	{ "PLASMA",					DMG_PLASMA },
+	{ NULL,						DMG_AIRBOAT },
+};
+
+const char *DamageIDToClassname( unsigned int iDamageID )
+{
+	return s_damageClassNames->GetNameByToken( 1 << iDamageID );
+}
+
+unsigned int ClassnameToDamageID( const char *pszClassname )
+{
+	return s_damageClassNames->GetToken( pszClassname );
 }
