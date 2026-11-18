@@ -1,6 +1,7 @@
 Request from bms-matsys to bms-headers: materialsystem / shader API interfaces of Black Mesa 26713286.
 
 Apply after bms-libs' libs-iappsystem.patch + libs-tier1-appsystem.patch (CS:GO IAppSystem).
+bms-libs' libs-shaderapi.patch (FlashlightState_t ortho fields, LightState_t bool) goes on top.
 Every slot below was placed from the retail _srv vtables (layouts lane data,
 materialsystem_srv.so and shaderapiempty_srv.so) and checked with
 devtools/bytematch/bms/matsys/srcvt.py: all vtables emitted by the 24 materialsystem TUs match.
@@ -22,6 +23,9 @@ devtools/bytematch/bms/matsys/srcvt.py: all vtables emitted by the 24 materialsy
   (retail switch goes to case 48; case order matters for register allocation).
 - shaderlib/ShaderDLL.h: IShaderDLL::AddShaderComboInformation (CS:GO shader combo registry).
 - bitmap/imageformat.h: 12 formats after ATI1N (D16..A2R10G10B10), see matsys-bitmap.patch.
+- imesh.h: INDEX_BUFFER_SIZE 65536 (retail GetMaxIndicesToRender / GetMaxToRender immediates).
+- materialsystem_config.h: MaterialSystem_Config_t is 0x88 bytes; an int (default 4) at 0x80 and a
+  bool (default true) at 0x84, set last in the constructor (retail g_config static init). Names are ours.
 
 Note: materialsystem/shaderlib/BaseShader.cpp (shader DLLs only, not in materialsystem_srv.so)
 no longer compiles against the trimmed IShaderShadow; it needs the BMS stdshader-era version.
@@ -408,6 +412,19 @@ index 4918d246..52568af9 100644
  	virtual ITexture		*GetTextureValue( void ) = 0;
  
  	virtual char const *	GetName( void ) const = 0;
+diff --git a/public/materialsystem/imesh.h b/public/materialsystem/imesh.h
+index 3da443b4..9500af32 100644
+--- a/public/materialsystem/imesh.h
++++ b/public/materialsystem/imesh.h
+@@ -55,7 +55,7 @@ enum
+ // Internal maximums for sizes. Don't use directly, use IMaterialSystem::GetMaxToRender()
+ enum
+ {
+-	INDEX_BUFFER_SIZE  = 32768,
++	INDEX_BUFFER_SIZE  = 65536,
+ 	DYNAMIC_VERTEX_BUFFER_MEMORY = ( 1024 + 512 ) * 1024,
+ 	DYNAMIC_VERTEX_BUFFER_MEMORY_SMALL = 384 * 1024, // Only allocate this much during map transitions
+ };
 diff --git a/public/materialsystem/itexture.h b/public/materialsystem/itexture.h
 index 0e315447..0d4e333b 100644
 --- a/public/materialsystem/itexture.h
@@ -423,6 +440,29 @@ index 0e315447..0d4e333b 100644
 +
  	inline void AddRef() { IncrementReferenceCount(); }
  	inline void Release() { DecrementReferenceCount(); }
+ 
+diff --git a/public/materialsystem/materialsystem_config.h b/public/materialsystem/materialsystem_config.h
+index 2908d2ce..1355f14d 100644
+--- a/public/materialsystem/materialsystem_config.h
++++ b/public/materialsystem/materialsystem_config.h
+@@ -144,6 +144,9 @@ struct MaterialSystem_Config_t
+ 
+ 	int m_nVRModeAdapter;
+ 
++	int m_nUnknown1;
++	bool m_bUnknown2;
++
+ 	MaterialSystem_Config_t()
+ 	{
+ 		memset( this, 0, sizeof( *this ) );
+@@ -222,6 +225,8 @@ struct MaterialSystem_Config_t
+ 		m_DepthBias_ShadowMap = 262144;
+ 		m_WindowedSizeLimitWidth = 1280;
+ 		m_WindowedSizeLimitHeight = 1024;
++		m_nUnknown1 = 4;
++		m_bUnknown2 = true;
+ 	}
+ };
  
 diff --git a/public/pixelwriter.h b/public/pixelwriter.h
 index 5c510553..3ff9a9c5 100644

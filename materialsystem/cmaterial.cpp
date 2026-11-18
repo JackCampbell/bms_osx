@@ -346,6 +346,8 @@ private:
 	// Used only by procedural materials; it essentially is an in-memory .VMT file
 	KeyValues			*m_pVMTKeyValues;
 
+	unsigned short		m_nUnknown;
+
 #if defined( _DEBUG )
 	// Makes it easier to see what's going on
 	char				*m_pDebugName;
@@ -483,6 +485,7 @@ CMaterial::CMaterial( char const* materialName, const char *pTextureGroupName, K
 	m_pShader = NULL;
 	m_pShaderParams = NULL;
 	m_RefCount = 0;
+	m_nUnknown = 0;
 	m_representativeTexture = NULL;
 	m_pReplacementProxy = NULL;
 	m_VarCount = 0;

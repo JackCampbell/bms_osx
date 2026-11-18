@@ -448,13 +448,13 @@ public:
 	void									SetFlashlightState( const FlashlightState_t &state, const VMatrix &worldToTexture );
 	void									SetFlashlightStateEx( const FlashlightState_t &state, const VMatrix &worldToTexture, ITexture *pFlashlightDepthTexture );
 
-	bool									IsCascadedShadowMapping() const { return m_bCascadedShadowMapping; }
-	void									SetCascadedShadowMapping( bool bEnable ) { m_bCascadedShadowMapping = bEnable; }
-	bool									IsCSMDeferred() const { return m_bCSMDeferred; }
-	void									SetCSMDeferred( bool bEnable ) { m_bCSMDeferred = bEnable; }
+	bool									IsCascadedShadowMapping() const;
+	void									SetCascadedShadowMapping( bool bEnable );
+	bool									IsCSMDeferred() const;
+	void									SetCSMDeferred( bool bEnable );
 	DELEGATE_TO_OBJECT_2V(					SetCascadedShadowMappingState, const CascadedShadowMappingState_t &, ITexture *, g_pShaderAPI );
-	void									SetCSMQualityMode( CSMQualityMode_t mode ) { m_CSMQualityMode = mode; }
-	CSMQualityMode_t						GetCSMQualityMode() const { return m_CSMQualityMode; }
+	void									SetCSMQualityMode( CSMQualityMode_t mode );
+	CSMQualityMode_t						GetCSMQualityMode() const;
 
 	DELEGATE_TO_OBJECT_1V(					SetGBufferViewModelMode, int, g_pShaderAPI );
 	DELEGATE_TO_OBJECT_1V(					SetGBufferEnableNoise, int, g_pShaderAPI );
@@ -697,6 +697,36 @@ inline bool CMatRenderContext::InFlashlightMode() const
 inline void CMatRenderContext::SetFlashlightState( const FlashlightState_t &state, const VMatrix &worldToTexture )
 {
 	SetFlashlightStateEx( state, worldToTexture, NULL );
+}
+
+inline bool CMatRenderContext::IsCascadedShadowMapping() const
+{
+	return m_bCascadedShadowMapping;
+}
+
+inline void CMatRenderContext::SetCascadedShadowMapping( bool bEnable )
+{
+	m_bCascadedShadowMapping = bEnable;
+}
+
+inline bool CMatRenderContext::IsCSMDeferred() const
+{
+	return m_bCSMDeferred;
+}
+
+inline void CMatRenderContext::SetCSMDeferred( bool bEnable )
+{
+	m_bCSMDeferred = bEnable;
+}
+
+inline CSMQualityMode_t CMatRenderContext::GetCSMQualityMode() const
+{
+	return m_CSMQualityMode;
+}
+
+inline void CMatRenderContext::SetCSMQualityMode( CSMQualityMode_t mode )
+{
+	m_CSMQualityMode = mode;
 }
 
 inline float CMatRenderContextBase::ComputePixelWidthOfSphere( const Vector& vecOrigin, float flRadius )

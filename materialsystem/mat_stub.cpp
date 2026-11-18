@@ -2067,19 +2067,19 @@ public:
 
 	virtual void GetMaxToRender( IMesh *pMesh, bool bMaxUntilFlush, int *pMaxVerts, int *pMaxIndices )
 	{
-		*pMaxVerts = 32768;
-		*pMaxIndices = 32768;
+		*pMaxVerts = 65536;
+		*pMaxIndices = 65536;
 	}
 
 	// Returns the max possible vertices + indices to render in a single draw call
 	virtual int GetMaxVerticesToRender( IMaterial *pMaterial )
 	{
-		return 32768;
+		return 65536;
 	}
 
 	virtual int GetMaxIndicesToRender( )
 	{
-		return 32768;
+		return 65536;
 	}
 
 	// stencil buffer operations.

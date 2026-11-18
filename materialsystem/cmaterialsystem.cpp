@@ -543,19 +543,18 @@ CMaterialSystem::CMaterialSystem() : m_ParallaxCubemapVolumes( DefLessFunc( uint
 
 	m_bInStubMode = false;
 	m_pForcedTextureLoadPathID = NULL;
-	m_nAllocatingRenderTargets = 0;
 	m_bDisableRenderTargetAllocationForever = false;
+	m_nAllocatingRenderTargets = 0;
 	m_pRenderContext.Set( &m_HardwareRenderContext );
 	m_iCurQueuedContext = 0;
 #if defined(DEDICATED)
-	m_bThreadingNotAvailable = true;
 	m_bForcedSingleThreaded = true;
 	m_bAllowQueuedRendering = false;
 #else
-	m_bThreadingNotAvailable =  false;
 	m_bForcedSingleThreaded = false;
 	m_bAllowQueuedRendering = true;
 #endif
+	m_bThreadingNotAvailable =  false;
 	m_bGeneratedConfig = false;
 	m_pActiveAsyncJob = NULL;
 	m_pMatQueueThreadPool = NULL;
