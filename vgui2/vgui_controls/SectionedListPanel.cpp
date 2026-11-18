@@ -1132,19 +1132,19 @@ void SectionedListPanel::ApplySettings(KeyValues *inResourceData)
 //-----------------------------------------------------------------------------
 // Purpose: passes on proportional state to children
 //-----------------------------------------------------------------------------
-void SectionedListPanel::SetProportional(bool state)
+void SectionedListPanel::SetProportional(bool state, int nProportionalMode)
 {
-	BaseClass::SetProportional(state);
+	BaseClass::SetProportional(state, nProportionalMode);
 
 	// now setup the section headers and items
 	int i;
 	for (i = 0; i < m_Sections.Count(); i++)
 	{
-		m_Sections[i].m_pHeader->SetProportional(state);
+		m_Sections[i].m_pHeader->SetProportional(state, nProportionalMode);
 	}	
 	FOR_EACH_LL( m_Items, j )
 	{
-		m_Items[j]->SetProportional(state);
+		m_Items[j]->SetProportional(state, nProportionalMode);
 	}	
 }
 
