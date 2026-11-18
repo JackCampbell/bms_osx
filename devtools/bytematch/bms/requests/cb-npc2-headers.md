@@ -12,14 +12,21 @@ framework inlines that the NPCs use; without them those functions can't match.
 
 ## bms-server-r2
 
-2. `cb-npc2-ai_basenpc-getorcreateactivityid.patch` (`game/server/ai_basenpc.h`): declares
+2. `cb-npc2-ai_basenpc.patch` (`game/server/ai_basenpc.h`): declares
    `static int CAI_BaseNPC::GetOrCreateActivityID( const char * )` (retail symbol
-   `_ZN11CAI_BaseNPC21GetOrCreateActivityIDEPKc`, defined in `ai_activity.cpp`), used by Crowbar NPC schedule setup.
+   `_ZN11CAI_BaseNPC21GetOrCreateActivityIDEPKc`, defined in `ai_activity.cpp`), used by Crowbar NPC
+   schedule setup; makes `Break( CBaseEntity * )` protected (`CNPCPuffballFungus::Event_Killed` calls it).
+3. `cb-npc2-util-partition-mask.patch` (`game/server/util.h`, `util.cpp`): `UTIL_EntitiesInBox`,
+   `UTIL_EntitiesAlongRay` and `UTIL_EntitiesInSphere` take a trailing `int nPartitionMask`
+   (CS:GO; retail symbols end in `...CFlaggedEntitiesEnumi` and pass it as the first argument of
+   `EnumerateElements*`); the inline list wrappers take it too, defaulting to
+   `PARTITION_ENGINE_NON_STATIC_EDICTS` (0x10, what `CNPCPuffballFungus::GatherConditions` passes).
 
 Also needed here, filed by bms-cb-ai-r2 (this lane measures with copies in
 `cb-npc2/overlay-patches/from-cb-ai-*.patch`): `cb-ai-const-mp-flags.patch` (the `FL_*`
 block; `CNPC_Leech::Spawn`/`Touch` use `FL_SWIM` 0x1000, `FL_BASEVELOCITY` 0x1000000),
-`cb-ai-eventlist-animevent.patch` (`animevent_t::Event()`), `cb-ai-takedamageinfo-float64.patch`
+`cb-ai-eventlist-animevent.patch` (`animevent_t::Event()`), `cb-ai-cond-hear-grenade.patch`
+(custom `COND_*` start at 72 in puffball and xentacle), `cb-ai-takedamageinfo-float64.patch`
 (`CNPC_NihilanthPylon::TraceAttack` copies +0x64 with `movss`). This lane's earlier
 `cb-npc2-const-fl-block.patch` and `cb-npc2-npcevent-event.patch` are withdrawn in their favour.
 

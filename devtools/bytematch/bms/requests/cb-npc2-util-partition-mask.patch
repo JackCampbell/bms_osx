@@ -1,0 +1,72 @@
+diff --git a/game/server/util.cpp b/game/server/util.cpp
+index 2082e313..970e5bdf 100644
+--- a/game/server/util.cpp
++++ b/game/server/util.cpp
+@@ -282,21 +282,21 @@ float UTIL_GetSimulationInterval()
+ //-----------------------------------------------------------------------------
+ // Purpose: 
+ //-----------------------------------------------------------------------------
+-int UTIL_EntitiesInBox( const Vector &mins, const Vector &maxs, CFlaggedEntitiesEnum *pEnum )
++int UTIL_EntitiesInBox( const Vector &mins, const Vector &maxs, CFlaggedEntitiesEnum *pEnum, int nPartitionMask )
+ {
+-	partition->EnumerateElementsInBox( PARTITION_ENGINE_NON_STATIC_EDICTS, mins, maxs, false, pEnum );
++	partition->EnumerateElementsInBox( nPartitionMask, mins, maxs, false, pEnum );
+ 	return pEnum->GetCount();
+ }
+ 
+-int UTIL_EntitiesAlongRay( const Ray_t &ray, CFlaggedEntitiesEnum *pEnum )
++int UTIL_EntitiesAlongRay( const Ray_t &ray, CFlaggedEntitiesEnum *pEnum, int nPartitionMask )
+ {
+-	partition->EnumerateElementsAlongRay( PARTITION_ENGINE_NON_STATIC_EDICTS, ray, false, pEnum );
++	partition->EnumerateElementsAlongRay( nPartitionMask, ray, false, pEnum );
+ 	return pEnum->GetCount();
+ }
+ 
+-int UTIL_EntitiesInSphere( const Vector &center, float radius, CFlaggedEntitiesEnum *pEnum )
++int UTIL_EntitiesInSphere( const Vector &center, float radius, CFlaggedEntitiesEnum *pEnum, int nPartitionMask )
+ {
+-	partition->EnumerateElementsInSphere( PARTITION_ENGINE_NON_STATIC_EDICTS, center, radius, false, pEnum );
++	partition->EnumerateElementsInSphere( nPartitionMask, center, radius, false, pEnum );
+ 	return pEnum->GetCount();
+ }
+ 
+diff --git a/game/server/util.h b/game/server/util.h
+index 199493a7..5ce9b7e0 100644
+--- a/game/server/util.h
++++ b/game/server/util.h
+@@ -278,26 +278,26 @@ private:
+ };
+ 
+ // Pass in an array of pointers and an array size, it fills the array and returns the number inserted
+-int			UTIL_EntitiesInBox( const Vector &mins, const Vector &maxs, CFlaggedEntitiesEnum *pEnum  );
+-int			UTIL_EntitiesAlongRay( const Ray_t &ray, CFlaggedEntitiesEnum *pEnum  );
+-int			UTIL_EntitiesInSphere( const Vector &center, float radius, CFlaggedEntitiesEnum *pEnum  );
++int			UTIL_EntitiesInBox( const Vector &mins, const Vector &maxs, CFlaggedEntitiesEnum *pEnum, int nPartitionMask = PARTITION_ENGINE_NON_STATIC_EDICTS );
++int			UTIL_EntitiesAlongRay( const Ray_t &ray, CFlaggedEntitiesEnum *pEnum, int nPartitionMask = PARTITION_ENGINE_NON_STATIC_EDICTS );
++int			UTIL_EntitiesInSphere( const Vector &center, float radius, CFlaggedEntitiesEnum *pEnum, int nPartitionMask = PARTITION_ENGINE_NON_STATIC_EDICTS );
+ 
+-inline int UTIL_EntitiesInBox( CBaseEntity **pList, int listMax, const Vector &mins, const Vector &maxs, int flagMask )
++inline int UTIL_EntitiesInBox( CBaseEntity **pList, int listMax, const Vector &mins, const Vector &maxs, int flagMask, int nPartitionMask = PARTITION_ENGINE_NON_STATIC_EDICTS )
+ {
+ 	CFlaggedEntitiesEnum boxEnum( pList, listMax, flagMask );
+-	return UTIL_EntitiesInBox( mins, maxs, &boxEnum );
++	return UTIL_EntitiesInBox( mins, maxs, &boxEnum, nPartitionMask );
+ }
+ 
+-inline int UTIL_EntitiesAlongRay( CBaseEntity **pList, int listMax, const Ray_t &ray, int flagMask )
++inline int UTIL_EntitiesAlongRay( CBaseEntity **pList, int listMax, const Ray_t &ray, int flagMask, int nPartitionMask = PARTITION_ENGINE_NON_STATIC_EDICTS )
+ {
+ 	CFlaggedEntitiesEnum rayEnum( pList, listMax, flagMask );
+-	return UTIL_EntitiesAlongRay( ray, &rayEnum );
++	return UTIL_EntitiesAlongRay( ray, &rayEnum, nPartitionMask );
+ }
+ 
+-inline int UTIL_EntitiesInSphere( CBaseEntity **pList, int listMax, const Vector &center, float radius, int flagMask )
++inline int UTIL_EntitiesInSphere( CBaseEntity **pList, int listMax, const Vector &center, float radius, int flagMask, int nPartitionMask = PARTITION_ENGINE_NON_STATIC_EDICTS )
+ {
+ 	CFlaggedEntitiesEnum sphereEnum( pList, listMax, flagMask );
+-	return UTIL_EntitiesInSphere( center, radius, &sphereEnum );
++	return UTIL_EntitiesInSphere( center, radius, &sphereEnum, nPartitionMask );
+ }
+ 
+ // marks the entity for deletion so it will get removed next frame

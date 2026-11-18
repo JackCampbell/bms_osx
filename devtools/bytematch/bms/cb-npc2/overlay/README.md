@@ -21,7 +21,9 @@ lanes land the changes. Nothing here is part of the build. Sources, lowest prior
 | `requests/server-r2-networkvar-set.patch` + `requests/cb-npc2-networkvar-array-set.patch` | `CNetworkVarBase::Set` and the array setter compare with `!=` instead of `memcmp` (CS:GO) | `SetGravity`/`m_iHealth`/`SetBaseVelocity` inlines use `comiss`/`cmp` | bms-headers-r2 |
 | `overlay-patches/from-cb-ai-eventlist-animevent.patch` | CS:GO `animevent_t::Event()`: `type & AE_TYPE_NEWEVENTSYSTEM` selects the 16-bit event at offset 2; Black Mesa's shared anim events | `CNPC_Leech::HandleAnimEvent` | bms-server-r2 (filed by bms-cb-ai-r2) |
 | `overlay-patches/from-cb-ai-takedamageinfo-float64.patch` | `CTakeDamageInfo` +0x64 is a float | `CNPC_NihilanthPylon::TraceAttack` copies it with `movss` | bms-server-r2 (filed by bms-cb-ai-r2) |
-| `requests/cb-npc2-ai_basenpc-getorcreateactivityid.patch` | `CAI_BaseNPC::GetOrCreateActivityID` | called by `CNPC_Tentacle` schedule setup | bms-server-r2 |
+| `requests/cb-npc2-ai_basenpc.patch` | `CAI_BaseNPC::GetOrCreateActivityID`; `Break` protected | `CNPC_Tentacle` schedule setup; `CNPCPuffballFungus::Event_Killed` calls `Break` | bms-server-r2 |
+| `requests/cb-npc2-util-partition-mask.patch` | `UTIL_EntitiesInBox`/`AlongRay`/`InSphere` take a partition mask (default `PARTITION_ENGINE_NON_STATIC_EDICTS`), the list wrappers pass it | retail symbols `_Z21UTIL_EntitiesInSphereRK6VectorfP20CFlaggedEntitiesEnumi` etc.; puffball passes 0x10 | bms-server-r2 |
+| `overlay-patches/from-cb-ai-cond-hear-grenade.patch` | shared `COND_HEAR_GRENADE` (custom conditions start at 72) | puffball/xentacle `COND_*` ids | bms-server-r2 (filed by bms-cb-ai-r2) |
 
 Landed since round 1 and dropped here: retail `ConVar` (bms-tier-r2), 108-byte
 `CTakeDamageInfo` (bms-server-r2), `MAX_EDICT_BITS` 12 (bms-headers), Black Mesa `Class_T`
