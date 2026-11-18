@@ -359,7 +359,7 @@ public:
 	CNetworkArray( float, m_flCharacterFlexData, 36 );
 	char					m_szCharacterName[32];
 	color32					m_CharacterColors[3];
-	bool					m_bSeizeDrowning;
+	bool					m_bClientSettingsReceived;
 	CMultiplayer_Expresser	*m_pExpresser;
 	int						m_iCurrentSpeechPriority;
 	int						m_iPendingSpeechPriority;

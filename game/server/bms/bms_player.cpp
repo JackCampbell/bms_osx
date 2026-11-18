@@ -2362,7 +2362,7 @@ bool CBlackMesaPlayer::IsPlayerAbleToSpawn(  ) const
 	if ( !g_pGameRules->FPlayerCanRespawn( const_cast< CBlackMesaPlayer * >( this ) ) )
 		return false;
 
-	return m_bSeizeDrowning;
+	return m_bClientSettingsReceived;
 }
 
 //-----------------------------------------------------------------------------
@@ -3780,9 +3780,143 @@ void CBlackMesaPlayer::SetPlayerModel(  )
 }
 
 //-----------------------------------------------------------------------------
+#define NUM_CHARACTER_FLEXES	36
+
+static inline const char *GetCharacterFlexName( int iFlex )
+{
+	switch ( iFlex )
+	{
+	default:
+	case 0:		return "brow_h";
+	case 1:		return "cheek_depth";
+	case 2:		return "cheek_fat_max";
+	case 3:		return "cheek_fat_min";
+	case 4:		return "chin_butt";
+	case 5:		return "chin_width";
+	case 6:		return "chin_height";
+	case 7:		return "face_d_min";
+	case 8:		return "face_d_max";
+	case 9:		return "head_height";
+	case 10:	return "head_w_min";
+	case 11:	return "head_w_max";
+	case 12:	return "neck_size";
+	case 13:	return "ears_angle";
+	case 14:	return "ears_height";
+	case 15:	return "eyes_ang_min";
+	case 16:	return "eyes_ang_max";
+	case 17:	return "eyes_height";
+	case 18:	return "jaw_depth";
+	case 19:	return "lowlip_size";
+	case 20:	return "uplip_size";
+	case 21:	return "mouth_w_min";
+	case 22:	return "mouth_w_max";
+	case 23:	return "mouth_h_min";
+	case 24:	return "mouth_h_max";
+	case 25:	return "mouth_depth";
+	case 26:	return "nose_w_min";
+	case 27:	return "nose_w_max";
+	case 28:	return "nose_h_min";
+	case 29:	return "nose_h_max";
+	case 30:	return "nose_angle";
+	case 31:	return "nose_d_max";
+	case 32:	return "nost_height";
+	case 33:	return "nost_width";
+	case 34:	return "nose_tip";
+	case 35:	return "hairline_puff";
+	}
+}
+
 void CBlackMesaPlayer::OnClientSettingsChanged(  )
 {
-	// TODO(decomp) 0x5f9e20
+	m_bIronSightsSticky = V_atoi( engine->GetClientConVarValue( entindex(), "cl_ironsight_sticky" ) ) != 0;
+	m_bIronSightsClassicZoom = V_atoi( engine->GetClientConVarValue( entindex(), "cl_ironsight_classic" ) ) != 0;
+	m_flViewRoll = V_atof( engine->GetClientConVarValue( entindex(), "cl_view_roll" ) );
+	m_bAutoCrouchJump = V_atoi( engine->GetClientConVarValue( entindex(), "cl_auto_crouch_jump" ) ) != 0;
+
+	if ( g_pGameRules->IsMultiplayer() )
+	{
+		m_bIronSightsClassicZoom = true;
+	}
+
+	const char *pszName = engine->GetClientConVarValue( entindex(), "name" );
+	const char *pszOldName = GetPlayerName();
+
+	// msg everyone if someone changes their name,  and it isn't the first time (changing no name to current name)
+	// Note, not using FStrEq so that this is case sensitive
+	if ( pszOldName[0] != 0 && Q_strcmp( pszOldName, pszName ) )
+	{
+		char text[256];
+		Q_snprintf( text,sizeof(text), "%s changed name to %s\n", pszOldName, pszName );
+
+		UTIL_ClientPrintAll( HUD_PRINTTALK, text );
+
+		IGameEvent * event = gameeventmanager->CreateEvent( "player_changename" );
+		if ( event )
+		{
+			event->SetInt( "userid", GetUserID() );
+			event->SetString( "oldname", pszOldName );
+			event->SetString( "newname", pszName );
+			gameeventmanager->FireEvent( event );
+		}
+		
+		SetPlayerName( pszName );
+	}
+
+	const char *pszFov = engine->GetClientConVarValue( entindex(), "fov_desired" );
+	if ( pszFov )
+	{
+		float flFov = atoi( pszFov );
+		SetDefaultFOV( clamp( flFov, 20.0f, 120.0f ) );
+	}
+
+	// NVNT see if this user is still or has began using a haptic device
+	const char *pszHH = engine->GetClientConVarValue( entindex(), "hap_HasDevice" );
+	if ( pszHH )
+	{
+		int iHH = atoi( pszHH );
+		SetHaptics( iHH != 0 );
+	}
+
+	if ( g_pGameRules->IsMultiplayer() )
+	{
+		for ( int i = 0; i < NUM_CHARACTER_FLEXES; i++ )
+		{
+			m_flCharacterFlexData.Set( i, V_atof( engine->GetClientConVarValue( entindex(), UTIL_VarArgs( "cl_flex_%s", GetCharacterFlexName( i ) ) ) ) );
+		}
+
+		SetCharacterSkin( V_atoi( engine->GetClientConVarValue( entindex(), "cl_characterskin" ) ) );
+
+		const char *pszModel = "models/player.mdl";
+		const SPlayerModelData *pData = NULL;
+		GetCharacterModelData( m_szCharacterName, &pszModel, &pData );
+		ApplyCharacterBodyGroupOverrides( m_nSkin, pData );
+
+		SetCharacterType( engine->GetClientConVarValue( entindex(), "cl_charactertype" ) );
+
+		color32 colors[3];
+
+		const char *pszColor = engine->GetClientConVarValue( entindex(), "cl_charactercolor0" );
+		if ( !pszColor || !pszColor[0] || sscanf( pszColor, "%hhu %hhu %hhu %hhu", &colors[0].r, &colors[0].g, &colors[0].b, &colors[0].a ) != 4 )
+		{
+			colors[0] = m_CharacterColors[0];
+		}
+
+		pszColor = engine->GetClientConVarValue( entindex(), "cl_charactercolor1" );
+		if ( !pszColor || !pszColor[0] || sscanf( pszColor, "%hhu %hhu %hhu %hhu", &colors[1].r, &colors[1].g, &colors[1].b, &colors[1].a ) != 4 )
+		{
+			colors[1] = m_CharacterColors[1];
+		}
+
+		pszColor = engine->GetClientConVarValue( entindex(), "cl_charactercolor2" );
+		if ( !pszColor || !pszColor[0] || sscanf( pszColor, "%hhu %hhu %hhu %hhu", &colors[2].r, &colors[2].g, &colors[2].b, &colors[2].a ) != 4 )
+		{
+			colors[2] = m_CharacterColors[2];
+		}
+
+		SetCharacterColors( colors );
+	}
+
+	m_bClientSettingsReceived = true;
 }
 
 //-----------------------------------------------------------------------------
@@ -3941,15 +4075,135 @@ void CBlackMesaPlayer::InitialSpawn(  )
 //-----------------------------------------------------------------------------
 void CBlackMesaPlayer::Spawn(  )
 {
-	// TODO(decomp) 0x5fbf10
+	VPROF_BUDGET( "CBlackMesaPlayer::Spawn", VPROF_BUDGETGROUP_PLAYER );
+
+	MDLCACHE_CRITICAL_SECTION();
+
+	if ( m_hDeathCamera )
+	{
+		UTIL_Remove( m_hDeathCamera );
+	}
+
+	CreateViewModel( 1 );
+	GetViewModel( 1 )->SetWeaponModel( "", NULL );
+
+	SetPlayerModel();
+	UpdateCollisionBounds();
+	SetMoveType( MOVETYPE_WALK );
+
 	BaseClass::Spawn();
+
+	switch ( m_nPlayerState )
+	{
+	case STATE_INTRO:
+		StateEnter_INTRO();
+		break;
+
+	case STATE_DYING:
+		StateTransition( STATE_ACTIVE );
+		break;
+
+	case STATE_ACTIVE:
+		if ( g_pGameRules->IsMultiplayer() && sv_mp_spawneffect_player.GetBool() )
+		{
+			EmitSound( "item_spawnplayer.pick" );
+
+			CEffectData data;
+			data.m_nEntIndex = entindex();
+			data.m_vOrigin = GetAbsOrigin();
+			data.m_flScale = 40.0f;
+			data.m_fFlags = -99;
+			DispatchEffect( "XenPortalFx", data );
+		}
+
+		m_RateLimitLastCommandTimes.RemoveAll();
+
+		m_flNextAttack = gpGlobals->curtime + 1.0f;
+
+		GiveDefaultItems();
+		break;
+	}
+
+	m_iSpawnCounter = m_iSpawnCounter ^ 1;
+	m_bAllowInstantSpawn = false;
+
+	ClearZoomOwner();
+
+	if ( GetTeamNumber() == TEAM_SPECTATOR && m_bHoldingUse )
+	{
+		SetFOV( this, 100 );
+	}
+	else
+	{
+		SetFOV( this, 0 );
+	}
+
+	RemoveAllScenesInvolvingActor( this );
+	ClearExpression();
+
+	if ( !( m_afPhysicsFlags & PFLAG_OBSERVER ) )
+	{
+		SetViewOffset( g_pGameRules->GetViewVectors()->m_vView * ( GetModelScale() * GetModelScale() ) );
+	}
+
+	if ( g_pGameRules->IsMultiplayer() )
+	{
+		CollisionProp()->SetSurroundingBoundsType( USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS );
+	}
+	else
+	{
+		Vector vecMins = VEC_HULL_MIN;
+		Vector vecMaxs = VEC_HULL_MAX;
+		CollisionProp()->SetSurroundingBoundsType( USE_SPECIFIED_BOUNDS, &vecMins, &vecMaxs );
+	}
+
+	SetSprinting( false );
+
+	m_RespawnTimer.Invalidate();
+
+	if ( GetTeamNumber() != TEAM_SPECTATOR )
+	{
+		RemoveEffects( EF_NODRAW );
+		DestroyRagdoll();
+	}
+
+	if ( g_pGameRules->IsMultiplayer() )
+	{
+	}
+
+	// Spawn protection
+	float flProtectionTime = player_respawn_protection_time.GetFloat();
+	m_PainSoundTimer.Start( flProtectionTime );
+	SetRenderColorA( clamp( player_respawn_alpha.GetInt(), 0, 255 ) );
+	SetRenderMode( kRenderTransColor );
 }
 
 //-----------------------------------------------------------------------------
 void CBlackMesaPlayer::Activate(  )
 {
-	// TODO(decomp) 0x5fcf40
 	BaseClass::Activate();
+
+	SetSprinting( false );
+
+	// Delay attacks by 1 second after loading a game.
+	if ( GetActiveWeapon() )
+	{
+		float flRemaining = GetActiveWeapon()->m_flNextPrimaryAttack - gpGlobals->curtime;
+
+		if ( flRemaining < 1 )
+		{
+			GetActiveWeapon()->m_flNextPrimaryAttack = gpGlobals->curtime + 1;
+		}
+
+		flRemaining = GetActiveWeapon()->m_flNextSecondaryAttack - gpGlobals->curtime;
+
+		if ( flRemaining < 1 )
+		{
+			GetActiveWeapon()->m_flNextSecondaryAttack = gpGlobals->curtime + 1;
+		}
+	}
+
+	GetPlayerProxy();
 }
 
 //-----------------------------------------------------------------------------
