@@ -1003,6 +1003,13 @@ void AddPointToBounds (const Vector& v, Vector& mins, Vector& maxs);
 bool AreBoundsValid( const Vector &vMin, const Vector &vMax );
 bool IsPointInBounds( const Vector &vPoint, const Vector &vMin, const Vector &vMax );
 
+/// return surface area of an AABB
+FORCEINLINE float BoxSurfaceArea( Vector const &vecBoxMin, Vector const &vecBoxMax )
+{
+	Vector boxdim = vecBoxMax - vecBoxMin;
+	return 2.0 * ( ( boxdim[0] * boxdim[2] ) + ( boxdim[0] * boxdim[1] ) + ( boxdim[1] * boxdim[2] ) );
+}
+
 //
 // COLORSPACE/GAMMA CONVERSION STUFF
 //
