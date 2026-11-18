@@ -7,7 +7,7 @@
 203	game/client/bms/init_0203_VClientPrediction002.cpp
 204	game/client/bms/init_0204_ClientRenderTargets001.cpp
 205	game/client/bms/init_0205.cpp
-207	game/client/bms/init_0207_CBotAI.cpp
+207	game/client/bms/c_BotAI.cpp
 208	game/client/bms/coop/c_director_resource.cpp
 209	game/client/bms/c_animated_follower.cpp
 211	game/client/bms/c_bm_ambient_generic.cpp
@@ -32,7 +32,7 @@
 264	game/client/bms/init_0264_bm_sheen_framerate.cpp
 265	game/client/bms/init_0265_r_occlusion_tracker_enabled.cpp
 266	game/client/bms/init_0266_CProp_Flare.cpp
-267	game/client/bms/init_0267_CPropChargerBase.cpp
+267	game/client/bms/c_prop_hev_charger.cpp
 268	game/client/bms/c_prop_physics_psychokinesis.cpp
 270	game/client/bms/c_prop_trains.cpp
 277	game/client/bms/init_0277_GameConsole004.cpp

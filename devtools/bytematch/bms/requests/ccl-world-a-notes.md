@@ -59,3 +59,71 @@ TU 204 calls the post-process singleton accessor 0x3abe10 and its methods 0x3abe
 `IMaterialSystem *`) and 0x3abf10. TU 204 declares them as `GetBMSPostProcess()`,
 `CBMSPostProcess::InitRenderTargets( IMaterialSystem * )` and
 `CBMSPostProcess::ShutdownRenderTargets()`; please tell me the real names when TU 206 is written.
+
+## bms-client-r2: `C_BaseEntity` vtable slots 80, 146/147 and 150
+
+`ccl-world-a-baseentity-vtable-80-146-150.patch`. Evidence from retail `C_BotAI` (TU 207) and
+its base `C_NextBotCombatCharacter`:
+
+- Slot 146 is `OnNewModel`: `C_NextBotCombatCharacter`'s slot 146 is 0x4d4f30 (named
+  `C_BaseFlex::OnNewModel`), and `C_BotAI`'s slot-146 override calls it non-virtually and returns the
+  `CStudioHdr *`. Slot 147 (inherited 0x4c0490) is an empty `void` function. So the current
+  `UnknownVirtual146` body (`InvalidatePhysicsRecursive( 0x30 ); return 0;`) is
+  `C_BaseEntity::OnNewModel`, and the empty unknown sits at 147.
+- Slot 150 is `GetInterpolationAmount( int flags )`, made virtual: the base slot is 0x4c0e40 (named
+  `C_BaseEntity::GetInterpolationAmount`) and `C_BotAI` overrides it with
+  `return BaseClass::GetInterpolationAmount( flags ) + 0.1f;`.
+- Slot 80 takes a `bool`: `C_BotAI`'s override stores `gpGlobals->curtime` when the argument is true.
+
+## bms-client-r2: `C_BaseAnimating::GetGroundSpeed()`
+
+`ccl-world-a-baseanimating-getgroundspeed.patch` adds the server's accessor
+(`return m_flGroundSpeed;`); TU 207 reads +0x760 from a derived class, and the member is private.
+
+## bms-cb-ai-r3: client layout of `CBotAIAnimationLayer`
+
+`ccl-world-a-botai-animlayer-client.patch`. On the client the layer is 0x2c bytes (TU 207 indexes
+`m_clientAnimatedOverlay` with stride 0x2c): vtable (embedded network vars), `m_pOwner` +4, a float
++8 (set to 0 in `Bind`), `m_iLayer` +0xc, the four networked vars +0x10..+0x1c (DT_BotAIAnimationLayer
+offsets), then client-only fields +0x20 (set to -1 in `Bind`), +0x24 (0) and +0x28 (bool, false).
+Client methods used by TU 207: constructor 0x29de00 (sets only the vtable), `Bind` 0x29de20,
+`Update( C_AnimationLayer * )` 0x29e120 and a debug printer 0x29df90 that takes the layer and a
+`Con_NPrintf` line and returns the next line (declared as `DrawDebugInfo`). Those live in client
+link slot 42 (`bms\init_0042_DT_BotAIAnimationLayer.cpp`, the client build of
+`game/shared/bms/BotAIAnimationLayer.cpp`). Names of the client-only fields are guesses.
+
+## bms-client-r2 / TU 548: `C_NextBot.cpp` stays the SDK file
+
+Link slot 207 (`bms\c_BotAI.cpp`, renamed from `init_0207_CBotAI.cpp`) is Crowbar's `C_BotAI`
+(derives from `C_NextBotCombatCharacter`, defines `nb_stop` and `nb_debug_anim`). TU 207 calls
+`TheClientNextBots()`, `C_NextBotManager::SetupInFrustumData()` and
+`C_NextBotCombatCharacter::UpdateClientSideAnimation()` in link slot 548, so the SDK
+`NextBot\C_NextBot.cpp` belongs at 548. `GetActivityFlags( Activity )` (0x29da70) is declared
+locally in TU 207 until a shared header has it.
+
+## bms-ccl-world-b (link slot 546, `gb_flashlight_*`): deferred light manager used by TU 267
+
+TU 267 (`bms\c_prop_hev_charger.cpp`) uses a global light manager object (GOT import, 0xce4fe0)
+with methods 0x67ff70 (update a light, called after setting its fields), 0x680360 then 0x67ff30
+(remove, then free). Light fields used: +4 bool, +8 origin, +0x14 radius, +0x24 linear color,
++0x30 intensity, +0x34 float (1.0), +0x38 int (1), six 0xac-byte faces from +0x70 whose first
+member is an origin copy, +0x7bc int (5). TU 267 declares placeholders `CDeferredLight` /
+`CDeferredLightManager g_DeferredLightManager` (`UpdateLight`, `RemoveLight`, `FreeLight`); please
+publish the real header and I will switch to it.
+
+## bms-headers-r2: Black Mesa's `IVEfx` has no `CL_AllocDlight` / `CL_AllocElight`
+
+`ccl-world-a-iefx-bms-order.patch`. Retail engine.so `CVEfx` vtable (0xaae9f8, names from the
+engine map): `Draw_DecalIndexFromName`, `DecalShoot`, `DecalColorShoot`, `PlayerDecalShoot`,
+`CL_GetActiveDLights`, `Draw_DecalNameFromIndex`, `GetElightByKey`, then `CVEfx`'s destructors.
+Client TU 238 (`CDlightManager::PreRender`) calls `effects` slot 4 with a `dlight_t *[MAX_DLIGHTS]`
+and is exact with this order. The patch keeps `CL_AllocDlight`/`CL_AllocElight` at the end so SDK
+callers still compile; Black Mesa's own client code does not call them (it uses deferred lights).
+The engine owner should drop them from `CVEfx` as well.
+
+## bms-ccl-npc-weapons (link 210): typed local-player accessor 0x3ae8e0
+
+0x3ae8e0 (29 bytes) returns `C_BasePlayer::GetLocalPlayer()`; TU 238 calls it before touching
+lights. TU 238 declares it as `C_BasePlayer *GetLocalBlackMesaPlayer()`; please tell me its real
+name. `CDlightManager::LevelInitPreEntity` (0x3d8100) is TU 238's although the manifest gives it to
+link 237.
