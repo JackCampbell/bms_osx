@@ -3013,6 +3013,12 @@ inline fltx4 fabs( const fltx4 & x )
 	return AndSIMD( x, LoadAlignedSIMD( g_SIMD_clear_signmask ) );
 }
 
+// Convenience version
+inline fltx4 AbsSIMD( const fltx4 & x )
+{
+	return fabs( x );
+}
+
 /// negate all four components of a SIMD packed single
 inline fltx4 fnegate( const fltx4 & x )
 {

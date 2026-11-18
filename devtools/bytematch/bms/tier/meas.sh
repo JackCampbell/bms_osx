@@ -11,11 +11,12 @@ R=/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin
 PY=$SRC/devtools/bytematch/.venv-bms/bin/python
 FN="$PY $SRC/devtools/bytematch/bms/linux/fnmatch_named.py --quiet --no-search"
 RES=$SRC/obj_logs/res
+IFC=; [ -d "$SRC/interfaces/obj_${T23V:-$V}" ] && IFC="$SRC/interfaces/obj_${T23V:-$V}"
 pairs=(
   "tier0|libtier0_srv.so|$SRC/tier0/obj_$V"
   "vstdlib|libvstdlib_srv.so|$SRC/vstdlib/obj_$V"
-  "tier1_in_dedicated|dedicated_srv.so|$SRC/tier1/obj_$V"
-  "tier1_in_engine|engine_srv.so|$SRC/tier1/obj_$V"
+  "tier1_in_dedicated|dedicated_srv.so|$SRC/tier1/obj_$V $IFC"
+  "tier1_in_engine|engine_srv.so|$SRC/tier1/obj_$V $IFC"
   "mathlib_in_engine|engine_srv.so|$SRC/mathlib/obj_$V"
 )
 W=${T23V:-$V}
@@ -31,7 +32,7 @@ names=()
 for p in "${pairs[@]}"; do
   IFS='|' read -r name so objs <<< "$p"
   [ -n "$ONLY" ] && ! [[ $name =~ $ONLY ]] && continue
-  [ -d "$objs" ] || continue
+  [ -d "${objs%% *}" ] || continue
   $FN --json "$RES/${L}_$name.json" "$R/$so" $objs > /dev/null &
   names+=("$name")
 done
