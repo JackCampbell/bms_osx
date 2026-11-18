@@ -2,6 +2,7 @@
 
 #include "cbase.h"
 #include "ai_basemarine.h"
+#include "ai_behavior_heal.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -30,7 +31,8 @@ public:
 	DEFINE_CUSTOM_AI;
 
 private:
-	char	m_pad[5328 - sizeof( CAI_BaseMarine ) - 1];
+	char	m_pad_marine_tail[4];	// CAI_BaseMarine is short of retail's 0x14a4 data size; see requests/cb-npc1-notes.md
+	CAI_BehaviorHeal	m_HealBehavior;	// 0x14a8
 	// sizeof 5328 (0x14d0)
 };
 
@@ -71,6 +73,8 @@ bool CNPC_Human_Medic::ShouldMoveAndShoot()
 
 bool CNPC_Human_Medic::CreateBehaviors()
 {
+	AddBehavior( &m_HealBehavior );
+
 	return BaseClass::CreateBehaviors();
 }
 

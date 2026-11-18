@@ -6,6 +6,9 @@
 #include "ai_sentence.h"
 #include "ai_blended_movement.h"
 #include "ai_baseactor.h"
+#include "ai_behavior_assault.h"
+#include "ai_behavior_fragevade.h"
+#include "ai_behavior_standoff.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -87,7 +90,10 @@ public:
 	DEFINE_CUSTOM_AI;
 
 private:
-	char	m_pad_lead[4476 - sizeof( CAI_BaseActor ) - 1];
+	CAI_AssaultBehavior		m_AssaultBehavior;	// 0x1064
+	CAI_FragEvadeBehavior	m_FragEvadeBehavior;	// 0x1098
+	char	m_pad_10ac[4];	// retail CAI_FragEvadeBehavior has 4 more bytes at +0x14; see requests/cb-npc1-notes.md
+	CAI_StandoffBehavior	m_StandoffBehavior;	// 0x10b0
 	bool	m_bFireRight;	// 0x117c
 	char	m_pad_117d[3];
 	EHANDLE	m_pSecondWeapon;	// 0x1180
@@ -309,6 +315,10 @@ int CNPC_Human_Assassin::MeleeAttack1Conditions( float a0, float a1 )
 
 bool CNPC_Human_Assassin::CreateBehaviors()
 {
+	AddBehavior( &m_AssaultBehavior );
+	AddBehavior( &m_FragEvadeBehavior );
+	AddBehavior( &m_StandoffBehavior );
+
 	return BaseClass::CreateBehaviors();
 }
 

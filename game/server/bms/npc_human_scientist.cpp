@@ -189,7 +189,7 @@ void CNPC_Human_Scientist_Female::SelectModel()
 
 bool CNPC_Eli::CreateBehaviors()
 {
-	return BaseClass::CreateBehaviors();
+	return CAI_BaseColleague::CreateBehaviors();
 }
 
 void CNPC_Eli::SelectModel()
@@ -199,7 +199,7 @@ void CNPC_Eli::SelectModel()
 
 bool CNPC_Kleiner::CreateBehaviors()
 {
-	return BaseClass::CreateBehaviors();
+	return CAI_BaseColleague::CreateBehaviors();
 }
 
 void CNPC_Kleiner::SelectModel()
