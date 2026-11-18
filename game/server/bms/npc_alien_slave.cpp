@@ -307,13 +307,10 @@ int CNPC_AlienSlave::RangeAttack1Conditions( float a0, float a1 )
 
 int CNPC_AlienSlave::MeleeAttack1Conditions( float a0, float a1 )
 {
-	if ( a1 > sk_alien_slave_claw_range.GetFloat() )
-		return COND_NONE;
+	if ( a1 <= sk_alien_slave_claw_range.GetFloat() && a0 >= 0.7f )
+		return COND_CAN_MELEE_ATTACK1;
 
-	if ( a0 < 0.7f )
-		return COND_NONE;
-
-	return COND_CAN_MELEE_ATTACK1;
+	return COND_NONE;
 }
 
 int CNPC_AlienSlave::MeleeAttack2Conditions( float a0, float a1 )

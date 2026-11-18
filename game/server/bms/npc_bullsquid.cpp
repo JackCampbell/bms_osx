@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 
 #include "cbase.h"
+#include "props.h"
 #include "ai_behavior.h"
 #include "ai_blended_movement.h"
 
@@ -85,17 +86,20 @@ void CNPC_Bullsquid::Precache()
 
 Class_T CNPC_Bullsquid::Classify()
 {
-	return BaseClass::Classify();
+	return CLASS_BULLSQUID;
 }
 
 bool CNPC_Bullsquid::PassesDamageFilter( CTakeDamageInfo const& a0 )
 {
+	if ( a0.GetAttacker() == this )
+		return false;
+
 	return BaseClass::PassesDamageFilter( a0 );
 }
 
 float CNPC_Bullsquid::GetIdealAccel() const
 {
-	return BaseClass::GetIdealAccel();
+	return GetIdealSpeed();
 }
 
 void CNPC_Bullsquid::HandleAnimEvent( animevent_t* a0 )
@@ -110,7 +114,7 @@ int CNPC_Bullsquid::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
 
 bool CNPC_Bullsquid::ShouldKnowOfVictimsDeath( CBaseEntity* a0 )
 {
-	return BaseClass::ShouldKnowOfVictimsDeath( a0 );
+	return IRelationType( a0 ) == D_HT;
 }
 
 int CNPC_Bullsquid::SelectSchedule()
@@ -140,41 +144,50 @@ void CNPC_Bullsquid::RemoveIgnoredConditions()
 
 int CNPC_Bullsquid::GetSoundInterests()
 {
-	return BaseClass::GetSoundInterests();
+	return BaseClass::GetSoundInterests() | SOUND_CARCASS | SOUND_MEAT | SOUND_GARBAGE;
 }
 
 float CNPC_Bullsquid::HearingSensitivity()
 {
-	return BaseClass::HearingSensitivity();
+	return 2.0f;
 }
 
 void CNPC_Bullsquid::DeathSound( CTakeDamageInfo const& a0 )
 {
-	BaseClass::DeathSound( a0 );
+	EmitSound( "npc_bullsquid.Die" );
 }
 
 void CNPC_Bullsquid::AlertSound()
 {
-	BaseClass::AlertSound();
+	EmitSound( "npc_bullsquid.Alert" );
 }
 
 void CNPC_Bullsquid::IdleSound()
 {
-	BaseClass::IdleSound();
+	EmitSound( "npc_bullsquid.Idle" );
 }
 
 void CNPC_Bullsquid::PainSound( CTakeDamageInfo const& a0 )
 {
-	BaseClass::PainSound( a0 );
+	EmitSound( "npc_bullsquid.Pain" );
 }
 
 float CNPC_Bullsquid::MaxYawSpeed()
 {
-	return BaseClass::MaxYawSpeed();
+	return sk_bullsquid_turn_rate.GetFloat() * ( m_NPCState == NPC_STATE_COMBAT ? 2.0f : 1.0f );
 }
 
 bool CNPC_Bullsquid::OnObstructionPreSteer( AILocalMoveGoal_t* a0, float a1, AIMoveResult_t* a2 )
 {
+	if ( a0->directTrace.pObstruction )
+	{
+		CPhysicsProp *pProp = dynamic_cast<CPhysicsProp *>( a0->directTrace.pObstruction );
+		if ( pProp )
+		{
+			m_hBlocker = pProp->GetRefEHandle();
+		}
+	}
+
 	return BaseClass::OnObstructionPreSteer( a0, a1, a2 );
 }
 
@@ -190,22 +203,30 @@ int CNPC_Bullsquid::MeleeAttack1Conditions( float a0, float a1 )
 
 int CNPC_Bullsquid::MeleeAttack2Conditions( float a0, float a1 )
 {
-	return BaseClass::MeleeAttack2Conditions( a0, a1 );
+	if ( a1 <= sk_bullsquid_bite_range.GetFloat() && a0 >= 0.3f )
+		return COND_CAN_MELEE_ATTACK2;
+
+	return COND_NONE;
 }
 
 float CNPC_Bullsquid::InnateRange1MinRange()
 {
-	return BaseClass::InnateRange1MinRange();
+	if ( m_eBullsquidType == 1 )
+		return 1;
+
+	return sk_bullsquid_whip_range.GetFloat();
 }
 
 float CNPC_Bullsquid::InnateRange1MaxRange()
 {
-	return BaseClass::InnateRange1MaxRange();
+	if ( m_eBullsquidType == 1 )
+		return 5.0f;
+
+	return sk_bullsquid_spit_range.GetFloat();
 }
 
 void CNPC_Bullsquid::SetTurnActivity()
 {
-	BaseClass::SetTurnActivity();
 }
 
 bool CNPC_Bullsquid::UpdateTurnGesture()
@@ -225,7 +246,16 @@ bool CNPC_Bullsquid::CreateBehaviors()
 
 bool CNPC_Bullsquid::OnInsufficientStopDist( AILocalMoveGoal_t* a0, float a1, AIMoveResult_t* a2 )
 {
-	return BaseClass::OnInsufficientStopDist( a0, a1, a2 );
+	if ( a0->directTrace.fStatus == AIMR_BLOCKED_ENTITY && a0->directTrace.pObstruction )
+	{
+		CPhysicsProp *pProp = dynamic_cast<CPhysicsProp *>( a0->directTrace.pObstruction );
+		if ( pProp )
+		{
+			m_hBlocker = pProp->GetRefEHandle();
+		}
+	}
+
+	return false;
 }
 
 void CNPC_Bullsquid::InputAssault( inputdata_t &inputdata )
