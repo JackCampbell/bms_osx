@@ -7,6 +7,12 @@
 #include "BaseVSShader.h"
 #include "skin_dx9_helper.h"
 
+#include "GBSkin_vs30.inc"
+#include "GBSkin_ps30.inc"
+#include "GBProp_Gbuffer_vs30.inc"
+#include "GBSkin_GBuffer_ps30.inc"
+#include "gbskin_linux_ps30.inc"
+
 // NOTE: This has to be the last file included!
 #include "tier0/memdbgon.h"
 
