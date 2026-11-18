@@ -50,7 +50,7 @@ public:
 	virtual bool	IronSightsEnabled( void ) const;
 	virtual bool	SkipAnimations( void ) const;
 
-	void			ToggleIronSights( void );
+	bool			ToggleIronSights( void );
 
 protected:
 	CNetworkVar( bool, m_bIronSights );
