@@ -28,7 +28,7 @@ public:
 	virtual bool IsInGame();
 	virtual bool IsInMultiplayerMode();
 	virtual bool IsLevelMainMenuBackground();
-	virtual bool CompareExchangeShareableTextureLock( unsigned int nExpected, unsigned int nDesired );
+	virtual unsigned int CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand );
 	virtual unsigned int LoadShareableTextureLock();
 	virtual void WriteHostMultiplayerSettings();
 	virtual void GetAvailableMultiplayerModels( int *pCount, ProxyUIMultiplayerModel *pModels );
@@ -460,9 +460,9 @@ void ProxyUIEngineClient::HideCharacterPreview()
 	GetProxyUIRootPanel()->HideCharacterPreview();
 }
 
-bool ProxyUIEngineClient::CompareExchangeShareableTextureLock( unsigned int nExpected, unsigned int nDesired )
+unsigned int ProxyUIEngineClient::CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand )
 {
-	return GetProxyUIRootPanel()->CompareExchangeShareableTextureLock( nExpected, nDesired );
+	return GetProxyUIRootPanel()->CompareExchangeShareableTextureLock( nExchange, nComparand );
 }
 
 unsigned int ProxyUIEngineClient::LoadShareableTextureLock()

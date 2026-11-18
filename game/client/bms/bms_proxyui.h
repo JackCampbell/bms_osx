@@ -36,25 +36,6 @@ namespace vgui
 	class IInput;
 }
 
-struct ProxyUIServerEntry
-{
-	char name[128];
-	char map[128];
-	char gameDir[128];
-	char gameDescription[128];
-	char address[128];
-	unsigned int appId;
-	int ping;
-	int players;
-	int maxPlayers;
-	int botPlayers;
-	bool password;
-	bool secure;
-	unsigned int timeLastPlayed;
-	unsigned short queryPort;
-	bool responded;
-};
-
 class ProxyGameUI;
 
 struct ProxyGameUIData
@@ -233,7 +214,7 @@ class ProxyUIRootPanel : public vgui::Panel
 public:
 	void Update( float flFrameTime );
 	void SetExternalUI( IProxyExternalUI *pExternalUI );
-	bool CompareExchangeShareableTextureLock( unsigned int nExpected, unsigned int nDesired );
+	unsigned int CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand );
 	unsigned int LoadShareableTextureLock();
 	void RequestKeyCapture();
 	void ShowCharacterPreview( const char *pModel, int nSkin, float flYaw, int x, int y, int w, int h );
