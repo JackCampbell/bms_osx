@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 
 #include "cbase.h"
+#include "ai_sentence.h"
 #include "ai_blended_movement.h"
 #include "ai_baseactor.h"
 
@@ -93,7 +94,7 @@ private:
 	Vector	m_vFlipVelocity;	// 0x1194
 	CBaseEntity *	m_pEyeTrail1;	// 0x11a0
 	CBaseEntity *	m_pEyeTrail2;	// 0x11a4
-	char	m_pad_11a8[24];
+	CAI_Sentence< CNPC_Human_Assassin > m_Sentences;	// 0x11a8
 	// sizeof 4544 (0x11c0)
 };
 
@@ -124,7 +125,7 @@ void CNPC_Human_Assassin::Precache()
 
 Class_T CNPC_Human_Assassin::Classify()
 {
-	return BaseClass::Classify();
+	return CLASS_HUMAN_MILITARY;
 }
 
 void CNPC_Human_Assassin::Event_Killed( CTakeDamageInfo const& a0 )
@@ -139,6 +140,10 @@ void CNPC_Human_Assassin::FireBullets( FireBulletsInfo_t const& a0 )
 
 float CNPC_Human_Assassin::GetIdealSpeed() const
 {
+	Activity activity = const_cast<CNPC_Human_Assassin *>( this )->GetActivity();
+	if ( activity == ACT_RUN || activity == ACT_RUN_AIM_PISTOL )
+		return BaseClass::GetIdealSpeed() * 0.75f;
+
 	return BaseClass::GetIdealSpeed();
 }
 
@@ -180,6 +185,7 @@ void CNPC_Human_Assassin::GatherConditions()
 void CNPC_Human_Assassin::PrescheduleThink()
 {
 	BaseClass::PrescheduleThink();
+	m_Sentences.UpdateSentenceQueue();
 }
 
 int CNPC_Human_Assassin::SelectSchedule()
@@ -214,12 +220,15 @@ void CNPC_Human_Assassin::BuildScheduleTestBits()
 
 void CNPC_Human_Assassin::DeathSound( CTakeDamageInfo const& a0 )
 {
-	BaseClass::DeathSound( a0 );
+	EmitSound( "NPC_Assassin.Die" );
 }
 
 void CNPC_Human_Assassin::AlertSound()
 {
-	BaseClass::AlertSound();
+	if ( sk_human_assassin_use_voice.GetBool() )
+	{
+		m_Sentences.Speak( "ASSASSIN_ALERT_IDLE", SENTENCE_PRIORITY_NORMAL, SENTENCE_CRITERIA_NORMAL );
+	}
 }
 
 void CNPC_Human_Assassin::IdleSound()
@@ -229,17 +238,26 @@ void CNPC_Human_Assassin::IdleSound()
 
 void CNPC_Human_Assassin::PainSound( CTakeDamageInfo const& a0 )
 {
-	BaseClass::PainSound( a0 );
+	EmitSound( "NPC_Assassin.Pain" );
 }
 
 void CNPC_Human_Assassin::FoundEnemySound()
 {
-	BaseClass::FoundEnemySound();
+	if ( sk_human_assassin_use_voice.GetBool() )
+	{
+		m_Sentences.Speak( "ASSASSIN_NEW_ENEMY", SENTENCE_PRIORITY_MEDIUM, SENTENCE_CRITERIA_NORMAL );
+	}
 }
 
 bool CNPC_Human_Assassin::ShouldPlayIdleSound()
 {
-	return BaseClass::ShouldPlayIdleSound();
+	if ( ( m_NPCState == NPC_STATE_IDLE || m_NPCState == NPC_STATE_ALERT || m_NPCState == NPC_STATE_COMBAT ) &&
+		random->RandomInt( 0, 99 ) == 0 && !HasSpawnFlags( SF_NPC_GAG ) )
+	{
+		return true;
+	}
+
+	return false;
 }
 
 bool CNPC_Human_Assassin::IsJumpLegal( Vector const& a0, Vector const& a1, Vector const& a2 ) const
@@ -254,7 +272,7 @@ float CNPC_Human_Assassin::GetMaxJumpSpeed() const
 
 float CNPC_Human_Assassin::GetJumpGravity() const
 {
-	return BaseClass::GetJumpGravity();
+	return 2.0f;
 }
 
 void CNPC_Human_Assassin::OnRangeAttack1()
@@ -288,7 +306,7 @@ BEGIN_DATADESC( CNPC_Human_Assassin )	// base CAI_BaseActor
 	DEFINE_FIELD( m_pSecondWeapon, FIELD_EHANDLE ),	// +0x1180
 	DEFINE_FIELD( m_pEyeTrail1, FIELD_CLASSPTR ),	// +0x11a0
 	DEFINE_FIELD( m_pEyeTrail2, FIELD_CLASSPTR ),	// +0x11a4
-//	DEFINE_EMBEDDED( m_Sentences ),	// +0x11a8 td=CAI_SentenceBase
+	DEFINE_EMBEDDED( m_Sentences ),	// +0x11a8 td=CAI_SentenceBase
 END_DATADESC()
 
 IMPLEMENT_SERVERCLASS_ST( CNPC_Human_Assassin, DT_NPC_Human_Assassin )
