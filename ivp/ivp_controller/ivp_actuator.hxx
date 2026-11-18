@@ -405,7 +405,7 @@ public:
     void set_power(IVP_DOUBLE);
     IVP_FLOAT get_power() { return power; };
     void set_max_torque(IVP_DOUBLE);
-
+	virtual const char *get_controller_name() { return "sys:motor"; }
     void do_simulation_controller(IVP_Event_Sim *,IVP_U_Vector<IVP_Core> *core_list);
   
     virtual ~IVP_Actuator_Rot_Mot();

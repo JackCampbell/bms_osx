@@ -1,58 +1,61 @@
 // Copyright (C) Ipion Software GmbH 1999-2000. All rights reserved.
 
+#include <ivp_physics.hxx>
+
 #ifndef WIN32
 #	 pragma implementation "ivp_phantom.hxx"
 #endif
-#include <ivp_physics.hxx>
-
-
 #include <ivp_phantom.hxx>
 
 #include <ivp_mindist_intern.hxx>
 #include <ivp_hull_manager.hxx>
 #include <ivu_min_hash.hxx>
 
-IVP_Template_Phantom::IVP_Template_Phantom(){
+
+
+IVP_Template_Phantom::IVP_Template_Phantom()
+{
 	P_MEM_CLEAR(this);
 	exit_policy_extra_radius = 0.5f;
 	exit_policy_extra_time = 0.5f;
 }
 
-void IVP_Controller_Phantom::add_listener_phantom( IVP_Listener_Phantom *listener){
+void IVP_Controller_Phantom::add_listener_phantom( IVP_Listener_Phantom *listener)
+{
 	listeners.add(listener);
 }
 
-void IVP_Controller_Phantom::remove_listener_phantom( IVP_Listener_Phantom *listener){
+void IVP_Controller_Phantom::remove_listener_phantom( IVP_Listener_Phantom *listener)
+{
 	listeners.remove(listener);
 }
 
-IVP_Controller_Phantom::~IVP_Controller_Phantom(){
-	if (set_of_cores)
+IVP_Controller_Phantom::~IVP_Controller_Phantom()
+{
+	if ( set_of_cores )
 	{
-		IVP_U_Set_Enumerator<IVP_Core> enumerator(set_of_cores);
-		IVP_Core *core;
-		while ( (core = enumerator.get_next_element(set_of_cores)) != NULL )
+		// This loop is required for endtouch calls to be made
+		IVP_Core *pCore;
+		IVP_U_Set_Enumerator<IVP_Core> setEnum( set_of_cores );
+		while ( pCore = setEnum.get_next_element( set_of_cores ) ) 
 		{
-			for (int i = listeners.len()-1;i>=0;i--)
-			{
-				IVP_Listener_Phantom *l = listeners.element_at(i);
-				l->core_left_volume(this,core);
-			}
+			fire_event_core_left( pCore );
 		}
 	}
-	if (sleeping_cores)
+
+	if ( set_of_sleeping_cores )
 	{
-		IVP_U_Set_Enumerator<IVP_Core> enumerator(sleeping_cores);
-		while ( IVP_Core *core = enumerator.get_next_element(sleeping_cores) )
+		// This loop is required for endtouch calls to be made
+		IVP_Core *pCore;
+		IVP_U_Set_Enumerator<IVP_Core> setEnum( set_of_sleeping_cores );
+		while ( pCore = setEnum.get_next_element( set_of_sleeping_cores ) ) 
 		{
-			for (int i = listeners.len()-1;i>=0;i--)
-			{
-				IVP_Listener_Phantom *l = listeners.element_at(i);
-				l->core_left_volume(this,core);
-			}
+			fire_event_core_left( pCore );
 		}
 	}
-	for (int i = listeners.len()-1;i>=0;i--){
+
+	for (int i = listeners.len()-1;i>=0;i--)
+	{
 		IVP_Listener_Phantom *l = listeners.element_at(i);
 		l->phantom_is_going_to_be_deleted_event(this);
 	}
@@ -61,71 +64,100 @@ IVP_Controller_Phantom::~IVP_Controller_Phantom(){
 	P_DELETE(mindist_object_counter);
 	
 	P_DELETE(set_of_objects);
-	if (sleeping_cores)
+	if ( set_of_sleeping_cores )
 	{
-		IVP_U_Set_Enumerator<IVP_Core> enumerator(sleeping_cores);
-		while ( IVP_Core *core = enumerator.get_next_element(sleeping_cores) )
+		// to listen for wakeup
+		IVP_U_Set_Enumerator<IVP_Core> setEnum( set_of_sleeping_cores );
+		while ( IVP_Core *pCore = setEnum.get_next_element( set_of_sleeping_cores ) ) 
 		{
-			core->objects.element_at(0)->remove_listener_object(this);
+			IVP_Real_Object *pivp = pCore->objects.element_at(0);
+			pivp->remove_listener_object( this );
 		}
+		P_DELETE(set_of_sleeping_cores);
 	}
-	P_DELETE(sleeping_cores);
 	P_DELETE(set_of_cores);
 }
 
-void IVP_Controller_Phantom::wake_all_sleeping_objects()
+void IVP_Controller_Phantom::add_sleeping_object( IVP_Real_Object *pObject )
 {
-	if (sleeping_cores)
+	// to listen for wakeup
+	pObject->add_listener_object( this );
+	set_of_sleeping_cores->add_element( pObject->get_core() );
+}
+
+void IVP_Controller_Phantom::remove_sleeping_object( IVP_Real_Object *pObject )
+{
+	// to listen for wakeup
+	pObject->remove_listener_object( this );
+	set_of_sleeping_cores->remove_element( pObject->get_core() );
+}
+
+void IVP_Controller_Phantom::wake_all_sleeping_objects( )
+{
+	if ( set_of_sleeping_cores )
 	{
-		IVP_U_Set_Enumerator<IVP_Core> enumerator(sleeping_cores);
-		while ( IVP_Core *core = enumerator.get_next_element(sleeping_cores) )
+		IVP_Core *pCore;
+		IVP_U_Set_Enumerator<IVP_Core> setEnum( set_of_sleeping_cores );
+		while ( pCore = setEnum.get_next_element( set_of_sleeping_cores ) ) 
 		{
-			core->objects.element_at(0)->ensure_in_simulation();
+			IVP_Real_Object *pivp = pCore->objects.element_at(0);
+			pivp->ensure_in_simulation();
 		}
 	}
-	if (set_of_cores)
+
+	if ( set_of_cores )
 	{
-		IVP_U_Set_Enumerator<IVP_Core> enumerator(set_of_cores);
-		while ( IVP_Core *core = enumerator.get_next_element(set_of_cores) )
+		IVP_Core *pCore;
+		IVP_U_Set_Enumerator<IVP_Core> setEnum( set_of_cores );
+		while ( pCore = setEnum.get_next_element( set_of_cores ) ) 
 		{
-			core->objects.element_at(0)->ensure_in_simulation();
+			IVP_Real_Object *pivp = pCore->objects.element_at(0);
+			pivp->ensure_in_simulation();
 		}
 	}
 }
 
-void IVP_Controller_Phantom::event_object_revived( IVP_Event_Object *event )
+// UNDONE: Can't find a case where this is actually called, but it could happen
+// by teleporting a sleeping object...
+void IVP_Controller_Phantom::event_object_revived( IVP_Event_Object *pEvent )
 {
-	if ( !sleeping_cores->find_element( event->real_object->get_core() ) )
-		return;
-
-	IVP_Real_Object *object_revived = event->real_object;
-	object_revived->remove_listener_object( this );
-	sleeping_cores->remove_element( object_revived->get_core() );
-	if ( set_of_cores )
+	IVP_ASSERT( set_of_sleeping_cores != NULL );
+	if ( set_of_sleeping_cores->find_element( pEvent->real_object->get_core() ) )
 	{
-		IVP_Core *core = event->real_object->get_core();
-		if ( !mindist_core_counter->find_elem( core ) )
+		remove_sleeping_object( pEvent->real_object );
+		if ( set_of_cores )
 		{
-			for (int i = listeners.len()-1;i>=0;i--)
+			IVP_Core *pCore = pEvent->real_object->get_core();
+			intptr_t x = (intptr_t)mindist_core_counter->find_elem( pCore );
+			if (!x)
 			{
-				IVP_Listener_Phantom *l = listeners.element_at(i);
-				l->core_left_volume(this,core);
+				fire_event_core_left( pCore );
 			}
 		}
 	}
 }
 
-void IVP_Controller_Phantom::event_object_deleted( IVP_Event_Object *event )
+void IVP_Controller_Phantom::event_object_deleted( IVP_Event_Object *pEvent )
 {
-	event_object_revived( event );
+	event_object_revived( pEvent );
 }
 
-void IVP_Controller_Phantom::event_object_created( IVP_Event_Object * )
+void IVP_Controller_Phantom::fire_event_core_entered( IVP_Core *pCore )
 {
+	for (int i = listeners.len()-1;i>=0;i--)
+	{
+		IVP_Listener_Phantom *l = listeners.element_at(i);
+		l->core_entered_volume(this,pCore);
+	}
 }
 
-void IVP_Controller_Phantom::event_object_frozen( IVP_Event_Object * )
+void IVP_Controller_Phantom::fire_event_core_left( IVP_Core *pCore )
 {
+	for (int i = listeners.len()-1;i>=0;i--)
+	{
+		IVP_Listener_Phantom *l = listeners.element_at(i);
+		l->core_left_volume(this,pCore);
+	}
 }
 
 void IVP_Controller_Phantom::mindist_entered_volume(class IVP_Mindist *mindist)
@@ -143,7 +175,7 @@ void IVP_Controller_Phantom::mindist_entered_volume(class IVP_Mindist *mindist)
 		{
 			other_object = mindist->get_synapse(0)->get_object();
 		}
-        intp x = (intp)mindist_object_counter->find_elem( other_object );
+		intptr_t x = (intptr_t)mindist_object_counter->find_elem( other_object );
 		if (x)
 		{
 			mindist_object_counter->change_elem( other_object, (void *)(x+1));
@@ -166,7 +198,7 @@ void IVP_Controller_Phantom::mindist_entered_volume(class IVP_Mindist *mindist)
 			other_object = mindist->get_synapse(0)->get_object();
 		}
 		IVP_Core *other_core= other_object->get_core();
-        intp x = (intp)mindist_core_counter->find_elem( other_core );
+		intptr_t x = (intptr_t)mindist_core_counter->find_elem( other_core );
 		if (x)
 		{
 			mindist_core_counter->change_elem( other_core, (void *)(x+1));
@@ -175,16 +207,13 @@ void IVP_Controller_Phantom::mindist_entered_volume(class IVP_Mindist *mindist)
 		{
 			mindist_core_counter->add_elem( other_core, (void *)1);
 			set_of_cores->add_element(other_core);
-			if ( sleeping_cores->find_element( other_core ) )
+			if ( set_of_sleeping_cores->find_element( other_core ) )
 			{
-				other_object->remove_listener_object( this );
-				sleeping_cores->remove_element( other_object->get_core() );
+				remove_sleeping_object( other_object );
 			}
 			else
-			for (int i = listeners.len()-1;i>=0;i--)
 			{
-				IVP_Listener_Phantom *l = listeners.element_at(i);
-				l->core_entered_volume(this,other_core);
+				fire_event_core_entered( other_core );
 			}
 		}
 	}
@@ -203,14 +232,15 @@ void IVP_Controller_Phantom:: mindist_left_volume(class IVP_Mindist *mindist)
 	if (set_of_objects)
 	{
         IVP_Real_Object *other_object;
-		if (mindist->get_synapse(0)->get_object() == object){
+		if (mindist->get_synapse(0)->get_object() == object)
+		{
 			other_object = mindist->get_synapse(1)->get_object();
 		}
 		else
 		{
 			other_object = mindist->get_synapse(0)->get_object();
 		}
-        intp x = (intp)mindist_object_counter->find_elem( other_object );
+		intptr_t x = (intptr_t)mindist_object_counter->find_elem( other_object );
 		if (x>1)
 		{
 			mindist_object_counter->change_elem( other_object, (void *)(x-1));
@@ -233,7 +263,7 @@ void IVP_Controller_Phantom:: mindist_left_volume(class IVP_Mindist *mindist)
 			other_object = mindist->get_synapse(0)->get_object();
 		}
 		IVP_Core *other_core= other_object->get_core();
-        intp x = (intp)mindist_core_counter->find_elem( other_core );
+		intptr_t x = (intptr_t)mindist_core_counter->find_elem( other_core );
 		if (x>1)
 		{
 			mindist_core_counter->change_elem( other_core, (void *)(x-1));
@@ -242,16 +272,14 @@ void IVP_Controller_Phantom:: mindist_left_volume(class IVP_Mindist *mindist)
 		{
 			mindist_core_counter->remove_elem( other_core);
 			set_of_cores->remove_element(other_core);
+			// asleep, move to sleeping list
 			if ( other_object->get_movement_state() == IVP_MT_NOT_SIM )
 			{
-				other_object->add_listener_object( this );
-				sleeping_cores->add_element( other_object->get_core() );
+				add_sleeping_object( other_object );
 			}
 			else
-			for (int i = listeners.len()-1;i>=0;i--)
 			{
-				IVP_Listener_Phantom *l = listeners.element_at(i);
-				l->core_left_volume(this,other_core);
+				fire_event_core_left( other_core );
 			}
 		}
 	}
@@ -282,22 +310,22 @@ set_of_mindists(16)
 	{
 		set_of_cores = new IVP_U_Set_Active<IVP_Core>(16);
 		mindist_core_counter = new IVP_VHash_Store(16);
-		if (templat->manage_sleeping_cores)
+		if ( templat->manage_sleeping_cores )
 		{
-			sleeping_cores = new IVP_U_Set<IVP_Core>(16);
+			set_of_sleeping_cores = new IVP_U_Set<IVP_Core>(16);
 		}
 	} 
 	else 
 	{
 		set_of_cores = NULL;
-		sleeping_cores = NULL;
+		set_of_sleeping_cores = NULL;
 		mindist_core_counter = NULL;
 	}
 	
 	
 	if (templat->dont_check_for_unmoveables)
 	{
-		// donï¿½t change anything here
+		// don´t change anything here
 		
 	}
 	else
