@@ -1,0 +1,852 @@
+// Black Mesa server (bms/bin/server_srv.so, build 26713286): sources in link order, reconstructed
+// by devtools/bytematch/bms/manifest-server/scripts/manifest.py. "?" = directory inferred, not seen.
+
+$Project "Server (BMS) - reconstructed link order"
+{
+	$Folder "Source Files"
+	{
+		$File "$SRCDIR\common\language.cpp"
+		$File "$SRCDIR\common\randoverride.cpp"
+		$File "$SRCDIR\game\server\bms\bms_triggers.cpp"  // ? game/server/bms/ sorts between start and game/server/serverbenchmark_base.cpp; subdirectory not determined (sort run 2)
+		$File "$SRCDIR\game\server\bms\ai_allymanager.cpp"  // ? game/server/bms/ sorts between start and game/server/serverbenchmark_base.cpp; subdirectory not determined (sort run 3)
+		$File "$SRCDIR\game\server\serverbenchmark_base.cpp"
+		$File "$SRCDIR\game\server\vote_controller.cpp"
+		$File "$SRCDIR\game\shared\achievementmgr.cpp"
+		$File "$SRCDIR\game\shared\achievements_hlx.cpp"
+		$File "$SRCDIR\game\shared\achievement_saverestore.cpp"
+		$File "$SRCDIR\game\shared\activitylist.cpp"
+		$File "$SRCDIR\game\shared\ammodef.cpp"
+		$File "$SRCDIR\game\shared\animation.cpp"
+		$File "$SRCDIR\game\shared\baseachievement.cpp"
+		$File "$SRCDIR\game\shared\basecombatcharacter_shared.cpp"
+		$File "$SRCDIR\game\shared\basecombatweapon_shared.cpp"
+		$File "$SRCDIR\game\shared\baseentity_shared.cpp"
+		$File "$SRCDIR\game\shared\basegrenade_shared.cpp"
+		$File "$SRCDIR\game\shared\baseparticleentity.cpp"
+		$File "$SRCDIR\game\shared\baseplayer_shared.cpp"
+		$File "$SRCDIR\game\shared\baseprojectile.cpp"
+		$File "$SRCDIR\game\shared\baseviewmodel_shared.cpp"
+		$File "$SRCDIR\game\shared\base_playeranimstate.cpp"
+		$File "$SRCDIR\game\shared\beam_shared.cpp"
+		$File "$SRCDIR\game\shared\bms\bm_ai_depositions.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 4)
+		$File "$SRCDIR\game\shared\bms\bm_playeranimstate.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 4)
+		$File "$SRCDIR\game\shared\bms\bms_ammodef.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 5)
+		$File "$SRCDIR\game\shared\bms\bms_gamemovement.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 5)
+		$File "$SRCDIR\game\shared\bms\bms_gamevars_shared.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 5)
+		$File "$SRCDIR\game\shared\bms\bms_gib_manager_shared.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 5)
+		$File "$SRCDIR\game\shared\bms\bms_movedata.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 5)
+		$File "$SRCDIR\game\shared\bms\bms_player_shared.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 5)
+		$File "$SRCDIR\game\shared\bms\bms_ragdoll_manager.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 5)
+		$File "$SRCDIR\game\shared\bms\bms_shareddefs.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 5)
+		$File "$SRCDIR\game\shared\bms\bms_shared_utils.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 5)
+		$File "$SRCDIR\game\shared\bms\bms_usermessages.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 5)
+		$File "$SRCDIR\game\shared\bms\bm_damage.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 5)
+		$File "$SRCDIR\game\shared\bms\bm_killstreak_announcer.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 5)
+		$File "$SRCDIR\game\shared\bms\bm_mp_coop_gamerules.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 5)
+		$File "$SRCDIR\game\shared\bms\bm_mp_gamerules.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 5)
+		$File "$SRCDIR\game\shared\bms\bm_mp_teamplay_gamerules.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 5)
+		$File "$SRCDIR\game\shared\bms\bm_sp_gamerules.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 5)
+		$File "$SRCDIR\game\shared\bms\BotAIActivityFlags.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 5)
+		$File "$SRCDIR\game\shared\bms\BotAIAnimationLayer.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 5)
+		$File "$SRCDIR\game\shared\bms\camera_death.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 5)
+		$File "$SRCDIR\game\shared\bms\bm_basecharger.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 6)
+		$File "$SRCDIR\game\shared\bms\bm_healthcharger.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 6)
+		$File "$SRCDIR\game\shared\bms\bm_suitcharger.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 6)
+		$File "$SRCDIR\game\shared\bms\director_common.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 6)
+		$File "$SRCDIR\game\shared\bms\entity_player_base.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 6)
+		$File "$SRCDIR\game\shared\bms\entityinfosystem.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 7)
+		$File "$SRCDIR\game\shared\bms\env_beam_team.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 7)
+		$File "$SRCDIR\game\shared\bms\env_laser_dot.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 7)
+		$File "$SRCDIR\game\shared\bms\env_material_timer.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 7)
+		$File "$SRCDIR\game\shared\bms\env_sprite_team.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 7)
+		$File "$SRCDIR\game\shared\bms\env_xbow_bolt_trail.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 7)
+		$File "$SRCDIR\game\shared\bms\env_sprite_nointerp.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 8)
+		$File "$SRCDIR\game\shared\bms\func_simpleladder.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 8)
+		$File "$SRCDIR\game\shared\bms\bms_basedetenator.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 9)
+		$File "$SRCDIR\game\shared\bms\bms_basegrenade.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 9)
+		$File "$SRCDIR\game\shared\bms\bms_baseprojectile.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 9)
+		$File "$SRCDIR\game\shared\bms\bms_grstatebase.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 9)
+		$File "$SRCDIR\game\shared\bms\bms_intermissionstate.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 9)
+		$File "$SRCDIR\game\shared\bms\bms_roundstate.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 9)
+		$File "$SRCDIR\game\shared\bms\bms_warmupstate.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 9)
+		$File "$SRCDIR\game\shared\bms\hl_gamemovement.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 9)
+		$File "$SRCDIR\game\shared\bms\info_teleport_destination.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 9)
+		$File "$SRCDIR\game\shared\bms\lensflare.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 9)
+		$File "$SRCDIR\game\shared\bms\bm_params_manager.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 10)
+		$File "$SRCDIR\game\shared\bms\bm_params_player.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 10)
+		$File "$SRCDIR\game\shared\bms\bm_params_weapons.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 10)
+		$File "$SRCDIR\game\shared\bms\playercollector.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 10)
+		$File "$SRCDIR\game\shared\bms\prop_xen_healingpool.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 10)
+		$File "$SRCDIR\game\shared\bms\prop_xen_pushpad.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 10)
+		$File "$SRCDIR\game\shared\bms\te_bullet.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 10)
+		$File "$SRCDIR\game\shared\bms\te_tau_beam.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 10)
+		$File "$SRCDIR\game\shared\bms\trigger_gravity.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 10)
+		$File "$SRCDIR\game\shared\bms\trigger_teleport.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 10)
+		$File "$SRCDIR\game\shared\bms\bms_viewmodel.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 11)
+		$File "$SRCDIR\game\shared\bms\bms_weapon_base.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 11)
+		$File "$SRCDIR\game\shared\bms\bms_weapon_base_ironsights.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 11)
+		$File "$SRCDIR\game\shared\bms\bms_weapon_base_melee.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 11)
+		$File "$SRCDIR\game\shared\bms\bms_weapon_base_thrown.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 11)
+		$File "$SRCDIR\game\shared\bms\bms_weapon_parser.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 11)
+		$File "$SRCDIR\game\shared\bms\te_blackmesa_shot.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 11)
+		$File "$SRCDIR\game\shared\bms\weapon_357.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 11)
+		$File "$SRCDIR\game\shared\bms\weapon_crossbow.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 11)
+		$File "$SRCDIR\game\shared\bms\weapon_crowbar.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 11)
+		$File "$SRCDIR\game\shared\bms\weapon_frag.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 11)
+		$File "$SRCDIR\game\shared\bms\weapon_glock.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 11)
+		$File "$SRCDIR\game\shared\bms\weapon_gluon_shared.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 11)
+		$File "$SRCDIR\game\shared\bms\weapon_headcrab.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 11)
+		$File "$SRCDIR\game\shared\bms\weapon_hivehand.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 11)
+		$File "$SRCDIR\game\shared\bms\weapon_mp5.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 11)
+		$File "$SRCDIR\game\shared\bms\weapon_rpg.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 11)
+		$File "$SRCDIR\game\shared\bms\weapon_satchel.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 11)
+		$File "$SRCDIR\game\shared\bms\weapon_shotgun.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 11)
+		$File "$SRCDIR\game\shared\bms\weapon_snark.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 11)
+		$File "$SRCDIR\game\shared\bms\weapon_tau.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 11)
+		$File "$SRCDIR\game\shared\bms\weapon_tripmine.cpp"  // ? game/shared/bms/ sorts between game/shared/beam_shared.cpp and game/shared/collisionproperty.cpp; subdirectory not determined (sort run 11)
+		$File "$SRCDIR\game\shared\collisionproperty.cpp"
+		$File "$SRCDIR\game\shared\death_pose.cpp"
+		$File "$SRCDIR\game\shared\debugoverlay_shared.cpp"
+		$File "$SRCDIR\game\shared\decals.cpp"
+		$File "$SRCDIR\game\shared\effect_dispatch_data.cpp"
+		$File "$SRCDIR\game\shared\ehandle.cpp"
+		$File "$SRCDIR\game\shared\entitylist_base.cpp"
+		$File "$SRCDIR\game\shared\EntityParticleTrail_Shared.cpp"
+		$File "$SRCDIR\game\shared\env_detail_controller.cpp"
+		$File "$SRCDIR\game\shared\env_wind_shared.cpp"
+		$File "$SRCDIR\game\shared\eventlist.cpp"
+		$File "$SRCDIR\game\shared\func_ladder.cpp"
+		$File "$SRCDIR\game\shared\func_movelinear_shared.cpp"  // ? sorts between game/shared/func_ladder.cpp and game/shared/gamemovement.cpp, next to its neighbours in game/shared/
+		$File "$SRCDIR\game\shared\gamemovement.cpp"
+		$File "$SRCDIR\game\shared\gamerules.cpp"
+		$File "$SRCDIR\game\shared\gamerules_register.cpp"
+		$File "$SRCDIR\game\shared\GameStats.cpp"
+		$File "$SRCDIR\game\shared\gamestringpool.cpp"
+		$File "$SRCDIR\game\shared\gamevars_shared.cpp"
+		$File "$SRCDIR\game\shared\hintmessage.cpp"
+		$File "$SRCDIR\game\shared\hintsystem.cpp"
+		$File "$SRCDIR\game\shared\igamesystem.cpp"
+		$File "$SRCDIR\game\shared\interval.cpp"
+		$File "$SRCDIR\game\shared\mapentities_shared.cpp"
+		$File "$SRCDIR\game\shared\ModelSoundsCache.cpp"
+		$File "$SRCDIR\game\shared\movevars_shared.cpp"
+		$File "$SRCDIR\game\shared\mp_shareddefs.cpp"
+		$File "$SRCDIR\game\shared\multiplay_gamerules.cpp"
+		$File "$SRCDIR\game\shared\obstacle_pushaway.cpp"
+		$File "$SRCDIR\game\shared\particlesystemquery.cpp"
+		$File "$SRCDIR\game\shared\particle_parse.cpp"
+		$File "$SRCDIR\game\shared\physics_main_shared.cpp"
+		$File "$SRCDIR\game\shared\physics_saverestore.cpp"
+		$File "$SRCDIR\game\shared\physics_shared.cpp"
+		$File "$SRCDIR\game\shared\point_bonusmaps_accessor.cpp"
+		$File "$SRCDIR\game\shared\point_posecontroller.cpp"
+		$File "$SRCDIR\game\shared\precache_register.cpp"
+		$File "$SRCDIR\game\shared\predictableid.cpp"
+		$File "$SRCDIR\game\shared\predictioncopy_helpers.cpp"  // ? sorts between game/shared/predictableid.cpp and game/shared/props_shared.cpp, next to its neighbours in game/shared/
+		$File "$SRCDIR\game\shared\props_shared.cpp"
+		$File "$SRCDIR\game\shared\querycache.cpp"
+		$File "$SRCDIR\game\shared\ragdoll_shared.cpp"
+		$File "$SRCDIR\game\shared\rope_helpers.cpp"
+		$File "$SRCDIR\game\shared\saverestore.cpp"
+		$File "$SRCDIR\game\shared\SceneCache.cpp"
+		$File "$SRCDIR\game\shared\sceneentity_shared.cpp"
+		$File "$SRCDIR\game\shared\script_intro_shared.cpp"
+		$File "$SRCDIR\game\shared\sequence_Transitioner.cpp"
+		$File "$SRCDIR\game\shared\sessionmanager.cpp"  // ? sorts between game/shared/sequence_Transitioner.cpp and game/shared/sheetsimulator.cpp, next to its neighbours in game/shared/
+		$File "$SRCDIR\game\shared\sheetsimulator.cpp"
+		$File "$SRCDIR\game\shared\simtimer.cpp"
+		$File "$SRCDIR\game\shared\singleplay_gamerules.cpp"
+		$File "$SRCDIR\game\shared\SoundEmitterSystem.cpp"
+		$File "$SRCDIR\game\shared\soundenvelope.cpp"
+		$File "$SRCDIR\game\shared\Sprite.cpp"
+		$File "$SRCDIR\game\shared\SpriteTrail.cpp"
+		$File "$SRCDIR\game\shared\studio_shared.cpp"
+		$File "$SRCDIR\game\shared\takedamageinfo.cpp"
+		$File "$SRCDIR\game\shared\teamplay_gamerules.cpp"
+		$File "$SRCDIR\game\shared\test_ehandle.cpp"
+		$File "$SRCDIR\game\shared\usercmd.cpp"
+		$File "$SRCDIR\game\shared\usermessages.cpp"
+		$File "$SRCDIR\game\shared\util_shared.cpp"
+		$File "$SRCDIR\game\shared\vehicle_viewblend_shared.cpp"
+		$File "$SRCDIR\game\shared\voice_gamemgr.cpp"
+		$File "$SRCDIR\game\shared\weapon_parse.cpp"
+		$File "$SRCDIR\game\shared\weapon_proficiency.cpp"
+		$File "$SRCDIR\public\bone_setup.cpp"
+		$File "$SRCDIR\public\CharacterFile.cpp"  // ? sorts between public/bone_setup.cpp and public/collisionutils.cpp, next to its neighbours in public/
+		$File "$SRCDIR\public\collisionutils.cpp"
+		$File "$SRCDIR\public\dt_send.cpp"
+		$File "$SRCDIR\public\dt_utlvector_common.cpp"
+		$File "$SRCDIR\public\dt_utlvector_send.cpp"
+		$File "$SRCDIR\public\editor_sendcommand.cpp"
+		$File "$SRCDIR\public\filesystem_helpers.cpp"
+		$File "$SRCDIR\public\haptics\haptic_msgs.cpp"
+		$File "$SRCDIR\public\interpolatortypes.cpp"
+		$File "$SRCDIR\public\keyframe\keyframe.cpp"
+		$File "$SRCDIR\public\map_utils.cpp"
+		$File "$SRCDIR\public\registry.cpp"
+		$File "$SRCDIR\public\rope_physics.cpp"
+		$File "$SRCDIR\public\scratchpad3d.cpp"
+		$File "$SRCDIR\public\ScratchPadUtils.cpp"
+		$File "$SRCDIR\public\simple_physics.cpp"
+		$File "$SRCDIR\public\SoundParametersInternal.cpp"
+		$File "$SRCDIR\public\stringregistry.cpp"
+		$File "$SRCDIR\public\studio.cpp"
+		$File "$SRCDIR\public\tier0\afxmem_override.cpp"
+		$File "$SRCDIR\game\server\ai_activity.cpp"
+		$File "$SRCDIR\game\server\ai_baseactor.cpp"
+		$File "$SRCDIR\game\server\ai_basehumanoid.cpp"
+		$File "$SRCDIR\game\server\ai_basenpc.cpp"
+		$File "$SRCDIR\game\server\ai_basenpc_flyer.cpp"
+		$File "$SRCDIR\game\server\ai_basenpc_flyer_new.cpp"
+		$File "$SRCDIR\game\server\ai_basenpc_movement.cpp"
+		$File "$SRCDIR\game\server\ai_basenpc_physicsflyer.cpp"
+		$File "$SRCDIR\game\server\ai_basenpc_schedule.cpp"
+		$File "$SRCDIR\game\server\ai_basenpc_squad.cpp"
+		$File "$SRCDIR\game\server\ai_behavior.cpp"
+		$File "$SRCDIR\game\server\ai_behavior_follow.cpp"
+		$File "$SRCDIR\game\server\ai_behavior_lead.cpp"
+		$File "$SRCDIR\game\server\ai_behavior_standoff.cpp"
+		$File "$SRCDIR\game\server\ai_blended_movement.cpp"
+		$File "$SRCDIR\game\server\ai_concommands.cpp"
+		$File "$SRCDIR\game\server\ai_condition.cpp"
+		$File "$SRCDIR\game\server\AI_Criteria.cpp"
+		$File "$SRCDIR\game\server\ai_default.cpp"
+		$File "$SRCDIR\game\server\ai_dynamiclink.cpp"
+		$File "$SRCDIR\game\server\ai_event.cpp"
+		$File "$SRCDIR\game\server\ai_goalentity.cpp"
+		$File "$SRCDIR\game\server\ai_hint.cpp"
+		$File "$SRCDIR\game\server\ai_hull.cpp"
+		$File "$SRCDIR\game\server\ai_initutils.cpp"
+		$File "$SRCDIR\game\server\AI_Interest_Target.cpp"
+		$File "$SRCDIR\game\server\ai_link.cpp"
+		$File "$SRCDIR\game\server\ai_localnavigator.cpp"
+		$File "$SRCDIR\game\server\ai_looktarget.cpp"
+		$File "$SRCDIR\game\server\ai_memory.cpp"
+		$File "$SRCDIR\game\server\ai_motor.cpp"
+		$File "$SRCDIR\game\server\ai_moveprobe.cpp"
+		$File "$SRCDIR\game\server\ai_moveshoot.cpp"
+		$File "$SRCDIR\game\server\ai_movesolver.cpp"
+		$File "$SRCDIR\game\server\ai_namespaces.cpp"
+		$File "$SRCDIR\game\server\ai_navigator.cpp"
+		$File "$SRCDIR\game\server\ai_network.cpp"
+		$File "$SRCDIR\game\server\ai_networkmanager.cpp"
+		$File "$SRCDIR\game\server\ai_node.cpp"
+		$File "$SRCDIR\game\server\ai_pathfinder.cpp"
+		$File "$SRCDIR\game\server\ai_planesolver.cpp"
+		$File "$SRCDIR\game\server\ai_playerally.cpp"
+		$File "$SRCDIR\game\server\ai_relationship.cpp"
+		$File "$SRCDIR\game\server\AI_ResponseSystem.cpp"
+		$File "$SRCDIR\game\server\ai_route.cpp"
+		$File "$SRCDIR\game\server\ai_saverestore.cpp"
+		$File "$SRCDIR\game\server\ai_schedule.cpp"
+		$File "$SRCDIR\game\server\ai_scriptconditions.cpp"
+		$File "$SRCDIR\game\server\ai_senses.cpp"
+		$File "$SRCDIR\game\server\ai_sentence.cpp"
+		$File "$SRCDIR\game\server\ai_speech.cpp"
+		$File "$SRCDIR\game\server\ai_speechfilter.cpp"
+		$File "$SRCDIR\game\server\ai_squad.cpp"
+		$File "$SRCDIR\game\server\ai_squadslot.cpp"
+		$File "$SRCDIR\game\server\ai_tacticalservices.cpp"
+		$File "$SRCDIR\game\server\ai_task.cpp"
+		$File "$SRCDIR\game\server\ai_trackpather.cpp"
+		$File "$SRCDIR\game\server\ai_utils.cpp"
+		$File "$SRCDIR\game\server\ai_waypoint.cpp"
+		$File "$SRCDIR\game\server\baseanimating.cpp"
+		$File "$SRCDIR\game\server\BaseAnimatingOverlay.cpp"
+		$File "$SRCDIR\game\server\basecombatcharacter.cpp"
+		$File "$SRCDIR\game\server\basecombatweapon.cpp"
+		$File "$SRCDIR\game\server\baseentity.cpp"
+		$File "$SRCDIR\game\server\baseflex.cpp"
+		$File "$SRCDIR\game\server\basemultiplayerplayer.cpp"
+		$File "$SRCDIR\game\server\basetempentity.cpp"
+		$File "$SRCDIR\game\server\baseviewmodel.cpp"
+		$File "$SRCDIR\game\server\base_gameinterface.cpp"
+		$File "$SRCDIR\game\server\base_transmit_proxy.cpp"
+		$File "$SRCDIR\game\server\bitstring.cpp"
+		$File "$SRCDIR\game\server\bmodels.cpp"
+		$File "$SRCDIR\game\server\bms\achievementsystem.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 18)
+		$File "$SRCDIR\game\server\bms\ai_behavior_assault_marine.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 18)
+		$File "$SRCDIR\game\server\bms\ai_behavior_assault_shared.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 18)
+		$File "$SRCDIR\game\server\bms\behaviortreenode_base.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 18)
+		$File "$SRCDIR\game\server\bms\behaviortreenode_composite_base.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 18)
+		$File "$SRCDIR\game\server\bms\behaviortreenode_cooldown.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 18)
+		$File "$SRCDIR\game\server\bms\behaviortreenode_decorator_base.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 18)
+		$File "$SRCDIR\game\server\bms\behaviortreenode_inverter.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 18)
+		$File "$SRCDIR\game\server\bms\behaviortreenode_npc_interrupter.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 18)
+		$File "$SRCDIR\game\server\bms\behaviortreenode_repeater.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 18)
+		$File "$SRCDIR\game\server\bms\behaviortreenode_repeatuntilfail.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 18)
+		$File "$SRCDIR\game\server\bms\behaviortreenode_saverestoreoperations.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 18)
+		$File "$SRCDIR\game\server\bms\behaviortreenode_selector.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 18)
+		$File "$SRCDIR\game\server\bms\behaviortreenode_sequence.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 18)
+		$File "$SRCDIR\game\server\bms\behaviortreenode_succeeder.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 18)
+		$File "$SRCDIR\game\server\bms\behaviortreenode_timelimit.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 18)
+		$File "$SRCDIR\game\server\bms\gamesystem_tacticalawareness.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 18)
+		$File "$SRCDIR\game\server\bms\ai_basecolleague.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\ai_baseflyer.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\ai_baseheadcrab.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\ai_basehelicopter.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\ai_baselandvehicle.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\ai_basemarine.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\ai_basesentry.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\ai_baseswimmer.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\ai_basezombie.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\ai_behavior_burn.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\ai_behavior_charge.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\ai_behavior_chase.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\ai_behavior_drown.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\ai_behavior_eat.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\ai_behavior_fear.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\ai_behavior_force_leap.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\ai_behavior_fragevade.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\ai_behavior_heal.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\ai_behavior_jump.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\ai_behavior_makecover.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\ai_behavior_moveaway.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\ai_behavior_physbash.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\ai_behavior_rappel.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\ai_behavior_taunt.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\ai_goal_throw_prop.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\ai_motor_track.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\ai_rotorwash.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\animated_follower.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\autoaimsystem.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\bms_achievements.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\bms_auto_map_loader.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\bms_bot_temp.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\bms_client.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\bms_game_instance_data.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\bms_hitgroup_special.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\bms_mp_statistics.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\bms_pickup_controller.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\bms_player.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\bms_playermove.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\bms_tracerbullet.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\bm_ambient_generic.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\bm_eventlog.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\bm_heatmap.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\bm_voicemanager.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 19)
+		$File "$SRCDIR\game\server\bms\ai_bot_attack.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 20)
+		$File "$SRCDIR\game\server\bms\ai_bot_attack_melee.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 20)
+		$File "$SRCDIR\game\server\bms\ai_bot_behavior.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 20)
+		$File "$SRCDIR\game\server\bms\ai_bot_dead.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 20)
+		$File "$SRCDIR\game\server\bms\ai_bot_scenario_monitor.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 20)
+		$File "$SRCDIR\game\server\bms\ai_bot_seek_and_destroy.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 20)
+		$File "$SRCDIR\game\server\bms\ai_bot_tactical_monitor.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 20)
+		$File "$SRCDIR\game\server\bms\BotAI.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 20)
+		$File "$SRCDIR\game\server\bms\BotAIBody.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 20)
+		$File "$SRCDIR\game\server\bms\BotAIIntention.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 20)
+		$File "$SRCDIR\game\server\bms\BotAILocoMotion.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 20)
+		$File "$SRCDIR\game\server\bms\BotAIVision.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 20)
+		$File "$SRCDIR\game\server\bms\GroundBotAI.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 20)
+		$File "$SRCDIR\game\server\bms\GroundBotAILocomotion.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 20)
+		$File "$SRCDIR\game\server\bms\bot_zombie.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 21)
+		$File "$SRCDIR\game\server\bms\chapterunlocksystem.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 21)
+		$File "$SRCDIR\game\server\bms\charactersystem.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 21)
+		$File "$SRCDIR\game\server\bms\attackcomponent_base.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 22)
+		$File "$SRCDIR\game\server\bms\attackcomponent_blastrain.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 22)
+		$File "$SRCDIR\game\server\bms\attackcomponent_psychokinesis.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 22)
+		$File "$SRCDIR\game\server\bms\gamesystem_attackprocessor.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 22)
+		$File "$SRCDIR\game\server\bms\coop\director.cpp"
+		$File "$SRCDIR\game\server\bms\coop\director_resource.cpp"
+		$File "$SRCDIR\game\server\bms\coop\director_scenario_survival.cpp"  // ? same ascending sort run as game/server/bms/coop/director_resource.cpp (seen in a __FILE__ string)
+		$File "$SRCDIR\game\server\bms\coop\director_scene_elimination.cpp"  // ? same ascending sort run as game/server/bms/coop/director_resource.cpp (seen in a __FILE__ string)
+		$File "$SRCDIR\game\server\bms\coop\director_spawners.cpp"  // ? same ascending sort run as game/server/bms/coop/director_resource.cpp (seen in a __FILE__ string)
+		$File "$SRCDIR\game\server\bms\coop\director_spawn_object.cpp"  // ? same ascending sort run as game/server/bms/coop/director_resource.cpp (seen in a __FILE__ string)
+		$File "$SRCDIR\game\server\bms\cratespewmanager.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 24)
+		$File "$SRCDIR\game\server\bms\dopplereffecthelper.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 24)
+		$File "$SRCDIR\game\server\bms\dynamiclighthelper.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 24)
+		$File "$SRCDIR\game\server\bms\entity_mp_gamerules.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 24)
+		$File "$SRCDIR\game\server\bms\entity_roundstart.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 24)
+		$File "$SRCDIR\game\server\bms\entity_roundwin.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 24)
+		$File "$SRCDIR\game\server\bms\env_dispenser.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 24)
+		$File "$SRCDIR\game\server\bms\env_doppler_emitter.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 24)
+		$File "$SRCDIR\game\server\bms\env_gargantua_flame.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 24)
+		$File "$SRCDIR\game\server\bms\env_gibshooter.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 24)
+		$File "$SRCDIR\game\server\bms\env_gravity.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 24)
+		$File "$SRCDIR\game\server\bms\env_holo_emitter.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 24)
+		$File "$SRCDIR\game\server\bms\env_introcredits.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 24)
+		$File "$SRCDIR\game\server\bms\env_laser.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 24)
+		$File "$SRCDIR\game\server\bms\env_mine.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 24)
+		$File "$SRCDIR\game\server\bms\env_mortar_launcher.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 24)
+		$File "$SRCDIR\game\server\bms\env_mortar_screen.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 24)
+		$File "$SRCDIR\game\server\bms\env_particle_beam.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 24)
+		$File "$SRCDIR\game\server\bms\env_particle_tesla.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 24)
+		$File "$SRCDIR\game\server\bms\env_pinch.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 24)
+		$File "$SRCDIR\game\server\bms\env_tram_screen.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 24)
+		$File "$SRCDIR\game\server\bms\env_xen_portal.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 24)
+		$File "$SRCDIR\game\server\bms\music_track.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 24)
+		$File "$SRCDIR\game\server\bms\filter_activator_flag.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 25)
+		$File "$SRCDIR\game\server\bms\filter_damage_class.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 25)
+		$File "$SRCDIR\game\server\bms\func_50cal.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 25)
+		$File "$SRCDIR\game\server\bms\func_bm_tracktrain.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 25)
+		$File "$SRCDIR\game\server\bms\func_conveyor.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 25)
+		$File "$SRCDIR\game\server\bms\func_minefield.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 25)
+		$File "$SRCDIR\game\server\bms\func_tow.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 25)
+		$File "$SRCDIR\game\server\bms\func_tow_mp.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 25)
+		$File "$SRCDIR\game\server\bms\bms_gib_manager_server.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 26)
+		$File "$SRCDIR\game\server\bms\gravityresetter.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 26)
+		$File "$SRCDIR\game\server\bms\grenade_apache_rpg.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 26)
+		$File "$SRCDIR\game\server\bms\grenade_bolt.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 26)
+		$File "$SRCDIR\game\server\bms\grenade_electrocluster.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 26)
+		$File "$SRCDIR\game\server\bms\grenade_energy.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 26)
+		$File "$SRCDIR\game\server\bms\grenade_frag.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 26)
+		$File "$SRCDIR\game\server\bms\grenade_hornet.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 26)
+		$File "$SRCDIR\game\server\bms\grenade_mortar.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 26)
+		$File "$SRCDIR\game\server\bms\grenade_mp5.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 26)
+		$File "$SRCDIR\game\server\bms\grenade_nuke.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 26)
+		$File "$SRCDIR\game\server\bms\grenade_rpg.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 26)
+		$File "$SRCDIR\game\server\bms\grenade_satchel.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 26)
+		$File "$SRCDIR\game\server\bms\grenade_spit.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 26)
+		$File "$SRCDIR\game\server\bms\grenade_tank_shell.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 26)
+		$File "$SRCDIR\game\server\bms\grenade_thunderball.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 26)
+		$File "$SRCDIR\game\server\bms\grenade_tow.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 26)
+		$File "$SRCDIR\game\server\bms\grenade_tripmine.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 26)
+		$File "$SRCDIR\game\server\bms\bms_dm_entityfilter.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 27)
+		$File "$SRCDIR\game\server\bms\inboundtramhack.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 27)
+		$File "$SRCDIR\game\server\bms\info_dlightmap_update.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 27)
+		$File "$SRCDIR\game\server\bms\info_multiplayer_spawn.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 27)
+		$File "$SRCDIR\game\server\bms\info_observer_menu.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 27)
+		$File "$SRCDIR\game\server\bms\info_stopallsounds.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 27)
+		$File "$SRCDIR\game\server\bms\info_target_command_point.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 27)
+		$File "$SRCDIR\game\server\bms\info_timescale_controller.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 27)
+		$File "$SRCDIR\game\server\bms\item_ammo.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 27)
+		$File "$SRCDIR\game\server\bms\item_ammo_box.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 27)
+		$File "$SRCDIR\game\server\bms\item_ammo_canister.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 27)
+		$File "$SRCDIR\game\server\bms\item_ammo_crate.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 27)
+		$File "$SRCDIR\game\server\bms\item_basepickup.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 27)
+		$File "$SRCDIR\game\server\bms\item_battery.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 27)
+		$File "$SRCDIR\game\server\bms\item_crate.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 27)
+		$File "$SRCDIR\game\server\bms\item_healthkit.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 27)
+		$File "$SRCDIR\game\server\bms\item_longjump.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 27)
+		$File "$SRCDIR\game\server\bms\item_suit.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 27)
+		$File "$SRCDIR\game\server\bms\item_syringe.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 27)
+		$File "$SRCDIR\game\server\bms\item_tow_missile.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 27)
+		$File "$SRCDIR\game\server\bms\item_weapon.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 27)
+		$File "$SRCDIR\game\server\bms\logic_parent.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 27)
+		$File "$SRCDIR\game\server\bms\logic_playerproxy.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 27)
+		$File "$SRCDIR\game\server\bms\misc_dead_hev.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 27)
+		$File "$SRCDIR\game\server\bms\misc_marionettist.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 27)
+		$File "$SRCDIR\game\server\bms\misc_psychokinesis_projectile.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 27)
+		$File "$SRCDIR\game\server\bms\misc_xen_shield.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 27)
+		$File "$SRCDIR\game\server\bms\mp_round_time.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 27)
+		$File "$SRCDIR\game\server\bms\bm_nav_area.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 28)
+		$File "$SRCDIR\game\server\bms\bm_nav_file.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 28)
+		$File "$SRCDIR\game\server\bms\bm_nav_mesh.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 28)
+		$File "$SRCDIR\game\server\bms\bm_nav_mesh_edit.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 28)
+		$File "$SRCDIR\game\server\bms\bms_debug_npcs.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_alien_controller.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_alien_grunt.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_alien_grunt_elite.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_alien_grunt_melee.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_alien_slave.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_apache.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_baby_headcrab.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_barnacle.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_barrel_cactus.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_beneathticle.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_boid.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_bullsquid.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_gargantua.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_gman.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_gonarch.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_gonarchold.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_gonarcMortar.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_grunt_snark_grenade.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_headcrab.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_hecu_marine.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_houndeye.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_human_assassin.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_human_commander.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_human_grenadier.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_human_grunt.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_human_medic.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_human_scientist.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_human_security.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_ichthyosaur.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_leech.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_nihilanth.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_nihilanth_pylon.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_nihiMortars.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_nihi_animbeam.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_nihi_Ballz.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_nihi_portals.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_nihi_Shield.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_nihi_teles.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_osprey.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_plantlight.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_protozoan.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_puffballfungus.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_sentry_ceiling.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_sentry_ground.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_snark.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_tentacle.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_vehicle_abrams.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_vehicle_lav.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_xentacle.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_xentree.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_xenturret.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_xen_grunt.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_xontroller.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_xort.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_xortEB.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_zombie_grunt.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_zombie_hev.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_zombie_scientist.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\npc_zombie_security.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\particleemitterhelper.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\physicscachesystem.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\point_weaponstrip.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\prop_bonemerge.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\prop_breakable_ragdoll.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\prop_flare.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\prop_hev_charger.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\prop_physics_psychokinesis.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\prop_qe_surgerybot.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\prop_retinalscanner.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\prop_scalable.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\prop_soda.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\prop_trains.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\prop_xen_barrel.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\prop_xen_grunt_pod.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\prop_xen_int_barrel.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\prop_xen_web_burning.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\squadmanagersystem.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\targetmotionevent.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\trigger_lift.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\trigger_weaponsfire.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\bms\weapon_gluon.cpp"  // ? game/server/bms/ sorts between game/server/bmodels.cpp and game/server/buttons.cpp; subdirectory not determined (sort run 29)
+		$File "$SRCDIR\game\server\buttons.cpp"
+		$File "$SRCDIR\game\server\cbase.cpp"
+		$File "$SRCDIR\game\server\client.cpp"
+		$File "$SRCDIR\game\server\colorcorrection.cpp"
+		$File "$SRCDIR\game\server\colorcorrectionvolume.cpp"
+		$File "$SRCDIR\game\server\CommentarySystem.cpp"
+		$File "$SRCDIR\game\server\controlentities.cpp"
+		$File "$SRCDIR\game\server\cplane.cpp"
+		$File "$SRCDIR\game\server\CRagdollMagnet.cpp"
+		$File "$SRCDIR\game\server\damagemodifier.cpp"
+		$File "$SRCDIR\game\server\doors.cpp"
+		$File "$SRCDIR\game\server\dynamiclight.cpp"
+		$File "$SRCDIR\game\server\effects.cpp"
+		$File "$SRCDIR\game\server\EffectsServer.cpp"
+		$File "$SRCDIR\game\server\entityblocker.cpp"
+		$File "$SRCDIR\game\server\EntityDissolve.cpp"
+		$File "$SRCDIR\game\server\EntityFlame.cpp"
+		$File "$SRCDIR\game\server\entitylist.cpp"
+		$File "$SRCDIR\game\server\EntityParticleTrail.cpp"
+		$File "$SRCDIR\game\server\entity_tools_server.cpp"
+		$File "$SRCDIR\game\server\EnvBeam.cpp"
+		$File "$SRCDIR\game\server\EnvFade.cpp"
+		$File "$SRCDIR\game\server\EnvHudHint.cpp"
+		$File "$SRCDIR\game\server\EnvLaser.cpp"
+		$File "$SRCDIR\game\server\EnvMessage.cpp"
+		$File "$SRCDIR\game\server\envmicrophone.cpp"
+		$File "$SRCDIR\game\server\EnvShake.cpp"
+		$File "$SRCDIR\game\server\EnvSpark.cpp"
+		$File "$SRCDIR\game\server\env_cascade_light.cpp"  // ? sorts between game/server/EnvSpark.cpp and game/server/env_debughistory.cpp, next to its neighbours in game/server/
+		$File "$SRCDIR\game\server\env_debughistory.cpp"
+		$File "$SRCDIR\game\server\env_effectsscript.cpp"
+		$File "$SRCDIR\game\server\env_entity_maker.cpp"
+		$File "$SRCDIR\game\server\env_particlescript.cpp"
+		$File "$SRCDIR\game\server\env_player_surface_trigger.cpp"
+		$File "$SRCDIR\game\server\env_projectedtexture.cpp"
+		$File "$SRCDIR\game\server\env_screenoverlay.cpp"
+		$File "$SRCDIR\game\server\env_texturetoggle.cpp"
+		$File "$SRCDIR\game\server\env_tonemap_controller.cpp"
+		$File "$SRCDIR\game\server\env_zoom.cpp"
+		$File "$SRCDIR\game\server\EventLog.cpp"
+		$File "$SRCDIR\game\server\event_tempentity_tester.cpp"
+		$File "$SRCDIR\game\server\explode.cpp"
+		$File "$SRCDIR\game\server\filters.cpp"
+		$File "$SRCDIR\game\server\fire.cpp"
+		$File "$SRCDIR\game\server\fire_smoke.cpp"
+		$File "$SRCDIR\game\server\fish.cpp"
+		$File "$SRCDIR\game\server\fogcontroller.cpp"
+		$File "$SRCDIR\game\server\fogvolume.cpp"  // ? sorts between game/server/fogcontroller.cpp and game/server/fourwheelvehiclephysics.cpp, next to its neighbours in game/server/
+		$File "$SRCDIR\game\server\fourwheelvehiclephysics.cpp"
+		$File "$SRCDIR\game\server\func_areaportal.cpp"
+		$File "$SRCDIR\game\server\func_areaportalbase.cpp"
+		$File "$SRCDIR\game\server\func_areaportalwindow.cpp"
+		$File "$SRCDIR\game\server\func_break.cpp"
+		$File "$SRCDIR\game\server\func_breakablesurf.cpp"
+		$File "$SRCDIR\game\server\func_dust.cpp"
+		$File "$SRCDIR\game\server\func_instance_io_proxy.cpp"  // ? sorts between game/server/func_dust.cpp and game/server/func_ladder_endpoint.cpp, next to its neighbours in game/server/
+		$File "$SRCDIR\game\server\func_ladder_endpoint.cpp"
+		$File "$SRCDIR\game\server\func_lod.cpp"
+		$File "$SRCDIR\game\server\func_movelinear.cpp"
+		$File "$SRCDIR\game\server\func_occluder.cpp"
+		$File "$SRCDIR\game\server\func_reflective_glass.cpp"
+		$File "$SRCDIR\game\server\func_smokevolume.cpp"
+		$File "$SRCDIR\game\server\game.cpp"
+		$File "$SRCDIR\game\server\gamehandle.cpp"
+		$File "$SRCDIR\game\server\gamedll_replay.cpp"
+		$File "$SRCDIR\game\server\gameinterface.cpp"
+		$File "$SRCDIR\game\server\GameStats_BasicStatsFunctions.cpp"
+		$File "$SRCDIR\game\server\gametrace_dll.cpp"
+		$File "$SRCDIR\game\server\gameweaponmanager.cpp"
+		$File "$SRCDIR\game\server\game_ui.cpp"
+		$File "$SRCDIR\game\server\genericactor.cpp"
+		$File "$SRCDIR\game\server\genericmonster.cpp"
+		$File "$SRCDIR\game\server\gib.cpp"
+		$File "$SRCDIR\game\server\globals.cpp"
+		$File "$SRCDIR\game\server\globalstate.cpp"
+		$File "$SRCDIR\game\server\guntarget.cpp"
+		$File "$SRCDIR\game\server\hierarchy.cpp"
+		$File "$SRCDIR\game\server\hl2\ai_behavior_actbusy.cpp"
+		$File "$SRCDIR\game\server\hl2\ai_behavior_functank.cpp"
+		$File "$SRCDIR\game\server\hl2\ai_behavior_holster.cpp"
+		$File "$SRCDIR\game\server\hl2\ai_behavior_operator.cpp"
+		$File "$SRCDIR\game\server\hl2\env_speaker.cpp"
+		$File "$SRCDIR\game\server\hl2\env_starfield.cpp"
+		$File "$SRCDIR\game\server\hl2\Func_Monitor.cpp"
+		$File "$SRCDIR\game\server\hl2\func_tank.cpp"
+		$File "$SRCDIR\game\server\hl2\npc_bullseye.cpp"
+		$File "$SRCDIR\game\server\hl2\npc_crow.cpp"
+		$File "$SRCDIR\game\server\hl2\npc_playercompanion.cpp"
+		$File "$SRCDIR\game\server\hl2\proto_sniper.cpp"
+		$File "$SRCDIR\game\server\hl2\rotorwash.cpp"
+		$File "$SRCDIR\game\server\hl2\script_intro.cpp"
+		$File "$SRCDIR\game\server\hl2\te_gaussexplosion.cpp"
+		$File "$SRCDIR\game\server\hltvdirector.cpp"
+		$File "$SRCDIR\game\server\h_ai.cpp"
+		$File "$SRCDIR\game\server\info_camera_link.cpp"
+		$File "$SRCDIR\game\server\init_factory.cpp"
+		$File "$SRCDIR\game\server\info_overlay_accessor.cpp"
+		$File "$SRCDIR\game\server\intermission.cpp"
+		$File "$SRCDIR\game\server\item_world.cpp"
+		$File "$SRCDIR\game\server\lightglow.cpp"
+		$File "$SRCDIR\game\server\lights.cpp"
+		$File "$SRCDIR\game\server\logicauto.cpp"
+		$File "$SRCDIR\game\server\logicentities.cpp"
+		$File "$SRCDIR\game\server\logicrelay.cpp"
+		$File "$SRCDIR\game\server\logic_achievement.cpp"
+		$File "$SRCDIR\game\server\logic_measure_movement.cpp"
+		$File "$SRCDIR\game\server\logic_navigation.cpp"
+		$File "$SRCDIR\game\server\mapentities.cpp"
+		$File "$SRCDIR\game\server\maprules.cpp"
+		$File "$SRCDIR\game\server\MaterialModifyControl.cpp"
+		$File "$SRCDIR\game\server\message_entity.cpp"
+		$File "$SRCDIR\game\server\modelentities.cpp"
+		$File "$SRCDIR\game\server\monstermaker.cpp"
+		$File "$SRCDIR\game\server\movehelper_server.cpp"
+		$File "$SRCDIR\game\server\movement.cpp"
+		$File "$SRCDIR\game\server\movie_explosion.cpp"
+		$File "$SRCDIR\game\server\nav_area.cpp"
+		$File "$SRCDIR\game\server\nav_colors.cpp"
+		$File "$SRCDIR\game\server\nav_edit.cpp"
+		$File "$SRCDIR\game\server\nav_entities.cpp"
+		$File "$SRCDIR\game\server\nav_file.cpp"
+		$File "$SRCDIR\game\server\nav_generate.cpp"
+		$File "$SRCDIR\game\server\nav_ladder.cpp"
+		$File "$SRCDIR\game\server\nav_merge.cpp"
+		$File "$SRCDIR\game\server\nav_mesh.cpp"
+		$File "$SRCDIR\game\server\nav_mesh_factory.cpp"
+		$File "$SRCDIR\game\server\nav_node.cpp"
+		$File "$SRCDIR\game\server\nav_simplify.cpp"
+		$File "$SRCDIR\game\server\ndebugoverlay.cpp"
+		$File "$SRCDIR\game\server\newlights.cpp"  // ? sorts between game/server/ndebugoverlay.cpp and game/server/NextBot/NavMeshEntities/func_nav_prerequisite.cpp, next to its neighbours in game/server/
+		$File "$SRCDIR\game\server\newxog.cpp"  // ? sorts between game/server/ndebugoverlay.cpp and game/server/NextBot/NavMeshEntities/func_nav_prerequisite.cpp, next to its neighbours in game/server/
+		$File "$SRCDIR\game\server\NextBot\NavMeshEntities\func_nav_prerequisite.cpp"
+		$File "$SRCDIR\game\server\NextBot\NextBot.cpp"
+		$File "$SRCDIR\game\server\NextBot\NextBotBodyInterface.cpp"
+		$File "$SRCDIR\game\server\NextBot\NextBotComponentInterface.cpp"
+		$File "$SRCDIR\game\server\NextBot\NextBotGroundLocomotion.cpp"
+		$File "$SRCDIR\game\server\NextBot\NextBotIntentionInterface.cpp"
+		$File "$SRCDIR\game\server\NextBot\NextBotInterface.cpp"
+		$File "$SRCDIR\game\server\NextBot\NextBotLocomotionInterface.cpp"
+		$File "$SRCDIR\game\server\NextBot\NextBotManager.cpp"
+		$File "$SRCDIR\game\server\NextBot\NextBotVisionInterface.cpp"
+		$File "$SRCDIR\game\server\NextBot\Path\NextBotChasePath.cpp"
+		$File "$SRCDIR\game\server\NextBot\Path\NextBotPath.cpp"
+		$File "$SRCDIR\game\server\NextBot\Path\NextBotPathFollow.cpp"
+		$File "$SRCDIR\game\server\NextBot\Player\NextBotPlayer.cpp"
+		$File "$SRCDIR\game\server\NextBot\Player\NextBotPlayerBody.cpp"
+		$File "$SRCDIR\game\server\NextBot\Player\NextBotPlayerLocomotion.cpp"
+		$File "$SRCDIR\game\server\NextBot\simple_bot.cpp"
+		$File "$SRCDIR\game\server\npc_vehicledriver.cpp"
+		$File "$SRCDIR\game\server\particle_fire.cpp"
+		$File "$SRCDIR\game\server\particle_light.cpp"
+		$File "$SRCDIR\game\server\particle_smokegrenade.cpp"
+		$File "$SRCDIR\game\server\particle_system.cpp"
+		$File "$SRCDIR\game\server\pathcorner.cpp"
+		$File "$SRCDIR\game\server\pathtrack.cpp"
+		$File "$SRCDIR\game\server\physconstraint.cpp"
+		$File "$SRCDIR\game\server\physics.cpp"
+		$File "$SRCDIR\game\server\physics_bone_follower.cpp"
+		$File "$SRCDIR\game\server\physics_cannister.cpp"
+		$File "$SRCDIR\game\server\physics_fx.cpp"
+		$File "$SRCDIR\game\server\physics_impact_damage.cpp"
+		$File "$SRCDIR\game\server\physics_main.cpp"
+		$File "$SRCDIR\game\server\physics_npc_solver.cpp"
+		$File "$SRCDIR\game\server\physics_prop_ragdoll.cpp"
+		$File "$SRCDIR\game\server\physobj.cpp"
+		$File "$SRCDIR\game\server\phys_controller.cpp"
+		$File "$SRCDIR\game\server\plasma.cpp"
+		$File "$SRCDIR\game\server\player.cpp"
+		$File "$SRCDIR\game\server\playerinfomanager.cpp"
+		$File "$SRCDIR\game\server\playerlocaldata.cpp"
+		$File "$SRCDIR\game\server\player_command.cpp"
+		$File "$SRCDIR\game\server\player_lagcompensation.cpp"
+		$File "$SRCDIR\game\server\player_pickup.cpp"
+		$File "$SRCDIR\game\server\player_resource.cpp"
+		$File "$SRCDIR\game\server\plugin_check.cpp"
+		$File "$SRCDIR\game\server\pointanglesensor.cpp"
+		$File "$SRCDIR\game\server\PointAngularVelocitySensor.cpp"
+		$File "$SRCDIR\game\server\pointhurt.cpp"
+		$File "$SRCDIR\game\server\pointteleport.cpp"
+		$File "$SRCDIR\game\server\point_camera.cpp"
+		$File "$SRCDIR\game\server\point_devshot_camera.cpp"
+		$File "$SRCDIR\game\server\point_playermoveconstraint.cpp"
+		$File "$SRCDIR\game\server\point_spotlight.cpp"
+		$File "$SRCDIR\game\server\point_template.cpp"
+		$File "$SRCDIR\game\server\props.cpp"
+		$File "$SRCDIR\game\server\RagdollBoogie.cpp"
+		$File "$SRCDIR\game\server\ragdoll_manager.cpp"
+		$File "$SRCDIR\game\server\recipientfilter.cpp"
+		$File "$SRCDIR\game\server\rope.cpp"
+		$File "$SRCDIR\game\server\saverestore_gamedll.cpp"
+		$File "$SRCDIR\game\server\sceneentity.cpp"
+		$File "$SRCDIR\game\server\scratchpad_gamedll_helpers.cpp"
+		$File "$SRCDIR\game\server\scripted.cpp"
+		$File "$SRCDIR\game\server\scriptedtarget.cpp"
+		$File "$SRCDIR\game\server\sendproxy.cpp"
+		$File "$SRCDIR\game\server\ServerNetworkProperty.cpp"
+		$File "$SRCDIR\game\server\shadowcontrol.cpp"
+		$File "$SRCDIR\game\server\SkyCamera.cpp"
+		$File "$SRCDIR\game\server\slideshow_display.cpp"
+		$File "$SRCDIR\game\server\smokestack.cpp"
+		$File "$SRCDIR\game\server\smoke_trail.cpp"
+		$File "$SRCDIR\game\server\sound.cpp"
+		$File "$SRCDIR\game\server\soundent.cpp"
+		$File "$SRCDIR\game\server\soundscape.cpp"
+		$File "$SRCDIR\game\server\soundscape_system.cpp"
+		$File "$SRCDIR\game\server\spotlightend.cpp"
+		$File "$SRCDIR\game\server\sprite_perfmonitor.cpp"
+		$File "$SRCDIR\game\server\stdafx.cpp"
+		$File "$SRCDIR\game\server\steamjet.cpp"
+		$File "$SRCDIR\game\server\subs.cpp"
+		$File "$SRCDIR\game\server\sun.cpp"
+		$File "$SRCDIR\game\server\tanktrain.cpp"
+		$File "$SRCDIR\game\server\te.cpp"
+		$File "$SRCDIR\game\server\team.cpp"
+		$File "$SRCDIR\game\server\TemplateEntities.cpp"
+		$File "$SRCDIR\game\server\tempmonster.cpp"
+		$File "$SRCDIR\game\server\tesla.cpp"
+		$File "$SRCDIR\game\server\testfunctions.cpp"
+		$File "$SRCDIR\game\server\testtraceline.cpp"
+		$File "$SRCDIR\game\server\test_proxytoggle.cpp"
+		$File "$SRCDIR\game\server\test_stressentities.cpp"
+		$File "$SRCDIR\game\server\textstatsmgr.cpp"
+		$File "$SRCDIR\game\server\te_armorricochet.cpp"
+		$File "$SRCDIR\game\server\te_basebeam.cpp"
+		$File "$SRCDIR\game\server\te_beamentpoint.cpp"
+		$File "$SRCDIR\game\server\te_beaments.cpp"
+		$File "$SRCDIR\game\server\te_beamfollow.cpp"
+		$File "$SRCDIR\game\server\te_beamlaser.cpp"
+		$File "$SRCDIR\game\server\te_beampoints.cpp"
+		$File "$SRCDIR\game\server\te_beamring.cpp"
+		$File "$SRCDIR\game\server\te_beamringpoint.cpp"
+		$File "$SRCDIR\game\server\te_beamspline.cpp"
+		$File "$SRCDIR\game\server\te_bloodsprite.cpp"
+		$File "$SRCDIR\game\server\te_bloodstream.cpp"
+		$File "$SRCDIR\game\server\te_breakmodel.cpp"
+		$File "$SRCDIR\game\server\te_bspdecal.cpp"
+		$File "$SRCDIR\game\server\te_bubbles.cpp"
+		$File "$SRCDIR\game\server\te_bubbletrail.cpp"
+		$File "$SRCDIR\game\server\te_clientprojectile.cpp"
+		$File "$SRCDIR\game\server\te_decal.cpp"
+		$File "$SRCDIR\game\server\te_dynamiclight.cpp"
+		$File "$SRCDIR\game\server\te_effect_dispatch.cpp"
+		$File "$SRCDIR\game\server\te_energysplash.cpp"
+		$File "$SRCDIR\game\server\te_explosion.cpp"
+		$File "$SRCDIR\game\server\te_fizz.cpp"
+		$File "$SRCDIR\game\server\te_footprintdecal.cpp"
+		$File "$SRCDIR\game\server\te_glassshatter.cpp"
+		$File "$SRCDIR\game\server\te_glowsprite.cpp"
+		$File "$SRCDIR\game\server\te_impact.cpp"
+		$File "$SRCDIR\game\server\te_killplayerattachments.cpp"
+		$File "$SRCDIR\game\server\te_largefunnel.cpp"
+		$File "$SRCDIR\game\server\te_muzzleflash.cpp"
+		$File "$SRCDIR\game\server\te_particlesystem.cpp"
+		$File "$SRCDIR\game\server\te_physicsprop.cpp"
+		$File "$SRCDIR\game\server\te_playerdecal.cpp"
+		$File "$SRCDIR\game\server\te_projecteddecal.cpp"
+		$File "$SRCDIR\game\server\te_showline.cpp"
+		$File "$SRCDIR\game\server\te_smoke.cpp"
+		$File "$SRCDIR\game\server\te_sparks.cpp"
+		$File "$SRCDIR\game\server\te_sprite.cpp"
+		$File "$SRCDIR\game\server\te_spritespray.cpp"
+		$File "$SRCDIR\game\server\te_worlddecal.cpp"
+		$File "$SRCDIR\game\server\timedeventmgr.cpp"
+		$File "$SRCDIR\game\server\toolframework_server.cpp"
+		$File "$SRCDIR\game\server\trains.cpp"
+		$File "$SRCDIR\game\server\triggers.cpp"
+		$File "$SRCDIR\game\server\util.cpp"
+		$File "$SRCDIR\game\server\variant_t.cpp"
+		$File "$SRCDIR\game\server\vehicle_base.cpp"
+		$File "$SRCDIR\game\server\vehicle_baseserver.cpp"
+		$File "$SRCDIR\game\server\vguiscreen.cpp"
+		$File "$SRCDIR\game\server\waterbullet.cpp"
+		$File "$SRCDIR\game\server\WaterLODControl.cpp"
+		$File "$SRCDIR\game\server\wcedit.cpp"
+		$File "$SRCDIR\game\server\weight_button.cpp"
+		$File "$SRCDIR\game\server\world.cpp"
+	}
+	$Folder "Link Libraries (archive members in pull order)"
+	{
+		// libtier1.a
+		//   tier1/bitbuf.cpp
+		//   tier1/characterset.cpp
+		//   tier1/checksum_crc.cpp
+		//   tier1/checksum_md5.cpp
+		//   tier1/convar.cpp
+		//   tier1/datamanager.cpp
+		//   tier1/generichash.cpp
+		//   tier1/interface.cpp
+		//   tier1/KeyValues.cpp
+		//   tier1/mempool.cpp
+		//   tier1/memstack.cpp
+		//   tier1/stringpool.cpp
+		//   tier1/strtools.cpp
+		//   tier1/strtools_unicode.cpp
+		//   tier1/tier1.cpp
+		//   tier1/utlbuffer.cpp
+		//   tier1/utlstring.cpp
+		//   tier1/utlsymbol.cpp
+		//   tier1/qsort_s.cpp
+		//   tier1/exprevaluator.cpp
+		// libchoreoobjects.a
+		//   game/shared/choreoactor.cpp
+		//   game/shared/choreochannel.cpp
+		//   game/shared/choreoevent.cpp
+		//   game/shared/choreoscene.cpp
+		// libdmxloader.a
+		//   dmxloader/dmxelement.cpp
+		//   dmxloader/dmxloader.cpp
+		//   dmxloader/dmxloadertext.cpp
+		//   dmxloader/dmxserializationdictionary.cpp
+		//   dmxloader/dmxattribute.cpp
+		// libmathlib.a
+		//   mathlib/IceKey.cpp
+		//   mathlib/mathlib_base.cpp
+		//   mathlib/sse.cpp
+		//   mathlib/sseconst.cpp
+		//   mathlib/vmatrix.cpp
+		//   mathlib/color_conversion.cpp
+		// libparticles.a
+		//   particles/particles.cpp
+		//   particles/psheet.cpp
+		// libtier2.a
+		//   public/materialsystem/MaterialSystemUtil.cpp
+		//   tier2/meshutils.cpp
+		//   tier2/tier2.cpp
+		// libtier3.a
+		//   tier3/tier3.cpp
+		// libtier1.a
+		//   tier1/uniqueid.cpp
+		//   tier1/utlbinaryblock.cpp
+		//   tier1/utlbufferutil.cpp
+		// libmathlib.a
+		//   mathlib/randsse.cpp
+	}
+}
