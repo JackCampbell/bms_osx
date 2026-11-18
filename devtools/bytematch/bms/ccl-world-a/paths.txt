@@ -16,7 +16,7 @@
 215	game/client/bms/c_env_pinch.cpp
 217	game/client/bms/c_func_bm_tracktrain.cpp
 238	game/client/bms/init_0238_cl_dlight_manager_debug.cpp
-239	game/client/bms/init_0239_CMusicTrack.cpp
+239	game/client/bms/c_music_track.cpp
 240	game/client/bms/init_0240_cl_dbg_music_tracks.cpp
 241	game/client/bms/init_0241_cl_hitsounds.cpp
 242	game/client/bms/init_0242.cpp
