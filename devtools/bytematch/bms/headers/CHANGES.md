@@ -50,7 +50,9 @@ engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
 | bms-client-networkvar-noconstruct (bms-client-r2) | already in (26) | same change; server_srv +482/-21 with `!=` |
 | bms-client-iclientrenderable (bms-client-r2) | already in (8) | identical |
 | bms-client-viewsetup.md (bms-client-r2) | applied (30) | CS:GO members fit every retail constructor store; 328 bytes |
-| small-gametrace-worldsurfaceindex, small-istudiorender-overridetype | measured in (31) | |
+| small-gametrace-worldsurfaceindex, small-istudiorender-overridetype | applied (31) | measured across engine, engine_srv, server_srv, vphysics_srv, studiorender_srv |
+| render-headers-shader-macros, render-headers-gbuffer-flag, render-headers-renderparm-wind (bms-render-r2 9d859c3a) | applied (32) | block shaderapidx9 and the shader DLLs in the integrated tree |
+| tier-appsystemgroup, tier-filesystem-init-posix (bms-tier-r3 6f2e8f2d) | see (33) | |
 | server lane: `CSoundParameters` 172 bytes | no change needed | already 176 since (14); see below |
 
 ### CSoundParameters is 176 bytes
@@ -363,6 +365,29 @@ public/view_shared.h) then put every later member on a retail store: 56,
 `VMatrix` at 260, a 1-bit field at 324 cleared with `andb $-2` (CS:GO's
 `m_bCSMView:1`) and a byte at 325 (`m_bUnknown325`). sizeof 328 (clang
 probe). Constructor statements follow retail's store order.
+
+### 31. `CGameTrace::worldSurfaceIndex`, `OverrideType_t` (e189700d, f84fa71e)
+
+Measured together with (30) on int-1 25e6a604: engine_srv 6243 -> 6245,
+engine.so 10010 -> 10032 (+20 view-side from (30), +2 enginetrace.o),
+server_srv 17592 -> 17597 (+6 -1), vphysics_srv 1337 -> 1339 (+3 -1),
+studiorender_srv 906 unchanged (its gains need bms-small-r2's
+studiorender code). Lists: `runs/viewsetup_trace_override_*.txt`.
+
+### 32. bms-render-r2's shader headers (13d2a65e, 76af0857, e10c6772)
+
+CS:GO `shadercombosemantics.h` (byte for byte Kisak-Strike 4c2fdc3) and
+Crowbar's `cshader.h` dump macros, `MATERIAL_VAR2_USE_GBUFFER`,
+`GPU_GBUFFER_MODE_ON`, `CBaseShader::UsingGBuffer`,
+`VECTOR_RENDERPARM_WIND_DIRECTION` (10). Taken on bms-render-r2's
+measurements (stdshader_dx9 1394 -> 1740) so integration 2 can build the
+render modules; only shader DLLs and shaderapi include the changed parts.
+
+For bms-render-r2: the G-buffer, god-ray and CSM state structs
+(`GPU_GBufferState_t`, `GPU_GodRayState_t`, `GPU_GBCsmData_t`) still use
+placeholder member names. The CS:GO tree has no Crowbar G-buffer or god-ray
+state, so no names are recovered yet; this changelog will say so here when
+any are.
 
 ## Not done
 
