@@ -16,6 +16,7 @@ RDIS = os.path.join(HERE, '..', 'server', 'rdis.py')
 SO = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/server_srv.so'
 BASES = {'SQUAD_SLOT_': 'LAST_SHARED_SQUADSLOT', 'TASK_': 'LAST_SHARED_TASK', 'COND_': 'LAST_SHARED_CONDITION',
          'SCHED_': 'LAST_SHARED_SCHEDULE'}
+BASEVAL = {'SQUAD_SLOT_': 8, 'TASK_': 150, 'COND_': 72, 'SCHED_': 88}
 
 
 def rodata():
@@ -120,7 +121,8 @@ def main():
             continue
         print(f'\n// ---- enum {k} (first {ent[0][0]})\nenum\n{{')
         for j, (v, n) in enumerate(ent):
-            print(f'\t{n}' + (f' = {BASES[k]}' if j == 0 else '') + f',\t// {v}')
+            extra = f' + {v - BASEVAL[k]}' if j == 0 and v is not None and v > BASEVAL[k] else ''
+            print(f'\t{n}' + (f' = {BASES[k]}{extra}' if j == 0 else '') + f',\t// {v}')
             if j + 1 < len(ent):
                 for g in range(v + 1, ent[j + 1][0]):
                     print(f'\t{n.split("_")[0]}_{cls.upper().replace("CNPC_", "")}_UNUSED_{g},\t// {g} (in the enum, never declared)')
