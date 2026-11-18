@@ -744,6 +744,7 @@ void Panel::Init( int x, int y, int wide, int tall )
 	m_LastNavDirection = ND_NONE;
 	m_bWorldPositionCurrentFrame = false;
 	m_bForceStereoRenderToFrameBuffer = false;
+	m_pSizer = NULL;
 }
 
 //-----------------------------------------------------------------------------
@@ -3797,6 +3798,60 @@ void Panel::SetTall(int tall)
 	ipanel()->SetSize(GetVPanel(), GetWide(), tall);
 }
 
+CSizerBase *Panel::GetSizer()
+{
+	return m_pSizer;
+}
+
+void Panel::SetSizer( CSizerBase *pSizer )
+{
+	delete m_pSizer;
+	m_pSizer = pSizer;
+}
+
+void Panel::GetSizerMinimumSize( int &wide, int &tall )
+{
+	if ( m_pSizer )
+	{
+		m_pSizer->GetMinSize( wide, tall );
+	}
+	else
+	{
+		wide = 5;
+		tall = 5;
+	}
+}
+
+void Panel::GetSizerClientArea( int &x, int &y, int &wide, int &tall )
+{
+	x = 0;
+	y = 0;
+	wide = GetWide();
+	tall = GetTall();
+}
+
+void CSizerBase::RecursiveInvalidateCachedSize()
+{
+	m_nMinXSize = -1;
+	m_nMinYSize = -1;
+	for ( int i = 0; i < m_Members.Count(); i++ )
+	{
+		m_Members[i].RecursiveInvalidateCachedSize();
+	}
+}
+
+void CSizerBase::CSizerMember::RecursiveInvalidateCachedSize()
+{
+	if ( m_pSizer )
+	{
+		m_pSizer->RecursiveInvalidateCachedSize();
+	}
+	else if ( m_pPanel && m_pPanel->GetSizer() )
+	{
+		m_pPanel->GetSizer()->RecursiveInvalidateCachedSize();
+	}
+}
+
 void Panel::SetBuildGroup(BuildGroup* buildGroup)
 {
 	//TODO: remove from old group
@@ -3860,6 +3915,17 @@ void Panel::InternalPerformLayout()
 void Panel::PerformLayout()
 {
 	// this should be overridden to relayout controls
+	if ( m_pSizer )
+	{
+		m_pSizer->RecursiveInvalidateCachedSize();
+
+		int x, y, wide, tall;
+		GetSizerClientArea( x, y, wide, tall );
+		m_pSizer->DoLayout( x, y, wide, tall );
+
+		int nMinWide, nMinTall;
+		m_pSizer->GetMinSize( nMinWide, nMinTall );
+	}
 }
 
 void Panel::InvalidateLayout( bool layoutNow, bool reloadScheme )
@@ -4232,19 +4298,19 @@ void Panel::ApplyAutoResizeSettings(KeyValues *inResourceData)
 	{
 		if ( inResourceData->FindKey( "PinnedCornerOffsetX" ) )
 		{
-			nPinnedCornerOffsetX = scheme()->GetProportionalScaledValueEx( GetScheme(), inResourceData->GetInt( "PinnedCornerOffsetX" ) );
+			nPinnedCornerOffsetX = scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), inResourceData->GetInt( "PinnedCornerOffsetX" ) );
 		}
 		if ( inResourceData->FindKey( "PinnedCornerOffsetY" ) )
 		{
-			nPinnedCornerOffsetY =	scheme()->GetProportionalScaledValueEx( GetScheme(), inResourceData->GetInt( "PinnedCornerOffsetY" ) );
+			nPinnedCornerOffsetY =	scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), inResourceData->GetInt( "PinnedCornerOffsetY" ) );
 		}
 		if ( inResourceData->FindKey( "UnpinnedCornerOffsetX" ) )
 		{
-			nUnpinnedCornerOffsetX = scheme()->GetProportionalScaledValueEx( GetScheme(), inResourceData->GetInt( "UnpinnedCornerOffsetX" ) );
+			nUnpinnedCornerOffsetX = scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), inResourceData->GetInt( "UnpinnedCornerOffsetX" ) );
 		}
 		if ( inResourceData->FindKey( "UnpinnedCornerOffsetY" ) )
 		{
-			nUnpinnedCornerOffsetY = scheme()->GetProportionalScaledValueEx( GetScheme(), inResourceData->GetInt( "UnpinnedCornerOffsetY" ) );
+			nUnpinnedCornerOffsetY = scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), inResourceData->GetInt( "UnpinnedCornerOffsetY" ) );
 		}
 	}
 	else
@@ -4667,8 +4733,8 @@ void Panel::GetSettings( KeyValues *outResourceData )
 	GetPos( x, y );
 	if ( IsProportional() )
 	{
-		x = scheme()->GetProportionalNormalizedValueEx( GetScheme(), x );
-		y = scheme()->GetProportionalNormalizedValueEx( GetScheme(), y );
+		x = scheme()->GetProportionalNormalizedValueEx( GetProportionalMode(), GetScheme(), x );
+		y = scheme()->GetProportionalNormalizedValueEx( GetProportionalMode(), GetScheme(), y );
 	}
 	// correct for alignment
 	if (_buildModeFlags & BUILDMODE_SAVE_XPOS_RIGHTALIGNED)
@@ -4718,8 +4784,8 @@ void Panel::GetSettings( KeyValues *outResourceData )
 	GetSize( wide, tall );
 	if ( IsProportional() )
 	{
-		wide = scheme()->GetProportionalNormalizedValueEx( GetScheme(), wide );
-		tall = scheme()->GetProportionalNormalizedValueEx( GetScheme(), tall );
+		wide = scheme()->GetProportionalNormalizedValueEx( GetProportionalMode(), GetScheme(), wide );
+		tall = scheme()->GetProportionalNormalizedValueEx( GetProportionalMode(), GetScheme(), tall );
 	}
 
 	int z = ipanel()->GetZPos(GetVPanel());
@@ -5650,17 +5716,18 @@ const char *Panel::GetEffectiveTooltipText() const
 //-----------------------------------------------------------------------------
 // Purpose: sets the proportional flag on this panel and all it's children
 //-----------------------------------------------------------------------------
-void Panel::SetProportional(bool state)
+void Panel::SetProportional(bool state, int nProportionalMode)
 { 
 	// only do something if the state changes
-	if( state != _flags.IsFlagSet( IS_PROPORTIONAL ) )
+	if( state != _flags.IsFlagSet( IS_PROPORTIONAL ) || nProportionalMode != m_nProportionalMode )
 	{
 		_flags.SetFlag( IS_PROPORTIONAL, state );	
+		m_nProportionalMode = nProportionalMode;
 
 		for(int i=0;i<GetChildCount();i++)
 		{
 			// recursively apply to all children
-			GetChild(i)->SetProportional( IsProportional() );
+			GetChild(i)->SetProportional( IsProportional(), nProportionalMode );
 		}
 	}
 	InvalidateLayout();
@@ -5744,7 +5811,7 @@ public:
 	{
 		void *data = ( void * )( (*entry->m_pfnLookup)( panel ) );
 		float f = *(float *)data;
-		f = scheme()->GetProportionalNormalizedValueEx( panel->GetScheme(), f );
+		f = scheme()->GetProportionalNormalizedValueEx( panel->GetProportionalMode(), panel->GetScheme(), f );
 		kv->SetFloat( entry->name(), f );
 	}
 	
@@ -5752,7 +5819,7 @@ public:
 	{
 		void *data = ( void * )( (*entry->m_pfnLookup)( panel ) );
 		float f = kv->GetFloat( entry->name() );
-		f = scheme()->GetProportionalScaledValueEx( panel->GetScheme(), f );
+		f = scheme()->GetProportionalScaledValueEx( panel->GetProportionalMode(), panel->GetScheme(), f );
 		*(float *)data = f;
 	}
 
@@ -5760,7 +5827,7 @@ public:
 	{
 		void *data = ( void * )( (*entry->m_pfnLookup)( panel ) );
 		float f = atof( entry->defaultvalue() );
-		f = scheme()->GetProportionalScaledValueEx( panel->GetScheme(), f );
+		f = scheme()->GetProportionalScaledValueEx( panel->GetProportionalMode(), panel->GetScheme(), f );
 		*(float *)data = f;
 	}
 };
@@ -5794,7 +5861,7 @@ public:
 	{
 		void *data = ( void * )( (*entry->m_pfnLookup)( panel ) );
 		int i = *(int *)data;
-		i = scheme()->GetProportionalNormalizedValueEx( panel->GetScheme(), i );
+		i = scheme()->GetProportionalNormalizedValueEx( panel->GetProportionalMode(), panel->GetScheme(), i );
 		kv->SetInt( entry->name(), i );
 	}
 	
@@ -5802,14 +5869,14 @@ public:
 	{
 		void *data = ( void * )( (*entry->m_pfnLookup)( panel ) );
 		int i = kv->GetInt( entry->name() );
-		i = scheme()->GetProportionalScaledValueEx( panel->GetScheme(), i );
+		i = scheme()->GetProportionalScaledValueEx( panel->GetProportionalMode(), panel->GetScheme(), i );
 		*(int *)data = i;
 	}
 	virtual void InitFromDefault( Panel *panel, PanelAnimationMapEntry *entry )
 	{
 		void *data = ( void * )( (*entry->m_pfnLookup)( panel ) );
 		int i = atoi( entry->defaultvalue() );
-		i = scheme()->GetProportionalScaledValueEx( panel->GetScheme(), i );
+		i = scheme()->GetProportionalScaledValueEx( panel->GetProportionalMode(), panel->GetScheme(), i );
 		*(int *)data = i;
 	}
 };
@@ -8662,7 +8729,7 @@ int ComputeWide(Panel* pPanel, unsigned int& nBuildFlags, KeyValues *inResourceD
 
 				if (pPanel->IsProportional())
 				{
-					wide = scheme()->GetProportionalNormalizedValue(wide);
+					wide = scheme()->GetProportionalNormalizedValue( pPanel->GetProportionalMode(), wide );
 				}
 			}
 			else if (wstr[0] == 'p' || wstr[0] == 'P')
@@ -8685,12 +8752,12 @@ int ComputeWide(Panel* pPanel, unsigned int& nBuildFlags, KeyValues *inResourceD
 
 		if (nBuildFlags & Panel::BUILDMODE_SAVE_WIDE_PROPORTIONAL_TALL)
 		{
-			wide = scheme()->GetProportionalScaledValueEx(pPanel->GetScheme(), wide);
+			wide = scheme()->GetProportionalScaledValueEx( pPanel->GetProportionalMode(), pPanel->GetScheme(), wide);
 			wide *= flWide;
 		}
 		else if (nBuildFlags & Panel::BUILDMODE_SAVE_WIDE_PROPORTIONAL)
 		{
-			wide = scheme()->GetProportionalScaledValueEx(pPanel->GetScheme(), wide);
+			wide = scheme()->GetProportionalScaledValueEx( pPanel->GetProportionalMode(), pPanel->GetScheme(), wide);
 			wide = nParentWide - wide;
 			wide *= flWide;
 		}
@@ -8703,7 +8770,7 @@ int ComputeWide(Panel* pPanel, unsigned int& nBuildFlags, KeyValues *inResourceD
 			if (pPanel->IsProportional())
 			{
 				// scale the width up to our screen co-ords
-				wide = scheme()->GetProportionalScaledValueEx(pPanel->GetScheme(), wide);
+				wide = scheme()->GetProportionalScaledValueEx( pPanel->GetProportionalMode(), pPanel->GetScheme(), wide);
 			}
 			// now correct the alignment
 			if (nBuildFlags & Panel::BUILDMODE_SAVE_WIDE_FULL)
@@ -8744,7 +8811,7 @@ int ComputeTall(Panel* pPanel, unsigned int& nBuildFlags, KeyValues *inResourceD
 				tall = ComputeWide(pPanel, nBuildFlags, inResourceData, nParentWide, nParentTall, true);
 				if (pPanel->IsProportional())
 				{
-					tall = scheme()->GetProportionalNormalizedValue(tall);
+					tall = scheme()->GetProportionalNormalizedValue( pPanel->GetProportionalMode(), tall );
 				}
 			}
 			else if (tstr[0] == 'p' || tstr[0] == 'P')
@@ -8767,13 +8834,13 @@ int ComputeTall(Panel* pPanel, unsigned int& nBuildFlags, KeyValues *inResourceD
 
 		if (nBuildFlags & Panel::BUILDMODE_SAVE_TALL_PROPORTIONAL_WIDE)
 		{
-			tall = scheme()->GetProportionalScaledValueEx(pPanel->GetScheme(), tall);
+			tall = scheme()->GetProportionalScaledValueEx( pPanel->GetProportionalMode(), pPanel->GetScheme(), tall);
 			tall *= flTall;
 		}
 		else if (nBuildFlags & Panel::BUILDMODE_SAVE_TALL_PROPORTIONAL)
 		{
 			// scale the height up to our screen co-ords
-			tall = scheme()->GetProportionalScaledValueEx(pPanel->GetScheme(), tall);
+			tall = scheme()->GetProportionalScaledValueEx( pPanel->GetProportionalMode(), pPanel->GetScheme(), tall);
 			tall = nParentTall - tall;
 			tall *= flTall;
 		}
@@ -8786,7 +8853,7 @@ int ComputeTall(Panel* pPanel, unsigned int& nBuildFlags, KeyValues *inResourceD
 			if (pPanel->IsProportional())
 			{
 				// scale the height up to our screen co-ords
-				tall = scheme()->GetProportionalScaledValueEx(pPanel->GetScheme(), tall);
+				tall = scheme()->GetProportionalScaledValueEx( pPanel->GetProportionalMode(), pPanel->GetScheme(), tall);
 			}
 			// now correct the alignment
 			if (nBuildFlags & Panel::BUILDMODE_SAVE_TALL_FULL)
@@ -8842,7 +8909,7 @@ int ComputePos( Panel* pPanel, const char *pszInput, int &nPos, const int& nSize
 		if ( pPanel->IsProportional() )
 		{
 			int nOldPos = nNewPos;
-			nNewPos = scheme()->GetProportionalScaledValueEx( pPanel->GetScheme(), nNewPos );
+			nNewPos = scheme()->GetProportionalScaledValueEx( pPanel->GetProportionalMode(), pPanel->GetScheme(), nNewPos );
 			flProportion = (float)nNewPos / (float)nOldPos;
 		}
 

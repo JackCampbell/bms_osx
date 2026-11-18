@@ -1,0 +1,182 @@
+diff --git a/public/vgui/IClientPanel.h b/public/vgui/IClientPanel.h
+index ff964973..781c4c2c 100644
+--- a/public/vgui/IClientPanel.h
++++ b/public/vgui/IClientPanel.h
+@@ -71,6 +71,7 @@ public:
+ 	virtual HScheme GetScheme() = 0;
+ 	// gets whether or not this panel should scale with screen resolution
+ 	virtual bool IsProportional() = 0;
++	virtual int GetProportionalMode() = 0;
+ 	// auto-deletion
+ 	virtual bool IsAutoDeleteSet() = 0;
+ 	// deletes this
+diff --git a/public/vgui/IPanel.h b/public/vgui/IPanel.h
+index a0313e00..b7cfc78d 100644
+--- a/public/vgui/IPanel.h
++++ b/public/vgui/IPanel.h
+@@ -72,6 +72,7 @@ public:
+ 	virtual HScheme GetScheme(VPANEL vguiPanel) = 0;
+ 	// gets whether or not this panel should scale with screen resolution
+ 	virtual bool IsProportional(VPANEL vguiPanel) = 0;
++	virtual int GetProportionalMode(VPANEL vguiPanel) = 0;
+ 	// returns true if auto-deletion flag is set
+ 	virtual bool IsAutoDeleteSet(VPANEL vguiPanel) = 0;
+ 	// deletes the Panel * associated with the vpanel
+diff --git a/public/vgui/IScheme.h b/public/vgui/IScheme.h
+index 25b221ea..cbe288d3 100644
+--- a/public/vgui/IScheme.h
++++ b/public/vgui/IScheme.h
+@@ -103,19 +103,26 @@ public:
+ 
+ 	// gets the proportional coordinates for doing screen-size independant panel layouts
+ 	// use these for font, image and panel size scaling (they all use the pixel height of the display for scaling)
+-	virtual int GetProportionalScaledValue( int normalizedValue) = 0;
+-	virtual int GetProportionalNormalizedValue(int scaledValue) = 0;
++	// nProportionalMode selects the base height: 0 = 480, 1 = 1080 (see IClientPanel::GetProportionalMode)
++	virtual int GetProportionalScaledValue( int nProportionalMode, int normalizedValue ) = 0;
++	virtual int GetProportionalNormalizedValue( int nProportionalMode, int scaledValue ) = 0;
+ 
+ 	// loads a scheme from a file
+ 	// first scheme loaded becomes the default scheme, and all subsequent loaded scheme are derivitives of that
+ 	virtual HScheme LoadSchemeFromFileEx( VPANEL sizingPanel, const char *fileName, const char *tag) = 0;
+ 	// gets the proportional coordinates for doing screen-size independant panel layouts
+ 	// use these for font, image and panel size scaling (they all use the pixel height of the display for scaling)
+-	virtual int GetProportionalScaledValueEx( HScheme scheme, int normalizedValue ) = 0;
+-	virtual int GetProportionalNormalizedValueEx( HScheme scheme, int scaledValue ) = 0;
++	virtual int GetProportionalScaledValueEx( int nProportionalMode, HScheme scheme, int normalizedValue ) = 0;
++	virtual int GetProportionalNormalizedValueEx( int nProportionalMode, HScheme scheme, int scaledValue ) = 0;
+ 
+ 	// Returns true if image evicted, false otherwise
+ 	virtual bool DeleteImage( const char *pImageName ) = 0;
++
++	// 480-base forms of the calls above
++	int GetProportionalScaledValue( int normalizedValue ) { return GetProportionalScaledValue( 0, normalizedValue ); }
++	int GetProportionalNormalizedValue( int scaledValue ) { return GetProportionalNormalizedValue( 0, scaledValue ); }
++	int GetProportionalScaledValueEx( HScheme scheme, int normalizedValue ) { return GetProportionalScaledValueEx( 0, scheme, normalizedValue ); }
++	int GetProportionalNormalizedValueEx( HScheme scheme, int scaledValue ) { return GetProportionalNormalizedValueEx( 0, scheme, scaledValue ); }
+ };
+ 
+ #define VGUI_SCHEME_INTERFACE_VERSION "VGUI_Scheme010"
+diff --git a/public/vgui_controls/Panel.h b/public/vgui_controls/Panel.h
+index 5d1abd1f..70af768c 100644
+--- a/public/vgui_controls/Panel.h
++++ b/public/vgui_controls/Panel.h
+@@ -50,6 +50,7 @@ namespace vgui
+ #if defined( VGUI_USEKEYBINDINGMAPS )
+ struct PanelKeyBindingMap;
+ #endif
++class CSizerBase;
+ //-----------------------------------------------------------------------------
+ // Purpose: Helper functions to construct vgui panels
+ //
+@@ -503,7 +504,8 @@ public:
+ 
+ 	// proportional mode settings
+ 	virtual bool IsProportional() { return _flags.IsFlagSet( IS_PROPORTIONAL ); }
+-	virtual void SetProportional(bool state);
++	virtual int GetProportionalMode() { return m_nProportionalMode; }
++	virtual void SetProportional(bool state, int nProportionalMode = 0);
+ 
+ 	// input interest
+ 	virtual void SetMouseInputEnabled( bool state );
+@@ -811,6 +813,14 @@ private:
+ 	MESSAGE_FUNC( InternalMove, "Move" );
+ 	virtual void InternalFocusChanged(bool lost);	// called when the focus gets changed
+ 
++public:
++	// sizers
++	virtual void GetSizerMinimumSize( int &wide, int &tall );
++	virtual void GetSizerClientArea( int &x, int &y, int &wide, int &tall );
++	CSizerBase *GetSizer();
++	void SetSizer( CSizerBase *pSizer );
++private:
++
+ 	void PreparePanelMap( PanelMap_t *panelMap );
+ 
+ 	bool InternalRequestInfo( PanelAnimationMap *map, KeyValues *outputData );
+@@ -887,6 +897,7 @@ private:
+ 	byte			_pinToSiblingCorner;		// the corner of the sibling panel we're pinned to
+ 	byte			_pinCornerToSibling;		// the corner of our panel that we're pinning to our sibling
+ 	PHandle			m_pinSibling;
++	int				m_nProportionalMode = 0;	// base height for proportional values: 0 = 480, 1 = 1080
+ 
+ 	CUtlString	m_sNavUpName;
+ 	PHandle		m_NavUp;
+@@ -941,6 +952,9 @@ private:
+ 	//=============================================================================
+ 	// HPE_END
+ 	//=============================================================================	
++
++	CSizerBase		*m_pSizer;
++
+ 	friend class BuildGroup;
+ 	friend class BuildModeDialog;
+ 	friend class PHandle;
+@@ -1034,6 +1048,67 @@ enum EOperator
+ };
+ int ComputePos( Panel* pPanel, const char *pszInput, int &nPos, const int& nSize, const int& nParentSize, const bool& bX, EOperator eOp );
+ 
++//-----------------------------------------------------------------------------
++// Purpose: Sizers lay out a panel's children (Panel::SetSizer, Panel::PerformLayout)
++//-----------------------------------------------------------------------------
++enum ESizerOrientation
++{
++	ESLD_HORIZONTAL,
++	ESLD_VERTICAL,
++};
++
++class CSizerBase
++{
++public:
++	CSizerBase();
++	virtual ~CSizerBase();
++
++	void RecursiveInvalidateCachedSize();
++
++	void GetMinSize( int &OutX, int &OutY )
++	{
++		if ( m_nMinXSize == -1 || m_nMinYSize == -1 )
++		{
++			CalculateSize();
++		}
++		OutX = m_nMinXSize;
++		OutY = m_nMinYSize;
++	}
++
++	virtual void DoLayout( int BaseX, int BaseY, int SizeX, int SizeY ) = 0;
++	virtual void CalculateSize() = 0;
++
++protected:
++	struct CSizerMember
++	{
++		void RecursiveInvalidateCachedSize();
++
++		Panel *m_pPanel;
++		CSizerBase *m_pSizer;
++		int m_nPadding;
++		int m_nUnknown0C;
++		int m_nUnknown10;
++		int m_nUnknown14;
++		int m_nUnknown18;
++	};
++
++	CUtlVector< CSizerMember > m_Members;
++	int m_nMinXSize;
++	int m_nMinYSize;
++};
++
++class CBoxSizer : public CSizerBase
++{
++public:
++	CBoxSizer( ESizerOrientation eOrientation );
++
++	virtual void DoLayout( int BaseX, int BaseY, int SizeX, int SizeY );
++	virtual void CalculateSize();
++
++protected:
++	ESizerOrientation m_eOrientation;
++};
++
+ 
+ } // namespace vgui
+ 
