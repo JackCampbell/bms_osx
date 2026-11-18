@@ -719,7 +719,7 @@ CCascadeLightManager::CCascadeLightManager() :
 	m_curViewModelState.m_CSMParallelSplit.Init( 2, MAX_SUN_LIGHT_SHADOW_CASCADE_SIZE, false );
 	m_staticState.m_CSMParallelSplit.Init( 2, 1, true );
 
-	V_memset( m_nUnknown9908, 0, sizeof( m_nUnknown9908 ) );
+	V_memset( m_pMaterials, 0, sizeof( m_pMaterials ) );
 	m_bUnknown992e = false;
 	m_nFramesSinceLevelInit = 0;
 	m_bStaticCacheDirty = false;
@@ -794,10 +794,9 @@ static bool OSX_HardwareGoodEnoughForCSMs()
 
 void CCascadeLightManager::ShutdownRenderTargets()
 {
-	// This purposely does NOT actually destroy the render targets here, to clone the (strange, but well tested?) behavior of the clientshadowmgr.cpp.
-	// Not destroying the shadow buffers when baseclientrendertargets.cpp calls this method is beneficial when loading HDR maps, which triggers a recreation of the well known 
-	// render targets during level load.
 	CsmDbgMsg( "C_CascadeLight::ShutdownRenderTargets\n" );
+
+	DeinitRenderTargets();
 }
 
 void CCascadeLightManager::LevelInitPreEntity()
@@ -808,6 +807,15 @@ void CCascadeLightManager::LevelInitPreEntity()
 void CCascadeLightManager::LevelInitPostEntity()
 {
 	CsmDbgMsg( "C_CascadeLight::LevelInitPostEntity\n" );
+
+	m_nFramesSinceLevelInit = 0;
+	m_bStaticCacheDirty = true;
+}
+
+void CCascadeLightManager::OnRestore()
+{
+	m_nFramesSinceLevelInit = 0;
+	m_bStaticCacheDirty = true;
 }
 
 void CCascadeLightManager::LevelShutdownPreEntity()
@@ -835,10 +843,37 @@ void CCascadeLightManager::DeinitRenderTargets()
 
 	if ( m_bRenderTargetsAllocated )
 	{
-		m_DummyColorTexture.Shutdown();
+		m_ShadowDepthTextureStatic.Shutdown();
 		m_ShadowDepthTexture.Shutdown();
+		m_DummyColorTexture.Shutdown();
+
+		if ( m_pMaterials[0] )
+			m_pMaterials[0]->DecrementReferenceCount();
+		m_pMaterials[0] = NULL;
+		if ( m_pMaterials[1] )
+			m_pMaterials[1]->DecrementReferenceCount();
+		m_pMaterials[1] = NULL;
+		if ( m_pMaterials[2] )
+			m_pMaterials[2]->DecrementReferenceCount();
+		m_pMaterials[2] = NULL;
+		if ( m_pMaterials[3] )
+			m_pMaterials[3]->DecrementReferenceCount();
+		m_pMaterials[3] = NULL;
+		if ( m_pMaterials[4] )
+			m_pMaterials[4]->DecrementReferenceCount();
+		m_pMaterials[4] = NULL;
+
+		m_ShadowDepthTexture.Shutdown();
+		m_ShadowDepthTextureStatic.Shutdown();
+		m_ShadowBufferTexture.Shutdown();
 		
 		m_bRenderTargetsAllocated = false;
+		m_bUnknown992e = false;
+		m_nFramesSinceLevelInit = 0;
+		m_bStaticCacheDirty = false;
+		m_nUnknown9938 = 0;
+		m_bUnknown993c = false;
+		m_bUnknown993d = false;
 	}
 }
 
@@ -1296,72 +1331,70 @@ void CCascadeLightManager::UnlockAllShadowDepthTextures()
 	{
 		CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
 		pRenderContext->SetCascadedShadowMapping( false );
+		pRenderContext->SetCascadedShadowMappingState( GetActiveState().m_CSMParallelSplit.GetLightState().m_SunLightShaderParams, NULL );
 
 		m_bCSMIsActive = false;
 	}
+}
+
+void CCascadeLightManager::DisableCSM( bool bUnused )
+{
+	CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
+	m_bCSMIsActive = false;
+	pRenderContext->SetCascadedShadowMapping( false );
+	pRenderContext->SetCascadedShadowMappingState( GetActiveState().m_CSMParallelSplit.GetLightState().m_SunLightShaderParams, NULL );
+}
+
+void CCascadeLightManager::RequestCSMActive()
+{
+	m_bCSMIsActive = true;
+}
+
+bool CCascadeLightManager::GetUnknown992e() const
+{
+	return m_bUnknown992e;
 }
 
 void CCascadeLightManager::BeginViewModelRendering()
 {
-	if ( !IsEnabledAndActive() || !m_bStateIsValid || !cl_csm_viewmodel_shadows.GetBool() )
+	if ( !IsEnabledAndActive() || !m_bStateIsValid )
 		return;
 
-	if ( ( !IsGameConsole() ) &&
-		 ( GetCSMQualityMode() == CSMQUALITY_VERY_LOW ) )
-		return;
-			
-	m_bCSMIsActive = true;
+	if ( !cl_csm_viewmodel_shadows.GetBool() )
+		DisableCSM( false );
 
-	CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
-	pRenderContext->SetCascadedShadowMapping( true );
-
-	CascadedShadowMappingState_t &viewModelShaderParams = m_curViewModelState.m_CSMParallelSplit.GetLightState().m_SunLightShaderParams;
-	viewModelShaderParams.m_bIsRenderingViewModels = true;
-
-	pRenderContext->SetCascadedShadowMappingState( viewModelShaderParams, m_ShadowDepthTexture );
+	m_curViewModelState.m_CSMParallelSplit.GetLightState().m_SunLightShaderParams.m_bIsRenderingViewModels = true;
 }
 
 void CCascadeLightManager::EndViewModelRendering()
 {
-	if ( !IsEnabledAndActive() || !m_bStateIsValid || !cl_csm_viewmodel_shadows.GetBool() )
+	if ( !IsEnabledAndActive() || !m_bStateIsValid )
 		return;
 
-	if ( ( !IsGameConsole() ) &&
-		 ( GetCSMQualityMode() == CSMQUALITY_VERY_LOW ) )
-		return;
+	if ( !cl_csm_viewmodel_shadows.GetBool() )
+		m_bCSMIsActive = true;
 
-	if ( m_bCSMIsActive )
-	{
-		CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
-		pRenderContext->SetCascadedShadowMapping( false );
-
-		m_bCSMIsActive = false;
-
-		// 7LS - poke is view model rendering, testing, should move to somewhere more sensible
-		m_curViewModelState.m_CSMParallelSplit.GetLightState().m_SunLightShaderParams.m_bIsRenderingViewModels = false;
-	}
+	m_curViewModelState.m_CSMParallelSplit.GetLightState().m_SunLightShaderParams.m_bIsRenderingViewModels = false;
 }
 
 void CCascadeLightManager::BeginReflectionView()
 {
-	if ( !m_bCSMIsActive )
+	if ( !IsEnabledAndActive() || !m_bStateIsValid )
 		return;
 	if ( ( GetCSMQualityMode() > CSMQUALITY_LOW ) && !cl_csm_force_no_csm_in_reflections.GetBool() )
 		return;
 
-	CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
-	pRenderContext->SetCascadedShadowMapping( false );
+	DisableCSM( false );
 }
 
 void CCascadeLightManager::EndReflectionView()
 {
-	if ( !m_bCSMIsActive )
+	if ( !IsEnabledAndActive() || !m_bStateIsValid )
 		return;
 	if ( ( GetCSMQualityMode() > CSMQUALITY_LOW ) && !cl_csm_force_no_csm_in_reflections.GetBool() )
 		return;
 
-	CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
-	pRenderContext->SetCascadedShadowMapping( true );
+	m_bCSMIsActive = true;
 }
 
 void CCascadeLightManager::DumpStatus()

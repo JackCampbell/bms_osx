@@ -142,6 +142,10 @@ public:
 	void BeginReflectionView();
 	void EndReflectionView();
 
+	void DisableCSM( bool bUnused );
+	void RequestCSMActive();
+	bool GetUnknown992e() const;
+
 	void Draw3DDebugInfo();
 	void Draw2DDebugInfo();
 
@@ -220,7 +224,7 @@ private:
 	CTextureReference m_ShadowDepthTextureStatic;
 	CTextureReference m_ShadowBufferTexture;
 
-	int m_nUnknown9908[5];
+	IMaterial *m_pMaterials[5];
 
 	float m_flRotX[2], m_flRotY[2];
 
