@@ -125,7 +125,7 @@ enum Class_T
 	NUM_AI_CLASSES,
 
 	CLASS_HEADCRAB = CLASS_ALIEN_PREY,
-	CLASS_ANTLION = CLASS_ICHTHYOSAUR,	// only for bms/npc_ichthyosaur.cpp until bms-cb-npc1 takes requests/server-r2-cb-npc1-ichthyosaur-class.patch
+	CLASS_ANTLION = CLASS_ICHTHYOSAUR,	// only for the relocated SDK copy bms/npc_barnacle.cpp until its owner replaces it
 };
 
 #elif defined( HL1_DLL )
