@@ -63,7 +63,7 @@ void CNPC_NihilanthPylon::Spawn( void )
 		szModel = PYLON_MODEL;
 	}
 
-	SetCollisionGroup( HL2COLLISION_GROUP_COMBINE_BALL );
+	SetCollisionGroup( BMSCOLLISION_GROUP_NIHILANTH );
 	PrecacheModel( szModel );
 	SetModel( szModel );
 	Precache();
