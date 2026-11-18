@@ -42,6 +42,17 @@ enum BlackMesaWeaponID_t
 	WEAPON_MAX
 };
 
+#define ITEM_MAX		30
+#define AMMO_MAX		17
+#define DETENATOR_MAX	22
+
 const char *WeaponIDToClassname( int iWeaponID );
+int ClassnameToWeaponID( const char *pszClassname );
+const char *ItemIDToClassname( int iItemID );
+int ClassnameToItemID( const char *pszClassname );
+const char *AmmoIDToAmmoName( int iAmmoID );
+int AmmoNameToAmmoID( const char *pszAmmoName );
+const char *DetenatorIDToClassname( int iDetenatorID );
+int ClassnameToDetenatorID( const char *pszClassname );
 
 #endif // BMS_SHAREDDEFS_H
