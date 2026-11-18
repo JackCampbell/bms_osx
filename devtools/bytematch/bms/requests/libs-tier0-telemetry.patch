@@ -1,0 +1,25 @@
+Request from bms-libs to bms-tier: no RAD Telemetry on Linux.
+
+Retail Linux modules contain no Telemetry code (no g_Telemetry / tmZone in any _srv module;
+the linux survey found the same for tier0's vprof). The leak enables RAD_TELEMETRY_ENABLED
+for _LINUX, so every VPROF_* and TM_ZONE expansion adds a tmEnter/tmLeave sequence.
+Building with -DRAD_TELEMETRY_DISABLED gives identical objects to this patch.
+(Windows left as is; check the Windows binaries before changing it there.)
+
+Measured in bms-libs (fn% / bytes%, other request patches applied, before -> after):
+  datacache 75.6/30.9 -> 78.5/39.4, studiorender 91.8/80.1 -> 92.5/83.1,
+  replay 89.4/59.2 -> 92.9/81.9; soundemittersystem, scenefilecache, shaderapiempty unchanged.
+
+diff --git a/public/tier0/vprof_telemetry.h b/public/tier0/vprof_telemetry.h
+index 740f3817..4ffe162f 100644
+--- a/public/tier0/vprof_telemetry.h
++++ b/public/tier0/vprof_telemetry.h
+@@ -10,7 +10,7 @@
+ 
+ #if !defined( MAKE_VPC )
+ 
+-#if !defined( RAD_TELEMETRY_DISABLED ) && ( defined( IS_WINDOWS_PC ) || defined( _LINUX ) )
++#if !defined( RAD_TELEMETRY_DISABLED ) && defined( IS_WINDOWS_PC )
+ // Rad Telemetry profiling is enabled on Win32 and Win64.
+ #define RAD_TELEMETRY_ENABLED
+ #endif
