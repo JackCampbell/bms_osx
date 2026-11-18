@@ -16,30 +16,54 @@ extern Activity ACT_COMBINE_BUGBAIT;
 //-----------------------------------------------------------------------------
 bool CAI_BurningBehavior::CanSelectSchedule( void )
 {
-	return BaseClass::CanSelectSchedule();
+	return GetOuter()->IsOnFire();
 }
 
 //-----------------------------------------------------------------------------
 int CAI_BurningBehavior::SelectSchedule( void )
 {
-	return BaseClass::SelectSchedule();
+	return SCHED_BURN;
 }
 
 //-----------------------------------------------------------------------------
 void CAI_BurningBehavior::GatherConditionsNotActive( void )
 {
-	BaseClass::GatherConditionsNotActive();
+	if ( GetOuter()->IsOnFire() )
+	{
+		NotifyChangeBehaviorStatus();
+	}
 }
 
 //-----------------------------------------------------------------------------
 void CAI_BurningBehavior::StartTask( const Task_t *pTask )
 {
-	BaseClass::StartTask( pTask );
+	switch ( pTask->iTask )
+	{
+	case TASK_DROP_WEAPON:
+		GetOuter()->Weapon_Drop( GetOuter()->GetActiveWeapon() );
+		TaskComplete();
+		break;
+
+	default:
+		BaseClass::StartTask( pTask );
+		break;
+	}
 }
 
 //-----------------------------------------------------------------------------
 Activity CAI_BurningBehavior::NPC_TranslateActivity( Activity activity )
 {
+	if ( activity == ACT_BURN )
+	{
+		if ( GetOuter()->SelectWeightedSequence( ACT_BURN ) != ACTIVITY_NOT_AVAILABLE )
+			return ACT_BURN;
+
+		if ( GetOuter()->SelectWeightedSequence( ACT_COMBINE_BUGBAIT ) != ACTIVITY_NOT_AVAILABLE )
+			return ACT_COMBINE_BUGBAIT;
+
+		return ACT_COWER;
+	}
+
 	return BaseClass::NPC_TranslateActivity( activity );
 }
 

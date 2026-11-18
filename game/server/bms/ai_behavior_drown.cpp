@@ -15,31 +15,59 @@ Activity ACT_DROWN;
 //-----------------------------------------------------------------------------
 bool CAI_DrowningBehavior::CanSelectSchedule( void )
 {
-	return BaseClass::CanSelectSchedule();
+	return GetOuter()->IsAlive() && GetOuter()->GetWaterLevel() > WL_Feet;
 }
 
 //-----------------------------------------------------------------------------
 int CAI_DrowningBehavior::SelectSchedule( void )
 {
-	return BaseClass::SelectSchedule();
+	return SCHED_DROWN;
 }
 
 //-----------------------------------------------------------------------------
 void CAI_DrowningBehavior::GatherConditionsNotActive( void )
 {
-	BaseClass::GatherConditionsNotActive();
+	if ( GetOuter()->IsAlive() && GetOuter()->GetWaterLevel() > WL_Feet )
+	{
+		NotifyChangeBehaviorStatus();
+	}
 }
 
 //-----------------------------------------------------------------------------
 void CAI_DrowningBehavior::StartTask( const Task_t *pTask )
 {
-	BaseClass::StartTask( pTask );
+	switch ( pTask->iTask )
+	{
+	case TASK_DROWN:
+		GetOuter()->SetIdealActivity( ACT_DROWN );
+		break;
+
+	default:
+		BaseClass::StartTask( pTask );
+		break;
+	}
 }
 
 //-----------------------------------------------------------------------------
 void CAI_DrowningBehavior::RunTask( const Task_t *pTask )
 {
-	BaseClass::RunTask( pTask );
+	switch ( pTask->iTask )
+	{
+	case TASK_DROWN:
+		{
+			CAI_BaseNPC *pOuter = GetOuter();
+			pOuter->AutoMovement();
+			if ( pOuter->IsSequenceFinished() )
+			{
+				pOuter->OnTakeDamage( CTakeDamageInfo( pOuter, pOuter, pOuter->GetHealth() * 2, DMG_DROWN ) );
+			}
+		}
+		break;
+
+	default:
+		BaseClass::RunTask( pTask );
+		break;
+	}
 }
 
 AI_BEGIN_CUSTOM_SCHEDULE_PROVIDER( CAI_DrowningBehavior )
