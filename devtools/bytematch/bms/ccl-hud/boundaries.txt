@@ -8,3 +8,6 @@
 0x425600 0x425950 289
 # ProxyUIRootPanel's input forwarders call BMSGameUI() out of line, so they open TU 280, not 278.
 0x4142a0 0x414650 280
+# ProxyUIEngineClient's simple slots (wrappers over BMSGameUI()'s interfaces) follow C_PropWebBurnable's
+# constructor; the manifest gave them to link 274 (ccl-npc-weapons), but they open TU 275.
+0x3fe090 0x3ff3e0 275

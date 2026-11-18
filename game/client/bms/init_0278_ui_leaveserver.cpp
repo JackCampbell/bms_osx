@@ -296,13 +296,13 @@ void ProxyGameUI::Shutdown()
 
 void ProxyGameUI::OnGameUIHidden()
 {
-	GetProxyUIRootPanel()->ReleaseInput();
+	GetProxyUIRootPanel()->HideCharacterPreview();
 	m_pData->m_pExternalUI->onGameUIHidden();
 }
 
 void ProxyGameUI::OnLevelLoadingStarted( const char *levelName, bool bLocalServer, bool bShowProgressDialog )
 {
-	GetProxyUIRootPanel()->ReleaseInput();
+	GetProxyUIRootPanel()->HideCharacterPreview();
 	m_pData->m_bLevelLoading = true;
 	m_pData->m_bTeamSelectionRequested = false;
 	if ( m_pData->m_bLevelLoadingFinishedPending )

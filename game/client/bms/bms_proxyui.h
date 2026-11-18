@@ -233,7 +233,11 @@ class ProxyUIRootPanel : public vgui::Panel
 public:
 	void Update( float flFrameTime );
 	void SetExternalUI( IProxyExternalUI *pExternalUI );
-	void ReleaseInput();
+	bool CompareExchangeShareableTextureLock( unsigned int nExpected, unsigned int nDesired );
+	unsigned int LoadShareableTextureLock();
+	void RequestKeyCapture();
+	void ShowCharacterPreview( const char *pModel, int nSkin, float flYaw, int x, int y, int w, int h );
+	void HideCharacterPreview();
 };
 
 ProxyUIRootPanel *GetProxyUIRootPanel();
