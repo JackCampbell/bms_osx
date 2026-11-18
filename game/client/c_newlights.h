@@ -59,10 +59,10 @@ struct newGodRaysPoint_t
 		m_flDistFactor = 1.0f;
 		m_flDiskRadius = 0.02f;
 		m_vecColorInner.Init( 0.6f, 0.8f, 1.0f );
-		m_vecColorOuter.Init( 0.6f, 0.8f, 1.0f );
+		m_vecColorRays.Init( 0.6f, 0.8f, 1.0f );
 		m_flUnknown40 = 0.0f;
-		m_vecColorRays.Init( 1.0f, 1.0f, 1.0f );
-		m_flUnknown50 = 0.6f;
+		m_flUnknown44 = 1.0f;
+		m_vecColorOuter.Init( 1.0f, 1.0f, 0.6f );
 		m_bUnknown74 = false;
 		m_flAlphaDiskInner = 1.0f;
 		m_flAlphaDiskOuter = 1.0f;
@@ -77,10 +77,10 @@ struct newGodRaysPoint_t
 	float		m_flDistFactor;
 	float		m_flDiskRadius;
 	Vector		m_vecColorInner;
-	Vector		m_vecColorOuter;
-	float		m_flUnknown40;
 	Vector		m_vecColorRays;
-	float		m_flUnknown50;
+	float		m_flUnknown40;
+	float		m_flUnknown44;
+	Vector		m_vecColorOuter;
 	float		m_flUnknown54[8];
 	bool		m_bUnknown74;
 	float		m_flAlphaDiskInner;
@@ -177,6 +177,9 @@ public:
 	virtual bool			ShouldDraw() { return m_bEnabled; }
 	virtual RenderGroup_t	GetRenderGroup() { return RENDER_GROUP_COUNT; }
 	virtual int				DrawModel( int flags );
+
+	void		UpdateLight( void );
+	void		UpdateGodRays( void );
 
 	int			m_nUnknown68c;
 	bool		m_bLEditorSelected;

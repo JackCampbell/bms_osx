@@ -226,6 +226,46 @@ void C_NewLightPoint::Activate( void )
 	BaseClass::Activate();
 }
 
+static inline void ColorToLinear( Vector &vecOut, const color32 &color, float flScale )
+{
+	vecOut.x = GammaToLinearFullRange( color.r * ( 1.0f / 255.0f ) );
+	vecOut.y = GammaToLinearFullRange( color.g * ( 1.0f / 255.0f ) );
+	vecOut.z = GammaToLinearFullRange( color.b * ( 1.0f / 255.0f ) );
+	vecOut *= color.a * ( 1.0f / 255.0f ) * flScale;
+}
+
+void C_NewLightPoint::ClientThink( void )
+{
+	switch ( m_nUnknown68c )
+	{
+	case 1:
+		{
+			float flStyle = CNewRenderer::GetLightStyleValue( m_iStyle );
+			if ( nr_debug_force_lightstyle.GetInt() > 0 )
+			{
+				flStyle = CNewRenderer::GetDebugLightStyleValue( nr_debug_force_lightstyle.GetInt() );
+			}
+			m_Light.m_flMaxDist = flStyle * m_fIntensity;
+			ColorToLinear( m_GodRays.m_vecColorInner, m_tColorInner, flStyle );
+			ColorToLinear( m_GodRays.m_vecColorRays, m_tColorRays, flStyle );
+			ColorToLinear( m_GodRays.m_vecColorOuter, m_tColorOuter, flStyle );
+		}
+		break;
+
+	case 2:
+		UpdateLight();
+		break;
+
+	case 4:
+		UpdateLight();
+	case 3:
+		UpdateGodRays();
+		break;
+	}
+
+	BaseClass::ClientThink();
+}
+
 void C_NewLightPoint::Release( void )
 {
 	g_NewRenderer.RemovePointLight( &m_Light );
