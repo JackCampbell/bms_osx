@@ -252,18 +252,18 @@ public:
 	virtual bool IsLightDamage( CTakeDamageInfo const& a0 );
 	virtual bool IsHeavyDamage( CTakeDamageInfo const& a0 );
 	virtual bool ShouldProbeCollideAgainstEntity( CBaseEntity* a0 );
-	virtual void SelectScheduleIntro();
-	virtual void SelectScheduleDefault();
-	virtual void SelectScheduleChase();
-	virtual void SelectScheduleDefault2();
-	virtual void SelectScheduleFinalArena();
-	virtual void SelectScheduleFinalArena2();
-	virtual void SelectScheduleFinalArena3();
-	virtual void SelectScheduleMapBCliff();
-	virtual void SelectScheduleHealingIsland( bool a0 );
-	virtual void SelectScheduleMapCCrystalCaves();
-	virtual void SelectScheduleMapCChase();
-	virtual void SelectScheduleMapACaveRun();
+	virtual int SelectScheduleIntro();
+	virtual int SelectScheduleDefault();
+	virtual int SelectScheduleChase();
+	virtual int SelectScheduleDefault2();
+	virtual int SelectScheduleFinalArena();
+	virtual int SelectScheduleFinalArena2();
+	virtual int SelectScheduleFinalArena3();
+	virtual int SelectScheduleMapBCliff();
+	virtual int SelectScheduleHealingIsland( bool a0 );
+	virtual int SelectScheduleMapCCrystalCaves();
+	virtual int SelectScheduleMapCChase();
+	virtual int SelectScheduleMapACaveRun();
 	virtual void SelectModel();
 	void InputSetShoveTarget( inputdata_t &inputdata );
 	void InputSetChargeTarget( inputdata_t &inputdata );
@@ -550,7 +550,7 @@ int CNPC_Gonarch::GetSoundInterests()
 
 void CNPC_Gonarch::DeathSound( CTakeDamageInfo const& a0 )
 {
-	BaseClass::DeathSound( a0 );
+	EmitSound( "NPC_Gonarch.Die" );
 }
 
 float CNPC_Gonarch::MaxYawSpeed()
@@ -590,7 +590,7 @@ int CNPC_Gonarch::MeleeAttack1Conditions( float a0, float a1 )
 
 bool CNPC_Gonarch::IsLightDamage( CTakeDamageInfo const& a0 )
 {
-	return BaseClass::IsLightDamage( a0 );
+	return a0.GetDamage() > 2.0f;
 }
 
 bool CNPC_Gonarch::IsHeavyDamage( CTakeDamageInfo const& a0 )
@@ -603,64 +603,64 @@ bool CNPC_Gonarch::ShouldProbeCollideAgainstEntity( CBaseEntity* a0 )
 	return BaseClass::ShouldProbeCollideAgainstEntity( a0 );
 }
 
-void CNPC_Gonarch::SelectScheduleIntro()
+int CNPC_Gonarch::SelectScheduleIntro()
 {
-	;
+	return 0;
 }
 
-void CNPC_Gonarch::SelectScheduleDefault()
+int CNPC_Gonarch::SelectScheduleDefault()
 {
-	;
+	return 0;
 }
 
-void CNPC_Gonarch::SelectScheduleChase()
+int CNPC_Gonarch::SelectScheduleChase()
 {
-	;
+	return 0;
 }
 
-void CNPC_Gonarch::SelectScheduleDefault2()
+int CNPC_Gonarch::SelectScheduleDefault2()
 {
-	;
+	return SelectScheduleDefault();
 }
 
-void CNPC_Gonarch::SelectScheduleFinalArena()
+int CNPC_Gonarch::SelectScheduleFinalArena()
 {
-	;
+	return 0;
 }
 
-void CNPC_Gonarch::SelectScheduleFinalArena2()
+int CNPC_Gonarch::SelectScheduleFinalArena2()
 {
-	;
+	return 0;
 }
 
-void CNPC_Gonarch::SelectScheduleFinalArena3()
+int CNPC_Gonarch::SelectScheduleFinalArena3()
 {
-	;
+	return 0;
 }
 
-void CNPC_Gonarch::SelectScheduleMapBCliff()
+int CNPC_Gonarch::SelectScheduleMapBCliff()
 {
-	;
+	return 0;
 }
 
-void CNPC_Gonarch::SelectScheduleHealingIsland( bool a0 )
+int CNPC_Gonarch::SelectScheduleHealingIsland( bool a0 )
 {
-	;
+	return 0;
 }
 
-void CNPC_Gonarch::SelectScheduleMapCCrystalCaves()
+int CNPC_Gonarch::SelectScheduleMapCCrystalCaves()
 {
-	;
+	return 0;
 }
 
-void CNPC_Gonarch::SelectScheduleMapCChase()
+int CNPC_Gonarch::SelectScheduleMapCChase()
 {
-	;
+	return 0;
 }
 
-void CNPC_Gonarch::SelectScheduleMapACaveRun()
+int CNPC_Gonarch::SelectScheduleMapACaveRun()
 {
-	;
+	return 0;
 }
 
 void CNPC_Gonarch::SelectModel()
@@ -678,6 +678,7 @@ void CNPC_Gonarch::InputSetChargeTarget( inputdata_t &inputdata )
 
 void CNPC_Gonarch::InputClearChargeTarget( inputdata_t &inputdata )
 {
+	m_hChargeTarget = NULL;
 }
 
 void CNPC_Gonarch::InputSetBallSpitTarget( inputdata_t &inputdata )
@@ -726,6 +727,7 @@ void CNPC_Gonarch::InputChangeGodMode( inputdata_t &inputdata )
 
 void CNPC_Gonarch::InputChangeNPCState( inputdata_t &inputdata )
 {
+	m_NPCState = (NPC_STATE)inputdata.value.Int();
 }
 
 void CNPC_Gonarch::InputSetPhase2( inputdata_t &inputdata )
@@ -786,6 +788,7 @@ void CNPC_Gonarch::InputSummonFloodingMinInterval( inputdata_t &inputdata )
 
 void CNPC_Gonarch::InputSummonFloodingResetLiveCrabCount( inputdata_t &inputdata )
 {
+	m_nFlood_NumLiveCrabs = 0;
 }
 
 void CNPC_Gonarch::InputSummonDrop( inputdata_t &inputdata )
@@ -794,10 +797,14 @@ void CNPC_Gonarch::InputSummonDrop( inputdata_t &inputdata )
 
 void CNPC_Gonarch::InputSetDamageThreshold( inputdata_t &inputdata )
 {
+	m_fDamageThreshold = inputdata.value.Float();
+	m_bNeedDamageThresholdEvent = true;
 }
 
 void CNPC_Gonarch::InputSetDamageThresholdPercent( inputdata_t &inputdata )
 {
+	m_fDamageThreshold = m_iHealth * inputdata.value.Float();
+	m_bNeedDamageThresholdEvent = true;
 }
 
 void CNPC_Gonarch::InputSetModel( inputdata_t &inputdata )
@@ -806,10 +813,12 @@ void CNPC_Gonarch::InputSetModel( inputdata_t &inputdata )
 
 void CNPC_Gonarch::InputEnableTouchKill( inputdata_t &inputdata )
 {
+	m_bTouchKillActive = true;
 }
 
 void CNPC_Gonarch::InputDisableTouchKill( inputdata_t &inputdata )
 {
+	m_bTouchKillActive = false;
 }
 
 // Generated by devtools/bytematch/bms/datatables/cppgen.py from server_srv.so.
