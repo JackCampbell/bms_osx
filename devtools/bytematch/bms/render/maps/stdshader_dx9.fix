@@ -97,3 +97,4 @@
 0x1cec0 _GLOBAL__sub_I_Downsample.cpp
 0x4aff0 _GLOBAL__sub_I_worldvertexalpha.cpp
 0x20460 _GLOBAL__sub_I_eye_refract_helper.cpp
+0x115d0 _GLOBAL__sub_I_BaseVSShader.cpp
