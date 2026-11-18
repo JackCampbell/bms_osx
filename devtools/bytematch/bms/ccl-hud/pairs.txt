@@ -1,2 +1,9 @@
 Create_CHudHitMarker() 0x443000
 Create_CHudCrosshair() 0x430a70
+Create_CHudBuildInfo() 0x42ffc0
+_ZN13CHudBuildInfoC2EPKc 0x42fc40
+_ZN13CHudBuildInfoC1EPKc 0x42fe00
+CHudBuildInfo::GetBuildString() 0x430080
+CHudBuildInfo::GetBuildDate() 0x430560
+CHudBuildInfo::GetBuildTime() 0x4306a0
+CHudBuildInfo::GetMonthFromString(char const*) 0x430750
