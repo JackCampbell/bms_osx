@@ -58,6 +58,11 @@ public:
 	virtual void InvalidateCache();
 	virtual void InvalidateCacheForFile( const char *resourceName, const char *pathID );
 
+	// set/get a value for keyvalues resolution symbol
+	// e.g.: SetKeyValuesExpressionSymbol( "LOWVIOLENCE", true ) - enables [$LOWVIOLENCE]
+	virtual void SetKeyValuesExpressionSymbol( const char *name, bool bValue );
+	virtual bool GetKeyValuesExpressionSymbol( const char *name );
+
 private:
 #ifdef KEYVALUES_USE_POOL
 	CUtlMemoryPool *m_pMemPool;
@@ -88,6 +93,8 @@ private:
 	}
 	CUtlRBTree<MemoryLeakTracker_t, int> m_KeyValuesTrackingList;
 
+	CUtlMap< HKeySymbol, bool > m_KvConditionalSymbolTable;
+
 	CThreadFastMutex m_mutex;
 
 	CUtlMap<CUtlString, KeyValues*> m_KeyValueCache;
@@ -111,6 +118,7 @@ IKeyValuesSystem *KeyValuesSystem()
 CKeyValuesSystem::CKeyValuesSystem() 
 : m_HashItemMemPool(sizeof(hash_item_t), 64, UTLMEMORYPOOL_GROW_FAST, "CKeyValuesSystem::m_HashItemMemPool")
 , m_KeyValuesTrackingList(0, 0, MemoryLeakTrackerLessFunc)
+, m_KvConditionalSymbolTable( DefLessFunc( HKeySymbol ) )
 , m_KeyValueCache( UtlStringLessFunc )
 {
 	// initialize hash table
@@ -121,7 +129,7 @@ CKeyValuesSystem::CKeyValuesSystem()
 		m_HashTable[i].next = NULL;
 	}
 
-	m_Strings.Init( 4*1024*1024, 64*1024, 0, 4 );
+	m_Strings.Init( 8*1024*1024, 128*1024, 0, 4 );
 	char *pszEmpty = ((char *)m_Strings.Alloc(1));
 	*pszEmpty = 0;
 
@@ -412,5 +420,49 @@ void CKeyValuesSystem::DoInvalidateCache()
 	// If you do and you continue to use the map, you will eventually wind up in a case where you
 	// have an empty map but it still iterates over elements. Awesome?
 	m_KeyValueCache.Purge();
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: set/get a value for keyvalues resolution symbol
+// e.g.: SetKeyValuesExpressionSymbol( "LOWVIOLENCE", true ) - enables [$LOWVIOLENCE]
+//-----------------------------------------------------------------------------
+void CKeyValuesSystem::SetKeyValuesExpressionSymbol( const char *name, bool bValue )
+{
+	if ( !name )
+		return;
+
+	if ( name[0] == '$' )
+		++ name;
+
+	HKeySymbol hSym = GetSymbolForString( name, true );	// find or create symbol
+
+	{
+		AUTO_LOCK( m_mutex );
+		m_KvConditionalSymbolTable.InsertOrReplace( hSym, bValue );
+	}
+}
+
+bool CKeyValuesSystem::GetKeyValuesExpressionSymbol( const char *name )
+{
+	if ( !name )
+		return false;
+
+	if ( name[0] == '$' )
+		++ name;
+
+	HKeySymbol hSym = GetSymbolForString( name, false );	// find or create symbol
+	if ( hSym != -1 )
+	{
+		AUTO_LOCK( m_mutex );
+		CUtlMap< HKeySymbol, bool >::IndexType_t idx = m_KvConditionalSymbolTable.Find( hSym );
+		if ( idx != m_KvConditionalSymbolTable.InvalidIndex() )
+		{
+			// Found the symbol value in conditional symbol table
+			return m_KvConditionalSymbolTable.Element( idx );
+		}
+	}
+
+	DevWarning( "KV Conditional: Unknown symbol %s\n", name );
+	return false;
 }
 

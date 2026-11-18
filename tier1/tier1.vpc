@@ -36,6 +36,7 @@ $Project "tier1"
 		$File	"convar.cpp"
 		$File	"datamanager.cpp"
 		$File	"diff.cpp"
+		$File	"exprevaluator.cpp"
 		$File	"generichash.cpp"
 		$File	"ilocalize.cpp"
 		$File	"interface.cpp"
@@ -79,6 +80,7 @@ $Project "tier1"
 		$File	"snappy.cpp"
 		$File	"snappy-sinksource.cpp"
 		$File	"snappy-stubs-internal.cpp"
+		$File	"$SRCDIR\interfaces\interfaces.cpp"
 	}
 
 	// Select bits from the LZMA SDK to support lzmaDecoder.h
