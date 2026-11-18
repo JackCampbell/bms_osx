@@ -216,10 +216,6 @@ public:
 	{
 	}
 
-	virtual void SetDiffuseMaterialSource( ShaderMaterialSource_t materialSource )
-	{
-	}
-
 	virtual void SetMorphFormat( MorphFormat_t flags )
 	{
 	}
@@ -261,6 +257,8 @@ public:
 
 	virtual void BlendOp( ShaderBlendOp_t blendOp ) {}
 	virtual void BlendOpSeparateAlpha( ShaderBlendOp_t blendOp ) {}
+
+	virtual float GetLightMapScaleFactor( void ) const { return 1.0; }
 
 	bool m_IsTranslucent;
 	bool m_IsAlphaTested;
@@ -737,6 +735,7 @@ public:
 	virtual int  MaxViewports() const;
 	virtual void OverrideStreamOffsetSupport( bool bOverrideEnabled, bool bEnableSupport ) {}
 	virtual int  GetShadowFilterMode() const;
+	virtual int  GetShadowFilterMode( bool bForceLowQuality, bool bPS30 ) const { return 0; }
 	int  StencilBufferBits() const;
 	int	 GetFrameBufferColorDepth() const;
 	int  GetSamplerCount() const;
@@ -896,11 +895,131 @@ public:
 	virtual bool SupportsBorderColor() const { return false; }
 	virtual bool SupportsFetch4() const { return false; }
 	virtual bool CanStretchRectFromTextures( void ) const { return false; }
+	virtual float GetShadowDepthBias() const { return 0.0f; }
+	virtual float GetShadowSlopeScaleDepthBias() const { return 0.0f; }
 	virtual void EnableBuffer2FramesAhead( bool bEnable ) {}
 
 	virtual void SetPSNearAndFarZ( int pshReg ) { }
 
 	virtual void SetDepthFeatheringPixelShaderConstant( int iConstant, float fDepthBlendScale ) {}
+
+	// Cascaded shadow mapping
+	virtual bool IsCascadedShadowMapping() const { return false; }
+	virtual bool IsCSMDeferred() const { return false; }
+	virtual CSMQualityMode_t GetCSMQualityMode() const { return CSMQUALITY_VERY_LOW; }
+	virtual const CascadedShadowMappingState_t &GetCascadedShadowMappingState( ITexture **pDepthTextureAtlas, bool bLightMapScale ) const
+	{
+		static CascadedShadowMappingState_t dummyState;
+		return dummyState;
+	}
+
+	// Deferred renderer state
+	virtual int GetGBufferViewModelMode() const { return -1; }
+	virtual int GetGBufferEnableNoise() const { return -1; }
+	virtual GPU_GBUFFER_MODES_TYPE_T GetGBufferMode() const { return (GPU_GBUFFER_MODES_TYPE_T)2; }
+	virtual int GetGBuffer_QualityLevel() const { return -1; }
+	virtual int GetGLightBuffer_qualityLevel() const { return -1; }
+	virtual int GetGBNormalCompressedMode() const { return -1; }
+	virtual GPU_GBufferState_t GetGBufferState() const
+	{
+		static GPU_GBufferState_t dummyState;
+		return dummyState;
+	}
+	virtual ITexture *GetGBufferTexDepth() const { return NULL; }
+	virtual ITexture *GetGBufferTexNormal() const { return NULL; }
+	virtual ITexture *GetGBufferTexLightSpec() const { return NULL; }
+	virtual ITexture *GetGBufferTexLightDiff() const { return NULL; }
+	virtual ITexture *GetGBufferTexLightDiffNeg() const { return NULL; }
+	virtual ITexture *GetGBufferTexLightRim() const { return NULL; }
+	virtual ITexture *GetGBufferTexShadowMap() const { return NULL; }
+	virtual ITexture *GetGBufferTexShadowMapStatic() const { return NULL; }
+	virtual ITexture *GetGBufferTNoise() const { return NULL; }
+	virtual GPU_GBCsmData_t *GetGpuCsmData() const { return NULL; }
+	virtual ITexture *GetGBufferTexCSM() const { return NULL; }
+	virtual ITexture *GetCSM_StaticMap() const { return NULL; }
+	virtual ITexture *GetCSM_StaticMapRT() const { return NULL; }
+	virtual ITexture *GetCSM_AtlasMap() const { return NULL; }
+	virtual ITexture *GetCSM_AtlasMapRT() const { return NULL; }
+	virtual GPU_GodRayState_t GetGodRayState() const
+	{
+		static GPU_GodRayState_t dummyState;
+		return dummyState;
+	}
+	virtual ITexture *GetGodRayBackBuffer() const { return NULL; }
+	virtual ITexture *GetGodRayBlur() const { return NULL; }
+	virtual ITexture *GetGodRayMask() const { return NULL; }
+	virtual GPU_XogState_t GetXogState() const
+	{
+		static GPU_XogState_t dummyState;
+		return dummyState;
+	}
+	virtual ITexture *GetXogGradientTex() const { return NULL; }
+	virtual GPU_NIHI_SHIELD_DATA_t GetNihiShieldState() const
+	{
+		static GPU_NIHI_SHIELD_DATA_t dummyState;
+		return dummyState;
+	}
+	virtual GPU_NEXTGEN_BLOOM_t GetNextGenBloomState() const
+	{
+		static GPU_NEXTGEN_BLOOM_t dummyState;
+		return dummyState;
+	}
+	virtual void SetAutoConstantsEnabledDisabled( bool bEnabled ) {}
+
+	// Shareable textures
+	virtual void *GetShareableTextureHandle( ShaderAPITextureHandle_t hTexture ) { return NULL; }
+	virtual bool CompareExchangeShareableTextureLock( ShaderAPITextureHandle_t hTexture, uint32 nExchange, uint32 nComparand ) { return false; }
+	virtual uint32 LoadShareableTextureLock( ShaderAPITextureHandle_t hTexture ) { return 0; }
+	virtual void ReleaseInternalShareableTextureLocks() {}
+
+	virtual void SetCascadedShadowMappingState( const CascadedShadowMappingState_t &state, ITexture *pDepthTextureAtlas ) {}
+	virtual void SetGBufferViewModelMode( int nMode ) {}
+	virtual void SetGBufferEnableNoise( int nEnable ) {}
+	virtual void SetGBufferMode( GPU_GBUFFER_MODES_TYPE_T nMode ) {}
+	virtual void SetGBufferQualityLevel( int nLevel ) {}
+	virtual void SetGBLightBufferQualityLevel( int nLevel ) {}
+	virtual void SetGBNormalCompressMode( int nMode ) {}
+	virtual void SetGBufferState( const GPU_GBufferState_t &state ) {}
+	virtual void SetGBufferTexDepth( ITexture *pTexture ) {}
+	virtual void SetGBufferTexNormal( ITexture *pTexture ) {}
+	virtual void SetGBufferTexData( ITexture *pTexture ) {}
+	virtual void SetGBufferTexLightDiff( ITexture *pTexture ) {}
+	virtual void SetGBufferTexLightDiffNeg( ITexture *pTexture ) {}
+	virtual void SetGBufferTexLightSpec( ITexture *pTexture ) {}
+	virtual void SetGBufferTexLightRim( ITexture *pTexture ) {}
+	virtual void SetGBufferShadowMap( ITexture *pTexture ) {}
+	virtual void SetGBufferShadowMapStatic( ITexture *pTexture ) {}
+	virtual void SetGBufferNoise( ITexture *pTexture ) {}
+	virtual void SetGpuCsmData( GPU_GBCsmData_t *pData ) {}
+	virtual void SetGBufferTexCSM( ITexture *pTexture ) {}
+	virtual void SetCSM_StaticMap( ITexture *pTexture ) {}
+	virtual void SetCSM_StaticMapRT( ITexture *pTexture ) {}
+	virtual void SetCSM_AtlasMap( ITexture *pTexture ) {}
+	virtual void SetCSM_AtlasMapRT( ITexture *pTexture ) {}
+	virtual void SetGodRayState( const GPU_GodRayState_t &state ) {}
+	virtual void SetGodRayBackBuffer( ITexture *pTexture ) {}
+	virtual void SetGodRayBlur( ITexture *pTexture ) {}
+	virtual void SetGodRayMask( ITexture *pTexture ) {}
+	virtual void SetXogState( const GPU_XogState_t &state ) {}
+	virtual void SetXogGradientTex( ITexture *pTexture ) {}
+	virtual void SetNihiShieldState( const GPU_NIHI_SHIELD_DATA_t &state ) {}
+	virtual void SetNextGenBloomState( const GPU_NEXTGEN_BLOOM_t &state ) {}
+
+	virtual ImageFormat GetCSMDepthTextureFormat_Low() const { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetCSMDepthTextureFormat_High() const { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetDefShadow_DepthTextureFormat_Low() const { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetDefShadow_DepthTextureFormat_High() const { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetGbuffer_DepthRT_32() const { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetGbuffer_DepthRT_16() const { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetGbuffer_Normal_32() const { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetGbuffer_Normal_64() const { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetGbuffer_Warp_RGB() const { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetGbuffer_Warp_ARGB() const { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetGbuffer_Diff_RGB8() const { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetGbuffer_Diff_RGB10() const { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetGbuffer_Diff_RGB16() const { return IMAGE_FORMAT_UNKNOWN; }
+
+	virtual void AddShaderComboInformation( const ShaderComboSemantics_t *pSemantics ) {}
 
 	void SetPixelShaderFogParams( int reg )
 	{
@@ -1107,19 +1226,19 @@ public:
 
 	virtual void GetMaxToRender( IMesh *pMesh, bool bMaxUntilFlush, int *pMaxVerts, int *pMaxIndices )
 	{
-		*pMaxVerts = 32768;
-		*pMaxIndices = 32768;
+		*pMaxVerts = 65536;
+		*pMaxIndices = 65536;
 	}
 
 	// Returns the max possible vertices + indices to render in a single draw call
 	virtual int GetMaxVerticesToRender( IMaterial *pMaterial )
 	{
-		return 32768;
+		return 65536;
 	}
 
 	virtual int GetMaxIndicesToRender( )
 	{
-		return 32768;
+		return 65536;
 	}
 	virtual int CompareSnapshots( StateSnapshot_t snapshot0, StateSnapshot_t snapshot1 ) { return 0; }
 
@@ -1136,7 +1255,7 @@ public:
 
 	virtual void ComputeVertexDescription( unsigned char* pBuffer, VertexFormat_t vertexFormat, MeshDesc_t& desc ) const {}
 
-	virtual bool SupportsShadowDepthTextures() { return false; }
+	virtual bool SupportsShadowDepthTextures() const { return false; }
 
 	virtual bool SupportsFetch4() { return false; }
 
@@ -1204,6 +1323,18 @@ public:
 	virtual bool GetHDREnabled( void ) const { return true; }
 	virtual void SetHDREnabled( bool bEnable ) {}
 
+	virtual void SetCascadedShadowMapping( bool bEnable ) {}
+	virtual void SetCSMDeferred( bool bEnable ) {}
+	virtual void SetCSMQualityMode( CSMQualityMode_t nQuality ) {}
+	virtual bool SupportsCascadedShadowMapping() const { return false; }
+	virtual CSMQualityMode_t GetCSMQuality() const { return CSMQUALITY_VERY_LOW; }
+	virtual bool SupportsBilinearPCFSampling() const { return true; }
+	virtual CSMShaderMode_t GetCSMShaderMode( CSMQualityMode_t nQualityLevel ) const { return CSMSHADERMODE_LOW_OR_VERY_LOW; }
+	virtual void SetCSMAccurateBlending( bool bEnable ) {}
+	virtual bool GetCSMAccurateBlending() const { return true; }
+	virtual bool PlatformRequiresNonNullPixelShaders() const { return true; }
+	virtual ImageFormat GetHighPrecisionShadowDepthTextureFormat() const { return IMAGE_FORMAT_UNKNOWN; }
+
 	virtual void CopyRenderTargetToScratchTexture( ShaderAPITextureHandle_t srcRt, ShaderAPITextureHandle_t dstTex, Rect_t *pSrcRect = NULL, Rect_t *pDstRect = NULL ) 
 	{
 	}
@@ -1241,8 +1372,8 @@ private:
 	void EnableAlphaToCoverage() {} ;
 	void DisableAlphaToCoverage() {} ;
 
-	ImageFormat GetShadowDepthTextureFormat() { return IMAGE_FORMAT_UNKNOWN; };
-	ImageFormat GetNullTextureFormat() { return IMAGE_FORMAT_UNKNOWN; };
+	ImageFormat GetShadowDepthTextureFormat() const { return IMAGE_FORMAT_UNKNOWN; };
+	ImageFormat GetNullTextureFormat() const { return IMAGE_FORMAT_UNKNOWN; };
 };
 
 
@@ -2899,6 +3030,7 @@ void CShaderAPIEmpty::GetDX9LightState( LightState_t *state ) const
 	state->m_bAmbientLight = false;
 	state->m_bStaticLightVertex = false;
 	state->m_bStaticLightTexel = false;
+	state->m_bCascadedShadowMapping = false;
 }
 
 MaterialFogMode_t CShaderAPIEmpty::GetCurrentFogType( void ) const
