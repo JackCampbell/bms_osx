@@ -9,3 +9,4 @@ JAVA_HOME=${JAVA_HOME:-/opt/homebrew/opt/openjdk} "$GH/ghidra_12.2_PUBLIC/suppor
   -process server_srv.so -noanalysis -readOnly -scriptPath "$GH/scripts" \
   -postScript DecompList.java "$(cd "$(dirname "$1")" && pwd)/$(basename "$1")" "$(cd "$(dirname "$2")" && pwd)/$(basename "$2")" \
   > "$GH/decomp.log" 2>&1 || tail -20 "$GH/decomp.log"
+"$(dirname "$0")/../../../.venv-bms/bin/python" "$HERE/annotate.py" "$2" > "$2.tmp" && mv "$2.tmp" "$2"

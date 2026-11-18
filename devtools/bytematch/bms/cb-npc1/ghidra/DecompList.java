@@ -31,6 +31,15 @@ public class DecompList extends GhidraScript {
 		di.toggleCCode(true);
 		di.toggleSyntaxTree(false);
 		di.setSimplificationStyle("decompile");
+		// Ghidra names the PIC thunks __x86_get_pc_thunk_bx etc., so the cspec's call fixups
+		// (keyed on __x86.get_pc_thunk.bx) don't apply; attach them by hand.
+		for (Function t : currentProgram.getFunctionManager().getFunctions(true)) {
+			String n = t.getName();
+			if (n.contains("get_pc_thunk")) {
+				String reg = n.substring(n.lastIndexOf('_') + 1);
+				t.setCallFixup("get_pc_thunk_" + reg);
+			}
+		}
 		di.openProgram(currentProgram);
 		try (PrintWriter w = new PrintWriter(new FileWriter(args[1]))) {
 			for (String l : lines) {

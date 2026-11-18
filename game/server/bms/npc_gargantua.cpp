@@ -1,0 +1,329 @@
+//========= Copyright Valve Corporation, All rights reserved. ============//
+
+#include "cbase.h"
+#include "ai_baseactor.h"
+#include "physics_bone_follower.h"
+#include "triggers.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+class CNPC_Gargantua : public CAI_BaseActor
+{
+public:
+	DECLARE_CLASS( CNPC_Gargantua, CAI_BaseActor );
+	DECLARE_SERVERCLASS();
+	DECLARE_DATADESC();
+
+	virtual void Spawn();
+	virtual void Precache();
+	virtual Class_T Classify();
+	virtual bool PassesDamageFilter( CTakeDamageInfo const& a0 );
+	virtual void TraceAttack( CTakeDamageInfo const& a0, Vector const& a1, trace_t * a2, CDmgAccumulator* a3 );
+	virtual void UpdateOnRemove();
+	virtual bool CreateVPhysics();
+	virtual float GetIdealSpeed() const;
+	virtual void HandleAnimEvent( animevent_t* a0 );
+	virtual int OnTakeDamage_Alive( CTakeDamageInfo const& a0 );
+	virtual bool ShouldGib( CTakeDamageInfo const& a0 );
+	virtual void RunAI();
+	virtual void OnScheduleChange();
+	virtual int SelectSchedule();
+	virtual int SelectFailSchedule( int a0, int a1, int a2 );
+	virtual int TranslateSchedule( int a0 );
+	virtual void BuildScheduleTestBits();
+	virtual bool CanFlinch();
+	virtual void DeathSound( CTakeDamageInfo const& a0 );
+	virtual void AlertSound();
+	virtual void IdleSound();
+	virtual void PainSound( CTakeDamageInfo const& a0 );
+	virtual bool ShouldPlayIdleSound();
+	virtual float MaxYawSpeed();
+	virtual float StepHeight() const;
+	virtual Vector FacingPosition();
+	virtual int RangeAttack1Conditions( float a0, float a1 );
+	virtual int MeleeAttack1Conditions( float a0, float a1 );
+	virtual float InnateRange1MinRange();
+	virtual float InnateRange1MaxRange();
+	virtual bool ShouldProbeCollideAgainstEntity( CBaseEntity* a0 );
+	virtual bool CreateBehaviors();
+	void InputChasePlayer( inputdata_t &inputdata );
+	void InputEndChase( inputdata_t &inputdata );
+	void InputFindTriggers( inputdata_t &inputdata );
+	void InputGargantuaExplode( inputdata_t &inputdata );
+	void InputAssault( inputdata_t &inputdata );
+
+	DEFINE_CUSTOM_AI;
+
+private:
+	EHANDLE	m_hTriggerPush;	// 0x106c
+	char	m_pad_1070[212];
+	CBoneFollowerManager	m_BoneFollowerManager;	// 0x1144
+	char	m_pad_115c[28];
+	COutputEvent	m_OnWishToDie;	// 0x1178
+	// sizeof 4496 (0x1190)
+};
+
+class CTriggerGargantuaShake : public CBaseTrigger
+{
+public:
+	DECLARE_CLASS( CTriggerGargantuaShake, CBaseTrigger );
+	DECLARE_DATADESC();
+
+	virtual void Spawn();
+	void SanityCheckThink();
+	void InputGargantua( inputdata_t &inputdata );
+	void InputPush( inputdata_t &inputdata );
+
+private:
+	EHANDLE	m_hGargantua;	// 0x494
+	char	m_pad_498[4];
+	// sizeof 1180 (0x49c)
+};
+
+void CNPC_Gargantua::Spawn()
+{
+	BaseClass::Spawn();
+}
+
+void CNPC_Gargantua::Precache()
+{
+	BaseClass::Precache();
+}
+
+Class_T CNPC_Gargantua::Classify()
+{
+	return BaseClass::Classify();
+}
+
+bool CNPC_Gargantua::PassesDamageFilter( CTakeDamageInfo const& a0 )
+{
+	return BaseClass::PassesDamageFilter( a0 );
+}
+
+void CNPC_Gargantua::TraceAttack( CTakeDamageInfo const& a0, Vector const& a1, trace_t * a2, CDmgAccumulator* a3 )
+{
+	BaseClass::TraceAttack( a0, a1, a2, a3 );
+}
+
+void CNPC_Gargantua::UpdateOnRemove()
+{
+	BaseClass::UpdateOnRemove();
+}
+
+bool CNPC_Gargantua::CreateVPhysics()
+{
+	return BaseClass::CreateVPhysics();
+}
+
+float CNPC_Gargantua::GetIdealSpeed() const
+{
+	return BaseClass::GetIdealSpeed();
+}
+
+void CNPC_Gargantua::HandleAnimEvent( animevent_t* a0 )
+{
+	BaseClass::HandleAnimEvent( a0 );
+}
+
+int CNPC_Gargantua::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
+{
+	return BaseClass::OnTakeDamage_Alive( a0 );
+}
+
+bool CNPC_Gargantua::ShouldGib( CTakeDamageInfo const& a0 )
+{
+	return BaseClass::ShouldGib( a0 );
+}
+
+void CNPC_Gargantua::RunAI()
+{
+	BaseClass::RunAI();
+}
+
+void CNPC_Gargantua::OnScheduleChange()
+{
+	BaseClass::OnScheduleChange();
+}
+
+int CNPC_Gargantua::SelectSchedule()
+{
+	return BaseClass::SelectSchedule();
+}
+
+int CNPC_Gargantua::SelectFailSchedule( int a0, int a1, int a2 )
+{
+	return BaseClass::SelectFailSchedule( a0, a1, a2 );
+}
+
+int CNPC_Gargantua::TranslateSchedule( int a0 )
+{
+	return BaseClass::TranslateSchedule( a0 );
+}
+
+void CNPC_Gargantua::BuildScheduleTestBits()
+{
+	BaseClass::BuildScheduleTestBits();
+}
+
+bool CNPC_Gargantua::CanFlinch()
+{
+	return BaseClass::CanFlinch();
+}
+
+void CNPC_Gargantua::DeathSound( CTakeDamageInfo const& a0 )
+{
+	BaseClass::DeathSound( a0 );
+}
+
+void CNPC_Gargantua::AlertSound()
+{
+	BaseClass::AlertSound();
+}
+
+void CNPC_Gargantua::IdleSound()
+{
+	BaseClass::IdleSound();
+}
+
+void CNPC_Gargantua::PainSound( CTakeDamageInfo const& a0 )
+{
+	BaseClass::PainSound( a0 );
+}
+
+bool CNPC_Gargantua::ShouldPlayIdleSound()
+{
+	return BaseClass::ShouldPlayIdleSound();
+}
+
+float CNPC_Gargantua::MaxYawSpeed()
+{
+	return BaseClass::MaxYawSpeed();
+}
+
+float CNPC_Gargantua::StepHeight() const
+{
+	return BaseClass::StepHeight();
+}
+
+Vector CNPC_Gargantua::FacingPosition()
+{
+	return BaseClass::FacingPosition();
+}
+
+int CNPC_Gargantua::RangeAttack1Conditions( float a0, float a1 )
+{
+	return BaseClass::RangeAttack1Conditions( a0, a1 );
+}
+
+int CNPC_Gargantua::MeleeAttack1Conditions( float a0, float a1 )
+{
+	return BaseClass::MeleeAttack1Conditions( a0, a1 );
+}
+
+float CNPC_Gargantua::InnateRange1MinRange()
+{
+	return BaseClass::InnateRange1MinRange();
+}
+
+float CNPC_Gargantua::InnateRange1MaxRange()
+{
+	return BaseClass::InnateRange1MaxRange();
+}
+
+bool CNPC_Gargantua::ShouldProbeCollideAgainstEntity( CBaseEntity* a0 )
+{
+	return BaseClass::ShouldProbeCollideAgainstEntity( a0 );
+}
+
+bool CNPC_Gargantua::CreateBehaviors()
+{
+	return BaseClass::CreateBehaviors();
+}
+
+void CNPC_Gargantua::InputChasePlayer( inputdata_t &inputdata )
+{
+}
+
+void CNPC_Gargantua::InputEndChase( inputdata_t &inputdata )
+{
+}
+
+void CNPC_Gargantua::InputFindTriggers( inputdata_t &inputdata )
+{
+}
+
+void CNPC_Gargantua::InputGargantuaExplode( inputdata_t &inputdata )
+{
+}
+
+void CNPC_Gargantua::InputAssault( inputdata_t &inputdata )
+{
+}
+
+void CTriggerGargantuaShake::Spawn()
+{
+	BaseClass::Spawn();
+}
+
+void CTriggerGargantuaShake::SanityCheckThink()
+{
+}
+
+void CTriggerGargantuaShake::InputGargantua( inputdata_t &inputdata )
+{
+}
+
+void CTriggerGargantuaShake::InputPush( inputdata_t &inputdata )
+{
+}
+
+// Generated by devtools/bytematch/bms/datatables/cppgen.py from server_srv.so.
+// Items are in retail construction order.
+
+ConVar sk_gargantua_melee_dmg( "sk_gargantua_melee_dmg", "0", 0 );
+
+ConVar sk_gargantua_viewpunch_melee_left( "sk_gargantua_viewpunch_melee_left", "0", 0 );
+
+ConVar sk_gargantua_viewpunch_melee_right( "sk_gargantua_viewpunch_melee_right", "0", 0 );
+
+ConVar sk_gargantua_trig_push( "sk_gargantua_trig_push", "100", 0 );
+
+ConVar sk_gargantua_trig_push_z( "sk_gargantua_trig_push_z", "30", 0 );
+
+ConVar sk_gargantua_debug_allow_death( "sk_gargantua_debug_allow_death", "0", 0 );
+
+ConVar sk_gargantua_flame_length( "sk_gargantua_flame_length", "450", 0 );
+
+ConVar sk_gargantua_crush_distance( "sk_gargantua_crush_distance", "128", 0 );
+
+IMPLEMENT_SERVERCLASS_ST( CNPC_Gargantua, DT_NPC_Gargantua )
+END_SEND_TABLE()
+
+BEGIN_DATADESC( CNPC_Gargantua )	// base CAI_BaseActor
+	DEFINE_EMBEDDED( m_BoneFollowerManager ),	// +0x1144 td=CBoneFollowerManager
+//	DEFINE_EMBEDDED( m_EyeParticle ),	// +0x115c td=CParticleEmitterHelper
+//	DEFINE_EMBEDDED( m_BreathSound ),	// +0x1164 td=CDopplerEffectHelper
+	DEFINE_FIELD( m_hTriggerPush, FIELD_EHANDLE ),	// +0x106c
+	DEFINE_INPUTFUNC( FIELD_VOID, "chaseplayer", InputChasePlayer ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "chaseend", InputEndChase ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "findtriggers", InputFindTriggers ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "GargantuaExplode", InputGargantuaExplode ),
+	DEFINE_INPUTFUNC( FIELD_STRING, "Assault", InputAssault ),
+	DEFINE_OUTPUT( m_OnWishToDie, "OnWishToDie" ),	// +0x1178
+END_DATADESC()
+
+BEGIN_DATADESC( CTriggerGargantuaShake )	// base CBaseTrigger
+	DEFINE_FIELD( m_hGargantua, FIELD_EHANDLE ),	// +0x494
+	DEFINE_FUNCTION( SanityCheckThink ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "SetGargantua", InputGargantua ),
+	DEFINE_INPUTFUNC( FIELD_FLOAT, "Push", InputPush ),
+END_DATADESC()
+
+LINK_ENTITY_TO_CLASS( npc_gargantua, CNPC_Gargantua );	// sizeof 4496
+
+LINK_ENTITY_TO_CLASS( trigger_gargantua_shake, CTriggerGargantuaShake );	// sizeof 1180
+
+AI_BEGIN_CUSTOM_NPC( npc_cnpc_gargantua, CNPC_Gargantua )
+AI_END_CUSTOM_NPC()
+
