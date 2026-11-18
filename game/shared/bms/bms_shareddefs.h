@@ -76,6 +76,8 @@ enum BlackMesaDetenatorID_t
 
 const char *WeaponIDToClassname( int iWeaponID );
 int ClassnameToWeaponID( const char *pszClassname );
+const char *DamageIDToClassname( unsigned int iDamageID );
+unsigned int ClassnameToDamageID( const char *pszClassname );
 const char *ItemIDToClassname( int iItemID );
 int ClassnameToItemID( const char *pszClassname );
 const char *AmmoIDToAmmoName( int iAmmoID );
