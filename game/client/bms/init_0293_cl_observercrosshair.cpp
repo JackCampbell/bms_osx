@@ -157,7 +157,7 @@ void CHudCrosshair::OnThink()
 	trace_t tr;
 	UTIL_TraceLine( vecStart, vecEnd, MASK_SOLID, (IHandleEntity *)this, COLLISION_GROUP_NONE, &tr );
 
-	if ( ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid ) && tr.m_pEnt && tr.m_pEnt->UnknownVirtual198() && tr.m_pEnt != pPlayer )
+	if ( ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid ) && tr.m_pEnt && tr.m_pEnt->IsPlayer() && tr.m_pEnt != pPlayer )
 	{
 		if ( g_pGameRules->IsTeamplay() )
 		{
