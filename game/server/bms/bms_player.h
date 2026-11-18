@@ -15,6 +15,7 @@
 #include "hl_movedata.h"
 #include "bms_movedata.h"
 #include "utldict.h"
+#include "Multiplayer/multiplayer_animstate.h"
 
 class CBlackMesaPlayerAnimState;
 class CMultiplayer_Expresser;
@@ -159,6 +160,14 @@ public:
 	virtual float			GetSpawnTime() const;
 	virtual void			TryToPutPlayerInGame( void );
 	virtual bool			IsPlayerAbleToSpawn() const;
+	void					GiveDefaultItems( void );
+	void					ClearAllDominations( void );
+	void					RemoveDominationIndex( CBlackMesaPlayer *pPlayer );
+	void					RemoveLongJump( void );
+	void					OnClientSettingsChanged( void );
+	void					NoteWeaponFired( void );
+	void					DoAnimationEvent( PlayerAnimEvent_t event, int nData = 0 );
+
 	virtual bool			UsesSpawnpointWeapons() const;
 	virtual void			SetUsesSpawnpointWeapons( bool bUses );
 	virtual float			GetHitgroupDamageScale( int iHitGroup, const CTakeDamageInfo &info );

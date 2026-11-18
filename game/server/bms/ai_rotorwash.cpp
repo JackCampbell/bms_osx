@@ -70,3 +70,50 @@ void CAI_RotorWash::PhysicsPush( void )
 void CAI_RotorWash::Update( void )
 {
 }
+
+//-----------------------------------------------------------------------------
+// CAI_MotorTracks (stub bodies; retail compiles them in this TU)
+//-----------------------------------------------------------------------------
+int ACT_GESTURE_RIGHT_FORWARD;
+int ACT_GESTURE_LEFT_FORWARD;
+int ACT_GESTURE_RIGHT_BACKWARD;
+int ACT_GESTURE_LEFT_BACKWARD;
+
+CAI_MotorTracks::CAI_MotorTracks( CAI_BaseNPC *pOuter ) : CAI_Motor( pOuter )
+{
+	m_flLeftTrackRate = 0;
+	m_flRightTrackRate = 0;
+	m_flUnknown68 = 0;
+	m_flUnknown6C = 0;
+}
+
+void CAI_MotorTracks::ResetMoveCalculations()
+{
+	BaseClass::ResetMoveCalculations();
+}
+
+void CAI_MotorTracks::UpdateYaw( int speed )
+{
+	BaseClass::UpdateYaw( speed );
+}
+
+AIMotorMoveResult_t CAI_MotorTracks::MoveGroundExecute( const AILocalMoveGoal_t &move, AIMoveTrace_t *pTraceResult )
+{
+	AIMotorMoveResult_t result = BaseClass::MoveGroundExecute( move, pTraceResult );
+	if ( result == AIMR_CHANGE_TYPE )
+	{
+		m_flLeftTrackRate = 0.8f;
+		m_flRightTrackRate = 0.8f;
+	}
+	UpdateMovementGestures();
+	return result;
+}
+
+void CAI_MotorTracks::UpdateMovementGestures()
+{
+}
+
+int CAI_MotorTracks::GetOrCreateLayer( Activity activity )
+{
+	return -1;
+}
