@@ -33,7 +33,6 @@ public:
 	DEFINE_CUSTOM_AI;
 
 private:
-	char	m_pad_marine_tail[4];	// CAI_BaseMarine is short of retail's 0x14a4 data size; see requests/cb-npc1-notes.md
 	CAI_BehaviorHeal	m_HealBehavior;	// 0x14a8
 	// sizeof 5328 (0x14d0)
 };

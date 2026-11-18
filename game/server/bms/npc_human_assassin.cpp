@@ -119,7 +119,6 @@ public:
 private:
 	CAI_AssaultBehavior		m_AssaultBehavior;	// 0x1064
 	CAI_FragEvadeBehavior	m_FragEvadeBehavior;	// 0x1098
-	char	m_pad_10ac[4];	// retail CAI_FragEvadeBehavior has 4 more bytes at +0x14; see requests/cb-npc1-notes.md
 	CAI_StandoffBehavior	m_StandoffBehavior;	// 0x10b0
 	bool	m_bFireRight;	// 0x117c
 	char	m_pad_117d[3];
