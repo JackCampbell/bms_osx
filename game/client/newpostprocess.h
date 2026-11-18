@@ -12,10 +12,17 @@
 
 class C_NewXogGlobal;
 class C_NewXogVolume;
+struct newGodRaysDir_t;
+struct newGodRaysPoint_t;
+struct newGodRaysSpot_t;
 
 class CNewPostProcess
 {
 public:
+	void RemoveGodRaysDir( newGodRaysDir_t *pRays );
+	void RemoveGodRaysPoint( newGodRaysPoint_t *pRays );
+	void RemoveGodRaysSpot( newGodRaysSpot_t *pRays );
+
 	void SetXogGlobal( C_NewXogGlobal *pXog );
 	void SetXogSkyOnly( C_NewXogGlobal *pXog );
 	void RemoveXogGlobal( C_NewXogGlobal *pXog );

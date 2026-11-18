@@ -3,7 +3,7 @@
 352	game/client/bms/init_0352_csm_rot_x_neg.cpp
 362	game/client/c_func_brush.cpp
 366	game/client/c_func_movelinear.cpp
-379	game/client/bms/init_0379_CNewLightDir.cpp
+379	game/client/c_newlights.cpp
 380	game/client/c_newxog.cpp
 456	game/client/c_triggers.cpp
 468	game/client/episodic/episodic_screenspaceeffects.cpp
