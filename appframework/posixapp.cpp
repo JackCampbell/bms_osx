@@ -159,7 +159,7 @@ int CSteamApplication::Main( )
 int CSteamApplication::Startup()
 {
 	int nRetVal = BaseClass::Startup();
-	if ( GetErrorStage() != NONE )
+	if ( GetCurrentStage() != RUNNING )
 		return nRetVal;
 	
 	if ( FileSystem_SetBasePaths( m_pFileSystem ) != FS_OK )

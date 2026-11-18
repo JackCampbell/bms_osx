@@ -26,8 +26,13 @@ bool StrLess( const char * const &pszLeft, const char * const &pszRight )
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 
-CStringPool::CStringPool()
-  : m_Strings( 32, 256, StrLess )
+bool StrLessCaseSensitive( const char * const &pszLeft, const char * const &pszRight )
+{
+	return ( strcmp( pszLeft, pszRight ) < 0 );
+}
+
+CStringPool::CStringPool( StringPoolCase_t caseSensitivity )
+  : m_Strings( 32, 256, caseSensitivity == StringPoolCaseInsensitive ? StrLess : StrLessCaseSensitive )
 {
 }
 
