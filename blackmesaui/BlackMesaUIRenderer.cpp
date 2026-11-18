@@ -83,7 +83,7 @@ void BlackMesaUIRenderer::cleanup()
 
 	if ( m_internalFramebuffer )
 	{
-		f->glBindFramebuffer( GL_FRAMEBUFFER, QOpenGLContext::currentContext()->defaultFramebufferObject() );
+		f->glBindFramebuffer( GL_FRAMEBUFFER, 0 );
 		f->glBindRenderbuffer( GL_RENDERBUFFER, 0 );
 		f->glBindTexture( GL_TEXTURE_2D, 0 );
 		f->glDeleteTextures( 1, &m_internalTexture );
@@ -96,7 +96,7 @@ void BlackMesaUIRenderer::cleanup()
 
 	if ( m_externalFramebuffer )
 	{
-		f->glBindFramebuffer( GL_FRAMEBUFFER, QOpenGLContext::currentContext()->defaultFramebufferObject() );
+		f->glBindFramebuffer( GL_FRAMEBUFFER, 0 );
 		f->glBindRenderbuffer( GL_RENDERBUFFER, 0 );
 		f->glDeleteRenderbuffers( 1, &m_externalRenderbuffer );
 		f->glDeleteFramebuffers( 1, &m_externalFramebuffer );
@@ -119,7 +119,7 @@ bool BlackMesaUIRenderer::ensureInternalFramebufferObject()
 
 	if ( m_internalFramebuffer )
 	{
-		f->glBindFramebuffer( GL_FRAMEBUFFER, QOpenGLContext::currentContext()->defaultFramebufferObject() );
+		f->glBindFramebuffer( GL_FRAMEBUFFER, 0 );
 		f->glBindRenderbuffer( GL_RENDERBUFFER, 0 );
 		f->glBindTexture( GL_TEXTURE_2D, 0 );
 		f->glDeleteTextures( 1, &m_internalTexture );
@@ -146,12 +146,12 @@ bool BlackMesaUIRenderer::ensureInternalFramebufferObject()
 	f->glRenderbufferStorage( GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, uiRoundUpPowerOfTwo( m_width ), uiRoundUpPowerOfTwo( m_height ) );
 	f->glBindRenderbuffer( GL_RENDERBUFFER, 0 );
 
-	f->glBindFramebuffer( GL_FRAMEBUFFER, m_internalFramebuffer ? m_internalFramebuffer : QOpenGLContext::currentContext()->defaultFramebufferObject() );
+	f->glBindFramebuffer( GL_FRAMEBUFFER, m_internalFramebuffer );
 	f->glFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_internalTexture, 0 );
 	f->glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, m_internalRenderbuffer );
 	f->glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, m_internalRenderbuffer );
 	f->glClear( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT );
-	f->glBindFramebuffer( GL_FRAMEBUFFER, QOpenGLContext::currentContext()->defaultFramebufferObject() );
+	f->glBindFramebuffer( GL_FRAMEBUFFER, 0 );
 
 	m_quickWindow->setRenderTarget( m_internalFramebuffer, QSize( uiRoundUpPowerOfTwo( m_width ), uiRoundUpPowerOfTwo( m_height ) ) );
 
@@ -169,7 +169,7 @@ bool BlackMesaUIRenderer::ensureExternalFramebufferObject()
 
 	if ( m_externalFramebuffer )
 	{
-		f->glBindFramebuffer( GL_FRAMEBUFFER, QOpenGLContext::currentContext()->defaultFramebufferObject() );
+		f->glBindFramebuffer( GL_FRAMEBUFFER, 0 );
 		f->glBindRenderbuffer( GL_RENDERBUFFER, 0 );
 		f->glDeleteRenderbuffers( 1, &m_externalRenderbuffer );
 		f->glDeleteFramebuffers( 1, &m_externalFramebuffer );
@@ -184,11 +184,11 @@ bool BlackMesaUIRenderer::ensureExternalFramebufferObject()
 	f->glRenderbufferStorage( GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, uiRoundUpPowerOfTwo( m_width ), uiRoundUpPowerOfTwo( m_height ) );
 	f->glBindRenderbuffer( GL_RENDERBUFFER, 0 );
 
-	f->glBindFramebuffer( GL_FRAMEBUFFER, m_externalFramebuffer ? m_externalFramebuffer : QOpenGLContext::currentContext()->defaultFramebufferObject() );
+	f->glBindFramebuffer( GL_FRAMEBUFFER, m_externalFramebuffer );
 	f->glFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_externalTexture, 0 );
 	f->glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, m_externalRenderbuffer );
 	f->glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, m_externalRenderbuffer );
-	f->glBindFramebuffer( GL_FRAMEBUFFER, QOpenGLContext::currentContext()->defaultFramebufferObject() );
+	f->glBindFramebuffer( GL_FRAMEBUFFER, 0 );
 
 	m_lastExternalTexture = m_externalTexture;
 	return false;
@@ -204,7 +204,7 @@ void BlackMesaUIRenderer::render( QMutexLocker *lock )
 {
 	QOpenGLFunctions *f = m_context->functions();
 
-	if ( m_bNeedsBlitProgram )
+	if ( Q_UNLIKELY( m_bNeedsBlitProgram ) )
 	{
 		if ( !m_context->makeCurrent( m_surface ) )
 		{
@@ -227,7 +227,7 @@ void BlackMesaUIRenderer::render( QMutexLocker *lock )
 	m_cond.wakeOne();
 
 	m_renderControl->render();
-	f->glFlush();
+	f->glFinish();
 
 	qint64 elapsed;
 	do
@@ -240,7 +240,7 @@ void BlackMesaUIRenderer::render( QMutexLocker *lock )
 			QVector2D uvRegion( (int)ceil( (float)m_width / (float)uiRoundUpPowerOfTwo( m_width ) * 256.0 ) / 256.0f,
 				(int)ceil( (float)m_height / (float)uiRoundUpPowerOfTwo( m_height ) * 256.0 ) / 256.0f );
 
-			f->glBindFramebuffer( GL_FRAMEBUFFER, m_externalFramebuffer ? m_externalFramebuffer : QOpenGLContext::currentContext()->defaultFramebufferObject() );
+			f->glBindFramebuffer( GL_FRAMEBUFFER, m_externalFramebuffer );
 			f->glViewport( 0, uiRoundUpPowerOfTwo( m_height ) - m_height, m_width, m_height );
 			f->glBindBuffer( GL_ARRAY_BUFFER, 0 );
 			f->glBindBuffer( GL_ELEMENT_ARRAY_BUFFER, 0 );
@@ -260,8 +260,8 @@ void BlackMesaUIRenderer::render( QMutexLocker *lock )
 			m_blitProgram->disableAttributeArray( 1 );
 			m_blitProgram->release();
 
-			f->glBindFramebuffer( GL_FRAMEBUFFER, QOpenGLContext::currentContext()->defaultFramebufferObject() );
-			f->glFlush();
+			f->glBindFramebuffer( GL_FRAMEBUFFER, 0 );
+			f->glFinish();
 
 			m_pEngineClient->CompareExchangeShareableTextureLock( 0, SHAREABLE_TEXTURE_LOCK_UI );
 			break;
@@ -291,18 +291,23 @@ void BlackMesaUIRenderer::render( QMutexLocker *lock )
 
 bool BlackMesaUIRenderer::event( QEvent *e )
 {
-	const int type = e->type();
-	if ( type == INITIALIZE || type == RENDER || type == CLEANUP )
+	const QEvent::Type type = e->type();
+	switch ( type )
 	{
-		QMutexLocker lock( &m_mutex );
-		if ( type == RENDER )
-			render( &lock );
-		else if ( type == CLEANUP )
-			cleanup();
-		else
-			initialize();
+	case INITIALIZE:
+	case RENDER:
+	case CLEANUP:
+		{
+			QMutexLocker lock( &m_mutex );
+			if ( type == RENDER )
+				render( &lock );
+			else if ( type == CLEANUP )
+				cleanup();
+			else
+				initialize();
+		}
 		return true;
+	default:
+		return QObject::event( e );
 	}
-
-	return QObject::event( e );
 }
