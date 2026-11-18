@@ -30,6 +30,20 @@ python3 devtools/bytematch/bms/server/cmpres.py OLD.json NEW.json [--list]
 | `dispscan.py --name REGEX LO HI` | retail instructions using member displacements in a range (find who touches an offset) |
 | `mf.py where/tu/tus` | query the manifest-server lane's TU manifest |
 
+## Round 2 (bms-server-r2)
+
+| tool | use |
+|---|---|
+| `overlay.sh` | apply this lane's outstanding request patches (`../requests/server-r2-*.patch`); the numbers in bms-server-r2 commit messages are measured with them |
+| `layoutcheck.py [check_layouts args]` | layouts lane checker on the server context with `server_bms.vpc` defines (`--only CLASS ...`, `-j N`) |
+| `retu.sh BASE NEW tu.cpp ...` | recompile TUs from this checkout into `game/server/obj_NEW/` and compare with the same objects of `obj_BASE/` measured alone (COMDAT attribution differs between whole-directory and subset runs); compile lines come from `CMDLOG` (default `obj_logs/server_cmds.log`: the `echo "---- x.cpp ----"; ...` lines of a complete full-build log) |
+| `leaktry.py [--keep] [--base V] file.cpp ...` | three-way merge the 2018 leak's changes (SDK MP 2669e104 -> leak) into a file and its same-stem header, measure the TU with `retu.sh`, revert unless `--keep` and no losses |
+| `activities.py` | rebuild the shared activity list (enum, `REGISTER_SHARED_ACTIVITY`, `ADD_ACTIVITY_TO_SR`) from retail's `ActivityList_RegisterSharedActivities` |
+
+`snapbuild.sh` now runs bms-build's `build_batch.sh` (project flags from `plan.py`, `-std=gnu++11`
+unless `STD=` is set); `image_env.sh` needs `../requests/server-r2-image-env-set-e.patch` until
+bms-build takes it.
+
 Inputs from other lanes: `../layouts/` (reference.json.gz, srclayouts.py, check_layouts.py),
 datatables `server_srv.json` + `cpp/server_srv/`, manifest-server `server.manifest.json`.
 The scripts fall back to those lanes' worktrees until the coordinator merges them.

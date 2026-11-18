@@ -44,7 +44,7 @@
 #include "engine/IEngineSound.h"
 #include "props.h"
 #include "hl2_gamerules.h"
-#include "weapon_physcannon.h"
+#include "bms_player.h"
 #include "ammodef.h"
 #include "vehicle_base.h"
 #include "physics_prop_ragdoll.h"
@@ -606,17 +606,10 @@ int CAI_BaseZombie::MeleeAttack1Conditions ( float flDot, float flDist )
 			// If the player is holding an object, knock it down.
 			if( GetEnemy()->IsPlayer() )
 			{
-				CBasePlayer *pPlayer = ToBasePlayer( GetEnemy() );
-
-				Assert( pPlayer != NULL );
+				CBlackMesaPlayer *pPlayer = static_cast<CBlackMesaPlayer *>( GetEnemy() );
 
 				// Is the player carrying something?
-				CBaseEntity *pObject = GetPlayerHeldEntity(pPlayer);
-
-				if( !pObject )
-				{
-					pObject = PhysCannonGetHeldEntity( pPlayer->GetActiveWeapon() );
-				}
+				CBaseEntity *pObject = pPlayer->GetHeldObject();
 
 				if( pObject )
 				{
@@ -652,13 +645,13 @@ int CAI_BaseZombie::MeleeAttack1Conditions ( float flDot, float flDist )
 	if( tr.fraction == 1.0 || !tr.m_pEnt )
 	{
 
-#ifdef HL2_EPISODIC
+
 
 		// If our trace was unobstructed but we were shooting 
 		if ( GetEnemy() && GetEnemy()->Classify() == CLASS_BULLSEYE )
 			return COND_CAN_MELEE_ATTACK1;
 
-#endif // HL2_EPISODIC
+
 
 		// This attack would miss completely. Trick the zombie into moving around some more.
 		return COND_TOO_FAR_TO_ATTACK;
@@ -698,7 +691,7 @@ int CAI_BaseZombie::MeleeAttack1Conditions ( float flDot, float flDist )
 		}
 	}
 
-#ifdef HL2_EPISODIC
+
 
 	if ( !tr.m_pEnt->IsWorld() && GetEnemy() && GetEnemy()->GetGroundEntity() == tr.m_pEnt )
 	{
@@ -710,7 +703,7 @@ int CAI_BaseZombie::MeleeAttack1Conditions ( float flDot, float flDist )
 	if ( GetEnemy() && GetEnemy()->Classify() == CLASS_BULLSEYE )
 		return COND_CAN_MELEE_ATTACK1;
 
-#endif // HL2_EPISODIC
+
 
 	// Move around some more
 	return COND_TOO_FAR_TO_ATTACK;
