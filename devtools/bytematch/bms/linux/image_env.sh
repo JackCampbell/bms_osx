@@ -5,8 +5,10 @@
 # the compile line nor DW_AT_producer. scout ships libsdl2-dev for amd64 only; its config header is
 # architecture-neutral (identical to the i386 one in the Steam Runtime libsdl2-dev packages), so
 # expose it to -m32 compiles too.
-mkdir -p /usr/include/i386-linux-gnu/SDL2
-cp /usr/include/x86_64-linux-gnu/SDL2/_real_SDL_config.h /usr/include/i386-linux-gnu/SDL2/
+if [ -f /usr/include/x86_64-linux-gnu/SDL2/_real_SDL_config.h ]; then
+  mkdir -p /usr/include/i386-linux-gnu/SDL2
+  cp /usr/include/x86_64-linux-gnu/SDL2/_real_SDL_config.h /usr/include/i386-linux-gnu/SDL2/
+fi
 export CPATH=/usr/include/SDL2
 # -l<name> link inputs the image lacks as i386 dev symlinks (standins.sh syslib/), if mounted.
 if [ -d /standins/syslib ]; then export LIBRARY_PATH=/standins/syslib; fi
