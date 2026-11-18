@@ -1,0 +1,30 @@
+diff --git a/engine/view.cpp b/engine/view.cpp
+index 7e7cf61..cc3e6da 100644
+--- a/engine/view.cpp
++++ b/engine/view.cpp
+@@ -388,11 +388,25 @@ public:
+ 		R_DrawTopView( enable );
+ 	}
+ 
++	// CS:GO wraps R_TopViewNoBackfaceCulling / R_TopViewNoVisCheck / R_SetTopViewVolumeCuller
++	// (gl_rsurf.cpp); retail bodies at 0x54b300, 0x54b330, 0x54b3c0 are not reconstructed yet.
++	void TopViewNoBackfaceCulling( bool bDisable )
++	{
++	}
++
++	void TopViewNoVisCheck( bool bDisable )
++	{
++	}
++
+ 	void TopViewBounds( Vector2D const& mins, Vector2D const& maxs )
+ 	{
+ 		R_TopViewBounds( mins, maxs );
+ 	}
+ 
++	void SetTopViewVolumeCuller( const CVolumeCuller *pVolumeCuller )
++	{
++	}
++
+ 	void DrawLights( void )
+ 	{
+ 		DrawLightSprites();
