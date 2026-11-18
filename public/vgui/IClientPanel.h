@@ -71,6 +71,7 @@ public:
 	virtual HScheme GetScheme() = 0;
 	// gets whether or not this panel should scale with screen resolution
 	virtual bool IsProportional() = 0;
+	virtual int GetProportionalMode() = 0;
 	// auto-deletion
 	virtual bool IsAutoDeleteSet() = 0;
 	// deletes this
