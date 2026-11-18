@@ -259,6 +259,7 @@ protected:
 	int			m_nNumConnections;		//Number of successful client connections.
 
 	bool		m_bReportNewFakeClients; // Whether or not newly created fake clients should be included in server browser totals
+	CUtlString	m_TagStrings;
 	float		m_flPausedTimeEnd;
 };
 
