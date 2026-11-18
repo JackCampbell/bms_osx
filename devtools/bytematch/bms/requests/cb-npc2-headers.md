@@ -6,9 +6,9 @@ framework inlines that the NPCs use; without them those functions can't match.
 
 ## bms-headers-r2
 
-1. `cb-npc2-networkvar-array-set.patch` (`public/networkvar.h`): the `CNetworkArray` setter
-   compares with `m_Value[i] != val` instead of `memcmp` (CS:GO), like
-   `server-r2-networkvar-set.patch` does for `CNetworkVarBase::Set`.
+1. Withdrawn: `cb-npc2-networkvar-array-set.patch`. Retail's `CNetworkArray` setter still calls
+   `memcmp` (`CBeam::SetStartAttachment` inlined in `CNPC_XenTurret::Spawn` calls `memcmp@plt`
+   on `m_nAttachIndex[0]`); only `CNetworkVarBase::Set` compares with `!=`.
 
 1b. `cb-npc2-networkvar-noconstruct.patch` (`public/networkvar.h`): the generic
    `NetworkVarConstruct( T & )` does nothing in retail (the `color32` overload still zeroes).
@@ -28,6 +28,11 @@ framework inlines that the NPCs use; without them those functions can't match.
 3. Withdrawn in favour of bms-cb-ai-r2's `cb-ai-util-entities-partitionmask.patch`, which misses one
    function: retail `UTIL_EntitiesAlongRay` takes the partition mask too
    (`_Z21UTIL_EntitiesAlongRayRK5Ray_tP20CFlaggedEntitiesEnumi`, 74 bytes).
+
+4b. `cb-npc2-beam-damagetype.patch` (`game/shared/beam_shared.h/.cpp`): retail
+   `CBeam::BeamDamage( trace_t *, int )` takes the damage type (used when > 0, else
+   `DMG_ENERGYBEAM`) and has no dissolve-type branch (retail `cmovle` on the argument);
+   `CNPC_XenTurret::RunTask` passes `DMG_SHOCK`.
 
 ## bms-cb-ai-r2
 
