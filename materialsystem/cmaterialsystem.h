@@ -749,6 +749,14 @@ private:
 
 	CUtlVector< CTextureCompositor* >		m_scheduledComposites;
 	CUtlVector< CTextureCompositor* >		m_pendingComposites;
+
+	// Parallax-corrected cubemap volumes, keyed by the quantized cubemap origin
+	struct parallaxCubemapVolumeData_s
+	{
+		Vector m_vecMins;
+		Vector m_vecMaxs;
+	};
+	CUtlMap< uint64, parallaxCubemapVolumeData_s, unsigned short > m_ParallaxCubemapVolumes;
 };
 
 //-----------------------------------------------------------------------------

@@ -8,4 +8,6 @@ for p in libs-iappsystem.patch libs-tier1-appsystem.patch; do
   if [ -f devtools/bytematch/bms/requests/$p ]; then cat devtools/bytematch/bms/requests/$p
   else git show bms-libs:devtools/bytematch/bms/requests/$p; fi | git apply
 done
-git apply devtools/bytematch/bms/requests/matsys-headers.patch devtools/bytematch/bms/requests/matsys-bitmap.patch
+git show 23142700 -- public/tier0/vprof_telemetry.h | git apply   # bms-tier: no RAD Telemetry on Linux
+git apply devtools/bytematch/bms/requests/matsys-headers.patch devtools/bytematch/bms/requests/matsys-bitmap.patch \
+  devtools/bytematch/bms/requests/matsys-tier-utlrbtree.patch

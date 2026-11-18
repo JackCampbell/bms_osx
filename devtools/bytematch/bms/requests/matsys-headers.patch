@@ -17,6 +17,7 @@ devtools/bytematch/bms/matsys/srcvt.py: all vtables emitted by the 24 materialsy
   IShaderAPI (shareable textures, deferred/CSM setters, const shadow formats,
   AddShaderComboInformation + ShaderComboSemantics_t), IShaderShadow (CS:GO trimmed,
   GetLightMapScaleFactor), IShaderUtil (+3 CSM).
+- CREATERENDERTARGETFLAGS_MAPPINGISRTSIZE (0x20; CTexture::InitRenderTarget sets internal flag 0x100).
 - bitmap/imageformat.h: 12 formats after ATI1N (D16..A2R10G10B10), see matsys-bitmap.patch.
 
 Measured in bms-matsys (materialsystem_srv.so, named functions / bytes):
@@ -75,10 +76,18 @@ index 7af7aa15..abe6d0e5 100644
  	virtual bool			IsAlphaTested() = 0;
  
 diff --git a/public/materialsystem/imaterialsystem.h b/public/materialsystem/imaterialsystem.h
-index 2f91eb08..7c4f43ba 100644
+index 2f91eb08..e1adc623 100644
 --- a/public/materialsystem/imaterialsystem.h
 +++ b/public/materialsystem/imaterialsystem.h
-@@ -1012,6 +1012,19 @@ public:
+@@ -294,6 +294,7 @@ private:
+ // XBOX ONLY:
+ #define CREATERENDERTARGETFLAGS_NOEDRAM			0x00000008 // inhibit allocation in 360 EDRAM
+ #define CREATERENDERTARGETFLAGS_TEMP			0x00000010 // only allocates memory upon first resolve, destroyed at level end
++#define CREATERENDERTARGETFLAGS_MAPPINGISRTSIZE	0x00000020 // GetMappingWidth/Height report the requested size
+ 
+ //-----------------------------------------------------------------------------
+ // allowed stencil operations. These match the d3d operations
+@@ -1012,6 +1013,19 @@ public:
  
  	// Vendor-dependent shadow depth texture format
  	virtual ImageFormat			GetShadowDepthTextureFormat() = 0;
@@ -98,7 +107,7 @@ index 2f91eb08..7c4f43ba 100644
  
  	virtual bool				SupportsFetch4( void ) = 0;
  
-@@ -1047,6 +1060,12 @@ public:
+@@ -1047,6 +1061,12 @@ public:
  
  	// For sv_pure mode. The filesystem figures out which files the client needs to reload to be "pure" ala the server's preferences.
  	virtual void ReloadFilesInList( IFileList *pFilesToReload ) = 0;
@@ -111,7 +120,7 @@ index 2f91eb08..7c4f43ba 100644
  	virtual	bool				AllowThreading( bool bAllow, int nServiceThread ) = 0;
  
  	// Extended version of FindMaterial().
-@@ -1071,12 +1090,6 @@ public:
+@@ -1071,12 +1091,6 @@ public:
  	// The bits will be retained by the material system and can be freed upon return.
  	virtual ITexture*			CreateTextureFromBits(int w, int h, int mips, ImageFormat fmt, int srcBufferSize, byte* srcBits) = 0;
  
@@ -124,7 +133,7 @@ index 2f91eb08..7c4f43ba 100644
  	// creates a texture compositor that will attempt to composite a new textuer from the steps of the specified KeyValues.
  	virtual ITextureCompositor*	NewTextureCompositor( int w, int h, const char* pCompositeName, int nTeamNum, uint64 randomSeed, KeyValues* stageDesc, uint32 texCompositeCreateFlags = 0 ) = 0;
  
-@@ -1093,6 +1106,81 @@ public:
+@@ -1093,6 +1107,81 @@ public:
  
  	// Performs final verification of all compositor templates (after they've all been initially loaded).
  	virtual bool				VerifyTextureCompositorTemplates( ) = 0;
@@ -206,7 +215,7 @@ index 2f91eb08..7c4f43ba 100644
  };
  
  
-@@ -1107,7 +1195,7 @@ public:
+@@ -1107,7 +1196,7 @@ public:
  
  	virtual void				Flush( bool flushHardware = false ) = 0;
  
@@ -215,7 +224,7 @@ index 2f91eb08..7c4f43ba 100644
  
  	// pass in an ITexture (that is build with "rendertarget" "1") or
  	// pass in NULL for the regular backbuffer.
-@@ -1294,6 +1382,50 @@ public:
+@@ -1294,6 +1383,50 @@ public:
  
  	virtual void SetFlashlightState( const FlashlightState_t &state, const VMatrix &worldToTexture ) = 0;
  
@@ -266,7 +275,7 @@ index 2f91eb08..7c4f43ba 100644
  	// Gets the current height clip mode
  	virtual MaterialHeightClipMode_t GetHeightClipMode( ) = 0;
  
-@@ -1427,6 +1559,7 @@ public:
+@@ -1427,6 +1560,7 @@ public:
  
  	// Returns the currently bound local cubemap
  	virtual ITexture *GetLocalCubemap( ) = 0;
@@ -274,7 +283,7 @@ index 2f91eb08..7c4f43ba 100644
  
  	// This is a version of clear buffers which will only clear the buffer at pixels which pass the stencil test
  	virtual void ClearBuffersObeyStencil( bool bClearColor, bool bClearDepth ) = 0;
-@@ -1518,6 +1651,7 @@ public:
+@@ -1518,6 +1652,7 @@ public:
  	virtual void LoadLookup( ColorCorrectionHandle_t handle, const char *pLookupName ) = 0;
  	virtual void UnlockLookup( ColorCorrectionHandle_t handle ) = 0;
  	virtual void SetLookupWeight( ColorCorrectionHandle_t handle, float flWeight ) = 0;

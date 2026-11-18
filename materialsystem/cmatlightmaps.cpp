@@ -117,7 +117,7 @@ int CMatLightmaps::GetMaxLightmapPageWidth() const
 
 	// We need to go to 512x256 textures because that's the only way bumped
 	// lighting on displacements can work given the 128x128 allowance..
-	int nWidth = 512;
+	int nWidth = 1024;
 	if ( nWidth > HardwareConfig()->MaxTextureWidth() )
 		nWidth = HardwareConfig()->MaxTextureWidth();
 
@@ -129,7 +129,7 @@ int CMatLightmaps::GetMaxLightmapPageWidth() const
 //-----------------------------------------------------------------------------
 int CMatLightmaps::GetMaxLightmapPageHeight() const
 {
-	int nHeight = 256;
+	int nHeight = 512;
 
 	if ( nHeight > HardwareConfig()->MaxTextureHeight() )
 		nHeight = HardwareConfig()->MaxTextureHeight();

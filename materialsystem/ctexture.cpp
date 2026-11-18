@@ -170,6 +170,7 @@ enum InternalTextureFlags
 	TEXTUREFLAGSINTERNAL_EXCLUDED			= 0x00000020, // actual exclusion state
 	TEXTUREFLAGSINTERNAL_SHOULDEXCLUDE		= 0x00000040, // desired exclusion state
 	TEXTUREFLAGSINTERNAL_TEMPRENDERTARGET	= 0x00000080, // 360: should only allocate texture bits upon first resolve, destroy at level end
+	TEXTUREFLAGSINTERNAL_MAPPINGISRTSIZE	= 0x00000100, // mapping size reports the requested render target size
 };
 
 static int  GetThreadId();
@@ -1729,6 +1730,11 @@ void CTexture::InitRenderTarget(
 		m_nInternalFlags |= TEXTUREFLAGSINTERNAL_TEMPRENDERTARGET;
 	}
 
+	if ( renderTargetFlags & CREATERENDERTARGETFLAGS_MAPPINGISRTSIZE )
+	{
+		m_nInternalFlags |= TEXTUREFLAGSINTERNAL_MAPPINGISRTSIZE;
+	}
+
 	m_nOriginalRenderTargetType = type;
 	m_RenderTargetSizeMode = sizeMode;
 	m_nOriginalRTWidth = w;
@@ -2684,11 +2690,15 @@ ImageFormat CTexture::GetImageFormat()	const
 
 int CTexture::GetMappingWidth()	const
 {
+	if ( m_nInternalFlags & TEXTUREFLAGSINTERNAL_MAPPINGISRTSIZE )
+		return m_nOriginalRTWidth;
 	return m_dimsMapping.m_nWidth;
 }
 
 int CTexture::GetMappingHeight() const
 {
+	if ( m_nInternalFlags & TEXTUREFLAGSINTERNAL_MAPPINGISRTSIZE )
+		return m_nOriginalRTHeight;
 	return m_dimsMapping.m_nHeight;
 }
 
@@ -3679,7 +3689,15 @@ bool CTexture::IsDepthTextureFormat( ImageFormat fmt )
 			 ( m_ImageFormat == IMAGE_FORMAT_NV_INTZ   ) ||
 			 ( m_ImageFormat == IMAGE_FORMAT_NV_RAWZ   ) ||
 			 ( m_ImageFormat == IMAGE_FORMAT_ATI_DST16 ) ||
-			 ( m_ImageFormat == IMAGE_FORMAT_ATI_DST24 ) );
+			 ( m_ImageFormat == IMAGE_FORMAT_ATI_DST24 ) ||
+			 ( m_ImageFormat == IMAGE_FORMAT_D16 ) ||
+			 ( m_ImageFormat == IMAGE_FORMAT_D32 ) ||
+			 ( m_ImageFormat == IMAGE_FORMAT_D24S8 ) ||
+			 ( m_ImageFormat == IMAGE_FORMAT_D24X8 ) ||
+			 ( m_ImageFormat == IMAGE_FORMAT_D16_SHADOW ) ||
+			 ( m_ImageFormat == IMAGE_FORMAT_D24S8_SHADOW ) ||
+			 ( m_ImageFormat == IMAGE_FORMAT_D32_SHADOW ) ||
+			 ( m_ImageFormat == IMAGE_FORMAT_D24X8_SHADOW ) );
 }
 
 //-----------------------------------------------------------------------------
