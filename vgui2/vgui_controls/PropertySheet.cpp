@@ -915,8 +915,8 @@ void PropertySheet::ApplySchemeSettings(IScheme *pScheme)
 	//=============================================================================
 	if ( IsProportional() )
 	{
-		m_iTabHeight = scheme()->GetProportionalScaledValueEx( GetScheme(), m_iSpecifiedTabHeight );
-		m_iTabHeightSmall = scheme()->GetProportionalScaledValueEx( GetScheme(), m_iSpecifiedTabHeightSmall );
+		m_iTabHeight = scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), m_iSpecifiedTabHeight );
+		m_iTabHeightSmall = scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), m_iSpecifiedTabHeightSmall );
 	}
 	else
 	{
@@ -949,7 +949,7 @@ void PropertySheet::ApplySettings(KeyValues *inResourceData)
 	KeyValues *pTabWidthKV = inResourceData->FindKey( "tabwidth" );
 	if ( pTabWidthKV )
 	{
-		_tabWidth = scheme()->GetProportionalScaledValueEx(GetScheme(), pTabWidthKV->GetInt());
+		_tabWidth = scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), pTabWidthKV->GetInt());
 		for (int i = 0; i < m_PageTabs.Count(); i++)
 		{
 			m_PageTabs[i]->SetTabWidth( _tabWidth );

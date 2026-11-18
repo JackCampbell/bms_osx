@@ -20,10 +20,16 @@
 //			reusing exising strings if duplicate found.
 //-----------------------------------------------------------------------------
 
+enum StringPoolCase_t
+{
+	StringPoolCaseInsensitive,
+	StringPoolCaseSensitive
+};
+
 class CStringPool
 {
 public:
-	CStringPool();
+	CStringPool( StringPoolCase_t caseSensitivity = StringPoolCaseInsensitive );
 	~CStringPool();
 
 	unsigned int Count() const;
@@ -35,7 +41,7 @@ public:
 	const char * Find( const char *pszValue );
 
 protected:
-	typedef CUtlRBTree<const char *, unsigned short> CStrSet;
+	typedef CUtlRBTree<const char *, int> CStrSet;
 
 	CStrSet m_Strings;
 };

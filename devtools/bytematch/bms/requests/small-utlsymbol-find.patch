@@ -1,0 +1,26 @@
+Request from bms-small-r2 to bms-tier-r2: CS:GO CUtlSymbolTableMT::Find takes the write lock.
+
+Retail vphysics_srv.so CPhysicsSurfaceProps::GetSurfaceIndex (0x2ad20) inlines m_strings.Find()
+as CThreadRWLock::LockForWrite / CUtlSymbolTable::Find / CThreadRWLock::UnlockWrite, which is
+the CS:GO public/tier1/utlsymbol.h form ("using write lock here because we're avoiding a
+lock-free read"). The leak's read-lock version inlines the whole reader-count protocol.
+Effect: physics_material.o GetSurfaceIndex exact (vphysics_srv +1). No other function of the
+lane modules (datacache, studiorender, soundemittersystem, scenefilecache, shaderapiempty,
+replay, dedicated_srv, ivp, vphysics) changes status.
+
+diff --git a/public/tier1/utlsymbol.h b/public/tier1/utlsymbol.h
+index e90be466..59edd672 100644
+--- a/public/tier1/utlsymbol.h
++++ b/public/tier1/utlsymbol.h
+@@ -189,9 +189,9 @@ public:
+ 
+ 	CUtlSymbol Find( const char* pString ) const
+ 	{
+-		m_lock.LockForRead();
++		m_lock.LockForWrite();
+ 		CUtlSymbol result = CUtlSymbolTable::Find( pString );
+-		m_lock.UnlockRead();
++		m_lock.UnlockWrite();
+ 		return result;
+ 	}
+ 

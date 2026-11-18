@@ -44,6 +44,7 @@ public:
 
 	virtual bool	InputAttachToGameWindow();
 	virtual void	InputDetachFromGameWindow();
+	virtual void	InputReattachToGameWindow();
 
 	void*			GetMainWindow( void );
 	void*			GetMainDeviceWindow( void );
@@ -124,6 +125,10 @@ bool CGame::InputAttachToGameWindow()
 }
 
 void CGame::InputDetachFromGameWindow()
+{
+}
+
+void CGame::InputReattachToGameWindow()
 {
 }
 

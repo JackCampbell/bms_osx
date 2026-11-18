@@ -267,7 +267,7 @@ void AnimationController::SetupPosition( AnimCmdAnimate_t& cmd, float *output, c
 	// scale the values
 	if (IsProportional())
 	{
-		pos = vgui::scheme()->GetProportionalScaledValueEx( GetScheme(), pos );
+		pos = vgui::scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), pos );
 	}
 
 	// adjust the positions
@@ -440,8 +440,8 @@ bool AnimationController::ParseScriptFile(char *pMem, int length)
 				{
 					if (IsProportional())
 					{
-						cmdAnimate.target.a = static_cast<float>( vgui::scheme()->GetProportionalScaledValueEx(GetScheme(), cmdAnimate.target.a) );
-						cmdAnimate.target.b = static_cast<float>( vgui::scheme()->GetProportionalScaledValueEx(GetScheme(), cmdAnimate.target.b) );
+						cmdAnimate.target.a = static_cast<float>( vgui::scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), cmdAnimate.target.a) );
+						cmdAnimate.target.b = static_cast<float>( vgui::scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), cmdAnimate.target.b) );
 					}
 				}
 				else if (cmdAnimate.variable == m_sWide ||
@@ -450,7 +450,7 @@ bool AnimationController::ParseScriptFile(char *pMem, int length)
 					if (IsProportional())
 					{
 						// Wide and tall both use.a
-						cmdAnimate.target.a = static_cast<float>( vgui::scheme()->GetProportionalScaledValueEx(GetScheme(), cmdAnimate.target.a) );
+						cmdAnimate.target.a = static_cast<float>( vgui::scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), cmdAnimate.target.a) );
 					}
 				}
 				

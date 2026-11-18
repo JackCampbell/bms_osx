@@ -757,7 +757,7 @@ void CCoreDispInfo::InitSurf( int parentIndex, Vector points[4], Vector normals[
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 void CCoreDispInfo::InitDispInfo( int power, int minTess, float smoothingAngle,
-		                          float *alphas, Vector *dispVectorField,  float *dispDistances )
+		                          float *alphas, Vector *dispVectorField,  float *dispDistances, int nFlags, const CDispMultiBlend *pvMultiBlends )
 {
 	Assert( power >= MIN_MAP_DISP_POWER && power <= MAX_MAP_DISP_POWER );
 
@@ -765,6 +765,7 @@ void CCoreDispInfo::InitDispInfo( int power, int minTess, float smoothingAngle,
 	// general displacement data
 	//
 	m_Power = power;
+	m_nFlags = nFlags;
 
 	if ( ( minTess & 0x80000000 ) != 0 )
 	{
@@ -806,6 +807,13 @@ void CCoreDispInfo::InitDispInfo( int power, int minTess, float smoothingAngle,
 		}
 
 		m_pVerts[i].m_Alpha = 0.0f;
+
+		m_pVerts[i].m_MultiBlend.Init();
+		m_pVerts[i].m_AlphaBlend.Init();
+		for( int j = 0; j < MAX_MULTIBLEND_CHANNELS; j++ )
+		{
+			m_pVerts[i].m_vBlendColors[ j ].Init( 1.0f, 1.0f, 1.0f );
+		}
 	}
 
 	for( i = 0; i < nIndexCount; i++ )
@@ -832,6 +840,23 @@ void CCoreDispInfo::InitDispInfo( int power, int minTess, float smoothingAngle,
 		}
 	}
 
+	if ( ( m_nFlags & DISP_INFO_FLAG_HAS_MULTIBLEND ) != 0 && pvMultiBlends )
+	{
+		for( i = 0; i < size; i++ )
+		{
+			m_pVerts[i].m_MultiBlend = pvMultiBlends[ i ].m_vMultiBlend;
+			m_pVerts[i].m_AlphaBlend = pvMultiBlends[ i ].m_vAlphaBlend;
+			for( int j = 0; j < MAX_MULTIBLEND_CHANNELS; j++ )
+			{
+				m_pVerts[i].m_vBlendColors[ j ] = pvMultiBlends[ i ].m_vMultiBlendColors[ j ];
+			}
+		}
+	}
+	else
+	{
+		m_nFlags &= ~DISP_INFO_FLAG_HAS_MULTIBLEND;
+	}
+
 	// Init triangle information.
 	int nTriCount = GetTriCount();
 	if ( nTriCount != 0 )
@@ -846,7 +871,7 @@ void CCoreDispInfo::InitDispInfo( int power, int minTess, float smoothingAngle,
 
 
 void CCoreDispInfo::InitDispInfo( int power, int minTess, float smoothingAngle, const CDispVert *pVerts,
-								  const CDispTri *pTris )
+								  const CDispTri *pTris, int nFlags, const CDispMultiBlend *pvMultiBlends )
 {
 	Vector vectors[MAX_DISPVERTS];
 	float dists[MAX_DISPVERTS];
@@ -860,7 +885,7 @@ void CCoreDispInfo::InitDispInfo( int power, int minTess, float smoothingAngle, 
 		alphas[i] = pVerts[i].m_flAlpha;
 	}
 
-	InitDispInfo( power, minTess, smoothingAngle, alphas, vectors, dists );
+	InitDispInfo( power, minTess, smoothingAngle, alphas, vectors, dists, nFlags, pvMultiBlends );
 
 	int nTris = NUM_DISP_POWER_TRIS( power );
 	for ( int iTri = 0; iTri < nTris; ++iTri )

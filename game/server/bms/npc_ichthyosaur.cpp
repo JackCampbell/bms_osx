@@ -89,7 +89,7 @@ public:
 
 	float	MaxYawSpeed( void );
 
-	Class_T Classify( void )	{	return CLASS_ANTLION;	}	//FIXME: No classification for various wildlife?
+	Class_T Classify( void )	{	return CLASS_ICHTHYOSAUR;	}
 
 	bool	FVisible( CBaseEntity *pEntity, int traceMask = MASK_BLOCKLOS, CBaseEntity **ppBlocker = NULL );
 

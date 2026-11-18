@@ -308,7 +308,7 @@ bool CEngineTool::IsCursorVisible() const
 
 int CEngineTool::GetPointContents( const Vector &vecPosition )
 {
-	return g_pEngineTraceClient->GetPointContents( vecPosition, NULL );
+	return g_pEngineTraceClient->GetPointContents( vecPosition, MASK_ALL, NULL );
 }
 
 int CEngineTool::GetActiveDLights( dlight_t *pList[MAX_DLIGHTS] )

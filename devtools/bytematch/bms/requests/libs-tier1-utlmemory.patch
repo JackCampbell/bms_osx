@@ -1,0 +1,31 @@
+SUPERSEDED by bms-tier 322a22b4 (signed IsIdxValid); kept for reference, do not apply.
+
+Request from bms-libs to bms-tier: CUtlMemory::IsIdxValid as in the CS:GO-era tier1
+(leak external/vpc/public/tier1/utlmemory.h): signed two-sided check instead of the
+single unsigned compare. Retail inlines it as `cmp [m_nAllocationCount], idx; jle`
+(e.g. CSoundEmitterSystemBase::IsValidIndex). The rest of the CS:GO utlmemory.h made no
+further difference in bms-libs objects.
+
+Measured in bms-libs (fn% / bytes%, IAppSystem patches applied, before -> after):
+  studiorender 90.6/77.2 -> 91.8/80.1, soundemittersystem 79.9/54.9 -> 81.5/55.7,
+  replay 88.5/56.3 -> 89.4/59.2, datacache 74.8/29.7 -> 74.7/30.1 (+1 exact, +3 named).
+
+diff --git a/public/tier1/utlmemory.h b/public/tier1/utlmemory.h
+index 9c5a1d14..43c9e6ac 100644
+--- a/public/tier1/utlmemory.h
++++ b/public/tier1/utlmemory.h
+@@ -650,10 +650,10 @@ inline int CUtlMemory<T,I>::Count() const
+ template< class T, class I >
+ inline bool CUtlMemory<T,I>::IsIdxValid( I i ) const
+ {
+-	// If we always cast 'i' and 'm_nAllocationCount' to unsigned then we can
+-	// do our range checking with a single comparison instead of two. This gives
+-	// a modest speedup in debug builds.
+-	return (uint32)i < (uint32)m_nAllocationCount;
++	// GCC warns if I is an unsigned type and we do a ">= 0" against it (since the comparison is always 0).
++	// We get the warning even if we cast inside the expression. It only goes away if we assign to another variable.
++	long x = i;
++	return ( x >= 0 ) && ( x < m_nAllocationCount );
+ }
+ 
+ //-----------------------------------------------------------------------------

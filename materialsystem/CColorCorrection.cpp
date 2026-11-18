@@ -37,6 +37,7 @@ struct ColorCorrectionLookup_t
 	bool	m_bLocked;
 	float	m_flWeight;
 	bool	m_bResetable;
+	bool	m_bExclusive;
 
 	ColorCorrectionLookup_t( ColorCorrectionHandle_t handle );
 	~ColorCorrectionLookup_t( );
@@ -52,6 +53,7 @@ ColorCorrectionLookup_t::ColorCorrectionLookup_t( ColorCorrectionHandle_t handle
 	m_bLocked = false;
 	m_flWeight = 1.0f;
 	m_bResetable = true;
+	m_bExclusive = false;
 
 	AllocTexture();
 }
@@ -127,6 +129,7 @@ public:
 	virtual bool RemoveLookup( ColorCorrectionHandle_t handle );
 
 	virtual void  SetLookupWeight( ColorCorrectionHandle_t handle, float flWeight );
+	virtual void  SetExclusive( ColorCorrectionHandle_t handle, bool bExclusive );
 	virtual float GetLookupWeight( ColorCorrectionHandle_t handle );
 	virtual float GetLookupWeight( int i );
 
@@ -158,10 +161,11 @@ protected:
 	ColorCorrectionHandle_t m_UnnamedColorCorrectionHandle;
 	float m_DefaultColorCorrectionWeight;
 	bool m_bEnabled;
+	ColorCorrectionHandle_t m_nNextLookupHandle;
 
 	void SortLookups( );
 	ColorCorrectionLookup_t *FindLookup( ColorCorrectionHandle_t handle );
-	ColorCorrectionHandle_t GetLookupHandle( const char *pName );
+	ColorCorrectionHandle_t CreateNewLookupHandle( );
 	void SetLookupPtr( ColorCorrectionLookup_t *lookup, RGBX5551_t inColor, color24 outColor );
 	void GetNormalizedWeights( float *pDefaultWeight, float *pLookupWeights );
 };
@@ -195,7 +199,8 @@ void RestoreColorCorrection( int changeFlags )
 void CColorCorrectionSystem::Init()
 {
 	m_DefaultColorCorrectionHandle = (ColorCorrectionHandle_t)-1;
-	m_UnnamedColorCorrectionHandle = GetLookupHandle( "unnamed" );
+	m_nNextLookupHandle = 1000;
+	m_UnnamedColorCorrectionHandle = CreateNewLookupHandle( );
 	m_DefaultColorCorrectionWeight = 0.0f;
 	m_bEnabled = true;
 
@@ -314,6 +319,18 @@ void CColorCorrectionSystem::ResetLookup( )
 }
 
 //-----------------------------------------------------------------------------
+//  Marks a lookup as exclusive
+//-----------------------------------------------------------------------------
+void CColorCorrectionSystem::SetExclusive( ColorCorrectionHandle_t handle, bool bExclusive )
+{
+	ColorCorrectionLookup_t *lookup = FindLookup( handle );
+	if ( lookup )
+	{
+		lookup->m_bExclusive = bExclusive;
+	}
+}
+
+//-----------------------------------------------------------------------------
 //  ColorCorrectionLookup_t sorting function
 //-----------------------------------------------------------------------------
 typedef ColorCorrectionLookup_t * CCLPtr;
@@ -361,15 +378,11 @@ ColorCorrectionLookup_t *CColorCorrectionSystem::FindLookup( ColorCorrectionHand
 }
 
 //-----------------------------------------------------------------------------
-//  Find the handle associated with a specified name
+//  Hands out a new lookup handle
 //-----------------------------------------------------------------------------
-ColorCorrectionHandle_t CColorCorrectionSystem::GetLookupHandle( const char *pName )
+ColorCorrectionHandle_t CColorCorrectionSystem::CreateNewLookupHandle( )
 {	
-	// case and slash insensitive
-	FileNameHandle_t hName = g_pFullFileSystem->FindOrAddFileName( pName );
-	COMPILE_TIME_ASSERT( sizeof( FileNameHandle_t ) == sizeof( ColorCorrectionHandle_t ) );
-
-	return (ColorCorrectionHandle_t)hName;
+	return m_nNextLookupHandle++;
 }
 
 //-----------------------------------------------------------------------------
@@ -377,14 +390,15 @@ ColorCorrectionHandle_t CColorCorrectionSystem::GetLookupHandle( const char *pNa
 //-----------------------------------------------------------------------------
 ColorCorrectionHandle_t CColorCorrectionSystem::AddLookup( const char *pName )
 {
-	ColorCorrectionHandle_t handle = GetLookupHandle( pName );
+	ColorCorrectionHandle_t handle = CreateNewLookupHandle( );
 	if ( handle == m_DefaultColorCorrectionHandle )
 		return handle;
 
 	ColorCorrectionLookup_t	*lookup = FindLookup( handle );
 	if ( lookup )
 	{
-//		Warning( "Cannot have 2 lookups referencing the same name %s\n", pName );
+		if ( pName )
+			Warning( "Cannot have 2 lookups referencing the same name %s\n", pName );
 
 		// NOTE: Cannot use 0xFFFFFFFF because that's the default handle
 		return (ColorCorrectionHandle_t)0xFFFFFFFE;
@@ -438,7 +452,7 @@ void CColorCorrectionSystem::SetLookupWeight( ColorCorrectionHandle_t handle, fl
 	}
     
 	ColorCorrectionLookup_t *lookup = FindLookup( handle );
-	if ( lookup && flWeight>lookup->m_flWeight )
+	if ( lookup )
 	{
 		lookup->m_flWeight = flWeight;
 	}
@@ -769,10 +783,44 @@ void CColorCorrectionSystem::GetNormalizedWeights( float *pDefaultWeight, float 
 {
 	float total_weight = 0.0f;
 	int nLoopCount = min( m_ColorCorrectionList.Count(), (int)COLOR_CORRECTION_MAX_TEXTURES );
+	int nExclusive = -1;
+	float flMaxExclusiveWeight = 0.0f;
 	for ( int i=0; i<nLoopCount; i++ )
 	{
 		total_weight += m_ColorCorrectionList[i]->m_flWeight;
 		pLookupWeights[i] = m_ColorCorrectionList[i]->m_flWeight;
+
+		if ( m_ColorCorrectionList[i]->m_bExclusive && m_ColorCorrectionList[i]->m_flWeight > flMaxExclusiveWeight )
+		{
+			flMaxExclusiveWeight = m_ColorCorrectionList[i]->m_flWeight;
+			nExclusive = i;
+		}
+	}
+
+	// An exclusive lookup takes its weight first; the others share what's left
+	if ( nExclusive != -1 )
+	{
+		float flExclusiveWeight = min( m_ColorCorrectionList[nExclusive]->m_flWeight, 1.0f );
+		total_weight -= flExclusiveWeight;
+		double flInvTotalWeight = 1.0 / total_weight;
+		if ( total_weight > 0.0f )
+		{
+			for ( int i=0; i<nLoopCount; i++ )
+			{
+				if ( i == nExclusive )
+					pLookupWeights[i] = flExclusiveWeight;
+				else
+					pLookupWeights[i] = m_ColorCorrectionList[i]->m_flWeight * flInvTotalWeight * ( 1.0 - flExclusiveWeight );
+			}
+		}
+		else
+		{
+			for ( int i=0; i<nLoopCount; i++ )
+			{
+				pLookupWeights[i] = ( i == nExclusive ) ? flExclusiveWeight : 0.0f;
+			}
+		}
+		total_weight = 1.0f;
 	}
 
 	for ( int i = nLoopCount; i < COLOR_CORRECTION_MAX_TEXTURES; ++i )
