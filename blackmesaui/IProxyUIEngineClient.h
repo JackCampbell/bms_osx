@@ -93,7 +93,8 @@ public:
 	virtual bool IsInGame() = 0;
 	virtual bool IsInMultiplayerMode() = 0;
 	virtual bool IsLevelMainMenuBackground() = 0;
-	virtual bool CompareExchangeShareableTextureLock( unsigned int nExpected, unsigned int nDesired ) = 0;
+	// Returns the previous lock value: the exchange happened if it equals nComparand
+	virtual unsigned int CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand ) = 0;
 	virtual unsigned int LoadShareableTextureLock() = 0;
 	virtual void WriteHostMultiplayerSettings() = 0;
 	virtual void GetAvailableMultiplayerModels( int *pCount, ProxyUIMultiplayerModel *pModels ) = 0;
