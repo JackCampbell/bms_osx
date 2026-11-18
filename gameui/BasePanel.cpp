@@ -4756,6 +4756,9 @@ void CMainMenuGameLogo::ApplySchemeSettings( vgui::IScheme *pScheme )
 //-----------------------------------------------------------------------------
 void CBasePanel::CloseBaseDialogs( void )
 {
+	if ( m_hCharacterDialog.Get() )
+		m_hCharacterDialog->Close();
+
 	if ( m_hNewGameDialog.Get() )
 		m_hNewGameDialog->Close();
 

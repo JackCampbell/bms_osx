@@ -1,28 +1,59 @@
-// BlackMesaUINetworkAccessManager: skeleton generated from retail BlackMesaUI.so (build 26713286) by
-// devtools/bytematch/bms/ui/bmui_skeleton.py. Return types are unknown (Itanium names omit them).
-// sizeof 64 (operator new), bases: QNetworkAccessManager @0
+#ifndef BLACKMESAUINETWORKACCESSMANAGER_H
+#define BLACKMESAUINETWORKACCESSMANAGER_H
 
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QQmlNetworkAccessManagerFactory>
+
+class BlackMesaUIInstance;
+
+// Reply for a vfs:// request: streams a file opened through the engine's file system
+class BlackMesaUINetworkReply : public QNetworkReply
+{
+	Q_OBJECT
+public:
+	BlackMesaUINetworkReply( const QNetworkRequest &request, BlackMesaUIInstance *pInstance );
+
+	virtual void abort();
+	virtual void close();
+	virtual qint64 bytesAvailable() const;
+	virtual bool isSequential() const;
+	virtual qint64 size() const;
+
+protected:
+	virtual qint64 readData( char *data, qint64 maxSize );
+
+private:
+	void doFinished();
+
+	void *m_hFile;
+	qint64 m_nSize;
+	BlackMesaUIInstance *m_pInstance;
+};
+
+// Serves vfs:// URLs (files in the game's search paths) to QML; everything else goes to Qt.
 class BlackMesaUINetworkAccessManager : public QNetworkAccessManager
 {
 	Q_OBJECT
 public:
-	// vtable 0 (offset_to_top 0), 14 slots
-	//  [0] BlackMesaUINetworkAccessManager::metaObject() const
-	//  [1] BlackMesaUINetworkAccessManager::qt_metacast(char const*)
-	//  [2] BlackMesaUINetworkAccessManager::qt_metacall(QMetaObject::Call, int, void**)
-	//  [3] BlackMesaUINetworkAccessManager::~BlackMesaUINetworkAccessManager()
-	//  [4] BlackMesaUINetworkAccessManager::~BlackMesaUINetworkAccessManager()
-	//  [5] import
-	//  [6] import
-	//  [7] import
-	//  [8] import
-	//  [9] import
-	//  [10] import
-	//  [11] import
-	//  [12] BlackMesaUINetworkAccessManager::createRequest(QNetworkAccessManager::Operation, QNetworkRequest const&, QIODevice*)
-	//  [13] import
-	/*ret*/ BlackMesaUINetworkAccessManager(BlackMesaUIInstance*);	// 0x1eb40 60 B
-	virtual /*ret*/ createRequest(QNetworkAccessManager::Operation, QNetworkRequest const&, QIODevice*);	// 0x1ecc0 322 B
-	virtual /*ret*/ ~BlackMesaUINetworkAccessManager();	// 0x2f7a0 43 B
-	virtual /*ret*/ ~BlackMesaUINetworkAccessManager();	// 0x2f7d0 53 B
+	BlackMesaUINetworkAccessManager( BlackMesaUIInstance *pInstance );
+
+protected:
+	virtual QNetworkReply *createRequest( Operation op, const QNetworkRequest &request, QIODevice *outgoingData );
+
+private:
+	BlackMesaUIInstance *m_pInstance;
 };
+
+class BlackMesaUINetworkAccessManagerFactory : public QQmlNetworkAccessManagerFactory
+{
+public:
+	BlackMesaUINetworkAccessManagerFactory( BlackMesaUIInstance *pInstance );
+
+	virtual QNetworkAccessManager *create( QObject *parent );
+
+private:
+	BlackMesaUIInstance *m_pInstance;
+};
+
+#endif // BLACKMESAUINETWORKACCESSMANAGER_H

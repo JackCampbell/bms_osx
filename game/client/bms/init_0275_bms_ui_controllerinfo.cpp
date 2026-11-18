@@ -1,0 +1,616 @@
+//========= Copyright Crowbar Collective, All rights reserved. ============//
+//
+// Purpose: engine side of the external UI (IProxyUIEngineClient for BlackMesaUI).
+//
+//=============================================================================//
+
+#include "cbase.h"
+#include "bms_proxyui.h"
+#include "filesystem.h"
+#include "inputsystem/iinputsystem.h"
+#include "tier1/ilocalize.h"
+#include "vgui/ISurface.h"
+#include "gamerules.h"
+#include "tier0/icommandline.h"
+#include "inetchannelinfo.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+class ProxyUIEngineClient : public IProxyUIEngineClient
+{
+public:
+	virtual ~ProxyUIEngineClient();
+
+	virtual void ExecuteServerCommand( const char *pCommandString );
+	virtual void ExecuteClientCommand( const char *pCommandString );
+	virtual void ExecuteClientCommandUnrestricted( const char *pCommandString );
+	virtual bool IsInGame();
+	virtual bool IsInMultiplayerMode();
+	virtual bool IsLevelMainMenuBackground();
+	virtual bool CompareExchangeShareableTextureLock( unsigned int nExpected, unsigned int nDesired );
+	virtual unsigned int LoadShareableTextureLock();
+	virtual void WriteHostMultiplayerSettings();
+	virtual void GetAvailableMultiplayerModels( int *pCount, ProxyUIMultiplayerModel *pModels );
+	virtual void GetCurrentMultiplayerModel( ProxyUIMultiplayerModel *pModel );
+	virtual int GetMultiplayerModelSkins( const char *pModel );
+	virtual void SetCurrentMultiplayerModel( const char *pModel, int nSkin );
+	virtual int GetMaxClients();
+	virtual const char *GetGameDirectory();
+	virtual void GetChapterName( char *pBuffer, int nBufferSize );
+	virtual void GetMainMenuBackgroundName( char *pBuffer, int nBufferSize );
+	virtual const char *GetLevelName();
+	virtual const char *GetLevelNameShort();
+	virtual int GetLevelVersion();
+	virtual const char *KeyLookupBinding( const char *pBinding );
+	virtual void KeyLookupBindingList( const char *pBinding, char *pBuffer, int nBufferSize );
+	virtual const char *KeyLookupBindingExact( const char *pBinding );
+	virtual void KeyLookupBindingListExact( const char *pBinding, char *pBuffer, int nBufferSize );
+	virtual const char *KeyBindingForKey( int nButtonCode );
+	virtual const char *KeyButtonCodeToString( int nButtonCode );
+	virtual int KeyButtonStringToCode( const char *pButtonString );
+	virtual void RequestKeyCapture();
+	virtual int GetEngineBuildNumber();
+	virtual const char *GetProductVersionString();
+	virtual int GetClientVersion();
+	virtual bool IsWindowedMode();
+	virtual bool IsWindowedBorderlessMode();
+	virtual void ListVideoModes( int *pCount, ProxyUIVideoModeDescription *pModes );
+	virtual void PlaySoundEffect( const char *pSoundName );
+	virtual int PlayAmbientSound( const char *pSoundName, float flVolume );
+	virtual bool IsSoundStillPlaying( int nSoundId );
+	virtual void StopSoundById( int nSoundId );
+	virtual void SetVolumeById( int nSoundId, float flVolume );
+	virtual void StopAllAmbientSounds();
+	virtual const char *GetLocalizedString( const char *pStringId );
+	virtual int ReadFile( void *pOutput, int nSize, void *hFile );
+	virtual int WriteFile( const void *pInput, int nSize, void *hFile );
+	virtual void *OpenFile( const char *pFileName, const char *pOptions, const char *pPathID );
+	virtual void CloseFile( void *hFile );
+	virtual void SeekFile( void *hFile, int nPosition, int nSeekType );
+	virtual unsigned int TellFile( void *hFile );
+	virtual unsigned int SizeFile( void *hFile );
+	virtual void FlushFile( void *hFile );
+	virtual bool IsDirectory( const char *pFileName, const char *pPathID );
+	virtual void ListDirectoryEntries( const char *pWildCard, char *pBuffer, int nBufferSize, const char *pPathID );
+	virtual float GetConsoleVariableAsFloat( const char *pName );
+	virtual int GetConsoleVariableAsInt( const char *pName );
+	virtual bool GetConsoleVariableAsBoolean( const char *pName );
+	virtual ProxyUIVector3D GetConsoleVariableAsVector( const char *pName );
+	virtual const char *GetConsoleVariableAsString( const char *pName );
+	virtual void SetConsoleVariableAsFloat( const char *pName, float flValue );
+	virtual void SetConsoleVariableAsInt( const char *pName, int nValue );
+	virtual void SetConsoleVariableAsBoolean( const char *pName, bool bValue );
+	virtual void SetConsoleVariableAsVector( const char *pName, const ProxyUIVector3D &value );
+	virtual void SetConsoleVariableAsString( const char *pName, const char *pValue );
+	virtual void ListConsoleAutocompleteEntries( const char *pPartialCommand, char *pBuffer, int nBufferSize );
+	virtual void ListConsoleSuggestions( const char *pCommand, const char *pPartialArgument, char *pBuffer, int nBufferSize );
+	virtual bool LoadVTFImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData );
+	virtual bool LoadTGAImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData );
+	virtual void GrabInputForGameUI();
+	virtual void ReleaseInputFromGameUI();
+	virtual bool ShouldUpdateProgressBar();
+	virtual void SetShouldUpdateProgressBar( bool bUpdate );
+	virtual bool GetRootPanelVisibility();
+	virtual void SetRootPanelVisibility( bool bVisible );
+	virtual void ListSaveEntries( int *pCount, ProxyUISaveEntry *pEntries );
+	virtual bool RemoveSaveEntry( const char *pSaveEntryName );
+	virtual void ActivateSteamOverlay( const char *pDialogName );
+	virtual void ActivateSteamOverlayToWebPage( const char *pURL );
+	virtual void MatchmakingCancelQuery( void *hQuery );
+	virtual void *RequestFavoritesServerList();
+	virtual void *RequestFriendsServerList();
+	virtual void *RequestHistoryServerList();
+	virtual void *RequestInternetServerList();
+	virtual void *RequestLANServerList();
+	virtual void *RequestSpectatorServerList();
+	virtual int GetSteamApplicationId();
+	virtual void ListAchievementEntries( int *pCount, ProxyUIAchievementEntry *pEntries );
+	virtual const char *GetControllerType();
+	virtual void ListDlcEntries( int *pCount, ProxyUIDlcEntry *pEntries );
+	virtual void ShowCharacterPreview( const char *pModel, int nSkin, float flYaw, int x, int y, int w, int h );
+	virtual void HideCharacterPreview();
+	virtual void SendMessage( const char *pMessage );
+	virtual ProxyUIUInt64 GetWorkshopItemIdForFile( const char *pFileName );
+	virtual void ListWorkshopItems( int *pCount, ProxyUIWorkshopItem *pItems );
+	virtual void ListModEntries( int *pCount, ProxyUIModEntry *pEntries );
+};
+
+bool ProxyUIEngineClient::IsInMultiplayerMode()
+{
+	if ( !g_pGameRules )
+		return false;
+	return g_pGameRules->IsMultiplayer();
+}
+
+void ProxyUIEngineClient::ExecuteServerCommand( const char *pCommandString )
+{
+	BMSGameUI()->GetEngine()->ServerCmd( pCommandString );
+}
+
+void ProxyUIEngineClient::ExecuteClientCommand( const char *pCommandString )
+{
+	BMSGameUI()->GetEngine()->ClientCmd( pCommandString );
+}
+
+void ProxyUIEngineClient::ExecuteClientCommandUnrestricted( const char *pCommandString )
+{
+	BMSGameUI()->GetEngine()->ClientCmd_Unrestricted( pCommandString );
+}
+
+bool ProxyUIEngineClient::IsInGame()
+{
+	return BMSGameUI()->GetEngine()->IsInGame();
+}
+
+bool ProxyUIEngineClient::IsLevelMainMenuBackground()
+{
+	return BMSGameUI()->GetEngine()->IsLevelMainMenuBackground();
+}
+
+int ProxyUIEngineClient::GetMaxClients()
+{
+	return BMSGameUI()->GetEngine()->GetMaxClients();
+}
+
+const char *ProxyUIEngineClient::GetLevelName()
+{
+	return BMSGameUI()->GetEngine()->GetLevelName();
+}
+
+const char *ProxyUIEngineClient::GetLevelNameShort()
+{
+	return BMSGameUI()->GetEngine()->GetLevelNameShort();
+}
+
+int ProxyUIEngineClient::GetLevelVersion()
+{
+	return BMSGameUI()->GetEngine()->GetLevelVersion();
+}
+
+const char *ProxyUIEngineClient::KeyLookupBinding( const char *pBinding )
+{
+	return BMSGameUI()->GetEngine()->Key_LookupBinding( pBinding );
+}
+
+void ProxyUIEngineClient::KeyLookupBindingList( const char *pBinding, char *pBuffer, int nBufferSize )
+{
+	BMSGameUI()->GetEngine()->Key_LookupBindingList( pBinding, pBuffer, nBufferSize );
+}
+
+const char *ProxyUIEngineClient::KeyLookupBindingExact( const char *pBinding )
+{
+	return BMSGameUI()->GetEngine()->Key_LookupBindingExact( pBinding );
+}
+
+void ProxyUIEngineClient::KeyLookupBindingListExact( const char *pBinding, char *pBuffer, int nBufferSize )
+{
+	BMSGameUI()->GetEngine()->Key_LookupBindingListExact( pBinding, pBuffer, nBufferSize );
+}
+
+const char *ProxyUIEngineClient::KeyBindingForKey( int nButtonCode )
+{
+	return BMSGameUI()->GetEngine()->Key_BindingForKey( (ButtonCode_t)nButtonCode );
+}
+
+int ProxyUIEngineClient::GetEngineBuildNumber()
+{
+	return BMSGameUI()->GetEngine()->GetEngineBuildNumber();
+}
+
+const char *ProxyUIEngineClient::GetProductVersionString()
+{
+	return BMSGameUI()->GetEngine()->GetProductVersionString();
+}
+
+int ProxyUIEngineClient::GetClientVersion()
+{
+	return BMSGameUI()->GetEngine()->GetClientVersion();
+}
+
+bool ProxyUIEngineClient::IsWindowedMode()
+{
+	return BMSGameUI()->GetEngine()->IsWindowedMode();
+}
+
+bool ProxyUIEngineClient::IsWindowedBorderlessMode()
+{
+	return BMSGameUI()->GetEngine()->IsWindowedBorderlessMode();
+}
+
+const char *ProxyUIEngineClient::GetGameDirectory()
+{
+	return V_UnqualifiedFileName( BMSGameUI()->GetEngine()->GetGameDirectory() );
+}
+
+const char *ProxyUIEngineClient::KeyButtonCodeToString( int nButtonCode )
+{
+	return BMSGameUI()->GetInputSystem()->ButtonCodeToString( (ButtonCode_t)nButtonCode );
+}
+
+int ProxyUIEngineClient::KeyButtonStringToCode( const char *pButtonString )
+{
+	return BMSGameUI()->GetInputSystem()->StringToButtonCode( pButtonString );
+}
+
+void ProxyUIEngineClient::PlaySoundEffect( const char *pSoundName )
+{
+	BMSGameUI()->GetSurface()->PlaySound( pSoundName );
+}
+
+int ProxyUIEngineClient::PlayAmbientSound( const char *pSoundName, float flVolume )
+{
+	return BMSGameUI()->PlayAmbientSound( pSoundName, flVolume );
+}
+
+bool ProxyUIEngineClient::IsSoundStillPlaying( int nSoundId )
+{
+	return BMSGameUI()->IsSoundStillPlaying( nSoundId );
+}
+
+void ProxyUIEngineClient::StopSoundById( int nSoundId )
+{
+	BMSGameUI()->StopSoundById( nSoundId );
+}
+
+void ProxyUIEngineClient::SetVolumeById( int nSoundId, float flVolume )
+{
+	BMSGameUI()->SetVolumeById( nSoundId, flVolume );
+}
+
+void ProxyUIEngineClient::StopAllAmbientSounds()
+{
+	BMSGameUI()->StopAllAmbientSounds();
+}
+
+const char *ProxyUIEngineClient::GetLocalizedString( const char *pStringId )
+{
+	return BMSGameUI()->GetLocalize()->FindAsUTF8( pStringId );
+}
+
+int ProxyUIEngineClient::ReadFile( void *pOutput, int nSize, void *hFile )
+{
+	return BMSGameUI()->GetFileSystem()->Read( pOutput, nSize, hFile );
+}
+
+int ProxyUIEngineClient::WriteFile( const void *pInput, int nSize, void *hFile )
+{
+	return BMSGameUI()->GetFileSystem()->Write( pInput, nSize, hFile );
+}
+
+void *ProxyUIEngineClient::OpenFile( const char *pFileName, const char *pOptions, const char *pPathID )
+{
+	return BMSGameUI()->GetFileSystem()->Open( pFileName, pOptions, pPathID );
+}
+
+void ProxyUIEngineClient::CloseFile( void *hFile )
+{
+	BMSGameUI()->GetFileSystem()->Close( hFile );
+}
+
+void ProxyUIEngineClient::SeekFile( void *hFile, int nPosition, int nSeekType )
+{
+	BMSGameUI()->GetFileSystem()->Seek( hFile, nPosition, (FileSystemSeek_t)nSeekType );
+}
+
+unsigned int ProxyUIEngineClient::TellFile( void *hFile )
+{
+	return BMSGameUI()->GetFileSystem()->Tell( hFile );
+}
+
+unsigned int ProxyUIEngineClient::SizeFile( void *hFile )
+{
+	return BMSGameUI()->GetFileSystem()->Size( hFile );
+}
+
+void ProxyUIEngineClient::FlushFile( void *hFile )
+{
+	BMSGameUI()->GetFileSystem()->Flush( hFile );
+}
+
+bool ProxyUIEngineClient::IsDirectory( const char *pFileName, const char *pPathID )
+{
+	return BMSGameUI()->GetFileSystem()->IsDirectory( pFileName, pPathID );
+}
+
+float ProxyUIEngineClient::GetConsoleVariableAsFloat( const char *pName )
+{
+	ConVar *pVar = BMSGameUI()->GetCvar()->FindVar( pName );
+	if ( !pVar )
+		return 0.0f;
+	return pVar->GetFloat();
+}
+
+int ProxyUIEngineClient::GetConsoleVariableAsInt( const char *pName )
+{
+	ConVar *pVar = BMSGameUI()->GetCvar()->FindVar( pName );
+	if ( !pVar )
+		return 0;
+	return pVar->GetInt();
+}
+
+void ProxyUIEngineClient::SetConsoleVariableAsFloat( const char *pName, float flValue )
+{
+	ConVar *pVar = BMSGameUI()->GetCvar()->FindVar( pName );
+	if ( pVar )
+		pVar->SetValue( flValue );
+}
+
+void ProxyUIEngineClient::SetConsoleVariableAsInt( const char *pName, int nValue )
+{
+	ConVar *pVar = BMSGameUI()->GetCvar()->FindVar( pName );
+	if ( pVar )
+		pVar->SetValue( nValue );
+}
+
+void ProxyUIEngineClient::SetConsoleVariableAsBoolean( const char *pName, bool bValue )
+{
+	ConVar *pVar = BMSGameUI()->GetCvar()->FindVar( pName );
+	if ( pVar )
+		pVar->SetValue( bValue );
+}
+
+void ProxyUIEngineClient::SetConsoleVariableAsString( const char *pName, const char *pValue )
+{
+	ConVar *pVar = BMSGameUI()->GetCvar()->FindVar( pName );
+	if ( pVar )
+		pVar->SetValue( pValue );
+}
+
+void ProxyUIEngineClient::SetConsoleVariableAsVector( const char *pName, const ProxyUIVector3D &value )
+{
+	ConVar *pVar = BMSGameUI()->GetCvar()->FindVar( pName );
+	if ( pVar )
+		pVar->SetValue( Vector( value.x, value.y, value.z ) );
+}
+
+bool ProxyUIEngineClient::GetConsoleVariableAsBoolean( const char *pName )
+{
+	ConVar *pVar = BMSGameUI()->GetCvar()->FindVar( pName );
+	if ( !pVar )
+		return false;
+	return pVar->GetBool();
+}
+
+ProxyUIVector3D ProxyUIEngineClient::GetConsoleVariableAsVector( const char *pName )
+{
+	ConVar *pVar = BMSGameUI()->GetCvar()->FindVar( pName );
+	ProxyUIVector3D result = { 0.0f, 0.0f, 0.0f };
+	if ( pVar )
+	{
+		Vector v = pVar->GetVector();
+		result.x = v.x;
+		result.y = v.y;
+		result.z = v.z;
+	}
+	return result;
+}
+
+void ProxyUIEngineClient::GrabInputForGameUI()
+{
+	ProxyUIRootPanel *pRootPanel = GetProxyUIRootPanel();
+	pRootPanel->SetKeyBoardInputEnabled( true );
+	pRootPanel->SetMouseInputEnabled( true );
+}
+
+void ProxyUIEngineClient::ReleaseInputFromGameUI()
+{
+	ProxyUIRootPanel *pRootPanel = GetProxyUIRootPanel();
+	pRootPanel->SetKeyBoardInputEnabled( false );
+	pRootPanel->SetMouseInputEnabled( false );
+}
+
+bool ProxyUIEngineClient::ShouldUpdateProgressBar()
+{
+	return BMSGameUI()->ShouldUpdateProgressBar();
+}
+
+void ProxyUIEngineClient::SetShouldUpdateProgressBar( bool bUpdate )
+{
+	BMSGameUI()->SetShouldUpdateProgressBar( bUpdate );
+}
+
+bool ProxyUIEngineClient::GetRootPanelVisibility()
+{
+	return BMSGameUI()->GetRootPanelVisibility();
+}
+
+void ProxyUIEngineClient::SetRootPanelVisibility( bool bVisible )
+{
+	BMSGameUI()->SetRootPanelVisibility( bVisible );
+}
+
+void ProxyUIEngineClient::ActivateSteamOverlay( const char *pDialogName )
+{
+	BMSGameUI()->GetSteamFriends()->ActivateGameOverlay( pDialogName );
+}
+
+void ProxyUIEngineClient::ActivateSteamOverlayToWebPage( const char *pURL )
+{
+	BMSGameUI()->GetSteamFriends()->ActivateGameOverlayToWebPage( pURL );
+}
+
+void ProxyUIEngineClient::MatchmakingCancelQuery( void *hQuery )
+{
+	BMSGameUI()->GetSteamMatchmakingServers()->ReleaseRequest( hQuery );
+}
+
+void *ProxyUIEngineClient::RequestLANServerList()
+{
+	return BMSGameUI()->GetSteamMatchmakingServers()->RequestLANServerList( GetSteamApplicationId(), BMSGameUI() );
+}
+
+int ProxyUIEngineClient::GetSteamApplicationId()
+{
+	return BMSGameUI()->GetSteamUtils()->GetAppID();
+}
+
+void ProxyUIEngineClient::RequestKeyCapture()
+{
+	GetProxyUIRootPanel()->RequestKeyCapture();
+}
+
+void ProxyUIEngineClient::ShowCharacterPreview( const char *pModel, int nSkin, float flYaw, int x, int y, int w, int h )
+{
+	GetProxyUIRootPanel()->ShowCharacterPreview( pModel, nSkin, flYaw, x, y, w, h );
+}
+
+void ProxyUIEngineClient::HideCharacterPreview()
+{
+	GetProxyUIRootPanel()->HideCharacterPreview();
+}
+
+bool ProxyUIEngineClient::CompareExchangeShareableTextureLock( unsigned int nExpected, unsigned int nDesired )
+{
+	return GetProxyUIRootPanel()->CompareExchangeShareableTextureLock( nExpected, nDesired );
+}
+
+unsigned int ProxyUIEngineClient::LoadShareableTextureLock()
+{
+	return GetProxyUIRootPanel()->LoadShareableTextureLock();
+}
+
+const char *ProxyUIEngineClient::GetConsoleVariableAsString( const char *pName )
+{
+	ConVar *pVar = BMSGameUI()->GetCvar()->FindVar( pName );
+	if ( !pVar )
+		return "";
+	return pVar->GetString();
+}
+
+void ProxyUIEngineClient::GetMainMenuBackgroundName( char *pBuffer, int nBufferSize )
+{
+	memset( pBuffer, 0, nBufferSize );
+	BMSGameUI()->GetEngine()->GetMainMenuBackgroundName( pBuffer, nBufferSize );
+}
+
+void ProxyUIEngineClient::GetChapterName( char *pBuffer, int nBufferSize )
+{
+	memset( pBuffer, 0, nBufferSize );
+	BMSGameUI()->GetEngine()->GetChapterName( pBuffer, nBufferSize );
+}
+
+static ProxyUIEngineClient s_ProxyUIEngineClient;
+IProxyUIEngineClient *g_pProxyUIEngineClient = &s_ProxyUIEngineClient;
+
+IProxyUIEngineClient *GetProxyUIEngineClient()
+{
+	return g_pProxyUIEngineClient;
+}
+
+bool ProxyUI_UseOldGameUI()
+{
+	return CommandLine()->FindParm( "-oldgameui" ) != 0;
+}
+
+void ProxyUI_RequestTeamSelection()
+{
+	BMSGameUI()->RequestTeamSelection();
+}
+
+void ProxyUI_SendMessage( ProxyUIMessage &message )
+{
+	const char *pszMessage = message.GetString();
+	BMSGameUI()->SendMessage( pszMessage );
+}
+
+struct ProxyUICurrentServer_t
+{
+	uint16 m_usQueryPort;
+	uint16 m_usConnectionPort;
+	uint32 m_unIP;
+};
+
+static ProxyUICurrentServer_t s_CurrentServer;
+
+static AppId_t GetSteamAppID()
+{
+	if ( steamapicontext && steamapicontext->SteamUtils() )
+		return steamapicontext->SteamUtils()->GetAppID();
+	return 0;
+}
+static bool s_bServerHistoryChanged;
+
+void ProxyUI_OnConnectToServer( uint32 unIP, int nConnectionPort, int nQueryPort )
+{
+	INetChannelInfo *pNetChannel = BMSGameUI()->GetEngine()->GetNetChannelInfo();
+	if ( !unIP || !nQueryPort || !pNetChannel || pNetChannel->IsLoopback() )
+		return;
+
+	s_CurrentServer.m_unIP = DWordSwap( unIP );
+	s_CurrentServer.m_usConnectionPort = nConnectionPort;
+	s_CurrentServer.m_usQueryPort = nQueryPort;
+	if ( steamapicontext && steamapicontext->SteamMatchmaking() )
+	{
+		steamapicontext->SteamMatchmaking()->AddFavoriteGame( GetSteamAppID(),
+			s_CurrentServer.m_unIP, s_CurrentServer.m_usConnectionPort, s_CurrentServer.m_usQueryPort, k_unFavoriteFlagHistory, time( NULL ) );
+	}
+	s_bServerHistoryChanged = true;
+}
+
+void ProxyUI_OnDisconnectFromServer()
+{
+	if ( s_CurrentServer.m_unIP )
+	{
+		s_CurrentServer.m_unIP = 0;
+		s_CurrentServer.m_usConnectionPort = 0;
+		s_CurrentServer.m_usQueryPort = 0;
+		s_bServerHistoryChanged = true;
+	}
+}
+
+ProxyUIEngineClient::~ProxyUIEngineClient()
+{
+}
+
+int ProxyUI_GetServerFilters( MatchMakingKeyValuePair_t **ppFilters )
+{
+	static CUtlVector< MatchMakingKeyValuePair_t > s_Filters;
+	if ( s_Filters.Count() == 0 )
+	{
+		MatchMakingKeyValuePair_t filter;
+		V_snprintf( filter.m_szKey, sizeof( filter.m_szKey ), "gamedir" );
+		V_snprintf( filter.m_szValue, sizeof( filter.m_szValue ), "%s", V_UnqualifiedFileName( BMSGameUI()->GetEngine()->GetGameDirectory() ) );
+		s_Filters.AddToTail( filter );
+		V_snprintf( filter.m_szKey, sizeof( filter.m_szKey ), "version_match" );
+		V_snprintf( filter.m_szValue, sizeof( filter.m_szValue ), "%s", BMSGameUI()->GetEngine()->GetProductVersionString() );
+		s_Filters.AddToTail( filter );
+	}
+	*ppFilters = s_Filters.Base();
+	return s_Filters.Count();
+}
+
+void *ProxyUIEngineClient::RequestFavoritesServerList()
+{
+	MatchMakingKeyValuePair_t *pFilters;
+	int nFilters = ProxyUI_GetServerFilters( &pFilters );
+	return BMSGameUI()->GetSteamMatchmakingServers()->RequestFavoritesServerList( GetSteamApplicationId(), &pFilters, nFilters, BMSGameUI() );
+}
+
+void *ProxyUIEngineClient::RequestFriendsServerList()
+{
+	MatchMakingKeyValuePair_t *pFilters;
+	int nFilters = ProxyUI_GetServerFilters( &pFilters );
+	return BMSGameUI()->GetSteamMatchmakingServers()->RequestFriendsServerList( GetSteamApplicationId(), &pFilters, nFilters, BMSGameUI() );
+}
+
+void *ProxyUIEngineClient::RequestHistoryServerList()
+{
+	MatchMakingKeyValuePair_t *pFilters;
+	int nFilters = ProxyUI_GetServerFilters( &pFilters );
+	return BMSGameUI()->GetSteamMatchmakingServers()->RequestHistoryServerList( GetSteamApplicationId(), &pFilters, nFilters, BMSGameUI() );
+}
+
+void *ProxyUIEngineClient::RequestInternetServerList()
+{
+	MatchMakingKeyValuePair_t *pFilters;
+	int nFilters = ProxyUI_GetServerFilters( &pFilters );
+	return BMSGameUI()->GetSteamMatchmakingServers()->RequestInternetServerList( GetSteamApplicationId(), &pFilters, nFilters, BMSGameUI() );
+}
+
+void *ProxyUIEngineClient::RequestSpectatorServerList()
+{
+	MatchMakingKeyValuePair_t *pFilters;
+	int nFilters = ProxyUI_GetServerFilters( &pFilters );
+	return BMSGameUI()->GetSteamMatchmakingServers()->RequestSpectatorServerList( GetSteamApplicationId(), &pFilters, nFilters, BMSGameUI() );
+}
