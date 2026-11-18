@@ -58,7 +58,7 @@ public:
 	void			ResetGluonAmmo( void );
 	void			TakeGluonAmmo( void );
 	void			CancelPrimaryAttack_DLL( void );
-	void			UpdateAmmoTake( void );
+	bool			UpdateAmmoTake( void );
 	void			PerformBeamDamage( trace_t &tr, float flDamage );
 	void			FireGluonBeam_DLL( CBlackMesaPlayer *pPlayer );
 	void			WeaponPerformGluonTrace_DLL( Vector &vecStart, Vector &vecEnd, Vector &vecDir );
@@ -72,7 +72,7 @@ protected:
 #ifndef CLIENT_DLL
 	float			m_flNextDamageTime;
 	float			m_flNextAmmoTake;
-	float			m_flAmmoTakeAccum;
+	int				m_iAmmoUsed;
 #endif
 };
 
