@@ -89,6 +89,7 @@ public:
 
 	virtual void	PreDataUpdate( DataUpdateType_t updateType );
 	virtual void	PostDataUpdate( DataUpdateType_t updateType );
+	virtual void	UnknownVirtual318( void ) {}
 	
 	virtual void	ReceiveMessage( int classID, bf_read &msg );
 
@@ -101,6 +102,9 @@ public:
 	virtual void	GetToolRecordingState( KeyValues *msg );
 
 	virtual float GetPlayerMaxSpeed();
+
+	virtual void	QuickSwitchFire_Step1( void );
+	virtual void	QuickSwitchFire_Step2( void );
 
 	void	SetAnimationExtension( const char *pExtension );
 
@@ -116,7 +120,7 @@ public:
 	// Handle view smoothing when going up stairs
 	void				SmoothViewOnStairs( Vector& eyeOrigin );
 	virtual float		CalcRoll (const QAngle& angles, const Vector& velocity, float rollangle, float rollspeed);
-	void				CalcViewRoll( QAngle& eyeAngles );
+	virtual void		CalcViewRoll( QAngle& eyeAngles );
 	void				CreateWaterEffects( void );
 
 	virtual void			SetPlayerUnderwater( bool state );
@@ -180,6 +184,13 @@ public:
 
 	// Team handlers
 	virtual void	TeamChange( int iNewTeam );
+
+	virtual const char *GetFlashlightTextureName( void ) const { return NULL; }
+	virtual float	GetFlashlightFOV( void ) const { return 0.0f; }
+	virtual float	GetFlashlightFarZ( void ) const { return 0.0f; }
+	virtual float	GetFlashlightLinearAtten( void ) const { return 0.0f; }
+	virtual bool	CastsFlashlightShadows( void ) const { return true; }
+	virtual void	GetFlashlightOffset( const Vector &vecForward, const Vector &vecRight, const Vector &vecUp, Vector *pVecOffset ) const;
 
 	// Flashlight
 	void	Flashlight( void );
@@ -382,6 +393,8 @@ public:
 	float					GetFOVTime( void ){ return m_flFOVTime; }
 
 	virtual void			OnAchievementAchieved( int iAchievement ) {}
+	virtual bool			UnknownVirtual389( void ) { return false; }
+	virtual bool			UnknownVirtual390( void ) { return false; }
 	
 	bool					ShouldAnnounceAchievement( void ){ return m_flNextAchievementAnnounceTime < gpGlobals->curtime; }
 	void					SetNextAchievementAnnounceTime( float flTime ){ m_flNextAchievementAnnounceTime = flTime; }
@@ -399,6 +412,13 @@ public:
 	virtual bool			CanUseFirstPersonCommand( void ){ return true; }
 	
 protected:
+	Vector					m_vecFlashlightOrigin;
+	Vector					m_vecFlashlightForward;
+	Vector					m_vecFlashlightUp;
+	Vector					m_vecFlashlightRight;
+	float					m_flLastNetworkTimeStamp;
+	int						m_nLastNetworkTickBase;
+
 	fogparams_t				m_CurrentFog;
 	EHANDLE					m_hOldFogController;
 
@@ -431,10 +451,18 @@ public:
 	int				m_afButtonLast;
 	int				m_afButtonPressed;
 	int				m_afButtonReleased;
+	int				m_afButtonDisabled;
+	int				m_afButtonForced;
 
 	int				m_nButtons;
 
+	int				m_quickSwitchFire_originalWeapon;	// weapon ID + 1
+
 	CUserCmd		*m_pCurrentCommand;
+	CUserCmd		m_LastCmd;
+
+	EHANDLE			m_hViewEntity;
+	bool			m_bShouldDrawPlayerWhileUsingViewEntity;
 
 	// Movement constraints
 	EHANDLE			m_hConstraintEntity;
@@ -445,18 +473,18 @@ public:
 
 protected:
 
-	void				CalcPlayerView( Vector& eyeOrigin, QAngle& eyeAngles, float& fov );
-	void				CalcVehicleView(IClientVehicle *pVehicle, Vector& eyeOrigin, QAngle& eyeAngles,
+	virtual void		CalcPlayerView( Vector& eyeOrigin, QAngle& eyeAngles, float& fov );
+	virtual void		CalcVehicleView(IClientVehicle *pVehicle, Vector& eyeOrigin, QAngle& eyeAngles,
 							float& zNear, float& zFar, float& fov );
 	virtual void		CalcObserverView( Vector& eyeOrigin, QAngle& eyeAngles, float& fov );
 	virtual Vector		GetChaseCamViewOffset( CBaseEntity *target );
-	void				CalcChaseCamView( Vector& eyeOrigin, QAngle& eyeAngles, float& fov );
+	virtual void		CalcChaseCamView( Vector& eyeOrigin, QAngle& eyeAngles, float& fov );
 	virtual void		CalcInEyeCamView( Vector& eyeOrigin, QAngle& eyeAngles, float& fov );
 
 	virtual float		GetDeathCamInterpolationTime();
 
 	virtual void		CalcDeathCamView( Vector& eyeOrigin, QAngle& eyeAngles, float& fov );
-	void				CalcRoamingView(Vector& eyeOrigin, QAngle& eyeAngles, float& fov);
+	virtual void		CalcRoamingView(Vector& eyeOrigin, QAngle& eyeAngles, float& fov);
 	virtual void		CalcFreezeCamView( Vector& eyeOrigin, QAngle& eyeAngles, float& fov );
 
 	// Check to see if we're in vgui input mode...
@@ -499,6 +527,7 @@ private:
 	EHANDLE			m_hUseEntity;
 	
 	float			m_flMaxspeed;
+	int				m_ArmorValue;
 
 	int				m_iBonusProgress;
 	int				m_iBonusChallenge;
@@ -511,6 +540,8 @@ private:
 	int				m_nImpulse;
 
 	float			m_flSwimSoundTime;
+	bool			m_bHasWalkMovedSinceLastJump;
+	int				m_ladderSurfaceProps;
 	Vector			m_vecLadderNormal;
 	
 	QAngle			m_vecOldViewAngles;
@@ -524,10 +555,7 @@ private:
 	EHANDLE			m_pCurrentVguiScreen;
 
 	bool			m_bFiredWeapon;
-
-
-	// Player flashlight dynamic light pointers
-	CFlashlightEffect *m_pFlashlight;
+	bool			m_bFlashlightOn;
 
 	typedef CHandle<C_BaseCombatWeapon> CBaseCombatWeaponHandle;
 	CNetworkVar( CBaseCombatWeaponHandle, m_hLastWeapon );
@@ -628,6 +656,8 @@ private:
 	};
 	// One for left and one for right side of step
 	StepSoundCache_t		m_StepSoundCache[ 2 ];
+
+	float					m_AirFinished;
 
 public:
 

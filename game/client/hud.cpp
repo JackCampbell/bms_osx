@@ -429,21 +429,21 @@ void CHud::Init( void )
 				vgui::Panel *pPanel = dynamic_cast<vgui::Panel*>(element);
 				if ( !pPanel )
 				{
-					Msg( "Non-vgui hud element %s\n", m_HudList[i]->GetName() );
+					DevWarning( 1, "Non-vgui hud element %s\n", m_HudList[i]->GetName() );
 					continue;
 				}
 
 				KeyValues *key = kv->FindKey( pPanel->GetName(), false );
-				if ( !key )
+				if ( !key && element->WantsHudLayoutEntry() )
 				{
-					Msg( "Hud element '%s' doesn't have an entry '%s' in scripts/HudLayout.res\n", m_HudList[i]->GetName(), pPanel->GetName() );
+					DevWarning( 1, "Hud element '%s' doesn't have an entry '%s' in scripts/HudLayout.res\n", m_HudList[i]->GetName(), pPanel->GetName() );
 				}
 
 				// Note:  When a panel is parented to the module root, it's "parent" is returned as NULL.
 				if ( !element->IsParentedToClientDLLRootPanel() && 
 					 !pPanel->GetParent() )
 				{
-					DevMsg( "Hud element '%s'/'%s' doesn't have a parent\n", m_HudList[i]->GetName(), pPanel->GetName() );
+					DevWarning( 1, "Hud element '%s'/'%s' doesn't have a parent\n", m_HudList[i]->GetName(), pPanel->GetName() );
 				}
 			}
 		}

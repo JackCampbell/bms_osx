@@ -1,0 +1,120 @@
+diff --git a/game/server/player.h b/game/server/player.h
+index b82a2c6f..058d7e68 100644
+--- a/game/server/player.h
++++ b/game/server/player.h
+@@ -878,7 +878,7 @@ public:
+ 	int						m_afButtonDisabled;	// A mask of input flags that are cleared automatically
+ 	int						m_afButtonForced;	// These are forced onto the player's inputs
+ 
+-	CHandle<CBaseCombatWeapon>	m_quickSwitchFire_originalWeapon;
++	CNetworkVar( int, m_quickSwitchFire_originalWeapon );	// weapon ID + 1
+ 
+ 	CNetworkVar( bool, m_fOnTarget );		//Is the crosshair on a target?
+ 
+diff --git a/game/shared/baseplayer_shared.cpp b/game/shared/baseplayer_shared.cpp
+index 70056463..967f66d5 100644
+--- a/game/shared/baseplayer_shared.cpp
++++ b/game/shared/baseplayer_shared.cpp
+@@ -42,6 +42,7 @@
+ #endif // CSTRIKE_DLL
+ 
+ #include "in_buttons.h"
++#include "bms_shareddefs.h"
+ #include "engine/IEngineSound.h"
+ #include "tier0/vprof.h"
+ #include "SoundEmitterSystem/isoundemittersystembase.h"
+@@ -222,6 +223,64 @@ bool CBasePlayer::UsingStandardWeaponsInVehicle( void )
+ 	return true;
+ }
+ 
++//-----------------------------------------------------------------------------
++// Purpose: +quickfrag / +quicktripmine: switch to the weapon, then fire it
++//-----------------------------------------------------------------------------
++void CBasePlayer::QuickSwitchFire_Step1( void )
++{
++	if ( m_nButtons & IN_QUICKFRAG )
++	{
++		CBaseCombatWeapon *pWeapon = GetActiveWeapon();
++		if ( pWeapon->GetWeaponID() == WEAPON_FRAG )
++		{
++			m_nButtons |= IN_ATTACK;
++		}
++		else
++		{
++			m_quickSwitchFire_originalWeapon = pWeapon->GetWeaponID() + 1;
++			SelectItem( "weapon_frag" );
++		}
++	}
++
++	if ( m_nButtons & IN_QUICKTRIPMINE )
++	{
++		CBaseCombatWeapon *pWeapon = GetActiveWeapon();
++		if ( pWeapon->GetWeaponID() == WEAPON_TRIPMINE )
++		{
++			m_nButtons |= IN_ATTACK;
++		}
++		else
++		{
++			m_quickSwitchFire_originalWeapon = pWeapon->GetWeaponID() + 1;
++			SelectItem( "weapon_tripmine" );
++		}
++	}
++}
++
++//-----------------------------------------------------------------------------
++// Purpose: Switch back to the weapon held before the quick switch
++//-----------------------------------------------------------------------------
++void CBasePlayer::QuickSwitchFire_Step2( void )
++{
++	if ( m_nButtons & ( IN_QUICKFRAG | IN_QUICKTRIPMINE ) )
++		return;
++
++	if ( m_quickSwitchFire_originalWeapon <= 0 )
++		return;
++
++	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
++	if ( pWeapon->GetWeaponID() == WEAPON_FRAG && pWeapon->GetSequenceActivity( pWeapon->GetSequence() ) == ACT_VM_THROW )
++		return;
++
++	const char *pszClassname = WeaponIDToClassname( m_quickSwitchFire_originalWeapon - 1 );
++	if ( pszClassname && pszClassname[0] )
++	{
++		SelectItem( pszClassname );
++	}
++
++	m_quickSwitchFire_originalWeapon = -1;
++}
++
+ //-----------------------------------------------------------------------------
+ // Purpose: Called every usercmd by the player PostThink
+ //-----------------------------------------------------------------------------
+@@ -276,6 +335,8 @@ void CBasePlayer::ItemPostFrame()
+ 	{
+ 		if ( GetActiveWeapon() && (!IsInAVehicle() || UsingStandardWeaponsInVehicle()) )
+ 		{
++			QuickSwitchFire_Step1();
++
+ #if defined( CLIENT_DLL )
+ 			// Not predicting this weapon
+ 			if ( GetActiveWeapon()->IsPredicted() )
+@@ -284,6 +345,8 @@ void CBasePlayer::ItemPostFrame()
+ 			{
+ 				GetActiveWeapon()->ItemPostFrame( );
+ 			}
++
++			QuickSwitchFire_Step2();
+ 		}
+ 	}
+ 
+diff --git a/game/shared/in_buttons.h b/game/shared/in_buttons.h
+index 32486853..6e8d64b9 100644
+--- a/game/shared/in_buttons.h
++++ b/game/shared/in_buttons.h
+@@ -37,5 +37,7 @@
+ #define IN_GRENADE1		(1 << 23)	// grenade 1
+ #define IN_GRENADE2		(1 << 24)	// grenade 2
+ #define	IN_ATTACK3		(1 << 25)
++#define IN_QUICKFRAG	(1 << 26)	// +quickfrag: switch to the grenade and throw it
++#define IN_QUICKTRIPMINE	(1 << 27)	// +quicktripmine: switch to the tripmine and place it
+ 
+ #endif // IN_BUTTONS_H
