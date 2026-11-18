@@ -20,6 +20,7 @@ public:
 	static C_BlackMesaPlayer *GetLocalBlackMesaPlayer();
 
 	bool GetTeamColor( Color &clr );
+	int GetArmorValue();
 
 	bool IsSprinting() const { return m_bIsSprinting; }
 	bool IsZooming() const { return m_bZooming; }
