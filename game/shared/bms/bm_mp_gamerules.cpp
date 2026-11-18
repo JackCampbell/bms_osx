@@ -1,0 +1,742 @@
+//========= Copyright Valve Corporation, All rights reserved. ============//
+//
+// Purpose: 
+//
+//=============================================================================//
+
+#include "cbase.h"
+#include "bm_mp_gamerules.h"
+#include "bm_mp_coop_gamerules.h"
+#include "bms_player.h"
+#include "bms_dm_entityfilter.h"
+#include "voice_gamemgr.h"
+#include "team.h"
+#include "eventqueue.h"
+#include "mapentities.h"
+#include "gameinterface.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+#define BM_DMG_TIMEBASED		0x7f8010
+#define BM_DMG_GIBCORPSE		0x20002441
+#define BM_DMG_SHOWNHUD			0x774118
+#define BM_DMG_NOPHYSICSFORCE	0x1
+#define BM_DMG_NOBLEED			0x120000
+
+extern bool BlackMesaGlobalShouldCollide( int collisionGroup0, int collisionGroup1 );
+extern void BlackMesa_Relationship_Init( void );
+extern ConVar fraglimit;
+extern ConVar mp_timelimit;
+
+ConVar bm_multiplayer_fall_protection( "bm_multiplayer_fall_protection", "1.5", FCVAR_GAMEDLL|FCVAR_REPLICATED );
+ConVar bm_multiplayer_persistent_scores( "bm_multiplayer_persistent_scores", "1", FCVAR_GAMEDLL );
+ConVar bm_multiplayer_debug_spawns( "bm_multiplayer_debug_spawns", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, "Display spawnpoint debug information." );
+ConVar sv_preserve_teams( "sv_preserve_teams", "0", FCVAR_GAMEDLL );
+ConVar bm_multiplayer_balanced_spawning_enabled( "bm_multiplayer_balanced_spawning_enabled", "1", FCVAR_GAMEDLL, "Enable balanced spawning with visual/time check on spawn selection. Set to 0 to get fully random spawns." );
+
+struct PreviousTeam_t
+{
+	uint64	m_nSteamID;
+	int		m_iTeam;
+};
+
+static bool g_bPreviousTeamsInitialized = false;
+static PreviousTeam_t g_sPreviousTeams[MAX_PLAYERS + 1];
+
+bool CBM_MP_GameRules::Damage_IsTimeBased( int iDmgType )
+{
+	return ( iDmgType & BM_DMG_TIMEBASED ) != 0;
+}
+
+bool CBM_MP_GameRules::Damage_ShouldGibCorpse( int iDmgType )
+{
+	return ( iDmgType & BM_DMG_GIBCORPSE ) != 0;
+}
+
+bool CBM_MP_GameRules::Damage_ShowOnHUD( int iDmgType )
+{
+	return ( iDmgType & BM_DMG_SHOWNHUD ) != 0;
+}
+
+bool CBM_MP_GameRules::Damage_NoPhysicsForce( int iDmgType )
+{
+	return ( iDmgType & BM_DMG_NOPHYSICSFORCE ) != 0;
+}
+
+bool CBM_MP_GameRules::Damage_ShouldNotBleed( int iDmgType )
+{
+	return ( iDmgType & BM_DMG_NOBLEED ) != 0;
+}
+
+int CBM_MP_GameRules::Damage_GetTimeBased( void )
+{
+	return BM_DMG_TIMEBASED;
+}
+
+int CBM_MP_GameRules::Damage_GetShouldGibCorpse( void )
+{
+	return BM_DMG_GIBCORPSE;
+}
+
+int CBM_MP_GameRules::Damage_GetShowOnHud( void )
+{
+	return BM_DMG_SHOWNHUD;
+}
+
+int CBM_MP_GameRules::Damage_GetNoPhysicsForce( void )
+{
+	return BM_DMG_NOPHYSICSFORCE;
+}
+
+int CBM_MP_GameRules::Damage_GetShouldNotBleed( void )
+{
+	return BM_DMG_NOBLEED;
+}
+
+bool CBM_MP_GameRules::IsSavingAllowed( void )
+{
+	return false;
+}
+
+bool CBM_MP_GameRules::FAllowFlashlight( void )
+{
+	return false;
+}
+
+bool CBM_MP_GameRules::GetOverrideColors( int iPlayer, color32 (&colors)[3] ) const
+{
+	return false;
+}
+
+void CBM_MP_GameRules::PlayerThink( CBasePlayer *pPlayer )
+{
+}
+
+int CBM_MP_GameRules::GetFragLimit( void ) const
+{
+	return fraglimit.GetInt();
+}
+
+float CBM_MP_GameRules::CalcMaxSafeFallSpeed( void )
+{
+	if ( bm_multiplayer_fall_protection.GetFloat() > 0.0f )
+		return bm_multiplayer_fall_protection.GetFloat() * PLAYER_MAX_SAFE_FALL_SPEED;
+
+	return 0.0f;
+}
+
+bool CBM_MP_GameRules::IsConnectedUserInfoChangeAllowed( CBasePlayer *pPlayer )
+{
+	return true;
+}
+
+void CBM_MP_GameRules::Precache( void )
+{
+	CBaseEntity::m_bAllowPrecache = true;
+}
+
+const char *CBM_MP_GameRules::GetGameDescription( void )
+{
+	return "Deathmatch";
+}
+
+bool CBM_MP_GameRules::CheckFragLimitReached( CBlackMesaPlayer *pPlayer )
+{
+	if ( !pPlayer )
+		return false;
+
+	return GetFragLimit() <= pPlayer->FragCount();
+}
+
+void CBM_MP_GameRules::LevelInitPostEntity( void )
+{
+	BuildSpawnPointList();
+}
+
+int CBM_MP_GameRules::GetFallbackSpawnpointTeam( CBlackMesaPlayer *pPlayer )
+{
+	return -1;
+}
+
+int CBM_MP_GameRules::IPointsForKill( CBasePlayer *pAttacker, CBasePlayer *pKilled )
+{
+	return m_nPointsPerFrag;
+}
+
+void CBM_MP_GameRules::SwapTeams( void )
+{
+}
+
+const char *CBM_MP_GameRules::GetOverrideCharacter( const char *pszCharacter, int iTeam ) const
+{
+	return pszCharacter;
+}
+
+void CBM_MP_GameRules::SetDropCanistersOnDeath( bool bDrop )
+{
+	m_bDropCanistersOnDeath = bDrop;
+}
+
+bool CBM_MP_GameRules::ShouldCanistersDropOnDeath( void )
+{
+	return m_bDropCanistersOnDeath;
+}
+
+void CBM_MP_GameRules::SetNewRoundState( bool bNewRound )
+{
+	m_StateRound.SetNextState( bNewRound ? BM_MP_STATE_ROUND : BM_MP_STATE_INTERMISSION );
+}
+
+bool CBM_MP_GameRules::ShouldCollide( int collisionGroup0, int collisionGroup1 )
+{
+	return BlackMesaGlobalShouldCollide( collisionGroup0, collisionGroup1 );
+}
+
+void CBM_MP_GameRules::UnfreezeAllPlayers( void )
+{
+	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
+	{
+		CBasePlayer *pPlayer = UTIL_PlayerByIndex( i );
+		if ( pPlayer )
+		{
+			pPlayer->RemoveFlag( FL_FROZEN );
+		}
+	}
+}
+
+void CBM_MP_GameRules::InitDefaultAIRelationships( void )
+{
+	CBaseCombatCharacter::AllocateDefaultRelationships();
+
+	for ( int i = 0; i < NUM_AI_CLASSES; i++ )
+	{
+		for ( int j = 0; j < NUM_AI_CLASSES; j++ )
+		{
+			CBaseCombatCharacter::SetDefaultRelationship( (Class_T)i, (Class_T)j, D_NU, 0 );
+		}
+	}
+
+	BlackMesa_Relationship_Init();
+}
+
+void CBM_MP_GameRules::Think( void )
+{
+	GetVoiceGameMgr()->Update( gpGlobals->frametime );
+
+	if ( !m_pCurrentState )
+		return;
+
+	m_pCurrentState->OnStateThink();
+
+	if ( !m_pCurrentState->IsInIntermission() )
+	{
+		UpdateTimeAnnouncements();
+	}
+
+	if ( m_pCurrentState->IsStateDone() )
+	{
+		State_Transition( (EBM_MP_GameRulesStates)m_pCurrentState->GetNextState() );
+	}
+}
+
+void CBM_MP_GameRules::CreateStandardEntities( void )
+{
+	CGameRules::CreateStandardEntities();
+
+	CBaseEntity::Create( "blackmesa_mp_gamerules", vec3_origin, vec3_angle );
+}
+
+void CBM_MP_GameRules::RestoreWorld( void )
+{
+	for ( CBaseEntity *pEnt = gEntList.NextEnt( NULL ); pEnt; pEnt = gEntList.NextEnt( pEnt ) )
+	{
+		if ( !ShouldIgnoreEntityOnCleanup( pEnt ) )
+		{
+			DevMsg( 1, "Removed Entity: %s\n", pEnt->GetClassname() );
+			UTIL_Remove( pEnt );
+		}
+	}
+
+	g_EventQueue.Clear();
+	gEntList.CleanupDeleteList();
+
+	engine->AllowImmediateEdictReuse();
+
+	CBMSDMMapEntityFilter filter( this );
+	filter.m_iIterator = g_MapEntityRefs.Head();
+	MapEntity_ParseAllEntities( engine->GetMapEntitiesString(), &filter, true );
+}
+
+bool CBM_MP_GameRules::ShouldCreateRagdoll( CBasePlayer *pPlayer ) const
+{
+	return pPlayer && pPlayer->GetTeamNumber() == TEAM_UNASSIGNED;
+}
+
+void CBM_MP_GameRules::FreezeAllPlayers( void )
+{
+	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
+	{
+		CBasePlayer *pPlayer = UTIL_PlayerByIndex( i );
+		if ( pPlayer && pPlayer->GetTeamNumber() != TEAM_SPECTATOR )
+		{
+			pPlayer->AddFlag( FL_FROZEN );
+		}
+	}
+}
+
+void CBM_MP_GameRules::SaveTeamComposition( void )
+{
+	for ( int i = 0; i < ARRAYSIZE( g_sPreviousTeams ); i++ )
+	{
+		g_sPreviousTeams[i].m_nSteamID = 0;
+		g_sPreviousTeams[i].m_iTeam = -1;
+	}
+
+	int nSaved = 0;
+	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
+	{
+		CBasePlayer *pPlayer = UTIL_PlayerByIndex( i );
+		if ( pPlayer )
+		{
+			g_sPreviousTeams[nSaved].m_nSteamID = pPlayer->GetSteamIDAsUInt64();
+			g_sPreviousTeams[nSaved].m_iTeam = pPlayer->GetTeamNumber();
+			nSaved++;
+		}
+	}
+}
+
+const char *CBM_MP_GameRules::SetDefaultPlayerTeam( CBasePlayer *pPlayer )
+{
+	return BaseClass::SetDefaultPlayerTeam( pPlayer );
+}
+
+void CBM_MP_GameRules::ClientSettingsChanged( CBasePlayer *pPlayer )
+{
+	BaseClass::ClientSettingsChanged( pPlayer );
+}
+
+void CBM_MP_GameRules::PlayerKilled( CBasePlayer *pVictim, const CTakeDamageInfo &info )
+{
+	BaseClass::PlayerKilled( pVictim, info );
+
+	CBaseEntity *pAttacker = info.GetAttacker();
+	if ( !pAttacker || !pAttacker->IsPlayer() )
+		return;
+
+	if ( !GetFragLimit() )
+		return;
+
+	if ( CheckFragLimitReached( ToBlackMesaPlayer( pAttacker ) ) )
+	{
+		OnFragLimitReached();
+	}
+}
+
+SSpawnPointProperties *CBM_MP_GameRules::DetermineFavorableSpawnpoint( SSpawnPointProperties *pFirst, SSpawnPointProperties *pSecond )
+{
+	return pFirst;
+}
+
+void CBM_MP_GameRules::PlayerSpawn( CBasePlayer *pPlayer )
+{
+	BaseClass::PlayerSpawn( pPlayer );
+}
+
+void CBM_MP_GameRules::ResetPlayerScores( void )
+{
+}
+
+void CBM_MP_GameRules::RespawnPlayers( void ) const
+{
+}
+
+bool CBM_MP_GameRules::ClientCommand( CBaseEntity *pEdict, const CCommand &args )
+{
+	return BaseClass::ClientCommand( pEdict, args );
+}
+
+void CBM_MP_GameRules::GoToIntermission( void )
+{
+	BaseClass::GoToIntermission();
+}
+
+bool CBM_MP_GameRules::IsSpawnPointValid( CBaseEntity *pSpot, CBasePlayer *pPlayer, bool bIgnorePlayers )
+{
+	return BaseClass::IsSpawnPointValid( pSpot, pPlayer );
+}
+
+void CBM_MP_GameRules::OverrideFragLimit( int nFragLimit )
+{
+	m_bFragLimitOverridden = true;
+	m_nFragLimit = nFragLimit;
+}
+
+void CBM_MP_GameRules::OnForceWin( void )
+{
+	if ( m_nCurrentStateId == BM_MP_STATE_ROUND )
+	{
+		State_Transition( BM_MP_STATE_INTERMISSION );
+	}
+}
+
+int CBM_MP_GameRules::IsEntityASpawnpoint( CBaseEntity *pEntity, bool &bIsSpawnpoint )
+{
+	bIsSpawnpoint = false;
+	return -1;
+}
+
+int CBM_MP_GameRules::GetOverrideBodyGroups( const char *pszCharacter, int iTeam ) const
+{
+	return 0;
+}
+
+void CBM_MP_GameRules::State_Transition( EBM_MP_GameRulesStates newState )
+{
+	CBM_GameRulesStateBase *pNewState = GetState( newState );
+
+	if ( m_pCurrentState )
+	{
+		OnStateLeave( (EBM_MP_GameRulesStates)m_nCurrentStateId.Get() );
+		m_pCurrentState->OnStateLeave();
+		m_pCurrentState = NULL;
+	}
+
+	if ( pNewState )
+	{
+		m_pCurrentState = pNewState;
+		m_nCurrentStateId = newState;
+		m_pCurrentState->OnStateEnter();
+		OnStateEnter( (EBM_MP_GameRulesStates)m_nCurrentStateId.Get() );
+	}
+}
+
+void CBM_MP_GameRules::OnFragLimitChanged( void )
+{
+}
+
+void CBM_MP_GameRules::SetTeamSwapOnNewRound( bool bSwap )
+{
+	m_bSwapTeamsOnNewRound = bSwap;
+}
+
+CBaseEntity *CBM_MP_GameRules::GetPlayerSpawnSpot( CBasePlayer *pPlayer )
+{
+	return BaseClass::GetPlayerSpawnSpot( pPlayer );
+}
+
+void *SendProxy_BM_MP_GameRules( const SendProp *pProp, const void *pStructBase, const void *pData, CSendProxyRecipients *pRecipients, int objectID )
+{
+	CBM_MP_GameRules *pRules = BlackMesaMPGameRules();
+	Assert( pRules );
+	if ( pRecipients )
+	{
+		pRecipients->SetAllRecipients();
+	}
+	return pRules;
+}
+
+BEGIN_NETWORK_TABLE_NOBASE( CBM_MP_GameRules, DT_BM_MP_GameRules )
+	SendPropDataTable( SENDINFO_DT( m_StateWarmup ), &REFERENCE_SEND_TABLE( DT_BM_GameRulesStateWarmup ) ),
+	SendPropDataTable( SENDINFO_DT( m_StateRound ), &REFERENCE_SEND_TABLE( DT_BM_GameRulesStateRound ) ),
+	SendPropDataTable( SENDINFO_DT( m_StateIntermission ), &REFERENCE_SEND_TABLE( DT_BM_GameRulesStateIntermission ) ),
+	SendPropInt( SENDINFO( m_nCurrentStateId ) ),
+	SendPropInt( SENDINFO( m_nFragLimit ), 0, SPROP_UNSIGNED ),
+	SendPropBool( SENDINFO( m_bSwapTeamsOnNewRound ) ),
+END_NETWORK_TABLE()
+
+IMPLEMENT_NETWORKCLASS_ALIASED( BM_MP_GameRulesProxy, DT_BM_MP_GameRulesProxy )
+
+LINK_ENTITY_TO_CLASS( blackmesa_mp_gamerules, CBM_MP_GameRulesProxy );
+
+BEGIN_SEND_TABLE( CBM_MP_GameRulesProxy, DT_BM_MP_GameRulesProxy )
+	SendPropDataTable( "blackmesa_mp_gamerules_data", 0, &REFERENCE_SEND_TABLE( DT_BM_MP_GameRules ), SendProxy_BM_MP_GameRules ),
+END_SEND_TABLE()
+
+REGISTER_GAMERULES_CLASS( CBM_MP_GameRules );
+
+void OnFragLimitCvarChanged( IConVar *pConVar, const char *pszOldValue, float flOldValue )
+{
+	CBM_MP_GameRules *pRules = BlackMesaMPGameRules();
+	if ( pRules )
+	{
+		pRules->OnFragLimitChanged();
+	}
+}
+
+bool CBM_MP_GameRules::ArePlayersInSpawnPointPVS( CBaseEntity *pSpot )
+{
+	return false;
+}
+
+bool CBM_MP_GameRules::ShouldCreateEntity( const char *pszClassName ) const
+{
+	return m_PreservedEntities.Find( pszClassName ) == m_PreservedEntities.InvalidHandle();
+}
+
+bool CBM_MP_GameRules::ShouldIgnoreEntityOnCleanup( CBaseEntity *pEnt ) const
+{
+	return m_PreservedEntities.Find( pEnt->GetClassname() ) != m_PreservedEntities.InvalidHandle();
+}
+
+bool CBM_MP_GameRules::FPlayerCanRespawn( CBasePlayer *pPlayer )
+{
+	return BaseClass::FPlayerCanRespawn( pPlayer );
+}
+
+void CBM_MP_GameRules::OnFragLimitReached( void )
+{
+	if ( m_nCurrentStateId == BM_MP_STATE_ROUND )
+	{
+		State_Transition( BM_MP_STATE_INTERMISSION );
+	}
+}
+
+void CBM_MP_GameRules::UpdateTimeAnnouncements( void )
+{
+}
+
+void CBM_MP_GameRules::ClearReconnectionInformation( void )
+{
+	m_ReconnectionInfo.RemoveAll();
+}
+
+void CBM_MP_GameRules::LevelShutdownPostEntity( void )
+{
+	BaseClass::LevelShutdownPostEntity();
+}
+
+CBM_MP_GameRules::~CBM_MP_GameRules()
+{
+	for ( int i = 0; i < BM_MP_SPAWNPOINT_LISTS; i++ )
+	{
+		m_SpawnPoints[i].PurgeAndDeleteElements();
+	}
+}
+
+EBM_MP_GameRulesStates CBM_MP_GameRules::GetCurrentState( void ) const
+{
+	return (EBM_MP_GameRulesStates)m_nCurrentStateId.Get();
+}
+
+CBM_GameRulesStateBase *CBM_MP_GameRules::GetState( EBM_MP_GameRulesStates state ) const
+{
+	switch ( state )
+	{
+	case BM_MP_STATE_WARMUP:
+		return const_cast< NetworkVar_m_StateWarmup * >( &m_StateWarmup );
+	case BM_MP_STATE_ROUND:
+		return const_cast< NetworkVar_m_StateRound * >( &m_StateRound );
+	case BM_MP_STATE_INTERMISSION:
+		return const_cast< NetworkVar_m_StateIntermission * >( &m_StateIntermission );
+	default:
+		return NULL;
+	}
+}
+
+float CBM_MP_GameRules::GetTimeRemainingForCurrentState( void ) const
+{
+	if ( m_nCurrentStateId == BM_MP_STATE_ROUND && !IsGameUnderTimeLimit() )
+		return -1.0f;
+
+	CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
+	if ( !pState )
+		return 0.0f;
+
+	return pState->GetRemainingTime();
+}
+
+bool CBM_MP_GameRules::IsInIntermission( void ) const
+{
+	CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
+	if ( !pState )
+		return true;
+
+	return pState->IsInIntermission();
+}
+
+bool CBM_MP_GameRules::IsStartingNewRound( void ) const
+{
+	CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
+	if ( !pState )
+		return false;
+
+	return pState->GetNextState() == BM_MP_STATE_ROUND;
+}
+
+bool CBM_MP_GameRules::IsGameUnderTimeLimit( void ) const
+{
+	return mp_timelimit.GetFloat() > FLT_EPSILON;
+}
+
+bool CBM_MP_GameRules::IsSwappingTeams( void ) const
+{
+	return m_bSwapTeamsOnNewRound;
+}
+
+bool CBM_MP_GameRules::ExecuteCfgFile( const char *pszFile )
+{
+	char szCommand[256];
+	V_sprintf_safe( szCommand, "exec %s\n", pszFile );
+	engine->ServerCommand( szCommand );
+	return true;
+}
+
+void CBM_MP_GameRules::TriggerEndOfTheRoundAnnouncements( void )
+{
+}
+
+void CBM_MP_GameRules::GetPlayerPlacements( PlayerPlacements_t &placements )
+{
+	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
+	{
+		CBasePlayer *pPlayer = UTIL_PlayerByIndex( i );
+		if ( !pPlayer || !pPlayer->IsPlayer() )
+			continue;
+
+		playerPlacementScore_t score;
+		score.m_iPlayerIndex = i;
+		score.m_iScore = pPlayer->FragCount();
+		score.m_bTied = false;
+		placements.Insert( score );
+	}
+
+	if ( !placements.Count() )
+		return;
+
+	placements[0].m_iPlacement = 0;
+
+	int iPlacement = 0;
+	for ( int i = 1; i < placements.Count(); i++ )
+	{
+		if ( placements[i].m_iScore == placements[i - 1].m_iScore )
+		{
+			placements[i].m_iPlacement = iPlacement;
+			placements[i].m_bTied = true;
+			placements[i - 1].m_bTied = true;
+		}
+		else
+		{
+			placements[i].m_iPlacement = ++iPlacement;
+		}
+	}
+}
+
+void CBM_MP_GameRules::CreateDefaultTeams( void )
+{
+}
+
+void CBM_MP_GameRules::SetupPreservedEntList( void )
+{
+}
+
+CBM_MP_GameRules::CBM_MP_GameRules()
+{
+	m_nCurrentStateId = BM_MP_STATE_NONE;
+	m_pCurrentState = NULL;
+	m_bFragLimitOverridden = false;
+	m_nLastTimeAnnouncement = 0;
+	m_pLastSpawnPoint = NULL;
+	m_bDropCanistersOnDeath = true;
+	m_nPointsPerFrag = 1;
+
+	m_StateWarmup.Initialize( this );
+	m_StateRound.Initialize( this );
+	m_StateIntermission.Initialize( this );
+
+	SetupPreservedEntList();
+
+	fraglimit.InstallChangeCallback( OnFragLimitCvarChanged );
+
+	SetDefLessFunc( m_ReconnectionInfo );
+
+	if ( !g_bPreviousTeamsInitialized )
+	{
+		for ( int i = 0; i < ARRAYSIZE( g_sPreviousTeams ); i++ )
+		{
+			g_sPreviousTeams[i].m_nSteamID = 0;
+			g_sPreviousTeams[i].m_iTeam = -1;
+		}
+		g_bPreviousTeamsInitialized = true;
+	}
+
+	int nNextState = BM_MP_STATE_ROUND;
+	m_StateWarmup.SetNextState( nNextState );
+	nNextState = BM_MP_STATE_INTERMISSION;
+	m_StateRound.SetNextState( nNextState );
+	nNextState = BM_MP_STATE_NONE;
+	m_StateIntermission.SetNextState( nNextState );
+
+	m_bSwapTeamsOnNewRound = false;
+}
+
+void CBM_MP_GameRules::BuildSpawnPointList( void )
+{
+	DevMsg( 1, "Building list of spawnpoints..\n" );
+
+	for ( CBaseEntity *pEnt = gEntList.NextEnt( NULL ); pEnt; pEnt = gEntList.NextEnt( pEnt ) )
+	{
+		bool bIsSpawnpoint = false;
+		int iList = IsEntityASpawnpoint( pEnt, bIsSpawnpoint );
+		if ( !bIsSpawnpoint || iList == -1 )
+			continue;
+
+		SSpawnPointProperties *pProperties = new SSpawnPointProperties;
+		pProperties->m_pSpawnPoint = pEnt;
+		pProperties->m_flLastUseTime = 0.0f;
+		m_SpawnPoints[iList].AddToTail( pProperties );
+	}
+
+	for ( int i = 0; i < BM_MP_SPAWNPOINT_LISTS; i++ )
+	{
+		Msg( "Team %d: %d spawnpoints.\n", i, m_SpawnPoints[i].Count() );
+	}
+}
+
+CBaseEntity *CBM_MP_GameRules::FindSpawnSpot( const SpawnPointList_t &spawnPoints, CBasePlayer *pPlayer )
+{
+	return NULL;
+}
+
+void CBM_MP_GameRules::InitHUD( CBasePlayer *pPlayer )
+{
+	BaseClass::InitHUD( pPlayer );
+}
+
+void CBM_MP_GameRules::ClientDisconnected( edict_t *pClient )
+{
+	if ( pClient )
+	{
+		CBasePlayer *pPlayer = (CBasePlayer *)CBaseEntity::Instance( pClient );
+		if ( pPlayer && pPlayer->IsPlayer() )
+		{
+			uint64 nSteamID = pPlayer->GetSteamIDAsUInt64();
+			if ( nSteamID )
+			{
+				PlayerReconnectionInfo info;
+				info.m_flFrags = pPlayer->FragCount();
+				info.m_flDeaths = pPlayer->DeathCount();
+				m_ReconnectionInfo.Insert( nSteamID, info );
+			}
+		}
+	}
+
+	BaseClass::ClientDisconnected( pClient );
+}
+
+void CBM_MP_GameRules::Activate( void )
+{
+}
+
+void CBM_MP_GameRules::OnStateEnter( EBM_MP_GameRulesStates state )
+{
+}
+
+void CBM_MP_GameRules::OnStateLeave( EBM_MP_GameRulesStates state )
+{
+}
+
+bool CBM_MP_Coop_GameRules::IsCoOp( void )
+{
+	return true;
+}
