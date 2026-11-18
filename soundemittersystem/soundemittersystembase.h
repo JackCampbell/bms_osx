@@ -61,7 +61,7 @@ struct CSoundEntryEqualFunctor : CaselessStringEqualFunctor
 //-----------------------------------------------------------------------------
 // Purpose: Base class for sound emitter system handling (can be used by tools)
 //-----------------------------------------------------------------------------
-class CSoundEmitterSystemBase : public ISoundEmitterSystemBase
+class CSoundEmitterSystemBase : public CBaseAppSystem< ISoundEmitterSystemBase >
 {
 public:
 	CSoundEmitterSystemBase();

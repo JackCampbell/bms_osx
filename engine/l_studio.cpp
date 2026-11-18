@@ -1600,7 +1600,7 @@ void CModelRender::StudioSetupLighting( const DrawModelState_t &state, const Vec
 
 	if ( bNeedsEnvCubemap && pEnvCubemapTexture )
 	{
-		pRenderContext->BindLocalCubemap( pEnvCubemapTexture );
+		pRenderContext->BindLocalCubemap( pEnvCubemapTexture, vec3_origin );
 	}
 
 	if ( g_pMaterialSystemConfig->nFullbright == 1 )
@@ -1788,7 +1788,7 @@ void CModelRender::SetupLighting( const Vector &vecCenter )
 
 	if ( pEnvCubemapTexture )
 	{
-		pRenderContext->BindLocalCubemap( pEnvCubemapTexture );
+		pRenderContext->BindLocalCubemap( pEnvCubemapTexture, vec3_origin );
 	}
 
 	for( i = 0; i < nLightCount; i++ )
@@ -3088,7 +3088,7 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
 		rmodel_t &model = modelList[obj.modelIndex];
 		if ( obj.pEnvCubeMap )
 		{
-			pRenderContext->BindLocalCubemap( obj.pEnvCubeMap );
+			pRenderContext->BindLocalCubemap( obj.pEnvCubeMap, vec3_origin );
 		}
 
 		info.m_pStudioHdr = model.pStudioHdr;
@@ -3113,7 +3113,7 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
 
 			if ( obj.pEnvCubeMap )
 			{
-				pRenderContext->BindLocalCubemap( obj.pEnvCubeMap );
+				pRenderContext->BindLocalCubemap( obj.pEnvCubeMap, vec3_origin );
 			}
 
 			LightingState_t *pState = &lightStates[obj.lightIndex];

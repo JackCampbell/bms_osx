@@ -259,6 +259,10 @@ public:
 	virtual void IncrementReferenceCount( void ) {}
 	virtual void DecrementReferenceCount( void ) {}
 
+	virtual void *GetShareableHandle() { return NULL; }
+	virtual bool CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired ) { return false; }
+	virtual uint32 LoadShareableTextureLock() { return 0; }
+
 	// Used to modify the texture bits (procedural textures only)
 	virtual void SetTextureRegenerator( ITextureRegenerator *pTextureRegen ) {}
 
@@ -319,6 +323,7 @@ static VMatrix g_DummyMatrix( 1,0,0,0,   0,1,0,0,   0,0,1,0,   0,0,0,1 );
 class CDummyMaterialVar : public IMaterialVar
 {
 public:
+	virtual bool			GetLocalParallaxCubemapVolume( Vector &origin, Vector &mins, Vector &maxs ) const { return false; }
 	virtual char const *	GetName( void ) const { return "DummyMaterialVar"; }
 	virtual MaterialVarSym_t	GetNameAsSymbol() const { return 0; }
 
@@ -450,7 +455,6 @@ public:
 	// The number of texture stages represents the number of computations
 	// we can do in the pixel pipeline, it is *not* related to the
 	// simultaneous number of textures we can use
-	virtual int  GetTextureStageCount() const		{ return 0; }
 	virtual int	 NumVertexShaderConstants() const	{ return 0; }
 	virtual int	 NumBooleanVertexShaderConstants() const	{ return 0; }
 	virtual int	 NumIntegerVertexShaderConstants() const	{ return 0; }
@@ -499,6 +503,7 @@ public:
 	virtual int GetMaxVertexTextureDimension() const { return 0; }
 	virtual int MaxViewports() const { return 1; }
 	virtual void OverrideStreamOffsetSupport( bool bOverrideEnabled, bool bEnableSupport ) {}
+	virtual int GetShadowFilterMode( bool bForceLowQualityShadows, bool bPS30 ) const { return 0; }
 	virtual int GetShadowFilterMode() const { return 0; }
 	virtual int NeedsShaderSRGBConversion() const { return 0; }
 	bool UsesSRGBCorrectBlending() const { return false; }
@@ -511,6 +516,33 @@ public:
 	virtual bool SupportsBorderColor( void ) const { return true; }
 	virtual bool SupportsFetch4( void ) const { return false; }
 	virtual bool CanStretchRectFromTextures() const { return false; }
+	virtual float GetShadowDepthBias() const { return 0.0f; }
+	virtual float GetShadowSlopeScaleDepthBias() const { return 0.0f; }
+	virtual bool SupportsShadowDepthTextures( void ) const { return false; }
+	virtual ImageFormat GetShadowDepthTextureFormat( void ) const { return IMAGE_FORMAT_D16_SHADOW; }
+	virtual ImageFormat GetHighPrecisionShadowDepthTextureFormat( void ) const { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetNullTextureFormat( void ) const { return IMAGE_FORMAT_RGBA8888; }
+	virtual ImageFormat GetCSMDepthTextureFormat_Low( void ) const { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetCSMDepthTextureFormat_High( void ) const { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetDefShadow_DepthTextureFormat_Low( void ) const { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetDefShadow_DepthTextureFormat_High( void ) const { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetGbuffer_DepthRT_32( void ) const { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetGbuffer_DepthRT_16( void ) const { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetGbuffer_Normal_32( void ) const { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetGbuffer_Normal_64( void ) const { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetGbuffer_Warp_RGB( void ) const { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetGbuffer_Warp_ARGB( void ) const { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetGbuffer_Diff_RGB8( void ) const { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetGbuffer_Diff_RGB10( void ) const { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetGbuffer_Diff_RGB16( void ) const { return IMAGE_FORMAT_UNKNOWN; }
+	virtual float GetLightMapScaleFactor( void ) const { return 1.0f; }
+	virtual bool SupportsCascadedShadowMapping() const { return false; }
+	virtual CSMQualityMode_t GetCSMQuality() const { return CSMQUALITY_VERY_LOW; }
+	virtual bool SupportsBilinearPCFSampling() const { return true; }
+	virtual CSMShaderMode_t GetCSMShaderMode( CSMQualityMode_t nQualityLevel ) const { return CSMSHADERMODE_LOW_OR_VERY_LOW; }
+	virtual bool GetCSMAccurateBlending( void ) const { return true; }
+	virtual void SetCSMAccurateBlending( bool bEnable ) {}
+	virtual bool PlatformRequiresNonNullPixelShaders() const { return true; }
 };
 CDummyHardwareConfig g_DummyHardwareConfig;
 
@@ -626,6 +658,14 @@ public:
 	virtual bool			IsTranslucent()
 	{
 		return false;
+	}
+
+	virtual void			IncrementTranslucencyCount()
+	{
+	}
+
+	virtual void			DecrementTranslucencyCount()
+	{
 	}
 
 	// Are we alphatested?
@@ -835,7 +875,7 @@ public:
 // ---------------------------------------------------------------------------------------- //
 // CDummyMaterialSystem.
 // ---------------------------------------------------------------------------------------- //
-class CDummyMaterialSystem : public IMaterialSystemStub, public CRefCounted1<IMatRenderContext, CRefCountServiceNull>
+class CDummyMaterialSystem : public CBaseAppSystem< IMaterialSystemStub >, public CRefCounted1<IMatRenderContext, CRefCountServiceNull>
 {
 private:
 	IMaterialSystem *m_pRealMaterialSystem;
@@ -1018,13 +1058,14 @@ public:
 	{
 	}
 
-	virtual void BindLocalCubemap( ITexture *pTexture )
+	virtual void BindLocalCubemap( ITexture *pTexture, const Vector &vecOrigin )
 	{
 	}
 	virtual ITexture *GetLocalCubemap( )
 	{
 		return &g_DummyTexture;
 	}
+	virtual void GetLocalParallaxCubemapVolume( Vector &vecOrigin, Vector &vecMins, Vector &vecMaxs ) const {}
 	
 	// pass in an ITexture (that is build with "rendertarget" "1") or
 	// pass in NULL for the regular backbuffer.
@@ -1720,6 +1761,44 @@ public:
 	virtual void SetFlashlightStateEx( const FlashlightState_t &state, const VMatrix &worldToTexture, ITexture *pFlashlightDepthTexture )
 	{
 	}
+	virtual bool IsCascadedShadowMapping() const { return false; }
+	virtual void SetCascadedShadowMapping( bool bEnable ) {}
+	virtual bool IsCSMDeferred() const { return false; }
+	virtual void SetCSMDeferred( bool bEnable ) {}
+	virtual CSMQualityMode_t GetCSMQualityMode() const { return CSMQUALITY_VERY_LOW; }
+	virtual void SetCSMQualityMode( CSMQualityMode_t mode ) {}
+	virtual void SetGBufferViewModelMode( int nMode ) {}
+	virtual void SetGBufferEnableNoise( int nEnable ) {}
+	virtual void SetGBufferMode( GPU_GBUFFER_MODES_TYPE_T mode ) {}
+	virtual void SetGBufferQualityLevel( int nLevel ) {}
+	virtual void SetGBLightBufferQualityLevel( int nLevel ) {}
+	virtual void SetGBNormalCompressMode( int nMode ) {}
+	virtual void SetGBufferState( const GPU_GBufferState_t &state ) {}
+	virtual void SetXogState( const GPU_XogState_t &state ) {}
+	virtual void SetXogGradientTex( ITexture *pTexture ) {}
+	virtual void SetNihiShieldState( const GPU_NIHI_SHIELD_DATA_t &state ) {}
+	virtual void SetNextGenBloomState( const GPU_NEXTGEN_BLOOM_t &state ) {}
+	virtual void SetGBufferTexDepth( ITexture *pTexture ) {}
+	virtual void SetGBufferTexNormal( ITexture *pTexture ) {}
+	virtual void SetGBufferTexData( ITexture *pTexture ) {}
+	virtual void SetGBufferTexLightDiff( ITexture *pTexture ) {}
+	virtual void SetGBufferTexLightDiffNeg( ITexture *pTexture ) {}
+	virtual void SetGBufferTexLightSpec( ITexture *pTexture ) {}
+	virtual void SetGBufferTexLightRim( ITexture *pTexture ) {}
+	virtual void SetGBufferShadowMap( ITexture *pTexture ) {}
+	virtual void SetGBufferShadowMapStatic( ITexture *pTexture ) {}
+	virtual void SetGBufferNoise( ITexture *pTexture ) {}
+	virtual void SetGpuCsmData( GPU_GBCsmData_t *pData ) {}
+	virtual void SetGBufferTexCSM( ITexture *pTexture ) {}
+	virtual void SetCSM_StaticMap( ITexture *pTexture ) {}
+	virtual void SetCSM_StaticMapRT( ITexture *pTexture ) {}
+	virtual void SetCSM_AtlasMap( ITexture *pTexture ) {}
+	virtual void SetCSM_AtlasMapRT( ITexture *pTexture ) {}
+	virtual void SetGodRayState( const GPU_GodRayState_t &state ) {}
+	virtual void SetGodRayBackBuffer( ITexture *pTexture ) {}
+	virtual void SetGodRayBlur( ITexture *pTexture ) {}
+	virtual void SetGodRayMask( ITexture *pTexture ) {}
+	virtual void SetCascadedShadowMappingState( const CascadedShadowMappingState_t &state, ITexture *pDepthTextureAtlas ) {}
 
 	virtual void SetScissorRect( const int nLeft, const int nTop, const int nRight, const int nBottom, const bool bEnableScissor )
 	{
@@ -1988,19 +2067,19 @@ public:
 
 	virtual void GetMaxToRender( IMesh *pMesh, bool bMaxUntilFlush, int *pMaxVerts, int *pMaxIndices )
 	{
-		*pMaxVerts = 32768;
-		*pMaxIndices = 32768;
+		*pMaxVerts = 65536;
+		*pMaxIndices = 65536;
 	}
 
 	// Returns the max possible vertices + indices to render in a single draw call
 	virtual int GetMaxVerticesToRender( IMaterial *pMaterial )
 	{
-		return 32768;
+		return 65536;
 	}
 
 	virtual int GetMaxIndicesToRender( )
 	{
-		return 32768;
+		return 65536;
 	}
 
 	// stencil buffer operations.
@@ -2055,6 +2134,7 @@ public:
 	virtual void LoadLookup( ColorCorrectionHandle_t handle, const char *pLookupName ) {}
 	virtual void UnlockLookup( ColorCorrectionHandle_t handle ) {}
 	virtual void SetLookupWeight( ColorCorrectionHandle_t handle, float flWeight ) {}
+	virtual void SetExclusive( ColorCorrectionHandle_t handle, bool bExclusive ) {}
 	virtual void ResetLookupWeights( ) {}
 	virtual void SetResetable( ColorCorrectionHandle_t handle, bool bResetable ) {}
 
@@ -2155,6 +2235,7 @@ public:
 			pVecUp->Init( 0, 0, 1 );
 		}
 	}
+	virtual ImageFormat GetHighPrecisionShadowDepthTextureFormat() { return IMAGE_FORMAT_UNKNOWN; }
 
 	virtual void BeginUpdateLightmaps() {}
 	virtual void EndUpdateLightmaps() {}
@@ -2163,6 +2244,19 @@ public:
 	virtual void				Unlock( MaterialLock_t ) {}
 
 	virtual ImageFormat GetShadowDepthTextureFormat() { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetCSMDepthTextureFormat_Low() { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetCSMDepthTextureFormat_High() { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetDefShadow_DepthTextureFormat_Low() { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetDefShadow_DepthTextureFormat_High() { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetGbuffer_DepthRT_32() { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetGbuffer_DepthRT_16() { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetGbuffer_Normal_32() { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetGbuffer_Normal_64() { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetGbuffer_Warp_RGB() { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetGbuffer_Warp_ARGB() { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetGbuffer_Diff_RGB8() { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetGbuffer_Diff_RGB10() { return IMAGE_FORMAT_UNKNOWN; }
+	virtual ImageFormat GetGbuffer_Diff_RGB16() { return IMAGE_FORMAT_UNKNOWN; }
 
 	virtual IMatRenderContext *CreateRenderContext( MaterialContextType_t type )
 	{
@@ -2307,6 +2401,8 @@ public:
 	virtual void ReloadFilesInList( IFileList *pFilesToReload )
 	{
 	}
+	virtual void FinishRenderTargetAllocation( void ) {}
+	virtual void ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly( void ) {}
 
 	virtual void				PrintfVA( char *fmt, va_list vargs ) {}
 	virtual void				Printf( const char *fmt, ... ) {}
@@ -2324,12 +2420,6 @@ public:
 	virtual ITexture*			CreateTextureFromBits(int w, int h, int mips, ImageFormat fmt, int srcBufferSize, byte* srcBits)
 	{
 		return NULL;	
-	}
-
-	virtual void OverrideRenderTargetAllocation( bool )
-	{
-		// anda
-	
 	}
 
 	virtual ITextureCompositor*	NewTextureCompositor( int w, int h, const char* pCompositeName, int nTeamNum, uint64 randomSeed, KeyValues* stageDesc, uint texCompositeCreateFlags ) OVERRIDE
@@ -2361,6 +2451,10 @@ public:
 	{
 		return false;	
 	}
+	virtual void LoadParallaxCubemapVolumes( const char *pMapName ) {}
+	virtual void SaveParallaxCubemapVolumes( const char *pMapName ) {}
+	virtual void UpdateParallaxCubemapVolume( const Vector &vecOrigin, const Vector &vecMins, const Vector &vecMaxs ) {}
+	virtual void LookupParallaxCubemapVolume( const Vector &vecOrigin, Vector &vecMins, Vector &vecMaxs ) {}
 
 };
 

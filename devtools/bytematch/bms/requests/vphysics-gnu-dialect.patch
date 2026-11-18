@@ -1,0 +1,24 @@
+Request from bms-vphysics: compile C++ in GNU dialect (-std=gnu++0x, as SDK 2013 MP's
+makefile_base_posix.mak does) instead of strict -std=c++11.
+
+Evidence: retail vphysics_srv.so calls fputc@plt where the source has fprintf(fp, "\n")
+(e.g. qh_setsize -> qh_setprint, 0xb4aa0). scout g++-4.8 folds that call to fputc under
+-std=gnu++11/gnu++0x but not under -std=c++11 (minimal TU test). Measured on the ivp +
+vphysics build (recipe r3, otherwise identical): ivp 2398 -> 2544 of 2980 named functions
+exact (80.5 -> 85.4%, bytes 54.2 -> 64.6%), 13 more fully matching TUs, 0 losses; vphysics
+unchanged. Other modules should be re-measured with this applied (linux-elf.md saw +1 on
+engine TUs). Apply with: git apply devtools/bytematch/bms/requests/vphysics-gnu-dialect.patch
+
+diff --git a/devtools/makefile_base_posix.mak b/devtools/makefile_base_posix.mak
+index 0e121d4d..42e2fb51 100644
+--- a/devtools/makefile_base_posix.mak
++++ b/devtools/makefile_base_posix.mak
+@@ -81,7 +81,7 @@ ENV_CFLAGS := $(CFLAGS)
+ ENV_CXXFLAGS := $(CXXFLAGS)
+ CPPFLAGS = $(DEFINES) $(addprefix -I, $(abspath $(INCLUDEDIRS) ))
+ BASE_CFLAGS = $(ARCH_FLAGS) $(CPPFLAGS) $(WARN_FLAGS) -fvisibility=$(SymbolVisibility) $(OptimizerLevel) -pipe $(GCC_ExtraCompilerFlags) -Usprintf -Ustrncpy -UPROTECTED_THINGS_ENABLE
+-BASE_CXXFLAGS = -std=c++11
++BASE_CXXFLAGS = -std=gnu++0x
+ # Additional CXXFLAGS when compiling PCH files
+ PCH_CXXFLAGS =
+ 

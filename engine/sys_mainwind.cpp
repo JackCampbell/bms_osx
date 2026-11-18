@@ -132,7 +132,7 @@ public:
 
 	// This is used in edit mode to override the default wnd proc associated w/
 	bool			InputAttachToGameWindow();
-	void			InputDetachFromGameWindow();
+	void			InputDetachFromGameWindow();	void InputReattachToGameWindow() {}
 
 	void			PlayStartupVideos( void );
 	

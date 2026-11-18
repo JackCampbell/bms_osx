@@ -106,7 +106,7 @@ public:
 	bool	CheckConnect( void );
 	void	SpawnPlayer( void );
 	bool	SendSignonData( void );
-	void	ActivatePlayer( void );
+	void	ActivatePlayer( bool bIsFakeClient );
 	
 	void	SetupPackInfo( CFrameSnapshot *pSnapshot );
 	void	SetupPrevPackInfo();

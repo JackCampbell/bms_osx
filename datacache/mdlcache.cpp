@@ -360,6 +360,9 @@ public:
 	virtual void *QueryInterface( const char *pInterfaceName );
 	virtual InitReturnVal_t Init();
 	virtual void Shutdown();
+	virtual const AppSystemInfo_t* GetDependencies() { return BaseClass::GetDependencies(); }
+	virtual AppSystemTier_t GetTier() { return BaseClass::GetTier(); }
+	virtual void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName ) { BaseClass::Reconnect( factory, pInterfaceName ); }
 
 	// Inherited from IStudioDataCache
 	bool VerifyHeaders( studiohdr_t *pStudioHdr );
@@ -582,7 +585,7 @@ static void RestoreMaterialSystemObjects( int nChangeFlags )
 //-----------------------------------------------------------------------------
 // Constructor
 //-----------------------------------------------------------------------------
-CMDLCache::CMDLCache() : BaseClass( false )
+CMDLCache::CMDLCache()
 {
 	m_bLostVideoMemory = false;
 	m_bConnected = false;

@@ -17,7 +17,7 @@
 #include "checksum_crc.h"
 #include "SoundEmitterSystem/isoundemittersystembase.h"
 #include "ifilelist.h"
-
+#include "datacache/iresourceaccesscontrol.h"
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -771,6 +771,18 @@ bool CSoundEmitterSystemBase::InitSoundInternalParameters( const char *soundname
 			params.SetDelayMsec( max( 0, pKey->GetInt() ) );
 
 		}
+		else if ( !Q_strcasecmp( pKey->GetName(), "bpm" ) )
+		{
+			params.SetBPM( max( 0.0f, pKey->GetFloat() ) );
+		}
+		else if ( !Q_strcasecmp( pKey->GetName(), "signature" ) )
+		{
+			params.SetSignature( max( 0.0f, pKey->GetFloat() ) );
+		}
+		else if ( !Q_strcasecmp( pKey->GetName(), "fadetime" ) )
+		{
+			params.SetFadeTime( max( 0.0f, pKey->GetFloat() ) );
+		}
 
 		pKey = pKey->GetNextKey();
 	}
@@ -1517,6 +1529,12 @@ unsigned int CSoundEmitterSystemBase::GetManifestFileTimeChecksum()
 
 bool CSoundEmitterSystemBase::GetParametersForSoundEx( const char *soundname, HSOUNDSCRIPTHANDLE& handle, CSoundParameters& params, gender_t gender, bool isbeingemitted /*= false*/ )
 {
+	if ( g_pResourceAccessControl )
+	{
+		if ( !g_pResourceAccessControl->IsAccessAllowed( RESOURCE_GAMESOUND, soundname ) )
+			return false;
+	}
+
 	if ( handle == SOUNDEMITTER_INVALID_HANDLE )
 	{
 		handle = GetSoundIndex( soundname );
@@ -1538,6 +1556,9 @@ bool CSoundEmitterSystemBase::GetParametersForSoundEx( const char *soundname, HS
 	params.pitchlow = internal->GetPitch().start;
 	params.pitchhigh = params.pitchlow + internal->GetPitch().range;
 	params.delay_msec = internal->GetDelayMsec();
+	params.bpm = internal->GetBPM();
+	params.signature = internal->GetSignature();
+	params.fadetime = internal->GetFadeTime();
 	params.count = internal->NumSoundNames();
 	params.soundname[ 0 ] = 0;
 

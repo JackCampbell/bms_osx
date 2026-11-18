@@ -315,7 +315,8 @@ const char *SV_GetTmpDir()
 
 bool SV_IsOffloadingEnabled()
 {
-	return false;
+	extern ConVar replay_fileserver_offload_enable;
+	return replay_fileserver_offload_enable.GetBool();
 }
 
 bool SV_RunJobToCompletion( CJob *pJob )
