@@ -263,6 +263,9 @@ VMatrix		SetupMatrixProjection(const Vector &vOrigin, const VPlane &thePlane);
 // Setup a matrix to rotate the specified amount around the specified axis.
 VMatrix		SetupMatrixAxisRot(const Vector &vAxis, vec_t fDegrees);
 
+// Setup a matrix to rotate one axis onto another. Input vectors must be normalized.
+VMatrix		SetupMatrixAxisToAxisRot(const Vector &vFromAxis, const Vector &vToAxis);
+
 // Setup a matrix from euler angles. Just sets identity and calls MatrixAngles.
 VMatrix		SetupMatrixAngles(const QAngle &vAngles);
 
@@ -941,6 +944,23 @@ inline void MatrixPerspectiveOffCenterX( VMatrix& dst, double flFovX, double flA
 	MatrixMultiply( dst, mat, temp );
 	dst = temp;
 }
+
+inline Vector4D MatrixGetRowAsVector4D( const VMatrix &src, int nRow )
+{
+	Assert( (nRow >= 0) && (nRow <= 3) );
+	return Vector4D( src[nRow] );
+}
+
+//-----------------------------------------------------------------------------
+// Extracts clip planes from an arbitrary view projection matrix.
+// Differences from ExtractClipPlanesFromTransposedMatrix():
+// This function assumes the matrix has NOT been transposed.
+// If bD3DClippingRange is true, the projection space clipping range is assumed
+// to be [0,1], vs. the OpenGL range [-1,1].
+// This function always returns normalized planes.
+//-----------------------------------------------------------------------------
+void ExtractClipPlanesFromNonTransposedMatrix( const VMatrix &viewProjMatrix, VPlane *pPlanesOut, bool bD3DClippingRange = true );
+
 
 #endif
 
