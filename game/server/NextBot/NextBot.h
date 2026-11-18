@@ -13,6 +13,8 @@
 #include "player_lagcompensation.h"
 #endif
 
+class CBotAI;
+
 class NextBotCombatCharacter;
 struct animevent_t;
 
@@ -39,6 +41,7 @@ public:
 	virtual Vector EyePosition( void );
 
 	virtual INextBot *MyNextBotPointer( void ) { return this; }
+	virtual CBotAI *MyBotAIPointer( void ) const { return NULL; }
 
 	// Event hooks into NextBot system ---------------------------------------
 	virtual int OnTakeDamage_Alive( const CTakeDamageInfo &info );

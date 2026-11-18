@@ -1,0 +1,140 @@
+//========= Copyright Valve Corporation, All rights reserved. ============//
+//
+// Purpose: MP5 with grenade launcher
+//
+//=============================================================================//
+
+#include "cbase.h"
+#include "bms_weapon_base.h"
+#include "bms_shareddefs.h"
+
+#ifndef CLIENT_DLL
+#include "ai_basenpc.h"
+#endif
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+#ifdef CLIENT_DLL
+#define CWeapon_MP5 C_Weapon_MP5
+#endif
+
+class CWeapon_MP5 : public CBlackMesaBaseWeapon
+{
+public:
+	DECLARE_CLASS( CWeapon_MP5, CBlackMesaBaseWeapon );
+	DECLARE_NETWORKCLASS();
+	DECLARE_PREDICTABLE();
+	DECLARE_DATADESC();
+	DECLARE_ACTTABLE();
+
+	CWeapon_MP5()
+	{
+		m_bFiresUnderwater = false;
+		m_bAltFiresUnderwater = false;
+		m_fMaxRange1 = 2048.0f;
+	}
+
+	virtual void	Precache( void )
+	{
+		UTIL_PrecacheOther( DetenatorIDToClassname( DETENATOR_MP5_CONTACT ) );
+		BaseClass::Precache();
+	}
+
+	virtual int		GetWeaponID( void ) const;
+	virtual int		CapabilitiesGet( void );
+	virtual Activity GetReloadActivity( void );
+
+	virtual bool	Reload( void )
+	{
+		return BaseClass::Reload();
+	}
+
+	virtual void	SecondaryAttack( void )
+	{
+		BaseClass::SecondaryAttack();
+	}
+
+	virtual void	Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
+	{
+		BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
+	}
+};
+
+acttable_t	CWeapon_MP5::m_acttable[] = 
+{
+	{ ACT_RANGE_ATTACK1,               ACT_RANGE_ATTACK_AR2,                true },
+	{ ACT_RELOAD,                      ACT_RELOAD,                          true },
+	{ ACT_IDLE,                        ACT_IDLE,                            true },
+	{ ACT_IDLE_ANGRY,                  ACT_IDLE_ANGRY,                      true },
+	{ ACT_IDLE_RELAXED,                ACT_IDLE_RELAXED,                    false },
+	{ ACT_IDLE_STIMULATED,             ACT_IDLE_STIMULATED,                 false },
+	{ ACT_IDLE_AGITATED,               ACT_IDLE_ANGRY,                      false },
+	{ ACT_WALK_RELAXED,                ACT_WALK_RIFLE_RELAXED,              false },
+	{ ACT_WALK_STIMULATED,             ACT_WALK_RIFLE_STIMULATED,           false },
+	{ ACT_WALK_AGITATED,               ACT_WALK_AIM_RIFLE,                  false },
+	{ ACT_RUN_RELAXED,                 ACT_RUN_RIFLE_RELAXED,               false },
+	{ ACT_RUN_STIMULATED,              ACT_RUN_RIFLE_STIMULATED,            false },
+	{ ACT_RUN_AGITATED,                ACT_RUN_AIM_RIFLE,                   false },
+	{ ACT_IDLE_AIM_RELAXED,            ACT_IDLE_RELAXED,                    false },
+	{ ACT_IDLE_AIM_STIMULATED,         ACT_IDLE_AIM_RIFLE_STIMULATED,       false },
+	{ ACT_IDLE_AIM_AGITATED,           ACT_IDLE_ANGRY,                      false },
+	{ ACT_WALK_AIM_RELAXED,            ACT_WALK_RIFLE_RELAXED,              false },
+	{ ACT_WALK_AIM_STIMULATED,         ACT_WALK_AIM_RIFLE_STIMULATED,       false },
+	{ ACT_WALK_AIM_AGITATED,           ACT_WALK_AIM_RIFLE,                  false },
+	{ ACT_RUN_AIM_RELAXED,             ACT_RUN_RIFLE_RELAXED,               false },
+	{ ACT_RUN_AIM_STIMULATED,          ACT_RUN_AIM_RIFLE_STIMULATED,        false },
+	{ ACT_RUN_AIM_AGITATED,            ACT_RUN_AIM_RIFLE,                   false },
+	{ ACT_WALK,                        ACT_WALK_RIFLE,                      true },
+	{ ACT_WALK_AIM,                    ACT_WALK_AIM_RIFLE,                  true },
+	{ ACT_WALK_CROUCH,                 ACT_WALK_CROUCH_RIFLE,               true },
+	{ ACT_WALK_CROUCH_AIM,             ACT_WALK_CROUCH_AIM_RIFLE,           true },
+	{ ACT_RUN,                         ACT_RUN_RIFLE,                       true },
+	{ ACT_RUN_AIM,                     ACT_RUN_AIM_RIFLE,                   true },
+	{ ACT_RUN_CROUCH,                  ACT_RUN_CROUCH_RIFLE,                true },
+	{ ACT_RUN_CROUCH_AIM,              ACT_RUN_CROUCH_AIM_RIFLE,            true },
+	{ ACT_GESTURE_RANGE_ATTACK1,       ACT_GESTURE_RANGE_ATTACK_AR2,        true },
+	{ ACT_RANGE_ATTACK1_LOW,           ACT_RANGE_ATTACK_AR2_LOW,            true },
+	{ ACT_COVER_LOW,                   ACT_COVER_LOW,                       false },
+	{ ACT_RANGE_AIM_LOW,               ACT_RANGE_AIM_AR2_LOW,               false },
+	{ ACT_RELOAD_LOW,                  ACT_RELOAD_LOW,                      false },
+	{ ACT_GESTURE_RELOAD,              ACT_GESTURE_RELOAD,                  true },
+	{ ACT_MP_STAND_IDLE,               ACT_BMMP_IDLE_MP5,                   false },
+	{ ACT_MP_RUN,                      ACT_BMMP_RUN_MP5,                    false },
+	{ ACT_MP_CROUCH_IDLE,              ACT_BMMP_IDLE_CROUCH_MP5,            false },
+	{ ACT_MP_CROUCHWALK,               ACT_BMMP_WALK_CROUCH_MP5,            false },
+	{ ACT_MP_GESTURE_RANGE_ATTACK,     ACT_BMMP_GESTURE_RANGE_ATTACK_MP5,   false },
+	{ ACT_MP_GESTURE_RELOAD,           ACT_BMMP_GESTURE_RELOAD_MP5,         false },
+	{ ACT_MP_JUMP,                     ACT_BMMP_JUMP_MP5,                   false },
+	{ ACT_MP_JUMP_START,               ACT_BMMP_JUMP_START_MP5,             false },
+	{ ACT_MP_JUMP_FLOAT,               ACT_BMMP_JUMP_FLOAT_MP5,             false },
+	{ ACT_MP_JUMP_LAND,                ACT_BMMP_JUMP_LAND,                  false },
+	{ ACT_MP_SWIM,                     ACT_BMMP_SWIM_MP5,                   false },
+};
+
+IMPLEMENT_ACTTABLE( CWeapon_MP5 );
+
+IMPLEMENT_NETWORKCLASS_ALIASED( Weapon_MP5, DT_Weapon_MP5 )
+
+BEGIN_NETWORK_TABLE( CWeapon_MP5, DT_Weapon_MP5 )
+END_NETWORK_TABLE()
+
+BEGIN_DATADESC( CWeapon_MP5 )
+END_DATADESC()
+
+LINK_ENTITY_TO_CLASS( weapon_mp5, CWeapon_MP5 );
+
+int CWeapon_MP5::GetWeaponID( void ) const
+{
+	return WEAPON_MP5;
+}
+
+int CWeapon_MP5::CapabilitiesGet( void )
+{
+	return bits_CAP_WEAPON_RANGE_ATTACK1;
+}
+
+Activity CWeapon_MP5::GetReloadActivity( void )
+{
+	return Clip1() > 0 ? ACT_VM_RELOAD : ACT_VM_RELOAD_LONG;
+}

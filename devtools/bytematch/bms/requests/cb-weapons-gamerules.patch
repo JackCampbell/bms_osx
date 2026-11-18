@@ -1,0 +1,70 @@
+diff --git a/game/shared/gamerules.h b/game/shared/gamerules.h
+index 4a0ef4d4..24f9a195 100644
+--- a/game/shared/gamerules.h
++++ b/game/shared/gamerules.h
+@@ -111,7 +111,7 @@ private:
+ };
+ 
+ 
+-abstract_class CGameRules : public CAutoGameSystemPerFrame
++abstract_class CGameRules : public CMemZeroOnNew, public CAutoGameSystemPerFrame
+ {
+ public:
+ 	DECLARE_CLASS_GAMEROOT( CGameRules, CAutoGameSystemPerFrame );
+@@ -301,7 +301,7 @@ public:
+ // Client damage rules
+ 	virtual float FlPlayerFallDamage( CBasePlayer *pPlayer ) = 0;// this client just hit the ground after a fall. How much damage?
+ 	virtual bool  FPlayerCanTakeDamage( CBasePlayer *pPlayer, CBaseEntity *pAttacker, const CTakeDamageInfo &info ) {return TRUE;};// can this player take damage from this attacker?
+-	virtual bool ShouldAutoAim( CBasePlayer *pPlayer, edict_t *target ) { return TRUE; }
++	virtual bool ShouldAutoAim( CBasePlayer *pPlayer, edict_t *target ) { return false; }
+ 	virtual int	GetAutoAimMode()	{ return AUTOAIM_ON; }
+ 
+ 	virtual bool ShouldUseRobustRadiusDamage(CBaseEntity *pEntity) { return false; }
+diff --git a/public/tier0/memalloc.h b/public/tier0/memalloc.h
+index 0a1c0895..a08fad62 100644
+--- a/public/tier0/memalloc.h
++++ b/public/tier0/memalloc.h
+@@ -167,6 +167,43 @@ inline void MemAlloc_Free( void *ptr, const char *pFileName, int nLine )
+ 	g_pMemAlloc->Free( ptr, pFileName, nLine );
+ }
+ 
++//-----------------------------------------------------------------------------
++// Derive from this to get zeroed memory from new
++//-----------------------------------------------------------------------------
++class CMemZeroOnNew
++{
++public:
++	void *operator new( size_t nSize )
++	{
++		void *pMem = MemAlloc_Alloc( nSize );
++		memset( pMem, 0, nSize );
++		return pMem;
++	}
++
++	void *operator new( size_t nSize, int nBlockUse, const char *pFileName, int nLine )
++	{
++		void *pMem = MemAlloc_Alloc( nSize, pFileName, nLine );
++		memset( pMem, 0, nSize );
++		return pMem;
++	}
++
++	void operator delete( void *pData )
++	{
++		if ( pData )
++		{
++			MemAlloc_Free( pData );
++		}
++	}
++
++	void operator delete( void *pData, int nBlockUse, const char *pFileName, int nLine )
++	{
++		if ( pData )
++		{
++			MemAlloc_Free( pData, pFileName, nLine );
++		}
++	}
++};
++
+ //-----------------------------------------------------------------------------
+ 
+ inline bool ValueIsPowerOfTwo( size_t value )			// don't clash with mathlib definition
