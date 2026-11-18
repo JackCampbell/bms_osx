@@ -118,71 +118,377 @@ void CStudioRender::InitDebugMaterials( void )
 		g_pMaterialSystem->FindMaterial( "//platform/materials/debug/debugworldwireframe", TEXTURE_GROUP_OTHER, true );
 	m_pMaterialWorldWireframe->IncrementReferenceCount();
 
-	if( g_pMaterialSystemHardwareConfig->GetDXSupportLevel() >= 90 )
-	{
-		KeyValues *pVMTKeyValues = new KeyValues( "DepthWrite" );
-		pVMTKeyValues->SetInt( "$no_fullbright", 1 );
-		pVMTKeyValues->SetInt( "$alphatest", 0 );
-		pVMTKeyValues->SetInt( "$nocull", 0 );
-		m_pDepthWrite[0][0] = g_pMaterialSystem->FindProceduralMaterial( "__DepthWrite00", TEXTURE_GROUP_OTHER, pVMTKeyValues );
-		m_pDepthWrite[0][0]->IncrementReferenceCount();
+	KeyValues *pVMTKeyValues = new KeyValues( "DepthWrite" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 0 );
+	pVMTKeyValues->SetInt( "$nocull", 0 );
+	pVMTKeyValues->SetInt( "$treesway", 0 );
+	pVMTKeyValues->SetInt( "$WRITE_PIXEL", 0 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 1 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	m_pDepthWrite[0][0][0] = g_pMaterialSystem->FindProceduralMaterial( "__DepthWrite000", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pDepthWrite[0][0][0]->IncrementReferenceCount();
 
-		pVMTKeyValues = new KeyValues( "DepthWrite" );
-		pVMTKeyValues->SetInt( "$no_fullbright", 1 );
-		pVMTKeyValues->SetInt( "$alphatest", 0 );
-		pVMTKeyValues->SetInt( "$nocull", 1 );
-		m_pDepthWrite[0][1] = g_pMaterialSystem->FindProceduralMaterial( "__DepthWrite01", TEXTURE_GROUP_OTHER, pVMTKeyValues );
-		m_pDepthWrite[0][1]->IncrementReferenceCount();
+	pVMTKeyValues = new KeyValues( "DepthWrite" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 0 );
+	pVMTKeyValues->SetInt( "$nocull", 1 );
+	pVMTKeyValues->SetInt( "$treesway", 0 );
+	pVMTKeyValues->SetInt( "$WRITE_PIXEL", 0 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 1 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	m_pDepthWrite[0][1][0] = g_pMaterialSystem->FindProceduralMaterial( "__DepthWrite010", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pDepthWrite[0][1][0]->IncrementReferenceCount();
 
-		pVMTKeyValues = new KeyValues( "DepthWrite" );
-		pVMTKeyValues->SetInt( "$no_fullbright", 1 );
-		pVMTKeyValues->SetInt( "$alphatest", 1 );
-		pVMTKeyValues->SetInt( "$nocull", 0 );
-		m_pDepthWrite[1][0] = g_pMaterialSystem->FindProceduralMaterial( "__DepthWrite10", TEXTURE_GROUP_OTHER, pVMTKeyValues );
-		m_pDepthWrite[1][0]->IncrementReferenceCount();
+	pVMTKeyValues = new KeyValues( "DepthWrite" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 1 );
+	pVMTKeyValues->SetInt( "$nocull", 0 );
+	pVMTKeyValues->SetInt( "$treesway", 0 );
+	pVMTKeyValues->SetInt( "$WRITE_PIXEL", 0 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 1 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	m_pDepthWrite[1][0][0] = g_pMaterialSystem->FindProceduralMaterial( "__DepthWrite100", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pDepthWrite[1][0][0]->IncrementReferenceCount();
 
-		pVMTKeyValues = new KeyValues( "DepthWrite" );
-		pVMTKeyValues->SetInt( "$no_fullbright", 1 );
-		pVMTKeyValues->SetInt( "$alphatest", 1 );
-		pVMTKeyValues->SetInt( "$nocull", 1 );
-		m_pDepthWrite[1][1] = g_pMaterialSystem->FindProceduralMaterial( "__DepthWrite11", TEXTURE_GROUP_OTHER, pVMTKeyValues );
-		m_pDepthWrite[1][1]->IncrementReferenceCount();
+	pVMTKeyValues = new KeyValues( "DepthWrite" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 1 );
+	pVMTKeyValues->SetInt( "$nocull", 1 );
+	pVMTKeyValues->SetInt( "$treesway", 0 );
+	pVMTKeyValues->SetInt( "$WRITE_PIXEL", 0 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 1 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	m_pDepthWrite[1][1][0] = g_pMaterialSystem->FindProceduralMaterial( "__DepthWrite110", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pDepthWrite[1][1][0]->IncrementReferenceCount();
 
-		pVMTKeyValues = new KeyValues( "DepthWrite" );
-		pVMTKeyValues->SetInt( "$no_fullbright", 1 );
-		pVMTKeyValues->SetInt( "$alphatest", 0 );
-		pVMTKeyValues->SetInt( "$nocull", 0 );
-		pVMTKeyValues->SetInt( "$color_depth", 1 );
-		m_pSSAODepthWrite[0][0] = g_pMaterialSystem->FindProceduralMaterial( "__ColorDepthWrite00", TEXTURE_GROUP_OTHER, pVMTKeyValues );
-		m_pSSAODepthWrite[0][0]->IncrementReferenceCount();
+	pVMTKeyValues = new KeyValues( "DepthWrite" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 0 );
+	pVMTKeyValues->SetInt( "$nocull", 0 );
+	pVMTKeyValues->SetInt( "$treesway", 1 );
+	pVMTKeyValues->SetInt( "$WRITE_PIXEL", 0 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 1 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	m_pDepthWrite[0][0][1] = g_pMaterialSystem->FindProceduralMaterial( "__DepthWrite001", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pDepthWrite[0][0][1]->IncrementReferenceCount();
 
-		pVMTKeyValues = new KeyValues( "DepthWrite" );
-		pVMTKeyValues->SetInt( "$no_fullbright", 1 );
-		pVMTKeyValues->SetInt( "$alphatest", 0 );
-		pVMTKeyValues->SetInt( "$nocull", 1 );
-		pVMTKeyValues->SetInt( "$color_depth", 1 );
-		m_pSSAODepthWrite[0][1] = g_pMaterialSystem->FindProceduralMaterial( "__ColorDepthWrite01", TEXTURE_GROUP_OTHER, pVMTKeyValues );
-		m_pSSAODepthWrite[0][1]->IncrementReferenceCount();
+	pVMTKeyValues = new KeyValues( "DepthWrite" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 0 );
+	pVMTKeyValues->SetInt( "$nocull", 1 );
+	pVMTKeyValues->SetInt( "$treesway", 1 );
+	pVMTKeyValues->SetInt( "$WRITE_PIXEL", 0 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 1 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	m_pDepthWrite[0][1][1] = g_pMaterialSystem->FindProceduralMaterial( "__DepthWrite011", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pDepthWrite[0][1][1]->IncrementReferenceCount();
 
-		pVMTKeyValues = new KeyValues( "DepthWrite" );
-		pVMTKeyValues->SetInt( "$no_fullbright", 1 );
-		pVMTKeyValues->SetInt( "$alphatest", 1 );
-		pVMTKeyValues->SetInt( "$nocull", 0 );
-		pVMTKeyValues->SetInt( "$color_depth", 1 );
-		m_pSSAODepthWrite[1][0] = g_pMaterialSystem->FindProceduralMaterial( "__ColorDepthWrite10", TEXTURE_GROUP_OTHER, pVMTKeyValues );
-		m_pSSAODepthWrite[1][0]->IncrementReferenceCount();
+	pVMTKeyValues = new KeyValues( "DepthWrite" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 1 );
+	pVMTKeyValues->SetInt( "$nocull", 0 );
+	pVMTKeyValues->SetInt( "$treesway", 1 );
+	pVMTKeyValues->SetInt( "$WRITE_PIXEL", 0 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 1 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	m_pDepthWrite[1][0][1] = g_pMaterialSystem->FindProceduralMaterial( "__DepthWrite101", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pDepthWrite[1][0][1]->IncrementReferenceCount();
 
-		pVMTKeyValues = new KeyValues( "DepthWrite" );
-		pVMTKeyValues->SetInt( "$no_fullbright", 1 );
-		pVMTKeyValues->SetInt( "$alphatest", 1 );
-		pVMTKeyValues->SetInt( "$nocull", 1 );
-		pVMTKeyValues->SetInt( "$color_depth", 1 );
-		m_pSSAODepthWrite[1][1] = g_pMaterialSystem->FindProceduralMaterial( "__ColorDepthWrite11", TEXTURE_GROUP_OTHER, pVMTKeyValues );
-		m_pSSAODepthWrite[1][1]->IncrementReferenceCount();
+	pVMTKeyValues = new KeyValues( "DepthWrite" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 1 );
+	pVMTKeyValues->SetInt( "$nocull", 1 );
+	pVMTKeyValues->SetInt( "$treesway", 1 );
+	pVMTKeyValues->SetInt( "$WRITE_PIXEL", 0 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 1 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	m_pDepthWrite[1][1][1] = g_pMaterialSystem->FindProceduralMaterial( "__DepthWrite111", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pDepthWrite[1][1][1]->IncrementReferenceCount();
 
-		pVMTKeyValues = new KeyValues( "EyeGlint" );
-		m_pGlintBuildMaterial = g_pMaterialSystem->CreateMaterial( "___glintbuildmaterial", pVMTKeyValues );
-	}
+	pVMTKeyValues = new KeyValues( "DepthWrite" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 0 );
+	pVMTKeyValues->SetInt( "$nocull", 0 );
+	pVMTKeyValues->SetInt( "$treesway", 0 );
+	pVMTKeyValues->SetInt( "$WRITE_PIXEL", 1 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	m_pSSAODepthWrite[0][0][0] = g_pMaterialSystem->FindProceduralMaterial( "__ColorDepthWrite000", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pSSAODepthWrite[0][0][0]->IncrementReferenceCount();
+
+	pVMTKeyValues = new KeyValues( "DepthWrite" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 0 );
+	pVMTKeyValues->SetInt( "$nocull", 1 );
+	pVMTKeyValues->SetInt( "$treesway", 0 );
+	pVMTKeyValues->SetInt( "$WRITE_PIXEL", 1 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	m_pSSAODepthWrite[0][1][0] = g_pMaterialSystem->FindProceduralMaterial( "__ColorDepthWrite010", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pSSAODepthWrite[0][1][0]->IncrementReferenceCount();
+
+	pVMTKeyValues = new KeyValues( "DepthWrite" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 1 );
+	pVMTKeyValues->SetInt( "$nocull", 0 );
+	pVMTKeyValues->SetInt( "$treesway", 0 );
+	pVMTKeyValues->SetInt( "$WRITE_PIXEL", 1 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	m_pSSAODepthWrite[1][0][0] = g_pMaterialSystem->FindProceduralMaterial( "__ColorDepthWrite100", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pSSAODepthWrite[1][0][0]->IncrementReferenceCount();
+
+	pVMTKeyValues = new KeyValues( "DepthWrite" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 1 );
+	pVMTKeyValues->SetInt( "$nocull", 1 );
+	pVMTKeyValues->SetInt( "$treesway", 0 );
+	pVMTKeyValues->SetInt( "$WRITE_PIXEL", 1 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	m_pSSAODepthWrite[1][1][0] = g_pMaterialSystem->FindProceduralMaterial( "__ColorDepthWrite110", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pSSAODepthWrite[1][1][0]->IncrementReferenceCount();
+
+	pVMTKeyValues = new KeyValues( "DepthWrite" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 0 );
+	pVMTKeyValues->SetInt( "$nocull", 0 );
+	pVMTKeyValues->SetInt( "$treesway", 1 );
+	pVMTKeyValues->SetInt( "$WRITE_PIXEL", 1 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	m_pSSAODepthWrite[0][0][1] = g_pMaterialSystem->FindProceduralMaterial( "__ColorDepthWrite001", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pSSAODepthWrite[0][0][1]->IncrementReferenceCount();
+
+	pVMTKeyValues = new KeyValues( "DepthWrite" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 0 );
+	pVMTKeyValues->SetInt( "$nocull", 1 );
+	pVMTKeyValues->SetInt( "$treesway", 1 );
+	pVMTKeyValues->SetInt( "$WRITE_PIXEL", 1 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	m_pSSAODepthWrite[0][1][1] = g_pMaterialSystem->FindProceduralMaterial( "__ColorDepthWrite011", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pSSAODepthWrite[0][1][1]->IncrementReferenceCount();
+
+	pVMTKeyValues = new KeyValues( "DepthWrite" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 1 );
+	pVMTKeyValues->SetInt( "$nocull", 0 );
+	pVMTKeyValues->SetInt( "$treesway", 1 );
+	pVMTKeyValues->SetInt( "$WRITE_PIXEL", 1 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	m_pSSAODepthWrite[1][0][1] = g_pMaterialSystem->FindProceduralMaterial( "__ColorDepthWrite101", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pSSAODepthWrite[1][0][1]->IncrementReferenceCount();
+
+	pVMTKeyValues = new KeyValues( "DepthWrite" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 1 );
+	pVMTKeyValues->SetInt( "$nocull", 1 );
+	pVMTKeyValues->SetInt( "$treesway", 1 );
+	pVMTKeyValues->SetInt( "$WRITE_PIXEL", 1 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	m_pSSAODepthWrite[1][1][1] = g_pMaterialSystem->FindProceduralMaterial( "__ColorDepthWrite111", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pSSAODepthWrite[1][1][1]->IncrementReferenceCount();
+
+	pVMTKeyValues = new KeyValues( "GBFast" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 0 );
+	pVMTKeyValues->SetInt( "$nocull", 0 );
+	pVMTKeyValues->SetInt( "$treesway", 0 );
+	pVMTKeyValues->SetInt( "$GBUFFER_MODE", 0 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	m_pGBFastPropWrite[0][0][0] = g_pMaterialSystem->FindProceduralMaterial( "__GBFastPropWrite000", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pGBFastPropWrite[0][0][0]->IncrementReferenceCount();
+
+	pVMTKeyValues = new KeyValues( "GBFast" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 0 );
+	pVMTKeyValues->SetInt( "$nocull", 1 );
+	pVMTKeyValues->SetInt( "$treesway", 0 );
+	pVMTKeyValues->SetInt( "$GBUFFER_MODE", 0 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	m_pGBFastPropWrite[0][1][0] = g_pMaterialSystem->FindProceduralMaterial( "__GBFastPropWrite010", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pGBFastPropWrite[0][1][0]->IncrementReferenceCount();
+
+	pVMTKeyValues = new KeyValues( "GBFast" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 1 );
+	pVMTKeyValues->SetInt( "$nocull", 0 );
+	pVMTKeyValues->SetInt( "$treesway", 0 );
+	pVMTKeyValues->SetInt( "$GBUFFER_MODE", 0 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	m_pGBFastPropWrite[1][0][0] = g_pMaterialSystem->FindProceduralMaterial( "__GBFastPropWrite100", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pGBFastPropWrite[1][0][0]->IncrementReferenceCount();
+
+	pVMTKeyValues = new KeyValues( "GBFast" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 1 );
+	pVMTKeyValues->SetInt( "$nocull", 1 );
+	pVMTKeyValues->SetInt( "$treesway", 0 );
+	pVMTKeyValues->SetInt( "$GBUFFER_MODE", 0 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	m_pGBFastPropWrite[1][1][0] = g_pMaterialSystem->FindProceduralMaterial( "__GBFastPropWrite110", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pGBFastPropWrite[1][1][0]->IncrementReferenceCount();
+
+	pVMTKeyValues = new KeyValues( "GBFast" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 0 );
+	pVMTKeyValues->SetInt( "$nocull", 0 );
+	pVMTKeyValues->SetInt( "$treesway", 1 );
+	pVMTKeyValues->SetInt( "$GBUFFER_MODE", 0 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	m_pGBFastPropWrite[0][0][1] = g_pMaterialSystem->FindProceduralMaterial( "__GBFastPropWrite001", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pGBFastPropWrite[0][0][1]->IncrementReferenceCount();
+
+	pVMTKeyValues = new KeyValues( "GBFast" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 0 );
+	pVMTKeyValues->SetInt( "$nocull", 1 );
+	pVMTKeyValues->SetInt( "$treesway", 1 );
+	pVMTKeyValues->SetInt( "$GBUFFER_MODE", 0 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	m_pGBFastPropWrite[0][1][1] = g_pMaterialSystem->FindProceduralMaterial( "__GBFastPropWrite011", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pGBFastPropWrite[0][1][1]->IncrementReferenceCount();
+
+	pVMTKeyValues = new KeyValues( "GBFast" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 1 );
+	pVMTKeyValues->SetInt( "$nocull", 0 );
+	pVMTKeyValues->SetInt( "$treesway", 1 );
+	pVMTKeyValues->SetInt( "$GBUFFER_MODE", 0 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	m_pGBFastPropWrite[1][0][1] = g_pMaterialSystem->FindProceduralMaterial( "__GBFastPropWrite101", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pGBFastPropWrite[1][0][1]->IncrementReferenceCount();
+
+	pVMTKeyValues = new KeyValues( "GBFast" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 1 );
+	pVMTKeyValues->SetInt( "$nocull", 1 );
+	pVMTKeyValues->SetInt( "$treesway", 1 );
+	pVMTKeyValues->SetInt( "$GBUFFER_MODE", 0 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	m_pGBFastPropWrite[1][1][1] = g_pMaterialSystem->FindProceduralMaterial( "__GBFastPropWrite111", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pGBFastPropWrite[1][1][1]->IncrementReferenceCount();
+
+	pVMTKeyValues = new KeyValues( "GBFast" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 0 );
+	pVMTKeyValues->SetInt( "$nocull", 0 );
+	pVMTKeyValues->SetInt( "$treesway", 0 );
+	pVMTKeyValues->SetInt( "$GBUFFER_MODE", 1 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	pVMTKeyValues->SetString( "$BUMPMAP_DEFAULT", "dev/devNormalMap" );
+	m_pGBFast2PropWrite[0][0][0] = g_pMaterialSystem->FindProceduralMaterial( "__GBFast2PropWrite000", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pGBFast2PropWrite[0][0][0]->IncrementReferenceCount();
+
+	pVMTKeyValues = new KeyValues( "GBFast" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 0 );
+	pVMTKeyValues->SetInt( "$nocull", 1 );
+	pVMTKeyValues->SetInt( "$treesway", 0 );
+	pVMTKeyValues->SetInt( "$GBUFFER_MODE", 1 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	pVMTKeyValues->SetString( "$BUMPMAP_DEFAULT", "dev/devNormalMap" );
+	m_pGBFast2PropWrite[0][1][0] = g_pMaterialSystem->FindProceduralMaterial( "__GBFast2PropWrite010", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pGBFast2PropWrite[0][1][0]->IncrementReferenceCount();
+
+	pVMTKeyValues = new KeyValues( "GBFast" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 1 );
+	pVMTKeyValues->SetInt( "$nocull", 0 );
+	pVMTKeyValues->SetInt( "$treesway", 0 );
+	pVMTKeyValues->SetInt( "$GBUFFER_MODE", 1 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	pVMTKeyValues->SetString( "$BUMPMAP_DEFAULT", "dev/devNormalMap" );
+	m_pGBFast2PropWrite[1][0][0] = g_pMaterialSystem->FindProceduralMaterial( "__GBFast2PropWrite100", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pGBFast2PropWrite[1][0][0]->IncrementReferenceCount();
+
+	pVMTKeyValues = new KeyValues( "GBFast" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 1 );
+	pVMTKeyValues->SetInt( "$nocull", 1 );
+	pVMTKeyValues->SetInt( "$treesway", 0 );
+	pVMTKeyValues->SetInt( "$GBUFFER_MODE", 1 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	pVMTKeyValues->SetString( "$BUMPMAP_DEFAULT", "dev/devNormalMap" );
+	m_pGBFast2PropWrite[1][1][0] = g_pMaterialSystem->FindProceduralMaterial( "__GBFast2PropWrite110", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pGBFast2PropWrite[1][1][0]->IncrementReferenceCount();
+
+	pVMTKeyValues = new KeyValues( "GBFast" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 0 );
+	pVMTKeyValues->SetInt( "$nocull", 0 );
+	pVMTKeyValues->SetInt( "$treesway", 1 );
+	pVMTKeyValues->SetInt( "$GBUFFER_MODE", 1 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	pVMTKeyValues->SetString( "$BUMPMAP_DEFAULT", "dev/devNormalMap" );
+	m_pGBFast2PropWrite[0][0][1] = g_pMaterialSystem->FindProceduralMaterial( "__GBFast2PropWrite001", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pGBFast2PropWrite[0][0][1]->IncrementReferenceCount();
+
+	pVMTKeyValues = new KeyValues( "GBFast" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 0 );
+	pVMTKeyValues->SetInt( "$nocull", 1 );
+	pVMTKeyValues->SetInt( "$treesway", 1 );
+	pVMTKeyValues->SetInt( "$GBUFFER_MODE", 1 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	pVMTKeyValues->SetString( "$BUMPMAP_DEFAULT", "dev/devNormalMap" );
+	m_pGBFast2PropWrite[0][1][1] = g_pMaterialSystem->FindProceduralMaterial( "__GBFast2PropWrite011", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pGBFast2PropWrite[0][1][1]->IncrementReferenceCount();
+
+	pVMTKeyValues = new KeyValues( "GBFast" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 1 );
+	pVMTKeyValues->SetInt( "$nocull", 0 );
+	pVMTKeyValues->SetInt( "$treesway", 1 );
+	pVMTKeyValues->SetInt( "$GBUFFER_MODE", 1 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	pVMTKeyValues->SetString( "$BUMPMAP_DEFAULT", "dev/devNormalMap" );
+	m_pGBFast2PropWrite[1][0][1] = g_pMaterialSystem->FindProceduralMaterial( "__GBFast2PropWrite101", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pGBFast2PropWrite[1][0][1]->IncrementReferenceCount();
+
+	pVMTKeyValues = new KeyValues( "GBFast" );
+	pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+	pVMTKeyValues->SetInt( "$alphatest", 1 );
+	pVMTKeyValues->SetInt( "$nocull", 1 );
+	pVMTKeyValues->SetInt( "$treesway", 1 );
+	pVMTKeyValues->SetInt( "$GBUFFER_MODE", 1 );
+	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	pVMTKeyValues->SetString( "$BUMPMAP_DEFAULT", "dev/devNormalMap" );
+	m_pGBFast2PropWrite[1][1][1] = g_pMaterialSystem->FindProceduralMaterial( "__GBFast2PropWrite111", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+	m_pGBFast2PropWrite[1][1][1]->IncrementReferenceCount();
+
+	m_pGBFast3PropWrite[0][0][0] = NULL;
+	m_pGBFast3PropWrite[0][0][1] = NULL;
+	m_pGBFast3PropWrite[0][1][0] = NULL;
+	m_pGBFast3PropWrite[0][1][1] = NULL;
+	m_pGBFast3PropWrite[1][0][0] = NULL;
+	m_pGBFast3PropWrite[1][0][1] = NULL;
+	m_pGBFast3PropWrite[1][1][0] = NULL;
+	m_pGBFast3PropWrite[1][1][1] = NULL;
+
+	pVMTKeyValues = new KeyValues( "EyeGlint" );
+	m_pGlintBuildMaterial = g_pMaterialSystem->CreateMaterial( "___glintbuildmaterial", pVMTKeyValues );
 }
 
 void CStudioRender::ShutdownDebugMaterials( void )
@@ -249,18 +555,18 @@ void CStudioRender::ShutdownDebugMaterials( void )
 	}
 
 	// DepthWrite materials
-	for ( int32 i = 0; i < 4; i++ )
+	for ( int32 i = 0; i < 8; i++ )
 	{
-		if ( m_pDepthWrite[ ( i & 0x2 ) >> 1 ][ i & 0x1 ] )
+		if ( m_pDepthWrite[ ( i & 0x4 ) >> 2 ][ ( i & 0x2 ) >> 1 ][ i & 0x1 ] )
 		{
-			m_pDepthWrite[ ( i & 0x2 ) >> 1 ][ i & 0x1 ]->DecrementReferenceCount();
-			m_pDepthWrite[ ( i & 0x2 ) >> 1 ][ i & 0x1 ] = NULL;
+			m_pDepthWrite[ ( i & 0x4 ) >> 2 ][ ( i & 0x2 ) >> 1 ][ i & 0x1 ]->DecrementReferenceCount();
+			m_pDepthWrite[ ( i & 0x4 ) >> 2 ][ ( i & 0x2 ) >> 1 ][ i & 0x1 ] = NULL;
 		}
 
-		if ( m_pSSAODepthWrite[ ( i & 0x2 ) >> 1 ][ i & 0x1 ] )
+		if ( m_pSSAODepthWrite[ ( i & 0x4 ) >> 2 ][ ( i & 0x2 ) >> 1 ][ i & 0x1 ] )
 		{
-			m_pSSAODepthWrite[ ( i & 0x2 ) >> 1 ][ i & 0x1 ]->DecrementReferenceCount();
-			m_pSSAODepthWrite[ ( i & 0x2 ) >> 1 ][ i & 0x1 ] = NULL;
+			m_pSSAODepthWrite[ ( i & 0x4 ) >> 2 ][ ( i & 0x2 ) >> 1 ][ i & 0x1 ]->DecrementReferenceCount();
+			m_pSSAODepthWrite[ ( i & 0x4 ) >> 2 ][ ( i & 0x2 ) >> 1 ][ i & 0x1 ] = NULL;
 		}
 	}
 
@@ -486,7 +792,7 @@ void CStudioRender::DrawModel( const DrawModelInfo_t& info, const StudioRenderCo
 	// This code assumes the model has been rendered!
 	// So skip if the model hasn't been rendered
 	// Also, skip if we're rendering to the shadow depth map
-	if ( ( m_pStudioMeshes != 0 ) && !( flags & ( STUDIORENDER_SHADOWDEPTHTEXTURE | STUDIORENDER_SSAODEPTHTEXTURE )) )
+	if ( ( m_pStudioMeshes != 0 ) && !( flags & ( STUDIORENDER_SHADOWDEPTHTEXTURE | STUDIORENDER_SSAODEPTHTEXTURE | STUDIORENDER_GBUFFERTEXTURE )) )
 	{
 		if ((flags & STUDIORENDER_DRAW_GROUP_MASK) != STUDIORENDER_DRAW_TRANSLUCENT_ONLY)
 		{
@@ -564,7 +870,7 @@ void CStudioRender::DrawModelStaticProp( const DrawModelInfo_t& info,
 		info.m_pHardwareData->m_pLODs[lod].pMaterialFlags, flags, BONE_USED_BY_ANYTHING, lod, info.m_pColorMeshes);
 
 	// If we're not shadow depth mapping
-	if ( ( flags & ( STUDIORENDER_SHADOWDEPTHTEXTURE | STUDIORENDER_SSAODEPTHTEXTURE ) ) == 0 )
+	if ( ( flags & ( STUDIORENDER_SHADOWDEPTHTEXTURE | STUDIORENDER_SSAODEPTHTEXTURE | STUDIORENDER_GBUFFERTEXTURE ) ) == 0 )
 	{
 		// FIXME: Should this occur in a separate call?
 		// Draw all the decals on this model

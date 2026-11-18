@@ -876,6 +876,82 @@ bool CBaseFileSystem::RemoveVPKFile( const char *pPath, const char *pPathID )
 	return false;
 }
 
+void CBaseFileSystem::RemoveVPKFile( const char *pPath )
+{
+#if defined( SUPPORT_PACKED_STORE )
+	char nameBuf[MAX_PATH];
+
+	Q_MakeAbsolutePath( nameBuf, sizeof( nameBuf ), pPath );
+	Q_FixSlashes( nameBuf );
+
+	for ( int i = 0; i < m_SearchPaths.Count(); i++ )
+	{
+		CPackedStoreRefCount *p = m_SearchPaths[i].GetPackedStore();
+		if ( p && V_stricmp( p->FullPathName(), nameBuf ) == 0 )
+		{
+			m_SearchPaths.Remove( i );
+			i--;
+		}
+	}
+#endif // SUPPORT_PACKED_STORE
+}
+
+void CBaseFileSystem::MoveOrAddVPKFile( const char *pPath, const char *pPathID, SearchPathAdd_t addType )
+{
+#if defined( SUPPORT_PACKED_STORE )
+	char nameBuf[MAX_PATH];
+
+	Q_MakeAbsolutePath( nameBuf, sizeof( nameBuf ), pPath );
+	Q_FixSlashes( nameBuf );
+
+	CUtlSymbol pathIDSym = g_PathIDTable.AddString( pPathID );
+
+	for ( int i = 0; i < m_SearchPaths.Count(); i++ )
+	{
+		CPackedStoreRefCount *p = m_SearchPaths[i].GetPackedStore();
+		if ( p && V_stricmp( p->FullPathName(), nameBuf ) == 0 )
+		{
+			// Keep the search path, but move it to the requested end of the list
+			CSearchPath searchPath = m_SearchPaths[i];
+			CPackFile *pPackFile = searchPath.GetPackFile();
+			searchPath.SetPackFile( NULL );
+			CPackedStoreRefCount *pPackedStore = searchPath.GetPackedStore();
+			searchPath.SetPackedStore( NULL );
+			m_SearchPaths.Remove( i );
+
+			int idx = ( addType == PATH_ADD_TO_TAIL ) ? m_SearchPaths.AddToTail( searchPath ) : m_SearchPaths.AddToHead( searchPath );
+			m_SearchPaths[idx].SetPackedStore( pPackedStore );
+			m_SearchPaths[idx].SetPackFile( pPackFile );
+			return;
+		}
+	}
+#endif // SUPPORT_PACKED_STORE
+
+	AddVPKFile( pPath, pPathID, addType );
+}
+
+void CBaseFileSystem::GetVPKFileNames( CUtlVector<CUtlString> &destVector )
+{
+#if defined( SUPPORT_PACKED_STORE )
+	for ( int i = 0; i < m_SearchPaths.Count(); i++ )
+	{
+		CPackedStoreRefCount *p = m_SearchPaths[i].GetPackedStore();
+		if ( p )
+		{
+			destVector.AddToTail( CUtlString( p->FullPathName() ) );
+		}
+	}
+#endif // SUPPORT_PACKED_STORE
+}
+
+void CBaseFileSystem::RegisterVPKWithFileTracker( CPackedStore *pPackedStore )
+{
+#if defined( SUPPORT_PACKED_STORE )
+	pPackedStore->RegisterFileTracker( (IThreadedFileMD5Processor *)&m_FileTracker2 );
+	pPackedStore->m_PackFileID = m_FileTracker2.NotePackFileOpened( pPackedStore->FullPathName(), "GAME", 0 );
+#endif // SUPPORT_PACKED_STORE
+}
+
 
 //-----------------------------------------------------------------------------
 // Purpose: Adds the specified pack file to the list
@@ -4095,6 +4171,77 @@ const char *CBaseFileSystem::FindFirstHelper( const char *pWildCardT, const char
 const char *CBaseFileSystem::FindFirst( const char *pWildCard, FileFindHandle_t *pHandle )
 {
 	return FindFirstEx( pWildCard, NULL, pHandle );
+}
+
+
+void CBaseFileSystem::FindFileAbsoluteListHelper( CUtlVector< CUtlString > &outAbsolutePathNames, FindData_t &findData, const char *pAbsoluteFindName )
+{
+	char path[MAX_PATH];
+	V_strncpy( path, pAbsoluteFindName, sizeof( path ) );
+	V_StripFilename( path );
+
+	findData.findHandle = FS_FindFirstFile( pAbsoluteFindName, &findData.findData );
+	while ( findData.findHandle != INVALID_HANDLE_VALUE )
+	{
+		char result[MAX_PATH];
+		V_ComposeFileName( path, findData.findData.cFileName, result, sizeof( result ) );
+		outAbsolutePathNames.AddToTail( result );
+
+		if ( !FS_FindNextFile( findData.findHandle, &findData.findData ) )
+		{
+			FS_FindClose( findData.findHandle );
+			findData.findHandle = INVALID_HANDLE_VALUE;
+		}
+	}
+}
+
+
+void CBaseFileSystem::FindFileAbsoluteList( CUtlVector< CUtlString > &outAbsolutePathNames, const char *pWildCard, const char *pPathID )
+{
+	VPROF_BUDGET( "CBaseFileSystem::FindFileAbsoluteList", VPROF_BUDGETGROUP_OTHER_FILESYSTEM );
+
+	outAbsolutePathNames.Purge();
+
+	FindData_t findData;
+	if ( pPathID )
+	{
+		findData.m_FilterPathID = g_PathIDTable.AddString( pPathID );
+	}
+
+	int maxlen = strlen( pWildCard ) + 1;
+	findData.wildCardString.AddMultipleToTail( maxlen );
+	Q_strncpy( findData.wildCardString.Base(), pWildCard, maxlen );
+	Q_FixSlashes( findData.wildCardString.Base() );
+	findData.findHandle = INVALID_HANDLE_VALUE;
+
+	if ( Q_IsAbsolutePath( pWildCard ) )
+	{
+		FindFileAbsoluteListHelper( outAbsolutePathNames, findData, pWildCard );
+	}
+	else
+	{
+		int c = m_SearchPaths.Count();
+		for ( findData.currentSearchPathID = 0; findData.currentSearchPathID < c; findData.currentSearchPathID++ )
+		{
+			CSearchPath *pSearchPath = &m_SearchPaths[findData.currentSearchPathID];
+
+			if ( pSearchPath->GetPackFile() )
+				continue;
+
+			if ( FilterByPathID( pSearchPath, findData.m_FilterPathID ) )
+				continue;
+
+			// already visited this path?
+			if ( findData.m_VisitedSearchPaths.MarkVisit( *pSearchPath ) )
+				continue;
+
+			char pTmpFileName[ MAX_FILEPATH ];
+			Q_snprintf( pTmpFileName, sizeof( pTmpFileName ), "%s%s", pSearchPath->GetPathString(), findData.wildCardString.Base() );
+			Q_FixSlashes( pTmpFileName );
+
+			FindFileAbsoluteListHelper( outAbsolutePathNames, findData, pTmpFileName );
+		}
+	}
 }
 
 

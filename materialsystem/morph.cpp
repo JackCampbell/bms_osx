@@ -200,7 +200,7 @@ class CMorph : public IMorphInternal, public ITextureRegenerator
 public:
 	// Constructor, destructor
 	CMorph();
-	~CMorph();
+	virtual ~CMorph();
 
 	// Inherited from IMorph
 	virtual void Lock( float flFloatToFixedScale );

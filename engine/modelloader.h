@@ -120,6 +120,7 @@ public:
 	virtual bool		IsLoaded( const model_t *mod ) = 0;
 
 	virtual bool		LastLoadedMapHasHDRLighting( void ) = 0;
+	virtual bool		LastLoadedMapHasLightmapAlphaData( void ) = 0;
 
 	// See CL_HandlePureServerWhitelist for what this is for.
 	virtual void ReloadFilesInList( IFileList *pFilesToReload ) = 0;

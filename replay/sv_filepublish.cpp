@@ -13,6 +13,8 @@
 #include "replay/shared_defs.h"
 #include "spew.h"
 #include "utlqueue.h"
+#include "sv_ftp.h"
+#include "sv_recordingsessionmanager.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -764,6 +766,18 @@ public:
 
 
 
+class CFtpFileserverPublisher : public CBaseFilePublisher
+{
+	typedef CBaseFilePublisher BaseClass;
+public:
+	virtual CBasePublishJob *GetPublishJob() const
+	{
+		IF_REPLAY_DBG2( Warning( "Attempting to upload file via FTP...\n" ) );
+
+		return SV_CreateFtpUploadJob( m_szOutFilename );
+	}
+};
+
 //----------------------------------------------------------------------------------------
 
 IFilePublisher *SV_PublishFile( const PublishFileParams_t &params )
@@ -772,7 +786,14 @@ IFilePublisher *SV_PublishFile( const PublishFileParams_t &params )
 
 	IFilePublisher *pResult;
 
-	pResult = new CLocalFileserverPublisher();
+	if ( SV_GetRecordingSessionManager()->ShouldOffload() )
+	{
+		pResult = new CFtpFileserverPublisher();
+	}
+	else
+	{
+		pResult = new CLocalFileserverPublisher();
+	}
 	
 	pResult->Publish( params );
 

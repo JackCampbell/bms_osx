@@ -2211,7 +2211,7 @@ static void Shader_WorldEnd( CWorldRenderList *pRenderList, unsigned long flags,
 		// within DrawDispChain currently, but that should change.
 		// We need to split out the disp decal rendering from DrawDispChain
 		// and do it after overlays are rendered....
-		OverlayMgr()->RenderOverlays( nSortGroup );
+		OverlayMgr()->RenderOverlays( pRenderContext, nSortGroup );
 		g_pShadowMgr->DrawFlashlightOverlays( nSortGroup, bFlashlightMask );
 		OverlayMgr()->ClearRenderLists( nSortGroup );
 
@@ -2341,7 +2341,7 @@ void Shader_DrawTranslucentSurfaces( IWorldRenderList *pRenderListIn, int sortIn
 
 			// Draw overlays on the surface.
 			OverlayMgr()->AddFragmentListToRenderList( i, MSurf_OverlayFragmentList( surfID ), false );
-			OverlayMgr()->RenderOverlays( i );
+			OverlayMgr()->RenderOverlays( pRenderContext, i );
 
 			// Draw flashlight overlays
 			g_pShadowMgr->DrawFlashlightOverlays( i, bFlashlightMask );

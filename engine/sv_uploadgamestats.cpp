@@ -320,7 +320,7 @@ public:
 		if ( VCRGetMode() != VCR_Playback )
 #endif
 		{
-			pSteamUtils->GetCSERIPPort( &unIP, &usPort );
+			//pSteamUtils->GetCSERIPPort( &unIP, &usPort );
 		}
 #if !defined( NO_VCR )
 		VCRGenericValue( "a", &unIP, sizeof( unIP ) );	

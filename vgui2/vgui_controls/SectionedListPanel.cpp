@@ -1113,7 +1113,7 @@ void SectionedListPanel::ApplySettings(KeyValues *inResourceData)
 	}
 	if (IsProportional())
 	{
-		m_iLineSpacing = scheme()->GetProportionalScaledValueEx(GetScheme(), m_iLineSpacing);
+		m_iLineSpacing = scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), m_iLineSpacing);
 	}
 
 	m_iSectionGap = inResourceData->GetInt("sectiongap", 0);
@@ -1124,27 +1124,27 @@ void SectionedListPanel::ApplySettings(KeyValues *inResourceData)
 	m_iLineGap = inResourceData->GetInt( "linegap", 0 );
 	if (IsProportional())
 	{
-		m_iSectionGap = scheme()->GetProportionalScaledValueEx(GetScheme(), m_iSectionGap);
-		m_iLineGap = scheme()->GetProportionalScaledValueEx( GetScheme(), m_iLineGap );
+		m_iSectionGap = scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), m_iSectionGap);
+		m_iLineGap = scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), m_iLineGap );
 	}
 }
 
 //-----------------------------------------------------------------------------
 // Purpose: passes on proportional state to children
 //-----------------------------------------------------------------------------
-void SectionedListPanel::SetProportional(bool state)
+void SectionedListPanel::SetProportional(bool state, int nProportionalMode)
 {
-	BaseClass::SetProportional(state);
+	BaseClass::SetProportional(state, nProportionalMode);
 
 	// now setup the section headers and items
 	int i;
 	for (i = 0; i < m_Sections.Count(); i++)
 	{
-		m_Sections[i].m_pHeader->SetProportional(state);
+		m_Sections[i].m_pHeader->SetProportional(state, nProportionalMode);
 	}	
 	FOR_EACH_LL( m_Items, j )
 	{
-		m_Items[j]->SetProportional(state);
+		m_Items[j]->SetProportional(state, nProportionalMode);
 	}	
 }
 
