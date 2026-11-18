@@ -57,7 +57,7 @@ static ICvarQuery *s_pCVarQuery = NULL;
 //-----------------------------------------------------------------------------
 // Default implementation
 //-----------------------------------------------------------------------------
-class CCvar : public ICvar
+class CCvar : public CBaseAppSystem< ICvar >
 {
 public:
 	CCvar();
