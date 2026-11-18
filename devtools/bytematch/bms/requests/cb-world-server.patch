@@ -32,77 +32,24 @@ index 79165042..49832f07 100644
  };
  
  #endif // ENVLASER_H
-diff --git a/game/server/NextBot/NextBot.h b/game/server/NextBot/NextBot.h
-index ae89cab1..18c53328 100644
---- a/game/server/NextBot/NextBot.h
-+++ b/game/server/NextBot/NextBot.h
-@@ -14,6 +14,7 @@
- #endif
- 
- class NextBotCombatCharacter;
-+class CBotAI;
- struct animevent_t;
- 
- extern ConVar NextBotStop;
-@@ -39,6 +40,7 @@ public:
- 	virtual Vector EyePosition( void );
- 
- 	virtual INextBot *MyNextBotPointer( void ) { return this; }
-+	virtual CBotAI *MyBotAIPointer( void ) const { return NULL; }
- 
- 	// Event hooks into NextBot system ---------------------------------------
- 	virtual int OnTakeDamage_Alive( const CTakeDamageInfo &info );
 diff --git a/game/server/baseentity.cpp b/game/server/baseentity.cpp
-index 97097c05..83407234 100644
+index 5ca083ab..83407234 100644
 --- a/game/server/baseentity.cpp
 +++ b/game/server/baseentity.cpp
-@@ -2980,44 +2980,6 @@ bool CBaseEntity::PassesDamageFilter( const CTakeDamageInfo &info )
- 	return true;
+@@ -2988,6 +2988,11 @@ bool CBaseEntity::NameMatchesComplex( const char *pszNameOrWildcard )
+ 	return NamesMatch( pszNameOrWildcard, m_iName );
  }
  
--FORCEINLINE bool NamesMatch( const char *pszQuery, string_t nameToMatch )
--{
--	if ( nameToMatch == NULL_STRING )
--		return (!pszQuery || *pszQuery == 0 || *pszQuery == '*');
--
--	const char *pszNameToMatch = STRING(nameToMatch);
--
--	// If the pointers are identical, we're identical
--	if ( pszNameToMatch == pszQuery )
--		return true;
--
--	while ( *pszNameToMatch && *pszQuery )
--	{
--		unsigned char cName = *pszNameToMatch;
--		unsigned char cQuery = *pszQuery;
--		// simple ascii case conversion
--		if ( cName == cQuery )
--			;
--		else if ( cName - 'A' <= (unsigned char)'Z' - 'A' && cName - 'A' + 'a' == cQuery )
--			;
--		else if ( cName - 'a' <= (unsigned char)'z' - 'a' && cName - 'a' + 'A' == cQuery )
--			;
--		else
--			break;
--		++pszNameToMatch;
--		++pszQuery;
--	}
--
--	if ( *pszQuery == 0 && *pszNameToMatch == 0 )
--		return true;
--
--	// @TODO (toml 03-18-03): Perhaps support real wildcards. Right now, only thing supported is trailing *
--	if ( *pszQuery == '*' )
--		return true;
--
--	return false;
--}
--
- bool CBaseEntity::NameMatchesComplex( const char *pszNameOrWildcard )
++bool CBaseEntity::ClassMatchesComplex( const char *pszClassOrWildcard )
++{
++	return NamesMatch( pszClassOrWildcard, m_iClassname );
++}
++
+ void CBaseEntity::MakeDormant( void )
  {
- 	if ( !Q_stricmp( "!player", pszNameOrWildcard) )
+ 	AddEFlags( EFL_DORMANT );
 diff --git a/game/server/baseentity.h b/game/server/baseentity.h
-index e7c6bb18..7a8b8a93 100644
+index 359d9917..7a8b8a93 100644
 --- a/game/server/baseentity.h
 +++ b/game/server/baseentity.h
 @@ -213,6 +213,7 @@ struct inputdata_t
@@ -113,48 +60,50 @@ index e7c6bb18..7a8b8a93 100644
  };
  
  // Serializable list of context as set by entity i/o and used for deducing proper
-@@ -1982,11 +1983,49 @@ inline bool CBaseEntity::NameMatches( string_t nameStr )
- 	return NameMatchesComplex( STRING(nameStr) );
+@@ -1968,6 +1969,20 @@ inline void CBaseEntity::SetName( string_t newName )
  }
  
-+FORCEINLINE bool NamesMatch( const char *pszQuery, string_t nameToMatch )
+ 
++inline bool CBaseEntity::NameMatches( const char *pszNameOrWildcard )
 +{
-+	if ( nameToMatch == NULL_STRING )
-+		return (!pszQuery || *pszQuery == 0 || *pszQuery == '*');
-+
-+	const char *pszNameToMatch = STRING(nameToMatch);
-+
-+	// If the pointers are identical, we're identical
-+	if ( pszNameToMatch == pszQuery )
++	if ( IDENT_STRINGS(m_iName, pszNameOrWildcard) )
 +		return true;
-+
-+	while ( *pszNameToMatch && *pszQuery )
-+	{
-+		unsigned char cName = *pszNameToMatch;
-+		unsigned char cQuery = *pszQuery;
-+		// simple ascii case conversion
-+		if ( cName == cQuery )
-+			;
-+		else if ( cName - 'A' <= (unsigned char)'Z' - 'A' && cName - 'A' + 'a' == cQuery )
-+			;
-+		else if ( cName - 'a' <= (unsigned char)'z' - 'a' && cName - 'a' + 'A' == cQuery )
-+			;
-+		else
-+			break;
-+		++pszNameToMatch;
-+		++pszQuery;
-+	}
-+
-+	if ( *pszQuery == 0 && *pszNameToMatch == 0 )
-+		return true;
-+
-+	// @TODO (toml 03-18-03): Perhaps support real wildcards. Right now, only thing supported is trailing *
-+	if ( *pszQuery == '*' )
-+		return true;
-+
-+	return false;
++	return NameMatchesComplex( pszNameOrWildcard );
 +}
 +
++inline bool CBaseEntity::NameMatches( string_t nameStr )
++{
++	if ( IDENT_STRINGS(m_iName, nameStr) )
++		return true;
++	return NameMatchesComplex( STRING(nameStr) );
++}
++
+ FORCEINLINE bool NamesMatch( const char *pszQuery, string_t nameToMatch )
+ {
+ 	if ( nameToMatch == NULL_STRING )
+@@ -2006,30 +2021,11 @@ FORCEINLINE bool NamesMatch( const char *pszQuery, string_t nameToMatch )
+ 	return false;
+ }
+ 
+-inline bool CBaseEntity::ClassMatchesComplex( const char *pszClassOrWildcard )
+-{
+-	return NamesMatch( pszClassOrWildcard, m_iClassname );
+-}
+-
+-inline bool CBaseEntity::NameMatches( const char *pszNameOrWildcard )
+-{
+-	if ( IDENT_STRINGS(m_iName, pszNameOrWildcard) )
+-		return true;
+-	return NameMatchesComplex( pszNameOrWildcard );
+-}
+-
+-inline bool CBaseEntity::NameMatches( string_t nameStr )
+-{
+-	if ( IDENT_STRINGS(m_iName, nameStr) )
+-		return true;
+-	return NameMatchesComplex( STRING(nameStr) );
+-}
+-
  inline bool CBaseEntity::ClassMatches( const char *pszClassOrWildcard )
  {
  	if ( IDENT_STRINGS(m_iClassname, pszClassOrWildcard ) )
@@ -164,7 +113,7 @@ index e7c6bb18..7a8b8a93 100644
  }
  
  inline const char* CBaseEntity::GetClassname()
-@@ -1999,7 +2038,7 @@ inline bool CBaseEntity::ClassMatches( string_t nameStr )
+@@ -2042,7 +2038,7 @@ inline bool CBaseEntity::ClassMatches( string_t nameStr )
  {
  	if ( IDENT_STRINGS(m_iClassname, nameStr ) )
  		return true;
@@ -370,17 +319,3 @@ index c8fc8dd0..d8b2e3ab 100644
  
  	SURROUNDING_TYPE_BIT_COUNT = 3
  };
-diff --git a/game/shared/igamemovement.h b/game/shared/igamemovement.h
-index 8791eaf3..78ee95a6 100644
---- a/game/shared/igamemovement.h
-+++ b/game/shared/igamemovement.h
-@@ -73,6 +73,9 @@ public:
- 	float			m_flConstraintWidth;
- 	float			m_flConstraintSpeedFactor;
- 
-+	float			m_flUnused;					// name unknown; no server code touches it
-+	float			m_flJumpPressedTime;		// long jump hold timer
-+
- 	void			SetAbsOrigin( const Vector &vec );
- 	const Vector	&GetAbsOrigin() const;
- 
