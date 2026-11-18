@@ -73,15 +73,15 @@ public:
 	static BlackMesaUIInstance *lastCreatedInstance();
 
 private slots:
+	void startInstance();
 	void requestUpdate();
+	void polishSyncAndRender();
 	void performKeyboardAutoRepeatFinisher();
 
 private:
-	void polishSyncAndRender();
 	void updateWindowGeometry();
 	void createQmlEngine();
 	void destroyQmlEngine();
-	void startInstance();
 	bool constructInstance( int argc, const char **argv );
 	void startQuickScene( const QString &fileName );
 
