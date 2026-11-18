@@ -1,145 +1,103 @@
-diff --git a/game/server/EnvLaser.cpp b/game/server/EnvLaser.cpp
-index 0e603db6..0fb13b80 100644
---- a/game/server/EnvLaser.cpp
-+++ b/game/server/EnvLaser.cpp
-@@ -13,7 +13,6 @@
- // memdbgon must be the last include file in a .cpp file!!!
- #include "tier0/memdbgon.h"
- 
--LINK_ENTITY_TO_CLASS( env_laser, CEnvLaser );
- 
- BEGIN_DATADESC( CEnvLaser )
- 
-@@ -31,6 +30,8 @@ BEGIN_DATADESC( CEnvLaser )
- 	DEFINE_INPUTFUNC( FIELD_VOID, "TurnOff", InputTurnOff ),
- 	DEFINE_INPUTFUNC( FIELD_VOID, "Toggle", InputToggle ),
- 
-+	DEFINE_OUTPUT( m_OnTouchedByPlayer, "OnTouchedByPlayer" ),
-+
- END_DATADESC()
- 
- 
-diff --git a/game/server/EnvLaser.h b/game/server/EnvLaser.h
-index 79165042..49832f07 100644
---- a/game/server/EnvLaser.h
-+++ b/game/server/EnvLaser.h
-@@ -46,6 +46,8 @@ public:
- 	Vector  m_firePosition;
- 
- 	float	m_flStartFrame;
-+
-+	COutputEvent m_OnTouchedByPlayer;
- };
- 
- #endif // ENVLASER_H
-diff --git a/game/server/baseentity.cpp b/game/server/baseentity.cpp
-index 5ca083ab..83407234 100644
---- a/game/server/baseentity.cpp
-+++ b/game/server/baseentity.cpp
-@@ -2988,6 +2988,11 @@ bool CBaseEntity::NameMatchesComplex( const char *pszNameOrWildcard )
- 	return NamesMatch( pszNameOrWildcard, m_iName );
+diff --git a/game/server/player.cpp b/game/server/player.cpp
+index 10423b3e..205f48e4 100644
+--- a/game/server/player.cpp
++++ b/game/server/player.cpp
+@@ -4882,6 +4882,17 @@ void CBasePlayer::InitialSpawn( void )
+ 	gamestats->Event_PlayerConnected( this );
  }
  
-+bool CBaseEntity::ClassMatchesComplex( const char *pszClassOrWildcard )
++//-----------------------------------------------------------------------------
++// Purpose: Lets derived players adjust a given item before / after it spawns
++//-----------------------------------------------------------------------------
++void CBasePlayer::GiveNamedItemPreSpawn( CBaseEntity *pItem, bool bForce )
 +{
-+	return NamesMatch( pszClassOrWildcard, m_iClassname );
 +}
 +
- void CBaseEntity::MakeDormant( void )
- {
- 	AddEFlags( EFL_DORMANT );
-diff --git a/game/server/baseentity.h b/game/server/baseentity.h
-index e1475147..86d1f825 100644
---- a/game/server/baseentity.h
-+++ b/game/server/baseentity.h
-@@ -1968,6 +1968,20 @@ inline void CBaseEntity::SetName( string_t newName )
- }
- 
- 
-+inline bool CBaseEntity::NameMatches( const char *pszNameOrWildcard )
++void CBasePlayer::GiveNamedItemPostSpawn( CBaseEntity *pItem, bool bForce )
 +{
-+	if ( IDENT_STRINGS(m_iName, pszNameOrWildcard) )
-+		return true;
-+	return NameMatchesComplex( pszNameOrWildcard );
 +}
 +
-+inline bool CBaseEntity::NameMatches( string_t nameStr )
+ //-----------------------------------------------------------------------------
+ // Purpose: Called everytime the player respawns
+ //-----------------------------------------------------------------------------
+diff --git a/game/server/player.h b/game/server/player.h
+index 058d7e68..db659de8 100644
+--- a/game/server/player.h
++++ b/game/server/player.h
+@@ -516,8 +516,8 @@ public:
+ 	virtual void			QuickSwitchFire_Step1( void );
+ 	virtual void			QuickSwitchFire_Step2( void );
+ 	virtual CBaseEntity		*GiveNamedItem( const char *szName, int iSubType = 0, int iPrimaryAmmo = -1, int iSecondaryAmmo = -1, bool bForce = false );
+-	virtual void			GiveNamedItemPreSpawn( CBaseEntity *pItem, bool bForce ) {}
+-	virtual void			GiveNamedItemPostSpawn( CBaseEntity *pItem, bool bForce ) {}
++	virtual void			GiveNamedItemPreSpawn( CBaseEntity *pItem, bool bForce );
++	virtual void			GiveNamedItemPostSpawn( CBaseEntity *pItem, bool bForce );
+ 	void					EnableControl(bool fControl);
+ 	virtual void			CheckTrainUpdate( void );
+ 	void					AbortReload( void );
+@@ -1057,8 +1057,10 @@ private:
+ 	// from edict_t
+ 	// CBasePlayer doesn't send this but CCSPlayer does.
+ 	CNetworkVarForDerived( int, m_ArmorValue );
++protected:
+ 	float					m_AirFinished;
+ 	float					m_PainFinished;
++private:
+ 
+ 	// player locking
+ 	int						m_iPlayerLocked;
+diff --git a/game/server/util.cpp b/game/server/util.cpp
+index 88cc480b..5c71b371 100644
+--- a/game/server/util.cpp
++++ b/game/server/util.cpp
+@@ -574,6 +574,38 @@ CBasePlayer	*UTIL_PlayerByIndex( int playerIndex )
+ 	return pPlayer;
+ }
+ 
++//-----------------------------------------------------------------------------
++// Return the closest living player to the given position, and the distance to it
++//-----------------------------------------------------------------------------
++CBasePlayer *UTIL_GetClosestPlayer( const Vector &pos, float *distance )
 +{
-+	if ( IDENT_STRINGS(m_iName, nameStr) )
-+		return true;
-+	return NameMatchesComplex( STRING(nameStr) );
++	CBasePlayer *closePlayer = NULL;
++	float closeDistSq = 999999999999.9f;
++
++	for ( int i = 1; i <= gpGlobals->maxClients; ++i )
++	{
++		CBasePlayer *player = UTIL_PlayerByIndex( i );
++
++		if ( !player || FNullEnt( player->edict() ) )
++			continue;
++
++		if ( !player->IsAlive() )
++			continue;
++
++		float distSq = ( player->WorldSpaceCenter() - pos ).LengthSqr();
++		if ( distSq < closeDistSq )
++		{
++			closeDistSq = distSq;
++			closePlayer = player;
++		}
++	}
++	
++	if ( distance )
++		*distance = (float)sqrt( closeDistSq );
++
++	return closePlayer;
 +}
 +
- FORCEINLINE bool NamesMatch( const char *pszQuery, string_t nameToMatch )
+ CBasePlayer *UTIL_PlayerBySteamID( const CSteamID &steamID )
  {
- 	if ( nameToMatch == NULL_STRING )
-@@ -2006,30 +2020,11 @@ FORCEINLINE bool NamesMatch( const char *pszQuery, string_t nameToMatch )
- 	return false;
- }
+ 	CSteamID steamIDPlayer;
+diff --git a/game/server/util.h b/game/server/util.h
+index 10b30bd3..63cf4aed 100644
+--- a/game/server/util.h
++++ b/game/server/util.h
+@@ -222,6 +222,7 @@ float		UTIL_GetSimulationInterval();
+ // NOTENOTE: Use UTIL_GetLocalPlayer instead of UTIL_PlayerByIndex IF you're in single player
+ // and you want the player.
+ CBasePlayer	*UTIL_PlayerByIndex( int playerIndex );
++CBasePlayer *UTIL_GetClosestPlayer( const Vector &pos, float *distance = NULL );
+ CBasePlayer *UTIL_PlayerBySteamID( const CSteamID &steamID );
  
--inline bool CBaseEntity::ClassMatchesComplex( const char *pszClassOrWildcard )
--{
--	return NamesMatch( pszClassOrWildcard, m_iClassname );
--}
--
--inline bool CBaseEntity::NameMatches( const char *pszNameOrWildcard )
--{
--	if ( IDENT_STRINGS(m_iName, pszNameOrWildcard) )
--		return true;
--	return NameMatchesComplex( pszNameOrWildcard );
--}
--
--inline bool CBaseEntity::NameMatches( string_t nameStr )
--{
--	if ( IDENT_STRINGS(m_iName, nameStr) )
--		return true;
--	return NameMatchesComplex( STRING(nameStr) );
--}
--
- inline bool CBaseEntity::ClassMatches( const char *pszClassOrWildcard )
- {
- 	if ( IDENT_STRINGS(m_iClassname, pszClassOrWildcard ) )
- 		return true;
--	return ClassMatchesComplex( pszClassOrWildcard );
-+	return NamesMatch( pszClassOrWildcard, m_iClassname );
- }
- 
- inline const char* CBaseEntity::GetClassname()
-@@ -2042,7 +2037,7 @@ inline bool CBaseEntity::ClassMatches( string_t nameStr )
- {
- 	if ( IDENT_STRINGS(m_iClassname, nameStr ) )
- 		return true;
--	return ClassMatchesComplex( STRING(nameStr) );
-+	return NamesMatch( STRING(nameStr), m_iClassname );
- }
- 
- inline int CBaseEntity::GetSpawnFlags( void ) const
-diff --git a/game/shared/props_shared.h b/game/shared/props_shared.h
-index faba784c..08e57b41 100644
---- a/game/shared/props_shared.h
-+++ b/game/shared/props_shared.h
-@@ -245,16 +245,20 @@ struct breakablepropparams_t
- 		defBurstScale = 0;
- 		defCollisionGroup = COLLISION_GROUP_NONE;
- 		nDefaultSkin = 0;
-+		iGibType = 0;
-+		bUnknown44 = false;
- 	}
- 
--	const Vector &origin;
--	const QAngle &angles;
--	const Vector &velocity;
--	const AngularImpulse &angularVelocity;
-+	Vector origin;
-+	QAngle angles;
-+	Vector velocity;
-+	AngularImpulse angularVelocity;
- 	float impactEnergyScale;
- 	float defBurstScale;
- 	int defCollisionGroup;
- 	int nDefaultSkin;
-+	int iGibType;		// EBlackMesaGibType, passed to the gib manager
-+	bool bUnknown44;
- };
- 
- const char *GetMassEquivalent(float flMass);
+ // NOTENOTE: Use this instead of UTIL_PlayerByIndex IF you're in single player

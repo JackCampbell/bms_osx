@@ -19,6 +19,7 @@
 
 class CBlackMesaPlayerAnimState;
 class CBlackMesaBaseWeapon;
+class CBlackMesaViewModel;
 class CMultiplayer_Expresser;
 class CSoundPatch;
 class CBlackMesaPlayer;
@@ -201,6 +202,7 @@ public:
 	void					NoteWeaponFired( void );
 	void					DoAnimationEvent( PlayerAnimEvent_t event, int nData = 0 );
 	CBlackMesaBaseWeapon	*GetActiveBlackMesaWeapon( void ) const;
+	CBlackMesaViewModel		*GetBlackMesaViewModel( int iViewModel );
 
 	virtual bool			UsesSpawnpointWeapons() const;
 	virtual void			SetUsesSpawnpointWeapons( bool bUses );
@@ -289,7 +291,7 @@ public:
 	void					HandleFadeToBlack( void );
 	CBaseEntity				*FindNearestObservableTarget( Vector vecOrigin, float flMaxDist );
 	void					FindInitialObserverTarget( void );
-	void					BuildObservableEntityList( void );
+	int						BuildObservableEntityList( void );
 	Activity				GetFlinchActivity( void );
 	void					OnAutoBalance( void );
 	bool					IsDominating( CBlackMesaPlayer *pPlayer );
@@ -310,6 +312,8 @@ public:
 	bool					ShouldRunRateLimitedCommand( const CCommand &args );
 
 public:
+	static bool				m_bBlackMesaPlayerNeedsPrecache;
+
 	CNetworkVarEmbedded( CBlackMesaJumpData, m_JumpData );
 	int						m_iKillsAgainstPlayer[MAX_PLAYERS+1];
 	int						m_iDeathsByPlayer[MAX_PLAYERS+1];
