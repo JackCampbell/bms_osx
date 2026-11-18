@@ -1,7 +1,8 @@
 #!/bin/bash
 # Match the lane's objects of variant <var> and save them as res/<label>_*.json, then
 # summarize and list gained/lost functions against res/<base>_*.json when given.
-# usage: meas.sh <var> <label> [base]     Env: ONLY (regex on result names), ENGINE=1
+# usage: meas.sh <var> <label> [base]     Env: ONLY (regex on result names), ENGINE=1,
+#        T23V (variant of the tier2/tier3/appframework _srv objects, default <var>)
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=$(cd "$HERE/../../../.." && pwd)
@@ -16,6 +17,14 @@ pairs=(
   "tier1_in_dedicated|dedicated_srv.so|$SRC/tier1/obj_$V"
   "tier1_in_engine|engine_srv.so|$SRC/tier1/obj_$V"
   "mathlib_in_engine|engine_srv.so|$SRC/mathlib/obj_$V"
+)
+W=${T23V:-$V}
+pairs+=(
+  "tier2_in_engine|engine_srv.so|$SRC/tier2/obj_$W"
+  "tier3_in_engine|engine_srv.so|$SRC/tier3/obj_$W"
+  "appframework_in_engine|engine_srv.so|$SRC/appframework/obj_$W"
+  "tier2_in_dedicated|dedicated_srv.so|$SRC/tier2/obj_$W"
+  "appframework_in_dedicated|dedicated_srv.so|$SRC/appframework/obj_$W"
 )
 [ -n "$ENGINE" ] && pairs+=("engine_srv|engine_srv.so|$SRC/engine/obj_$V")
 names=()

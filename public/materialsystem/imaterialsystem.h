@@ -1160,7 +1160,28 @@ enum GPU_GBUFFER_MODES_TYPE_T
 	GPU_GBUFFER_MODE_OFF = 0,
 };
 
-struct GPU_GBCsmData_t;
+// Retail copies it member by member (SetGpuCsmData): three bools, an int, four floats,
+// a matrix and eight floats, 0x78 bytes. Member names are ours.
+struct GPU_GBCsmData_t
+{
+	bool m_bData0;
+	bool m_bData1;
+	bool m_bData2;
+	int m_nData0;
+	float m_flData0;
+	float m_flData1;
+	float m_flData2;
+	float m_flData3;
+	VMatrix m_matData0;
+	float m_flData4;
+	float m_flData5;
+	float m_flData6;
+	float m_flData7;
+	float m_flData8;
+	float m_flData9;
+	float m_flData10;
+	float m_flData11;
+};
 
 struct GPU_GBufferState_t
 {

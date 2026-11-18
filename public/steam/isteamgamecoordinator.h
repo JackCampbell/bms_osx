@@ -1,4 +1,4 @@
-//====== Copyright ©, Valve Corporation, All rights reserved. =======
+//====== Copyright ï¿½, Valve Corporation, All rights reserved. =======
 //
 // Purpose: interface to the game coordinator for this application
 //
@@ -10,8 +10,7 @@
 #pragma once
 #endif
 
-#include "steamtypes.h"
-#include "steamclientpublic.h"
+#include "steam_api_common.h"
 
 
 // list of possible return values from the ISteamGameCoordinator API
@@ -34,7 +33,7 @@ class ISteamGameCoordinator
 public:
 
 	// sends a message to the Game Coordinator
-	virtual EGCResults SendMessage( uint32 unMsgType, const void *pubData, uint32 cubData ) = 0;
+	virtual EGCResults SendMessage_( uint32 unMsgType, const void *pubData, uint32 cubData ) = 0;
 
 	// returns true if there is a message waiting from the game coordinator
 	virtual bool IsMessageAvailable( uint32 *pcubMsgSize ) = 0; 
@@ -54,7 +53,7 @@ public:
 #elif defined( VALVE_CALLBACK_PACK_LARGE )
 #pragma pack( push, 8 )
 #else
-#error isteamclient.h must be included
+#error steam_api_common.h should define VALVE_CALLBACK_PACK_xxx
 #endif 
 
 // callback notification - A new message is available for reading from the message queue
