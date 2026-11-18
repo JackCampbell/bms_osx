@@ -1461,7 +1461,7 @@ void CBaseVSShader::DrawModelBumpedSpecularLighting( int bumpMapVar, int bumpMap
 	}
 	Draw();
 }
-
+#if 0 // fixed-function DrawBaseTextureBlend is gone; retail has no DrawWorldBumpedUsingVertexShader
 void CBaseVSShader::DrawWorldBumpedUsingVertexShader( int baseTextureVar, int baseTextureTransformVar,
 													  int bumpmapVar, int bumpFrameVar, 
 													  int bumpTransformVar,
@@ -1521,8 +1521,8 @@ void CBaseVSShader::DrawWorldBumpedUsingVertexShader( int baseTextureVar, int ba
 			bBlendSpecular );
 	}
 }
+#endif
 #endif // GAME_SHADER_DLL
-
 
 //-----------------------------------------------------------------------------
 // GR - translucency query
