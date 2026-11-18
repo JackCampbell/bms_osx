@@ -33,7 +33,6 @@ public:
 #endif
 
 	CBlackMesaBaseWeapon();
-	virtual ~CBlackMesaBaseWeapon();
 
 	// CBaseEntity
 	virtual void	Spawn( void );
