@@ -1,0 +1,199 @@
+bool CGroundBotAILocomotion::ClimbUpToLedge( const Vector &landingGoal, const Vector &landingForward, const CBaseEntity *obstacle )
+{
+	return false;
+}
+
+bool CGroundBotAILocomotion::TraverseLadder( void )
+{
+	return false;
+}
+
+Vector CGroundBotAILocomotion::ResolveBotAICollisions( const Vector &pos )
+{
+	Vector adjustedNewPos = pos;
+
+	CBotAI *me = m_nextBot->MyBotAIPointer();
+	const float hullWidth = me->GetBodyInterface()->CBotAIBody::GetHullWidth();
+
+	// only avoid if we're actually trying to move somewhere
+	if ( IsUsingLadder() || IsClimbingOrJumping() || !IsOnGround() || !m_nextBot->IsAlive() || !IsAttemptingToMove() )
+		return adjustedNewPos;
+
+	VPROF_BUDGET( "CGroundBotAILocomotion::ResolveBotAICollisions", "NextBot" );
+
+	const CUtlVector< CHandle< CBotAI > > &neighbors = me->GetNeighbors();
+	Vector avoid = vec3_origin;
+	float avoidWeight = 0.0f;
+	const float invHullWidth = 1.0f / hullWidth;
+
+	FOR_EACH_VEC( neighbors, it )
+	{
+		CBotAI *them = neighbors[ it ];
+
+		if ( them )
+		{
+			Vector toThem = them->GetAbsOrigin() - me->GetAbsOrigin();
+			toThem.z = 0.0f;
+
+			float range = toThem.NormalizeInPlace();
+
+			if ( range < hullWidth )
+			{
+				// these two bots are in contact
+				me->Touch( them );
+
+				// move out of contact
+				float penetration = hullWidth - range;
+
+				float weight = 1.0f + penetration * ( 2.0f * invHullWidth );
+				avoid += -weight * toThem;
+				avoidWeight += weight;
+			}
+		}
+	}
+
+	if ( avoidWeight > 0.0f )
+	{
+		adjustedNewPos += 3.0f * avoid / avoidWeight;
+	}
+
+	return adjustedNewPos;
+}
+
+void CGroundBotAILocomotion::UpdatePosition( const Vector &newPos )
+{
+	VPROF_BUDGET( "CGroundBotAILocomotion::UpdatePosition", "NextBot" );
+
+	if ( NextBotStop.GetBool() || (m_nextBot->GetFlags() & FL_FROZEN) != 0 )
+	{
+		return;
+	}
+
+	// avoid very nearby Actors to simulate "mushy" collisions between actors in contact with each other
+	Vector adjustedNewPos = ResolveBotAICollisions( newPos );
+
+	// check for collisions during move and resolve them
+	const int recursionLimit = 3;
+	Vector safePos = ResolveCollision( m_nextBot->GetPosition(), adjustedNewPos, recursionLimit );
+
+	// set the bot's position
+	m_nextBot->SetPosition( safePos );
+}
+
+bool CGroundBotAILocomotion::IsAreaTraversable( const CNavArea *baseArea ) const
+{
+	return true;
+}
+
+void CGroundBotAILocomotion::OnNavAreaChanged( CNavArea *newArea, CNavArea *oldArea )
+{
+}
+
+void CGroundBotAILocomotion::OnAnimationActivityComplete( int activity )
+{
+}
+
+void CGroundBotAILocomotion::OnContact( CBaseEntity *other, CGameTrace *result )
+{
+}
+
+bool CGroundBotAILocomotion::IsEntityTraversable( CBaseEntity *obstacle, TraverseWhenType when ) const
+{
+	if ( !obstacle )
+		return false;
+
+	if ( IsFlimsy( obstacle ) )
+		return true;
+
+	return BaseClass::IsEntityTraversable( obstacle, when );
+}
+
+CBaseEntity *CGroundBotAILocomotion::GetGround( void ) const
+{
+	return m_ground;
+}
+
+const Vector &CGroundBotAILocomotion::GetGroundNormal( void ) const
+{
+	return m_groundNormal;
+}
+
+void CGroundBotAILocomotion::SetDesiredLean( const QAngle &lean )
+{
+	m_desiredLean = lean;
+}
+
+const QAngle &CGroundBotAILocomotion::GetDesiredLean( void ) const
+{
+	return m_desiredLean;
+}
+
+void CGroundBotAILocomotion::SetDesiredSpeed( float speed )
+{
+	m_desiredSpeed = speed;
+}
+
+float CGroundBotAILocomotion::GetDesiredSpeed( void ) const
+{
+	return m_desiredSpeed;
+}
+
+bool CGroundBotAILocomotion::IsClimbingOrJumping( void ) const
+{
+	return m_isJumping;
+}
+
+bool CGroundBotAILocomotion::IsClimbingUpToLedge( void ) const
+{
+	return m_isClimbingUpToLedge;
+}
+
+bool CGroundBotAILocomotion::IsJumpingAcrossGap( void ) const
+{
+	return m_isJumpingAcrossGap;
+}
+
+bool CGroundBotAILocomotion::IsRunning( void ) const
+{
+	return m_actualSpeed > 0.9f * GetRunSpeed();
+}
+
+float CGroundBotAILocomotion::GetStepHeight( void ) const
+{
+	return 18.0f;
+}
+
+float CGroundBotAILocomotion::GetMaxJumpHeight( void ) const
+{
+	return 180.0f;
+}
+
+float CGroundBotAILocomotion::GetDeathDropHeight( void ) const
+{
+	return 200.0f;
+}
+
+float CGroundBotAILocomotion::GetRunSpeed( void ) const
+{
+	return m_flRunSpeed;
+}
+
+float CGroundBotAILocomotion::GetWalkSpeed( void ) const
+{
+	return m_flWalkSpeed;
+}
+
+const Vector &CGroundBotAILocomotion::GetMoveVector( void ) const
+{
+	return m_moveVector;
+}
+
+float CGroundBotAILocomotion::GetGroundAcceleration( void ) const
+{
+	return NextBotAcceleration.GetFloat();
+}
+
+float CGroundBotAILocomotion::GetYawRate( void ) const
+{
+	return NextBotYawRate.GetFloat();
+}
