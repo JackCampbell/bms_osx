@@ -138,6 +138,8 @@ public:
 	virtual void	ClientThink( void );
 	virtual void	OnDataChanged( DataUpdateType_t type );
 
+	void		UpdateGodRays( void );
+
 	bool		m_bLightEnv;
 	float		m_fPushbackDist;
 	bool		m_bEnableGodRays;

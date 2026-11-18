@@ -86,7 +86,7 @@ void C_NewLightDir::Spawn( void )
 	SetSolid( SOLID_NONE );
 }
 
-void C_NewLightDir::ClientThink( void )
+inline void C_NewLightDir::UpdateGodRays( void )
 {
 	m_GodRays.m_bActive = m_bEnableGodRays;
 	if ( m_fPushbackDist < 1.0f )
@@ -118,8 +118,23 @@ void C_NewLightDir::ClientThink( void )
 	ColorToLinear( m_GodRays.m_vecColorOuter, m_tColorOuter, 1.0f );
 	ColorToLinear( m_GodRays.m_vecColorRays, m_tColorRays, 1.0f );
 	m_GodRays.m_bUseToneMapRays = m_bUseToneMapRays;
+}
 
+void C_NewLightDir::ClientThink( void )
+{
+	UpdateGodRays();
 	BaseClass::ClientThink();
+}
+
+void C_NewLightDir::OnDataChanged( DataUpdateType_t type )
+{
+	BaseClass::OnDataChanged( type );
+	if ( type != DATA_UPDATE_CREATED )
+		return;
+
+	UpdateGodRays();
+	g_NewPostProcess.AddGodRaysDir( &m_GodRays );
+	SetNextClientThink( CLIENT_THINK_ALWAYS );
 }
 
 void C_NewLightDir::Release( void )
