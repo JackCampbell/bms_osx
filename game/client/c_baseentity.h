@@ -703,13 +703,13 @@ public:
 
 	// Set appropriate flags and store off data when these fields are about to change
 	virtual	void					OnLatchInterpolatedVariables( int flags );
-	virtual int						UnknownVirtual146( void );
 	// For predictable entities, stores last networked value
 	void							OnStoreLastNetworkedValue();
 
 	// Initialize things given a new model.
 	virtual CStudioHdr				*OnNewModel();
 	virtual void					OnNewParticleEffect( const char *pszParticleName, CNewParticleEffect *pNewParticleEffect );
+	virtual void					UnknownVirtual148( void );
 
 	bool							IsSimulatedEveryTick() const;
 	bool							IsAnimatedEveryTick() const;
@@ -718,9 +718,8 @@ public:
 
 	void							Interp_Reset( VarMapping_t *map );
 	virtual void					ResetLatched();
-	virtual void					UnknownVirtual150( void );
 	
-	float							GetInterpolationAmount( int flags );
+	virtual float					GetInterpolationAmount( int flags );
 	float							GetLastChangeTime( int flags );
 
 	// Interpolate the position for rendering
@@ -821,8 +820,8 @@ public:
 
 	virtual void					SetPredictable( bool state );
 	virtual void					HandlePredictionError( bool bErrorInThisEntity ) {}
-	virtual bool					PredictionErrorShouldResetLatchedForAllPredictables( void ) { return true; }
-	virtual bool					PredictionIsPhysicallySimulated( void ) { return false; }
+	virtual bool					PredictionErrorShouldResetLatchedForAllPredictables( void ) { return true; } //legacy behavior is that any prediction error causes all predictables to reset latched
+	virtual bool					PredictionIsPhysicallySimulated( void ) { return false; } //by default, all prediction is driven by player commands, return true if your prediction is based on server simulation ticks
 	bool							GetPredictable( void ) const;
 	void							PreEntityPacketReceived( int commands_acknowledged );
 	void							PostEntityPacketReceived( void );
@@ -1024,7 +1023,7 @@ public:
 	virtual bool					IsBaseObject( void ) const { return false; }
 	virtual bool					IsBaseCombatWeapon( void ) const { return false; }
 	virtual class C_BaseCombatWeapon		*MyCombatWeaponPointer() { return NULL; }
-	virtual bool					UnknownVirtual198( void ) { return false; }
+	virtual bool					UnknownVirtual206( void ) { return false; }
 	virtual bool					IsCombatItem( void ) const { return false; }
 
 	virtual bool					IsBaseTrain( void ) const { return false; }
