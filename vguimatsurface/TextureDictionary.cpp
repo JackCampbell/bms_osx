@@ -67,6 +67,8 @@ public:
 
 	bool IsProcedural( void ) const;
 	void SetProcedural( bool proc );
+	bool IsShareable( void ) const { return ( m_Flags & TEXTURE_IS_SHAREABLE ) != 0; }
+	void SetShareable( bool bShareable );
 
  	bool IsReference() const { return m_Flags & TEXTURE_IS_REFERENCE; }
 
@@ -82,13 +84,15 @@ private:
 	void ReleaseRegen( void );
 	void CleanUpMaterial();
 
+public:
 	ITexture *GetTextureValue( void );
 
 private:
 	enum
 	{
 		TEXTURE_IS_PROCEDURAL = 0x1,
-		TEXTURE_IS_REFERENCE = 0x2
+		TEXTURE_IS_REFERENCE = 0x2,
+		TEXTURE_IS_SHAREABLE = 0x4,
 	};
 
 	CRC32_t				m_crcFile;
@@ -115,8 +119,11 @@ public:
 	CTextureDictionary( void );
 
 	// Create, destroy textures
-	int	CreateTexture( bool procedural = false );
-	int CreateTextureByTexture( ITexture *pTexture, bool procedural = true ) OVERRIDE;
+	int	CreateTexture( bool procedural = false, bool bShareable = false );
+	int CreateTextureByTexture( ITexture *pTexture, bool procedural = true, bool bShareable = false ) OVERRIDE;
+	void *GetShareableHandle( int id );
+	bool CompareExchangeShareableTextureLock( int id, uint32 nExpected, uint32 nDesired );
+	uint32 LoadShareableTextureLock( int id );
 	void DestroyTexture( int id );
 	void DestroyAllTextures();
 
@@ -355,6 +362,18 @@ void CMatSystemTexture::SetProcedural( bool proc )
 	else
 	{
 		m_Flags &= ~TEXTURE_IS_PROCEDURAL;
+	}
+}
+
+void CMatSystemTexture::SetShareable( bool bShareable )
+{
+	if ( bShareable )
+	{
+		m_Flags |= TEXTURE_IS_SHAREABLE;
+	}
+	else
+	{
+		m_Flags &= ~TEXTURE_IS_SHAREABLE;
 	}
 }
 
@@ -749,25 +768,65 @@ CTextureDictionary::CTextureDictionary( void )
 //-----------------------------------------------------------------------------
 // Create, destroy textures
 //-----------------------------------------------------------------------------
-int	CTextureDictionary::CreateTexture( bool procedural /*=false*/ )
+int	CTextureDictionary::CreateTexture( bool procedural /*=false*/, bool bShareable /*=false*/ )
 {
 	int idx = m_Textures.AddToTail();
 	CMatSystemTexture &texture = m_Textures[idx];
 	texture.SetProcedural( procedural );
+	texture.SetShareable( bShareable );
 	texture.SetId( idx );
 
 	return idx;
 }
 
-int CTextureDictionary::CreateTextureByTexture( ITexture *pTexture, bool procedural /*= true*/ )
+int CTextureDictionary::CreateTextureByTexture( ITexture *pTexture, bool procedural /*= true*/, bool bShareable /*=false*/ )
 {
 	int idx = m_Textures.AddToTail();
 	CMatSystemTexture &texture = m_Textures[idx];
 	texture.SetProcedural( procedural );
+	texture.SetShareable( bShareable );
 	texture.SetId( idx );
 	texture.SetTexture( pTexture );
 
 	return idx;
+}
+
+void *CTextureDictionary::GetShareableHandle( int id )
+{
+	void *pHandle = NULL;
+	if ( m_Textures.Count() > 1 && id != INVALID_TEXTURE_ID )
+	{
+		ITexture *pTexture = m_Textures[ (unsigned short)id ].GetTextureValue();
+		if ( pTexture )
+		{
+			pHandle = pTexture->GetShareableHandle();
+		}
+	}
+	return pHandle;
+}
+
+bool CTextureDictionary::CompareExchangeShareableTextureLock( int id, uint32 nExpected, uint32 nDesired )
+{
+	if ( m_Textures.Count() <= 1 )
+		return false;
+
+	if ( id == INVALID_TEXTURE_ID )
+		return false;
+
+	ITexture *pTexture = m_Textures[ (unsigned short)id ].GetTextureValue();
+	return pTexture ? pTexture->CompareExchangeShareableTextureLock( nExpected, nDesired ) : false;
+}
+
+uint32 CTextureDictionary::LoadShareableTextureLock( int id )
+{
+	if ( m_Textures.Count() <= 1 )
+		return 0;
+
+	if ( id == INVALID_TEXTURE_ID )
+		return 0;
+
+	ITexture *pTexture = m_Textures[ (unsigned short)id ].GetTextureValue();
+	return pTexture ? pTexture->LoadShareableTextureLock() : 0;
 }
 
 void CTextureDictionary::DestroyTexture( int id )
