@@ -14,6 +14,7 @@
 #include "igamesystem.h"
 #include "materialsystem/MaterialSystemUtil.h"
 #include "mathlib/vmatrix.h"
+#include "mathlib/vector4d.h"
 #include "tier1/utlvector.h"
 
 class KeyValues;
@@ -21,13 +22,14 @@ class KeyValues;
 struct newLightShadowFace_t
 {
 	int			m_nShadowType;
-	float		m_flParams[7];
-	int			m_nParams[6];
+	float		m_flParams[7];				// [4] near plane, [5] far plane, [6] FOV
+	QAngle		m_angAngles;
+	Vector		m_vecOrigin;
 	float		m_flMinusOne;
 	int			m_nUnknown3c[2];
 	bool		m_bFlags[4];
 	int			m_nIndex;
-	int			m_nUnknown4c[4];
+	Vector4D	m_vecUnknown4c;
 	VMatrix		m_matShadow;
 	bool		m_bNeedsUpdate;
 	bool		m_bRendered;
@@ -40,9 +42,9 @@ struct newLightPoint_t
 	virtual void Reset();
 
 	bool		m_bActive;
-	int			m_nUnknown08[3];
-	float		m_flRange;
 	Vector		m_vecOrigin;
+	float		m_flRange;
+	Vector		m_vecUnknown18;
 	Vector		m_vecColor;
 	float		m_flMaxDist;
 	int			m_nUnknown34[2];
@@ -67,15 +69,53 @@ struct newLightSpot_t
 {
 	virtual void Reset();
 
-	byte		m_Unknown04[0x60];
+	bool		m_bActive;
+	Vector		m_vecOrigin;
+	float		m_flRange;
+	Vector		m_vecUnknown18;
+	Vector		m_vecColor;
+	float		m_flMaxDist;
+	int			m_nUnknown34;
+	Vector		m_vecDirection;
+	float		m_flOuterAngle;		// radians
+	float		m_flInnerAngle;		// radians
+	float		m_flUnknown4c;
+	bool		m_bUnknown50;
+	int			m_nUnknown54;
+	int			m_nUnknown58;
+	int			m_nUnknown5c;
+	int			m_nUnknown60;
 	newLightShadowFace_t m_Face;
-	byte		m_Unknown110[0x4];
+	bool		m_bHasCookie;
 	CTextureReference m_CookieTexture;
-	byte		m_Unknown118[0x88];
+	VMatrix		m_matCookie;
+	int			m_nUnknown158;
+	int			m_nUnknown15c;
+	int			m_nUnknown160;
+	float		m_flUnknown164;
+	float		m_flUnknown168;
+	float		m_flUnknown16c[4];
+	bool		m_bUnknown17c;
+	float		m_flUnknown180;
+	float		m_flUnknown184;
+	Vector		m_vecUnknown188;
+	Vector		m_vecUnknown194;
 	int			m_nQualityLevel;	// compared with CNewRenderer's procedural light quality
-	byte		m_Unknown1a4[0xa];
+	bool		m_bUnknown1a4;
+	int			m_nUnknown1a8;
+	bool		m_bUnknown1ac;
+	bool		m_bUnknown1ad;
 	bool		m_bDrawnThisFrame;
-	byte		m_Unknown1af[0x2c1];
+	bool		m_bUnknown1af;
+	char		m_Data[0x2c0];
+};
+
+struct newCodeLightFade_t
+{
+	bool		m_bActive;
+	float		m_flValue;
+	float		m_flMax;
+	float		m_flMin;
 };
 
 // Pool entries handed out by CNewRenderer::CreateCodePointLight/CreateCodeSpotLight.
@@ -83,7 +123,10 @@ struct newCodeLight_Point_t : public newLightPoint_t
 {
 	virtual void Reset();
 
-	byte		m_Unknown77c[0x44];
+	float		m_flDieTime;		// the renderer frees the light after this time (-1: never)
+	newCodeLightFade_t m_Fades[2];
+	int			m_nUnknown7a0[7];
+	int			m_nLightStyle;		// from CNewRenderer::GetLightPreset
 	int			m_nPoolIndex;
 };
 
@@ -91,7 +134,10 @@ struct newCodeLight_Spot_t : public newLightSpot_t
 {
 	virtual void Reset();
 
-	byte		m_Unknown470[0x44];
+	float		m_flDieTime;
+	newCodeLightFade_t m_Fades[2];
+	int			m_nUnknown494[7];
+	int			m_nLightStyle;
 	int			m_nPoolIndex;
 };
 
