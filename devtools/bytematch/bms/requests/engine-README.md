@@ -2,7 +2,7 @@
 
 Header changes outside `engine/` that the engine_srv numbers depend on. Each was measured
 locally with `devtools/bytematch/bms/engine/apply_requests.sh` (applies all of them to the
-working tree; `-R` reverts). Owner lane in brackets.
+working tree, including the Steamworks 1.52 header overlay; `-R` reverts). Owner lane in brackets.
 
 | Patch | Owner | Change | Evidence |
 |---|---|---|---|
@@ -18,6 +18,8 @@ working tree; `-R` reverts). Owner lane in brackets.
 | `engine-multiblend-disp.patch` | bms-headers | CS:GO multiblend displacements: `CCoreDispSurface::m_MultiBlends[4]`, `m_AlphaBlends[4]`, `m_vBlendColors[4][4]` after `m_Alphas` (Init: zero, zero, (1,1,1)); `CCoreDispInfo` gains an (uninitialized) dword after `m_pTris`; `CDispCollTree::m_nSurfaceProps[4]` | `CCoreDispSurface::CalcLuxelCoords` reads `m_nLuxelU` at 0x258 (was 0x118); retail `Init` stores; `CCoreDispInfo` ctor skips +0x300; `CDispCollTree` ctor writes four shorts at 0x6c..0x72; retail `InitDispInfo(..., CDispMultiBlend const*)`. engine_srv +76 exact. The multiblend `InitDispInfo` overloads and loaders are not reconstructed yet |
 | `engine-modelinfo.patch` | bms-headers | CS:GO `IVModelInfo::UsesEnvCubemap`/`UsesStaticLighting` after `UnregisterModelLoadCallback` | retail `CModelInfoServer` vtable; bodies test model flags 0x400 and 0x2000/0x200 with `r_bakedvertexlit_streams` |
 | `engine-tier1-gettier.patch` | bms-tier | `CTier1AppSystem::GetTier` returns `APP_SYSTEM_TIER1` | retail `CTier1AppSystem<IDedicatedServerAPI,0>::GetTier` |
+| `../engine/steamworks152.py` (script, not a patch) | bms-headers | `public/steam/` becomes the Steamworks SDK 1.52 headers: taken from the gbe_fork repo's `sdk_includes` at its "SDK 1.52" commit `98b149b9`, with the emulator's own edits undone (CRLF/BOM, `STEAM_WIN32`, versioned-interface includes, `S_API_EXPORT`, `steam_bool`, un-deprecated `SendUser*`, `m_pSteamApps` in `CSteamGameServerAPIContext`). Files 1.52 lacks stay | retail engine_srv requests `SteamClient020`, `SteamGameServer014`, `SteamUtils010`, `SteamNetworking006`, `STEAMHTTP_INTERFACE_VERSION003`, `STEAMUGC_INTERFACE_VERSION015` (only SDK 1.52 has this set); `CSteam3Server` zeroes a 32-byte context and `Activate` fills exactly 8 accessors (client, game server, utils, networking, stats, HTTP, inventory, UGC). engine_srv +55 exact (41 in `sv_steamauth.o`). The HL2 tree's Valve 1.60 headers were the reference for what the emulator changed |
+| `engine-steamworks152-steamid.patch` | bms-headers | `common/steamid.cpp`: `k_unSteamUserDesktopInstance` is `k_unSteamUserDefaultInstance` in SDK 1.52 | compile fix only (same value, 1) |
 
 The sendprop, spatial partition and Ray_t patches with the engine-side `CSpatialPartition` changes
 moved engine_srv from 5077 to 5172 exact, 0 regressions.
