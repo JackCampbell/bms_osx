@@ -113,6 +113,76 @@ IMPLEMENT_CLIENTCLASS_DT( C_NewLightPoint, DT_NewLightPoint, CNewLightPoint )
 	RecvPropBool( RECVINFO( m_bSRO_Trans ) ),
 END_RECV_TABLE()
 
+C_NewLightPoint::C_NewLightPoint() :
+	m_nUnknown68c( 0 ),
+	m_bEnabled( true ),
+	m_fIntensity( 5000.0f ),
+	m_fSpecMultiplier( 1.0f ),
+	m_fRange( 100.0f ),
+	m_tLightType( 0 ),
+	m_bHasShadow( false ),
+	m_tShadowLod( 0 ),
+	m_fShadowRadius( -1.0f ),
+	m_bShadowFaceX( true ),
+	m_bShadowFaceX_Minus( true ),
+	m_bShadowFaceY( true ),
+	m_bShadowFaceY_Minus( true ),
+	m_bShadowFaceZ( true ),
+	m_bShadowFaceZ_Minus( true )
+{
+	m_tColor.r = 255;
+	m_tColor.g = 255;
+	m_tColor.b = 255;
+	m_tColor.a = 1;
+	m_fNearZ = 10.0f;
+	m_fDepthBias = 0.0002f;
+	m_fSlopeDepthBias = 2.0f;
+	m_fNormalBias = 1.0f;
+	bTexLight = false;
+	m_bNegLight = false;
+	m_GodRays.m_pOwner = this;
+	m_Light.Reset();
+	m_bEnableGodRays = true;
+	m_fDensity = 1.0f;
+	m_fWeight = 1.0f;
+	m_fDecay = 1.0f;
+	m_fExposure = 2.5f;
+	m_fDistFactor = 1.0f;
+	m_fDiskRadius = 0.02f;
+	m_tColorInner.r = 255;
+	m_tColorInner.g = 255;
+	m_tColorInner.b = 255;
+	m_tColorInner.a = 255;
+	m_tColorRays.r = 255;
+	m_tColorRays.g = 255;
+	m_tColorRays.b = 255;
+	m_tColorRays.a = 255;
+	m_nGodRaysType = 0;
+	m_fDiskInnerSizePercent = 1.0f;
+	m_tColorOuter.r = 255;
+	m_tColorOuter.g = 255;
+	m_tColorOuter.b = 255;
+	m_tColorOuter.a = 255;
+	m_fEll_FR_ConstA = 1.0f;
+	m_fEll_FR_ConstB = 0.0f;
+	m_fEll_SR_ConstA = 1.0f;
+	m_fEll_SR_ConstB = 0.0f;
+	m_fEll_RRF_ConstA = 1.0f;
+	m_fEll_RRF_ConstB = 0.0f;
+	m_fRotSpeed = 0.0f;
+	m_fRotPatternFreq = 10.0f;
+	m_bEnableWorldSpace = false;
+	m_fAlphaDiskInner = 1.0f;
+	m_fAlphaDiskOuter = 1.0f;
+	m_bUseToneMapRays = true;
+	m_bUseToneMapDisk = true;
+	m_Light.m_pOwner = this;
+	m_bSRO_Brush = true;
+	m_bSRO_StaticProp = true;
+	m_bSRO_DynProps = true;
+	m_bSRO_Trans = true;
+}
+
 void C_NewLightPoint::Spawn( void )
 {
 	MarkMessageReceived();
@@ -208,6 +278,48 @@ IMPLEMENT_CLIENTCLASS_DT( C_NewLightSpot, DT_NewLightSpot, CNewLightSpot )
 	RecvPropBool( RECVINFO( m_bSRO_DynProps ) ),
 	RecvPropBool( RECVINFO( m_bSRO_Trans ) ),
 END_RECV_TABLE()
+
+C_NewLightSpot::C_NewLightSpot() :
+	m_nUnknown68c( 0 ),
+	m_bReverseDir( false ),
+	m_bEnabled( true ),
+	m_fIntensity( 5000.0f ),
+	m_fSpecMultiplier( 1.0f ),
+	m_fRange( 100.0f ),
+	phi( 0.0f ),
+	theta( 0.0f ),
+	angularFallOff( 0.0f ),
+	m_tLightType( 0 ),
+	m_bHasShadow( false ),
+	m_tShadowLod( 0 ),
+	m_fShadowRadius( -1.0f ),
+	m_nTexCookieFramesX( 0 ),
+	m_nTexCookieFramesY( 0 ),
+	m_fTexCookieFps( 0.0f ),
+	bTexCookieScrollMode( false ),
+	m_fTexCookieScrollSpeedU( 0.0f ),
+	m_fTexCookieScrollSpeedV( 0.0f )
+{
+	m_vecDir.Zero();
+	m_tColor.r = 255;
+	m_tColor.g = 255;
+	m_tColor.b = 255;
+	m_tColor.a = 1;
+	m_fNearZ = 10.0f;
+	m_fDepthBias = 0.0002f;
+	m_fSlopeDepthBias = 2.0f;
+	m_fNormalBias = 1.0f;
+	m_fShadowFOV = 0.0f;
+	bTexLight = false;
+	m_bNegLight = false;
+	m_GodRays.m_pOwner = this;
+	m_Light.Reset();
+	m_Light.m_pOwner = this;
+	m_bSRO_Brush = true;
+	m_bSRO_StaticProp = true;
+	m_bSRO_DynProps = true;
+	m_bSRO_Trans = true;
+}
 
 void C_NewLightSpot::Spawn( void )
 {
@@ -308,134 +420,4 @@ void C_NewRendererSettings::OnDataChanged( DataUpdateType_t type )
 void C_NewRendererSettings::Spawn( void )
 {
 	MarkMessageReceived();
-}
-
-
-void newLightPoint_t::Reset()
-{
-	m_bActive = false;
-	m_vecOrigin.Init( 0.0f, 0.0f, 0.0f );
-	m_flRange = 1000.0f;
-	m_vecUnknown18.Init( 0.0f, 0.0f, 0.0f );
-	m_vecColor.Init( 1.0f, 1.0f, 1.0f );
-	m_flMaxDist = FLT_MAX;
-	m_nUnknown34[0] = 0;
-	m_nUnknown34[1] = 0;
-
-	for ( int i = 0; i < 6; i++ )
-	{
-		m_bFaceEnabled[i] = false;
-
-		newLightShadowFace_t &face = m_Faces[i];
-		face.m_nShadowType = 0;
-		face.m_flParams[0] = 0.0f;
-		face.m_flParams[1] = 0.0002f;
-		face.m_flParams[2] = 2.0f;
-		face.m_flParams[3] = 1.0f;
-		face.m_flParams[4] = 0.0f;
-		face.m_flParams[5] = 0.1f;
-		face.m_flParams[6] = 90.0f;
-		face.m_angAngles.Init();
-		face.m_vecOrigin.Init();
-		face.m_flMinusOne = -1.0f;
-		face.m_nIndex = -1;
-		face.m_vecUnknown4c.Init();
-		MatrixSetIdentity( face.m_matShadow );
-		face.m_bNeedsUpdate = false;
-		face.m_bRendered = false;
-		face.m_nUpdateCount = 100;
-		face.m_bState[0] = false;
-		face.m_bState[1] = false;
-		face.m_bState[2] = false;
-		face.m_bState[3] = false;
-		face.m_bState[4] = false;
-		face.m_bFlags[0] = true;
-		face.m_bFlags[1] = true;
-		face.m_bFlags[2] = true;
-		face.m_bFlags[3] = true;
-	}
-
-	m_bHasCookie = false;
-	m_CookieTexture.Shutdown( false );
-	MatrixSetIdentity( m_matCookie );
-	m_bEditorSelected = false;
-	m_nQualityLevel = 1;
-	m_bUnknown4b8 = false;
-	m_bUnknown4b9 = false;
-	memset( m_Data, 0, sizeof( m_Data ) );
-	m_bDrawnThisFrame = false;
-	m_vecUnknown4a4 = vec3_origin;
-	m_vecUnknown498 = vec3_origin;
-}
-
-void newLightSpot_t::Reset()
-{
-	m_bActive = false;
-	m_vecOrigin.Init( 0.0f, 0.0f, 0.0f );
-	m_flRange = 1000.0f;
-	m_vecUnknown18.Init( 0.0f, 0.0f, 0.0f );
-	m_vecColor.Init( 1.0f, 1.0f, 1.0f );
-	m_flMaxDist = FLT_MAX;
-	m_nUnknown34 = 0;
-	m_vecDirection = vec3_origin;
-	m_flOuterAngle = DEG2RAD( 60.0f );
-	m_flInnerAngle = DEG2RAD( 15.0f );
-	m_flUnknown4c = 2.0f;
-	m_bUnknown50 = false;
-	m_nUnknown58 = 0;
-	m_nUnknown54 = 0;
-	m_nUnknown5c = 0;
-	m_nUnknown60 = 0;
-
-	newLightShadowFace_t &face = m_Face;
-	face.m_nShadowType = 0;
-	face.m_flParams[0] = 0.0f;
-	face.m_flParams[1] = 0.0002f;
-	face.m_flParams[2] = 2.0f;
-	face.m_flParams[3] = 1.0f;
-	face.m_flParams[4] = 0.0f;
-	face.m_flParams[5] = 0.1f;
-	face.m_flParams[6] = 90.0f;
-	face.m_angAngles.Init();
-	face.m_vecOrigin.Init();
-	face.m_flMinusOne = -1.0f;
-	face.m_nIndex = -1;
-	face.m_vecUnknown4c.Init();
-	MatrixSetIdentity( face.m_matShadow );
-	face.m_bNeedsUpdate = false;
-	face.m_bRendered = false;
-	face.m_nUpdateCount = 100;
-	face.m_bState[0] = false;
-	face.m_bState[1] = false;
-	face.m_bState[2] = false;
-	face.m_bState[3] = false;
-	face.m_bState[4] = false;
-	face.m_bFlags[0] = true;
-	face.m_bFlags[1] = true;
-	face.m_bFlags[2] = true;
-	face.m_bFlags[3] = true;
-
-	m_bHasCookie = false;
-	m_CookieTexture.Shutdown( false );
-	MatrixSetIdentity( m_matCookie );
-	m_nUnknown158 = 1;
-	m_nUnknown15c = 0;
-	m_nUnknown160 = 0;
-	m_flUnknown164 = 1.0f;
-	m_flUnknown168 = 1.0f;
-	m_flUnknown16c[0] = 0.0f;
-	m_flUnknown16c[1] = 0.0f;
-	m_flUnknown16c[2] = 0.0f;
-	m_flUnknown16c[3] = 0.0f;
-	m_bUnknown17c = false;
-	m_flUnknown180 = 0.0f;
-	m_flUnknown184 = 1.0f;
-	m_bEditorSelected = false;
-	m_nQualityLevel = 1;
-	m_bUnknown1ac = false;
-	m_bUnknown1ad = false;
-	memset( m_Data, 0, sizeof( m_Data ) );
-	m_vecUnknown194 = vec3_origin;
-	m_vecUnknown188 = vec3_origin;
-	m_bDrawnThisFrame = false;
 }

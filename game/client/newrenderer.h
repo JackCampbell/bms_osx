@@ -18,6 +18,7 @@
 #include "tier1/utlvector.h"
 
 class KeyValues;
+class C_BaseEntity;
 class CViewSetup;
 
 struct newLightShadowFace_t
@@ -40,6 +41,8 @@ struct newLightShadowFace_t
 
 struct newLightPoint_t
 {
+	newLightPoint_t() { Reset(); }
+
 	virtual void Reset();
 
 	bool		m_bActive;
@@ -58,7 +61,7 @@ struct newLightPoint_t
 	Vector		m_vecUnknown498;
 	Vector		m_vecUnknown4a4;
 	int			m_nQualityLevel;	// compared with CNewRenderer's procedural light quality
-	int			m_nUnknown4b4;
+	C_BaseEntity *m_pOwner;
 	bool		m_bUnknown4b8;
 	bool		m_bUnknown4b9;
 	bool		m_bDrawnThisFrame;
@@ -68,6 +71,8 @@ struct newLightPoint_t
 
 struct newLightSpot_t
 {
+	newLightSpot_t() { Reset(); }
+
 	virtual void Reset();
 
 	bool		m_bActive;
@@ -103,7 +108,7 @@ struct newLightSpot_t
 	Vector		m_vecUnknown194;
 	int			m_nQualityLevel;	// compared with CNewRenderer's procedural light quality
 	bool		m_bEditorSelected;
-	int			m_nUnknown1a8;
+	C_BaseEntity *m_pOwner;
 	bool		m_bUnknown1ac;
 	bool		m_bUnknown1ad;
 	bool		m_bDrawnThisFrame;
@@ -118,6 +123,135 @@ struct newCodeLightFade_t
 	float		m_flMax;
 	float		m_flMin;
 };
+
+inline void newLightPoint_t::Reset()
+{
+	m_bActive = false;
+	m_vecOrigin.Init( 0.0f, 0.0f, 0.0f );
+	m_flRange = 1000.0f;
+	m_vecUnknown18.Init( 0.0f, 0.0f, 0.0f );
+	m_vecColor.Init( 1.0f, 1.0f, 1.0f );
+	m_flMaxDist = FLT_MAX;
+	m_nUnknown34[0] = 0;
+	m_nUnknown34[1] = 0;
+
+	for ( int i = 0; i < 6; i++ )
+	{
+		m_bFaceEnabled[i] = false;
+
+		newLightShadowFace_t &face = m_Faces[i];
+		face.m_nShadowType = 0;
+		face.m_flParams[0] = 0.0f;
+		face.m_flParams[1] = 0.0002f;
+		face.m_flParams[2] = 2.0f;
+		face.m_flParams[3] = 1.0f;
+		face.m_flParams[4] = 0.0f;
+		face.m_flParams[5] = 0.1f;
+		face.m_flParams[6] = 90.0f;
+		face.m_angAngles.Init();
+		face.m_vecOrigin.Init();
+		face.m_flMinusOne = -1.0f;
+		face.m_nIndex = -1;
+		face.m_vecUnknown4c.Init();
+		MatrixSetIdentity( face.m_matShadow );
+		face.m_bNeedsUpdate = false;
+		face.m_bRendered = false;
+		face.m_nUpdateCount = 100;
+		face.m_bState[0] = false;
+		face.m_bState[1] = false;
+		face.m_bState[2] = false;
+		face.m_bState[3] = false;
+		face.m_bState[4] = false;
+		face.m_bFlags[0] = true;
+		face.m_bFlags[1] = true;
+		face.m_bFlags[2] = true;
+		face.m_bFlags[3] = true;
+	}
+
+	m_bHasCookie = false;
+	m_CookieTexture.Shutdown( false );
+	MatrixSetIdentity( m_matCookie );
+	m_bEditorSelected = false;
+	m_nQualityLevel = 1;
+	m_bUnknown4b8 = false;
+	m_bUnknown4b9 = false;
+	memset( m_Data, 0, sizeof( m_Data ) );
+	m_vecUnknown4a4 = vec3_origin;
+	m_vecUnknown498 = vec3_origin;
+	m_bDrawnThisFrame = false;
+}
+
+inline void newLightSpot_t::Reset()
+{
+	m_bActive = false;
+	m_vecOrigin.Init( 0.0f, 0.0f, 0.0f );
+	m_flRange = 1000.0f;
+	m_vecUnknown18.Init( 0.0f, 0.0f, 0.0f );
+	m_vecColor.Init( 1.0f, 1.0f, 1.0f );
+	m_flMaxDist = FLT_MAX;
+	m_nUnknown34 = 0;
+	m_vecDirection = vec3_origin;
+	m_flOuterAngle = DEG2RAD( 60.0f );
+	m_flInnerAngle = DEG2RAD( 15.0f );
+	m_flUnknown4c = 2.0f;
+	m_bUnknown50 = false;
+	m_nUnknown58 = 0;
+	m_nUnknown54 = 0;
+	m_nUnknown5c = 0;
+	m_nUnknown60 = 0;
+
+	newLightShadowFace_t &face = m_Face;
+	face.m_nShadowType = 0;
+	face.m_flParams[0] = 0.0f;
+	face.m_flParams[1] = 0.0002f;
+	face.m_flParams[2] = 2.0f;
+	face.m_flParams[3] = 1.0f;
+	face.m_flParams[4] = 0.0f;
+	face.m_flParams[5] = 0.1f;
+	face.m_flParams[6] = 90.0f;
+	face.m_angAngles.Init();
+	face.m_vecOrigin.Init();
+	face.m_flMinusOne = -1.0f;
+	face.m_nIndex = -1;
+	face.m_vecUnknown4c.Init();
+	MatrixSetIdentity( face.m_matShadow );
+	face.m_bNeedsUpdate = false;
+	face.m_bRendered = false;
+	face.m_nUpdateCount = 100;
+	face.m_bState[0] = false;
+	face.m_bState[1] = false;
+	face.m_bState[2] = false;
+	face.m_bState[3] = false;
+	face.m_bState[4] = false;
+	face.m_bFlags[0] = true;
+	face.m_bFlags[1] = true;
+	face.m_bFlags[2] = true;
+	face.m_bFlags[3] = true;
+
+	m_bHasCookie = false;
+	m_CookieTexture.Shutdown( false );
+	MatrixSetIdentity( m_matCookie );
+	m_nUnknown158 = 1;
+	m_nUnknown15c = 0;
+	m_nUnknown160 = 0;
+	m_flUnknown164 = 1.0f;
+	m_flUnknown168 = 1.0f;
+	m_flUnknown16c[0] = 0.0f;
+	m_flUnknown16c[1] = 0.0f;
+	m_flUnknown16c[2] = 0.0f;
+	m_flUnknown16c[3] = 0.0f;
+	m_bUnknown17c = false;
+	m_flUnknown180 = 0.0f;
+	m_flUnknown184 = 1.0f;
+	m_bEditorSelected = false;
+	m_nQualityLevel = 1;
+	m_bUnknown1ac = false;
+	m_bUnknown1ad = false;
+	memset( m_Data, 0, sizeof( m_Data ) );
+	m_vecUnknown194 = vec3_origin;
+	m_vecUnknown188 = vec3_origin;
+	m_bDrawnThisFrame = false;
+}
 
 // Pool entries handed out by CNewRenderer::CreateCodePointLight/CreateCodeSpotLight.
 struct newCodeLight_Point_t : public newLightPoint_t
