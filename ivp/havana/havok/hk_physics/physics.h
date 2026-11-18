@@ -111,6 +111,9 @@ class hk_Rigid_Body_Core: protected IVP_Core {
 public:
 	hk_Rigid_Body_Core(const IVP_Core &core): IVP_Core(core) {} 
 
+	inline  hk_bool is_moveable() { return (physical_unmoveable || pinned) ? false : true; }
+	inline unsigned is_not_moveable() {return physical_unmoveable | pinned;}
+
 	hk_Vector3 &_get_spin(){
 		return *(hk_Vector3*)&rot_speed;
 	}
