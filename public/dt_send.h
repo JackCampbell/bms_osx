@@ -185,6 +185,14 @@ class CSendTablePrecalc;
 
 #define SENDPROP_DEFAULT_PRIORITY ((byte)128)
 
+
+// This adds in all the flags that we OR into the var's offset.
+#define SENDPROP_NETWORKVAR_FLAGS_SHIFT 20	// We store the networkvar flags in SendProp::m_Offset and this is what we shift it by.
+#define SENDPROP_OFFSET_MASK			( ( 1 << SENDPROP_NETWORKVAR_FLAGS_SHIFT ) - 1 )
+
+#define NETWORKVAR_OFFSET_FLAGS( className, varName ) \
+	( className::NetworkVarType_##varName::GetNetworkVarFlags() << SENDPROP_NETWORKVAR_FLAGS_SHIFT )
+
 class SendProp
 {
 public:
@@ -245,6 +253,14 @@ public:
 	byte				GetPriority() const;
 	void				SetPriority( byte priority );
 
+	// These tell us which kind of CNetworkVar we're referring to.
+	int					GetNetworkVarFlags() const;
+	bool				AreNetworkVarFlagsSet( int nFlags ) const;
+
+	// This is only ever used by SendPropXXX functions internally. They receive offset with the networkvar
+	// flags OR'd and shifted in, so they'll specify both at the same time.
+	void				SetOffsetAndNetworkVarFlags( int nOffsetAndFlags );
+
 	// Some property types bind more data to the SendProp in here.
 	const void*			GetExtraData() const;
 	void				SetExtraData( const void *pData );
@@ -282,8 +298,8 @@ private:
 	
 	SendTable			*m_pDataTable;
 	
-	// SENDPROP_VECTORELEM makes this negative to start with so we can detect that and
-	// set the SPROP_IS_VECTOR_ELEM flag.
+	// This also contains the NETWORKVAR_ flags shifted into the SENDPROP_NETWORKVAR_FLAGS_SHIFT range. 
+	// (Use GetNetworkVarFlags to access them).
 	int					m_Offset;
 
 	// Extra data bound to this property.
@@ -293,12 +309,28 @@ private:
 
 inline int SendProp::GetOffset() const
 {
-	return m_Offset; 
+	return m_Offset & SENDPROP_OFFSET_MASK;
 }
 
-inline void SendProp::SetOffset( int i )
+inline void SendProp::SetOffset( int nOffset )
 {
-	m_Offset = i; 
+	Assert( !( nOffset & ~SENDPROP_OFFSET_MASK ) );
+	m_Offset = nOffset;
+}
+
+inline void SendProp::SetOffsetAndNetworkVarFlags( int nOffset )
+{
+	m_Offset = nOffset;
+}
+
+inline int SendProp::GetNetworkVarFlags() const 
+{ 
+	return m_Offset >> SENDPROP_NETWORKVAR_FLAGS_SHIFT; 
+}
+
+inline bool SendProp::AreNetworkVarFlagsSet( int nFlags ) const
+{
+	return ( GetNetworkVarFlags() & nFlags ) == nFlags;
 }
 
 inline SendVarProxyFn SendProp::GetProxyFn() const
@@ -777,7 +809,8 @@ SendProp InternalSendPropArray(
 	const int elementCount,
 	const int elementStride,
 	const char *pName,
-	ArrayLengthSendProxyFn proxy
+	ArrayLengthSendProxyFn proxy,
+	byte priority = SENDPROP_DEFAULT_PRIORITY
 	);
 
 
