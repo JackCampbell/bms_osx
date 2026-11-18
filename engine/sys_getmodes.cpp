@@ -699,22 +699,16 @@ IVTFTexture *CVideoMode_Common::LoadVTF( CUtlBuffer &temp, const char *szFileNam
 void CVideoMode_Common::ComputeStartupGraphicName( char *pBuf, int nBufLen )
 {
     char szBackgroundName[_MAX_PATH];
-    CL_GetBackgroundLevelName( szBackgroundName, sizeof(szBackgroundName), false );
+    CL_GetStartupImage( szBackgroundName, sizeof(szBackgroundName) );
+    Q_snprintf( pBuf, nBufLen, "materials/%s.vtf", szBackgroundName );
+    if ( g_pFileSystem->FileExists( pBuf, "GAME" ) )
+        return;
 
-    float aspectRatio = (float)GetModeStereoWidth() / GetModeStereoHeight();
-    if ( aspectRatio >= 1.6f )
-    {
-        // use the widescreen version
-        Q_snprintf( pBuf, nBufLen, "materials/console/%s_widescreen.vtf", szBackgroundName );
-    }
-    else
-    {
-        Q_snprintf( pBuf, nBufLen, "materials/console/%s.vtf", szBackgroundName );
-    }
-
+    CL_GetMainMenuBackgroundImage( szBackgroundName, sizeof(szBackgroundName) );
+    Q_snprintf( pBuf, nBufLen, "materials/%s.vtf", szBackgroundName );
     if ( !g_pFileSystem->FileExists( pBuf, "GAME" ) )
     {
-        Q_strncpy( pBuf, ( aspectRatio >= 1.6f ) ? "materials/console/background01_widescreen.vtf" : "materials/console/background01.vtf", nBufLen );
+        Q_strncpy( pBuf, "materials/console/background01.vtf", nBufLen );
     }
 }
 
@@ -791,38 +785,19 @@ void CVideoMode_Common::SetupStartupGraphic()
 {
     COM_TimestampedLog( "CVideoMode_Common::Init  SetupStartupGraphic" );
 
-    char szBackgroundName[_MAX_PATH];
-    CL_GetBackgroundLevelName( szBackgroundName, sizeof(szBackgroundName), false );
-
     // get the image to load
     char material[_MAX_PATH];
     CUtlBuffer buf;
 
-    float aspectRatio = (float)GetModeWidth() / GetModeHeight();
-    if ( aspectRatio >= 1.6f )
-    {
-        // use the widescreen version
-        Q_snprintf( material, sizeof(material), 
-            "materials/console/%s_widescreen.vtf", szBackgroundName );
-    }
-    else
-    {
-        Q_snprintf( material, sizeof(material), 
-            "materials/console/%s.vtf", szBackgroundName );
-    }
+    ComputeStartupGraphicName( material, sizeof(material) );
 
     // load in the background vtf
 	buf.Clear();
     m_pBackgroundTexture = LoadVTF( buf, material );
     if ( !m_pBackgroundTexture )
     {
-        // fallback to opening just the default background
-        m_pBackgroundTexture = LoadVTF( buf, ( aspectRatio >= 1.6f ) ? "materials/console/background01_widescreen.vtf" : "materials/console/background01.vtf" );
-        if ( !m_pBackgroundTexture )
-        {
-            Error( "Can't find background image '%s'\n", material );
-            return;
-        }
+        Error( "Can't find background image '%s'\n", material );
+        return;
     }
 
     // loading.vtf
@@ -2481,6 +2456,8 @@ void CVideoMode_MaterialSystem::AdjustForModeChange( void )
     
     // Re-init the HUD
     ClientDLL_HudVidInit();
+
+	game->InputReattachToGameWindow();
 }
 
 
@@ -2504,6 +2481,7 @@ void CVideoMode_MaterialSystem::SetGameWindow( void *hWnd )
     MaterialVideoMode_t mode;
     materials->GetDisplayMode( mode );
     m_bWindowed = true;
+	m_bNoWindowBorder = false;
     m_nModeWidth = mode.m_Width;
     m_nModeHeight = mode.m_Height;
 
