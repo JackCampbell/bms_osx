@@ -5,6 +5,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../../.." && pwd)
 cd "$TREE"
-for p in client shared headers ivrenderview; do
+# ccl-world-b-client.patch is in bms-client-r2 since e9c152e8.
+for p in shared headers ivrenderview; do
   git apply ${1:-} "devtools/bytematch/bms/requests/ccl-world-b-$p.patch"
 done
