@@ -32,7 +32,7 @@ HOST_ORDER = ['engine_srv', 'dedicated_srv', 'materialsystem_srv', 'vphysics_srv
 
 
 def objdir(src, p, var):
-    return os.path.join(src, p['projdir'], 'obj_%s%s' % (var, '_srv' if p['config'] == 'srv' else ''))
+    return os.path.join(src, p['projdir'], 'obj_%s%s' % (var, p['objsuffix']))
 
 
 def names_for(m):
