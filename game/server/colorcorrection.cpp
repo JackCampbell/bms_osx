@@ -69,6 +69,7 @@ private:
 
 	CNetworkVar( float, m_MinFalloff );
 	CNetworkVar( float, m_MaxFalloff );
+	CNetworkVar( bool, m_Exclusive );
 	CNetworkVar( float, m_flCurWeight );
 	CNetworkString( m_netlookupFilename, MAX_PATH );
 
@@ -90,6 +91,7 @@ BEGIN_DATADESC( CColorCorrection )
 
 	DEFINE_KEYFIELD( m_MinFalloff,		  FIELD_FLOAT,   "minfalloff" ),
 	DEFINE_KEYFIELD( m_MaxFalloff,		  FIELD_FLOAT,   "maxfalloff" ),
+	DEFINE_KEYFIELD( m_Exclusive,		  FIELD_BOOLEAN, "exclusive" ),
 	DEFINE_KEYFIELD( m_flMaxWeight,		  FIELD_FLOAT,	 "maxweight" ),
 	DEFINE_KEYFIELD( m_flFadeInDuration,  FIELD_FLOAT,	 "fadeInDuration" ),
 	DEFINE_KEYFIELD( m_flFadeOutDuration,  FIELD_FLOAT,	 "fadeOutDuration" ),
@@ -111,6 +113,7 @@ IMPLEMENT_SERVERCLASS_ST_NOBASE(CColorCorrection, DT_ColorCorrection)
 	SendPropVector( SENDINFO(m_vecOrigin), -1,  SPROP_NOSCALE, 0.0f, HIGH_DEFAULT, SendProxy_Origin ),
 	SendPropFloat(  SENDINFO(m_MinFalloff) ),
 	SendPropFloat(  SENDINFO(m_MaxFalloff) ),
+	SendPropBool(   SENDINFO(m_Exclusive) ),
 	SendPropFloat(  SENDINFO(m_flCurWeight) ),
 	SendPropString( SENDINFO(m_netlookupFilename) ),
 	SendPropBool( SENDINFO(m_bEnabled) ),
