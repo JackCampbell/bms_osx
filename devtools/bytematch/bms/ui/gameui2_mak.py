@@ -17,6 +17,7 @@ FILES = [
     'GameUIOptionsPanel.cpp',
     'GameUIRootPanel.cpp',
     'GameUI_Interface.cpp',
+    'HybridButton.cpp',
     'MainMenuMusic.cpp',
     'RunGameEngine.cpp',
     'Sys_Utils.cpp',
