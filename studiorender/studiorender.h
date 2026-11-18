@@ -618,9 +618,12 @@ private:
 	IMaterial		*m_pMaterialWorldWireframe;
 	IMaterial		*m_pMaterialModelEnvCubemap;
 
-	// Depth override material
-	IMaterial		*m_pDepthWrite[2][2];
-	IMaterial		*m_pSSAODepthWrite[2][2];
+	// Depth override material, indexed [alphatest][nocull][treesway]
+	IMaterial		*m_pDepthWrite[2][2][2];
+	IMaterial		*m_pSSAODepthWrite[2][2][2];
+	IMaterial		*m_pGBFastPropWrite[2][2][2];
+	IMaterial		*m_pGBFast2PropWrite[2][2][2];
+	IMaterial		*m_pGBFast3PropWrite[2][2][2];
 
 	// GLINT data
 	ITexture* m_pGlintTexture;

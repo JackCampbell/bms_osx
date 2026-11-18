@@ -1612,10 +1612,10 @@ ITexture* CTextureCompositor::AllocateCompositorRenderTarget( )
 
 	// Lie to the material system that we are asking for this allocation way back at the beginning of time.
 	// This used to matter to GPUs for perf, but hasn't in a long time.
-	materials->OverrideRenderTargetAllocation( true );
+	materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
 	ITexture* retVal = materials->CreateNamedRenderTargetTextureEx( "", m_nWidth, m_nHeight, RT_SIZE_LITERAL_PICMIP, IMAGE_FORMAT_RGBA8888, MATERIAL_RT_DEPTH_NONE, TEXTUREFLAGS_IMMEDIATE_CLEANUP );
 	Assert( retVal );
-	materials->OverrideRenderTargetAllocation( false );
+	materials->FinishRenderTargetAllocation();
 
 	// Used to count how many we actually allocated so we can verify we cleaned them all up at 
 	// shutdown

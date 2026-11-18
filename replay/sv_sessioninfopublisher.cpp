@@ -123,6 +123,7 @@ void CSessionInfoPublisher::Think()
 	CFmtStr fmtTmpSessionInfoFile( "%s%s.%s", SV_GetTmpDir(), m_pSession->m_strName.Get(), GENERIC_FILE_EXTENSION );
 
 	// Publish the file now (asynchronous)
+	extern ConVar replay_fileserver_offload_enable;
 	PublishFileParams_t params;
 	params.m_pOutFilename = fmtTmpSessionInfoFile.Access(),
 	params.m_pSrcData = (uint8 *)m_bufSessionInfo.Base();
@@ -131,7 +132,7 @@ void CSessionInfoPublisher::Think()
 	params.m_nCompressorType = COMPRESSORTYPE_LZSS;
 	params.m_bHash = true;
 	params.m_bFreeSrcData = false;
-	params.m_bDeleteFile = false; 
+	params.m_bDeleteFile = replay_fileserver_offload_enable.GetBool();
 	params.m_pHeaderData = &m_SessionInfoHeader;
 	params.m_nHeaderSize = sizeof( SessionInfoHeader_t );
 	params.m_pUserData = NULL;
