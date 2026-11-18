@@ -20,23 +20,31 @@ class CAI_BehaviorHeal : public CAI_SimpleBehavior
 public:
 	virtual const char *GetName() { return "Heal"; }
 
+	CAI_BehaviorHeal();
+
 	virtual int SelectSchedule( void );
 	virtual void OnScheduleChange( void );
 	virtual int SelectFailSchedule( int failedSchedule, int failedTask, AI_TaskFailureCode_t taskFailCode );
 	virtual void StartTask( const Task_t *pTask );
-	void OnHealTarget( CBaseEntity *pEntity );
 	virtual void Precache( void );
-	void FindHealTarget( void );
 	virtual void HandleAnimEvent( animevent_t *pEvent );
 	virtual bool CanSelectSchedule( void );
 	virtual void RunTask( const Task_t *pTask );
-	void ShouldHealTarget( CBaseEntity *pEntity );
-	void IsHealing( void );
+
+	DEFINE_CUSTOM_SCHEDULE_PROVIDER;
+
+public:
+	virtual CBaseEntity *FindHealTarget( void );
+	virtual bool ShouldHealTarget( CBaseEntity *pTarget );
+	virtual void OnHealTarget( CBaseEntity *pTarget );
+
+	bool IsHealing( void );
+	bool IsAvailableToHeal( void );
+	void OnKilled( void );
+
 	void SetHealRearmTime( float flValue );
 	void SetHealAmount( float flValue );
-	void OnKilled( void );
 	void SetHealthThreshold( float flValue );
-	void IsAvailableToHeal( void );
 	void SetMaxHealDistance( float flValue );
 
 	enum
@@ -51,8 +59,6 @@ public:
 		COND_HEAL = BaseClass::NEXT_CONDITION,
 		NEXT_CONDITION,
 	};
-
-	DEFINE_CUSTOM_SCHEDULE_PROVIDER;
 
 private:
 	float	m_flNextHealTime;
