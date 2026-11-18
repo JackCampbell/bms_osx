@@ -43,7 +43,7 @@ MODULES="tier0 vstdlib engine dedicated datacache materialsystem studiorender vp
   togl shaderapidx9 stdshader_dbg stdshader_dx9 vgui_dll vguimatsurface gameui serverbrowser
   bsppack bugreporter_filequeue bugreporter_public serverplugin_empty sourcevr vtex_dll
   video_services dedicated_main launcher_main"
-LIBS="tier1 tier2 tier3 mathlib appframework bitmap vtf dmxloader choreoobjects bzip2
+LIBS="tier1 interfaces tier2 tier3 mathlib appframework bitmap vtf dmxloader choreoobjects bzip2
   matsys_controls vgui_controls vgui_surfacelib shaderlib particles replay_common vpklib jpeglib
   lzma raytrace ivp_physics havana_constraints hk_base hk_math ivp_compactbuilder"
 SRVONLY="tier0 vstdlib engine dedicated datacache materialsystem studiorender vphysics
