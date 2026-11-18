@@ -1,0 +1,13 @@
+regex:^platform/.*\.dll$
+regex:^(bms|hl2|platform)/[^/]+_dir\.vpk$
+regex:^bms/cfg/
+regex:^bms/[^/]+\.(txt|inf|cfg)$
+regex:^platform/(cfg|config|scripts|steam)/
+regex:^platform/platform_misc_00[01]\.vpk$
+regex:^bms/bms_misc_000\.vpk$
+regex:^hl2/hl2_misc_000\.vpk$
+regex:^bms/bms_materials_000\.vpk$
+regex:^hl2/hl2_materials_000\.vpk$
+regex:^bms/bms_maps_0(00|28|32)\.vpk$
+regex:^bms/bms_models_0(00|01|04|05|06|31)\.vpk$
+regex:^hl2/hl2_models_00[01]\.vpk$
