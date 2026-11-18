@@ -227,18 +227,20 @@ bool CBlackMesaBaseWeapon::ShouldPlaySprintAnim( void ) const
 
 void CBlackMesaBaseWeapon::OnSprintEntered( void )
 {
-	if ( GetBlackMesaPlayer() )
-	{
-		SendWeaponAnim( ACT_VM_SPRINT_ENTER );
-	}
+	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+	if ( !pPlayer )
+		return;
+
+	SendWeaponAnim( ACT_VM_SPRINT_ENTER );
 }
 
 void CBlackMesaBaseWeapon::OnSprintLeaved( void )
 {
-	if ( GetBlackMesaPlayer() )
-	{
-		SendWeaponAnim( ACT_VM_SPRINT_LEAVE );
-	}
+	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+	if ( !pPlayer )
+		return;
+
+	SendWeaponAnim( ACT_VM_SPRINT_LEAVE );
 }
 
 bool CBlackMesaBaseWeapon::CanPlayPickupAnimation( void ) const
@@ -262,28 +264,6 @@ bool CBlackMesaBaseWeapon::CanPlayPickupAnimation( void ) const
 		return true;
 
 	return !V_strnicmp( STRING( gpGlobals->mapname ), "bm_c2a5e", 8 );
-}
-
-bool CBlackMesaBaseWeapon::ToggleLowered( void )
-{
-	if ( SelectWeightedSequence( ACT_VM_IDLE_LOWERED ) == ACTIVITY_NOT_AVAILABLE )
-		return false;
-
-	m_bIsLowered = !m_bIsLowered;
-
-	if ( m_bIsLowered )
-	{
-		if ( GetActivity() == GetIdleActivity() )
-		{
-			SendWeaponAnim( ACT_VM_IDLE_LOWERED );
-		}
-	}
-	else if ( GetActivity() == ACT_VM_IDLE_LOWERED )
-	{
-		SendWeaponAnim( GetIdleActivity() );
-	}
-
-	return true;
 }
 
 bool CBlackMesaBaseWeapon::Ready( void )
@@ -365,10 +345,10 @@ bool CBlackMesaBaseWeapon::ShouldFidget( void )
 CBlackMesaPlayer *CBlackMesaBaseWeapon::GetBlackMesaPlayer( void ) const
 {
 	CBaseCombatCharacter *pOwner = GetOwner();
-	if ( pOwner && pOwner->IsPlayer() )
-		return static_cast< CBlackMesaPlayer * >( pOwner );
+	if ( !pOwner || !pOwner->IsPlayer() )
+		return NULL;
 
-	return NULL;
+	return static_cast< CBlackMesaPlayer * >( pOwner );
 }
 
 CBlackMesaViewModel *CBlackMesaBaseWeapon::GetBlackMesaViewModel( int iViewModel ) const
@@ -452,6 +432,28 @@ void CBlackMesaBaseWeapon::WeaponPerformShotTraceHull( trace_t &tr, const Vector
 
 	CTraceFilterSkipTwoEntities filter( pPlayer, this, iCollisionGroup );
 	UTIL_TraceHull( vecSrc, vecSrc + vecForward * MAX_TRACE_LENGTH, vecMins, vecMaxs, iMask, &filter, &tr );
+}
+
+bool CBlackMesaBaseWeapon::ToggleLowered( void )
+{
+	if ( SelectWeightedSequence( ACT_VM_IDLE_LOWERED ) == ACTIVITY_NOT_AVAILABLE )
+		return false;
+
+	m_bIsLowered = !m_bIsLowered;
+
+	if ( m_bIsLowered )
+	{
+		if ( GetActivity() == GetIdleActivity() )
+		{
+			SendWeaponAnim( ACT_VM_IDLE_LOWERED );
+		}
+	}
+	else if ( GetActivity() == ACT_VM_IDLE_LOWERED )
+	{
+		SendWeaponAnim( GetIdleActivity() );
+	}
+
+	return true;
 }
 
 bool CBlackMesaBaseWeapon::IsLowered( void ) const
