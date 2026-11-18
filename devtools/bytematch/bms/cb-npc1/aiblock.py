@@ -53,7 +53,9 @@ def main():
     items = []          # (kind, name, value-or-None, text-or-None)
     pending = None
     for i, l in enumerate(out):
-        m = re.search(r'mov\s+dword ptr \[ebx \+ 0x[0-9a-f]+\], eax\s+; (?:_ZN\d+\w+?\d+)?((?:ACT|AE)_\w+?)E?$', l)
+        m = re.search(r'mov\s+dword ptr \[ebx \+ 0x[0-9a-f]+\], eax\s+; (?:_ZN\d+\w+?\d+((?:ACT|AE)_\w+)E|((?:ACT|AE)_\w+))$', l)
+        if m:
+            m = re.match(r'(.*)', m.group(1) or m.group(2))
         if m:
             member = '; _ZN' in l
             items.append([m.group(1)[:3] if m.group(1).startswith('ACT') else 'AE_', m.group(1), 'member' if member else None, None])
@@ -70,10 +72,17 @@ def main():
             k = kind(name)
             val = None
             if k:
-                for l2 in out[i + 1:i + 8]:
-                    mm = re.search(r'mov\s+dword ptr \[ebp - 0x[0-9a-f]+\], (0x[0-9a-f]+|\d+)\s*$', l2)
+                slot = None
+                reg = re.search(r'lea\s+(e\wx), ', l).group(1) if re.search(r'lea\s+(e\wx), ', l) else 'eax'
+                for l2 in out[i + 1:i + 40]:
+                    mm = re.search(r'mov\s+dword ptr \[ebp - (0x[0-9a-f]+)\], ' + reg + r'\s*$', l2)
                     if mm:
-                        val = int(mm.group(1), 0)
+                        slot = int(mm.group(1), 16)
+                        break
+                for l2 in out[i + 1:i + 40]:
+                    mm = re.search(r'mov\s+dword ptr \[ebp - (0x[0-9a-f]+)\], (0x[0-9a-f]+|\d+)\s*$', l2)
+                    if mm and (slot is None or int(mm.group(1), 16) == slot - 4):
+                        val = int(mm.group(2), 0)
                         break
             if k == 'SCHED_' or not k:
                 pending = None
