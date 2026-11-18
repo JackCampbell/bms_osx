@@ -1,13 +1,13 @@
 #!/bin/bash
 # Rebuild one or more materialsystem TUs (scout g++-4.8, recipe r3) and match them.
 # usage: tu.sh <tu basename> [...]       e.g. tu.sh CColorCorrection cmaterialvar
-# Env: VAR (object variant, default r3), BASE (baseline json for per-function deltas,
+# Env: VAR (object variant, default s = _srv config), BASE (baseline json for per-function deltas,
 #      default obj_logs/res/matsys_last.json), PROJ (default materialsystem), MAK, RETAIL.
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=$(cd "$HERE/../../../.." && pwd)
-VAR=${VAR:-r3}
+VAR=${VAR:-s}
 PROJ=${PROJ:-materialsystem}
-MAK=${MAK:-materialsystem_linux32.mak}
+MAK=${MAK:-materialsystem_linux32_srv.mak}
 RETAIL=${RETAIL:-/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin/materialsystem_srv.so}
 PY=$SRC/devtools/bytematch/.venv-bms/bin/python
 targets=""

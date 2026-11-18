@@ -20,7 +20,11 @@ devtools/bytematch/bms/matsys/srcvt.py: all vtables emitted by the 24 materialsy
 - CREATERENDERTARGETFLAGS_MAPPINGISRTSIZE (0x20; CTexture::InitRenderTarget sets internal flag 0x100).
 - pixelwriter.h: CPixelWriter::SetPixelMemory handles IMAGE_FORMAT_R16F and IMAGE_FORMAT_G16R16F
   (retail switch goes to case 48; case order matters for register allocation).
+- shaderlib/ShaderDLL.h: IShaderDLL::AddShaderComboInformation (CS:GO shader combo registry).
 - bitmap/imageformat.h: 12 formats after ATI1N (D16..A2R10G10B10), see matsys-bitmap.patch.
+
+Note: materialsystem/shaderlib/BaseShader.cpp (shader DLLs only, not in materialsystem_srv.so)
+no longer compiles against the trimmed IShaderShadow; it needs the BMS stdshader-era version.
 
 Measured in bms-matsys (materialsystem_srv.so, named functions / bytes):
   65.8/19.3 (24 TUs, pristine) -> 90.0/44.6 with this + the bms-libs IAppSystem patches
@@ -779,3 +783,25 @@ index 5fe01995..a06ee340 100644
  };
  
  #endif // ISHADERUTIL_H
+diff --git a/public/shaderlib/ShaderDLL.h b/public/shaderlib/ShaderDLL.h
+index 69520d94..e5d906b7 100644
+--- a/public/shaderlib/ShaderDLL.h
++++ b/public/shaderlib/ShaderDLL.h
+@@ -20,6 +20,7 @@
+ //-----------------------------------------------------------------------------
+ class IShader;
+ class ICvar;
++struct ShaderComboSemantics_t;
+ 
+ //-----------------------------------------------------------------------------
+ // The standard implementation of CShaderDLL
+@@ -29,6 +30,9 @@ class IShaderDLL
+ public:
+ 	// Adds a shader to the list of shaders
+ 	virtual void InsertShader( IShader *pShader ) = 0;
++
++	// Records the combo layout of a shader for the shader API
++	virtual void AddShaderComboInformation( const ShaderComboSemantics_t *pSemantics ) = 0;
+ };
+ 
+ 

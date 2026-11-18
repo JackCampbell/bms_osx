@@ -11,11 +11,14 @@ Report: `/Volumes/Storage/sco/bms-survey/lane-matsys.md`.
 2. `./apply_requests.sh`: applies the header requests this lane depends on (owned by other
    lanes): bms-libs' `libs-iappsystem.patch` + `libs-tier1-appsystem.patch` (CS:GO IAppSystem),
    then `matsys-headers.patch` and `matsys-bitmap.patch`.
-3. Copy `materialsystem_linux32.mak` from the pilot tree
-   (`/Volumes/Expansion/mac-ports/blackmesa-work/linux/leak/src/materialsystem/`), then
-   `JOBS=6 ../linux/build_batch.sh r3 materialsystem:materialsystem_linux32.mak`.
-4. Metric: `../linux/fnmatch_named.py --quiet --no-search --json out.json <retail>/bin/materialsystem_srv.so materialsystem/obj_r3`
-   and `tu_summary.py out.json [baseline.json]` for the per-object table.
+3. Generate the `_srv` makefiles (retail `materialsystem_srv.so` is the VPC `/dedicated`
+   configuration: `-DDEDICATED`, `_DLL_EXT=_srv.so`, no `USE_SDL`), in the scout image from the
+   tree root with `devtools/bytematch/bms/linux/fake_cpuinfo` mounted on `/proc/cpuinfo`:
+   `./devtools/bin/vpc_linux /linux32 /dedicated /f /nop4 +materialsystem +shaderlib /mksln matsys_srv`
+   (bms-build's `gen_makefiles.sh` does the same for every module).
+4. `./full.sh <tag> [baseline.json]`: rebuilds materialsystem plus the two shaderlib TUs linked into
+   it (ShaderDLL, shaderlib_cvar) as variant `s` and writes `obj_logs/res/<tag>.json` and the
+   per-object table (`tu_summary.py`).
 
 ## Tools
 

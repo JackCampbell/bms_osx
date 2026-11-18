@@ -95,6 +95,10 @@ public:
 
 	// Returns information about each shader defined in this DLL
 	virtual IShader *GetShader( int nShader ) = 0;
+
+	// Combo layouts registered by the shaders of this DLL
+	virtual int ShaderComboSemanticsCount() const = 0;
+	virtual const ShaderComboSemantics_t *GetComboSemantics( int n ) = 0;
 };
 
 
