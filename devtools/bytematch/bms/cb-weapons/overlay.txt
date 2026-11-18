@@ -1,11 +1,4 @@
-public/networkvar.h	cb-weapons request networkvar: CNetworkVarBase ctor does not construct, Set() compares with !=
 game/shared/igamemovement.h	cb-weapons request igamemovement: CMoveData m_flOldForwardMove + two Black Mesa fields
-game/shared/basecombatweapon_shared.h	cb-weapons request basecombatweapon: retail CBaseCombatWeapon vtable (WeaponAttackMode_t, GetWeaponID, controller slots, ...)
-game/shared/basecombatweapon_shared.cpp	cb-weapons request basecombatweapon: definitions for the new/changed virtuals
-game/server/ai_basenpc.cpp	cb-weapons request basecombatweapon: GetFireRate( WEAPON_ATTACK_PRIMARY )
-game/server/basecombatcharacter.cpp	cb-weapons request basecombatweapon: GetBulletSpread( GetCurrentAttackMode(), proficiency )
-public/tier0/memalloc.h	cb-weapons request gamerules: CMemZeroOnNew (CS:GO tier0; zeroed operator new via g_pMemAlloc)
-game/shared/gamerules.h	cb-weapons request gamerules: CGameRules derives from CMemZeroOnNew first (retail RTTI); ShouldAutoAim returns false
 public/dmxloader/dmxelement.h	cb-weapons request dmxloader: retail UnpackIntoStructure signature; CS:GO 32-byte DmxElementUnpackStructure_t (type name, sub-structure) and DMXELEMENT_UNPACK_STRUCT
 dmxloader/dmxelement.cpp	cb-weapons request dmxloader: forwarding definition; suffix override not reconstructed
 game/server/bms/bms_player.h	cb-weapons request player: CBlackMesaPlayer methods the game rules call (GiveDefaultItems, ClearAllDominations, RemoveDominationIndex, RemoveLongJump, OnClientSettingsChanged)
