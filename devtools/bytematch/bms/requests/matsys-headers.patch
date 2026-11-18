@@ -1,0 +1,917 @@
+Request from bms-matsys to bms-headers: materialsystem / shader API interfaces of Black Mesa 26713286.
+
+Apply after bms-libs' libs-iappsystem.patch + libs-tier1-appsystem.patch (CS:GO IAppSystem).
+bms-libs' libs-shaderapi.patch (FlashlightState_t ortho fields, LightState_t bool) goes on top.
+Every slot below was placed from the retail _srv vtables (layouts lane data,
+materialsystem_srv.so and shaderapiempty_srv.so) and checked with
+devtools/bytematch/bms/matsys/srcvt.py: all vtables emitted by the 24 materialsystem TUs match.
+
+- imaterialsystem.h: IMaterialSystem (CSM/G-buffer format getters, CS:GO
+  Finish/ReEnableRenderTargetAllocation instead of OverrideRenderTargetAllocation,
+  parallax cubemap volume API), IMatRenderContext (BindLocalCubemap(tex, origin), CSM,
+  G-buffer, god rays, Xog, Nihilanth shield, bloom, GetLocalParallaxCubemapVolume,
+  SetExclusive), Crowbar state structs (sizes from retail queued-call copies).
+- imaterialsystemhardwareconfig.h: 27 new queries, GetTextureStageCount removed,
+  PlatformRequiresNonNullPixelShaders virtual, CS:GO CSMQualityMode_t/CSMShaderMode_t.
+- imaterial.h (+2), imaterialvar.h (+1 at slot 0), itexture.h (+3 shareable), IColorCorrection.h (+1).
+- shaderapi: IShaderDynamicAPI (+35 state getters, 3 fixed-function calls removed),
+  IShaderAPI (shareable textures, deferred/CSM setters, const shadow formats,
+  AddShaderComboInformation + ShaderComboSemantics_t), IShaderShadow (CS:GO trimmed,
+  GetLightMapScaleFactor), IShaderUtil (+3 CSM).
+- CREATERENDERTARGETFLAGS_MAPPINGISRTSIZE (0x20; CTexture::InitRenderTarget sets internal flag 0x100).
+- pixelwriter.h: CPixelWriter::SetPixelMemory handles IMAGE_FORMAT_R16F and IMAGE_FORMAT_G16R16F
+  (retail switch goes to case 48; case order matters for register allocation).
+- shaderlib/ShaderDLL.h: IShaderDLL::AddShaderComboInformation (CS:GO shader combo registry).
+- bitmap/imageformat.h: 12 formats after ATI1N (D16..A2R10G10B10), see matsys-bitmap.patch.
+- imaterial.h: VERTEX_FORMAT_PAD_POS_NORM 0x800, VERTEX_LAST_BIT 11 (bone weights at bit 12 in
+  CMatQueuedMesh::OnGetDynamicMesh; name from CS:GO).
+- Crowbar state structs: retail copies GPU_GodRayState_t, GPU_GBufferState_t, GPU_NIHI_SHIELD_DATA_t
+  and CascadedShadowMappingState_t member by member (movss floats, mov ints, byte bools, element loops
+  for VMatrix/Vector4D arrays), so they hold scalar members plus Vector4D (whose copy constructor makes
+  the copy non-trivial); int arrays of at most 16 still copy unrolled. Member names are ours.
+- imesh.h: INDEX_BUFFER_SIZE 65536 (retail GetMaxIndicesToRender / GetMaxToRender immediates).
+- materialsystem_config.h: MaterialSystem_Config_t is 0x88 bytes; an int (default 4) at 0x80 and a
+  bool (default true) at 0x84, set last in the constructor (retail g_config static init). Names are ours.
+
+Note: materialsystem/shaderlib/BaseShader.cpp (shader DLLs only, not in materialsystem_srv.so)
+no longer compiles against the trimmed IShaderShadow; it needs the BMS stdshader-era version.
+
+Measured in bms-matsys (materialsystem_srv.so, named functions / bytes):
+  65.8/19.3 (24 TUs, pristine) -> 90.0/44.6 with this + the bms-libs IAppSystem patches
+  and the lane's materialsystem/ changes.
+
+diff --git a/public/bitmap/imageformat.h b/public/bitmap/imageformat.h
+index 196397e0..fe980841 100644
+--- a/public/bitmap/imageformat.h
++++ b/public/bitmap/imageformat.h
+@@ -77,6 +77,20 @@ enum ImageFormat
+ 	IMAGE_FORMAT_ATI2N,			// One-surface ATI2N / DXN format
+ 	IMAGE_FORMAT_ATI1N,			// Two-surface ATI1N format
+ 
++	// Depth, shadow depth and float/10-bit render target formats (deferred renderer, CSM)
++	IMAGE_FORMAT_D16,
++	IMAGE_FORMAT_D32,
++	IMAGE_FORMAT_D24S8,
++	IMAGE_FORMAT_D24X8,
++	IMAGE_FORMAT_D16_SHADOW,
++	IMAGE_FORMAT_D24X8_SHADOW,
++	IMAGE_FORMAT_D24S8_SHADOW,
++	IMAGE_FORMAT_D32_SHADOW,
++	IMAGE_FORMAT_R16F,
++	IMAGE_FORMAT_G16R16F,
++	IMAGE_FORMAT_A2B10G10R10,
++	IMAGE_FORMAT_A2R10G10B10,
++
+ #if defined( _X360 )
+ 	// Depth-stencil texture formats
+ 	IMAGE_FORMAT_X360_DST16,
+diff --git a/public/materialsystem/IColorCorrection.h b/public/materialsystem/IColorCorrection.h
+index 1aa0c246..e2d3935d 100644
+--- a/public/materialsystem/IColorCorrection.h
++++ b/public/materialsystem/IColorCorrection.h
+@@ -29,6 +29,7 @@ public:
+ 	virtual bool RemoveLookup( ColorCorrectionHandle_t handle ) = 0;
+ 
+ 	virtual void  SetLookupWeight( ColorCorrectionHandle_t handle, float flWeight ) = 0;
++	virtual void  SetExclusive( ColorCorrectionHandle_t handle, bool bExclusive ) = 0;
+ 	virtual float GetLookupWeight( ColorCorrectionHandle_t handle ) = 0;
+ 	virtual float GetLookupWeight( int i ) = 0;
+ 
+diff --git a/public/materialsystem/imaterial.h b/public/materialsystem/imaterial.h
+index 7af7aa15..4d40d59a 100644
+--- a/public/materialsystem/imaterial.h
++++ b/public/materialsystem/imaterial.h
+@@ -53,8 +53,11 @@ class Vector;
+ // Indicates that compressed vertex elements are to be used (see also VertexCompressionType_t)
+ #define	VERTEX_FORMAT_COMPRESSED		0x400
+ 
++// Position or normal (if present) should be 4D not 3D
++#define VERTEX_FORMAT_PAD_POS_NORM		0x800
++
+ // Update this if you add or remove bits...
+-#define	VERTEX_LAST_BIT					10
++#define	VERTEX_LAST_BIT					11
+ 
+ #define	VERTEX_BONE_WEIGHT_BIT			(VERTEX_LAST_BIT + 1)
+ #define	USER_DATA_SIZE_BIT				(VERTEX_LAST_BIT + 4)
+@@ -504,6 +507,9 @@ public:
+ 	// Are we translucent?
+ 	virtual bool			IsTranslucent() = 0;
+ 
++	virtual void			IncrementTranslucencyCount() = 0;
++	virtual void			DecrementTranslucencyCount() = 0;
++
+ 	// Are we alphatested?
+ 	virtual bool			IsAlphaTested() = 0;
+ 
+diff --git a/public/materialsystem/imaterialsystem.h b/public/materialsystem/imaterialsystem.h
+index 2f91eb08..64d6954d 100644
+--- a/public/materialsystem/imaterialsystem.h
++++ b/public/materialsystem/imaterialsystem.h
+@@ -294,6 +294,7 @@ private:
+ // XBOX ONLY:
+ #define CREATERENDERTARGETFLAGS_NOEDRAM			0x00000008 // inhibit allocation in 360 EDRAM
+ #define CREATERENDERTARGETFLAGS_TEMP			0x00000010 // only allocates memory upon first resolve, destroyed at level end
++#define CREATERENDERTARGETFLAGS_MAPPINGISRTSIZE	0x00000020 // GetMappingWidth/Height report the requested size
+ 
+ //-----------------------------------------------------------------------------
+ // allowed stencil operations. These match the d3d operations
+@@ -1012,6 +1013,19 @@ public:
+ 
+ 	// Vendor-dependent shadow depth texture format
+ 	virtual ImageFormat			GetShadowDepthTextureFormat() = 0;
++	virtual ImageFormat			GetCSMDepthTextureFormat_Low() = 0;
++	virtual ImageFormat			GetCSMDepthTextureFormat_High() = 0;
++	virtual ImageFormat			GetDefShadow_DepthTextureFormat_Low() = 0;
++	virtual ImageFormat			GetDefShadow_DepthTextureFormat_High() = 0;
++	virtual ImageFormat			GetGbuffer_DepthRT_32() = 0;
++	virtual ImageFormat			GetGbuffer_DepthRT_16() = 0;
++	virtual ImageFormat			GetGbuffer_Normal_32() = 0;
++	virtual ImageFormat			GetGbuffer_Normal_64() = 0;
++	virtual ImageFormat			GetGbuffer_Warp_RGB() = 0;
++	virtual ImageFormat			GetGbuffer_Warp_ARGB() = 0;
++	virtual ImageFormat			GetGbuffer_Diff_RGB8() = 0;
++	virtual ImageFormat			GetGbuffer_Diff_RGB10() = 0;
++	virtual ImageFormat			GetGbuffer_Diff_RGB16() = 0;
+ 
+ 	virtual bool				SupportsFetch4( void ) = 0;
+ 
+@@ -1047,6 +1061,12 @@ public:
+ 
+ 	// For sv_pure mode. The filesystem figures out which files the client needs to reload to be "pure" ala the server's preferences.
+ 	virtual void ReloadFilesInList( IFileList *pFilesToReload ) = 0;
++
++	// Called by the shader API when it's just about to finish allocating render targets
++	virtual void				FinishRenderTargetAllocation( void ) = 0;
++	// This will release all textures and render targets, then reallocate them
++	virtual void				ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly( void ) = 0;
++
+ 	virtual	bool				AllowThreading( bool bAllow, int nServiceThread ) = 0;
+ 
+ 	// Extended version of FindMaterial().
+@@ -1071,12 +1091,6 @@ public:
+ 	// The bits will be retained by the material system and can be freed upon return.
+ 	virtual ITexture*			CreateTextureFromBits(int w, int h, int mips, ImageFormat fmt, int srcBufferSize, byte* srcBits) = 0;
+ 
+-	// Lie to the material system to pretend to be in render target allocation mode at the beginning of time.
+-	// This was a thing that mattered a lot to old hardware, but doesn't matter at all to new hardware,
+-	// where new is defined to be "anything from the last decade." However, we want to preserve legacy behavior
+-	// for the old games because it's easier than testing them.
+-	virtual void				OverrideRenderTargetAllocation( bool rtAlloc ) = 0;
+-
+ 	// creates a texture compositor that will attempt to composite a new textuer from the steps of the specified KeyValues.
+ 	virtual ITextureCompositor*	NewTextureCompositor( int w, int h, const char* pCompositeName, int nTeamNum, uint64 randomSeed, KeyValues* stageDesc, uint32 texCompositeCreateFlags = 0 ) = 0;
+ 
+@@ -1093,6 +1107,132 @@ public:
+ 
+ 	// Performs final verification of all compositor templates (after they've all been initially loaded).
+ 	virtual bool				VerifyTextureCompositorTemplates( ) = 0;
++
++	// Parallax-corrected cubemap volumes, keyed by cubemap origin
++	virtual void				LoadParallaxCubemapVolumes( const char *pMapName ) = 0;
++	virtual void				SaveParallaxCubemapVolumes( const char *pMapName ) = 0;
++	virtual void				UpdateParallaxCubemapVolume( const Vector &vecOrigin, const Vector &vecMins, const Vector &vecMaxs ) = 0;
++	virtual void				LookupParallaxCubemapVolume( const Vector &vecOrigin, Vector &vecMins, Vector &vecMaxs ) = 0;
++};
++
++
++//-----------------------------------------------------------------------------
++// Black Mesa deferred renderer / CSM state blocks passed through the render context.
++// Sizes and member types follow the retail queued-context copies; names are ours.
++//-----------------------------------------------------------------------------
++struct CascadedShadowMappingState_t
++{
++	int m_nNumCascades;
++	bool m_bIsRenderingViewModels;
++	bool m_bData0;
++	int m_nData0;
++	float m_flData0;
++	float m_flData1;
++	bool m_bData1;
++	float m_flData2;
++	float m_flData3;
++	float m_flData4;
++	float m_flData5;
++	int m_nData1[3];
++	float m_flData6;
++	matrix3x4_t m_matData0;
++	VMatrix m_matWorldToShadowTexMatrices[4];
++	Vector4D m_vecCascadeAtlasUVOffsets[4];
++	Vector4D m_vecCamPosition;
++	Vector4D m_vecData0[4];
++	VMatrix m_matData1;
++	VMatrix m_matData2[4];
++};
++
++enum GPU_GBUFFER_MODES_TYPE_T
++{
++	GPU_GBUFFER_MODE_OFF = 0,
++};
++
++struct GPU_GBCsmData_t;
++
++struct GPU_GBufferState_t
++{
++	int m_nData0[16];
++	int m_nData1[16];
++	int m_nLight0[3];
++	float m_flLight0;
++	int m_nLight1[3];
++	float m_flLight1;
++	int m_nLight2[3];
++	float m_flLight2;
++	int m_nLight3[3];
++	float m_flLight3;
++	int m_nLight4[3];
++	float m_flLight4;
++	int m_nLight5[3];
++	float m_flLight5;
++	Vector4D m_vecData0;
++	Vector4D m_vecData1;
++	VMatrix m_matData0;
++	VMatrix m_matData1[6];
++	Vector4D m_vecData2[6];
++	int m_nData2[6];
++	float m_flData0;
++	float m_flData1;
++	float m_flData2;
++	float m_flData3;
++	float m_flData4;
++	float m_flData5;
++	int m_nData3[3];
++	float m_flData6;
++	int m_nData4[16];
++	int m_nData5[16];
++	bool m_bData0;
++	int m_nData6;
++};
++
++struct GPU_GodRayState_t
++{
++	float m_flData0;
++	int m_nData0[7];
++	bool m_bData0;
++	int m_nData1[16];
++	int m_nData2[16];
++	float m_flData1;
++	float m_flData2;
++	float m_flData3;
++	float m_flData4;
++	float m_flData5;
++	float m_flData6;
++	float m_flData7;
++	float m_flData8;
++	float m_flData9;
++	int m_nData3[3];
++	float m_flData10;
++	int m_nData4[3];
++	float m_flData11;
++	int m_nData5[3];
++	float m_flData12;
++	Vector4D m_vecData0;
++	Vector4D m_vecData1;
++	Vector4D m_vecData2;
++};
++
++struct GPU_XogState_t
++{
++	uint8 m_Data[0x200];
++};
++
++struct GPU_NIHI_SHIELD_DATA_t
++{
++	bool m_bEnabled;
++	Vector4D m_vecData0;
++	Vector4D m_vecData1;
++	int m_nData0[3];
++	float m_flData1;
++	Vector4D m_vecData2[20];
++	Vector4D m_vecData3[20];
++};
++
++struct GPU_NEXTGEN_BLOOM_t
++{
++	int m_nData[7];
+ };
+ 
+ 
+@@ -1107,7 +1247,7 @@ public:
+ 
+ 	virtual void				Flush( bool flushHardware = false ) = 0;
+ 
+-	virtual void				BindLocalCubemap( ITexture *pTexture ) = 0;
++	virtual void				BindLocalCubemap( ITexture *pTexture, const Vector &vecOrigin ) = 0;
+ 
+ 	// pass in an ITexture (that is build with "rendertarget" "1") or
+ 	// pass in NULL for the regular backbuffer.
+@@ -1294,6 +1434,50 @@ public:
+ 
+ 	virtual void SetFlashlightState( const FlashlightState_t &state, const VMatrix &worldToTexture ) = 0;
+ 
++	// Cascaded shadow maps
++	virtual bool IsCascadedShadowMapping() const = 0;
++	virtual void SetCascadedShadowMapping( bool bEnable ) = 0;
++	virtual bool IsCSMDeferred() const = 0;
++	virtual void SetCSMDeferred( bool bEnable ) = 0;
++	virtual void SetCascadedShadowMappingState( const CascadedShadowMappingState_t &state, ITexture *pDepthTextureAtlas ) = 0;
++	virtual void SetCSMQualityMode( CSMQualityMode_t mode ) = 0;
++	virtual CSMQualityMode_t GetCSMQualityMode() const = 0;
++
++	// Deferred renderer (G-buffer)
++	virtual void SetGBufferViewModelMode( int nMode ) = 0;
++	virtual void SetGBufferEnableNoise( int nEnable ) = 0;
++	virtual void SetGBufferMode( GPU_GBUFFER_MODES_TYPE_T mode ) = 0;
++	virtual void SetGBufferQualityLevel( int nLevel ) = 0;
++	virtual void SetGBLightBufferQualityLevel( int nLevel ) = 0;
++	virtual void SetGBNormalCompressMode( int nMode ) = 0;
++	virtual void SetGBufferState( const GPU_GBufferState_t &state ) = 0;
++	virtual void SetGBufferTexDepth( ITexture *pTexture ) = 0;
++	virtual void SetGBufferTexNormal( ITexture *pTexture ) = 0;
++	virtual void SetGBufferTexData( ITexture *pTexture ) = 0;
++	virtual void SetGBufferTexLightDiff( ITexture *pTexture ) = 0;
++	virtual void SetGBufferTexLightDiffNeg( ITexture *pTexture ) = 0;
++	virtual void SetGBufferTexLightSpec( ITexture *pTexture ) = 0;
++	virtual void SetGBufferTexLightRim( ITexture *pTexture ) = 0;
++	virtual void SetGBufferShadowMap( ITexture *pTexture ) = 0;
++	virtual void SetGBufferShadowMapStatic( ITexture *pTexture ) = 0;
++	virtual void SetGBufferNoise( ITexture *pTexture ) = 0;
++	virtual void SetGpuCsmData( GPU_GBCsmData_t *pData ) = 0;
++	virtual void SetGBufferTexCSM( ITexture *pTexture ) = 0;
++	virtual void SetCSM_StaticMap( ITexture *pTexture ) = 0;
++	virtual void SetCSM_StaticMapRT( ITexture *pTexture ) = 0;
++	virtual void SetCSM_AtlasMap( ITexture *pTexture ) = 0;
++	virtual void SetCSM_AtlasMapRT( ITexture *pTexture ) = 0;
++
++	// God rays, Xen fog, Nihilanth shield, bloom
++	virtual void SetGodRayState( const GPU_GodRayState_t &state ) = 0;
++	virtual void SetGodRayBackBuffer( ITexture *pTexture ) = 0;
++	virtual void SetGodRayBlur( ITexture *pTexture ) = 0;
++	virtual void SetGodRayMask( ITexture *pTexture ) = 0;
++	virtual void SetXogState( const GPU_XogState_t &state ) = 0;
++	virtual void SetXogGradientTex( ITexture *pTexture ) = 0;
++	virtual void SetNihiShieldState( const GPU_NIHI_SHIELD_DATA_t &state ) = 0;
++	virtual void SetNextGenBloomState( const GPU_NEXTGEN_BLOOM_t &state ) = 0;
++
+ 	// Gets the current height clip mode
+ 	virtual MaterialHeightClipMode_t GetHeightClipMode( ) = 0;
+ 
+@@ -1427,6 +1611,7 @@ public:
+ 
+ 	// Returns the currently bound local cubemap
+ 	virtual ITexture *GetLocalCubemap( ) = 0;
++	virtual void GetLocalParallaxCubemapVolume( Vector &vecOrigin, Vector &vecMins, Vector &vecMaxs ) const = 0;
+ 
+ 	// This is a version of clear buffers which will only clear the buffer at pixels which pass the stencil test
+ 	virtual void ClearBuffersObeyStencil( bool bClearColor, bool bClearDepth ) = 0;
+@@ -1518,6 +1703,7 @@ public:
+ 	virtual void LoadLookup( ColorCorrectionHandle_t handle, const char *pLookupName ) = 0;
+ 	virtual void UnlockLookup( ColorCorrectionHandle_t handle ) = 0;
+ 	virtual void SetLookupWeight( ColorCorrectionHandle_t handle, float flWeight ) = 0;
++	virtual void SetExclusive( ColorCorrectionHandle_t handle, bool bExclusive ) = 0;
+ 	virtual void ResetLookupWeights( ) = 0;
+ 	virtual void SetResetable( ColorCorrectionHandle_t handle, bool bResetable ) = 0;
+ 
+diff --git a/public/materialsystem/imaterialsystemhardwareconfig.h b/public/materialsystem/imaterialsystemhardwareconfig.h
+index 9c5a36c9..3634fdbf 100644
+--- a/public/materialsystem/imaterialsystemhardwareconfig.h
++++ b/public/materialsystem/imaterialsystemhardwareconfig.h
+@@ -15,6 +15,7 @@
+ 
+ 
+ #include "tier1/interface.h"
++#include "bitmap/imageformat.h"
+ 
+ //-----------------------------------------------------------------------------
+ // GL helpers
+@@ -64,6 +65,27 @@ enum VertexCompressionType_t
+ 	VERTEX_COMPRESSION_ON = 1
+ };
+ 
++enum CSMQualityMode_t
++{
++	CSMQUALITY_VERY_LOW,
++	CSMQUALITY_LOW,
++	CSMQUALITY_MEDIUM,
++	CSMQUALITY_HIGH,
++
++	CSMQUALITY_TOTAL_MODES
++};
++
++// CSMShaderMode_t must match the CSM_MODE static combo in the pixel shaders
++enum CSMShaderMode_t
++{
++	CSMSHADERMODE_LOW_OR_VERY_LOW = 0,
++	CSMSHADERMODE_MEDIUM = 1,
++	CSMSHADERMODE_HIGH = 2,
++	CSMSHADERMODE_ATIFETCH4 = 3,
++
++	CSMSHADERMODE_TOTAL_MODES
++};
++
+ 
+ // use DEFCONFIGMETHOD to define time-critical methods that we want to make just return constants
+ // on the 360, so that the checks will happen at compile time. Not all methods are defined this way
+@@ -113,10 +135,6 @@ public:
+ 	virtual bool SupportsMipmappedCubemaps() const = 0;
+ 	virtual bool SupportsNonPow2Textures() const = 0;
+ 
+-	// The number of texture stages represents the number of computations
+-	// we can do in the fixed-function pipeline, it is *not* related to the
+-	// simultaneous number of textures we can use
+-	virtual int  GetTextureStageCount() const = 0;
+ 	virtual int	 NumVertexShaderConstants() const = 0;
+ 	virtual int	 NumPixelShaderConstants() const = 0;
+ 	virtual int	 MaxNumLights() const = 0;
+@@ -184,6 +202,7 @@ public:
+ 
+ 	virtual void OverrideStreamOffsetSupport( bool bOverrideEnabled, bool bEnableSupport ) = 0;
+ 
++	virtual int GetShadowFilterMode( bool bForceLowQualityShadows, bool bPS30 ) const = 0;
+ 	virtual int GetShadowFilterMode() const = 0;
+ 
+ 	virtual int NeedsShaderSRGBConversion() const = 0;
+@@ -206,8 +225,36 @@ public:
+ 	virtual bool SupportsFetch4( void ) const = 0;
+ 	virtual bool CanStretchRectFromTextures( void ) const = 0;
+ 
++	virtual float GetShadowDepthBias() const = 0;
++	virtual float GetShadowSlopeScaleDepthBias() const = 0;
++	virtual bool SupportsShadowDepthTextures( void ) const = 0;
++	virtual ImageFormat GetShadowDepthTextureFormat( void ) const = 0;
++	virtual ImageFormat GetHighPrecisionShadowDepthTextureFormat( void ) const = 0;
++	virtual ImageFormat GetNullTextureFormat( void ) const = 0;
++	virtual ImageFormat GetCSMDepthTextureFormat_Low( void ) const = 0;
++	virtual ImageFormat GetCSMDepthTextureFormat_High( void ) const = 0;
++	virtual ImageFormat GetDefShadow_DepthTextureFormat_Low( void ) const = 0;
++	virtual ImageFormat GetDefShadow_DepthTextureFormat_High( void ) const = 0;
++	virtual ImageFormat GetGbuffer_DepthRT_32( void ) const = 0;
++	virtual ImageFormat GetGbuffer_DepthRT_16( void ) const = 0;
++	virtual ImageFormat GetGbuffer_Normal_32( void ) const = 0;
++	virtual ImageFormat GetGbuffer_Normal_64( void ) const = 0;
++	virtual ImageFormat GetGbuffer_Warp_RGB( void ) const = 0;
++	virtual ImageFormat GetGbuffer_Warp_ARGB( void ) const = 0;
++	virtual ImageFormat GetGbuffer_Diff_RGB8( void ) const = 0;
++	virtual ImageFormat GetGbuffer_Diff_RGB10( void ) const = 0;
++	virtual ImageFormat GetGbuffer_Diff_RGB16( void ) const = 0;
++	virtual float GetLightMapScaleFactor( void ) const = 0;
++
++	virtual bool SupportsCascadedShadowMapping() const = 0;
++	virtual CSMQualityMode_t GetCSMQuality() const = 0;
++	virtual bool SupportsBilinearPCFSampling() const = 0;
++	virtual CSMShaderMode_t GetCSMShaderMode( CSMQualityMode_t nQualityLevel ) const = 0;
++	virtual bool GetCSMAccurateBlending( void ) const = 0;
++	virtual void SetCSMAccurateBlending( bool bEnable ) = 0;
++
+ 	inline bool ShouldAlwaysUseShaderModel2bShaders() const { return IsOpenGL(); }
+-	inline bool PlatformRequiresNonNullPixelShaders() const { return IsOpenGL(); }
++	virtual bool PlatformRequiresNonNullPixelShaders() const = 0;
+ };
+ 
+ #endif // IMATERIALSYSTEMHARDWARECONFIG_H
+diff --git a/public/materialsystem/imaterialvar.h b/public/materialsystem/imaterialvar.h
+index 4918d246..52568af9 100644
+--- a/public/materialsystem/imaterialvar.h
++++ b/public/materialsystem/imaterialvar.h
+@@ -78,6 +78,9 @@ public:
+ 	static bool SymbolMatches( char const* pName, MaterialVarSym_t symbol );
+ 	static void DeleteUnreferencedTextures( bool enable );
+ 
++	// Parallax-corrected cubemap volume of this var's texture (cubemap vars only)
++	virtual bool GetLocalParallaxCubemapVolume( Vector &origin, Vector &mins, Vector &maxs ) const = 0;
++
+ 	virtual ITexture		*GetTextureValue( void ) = 0;
+ 
+ 	virtual char const *	GetName( void ) const = 0;
+diff --git a/public/materialsystem/imesh.h b/public/materialsystem/imesh.h
+index 3da443b4..9500af32 100644
+--- a/public/materialsystem/imesh.h
++++ b/public/materialsystem/imesh.h
+@@ -55,7 +55,7 @@ enum
+ // Internal maximums for sizes. Don't use directly, use IMaterialSystem::GetMaxToRender()
+ enum
+ {
+-	INDEX_BUFFER_SIZE  = 32768,
++	INDEX_BUFFER_SIZE  = 65536,
+ 	DYNAMIC_VERTEX_BUFFER_MEMORY = ( 1024 + 512 ) * 1024,
+ 	DYNAMIC_VERTEX_BUFFER_MEMORY_SMALL = 384 * 1024, // Only allocate this much during map transitions
+ };
+diff --git a/public/materialsystem/itexture.h b/public/materialsystem/itexture.h
+index 0e315447..0d4e333b 100644
+--- a/public/materialsystem/itexture.h
++++ b/public/materialsystem/itexture.h
+@@ -72,6 +72,11 @@ public:
+ 	virtual void IncrementReferenceCount( void ) = 0;
+ 	virtual void DecrementReferenceCount( void ) = 0;
+ 
++	// Shareable (cross-process) textures
++	virtual void *GetShareableHandle() = 0;
++	virtual bool CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired ) = 0;
++	virtual uint32 LoadShareableTextureLock() = 0;
++
+ 	inline void AddRef() { IncrementReferenceCount(); }
+ 	inline void Release() { DecrementReferenceCount(); }
+ 
+diff --git a/public/materialsystem/materialsystem_config.h b/public/materialsystem/materialsystem_config.h
+index 2908d2ce..1355f14d 100644
+--- a/public/materialsystem/materialsystem_config.h
++++ b/public/materialsystem/materialsystem_config.h
+@@ -144,6 +144,9 @@ struct MaterialSystem_Config_t
+ 
+ 	int m_nVRModeAdapter;
+ 
++	int m_nUnknown1;
++	bool m_bUnknown2;
++
+ 	MaterialSystem_Config_t()
+ 	{
+ 		memset( this, 0, sizeof( *this ) );
+@@ -222,6 +225,8 @@ struct MaterialSystem_Config_t
+ 		m_DepthBias_ShadowMap = 262144;
+ 		m_WindowedSizeLimitWidth = 1280;
+ 		m_WindowedSizeLimitHeight = 1024;
++		m_nUnknown1 = 4;
++		m_bUnknown2 = true;
+ 	}
+ };
+ 
+diff --git a/public/pixelwriter.h b/public/pixelwriter.h
+index 5c510553..3ff9a9c5 100644
+--- a/public/pixelwriter.h
++++ b/public/pixelwriter.h
+@@ -151,6 +151,19 @@ FORCEINLINE_PIXEL void CPixelWriter::SetPixelMemory( ImageFormat format, void* p
+ 		m_nFlags |= PIXELWRITER_USING_FLOAT_FORMAT;
+ 		break;
+ 
++	case IMAGE_FORMAT_G16R16F:
++		m_Size = 4;
++		m_RShift = 16;
++		m_GShift = 0;
++		m_BShift = 0;
++		m_AShift = 0;
++		m_RMask = 0xFFFF;
++		m_GMask = 0xFFFF;
++		m_BMask = 0x0;
++		m_AMask = 0x0;
++		m_nFlags |= PIXELWRITER_USING_FLOAT_FORMAT | PIXELWRITER_USING_16BIT_FLOAT_FORMAT;
++		break;
++
+ 	case IMAGE_FORMAT_RGBA16161616F:
+ 		m_Size = 8;
+ 		m_RShift = 0;
+@@ -164,6 +177,19 @@ FORCEINLINE_PIXEL void CPixelWriter::SetPixelMemory( ImageFormat format, void* p
+ 		m_nFlags |= PIXELWRITER_USING_FLOAT_FORMAT | PIXELWRITER_USING_16BIT_FLOAT_FORMAT;
+ 		break;
+ 
++	case IMAGE_FORMAT_R16F:
++		m_Size = 2;
++		m_RShift = 0;
++		m_GShift = 0;
++		m_BShift = 0;
++		m_AShift = 0;
++		m_RMask = 0xFFFF;
++		m_GMask = 0x0;
++		m_BMask = 0x0;
++		m_AMask = 0x0;
++		m_nFlags |= PIXELWRITER_USING_FLOAT_FORMAT;
++		break;
++
+ 	case IMAGE_FORMAT_RGBA8888:
+ #if defined( _X360 )
+ 	case IMAGE_FORMAT_LINEAR_RGBA8888:
+diff --git a/public/shaderapi/ishaderapi.h b/public/shaderapi/ishaderapi.h
+index 07448b08..177656b4 100644
+--- a/public/shaderapi/ishaderapi.h
++++ b/public/shaderapi/ishaderapi.h
+@@ -131,6 +131,25 @@ enum ShaderAPIOcclusionQueryResult_t
+ #define OCCLUSION_QUERY_FINISHED( iQueryResult ) ( ( iQueryResult ) != OCCLUSION_QUERY_RESULT_PENDING )
+ 
+ 
++//-----------------------------------------------------------------------------
++// Shader combo descriptions handed from shader DLLs to the shader API
++//-----------------------------------------------------------------------------
++struct ShaderComboInformation_t
++{
++	const char *m_pComboName;
++	int m_nComboMin;
++	int m_nComboMax;
++};
++
++struct ShaderComboSemantics_t
++{
++	const char *pShaderName;
++	const ShaderComboInformation_t *pDynamicShaderComboArray;
++	int nDynamicShaderComboArrayCount;
++	const ShaderComboInformation_t *pStaticShaderComboArray;
++	int nStaticShaderComboArrayCount;
++};
++
+ //-----------------------------------------------------------------------------
+ // This is what the material system gets to see.
+ //-----------------------------------------------------------------------------
+@@ -273,6 +292,12 @@ public:
+ 		const char *pDebugName,
+ 		bool bTexture ) = 0;
+ 
++	// Shareable (cross-process) textures
++	virtual void *GetShareableTextureHandle( ShaderAPITextureHandle_t textureHandle ) = 0;
++	virtual bool CompareExchangeShareableTextureLock( ShaderAPITextureHandle_t textureHandle, uint32 nExpected, uint32 nDesired ) = 0;
++	virtual uint32 LoadShareableTextureLock( ShaderAPITextureHandle_t textureHandle ) = 0;
++	virtual void ReleaseInternalShareableTextureLocks() = 0;
++
+ 	virtual bool IsTexture( ShaderAPITextureHandle_t textureHandle ) = 0;
+ 	virtual bool IsTextureResident( ShaderAPITextureHandle_t textureHandle ) = 0;
+ 
+@@ -406,6 +431,39 @@ public:
+ 
+ 	virtual void SetFlashlightState( const FlashlightState_t &state, const VMatrix &worldToTexture ) = 0;
+ 
++	virtual void SetCascadedShadowMappingState( const CascadedShadowMappingState_t &state, ITexture *pDepthTextureAtlas ) = 0;
++	virtual void SetGBufferViewModelMode( int nMode ) = 0;
++	virtual void SetGBufferEnableNoise( int nEnable ) = 0;
++	virtual void SetGBufferMode( GPU_GBUFFER_MODES_TYPE_T mode ) = 0;
++	virtual void SetGBufferQualityLevel( int nLevel ) = 0;
++	virtual void SetGBLightBufferQualityLevel( int nLevel ) = 0;
++	virtual void SetGBNormalCompressMode( int nMode ) = 0;
++	virtual void SetGBufferState( const GPU_GBufferState_t &state ) = 0;
++	virtual void SetGBufferTexDepth( ITexture *pTexture ) = 0;
++	virtual void SetGBufferTexNormal( ITexture *pTexture ) = 0;
++	virtual void SetGBufferTexData( ITexture *pTexture ) = 0;
++	virtual void SetGBufferTexLightDiff( ITexture *pTexture ) = 0;
++	virtual void SetGBufferTexLightDiffNeg( ITexture *pTexture ) = 0;
++	virtual void SetGBufferTexLightSpec( ITexture *pTexture ) = 0;
++	virtual void SetGBufferTexLightRim( ITexture *pTexture ) = 0;
++	virtual void SetGBufferShadowMap( ITexture *pTexture ) = 0;
++	virtual void SetGBufferShadowMapStatic( ITexture *pTexture ) = 0;
++	virtual void SetGBufferNoise( ITexture *pTexture ) = 0;
++	virtual void SetGpuCsmData( GPU_GBCsmData_t *pData ) = 0;
++	virtual void SetGBufferTexCSM( ITexture *pTexture ) = 0;
++	virtual void SetCSM_StaticMap( ITexture *pTexture ) = 0;
++	virtual void SetCSM_StaticMapRT( ITexture *pTexture ) = 0;
++	virtual void SetCSM_AtlasMap( ITexture *pTexture ) = 0;
++	virtual void SetCSM_AtlasMapRT( ITexture *pTexture ) = 0;
++	virtual void SetGodRayState( const GPU_GodRayState_t &state ) = 0;
++	virtual void SetGodRayBackBuffer( ITexture *pTexture ) = 0;
++	virtual void SetGodRayBlur( ITexture *pTexture ) = 0;
++	virtual void SetGodRayMask( ITexture *pTexture ) = 0;
++	virtual void SetXogState( const GPU_XogState_t &state ) = 0;
++	virtual void SetXogGradientTex( ITexture *pTexture ) = 0;
++	virtual void SetNihiShieldState( const GPU_NIHI_SHIELD_DATA_t &state ) = 0;
++	virtual void SetNextGenBloomState( const GPU_NEXTGEN_BLOOM_t &state ) = 0;
++
+ 	virtual void ClearVertexAndPixelShaderRefCounts() = 0;
+ 	virtual void PurgeUnusedVertexAndPixelShaders() = 0;
+ 
+@@ -527,14 +585,27 @@ public:
+ 	// Computes the vertex buffer pointers 
+ 	virtual void ComputeVertexDescription( unsigned char* pBuffer, VertexFormat_t vertexFormat, MeshDesc_t& desc ) const = 0;
+ 
+-	virtual bool SupportsShadowDepthTextures( void ) = 0;
++	virtual bool SupportsShadowDepthTextures( void ) const = 0;
+ 
+ 	virtual void SetDisallowAccess( bool ) = 0;
+ 	virtual void EnableShaderShaderMutex( bool ) = 0;
+ 	virtual void ShaderLock() = 0;
+ 	virtual void ShaderUnlock() = 0;
+ 
+-	virtual ImageFormat GetShadowDepthTextureFormat( void ) = 0;
++	virtual ImageFormat GetShadowDepthTextureFormat( void ) const = 0;
++	virtual ImageFormat GetCSMDepthTextureFormat_Low( void ) const = 0;
++	virtual ImageFormat GetCSMDepthTextureFormat_High( void ) const = 0;
++	virtual ImageFormat GetDefShadow_DepthTextureFormat_Low( void ) const = 0;
++	virtual ImageFormat GetDefShadow_DepthTextureFormat_High( void ) const = 0;
++	virtual ImageFormat GetGbuffer_DepthRT_32( void ) const = 0;
++	virtual ImageFormat GetGbuffer_DepthRT_16( void ) const = 0;
++	virtual ImageFormat GetGbuffer_Normal_32( void ) const = 0;
++	virtual ImageFormat GetGbuffer_Normal_64( void ) const = 0;
++	virtual ImageFormat GetGbuffer_Warp_RGB( void ) const = 0;
++	virtual ImageFormat GetGbuffer_Warp_ARGB( void ) const = 0;
++	virtual ImageFormat GetGbuffer_Diff_RGB8( void ) const = 0;
++	virtual ImageFormat GetGbuffer_Diff_RGB10( void ) const = 0;
++	virtual ImageFormat GetGbuffer_Diff_RGB16( void ) const = 0;
+ 
+ 	virtual bool SupportsFetch4( void ) = 0;
+ 	virtual void SetShadowDepthBiasFactors( float fShadowSlopeScaleDepthBias, float fShadowDepthBias ) = 0;
+@@ -564,7 +635,7 @@ public:
+ 	//Set's the linear->gamma conversion textures to use for this hardware for both srgb writes enabled and disabled(identity)
+ 	virtual void SetLinearToGammaConversionTextures( ShaderAPITextureHandle_t hSRGBWriteEnabledTexture, ShaderAPITextureHandle_t hIdentityTexture ) = 0;
+ 
+-	virtual ImageFormat GetNullTextureFormat( void ) = 0;
++	virtual ImageFormat GetNullTextureFormat( void ) const = 0;
+ 
+ 	virtual void BindVertexTexture( VertexTextureSampler_t nSampler, ShaderAPITextureHandle_t textureHandle ) = 0;
+ 
+@@ -626,7 +697,8 @@ public:
+ 	virtual void TexLodBias( float bias ) = 0;
+ 	
+ 	virtual void CopyTextureToTexture( ShaderAPITextureHandle_t srcTex, ShaderAPITextureHandle_t dstTex ) = 0;
+-	
++
++	virtual void AddShaderComboInformation( const ShaderComboSemantics_t *pSemantics ) = 0;
+ };
+ 
+ 
+diff --git a/public/shaderapi/ishaderdynamic.h b/public/shaderapi/ishaderdynamic.h
+index b78942d2..1f0710f4 100644
+--- a/public/shaderapi/ishaderdynamic.h
++++ b/public/shaderapi/ishaderdynamic.h
+@@ -212,9 +212,6 @@ public:
+ 	virtual MaterialFogMode_t GetCurrentFogType( void ) const = 0;
+ 
+ 	// fixme: move this to shadow state
+-	virtual void SetTextureTransformDimension( TextureStage_t textureStage, int dimension, bool projected ) = 0;
+-	virtual void DisableTextureTransform( TextureStage_t textureStage ) = 0;
+-	virtual void SetBumpEnvMatrix( TextureStage_t textureStage, float m00, float m01, float m10, float m11 ) = 0;
+ 
+ 	// Sets the vertex and pixel shaders
+ 	virtual void SetVertexShaderIndex( int vshIndex = -1 ) = 0;
+@@ -337,6 +334,46 @@ public:
+ 	virtual void SetPSNearAndFarZ( int pshReg ) = 0;
+ 
+ 	virtual void SetDepthFeatheringPixelShaderConstant( int iConstant, float fDepthBlendScale ) = 0;
++
++	// Cascaded shadow maps
++	virtual bool IsCascadedShadowMapping() const = 0;
++	virtual bool IsCSMDeferred() const = 0;
++	virtual CSMQualityMode_t GetCSMQualityMode() const = 0;
++	virtual const CascadedShadowMappingState_t &GetCascadedShadowMappingState( ITexture **pDepthTextureAtlas, bool bStatic ) const = 0;
++
++	// Deferred renderer state
++	virtual int GetGBufferViewModelMode() const = 0;
++	virtual int GetGBufferEnableNoise() const = 0;
++	virtual GPU_GBUFFER_MODES_TYPE_T GetGBufferMode() const = 0;
++	virtual int GetGBuffer_QualityLevel() const = 0;
++	virtual int GetGLightBuffer_qualityLevel() const = 0;
++	virtual int GetGBNormalCompressedMode() const = 0;
++	virtual GPU_GBufferState_t GetGBufferState() const = 0;
++	virtual ITexture *GetGBufferTexDepth() const = 0;
++	virtual ITexture *GetGBufferTexNormal() const = 0;
++	virtual ITexture *GetGBufferTexLightSpec() const = 0;
++	virtual ITexture *GetGBufferTexLightDiff() const = 0;
++	virtual ITexture *GetGBufferTexLightDiffNeg() const = 0;
++	virtual ITexture *GetGBufferTexLightRim() const = 0;
++	virtual ITexture *GetGBufferTexShadowMap() const = 0;
++	virtual ITexture *GetGBufferTexShadowMapStatic() const = 0;
++	virtual ITexture *GetGBufferTNoise() const = 0;
++	virtual GPU_GBCsmData_t *GetGpuCsmData() const = 0;
++	virtual ITexture *GetGBufferTexCSM() const = 0;
++	virtual ITexture *GetCSM_StaticMap() const = 0;
++	virtual ITexture *GetCSM_StaticMapRT() const = 0;
++	virtual ITexture *GetCSM_AtlasMap() const = 0;
++	virtual ITexture *GetCSM_AtlasMapRT() const = 0;
++	virtual GPU_GodRayState_t GetGodRayState() const = 0;
++	virtual ITexture *GetGodRayBackBuffer() const = 0;
++	virtual ITexture *GetGodRayBlur() const = 0;
++	virtual ITexture *GetGodRayMask() const = 0;
++	virtual GPU_XogState_t GetXogState() const = 0;
++	virtual ITexture *GetXogGradientTex() const = 0;
++	virtual GPU_NIHI_SHIELD_DATA_t GetNihiShieldState() const = 0;
++	virtual GPU_NEXTGEN_BLOOM_t GetNextGenBloomState() const = 0;
++
++	virtual void SetAutoConstantsEnabledDisabled( bool bEnabled ) = 0;
+ };
+ // end class IShaderDynamicAPI
+ 
+diff --git a/public/shaderapi/ishadershadow.h b/public/shaderapi/ishadershadow.h
+index 170988f7..62710b88 100644
+--- a/public/shaderapi/ishadershadow.h
++++ b/public/shaderapi/ishadershadow.h
+@@ -254,18 +254,6 @@ public:
+ 	virtual void EnableDepthTest( bool bEnable ) = 0;
+ 	virtual void EnablePolyOffset( PolygonOffsetMode_t nOffsetMode ) = 0;
+ 
+-	// These methods for controlling stencil are obsolete and stubbed to do nothing.  Stencil
+-	// control is via the shaderapi/material system now, not part of the shadow state.
+-	// Methods related to stencil
+-	virtual void EnableStencil( bool bEnable ) = 0;
+-	virtual void StencilFunc( ShaderStencilFunc_t stencilFunc ) = 0;
+-	virtual void StencilPassOp( ShaderStencilOp_t stencilOp ) = 0;
+-	virtual void StencilFailOp( ShaderStencilOp_t stencilOp ) = 0;
+-	virtual void StencilDepthFailOp( ShaderStencilOp_t stencilOp ) = 0;
+-	virtual void StencilReference( int nReference ) = 0;
+-	virtual void StencilMask( int nMask ) = 0;
+-	virtual void StencilWriteMask( int nMask ) = 0;
+-
+ 	// Suppresses/activates color writing 
+ 	virtual void EnableColorWrites( bool bEnable ) = 0;
+ 	virtual void EnableAlphaWrites( bool bEnable ) = 0;
+@@ -273,7 +261,10 @@ public:
+ 	// Methods related to alpha blending
+ 	virtual void EnableBlending( bool bEnable ) = 0;
+ 	virtual void BlendFunc( ShaderBlendFactor_t srcFactor, ShaderBlendFactor_t dstFactor ) = 0;
+-	// More below...
++
++	// GR - Separate alpha blending
++	virtual void EnableBlendingSeparateAlpha( bool bEnable ) = 0;
++	virtual void BlendFuncSeparateAlpha( ShaderBlendFactor_t srcFactor, ShaderBlendFactor_t dstFactor ) = 0;
+ 
+ 	// Alpha testing
+ 	virtual void EnableAlphaTest( bool bEnable ) = 0;
+@@ -285,9 +276,6 @@ public:
+ 	// Back face culling
+ 	virtual void EnableCulling( bool bEnable ) = 0;
+ 
+-	// constant color + transparency
+-	virtual void EnableConstantColor( bool bEnable ) = 0;
+-
+ 	// Indicates the vertex format for use with a vertex shader
+ 	// The flags to pass in here come from the VertexFormatFlags_t enum
+ 	// If pTexCoordDimensions is *not* specified, we assume all coordinates
+@@ -299,52 +287,16 @@ public:
+ 	virtual void SetVertexShader( const char* pFileName, int nStaticVshIndex ) = 0;
+ 	virtual	void SetPixelShader( const char* pFileName, int nStaticPshIndex = 0 ) = 0;
+ 
+-	// Indicates we're going to light the model
+-	virtual void EnableLighting( bool bEnable ) = 0;
+-
+-	// Enables specular lighting (lighting has also got to be enabled)
+-	virtual void EnableSpecular( bool bEnable ) = 0;
+-
+ 	// Convert from linear to gamma color space on writes to frame buffer.
+ 	virtual void EnableSRGBWrite( bool bEnable ) = 0;
+ 
+ 	// Convert from gamma to linear on texture fetch.
+ 	virtual void EnableSRGBRead( Sampler_t sampler, bool bEnable ) = 0;
+ 
+-	// Activate/deactivate skinning. Indexed blending is automatically
+-	// enabled if it's available for this hardware. When blending is enabled,
+-	// we allocate enough room for 3 weights (max allowed)
+-	virtual void EnableVertexBlend( bool bEnable ) = 0;
+-
+-	// per texture unit stuff
+-	virtual void OverbrightValue( TextureStage_t stage, float value ) = 0;
+ 	virtual void EnableTexture( Sampler_t sampler, bool bEnable ) = 0;
+-	virtual void EnableTexGen( TextureStage_t stage, bool bEnable ) = 0;
+-	virtual void TexGen( TextureStage_t stage, ShaderTexGenParam_t param ) = 0;
+ 
+-	// alternate method of specifying per-texture unit stuff, more flexible and more complicated
+-	// Can be used to specify different operation per channel (alpha/color)...
+-	virtual void EnableCustomPixelPipe( bool bEnable ) = 0;
+-	virtual void CustomTextureStages( int stageCount ) = 0;
+-	virtual void CustomTextureOperation( TextureStage_t stage, ShaderTexChannel_t channel, 
+-		ShaderTexOp_t op, ShaderTexArg_t arg1, ShaderTexArg_t arg2 ) = 0;
+-
+-	// indicates what per-vertex data we're providing
+-	virtual void DrawFlags( unsigned int drawFlags ) = 0;
+-
+-	// A simpler method of dealing with alpha modulation
+-	virtual void EnableAlphaPipe( bool bEnable ) = 0;
+-	virtual void EnableConstantAlpha( bool bEnable ) = 0;
+-	virtual void EnableVertexAlpha( bool bEnable ) = 0;
+-	virtual void EnableTextureAlpha( TextureStage_t stage, bool bEnable ) = 0;
+-
+-	// GR - Separate alpha blending
+-	virtual void EnableBlendingSeparateAlpha( bool bEnable ) = 0;
+-	virtual void BlendFuncSeparateAlpha( ShaderBlendFactor_t srcFactor, ShaderBlendFactor_t dstFactor ) = 0;
+ 	virtual void FogMode( ShaderFogMode_t fogMode ) = 0;
+ 
+-	virtual void SetDiffuseMaterialSource( ShaderMaterialSource_t materialSource ) = 0;
+-
+ 	// Indicates the morph format for use with a vertex shader
+ 	// The flags to pass in here come from the MorphFormatFlags_t enum
+ 	virtual void SetMorphFormat( MorphFormat_t flags ) = 0;
+@@ -360,6 +312,8 @@ public:
+ 	// More alpha blending state
+ 	virtual void BlendOp( ShaderBlendOp_t blendOp ) = 0;
+ 	virtual void BlendOpSeparateAlpha( ShaderBlendOp_t blendOp ) = 0;
++
++	virtual float GetLightMapScaleFactor( void ) const = 0;
+ };
+ // end class IShaderShadow
+ 
+diff --git a/public/shaderapi/ishaderutil.h b/public/shaderapi/ishaderutil.h
+index 5fe01995..a06ee340 100644
+--- a/public/shaderapi/ishaderutil.h
++++ b/public/shaderapi/ishaderutil.h
+@@ -126,6 +126,10 @@ public:
+ 	// Remove any materials from memory that aren't in use as determined
+ 	// by the IMaterial's reference count.
+ 	virtual void UncacheUnusedMaterials( bool bRecomputeStateSnapshots = false ) = 0;
++
++	virtual bool IsCascadedShadowMapping() const = 0;
++	virtual bool IsCSMDeferred() const = 0;
++	virtual CSMQualityMode_t GetCSMQualityMode() const = 0;
+ };
+ 
+ #endif // ISHADERUTIL_H
+diff --git a/public/shaderlib/ShaderDLL.h b/public/shaderlib/ShaderDLL.h
+index 69520d94..e5d906b7 100644
+--- a/public/shaderlib/ShaderDLL.h
++++ b/public/shaderlib/ShaderDLL.h
+@@ -20,6 +20,7 @@
+ //-----------------------------------------------------------------------------
+ class IShader;
+ class ICvar;
++struct ShaderComboSemantics_t;
+ 
+ //-----------------------------------------------------------------------------
+ // The standard implementation of CShaderDLL
+@@ -29,6 +30,9 @@ class IShaderDLL
+ public:
+ 	// Adds a shader to the list of shaders
+ 	virtual void InsertShader( IShader *pShader ) = 0;
++
++	// Records the combo layout of a shader for the shader API
++	virtual void AddShaderComboInformation( const ShaderComboSemantics_t *pSemantics ) = 0;
+ };
+ 
+ 

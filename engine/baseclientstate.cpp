@@ -439,7 +439,7 @@ void CBaseClientState::ConnectionClosing( const char *reason )
 // Purpose: A svc_signonnum has been received, perform a client side setup
 // Output : void CL_SignonReply
 //-----------------------------------------------------------------------------
-bool CBaseClientState::SetSignonState ( int state, int count )
+bool CBaseClientState::SetSignonState ( int state, int count, NET_SignonState *msg )
 {
 	//	ConDMsg ("CL_SignonReply: %i\n", cl.signon);
 
@@ -649,7 +649,7 @@ void CBaseClientState::Connect(const char* adr, const char *pszSourceTag)
 	cl_connectmethod.SetValue( m_sRetrySourceTag.String() );
 
 	// For the check for resend timer to fire a connection / getchallenge request.
-	SetSignonState( SIGNONSTATE_CHALLENGE, -1 );
+	SetSignonState( SIGNONSTATE_CHALLENGE, -1, NULL );
 	
 	// Force connection request to fire.
 	m_flConnectTime = -FLT_MAX;  
@@ -701,7 +701,7 @@ void CBaseClientState::FullConnect( netadr_t &adr )
 	m_flNextCmdTime = net_time;
 
 	// Mark client as connected
-	SetSignonState( SIGNONSTATE_CONNECTED, -1 );
+	SetSignonState( SIGNONSTATE_CONNECTED, -1, NULL );
 #if !defined(SWDS)
 	RCONClient().SetAddress( m_NetChannel->GetRemoteAddress() );
 #endif
@@ -1096,7 +1096,7 @@ bool CBaseClientState::ProcessSignonState( NET_SignonState *msg )
 {
 	VPROF( "ProcessSignonState" );
 
-	return SetSignonState( msg->m_nSignonState, msg->m_nSpawnCount ) ;	
+	return SetSignonState( msg->m_nSignonState, msg->m_nSpawnCount, msg ) ;	
 }
 
 bool CBaseClientState::ProcessPrint( SVC_Print *msg )
@@ -1471,7 +1471,7 @@ bool CBaseClientState::ProcessPacketEntities( SVC_PacketEntities *msg )
 		if ( !msg->m_bIsDelta )
 		{
 			// We are done with signon sequence.
-			SetSignonState( SIGNONSTATE_FULL, m_nServerCount );
+			SetSignonState( SIGNONSTATE_FULL, m_nServerCount, NULL );
 		}
 		else
 		{

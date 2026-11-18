@@ -1180,7 +1180,7 @@ Class_T	CProtoSniper::Classify( void )
 {
 	if( m_fEnabled )
 	{
-		return	CLASS_PROTOSNIPER;
+		return	CLASS_HUMAN_MILITARY;
 	}
 	else
 	{
@@ -2414,8 +2414,6 @@ Vector CProtoSniper::DesiredBodyTarget( CBaseEntity *pTarget )
 	// By default, aim for the center
 	Vector vecTarget = pTarget->WorldSpaceCenter();
 
-	float flTimeSinceLastMiss = gpGlobals->curtime - m_flTimeLastShotMissed;
-
 	if( pTarget->GetFlags() & FL_CLIENT )
 	{
 		if( !BaseClass::FVisible( vecTarget ) )
@@ -2423,43 +2421,6 @@ Vector CProtoSniper::DesiredBodyTarget( CBaseEntity *pTarget )
 			// go to the player's eyes if his center is concealed.
 			// Bump up an inch so the player's not looking straight down a beam.
 			vecTarget = pTarget->EyePosition() + Vector( 0, 0, 1 );
-		}
-	}
-	else
-	{
-		if( pTarget->Classify() == CLASS_HEADCRAB )
-		{
-			// Headcrabs are tiny inside their boxes.
-			vecTarget = pTarget->GetAbsOrigin();
-			vecTarget.z += 4.0;
-		}
-		else if( !m_bShootZombiesInChest && pTarget->Classify() == CLASS_ZOMBIE )
-		{
-			if( flTimeSinceLastMiss > 0.0f && flTimeSinceLastMiss < 4.0f && hl2_episodic.GetBool() )
-			{
-				vecTarget = pTarget->BodyTarget( GetBulletOrigin(), false );
-			}
-			else
-			{
-				// Shoot zombies in the headcrab
-				vecTarget = pTarget->HeadTarget( GetBulletOrigin() );
-			}
-		}
-		else if( pTarget->Classify() == CLASS_ANTLION )
-		{
-			// Shoot about a few inches above the origin. This makes it easy to hit antlions
-			// even if they are on their backs.
-			vecTarget = pTarget->GetAbsOrigin();
-			vecTarget.z += 18.0f;
-		}
-		else if( pTarget->Classify() == CLASS_EARTH_FAUNA )
-		{
-			// Shoot birds in the center
-		}
-		else
-		{
-			// Shoot NPCs in the chest
-			vecTarget.z += 8.0f;
 		}
 	}
 

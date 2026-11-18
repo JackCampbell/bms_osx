@@ -1160,8 +1160,10 @@ void CollisionBSPData_LoadDispInfo( CCollisionBSPData *pBSPData )
 	// Load one dispinfo from disk at a time and set it up.
 	int iCurVert = 0;
 	int iCurTri = 0;
+	int iCurMultiBlend = 0;
 	CDispVert tempVerts[MAX_DISPVERTS];
 	CDispTri  tempTris[MAX_DISPTRIS];
+	CDispMultiBlend tempMultiBlends[MAX_DISPVERTS];
 
 	int nSize = 0;
 	int nCacheSize = 0;
@@ -1170,6 +1172,7 @@ void CollisionBSPData_LoadDispInfo( CCollisionBSPData *pBSPData )
 	CMapLoadHelper lhDispInfo( LUMP_DISPINFO );
 	CMapLoadHelper lhDispVerts( LUMP_DISP_VERTS );
 	CMapLoadHelper lhDispTris( LUMP_DISP_TRIS );
+	CMapLoadHelper lhDispMultiBlend( LUMP_DISP_MULTIBLEND );
 
 	for ( i = 0; i < coreDispCount; ++i )
 	{
@@ -1192,12 +1195,20 @@ void CollisionBSPData_LoadDispInfo( CCollisionBSPData *pBSPData )
 		lhDispTris.LoadLumpData( iCurTri * sizeof( CDispTri ), nTris*sizeof( CDispTri), tempTris );
 		iCurTri += nTris;
 
+		int nFlags = 0;
+		if ( dispInfo.minTess & DISP_INFO_FLAG_HAS_MULTIBLEND )
+		{
+			lhDispMultiBlend.LoadLumpData( iCurMultiBlend * sizeof( CDispMultiBlend ), nVerts * sizeof( CDispMultiBlend ), tempMultiBlends );
+			iCurMultiBlend += nVerts;
+			nFlags = DISP_INFO_FLAG_HAS_MULTIBLEND;
+		}
+
 		CCoreDispInfo coreDisp;
 		CCoreDispSurface *pDispSurf = coreDisp.GetSurface();
 		pDispSurf->SetPointStart( dispInfo.startPosition );
 		pDispSurf->SetContents( dispInfo.contents );
 	
-		coreDisp.InitDispInfo( dispInfo.power, dispInfo.minTess, dispInfo.smoothingAngle, tempVerts, tempTris );
+		coreDisp.InitDispInfo( dispInfo.power, dispInfo.minTess, dispInfo.smoothingAngle, tempVerts, tempTris, nFlags, tempMultiBlends );
 
 		// Hook the disp surface to the face
 		pFaces = &pFaceList[ nFaceIndex ];

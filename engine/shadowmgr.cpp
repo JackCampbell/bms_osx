@@ -3676,7 +3676,7 @@ void CShadowMgr::DrawFlashlightOverlays( int nSortGroup, bool bDoMasking )
 
 		EnableStencilAndScissorMasking( pRenderContext, flashlightInfo, bDoMasking );
 
-		OverlayMgr()->RenderOverlays( nSortGroup );
+		OverlayMgr()->RenderOverlays( pRenderContext, nSortGroup );
 	}
 	
 	// Tell the materialsystem that we are finished drawing additive flashlight lighting.

@@ -132,7 +132,7 @@ void CBenchmarkResults::Upload()
 	uint16 cserPort = 0;
 	while ( cserIP == 0 )
 	{
-		Steam3Client().SteamUtils()->GetCSERIPPort( &cserIP, &cserPort );
+		break;	// Steamworks 1.52 makes ISteamUtils::GetCSERIPPort private
 		if ( !cserIP )
 			Sys_Sleep( 10 );
 	}

@@ -255,6 +255,7 @@ protected:
 
 public:
 	virtual void ChangeLevel( void );
+	virtual void AnnounceNextlevelToClients( void );
 
 protected:
 	virtual void GoToIntermission( void );

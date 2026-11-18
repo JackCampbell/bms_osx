@@ -222,6 +222,11 @@ public:
 	{
 		return Client(vguiPanel)->IsProportional();
 	}
+
+	virtual int GetProportionalMode(VPANEL vguiPanel)
+	{
+		return Client(vguiPanel)->GetProportionalMode();
+	}
 	
 	virtual bool IsAutoDeleteSet(VPANEL vguiPanel)
 	{

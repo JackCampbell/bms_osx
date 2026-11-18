@@ -12,6 +12,9 @@
 #include "mathlib/mathlib.h"
 #include "tier1/strtools.h"
 #include "bitvec.h"
+#include <cmath>
+using namespace std;
+#line 15
 
 // FIXME: Can't use this until we get multithreaded allocations in tier0 working for tools
 // This is used by VVIS and fails to link

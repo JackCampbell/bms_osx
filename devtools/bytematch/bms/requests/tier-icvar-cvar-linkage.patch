@@ -1,0 +1,13 @@
+diff --git a/public/icvar.h b/public/icvar.h
+index 50176805..13068488 100644
+--- a/public/icvar.h
++++ b/public/icvar.h
+@@ -196,7 +196,7 @@ inline ConCommandBase * ICvar::Iterator::Get( void )
+ //-----------------------------------------------------------------------------
+ 
+ // These are marked DLL_EXPORT for Linux.
+-DLL_EXPORT ICvar *cvar;
++extern ICvar *cvar;
+ extern ICvar *g_pCVar;
+ 
+ 
