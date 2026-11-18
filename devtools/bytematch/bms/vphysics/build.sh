@@ -3,7 +3,9 @@
 # with recipe r3 and match them against bin/vphysics_srv.so.
 # usage: build.sh <variant> [--no-vpc] [--only <proj_dir:makefile> ...]
 #   -> obj_logs/res/<variant>_{ivp,vphysics}.json and a summary table
-# Env: JOBS (default 6), SRC (tree root, default this checkout).
+# Env: JOBS (default 6), SRC (tree root, default this checkout), MAKEVARS_EXTRA (extra make
+#      variables; default BASE_CXXFLAGS=-std=gnu++0x, see requests/vphysics-gnu-dialect.patch;
+#      set it to an empty string to build with the tree's makefile_base_posix.mak as is).
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=${SRC:-$(cd "$HERE/../../../.." && pwd)}
@@ -26,7 +28,8 @@ if [ $VPC = 1 ]; then
     ./devtools/bin/vpc_linux /linux32 /f +ivp_physics +ivp_compactbuilder +hk_base +hk_math \
       +havana_constraints +vphysics > /dev/null
 fi
-JOBS=${JOBS:-6} SRC="$SRC" "$HERE/../linux/build_batch.sh" "$V" "${PROJS[@]}"
+MAKEVARS_EXTRA=${MAKEVARS_EXTRA-BASE_CXXFLAGS=-std=gnu++0x} JOBS=${JOBS:-6} SRC="$SRC" \
+  "$HERE/../linux/build_batch.sh" "$V" "${PROJS[@]}"
 R=/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin/vphysics_srv.so
 PY="$HERE/../../.venv-bms/bin/python"
 RES=$SRC/obj_logs/res; mkdir -p "$RES"
