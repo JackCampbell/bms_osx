@@ -1351,6 +1351,19 @@ ConVarRef suitcharger( "sk_suitcharger" );
 		return false;
 	}
 
+	void CMultiplayRules::AnnounceNextlevelToClients( void )
+	{
+		char szNextMap[MAX_MAP_NAME];
+		GetNextLevelName( szNextMap, sizeof( szNextMap ) );
+
+		IGameEvent *event = gameeventmanager->CreateEvent( "nextlevel" );
+		if ( event )
+		{
+			event->SetString( "mapname", szNextMap );
+			gameeventmanager->FireEvent( event );
+		}
+	}
+
 	void CMultiplayRules::ChangeLevel( void )
 	{
 		char szNextMap[MAX_MAP_NAME];

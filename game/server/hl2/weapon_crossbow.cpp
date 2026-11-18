@@ -355,7 +355,7 @@ void CCrossbowBolt::BoltTouch( CBaseEntity *pOther )
 			
 				DispatchEffect( "BoltImpact", data );
 				
-				UTIL_ImpactTrace( &tr, DMG_BULLET );
+				UTIL_ImpactTrace( &tr, 0.0f, DMG_BULLET );
 
 				AddEffects( EF_NODRAW );
 				SetTouch( NULL );
@@ -380,7 +380,7 @@ void CCrossbowBolt::BoltTouch( CBaseEntity *pOther )
 			// Put a mark unless we've hit the sky
 			if ( ( tr.surface.flags & SURF_SKY ) == false )
 			{
-				UTIL_ImpactTrace( &tr, DMG_BULLET );
+				UTIL_ImpactTrace( &tr, 0.0f, DMG_BULLET );
 			}
 
 			UTIL_Remove( this );
