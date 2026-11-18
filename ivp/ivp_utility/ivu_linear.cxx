@@ -30,10 +30,25 @@ IVP_DOUBLE get_float(){
 }
 
 
+#if defined(IVP_PIII)
+#include <xmmintrin.h>
+
+IVP_FLOAT IVP_Inline_Math::isqrt_float(IVP_FLOAT quad){
+    __m128 x = _mm_set_ss( quad );
+    __m128 r;
+    __asm__( "rsqrtss %1, %0" : "=x"( r ) : "x"( x ) );
+    x = _mm_mul_ss( x, r );
+    x = _mm_mul_ss( x, r );
+    r = _mm_mul_ss( r, _mm_set_ss( -0.5f ) );
+    x = _mm_add_ss( x, _mm_set_ss( -3.0f ) );
+    return _mm_cvtss_f32( _mm_mul_ss( x, r ) );
+}
+#else
 IVP_FLOAT IVP_Inline_Math::isqrt_float(IVP_FLOAT quad){
     return IVP_Fast_Math::isqrt(quad,2);
 
 }
+#endif
 
 IVP_DOUBLE IVP_Inline_Math::isqrt_double(IVP_DOUBLE quad){
     return IVP_Fast_Math::isqrt(quad,3);

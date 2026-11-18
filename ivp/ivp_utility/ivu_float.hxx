@@ -104,22 +104,8 @@ inline    static IVP_DOUBLE sqrt(IVP_DOUBLE x)
   // 1 -> 1e-7
   // 2 -> 1e-14
   // 3 -> 1e-16
-    static double isqrt(double square, int resolution_steps){
-	p_double_ieee *ie = (p_double_ieee *)&square;
-	IVP_ASSERT(IVP_Inline_Math::fabsd(square) > 0.0f);
-	p_double_ieee h; h.val = 1.0f;
-	h.ln2.h = ((0x07ff00000 - ie->ln2.h) >>1 ) + 0x1ff00000;
-	IVP_DOUBLE squareh = square * 0.5f;
-	IVP_DOUBLE inv_sqrt = h.val;
-	
-	inv_sqrt += inv_sqrt * (0.5f - inv_sqrt * inv_sqrt * squareh);
-	inv_sqrt += inv_sqrt * (0.5f - inv_sqrt * inv_sqrt * squareh);
-	if (resolution_steps > 0)	inv_sqrt += inv_sqrt * (0.5f - ( inv_sqrt * inv_sqrt * squareh ));
-	if (resolution_steps > 1)	inv_sqrt += inv_sqrt * (0.5f - ( inv_sqrt * inv_sqrt * squareh ));
-	if (resolution_steps > 2)	inv_sqrt += inv_sqrt * (0.5f - ( inv_sqrt * inv_sqrt * squareh ));
-
-	IVP_ASSERT( IVP_Inline_Math::fabsd( 1.0f - inv_sqrt * inv_sqrt * square) < 0.001f );
-	return inv_sqrt;
+    static double isqrt(double square, int /*resolution_steps*/){
+	return 1.0f / ::sqrt(square);
     }
     static IVP_DOUBLE sqrt(IVP_DOUBLE x) {
 	return ::sqrt(x);
