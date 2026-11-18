@@ -359,6 +359,25 @@ void C_NewLightSpot::Spawn( void )
 	SetRenderMode( kRenderNone );
 }
 
+void C_NewLightSpot::ClientThink( void )
+{
+	if ( m_nUnknown68c == 4 || m_nUnknown68c == 2 )
+	{
+		UpdateLight();
+	}
+	else if ( m_nUnknown68c == 1 )
+	{
+		float flStyle = CNewRenderer::GetLightStyleValue( m_iStyle );
+		if ( nr_debug_force_lightstyle.GetInt() > 0 )
+		{
+			flStyle = CNewRenderer::GetDebugLightStyleValue( nr_debug_force_lightstyle.GetInt() );
+		}
+		m_Light.m_flMaxDist = flStyle * m_fIntensity;
+	}
+
+	BaseClass::ClientThink();
+}
+
 void C_NewLightSpot::Release( void )
 {
 	g_NewRenderer.RemoveSpotLight( &m_Light );
@@ -449,6 +468,11 @@ void C_NewLightSpawner::Release( void )
 	BaseClass::Release();
 }
 
+void C_NewLightSpawner::OnDataChanged( DataUpdateType_t type )
+{
+	BaseClass::OnDataChanged( type );
+}
+
 
 IMPLEMENT_CLIENTCLASS_DT( C_NewRendererSettings, DT_NewLightRendererSettings, CNewRendererSettings )
 	RecvPropInt( RECVINFO( m_nNerf4Ways ) ),
@@ -456,6 +480,14 @@ IMPLEMENT_CLIENTCLASS_DT( C_NewRendererSettings, DT_NewLightRendererSettings, CN
 	RecvPropInt( RECVINFO( m_nDisableGbufferOnRefractions ) ),
 	RecvPropInt( RECVINFO( m_nDisableGbufferOnReflections ) ),
 END_RECV_TABLE()
+
+C_NewRendererSettings::C_NewRendererSettings()
+{
+	m_nNerf4Ways = 1;
+	m_nDisableGbufferOnSecondaryCams = 0;
+	m_nDisableGbufferOnRefractions = 0;
+	m_nDisableGbufferOnReflections = 0;
+}
 
 void C_NewRendererSettings::OnDataChanged( DataUpdateType_t type )
 {

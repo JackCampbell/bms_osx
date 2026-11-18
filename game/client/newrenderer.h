@@ -319,6 +319,10 @@ public:
 	// Named light presets (color, intensity, light style) from a KeyValues file.
 	void	GetLightPreset( const char *pszName, color32 *pColor, float *pIntensity, int *pStyle );
 
+	// Light style brightness (0..2) at the current time; the debug variant honours nr_debug_force_lightstyle_custom_string for styles above 12
+	static float GetLightStyleValue( int nStyle );
+	static float GetDebugLightStyleValue( int nStyle );
+
 	// Light editor: spheres around the selected lights and xog volumes
 	void	DrawEditorSelection( const CViewSetup &view, bool bDraw, int nPass );
 

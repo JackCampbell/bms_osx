@@ -257,6 +257,8 @@ public:
 	virtual RenderGroup_t	GetRenderGroup() { return RENDER_GROUP_COUNT; }
 	virtual int				DrawModel( int flags );
 
+	void		UpdateLight( void );
+
 	int			m_nUnknown68c;
 	bool		m_bLEditorSelected;
 	bool		m_bReverseDir;
@@ -343,6 +345,8 @@ class C_NewRendererSettings : public C_BaseEntity
 public:
 	DECLARE_CLASS( C_NewRendererSettings, C_BaseEntity );
 	DECLARE_CLIENTCLASS();
+
+	C_NewRendererSettings();
 
 	virtual void	Spawn( void );
 	virtual void	OnDataChanged( DataUpdateType_t type );
