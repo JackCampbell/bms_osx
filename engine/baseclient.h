@@ -162,7 +162,7 @@ public:
 	virtual bool	SendServerInfo( void );
 	virtual bool	SendSignonData( void );
 	virtual void	SpawnPlayer( void );
-	virtual void	ActivatePlayer( void );
+	virtual void	ActivatePlayer( bool bIsFakeClient );
 	virtual void	SetName( const char * playerName );
 	virtual void	SetUserCVar( const char *cvar, const char *value);
 	virtual void	FreeBaselines();

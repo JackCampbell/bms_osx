@@ -1,0 +1,25 @@
+Request from bms-matsys (bitmap/ has no owner lane): retail g_ImageFormatInfo has 12 Crowbar formats after ATI2N (index 40..51). Pairs with the imageformat.h hunk in matsys-headers.patch.
+
+diff --git a/bitmap/imageformat.cpp b/bitmap/imageformat.cpp
+index bce9b67c..e8c92ed3 100644
+--- a/bitmap/imageformat.cpp
++++ b/bitmap/imageformat.cpp
+@@ -72,6 +72,18 @@ static const ImageFormatInfo_t g_ImageFormatInfo[] =
+ 	// Vendor-dependent compressed formats typically used for normal map compression
+ 	{ "ATI1N",						0, 0, 0, 0, 0, true },			// IMAGE_FORMAT_ATI1N
+ 	{ "ATI2N",						0, 0, 0, 0, 0, true },			// IMAGE_FORMAT_ATI2N
++	{ "IMAGE_FORMAT_D16",			2, 16, 0, 0, 0, false },		// IMAGE_FORMAT_D16
++	{ "IMAGE_FORMAT_D32",			4, 32, 0, 0, 0, false },		// IMAGE_FORMAT_D32
++	{ "IMAGE_FORMAT_D24S8",			4, 24, 8, 0, 0, false },		// IMAGE_FORMAT_D24S8
++	{ "IMAGE_FORMAT_D24X8",			4, 24, 8, 0, 0, false },		// IMAGE_FORMAT_D24X8
++	{ "IMAGE_FORMAT_D16_SHADOW",	2, 16, 0, 0, 0, false },		// IMAGE_FORMAT_D16_SHADOW
++	{ "IMAGE_FORMAT_D24X8_SHADOW",	4, 24, 8, 0, 0, false },		// IMAGE_FORMAT_D24X8_SHADOW
++	{ "IMAGE_FORMAT_D24S8_SHADOW",	4, 24, 8, 0, 0, false },		// IMAGE_FORMAT_D24S8_SHADOW
++	{ "IMAGE_FORMAT_D32_SHADOW",	4, 32, 0, 0, 0, false },		// IMAGE_FORMAT_D32_SHADOW
++	{ "IMAGE_FORMAT_R16F",			2, 16, 0, 0, 0, false },		// IMAGE_FORMAT_R16F
++	{ "IMAGE_FORMAT_G16R16F",		4, 16, 16, 0, 0, false },		// IMAGE_FORMAT_G16R16F
++	{ "IMAGE_FORMAT_A2B10G10R10",	4, 10, 10, 10, 2, false },		// IMAGE_FORMAT_A2B10G10R10
++	{ "IMAGE_FORMAT_A2R10G10B10",	4, 10, 10, 10, 2, false },		// IMAGE_FORMAT_A2R10G10B10
+ 
+ #ifdef _X360
+ 	{ "X360_DST16",					2, 16, 0, 0, 0, false },		// IMAGE_FORMAT_X360_DST16

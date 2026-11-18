@@ -1,0 +1,84 @@
+//-----------------------------------------------------------------------------
+//	GAMEUI2.VPC
+//
+//	Project Script for Crowbar's GameUI2 (bin/GameUI2.so, interface GameUI011).
+//	Skeleton: the class headers in this directory are generated from the retail
+//	module (devtools/bytematch/bms/ui/gameui2_skeleton.py); retail keeps no source
+//	file names, so the .cpp split below is a proposal by class.
+//-----------------------------------------------------------------------------
+
+$macro SRCDIR		".."
+$Macro OUTBINDIR	"$SRCDIR\..\game\bin"
+
+$include "$SRCDIR\vpc_scripts\source_dll_base.vpc"
+
+$Configuration
+{
+	$Compiler
+	{
+		$AdditionalIncludeDirectories	"$BASE;.\;$SRCDIR\vgui2\include;$SRCDIR\vgui2\controls;$SRCDIR\common\GameUI"
+		$PreprocessorDefinitions		"$BASE;GAMEUI_EXPORTS;VERSION_SAFE_STEAM_API_INTERFACES"
+	}
+}
+
+$Project "GameUI2"
+{
+	$Folder	"Source Files"
+	{
+		// Valve GameUI code (same classes as gameui/, GameUI2's own copies)
+		$File	"GameUI_Interface.cpp"				// CGameUI : IGameUI (GameUI011)
+		$File	"GameConsole.cpp"					// CGameConsole : IGameConsole
+		$File	"GameConsoleDialog.cpp"				// CGameConsoleDialog : vgui::CConsoleDialog
+		$File	"RunGameEngine.cpp"					// CRunGameEngine : IRunGameEngine
+		$File	"VGuiSystemModuleLoader.cpp"		// CVGuiSystemModuleLoader : IVGuiModuleLoader
+
+		// Crowbar UI
+		$File	"GameUIRootPanel.cpp"				// CGameUIRootPanel : vgui::EditablePanel
+		$File	"GameUIMainMenu.cpp"				// CGameUIMainMenu, MainMenuSlot
+		$File	"GameUIBasePanel.cpp"				// CGameUIBasePanel : vgui::Frame, IBasePanelFactory, SBasePanelFactory<>
+		$File	"GameUIOptionsPanel.cpp"			// CGameUIOptionsPanel : CGameUIBasePanel
+		$File	"GameUIConfirmationPanel.cpp"		// CGameUIConfirmationPanel : CGameUIBasePanel, IConfirmationCallback
+		$File	"BlurPanel.cpp"						// CBlurPanel : vgui::Panel
+		$File	"TextureHandler.cpp"				// CTextureHandler
+		$File	"HybridButton.cpp"					// HybridButton : vgui::Button (CS:GO BaseModUI), HybridButtonListener
+
+		$File	"$SRCDIR\public\vgui_controls\vgui_controls.cpp"
+		$File	"$SRCDIR\public\tier0\memoverride.cpp"
+	}
+
+	$Folder	"Header Files"
+	{
+		$File	"CBlurPanel.h"
+		$File	"CGameConsole.h"
+		$File	"CGameConsoleDialog.h"
+		$File	"CGameUI.h"
+		$File	"CGameUIBasePanel.h"
+		$File	"CGameUIConfirmationPanel.h"
+		$File	"CGameUIMainMenu.h"
+		$File	"CGameUIOptionsPanel.h"
+		$File	"CGameUIRootPanel.h"
+		$File	"CRunGameEngine.h"
+		$File	"CTextureHandler.h"
+		$File	"CVGuiSystemModuleLoader.h"
+		$File	"HybridButton.h"
+		$File	"HybridButtonListener.h"
+		$File	"IBasePanelFactory.h"
+		$File	"IConfirmationCallback.h"
+		$File	"IEventDispatcher_HybridButtonListener.h"
+		$File	"IEventDispatcher_IConfirmationCallback.h"
+		$File	"IEventHandler_HybridButtonListener.h"
+		$File	"IEventHandler_IConfirmationCallback.h"
+		$File	"MainMenuSlot.h"
+		$File	"SBasePanelFactory_CGameUIConfirmationPanel.h"
+		$File	"SBasePanelFactory_CGameUIOptionsPanel.h"
+	}
+
+	$Folder	"Link Libraries"
+	{
+		$Lib	mathlib
+		$Lib	tier2
+		$Lib	tier3
+		$Lib	vgui_controls
+		$ImpLib	steam_api
+	}
+}

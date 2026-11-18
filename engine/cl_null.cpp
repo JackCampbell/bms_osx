@@ -151,7 +151,7 @@ void CClientState::FileDenied(const char *fileName, unsigned int transferID ) {}
 void CClientState::FileSent( const char *fileName, unsigned int transferID ) {}
 void CClientState::Disconnect( const char *pszReason, bool showmainmenu  ) {}
 void CClientState::FullConnect( netadr_t &adr ) {}
-bool CClientState::SetSignonState ( int state, int count ) { return false;}
+bool CClientState::SetSignonState ( int state, int count, NET_SignonState *msg ) { return false;}
 void CClientState::SendClientInfo( void ) {}
 void CClientState::SendServerCmdKeyValues( KeyValues *pKeyValues ) {}
 void CClientState::InstallStringTableCallback( char const *tableName ) {}
