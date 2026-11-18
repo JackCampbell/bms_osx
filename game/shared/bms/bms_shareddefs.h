@@ -43,7 +43,7 @@ enum BlackMesaWeaponID_t
 };
 
 // Returned by DetenatorIDToClassname() for grenades and projectiles
-enum BlackMesaDetenatorID_t
+enum BMDetenatorID
 {
 	DETENATOR_MP5_CONTACT = 0,
 	DETENATOR_FRAG,
@@ -79,6 +79,8 @@ int ClassnameToWeaponID( const char *pszClassname );
 #ifndef CLIENT_DLL
 class CBaseAnimating;
 CBaseAnimating *CreateWeaponTracedBoneMergeEntity( const char *pszClassname, CBaseAnimating *pOwner );
+bool GenerateWeaponTracedBoneMergePosition( CBaseAnimating *pEntity, Vector &vecOrigin, QAngle &angAngles, CBaseAnimating *pOwner );
+bool GenerateWeaponTracedBoneMergePositionDentenatorVersion( CBaseAnimating *pEntity, Vector &vecOrigin, QAngle &angAngles, CBaseAnimating *pOwner );
 #endif
 const char *DamageIDToClassname( unsigned int iDamageID );
 unsigned int ClassnameToDamageID( const char *pszClassname );
