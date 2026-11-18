@@ -148,6 +148,7 @@ class SendTable;
 	{																		\
 		return static_cast< C_BaseEntity * >( new className );				\
 	};																		\
+	extern ClientClass LINK_ENTITY_CLIENTCLASS( className );				\
 	class C##localName##Foo													\
 	{																		\
 	public:																	\
@@ -155,10 +156,14 @@ class SendTable;
 		{																	\
 			GetClassMap().Add( #localName, #className, sizeof( className ),	\
 				&C##className##Factory );									\
-			__g_##className##ClientClass.m_pMapClassname = #localName;		\
+			LINK_ENTITY_CLIENTCLASS( className ).m_pMapClassname = #localName;	\
 		}																	\
 	};																		\
 	static C##localName##Foo g_C##localName##Foo;
+
+// className may be an alias macro (CBeam -> C_Beam); expand it before pasting
+#define LINK_ENTITY_CLIENTCLASS( className ) LINK_ENTITY_CLIENTCLASS_( className )
+#define LINK_ENTITY_CLIENTCLASS_( className ) __g_##className##ClientClass
 
 #define LINK_ENTITY_TO_CLASS_CLIENTONLY( localName, className )				\
 	static C_BaseEntity *C##className##Factory( void )						\

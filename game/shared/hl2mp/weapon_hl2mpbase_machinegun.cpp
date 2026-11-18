@@ -44,7 +44,7 @@ CHL2MPMachineGun::CHL2MPMachineGun( void )
 {
 }
 
-const Vector &CHL2MPMachineGun::GetBulletSpread( void )
+const Vector &CHL2MPMachineGun::GetBulletSpread( WeaponAttackMode_t mode ) const
 {
 	static Vector cone = VECTOR_CONE_3DEGREES;
 	return cone;
@@ -73,7 +73,7 @@ void CHL2MPMachineGun::PrimaryAttack( void )
 	// To make the firing framerate independent, we may have to fire more than one bullet here on low-framerate systems, 
 	// especially if the weapon we're firing has a really fast rate of fire.
 	int iBulletsToFire = 0;
-	float fireRate = GetFireRate();
+	float fireRate = GetFireRate( WEAPON_ATTACK_PRIMARY );
 
 	while ( m_flNextPrimaryAttack <= gpGlobals->curtime )
 	{
@@ -105,7 +105,7 @@ void CHL2MPMachineGun::PrimaryAttack( void )
 	FireBullets( info );
 
 	//Factor in the view kick
-	AddViewKick();
+	AddViewKick( 1.0f );
 	
 	if (!m_iClip1 && pPlayer->GetAmmoCount(m_iPrimaryAmmoType) <= 0)
 	{
@@ -204,13 +204,13 @@ int CHL2MPMachineGun::WeaponSoundRealtime( WeaponSound_t shoot_type )
 	if (m_flNextSoundTime < gpGlobals->curtime + dt)
 	{
 		WeaponSound( SINGLE_NPC, m_flNextSoundTime );
-		m_flNextSoundTime += GetFireRate();
+		m_flNextSoundTime += GetFireRate( WEAPON_ATTACK_PRIMARY );
 		numBullets++;
 	}
 	if (m_flNextSoundTime < gpGlobals->curtime + dt)
 	{
 		WeaponSound( SINGLE_NPC, m_flNextSoundTime );
-		m_flNextSoundTime += GetFireRate();
+		m_flNextSoundTime += GetFireRate( WEAPON_ATTACK_PRIMARY );
 		numBullets++;
 	}
 
