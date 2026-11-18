@@ -12,6 +12,7 @@
 #endif
 
 #include "ai_basenpc.h"
+#include "ai_navigator.h"
 
 //-----------------------------------------------------------------------------
 // Retail layout: 0x2c bytes after BASE_NPC (0xe38-0xe64 on CAI_BaseNPC,
@@ -23,35 +24,36 @@ class CAI_BaseAviator : public BASE_NPC
 	typedef BASE_NPC BaseClass;
 
 public:
-	virtual void	Spawn( void )										{ BaseClass::Spawn(); }
-	virtual void	Event_Killed( const CTakeDamageInfo &info )			{ BaseClass::Event_Killed( info ); }
-	virtual bool	OverrideMove( float flInterval )					{ return BaseClass::OverrideMove( flInterval ); }
+	CAI_BaseAviator()
+	{
+		m_flNearAttackDistance = 200.0f;
+		m_flFarAttackDistance = 1200.0f;
+	}
 
-	virtual float	GetCeilingDistance( void )							{ return 0.0f; }
-	virtual float	GetGroundDistance( void )							{ return 0.0f; }
-	virtual void	ValidateGoalPosition( Vector &vecGoal )				{ }
-	virtual void	ComputeIdealPosition( Vector &vecIdeal )			{ }
-	virtual void	ComputeDirection( Vector &vecDir )					{ }
-	virtual void	ComputeIdealAcceleration( Vector &vecAccel )		{ }
-	virtual void	ComputeLinearAcceleration( Vector &vecAccel )		{ }
-	virtual void	ComputeLinearVelocity( const Vector &vecAccel, const float &flInterval, Vector &vecVelocity ) { }
-	virtual void	ComputeLinearVelocity( const float &flInterval )	{ }
-	virtual void	ApplyVelocity( Vector &vecVelocity )				{ }
-	virtual void	GetFaceDirection( Vector &vecForward, Vector &vecRight, Vector &vecUp ) { }
-	virtual void	GetAngleLimits( float &flPitch, float &flYaw, float &flRoll ) { }
-	virtual void	ComputeAngularVelocity( const float &flInterval )	{ }
-	virtual void	UpdateAnimations( void )							{ }
+	virtual void	Spawn( void );
+	virtual void	Event_Killed( const CTakeDamageInfo &info );
+	virtual bool	OverrideMove( float flInterval );
+
+	virtual float	GetCeilingDistance( void )							{ return 64.0f; }
+	virtual float	GetGroundDistance( void )							{ return 128.0f; }
+	virtual void	ValidateGoalPosition( Vector &vecGoal );
+	virtual void	ComputeIdealPosition( Vector &vecIdeal );
+	virtual void	ComputeDirection( Vector &vecIdeal );
+	virtual void	ComputeIdealAcceleration( Vector &vecAccel );
+	virtual void	ComputeLinearAcceleration( Vector &vecAccel );
+	virtual void	ComputeLinearVelocity( const Vector &vecAccel, const float &flInterval, Vector &vecVelocity );
+	virtual void	ComputeLinearVelocity( const float &flInterval );
+	virtual void	ApplyVelocity( Vector &vecVelocity );
+	virtual void	GetFaceDirection( Vector &vecPitchDir, Vector &vecYawDir, Vector &vecRollDir );
+	virtual void	GetAngleLimits( float &flPitch, float &flYaw, float &flRoll );
+	virtual void	ComputeAngularVelocity( const float &flInterval );
+	virtual void	UpdateAnimations( void );
 	virtual void	SetPoses( const float &flInterval )					{ }
 	virtual float	GetSpeed( void )									{ return m_flSpeed; }
 	virtual void	SetSpeed( float flSpeed )							{ m_flSpeed = flSpeed; }
-	virtual float	GetSpeedRatio( void )								{ return 0.0f; }
-	virtual float	GetMaxSpeedRatio( void )							{ return 0.0f; }
-	virtual CBaseEntity *GetCurrentTarget( void )
-	{
-		if ( m_hCurTarget.ToInt() == INVALID_EHANDLE_INDEX )
-			return this->GetEnemy();
-		return m_hCurTarget.Get();
-	}
+	virtual float	GetSpeedRatio( void );
+	virtual float	GetMaxSpeedRatio( void );
+	virtual CBaseEntity *GetCurrentTarget( void );
 	virtual float	GetYawOffset( void )								{ return 0.0f; }
 	virtual float	GetMaxSpeed( void )									{ return 0.0f; }
 	virtual Vector	GetLinearAccel( void )								{ return vec3_origin; }
@@ -61,16 +63,365 @@ public:
 	virtual Vector2D GetVelPitchLimit( void )							{ return Vector2D( -360, 360 ); }
 	virtual Vector2D GetVelYawLimit( void )								{ return Vector2D( -360, 360 ); }
 	virtual Vector2D GetVelRollLimit( void )							{ return Vector2D( -360, 360 ); }
-	virtual Vector	GetMaxAngularAccel( void )							{ return vec3_origin; }
+	virtual Vector	GetMaxAngularAccel( void )							{ return Vector( 100, 200, 100 ); }
 
 protected:
-	Vector			m_vecUnknown00;			// +0x00 (names unknown)
-	float			m_flUnknown0C;			// +0x0c
+	Vector			m_vecIdealDirection;	// +0x00 (names unknown)
+	float			m_flIdealDistance;		// +0x0c
 	float			m_flNearAttackDistance;	// +0x10
 	float			m_flFarAttackDistance;	// +0x14
-	Vector			m_vecUnknown18;			// +0x18
+	Vector			m_vecUnknown18;			// +0x18 angular acceleration
 	float			m_flSpeed;				// +0x24
 	EHANDLE			m_hCurTarget;			// +0x28
 };
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+void CAI_BaseAviator<BASE_NPC>::Spawn( void )
+{
+	BaseClass::Spawn();
+
+	this->SetMoveType( MOVETYPE_FLY );
+	this->AddFlag( FL_FLY | FL_STEPMOVEMENT );
+
+	this->CapabilitiesClear();
+	this->CapabilitiesAdd( bits_CAP_MOVE_FLY | bits_CAP_MOVE_SHOOT );
+
+	this->SetNavType( NAV_FLY );
+	this->SetState( NPC_STATE_IDLE );
+
+	SetSpeed( GetMaxSpeed() );
+	m_vecUnknown18.x = m_vecUnknown18.y = m_vecUnknown18.z = 0.0f;
+}
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+void CAI_BaseAviator<BASE_NPC>::Event_Killed( const CTakeDamageInfo &info )
+{
+	if ( this->GetFlags() & FL_SWIM )
+	{
+		IPhysicsObject *pPhysObj = this->VPhysicsGetObject();
+		if ( pPhysObj )
+		{
+			Msg( "Float!\n" );
+			pPhysObj->SetBuoyancyRatio( 1.0f );
+		}
+	}
+
+	BaseClass::Event_Killed( info );
+}
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+bool CAI_BaseAviator<BASE_NPC>::OverrideMove( float flInterval )
+{
+	this->SetGroundEntity( NULL );
+	this->Forget( bits_MEMORY_TURNING );
+
+	Vector vecIdeal;
+	ComputeIdealPosition( vecIdeal );
+	ComputeDirection( vecIdeal );
+	ComputeLinearVelocity( flInterval );
+	ComputeAngularVelocity( flInterval );
+	UpdateAnimations();
+	SetPoses( flInterval );
+
+	return true;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Keep the goal away from ceilings, floors and the walls between us
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+void CAI_BaseAviator<BASE_NPC>::ValidateGoalPosition( Vector &vecGoal )
+{
+	trace_t tr;
+
+	float flCeiling = GetCeilingDistance() + NAI_Hull::Maxs( this->GetHullType() ).z;
+	UTIL_TraceHull( vecGoal, vecGoal + Vector( 0, 0, flCeiling ), this->GetHullMins(), this->GetHullMaxs(), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
+	if ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid )
+	{
+		vecGoal.x = tr.endpos.x;
+		vecGoal.y = tr.endpos.y;
+		vecGoal.z = tr.endpos.z + flCeiling * ( 1.0f - tr.fraction );
+	}
+
+	float flGround = -( GetGroundDistance() + fabs( NAI_Hull::Mins( this->GetHullType() ).z ) );
+	UTIL_TraceHull( vecGoal, vecGoal + Vector( 0, 0, flGround ), this->GetHullMins(), this->GetHullMaxs(), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
+	if ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid )
+	{
+		vecGoal.x = tr.endpos.x;
+		vecGoal.y = tr.endpos.y;
+		vecGoal.z = tr.endpos.z + flGround * ( 1.0f - tr.fraction );
+	}
+
+	UTIL_TraceHull( this->GetAbsOrigin(), vecGoal, this->GetHullMins(), this->GetHullMaxs(), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
+	if ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid )
+	{
+		vecGoal = tr.endpos + tr.plane.normal * ( this->GetHullMaxs() - this->GetHullMins() ).Length();
+	}
+}
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+void CAI_BaseAviator<BASE_NPC>::ComputeIdealPosition( Vector &vecIdeal )
+{
+	if ( this->GetNavigator() && this->GetNavigator()->IsGoalActive() )
+	{
+		float flTolerance = ( this->GetNavigator()->GetGoalTolerance() == 0.0f ) ? NAI_Hull::Width( this->GetHullType() ) : this->GetNavigator()->GetGoalTolerance();
+
+		AI_ProgressFlyPathParams_t params( ( this->GetFlags() & FL_SWIM ) ? MASK_NPCSOLID : ( MASK_NPCSOLID | CONTENTS_WATER ), flTolerance );
+		params.SetCurrent( GetCurrentTarget(), false );
+
+		switch ( this->GetNavigator()->ProgressFlyPath( params ) )
+		{
+		case AINPP_NO_CHANGE:
+		case AINPP_ADVANCED:
+			vecIdeal = this->GetNavigator()->GetCurWaypointPos();
+			if ( this->GetNavigator()->GetGoalType() == GOALTYPE_LOCATION || this->GetNavigator()->GetGoalType() == GOALTYPE_LOCATION_NEAREST_NODE )
+				return;
+
+			ValidateGoalPosition( vecIdeal );
+			return;
+
+		case AINPP_COMPLETE:
+			this->TaskMovementComplete();
+			return;
+
+		default:
+			break;
+		}
+	}
+
+	if ( this->GetEnemy() && this->GetEnemy()->IsAlive() )
+	{
+		vecIdeal = this->GetEnemy()->GetAbsOrigin();
+	}
+	else
+	{
+		vecIdeal = this->GetAbsOrigin();
+	}
+
+	ValidateGoalPosition( vecIdeal );
+}
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+void CAI_BaseAviator<BASE_NPC>::ComputeDirection( Vector &vecIdeal )
+{
+	VectorSubtract( vecIdeal, this->GetAbsOrigin(), m_vecIdealDirection );
+	m_flIdealDistance = VectorNormalize( m_vecIdealDirection );
+}
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+void CAI_BaseAviator<BASE_NPC>::ComputeIdealAcceleration( Vector &vecAccel )
+{
+	float flSpeed = GetSpeed() * MIN( m_flIdealDistance / m_flNearAttackDistance, 1.0f );
+	VectorScale( m_vecIdealDirection, flSpeed, vecAccel );
+	vecAccel -= this->GetAbsVelocity();
+}
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+void CAI_BaseAviator<BASE_NPC>::ComputeLinearAcceleration( Vector &vecAccel )
+{
+	Vector vecIdealAccel;
+	ComputeIdealAcceleration( vecIdealAccel );
+
+	Vector vecForward, vecRight, vecUp;
+	this->GetVectors( &vecForward, &vecRight, &vecUp );
+
+	vecAccel.x = clamp( DotProduct( vecIdealAccel, vecForward ), -GetLinearAccel().x, GetLinearAccel().x );
+	vecAccel.y = clamp( DotProduct( vecIdealAccel, vecRight ), -GetLinearAccel().y, GetLinearAccel().y );
+	vecAccel.z = clamp( DotProduct( vecIdealAccel, vecUp ), -GetLinearAccel().z, GetLinearAccel().z );
+}
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+void CAI_BaseAviator<BASE_NPC>::ComputeLinearVelocity( const Vector &vecAccel, const float &flInterval, Vector &vecVelocity )
+{
+	Vector vecForward, vecRight, vecUp;
+	this->GetVectors( &vecForward, &vecRight, &vecUp );
+
+	vecVelocity = this->GetAbsVelocity();
+	vecVelocity += vecForward * vecAccel.x * flInterval;
+	vecVelocity += vecRight * vecAccel.y * flInterval;
+	vecVelocity += vecUp * vecAccel.z * flInterval;
+
+	if ( vecVelocity.Length() > GetSpeed() )
+	{
+		VectorNormalize( vecVelocity );
+		vecVelocity *= GetSpeed();
+	}
+}
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+void CAI_BaseAviator<BASE_NPC>::ComputeLinearVelocity( const float &flInterval )
+{
+	Vector vecVelocity;
+	Vector vecAccel;
+	ComputeLinearAcceleration( vecAccel );
+	ComputeLinearVelocity( vecAccel, flInterval, vecVelocity );
+
+	ApplyVelocity( vecVelocity );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Slide along whatever we're about to fly into
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+void CAI_BaseAviator<BASE_NPC>::ApplyVelocity( Vector &vecVelocity )
+{
+	trace_t tr;
+	UTIL_TraceHull( this->GetAbsOrigin(), this->GetAbsOrigin() + vecVelocity, this->GetHullMins(), this->GetHullMaxs(), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
+
+	if ( tr.fraction < 1.0f && ( tr.DidHitWorld() || ( tr.m_pEnt && !( tr.m_pEnt == this->GetEnemy() && this->m_flNextAttack < gpGlobals->curtime ) ) ) )
+	{
+		Vector vecNormal;
+		if ( tr.DidHitWorld() )
+		{
+			vecNormal = tr.plane.normal;
+		}
+		else
+		{
+			vecNormal = CrossProduct( vecVelocity, CrossProduct( vecVelocity, tr.endpos - this->GetAbsOrigin() ) );
+			VectorNormalize( vecNormal );
+		}
+
+		float flFraction = clamp( tr.fraction, 0.1f, 1.0f );
+		vecVelocity += vecNormal * GetLinearAccel() * ( 1.0f - flFraction );
+	}
+
+	this->SetAbsVelocity( vecVelocity );
+}
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+void CAI_BaseAviator<BASE_NPC>::GetFaceDirection( Vector &vecPitchDir, Vector &vecYawDir, Vector &vecRollDir )
+{
+	if ( GetCurrentTarget() )
+	{
+		VectorSubtract( GetCurrentTarget()->GetAbsOrigin(), this->GetAbsOrigin(), vecYawDir );
+	}
+	else
+	{
+		vecYawDir = m_vecIdealDirection;
+	}
+	VectorNormalize( vecYawDir );
+
+	vecPitchDir = this->GetAbsVelocity();
+	VectorNormalize( vecPitchDir );
+	vecRollDir = vecPitchDir;
+
+	if ( GetCurrentTarget() && this->GetAbsOrigin().z > GetCurrentTarget()->GetAbsOrigin().z )
+	{
+		vecPitchDir = -vecPitchDir;
+	}
+}
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+void CAI_BaseAviator<BASE_NPC>::GetAngleLimits( float &flPitch, float &flYaw, float &flRoll )
+{
+	Vector vecForward, vecRight, vecUp;
+	this->GetVectors( &vecForward, &vecRight, &vecUp );
+
+	Vector vecPitchDir, vecYawDir, vecRollDir;
+	GetFaceDirection( vecPitchDir, vecYawDir, vecRollDir );
+
+	flPitch = RAD2DEG( asin( DotProduct( vecForward, vecPitchDir ) ) );
+	flPitch = clamp( flPitch, GetThetaPitchLimit().x, GetThetaPitchLimit().y );
+
+	flYaw = ( vecYawDir.x == 0.0f && vecYawDir.y == 0.0f ) ? 0.0f : RAD2DEG( atan2( vecYawDir.y, vecYawDir.x ) );
+	flYaw = clamp( flYaw, GetThetaYawLimit().x, GetThetaYawLimit().y ) + GetYawOffset();
+
+	flRoll = RAD2DEG( asin( DotProduct( vecRight, vecRollDir ) ) );
+	flRoll = clamp( flRoll, GetThetaRollLimit().x, GetThetaRollLimit().y );
+}
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+void CAI_BaseAviator<BASE_NPC>::ComputeAngularVelocity( const float &flInterval )
+{
+	float flPitch, flYaw, flRoll;
+	GetAngleLimits( flPitch, flYaw, flRoll );
+
+	float flTime = flInterval + 0.5f;
+	float flAccel = 2.0f * ( AngleDiff( flPitch, AngleNormalize( this->GetLocalAngles().x ) ) - flTime * this->GetLocalAngularVelocity().x ) / ( flTime * flTime );
+	flAccel = clamp( flAccel, -GetMaxAngularAccel().x, GetMaxAngularAccel().x );
+	m_vecUnknown18.x += clamp( ( flAccel - m_vecUnknown18.x ) / flInterval, -1000.0f, 1000.0f ) * flInterval;
+
+	flTime = flInterval + 0.5f;
+	flAccel = 2.0f * ( AngleDiff( flYaw, AngleNormalize( this->GetLocalAngles().y ) ) - flTime * this->GetLocalAngularVelocity().y ) / ( flTime * flTime );
+	flAccel = clamp( flAccel, -GetMaxAngularAccel().y, GetMaxAngularAccel().y );
+	m_vecUnknown18.y += clamp( ( flAccel - m_vecUnknown18.y ) / flInterval, -1000.0f, 1000.0f ) * flInterval;
+
+	flTime = flInterval + 0.5f;
+	flAccel = 2.0f * ( AngleDiff( flRoll, AngleNormalize( this->GetLocalAngles().z ) ) - flTime * this->GetLocalAngularVelocity().z ) / ( flTime * flTime );
+	flAccel = clamp( flAccel, -GetMaxAngularAccel().z, GetMaxAngularAccel().z );
+	m_vecUnknown18.z += clamp( ( flAccel - m_vecUnknown18.z ) / flInterval, -1000.0f, 1000.0f ) * flInterval;
+
+	QAngle angVelocity;
+	angVelocity.x = m_vecUnknown18.x * flInterval + this->GetLocalAngularVelocity().x;
+	angVelocity.y = m_vecUnknown18.y * flInterval + this->GetLocalAngularVelocity().y;
+	angVelocity.z = m_vecUnknown18.z * flInterval + this->GetLocalAngularVelocity().z;
+	angVelocity.x = clamp( angVelocity.x, GetVelPitchLimit().x, GetVelPitchLimit().y );
+	angVelocity.y = clamp( angVelocity.y, GetVelYawLimit().x, GetVelYawLimit().y );
+	angVelocity.z = clamp( angVelocity.z, GetVelRollLimit().x, GetVelRollLimit().y );
+
+	this->SetLocalAngularVelocity( angVelocity );
+}
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+void CAI_BaseAviator<BASE_NPC>::UpdateAnimations( void )
+{
+	if ( this->GetActivity() == ACT_IDLE && this->GetNavigator() && this->GetNavigator()->IsGoalActive() && this->GetNavigator()->GetMovementActivity() != ACT_INVALID )
+	{
+		this->SetIdealActivity( this->GetNavigator()->GetMovementActivity() );
+	}
+}
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+float CAI_BaseAviator<BASE_NPC>::GetSpeedRatio( void )
+{
+	return this->GetAbsVelocity().Length() / GetSpeed();
+}
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+float CAI_BaseAviator<BASE_NPC>::GetMaxSpeedRatio( void )
+{
+	return this->GetAbsVelocity().Length() / GetMaxSpeed();
+}
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+CBaseEntity *CAI_BaseAviator<BASE_NPC>::GetCurrentTarget( void )
+{
+	if ( m_hCurTarget.ToInt() == INVALID_EHANDLE_INDEX )
+		return this->GetEnemy();
+
+	return m_hCurTarget.Get();
+}
 
 #endif // AI_BASEAVIATOR_H

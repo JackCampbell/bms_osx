@@ -49,18 +49,10 @@ index 5ca083ab..83407234 100644
  {
  	AddEFlags( EFL_DORMANT );
 diff --git a/game/server/baseentity.h b/game/server/baseentity.h
-index 359d9917..7a8b8a93 100644
+index 359d9917..3a0b8802 100644
 --- a/game/server/baseentity.h
 +++ b/game/server/baseentity.h
-@@ -213,6 +213,7 @@ struct inputdata_t
- 	CBaseEntity *pCaller;			// The entity that fired this particular output.
- 	variant_t value;				// The data parameter for this output.
- 	int nOutputID;					// The unique ID of the output that was fired.
-+
- };
- 
- // Serializable list of context as set by entity i/o and used for deducing proper
-@@ -1968,6 +1969,20 @@ inline void CBaseEntity::SetName( string_t newName )
+@@ -1968,6 +1968,20 @@ inline void CBaseEntity::SetName( string_t newName )
  }
  
  
@@ -81,7 +73,7 @@ index 359d9917..7a8b8a93 100644
  FORCEINLINE bool NamesMatch( const char *pszQuery, string_t nameToMatch )
  {
  	if ( nameToMatch == NULL_STRING )
-@@ -2006,30 +2021,11 @@ FORCEINLINE bool NamesMatch( const char *pszQuery, string_t nameToMatch )
+@@ -2006,30 +2020,11 @@ FORCEINLINE bool NamesMatch( const char *pszQuery, string_t nameToMatch )
  	return false;
  }
  
@@ -113,7 +105,7 @@ index 359d9917..7a8b8a93 100644
  }
  
  inline const char* CBaseEntity::GetClassname()
-@@ -2042,7 +2038,7 @@ inline bool CBaseEntity::ClassMatches( string_t nameStr )
+@@ -2042,7 +2037,7 @@ inline bool CBaseEntity::ClassMatches( string_t nameStr )
  {
  	if ( IDENT_STRINGS(m_iClassname, nameStr ) )
  		return true;

@@ -103,3 +103,35 @@ slot 121 `MakeTracer` is `CBaseCombatCharacter::MakeTracer` in retail (ours reso
 `CBasePlayer::MakeTracer`), slots 130/131 `NetworkStateChanged_m_iMaxHealth` are implemented by
 `CBaseCombatCharacter` (ours inherit `CBaseEntity`'s), and `WantsLagCompensationOnEntity`
 takes `CBitVec<4096>` (`MAX_EDICT_BITS` 12, already requested from bms-headers).
+
+## Nav headers (for bms-cb-ai-r3) and the nav base classes (for bms-server-r2)
+
+- `game/server/bms/bm_nav_area.h` and `bm_nav_mesh.h` now exist: `CBlackMesaNavArea` (retail members after
+  `CNavArea`: visited index, game attribute flags, combat intensity, combat `IntervalTimer`, potentially-visible
+  actor vector; +40 bytes), `FindRandomSpot() const` (returns `Vector`), static `m_nNextGameVistedIndex`;
+  `CBlackMesaNavMesh` (+4 bytes) with `CollectPlayerBaseAreas( CUtlVector<CBlackMesaNavArea *> & ) const` and a
+  `BlackMesaNavMesh()` accessor. `director_scenario_survival.cpp` can drop its local declarations.
+- bms-server-r2: retail `CNavArea` is 352 bytes (ours 332) and has `virtual void Dump( CUtlBuffer & ) const`
+  at slot 17 plus `AddPotentiallyVisibleActor`, `RemovePotentiallyVisibleActor`, `OnCombat`,
+  `GetCombatIntensity` at slots 38-41 (TF2's `CTFNavArea` versions moved into the base); retail `CNavMesh`
+  has `virtual void Dump() const` at slot 13 and `sizeof` 0x5cc (`check_layouts.py --only CNavArea CNavMesh`).
+  `bm_nav_area.h` declares those virtuals itself until the base has them.
+
+## Client build of the shared weapon headers (for bms-ccl-npc-weapons, bms-client-r2)
+
+- `bms_weapon_base.h`, the melee/ironsights/thrown bases, `bms_basedetenator.h` and `bms_viewmodel.h` compile
+  with the client.so flags (probe `devtools/bytematch/bms/cb-weapons/probe/client_weapon_headers.cpp`,
+  `cb-weapons/ccc.sh`). `Operator_HandleAnimEvent`/`Operator_ForceNPCFire` are server-only;
+  `C_BlackMesaBaseWeapon` adds the client-only `virtual float GetChargeLevel() const { return 0.0f; }`
+  between `GetImpactSoundRadius` and `OnSprintEntered`, i.e. retail client slot 479 (the client order is
+  otherwise the server's 24 virtuals; `C_Weapon_Tau` overrides it). The absolute client slot numbers still
+  depend on `C_BaseCombatWeapon`, which is 25 slots short of retail (461) in our tree
+  (`check_layouts.py --context client --only C_BaseCombatWeapon`).
+- `bms_basedetenator.h` now declares `C_BlackMesaBaseDetonator` (`ClientThink`, `ObjectCaps`, `OnDataChanged`,
+  new `CanBePickedUp() const`; networked `m_hThrower`, `m_hOriginalThrower`, `m_bShouldAttempNearMiss`) and
+  `C_BlackMesaBaseProjectile` (`Precache`, `PostDataUpdate`, `PhysicsSolidMaskForEntity`, `m_vInitialVelocity`)
+  for the hornet, plus the server `CBlackMesaBaseProjectile` (sizeof 1312). Retail client
+  `C_BaseEntity` slot 208 is `IsDetonator()` (detonators return true); `c_baseentity.h` does not declare it.
+- `CBlackMesaPlayer::GetActiveBlackMesaWeapon() const` is defined (byte-exact on the server) in
+  `game/shared/bms/bms_player_shared.cpp`; the client needs the same declaration in `c_bms_player.h`
+  (server side: `requests/cb-weapons-player.patch`).
