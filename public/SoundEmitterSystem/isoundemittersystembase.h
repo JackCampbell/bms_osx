@@ -48,6 +48,10 @@ struct CSoundParameters
 		count		= 0;
 
 		delay_msec	= 0;
+
+		bpm			= 0.0f;
+		signature	= 0.0f;
+		fadetime	= 0.0f;
 	}
 
 	int				channel;
@@ -60,6 +64,9 @@ struct CSoundParameters
 	int				count;
 	char 			soundname[ 128 ];
 	int				delay_msec;
+	float			bpm;
+	float			signature;
+	float			fadetime;
 };
 
 // A bit of a hack, but these are just utility function which are implemented in the SouneParametersInternal.cpp file which all users of this lib also compile
@@ -145,6 +152,9 @@ struct CSoundParametersInternal
 	bool		HadMissingWaveFiles() const					{ return had_missing_wave_files; }
 	bool		UsesGenderToken() const						{ return uses_gender_token; }
 	bool		ShouldPreload() const						{ return m_bShouldPreload; }
+	float		GetBPM() const								{ return m_flBPM; }
+	float		GetSignature() const						{ return m_flSignature; }
+	float		GetFadeTime() const							{ return m_flFadeTime; }
 
 	void		SetChannel( int newChannel )				{ channel = newChannel; }
 	void		SetVolume( float start, float range = 0.0 )	{ volume.start = start; volume.range = range; }
@@ -155,6 +165,9 @@ struct CSoundParametersInternal
 	void		SetOnlyPlayToOwner( bool b )				{ play_to_owner_only = b; }
 	void		SetHadMissingWaveFiles( bool b )			{ had_missing_wave_files = b; }
 	void		SetUsesGenderToken( bool b )				{ uses_gender_token = b; }
+	void		SetBPM( float flBPM )						{ m_flBPM = flBPM; }
+	void		SetSignature( float flSignature )			{ m_flSignature = flSignature; }
+	void		SetFadeTime( float flFadeTime )				{ m_flFadeTime = flFadeTime; }
 
 	void		AddSoundName( const SoundFile &soundFile )	{ AddToTail( &m_pSoundNames, &m_nSoundNames, soundFile ); }
 	int			NumSoundNames() const						{ return m_nSoundNames; }
@@ -190,6 +203,10 @@ private:
 	bool			m_bShouldPreload:1;
 
 	byte			reserved;						// 28
+
+	float			m_flBPM;						// 32
+	float			m_flSignature;					// 36
+	float			m_flFadeTime;					// 40
 
 
 };

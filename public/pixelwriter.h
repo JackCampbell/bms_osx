@@ -151,6 +151,19 @@ FORCEINLINE_PIXEL void CPixelWriter::SetPixelMemory( ImageFormat format, void* p
 		m_nFlags |= PIXELWRITER_USING_FLOAT_FORMAT;
 		break;
 
+	case IMAGE_FORMAT_G16R16F:
+		m_Size = 4;
+		m_RShift = 16;
+		m_GShift = 0;
+		m_BShift = 0;
+		m_AShift = 0;
+		m_RMask = 0xFFFF;
+		m_GMask = 0xFFFF;
+		m_BMask = 0x0;
+		m_AMask = 0x0;
+		m_nFlags |= PIXELWRITER_USING_FLOAT_FORMAT | PIXELWRITER_USING_16BIT_FLOAT_FORMAT;
+		break;
+
 	case IMAGE_FORMAT_RGBA16161616F:
 		m_Size = 8;
 		m_RShift = 0;
@@ -162,6 +175,19 @@ FORCEINLINE_PIXEL void CPixelWriter::SetPixelMemory( ImageFormat format, void* p
 		m_BMask = 0xFFFF;
 		m_AMask = 0xFFFF;
 		m_nFlags |= PIXELWRITER_USING_FLOAT_FORMAT | PIXELWRITER_USING_16BIT_FLOAT_FORMAT;
+		break;
+
+	case IMAGE_FORMAT_R16F:
+		m_Size = 2;
+		m_RShift = 0;
+		m_GShift = 0;
+		m_BShift = 0;
+		m_AShift = 0;
+		m_RMask = 0xFFFF;
+		m_GMask = 0x0;
+		m_BMask = 0x0;
+		m_AMask = 0x0;
+		m_nFlags |= PIXELWRITER_USING_FLOAT_FORMAT;
 		break;
 
 	case IMAGE_FORMAT_RGBA8888:

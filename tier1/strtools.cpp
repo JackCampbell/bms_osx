@@ -492,7 +492,7 @@ int V_atoi( const char *str )
 	return (int)V_atoi64( str );
 }
 
-float V_atof (const char *str)
+double V_atod(const char *str)
 {
 	AssertValidStringPtr( str );
 	double			val;
@@ -590,6 +590,12 @@ float V_atof (const char *str)
 
 	return val*sign;
 }
+
+float V_atof(const char *str)
+{
+	return V_atod( str );
+}
+#line 593
 
 //-----------------------------------------------------------------------------
 // Normalizes a float string in place.  
