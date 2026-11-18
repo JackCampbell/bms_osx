@@ -44,7 +44,7 @@
 #include "engine/IEngineSound.h"
 #include "props.h"
 #include "hl2_gamerules.h"
-#include "weapon_physcannon.h"
+#include "bms_player.h"
 #include "ammodef.h"
 #include "vehicle_base.h"
 #include "physics_prop_ragdoll.h"
@@ -606,17 +606,10 @@ int CAI_BaseZombie::MeleeAttack1Conditions ( float flDot, float flDist )
 			// If the player is holding an object, knock it down.
 			if( GetEnemy()->IsPlayer() )
 			{
-				CBasePlayer *pPlayer = ToBasePlayer( GetEnemy() );
-
-				Assert( pPlayer != NULL );
+				CBlackMesaPlayer *pPlayer = static_cast<CBlackMesaPlayer *>( GetEnemy() );
 
 				// Is the player carrying something?
-				CBaseEntity *pObject = GetPlayerHeldEntity(pPlayer);
-
-				if( !pObject )
-				{
-					pObject = PhysCannonGetHeldEntity( pPlayer->GetActiveWeapon() );
-				}
+				CBaseEntity *pObject = pPlayer->GetHeldObject();
 
 				if( pObject )
 				{
@@ -652,13 +645,13 @@ int CAI_BaseZombie::MeleeAttack1Conditions ( float flDot, float flDist )
 	if( tr.fraction == 1.0 || !tr.m_pEnt )
 	{
 
-#ifdef HL2_EPISODIC
+
 
 		// If our trace was unobstructed but we were shooting 
 		if ( GetEnemy() && GetEnemy()->Classify() == CLASS_BULLSEYE )
 			return COND_CAN_MELEE_ATTACK1;
 
-#endif // HL2_EPISODIC
+
 
 		// This attack would miss completely. Trick the zombie into moving around some more.
 		return COND_TOO_FAR_TO_ATTACK;
@@ -698,7 +691,7 @@ int CAI_BaseZombie::MeleeAttack1Conditions ( float flDot, float flDist )
 		}
 	}
 
-#ifdef HL2_EPISODIC
+
 
 	if ( !tr.m_pEnt->IsWorld() && GetEnemy() && GetEnemy()->GetGroundEntity() == tr.m_pEnt )
 	{
@@ -710,7 +703,7 @@ int CAI_BaseZombie::MeleeAttack1Conditions ( float flDot, float flDist )
 	if ( GetEnemy() && GetEnemy()->Classify() == CLASS_BULLSEYE )
 		return COND_CAN_MELEE_ATTACK1;
 
-#endif // HL2_EPISODIC
+
 
 	// Move around some more
 	return COND_TOO_FAR_TO_ATTACK;
@@ -755,6 +748,11 @@ float CAI_BaseZombie::GetHitgroupDamageMultiplier( int iHitGroup, const CTakeDam
 void CAI_BaseZombie::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator )
 {
 	CTakeDamageInfo infoCopy = info;
+
+	if ( ptr->hitgroup != HITGROUP_HEAD && !( infoCopy.GetDamageType() & DMG_BLAST ) )
+	{
+		infoCopy.ScaleDamage( sk_zombie_dmg_take_scale.GetFloat() );
+	}
 
 	// Keep track of headshots so we can determine whether to pop off our headcrab.
 	if (ptr->hitgroup == HITGROUP_HEAD)
@@ -1306,8 +1304,6 @@ void CAI_BaseZombie::CopyRenderColorTo( CBaseEntity *pOther )
 CBaseEntity *CAI_BaseZombie::ClawAttack( float flDist, int iDamage, QAngle &qaViewPunch, Vector &vecVelocityPunch, int BloodOrigin  )
 {
 	// Added test because claw attack anim sometimes used when for cases other than melee
-	int iDriverInitialHealth = -1;
-	CBaseEntity *pDriver = NULL;
 	if ( GetEnemy() )
 	{
 		trace_t	tr;
@@ -1315,26 +1311,6 @@ CBaseEntity *CAI_BaseZombie::ClawAttack( float flDist, int iDamage, QAngle &qaVi
 
 		if ( tr.fraction < 1.0f )
 			return NULL;
-
-		// CheckTraceHullAttack() can damage player in vehicle as side effect of melee attack damaging physics objects, which the car forwards to the player
-		// need to detect this to get correct damage effects
-		CBaseCombatCharacter *pCCEnemy = ( GetEnemy() != NULL ) ? GetEnemy()->MyCombatCharacterPointer() : NULL;
-		CBaseEntity *pVehicleEntity;
-		if ( pCCEnemy != NULL && ( pVehicleEntity = pCCEnemy->GetVehicleEntity() ) != NULL )
-		{
-			if ( pVehicleEntity->GetServerVehicle() && dynamic_cast<CPropVehicleDriveable *>(pVehicleEntity) )
-			{
-				pDriver = static_cast<CPropVehicleDriveable *>(pVehicleEntity)->GetDriver();
-				if ( pDriver && pDriver->IsPlayer() )
-				{
-					iDriverInitialHealth = pDriver->GetHealth();
-				}
-				else
-				{
-					pDriver = NULL;
-				}
-			}
-		}
 	}
 
 	//
@@ -1357,11 +1333,6 @@ CBaseEntity *CAI_BaseZombie::ClawAttack( float flDist, int iDamage, QAngle &qaVi
 	{
 		// Try to hit them with a trace
 		pHurt = CheckTraceHullAttack( flDist, vecMins, vecMaxs, iDamage, DMG_SLASH );
-	}
-
-	if ( pDriver && iDriverInitialHealth != pDriver->GetHealth() )
-	{
-		pHurt = pDriver;
 	}
 
 	if ( !pHurt && m_hPhysicsEnt != NULL && IsCurSchedule(SCHED_ZOMBIE_ATTACKITEM) )
@@ -2339,8 +2310,7 @@ void CAI_BaseZombie::Event_Killed( const CTakeDamageInfo &info )
 //---------------------------------------------------------
 bool CAI_BaseZombie::BecomeRagdoll( const CTakeDamageInfo &info, const Vector &forceVector )
 {
-	bool bKilledByVehicle = ( ( info.GetDamageType() & DMG_VEHICLE ) != 0 );
-	if( m_fIsTorso || !IsChopped(info) || bKilledByVehicle )
+	if( m_fIsTorso || !IsChopped(info) )
 	{
 		return BaseClass::BecomeRagdoll( info, forceVector );
 	}

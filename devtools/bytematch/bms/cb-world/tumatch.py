@@ -30,6 +30,9 @@ MOVES = [
     ('game/server/bms/inboundtramhack.cpp', 'game/server/bms/bms_dm_entityfilter.cpp', 0x66d640, 0x66d780),
     # bms_bot_temp's text starts with its CServerGameTags registration and BotPutInServer
     ('game/server/bms/bms_auto_map_loader.cpp', 'game/server/bms/bms_bot_temp.cpp', 0x5dcfe0, 0x5dd190),
+    # bms_client's and bms_game_instance_data's text precede bms_hitgroup_special's DoHitBoxGroupSpecial
+    ('game/server/bms/bms_hitgroup_special.cpp', 'game/server/bms/bms_client.cpp', 0x5dec50, 0x5df330),
+    ('game/server/bms/bms_hitgroup_special.cpp', 'game/server/bms/bms_game_instance_data.cpp', 0x5df330, 0x5e1910),
     # IDirectorSpawnObject's inline destructor is director_spawn_object's COMDAT tail
     ('game/server/bms/cratespewmanager.cpp', 'game/server/bms/coop/director_spawn_object.cpp', 0x636eb0, 0x636f00),
 ]

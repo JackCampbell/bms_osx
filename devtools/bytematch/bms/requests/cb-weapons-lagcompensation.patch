@@ -1,0 +1,56 @@
+diff --git a/game/server/ilagcompensationmanager.h b/game/server/ilagcompensationmanager.h
+index a28af1b7..f6abaf2d 100644
+--- a/game/server/ilagcompensationmanager.h
++++ b/game/server/ilagcompensationmanager.h
+@@ -15,6 +15,13 @@ class CBaseEntity;
+ class CBasePlayer;
+ class CUserCmd;
+ 
++enum LagCompensationType
++{
++	LAG_COMPENSATE_BOUNDS,
++	LAG_COMPENSATE_HITBOXES,
++	LAG_COMPENSATE_HITBOXES_ALONG_RAY,
++};
++
+ //-----------------------------------------------------------------------------
+ // Purpose: This is also an IServerSystem
+ //-----------------------------------------------------------------------------
+@@ -22,7 +29,12 @@ abstract_class ILagCompensationManager
+ {
+ public:
+ 	// Called during player movement to set up/restore after lag compensation
+-	virtual void	StartLagCompensation( CBasePlayer *player, CUserCmd *cmd ) = 0;
++	virtual void	StartLagCompensation(
++		CBasePlayer *player,
++		LagCompensationType lagCompensationType,
++		const Vector& weaponPos = vec3_origin,
++		const QAngle &weaponAngles = vec3_angle,
++		float weaponRange = 0.0f ) = 0;
+ 	virtual void	FinishLagCompensation( CBasePlayer *player ) = 0;
+ 	virtual bool	IsCurrentlyDoingLagCompensation() const = 0;
+ 
+diff --git a/game/server/player_lagcompensation.cpp b/game/server/player_lagcompensation.cpp
+index 8b5ed80b..48e7a117 100644
+--- a/game/server/player_lagcompensation.cpp
++++ b/game/server/player_lagcompensation.cpp
+@@ -192,7 +192,7 @@ public:
+ 	// ILagCompensationManager stuff
+ 
+ 	// Called during player movement to set up/restore after lag compensation
+-	void			StartLagCompensation( CBasePlayer *player, CUserCmd *cmd );
++	void			StartLagCompensation( CBasePlayer *player, LagCompensationType lagCompensationType, const Vector& weaponPos, const QAngle &weaponAngles, float weaponRange );
+ 	void			FinishLagCompensation( CBasePlayer *player );
+ 
+ 	bool			IsCurrentlyDoingLagCompensation() const OVERRIDE { return m_isCurrentlyDoingCompensation; }
+@@ -328,8 +328,9 @@ void CLagCompensationManager::FrameUpdatePostEntityThink()
+ }
+ 
+ // Called during player movement to set up/restore after lag compensation
+-void CLagCompensationManager::StartLagCompensation( CBasePlayer *player, CUserCmd *cmd )
++void CLagCompensationManager::StartLagCompensation( CBasePlayer *player, LagCompensationType lagCompensationType, const Vector& weaponPos, const QAngle &weaponAngles, float weaponRange )
+ {
++	CUserCmd *cmd = player->GetCurrentCommand();
+ 	Assert( !m_isCurrentlyDoingCompensation );
+ 
+ 	//DONT LAG COMP AGAIN THIS FRAME IF THERES ALREADY ONE IN PROGRESS

@@ -8,10 +8,16 @@ set -euo pipefail
 cd "$(dirname "$0")/../../../.."
 PATHS="public common game/server game/shared"
 if [ "${1:-}" = "-r" ]; then
-  git diff --name-only HEAD -- $PATHS | grep -v '/bms/' | xargs -r git checkout HEAD --
+  # everything the overlay touched: other lanes' files, including ones under bms/ that aren't this lane's TUs
+  git diff --name-only HEAD -- $PATHS | grep -vxF -f devtools/bytematch/bms/cb-ai/files.txt \
+    | grep -vE '^game/(server|shared)/bms/.*\.h$' | xargs -r git checkout HEAD --
   exit 0
 fi
 for p in devtools/bytematch/bms/requests/server-r2-*.patch devtools/bytematch/bms/requests/cb-ai-*.patch; do
-  git apply --whitespace=nowarn "$p"
+  if git apply -R --check "$p" 2>/dev/null; then
+    echo "landed: $p"
+  else
+    git apply --whitespace=nowarn "$p"
+  fi
 done
 git status --short -- $PATHS | wc -l | xargs echo "overlay files:"

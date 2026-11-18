@@ -643,7 +643,7 @@ class CEnvShooter : public CGibShooter
 public:
 	DECLARE_CLASS( CEnvShooter, CGibShooter );
 
-	CEnvShooter() { m_flGibGravityScale = 1.0f; }
+	CEnvShooter() { m_flGibGravityScale = 1.0f; m_cBloodColor = DONT_BLEED; m_bKillOnImpact = false; }
 	void		Precache( void );
 	bool		KeyValue( const char *szKeyName, const char *szValue );
 
@@ -656,10 +656,12 @@ public:
 	int m_nSkin;
 	float m_flGibScale;
 	float m_flGibGravityScale;
+	int m_cBloodColor;
+	bool m_bKillOnImpact;
+	float m_flGibDamage;
+	string_t m_pGibSound;
 
-#if HL2_EPISODIC
 	float m_flMassOverride;	// allow designer to force a mass for gibs in some cases
-#endif
 };
 
 BEGIN_DATADESC( CEnvShooter )
@@ -667,10 +669,12 @@ BEGIN_DATADESC( CEnvShooter )
 	DEFINE_KEYFIELD( m_nSkin, FIELD_INTEGER, "skin" ),
 	DEFINE_KEYFIELD( m_flGibScale, FIELD_FLOAT ,"scale" ),
 	DEFINE_KEYFIELD( m_flGibGravityScale, FIELD_FLOAT, "gibgravityscale" ),
+	DEFINE_KEYFIELD( m_bKillOnImpact, FIELD_BOOLEAN, "touchkill" ),
+	DEFINE_KEYFIELD( m_flGibDamage, FIELD_FLOAT, "gibdamage" ),
+	DEFINE_KEYFIELD( m_pGibSound, FIELD_SOUNDNAME, "gibsound" ),
+	DEFINE_KEYFIELD( m_cBloodColor, FIELD_INTEGER, "bloodcolor" ),
 
-#if HL2_EPISODIC
 	DEFINE_KEYFIELD( m_flMassOverride, FIELD_FLOAT, "massoverride" ),
-#endif
 
 END_DATADESC()
 
@@ -727,6 +731,7 @@ bool CEnvShooter::KeyValue( const char *szKeyName, const char *szValue )
 
 void CEnvShooter::Precache ( void )
 {
+	PrecacheScriptSound( STRING( m_pGibSound ) );
 	m_iGibModelIndex = PrecacheModel( STRING( GetModelName() ) );
 }
 
@@ -738,11 +743,16 @@ CGib *CEnvShooter::CreateGib ( void )
 	if ( m_bIsSprite == true )
 	{
 		//HACK HACK
-		pGib->Spawn( "" );
+		pGib->Spawn( "", gpGlobals->curtime + m_flGibLife );
 	}
 	else
 	{
-		pGib->Spawn( STRING( GetModelName() ) );
+		pGib->Spawn( STRING( GetModelName() ), gpGlobals->curtime + m_flGibLife );
+	}
+
+	if ( m_bKillOnImpact )
+	{
+		pGib->SetupExplodeTouch( m_flGibDamage, m_flGibDamage * 2.5f, STRING( m_pGibSound ) );
 	}
 
 	int bodyPart = 0;
@@ -787,7 +797,6 @@ CGib *CEnvShooter::CreateGib ( void )
 		pGib->AddEffects( EF_NOSHADOW );
 	}
 
-#if HL2_EPISODIC
 	// if a mass override is set, apply it to the gib
 	if (m_flMassOverride != 0)
 	{
@@ -797,7 +806,8 @@ CGib *CEnvShooter::CreateGib ( void )
 			pPhys->SetMass( m_flMassOverride );
 		}
 	}
-#endif
+
+	pGib->SetBloodColor( m_cBloodColor );
 
 	return pGib;
 }

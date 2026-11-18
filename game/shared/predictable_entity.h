@@ -155,6 +155,23 @@ class SendTable;
 		{																	\
 			GetClassMap().Add( #localName, #className, sizeof( className ),	\
 				&C##className##Factory );									\
+			__g_##className##ClientClass.m_pMapClassname = #localName;		\
+		}																	\
+	};																		\
+	static C##localName##Foo g_C##localName##Foo;
+
+#define LINK_ENTITY_TO_CLASS_CLIENTONLY( localName, className )				\
+	static C_BaseEntity *C##className##Factory( void )						\
+	{																		\
+		return static_cast< C_BaseEntity * >( new className );				\
+	};																		\
+	class C##localName##Foo													\
+	{																		\
+	public:																	\
+		C##localName##Foo( void )											\
+		{																	\
+			GetClassMap().Add( #localName, #className, sizeof( className ),	\
+				&C##className##Factory );									\
 		}																	\
 	};																		\
 	static C##localName##Foo g_C##localName##Foo;

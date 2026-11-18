@@ -32,135 +32,70 @@ index 79165042..49832f07 100644
  };
  
  #endif // ENVLASER_H
-diff --git a/game/server/NextBot/NextBot.h b/game/server/NextBot/NextBot.h
-index ae89cab1..18c53328 100644
---- a/game/server/NextBot/NextBot.h
-+++ b/game/server/NextBot/NextBot.h
-@@ -14,6 +14,7 @@
- #endif
- 
- class NextBotCombatCharacter;
-+class CBotAI;
- struct animevent_t;
- 
- extern ConVar NextBotStop;
-@@ -39,6 +40,7 @@ public:
- 	virtual Vector EyePosition( void );
- 
- 	virtual INextBot *MyNextBotPointer( void ) { return this; }
-+	virtual CBotAI *MyBotAIPointer( void ) const { return NULL; }
- 
- 	// Event hooks into NextBot system ---------------------------------------
- 	virtual int OnTakeDamage_Alive( const CTakeDamageInfo &info );
 diff --git a/game/server/baseentity.cpp b/game/server/baseentity.cpp
-index 97097c05..83407234 100644
+index 5ca083ab..83407234 100644
 --- a/game/server/baseentity.cpp
 +++ b/game/server/baseentity.cpp
-@@ -2980,44 +2980,6 @@ bool CBaseEntity::PassesDamageFilter( const CTakeDamageInfo &info )
- 	return true;
+@@ -2988,6 +2988,11 @@ bool CBaseEntity::NameMatchesComplex( const char *pszNameOrWildcard )
+ 	return NamesMatch( pszNameOrWildcard, m_iName );
  }
  
--FORCEINLINE bool NamesMatch( const char *pszQuery, string_t nameToMatch )
--{
--	if ( nameToMatch == NULL_STRING )
--		return (!pszQuery || *pszQuery == 0 || *pszQuery == '*');
--
--	const char *pszNameToMatch = STRING(nameToMatch);
--
--	// If the pointers are identical, we're identical
--	if ( pszNameToMatch == pszQuery )
--		return true;
--
--	while ( *pszNameToMatch && *pszQuery )
--	{
--		unsigned char cName = *pszNameToMatch;
--		unsigned char cQuery = *pszQuery;
--		// simple ascii case conversion
--		if ( cName == cQuery )
--			;
--		else if ( cName - 'A' <= (unsigned char)'Z' - 'A' && cName - 'A' + 'a' == cQuery )
--			;
--		else if ( cName - 'a' <= (unsigned char)'z' - 'a' && cName - 'a' + 'A' == cQuery )
--			;
--		else
--			break;
--		++pszNameToMatch;
--		++pszQuery;
--	}
--
--	if ( *pszQuery == 0 && *pszNameToMatch == 0 )
--		return true;
--
--	// @TODO (toml 03-18-03): Perhaps support real wildcards. Right now, only thing supported is trailing *
--	if ( *pszQuery == '*' )
--		return true;
--
--	return false;
--}
--
- bool CBaseEntity::NameMatchesComplex( const char *pszNameOrWildcard )
- {
- 	if ( !Q_stricmp( "!player", pszNameOrWildcard) )
-diff --git a/game/server/baseentity.h b/game/server/baseentity.h
-index e7c6bb18..c901d082 100644
---- a/game/server/baseentity.h
-+++ b/game/server/baseentity.h
-@@ -213,6 +213,13 @@ struct inputdata_t
- 	CBaseEntity *pCaller;			// The entity that fired this particular output.
- 	variant_t value;				// The data parameter for this output.
- 	int nOutputID;					// The unique ID of the output that was fired.
-+
-+	inputdata_t()
-+	{
-+		pActivator = NULL;
-+		pCaller = NULL;
-+		nOutputID = 0;
-+	}
- };
- 
- // Serializable list of context as set by entity i/o and used for deducing proper
-@@ -1982,11 +1989,49 @@ inline bool CBaseEntity::NameMatches( string_t nameStr )
- 	return NameMatchesComplex( STRING(nameStr) );
- }
- 
-+FORCEINLINE bool NamesMatch( const char *pszQuery, string_t nameToMatch )
++bool CBaseEntity::ClassMatchesComplex( const char *pszClassOrWildcard )
 +{
-+	if ( nameToMatch == NULL_STRING )
-+		return (!pszQuery || *pszQuery == 0 || *pszQuery == '*');
-+
-+	const char *pszNameToMatch = STRING(nameToMatch);
-+
-+	// If the pointers are identical, we're identical
-+	if ( pszNameToMatch == pszQuery )
-+		return true;
-+
-+	while ( *pszNameToMatch && *pszQuery )
-+	{
-+		unsigned char cName = *pszNameToMatch;
-+		unsigned char cQuery = *pszQuery;
-+		// simple ascii case conversion
-+		if ( cName == cQuery )
-+			;
-+		else if ( cName - 'A' <= (unsigned char)'Z' - 'A' && cName - 'A' + 'a' == cQuery )
-+			;
-+		else if ( cName - 'a' <= (unsigned char)'z' - 'a' && cName - 'a' + 'A' == cQuery )
-+			;
-+		else
-+			break;
-+		++pszNameToMatch;
-+		++pszQuery;
-+	}
-+
-+	if ( *pszQuery == 0 && *pszNameToMatch == 0 )
-+		return true;
-+
-+	// @TODO (toml 03-18-03): Perhaps support real wildcards. Right now, only thing supported is trailing *
-+	if ( *pszQuery == '*' )
-+		return true;
-+
-+	return false;
++	return NamesMatch( pszClassOrWildcard, m_iClassname );
 +}
 +
+ void CBaseEntity::MakeDormant( void )
+ {
+ 	AddEFlags( EFL_DORMANT );
+diff --git a/game/server/baseentity.h b/game/server/baseentity.h
+index 359d9917..3a0b8802 100644
+--- a/game/server/baseentity.h
++++ b/game/server/baseentity.h
+@@ -1968,6 +1968,20 @@ inline void CBaseEntity::SetName( string_t newName )
+ }
+ 
+ 
++inline bool CBaseEntity::NameMatches( const char *pszNameOrWildcard )
++{
++	if ( IDENT_STRINGS(m_iName, pszNameOrWildcard) )
++		return true;
++	return NameMatchesComplex( pszNameOrWildcard );
++}
++
++inline bool CBaseEntity::NameMatches( string_t nameStr )
++{
++	if ( IDENT_STRINGS(m_iName, nameStr) )
++		return true;
++	return NameMatchesComplex( STRING(nameStr) );
++}
++
+ FORCEINLINE bool NamesMatch( const char *pszQuery, string_t nameToMatch )
+ {
+ 	if ( nameToMatch == NULL_STRING )
+@@ -2006,30 +2020,11 @@ FORCEINLINE bool NamesMatch( const char *pszQuery, string_t nameToMatch )
+ 	return false;
+ }
+ 
+-inline bool CBaseEntity::ClassMatchesComplex( const char *pszClassOrWildcard )
+-{
+-	return NamesMatch( pszClassOrWildcard, m_iClassname );
+-}
+-
+-inline bool CBaseEntity::NameMatches( const char *pszNameOrWildcard )
+-{
+-	if ( IDENT_STRINGS(m_iName, pszNameOrWildcard) )
+-		return true;
+-	return NameMatchesComplex( pszNameOrWildcard );
+-}
+-
+-inline bool CBaseEntity::NameMatches( string_t nameStr )
+-{
+-	if ( IDENT_STRINGS(m_iName, nameStr) )
+-		return true;
+-	return NameMatchesComplex( STRING(nameStr) );
+-}
+-
  inline bool CBaseEntity::ClassMatches( const char *pszClassOrWildcard )
  {
  	if ( IDENT_STRINGS(m_iClassname, pszClassOrWildcard ) )
@@ -170,7 +105,7 @@ index e7c6bb18..c901d082 100644
  }
  
  inline const char* CBaseEntity::GetClassname()
-@@ -1999,7 +2044,7 @@ inline bool CBaseEntity::ClassMatches( string_t nameStr )
+@@ -2042,7 +2037,7 @@ inline bool CBaseEntity::ClassMatches( string_t nameStr )
  {
  	if ( IDENT_STRINGS(m_iClassname, nameStr ) )
  		return true;
@@ -180,7 +115,7 @@ index e7c6bb18..c901d082 100644
  
  inline int CBaseEntity::GetSpawnFlags( void ) const
 diff --git a/game/server/colorcorrection.cpp b/game/server/colorcorrection.cpp
-index 16d01222..c02cd2c2 100644
+index f932c435..61475668 100644
 --- a/game/server/colorcorrection.cpp
 +++ b/game/server/colorcorrection.cpp
 @@ -8,6 +8,7 @@
@@ -191,7 +126,7 @@ index 16d01222..c02cd2c2 100644
  
  // memdbgon must be the last include file in a .cpp file!!!
  #include "tier0/memdbgon.h"
-@@ -25,55 +26,6 @@ static const char *s_pFadeOutContextThink = "ColorCorrectionFadeOutThink";
+@@ -25,56 +26,6 @@ static const char *s_pFadeOutContextThink = "ColorCorrectionFadeOutThink";
  //------------------------------------------------------------------------------
  // Purpose : Shadow control entity
  //------------------------------------------------------------------------------
@@ -239,6 +174,7 @@ index 16d01222..c02cd2c2 100644
 -
 -	CNetworkVar( float, m_MinFalloff );
 -	CNetworkVar( float, m_MaxFalloff );
+-	CNetworkVar( bool, m_Exclusive );
 -	CNetworkVar( float, m_flCurWeight );
 -	CNetworkString( m_netlookupFilename, MAX_PATH );
 -
@@ -249,10 +185,10 @@ index 16d01222..c02cd2c2 100644
  
 diff --git a/game/server/colorcorrection.h b/game/server/colorcorrection.h
 new file mode 100644
-index 00000000..c46540d2
+index 00000000..a9e57932
 --- /dev/null
 +++ b/game/server/colorcorrection.h
-@@ -0,0 +1,65 @@
+@@ -0,0 +1,66 @@
 +//========= Copyright Valve Corporation, All rights reserved. ============//
 +//
 +// Purpose: Color correction entity.
@@ -311,6 +247,7 @@ index 00000000..c46540d2
 +
 +	CNetworkVar( float, m_MinFalloff );
 +	CNetworkVar( float, m_MaxFalloff );
++	CNetworkVar( bool, m_Exclusive );
 +	CNetworkVar( float, m_flCurWeight );
 +	CNetworkString( m_netlookupFilename, MAX_PATH );
 +
@@ -374,3 +311,32 @@ index c8fc8dd0..d8b2e3ab 100644
  
  	SURROUNDING_TYPE_BIT_COUNT = 3
  };
+diff --git a/game/shared/props_shared.h b/game/shared/props_shared.h
+index 9305385d..84520091 100644
+--- a/game/shared/props_shared.h
++++ b/game/shared/props_shared.h
+@@ -243,16 +243,20 @@ struct breakablepropparams_t
+ 		defBurstScale = 0;
+ 		defCollisionGroup = COLLISION_GROUP_NONE;
+ 		nDefaultSkin = 0;
++		iGibType = 0;
++		bUnknown44 = false;
+ 	}
+ 
+-	const Vector &origin;
+-	const QAngle &angles;
+-	const Vector &velocity;
+-	const AngularImpulse &angularVelocity;
++	Vector origin;
++	QAngle angles;
++	Vector velocity;
++	AngularImpulse angularVelocity;
+ 	float impactEnergyScale;
+ 	float defBurstScale;
+ 	int defCollisionGroup;
+ 	int nDefaultSkin;
++	int iGibType;		// EBlackMesaGibType, passed to the gib manager
++	bool bUnknown44;
+ };
+ 
+ const char *GetMassEquivalent(float flMass);
