@@ -24,6 +24,8 @@
 #include "decals.h"
 #include "te_effect_dispatch.h"
 #include "particle_system.h"
+#include "achievementmgr.h"
+#include "baseachievement.h"
 #include "Sprite.h"
 #include "physics_prop_ragdoll.h"
 
@@ -702,6 +704,7 @@ public:
 	void InputSetModel( inputdata_t &inputdata );
 	void InputEnableTouchKill( inputdata_t &inputdata );
 	void InputDisableTouchKill( inputdata_t &inputdata );
+	void InputSetGonarchModel( inputdata_t &inputdata );
 
 	CNPC_Gonarch();
 
@@ -748,6 +751,29 @@ public:
 	bool	CanStandAtShoveTarget( CBaseEntity *pShoveObject, CBaseEntity *pTarget, Vector *pOut );
 	CBaseEntity *GetNextShoveTarget( CBaseEntity *pLastEntity, AISightIter_t &iter );
 
+	void AwardPitfallAchievement()
+	{
+		if ( m_fShoveAttackPitFallTimeLimit <= gpGlobals->curtime )
+			return;
+
+		IAchievementMgr *pMgr = engine->GetAchievementMgr();
+		if ( pMgr )
+		{
+			CAchievementMgr *pAchievementMgr = dynamic_cast<CAchievementMgr *>( pMgr );
+			if ( pAchievementMgr )
+			{
+				CBaseAchievement *pAchievement = pAchievementMgr->GetAchievementByID( 38 );
+				const char *pszMapName = STRING( gpGlobals->mapname );
+				if ( !V_strncmp( pAchievement->GetMapNameFilter(), pszMapName, strlen( pszMapName ) ) )
+				{
+					pAchievementMgr->OnAchievementEvent( 38, 1 );
+				}
+			}
+		}
+
+		m_fShoveAttackPitFallTimeLimit = 0;
+	}
+
 private:
 	GonarchParams_t	myParams;	// 0xe38
 	GonarchMortarParams_t	m_MortarParams;	// 0x7538
@@ -778,7 +804,7 @@ private:
 	int	m_iChargeMisses;	// 0x7670
 	bool	m_bDecidedNotToStop;	// 0x7674
 	bool	m_bFirstPlayerSpotted;	// 0x7675
-	bool	m_bUnknown7676;
+	bool	m_bGodMode;	// 0x7676
 	bool	m_bUnknown7677;
 	bool	m_bUnknown7678;
 	bool	m_bStayStaionaryFinalArena3;	// 0x7679
@@ -1019,6 +1045,12 @@ void CNPC_Gonarch::Event_Killed( CTakeDamageInfo const& a0 )
 
 void CNPC_Gonarch::Touch( CBaseEntity* a0 )
 {
+	if ( m_bTouchKillActive && a0->IsPlayer() && a0->IsAlive() )
+	{
+		a0->TakeDamage( CTakeDamageInfo( this, this, FLT_MAX, DMG_CRUSH ) );
+		return;
+	}
+
 	BaseClass::Touch( a0 );
 }
 
@@ -1359,7 +1391,10 @@ bool CNPC_Gonarch::OverrideMove( float a0 )
 
 int CNPC_Gonarch::RangeAttack1Conditions( float a0, float a1 )
 {
-	return BaseClass::RangeAttack1Conditions( a0, a1 );
+	if ( HasCondition( COND_GONARCH_SPIT ) )
+		return COND_CAN_RANGE_ATTACK1;
+
+	return COND_NONE;
 }
 
 
@@ -1458,7 +1493,7 @@ int CNPC_Gonarch::SelectScheduleFinalArena()
 
 int CNPC_Gonarch::SelectScheduleFinalArena2()
 {
-	return 0;
+	return SCHED_IDLE_STAND;
 }
 
 int CNPC_Gonarch::SelectScheduleFinalArena3()
@@ -3407,6 +3442,20 @@ void CNPC_Gonarch::InputRagdoll( inputdata_t &inputdata )
 
 void CNPC_Gonarch::InputSummonedCrabDied( inputdata_t &inputdata )
 {
+	m_iNumLiveCrabs--;
+
+	if ( m_tGSState != GONARCHSTATE_PHASE1_MAPA )
+	{
+		myParams.m_AttackTimers[GON_ATK_SUMMON].m_flNextAttackTime *= 0.5f;
+	}
+
+	m_nFlood_NumLiveCrabs--;
+	if ( m_nFlood_NumLiveCrabs < 0 )
+		m_nFlood_NumLiveCrabs = 0;
+
+	if ( g_debug_gonarch.GetInt() == 2 )
+	{
+	}
 }
 
 void CNPC_Gonarch::InputChangeInternalState( inputdata_t &inputdata )
@@ -3415,6 +3464,7 @@ void CNPC_Gonarch::InputChangeInternalState( inputdata_t &inputdata )
 
 void CNPC_Gonarch::InputChangeGodMode( inputdata_t &inputdata )
 {
+	m_bGodMode = ( inputdata.value.Int() > 0 );
 }
 
 void CNPC_Gonarch::InputChangeNPCState( inputdata_t &inputdata )
@@ -3436,10 +3486,21 @@ void CNPC_Gonarch::InputSetAcidMortarVolume( inputdata_t &inputdata )
 
 void CNPC_Gonarch::InputDoAcidMortarAttack( inputdata_t &inputdata )
 {
+	SetSchedule( SCHED_GONARCH_SPIT_MORTAR_ACID );
 }
 
 void CNPC_Gonarch::InputTurnOnHealingPool( inputdata_t &inputdata )
 {
+	m_bPlayerInHealingPool = true;
+	m_fPlayerInHealingPool_Time = gpGlobals->curtime + dev_gonarch_healing_island_run_away_time.GetFloat();
+	m_nPlayerInHealingPool_DmgCounter = 0;
+
+	myParams.m_AttackTimers[GON_ATK_SPIT].m_flInterval = dev_gn_cd_Spit_minCD.GetFloat();
+	myParams.m_AttackTimers[GON_ATK_SPIT].m_flWindow = 0;
+	myParams.m_AttackTimers[GON_ATK_SPIT].m_nMaxInWindow = 0;
+	myParams.m_AttackTimers[GON_ATK_BALLSPIT].m_flInterval = dev_gn_cd_BallSpit_minCD.GetFloat();
+	myParams.m_AttackTimers[GON_ATK_BALLSPIT].m_flWindow = 0;
+	myParams.m_AttackTimers[GON_ATK_BALLSPIT].m_nMaxInWindow = 0;
 }
 
 void CNPC_Gonarch::InputTurnOFFHealingPool( inputdata_t &inputdata )
@@ -3448,34 +3509,50 @@ void CNPC_Gonarch::InputTurnOFFHealingPool( inputdata_t &inputdata )
 
 void CNPC_Gonarch::InputStartPlayerDeathTaunt( inputdata_t &inputdata )
 {
+	m_iDeathTaunt = 1;
+	SetSchedule( SCHED_GONARCH_TAUNT_ON_DEATH );
+	AwardPitfallAchievement();
 }
 
 void CNPC_Gonarch::InputPlayerFallingDown( inputdata_t &inputdata )
 {
+	m_iDeathTaunt = 1;
+	SetSchedule( SCHED_GONARCH_TAUNT_ON_DEATH );
+	AwardPitfallAchievement();
 }
 
 void CNPC_Gonarch::InputPlayChargeCrash( inputdata_t &inputdata )
 {
+	SetSchedule( SCHED_GONARCH_CHARGE_CRASH );
 }
 
 void CNPC_Gonarch::InputSetHealth( inputdata_t &inputdata )
 {
+	if ( inputdata.value.Int() > 0 )
+	{
+		m_iHealth = inputdata.value.Int();
+		m_iMaxHealth = inputdata.value.Int();
+	}
 }
 
 void CNPC_Gonarch::InputSummonFlooding( inputdata_t &inputdata )
 {
+	SetSchedule( SCHED_GONARCH_SUMMON_SCRIPTED );
 }
 
 void CNPC_Gonarch::InputSummonFloodingMax( inputdata_t &inputdata )
 {
+	dev_gn_fc_max.SetValue( inputdata.value.Int() );
 }
 
 void CNPC_Gonarch::InputSummonFloodingMin( inputdata_t &inputdata )
 {
+	dev_gn_fc_min.SetValue( inputdata.value.Int() );
 }
 
 void CNPC_Gonarch::InputSummonFloodingMinInterval( inputdata_t &inputdata )
 {
+	dev_gn_fc_time_befor_next_attack.SetValue( inputdata.value.Float() );
 }
 
 void CNPC_Gonarch::InputSummonFloodingResetLiveCrabCount( inputdata_t &inputdata )
@@ -3485,6 +3562,7 @@ void CNPC_Gonarch::InputSummonFloodingResetLiveCrabCount( inputdata_t &inputdata
 
 void CNPC_Gonarch::InputSummonDrop( inputdata_t &inputdata )
 {
+	SetSchedule( SCHED_GONARCH_SUMMON_DROP );
 }
 
 void CNPC_Gonarch::InputSetDamageThreshold( inputdata_t &inputdata )
@@ -3507,6 +3585,10 @@ void CNPC_Gonarch::InputSetModel( inputdata_t &inputdata )
 		PrecacheModel( pszModel );
 		SetModel( pszModel );
 	}
+}
+
+void CNPC_Gonarch::InputSetGonarchModel( inputdata_t &inputdata )
+{
 }
 
 void CNPC_Gonarch::InputEnableTouchKill( inputdata_t &inputdata )
