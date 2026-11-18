@@ -347,14 +347,15 @@ void		UTIL_Tracer( const Vector &vecStart, const Vector &vecEnd, int iEntIndex =
 
 bool		UTIL_IsLowViolence( void );
 bool		UTIL_ShouldShowBlood( int bloodColor );
-void		UTIL_BloodDrips( const Vector &origin, const Vector &direction, int color, int amount );
+void		UTIL_BloodDrips( const Vector &origin, const Vector &direction, int color, int amount, CBaseEntity *pEntity = NULL );
 
-void		UTIL_BloodImpact( const Vector &pos, const Vector &dir, int color, int amount );
+void		UTIL_BloodImpact( const Vector &pos, const Vector &dir, int color, int amount, CBaseEntity *pEntity = NULL );
 void		UTIL_BloodDecalTrace( trace_t *pTrace, int bloodColor );
 void		UTIL_DecalTrace( trace_t *pTrace, char const *decalName );
 bool		UTIL_IsSpaceEmpty( CBaseEntity *pMainEnt, const Vector &vMin, const Vector &vMax );
 
 void		UTIL_StringToVector( float *pVector, const char *pString );
+QAngle		UTIL_QAngleFromConVar( ConVar &conVar );
 void		UTIL_StringToIntArray( int *pVector, int count, const char *pString );
 void		UTIL_StringToFloatArray( float *pVector, int count, const char *pString );
 void		UTIL_StringToColor32( color32 *color, const char *pString );
