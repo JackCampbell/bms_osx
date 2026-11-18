@@ -8,11 +8,11 @@
 
 class IVP_Liquid_Surface_Descriptor {
 public:
+    virtual ~IVP_Liquid_Surface_Descriptor() {}
     virtual void calc_liquid_surface( IVP_Environment *environment,
 				      IVP_Core *core,
 				      IVP_U_Float_Hesse *surface_normal_out,
 				      IVP_U_Float_Point *abs_speed_of_current_out) = 0;
-
 };
 
 
