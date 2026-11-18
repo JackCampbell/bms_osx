@@ -1,0 +1,2 @@
+Create_CHudHitMarker() 0x443000
+Create_CHudCrosshair() 0x430a70

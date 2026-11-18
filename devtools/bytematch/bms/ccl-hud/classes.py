@@ -35,7 +35,11 @@ def demangle(xs):
 
 def main():
     d, m, owner, names = load()
-    if sys.argv[1] == '--class':
+    if sys.argv[1] in ('--class', '--brief'):
+        brief = sys.argv[1] == '--brief'
+        sys.path.insert(0, HERE)
+        from tus import lane_links
+        mine = {l for l, _ in lane_links()}
         for cls in sys.argv[2:]:
             c = d[cls]
             print(f"=== {cls} size={c.get('size')} bases={c.get('bases')}")
@@ -44,6 +48,8 @@ def main():
                 addrs = [int(a, 16) if a.startswith('0x') else -1 for a in t['addrs']]
                 dem = demangle([names.get(a, ('', 0))[0] for a in addrs])
                 for i, (a, nm) in enumerate(zip(addrs, dem)):
+                    if brief and t['offset_to_top'] != 0 and owner.get(a) not in mine:
+                        continue
                     print(f"    {i:3d} +0x{4 * i:03x} 0x{a:06x} tu={owner.get(a, '-')!s:4} {names.get(a, ('', 0))[1]:.2f} {nm}")
         return
     links = [int(x) for x in sys.argv[1:]]
