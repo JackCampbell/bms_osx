@@ -734,6 +734,18 @@ void CNPC_Gonarch::SelectModel()
 
 void CNPC_Gonarch::InputSetShoveTarget( inputdata_t &inputdata )
 {
+	if ( !IsAlive() )
+		return;
+
+	CBaseEntity *pTarget = gEntList.FindEntityByName( NULL, inputdata.value.String(), NULL, inputdata.pActivator, inputdata.pCaller );
+	if ( pTarget == NULL )
+	{
+		Warning( "**Guard %s cannot find shove target %s\n", GetClassname(), inputdata.value.String() );
+		m_hShoveTarget = NULL;
+		return;
+	}
+
+	m_hShoveTarget = pTarget;
 }
 
 void CNPC_Gonarch::InputSetChargeTarget( inputdata_t &inputdata )
