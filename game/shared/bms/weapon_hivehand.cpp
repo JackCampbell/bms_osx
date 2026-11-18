@@ -9,6 +9,7 @@
 #include "bms_shareddefs.h"
 #include "npcevent.h"
 #include "ammodef.h"
+#include "in_buttons.h"
 
 #ifndef CLIENT_DLL
 #include "bms_player.h"
@@ -91,10 +92,28 @@ public:
 
 	virtual void	Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
 	{
-		BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
+		switch ( pEvent->Event() )
+		{
+		case EVENT_WEAPON_THROW:
+			{
+				CBaseEntity *pGrunt = gEntList.FindEntityByName( NULL, "GRD02_HiveHand" );
+				if ( pGrunt && pGrunt->IsAlive() )
+				{
+					variant_t value;
+					value.SetString( AllocPooledString( "hivegoatse:1" ) );
+					pGrunt->AcceptInput( "AddContext", this, this, value, 0 );
+					pGrunt->DispatchResponse( "TLK_IDLE" );
+				}
+			}
+			break;
+
+		default:
+			BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
+			break;
+		}
 	}
 
-	void			RegenAmmoThink( void )
+	void			RegenAmmo( void )
 	{
 		if ( m_iPrimaryAmmoType != -1 )
 		{
@@ -115,7 +134,11 @@ public:
 				}
 			}
 		}
+	}
 
+	void			RegenAmmoThink( void )
+	{
+		RegenAmmo();
 		SetNextThink( m_flRegenAmmoTimer );
 	}
 
@@ -125,7 +148,33 @@ public:
 
 	virtual void	ItemPostFrame( void )
 	{
-		BaseClass::ItemPostFrame();
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( !pPlayer )
+			return;
+
+		int nButtons = pPlayer->m_nButtons;
+		if ( nButtons )
+		{
+			ResetFidgetTime();
+		}
+
+		if ( gpGlobals->curtime > m_flNextPrimaryAttack && pPlayer->GetAmmoCount( GetPrimaryAmmoType() ) > 0 )
+		{
+			if ( nButtons & IN_ATTACK )
+			{
+				HornetAttack( WEAPON_ATTACK_PRIMARY );
+				return;
+			}
+
+			if ( nButtons & IN_ATTACK2 )
+			{
+				HornetAttack( WEAPON_ATTACK_SECONDARY );
+				return;
+			}
+		}
+
+		RegenAmmo();
+		WeaponIdle();
 	}
 
 private:
