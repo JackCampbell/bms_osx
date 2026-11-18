@@ -51,6 +51,8 @@ enum
 abstract_class IAppSystemGroup
 {
 public:
+	virtual ~IAppSystemGroup() {}
+
 	// An installed application creation function, you should tell the group
 	// the DLLs and the singleton interfaces you want to instantiate.
 	// Return false if there's any problems and the app will abort
@@ -61,8 +63,14 @@ public:
 	// Return false if there's any problems and the app will abort
 	virtual bool PreInit() = 0;
 
+	// Allow the application to do some work after AppSystems are initialized
+	virtual bool PostInit() = 0;
+
 	// Main loop implemented by the application
 	virtual int Main( ) = 0;
+
+	// Allow the application to do some work before AppSystems are shut down
+	virtual void PreShutdown() = 0;
 
 	// Allow the application to do some work after all AppSystems are shut down
 	virtual void PostShutdown() = 0;
@@ -84,13 +92,18 @@ public:
 	enum AppSystemGroupStage_t
 	{
 		CREATION = 0,
+		LOADING,
 		CONNECTION,
 		PREINITIALIZATION,
 		INITIALIZATION,
+		POSTINITIALIZATION,
+		RUNNING,
+		PRESHUTDOWN,
 		SHUTDOWN,
 		POSTSHUTDOWN,
 		DISCONNECTION,
 		DESTRUCTION,
+		APPSYSTEM_GROUP_STAGE_COUNT,
 
 		NONE,	// This means no error
 	};
@@ -109,6 +122,10 @@ public:
 	// expect to be ticked
 	virtual int Startup();
 	virtual void Shutdown();
+
+	// Default implementations of the application hooks
+	virtual bool PostInit() { return true; }
+	virtual void PreShutdown() {}
 
 	// Returns the stage at which the app system group ran into an error
 	AppSystemGroupStage_t GetErrorStage() const;
@@ -166,6 +183,7 @@ private:
 
 	CUtlVector<Module_t> m_Modules;
 	CUtlVector<IAppSystem*> m_Systems;
+	CUtlVector<CreateInterfaceFn> m_NonAppSystemFactories;
 	CUtlDict<int, unsigned short> m_SystemDict;
 	CAppSystemGroup *m_pParentAppSystem;
 	AppSystemGroupStage_t m_nErrorStage;
