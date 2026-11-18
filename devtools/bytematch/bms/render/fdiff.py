@@ -20,6 +20,20 @@ LIB = dict(togl='libtogl', shaderapidx9='shaderapidx9', dbg='stdshader_dbg', dx9
 cs = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
 
 
+def fde_sizes(path):
+    from elftools.elf.elffile import ELFFile
+    out = {}
+    for e in ELFFile(open(path, 'rb')).get_dwarf_info().EH_CFI_entries():
+        h = getattr(e, 'header', None)
+        if h is not None and 'initial_location' in h:
+            out[h['initial_location']] = h['address_range']
+    return out
+
+
+def offsets(code):
+    return [i.address for i in cs.disasm(code, 0)] + [len(code)]
+
+
 def dis(code, mask=False):
     out = []
     for i in cs.disasm(code, 0):
@@ -43,6 +57,9 @@ def main():
     ap.add_argument('--full', action='store_true')
     ap.add_argument('--mask', action='store_true', help='mask GOT-relative operands and branch targets')
     ap.add_argument('--max', type=int, default=20)
+    ap.add_argument('--at', help='retail address to compare with (size from .eh_frame)')
+    ap.add_argument('--summary', action='store_true',
+                    help='one line per differing hunk: offsets (ours/retail) and running size delta')
     ap.add_argument('objs')
     ap.add_argument('pat')
     a = ap.parse_args()
@@ -59,10 +76,25 @@ def main():
         if fn['name'] in seen or not (rx.search(fn['name']) or rx.search(dm.get(fn['name'], ''))):
             continue
         seen.add(fn['name'])
-        for addr, size in R['names'].get(fn['name'], [])[:1]:
-            x, y = dis(fn['code'], a.mask), dis(retail_bytes(R, addr, size), a.mask)
+        targets = R['names'].get(fn['name'], [])[:1]
+        if a.at:
+            at = int(a.at, 16)
+            targets = [(at, fde_sizes(f'{BIN}/{lib}.so')[at])]
+        for addr, size in targets:
+            rcode = retail_bytes(R, addr, size)
+            x, y = dis(fn['code'], a.mask), dis(rcode, a.mask)
             c = R['conf'].get((addr, size))
             print(f"== {dm.get(fn['name'])} ours={fn['size']} retail={size} @{addr:#x} conf={c}")
+            if a.summary:
+                ox, oy = offsets(fn['code']), offsets(rcode)
+                sm = difflib.SequenceMatcher(None, x, y, autojunk=False)
+                for op, i1, i2, j1, j2 in sm.get_opcodes():
+                    if op == 'equal':
+                        continue
+                    d = (ox[i2] - oy[j2])
+                    print(f"  {op:7} ours {ox[i1]:#06x}+{i2 - i1:<3} retail {oy[j1]:#06x}+{j2 - j1:<3}"
+                          f" (@{addr + oy[j1]:#x}) delta {d:+d}  {(x[i1] if i1 < i2 else '')[:30]:30} | {(y[j1] if j1 < j2 else '')[:30]}")
+                continue
             if a.full:
                 for p, q in itertools.zip_longest(x, y, fillvalue=''):
                     print(f"{'  ' if p == q else '* '}{p:50.50} | {q}")

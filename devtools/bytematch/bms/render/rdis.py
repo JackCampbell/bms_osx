@@ -31,6 +31,11 @@ class Mod:
             if s['st_value'] and s['st_info']['type'] in ('STT_FUNC', 'STT_OBJECT'):
                 self.names.setdefault(s['st_value'], s.name)
                 self.sizes.setdefault(s['st_value'], s['st_size'])
+        self.fde = {}
+        for e in self.elf.get_dwarf_info().EH_CFI_entries():
+            h = getattr(e, 'header', None)
+            if h is not None and 'initial_location' in h:
+                self.fde[h['initial_location']] = h['address_range']
         self.slot = {}
         for sec in self.elf.iter_sections():
             if isinstance(sec, RelocationSection):
@@ -87,7 +92,7 @@ def main():
         hits = sorted(ad for ad, n in M.names.items() if rx.search(n) or rx.search(dm.get(n, '')))[:a.max]
     cs = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
     for ad in hits:
-        size = M.sizes.get(ad, 4096)
+        size = M.fde.get(ad) or M.sizes.get(ad, 4096)
         print(f"== {ad:#x} {M.names.get(ad)} size={size}")
         pend = []
         for i in cs.disasm(M.read(ad, size), ad):

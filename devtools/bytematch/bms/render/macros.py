@@ -81,12 +81,16 @@ def main():
     ap.add_argument('--max', type=int, default=1)
     a = ap.parse_args()
     M = Mod(LIB[a.m])
-    rx = re.compile(a.pat)
     dm = demangle(list(M.names.values()))
-    hits = sorted(ad for ad, n in M.names.items() if rx.search(n) or rx.search(dm.get(n, '')))[:a.max]
+    if a.pat.startswith('0x'):
+        hits = [int(a.pat, 16)]
+    else:
+        rx = re.compile(a.pat)
+        hits = sorted(ad for ad, n in M.names.items() if rx.search(n) or rx.search(dm.get(n, '')))[:a.max]
     for ad in hits:
-        print(f"== {ad:#x} {dm.get(M.names[ad], M.names[ad])}")
-        for entry, at, kind, args in events(M, ad, M.sizes[ad]):
+        n = M.names.get(ad, '?')
+        print(f"== {ad:#x} {dm.get(n, n)}")
+        for entry, at, kind, args in events(M, ad, M.fde.get(ad) or M.sizes[ad]):
             if kind.endswith('COMBO'):
                 print(f"  {entry:#x} {kind}( {args[0]}, {args[1]} );")
             else:
