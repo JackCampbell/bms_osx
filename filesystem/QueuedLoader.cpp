@@ -283,7 +283,7 @@ CON_COMMAND( loader_dump_table, "" )
 //-----------------------------------------------------------------------------
 // Constructor
 //-----------------------------------------------------------------------------
-CQueuedLoader::CQueuedLoader() : BaseClass( false )
+CQueuedLoader::CQueuedLoader()
 {
 	m_bStarted = false;
 	m_bActive = false;
