@@ -26,6 +26,15 @@ MANIFEST = os.path.join(BMS, 'manifest-client', 'client.manifest.json')
 RETAIL = fm_retail = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/client.so'
 
 
+# Manifest boundary errors: retail functions the manifest gives to a lane TU that belong to a TU
+# outside the lane. (link, first, end, owner)
+NOT_OURS = [
+    # PrecacheHUDPostProcessingEffects::Cache and its neighbours are TU 206's (its static init
+    # registers that client effect); TU 204's own code ends with the render-targets constructor.
+    (204, 0x3a9e90, 0x3aa640, 'link 206 (bms-ccl-hud)'),
+]
+
+
 def is_padding(code):
     return (len(code) > 2 and code[0] == 0xeb and code[1] == len(code) - 2
             and all(c == 0x90 for c in code[2:]))
@@ -48,6 +57,9 @@ def lane_tus(padding=None):
     for t in out:
         t['path'] = cur.get(t['link'], t['path'])
         t['fns'] = [dict(addr=int(f[0], 16), size=f[1], name=f[2], conf=f[3]) for f in by[t['link']]['functions']]
+        for link, lo, hi, _ in NOT_OURS:
+            if link == t['link']:
+                t['fns'] = [f for f in t['fns'] if not lo <= f['addr'] < hi]
         if R is not None:
             # alignment padding the manifest took for a function: "jmp over" + nops
             t['fns'] = [f for f in t['fns'] if not is_padding(fm.retail_bytes(R, f['addr'], f['size']))]
