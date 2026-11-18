@@ -206,6 +206,93 @@ CBotAIBody::CBotAIBody( const SBotAIBodyParams &params ) : IBody( params.m_pBot 
 {
 }
 
+void CBotAIBody::Update( void )
+{
+	VPROF_BUDGET( "CBotAIBody::Update", "NextBotExpensive" );
+
+	float flInterval = GetUpdateInterval();
+	ILocomotion *mover = GetBot()->GetLocomotionInterface();
+
+	if ( HasActivityType( MOTION_CONTROLLED_XY | MOTION_CONTROLLED_Z ) )
+	{
+		bool bFinished;
+		Vector vecPos;
+		QAngle angAngles;
+		if ( m_pBot->GetIntervalMovement( flInterval, bFinished, vecPos, angAngles ) )
+		{
+			Vector vecVelocity = ( vecPos - m_pBot->GetAbsOrigin() ) * ( 1.0f / flInterval );
+
+			if ( !HasActivityType( MOTION_CONTROLLED_XY ) )
+			{
+				vecVelocity.x = m_pBot->GetAbsVelocity().x;
+				vecVelocity.y = m_pBot->GetAbsVelocity().y;
+			}
+
+			if ( !HasActivityType( MOTION_CONTROLLED_Z ) )
+			{
+				vecVelocity.z = m_pBot->GetAbsVelocity().z;
+			}
+
+			m_pBot->SetAbsVelocity( vecVelocity );
+			m_pBot->SetLocalAngles( QAngle( m_pBot->GetLocalAngles().x, angAngles.y, m_pBot->GetLocalAngles().z ) );
+
+			ILocomotion *loco = GetBot()->GetLocomotionInterface();
+			if ( loco && !vecVelocity.IsZero() )
+			{
+				loco->DriveTo( vecPos );
+			}
+		}
+	}
+
+	if ( !mover->IsOnGround() && !mover->IsUsingLadder() && m_pBot->GetAbsVelocity().z < -5.0f )
+	{
+		StartActivity( ACT_GLIDE );
+	}
+
+	if ( m_pBot->IsSequenceFinished() && !m_pBot->SequenceLoops() )
+	{
+		Activity act = m_currentActivity;
+		if ( act == ACT_LAND )
+		{
+			m_currentActivity = ACT_INVALID;
+			m_activityFlags = 0;
+			StartActivity( m_desiredActivity, m_desiredActivityFlags );
+		}
+		else
+		{
+			if ( act == ACT_INVALID )
+			{
+				act = m_pBot->GetSequenceActivity( m_pBot->GetSequence() );
+			}
+
+			m_currentActivity = ACT_INVALID;
+			m_activityFlags = 0;
+			GetBot()->OnAnimationActivityComplete( act );
+		}
+	}
+
+	if ( HasActivityType( ENTINDEX_PLAYBACK_RATE ) )
+	{
+		m_pBot->SetPlaybackRate( ( FastCos( m_pBot->entindex() ) + 1.0f ) * 0.1f + 0.9f );
+	}
+
+	float flSpeed = m_pBot->GetAbsVelocity().Length();
+	float flGroundSpeed = m_pBot->m_flGroundSpeed;
+
+	if ( HasActivityType( ENTINDEX_PLAYBACK_RATE ) ||
+		( !HasActivityType( MOTION_CONTROLLED_XY ) && flGroundSpeed < flSpeed && flGroundSpeed > 0.0f && mover->IsOnGround() ) )
+	{
+		m_pBot->SetPlaybackRate( clamp( flSpeed / flGroundSpeed, -4.0f, 12.0f ) );
+	}
+	else
+	{
+		m_pBot->SetPlaybackRate( 1.0f );
+	}
+
+	m_pBot->StudioFrameAdvanceManual( flInterval );
+	m_pBot->DispatchAnimEvents( m_pBot );
+}
+
 void CBotAIBody::OnYawUpdate( float flYaw )
 {
 	int iMoveYaw = m_moveYawPoseParameter;
