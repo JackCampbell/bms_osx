@@ -6,6 +6,8 @@
 
 #include "cbase.h"
 #include "ai_behavior_force_leap.h"
+#include "npcevent.h"
+#include "eventlist.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -15,59 +17,143 @@ int AE_BEGIN_LEAP;
 //-----------------------------------------------------------------------------
 void CAI_ForceLeapBehavior::GatherConditionsNotActive( void )
 {
-	BaseClass::GatherConditionsNotActive();
+	if ( GetOuter()->GetFlags() & FL_ONGROUND )
+	{
+		ClearCondition( COND_FORCE_LEAP_TO_TARGET );
+	}
 }
 
 //-----------------------------------------------------------------------------
 void CAI_ForceLeapBehavior::BuildScheduleTestBits( void )
 {
-	BaseClass::BuildScheduleTestBits();
+	int iCondition = GetClassScheduleIdSpace()->ConditionLocalToGlobal( COND_FORCE_LEAP_TO_TARGET );
+	if ( !IsCurSchedule( SCHED_FORCE_LEAP ) )
+	{
+		GetOuter()->SetCustomInterruptCondition( iCondition );
+	}
 }
 
 //-----------------------------------------------------------------------------
 bool CAI_ForceLeapBehavior::IsInterruptable( void )
 {
+	if ( this == GetOuter()->GetRunningBehavior() )
+		return false;
+
 	return BaseClass::IsInterruptable();
 }
 
 //-----------------------------------------------------------------------------
 void CAI_ForceLeapBehavior::RunTask( const Task_t *pTask )
 {
-	BaseClass::RunTask( pTask );
+	switch ( pTask->iTask )
+	{
+	case TASK_LEAP_PROCESS:
+		if ( GetOuter()->GetFlags() & FL_ONGROUND )
+		{
+			GetOuter()->SetAbsVelocity( GetOuter()->GetAbsVelocity() * 0.33333f );
+			TaskComplete();
+		}
+		break;
+
+	case TASK_END_JUMP:
+		GetOuter()->AutoMovement();
+		if ( GetOuter()->IsActivityFinished() )
+		{
+			TaskComplete();
+		}
+		break;
+
+	default:
+		BaseClass::RunTask( pTask );
+		break;
+	}
 }
 
 //-----------------------------------------------------------------------------
 bool CAI_ForceLeapBehavior::CanSelectSchedule( void )
 {
-	return BaseClass::CanSelectSchedule();
+	if ( !GetOuter()->IsInterruptable() )
+		return false;
+
+	return HasCondition( COND_FORCE_LEAP_TO_TARGET );
 }
 
 //-----------------------------------------------------------------------------
 int CAI_ForceLeapBehavior::SelectSchedule( void )
 {
-	return BaseClass::SelectSchedule();
+	ClearCondition( COND_FORCE_LEAP_TO_TARGET );
+	return SCHED_FORCE_LEAP;
 }
 
 //-----------------------------------------------------------------------------
 void CAI_ForceLeapBehavior::HandleAnimEvent( animevent_t *pEvent )
 {
+	// animevent_t::Event() of the CS:GO-era animevent_t (16-bit id for the new event system)
+	if ( AE_BEGIN_LEAP == ( ( pEvent->type & AE_TYPE_NEWEVENTSYSTEM ) ? reinterpret_cast< const unsigned short * >( &pEvent->event )[1] : pEvent->event ) )
+	{
+		ApplyLeapVelocity();
+		return;
+	}
+
 	BaseClass::HandleAnimEvent( pEvent );
 }
 
 //-----------------------------------------------------------------------------
 void CAI_ForceLeapBehavior::StartTask( const Task_t *pTask )
 {
-	BaseClass::StartTask( pTask );
+	switch ( pTask->iTask )
+	{
+	case TASK_BEGIN_JUMP:
+		ApplyLeapVelocity();
+		if ( m_LeapActivity != ACT_INVALID && GetOuter()->HaveSequenceForActivity( m_LeapActivity ) )
+		{
+			GetOuter()->SetIdealActivity( m_LeapActivity );
+		}
+		else if ( GetOuter()->HaveSequenceForActivity( ACT_GLIDE ) )
+		{
+			GetOuter()->SetIdealActivity( ACT_GLIDE );
+		}
+		else
+		{
+			GetOuter()->SetIdealActivity( ACT_IDLE );
+		}
+		TaskComplete();
+		break;
+
+	case TASK_LEAP_PROCESS:
+		break;
+
+	case TASK_END_JUMP:
+		if ( GetOuter()->HaveSequenceForActivity( ACT_LAND ) )
+		{
+			GetOuter()->SetIdealActivity( ACT_LAND );
+		}
+		else
+		{
+			TaskComplete();
+		}
+		break;
+
+	default:
+		BaseClass::StartTask( pTask );
+		break;
+	}
 }
 
 //-----------------------------------------------------------------------------
-void CAI_ForceLeapBehavior::Initiate( Vector const &, Activity )
+void CAI_ForceLeapBehavior::Initiate( const Vector &vecLeapVelocity, Activity leapActivity )
 {
+	m_vecLeapVelocity = vecLeapVelocity;
+	m_LeapActivity = leapActivity;
+	SetCondition( COND_FORCE_LEAP_TO_TARGET );
 }
 
 //-----------------------------------------------------------------------------
 void CAI_ForceLeapBehavior::ApplyLeapVelocity( void )
 {
+	GetOuter()->SetGroundEntity( NULL );
+	GetOuter()->SetAbsVelocity( m_vecLeapVelocity );
+	m_vecLeapVelocity.Init();
 }
 
 AI_BEGIN_CUSTOM_SCHEDULE_PROVIDER( CAI_ForceLeapBehavior )

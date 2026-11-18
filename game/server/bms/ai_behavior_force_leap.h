@@ -27,7 +27,7 @@ public:
 	virtual int SelectSchedule( void );
 	virtual void HandleAnimEvent( animevent_t *pEvent );
 	virtual void StartTask( const Task_t *pTask );
-	void Initiate( Vector const &, Activity );
+	void Initiate( const Vector &vecLeapVelocity, Activity leapActivity );
 	void ApplyLeapVelocity( void );
 
 	enum
@@ -47,6 +47,8 @@ public:
 	DEFINE_CUSTOM_SCHEDULE_PROVIDER;
 
 private:
+	Vector		m_vecLeapVelocity;
+	Activity	m_LeapActivity;
 };
 
 #endif // AI_BEHAVIOR_FORCE_LEAP_H
