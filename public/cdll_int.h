@@ -61,6 +61,7 @@ class CMouthInfo;
 class IConVar;
 class IClientEntity;
 class ICollideable;
+class IClientNetworkable;
 
 //-----------------------------------------------------------------------------
 // Purpose: This data structure is filled in by the engine when the client .dll requests information about
@@ -609,10 +610,12 @@ public:
 abstract_class IBaseClientDLL
 {
 public:
-	// Called once when the client DLL is loaded
-	virtual int				Init( CreateInterfaceFn appSystemFactory, 
-									CreateInterfaceFn physicsFactory,
-									CGlobalVarsBase *pGlobals ) = 0;
+	// Connect appsystem components, get global interfaces, don't run any other init code
+	virtual int				Connect( CreateInterfaceFn appSystemFactory, CGlobalVarsBase *pGlobals ) = 0;
+	virtual void            Disconnect() = 0;
+
+	// run other init code here
+	virtual int				Init( CreateInterfaceFn appSystemFactory, CGlobalVarsBase *pGlobals ) = 0;
 
 	virtual void			PostInit() = 0;
 
@@ -814,9 +817,15 @@ public:
 	virtual bool DisconnectAttempt( void ) = 0;
 
 	virtual bool IsConnectedUserInfoChangeAllowed( IConVar *pCvar ) = 0;
+
+	// VClient018 (Black Mesa): slots 79 and 80 are not recovered yet (NNN = vtable slot);
+	// the engine's ClientDLL_DeleteNetworkedEntity hands the networkable to slot 81
+	virtual void			Unknown079( void *p1, void *p2 ) = 0;
+	virtual void			Unknown080() = 0;
+	virtual void			DeleteNetworkedEntity( IClientNetworkable *pNetworkable ) = 0;
 };
 
-#define CLIENT_DLL_INTERFACE_VERSION		"VClient017"
+#define CLIENT_DLL_INTERFACE_VERSION		"VClient018"
 
 //-----------------------------------------------------------------------------
 // Purpose: Interface exposed from the client .dll back to the engine for specifying shared .dll IAppSystems (e.g., ISoundEmitterSystem)
