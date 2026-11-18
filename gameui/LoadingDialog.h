@@ -13,6 +13,7 @@
 
 #include <vgui_controls/Frame.h>
 #include <vgui_controls/HTML.h>
+#include <vgui_controls/ImagePanel.h>
 
 //-----------------------------------------------------------------------------
 // Purpose: Dialog for displaying level loading status
@@ -29,6 +30,7 @@ public:
 	void SetStatusText(const char *statusText);
 	void SetSecondaryProgress(float progress);
 	void SetSecondaryProgressText(const char *statusText);
+	void SetLevelName( const char *pszLevelName );
 	bool SetShowProgressText( bool show );
 
 	void DisplayGenericError(const char *failureReason, const char *extendedReason = NULL);
@@ -49,7 +51,17 @@ private:
 	void SetupControlSettings( bool bForceShowProgressText );
 	void SetupControlSettingsForErrorDisplay( const char *settingsFile );
 	void HideOtherDialogs( bool bHide );
+	const char *GetRandomKeyName( KeyValues *pKeyValues );
 
+	vgui::Panel			*m_pHeaderPanel;
+	vgui::Panel			*m_pFooterPanel;
+	vgui::ImagePanel	*m_pLogo;
+	vgui::ImagePanel	*m_pMapImage;
+	vgui::Label			*m_pMapNameLabel;
+	vgui::Label			*m_pMapPlayerCountLabel;
+	vgui::Label			*m_pMapDescriptionLabel;
+	vgui::Label			*m_pTipHeaderLabel;
+	vgui::Label			*m_pTipDescriptionLabel;
 	vgui::ProgressBar	*m_pProgress;
 	vgui::ProgressBar	*m_pProgress2;
 	vgui::Label			*m_pInfoLabel;
@@ -68,6 +80,8 @@ private:
 
 	CPanelAnimationVar( int, m_iAdditionalIndentX, "AdditionalIndentX", "0" );
 	CPanelAnimationVar( int, m_iAdditionalIndentY, "AdditionalIndentY", "0" );
+
+	bool	m_bLevelNameSet;
 };
 
 // singleton accessor

@@ -1,0 +1,19 @@
+diff --git a/public/steam/steam_api_internal.h b/public/steam/steam_api_internal.h
+--- a/public/steam/steam_api_internal.h
++++ b/public/steam/steam_api_internal.h
+@@ -374,7 +374,6 @@
+ 	ISteamHTMLSurface*	SteamHTMLSurface() const			{ return m_pSteamHTMLSurface; }
+ 	ISteamInventory*	SteamInventory() const				{ return m_pSteamInventory; }
+ 	ISteamVideo*		SteamVideo() const					{ return m_pSteamVideo; }
+-	ISteamTV*			SteamTV() const						{ return m_pSteamTV; }
+ 	ISteamParentalSettings* SteamParentalSettings() const	{ return m_pSteamParentalSettings; }
+ 	ISteamInput*		SteamInput() const					{ return m_pSteamInput; }
+ private:
+@@ -399,7 +398,6 @@
+ 	ISteamHTMLSurface	*m_pSteamHTMLSurface;
+ 	ISteamInventory		*m_pSteamInventory;
+ 	ISteamVideo			*m_pSteamVideo;
+-	ISteamTV			*m_pSteamTV;
+ 	ISteamParentalSettings *m_pSteamParentalSettings;
+ 	ISteamInput			*m_pSteamInput;
+ };
