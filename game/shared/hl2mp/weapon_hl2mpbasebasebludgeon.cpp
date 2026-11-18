@@ -358,6 +358,6 @@ void CBaseHL2MPBludgeonWeapon::Swing( int bIsSecondary )
 	pOwner->SetAnimation( PLAYER_ATTACK1 );
 
 	//Setup our next attack times
-	m_flNextPrimaryAttack = gpGlobals->curtime + GetFireRate();
+	m_flNextPrimaryAttack = gpGlobals->curtime + GetFireRate( WEAPON_ATTACK_PRIMARY );
 	m_flNextSecondaryAttack = gpGlobals->curtime + SequenceDuration();
 }

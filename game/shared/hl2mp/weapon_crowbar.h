@@ -43,9 +43,9 @@ public:
 	CWeaponCrowbar();
 
 	float		GetRange( void );
-	float		GetFireRate( void );
+	float		GetFireRate( WeaponAttackMode_t mode ) const;
 
-	void		AddViewKick( void );
+	void		AddViewKick( float flScale );
 	float		GetDamageForActivity( Activity hitActivity );
 	void		SecondaryAttack( void )	{	return;	}
 

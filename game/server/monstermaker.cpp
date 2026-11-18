@@ -106,6 +106,7 @@ BEGIN_DATADESC( CBaseNPCMaker )
 
 	DEFINE_FIELD( m_hIgnoreEntity, FIELD_EHANDLE ),
 	DEFINE_KEYFIELD( m_iszIngoreEnt, FIELD_STRING, "IgnoreEntity" ), 
+	DEFINE_KEYFIELD( m_szSetScheduleOnSpawn, FIELD_STRING, "ForceScheduleOnSpawn" ),
 END_DATADESC()
 
 
@@ -134,6 +135,21 @@ void CBaseNPCMaker::Spawn( void )
 	{
 		//wait to be activated.
 		SetThink ( &CBaseNPCMaker::SUB_DoNothing );
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Put a freshly spawned child on the mapper's forced schedule
+//-----------------------------------------------------------------------------
+void CBaseNPCMaker::SpawnScheduleCheck( CAI_BaseNPC *pChild )
+{
+	if ( m_szSetScheduleOnSpawn != NULL_STRING )
+	{
+		int nSchedule = CAI_BaseNPC::GetScheduleID( STRING( m_szSetScheduleOnSpawn ) );
+		if ( nSchedule > 0 )
+		{
+			pChild->SetSchedule( nSchedule );
+		}
 	}
 }
 
@@ -460,6 +476,7 @@ void CNPCMaker::MakeNPC( void )
 		pent->SetName( m_ChildTargetName );
 	}
 
+	SpawnScheduleCheck( pent );
 	ChildPostSpawn( pent );
 
 	m_nLiveChildren++;// count this NPC
@@ -850,6 +867,7 @@ void CTemplateNPCMaker::MakeNPC( void )
 	pent->SetOwnerEntity( this );
 	DispatchActivate( pent );
 
+	SpawnScheduleCheck( pent );
 	ChildPostSpawn( pent );
 
 	m_nLiveChildren++;// count this NPC
@@ -903,6 +921,7 @@ void CTemplateNPCMaker::MakeNPCInLine( void )
 	pent->SetOwnerEntity( this );
 	DispatchActivate( pent );
 
+	SpawnScheduleCheck( pent );
 	ChildPostSpawn( pent );
 
 	m_nLiveChildren++;// count this NPC
@@ -1004,6 +1023,7 @@ void CTemplateNPCMaker::MakeNPCInRadius( void )
 	pent->SetOwnerEntity( this );
 	DispatchActivate( pent );
 
+	SpawnScheduleCheck( pent );
 	ChildPostSpawn( pent );
 
 	m_nLiveChildren++;// count this NPC

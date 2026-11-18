@@ -567,6 +567,11 @@ public:
 	virtual void			HideThink( void );
 	virtual bool			CanReload( void );
 
+#if defined( CLIENT_DLL )
+	// Black Mesa: retail client slot 458 (0x267980), returns vec3_origin; no override in client.so
+	virtual const Vector&	UnknownVirtual458( void ) { return vec3_origin; }
+#endif
+
 private:
 	typedef CHandle< CBaseCombatCharacter > CBaseCombatCharacterHandle;
 	CNetworkVar( CBaseCombatCharacterHandle, m_hOwner );				// Player carrying this weapon

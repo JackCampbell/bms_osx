@@ -76,7 +76,7 @@ public:
 	void		Spawn();
 
 	float		GetRange( void )		{ return STUNSTICK_RANGE; }
-	float		GetFireRate( void )		{ return STUNSTICK_REFIRE; }
+	float		GetFireRate( WeaponAttackMode_t mode ) const		{ return STUNSTICK_REFIRE; }
 
 
 	bool		Deploy( void );

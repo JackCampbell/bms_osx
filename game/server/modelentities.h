@@ -26,6 +26,7 @@ public:
 	DECLARE_CLASS( CFuncBrush, CBaseEntity );
 
 	virtual void Spawn( void );
+	virtual void Activate( void );
 	bool CreateVPhysics( void );
 
 	virtual int	ObjectCaps( void ) { return HasSpawnFlags(SF_IGNORE_PLAYERUSE) ? BaseClass::ObjectCaps() : BaseClass::ObjectCaps() | FCAP_IMPULSE_USE; }
@@ -50,11 +51,12 @@ public:
 
 	BrushSolidities_e m_iSolidity;
 	int m_iDisabled;
-	bool m_bSolidBsp;
 	string_t m_iszExcludedClass;
+	bool m_bSolidBsp;
 	bool m_bInvertExclusion;
 
 	DECLARE_DATADESC();
+	DECLARE_SERVERCLASS();
 
 	virtual bool IsOn( void ) const;
 };
