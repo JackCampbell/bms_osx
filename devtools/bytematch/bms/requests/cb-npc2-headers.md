@@ -10,6 +10,15 @@ framework inlines that the NPCs use; without them those functions can't match.
    compares with `m_Value[i] != val` instead of `memcmp` (CS:GO), like
    `server-r2-networkvar-set.patch` does for `CNetworkVarBase::Set`.
 
+1b. `cb-npc2-networkvar-noconstruct.patch` (`public/networkvar.h`): the generic
+   `NetworkVarConstruct( T & )` does nothing in retail (the `color32` overload still zeroes).
+   Evidence: retail constructors compare network vars against their uninitialized value before
+   assigning (`CNihiPortalsBase::CNihiPortalsBase` reads `m_nState`/`m_bLightNeeded`/`m_fTimeTo*`
+   first, 1462 bytes; ours folds to 163 bytes with zero-init). The SDK's `sun.cpp` compiled in
+   this tree: `CSun::CSun()` 1555 bytes with zero-init, 1499 with the patch, retail 1508
+   (zeroing everything instead, including `color32`, gives 2141). No regression in this lane's TUs.
+   Worth a server-wide measurement by bms-server-r2 before landing.
+
 ## bms-server-r2
 
 2. `cb-npc2-ai_basenpc.patch` (`game/server/ai_basenpc.h`): declares
