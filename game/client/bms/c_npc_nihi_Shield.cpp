@@ -7,7 +7,7 @@
 #include "cbase.h"
 #include "c_baseanimating.h"
 #include "c_props.h"
-#include "functionproxy.h"
+#include "c_prop_xen_web_burning.h"
 #include "particle_property.h"
 #include "particles_new.h"
 
@@ -49,12 +49,6 @@ LINK_ENTITY_TO_CLASS( prop_nihi_shield, C_PropNihilanthShield );
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-class CMaterialProxyWebBurnFactor : public CResultProxy
-{
-public:
-	virtual void OnBind( void *pC_BaseEntity );
-};
-
 void CMaterialProxyWebBurnFactor::OnBind( void *pC_BaseEntity )
 {
 	C_BaseAnimating *pAnimating = BindArgToEntity( pC_BaseEntity )->GetBaseAnimating();
