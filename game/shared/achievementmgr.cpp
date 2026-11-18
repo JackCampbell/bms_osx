@@ -66,7 +66,7 @@ extern ConVar developer;
 
 #define DEBUG_ACHIEVEMENTS_IN_RELEASE 0
 
-#ifdef SWDS
+#if defined( SWDS ) && !defined( STEAM_DEFINE_USER_INTERFACE_ACCESSOR )
 // Hack this for now until we get steam_api recompiling in the Steam codebase.
 ISteamUserStats *SteamUserStats()
 {
