@@ -505,6 +505,14 @@ void UTIL_SetTrace(trace_t& trace, const Ray_t& ray, C_BaseEntity *ent, float fr
 	trace.contents = contents;
 }
 
+void UTIL_ClearTrace( trace_t &trace )
+{
+	memset( &trace, 0, sizeof(trace));
+	trace.fraction = 1.f;
+	trace.fractionleftsolid = 0;
+	trace.surface = g_NullSurface;
+}
+
 //-----------------------------------------------------------------------------
 // Purpose: Get the x & y positions of a world position in screenspace
 //			Returns true if it's onscreen

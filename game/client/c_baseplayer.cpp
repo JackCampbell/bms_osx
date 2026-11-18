@@ -3057,3 +3057,8 @@ void CC_DumpClientSoundscapeData( const CCommand& args )
 	Msg("End dump.\n");
 }
 static ConCommand soundscape_dumpclient("soundscape_dumpclient", CC_DumpClientSoundscapeData, "Dumps the client's soundscape data.\n", FCVAR_CHEAT);
+
+float C_BasePlayer::PredictedServerTime() const
+{
+	return m_flLastNetworkTimeStamp + ((m_nTickBase - m_nLastNetworkTickBase) * TICK_INTERVAL);
+}
