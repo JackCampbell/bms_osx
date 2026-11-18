@@ -35,6 +35,20 @@ Prose notes read: `cb-ai-notes.md` (tier1 template differences in server code:
 `AddToTail`, `CUtlRBTree` constructor store order, `Find` keeping the index in a 16-bit slot) is
 tracked as lane work, not a patch.
 
+## Coordinator question: bms-tier-r2 245da0c3 (vmatrix by-value copy) vs server_srv
+
+Kept. The commit only changes four out-of-line functions in `mathlib/vmatrix.cpp`; no server
+TU can inline them (no LTO). `vmatrix.o` against server_srv: reference form 19296 exact bytes,
+by-value form 20133 (+4 functions: `Vector3DMultiply`, `Vector4DMultiplyPosition`,
+`MatrixTransformPlane`, `VMatrix::operator*(VPlane)`), 0 lost; the same +4 as in engine_srv.
+
+bms-cb-npc1's `CFastHeadcrab::StartTask` (`npc_baby_headcrab.o`, 1814 bytes both sides) differs
+in two spill slots around `CalcAbsolutePosition` + an inlined `GetAbsOrigin() + Vector` add:
+`xmm1`/`xmm2` swapped between `[ebp-0x118]` and `[ebp-0x104]`. That is register allocation in
+the server TU itself. cb-npc1 got bms-tier-r2 only through bms-server-r2 (merged together with
+bms-headers), and the only bms-tier-r2 headers a server TU sees are `convar.h`/`iconvar.h`
+(retail ConVar), `KeyValues.h` and `strtools.h`. Those are the candidates, not vmatrix.
+
 ## Requests from this lane
 
 | Patch | Owner | Why |
