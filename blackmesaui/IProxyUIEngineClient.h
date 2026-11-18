@@ -1,8 +1,8 @@
 #ifndef IPROXYUIENGINECLIENT_H
 #define IPROXYUIENGINECLIENT_H
 
-// Engine side of the external UI, implemented by client.so (ProxyUIEngineClient). Slot order from the
-// calls in BlackMesaUI.so; UnknownNN are slots not identified yet (NN = vtable slot).
+// Engine side of the external UI, implemented by client.so (ProxyUIEngineClient, 94 slots). Names
+// come from the calls in BlackMesaUI.so; UnknownNN are slots not identified yet (NN = vtable slot).
 class IProxyUIEngineClient
 {
 public:
@@ -51,10 +51,55 @@ public:
 	virtual void Unknown42() = 0;
 	virtual int ReadFile( void *pOutput, int nSize, void *hFile ) = 0;
 	virtual void Unknown44() = 0;
-	virtual void Unknown45() = 0;
+	virtual void *OpenFile( const char *pFileName, const char *pOptions, const char *pPathID ) = 0;
 	virtual void CloseFile( void *hFile ) = 0;
 	virtual void Unknown47() = 0;
 	virtual unsigned int TellFile( void *hFile ) = 0;
+	virtual void Unknown49() = 0;
+	virtual void Unknown50() = 0;
+	virtual void Unknown51() = 0;
+	virtual void Unknown52() = 0;
+	virtual void Unknown53() = 0;
+	virtual void Unknown54() = 0;
+	virtual void Unknown55() = 0;
+	virtual void Unknown56() = 0;
+	virtual void Unknown57() = 0;
+	virtual void Unknown58() = 0;
+	virtual void Unknown59() = 0;
+	virtual void Unknown60() = 0;
+	virtual void Unknown61() = 0;
+	virtual void Unknown62() = 0;
+	virtual void Unknown63() = 0;
+	virtual void Unknown64() = 0;
+	virtual void Unknown65() = 0;
+	virtual void Unknown66() = 0;
+	virtual void Unknown67() = 0;
+	virtual void Unknown68() = 0;
+	virtual void Unknown69() = 0;
+	virtual void SetShouldUpdateProgressBar( bool bUpdate ) = 0;
+	virtual void Unknown71() = 0;
+	virtual void SetRootPanelVisibility( bool bVisible ) = 0;
+	virtual void Unknown73() = 0;
+	virtual void Unknown74() = 0;
+	virtual void Unknown75() = 0;
+	virtual void Unknown76() = 0;
+	virtual void Unknown77() = 0;
+	virtual void Unknown78() = 0;
+	virtual void Unknown79() = 0;
+	virtual void Unknown80() = 0;
+	virtual void Unknown81() = 0;
+	virtual void Unknown82() = 0;
+	virtual void Unknown83() = 0;
+	virtual void Unknown84() = 0;
+	virtual void Unknown85() = 0;
+	virtual void Unknown86() = 0;
+	virtual void Unknown87() = 0;
+	virtual void Unknown88() = 0;
+	virtual void Unknown89() = 0;
+	virtual void Unknown90() = 0;
+	virtual void Unknown91() = 0;
+	virtual void Unknown92() = 0;
+	virtual void Unknown93() = 0;
 };
 
 #endif // IPROXYUIENGINECLIENT_H
