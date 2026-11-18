@@ -205,6 +205,12 @@ public:
 #endif
 };
 
+#ifdef CLIENT_DLL
+EXTERN_RECV_TABLE( DT_BM_MP_GameRules );
+#else
+EXTERN_SEND_TABLE( DT_BM_MP_GameRules );
+#endif
+
 inline CBM_MP_GameRules *BlackMesaMPGameRules()
 {
 	if ( g_pGameRules && g_pGameRules->IsMultiplayer() )

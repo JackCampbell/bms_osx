@@ -29,6 +29,10 @@ def lane_files():
 # text was attributed to the following TU.
 MOVE = {
     'CBM_GameRulesStateBase::': 'game/shared/bms/bms_grstatebase.cpp',
+    'playerParams_t::': 'game/shared/bms/bm_params_player.cpp',
+    'IParamsInstance::': 'game/shared/bms/bm_params_player.cpp',
+    'iParamsDefinition::': 'game/shared/bms/bm_params_weapons.cpp',
+    'CParamsDefinition<weaponParams_t>::': 'game/shared/bms/bm_params_weapons.cpp',
 }
 
 

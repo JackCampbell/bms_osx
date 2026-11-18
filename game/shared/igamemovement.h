@@ -49,6 +49,7 @@ public:
 	int				m_nButtons;			// Attack buttons.
 	int				m_nOldButtons;		// From host_client->oldbuttons;
 	float			m_flForwardMove;
+	float			m_flOldForwardMove;
 	float			m_flSideMove;
 	float			m_flUpMove;
 	
@@ -114,6 +115,7 @@ public:
 	
 	// Process the current movement command
 	virtual void	ProcessMovement( CBasePlayer *pPlayer, CMoveData *pMove ) = 0;		
+	virtual void	Reset( void ) = 0;
 	virtual void	StartTrackPredictionErrors( CBasePlayer *pPlayer ) = 0;
 	virtual void	FinishTrackPredictionErrors( CBasePlayer *pPlayer ) = 0;
 	virtual void	DiffPrint( PRINTF_FORMAT_STRING char const *fmt, ... ) = 0;
@@ -122,6 +124,12 @@ public:
 	virtual Vector	GetPlayerMins( bool ducked ) const = 0;
 	virtual Vector	GetPlayerMaxs( bool ducked ) const = 0;
 	virtual Vector  GetPlayerViewOffset( bool ducked ) const = 0;
+
+	virtual bool		IsMovingPlayerStuck( void ) const = 0;
+	virtual CBasePlayer *GetMovingPlayer( void ) const = 0;
+	virtual void		UnblockPusher( CBasePlayer *pPlayer, CBaseEntity *pPusher ) = 0;
+
+	virtual void	SetupMovementBounds( CMoveData *pMove ) = 0;
 
 };
 
