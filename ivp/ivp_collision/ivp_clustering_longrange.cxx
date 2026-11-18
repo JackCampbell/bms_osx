@@ -112,6 +112,7 @@ IVP_OV_Node::~IVP_OV_Node()
 
 // ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
+IVP_DOUBLE IVP_OV_Tree_Manager::powerlist[81];
 
 IVP_OV_Tree_Manager::IVP_OV_Tree_Manager()
 {
