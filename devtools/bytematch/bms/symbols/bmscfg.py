@@ -10,11 +10,12 @@ HL2 = '/Volumes/Expansion/mac-ports/hl2-anniversary-depot/depots'
 MAC_ROOT = f'{HL2}/223/19307283'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-# Maps, caches and compiled references live outside the repo.
+# Maps, caches and compiled references live outside the repo; caches and compiled references on
+# /Volumes/Expansion (the shared /Volumes/Storage disk runs low), maps in the survey's out/ layout.
 DATA = os.environ.get('BMS_SYMBOLS_DATA', '/Volumes/Storage/sco/bms-survey/symbols')
 WORK = os.environ.get('BMS_SYMBOLS_WORK', '/Volumes/Expansion/mac-ports/blackmesa-work/symbols')
 OUT = os.environ.get('BMS_SYMBOLS_OUT', os.path.join(DATA, 'out', BUILD))
-CACHE = os.path.join(DATA, 'cache')
+CACHE = os.environ.get('BMS_SYMBOLS_CACHE', os.path.join(WORK, 'cache'))
 VENV_PY = os.environ.get('BMS_SYMBOLS_PY', os.path.join(DATA, 'venv', 'bin', 'python'))
 
 # module -> (linux path, windows path, mac reference path)  (paths relative to the depot roots)
