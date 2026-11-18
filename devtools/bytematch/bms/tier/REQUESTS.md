@@ -33,7 +33,15 @@ function of those objects stopped matching.
 Prose notes read: `cb-ai-notes.md` (tier1 template differences in server code:
 `CUtlMemory<T,unsigned short>::Grow` block layout, `CUtlMemory<int,int>::Grow` inlined into
 `AddToTail`, `CUtlRBTree` constructor store order, `Find` keeping the index in a 16-bit slot) is
-tracked as lane work, not a patch.
+tracked as lane work, not a patch. Our `CUtlMemory<T,I>::Grow` is already identical to CS:GO's
+(Kisak-Strike 9cec48a `public/tier1/utlmemory.h`), so the server differences are inlining
+decisions in those TUs, not header text.
+
+## Scan 2 (2026-11-18 11:30)
+
+New: `server-r2-cb-weapons-gamerules.patch` (bms-server-r2) is the same blob as
+`cb-weapons-gamerules.patch` (memalloc.h part already applied). New revisions of `cb-ai-notes.md`
+and `cb-npc2-headers.md` only restate the template note above.
 
 ## Coordinator question: bms-tier-r2 245da0c3 (vmatrix by-value copy) vs server_srv
 
