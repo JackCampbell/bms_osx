@@ -35,6 +35,7 @@ rm -rf "$PATCHED"; mkdir -p "$PATCHED"
 if [ "${NO_OVERLAY:-0}" != 1 ]; then
   for p in "$HERE"/overlay-patches/*.patch "$HERE"/../requests/cb-ai-*.patch "$HERE"/../requests/cb-npc2-*.patch "$HERE"/../requests/server-r2-*.patch; do
     [ -e "$p" ] || continue
+    grep -qxF "$(basename "$p")" "$HERE/overlay-skip.txt" 2>/dev/null && continue
     git -C "$TREE" apply --reverse --check "$p" 2>/dev/null && continue
     for f in $(grep -E '^\+\+\+ b/' "$p" | sed -E 's#^\+\+\+ b/##; s#	.*##'); do
       src=$TREE/$f; [ -e "$LOG/overlay-lanes/$f" ] && [ ! -e "$src" ] && src=$LOG/overlay-lanes/$f

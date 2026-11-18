@@ -64,6 +64,8 @@ extern int AE_AGRUNT_RANGE_ATTACK1;
 extern int AE_AGRUNT_MELEE_ATTACK_LOW;
 extern int AE_AGRUNT_MELEE_ATTACK_HIGH;
 
+extern bool BreakOrDropPlayerHeldItem( CBaseEntity *pBreaker, CBaseEntity *pHeld, CTakeDamageInfo *pInfo, float flDamage );
+
 enum
 {
 	TASK_XEN_GRUNT_RANGE_ATTACK1_SWARM_DISABLE = LAST_SHARED_TASK + 22,
@@ -615,8 +617,74 @@ void CNPC_XenGrunt::ShootHornet( bool bSwarm )
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_XenGrunt::MeleeAttack( bool bLow )
+void CNPC_XenGrunt::MeleeAttack( bool bRight )
 {
+	Vector vecClaw;
+	if ( !GetAttachment( bRight ? "rightclaw" : "leftclaw", vecClaw ) )
+		return;
+
+	Vector vecForward, vecRight, vecUp;
+	AngleVectors( GetLocalAngles(), &vecForward, &vecRight, &vecUp );
+
+	float flForce = sk_xen_grunt_melee_force.GetFloat();
+	Vector vecForce = vecRight * ( bRight ? 96.0f : -96.0f ) + vecForward * 480.0f + vecUp * 32.0f;
+	VectorNormalize( vecForce );
+	vecForce *= flForce;
+
+	QAngle angViewPunch = UTIL_QAngleFromConVar( bRight ? sk_xen_grunt_melee_viewpunch_low : sk_xen_grunt_melee_viewpunch_high );
+
+	Vector vecMins = NAI_Hull::Mins( GetHullType() );
+	Vector vecMaxs = NAI_Hull::Maxs( GetHullType() );
+
+	trace_t tr;
+	UTIL_TraceHull( EyePosition(), vecClaw + vecForward * sk_xen_grunt_melee_trace_distance.GetFloat(), vecMins, vecMaxs, MASK_SHOT_HULL, this, COLLISION_GROUP_NONE, &tr );
+
+	CBaseEntity *pHit = tr.m_pEnt;
+	if ( !pHit || pHit->m_takedamage != DAMAGE_YES )
+		return;
+
+	float flDamage = sk_xen_grunt_melee_damage.GetFloat();
+	CTakeDamageInfo info( this, this, vecForce, vecClaw, flDamage, DMG_CLUB );
+
+	if ( UTIL_ShouldShowBlood( pHit->BloodColor() ) )
+	{
+		SpawnBlood( vecClaw, vecForce, pHit->BloodColor(), flDamage );
+	}
+
+	pHit->SetAbsOrigin( pHit->GetAbsOrigin() + Vector( 0, 0, 2 ) );
+	pHit->RemoveFlag( FL_ONGROUND );
+	pHit->SetGroundEntity( NULL );
+	pHit->TakeDamage( info );
+
+	CBasePlayer *pPlayer = ToBasePlayer( pHit );
+	if ( pPlayer )
+	{
+		pPlayer->ViewPunch( angViewPunch );
+		pPlayer->VelocityPunch( vecForce );
+		UTIL_ScreenShake( pHit->GetAbsOrigin(), 100.0f, 1.5f, 1.0f, 2.0f, SHAKE_START );
+	}
+	else if ( pHit->GetMoveType() == MOVETYPE_VPHYSICS && pHit->VPhysicsGetObject() )
+	{
+		if ( !BreakOrDropPlayerHeldItem( this, pHit, NULL, pHit->GetHealth() ) )
+		{
+			CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pHit );
+			if ( pProp )
+			{
+				CTakeDamageInfo breakInfo( this, this, pProp->GetHealth(), DMG_CLUB );
+				pProp->Break( this, breakInfo );
+			}
+		}
+	}
+
+	if ( pHit->IsPlayer() )
+	{
+		EmitSound( "Player.FallGib" );
+	}
+
+	if ( pHit->IsWorld() )
+	{
+		EmitSound( "npc_sounds_alien_grunt.ShoveHit" );
+	}
 }
 
 //-----------------------------------------------------------------------------
