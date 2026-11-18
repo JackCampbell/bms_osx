@@ -1011,11 +1011,52 @@ void DrawLightmappedGeneric_DX9(CBaseVSShader *pShader, IMaterialVar** params,
 										 CBasePerMaterialContextData **pContextDataPtr )
 {
 	bool hasFlashlight = pShader->UsingFlashlight( params );
-	if ( !IsX360() && !r_flashlight_version2.GetInt() )
+	bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL );
+	bool bGBufferForce = ( info.m_nGBufferForce != -1 ) && ( params[info.m_nGBufferForce]->GetIntValue() > 0 );
+	bool bDecalsGBufferForceDisable = ( info.m_nDecalsGBufferForceDisable != -1 ) && ( params[info.m_nDecalsGBufferForceDisable]->GetIntValue() > 0 );
+	bool bIsTranslucent = pShader->IsTranslucent( params ) && !bGBufferForce;
+	if ( bIsTranslucent && bIsDecal )
+		bIsTranslucent = bDecalsGBufferForceDisable;
+	bool bUsingGBuffer = pShader->UsingGBuffer( params );
+	bool bForward = bIsTranslucent || g_pConfig->bEditMode || pShader->CanUseEditorMaterials() ||
+		g_pHardwareConfig->GetDXSupportLevel() < 95;
+
+	int nGBufferMode;
+	if ( pShader->IsSnapshotting() )
+	{
+		if ( bUsingGBuffer && bIsTranslucent )
+			return;
+		nGBufferMode = 2;
+	}
+	else
+	{
+		int nFixedLighting = pShaderAPI->GetIntRenderingParameter( INT_RENDERPARM_ENABLE_FIXED_LIGHTING );
+		ClampFixedLightingAndWarn( nFixedLighting, 0, 1 );
+		bForward = bForward || nFixedLighting;
+		nGBufferMode = pShaderAPI->GetGBufferMode();
+		if ( nGBufferMode == GPU_GBUFFER_MODE_ON && bIsTranslucent )
+			return;
+	}
+
+	if ( !bForward )
+	{
+		if ( bUsingGBuffer )
+		{
+			DrawGBBrush_GBuffer_DX9( pShader, params, pShaderAPI, pShaderShadow, info, pContextDataPtr );
+		}
+		else
+		{
+			DrawGBBrush_DX9( pShader, params, hasFlashlight, pShaderAPI, pShaderShadow, info, nGBufferMode, pContextDataPtr );
+		}
+	}
+	else if ( hasFlashlight ||
+		( r_lightmapped_disable_redirect_to_New.GetBool() && !( ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture() ) ) ||
+		IS_FLAG_SET( MATERIAL_VAR_SELFILLUM ) )
 	{
 		DrawLightmappedGeneric_DX9_Internal( pShader, params, hasFlashlight, pShaderAPI, pShaderShadow, info, pContextDataPtr );
-		return;
 	}
-	
-	DrawLightmappedGeneric_DX9_Internal( pShader, params, hasFlashlight, pShaderAPI, pShaderShadow, info, pContextDataPtr );
+	else
+	{
+		DrawLightmappedGeneric_DX9_New( pShader, params, hasFlashlight, pShaderAPI, pShaderShadow, info, pContextDataPtr );
+	}
 }

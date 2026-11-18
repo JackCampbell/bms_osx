@@ -7,6 +7,12 @@
 #include "BaseVSShader.h"
 #include "vertexlitgeneric_dx9_helper.h"
 
+#include "GBProp_vs30.inc"
+#include "GBProp_ps30.inc"
+#include "GBProp_Gbuffer_vs30.inc"
+#include "GBProp_Gbuffer_ps30.inc"
+#include "gbprop_linux_ps30.inc"
+
 // NOTE: This has to be the last file included!
 #include "tier0/memdbgon.h"
 

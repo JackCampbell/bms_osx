@@ -12,6 +12,14 @@ import capstone
 
 BIN = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin'
 MAPS = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286'
+
+
+def mapfile(lib):
+    """The survey map with this lane's corrections (maps/merged.sh) when there are any."""
+    import subprocess, os
+    here = os.path.dirname(os.path.abspath(__file__))
+    return subprocess.run([os.path.join(here, 'maps', 'merged.sh'), lib], capture_output=True,
+                          text=True).stdout.strip() or f'{MAPS}/{lib}.lnx.map'
 LIB = dict(togl='libtogl', shaderapidx9='shaderapidx9', dbg='stdshader_dbg', dx9='stdshader_dx9')
 
 
@@ -21,7 +29,7 @@ class Mod:
         self.secs = [s for s in self.elf.iter_sections() if s['sh_addr'] and s['sh_type'] != 'SHT_NOBITS']
         self.got = self.elf.get_section_by_name('.got.plt')['sh_addr']
         self.names, self.sizes = {}, {}
-        for line in open(f'{MAPS}/{lib}.lnx.map'):
+        for line in open(mapfile(lib)):
             p = line.split('\t')
             if len(p) >= 3 and p[0].startswith('0x'):
                 self.names[int(p[0], 16)] = p[1]

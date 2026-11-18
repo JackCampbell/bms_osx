@@ -15,6 +15,14 @@ import capstone
 
 BIN = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin'
 MAPS = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286'
+
+
+def mapfile(lib):
+    """The survey map with this lane's corrections (maps/merged.sh) when there are any."""
+    import subprocess, os
+    here = os.path.dirname(os.path.abspath(__file__))
+    return subprocess.run([os.path.join(here, 'maps', 'merged.sh'), lib], capture_output=True,
+                          text=True).stdout.strip() or f'{MAPS}/{lib}.lnx.map'
 LIB = dict(togl='libtogl', shaderapidx9='shaderapidx9', dbg='stdshader_dbg', dx9='stdshader_dx9',
            materialsystem='materialsystem')
 cs = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
@@ -64,7 +72,7 @@ def main():
     ap.add_argument('pat')
     a = ap.parse_args()
     lib = LIB[a.m]
-    R = load_retail(f'{BIN}/{lib}.so', [f'{MAPS}/{lib}.lnx.map'])
+    R = load_retail(f'{BIN}/{lib}.so', [mapfile(lib)])
     rx = re.compile(a.pat)
     fns = [fn for o in iter_objs([a.objs]) for fn in obj_functions(o)]
     names = [f['name'] for f in fns]
