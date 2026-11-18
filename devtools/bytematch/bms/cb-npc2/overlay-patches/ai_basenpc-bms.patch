@@ -1,0 +1,12 @@
+diff --git a/game/server/ai_basenpc.h b/game/server/ai_basenpc.h
+index d6bea4c6..7c9cd479 100644
+--- a/game/server/ai_basenpc.h
++++ b/game/server/ai_basenpc.h
+@@ -1969,6 +1969,7 @@ public:
+ 
+ 	static int			GetScheduleID	(const char* schedName);
+ 	static int			GetActivityID	(const char* actName);
++	static int			GetOrCreateActivityID( const char *pszActName );
+ 	static int			GetConditionID	(const char* condName);
+ 	static int			GetTaskID		(const char* taskName);
+ 	static int			GetSquadSlotID	(const char* slotName);

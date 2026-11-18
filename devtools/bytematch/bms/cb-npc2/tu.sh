@@ -27,19 +27,37 @@ for n in "$@"; do
   echo "( $c > /workspace/src/obj_logs/npc2/$n.err 2>&1 || echo FAIL $n )" >> "$script"
 done
 # measurement-only header overlays (see overlay/README.md), mounted over the tree
-mounts=()
+mounts=(); created=()
+# overlay-patches/*.patch apply to the current tree files (tracks the server lane's edits)
+PATCHED=$LOG/overlay-patched
+rm -rf "$PATCHED"; mkdir -p "$PATCHED"
 if [ "${NO_OVERLAY:-0}" != 1 ]; then
-  for root in "$HERE/overlay" "$LOG/overlay-lanes"; do
+  for p in "$HERE"/overlay-patches/*.patch; do
+    [ -e "$p" ] || continue
+    for f in $(grep -E '^\+\+\+ b/' "$p" | sed -E 's#^\+\+\+ b/##'); do
+      [ -e "$PATCHED/$f" ] || { mkdir -p "$PATCHED/$(dirname "$f")"; cp "$TREE/$f" "$PATCHED/$f"; }
+    done
+    patch -s -p1 -d "$PATCHED" < "$p" || echo "overlay patch failed: $p" >&2
+  done
+  find "$PATCHED" -name '*.orig' -delete
+  for root in "$HERE/overlay" "$PATCHED" "$LOG/overlay-lanes"; do
     [ -d "$root" ] || continue
     while IFS= read -r f; do
       rel=${f#$root/}
       [ "$root" != "$HERE/overlay" ] && [ -e "$HERE/overlay/$rel" ] && continue
+      [ "$root" = "$LOG/overlay-lanes" ] && [ -e "$PATCHED/$rel" ] && continue
+      [ -e "$TREE/$rel" ] || created+=("$rel")
       mounts+=(-v "$f:/workspace/src/$rel:ro")
     done < <(find "$root" -type f ! -name README.md)
   done
 fi
 docker run --rm --platform linux/amd64 -v "$TREE":/workspace/src "${mounts[@]}" "$IMAGE" \
   bash -c "cat /workspace/src/obj_logs/npc2/compile.sh | xargs -d '\n' -P ${JOBS:-4} -I{} bash -c '{}'"
+# docker leaves empty mount points on the host for overlay files the tree doesn't have
+for rel in "${created[@]}"; do
+  rm -f "$TREE/$rel"; d=$(dirname "$rel")
+  while [ "$d" != . ] && rmdir "$TREE/$d" 2>/dev/null; do d=$(dirname "$d"); done
+done
 for n in "${names[@]}"; do
   if grep -q ' error' "$LOG/$n.err"; then
     echo "== $n: compile errors"; grep -E 'error' "$LOG/$n.err" | head -${ERRS:-15}; continue

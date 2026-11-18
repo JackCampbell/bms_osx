@@ -28,6 +28,21 @@ cs.detail = True
 MEMRX = re.compile(r'\[ebx(?: ([+-]) (0x[0-9a-f]+|\d+))?\]')
 
 
+def _name_at(self, addr, _orig=Image.name_at):
+    for a, n, name, _ in self.secs:
+        if a <= addr < a + n and name == '.rodata' and name in self.data:
+            base, d = self.data[name]
+            o = addr - base
+            end = d.find(b'\0', o)
+            s = d[o:end]
+            if 200 <= len(s) < 8000 and all(32 <= c < 127 or c in (9, 10) for c in s):
+                return repr(s.decode())
+    return _orig(self, addr)
+
+
+Image.name_at = _name_at
+
+
 def retail_image():
     if os.path.exists(CACHE) and os.path.getmtime(CACHE) > os.path.getmtime(SO):
         return pickle.load(open(CACHE, 'rb'))

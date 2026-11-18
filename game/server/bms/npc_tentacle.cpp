@@ -1,0 +1,449 @@
+//========= Copyright Valve Corporation, All rights reserved. ============//
+//
+// Purpose: Xen tentacle
+//
+//=============================================================================//
+
+#include "cbase.h"
+#include "ai_default.h"
+#include "ai_task.h"
+#include "ai_schedule.h"
+#include "ai_motor.h"
+#include "ai_memory.h"
+#include "soundent.h"
+#include "npcevent.h"
+#include "activitylist.h"
+#include "eventlist.h"
+#include "studio.h"
+#include "vstdlib/random.h"
+#include "npc_tentacle.h"
+#include "npc_classify_bms.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+int AE_TENTACLE_STRIKE;
+int AE_TENTACLE_TAP;
+
+#define TENTACLE_MODEL		"models/xenians/tentacle.mdl"
+#define TENTACLE_SING_SOUND	"npc_sounds_tentacle.Sing"
+
+LINK_ENTITY_TO_CLASS( npc_tentacle, CNPC_Tentacle );
+
+BEGIN_DATADESC( CNPC_Tentacle )
+	DEFINE_EMBEDDED( m_BoneFollowerManager ),
+	DEFINE_FIELD( m_flInitialYaw, FIELD_FLOAT ),
+	DEFINE_FIELD( m_flMaxYaw, FIELD_FLOAT ),
+	DEFINE_FIELD( m_flNextLevelChange, FIELD_FLOAT ),
+	DEFINE_FIELD( m_flNextSong, FIELD_FLOAT ),
+	DEFINE_FIELD( m_flNextSweep, FIELD_FLOAT ),
+	DEFINE_FIELD( m_iLevel, FIELD_INTEGER ),
+	DEFINE_FIELD( m_flNextGrenadeInteruptCheck, FIELD_FLOAT ),
+END_DATADESC()
+
+Class_T CNPC_Tentacle::Classify( void )
+{
+	return CLASS_ALIEN_MONSTER;
+}
+
+int CNPC_Tentacle::GetSoundInterests( void )
+{
+	return SOUND_WORLD | SOUND_COMBAT | SOUND_PLAYER | SOUND_DANGER | SOUND_CONTEXT_PLAYER_VEHICLE;
+}
+
+float CNPC_Tentacle::HearingSensitivity( void )
+{
+	return 4.0f;
+}
+
+float CNPC_Tentacle::MaxYawSpeed( void )
+{
+	return 15.0f;
+}
+
+Vector CNPC_Tentacle::BodyTarget( const Vector &posSrc, bool bNoisy )
+{
+	return EyePosition();
+}
+
+float CNPC_Tentacle::GetZFromLevel( int iLevel ) const
+{
+	switch ( iLevel )
+	{
+	case 0:
+		return 0.0f;
+	case 1:
+		return 216.0f;
+	case 2:
+		return 408.0f;
+	}
+
+	return 600.0f;
+}
+
+int CNPC_Tentacle::GetLevelFromDeltaZ( float flDeltaZ ) const
+{
+	if ( flDeltaZ < 216.0f )
+		return 0;
+	if ( flDeltaZ < 408.0f )
+		return 1;
+	if ( flDeltaZ < 600.0f )
+		return 2;
+
+	return 3;
+}
+
+float CNPC_Tentacle::VecToYaw( const Vector &vecDir )
+{
+	if ( vecDir.y == 0 || vecDir.x == 0 )
+		return 0;
+
+	return RAD2DEG( atan2( vecDir.y, vecDir.x ) );
+}
+
+int CNPC_Tentacle::SelectSchedule( void )
+{
+	if ( HasCondition( COND_HEAR_PLAYER ) || HasCondition( COND_HEAR_DANGER ) || HasCondition( COND_HEAR_COMBAT ) || HasCondition( COND_HEAR_WORLD ) )
+		return SCHED_TENTACLE_REACT_TO_SOUND;
+
+	if ( gpGlobals->maxClients > 1 )
+		return SCHED_TENTACLE_IDLE;
+
+	CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+	if ( !pPlayer )
+		return SCHED_TENTACLE_IDLE;
+
+	if ( ( pPlayer->GetAbsOrigin() - GetAbsOrigin() ).Length2D() > 600.0f )
+		return SCHED_TENTACLE_IDLE;
+
+	return SCHED_TENTACLE_ATTACK_RANDOM;
+}
+
+bool CNPC_Tentacle::CreateVPhysics( void )
+{
+	if ( !m_BoneFollowerManager.GetNumBoneFollowers() )
+	{
+		const char *pBoneNames[MAXSTUDIOBONES];
+		CStudioHdr *pStudioHdr = GetModelPtr();
+
+		int i;
+		for ( i = 0; i < pStudioHdr->numbones(); i++ )
+		{
+			pBoneNames[i] = pStudioHdr->pBone( i )->pszName();
+		}
+
+		m_BoneFollowerManager.InitBoneFollowers( this, pStudioHdr->numbones(), pBoneNames );
+	}
+
+	return true;
+}
+
+bool CNPC_Tentacle::QueryHearSound( CSound *pSound )
+{
+	if ( pSound->SoundContext() & 0x40000000 )
+		return false;
+
+	if ( pSound->SoundType() & ( SOUND_COMBAT | SOUND_DANGER ) )
+	{
+		if ( IRelationType( pSound->m_hOwner ) == D_FR )
+			return false;
+	}
+
+	if ( pSound->SoundType() & SOUND_PLAYER )
+	{
+		CBaseEntity *pOwner = pSound->m_hOwner;
+		if ( pOwner && ( pOwner->GetFlags() & FL_DUCKING ) )
+			return false;
+	}
+
+	if ( pSound->m_hOwner && FClassnameIs( pSound->m_hOwner, GetClassname() ) )
+		return false;
+
+	return BaseClass::QueryHearSound( pSound );
+}
+
+Vector CNPC_Tentacle::EyePosition( void )
+{
+	Vector vecEye;
+	if ( GetAttachment( "Eye", vecEye ) )
+		return vecEye;
+
+	return BaseClass::EyePosition();
+}
+
+void CNPC_Tentacle::HandleAnimEvent( animevent_t *pEvent )
+{
+	if ( pEvent->Event() == AE_TENTACLE_STRIKE )
+	{
+		Vector vecTip;
+		if ( !GetAttachment( "Tip", vecTip ) )
+			return;
+
+		Vector vecDir = GetAbsOrigin() - vecTip;
+		vecDir.z = 0;
+		VectorNormalize( vecDir );
+
+		Vector vecPos = vecTip + vecDir * 32.0f;
+		vecPos.z += 16.0f;
+
+		UTIL_ScreenShake( vecPos, 5.0f, 4.0f, 1.0f, 180.0f, SHAKE_START );
+
+		CTakeDamageInfo info( this, this, 100.0f, DMG_CRUSH | DMG_ALWAYSGIB );
+		RadiusDamage( info, vecPos, 90.0f, CLASS_NONE, this );
+
+		if ( m_debugOverlays & OVERLAY_NPC_SELECTED_BIT )
+		{
+			QAngle angles;
+			VectorAngles( Vector( 0, 0, 1 ), angles );
+			NDebugOverlay::Circle( vecPos, angles, 45.0f, 255, 0, 0, 255, false, 1.0f );
+			NDebugOverlay::Box( vecPos, Vector( -2, -2, -2 ), Vector( 2, 2, 2 ), 255, 0, 0, 255, 1.0f );
+		}
+		return;
+	}
+
+	BaseClass::HandleAnimEvent( pEvent );
+}
+
+void CNPC_Tentacle::Precache( void )
+{
+	PrecacheModel( TENTACLE_MODEL );
+	PrecacheScriptSound( TENTACLE_SING_SOUND );
+
+	BaseClass::Precache();
+}
+
+void CNPC_Tentacle::Spawn( void )
+{
+	BaseClass::Spawn();
+
+	Precache();
+
+	SetModel( TENTACLE_MODEL );
+	SetMoveType( MOVETYPE_NONE );
+	AddSolidFlags( FSOLID_FORCE_WORLD_ALIGNED );
+	SetSolid( SOLID_VPHYSICS );
+	SetBoneCacheFlags( BCF_NO_ANIMATION_SKIP );
+	SetBloodColor( BLOOD_COLOR_GREEN );
+
+	m_iHealth = INT_MAX;
+
+	m_flInitialYaw = VecToYaw( BodyDirection2D() );
+	m_flMaxYaw = 67.5f;
+
+	m_flNextLevelChange = gpGlobals->curtime + RandomFloat( 5.0f, 15.0f );
+	m_flNextSong = gpGlobals->curtime + RandomFloat( 5.0f, 10.0f );
+	m_iLevel = RandomInt( 0, 3 );
+	m_flNextGrenadeInteruptCheck = gpGlobals->curtime + 2.0f;
+
+	NPCInit();
+}
+
+void CNPC_Tentacle::RunAI( void )
+{
+	m_BoneFollowerManager.UpdateBoneFollowers( this );
+
+	BaseClass::RunAI();
+}
+
+void CNPC_Tentacle::RunTask( const Task_t *pTask )
+{
+	switch ( pTask->iTask )
+	{
+	case TASK_TENTACLE_ATTACK_SAVEPOSITION:
+		GetMotor()->UpdateYaw();
+		if ( IsActivityFinished() && FacingIdeal() )
+		{
+			TaskComplete();
+		}
+		break;
+
+	case TASK_TENTACLE_IDLE:
+		if ( gpGlobals->curtime > m_flNextSong )
+		{
+			EmitSound( TENTACLE_SING_SOUND );
+			m_flNextSong = gpGlobals->curtime + RandomFloat( 5.0f, 10.0f );
+		}
+
+		if ( IsActivityFinished() )
+		{
+			TaskComplete();
+		}
+		break;
+
+	default:
+		BaseClass::RunTask( pTask );
+		break;
+	}
+}
+
+void CNPC_Tentacle::StartTask( const Task_t *pTask )
+{
+	switch ( pTask->iTask )
+	{
+	case TASK_TENTACLE_IDLE:
+		{
+			Activity activity = (Activity)GetOrCreateActivityID( UTIL_VarArgs( "ACT_TENTACLE_IDLE%i", m_iLevel ) );
+			if ( activity == ACT_INVALID )
+			{
+				TaskFail( FAIL_BAD_ACTIVITY );
+				return;
+			}
+
+			ResetActivity();
+			SetIdealActivity( activity );
+		}
+		break;
+
+	case TASK_TENTACLE_RANDOM_SAVEPOSITION:
+		{
+			Vector vecForward;
+			AngleVectors( QAngle( 0, m_flInitialYaw + RandomFloat( -m_flMaxYaw, m_flMaxYaw ), 0 ), &vecForward );
+
+			if ( gpGlobals->curtime > m_flNextLevelChange )
+			{
+				CSound *pSound = GetBestSound();
+				if ( pSound )
+				{
+					m_iLevel = GetLevelFromDeltaZ( pSound->GetSoundReactOrigin().z - GetAbsOrigin().z );
+					m_iLevel = clamp( m_iLevel + RandomInt( -1, 1 ), 0, 3 );
+				}
+				else
+				{
+					m_iLevel = RandomInt( 0, 3 );
+				}
+
+				m_flNextLevelChange = gpGlobals->curtime + RandomFloat( 5.0f, 15.0f );
+			}
+
+			m_vSavePosition = GetAbsOrigin() + vecForward * 512.0f;
+			m_vSavePosition.z += GetZFromLevel( m_iLevel );
+
+			TaskComplete();
+		}
+		break;
+
+	case TASK_TENTACLE_ATTACK_SAVEPOSITION:
+		{
+			float flDeltaZ = m_vSavePosition.z - GetAbsOrigin().z;
+			float flYaw = AngleDistance( VecToYaw( m_vSavePosition - GetAbsOrigin() ), m_flInitialYaw );
+			int iLevel = GetLevelFromDeltaZ( flDeltaZ );
+
+			Activity activity = (Activity)GetOrCreateActivityID( UTIL_VarArgs( "ACT_TENTACLE_STRIKE%i", iLevel ) );
+			if ( activity == ACT_INVALID )
+			{
+				TaskFail( FAIL_BAD_ACTIVITY );
+				return;
+			}
+
+			ResetActivity();
+			SetIdealActivity( activity );
+
+			GetMotor()->SetIdealYaw( clamp( flYaw, -m_flMaxYaw, m_flMaxYaw ) + m_flInitialYaw );
+			m_iLevel = iLevel;
+		}
+		break;
+
+	case TASK_STORE_BESTSOUND_IN_SAVEPOSITION:
+		m_flNextLevelChange = gpGlobals->curtime + RandomFloat( 10.0f, 15.0f );
+		m_flNextGrenadeInteruptCheck = gpGlobals->curtime + 2.0f;
+		BaseClass::StartTask( pTask );
+		break;
+
+	default:
+		BaseClass::StartTask( pTask );
+		break;
+	}
+}
+
+void CNPC_Tentacle::BuildScheduleTestBits( void )
+{
+	BaseClass::BuildScheduleTestBits();
+
+	if ( IsCurSchedule( SCHED_TENTACLE_REACT_TO_SOUND ) && gpGlobals->curtime > m_flNextGrenadeInteruptCheck )
+	{
+		SetCustomInterruptCondition( COND_NO_HEAR_DANGER );
+	}
+}
+
+void CNPC_Tentacle::UpdateOnRemove( void )
+{
+	m_BoneFollowerManager.DestroyBoneFollowers();
+
+	BaseClass::UpdateOnRemove();
+}
+
+void CNPC_Tentacle::DrawDebugGeometryOverlays( void )
+{
+	if ( m_debugOverlays & OVERLAY_NPC_SELECTED_BIT )
+	{
+		Vector vecForward = UTIL_YawToVector( m_flInitialYaw );
+		Vector vecLimit;
+
+		VectorYawRotate( vecForward, m_flMaxYaw, vecLimit );
+		NDebugOverlay::Line( GetAbsOrigin(), GetAbsOrigin() + vecLimit * 512.0f, 0, 255, 0, true, 0 );
+
+		VectorYawRotate( vecForward, -m_flMaxYaw, vecLimit );
+		NDebugOverlay::Line( GetAbsOrigin(), GetAbsOrigin() + vecLimit * 512.0f, 0, 255, 0, true, 0 );
+	}
+
+	BaseClass::DrawDebugGeometryOverlays();
+}
+
+bool CNPC_Tentacle::ShouldAttractAutoAim( CBaseEntity *pAimingEnt )
+{
+	return false;
+}
+
+//-----------------------------------------------------------------------------
+// Schedules
+//-----------------------------------------------------------------------------
+AI_BEGIN_CUSTOM_NPC( npc_tentacle, CNPC_Tentacle )
+
+	DECLARE_ANIMEVENT( AE_TENTACLE_STRIKE )
+	DECLARE_ANIMEVENT( AE_TENTACLE_TAP )
+
+	DECLARE_TASK( TASK_TENTACLE_ATTACK_SAVEPOSITION )
+	DECLARE_TASK( TASK_TENTACLE_RANDOM_SAVEPOSITION )
+	DECLARE_TASK( TASK_TENTACLE_IDLE )
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_TENTACLE_REACT_TO_SOUND,
+
+		"	Tasks"
+		"		TASK_STORE_BESTSOUND_IN_SAVEPOSITION	0"
+		"		TASK_WAIT_RANDOM						0.25"
+		"		TASK_TENTACLE_ATTACK_SAVEPOSITION		0"
+		"		TASK_WAIT_RANDOM						0.25"
+		"		TASK_TENTACLE_ATTACK_SAVEPOSITION		0"
+		"	Interrupts"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_TENTACLE_ATTACK_RANDOM,
+
+		"	Tasks"
+		"		TASK_WAIT_RANDOM                      0.25"
+		"		TASK_TENTACLE_ATTACK_SAVEPOSITION     0"
+		"	Interrupts"
+		"		COND_HEAR_DANGER"
+		"		COND_HEAR_COMBAT"
+		"		COND_HEAR_PLAYER"
+		"		COND_HEAR_WORLD"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_TENTACLE_IDLE,
+
+		"	Tasks"
+		"		TASK_TENTACLE_IDLE			0"
+		"	Interrupts"
+		"		COND_HEAR_DANGER"
+		"		COND_HEAR_COMBAT"
+		"		COND_HEAR_PLAYER"
+		"		COND_HEAR_WORLD"
+	)
+
+AI_END_CUSTOM_NPC()
