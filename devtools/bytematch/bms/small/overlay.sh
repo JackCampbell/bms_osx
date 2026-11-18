@@ -9,6 +9,7 @@ PATCHES=(
   small-gametrace-worldsurfaceindex # bms-headers: CS:GO CGameTrace::worldSurfaceIndex
   small-istudiorender-overridetype  # bms-headers: CS:GO OverrideType_t plus a G-buffer value
   tier-appsystemgroup             # bms-tier-r3 for bms-headers: CS:GO IAppSystemGroup (GetCurrentStage)
+  small-vtx-vertex-int            # bms-headers: BMS VTX Vertex_t (int origMeshVertID) and OriginalVertex_t
 )
 for p in "${PATCHES[@]}"; do
   if [ "${1:-}" = -R ]; then

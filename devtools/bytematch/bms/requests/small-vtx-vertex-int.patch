@@ -1,0 +1,71 @@
+Request from bms-small-r2 to bms-headers: BMS VTX Vertex_t with a 32-bit origMeshVertID, plus
+OriginalVertex_t (the old 16-bit layout).
+
+Retail datacache_srv's byteswap datadescs (DataMapInit<OptimizedModel::*>::dataDesc) match ours
+except Vertex_t: boneWeightIndex CHARACTER[3] @0, numBones CHARACTER @3, origMeshVertID INTEGER @4,
+boneID CHARACTER[3] @8; and a new OriginalVertex_t with the 2007 layout (SHORT @4, boneID @6).
+OPTIMIZED_MODEL_FILE_VERSION stays 7 (CMDLCache::BuildHardwareData compares with 7). Retail
+studiorender_srv's R_AddVertexToMesh reads pVertex->origMeshVertID as a dword and boneID at +8.
+Retail emits OriginalVertex_t::GetBaseMap before Vertex_t's, so its datadesc comes first.
+Effect: datacache_srv +5/-2 exact (lost: StudioByteSwap::ByteswapVVD and ByteswapIKRules, an
+inline-budget shift in studiobyteswap.o from the two new datadesc functions; retail's
+studiobyteswap.cpp must differ elsewhere too), studiorender R_AddVertexToMesh/BuildMeshGroup
+need it. Engine, server and client read VTX too and should re-measure.
+
+diff --git a/common/studiobyteswap.cpp b/common/studiobyteswap.cpp
+index e99d16ae..cf28dab0 100644
+--- a/common/studiobyteswap.cpp
++++ b/common/studiobyteswap.cpp
+@@ -3095,13 +3095,20 @@ BEGIN_BYTESWAP_DATADESC( BoneStateChangeHeader_t )
+ 	DEFINE_FIELD( newBoneID, FIELD_INTEGER ),
+ END_BYTESWAP_DATADESC()
+ 
+-BEGIN_BYTESWAP_DATADESC( Vertex_t )
++BEGIN_BYTESWAP_DATADESC( OriginalVertex_t )
+ 	DEFINE_ARRAY( boneWeightIndex, FIELD_CHARACTER, MAX_NUM_BONES_PER_VERT ),
+ 	DEFINE_FIELD( numBones, FIELD_CHARACTER ),
+ 	DEFINE_FIELD( origMeshVertID, FIELD_SHORT ),
+ 	DEFINE_ARRAY( boneID, FIELD_CHARACTER, MAX_NUM_BONES_PER_VERT ),
+ END_BYTESWAP_DATADESC()
+ 
++BEGIN_BYTESWAP_DATADESC( Vertex_t )
++	DEFINE_ARRAY( boneWeightIndex, FIELD_CHARACTER, MAX_NUM_BONES_PER_VERT ),
++	DEFINE_FIELD( numBones, FIELD_CHARACTER ),
++	DEFINE_FIELD( origMeshVertID, FIELD_INTEGER ),
++	DEFINE_ARRAY( boneID, FIELD_CHARACTER, MAX_NUM_BONES_PER_VERT ),
++END_BYTESWAP_DATADESC()
++
+ BEGIN_BYTESWAP_DATADESC( StripHeader_t )
+ 	DEFINE_FIELD( numIndices, FIELD_INTEGER ),
+ 	DEFINE_FIELD( indexOffset, FIELD_INTEGER ),
+diff --git a/public/optimize.h b/public/optimize.h
+index 4a14bf31..5ede4a8a 100644
+--- a/public/optimize.h
++++ b/public/optimize.h
+@@ -44,13 +44,25 @@ struct Vertex_t
+ 	unsigned char boneWeightIndex[MAX_NUM_BONES_PER_VERT];
+ 	unsigned char numBones;
+ 
+-	unsigned short origMeshVertID;
++	int origMeshVertID;
+ 
+ 	// for sw skinned verts, these are indices into the global list of bones
+ 	// for hw skinned verts, these are hardware bone indices
+ 	char boneID[MAX_NUM_BONES_PER_VERT];
+ };
+ 
++// Vertex_t with the original 16-bit mesh vertex index
++struct OriginalVertex_t
++{
++	DECLARE_BYTESWAP_DATADESC();
++	unsigned char boneWeightIndex[MAX_NUM_BONES_PER_VERT];
++	unsigned char numBones;
++
++	unsigned short origMeshVertID;
++
++	char boneID[MAX_NUM_BONES_PER_VERT];
++};
++
+ enum StripHeaderFlags_t {
+ 	STRIP_IS_TRILIST	= 0x01,
+ 	STRIP_IS_TRISTRIP	= 0x02
