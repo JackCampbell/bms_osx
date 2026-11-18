@@ -802,7 +802,7 @@ public:
 	virtual void					UpdateOnRemove( void );
 
 	virtual void					SUB_Remove( void );
-	virtual void					UnknownVirtual176( void );
+	virtual C_BasePlayer			*GetPredictionOwner( void );
 
 	// Prediction stuff
 	/////////////////
@@ -820,9 +820,9 @@ public:
 	void							ShutdownPredictable( void );
 
 	virtual void					SetPredictable( bool state );
-	virtual void					UnknownVirtual179( void ) {}
-	virtual bool					UnknownVirtual180( void ) { return true; }
-	virtual bool					UnknownVirtual181( void ) { return false; }
+	virtual void					HandlePredictionError( bool bErrorInThisEntity ) {}
+	virtual bool					PredictionErrorShouldResetLatchedForAllPredictables( void ) { return true; }
+	virtual bool					PredictionIsPhysicallySimulated( void ) { return false; }
 	bool							GetPredictable( void ) const;
 	void							PreEntityPacketReceived( int commands_acknowledged );
 	void							PostEntityPacketReceived( void );
@@ -1008,7 +1008,6 @@ public:
 
 	virtual void					PhysicsSimulate( void );
 	virtual bool					IsAlive( void );
-	virtual bool					UnknownVirtual198( void ) { return false; }
 
 	bool							IsInWorld( void ) { return true; }
 
@@ -1025,6 +1024,7 @@ public:
 	virtual bool					IsBaseObject( void ) const { return false; }
 	virtual bool					IsBaseCombatWeapon( void ) const { return false; }
 	virtual class C_BaseCombatWeapon		*MyCombatWeaponPointer() { return NULL; }
+	virtual bool					UnknownVirtual198( void ) { return false; }
 	virtual bool					IsCombatItem( void ) const { return false; }
 
 	virtual bool					IsBaseTrain( void ) const { return false; }
@@ -1092,7 +1092,7 @@ public:
 
 	virtual const Vector &GetViewOffset() const;
 	virtual void		  SetViewOffset( const Vector& v );
-	virtual void		  UnknownVirtual218( Vector &vec ) { vec = vec3_origin; }
+	virtual void		  GetGroundVelocityToApply( Vector &vecGroundVel ) { vecGroundVel = vec3_origin; }
 
 #ifdef SIXENSE
 	const Vector&		GetEyeOffset() const;
@@ -1452,7 +1452,7 @@ protected:
 #endif
 	// Allow studio models to tell us what their m_nBody value is
 	virtual int						GetStudioBody( void ) { return 0; }
-	virtual bool					HasUnknownFlags67c( int nFlags ) { return ( m_nUnknownFlags67c & nFlags ) != 0; }
+	virtual bool					HasSpawnFlags( int nFlags ) { return ( m_spawnflags & nFlags ) != 0; }
 
 public:
 	// This can be used to setup the entity as a client-only entity. It gets an entity handle,
@@ -1711,9 +1711,9 @@ protected:
 	CThreadFastMutex m_CalcAbsolutePositionMutex;
 	CThreadFastMutex m_CalcAbsoluteVelocityMutex;
 
-	// Names unknown (retail offsets 0x678, 0x67c).
+	// Name unknown (retail offset 0x678).
 	bool							m_bUnknown678;
-	int								m_nUnknownFlags67c;
+	int								m_spawnflags;
 
 public:
 	int								GetRagdollSeparationAttemptCount() const;
@@ -1744,13 +1744,49 @@ protected:
 
 EXTERN_RECV_TABLE(DT_BaseEntity);
 
+FORCEINLINE bool NamesMatch( const char *pszQuery, const char *pszNameToMatch )
+{
+	if ( pszNameToMatch == NULL )
+		return (!pszQuery || *pszQuery == 0 || *pszQuery == '*');
+
+	// If the pointers are identical, we're identical
+	if ( pszNameToMatch == pszQuery )
+		return true;
+
+	while ( *pszNameToMatch && *pszQuery )
+	{
+		unsigned char cName = *pszNameToMatch;
+		unsigned char cQuery = *pszQuery;
+		// simple ascii case conversion
+		if ( cName == cQuery )
+			;
+		else if ( cName - 'A' <= (unsigned char)'Z' - 'A' && cName - 'A' + 'a' == cQuery )
+			;
+		else if ( cName - 'a' <= (unsigned char)'z' - 'a' && cName - 'a' + 'A' == cQuery )
+			;
+		else
+			break;
+		++pszNameToMatch;
+		++pszQuery;
+	}
+
+	if ( *pszQuery == 0 && *pszNameToMatch == 0 )
+		return true;
+
+	// @TODO (toml 03-18-03): Perhaps support real wildcards. Right now, only thing supported is trailing *
+	if ( *pszQuery == '*' )
+		return true;
+
+	return false;
+}
+
 inline bool FClassnameIs( C_BaseEntity *pEntity, const char *szClassname )
 { 
 	Assert( pEntity );
 	if ( pEntity == NULL )
 		return false;
 
-	return !strcmp( pEntity->GetClassname(), szClassname ) ? true : false; 
+	return NamesMatch( szClassname, pEntity->GetClassname() );
 }
 
 #define SetThink( a ) ThinkSet( static_cast <void (CBaseEntity::*)(void)> (a), 0, NULL )

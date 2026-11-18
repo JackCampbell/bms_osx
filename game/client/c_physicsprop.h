@@ -26,6 +26,8 @@ public:
 	virtual bool OnInternalDrawModel( ClientModelRenderInfo_t *pInfo );
 
 protected:
+	bool m_bUnknownA01;
+
 	// Networked vars.
 	bool m_bAwake;
 	bool m_bAwakeLastTime;

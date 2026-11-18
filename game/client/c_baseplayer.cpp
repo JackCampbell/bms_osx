@@ -2010,6 +2010,14 @@ bool C_BasePlayer::IsLocalPlayer( void ) const
 	return ( GetLocalPlayer() == this );
 }
 
+bool C_BasePlayer::IsLocalPlayer( const C_BaseEntity *pl )
+{
+	if ( !pl || !pl->IsPlayer() )
+		return false;
+
+	return ( pl == s_pLocalPlayer );
+}
+
 int	C_BasePlayer::GetUserID( void )
 {
 	player_info_t pi;
@@ -3057,3 +3065,8 @@ void CC_DumpClientSoundscapeData( const CCommand& args )
 	Msg("End dump.\n");
 }
 static ConCommand soundscape_dumpclient("soundscape_dumpclient", CC_DumpClientSoundscapeData, "Dumps the client's soundscape data.\n", FCVAR_CHEAT);
+
+float C_BasePlayer::PredictedServerTime() const
+{
+	return m_flLastNetworkTimeStamp + ((m_nTickBase - m_nLastNetworkTickBase) * TICK_INTERVAL);
+}

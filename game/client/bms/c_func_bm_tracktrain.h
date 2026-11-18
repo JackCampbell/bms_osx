@@ -35,7 +35,7 @@ public:
 	DECLARE_CLASS( C_BMS_FuncTrackTrain, C_FuncTrackTrain );
 	DECLARE_CLIENTCLASS();
 
-	virtual bool HasUnknownFlags67c( int nFlags ) { return ( m_spawnflags & nFlags ) != 0; }
+	virtual bool HasSpawnFlags( int nFlags ) { return ( m_spawnflags & nFlags ) != 0; }
 
 	float GetSpeed() const { return m_flSpeed; }
 	float GetMaxSpeed() const { return m_maxSpeed; }
