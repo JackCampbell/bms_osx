@@ -282,9 +282,9 @@ float UTIL_GetSimulationInterval()
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-int UTIL_EntitiesInBox( const Vector &mins, const Vector &maxs, CFlaggedEntitiesEnum *pEnum )
+int UTIL_EntitiesInBox( const Vector &mins, const Vector &maxs, CFlaggedEntitiesEnum *pEnum, int nPartitionMask )
 {
-	partition->EnumerateElementsInBox( PARTITION_ENGINE_NON_STATIC_EDICTS, mins, maxs, false, pEnum );
+	partition->EnumerateElementsInBox( nPartitionMask, mins, maxs, false, pEnum );
 	return pEnum->GetCount();
 }
 
@@ -294,16 +294,17 @@ int UTIL_EntitiesAlongRay( const Ray_t &ray, CFlaggedEntitiesEnum *pEnum )
 	return pEnum->GetCount();
 }
 
-int UTIL_EntitiesInSphere( const Vector &center, float radius, CFlaggedEntitiesEnum *pEnum )
+int UTIL_EntitiesInSphere( const Vector &center, float radius, CFlaggedEntitiesEnum *pEnum, int nPartitionMask )
 {
-	partition->EnumerateElementsInSphere( PARTITION_ENGINE_NON_STATIC_EDICTS, center, radius, false, pEnum );
+	partition->EnumerateElementsInSphere( nPartitionMask, center, radius, false, pEnum );
 	return pEnum->GetCount();
 }
 
-CEntitySphereQuery::CEntitySphereQuery( const Vector &center, float radius, int flagMask )
+CEntitySphereQuery::CEntitySphereQuery( const Vector &center, float radius, int flagMask, int partitionMask )
 {
 	m_listIndex = 0;
-	m_listCount = UTIL_EntitiesInSphere( m_pList, ARRAYSIZE(m_pList), center, radius, flagMask );
+	CFlaggedEntitiesEnum sphereEnum( m_pList, ARRAYSIZE(m_pList), flagMask );
+	m_listCount = UTIL_EntitiesInSphere( center, radius, &sphereEnum, partitionMask );
 }
 
 CBaseEntity *CEntitySphereQuery::GetCurrentEntity()

@@ -9,6 +9,21 @@
 
 
 
+CAI_BaseLandVehicle::CAI_BaseLandVehicle()
+{
+	m_angAimDelta.Invalidate();
+	m_angAimLocal.Invalidate();
+}
+
+void CAI_BaseLandVehicle::SetTargetPosition( const Vector &vecTarget )
+{
+}
+
+void CAI_BaseLandVehicle::ClearTargetPosition()
+{
+	m_angAimLocal.Invalidate();
+}
+
 void CAI_BaseLandVehicle::Spawn()
 {
 	BaseClass::Spawn();

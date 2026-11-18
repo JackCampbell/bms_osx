@@ -1055,12 +1055,15 @@ public:
 	float m_flFieldOfView;
 	float m_flLookTime;			// How long must I look for
 	float m_flLookTimeTotal;	// How long have I looked
+	float m_flLastTime_OnNotLooking_Triggered;	// When did OnNotLooking last fire
 	float m_flLookTimeLast;		// When did I last look
 	float m_flTimeoutDuration;	// Number of seconds after start touch to fire anyway
+	float m_flNotLookingFrequency;	// Seconds between OnNotLooking outputs
 	bool m_bTimeoutFired;		// True if the OnTimeout output fired since the last StartTouch.
 	EHANDLE m_hActivator;		// The entity that triggered us.
 
 	void Spawn( void );
+	void Activate( void );
 	void Touch( CBaseEntity *pOther );
 	void StartTouch(CBaseEntity *pOther);
 	void EndTouch( CBaseEntity *pOther );
@@ -1070,10 +1073,20 @@ public:
 
 private:
 
-	void Trigger(CBaseEntity *pActivator, bool bTimeout);
+	enum TriggerLook_TriggerType
+	{
+		TRIGGER_LOOK_LOOKED = 1,
+		TRIGGER_LOOK_TIMEOUT,
+		TRIGGER_LOOK_STOPPED_LOOKING,
+		TRIGGER_LOOK_NOT_LOOKING,
+	};
+
+	void Trigger(CBaseEntity *pActivator, TriggerLook_TriggerType eType);
 	void TimeoutThink();
 
 	COutputEvent m_OnTimeout;
+	COutputEvent m_OnStopLooking;
+	COutputEvent m_OnNotLooking;
 };
 
 LINK_ENTITY_TO_CLASS( trigger_look, CTriggerLook );
@@ -1081,12 +1094,16 @@ BEGIN_DATADESC( CTriggerLook )
 
 	DEFINE_FIELD( m_hLookTarget, FIELD_EHANDLE ),
 	DEFINE_FIELD( m_flLookTimeTotal, FIELD_FLOAT ),
+	DEFINE_FIELD( m_flLastTime_OnNotLooking_Triggered, FIELD_FLOAT ),
 	DEFINE_FIELD( m_flLookTimeLast, FIELD_TIME ),
 	DEFINE_KEYFIELD( m_flTimeoutDuration, FIELD_FLOAT, "timeout" ),
+	DEFINE_KEYFIELD( m_flNotLookingFrequency, FIELD_FLOAT, "NotLookingFrequency" ),
 	DEFINE_FIELD( m_bTimeoutFired, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_hActivator, FIELD_EHANDLE ),
 
 	DEFINE_OUTPUT( m_OnTimeout, "OnTimeout" ),
+	DEFINE_OUTPUT( m_OnStopLooking, "OnStopLooking" ),
+	DEFINE_OUTPUT( m_OnNotLooking, "OnNotLooking" ),
 
 	DEFINE_FUNCTION( TimeoutThink ),
 
@@ -1104,9 +1121,25 @@ void CTriggerLook::Spawn( void )
 {
 	m_hLookTarget = NULL;
 	m_flLookTimeTotal = -1;
+	m_flLastTime_OnNotLooking_Triggered = -1;
 	m_bTimeoutFired = false;
 
 	BaseClass::Spawn();
+}
+
+
+//------------------------------------------------------------------------------
+// Purpose:
+//------------------------------------------------------------------------------
+void CTriggerLook::Activate( void )
+{
+	BaseClass::Activate();
+
+	m_hLookTarget = gEntList.FindEntityByName( NULL, STRING( m_target ) );
+	if ( m_hLookTarget == NULL )
+	{
+		Warning( "CTriggerLook '%s' has a bad look target (%s)\n", GetDebugName(), STRING( m_target ) );
+	}
 }
 
 
@@ -1116,6 +1149,8 @@ void CTriggerLook::Spawn( void )
 //-----------------------------------------------------------------------------
 void CTriggerLook::StartTouch(CBaseEntity *pOther)
 {
+	m_flLookTimeLast = -1;
+
 	BaseClass::StartTouch(pOther);
 
 	if (pOther->IsPlayer() && m_flTimeoutDuration)
@@ -1133,7 +1168,7 @@ void CTriggerLook::StartTouch(CBaseEntity *pOther)
 //-----------------------------------------------------------------------------
 void CTriggerLook::TimeoutThink(void)
 {
-	Trigger(m_hActivator, true);
+	Trigger(m_hActivator, TRIGGER_LOOK_TIMEOUT);
 }
 
 
@@ -1150,6 +1185,7 @@ void CTriggerLook::EndTouch(CBaseEntity *pOther)
 		SetNextThink( TICK_NEVER_THINK );
 
 		m_flLookTimeTotal = -1;
+		m_flLastTime_OnNotLooking_Triggered = -1;
 	}
 }
 
@@ -1168,13 +1204,7 @@ void CTriggerLook::Touch(CBaseEntity *pOther)
 	// Make sure we have a look target
 	// --------------------------------
 	if (m_hLookTarget == NULL)
-	{
-		m_hLookTarget = GetNextTarget();
-		if (m_hLookTarget == NULL)
-		{
-			return;
-		}
-	}
+		return;
 
 	// This is designed for single player only
 	// so we'll always have the same player
@@ -1212,6 +1242,7 @@ void CTriggerLook::Touch(CBaseEntity *pOther)
 			// Is it the first time I'm looking?
 			if (m_flLookTimeTotal == -1)
 			{
+				m_flLastTime_OnNotLooking_Triggered = -1;
 				m_flLookTimeLast	= gpGlobals->curtime;
 				m_flLookTimeTotal	= 0;
 			}
@@ -1223,11 +1254,26 @@ void CTriggerLook::Touch(CBaseEntity *pOther)
 
 			if (m_flLookTimeTotal >= m_flLookTime)
 			{
-				Trigger(pOther, false);
+				Trigger(pOther, TRIGGER_LOOK_LOOKED);
 			}
 		}
 		else
 		{
+			if ( m_flLastTime_OnNotLooking_Triggered == -1 )
+			{
+				if ( m_flLookTimeLast != -1 )
+				{
+					Trigger( pOther, TRIGGER_LOOK_STOPPED_LOOKING );
+					m_flLookTimeLast = -1;
+				}
+				m_flLastTime_OnNotLooking_Triggered = gpGlobals->curtime;
+			}
+			else if ( gpGlobals->curtime - m_flLastTime_OnNotLooking_Triggered > m_flNotLookingFrequency )
+			{
+				Trigger( pOther, TRIGGER_LOOK_NOT_LOOKING );
+				m_flLastTime_OnNotLooking_Triggered = gpGlobals->curtime;
+			}
+
 			m_flLookTimeTotal	= -1;
 		}
 	}
@@ -1237,9 +1283,9 @@ void CTriggerLook::Touch(CBaseEntity *pOther)
 //-----------------------------------------------------------------------------
 // Purpose: Called when the trigger is fired by look logic or timeout.
 //-----------------------------------------------------------------------------
-void CTriggerLook::Trigger(CBaseEntity *pActivator, bool bTimeout)
+void CTriggerLook::Trigger(CBaseEntity *pActivator, TriggerLook_TriggerType eType)
 {
-	if (bTimeout)
+	if (eType == TRIGGER_LOOK_TIMEOUT)
 	{
 		// Fired due to timeout (player never looked at the target).
 		m_OnTimeout.FireOutput(pActivator, this);
@@ -1247,7 +1293,7 @@ void CTriggerLook::Trigger(CBaseEntity *pActivator, bool bTimeout)
 		// Don't fire the OnTrigger for this toucher.
 		m_bTimeoutFired = true;
 	}
-	else
+	else if (eType == TRIGGER_LOOK_LOOKED)
 	{
 		// Fire because the player looked at the target.
 		m_OnTrigger.FireOutput(pActivator, this);
@@ -1256,6 +1302,14 @@ void CTriggerLook::Trigger(CBaseEntity *pActivator, bool bTimeout)
 		// Cancel the timeout think.
 		SetThink(NULL);
 		SetNextThink( TICK_NEVER_THINK );
+	}
+	else if (eType == TRIGGER_LOOK_STOPPED_LOOKING)
+	{
+		m_OnStopLooking.FireOutput(pActivator, this);
+	}
+	else if (eType == TRIGGER_LOOK_NOT_LOOKING)
+	{
+		m_OnNotLooking.FireOutput(pActivator, this);
 	}
 
 	if (HasSpawnFlags(SF_TRIGGERLOOK_FIREONCE))

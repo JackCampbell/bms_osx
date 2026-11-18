@@ -1,5 +1,5 @@
 diff --git a/game/server/bms/bms_player.h b/game/server/bms/bms_player.h
-index b51dbceb..980a8014 100644
+index b51dbceb..eb416f3b 100644
 --- a/game/server/bms/bms_player.h
 +++ b/game/server/bms/bms_player.h
 @@ -15,8 +15,10 @@
@@ -13,7 +13,7 @@ index b51dbceb..980a8014 100644
  class CMultiplayer_Expresser;
  class CSoundPatch;
  
-@@ -159,6 +161,15 @@ public:
+@@ -159,6 +161,17 @@ public:
  	virtual float			GetSpawnTime() const;
  	virtual void			TryToPutPlayerInGame( void );
  	virtual bool			IsPlayerAbleToSpawn() const;
@@ -25,6 +25,8 @@ index b51dbceb..980a8014 100644
 +	void					NoteWeaponFired( void );
 +	void					DoAnimationEvent( PlayerAnimEvent_t event, int nData = 0 );
 +	CBlackMesaBaseWeapon	*GetActiveBlackMesaWeapon( void ) const;
++	bool					GetRadiationChargeState( void );
++	bool					IsWeaponLowered( void ) const;
 +
  	virtual bool			UsesSpawnpointWeapons() const;
  	virtual void			SetUsesSpawnpointWeapons( bool bUses );

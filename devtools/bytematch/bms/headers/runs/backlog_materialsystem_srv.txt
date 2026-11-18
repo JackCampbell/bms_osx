@@ -1,0 +1,8 @@
+exact 4344 / 4404 -> 4351 / 4404: +7 -0 (net +7)
++ cmatrendercontext.o _ZN17CMatRenderContext19DrawClearBufferQuadEhhhhbbb
++ cmatrendercontext.o _ZN17CMatRenderContext19DrawScreenSpaceQuadEP9IMaterial
++ morph.o _ZN6CMorph16CreateStaticMeshEv
++ morph.o _ZN6CMorph16RenderMorphQuadsEP17IMatRenderContextiiiPiPK13MorphWeight_t
++ morph.o _ZN6CMorph18RenderMorphWeightsEP17IMatRenderContextiiPK13MorphWeight_t
++ morph.o _ZN6CMorph20AccumulateMorphStatsEiii
++ texturemanager.o _ZL24ForceTextureIntoHardwareP8ITextureP9IMaterialP12IMaterialVar
