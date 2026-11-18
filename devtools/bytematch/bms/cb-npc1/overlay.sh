@@ -12,5 +12,5 @@ for p in devtools/bytematch/bms/requests/cb-npc1-*.patch devtools/bytematch/bms/
 	[ -f "$p" ] || continue
 	if [ -z "$R" ] && git apply -R --check "$p" 2>/dev/null; then continue; fi
 	if [ -n "$R" ] && git apply --check "$p" 2>/dev/null; then continue; fi
-	git apply $R --whitespace=nowarn "$p"
+	git apply $R --whitespace=nowarn "$p" 2>/dev/null || echo "overlay: skipping $p (does not apply; landed in another form?)"
 done

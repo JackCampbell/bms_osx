@@ -4,6 +4,11 @@
 #include "util_shared.h"
 #include "ai_basehelicopter.h"
 #include "particleemitterhelper.h"
+#include "props.h"
+#include "ai_hint.h"
+#include "particle_parse.h"
+#include "soundenvelope.h"
+#include "bms_shareddefs.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -100,7 +105,10 @@ public:
 	void InputBlindfireOff( inputdata_t &inputdata );
 
 private:
-	char	m_pad_lead[4036 - sizeof( CAI_BaseHelicopter )];
+	int	m_iAttachmentRocketPodLeft;	// 0xfb4
+	int	m_iAttachmentRocketPodRight;	// 0xfb8
+	int	m_iAttachmentMuzzle;	// 0xfbc
+	int	m_iAttachmentGun;	// 0xfc0
 	int	m_nRocketState;	// 0xfc4
 	float	m_flNextRpgAttack;	// 0xfc8
 	float	m_flGoalRollDmg;	// 0xfcc
@@ -123,7 +131,8 @@ private:
 	Vector	m_vFacingDirection;	// 0x1080
 	CParticleEmitterHelper	m_MuzzleParticle;	// 0x108c
 	COutputEvent	m_OnWishToDie;	// 0x1094
-	char	m_pad_10ac[8];
+	CSoundPatch	*m_pGunFiringSound;	// 0x10ac
+	CSoundPatch	*m_pDangerCrashSound;	// 0x10b0
 	bool	m_bAllowMiniGun;	// 0x10b4
 	bool	m_bAllowRockets;	// 0x10b5
 	bool	m_bAllowRocketBarrage;	// 0x10b6
@@ -137,6 +146,15 @@ private:
 	bool	m_bNerfedFireCone;	// 0x10ca
 	char	m_pad_10cb[1];
 	// sizeof 4300 (0x10cc)
+
+	static int m_sDamageTransition;
+};
+
+int CNPC_Apache::m_sDamageTransition;
+
+static const char *pFollowerBoneNames[] =
+{
+	"AH64.Fuselage",
 };
 
 bool CTraceFilterChopper::ShouldHitEntity( IHandleEntity* a0, int a1 )
@@ -151,27 +169,58 @@ void CNPC_Apache::Spawn()
 
 void CNPC_Apache::Precache()
 {
+	UTIL_PrecacheOther( DetenatorIDToClassname( 5 ) );
+
+	PrecacheParticleSystem( "apache_tail_smoke" );
+	PrecacheParticleSystem( "apache_main_smoke" );
+
+	PrecacheScriptSound( "NPC_Apache.ChargeGun" );
+	PrecacheScriptSound( "NPC_Apache.FireGun" );
+	PrecacheScriptSound( "NPC_Apache.BadlyDamagedAlert" );
+	PrecacheScriptSound( "NPC_Apache.ChargeRockets" );
+	PrecacheScriptSound( "NPC_Apache.ChargeRockets_Barrage" );
+	PrecacheScriptSound( "NPC_Apache.FireRockets" );
+
+	PropBreakablePrecacheAll( MAKE_STRING( "models/props_vehicles/apache.mdl" ) );
+
+	m_MuzzleParticle.Precache();
+
 	BaseClass::Precache();
 }
 
 void CNPC_Apache::Activate()
 {
+	if ( m_iDamageLevel > 0 )
+	{
+		DispatchParticleEffect( "apache_main_smoke", PATTACH_POINT_FOLLOW, this, "Damage0" );
+
+		if ( m_iDamageLevel > 1 )
+		{
+			DispatchParticleEffect( "apache_tail_smoke", PATTACH_POINT_FOLLOW, this, "Damage1" );
+		}
+	}
+
 	BaseClass::Activate();
 }
 
 void CNPC_Apache::OnRestore()
 {
+	if ( gpGlobals->eLoadType == MapLoad_LoadGame )
+	{
+		m_sDamageTransition = m_iDamageLevel;
+	}
+
 	BaseClass::OnRestore();
 }
 
 Class_T CNPC_Apache::Classify()
 {
-	return BaseClass::Classify();
+	return CLASS_MACHINE;
 }
 
 float CNPC_Apache::GetAutoAimRadius()
 {
-	return BaseClass::GetAutoAimRadius();
+	return 128.0f;
 }
 
 void CNPC_Apache::Event_Killed( CTakeDamageInfo const& a0 )
@@ -181,7 +230,20 @@ void CNPC_Apache::Event_Killed( CTakeDamageInfo const& a0 )
 
 void CNPC_Apache::StopLoopingSounds()
 {
-	BaseClass::StopLoopingSounds();
+	if ( m_pGunFiringSound )
+	{
+		CSoundEnvelopeController::GetController().SoundDestroy( m_pGunFiringSound );
+		m_pGunFiringSound = NULL;
+	}
+
+	if ( m_pDangerCrashSound )
+	{
+		CSoundEnvelopeController::GetController().SoundDestroy( m_pDangerCrashSound );
+		m_pDangerCrashSound = NULL;
+	}
+
+	UTIL_Remove( m_hRocketWarningLight[0] );
+	UTIL_Remove( m_hRocketWarningLight[1] );
 }
 
 void CNPC_Apache::MakeTracer( Vector const& a0, CGameTrace const& a1, int a2 )
@@ -196,6 +258,11 @@ bool CNPC_Apache::FVisible( CBaseEntity* a0, int a1, CBaseEntity** a2 )
 
 void CNPC_Apache::PopulatePoseParameters()
 {
+	m_iAttachmentRocketPodLeft = LookupAttachment( "rocketpodl" );
+	m_iAttachmentRocketPodRight = LookupAttachment( "rocketpodr" );
+	m_iAttachmentMuzzle = LookupAttachment( "muzzle" );
+	m_iAttachmentGun = LookupAttachment( "gun" );
+
 	BaseClass::PopulatePoseParameters();
 }
 
@@ -204,9 +271,12 @@ int CNPC_Apache::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
 	return BaseClass::OnTakeDamage_Alive( a0 );
 }
 
-Vector CNPC_Apache::GetAttackSpread( CBaseCombatWeapon* a0, CBaseEntity* a1 )
+Vector CNPC_Apache::GetAttackSpread( CBaseCombatWeapon *pWeapon, CBaseEntity *pTarget )
 {
-	return BaseClass::GetAttackSpread( a0, a1 );
+	if ( pTarget && pTarget->GetWaterLevel() == WL_Eyes )
+		return VECTOR_CONE_15DEGREES;
+
+	return VECTOR_CONE_6DEGREES;
 }
 
 void CNPC_Apache::RunAI()
@@ -216,32 +286,48 @@ void CNPC_Apache::RunAI()
 
 int CNPC_Apache::SelectSchedule()
 {
-	return BaseClass::SelectSchedule();
+	return SCHED_IDLE_STAND;
 }
 
-CBaseEntity * CNPC_Apache::BestEnemy()
+CBaseEntity *CNPC_Apache::BestEnemy()
 {
+	if ( m_hForcedRocketTarget )
+		return m_hForcedRocketTarget;
+
 	return BaseClass::BestEnemy();
 }
 
-bool CNPC_Apache::IsValidEnemy( CBaseEntity* a0 )
+bool CNPC_Apache::IsValidEnemy( CBaseEntity *pEnemy )
 {
-	return BaseClass::IsValidEnemy( a0 );
+	if ( !GetEnemy() || GetEnemy() != pEnemy )
+	{
+		if ( m_bBlindfire )
+			return false;
+
+		if ( IRelationType( GetEnemy() ) == D_HT && ( gpGlobals->curtime - GetEnemyLastTimeSeen() ) <= 1.0f )
+			return false;
+	}
+
+	return BaseClass::IsValidEnemy( pEnemy );
 }
 
 bool CNPC_Apache::ShouldChooseNewEnemy()
 {
+	if ( m_hForcedRocketTarget )
+		return GetEnemy() != m_hForcedRocketTarget;
+
 	return BaseClass::ShouldChooseNewEnemy();
 }
 
 bool CNPC_Apache::IsCurTaskContinuousMove()
 {
-	return BaseClass::IsCurTaskContinuousMove();
+	return true;
 }
 
-bool CNPC_Apache::FValidateHintType( CAI_Hint* a0 )
+bool CNPC_Apache::FValidateHintType( CAI_Hint *pHint )
 {
-	return BaseClass::FValidateHintType( a0 );
+	bool bValid = ( !pHint->IsDisabled() && pHint->HintType() == 1200 );
+	return BaseClass::FValidateHintType( pHint ) | bValid;
 }
 
 Vector CNPC_Apache::GetActualShootPosition( Vector const& a0 )
@@ -256,7 +342,7 @@ CBaseEntity * CNPC_Apache::FindTrackBlocker( Vector const& a0, Vector const& a1 
 
 bool CNPC_Apache::ShouldUseFixedPatrolLogic()
 {
-	return BaseClass::ShouldUseFixedPatrolLogic();
+	return true;
 }
 
 void CNPC_Apache::ComputeLinearAcceleration( Vector& a0 )
@@ -271,37 +357,37 @@ void CNPC_Apache::GetAngleLimits( float& a0, float& a1, float& a2 )
 
 float CNPC_Apache::GetMaxSpeed()
 {
-	return BaseClass::GetMaxSpeed();
+	return 1200.0f;
 }
 
 Vector CNPC_Apache::GetLinearAccel()
 {
-	return BaseClass::GetLinearAccel();
+	return Vector( 756, 756, 756 );
 }
 
 Vector2D CNPC_Apache::GetThetaPitchLimit()
 {
-	return BaseClass::GetThetaPitchLimit();
+	return Vector2D( -15, 22 );
 }
 
 Vector2D CNPC_Apache::GetThetaRollLimit()
 {
-	return BaseClass::GetThetaRollLimit();
+	return Vector2D( -15, 25 );
 }
 
 Vector2D CNPC_Apache::GetVelYawLimit()
 {
-	return BaseClass::GetVelYawLimit();
+	return Vector2D( -120, 120 );
 }
 
 Vector CNPC_Apache::GetMaxAngularAccel()
 {
-	return BaseClass::GetMaxAngularAccel();
+	return Vector( 300, 128, 300 );
 }
 
 void CNPC_Apache::IntializeBoneController()
 {
-	BaseClass::IntializeBoneController();
+	m_BoneFollowerManager.InitBoneFollowers( this, ARRAYSIZE( pFollowerBoneNames ), pFollowerBoneNames );
 }
 
 void CNPC_Apache::InputSetRocketTarget( inputdata_t &inputdata )
@@ -310,26 +396,32 @@ void CNPC_Apache::InputSetRocketTarget( inputdata_t &inputdata )
 
 void CNPC_Apache::InputEnableRockets( inputdata_t &inputdata )
 {
+	m_bAllowRockets = true;
 }
 
 void CNPC_Apache::InputDisableRockets( inputdata_t &inputdata )
 {
+	m_bAllowRockets = false;
 }
 
 void CNPC_Apache::InputEnableMiniGun( inputdata_t &inputdata )
 {
+	m_bAllowMiniGun = true;
 }
 
 void CNPC_Apache::InputDisableMiniGun( inputdata_t &inputdata )
 {
+	m_bAllowMiniGun = false;
 }
 
 void CNPC_Apache::InputEnableRocketBarrage( inputdata_t &inputdata )
 {
+	m_bAllowRocketBarrage = true;
 }
 
 void CNPC_Apache::InputDisableRocketBarrage( inputdata_t &inputdata )
 {
+	m_bAllowRocketBarrage = false;
 }
 
 void CNPC_Apache::InputForceIncrementDamageEffectLevel( inputdata_t &inputdata )
@@ -338,18 +430,22 @@ void CNPC_Apache::InputForceIncrementDamageEffectLevel( inputdata_t &inputdata )
 
 void CNPC_Apache::InputOmniscientOn( inputdata_t &inputdata )
 {
+	m_bOmniscient = true;
 }
 
 void CNPC_Apache::InputOmniscientOff( inputdata_t &inputdata )
 {
+	m_bOmniscient = false;
 }
 
 void CNPC_Apache::InputBlindfireOn( inputdata_t &inputdata )
 {
+	m_bBlindfire = true;
 }
 
 void CNPC_Apache::InputBlindfireOff( inputdata_t &inputdata )
 {
+	m_bBlindfire = false;
 }
 
 // Generated by devtools/bytematch/bms/datatables/cppgen.py from server_srv.so.
@@ -373,25 +469,25 @@ BEGIN_DATADESC( CNPC_Apache )	// base CAI_BaseHelicopter
 	DEFINE_FIELD( m_hForcedRocketTarget, FIELD_EHANDLE ),	// +0xfd0
 	DEFINE_FIELD( m_iDamageLevel, FIELD_INTEGER ),	// +0x1000
 	DEFINE_EMBEDDED( m_MuzzleParticle ),	// +0x108c td=CParticleEmitterHelper
-//	DEFINE_INPUTFUNC( FIELD_STRING, "SetRocketTarget", InputSetRocketTarget ),
-//	DEFINE_INPUTFUNC( FIELD_VOID, "EnableRockets", InputEnableRockets ),
-//	DEFINE_INPUTFUNC( FIELD_VOID, "DisableRockets", InputDisableRockets ),
-//	DEFINE_INPUTFUNC( FIELD_VOID, "EnableMiniGun", InputEnableMiniGun ),
-//	DEFINE_INPUTFUNC( FIELD_VOID, "DisableMiniGun", InputDisableMiniGun ),
-//	DEFINE_INPUTFUNC( FIELD_VOID, "EnableRocketBarrage", InputEnableRocketBarrage ),
-//	DEFINE_INPUTFUNC( FIELD_VOID, "DisableRocketBarrage", InputDisableRocketBarrage ),
-//	DEFINE_INPUTFUNC( FIELD_INTEGER, "ForceIncrementDamageEffectLevel", InputForceIncrementDamageEffectLevel ),
-//	DEFINE_INPUTFUNC( FIELD_VOID, "OmniscientOn", InputOmniscientOn ),
-//	DEFINE_INPUTFUNC( FIELD_VOID, "OmniscientOff", InputOmniscientOff ),
-//	DEFINE_INPUTFUNC( FIELD_VOID, "BlindfireOn", InputBlindfireOn ),
-//	DEFINE_INPUTFUNC( FIELD_VOID, "BlindfireOff", InputBlindfireOff ),
+	DEFINE_INPUTFUNC( FIELD_STRING, "SetRocketTarget", InputSetRocketTarget ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "EnableRockets", InputEnableRockets ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "DisableRockets", InputDisableRockets ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "EnableMiniGun", InputEnableMiniGun ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "DisableMiniGun", InputDisableMiniGun ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "EnableRocketBarrage", InputEnableRocketBarrage ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "DisableRocketBarrage", InputDisableRocketBarrage ),
+	DEFINE_INPUTFUNC( FIELD_INTEGER, "ForceIncrementDamageEffectLevel", InputForceIncrementDamageEffectLevel ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "OmniscientOn", InputOmniscientOn ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "OmniscientOff", InputOmniscientOff ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "BlindfireOn", InputBlindfireOn ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "BlindfireOff", InputBlindfireOff ),
 	DEFINE_OUTPUT( m_OnWishToDie, "OnWishToDie" ),	// +0x1094
 	DEFINE_OUTPUT( m_OnBossStage0, "m_OnBossStage0" ),	// +0x1008
 	DEFINE_OUTPUT( m_OnBossStage1, "m_OnBossStage1" ),	// +0x1020
 	DEFINE_OUTPUT( m_OnBossStage2, "m_OnBossStage2" ),	// +0x1038
 	DEFINE_OUTPUT( m_OnBossStage3, "m_OnBossStage3" ),	// +0x1050
-//	DEFINE_SOUNDPATCH( m_pGunFiringSound ),	// +0x10ac
-//	DEFINE_SOUNDPATCH( m_pDangerCrashSound ),	// +0x10b0
+	DEFINE_SOUNDPATCH( m_pGunFiringSound ),	// +0x10ac
+	DEFINE_SOUNDPATCH( m_pDangerCrashSound ),	// +0x10b0
 	DEFINE_FIELD( m_bAllowMiniGun, FIELD_BOOLEAN ),	// +0x10b4
 	DEFINE_FIELD( m_bAllowRockets, FIELD_BOOLEAN ),	// +0x10b5
 	DEFINE_FIELD( m_bAllowRocketBarrage, FIELD_BOOLEAN ),	// +0x10b6
