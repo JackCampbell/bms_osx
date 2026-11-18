@@ -1,8 +1,9 @@
 # Black Mesa dedicated-server smoke test
 
-Boots the retail Linux i386 dedicated server (`srcds_linux` → `dedicated_srv.so`
-→ `engine_srv.so` → `bms/bin/server_srv.so`) headless in the Steam Runtime scout
-container, optionally with rebuilt modules swapped in, and reports PASS/FAIL.
+Boots the retail Linux i386 dedicated server headless in the Steam Runtime
+scout container and reports PASS or FAIL. `srcds_linux` loads
+`dedicated_srv.so`, which loads `engine_srv.so` and `bms/bin/server_srv.so`.
+Rebuilt modules can replace any of them.
 
     ./smoke.sh                                  # retail baseline
     ./smoke.sh --override DIR                   # DIR holds rebuilt *.so files
@@ -75,9 +76,9 @@ server on to Steam anonymously.
   `CTextConsoleUnix::ShutDown` when glibc unwinds the cancelled stdin thread
   through qemu's signal frame. The shim drops `pthread_cancel`/`pthread_join`
   calls made from `dedicated_srv.so`; `--no-shim` turns it off.
-- Content survey: a file listed in a VPK index whose archive is not
-  downloaded is fatal (`CMDLCache::GetStudioHdr` → `Error`), a file that is
-  simply absent falls back to `models/error.mdl`. `--drop-vpks "bms_models
+- Content survey. A model listed in a VPK index whose archive is not
+  downloaded is fatal (`CMDLCache::GetStudioHdr` calls `Error`). A model that
+  is absent falls back to `models/error.mdl`. `--drop-vpks "bms_models
   hl2_models" --loose DIR` (DIR holding `models/error.mdl`, from
   `vpkdir.py extract`) unmounts those VPKs so the log lists every model a
   map and the game precache ask for; `bspmodels.py` and `vpkdir.py` map
