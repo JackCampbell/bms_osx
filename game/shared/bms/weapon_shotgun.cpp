@@ -128,11 +128,11 @@ acttable_t	CWeapon_Shotgun::m_acttable[] =
 
 IMPLEMENT_ACTTABLE( CWeapon_Shotgun );
 
+IMPLEMENT_NETWORKCLASS_ALIASED( Weapon_Shotgun, DT_Weapon_Shotgun )
+
 BEGIN_DATADESC( CWeapon_Shotgun )
 	DEFINE_FIELD( m_nButtons, FIELD_INTEGER ),
 END_DATADESC()
-
-IMPLEMENT_NETWORKCLASS_ALIASED( Weapon_Shotgun, DT_Weapon_Shotgun )
 
 BEGIN_NETWORK_TABLE( CWeapon_Shotgun, DT_Weapon_Shotgun )
 	SendPropInt( SENDINFO( m_nButtons ) ),

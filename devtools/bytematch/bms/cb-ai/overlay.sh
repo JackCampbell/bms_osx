@@ -14,6 +14,10 @@ if [ "${1:-}" = "-r" ]; then
   exit 0
 fi
 for p in devtools/bytematch/bms/requests/server-r2-*.patch devtools/bytematch/bms/requests/cb-ai-*.patch; do
-  git apply --whitespace=nowarn "$p"
+  if git apply -R --check "$p" 2>/dev/null; then
+    echo "landed: $p"
+  else
+    git apply --whitespace=nowarn "$p"
+  fi
 done
 git status --short -- $PATHS | wc -l | xargs echo "overlay files:"

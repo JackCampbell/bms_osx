@@ -1,8 +1,16 @@
 diff --git a/game/server/bms/bms_player.h b/game/server/bms/bms_player.h
-index 68400317..2275bf94 100644
+index 68400317..e6adc3ee 100644
 --- a/game/server/bms/bms_player.h
 +++ b/game/server/bms/bms_player.h
-@@ -159,6 +159,12 @@ public:
+@@ -15,6 +15,7 @@
+ #include "hl_movedata.h"
+ #include "bms_movedata.h"
+ #include "utldict.h"
++#include "Multiplayer/multiplayer_animstate.h"
+ 
+ class CBlackMesaPlayerAnimState;
+ class CMultiplayer_Expresser;
+@@ -159,6 +160,14 @@ public:
  	virtual float			GetSpawnTime() const;
  	virtual void			TryToPutPlayerInGame( void );
  	virtual bool			IsPlayerAbleToSpawn() const;
@@ -11,6 +19,8 @@ index 68400317..2275bf94 100644
 +	void					RemoveDominationIndex( CBlackMesaPlayer *pPlayer );
 +	void					RemoveLongJump( void );
 +	void					OnClientSettingsChanged( void );
++	void					NoteWeaponFired( void );
++	void					DoAnimationEvent( PlayerAnimEvent_t event, int nData = 0 );
 +
  	virtual bool			UsesSpawnpointWeapons() const;
  	virtual void			SetUsesSpawnpointWeapons( bool bUses );

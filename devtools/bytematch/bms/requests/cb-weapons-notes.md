@@ -103,3 +103,16 @@ slot 121 `MakeTracer` is `CBaseCombatCharacter::MakeTracer` in retail (ours reso
 `CBasePlayer::MakeTracer`), slots 130/131 `NetworkStateChanged_m_iMaxHealth` are implemented by
 `CBaseCombatCharacter` (ours inherit `CBaseEntity`'s), and `WantsLagCompensationOnEntity`
 takes `CBitVec<4096>` (`MAX_EDICT_BITS` 12, already requested from bms-headers).
+
+## Nav headers (for bms-cb-ai-r3) and the nav base classes (for bms-server-r2)
+
+- `game/server/bms/bm_nav_area.h` and `bm_nav_mesh.h` now exist: `CBlackMesaNavArea` (retail members after
+  `CNavArea`: visited index, game attribute flags, combat intensity, combat `IntervalTimer`, potentially-visible
+  actor vector; +40 bytes), `FindRandomSpot() const` (returns `Vector`), static `m_nNextGameVistedIndex`;
+  `CBlackMesaNavMesh` (+4 bytes) with `CollectPlayerBaseAreas( CUtlVector<CBlackMesaNavArea *> & ) const` and a
+  `BlackMesaNavMesh()` accessor. `director_scenario_survival.cpp` can drop its local declarations.
+- bms-server-r2: retail `CNavArea` is 352 bytes (ours 332) and has `virtual void Dump( CUtlBuffer & ) const`
+  at slot 17 plus `AddPotentiallyVisibleActor`, `RemovePotentiallyVisibleActor`, `OnCombat`,
+  `GetCombatIntensity` at slots 38-41 (TF2's `CTFNavArea` versions moved into the base); retail `CNavMesh`
+  has `virtual void Dump() const` at slot 13 and `sizeof` 0x5cc (`check_layouts.py --only CNavArea CNavMesh`).
+  `bm_nav_area.h` declares those virtuals itself until the base has them.
