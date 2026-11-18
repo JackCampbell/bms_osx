@@ -11,14 +11,20 @@
 #include "convar.h"
 
 #include "WaterCheap_vs20.inc"
+#include "WaterCheap_vs30.inc"
 #include "WaterCheap_ps20.inc"
 #include "WaterCheap_ps20b.inc"
+#include "WaterCheap_ps30.inc"
 #include "Water_vs20.inc"
+#include "Water_vs30.inc"
 #include "Water_ps20.inc"
 #include "water_ps20b.inc"
+#include "water_ps30.inc"
+#include "water_gbuffer_vs30.inc"
+#include "water_gbuffer_ps30.inc"
 
 #ifndef _X360
-static ConVar r_waterforceexpensive( "r_waterforceexpensive", "0", FCVAR_ARCHIVE );
+static ConVarRef r_waterforceexpensive( "r_waterforceexpensive" );
 #endif
 
 DEFINE_FALLBACK_SHADER( Water, Water_DX9_HDR )
@@ -84,11 +90,11 @@ BEGIN_VS_SHADER( Water_DX90,
 		SET_FLAGS2( MATERIAL_VAR2_NEEDS_TANGENT_SPACES );
 		if( !params[CHEAPWATERSTARTDISTANCE]->IsDefined() )
 		{
-			params[CHEAPWATERSTARTDISTANCE]->SetFloatValue( 500.0f );
+			params[CHEAPWATERSTARTDISTANCE]->SetFloatValue( 1500.0f );
 		}
 		if( !params[CHEAPWATERENDDISTANCE]->IsDefined() )
 		{
-			params[CHEAPWATERENDDISTANCE]->SetFloatValue( 1000.0f );
+			params[CHEAPWATERENDDISTANCE]->SetFloatValue( 2500.0f );
 		}
 		if( !params[SCALE]->IsDefined() )
 		{
@@ -115,6 +121,18 @@ BEGIN_VS_SHADER( Water_DX90,
 		{
 			params[REFLECTBLENDFACTOR]->SetFloatValue( 1.0f );
 		}
+
+		InitFloatParam( FLOW_WORLDUVSCALE, params, 1.0f );
+		InitFloatParam( FLOW_NORMALUVSCALE, params, 1.0f );
+		InitFloatParam( FLOW_TIMEINTERVALINSECONDS, params, 0.4f );
+		InitFloatParam( FLOW_UVSCROLLDISTANCE, params, 0.2f );
+		InitFloatParam( FLOW_BUMPSTRENGTH, params, 1.0f );
+		InitFloatParam( FLOW_NOISE_SCALE, params, 0.0002f );
+		InitFloatParam( COLOR_FLOW_DISPLACEBYNORMALSTRENGTH, params, 0.0025f );
+		InitFloatParam( COLOR_FLOW_UVSCALE, params, 1.0f );
+		InitFloatParam( COLOR_FLOW_TIMEINTERVALINSECONDS, params, 0.4f );
+		InitFloatParam( COLOR_FLOW_UVSCROLLDISTANCE, params, 0.2f );
+		InitFloatParam( COLOR_FLOW_LERPEXP, params, 1.0f );
 
 		// By default, we're force expensive on dx9.  NO WE DON'T!!!!
 		if( !params[FORCEEXPENSIVE]->IsDefined() )
@@ -171,6 +189,14 @@ BEGIN_VS_SHADER( Water_DX90,
 		if( params[BASETEXTURE]->IsDefined() )
 		{
 			LoadTexture( BASETEXTURE, TEXTUREFLAGS_SRGB );
+		}
+		if ( params[FLOWMAP]->IsDefined() )
+		{
+			LoadTexture( FLOWMAP );
+		}
+		if ( params[FLOW_NOISE_TEXTURE]->IsDefined() )
+		{
+			LoadTexture( FLOW_NOISE_TEXTURE );
 		}
 	}
 
@@ -420,13 +446,13 @@ BEGIN_VS_SHADER( Water_DX90,
 			int fmt = VERTEX_POSITION | VERTEX_NORMAL | VERTEX_TANGENT_S | VERTEX_TANGENT_T;
 			pShaderShadow->VertexShaderVertexFormat( fmt, 1, 0, 0 );
 
-			DECLARE_STATIC_VERTEX_SHADER( watercheap_vs20 );
-			SET_STATIC_VERTEX_SHADER_COMBO( BLEND,  bBlend && bRefraction );
-			SET_STATIC_VERTEX_SHADER( watercheap_vs20 );
-
-			if( g_pHardwareConfig->SupportsPixelShaders_2_b() )
+			if ( g_pHardwareConfig->GetDXSupportLevel() >= 95 )
 			{
-				DECLARE_STATIC_PIXEL_SHADER( watercheap_ps20b );
+				DECLARE_STATIC_VERTEX_SHADER( watercheap_vs30 );
+				SET_STATIC_VERTEX_SHADER_COMBO( BLEND,  bBlend && bRefraction );
+				SET_STATIC_VERTEX_SHADER( watercheap_vs30 );
+
+				DECLARE_STATIC_PIXEL_SHADER( watercheap_ps30 );
 				SET_STATIC_PIXEL_SHADER_COMBO( FRESNEL,  params[NOFRESNEL]->GetIntValue() == 0 );
 				SET_STATIC_PIXEL_SHADER_COMBO( BLEND,  bBlend );
 				SET_STATIC_PIXEL_SHADER_COMBO( REFRACTALPHA,  bRefraction );
@@ -435,20 +461,44 @@ BEGIN_VS_SHADER( Water_DX90,
 				params[SCROLL1]->GetVecValue( Scroll1.Base(), 4 );
 				SET_STATIC_PIXEL_SHADER_COMBO( MULTITEXTURE,fabs(Scroll1.x) > 0.0);
 				SET_STATIC_PIXEL_SHADER_COMBO( NORMAL_DECODE_MODE, (int) NORMAL_DECODE_NONE );
-				SET_STATIC_PIXEL_SHADER( watercheap_ps20b );
+				SET_STATIC_PIXEL_SHADER( watercheap_ps30 );
 			}
 			else
 			{
-				DECLARE_STATIC_PIXEL_SHADER( watercheap_ps20 );
-				SET_STATIC_PIXEL_SHADER_COMBO( FRESNEL,  params[NOFRESNEL]->GetIntValue() == 0 );
-				SET_STATIC_PIXEL_SHADER_COMBO( BLEND,  bBlend );
-				SET_STATIC_PIXEL_SHADER_COMBO( REFRACTALPHA,  bRefraction );
-				SET_STATIC_PIXEL_SHADER_COMBO( HDRTYPE,  g_pHardwareConfig->GetHDRType() );
-				Vector4D Scroll1;
-				params[SCROLL1]->GetVecValue( Scroll1.Base(), 4 );
-				SET_STATIC_PIXEL_SHADER_COMBO( MULTITEXTURE,fabs(Scroll1.x) > 0.0);
-				SET_STATIC_PIXEL_SHADER_COMBO( NORMAL_DECODE_MODE, (int) NORMAL_DECODE_NONE );
-				SET_STATIC_PIXEL_SHADER( watercheap_ps20 );
+				if( g_pHardwareConfig->SupportsPixelShaders_2_b() )
+				{
+					DECLARE_STATIC_VERTEX_SHADER( watercheap_vs20 );
+					SET_STATIC_VERTEX_SHADER_COMBO( BLEND,  bBlend && bRefraction );
+					SET_STATIC_VERTEX_SHADER( watercheap_vs20 );
+
+					DECLARE_STATIC_PIXEL_SHADER( watercheap_ps20b );
+					SET_STATIC_PIXEL_SHADER_COMBO( FRESNEL,  params[NOFRESNEL]->GetIntValue() == 0 );
+					SET_STATIC_PIXEL_SHADER_COMBO( BLEND,  bBlend );
+					SET_STATIC_PIXEL_SHADER_COMBO( REFRACTALPHA,  bRefraction );
+					SET_STATIC_PIXEL_SHADER_COMBO( HDRTYPE,  g_pHardwareConfig->GetHDRType() );
+					Vector4D Scroll1;
+					params[SCROLL1]->GetVecValue( Scroll1.Base(), 4 );
+					SET_STATIC_PIXEL_SHADER_COMBO( MULTITEXTURE,fabs(Scroll1.x) > 0.0);
+					SET_STATIC_PIXEL_SHADER_COMBO( NORMAL_DECODE_MODE, (int) NORMAL_DECODE_NONE );
+					SET_STATIC_PIXEL_SHADER( watercheap_ps20b );
+				}
+				else
+				{
+					DECLARE_STATIC_VERTEX_SHADER( watercheap_vs20 );
+					SET_STATIC_VERTEX_SHADER_COMBO( BLEND,  bBlend && bRefraction );
+					SET_STATIC_VERTEX_SHADER( watercheap_vs20 );
+
+					DECLARE_STATIC_PIXEL_SHADER( watercheap_ps20 );
+					SET_STATIC_PIXEL_SHADER_COMBO( FRESNEL,  params[NOFRESNEL]->GetIntValue() == 0 );
+					SET_STATIC_PIXEL_SHADER_COMBO( BLEND,  bBlend );
+					SET_STATIC_PIXEL_SHADER_COMBO( REFRACTALPHA,  bRefraction );
+					SET_STATIC_PIXEL_SHADER_COMBO( HDRTYPE,  g_pHardwareConfig->GetHDRType() );
+					Vector4D Scroll1;
+					params[SCROLL1]->GetVecValue( Scroll1.Base(), 4 );
+					SET_STATIC_PIXEL_SHADER_COMBO( MULTITEXTURE,fabs(Scroll1.x) > 0.0);
+					SET_STATIC_PIXEL_SHADER_COMBO( NORMAL_DECODE_MODE, (int) NORMAL_DECODE_NONE );
+					SET_STATIC_PIXEL_SHADER( watercheap_ps20 );
+				}
 			}
 
 			// HDRFIXME: test cheap water!
@@ -511,22 +561,38 @@ BEGIN_VS_SHADER( Water_DX90,
 				pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_3, vc0, 1 );
 			}
 
-			DECLARE_DYNAMIC_VERTEX_SHADER( watercheap_vs20 );
-			SET_DYNAMIC_VERTEX_SHADER( watercheap_vs20 );
-
-			if( g_pHardwareConfig->SupportsPixelShaders_2_b() )
+			if ( g_pHardwareConfig->GetDXSupportLevel() >= 95 )
 			{
-				DECLARE_DYNAMIC_PIXEL_SHADER( watercheap_ps20b );
+				DECLARE_DYNAMIC_VERTEX_SHADER( watercheap_vs30 );
+				SET_DYNAMIC_VERTEX_SHADER( watercheap_vs30 );
+
+				DECLARE_DYNAMIC_PIXEL_SHADER( watercheap_ps30 );
 				SET_DYNAMIC_PIXEL_SHADER_COMBO( HDRENABLED,  IsHDREnabled() );
 				SET_DYNAMIC_PIXEL_SHADER_COMBO( PIXELFOGTYPE, pShaderAPI->GetPixelFogCombo() );
-				SET_DYNAMIC_PIXEL_SHADER( watercheap_ps20b );
+				SET_DYNAMIC_PIXEL_SHADER( watercheap_ps30 );
 			}
 			else
 			{
-				DECLARE_DYNAMIC_PIXEL_SHADER( watercheap_ps20 );
-				SET_DYNAMIC_PIXEL_SHADER_COMBO( HDRENABLED,  IsHDREnabled() );
-				SET_DYNAMIC_PIXEL_SHADER_COMBO( PIXELFOGTYPE, pShaderAPI->GetPixelFogCombo() );
-				SET_DYNAMIC_PIXEL_SHADER( watercheap_ps20 );
+				if( g_pHardwareConfig->SupportsPixelShaders_2_b() )
+				{
+					DECLARE_DYNAMIC_VERTEX_SHADER( watercheap_vs20 );
+					SET_DYNAMIC_VERTEX_SHADER( watercheap_vs20 );
+
+					DECLARE_DYNAMIC_PIXEL_SHADER( watercheap_ps20b );
+					SET_DYNAMIC_PIXEL_SHADER_COMBO( HDRENABLED,  IsHDREnabled() );
+					SET_DYNAMIC_PIXEL_SHADER_COMBO( PIXELFOGTYPE, pShaderAPI->GetPixelFogCombo() );
+					SET_DYNAMIC_PIXEL_SHADER( watercheap_ps20b );
+				}
+				else
+				{
+					DECLARE_DYNAMIC_VERTEX_SHADER( watercheap_vs20 );
+					SET_DYNAMIC_VERTEX_SHADER( watercheap_vs20 );
+
+					DECLARE_DYNAMIC_PIXEL_SHADER( watercheap_ps20 );
+					SET_DYNAMIC_PIXEL_SHADER_COMBO( HDRENABLED,  IsHDREnabled() );
+					SET_DYNAMIC_PIXEL_SHADER_COMBO( PIXELFOGTYPE, pShaderAPI->GetPixelFogCombo() );
+					SET_DYNAMIC_PIXEL_SHADER( watercheap_ps20 );
+				}
 			}
 		}
 		Draw();
@@ -534,6 +600,44 @@ BEGIN_VS_SHADER( Water_DX90,
 
 	SHADER_DRAW
 	{
+		bool bUsingGBuffer = UsingGBuffer( params );
+		bool bForward = g_pConfig->bEditMode || CanUseEditorMaterials() || g_pHardwareConfig->GetDXSupportLevel() < 95;
+		if ( !bForward && bUsingGBuffer )
+		{
+			SHADOW_STATE
+			{
+				SetInitialShadowState();
+				pShaderShadow->VertexShaderVertexFormat( VERTEX_POSITION | VERTEX_NORMAL, 1, 0, 0 );
+
+				DECLARE_STATIC_VERTEX_SHADER( water_gbuffer_vs30 );
+				SET_STATIC_VERTEX_SHADER( water_gbuffer_vs30 );
+
+				DECLARE_STATIC_PIXEL_SHADER( water_gbuffer_ps30 );
+				SET_STATIC_PIXEL_SHADER( water_gbuffer_ps30 );
+
+				DisableFog();
+				pShaderShadow->EnableDepthTest( true );
+				pShaderShadow->EnableDepthWrites( true );
+				pShaderShadow->EnableSRGBWrite( false );
+				pShaderShadow->EnableAlphaWrites( false );
+			}
+			DYNAMIC_STATE
+			{
+				pShaderAPI->SetDefaultState();
+
+				int nGbufferQuality = pShaderAPI->GetGBuffer_QualityLevel();
+
+				DECLARE_DYNAMIC_VERTEX_SHADER( water_gbuffer_vs30 );
+				SET_DYNAMIC_VERTEX_SHADER( water_gbuffer_vs30 );
+
+				DECLARE_DYNAMIC_PIXEL_SHADER( water_gbuffer_ps30 );
+				SET_DYNAMIC_PIXEL_SHADER_COMBO( GBUFFER_QUALITY, nGbufferQuality );
+				SET_DYNAMIC_PIXEL_SHADER( water_gbuffer_ps30 );
+			}
+			Draw();
+			return;
+		}
+
 		// TODO: fit the cheap water stuff into the water shader so that we don't have to do
 		// 2 passes.
 #ifdef _X360
