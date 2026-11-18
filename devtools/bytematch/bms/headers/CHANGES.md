@@ -414,8 +414,17 @@ zeroed (d95ffe38), VTX `Vertex_t` 32-bit `origMeshVertID` (63c21113),
 `ClientClass::m_pMapClassname` / `Ray_t::Init` order / 12-bit solid flags
 (8c1b3b93), `IVRenderView` top-view slots (7431dab3, engine stubs in
 `requests/headers-ivrenderview-engine.patch`), `IPrediction` server ticks
-(4e549a77), `IGameTypes` (6c4f20f6), `k_App_BMS` (6000142d). Cross-module
-re-measurement of this batch is the next item.
+(4e549a77), `IGameTypes` (6c4f20f6), `k_App_BMS` (6000142d). Measured afterwards as one batch on the merged tree (9b6a8c98 with the
+engine/launcher/appframework request overlays, the IVRenderView engine stubs
+and bms-engine-r3's PreEntityPacketReceived caller with 0 ticks), against
+the merged-tree run at f769fdb9: engine.so 10043 -> 10072 (+30 -1), engine_srv
+6249 -> 6255 (+6), server_srv 17901 -> 17914 (+15 -2), materialsystem_srv
+4344 -> 4351 (+7), studiorender_srv 906 -> 915 (+9; bytes 90.5 -> 97.2 %),
+datacache_srv 709 -> 712 (+5 -2), vphysics_srv 1353 -> 1354. Losses:
+StudioByteSwap::ByteswapVVD and ByteswapIKRules (VTX change, as bms-small-r2
+predicted), IterateLightmapSamples (engine disp.o), and
+CBaseAnimating::GetInputDispatchEffectPosition / Scorch. Lists:
+`runs/backlog_*.txt`.
 
 `CTraceListData` (bms-engine-r3): CS:GO's class (engine/cmodel_private.h in
 Kisak-Strike 4c2fdc3: two vtables, `CUtlVectorFixedGrowable` brush list 64,
