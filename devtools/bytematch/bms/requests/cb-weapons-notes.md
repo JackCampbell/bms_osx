@@ -45,3 +45,16 @@ Other crowbar lanes include these instead of declaring their own copies:
 | header | classes |
 |---|---|
 | `game/shared/bms/bms_movedata.h` | `CBlackMesaMoveData`, `CBlackMesaJumpData` |
+| `game/server/bms/bms_player.h` | `CBlackMesaPlayer` (vtable 524/528 words equal to retail, sizeof and 36 member offsets checked by `cb-weapons/probe/`), `PlayerPersistentData_t`, `SpeechPriorityType`, `ToBlackMesaPlayer()` |
+
+`CBlackMesaPlayer`'s constructor, destructor, datadesc and send tables are in
+`bms_player_shared.cpp` (this lane), so the class declaration lives here; bms-cb-world's
+`bms_player.cpp` should include it. Unknown member names are guesses from constructor use.
+
+## bms-server: base-class vtable entries seen through `CBlackMesaPlayer`
+
+`cb-weapons/vtcheck.py` on the player probe leaves four words different, all inherited:
+slot 121 `MakeTracer` is `CBaseCombatCharacter::MakeTracer` in retail (ours resolves to
+`CBasePlayer::MakeTracer`), slots 130/131 `NetworkStateChanged_m_iMaxHealth` are implemented by
+`CBaseCombatCharacter` (ours inherit `CBaseEntity`'s), and `WantsLagCompensationOnEntity`
+takes `CBitVec<4096>` (`MAX_EDICT_BITS` 12, already requested from bms-headers).

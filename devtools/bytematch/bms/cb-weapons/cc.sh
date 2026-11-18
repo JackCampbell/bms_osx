@@ -18,6 +18,19 @@ if ! docker inspect -f '{{.State.Running}}' "$NAME" 2>/dev/null | grep -q true; 
     -w /workspace/src/game/server "$IMAGE" sleep infinity >/dev/null
   docker exec "$NAME" bash -c "printf 'include \$(MAKEFILE_ARG)\nobjs: \$(OBJS)\n' > /tmp/objs.mak"
 fi
+if [ -n "${PROBE:-}" ]; then
+  # PROBE=file.cpp (path relative to the tree): -fsyntax-only with the flags of weapon_crowbar.o;
+  # PROBE_OBJ=1 writes game/server/obj_probe/<basename>.o instead
+  out='-fsyntax-only'
+  [ -n "${PROBE_OBJ:-}" ] && out="-o /workspace/src/game/server/obj_probe/$(basename "$PROBE" .cpp).o" && mkdir -p "$TREE/game/server/obj_probe"
+  docker exec "$NAME" bash -c "cmd=\$(make -f /tmp/objs.mak MAKEFILE_ARG=server_linux32_bms.mak -B -n CFG=release \
+    VALVE_NO_AUTO_P4=1 MAKE_VERBOSE=1 CC=gcc-4.8 CXX=g++-4.8 CCACHE= STEAM_RUNTIME_PATH=/usr OBJ_DIR=./obj_probe \
+    ARCH_FLAGS='-m32 -march=i686 -msse -mfpmath=sse' GCC_ExtraCompilerFlags='-fPIC -finline-functions -fno-tree-vectorize' \
+    ./obj_probe/weapon_crowbar.o | grep -o 'g++-4.8 .*' | sed -e 's| -o [^ ]*| $out|' -e 's| -MMD.*-MT [^ ]*||' \
+    -e 's|-c /workspace/src/game/server/../../game/shared/bms/weapon_crowbar.cpp|-c /workspace/src/$PROBE|'); eval \$cmd" 2>&1 \
+    | grep -E 'error|static assertion|note: ' | head -${LINES_MAX:-40}
+  exit 0
+fi
 targets=()
 for f in "$@"; do b=$(basename "$f" .cpp); targets+=("./obj_$VAR/$b.o"); done
 docker exec "$NAME" bash -c "make -f /tmp/objs.mak MAKEFILE_ARG=server_linux32_bms.mak -B -k -j${JOBS:-4} \
