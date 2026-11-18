@@ -22,6 +22,7 @@
 #include "materialsystem/imaterialvar.h"
 #include "materialsystem/imaterial.h"
 #include "BaseShader.h"
+#include "shaderlib/shadercombosemantics.h"
 
 #include "materialsystem/itexture.h"
 
@@ -355,14 +356,14 @@ inline bool CShader_IsFlag2Set( IMaterialVar **params, MaterialVarFlags2_t _flag
 #define DECLARE_DYNAMIC_PIXEL_SHADER( shader ) \
 	int declaredynpixshader_ ## shader ## _missingcurlybraces = 0; \
 	NOTE_UNUSED( declaredynpixshader_ ## shader ## _missingcurlybraces ); \
-	shader ## _Dynamic_Index _pshIndex; \
+	shader ## _Dynamic_Index _pshIndex; if ( g_shaderConfigDumpEnable ) { ConMsg( "\nDECLARE_DYNAMIC_PIXEL_SHADER %s\n", #shader ); } \
 	int psh ## shader = 0
 
 // vsh ## shader is used here to generate a warning if you don't ever call SET_DYNAMIC_VERTEX_SHADER
 #define DECLARE_DYNAMIC_VERTEX_SHADER( shader ) \
 	int declaredynvertshader_ ## shader ## _missingcurlybraces = 0; \
 	NOTE_UNUSED( declaredynvertshader_ ## shader ## _missingcurlybraces ); \
-	shader ## _Dynamic_Index _vshIndex; \
+	shader ## _Dynamic_Index _vshIndex; if ( g_shaderConfigDumpEnable ) { ConMsg( "\nDECLARE_DYNAMIC_VERTEX_SHADER %s\n", #shader ); } \
 	int vsh ## shader = 0
 
 
@@ -370,14 +371,14 @@ inline bool CShader_IsFlag2Set( IMaterialVar **params, MaterialVarFlags2_t _flag
 #define DECLARE_STATIC_PIXEL_SHADER( shader ) \
 	int declarestaticpixshader_ ## shader ## _missingcurlybraces = 0; \
 	NOTE_UNUSED( declarestaticpixshader_ ## shader ## _missingcurlybraces ); \
-	shader ## _Static_Index _pshIndex; \
+	shader ## _Static_Index _pshIndex; if ( g_shaderConfigDumpEnable ) { ConMsg( "\nDECLARE_STATIC_PIXEL_SHADER %s\n", #shader ); } \
 	int psh ## shader = 0
 
 // vsh ## shader is used here to generate a warning if you don't ever call SET_STATIC_VERTEX_SHADER
 #define DECLARE_STATIC_VERTEX_SHADER( shader ) \
 	int declarestaticvertshader_ ## shader ## _missingcurlybraces = 0; \
 	NOTE_UNUSED( declarestaticvertshader_ ## shader ## _missingcurlybraces ); \
-	shader ## _Static_Index _vshIndex; \
+	shader ## _Static_Index _vshIndex; if ( g_shaderConfigDumpEnable ) { ConMsg( "\nDECLARE_STATIC_VERTEX_SHADER %s\n", #shader ); } \
 	int vsh ## shader = 0
 
 
@@ -387,7 +388,7 @@ inline bool CShader_IsFlag2Set( IMaterialVar **params, MaterialVarFlags2_t _flag
 #define SET_DYNAMIC_PIXEL_SHADER_COMBO( var, val ) \
 	int dynpixshadercombo_ ## var ## _missingcurlybraces = 0; \
 	NOTE_UNUSED( dynpixshadercombo_ ## var ## _missingcurlybraces ); \
-	_pshIndex.Set ## var( ( val ) );  if(g_shaderConfigDumpEnable){printf("\n   PS dyn  var %s = %d (%s)", #var, (int) val, #val );}; \
+	_pshIndex.Set ## var( ( val ) );  if ( g_shaderConfigDumpEnable ) { ConMsg( "SET_DYNAMIC_PIXEL_SHADER_COMBO %s = %d (%s)\n", #var, (int) val, #val ); } \
 	int psh_forgot_to_set_dynamic_ ## var = 0
 
 // vsh_forgot_to_set_dynamic_ ## var is used to make sure that you set all
@@ -396,7 +397,7 @@ inline bool CShader_IsFlag2Set( IMaterialVar **params, MaterialVarFlags2_t _flag
 #define SET_DYNAMIC_VERTEX_SHADER_COMBO( var, val ) \
 	int dynvertshadercombo_ ## var ## _missingcurlybraces = 0; \
 	NOTE_UNUSED( dynvertshadercombo_ ## var ## _missingcurlybraces ); \
-	_vshIndex.Set ## var( ( val ) );  if(g_shaderConfigDumpEnable){printf("\n   VS dyn  var %s = %d (%s)", #var, (int) val, #val );}; \
+	_vshIndex.Set ## var( ( val ) );  if ( g_shaderConfigDumpEnable ) { ConMsg( "SET_DYNAMIC_VERTEX_SHADER_COMBO %s = %d (%s)\n", #var, (int) val, #val ); } \
 	int vsh_forgot_to_set_dynamic_ ## var = 0
 
 
@@ -406,7 +407,7 @@ inline bool CShader_IsFlag2Set( IMaterialVar **params, MaterialVarFlags2_t _flag
 #define SET_STATIC_PIXEL_SHADER_COMBO( var, val ) \
 	int staticpixshadercombo_ ## var ## _missingcurlybraces = 0; \
 	NOTE_UNUSED( staticpixshadercombo_ ## var ## _missingcurlybraces ); \
-	_pshIndex.Set ## var( ( val ) ); if(g_shaderConfigDumpEnable){printf("\n   PS stat var %s = %d (%s)", #var, (int) val, #val );}; \
+	_pshIndex.Set ## var( ( val ) ); if ( g_shaderConfigDumpEnable ) { ConMsg( "SET_STATIC_PIXEL_SHADER_COMBO %s = %d (%s)\n", #var, (int) val, #val ); } \
 	int psh_forgot_to_set_static_ ## var = 0
 
 // vsh_forgot_to_set_static_ ## var is used to make sure that you set all
@@ -415,7 +416,7 @@ inline bool CShader_IsFlag2Set( IMaterialVar **params, MaterialVarFlags2_t _flag
 #define SET_STATIC_VERTEX_SHADER_COMBO( var, val ) \
 	int staticvertshadercombo_ ## var ## _missingcurlybraces = 0; \
 	NOTE_UNUSED( staticvertshadercombo_ ## var ## _missingcurlybraces ); \
-	_vshIndex.Set ## var( ( val ) ); if(g_shaderConfigDumpEnable){printf("\n   VS stat var %s = %d (%s)", #var, (int) val, #val );}; \
+	_vshIndex.Set ## var( ( val ) ); if ( g_shaderConfigDumpEnable ) { ConMsg( "SET_STATIC_VERTEX_SHADER_COMBO %s = %d (%s)\n", #var, (int) val, #val ); } \
 	int vsh_forgot_to_set_static_ ## var = 0
 
 
@@ -430,6 +431,7 @@ inline bool CShader_IsFlag2Set( IMaterialVar **params, MaterialVarFlags2_t _flag
 	int psh_testAllCombos = shaderDynamicTest_ ## shader; \
 	NOTE_UNUSED( psh_testAllCombos ); \
 	NOTE_UNUSED( psh ## shader ); \
+	if ( g_shaderConfigDumpEnable ) { ConMsg( "SET_DYNAMIC_PIXEL_SHADER %s\n\n", #shader ); } \
 	pShaderAPI->SetPixelShaderIndex( _pshIndex.GetIndex() )
 
 #define SET_DYNAMIC_PIXEL_SHADER_CMD( cmdstream, shader ) \
@@ -452,6 +454,7 @@ inline bool CShader_IsFlag2Set( IMaterialVar **params, MaterialVarFlags2_t _flag
 	int vsh_testAllCombos = shaderDynamicTest_ ## shader; \
 	NOTE_UNUSED( vsh_testAllCombos ); \
 	NOTE_UNUSED( vsh ## shader ); \
+	if ( g_shaderConfigDumpEnable ) { ConMsg( "SET_DYNAMIC_VERTEX_SHADER %s\n\n", #shader ); } \
 	pShaderAPI->SetVertexShaderIndex( _vshIndex.GetIndex() )
 
 #define SET_DYNAMIC_VERTEX_SHADER_CMD( cmdstream, shader ) \
@@ -474,6 +477,7 @@ inline bool CShader_IsFlag2Set( IMaterialVar **params, MaterialVarFlags2_t _flag
 	int psh_testAllCombos = shaderStaticTest_ ## shader; \
 	NOTE_UNUSED( psh_testAllCombos ); \
 	NOTE_UNUSED( psh ## shader ); \
+	if ( g_shaderConfigDumpEnable ) { ConMsg( "SET_STATIC_PIXEL_SHADER %s\n\n", #shader ); } \
 	pShaderShadow->SetPixelShader( #shader, _pshIndex.GetIndex() )
 
 // vsh_testAllCombos adds up all of the vsh_forgot_to_set_static_ ## var's from 
@@ -487,6 +491,7 @@ inline bool CShader_IsFlag2Set( IMaterialVar **params, MaterialVarFlags2_t _flag
 	int vsh_testAllCombos = shaderStaticTest_ ## shader; \
 	NOTE_UNUSED( vsh_testAllCombos ); \
 	NOTE_UNUSED( vsh ## shader ); \
+	if ( g_shaderConfigDumpEnable ) { ConMsg( "SET_STATIC_VERTEX_SHADER %s\n\n", #shader ); } \
 	pShaderShadow->SetVertexShader( #shader, _vshIndex.GetIndex() )
 
 #endif // CSHADER_H

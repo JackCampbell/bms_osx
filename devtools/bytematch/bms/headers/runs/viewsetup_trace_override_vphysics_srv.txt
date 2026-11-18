@@ -1,0 +1,5 @@
+exact 1337 / 1367 -> 1339 / 1367: +3 -1 (net +2)
++ trace.o _ZN12CTraceSolver7DoSweepEv
++ trace.o _ZN13CPhysicsTrace21IsBoxIntersectingConeERK6VectorS2_RK15truncatedcone_t
++ trace.o _ZN13CPhysicsTrace8SweepIVPERK6VectorS2_PK12CPhysCollideRK6QAngleS5_S2_S8_P10CGameTrace
+- trace.o _ZN9simplex_t19SolveVoronoiRegion4ERK13simplexvert_tP6Vector
