@@ -2,10 +2,10 @@
 
 ## bms-headers-r2 (`public/`)
 
-- `ccl-npc-weapons-client-class-mapclassname.patch`: retail `ClientClass` is 0x1c bytes; every
-  `IMPLEMENT_CLIENTCLASS` static initializer stores 0 to +0x18 right after `m_pCreateEventFn` and
-  before linking `m_pNext` (CS:GO's `m_pMapClassname = NULL`). Measured: fixes every client-class
-  static initializer in my TUs (e.g. c_npc_human_assassin 0x206830, c_npc_alien_slave 0x206700).
+- `ClientClass::m_pMapClassname` and the client `LINK_ENTITY_TO_CLASS`: I measure with bms-ccl-world-a's
+  `ccl-world-a-clientclass-mapclassname.patch` and `ccl-world-a-link-entity-mapclassname.patch` (same
+  finding; my duplicate patch is withdrawn). They fix every client-class static initializer in my TUs
+  (c_npc_human_assassin 0x206830, c_npc_alien_slave 0x206700, c_npc_beneathticle 0x206a90).
 - `CParticleCollection::m_pDef` is at +0x48 in retail (ours +0x40): the inlined
   `CParticleCollection::IsValid()` in retail `C_NPC_AlienSlave::ClientThink` (0x3c0f20) reads
   `[pNewParticleEffect + 0x58]` (collection base at +0x10); ours reads `+0x50`. Eight bytes are
@@ -19,3 +19,17 @@
   `CTauCharge::OnBind` (0x3eefa0) calls it through
   `dynamic_cast<C_BlackMesaBaseWeapon *>( pPlayer->GetActiveWeapon() )`.
 - `bms_weapon_base.h` does not compile in the client yet (`animevent_t` undeclared at line 69).
+
+## bms-client-r2 (`game/client/c_baseentity.h/.cpp`)
+
+- `ccl-npc-weapons-baseentity-prediction-virtuals.patch`: the placeholders `UnknownVirtual176/179/180/181`
+  are CS:GO's `GetPredictionOwner()`, `HandlePredictionError( bool )`,
+  `PredictionErrorShouldResetLatchedForAllPredictables()` (default true) and
+  `PredictionIsPhysicallySimulated()` (default false), same order as kisak-strike `c_baseentity.h`.
+  `C_NPC_Beneathticle` overrides 176/180 (0x3c4120 returns `GetLocalPlayer()` when
+  `g_pGameRules->IsMultiplayer()`; 0x3c4080 returns false). The patch keeps `GetPredictionOwner`
+  as a `return NULL` stub; the retail base body is at 0x4c1af0.
+- `ccl-npc-weapons-fclassnameis-namesmatch.patch`: retail client `FClassnameIs` is the server's
+  `NamesMatch` (pointer-equality shortcut, ASCII case folding, trailing `*`) on `GetClassname()`,
+  inlined in `CMaterialProxyBeneathticleCharge::OnBind` (0x3c4160). Same text as cb-ai's server
+  `NamesMatch`, taking a `const char *`.

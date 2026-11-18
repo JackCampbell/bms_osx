@@ -1,13 +1,14 @@
 #!/bin/bash
-# Apply (default) or revert (-r) this lane's pending request patches to other lanes' files.
-# The metric in commit messages is measured with the overlay applied.
+# Apply (default) or revert (-r) the pending request patches this lane measures with
+# (overlay.txt: paths relative to devtools/bytematch/bms/requests/ or absolute).
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../../.." && pwd)
 cd "$TREE" || exit 1
 for p in $(cat "$HERE/overlay.txt"); do
+  case $p in /*) f=$p;; *) f=devtools/bytematch/bms/requests/$p;; esac
   if [ "$1" = -r ]; then
-    git apply -R --check "devtools/bytematch/bms/requests/$p" 2>/dev/null && git apply -R "devtools/bytematch/bms/requests/$p" && echo "reverted $p"
+    git apply -R --check "$f" 2>/dev/null && git apply -R "$f" && echo "reverted $p"
   else
-    git apply --check "devtools/bytematch/bms/requests/$p" 2>/dev/null && git apply "devtools/bytematch/bms/requests/$p" && echo "applied $p"
+    git apply --check "$f" 2>/dev/null && git apply "$f" && echo "applied $p"
   fi
 done

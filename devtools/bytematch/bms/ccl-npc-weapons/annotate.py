@@ -62,6 +62,8 @@ def main():
             return '%s%s/*%g*/' % (m.group(1), m.group(0)[len(m.group(1)):], f)
         if a in syms:
             return m.group(1) + syms[a]
+        if a in gm:
+            return m.group(0) + '/*' + gm[a] + '*/'
         return m.group(0)
 
     def rep_func(m):
@@ -90,7 +92,17 @@ def main():
     objs.sort()
     starts = [o[0] for o in objs]
 
+    gm = {}
+    gp = '/Volumes/Storage/sco/bms-survey/ccl-npc-weapons-scratch/gotmap.json'
+    if os.path.exists(gp):
+        raw = json.load(open(gp))
+        ks = list(raw)
+        dd = subprocess.run(['c++filt'], input='\n'.join(raw[k] for k in ks), capture_output=True, text=True).stdout.split('\n')
+        gm = {int(k, 16): d for k, d in zip(ks, dd)}
+
     def dataname(a):
+        if a in gm:
+            return gm[a]
         i = bisect.bisect_right(starts, a) - 1
         if i >= 0 and objs[i][0] <= a < objs[i][0] + objs[i][1]:
             return objs[i][2] + ('+%#x' % (a - objs[i][0]) if a != objs[i][0] else '')
