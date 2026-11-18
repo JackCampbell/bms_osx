@@ -1261,6 +1261,28 @@ void C_BaseAnimating::InitModelEffects( void )
 }
 
 //-----------------------------------------------------------------------------
+// Purpose: Model effects only run while the entity draws
+//-----------------------------------------------------------------------------
+void C_BaseAnimating::UpdateVisibility()
+{
+	BaseClass::UpdateVisibility();
+
+	if ( ShouldDraw() )
+	{
+		if ( !m_bModelEffectsInitialized )
+		{
+			InitModelEffects();
+		}
+	}
+	else if ( m_bUnknownA00 )
+	{
+		ParticleProp()->StopParticlesInvolving( this );
+		m_bUnknownA00 = false;
+		m_bModelEffectsInitialized = false;
+	}
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: Load the model's keyvalues section and create effects listed inside it
 //-----------------------------------------------------------------------------
 void C_BaseAnimating::DelayedInitModelEffects( void )
