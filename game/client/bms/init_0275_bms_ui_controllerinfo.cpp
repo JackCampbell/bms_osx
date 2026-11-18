@@ -16,6 +16,8 @@
 #include "tier1/utlbuffer.h"
 #include "vtf/vtf.h"
 #include "bitmap/tgaloader.h"
+#include "iachievementmgr.h"
+#include "tier1/fmtstr.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -118,6 +120,50 @@ public:
 	virtual void ListWorkshopItems( int *pCount, ProxyUIWorkshopItem *pItems );
 	virtual void ListModEntries( int *pCount, ProxyUIModEntry *pEntries );
 };
+
+static ProxyUIEngineClient s_ProxyUIEngineClient;
+IProxyUIEngineClient *g_pProxyUIEngineClient = &s_ProxyUIEngineClient;
+
+static CUtlString s_TeamState;
+static CUtlVector< CUtlString > s_PendingMessages;
+static CUtlString s_CharacterPreviewModel;
+
+class CDlcImageDownload
+{
+public:
+	CDlcImageDownload( AppId_t nAppId ) : m_nAppId( nAppId ), m_bFinished( false ) {}
+
+	void RequestAppDetails()
+	{
+		CFmtStr url( "https://store.steampowered.com/api/appdetails?appids=%u&filters=basic", m_nAppId );
+		ISteamHTTP *pHTTP = steamapicontext ? steamapicontext->SteamHTTP() : NULL;
+		HTTPRequestHandle hRequest = pHTTP ? pHTTP->CreateHTTPRequest( k_EHTTPMethodGET, url ) : INVALID_HTTPREQUEST_HANDLE;
+		if ( hRequest == INVALID_HTTPREQUEST_HANDLE )
+		{
+			m_bFinished = true;
+			return;
+		}
+
+		SteamAPICall_t hCall = 0;
+		if ( !pHTTP->SendHTTPRequest( hRequest, &hCall ) || !hCall )
+		{
+			pHTTP->ReleaseHTTPRequest( hRequest );
+			m_bFinished = true;
+			return;
+		}
+
+		m_CallResult.Set( hCall, this, &CDlcImageDownload::OnHTTPRequestCompleted );
+	}
+
+	void OnHTTPRequestCompleted( HTTPRequestCompleted_t *pResult, bool bIOFailure );
+
+	AppId_t m_nAppId;
+	bool m_bFinished;
+	CCallResult< CDlcImageDownload, HTTPRequestCompleted_t > m_CallResult;
+};
+
+static CUtlVector< CDlcImageDownload * > s_DlcImageDownloads;
+static CUtlVector< AppId_t > s_RequestedDlcImages;
 
 bool ProxyUIEngineClient::IsInMultiplayerMode()
 {
@@ -493,9 +539,6 @@ void ProxyUIEngineClient::GetChapterName( char *pBuffer, int nBufferSize )
 	BMSGameUI()->GetEngine()->GetChapterName( pBuffer, nBufferSize );
 }
 
-static ProxyUIEngineClient s_ProxyUIEngineClient;
-IProxyUIEngineClient *g_pProxyUIEngineClient = &s_ProxyUIEngineClient;
-
 IProxyUIEngineClient *GetProxyUIEngineClient()
 {
 	return g_pProxyUIEngineClient;
@@ -708,4 +751,75 @@ bool ProxyUIEngineClient::RemoveSaveEntry( const char *pSaveEntryName )
 	if ( pFileSystem->FileExists( szFileName, "MOD" ) )
 		pFileSystem->RemoveFile( szFileName, "MOD" );
 	return true;
+}
+
+void ProxyUIEngineClient::ListAchievementEntries( int *pCount, ProxyUIAchievementEntry *pEntries )
+{
+	IAchievementMgr *pAchievementMgr = BMSGameUI()->GetAchievementMgr();
+	int nCount = pAchievementMgr->GetAchievementCount();
+	*pCount = nCount;
+	if ( !pEntries )
+		return;
+
+	for ( int i = 0; i < nCount; i++ )
+	{
+		IAchievement *pAchievement = pAchievementMgr->GetAchievementByIndex( i );
+		ProxyUIAchievementEntry *pEntry = &pEntries[i];
+		memset( pEntry, 0, sizeof( *pEntry ) );
+		memcpy( pEntry->name, pAchievement->GetName(), Min( (int)sizeof( pEntry->name ), V_strlen( pAchievement->GetName() ) ) );
+		pEntry->isAchieved = pAchievement->IsAchieved();
+		pEntry->goal = pAchievement->GetGoal();
+		pEntry->count = pEntry->isAchieved ? pEntry->goal : pAchievement->GetCount();
+		pEntry->shouldHideUntilAchieved = pAchievement->ShouldHideUntilAchieved();
+	}
+}
+
+static void RequestDlcImage( AppId_t nAppId )
+{
+	for ( int i = s_DlcImageDownloads.Count() - 1; i >= 0; i-- )
+	{
+		CDlcImageDownload *pDownload = s_DlcImageDownloads[i];
+		if ( pDownload->m_bFinished )
+		{
+			delete pDownload;
+			s_DlcImageDownloads.Remove( i );
+		}
+	}
+
+	if ( s_RequestedDlcImages.HasElement( nAppId ) )
+		return;
+
+	s_RequestedDlcImages.AddToTail( nAppId );
+
+	if ( g_pFullFileSystem->FileExists( CFmtStr( "%s/%u.jpg", "cache/dlc", nAppId ), "MOD" ) )
+		return;
+
+	CDlcImageDownload *pDownload = new CDlcImageDownload( nAppId );
+	s_DlcImageDownloads.AddToTail( pDownload );
+	pDownload->RequestAppDetails();
+}
+
+void ProxyUIEngineClient::ListDlcEntries( int *pCount, ProxyUIDlcEntry *pEntries )
+{
+	ISteamApps *pSteamApps = SteamApps();
+	int nCount = pSteamApps ? pSteamApps->GetDLCCount() : 0;
+	*pCount = nCount;
+	if ( !pEntries )
+		return;
+
+	for ( int i = 0; i < nCount; i++ )
+	{
+		ProxyUIDlcEntry *pEntry = &pEntries[i];
+		memset( pEntry, 0, sizeof( *pEntry ) );
+		AppId_t nAppId = 0;
+		bool bAvailable = false;
+		if ( !pSteamApps->BGetDLCDataByIndex( i, &nAppId, &bAvailable, pEntry->name, sizeof( pEntry->name ) ) )
+			continue;
+
+		pEntry->appId = nAppId;
+		pEntry->isOwned = pSteamApps->BIsSubscribedApp( nAppId );
+		pEntry->isInstalled = pSteamApps->BIsDlcInstalled( nAppId );
+		if ( pEntry->isOwned )
+			RequestDlcImage( nAppId );
+	}
 }
