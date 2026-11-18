@@ -7,3 +7,4 @@ CHudBuildInfo::GetBuildString() 0x430080
 CHudBuildInfo::GetBuildDate() 0x430560
 CHudBuildInfo::GetBuildTime() 0x4306a0
 CHudBuildInfo::GetMonthFromString(char const*) 0x430750
+Create_CHudPlayerInformation() 0x450000
