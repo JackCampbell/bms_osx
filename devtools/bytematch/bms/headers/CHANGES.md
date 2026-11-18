@@ -53,6 +53,15 @@ engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
 | small-gametrace-worldsurfaceindex, small-istudiorender-overridetype | applied (31) | measured across engine, engine_srv, server_srv, vphysics_srv, studiorender_srv |
 | render-headers-shader-macros, render-headers-gbuffer-flag, render-headers-renderparm-wind (bms-render-r2 9d859c3a) | applied (32) | block shaderapidx9 and the shader DLLs in the integrated tree |
 | tier-appsystemgroup, tier-filesystem-init-posix (bms-tier-r3 6f2e8f2d) | see (33) | |
+| tier-imesh-end-nullcheck (bms-tier-r3 0889a5b6) | applied (34) | string in retail engine_srv; renderutils.o 14 -> 25 of 25 |
+| tier-iprecachesystem-include-case | applied (34) | also fixed in iresourceaccesscontrol.h |
+| tier-launcher-currentstage | same as headers-appsystemgroup-launcher.patch | not mine (launcher/) |
+| small-vtx-vertex-int (bms-small-r2 83a1210c) | applied (34) | datacache_srv +5/-2 (bms-small-r2) |
+| server-r2-networkarray-construct | applied (34) | arrays not zeroed either (server-r2, client-r2, cb-npc2-r2) |
+| ccl-world-b-headers, ccl-world-b-ivrenderview (bms-ccl-world-b 352a7ad2) | applied (34) | engine side: headers-ivrenderview-engine.patch |
+| engine-iprediction-server-ticks, engine-igametypes, engine-sourceappinfo-bms (bms-engine-r3 74d26394) | applied (34) | |
+| engine-viewsetup-csgo | already in (30) | same layout (0x148) |
+| CS:GO CTraceListData for EngineTrace004 (bms-engine-r3) | ready, not landed | see entry 34; needs engine code in the same merge |
 | server lane: `CSoundParameters` 172 bytes | no change needed | already 176 since (14); see below |
 
 ### CSoundParameters is 176 bytes
@@ -388,6 +397,33 @@ For bms-render-r2: the G-buffer, god-ray and CSM state structs
 placeholder member names. The CS:GO tree has no Crowbar G-buffer or god-ray
 state, so no names are recovered yet; this changelog will say so here when
 any are.
+
+### 33. CS:GO `IAppSystemGroup.h`, POSIX `FileSystem_GetFileSystemDLLName` (aa2f2972, f769fdb9)
+
+bms-tier-r3. With its appframework files and the launcher fix: launcher
+117 -> 118 / 118, dedicated_srv 1945 -> 1947, engine_srv +1, 0 lost
+(`runs/tier_r3_*.txt`).
+
+### 34. Backlog landed on the requesting lanes' measurements
+
+Committed without a measurement here, in this order: `CMeshBuilder::End`
+null-mesh `DevMsg` (1ddecc01), precache include case (f17531ae), arrays not
+zeroed (d95ffe38), VTX `Vertex_t` 32-bit `origMeshVertID` (63c21113),
+`ClientClass::m_pMapClassname` / `Ray_t::Init` order / 12-bit solid flags
+(8c1b3b93), `IVRenderView` top-view slots (7431dab3, engine stubs in
+`requests/headers-ivrenderview-engine.patch`), `IPrediction` server ticks
+(4e549a77), `IGameTypes` (6c4f20f6), `k_App_BMS` (6000142d). Cross-module
+re-measurement of this batch is the next item.
+
+`CTraceListData` (bms-engine-r3): CS:GO's class (engine/cmodel_private.h in
+Kisak-Strike 4c2fdc3: two vtables, `CUtlVectorFixedGrowable` brush list 64,
+displacement list 32, entity and static-prop lists of 64
+`collideable_handleentity_t`, mins/maxs, `CEngineTrace *`, a bool) is
+exactly retail's 1352 bytes with our tier1 (clang probe). Every current
+engine user (enginetrace.cpp `SetupLeafAndEntityListRay/Box`,
+`TraceRayAgainstLeafAndEntityList`) uses the old members, so the header can't
+change alone. bms-engine-r3: send the enginetrace.cpp side (CS:GO bodies)
+as a request and the header lands in the same step.
 
 ## Not done
 
