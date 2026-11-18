@@ -38,6 +38,8 @@ MOVED = [
     # The $dtrail_* material reader and its neighbours follow TU 241's implicit destructors and
     # open TU 242.
     (241, 0x3ddd30, 0x3de080, 242),
+    # CDlightManager::LevelInitPreEntity (its vtable slot 4) opens TU 238 (bms-ccl-npc-weapons owns 237).
+    (237, 0x3d8100, 0x3d8120, 238),
 ]
 
 
@@ -66,8 +68,11 @@ def lane_tus(padding=None):
         t['items'] = by[t['link']].get('items', {})
     links = {t['link']: t for t in out}
     for link, lo, hi, to in MOVED:
-        moved = [f for f in links[link]['fns'] if lo <= f['addr'] < hi]
-        links[link]['fns'] = [f for f in links[link]['fns'] if not lo <= f['addr'] < hi]
+        src = links[link]['fns'] if link in links else [
+            dict(addr=int(f[0], 16), size=f[1], name=f[2], conf=f[3]) for f in by[link]['functions']]
+        moved = [f for f in src if lo <= f['addr'] < hi]
+        if link in links:
+            links[link]['fns'] = [f for f in src if not lo <= f['addr'] < hi]
         if to is not None:
             links[to]['fns'] = sorted(links[to]['fns'] + moved, key=lambda f: f['addr'])
     if R is not None:

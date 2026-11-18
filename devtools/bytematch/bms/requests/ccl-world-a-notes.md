@@ -110,3 +110,20 @@ with methods 0x67ff70 (update a light, called after setting its fields), 0x68036
 member is an origin copy, +0x7bc int (5). TU 267 declares placeholders `CDeferredLight` /
 `CDeferredLightManager g_DeferredLightManager` (`UpdateLight`, `RemoveLight`, `FreeLight`); please
 publish the real header and I will switch to it.
+
+## bms-headers-r2: Black Mesa's `IVEfx` has no `CL_AllocDlight` / `CL_AllocElight`
+
+`ccl-world-a-iefx-bms-order.patch`. Retail engine.so `CVEfx` vtable (0xaae9f8, names from the
+engine map): `Draw_DecalIndexFromName`, `DecalShoot`, `DecalColorShoot`, `PlayerDecalShoot`,
+`CL_GetActiveDLights`, `Draw_DecalNameFromIndex`, `GetElightByKey`, then `CVEfx`'s destructors.
+Client TU 238 (`CDlightManager::PreRender`) calls `effects` slot 4 with a `dlight_t *[MAX_DLIGHTS]`
+and is exact with this order. The patch keeps `CL_AllocDlight`/`CL_AllocElight` at the end so SDK
+callers still compile; Black Mesa's own client code does not call them (it uses deferred lights).
+The engine owner should drop them from `CVEfx` as well.
+
+## bms-ccl-npc-weapons (link 210): typed local-player accessor 0x3ae8e0
+
+0x3ae8e0 (29 bytes) returns `C_BasePlayer::GetLocalPlayer()`; TU 238 calls it before touching
+lights. TU 238 declares it as `C_BasePlayer *GetLocalBlackMesaPlayer()`; please tell me its real
+name. `CDlightManager::LevelInitPreEntity` (0x3d8100) is TU 238's although the manifest gives it to
+link 237.
