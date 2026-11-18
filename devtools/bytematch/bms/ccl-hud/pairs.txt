@@ -40,3 +40,6 @@ _ZN23CBlackMesaLoadFadePanelC1EPN4vgui5PanelEPKcS4_ 0x423ba0
 _ZN23CBlackMesaLoadFadePanelC2EPN4vgui5PanelEPKcS4_ 0x424390
 CBlackMesaLoadFadePanel::GetRandomKeyName(KeyValues*) 0x424b80
 CBlackMesaLoadFadePanel::LoadMapInfo(char const*) 0x424cd0
+# link 310 C_TramScreen / CTramControlScreen
+_C_TramScreen_CreateObject(int, int) 0x45cec0
+int ClientClassInit<DT_TramScreen::ignored>(DT_TramScreen::ignored*) 0x45cf50
