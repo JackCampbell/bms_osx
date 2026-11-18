@@ -1,3 +1,4 @@
 /Users/yashsingh/.t3/worktrees/source-engine/t3-b6281bd6-41967d586ec7704b/devtools/bytematch/bms/requests/ccl-world-a-link-entity-mapclassname.patch
 ccl-npc-weapons-clientragdoll-gibparams.patch
 ccl-npc-weapons-gibcriteria-damage.patch
+ccl-npc-weapons-baseprojectile-ctor-dtor.patch
