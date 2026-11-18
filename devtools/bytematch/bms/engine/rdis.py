@@ -34,6 +34,8 @@ def main():
         if not pat.search(n):
             continue
         for a, s in R['names'][n]:
+            if retail_bytes(R, a, s) is None:
+                continue
             dm = subprocess.run(['c++filt', n], capture_output=True, text=True).stdout.strip()
             print(f"== {dm} @{a:#x} size={s}")
             for i in cs.disasm(retail_bytes(R, a, s), a):
