@@ -392,6 +392,13 @@ public:
 
 	float					GetFOVTime( void ){ return m_flFOVTime; }
 
+	float					PredictedServerTime() const;
+
+	void	DisableButtons( int nButtons );
+	void	EnableButtons( int nButtons );
+	void	ForceButtons( int nButtons );
+	void	UnforceButtons( int nButtons );
+
 	virtual void			OnAchievementAchieved( int iAchievement ) {}
 	virtual bool			UnknownVirtual389( void ) { return false; }
 	virtual bool			UnknownVirtual390( void ) { return false; }
@@ -456,7 +463,7 @@ public:
 
 	int				m_nButtons;
 
-	CHandle<C_BaseCombatWeapon>	m_quickSwitchFire_originalWeapon;
+	int				m_quickSwitchFire_originalWeapon;	// weapon ID + 1
 
 	CUserCmd		*m_pCurrentCommand;
 	CUserCmd		m_LastCmd;
@@ -657,6 +664,8 @@ private:
 	// One for left and one for right side of step
 	StepSoundCache_t		m_StepSoundCache[ 2 ];
 
+public:
+	// Black Mesa: read by the HUD's air meter (CHudAir)
 	float					m_AirFinished;
 
 public:

@@ -430,7 +430,7 @@ C_BasePlayer::C_BasePlayer() : m_iv_vecViewOffset( "C_BasePlayer::m_iv_vecViewOf
 
 	m_hViewEntity = NULL;
 	m_bShouldDrawPlayerWhileUsingViewEntity = false;
-	m_quickSwitchFire_originalWeapon = NULL;
+	m_quickSwitchFire_originalWeapon = -1;
 	m_bFlashlightOn = false;
 
 	m_pCurrentVguiScreen = NULL;
@@ -489,6 +489,9 @@ void C_BasePlayer::Spawn( void )
 	ClearFlags();
 	AddFlag( FL_CLIENT );
 
+	m_afButtonDisabled = 0;
+	m_afButtonForced = 0;
+
 	int effects = GetEffects() & EF_NOSHADOW;
 	SetEffects( effects );
 
@@ -505,6 +508,8 @@ void C_BasePlayer::Spawn( void )
 	m_bWasFreezeFraming = false;
 
 	m_bFiredWeapon = false;
+
+	m_quickSwitchFire_originalWeapon = -1;
 }
 
 //-----------------------------------------------------------------------------
@@ -3052,3 +3057,8 @@ void CC_DumpClientSoundscapeData( const CCommand& args )
 	Msg("End dump.\n");
 }
 static ConCommand soundscape_dumpclient("soundscape_dumpclient", CC_DumpClientSoundscapeData, "Dumps the client's soundscape data.\n", FCVAR_CHEAT);
+
+float C_BasePlayer::PredictedServerTime() const
+{
+	return m_flLastNetworkTimeStamp + ((m_nTickBase - m_nLastNetworkTickBase) * TICK_INTERVAL);
+}

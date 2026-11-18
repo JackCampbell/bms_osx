@@ -802,7 +802,7 @@ public:
 	virtual void					UpdateOnRemove( void );
 
 	virtual void					SUB_Remove( void );
-	virtual void					UnknownVirtual176( void );
+	virtual C_BasePlayer			*GetPredictionOwner( void );
 
 	// Prediction stuff
 	/////////////////
@@ -821,8 +821,8 @@ public:
 
 	virtual void					SetPredictable( bool state );
 	virtual void					UnknownVirtual179( void ) {}
-	virtual bool					UnknownVirtual180( void ) { return true; }
-	virtual bool					UnknownVirtual181( void ) { return false; }
+	virtual bool					PredictionErrorShouldResetLatchedForAllPredictables( void ) { return true; } //legacy behavior is that any prediction error causes all predictables to reset latched
+	virtual bool					PredictionIsPhysicallySimulated( void ) { return false; } //by default, all prediction is driven by player commands, return true if your prediction is based on server simulation ticks
 	bool							GetPredictable( void ) const;
 	void							PreEntityPacketReceived( int commands_acknowledged );
 	void							PostEntityPacketReceived( void );
@@ -1008,7 +1008,6 @@ public:
 
 	virtual void					PhysicsSimulate( void );
 	virtual bool					IsAlive( void );
-	virtual bool					UnknownVirtual198( void ) { return false; }
 
 	bool							IsInWorld( void ) { return true; }
 
@@ -1016,6 +1015,7 @@ public:
 	/////////////////
 
 	virtual bool					IsPlayer( void ) const { return false; };
+	virtual bool					UnknownVirtual199( void ) { return false; }
 	virtual bool					IsBaseCombatCharacter( void ) { return false; };
 	virtual C_BaseCombatCharacter	*MyCombatCharacterPointer( void ) { return NULL; }
 	virtual bool					IsNPC( void ) { return false; }
@@ -1092,7 +1092,7 @@ public:
 
 	virtual const Vector &GetViewOffset() const;
 	virtual void		  SetViewOffset( const Vector& v );
-	virtual void		  UnknownVirtual218( Vector &vec ) { vec = vec3_origin; }
+	virtual void		  GetGroundVelocityToApply( Vector &vecGroundVel ) { vecGroundVel = vec3_origin; }
 
 #ifdef SIXENSE
 	const Vector&		GetEyeOffset() const;
@@ -1452,7 +1452,7 @@ protected:
 #endif
 	// Allow studio models to tell us what their m_nBody value is
 	virtual int						GetStudioBody( void ) { return 0; }
-	virtual bool					HasUnknownFlags67c( int nFlags ) { return ( m_nUnknownFlags67c & nFlags ) != 0; }
+	virtual bool					HasSpawnFlags( int nFlags ) { return ( m_spawnflags & nFlags ) != 0; }
 
 public:
 	// This can be used to setup the entity as a client-only entity. It gets an entity handle,
@@ -1711,9 +1711,9 @@ protected:
 	CThreadFastMutex m_CalcAbsolutePositionMutex;
 	CThreadFastMutex m_CalcAbsoluteVelocityMutex;
 
-	// Names unknown (retail offsets 0x678, 0x67c).
+	// Name unknown (retail offset 0x678).
 	bool							m_bUnknown678;
-	int								m_nUnknownFlags67c;
+	int								m_spawnflags;
 
 public:
 	int								GetRagdollSeparationAttemptCount() const;

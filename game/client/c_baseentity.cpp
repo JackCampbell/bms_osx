@@ -966,7 +966,7 @@ C_BaseEntity::C_BaseEntity() :
 	m_bWasDeemedInvalid = false;
 #endif
 
-	ParticleProp()->Init( this ); m_nUnknownFlags67c = 0;
+	ParticleProp()->Init( this ); m_spawnflags = 0;
 }
 
 
@@ -5820,6 +5820,27 @@ void C_BaseEntity::OnPostRestoreData()
 
 
 //-----------------------------------------------------------------------------
+// Purpose: Return the player who will predict this entity
+//-----------------------------------------------------------------------------
+C_BasePlayer* C_BaseEntity::GetPredictionOwner()
+{
+	C_BasePlayer *pOwner = ToBasePlayer( this );
+	if ( !pOwner )
+	{
+		pOwner = ToBasePlayer( GetOwnerEntity() );
+		if ( !pOwner )
+		{
+			C_BaseViewModel *vm = ToBaseViewModel(this);
+			if ( vm )
+			{
+				pOwner = ToBasePlayer( vm->GetOwner() );
+			}
+		}
+	}
+	return pOwner;
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: Determine approximate velocity based on updates from server
 // Input  : vel - 
 //-----------------------------------------------------------------------------
@@ -6525,9 +6546,6 @@ void C_BaseEntity::UnknownVirtual150( void )
 {
 }
 
-void C_BaseEntity::UnknownVirtual176( void )
-{
-}
 
 void C_BaseEntity::UnknownVirtual215( void )
 {
