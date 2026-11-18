@@ -4,6 +4,10 @@
 #include "particle_parse.h"
 #include "props.h"
 #include "ai_baseactor.h"
+#include "ai_behavior_actbusy.h"
+#include "ai_behavior_assault.h"
+#include "ai_behavior_standoff.h"
+#include "ai_behavior_force_leap.h"
 #include "ai_squadslot.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -77,7 +81,13 @@ public:
 	DEFINE_CUSTOM_AI;
 
 private:
-	char	m_pad[4644 - sizeof( CAI_BaseActor ) - 1];
+	CAI_ActBusyBehavior		m_ActBusyBehavior;	// 0x1064
+	CAI_AssaultBehavior		m_AssaultBehavior;	// 0x10dc
+	CAI_StandoffBehavior	m_StandoffBehavior;	// 0x1110
+	CAI_ForceLeapBehavior	m_ForceLeapBehavior;	// 0x11dc
+	CountdownTimer	m_Timer1200;	// 0x1200
+	CountdownTimer	m_Timer120c;	// 0x120c
+	CountdownTimer	m_Timer1218;	// 0x1218
 	// sizeof 4644 (0x1224)
 };
 
@@ -254,6 +264,11 @@ const char* CNPC_AlienGrunt::GetSquadSlotDebugName( int a0 )
 
 bool CNPC_AlienGrunt::CreateBehaviors()
 {
+	AddBehavior( &m_ForceLeapBehavior );
+	AddBehavior( &m_ActBusyBehavior );
+	AddBehavior( &m_AssaultBehavior );
+	AddBehavior( &m_StandoffBehavior );
+
 	return BaseClass::CreateBehaviors();
 }
 

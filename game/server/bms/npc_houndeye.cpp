@@ -139,7 +139,7 @@ void CNPC_Houndeye::Spawn()
 
 	CollisionProp()->SetSurroundingBoundsType( USE_HITBOXES );
 
-	SetBloodColor( BLOOD_COLOR_YELLOW );
+	SetBloodColor( BLOOD_COLOR_GREEN );
 
 	if ( m_eHoundeyeType == HOUNDEYE_KNOCKBACK )
 	{

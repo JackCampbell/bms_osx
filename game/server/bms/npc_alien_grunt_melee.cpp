@@ -4,6 +4,10 @@
 #include "particle_parse.h"
 #include "props.h"
 #include "ai_baseactor.h"
+#include "ai_behavior_actbusy.h"
+#include "ai_behavior_assault.h"
+#include "ai_behavior_standoff.h"
+#include "ai_behavior_force_leap.h"
 #include "ai_squadslot.h"
 #include "ai_default.h"
 
@@ -102,7 +106,20 @@ public:
 	DEFINE_CUSTOM_AI;
 
 private:
-	char	m_pad[4672 - sizeof( CAI_BaseActor ) - 1];
+	int		m_nUnknown1064;	// 0x1064
+	float	m_flUnknown1068;	// 0x1068
+	int		m_nUnknown106c;	// 0x106c
+	int		m_nUnknown1070;	// 0x1070
+	EHANDLE	m_hUnknown1074;	// 0x1074
+	EHANDLE	m_hUnknown1078;	// 0x1078
+	EHANDLE	m_hUnknown107c;	// 0x107c
+	CAI_ActBusyBehavior		m_ActBusyBehavior;	// 0x1080
+	CAI_AssaultBehavior		m_AssaultBehavior;	// 0x10f8
+	CAI_StandoffBehavior	m_StandoffBehavior;	// 0x112c
+	CAI_ForceLeapBehavior	m_ForceLeapBehavior;	// 0x11f8
+	CountdownTimer	m_Timer121c;	// 0x121c
+	CountdownTimer	m_Timer1228;	// 0x1228
+	CountdownTimer	m_Timer1234;	// 0x1234
 	// sizeof 4672 (0x1240)
 };
 
@@ -272,6 +289,11 @@ const char* CNPC_AlienGrunt_Melee::GetSquadSlotDebugName( int a0 )
 
 bool CNPC_AlienGrunt_Melee::CreateBehaviors()
 {
+	AddBehavior( &m_ForceLeapBehavior );
+	AddBehavior( &m_ActBusyBehavior );
+	AddBehavior( &m_AssaultBehavior );
+	AddBehavior( &m_StandoffBehavior );
+
 	return BaseClass::CreateBehaviors();
 }
 
