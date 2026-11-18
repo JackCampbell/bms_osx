@@ -1,5 +1,5 @@
 diff --git a/game/client/c_baseentity.cpp b/game/client/c_baseentity.cpp
-index fb88037d..7a057540 100644
+index fb88037d..f556eba6 100644
 --- a/game/client/c_baseentity.cpp
 +++ b/game/client/c_baseentity.cpp
 @@ -966,7 +966,7 @@ C_BaseEntity::C_BaseEntity() :
@@ -11,16 +11,15 @@ index fb88037d..7a057540 100644
  }
  
  
-@@ -6525,8 +6525,25 @@ void C_BaseEntity::UnknownVirtual150( void )
- {
+@@ -5819,6 +5819,27 @@ void C_BaseEntity::OnPostRestoreData()
  }
  
--void C_BaseEntity::UnknownVirtual176( void )
+ 
 +//-----------------------------------------------------------------------------
 +// Purpose: Return the player who will predict this entity
 +//-----------------------------------------------------------------------------
 +C_BasePlayer* C_BaseEntity::GetPredictionOwner()
- {
++{
 +	C_BasePlayer *pOwner = ToBasePlayer( this );
 +	if ( !pOwner )
 +	{
@@ -35,9 +34,21 @@ index fb88037d..7a057540 100644
 +		}
 +	}
 +	return pOwner;
++}
++
+ //-----------------------------------------------------------------------------
+ // Purpose: Determine approximate velocity based on updates from server
+ // Input  : vel - 
+@@ -6525,9 +6546,6 @@ void C_BaseEntity::UnknownVirtual150( void )
+ {
  }
  
+-void C_BaseEntity::UnknownVirtual176( void )
+-{
+-}
+ 
  void C_BaseEntity::UnknownVirtual215( void )
+ {
 diff --git a/game/client/c_baseentity.h b/game/client/c_baseentity.h
 index 357766d1..09593418 100644
 --- a/game/client/c_baseentity.h
@@ -170,10 +181,10 @@ index cbdaa34a..c024e08f 100644
 +
  #endif // !UTIL_H
 diff --git a/game/client/physics.cpp b/game/client/physics.cpp
-index fb182ab0..89c4ba6e 100644
+index fb182ab0..1abe7d04 100644
 --- a/game/client/physics.cpp
 +++ b/game/client/physics.cpp
-@@ -1049,3 +1049,38 @@ float PhysGetSyncCreateTime()
+@@ -1049,3 +1049,39 @@ float PhysGetSyncCreateTime()
  	}
  	return gpGlobals->curtime;
  }
@@ -190,6 +201,7 @@ index fb182ab0..89c4ba6e 100644
 +		if ( pEntity->GetSolidFlags() & FSOLID_NOT_MOVEABLE )
 +		{
 +			pEntity->VPhysicsInitStatic();
++			pEntity->CollisionRulesChanged();
 +		}
 +		else
 +		{
