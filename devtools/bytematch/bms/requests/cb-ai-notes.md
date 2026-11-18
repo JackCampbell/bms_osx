@@ -25,17 +25,18 @@ Patches in this directory are applied as an uncommitted overlay by
   `CBotDead::CBotDead(const CTakeDamageInfo &)`), not `int m_iUnknown64`.
 - `cb-ai-nextbot-mybotaipointer.patch`: `NextBotCombatCharacter` has a new virtual
   `MyBotAIPointer() const` at slot 344 (before `Ignite(float, CBaseEntity*)`).
-- `cb-ai-eventlist-animevent.patch`: Black Mesa's shared `Animevent` enum (retail
-  `EventList_RegisterSharedEvents` order = enum values): seven client events after
-  `AE_RD_ROBOT_POP_PANELS_OFF`, then `AE_ZOMBIE_ATTACK_RIGHT` (0x33) .. `AE_ZOMBIE_POPHEADCRAB` (0x40) before
-  `AE_TAUNT_*`, and `AE_CL_REMOVE_PARTICLE_EFFECT` last. Registration in eventlist.cpp still needs the
-  same entries (flags not recovered). Also adds `animevent_t::Event()` (CS:GO accessor: 16-bit id at +2
-  when `type & AE_TYPE_NEWEVENTSYSTEM`). Note for the NPC lanes: retail `HandleAnimEvent` bodies read the
-  id once (`int nEvent = pEvent->Event();` then an if-chain on `nEvent`); that made the zombie's exact.
+- Committed on bms-cb-ai-r2 at the coordinator's request (no longer a request patch): Black Mesa's shared
+  `Animevent` enum in `game/shared/eventlist.h` (retail `EventList_RegisterSharedEvents` order = enum
+  values: seven client events after `AE_RD_ROBOT_POP_PANELS_OFF`, `AE_ZOMBIE_ATTACK_RIGHT` (0x33) ..
+  `AE_ZOMBIE_POPHEADCRAB` (0x40) before `AE_TAUNT_*`, `AE_CL_REMOVE_PARTICLE_EFFECT` last) and
+  `animevent_t::Event()` in `game/shared/npcevent.h` (16-bit id at +2 when `type & AE_TYPE_NEWEVENTSYSTEM`).
+  Registration in eventlist.cpp still needs the same entries (flags not recovered). Note for the NPC
+  lanes: retail `HandleAnimEvent` bodies read the id once (`int nEvent = pEvent->Event();` then an
+  if-chain on `nEvent`); that made the zombie's exact.
 - `cb-ai-cond-hear-grenade.patch`: `COND_HEAR_GRENADE` (0x3c) after `COND_HEAR_SPOOKY`; every later shared
   condition moves up by one (retail `CAI_BaseNPC::InitDefaultConditionSR` ids).
-- `cb-ai-behaviorhost-debugflag.patch`: `CAI_BehaviorHost::m_fDebugInCreateBehaviors` exists without
-  `#ifdef DEBUG` (one unused byte at 0xe55; `CAI_BaseZombie`'s first field is at 0xe56).
+- (Withdrawn: the earlier `cb-ai-behaviorhost-debugflag.patch`. The unused byte at 0xe55 is
+  `CAI_BaseZombie`'s own schedule loader: its `DEFINE_CUSTOM_AI` is the first member.)
 - `cb-ai-dmg-flags.patch`: Black Mesa's damage bits from retail `s_damageClassNames` (filters.cpp):
   `DMG_FREEZE` 1<<4 where the SDK has `DMG_VEHICLE`, `DMG_SLOWFREEZE` 1<<22, `DMG_REMOVENORAGDOLL` 1<<23,
   `DMG_PLASMA` 1<<24, unnamed 1<<25, `DMG_DISSOLVE` 1<<26 .. `DMG_BUCKSHOT` 1<<29, `DMG_SNIPER` 1<<30.
@@ -90,7 +91,8 @@ Return types of Black Mesa's brand-new virtuals were read from retail bodies; un
 
 - `game/server/bms/ai_basezombie.h` declares `CAI_BaseZombie` with the retail layout and vtable
   (new virtuals 651-671; `GetLegsModel`/`GetTorsoModel` pure at 660/661; Black Mesa's `npc_zombie.*`
-  sounds are inline defaults). Zombie spawnflag 1<<16 is named `SF_ZOMBIE_NO_HEADCRAB` (name guessed).
+  sounds are inline defaults). `DEFINE_CUSTOM_AI` comes first (loader 0xe55), `m_fIsTorso` 0xe56,
+  sizeof 0xf34, correct on a plain tree. Zombie spawnflag 1<<16 is named `SF_ZOMBIE_NO_HEADCRAB` (name guessed).
 
 ## manifest-server
 

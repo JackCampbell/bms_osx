@@ -21,6 +21,14 @@ struct animevent_t
 	float			eventtime;
 	int				type;
 	CBaseAnimating	*pSource;
+
+	// CS:GO-era accessor: the new event system keeps a 16-bit id in the high half of 'event'
+	int Event() const
+	{
+		if ( type & ( 1 << 10 ) )	// AE_TYPE_NEWEVENTSYSTEM
+			return reinterpret_cast< const unsigned short * >( &event )[1];
+		return event;
+	}
 };
 #define EVENT_SPECIFIC			0
 #define EVENT_SCRIPTED			1000		// see scriptevent.h
