@@ -169,6 +169,8 @@ def main():
     ap.add_argument("--loose", help="directory of loose files copied into bms/ (e.g. models/error.mdl)")
     ap.add_argument("srcds_args", nargs="*", help="extra srcds arguments (after --)")
     args = ap.parse_args()
+    if args.srcds_args and "--" not in sys.argv[1:]:
+        ap.error("unrecognized arguments: %s (srcds arguments go after --)" % " ".join(args.srcds_args))
     args.retail = env_or("BMS_RETAIL", "retail")
     args.content = env_or("BMS_CONTENT", "content")
     args.image = env_or("SMOKE_IMAGE", "image")
