@@ -16,4 +16,4 @@ for s in sys.argv[1:]:
     print('// macros:')
     for entry, at, kind, args in events(M, ad, size):
         print(f'//   {at:#x} {kind}( {", ".join(str(x) for x in args)} )')
-    print('\n'.join(annotate(M, ad, size)))
+    print('\n'.join(annotate(M, ad, size, free=not M.names.get(ad, '').startswith('_ZN'))))

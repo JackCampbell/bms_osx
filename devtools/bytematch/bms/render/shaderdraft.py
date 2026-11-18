@@ -27,8 +27,12 @@ def methods(M, cls):
     return {n: a for a, n in M.names.items() if key in n}
 
 
-def annotate(M, ad, size):
+def annotate(M, ad, size, free=False):
+    """free: a helper taking (pShader, params, pShaderAPI, pShaderShadow, ...) instead of a
+    CShader method taking (this, params, pShaderShadow, pShaderAPI, ...)."""
     cs = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+    args = {'0x10': 'IShaderDynamicAPI', '0x14': 'IShaderShadow'} if free else \
+        {'0x10': 'IShaderShadow', '0x14': 'IShaderDynamicAPI'}
     who = {}          # register -> interface
     vt = {}           # register holding a vtable -> interface
     out = []
@@ -36,7 +40,7 @@ def annotate(M, ad, size):
         op = i.op_str
         m = re.match(r'(e\w\w), dword ptr \[ebp \+ (0x10|0x14|0xc)\]$', op)
         if i.mnemonic == 'mov' and m:
-            who[m.group(1)] = {'0x10': 'IShaderShadow', '0x14': 'IShaderDynamicAPI', '0xc': 'params'}[m.group(2)]
+            who[m.group(1)] = dict(args, **{'0xc': 'params'})[m.group(2)]
             continue
         m = re.match(r'(e\w\w), dword ptr \[(e\w\w)\]$', op)
         if i.mnemonic == 'mov' and m and who.get(m.group(2)) in ('IShaderShadow', 'IShaderDynamicAPI'):
