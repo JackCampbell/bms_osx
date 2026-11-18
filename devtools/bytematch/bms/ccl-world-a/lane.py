@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""bms-ccl-world-a lane tool: the lane's client.so TUs, their retail functions, and the metric.
+
+usage: lane.py list                        TUs of the lane (link, path, functions, bytes)
+       lane.py fns <link> [...]             retail functions of TUs (addr size name conf)
+       lane.py dis <link|0xaddr> [...]      annotated retail disassembly (rdis.py) of TUs/functions
+       lane.py metric [--json out] [--tu link] <objdir|obj.o> [...]
+       lane.py diff <obj.o> <symbol-regex> [0xaddr] [lines]
+                                            ours vs retail; without an address, the retail function
+                                            of the same size in the object's TU that differs least
+
+metric: every retail function of the lane's TUs (manifest-client) is "covered" when a compiled
+function of the same size equals it under relocation masking (fnmatch_client.py rules). Reports
+covered functions/bytes per TU and in total (the lane's retail-byte coverage), and how many
+compiled functions are found anywhere in retail .text.
+"""
+import argparse, collections, difflib, json, os, re, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+BMS = os.path.dirname(HERE)
+sys.path.insert(0, os.path.join(BMS, 'client'))
+import fnmatch_client as fm  # noqa: E402
+
+LIST = '/Volumes/Storage/sco/bms-survey/briefs/crowbar-client-world-a.txt'
+MANIFEST = os.path.join(BMS, 'manifest-client', 'client.manifest.json')
+RETAIL = fm_retail = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/client.so'
+
+
+def lane_tus():
+    out = []
+    for line in open(LIST):
+        m = re.match(r'(\S+)\s+# link (\d+), stub (\S+)', line)
+        if m:
+            out.append(dict(path=m.group(1), link=int(m.group(2)), stub=m.group(3)))
+    cur = {}
+    for line in open(os.path.join(HERE, 'paths.txt')):
+        if not line.startswith('#') and line.strip():
+            l, p = line.split()
+            cur[int(l)] = p
+    d = json.load(open(MANIFEST))
+    by = {t['link_index']: t for t in d['tus']}
+    for t in out:
+        t['path'] = cur.get(t['link'], t['path'])
+        t['fns'] = [dict(addr=int(f[0], 16), size=f[1], name=f[2], conf=f[3]) for f in by[t['link']]['functions']]
+        t['items'] = by[t['link']].get('items', {})
+    return out
+
+
+def obj_name(t):
+    return os.path.splitext(os.path.basename(t['path']))[0] + '.o'
+
+
+def cmd_list(a):
+    tot = [0, 0]
+    for t in lane_tus():
+        n, b = len(t['fns']), sum(f['size'] for f in t['fns'])
+        tot[0] += n; tot[1] += b
+        print(f"{t['link']:4} {n:4} {b:6}  {t['path']}  {json.dumps(t['items'])[:100]}")
+    print(f"total {tot[0]} functions {tot[1]} bytes")
+
+
+def cmd_fns(a):
+    tus = {t['link']: t for t in lane_tus()}
+    for l in a.args:
+        t = tus[int(l)]
+        print(f"== {t['link']} {t['path']}")
+        for f in t['fns']:
+            print(f"  {f['addr']:#x} {f['size']:6} {f['conf'] or 0:.2f} {f['name'] or ''}")
+
+
+def cmd_dis(a):
+    import rdis
+    R = rdis.Retail(rdis.DEPOT)
+    fns, _ = rdis.load()
+    tus = {t['link']: t for t in lane_tus()}
+    for l in a.args:
+        addrs = [int(l, 16)] if l.startswith('0x') else [f['addr'] for f in tus[int(l)]['fns']]
+        for ad in addrs:
+            if ad not in fns:
+                fns[ad] = dict(size=next(f['size'] for t in tus.values() for f in t['fns'] if f['addr'] == ad),
+                               demangled='', confidence='')
+            rdis.dis(R, fns, ad)
+
+
+def load_objs(paths):
+    out = []
+    for o in fm.iter_objs(paths):
+        try:
+            out.append((o, fm.obj_functions(o)))
+        except Exception as ex:
+            print(f'skipping {o}: {ex}', file=sys.stderr)
+    return out
+
+
+def cmd_metric(a):
+    R = fm.load_retail(RETAIL)
+    tus = lane_tus()
+    if a.tu:
+        tus = [t for t in tus if t['link'] in set(a.tu)]
+    objs = load_objs(a.objs)
+    bysize = collections.defaultdict(list)
+    for o, fns in objs:
+        for fn in fns:
+            bysize[fn['size']].append((o, fn))
+    # own: matched by a function of the TU's own object; any: by any lane object (shared inline code)
+    covered, anyc = {}, {}
+    for t in tus:
+        own = obj_name(t)
+        for f in t['fns']:
+            rb = fm.retail_bytes(R, f['addr'], f['size'])
+            for o, fn in bysize.get(f['size'], ()):
+                if fm.masked_eq(rb, fn['code'], fn['mask']):
+                    anyc.setdefault(f['addr'], (os.path.basename(o), fn['name']))
+                    if os.path.basename(o) == own:
+                        covered[f['addr']] = (own, fn['name'])
+                        break
+    rows, T = [], [0, 0, 0, 0, 0, 0]
+    for t in tus:
+        n = len(t['fns']); b = sum(f['size'] for f in t['fns'])
+        cn = sum(1 for f in t['fns'] if f['addr'] in covered)
+        cb = sum(f['size'] for f in t['fns'] if f['addr'] in covered)
+        an = sum(1 for f in t['fns'] if f['addr'] in anyc)
+        ab = sum(f['size'] for f in t['fns'] if f['addr'] in anyc)
+        T[0] += n; T[1] += b; T[2] += cn; T[3] += cb; T[4] += an; T[5] += ab
+        rows.append(dict(link=t['link'], path=t['path'], fns=n, bytes=b, cov_fns=cn, cov_bytes=cb,
+                         any_fns=an, any_bytes=ab,
+                         missing=[hex(f['addr']) for f in t['fns'] if f['addr'] not in covered]))
+        if not a.quiet:
+            mark = 'FULL' if cn == n else ''
+            print(f"{t['link']:4} {cn:4}/{n:<4} {cb:6}/{b:<6} {mark:4} (any {an}/{ab}) {t['path']}")
+    found = tot = 0
+    if not a.no_search:
+        for o, fns in objs:
+            for fn in fns:
+                tot += 1
+                if fm.find_all(R['text'], fn['code'], fn['mask'], limit=1):
+                    found += 1
+    full = sum(1 for r in rows if r['cov_fns'] == r['fns'])
+    print(f"lane covered (own object): {T[2]}/{T[0]} functions ({100.0*T[2]/max(T[0],1):.1f}%), "
+          f"{T[3]}/{T[1]} bytes ({100.0*T[3]/max(T[1],1):.1f}%), full TUs {full}/{len(rows)}; "
+          f"any lane object: {T[4]} functions, {T[5]} bytes ({100.0*T[5]/max(T[1],1):.1f}%)"
+          + (f"; compiled functions found anywhere {found}/{tot}" if tot else ''))
+    if a.json:
+        json.dump(dict(rows=rows, covered={hex(k): v for k, v in covered.items()}), open(a.json, 'w'), indent=0)
+
+
+def dis(code, base=0):
+    return [f"{i.mnemonic} {i.op_str}" for i in fm._cs_plain.disasm(code, base)]
+
+
+def cmd_diff(a):
+    R = fm.load_retail(RETAIL)
+    fns = fm.obj_functions(a.obj)
+    rx = re.compile(a.sym)
+    cands = [fn for fn in fns if rx.search(fn['name'])]
+    if not cands:
+        sys.exit('no such symbol')
+    fn = cands[0]
+    if a.addr:
+        addr = int(a.addr, 16)
+        size = next((f['size'] for t in lane_tus() for f in t['fns'] if f['addr'] == addr), None)
+        if size is None:
+            size = int(a.size or fn['size'])
+    else:
+        base = os.path.basename(a.obj)
+        t = next((t for t in lane_tus() if obj_name(t) == base), None)
+        pool = t['fns'] if t else [f for t in lane_tus() for f in t['fns']]
+        ours = dis(fn['code'])
+        best = max(pool, key=lambda f: difflib.SequenceMatcher(
+            None, [x.split()[0] for x in ours],
+            [x.split()[0] for x in dis(fm.retail_bytes(R, f['addr'], f['size']))]).ratio())
+        addr, size = best['addr'], best['size']
+    rb = fm.retail_bytes(R, addr, size)
+    eq = size == fn['size'] and fm.masked_eq(rb, fn['code'], fn['mask'])
+    print(f"== {fn['name']} ours={fn['size']} retail={size} @{addr:#x} {'EXACT' if eq else ''}")
+    x, y = dis(fn['code']), dis(rb, addr)
+    sm = difflib.SequenceMatcher(None, [s.split()[0] for s in x], [s.split()[0] for s in y])
+    n = 0
+    for op, i1, i2, j1, j2 in sm.get_opcodes():
+        for k in range(max(i2 - i1, j2 - j1)):
+            l = x[i1 + k] if i1 + k < i2 else ''
+            r = y[j1 + k] if j1 + k < j2 else ''
+            print(f"{'  ' if l == r else '* '}{l:50.50} | {r}")
+            n += 1
+            if n >= a.lines:
+                return
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    sp = ap.add_subparsers(dest='cmd', required=True)
+    sp.add_parser('list')
+    p = sp.add_parser('fns'); p.add_argument('args', nargs='+')
+    p = sp.add_parser('dis'); p.add_argument('args', nargs='+')
+    p = sp.add_parser('metric'); p.add_argument('--json'); p.add_argument('--quiet', action='store_true')
+    p.add_argument('--no-search', action='store_true'); p.add_argument('--tu', type=int, action='append')
+    p.add_argument('objs', nargs='+')
+    p = sp.add_parser('diff'); p.add_argument('obj'); p.add_argument('sym'); p.add_argument('addr', nargs='?')
+    p.add_argument('--size'); p.add_argument('--lines', type=int, default=400)
+    a = ap.parse_args()
+    globals()['cmd_' + a.cmd](a)
+
+
+if __name__ == '__main__':
+    main()
