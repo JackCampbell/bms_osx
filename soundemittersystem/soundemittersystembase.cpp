@@ -17,7 +17,7 @@
 #include "checksum_crc.h"
 #include "SoundEmitterSystem/isoundemittersystembase.h"
 #include "ifilelist.h"
-
+#include "datacache/iresourceaccesscontrol.h"
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -1529,6 +1529,12 @@ unsigned int CSoundEmitterSystemBase::GetManifestFileTimeChecksum()
 
 bool CSoundEmitterSystemBase::GetParametersForSoundEx( const char *soundname, HSOUNDSCRIPTHANDLE& handle, CSoundParameters& params, gender_t gender, bool isbeingemitted /*= false*/ )
 {
+	if ( g_pResourceAccessControl )
+	{
+		if ( !g_pResourceAccessControl->IsAccessAllowed( RESOURCE_GAMESOUND, soundname ) )
+			return false;
+	}
+
 	if ( handle == SOUNDEMITTER_INVALID_HANDLE )
 	{
 		handle = GetSoundIndex( soundname );
