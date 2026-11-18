@@ -242,11 +242,16 @@ int CNPC_Human_Assassin::SelectSchedule()
 	return BaseClass::SelectSchedule();
 }
 
-int CNPC_Human_Assassin::TranslateSchedule( int a0 )
+int CNPC_Human_Assassin::TranslateSchedule( int scheduleType )
 {
-	return BaseClass::TranslateSchedule( a0 );
-}
+	if ( scheduleType == SCHED_CHASE_ENEMY || scheduleType == SCHED_ESTABLISH_LINE_OF_FIRE )
+		return SCHED_ASSASSIN_FLANK_ENEMY;
 
+	if ( scheduleType == SCHED_TAKE_COVER_FROM_ENEMY )
+		return SCHED_ASSASSIN_TAKE_COVER_FROM_ENEMY;
+
+	return BaseClass::TranslateSchedule( scheduleType );
+}
 void CNPC_Human_Assassin::StartTask( Task_t const* a0 )
 {
 	BaseClass::StartTask( a0 );
@@ -259,12 +264,21 @@ void CNPC_Human_Assassin::RunTask( Task_t const* a0 )
 
 bool CNPC_Human_Assassin::IsInterruptable()
 {
-	return BaseClass::IsInterruptable();
+	if ( BaseClass::IsInterruptable() )
+		return true;
+
+	Activity activity = GetActivity();
+	return ( activity == ACT_ASSASSIN_FLIP_PISTOL_JUMP || activity == ACT_ASSASSIN_FLIP_PISTOL_GLIDE || activity == ACT_ASSASSIN_FLIP_PISTOL_LAND || activity == ACT_ASSASSIN_FLIP_PISTOL );
 }
 
 void CNPC_Human_Assassin::BuildScheduleTestBits()
 {
 	BaseClass::BuildScheduleTestBits();
+
+	if ( !IsCurSchedule( SCHED_ASSASSIN_FORCE_FLIP ) && HasCondition( COND_ASSASSIN_FORCE_FLIP ) )
+	{
+		SetCustomInterruptCondition( COND_ASSASSIN_FORCE_FLIP );
+	}
 }
 
 void CNPC_Human_Assassin::DeathSound( CTakeDamageInfo const& a0 )
@@ -282,7 +296,26 @@ void CNPC_Human_Assassin::AlertSound()
 
 void CNPC_Human_Assassin::IdleSound()
 {
-	BaseClass::IdleSound();
+	switch ( m_NPCState )
+	{
+	case NPC_STATE_IDLE:
+		if ( sk_human_assassin_use_voice.GetBool() )
+		{
+			m_Sentences.Speak( "ASSASSIN_IDLE", SENTENCE_PRIORITY_NORMAL, SENTENCE_CRITERIA_NORMAL );
+		}
+		break;
+
+	case NPC_STATE_ALERT:
+		AlertSound();
+		break;
+
+	case NPC_STATE_COMBAT:
+		if ( sk_human_assassin_use_voice.GetBool() )
+		{
+			m_Sentences.Speak( "ASSASSIN_COMBAT", SENTENCE_PRIORITY_HIGH, SENTENCE_CRITERIA_NORMAL );
+		}
+		break;
+	}
 }
 
 void CNPC_Human_Assassin::PainSound( CTakeDamageInfo const& a0 )
@@ -334,9 +367,15 @@ void CNPC_Human_Assassin::OnUpdateShotRegulator()
 	BaseClass::OnUpdateShotRegulator();
 }
 
-int CNPC_Human_Assassin::MeleeAttack1Conditions( float a0, float a1 )
+int CNPC_Human_Assassin::MeleeAttack1Conditions( float flDot, float flDist )
 {
-	return BaseClass::MeleeAttack1Conditions( a0, a1 );
+	if ( flDist > sk_human_assassin_melee_range.GetFloat() )
+		return COND_NONE;
+
+	if ( flDot < 0.7 )
+		return COND_NONE;
+
+	return COND_CAN_MELEE_ATTACK1;
 }
 
 bool CNPC_Human_Assassin::CreateBehaviors()
