@@ -28,16 +28,18 @@ for n in "$@"; do
 done
 # measurement-only header overlays (see overlay/README.md), mounted over the tree
 mounts=(); created=()
-# overlay-patches/*.patch apply to the current tree files (tracks the server lane's edits)
+# overlay-patches/*.patch and the pending request patches of this lane and the server lane
+# apply to the current tree files; patches the tree already contains are skipped
 PATCHED=$LOG/overlay-patched
 rm -rf "$PATCHED"; mkdir -p "$PATCHED"
 if [ "${NO_OVERLAY:-0}" != 1 ]; then
-  for p in "$HERE"/overlay-patches/*.patch; do
+  for p in "$HERE"/overlay-patches/*.patch "$HERE"/../requests/cb-npc2-*.patch "$HERE"/../requests/server-r2-*.patch; do
     [ -e "$p" ] || continue
+    git -C "$TREE" apply --reverse --check "$p" 2>/dev/null && continue
     for f in $(grep -E '^\+\+\+ b/' "$p" | sed -E 's#^\+\+\+ b/##'); do
       [ -e "$PATCHED/$f" ] || { mkdir -p "$PATCHED/$(dirname "$f")"; cp "$TREE/$f" "$PATCHED/$f"; }
     done
-    patch -s -p1 -d "$PATCHED" < "$p" || echo "overlay patch failed: $p" >&2
+    patch -s -N -f -p1 -d "$PATCHED" -i "$p" </dev/null || echo "overlay patch failed: $p" >&2
   done
   find "$PATCHED" -name '*.orig' -delete
   for root in "$HERE/overlay" "$PATCHED" "$LOG/overlay-lanes"; do

@@ -1,15 +1,27 @@
 # Measurement-only header overlays (lane bms-cb-npc2)
 
-`tu.sh` mounts these files over the tree inside the compile container, so the lane's
-Crowbar NPC files are measured against retail's framework headers before the owning lanes
-land them. Nothing here is part of the build; each item is a request to its owner
-(see `../../requests/cb-npc2-headers.md`). Pending changes of other lanes are exported by
-`../sync_overlay.sh` into `obj_logs/npc2/overlay-lanes/` and mounted underneath these files.
+`tu.sh` mounts changed copies of framework files over the tree inside the compile container,
+so the lane's Crowbar NPC files are measured against retail's framework before the owning
+lanes land the changes. Nothing here is part of the build. Sources, lowest priority first:
 
-| file | change | evidence (server_srv.so) | owner |
+1. `obj_logs/npc2/overlay-lanes/`: unmerged header commits of other lanes, exported by
+   `../sync_overlay.sh` (default `bms-headers-r2`).
+2. Patches applied to copies of the current tree files (skipped once the tree contains them):
+   `../overlay-patches/*.patch` (this lane's measurement-only edits),
+   `../../requests/cb-npc2-*.patch` (this lane's requests, see `../../requests/cb-npc2-headers.md`)
+   and `../../requests/server-r2-*.patch` (the server lane's pending requests, which its
+   numbers are measured with).
+3. Full files under this directory (none at the moment).
+
+`NO_OVERLAY=1 tu.sh ...` measures the plain tree.
+
+| patch | change | evidence (server_srv.so) | owner |
 |---|---|---|---|
-| `public/const.h` | bms-headers' `MAX_EDICT_BITS` 12 plus the multiplayer `FL_*` block (`FL_ANIMDUCKING` at bit 2, so `FL_SWIM` = `1<<12`, `FL_BASEVELOCITY` = `1<<24`) although `HL2_DLL` is defined | `CNPC_Leech::Spawn` adds `0x1000`, `Touch` adds `0x1000000` | bms-headers |
-| `public/networkvar.h` | `CNetworkVarBase::Set` and the array setter compare with `!=` instead of `memcmp` (CS:GO) | `SetGravity`/`m_iHealth`/`SetBaseVelocity` inlines use `comiss`/`cmp` | bms-headers |
-| `public/tier1/convar.h` | retail `ConVar`: virtual `GetFloat`/`GetInt`/`GetVector` (slots 11 to 13) whose inline body returns the value XOR `this` for a root convar and calls the parent otherwise; `CVValue_t` with the vector value, callback vector (layout from lane-tier.md) | `ConVar::GetInt` @0xb77840, every `sk_*` read in NPC code | bms-tier |
-| `game/shared/npcevent.h` | CS:GO `animevent_t::Event()`: `type & AE_TYPE_NEWEVENTSYSTEM` selects the 16-bit event at offset 2 | `CNPC_Leech::HandleAnimEvent` | bms-server |
-| `game/shared/takedamageinfo.h` | `CTakeDamageInfo` is `0x6c` bytes: two ints at `0x64`/`0x68`, zeroed by `Init` | `CTakeDamageInfo::Init` @0x3d4210 | bms-server |
+| `requests/cb-npc2-const-fl-block.patch` | `HL2_DLL` no longer selects the singleplayer `FL_*` block (`FL_ANIMDUCKING` at bit 2, so `FL_SWIM` = `1<<12`, `FL_BASEVELOCITY` = `1<<24`) | `CNPC_Leech::Spawn` adds `0x1000`, `Touch` adds `0x1000000` | bms-headers-r2 |
+| `requests/server-r2-networkvar-set.patch` + `requests/cb-npc2-networkvar-array-set.patch` | `CNetworkVarBase::Set` and the array setter compare with `!=` instead of `memcmp` (CS:GO) | `SetGravity`/`m_iHealth`/`SetBaseVelocity` inlines use `comiss`/`cmp` | bms-headers-r2 |
+| `requests/cb-npc2-npcevent-event.patch` | CS:GO `animevent_t::Event()`: `type & AE_TYPE_NEWEVENTSYSTEM` selects the 16-bit event at offset 2 | `CNPC_Leech::HandleAnimEvent` | bms-server-r2 |
+| `requests/cb-npc2-ai_basenpc-getorcreateactivityid.patch` | `CAI_BaseNPC::GetOrCreateActivityID` | called by `CNPC_Tentacle` schedule setup | bms-server-r2 |
+
+Landed since round 1 and dropped here: retail `ConVar` (bms-tier-r2), 108-byte
+`CTakeDamageInfo` (bms-server-r2), `MAX_EDICT_BITS` 12 (bms-headers), Black Mesa `Class_T`
+(bms-server-r2; `npc_classify_bms.h` removed).

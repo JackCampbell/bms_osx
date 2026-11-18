@@ -28,7 +28,6 @@
 #include	"ammodef.h"
 #include	"ai_basenpc.h"
 #include	"ai_senses.h"
-#include	"npc_classify_bms.h"
 
 // Animation events
 #define LEECH_AE_ATTACK		1

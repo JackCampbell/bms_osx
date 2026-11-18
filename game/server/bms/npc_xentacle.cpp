@@ -17,7 +17,6 @@
 #include "vstdlib/random.h"
 #include "saverestore_utlvector.h"
 #include "npc_tentacle.h"
-#include "npc_classify_bms.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"

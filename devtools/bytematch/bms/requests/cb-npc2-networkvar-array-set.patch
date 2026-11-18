@@ -1,0 +1,13 @@
+diff --git a/public/networkvar.h b/public/networkvar.h
+index 14c6f22a..9bcae156 100644
+--- a/public/networkvar.h
++++ b/public/networkvar.h
+@@ -735,7 +735,7 @@ private:
+ 		void Set( int i, const type &val ) \
+ 		{ \
+ 			Assert( i >= 0 && i < count ); \
+-			if( memcmp( &m_Value[i], &val, sizeof(type) ) ) \
++			if( m_Value[i] != val ) \
+ 			{ \
+ 				NetworkStateChanged( i ); \
+ 			       	m_Value[i] = val; \
