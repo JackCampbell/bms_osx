@@ -102,24 +102,18 @@ index 97097c05..83407234 100644
  {
  	if ( !Q_stricmp( "!player", pszNameOrWildcard) )
 diff --git a/game/server/baseentity.h b/game/server/baseentity.h
-index e7c6bb18..c901d082 100644
+index e7c6bb18..7a8b8a93 100644
 --- a/game/server/baseentity.h
 +++ b/game/server/baseentity.h
-@@ -213,6 +213,13 @@ struct inputdata_t
+@@ -213,6 +213,7 @@ struct inputdata_t
  	CBaseEntity *pCaller;			// The entity that fired this particular output.
  	variant_t value;				// The data parameter for this output.
  	int nOutputID;					// The unique ID of the output that was fired.
 +
-+	inputdata_t()
-+	{
-+		pActivator = NULL;
-+		pCaller = NULL;
-+		nOutputID = 0;
-+	}
  };
  
  // Serializable list of context as set by entity i/o and used for deducing proper
-@@ -1982,11 +1989,49 @@ inline bool CBaseEntity::NameMatches( string_t nameStr )
+@@ -1982,11 +1983,49 @@ inline bool CBaseEntity::NameMatches( string_t nameStr )
  	return NameMatchesComplex( STRING(nameStr) );
  }
  
@@ -170,7 +164,7 @@ index e7c6bb18..c901d082 100644
  }
  
  inline const char* CBaseEntity::GetClassname()
-@@ -1999,7 +2044,7 @@ inline bool CBaseEntity::ClassMatches( string_t nameStr )
+@@ -1999,7 +2038,7 @@ inline bool CBaseEntity::ClassMatches( string_t nameStr )
  {
  	if ( IDENT_STRINGS(m_iClassname, nameStr ) )
  		return true;

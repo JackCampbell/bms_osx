@@ -28,8 +28,9 @@ BRIEFS=$(dirname "$LIST")
 crowbar_owner() {
   local base=${1%.*}
   for b in "$BRIEFS"/crowbar-server-*.txt; do
-    grep -qxF "$base.cpp" "$b" && { basename "$b" .txt | sed 's/^crowbar-server-//'; return; }
+    if grep -qxF "$base.cpp" "$b"; then basename "$b" .txt | sed 's/^crowbar-server-//'; return 0; fi
   done
+  return 0
 }
 owners=$(mktemp)
 server=""
