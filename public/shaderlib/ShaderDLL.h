@@ -14,7 +14,6 @@
 #endif
 
 #include <materialsystem/IShader.h>
-#include "shaderlib/shadercombosemantics.h"
 
 //-----------------------------------------------------------------------------
 // forward declarations

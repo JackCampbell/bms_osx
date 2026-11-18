@@ -429,7 +429,6 @@ enum MaterialVarFlags2_t
 	MATERIAL_VAR2_USES_VERTEXID								= (1 << 17),
 	MATERIAL_VAR2_SUPPORTS_HW_SKINNING						= (1 << 18),
 	MATERIAL_VAR2_SUPPORTS_FLASHLIGHT						= (1 << 19),
-	MATERIAL_VAR2_USE_GBUFFER								= (1 << 20),
 };
 
 

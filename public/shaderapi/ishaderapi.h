@@ -17,7 +17,6 @@
 #include "shaderapi/ishaderdynamic.h"
 #include "shaderapi/IShaderDevice.h"
 #include "materialsystem/deformations.h"
-#include "shaderlib/shadercombosemantics.h"
 
 
 //-----------------------------------------------------------------------------
@@ -130,6 +129,26 @@ enum ShaderAPIOcclusionQueryResult_t
 	OCCLUSION_QUERY_RESULT_ERROR	=	-2
 };
 #define OCCLUSION_QUERY_FINISHED( iQueryResult ) ( ( iQueryResult ) != OCCLUSION_QUERY_RESULT_PENDING )
+
+
+//-----------------------------------------------------------------------------
+// Shader combo descriptions handed from shader DLLs to the shader API
+//-----------------------------------------------------------------------------
+struct ShaderComboInformation_t
+{
+	const char *m_pComboName;
+	int m_nComboMin;
+	int m_nComboMax;
+};
+
+struct ShaderComboSemantics_t
+{
+	const char *pShaderName;
+	const ShaderComboInformation_t *pDynamicShaderComboArray;
+	int nDynamicShaderComboArrayCount;
+	const ShaderComboInformation_t *pStaticShaderComboArray;
+	int nStaticShaderComboArrayCount;
+};
 
 //-----------------------------------------------------------------------------
 // This is what the material system gets to see.
