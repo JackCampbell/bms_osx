@@ -94,6 +94,8 @@ private:
 
 	// --- client download filter
 	vgui::ComboBox	*m_pDownloadFilterCombo;
+	vgui::ComboBox	*m_pAnnouncerCombo;
+	vgui::ComboBox	*m_pAnnouncerStateCombo;
 
 	// Begin Spray Import Functions
 	ConversionErrorType WriteSprayVMT(const char *vtfPath);

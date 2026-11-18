@@ -1142,6 +1142,15 @@ COptionsSubMultiplayer::COptionsSubMultiplayer(vgui::Panel *parent, const char *
 	m_pDownloadFilterCombo->AddItem( "#GameUI_DownloadFilter_MapsOnly", NULL );
 	m_pDownloadFilterCombo->AddItem( "#GameUI_DownloadFilter_None", NULL );
 
+	m_pAnnouncerCombo = new ComboBox( this, "AnnouncerBox", 2, false );
+	m_pAnnouncerCombo->AddItem( "Scientist", NULL );
+	m_pAnnouncerCombo->AddItem( "Marine", NULL );
+
+	m_pAnnouncerStateCombo = new ComboBox( this, "AnnouncerStateBox", 3, false );
+	m_pAnnouncerStateCombo->AddItem( "#GameUI_AnnounceNone", NULL );
+	m_pAnnouncerStateCombo->AddItem( "#GameUI_AnnounceSelf", NULL );
+	m_pAnnouncerStateCombo->AddItem( "#GameUI_AnnounceAll", NULL );
+
 	//=========
 
 	LoadControlSettings("Resource/OptionsSubMultiplayer.res");
@@ -1561,11 +1570,39 @@ void FindVMTFilesInFolder( const char *pFolder, const char *pFolderName, CLabele
 //-----------------------------------------------------------------------------
 void COptionsSubMultiplayer::InitModelList( CLabeledCommandComboBox *cb )
 {
-	// Find out images
-	int i = 0, initialItem = 0;
+	KeyValues *pManifest = new KeyValues( "playermodel_manifest.txt" );
+	ConVarRef cl_playermodel( "cl_playermodel", true );
 
 	cb->DeleteAllItems();
-	FindVMTFilesInFolder( MODEL_MATERIAL_BASE_FOLDER, "", cb, i, initialItem );
+
+	if ( !pManifest->LoadFromFile( g_pFullFileSystem, "scripts/playermodel_manifest.txt", "MOD" ) )
+	{
+		Error( "Failed to open scripts/playermodel_manifest.txt\n" );
+		pManifest->deleteThis();
+		return;
+	}
+
+	int i = 0, initialItem = 0;
+	for ( KeyValues *pModel = pManifest->GetFirstSubKey(); pModel; pModel = pModel->GetNextKey() )
+	{
+		const char *pszName = pModel->GetName();
+		const char *pszModel = pModel->GetString( "model", "unknown" );
+		if ( !V_strncmp( pszModel, "models/", 7 ) || !V_strncmp( pszModel, "models\\", 7 ) )
+			pszModel += 7;
+
+		char szModel[MAX_PATH];
+		V_strncpy( szModel, pszModel, MAX_PATH - 1 );
+		V_StripExtension( szModel, szModel, MAX_PATH - 1 );
+		V_strncat( szModel, ".vmt", MAX_PATH - 1 );
+		cb->AddItem( pszName, szModel );
+
+		V_snprintf( szModel, MAX_PATH - 1, "models/%s", pszModel );
+		if ( !V_strnicmp( szModel, cl_playermodel.GetString(), MAX_PATH - 1 ) )
+			initialItem = i;
+		i++;
+	}
+
+	pManifest->deleteThis();
 	cb->SetInitialItem( initialItem );
 }
 
@@ -1788,6 +1825,39 @@ void COptionsSubMultiplayer::OnResetData()
 		}
 	}
 
+	if ( m_pAnnouncerCombo )
+	{
+		ConVarRef bm_killstreaks_voice_pack_file( "bm_killstreaks_voice_pack_file" );
+		ConVarRef bm_marine_announcer( "bm_marine_announcer" );
+		ConVarRef bm_scientist_announcer( "bm_scientist_announcer" );
+
+		if ( Q_strcmp( bm_killstreaks_voice_pack_file.GetString(), bm_scientist_announcer.GetString() ) == 0 )
+		{
+			m_pAnnouncerCombo->ActivateItem( 0 );
+		}
+		else if ( Q_strcmp( bm_killstreaks_voice_pack_file.GetString(), bm_marine_announcer.GetString() ) == 0 )
+		{
+			m_pAnnouncerCombo->ActivateItem( 1 );
+		}
+	}
+
+	if ( m_pAnnouncerStateCombo )
+	{
+		ConVarRef bm_announcer( "bm_announcer" );
+
+		switch ( bm_announcer.GetInt() )
+		{
+		case 0:
+		case 1:
+		case 2:
+			m_pAnnouncerStateCombo->ActivateItem( bm_announcer.GetInt() );
+			break;
+		default:
+			m_pAnnouncerStateCombo->ActivateItem( 1 );
+			break;
+		}
+	}
+
 	if ( m_pCrosshairImage )
 		m_pCrosshairImage->ResetData();
 }
@@ -1868,6 +1938,21 @@ void COptionsSubMultiplayer::OnApplyChanges()
 			cl_downloadfilter.SetValue( "none" );
 			break;
 		}
+	}
+
+	if ( m_pAnnouncerStateCombo )
+	{
+		ConVarRef bm_announcer( "bm_announcer" );
+		bm_announcer.SetValue( m_pAnnouncerStateCombo->GetActiveItem() );
+	}
+
+	if ( m_pAnnouncerCombo )
+	{
+		ConVarRef bm_killstreaks_voice_pack_file( "bm_killstreaks_voice_pack_file" );
+		ConVarRef bm_marine_announcer( "bm_marine_announcer" );
+		ConVarRef bm_scientist_announcer( "bm_scientist_announcer" );
+
+		bm_killstreaks_voice_pack_file.SetValue( m_pAnnouncerCombo->GetActiveItem() == 0 ? bm_scientist_announcer.GetString() : bm_marine_announcer.GetString() );
 	}
 }
 
