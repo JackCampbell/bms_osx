@@ -1,8 +1,34 @@
 diff --git a/public/bspfile.h b/public/bspfile.h
-index d4c3a059..4e573fc8 100644
+index d4c3a059..97d06f8b 100644
 --- a/public/bspfile.h
 +++ b/public/bspfile.h
-@@ -965,12 +965,39 @@ enum emittype_t
+@@ -11,6 +11,7 @@
+ 
+ #ifndef MATHLIB_H
+ #include "mathlib/mathlib.h"
++#include "mathlib/vector4d.h"
+ #endif
+ 
+ #include "datamap.h"
+@@ -635,6 +636,17 @@ public:
+ 	unsigned short m_uiTags;		// Displacement triangle tags.
+ };
+ 
++#define MAX_MULTIBLEND_CHANNELS		4
++
++class CDispMultiBlend
++{
++public:
++	DECLARE_BYTESWAP_DATADESC();
++	Vector4D	m_vMultiBlend;
++	Vector4D	m_vAlphaBlend;
++	Vector		m_vMultiBlendColors[ MAX_MULTIBLEND_CHANNELS ];
++};
++
+ class ddispinfo_t
+ {
+ public:
+@@ -965,12 +977,39 @@ enum emittype_t
  #define DWL_FLAGS_INAMBIENTCUBE		0x0001	// This says that the light was put into the per-leaf ambient cubes.
  
  
