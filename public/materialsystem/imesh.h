@@ -3465,6 +3465,12 @@ inline void CMeshBuilder::Begin( IMesh* pMesh, MaterialPrimitiveType_t type, int
 //-----------------------------------------------------------------------------
 inline void CMeshBuilder::End( bool bSpewData, bool bDraw )
 {
+	if ( !m_pMesh )
+	{
+		DevMsg( "%s: %d - You have already drew me or something bad happened.\nI won't try to start drawing again, because mesh is nullptr!\n\n", __FUNCTION__, __LINE__ );
+		return;
+	}
+
 	if ( m_bGenerateIndices )
 	{
 		int nIndexCount = IndicesFromVertices( m_Type, m_VertexBuilder.VertexCount() );

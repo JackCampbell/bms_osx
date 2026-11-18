@@ -45,6 +45,8 @@ struct DmxElementUnpackStructure_t
 	int m_nOffset;
 	int m_nSize;
 	const void *m_pUserData;	// If you want to associate some app-specific data with each field
+	const char *m_pTypeName;
+	const DmxElementUnpackStructure_t *m_pSub;	// Nested structure (AT_TYPE_COUNT fields)
 };
 
 #define DECLARE_DMXELEMENT_UNPACK() \
@@ -65,26 +67,29 @@ struct DmxElementUnpackStructure_t
 		{ \
 
 #define DMXELEMENT_UNPACK_FLTX4( _attributeName, _defaultString, _varName )	\
-	{ _attributeName, _defaultString, CDmAttributeInfo<float>::AttributeType(), (int)offsetof( DestStructType_t, _varName ), sizeof( fltx4 ), NULL },
+	{ _attributeName, _defaultString, CDmAttributeInfo<float>::AttributeType(), (int)offsetof( DestStructType_t, _varName ), sizeof( fltx4 ), NULL, NULL, NULL },
 #define DMXELEMENT_UNPACK_FIELD( _attributeName, _defaultString, _type, _varName )	\
-	{ _attributeName, _defaultString, CDmAttributeInfo<_type>::AttributeType(), (int)offsetof( DestStructType_t, _varName ), sizeof( ((DestStructType_t *)0)->_varName), NULL },
+	{ _attributeName, _defaultString, CDmAttributeInfo<_type>::AttributeType(), (int)offsetof( DestStructType_t, _varName ), sizeof( ((DestStructType_t *)0)->_varName), NULL, NULL, NULL },
 #define DMXELEMENT_UNPACK_FIELD_STRING( _attributeName, _defaultString, _varName )	\
-	{ _attributeName, _defaultString, AT_STRING, offsetof( DestStructType_t, _varName ), sizeof( ((DestStructType_t *)0)->_varName), NULL },
+	{ _attributeName, _defaultString, AT_STRING, offsetof( DestStructType_t, _varName ), sizeof( ((DestStructType_t *)0)->_varName), NULL, NULL, NULL },
 
 #define DMXELEMENT_UNPACK_FIELD_USERDATA( _attributeName, _defaultString, _type, _varName, _userData )	\
-	{ _attributeName, _defaultString, CDmAttributeInfo<_type>::AttributeType(), (int)offsetof( DestStructType_t, _varName ), sizeof( ((DestStructType_t *)0)->_varName), _userData },
+	{ _attributeName, _defaultString, CDmAttributeInfo<_type>::AttributeType(), (int)offsetof( DestStructType_t, _varName ), sizeof( ((DestStructType_t *)0)->_varName), _userData, NULL, NULL },
 #define DMXELEMENT_UNPACK_FIELD_STRING_USERDATA( _attributeName, _defaultString, _varName, _userData )	\
-	{ _attributeName, _defaultString, AT_STRING, (int)offsetof( DestStructType_t, _varName ), sizeof( ((DestStructType_t *)0)->_varName), _userData },
+	{ _attributeName, _defaultString, AT_STRING, (int)offsetof( DestStructType_t, _varName ), sizeof( ((DestStructType_t *)0)->_varName), _userData, NULL, NULL },
+
+#define DMXELEMENT_UNPACK_STRUCT( _attributeName, _defaultString, _varName, _subStruct )	\
+	{ _attributeName, _defaultString, AT_TYPE_COUNT, (int)offsetof( DestStructType_t, _varName ), sizeof( ((DestStructType_t *)0)->_varName), NULL, _attributeName, _subStruct },
 
 #define END_DMXELEMENT_UNPACK( _structName, _varName )			\
-			{ NULL, NULL, AT_UNKNOWN, 0, 0, NULL }				\
+			{ NULL, NULL, AT_UNKNOWN, 0, 0, NULL, NULL, NULL }				\
 		};														\
 		return unpack;											\
 	}															\
 	DmxElementUnpackStructure_t *_varName = _structName##_UnpackInit::s_pUnpack;
 
 #define END_DMXELEMENT_UNPACK_TEMPLATE( _structName, _varName )			\
-			{ NULL, NULL, AT_UNKNOWN, 0, 0, NULL }				\
+			{ NULL, NULL, AT_UNKNOWN, 0, 0, NULL, NULL, NULL }				\
 		};														\
 		return unpack;											\
 	}															\
@@ -135,6 +140,7 @@ public:
 
 	// Method to unpack data into a structure
 	void UnpackIntoStructure( void *pData, size_t DataSizeInBytes, const DmxElementUnpackStructure_t *pUnpack ) const;
+	void UnpackIntoStructure( void *pData, const DmxElementUnpackStructure_t *pUnpack, const char *pszSuffix ) const;
 
 	// Creates attributes based on the unpack structure
 	template <typename T>

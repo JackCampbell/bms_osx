@@ -3,6 +3,7 @@
 #include "IProxyUIEngineClient.h"
 
 #include <QVariant>
+#include <QDebug>
 
 qint64 BlackMesaUINetworkReply::size() const
 {
@@ -45,6 +46,38 @@ void BlackMesaUINetworkReply::doFinished()
 {
 	setFinished( true );
 	QMetaObject::invokeMethod( this, "finished", Qt::QueuedConnection );
+}
+
+BlackMesaUINetworkReply::BlackMesaUINetworkReply( const QNetworkRequest &request, BlackMesaUIInstance *pInstance )
+	: QNetworkReply( NULL ), m_hFile( NULL ), m_nSize( 0 ), m_pInstance( pInstance )
+{
+	IProxyUIEngineClient *pEngineClient = m_pInstance->engineUIClient();
+
+	setRequest( request );
+	setUrl( request.url() );
+	setOperation( QNetworkAccessManager::GetOperation );
+	open( QIODevice::ReadOnly );
+
+	QString path = url().path( QUrl::FullyDecoded );
+	path = path.right( path.length() - 1 );
+
+	m_hFile = pEngineClient->OpenFile( path.toLocal8Bit().constData(), "rb", "GAME" );
+	if ( !m_hFile )
+	{
+		setError( QNetworkReply::ContentNotFoundError, QString( "VFS, Error Opening %1" ).arg( path ) );
+		QMetaObject::invokeMethod( this, "error", Qt::QueuedConnection, Q_ARG( QNetworkReply::NetworkError, QNetworkReply::ContentNotFoundError ) );
+		qDebug() << errorString().toUtf8().constData();
+	}
+	else
+	{
+		m_nSize = pEngineClient->SizeFile( m_hFile );
+		setHeader( QNetworkRequest::ContentLengthHeader, QVariant( m_nSize ) );
+		QMetaObject::invokeMethod( this, "metaDataChanged", Qt::QueuedConnection );
+		QMetaObject::invokeMethod( this, "downloadProgress", Qt::QueuedConnection, Q_ARG( qint64, m_nSize ), Q_ARG( qint64, m_nSize ) );
+		QMetaObject::invokeMethod( this, "readyRead", Qt::QueuedConnection );
+	}
+
+	doFinished();
 }
 
 BlackMesaUINetworkAccessManager::BlackMesaUINetworkAccessManager( BlackMesaUIInstance *pInstance )
