@@ -10,7 +10,8 @@ Report: `/Volumes/Storage/sco/bms-survey/lane-matsys.md`.
    `cmaterialsystem.cpp` and `cmatrendercontext.cpp` don't compile.
 2. `./apply_requests.sh`: applies the header requests this lane depends on (owned by other
    lanes): bms-libs' `libs-iappsystem.patch` + `libs-tier1-appsystem.patch` (CS:GO IAppSystem),
-   then `matsys-headers.patch` and `matsys-bitmap.patch`.
+   bms-tier's telemetry (23142700) and tier1 container (322a22b4) headers, then
+   `matsys-headers.patch` and `matsys-bitmap.patch`.
 3. Generate the `_srv` makefiles (retail `materialsystem_srv.so` is the VPC `/dedicated`
    configuration: `-DDEDICATED`, `_DLL_EXT=_srv.so`, no `USE_SDL`), in the scout image from the
    tree root with `devtools/bytematch/bms/linux/fake_cpuinfo` mounted on `/proc/cpuinfo`:
@@ -24,6 +25,7 @@ Report: `/Volumes/Storage/sco/bms-survey/lane-matsys.md`.
 
 | script | purpose |
 |---|---|
+| `full.sh` / `client.sh` | whole-module metric for materialsystem_srv.so / client materialsystem.so (name map) |
 | `tu.sh <tu> [...]` | rebuild single TUs in the scout image and match them (per-object deltas vs `obj_logs/res/matsys_last.json`) |
 | `tu_summary.py` | per-object exact/bytes table from an `fnmatch_named.py` JSON, with regressions vs a baseline |
 | `fd.sh <obj> <regex>` / `fdiff.py` | ours-vs-retail disassembly of every matching symbol, differing regions only |
