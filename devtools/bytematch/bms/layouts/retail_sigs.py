@@ -7,7 +7,8 @@ destructors become '~', pure virtuals stay None until a name is found. Unnamed s
   - in a base class's table (a derived table starts with each base's table),
   - in any derived class's table (overriders keep the slot's signature),
   - in the same class of another Black Mesa module whose tables have the same lengths
-    (one build, one set of headers).
+    (one build, one set of headers). There, a symbol-table name also replaces a name that
+    came from a stripped module's code-similarity map.
 """
 import json
 import os
@@ -16,6 +17,8 @@ import re
 import paths
 
 THUNK = re.compile(r'^(?:non-virtual|virtual) thunk to ')
+# how much a slot name is trusted, by extract_elf.py provenance
+STRENGTH = {'symbol': 2, 'import': 2, 'thunk': 2, 'map': 1, 'thunk-map': 1}
 
 
 def strip_owner(sym):
@@ -66,12 +69,14 @@ def module_sigs(mods):
             if not v.get('tables'):
                 continue
             cls[c] = {'tables': [[t['offset_to_top'], [strip_owner(s) for s in t['slots']]] for t in v['tables']],
+                      'strength': [[STRENGTH.get(x, 0) for x in t.get('src', [None] * len(t['slots']))]
+                                   for t in v['tables']],
                       'pure': [[s == '__cxa_pure_virtual' for s in t['slots']] for t in v['tables']],
                       'bases': v.get('bases', []), 'named_raw': sum(1 for t in v['tables'] for s in t['slots']
                                                                     if s and not s.startswith('sub_'))}
         for c, v in d['classes'].items():
             if c not in cls and v.get('bases') is not None:
-                cls[c] = {'tables': [], 'pure': [], 'bases': v['bases'], 'named_raw': 0}
+                cls[c] = {'tables': [], 'strength': [], 'pure': [], 'bases': v['bases'], 'named_raw': 0}
         data[m] = cls
     for _ in range(6):
         changed = 0
@@ -84,14 +89,16 @@ def module_sigs(mods):
 
 
 def _table(cls, c, ott):
-    for t in cls.get(c, {}).get('tables', []):
+    """-> (signatures, strengths) of class c's table at offset_to_top ott, or (None, None)."""
+    v = cls.get(c, {})
+    for k, t in enumerate(v.get('tables', [])):
         if t[0] == ott:
-            return t[1]
-    return None
+            return t[1], v['strength'][k]
+    return None, None
 
 
 def _propagate_bases(cls):
-    """Fill unnamed slots from base tables (up) and from derived tables (down)."""
+    """Fill unnamed slots from base tables (up) and from derived tables (down); names keep their strength."""
     changed = 0
     for d, v in cls.items():
         for base in v.get('bases', []):
@@ -100,16 +107,17 @@ def _propagate_bases(cls):
             b, off = base[0], base[1]
             if b not in cls:
                 continue
-            for bott, bsl in cls[b]['tables']:
-                dsl = _table(cls, d, bott - off)
+            for k, (bott, bsl) in enumerate(cls[b]['tables']):
+                bst = cls[b]['strength'][k]
+                dsl, dst = _table(cls, d, bott - off)
                 if dsl is None:
                     continue
                 for i in range(min(len(bsl), len(dsl))):
                     if dsl[i] is None and bsl[i] is not None:
-                        dsl[i] = bsl[i]
+                        dsl[i], dst[i] = bsl[i], bst[i]
                         changed += 1
                     elif bsl[i] is None and dsl[i] is not None:
-                        bsl[i] = dsl[i]
+                        bsl[i], bst[i] = dsl[i], dst[i]
                         changed += 1
     return changed
 
@@ -132,12 +140,16 @@ def _propagate_modules(data):
                 continue
             for ti in range(len(group[0]['tables'])):
                 for si in range(len(group[0]['tables'][ti][1])):
-                    known = next((g['tables'][ti][1][si] for g in group if g['tables'][ti][1][si] is not None), None)
-                    if known is None:
+                    named = [g for g in group if g['tables'][ti][1][si] is not None]
+                    if not named:
                         continue
+                    best = max(named, key=lambda g: g['strength'][ti][si])
+                    known, strength = best['tables'][ti][1][si], best['strength'][ti][si]
                     for g in group:
-                        if g['tables'][ti][1][si] is None:
+                        cur = g['tables'][ti][1][si]
+                        if cur is None or (strength >= 2 and g['strength'][ti][si] < 2 and cur != known):
                             g['tables'][ti][1][si] = known
+                            g['strength'][ti][si] = min(strength, 1.5)
                             changed += 1
     return changed
 

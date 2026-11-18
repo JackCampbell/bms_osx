@@ -33,8 +33,14 @@ MODULES = [
     'bin/vphysics', 'bin/vphysics_srv', 'bin/vtex_dll', 'bms/bin/client', 'bms/bin/server', 'bms/bin/server_srv',
 ]
 
-# stripped module -> symbol-lane map stem (<stem>.lnx.retail.map)
+# stripped module -> symbol-lane map stem (<stem>.lnx.map)
 MAP_STEM = {'libtier0': 'tier0', 'libvstdlib': 'vstdlib'}
+# symbol-lane naming methods accepted for vtable slots: anchored in the _srv twin, Black Mesa's own
+# vtables, symbols or unique strings, plus code-equality matches on bodies of 64+ bytes. Call-graph,
+# locality and token similarity name look-alike bodies after unrelated functions, and hl2ref-vtable
+# assumes HL2's slot order, which is what this lane measures.
+MAP_METHODS = ['srv-twin', 'srv-twin-order', 'symbol', 'vtable', 'vtable-derived', 'unique-string',
+               'hl2ref-unique-string', 'srv-pool:64']
 
 
 def module_name(rel):
@@ -42,5 +48,5 @@ def module_name(rel):
 
 
 def map_for(mod):
-    p = os.path.join(SYMBOL_MAPS, f'{MAP_STEM.get(mod, mod)}.lnx.retail.map')
+    p = os.path.join(SYMBOL_MAPS, f'{MAP_STEM.get(mod, mod)}.lnx.map')
     return p if os.path.exists(p) else None

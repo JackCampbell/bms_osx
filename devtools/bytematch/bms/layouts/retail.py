@@ -21,7 +21,7 @@ def run(rel):
     cmd = [sys.executable, os.path.join(paths.VTABLES, 'extract_elf.py'), '--out', paths.RETAIL]
     m = paths.map_for(mod)
     if m:
-        cmd += ['--map', f'{mod}={m}']
+        cmd += ['--map', f'{mod}={m}', '--map-methods', ','.join(paths.MAP_METHODS)]
     cmd.append(os.path.join(paths.DEPOT, rel + '.so'))
     r = subprocess.run(cmd, capture_output=True, text=True)
     return (r.stderr.strip() or r.stdout.strip()) + ('' if r.returncode == 0 else f'  [exit {r.returncode}]')

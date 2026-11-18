@@ -355,12 +355,51 @@ def demangle_all(names):
     return dict(zip(names, out))
 
 
+MISSING = re.compile(r"fatal error: '([^']+)' file not found")
+HEADERS = {}    # tree -> {basename: [relative paths of headers]}
+
+
+def header_index(tree):
+    if tree not in HEADERS:
+        idx = collections.defaultdict(list)
+        for dp, dns, fns in os.walk(tree):
+            rel = os.path.relpath(dp, tree)
+            if rel.split(os.sep)[0] in SKIP_DIRS or any(x.startswith('.') for x in rel.split(os.sep) if x != '.'):
+                dns[:] = []
+                continue
+            for f in fns:
+                if f.endswith(('.h', '.inc')):
+                    idx[f.lower()].append(os.path.normpath(os.path.join(rel, f)))
+        HEADERS[tree] = idx
+    return HEADERS[tree]
+
+
+def missing_include_dir(tree, stderr, added=(), ctx_name=''):
+    """A missing header that exists once in the tree (e.g. moved by a fork) -> -I for it.
+
+    Among several copies, one in a directory already added for an earlier missing header wins."""
+    m = MISSING.search(stderr)
+    if not m:
+        return None
+    want = m.group(1).replace('\\', '/')
+    hits = [p for p in header_index(tree).get(os.path.basename(want).lower(), []) if p.lower().endswith(want.lower())]
+    hits = [p for p in hits if p.endswith(want)] or hits
+    if len(hits) > 1:
+        hits = [p for p in hits if f'-I{os.path.join(tree, p[:len(p) - len(want)].rstrip("/"))}' in added] or hits
+    if len(hits) > 1:
+        hits = [p for p in hits if ctx_name.lower() in p.lower().split('/')[:-1]] or hits
+    if len(hits) != 1:
+        return None
+    return os.path.join(tree, hits[0][:len(hits[0]) - len(want)].rstrip('/'))
+
+
 def run_group(job):
-    """Compile one probe TU, dropping probes that fail, up to three attempts."""
-    base, prelude, header, classes, workdir = job
+    """Compile one probe TU, dropping probes that fail; headers a fork moved get their directory added."""
+    base, prelude, header, classes, workdir, tree, ctx_name = job
     live = list(classes)
     errors = {}
-    for attempt in range(4):
+    extra = []
+    for attempt in range(10):
         if not live:
             break
         lines = [f'#include "{h}"' for h in prelude] + [f'#include "{header}"']
@@ -373,7 +412,13 @@ def run_group(job):
         key = hashlib.md5((' '.join(base) + src).encode()).hexdigest()
         path = os.path.join(workdir, key + '.cpp')
         open(path, 'w').write(src)
-        r = subprocess.run(base + ['-o', path[:-4] + '.ll', path], capture_output=True, text=True, errors='replace')
+        r = subprocess.run(base + extra + ['-o', path[:-4] + '.ll', path], capture_output=True, text=True,
+                           errors='replace')
+        if r.returncode != 0:
+            inc = missing_include_dir(tree, r.stderr, extra, ctx_name)
+            if inc and f'-I{inc}' not in extra:
+                extra.append(f'-I{inc}')
+                continue
         if r.returncode == 0:
             ir = open(path[:-4] + '.ll', errors='replace').read()
             os.remove(path[:-4] + '.ll')
@@ -433,7 +478,7 @@ def probe_context(tree, name, want, decls, includers, workdir, jobs_n):
                     groups[tu].append(c)
         if not groups:
             continue
-        jobs = [(base, prelude, h, cs, workdir) for h, cs in sorted(groups.items())]
+        jobs = [(base, prelude, h, cs, workdir, tree, name) for h, cs in sorted(groups.items())]
         with concurrent.futures.ThreadPoolExecutor(jobs_n) as ex:
             for (h, cs), (r, e) in zip(sorted(groups.items()), ex.map(run_group, jobs)):
                 for c, v in r.items():
