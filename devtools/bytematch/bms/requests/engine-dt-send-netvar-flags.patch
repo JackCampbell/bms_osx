@@ -1,5 +1,5 @@
 diff --git a/public/dt_send.cpp b/public/dt_send.cpp
-index 2d56d9ef..cd63ea52 100644
+index 2d56d9ef..1a48a101 100644
 --- a/public/dt_send.cpp
 +++ b/public/dt_send.cpp
 @@ -12,6 +12,7 @@
@@ -108,8 +108,67 @@ index 2d56d9ef..cd63ea52 100644
  
  	return ret;
  }
+@@ -654,12 +664,12 @@ SendProp SendPropInt(
+ 	ret.SetOffset( offset );
+ 	ret.m_nBits = nBits;
+ 	ret.SetFlags( flags );
+-	ret.SetPriority( priority );
+ 
+ 	// Use UInt proxies if they want unsigned data. This isn't necessary to encode
+ 	// the values correctly, but it lets us check the ranges of the data to make sure
+ 	// they're valid.
+ 	ret.SetProxyFn( varProxy );
++	ret.SetPriority( priority );
+ 	if( ret.GetFlags() & SPROP_UNSIGNED )
+ 	{
+ 		if( varProxy == SendProxy_Int8ToInt32 )
+@@ -697,8 +707,8 @@ SendProp SendPropString(
+ 	ret.m_pVarName = pVarName;
+ 	ret.SetOffset( offset );
+ 	ret.SetFlags( flags );
+-	ret.SetPriority( priority );
+ 	ret.SetProxyFn( varProxy );
++	ret.SetPriority( priority );
+ 
+ 	return ret;
+ }
+@@ -766,6 +776,7 @@ SendProp SendPropDataTable(
+ 	ret.SetOffset( offset );
+ 	ret.SetDataTable( pTable );
+ 	ret.SetDataTableProxyFn( varProxy );
++	ret.SetPriority( priority );
+ 	
+ 	// Handle special proxy types where they always let all clients get the results.
+ 	if ( varProxy == SendProxy_DataTableToDataTable || varProxy == SendProxy_DataTablePtrToDataTable )
+@@ -778,8 +789,6 @@ SendProp SendPropDataTable(
+ 		ret.SetFlags( SPROP_COLLAPSIBLE );
+ 	}
+ 
+-	ret.SetPriority( priority );
+-
+ 	return ret;
+ }
+ 
+@@ -788,7 +797,8 @@ SendProp InternalSendPropArray(
+ 	const int elementCount,
+ 	const int elementStride,
+ 	const char *pName,
+-	ArrayLengthSendProxyFn arrayLengthFn
++	ArrayLengthSendProxyFn arrayLengthFn,
++	byte priority
+ 	)
+ {
+ 	SendProp ret;
+@@ -801,6 +811,7 @@ SendProp InternalSendPropArray(
+ 	ret.m_pArrayProp = NULL;	// This gets set in SendTable_InitTable. It always points at the property that precedes
+ 								// this one in the datatable's list.
+ 	ret.SetArrayLengthProxy( arrayLengthFn );
++	ret.SetPriority( priority );
+ 		
+ 	return ret;
+ }
 diff --git a/public/dt_send.h b/public/dt_send.h
-index 4324d16f..99db0bbe 100644
+index 4324d16f..72fa4538 100644
 --- a/public/dt_send.h
 +++ b/public/dt_send.h
 @@ -185,6 +185,14 @@ class CSendTablePrecalc;
@@ -165,26 +224,36 @@ index 4324d16f..99db0bbe 100644
 +{
 +	Assert( !( nOffset & ~SENDPROP_OFFSET_MASK ) );
 +	m_Offset = nOffset;
-+}
-+
+ }
+ 
+-inline void SendProp::SetOffset( int i )
 +inline void SendProp::SetOffsetAndNetworkVarFlags( int nOffset )
-+{
+ {
+-	m_Offset = i; 
 +	m_Offset = nOffset;
 +}
 +
 +inline int SendProp::GetNetworkVarFlags() const 
 +{ 
 +	return m_Offset >> SENDPROP_NETWORKVAR_FLAGS_SHIFT; 
- }
- 
--inline void SendProp::SetOffset( int i )
++}
++
 +inline bool SendProp::AreNetworkVarFlagsSet( int nFlags ) const
- {
--	m_Offset = i; 
++{
 +	return ( GetNetworkVarFlags() & nFlags ) == nFlags;
  }
  
  inline SendVarProxyFn SendProp::GetProxyFn() const
+@@ -777,7 +809,8 @@ SendProp InternalSendPropArray(
+ 	const int elementCount,
+ 	const int elementStride,
+ 	const char *pName,
+-	ArrayLengthSendProxyFn proxy
++	ArrayLengthSendProxyFn proxy,
++	byte priority = SENDPROP_DEFAULT_PRIORITY
+ 	);
+ 
+ 
 diff --git a/public/networkvar.h b/public/networkvar.h
 index 363a8254..4dbd8f72 100644
 --- a/public/networkvar.h
