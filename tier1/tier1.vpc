@@ -80,7 +80,6 @@ $Project "tier1"
 		$File	"snappy.cpp"
 		$File	"snappy-sinksource.cpp"
 		$File	"snappy-stubs-internal.cpp"
-		$File	"$SRCDIR\interfaces\interfaces.cpp"
 	}
 
 	// Select bits from the LZMA SDK to support lzmaDecoder.h

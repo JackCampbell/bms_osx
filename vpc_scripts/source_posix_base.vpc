@@ -69,6 +69,7 @@ $Project
 	{
 		$ImpLib "$LIBPUBLIC\tier0"		[!$IS_LIB_PROJECT]
 		$Lib	"$LIBPUBLIC\tier1"		[!$IS_LIB_PROJECT]
+		$Lib	"$LIBPUBLIC\interfaces"	[!$IS_LIB_PROJECT]
 		$ImpLib "$LIBPUBLIC\vstdlib"	[!$IS_LIB_PROJECT]
 	}
 }
