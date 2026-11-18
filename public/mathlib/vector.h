@@ -132,6 +132,9 @@ public:
 				z > -tolerance && z < tolerance);
 	}
 
+	// returns the smallest absolute component value
+	inline vec_t SmallestComponentValue() const;
+
 	vec_t	NormalizeInPlace();
 	Vector	Normalized() const;
 	bool	IsLengthGreaterThan( float val ) const;
@@ -1208,6 +1211,15 @@ inline vec_t Vector::Dot( const Vector& vOther ) const
 	return DotProduct( *this, vOther );
 }
 
+inline float Vector::SmallestComponentValue() const
+{
+	float flAbsX = fabs( x );
+	float flAbsY = fabs( y );
+	float flAbsZ = fabs( z );
+	return MIN( MIN( flAbsX, flAbsY ), flAbsZ );
+}
+
+
 inline void CrossProduct(const Vector& a, const Vector& b, Vector& result )
 {
 	CHECK_VALID(a);
@@ -1463,6 +1475,27 @@ inline void VectorMax( const Vector &a, const Vector &b, Vector &result )
 	result.x = fpmax(a.x, b.x);
 	result.y = fpmax(a.y, b.y);
 	result.z = fpmax(a.z, b.z);
+}
+
+// and when you want to return the vector rather than cause a LHS with it...
+inline Vector VectorMin( const Vector &a, const Vector &b )
+{
+	return Vector( fpmin(a.x, b.x), fpmin(a.y, b.y), fpmin(a.z, b.z) );
+}
+
+inline Vector VectorMax( const Vector &a, const Vector &b )
+{
+	return Vector( fpmax(a.x, b.x), fpmax(a.y, b.y), fpmax(a.z, b.z) );
+}
+
+inline float Snap( float a, float flSnap )
+{
+	return floorf( a / flSnap + 0.5f ) * flSnap;
+}
+
+inline  const Vector Snap( const Vector &a, float flSnap )
+{
+	return Vector( Snap( a.x, flSnap ), Snap( a.y, flSnap ), Snap( a.z, flSnap ) );
 }
 
 inline float ComputeVolume( const Vector &vecMins, const Vector &vecMaxs )
