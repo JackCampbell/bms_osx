@@ -111,29 +111,104 @@ def map_name(info, M, dem_cache):
     return (nm or '').replace(' ', ''), dem
 
 
-def run(mod, obj_hits_fn=None, xval=True):
-    t0 = time.time()
-    tp, mp = bmscfg.lnx(mod), bmscfg.mac(mod)
-    T = ELFImage(tp)
-    T.prepare()
-    ref = os.environ.get('REF_' + mod.upper(), bmscfg.ELF_REF.get(mod))
-    if ref and ref != 'mac':
-        mp = f'{bmscfg.LNX_ROOT}/{ref}'
-        M = ELFImage(mp)
+def passes_for(mod):
+    """Reference passes, in order: ('elf', same-build _srv ELF), ('cref', compiled reference),
+    ('mac', HL2 macOS dylib). REF_<MODULE>=mac|<path> keeps the round-1 single-reference choice."""
+    import cref
+    ref = os.environ.get('REF_' + mod.upper())
+    if ref == 'mac':
+        return [('mac', bmscfg.mac(mod))] if bmscfg.mac(mod) else []
+    if ref:
+        return [('elf', f'{bmscfg.LNX_ROOT}/{ref}')] + ([('mac', bmscfg.mac(mod))] if bmscfg.mac(mod) else [])
+    out = []
+    if mod in bmscfg.ELF_REF:
+        out.append(('elf', f'{bmscfg.LNX_ROOT}/{bmscfg.ELF_REF[mod]}'))
+    if os.environ.get('NO_CREF') != '1' and cref.available(mod):
+        out.append(('cref', mod))
+    if bmscfg.mac(mod) and not (out and os.environ.get('NO_SECOND_PASS') == '1'):
+        out.append(('mac', bmscfg.mac(mod)))
+    return out
+
+
+_REFS = {}
+
+
+def load_ref(kind, p):
+    """(image, features, label) for one reference pass; images are reused across passes and xval runs."""
+    if (kind, p) in _REFS:
+        return _REFS[(kind, p)]
+    import refpool
+    if kind == 'elf':
+        M = ELFImage(p)
         M.prepare()
         M.as_reference()
-        mf = feats_of(M, mp, 'elfref')
-    elif mp is None:
-        M, mf, mp = NullRef(), {}, '(none)'
+        r = (M, feats_of(M, p, 'elfref'), p)
+    elif kind == 'cref':
+        import crefanchor
+        M, path = crefanchor.load(p)
+        r = (M, feats_of(M, path, 'elfref'), path)
     else:
-        M = MachImage(mp)
+        M = MachImage(p)
         M.prepare()
-        mf = feats_of(M, mp, 'mac')
+        mf = feats_of(M, p, 'mac')
+        if os.environ.get('NO_POOL') != '1' and not p.endswith('libtier0.dylib'):
+            refpool.attach(M, mf, refpool.build())
+        r = (M, mf, p)
+    _REFS[(kind, p)] = r
+    return r
+
+
+def seeds_of(mt):
+    from common import demangle_elf
+    nm = sorted({rec_name(i, mt.M) for i in mt.t2m.values() if rec_name(i, mt.M)})
+    dem = dict(zip(nm, demangle_elf(nm)))
+    out = {}
+    for a, i in mt.t2m.items():
+        n = rec_name(i, mt.M)
+        if n:
+            out[a] = (n, dem.get(n, n), i['conf'], i['method'], i['ev'])
+    return out
+
+
+def run_chain(mod, T, tf, passes, srv, hits, stats):
+    """Run the reference passes; each pass is seeded with every name of the passes before it.
+    Methods are labelled by reference: same-build ELF unprefixed, compiled reference 'cref-',
+    HL2 macOS 'hl2ref-' (confidence scaled by SECOND_PASS_SCALE)."""
+    import crefanchor
+    seeds = dict(srv)
+    mt = None
+    for k, (kind, p) in enumerate(passes):
+        M, mf, label = load_ref(kind, p)
+        pairs = None
+        if kind == 'cref':
+            pairs, st = crefanchor.anchors(mod, T, M, seeds={a: v[0] for a, v in seeds.items()})
+            stats['cref_anchor_stats'] = st
+        mt = LMatcher(T, M, tf, mf)
+        mt.run_lnx(obj_hits=hits if k == 0 else None, srv=seeds, pairs=pairs)
+        for a, i in mt.t2m.items():
+            if a in seeds or i['method'].startswith(('cref-', 'objmatch', 'symbol')):
+                continue
+            if kind == 'cref':
+                i['method'] = 'cref-' + i['method']
+            elif kind == 'mac':
+                i['conf'] = round(i['conf'] * SECOND_PASS_SCALE, 3)
+                i['method'] = 'hl2ref-' + i['method']
+        stats.setdefault('passes', []).append(dict(kind=kind, reference=label, named=len(mt.t2m),
+                                                   added=len(mt.t2m) - len(seeds),
+                                                   matcher=dict(mt.stats)))
+        seeds = seeds_of(mt)
+    return mt
+
+
+def run(mod, obj_hits_fn=None, xval=True):
+    t0 = time.time()
+    tp = bmscfg.lnx(mod)
+    T = ELFImage(tp)
+    T.prepare()
     tf = feats_of(T, tp, 'elf')
-    pool_added = 0
-    import refpool
-    if M.kind == 'mac' and mod != 'tier0' and os.environ.get('NO_POOL') != '1':
-        pool_added = refpool.attach(M, mf, refpool.build())
+    passes = passes_for(mod)
+    for kind, p in passes:
+        load_ref(kind, p)
     t1 = time.time()
     hits = obj_hits_fn(T) if obj_hits_fn else {}
     tpset = third_party(T)
@@ -141,49 +216,42 @@ def run(mod, obj_hits_fn=None, xval=True):
     if os.environ.get('NO_SRV') != '1':
         import srvport
         srv = srvport.srv_anchors(mod, T)
-
-    mt = LMatcher(T, M, tf, mf)
-    mt.run_lnx(obj_hits=hits, srv=srv)
-    if M.kind == 'elf' and bmscfg.mac(mod) and os.environ.get('NO_SECOND_PASS') != '1':
-        # second pass: everything named against the same-build ELF reference seeds a run against the HL2
-        # macOS reference, which can reach code the ELF reference lacks (client-side engine)
-        from common import demangle_elf
-        seeds = {}
-        nm = sorted({rec_name(i, M) for i in mt.t2m.values() if rec_name(i, M)})
-        dem = dict(zip(nm, demangle_elf(nm)))
-        for a, i in mt.t2m.items():
-            n = rec_name(i, M)
-            if n:
-                seeds[a] = (n, dem.get(n, n), i['conf'], i['method'], i['ev'])
-        M2 = MachImage(bmscfg.mac(mod))
-        M2.prepare()
-        mf2 = feats_of(M2, bmscfg.mac(mod), 'mac')
-        pool_added = refpool.attach(M2, mf2, refpool.build()) if os.environ.get('NO_POOL') != '1' else 0
-        mt2 = LMatcher(T, M2, tf, mf2)
-        mt2.run_lnx(srv=seeds)
-        for a, i in mt2.t2m.items():
-            if a not in seeds:
-                i['conf'] = round(i['conf'] * SECOND_PASS_SCALE, 3)
-                i['method'] = 'hl2ref-' + i['method']
-        M, mf, mt, mp = M2, mf2, mt2, mp + ' + ' + bmscfg.mac(mod)
+    chain_stats = {}
+    if passes:
+        mt = run_chain(mod, T, tf, passes, srv, hits, chain_stats)
+        M = mt.M
+    else:
+        M = NullRef()
+        mt = LMatcher(T, M, tf, {})
+        mt.run_lnx(obj_hits=hits, srv=srv)
+    mp = ' + '.join(load_ref(k, p)[2] for k, p in passes) or '(none)'
+    mf = load_ref(*passes[-1])[1] if passes else {}
+    last = load_ref(*passes[-1])[2] if passes else '(none)'
+    pool_added = sum(1 for a in M.funcs if a in getattr(M, 'pool_src', {}))
     xv = {}
     xbad = []
     if srv and os.environ.get('XVAL_SRV', '1') == '1':
-        # withhold the _srv names: score every other method against them (ground truth for heuristics)
-        ms = LMatcher(T, M, tf, mf)
-        ms.run_lnx(obj_hits=hits)
+        # withhold the _srv names (and the same-build _srv ELF reference): score every other method
+        # against them (ground truth for heuristics). Truth: twin names where a twin exists, else pool.
+        wpass = [(k, p) for k, p in passes if k != 'elf']
+        if wpass:
+            ms = run_chain(mod, T, tf, wpass, {}, hits, {})
+        else:
+            ms = LMatcher(T, M, tf, {})
+            ms.run_lnx(obj_hits=hits)
         c = collections.Counter()
         cb = collections.Counter()
         from gccanchor import alias_key
         tiers = collections.Counter()
+        twin = any(v[3] == 'srv-twin' for v in srv.values())
         for t, (mg, dem, conf, meth, ev) in srv.items():
-            if conf < 0.9 or t in tpset:
+            if conf < 0.9 or t in tpset or (twin and meth != 'srv-twin'):
                 continue
             o = ms.t2m.get(t)
             if o is None:
                 c[('(unnamed)', None)] += 1
                 continue
-            got = rec_name(o, M)
+            got = rec_name(o, ms.M)
             ok = alias_key(got.lstrip('_')) == alias_key(mg.lstrip('_'))
             c[(o['method'], ok)] += 1
             cb[(o['method'], ok)] += T.funcs[t].size
@@ -262,7 +330,7 @@ def run(mod, obj_hits_fn=None, xval=True):
                      evidence=info['ev'])
             if info['m'] is not None:
                 r.update(mac_address=f'0x{info["m"]:x}', mac_obj=M.obj_of.get(info['m']), aliases=info['aliases'],
-                         mac_image=getattr(M, 'pool_src', {}).get(info['m'], os.path.relpath(mp, os.path.dirname(os.path.dirname(mp)))))
+                         mac_image=getattr(M, 'pool_src', {}).get(info['m'], os.path.relpath(last, os.path.dirname(os.path.dirname(last)))))
         rows.append(r)
     out = bmscfg.OUT
     os.makedirs(out, exist_ok=True)
@@ -318,6 +386,7 @@ def run(mod, obj_hits_fn=None, xval=True):
         target_vtables=len(T.vtables), target_typeinfo=len(T.typeinfo), ref_vtables=len(M.vtables),
         discovery=dict(collections.Counter(f.how for f in T.funcs.values())),
         obj_hits=len(hits), ref_pool_funcs=pool_added,
+        passes=chain_stats.get('passes', []), cref_anchor_stats=chain_stats.get('cref_anchor_stats', {}),
         secs=dict(load_features=round(t1 - t0, 1), total=round(time.time() - t0, 1)))
     json.dump(xbad, open(f'{out}/{mod}.lnx.xval.json', 'w'), indent=1)
     json.dump(stats, open(f'{out}/{mod}.lnx.stats.json', 'w'), indent=1)

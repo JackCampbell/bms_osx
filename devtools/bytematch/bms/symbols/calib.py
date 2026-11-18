@@ -1,16 +1,19 @@
-"""Confidence calibration for HL2-macOS-reference heuristics.
+"""Confidence calibration for names from references other than the same build.
 
 Precision per method is measured against withheld _srv names (server.so: game code; engine.so: engine
-code; see xval.vs_srv in their stats). Names produced by those methods against the HL2 reference are
-capped at the pooled precision. Same-build methods (srv-*, symbol, objmatch, ELF-reference heuristics)
-are left alone.
+code; see xval.vs_srv in their stats: the reference chain rerun without _srv anchors and without the
+_srv ELF reference). Rows whose method came from the compiled reference ('cref-*') or the HL2 macOS
+reference ('hl2ref-*') are capped at the pooled precision of that method; methods with fewer than
+MIN_SAMPLES scored names use their family's pooled precision. Same-build methods (srv-*, symbol,
+objmatch, unprefixed _srv-ELF-reference heuristics) are left alone.
 
 usage: python calib.py [module ...]   rewrites out/<build>/<mod>.lnx.{json,csv,map,retail.map,stats.json}"""
 import collections, csv, json, os, sys
 import bmscfg
 
-SAME_BUILD = ('srv-', 'symbol', 'objmatch')
+FAMILIES = ('cref-', 'hl2ref-')
 SOURCES = ('server', 'engine')
+MIN_SAMPLES = 20
 
 
 def precision_table():
@@ -21,23 +24,22 @@ def precision_table():
             continue
         for k, v in json.load(open(p)).get('xval', {}).get('vs_srv', {}).items():
             meth, res = k.rsplit(':', 1)
-            if res == 'agree':
-                agree[meth] += v
-            elif res == 'disagree':
-                dis[meth] += v
-    return {m: round(agree[m] / (agree[m] + dis[m]), 3) for m in set(agree) | set(dis) if agree[m] + dis[m] >= 20}
+            fam = next((f for f in FAMILIES if meth.startswith(f)), None)
+            for key in (meth, fam + '*') if fam else (meth,):
+                if res == 'agree':
+                    agree[key] += v
+                elif res == 'disagree':
+                    dis[key] += v
+    return {m: round(agree[m] / (agree[m] + dis[m]), 3) for m in set(agree) | set(dis)
+            if agree[m] + dis[m] >= MIN_SAMPLES}
 
 
 def hl2_heuristic(row, stats):
+    """Calibration key for a row: its method if it came from a cross-build reference, else None."""
     meth = row.get('method', '')
-    if meth.startswith('hl2ref-'):
-        return meth[len('hl2ref-'):]
-    if meth.startswith(SAME_BUILD) or not row.get('name'):
+    if not row.get('name'):
         return None
-    ref = stats.get('reference', '')
-    if ' + ' in ref:   # two-pass module: only 'hl2ref-' rows came from the HL2 reference
-        return None
-    return meth if ref.endswith('.dylib') else None
+    return meth if meth.startswith(FAMILIES) else None
 
 
 def apply(mod, prec):
@@ -47,8 +49,12 @@ def apply(mod, prec):
     changed = 0
     for r in rows:
         base = hl2_heuristic(r, stats)
-        if base is None or base not in prec:
+        if base is None:
             continue
+        if base not in prec:
+            base = next(f for f in FAMILIES if base.startswith(f)) + '*'
+            if base not in prec:
+                continue
         cap = prec[base]
         if r['confidence'] > cap:
             r['confidence'] = cap

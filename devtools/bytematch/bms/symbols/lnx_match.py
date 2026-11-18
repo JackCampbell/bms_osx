@@ -380,9 +380,24 @@ class LMatcher(Matcher):
             else:
                 self.commit_name(a, mg, conf, meth, ev)
 
-    def run_lnx(self, obj_hits=None, use_vtables=True, use_symbols=True, use_objs=True, srv=None):
+    def anchor_pairs(self, pairs):
+        """pairs: {target addr: (reference addr, conf, method, evidence)} from crefanchor."""
+        for t, (m, conf, meth, ev) in pairs.items():
+            if t not in self.tf:
+                continue
+            if t in self.t2m:
+                info = self.t2m[t]
+                got = info['msvc'] or (self.M.funcs[info['m']].mangled if info['m'] is not None else '')
+                same = info['m'] == m or (got or '').lstrip('_') == (self.M.funcs[m].mangled or '').lstrip('_')
+                self.stats[f'xcheck-{meth}-vs-seed-' + ('agree' if same else 'disagree')] += 1
+                continue
+            self.commit(t, m, conf, meth, ev)
+
+    def run_lnx(self, obj_hits=None, use_vtables=True, use_symbols=True, use_objs=True, srv=None, pairs=None):
         if srv:
             self.anchor_srv(srv)
+        if pairs:
+            self.anchor_pairs(pairs)
         if use_objs and obj_hits:
             self.anchor_objs_elf(obj_hits)
         if use_symbols:

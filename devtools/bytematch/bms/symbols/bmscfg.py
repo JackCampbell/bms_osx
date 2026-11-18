@@ -13,7 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Maps, caches and compiled references live outside the repo.
 DATA = os.environ.get('BMS_SYMBOLS_DATA', '/Volumes/Storage/sco/bms-survey/symbols')
 WORK = os.environ.get('BMS_SYMBOLS_WORK', '/Volumes/Expansion/mac-ports/blackmesa-work/symbols')
-OUT = os.path.join(DATA, 'out', BUILD)
+OUT = os.environ.get('BMS_SYMBOLS_OUT', os.path.join(DATA, 'out', BUILD))
 CACHE = os.path.join(DATA, 'cache')
 VENV_PY = os.environ.get('BMS_SYMBOLS_PY', os.path.join(DATA, 'venv', 'bin', 'python'))
 
@@ -45,8 +45,32 @@ MODULES = {
     'launcher': ('bin/launcher.so', 'bin/launcher.dll', 'bin/launcher.dylib'),
     'GameUI2': ('bin/GameUI2.so', 'bin/GameUI2.dll', None),
     'BlackMesaUI': ('bin/BlackMesaUI.so', 'bin/BlackMesaUI.dll', None),
+    'libtogl': ('bin/libtogl.so', None, 'bin/libtogl.dylib'),
+    'stdshader_dbg': ('bin/stdshader_dbg.so', 'bin/stdshader_dbg.dll', None),
 }
 ORDER = list(MODULES)
+
+# Compiled references (cref.py): module -> (project dir, client-config VPC makefile).
+CREF = {
+    'engine': ('engine', 'engine_linux32.mak'),
+    'client': ('game/client', 'client_linux32_hl2mp.mak'),
+    'server': ('game/server', 'server_linux32_hl2mp.mak'),
+    'replay': ('replay', 'replay_linux32.mak'),
+    'vgui2': ('vgui2/src', 'vgui_dll_linux32.mak'),
+    'vguimatsurface': ('vguimatsurface', 'vguimatsurface_linux32.mak'),
+    'GameUI': ('gameui', 'GameUI_linux32.mak'),
+    'ServerBrowser': ('serverbrowser', 'ServerBrowser_linux32.mak'),
+    'inputsystem': ('inputsystem', 'inputsystem_linux32.mak'),
+    'launcher': ('launcher', 'launcher_linux32.mak'),
+    'filesystem_stdio': ('filesystem', 'filesystem_stdio_linux32.mak'),
+    'shaderapidx9': ('materialsystem/shaderapidx9', 'shaderapidx9_linux32.mak'),
+    'stdshader_dx9': ('materialsystem/stdshaders', 'stdshader_dx9_linux32.mak'),
+    'stdshader_dbg': ('materialsystem/stdshaders', 'stdshader_dbg_linux32.mak'),
+    'libtogl': ('togl', 'togl_linux32.mak'),
+    # Crowbar's UI has no source: every first-party static library it can link, whole.
+    'GameUI2': ('@libs', 'vgui_controls.a matsys_controls.a tier1.a tier2.a tier3.a mathlib.a bitmap.a vtf.a '
+                         'vpklib.a dmxloader.a'),
+}
 
 
 def lnx(mod):
