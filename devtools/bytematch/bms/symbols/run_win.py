@@ -51,17 +51,24 @@ def reference(mod):
 
 
 def synth_objects(M, mod):
-    """Object file per reference function: the HL2 macOS object of the same mangled name, then runs
-    between two functions of the same object (link order keeps an object's functions together)."""
-    from macho_img import MachImage
-    try:
-        H = MachImage(bmscfg.mac(mod))
-    except Exception:
-        return {}
+    """Object file per reference function: the compiled reference's object (link map) or the HL2 macOS
+    object of the same mangled name, then runs between two functions of the same object (link order
+    keeps an object's functions together)."""
+    import cref
     by = {}
-    for a, f in H.funcs.items():
-        if f.mangled and a in H.obj_of:
-            by.setdefault(f.mangled[1:], H.obj_of[a])
+    if cref.available(mod):
+        R = run_lnx.load_ref('cref', mod)[0]
+        for a, f in R.funcs.items():
+            if f.mangled and a in R.obj_of:
+                by.setdefault(f.mangled, R.obj_of[a])
+    if bmscfg.mac(mod):
+        from macho_img import MachImage
+        H = MachImage(bmscfg.mac(mod))
+        for a, f in H.funcs.items():
+            if f.mangled and a in H.obj_of:
+                by.setdefault(f.mangled[1:], H.obj_of[a])
+    if not by:
+        return {}
     st = sorted(M.funcs)
     obj = {a: by.get(M.funcs[a].mangled) for a in st if M.funcs[a].mangled}
     obj = {a: o for a, o in obj.items() if o}
@@ -238,6 +245,7 @@ def run(mod, secs, xval=True):
 
 def main(argv):
     mods = bmscfg.ORDER if argv == ['all'] or not argv else argv
+    mods = [m for m in mods if bmscfg.MODULES[m][1]]
     secs = obj_sections()
     for m in mods:
         s = run(m, secs, xval=os.environ.get('NO_XVAL') != '1')

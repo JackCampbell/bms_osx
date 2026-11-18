@@ -14,6 +14,9 @@ import bmscfg
 FAMILIES = ('cref-', 'hl2ref-')
 SOURCES = ('server', 'engine')
 MIN_SAMPLES = 20
+# Names from methods measured below this precision are more likely wrong than right: they leave the
+# maps and stay in the JSON/CSV as hints.
+DROP_BELOW = 0.5
 
 
 def precision_table():
@@ -46,7 +49,7 @@ def apply(mod, prec):
     out = bmscfg.OUT
     jp, sp = f'{out}/{mod}.lnx.json', f'{out}/{mod}.lnx.stats.json'
     rows, stats = json.load(open(jp)), json.load(open(sp))
-    changed = 0
+    changed = hinted = 0
     for r in rows:
         base = hl2_heuristic(r, stats)
         if base is None:
@@ -56,38 +59,69 @@ def apply(mod, prec):
             if base not in prec:
                 continue
         cap = prec[base]
-        if r['confidence'] > cap:
+        if cap < DROP_BELOW:
+            r['hint'] = dict(name=r.pop('name'), demangled=r.pop('demangled', None), method=r.pop('method'),
+                             confidence=cap)
+            r.pop('confidence', None)
+            r.pop('tier', None)
+            r['evidence'] = list(r['evidence']) + [f'name demoted to a hint: measured precision of {base} vs _srv '
+                                                   f'names is {cap}']
+            hinted += 1
+        elif r['confidence'] > cap:
             r['confidence'] = cap
             r['tier'] = 'high' if cap >= 0.9 else 'medium' if cap >= 0.7 else 'low'
             r['evidence'] = list(r['evidence']) + [f'confidence capped at measured precision of {base} vs _srv names ({cap})']
             changed += 1
     json.dump(rows, open(jp, 'w'), indent=0)
-    with open(f'{out}/{mod}.lnx.csv', 'w', newline='') as fp:
-        w = csv.writer(fp)
-        w.writerow(['address', 'size', 'name', 'demangled', 'confidence', 'method', 'third_party', 'mac_obj', 'evidence'])
-        for r in rows:
-            w.writerow([r['address'], r['size'], r.get('name', ''), r.get('demangled', ''), r.get('confidence', ''),
-                        r.get('method', ''), int(r['third_party']), r.get('mac_obj', ''), '; '.join(r.get('evidence', []))])
-    with open(f'{out}/{mod}.lnx.map', 'w') as fp:
-        fp.write(f"# {stats['target']}\n# ADDR NAME SIZE CONFIDENCE METHOD EVIDENCE (tab separated)\n")
-        for r in rows:
-            if r.get('name'):
-                ev = '; '.join(r['evidence']).replace('\t', ' ').replace('\n', ' ')
-                fp.write(f"{r['address']}\t{r['name'].replace('#', '_')}\t{r['size']}\t{r['confidence']}\t{r['method']}\t{ev}\n")
+    write_tables(mod, rows, stats['target'])
     own = [r for r in rows if not r['third_party']]
     ob = sum(r['size'] for r in own)
     tiers, tiers_b = collections.Counter(), collections.Counter()
+    meth, meth_b = collections.Counter(), collections.Counter()
     for r in own:
         if r.get('name'):
             tiers[r['tier']] += 1
             tiers_b[r['tier']] += r['size']
+            meth[r['method']] += 1
+            meth_b[r['method']] += r['size']
+    named = [r for r in own if r.get('name')]
     pct = lambda n, d: round(100 * n / d, 1) if d else 0.0
     stats.update(own_tiers=dict(tiers), own_tier_bytes=dict(tiers_b),
+                 own_named_funcs=len(named), own_named_bytes=sum(r['size'] for r in named),
+                 pct_own_funcs=pct(len(named), len(own)), pct_own_bytes=pct(sum(r['size'] for r in named), ob),
                  pct_own_funcs_by_tier={k: pct(v, len(own)) for k, v in tiers.items()},
                  pct_own_bytes_by_tier={k: pct(v, ob) for k, v in tiers_b.items()},
-                 calibration=dict(changed=changed, table=prec))
+                 methods=dict(meth), method_bytes=dict(meth_b),
+                 hint_funcs=sum(1 for r in own if r.get('hint')),
+                 pct_own_bytes_hints=pct(sum(r['size'] for r in own if r.get('hint')), ob),
+                 calibration=dict(changed=changed + stats.get('calibration', {}).get('changed', 0),
+                                  hinted=hinted + stats.get('calibration', {}).get('hinted', 0),
+                                  table=prec, drop_below=DROP_BELOW))
     json.dump(stats, open(sp, 'w'), indent=1)
-    return changed
+    return changed, hinted
+
+
+def write_tables(mod, rows, target):
+    """Rewrite <mod>.lnx.csv, .map and .retail.map from the JSON rows."""
+    out = bmscfg.OUT
+    with open(f'{out}/{mod}.lnx.csv', 'w', newline='') as fp:
+        w = csv.writer(fp)
+        w.writerow(['address', 'size', 'name', 'demangled', 'confidence', 'method', 'third_party', 'mac_obj', 'evidence',
+                    'hint_name', 'hint_method', 'hint_confidence'])
+        for r in rows:
+            h = r.get('hint') or {}
+            w.writerow([r['address'], r['size'], r.get('name', ''), r.get('demangled', ''), r.get('confidence', ''),
+                        r.get('method', ''), int(r['third_party']), r.get('mac_obj', ''), '; '.join(r.get('evidence', [])),
+                        h.get('name', ''), h.get('method', ''), h.get('confidence', '')])
+    with open(f'{out}/{mod}.lnx.map', 'w') as fp, open(f'{out}/{mod}.lnx.retail.map', 'w') as fr:
+        fp.write(f"# {target}\n# ADDR NAME SIZE CONFIDENCE METHOD EVIDENCE (tab separated)\n")
+        fr.write(f'# {target}\n# ADDR NAME SIZE  (bytematch --retail-map)\n')
+        for r in rows:
+            if r.get('name'):
+                nm = r['name'].replace('#', '_')
+                ev = '; '.join(r['evidence']).replace('\t', ' ').replace('\n', ' ')
+                fp.write(f"{r['address']}\t{nm}\t{r['size']}\t{r['confidence']}\t{r['method']}\t{ev}\n")
+                fr.write(f"{r['address']} {nm} {r['size']}\n")
 
 
 def main(argv):
@@ -95,7 +129,8 @@ def main(argv):
     print('precision vs _srv names:', dict(sorted(prec.items())))
     mods = argv or [m for m in bmscfg.ORDER if os.path.exists(f'{bmscfg.OUT}/{m}.lnx.json')]
     for m in mods:
-        print(m, 'capped', apply(m, prec), flush=True)
+        c, h = apply(m, prec)
+        print(m, 'capped', c, 'demoted to hints', h, flush=True)
 
 
 if __name__ == '__main__':

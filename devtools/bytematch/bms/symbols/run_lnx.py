@@ -243,6 +243,7 @@ def run(mod, obj_hits_fn=None, xval=True):
         cb = collections.Counter()
         from gccanchor import alias_key
         tiers = collections.Counter()
+        dis = []
         twin = any(v[3] == 'srv-twin' for v in srv.values())
         for t, (mg, dem, conf, meth, ev) in srv.items():
             if conf < 0.9 or t in tpset or (twin and meth != 'srv-twin'):
@@ -256,10 +257,17 @@ def run(mod, obj_hits_fn=None, xval=True):
             c[(o['method'], ok)] += 1
             cb[(o['method'], ok)] += T.funcs[t].size
             tiers[f'{TIER(o["conf"])}:{"agree" if ok else "disagree"}'] += 1
+            if not ok:
+                dis.append((o['method'], got, mg))
             if not ok and len(xbad) < 3000:
                 xbad.append(dict(check='vs-srv', addr=f'0x{t:x}', size=T.funcs[t].size, truth=mg, got=got,
                                  method=o['method'], conf=o['conf'], ev=o['ev']))
         lab = lambda k: f'{k[0]}:{"agree" if k[1] else ("disagree" if k[1] is False else "-")}'
+        # disagreements that still name the right Class::method (changed parameters, clones)
+        from common import demangle_elf, qualname
+        nm = sorted({x for _, g, t in dis for x in (g, t) if x})
+        dq = {n: qualname(d) for n, d in zip(nm, demangle_elf([n.lstrip('_') for n in nm]))}
+        xv['vs_srv_same_qualname'] = dict(collections.Counter(m for m, g, t in dis if g and dq.get(g) == dq.get(t)))
         xv['vs_srv'] = {lab(k): v for k, v in c.items()}
         xv['vs_srv_bytes'] = {lab(k): v for k, v in cb.items()}
         xv['vs_srv_by_tier'] = dict(tiers)
