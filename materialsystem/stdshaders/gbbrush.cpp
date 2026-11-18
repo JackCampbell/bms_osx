@@ -6,11 +6,14 @@
 
 #include "BaseVSShader.h"
 #include "lightmappedgeneric_dx9_helper.h"
+#include "bms_shader_convars.h"
 
 #include "GBBrush_vs30.inc"
 #include "GBBrush_ps30.inc"
+#include "GBBrush_ps30_togl.inc"
 #include "GBBrush_GBuffer_vs30.inc"
 #include "GBBrush_GBuffer_ps30.inc"
+#include "GBBrush_GBuffer_ps30_togl.inc"
 #include "gbbrush_linux_ps30.inc"
 
 static ConVar r_nr_deferred_AA_fix_multiplier( "r_nr_deferred_AA_fix_multiplier", "1" );

@@ -6,11 +6,15 @@
 
 #include "BaseVSShader.h"
 #include "vertexlitgeneric_dx9_helper.h"
+#include "bms_shader_convars.h"
 
 #include "GBProp_vs30.inc"
+#include "GBProp_vs30_togl.inc"
 #include "GBProp_ps30.inc"
+#include "GBProp_ps30_togl.inc"
 #include "GBProp_Gbuffer_vs30.inc"
 #include "GBProp_Gbuffer_ps30.inc"
+#include "GBProp_Gbuffer_ps30_togl.inc"
 #include "gbprop_linux_ps30.inc"
 
 // NOTE: This has to be the last file included!

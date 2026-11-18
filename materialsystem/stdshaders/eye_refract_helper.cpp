@@ -3,6 +3,7 @@
 #include "BaseVSShader.h"
 #include "mathlib/vmatrix.h"
 #include "eye_refract_helper.h"
+#include "bms_shader_convars.h"
 
 #include "cpp_shader_constant_register_map.h"
 
