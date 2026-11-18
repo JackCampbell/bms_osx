@@ -1,0 +1,113 @@
+{
+ "server": {
+  "funcs_named": 7184,
+  "inits_mapped": 613,
+  "map_kinds": {
+   "datadesc": 740
+  }
+ },
+ "engine": {
+  "funcs_named": 189,
+  "inits_mapped": 69,
+  "map_kinds": {
+   "datadesc": 15
+  }
+ },
+ "client": {
+  "builders": {
+   "0x37b7c0": "RecvPropDataTable",
+   "0x37b6a0": "RecvPropInt",
+   "0x37b820": "RecvPropArray3",
+   "0x6c7690": "RecvPropBool",
+   "0x6c7640": "RecvPropEHandle",
+   "0x6c74f0": "RecvPropIntWithMinusOneFlag",
+   "0x6c77d0": "RecvPropTime",
+   "0x37b580": "RecvPropFloat",
+   "0x37b5e0": "RecvPropVector",
+   "0x37ba60": "InternalRecvPropArray",
+   "0x6c7830": "RecvPropPredictableId",
+   "0x37b640": "RecvPropVectorXY",
+   "0x37b750": "RecvPropString",
+   "0x37bdb0": "RecvPropUtlVector"
+  },
+  "default_proxies": {
+   "0x37bb90": "DataTableRecvProxy_StaticDataTable",
+   "0x6c7600": "RecvProxy_IntToEHandle",
+   "0x6c74b0": "RecvProxy_IntSubOne",
+   "0x37b3b0": "RecvProxy_FloatToFloat",
+   "0x37b3d0": "RecvProxy_VectorToVector",
+   "0x37bb30": "RecvProxy_StringToString",
+   "0x37b430": "RecvProxy_Int32ToInt32",
+   "0x37b400": "RecvProxy_Int32ToInt8",
+   "0x37b410": "RecvProxy_Int32ToInt16"
+  },
+  "sdk_proxies": {
+   "0x2420c0": "RecvProxy_VoteType",
+   "0x262390": "RecvProxy_WeaponState",
+   "0x4c3c00": "RecvProxy_LocalVelocity",
+   "0x2753f0": "RecvProxy_SequenceNum",
+   "0x4c0b90": "RecvProxy_EffectFlags",
+   "0x275b80": "RecvProxy_Weapon",
+   "0x27ae10": "RecvProxy_Beam_ScrollSpeed",
+   "0x6c7740": "RecvProxy_IntToMoveParent",
+   "0x2dfeb0": "RecvProxy_OBBMinsPreScaled",
+   "0x2dfab0": "RecvProxy_OBBMaxsPreScaled",
+   "0x2dc4c0": "RecvProxy_Solid",
+   "0x2df900": "RecvProxy_SolidFlags",
+   "0x2dc3b0": "RecvProxy_IntDirtySurround",
+   "0x2dc660": "RecvProxy_VectorDirtySurround",
+   "0x6c74d0": "RecvProxy_ShortSubOne",
+   "0x2e73a0": "RecvProxy_EntIndex",
+   "0x345e50": "RecvProxy_SpriteScale",
+   "0x34d760": "RecvProxy_TeamplayRoundBasedRules",
+   "0x34dba0": "RecvProxy_TeamplayRoundState",
+   "0x3c2720": "RecvProxy_VecTip",
+   "0x3f9a60": "RecvProxy_ScaleX",
+   "0x3f9aa0": "RecvProxy_ScaleY",
+   "0x3f9ae0": "RecvProxy_ScaleZ",
+   "0x49df00": "RecvProxy_Sequence",
+   "0x4ce8f0": "RecvProxy_SimulationTime",
+   "0x6c7540": "RecvProxy_IntToModelIndex16_BackCompatible",
+   "0x4bfae0": "RecvProxy_MoveType",
+   "0x4bfb00": "RecvProxy_MoveCollide",
+   "0x6c7780": "RecvProxy_InterpolationAmountChanged",
+   "0x4bfa10": "RecvProxy_AnimTime",
+   "0x4dcbf0": "RecvProxy_ObserverMode",
+   "0x4df7b0": "RecvProxy_ObserverTarget",
+   "0x4dcc80": "RecvProxy_LocalVelocityX",
+   "0x4dcce0": "RecvProxy_LocalVelocityY",
+   "0x4dcd40": "RecvProxy_LocalVelocityZ",
+   "0x50d6e0": "RecvProxy_Scale",
+   "0x50d7e0": "RecvProxy_ScaleTime",
+   "0x50fa30": "RecvProxy_FishOriginX",
+   "0x50fa50": "RecvProxy_FishOriginY",
+   "0x6c7480": "RecvProxy_IntToColor32",
+   "0x5276b0": "RecvProxy_HDRColorScale",
+   "0x539220": "RecvProxy_CurrentStage",
+   "0x542000": "RecvProxy_PlasmaScale",
+   "0x542040": "RecvProxy_PlasmaScaleTime",
+   "0x54f810": "RecvProxy_RecomputeSprings",
+   "0x55b770": "RecvProxy_ForcedClientTime",
+   "0x5772b0": "RecvProxy_HDRColorScale"
+  },
+  "proxy_guesses": 15,
+  "named_builders": 1935,
+  "named_defaults": 1820,
+  "named_from_sdk": 66,
+  "guessed": 40,
+  "map_kinds": {
+   "datadesc": 86,
+   "pred": 54
+  }
+ },
+ "server_srv": {
+  "map_kinds": {
+   "datadesc": 740
+  }
+ },
+ "engine_srv": {
+  "map_kinds": {
+   "datadesc": 3
+  }
+ }
+}

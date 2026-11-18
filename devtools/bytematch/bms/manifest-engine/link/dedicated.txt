@@ -1,0 +1,150 @@
+# dedicated: objects in retail link order (dedicated_srv.so, build 26713286)
+# columns: path  class  functions  bytes  main-range  [basis]
+
+# module
+common/netapi.cpp  leak-unchanged  7  1148  0x41c20-0x420c2
+filesystem/basefilesystem.cpp  modified  300  87785  0x420d0-0x57d64
+filesystem/filesystem_async.cpp  modified  94  20625  0x57d70-0x5cdea
+filesystem/filesystem_stdio.cpp  leak-unchanged-candidate  61  7101  0x5cdf0-0x5e94d
+filesystem/linux_support.cpp  leak-unchanged  6  2148  0x5e950-0x5f1e5
+filesystem/packfile.cpp  leak-unchanged-candidate  49  14439  0x5f1f0-0x62af9
+filesystem/QueuedLoader.cpp  leak-unchanged-candidate  119  27298  0x62b00-0x6d2ef
+public/filesystem_init.cpp  leak-unchanged-candidate  37  15237  0x695f0-0x6d229
+public/tier0/memoverride.cpp  leak-unchanged  15  810  0x6d2f0-0x6d657
+public/zip_utils.cpp  leak-unchanged-candidate  84  25374  0x6d660-0x73a9a
+dedicated/console/textconsole.cpp  leak-unchanged  5  113  0x73aa0-0x73b2b
+dedicated/console/TextConsoleUnix.cpp  modified  25  4510  0x73b30-0x74cb2
+dedicated/filesystem.cpp  leak-unchanged-candidate  2  279  0x74cc0-0x74d5c
+dedicated/sys_common.cpp  leak-unchanged-candidate  21  1663  0x74d60-0x753fa
+dedicated/sys_ded.cpp  modified  31  9259  0x75400-0x7757a
+dedicated/sys_linux.cpp  leak-unchanged  22  1307  0x77580-0x77a9b
+
+# lib:tier1
+tier1/byteswap.cpp  leak-unchanged  3  1562  0x77aa0-0x78083
+tier1/characterset.cpp  leak-unchanged  1  162  0x78090-0x78132
+tier1/checksum_crc.cpp  leak-unchanged  4  583  0x78140-0x78394
+tier1/convar.cpp  modified  105  16291  0x783a0-0x7c592
+tier1/generichash.cpp  leak-unchanged  12  1947  0x7c5a0-0x7cd87
+tier1/interface.cpp  leak-unchanged  18  1929  0x7cd90-0x7d593
+tier1/KeyValues.cpp  modified  108  46414  0x7d5a0-0x88cf9
+tier1/lzmaDecoder.cpp  leak-unchanged-candidate  14  2240  0x88d00-0x89572
+tier1/pathmatch.cpp  leak-unchanged  32  10100  0x89580-0x8bdbf
+tier1/strtools.cpp  modified  130  31073  0x8bdc0-0x93ae2
+tier1/strtools_unicode.cpp  leak-unchanged  33  20611  0x93af0-0x98c35
+tier1/tier1.cpp  leak-unchanged-candidate  3  130  0x98c40-0x98c8d
+tier1/utlbuffer.cpp  leak-unchanged  69  22816  0x98c90-0x9e740
+tier1/utlstring.cpp  leak-unchanged  54  11741  0x9e740-0xa1655
+tier1/utlsymbol.cpp  leak-unchanged-candidate  35  13358  0xa1660-0xa4b43
+utils/lzma/C/LzmaDec.c  third-party  12  12317  0xa4b50-0xa7bb9
+tier1/exprevaluator.cpp  crowbar-new  19  8241  0xa7bc0-0xa9c38  [static initializer _GLOBAL__sub_I_exprevaluator.cpp between tier1/utlsymbol.cpp and appframework/AppSystemGroup.cpp; leak has external/vpc/tier1/exprevaluator.cpp; source: leak external/vpc/tier1/exprevaluator.cpp]
+tier1/qsort_s.cpp  leak-unchanged  1  911  0xa9c40-0xa9fcf
+
+# added
+external/vpc/interfaces/interfaces.cpp  crowbar-added-file  5  967  0xa9fd0-0xaa3b6  [functions defined in leak external/vpc/interfaces/interfaces.cpp, which the leak VPC list lacks]
+
+# lib:appframework
+appframework/AppSystemGroup.cpp  modified  57  16049  0xaa3c0-0xae3ad
+appframework/posixapp.cpp  leak-unchanged-candidate  15  2399  0xae3b0-0xaecfa
+
+# lib:mathlib
+mathlib/mathlib_base.cpp  modified  207  69201  0xaed00-0xc0066
+mathlib/sse.cpp  leak-unchanged-candidate  9  1276  0xc0070-0xc0556
+mathlib/sseconst.cpp  leak-unchanged-candidate  2  297  0xc0560-0xc064e
+mathlib/vmatrix.cpp  modified  62  22704  0xc0650-0xc5ff6
+mathlib/color_conversion.cpp  leak-unchanged-candidate  16  3319  0xc6240-0xc6f4d
+
+# lib:tier2
+tier2/tier2.cpp  leak-unchanged-candidate  3  175  0xc6fa0-0xc7015
+
+# lib:vpklib
+vpklib/packedstore.cpp  leak-unchanged-candidate  77  46103  0xc7020-0xd25ed
+
+# archive:libcryptopp
+<archive:libcryptopp>  third-party  4639  823694  0xd25f0-0x1a584c
+
+# module
+common/crypto.cpp  leak-unchanged-candidate  61  30332  0xd2700-0xe4299
+
+# lib:vpklib
+common/simplebitstring.cpp  leak-unchanged-candidate  7  1279  0xe7860-0xe7d59
+
+# lib:appframework
+public/filesystem_init.cpp  modified  1  1  0x1a584c-0x1a584d
+
+# archive:libedit
+<archive:libedit>  third-party  318  65711  0x1a5850-0x1b6269
+
+# lib:tier1
+tier1/checksum_md5.cpp  leak-unchanged  10  3610  0x1b6270-0x1b70d6
+
+# module
+filesystem/filetracker.cpp  leak-unchanged-candidate  1  123  0x40570-0x405eb
+
+# in the leak VPC list but no retail function (removed, empty, fully inlined, or an archive member the linker did not pull)
+common/SteamAppStartup.cpp  empty  leak_ext_defs=0
+dedicated/console/conproc.cpp  empty  leak_ext_defs=0
+tier1/bitbuf.cpp  not-linked  leak_ext_defs=75
+tier1/checksum_sha1.cpp  not-linked  leak_ext_defs=10
+tier1/commandbuffer.cpp  not-linked  leak_ext_defs=18
+tier1/datamanager.cpp  not-linked  leak_ext_defs=28
+tier1/diff.cpp  not-linked  leak_ext_defs=5
+tier1/ilocalize.cpp  not-linked  leak_ext_defs=8
+tier1/keyvaluesjson.cpp  not-linked  leak_ext_defs=12
+tier1/kvpacker.cpp  not-linked  leak_ext_defs=2
+tier1/lzss.cpp  not-linked  leak_ext_defs=7
+tier1/mempool.cpp  not-linked  leak_ext_defs=12
+tier1/memstack.cpp  not-linked  leak_ext_defs=10
+tier1/NetAdr.cpp  not-linked  leak_ext_defs=24
+tier1/newbitbuf.cpp  not-linked  leak_ext_defs=0
+tier1/processor_detect_linux.cpp  not-linked  leak_ext_defs=4
+tier1/rangecheckedvar.cpp  not-linked  leak_ext_defs=2
+tier1/reliabletimer.cpp  not-linked  leak_ext_defs=2
+tier1/snappy-sinksource.cpp  third-party  leak_ext_defs=10
+tier1/snappy-stubs-internal.cpp  third-party  leak_ext_defs=1
+tier1/snappy.cpp  third-party  leak_ext_defs=15
+tier1/sparsematrix.cpp  not-linked  leak_ext_defs=5
+tier1/splitstring.cpp  not-linked  leak_ext_defs=5
+tier1/stringpool.cpp  not-linked  leak_ext_defs=17
+tier1/tokenreader.cpp  not-linked  leak_ext_defs=12
+tier1/uniqueid.cpp  not-linked  leak_ext_defs=9
+tier1/utlbinaryblock.cpp  not-linked  leak_ext_defs=9
+tier1/utlbufferutil.cpp  not-linked  leak_ext_defs=26
+mathlib/3dnow.cpp  not-linked  leak_ext_defs=0
+mathlib/almostequal.cpp  not-linked  leak_ext_defs=1
+mathlib/anorms.cpp  not-linked  leak_ext_defs=0
+mathlib/bumpvects.cpp  not-linked  leak_ext_defs=1
+mathlib/halton.cpp  not-linked  leak_ext_defs=2
+mathlib/IceKey.cpp  not-linked  leak_ext_defs=8
+mathlib/imagequant.cpp  not-linked  leak_ext_defs=1
+mathlib/lightdesc.cpp  not-linked  leak_ext_defs=6
+mathlib/polyhedron.cpp  not-linked  leak_ext_defs=10
+mathlib/powsse.cpp  not-linked  leak_ext_defs=5
+mathlib/quantize.cpp  not-linked  leak_ext_defs=17
+mathlib/randsse.cpp  not-linked  leak_ext_defs=5
+mathlib/simdvectormatrix.cpp  not-linked  leak_ext_defs=4
+mathlib/sparse_convolution_noise.cpp  not-linked  leak_ext_defs=7
+mathlib/spherical.cpp  not-linked  leak_ext_defs=3
+mathlib/ssenoise.cpp  not-linked  leak_ext_defs=2
+mathlib/vector.cpp  not-linked  leak_ext_defs=0
+public/map_utils.cpp  not-linked  leak_ext_defs=1
+public/materialsystem/MaterialSystemUtil.cpp  not-linked  leak_ext_defs=17
+tier2/beamsegdraw.cpp  not-linked  leak_ext_defs=6
+tier2/camerautils.cpp  not-linked  leak_ext_defs=4
+tier2/defaultfilesystem.cpp  not-linked  leak_ext_defs=3
+tier2/dmconnect.cpp  not-linked  leak_ext_defs=4
+tier2/fileutils.cpp  not-linked  leak_ext_defs=12
+tier2/keybindings.cpp  not-linked  leak_ext_defs=9
+tier2/keyvaluesmacros.cpp  not-linked  leak_ext_defs=2
+tier2/meshutils.cpp  not-linked  leak_ext_defs=5
+tier2/p4helpers.cpp  not-linked  leak_ext_defs=12
+tier2/renderutils.cpp  not-linked  leak_ext_defs=16
+tier2/riff.cpp  not-linked  leak_ext_defs=35
+tier2/soundutils.cpp  not-linked  leak_ext_defs=11
+tier2/util_init.cpp  not-linked  leak_ext_defs=1
+tier2/utlstreambuffer.cpp  not-linked  leak_ext_defs=11
+tier2/vconfig.cpp  not-linked  leak_ext_defs=0
+tier3/choreoutils.cpp  not-linked  leak_ext_defs=4
+tier3/mdlutils.cpp  not-linked  leak_ext_defs=13
+tier3/scenetokenprocessor.cpp  not-linked  leak_ext_defs=9
+tier3/studiohdrstub.cpp  not-linked  leak_ext_defs=5
+tier3/tier3.cpp  not-linked  leak_ext_defs=2

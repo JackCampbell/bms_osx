@@ -1,0 +1,57 @@
+# shaderapiempty: objects in retail link order (shaderapiempty_srv.so, build 26713286)
+# columns: path  class  functions  bytes  main-range  [basis]
+
+# module
+public/tier0/memoverride.cpp  leak-unchanged  15  810  0x5240-0x55a7
+materialsystem/shaderapiempty/shaderapiempty.cpp  modified  731  12884  0x55b0-0xa097
+
+# lib:tier1
+tier1/interface.cpp  leak-unchanged-candidate  18  1929  0xa0a0-0xa8a3
+tier1/strtools.cpp  modified  131  31347  0xa8b0-0x126f2
+tier1/strtools_unicode.cpp  leak-unchanged-candidate  33  20611  0x12700-0x17845
+tier1/utlbuffer.cpp  leak-unchanged-candidate  70  22891  0x17850-0x1d34b
+tier1/utlstring.cpp  leak-unchanged-candidate  53  11432  0x1d350-0x20129
+tier1/qsort_s.cpp  leak-unchanged-candidate  1  911  0x20130-0x204bf
+
+# added
+external/vpc/interfaces/interfaces.cpp  crowbar-added-file  5  967  0x204c0-0x208a6  [functions defined in leak external/vpc/interfaces/interfaces.cpp, which the leak VPC list lacks]
+
+# in the leak VPC list but no retail function (removed, empty, fully inlined, or an archive member the linker did not pull)
+utils/lzma/C/LzmaDec.c  third-party  leak_ext_defs=10
+tier1/bitbuf.cpp  not-linked  leak_ext_defs=75
+tier1/byteswap.cpp  not-linked  leak_ext_defs=2
+tier1/characterset.cpp  not-linked  leak_ext_defs=1
+tier1/checksum_crc.cpp  not-linked  leak_ext_defs=4
+tier1/checksum_md5.cpp  not-linked  leak_ext_defs=9
+tier1/checksum_sha1.cpp  not-linked  leak_ext_defs=10
+tier1/commandbuffer.cpp  not-linked  leak_ext_defs=18
+tier1/convar.cpp  not-linked  leak_ext_defs=73
+tier1/datamanager.cpp  not-linked  leak_ext_defs=28
+tier1/diff.cpp  not-linked  leak_ext_defs=5
+tier1/generichash.cpp  not-linked  leak_ext_defs=12
+tier1/ilocalize.cpp  not-linked  leak_ext_defs=8
+tier1/KeyValues.cpp  not-linked  leak_ext_defs=91
+tier1/keyvaluesjson.cpp  not-linked  leak_ext_defs=12
+tier1/kvpacker.cpp  not-linked  leak_ext_defs=2
+tier1/lzmaDecoder.cpp  not-linked  leak_ext_defs=11
+tier1/lzss.cpp  not-linked  leak_ext_defs=7
+tier1/mempool.cpp  not-linked  leak_ext_defs=12
+tier1/memstack.cpp  not-linked  leak_ext_defs=10
+tier1/NetAdr.cpp  not-linked  leak_ext_defs=24
+tier1/newbitbuf.cpp  not-linked  leak_ext_defs=0
+tier1/pathmatch.cpp  not-linked  leak_ext_defs=31
+tier1/processor_detect_linux.cpp  not-linked  leak_ext_defs=4
+tier1/rangecheckedvar.cpp  not-linked  leak_ext_defs=2
+tier1/reliabletimer.cpp  not-linked  leak_ext_defs=2
+tier1/snappy-sinksource.cpp  third-party  leak_ext_defs=10
+tier1/snappy-stubs-internal.cpp  third-party  leak_ext_defs=1
+tier1/snappy.cpp  third-party  leak_ext_defs=15
+tier1/sparsematrix.cpp  not-linked  leak_ext_defs=5
+tier1/splitstring.cpp  not-linked  leak_ext_defs=5
+tier1/stringpool.cpp  not-linked  leak_ext_defs=17
+tier1/tier1.cpp  not-linked  leak_ext_defs=2
+tier1/tokenreader.cpp  not-linked  leak_ext_defs=12
+tier1/uniqueid.cpp  not-linked  leak_ext_defs=9
+tier1/utlbinaryblock.cpp  not-linked  leak_ext_defs=9
+tier1/utlbufferutil.cpp  not-linked  leak_ext_defs=26
+tier1/utlsymbol.cpp  not-linked  leak_ext_defs=20
