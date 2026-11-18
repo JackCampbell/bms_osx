@@ -3255,7 +3255,8 @@ CRendering3dView::CRendering3dView(CViewRender *pMainView) :
 	m_pWorldListInfo( NULL ), 
 	m_pCustomVisibility( NULL ),
 	m_DrawFlags( 0 ),
-	m_ClearFlags( 0 )
+	m_ClearFlags( 0 ),
+	m_bUnknownFlags()
 {
 }
 

@@ -257,6 +257,19 @@ protected:
 	CClientRenderablesList *m_pRenderablesList;
 	ClientWorldListInfo_t *m_pWorldListInfo;
 	ViewCustomVisibility_t *m_pCustomVisibility;
+
+	// Black Mesa: 256 inline entries at +0x170, read by the translucent passes; names not recovered
+	struct UnknownEntry_t
+	{
+		UnknownEntry_t() : m_pUnknown0( NULL ), m_bUnknown4( false ), m_bUnknown5( false ), m_bUnknown6( false ) {}
+
+		void *m_pUnknown0;
+		bool m_bUnknown4;
+		bool m_bUnknown5;
+		bool m_bUnknown6;
+	};
+	CUtlVectorFixedGrowable< UnknownEntry_t, 256 > m_UnknownEntries;
+	bool m_bUnknownFlags[16];
 };
 
 
