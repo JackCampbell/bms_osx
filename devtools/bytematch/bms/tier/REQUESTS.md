@@ -1,0 +1,68 @@
+# Request intake for the tier lane (bms-tier-r3)
+
+Scope: `tier0/ tier1/ mathlib/ vstdlib/ public/tier0/ public/tier1/ public/mathlib/
+public/vstdlib/ utils/lzma/ tier2/ tier3/ appframework/` plus the lane-claimed `interfaces/` and
+`public/interfaces/`. Scan with `reqscan.py` (patches) and `reqscan.py --notes` (prose notes);
+both read every `bms-*` branch's `devtools/bytematch/bms/requests/`.
+
+Measurement for every accepted patch: lane recipe (`build_tier.sh`, `meas.sh`), lane objects
+against `libtier0_srv`, `libvstdlib_srv`, `engine_srv` and `dedicated_srv`. "0 lost" means no
+function of those objects stopped matching.
+
+## Scan 1 (2026-11-18 11:00, bms-tier-r3 on bms-xengine ec5fe4fd + bms-tier-r2 + bms-headers-r2)
+
+| Patch (branch) | Files in scope | Decision | Evidence / effect |
+|---|---|---|---|
+| `headers-appsystem-tier1` (bms-headers-r2 and most lanes) | `public/tier1/tier1.h` | Applied (5f6899a9) | Retail `CTier1AppSystem<...>::Connect` is 48 bytes with no primary-system test; `GetTier` returns `APP_SYSTEM_TIER1`. Required to compile against bms-headers-r2's `CTier0AppSystem`. Lane: 0 lost. |
+| `engine-tier1-gettier` (bms-engine*, int-1) | `public/tier1/tier1.h` | Applied (same change as above) | |
+| `dedicated-appsystem-csgo` (bms-dedicated, small-r2, int-1) | `public/tier1/tier1.h`, `appframework/sdlmgr.cpp`, `public/interfaces/interfaces.h` | tier1.h: applied (as above). sdlmgr.cpp: applied. interfaces.h: superseded by the lane's full CS:GO `interfaces.h` (bms-tier). Headers parts are bms-headers-r2's. | sdlmgr only compiles on `$SDL` builds; it gains the three CS:GO `IAppSystem` methods. Also dropped the removed `bIsPrimaryAppSystem` argument from `vstdlib/processutils.cpp` (Windows-only TU). |
+| `dedicated-stringpool` (bms-dedicated, small-r2, int-1) | `public/tier1/stringpool.h`, `tier1/stringpool.cpp` | Applied | filesystem_stdio `CStringPool(StringPoolCase_t)` builds an int-indexed tree with a case-selected less function (dedicated lane: filesystem_stdio +48). Lane: tier1 0 lost in engine/dedicated. |
+| `small-utlstringmap` (small-r2, int-1) | `public/tier1/UtlStringMap.h` | Applied | CS:GO file byte for byte; datacache `precachesystem.o` static initializer exact. Lane: 0 lost. |
+| `small-utlsymbol-find` (small-r2, int-1) | `public/tier1/utlsymbol.h` | Applied | vphysics `GetSurfaceIndex` inlines `LockForWrite`/`Find`/`UnlockWrite` (vphysics_srv +1). bms-tier-r2 saw no change in dedicated; still 0 lost here. |
+| `tier-tier23-interfaces` (bms-tier*, many) | `tier2/tier2.cpp`, `tier3/tier3.cpp` | Applied (now in scope) | Globals move to `interfaces.cpp`; retail `ConnectTier3Libraries`, `DisconnectTier3Libraries`, `DisconnectTier2Libraries` are 5-byte functions. |
+| `render-tier1-md5-tobase36` (bms-render*) | `public/tier1/checksum_md5.h` | Applied, plus the body | Retail `MD5_ToBase36` sits at the end of tier1 `checksum_md5.o` in engine_srv and dedicated_srv (with `szBase36Characters`). No CS:GO or leak source; reconstructed from disassembly. `checksum_md5.o` 11/11 exact (+1 named, +1 exact in both modules). |
+| `cb-weapons-gamerules` (cb-weapons-r2) | `public/tier0/memalloc.h` | Applied (memalloc.h part only) | CS:GO `CMemZeroOnNew`; inline-only class, no codegen in lane objects. |
+| `libs-tier0-telemetry` (libs, small-r2, int-1) | `public/tier0/vprof_telemetry.h` | Already in (bms-tier) | |
+| `headers-cvar-tier` (bms-headers*) | `vstdlib/cvar.cpp` | Superseded | bms-tier-r2 implements the real `QueueMaterialThreadSetValue( ConVar*, const Vector& )` (vstdlib 343/343); the patch's empty stub conflicts. |
+| `libs-tier1-appsystem`, `libs-tier1-convar`, `libs-tier1-utlmemory`, `libs-tier1-utlrbtree` (libs, small-r2, int-1) | `public/tier1/*` | Superseded | bms-tier/bms-tier-r2 carry the full versions (TF2 `utlrbtree.h`, signed `IsIdxValid`, Black Mesa `ConVar`, CS:GO `tier1.h`). |
+| `cb-ai-convar-virtual-getters` (cb-ai), `cb-weapons-convar`, `cb-weapons-iconvar` (cb-weapons*, cb-world, cb-npc1) | `public/tier1/convar.h`, `iconvar.h` | Superseded | bms-tier-r2's `ConVar` has the same virtual getters and vtable plus the full 0x78 layout. |
+| `tier-icvar-cvar-linkage`, `tier-icvar-vector` | `public/icvar.h` | Done by bms-headers-r2 | |
+| `tier-appsystem` | headers | Superseded by bms-headers-r2's `IAppSystem` (no primary flag) | |
+| `tier-engine` | engine | Still open for bms-engine-r3 | |
+
+Prose notes read: `cb-ai-notes.md` (tier1 template differences in server code:
+`CUtlMemory<T,unsigned short>::Grow` block layout, `CUtlMemory<int,int>::Grow` inlined into
+`AddToTail`, `CUtlRBTree` constructor store order, `Find` keeping the index in a 16-bit slot) is
+tracked as lane work, not a patch. Our `CUtlMemory<T,I>::Grow` is already identical to CS:GO's
+(Kisak-Strike 9cec48a `public/tier1/utlmemory.h`), so the server differences are inlining
+decisions in those TUs, not header text.
+
+## Scan 2 (2026-11-18 11:30)
+
+New: `server-r2-cb-weapons-gamerules.patch` (bms-server-r2) is the same blob as
+`cb-weapons-gamerules.patch` (memalloc.h part already applied). New revisions of `cb-ai-notes.md`
+and `cb-npc2-headers.md` only restate the template note above.
+
+## Coordinator question: bms-tier-r2 245da0c3 (vmatrix by-value copy) vs server_srv
+
+Kept. The commit only changes four out-of-line functions in `mathlib/vmatrix.cpp`; no server
+TU can inline them (no LTO). `vmatrix.o` against server_srv: reference form 19296 exact bytes,
+by-value form 20133 (+4 functions: `Vector3DMultiply`, `Vector4DMultiplyPosition`,
+`MatrixTransformPlane`, `VMatrix::operator*(VPlane)`), 0 lost; the same +4 as in engine_srv.
+
+bms-cb-npc1's `CFastHeadcrab::StartTask` (`npc_baby_headcrab.o`, 1814 bytes both sides) differs
+in two spill slots around `CalcAbsolutePosition` + an inlined `GetAbsOrigin() + Vector` add:
+`xmm1`/`xmm2` swapped between `[ebp-0x118]` and `[ebp-0x104]`. That is register allocation in
+the server TU itself. cb-npc1 got bms-tier-r2 only through bms-server-r2 (merged together with
+bms-headers), and the only bms-tier-r2 headers a server TU sees are `convar.h`/`iconvar.h`
+(retail ConVar), `KeyValues.h` and `strtools.h`. Those are the candidates, not vmatrix.
+
+## Requests from this lane
+
+| Patch | Owner | Why |
+|---|---|---|
+| `tier-build-image-env.patch` | bms-build | `image_env.sh` ends in `[ -d /standins/syslib ] && export ...`; without the stand-in mount (every `build_batch.sh` run) the sourced file returns 1 and the container's `set -e` exits before `make`, so nothing compiles and the log is empty. |
+| `tier-engine.patch` | bms-engine-r3 | Unchanged from bms-tier (see `requests/tier-requests.md`). |
+| `tier-appsystemgroup.patch` | bms-headers-r2 | `public/appframework/IAppSystemGroup.h` as CS:GO's (Kisak-Strike 9cec48a), keeping the virtual `~IAppSystemGroup` and without `CreateAppWindow`/`SetAppWindowTitle` (retail vtable: 12 slots, dtor first, `LoadModuleDLL` last). Adds `ReloadModule`, `AddNonAppSystemFactory`, `RemoveNonAppSystemFactory`, `ReconnectSystems`, `LoadDependentSystems`, `ComputeDependencies`, `SortDependentLibraries`, `FindSystemName`, `SortLessFunc`, `sm_pSortDependencies`, all present in retail engine_srv and dedicated_srv; `GetErrorStage`/`m_nErrorStage` become `GetCurrentStage`/`m_nCurrentStage`, stage 1 is `DEPENDENCIES`. Layout unchanged (0x64). Needed by the lane's CS:GO `AppSystemGroup.cpp`. |
+| `tier-filesystem-init-posix.patch` | bms-headers-r2 | `public/filesystem_init.cpp`: `FileSystem_GetFileSystemDLLName` has no `stat`/`filesystem_steam` fallback on Linux (retail engine_srv 0x64400, dedicated_srv 0x6a830, launcher 0x69d0: 632 bytes, 0x23c frame, returns `FS_OK` after the `filesystem_stdio` snprintf). With it `filesystem_init.o` is 50/50 exact (was 49/50). Same line count. engine, dedicated and launcher compile this file too. |
+| `tier-launcher-currentstage.patch` | bms-small-r2 | `launcher/launcher.cpp` calls `GetCurrentStage()` (retail has no `GetErrorStage`); against bms-small-r2's file. Needed to compile with `tier-appsystemgroup.patch`. |
