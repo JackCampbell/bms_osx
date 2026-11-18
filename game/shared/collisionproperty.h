@@ -91,6 +91,8 @@ public:
 	virtual void			WorldSpaceSurroundingBounds( Vector *pVecMins, Vector *pVecMaxs );
 	virtual bool			ShouldTouchTrigger( int triggerSolidFlags ) const;
 	virtual const matrix3x4_t *GetRootParentToWorldTransform() const;
+	virtual int				GetRequiredTriggerFlags() const { return 0; }	// TODO bms-server: retail derives this from the solid type and collision group
+	virtual IPhysicsObject	*GetVPhysicsObject() const;
 
 public:
 	// Spatial partition management

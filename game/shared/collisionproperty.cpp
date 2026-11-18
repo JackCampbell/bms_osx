@@ -45,7 +45,6 @@ public:
 	virtual void LevelShutdownPostEntity();
 
 	// Members of IPartitionQueryCallback
-	virtual void OnPreQuery_V1()	{ Assert( 0 ); }
 	virtual void OnPreQuery( SpatialPartitionListMask_t listMask );
 	virtual void OnPostQuery( SpatialPartitionListMask_t listMask );
 
@@ -484,6 +483,11 @@ const matrix3x4_t *CCollisionProperty::GetRootParentToWorldTransform() const
 		}
 	}
 	return NULL;
+}
+
+IPhysicsObject *CCollisionProperty::GetVPhysicsObject() const
+{
+	return m_pOuter ? m_pOuter->VPhysicsGetObject() : NULL;
 }
 
 //-----------------------------------------------------------------------------
