@@ -32,6 +32,9 @@ private:
 	vgui::RadioButton *m_pEasyRadio;
 	vgui::RadioButton *m_pNormalRadio;
 	vgui::RadioButton *m_pHardRadio;
+	vgui::RadioButton *m_pPuzzle1Radio;
+	vgui::RadioButton *m_pPuzzle2Radio;
+	vgui::RadioButton *m_pPuzzle3Radio;
 };
 
 
