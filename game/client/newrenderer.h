@@ -18,6 +18,7 @@
 #include "tier1/utlvector.h"
 
 class KeyValues;
+class CViewSetup;
 
 struct newLightShadowFace_t
 {
@@ -53,7 +54,7 @@ struct newLightPoint_t
 	bool		m_bHasCookie;
 	CTextureReference m_CookieTexture;
 	VMatrix		m_matCookie;
-	bool		m_bUnknown494;
+	bool		m_bEditorSelected;
 	Vector		m_vecUnknown498;
 	Vector		m_vecUnknown4a4;
 	int			m_nQualityLevel;	// compared with CNewRenderer's procedural light quality
@@ -101,7 +102,7 @@ struct newLightSpot_t
 	Vector		m_vecUnknown188;
 	Vector		m_vecUnknown194;
 	int			m_nQualityLevel;	// compared with CNewRenderer's procedural light quality
-	bool		m_bUnknown1a4;
+	bool		m_bEditorSelected;
 	int			m_nUnknown1a8;
 	bool		m_bUnknown1ac;
 	bool		m_bUnknown1ad;
@@ -141,6 +142,7 @@ struct newCodeLight_Spot_t : public newLightSpot_t
 	int			m_nPoolIndex;
 };
 
+#define NEWRENDERER_MAX_LIGHTS		512
 #define NEWRENDERER_MAX_CODE_LIGHTS	256
 
 class CNewRenderer : CAutoGameSystem
@@ -183,11 +185,18 @@ public:
 	// Named light presets (color, intensity, light style) from a KeyValues file.
 	void	GetLightPreset( const char *pszName, color32 *pColor, float *pIntensity, int *pStyle );
 
+	// Light editor: spheres around the selected lights and xog volumes
+	void	DrawEditorSelection( const CViewSetup &view, bool bDraw, int nPass );
+
 private:
 	byte		m_Unknown00c[0x401];
 	bool		m_bProceduralLights;			// 0x40d
 	int			m_nProceduralLightQuality;		// 0x410
-	byte		m_Unknown414[0xdd54];
+	byte		m_Unknown414[0x10c4];
+	CUtlVectorFixed< newLightPoint_t *, NEWRENDERER_MAX_LIGHTS > m_PointLights;			// 0x14d8, map lights
+	byte		m_Unknown1ce0[0x6040];
+	CUtlVectorFixed< newLightSpot_t *, NEWRENDERER_MAX_CODE_LIGHTS > m_SpotLights;		// 0x7d20
+	byte		m_Unknown8128[0x6040];
 	CUtlVectorFixed< newLightPoint_t *, NEWRENDERER_MAX_CODE_LIGHTS > m_PointLightLists[3];	// 0xe168
 	CUtlVectorFixed< int, NEWRENDERER_MAX_CODE_LIGHTS > m_FreeCodePointLights;			// 0xed80
 	newCodeLight_Point_t m_CodePointLights[NEWRENDERER_MAX_CODE_LIGHTS];					// 0xf188

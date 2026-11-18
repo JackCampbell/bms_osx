@@ -358,7 +358,7 @@ void newLightPoint_t::Reset()
 	m_bHasCookie = false;
 	m_CookieTexture.Shutdown( false );
 	MatrixSetIdentity( m_matCookie );
-	m_bUnknown494 = false;
+	m_bEditorSelected = false;
 	m_nQualityLevel = 1;
 	m_bUnknown4b8 = false;
 	m_bUnknown4b9 = false;
@@ -430,7 +430,7 @@ void newLightSpot_t::Reset()
 	m_bUnknown17c = false;
 	m_flUnknown180 = 0.0f;
 	m_flUnknown184 = 1.0f;
-	m_bUnknown1a4 = false;
+	m_bEditorSelected = false;
 	m_nQualityLevel = 1;
 	m_bUnknown1ac = false;
 	m_bUnknown1ad = false;
