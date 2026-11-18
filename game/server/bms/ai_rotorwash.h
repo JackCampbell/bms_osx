@@ -30,6 +30,7 @@ public:
 	DECLARE_SIMPLE_DATADESC();
 
 	CAI_RotorWash();
+	~CAI_RotorWash();
 
 	void	Init( CAI_BaseNPC *pOuter );
 	void	SetRadius( float flRadius );
