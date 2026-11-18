@@ -106,6 +106,10 @@ def cmd_metric(a):
     tus = lane_tus()
     if a.tu:
         tus = [t for t in tus if t['link'] in set(a.tu)]
+    if not a.objs:
+        tree = os.path.dirname(os.path.dirname(os.path.dirname(BMS)))
+        a.objs = [o for o in (os.path.join(tree, 'game/client/obj_ccl', obj_name(t)) for t in lane_tus())
+                  if os.path.exists(o)]
     objs = load_objs(a.objs)
     bysize = collections.defaultdict(list)
     for o, fns in objs:
@@ -217,7 +221,7 @@ def main():
     p = sp.add_parser('dis'); p.add_argument('args', nargs='+')
     p = sp.add_parser('metric'); p.add_argument('--json'); p.add_argument('--quiet', action='store_true')
     p.add_argument('--no-search', action='store_true'); p.add_argument('--tu', type=int, action='append')
-    p.add_argument('objs', nargs='+')
+    p.add_argument('objs', nargs='*', help='default: the lane objects in game/client/obj_ccl')
     p = sp.add_parser('diff'); p.add_argument('obj'); p.add_argument('sym'); p.add_argument('addr', nargs='?')
     p.add_argument('--size'); p.add_argument('--lines', type=int, default=400)
     a = ap.parse_args()

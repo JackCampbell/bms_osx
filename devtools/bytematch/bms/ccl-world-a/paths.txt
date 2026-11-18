@@ -14,7 +14,7 @@
 213	game/client/bms/c_env_particle_beam.cpp
 214	game/client/bms/c_env_particle_tesla.cpp
 215	game/client/bms/c_env_pinch.cpp
-217	game/client/bms/init_0217_CBMS_FuncTrackTrain.cpp
+217	game/client/bms/c_func_bm_tracktrain.cpp
 238	game/client/bms/init_0238_cl_dlight_manager_debug.cpp
 239	game/client/bms/init_0239_CMusicTrack.cpp
 240	game/client/bms/init_0240_cl_dbg_music_tracks.cpp
