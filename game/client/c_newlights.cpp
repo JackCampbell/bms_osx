@@ -20,6 +20,14 @@ ConVar nr_debug_force_lightstyle( "nr_debug_force_lightstyle", "0", 0, "0-13 >> 
 ConVar nr_debug_force_lightstyle_custom_string( "nr_debug_force_lightstyle_custom_string", "1", 0 );
 ConVar nr_debug_force_dynamic_on_all_stationary_lights( "nr_debug_force_dynamic_on_all_stationary_lights", "0", 0 );
 
+static inline void ColorToLinear( Vector &vecOut, const color32 &color, float flScale )
+{
+	vecOut.x = GammaToLinearFullRange( color.r * ( 1.0f / 255.0f ) );
+	vecOut.y = GammaToLinearFullRange( color.g * ( 1.0f / 255.0f ) );
+	vecOut.z = GammaToLinearFullRange( color.b * ( 1.0f / 255.0f ) );
+	vecOut *= color.a * ( 1.0f / 255.0f ) * flScale;
+}
+
 IMPLEMENT_CLIENTCLASS_DT( C_NewLightDir, DT_NewLightDir, CNewLightDir )
 	RecvPropBool( RECVINFO( m_bLightEnv ) ),
 	RecvPropFloat( RECVINFO( m_fPushbackDist ) ),
@@ -76,6 +84,42 @@ void C_NewLightDir::Spawn( void )
 {
 	MarkMessageReceived();
 	SetSolid( SOLID_NONE );
+}
+
+void C_NewLightDir::ClientThink( void )
+{
+	m_GodRays.m_bActive = m_bEnableGodRays;
+	if ( m_fPushbackDist < 1.0f )
+	{
+		if ( m_bBoundsReady )
+		{
+			m_fPushbackDist = ( m_vecBounds_Max - m_vecBounds_Min ).Length();
+		}
+		else
+		{
+			m_fPushbackDist = 0.0f;
+		}
+	}
+
+	QAngle angles = GetAbsAngles();
+	angles.x = -angles.x;
+	angles.z = 0.0f;
+	Vector vecForward;
+	AngleVectors( angles, &vecForward );
+	m_GodRays.m_vecDirection = -vecForward * m_fPushbackDist;
+	m_GodRays.m_flDensity = m_fDensity;
+	m_GodRays.m_flWeight = m_fWeight;
+	m_GodRays.m_flDecay = m_fDecay;
+	m_GodRays.m_flExposure = m_fExposure;
+	m_GodRays.m_flDistFactor = m_fDistFactor;
+	m_GodRays.m_flDiskRadius = m_fDiskRadius;
+	m_GodRays.m_flDiskInnerSizePercent = m_fDiskInnerSizePercent;
+	ColorToLinear( m_GodRays.m_vecColorInner, m_tColorInner, 1.0f );
+	ColorToLinear( m_GodRays.m_vecColorOuter, m_tColorOuter, 1.0f );
+	ColorToLinear( m_GodRays.m_vecColorRays, m_tColorRays, 1.0f );
+	m_GodRays.m_bUseToneMapRays = m_bUseToneMapRays;
+
+	BaseClass::ClientThink();
 }
 
 void C_NewLightDir::Release( void )
@@ -224,14 +268,6 @@ void C_NewLightPoint::Spawn( void )
 void C_NewLightPoint::Activate( void )
 {
 	BaseClass::Activate();
-}
-
-static inline void ColorToLinear( Vector &vecOut, const color32 &color, float flScale )
-{
-	vecOut.x = GammaToLinearFullRange( color.r * ( 1.0f / 255.0f ) );
-	vecOut.y = GammaToLinearFullRange( color.g * ( 1.0f / 255.0f ) );
-	vecOut.z = GammaToLinearFullRange( color.b * ( 1.0f / 255.0f ) );
-	vecOut *= color.a * ( 1.0f / 255.0f ) * flScale;
 }
 
 void C_NewLightPoint::ClientThink( void )
