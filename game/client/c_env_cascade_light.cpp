@@ -843,9 +843,9 @@ void CCascadeLightManager::DeinitRenderTargets()
 
 	if ( m_bRenderTargetsAllocated )
 	{
-		m_ShadowDepthTextureStatic.Shutdown();
-		m_ShadowDepthTexture.Shutdown();
 		m_DummyColorTexture.Shutdown();
+		m_ShadowDepthTexture.Shutdown();
+		m_ShadowDepthTextureStatic.Shutdown();
 
 		if ( m_pMaterials[0] )
 			m_pMaterials[0]->DecrementReferenceCount();
@@ -864,7 +864,7 @@ void CCascadeLightManager::DeinitRenderTargets()
 		m_pMaterials[4] = NULL;
 
 		m_ShadowDepthTexture.Shutdown();
-		m_ShadowDepthTextureStatic.Shutdown();
+		m_DummyColorTexture.Shutdown();
 		m_ShadowBufferTexture.Shutdown();
 		
 		m_bRenderTargetsAllocated = false;
@@ -1350,6 +1350,33 @@ void CCascadeLightManager::RequestCSMActive()
 	m_bCSMIsActive = true;
 }
 
+void CCascadeLightManager::CFullCSMState::Update( const CViewSetup &viewSetup, const Vector &shadowDir, color32 lightColor, int lightColorScale, float flMaxShadowDist, float flMaxVisibleDist, uint nMaxCascadeSize, uint nAtlasFirstCascadeIndex, int nCSMQualityLevel, bool bSetAllCascadesToFirst, int nOnlyCascade )
+{
+	m_shadowDir = shadowDir;
+	m_flMaxShadowDist = flMaxShadowDist;
+	m_flMaxVisibleDist = flMaxVisibleDist;
+	m_nMaxCascadeSize = nMaxCascadeSize;
+	
+	m_flSceneAspectRatio = viewSetup.ComputeViewMatrices( &m_sceneWorldToView, &m_sceneViewToProj, &m_sceneWorldToProj );
+
+	m_sceneFrustum.BuildFrustumFromParameters( viewSetup.origin, viewSetup.angles, viewSetup.zNear, viewSetup.zFar, viewSetup.fov, m_flSceneAspectRatio, m_sceneWorldToView, m_sceneViewToProj );
+
+	SunLightViewState_t sunLightViewState;
+	sunLightViewState.m_Direction = shadowDir;
+	sunLightViewState.m_LightColor = lightColor;
+	sunLightViewState.m_LightColorScale = lightColorScale;
+	sunLightViewState.m_flMaxShadowDist = flMaxShadowDist;
+	sunLightViewState.m_flMaxVisibleDist = flMaxVisibleDist;
+	sunLightViewState.m_frustum = m_sceneFrustum;
+	sunLightViewState.m_nMaxCascadeSize = nMaxCascadeSize;
+	sunLightViewState.m_nAtlasFirstCascadeIndex = nAtlasFirstCascadeIndex;
+	sunLightViewState.m_nCSMQualityLevel = nCSMQualityLevel;
+	sunLightViewState.m_bSetAllCascadesToFirst = bSetAllCascadesToFirst;
+	m_CSMParallelSplit.Update( sunLightViewState, nOnlyCascade );
+	
+	m_bValid = ( m_CSMParallelSplit.GetLightState().m_nShadowCascadeSize != 0 );
+}
+
 bool CCascadeLightManager::GetUnknown992e() const
 {
 	return m_bUnknown992e;
@@ -1377,6 +1404,126 @@ void CCascadeLightManager::EndViewModelRendering()
 	m_curViewModelState.m_CSMParallelSplit.GetLightState().m_SunLightShaderParams.m_bIsRenderingViewModels = false;
 }
 
+void CCascadeLightManager::RenderViews( CCascadeLightManager::CFullCSMState &state, bool bIncludeViewModels, int nOnlyCascade )
+{
+	SunLightState_t &lightState = state.m_CSMParallelSplit.GetLightState();
+
+	bool bConVarOverride = cl_csm_convar_override.GetBool();
+
+	float flSlopeScaleDepthBiases[4] = { cl_csm_slopescaledepthbias_c0.GetFloat(), cl_csm_slopescaledepthbias_c1.GetFloat(), cl_csm_slopescaledepthbias_c2.GetFloat(), cl_csm_slopescaledepthbias_c3.GetFloat() };
+	float flDepthBiases[4] = { cl_csm_depthbias_c0.GetFloat(), cl_csm_depthbias_c1.GetFloat(), cl_csm_depthbias_c2.GetFloat(), cl_csm_depthbias_c3.GetFloat() };
+
+	CMatRenderContextPtr pRenderContext( materials );
+
+	for ( int nCascadeIndex = 0; nCascadeIndex < (int)lightState.m_nShadowCascadeSize; ++nCascadeIndex )
+	{
+		if ( ( m_nUnknown9938 > 0 ) && ( nCascadeIndex >= m_nUnknown9938 ) )
+			continue;
+		if ( ( nOnlyCascade != nCascadeIndex ) && ( nOnlyCascade >= 0 ) )
+			continue;
+
+		CViewSetup shadowView;
+		shadowView.m_flAspectRatio = 1.0f;
+		shadowView.x = lightState.m_CascadeViewports[nCascadeIndex].x;
+		shadowView.y = lightState.m_CascadeViewports[nCascadeIndex].y;
+		shadowView.width = lightState.m_CascadeViewports[nCascadeIndex].width;
+		shadowView.height = lightState.m_CascadeViewports[nCascadeIndex].height;
+		shadowView.m_bRenderToSubrectOfLargerScreen = true;
+
+		const CFrustum &cascadeFrustum = lightState.m_CascadeFrustums[nCascadeIndex];
+
+		// Force custom matrices, to avoid FP precision issues causing shadow continuity problems. (We need precise control over the matrices used for rendering.)
+		if ( cl_csm_use_forced_view_matrices.GetBool() )
+		{
+			shadowView.m_bCustomViewMatrix = true;
+			// Argh - m_matCustomViewMatrix is actually a custom world->camera matrix, not world->view!
+			// The view->camera matrix only has 0,-1,1 values so it shouldn't affect precision.
+			shadowView.m_matCustomViewMatrix = ( g_matViewToCameraMatrix * VMatrix( cascadeFrustum.GetView() ) ).As3x4();
+
+			shadowView.m_bCustomProjMatrix = true;
+			shadowView.m_matCustomProjMatrix = cascadeFrustum.GetProj();
+		}
+
+		cascadeFrustum.GetClipSpaceBounds( shadowView.m_OrthoLeft, shadowView.m_OrthoBottom, shadowView.m_OrthoRight, shadowView.m_OrthoTop );
+		shadowView.origin = cascadeFrustum.GetCameraPosition();
+		shadowView.angles = cascadeFrustum.GetCameraAngles();
+		shadowView.zNear = shadowView.zNearViewmodel = cascadeFrustum.GetCameraNearPlane();
+		shadowView.zFar = shadowView.zFarViewmodel = cascadeFrustum.GetCameraFarPlane();
+
+		if ( cl_csm_debug_2d.GetBool() && cl_csm_use_forced_view_matrices.GetBool() && cl_csm_hack_proj_matrices_for_cull_debugging.GetBool() ) 
+		{
+			MatrixBuildOrtho( 
+				shadowView.m_matCustomProjMatrix, 
+				Lerp( -2.0f, shadowView.m_OrthoLeft, shadowView.m_OrthoRight ),
+				Lerp( -2.0f, shadowView.m_OrthoTop, shadowView.m_OrthoBottom ),
+				Lerp( -2.0f, shadowView.m_OrthoRight, shadowView.m_OrthoLeft ),
+				Lerp( -2.0f, shadowView.m_OrthoBottom, shadowView.m_OrthoTop ),
+				shadowView.zNear, 
+				shadowView.zFar );
+		}
+
+		shadowView.m_bDoBloomAndToneMapping = false;
+
+		// Set depth bias factors specific to this cascade
+		float flShadowSlopeScaleDepthBias = flSlopeScaleDepthBiases[nCascadeIndex];
+		float flShadowDepthBias = flDepthBiases[nCascadeIndex];
+
+		if ( bConVarOverride )
+		{
+			static ConVar *s_csm_slopescales[4] = { &cl_csm_slopescaledepthbias_c0, &cl_csm_slopescaledepthbias_c1, &cl_csm_slopescaledepthbias_c2, &cl_csm_slopescaledepthbias_c3 };
+			static ConVar *s_csm_depthbias[4] = { &cl_csm_depthbias_c0, &cl_csm_depthbias_c1, &cl_csm_depthbias_c2, &cl_csm_depthbias_c3 };
+
+			flShadowSlopeScaleDepthBias = s_csm_slopescales[nCascadeIndex]->GetFloat();
+			flShadowDepthBias = s_csm_depthbias[nCascadeIndex]->GetFloat();
+		}
+
+		if ( bIncludeViewModels )
+		{
+			flShadowSlopeScaleDepthBias = cl_csm_viewmodel_slopescaledepthbias.GetFloat();
+			flShadowDepthBias = cl_csm_viewmodel_depthbias.GetFloat();
+		}
+
+		if ( lightState.m_bStaticCascade )
+		{
+			flShadowSlopeScaleDepthBias = cl_csm_slopescaledepthbias_static.GetFloat();
+			flShadowDepthBias = cl_csm_depthbias_static.GetFloat();
+		}
+
+		pRenderContext->SetShadowDepthBiasFactors( flShadowSlopeScaleDepthBias, flShadowDepthBias );
+		pRenderContext->CullMode( MATERIAL_CULLMODE_NONE );
+
+		shadowView.m_bOrtho = true;
+		shadowView.m_bCSMView = true;
+		
+		CVolumeCuller &volumeCuller = lightState.m_CascadeVolumeCullers[nCascadeIndex];
+		if ( !lightState.m_bStaticCascade && ( GetCSMQualityMode() <= CSMQUALITY_LOW ) )
+		{
+			volumeCuller.SetCullSmallObjects( true, cl_csm_cull_small_prop_threshold_volume.GetFloat() );
+		}
+		else
+		{
+			volumeCuller.SetCullSmallObjects( false, 1e+10f );
+		}
+
+		shadowView.m_pCSMVolumeCuller = &volumeCuller;
+
+		// Render to the shadow depth texture with appropriate view
+		if ( !lightState.m_bStaticCascade )
+		{
+			const bool *pFlags = lightState.m_CascadeRenderFlags[ bIncludeViewModels ? 0 : nCascadeIndex ];
+			view->UpdateCSMShadowDepthTexture( m_DummyColorTexture, m_ShadowDepthTexture, shadowView, pFlags[0], pFlags[1], pFlags[2], pFlags[3], pFlags[4], true );
+		}
+		else
+		{
+			const bool *pFlags = lightState.m_CascadeRenderFlags[0];
+			view->UpdateCSMShadowDepthTexture( m_DummyColorTexture, m_ShadowDepthTextureStatic, shadowView, pFlags[0], pFlags[1], pFlags[2], pFlags[3], pFlags[4], false );
+		}
+	}
+
+	pRenderContext->CullMode( MATERIAL_CULLMODE_CCW );
+	pRenderContext->Flush();
+}
+
 void CCascadeLightManager::BeginReflectionView()
 {
 	if ( !IsEnabledAndActive() || !m_bStateIsValid )
@@ -1392,6 +1539,26 @@ void CCascadeLightManager::EndReflectionView()
 	if ( !IsEnabledAndActive() || !m_bStateIsValid )
 		return;
 	if ( ( GetCSMQualityMode() > CSMQUALITY_LOW ) && !cl_csm_force_no_csm_in_reflections.GetBool() )
+		return;
+
+	m_bCSMIsActive = true;
+}
+
+void CCascadeLightManager::BeginRefractionView()
+{
+	if ( !IsEnabledAndActive() || !m_bStateIsValid )
+		return;
+	if ( ( GetCSMQualityMode() > CSMQUALITY_LOW ) && !cl_csm_force_no_csm_in_refractions.GetBool() )
+		return;
+
+	DisableCSM( false );
+}
+
+void CCascadeLightManager::EndRefractionView()
+{
+	if ( !IsEnabledAndActive() || !m_bStateIsValid )
+		return;
+	if ( ( GetCSMQualityMode() > CSMQUALITY_LOW ) && !cl_csm_force_no_csm_in_refractions.GetBool() )
 		return;
 
 	m_bCSMIsActive = true;
