@@ -130,7 +130,7 @@ public:
 
 	// TODO bms-engine: EngineTrace004 methods are placeholders until reconstructed from retail
 	virtual int GetNumDisplacements() { return g_DispCollTreeCount; }
-	virtual void GetDisplacementMesh( int nIndex, virtualmeshlist_t *pMeshTriList ) {}
+	virtual void GetDisplacementMesh( int nIndex, virtualmeshlist_t *pMeshTriList );
 	virtual ITraceListData *AllocTraceListData() { return new CTraceListData; }
 	virtual void FreeTraceListData( ITraceListData *pTraceData ) { delete pTraceData; }
 	virtual int GetSetDebugTraceCounter( int value, DebugTraceCounterBehavior_t behavior ) { return 0; }
@@ -804,6 +804,11 @@ bool CEngineTrace::PointOutsideWorld( const Vector &ptTest )
 		return true;
 
 	return false;
+}
+
+void CEngineTrace::GetDisplacementMesh( int nIndex, virtualmeshlist_t *pMeshTriList )
+{
+	g_pDispCollTrees[ nIndex ].GetVirtualMeshList( pMeshTriList );
 }
 
 //-----------------------------------------------------------------------------
