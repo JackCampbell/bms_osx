@@ -53,6 +53,7 @@ protected:
 
 	// Used for the HUD in stereo and head tracking mode
 	CTextureReference		m_UITexture;
+	CTextureReference		m_UnknownTexture14;
 
 	// Init functions for the common render targets
 	ITexture* CreateWaterReflectionTexture( IMaterialSystem* pMaterialSystem, int iSize = 1024 );
