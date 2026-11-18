@@ -90,6 +90,7 @@ def main():
     s = s.replace('GetMaxAcceleration()', 'GetGroundAcceleration()')
     s = s.replace('GetMaxDeceleration()', 'GetGroundAcceleration()')
     s = s.replace('GetMaxYawRate()', 'GetYawRate()')
+    s = s.replace('if ( !body->StartActivity( ACT_JUMP ) )', 'if ( body && !body->StartActivity( ACT_JUMP ) )')
 
     for sig in ('const Vector & CGroundBotAILocomotion::GetAcceleration( void ) const',):
         if sig in s:

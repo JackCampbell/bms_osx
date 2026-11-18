@@ -1019,7 +1019,7 @@ void CGroundBotAILocomotion::JumpAcrossGap( const Vector &landingGoal, const Vec
 	}
 
 	IBody *body = GetBot()->GetBodyInterface();
-	if ( !body->StartActivity( ACT_JUMP ) )
+	if ( body && !body->StartActivity( ACT_JUMP ) )
 	{
 		// body can't jump right now
 		return;
@@ -1076,7 +1076,7 @@ void CGroundBotAILocomotion::Jump( void )
 	}
 
 	IBody *body = GetBot()->GetBodyInterface();
-	if ( !body->StartActivity( ACT_JUMP ) )
+	if ( body && !body->StartActivity( ACT_JUMP ) )
 	{
 		// body can't jump right now
 		return;
@@ -1336,15 +1336,15 @@ bool CGroundBotAILocomotion::DidJustJump( void ) const
 void CGroundBotAILocomotion::FaceTowards( const Vector &target )
 {
 	const float deltaT = GetUpdateInterval();
-	
+
 	QAngle angles = m_nextBot->GetLocalAngles();
-	
+
 	float desiredYaw = UTIL_VecToYaw( target - GetFeet() );
 
 	float angleDiff = UTIL_AngleDiff( desiredYaw, angles.y );
-	
+
 	float deltaYaw = GetYawRate() * deltaT;
-	
+
 	if (angleDiff < -deltaYaw)
 	{
 		angles.y -= deltaYaw;
@@ -1355,10 +1355,16 @@ void CGroundBotAILocomotion::FaceTowards( const Vector &target )
 	}
 	else
 	{
-		angles.y += angleDiff;
+		angles.y = desiredYaw;
 	}
-	
+
 	m_nextBot->SetLocalAngles( angles );
+
+	CBotAIBody *body = static_cast< CBotAIBody * >( GetBot()->GetBodyInterface() );
+	if ( body )
+	{
+		body->OnYawUpdate( desiredYaw );
+	}
 }
 
 
@@ -1379,7 +1385,6 @@ Vector CGroundBotAILocomotion::ResolveBotAICollisions( const Vector &pos )
 	const CUtlVector< CHandle< CBotAI > > &neighbors = me->GetNeighbors();
 	Vector avoid = vec3_origin;
 	float avoidWeight = 0.0f;
-	const float invHullWidth = 1.0f / hullWidth;
 
 	FOR_EACH_VEC( neighbors, it )
 	{
@@ -1400,7 +1405,7 @@ Vector CGroundBotAILocomotion::ResolveBotAICollisions( const Vector &pos )
 				// move out of contact
 				float penetration = hullWidth - range;
 
-				float weight = 1.0f + penetration * ( 2.0f * invHullWidth );
+				float weight = 1.0f + penetration * ( 2.0f * ( 1.0f / hullWidth ) );
 				avoid += -weight * toThem;
 				avoidWeight += weight;
 			}
