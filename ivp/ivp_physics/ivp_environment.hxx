@@ -204,9 +204,6 @@ class IVP_Environment {		// the environment
     IVP_U_Vector<IVP_Listener_Constraint> 	constraint_listeners;
     
     
-    char *auth_costumer_name;
-    unsigned int auth_costumer_code;
-    int pw_count;
     
     IVP_Environment(IVP_Environment_Manager *manager,IVP_Application_Environment *appl_env,const char *costumer_name,unsigned int auth_code);
     IVP_Environment_Manager *environment_manager;
@@ -336,7 +333,7 @@ public:
     void 	set_delta_PSI_time( IVP_DOUBLE new_delta_PSI_time );		// range: IVP_MIN_DELTA_PSI_TIME - IVP_MAX_DELTA_PSI_TIME
     
     static void set_global_collision_tolerance( IVP_DOUBLE tolerance = 0.01f, IVP_DOUBLE gravity_length = 0.01f);   // set the collision tolerance (try to go for higher values if possible)
-    static IVP_FLOAT get_global_collision_tolerance();
+    static IVP_DOUBLE get_global_collision_tolerance();
     ////////// world creation
 
     // this is preleminary: allows to define breakable objects.

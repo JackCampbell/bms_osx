@@ -181,11 +181,13 @@ protected:
     
     IVP_FLOAT get_gap_length() { return last_gap_len; };
     
-    short slowly_turn_on_keeper;     // is initialized with IVP_SLOWLY_TURN_ON_KEEPER
+    short slowly_turn_on_keeper:8;     // is initialized with IVP_SLOWLY_TURN_ON_KEEPER
     IVP_CONTACT_POINT_BREAK_STATUS  cp_status:8;
-    int has_negative_pull_since;   //0 means inactive, n>1 means negative since n-1 PSIs, -n>0 means has positive value since n PSIs
+    int has_negative_pull_since:16;   //0 means inactive, n>1 means negative since n-1 PSIs, -n>0 means has positive value since n PSIs
     IVP_Time last_time_of_recalc_friction_s_vals; // move to friction system
     IVP_U_Float_Point last_contact_point_ws;
+    IVP_FLOAT last_contact_normal_ws_x;   // the z component lives in last_contact_point_ws.hesse_val
+    IVP_FLOAT last_contact_normal_ws_y;
 };
 
 class IVP_Contact_Point: public IVP_Contact_Point_Fast {
@@ -258,7 +260,8 @@ public:
     const IVP_Synapse_Friction *get_synapse(int i) const { return &synapse[i];};
     void recalc_friction_s_vals(); // move on surfaces but keep topologie
     IVP_Contact_Point(IVP_Mindist *mindist);
-    IVP_FLOAT get_friction_factor();
+    IVP_FLOAT get_friction_factor() { return real_friction_factor; }
+    void get_contact_normal(IVP_U_Float_Point *normal_out);
     void set_friction_to_neutral();
     void get_material_info(IVP_Material *mtl[2]);
     void recompute_friction();
@@ -310,6 +313,7 @@ public:
     IVP_Friction_System *l_friction_system;
   
     IVP_CONTROLLER_PRIORITY get_controller_priority() { return IVP_CP_ENERGY_FRICTION; };
+    virtual const char *get_controller_name() { return "sys:friction"; }
     void do_simulation_controller(IVP_Event_Sim *,IVP_U_Vector<IVP_Core> *core_list);
 
     virtual ~IVP_Friction_Sys_Energy() { ; };
@@ -323,6 +327,7 @@ public:
     IVP_Friction_System *l_friction_system;
   
     IVP_CONTROLLER_PRIORITY get_controller_priority() { return IVP_CP_STATIC_FRICTION; };
+    virtual const char *get_controller_name() { return "sys:friction"; }
     void do_simulation_controller(IVP_Event_Sim *,IVP_U_Vector<IVP_Core> *core_list);
 
     virtual ~IVP_Friction_Sys_Static(){ ; };
@@ -364,6 +369,7 @@ class IVP_Friction_System : public IVP_Controller_Dependent {
     IVP_Friction_System *prev_friction_system;
     IVP_Contact_Point *first_friction_dist;
 public:    
+    virtual const char *get_controller_name() { return "sys:friction"; }
     IVP_U_Vector<IVP_Core> cores_of_friction_system;
     IVP_U_Vector<IVP_Core> moveable_cores_of_friction_system;
     IVP_U_Vector<IVP_Friction_Core_Pair> fr_pairs_of_objs;

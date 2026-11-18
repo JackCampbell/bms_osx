@@ -91,7 +91,7 @@ IVP_Contact_Point::IVP_Contact_Point( IVP_Mindist *md)
 	const IVP_Compact_Edge *e1 = syn1->edge;
 	IVP_U_Point wHesse_vecF_Fos;
 	IVP_CLS.calc_hesse_vec_object_not_normized(e1, e1->get_compact_ledge(), &wHesse_vecF_Fos);
-	inv_triangle_det = 1.0f / wHesse_vecF_Fos.real_length();
+	inv_triangle_det = 1.0f / ( wHesse_vecF_Fos.real_length() + 1e-18 );
     }
 
     this->old_energy_dynamic_fr=0.0f;
@@ -109,6 +109,8 @@ IVP_Contact_Point::IVP_Contact_Point( IVP_Mindist *md)
     slowly_turn_on_keeper = IVP_SLOWLY_TURN_ON_KEEPER;
     l_friction_system=NULL;
     two_friction_values=IVP_FALSE;
+    last_contact_point_ws.set_to_zero();
+    last_contact_point_ws.hesse_val = 0.0f;
     
 }
 
@@ -664,9 +666,6 @@ void IVP_Friction_System::calc_friction_forces(const IVP_Event_Sim *es) {
     //printf("\n");
 }
 
-IVP_FLOAT IVP_Contact_Point::get_friction_factor() {
-	return span_friction_s[0] * span_friction_s[1];
-}
 
 void IVP_Contact_Point::set_friction_to_neutral(){
     span_friction_s[0] = 0.0f;
@@ -1009,6 +1008,9 @@ IVP_Contact_Point::~IVP_Contact_Point(){
 	IVP_Contact_Situation contact_situation;
 	contact_situation.objects[0] = obj0;
 	contact_situation.objects[1] = obj1;
+	contact_situation.speed.set_to_zero();
+	get_contact_normal( &contact_situation.surf_normal );
+	contact_situation.contact_point_ws.set( &last_contact_point_ws );
 
 	contact_situation.compact_edges[0] = get_synapse(0)->edge;
 	contact_situation.compact_edges[1] = get_synapse(1)->edge;
@@ -1065,7 +1067,7 @@ IVP_FLOAT IVP_Contact_Point_API::get_vert_force(IVP_Contact_Point *friction_hand
 
 
 void IVP_Contact_Point_API::get_surface_normal_ws(IVP_Contact_Point* friction_handle, IVP_U_Float_Point* normal){
-	*normal = friction_handle->tmp_contact_info->surf_normal;
+	friction_handle->get_contact_normal( normal );
 }
 
 void IVP_Friction_Info_For_Core::friction_info_insert_friction_dist(IVP_Contact_Point *dist)
@@ -1963,10 +1965,10 @@ void IVP_Contact_Point::calc_virtual_mass_of_mindist() {
 	core[i] = get_synapse(i)->get_object()->get_core();
     }
     IVP_DOUBLE virt_mass_mindist_no_dir;
-    if(core[0]->physical_unmoveable) {
+    if(core[0]->physical_unmoveable || core[0]->pinned) {
 	virt_mass_mindist_no_dir =  core[1]->calc_virt_mass_worst_case(&tmp_contact_info->contact_point_cs[1]);
     } else {
-	if(core[1]->physical_unmoveable) {
+	if(core[1]->physical_unmoveable || core[1]->pinned) {
 	    virt_mass_mindist_no_dir =  core[0]->calc_virt_mass_worst_case(&tmp_contact_info->contact_point_cs[0]);
 	} else {
 	    IVP_DOUBLE vmass_no_dir[2];

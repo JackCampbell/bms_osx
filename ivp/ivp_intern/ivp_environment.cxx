@@ -100,9 +100,6 @@ IVP_Environment::IVP_Environment(IVP_Environment_Manager *manager,IVP_Applicatio
 	}
 	
 	collision_filter = appl_env->collision_filter;
-	if (!collision_filter){
-	    collision_filter = new IVP_Collision_Filter_Coll_Group_Ident(IVP_TRUE);
-	}
 
 	anomaly_manager = appl_env->anomaly_manager;
 	if (!anomaly_manager){
@@ -179,9 +176,6 @@ IVP_Environment::IVP_Environment(IVP_Environment_Manager *manager,IVP_Applicatio
     IVP_Mindist_Minimize_Solver::init_mms_function_table();
     IVP_Mindist_Event_Solver::init_mim_function_table();
 
-    this->auth_costumer_name = p_strdup(company_name);
-    this->auth_costumer_code = auth_code;
-    this->pw_count = 10;
    
     { // create a static ball
 	IVP_Template_Ball b;
@@ -267,7 +261,6 @@ IVP_Environment::~IVP_Environment(){
     P_DELETE(short_term_mem);
     P_DELETE(sim_unit_mem);
     P_DELETE(cache_object_manager);
-    P_FREE(auth_costumer_name);
 
     environment_manager->environments.remove(this);
     this->delete_draw_vector_debug();
@@ -1018,11 +1011,11 @@ void IVP_Environment::simulate_psi(IVP_Time /*psi_time*/){
 }
 
 void IVP_Environment::set_global_collision_tolerance( IVP_DOUBLE tolerance, IVP_DOUBLE gravity_length ){
-    ivp_mindist_settings.set_collision_tolerance( tolerance );
+    ivp_mindist_settings.set_collision_tolerance( tolerance, gravity_length );
     // CRACK - lol. according to both IDA and Ghidra, nothing is done with gravity_length
 }
 
-IVP_FLOAT IVP_Environment::get_global_collision_tolerance()
+IVP_DOUBLE IVP_Environment::get_global_collision_tolerance()
 {
     //return ivp_mindist_settings.real_coll_dist;
     return ivp_mindist_settings.min_coll_dists;

@@ -83,13 +83,13 @@ void IVP_Core::get_surface_speed_ws( const IVP_U_Point *position_ws_in, IVP_U_Fl
 void IVP_Core::get_diff_surface_speed_of_two_cores(const IVP_Core *this_core, const IVP_Core *other_core,
 						   const IVP_U_Float_Point *obj_point_this, const IVP_U_Float_Point *obj_point_other,
 						   IVP_U_Float_Point *delta_velocity_ws){
-    if(this_core && !this_core->physical_unmoveable)    {
+    if(this_core && !this_core->physical_unmoveable && !this_core->pinned)    {
 	this_core->get_surface_speed_on_test(obj_point_this,&this_core->speed,&this_core->rot_speed,delta_velocity_ws);
     } else {
 	delta_velocity_ws->set_to_zero();
     }
 
-    if(other_core && !other_core->physical_unmoveable)    {
+    if(other_core && !other_core->physical_unmoveable && !other_core->pinned)    {
 	IVP_U_Float_Point velocity_ws_2;
 	other_core->get_surface_speed_on_test(obj_point_other,&other_core->speed,&other_core->rot_speed,&velocity_ws_2);
         delta_velocity_ws->subtract(&velocity_ws_2);
@@ -103,13 +103,13 @@ void IVP_Core::get_diff_surface_speed_of_two_cores_on_test(const IVP_Core *this_
 							   IVP_U_Float_Point *diff_speed_this_minus_other_out)
 {
     IVP_U_Float_Point world_this,world_other;
-    if(!this_core->physical_unmoveable)    {
+    if(!this_core->physical_unmoveable && !this_core->pinned)    {
 	this_core->get_surface_speed_on_test(obj_point_this,trans_speed0,rot_speed0,&world_this);
     } else {
 	world_this.set_to_zero();
     }
 
-    if(!other_core->physical_unmoveable)    {
+    if(!other_core->physical_unmoveable && !other_core->pinned)    {
 	other_core->get_surface_speed_on_test(obj_point_other,trans_speed1,rot_speed1,&world_other);
     } else {
 	world_other.set_to_zero();
@@ -490,11 +490,7 @@ void IVP_Core::damp_object(IVP_DOUBLE delta_time_, const IVP_U_Float_Point *rota
 }
 
 void IVP_Core::set_rotation_inertia( const IVP_U_Float_Point *r){
-	rot_inertia.set(
-		r->k[0] > P_FLOAT_MAX ? P_FLOAT_MAX : r->k[0],
-		r->k[1] > P_FLOAT_MAX ? P_FLOAT_MAX : r->k[1],
-		r->k[2] > P_FLOAT_MAX ? P_FLOAT_MAX : r->k[2]
-	);
+	rot_inertia.set( r );
 
 	this->calc_calc();
 }
@@ -821,6 +817,13 @@ IVP_Vec_PCore::IVP_Vec_PCore(const IVP_Core *pc,const IVP_U_Float_Point *p){
 
 void IVP_Core::calc_calc(){
     IVP_ASSERT(get_rot_inertia()->real_length() > P_DOUBLE_EPS);
+    for ( int i = 0; i < 3; i++ ){
+	if ( !finite( rot_inertia.k[i] ) || rot_inertia.k[i] > 1e18f ){
+	    rot_inertia.k[i] = 1e18f;
+	}else if ( rot_inertia.k[i] < -1e18f ){
+	    rot_inertia.k[i] = -1e18f;
+	}
+    }
     IVP_U_Float_Hesse *iri = (IVP_U_Float_Hesse *)get_inv_rot_inertia();
 
     const IVP_U_Float_Point *ri = get_rot_inertia();
@@ -853,7 +856,7 @@ void IVP_Core::transform_PSI_matrizes_core(const IVP_U_Matrix *m_core_f_core){
 }
 
     
-void IVP_Core::init(IVP_Real_Object *io){
+void IVP_Core::init(IVP_Real_Object *io, bool add_gravity){
     P_MEM_CLEAR(this);
     objects.reset();
     objects.add(io);
@@ -863,19 +866,20 @@ void IVP_Core::init(IVP_Real_Object *io){
     sim_unit_of_core = new IVP_Simulation_Unit();
     sim_unit_of_core->add_sim_unit_core( this );
     sim_unit_of_core->set_unit_movement_type(IVP_MT_NOT_SIM);
+    if ( add_gravity )
     this->add_core_controller(environment->standard_gravity_controller);
     //current_sim_man_slot = -1; //not simulated
     movement_state=IVP_MT_NOT_SIM;
 }
 
 IVP_Core::IVP_Core(IVP_Real_Object *io){
-    init(io);
+    init(io, true);
     environment->get_sim_units_manager()->add_sim_unit_to_manager(sim_unit_of_core);
 }
 
 IVP_Core::IVP_Core(IVP_Real_Object *io, const IVP_U_Quat *q_world_f_object_init, const IVP_U_Point *position, IVP_BOOL physical_unmoveable_, IVP_BOOL enable_piling_optimization)
 {
-    init(io);
+    init(io, physical_unmoveable_ == IVP_FALSE);
     physical_unmoveable = physical_unmoveable_;
     // init_core_for_simulation();
 
@@ -914,7 +918,6 @@ IVP_Core::~IVP_Core()
   if(this->sim_unit_of_core) {
       this->sim_unit_of_core->sim_unit_remove_core(this);
   }
-  P_DELETE(spin_clipping);
 }
 
 IVP_Core_Merged::IVP_Core_Merged(IVP_Real_Object *real_obj): IVP_Core( real_obj ){
@@ -1159,7 +1162,7 @@ void IVP_Core::update_exact_mindist_events_of_core(){
 }
 
 void IVP_Core::set_mass(IVP_FLOAT new_mass){
-  IVP_DOUBLE factor = new_mass/ this->get_mass();
+  IVP_FLOAT factor = new_mass/ this->get_mass();
   IVP_U_Float_Hesse *ri = (IVP_U_Float_Hesse *)get_rot_inertia();
   ri->mult( factor );
   ri->hesse_val = new_mass;

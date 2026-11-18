@@ -32,16 +32,6 @@
 #include <ivp_calc_next_psi_solver.hxx>
 
 
-void IVP_Real_Object::change_nocoll_group_ident(const char *new_string ) {
-    if (!new_string){
-	nocoll_group_ident[0] = 0;
-	return;
-    }
-    if (strlen(new_string) > IVP_NO_COLL_GROUP_STRING_LEN){
-	CORE;
-    }
-    strncpy( nocoll_group_ident, new_string, IVP_NO_COLL_GROUP_STRING_LEN);
-}
 
 void IVP_Real_Object::set_pinned(IVP_BOOL is_pinned)
 {
@@ -158,19 +148,7 @@ void IVP_Real_Object::recompile_material_changed() {
 }
 
 void IVP_Real_Object::force_grow_friction_system() {
-    IVP_Movement_Type movement_state_temp;
-    IVP_Movement_Type movement_state_temp2;
-
-    movement_state_temp = flags.object_movement_state;
-    flags.object_movement_state = IVP_Movement_Type::IVP_MT_GET_MINDIST;
-    movement_state_temp2 = physical_core->movement_state;
-    physical_core->movement_state = IVP_Movement_Type::IVP_MT_GET_MINDIST;
-
-    physical_core->environment->mindist_manager->recheck_ov_element(this);
-
-    flags.object_movement_state = movement_state_temp;
-    physical_core->movement_state = movement_state_temp2;
-
+    get_all_near_mindists();
     physical_core->grow_friction_system();
 }
 
@@ -369,7 +347,6 @@ IVP_Real_Object::IVP_Real_Object(IVP_Cluster *cluster,IVP_SurfaceManager *surfac
     cache_object = NULL;
     controller_phantom = NULL;
 
-    strncpy(nocoll_group_ident, templ_obj->get_nocoll_group_ident(),IVP_NO_COLL_GROUP_STRING_LEN);
     physical_core = new IVP_Core(this, q_world_f_object, position, templ_obj->physical_unmoveable ,templ_obj->enable_piling_optimization);
     this->friction_core=physical_core;
     this->original_core=physical_core;
@@ -587,9 +564,12 @@ void IVP_Real_Object::get_all_near_mindists() {
     IVP_Movement_Type temp_movement= (IVP_Movement_Type)physical_core->movement_state;
     
     physical_core->movement_state=IVP_MT_GET_MINDIST;
+    IVP_Movement_Type temp_object_movement = (IVP_Movement_Type)flags.object_movement_state;
+    flags.object_movement_state = IVP_MT_GET_MINDIST;
     physical_core->environment->get_mindist_manager()->recheck_ov_element(this);
     
     this->physical_core->movement_state=temp_movement;
+    flags.object_movement_state = temp_object_movement;
 }
 
 void IVP_Real_Object::recheck_collision_filter(){

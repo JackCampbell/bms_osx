@@ -70,7 +70,7 @@ public:
 	// base size for event queue delta time stepping @@CB
 	IVP_DOUBLE event_queue_min_delta_time_base;
 
-    void set_collision_tolerance(IVP_DOUBLE);
+    void set_collision_tolerance(IVP_DOUBLE, IVP_DOUBLE gravity_length);
 	void set_event_queue_min_delta_time_base(IVP_DOUBLE); //@@CB
     IVP_Mindist_Settings();
 } ivp_mindist_settings;
@@ -249,13 +249,13 @@ public:  // Read only public !!!!
   IVP_FLOAT           sum_extra_radius;   // sum of extra radius around each object
 
   // calculated by IVP_Mindist::recalc_mindist
-  IVP_FLOAT       len_numerator; 
 #ifdef IVP_HALFSPACE_OPTIMIZATION_ENABLED
     IVP_FLOAT             contact_dot_diff_center; // contact plane * ( core0->pos - core1->pos),
     IVP_DOUBLE            sum_angular_hull_time; // sum of center hull time, needs IVP_DOUBLE 
 #endif    
 
   IVP_U_Float_Point contact_plane;  //  needed for halfspace optimization, normized surface normal, only valid if recalc_result == IVP_MDRR_OK  
+  IVP_FLOAT       len_numerator; 
 
         IVP_Synapse *get_mindist_synapse(int i)     { return &synapse[i]; };
   const IVP_Synapse *get_mindist_synapse(int i)const{ return &synapse[i]; };
