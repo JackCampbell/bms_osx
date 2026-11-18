@@ -31,16 +31,21 @@ inline int &CodeLightUnknown7bc( newCodeLight_Point_t *pLight )
 	return *reinterpret_cast< int * >( &pLight->m_Unknown77c[0x40] );
 }
 
+inline void CodeLightSetOrigin( newLightPoint_t *pLight, Vector vecOrigin )
+{
+	CodeLightOrigin( pLight ) = vecOrigin;
+	for ( int i = 0; i < 6; i++ )
+	{
+		*reinterpret_cast< Vector * >( reinterpret_cast< byte * >( pLight ) + 0x70 + i * sizeof( newLightShadowFace_t ) ) = CodeLightOrigin( pLight );
+	}
+}
+
 inline void SetCodeLightOrigin( newLightPoint_t *pLight, const Vector &vecOrigin )
 {
 	if ( !pLight )
 		return;
 
-	CodeLightOrigin( pLight ) = vecOrigin;
-	for ( int i = 0; i < 6; i++ )
-	{
-		CodeLightFaceOrigin( pLight->m_Faces[i] ) = CodeLightOrigin( pLight );
-	}
+	CodeLightSetOrigin( pLight, vecOrigin );
 }
 
 #endif // BMS_CODELIGHTS_H
