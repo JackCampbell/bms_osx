@@ -276,8 +276,8 @@ bool C_BlackMesaClientRagdoll::GibRagdoll( const Vector &vecOrigin, const Vector
 	params.impactEnergyScale = 1.0f;
 	params.defBurstScale = cl_gib_force_scale.GetFloat();
 	params.defCollisionGroup = COLLISION_GROUP_NONE;
-	params.bUseGibType = true;
-	params.nGibType = m_gibParams.gibType;
+	params.bUnknown44 = true;
+	params.iGibType = m_gibParams.gibType;
 
 	CUtlVector< EHANDLE > gibs;
 	CreateGibsFromList( m_GibList, nModelIndex, NULL, params, this, -1, false, true, &gibs, false );
