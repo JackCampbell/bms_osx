@@ -1,0 +1,22 @@
+diff --git a/game/shared/igamemovement.h b/game/shared/igamemovement.h
+index ae248397..6e78ca0f 100644
+--- a/game/shared/igamemovement.h
++++ b/game/shared/igamemovement.h
+@@ -49,6 +49,7 @@ public:
+ 	int				m_nButtons;			// Attack buttons.
+ 	int				m_nOldButtons;		// From host_client->oldbuttons;
+ 	float			m_flForwardMove;
++	float			m_flOldForwardMove;
+ 	float			m_flSideMove;
+ 	float			m_flUpMove;
+ 	
+@@ -72,6 +73,9 @@ public:
+ 	float			m_flConstraintWidth;
+ 	float			m_flConstraintSpeedFactor;
+ 
++	float			m_flUnused;					// name unknown; no server code touches it
++	float			m_flJumpPressedTime;		// long jump hold timer
++
+ 	void			SetAbsOrigin( const Vector &vec );
+ 	const Vector	&GetAbsOrigin() const;
+ 

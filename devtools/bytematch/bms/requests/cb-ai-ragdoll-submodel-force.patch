@@ -1,0 +1,48 @@
+diff --git a/game/server/physics_prop_ragdoll.cpp b/game/server/physics_prop_ragdoll.cpp
+index 72635ea8..9634ecb7 100644
+--- a/game/server/physics_prop_ragdoll.cpp
++++ b/game/server/physics_prop_ragdoll.cpp
+@@ -1270,7 +1270,7 @@ static void SyncAnimatingWithPhysics( CBaseAnimating *pAnimating )
+ }
+ 
+ 	
+-CBaseAnimating *CreateServerRagdollSubmodel( CBaseAnimating *pOwner, const char *pModelName, const Vector &position, const QAngle &angles, int collisionGroup )
++CBaseAnimating *CreateServerRagdollSubmodel( CBaseAnimating *pOwner, const char *pModelName, const Vector &position, const QAngle &angles, int collisionGroup, const Vector &vecForce )
+ {
+ 	CRagdollProp *pRagdoll = (CRagdollProp *)CBaseEntity::CreateNoSpawn( "prop_ragdoll", position, angles, pOwner );
+ 	pRagdoll->SetModelName( AllocPooledString( pModelName ) );
+@@ -1286,7 +1286,7 @@ CBaseAnimating *CreateServerRagdollSubmodel( CBaseAnimating *pOwner, const char
+ 
+ 	memcpy( pBoneToWorldNext, pBoneToWorld, sizeof(pBoneToWorld) );
+ 
+-	pRagdoll->InitRagdoll( vec3_origin, -1, vec3_origin, pBoneToWorld, pBoneToWorldNext, 0.1, collisionGroup, true );
++	pRagdoll->InitRagdoll( vecForce, -1, vec3_origin, pBoneToWorld, pBoneToWorldNext, 0.1, collisionGroup, true );
+ 	return pRagdoll;
+ }
+ 
+diff --git a/game/server/physics_prop_ragdoll.h b/game/server/physics_prop_ragdoll.h
+index 7c24b47e..be53c56f 100644
+--- a/game/server/physics_prop_ragdoll.h
++++ b/game/server/physics_prop_ragdoll.h
+@@ -153,7 +153,7 @@ CBaseEntity *CreateServerRagdoll( CBaseAnimating *pAnimating, int forceBone, con
+ CRagdollProp *CreateServerRagdollAttached( CBaseAnimating *pAnimating, const Vector &vecForce, int forceBone, int collisionGroup, IPhysicsObject *pAttached, CBaseAnimating *pParentEntity, int boneAttach, const Vector &originAttached, int parentBoneAttach, const Vector &boneOrigin );
+ void DetachAttachedRagdoll( CBaseEntity *pRagdollIn );
+ void DetachAttachedRagdollsForEntity( CBaseEntity *pRagdollParent );
+-CBaseAnimating *CreateServerRagdollSubmodel( CBaseAnimating *pOwner, const char *pModelName, const Vector &position, const QAngle &angles, int collisionGroup );
++CBaseAnimating *CreateServerRagdollSubmodel( CBaseAnimating *pOwner, const char *pModelName, const Vector &position, const QAngle &angles, int collisionGroup, const Vector &vecForce );
+ 
+ bool Ragdoll_IsPropRagdoll( CBaseEntity *pEntity );
+ void Ragdoll_GetAngleOverrideString( char *pOut, int size, CBaseEntity *pEntity );
+diff --git a/game/server/props.cpp b/game/server/props.cpp
+index 9efd33d8..f63ff420 100644
+--- a/game/server/props.cpp
++++ b/game/server/props.cpp
+@@ -3322,7 +3322,7 @@ static CBreakableProp *BreakModelCreate_Prop( CBaseEntity *pOwner, breakmodel_t
+ 
+ static CBaseAnimating *BreakModelCreate_Ragdoll( CBaseEntity *pOwner, breakmodel_t *pModel, const Vector &position, const QAngle &angles )
+ {
+-	CBaseAnimating *pAnimating = CreateServerRagdollSubmodel( dynamic_cast<CBaseAnimating *>(pOwner), pModel->modelName, position, angles, pModel->collisionGroup );
++	CBaseAnimating *pAnimating = CreateServerRagdollSubmodel( dynamic_cast<CBaseAnimating *>(pOwner), pModel->modelName, position, angles, pModel->collisionGroup, vec3_origin );
+ 	return pAnimating;
+ }
+ 
