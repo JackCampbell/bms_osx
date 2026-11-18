@@ -30,6 +30,7 @@
 #include "utlqueue.h"
 #include "UtlSortVector.h"
 #include "convar.h"
+#include "tier1/exprevaluator.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include <tier0/memdbgon.h>
@@ -50,6 +51,8 @@ static char s_pTokenBuf[KEYVALUES_TOKEN_SIZE];
 
 // a simple class to keep track of a stack of valid parsed symbols
 const int MAX_ERROR_STACK = 64;
+CExpressionEvaluator g_ExpressionEvaluator;
+#line 53
 class CKeyValuesErrorStack
 {
 public:
@@ -2185,36 +2188,17 @@ void KeyValues::RecursiveMergeKeyValues( KeyValues *baseKV )
 //-----------------------------------------------------------------------------
 bool EvaluateConditional( const char *str )
 {
-	if ( !str )
-		return false;
+	// evaluate the infix expression, calling the symbol proc to resolve each symbol's value
+	bool bResult = false;
+	bool bValid = g_ExpressionEvaluator.Evaluate( bResult, str );
+	if ( !bValid )
+	{
+		g_KeyValuesErrorStack.ReportError( "KV Conditional Evaluation Error" );
+	}
 
-	if ( *str == '[' )
-		str++;
-
-	bool bNot = false; // should we negate this command?
-	if ( *str == '!' )
-		bNot = true;
-
-	if ( Q_stristr( str, "$X360" ) )
-		return IsX360() ^ bNot;
-	
-	if ( Q_stristr( str, "$WIN32" ) )
-		return IsPC() ^ bNot; // hack hack - for now WIN32 really means IsPC
-
-	if ( Q_stristr( str, "$WINDOWS" ) )
-		return IsWindows() ^ bNot;
-	
-	if ( Q_stristr( str, "$OSX" ) )
-		return IsOSX() ^ bNot;
-	
-	if ( Q_stristr( str, "$LINUX" ) )
-		return IsLinux() ^ bNot;
-
-	if ( Q_stristr( str, "$POSIX" ) )
-		return IsPosix() ^ bNot;
-	
-	return false;
+	return bResult;
 }
+#line 2218
 
 
 //-----------------------------------------------------------------------------
