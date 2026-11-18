@@ -52,6 +52,8 @@ MOVED = [
     # CBlackMesaLoadFadePanel's out-of-line members (IsVisible ... the base-object destructor) open
     # TU 288 (bms-ccl-hud): the menus call them out of line, and its D2 is not the deathmatch TU's.
     (285, 0x423500, 0x423b50, None),
+    # PrecacheOcclusionTracker's client effect and COcclusionTracker's IAppSystem inlines open TU 265.
+    (264, 0x3efa00, 0x3efb20, 265),
 ]
 
 
