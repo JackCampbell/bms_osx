@@ -23,7 +23,8 @@ def main():
         head = head.strip()
         i = s.find('\n' + head)
         if i < 0:
-            sys.exit('not found: ' + head)
+            print('not found: ' + head, file=sys.stderr)
+            continue
         j = s.index('{', i)
         d, k = 0, j
         while True:
