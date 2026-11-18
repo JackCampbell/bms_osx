@@ -18,6 +18,8 @@ devtools/bytematch/bms/matsys/srcvt.py: all vtables emitted by the 24 materialsy
   AddShaderComboInformation + ShaderComboSemantics_t), IShaderShadow (CS:GO trimmed,
   GetLightMapScaleFactor), IShaderUtil (+3 CSM).
 - CREATERENDERTARGETFLAGS_MAPPINGISRTSIZE (0x20; CTexture::InitRenderTarget sets internal flag 0x100).
+- pixelwriter.h: CPixelWriter::SetPixelMemory handles IMAGE_FORMAT_R16F and IMAGE_FORMAT_G16R16F
+  (retail switch goes to case 48; case order matters for register allocation).
 - bitmap/imageformat.h: 12 formats after ATI1N (D16..A2R10G10B10), see matsys-bitmap.patch.
 
 Measured in bms-matsys (materialsystem_srv.so, named functions / bytes):
@@ -418,6 +420,50 @@ index 0e315447..0d4e333b 100644
  	inline void AddRef() { IncrementReferenceCount(); }
  	inline void Release() { DecrementReferenceCount(); }
  
+diff --git a/public/pixelwriter.h b/public/pixelwriter.h
+index 5c510553..3ff9a9c5 100644
+--- a/public/pixelwriter.h
++++ b/public/pixelwriter.h
+@@ -151,6 +151,19 @@ FORCEINLINE_PIXEL void CPixelWriter::SetPixelMemory( ImageFormat format, void* p
+ 		m_nFlags |= PIXELWRITER_USING_FLOAT_FORMAT;
+ 		break;
+ 
++	case IMAGE_FORMAT_G16R16F:
++		m_Size = 4;
++		m_RShift = 16;
++		m_GShift = 0;
++		m_BShift = 0;
++		m_AShift = 0;
++		m_RMask = 0xFFFF;
++		m_GMask = 0xFFFF;
++		m_BMask = 0x0;
++		m_AMask = 0x0;
++		m_nFlags |= PIXELWRITER_USING_FLOAT_FORMAT | PIXELWRITER_USING_16BIT_FLOAT_FORMAT;
++		break;
++
+ 	case IMAGE_FORMAT_RGBA16161616F:
+ 		m_Size = 8;
+ 		m_RShift = 0;
+@@ -164,6 +177,19 @@ FORCEINLINE_PIXEL void CPixelWriter::SetPixelMemory( ImageFormat format, void* p
+ 		m_nFlags |= PIXELWRITER_USING_FLOAT_FORMAT | PIXELWRITER_USING_16BIT_FLOAT_FORMAT;
+ 		break;
+ 
++	case IMAGE_FORMAT_R16F:
++		m_Size = 2;
++		m_RShift = 0;
++		m_GShift = 0;
++		m_BShift = 0;
++		m_AShift = 0;
++		m_RMask = 0xFFFF;
++		m_GMask = 0x0;
++		m_BMask = 0x0;
++		m_AMask = 0x0;
++		m_nFlags |= PIXELWRITER_USING_FLOAT_FORMAT;
++		break;
++
+ 	case IMAGE_FORMAT_RGBA8888:
+ #if defined( _X360 )
+ 	case IMAGE_FORMAT_LINEAR_RGBA8888:
 diff --git a/public/shaderapi/ishaderapi.h b/public/shaderapi/ishaderapi.h
 index 07448b08..177656b4 100644
 --- a/public/shaderapi/ishaderapi.h
