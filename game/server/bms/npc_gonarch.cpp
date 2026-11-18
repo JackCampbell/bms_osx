@@ -7,9 +7,14 @@
 #include "ai_basenpc.h"
 #include "ai_squadslot.h"
 #include "Sprite.h"
+#include "physics_prop_ragdoll.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
+#define	SF_GONARCH_SERVERSIDE_RAGDOLL	( 1 << 16 )
+#define SF_GONARCH_INSIDE_FOOTSTEPS	( 1 << 17 )
+#define	MIN_BLAST_DAMAGE		25.0f
+#define MIN_CRUSH_DAMAGE		20.0f
 extern const char *DetenatorIDToClassname( int iDetonatorID );
 
 ConVar g_Gonarch_hemorrhage( "g_Gonarch_hemorrhage", "1", 0, "If 1, guard will emit a bleeding particle effect when wounded." );
@@ -417,6 +422,44 @@ enum
 	SCHED_GONARCH_CHASE_MAPA_CAVES,	// 145
 };
 
+enum GONARCHSTATE_t
+{
+	GONARCHSTATE_IDLE = 0,
+	GONARCHSTATE_INTRO,
+	GONARCHSTATE_PHASE1_MAPA,
+	GONARCHSTATE_PHASE2_CHASEMAP,
+	GONARCHSTATE_FINAL_ARENA,
+	GONARCHSTATE_NOT_USED,
+	GONARCHSTATE_CUSTOM_AI,
+	GONARCHSTATE_BALL_SPIT,
+	GONARCHSTATE_BALL_WAVE,
+	GONARCHSTATE_SUMMON,
+	GONARCHSTATE_CHASE,
+	GONARCHSTATE_MORTAR,
+	GONARCHSTATE_CHARGE,
+	GONARCHSTATE_SHOCK_WAVE,
+	GONARCHSTATE_PHYSX,
+	GONARCHSTATE_PHYSX2,
+	GONARCHSTATE_MORTARSPAM,
+	GONARCHSTATE_IDLE_FOREVER,
+	GONARCHSTATE_MAPB_CLIFF,
+	GONARCHSTATE_FINAL_ARENA_3,
+	GONARCHSTATE_MORTAR_ACID,
+	GONARCHSTATE_CRYSTALCAVE_MAPC,
+	GONARCHSTATE_CHASE_MAPC,
+	GONARCHSTATE_GONA_RUN_TO_CAVE,
+};
+
+struct PhysicsObjectCriteria_t
+{
+	CBaseEntity *pTarget;
+	Vector	vecCenter;		// Center point to look around
+	float	flRadius;		// Radius to search within
+	float	flTargetCone;
+	bool	bPreferObjectsAlongTargetVector;	// Prefer objects that we can strike easily as we move towards our target
+	float	flNearRadius;						// If we won't hit the player with the object, but get this close, throw anyway
+};
+
 struct GON_ATK_STATE_t
 {
 	void Reset()
@@ -595,6 +638,28 @@ public:
 
 	CNPC_Gonarch();
 
+	class CNavigator : public CAI_ComponentWithOuter<CNPC_Gonarch, CAI_Navigator>
+	{
+		typedef CAI_ComponentWithOuter<CNPC_Gonarch, CAI_Navigator> BaseClass;
+	public:
+		CNavigator( CNPC_Gonarch *pOuter )
+			:	BaseClass( pOuter )
+		{
+		}
+
+		bool GetStoppingPath( CAI_WaypointList *pClippedWaypoints );
+	};
+
+	void	SetupStateData( GONARCHSTATE_t state );
+	void	SetupMortarParams( GONARCHSTATE_t state );
+	void	DestroyGlows( void );
+	void	CreateGlow( CSprite **pSprite, const char *pAttachName );
+	void	FoundEnemy( void );
+	void	LostEnemy( void );
+	bool	ShouldWatchEnemy( void );
+	unsigned char GetBleedingLevel( void ) const;
+	bool	RememberFailedPhysicsTarget( CBaseEntity *pTarget );
+
 private:
 	GonarchParams_t	myParams;	// 0xe38
 	int		m_nMortarUnknown7538;	// 0x7538 (SetupMortarParams)
@@ -614,7 +679,7 @@ private:
 	float	m_flMortarUnknown7570;
 	float	m_flMortarUnknown7574;
 	bool	m_bMortarUnknown7578;
-	int		m_nMortarUnknown757c;
+	int		m_iDeathTaunt;	// 0x757c (1 taunt, 2 teabag; read by SelectFailSchedule)
 	float	m_nFlinchActivity;	// 0x7580
 	int		m_nHeavyFlinchActivity;	// 0x7584 (SetHeavyDamageAnim)
 	bool	m_bPlayerInHealingPool;	// 0x7588
@@ -707,6 +772,45 @@ protected:
 	// sizeof 31216 (0x79f0)
 };
 
+static impactentry_t gonarchLinearTable[] =
+{
+	{ 100*100,	10 },
+	{ 250*250,	25 },
+	{ 350*350,	50 },
+	{ 500*500,	75 },
+	{ 1000*1000,100 },
+};
+
+static impactentry_t gonarchAngularTable[] =
+{
+	{  50* 50, 10 },
+	{ 100*100, 25 },
+	{ 150*150, 50 },
+	{ 200*200, 75 },
+};
+
+impactdamagetable_t gGonarchImpactDamageTable =
+{
+	gonarchLinearTable,
+	gonarchAngularTable,
+	
+	ARRAYSIZE(gonarchLinearTable),
+	ARRAYSIZE(gonarchAngularTable),
+
+	200*200,// minimum linear speed squared
+	180*180,// minimum angular speed squared (360 deg/s to cause spin/slice damage)
+	15,		// can't take damage from anything under 15kg
+
+	10,		// anything less than 10kg is "small"
+	5,		// never take more than 1 pt of damage from anything under 15kg
+	128*128,// <15kg objects must go faster than 36 in/s to do damage
+
+	45,		// large mass in kg 
+	2,		// large mass scale (anything over 500kg does 4X as much energy to read from damage table)
+	1,		// large mass falling scale
+	0,		// my min velocity
+};
+
 CNPC_Gonarch::CNPC_Gonarch()
 {
 	myParams.Reset();
@@ -730,7 +834,7 @@ CNPC_Gonarch::CNPC_Gonarch()
 	m_vecUnknown7634[0] = vec3_origin;
 	m_vecUnknown7634[2] = vec3_origin;
 
-	m_nMortarUnknown757c = 0;
+	m_iDeathTaunt = 0;
 	m_bNeedDamageThresholdEvent = false;
 	m_fDamageThreshold = FLT_MAX;
 	m_bUnknown7680 = false;
@@ -814,16 +918,17 @@ void CNPC_Gonarch::Activate()
 void CNPC_Gonarch::OnRestore()
 {
 	BaseClass::OnRestore();
+	SetupStateData( (GONARCHSTATE_t)m_tGSState );
 }
 
 Class_T CNPC_Gonarch::Classify()
 {
-	return BaseClass::Classify();
+	return CLASS_ALIEN_MONSTER;
 }
 
 float CNPC_Gonarch::GetAutoAimRadius()
 {
-	return BaseClass::GetAutoAimRadius();
+	return 2000.0f;
 }
 
 void CNPC_Gonarch::TraceAttack( CTakeDamageInfo const& a0, Vector const& a1, trace_t * a2, CDmgAccumulator* a3 )
@@ -834,6 +939,12 @@ void CNPC_Gonarch::TraceAttack( CTakeDamageInfo const& a0, Vector const& a1, tra
 void CNPC_Gonarch::Event_Killed( CTakeDamageInfo const& a0 )
 {
 	BaseClass::Event_Killed( a0 );
+
+	DestroyGlows();
+
+	// If I'm bleeding, stop due to decreased pressure of hemolymph after
+	// cessation of aortic contraction
+	m_iBleedingLevel = 0;
 }
 
 void CNPC_Gonarch::Touch( CBaseEntity* a0 )
@@ -843,6 +954,9 @@ void CNPC_Gonarch::Touch( CBaseEntity* a0 )
 
 void CNPC_Gonarch::UpdateOnRemove()
 {
+	DestroyGlows();
+
+	// Chain to the base class
 	BaseClass::UpdateOnRemove();
 }
 
@@ -861,12 +975,42 @@ void CNPC_Gonarch::StopLoopingSounds()
 
 bool CNPC_Gonarch::BecomeRagdollOnClient( Vector const& a0 )
 {
+	if ( !CanBecomeRagdoll() ) 
+		return false;
+
+	EmitSound( "NPC_Gonarch.Fallover" );
+
+	// Become server-side ragdoll if we're flagged to do it
+	if ( m_spawnflags & SF_GONARCH_SERVERSIDE_RAGDOLL )
+	{
+		CTakeDamageInfo	info;
+
+		// Fake the info
+		info.SetDamageType( DMG_GENERIC );
+		info.SetDamageForce( a0 );
+		info.SetDamagePosition( WorldSpaceCenter() );
+
+		CBaseEntity *pRagdoll = CreateServerRagdoll( this, 0, info, COLLISION_GROUP_NONE );
+
+		// Transfer our name to the new ragdoll
+		pRagdoll->SetName( GetEntityName() );
+		pRagdoll->SetCollisionGroup( COLLISION_GROUP_DEBRIS );
+		
+		// Get rid of our old body
+		UTIL_Remove(this);
+
+		return true;
+	}
+
 	return BaseClass::BecomeRagdollOnClient( a0 );
 }
 
 bool CNPC_Gonarch::CanBecomeRagdoll()
 {
-	return BaseClass::CanBecomeRagdoll();
+	if ( IsCurSchedule( SCHED_DIE ) )
+		return true;
+
+	return true;
 }
 
 void CNPC_Gonarch::HandleAnimEvent( animevent_t* a0 )
@@ -876,22 +1020,48 @@ void CNPC_Gonarch::HandleAnimEvent( animevent_t* a0 )
 
 void CNPC_Gonarch::PopulatePoseParameters()
 {
+	m_poseThrow = LookupPoseParameter("throw");
+	m_poseHead_Pitch = LookupPoseParameter("head_pitch");
+	m_poseHead_Yaw   = LookupPoseParameter("head_yaw" );
+
 	BaseClass::PopulatePoseParameters();
 }
 
 const impactdamagetable_t & CNPC_Gonarch::GetPhysicsImpactDamageTable()
 {
-	return BaseClass::GetPhysicsImpactDamageTable();
+	return gGonarchImpactDamageTable;
 }
 
 bool CNPC_Gonarch::HandleInteraction( int a0, void* a1, CBaseCombatCharacter* a2 )
 {
+	// Don't chase targets that other guards in our squad may be going after!
+	if ( a0 == g_interactionGonarchFoundPhysicsObject )
+	{
+		RememberFailedPhysicsTarget( (CBaseEntity *) a1 );
+		return true;
+	}
+
+	// Mark a shoved object as being free to pursue again
+	if ( a0 == g_interactionGonarchShovedPhysicsObject )
+	{
+		CBaseEntity *pObject = (CBaseEntity *) a1;
+		m_FailedPhysicsTargets.FindAndRemove( pObject );
+		return true;
+	}
+
 	return BaseClass::HandleInteraction( a0, a1, a2 );
 }
 
 Activity CNPC_Gonarch::NPC_TranslateActivity( Activity a0 )
 {
-	return BaseClass::NPC_TranslateActivity( a0 );
+	//See which run to use
+	if ( ( a0 == ACT_RUN ) && IsCurSchedule( SCHED_GONARCH_CHARGE ) )
+		return (Activity) ACT_GONARCH_CHARGE_RUN;
+
+	if ( ( a0 == ACT_RUN ) && ( m_iHealth <= (m_iMaxHealth/4) ) )
+		return (Activity) ACT_GONARCH_RUN_HURT;
+
+	return a0;
 }
 
 int CNPC_Gonarch::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
@@ -911,12 +1081,12 @@ int CNPC_Gonarch::OnTakeDamage_Dead( CTakeDamageInfo const& a0 )
 
 bool CNPC_Gonarch::ShouldGib( CTakeDamageInfo const& a0 )
 {
-	return BaseClass::ShouldGib( a0 );
+	return true;
 }
 
 CAI_Navigator * CNPC_Gonarch::CreateNavigator()
 {
-	return BaseClass::CreateNavigator();
+	return new CNavigator( this );
 }
 
 void CNPC_Gonarch::GatherConditions()
@@ -936,11 +1106,44 @@ int CNPC_Gonarch::SelectSchedule()
 
 int CNPC_Gonarch::SelectFailSchedule( int a0, int a1, int a2 )
 {
+	const char *pszSchedule = GetSchedule( a0 ) ? GetSchedule( a0 )->GetName() : "";
+
+	if ( m_iDeathTaunt == 1 )
+	{
+		m_iDeathTaunt = 0;
+		return SCHED_GONARCH_TAUNT_ON_DEATH;
+	}
+
+	if ( m_iDeathTaunt == 2 )
+	{
+		m_iDeathTaunt = 0;
+		return SCHED_GONARCH_TEABAG_ON_DEATH;
+	}
+
+	if ( a0 == SCHED_GONARCH_TEABAG_ON_DEATH || a0 == SCHED_GONARCH_TAUNT_ON_DEATH )
+	{
+		if ( m_tGSState == GONARCHSTATE_PHASE1_MAPA || m_tGSState == GONARCHSTATE_CUSTOM_AI || m_tGSState == GONARCHSTATE_FINAL_ARENA )
+			return SCHED_GONARCH_TAUNT_DANCE;
+
+		return SCHED_GONARCH_ROAR;
+	}
+
 	return BaseClass::SelectFailSchedule( a0, a1, a2 );
 }
 
 int CNPC_Gonarch::TranslateSchedule( int a0 )
 {
+	switch( a0 )
+	{
+	case SCHED_CHASE_ENEMY:
+		return SCHED_GONARCH_CHASE_ENEMY;
+		break;
+
+	case SCHED_RANGE_ATTACK1:
+		return SCHED_GONARCH_SPIT_MORTAR;
+		break;
+	}
+
 	return BaseClass::TranslateSchedule( a0 );
 }
 
@@ -957,21 +1160,50 @@ void CNPC_Gonarch::RunTask( Task_t const* a0 )
 void CNPC_Gonarch::BuildScheduleTestBits()
 {
 	BaseClass::BuildScheduleTestBits();
+
+	if ( m_tGSState != GONARCHSTATE_PHASE1_MAPA && m_tGSState != GONARCHSTATE_CUSTOM_AI && m_tGSState != GONARCHSTATE_FINAL_ARENA )
+	{
+		// Interrupt if we can shove something
+		if ( IsCurSchedule( SCHED_GONARCH_CHASE_ENEMY ) )
+		{
+			SetCustomInterruptCondition( COND_GONARCH_PHYSICS_TARGET );
+		}
+
+		// Once we commit to doing this, just do it!
+		if ( IsCurSchedule( SCHED_MELEE_ATTACK1 ) )
+		{
+			ClearCustomInterruptCondition( COND_ENEMY_OCCLUDED );
+		}
+	}
+
+	// Interrupt if we've been given a charge target
+	if ( IsCurSchedule( SCHED_GONARCH_CHARGE ) == false )
+	{
+		SetCustomInterruptCondition( COND_GONARCH_HAS_CHARGE_TARGET );
+	}
+
+	// Always take heavy damage
+	SetCustomInterruptCondition( COND_HEAVY_DAMAGE );
 }
 
 void CNPC_Gonarch::UpdateEfficiency( bool a0 )
 {
-	BaseClass::UpdateEfficiency( a0 );
+	SetEfficiency( ( GetSleepState() != AISS_AWAKE ) ? AIE_DORMANT : AIE_NORMAL );
+	SetMoveEfficiency( AIME_NORMAL );
 }
 
 bool CNPC_Gonarch::QueryHearSound( CSound* a0 )
 {
+	// Don't bother with danger sounds from antlions or other guards
+	if ( a0->SoundType() == SOUND_DANGER && a0->m_hOwner->Classify() == CLASS_BABYCRAB )
+		return false;
+
 	return BaseClass::QueryHearSound( a0 );
 }
 
 int CNPC_Gonarch::GetSoundInterests()
 {
-	return BaseClass::GetSoundInterests();
+	return (SOUND_WORLD|SOUND_COMBAT|SOUND_PLAYER|SOUND_DANGER);
 }
 
 void CNPC_Gonarch::DeathSound( CTakeDamageInfo const& a0 )
@@ -981,7 +1213,62 @@ void CNPC_Gonarch::DeathSound( CTakeDamageInfo const& a0 )
 
 float CNPC_Gonarch::MaxYawSpeed()
 {
-	return BaseClass::MaxYawSpeed();
+	Activity eActivity = GetActivity();
+
+	// Stay still
+	if (( eActivity == ACT_GONARCH_SEARCH ) || 
+		( eActivity == ACT_GONARCH_PEEK_ENTER ) || 
+		( eActivity == ACT_GONARCH_PEEK_EXIT ) || 
+		( eActivity == ACT_GONARCH_PEEK1 ) || 
+		( eActivity == ACT_GONARCH_PEEK_SIGHTED ) )
+		return 0.0f;
+
+	CBaseEntity *pEnemy = GetEnemy();
+
+	if ( pEnemy != NULL && pEnemy->IsPlayer() == false )
+		return 16.0f;
+
+	// Turn slowly when you're charging
+	if ( eActivity == ACT_GONARCH_CHARGE_START || eActivity == ACT_GONARCH_CHARGE_START_QUICK )
+		return 4.0f;
+
+	// Allow a better turning rate when moving quickly but not charging the player
+	if ( ( eActivity == ACT_GONARCH_CHARGE_RUN ) && IsCurSchedule( SCHED_GONARCH_CHARGE ) == false )
+		return 16.0f;
+
+	// Turn more slowly as we close in on our target
+	if ( eActivity == ACT_GONARCH_CHARGE_RUN )
+	{
+		if ( pEnemy == NULL )
+			return 2.0f;
+
+		float dist = UTIL_DistApprox2D( GetEnemy()->WorldSpaceCenter(), WorldSpaceCenter() );
+
+		if ( dist > 512 )
+			return 8.0f;
+
+		//FIXME: Alter by skill level
+		float yawSpeed = RemapVal( dist, 0, 512, 1.0f, 2.0f );
+		yawSpeed = clamp( yawSpeed, 1.0f, 2.0f );
+
+		return yawSpeed;
+	}
+
+	if ( eActivity == ACT_GONARCH_CHARGE_STOP )
+		return 8.0f;
+
+	switch( eActivity )
+	{
+	case ACT_TURN_LEFT:
+	case ACT_TURN_RIGHT:
+		return 40.0f;
+		break;
+	
+	case ACT_RUN:
+	default:
+		return 20.0f;
+		break;
+	}
 }
 
 float CNPC_Gonarch::StepHeight() const
@@ -991,6 +1278,10 @@ float CNPC_Gonarch::StepHeight() const
 
 bool CNPC_Gonarch::OverrideMove( float a0 )
 {
+	// If the guard's charging, we're handling the movement
+	if ( IsCurSchedule( SCHED_GONARCH_CHARGE ) )
+		return true;
+
 	return BaseClass::OverrideMove( a0 );
 }
 
@@ -1021,11 +1312,64 @@ bool CNPC_Gonarch::IsLightDamage( CTakeDamageInfo const& a0 )
 
 bool CNPC_Gonarch::IsHeavyDamage( CTakeDamageInfo const& a0 )
 {
-	return BaseClass::IsHeavyDamage( a0 );
+	// Struck by blast
+	if ( a0.GetDamageType() & DMG_BLAST )
+	{
+		if ( a0.GetDamage() > MIN_BLAST_DAMAGE )
+			return true;
+	}
+
+	// Struck by large object
+	if ( a0.GetDamageType() & DMG_CRUSH )
+	{
+		IPhysicsObject *pPhysObject = a0.GetInflictor()->VPhysicsGetObject();
+
+		if ( ( pPhysObject != NULL ) && ( pPhysObject->GetGameFlags() & FVPHYSICS_WAS_THROWN ) )
+		{
+			// If we're under half health, stop being interrupted by heavy damage
+			if ( GetHealth() < (GetMaxHealth() * 0.25) )
+				return false;
+
+			// Ignore physics damages that don't do much damage
+			if ( a0.GetDamage() < MIN_CRUSH_DAMAGE )
+				return false;
+
+			return true;
+		}
+
+		return false;
+	}
+
+	if ( a0.GetDamageType() & DMG_ENERGYBEAM )
+	{
+		if ( a0.GetDamage() > MIN_BLAST_DAMAGE )
+			return true;
+	}
+
+	return false;
 }
 
 bool CNPC_Gonarch::ShouldProbeCollideAgainstEntity( CBaseEntity* a0 )
 {
+	if ( a0->Classify() == CLASS_BABYCRAB )
+		return false;
+
+	if ( m_iszPhysicsPropClass != a0->m_iClassname )
+		return BaseClass::ShouldProbeCollideAgainstEntity( a0 );
+
+	if ( m_hPhysicsTarget == a0 )
+		return false;
+
+	if ( a0->GetMoveType() == MOVETYPE_VPHYSICS )
+	{
+		IPhysicsObject *pPhysObj = a0->VPhysicsGetObject();
+
+		if( pPhysObj && pPhysObj->GetMass() <= sk_gonarch_throw_mass_max.GetFloat() )
+		{
+			return false;
+		}
+	}
+
 	return BaseClass::ShouldProbeCollideAgainstEntity( a0 );
 }
 
@@ -1087,6 +1431,131 @@ int CNPC_Gonarch::SelectScheduleMapCChase()
 int CNPC_Gonarch::SelectScheduleMapACaveRun()
 {
 	return 0;
+}
+
+bool CNPC_Gonarch::CNavigator::GetStoppingPath( CAI_WaypointList *pClippedWaypoints )
+{
+	return BaseClass::GetStoppingPath( pClippedWaypoints );
+}
+
+void CNPC_Gonarch::DestroyGlows( void )
+{
+	if ( m_hCaveGlow[0] )
+	{
+		UTIL_Remove( m_hCaveGlow[0] );
+
+		// reset it to NULL in case there is a double death cleanup for some reason.
+		m_hCaveGlow[0] = NULL;
+	}
+
+	if ( m_hCaveGlow[1] )
+	{
+		UTIL_Remove( m_hCaveGlow[1] );
+
+		// reset it to NULL in case there is a double death cleanup for some reason.
+		m_hCaveGlow[1] = NULL;
+	}
+}
+
+void CNPC_Gonarch::CreateGlow( CSprite **pSprite, const char *pAttachName )
+{
+	if ( pSprite == NULL )
+		return;
+
+	// Create the glow sprite
+	*pSprite = CSprite::SpriteCreate( "sprites/grubflare1.vmt", GetLocalOrigin(), false );
+	Assert( *pSprite );
+	if ( *pSprite == NULL )
+		return;
+
+	(*pSprite)->TurnOn();
+	(*pSprite)->SetTransparency( kRenderWorldGlow, 156, 169, 121, 164, kRenderFxNoDissipation );
+	(*pSprite)->SetScale( 1.0f );
+	(*pSprite)->SetGlowProxySize( 16.0f );
+	int nAttachment = LookupAttachment( pAttachName );
+	(*pSprite)->SetParent( this, nAttachment );
+	(*pSprite)->SetLocalOrigin( vec3_origin );
+
+	// Don't uselessly animate, we're a static sprite!
+	(*pSprite)->SetThink( NULL );
+	(*pSprite)->SetNextThink( TICK_NEVER_THINK );
+}
+
+bool CNPC_Gonarch::RememberFailedPhysicsTarget( CBaseEntity *pTarget )
+{
+	// Already in the list?
+	if ( m_FailedPhysicsTargets.Find( pTarget ) != m_FailedPhysicsTargets.InvalidIndex() )
+		return true;
+
+	// We're not holding on to any more
+	if ( ( m_FailedPhysicsTargets.Count() + 1 ) > MAX_FAILED_PHYSOBJECTS )
+		return false;
+
+	m_FailedPhysicsTargets.AddToTail( pTarget );
+
+	return true;
+}
+
+void CNPC_Gonarch::FoundEnemy( void )
+{
+	m_flAngerNoiseTime = gpGlobals->curtime + 2.0f;
+	SetState( NPC_STATE_COMBAT );
+}
+
+void CNPC_Gonarch::LostEnemy( void )
+{
+	m_flSearchNoiseTime = gpGlobals->curtime + 2.0f;
+	SetState( NPC_STATE_ALERT );
+
+	m_OnLostPlayer.FireOutput( this, this );
+}
+
+bool CNPC_Gonarch::ShouldWatchEnemy( void )
+{
+	Activity nActivity = GetActivity();
+
+	if ( ( nActivity == ACT_GONARCH_SEARCH ) || 
+		 ( nActivity == ACT_GONARCH_PEEK_ENTER ) || 
+		 ( nActivity == ACT_GONARCH_PEEK_EXIT ) || 
+		 ( nActivity == ACT_GONARCH_PEEK1 ) || 
+		 ( nActivity == ACT_GONARCH_PEEK_SIGHTED ) || 
+		 ( nActivity == ACT_GONARCH_SHOVE_PHYSOBJECT ) || 
+		 ( nActivity == ACT_GONARCH_PHYSHIT_FR ) || 
+		 ( nActivity == ACT_GONARCH_PHYSHIT_FL ) || 
+		 ( nActivity == ACT_GONARCH_PHYSHIT_RR ) || 
+		 ( nActivity == ACT_GONARCH_PHYSHIT_RL ) || 
+		 ( nActivity == ACT_GONARCH_CHARGE_CRASH ) || 
+		 ( nActivity == ACT_GONARCH_CHARGE_HIT ) ||
+		 ( nActivity == ACT_GONARCH_CHARGE_ANTICIPATION ) )
+	{
+		return false;
+	}
+
+	return true;
+}
+
+unsigned char CNPC_Gonarch::GetBleedingLevel( void ) const
+{
+	if ( m_iHealth > ( m_iMaxHealth >> 1 ) )
+	{	// greater than 50%
+		return 0;
+	}
+	else if ( m_iHealth > ( m_iMaxHealth >> 2 ) )
+	{	// less than 50% but greater than 25%
+		return 1;
+	}
+	else
+	{
+		return 2;
+	}
+}
+
+void CNPC_Gonarch::SetupStateData( GONARCHSTATE_t state )
+{
+}
+
+void CNPC_Gonarch::SetupMortarParams( GONARCHSTATE_t state )
+{
 }
 
 void CNPC_Gonarch::SelectModel()
