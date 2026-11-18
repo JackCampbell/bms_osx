@@ -57,7 +57,7 @@ public:
 
 	virtual float	GetZFromLevel( int iLevel ) const;
 	int				GetLevelFromDeltaZ( float flDeltaZ ) const;
-	float			VecToYaw( const Vector &vecDir );
+	static float	VecToYaw( const Vector &vecDir );
 
 protected:
 	enum

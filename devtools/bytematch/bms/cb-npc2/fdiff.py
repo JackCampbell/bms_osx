@@ -83,16 +83,20 @@ def mem_size(ins):
 
 def retail_lines(im, addr, size):
     out = []
+    cx_pic = False
     for ins in cs.disasm(im.bytes_at(addr, size), addr):
         txt = f'{ins.mnemonic} {ins.op_str}'
         key = txt
         if ins.group(capstone.CS_GRP_CALL) or ins.group(capstone.CS_GRP_JUMP):
-            k = norm_target(ins, addr, size, lambda t: im.name_at(t) or hex(t))
+            k = norm_target(ins, addr, size, lambda t: (im.name_at(t) or hex(t)).replace('@plt', ''))
             if k:
                 key = k
-        elif ins.mnemonic == 'add' and ins.op_str.startswith('ebx, 0x'):
-            key = 'add ebx, GOTPC'
+                cx_pic = cx_pic or k.endswith('get_pc_thunk.cx')
+        elif ins.mnemonic == 'add' and (ins.op_str.startswith('ebx, 0x') or (cx_pic and ins.op_str.startswith('ecx, 0x'))):
+            key = f'add {ins.op_str[:3]}, GOTPC'
         else:
+            if cx_pic:
+                txt = txt.replace('[ecx', '[ebx')
             m = MEMRX.search(txt)
             if m:
                 disp = int(m.group(2) or '0', 0) * (1 if m.group(1) != '-' else -1)
@@ -171,9 +175,9 @@ class Obj:
                 if typ in (2, 4):          # PC32 / PLT32
                     key = f'{ins.mnemonic} {sym.name}'
                 elif typ == 10:            # GOTPC
-                    key = 'add ebx, GOTPC'
+                    key = f'add {ins.op_str[:3]}, GOTPC'
                 elif typ == 9:             # GOTOFF
-                    key = MEMRX.sub(f'[{self.symname(sym, addend, ins)}]', txt)
+                    key = MEMRX.sub(f'[{self.symname(sym, addend, ins)}]', txt.replace('[ecx', '[ebx'))
                 elif typ in (3, 43):       # GOT32
                     key = MEMRX.sub(f'[{sym.name}@GOT]', txt)
                 else:

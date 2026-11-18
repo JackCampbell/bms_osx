@@ -95,10 +95,12 @@ int CNPC_Tentacle::GetLevelFromDeltaZ( float flDeltaZ ) const
 
 float CNPC_Tentacle::VecToYaw( const Vector &vecDir )
 {
-	if ( vecDir.y == 0 || vecDir.x == 0 )
-		return 0;
-
-	return RAD2DEG( atan2( vecDir.y, vecDir.x ) );
+	float flYaw = 0;
+	if ( vecDir.y != 0 && vecDir.x != 0 )
+	{
+		flYaw = RAD2DEG( atan2( vecDir.y, vecDir.x ) );
+	}
+	return flYaw;
 }
 
 int CNPC_Tentacle::SelectSchedule( void )
@@ -113,10 +115,7 @@ int CNPC_Tentacle::SelectSchedule( void )
 	if ( !pPlayer )
 		return SCHED_TENTACLE_IDLE;
 
-	if ( ( pPlayer->GetAbsOrigin() - GetAbsOrigin() ).Length2D() > 600.0f )
-		return SCHED_TENTACLE_IDLE;
-
-	return SCHED_TENTACLE_ATTACK_RANDOM;
+	return ( ( pPlayer->GetAbsOrigin() - GetAbsOrigin() ).Length2D() > 600.0f ) ? SCHED_TENTACLE_IDLE : SCHED_TENTACLE_ATTACK_RANDOM;
 }
 
 bool CNPC_Tentacle::CreateVPhysics( void )
