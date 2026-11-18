@@ -8,6 +8,9 @@
 #include "ai_utils.h"
 #include "dopplereffecthelper.h"
 
+#include "particle_parse.h"
+#include "movevars_shared.h"
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -107,6 +110,18 @@ public:
 	virtual IMotionEvent::simresult_e Simulate( IPhysicsMotionController* a0, IPhysicsObject* a1, float a2, Vector& a3, Vector& a4 );
 	void InputThrowObject( inputdata_t &inputdata );
 
+	void AttackSound();
+	void LiftSound();
+	void ThrowSound();
+	float GetChosenThrowObjectMass() const;
+	float GetChosenThrowObjectLiftDuration() const;
+	void PlanNewAttackAltitude();
+	void DestoryMotionController();
+	bool ShouldIgnoreCurrentFailedTask();
+	void OnCurrentTaskComplete();
+	void OnCurrentTaskFailed();
+	void TaskComplete();
+
 	DEFINE_CUSTOM_AI;
 
 private:
@@ -115,7 +130,7 @@ private:
 	CAI_ShotRegulator	m_BallRegulator;	// 0xec8
 	CAI_ShotRegulator	m_ShotRegulator2;	// 0xee8
 	CDopplerEffectHelper	m_HoverSound;	// 0xf08
-	char	m_pad_f1c[4];
+	IPhysicsMotionController	*m_pController;	// 0xf1c
 	EHANDLE	m_hChosenThrowObj;	// 0xf20
 	short	m_poseMove[2];	// 0xf24
 	short	m_poseHead[3];	// 0xf28
@@ -141,7 +156,7 @@ void CNPC_AlienController::Precache()
 
 Class_T CNPC_AlienController::Classify()
 {
-	return BaseClass::Classify();
+	return CLASS_ALIEN_CONTROLLER;
 }
 
 int CNPC_AlienController::OnTakeDamage( CTakeDamageInfo const& a0 )
@@ -156,6 +171,10 @@ void CNPC_AlienController::Event_Killed( CTakeDamageInfo const& a0 )
 
 void CNPC_AlienController::UpdateOnRemove()
 {
+	DestoryMotionController();
+	StopParticleEffects( m_hChosenThrowObj );
+	StopParticleEffects( this );
+
 	BaseClass::UpdateOnRemove();
 }
 
@@ -176,6 +195,13 @@ void CNPC_AlienController::GatherConditions()
 
 void CNPC_AlienController::OnScheduleChange()
 {
+	if ( IsCurSchedule( SCHED_CONTROLLER_PHYS_OBJECT ) )
+	{
+		StopParticleEffects( m_hChosenThrowObj );
+		VacateStrategySlot();
+		DestoryMotionController();
+	}
+
 	BaseClass::OnScheduleChange();
 }
 
@@ -184,9 +210,12 @@ int CNPC_AlienController::SelectSchedule()
 	return BaseClass::SelectSchedule();
 }
 
-int CNPC_AlienController::TranslateSchedule( int a0 )
+int CNPC_AlienController::TranslateSchedule( int scheduleType )
 {
-	return BaseClass::TranslateSchedule( a0 );
+	if ( scheduleType == SCHED_RANGE_ATTACK1 )
+		return SCHED_CONTROLLER_RANGE_ATTACK1;
+
+	return BaseClass::TranslateSchedule( scheduleType );
 }
 
 void CNPC_AlienController::StartTask( Task_t const* a0 )
@@ -212,26 +241,51 @@ void CNPC_AlienController::TaskFail( char const* a0 )
 void CNPC_AlienController::BuildScheduleTestBits()
 {
 	BaseClass::BuildScheduleTestBits();
+
+	if ( IsPlayingGesture( (Activity) ACT_CONTROLLER_ATTACK_HANDS ) || IsPlayingGesture( (Activity) ACT_CONTROLLER_ATTACK_BOTH ) )
+	{
+		if ( m_BallRegulator.IsInRestInterval() )
+			ClearCustomInterruptCondition( COND_CAN_RANGE_ATTACK1 );
+	}
+	else if ( IsPlayingGesture( (Activity) ACT_CONTROLLER_ATTACK_HEAD ) && m_ShotRegulator2.IsInRestInterval() )
+	{
+		ClearCustomInterruptCondition( COND_CAN_RANGE_ATTACK1 );
+	}
 }
 
-void CNPC_AlienController::DeathSound( CTakeDamageInfo const& a0 )
+void CNPC_AlienController::DeathSound( const CTakeDamageInfo &info )
 {
-	BaseClass::DeathSound( a0 );
+	EmitSound( "npc_sounds_alien_controller.Die" );
 }
 
 void CNPC_AlienController::AlertSound()
 {
-	BaseClass::AlertSound();
+	EmitSound( "npc_sounds_alien_controller.Alert" );
 }
 
 void CNPC_AlienController::IdleSound()
 {
-	BaseClass::IdleSound();
+	EmitSound( "npc_sounds_alien_controller.Idle" );
 }
 
-void CNPC_AlienController::PainSound( CTakeDamageInfo const& a0 )
+void CNPC_AlienController::PainSound( const CTakeDamageInfo &info )
 {
-	BaseClass::PainSound( a0 );
+	EmitSound( "npc_sounds_alien_controller.Pain" );
+}
+
+void CNPC_AlienController::AttackSound()
+{
+	EmitSound( "npc_sounds_alien_controller.Attack" );
+}
+
+void CNPC_AlienController::LiftSound()
+{
+	EmitSound( "npc_sounds_alien_controller.Lift" );
+}
+
+void CNPC_AlienController::ThrowSound()
+{
+	EmitSound( "npc_sounds_alien_controller.Throw" );
 }
 
 bool CNPC_AlienController::MovementCost( int a0, Vector const& a1, Vector const& a2, int a3, int a4, float* a5 )
@@ -244,9 +298,15 @@ bool CNPC_AlienController::OverrideMove( float a0 )
 	return BaseClass::OverrideMove( a0 );
 }
 
-int CNPC_AlienController::RangeAttack1Conditions( float a0, float a1 )
+int CNPC_AlienController::RangeAttack1Conditions( float flDot, float flDist )
 {
-	return BaseClass::RangeAttack1Conditions( a0, a1 );
+	if ( GetNextAttack() > gpGlobals->curtime )
+		return 0;
+
+	if ( !IsPlayingGesture( (Activity) ACT_CONTROLLER_ATTACK_LIFT ) && !IsPlayingGesture( (Activity) ACT_CONTROLLER_ATTACK_THROW ) )
+		return COND_CAN_RANGE_ATTACK1;
+
+	return 0;
 }
 
 void CNPC_AlienController::ValidateGoalPosition( Vector& a0 )
@@ -276,27 +336,27 @@ void CNPC_AlienController::SetPoses( float const& a0 )
 
 float CNPC_AlienController::GetMaxSpeed()
 {
-	return BaseClass::GetMaxSpeed();
+	return sk_controller_max_linear_speed.GetFloat();
 }
 
 Vector CNPC_AlienController::GetLinearAccel()
 {
-	return BaseClass::GetLinearAccel();
+	return Vector( sk_controller_max_linear_accel_f.GetFloat(), sk_controller_max_linear_accel_r.GetFloat(), sk_controller_max_linear_accel_u.GetFloat() );
 }
 
 Vector2D CNPC_AlienController::GetThetaPitchLimit()
 {
-	return BaseClass::GetThetaPitchLimit();
+	return Vector2D( -5, 10 );
 }
 
 Vector2D CNPC_AlienController::GetThetaRollLimit()
 {
-	return BaseClass::GetThetaRollLimit();
+	return Vector2D( -10, 10 );
 }
 
 Vector CNPC_AlienController::GetMaxAngularAccel()
 {
-	return BaseClass::GetMaxAngularAccel();
+	return Vector( 100, 300, 100 );
 }
 
 bool CNPC_AlienController::CreateBehaviors()
@@ -306,13 +366,95 @@ bool CNPC_AlienController::CreateBehaviors()
 	return BaseClass::CreateBehaviors();
 }
 
-IMotionEvent::simresult_e CNPC_AlienController::Simulate( IPhysicsMotionController* a0, IPhysicsObject* a1, float a2, Vector& a3, Vector& a4 )
+IMotionEvent::simresult_e CNPC_AlienController::Simulate( IPhysicsMotionController *pController, IPhysicsObject *pObject, float deltaTime, Vector &linear, AngularImpulse &angular )
 {
-	return IMotionEvent::SIM_NOTHING;
+	if ( !pObject )
+		return SIM_NOTHING;
+
+	linear.Init();
+	linear.z = sv_gravity.GetFloat();
+
+	angular += RandomAngularImpulse( -300, 300 );
+
+	return SIM_GLOBAL_ACCELERATION;
 }
 
 void CNPC_AlienController::InputThrowObject( inputdata_t &inputdata )
 {
+	m_hChosenThrowObj = inputdata.value.Entity();
+}
+
+float CNPC_AlienController::GetChosenThrowObjectMass() const
+{
+	float flMass = 0.0f;
+
+	CBaseEntity *pObject = m_hChosenThrowObj;
+	if ( pObject && pObject->VPhysicsGetObject() )
+		flMass = pObject->VPhysicsGetObject()->GetMass();
+
+	return flMass;
+}
+
+float CNPC_AlienController::GetChosenThrowObjectLiftDuration() const
+{
+	float flDuration = sk_controller_lift_duration.GetFloat();
+	if ( flDuration <= 1.5f )
+		flDuration = 1.5f;
+
+	float flScale = 1.0f;
+	float flMass = GetChosenThrowObjectMass();
+	if ( flMass > 0.0f )
+		flScale = flMass / 120.0f;
+
+	float flResult = flDuration * flScale;
+	if ( flResult <= 0.75f )
+		flResult = 0.75f;
+
+	return flResult;
+}
+
+void CNPC_AlienController::PlanNewAttackAltitude()
+{
+	m_flFlightAltitude = random->RandomFloat( 100, 400 );
+}
+
+void CNPC_AlienController::DestoryMotionController()
+{
+	if ( m_pController )
+	{
+		m_pController->ClearObjects();
+		physenv->DestroyMotionController( m_pController );
+		m_pController = NULL;
+	}
+}
+
+bool CNPC_AlienController::ShouldIgnoreCurrentFailedTask()
+{
+	if ( !IsCurSchedule( SCHED_CONTROLLER_TAKE_CONTROL_OVER_SLAVES ) )
+		return false;
+
+	int iTask = GetTask()->iTask;
+	return iTask != TASK_CONTROLLER_FIND_AND_SELECT_SLAVE && iTask != TASK_CONTROLLER_TAKE_OWNERSHIP_OVER_SELECTED_SLAVE;
+}
+
+void CNPC_AlienController::OnCurrentTaskComplete()
+{
+	if ( GetTask()->iTask == TASK_CONTROLLER_OBJ_LIFT && m_hChosenThrowObj )
+		StopParticleEffects( m_hChosenThrowObj );
+}
+
+void CNPC_AlienController::OnCurrentTaskFailed()
+{
+	if ( GetTask()->iTask == TASK_CONTROLLER_OBJ_LIFT && m_hChosenThrowObj )
+		StopParticleEffects( m_hChosenThrowObj );
+}
+
+void CNPC_AlienController::TaskComplete()
+{
+	if ( GetTask()->iTask == TASK_CONTROLLER_OBJ_LIFT && m_hChosenThrowObj )
+		StopParticleEffects( m_hChosenThrowObj );
+
+	CAI_BaseNPC::TaskComplete();
 }
 
 // Generated by devtools/bytematch/bms/datatables/cppgen.py from server_srv.so.
