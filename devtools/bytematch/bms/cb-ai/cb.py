@@ -7,6 +7,7 @@ usage: cb.py build [tu-substr ...]     compile TUs (default: all lane files) int
        cb.py diff <tu-substr> <regex> [lines]   side-by-side disassembly (fndiff.py)
        cb.py tdiff <tu-substr> <mangled|/regex/> [-n N] [--retail-only]   symbolized side-by-side (tdiff.py)
        cb.py variants <tu-substr> <fn-regex> <src.cpp ...>   compile candidate copies of a TU, report matches
+       cb.py hvariants <tu-substr> <fn-regex> <header> <hdr.h ...>   same, with header variants
        cb.py rmiss <tu-substr ...>     annotated retail disassembly of every non-exact function
        cb.py dec <tu-substr ...> [-a]  headless-Ghidra C of non-exact (-a: all) retail functions -> DEC/<tu>.c
        cb.py stop                      stop the persistent scout container
@@ -280,6 +281,30 @@ def main():
             print(os.path.join(DEC, stem + '.c'))
     elif cmd == 'variants':
         variants(select(rest[:1])[0], rest[1], rest[2:])
+    elif cmd == 'hvariants':
+        # header variants: each TU copy includes a copy of the header right after cbase.h,
+        # so the header's include guard skips the real one
+        import tempfile
+        f = select(rest[:1])[0]
+        hdr = rest[2]
+        src = open(os.path.join(TREE, f)).read()
+        hdir = os.path.dirname(os.path.join(TREE, hdr))
+        hstem = os.path.splitext(os.path.basename(hdr))[0]
+        tmpd = tempfile.mkdtemp(prefix='cbai_hv')
+        copies, hcopies = [], []
+        for i, hv in enumerate(rest[3:]):
+            hname = f'{hstem}__hv{i}.h'
+            shutil_copy = __import__('shutil').copy
+            shutil_copy(hv, os.path.join(hdir, hname))
+            hcopies.append(os.path.join(hdir, hname))
+            p = os.path.join(tmpd, f'v{i}.cpp')
+            open(p, 'w').write(src.replace('#include "cbase.h"\n', f'#include "cbase.h"\n#include "{hname}"\n', 1))
+            copies.append(p)
+        try:
+            variants(f, rest[1], copies)
+        finally:
+            for h in hcopies:
+                os.remove(h)
     elif cmd == 'stop':
         subprocess.run(['docker', 'rm', '-f', CONTAINER])
     else:

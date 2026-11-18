@@ -18,15 +18,31 @@ public:
 	DECLARE_CLASS( CAI_BaseFlyer, CAI_BaseAviator<CAI_BaseNPC> );
 	DECLARE_DATADESC();
 
-	virtual Activity NPC_TranslateActivity( Activity a0 );
-	virtual int SelectSchedule();
-	virtual int TranslateSchedule( int a0 );
-	virtual void StartTask( Task_t const* a0 );
-	virtual bool IsActivityMovementPhased( Activity a0 );
-	virtual bool MovementCost( int a0, Vector const& a1, Vector const& a2, int a3, int a4, float* a5 );
-	virtual Activity TranslateActivity( Activity a0 );
+	virtual Activity NPC_TranslateActivity( Activity eNewActivity );
+	virtual int		SelectSchedule( void );
+	virtual int		TranslateSchedule( int scheduleType );
+	virtual void	StartTask( const Task_t *pTask );
+	virtual bool	IsActivityMovementPhased( Activity activity );
+	virtual bool	MovementCost( int moveType, const Vector &vecStart, const Vector &vecEnd, int iSrcNode, int iDestNode, float *pCost );
+	virtual Activity TranslateActivity( Activity baseAct );
 
 	DEFINE_CUSTOM_AI;
+
+	enum
+	{
+		SCHED_FLYER_PATROL = BaseClass::NEXT_SCHEDULE,
+		SCHED_FLYER_CHASE_ENEMY,
+		SCHED_FLYER_CHASE_ENEMY_FAILED,
+		NEXT_SCHEDULE,
+
+		// One task and one condition, neither registered with the schedule
+		// provider (derived classes start at LAST_SHARED_* + 1).
+		TASK_FLYER_UNKNOWN = BaseClass::NEXT_TASK,
+		NEXT_TASK,
+
+		COND_FLYER_UNKNOWN = BaseClass::NEXT_CONDITION,
+		NEXT_CONDITION,
+	};
 
 protected:
 	// members are the aviator template's; DEFINE_CUSTOM_AI's schedule loader ends the object (sizeof 0xe68)
