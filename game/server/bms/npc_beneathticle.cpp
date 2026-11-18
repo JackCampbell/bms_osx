@@ -1,6 +1,8 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 
 #include "cbase.h"
+#include "particle_parse.h"
+#include "props.h"
 #include "ai_basenpc.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -63,6 +65,21 @@ void CNPC_Beneathticle::Spawn()
 void CNPC_Beneathticle::Precache()
 {
 	BaseClass::Precache();
+
+	PrecacheModel( "models/xenians/barnacle_underwater.mdl" );
+	PrecacheModel( "models/props_junk/rock001a.mdl" );
+
+	PrecacheParticleSystem( "barnacle_slime" );
+	PrecacheParticleSystem( "barnacle_bite_red" );
+	PrecacheParticleSystem( "barnacle_bite_yellow" );
+
+	PrecacheScriptSound( "NPC_Barnacle.Digest" );
+	PrecacheScriptSound( "NPC_Barnacle.Scream" );
+	PrecacheScriptSound( "NPC_Barnacle.PullPant" );
+	PrecacheScriptSound( "NPC_Barnacle.TongueStretch" );
+	PrecacheScriptSound( "NPC_Barnacle.FinalBite" );
+	PrecacheScriptSound( "NPC_Barnacle.Die" );
+	PrecacheScriptSound( "NPC_Barnacle.BreakNeck" );
 }
 
 void CNPC_Beneathticle::Activate()

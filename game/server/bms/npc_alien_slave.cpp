@@ -1,6 +1,8 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 
 #include "cbase.h"
+#include "particle_parse.h"
+#include "props.h"
 #include "ai_baseactor.h"
 #include "ai_default.h"
 
@@ -122,6 +124,35 @@ void CNPC_AlienSlave::Spawn()
 
 void CNPC_AlienSlave::Precache()
 {
+	m_nLightningSprite = PrecacheModel( "sprites/lgtning.vmt" );
+	PrecacheParticleSystem( "vortigaunt_zap" );
+	PrecacheModel( "sprites/vortring1.vmt" );
+
+	PrecacheScriptSound( "NPC_Vortigaunt.ZapPowerup" );
+	PrecacheScriptSound( "NPC_Vortigaunt.ClawBeam" );
+	PrecacheScriptSound( "NPC_Vortigaunt.Swing" );
+	PrecacheScriptSound( "NPC_Vortigaunt.StartShootLoop" );
+	PrecacheScriptSound( "NPC_Vortigaunt.FootstepLeft" );
+	PrecacheScriptSound( "NPC_Vortigaunt.FootstepRight" );
+	PrecacheScriptSound( "NPC_Vortigaunt.Explode" );
+	PrecacheScriptSound( "NPC_Vortigaunt.Pain" );
+	PrecacheScriptSound( "NPC_Vortigaunt.Death" );
+	PrecacheScriptSound( "NPC_Vortigaunt.Alert" );
+	PrecacheScriptSound( "NPC_Vortigaunt.Idle" );
+	PrecacheScriptSound( "NPC_Vortigaunt.Alert_Idle" );
+	PrecacheScriptSound( "NPC_Vortigaunt.DispelStart" );
+	PrecacheScriptSound( "NPC_Vortigaunt.DispelImpact" );
+
+	PrecacheParticleSystem( "vortigaunt_zap" );
+	PrecacheParticleSystem( "vortigaunt_beam" );
+	PrecacheParticleSystem( "vortigaunt_beam_charge" );
+	PrecacheParticleSystem( "vortigaunt_hand_glow" );
+	PrecacheMaterial( "sprites/light_glow02_add" );
+	PrecacheParticleSystem( "vortigaunt_evil_eye_test" );
+	PrecacheParticleSystem( "telekinesis" );
+
+	PropBreakablePrecacheAll( MAKE_STRING( "models/vortigaunt_slave.mdl" ) );
+
 	BaseClass::Precache();
 }
 

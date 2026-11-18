@@ -1,6 +1,8 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 
 #include "cbase.h"
+#include "particle_parse.h"
+#include "props.h"
 #include "ai_baseactor.h"
 #include "physics_bone_follower.h"
 #include "triggers.h"
@@ -99,6 +101,16 @@ void CNPC_Gargantua::Spawn()
 
 void CNPC_Gargantua::Precache()
 {
+	UTIL_PrecacheOther( "env_gargantua_flame" );
+	PropBreakablePrecacheAll( MAKE_STRING( "models/xenians/garg.mdl" ) );
+
+	PrecacheScriptSound( "npc_sounds_gargantua.AnnounceAttack" );
+	PrecacheScriptSound( "npc_sounds_gargantua.Footstep" );
+	PrecacheScriptSound( "npc_sounds_gargantua.Idle" );
+	PrecacheScriptSound( "npc_sounds_gargantua.Alert" );
+	PrecacheScriptSound( "npc_sounds_gargantua.Pain" );
+	PrecacheScriptSound( "npc_sounds_gargantua.Die" );
+
 	BaseClass::Precache();
 }
 

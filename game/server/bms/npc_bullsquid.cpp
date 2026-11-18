@@ -1,12 +1,14 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 
 #include "cbase.h"
+#include "particle_parse.h"
 #include "props.h"
 #include "ai_behavior.h"
 #include "ai_blended_movement.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
+extern const char *DetenatorIDToClassname( int iDetonatorID );
 
 ConVar sk_bullsquid_health( "sk_bullsquid_health", "0", 0 );
 ConVar sk_bullsquid_whip_dmg( "sk_bullsquid_whip_dmg", "0", 0 );
@@ -81,6 +83,18 @@ void CNPC_Bullsquid::Spawn()
 
 void CNPC_Bullsquid::Precache()
 {
+	UTIL_PrecacheOther( DetenatorIDToClassname( 7 ) );
+
+	PrecacheModel( "models/spitball_large.mdl" );
+	PrecacheModel( "models/spitball_small.mdl" );
+
+	PropBreakablePrecacheAll( MAKE_STRING( "models/xenians/bullsquid.mdl" ) );
+
+	PrecacheScriptSound( "npc_bullsquid.Alert" );
+	PrecacheScriptSound( "npc_bullsquid.Idle" );
+	PrecacheScriptSound( "npc_bullsquid.Die" );
+	PrecacheScriptSound( "npc_bullsquid.Pain" );
+
 	BaseClass::Precache();
 }
 

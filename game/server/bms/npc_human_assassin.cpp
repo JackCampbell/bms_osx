@@ -1,6 +1,8 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 
 #include "cbase.h"
+#include "particle_parse.h"
+#include "props.h"
 #include "ai_sentence.h"
 #include "ai_blended_movement.h"
 #include "ai_baseactor.h"
@@ -120,6 +122,21 @@ void CNPC_Human_Assassin::Spawn()
 
 void CNPC_Human_Assassin::Precache()
 {
+	PrecacheModel( "models/humans/hassassin.mdl" );
+	PrecacheModel( "models/weapons/w_glock_lh.mdl" );
+
+	PrecacheParticleSystem( "npc_assassin_eyeglow" );
+	PrecacheParticleSystem( "npc_assassin_jump" );
+	PrecacheParticleSystem( "npc_assassin_land" );
+
+	PrecacheScriptSound( "NPC_Assassin.Die" );
+	PrecacheScriptSound( "NPC_Assassin.Pain" );
+	PrecacheScriptSound( "NPC_Assassin.FootstepLeft" );
+	PrecacheScriptSound( "NPC_Assassin.FootstepRight" );
+	PrecacheScriptSound( "NPC_Assassin.Land" );
+	PrecacheScriptSound( "NPC_Assassin.Jump" );
+	PrecacheScriptSound( "NPC_Assassin.SentenceParameters" );
+
 	BaseClass::Precache();
 }
 
