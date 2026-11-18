@@ -80,3 +80,22 @@ nothing in the lane's paths.
 | `cb-weapons-tokenset` (cb-weapons-r2) | `public/tier1/tokenset.h` (new) | Applied | CS:GO header (Kisak-Strike 9cec48a); template-only, no lane object includes it. Needed by Black Mesa's `DamageIDToClassname`/`ClassnameToDamageID`. |
 | `engine-utlstringmap-initsize` (engine-r3) | `public/tier1/UtlStringMap.h` | Already in | Same constructor as the CS:GO `UtlStringMap.h` taken from `small-utlstringmap`. |
 | `cb-weapons-gamerules` (now also as `server-r2-cb-weapons-gamerules`) | `public/tier0/memalloc.h` | Already in | |
+
+## Request from bms-ccl-world-b: CS:GO mathlib camera / volume culler (ccl-world-b.md, no patch)
+
+Applied. Kisak-Strike 9cec48a `public/mathlib/camera.h`, `volumeculler.h`, `aabb.h`, `vertexcolor.h`,
+`mathlib/camera.cpp`, `mathlib/volumeculler.cpp` (added to `mathlib.vpc`). Black Mesa compiles both
+.cpp files: built here, all 31 `camera.o` functions plus its static initializer and all 9
+`volumeculler.o` functions are byte-exact in retail client.so (`camera.o` at 0x7aab50-0x7aef80 just
+before `color_conversion.o`, `volumeculler.o` right after `vmatrix.o`; the client's mathlib members are
+in alphabetical order). Adaptations, all codegen-neutral elsewhere: CS:GO's `Frustum_t` is
+`FrustumCSM_t` (Black Mesa's name, already in `ssemath.h`); `camera.h` declares the `X_AXIS`/`Y_AXIS`/
+`Z_AXIS`/`ORIGIN` names it uses (CS:GO's `MatrixAxisType_t` lives in `math_pfns.h`, where
+`movieobjects` would clash); `aabb.h` defines an empty `schema` annotation; `volumeculler.h` includes
+`tier0/memalloc.h` for `CAlignedNewDelete`. Supporting CS:GO inlines: `VMatrix::As3x4()` non-const,
+`Vector::SmallestComponentValue`, two-argument `VectorMin`/`VectorMax`, `Snap`, `BoxSurfaceArea`,
+`AbsSIMD`, `IsPlatformOSX()`.
+
+Note for the client/build lanes: retail client.so also keeps tier2 `camerautils.o` copies of four of
+the same functions (`ComputeViewMatrix(VMatrix*, const Camera_t&)` is byte-identical at 0x823e60), so
+linking mathlib's `camera.o` and tier2's `camerautils.o` into one module may need attention.
