@@ -284,6 +284,31 @@ void GLMDisplayDB::PopulateRenderers( void )
 
         fields.m_pciVendorID = GLM_OPENGL_VENDOR_ID;
         fields.m_pciDeviceID = GLM_OPENGL_DEFAULT_DEVICE_ID;
+        switch ( gGL->m_nDriverProvider )
+        {
+        case cGLDriverProviderNVIDIA:
+                fields.m_pciVendorID = 0x10de;
+                break;
+        case cGLDriverProviderAMD:
+                fields.m_pciVendorID = 0x1002;
+                break;
+        case cGLDriverProviderIntel:
+        case cGLDriverProviderIntelOpenSource:
+                fields.m_pciVendorID = 0x8086;
+                break;
+        default:
+                break;
+        }
+
+        if ( gGL->m_nDriverProvider == cGLDriverProviderAMD )
+        {
+                const char *pszSteamDeck = getenv( "SteamDeck" );
+                if ( pszSteamDeck && V_atoi( pszSteamDeck ) )
+                {
+                        fields.m_pciDeviceID = 3;
+                }
+        }
+
         if ( ( gGL->m_nDriverProvider == cGLDriverProviderIntel ) || ( gGL->m_nDriverProvider == cGLDriverProviderIntelOpenSource ) )
         {
                 fields.m_pciDeviceID = GLM_OPENGL_LOW_PERF_DEVICE_ID;

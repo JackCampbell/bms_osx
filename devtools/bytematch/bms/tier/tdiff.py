@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Side-by-side disassembly of one function with symbolized calls and data references.
 
-usage: tdiff.py <retail.so> <obj.o> <symbol (exact mangled name or /regex/)> [--retail-only] [-n LINES]
+usage: tdiff.py <retail.so> <obj.o> <symbol (exact mangled name or /regex/)> [--retail-only] [-n LINES] [--map retail.map]
 
 Ours: relocation targets are printed in place of the masked fields (call foo, [ebx+@sym]).
 Retail: direct call/jmp targets resolve through .symtab and the PLT (.rel.plt), and
@@ -152,8 +152,17 @@ def main():
     ap.add_argument('retail'); ap.add_argument('obj'); ap.add_argument('sym')
     ap.add_argument('-n', type=int, default=400)
     ap.add_argument('--retail-only', action='store_true')
+    ap.add_argument('--map', help='ADDR NAME SIZE name map for stripped modules (*.lnx.retail.map)')
     a = ap.parse_args()
     R = Retail(a.retail)
+    if a.map:
+        for line in open(a.map):
+            p = line.split()
+            if len(p) >= 3 and not line.startswith('#'):
+                R.byname.setdefault(p[1], (int(p[0], 16), int(p[2])))
+                R.syms.append((int(p[0], 16), int(p[2]), p[1]))
+        R.syms.sort()
+        R.addrs = [s[0] for s in R.syms]
     of = obj_func(a.obj, a.sym) if a.obj != '-' else None
     name = of[0] if of else a.sym
     if name not in R.byname:
