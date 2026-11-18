@@ -11,6 +11,7 @@
 #endif
 
 #include "ai_component.h"
+#include "ai_motor.h"
 #include "utlvector.h"
 
 struct washentity_t
@@ -49,6 +50,40 @@ private:
 	float						m_flRadius;					// +0x24
 	float						m_flPushForce;				// +0x28
 	float						m_flPushForceMax;			// +0x2c
+};
+
+// Movement gesture activities, shared by the tracked vehicles (hidden globals defined in ai_rotorwash.cpp)
+extern int ACT_GESTURE_RIGHT_FORWARD;
+extern int ACT_GESTURE_LEFT_FORWARD;
+extern int ACT_GESTURE_RIGHT_BACKWARD;
+extern int ACT_GESTURE_LEFT_BACKWARD;
+
+//-----------------------------------------------------------------------------
+// Motor for tracked vehicles: turns in place and plays per-track gestures.
+//-----------------------------------------------------------------------------
+class CAI_MotorTracks : public CAI_Motor
+{
+	DECLARE_CLASS( CAI_MotorTracks, CAI_Motor );
+
+public:
+	CAI_MotorTracks( CAI_BaseNPC *pOuter );
+
+	virtual void	ResetMoveCalculations();
+	virtual void	UpdateYaw( int speed );
+	virtual float	GetSequenceGroundSpeed( int iSequence ) { return GetIdealSpeed(); }
+	virtual AIMotorMoveResult_t MoveGroundExecute( const AILocalMoveGoal_t &move, AIMoveTrace_t *pTraceResult );
+
+	virtual void	StopMovingSounds() {}
+	virtual void	PlayMovingSounds() {}
+
+	void			UpdateMovementGestures();
+	int				GetOrCreateLayer( Activity activity );
+
+protected:
+	float			m_flLeftTrackRate;		// +0x60 (set to 0.8 by MoveGroundExecute)
+	float			m_flRightTrackRate;		// +0x64
+	float			m_flUnknown68;			// +0x68
+	float			m_flUnknown6C;			// +0x6c
 };
 
 #endif // AI_ROTORWASH_H
