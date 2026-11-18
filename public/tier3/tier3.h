@@ -83,29 +83,24 @@ class CTier3AppSystem : public CTier2AppSystem< IInterface, ConVarFlag >
 	typedef CTier2AppSystem< IInterface, ConVarFlag > BaseClass;
 
 public:
-	CTier3AppSystem( bool bIsPrimaryAppSystem = true ) : BaseClass(	bIsPrimaryAppSystem )
-	{
-	}
-
 	virtual bool Connect( CreateInterfaceFn factory ) 
 	{
 		if ( !BaseClass::Connect( factory ) )
 			return false;
 
-		if ( BaseClass::IsPrimaryAppSystem() )
-		{
-			ConnectTier3Libraries( &factory, 1 );
-		}
+		ConnectTier3Libraries( &factory, 1 );
 		return true;
 	}
 
 	virtual void Disconnect() 
 	{
-		if ( BaseClass::IsPrimaryAppSystem() )
-		{
-			DisconnectTier3Libraries();
-		}
+		DisconnectTier3Libraries();
 		BaseClass::Disconnect();
+	}
+
+	virtual AppSystemTier_t GetTier()
+	{
+		return APP_SYSTEM_TIER3;
 	}
 };
 
