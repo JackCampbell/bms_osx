@@ -7,6 +7,7 @@ usage: cb.py build [tu-substr ...]     compile TUs (default: all lane files) int
        cb.py diff <tu-substr> <regex> [lines]   side-by-side disassembly (fndiff.py)
        cb.py tdiff <tu-substr> <mangled|/regex/> [-n N] [--retail-only]   symbolized side-by-side (tdiff.py)
        cb.py variants <tu-substr> <fn-regex> <src.cpp ...>   compile candidate copies of a TU, report matches
+       cb.py rmiss <tu-substr ...>     annotated retail disassembly of every non-exact function
        cb.py stop                      stop the persistent scout container
 
 The compile command is the server lane's logged one (recipe r3, server_bms.vpc defines); the
@@ -14,6 +15,7 @@ lane file list is /Volumes/Storage/sco/bms-survey/briefs/crowbar-server-ai.txt (
 Env: JOBS (default 4).
 """
 import collections
+import re
 import json
 import os
 import subprocess
@@ -246,6 +248,17 @@ def main():
         f = select(rest[:1])[0]
         subprocess.call([os.path.join(TREE, 'devtools/bytematch/.venv-bms/bin/python'),
                          os.path.join(HERE, 'tdiff.py'), RETAIL, os.path.join(OBJ, objname(f))] + rest[1:])
+    elif cmd == 'rmiss':
+        import fnmatch_named as fm
+        R = fm.load_retail(RETAIL)
+        mt = manifest_tus()
+        names = []
+        for f in select(rest):
+            rows, _ = status_rows(R, f, mt[f])
+            names += ['^' + re.escape(m['name']) + '$' for m, s in rows if s != 'exact' and m['phase'] != 'startup']
+        if names:
+            subprocess.call([os.path.join(TREE, 'devtools/bytematch/.venv-bms/bin/python'),
+                             os.path.join(HERE, '..', 'server', 'rdis.py'), '--max', '500'] + names)
     elif cmd == 'variants':
         variants(select(rest[:1])[0], rest[1], rest[2:])
     elif cmd == 'stop':

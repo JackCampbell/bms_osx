@@ -24,7 +24,7 @@ public:
 	virtual void StartTask( const Task_t *pTask );
 	virtual void RunTask( const Task_t *pTask );
 	virtual bool CanSelectSchedule( void );
-	void SetActive( bool bValue );
+	void SetActive( bool bActive );
 
 	enum
 	{

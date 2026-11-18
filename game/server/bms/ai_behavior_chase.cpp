@@ -13,13 +13,37 @@
 //-----------------------------------------------------------------------------
 int CAI_ChaseBehavior::SelectSchedule( void )
 {
-	return BaseClass::SelectSchedule();
+	return SCHED_CHASE;
 }
 
 //-----------------------------------------------------------------------------
 void CAI_ChaseBehavior::StartTask( const Task_t *pTask )
 {
-	BaseClass::StartTask( pTask );
+	switch ( pTask->iTask )
+	{
+	case TASK_GET_CHASE_PATH:
+		{
+			if ( !GetTarget() )
+			{
+				TaskFail( FAIL_NO_TARGET );
+				break;
+			}
+
+			if ( GetNavigator()->SetGoal( AI_NavGoal_t( GOALTYPE_TARGETENT, AIN_DEF_ACTIVITY, AIN_DEF_TOLERANCE, AIN_UPDATE_TARGET_POS ) ) )
+			{
+				TaskComplete();
+			}
+			else
+			{
+				TaskFail( FAIL_NO_ROUTE );
+			}
+		}
+		break;
+
+	default:
+		BaseClass::StartTask( pTask );
+		break;
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -31,12 +55,20 @@ void CAI_ChaseBehavior::RunTask( const Task_t *pTask )
 //-----------------------------------------------------------------------------
 bool CAI_ChaseBehavior::CanSelectSchedule( void )
 {
-	return BaseClass::CanSelectSchedule();
+	if ( !m_bIsActive )
+		return false;
+
+	if ( !GetTarget() )
+		return false;
+
+	return !GetOuter()->HasConditionsToInterruptSchedule( GetClassScheduleIdSpace()->ScheduleLocalToGlobal( SCHED_CHASE ) );
 }
 
 //-----------------------------------------------------------------------------
-void CAI_ChaseBehavior::SetActive( bool bValue )
+void CAI_ChaseBehavior::SetActive( bool bActive )
 {
+	m_bIsActive = bActive;
+	NotifyChangeBehaviorStatus();
 }
 
 AI_BEGIN_CUSTOM_SCHEDULE_PROVIDER( CAI_ChaseBehavior )
