@@ -1,0 +1,1 @@
+ccl-npc-weapons-client-class-mapclassname.patch
