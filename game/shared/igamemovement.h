@@ -73,6 +73,9 @@ public:
 	float			m_flConstraintWidth;
 	float			m_flConstraintSpeedFactor;
 
+	float			m_flUnused;					// name unknown; no server code touches it
+	float			m_flJumpPressedTime;		// long jump hold timer
+
 	void			SetAbsOrigin( const Vector &vec );
 	const Vector	&GetAbsOrigin() const;
 
