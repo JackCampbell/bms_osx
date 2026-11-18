@@ -15,6 +15,7 @@ Round 2 requests (details in the lane report, /Volumes/Storage/sco/bms-survey/la
 | `ui-igametypes.patch` | bms-headers (new `public/engine/igametypes.h`) | Both GameUI modules fetch `VENGINE_GAMETYPES_VERSION001` and call slot 2 (`Initialize( false )`) after the destructor pair. Minimal declaration. |
 | `ui-steamworks152-context.patch` | bms-headers / bms-engine-r2 (`steamworks152.py` output, `public/steam/steam_api_internal.h`) | Retail `CSteamAPIContext` is 23 pointers (0x5c: GameUI `Shutdown` clears 0x5c bytes, GameUI2 `Initialize` stores offsets 0..0x58); the generated 1.52 header still has `m_pSteamTV`, which `Init()` never sets. |
 | `ui-language.patch` | bms-headers (`common/language.h`, `language.cpp`) | Retail `s_LanguageNames` (GameUI.so .data.rel.ro 0x531060, 24-byte entries) is None + 31 languages: Mexican Spanish, Indonesian, Lithuanian, Vietnamese, Arabic after Ukrainian (ICU codes copied, including `"vi - VN"` / `"ar - SA"`). |
+| `ui-enginesound.patch` | bms-headers (`public/engine/IEngineSound.h`) | `EmitAmbientSound` returns the sound guid (`int`): GameUI2's `CMainMenuMusic::Play` (0x7f3b0) stores slot 11's result and later passes it to `IsSoundStillPlaying` (14), `StopSoundByGuid` (15) and `SetVolumeByGuid` (16). |
 | `ui-vgui-controls.patch` (updated) | bms-headers | Adds `SectionedListPanel::SetProportional( bool, int nProportionalMode = 0 )`: the one-argument override had become an extra virtual (retail 269 slots, ours 270). |
 
 Round 1 requests:
