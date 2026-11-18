@@ -24,20 +24,6 @@ extern void SendProxy_BreakAngle( const SendProp *pProp, const void *pStruct, co
 ConVar NextDebugAnims( "nb_debug_server_anim", "0", FCVAR_CHEAT );
 ConVar NextForceCache( "nb_force_cache", "0", 0 );
 
-class IBotAIRegister
-{
-public:
-	IBotAIRegister();
-	virtual ~IBotAIRegister() { }
-
-	virtual void Precache( IPrecacheHandler *pPrecacheHandler, bool bPrecache, ResourceList_t hResourceList ) = 0;
-	virtual const char *GetEntityClassName( void ) = 0;
-
-	static IBotAIRegister *&GetHead( void ) { static IBotAIRegister *s_pHead = NULL; return s_pHead; }
-
-	IBotAIRegister *m_pNext;
-};
-
 IMPLEMENT_AUTO_LIST( IBotAIAutoList );
 
 // CS:GO keeps change-tracking flags of the network var in bits 20+ of the send prop offset.

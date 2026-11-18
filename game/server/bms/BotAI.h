@@ -17,8 +17,32 @@
 #include "BotAIVision.h"
 #include "BotAIIntention.h"
 #include "BotAIAnimationLayer.h"
+#include "tier2/resourceprecacher.h"
 
 DECLARE_AUTO_LIST( IBotAIAutoList );
+
+class IBotAIRegister
+{
+public:
+	IBotAIRegister()
+	{
+		m_pNext = NULL;
+
+		if ( GetHead() )
+			GetHead()->m_pNext = this;
+		else
+			GetHead() = this;
+	}
+
+	virtual ~IBotAIRegister() { }
+
+	virtual void Precache( IPrecacheHandler *pPrecacheHandler, bool bPrecache, ResourceList_t hResourceList ) = 0;
+	virtual const char *GetEntityClassName( void ) = 0;
+
+	static IBotAIRegister *&GetHead( void ) { static IBotAIRegister *s_pHead = NULL; return s_pHead; }
+
+	IBotAIRegister *m_pNext;
+};
 
 class CBotAI : public NextBotCombatCharacter, public IBotAIAutoList
 {

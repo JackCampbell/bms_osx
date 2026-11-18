@@ -68,6 +68,7 @@ private:
 	int m_iUnknown54;
 	mutable Vector m_hullMins;
 	mutable Vector m_hullMaxs;
+	Vector m_vecUnknown70;
 };
 
 #endif // BOTAIBODY_H
