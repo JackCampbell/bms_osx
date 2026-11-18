@@ -170,11 +170,12 @@ enum TacticalVariant_T
 #define bits_MEMORY_PLAYER_HURT				bits_MEMORY_CUSTOM3
 
 #define SF_MARINE_NO_LOOK				( 1 << 16 )
+#define SF_MARINE_KEEP_SPAWN_WEAPON		( 1 << 15 )
 #define SF_MARINE_NO_FREEMAN_LINES		( 1 << 18 )
 
 #define MARINE_EXPRESSIONS_PER_STATE	1
 
-static const char *MarineExpressions[] =
+const char *MarineExpressions[] =
 {
 	"scenes/Expressions/colleague_normal_idle_01.vcd",
 	"scenes/Expressions/colleague_angry_alert_01.vcd",
@@ -311,7 +312,7 @@ Class_T CAI_BaseMarine::Classify( void )
 
 int CAI_BaseMarine::GetSoundInterests( void )
 {
-	return	SOUND_WORLD | SOUND_COMBAT | SOUND_PLAYER | SOUND_DANGER | SOUND_PHYSICS_DANGER | SOUND_BULLET_IMPACT | SOUND_MOVE_AWAY;
+	return	SOUND_WORLD | SOUND_COMBAT | SOUND_PLAYER | SOUND_DANGER | SOUND_PHYSICS_DANGER | SOUND_BULLET_IMPACT | SOUND_CARCASS | SOUND_MOVE_AWAY;
 }
 
 void CAI_BaseMarine::OnStartSchedule( int scheduleType ) 
@@ -357,10 +358,7 @@ float CAI_BaseMarine::GetIdealAccel() const
 
 float CAI_BaseMarine::GetReactionDelay( CBaseEntity *pEnemy )
 {
-	float flScale = 1.0f;
-	if ( m_NPCState == NPC_STATE_ALERT || m_NPCState == NPC_STATE_COMBAT )
-		flScale = 0.5f;
-
+	float flScale = ( m_NPCState == NPC_STATE_ALERT || m_NPCState == NPC_STATE_COMBAT ) ? 0.5f : 1.0f;
 	return RandomFloat( 0.375f, 0.75f ) * flScale;
 }
 
@@ -500,8 +498,8 @@ bool CAI_BaseMarine::MovementCost( int moveType, const Vector &vecStart, const V
 	}
 
 	CAI_Enemies *pEnemies = GetEnemies();
-	AIEnemiesIter_t iter;
-	for ( AI_EnemyInfo_t *pEMemory = pEnemies->GetFirst( &iter ); pEMemory; pEMemory = pEnemies->GetNext( &iter ) )
+	AIEnemiesIter_t enemyIter;
+	for ( AI_EnemyInfo_t *pEMemory = pEnemies->GetFirst( &enemyIter ); pEMemory; pEMemory = pEnemies->GetNext( &enemyIter ) )
 	{
 		CBaseCombatCharacter *pEnemy = pEMemory->hEnemy->MyCombatCharacterPointer();
 		if ( !pEnemy )
@@ -547,7 +545,7 @@ bool CAI_BaseMarine::AllowPathSimplification()
 
 void CAI_BaseMarine::SetCondition( int iCondition )
 {
-	if ( iCondition == COND_HEAR_DANGER && gpGlobals->curtime < m_flNextCareAboutIncomingDangerTime )
+	if ( m_flNextCareAboutIncomingDangerTime > gpGlobals->curtime && iCondition == COND_HEAR_DANGER )
 		return;
 
 	if ( ( iCondition == COND_CAN_MELEE_ATTACK1 || iCondition == COND_CAN_MELEE_ATTACK2 || iCondition == COND_LIGHT_DAMAGE ) && RandomFloat( 0.0f, 1.0f ) < 0.5f )
@@ -806,8 +804,9 @@ int CAI_BaseMarine::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 {
 	int nResult = BaseClass::OnTakeDamage_Alive( info );
 
-	if ( nResult > 0 && gpGlobals->curtime >= m_flLastMovementTagTime + 1.0f )
-		m_flLastMovementTagTime = gpGlobals->curtime;
+	float flCurTime = gpGlobals->curtime;
+	if ( nResult > 0 && flCurTime >= m_flLastMovementTagTime + 1.0f )
+		m_flLastMovementTagTime = flCurTime;
 
 	return nResult;
 }
@@ -932,10 +931,10 @@ Vector CAI_BaseMarine::EyeOffset( Activity nActivity )
 	}
 
 	// if the hint doesn't tell anything, assume current state
-	if ( IsCrouching() )
-		return MARINE_EYE_CROUCHING_POSITION;
+	if ( !IsCrouching() )
+		return MARINE_EYE_STANDING_POSITION;
 
-	return MARINE_EYE_STANDING_POSITION;
+	return MARINE_EYE_CROUCHING_POSITION;
 }
 
 //-----------------------------------------------------------------------------
@@ -962,7 +961,7 @@ bool CAI_BaseMarine::BecomeRagdoll( const CTakeDamageInfo &info, const Vector &f
 	{
 		SetModelName( AllocPooledString( "models/humans/charple01.mdl" ) );
 		SetModel( STRING( GetModelName() ) );
-		SetActivity( ACT_IDLE );
+		SetActivity( ACT_DIERAGDOLL );
 	}
 
 	return BaseClass::BecomeRagdoll( info, forceVector );
@@ -1197,7 +1196,7 @@ void CAI_BaseMarine::Spawn( void )
 
 	NPCInit();
 
-	if ( !HasSpawnFlags( SF_NPC_NO_WEAPON_DROP ) )
+	if ( !HasSpawnFlags( SF_MARINE_KEEP_SPAWN_WEAPON ) )
 	{
 		SelectWeapon();
 	}
@@ -1265,7 +1264,7 @@ int CAI_BaseMarine::MeleeAttack1Conditions ( float flDot, float flDist )
 	if ( GetEnemy() && fabs(GetEnemy()->GetAbsOrigin().z - GetAbsOrigin().z) > 64 )
 		return COND_NONE;
 
-	if ( GetEnemy() && GetEnemy()->Classify() == CLASS_HEADCRAB )
+	if ( GetEnemy() && GetEnemy()->Classify() == CLASS_UNKNOWN_22 )
 	{
 		return COND_NONE;
 	}
@@ -1400,14 +1399,17 @@ bool CAI_BaseMarine::ShouldIgnoreCurrentFailedTask()
 		m_iSuppressionLastResortFailedExecutionsCount = 0;
 	}
 
-	return IsCurSchedule( SCHED_MARINE_RANGE_ATTACK1_MOVE_AWAY ) || IsCurSchedule( SCHED_MARINE_COMBAT_FAIL );
+	if ( IsCurSchedule( SCHED_MARINE_RANGE_ATTACK1_MOVE_AWAY ) )
+		return true;
+
+	return IsCurSchedule( SCHED_MARINE_COMBAT_FAIL );
 }
 
 void CAI_BaseMarine::SetupSpeechConcepts()
 {
-	for ( int i = 0; i < ARRAYSIZE( HGRUNT_CONCEPT_INFO ); i++ )
+	for ( const ConceptInfo_t &info : HGRUNT_CONCEPT_INFO )
 	{
-		GetAllySpeechManager()->AddCustomConcept( HGRUNT_CONCEPT_INFO[i] );
+		GetAllySpeechManager()->AddCustomConcept( info );
 	}
 }
 
@@ -1591,7 +1593,7 @@ int CAI_BaseMarine::SelectScheduleAttack()
 	}
 
 	// If I'm fighting a turret, I can't really hurt it with bullets, so become grenade happy.
-	if ( GetEnemy() && GetEnemy()->Classify() == CLASS_MACHINE && FClassnameIs(GetEnemy(), "npc_turret_floor") )
+	if ( GetEnemy() && GetEnemy()->Classify() == CLASS_UNKNOWN_20 && FClassnameIs(GetEnemy(), "npc_turret_floor") )
 	{
 		// Don't do this until I've been fighting the turret for a few seconds
 		float flTimeAtFirstHand = GetEnemies()->TimeAtFirstHand(GetEnemy());
@@ -2660,7 +2662,7 @@ void CAI_BaseMarine::DeferSquadGrenades()
 	ExecuteLambdaExpressionForEachMarine( [flNextGrenadeCheck, this]( CAI_BaseMarine *pMarine )
 	{
 		if ( pMarine->m_flNextAltFireTime < flNextGrenadeCheck )
-			pMarine->m_flNextGrenadeCheck = flNextGrenadeCheck - ( pMarine == this ? 0.0f : 0.25f );
+			pMarine->m_flNextGrenadeCheck = flNextGrenadeCheck - ( pMarine != this ? 0.25f : 0.0f );
 	}, 384.0f );
 }
 
@@ -2671,7 +2673,7 @@ void CAI_BaseMarine::DeferSquadAlternativeFire()
 	ExecuteLambdaExpressionForEachMarine( [flNextAltFireTime, this]( CAI_BaseMarine *pMarine )
 	{
 		if ( pMarine->m_flNextAltFireTime < flNextAltFireTime )
-			pMarine->m_flNextAltFireTime = flNextAltFireTime - ( pMarine == this ? 0.0f : 0.25f );
+			pMarine->m_flNextAltFireTime = flNextAltFireTime - ( pMarine != this ? 0.25f : 0.0f );
 	}, 384.0f );
 }
 
