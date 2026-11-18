@@ -576,8 +576,8 @@ public:
 	virtual void	DecayLights();
 	virtual bool	Unknown154() { return false; }
 	virtual bool	IsTransitioningToLoad();
-	virtual void	Unknown156( void *p1, void *p2 ) {}
-	virtual void	Unknown157( void *p1, void *p2 ) {}
+	virtual void	GetStartupImage( char *pOutBuffer, int nOutBufferSize ) {}
+	virtual void	GetMainMenuBackgroundImage( char *pOutBuffer, int nOutBufferSize ) {}
 	virtual int		Unknown158() { return 0; }
 	virtual bool	IsSecureServerAllowed();
 	virtual int		Unknown160() { return 0; }
