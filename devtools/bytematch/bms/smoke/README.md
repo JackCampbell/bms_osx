@@ -43,20 +43,22 @@ copies (null store at a function entry, renamed import, truncated file).
 - `BMS_RETAIL`: Linux binaries depot 362892, buildid 26713286.
 - `BMS_CONTENT`: content depot 362891 subset, fetched with
   `scripts/dd.sh -depot 362891 -filelist content.filelist` (about 1 GB
-  download, 2.9 GB on disk; 17 of about 190 VPK archives).
+  download, 2.9 GB on disk; 17 of the 146 VPK archives).
 - `SMOKE_IMAGE`: `registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0`
   (has i386 glibc/libstdc++, gdb 8.0.1, gcc-4.8).
 - `SMOKE_CACHE`: build dir for `smokeplugin.so` and `qemushim.so`, rebuilt
   automatically from `plugin/` with the scout toolchain against Source SDK
   2013 `0d8dceea` headers and `tier1.a` (`SMOKE_SDK_REPO`, `SMOKE_SDK_REV`).
 
-User-provided redistributables, used as shipped in depot 362892 and never
-rebuilt: `bin/steamclient.so` (linked into `~/.steam/sdk32/` and the stage
-root), `bin/libsteam_api.so` (a `DT_NEEDED` of every `_srv` module). The
-container has no network (`--network` turns it on): `SteamAPI_Init` fails
-with "create pipe failed", the game server API comes up in LAN mode, and with
-`-insecure` the server runs normally. With network, steamclient logs the
-server on to Steam anonymously.
+Steam pieces are user-provided redistributables, used as shipped in depot
+362892 and never rebuilt. `bin/libsteam_api.so` is required, because every
+`_srv` module has it as `DT_NEEDED`. `bin/steamclient.so` is optional. The
+harness links it into `~/.steam/sdk32/` and the stage root by default, and
+`--no-steamclient` removes it; both pass. The container has no network unless
+`--network` is given. Without network, `SteamAPI_Init` fails with "create pipe
+failed" and the game server runs in LAN mode with `-insecure`. Without
+`steamclient.so` it prints "Unable to initialize Steam! ... LAN mode only" and
+carries on. With network, steamclient logs the server on to Steam anonymously.
 
 ## Harness details
 
