@@ -21,6 +21,13 @@
 #include <ivp_surbuild_halfspacesoup.hxx>
 #include <ivp_surbuild_ledge_soup.hxx>
 
+// tier0/platform.h (via the controllers' aligned allocation) defines these as macros
+#undef BigShort
+#undef LittleShort
+#undef BigLong
+#undef LittleLong
+#undef BigFloat
+#undef LittleFloat
 
 // hack :)
 class IVP_q12_int {

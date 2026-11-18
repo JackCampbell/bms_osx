@@ -13,6 +13,7 @@
 #ifndef _IVP_ENVIRONMENT_INCLUDED
 #   include <ivp_environment.hxx>
 #endif
+#include "tier0/memalloc.h"
 
 /**********************************************************************************************
  *	Name:	  	IVP_CONTROLLER_PRIORITY   	
@@ -144,7 +145,8 @@ class IVP_Controller_Dependent: public IVP_Controller {
 
 class IVP_Standard_Gravity_Controller : public IVP_Controller_Independent {
 public:
-    IVP_Standard_Gravity_Controller() { ; };
+    void *operator new( size_t size ) { return MemAlloc_AllocAligned( size, 16 ); }
+    void operator delete( void *pMem ) { MemAlloc_FreeAligned( pMem ); }
     IVP_U_Float_Point grav_vec;
 
     void set_standard_gravity(IVP_U_Point *new_gravity);
