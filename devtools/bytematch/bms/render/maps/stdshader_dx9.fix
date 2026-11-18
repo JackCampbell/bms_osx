@@ -98,3 +98,5 @@
 0x4aff0 _GLOBAL__sub_I_worldvertexalpha.cpp
 0x20460 _GLOBAL__sub_I_eye_refract_helper.cpp
 0x115d0 _GLOBAL__sub_I_BaseVSShader.cpp
+# Teeth: Crowbar forward-over-light-buffer pass (member function, not inlined; name is ours)
+0xf35c0 _ZN9Teeth_DX97CShader11DrawGBTeethEPP12IMaterialVarP17IShaderDynamicAPIP13IShaderShadow23VertexCompressionType_t
