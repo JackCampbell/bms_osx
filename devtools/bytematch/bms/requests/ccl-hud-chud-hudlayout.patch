@@ -1,0 +1,14 @@
+diff --git a/game/client/hud.h b/game/client/hud.h
+index b623a3eb..f500050c 100644
+--- a/game/client/hud.h
++++ b/game/client/hud.h
+@@ -176,6 +176,9 @@ public:
+ 
+ 	CUtlVector< CHudElement * >	m_HudList;
+ 
++	// scripts/HudLayout.res, kept after Init so elements can re-apply their settings
++	KeyValues					*m_pHudLayout;
++
+ private:
+ 	void						InitFonts();
+ 
