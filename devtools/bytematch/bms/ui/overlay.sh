@@ -11,11 +11,13 @@
 cd "$(dirname "$0")/../../../.."
 BASE=${BASE:-240f87d5}
 LANES=${LANES:-bms-tier bms-headers}
-SHARED="public common tier0 tier1 tier2 tier3 vstdlib mathlib interfaces"
+SHARED="public common tier0 tier1 tier2 tier3 vstdlib mathlib interfaces bitmap"
 OUT=obj_logs/overlay
 HDR=/Users/yashsingh/.t3/worktrees/source-engine/t3-7a104848-27f8a4d60af9cf74/devtools/bytematch/bms/requests
 TIER=/Users/yashsingh/.t3/worktrees/source-engine/t3-658af726-3f376917fb5cb7c9/devtools/bytematch/bms/requests
+MATSYS=/Users/yashsingh/.t3/worktrees/source-engine/t3-c8df438f-f6c430df5649d189/devtools/bytematch/bms/requests
 REQ=${REQ:-$HDR/headers-appsystem-tier1.patch $TIER/tier-icvar-cvar-linkage.patch
+  $MATSYS/matsys-bitmap.patch $MATSYS/matsys-headers.patch
   $(ls devtools/bytematch/bms/requests/ui-*.patch 2>/dev/null)}
 mkdir -p $OUT
 

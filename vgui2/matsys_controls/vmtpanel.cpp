@@ -279,7 +279,7 @@ void CVMTPanel::RenderSphere( const Vector &vCenter, float flRadius, int nTheta,
 	pRenderContext->SetNumBoneWeights( 0 );
 	pRenderContext->Bind( m_pMaterial );
 	pRenderContext->BindLightmapTexture( m_pLightmapTexture );
-	pRenderContext->BindLocalCubemap( m_DefaultEnvCubemap );
+	pRenderContext->BindLocalCubemap( m_DefaultEnvCubemap, vec3_origin );
 
 	IMesh* pMesh = pRenderContext->GetDynamicMesh();
 

@@ -3830,6 +3830,40 @@ void Panel::GetSizerClientArea( int &x, int &y, int &wide, int &tall )
 	tall = GetTall();
 }
 
+CSizerBase::CSizerBase()
+{
+	m_nMinXSize = -1;
+	m_nMinYSize = -1;
+}
+
+CSizerBase::~CSizerBase()
+{
+	for ( int i = 0; i < m_Members.Count(); i++ )
+	{
+		m_Members[i].DiscardOwnedSizer();
+	}
+}
+
+SizerElementType_t CSizerBase::GetElementType( int i )
+{
+	return m_Members[i].GetElementType();
+}
+
+Panel *CSizerBase::GetPanel( int i )
+{
+	return m_Members[i].GetPanel();
+}
+
+void CSizerBase::GetMinSize( int &OutX, int &OutY )
+{
+	if ( m_nMinXSize == -1 || m_nMinYSize == -1 )
+	{
+		CalculateSize();
+	}
+	OutX = m_nMinXSize;
+	OutY = m_nMinYSize;
+}
+
 void CSizerBase::RecursiveInvalidateCachedSize()
 {
 	m_nMinXSize = -1;
@@ -3838,6 +3872,122 @@ void CSizerBase::RecursiveInvalidateCachedSize()
 	{
 		m_Members[i].RecursiveInvalidateCachedSize();
 	}
+}
+
+void CSizerBase::RemoveAllMembers( bool bDelete )
+{
+	for ( int i = 0; i < m_Members.Count(); i++ )
+	{
+		m_Members[i].Discard( bDelete );
+	}
+	m_Members.RemoveAll();
+	m_nMinXSize = -1;
+	m_nMinYSize = -1;
+}
+
+SizerElementType_t CSizerBase::CSizerMember::GetElementType() const
+{
+	if ( m_pPanel )
+		return ESET_PANEL;
+	if ( m_pSizer )
+		return ESET_SIZER;
+	return ESET_SPACER;
+}
+
+Panel *CSizerBase::CSizerMember::GetPanel() const
+{
+	return m_pPanel;
+}
+
+void CSizerBase::CSizerMember::Fill( const SizerAddArgs_t &args )
+{
+	m_nPadding = args.m_nPadding;
+	m_flExpandFactor = args.m_flExpandFactor;
+	m_bMinorExpand = args.m_bMinorExpand;
+	m_nMinX = args.m_nMinX;
+	m_nMinY = args.m_nMinY;
+	m_bIgnoreMemberMin = args.m_bIgnoreMemberMin;
+}
+
+void CSizerBase::CSizerMember::Discard( bool bDelete )
+{
+	if ( m_pSizer )
+	{
+		m_pSizer->RemoveAllMembers( bDelete );
+		delete m_pSizer;
+		m_pSizer = NULL;
+	}
+
+	if ( m_pPanel )
+	{
+		if ( bDelete )
+		{
+			delete m_pPanel;
+		}
+		m_pPanel = NULL;
+	}
+}
+
+void CSizerBase::CSizerMember::DiscardOwnedSizer()
+{
+	if ( m_pSizer )
+	{
+		delete m_pSizer;
+		m_pSizer = NULL;
+	}
+}
+
+void CSizerBase::CSizerMember::GetMemberMinSize( int &OutX, int &OutY )
+{
+	int nMinX = 0;
+	int nMinY = 0;
+
+	if ( m_pSizer )
+	{
+		m_pSizer->GetMinSize( nMinX, nMinY );
+	}
+	else if ( m_pPanel )
+	{
+		m_pPanel->GetSizerMinimumSize( nMinX, nMinY );
+	}
+	else
+	{
+		// spacer
+		OutX = max( m_nMinX, m_nPadding );
+		OutY = max( m_nMinY, m_nPadding );
+		return;
+	}
+
+	if ( m_bIgnoreMemberMin )
+	{
+		OutX = ( m_nMinX == -1 ? nMinX : m_nMinX ) + 2 * m_nPadding;
+		OutY = ( m_nMinY == -1 ? nMinY : m_nMinY ) + 2 * m_nPadding;
+	}
+	else
+	{
+		OutX = MAX( m_nMinX, nMinX ) + 2 * m_nPadding;
+		OutY = MAX( m_nMinY, nMinY ) + 2 * m_nPadding;
+	}
+}
+
+void CBoxSizer::CalculateSize()
+{
+	int nMajor = 0;
+	int nMinor = 0;
+	for ( int i = 0; i < m_Members.Count(); i++ )
+	{
+		CSizerMember &member = m_Members[i];
+		if ( !member.IsVisible() )
+			continue;
+
+		int nX = 0, nY = 0;
+		member.GetMemberMinSize( nX, nY );
+		nMinor = MAX( nMinor, GetMinor( nX, nY ) );
+		nMajor += GetMajor( nX, nY );
+	}
+
+	m_nMinXSize = GetX( nMajor, nMinor );
+	m_nMinYSize = GetY( nMajor, nMinor );
 }
 
 void CSizerBase::CSizerMember::RecursiveInvalidateCachedSize()
@@ -3850,6 +4000,89 @@ void CSizerBase::CSizerMember::RecursiveInvalidateCachedSize()
 	{
 		m_pPanel->GetSizer()->RecursiveInvalidateCachedSize();
 	}
+}
+
+void CSizerBase::CSizerMember::Place( int BaseX, int BaseY, int SizeX, int SizeY )
+{
+	if ( m_pSizer )
+	{
+		m_pSizer->DoLayout( BaseX + m_nPadding, BaseY + m_nPadding, SizeX - 2 * m_nPadding, SizeY - 2 * m_nPadding );
+	}
+	else if ( m_pPanel )
+	{
+		m_pPanel->SetPos( BaseX + m_nPadding, BaseY + m_nPadding );
+		m_pPanel->SetSize( SizeX - 2 * m_nPadding, SizeY - 2 * m_nPadding );
+		m_pPanel->InvalidateLayout();
+	}
+}
+
+void CBoxSizer::DoLayout( int BaseX, int BaseY, int SizeX, int SizeY )
+{
+	int nMinX, nMinY;
+	GetMinSize( nMinX, nMinY );
+
+	int nMajorExtra = GetMajor( SizeX, SizeY ) - GetMajor( nMinX, nMinY );
+	int nMinorSize = GetMinor( SizeX, SizeY );
+
+	float flTotalExpand = 0.0f;
+	for ( int i = 0; i < m_Members.Count(); i++ )
+	{
+		CSizerMember &member = m_Members[i];
+		if ( !member.IsVisible() )
+			continue;
+
+		flTotalExpand += member.m_flExpandFactor;
+	}
+
+	for ( int i = 0; i < m_Members.Count(); i++ )
+	{
+		CSizerMember &member = m_Members[i];
+		if ( !member.IsVisible() )
+			continue;
+
+		float flExpand = member.m_flExpandFactor;
+		int nExpand = 0;
+		if ( flExpand > 0.0f )
+		{
+			nExpand = (int)MAX( 0.0f, nMajorExtra * ( flExpand / flTotalExpand ) );
+		}
+
+		int nX = 0, nY = 0;
+		member.GetMemberMinSize( nX, nY );
+
+		int nMajor = GetMajor( nX, nY );
+		int nMinor = GetMinor( nX, nY );
+		nMajor += nExpand;
+		if ( member.m_bMinorExpand )
+		{
+			nMinor = nMinorSize;
+		}
+		nX = GetX( nMajor, nMinor );
+		nY = GetY( nMajor, nMinor );
+
+		member.Place( BaseX, BaseY, nX, nY );
+
+		if ( m_eOrientation == ESLD_HORIZONTAL )
+		{
+			BaseX += nX;
+		}
+		else
+		{
+			BaseY += nY;
+		}
+
+		nMajorExtra -= nExpand;
+		flTotalExpand -= flExpand;
+	}
+}
+
+bool CSizerBase::CSizerMember::IsVisible()
+{
+	return m_pPanel ? m_pPanel->IsVisible() : true;
+}
+
+CBoxSizer::CBoxSizer( ESizerOrientation eOrientation ) : m_eOrientation( eOrientation )
+{
 }
 
 void Panel::SetBuildGroup(BuildGroup* buildGroup)
