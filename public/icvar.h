@@ -17,6 +17,7 @@ class ConCommandBase;
 class ConCommand;
 class ConVar;
 class Color;
+class Vector;
 
 
 //-----------------------------------------------------------------------------
@@ -106,6 +107,7 @@ public:
 	virtual void			QueueMaterialThreadSetValue( ConVar *pConVar, const char *pValue ) = 0;
 	virtual void			QueueMaterialThreadSetValue( ConVar *pConVar, int nValue ) = 0;
 	virtual void			QueueMaterialThreadSetValue( ConVar *pConVar, float flValue ) = 0;
+	virtual void			QueueMaterialThreadSetValue( ConVar *pConVar, const Vector &vecValue ) = 0;
 	virtual bool			HasQueuedMaterialThreadConVarSets() const = 0;
 	virtual int				ProcessQueuedMaterialThreadConVarSets() = 0;
 
@@ -196,7 +198,7 @@ inline ConCommandBase * ICvar::Iterator::Get( void )
 //-----------------------------------------------------------------------------
 
 // These are marked DLL_EXPORT for Linux.
-DLL_EXPORT ICvar *cvar;
+extern ICvar *cvar;
 extern ICvar *g_pCVar;
 
 

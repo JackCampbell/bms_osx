@@ -132,6 +132,25 @@ enum ShaderAPIOcclusionQueryResult_t
 
 
 //-----------------------------------------------------------------------------
+// Shader combo descriptions handed from shader DLLs to the shader API
+//-----------------------------------------------------------------------------
+struct ShaderComboInformation_t
+{
+	const char *m_pComboName;
+	int m_nComboMin;
+	int m_nComboMax;
+};
+
+struct ShaderComboSemantics_t
+{
+	const char *pShaderName;
+	const ShaderComboInformation_t *pDynamicShaderComboArray;
+	int nDynamicShaderComboArrayCount;
+	const ShaderComboInformation_t *pStaticShaderComboArray;
+	int nStaticShaderComboArrayCount;
+};
+
+//-----------------------------------------------------------------------------
 // This is what the material system gets to see.
 //-----------------------------------------------------------------------------
 #define SHADERAPI_INTERFACE_VERSION		"ShaderApi030"
@@ -273,6 +292,12 @@ public:
 		const char *pDebugName,
 		bool bTexture ) = 0;
 
+	// Shareable (cross-process) textures
+	virtual void *GetShareableTextureHandle( ShaderAPITextureHandle_t textureHandle ) = 0;
+	virtual bool CompareExchangeShareableTextureLock( ShaderAPITextureHandle_t textureHandle, uint32 nExpected, uint32 nDesired ) = 0;
+	virtual uint32 LoadShareableTextureLock( ShaderAPITextureHandle_t textureHandle ) = 0;
+	virtual void ReleaseInternalShareableTextureLocks() = 0;
+
 	virtual bool IsTexture( ShaderAPITextureHandle_t textureHandle ) = 0;
 	virtual bool IsTextureResident( ShaderAPITextureHandle_t textureHandle ) = 0;
 
@@ -406,6 +431,39 @@ public:
 
 	virtual void SetFlashlightState( const FlashlightState_t &state, const VMatrix &worldToTexture ) = 0;
 
+	virtual void SetCascadedShadowMappingState( const CascadedShadowMappingState_t &state, ITexture *pDepthTextureAtlas ) = 0;
+	virtual void SetGBufferViewModelMode( int nMode ) = 0;
+	virtual void SetGBufferEnableNoise( int nEnable ) = 0;
+	virtual void SetGBufferMode( GPU_GBUFFER_MODES_TYPE_T mode ) = 0;
+	virtual void SetGBufferQualityLevel( int nLevel ) = 0;
+	virtual void SetGBLightBufferQualityLevel( int nLevel ) = 0;
+	virtual void SetGBNormalCompressMode( int nMode ) = 0;
+	virtual void SetGBufferState( const GPU_GBufferState_t &state ) = 0;
+	virtual void SetGBufferTexDepth( ITexture *pTexture ) = 0;
+	virtual void SetGBufferTexNormal( ITexture *pTexture ) = 0;
+	virtual void SetGBufferTexData( ITexture *pTexture ) = 0;
+	virtual void SetGBufferTexLightDiff( ITexture *pTexture ) = 0;
+	virtual void SetGBufferTexLightDiffNeg( ITexture *pTexture ) = 0;
+	virtual void SetGBufferTexLightSpec( ITexture *pTexture ) = 0;
+	virtual void SetGBufferTexLightRim( ITexture *pTexture ) = 0;
+	virtual void SetGBufferShadowMap( ITexture *pTexture ) = 0;
+	virtual void SetGBufferShadowMapStatic( ITexture *pTexture ) = 0;
+	virtual void SetGBufferNoise( ITexture *pTexture ) = 0;
+	virtual void SetGpuCsmData( GPU_GBCsmData_t *pData ) = 0;
+	virtual void SetGBufferTexCSM( ITexture *pTexture ) = 0;
+	virtual void SetCSM_StaticMap( ITexture *pTexture ) = 0;
+	virtual void SetCSM_StaticMapRT( ITexture *pTexture ) = 0;
+	virtual void SetCSM_AtlasMap( ITexture *pTexture ) = 0;
+	virtual void SetCSM_AtlasMapRT( ITexture *pTexture ) = 0;
+	virtual void SetGodRayState( const GPU_GodRayState_t &state ) = 0;
+	virtual void SetGodRayBackBuffer( ITexture *pTexture ) = 0;
+	virtual void SetGodRayBlur( ITexture *pTexture ) = 0;
+	virtual void SetGodRayMask( ITexture *pTexture ) = 0;
+	virtual void SetXogState( const GPU_XogState_t &state ) = 0;
+	virtual void SetXogGradientTex( ITexture *pTexture ) = 0;
+	virtual void SetNihiShieldState( const GPU_NIHI_SHIELD_DATA_t &state ) = 0;
+	virtual void SetNextGenBloomState( const GPU_NEXTGEN_BLOOM_t &state ) = 0;
+
 	virtual void ClearVertexAndPixelShaderRefCounts() = 0;
 	virtual void PurgeUnusedVertexAndPixelShaders() = 0;
 
@@ -527,14 +585,27 @@ public:
 	// Computes the vertex buffer pointers 
 	virtual void ComputeVertexDescription( unsigned char* pBuffer, VertexFormat_t vertexFormat, MeshDesc_t& desc ) const = 0;
 
-	virtual bool SupportsShadowDepthTextures( void ) = 0;
+	virtual bool SupportsShadowDepthTextures( void ) const = 0;
 
 	virtual void SetDisallowAccess( bool ) = 0;
 	virtual void EnableShaderShaderMutex( bool ) = 0;
 	virtual void ShaderLock() = 0;
 	virtual void ShaderUnlock() = 0;
 
-	virtual ImageFormat GetShadowDepthTextureFormat( void ) = 0;
+	virtual ImageFormat GetShadowDepthTextureFormat( void ) const = 0;
+	virtual ImageFormat GetCSMDepthTextureFormat_Low( void ) const = 0;
+	virtual ImageFormat GetCSMDepthTextureFormat_High( void ) const = 0;
+	virtual ImageFormat GetDefShadow_DepthTextureFormat_Low( void ) const = 0;
+	virtual ImageFormat GetDefShadow_DepthTextureFormat_High( void ) const = 0;
+	virtual ImageFormat GetGbuffer_DepthRT_32( void ) const = 0;
+	virtual ImageFormat GetGbuffer_DepthRT_16( void ) const = 0;
+	virtual ImageFormat GetGbuffer_Normal_32( void ) const = 0;
+	virtual ImageFormat GetGbuffer_Normal_64( void ) const = 0;
+	virtual ImageFormat GetGbuffer_Warp_RGB( void ) const = 0;
+	virtual ImageFormat GetGbuffer_Warp_ARGB( void ) const = 0;
+	virtual ImageFormat GetGbuffer_Diff_RGB8( void ) const = 0;
+	virtual ImageFormat GetGbuffer_Diff_RGB10( void ) const = 0;
+	virtual ImageFormat GetGbuffer_Diff_RGB16( void ) const = 0;
 
 	virtual bool SupportsFetch4( void ) = 0;
 	virtual void SetShadowDepthBiasFactors( float fShadowSlopeScaleDepthBias, float fShadowDepthBias ) = 0;
@@ -564,7 +635,7 @@ public:
 	//Set's the linear->gamma conversion textures to use for this hardware for both srgb writes enabled and disabled(identity)
 	virtual void SetLinearToGammaConversionTextures( ShaderAPITextureHandle_t hSRGBWriteEnabledTexture, ShaderAPITextureHandle_t hIdentityTexture ) = 0;
 
-	virtual ImageFormat GetNullTextureFormat( void ) = 0;
+	virtual ImageFormat GetNullTextureFormat( void ) const = 0;
 
 	virtual void BindVertexTexture( VertexTextureSampler_t nSampler, ShaderAPITextureHandle_t textureHandle ) = 0;
 
@@ -626,7 +697,8 @@ public:
 	virtual void TexLodBias( float bias ) = 0;
 	
 	virtual void CopyTextureToTexture( ShaderAPITextureHandle_t srcTex, ShaderAPITextureHandle_t dstTex ) = 0;
-	
+
+	virtual void AddShaderComboInformation( const ShaderComboSemantics_t *pSemantics ) = 0;
 };
 
 

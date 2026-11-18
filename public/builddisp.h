@@ -146,6 +146,9 @@ protected:
 	Vector2D	m_TexCoords[QUAD_POINT_COUNT];											// texture coordinates at points
 	Vector2D	m_LuxelCoords[NUM_BUMP_VECTS+1][QUAD_POINT_COUNT];						// lightmap coordinates at points
 	float		m_Alphas[QUAD_POINT_COUNT];												// alpha at points
+	Vector4D	m_MultiBlends[QUAD_POINT_COUNT];
+	Vector4D	m_AlphaBlends[QUAD_POINT_COUNT];
+	Vector		m_vBlendColors[QUAD_POINT_COUNT][MAX_MULTIBLEND_CHANNELS];
 
 	// Luxels sizes
 	int					m_nLuxelU;
@@ -930,6 +933,8 @@ private:
 
 	// Triangle data..
 	CoreDispTri_t		*m_pTris;
+
+	int					m_nReserved;
 
 	// render specific data
 	int					m_RenderIndexCount;		// number of indices used in rendering

@@ -62,6 +62,8 @@ public:
 	virtual void	BroadcastMessage( INetMessage &msg, IRecipientFilter &filter ) = 0;
 
 	virtual void	DisconnectClient( IClient *client, const char *reason ) = 0;
+
+	virtual int		GetNumHumanPlayers() const = 0;	// connected clients that are neither bots nor HLTV
 };
 
 

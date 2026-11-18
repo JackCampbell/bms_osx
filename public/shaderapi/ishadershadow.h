@@ -254,18 +254,6 @@ public:
 	virtual void EnableDepthTest( bool bEnable ) = 0;
 	virtual void EnablePolyOffset( PolygonOffsetMode_t nOffsetMode ) = 0;
 
-	// These methods for controlling stencil are obsolete and stubbed to do nothing.  Stencil
-	// control is via the shaderapi/material system now, not part of the shadow state.
-	// Methods related to stencil
-	virtual void EnableStencil( bool bEnable ) = 0;
-	virtual void StencilFunc( ShaderStencilFunc_t stencilFunc ) = 0;
-	virtual void StencilPassOp( ShaderStencilOp_t stencilOp ) = 0;
-	virtual void StencilFailOp( ShaderStencilOp_t stencilOp ) = 0;
-	virtual void StencilDepthFailOp( ShaderStencilOp_t stencilOp ) = 0;
-	virtual void StencilReference( int nReference ) = 0;
-	virtual void StencilMask( int nMask ) = 0;
-	virtual void StencilWriteMask( int nMask ) = 0;
-
 	// Suppresses/activates color writing 
 	virtual void EnableColorWrites( bool bEnable ) = 0;
 	virtual void EnableAlphaWrites( bool bEnable ) = 0;
@@ -273,7 +261,10 @@ public:
 	// Methods related to alpha blending
 	virtual void EnableBlending( bool bEnable ) = 0;
 	virtual void BlendFunc( ShaderBlendFactor_t srcFactor, ShaderBlendFactor_t dstFactor ) = 0;
-	// More below...
+
+	// GR - Separate alpha blending
+	virtual void EnableBlendingSeparateAlpha( bool bEnable ) = 0;
+	virtual void BlendFuncSeparateAlpha( ShaderBlendFactor_t srcFactor, ShaderBlendFactor_t dstFactor ) = 0;
 
 	// Alpha testing
 	virtual void EnableAlphaTest( bool bEnable ) = 0;
@@ -284,9 +275,6 @@ public:
 
 	// Back face culling
 	virtual void EnableCulling( bool bEnable ) = 0;
-
-	// constant color + transparency
-	virtual void EnableConstantColor( bool bEnable ) = 0;
 
 	// Indicates the vertex format for use with a vertex shader
 	// The flags to pass in here come from the VertexFormatFlags_t enum
@@ -299,51 +287,15 @@ public:
 	virtual void SetVertexShader( const char* pFileName, int nStaticVshIndex ) = 0;
 	virtual	void SetPixelShader( const char* pFileName, int nStaticPshIndex = 0 ) = 0;
 
-	// Indicates we're going to light the model
-	virtual void EnableLighting( bool bEnable ) = 0;
-
-	// Enables specular lighting (lighting has also got to be enabled)
-	virtual void EnableSpecular( bool bEnable ) = 0;
-
 	// Convert from linear to gamma color space on writes to frame buffer.
 	virtual void EnableSRGBWrite( bool bEnable ) = 0;
 
 	// Convert from gamma to linear on texture fetch.
 	virtual void EnableSRGBRead( Sampler_t sampler, bool bEnable ) = 0;
 
-	// Activate/deactivate skinning. Indexed blending is automatically
-	// enabled if it's available for this hardware. When blending is enabled,
-	// we allocate enough room for 3 weights (max allowed)
-	virtual void EnableVertexBlend( bool bEnable ) = 0;
-
-	// per texture unit stuff
-	virtual void OverbrightValue( TextureStage_t stage, float value ) = 0;
 	virtual void EnableTexture( Sampler_t sampler, bool bEnable ) = 0;
-	virtual void EnableTexGen( TextureStage_t stage, bool bEnable ) = 0;
-	virtual void TexGen( TextureStage_t stage, ShaderTexGenParam_t param ) = 0;
 
-	// alternate method of specifying per-texture unit stuff, more flexible and more complicated
-	// Can be used to specify different operation per channel (alpha/color)...
-	virtual void EnableCustomPixelPipe( bool bEnable ) = 0;
-	virtual void CustomTextureStages( int stageCount ) = 0;
-	virtual void CustomTextureOperation( TextureStage_t stage, ShaderTexChannel_t channel, 
-		ShaderTexOp_t op, ShaderTexArg_t arg1, ShaderTexArg_t arg2 ) = 0;
-
-	// indicates what per-vertex data we're providing
-	virtual void DrawFlags( unsigned int drawFlags ) = 0;
-
-	// A simpler method of dealing with alpha modulation
-	virtual void EnableAlphaPipe( bool bEnable ) = 0;
-	virtual void EnableConstantAlpha( bool bEnable ) = 0;
-	virtual void EnableVertexAlpha( bool bEnable ) = 0;
-	virtual void EnableTextureAlpha( TextureStage_t stage, bool bEnable ) = 0;
-
-	// GR - Separate alpha blending
-	virtual void EnableBlendingSeparateAlpha( bool bEnable ) = 0;
-	virtual void BlendFuncSeparateAlpha( ShaderBlendFactor_t srcFactor, ShaderBlendFactor_t dstFactor ) = 0;
 	virtual void FogMode( ShaderFogMode_t fogMode ) = 0;
-
-	virtual void SetDiffuseMaterialSource( ShaderMaterialSource_t materialSource ) = 0;
 
 	// Indicates the morph format for use with a vertex shader
 	// The flags to pass in here come from the MorphFormatFlags_t enum
@@ -360,6 +312,8 @@ public:
 	// More alpha blending state
 	virtual void BlendOp( ShaderBlendOp_t blendOp ) = 0;
 	virtual void BlendOpSeparateAlpha( ShaderBlendOp_t blendOp ) = 0;
+
+	virtual float GetLightMapScaleFactor( void ) const = 0;
 };
 // end class IShaderShadow
 
