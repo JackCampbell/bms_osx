@@ -11,3 +11,16 @@ index b6eb2007..2bb693f8 100644
  #define	FL_ONGROUND				(1<<0)	// At rest / on the ground
  #define FL_DUCKING				(1<<1)	// Player flag -- Player is fully crouched
  #define	FL_WATERJUMP			(1<<2)	// player jumping out of water
+diff --git a/public/networkvar.h b/public/networkvar.h
+index 14c6f22a..c8ec6205 100644
+--- a/public/networkvar.h
++++ b/public/networkvar.h
+@@ -204,7 +204,7 @@ public:
+ 	
+ 	const Type& Set( const Type &val )
+ 	{
+-		if ( memcmp( &m_Value, &val, sizeof(Type) ) )
++		if ( m_Value != val )
+ 		{
+ 			NetworkStateChanged();
+ 			m_Value = val;
