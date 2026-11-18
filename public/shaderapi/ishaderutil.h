@@ -126,6 +126,10 @@ public:
 	// Remove any materials from memory that aren't in use as determined
 	// by the IMaterial's reference count.
 	virtual void UncacheUnusedMaterials( bool bRecomputeStateSnapshots = false ) = 0;
+
+	virtual bool IsCascadedShadowMapping() const = 0;
+	virtual bool IsCSMDeferred() const = 0;
+	virtual CSMQualityMode_t GetCSMQualityMode() const = 0;
 };
 
 #endif // ISHADERUTIL_H

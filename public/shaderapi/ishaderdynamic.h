@@ -38,6 +38,7 @@ struct LightState_t
 	bool m_bAmbientLight;
 	bool m_bStaticLightVertex;
 	bool m_bStaticLightTexel;
+	bool m_bCascadedShadowMapping;
 	inline int HasDynamicLight() { return (m_bAmbientLight || (m_nNumLights > 0)) ? 1 : 0; }
 };
 
@@ -212,9 +213,6 @@ public:
 	virtual MaterialFogMode_t GetCurrentFogType( void ) const = 0;
 
 	// fixme: move this to shadow state
-	virtual void SetTextureTransformDimension( TextureStage_t textureStage, int dimension, bool projected ) = 0;
-	virtual void DisableTextureTransform( TextureStage_t textureStage ) = 0;
-	virtual void SetBumpEnvMatrix( TextureStage_t textureStage, float m00, float m01, float m10, float m11 ) = 0;
 
 	// Sets the vertex and pixel shaders
 	virtual void SetVertexShaderIndex( int vshIndex = -1 ) = 0;
@@ -337,6 +335,46 @@ public:
 	virtual void SetPSNearAndFarZ( int pshReg ) = 0;
 
 	virtual void SetDepthFeatheringPixelShaderConstant( int iConstant, float fDepthBlendScale ) = 0;
+
+	// Cascaded shadow maps
+	virtual bool IsCascadedShadowMapping() const = 0;
+	virtual bool IsCSMDeferred() const = 0;
+	virtual CSMQualityMode_t GetCSMQualityMode() const = 0;
+	virtual const CascadedShadowMappingState_t &GetCascadedShadowMappingState( ITexture **pDepthTextureAtlas, bool bStatic ) const = 0;
+
+	// Deferred renderer state
+	virtual int GetGBufferViewModelMode() const = 0;
+	virtual int GetGBufferEnableNoise() const = 0;
+	virtual GPU_GBUFFER_MODES_TYPE_T GetGBufferMode() const = 0;
+	virtual int GetGBuffer_QualityLevel() const = 0;
+	virtual int GetGLightBuffer_qualityLevel() const = 0;
+	virtual int GetGBNormalCompressedMode() const = 0;
+	virtual GPU_GBufferState_t GetGBufferState() const = 0;
+	virtual ITexture *GetGBufferTexDepth() const = 0;
+	virtual ITexture *GetGBufferTexNormal() const = 0;
+	virtual ITexture *GetGBufferTexLightSpec() const = 0;
+	virtual ITexture *GetGBufferTexLightDiff() const = 0;
+	virtual ITexture *GetGBufferTexLightDiffNeg() const = 0;
+	virtual ITexture *GetGBufferTexLightRim() const = 0;
+	virtual ITexture *GetGBufferTexShadowMap() const = 0;
+	virtual ITexture *GetGBufferTexShadowMapStatic() const = 0;
+	virtual ITexture *GetGBufferTNoise() const = 0;
+	virtual GPU_GBCsmData_t *GetGpuCsmData() const = 0;
+	virtual ITexture *GetGBufferTexCSM() const = 0;
+	virtual ITexture *GetCSM_StaticMap() const = 0;
+	virtual ITexture *GetCSM_StaticMapRT() const = 0;
+	virtual ITexture *GetCSM_AtlasMap() const = 0;
+	virtual ITexture *GetCSM_AtlasMapRT() const = 0;
+	virtual GPU_GodRayState_t GetGodRayState() const = 0;
+	virtual ITexture *GetGodRayBackBuffer() const = 0;
+	virtual ITexture *GetGodRayBlur() const = 0;
+	virtual ITexture *GetGodRayMask() const = 0;
+	virtual GPU_XogState_t GetXogState() const = 0;
+	virtual ITexture *GetXogGradientTex() const = 0;
+	virtual GPU_NIHI_SHIELD_DATA_t GetNihiShieldState() const = 0;
+	virtual GPU_NEXTGEN_BLOOM_t GetNextGenBloomState() const = 0;
+
+	virtual void SetAutoConstantsEnabledDisabled( bool bEnabled ) = 0;
 };
 // end class IShaderDynamicAPI
 
