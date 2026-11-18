@@ -18,6 +18,8 @@ class CAI_JumpBehavior : public CAI_SimpleBehavior
 	DECLARE_DATADESC();
 
 public:
+	CAI_JumpBehavior();
+
 	virtual const char *GetName() { return "Jump"; }
 
 	virtual int SelectSchedule( void );

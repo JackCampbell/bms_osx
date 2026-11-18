@@ -11,21 +11,49 @@
 #include "tier0/memdbgon.h"
 
 //-----------------------------------------------------------------------------
+CAI_JumpBehavior::CAI_JumpBehavior()
+{
+	m_flJumpRange = 0.0f;
+	m_flJumpSpeed = 0.0f;
+}
+
+//-----------------------------------------------------------------------------
 int CAI_JumpBehavior::SelectSchedule( void )
 {
-	return BaseClass::SelectSchedule();
+	if ( GetEnemy() )
+		return SCHED_JUMP_TO_ENEMY;
+
+	return GetTarget() ? SCHED_JUMP_TO_TARGET : SCHED_JUMP_FORWARD;
 }
 
 //-----------------------------------------------------------------------------
 void CAI_JumpBehavior::RunTask( const Task_t *pTask )
 {
-	BaseClass::RunTask( pTask );
+	switch ( pTask->iTask )
+	{
+	case TASK_JUMP_TO_ENEMY:
+	case TASK_JUMP_TO_TARGET:
+	case TASK_JUMP_FORWARD:
+		GetOuter()->AutoMovement();
+		if ( GetOuter()->GetFlags() & FL_ONGROUND )
+		{
+			TaskComplete();
+		}
+		break;
+
+	default:
+		BaseClass::RunTask( pTask );
+		break;
+	}
 }
 
 //-----------------------------------------------------------------------------
 bool CAI_JumpBehavior::CanSelectSchedule( void )
 {
-	return BaseClass::CanSelectSchedule();
+	if ( !GetOuter()->IsInterruptable() )
+		return false;
+
+	return HasCondition( COND_CAN_JUMP );
 }
 
 //-----------------------------------------------------------------------------
