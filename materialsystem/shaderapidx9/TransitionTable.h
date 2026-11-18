@@ -143,8 +143,6 @@ public:
 		DWORD				m_StencilPass;
 		int					m_StencilWriteMask;
 
-		// Texture stage state
-		CurrentTextureStageState_t m_TextureStage[MAX_TEXTURE_STAGES];
 		CurrentSamplerState_t m_SamplerState[MAX_SAMPLERS];
 	};
 
@@ -272,8 +270,6 @@ private:
 		bool Less( const TransitionList_t &src1, const TransitionList_t &src2, void *pCtx );
 	};
 
-	CurrentTextureStageState_t &TextureStage( int stage ) { return m_CurrentState.m_TextureStage[stage]; }
-	const CurrentTextureStageState_t &TextureStage( int stage ) const { return m_CurrentState.m_TextureStage[stage]; }
 
 	CurrentSamplerState_t &SamplerState( int stage ) { return m_CurrentState.m_SamplerState[stage]; }
 	const CurrentSamplerState_t &SamplerState( int stage ) const { return m_CurrentState.m_SamplerState[stage]; }

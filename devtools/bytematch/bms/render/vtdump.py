@@ -7,6 +7,8 @@ with an out-of-line key function is appended, so every slot is named ([pure] for
 usage: vtdump.py <build log> <tu.cpp> <class> [...]   -> dump on stdout, input for vtjoin.py
        vtdump.py --records <build log> <tu.cpp> <type> [...]   record layouts of types declared
                  in the TU's headers (probe: the TU's #include lines plus one object per type)
+       vtdump.py --class-records <build log> <tu.cpp> <class> [...]   record layouts of classes
+                 declared in the TU itself (same probe as the vtable mode)
 """
 import sys, os, re, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -41,13 +43,14 @@ def probe_source(text, classes):
 
 
 def main():
-    records = sys.argv[1] == '--records'
+    records = sys.argv[1] in ('--records', '--class-records')
+    inline = sys.argv[1] == '--class-records'
     args = sys.argv[2:] if records else sys.argv[1:]
     log, tu, classes = args[0], os.path.abspath(args[1]), args[2:]
     flags = compile_flags(log, tu)
     text = open(tu, newline='').read()
     probe = os.path.join(os.path.dirname(tu), '_vtprobe_' + os.path.basename(tu))
-    if records:
+    if records and not inline:
         src = '\n'.join(l for l in text.split('\n') if l.startswith('#include'))
         src += ''.join(f'\n{t} g_RecordProbe{n};' for n, t in enumerate(classes)) + '\n'
     else:

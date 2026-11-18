@@ -1496,24 +1496,6 @@ void CTransitionTable::UseDefaultState( )
 	SetRenderStateConstMacro( D3DRS_ALPHAFUNC, m_CurrentState.m_AlphaFunc );
 	SetRenderStateConstMacro( D3DRS_ALPHAREF, m_CurrentState.m_AlphaRef );
 
-	int nTextureStages = ShaderAPI()->GetActualTextureStageCount();
-	for ( int i = 0; i < nTextureStages; ++i)
-	{
-		TextureStage(i).m_ColorOp = D3DTOP_DISABLE;
-		TextureStage(i).m_ColorArg1 = D3DTA_TEXTURE;
-		TextureStage(i).m_ColorArg2 = (i == 0) ? D3DTA_DIFFUSE : D3DTA_CURRENT;
-		TextureStage(i).m_AlphaOp = D3DTOP_DISABLE;
-		TextureStage(i).m_AlphaArg1 = D3DTA_TEXTURE;
-		TextureStage(i).m_AlphaArg2 = (i == 0) ? D3DTA_DIFFUSE : D3DTA_CURRENT;
-
-		SetTextureStageState( i, D3DTSS_COLOROP,	TextureStage(i).m_ColorOp );
-		SetTextureStageState( i, D3DTSS_COLORARG1,	TextureStage(i).m_ColorArg1 );
-		SetTextureStageState( i, D3DTSS_COLORARG2,	TextureStage(i).m_ColorArg2 );
-		SetTextureStageState( i, D3DTSS_ALPHAOP,	TextureStage(i).m_AlphaOp );
-		SetTextureStageState( i, D3DTSS_ALPHAARG1,	TextureStage(i).m_AlphaArg1 );
-		SetTextureStageState( i, D3DTSS_ALPHAARG2,	TextureStage(i).m_AlphaArg2 );
-	}
-
 	int nSamplerCount = ShaderAPI()->GetActualSamplerCount();
 	for ( int i = 0; i < nSamplerCount; ++i)
 	{
