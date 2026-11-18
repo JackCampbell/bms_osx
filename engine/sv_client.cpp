@@ -885,9 +885,9 @@ bool CGameClient::CheckConnect( void )
 	return true;
 }
 
-void CGameClient::ActivatePlayer( void )
+void CGameClient::ActivatePlayer( bool bIsFakeClient )
 {
-	CBaseClient::ActivatePlayer();
+	CBaseClient::ActivatePlayer( false );
 
 	COM_TimestampedLog( "CGameClient::ActivatePlayer -start" );
 
@@ -903,7 +903,7 @@ void CGameClient::ActivatePlayer( void )
 
     COM_TimestampedLog( "g_pServerPluginHandler->ClientActive" );
 
-	g_pServerPluginHandler->ClientActive( edict, sv.m_bLoadgame );
+	g_pServerPluginHandler->ClientActive( edict, sv.m_bLoadgame, bIsFakeClient );
 
 	COM_TimestampedLog( "g_pServerPluginHandler->ClientSettingsChanged" );
 

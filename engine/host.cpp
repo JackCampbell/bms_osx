@@ -125,7 +125,7 @@
 #include "xbox/xbox_win32stubs.h"
 #include "audio_pch.h"
 #endif
-#if defined( LINUX )
+#if defined( LINUX ) && !defined( SWDS )
 #include <locale.h>
 #include "SDL.h"
 #endif
