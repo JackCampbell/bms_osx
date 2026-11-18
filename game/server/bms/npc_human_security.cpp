@@ -2,6 +2,9 @@
 
 #include "cbase.h"
 #include "ai_basecolleague.h"
+#include "npcevent.h"
+#include "props.h"
+#include "bms_shareddefs.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -18,119 +21,312 @@ ConVar sk_human_security_burst_shot_count_max( "sk_human_security_burst_shot_cou
 ConVar sk_human_security_shot_rest_interval_min( "sk_human_security_shot_rest_interval_min", "0", 0 );
 ConVar sk_human_security_shot_rest_interval_max( "sk_human_security_shot_rest_interval_max", "0", 0 );
 
+static int AE_METROPOLICE_DRAW_PISTOL;
+static int ACT_METROPOLICE_DRAW_PISTOL;
+
 class CNPC_Human_Security : public CAI_BaseColleague
 {
 public:
 	DECLARE_CLASS( CNPC_Human_Security, CAI_BaseColleague );
 	DECLARE_DATADESC();
 
-	virtual void Spawn();
-	virtual void Precache();
-	virtual void Activate();
+	virtual void Spawn()
+	{
+		CapabilitiesAdd( bits_CAP_MOVE_SHOOT );
+		CapabilitiesAdd( bits_CAP_USE_SHOT_REGULATOR );
+
+		BaseClass::Spawn();
+
+		SetHealth( sk_human_security_health.GetFloat() );
+		SetMaxHealth( sk_human_security_health.GetFloat() );
+
+		OnUpdateShotRegulator();
+
+		NPCInit();
+
+		if ( !GetActiveWeapon() )
+		{
+			GiveWeapon( AllocPooledString( "weapon_glock" ) );
+
+			if ( GetActiveWeapon() )
+			{
+				GetActiveWeapon()->Holster();
+				SetActiveWeapon( NULL );
+				SetDesiredWeaponState( DESIREDWEAPONSTATE_HOLSTERED );
+			}
+		}
+
+		m_flTotalDamage = 0;
+		m_flContinuousDamage = 0;
+		m_flLastInfractionTime = 0;
+		m_flIgnoreNewEnemyTime = 0;
+	}
+
+	virtual void Precache()
+	{
+		PrecacheScriptSound( "NPC_Security.Death" );
+
+		BaseClass::Precache();
+
+		PropBreakablePrecacheAll( GetModelName() );
+	}
+
+	virtual void Activate()
+	{
+		CBaseCombatWeapon *pWeapon = GetActiveWeapon();
+
+		int iHolster = FindBodygroupByName( "holster" );
+		if ( iHolster >= 0 )
+		{
+			SetBodygroup( iHolster, pWeapon ? 2 : 3 );
+		}
+
+		BaseClass::Activate();
+	}
+
 	virtual Class_T Classify();
-	virtual void HandleAnimEvent( animevent_t* a0 );
-	virtual void AddSceneEvent( CChoreoScene* a0, CChoreoEvent* a1, CBaseEntity* a2 );
-	virtual Activity NPC_TranslateActivity( Activity a0 );
-	virtual void GatherConditions();
-	virtual int SelectFailSchedule( int a0, int a1, int a2 );
-	virtual int TranslateSchedule( int a0 );
-	virtual void DeathSound( CTakeDamageInfo const& a0 );
-	virtual void OnUpdateShotRegulator();
-	virtual void BuildScheduleTestBitsNotActive();
-	virtual void SelectModel();
-	virtual void PlayerInfractionAnyalizer( CTakeDamageInfo const& a0 );
+
+	virtual void HandleAnimEvent( animevent_t *pEvent )
+	{
+		if ( pEvent->Event() == AE_METROPOLICE_DRAW_PISTOL )
+		{
+			for ( int i = 0; i < MAX_WEAPONS; i++ )
+			{
+				if ( m_hMyWeapons[i] )
+				{
+					SetActiveWeapon( m_hMyWeapons[i] );
+					GetActiveWeapon()->RemoveEffects( EF_NODRAW );
+					break;
+				}
+			}
+
+			if ( GetActiveWeapon()->UsesClipsForAmmo1() )
+			{
+				GetActiveWeapon()->m_iClip1 = GetActiveWeapon()->GetMaxClip1();
+			}
+
+			ClearCondition( COND_LOW_PRIMARY_AMMO );
+			ClearCondition( COND_NO_PRIMARY_AMMO );
+			ClearCondition( COND_NO_SECONDARY_AMMO );
+
+			SetDesiredWeaponState( DESIREDWEAPONSTATE_UNHOLSTERED );
+
+			int iHolster = FindBodygroupByName( "holster" );
+			if ( iHolster >= 0 )
+			{
+				SetBodygroup( iHolster, 2 );
+			}
+			return;
+		}
+
+		BaseClass::HandleAnimEvent( pEvent );
+	}
+
+	virtual void AddSceneEvent( CChoreoScene *scene, CChoreoEvent *event, CBaseEntity *pTarget );
+
+	virtual Activity NPC_TranslateActivity( Activity activity )
+	{
+		if ( activity == ACT_ARM )
+			return (Activity)ACT_METROPOLICE_DRAW_PISTOL;
+
+		if ( m_NPCState != NPC_STATE_COMBAT && GetActiveWeapon() && GetActiveWeapon()->GetWeaponID() == WEAPON_GLOCK )
+		{
+			switch ( activity )
+			{
+			case ACT_RUN:
+				return ACT_RUN_PISTOL;
+			}
+		}
+
+		return BaseClass::NPC_TranslateActivity( activity );
+	}
+	virtual void GatherConditions()
+	{
+		BaseClass::GatherConditions();
+
+		if ( !HasSpawnFlags( 0x8000 ) )
+		{
+			if ( HasCondition( COND_NEW_ENEMY ) || HasCondition( COND_SEE_ENEMY ) )
+			{
+				SetDesiredWeaponState( DESIREDWEAPONSTATE_UNHOLSTERED );
+			}
+		}
+
+		if ( HasCondition( COND_NEW_ENEMY ) && gpGlobals->curtime > m_flIgnoreNewEnemyTime )
+		{
+			m_flIgnoreNewEnemyTime = gpGlobals->curtime + 3.0f;
+		}
+	}
+
+	virtual int SelectFailSchedule( int failedSchedule, int failedTask, AI_TaskFailureCode_t taskFailCode )
+	{
+		if ( failedSchedule == SCHED_MOVE_AWAY && HasCondition( COND_CAN_RANGE_ATTACK1 ) )
+			return SCHED_RANGE_ATTACK1;
+
+		return BaseClass::SelectFailSchedule( failedSchedule, failedTask, taskFailCode );
+	}
+
+	virtual int TranslateSchedule( int scheduleType )
+	{
+		switch ( scheduleType )
+		{
+		case SCHED_RANGE_ATTACK1:
+			if ( GetEnemy() && GetAbsOrigin().z - GetEnemy()->GetAbsOrigin().z <= 16.0f && GetAbsOrigin().DistTo( GetEnemy()->GetAbsOrigin() ) <= 128.0f )
+				return GetEnemy() ? SCHED_BACK_AWAY_FROM_ENEMY : SCHED_MOVE_AWAY;
+			return SCHED_RANGE_ATTACK1;
+
+		case SCHED_HIDE_AND_RELOAD:
+		case SCHED_RELOAD:
+			if ( GetEnemy() && GetAbsOrigin().z - GetEnemy()->GetAbsOrigin().z <= 16.0f && VectorLength( GetAbsOrigin() - GetEnemy()->GetAbsOrigin() ) <= 128.0f )
+				return SCHED_BACK_AWAY_AND_RELOAD;
+			break;
+		}
+
+		return BaseClass::TranslateSchedule( scheduleType );
+	}
+	virtual void DeathSound( const CTakeDamageInfo &info )
+	{
+		if ( IsEFlagSet( EFL_IS_BEING_LIFTED_BY_BARNACLE ) )
+			return;
+
+		EmitSound( "NPC_Security.Death" );
+	}
+
+	virtual void OnUpdateShotRegulator()
+	{
+		BaseClass::OnUpdateShotRegulator();
+
+		CAI_ShotRegulator *pRegulator = GetShotRegulator();
+
+		float flMin = sk_human_security_burst_interval_min.GetFloat();
+		float flMax = sk_human_security_burst_interval_max.GetFloat();
+		pRegulator->SetBurstInterval( flMin, flMax );
+
+		flMin = sk_human_security_burst_shot_count_min.GetFloat();
+		flMax = sk_human_security_burst_shot_count_max.GetFloat();
+		pRegulator->SetBurstShotCountRange( flMin, flMax );
+
+		flMin = sk_human_security_shot_rest_interval_min.GetFloat();
+		flMax = sk_human_security_shot_rest_interval_max.GetFloat();
+		pRegulator->SetRestInterval( flMin, flMax );
+	}
+	virtual void BuildScheduleTestBitsNotActive()
+	{
+		if ( m_flIgnoreNewEnemyTime > gpGlobals->curtime )
+		{
+			DevMsg( "Ignoring new enemy!\n" );
+			ClearCustomInterruptCondition( COND_NEW_ENEMY );
+		}
+	}
+
+	virtual void SelectModel()
+	{
+		if ( GetModelName() == NULL_STRING )
+		{
+			SetModelName( AllocPooledString( "models/humans/guard.mdl" ) );
+		}
+	}
+
+	virtual void PlayerInfractionAnyalizer( const CTakeDamageInfo &info )
+	{
+		if ( IsScripting() )
+			return;
+
+		CBaseEntity *pAttacker = info.GetAttacker();
+		if ( !pAttacker || !pAttacker->IsPlayer() )
+			return;
+
+		if ( GetEnemy() && !GetEnemy()->IsPlayer() )
+			return;
+
+		if ( IsProvokedForever() )
+			return;
+
+		if ( IsOkToSpeak( SPEECH_PRIORITY ) )
+		{
+			SetSpeechTarget( info.GetAttacker() );
+			Speak( "TLK_NOSHOOT" );
+		}
+
+		if ( IsGameEndAlly() || m_FollowBehavior.GetFollowTarget() || ( info.GetDamageType() & DMG_BLAST ) )
+			return;
+
+		m_flTotalDamage += info.GetDamage();
+		if ( m_flTotalDamage >= sk_human_security_inf_max_total_damage.GetFloat() )
+		{
+			m_flContinuousDamage = sk_human_security_inf_max_total_damage.GetFloat();
+		}
+		else if ( gpGlobals->curtime - m_flLastInfractionTime > sk_human_security_inf_continous_time.GetFloat() && info.GetDamage() < sk_human_security_inf_max_continous_damage.GetFloat() )
+		{
+			m_flContinuousDamage = info.GetDamage();
+			m_flLastInfractionTime = gpGlobals->curtime;
+			return;
+		}
+
+		if ( m_flContinuousDamage >= sk_human_security_inf_max_continous_damage.GetFloat() )
+		{
+			BecomeProvoked( info.GetAttacker(), sk_human_security_inf_provoked_time.GetFloat() );
+		}
+
+		m_flContinuousDamage += info.GetDamage();
+		m_flLastInfractionTime = gpGlobals->curtime;
+	}
+
+	enum
+	{
+		SCHED_BACK_AWAY_AND_RELOAD = BaseClass::NEXT_SCHEDULE,
+	};
 
 	DEFINE_CUSTOM_AI;
 
 private:
-	char	m_pad[5460 - sizeof( CAI_BaseColleague ) - 1];
+	float	m_flLastInfractionTime;		// 0x1544
+	float	m_flTotalDamage;			// 0x1548
+	float	m_flContinuousDamage;		// 0x154c
+	float	m_flIgnoreNewEnemyTime;		// 0x1550
 	// sizeof 5460 (0x1554)
 };
 
-void CNPC_Human_Security::Spawn()
-{
-	BaseClass::Spawn();
-}
+AI_BEGIN_CUSTOM_NPC( npc_cnpc_human_security, CNPC_Human_Security )
 
-void CNPC_Human_Security::Precache()
-{
-	BaseClass::Precache();
-}
+	DECLARE_ANIMEVENT( AE_METROPOLICE_DRAW_PISTOL )
 
-void CNPC_Human_Security::Activate()
-{
-	BaseClass::Activate();
-}
+	DECLARE_ACTIVITY( ACT_METROPOLICE_DRAW_PISTOL )
 
-Class_T CNPC_Human_Security::Classify()
-{
-	return BaseClass::Classify();
-}
+	DEFINE_SCHEDULE
+	(
+		SCHED_BACK_AWAY_AND_RELOAD,
 
-void CNPC_Human_Security::HandleAnimEvent( animevent_t* a0 )
-{
-	BaseClass::HandleAnimEvent( a0 );
-}
+		"	Tasks"
+		"		TASK_SET_FAIL_SCHEDULE						SCHEDULE:SCHED_RELOAD"
+		"		TASK_STOP_MOVING							0"
+		"		TASK_STORE_ENEMY_POSITION_IN_SAVEPOSITION	0"
+		"		TASK_FIND_BACKAWAY_FROM_SAVEPOSITION		0"
+		"		TASK_WALK_PATH_TIMED						2.0"
+		"		TASK_WAIT_FOR_MOVEMENT						0"
+		"		TASK_STOP_MOVING							0"
+		"		TASK_RELOAD									0"
+		"	Interrupts"
+		"		COND_ENEMY_DEAD"
+	)
 
-void CNPC_Human_Security::AddSceneEvent( CChoreoScene* a0, CChoreoEvent* a1, CBaseEntity* a2 )
-{
-	BaseClass::AddSceneEvent( a0, a1, a2 );
-}
-
-Activity CNPC_Human_Security::NPC_TranslateActivity( Activity a0 )
-{
-	return BaseClass::NPC_TranslateActivity( a0 );
-}
-
-void CNPC_Human_Security::GatherConditions()
-{
-	BaseClass::GatherConditions();
-}
-
-int CNPC_Human_Security::SelectFailSchedule( int a0, int a1, int a2 )
-{
-	return BaseClass::SelectFailSchedule( a0, a1, a2 );
-}
-
-int CNPC_Human_Security::TranslateSchedule( int a0 )
-{
-	return BaseClass::TranslateSchedule( a0 );
-}
-
-void CNPC_Human_Security::DeathSound( CTakeDamageInfo const& a0 )
-{
-	BaseClass::DeathSound( a0 );
-}
-
-void CNPC_Human_Security::OnUpdateShotRegulator()
-{
-	BaseClass::OnUpdateShotRegulator();
-}
-
-void CNPC_Human_Security::BuildScheduleTestBitsNotActive()
-{
-	BaseClass::BuildScheduleTestBitsNotActive();
-}
-
-void CNPC_Human_Security::SelectModel()
-{
-	BaseClass::SelectModel();
-}
-
-void CNPC_Human_Security::PlayerInfractionAnyalizer( CTakeDamageInfo const& a0 )
-{
-	BaseClass::PlayerInfractionAnyalizer( a0 );
-}
+AI_END_CUSTOM_NPC()
 
 // Generated by devtools/bytematch/bms/datatables/cppgen.py from server_srv.so.
 // Items are in retail construction order.
 
 BEGIN_DATADESC( CNPC_Human_Security )	// base CAI_BaseColleague
-//	DEFINE_FUNCTION( Use ),
+	DEFINE_FUNCTION( Use ),
 END_DATADESC()
 
 LINK_ENTITY_TO_CLASS( npc_human_security, CNPC_Human_Security );	// sizeof 5460
 
-AI_BEGIN_CUSTOM_NPC( npc_cnpc_human_security, CNPC_Human_Security )
-AI_END_CUSTOM_NPC()
+Class_T CNPC_Human_Security::Classify()
+{
+	return IsGameEndAlly() ? CLASS_PLAYER_ALLY_VITAL : CLASS_PLAYER_ALLY;
+}
 
+void CNPC_Human_Security::AddSceneEvent( CChoreoScene *scene, CChoreoEvent *event, CBaseEntity *pTarget )
+{
+	BaseClass::AddSceneEvent( scene, event, pTarget );
+}
