@@ -1,0 +1,465 @@
+{
+ "engine": {
+  "unnamed": {
+   "hidden": 819,
+   "right": 781,
+   "wrong": 36,
+   "unplaced": 2,
+   "by_evidence": {
+    "gap-prev": {
+     "right": 29,
+     "wrong": 28
+    },
+    "between": {
+     "right": 752
+    },
+    "gap-multi": {
+     "unplaced": 2
+    },
+    "gap-single": {
+     "wrong": 8
+    }
+   }
+  },
+  "unknown": {
+   "hidden": 819,
+   "right": 799,
+   "wrong": 19,
+   "unplaced": 1,
+   "by_evidence": {
+    "gap-prev": {
+     "right": 10,
+     "wrong": 14
+    },
+    "between": {
+     "right": 739
+    },
+    "symbol": {
+     "right": 9
+    },
+    "class": {
+     "right": 37
+    },
+    "gap-multi": {
+     "unplaced": 1
+    },
+    "class-def": {
+     "right": 2
+    },
+    "file": {
+     "right": 2
+    },
+    "gap-single": {
+     "wrong": 5
+    }
+   }
+  }
+ },
+ "dedicated": {
+  "unnamed": {
+   "hidden": 224,
+   "right": 219,
+   "wrong": 3,
+   "unplaced": 2,
+   "by_evidence": {
+    "between": {
+     "right": 217
+    },
+    "gap-prev": {
+     "right": 2,
+     "wrong": 1
+    },
+    "gap-single": {
+     "wrong": 2
+    },
+    "gap-multi": {
+     "unplaced": 2
+    }
+   }
+  },
+  "unknown": {
+   "hidden": 224,
+   "right": 222,
+   "wrong": 1,
+   "unplaced": 1,
+   "by_evidence": {
+    "between": {
+     "right": 215
+    },
+    "class": {
+     "right": 5
+    },
+    "gap-single": {
+     "wrong": 1
+    },
+    "symbol": {
+     "right": 1
+    },
+    "class-def": {
+     "right": 1
+    },
+    "gap-multi": {
+     "unplaced": 1
+    }
+   }
+  }
+ },
+ "datacache": {
+  "unnamed": {
+   "hidden": 133,
+   "right": 132,
+   "unplaced": 1,
+   "by_evidence": {
+    "between": {
+     "right": 132
+    },
+    "gap-multi": {
+     "unplaced": 1
+    }
+   }
+  },
+  "unknown": {
+   "hidden": 133,
+   "right": 132,
+   "unplaced": 1,
+   "by_evidence": {
+    "between": {
+     "right": 130
+    },
+    "file": {
+     "right": 1
+    },
+    "class-def": {
+     "right": 1
+    },
+    "gap-multi": {
+     "unplaced": 1
+    }
+   }
+  }
+ },
+ "materialsystem": {
+  "unnamed": {
+   "hidden": 504,
+   "right": 496,
+   "wrong": 5,
+   "unplaced": 3,
+   "by_evidence": {
+    "between": {
+     "right": 494
+    },
+    "gap-prev": {
+     "right": 2,
+     "wrong": 4
+    },
+    "gap-multi": {
+     "unplaced": 3
+    },
+    "gap-single": {
+     "wrong": 1
+    }
+   }
+  },
+  "unknown": {
+   "hidden": 504,
+   "right": 501,
+   "unplaced": 3,
+   "by_evidence": {
+    "between": {
+     "right": 491
+    },
+    "symbol": {
+     "right": 3
+    },
+    "class": {
+     "right": 6
+    },
+    "gap-multi": {
+     "unplaced": 3
+    },
+    "class-def": {
+     "right": 1
+    }
+   }
+  }
+ },
+ "studiorender": {
+  "unnamed": {
+   "hidden": 140,
+   "right": 128,
+   "wrong": 5,
+   "unplaced": 7,
+   "by_evidence": {
+    "between": {
+     "right": 127
+    },
+    "gap-prev": {
+     "wrong": 5,
+     "right": 1
+    },
+    "gap-multi": {
+     "unplaced": 7
+    }
+   }
+  },
+  "unknown": {
+   "hidden": 140,
+   "right": 128,
+   "wrong": 5,
+   "unplaced": 7,
+   "by_evidence": {
+    "between": {
+     "right": 126
+    },
+    "gap-prev": {
+     "wrong": 5,
+     "right": 1
+    },
+    "symbol": {
+     "right": 1
+    },
+    "gap-multi": {
+     "unplaced": 7
+    }
+   }
+  }
+ },
+ "soundemittersystem": {
+  "unnamed": {
+   "hidden": 89,
+   "wrong": 3,
+   "right": 84,
+   "unplaced": 2,
+   "by_evidence": {
+    "gap-prev": {
+     "wrong": 3,
+     "right": 1
+    },
+    "between": {
+     "right": 83
+    },
+    "gap-multi": {
+     "unplaced": 2
+    }
+   }
+  },
+  "unknown": {
+   "hidden": 89,
+   "wrong": 2,
+   "right": 85,
+   "unplaced": 2,
+   "by_evidence": {
+    "gap-prev": {
+     "wrong": 2
+    },
+    "between": {
+     "right": 83
+    },
+    "gap-multi": {
+     "unplaced": 2
+    },
+    "class": {
+     "right": 2
+    }
+   }
+  }
+ },
+ "scenefilecache": {
+  "unnamed": {
+   "hidden": 63,
+   "right": 59,
+   "wrong": 1,
+   "unplaced": 3,
+   "by_evidence": {
+    "between": {
+     "right": 57
+    },
+    "gap-prev": {
+     "right": 2,
+     "wrong": 1
+    },
+    "gap-multi": {
+     "unplaced": 3
+    }
+   }
+  },
+  "unknown": {
+   "hidden": 63,
+   "right": 62,
+   "unplaced": 1,
+   "by_evidence": {
+    "between": {
+     "right": 57
+    },
+    "gap-prev": {
+     "right": 2
+    },
+    "class": {
+     "right": 3
+    },
+    "gap-multi": {
+     "unplaced": 1
+    }
+   }
+  }
+ },
+ "replay": {
+  "unnamed": {
+   "hidden": 209,
+   "right": 199,
+   "wrong": 9,
+   "unplaced": 1,
+   "by_evidence": {
+    "between": {
+     "right": 197
+    },
+    "gap-single": {
+     "wrong": 4
+    },
+    "gap-prev": {
+     "wrong": 5,
+     "right": 2
+    },
+    "gap-multi": {
+     "unplaced": 1
+    }
+   }
+  },
+  "unknown": {
+   "hidden": 209,
+   "right": 208,
+   "unplaced": 1,
+   "by_evidence": {
+    "between": {
+     "right": 194
+    },
+    "symbol": {
+     "right": 2
+    },
+    "class": {
+     "right": 10
+    },
+    "class-def": {
+     "right": 1
+    },
+    "gap-prev": {
+     "right": 1
+    },
+    "gap-multi": {
+     "unplaced": 1
+    }
+   }
+  }
+ },
+ "vstdlib": {
+  "unnamed": {
+   "hidden": 102,
+   "right": 99,
+   "wrong": 2,
+   "unplaced": 1,
+   "by_evidence": {
+    "between": {
+     "right": 99
+    },
+    "gap-prev": {
+     "wrong": 2
+    },
+    "gap-multi": {
+     "unplaced": 1
+    }
+   }
+  },
+  "unknown": {
+   "hidden": 102,
+   "right": 101,
+   "wrong": 1,
+   "by_evidence": {
+    "between": {
+     "right": 95
+    },
+    "symbol": {
+     "right": 1
+    },
+    "class": {
+     "right": 4
+    },
+    "class-def": {
+     "right": 1
+    },
+    "gap-prev": {
+     "wrong": 1
+    }
+   }
+  }
+ },
+ "tier0": {
+  "unnamed": {
+   "hidden": 70,
+   "right": 66,
+   "wrong": 4,
+   "by_evidence": {
+    "between": {
+     "right": 59
+    },
+    "gap-prev": {
+     "right": 7,
+     "wrong": 2
+    },
+    "gap-single": {
+     "wrong": 2
+    }
+   }
+  },
+  "unknown": {
+   "hidden": 70,
+   "right": 67,
+   "wrong": 3,
+   "by_evidence": {
+    "between": {
+     "right": 59
+    },
+    "gap-prev": {
+     "right": 5,
+     "wrong": 1
+    },
+    "class-def": {
+     "right": 1
+    },
+    "gap-single": {
+     "wrong": 2
+    },
+    "class": {
+     "right": 2
+    }
+   }
+  }
+ },
+ "shaderapiempty": {
+  "unnamed": {
+   "hidden": 119,
+   "right": 118,
+   "unplaced": 1,
+   "by_evidence": {
+    "between": {
+     "right": 118
+    },
+    "gap-multi": {
+     "unplaced": 1
+    }
+   }
+  },
+  "unknown": {
+   "hidden": 119,
+   "right": 118,
+   "unplaced": 1,
+   "by_evidence": {
+    "between": {
+     "right": 118
+    },
+    "gap-multi": {
+     "unplaced": 1
+    }
+   }
+  }
+ }
+}
