@@ -56,6 +56,7 @@
 #include "tier1/utlstring.h"
 #include "tier1/UtlSortVector.h"
 #include "bspfile.h"
+#include "mathlib/vector4d.h"
 #include "tier1/utldict.h"
 #include "tier1/tier1.h"
 #include "byteswap.h"
