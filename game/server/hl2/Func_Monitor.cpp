@@ -27,6 +27,7 @@ private:
 	void SetCameraByName(const char *szName);
 	void ReleaseCameraLink();
 
+	CNetworkHandle( CBaseEntity, m_hCameraTarget );
 	EHANDLE m_hInfoCameraLink;
 };
 
@@ -45,6 +46,7 @@ LINK_ENTITY_TO_CLASS( func_monitor, CFuncMonitor );
 
 
 IMPLEMENT_SERVERCLASS_ST( CFuncMonitor, DT_FuncMonitor )
+	SendPropEHandle( SENDINFO( m_hCameraTarget ) ),
 END_SEND_TABLE()
 
 
@@ -95,6 +97,7 @@ void CFuncMonitor::SetCameraByName(const char *szName)
 			// Keep the target up-to-date for save/load
 			m_target = MAKE_STRING( szName );
 			m_hInfoCameraLink = CreateInfoCameraLink( this, pCamera ); 
+			m_hCameraTarget = pCamera;
 		}
 	}
 }

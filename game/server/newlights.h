@@ -10,6 +10,35 @@
 #pragma once
 #endif
 
+class CNewLightPoint;
+class CNewLightSpot;
+class CNewLightsSettings;
+
+//-----------------------------------------------------------------------------
+// Light settings a newLights_settings entity transitions a light to, sizeof 0x34
+//-----------------------------------------------------------------------------
+struct chLightsSettings_t
+{
+	void SetUpFromLight( CNewLightPoint *pLight );
+	void SetUpFromLight( CNewLightSpot *pLight );
+	void Change( CNewLightPoint *pLight, chLightsSettings_t *pTarget, float flFraction );
+	void Change( CNewLightSpot *pLight, chLightsSettings_t *pTarget, float flFraction );
+
+	bool	m_bEnabled;
+	color32	m_tColorAmbient;
+	color32	m_tColor;
+	int		m_iStyle;
+	float	m_fIntensity;
+	float	m_fSpecMultiplier;
+	float	m_fRange;
+	float	falloffQuadratic;
+	float	falloffLinear;
+	float	falloffConstant;
+	float	phi;
+	float	theta;
+	float	angularFallOff;
+};
+
 //-----------------------------------------------------------------------------
 // newlight_spot, sizeof 0x424
 //-----------------------------------------------------------------------------
@@ -28,6 +57,12 @@ public:
 	virtual bool KeyValue( const char *szKeyName, const char *szValue );
 	virtual void OnRestore();
 
+	void TurnOn();
+	void TurnOff();
+	void Toggle();
+	void SetUpBBoxCone();
+	void ChangeSettingsLight( CNewLightsSettings *pSettings );
+
 	void InputToggle( inputdata_t &inputdata );
 	void InputTurnOn( inputdata_t &inputdata );
 	void InputTurnOff( inputdata_t &inputdata );
@@ -36,8 +71,11 @@ public:
 	void InputFixRotationBugDueToTram( inputdata_t &inputdata );
 	void ThinkLight();
 
-	bool	m_b368;	// 0x368, cleared by the constructor
-	char	m_unknown369[0x3ac - 0x369];	// not yet reconstructed
+	bool				m_bThinking;			// 0x368, ThinkLight is scheduled
+	float				m_flTransitionStart;	// 0x36c
+	float				m_flTransitionFraction;	// 0x370
+	chLightsSettings_t	m_StartSettings;		// 0x374, the light's settings when the transition began
+	CNewLightsSettings	*m_pTargetSettings;		// 0x3a8
 
 	CNetworkVar( bool, m_bLEditorSelected );	// 0x3ac
 	CNetworkVar( bool, m_bReverseDir );	// 0x3ad

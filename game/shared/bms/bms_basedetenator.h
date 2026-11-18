@@ -12,10 +12,14 @@
 
 #include "bms_shareddefs.h"
 
-#ifndef CLIENT_DLL
-
+#ifdef CLIENT_DLL
+#include "c_baseanimating.h"
+#define CBlackMesaBaseDetonator C_BlackMesaBaseDetonator
+#define CBlackMesaBaseProjectile C_BlackMesaBaseProjectile
+#else
 #include "baseanimating.h"
 #include "utlvector.h"
+#endif
 
 class CBlackMesaBaseDetonator;
 class CBaseCombatCharacter;
@@ -26,6 +30,51 @@ class iDetonatorDeathNotice
 public:
 	virtual void	DeathNotice( CBlackMesaBaseDetonator *pDetonator ) = 0;
 };
+
+#ifdef CLIENT_DLL
+
+class C_BlackMesaBaseDetonator : public C_BaseAnimating
+{
+public:
+	DECLARE_CLASS( C_BlackMesaBaseDetonator, C_BaseAnimating );
+	DECLARE_CLIENTCLASS();
+	DECLARE_PREDICTABLE();
+	DECLARE_DATADESC();
+
+	C_BlackMesaBaseDetonator();
+	virtual ~C_BlackMesaBaseDetonator();
+
+	virtual void	ClientThink( void );
+	virtual int		ObjectCaps( void );
+	virtual void	OnDataChanged( DataUpdateType_t updateType );
+	// Retail also overrides C_BaseEntity slot 208, IsDetonator() (returns true), which c_baseentity.h lacks.
+
+	virtual bool	CanBePickedUp( void ) const;
+
+protected:
+	CNetworkHandle( CBaseEntity, m_hThrower );
+	CNetworkHandle( CBaseEntity, m_hOriginalThrower );
+	CNetworkVar( bool, m_bShouldAttempNearMiss );
+	int				m_nUnknown[2];	// retail +0xa10..+0xa17, unidentified
+};
+
+class C_BlackMesaBaseProjectile : public C_BlackMesaBaseDetonator
+{
+public:
+	DECLARE_CLASS( C_BlackMesaBaseProjectile, C_BlackMesaBaseDetonator );
+	DECLARE_CLIENTCLASS();
+	DECLARE_PREDICTABLE();
+	DECLARE_DATADESC();
+
+	virtual void	Precache( void );
+	virtual void	PostDataUpdate( DataUpdateType_t updateType );
+	virtual unsigned int PhysicsSolidMaskForEntity( void ) const;
+
+protected:
+	CNetworkVector( m_vInitialVelocity );
+};
+
+#else // !CLIENT_DLL
 
 class CBlackMesaBaseDetonator : public CBaseAnimating
 {
@@ -118,6 +167,22 @@ protected:
 	float			m_flTrackLeadDistance;
 };
 
-#endif // !CLIENT_DLL
+class CBlackMesaBaseProjectile : public CBlackMesaBaseDetonator
+{
+public:
+	DECLARE_CLASS( CBlackMesaBaseProjectile, CBlackMesaBaseDetonator );
+	DECLARE_SERVERCLASS();
+	DECLARE_DATADESC();
+
+	virtual void	Spawn( void );
+	virtual void	Precache( void );
+	virtual unsigned int PhysicsSolidMaskForEntity( void ) const;
+	virtual void	Init( const Vector &vecVelocity, const Vector &vecAngVelocity, CBaseCombatCharacter *pThrower );
+
+protected:
+	CNetworkVector( m_vInitialVelocity );
+};
+
+#endif // CLIENT_DLL
 
 #endif // BMS_BASEDETENATOR_H

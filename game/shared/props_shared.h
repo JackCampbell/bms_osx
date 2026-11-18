@@ -234,6 +234,13 @@ struct breakmodel_t
 	bool		isMotionDisabled;
 	mp_break_t	mpBreakMode;
 	Vector		velocity;
+	bool		bEffectOnly;
+	char		szParticleName[512];
+	char		szSoundName[512];
+	int			nOdds;
+	bool		bRandomVelocity;
+	float		flRandomVelocityMin;
+	float		flRandomVelocityMax;
 };
 
 struct breakablepropparams_t
