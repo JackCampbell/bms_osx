@@ -43,9 +43,9 @@ CHECK( CBM_MP_Teamplay_GameRules, m_iForcedWinningTeam, 0x144 );
 CHECK( CBM_MP_Teamplay_GameRules, m_TeamColors, 0x148 );
 
 CBM_GameRulesStateBase::~CBM_GameRulesStateBase() {}
-CBM_GameRulesStateWarmup::~CBM_GameRulesStateWarmup() {}
-CBM_GameRulesStateRound::~CBM_GameRulesStateRound() {}
-CBM_GameRulesStateIntermission::~CBM_GameRulesStateIntermission() {}
+void CBM_GameRulesStateWarmup::OnStateEnter() {}
+void CBM_GameRulesStateRound::OnStateEnter() {}
+void CBM_GameRulesStateIntermission::OnStateEnter() {}
 CBM_MP_GameRules::~CBM_MP_GameRules() {}
 CBM_MP_Teamplay_GameRules::~CBM_MP_Teamplay_GameRules() {}
 CBM_MP_Coop_GameRules::~CBM_MP_Coop_GameRules() {}

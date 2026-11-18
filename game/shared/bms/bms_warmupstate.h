@@ -22,8 +22,6 @@ public:
 	DECLARE_CLASS( CBM_GameRulesStateWarmup, CBM_GameRulesStateBase );
 	DECLARE_EMBEDDED_NETWORKVAR();
 
-	virtual ~CBM_GameRulesStateWarmup();
-
 	virtual void	OnStateEnter( void );
 	virtual void	OnStateThink( void );
 	virtual void	OnStateLeave( void );

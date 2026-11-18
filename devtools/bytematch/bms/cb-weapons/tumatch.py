@@ -24,6 +24,25 @@ def lane_files():
     return [l.strip() for l in open(LIST) if l.strip()]
 
 
+# Manifest boundary corrections: functions whose retail TU differs from the manifest's guess
+# (demangled-name prefix -> TU). bms_grstatebase.cpp only has a static-initializer anchor, so its
+# text was attributed to the following TU.
+MOVE = {
+    'CBM_GameRulesStateBase::': 'game/shared/bms/bms_grstatebase.cpp',
+}
+
+
+def corrected_tus(m):
+    F = m['function_fields']
+    di = F.index('dem')
+    by = {t['file']: dict(t, functions=[]) for t in m['tus']}
+    for t in m['tus']:
+        for rec in t['functions']:
+            dst = next((v for k, v in MOVE.items() if rec[di].startswith(k)), t['file'])
+            by[dst]['functions'].append(rec)
+    return by
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--obj', default=os.path.join(TREE, 'game/server/obj_cbw'))
@@ -34,7 +53,7 @@ def main():
     a = ap.parse_args()
     m = json.load(open(MANIFEST))
     F = m['function_fields']
-    by = {t['file']: t for t in m['tus']}
+    by = corrected_tus(m)
     files = lane_files()
     want = []
     for t in a.tus:

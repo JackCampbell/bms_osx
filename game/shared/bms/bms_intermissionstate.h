@@ -22,8 +22,6 @@ public:
 	DECLARE_CLASS( CBM_GameRulesStateIntermission, CBM_GameRulesStateBase );
 	DECLARE_EMBEDDED_NETWORKVAR();
 
-	virtual ~CBM_GameRulesStateIntermission();
-
 	virtual void	OnStateEnter( void );
 	virtual void	OnStateThink( void );
 	virtual void	OnStateLeave( void );
