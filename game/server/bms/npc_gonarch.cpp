@@ -6,6 +6,7 @@
 #include "soundenvelope.h"
 #include "ai_basenpc.h"
 #include "ai_squadslot.h"
+#include "Sprite.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -416,8 +417,26 @@ enum
 	SCHED_GONARCH_CHASE_MAPA_CAVES,	// 145
 };
 
-struct GonarchAttackTimer_t
+struct GON_ATK_STATE_t
 {
+	void Reset()
+	{
+		m_flWindow = 0;
+		m_nMaxInWindow = 0;
+		m_flInterval = -1.0f;
+		m_flNextAttackTime = 0;
+		m_AttackTimes.RemoveAll();
+	}
+
+	void DoAttack( float flDelay )
+	{
+		m_flNextAttackTime = gpGlobals->curtime + m_flInterval;
+		if ( m_nMaxInWindow > 0 )
+		{
+			m_AttackTimes.AddToTail( gpGlobals->curtime + m_flWindow + flDelay );
+		}
+	}
+
 	float	m_flNextAttackTime;
 	CUtlVectorFixed< float, 500 >	m_AttackTimes;
 	float	m_flInterval;
@@ -427,6 +446,30 @@ struct GonarchAttackTimer_t
 
 struct GonarchParams_t
 {
+	void Reset()
+	{
+		m_flUnknown00 = FLT_MAX;
+		m_iUnknown04 = 4;
+		m_iUnknown08 = -1;
+		m_iUnknown10 = 0;
+		m_iUnknown14 = 0;
+		m_bUnknown0c = false;
+		m_bUnknown18 = false;
+		m_flUnknown1c = -10.0f;
+		m_flUnknown20 = -1.0f;
+		m_flUnknown24 = -10.0f;
+		m_iUnknown28 = 30;
+		m_bUnknown2c = false;
+		m_bHeavyDmgInterruptDisable = false;
+		m_fHeavyDmgInterruptTime = 0;
+		bDisableTheDisablingOfHeavyDmgInterruptDisable = false;
+		m_bUnknown35 = false;
+		for ( int i = 0; i < 13; i++ )
+		{
+			m_AttackTimers[i].Reset();
+		}
+	}
+
 	float	m_flUnknown00;
 	int		m_iUnknown04;
 	int		m_iUnknown08;
@@ -443,8 +486,10 @@ struct GonarchParams_t
 	float	m_fHeavyDmgInterruptTime;
 	bool	bDisableTheDisablingOfHeavyDmgInterruptDisable;
 	bool	m_bUnknown35;
-	GonarchAttackTimer_t	m_AttackTimers[13];
+	GON_ATK_STATE_t	m_AttackTimers[13];
 };
+
+#define MAX_FAILED_PHYSOBJECTS 8
 
 class CNPC_Gonarch : public CAI_BaseNPC
 {
@@ -548,7 +593,7 @@ public:
 	void InputEnableTouchKill( inputdata_t &inputdata );
 	void InputDisableTouchKill( inputdata_t &inputdata );
 
-	DEFINE_CUSTOM_AI;
+	CNPC_Gonarch();
 
 private:
 	GonarchParams_t	myParams;	// 0xe38
@@ -571,9 +616,8 @@ private:
 	bool	m_bMortarUnknown7578;
 	int		m_nMortarUnknown757c;
 	float	m_nFlinchActivity;	// 0x7580
-	char	m_pad_7584[4];
+	int		m_nHeavyFlinchActivity;	// 0x7584 (SetHeavyDamageAnim)
 	bool	m_bPlayerInHealingPool;	// 0x7588
-	char	m_pad_7589[3];
 	float	m_fPlayerInHealingPool_Time;	// 0x758c
 	float	m_nPlayerInHealingPool_DmgCounter;	// 0x7590
 	float	m_fHidingTime;	// 0x7594
@@ -581,24 +625,32 @@ private:
 	int	m_nFlood_NumLiveCrabs;	// 0x759c
 	bool	m_bStopped;	// 0x75a0
 	bool	m_bTouchKillActive;	// 0x75a1
-	char	m_pad_75a2[38];
+	Vector	m_vecUnknown75a4[3];	// 0x75a4
 	Vector	m_vSpitVelocity[3];	// 0x75c8
-	char	m_pad_75ec[108];
+	Vector	m_vecUnknown75ec[3];	// 0x75ec
+	Vector	m_vecUnknown7610[3];	// 0x7610
+	Vector	m_vecUnknown7634[3];	// 0x7634
 	float	m_flSearchNoiseTime;	// 0x7658
 	float	m_flAngerNoiseTime;	// 0x765c
 	float	m_flBreathTime;	// 0x7660
 	float	m_flPhysicsCheckTime;	// 0x7664
 	float	m_flNextHeavyFlinchTime;	// 0x7668
-	char	m_pad_766c[4];
+	float	m_flNextRoarTime;	// 0x766c
 	int	m_iChargeMisses;	// 0x7670
 	bool	m_bDecidedNotToStop;	// 0x7674
 	bool	m_bFirstPlayerSpotted;	// 0x7675
-	char	m_pad_7676[3];
+	bool	m_bUnknown7676;
+	bool	m_bUnknown7677;
+	bool	m_bUnknown7678;
 	bool	m_bStayStaionaryFinalArena3;	// 0x7679
 	bool	m_bEnableSpecialInterrupt;	// 0x767a
-	char	m_pad_767b[1];
+
+public:
+	DEFINE_CUSTOM_AI;	// m_ScheduleLoader at 0x767b
+
+private:
 	float	m_fSpecialInterruptTime;	// 0x767c
-	char	m_pad_7680[4];
+	bool	m_bUnknown7680;
 	Vector	m_vecAcidMortarLocation;	// 0x7684
 	float	m_fAcidMortarRad;	// 0x7690
 	Vector	m_vecPhysicsTargetStartPos;	// 0x7694
@@ -608,19 +660,18 @@ private:
 	EHANDLE	m_hChargeTargetPosition;	// 0x76b4
 	EHANDLE	m_hOldTarget;	// 0x76b8
 	EHANDLE	m_hPhysicsTarget;	// 0x76bc
-	char	m_pad_76c0[4];
+	bool	m_bUnknown76c0;
 	float	m_fShoveAttackPitFallTimeLimit;	// 0x76c4
 	EHANDLE	m_hMortarSpitTarget;	// 0x76c8
 	Vector	m_vecMortarSpitTargetPos;	// 0x76cc
 	EHANDLE	m_hBallSpitTarget;	// 0x76d8
 	Vector	m_vecBallSpitTargetPos;	// 0x76dc
 	bool	m_bChseTargetClear;	// 0x76e8
-	char	m_pad_76e9[3];
 	EHANDLE	m_hChaseTarget;	// 0x76ec
 	float	m_fTimeSinceChaseStarted;	// 0x76f0
 	EHANDLE	m_hChaseTargetGonACave;	// 0x76f4
 	float	m_nCrabsInSpawnQue;	// 0x76f8
-	CUtlVectorFixed< int, 8 >		m_Unknown76fc;	// 0x76fc
+	CUtlVectorFixed< EHANDLE, MAX_FAILED_PHYSOBJECTS >	m_FailedPhysicsTargets;	// 0x76fc
 	CUtlVectorFixed< Vector, 9 >	m_Positions7724;	// 0x7724
 	CUtlVectorFixed< Vector, 16 >	m_CoverPositionsHI;	// 0x7798 (from m_strCoverTargetsHI)
 	CUtlVectorFixed< Vector, 16 >	m_AttackPositionsHI;	// 0x7860 (from m_strAttackTargetsHI)
@@ -628,27 +679,78 @@ private:
 	COutputEvent	m_OnGonarchDeathPhase1;	// 0x7940
 	COutputEvent	m_OnGonarchDeathPhase2;	// 0x7958
 	COutputEvent	m_OnGonarchDeathPhase3;	// 0x7970
-	CSoundPatch	*m_pBreathSound;	// 0x7988
-	int		m_iUnknown798c;
-	CSoundPatch	*m_pGrowlHighSound;	// 0x7990
-	CSoundPatch	*m_pGrowlIdleSound;	// 0x7994
+	CSoundPatch	*m_pGrowlHighSound;	// 0x7988
+	CSoundPatch	*m_pGrowlLowSound;	// 0x798c
+	CSoundPatch	*m_pGrowlIdleSound;	// 0x7990
+	CSoundPatch	*m_pBreathSound;	// 0x7994
 	CSoundPatch	*m_pConfusedSound;	// 0x7998
-	int		m_iUnknown799c;
+	string_t	m_iszPhysicsPropClass;	// 0x799c
 	string_t	m_strShoveTargets;	// 0x79a0
 	string_t	m_strTauntNODETargets;	// 0x79a4
 	string_t	m_strCoverTargetsHI;	// 0x79a8
 	string_t	m_strAttackTargetsHI;	// 0x79ac
-	CBaseEntity *	m_hCaveGlow[2];	// 0x79b0
+	CSprite	*m_hCaveGlow[2];	// 0x79b0
 	int	m_tGSState;	// 0x79b8
-	char	m_pad_79bc[5];
+	bool	m_bUnknown79bc = false;
+	bool	m_bUnknown79bd = false;
+	bool	m_bUnknown79be = false;
+	bool	m_bUnknown79bf = false;
+	bool	m_bUnknown79c0 = false;
 	bool	m_bNeedDamageThresholdEvent;	// 0x79c1
-	char	m_pad_79c2[2];
 	float	m_fDamageThreshold;	// 0x79c4
 	COutputEvent	m_OnDamageThreshold;	// 0x79c8
 	CNetworkVar( char, m_iBleedingLevel );	// 0x79e0
-	char	m_pad_79e1[15];
+
+protected:
+	int m_poseThrow;	// 0x79e4
+	int m_poseHead_Yaw, m_poseHead_Pitch;
 	// sizeof 31216 (0x79f0)
 };
+
+CNPC_Gonarch::CNPC_Gonarch()
+{
+	myParams.Reset();
+
+	m_iszPhysicsPropClass = AllocPooledString( "prop_physics" );
+	m_bFirstPlayerSpotted = true;
+	m_tGSState = 2;
+	m_flGroundSpeed = 10.0f;
+
+	for ( int i = 0; i < 3; i++ )
+	{
+		m_vSpitVelocity[i] = vec3_origin;
+		m_vecUnknown75a4[i] = vec3_origin;
+		m_vecUnknown75ec[i] = vec3_origin;
+	}
+
+	m_vecUnknown7610[1] = vec3_origin;
+	m_vecUnknown7610[0] = vec3_origin;
+	m_vecUnknown7610[2] = vec3_origin;
+	m_vecUnknown7634[1] = vec3_origin;
+	m_vecUnknown7634[0] = vec3_origin;
+	m_vecUnknown7634[2] = vec3_origin;
+
+	m_nMortarUnknown757c = 0;
+	m_bNeedDamageThresholdEvent = false;
+	m_fDamageThreshold = FLT_MAX;
+	m_bUnknown7680 = false;
+	m_bUnknown7678 = false;
+	m_bEnableSpecialInterrupt = false;
+	m_bStayStaionaryFinalArena3 = false;
+	m_vecAcidMortarLocation = vec3_origin;
+	m_fAcidMortarRad = -1.0f;
+	m_bMortarUnknown7578 = false;
+	m_bTouchKillActive = false;
+	m_bPlayerInHealingPool = false;
+	m_fPlayerInHealingPool_Time = 0;
+	m_nPlayerInHealingPool_DmgCounter = 0;
+	m_fHidingTime = 0;
+	m_iNumLiveCrabs = 0;
+	m_nFlood_NumLiveCrabs = 0;
+	m_bUnknown76c0 = false;
+	m_fTimeSinceChaseStarted = 0;
+	m_fShoveAttackPitFallTimeLimit = 0;
+}
 
 void CNPC_Gonarch::Spawn()
 {
@@ -746,14 +848,14 @@ void CNPC_Gonarch::UpdateOnRemove()
 
 void CNPC_Gonarch::StopLoopingSounds()
 {
-	CSoundEnvelopeController::GetController().SoundDestroy( m_pBreathSound );
 	CSoundEnvelopeController::GetController().SoundDestroy( m_pGrowlHighSound );
 	CSoundEnvelopeController::GetController().SoundDestroy( m_pGrowlIdleSound );
+	CSoundEnvelopeController::GetController().SoundDestroy( m_pBreathSound );
 	CSoundEnvelopeController::GetController().SoundDestroy( m_pConfusedSound );
 
-	m_pBreathSound = NULL;
 	m_pGrowlHighSound = NULL;
 	m_pGrowlIdleSound = NULL;
+	m_pBreathSound = NULL;
 	m_pConfusedSound = NULL;
 }
 
