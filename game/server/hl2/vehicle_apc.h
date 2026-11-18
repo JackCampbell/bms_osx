@@ -70,7 +70,7 @@ public:
 
 	// Muzzle flashes
 	const char		*GetTracerType( void ) ;
-	void			DoImpactEffect( trace_t &tr, int nDamageType );
+	void			DoImpactEffect( trace_t &tr, float flDamage, int nDamageType );
 	void			DoMuzzleFlash( void );
 
 	virtual Vector	EyePosition( );				// position of eyes

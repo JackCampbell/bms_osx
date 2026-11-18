@@ -117,6 +117,26 @@ public:
 	int				GetPhysicsMode() { return PHYSICS_MULTIPLAYER_SOLID; }
 	void			SetMultiplayerBreakMode( mp_break_t mode ) {}
 	mp_break_t		GetMultiplayerBreakMode( void ) const { return MULTIPLAYER_BREAK_DEFAULT; }
+	void			SetCustomExplosionOverride( bool bOverride ) { m_bIsCustomExplosionOverrideEnabled = bOverride; }
+	bool			GetCustomExplosionOverride( void ) const { return m_bIsCustomExplosionOverrideEnabled; }
+	void			SetCustomExplosionParticle( string_t iszParticle ) { m_strCustomExplosionParticle = iszParticle; }
+	string_t		GetCustomExplosionParticle( void ) const { return m_strCustomExplosionParticle; }
+	void			SetCustomExplosionParticleUnderwater( string_t iszParticle ) { m_strCustomExplosionParticleUnderwater = iszParticle; }
+	string_t		GetCustomExplosionParticleUnderwater( void ) const { return m_strCustomExplosionParticleUnderwater; }
+	void			SetCustomExplosionScriptSound( string_t iszSound ) { m_strCustomExplosionScriptSound = iszSound; }
+	string_t		GetCustomExplosionScriptSound( void ) const { return m_strCustomExplosionScriptSound; }
+	void			SetCustomExplosionScriptSoundUnderwater( string_t iszSound ) { m_strCustomExplosionScriptSoundUnderwater = iszSound; }
+	string_t		GetCustomExplosionScriptSoundUnderwater( void ) const { return m_strCustomExplosionScriptSoundUnderwater; }
+	void			SetCustomExplosionAttachment( string_t iszAttachment ) { m_strCustomExplosionAttachment = iszAttachment; }
+	string_t		GetCustomExplosionAttachment( void ) const { return m_strCustomExplosionAttachment; }
+
+private:
+	bool			m_bIsCustomExplosionOverrideEnabled;
+	string_t		m_strCustomExplosionParticle;
+	string_t		m_strCustomExplosionParticleUnderwater;
+	string_t		m_strCustomExplosionScriptSound;
+	string_t		m_strCustomExplosionScriptSoundUnderwater;
+	string_t		m_strCustomExplosionAttachment;
 
 protected:
 	float		m_angle;
