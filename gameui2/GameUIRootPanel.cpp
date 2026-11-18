@@ -18,6 +18,7 @@
 #include "steam/steam_api.h"
 #include "KeyValues.h"
 #include "tier1/smartptr.h"
+#include "tier1/convar.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -140,6 +141,11 @@ void CGameUIRootPanel::ApplySchemeSettings( vgui::IScheme *pScheme )
 	m_pBlurPanel->SetBlurred( pTop ? pTop->ShouldBlurBackground() : false );
 	m_pBlurPanel->SetBounds( 0, 0, GetWide(), GetTall() );
 	m_pBlurPanel->SetZPos( pTop ? pTop->GetZPos() - 1 : 0 );
+}
+
+CON_COMMAND( gameui_reload, "Reloads the resource files for the active UI window" )
+{
+	CGameUIRootPanel::Get()->ReloadLayout();
 }
 
 void CGameUIRootPanel::PaintBackground()
