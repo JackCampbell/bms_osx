@@ -161,7 +161,23 @@ Return types of Black Mesa's brand-new virtuals were read from retail bodies; un
   Retail also has `CNodeListFilterSimple` (out-of-line ctor in ai_network.cpp); `ai_basemarine.cpp` declares it and
   `INodeListFilter` locally until `ai_network.h` does.
 - `cb-ai-detonator-damage-radius.patch` (cb-weapons): `Get/SetDamageRadius` on `CBlackMesaBaseDetonator` (the marine's
-  failed alt-fire grenade scales `m_flDamageRadius`). `CBlackMesaBaseGrenade` has no header yet; the marine declares it.
+  failed alt-fire grenade scales `m_flDamageRadius`), and `GetDetenatorID()` (`CAI_BaseColleague::OnTakeDamage_Alive`
+  reads `m_nDetenatorID` at +0x4d4 of a detonator inflictor and compares it with `DETENATOR_TRIPMINE`).
+- `cb-ai-baseactor-expressiontime-protected.patch` (bms-server-r2): `CAI_BaseActor::m_flNextRandomExpressionTime` is
+  written by `CAI_BaseColleague::PlayScene`/`OnStartSpeaking`; the patch makes it protected (no layout change).
+- cb-npc1: `CNPC_AlienSlave` has no header; `ai_basecolleague.cpp` declares it locally (with one non-inline virtual so
+  its typeinfo stays external, as retail's GOT load shows). An `npc_alien_slave.h` would replace that.
+- Black Mesa's `mstudioevent_t` keeps the new-event-system id in the high 16 bits of `event` (same as
+  `animevent_t::Event()`); `CAI_BaseColleague::PrecacheModelComponents` reads it with a local helper. A
+  `mstudioevent_t::Event()` accessor in `public/studio.h` (bms-headers-r2) would be the natural home. `CBlackMesaBaseGrenade` has no header yet; the marine declares it.
 - `CGameSystemTacticalAwareness` (cb-world) has no header; the marine declares the two methods it calls.
 - Class_T 20 is what a floor turret returns (HL2's `CLASS_COMBINE` check in `SelectScheduleAttack`), 22 is the
   headcrab class (melee check). `UTIL_PointContents( vec, mask )` is a two-argument function in retail.
+
+## bms-cb-npc2-r2 (Nihilanth)
+
+- `CAttackComponentBlastRain::Tick` (this lane) writes three `CNPC_Nihilanth` members when its last blast finishes:
+  an int at +0x1a6ac (decrement, clamped at 0) and, when it stayed >= 0, two ints at +0x1a67c and +0x1a684
+  (`-= 1.0f`). `LaunchBlastRain*` take `const BlastRainAttackConfiguration &` and a `CNPC_Nihilanth *`. Please
+  declare those members (and the configuration struct, if it lives in the Nihilanth header) so the component can
+  use them; the blastrain TU only forward-declares both for now.
