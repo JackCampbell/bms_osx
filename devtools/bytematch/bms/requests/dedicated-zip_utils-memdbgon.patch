@@ -1,0 +1,12 @@
+diff --git a/public/zip_utils.cpp b/public/zip_utils.cpp
+index 4366f47c..317d3aef 100644
+--- a/public/zip_utils.cpp
++++ b/public/zip_utils.cpp
+@@ -30,7 +30,6 @@
+ #include "lzma/lzma.h"
+ #endif
+ 
+-#include "tier0/memdbgon.h"
+ 
+ // Data descriptions for byte swapping - only needed
+ // for structures that are written to file for use by the game.
