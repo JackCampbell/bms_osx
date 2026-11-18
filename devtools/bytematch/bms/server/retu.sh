@@ -29,6 +29,11 @@ done
 docker run --rm --platform linux/amd64 -v "$SRC":/workspace/src -v "$HERE/../linux/fake_cpuinfo":/proc/cpuinfo:ro "$IMAGE" \
   bash -c "tr '\n' '\0' < /workspace/src/obj_logs/retu_$$.cmds | xargs -0 -P ${JOBS:-4} -I{} bash -c '{}' 2>&1 | grep -E 'error|Error' | head -20" || true
 rm -f "$cmds"
+keep=(); bkeep=()
+for i in "${!objs[@]}"; do
+  if [ -f "${objs[$i]}" ]; then keep+=("${objs[$i]}"); bkeep+=("${bobjs[$i]}"); else echo "missing ${objs[$i]##*/}" >&2; fi
+done
+objs=("${keep[@]}"); bobjs=("${bkeep[@]}")
 "$SRC/devtools/bytematch/.venv-bms/bin/python" "$SRC/devtools/bytematch/bms/linux/fnmatch_named.py" --quiet --no-search \
   --json "$SRC/obj_logs/res/$NEW.json" "$RETAIL" "${objs[@]}" | head -1
 "$SRC/devtools/bytematch/.venv-bms/bin/python" "$SRC/devtools/bytematch/bms/linux/fnmatch_named.py" --quiet --no-search \

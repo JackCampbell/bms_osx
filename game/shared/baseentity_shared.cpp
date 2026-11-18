@@ -1736,7 +1736,7 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
 	int iSeed = 0;
 	if ( IsPlayer() )
 	{
-		iSeed = CBaseEntity::GetPredictionRandomSeed( info.m_bUseServerRandomSeed ) & 255;
+		iSeed = CBaseEntity::GetPredictionRandomSeed( true ) & 255;
 	}
 
 #if defined( HL2MP ) && defined( GAME_DLL )
@@ -1906,7 +1906,7 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
 			// For shots that don't need persistance
 			int soundEntChannel = ( info.m_nFlags&FIRE_BULLETS_TEMPORARY_DANGER_SOUND ) ? SOUNDENT_CHANNEL_BULLET_IMPACT : SOUNDENT_CHANNEL_UNSPECIFIED;
 
-			CSoundEnt::InsertSound( SOUND_BULLET_IMPACT, tr.endpos, 200, 0.5, this, soundEntChannel );
+			CSoundEnt::InsertSound( SOUND_BULLET_IMPACT, tr.endpos, info.m_flImpactSoundVolume, 0.5, this, soundEntChannel );
 #endif
 
 			// See if the bullet ended up underwater + started out of the water
