@@ -1,0 +1,275 @@
+SUPERSEDED by bms-headers 48aa4ac8 (CS:GO IAppSystem); kept for reference, do not apply.
+
+Request from bms-libs to bms-headers: CS:GO-era IAppSystem (3 extra slots).
+
+Retail vtables (every _srv module) have 8 IAppSystem slots: Connect, Disconnect,
+QueryInterface, Init, Shutdown, GetDependencies, GetTier, Reconnect, as in the
+leak's external/vpc/public/appframework/iappsystem.h. This is the "IDataCache has
+three extra vtable slots" finding: every interface deriving from IAppSystem shifts
+by 0xC. CTier0AppSystem loses m_bIsPrimaryAppSystem (retail CMDLCache::Connect
+calls ConnectTier1/2/3Libraries unconditionally; no primary flag in its ctor), and
+CTier1/2/3AppSystem gain GetTier() returning 1/2/3 (CBaseAppSystem returns
+APP_SYSTEM_TIER_OTHER = 4). ReconnectInterface() is defined by the CS:GO
+interfaces library (leak external/vpc/interfaces/interfaces.cpp, linked into every
+retail module; the build lane owns adding it); only its declaration is added here.
+Pairs with libs-tier1-appsystem.patch (bms-tier). Callers that pass
+BaseClass( false ) must drop it: datacache/mdlcache.cpp (done in bms-libs),
+vstdlib/processutils.cpp, filesystem/QueuedLoader.cpp. Classes implementing
+IAppSystem directly need the three methods (derive from CBaseAppSystem<> as
+retail does, or forward like filesystem_passthru.h).
+
+Measured in bms-libs (functions % / bytes %, before -> after):
+  datacache 63.8/26.0 -> 74.8/29.7, studiorender 85.4/74.5 -> 89.2/75.3,
+  soundemittersystem 70.6/48.7 -> 79.9/54.9, scenefilecache 86.5/82.6 -> 87.5/82.9,
+  shaderapiempty 96.0/72.1 -> 98.1/83.1, replay 86.4/52.0 -> 88.5/56.3.
+
+diff --git a/public/appframework/IAppSystem.h b/public/appframework/IAppSystem.h
+index 33bcbb2e..57b0af57 100644
+--- a/public/appframework/IAppSystem.h
++++ b/public/appframework/IAppSystem.h
+@@ -16,6 +16,22 @@
+ #include "tier1/interface.h"
+ 
+ 
++//-----------------------------------------------------------------------------
++// Reconnects an interface
++//-----------------------------------------------------------------------------
++void ReconnectInterface( CreateInterfaceFn factory, const char *pInterfaceName );
++
++
++//-----------------------------------------------------------------------------
++// Specifies a module + interface name for initialization
++//-----------------------------------------------------------------------------
++struct AppSystemInfo_t
++{
++	const char *m_pModuleName;
++	const char *m_pInterfaceName;
++};
++
++
+ //-----------------------------------------------------------------------------
+ // Client systems are singleton objects in the client codebase responsible for
+ // various tasks
+@@ -32,6 +48,16 @@ enum InitReturnVal_t
+ 	INIT_LAST_VAL,
+ };
+ 
++enum AppSystemTier_t
++{
++	APP_SYSTEM_TIER0 = 0,
++	APP_SYSTEM_TIER1,
++	APP_SYSTEM_TIER2,
++	APP_SYSTEM_TIER3,
++
++	APP_SYSTEM_TIER_OTHER,
++};
++
+ 
+ abstract_class IAppSystem
+ {
+@@ -47,6 +73,15 @@ public:
+ 	// Init, shutdown
+ 	virtual InitReturnVal_t Init() = 0;
+ 	virtual void Shutdown() = 0;
++
++	// Returns all dependent libraries
++	virtual const AppSystemInfo_t* GetDependencies() = 0;
++
++	// Returns the tier
++	virtual AppSystemTier_t GetTier() = 0;
++
++	// Reconnect to a particular interface
++	virtual void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName ) = 0;
+ };
+ 
+ 
+@@ -68,6 +103,14 @@ public:
+ 	// Init, shutdown
+ 	virtual InitReturnVal_t Init() { return INIT_OK; }
+ 	virtual void Shutdown() {}
++
++	virtual const AppSystemInfo_t* GetDependencies() { return NULL; }
++	virtual AppSystemTier_t GetTier() { return APP_SYSTEM_TIER_OTHER; }
++
++	virtual void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )
++	{
++		ReconnectInterface( factory, pInterfaceName );
++	}
+ };
+ 
+ 
+@@ -77,24 +120,6 @@ public:
+ template< class IInterface > 
+ class CTier0AppSystem : public CBaseAppSystem< IInterface >
+ {
+-public:
+-	CTier0AppSystem( bool bIsPrimaryAppSystem = true )
+-	{
+-		m_bIsPrimaryAppSystem = bIsPrimaryAppSystem;
+-	}
+-
+-protected:
+-	// NOTE: a single DLL may have multiple AppSystems it's trying to
+-	// expose. If this is true, you must return true from only
+-	// one of those AppSystems; not doing so will cause all static
+-	// libraries connected to it to connect/disconnect multiple times
+-
+-	// NOTE: We don't do this as a virtual function to avoid
+-	// having to up the version on all interfaces
+-	bool IsPrimaryAppSystem() { return m_bIsPrimaryAppSystem; }
+-
+-private:
+-	bool m_bIsPrimaryAppSystem;
+ };
+ 
+ 
+diff --git a/public/filesystem_passthru.h b/public/filesystem_passthru.h
+index f4478b8d..5ee26d1e 100644
+--- a/public/filesystem_passthru.h
++++ b/public/filesystem_passthru.h
+@@ -92,6 +92,9 @@ public:
+ 	virtual void *QueryInterface( const char *pInterfaceName )													{ return m_pFileSystemPassThru->QueryInterface( pInterfaceName ); }
+ 	virtual InitReturnVal_t Init()																				{ return m_pFileSystemPassThru->Init(); }
+ 	virtual void Shutdown()																						{ m_pFileSystemPassThru->Shutdown(); }
++	virtual const AppSystemInfo_t* GetDependencies()															{ return m_pFileSystemPassThru->GetDependencies(); }
++	virtual AppSystemTier_t GetTier()																			{ return m_pFileSystemPassThru->GetTier(); }
++	virtual void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )								{ m_pFileSystemPassThru->Reconnect( factory, pInterfaceName ); }
+ 
+ 	virtual void			RemoveAllSearchPaths( void )														{ m_pFileSystemPassThru->RemoveAllSearchPaths(); }
+ 	virtual void			AddSearchPath( const char *pPath, const char *pathID, SearchPathAdd_t addType )		{ m_pFileSystemPassThru->AddSearchPath( pPath, pathID, addType ); }
+diff --git a/public/tier2/tier2.h b/public/tier2/tier2.h
+index 68bb6bb3..f3ea20a5 100644
+--- a/public/tier2/tier2.h
++++ b/public/tier2/tier2.h
+@@ -82,19 +82,12 @@ class CTier2AppSystem : public CTier1AppSystem< IInterface, ConVarFlag >
+ 	typedef CTier1AppSystem< IInterface, ConVarFlag > BaseClass;
+ 
+ public:
+-	CTier2AppSystem( bool bIsPrimaryAppSystem = true ) : BaseClass( bIsPrimaryAppSystem )
+-	{
+-	}
+-
+ 	virtual bool Connect( CreateInterfaceFn factory ) 
+ 	{
+ 		if ( !BaseClass::Connect( factory ) )
+ 			return false;
+ 
+-		if ( BaseClass::IsPrimaryAppSystem() )
+-		{
+-			ConnectTier2Libraries( &factory, 1 );
+-		}
++		ConnectTier2Libraries( &factory, 1 );
+ 
+ 		return true;
+ 	}
+@@ -115,12 +108,14 @@ public:
+ 
+ 	virtual void Disconnect() 
+ 	{
+-		if ( BaseClass::IsPrimaryAppSystem() )
+-		{
+-			DisconnectTier2Libraries();
+-		}
++		DisconnectTier2Libraries();
+ 		BaseClass::Disconnect();
+ 	}
++
++	virtual AppSystemTier_t GetTier()
++	{
++		return APP_SYSTEM_TIER2;
++	}
+ };
+ 
+ 
+diff --git a/public/tier2/tier2dm.h b/public/tier2/tier2dm.h
+index 40ce58b4..3714eedd 100644
+--- a/public/tier2/tier2dm.h
++++ b/public/tier2/tier2dm.h
+@@ -31,10 +31,6 @@ class CTier2DmAppSystem : public CTier2AppSystem< IInterface, ConVarFlag >
+ 	typedef CTier2AppSystem< IInterface, ConVarFlag > BaseClass;
+ 
+ public:
+-	CTier2DmAppSystem( bool bIsPrimaryAppSystem = true ) : BaseClass( bIsPrimaryAppSystem )
+-	{
+-	}
+-
+ 	virtual bool Connect( CreateInterfaceFn factory ) 
+ 	{
+ 		if ( !BaseClass::Connect( factory ) )
+diff --git a/public/tier3/tier3.h b/public/tier3/tier3.h
+index 7f533531..5ad0d454 100644
+--- a/public/tier3/tier3.h
++++ b/public/tier3/tier3.h
+@@ -83,30 +83,25 @@ class CTier3AppSystem : public CTier2AppSystem< IInterface, ConVarFlag >
+ 	typedef CTier2AppSystem< IInterface, ConVarFlag > BaseClass;
+ 
+ public:
+-	CTier3AppSystem( bool bIsPrimaryAppSystem = true ) : BaseClass(	bIsPrimaryAppSystem )
+-	{
+-	}
+-
+ 	virtual bool Connect( CreateInterfaceFn factory ) 
+ 	{
+ 		if ( !BaseClass::Connect( factory ) )
+ 			return false;
+ 
+-		if ( BaseClass::IsPrimaryAppSystem() )
+-		{
+-			ConnectTier3Libraries( &factory, 1 );
+-		}
++		ConnectTier3Libraries( &factory, 1 );
+ 		return true;
+ 	}
+ 
+ 	virtual void Disconnect() 
+ 	{
+-		if ( BaseClass::IsPrimaryAppSystem() )
+-		{
+-			DisconnectTier3Libraries();
+-		}
++		DisconnectTier3Libraries();
+ 		BaseClass::Disconnect();
+ 	}
++
++	virtual AppSystemTier_t GetTier()
++	{
++		return APP_SYSTEM_TIER3;
++	}
+ };
+ 
+ 
+diff --git a/public/tier3/tier3dm.h b/public/tier3/tier3dm.h
+index 5ac60281..a8a0cc69 100644
+--- a/public/tier3/tier3dm.h
++++ b/public/tier3/tier3dm.h
+@@ -24,28 +24,18 @@ class CTier3DmAppSystem : public CTier2DmAppSystem< IInterface, ConVarFlag >
+ 	typedef CTier2DmAppSystem< IInterface, ConVarFlag > BaseClass;
+ 
+ public:
+-	CTier3DmAppSystem( bool bIsPrimaryAppSystem = true ) : BaseClass(	bIsPrimaryAppSystem )
+-	{
+-	}
+-
+ 	virtual bool Connect( CreateInterfaceFn factory ) 
+ 	{
+ 		if ( !BaseClass::Connect( factory ) )
+ 			return false;
+ 
+-		if ( IsPrimaryAppSystem() )
+-		{
+-			ConnectTier3Libraries( &factory, 1 );
+-		}
++		ConnectTier3Libraries( &factory, 1 );
+ 		return true;
+ 	}
+ 
+ 	virtual void Disconnect() 
+ 	{
+-		if ( IsPrimaryAppSystem() )
+-		{
+-			DisconnectTier3Libraries();
+-		}
++		DisconnectTier3Libraries();
+ 		BaseClass::Disconnect();
+ 	}
+ };

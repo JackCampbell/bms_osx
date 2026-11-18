@@ -24,7 +24,7 @@ void EngineTool_InstallQuitHandler( void *pvUserData, FnQuitHandler func );
 //-----------------------------------------------------------------------------
 // Purpose: -tools loads framework
 //-----------------------------------------------------------------------------
-class CToolFrameworkInternal : public IToolFrameworkInternal
+class CToolFrameworkInternal : public CBaseAppSystem< IToolFrameworkInternal >
 {
 public:
 	// Here's where the app systems get to learn about each other 

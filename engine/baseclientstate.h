@@ -119,7 +119,7 @@ public:
 	virtual	void Clear( void );
 	virtual void FullConnect( netadr_t &adr ); // a connection was established
 	virtual void Connect(const char* adr, const char *pszSourceTag); // start a connection challenge
-	virtual bool SetSignonState ( int state, int count );
+	virtual bool SetSignonState ( int state, int count, NET_SignonState *msg );
 	virtual void Disconnect( const char *pszReason, bool bShowMainMenu );
 	virtual void SendConnectPacket (int challengeNr, int authProtocol, uint64 unGSSteamID, bool bGSSecure );
 	virtual const char *GetCDKeyHash() { return "123"; }

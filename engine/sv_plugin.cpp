@@ -436,14 +436,14 @@ void CServerPlugin::LevelShutdown( void )
 }
 
 
-void CServerPlugin::ClientActive( edict_t *pEntity, bool bLoadGame )
+void CServerPlugin::ClientActive( edict_t *pEntity, bool bLoadGame, bool bIsFakeClient )
 {
 	FORALL_PLUGINS
 	{
 		CALL_PLUGIN_IF_ENABLED( ClientActive( pEntity ) );
 	}
 
-	serverGameClients->ClientActive( pEntity, bLoadGame );
+	serverGameClients->ClientActive( pEntity, bLoadGame, bIsFakeClient );
 }
 
 void CServerPlugin::ClientDisconnect( edict_t *pEntity )

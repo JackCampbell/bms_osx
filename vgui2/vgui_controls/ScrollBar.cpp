@@ -194,7 +194,7 @@ void ScrollBar::ApplySchemeSettings(IScheme *pScheme)
 		int value = atoi(resourceString);
 		if (IsProportional())
 		{
-			value = scheme()->GetProportionalScaledValueEx(GetScheme(), value);
+			value = scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), value);
 		}
 
 		if (_slider && _slider->IsVertical())

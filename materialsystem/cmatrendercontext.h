@@ -77,7 +77,7 @@ public:
 
 	void									Bind( IMaterial *material, void *proxyData = NULL );
 	void									BindLightmapPage( int lightmapPageID );
-	void									BindLocalCubemap( ITexture *pTexture );
+	void									BindLocalCubemap( ITexture *pTexture, const Vector &vecOrigin );
 
 	// matrix api
 	void									MatrixMode( MaterialMatrixMode_t);
@@ -214,6 +214,7 @@ protected:
 	ITextureInternal *					m_pUserDefinedLightmap;
 
 	ITexture *							m_pLocalCubemapTexture;
+	Vector								m_vecLocalCubemapOrigin;
 	
 	ITexture *							m_pCurrentFrameBufferCopyTexture[MAX_FB_TEXTURES];
 
@@ -255,6 +256,11 @@ protected:
 	bool								m_bDirtyViewProjState : 1;
 	bool								m_bEnableClipping : 1;
 	bool								m_bFullFrameDepthIsValid : 1;
+	bool								m_bUnknownFlag5 : 1;
+	bool								m_bCascadedShadowMapping : 1;
+	bool								m_bCSMDeferred : 1;
+
+	CSMQualityMode_t					m_CSMQualityMode;
 };
 
 //-----------------------------------------------------------------------------
@@ -309,8 +315,9 @@ public:
 	DELEGATE_TO_OBJECT_3V(					Draw,  MaterialPrimitiveType_t, int, int, g_pShaderAPI );
 // ------------ End ----------------------------
 
-	void									BindLocalCubemap( ITexture *pTexture );
+	void									BindLocalCubemap( ITexture *pTexture, const Vector &vecOrigin );
 	ITexture *								GetLocalCubemap( void );
+	void									GetLocalParallaxCubemapVolume( Vector &vecOrigin, Vector &vecMins, Vector &vecMaxs ) const;
 	void									SetRenderTargetEx( int nRenderTargetID, ITexture *pTexture );
 	void									GetRenderTargetDimensions( int &width, int &height) const;
 
@@ -441,6 +448,46 @@ public:
 	void									SetFlashlightState( const FlashlightState_t &state, const VMatrix &worldToTexture );
 	void									SetFlashlightStateEx( const FlashlightState_t &state, const VMatrix &worldToTexture, ITexture *pFlashlightDepthTexture );
 
+	bool									IsCascadedShadowMapping() const;
+	void									SetCascadedShadowMapping( bool bEnable );
+	bool									IsCSMDeferred() const;
+	void									SetCSMDeferred( bool bEnable );
+	DELEGATE_TO_OBJECT_2V(					SetCascadedShadowMappingState, const CascadedShadowMappingState_t &, ITexture *, g_pShaderAPI );
+	void									SetCSMQualityMode( CSMQualityMode_t mode );
+	CSMQualityMode_t						GetCSMQualityMode() const;
+
+	DELEGATE_TO_OBJECT_1V(					SetGBufferViewModelMode, int, g_pShaderAPI );
+	DELEGATE_TO_OBJECT_1V(					SetGBufferEnableNoise, int, g_pShaderAPI );
+	DELEGATE_TO_OBJECT_1V(					SetGBufferMode, GPU_GBUFFER_MODES_TYPE_T, g_pShaderAPI );
+	DELEGATE_TO_OBJECT_1V(					SetGBufferQualityLevel, int, g_pShaderAPI );
+	DELEGATE_TO_OBJECT_1V(					SetGBLightBufferQualityLevel, int, g_pShaderAPI );
+	DELEGATE_TO_OBJECT_1V(					SetGBNormalCompressMode, int, g_pShaderAPI );
+	DELEGATE_TO_OBJECT_1V(					SetGBufferState, const GPU_GBufferState_t &, g_pShaderAPI );
+	DELEGATE_TO_OBJECT_1V(					SetGBufferTexDepth, ITexture *, g_pShaderAPI );
+	DELEGATE_TO_OBJECT_1V(					SetGBufferTexNormal, ITexture *, g_pShaderAPI );
+	DELEGATE_TO_OBJECT_1V(					SetGBufferTexData, ITexture *, g_pShaderAPI );
+	DELEGATE_TO_OBJECT_1V(					SetGBufferTexLightDiff, ITexture *, g_pShaderAPI );
+	DELEGATE_TO_OBJECT_1V(					SetGBufferTexLightDiffNeg, ITexture *, g_pShaderAPI );
+	DELEGATE_TO_OBJECT_1V(					SetGBufferTexLightSpec, ITexture *, g_pShaderAPI );
+	DELEGATE_TO_OBJECT_1V(					SetGBufferTexLightRim, ITexture *, g_pShaderAPI );
+	DELEGATE_TO_OBJECT_1V(					SetGBufferShadowMap, ITexture *, g_pShaderAPI );
+	DELEGATE_TO_OBJECT_1V(					SetGBufferShadowMapStatic, ITexture *, g_pShaderAPI );
+	DELEGATE_TO_OBJECT_1V(					SetGBufferNoise, ITexture *, g_pShaderAPI );
+	DELEGATE_TO_OBJECT_1V(					SetGpuCsmData, GPU_GBCsmData_t *, g_pShaderAPI );
+	DELEGATE_TO_OBJECT_1V(					SetGBufferTexCSM, ITexture *, g_pShaderAPI );
+	DELEGATE_TO_OBJECT_1V(					SetCSM_StaticMap, ITexture *, g_pShaderAPI );
+	DELEGATE_TO_OBJECT_1V(					SetCSM_StaticMapRT, ITexture *, g_pShaderAPI );
+	DELEGATE_TO_OBJECT_1V(					SetCSM_AtlasMap, ITexture *, g_pShaderAPI );
+	DELEGATE_TO_OBJECT_1V(					SetCSM_AtlasMapRT, ITexture *, g_pShaderAPI );
+	DELEGATE_TO_OBJECT_1V(					SetGodRayState, const GPU_GodRayState_t &, g_pShaderAPI );
+	DELEGATE_TO_OBJECT_1V(					SetGodRayBackBuffer, ITexture *, g_pShaderAPI );
+	DELEGATE_TO_OBJECT_1V(					SetGodRayBlur, ITexture *, g_pShaderAPI );
+	DELEGATE_TO_OBJECT_1V(					SetGodRayMask, ITexture *, g_pShaderAPI );
+	DELEGATE_TO_OBJECT_1V(					SetXogState, const GPU_XogState_t &, g_pShaderAPI );
+	DELEGATE_TO_OBJECT_1V(					SetXogGradientTex, ITexture *, g_pShaderAPI );
+	DELEGATE_TO_OBJECT_1V(					SetNihiShieldState, const GPU_NIHI_SHIELD_DATA_t &, g_pShaderAPI );
+	DELEGATE_TO_OBJECT_1V(					SetNextGenBloomState, const GPU_NEXTGEN_BLOOM_t &, g_pShaderAPI );
+
 	void									SetScissorRect( const int nLeft, const int nTop, const int nRight, const int nBottom, const bool bEnableScissor );
 
 	// Creates/destroys morph data associated w/ a particular material
@@ -561,6 +608,7 @@ public:
 	DELEGATE_TO_OBJECT_2V(					LoadLookup, ColorCorrectionHandle_t, const char *, g_pColorCorrectionSystem );
 	DELEGATE_TO_OBJECT_1V(					UnlockLookup, ColorCorrectionHandle_t, g_pColorCorrectionSystem );
 	DELEGATE_TO_OBJECT_2V(					SetLookupWeight, ColorCorrectionHandle_t, float, g_pColorCorrectionSystem );
+	DELEGATE_TO_OBJECT_2V(					SetExclusive, ColorCorrectionHandle_t, bool, g_pColorCorrectionSystem );
 	DELEGATE_TO_OBJECT_0V(					ResetLookupWeights, g_pColorCorrectionSystem );
 	DELEGATE_TO_OBJECT_2V(					SetResetable, ColorCorrectionHandle_t, bool, g_pColorCorrectionSystem );
 
@@ -649,6 +697,36 @@ inline bool CMatRenderContext::InFlashlightMode() const
 inline void CMatRenderContext::SetFlashlightState( const FlashlightState_t &state, const VMatrix &worldToTexture )
 {
 	SetFlashlightStateEx( state, worldToTexture, NULL );
+}
+
+inline bool CMatRenderContext::IsCascadedShadowMapping() const
+{
+	return m_bCascadedShadowMapping;
+}
+
+inline void CMatRenderContext::SetCascadedShadowMapping( bool bEnable )
+{
+	m_bCascadedShadowMapping = bEnable;
+}
+
+inline bool CMatRenderContext::IsCSMDeferred() const
+{
+	return m_bCSMDeferred;
+}
+
+inline void CMatRenderContext::SetCSMDeferred( bool bEnable )
+{
+	m_bCSMDeferred = bEnable;
+}
+
+inline CSMQualityMode_t CMatRenderContext::GetCSMQualityMode() const
+{
+	return m_CSMQualityMode;
+}
+
+inline void CMatRenderContext::SetCSMQualityMode( CSMQualityMode_t mode )
+{
+	m_CSMQualityMode = mode;
 }
 
 inline float CMatRenderContextBase::ComputePixelWidthOfSphere( const Vector& vecOrigin, float flRadius )

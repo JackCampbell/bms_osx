@@ -170,6 +170,7 @@ enum InternalTextureFlags
 	TEXTUREFLAGSINTERNAL_EXCLUDED			= 0x00000020, // actual exclusion state
 	TEXTUREFLAGSINTERNAL_SHOULDEXCLUDE		= 0x00000040, // desired exclusion state
 	TEXTUREFLAGSINTERNAL_TEMPRENDERTARGET	= 0x00000080, // 360: should only allocate texture bits upon first resolve, destroy at level end
+	TEXTUREFLAGSINTERNAL_MAPPINGISRTSIZE	= 0x00000100, // mapping size reports the requested render target size
 };
 
 static int  GetThreadId();
@@ -311,6 +312,10 @@ public:
 	virtual void IncrementReferenceCount( );
 	virtual void DecrementReferenceCount( );
 	virtual int GetReferenceCount( );
+
+	virtual void *GetShareableHandle();
+	virtual bool CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired );
+	virtual uint32 LoadShareableTextureLock();
 
 	// Used to modify the texture bits (procedural textures only)
 	virtual void SetTextureRegenerator( ITextureRegenerator *pTextureRegen );
@@ -683,6 +688,10 @@ public:
 	virtual void IncrementReferenceCount( ) { ++ m_nRefCount; }
 	virtual void DecrementReferenceCount( ) { -- m_nRefCount; }
 	virtual int GetReferenceCount( ) { return m_nRefCount; }
+
+	virtual void *GetShareableHandle() { return NULL; }
+	virtual bool CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired ) { return false; }
+	virtual uint32 LoadShareableTextureLock() { return 0; }
 
 	// Used to modify the texture bits (procedural textures only)
 	virtual void SetTextureRegenerator( ITextureRegenerator *pTextureRegen ) { NULL; }
@@ -1721,6 +1730,11 @@ void CTexture::InitRenderTarget(
 		m_nInternalFlags |= TEXTUREFLAGSINTERNAL_TEMPRENDERTARGET;
 	}
 
+	if ( renderTargetFlags & CREATERENDERTARGETFLAGS_MAPPINGISRTSIZE )
+	{
+		m_nInternalFlags |= TEXTUREFLAGSINTERNAL_MAPPINGISRTSIZE;
+	}
+
 	m_nOriginalRenderTargetType = type;
 	m_RenderTargetSizeMode = sizeMode;
 	m_nOriginalRTWidth = w;
@@ -2363,10 +2377,10 @@ bool CTexture::SaveToFile( const char *fileName )
 		// Need to allocate a temporarily renderable surface. Sadness.
 		if ( width > pTexture->GetActualWidth() || height > pTexture->GetActualHeight() )
 		{
-			materials->OverrideRenderTargetAllocation( true );
+			materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
 			// This one bumps the ref automatically for us.
 			pTexture = materials->CreateNamedRenderTargetTextureEx( "_rt_savetofile", width, height, RT_SIZE_LITERAL, IMAGE_FORMAT_BGRA8888, MATERIAL_RT_DEPTH_NONE, TEXTUREFLAGS_IMMEDIATE_CLEANUP );
-			materials->OverrideRenderTargetAllocation( false );
+			materials->FinishRenderTargetAllocation();
 
 			if ( !pTexture || pTexture->IsError() )
 			{
@@ -2618,6 +2632,21 @@ void CTexture::DecrementReferenceCount( void )
 	}
 }
 
+void *CTexture::GetShareableHandle()
+{
+	return g_pShaderAPI->GetShareableTextureHandle( m_pTextureHandles[0] );
+}
+
+bool CTexture::CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired )
+{
+	return g_pShaderAPI->CompareExchangeShareableTextureLock( m_pTextureHandles[0], nExpected, nDesired );
+}
+
+uint32 CTexture::LoadShareableTextureLock()
+{
+	return g_pShaderAPI->LoadShareableTextureLock( m_pTextureHandles[0] );
+}
+
 int CTexture::GetReferenceCount( )
 {
 	return m_nRefCount;
@@ -2661,11 +2690,15 @@ ImageFormat CTexture::GetImageFormat()	const
 
 int CTexture::GetMappingWidth()	const
 {
+	if ( m_nInternalFlags & TEXTUREFLAGSINTERNAL_MAPPINGISRTSIZE )
+		return m_nOriginalRTWidth;
 	return m_dimsMapping.m_nWidth;
 }
 
 int CTexture::GetMappingHeight() const
 {
+	if ( m_nInternalFlags & TEXTUREFLAGSINTERNAL_MAPPINGISRTSIZE )
+		return m_nOriginalRTHeight;
 	return m_dimsMapping.m_nHeight;
 }
 
@@ -3656,7 +3689,15 @@ bool CTexture::IsDepthTextureFormat( ImageFormat fmt )
 			 ( m_ImageFormat == IMAGE_FORMAT_NV_INTZ   ) ||
 			 ( m_ImageFormat == IMAGE_FORMAT_NV_RAWZ   ) ||
 			 ( m_ImageFormat == IMAGE_FORMAT_ATI_DST16 ) ||
-			 ( m_ImageFormat == IMAGE_FORMAT_ATI_DST24 ) );
+			 ( m_ImageFormat == IMAGE_FORMAT_ATI_DST24 ) ||
+			 ( m_ImageFormat == IMAGE_FORMAT_D16 ) ||
+			 ( m_ImageFormat == IMAGE_FORMAT_D32 ) ||
+			 ( m_ImageFormat == IMAGE_FORMAT_D24S8 ) ||
+			 ( m_ImageFormat == IMAGE_FORMAT_D24X8 ) ||
+			 ( m_ImageFormat == IMAGE_FORMAT_D16_SHADOW ) ||
+			 ( m_ImageFormat == IMAGE_FORMAT_D24S8_SHADOW ) ||
+			 ( m_ImageFormat == IMAGE_FORMAT_D32_SHADOW ) ||
+			 ( m_ImageFormat == IMAGE_FORMAT_D24X8_SHADOW ) );
 }
 
 //-----------------------------------------------------------------------------

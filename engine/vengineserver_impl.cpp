@@ -57,9 +57,10 @@
 
 void SV_DetermineMulticastRecipients( bool usepas, const Vector& origin, CBitVec< ABSOLUTE_PLAYER_LIMIT >& playerbits );
 
-int MapList_ListMaps( const char *pszSubString, bool listobsolete, bool verbose, int maxcount, int maxitemlength, char maplist[][ 64 ] );
+int MapList_ListMaps( const char *pszSubString, bool listobsolete, bool verbose, int maxcount, int maxitemlength, char maplist[][ COMMAND_COMPLETION_ITEM_LENGTH ] );
 
 extern CNetworkStringTableContainer *networkStringTableContainerServer;
+extern IWorkshop *g_pWorkshop;
 
 CSharedEdictChangeInfo g_SharedEdictChangeInfo;
 CSharedEdictChangeInfo *g_pSharedChangeInfo = &g_SharedEdictChangeInfo;
@@ -638,7 +639,7 @@ public:
 		}
 
 		// Fuzzy match in map list and check file
-		char match[1][64] = { {0} };
+		char match[1][COMMAND_COMPLETION_ITEM_LENGTH] = { {0} };
 		if ( MapList_ListMaps( pMapName, false, false, 1, sizeof( match[0] ), match ) && *(match[0]) )
 		{
 			Host_DefaultMapFileName( match[0], szDiskName, sizeof( szDiskName ) );
@@ -1724,9 +1725,18 @@ public:
 		return (IServer *)&sv;
 	}
 
+	virtual void ManageAddonsForActiveSession( bool bIsAdding, const char *pszAddonName, const char *pszAddonPath ) OVERRIDE
+	{
+	}
+
 	virtual void SetPausedForced( bool bPaused, float flDuration /*= -1.f*/ ) OVERRIDE
 	{
 		sv.SetPausedForced( bPaused, flDuration );
+	}
+
+	virtual IWorkshop *GetWorkshop() OVERRIDE
+	{
+		return g_pWorkshop;
 	}
 
 private:
