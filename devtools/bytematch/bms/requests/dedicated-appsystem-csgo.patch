@@ -181,20 +181,6 @@ index 5cc32aa8..75b7f198 100644
  	CUtlDict<int, unsigned short> m_SystemDict;
  	CAppSystemGroup *m_pParentAppSystem;
  	AppSystemGroupStage_t m_nErrorStage;
-diff --git a/public/filesystem_passthru.h b/public/filesystem_passthru.h
-index f4478b8d..5ee26d1e 100644
---- a/public/filesystem_passthru.h
-+++ b/public/filesystem_passthru.h
-@@ -92,6 +92,9 @@ public:
- 	virtual void *QueryInterface( const char *pInterfaceName )													{ return m_pFileSystemPassThru->QueryInterface( pInterfaceName ); }
- 	virtual InitReturnVal_t Init()																				{ return m_pFileSystemPassThru->Init(); }
- 	virtual void Shutdown()																						{ m_pFileSystemPassThru->Shutdown(); }
-+	virtual const AppSystemInfo_t* GetDependencies()															{ return m_pFileSystemPassThru->GetDependencies(); }
-+	virtual AppSystemTier_t GetTier()																			{ return m_pFileSystemPassThru->GetTier(); }
-+	virtual void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName )								{ m_pFileSystemPassThru->Reconnect( factory, pInterfaceName ); }
- 
- 	virtual void			RemoveAllSearchPaths( void )														{ m_pFileSystemPassThru->RemoveAllSearchPaths(); }
- 	virtual void			AddSearchPath( const char *pPath, const char *pathID, SearchPathAdd_t addType )		{ m_pFileSystemPassThru->AddSearchPath( pPath, pathID, addType ); }
 diff --git a/public/interfaces/interfaces.h b/public/interfaces/interfaces.h
 new file mode 100644
 index 00000000..2836be07
