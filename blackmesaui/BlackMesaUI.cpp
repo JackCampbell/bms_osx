@@ -22,6 +22,9 @@ void uiMessageHandler( QtMsgType type, const QMessageLogContext &context, const 
 	case QtDebugMsg:
 		typeName += "Debug";
 		break;
+	case QtInfoMsg:
+		typeName += "Info";
+		break;
 	case QtWarningMsg:
 		typeName += "Warning";
 		break;
@@ -30,9 +33,6 @@ void uiMessageHandler( QtMsgType type, const QMessageLogContext &context, const 
 		break;
 	case QtFatalMsg:
 		typeName += "Fatal";
-		break;
-	case QtInfoMsg:
-		typeName += "Info";
 		break;
 	}
 
