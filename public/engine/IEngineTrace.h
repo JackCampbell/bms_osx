@@ -15,7 +15,6 @@
 #include "basehandle.h"
 #include "utlvector.h" //need CUtlVector for IEngineTrace::GetBrushesIn*()
 #include "mathlib/vector4d.h"
-#include "mathlib/mathlib.h"
 #include "bspflags.h"
 
 class Vector;
@@ -120,21 +119,6 @@ abstract_class IEntityEnumerator
 public:
 	// This gets called with each handle
 	virtual bool EnumEntity( IHandleEntity *pHandleEntity ) = 0; 
-};
-
-
-//-----------------------------------------------------------------------------
-// Leaf and entity lists for repeated traces in one volume
-//-----------------------------------------------------------------------------
-abstract_class ITraceListData
-{
-public:
-	virtual ~ITraceListData() {}
-
-	virtual void Reset() = 0;
-	virtual bool IsEmpty() = 0;
-	// True if the current volume encloses the ray
-	virtual bool CanTraceRay( const Ray_t &ray ) = 0;
 };
 
 

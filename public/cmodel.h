@@ -89,11 +89,11 @@ struct Ray_t
 	{
 		VectorSubtract( end, start, m_Delta );
 
+		m_pWorldAxisTransform = NULL;
 		m_IsSwept = (m_Delta.LengthSqr() != 0);
 
 		VectorSubtract( maxs, mins, m_Extents );
 		m_Extents *= 0.5f;
-		m_pWorldAxisTransform = NULL;
 		m_IsRay = (m_Extents.LengthSqr() < 1e-6);
 
 		// Offset m_Start to be in the center of the box...
