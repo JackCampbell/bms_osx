@@ -623,6 +623,7 @@ void IVP_Real_Object::unlink_contact_points(IVP_BOOL silent) {
     }
 }
 
+#line 705
 void IVP_Real_Object::clear_internal_references() {
     // first clear actuators
     IVP_Anchor *my_anchor;
@@ -777,7 +778,6 @@ void IVP_Real_Object::calc_at_quaternion(IVP_Time      current_time,
 
 
 
-#line 859
 void IVP_Real_Object::init_object_core(IVP_Environment *i_environment, const IVP_Template_Real_Object *templ){
     // used for instances
     IVP_U_Float_Point center;

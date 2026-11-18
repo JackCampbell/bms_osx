@@ -106,7 +106,7 @@ public:
   IVP_Real_Object  *l_obj;				// back link to object
 protected:
   short contact_point_offset;               // back link to my controlling mindist
-  short status:8;			    // type IVP_SYNAPSE_POLYGON_STATUS  point, edge, tri, ball ....
+  short status;			    // type IVP_SYNAPSE_POLYGON_STATUS  point, edge, tri, ball ....
 public:
     
   const IVP_Compact_Edge 	*edge;		// Note: all balls share one dummy edge

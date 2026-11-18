@@ -500,7 +500,7 @@ IVP_Contact_Point *IVP_Friction_Manager::get_associated_contact_point(IVP_Mindis
 	// start deep search only if obj1 is connected to mindist also
 	for (syn0 = obj0->get_first_friction_synapse(); syn0; syn0 = syn0->get_next()){
 	    IVP_Contact_Point *md = syn0->get_contact_point();
-	    if ( md->get_synapse(0)->get_object() == obj1 ||  md->get_synapse(1)->get_object() == obj1 ){
+	    if ( obj1 == md->get_synapse(0)->get_object() ||  obj1 == md->get_synapse(1)->get_object() ){
 		if ( md->is_same_as(mindist)){
 		    return md;		    
 		}

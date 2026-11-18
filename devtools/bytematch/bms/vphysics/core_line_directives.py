@@ -31,7 +31,7 @@ TABLE = {
         ('void IVP_Contact_Point::recalc_friction_s_vals()', 60)],
     'ivp/ivp_intern/ivp_object.cxx': [
         ('void IVP_Real_Object::set_new_surface_manager(', 42),
-        ('void IVP_Real_Object::init_object_core(', 80)],
+        ('void IVP_Real_Object::clear_internal_references()', 80)],
     'ivp/ivp_intern/ivp_physic_private.cxx': [
         ('IVP_BOOL IVP_Friction_System::dist_removed_update_pair_info(', 15)],
     'ivp/ivp_utility/ivu_linear.cxx': [
@@ -51,6 +51,9 @@ def apply(root, rel, entries):
     lines = raw.split(nl)
     out, n_orig, done = [], 0, set()
     for line in lines:
+        if line.startswith('#line '):
+            out.append(line)
+            continue
         n_orig += 1
         s = line.strip()
         for head, delta in entries:
