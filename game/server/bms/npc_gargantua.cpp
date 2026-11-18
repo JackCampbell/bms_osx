@@ -1,6 +1,9 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 
 #include "cbase.h"
+#include "eventqueue.h"
+#include "dopplereffecthelper.h"
+#include "particleemitterhelper.h"
 #include "particle_parse.h"
 #include "props.h"
 #include "ai_baseactor.h"
@@ -22,6 +25,12 @@ ConVar sk_gargantua_crush_distance( "sk_gargantua_crush_distance", "128", 0 );
 class CNPC_Gargantua : public CAI_BaseActor
 {
 public:
+	CNPC_Gargantua() :
+		m_EyeParticle( "gargantua_eye" ),
+		m_BreathSound( "npc_sounds_gargantua.Breath", 1.0f, 100.0f, 8016.0f )
+	{
+	}
+
 	DECLARE_CLASS( CNPC_Gargantua, CAI_BaseActor );
 	DECLARE_SERVERCLASS();
 	DECLARE_DATADESC();
@@ -71,7 +80,8 @@ private:
 	EHANDLE	m_hTriggerPush;	// 0x106c
 	char	m_pad_1070[212];
 	CBoneFollowerManager	m_BoneFollowerManager;	// 0x1144
-	char	m_pad_115c[28];
+	CParticleEmitterHelper	m_EyeParticle;	// 0x115c
+	CDopplerEffectHelper	m_BreathSound;	// 0x1164
 	COutputEvent	m_OnWishToDie;	// 0x1178
 	// sizeof 4496 (0x1190)
 };
@@ -96,7 +106,42 @@ private:
 
 void CNPC_Gargantua::Spawn()
 {
-	BaseClass::Spawn();
+	Precache();
+
+	SetModel( "models/xenians/garg.mdl" );
+
+	SetMoveType( MOVETYPE_STEP );
+	SetNavType( NAV_GROUND );
+	SetSolid( SOLID_VPHYSICS );
+	AddSolidFlags( FSOLID_NOT_STANDABLE | FSOLID_FORCE_WORLD_ALIGNED );
+
+	SetHullType( (Hull_t)11 );
+	SetHullSizeNormal();
+
+	CapabilitiesClear();
+	CapabilitiesAdd( bits_CAP_MOVE_GROUND | bits_CAP_TURN_HEAD | bits_CAP_ANIMATEDFACE | bits_CAP_AIM_GUN );
+	CapabilitiesAdd( bits_CAP_MOVE_SHOOT | bits_CAP_INNATE_RANGE_ATTACK1 | bits_CAP_INNATE_MELEE_ATTACK1 );
+
+	CollisionProp()->SetSurroundingBoundsType( USE_HITBOXES );
+
+	SetBloodColor( BLOOD_COLOR_YELLOW );
+	m_iHealth = 1337;
+	m_iMaxHealth = 1337;
+	m_flFieldOfView = -0.4f;
+
+	NPCInit();
+
+	m_BreathSound.AttachTo( this, "eyes" );
+	m_BreathSound.TurnOn();
+	m_EyeParticle.AttachTo( this, "eyes" );
+	m_EyeParticle.TurnOn();
+
+	m_HackedGunPos = Vector( 0, 0, 48 );
+
+	if ( !m_hTriggerPush )
+	{
+		g_EventQueue.AddEvent( this, "findtriggers", 1.0f, this, this );
+	}
 }
 
 void CNPC_Gargantua::Precache()
@@ -321,8 +366,8 @@ END_SEND_TABLE()
 
 BEGIN_DATADESC( CNPC_Gargantua )	// base CAI_BaseActor
 	DEFINE_EMBEDDED( m_BoneFollowerManager ),	// +0x1144 td=CBoneFollowerManager
-//	DEFINE_EMBEDDED( m_EyeParticle ),	// +0x115c td=CParticleEmitterHelper
-//	DEFINE_EMBEDDED( m_BreathSound ),	// +0x1164 td=CDopplerEffectHelper
+	DEFINE_EMBEDDED( m_EyeParticle ),	// +0x115c td=CParticleEmitterHelper
+	DEFINE_EMBEDDED( m_BreathSound ),	// +0x1164 td=CDopplerEffectHelper
 	DEFINE_FIELD( m_hTriggerPush, FIELD_EHANDLE ),	// +0x106c
 	DEFINE_INPUTFUNC( FIELD_VOID, "chaseplayer", InputChasePlayer ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "chaseend", InputEndChase ),
