@@ -45,3 +45,17 @@ Retail has no `hl_prediction.cpp` TU (manifest-client); link slot 203
 (`bms\init_0203_VClientPrediction002.cpp`, exact) defines `CBlackMesaPrediction`, the
 `VClientPrediction002` interface, `g_pMoveData` (a `CBlackMesaMoveData`) and `prediction`.
 Keeping `hl_prediction.cpp` duplicates those globals at link time.
+
+## bms-client-r2: `CBaseClientRenderTargets` has five texture references
+
+Retail `CBlackMesaRenderTargets` (TU 204) destroys nine `CTextureReference`s (+0x4 to +0x24) and
+its own members start at +0x18, so the base has five (ours four).
+`ccl-world-a-baseclientrendertargets-fifth.patch` appends a placeholder `m_UnknownTexture14`;
+the real member and its position in the base are not identified yet.
+
+## Owner of TU 206 (HUD post-process, `cl_depth_max`): names used by TU 204
+
+TU 204 calls the post-process singleton accessor 0x3abe10 and its methods 0x3abeb0 (takes the
+`IMaterialSystem *`) and 0x3abf10. TU 204 declares them as `GetBMSPostProcess()`,
+`CBMSPostProcess::InitRenderTargets( IMaterialSystem * )` and
+`CBMSPostProcess::ShutdownRenderTargets()`; please tell me the real names when TU 206 is written.
