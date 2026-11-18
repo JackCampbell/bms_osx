@@ -15,6 +15,7 @@ Evidence from `dedicated_srv.so` (named retail):
   `ConnectTier1Libraries(&factory, 1)` unconditionally (48 bytes, no flag test), and every
   `CTier*AppSystem` returns its tier from `GetTier` (`external/vpc/public/tier1/tier1.h`,
   `tier2/tier2.h`). Removing the bool shifts every member of every app system by 4 bytes.
+- The stage enum is CS:GO's (`CREATION, LOADING, CONNECTION, PREINITIALIZATION, INITIALIZATION, POSTINITIALIZATION, RUNNING, PRESHUTDOWN, SHUTDOWN, POSTSHUTDOWN, DISCONNECTION, DESTRUCTION, APPSYSTEM_GROUP_STAGE_COUNT, NONE`): launcher.so `LauncherMain` compares the error stage with 4 for `INITIALIZATION`.
 - `IAppSystemGroup` has a virtual destructor and `bool PostInit()` / `void PreShutdown()` slots
   (vtable of `CDedicatedAppSystemGroup`: dtor, dtor, Create, PreInit, PostInit, Main, PreShutdown,
   PostShutdown, Destroy, Startup, Shutdown, LoadModuleDLL). `CAppSystemGroup::PostInit` returns true.

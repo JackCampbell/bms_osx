@@ -13,7 +13,7 @@ if len(sys.argv) > 2 and sys.argv[2].endswith('.json'):
 else:
     comps = sys.argv[2].split(',') if len(sys.argv) > 2 else None
 comps = comps or ['dedicated', 'filesystem', 'valve_crypto']
-rows = sorted((r for r in rep['rows'] if r['comp'] in comps and r['status'] != 'exact'),
+rows = sorted((r for r in rep['rows'] if r['comp'] in comps and r['status'] not in ('exact', 'exact_bytes')),
               key=lambda r: (r['obj'] or '', -r['size']))
 dem = subprocess.run(['/opt/homebrew/opt/llvm/bin/llvm-cxxfilt'], input='\n'.join(r['name'] for r in rows),
                      capture_output=True, text=True).stdout.split('\n')

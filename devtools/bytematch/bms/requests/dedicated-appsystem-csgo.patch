@@ -117,7 +117,7 @@ index 33bcbb2e..ea800679 100644
  
  
 diff --git a/public/appframework/IAppSystemGroup.h b/public/appframework/IAppSystemGroup.h
-index 5cc32aa8..75b7f198 100644
+index 5cc32aa8..692f36eb 100644
 --- a/public/appframework/IAppSystemGroup.h
 +++ b/public/appframework/IAppSystemGroup.h
 @@ -51,6 +51,8 @@ enum
@@ -162,7 +162,26 @@ index 5cc32aa8..75b7f198 100644
  //-----------------------------------------------------------------------------
  // This class represents a group of app systems that all have the same lifetime
  // that need to be connected/initialized, etc. in a well-defined order
-@@ -120,6 +118,10 @@ public:
+@@ -94,13 +92,18 @@ public:
+ 	enum AppSystemGroupStage_t
+ 	{
+ 		CREATION = 0,
++		LOADING,
+ 		CONNECTION,
+ 		PREINITIALIZATION,
+ 		INITIALIZATION,
++		POSTINITIALIZATION,
++		RUNNING,
++		PRESHUTDOWN,
+ 		SHUTDOWN,
+ 		POSTSHUTDOWN,
+ 		DISCONNECTION,
+ 		DESTRUCTION,
++		APPSYSTEM_GROUP_STAGE_COUNT,
+ 
+ 		NONE,	// This means no error
+ 	};
+@@ -120,6 +123,10 @@ public:
  	virtual int Startup();
  	virtual void Shutdown();
  
@@ -173,7 +192,7 @@ index 5cc32aa8..75b7f198 100644
  	// Returns the stage at which the app system group ran into an error
  	AppSystemGroupStage_t GetErrorStage() const;
  
-@@ -176,6 +178,7 @@ private:
+@@ -176,6 +183,7 @@ private:
  
  	CUtlVector<Module_t> m_Modules;
  	CUtlVector<IAppSystem*> m_Systems;

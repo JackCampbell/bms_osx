@@ -36,9 +36,14 @@ def norm(n):
     return SUFFIX.sub('', n)
 
 
-def load_retail_funcs(path, mapfile):
+def load_retail_funcs(path, mapfile, csvfile=None):
     funcs = []
-    if mapfile:
+    if csvfile:
+        # symbol-port CSV: every discovered function, named or not (address,size,name,...)
+        import csv
+        for r in csv.DictReader(open(csvfile)):
+            funcs.append((int(r['address'], 16), int(r['size']), r['name'] or ''))
+    elif mapfile:
         for line in open(mapfile):
             if line.startswith('#') or not line.strip():
                 continue
@@ -68,24 +73,31 @@ def main():
     ap.add_argument('--map', help='symbol-port map for stripped retail (ADDR NAME SIZE)')
     ap.add_argument('--misses', type=int, default=0, help='print the N largest non-exact functions per component')
     ap.add_argument('--only', help='comma list of components to print misses for')
+    ap.add_argument('--csv', help='symbol-port CSV listing every retail function (named or not)')
+    ap.add_argument('--bytes', action='store_true',
+                    help='also accept any compiled function of the same size and identical masked bytes '
+                         '(status exact_bytes; names the unnamed retail functions)')
     ap.add_argument('retail')
     ap.add_argument('comps', nargs='+')
     a = ap.parse_args()
 
     R = fm.load_retail(a.retail)
-    rfuncs = load_retail_funcs(a.retail, a.map)
+    rfuncs = load_retail_funcs(a.retail, a.map, a.csv)
     order = []
     byname = collections.defaultdict(list)   # norm name -> [(comp, obj, fn)]
+    bysize = collections.defaultdict(list)   # size -> [(comp, obj, fn)] (functions of >= 16 bytes)
     for spec in a.comps:
         comp, paths = spec.split('=', 1)
         order.append(comp)
         for o in fm.iter_objs(paths.split(',')):
             for fn in fm.obj_functions(o):
                 byname[norm(fn['name'])].append((comp, os.path.basename(o), fn))
+                if fn['size'] >= 16:
+                    bysize[fn['size']].append((comp, os.path.basename(o), fn))
 
     rows = []
     for addr, size, name in rfuncs:
-        cands = byname.get(norm(name), [])
+        cands = byname.get(norm(name), []) if name else []
         comps = {c for c, _, _ in cands}
         comp = cands[0][0] if len(comps) == 1 else None
         st, obj = ('missing' if not cands else 'diff'), None
@@ -96,6 +108,11 @@ def main():
             if fn['size'] == size and rb is not None and fm.masked_eq(rb, fn['code'], fn['mask']):
                 st, obj = 'exact', o
                 break
+        if st != 'exact' and a.bytes and rb is not None:
+            hit = [(c, o, fn) for c, o, fn in bysize.get(size, ()) if fm.masked_eq(rb, fn['code'], fn['mask'])]
+            if hit and len({c for c, _, _ in hit}) == 1:
+                st, comp, obj = 'exact_bytes', hit[0][0], hit[0][1]
+                name = name or hit[0][2]['name']
         if comp is None:
             if RUNTIME.match(name):
                 comp = 'runtime'
@@ -144,20 +161,24 @@ def main():
         sub = [r for r in rows if r['comp'] == c]
         if not sub:
             continue
-        ex = [r for r in sub if r['status'] == 'exact']
+        ex = [r for r in sub if r['status'] in ('exact', 'exact_bytes')]
+        bx = [r for r in sub if r['status'] == 'exact_bytes']
         df = [r for r in sub if r['status'] == 'diff']
-        stats[c] = dict(funcs=len(sub), exact=len(ex), diff=len(df), missing=len(sub) - len(ex) - len(df),
+        stats[c] = dict(funcs=len(sub), exact=len(ex), by_bytes=len(bx), diff=len(df),
+                        missing=len(sub) - len(ex) - len(df),
                         bytes=sum(r['size'] for r in sub), exact_bytes=sum(r['size'] for r in ex))
-    print(f"{'component':16} {'funcs':>6} {'exact':>6} {'fn%':>6} {'diff':>5} {'miss':>5} {'bytes':>8} {'exactB':>8} {'B%':>6}")
+    print(f"{'component':16} {'funcs':>6} {'exact':>6} {'fn%':>6} {'byB':>5} {'diff':>5} {'miss':>5} {'bytes':>8} "
+          f"{'exactB':>8} {'B%':>6}")
     for c, s in stats.items():
-        print(f"{c:16} {s['funcs']:6} {s['exact']:6} {100*s['exact']/s['funcs']:6.1f} {s['diff']:5} {s['missing']:5} "
-              f"{s['bytes']:8} {s['exact_bytes']:8} {100*s['exact_bytes']/max(1,s['bytes']):6.1f}")
+        print(f"{c:16} {s['funcs']:6} {s['exact']:6} {100*s['exact']/s['funcs']:6.1f} {s['by_bytes']:5} {s['diff']:5} "
+              f"{s['missing']:5} {s['bytes']:8} {s['exact_bytes']:8} {100*s['exact_bytes']/max(1,s['bytes']):6.1f}")
     if a.misses:
         only = set(a.only.split(',')) if a.only else None
         for c in stats:
             if only and c not in only:
                 continue
-            ms = sorted((r for r in rows if r['comp'] == c and r['status'] != 'exact'), key=lambda r: -r['size'])
+            ms = sorted((r for r in rows if r['comp'] == c and r['status'] not in ('exact', 'exact_bytes')),
+                        key=lambda r: -r['size'])
             if ms:
                 print(f"\n== {c}: largest non-exact")
                 for r in ms[:a.misses]:

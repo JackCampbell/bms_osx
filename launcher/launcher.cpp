@@ -82,6 +82,10 @@ int MessageBox( HWND hWnd, const char *message, const char *header, unsigned uTy
 #define RELAUNCH_FILE "/tmp/hl2_relaunch"
 #endif
 
+// CS:GO datacache systems (datacache/iresourceaccesscontrol.h, datacache/iprecachesystem.h)
+#define RESOURCE_ACCESS_CONTROL_INTERFACE_VERSION	"VResourceAccessControl001"
+#define PRECACHE_SYSTEM_INTERFACE_VERSION			"VPrecacheSystem001"
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -662,9 +666,10 @@ bool CSourceAppSystemGroup::Create()
 		{ "datacache" DLL_EXT_STRING,		DATACACHE_INTERFACE_VERSION },
 		{ "datacache" DLL_EXT_STRING,		MDLCACHE_INTERFACE_VERSION },
 		{ "datacache" DLL_EXT_STRING,		STUDIO_DATA_CACHE_INTERFACE_VERSION },
+		{ "datacache" DLL_EXT_STRING,		RESOURCE_ACCESS_CONTROL_INTERFACE_VERSION },
+		{ "datacache" DLL_EXT_STRING,		PRECACHE_SYSTEM_INTERFACE_VERSION },
 		{ "studiorender" DLL_EXT_STRING,	STUDIO_RENDER_INTERFACE_VERSION },
 		{ "vphysics" DLL_EXT_STRING,		VPHYSICS_INTERFACE_VERSION },
-		{ "video_services" DLL_EXT_STRING,  VIDEO_SERVICES_INTERFACE_VERSION },
   
 		// NOTE: This has to occur before vgui2.dll so it replaces vgui2's surface implementation
 		{ "vguimatsurface" DLL_EXT_STRING,	VGUI_SURFACE_INTERFACE_VERSION },
@@ -1237,6 +1242,11 @@ DLL_EXPORT int LauncherMain( int argc, char **argv )
 	CommandLine()->CreateCmdLine( argc, argv );
 #endif
 
+	if ( !CommandLine()->CheckParm( "-game" ) )
+	{
+		CommandLine()->AppendParm( "-game", "bms" );
+	}
+
 	// No -dxlevel or +mat_hdr_level allowed on POSIX
 #ifdef POSIX	
 	CommandLine()->RemoveParm( "-dxlevel" );
@@ -1467,6 +1477,32 @@ DLL_EXPORT int LauncherMain( int argc, char **argv )
 		else if ( nRetval == RUN_RESTART )
 		{
 			bRestart = true;
+
+			const char *pszPendingGame = CommandLine()->ParmValue( "-pendingchangegame", "" );
+			if ( pszPendingGame[0] )
+			{
+				int nLen = strlen( pszPendingGame );
+				if ( nLen >= MAX_PATH )
+				{
+					Warning( "Change Game: Game directory path is too long.\n" );
+				}
+				else
+				{
+					char szGameDir[MAX_PATH];
+					V_strncpy( szGameDir, pszPendingGame, sizeof( szGameDir ) );
+					V_FixSlashes( szGameDir );
+					V_FixDoubleSlashes( szGameDir );
+
+					char szGameParam[MAX_PATH + 2];
+					V_strncpy( szGameParam, "\"", sizeof( szGameParam ) );
+					V_strcat( szGameParam, szGameDir, sizeof( szGameParam ) );
+					V_strcat( szGameParam, "\"", sizeof( szGameParam ) );
+
+					CommandLine()->RemoveParm( "-game" );
+					CommandLine()->AppendParm( "-game", szGameParam );
+				}
+				CommandLine()->RemoveParm( "-pendingchangegame" );
+			}
 		}
 
 		bool bReslistCycle = false;
