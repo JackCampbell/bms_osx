@@ -77,3 +77,18 @@ inlined VPROF `ExitScope` with it: adding `GetPredictionOwner`'s body (itself ex
 something else in retail's c_baseentity.cpp still differs from ours. `cdll_client_int.cpp` does not
 compile after integration 1 (`IBaseClientDLL::Connect` returns int in public/cdll_int.h), unrelated
 to these patches.
+
+## Session 4 requests
+
+- `ccl-world-b-viewsetup.patch` (bms-headers-r2): CS:GO 9cec48a `public/view_shared.h`'s inline
+  `CViewSetup::ComputeViewMatrices` (and `#include "mathlib/camera.h"`). Retail client.so inlines it into
+  `CCascadeLightManager::CFullCSMState::Update` (0x4ff980: aspect fallback, `ComputeViewMatrix` with or
+  without the custom matrix, custom/ortho/off-centre/perspective projection, `MatrixMultiply`); with the
+  patch that function is byte-exact.
+- `ccl-world-b-cullmode.patch` (bms-headers-r2): CS:GO's `MATERIAL_CULLMODE_NONE` (2). The CSM
+  `RenderViews` (0x504c60) calls `CullMode( 2 )` before each cascade.
+- `ccl-world-b-viewrender-csm.patch` (bms-client-r2): retail `CViewRender` vtable slot 33 (0x708640) sits
+  between `UpdateShadowDepthTexture` (32) and `GetReplayScreenshotSystem` (34; `FreezeFrame` is 35, ours has
+  34/35 swapped). The CSM code calls it as `( rt, depth, const CViewSetup &, 5 x bool, bool )`; the body
+  stores the six bools on the depth view at +0x9a0..+0x9a5. Declared as `UpdateCSMShadowDepthTexture`; the
+  `viewrender.cpp` body in the patch is a placeholder that forwards to `UpdateShadowDepthTexture`.
