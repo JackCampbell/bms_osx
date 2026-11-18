@@ -15,17 +15,13 @@
 class CDirectorSpawnObject : public IDirectorSpawnObject
 {
 public:
-	CDirectorSpawnObject( CBaseEntity *pEntity ) : m_hEntity( pEntity ) {}
-	virtual ~CDirectorSpawnObject() { UTIL_Remove( m_hEntity.Get() ); }
+	CDirectorSpawnObject( CBaseEntity *pEntity );
+	virtual ~CDirectorSpawnObject();
 
-	virtual const EHANDLE &GetEHandle( void ) const	{ return m_hEntity; }
-	virtual CBaseEntity	*GetEntity( void ) const	{ return m_hEntity.Get(); }
-	virtual bool		IsValid( void ) const		{ return m_hEntity.Get() != NULL; }
-	virtual bool		IsAlive( void ) const
-	{
-		CBaseEntity *pEntity = m_hEntity.Get();
-		return pEntity && pEntity->IsAlive();
-	}
+	virtual const EHANDLE &GetEHandle( void ) const;
+	virtual CBaseEntity	*GetEntity( void ) const;
+	virtual bool		IsValid( void ) const;
+	virtual bool		IsAlive( void ) const;
 
 private:
 	EHANDLE			m_hEntity;

@@ -11,6 +11,21 @@
 #pragma once
 #endif
 
+// m_nStage and m_nStageRestartReason values (names unknown)
+enum EDirectorStage
+{
+	DIRECTOR_STAGE_NONE = 0,
+	DIRECTOR_STAGE_COUNTDOWN,
+	DIRECTOR_STAGE_ACTIVE,
+};
+
+enum EDirectorRestartReason
+{
+	DIRECTOR_RESTART_NONE = 0,
+	DIRECTOR_RESTART_WAVE_CLEARED,
+	DIRECTOR_RESTART_WAVE_FAILED,
+};
+
 class CDirectorResource : public CBaseEntity
 {
 public:

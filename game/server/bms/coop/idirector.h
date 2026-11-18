@@ -47,6 +47,14 @@ public:
 	virtual bool	Spawn( const Vector &vecOrigin, const QAngle &angAngles, DirectorSpawnObjectList_t &spawned ) = 0;
 };
 
+// What IDirectorScene::Update returns (names unknown)
+enum EDirectorSceneResult
+{
+	DIRECTOR_SCENE_RUNNING = 0,
+	DIRECTOR_SCENE_COMPLETED,
+	DIRECTOR_SCENE_FAILED,
+};
+
 //-----------------------------------------------------------------------------
 // A scene (elimination) spawns and tracks a wave of enemies
 //-----------------------------------------------------------------------------
@@ -56,7 +64,7 @@ public:
 	virtual ~IDirectorScene() {}
 
 	virtual int		GetSceneID( void ) const = 0;
-	virtual bool	Init( KeyValues *pKeyValues ) = 0;
+	virtual void	Init( KeyValues *pKeyValues ) = 0;
 	virtual void	Shutdown( void ) = 0;
 	virtual int		Update( float flFrameTime ) = 0;
 	virtual void	DebugDraw( float flX, float flY, int &nLine ) = 0;
