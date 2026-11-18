@@ -5,6 +5,7 @@ usage: cb.py build [tu-substr ...]     compile TUs (default: all lane files) int
        cb.py match [--json F] [tu-substr ...]   per-TU table: retail functions exact / present / missing
        cb.py todo <tu-substr> [-a]     retail functions of one TU with our status (-a: include exact)
        cb.py diff <tu-substr> <regex> [lines]   side-by-side disassembly (fndiff.py)
+       cb.py tdiff <tu-substr> <mangled|/regex/> [-n N] [--retail-only]   symbolized side-by-side (tdiff.py)
        cb.py stop                      stop the persistent scout container
 
 The compile command is the server lane's logged one (recipe r3, server_bms.vpc defines); the
@@ -196,6 +197,10 @@ def main():
         f = select(rest[:1])[0]
         subprocess.call([os.path.join(TREE, 'devtools/bytematch/.venv-bms/bin/python'),
                          os.path.join(LINUX, 'fndiff.py'), RETAIL, os.path.join(OBJ, objname(f))] + rest[1:])
+    elif cmd == 'tdiff':
+        f = select(rest[:1])[0]
+        subprocess.call([os.path.join(TREE, 'devtools/bytematch/.venv-bms/bin/python'),
+                         os.path.join(HERE, 'tdiff.py'), RETAIL, os.path.join(OBJ, objname(f))] + rest[1:])
     elif cmd == 'stop':
         subprocess.run(['docker', 'rm', '-f', CONTAINER])
     else:
