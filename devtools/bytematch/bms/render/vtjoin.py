@@ -8,7 +8,7 @@ usage: vtjoin.py <clang dump> <class> <module> [--table N] [--pure] [--max-insns
   module: libtogl | shaderapidx9 | stdshader_dx9 | stdshader_dbg
 Clang dumps come from vtdump.py.
 """
-import sys, re, json, argparse
+import sys, os, re, json, argparse
 RB = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'linux')
 sys.path.insert(0, RB)
 from fnmatch_named import load_retail, retail_bytes
