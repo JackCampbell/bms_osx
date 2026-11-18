@@ -73,6 +73,9 @@ public:
 	virtual void *							QueryInterface( const char *pInterfaceName );
 	virtual InitReturnVal_t					Init();
 	virtual void							Shutdown();
+	virtual const AppSystemInfo_t *			GetDependencies() { return BaseClass::GetDependencies(); }
+	virtual AppSystemTier_t					GetTier() { return BaseClass::GetTier(); }
+	virtual void							Reconnect( CreateInterfaceFn factory, const char *pInterfaceName ) { BaseClass::Reconnect( factory, pInterfaceName ); }
 
 	CreateInterfaceFn						Init( const char* pShaderDLL,
 													IMaterialProxyFactory* pMaterialProxyFactory,
@@ -199,6 +202,19 @@ public:
 
 	// Vendor-dependent shadow depth texture format
 	ImageFormat								GetShadowDepthTextureFormat( void );
+	ImageFormat								GetCSMDepthTextureFormat_Low( void );
+	ImageFormat								GetCSMDepthTextureFormat_High( void );
+	ImageFormat								GetDefShadow_DepthTextureFormat_Low( void );
+	ImageFormat								GetDefShadow_DepthTextureFormat_High( void );
+	ImageFormat								GetGbuffer_DepthRT_32( void );
+	ImageFormat								GetGbuffer_DepthRT_16( void );
+	ImageFormat								GetGbuffer_Normal_32( void );
+	ImageFormat								GetGbuffer_Normal_64( void );
+	ImageFormat								GetGbuffer_Warp_RGB( void );
+	ImageFormat								GetGbuffer_Warp_ARGB( void );
+	ImageFormat								GetGbuffer_Diff_RGB8( void );
+	ImageFormat								GetGbuffer_Diff_RGB10( void );
+	ImageFormat								GetGbuffer_Diff_RGB16( void );
 
 	// Vendor-dependent slim texture format
 	ImageFormat								GetNullTextureFormat( void );
@@ -471,7 +487,8 @@ public:
 
 	virtual ITexture*			CreateTextureFromBits(int w, int h, int mips, ImageFormat fmt, int srcBufferSize, byte* srcBits);
 
-	virtual void				OverrideRenderTargetAllocation( bool rtAlloc );
+	virtual void				FinishRenderTargetAllocation( void );
+	virtual void				ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly( void );
 
 	virtual ITextureCompositor*	NewTextureCompositor( int w, int h, const char* pCompositeName, int nTeamNum, uint64 randomSeed, KeyValues* stageDesc, uint32 texCompositeCreateFlags ) OVERRIDE;
 	void						ScheduleTextureComposite( CTextureCompositor* _texCompositor );
@@ -485,6 +502,11 @@ public:
 
 	virtual bool				AddTextureCompositorTemplate( const char* pName, KeyValues* pTmplDesc, int nTexCompositeTemplateFlags = 0 ) OVERRIDE;
 	virtual bool				VerifyTextureCompositorTemplates() OVERRIDE;
+
+	virtual void				LoadParallaxCubemapVolumes( const char *pMapName );
+	virtual void				SaveParallaxCubemapVolumes( const char *pMapName );
+	virtual void				UpdateParallaxCubemapVolume( const Vector &vecOrigin, const Vector &vecMins, const Vector &vecMaxs );
+	virtual void				LookupParallaxCubemapVolume( const Vector &vecOrigin, Vector &vecMins, Vector &vecMaxs );
 
 
 
@@ -500,6 +522,8 @@ public:
 	DELEGATE_TO_OBJECT_1V(					SyncMatrix, MaterialMatrixMode_t, GetRenderContextInternal() );
 	DELEGATE_TO_OBJECT_0( bool,				OnFlushBufferedPrimitives, GetRenderContextInternal() );
 	void									OnThreadEvent( uint32 threadEvent );
+	DELEGATE_TO_OBJECT_0C( bool,			IsCSMDeferred, GetRenderContextInternal() );
+	DELEGATE_TO_OBJECT_0C( CSMQualityMode_t, GetCSMQualityMode, GetRenderContextInternal() );
 	ShaderAPITextureHandle_t				GetShaderAPITextureBindHandle( ITexture *pTexture, int nFrame, int nTextureChannel ); // JasonM ????
 
 
@@ -539,9 +563,11 @@ public:
 	DELEGATE_TO_OBJECT_0( IMaterial *,		GetCurrentMaterial, GetRenderContextInternal() );
 	DELEGATE_TO_OBJECT_0( int,				GetLightmapPage, GetRenderContextInternal() );
 	DELEGATE_TO_OBJECT_0( ITexture *,		GetLocalCubemap, GetRenderContextInternal() );
+	DELEGATE_TO_OBJECT_3VC(					GetLocalParallaxCubemapVolume, Vector &, Vector &, Vector &, GetRenderContextInternal() );
 	DELEGATE_TO_OBJECT_1V(					ForceDepthFuncEquals, bool, GetRenderContextInternal() );
 	DELEGATE_TO_OBJECT_0( MaterialHeightClipMode_t, GetHeightClipMode, GetRenderContextInternal() );
 	DELEGATE_TO_OBJECT_0C( bool,			InFlashlightMode, GetRenderContextInternal() );
+	DELEGATE_TO_OBJECT_0C( bool,			IsCascadedShadowMapping, GetRenderContextInternal() );
 
 	// IShaderUtil
 	DELEGATE_TO_OBJECT_2V(					BindStandardTexture, Sampler_t, StandardTextureId_t, &m_HardwareRenderContext );
@@ -699,7 +725,8 @@ private:
 	const char *							m_pForcedTextureLoadPathID;
 	FileCacheHandle_t						m_hAsyncLoadFileCache;
 	uint									m_nRenderThreadID;
-	bool									m_bAllocatingRenderTargets;
+	int										m_nAllocatingRenderTargets;
+	bool									m_bDisableRenderTargetAllocationForever;
 	bool									m_bInStubMode;
 	bool									m_bGeneratedConfig;
 	bool									m_bInFrame;

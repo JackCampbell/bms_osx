@@ -24,6 +24,7 @@
 enum Sampler_t;
 class ITexture;
 class IShader;
+struct ShaderComboSemantics_t;
 
 
 //-----------------------------------------------------------------------------
@@ -68,6 +69,8 @@ public:
 
 	// Are we using graphics?
 	virtual bool CanUseEditorMaterials() const = 0;
+
+	virtual void AddShaderComboInformation( const ShaderComboSemantics_t *pSemantics ) = 0;
 };
 
 

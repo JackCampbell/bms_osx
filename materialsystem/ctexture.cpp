@@ -312,6 +312,10 @@ public:
 	virtual void DecrementReferenceCount( );
 	virtual int GetReferenceCount( );
 
+	virtual void *GetShareableHandle();
+	virtual bool CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired );
+	virtual uint32 LoadShareableTextureLock();
+
 	// Used to modify the texture bits (procedural textures only)
 	virtual void SetTextureRegenerator( ITextureRegenerator *pTextureRegen );
 
@@ -683,6 +687,10 @@ public:
 	virtual void IncrementReferenceCount( ) { ++ m_nRefCount; }
 	virtual void DecrementReferenceCount( ) { -- m_nRefCount; }
 	virtual int GetReferenceCount( ) { return m_nRefCount; }
+
+	virtual void *GetShareableHandle() { return NULL; }
+	virtual bool CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired ) { return false; }
+	virtual uint32 LoadShareableTextureLock() { return 0; }
 
 	// Used to modify the texture bits (procedural textures only)
 	virtual void SetTextureRegenerator( ITextureRegenerator *pTextureRegen ) { NULL; }
@@ -2363,10 +2371,10 @@ bool CTexture::SaveToFile( const char *fileName )
 		// Need to allocate a temporarily renderable surface. Sadness.
 		if ( width > pTexture->GetActualWidth() || height > pTexture->GetActualHeight() )
 		{
-			materials->OverrideRenderTargetAllocation( true );
+			materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
 			// This one bumps the ref automatically for us.
 			pTexture = materials->CreateNamedRenderTargetTextureEx( "_rt_savetofile", width, height, RT_SIZE_LITERAL, IMAGE_FORMAT_BGRA8888, MATERIAL_RT_DEPTH_NONE, TEXTUREFLAGS_IMMEDIATE_CLEANUP );
-			materials->OverrideRenderTargetAllocation( false );
+			materials->FinishRenderTargetAllocation();
 
 			if ( !pTexture || pTexture->IsError() )
 			{
@@ -2616,6 +2624,21 @@ void CTexture::DecrementReferenceCount( void )
 		// Just inform the texture manager, it will decide to free us at a later date.
 		TextureManager()->MarkUnreferencedTextureForCleanup( this );
 	}
+}
+
+void *CTexture::GetShareableHandle()
+{
+	return g_pShaderAPI->GetShareableTextureHandle( m_pTextureHandles[0] );
+}
+
+bool CTexture::CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired )
+{
+	return g_pShaderAPI->CompareExchangeShareableTextureLock( m_pTextureHandles[0], nExpected, nDesired );
+}
+
+uint32 CTexture::LoadShareableTextureLock()
+{
+	return g_pShaderAPI->LoadShareableTextureLock( m_pTextureHandles[0] );
 }
 
 int CTexture::GetReferenceCount( )

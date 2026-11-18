@@ -382,15 +382,17 @@ void CMatRenderContextBase::SetRenderTargetEx( int nRenderTargetID, ITexture *pN
 	m_RenderTargetStack.Push( newTOS );
 }
 
-void CMatRenderContextBase::BindLocalCubemap( ITexture *pTexture )
+void CMatRenderContextBase::BindLocalCubemap( ITexture *pTexture, const Vector &vecOrigin )
 {
 	if( pTexture )
 	{
 		m_pLocalCubemapTexture = pTexture;
+		m_vecLocalCubemapOrigin = vecOrigin;
 	}
 	else
 	{
 		m_pLocalCubemapTexture = TextureManager()->ErrorTexture();
+		m_vecLocalCubemapOrigin.Init( -32768.0f, -32768.0f, -32768.0f );
 	}
 }
 
@@ -1877,16 +1879,22 @@ void CMatRenderContext::SetFrameBufferCopyTexture( ITexture *pTexture, int textu
 	m_pCurrentFrameBufferCopyTexture[textureIndex] = pTexture;
 }
 
-void CMatRenderContext::BindLocalCubemap( ITexture *pTexture )
+void CMatRenderContext::BindLocalCubemap( ITexture *pTexture, const Vector &vecOrigin )
 {
 	ITexture *pPreviousTexture = m_pLocalCubemapTexture;
 
-	CMatRenderContextBase::BindLocalCubemap( pTexture );
+	CMatRenderContextBase::BindLocalCubemap( pTexture, vecOrigin );
 
 	if( m_pLocalCubemapTexture != pPreviousTexture )
 	{
 		g_pShaderAPI->FlushBufferedPrimitives();
 	}
+}
+
+void CMatRenderContext::GetLocalParallaxCubemapVolume( Vector &vecOrigin, Vector &vecMins, Vector &vecMaxs ) const
+{
+	vecOrigin = m_vecLocalCubemapOrigin;
+	MaterialSystem()->LookupParallaxCubemapVolume( vecOrigin, vecMins, vecMaxs );
 }
 
 void CMatRenderContext::SetNonInteractivePacifierTexture( ITexture *pTexture, float flNormalizedX, float flNormalizedY, float flNormalizedSize )

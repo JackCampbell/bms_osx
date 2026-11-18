@@ -96,6 +96,8 @@ public:
 	bool	GetMaterialVarFlag( MaterialVarFlags_t flag ) const;
 
 	bool	IsTranslucent();
+	void	IncrementTranslucencyCount() {}
+	void	DecrementTranslucencyCount() {}
 	bool	IsTranslucentInternal( float fAlphaModulation ) const; //need to centralize the logic without relying on the *current* alpha modulation being that which is stored in m_pShaderParams[ALPHA].
 	bool	IsAlphaTested();
 	bool	IsVertexLit();

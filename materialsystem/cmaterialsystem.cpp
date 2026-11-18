@@ -543,7 +543,8 @@ CMaterialSystem::CMaterialSystem()
 
 	m_bInStubMode = false;
 	m_pForcedTextureLoadPathID = NULL;
-	m_bAllocatingRenderTargets = false;
+	m_nAllocatingRenderTargets = 0;
+	m_bDisableRenderTargetAllocationForever = false;
 	m_pRenderContext.Set( &m_HardwareRenderContext );
 	m_iCurQueuedContext = 0;
 #if defined(DEDICATED)
@@ -4291,6 +4292,71 @@ ImageFormat CMaterialSystem::GetShadowDepthTextureFormat( void )
 	return g_pShaderAPI->GetShadowDepthTextureFormat();
 }
 
+ImageFormat CMaterialSystem::GetCSMDepthTextureFormat_Low( void )
+{
+	return g_pShaderAPI->GetCSMDepthTextureFormat_Low();
+}
+
+ImageFormat CMaterialSystem::GetCSMDepthTextureFormat_High( void )
+{
+	return g_pShaderAPI->GetCSMDepthTextureFormat_High();
+}
+
+ImageFormat CMaterialSystem::GetDefShadow_DepthTextureFormat_Low( void )
+{
+	return g_pShaderAPI->GetDefShadow_DepthTextureFormat_Low();
+}
+
+ImageFormat CMaterialSystem::GetDefShadow_DepthTextureFormat_High( void )
+{
+	return g_pShaderAPI->GetDefShadow_DepthTextureFormat_High();
+}
+
+ImageFormat CMaterialSystem::GetGbuffer_DepthRT_32( void )
+{
+	return g_pShaderAPI->GetGbuffer_DepthRT_32();
+}
+
+ImageFormat CMaterialSystem::GetGbuffer_DepthRT_16( void )
+{
+	return g_pShaderAPI->GetGbuffer_DepthRT_16();
+}
+
+ImageFormat CMaterialSystem::GetGbuffer_Normal_32( void )
+{
+	return g_pShaderAPI->GetGbuffer_Normal_32();
+}
+
+ImageFormat CMaterialSystem::GetGbuffer_Normal_64( void )
+{
+	return g_pShaderAPI->GetGbuffer_Normal_64();
+}
+
+ImageFormat CMaterialSystem::GetGbuffer_Warp_RGB( void )
+{
+	return g_pShaderAPI->GetGbuffer_Warp_RGB();
+}
+
+ImageFormat CMaterialSystem::GetGbuffer_Warp_ARGB( void )
+{
+	return g_pShaderAPI->GetGbuffer_Warp_ARGB();
+}
+
+ImageFormat CMaterialSystem::GetGbuffer_Diff_RGB8( void )
+{
+	return g_pShaderAPI->GetGbuffer_Diff_RGB8();
+}
+
+ImageFormat CMaterialSystem::GetGbuffer_Diff_RGB10( void )
+{
+	return g_pShaderAPI->GetGbuffer_Diff_RGB10();
+}
+
+ImageFormat CMaterialSystem::GetGbuffer_Diff_RGB16( void )
+{
+	return g_pShaderAPI->GetGbuffer_Diff_RGB16();
+}
+
 // Vendor-dependent slim texture format
 ImageFormat CMaterialSystem::GetNullTextureFormat( void )
 {
@@ -4468,7 +4534,7 @@ ITexture* CMaterialSystem::CreateNamedRenderTargetTextureEx(
 	// If we're not in a BeginRenderTargetAllocation-EndRenderTargetAllocation block
 	// because we're being called by a legacy path (i.e. a mod), force an Alt-Tab after every
 	// RT allocation to ensure that all RTs get priority during allocation
-	if ( !m_bAllocatingRenderTargets )
+	if ( m_nAllocatingRenderTargets == 0 )
 	{
 		EndRenderTargetAllocation();
 	}
@@ -4490,9 +4556,9 @@ ITexture *CMaterialSystem::CreateNamedRenderTargetTextureEx2(
 	unsigned int renderTargetFlags )
 {
 	// Only proceed if we are between BeginRenderTargetAllocation and EndRenderTargetAllocation
-	if ( !m_bAllocatingRenderTargets )
+	if ( m_nAllocatingRenderTargets == 0 )
 	{
-		Warning( "Tried to create render target outside of CMaterialSystem::BeginRenderTargetAllocation/EndRenderTargetAllocation block\n" );
+		Warning( "\n Tried to create render target outside of CMaterialSystem::BeginRenderTargetAllocation/EndRenderTargetAllocation block \n" );
 		return NULL;
 	}
 
@@ -4601,9 +4667,23 @@ ITexture* CMaterialSystem::CreateTextureFromBits(int w, int h, int mips, ImageFo
 	return CreateNamedTextureFromBitsEx( "frombits", TEXTURE_GROUP_OTHER, w, h, mips, fmt, srcBufferSize, srcBits, flags );
 }
 
-void CMaterialSystem::OverrideRenderTargetAllocation( bool rtAlloc )
+//-----------------------------------------------------------------------------
+// Parallax-corrected cubemap volumes
+//-----------------------------------------------------------------------------
+void CMaterialSystem::LoadParallaxCubemapVolumes( const char *pMapName )
 {
-	m_bAllocatingRenderTargets = rtAlloc;
+}
+
+void CMaterialSystem::SaveParallaxCubemapVolumes( const char *pMapName )
+{
+}
+
+void CMaterialSystem::UpdateParallaxCubemapVolume( const Vector &vecOrigin, const Vector &vecMins, const Vector &vecMaxs )
+{
+}
+
+void CMaterialSystem::LookupParallaxCubemapVolume( const Vector &vecOrigin, Vector &vecMins, Vector &vecMaxs )
+{
 }
 
 ITextureCompositor*	CMaterialSystem::NewTextureCompositor( int w, int h, const char* pCompositeName, int nTeamNum, uint64 randomSeed, KeyValues* stageDesc, uint32 texCompositeCreateFlags )
@@ -4655,17 +4735,28 @@ bool CMaterialSystem::VerifyTextureCompositorTemplates()
 
 void CMaterialSystem::BeginRenderTargetAllocation( void )
 {
+	if ( m_bDisableRenderTargetAllocationForever )
+	{
+		Warning( "Tried BeginRenderTargetAllocation after game startup. If I let you do this, all users would suffer.\n" );
+		return;
+	}
+
 	g_pShaderAPI->FlushBufferedPrimitives();
-	m_bAllocatingRenderTargets = true;
+	m_nAllocatingRenderTargets++;
 }
 
 void CMaterialSystem::EndRenderTargetAllocation( void )
 {
+	if ( m_bDisableRenderTargetAllocationForever )
+		return;
+
+	if ( --m_nAllocatingRenderTargets != 0 )
+		return;
+
 	// Any GPU newer than 2005 doesn't need to do this, and it eats up ~40% of our level load time! 
 	const bool cbRequiresRenderTargetAllocationFirst = mat_requires_rt_alloc_first.GetBool();
 
 	g_pShaderAPI->FlushBufferedPrimitives();
-	m_bAllocatingRenderTargets = false;
 
 	if ( IsPC() && cbRequiresRenderTargetAllocationFirst && g_pShaderAPI->CanDownloadTextures() )
 	{
@@ -4676,6 +4767,22 @@ void CMaterialSystem::EndRenderTargetAllocation( void )
 	}
 
 	TextureManager()->CacheExternalStandardRenderTargets();
+}
+
+void CMaterialSystem::FinishRenderTargetAllocation( void )
+{
+	if ( CommandLine()->CheckParm( "-tools" ) )
+		return;
+
+	if ( !m_bRequestedEditorMaterials )
+	{
+		m_bDisableRenderTargetAllocationForever = true;
+	}
+}
+
+void CMaterialSystem::ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly( void )
+{
+	m_bDisableRenderTargetAllocationForever = false;
 }
 
 void CMaterialSystem::SetRenderTargetFrameBufferSizeOverrides( int nWidth, int nHeight )
