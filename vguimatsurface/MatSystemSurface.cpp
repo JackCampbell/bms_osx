@@ -2407,7 +2407,7 @@ void CMatSystemSurface::DrawRenderCharFromInfo( const CharRenderInfo& info )
 //-----------------------------------------------------------------------------
 // Renders a text buffer
 //-----------------------------------------------------------------------------
-void CMatSystemSurface::DrawPrintText(const wchar_t *text, int iTextLen, FontDrawType_t drawType /*= FONT_DRAW_DEFAULT */ )
+void CMatSystemSurface::DrawPrintText(const wchar_t *text, int iTextLen, FontDrawType_t drawType /*= FONT_DRAW_DEFAULT */, bool bUnknown /*= false */ )
 {
 	MAT_FUNC;
 
