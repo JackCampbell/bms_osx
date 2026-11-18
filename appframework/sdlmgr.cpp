@@ -215,6 +215,10 @@ public:
 	virtual InitReturnVal_t Init();
 	virtual void Shutdown();
 
+	virtual const AppSystemInfo_t* GetDependencies() { return NULL; }
+	virtual AppSystemTier_t GetTier() { return APP_SYSTEM_TIER_OTHER; }
+	virtual void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName ) { ReconnectInterface( factory, pInterfaceName ); }
+
 	virtual bool CreateGameWindow( const char *pTitle, bool bWindowed, int width, int height );
 	
 	virtual void IncWindowRefCount();

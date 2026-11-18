@@ -173,27 +173,27 @@ public:
 
 	// gets the proportional coordinates for doing screen-size independant panel layouts
 	// use these for font, image and panel size scaling (they all use the pixel height of the display for scaling)
-	virtual int GetProportionalScaledValue(int normalizedValue);
-	virtual int GetProportionalNormalizedValue(int scaledValue);
+	virtual int GetProportionalScaledValue( int nProportionalMode, int normalizedValue );
+	virtual int GetProportionalNormalizedValue( int nProportionalMode, int scaledValue );
 
 	// gets the proportional coordinates for doing screen-size independant panel layouts
 	// use these for font, image and panel size scaling (they all use the pixel height of the display for scaling)
-	virtual int GetProportionalScaledValueEx( HScheme scheme, int normalizedValue );
-	virtual int GetProportionalNormalizedValueEx( HScheme scheme, int scaledValue );
+	virtual int GetProportionalScaledValueEx( int nProportionalMode, HScheme scheme, int normalizedValue );
+	virtual int GetProportionalNormalizedValueEx( int nProportionalMode, HScheme scheme, int scaledValue );
 
 	virtual bool DeleteImage( const char *pImageName );
 
 	// gets the proportional coordinates for doing screen-size independant panel layouts
 	// use these for font, image and panel size scaling (they all use the pixel height of the display for scaling)
-	int GetProportionalScaledValueEx( CScheme *pScheme, int normalizedValue );
-	int GetProportionalNormalizedValueEx( CScheme *pScheme, int scaledValue );
+	int GetProportionalScaledValueEx( int nProportionalMode, CScheme *pScheme, int normalizedValue );
+	int GetProportionalNormalizedValueEx( int nProportionalMode, CScheme *pScheme, int scaledValue );
 
 	void SpewFonts();
 
 private:
 
-	int GetProportionalScaledValue_( int rootWide, int rootTall, int normalizedValue );
-	int GetProportionalNormalizedValue_( int rootWide, int rootTall, int scaledValue );
+	int GetProportionalScaledValue_( int nProportionalMode, int rootWide, int rootTall, int normalizedValue );
+	int GetProportionalNormalizedValue_( int nProportionalMode, int rootWide, int rootTall, int scaledValue );
 
 	// Search for already-loaded schemes
 	HScheme FindLoadedScheme(const char *fileName);
@@ -889,11 +889,11 @@ void CScheme::ReloadFontGlyphs()
 			// only grow this font if it doesn't have a resolution filter specified
 			if ( ( !fontYResMin && !fontYResMax ) && m_FontAliases[i].m_bProportional )
 			{
-				tall = g_Scheme.GetProportionalScaledValueEx( this, tall );
-				blur = g_Scheme.GetProportionalScaledValueEx( this, blur );
-				scanlines = g_Scheme.GetProportionalScaledValueEx( this, scanlines ); 
-				scalex = g_Scheme.GetProportionalScaledValueEx( this, scalex * 10000.0f ) * 0.0001f;
-				scaley = g_Scheme.GetProportionalScaledValueEx( this, scaley * 10000.0f ) * 0.0001f;
+				tall = g_Scheme.GetProportionalScaledValueEx( 0, this, tall );
+				blur = g_Scheme.GetProportionalScaledValueEx( 0, this, blur );
+				scanlines = g_Scheme.GetProportionalScaledValueEx( 0, this, scanlines ); 
+				scalex = g_Scheme.GetProportionalScaledValueEx( 0, this, scalex * 10000.0f ) * 0.0001f;
+				scaley = g_Scheme.GetProportionalScaledValueEx( 0, this, scaley * 10000.0f ) * 0.0001f;
 			}
 
 			// clip the font size so that fonts can't be too big
@@ -1118,97 +1118,119 @@ HScheme CSchemeManager::GetScheme(const char *tag)
 	return 1; // default scheme
 }
 
-int CSchemeManager::GetProportionalScaledValue_( int rootWide, int rootTall, int normalizedValue )
+//-----------------------------------------------------------------------------
+// Purpose: scale from the proportional base height to the given height
+//-----------------------------------------------------------------------------
+static inline double GetProportionalScale( int nProportionalMode, int rootTall )
 {
-	int proH, proW;
-	g_pSurface->GetProportionalBase( proW, proH );
-	double scale = (double)rootTall / (double)proH;
-
-	return (int)( normalizedValue * scale );
+	double flTall = rootTall;
+	double scale = 0.0;
+	if ( nProportionalMode == 0 )
+	{
+		scale = flTall / 480.0;
+	}
+	else if ( nProportionalMode == 1 )
+	{
+		scale = flTall / 1080.0;
+	}
+	return scale;
 }
 
-int CSchemeManager::GetProportionalNormalizedValue_( int rootWide, int rootTall, int scaledValue )
+static inline int ProportionalRound( double flValue )
 {
-	int proH, proW;
-	g_pSurface->GetProportionalBase( proW, proH );
-	float scale = (float)rootTall / (float)proH;
+	flValue += 6755399441055744.0;
+	return *(int *)&flValue;
+}
 
-	return (int)( scaledValue / scale );
+#line 1121
+inline int CSchemeManager::GetProportionalScaledValue_( int nProportionalMode, int rootWide, int rootTall, int normalizedValue )
+{
+	double flValue = normalizedValue;
+	double scale = GetProportionalScale( nProportionalMode, rootTall );
+	return ProportionalRound( flValue * scale );
+}
+
+inline int CSchemeManager::GetProportionalNormalizedValue_( int nProportionalMode, int rootWide, int rootTall, int scaledValue )
+{
+	double flValue = scaledValue;
+	double scale = GetProportionalScale( nProportionalMode, rootTall );
+	return ProportionalRound( flValue / scale );
 }
 
 //-----------------------------------------------------------------------------
 // Purpose: converts a value into proportional mode
 //-----------------------------------------------------------------------------
-int CSchemeManager::GetProportionalScaledValue(int normalizedValue)
+int CSchemeManager::GetProportionalScaledValue( int nProportionalMode, int normalizedValue )
 {
 	int wide, tall;
 	g_pSurface->GetScreenSize( wide, tall );
-	return GetProportionalScaledValue_( wide, tall, normalizedValue );
+	return GetProportionalScaledValue_( nProportionalMode, wide, tall, normalizedValue );
 }
 
 //-----------------------------------------------------------------------------
 // Purpose: converts a value out of proportional mode
 //-----------------------------------------------------------------------------
-int CSchemeManager::GetProportionalNormalizedValue(int scaledValue)
+int CSchemeManager::GetProportionalNormalizedValue( int nProportionalMode, int scaledValue )
 {
 	int wide, tall;
 	g_pSurface->GetScreenSize( wide, tall );
-	return GetProportionalNormalizedValue_( wide, tall, scaledValue );
+	return GetProportionalNormalizedValue_( nProportionalMode, wide, tall, scaledValue );
 }
 
 // gets the proportional coordinates for doing screen-size independant panel layouts
 // use these for font, image and panel size scaling (they all use the pixel height of the display for scaling)
-int CSchemeManager::GetProportionalScaledValueEx( CScheme *pScheme, int normalizedValue )
+inline int CSchemeManager::GetProportionalScaledValueEx( int nProportionalMode, CScheme *pScheme, int normalizedValue )
 {
 	VPANEL sizing = pScheme->GetSizingPanel();
 	if ( !sizing )
 	{
-		return GetProportionalScaledValue( normalizedValue );
+		return GetProportionalScaledValue( nProportionalMode, normalizedValue );
 	}
 
 	int w, h;
 	g_pIPanel->GetSize( sizing, w, h );
-	return GetProportionalScaledValue_( w, h, normalizedValue );
+	return GetProportionalScaledValue_( nProportionalMode, w, h, normalizedValue );
 }
 
-int CSchemeManager::GetProportionalNormalizedValueEx( CScheme *pScheme, int scaledValue )
+inline int CSchemeManager::GetProportionalNormalizedValueEx( int nProportionalMode, CScheme *pScheme, int scaledValue )
 {
 	VPANEL sizing = pScheme->GetSizingPanel();
 	if ( !sizing )
 	{
-		return GetProportionalNormalizedValue( scaledValue );
+		return GetProportionalNormalizedValue( nProportionalMode, scaledValue );
 	}
 
 	int w, h;
 	g_pIPanel->GetSize( sizing, w, h );
-	return GetProportionalNormalizedValue_( w, h, scaledValue );
+	return GetProportionalNormalizedValue_( nProportionalMode, w, h, scaledValue );
 }
 
-int CSchemeManager::GetProportionalScaledValueEx( HScheme scheme, int normalizedValue )
+int CSchemeManager::GetProportionalScaledValueEx( int nProportionalMode, HScheme scheme, int normalizedValue )
 {
 	IScheme *pscheme = GetIScheme( scheme );
 	if ( !pscheme )
 	{
 		Assert( 0 );
-		return GetProportionalScaledValue( normalizedValue );
+		return GetProportionalScaledValue( nProportionalMode, normalizedValue );
 	}
 
 	CScheme *p = static_cast< CScheme * >( pscheme );
-	return GetProportionalScaledValueEx( p, normalizedValue );
+	return GetProportionalScaledValueEx( nProportionalMode, p, normalizedValue );
 }
 
-int CSchemeManager::GetProportionalNormalizedValueEx( HScheme scheme, int scaledValue )
+int CSchemeManager::GetProportionalNormalizedValueEx( int nProportionalMode, HScheme scheme, int scaledValue )
 {
 	IScheme *pscheme = GetIScheme( scheme );
 	if ( !pscheme )
 	{
 		Assert( 0 );
-		return GetProportionalNormalizedValue( scaledValue );
+		return GetProportionalNormalizedValue( nProportionalMode, scaledValue );
 	}
 
 	CScheme *p = static_cast< CScheme * >( pscheme );
-	return GetProportionalNormalizedValueEx( p, scaledValue );
+	return GetProportionalNormalizedValueEx( nProportionalMode, p, scaledValue );
 }
+#line 1212
 
 void CSchemeManager::SpewFonts( void )
 {

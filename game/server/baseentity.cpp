@@ -62,6 +62,7 @@
 #include "env_debughistory.h"
 #include "tier1/utlstring.h"
 #include "utlhashtable.h"
+#include "ilagcompensationmanager.h"
 
 #if defined( TF_DLL )
 #include "tf_gamerules.h"
@@ -1957,6 +1958,7 @@ BEGIN_DATADESC_NO_BASE( CBaseEntity )
 	DEFINE_ARRAY( m_nModelIndexOverrides, FIELD_INTEGER, MAX_VISION_MODES ),
 #endif
 
+	DEFINE_KEYFIELD( m_bLagCompensate, FIELD_BOOLEAN, "LagCompensate" ),
 END_DATADESC()
 
 // For code error checking
@@ -1992,6 +1994,11 @@ void CBaseEntity::UpdateOnRemove( void )
 
 	// Virtual call to shut down any looping sounds.
 	StopLoopingSounds();
+
+	if ( m_bLagCompensate )
+	{
+		lagcompensation->RemoveAdditionalEntity( this );
+	}
 
 	// Notifies entity listeners, etc
 	gEntList.NotifyRemoveEntity( GetRefEHandle() );
@@ -3052,7 +3059,7 @@ int CBaseEntity::IsDormant( void )
 }
 
 
-bool CBaseEntity::IsInWorld( void ) const
+bool CBaseEntity::IsInWorld( bool bCheckVelocity ) const
 {  
 	if ( !edict() )
 		return true;
@@ -3064,15 +3071,30 @@ bool CBaseEntity::IsInWorld( void ) const
 	if (GetAbsOrigin().x <= MIN_COORD_INTEGER) return false;
 	if (GetAbsOrigin().y <= MIN_COORD_INTEGER) return false;
 	if (GetAbsOrigin().z <= MIN_COORD_INTEGER) return false;
-	// speed
-	if (GetAbsVelocity().x >= 2000) return false;
-	if (GetAbsVelocity().y >= 2000) return false;
-	if (GetAbsVelocity().z >= 2000) return false;
-	if (GetAbsVelocity().x <= -2000) return false;
-	if (GetAbsVelocity().y <= -2000) return false;
-	if (GetAbsVelocity().z <= -2000) return false;
+
+	if ( bCheckVelocity )
+	{
+		// speed
+		if (GetAbsVelocity().x >= 2000) return false;
+		if (GetAbsVelocity().y >= 2000) return false;
+		if (GetAbsVelocity().z >= 2000) return false;
+		if (GetAbsVelocity().x <= -2000) return false;
+		if (GetAbsVelocity().y <= -2000) return false;
+		if (GetAbsVelocity().z <= -2000) return false;
+	}
 
 	return true;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Lag-compensated entities register once their keyvalues are parsed
+//-----------------------------------------------------------------------------
+void CBaseEntity::OnParseMapDataFinished()
+{
+	if ( m_bLagCompensate )
+	{
+		lagcompensation->AddAdditionalEntity( this );
+	}
 }
 
 
@@ -3476,6 +3498,11 @@ void CBaseEntity::SetMoveType( MoveType_t val, MoveCollide_t moveCollide )
 
 void CBaseEntity::Spawn( void ) 
 {
+}
+
+bool CBaseEntity::ShouldLagCompensate() const
+{
+	return m_bLagCompensate;
 }
 
 
@@ -5733,42 +5760,53 @@ void CBaseEntity::CalcAbsolutePosition( void )
 	if (!IsEFlagSet( EFL_DIRTY_ABSTRANSFORM ))
 		return;
 
-	RemoveEFlags( EFL_DIRTY_ABSTRANSFORM );
-
-	// Plop the entity->parent matrix into m_rgflCoordinateFrame
-	AngleMatrix( m_angRotation, m_vecOrigin, m_rgflCoordinateFrame );
-
-	CBaseEntity *pMoveParent = GetMoveParent();
-	if ( !pMoveParent )
 	{
-		// no move parent, so just copy existing values
-		m_vecAbsOrigin = m_vecOrigin;
-		m_angAbsRotation = m_angRotation;
-		if ( HasDataObjectType( POSITIONWATCHER ) )
+		AUTO_LOCK( m_CalcAbsolutePositionMutex );
+
+		// Test again under the lock, in case another thread did the work in the interim
+		if ( !IsEFlagSet( EFL_DIRTY_ABSTRANSFORM ) )
 		{
-			ReportPositionChanged( this );
+			return;
 		}
-		return;
+
+		// Plop the entity->parent matrix into m_rgflCoordinateFrame
+		AngleMatrix( m_angRotation, m_vecOrigin, m_rgflCoordinateFrame );
+
+		CBaseEntity *pMoveParent = GetMoveParent();
+		if ( !pMoveParent )
+		{
+			// no move parent, so just copy existing values
+			m_vecAbsOrigin = m_vecOrigin;
+			m_angAbsRotation = m_angRotation;
+		}
+		else
+		{
+			// concatenate with our parent's transform
+			matrix3x4_t tmpMatrix, scratchSpace;
+			ConcatTransforms( GetParentToWorldTransform( scratchSpace ), m_rgflCoordinateFrame, tmpMatrix );
+			MatrixCopy( tmpMatrix, m_rgflCoordinateFrame );
+
+			// pull our absolute position out of the matrix
+			MatrixGetColumn( m_rgflCoordinateFrame, 3, m_vecAbsOrigin );
+
+			// if we have any angles, we have to extract our absolute angles from our matrix
+			if ( ( m_angRotation == vec3_angle ) && ( m_iParentAttachment == 0 ) )
+			{
+				// just copy our parent's absolute angles
+				VectorCopy( pMoveParent->GetAbsAngles(), m_angAbsRotation );
+			}
+			else
+			{
+				MatrixAngles( m_rgflCoordinateFrame, m_angAbsRotation );
+			}
+		}
+
+		ThreadMemoryBarrier();
+		RemoveEFlags( EFL_DIRTY_ABSTRANSFORM );
 	}
 
-	// concatenate with our parent's transform
-	matrix3x4_t tmpMatrix, scratchSpace;
-	ConcatTransforms( GetParentToWorldTransform( scratchSpace ), m_rgflCoordinateFrame, tmpMatrix );
-	MatrixCopy( tmpMatrix, m_rgflCoordinateFrame );
-
-	// pull our absolute position out of the matrix
-	MatrixGetColumn( m_rgflCoordinateFrame, 3, m_vecAbsOrigin ); 
-
-	// if we have any angles, we have to extract our absolute angles from our matrix
-	if (( m_angRotation == vec3_angle ) && ( m_iParentAttachment == 0 ))
-	{
-		// just copy our parent's absolute angles
-		VectorCopy( pMoveParent->GetAbsAngles(), m_angAbsRotation );
-	}
-	else
-	{
-		MatrixAngles( m_rgflCoordinateFrame, m_angAbsRotation );
-	}
+	// Do this callback *after* we have updated the position, and (importantly) after we clear the dirty flag, because this callback can potentially
+	// end up recursively calling back in here, so the dirty flag must be cleared to break the recursion in that case.
 	if ( HasDataObjectType( POSITIONWATCHER ) )
 	{
 		ReportPositionChanged( this );

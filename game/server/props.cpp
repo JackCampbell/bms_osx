@@ -499,12 +499,6 @@ void CBreakableProp::HandleFirstCollisionInteractions( int index, gamevcollision
 
 		if ( tr.m_pEnt )
 		{
-#ifdef HL2_DLL
-			// Don't paintsplat friendlies
-			int iClassify = tr.m_pEnt->Classify();
-			if ( iClassify != CLASS_PLAYER_ALLY_VITAL && iClassify != CLASS_PLAYER_ALLY && 
-				 iClassify != CLASS_CITIZEN_PASSIVE && iClassify != CLASS_CITIZEN_REBEL ) 
-#endif
 			{
 				switch( entindex() % 3 )
 				{
@@ -730,10 +724,17 @@ static ConCommand prop_debug("prop_debug", CC_Prop_Debug, "Toggle prop debug mod
 // BREAKABLE PROPS
 //=============================================================================================================
 IMPLEMENT_SERVERCLASS_ST(CBreakableProp, DT_BreakableProp)
+	SendPropBool( SENDINFO( m_bClientPhysics ) ),
 END_SEND_TABLE()
 
 BEGIN_DATADESC( CBreakableProp )
 
+	DEFINE_KEYFIELD( m_bIsCustomExplosionOverrideEnabled, FIELD_BOOLEAN, "explosion_override" ),
+	DEFINE_KEYFIELD( m_strCustomExplosionParticle, FIELD_STRING, "explosion_particle" ),
+	DEFINE_KEYFIELD( m_strCustomExplosionParticleUnderwater, FIELD_STRING, "explosion_particle_liquid" ),
+	DEFINE_KEYFIELD( m_strCustomExplosionScriptSound, FIELD_STRING, "explosion_soundscript" ),
+	DEFINE_KEYFIELD( m_strCustomExplosionScriptSoundUnderwater, FIELD_STRING, "explosion_soundscript_liquid" ),
+	DEFINE_KEYFIELD( m_strCustomExplosionAttachment, FIELD_STRING, "explosion_attachment" ),
 	DEFINE_KEYFIELD( m_explodeDamage, FIELD_FLOAT, "ExplodeDamage"),	
 	DEFINE_KEYFIELD( m_explodeRadius, FIELD_FLOAT, "ExplodeRadius"),	
 	DEFINE_KEYFIELD( m_iMinHealthDmg, FIELD_INTEGER, "minhealthdmg" ),
@@ -1710,7 +1711,7 @@ void CBreakableProp::Break( CBaseEntity *pBreaker, const CTakeDamageInfo &info )
 	}
 
 	// Allow derived classes to emit special things
-	OnBreak( velocity, angVelocity, pBreaker );
+	OnBreak( velocity, angVelocity, pBreaker, info );
 
 	breakablepropparams_t params( origin, angles, velocity, angVelocity );
 	params.impactEnergyScale = m_impactEnergyScale;
@@ -1827,6 +1828,11 @@ BEGIN_DATADESC( CDynamicProp )
 	DEFINE_KEYFIELD( m_bDisableBoneFollowers, FIELD_BOOLEAN, "DisableBoneFollowers" ),
 	DEFINE_FIELD(	 m_bUseHitboxesForRenderBox, FIELD_BOOLEAN ),
 	DEFINE_FIELD(	m_nPendingSequence, FIELD_SHORT ),
+	DEFINE_FIELD( m_bAnimationDone, FIELD_BOOLEAN ),
+	DEFINE_KEYFIELD( m_bHoldAnimation, FIELD_BOOLEAN, "HoldAnimation" ),
+	DEFINE_KEYFIELD( m_bAnimateEveryFrame, FIELD_BOOLEAN, "AnimateEveryFrame" ),
+	DEFINE_KEYFIELD( m_IgnoreNPCCollisions, FIELD_BOOLEAN, "IgnoreNPCCollisions" ),
+	DEFINE_FIELD( m_SpawnSolid, FIELD_INTEGER ),
 		
 	// Inputs
 	DEFINE_INPUTFUNC( FIELD_STRING,	"SetAnimation",	InputSetAnimation ),
@@ -2425,6 +2431,8 @@ BEGIN_DATADESC( CPhysicsProp )
 	DEFINE_KEYFIELD( m_inertiaScale, FIELD_FLOAT, "inertiascale" ),
 	DEFINE_KEYFIELD( m_damageType, FIELD_INTEGER, "Damagetype" ),
 	DEFINE_KEYFIELD( m_iszOverrideScript, FIELD_STRING, "overridescript" ),
+	DEFINE_KEYFIELD( m_flPhysicsDamageScale, FIELD_FLOAT, "physicsdamagescale" ),
+	DEFINE_KEYFIELD( m_flPhysicsDamageLimit, FIELD_FLOAT, "physicsdamagelimit" ),
 
 	DEFINE_KEYFIELD( m_damageToEnableMotion, FIELD_INTEGER, "damagetoenablemotion" ), 
 	DEFINE_KEYFIELD( m_flForceToEnableMotion, FIELD_FLOAT, "forcetoenablemotion" ), 

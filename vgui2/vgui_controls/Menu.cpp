@@ -78,7 +78,7 @@ Menu::Menu(Panel *parent, const char *panelName) : Panel(parent, panelName)
 
 	if (IsProportional())
 	{
-		m_iMenuItemHeight =  scheme()->GetProportionalScaledValueEx( GetScheme(), DEFAULT_MENU_ITEM_HEIGHT );
+		m_iMenuItemHeight =  scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), DEFAULT_MENU_ITEM_HEIGHT );
 	}
 	else
 	{

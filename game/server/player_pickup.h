@@ -70,6 +70,7 @@ public:
 	virtual AngularImpulse	PhysGunLaunchAngularImpulse() = 0;
 	virtual bool			ShouldPuntUseLaunchForces( PhysGunForce_t reason ) = 0;
 	virtual Vector			PhysGunLaunchVelocity( const Vector &vecForward, float flMass ) = 0;
+	virtual float			GetCarryDistanceOffset( void ) = 0;
 };
 
 class CDefaultPlayerPickupVPhysics : public IPlayerPickupVPhysics
@@ -88,6 +89,7 @@ public:
 	{
 		return Pickup_DefaultPhysGunLaunchVelocity( vecForward, flMass );
 	}
+	virtual float			GetCarryDistanceOffset( void ) { return 0.0f; }
 };
 
 #endif // PLAYER_PICKUP_H

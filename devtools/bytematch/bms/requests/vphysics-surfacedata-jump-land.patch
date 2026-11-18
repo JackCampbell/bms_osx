@@ -1,0 +1,36 @@
+Request from bms-vphysics (for bms-headers): surfacedata_t gains two step sounds.
+
+Evidence: retail vphysics_srv.so CPhysicsSurfaceProps::ParseSurfaceData compares the
+keys "jump" and "land" (after "dampening") and stores them as words right after
+strainSound in the local CSurface (ebp-0x844 / -0x842; stepleft is at -0x858);
+CSurface is 0x78 bytes in retail vs 0x70 (GetInternalSurface: imul 0x78;
+GetIVPMaterialIndex divides by 0x78). Retail does not reveal the member names;
+jump/land follow the script keys. The handles struct grows the same way
+(surfacedata_t is 0x68 bytes). Server code that fills soundhandles should be
+checked against server_srv.so for the handle order.
+
+Measured (vphysics, r3 + gnu++0x, ivp at ac3a53ee): 1238 -> 1254 of 1360 named
+functions exact, 0 losses.
+
+diff --git a/public/vphysics_interface.h b/public/vphysics_interface.h
+index 1852ab8c..91d04c2e 100644
+--- a/public/vphysics_interface.h
++++ b/public/vphysics_interface.h
+@@ -918,6 +918,8 @@ struct surfacesoundnames_t
+ 
+ 	unsigned short	breakSound;
+ 	unsigned short	strainSound;
++	unsigned short	jump;
++	unsigned short	land;
+ };
+ 
+ struct surfacesoundhandles_t
+@@ -936,6 +938,8 @@ struct surfacesoundhandles_t
+ 
+ 	short	breakSound;
+ 	short	strainSound;
++	short	jump;
++	short	land;
+ };
+ 
+ struct surfacegameprops_t

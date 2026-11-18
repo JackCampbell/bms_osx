@@ -409,7 +409,7 @@ public:
 	virtual void SetTransmit( CCheckTransmitInfo *pInfo, bool bAlways );
 	virtual const char *GetTracerType( void );
 
-	virtual void DoImpactEffect( trace_t &tr, int nDamageType );
+	virtual void DoImpactEffect( trace_t &tr, float flDamage, int nDamageType );
 	virtual void DoMuzzleFlash( void );
 
 	// FIXME: Work this back into the base class
@@ -1343,9 +1343,9 @@ const char *CNPC_AttackHelicopter::GetTracerType( void )
 //-----------------------------------------------------------------------------
 // Allows the shooter to change the impact effect of his bullets
 //-----------------------------------------------------------------------------
-void CNPC_AttackHelicopter::DoImpactEffect( trace_t &tr, int nDamageType )
+void CNPC_AttackHelicopter::DoImpactEffect( trace_t &tr, float flDamage, int nDamageType )
 {
-	UTIL_ImpactTrace( &tr, nDamageType, "HelicopterImpact" );
+	UTIL_ImpactTrace( &tr, flDamage, nDamageType, "HelicopterImpact" );
 } 
 
 

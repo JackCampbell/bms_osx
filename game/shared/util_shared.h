@@ -487,6 +487,10 @@ inline float DistanceToRay( const Vector &pos, const Vector &rayStart, const Vec
 class IntervalTimer
 {
 public:
+	DECLARE_DATADESC();
+	DECLARE_CLASS_NOBASE( IntervalTimer );
+	DECLARE_EMBEDDED_NETWORKVAR();
+
 	IntervalTimer( void )
 	{
 		m_timestamp = -1.0f;
@@ -529,9 +533,15 @@ public:
 	}
 
 private:
-	float m_timestamp;
+	CNetworkVar( float, m_timestamp );
 	float Now( void ) const;		// work-around since client header doesn't like inlined gpGlobals->curtime
 };
+
+#ifdef CLIENT_DLL
+EXTERN_RECV_TABLE( DT_IntervalTimer );
+#else
+EXTERN_SEND_TABLE( DT_IntervalTimer );
+#endif
 
 
 //--------------------------------------------------------------------------------------------------------------
@@ -542,6 +552,9 @@ private:
 class CountdownTimer
 {
 public:
+	DECLARE_CLASS_NOBASE( CountdownTimer );
+	DECLARE_EMBEDDED_NETWORKVAR();
+
 	CountdownTimer( void )
 	{
 		m_timestamp = -1.0f;
@@ -591,10 +604,16 @@ public:
 	}
 
 private:
-	float m_duration;
-	float m_timestamp;
+	CNetworkVar( float, m_duration );
+	CNetworkVar( float, m_timestamp );
 	virtual float Now( void ) const;		// work-around since client header doesn't like inlined gpGlobals->curtime
 };
+
+#ifdef CLIENT_DLL
+EXTERN_RECV_TABLE( DT_CountdownTimer );
+#else
+EXTERN_SEND_TABLE( DT_CountdownTimer );
+#endif
 
 class RealTimeCountdownTimer : public CountdownTimer
 {
