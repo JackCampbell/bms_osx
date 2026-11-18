@@ -176,6 +176,9 @@ public:
 
 	CUtlVector< CHudElement * >	m_HudList;
 
+	// scripts/HudLayout.res, kept after Init so elements can re-apply their settings
+	KeyValues					*m_pHudLayout;
+
 private:
 	void						InitFonts();
 
