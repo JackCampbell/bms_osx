@@ -771,6 +771,18 @@ bool CSoundEmitterSystemBase::InitSoundInternalParameters( const char *soundname
 			params.SetDelayMsec( max( 0, pKey->GetInt() ) );
 
 		}
+		else if ( !Q_strcasecmp( pKey->GetName(), "bpm" ) )
+		{
+			params.SetBPM( max( 0.0f, pKey->GetFloat() ) );
+		}
+		else if ( !Q_strcasecmp( pKey->GetName(), "signature" ) )
+		{
+			params.SetSignature( max( 0.0f, pKey->GetFloat() ) );
+		}
+		else if ( !Q_strcasecmp( pKey->GetName(), "fadetime" ) )
+		{
+			params.SetFadeTime( max( 0.0f, pKey->GetFloat() ) );
+		}
 
 		pKey = pKey->GetNextKey();
 	}
@@ -1538,6 +1550,9 @@ bool CSoundEmitterSystemBase::GetParametersForSoundEx( const char *soundname, HS
 	params.pitchlow = internal->GetPitch().start;
 	params.pitchhigh = params.pitchlow + internal->GetPitch().range;
 	params.delay_msec = internal->GetDelayMsec();
+	params.bpm = internal->GetBPM();
+	params.signature = internal->GetSignature();
+	params.fadetime = internal->GetFadeTime();
 	params.count = internal->NumSoundNames();
 	params.soundname[ 0 ] = 0;
 
