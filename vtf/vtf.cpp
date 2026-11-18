@@ -27,14 +27,7 @@ BEGIN_BYTESWAP_DATADESC( VTFFileBaseHeader_t )
 	DEFINE_FIELD( headerSize, FIELD_INTEGER ),
 END_DATADESC()
 
-#ifndef BYTEMATCH_RETAIL
-BEGIN_BYTESWAP_DATADESC( VTFFileHeaderV7_1_t )
-	DEFINE_ARRAY( fileTypeString, FIELD_CHARACTER, 4 ),
-	DEFINE_ARRAY( version, FIELD_INTEGER, 2 ),
-	DEFINE_FIELD( headerSize, FIELD_INTEGER ),
-#else
 BEGIN_BYTESWAP_DATADESC_( VTFFileHeaderV7_1_t, VTFFileBaseHeader_t )
-#endif
 	DEFINE_FIELD( width, FIELD_SHORT ),
 	DEFINE_FIELD( height, FIELD_SHORT ),
 	DEFINE_FIELD( flags, FIELD_INTEGER ),
@@ -49,45 +42,6 @@ BEGIN_BYTESWAP_DATADESC_( VTFFileHeaderV7_1_t, VTFFileBaseHeader_t )
 	DEFINE_FIELD( lowResImageHeight, FIELD_CHARACTER ),
 END_DATADESC()
 
-#ifndef BYTEMATCH_RETAIL
-BEGIN_BYTESWAP_DATADESC( VTFFileHeaderV7_2_t )
-	DEFINE_ARRAY( fileTypeString, FIELD_CHARACTER, 4 ),
-	DEFINE_ARRAY( version, FIELD_INTEGER, 2 ),
-	DEFINE_FIELD( headerSize, FIELD_INTEGER ),
-	DEFINE_FIELD( width, FIELD_SHORT ),
-	DEFINE_FIELD( height, FIELD_SHORT ),
-	DEFINE_FIELD( flags, FIELD_INTEGER ),
-	DEFINE_FIELD( numFrames, FIELD_SHORT ),
-	DEFINE_FIELD( startFrame, FIELD_SHORT ),
-	DEFINE_FIELD( reflectivity, FIELD_VECTOR ),
-	DEFINE_FIELD( bumpScale, FIELD_FLOAT ),
-	DEFINE_FIELD( imageFormat, FIELD_INTEGER ),
-	DEFINE_FIELD( numMipLevels, FIELD_CHARACTER ),
-	DEFINE_FIELD( lowResImageFormat, FIELD_INTEGER ),
-	DEFINE_FIELD( lowResImageWidth, FIELD_CHARACTER ),
-	DEFINE_FIELD( lowResImageHeight, FIELD_CHARACTER ),
-	DEFINE_FIELD( depth, FIELD_SHORT ),
-END_DATADESC()
-
-BEGIN_BYTESWAP_DATADESC( VTFFileHeaderV7_3_t )
-	DEFINE_ARRAY( fileTypeString, FIELD_CHARACTER, 4 ),
-	DEFINE_ARRAY( version, FIELD_INTEGER, 2 ),
-	DEFINE_FIELD( headerSize, FIELD_INTEGER ),
-	DEFINE_FIELD( width, FIELD_SHORT ),
-	DEFINE_FIELD( height, FIELD_SHORT ),
-	DEFINE_FIELD( flags, FIELD_INTEGER ),
-	DEFINE_FIELD( numFrames, FIELD_SHORT ),
-	DEFINE_FIELD( startFrame, FIELD_SHORT ),
-	DEFINE_FIELD( reflectivity, FIELD_VECTOR ),
-	DEFINE_FIELD( bumpScale, FIELD_FLOAT ),
-	DEFINE_FIELD( imageFormat, FIELD_INTEGER ),
-	DEFINE_FIELD( numMipLevels, FIELD_CHARACTER ),
-	DEFINE_FIELD( lowResImageFormat, FIELD_INTEGER ),
-	DEFINE_FIELD( lowResImageWidth, FIELD_CHARACTER ),
-	DEFINE_FIELD( lowResImageHeight, FIELD_CHARACTER ),
-	DEFINE_FIELD( depth, FIELD_SHORT ),
-	DEFINE_FIELD( numResources, FIELD_INTEGER ),
-#else
 BEGIN_BYTESWAP_DATADESC_( VTFFileHeaderV7_2_t, VTFFileHeaderV7_1_t )
 	DEFINE_FIELD( depth, FIELD_SHORT ),
 END_DATADESC()
@@ -97,7 +51,6 @@ BEGIN_BYTESWAP_DATADESC_( VTFFileHeaderV7_3_t, VTFFileHeaderV7_2_t )
 END_DATADESC()
 
 BEGIN_BYTESWAP_DATADESC_( VTFFileHeader_t, VTFFileHeaderV7_2_t )
-#endif
 END_DATADESC()
 
 BEGIN_BYTESWAP_DATADESC_( VTFFileHeaderX360_t, VTFFileBaseHeader_t )
@@ -237,15 +190,7 @@ IVTFTexture *CreateVTFTexture()
 
 void DestroyVTFTexture( IVTFTexture *pTexture )
 {
-#ifndef BYTEMATCH_RETAIL
-	CVTFTexture *pTex = static_cast<CVTFTexture*>(pTexture);
-	if ( pTex )
-	{
-		delete pTex;
-	}
-#else
 	delete pTexture;
-#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -275,9 +220,6 @@ int VTFFileHeaderSize( int nMajorVersion, int nMinorVersion )
 			return sizeof( VTFFileHeaderV7_2_t );
 		case 3:
 			return sizeof( VTFFileHeaderV7_3_t ) + sizeof( ResourceEntryInfo ) * MAX_RSRC_DICTIONARY_ENTRIES;
-#ifndef BYTEMATCH_RETAIL
-		case 4:
-#endif
 		case VTF_MINOR_VERSION:
 			int size1 = sizeof( VTFFileHeader_t );
 			int size2 = sizeof( ResourceEntryInfo ) * MAX_RSRC_DICTIONARY_ENTRIES;
@@ -344,10 +286,8 @@ CVTFTexture::CVTFTexture()
 	memset( &m_Options, 0, sizeof( m_Options ) );
 	m_Options.cbSize = sizeof( m_Options );
 
-#ifndef BYTEMATCH_RETAIL
 	m_nFinestMipmapLevel = 0;
 	m_nCoarsestMipmapLevel = 0;
-#endif
 }
 
 CVTFTexture::~CVTFTexture()
@@ -448,21 +388,10 @@ bool CVTFTexture::Init( int nWidth, int nHeight, int nDepth, ImageFormat fmt, in
 		}
 	}
 
-#ifndef BYTEMATCH_RETAIL
-	if ( ( fmt == IMAGE_FORMAT_DXT1 ) || ( fmt == IMAGE_FORMAT_DXT3 ) || ( fmt == IMAGE_FORMAT_DXT5 ) ||
-		 ( fmt == IMAGE_FORMAT_DXT1_RUNTIME ) || ( fmt == IMAGE_FORMAT_DXT5_RUNTIME ) )
-	{
-		if ( !IsMultipleOf4( nWidth ) || !IsMultipleOf4( nHeight ) || !IsMultipleOf4( nDepth ) )
-		{
-			Warning( "Image dimensions must be multiple of 4!\n" );
-			return false;
-		}
-#else
 	if ( !IsMultipleOf4( nWidth ) || !IsMultipleOf4( nHeight ) || !IsMultipleOf4( nDepth ) )
 	{
 		Warning( "Image dimensions must be multiple of 4!\n" );
 		return false;
-#endif
 	}
 
 	if ( fmt == IMAGE_FORMAT_DEFAULT )
@@ -495,14 +424,11 @@ bool CVTFTexture::Init( int nWidth, int nHeight, int nDepth, ImageFormat fmt, in
 	m_nFrameCount = iFrameCount;
 
 	m_nFaceCount = (iFlags & TEXTUREFLAGS_ENVMAP) ? CUBEMAP_FACE_COUNT : 1;
-#ifndef BYTEMATCH_RETAIL
-#else
 	if ( IsX360() && ( iFlags & TEXTUREFLAGS_ENVMAP ) )
 	{
 		// 360 has no reason to support sphere map
 		m_nFaceCount = CUBEMAP_FACE_COUNT-1;
 	}
-#endif
 
 #if defined( _X360 )
 	m_nMipSkipCount = 0;
@@ -671,11 +597,7 @@ void CVTFTexture::ImageFileInfo( int nFrame, int nFace, int nMipLevel, int *pSta
 	int nFacesToRead = m_nFaceCount;
 	if ( IsCubeMap() )
 	{
-#ifndef BYTEMATCH_RETAIL
-		if ((m_nVersion[0] == 7) && (m_nVersion[1] < 1 || m_nVersion[1] > 4))
-#else
 		if ((m_nVersion[0] == 7) && (m_nVersion[1] < 1))
-#endif
 		{
 			nFacesToRead = 6;
 			if (nFace == CUBEMAP_FACE_SPHEREMAP)
@@ -754,30 +676,6 @@ bool CVTFTexture::LoadImageData( CUtlBuffer &buf, const VTFFileHeader_t &header,
 	int iImageSize = ComputeFaceSize();
 	iImageSize *= m_nFaceCount * m_nFrameCount;
 
-#ifndef BYTEMATCH_RETAIL
-	if ( !AllocateImageData( iImageSize ) )
-		return false;
-
-	// NOTE: The mip levels are stored ascending from smallest (1x1) to largest (NxN)
-	// in order to allow for truncated reads of the minimal required data
-
-	// NOTE: I checked in a bad version 4 where it stripped out the spheremap.
-	// To make it all work, need to check for that bad case.
-	bool bNoSkip = false;
-	if ( IsCubeMap() && ( header.version[0] == 7 ) && ( header.version[1] == 4 ) )
-	{
-		int nBytesRemaining = buf.TellMaxPut() - buf.TellGet();
-		int nFileSize = ComputeFaceSize( nSkipMipLevels ) * m_nFaceCount * m_nFrameCount;
-		if ( nBytesRemaining == nFileSize )
-		{
-			bNoSkip = true;
-		}
-	}
-
-	int nGet = buf.TellGet();
-
-retryCubemapLoad:
-#else
 	// For backwards compatibility, we don't read in the spheremap fallback on
 	// older format .VTF files...
 	int nFacesToRead = m_nFaceCount;
@@ -822,54 +720,20 @@ retryCubemapLoad:
 	// Valid settings? 
 	Assert( nFirstAvailableMip >= 0 && nFirstAvailableMip <= nLastAvailableMip && nLastAvailableMip < m_nMipCount );
 
-#ifndef BYTEMATCH_RETAIL
 	// Store the clamp settings
 	m_nFinestMipmapLevel = nFirstAvailableMip;
 	m_nCoarsestMipmapLevel = nLastAvailableMip;
-#endif
 
 	// NOTE: The mip levels are stored ascending from smallest (1x1) to largest (NxN)
 	// in order to allow for truncated reads of the minimal required data
-#endif
 	for (int iMip = m_nMipCount; --iMip >= 0; )
 	{
 		// NOTE: This is for older versions...
-		if ( header.numMipLevels - nSkipMipLevels <= iMip )
+		if (header.numMipLevels - nSkipMipLevels <= iMip)
 			continue;
 
 		int iMipSize = ComputeMipSize( iMip );
 
-#ifndef BYTEMATCH_RETAIL
-		for (int iFrame = 0; iFrame < m_nFrameCount; ++iFrame)
-		{
-			for (int iFace = 0; iFace < m_nFaceCount; ++iFace)
-			{
-				// printf("\n tex %p mip %i frame %i face %i  size %i  buf offset %i", this, iMip, iFrame, iFace, iMipSize, buf.TellGet() );
-				unsigned char *pMipBits = ImageData( iFrame, iFace, iMip );
-				buf.Get( pMipBits, iMipSize );
-			}
-
-			// Strip out the spheremap in older versions
-			if ( IsCubeMap() && !bNoSkip && ( header.version[0] == 7 ) && ( header.version[1] >= 1 ) && ( header.version[1] < 5 ) )
-			{
-				buf.SeekGet( CUtlBuffer::SEEK_CURRENT, iMipSize );
-			}
-		}
-	}
-
-	bool bOk = buf.IsValid();
-	if ( !bOk && IsCubeMap() && ( header.version[0] == 7 ) && ( header.version[1] <= 4 ) )
-	{
-		if ( !bNoSkip )
-		{
-			bNoSkip = true;
-			buf.SeekGet( CUtlBuffer::SEEK_HEAD, nGet );
-			goto retryCubemapLoad;
-		}
-		Warning( "** Encountered stale cubemap! Please rebuild the following vtf:\n" );
-	}
-	return bOk;
-#else
 		// Skip over any levels we don't have data for--we'll get them later. 
 		if ( iMip > nLastAvailableMip || iMip < nFirstAvailableMip )
 		{
@@ -895,7 +759,6 @@ retryCubemapLoad:
 	}
 
 	return buf.IsValid();
-#endif
 }
 
 void *CVTFTexture::SetResourceData( uint32 eType, void const *pData, size_t nNumBytes )
@@ -1049,11 +912,7 @@ bool CVTFTexture::SetupByteSwap( CUtlBuffer &buf )
 static bool ReadHeaderFromBufferPastBaseHeader( CUtlBuffer &buf, VTFFileHeader_t &header )
 {
 	unsigned char *pBuf = (unsigned char*)(&header) + sizeof(VTFFileBaseHeader_t);
-#ifndef BYTEMATCH_RETAIL
-	if ( header.version[1] <= VTF_MINOR_VERSION && header.version[1] >= 4 )
-#else
 	if ( header.version[1] == VTF_MINOR_VERSION )
-#endif
 	{
 		buf.Get( pBuf, sizeof(VTFFileHeader_t) - sizeof(VTFFileBaseHeader_t) );
 	}
@@ -1064,13 +923,6 @@ static bool ReadHeaderFromBufferPastBaseHeader( CUtlBuffer &buf, VTFFileHeader_t
 	else if ( header.version[1] == 2 )
 	{
 		buf.Get( pBuf, sizeof(VTFFileHeaderV7_2_t) - sizeof(VTFFileBaseHeader_t) );
-#ifndef BYTEMATCH_RETAIL
-	}
-	else if ( header.version[1] == 1 || header.version[1] == 0 )
-	{
-		// previous version 7.0 or 7.1
-		buf.Get( pBuf, sizeof(VTFFileHeaderV7_1_t) - sizeof(VTFFileBaseHeader_t) );
-#else
 
 		#if defined( _X360 ) || defined (POSIX)
 			// read 15 dummy bytes to be properly positioned with 7.2 PC data
@@ -1088,7 +940,6 @@ static bool ReadHeaderFromBufferPastBaseHeader( CUtlBuffer &buf, VTFFileHeader_t
 			byte dummy;
 			buf.Get( &dummy, 1 );
 		#endif
-#endif
 	}
 	else
 	{
@@ -1123,11 +974,7 @@ bool CVTFTexture::ReadHeader( CUtlBuffer &buf, VTFFileHeader_t &header )
 			{
 				m_Swap.SwapFieldsToTargetEndian( (VTFFileHeaderV7_3_t*)buf.PeekGet() );
 			}
-#ifndef BYTEMATCH_RETAIL
-			else if ( baseHeader.version[1] >= 4 && baseHeader.version[1] <= VTF_MINOR_VERSION )
-#else
 			else if ( baseHeader.version[1] == VTF_MINOR_VERSION )
-#endif
 			{
 				m_Swap.SwapFieldsToTargetEndian( (VTFFileHeader_t*)buf.PeekGet() );
 			}
@@ -1174,9 +1021,6 @@ bool CVTFTexture::ReadHeader( CUtlBuffer &buf, VTFFileHeader_t &header )
 	case 3:
 		header.flags &= VERSIONED_VTF_FLAGS_MASK_7_3;
 		// fall-through
-#ifndef BYTEMATCH_RETAIL
-	case 4:
-#endif
 	case VTF_MINOR_VERSION:
 		break;
 	}
@@ -1249,10 +1093,8 @@ bool CVTFTexture::UnserializeEx( CUtlBuffer &buf, bool bHeaderOnly, int nForceFl
 	// have data on disk for them. This is for backward compatibility
 	m_nMipCount = ComputeMipCount();
 
-#ifndef BYTEMATCH_RETAIL
 	m_nFinestMipmapLevel = 0;
 	m_nCoarsestMipmapLevel = m_nMipCount - 1;
-#endif
 
 	m_vecReflectivity = header.reflectivity;
 	m_flBumpScale = header.bumpScale;
@@ -1376,20 +1218,11 @@ bool CVTFTexture::UnserializeEx( CUtlBuffer &buf, bool bHeaderOnly, int nForceFl
 
 void CVTFTexture::GetMipmapRange( int* pOutFinest, int* pOutCoarsest )
 {
-#ifndef BYTEMATCH_RETAIL
 	if ( pOutFinest )
 		*pOutFinest = m_nFinestMipmapLevel;
 
 	if ( pOutCoarsest )
 		*pOutCoarsest = m_nCoarsestMipmapLevel;
-#else
-	// Retail CVTFTexture has no streaming clamps; every loaded mip is available.
-	if ( pOutFinest )
-		*pOutFinest = 0;
-
-	if ( pOutCoarsest )
-		*pOutCoarsest = m_nMipCount - 1;
-#endif
 }
 
 bool CVTFTexture::LoadNewResources( CUtlBuffer &buf )
@@ -2695,11 +2528,7 @@ void CVTFTexture::GenerateMipmaps()
 //		return;
 //	}
 
-#ifndef BYTEMATCH_RETAIL
-	Assert( m_Format == IMAGE_FORMAT_RGBA8888 || m_Format == IMAGE_FORMAT_RGB323232F || m_Format == IMAGE_FORMAT_RGBA32323232F );
-#else
 	Assert( m_Format == IMAGE_FORMAT_RGBA8888 || m_Format == IMAGE_FORMAT_RGB323232F );
-#endif
 
 	// FIXME: Should we be doing anything special for normalmaps other than a final normalization pass?
 	ImageLoader::ResampleInfo_t info;
@@ -2838,15 +2667,7 @@ void CVTFTexture::GenerateMipmaps()
 				info.m_pSrc = pSrcLevel;
 				info.m_pDest = pDstLevel;
 				ComputeMipLevelDimensions( nSrcMipLevel, &info.m_nSrcWidth, &info.m_nSrcHeight, &info.m_nSrcDepth );
-#ifndef BYTEMATCH_RETAIL
-				if( m_Format == IMAGE_FORMAT_RGBA32323232F )
-				{
-					ImageLoader::ResampleRGBA32323232F( info );
-				}
-				else if( m_Format == IMAGE_FORMAT_RGB323232F )
-#else
 				if( m_Format == IMAGE_FORMAT_RGB323232F )
-#endif
 				{
 					ImageLoader::ResampleRGB323232F( info );
 				}

@@ -105,8 +105,6 @@ void CRC32_ProcessBuffer(CRC32_t *pulCRC, const void *pBuffer, int nBuffer)
     unsigned int nFront;
     int nMain;
 
-    CRC32_t tmp;
-
 JustAfew:
 
     switch (nBuffer)
@@ -121,8 +119,7 @@ JustAfew:
         ulCrc  = pulCRCTable[*pb++ ^ (unsigned char)ulCrc] ^ (ulCrc >> 8);
 
     case 4:
-        memcpy( &tmp, pb, sizeof(CRC32_t) );
-        ulCrc ^= LittleLong( tmp );
+        ulCrc ^= LittleLong( *(CRC32_t *)pb );
         ulCrc  = pulCRCTable[(unsigned char)ulCrc] ^ (ulCrc >> 8);
         ulCrc  = pulCRCTable[(unsigned char)ulCrc] ^ (ulCrc >> 8);
         ulCrc  = pulCRCTable[(unsigned char)ulCrc] ^ (ulCrc >> 8);
@@ -150,7 +147,7 @@ JustAfew:
     // The low-order two bits of pb and nBuffer in total control the
     // upfront work.
     //
-    nFront = ((uintp)pb) & 3;
+    nFront = ((unsigned int)pb) & 3;
     nBuffer -= nFront;
     switch (nFront)
     {
@@ -165,15 +162,12 @@ JustAfew:
     nMain = nBuffer >> 3;
     while (nMain--)
     {
-        memcpy( &tmp, pb, sizeof(CRC32_t) );
-        ulCrc ^= LittleLong( tmp );
+        ulCrc ^= LittleLong( *(CRC32_t *)pb );
         ulCrc  = pulCRCTable[(unsigned char)ulCrc] ^ (ulCrc >> 8);
         ulCrc  = pulCRCTable[(unsigned char)ulCrc] ^ (ulCrc >> 8);
         ulCrc  = pulCRCTable[(unsigned char)ulCrc] ^ (ulCrc >> 8);
         ulCrc  = pulCRCTable[(unsigned char)ulCrc] ^ (ulCrc >> 8);
-
-        memcpy( &tmp, pb+4, sizeof(CRC32_t) );
-        ulCrc ^= LittleLong( tmp );
+        ulCrc ^= LittleLong( *(CRC32_t *)(pb + 4) );
         ulCrc  = pulCRCTable[(unsigned char)ulCrc] ^ (ulCrc >> 8);
         ulCrc  = pulCRCTable[(unsigned char)ulCrc] ^ (ulCrc >> 8);
         ulCrc  = pulCRCTable[(unsigned char)ulCrc] ^ (ulCrc >> 8);

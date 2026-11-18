@@ -31,6 +31,7 @@ EXPOSE_SINGLE_INTERFACE_GLOBALVAR( CInputSystem, IInputSystem,
 						INPUTSYSTEM_INTERFACE_VERSION, g_InputSystem );
 
 
+
 #if defined( WIN32 ) && !defined( _X360 )
 typedef BOOL (WINAPI *RegisterRawInputDevices_t)
 (
@@ -69,9 +70,6 @@ CInputSystem::CInputSystem()
 	m_JoysticksEnabled.ClearAllFlags();
 	m_nJoystickCount = 0;
 	m_bJoystickInitialized = false;
-#ifndef BYTEMATCH_RETAIL
-	m_bTouchInitialized = false;
-#endif
 	m_nPollCount = 0;
 	m_PrimaryUserId = INVALID_USER_ID;
 	m_uiMouseWheel = 0;
@@ -93,8 +91,6 @@ CInputSystem::CInputSystem()
 
 	m_bConsoleTextMode = false;
 	m_bSkipControllerInitialization = false;
-	m_eActiveInputType = ACTIVE_INPUT_TYPE_MOUSE_KEYBOARD;
-	m_hActiveSteamInput = 0;
 
 	if ( CommandLine()->CheckParm( "-nosteamcontroller" ) )
 	{
@@ -170,10 +166,6 @@ InitReturnVal_t CInputSystem::Init()
 	ButtonCode_UpdateScanCodeLayout();
 
 	joy_xcontroller_found.SetValue( 0 );
-#ifndef BYTEMATCH_RETAIL
-	if( !m_bConsoleTextMode )
-		InitializeTouch();
-#endif
 	if ( IsPC() && !m_bConsoleTextMode )
 	{
 		InitializeJoysticks();
@@ -1555,55 +1547,4 @@ ISteamController* CInputSystem::SteamControllerInterface()
 	{
 		return m_SteamAPIContext.SteamController();
 	}
-}
-
-void CInputSystem::PulseHapticOnSteamController( uint32 nControllerIndex, ESteamControllerPad ePad, unsigned short usDurationMicroSec )
-{
-	ISteamController *pSteamController = SteamControllerInterface();
-	if ( pSteamController )
-	{
-		pSteamController->TriggerHapticPulse( nControllerIndex, ePad, usDurationMicroSec );
-	}
-}
-
-int CInputSystem::GetControllerTypeForSlot( int nSlot )
-{
-	return m_nControllerType[nSlot];
-}
-
-EControllerActionOrigin CInputSystem::GetActionOriginForSlotAndCode( int nSlot, ButtonCode_t code )
-{
-	// UNIMPLEMENTED: anniversary Steam Input glyph lookup; our tree has no Steam Input action manifest.
-	return k_EControllerActionOrigin_None;
-}
-
-void CInputSystem::SetActiveInputType( EActiveInputType_t eType, uint64 hInputHandle )
-{
-	m_eActiveInputType = eType;
-	if ( hInputHandle )
-	{
-		m_hActiveSteamInput = hInputHandle;
-	}
-}
-
-uint64 CInputSystem::GetActiveSteamInputHandle()
-{
-	return m_hActiveSteamInput;
-}
-
-bool CInputSystem::IsXinputControllerActive()
-{
-	return m_eActiveInputType == ACTIVE_INPUT_TYPE_XINPUT;
-}
-
-bool CInputSystem::IsMouseKeyboardActive()
-{
-	return m_eActiveInputType == ACTIVE_INPUT_TYPE_MOUSE_KEYBOARD;
-}
-
-void CInputSystem::SteamControllerSkipVideo( bool *pbSkip, bool *pbEscape )
-{
-	// UNIMPLEMENTED: retail polls Steam Input for skip/escape actions during video playback.
-	*pbSkip = false;
-	*pbEscape = false;
 }

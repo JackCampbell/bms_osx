@@ -26,10 +26,8 @@
 #include "tier0/dbg.h"
 #include "lumpfiles.h"
 #include "vtf/vtf.h"
-#ifndef BYTEMATCH_RETAIL
 #include "lzma/lzma.h"
 #include "tier1/lzmaDecoder.h"
-#endif
 
 #include "tier0/memdbgon.h"
 
@@ -51,12 +49,7 @@ BEGIN_BYTESWAP_DATADESC( lump_t )
 	DEFINE_FIELD( fileofs, FIELD_INTEGER ),
 	DEFINE_FIELD( filelen, FIELD_INTEGER ),
 	DEFINE_FIELD( version, FIELD_INTEGER ),
-#ifndef BYTEMATCH_RETAIL
 	DEFINE_FIELD( uncompressedSize, FIELD_INTEGER ),
-#else
-	// SDK 2013 lump_t has char fourCC[4] where uncompressedSize is: DEFINE_ARRAY( fourCC, FIELD_CHARACTER, 4 )
-	{ FIELD_CHARACTER, "fourCC", { _offsetof( classNameTypedef, uncompressedSize ), 0 }, 4, FTYPEDESC_SAVE, NULL, NULL, NULL, NULL, sizeof( ((classNameTypedef *)0)->uncompressedSize ), NULL, 0, 0 },
-#endif
 END_BYTESWAP_DATADESC()
 
 BEGIN_BYTESWAP_DATADESC( dflagslump_t )
@@ -826,18 +819,11 @@ void ClearPakFile( IZip *pak )
 // Input  : *relativename - 
 //			*fullpath - 
 //-----------------------------------------------------------------------------
-#ifndef BYTEMATCH_RETAIL
 void AddFileToPak( IZip *pak, const char *relativename, const char *fullpath, IZip::eCompressionType compressionType )
 {
 	DevMsg( "Adding file to pakfile [ %s ]\n", fullpath );
-	pak->AddFileToZip( relativename, fullpath );
+	pak->AddFileToZip( relativename, fullpath, compressionType );
 }
-#else
-void AddFileToPak( IZip *pak, const char *relativename, const char *fullpath )
-{
-	pak->AddFileToZip( relativename, fullpath );
-}
-#endif
 
 //-----------------------------------------------------------------------------
 // Purpose: Add buffer to .bsp PAK lump as named file
@@ -845,16 +831,11 @@ void AddFileToPak( IZip *pak, const char *relativename, const char *fullpath )
 //			*data - 
 //			length - 
 //-----------------------------------------------------------------------------
-#ifndef BYTEMATCH_RETAIL
 void AddBufferToPak( IZip *pak, const char *pRelativeName, void *data, int length, bool bTextMode, IZip::eCompressionType compressionType )
-#else
-void AddBufferToPak( IZip *pak, const char *pRelativeName, void *data, int length, bool bTextMode )
-#endif
 {
-	pak->AddBufferToZip( pRelativeName, data, length, bTextMode );
+	pak->AddBufferToZip( pRelativeName, data, length, bTextMode, compressionType );
 }
 
-#ifndef BYTEMATCH_RETAIL
 //-----------------------------------------------------------------------------
 // Purpose: Add entire directory to .bsp PAK lump as named file
 // Input  : *relativename - 
@@ -910,7 +891,6 @@ void AddDirToPak( IZip *pak, const char *pDirPath, const char *pPakPrefix )
 		szFindResult = g_pFullFileSystem->FindNext( handle );
 	} while ( szFindResult);
 }
-#endif
 
 //-----------------------------------------------------------------------------
 // Purpose: Check if a file already exists in the pack file.
@@ -3420,10 +3400,10 @@ public:
 	int LeafCount() const;
 
 	// Enumerates the leaves along a ray, box, etc.
-	bool EnumerateLeavesAtPoint( Vector const& pt, ISpatialLeafEnumerator* pEnum, intp context );
-	bool EnumerateLeavesInBox( Vector const& mins, Vector const& maxs, ISpatialLeafEnumerator* pEnum, intp context );
-	bool EnumerateLeavesInSphere( Vector const& center, float radius, ISpatialLeafEnumerator* pEnum, intp context );
-	bool EnumerateLeavesAlongRay( Ray_t const& ray, ISpatialLeafEnumerator* pEnum, intp context );
+	bool EnumerateLeavesAtPoint( Vector const& pt, ISpatialLeafEnumerator* pEnum, int context );
+	bool EnumerateLeavesInBox( Vector const& mins, Vector const& maxs, ISpatialLeafEnumerator* pEnum, int context );
+	bool EnumerateLeavesInSphere( Vector const& center, float radius, ISpatialLeafEnumerator* pEnum, int context );
+	bool EnumerateLeavesAlongRay( Ray_t const& ray, ISpatialLeafEnumerator* pEnum, int context );
 };
 
 
@@ -3442,7 +3422,7 @@ int CToolBSPTree::LeafCount() const
 //-----------------------------------------------------------------------------
 
 bool CToolBSPTree::EnumerateLeavesAtPoint( Vector const& pt, 
-									ISpatialLeafEnumerator* pEnum, intp context )
+									ISpatialLeafEnumerator* pEnum, int context )
 {
 	int node = 0;
 	while( node >= 0 )
@@ -3469,7 +3449,7 @@ bool CToolBSPTree::EnumerateLeavesAtPoint( Vector const& pt,
 //-----------------------------------------------------------------------------
 
 static bool EnumerateLeavesInBox_R( int node, Vector const& mins, 
-				Vector const& maxs, ISpatialLeafEnumerator* pEnum, intp context )
+				Vector const& maxs, ISpatialLeafEnumerator* pEnum, int context )
 {
 	Vector cornermin, cornermax;
 
@@ -3516,7 +3496,7 @@ static bool EnumerateLeavesInBox_R( int node, Vector const& mins,
 }
 
 bool CToolBSPTree::EnumerateLeavesInBox( Vector const& mins, Vector const& maxs, 
-									ISpatialLeafEnumerator* pEnum, intp context )
+									ISpatialLeafEnumerator* pEnum, int context )
 {
 	return EnumerateLeavesInBox_R( 0, mins, maxs, pEnum, context );
 }
@@ -3526,7 +3506,7 @@ bool CToolBSPTree::EnumerateLeavesInBox( Vector const& mins, Vector const& maxs,
 //-----------------------------------------------------------------------------
 
 static bool EnumerateLeavesInSphere_R( int node, Vector const& origin, 
-				float radius, ISpatialLeafEnumerator* pEnum, intp context )
+				float radius, ISpatialLeafEnumerator* pEnum, int context )
 {
 	while( node >= 0 )
 	{
@@ -3557,7 +3537,7 @@ static bool EnumerateLeavesInSphere_R( int node, Vector const& origin,
 	return pEnum->EnumerateLeaf( - node - 1, context );
 }
 
-bool CToolBSPTree::EnumerateLeavesInSphere( Vector const& center, float radius, ISpatialLeafEnumerator* pEnum, intp context )
+bool CToolBSPTree::EnumerateLeavesInSphere( Vector const& center, float radius, ISpatialLeafEnumerator* pEnum, int context )
 {
 	return EnumerateLeavesInSphere_R( 0, center, radius, pEnum, context );
 }
@@ -3568,7 +3548,7 @@ bool CToolBSPTree::EnumerateLeavesInSphere( Vector const& center, float radius, 
 //-----------------------------------------------------------------------------
 
 static bool EnumerateLeavesAlongRay_R( int node, Ray_t const& ray, 
-	Vector const& start, Vector const& end, ISpatialLeafEnumerator* pEnum, intp context )
+	Vector const& start, Vector const& end, ISpatialLeafEnumerator* pEnum, int context )
 {
 	float front,back;
 
@@ -3631,7 +3611,7 @@ static bool EnumerateLeavesAlongRay_R( int node, Ray_t const& ray,
 	return pEnum->EnumerateLeaf( - node - 1, context );
 }
 
-bool CToolBSPTree::EnumerateLeavesAlongRay( Ray_t const& ray, ISpatialLeafEnumerator* pEnum, intp context )
+bool CToolBSPTree::EnumerateLeavesAlongRay( Ray_t const& ray, ISpatialLeafEnumerator* pEnum, int context )
 {
 	if (!ray.m_IsSwept)
 	{
@@ -3670,7 +3650,7 @@ ISpatialQuery* ToolBSPTree()
 // FIXME: Do we want this in the IBSPTree interface?
 
 static bool EnumerateNodesAlongRay_R( int node, Ray_t const& ray, float start, float end,
-	IBSPNodeEnumerator* pEnum, intp context )
+	IBSPNodeEnumerator* pEnum, int context )
 {
 	float front, back;
 	float startDotN, deltaDotN;
@@ -3739,7 +3719,7 @@ static bool EnumerateNodesAlongRay_R( int node, Ray_t const& ray, float start, f
 }
 
 
-bool EnumerateNodesAlongRay( Ray_t const& ray, IBSPNodeEnumerator* pEnum, intp context )
+bool EnumerateNodesAlongRay( Ray_t const& ray, IBSPNodeEnumerator* pEnum, int context )
 {
 	Vector end;
 	VectorAdd( ray.m_Start, ray.m_Delta, end );
@@ -4041,7 +4021,7 @@ void ConvertPakFileContents( const char *pInFilename )
 		if ( !bConverted )
 		{
 			// straight copy
-			AddBufferToPak( newPakFile, relativeName, sourceBuf.Base(), sourceBuf.TellMaxPut(), false );
+			AddBufferToPak( newPakFile, relativeName, sourceBuf.Base(), sourceBuf.TellMaxPut(), false, IZip::eCompressionType_None );
 		}
 		else
 		{
@@ -4049,7 +4029,7 @@ void ConvertPakFileContents( const char *pInFilename )
 			V_StripExtension( relativeName, relativeName, sizeof( relativeName ) );
 			V_strcat( relativeName, ".360", sizeof( relativeName ) );
 			V_strcat( relativeName, pExt, sizeof( relativeName ) );
-			AddBufferToPak( newPakFile, relativeName, targetBuf.Base(), targetBuf.TellMaxPut(), false );
+			AddBufferToPak( newPakFile, relativeName, targetBuf.Base(), targetBuf.TellMaxPut(), false, IZip::eCompressionType_None );
 		}
 
 		if ( V_stristr( relativeName, ".hdr" ) || V_stristr( relativeName, "_hdr" ) )
@@ -4462,7 +4442,6 @@ int SortLumpsByOffset( const SortedLump_t *pSortedLumpA, const SortedLump_t *pSo
 	return 0;
 }
 
-#ifndef BYTEMATCH_RETAIL
 bool CompressGameLump( dheader_t *pInBSPHeader, dheader_t *pOutBSPHeader, CUtlBuffer &outputBuffer, CompressFunc_t pCompressFunc )
 {
 	CByteswap	byteSwap;
@@ -4507,19 +4486,19 @@ bool CompressGameLump( dheader_t *pInBSPHeader, dheader_t *pOutBSPHeader, CUtlBu
 			if ( pInGameLump[i].flags & GAMELUMPFLAG_COMPRESSED )
 			{
 				byte *pCompressedLump = ((byte *)pInBSPHeader) + pInGameLump[i].fileofs;
-				if ( CLZMA().IsCompressed( pCompressedLump ) )
+				if ( CLZMA::IsCompressed( pCompressedLump ) )
 				{
-					inputBuffer.EnsureCapacity( CLZMA().GetActualSize( pCompressedLump ) );
-					unsigned int outSize = CLZMA().Uncompress( pCompressedLump, (unsigned char *)inputBuffer.Base() );
+					inputBuffer.EnsureCapacity( CLZMA::GetActualSize( pCompressedLump ) );
+					unsigned int outSize = CLZMA::Uncompress( pCompressedLump, (unsigned char *)inputBuffer.Base() );
 					inputBuffer.SeekPut( CUtlBuffer::SEEK_CURRENT, outSize );
-					if ( outSize != CLZMA().GetActualSize( pCompressedLump ) )
+					if ( outSize != CLZMA::GetActualSize( pCompressedLump ) )
 					{
 						Warning( "Decompressed size differs from header, BSP may be corrupt\n" );
 					}
 				}
 				else
 				{
-					Assert( CLZMA().IsCompressed( pCompressedLump ) );
+					Assert( CLZMA::IsCompressed( pCompressedLump ) );
 					Warning( "Unsupported BSP: Unrecognized compressed game lump\n" );
 				}
 
@@ -4661,10 +4640,10 @@ bool RepackBSP( CUtlBuffer &inputBuffer, CUtlBuffer &outputBuffer, CompressFunc_
 			if ( pSortedLump->pLump->uncompressedSize )
 			{
 				byte *pCompressedLump = ((byte *)pInBSPHeader) + pSortedLump->pLump->fileofs;
-				if ( CLZMA().IsCompressed( pCompressedLump ) && pSortedLump->pLump->uncompressedSize == CLZMA().GetActualSize( pCompressedLump ) )
+				if ( CLZMA::IsCompressed( pCompressedLump ) && pSortedLump->pLump->uncompressedSize == CLZMA::GetActualSize( pCompressedLump ) )
 				{
-					inputBuffer.EnsureCapacity( CLZMA().GetActualSize( pCompressedLump ) );
-					unsigned int outSize = CLZMA().Uncompress( pCompressedLump, (unsigned char *)inputBuffer.Base() );
+					inputBuffer.EnsureCapacity( CLZMA::GetActualSize( pCompressedLump ) );
+					unsigned int outSize = CLZMA::Uncompress( pCompressedLump, (unsigned char *)inputBuffer.Base() );
 					inputBuffer.SeekPut( CUtlBuffer::SEEK_CURRENT, outSize );
 					if ( outSize != pSortedLump->pLump->uncompressedSize )
 					{
@@ -4673,8 +4652,8 @@ bool RepackBSP( CUtlBuffer &inputBuffer, CUtlBuffer &outputBuffer, CompressFunc_
 				}
 				else
 				{
-					Assert( CLZMA().IsCompressed( pCompressedLump ) &&
-					        pSortedLump->pLump->uncompressedSize == CLZMA().GetActualSize( pCompressedLump ) );
+					Assert( CLZMA::IsCompressed( pCompressedLump ) &&
+					        pSortedLump->pLump->uncompressedSize == CLZMA::GetActualSize( pCompressedLump ) );
 					Warning( "Unsupported BSP: Unrecognized compressed lump\n" );
 				}
 			}
@@ -4768,172 +4747,6 @@ bool RepackBSP( CUtlBuffer &inputBuffer, CUtlBuffer &outputBuffer, CompressFunc_
 
 	return true;
 }
-#else
-bool CompressGameLump( dheader_t *pInBSPHeader, dheader_t *pOutBSPHeader, CUtlBuffer &outputBuffer, CompressFunc_t pCompressFunc )
-{
-	CByteswap	byteSwap;
-
-	dgamelumpheader_t* pInGameLumpHeader = (dgamelumpheader_t*)(((byte *)pInBSPHeader) + pInBSPHeader->lumps[LUMP_GAME_LUMP].fileofs);
-	dgamelump_t* pInGameLump = (dgamelump_t*)(pInGameLumpHeader + 1);
-
-	byteSwap.ActivateByteSwapping( true );
-	byteSwap.SwapFieldsToTargetEndian( pInGameLumpHeader );
-	byteSwap.SwapFieldsToTargetEndian( pInGameLump, pInGameLumpHeader->lumpCount );
-
-	unsigned int newOffset = outputBuffer.TellPut();
-	outputBuffer.Put( pInGameLumpHeader, sizeof( dgamelumpheader_t ) );
-	outputBuffer.Put( pInGameLump, pInGameLumpHeader->lumpCount * sizeof( dgamelump_t ) );
-
-	dgamelumpheader_t* pOutGameLumpHeader = (dgamelumpheader_t*)((byte *)outputBuffer.Base() + newOffset);
-	dgamelump_t* pOutGameLump = (dgamelump_t*)(pOutGameLumpHeader + 1);
-
-	// add a dummy terminal gamelump
-	// purposely NOT updating the .filelen to reflect the compressed size, but leaving as original size
-	// callers use the next entry offset to determine compressed size
-	pOutGameLumpHeader->lumpCount++;
-	dgamelump_t dummyLump = { 0 };
-	outputBuffer.Put( &dummyLump, sizeof( dgamelump_t ) );
-
-	for ( int i = 0; i < pInGameLumpHeader->lumpCount; i++ )
-	{
-		CUtlBuffer inputBuffer;
-		CUtlBuffer compressedBuffer;
-
-		pOutGameLump[i].fileofs = AlignBuffer( outputBuffer, 4 );
-
-		if ( pInGameLump[i].filelen )
-		{
-			inputBuffer.SetExternalBuffer( ((byte *)pInBSPHeader) + pInGameLump[i].fileofs, pInGameLump[i].filelen, pInGameLump[i].filelen );
-
-			bool bCompressed = pCompressFunc( inputBuffer, compressedBuffer );
-			if ( bCompressed )
-			{
-				pOutGameLump[i].flags |= GAMELUMPFLAG_COMPRESSED;
-
-				outputBuffer.Put( compressedBuffer.Base(), compressedBuffer.TellPut() );
-				compressedBuffer.Purge();
-			}
-			else
-			{
-				// as is
-				outputBuffer.Put( inputBuffer.Base(), inputBuffer.TellPut() );
-			}
-		}
-	}
-
-	// fix the dummy terminal lump
-	int lastLump = pOutGameLumpHeader->lumpCount-1;
-	pOutGameLump[lastLump].fileofs = outputBuffer.TellPut();
-
-	// fix the output for 360, swapping it back
-	byteSwap.SwapFieldsToTargetEndian( pOutGameLump, pOutGameLumpHeader->lumpCount );
-	byteSwap.SwapFieldsToTargetEndian( pOutGameLumpHeader );
-
-	pOutBSPHeader->lumps[LUMP_GAME_LUMP].fileofs = newOffset;
-	pOutBSPHeader->lumps[LUMP_GAME_LUMP].filelen = outputBuffer.TellPut() - newOffset;
-
-	return true;
-}
-
-bool CompressBSP( CUtlBuffer &inputBuffer, CUtlBuffer &outputBuffer, CompressFunc_t pCompressFunc )
-{
-	CByteswap	byteSwap;
-
-	dheader_t *pInBSPHeader = (dheader_t *)inputBuffer.Base();
-	if ( pInBSPHeader->ident != BigLong( IDBSPHEADER ) || !pCompressFunc )
-	{
-		// only compress 360 bsp's
-		return false;
-	}
-
-	// bsp is 360, swap the header back
-	byteSwap.ActivateByteSwapping( true );
-	byteSwap.SwapFieldsToTargetEndian( pInBSPHeader );
-
-	// output will be smaller, use input size as upper bound
-	outputBuffer.EnsureCapacity( inputBuffer.TellMaxPut() );
-	outputBuffer.Put( pInBSPHeader, sizeof( dheader_t ) );
-
-	dheader_t *pOutBSPHeader = (dheader_t *)outputBuffer.Base();
-
-	// must adhere to input lump's offset order and process according to that, NOT lump num
-	// sort by offset order
-	CUtlVector< SortedLump_t > sortedLumps;
-	for ( int i = 0; i < HEADER_LUMPS; i++ )
-	{
-		int iIndex = sortedLumps.AddToTail();
-		sortedLumps[iIndex].lumpNum = i;
-		sortedLumps[iIndex].pLump = &pInBSPHeader->lumps[i];
-	}
-	sortedLumps.Sort( SortLumpsByOffset );
-
-	// iterate in sorted order
-	for ( int i = 0; i < HEADER_LUMPS; ++i )
-	{
-		SortedLump_t *pSortedLump = &sortedLumps[i];
-		int lumpNum = pSortedLump->lumpNum;
-
-		if ( !pSortedLump->pLump->filelen )
-		{
-			// degenerate
-			pOutBSPHeader->lumps[lumpNum].fileofs = 0;
-		}
-		else
-		{
-			int alignment = 4;
-			if ( lumpNum == LUMP_PAKFILE )
-			{
-				alignment = 2048;
-			}
-			unsigned int newOffset = AlignBuffer( outputBuffer, alignment );
-
-			// only set by compressed lumps, hides the uncompressed size
-			*((unsigned int *)&pOutBSPHeader->lumps[lumpNum].uncompressedSize) = 0;
-
-			CUtlBuffer inputBuffer;
-			inputBuffer.SetExternalBuffer( ((byte *)pInBSPHeader) + pSortedLump->pLump->fileofs, pSortedLump->pLump->filelen, pSortedLump->pLump->filelen );
-
-			if ( lumpNum == LUMP_GAME_LUMP )
-			{
-				// the game lump has to have each of its components individually compressed
-				CompressGameLump( pInBSPHeader, pOutBSPHeader, outputBuffer, pCompressFunc );
-			}
-			else if ( lumpNum == LUMP_PAKFILE )
-			{
-				// add as is
-				pOutBSPHeader->lumps[lumpNum].fileofs = newOffset;
-				outputBuffer.Put( inputBuffer.Base(), inputBuffer.TellPut() );
-			}
-			else
-			{
-				CUtlBuffer compressedBuffer;
-				bool bCompressed = pCompressFunc( inputBuffer, compressedBuffer );
-				if ( bCompressed )
-				{
-					// placing the uncompressed size in the unused fourCC, will decode at runtime
-					*((unsigned int *)&pOutBSPHeader->lumps[lumpNum].uncompressedSize) = BigLong( inputBuffer.TellPut() );
-					pOutBSPHeader->lumps[lumpNum].filelen = compressedBuffer.TellPut();
-					pOutBSPHeader->lumps[lumpNum].fileofs = newOffset;
-					outputBuffer.Put( compressedBuffer.Base(), compressedBuffer.TellPut() );
-					compressedBuffer.Purge();
-				}
-				else
-				{
-					// add as is
-					pOutBSPHeader->lumps[lumpNum].fileofs = newOffset;
-					outputBuffer.Put( inputBuffer.Base(), inputBuffer.TellPut() );
-				}
-			}
-		}
-	}
-
-	// fix the output for 360, swapping it back
-	byteSwap.SetTargetBigEndian( true );
-	byteSwap.SwapFieldsToTargetEndian( pOutBSPHeader );
-
-	return true;
-}
-#endif
 
 //-----------------------------------------------------------------------------
 //  For all lumps in a bsp: Loads the lump from file A, swaps it, writes it to file B.
@@ -5138,11 +4951,7 @@ bool SwapBSPFile( const char *pInFilename, const char *pOutFilename, bool bSwapO
 		}
 
 		CUtlBuffer outputBuffer;
-#ifndef BYTEMATCH_RETAIL
 		if ( !RepackBSP( inputBuffer, outputBuffer, pCompressFunc, IZip::eCompressionType_None ) )
-#else
-		if ( !CompressBSP( inputBuffer, outputBuffer, pCompressFunc ) )
-#endif
 		{
 			Warning( "Error! Failed to compress BSP '%s'!\n", pOutFilename );
 			return false;

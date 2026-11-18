@@ -53,8 +53,6 @@
 #undef GetCurrentDirectory
 #endif
 
-#include <time.h>
-
 // memdbgon must be the last include file in a .cpp file!!!
 #include <tier0/memdbgon.h>
 
@@ -1240,7 +1238,7 @@ void FileOpenDialog::PopulateFileList()
 
 					kv->SetString( "attributes", g_pFullFileSystem->IsFileWritable( pFullPath )? "" : "R" );
 
-					time_t fileModified = g_pFullFileSystem->GetFileTime( pFullPath );
+					long fileModified = g_pFullFileSystem->GetFileTime( pFullPath );
 					g_pFullFileSystem->FileTimeToString( pszFileModified, sizeof( pszFileModified ), fileModified );
 					kv->SetString( "modified", pszFileModified );
 
@@ -1279,7 +1277,7 @@ void FileOpenDialog::PopulateFileList()
 			
 			kv->SetString( "attributes", g_pFullFileSystem->IsFileWritable( pFullPath )? "" : "R" );
 
-			time_t fileModified = g_pFullFileSystem->GetFileTime( pFullPath );
+			long fileModified = g_pFullFileSystem->GetFileTime( pFullPath );
 			g_pFullFileSystem->FileTimeToString( pszFileModified, sizeof( pszFileModified ), fileModified );
 			kv->SetString( "modified", pszFileModified );
 
@@ -1499,11 +1497,6 @@ void FileOpenDialog::OnOpen()
 	// construct a file path
 	char pFileName[MAX_PATH];
 	GetSelectedFileName( pFileName, sizeof( pFileName ) );
-
-#ifndef BYTEMATCH_RETAIL
-	if( !pFileName[0] )
-		return;
-#endif
 
 	int nLen = Q_strlen( pFileName );
 	bool bSpecifiedDirectory = ( pFileName[nLen-1] == '/' || pFileName[nLen-1] == '\\' ) && (!IsOSX() || ( IsOSX() && !Q_stristr( pFileName, ".app" ) ) );

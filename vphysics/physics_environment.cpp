@@ -28,7 +28,6 @@
 #include "ivp_listener_collision.hxx"
 #include "ivp_listener_object.hxx"
 #include "ivp_mindist.hxx"
-#include "ivp_mindist_intern.hxx"
 #include "ivp_friction.hxx"
 #include "ivp_anomaly_manager.hxx"
 #include "ivp_time.hxx"
@@ -36,6 +35,7 @@
 #include "ivp_phantom.hxx"
 #include "ivp_range_manager.hxx"
 #include "ivp_clustering_visualizer.hxx"
+#include "ivp_mindist_intern.hxx"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -1540,7 +1540,7 @@ void CPhysicsEnvironment::Simulate( float deltaTime )
 	{
 		m_pSleepEvents->ProcessActiveObjects( m_pPhysEnv, m_pCollisionListener->GetHandler() );
 	}
-	//visualize_collisions();
+	VISUALIZE_COLLISIONS();
 	VirtualMeshPSI();
 	GetNextFrameTime();
 }
@@ -2041,7 +2041,7 @@ public:
 		if ( !pHash )
 			return m_objectList.InvalidIndex();
 
-        uintp hash = (uintp)pHash;
+		unsigned int hash = (unsigned int)pHash;
 		// mask off the extra bit we added to avoid zeros
 		hash &= 0xFFFF;
 		return (unsigned short)hash;
@@ -2051,10 +2051,10 @@ public:
 	void *ListIndexToHash( unsigned short listIndex )
 	{
 		unsigned int hash = (unsigned int)listIndex;
-
+		
 		// set the high bit, so zero means "not there"
 		hash |= 0x80000000;
-		return (void *)(intp)hash;
+		return (void *)hash;
 	}
 
 	// Lookup this object and get a multilist entry

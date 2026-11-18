@@ -51,6 +51,7 @@
 
 // crypto ++
 #include "tier0/valve_off.h"
+#include "../external/crypto++-5.6.3/cryptopushdisablewarnings.h"
 #if _MSC_VER < 1400 // doesn't work with vc8, things below need xdebug
 #define _XDEBUG_		// keep crypto++-5.2 from including xdebug
 // these are defined in xdebug and used in some subsequent headers, define them to be our version
@@ -71,23 +72,24 @@ const int k_cMedBuff = 1024;					// medium buffer
 #pragma GCC diagnostic ignored "-Wshadow"
 #endif
 
-#include "cryptopp/cryptlib.h"
-#include "cryptopp/osrng.h"
-#include "cryptopp/crc.h"
-#include "cryptopp/modes.h"
-#include "cryptopp/files.h"
-#include "cryptopp/hex.h"
-#include "cryptopp/base64.h"
-#include "cryptopp/base32.h"
-#include "cryptopp/words.h"
-#include "cryptopp/rsa.h"
-#include "cryptopp/aes.h"
-#include "cryptopp/hmac.h"
-#include "cryptopp/zlib.h"
-#include "cryptopp/gzip.h"
-#include "cryptopp/pwdbased.h"
+#include "../external/crypto++-5.6.3/cryptlib.h"
+#include "../external/crypto++-5.6.3/osrng.h"
+#include "../external/crypto++-5.6.3/crc.h"
+#include "../external/crypto++-5.6.3/modes.h"
+#include "../external/crypto++-5.6.3/files.h"
+#include "../external/crypto++-5.6.3/hex.h"
+#include "../external/crypto++-5.6.3/base64.h"
+#include "../external/crypto++-5.6.3/base32.h"
+#include "../external/crypto++-5.6.3/words.h"
+#include "../external/crypto++-5.6.3/rsa.h"
+#include "../external/crypto++-5.6.3/aes.h"
+#include "../external/crypto++-5.6.3/hmac.h"
+#include "../external/crypto++-5.6.3/zlib.h"
+#include "../external/crypto++-5.6.3/gzip.h"
+#include "../external/crypto++-5.6.3/pwdbased.h"
 using namespace CryptoPP;
 typedef AutoSeededX917RNG<AES> CAutoSeededRNG;
+#include "../external/crypto++-5.6.3/cryptopopdisablewarnings.h"
 
 #if defined(GNUC)
 #pragma GCC diagnostic warning "-Wshadow"

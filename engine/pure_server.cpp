@@ -26,6 +26,10 @@ extern ConVar sv_pure_consensus;
 extern ConVar sv_pure_retiretime;
 extern ConVar sv_pure_trace;
 
+CPureServerWhitelist::CCommand::CCommand()
+{
+}
+
 CPureServerWhitelist::CCommand::~CCommand()
 {
 }
@@ -226,7 +230,7 @@ bool CPureServerWhitelist::LoadCommandsFromKeyValues( KeyValues *kv )
 			else
 				Warning( "Unknown modifier in whitelist file: %s.\n", mods[i] );
 		}
-		mods.PurgeAndDeleteElementsArray();
+		mods.PurgeAndDeleteElements();
 		if (
 			( bFromTrustedSource && ( bAllowFromDisk || bCheckCRC || bAny ) )
 			|| ( bAny && bCheckCRC ) )

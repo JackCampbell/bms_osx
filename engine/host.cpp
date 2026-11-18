@@ -40,7 +40,6 @@
 #include "steam/steam_api.h"
 #include "LoadScreenUpdate.h"
 #include "datacache/idatacache.h"
-#include "master.h"
 
 #if !defined SWDS
 #include "voice.h"
@@ -128,10 +127,7 @@
 #endif
 #if defined( LINUX )
 #include <locale.h>
-
-#ifdef USE_SDL
 #include "SDL.h"
-#endif
 #endif
 
 #include "ixboxsystem.h"
@@ -360,6 +356,8 @@ CON_COMMAND( mem_test, "" )
 {
 	MemAlloc_CrtCheckMemory();
 }
+
+static ConVar host_competitive_ever_enabled( "host_competitive_ever_enabled", "0", FCVAR_HIDDEN, "Has competitive ever been enabled this run?", true, 0, true, 1, true, 1, false, 1, NULL  );
 
 static ConVar mem_test_each_frame( "mem_test_each_frame", "0", 0, "Run heap check at end of every frame\n" );
 static ConVar mem_test_every_n_seconds( "mem_test_every_n_seconds", "0", 0, "Run heap check at a specified interval\n" );
@@ -1214,7 +1212,7 @@ void Host_WriteConfiguration( const char *filename, bool bAllVars )
 
 	// Don't write config when in default--most of the values are defaults which is not what the player wants.
 	// If bAllVars is set, go ahead and write out the file anyways, since it was requested explicitly.
-	if ( !cbIsUserRequested && CommandLine()->CheckParm( "-default" ) )
+	if ( !cbIsUserRequested && ( CommandLine()->CheckParm( "-default" ) || host_competitive_ever_enabled.GetBool() ) )
 		return;
 	
 	// Write to internal storage on the 360
@@ -1818,8 +1816,6 @@ void Host_ShutdownServer( void )
 {
 	if ( !sv.IsActive() )
 		return;
-
-	master->ShutdownConnection();
 
 	Host_AllowQueuedMaterialSystem( false );
 	// clear structures
@@ -2751,6 +2747,10 @@ void CheckSpecialCheatVars()
 	if ( !mat_picmip )
 		mat_picmip = g_pCVar->FindVar( "mat_picmip" );
 
+	// In multiplayer, don't allow them to set mat_picmip > 2.	
+	if ( mat_picmip )
+		CheckVarRange_Generic( mat_picmip, -1, 2 );
+	
 	CheckVarRange_r_rootlod();
 	CheckVarRange_r_lod();
 	HandleServerAllowColorCorrection();
@@ -3498,12 +3498,10 @@ void _Host_RunFrame (float time)
 			//-------------------
 			_Host_RunFrame_Sound();
 
-#ifndef DEDICATED
 			if ( g_bVCRSingleStep )
 			{
 				VCR_EnterPausedState();
 			}
-#endif
 		}
 		else
 		{
@@ -3902,7 +3900,7 @@ void Host_PostInit()
 		EngineVGui()->PostInit();
 	}
 
-#if defined( LINUX ) && !defined ANDROID
+#if defined( LINUX )
 	const char en_US[] = "en_US.UTF-8";
 	const char *CurrentLocale = setlocale( LC_ALL, NULL );
 	if ( !CurrentLocale )
@@ -3950,7 +3948,7 @@ bool DLL_LOCAL Host_IsValidSignature( const char *pFilename, bool bAllowUnknown 
 #if defined( SWDS ) || defined(_X360)
 	return true;
 #else
-	if ( sv.IsDedicated() || IsOSX() || IsLinux() || IsBSD() )
+	if ( sv.IsDedicated() || IsOSX() || IsLinux() )
 	{
 		// dedicated servers and Mac and Linux  binaries don't check signatures
 		return true;
@@ -4448,13 +4446,22 @@ bool Host_Changelevel( bool loadfromsavedgame, const char *mapname, const char *
 	Q_strncpy( szMapName, mapname, sizeof( szMapName ) );
 	Host_DefaultMapFileName( szMapName, szMapFile, sizeof( szMapFile ) );
 
+	// Ask serverDLL to prepare this load
+	if ( g_iServerGameDLLVersion >= 10 )
+	{
+		serverGameDLL->PrepareLevelResources( szMapName, sizeof( szMapName ), szMapFile, sizeof( szMapFile ) );
+	}
+
 	if ( !modelloader->Map_IsValid( szMapFile ) )
 	{
 #ifndef SWDS
 		SCR_EndLoadingPlaque();
 #endif
-		// We have already inactivated clients at this point, false alarm, tell them to reconnect (which doesn't
-		// mean full reconnect, just start rejoining the map)
+		// We have already inactivated clients at this point due to PrepareLevelResources being blocking, false alarm,
+		// tell them to reconnect (which doesn't mean full reconnect, just start rejoining the map)
+		//
+		// In the likely case that the game DLL tries another map this is harmless, they'll wait on the game server in
+		// the connect process if its in another level change by time they get there.
 		sv.ReconnectClients();
 		return false;
 	}
@@ -4648,6 +4655,12 @@ bool Host_NewGame( char *mapName, bool loadGame, bool bBackgroundLevel, const ch
 	// resources
 	SV_InitGameServerSteam();
 
+	// Ask serverDLL to prepare this load
+	if ( g_iServerGameDLLVersion >= 10 )
+	{
+		serverGameDLL->PrepareLevelResources( szMapName, sizeof( szMapName ), szMapFile, sizeof( szMapFile ) );
+	}
+
 	if ( !modelloader->Map_IsValid( szMapFile ) )
 	{
 #ifndef SWDS
@@ -4834,9 +4847,7 @@ void Host_FreeToLowMark( bool server )
 //-----------------------------------------------------------------------------
 void Host_Shutdown(void)
 {
-#ifndef ANDROID
 	extern void ShutdownMixerControls();
-#endif
 
 	if ( host_checkheap )
 	{
@@ -4939,7 +4950,7 @@ void Host_Shutdown(void)
 	TRACESHUTDOWN( HLTV_Shutdown() );
 
 	TRACESHUTDOWN( g_Log.Shutdown() );
-
+	
 	TRACESHUTDOWN( g_GameEventManager.Shutdown() );
 
 	TRACESHUTDOWN( sv.Shutdown() );
@@ -4948,7 +4959,7 @@ void Host_Shutdown(void)
 
 #ifndef SWDS
 	TRACESHUTDOWN( Key_Shutdown() );
-#if !defined _X360 && !defined ANDROID
+#ifndef _X360
 	TRACESHUTDOWN( ShutdownMixerControls() );
 #endif
 #endif

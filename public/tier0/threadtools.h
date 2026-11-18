@@ -9,11 +9,14 @@
 #ifndef THREADTOOLS_H
 #define THREADTOOLS_H
 
+#include "tier0/type_traits.h"
+
 #include <limits.h>
 
 #include "tier0/platform.h"
 #include "tier0/dbg.h"
 #include "tier0/vcrmode.h"
+#include "tier0/vprof_telemetry.h"
 
 #ifdef PLATFORM_WINDOWS_PC
 #include <intrin.h>
@@ -22,7 +25,6 @@
 #ifdef POSIX
 #include <pthread.h>
 #include <errno.h>
-#include <sched.h>
 #define WAIT_OBJECT_0 0
 #define WAIT_TIMEOUT 0x00000102
 #define WAIT_FAILED -1
@@ -47,24 +49,6 @@
 #ifdef _WIN32
 typedef void *HANDLE;
 #endif
-
-//-----------------------------------------------------------------------------
-//
-//-----------------------------------------------------------------------------
-
-const unsigned TT_INFINITE = 0xffffffff;
-
-#ifndef NO_THREAD_LOCAL
-
-#ifndef THREAD_LOCAL
-#ifdef _WIN32
-#define THREAD_LOCAL __declspec(thread)
-#elif POSIX
-#define THREAD_LOCAL __thread
-#endif
-#endif
-
-#endif // NO_THREAD_LOCAL
 
 // Start thread running  - error if already running
 enum ThreadPriorityEnum_t
@@ -97,6 +81,24 @@ enum ThreadPriorityEnum_t
 #endif // PLATFORM_PS3
 };
 
+//-----------------------------------------------------------------------------
+//
+//-----------------------------------------------------------------------------
+
+const unsigned TT_INFINITE = 0xffffffff;
+
+#ifndef NO_THREAD_LOCAL
+
+#ifndef THREAD_LOCAL
+#ifdef _WIN32
+#define THREAD_LOCAL __declspec(thread)
+#elif POSIX
+#define THREAD_LOCAL __thread
+#endif
+#endif
+
+#endif // NO_THREAD_LOCAL
+
 typedef unsigned long ThreadId_t;
 
 //-----------------------------------------------------------------------------
@@ -106,7 +108,7 @@ typedef unsigned long ThreadId_t;
 //
 //-----------------------------------------------------------------------------
 FORWARD_DECLARE_HANDLE( ThreadHandle_t );
-typedef uintp (*ThreadFunc_t)( void *pParam );
+typedef unsigned (*ThreadFunc_t)( void *pParam );
 
 PLATFORM_OVERLOAD ThreadHandle_t CreateSimpleThread( ThreadFunc_t, void *pParam, ThreadId_t *pID, unsigned stackSize = 0 );
 PLATFORM_INTERFACE ThreadHandle_t CreateSimpleThread( ThreadFunc_t, void *pParam, unsigned stackSize = 0 );
@@ -116,7 +118,7 @@ PLATFORM_INTERFACE bool ReleaseThreadHandle( ThreadHandle_t );
 //-----------------------------------------------------------------------------
 
 PLATFORM_INTERFACE void ThreadSleep(unsigned duration = 0);
-PLATFORM_INTERFACE ThreadId_t ThreadGetCurrentId();
+PLATFORM_INTERFACE uint ThreadGetCurrentId();
 PLATFORM_INTERFACE ThreadHandle_t ThreadGetCurrentHandle();
 PLATFORM_INTERFACE int ThreadGetPriority( ThreadHandle_t hThread = NULL );
 PLATFORM_INTERFACE bool ThreadSetPriority( ThreadHandle_t hThread, int priority );
@@ -139,10 +141,8 @@ inline void ThreadPause()
 #if defined( PLATFORM_WINDOWS_PC )
 	// Intrinsic for __asm pause; from <intrin.h>
 	_mm_pause();
-#elif POSIX && ( defined( __i386__ ) || defined( __x86_64__ ) )
-	__asm __volatile( "pause" );
 #elif POSIX
-	sched_yield();
+	__asm __volatile( "pause" );
 #elif defined( _X360 )
 #else
 #error "implement me"
@@ -179,14 +179,6 @@ inline int ThreadWaitForObject( HANDLE handle, bool bWaitAll = true, unsigned ti
 // safe operations. These are especially relevant in a multi-core setting.
 //
 //-----------------------------------------------------------------------------
-
-// The 32-bit interlocked functions take long on ILP32 targets; long is 64 bits
-// on LP64, where they take int32 instead.
-#ifdef PLATFORM_64BITS
-typedef int32 ThreadInterlockedLong_t;
-#else
-typedef long ThreadInterlockedLong_t;
-#endif
 
 #ifdef _WIN32
 #define NOINLINE
@@ -250,15 +242,15 @@ inline long ThreadInterlockedExchangeAdd( long volatile *p, long value )						{ 
 inline long ThreadInterlockedCompareExchange( long volatile *p, long value, long comperand )	{ Assert( (size_t)p % 4 == 0 ); return _InterlockedCompareExchange( p, value, comperand ); }
 inline bool ThreadInterlockedAssignIf( long volatile *p, long value, long comperand )			{ Assert( (size_t)p % 4 == 0 ); return ( _InterlockedCompareExchange( p, value, comperand ) == comperand ); }
 #else
-PLATFORM_INTERFACE ThreadInterlockedLong_t ThreadInterlockedIncrement( ThreadInterlockedLong_t volatile * );
-PLATFORM_INTERFACE ThreadInterlockedLong_t ThreadInterlockedDecrement( ThreadInterlockedLong_t volatile * );
-PLATFORM_INTERFACE ThreadInterlockedLong_t ThreadInterlockedExchange( ThreadInterlockedLong_t volatile *, ThreadInterlockedLong_t value );
-PLATFORM_INTERFACE ThreadInterlockedLong_t ThreadInterlockedExchangeAdd( ThreadInterlockedLong_t volatile *, ThreadInterlockedLong_t value );
-PLATFORM_INTERFACE ThreadInterlockedLong_t ThreadInterlockedCompareExchange( ThreadInterlockedLong_t volatile *, ThreadInterlockedLong_t value, ThreadInterlockedLong_t comperand );
-PLATFORM_INTERFACE bool ThreadInterlockedAssignIf( ThreadInterlockedLong_t volatile *, ThreadInterlockedLong_t value, ThreadInterlockedLong_t comperand );
+PLATFORM_INTERFACE long ThreadInterlockedIncrement( long volatile * );
+PLATFORM_INTERFACE long ThreadInterlockedDecrement( long volatile * );
+PLATFORM_INTERFACE long ThreadInterlockedExchange( long volatile *, long value );
+PLATFORM_INTERFACE long ThreadInterlockedExchangeAdd( long volatile *, long value );
+PLATFORM_INTERFACE long ThreadInterlockedCompareExchange( long volatile *, long value, long comperand );
+PLATFORM_INTERFACE bool ThreadInterlockedAssignIf( long volatile *, long value, long comperand );
 #endif
 
-inline unsigned ThreadInterlockedExchangeSubtract( ThreadInterlockedLong_t volatile *p, ThreadInterlockedLong_t value )	{ return ThreadInterlockedExchangeAdd( (ThreadInterlockedLong_t volatile *)p, -value ); }
+inline unsigned ThreadInterlockedExchangeSubtract( long volatile *p, long value )	{ return ThreadInterlockedExchangeAdd( (long volatile *)p, -value ); }
 
 #if defined( USE_INTRINSIC_INTERLOCKED ) && !defined( _WIN64 )
 #define TIPTR()
@@ -295,23 +287,21 @@ PLATFORM_INTERFACE int64 ThreadInterlockedExchange64( int64 volatile *, int64 va
 PLATFORM_INTERFACE int64 ThreadInterlockedExchangeAdd64( int64 volatile *, int64 value ) NOINLINE;
 PLATFORM_INTERFACE bool ThreadInterlockedAssignIf64(volatile int64 *pDest, int64 value, int64 comperand ) NOINLINE;
 
-inline unsigned ThreadInterlockedExchangeSubtract( unsigned volatile *p, unsigned value )	{ return ThreadInterlockedExchangeAdd( (ThreadInterlockedLong_t volatile *)p, value ); }
-inline unsigned ThreadInterlockedIncrement( unsigned volatile *p )	{ return ThreadInterlockedIncrement( (ThreadInterlockedLong_t volatile *)p ); }
-inline unsigned ThreadInterlockedDecrement( unsigned volatile *p )	{ return ThreadInterlockedDecrement( (ThreadInterlockedLong_t volatile *)p ); }
-inline unsigned ThreadInterlockedExchange( unsigned volatile *p, unsigned value )	{ return ThreadInterlockedExchange( (ThreadInterlockedLong_t volatile *)p, value ); }
-inline unsigned ThreadInterlockedExchangeAdd( unsigned volatile *p, unsigned value )	{ return ThreadInterlockedExchangeAdd( (ThreadInterlockedLong_t volatile *)p, value ); }
-inline unsigned ThreadInterlockedCompareExchange( unsigned volatile *p, unsigned value, unsigned comperand )	{ return ThreadInterlockedCompareExchange( (ThreadInterlockedLong_t volatile *)p, value, comperand ); }
-inline bool ThreadInterlockedAssignIf( unsigned volatile *p, unsigned value, unsigned comperand )	{ return ThreadInterlockedAssignIf( (ThreadInterlockedLong_t volatile *)p, value, comperand ); }
+inline unsigned ThreadInterlockedExchangeSubtract( unsigned volatile *p, unsigned value )	{ return ThreadInterlockedExchangeAdd( (long volatile *)p, value ); }
+inline unsigned ThreadInterlockedIncrement( unsigned volatile *p )	{ return ThreadInterlockedIncrement( (long volatile *)p ); }
+inline unsigned ThreadInterlockedDecrement( unsigned volatile *p )	{ return ThreadInterlockedDecrement( (long volatile *)p ); }
+inline unsigned ThreadInterlockedExchange( unsigned volatile *p, unsigned value )	{ return ThreadInterlockedExchange( (long volatile *)p, value ); }
+inline unsigned ThreadInterlockedExchangeAdd( unsigned volatile *p, unsigned value )	{ return ThreadInterlockedExchangeAdd( (long volatile *)p, value ); }
+inline unsigned ThreadInterlockedCompareExchange( unsigned volatile *p, unsigned value, unsigned comperand )	{ return ThreadInterlockedCompareExchange( (long volatile *)p, value, comperand ); }
+inline bool ThreadInterlockedAssignIf( unsigned volatile *p, unsigned value, unsigned comperand )	{ return ThreadInterlockedAssignIf( (long volatile *)p, value, comperand ); }
 
-#ifndef PLATFORM_64BITS
-inline int ThreadInterlockedExchangeSubtract( int volatile *p, int value )	{ return ThreadInterlockedExchangeAdd( (ThreadInterlockedLong_t volatile *)p, value ); }
-inline int ThreadInterlockedIncrement( int volatile *p )	{ return ThreadInterlockedIncrement( (ThreadInterlockedLong_t volatile *)p ); }
-inline int ThreadInterlockedDecrement( int volatile *p )	{ return ThreadInterlockedDecrement( (ThreadInterlockedLong_t volatile *)p ); }
-inline int ThreadInterlockedExchange( int volatile *p, int value )	{ return ThreadInterlockedExchange( (ThreadInterlockedLong_t volatile *)p, value ); }
-inline int ThreadInterlockedExchangeAdd( int volatile *p, int value )	{ return ThreadInterlockedExchangeAdd( (ThreadInterlockedLong_t volatile *)p, value ); }
-inline int ThreadInterlockedCompareExchange( int volatile *p, int value, int comperand )	{ return ThreadInterlockedCompareExchange( (ThreadInterlockedLong_t volatile *)p, value, comperand ); }
-inline bool ThreadInterlockedAssignIf( int volatile *p, int value, int comperand )	{ return ThreadInterlockedAssignIf( (ThreadInterlockedLong_t volatile *)p, value, comperand ); }
-#endif
+inline int ThreadInterlockedExchangeSubtract( int volatile *p, int value )	{ return ThreadInterlockedExchangeAdd( (long volatile *)p, value ); }
+inline int ThreadInterlockedIncrement( int volatile *p )	{ return ThreadInterlockedIncrement( (long volatile *)p ); }
+inline int ThreadInterlockedDecrement( int volatile *p )	{ return ThreadInterlockedDecrement( (long volatile *)p ); }
+inline int ThreadInterlockedExchange( int volatile *p, int value )	{ return ThreadInterlockedExchange( (long volatile *)p, value ); }
+inline int ThreadInterlockedExchangeAdd( int volatile *p, int value )	{ return ThreadInterlockedExchangeAdd( (long volatile *)p, value ); }
+inline int ThreadInterlockedCompareExchange( int volatile *p, int value, int comperand )	{ return ThreadInterlockedCompareExchange( (long volatile *)p, value, comperand ); }
+inline bool ThreadInterlockedAssignIf( int volatile *p, int value, int comperand )	{ return ThreadInterlockedAssignIf( (long volatile *)p, value, comperand ); }
 
 //-----------------------------------------------------------------------------
 // Access to VTune thread profiling
@@ -387,32 +377,17 @@ private:
 	public:
 		CThreadLocal()
 		{
-#ifdef PLATFORM_64BITS
-			COMPILE_TIME_ASSERT( sizeof(T) <= sizeof(void *) );
-#else
 			COMPILE_TIME_ASSERT( sizeof(T) == sizeof(void *) );
-#endif
 		}
 
 		T Get() const
 		{
-#ifdef PLATFORM_64BITS
-			void *pData = CThreadLocalBase::Get();
-			return *reinterpret_cast<T *>( &pData );
-#else
 			return reinterpret_cast<T>( CThreadLocalBase::Get() );
-#endif
 		}
 
 		void Set(T val)
 		{
-#ifdef PLATFORM_64BITS
-			void *pData = 0;
-			*reinterpret_cast<T *>( &pData ) = val;
-			CThreadLocalBase::Set( pData );
-#else
 			CThreadLocalBase::Set( reinterpret_cast<void *>(val) );
-#endif
 		}
 	};
 
@@ -429,13 +404,7 @@ template <class T = intp>
 		COMPILE_TIME_ASSERT( sizeof(T) >= sizeof(int) );
 	}
 
-	CThreadLocalInt( int i )
-	{
-		COMPILE_TIME_ASSERT( sizeof(T) >= sizeof(int) );
-		this->Set( (T)i );
-	}
-
-	operator const int() const { return (int)this->Get(); }
+	operator int() const { return (int)this->Get(); }
 	int	operator=( int i ) { this->Set( (intp)i ); return i; }
 
 	int operator++()					{ T i = this->Get(); this->Set( ++i ); return (int)i; }
@@ -495,7 +464,6 @@ template <class T = intp>
 #endif // NO_THREAD_LOCAL
 #endif // !__AFXTLS_H__
 
-
 //-----------------------------------------------------------------------------
 //
 // A super-fast thread-safe integer A simple class encapsulating the notion of an 
@@ -509,7 +477,7 @@ template <typename T>
 class CInterlockedIntT
 {
 public:
-	CInterlockedIntT() : m_value( 0 ) 				{ COMPILE_TIME_ASSERT( sizeof(T) == sizeof(ThreadInterlockedLong_t) ); }
+	CInterlockedIntT() : m_value( 0 ) 				{ COMPILE_TIME_ASSERT( sizeof(T) == sizeof(long) ); }
 	CInterlockedIntT( T value ) : m_value( value ) 	{}
 
 	T GetRaw() const				{ return m_value; }
@@ -520,17 +488,17 @@ public:
 	bool operator==( T rhs ) const	{ return ( m_value == rhs ); }
 	bool operator!=( T rhs ) const	{ return ( m_value != rhs ); }
 
-	T operator++()					{ return (T)ThreadInterlockedIncrement( (ThreadInterlockedLong_t *)&m_value ); }
+	T operator++()					{ return (T)ThreadInterlockedIncrement( (long *)&m_value ); }
 	T operator++(int)				{ return operator++() - 1; }
 
-	T operator--()					{ return (T)ThreadInterlockedDecrement( (ThreadInterlockedLong_t *)&m_value ); }
+	T operator--()					{ return (T)ThreadInterlockedDecrement( (long *)&m_value ); }
 	T operator--(int)				{ return operator--() + 1; }
 
-	bool AssignIf( T conditionValue, T newValue )	{ return ThreadInterlockedAssignIf( (ThreadInterlockedLong_t *)&m_value, (ThreadInterlockedLong_t)newValue, (ThreadInterlockedLong_t)conditionValue ); }
+	bool AssignIf( T conditionValue, T newValue )	{ return ThreadInterlockedAssignIf( (long *)&m_value, (long)newValue, (long)conditionValue ); }
 
-	T operator=( T newValue )		{ ThreadInterlockedExchange((ThreadInterlockedLong_t *)&m_value, newValue); return m_value; }
+	T operator=( T newValue )		{ ThreadInterlockedExchange((long *)&m_value, newValue); return m_value; }
 
-	void operator+=( T add )		{ ThreadInterlockedExchangeAdd( (ThreadInterlockedLong_t *)&m_value, (ThreadInterlockedLong_t)add ); }
+	void operator+=( T add )		{ ThreadInterlockedExchangeAdd( (long *)&m_value, (long)add ); }
 	void operator-=( T subtract )	{ operator+=( -subtract ); }
 	void operator*=( T multiplier )	{ 
 		T original, result; 
@@ -574,7 +542,7 @@ public:
 	bool operator==( T *rhs ) const	{ return ( m_value == rhs ); }
 	bool operator!=( T *rhs ) const	{ return ( m_value != rhs ); }
 
-#ifdef PLATFORM_64BITS
+#if defined( PLATFORM_64BITS )
 	T *operator++()					{ return ((T *)ThreadInterlockedExchangeAdd64( (int64 *)&m_value, sizeof(T) )) + 1; }
 	T *operator++(int)				{ return (T *)ThreadInterlockedExchangeAdd64( (int64 *)&m_value, sizeof(T) ); }
 
@@ -647,61 +615,6 @@ public:
 private:
 	CInterlockedInt* mCounter;
 };
-
-//-----------------------------------------------------------------------------
-// g_nThreadID: a dense index in [0, MAX_THREADS_SUPPORTED) for code that keeps
-// per-thread arrays. Indices are per module (not exported by tier0, unlike the
-// CS:GO tier0) and are released when the thread exits. Needs C++11
-// thread_local, which the 10.6-targeted i386 OSX build lacks.
-//-----------------------------------------------------------------------------
-#if defined( _X360 ) || defined( _PS3 )
-#define MAX_THREADS_SUPPORTED 16
-#else
-#define MAX_THREADS_SUPPORTED 32
-#endif
-
-#if !( defined( OSX ) && !defined( PLATFORM_64BITS ) )
-namespace ThreadIndexInternal
-{
-	inline CInterlockedInt *Slots()
-	{
-		static CInterlockedInt s_Slots[MAX_THREADS_SUPPORTED];
-		return s_Slots;
-	}
-
-	struct CThreadIndex
-	{
-		int m_nIndex;
-		CThreadIndex() : m_nIndex( -1 ) {}
-		~CThreadIndex() { if ( m_nIndex >= 0 ) Slots()[m_nIndex] = 0; }
-		int Get()
-		{
-			if ( m_nIndex < 0 )
-			{
-				for ( int i = 0; i < MAX_THREADS_SUPPORTED; i++ )
-				{
-					if ( Slots()[i].AssignIf( 0, 1 ) )
-					{
-						m_nIndex = i;
-						break;
-					}
-				}
-				if ( m_nIndex < 0 )
-					Error( "More than %d threads need a thread index\n", MAX_THREADS_SUPPORTED );
-			}
-			return m_nIndex;
-		}
-	};
-
-	inline int Current()
-	{
-		static thread_local CThreadIndex s_Index;
-		return s_Index.Get();
-	}
-}
-
-#define g_nThreadID ( ThreadIndexInternal::Current() )
-#endif
 
 
 //-----------------------------------------------------------------------------
@@ -792,13 +705,9 @@ public:
 	}
 
 private:
-	FORCEINLINE bool TryLockInline( const uintp threadId ) volatile
+	FORCEINLINE bool TryLockInline( const uint32 threadId ) volatile
 	{
-#ifdef PLATFORM_64BITS
-		if ( threadId != m_ownerID && !ThreadInterlockedAssignIf64( (volatile int64 *)&m_ownerID, (int64)threadId, 0 ) )
-#else
 		if ( threadId != m_ownerID && !ThreadInterlockedAssignIf( (volatile long *)&m_ownerID, (long)threadId, 0 ) )
-#endif
 			return false;
 
 		ThreadMemoryBarrier();
@@ -806,12 +715,12 @@ private:
 		return true;
 	}
 
-	bool TryLock( const uintp threadId ) volatile
+	bool TryLock( const uint32 threadId ) volatile
 	{
 		return TryLockInline( threadId );
 	}
 
-	PLATFORM_CLASS void Lock( const uintp threadId, unsigned nSpinSleepTime ) volatile;
+	PLATFORM_CLASS void Lock( const uint32 threadId, unsigned nSpinSleepTime ) volatile;
 
 public:
 	bool TryLock() volatile
@@ -831,7 +740,7 @@ public:
 #endif
 	void Lock( unsigned int nSpinSleepTime = 0 ) volatile
 	{
-		const uintp threadId = ThreadGetCurrentId();
+		const uint32 threadId = ThreadGetCurrentId();
 
 		if ( !TryLockInline( threadId ) )
 		{
@@ -867,11 +776,7 @@ public:
 		if ( !m_depth )
 		{
 			ThreadMemoryBarrier();
-#ifdef PLATFORM_64BITS
-			ThreadInterlockedExchange64( (volatile int64 *)&m_ownerID, 0 );
-#else
 			ThreadInterlockedExchange( &m_ownerID, 0 );
-#endif
     	}
     }
 
@@ -884,12 +789,17 @@ public:
 	bool AssertOwnedByCurrentThread()	{ return true; }
 	void SetTrace( bool )				{}
 
-	uintp GetOwnerId() const			{ return m_ownerID;	}
+	uint32 GetOwnerId() const			{ return m_ownerID;	}
 	int	GetDepth() const				{ return m_depth; }
 private:
-	volatile uintp m_ownerID;
+	volatile uint32 m_ownerID;
 	int				m_depth;
 };
+
+#ifdef COMPILER_CLANG
+#  pragma clang diagnostic push
+#  pragma clang diagnostic ignored "-Wunused-private-field"
+#endif // Q_CC_CLANG
 
 class ALIGN128 CAlignedThreadFastMutex : public CThreadFastMutex
 {
@@ -902,6 +812,10 @@ public:
 private:
 	uint8 pad[128-sizeof(CThreadFastMutex)];
 } ALIGN128_POST;
+
+#ifdef COMPILER_CLANG
+#  pragma clang diagnostic pop
+#endif
 
 #else
 typedef CThreadMutex CThreadFastMutex;
@@ -921,7 +835,7 @@ public:
 	static bool AssertOwnedByCurrentThread() { return true; }
 	static void SetTrace( bool b )	{}
 
-	static uintp GetOwnerId() 		{ return 0;	}
+	static uint32 GetOwnerId() 		{ return 0;	}
 	static int	GetDepth() 			{ return 0; }
 };
 
@@ -973,69 +887,75 @@ template <class MUTEX_TYPE = CThreadMutex>
 class CAutoLockT
 {
 public:
-	FORCEINLINE CAutoLockT( MUTEX_TYPE &lock)
-		: m_lock(lock)
+	FORCEINLINE CAutoLockT( MUTEX_TYPE &lock, const char* pMutexName, const char* pFilename, int nLineNum, uint64 minReportDurationUs )
+	: m_lock( const_cast< typename V_remove_const< MUTEX_TYPE >::type & >( lock ) )
+	, m_pMutexName( pMutexName )
+	, m_pFilename( pFilename )
+	, m_nLineNum( nLineNum )
+	, m_bOwned( true )
 	{
+		tmTryLockEx( TELEMETRY_LEVEL0, &m_uLockMatcher, minReportDurationUs, pFilename, nLineNum, &m_lock, pMutexName );
 		m_lock.Lock();
+		tmEndTryLockEx( TELEMETRY_LEVEL0, m_uLockMatcher, pFilename, nLineNum, &m_lock, TMLR_SUCCESS );
+		tmSetLockStateEx( TELEMETRY_LEVEL0, pFilename, nLineNum, &m_lock, TMLS_LOCKED, pMutexName );
 	}
 
-	FORCEINLINE CAutoLockT(const MUTEX_TYPE &lock)
-		: m_lock(const_cast<MUTEX_TYPE &>(lock))
+	FORCEINLINE CAutoLockT<MUTEX_TYPE>( CAutoLockT<MUTEX_TYPE> && rhs )
+	: m_lock( const_cast< typename V_remove_const< MUTEX_TYPE >::type &>( rhs.m_lock ) )
 	{
-		m_lock.Lock();
+		m_pMutexName = rhs.m_pMutexName;
+		m_pFilename = rhs.m_pFilename;
+		m_nLineNum = rhs.m_nLineNum;
+		#ifdef RAD_TELEMETRY_ENABLED
+			m_uLockMatcher = rhs.m_uLockMatcher;
+		#endif
+		m_bOwned = true;
+		rhs.m_bOwned = false;
 	}
 
 	FORCEINLINE ~CAutoLockT()
 	{
-		m_lock.Unlock();
+		if ( m_bOwned ) 
+		{
+			m_lock.Unlock();
+			tmSetLockStateEx( TELEMETRY_LEVEL0, m_pFilename, m_nLineNum, &m_lock, TMLS_RELEASED, m_pMutexName );
+		}
 	}
 
-
 private:
-	MUTEX_TYPE &m_lock;
+	typename V_remove_const< MUTEX_TYPE >::type &m_lock;
+	const char* m_pMutexName;
+	const char* m_pFilename;
+	int m_nLineNum;
+	bool m_bOwned;	 // Did owenership of the lock pass to another instance?
+
+#ifdef RAD_TELEMETRY_ENABLED
+	TmU64 m_uLockMatcher;
+#endif
 
 	// Disallow copying
 	CAutoLockT<MUTEX_TYPE>( const CAutoLockT<MUTEX_TYPE> & );
 	CAutoLockT<MUTEX_TYPE> &operator=( const CAutoLockT<MUTEX_TYPE> & );
+
+	// No move assignment because no default construction.
+	CAutoLockT<MUTEX_TYPE> &operator=( CAutoLockT<MUTEX_TYPE> && );
 };
 
 typedef CAutoLockT<CThreadMutex> CAutoLock;
 
+template < typename MUTEX_TYPE >
+inline CAutoLockT<MUTEX_TYPE> make_auto_lock( MUTEX_TYPE& lock, const char* pMutexname, const char* pFilename, int nLineNum, int nMinReportDurationUs = 1 )
+{
+	return CAutoLockT<MUTEX_TYPE>( lock, pMutexname, pFilename, nLineNum, nMinReportDurationUs );
+}
+
 //---------------------------------------------------------
 
-template <int size>	struct CAutoLockTypeDeducer {};
-template <> struct CAutoLockTypeDeducer<sizeof(CThreadMutex)> {	typedef CThreadMutex Type_t; };
-template <> struct CAutoLockTypeDeducer<sizeof(CThreadNullMutex)> {	typedef CThreadNullMutex Type_t; };
-#if !defined(THREAD_PROFILER)
-template <> struct CAutoLockTypeDeducer<sizeof(CThreadFastMutex)> {	typedef CThreadFastMutex Type_t; };
-template <> struct CAutoLockTypeDeducer<sizeof(CAlignedThreadFastMutex)> {	typedef CAlignedThreadFastMutex Type_t; };
-#endif
-
-#define AUTO_LOCK_( type, mutex ) \
-	CAutoLockT< type > UNIQUE_ID( static_cast<const type &>( mutex ) )
-
-#if defined(GNUC)
-
-template<typename T> T strip_cv_quals_for_mutex(T&);
-template<typename T> T strip_cv_quals_for_mutex(const T&);
-template<typename T> T strip_cv_quals_for_mutex(volatile T&);
-template<typename T> T strip_cv_quals_for_mutex(const volatile T&);
-
 #define AUTO_LOCK( mutex ) \
-    AUTO_LOCK_( __typeof__(::strip_cv_quals_for_mutex(mutex)), mutex )
-
-#else // GNUC
-
-#define AUTO_LOCK( mutex ) \
-	AUTO_LOCK_( CAutoLockTypeDeducer<sizeof(mutex)>::Type_t, mutex )
-
-#endif
-
-#define AUTO_LOCK_FM( mutex ) \
-	AUTO_LOCK_( CThreadFastMutex, mutex )
+	auto UNIQUE_ID = make_auto_lock( mutex, #mutex, __FILE__, __LINE__ );
 
 #define AUTO_LOCK_D( mutex, minDurationUs ) \
-	AUTO_LOCK( mutex )
+	auto UNIQUE_ID = make_auto_lock( mutex, #mutex, __FILE__, __LINE__, minDurationUs );
 
 #define LOCAL_THREAD_LOCK_( tag ) \
 	; \
@@ -1087,7 +1007,6 @@ protected:
 	int m_cSet;
 	bool m_bManualReset;
 	bool m_bWakeForEvent;
-	int m_nWakeGeneration;
 #else
 #error "Implement me"
 #endif
@@ -1208,7 +1127,7 @@ inline int ThreadWaitForEvents( int nEvents, CThreadEvent * const *pEvents, bool
 	return WAIT_TIMEOUT;
 #else
 	HANDLE handles[64];
-	for ( unsigned int i = 0; i < min( nEvents, ARRAYSIZE(handles) ); i++ )
+	for ( int i = 0; i < min( nEvents, (int)ARRAYSIZE(handles) ); i++ )
 		handles[i] = pEvents[i]->GetHandle();
 	return ThreadWaitForObjects( nEvents, handles, bWaitAll, timeout );
 #endif
@@ -1419,9 +1338,9 @@ protected:
 	CThreadMutex m_Lock;
 
 #ifdef WIN32
-	const ThreadHandle_t GetThreadID() const { return (ThreadHandle_t)m_hThread; }
+	ThreadHandle_t GetThreadID() const { return (ThreadHandle_t)m_hThread; }
 #else
-	const ThreadId_t GetThreadID() const { return (ThreadId_t)m_threadId; }
+	ThreadId_t GetThreadID() const { return (ThreadId_t)m_threadId; }
 #endif
 
 private:

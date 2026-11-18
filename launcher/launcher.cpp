@@ -10,7 +10,7 @@
 #include <windows.h>
 #include "shlwapi.h" // registry stuff
 #include <direct.h>
-#elif defined(POSIX)
+#elif defined ( LINUX ) || defined( OSX )
 	#define O_EXLOCK 0
 	#include <sys/types.h>
 	#include <sys/stat.h>
@@ -67,8 +67,7 @@
 #endif
 
 #if defined( USE_SDL )
-#include <SDL.h>
-#include <SDL_version.h>
+#include "SDL.h"
 
 #if !defined( _WIN32 )
 #define MB_OK 			0x00000001
@@ -81,11 +80,6 @@ int MessageBox( HWND hWnd, const char *message, const char *header, unsigned uTy
 
 #if defined( POSIX )
 #define RELAUNCH_FILE "/tmp/hl2_relaunch"
-#endif
-
-#if defined ( ANDROID )
-#include <android/log.h>
-#include "jni.h"
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -104,9 +98,6 @@ static IEngineAPI *g_pEngineAPI;
 static IHammer *g_pHammer;
 
 bool g_bTextMode = false;
-#ifndef BYTEMATCH_RETAIL
-bool g_MultiRun = false;
-#endif
 
 static char g_szBasedir[MAX_PATH];
 static char g_szGamedir[MAX_PATH];
@@ -208,7 +199,7 @@ class CVCRHelpers : public IVCRHelpers
 public:
 	virtual void ErrorMessage( const char *pMsg )
 	{
-#if defined( WIN32 ) || defined( LINUX ) || defined(PLATFORM_BSD)
+#if defined( WIN32 ) || defined( LINUX )
 		NOVCR( ::MessageBox( NULL, pMsg, "VCR Error", MB_OK ) );
 #endif
 	}
@@ -257,11 +248,7 @@ bool GetExecutableName( char *out, int outSize )
 //-----------------------------------------------------------------------------
 char *GetBaseDirectory( void )
 {
-#ifdef ANDROID
-	return getenv("VALVE_GAME_PATH");
-#else
 	return g_szBasedir;
-#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -693,7 +680,8 @@ bool CSourceAppSystemGroup::Create()
 
 	if ( !AddSystems( appSystems ) ) 
 		return false;
-	
+
+
 	// This will be NULL for games that don't support VR. That's ok. Just don't load the DLL
 	AppModule_t sourceVRModule = LoadModule( "sourcevr" DLL_EXT_STRING );
 	if( sourceVRModule != APP_MODULE_INVALID )
@@ -723,12 +711,12 @@ bool CSourceAppSystemGroup::Create()
 		{
 			return false;
 		}
+#endif // STAGING_ONLY
 
 		AppModule_t vstdlibModule = LoadModule( "vstdlib" DLL_EXT_STRING );
 		IProcessUtils *processUtils = ( IProcessUtils* )AddSystem( vstdlibModule, PROCESS_UTILS_INTERFACE_VERSION );
 		if ( !processUtils )
 			return false;
-#endif // STAGING_ONLY
 	}
 
 	// Connect to iterfaces loaded in AddSystems that we need locally
@@ -753,8 +741,13 @@ bool CSourceAppSystemGroup::Create()
 
 	// Load up the appropriate shader DLL
 	// This has to be done before connection.
-	// NULL lets the material system pick (shaderapiempty under -noshaderapi).
-	pMaterialSystem->SetShaderAPI( NULL );
+	char const* pDLLName = "shaderapidx9" DLL_EXT_STRING;
+	if ( CommandLine()->FindParm( "-noshaderapi" ) )
+	{
+		pDLLName = "shaderapiempty" DLL_EXT_STRING;
+	}
+
+	pMaterialSystem->SetShaderAPI( pDLLName );
 
 	double elapsed = Plat_FloatTime() - st;
 	COM_TimestampedLog( "LoadAppSystems:  Took %.4f secs to load libraries and get factories.", (float)elapsed );
@@ -915,11 +908,6 @@ char g_lockFilename[MAX_PATH];
 #endif
 bool GrabSourceMutex()
 {
-#ifndef BYTEMATCH_RETAIL
-	if( g_MultiRun )
-		return true;
-#endif
-
 #ifdef WIN32
 	if ( IsPC() )
 	{
@@ -946,9 +934,7 @@ bool GrabSourceMutex()
 	CRC32_ProcessBuffer( &gameCRC, (void *)pchGameParam, Q_strlen( pchGameParam ) );
 	CRC32_Final( &gameCRC );
 
-#ifdef ANDROID
-	return true;
-#elif defined (LINUX) || defined(PLATFORM_BSD)
+#ifdef LINUX
 	/*
 	 * Linux
  	 */
@@ -987,7 +973,7 @@ bool GrabSourceMutex()
 	/*
 	 * OSX
  	 */
-	V_snprintf( g_lockFilename, sizeof(g_lockFilename), "/tmp/source_engine_%lu.lock", gameCRC );
+	V_snprintf( g_lockFilename, sizeof(g_lockFilename), "/tmp/source_engine_%u.lock", gameCRC );
 
 	g_lockfd = open( g_lockFilename, O_CREAT | O_WRONLY | O_EXLOCK | O_NONBLOCK | O_TRUNC, 0777 );
 	if (g_lockfd >= 0)
@@ -1014,11 +1000,6 @@ bool GrabSourceMutex()
 
 void ReleaseSourceMutex()
 {
-#ifndef BYTEMATCH_RETAIL
-	if( g_MultiRun )
-		return;
-#endif
-
 #ifdef WIN32
 	if ( IsPC() && g_hMutex )
 	{
@@ -1185,8 +1166,6 @@ static const char *BuildCommand()
 	return (const char *)build.Base();
 }
 
-extern void InitGL4ES();
-
 //-----------------------------------------------------------------------------
 // Purpose: The real entry point for the application
 // Input  : hInstance - 
@@ -1196,12 +1175,12 @@ extern void InitGL4ES();
 // Output : int APIENTRY
 //-----------------------------------------------------------------------------
 #ifdef WIN32
-DLL_EXPORT int LauncherMain( HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow )
+extern "C" __declspec(dllexport) int LauncherMain( HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow )
 #else
 DLL_EXPORT int LauncherMain( int argc, char **argv )
 #endif
 {
-#if (defined(LINUX) || defined(PLATFORM_BSD)) && !defined ANDROID
+#ifdef LINUX
 	// Temporary fix to stop us from crashing in printf/sscanf functions that don't expect
 	//  localization to mess with your "." and "," float seperators. Mac OSX also sets LANG
 	//  to en_US.UTF-8 before starting up (in info.plist I believe).
@@ -1217,20 +1196,9 @@ DLL_EXPORT int LauncherMain( int argc, char **argv )
 	const char *CurrentLocale = setlocale( LC_ALL, NULL );
 	if ( Q_stricmp( CurrentLocale, en_US ) )
 	{
-		Msg( "WARNING: setlocale('%s') failed, using locale:'%s'. International characters may not work.\n", en_US, CurrentLocale );
+		Warning( "WARNING: setlocale('%s') failed, using locale:'%s'. International characters may not work.\n", en_US, CurrentLocale );
 	}
-
 #endif // LINUX
-
-#if defined( USE_SDL ) && !defined( BYTEMATCH_RETAIL )
-	SDL_version ver;
-	SDL_GetVersion( &ver );
-	Msg("SDL version: %d.%d.%d rev: %s\n", (int)ver.major, (int)ver.minor, (int)ver.patch, SDL_GetRevision());
-#endif
-
-#if (defined LINUX || defined PLATFORM_BSD) && defined USE_SDL && defined TOGLES && !defined ANDROID
-	SDL_SetHint(SDL_HINT_VIDEO_X11_FORCE_EGL, "1");
-#endif
 
 #ifdef WIN32
 	SetAppInstance( hInstance );
@@ -1250,12 +1218,18 @@ DLL_EXPORT int LauncherMain( int argc, char **argv )
 	// Hook the debug output stuff.
 	SpewOutputFunc( LauncherDefaultSpewFunc );
 
+	if ( 0 && IsWin98OrOlder() )
+	{
+		Error( "This build does not currently run under Windows 98/Me." );
+		return -1;
+	}
+
 	// Quickly check the hardware key, essentially a warning shot.  
 	if ( !Plat_VerifyHardwareKeyPrompt() )
 	{
 		return -1;
 	}
-	
+
 	const char *filename;
 #ifdef WIN32
 	CommandLine()->CreateCmdLine( IsPC() ? VCRHook_GetCommandLine() : lpCmdLine );
@@ -1270,14 +1244,16 @@ DLL_EXPORT int LauncherMain( int argc, char **argv )
 	CommandLine()->RemoveParm( "+mat_dxlevel" );
 #endif
 
+	// If we're using -default command line parameters, get rid of DX8 settings. 
+	if ( CommandLine()->CheckParm( "-default" ) )
+	{
+		CommandLine()->RemoveParm( "-dxlevel" );
+		CommandLine()->RemoveParm( "-maxdxlevel" );
+		CommandLine()->RemoveParm( "+mat_dxlevel" );
+	}
+	
 	// Figure out the directory the executable is running from
 	UTIL_ComputeBaseDir();
-
-#ifndef BYTEMATCH_RETAIL
-	// Allow the user to explicitly say they want to be able to run multiple instances of the source mutex.
-	// Useful for side-by-side comparisons of different renderers.
-	g_MultiRun = CommandLine()->CheckParm( "-multirun" ) != NULL;
-#endif
 
 #if defined( _X360 )
 	bool bSpewDllInfo = CommandLine()->CheckParm( "-dllinfo" );
@@ -1472,7 +1448,6 @@ DLL_EXPORT int LauncherMain( int argc, char **argv )
 
 	// Figure out the directory the executable is running from
 	// and make that be the current working directory
-
 	_chdir( GetBaseDirectory() );
 
 	g_LeakDump.m_bCheckLeaks = CommandLine()->CheckParm( "-leakcheck" ) ? true : false;
@@ -1554,7 +1529,7 @@ DLL_EXPORT int LauncherMain( int argc, char **argv )
 		RegCloseKey(hKey);
 	}
 
-#elif defined( OSX ) || defined( LINUX ) || defined(PLATFORM_BSD)
+#elif defined( OSX ) || defined( LINUX )
 	struct stat st;
 	if ( stat( RELAUNCH_FILE, &st ) == 0 ) 
 	{
@@ -1571,7 +1546,7 @@ DLL_EXPORT int LauncherMain( int argc, char **argv )
 				}
 				szCmd[nChars] = 0;
 				char szOpenLine[ MAX_PATH ];
-				#if defined( LINUX ) || defined(PLATFORM_BSD)
+				#if defined( LINUX )
 					Q_snprintf( szOpenLine, sizeof(szOpenLine), "xdg-open \"%s\"", szCmd );
 				#else
 					Q_snprintf( szOpenLine, sizeof(szOpenLine), "open \"%s\"", szCmd );

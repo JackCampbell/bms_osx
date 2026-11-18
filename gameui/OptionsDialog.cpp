@@ -22,7 +22,6 @@
 #include "KeyValues.h"
 #include "OptionsSubKeyboard.h"
 #include "OptionsSubMouse.h"
-#include "OptionsSubTouch.h"
 #include "OptionsSubAudio.h"
 #include "OptionsSubVideo.h"
 #include "OptionsSubVoice.h"
@@ -46,21 +45,7 @@ using namespace vgui;
 COptionsDialog::COptionsDialog(vgui::Panel *parent) : PropertyDialog(parent, "OptionsDialog")
 {
 	SetDeleteSelfOnClose(true);
-
-#ifdef BYTEMATCH_RETAIL
 	SetBounds(0, 0, 512, 406);
-#else
-	int w = 512;
-	int h = 406;
-	if (IsProportional())
-	{
-		w = scheme()->GetProportionalScaledValueEx(GetScheme(), w);
-		h = scheme()->GetProportionalScaledValueEx(GetScheme(), h);
-	}
-
-	SetBounds(0, 0, w, h);
-#endif
-
 	SetSizeable( false );
 
 	SetTitle("#GameUI_Options", true);
@@ -90,10 +75,6 @@ COptionsDialog::COptionsDialog(vgui::Panel *parent) : PropertyDialog(parent, "Op
 
 	AddPage(new COptionsSubKeyboard(this), "#GameUI_Keyboard");
 	AddPage(new COptionsSubMouse(this), "#GameUI_Mouse");
-
-#ifdef ANDROID
-	AddPage(new COptionsSubTouch(this), "Touch");
-#endif
 
 	m_pOptionsSubAudio = new COptionsSubAudio(this);
 	AddPage(m_pOptionsSubAudio, "#GameUI_Audio");

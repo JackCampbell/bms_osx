@@ -132,12 +132,7 @@ public:
 	CUtlBuffer( int growSize = 0, int initSize = 0, int nFlags = 0 );
 	CUtlBuffer( const void* pBuffer, int size, int nFlags = 0 );
 	// This one isn't actually defined so that we catch contructors that are trying to pass a bool in as the third param.
-	CUtlBuffer( const void *pBuffer, int size, bool crap ) = delete;
-
-	// UtlBuffer objects should not be copyable; we do a slow copy if you use this but it asserts.
-	CUtlBuffer( const CUtlBuffer& );
-	CUtlBuffer& operator= ( const CUtlBuffer& );
-
+	CUtlBuffer( const void *pBuffer, int size, bool crap );
 
 	unsigned char	GetFlags() const;
 
@@ -153,11 +148,6 @@ public:
 	bool			IsExternallyAllocated() const;
 	// Takes ownership of the passed memory, including freeing it when this buffer is destroyed.
 	void			AssumeMemory( void *pMemory, int nSize, int nInitialPut, int nFlags = 0 );
-	void			*Detach();
-	void*			DetachMemory();
-
-	// Access for direct read into buffer
-	void *			AccessForDirectRead( int nBytes );
 
 	// copies data from another buffer
 	void			CopyBuffer( const CUtlBuffer &buffer );
@@ -197,23 +187,20 @@ public:
 	int64			GetInt64( );
 	int				GetIntHex( );
 	unsigned int	GetUnsignedInt( );
-	uint64			GetUnsignedInt64( );
 	float			GetFloat( );
 	double			GetDouble( );
-	void			GetString( char* pString, int nMaxChars = 0 );
-	void			Get( void* pMem, int size );
-	void			GetLine( char* pLine, int nMaxChars = 0 );
-	void *			GetPtr();
+	template <size_t maxLenInChars> void GetString( char( &pString )[maxLenInChars] )
+	{
+		GetStringInternal( pString, maxLenInChars );
+	}
 
 	void GetStringManualCharCount( char *pString, size_t maxLenInChars )
 	{
-		GetString( pString, maxLenInChars );
+		GetStringInternal( pString, maxLenInChars );
 	}
 
-	template <size_t maxLenInChars> void GetString( char( &pString )[maxLenInChars] )
-	{
-		GetString( pString, maxLenInChars );
-	}
+	void			Get( void* pMem, int size );
+	void			GetLine( char* pLine, int nMaxChars = 0 );
 
 	// Used for getting objects that have a byteswap datadesc defined
 	template <typename T> void GetObjects( T *dest, int count = 1 );
@@ -284,10 +271,8 @@ public:
 	void			PutInt( int i );
 	void			PutInt64( int64 i );
 	void			PutUnsignedInt( unsigned int u );
-	void			PutUnsignedInt64( uint64 u );
 	void			PutFloat( float f );
 	void			PutDouble( double d );
-	void			PutPtr( void * ); // Writes the pointer, not the pointed to
 	void			PutString( const char* pString );
 	void			Put( const void* pMem, int size );
 
@@ -360,13 +345,6 @@ public:
 	// Temporarily disables pretty print
 	void EnableTabs( bool bEnable );
 
-	// Dump the buffer to stdout
-	void			Spew( );
-
-	// Swap my internal memory with another buffer,
-	// and copy all of its other members
-	void SwapCopy( CUtlBuffer &other );
-
 protected:
 	// error flags
 	enum
@@ -415,6 +393,7 @@ protected:
 	// Call this to peek arbitrarily long into memory. It doesn't fail unless
 	// it can't read *anything* new
 	bool CheckArbitraryPeekGet( int nOffset, int &nIncrement );
+	void GetStringInternal( char *pString, size_t maxLenInChars );
 
 	template <typename T> void GetType( T& dest, const char *pszFmt );
 	template <typename T> void GetTypeBin( T& dest );
@@ -1109,88 +1088,6 @@ inline void	CUtlBuffer::CopyBuffer( const void *pubData, int cubData )
 	{
 		Put( pubData, cubData );
 	}
-}
-
-inline uint64 CUtlBuffer::GetUnsignedInt64( )
-{
-	uint64 i;
-	GetType( i, "%llu" );
-	return i;
-}
-
-inline void *CUtlBuffer::GetPtr( )
-{
-	void *p;
-	// LEGACY WARNING: in text mode, PutPtr writes 32 bit pointers in hex, while GetPtr reads 32 or 64 bit pointers in decimal
-#if !defined(X64BITS) && !defined(PLATFORM_64BITS)
-	p = ( void* )GetUnsignedInt();
-#else
-	p = ( void* )GetInt64();
-#endif
-	return p;
-}
-
-inline void CUtlBuffer::PutUnsignedInt64( uint64 u )
-{
-	PutType( u, "%llu" );
-}
-
-inline void CUtlBuffer::PutPtr( void *p )
-{
-	// LEGACY WARNING: in text mode, PutPtr writes 32 bit pointers in hex, while GetPtr reads 32 or 64 bit pointers in decimal
-	if ( !IsText() )
-	{
-		PutTypeBin( p );
-	}
-	else
-	{
-		Printf( "0x%p", p );
-	}
-}
-
-inline void *CUtlBuffer::AccessForDirectRead( int nBytes )
-{
-	Assert( m_Get == 0 && m_Put == 0 && m_nMaxPut == 0 );
-	EnsureCapacity( nBytes );
-	m_nMaxPut = nBytes;
-	return Base();
-}
-
-inline void *CUtlBuffer::Detach()
-{
-	void *p = m_Memory.Detach();
-	Clear();
-	return p;
-}
-
-inline void CUtlBuffer::Spew( )
-{
-	SeekGet( CUtlBuffer::SEEK_HEAD, 0 );
-
-	char pTmpLine[1024];
-	while( IsValid() && GetBytesRemaining() )
-	{
-		V_memset( pTmpLine, 0, sizeof(pTmpLine) );
-		Get( pTmpLine, MIN( ( size_t )GetBytesRemaining(), sizeof(pTmpLine)-1 ) );
-		Msg( "%s", pTmpLine );
-	}
-}
-
-inline void CUtlBuffer::SwapCopy( CUtlBuffer &other )
-{
-	m_Get = other.m_Get;
-	m_Put = other.m_Put;
-	m_Error = other.m_Error;
-	m_Flags = other.m_Flags;
-	m_Reserved = other.m_Reserved;
-	m_nTab = other.m_nTab;
-	m_nMaxPut = other.m_nMaxPut;
-	m_nOffset = other.m_nOffset;
-	m_GetOverflowFunc = other.m_GetOverflowFunc;
-	m_PutOverflowFunc = other.m_PutOverflowFunc;
-	m_Byteswap = other.m_Byteswap;
-
-	m_Memory.Swap( other.m_Memory );
 }
 
 #endif // UTLBUFFER_H

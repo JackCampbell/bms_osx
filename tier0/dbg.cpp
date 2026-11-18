@@ -17,11 +17,7 @@
 #endif
 
 #include <assert.h>
-#ifdef OSX
-#include <malloc/malloc.h>
-#else
 #include <malloc.h>
-#endif
 #include <stdio.h>
 #include <string.h>
 #include <stdarg.h>
@@ -33,10 +29,6 @@
 #include <math.h>
 #if defined( _X360 )
 #include "xbox/xbox_console.h"
-#endif
-
-#ifdef ANDROID
-#include <android/log.h>
 #endif
 
 #include "tier0/etwprof.h"
@@ -97,7 +89,7 @@ DBG_INTERFACE SpewRetval_t DefaultSpewFunc( SpewType_t type, const tchar *pMsg )
 	{
 #ifndef WIN32
 		// Non-win32
-		bool bRaiseOnAssert = getenv( "RAISE_ON_ASSERT" ) != NULL;
+		bool bRaiseOnAssert = getenv( "RAISE_ON_ASSERT" ) || !!CommandLine()->FindParm( "-raiseonassert" );
 #elif defined( _DEBUG )
 		// Win32 debug
 		bool bRaiseOnAssert = true;
@@ -316,10 +308,6 @@ static SpewRetval_t _SpewMessage( SpewType_t spewType, const char *pGroupName, i
 		pGroupName,
 		nLevel
 	};
-
-#ifdef ANDROID
-	__android_log_print( ANDROID_LOG_INFO, "SRCENG", "%s", pTempBuffer );
-#endif
 
 	g_pSpewInfo = &spewInfo;
 	ret = s_SpewOutputFunc( spewType, pTempBuffer );

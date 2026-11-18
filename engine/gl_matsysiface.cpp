@@ -966,20 +966,23 @@ void SaveSurfAtCrossHair()
 }
 
 
-void DebugDrawLightmapAtCrossHair() // Lol
+void DebugDrawLightmapAtCrossHair()
 {
-#if 0
+	return;
 	IMaterial *pMaterial;
 	int lightmapPageSize[2];
 
-	if( !s_CrossHairSurfID )
+	if( s_CrossHairSurfID <= 0 )
+	{
 		return;
+	}
 	materials->GetLightmapPageSize( materialSortInfoArray[MSurf_MaterialSortID( s_CrossHairSurfID )].lightmapPageID, 
 		&lightmapPageSize[0], &lightmapPageSize[1] );
 	pMaterial = MSurf_TexInfo( s_CrossHairSurfID )->material;
 //	pMaterial->GetLowResColorSample( textureS, textureT, baseColor );
 	DrawLightmapPage( materialSortInfoArray[MSurf_MaterialSortID( s_CrossHairSurfID )].lightmapPageID );
 
+#if 0
 	int i;
 	for( i = 0; i < 2; i++ )
 	{

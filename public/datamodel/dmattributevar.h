@@ -92,7 +92,7 @@ public:
 	void Init( CDmElement *pOwner, const char *pAttributeName, int flags = 0 );
 
 	// Returns the type of elements allowed into this attribute. UTL_INVAL_SYMBOL allows everything.
-	//UtlSymId_t GetElementType() const;
+	UtlSymId_t GetElementType() const;
 
 	// Get/set
 	void Set( T* pElement );
@@ -427,11 +427,11 @@ public:
 
 #define DECLARE_ATTRIBUTE_ARRAY_VARIABLE( _className, _elementType )	\
 	public:																\
-		_className() = default;
+		_className() {}
 
 #define DECLARE_ATTRIBUTE_ARRAY_REFERENCE( _className, _elementType )	\
 	public:																\
-		_className() = default;													\
+		_className() {}													\
 		_className( CDmAttribute* pAttribute ) { BaseClass::Init( pAttribute ); }	\
 		_className( CDmElement *pElement, const char *pAttributeName, bool bAddAttribute = false ) { BaseClass::Init( pElement, pAttributeName, bAddAttribute ); } \
 		_className( CDmaArray<_className>& var ) { BaseClass::Init( var.GetAttribute() ); } \
@@ -439,7 +439,7 @@ public:
 
 #define DECLARE_ATTRIBUTE_ARRAY_CONST_REFERENCE( _className, _elementType )	\
 	public:																	\
-		_className() = default;														\
+		_className() {}														\
 		_className( const CDmAttribute* pAttribute ) { BaseClass::Init( pAttribute ); } \
 		_className( const CDmElement *pElement, const char *pAttributeName ) { BaseClass::Init( pElement, pAttributeName ); } \
 		_className( const CDmaArray<_className>& var ) { BaseClass::Init( var.GetAttribute() ); } \
@@ -1149,13 +1149,11 @@ inline void CDmaElement<T>::Init( CDmElement *pOwner, const char *pAttributeName
 	}
 }
 
-/*
 template <class T>
 inline UtlSymId_t CDmaElement<T>::GetElementType() const
 {
 	return this->Data().m_ElementType;
 }
-*/
 
 template <class T>
 inline T* CDmaElement<T>::GetElement() const

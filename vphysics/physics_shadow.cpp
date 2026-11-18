@@ -14,7 +14,6 @@
 
 // IsInContact
 #include "ivp_mindist.hxx"
-#include "ivp_mindist_intern.hxx"
 #include "ivp_core.hxx"
 #include "ivp_friction.hxx"
 #include "ivp_listener_object.hxx"
@@ -1052,11 +1051,7 @@ void CShadowController::AttachObject( void )
 
 	if ( !m_allowsRotation )
 	{
-#ifndef BYTEMATCH_RETAIL
-		IVP_U_Float_Point ri( 1e14f, 1e14f, 1e14f );
-#else
 		IVP_U_Float_Point ri( 1e15f, 1e15f, 1e15f );
-#endif
 		pCore->set_rotation_inertia( &ri );
 	}
 	if ( !m_allowsTranslation )

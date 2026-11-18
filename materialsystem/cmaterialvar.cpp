@@ -23,6 +23,10 @@
 
 #define MATERIALVAR_CHAR_BUF_SIZE 512
 
+#if !defined( _X360 )
+#pragma pack (1)
+#endif
+
 ConVar mat_texture_tracking( "mat_texture_tracking", IsDebug() ? "1" : "0" );
 CUtlMap<ITexture*, CInterlockedInt> s_TextureRefList( DefLessFunc( ITexture* ) );
 CUtlMap<ITexture*, CInterlockedInt> *g_pTextureRefList = &s_TextureRefList;
@@ -426,7 +430,7 @@ void CMaterialVar::CleanUpData()
 
 	case MATERIAL_VAR_TYPE_TEXTURE:
 		// garymcthack
-		if( m_pTexture )
+		if( m_pTexture && !IsTextureInternalEnvCubemap( m_pTexture ) )
 		{
 			m_pTexture->DecrementReferenceCount();
 			if ( g_bDeleteUnreferencedTexturesEnabled )
@@ -731,8 +735,16 @@ const char *CMaterialVar::GetStringValue( void ) const
 		}
 
 	case MATERIAL_VAR_TYPE_TEXTURE:
-		Q_snprintf( s_CharBuf, sizeof( s_CharBuf ), "%s", m_pTexture->GetName() );
-		return s_CharBuf;
+		// check for env_cubemap
+		if( IsTextureInternalEnvCubemap( m_pTexture ) )
+		{
+			return "env_cubemap";
+		}
+		else
+		{
+			Q_snprintf( s_CharBuf, sizeof( s_CharBuf ), "%s", m_pTexture->GetName() );
+			return s_CharBuf;
+		}
 	case MATERIAL_VAR_TYPE_MATERIAL:
 		Q_snprintf( s_CharBuf, sizeof( s_CharBuf ), "%s", ( m_pMaterialValue ? m_pMaterialValue->GetName() : "" ) );
 		return s_CharBuf;
@@ -870,11 +882,14 @@ ITexture *CMaterialVar::GetTextureValue( void )
 	
 	if( m_Type == MATERIAL_VAR_TYPE_TEXTURE )
 	{
-		if ( strcmp(m_pTexture->GetName(), "bitch_cubemap") == 0 )
-			retVal = MaterialSystem()->GetLocalCubemap();
-		else
+		if ( !IsTextureInternalEnvCubemap( m_pTexture ) )
+		{
 			retVal = static_cast<ITexture *>( m_pTexture );
-
+		}
+		else
+		{
+			retVal = MaterialSystem()->GetLocalCubemap();
+		}
 		if( !retVal )
 		{
 			static int bitchCount = 0;
@@ -934,7 +949,7 @@ void CMaterialVar::SetTextureValue( ITexture *texture )
 
 	// Avoid the garymcthack in CShaderSystem::LoadCubeMap by ensuring we're not using 
 	// the internal env cubemap.
-	if ( ThreadInMainThread() )
+	if ( ThreadInMainThread() && !IsTextureInternalEnvCubemap( static_cast<ITextureInternal*>( texture ) ) )
 	{
 		ITextureInternal* pTexInternal = assert_cast<ITextureInternal *>( texture );
 		TextureManager()->RequestAllMipmaps( pTexInternal );
@@ -983,8 +998,10 @@ void CMaterialVar::SetTextureValue( ITexture *texture )
 	if ( !m_bFakeMaterialVar && m_pMaterial && (m_pMaterial == MaterialSystem()->GetCurrentMaterial()))
 		g_pShaderAPI->FlushBufferedPrimitives();
 
-	if( pTexImp )
+	if( pTexImp && !IsTextureInternalEnvCubemap( pTexImp ) )
+	{
 		pTexImp->IncrementReferenceCount();
+	}
 
 	CleanUpData();
 	m_pTexture = pTexImp;

@@ -11,7 +11,7 @@
 #include <windows.h>
 #elif defined(_LINUX)
 #include <stdlib.h>
-#elif defined(OSX) || defined(PLATFORM_BSD)
+#elif defined(OSX)
 #include <sys/sysctl.h>
 #endif
 
@@ -20,23 +20,9 @@
 
 const tchar* GetProcessorVendorId();
 
-static bool cpuid(uint32 function, uint32& out_eax, uint32& out_ebx, uint32& out_ecx, uint32& out_edx)
+static bool cpuid(unsigned long function, unsigned long& out_eax, unsigned long& out_ebx, unsigned long& out_ecx, unsigned long& out_edx)
 {
-#if defined (__arm__) || defined (__aarch64__) || defined( _X360 )
-	return false;
-#elif defined(GNUC)
-
-#if defined(PLATFORM_64BITS)
-	asm("mov %%rbx, %%rsi\n\t"
-		"cpuid\n\t"
-		"xchg %%rsi, %%rbx"
-		: "=a" (out_eax),
-		"=S" (out_ebx),
-		"=c" (out_ecx),
-		"=d" (out_edx)
-		: "a" (function)
-		);
-#else
+#if defined(GNUC)
 	asm("mov %%ebx, %%esi\n\t"
 		"cpuid\n\t"
 		"xchg %%esi, %%ebx"
@@ -44,11 +30,11 @@ static bool cpuid(uint32 function, uint32& out_eax, uint32& out_ebx, uint32& out
 		"=S" (out_ebx),
 		"=c" (out_ecx),
 		"=d" (out_edx)
-		: "a" (function)
+		: "a" (function) 
 		);
-#endif
 	return true;
-
+#elif defined( _X360 )
+	return false;
 #elif defined(_WIN64)
 	int pCPUInfo[4];
 	__cpuid( pCPUInfo, (int)function );
@@ -59,7 +45,7 @@ static bool cpuid(uint32 function, uint32& out_eax, uint32& out_ebx, uint32& out
 	return true;
 #else
 	bool retval = true;
-	uint32 local_eax, local_ebx, local_ecx, local_edx;
+	unsigned long local_eax, local_ebx, local_ecx, local_edx;
 	_asm pushad;
 
 	__try
@@ -97,7 +83,7 @@ static bool CheckMMXTechnology(void)
 #if defined( _X360 ) || defined( _PS3 ) 
 	return true;
 #else
-    uint32 eax,ebx,edx,unused;
+    unsigned long eax,ebx,edx,unused;
     if ( !cpuid(1,eax,ebx,unused,edx) )
 		return false;
 
@@ -156,30 +142,30 @@ static bool IsWin98OrOlder()
 
 static bool CheckSSETechnology(void)
 {
-#if defined(__SANITIZE_ADDRESS__) || defined (__arm__)
-	return false;
-#elif defined( _X360 ) || defined( _PS3 )
+#if defined( _X360 ) || defined( _PS3 )
 	return true;
 #else
-	if ( IsWin98OrOlder() ) {
+	if ( IsWin98OrOlder() )
+	{
 		return false;
 	}
 
-	uint32 eax,ebx,edx,unused;
-	if ( !cpuid(1,eax,ebx,unused,edx) ) {
+    unsigned long eax,ebx,edx,unused;
+    if ( !cpuid(1,eax,ebx,unused,edx) )
+	{
 		return false;
 	}
 
-	return ( edx & 0x2000000L ) != 0;
+    return ( edx & 0x2000000L ) != 0;
 #endif
 }
 
 static bool CheckSSE2Technology(void)
 {
-#if defined( _X360 ) || defined( _PS3 ) || defined(__SANITIZE_ADDRESS__) || defined (__arm__)
+#if defined( _X360 ) || defined( _PS3 )
 	return false;
 #else
-	uint32 eax,ebx,edx,unused;
+	unsigned long eax,ebx,edx,unused;
     if ( !cpuid(1,eax,ebx,unused,edx) )
 		return false;
 
@@ -189,10 +175,10 @@ static bool CheckSSE2Technology(void)
 
 bool CheckSSE3Technology(void)
 {
-#if defined( _X360 ) || defined( _PS3 ) || defined(__SANITIZE_ADDRESS__) || defined (__arm__)
+#if defined( _X360 ) || defined( _PS3 )
 	return false;
 #else
-	uint32 eax,ebx,edx,ecx;
+	unsigned long eax,ebx,edx,ecx;
 	if( !cpuid(1,eax,ebx,ecx,edx) )
 		return false;
 
@@ -202,12 +188,12 @@ bool CheckSSE3Technology(void)
 
 bool CheckSSSE3Technology(void)
 {
-#if defined( _X360 ) || defined( _PS3 ) || defined(__SANITIZE_ADDRESS__) || defined (__arm__)
+#if defined( _X360 ) || defined( _PS3 )
 	return false;
 #else
 	// SSSE 3 is implemented by both Intel and AMD
 	// detection is done the same way for both vendors
-	uint32 eax,ebx,edx,ecx;
+	unsigned long eax,ebx,edx,ecx;
 	if( !cpuid(1,eax,ebx,ecx,edx) )
 		return false;
 
@@ -217,13 +203,13 @@ bool CheckSSSE3Technology(void)
 
 bool CheckSSE41Technology(void)
 {
-#if defined( _X360 ) || defined( _PS3 ) || defined(__SANITIZE_ADDRESS__) || defined (__arm__)
+#if defined( _X360 ) || defined( _PS3 )
 	return false;
 #else
 	// SSE 4.1 is implemented by both Intel and AMD
 	// detection is done the same way for both vendors
 
-	uint32 eax,ebx,edx,ecx;
+	unsigned long eax,ebx,edx,ecx;
 	if( !cpuid(1,eax,ebx,ecx,edx) )
 		return false;
 
@@ -233,7 +219,7 @@ bool CheckSSE41Technology(void)
 
 bool CheckSSE42Technology(void)
 {
-#if defined( _X360 ) || defined( _PS3 ) || defined(__SANITIZE_ADDRESS__) || defined (__arm__)
+#if defined( _X360 ) || defined( _PS3 )
 	return false;
 #else
 	// SSE4.2 is an Intel-only feature
@@ -242,7 +228,7 @@ bool CheckSSE42Technology(void)
 	if ( 0 != V_tier0_stricmp( pchVendor, "GenuineIntel" ) )
 		return false;
 
-	uint32 eax,ebx,edx,ecx;
+	unsigned long eax,ebx,edx,ecx;
 	if( !cpuid(1,eax,ebx,ecx,edx) )
 		return false;
 
@@ -253,7 +239,7 @@ bool CheckSSE42Technology(void)
 
 bool CheckSSE4aTechnology( void )
 {
-#if defined( _X360 ) || defined( _PS3 ) || defined(__SANITIZE_ADDRESS__) || defined (__arm__)
+#if defined( _X360 ) || defined( _PS3 )
 	return false;
 #else
 	// SSE 4a is an AMD-only feature
@@ -262,7 +248,7 @@ bool CheckSSE4aTechnology( void )
 	if ( 0 != V_tier0_stricmp( pchVendor, "AuthenticAMD" ) )
 		return false;
 
-	uint32 eax,ebx,edx,ecx;
+	unsigned long eax,ebx,edx,ecx;
 	if( !cpuid( 0x80000001,eax,ebx,ecx,edx) )
 		return false;
 
@@ -273,10 +259,10 @@ bool CheckSSE4aTechnology( void )
 
 static bool Check3DNowTechnology(void)
 {
-#if defined( _X360 ) || defined( _PS3 ) || defined (__arm__) || defined(__SANITIZE_ADDRESS__) || (defined(PLATFORM_BSD) && defined(COMPILER_CLANG))
+#if defined( _X360 ) || defined( _PS3 )
 	return false;
 #else
-	uint32 eax, unused;
+	unsigned long eax, unused;
     if ( !cpuid(0x80000000,eax,unused,unused,unused) )
 		return false;
 
@@ -293,10 +279,10 @@ static bool Check3DNowTechnology(void)
 
 static bool CheckCMOVTechnology()
 {
-#if defined( _X360 ) || defined( _PS3 ) || defined (__arm__) || defined(__SANITIZE_ADDRESS__)
+#if defined( _X360 ) || defined( _PS3 )
 	return false;
 #else
-	uint32 eax,ebx,edx,unused;
+	unsigned long eax,ebx,edx,unused;
     if ( !cpuid(1,eax,ebx,unused,edx) )
 		return false;
 
@@ -306,10 +292,10 @@ static bool CheckCMOVTechnology()
 
 static bool CheckFCMOVTechnology(void)
 {
-#if defined( _X360 ) || defined( _PS3 ) || defined (__arm__) || defined(__SANITIZE_ADDRESS__)
+#if defined( _X360 ) || defined( _PS3 )
 	return false;
 #else
-    uint32 eax,ebx,edx,unused;
+    unsigned long eax,ebx,edx,unused;
     if ( !cpuid(1,eax,ebx,unused,edx) )
 		return false;
 
@@ -319,10 +305,10 @@ static bool CheckFCMOVTechnology(void)
 
 static bool CheckRDTSCTechnology(void)
 {
-#if defined( _X360 ) || defined( _PS3 ) || defined (__arm__) || defined(__SANITIZE_ADDRESS__)
+#if defined( _X360 ) || defined( _PS3 )
 	return false;
 #else
-	uint32 eax,ebx,edx,unused;
+	unsigned long eax,ebx,edx,unused;
     if ( !cpuid(1,eax,ebx,unused,edx) )
 		return false;
 
@@ -335,13 +321,11 @@ const tchar* GetProcessorVendorId()
 {
 #if defined( _X360 ) || defined( _PS3 )
 	return "PPC";
-#elif defined ( __arm__ )
-	return "ARM";
 #else
-	uint32 unused, VendorIDRegisters[3];
+	unsigned long unused, VendorIDRegisters[3];
 
 	static tchar VendorID[13];
-
+	
 	memset( VendorID, 0, sizeof(VendorID) );
 	if ( !cpuid(0,unused, VendorIDRegisters[0], VendorIDRegisters[2], VendorIDRegisters[1] ) )
 	{
@@ -365,23 +349,6 @@ const tchar* GetProcessorVendorId()
 #endif
 }
 
-// Return the build's architecture
-const tchar* GetProcessorArchName()
-{
-#if defined( __x86_64__) || defined(_M_X64)
-	return "amd64";
-#elif defined(__i386__) || defined(_X86_) || defined(_M_IX86)
-	return "i386";
-#elif defined __aarch64__
-        return "aarch64";
-#elif defined __arm__ || defined _M_ARM
-        return "arm";
-#else
-#error "Unknown architecture"
-#endif
-}
-
-
 // Returns non-zero if Hyper-Threading Technology is supported on the processors and zero if not.  This does not mean that 
 // Hyper-Threading Technology is necessarily enabled.
 static bool HTSupported(void)
@@ -396,7 +363,7 @@ static bool HTSupported(void)
 	const unsigned int EXT_FAMILY_ID = 0x0f00000;	// EAX[23:20] - Bit 23 thru 20 contains extended family  processor id
 	const unsigned int PENTIUM4_ID   = 0x0f00;		// Pentium 4 family processor id
 
-	uint32 unused,
+	unsigned long unused,
 				  reg_eax = 0, 
 				  reg_edx = 0,
 				  vendor_id[3] = {0, 0, 0};
@@ -408,7 +375,7 @@ static bool HTSupported(void)
 
 	//  Check to see if this is a Pentium 4 or later processor
 	if (((reg_eax & FAMILY_ID) ==  PENTIUM4_ID) || (reg_eax & EXT_FAMILY_ID))
-		if (vendor_id[0] == 0x756E6547 && vendor_id[1] == 0x49656E69 && vendor_id[2] == 0x6C65746E)
+		if (vendor_id[0] == 'uneG' && vendor_id[1] == 'Ieni' && vendor_id[2] == 'letn')
 			return (reg_edx & HT_BIT) != 0;	// Genuine Intel Processor with Hyper-Threading Technology
 
 	return false;  // This is not a genuine Intel processor.
@@ -424,7 +391,7 @@ static uint8 LogicalProcessorsPerPackage(void)
 	// EBX[23:16] indicate number of logical processors per package
 	const unsigned NUM_LOGICAL_BITS = 0x00FF0000;
 
-	uint32 unused, reg_ebx = 0;
+    unsigned long unused, reg_ebx = 0;
 
 	if ( !HTSupported() ) 
 		return 1; 
@@ -448,9 +415,7 @@ uint64 CalculateCPUFreq(); // from cpu_linux.cpp
 static int64 CalculateClockSpeed()
 {
 #if defined( _WIN32 )
-#if defined( _X360 )
-	return 3200000000LL;
-#else
+#if !defined( _X360 )
 	LARGE_INTEGER waitTime, startCount, curCount;
 	CCycleCount start, end;
 
@@ -478,17 +443,16 @@ static int64 CalculateClockSpeed()
 		freq = 2000000000;
 	}
 	return freq;
+
+#else
+	return 3200000000LL;
 #endif
-#elif defined(PLATFORM_BSD)
-	return CalculateCPUFreq() * 1000000.0f;
 #elif defined(POSIX)
 	int64 freq =(int64)CalculateCPUFreq();
-#if !defined(__arm__) && !defined(__aarch64__)
 	if ( freq == 0 ) // couldn't calculate clock speed
 	{
 		Error( "Unable to determine CPU Frequency\n" );
 	}
-#endif
 	return freq;
 #endif
 }
@@ -589,7 +553,7 @@ const CPUInformation* GetCPUInformation()
 		pi.m_nLogicalProcessors  = 1;
 		Assert( !"couldn't read cpu information from /proc/cpuinfo" );
 	}
-#elif defined(OSX) || defined(PLATFORM_BSD)
+#elif defined(OSX)
 	int mib[2], num_cpu = 1;
 	size_t len;
 	mib[0] = CTL_HW;
@@ -615,6 +579,17 @@ const CPUInformation* GetCPUInformation()
 	pi.m_b3DNow        = Check3DNowTechnology();
 	pi.m_szProcessorID = (tchar*)GetProcessorVendorId();
 	pi.m_bHT		   = HTSupported();
+
+	unsigned long eax, ebx, edx, ecx;
+	if (cpuid(1, eax, ebx, ecx, edx))
+	{
+		pi.m_nModel = eax; // full CPU model info
+		pi.m_nFeatures[0] = edx; // x87+ features
+		pi.m_nFeatures[1] = ecx; // sse3+ features
+		pi.m_nFeatures[2] = ebx; // some additional features
+	}
+
+
 
 	return &pi;
 }

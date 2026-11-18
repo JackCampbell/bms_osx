@@ -30,11 +30,11 @@ endif
 
 ifeq ($(OS),Linux)
 ifeq ($(wildcard /valve/bin/gcc),)
-CC:=gcc -m32
-CXX:=g++ -m32
+CC:=gcc
+CXX:=g++
 else
-CC:=/valve/bin/gcc-4.7 -m32
-CXX:=/valve/bin/g++-4.7 -m32
+CC:=/valve/bin/gcc-4.7
+CXX:=/valve/bin/g++-4.7
 endif
 EXE_POSTFIX:=_linux
 endif

@@ -34,7 +34,7 @@
 class ITextureInternal;
 class CMaterialSystem;
 class CMatLightmaps;
-typedef intp ShaderAPITextureHandle_t;
+typedef int ShaderAPITextureHandle_t;
 class IMorphMgrRenderContext;
 class CMatCallQueue;
 
@@ -537,9 +537,6 @@ public:
 	DELEGATE_TO_OBJECT_0V(					EndFrame, g_pShaderAPI );
 
 	virtual void							AsyncCreateTextureFromRenderTarget( ITexture* pSrcRt, const char* pDstName, ImageFormat dstFmt, bool bGenMips, int nAdditionalCreationFlags, IAsyncTextureOperationReceiver* pRecipient, void* pExtraArgs );
-
-	void									FogRadial( bool bRadial )											{ g_pShaderAPI->SceneFogRadial( bRadial ); }
-	bool									GetFogRadial()														{ return g_pShaderAPI->GetSceneFogRadial(); }
 
 	virtual void							AsyncMap( ITextureInternal* pTexToMap, IAsyncTextureOperationReceiver* pRecipient, void* pExtraArgs ) OVERRIDE;
 	virtual void							AsyncUnmap( ITextureInternal* pTexToUnmap ) OVERRIDE;

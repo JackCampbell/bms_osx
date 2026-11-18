@@ -28,15 +28,10 @@
 #include "vgui_key_translation.h"
 #include "filesystem.h"
 
-#if defined(OSX) || defined(PLATFORM_BSD)
-#include <sys/param.h>
-#include <sys/mount.h>
-#elif defined(LINUX)
-#define _LARGEFILE64_SOURCE
-#include <sys/vfs.h>
-#endif
 #ifdef OSX
 #include <Carbon/Carbon.h>
+#elif defined(LINUX)
+#include <sys/vfs.h>
 #endif
 
 #ifdef USE_SDL
@@ -276,11 +271,6 @@ long CSystem::GetTimeMillis()
 //-----------------------------------------------------------------------------
 void CSystem::ShellExecute(const char *command, const char *file)
 {
-#ifdef OSX
-	char szCmd[1024];
-	V_snprintf( szCmd, sizeof( szCmd ), "open %s", file );
-	system( szCmd );
-#else
 	if ( V_strcmp( command, "open" ) != 0 )
 	{
 		// Nope
@@ -298,7 +288,7 @@ void CSystem::ShellExecute(const char *command, const char *file)
 	if ( pid == 0 )
 	{
 		// Child
-#if defined(LINUX) || defined(PLATFORM_BSD)
+#ifdef LINUX
 		// Escape steam runtime if necessary
 		const char *szSteamRuntime = getenv( "STEAM_RUNTIME" );
 		if ( szSteamRuntime )
@@ -320,13 +310,12 @@ void CSystem::ShellExecute(const char *command, const char *file)
 		execlp( szCommand, szCommand, file, (char *)0 );
 		Assert( !"execlp failed" );
 	}
-#endif
 }
 
 void CSystem::ShellExecuteEx( const char *command, const char *file, const char *pParams )
 {
 	NOTE_UNUSED( pParams );
-	CSystem::ShellExecute( command, file );
+	ShellExecute( command, file );
 }
 
 void CSystem::SetClipboardText(const char *text, int textLen)
@@ -594,14 +583,8 @@ int CSystem::GetAvailableDrives(char *buf, int bufLen)
 //-----------------------------------------------------------------------------
 double CSystem::GetFreeDiskSpace(const char *path)
 {
-#if __DARWIN_ONLY_64_BIT_INO_T || PLATFORM_BSD
-    // MoeMod: newer macOS only support 64bit, so no statfs64 is provided
-    struct statfs buf;
-    int ret = statfs( path, &buf );
-#else
 	struct statfs64 buf;
 	int ret = statfs64( path, &buf );
-#endif
 	if ( ret < 0 )
 		return 0.0;
 	return (double) ( buf.f_bsize * buf.f_bfree );

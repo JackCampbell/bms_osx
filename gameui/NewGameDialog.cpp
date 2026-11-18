@@ -29,7 +29,6 @@
 #include "CommentaryExplanationDialog.h"
 #include "vgui_controls/BitmapImagePanel.h"
 #include "BonusMapsDatabase.h"
-#include "gameui_proportional.h"
 
 #include <stdio.h>
 
@@ -162,7 +161,6 @@ public:
 
 		SetPaintBackgroundEnabled( false );
 
-#ifdef BYTEMATCH_RETAIL
 		// the image has the same name as the config file
 		char szMaterial[ MAX_PATH ];
 		Q_snprintf( szMaterial, sizeof(szMaterial), "chapters/%s", chapterConfigFile );
@@ -172,7 +170,6 @@ public:
 			*ext = 0;
 		}
 		m_pLevelPic->SetImage( szMaterial );
-#endif
 
 		KeyValues *pKeys = NULL;
 		if ( GameUI().IsConsoleUI() )
@@ -180,18 +177,6 @@ public:
 			pKeys = BasePanel()->GetConsoleControlSettings()->FindKey( "NewGameChapterPanel.res" );
 		}
 		LoadControlSettings( "Resource/NewGameChapterPanel.res", NULL, pKeys );
-
-#ifndef BYTEMATCH_RETAIL
-		// the image has the same name as the config file
-		char szMaterial[MAX_PATH];
-		Q_snprintf(szMaterial, sizeof(szMaterial), "chapters/%s", chapterConfigFile);
-		char* ext = strstr(szMaterial, ".");
-		if (ext)
-		{
-			*ext = 0;
-		}
-		m_pLevelPic->SetImage(szMaterial);
-#endif
 
 		int px, py;
 		m_pLevelPicBorder->GetPos( px, py );
@@ -540,28 +525,11 @@ CNewGameDialog::CNewGameDialog(vgui::Panel *parent, bool bCommentaryMode) : Base
 		return;
 	}
 
-#ifdef BYTEMATCH_RETAIL
-	const int indent = 8;
-	const int wide = 16;
-#else
-	int indent = 8;
-	if ( IsProportional() )
-	{
-		indent = scheme()->GetProportionalScaledValueEx( GetScheme(), indent );
-	}
-
-	int wide = 16;
-	if ( IsProportional() )
-	{
-		wide = scheme()->GetProportionalScaledValueEx( GetScheme(), wide );
-	}
-#endif
-
 	// Layout panel positions relative to the dialog center.
-	int panelWidth = m_ChapterPanels[0]->GetWide() + wide;
+	int panelWidth = m_ChapterPanels[0]->GetWide() + 16;
 	int dialogWidth = GetWide();
 	
-	m_PanelXPos[2] = ( dialogWidth - panelWidth ) / 2 + indent;
+	m_PanelXPos[2] = ( dialogWidth - panelWidth ) / 2 + 8;
 	
 	if (m_ChapterPanels.Count() > 1)
 	{
@@ -585,8 +553,8 @@ CNewGameDialog::CNewGameDialog(vgui::Panel *parent, bool bCommentaryMode) : Base
 
 	int panelHeight;
 	m_ChapterPanels[0]->GetSize( panelWidth, panelHeight );
-	m_pCenterBg->SetWide( panelWidth + wide);
-	m_pCenterBg->SetPos( m_PanelXPos[2] - indent, m_PanelYPos[2] - (m_pCenterBg->GetTall() - panelHeight) + indent );
+	m_pCenterBg->SetWide( panelWidth + 16 );
+	m_pCenterBg->SetPos( m_PanelXPos[2] - 8, m_PanelYPos[2] - (m_pCenterBg->GetTall() - panelHeight) + 8 );
 	m_pCenterBg->SetBgColor( Color( 190, 115, 0, 255 ) );
 
 	// start the first item selected
@@ -646,8 +614,7 @@ void CNewGameDialog::ApplySettings( KeyValues *inResourceData )
 {
 	BaseClass::ApplySettings( inResourceData );
 
-	int ypos = PROPORTIONAL_VALUE( inResourceData->GetInt( "chapterypos", 40 ) );
-
+	int ypos = inResourceData->GetInt( "chapterypos", 40 );
 	for ( int i = 0; i < NUM_SLOTS; ++i )
 	{
 		m_PanelYPos[i] = ypos;

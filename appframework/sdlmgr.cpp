@@ -4,10 +4,8 @@
 //
 //=============================================================================//
 
-#ifdef USE_SDL
 #include "SDL.h"
 #include "SDL_opengl.h"
-#endif
 
 #include "appframework/ilaunchermgr.h"
 #include "inputsystem/ButtonCode.h"
@@ -19,9 +17,6 @@
 
 #include "tier1/utllinkedlist.h"
 #include "tier1/convar.h"
-#ifdef TOGLES
-#include <EGL/egl.h>
-#endif
 
 // NOTE: This has to be the last file included! (turned off below, since this is included like a header)
 #include "tier0/memdbgon.h"
@@ -36,8 +31,8 @@
 #define GLMPRINTF(args)
 #endif
 
-#if defined( ANDROID )
-ConVar rawinput_set_one_time( "rawinput_set_one_time", "0", FCVAR_ARCHIVE|FCVAR_HIDDEN, "");
+#ifdef OSX
+ConVar osx_rawinput_set_one_time( "osx_rawinput_set_one_time", "0", FCVAR_ARCHIVE|FCVAR_HIDDEN, "");
 #endif
 
 ConVar gl_blit_halfx( "gl_blit_halfx", "0" );
@@ -59,24 +54,6 @@ COpenGLEntryPoints *gGL = NULL;
 
 const int kBogusSwapInterval = INT_MAX;
 
-#if defined ANDROID || defined TOGLES
-static void *l_gl4es = NULL;
-static void *l_egl = NULL;
-static void *l_gles = NULL;
-
-typedef void *(*t_glGetProcAddress)( const char * );
-typedef EGLBoolean (*t_eglBindAPI)(EGLenum api);
-typedef EGLBoolean (*t_eglInitialize)(EGLDisplay display, EGLint *major, EGLint *minor);
-typedef EGLDisplay (*t_eglGetDisplay)(NativeDisplayType native_display);
-typedef char const *(*t_eglQueryString)(EGLDisplay display, EGLint name);
-
-t_eglBindAPI _eglBindAPI;
-t_glGetProcAddress _glGetProcAddress;
-t_eglInitialize _eglInitialize;
-t_eglGetDisplay _eglGetDisplay;
-t_eglQueryString _eglQueryString;
-#endif
-
 /*
 From Ryan Gordon:
  
@@ -89,7 +66,7 @@ that Apple unhelpfully clamps you to vsync in this scenario, which would
 explain the 60fps max.
 
 There are a few options:
-- SDL_WAINDOW_FULLSCREEN mode will not use this new magic (only
+- SDL_WINDOW_FULLSCREEN mode will not use this new magic (only
 SDL_WINDOW_FULLSCREEN_DESKTOP), but that brings other problems and I
 wouldn't recommend a drastic change like that.
 
@@ -191,31 +168,11 @@ void	CheckGLError( int line )
 void *VoidFnPtrLookup_GlMgr(const char *fn, bool &okay, const bool bRequired, void *fallback)
 {
 	void *retval = NULL;
-
-#ifndef TOGLES // TODO(nillerusr): remove this hack
 	if ((!okay) && (!bRequired))  // always look up if required (so we get a complete list of crucial missing symbols).
 		return NULL;
-#endif
 
 	// The SDL path would work on all these platforms, if we were using SDL there, too...
-
-
-#if defined ANDROID || defined TOGLES
-	// SDL does the right thing, so we never need to use tier0 in this case.
-	if( _glGetProcAddress )
-	{
-		retval = _glGetProcAddress(fn);
-
-		if( !retval && l_gles )
-			retval = dlsym( l_gles, fn );
-	}
-	//printf("CDynamicFunctionOpenGL: SDL_GL_GetProcAddress(\"%s\") returned %p\n", fn, retval);
-	if ((retval == NULL) && (fallback != NULL))
-	{
-		//printf("CDynamicFunctionOpenGL: Using fallback %p for \"%s\"\n", fallback, fn);
-		retval = fallback;
-	}
-#elif defined( USE_SDL )
+#if defined( USE_SDL )
 	// SDL does the right thing, so we never need to use tier0 in this case.
 	retval = SDL_GL_GetProcAddress(fn);
 	//printf("CDynamicFunctionOpenGL: SDL_GL_GetProcAddress(\"%s\") returned %p\n", fn, retval);
@@ -231,18 +188,13 @@ void *VoidFnPtrLookup_GlMgr(const char *fn, bool &okay, const bool bRequired, vo
 	// Note that a non-NULL response doesn't mean it's safe to call the function!
 	//  You always have to check that the extension is supported;
 	//  an implementation MAY return NULL in this case, but it doesn't have to (and doesn't, with the DRI drivers).
-
-#ifdef TOGLES // TODO(nillerusr): remove this hack
-	okay = retval != NULL;
-#else
 	okay = (okay && (retval != NULL));
-#endif
 	if (bRequired && !okay)
 	{
 		// We can't continue execution, because one or more GL function pointers will be NULL.
 		Error( "Could not find required OpenGL entry point '%s'! Either your video card is unsupported, or your OpenGL driver needs to be updated.\n", fn);
 	}
-
+	
 	return retval;
 }
 
@@ -267,10 +219,10 @@ public:
 	
 	virtual void IncWindowRefCount();
 	virtual void DecWindowRefCount();
-
+				
 	// Get the next N events. The function returns the number of events that were filled into your array.
 	virtual int GetEvents( CCocoaEvent *pEvents, int nMaxEventsToReturn, bool debugEvents = false );
-#if defined(LINUX) || defined(PLATFORM_BSD)
+#ifdef LINUX
 	virtual int PeekAndRemoveKeyboardEvents( bool *pbEsc, bool *pbReturn, bool *pbSpace, bool debugEvent = false );
 #endif
 
@@ -403,12 +355,7 @@ private:
 	Uint32 m_MouseButtonDownTimeStamp;
 	int m_MouseButtonDownX;
 	int m_MouseButtonDownY;
-
-#ifdef ANDROID
-	bool m_bResetVsync;
-	int m_nFramesToSkip;
-#endif
-
+			
 	double m_flPrevGLSwapWindowTime;
 };
 
@@ -526,11 +473,7 @@ InitReturnVal_t CSDLMgr::Init()
 			SDL_GL_SetAttribute( SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_DEBUG_FLAG );
 		}
 
-#if defined( TOGLES )
-		if (SDL_GL_LoadLibrary("libGLESv3.so") == -1)
-#else
 		if (SDL_GL_LoadLibrary(NULL) == -1)
-#endif
 			Error( "SDL_GL_LoadLibrary(NULL) failed: %s", SDL_GetError() );
 #endif
 	}
@@ -582,81 +525,23 @@ InitReturnVal_t CSDLMgr::Init()
 	m_MouseButtonDownTimeStamp = 0;
 	m_MouseButtonDownX = 0;
 	m_MouseButtonDownY = 0;
-
+		
 	m_bExpectSyntheticMouseMotion = false;
 	m_nMouseTargetX = 0;
 	m_nMouseTargetY = 0;
 	m_nWarpDelta = 0;
 	m_bRawInput = false;
-
-#ifdef ANDROID
-	m_nFramesToSkip = 0;
-	m_bResetVsync = false;
-#endif
-
+			
 	m_flPrevGLSwapWindowTime = 0.0f;
-
+		
 	memset(m_pixelFormatAttribs, '\0', sizeof (m_pixelFormatAttribs));
 
 	int *attCursor = m_pixelFormatAttribs;
 
-#define SET_GL_ATTR(key,value) \
-	*(attCursor++) = (int) (key); \
-	*(attCursor++) = (int) (value);
+	#define SET_GL_ATTR(key,value) \
+	    *(attCursor++) = (int) (key); \
+	    *(attCursor++) = (int) (value);
 
-
-#ifdef TOGLES
-	l_egl = dlopen("libEGL.so", RTLD_LAZY);
-	l_gles = dlopen("libGLESv3.so", RTLD_LAZY);
-
-	if( l_egl )
-	{
-		_glGetProcAddress = (t_glGetProcAddress)dlsym(l_egl, "eglGetProcAddress");
-	}
-
-	SET_GL_ATTR(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
-	SET_GL_ATTR(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
-	SET_GL_ATTR(SDL_GL_CONTEXT_MINOR_VERSION, 0);
-
-	_eglInitialize = (t_eglInitialize)dlsym(l_egl, "eglInitialize");
-	_eglGetDisplay = (t_eglGetDisplay)dlsym(l_egl, "eglGetDisplay");
-	_eglQueryString = (t_eglQueryString)dlsym(l_egl, "eglQueryString");
-
-	if( _eglInitialize && _eglInitialize && _eglQueryString )
-	{
-		EGLDisplay display = _eglGetDisplay(EGL_DEFAULT_DISPLAY);
-		if( _eglInitialize(display, NULL, NULL) != -1
-			&& strstr(_eglQueryString(display, EGL_EXTENSIONS) ,"EGL_KHR_gl_colorspace") )
-				SET_GL_ATTR(SDL_GL_FRAMEBUFFER_SRGB_CAPABLE, 1)
-	}
-#elif ANDROID
-	bool m_bOGL = false;
-
-	l_egl = dlopen("libEGL.so", RTLD_LAZY);
-
-	if( l_egl )
-	{
-		_eglBindAPI = (t_eglBindAPI)dlsym(l_egl, "eglBindAPI");
-
-		if( _eglBindAPI && _eglBindAPI(EGL_OPENGL_API) )
-		{
-			Msg("OpenGL support found!\n");
-			m_bOGL = true;
-		}
-	}
-
-
-	if( m_bOGL )
-	{
-		_glGetProcAddress = (t_glGetProcAddress)dlsym(l_egl, "eglGetProcAddress");
-		SET_GL_ATTR(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
-	}
-	else
-	{
-		l_gl4es = dlopen("libgl4es.so", RTLD_LAZY);
-		_glGetProcAddress = (t_glGetProcAddress)dlsym(l_gl4es, "gl4es_glGetProcAddress");
-	}
-#endif
 	SET_GL_ATTR(SDL_GL_RED_SIZE, 8);
 	SET_GL_ATTR(SDL_GL_GREEN_SIZE, 8);
 	SET_GL_ATTR(SDL_GL_BLUE_SIZE, 8);
@@ -680,15 +565,11 @@ InitReturnVal_t CSDLMgr::Init()
 	//  GL entry points, but the game hasn't made a window yet. So it's time
 	//  to make a window! We make a 640x480 one here, and later, when asked
 	//  to really actually make a window, we just resize the one we built here.
-#ifdef BYTEMATCH_RETAIL
 	if ( !CreateHiddenGameWindow( "", 640, 480 ) )
-#else
-	if ( !CreateHiddenGameWindow( "", 1280, 720 ) )
-#endif
 		Error( "CreateGameWindow failed" );
-
+	
 	SDL_HideWindow( m_Window );
-
+	
 	return INIT_OK;
 }
 
@@ -718,11 +599,7 @@ void CSDLMgr::Shutdown()
 	SDLAPP_FUNC;
 
 	if (gGL && m_readFBO)
-#ifdef TOGLES
-		gGL->glDeleteFramebuffers(1, &m_readFBO);
-#else
 		gGL->glDeleteFramebuffersEXT(1, &m_readFBO);
-#endif
 	m_readFBO = 0;
 
 	if ( m_Window )
@@ -828,7 +705,7 @@ bool CSDLMgr::CreateHiddenGameWindow( const char *pTitle, int width, int height 
 #if defined( DX_TO_GL_ABSTRACTION )
 	flags |= SDL_WINDOW_OPENGL;
 #endif
-	m_Window = SDL_CreateWindow( pTitle, x, y, width, height, flags );
+	m_Window = SDL_CreateWindow( pTitle, x, y, width, height,  flags );
 
 	if (m_Window == NULL)
 		Error( "Failed to create SDL window: %s", SDL_GetError() );
@@ -863,16 +740,6 @@ bool CSDLMgr::CreateHiddenGameWindow( const char *pTitle, int width, int height 
 
 	SDL_GL_MakeCurrent(m_Window, m_GLContext);
 
-#if defined ANDROID && !defined TOGLES
-	if( l_gl4es )
-	{
-		_glGetProcAddress = (t_glGetProcAddress)dlsym(l_gl4es, "gl4es_GetProcAddress" );
-		void (*initialize_gl4es)( );
-		initialize_gl4es = (void(*)())dlsym(l_gl4es, "initialize_gl4es" );
-		initialize_gl4es();
-	}
-#endif
-
 	// !!! FIXME: note for later...we never delete this context anywhere, I think.
 	// !!! FIXME:  when we do get around to that, don't forget to delete/NULL gGL!
 
@@ -888,14 +755,12 @@ bool CSDLMgr::CreateHiddenGameWindow( const char *pTitle, int width, int height 
 	// If we specified -gl_debug, make sure the extension string is present now.
 	if ( CommandLine()->FindParm( "-gl_debug" ) )
 	{
-#ifndef TOGLES
 		Assert( V_strstr(pszString, "GL_ARB_debug_output") );
-#endif
 	}
 #endif // DBGFLAG_ASSERT
 
 	gGL = GetOpenGLEntryPoints(VoidFnPtrLookup_GlMgr);
-
+	
 	// It is now safe to call any base GL entry point that's supplied by gGL.
 	// You still need to explicitly test for extension entry points, though!
 
@@ -915,11 +780,7 @@ bool CSDLMgr::CreateHiddenGameWindow( const char *pTitle, int width, int height 
 		DebugPrintf("\n");
 	}
 
-#ifdef TOGLES
-	gGL->glGenFramebuffers(1, &m_readFBO);
-#else
 	gGL->glGenFramebuffersEXT(1, &m_readFBO);
-#endif
 
 	gGL->glViewport(0, 0, width, height);    /* Reset The Current Viewport And Perspective Transformation */
 	gGL->glScissor(0, 0, width, height);    /* Reset The Current Viewport And Perspective Transformation */
@@ -1018,7 +879,7 @@ int CSDLMgr::GetEvents( CCocoaEvent *pEvents, int nMaxEventsToReturn, bool debug
 	return nToWrite;
 }
 
-#if defined(LINUX) || defined(PLATFORM_BSD)
+#ifdef LINUX
 
 int CSDLMgr::PeekAndRemoveKeyboardEvents( bool *pbEsc, bool *pbReturn, bool *pbSpace, bool debugEvent )
 {
@@ -1096,10 +957,10 @@ void CSDLMgr::PostEvent( const CCocoaEvent &theEvent, bool debugEvent )
 	SDLAPP_FUNC;
 
 	m_CocoaEventsMutex.Lock();
-
+	
 	CUtlLinkedList<CCocoaEvent,int> &queue = debugEvent ? m_CocoaEvents : m_DebugEvents;
 	queue.AddToTail( theEvent );
-
+	
 	m_CocoaEventsMutex.Unlock();
 }
 
@@ -1153,15 +1014,17 @@ void CSDLMgr::OnFrameRendered()
 
 		ConVarRef rawinput( "m_rawinput" );
 
-#if defined( ANDROID )
-		// We default raw input to on on Android and set it one time for all users since
+		
+#ifdef OSX
+		// We default raw input to on on Mac and set it one time for all users since
 		// it didn't used to be the default.
-		if ( !rawinput_set_one_time.GetBool() )
+		if ( !osx_rawinput_set_one_time.GetBool() )
 		{
-			rawinput_set_one_time.SetValue( 1 );
+			osx_rawinput_set_one_time.SetValue( 1 );
 			rawinput.SetValue( 1 );
 		}
 #endif
+
 		m_bRawInput = !m_bCursorVisible && rawinput.IsValid() && rawinput.GetBool();
 
 		SDL_bool bWindowGrab = !m_bCursorVisible ? SDL_TRUE : SDL_FALSE;
@@ -1264,17 +1127,6 @@ void CSDLMgr::ShowPixels( CShowPixelsParams *params )
 			// bind a quickie FBO to enclose the source texture
 			GLint	myreadfb = 1000;
 
-#ifdef TOGLES
-			glBindFramebuffer( GL_READ_FRAMEBUFFER, myreadfb);
-			CheckGLError( __LINE__ );
-
-			glBindFramebuffer( GL_DRAW_FRAMEBUFFER, 0);		// to the default FB/backbuffer
-			CheckGLError( __LINE__ );
-
-			// attach source tex to source FB
-			glFramebufferTexture2D( GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, params->m_srcTexName, 0);
-			CheckGLError( __LINE__ );
-#else
 			glBindFramebufferEXT( GL_READ_FRAMEBUFFER_EXT, myreadfb);
 			CheckGLError( __LINE__ );
 
@@ -1284,7 +1136,6 @@ void CSDLMgr::ShowPixels( CShowPixelsParams *params )
 			// attach source tex to source FB
 			glFramebufferTexture2DEXT( GL_READ_FRAMEBUFFER_EXT, GL_COLOR_ATTACHMENT0_EXT, GL_TEXTURE_2D, params->m_srcTexName, 0);
 			CheckGLError( __LINE__ );
-#endif
 
 			// blit
 
@@ -1319,23 +1170,6 @@ void CSDLMgr::ShowPixels( CShowPixelsParams *params )
 			// go NEAREST if sizes match
 			GLenum filter = ( ((srcxmax-srcxmin)==(dstxmax-dstxmin)) && ((srcymax-srcymin)==(dstymax-dstymin)) ) ? GL_NEAREST : GL_LINEAR;
 
-#ifdef TOGLES
-			glBlitFramebuffer(
-					/* src min and maxes xy xy */ srcxmin, srcymin,				srcxmax,srcymax,
-					/* dst min and maxes xy xy */ dstxmin, dstymax,				dstxmax,dstymin,		// note yflip here
-					GL_COLOR_BUFFER_BIT, filter );
-			CheckGLError( __LINE__ );
-
-			// detach source tex
-			glFramebufferTexture2D( GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
-			CheckGLError( __LINE__ );
-
-			glBindFramebuffer( GL_READ_FRAMEBUFFER, 0);
-			CheckGLError( __LINE__ );
-
-			glBindFramebuffer( GL_DRAW_FRAMEBUFFER, 0);		// to the default FB/backbuffer
-			CheckGLError( __LINE__ );
-#else
 			glBlitFramebufferEXT(
 					/* src min and maxes xy xy */ srcxmin, srcymin,				srcxmax,srcymax,
 					/* dst min and maxes xy xy */ dstxmin, dstymax,				dstxmax,dstymin,		// note yflip here
@@ -1351,7 +1185,6 @@ void CSDLMgr::ShowPixels( CShowPixelsParams *params )
 
 			glBindFramebufferEXT( GL_DRAW_FRAMEBUFFER_EXT, 0);		// to the default FB/backbuffer
 			CheckGLError( __LINE__ );
-#endif
 
 		}
 		else
@@ -1445,20 +1278,6 @@ void CSDLMgr::ShowPixels( CShowPixelsParams *params )
 
 	m_flPrevGLSwapWindowTime = tm.GetDurationInProgress().GetMillisecondsF();
 
-#ifdef ANDROID
-	// ADRENO GPU MOMENT, SKIP 5 FRAMES
-	if( m_bResetVsync )
-	{
-		if( m_nFramesToSkip <= 0 )
-		{
-			SDL_GL_SetSwapInterval(swapInterval);
-			m_bResetVsync = false;
-		}
-		else
-			m_nFramesToSkip--;
-	}
-#endif
-
 	CheckGLError( __LINE__ );
 }
 #endif // DX_TO_GL_ABSTRACTION
@@ -1481,10 +1300,8 @@ void CSDLMgr::SetWindowFullScreen( bool bFullScreen, int nWidth, int nHeight )
 
 		mode.format = (Uint32)SDL_PIXELFORMAT_RGBX8888;
 
-#ifdef BYTEMATCH_RETAIL
 		m_flMouseXScale = ( float )nWidth / ( float )mode.w;
 		m_flMouseYScale = ( float )nHeight / ( float )mode.h;
-#endif
 	}
 	else
 	{
@@ -1493,10 +1310,8 @@ void CSDLMgr::SetWindowFullScreen( bool bFullScreen, int nWidth, int nHeight )
 		mode.w = nWidth;
 		mode.h = nHeight;
 		mode.driverdata = 0;
-#ifdef BYTEMATCH_RETAIL
 		m_flMouseXScale = 1.0f;
 		m_flMouseYScale = 1.0f;
-#endif
 	}
 
 	SDL_SetWindowDisplayMode( m_Window, &mode );
@@ -1543,33 +1358,6 @@ void CSDLMgr::SetWindowFullScreen( bool bFullScreen, int nWidth, int nHeight )
 
 		m_bFullScreen = bFullScreen;
 	}
-
-#ifndef BYTEMATCH_RETAIL
-	if (bFullScreen)
-	{
-		int drawableW, drawableH;
-		SDL_GL_GetDrawableSize(m_Window, &drawableW, &drawableH);
-
-		if ( drawableW > 0 && drawableH > 0 )
-		{
-			// Use drawable size for accurate mouse scaling, including macOS devices
-			// with camera notch
-			m_flMouseXScale = (float)nWidth / (float)drawableW;
-			m_flMouseYScale = (float)nHeight / (float)drawableH;
-		}
-		else {
-			// Fallback to mode dimensions if drawable size unavailable
-			m_flMouseXScale = (float)nWidth / (float)mode.w;
-			m_flMouseYScale = (float)nHeight / (float)mode.h;
-		}
-	}
-	else 
-	{
-		// Use 1:1 scaling for windowed mode
-		m_flMouseXScale = 1.0f;
-		m_flMouseYScale = 1.0f;
-	}
-#endif
 }
 
 
@@ -1632,6 +1420,16 @@ void CSDLMgr::handleKeyInput( const SDL_Event &event )
 
 	Assert( ( event.type == SDL_KEYDOWN ) || ( event.type == SDL_KEYUP ) );
 
+#ifdef OSX
+	if ( event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_TAB &&
+	     SDL_GetModState()&KMOD_GUI && CommandLine()->FindParm( "-exclusivefs" ) )
+	{
+		// If we're in exclusive fullscreen mode, and they command-tab, handle
+		// that by forcing minimization of the window.
+		SDL_MinimizeWindow( m_Window );
+	}
+#endif
+
 	const bool bPressed = ( event.type == SDL_KEYDOWN );
 
 	// !!! FIXME: we should be getting text input from a different event...
@@ -1640,6 +1438,35 @@ void CSDLMgr::handleKeyInput( const SDL_Event &event )
 	theEvent.m_VirtualKeyCode = event.key.keysym.scancode;
 	theEvent.m_UnicodeKey = 0;
 	theEvent.m_UnicodeKeyUnmodified = 0;
+
+	// Testing for non-qwerty keyboards: work out the key name and use this to
+	// calculate the scancode.
+	if ( CommandLine()->FindParm( "-nonqwerty" ) )
+	{
+		const char* keyname = SDL_GetKeyName( event.key.keysym.sym );
+		if ( keyname != NULL && strlen( keyname ) == 1) {
+			const char c = *keyname;
+			if ( c >= 'A' && c <= 'Z' )
+			{
+				theEvent.m_VirtualKeyCode = SDL_SCANCODE_A + ( c - 'A' );
+			}
+			else
+			{
+				switch( c )
+				{
+					case '=': theEvent.m_VirtualKeyCode = SDL_SCANCODE_EQUALS; break;
+					case '-': theEvent.m_VirtualKeyCode = SDL_SCANCODE_MINUS; break;
+					case '[': theEvent.m_VirtualKeyCode = SDL_SCANCODE_LEFTBRACKET; break;
+					case ']': theEvent.m_VirtualKeyCode = SDL_SCANCODE_RIGHTBRACKET; break;
+					case ';': theEvent.m_VirtualKeyCode = SDL_SCANCODE_SEMICOLON; break;
+					case '\'': theEvent.m_VirtualKeyCode = SDL_SCANCODE_APOSTROPHE; break;
+					case ',': theEvent.m_VirtualKeyCode = SDL_SCANCODE_COMMA; break;
+					case '.': theEvent.m_VirtualKeyCode = SDL_SCANCODE_PERIOD; break;
+					case '/': theEvent.m_VirtualKeyCode = SDL_SCANCODE_SLASH; break;
+				}
+			}
+		}
+	}
 
 	// key modifiers aren't necessarily reliable in all the cases we'd want, so track it ourselves.
 	const uint32_t ModCAPSLOCK = (1 << 0);
@@ -1906,9 +1733,6 @@ void CSDLMgr::PumpWindowsMessageLoop()
 					}
 					case SDL_WINDOWEVENT_FOCUS_GAINED:
 					{
-#ifdef ANDROID
-						m_bResetVsync = true; m_nFramesToSkip = 3;
-#endif
 						m_bHasFocus = true;
 						SDL_ShowCursor( m_bCursorVisible ? 1 : 0 );
 						CCocoaEvent theEvent;
@@ -1981,6 +1805,7 @@ void CSDLMgr::PumpWindowsMessageLoop()
 				}
 				break;
 			}
+
 			case SDL_QUIT:
 			{
 				CCocoaEvent theEvent;
@@ -1988,6 +1813,7 @@ void CSDLMgr::PumpWindowsMessageLoop()
 				PostEvent( theEvent );
 				break;
 			}
+
 			default:
 				break;
 		}
@@ -2023,11 +1849,7 @@ void CSDLMgr::DecWindowRefCount()
 
 		if ( gGL && m_readFBO )
 		{
-#ifdef TOGLES
-			gGL->glDeleteFramebuffers( 1, &m_readFBO );
-#else
 			gGL->glDeleteFramebuffersEXT( 1, &m_readFBO );
-#endif
 		}
 		m_readFBO = 0;
 								
@@ -2245,8 +2067,8 @@ GLMDisplayDB *CSDLMgr::GetDisplayDB( void )
 	return m_displayDB;
 }
 
-#if !defined( OSX ) || defined( TOGL_OSX )
-#include "glmdisplaydb_linuxwin.inl"
+#ifndef OSX
+# include "glmdisplaydb_linuxwin.inl"
 #endif
 
 

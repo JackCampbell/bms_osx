@@ -21,8 +21,6 @@
 #include "tier1/checksum_md5.h"
 #include "tier1/refcount.h"
 
-#include <time.h>
-
 #ifdef _WIN32
 #pragma once
 #endif
@@ -523,7 +521,7 @@ public:
 	virtual bool			IsFileWritable( char const *pFileName, const char *pPathID = 0 ) = 0;
 	virtual bool			SetFileWritable( char const *pFileName, bool writable, const char *pPathID = 0 ) = 0;
 
-	virtual time_t			GetFileTime( const char *pFileName, const char *pPathID = 0 ) = 0;
+	virtual long			GetFileTime( const char *pFileName, const char *pPathID = 0 ) = 0;
 
 	//--------------------------------------------------------
 	// Reads/writes files to utlbuffers. Use this for optimal read performance when doing open/read/close
@@ -618,7 +616,7 @@ public:
 	// File I/O and info
 	virtual bool			IsDirectory( const char *pFileName, const char *pathID = 0 ) = 0;
 
-	virtual void			FileTimeToString( char* pStrip, int maxCharsIncludingTerminator, time_t fileTime ) = 0;
+	virtual void			FileTimeToString( char* pStrip, int maxCharsIncludingTerminator, long fileTime ) = 0;
 
 	//--------------------------------------------------------
 	// Open file operations
@@ -846,7 +844,7 @@ public:
 	}
 
 	virtual int			GetPathIndex( const FileNameHandle_t &handle ) = 0;
-	virtual time_t		GetPathTime( const char *pPath, const char *pPathID ) = 0;
+	virtual long		GetPathTime( const char *pPath, const char *pPathID ) = 0;
 
 	virtual DVDMode_t	GetDVDMode() = 0;
 
@@ -921,18 +919,13 @@ public:
 	// Called when we unload a file, to remove that file's info for pure server purposes.
 	virtual void			NotifyFileUnloaded( const char *pszFilename, const char *pPathId ) = 0;
 
-	// Anniversary additions (retail slots 112-122)
-	virtual void			SetCurrentGameExpansionId( const char *pszExpansionId ) = 0;
-	virtual bool			GetCurrentGameExpansionId( char *pszExpansionId, int nMaxLen ) = 0;
-	virtual void			UpdateSearchPathsForCurrentGameExpansion() = 0;
-	virtual void			AddGameAndModSearchPathsFromGameInfo( const char *pszGameDir, const char *pszModDir, KeyValues *pGameInfo ) = 0;
-	virtual void			SetUseLowViolancePaths( bool bUseLowViolence ) = 0;
-	virtual void			SetUseHDMount( bool bUseHD ) = 0;
-	virtual void			SetAudioLanguageOverride( const char *pszLanguage ) = 0;
-	virtual int				GetSearchPaths2( const char *pszPathID, bool bGetPackFiles, CUtlVector< CUtlString > &searchPaths ) = 0;
-	virtual bool			GetFontTempFile( const char *pszFontFile, char *pszTempFile, int nMaxLen ) = 0;
-	virtual void			PushNoFinishAllOnSearchPaths() = 0;
-	virtual void			PopNoFinishAllOnSearchPaths() = 0;
+	// Returns true on successfully retrieve case-sensitive full path, otherwise false
+	// Prefer using the GetCaseCorrectFullPath template wrapper to calling this directly
+	virtual bool			GetCaseCorrectFullPath_Ptr( const char *pFullPath, OUT_Z_CAP( maxLenInChars ) char *pDest, int maxLenInChars ) = 0;
+	template <size_t maxLenInChars> bool GetCaseCorrectFullPath( const char *pFullPath, OUT_Z_ARRAY char( &pDest )[maxLenInChars] )
+	{
+		return GetCaseCorrectFullPath_Ptr( pFullPath, pDest, (int)maxLenInChars );
+	}
 };
 
 //-----------------------------------------------------------------------------

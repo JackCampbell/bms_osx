@@ -16,14 +16,8 @@
 #include "appframework/IAppSystem.h"
 
 #if defined( DX_TO_GL_ABSTRACTION )
-
-#if defined( TOGL_OSX )
-#include "togl/osx/glmgrbasics.h"
-#include "togl/osx/glmdisplay.h"
-#else
 #include "togl/linuxwin/glmgrbasics.h"
 #include "togl/linuxwin/glmdisplay.h"
-#endif
 
 class GLMDisplayDB;
 class CShowPixelsParams;
@@ -57,7 +51,7 @@ public:
 		
 	// Get the next N events. The function returns the number of events that were filled into your array.
 	virtual int GetEvents( CCocoaEvent *pEvents, int nMaxEventsToReturn, bool debugEvents = false ) = 0;
-#if defined(LINUX) || defined(PLATFORM_BSD)
+#ifdef LINUX
 	virtual int PeekAndRemoveKeyboardEvents( bool *pbEsc, bool *pbReturn, bool *pbSpace, bool debugEvents = false ) = 0;
 #endif
 

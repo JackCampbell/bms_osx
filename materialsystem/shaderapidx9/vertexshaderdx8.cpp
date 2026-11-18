@@ -160,12 +160,14 @@ static FILE *GetDebugFileHandle( void )
 #ifdef DX_TO_GL_ABSTRACTION
 	// mat_autoload_glshaders instructs the engine to load a cached shader table at startup
 	// it will try for glshaders.cfg first, then fall back to glbaseshaders.cfg if not found
+ConVar mat_autoload_glshaders( "mat_autoload_glshaders", "1" );
+
 	// mat_autosave_glshaders instructs the engine to save out the shader table at key points
 	// to the filename glshaders.cfg
 	//
+ConVar mat_autosave_glshaders( "mat_autosave_glshaders", "1" );
 
-	ConVar mat_autosave_glshaders( "mat_autosave_glshaders", "1" );
-	ConVar mat_autoload_glshaders( "mat_autoload_glshaders", "1" );
+
 #endif
 //-----------------------------------------------------------------------------
 // Explicit instantiation of shader buffer implementation
@@ -615,7 +617,7 @@ private:
 		ShaderStaticCombos_t	m_ShaderStaticCombos;
 		DWORD					m_Flags;
 		int						m_nRefCount;
-		uintp			m_hShaderFileCache;
+		unsigned int			m_hShaderFileCache;
 
 		// for queued loading, bias an aligned optimal buffer forward to correct location
 		int						m_nDataOffset;
@@ -938,8 +940,7 @@ void CShaderManager::Shutdown()
 	}
 #endif
 
-#if defined (DX_TO_GL_ABSTRACTION) && !defined (ANDROID)
-
+#ifdef DX_TO_GL_ABSTRACTION
 	if (mat_autosave_glshaders.GetInt())
 	{
 		SaveShaderCache("glshaders.cfg");
@@ -1017,7 +1018,7 @@ void CShaderManager::DestroyVertexShader( VertexShaderHandle_t hShader )
 	if ( hShader == VERTEX_SHADER_HANDLE_INVALID )
 		return;
 
-	VertexShaderIndex_t i = (VertexShaderIndex_t)(uintp)hShader;
+	VertexShaderIndex_t i = (VertexShaderIndex_t)hShader;
 	IDirect3DVertexShader9 *pVertexShader = m_RawVertexShaderDict[ i ];
 
 	UnregisterVS( pVertexShader );
@@ -1053,7 +1054,7 @@ void CShaderManager::DestroyPixelShader( PixelShaderHandle_t hShader )
 	if ( hShader == PIXEL_SHADER_HANDLE_INVALID )
 		return;
 
-	PixelShaderIndex_t i = (PixelShaderIndex_t)(uintp)hShader;
+	PixelShaderIndex_t i = (PixelShaderIndex_t)hShader;
 	IDirect3DPixelShader9 *pPixelShader = m_RawPixelShaderDict[ i ];
 
 	UnregisterPS( pPixelShader );
@@ -2317,7 +2318,7 @@ bool CShaderManager::CreateDynamicCombos_Ver5( void *pContext, uint8 *pComboBuff
 			{
 				nBlockSize &= 0x3fffffff;
 
-				size_t nOutsize = CLZMA().Uncompress(
+				size_t nOutsize = CLZMA::Uncompress(
 					reinterpret_cast<uint8 *>( pCompressedShaders ),
 					pUnpackBuffer );
 				pCompressedShaders += nBlockSize;
@@ -2522,7 +2523,7 @@ bool CShaderManager::LoadAndCreateShaders( ShaderLookup_t &lookup, bool bVertexS
 	ShaderFileCache_t fileCacheLookup;
 	fileCacheLookup.m_Name = lookup.m_Name;
 	fileCacheLookup.m_bVertexShader = bVertexShader;
-	intp fileCacheIndex = m_ShaderFileCache.Find( fileCacheLookup );
+	int fileCacheIndex = m_ShaderFileCache.Find( fileCacheLookup );
 	if ( fileCacheIndex == m_ShaderFileCache.InvalidIndex() )
 	{
 		// not found, create a new entry
@@ -3286,7 +3287,7 @@ void CShaderManager::SetVertexShaderState( HardwareShader_t shader, DataCacheHan
 
 void CShaderManager::BindVertexShader( VertexShaderHandle_t hVertexShader )
 {
-	HardwareShader_t hHardwareShader = m_RawVertexShaderDict[ (VertexShaderIndex_t)(uintp)hVertexShader] ;
+	HardwareShader_t hHardwareShader = m_RawVertexShaderDict[ (VertexShaderIndex_t)hVertexShader] ;
 	SetVertexShaderState( hHardwareShader );
 }
 
@@ -3395,7 +3396,7 @@ void CShaderManager::SetPixelShaderState( HardwareShader_t shader, DataCacheHand
 
 void CShaderManager::BindPixelShader( PixelShaderHandle_t hPixelShader )
 {
-	HardwareShader_t hHardwareShader = m_RawPixelShaderDict[ (PixelShaderIndex_t)(uintp)hPixelShader ];
+	HardwareShader_t hHardwareShader = m_RawPixelShaderDict[ (PixelShaderIndex_t)hPixelShader ];
 	SetPixelShaderState( hHardwareShader );
 }
 
@@ -3594,7 +3595,7 @@ void CShaderManager::SpewVertexAndPixelShaders( void )
 {
 	// only spew a populated shader file cache
 	Msg( "\nShader File Cache:\n" );
-	for ( intp cacheIndex = m_ShaderFileCache.Head();
+	for ( int cacheIndex = m_ShaderFileCache.Head(); 
 		 cacheIndex != m_ShaderFileCache.InvalidIndex();
 		 cacheIndex = m_ShaderFileCache.Next( cacheIndex ) )
 	{
@@ -3753,10 +3754,6 @@ CON_COMMAND( mat_shadercount, "display count of all shaders and reset that count
 #if defined( DX_TO_GL_ABSTRACTION )
 void	CShaderManager::DoStartupShaderPreloading()
 {
-#ifdef ANDROID // Too slow
-	return;
-#endif
-
 	if (mat_autoload_glshaders.GetInt())
 	{
 		double flStartTime = Plat_FloatTime();

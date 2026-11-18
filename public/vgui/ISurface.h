@@ -51,7 +51,7 @@ typedef unsigned long HFont;
 
 struct Vertex_t
 {
-	Vertex_t() = default;
+	Vertex_t() {}
 	Vertex_t( const Vector2D &pos, const Vector2D &coord = Vector2D( 0, 0 ) )
 	{
 		m_Position = pos;
@@ -383,7 +383,7 @@ public:
 
 	virtual const char *GetWebkitHTMLUserAgentString() = 0;
 
-	virtual void *AccessChromeHTMLController() = 0;
+	virtual void *Deprecated_AccessChromeHTMLController() = 0;
 
 	// the origin of the viewport on the framebuffer (Which might not be 0,0 for stereo)
 	virtual void SetFullscreenViewport( int x, int y, int w, int h ) = 0; // this uses NULL for the render target.

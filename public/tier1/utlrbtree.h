@@ -550,15 +550,15 @@ inline	bool CUtlRBTree<T, I, L, M>::IsLeaf( I i ) const
 //-----------------------------------------------------------------------------
 
 template < class T, class I, typename L, class M >
-inline	bool CUtlRBTree<T, I, L, M>::IsValidIndex( I i ) const 
-{ 
+inline	bool CUtlRBTree<T, I, L, M>::IsValidIndex( I i ) const
+{
 	if ( !m_Elements.IsIdxValid( i ) )
 		return false;
 
-	if ( m_Elements.IsIdxAfter( i, m_LastAlloc ) )
+	if ( m_LastAlloc == m_Elements.InvalidIndex() || m_Elements.IsIdxAfter( i, m_LastAlloc ) )
 		return false; // don't read values that have been allocated, but not constructed
 
-	return LeftChild(i) != i; 
+	return LeftChild(i) != i;
 }
 
 
@@ -664,11 +664,8 @@ inline void CUtlRBTree<T, I, L, M>::SetColor( I i, typename CUtlRBTree<T, I, L, 
 //-----------------------------------------------------------------------------
 // Allocates/ deallocates nodes
 //-----------------------------------------------------------------------------
-#ifdef _WIN32
 #pragma warning(push)
 #pragma warning(disable:4389) // '==' : signed/unsigned mismatch
-#endif
-
 template < class T, class I, typename L, class M >
 I  CUtlRBTree<T, I, L, M>::NewNode()
 {
@@ -713,9 +710,7 @@ I  CUtlRBTree<T, I, L, M>::NewNode()
 
 	return elem;
 }
-#ifdef _WIN32
 #pragma warning(pop)
-#endif
 
 template < class T, class I, typename L, class M >
 void  CUtlRBTree<T, I, L, M>::FreeNode( I i )
@@ -1155,6 +1150,11 @@ void CUtlRBTree<T, I, L, M>::RemoveAll()
 
 	// Clear everything else out
 	m_Root = InvalidIndex(); 
+	// Technically, this iterator could become invalid. It will not, because it's 
+	// always the same iterator. If we don't clear this here, the state of this
+	// container will be invalid after we start inserting elements again.
+	m_LastAlloc = m_Elements.InvalidIterator();
+	m_FirstFree = InvalidIndex();
 	m_NumElements = 0;
 
 	Assert( IsValid() );
@@ -1168,9 +1168,7 @@ template < class T, class I, typename L, class M >
 void CUtlRBTree<T, I, L, M>::Purge()
 {
 	RemoveAll();
-	m_FirstFree = InvalidIndex();
 	m_Elements.Purge();
-	m_LastAlloc = m_Elements.InvalidIterator();
 }
 
 

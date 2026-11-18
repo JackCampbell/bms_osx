@@ -28,9 +28,7 @@
 #endif
 
 // Undefine this if using a compiler lacking threadsafe RTTI (like vc6)
-#ifndef COMPILER_MSVC
 #define MEM_DEBUG_CLASSNAME 1
-#endif
 
 #include <stddef.h>
 #if defined( OSX )
@@ -98,8 +96,8 @@ public:
 	virtual bool IsDebugHeap() = 0;
 
 	virtual void GetActualDbgInfo( const char *&pFileName, int &nLine ) = 0;
-	virtual void RegisterAllocation( const char *pFileName, int nLine, size_t nLogicalSize, size_t nActualSize, unsigned nTime ) = 0;
-	virtual void RegisterDeallocation( const char *pFileName, int nLine, size_t nLogicalSize, size_t nActualSize, unsigned nTime ) = 0;
+	virtual void RegisterAllocation( const char *pFileName, int nLine, int nLogicalSize, int nActualSize, unsigned nTime ) = 0;
+	virtual void RegisterDeallocation( const char *pFileName, int nLine, int nLogicalSize, int nActualSize, unsigned nTime ) = 0;
 
 	virtual int GetVersion() = 0;
 
@@ -385,7 +383,7 @@ public:
 
 	#pragma warning(disable:4290)
 	#pragma warning(push)
-	#include <typeinfo>
+	#include <typeinfo.h>
 
 	// MEM_DEBUG_CLASSNAME is opt-in.
 	// Note: typeid().name() is not threadsafe, so if the project needs to access it in multiple threads
@@ -466,45 +464,6 @@ struct MemAllocFileLine_t
 
 //-----------------------------------------------------------------------------
 
-#elif defined( POSIX ) && defined( OSX )
-
-#if defined( OSX )
-// Mac always aligns allocs, don't need to call posix_memalign which doesn't exist in 10.5.8 which TF2 still needs to run on
-//inline void *memalign(size_t alignment, size_t size) {void *pTmp=NULL; posix_memalign(&pTmp, alignment, size); return pTmp;}
-inline void *memalign(size_t alignment, size_t size) {void *pTmp=NULL; pTmp = malloc(size); return pTmp;}
-#endif
-
-inline void *_aligned_malloc( size_t nSize, size_t align )															{ return memalign( align, nSize ); }
-inline void _aligned_free( void *ptr )																				{ free( ptr ); }
-
-inline void *MemAlloc_Alloc( size_t nSize, const char *pFileName = NULL, int nLine = 0 )							{ return malloc( nSize ); }
-inline void MemAlloc_Free( void *ptr, const char *pFileName = NULL, int nLine = 0 )									{ free( ptr ); }
-
-inline void *MemAlloc_AllocAligned( size_t size, size_t align, const char *pszFile = NULL, int nLine = 0  )	        { return memalign( align, size ); }
-inline void *MemAlloc_AllocAlignedFileLine( size_t size, size_t align, const char *pszFile = NULL, int nLine = 0 )	{ return memalign( align, size ); }
-inline void MemAlloc_FreeAligned( void *pMemBlock, const char *pszFile = NULL, int nLine = 0 ) 						{ free( pMemBlock ); }
-
-#if defined( OSX )
-inline size_t _msize( void *ptr )																					{ return malloc_size( ptr ); }
-#else
-inline size_t _msize( void *ptr )																					{ return malloc_usable_size( ptr ); }
-#endif
-
-inline void *MemAlloc_ReallocAligned( void *ptr, size_t size, size_t align )
-{
-	void *ptr_new_aligned = memalign( align, size );
-
-	if( ptr_new_aligned )
-	{
-		size_t old_size = _msize( ptr );
-		size_t copy_size = ( size < old_size ) ? size : old_size;
-
-		memcpy( ptr_new_aligned, ptr, copy_size );
-		free( ptr );
-	}
-
-	return ptr_new_aligned;
-}
 #elif defined( POSIX )
 
 inline void MemAlloc_CheckAlloc( void *ptr, size_t nSize )
@@ -513,6 +472,11 @@ inline void MemAlloc_CheckAlloc( void *ptr, size_t nSize )
 		MemAllocOOMError( nSize );
 }
 
+#if defined( OSX )
+// Mac always aligns allocs, don't need to call posix_memalign which doesn't exist in 10.5.8 which TF2 still needs to run on
+//inline void *memalign(size_t alignment, size_t size) {void *pTmp=NULL; posix_memalign(&pTmp, alignment, size); return pTmp;}
+inline void *memalign(size_t alignment, size_t size) {void *pTmp=NULL; pTmp = malloc(size); MemAlloc_CheckAlloc( pTmp, size ); return pTmp;}
+#endif
 
 inline void *_aligned_malloc( size_t nSize, size_t align )															{ void *ptr = memalign( align, nSize ); MemAlloc_CheckAlloc( ptr, nSize ); return ptr;  }
 inline void _aligned_free( void *ptr )																				{ free( ptr ); }

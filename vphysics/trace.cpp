@@ -18,12 +18,6 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-#ifndef BYTEMATCH_RETAIL
-#define TRACE_FAR_DIST 1e16f
-#else
-#define TRACE_FAR_DIST 1e24f
-#endif
-
 // this skips the sphere tree stuff for tracing
 #define DEBUG_TEST_ALL_LEDGES 0
 // this skips the optimization that shrinks the ray as each intersection is encountered
@@ -1237,7 +1231,7 @@ loop_without_store:
 			const IVP_Compact_Ledgetree_Node *node0 = node->left_son();
 			center.set(node0->center.k);
 			// if we don't insert, this is larger than any quad distance
-			float lastDist = TRACE_FAR_DIST;
+			float lastDist = 1e24f;
 			if ( SweepHitsSphereOS( &center, node0->radius ) )
 			{
 				lastDist = m_rayStartOS.quad_distance_to(&center);
@@ -2079,7 +2073,7 @@ inline float Clip( const Vector &dir, const Vector &pos, const Vector &normal )
 		return dist / cosTheta;
 
 	// parallel or not facing the plane
-	return TRACE_FAR_DIST;
+	return 1e24f;
 }
 
 // This is the first iteration of solving time of intersection.
@@ -2264,7 +2258,7 @@ float simplex_t::ClipRayToTriangle( const Vector &dir, float epsilon )
 	}
 	float dot = DotProduct( dir, *normals[best] );
 	if ( dot <= 0 )
-		return TRACE_FAR_DIST;
+		return 1e24f;
 	dmin += epsilon/dot;
 
 	return dmin;

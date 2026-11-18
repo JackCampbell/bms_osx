@@ -316,7 +316,7 @@ public:
 			// Cap the GlobPool threads at 4.
 			startParams.nThreadsMax = 4;
 		}
-		return CThreadPool::Start( startParams );
+		return CThreadPool::Start( startParams, "Glob" );
 	}
 
 	virtual bool OnFinalRelease()

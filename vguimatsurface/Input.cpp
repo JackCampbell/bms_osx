@@ -29,13 +29,11 @@
 #ifdef _X360
 #include "xbox/xbox_win32stubs.h"
 #endif
-#include "MatSystemSurface.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
 using namespace vgui;
-extern CMatSystemSurface g_MatSystemSurface;
 
 //-----------------------------------------------------------------------------
 // Vgui input events
@@ -426,42 +424,6 @@ bool InputHandleInputEvent( const InputEvent_t &event )
 		}
 		break;
 
-#ifndef BYTEMATCH_RETAIL
-	case IE_FingerDown:
-		{
-			int w,h,x,y; g_MatSystemSurface.GetScreenSize(w, h);
-			float _x, _y;
-			memcpy( &_x, &event.m_nData2, sizeof(_x) );
-			memcpy( &_y, &event.m_nData3, sizeof(_y) );
-			x = w*_x; y = h*_y;
-			g_pIInput->UpdateCursorPosInternal( x, y );
-			g_pIInput->SetMouseCodeState( MOUSE_LEFT, vgui::BUTTON_PRESSED );
-			g_pIInput->InternalMousePressed( MOUSE_LEFT );
-		}
-		return true;
-	case IE_FingerUp:
-		{
-			int w,h,x,y; g_MatSystemSurface.GetScreenSize(w, h);
-			float _x, _y;
-			memcpy( &_x, &event.m_nData2, sizeof(_x) );
-			memcpy( &_y, &event.m_nData3, sizeof(_y) );
-			x = w*_x; y = h*_y;
-			g_pIInput->UpdateCursorPosInternal( x, y );
-			g_pIInput->SetMouseCodeState( MOUSE_LEFT, vgui::BUTTON_RELEASED );
-			g_pIInput->InternalMouseReleased( MOUSE_LEFT );
-		}
-		return true;
-	case IE_FingerMotion:
-		{
-			int w,h,x,y; g_MatSystemSurface.GetScreenSize(w, h);
-			float _x, _y;
-			memcpy( &_x, &event.m_nData2, sizeof(_x) );
-			memcpy( &_y, &event.m_nData3, sizeof(_y) );
-			x = w*_x; y = h*_y;
-			g_pIInput->InternalCursorMoved( x, y );
-		}
-		return true;
-#endif
 	case IE_ButtonDoubleClicked:
 		{
 			// NOTE: data2 is the virtual key code (data1 contains the scan-code one)
@@ -515,7 +477,7 @@ bool InputHandleInputEvent( const InputEvent_t &event )
 		return true;
 
 	case IE_IMESetWindow:
-		g_pIInput->SetIMEWindow( (void *)(intp)event.m_nData );
+		g_pIInput->SetIMEWindow( (void *)event.m_nData );
 		return true;
 
 	case IE_LocateMouseClick:

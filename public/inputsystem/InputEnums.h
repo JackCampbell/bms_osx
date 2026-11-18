@@ -76,10 +76,7 @@ enum InputEventType_t
 	IE_ButtonReleased,		// m_nData contains a ButtonCode_t
 	IE_ButtonDoubleClicked,	// m_nData contains a ButtonCode_t
 	IE_AnalogValueChanged,	// m_nData contains an AnalogCode_t, m_nData2 contains the value
-	IE_FingerDown,
-	IE_FingerUp,
-	IE_FingerMotion,
-	
+
 	IE_FirstSystemEvent = 100,
 	IE_Quit = IE_FirstSystemEvent,
 	IE_ControllerInserted,	// m_nData contains the controller ID
@@ -137,6 +134,18 @@ typedef enum
 	SK_BUTTON_START,
 	SK_BUTTON_STEAM,
 	SK_BUTTON_INACTIVE_START,
+	SK_VBUTTON_F1,						// These are "virtual" buttons. Useful if you want to have flow that maps an action to button code to be interpreted by some UI that accepts keystrokes, but you
+	SK_VBUTTON_F2,						// don't want to map to real button (perhaps because it would be interpreted by UI in a way you don't like). 																																										
+	SK_VBUTTON_F3,
+	SK_VBUTTON_F4,
+	SK_VBUTTON_F5,
+	SK_VBUTTON_F6,
+	SK_VBUTTON_F7,
+	SK_VBUTTON_F8,
+	SK_VBUTTON_F9,
+	SK_VBUTTON_F10,
+	SK_VBUTTON_F11,
+	SK_VBUTTON_F12,
 	SK_MAX_KEYS
 } sKey_t;
 
@@ -181,15 +190,6 @@ enum JoystickType_t
 	INPUT_TYPE_GENERIC_JOYSTICK = 0,
 	INPUT_TYPE_X360,
 	INPUT_TYPE_STEAMCONTROLLER,
-};
-
-// Anniversary IInputSystem::SetActiveInputType. Only the type name is known from
-// retail symbols; the enumerator names are reconstructed from how retail tests them.
-enum EActiveInputType_t
-{
-	ACTIVE_INPUT_TYPE_MOUSE_KEYBOARD = 0,
-	ACTIVE_INPUT_TYPE_XINPUT = 1,
-	ACTIVE_INPUT_TYPE_STEAM_INPUT = 2,
 };
 
 #endif // INPUTENUMS_H

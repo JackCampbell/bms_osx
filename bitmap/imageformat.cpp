@@ -11,6 +11,7 @@
 #include "bitmap/imageformat.h"
 #include "basetypes.h"
 #include "tier0/dbg.h"
+#include <malloc.h>
 #include <memory.h>
 #include "nvtc.h"
 #include "mathlib/mathlib.h"
@@ -288,11 +289,13 @@ int GetNumMipMapLevels( int width, int height, int depth )
 // Turn off warning about FOURCC formats below...
 #pragma warning (disable:4063)
 
+#ifdef DX_TO_GL_ABSTRACTION
 #ifndef MAKEFOURCC
 #define MAKEFOURCC(ch0, ch1, ch2, ch3)                              \
 	((DWORD)(BYTE)(ch0) | ((DWORD)(BYTE)(ch1) << 8) |   \
 	((DWORD)(BYTE)(ch2) << 16) | ((DWORD)(BYTE)(ch3) << 24 ))
 #endif //defined(MAKEFOURCC)
+#endif	
 //-----------------------------------------------------------------------------
 // convert back and forth from D3D format to ImageFormat, regardless of
 // whether it's supported or not
@@ -309,17 +312,12 @@ ImageFormat D3DFormatToImageFormat( D3DFORMAT format )
 
 	switch ( format )
 	{
-#ifdef TOGLES
-	case D3DFMT_R8G8B8:
-		return IMAGE_FORMAT_RGB888;
-	case D3DFMT_A8R8G8B8:
-		return IMAGE_FORMAT_RGBA8888;
-#else
+#if !defined( _X360 )
 	case D3DFMT_R8G8B8:
 		return IMAGE_FORMAT_BGR888;
+#endif
 	case D3DFMT_A8R8G8B8:
 		return IMAGE_FORMAT_BGRA8888;
-#endif
 	case D3DFMT_X8R8G8B8:
 		return IMAGE_FORMAT_BGRX8888;
 	case D3DFMT_R5G6B5:
@@ -427,10 +425,6 @@ D3DFORMAT ImageFormatToD3DFormat( ImageFormat format )
 		return D3DFMT_UNKNOWN;
 #endif
 	case IMAGE_FORMAT_BGRA8888:
-		return D3DFMT_A8R8G8B8;
-	case IMAGE_FORMAT_RGB888:
-		return D3DFMT_R8G8B8;
-	case IMAGE_FORMAT_RGBA8888:
 		return D3DFMT_A8R8G8B8;
 	case IMAGE_FORMAT_BGRX8888:
 		return D3DFMT_X8R8G8B8;

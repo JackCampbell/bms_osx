@@ -5,7 +5,7 @@
 //-----------------------------------------------------------------------------
 
 $Macro SRCDIR		"..\.."
-$Macro OUTBINDIR	"$LIBPUBLIC\tools"
+$Macro OUTBINDIR	"$SRCDIR\..\game\bin\tools"
 
 $Include "$SRCDIR\vpc_scripts\source_dll_base.vpc"	
 

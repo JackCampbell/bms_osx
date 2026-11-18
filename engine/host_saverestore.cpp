@@ -118,7 +118,7 @@ static bool HaveExactMap( const char *pszMapName )
 {
 	char szCanonName[64] = { 0 };
 	V_strncpy( szCanonName, pszMapName, sizeof( szCanonName ) );
-	IVEngineServer::eFindMapResult eResult = VEngineServer_FindMap( szCanonName, sizeof( szCanonName ) );
+	IVEngineServer::eFindMapResult eResult = g_pVEngineServer->FindMap( szCanonName, sizeof( szCanonName ) );
 
 	switch ( eResult )
 	{
@@ -806,8 +806,7 @@ int CSaveRestore::SaveGameSlot( const char *pSaveName, const char *pSaveComment,
 	m_bWaitingForSafeDangerousSave = bIsAutosaveDangerous;
 
 	int iHeaderBufferSize = 64 + tokenSize + pSaveData->GetCurPos();
-	void *pMem = new char[iHeaderBufferSize];
-
+	void *pMem = malloc(iHeaderBufferSize);
 	CUtlBuffer saveHeader( pMem, iHeaderBufferSize );
 
 	// Write the header -- THIS SHOULD NEVER CHANGE STRUCTURE, USE SAVE_HEADER FOR NEW HEADER INFORMATION
@@ -2129,8 +2128,8 @@ int CSaveRestore::SaveReadNameAndComment( FileHandle_t f, OUT_Z_CAP(nameSize) ch
 	int nNumberOfFields;
 
 	char *pData;
-	short nFieldSize;
-
+	int nFieldSize;
+	
 	pData = pSaveData;
 
 	// Allocate a table for the strings, and parse the table
@@ -2149,12 +2148,9 @@ int CSaveRestore::SaveReadNameAndComment( FileHandle_t f, OUT_Z_CAP(nameSize) ch
 		pTokenList = NULL;
 
 	// short, short (size, index of field name)
-
-	Q_memcpy( &nFieldSize, pData, sizeof(short) );
+	nFieldSize = *(short *)pData;
 	pData += sizeof(short);
-	short index = 0;
-	Q_memcpy( &index, pData, sizeof(short) );
-	pFieldName = pTokenList[index];
+	pFieldName = pTokenList[ *(short *)pData ];
 
 	if ( !pFieldName || Q_stricmp( pFieldName, "GameHeader" ) )
 	{
@@ -2165,7 +2161,7 @@ int CSaveRestore::SaveReadNameAndComment( FileHandle_t f, OUT_Z_CAP(nameSize) ch
 
 	// int (fieldcount)
 	pData += sizeof(short);
-	Q_memcpy( &nNumberOfFields, pData, sizeof(int) );
+	nNumberOfFields = *(int*)pData;
 	pData += nFieldSize;
 
 	// Each field is a short (size), short (index of name), binary string of "size" bytes (data)
@@ -2176,11 +2172,10 @@ int CSaveRestore::SaveReadNameAndComment( FileHandle_t f, OUT_Z_CAP(nameSize) ch
 		// szName
 		// Actual Data
 
-		Q_memcpy( &nFieldSize, pData, sizeof(short) );
+		nFieldSize = *(short *)pData;
 		pData += sizeof(short);
 
-		Q_memcpy( &index, pData, sizeof(short) );
-		pFieldName = pTokenList[index];
+		pFieldName = pTokenList[ *(short *)pData ];
 		pData += sizeof(short);
 
 		if ( !Q_stricmp( pFieldName, "comment" ) )

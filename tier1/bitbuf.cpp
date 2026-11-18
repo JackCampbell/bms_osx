@@ -42,14 +42,14 @@ inline unsigned int CountTrailingZeros( unsigned int elem )
 
 inline unsigned int CountLeadingZeros(unsigned int x)
 {
-	bitbuf_ulong_t firstBit;
+	unsigned long firstBit;
 	if ( _BitScanReverse(&firstBit,x) )
 		return 31 - firstBit;
 	return 32;
 }
 inline unsigned int CountTrailingZeros(unsigned int elem)
 {
-	bitbuf_ulong_t out;
+	unsigned long out;
 	if ( _BitScanForward(&out, elem) )
 		return out;
 	return 32;
@@ -83,14 +83,14 @@ void SetBitBufErrorHandler( BitBufErrorHandler fn )
 
 // #define BB_PROFILING
 
-bitbuf_ulong_t g_LittleBits[32];
+unsigned long g_LittleBits[32];
 
 // Precalculated bit masks for WriteUBitLong. Using these tables instead of 
 // doing the calculations gives a 33% speedup in WriteUBitLong.
-bitbuf_ulong_t g_BitWriteMasks[32][33];
+unsigned long g_BitWriteMasks[32][33];
 
 // (1 << i) - 1
-bitbuf_ulong_t g_ExtraMasks[33];
+unsigned long g_ExtraMasks[33];
 
 class CBitWriteMasksInit
 {
@@ -152,12 +152,12 @@ void bf_write::StartWriting( void *pData, int nBytes, int iStartBit, int nBits )
 {
 	// Make sure it's dword aligned and padded.
 	Assert( (nBytes % 4) == 0 );
-	Assert(((uintp)pData & 3) == 0);
+	Assert(((unsigned long)pData & 3) == 0);
 
 	// The writing code will overrun the end of the buffer if it isn't dword aligned, so truncate to force alignment
 	nBytes &= ~3;
 
-	m_pData = (bitbuf_ulong_t*)pData;
+	m_pData = (unsigned long*)pData;
 	m_nDataBytes = nBytes;
 
 	if ( nBits == -1 )
@@ -462,7 +462,7 @@ bool bf_write::WriteBits(const void *pInData, int nBits)
 	}
 
 	// Align output to dword boundary
-	while (((uintp)pOut & 3) != 0 && nBitsLeft >= 8)
+	while (((unsigned long)pOut & 3) != 0 && nBitsLeft >= 8)
 	{
 
 		WriteUBitLong( *pOut, 8, false );
@@ -485,18 +485,18 @@ bool bf_write::WriteBits(const void *pInData, int nBits)
 	// X360TBD: Can't write dwords in WriteBits because they'll get swapped
 	if ( IsPC() && nBitsLeft >= 32 )
 	{
-		bitbuf_ulong_t iBitsRight = (m_iCurBit & 31);
-		bitbuf_ulong_t iBitsLeft = 32 - iBitsRight;
-		bitbuf_ulong_t bitMaskLeft = g_BitWriteMasks[iBitsRight][32];
-		bitbuf_ulong_t bitMaskRight = g_BitWriteMasks[0][iBitsRight];
+		unsigned long iBitsRight = (m_iCurBit & 31);
+		unsigned long iBitsLeft = 32 - iBitsRight;
+		unsigned long bitMaskLeft = g_BitWriteMasks[iBitsRight][32];
+		unsigned long bitMaskRight = g_BitWriteMasks[0][iBitsRight];
 
-		bitbuf_ulong_t *pData = &m_pData[m_iCurBit>>5];
+		unsigned long *pData = &m_pData[m_iCurBit>>5];
 
 		// Read dwords.
 		while(nBitsLeft >= 32)
 		{
-			bitbuf_ulong_t curData = *(bitbuf_ulong_t*)pOut;
-			pOut += sizeof(bitbuf_ulong_t);
+			unsigned long curData = *(unsigned long*)pOut;
+			pOut += sizeof(unsigned long);
 
 			*pData &= bitMaskLeft;
 			*pData |= curData << iBitsRight;
@@ -736,9 +736,9 @@ void bf_write::WriteWord(int val)
 	WriteUBitLong(val, sizeof(unsigned short) << 3);
 }
 
-void bf_write::WriteLong(bitbuf_long_t val)
+void bf_write::WriteLong(long val)
 {
-	WriteSBitLong(val, sizeof(bitbuf_long_t) << 3);
+	WriteSBitLong(val, sizeof(long) << 3);
 }
 
 void bf_write::WriteLongLong(int64 val)
@@ -748,8 +748,8 @@ void bf_write::WriteLongLong(int64 val)
 	// Insert the two DWORDS according to network endian
 	const short endianIndex = 0x0100;
 	byte *idx = (byte*)&endianIndex;
-	WriteUBitLong(pLongs[*idx++], sizeof(bitbuf_long_t) << 3);
-	WriteUBitLong(pLongs[*idx], sizeof(bitbuf_long_t) << 3);
+	WriteUBitLong(pLongs[*idx++], sizeof(long) << 3);
+	WriteUBitLong(pLongs[*idx], sizeof(long) << 3);
 }
 
 void bf_write::WriteFloat(float val)
@@ -898,8 +898,8 @@ void bf_read::ReadBits(void *pOutData, int nBits)
 		// read dwords
 		while ( nBitsLeft >= 32 )
 		{
-			*((bitbuf_ulong_t*)pOut) = ReadUBitLong(32);
-			pOut += sizeof(bitbuf_ulong_t);
+			*((unsigned long*)pOut) = ReadUBitLong(32);
+			pOut += sizeof(unsigned long);
 			nBitsLeft -= 32;
 		}
 	}
@@ -1349,8 +1349,8 @@ int64 bf_read::ReadLongLong()
 	// Read the two DWORDs according to network endian
 	const short endianIndex = 0x0100;
 	byte *idx = (byte*)&endianIndex;
-	pLongs[*idx++] = ReadUBitLong(sizeof(bitbuf_long_t) << 3);
-	pLongs[*idx] = ReadUBitLong(sizeof(bitbuf_long_t) << 3);
+	pLongs[*idx++] = ReadUBitLong(sizeof(long) << 3);
+	pLongs[*idx] = ReadUBitLong(sizeof(long) << 3);
 
 	return retval;
 }
@@ -1448,7 +1448,7 @@ void bf_read::ExciseBits( int startbit, int bitstoremove )
 
 int bf_read::CompareBitsAt( int offset, bf_read * RESTRICT other, int otherOffset, int numbits ) RESTRICT
 {
-	extern bitbuf_ulong_t g_ExtraMasks[33];
+	extern unsigned long g_ExtraMasks[33];
 
 	if ( numbits == 0 )
 		return 0;
@@ -1462,17 +1462,17 @@ int bf_read::CompareBitsAt( int offset, bf_read * RESTRICT other, int otherOffse
 
 	unsigned int iStartBit1 = offset & 31u;
 	unsigned int iStartBit2 = otherOffset & 31u;
-	bitbuf_ulong_t *pData1 = (bitbuf_ulong_t*)m_pData + (offset >> 5);
-	bitbuf_ulong_t *pData2 = (bitbuf_ulong_t*)other->m_pData + (otherOffset >> 5);
-	bitbuf_ulong_t *pData1End = pData1 + ((offset + numbits - 1) >> 5);
-	bitbuf_ulong_t *pData2End = pData2 + ((otherOffset + numbits - 1) >> 5);
+	unsigned long *pData1 = (unsigned long*)m_pData + (offset >> 5);
+	unsigned long *pData2 = (unsigned long*)other->m_pData + (otherOffset >> 5);
+	unsigned long *pData1End = pData1 + ((offset + numbits - 1) >> 5);
+	unsigned long *pData2End = pData2 + ((otherOffset + numbits - 1) >> 5);
 
 	while ( numbits > 32 )
 	{
-		x  = LoadLittleDWord( (bitbuf_ulong_t*)pData1, 0 ) >> iStartBit1;
-		x ^= LoadLittleDWord( (bitbuf_ulong_t*)pData1, 1 ) << (32 - iStartBit1);
-		x ^= LoadLittleDWord( (bitbuf_ulong_t*)pData2, 0 ) >> iStartBit2;
-		x ^= LoadLittleDWord( (bitbuf_ulong_t*)pData2, 1 ) << (32 - iStartBit2);
+		x  = LoadLittleDWord( (unsigned long*)pData1, 0 ) >> iStartBit1;
+		x ^= LoadLittleDWord( (unsigned long*)pData1, 1 ) << (32 - iStartBit1);
+		x ^= LoadLittleDWord( (unsigned long*)pData2, 0 ) >> iStartBit2;
+		x ^= LoadLittleDWord( (unsigned long*)pData2, 1 ) << (32 - iStartBit2);
 		if ( x != 0 )
 		{
 			return x; 
@@ -1482,9 +1482,9 @@ int bf_read::CompareBitsAt( int offset, bf_read * RESTRICT other, int otherOffse
 		numbits -= 32;
 	}
 
-	x  = LoadLittleDWord( (bitbuf_ulong_t*)pData1, 0 ) >> iStartBit1;
-	x ^= LoadLittleDWord( (bitbuf_ulong_t*)pData1End, 0 ) << (32 - iStartBit1);
-	x ^= LoadLittleDWord( (bitbuf_ulong_t*)pData2, 0 ) >> iStartBit2;
-	x ^= LoadLittleDWord( (bitbuf_ulong_t*)pData2End, 0 ) << (32 - iStartBit2);
+	x  = LoadLittleDWord( (unsigned long*)pData1, 0 ) >> iStartBit1;
+	x ^= LoadLittleDWord( (unsigned long*)pData1End, 0 ) << (32 - iStartBit1);
+	x ^= LoadLittleDWord( (unsigned long*)pData2, 0 ) >> iStartBit2;
+	x ^= LoadLittleDWord( (unsigned long*)pData2End, 0 ) << (32 - iStartBit2);
 	return x & g_ExtraMasks[ numbits ];
 }

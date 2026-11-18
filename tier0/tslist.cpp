@@ -135,7 +135,7 @@ void ValidateBuckets()
 	}
 }
 
-uintp PopThreadFunc( void *)
+unsigned PopThreadFunc( void *)
 {
 	ThreadSetDebugName( "PopThread" );
 	g_nPopThreads++;
@@ -165,7 +165,7 @@ uintp PopThreadFunc( void *)
 	return 0;
 }
 
-uintp PushThreadFunc( void * )
+unsigned PushThreadFunc( void * )
 {
 	ThreadSetDebugName( "PushThread" );
 	g_nPushThreads++;
@@ -306,7 +306,7 @@ void PushPopInterleavedTest()
 	TestEnd();
 }
 
-uintp PushPopInterleavedTestThreadFunc( void * )
+unsigned PushPopInterleavedTestThreadFunc( void * )
 {
 	ThreadSetDebugName( "PushPopThread" );
 	g_nThreads++;

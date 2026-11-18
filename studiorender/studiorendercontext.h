@@ -31,6 +31,8 @@ class CStudioRender;
 extern IStudioDataCache *g_pStudioDataCache;
 extern CStudioRender *g_pStudioRenderImp;
 
+IMaterial* GetModelSpecificDecalMaterial( IMaterial* pDecalMaterial );
+
 //-----------------------------------------------------------------------------
 // Internal config structure
 //-----------------------------------------------------------------------------
@@ -156,7 +158,7 @@ public:
 	virtual void UnlockBoneMatrices();
 	virtual void LockFlexWeights( int nWeightCount, float **ppFlexWeights, float **ppFlexDelayedWeights = NULL );
 	virtual void UnlockFlexWeights();
-	void GetMaterialOverride( IMaterial** ppOutForcedMaterial, OverrideType_t* pOutOverrideType );
+	virtual void GetMaterialOverride( IMaterial** ppOutForcedMaterial, OverrideType_t* pOutOverrideType );
 
 	// Other public methods
 public:

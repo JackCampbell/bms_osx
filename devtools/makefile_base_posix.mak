@@ -35,7 +35,6 @@ SHELL = $(TOOL_PATH)bash
 
 OS := $($(SHELL) $(TOOL_PATH)uname)
 HOSTNAME := $($(SHELL) $(TOOL_PATH)hostname)
-CFG := debug
 
 -include $(SRCROOT)/devtools/steam_def.mak
 -include $(SRCROOT)/devtools/sourcesdk_def.mak
@@ -57,14 +56,14 @@ ifeq ($(CFG), release)
 	#  There also was no speed difference running at 1280x1024. May 2012, mikesart.
 	#  tonyp: The size increase was likely caused by -finline-functions and -fipa-cp-clone getting switched on with -O3.
 	# -fno-omit-frame-pointer: need this for stack traces with perf.
-	OptimizerLevel_CompilerSpecific = -Ofast -fno-strict-aliasing -ffast-math -fno-omit-frame-pointer # -ftree-vectorize
+	OptimizerLevel_CompilerSpecific = -O2 -fno-strict-aliasing -ffast-math -fno-omit-frame-pointer -ftree-vectorize
 	ifeq ($(CLANG_BUILD),1)
 		OptimizerLevel_CompilerSpecific += -funswitch-loops
 	else
 		OptimizerLevel_CompilerSpecific += -fpredictive-commoning -funswitch-loops
 	endif
 else
-	OptimizerLevel_CompilerSpecific = -O0 -ggdb
+	OptimizerLevel_CompilerSpecific = -O0
 	#-O1 -finline-functions
 endif
 
@@ -79,9 +78,9 @@ ARCH_FLAGS =
 BUILDING_MULTI_ARCH = 0
 # Preserve cflags set in environment
 ENV_CFLAGS := $(CFLAGS)
-ENV_CXXFLAGS := $(CXXFLAGS) -fpermissive
+ENV_CXXFLAGS := $(CXXFLAGS)
 CPPFLAGS = $(DEFINES) $(addprefix -I, $(abspath $(INCLUDEDIRS) ))
-BASE_CFLAGS = $(GCC_ExtraCompilerFlags) $(ARCH_FLAGS) $(CPPFLAGS) $(WARN_FLAGS) -fvisibility=$(SymbolVisibility) $(OptimizerLevel) -pipe -Usprintf -Ustrncpy -UPROTECTED_THINGS_ENABLE # -fsanitize=undefined -fsanitize=address
+BASE_CFLAGS = $(ARCH_FLAGS) $(CPPFLAGS) $(WARN_FLAGS) -fvisibility=$(SymbolVisibility) $(OptimizerLevel) -pipe $(GCC_ExtraCompilerFlags) -Usprintf -Ustrncpy -UPROTECTED_THINGS_ENABLE
 BASE_CXXFLAGS = -std=c++11
 # Additional CXXFLAGS when compiling PCH files
 PCH_CXXFLAGS =
@@ -135,13 +134,13 @@ else ifeq ($(USE_VALVE_BINDIR),1)
 	# Using /valve/bin directory.
 	export STEAM_RUNTIME_PATH ?= /valve
 	GCC_VER = -4.6
-	P4BIN = $(SRCROOT)/devtools/bin/linux/p4
+	P4BIN = p4
 	CRYPTOPPDIR=linux32
 else
 	# Not using chroot, use old steam-runtime. (gcc 4.6.3)
 	export STEAM_RUNTIME_PATH ?= /valve/steam-runtime
 	GCC_VER =
-	P4BIN = true
+	P4BIN = p4
 	CRYPTOPPDIR=ubuntu12_32
 endif
 
@@ -165,8 +164,7 @@ ifeq ($(CLANG_BUILD),1)
 	# instruction set extensions are available by default.
 	SSE_GEN_FLAGS = -msse2
 else
-	SSE_GEN_FLAGS = -mfpmath=387
-	#SSE_GEN_FLAGS = -msse2 -mfpmath=sse
+	SSE_GEN_FLAGS = -msse2 -mfpmath=sse
 endif
 
 CCACHE := $(SRCROOT)/devtools/bin/linux/ccache
@@ -185,13 +183,13 @@ endif
 
 # If not specified by environment, use steam runtime compilers + in-tree ccache
 ifneq ($(filter default undefined,$(origin AR)),)
-	AR = ar crs
+	AR = $(STEAM_RUNTIME_PATH)/bin/ar crs
 endif
 ifneq ($(filter default undefined,$(origin CC)),)
-	CC = gcc -m32 -ggdb
+	CC = $(CCACHE) $(STEAM_RUNTIME_PATH)/bin/gcc$(GCC_VER)
 endif
 ifneq ($(filter default undefined,$(origin CXX)),)
-	CXX = g++ -m32 -ggdb
+	CXX = $(CCACHE) $(STEAM_RUNTIME_PATH)/bin/g++$(GCC_VER)
 endif
 
 LINK ?= $(CC)
@@ -217,7 +215,7 @@ else ifeq ($(GCC_VER),-4.8)
 endif
 
 WARN_FLAGS += -Wno-unknown-pragmas -Wno-unused-parameter -Wno-unused-value
-WARN_FLAGS += -Wno-invalid-offsetof -Wno-float-equal -Wno-reorder # -Werror=return-type
+WARN_FLAGS += -Wno-invalid-offsetof -Wno-float-equal -Wno-reorder -Werror=return-type
 WARN_FLAGS += -fdiagnostics-show-option -Wformat -Wformat-security
 
 ifeq ($(TARGET_PLATFORM),linux64)

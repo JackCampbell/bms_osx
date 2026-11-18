@@ -7,11 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/types.h>
-#ifdef LINUX
-#include <linux/sysctl.h>
-#else
 #include <sys/sysctl.h>
-#endif
 #include <sys/time.h>
 #include <unistd.h>
 #include <tier0/platform.h>
@@ -46,7 +42,7 @@ static inline uint64 diff(uint64 v1, uint64 v2)
 		return -d;
 }
 
-#if defined(OSX) && !defined(__aarch64__)
+#ifdef OSX
 
 // Mac
 uint64 GetCPUFreqFromPROC()
@@ -58,20 +54,6 @@ uint64 GetCPUFreqFromPROC()
 	if (sysctl(mib, 2, &frequency, &len, NULL, 0) == -1)
 		return 0;
 	return frequency;
-}
-
-#elif defined(OSX) || defined(PLATFORM_BSD)
-
-uint64 GetCPUFreqFromPROC()
-{
-	uint64 freq_hz = 0;
-	size_t freq_size = sizeof(freq_hz);
-#ifdef OSX
-	sysctlbyname( "hw.cpufrequency_max", &freq_hz, &freq_size, NULL, 0 );
-#else
-	sysctlbyname( "dev.cpu.0.freq", &freq_hz, &freq_size, NULL, 0 );
-#endif
-	return freq_hz;
 }
 
 #else
@@ -113,9 +95,6 @@ uint64 GetCPUFreqFromPROC()
 
 uint64 CalculateCPUFreq()
 {
-#if defined(PLATFORM_BSD) || ( defined(OSX) && defined(__aarch64__) )
-	return GetCPUFreqFromPROC();
-#else
 #ifdef LINUX
 	char const *pFreq = getenv( "CPU_MHZ" );
 	if ( pFreq )
@@ -145,9 +124,6 @@ uint64 CalculateCPUFreq()
 		}
 	}
 
-#if defined(__arm__) || defined(__aarch64__)
-	return (uint64)2000000000;
-#else
 	// Compute the period. Loop until we get 3 consecutive periods that
 	// are the same to within a small error. The error is chosen
 	// to be +/- 0.02% on a P-200.
@@ -197,7 +173,5 @@ uint64 CalculateCPUFreq()
 	}
 
 	return period;
-#endif
-#endif
 }
 

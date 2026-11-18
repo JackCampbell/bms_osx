@@ -23,13 +23,8 @@
 #elif defined(POSIX)
 
 #if !defined(OSX)
-#if defined(ANDROID)
-	#include <fcntl.h>
-	#include <unistd.h>
-#else
 	#include <sys/fcntl.h>
 	#include <sys/unistd.h>
-#endif
 	#define sem_unlink( arg )
 	#define OS_TO_PTHREAD(x) (x)
 #else
@@ -53,7 +48,6 @@ typedef PTHREAD_START_ROUTINE LPTHREAD_START_ROUTINE;
 #include <signal.h>
 #include <pthread.h>
 #include <sys/time.h>
-#include <inttypes.h>
 #define GetLastError() errno
 typedef void *LPVOID;
 #endif
@@ -221,12 +215,12 @@ void ThreadSleep(unsigned nMilliseconds)
 //-----------------------------------------------------------------------------
 
 #ifndef ThreadGetCurrentId
-ThreadId_t ThreadGetCurrentId()
+uint ThreadGetCurrentId()
 {
 #ifdef _WIN32
 	return GetCurrentThreadId();
 #elif defined(POSIX)
-	return (ThreadId_t)pthread_self();
+	return (uint)pthread_self();
 #endif
 }
 #endif
@@ -346,7 +340,7 @@ void ThreadSetAffinity( ThreadHandle_t hThread, int nAffinityMask )
 
 //-----------------------------------------------------------------------------
 
-ThreadId_t InitMainThread()
+uint InitMainThread()
 {
 #ifndef LINUX
 	// Skip doing the setname on Linux for the main thread. Here is why...
@@ -370,11 +364,11 @@ ThreadId_t InitMainThread()
 #ifdef _WIN32
 	return ThreadGetCurrentId();
 #elif defined(POSIX)
-	return (ThreadId_t)pthread_self();
+	return (uint)pthread_self();
 #endif
 }
 
-ThreadId_t g_ThreadMainThreadID = InitMainThread();
+uint g_ThreadMainThreadID = InitMainThread();
 
 bool ThreadInMainThread()
 {
@@ -582,45 +576,56 @@ bool CThreadSyncObject::Wait( uint32 dwTimeout )
 #ifdef _WIN32
    return ( VCRHook_WaitForSingleObject( m_hSyncObject, dwTimeout ) == WAIT_OBJECT_0 );
 #elif defined(POSIX)
-	pthread_mutex_lock( &m_Mutex );
-	int nWakeGeneration = m_nWakeGeneration;
-	if ( m_cSet <= 0 && dwTimeout != 0 )
-	{
-		int ret;
-		if ( dwTimeout == TT_INFINITE )
-		{
-			do
-			{
-				ret = pthread_cond_wait( &m_Condition, &m_Mutex );
-			}
-			while ( ( ret == 0 || ret == EINTR ) && m_cSet <= 0 && m_nWakeGeneration == nWakeGeneration );
-		}
-		else
+    pthread_mutex_lock( &m_Mutex );
+    bool bRet = false;
+    if ( m_cSet > 0 )
+    {
+		bRet = true;
+		m_bWakeForEvent = false;
+    }
+    else
+    {
+		volatile int ret = 0;
+
+		while ( !m_bWakeForEvent && ret != ETIMEDOUT )
 		{
 			struct timeval tv;
 			gettimeofday( &tv, NULL );
-			struct timespec tm;
-			tm.tv_sec = tv.tv_sec + dwTimeout / 1000;
-			tm.tv_nsec = tv.tv_usec * 1000 + ( dwTimeout % 1000 ) * 1000000;
-			if ( tm.tv_nsec >= 1000000000 )
-			{
-				tm.tv_nsec -= 1000000000;
-				tm.tv_sec++;
-			}
+			volatile struct timespec tm;
+			
+			uint64 actualTimeout = dwTimeout;
+			
+			if ( dwTimeout == TT_INFINITE && m_bManualReset )
+				actualTimeout = 10; // just wait 10 msec at most for manual reset events and loop instead
+				
+			volatile uint64 nNanoSec = (uint64)tv.tv_usec*1000 + (uint64)actualTimeout*1000000;
+			tm.tv_sec = tv.tv_sec + nNanoSec /1000000000;
+			tm.tv_nsec = nNanoSec % 1000000000;
 
 			do
-			{
-				ret = pthread_cond_timedwait( &m_Condition, &m_Mutex, &tm );
-			}
-			while ( ( ret == 0 || ret == EINTR ) && m_cSet <= 0 && m_nWakeGeneration == nWakeGeneration );
-		}
-	}
+			{   
+				ret = pthread_cond_timedwait( &m_Condition, &m_Mutex, (const timespec *)&tm );
+			} 
+			while( ret == EINTR );
 
-	bool bRet = ( m_cSet > 0 || m_nWakeGeneration != nWakeGeneration );
-	if ( bRet && !m_bManualReset )
+			bRet = ( ret == 0 );
+			
+			if ( m_bManualReset )
+			{
+				if ( m_cSet )
+					break;
+				if ( dwTimeout == TT_INFINITE && ret == ETIMEDOUT )
+					ret = 0; // force the loop to spin back around
+			}
+		}
+		
+		if ( bRet )
+			m_bWakeForEvent = false;
+    }
+    if ( !m_bManualReset && bRet )
 		m_cSet = 0;
-	pthread_mutex_unlock( &m_Mutex );
-	return bRet;
+    pthread_mutex_unlock( &m_Mutex );
+    return bRet;
 #endif
 }
 
@@ -644,7 +649,6 @@ CThreadEvent::CThreadEvent( bool bManualReset )
     m_cSet = 0;
 	m_bWakeForEvent = false;
     m_bManualReset = bManualReset;
-	m_nWakeGeneration = 0;
 #else
 #error "Implement me"
 #endif
@@ -674,17 +678,8 @@ bool CThreadEvent::Set()
 #elif defined(POSIX)
     pthread_mutex_lock( &m_Mutex );
     m_cSet = 1;
-	int ret;
-	if ( m_bManualReset )
-	{
-		// wake every waiter, including ones that miss m_cSet because of an immediate Reset()
-		m_nWakeGeneration++;
-		ret = pthread_cond_broadcast( &m_Condition );
-	}
-	else
-	{
-		ret = pthread_cond_signal( &m_Condition );
-	}
+	m_bWakeForEvent = true;
+    int ret = pthread_cond_signal( &m_Condition );
     pthread_mutex_unlock( &m_Mutex );
     return ret == 0;
 #endif
@@ -702,6 +697,7 @@ bool CThreadEvent::Reset()
 #elif defined(POSIX)
 	pthread_mutex_lock( &m_Mutex );
 	m_cSet = 0;
+	m_bWakeForEvent = false;
 	pthread_mutex_unlock( &m_Mutex );
 	return true; 
 #endif
@@ -714,20 +710,7 @@ bool CThreadEvent::Check()
 #ifdef THREADS_DEBUG
    AssertUseable();
 #endif
-#ifdef _WIN32
 	return Wait( 0 );
-#elif defined(POSIX)
-	pthread_mutex_lock( &m_Mutex );
-	bool bRet = false;
-	if ( m_cSet > 0 )
-	{
-		bRet = true;
-		if ( !m_bManualReset )
-			m_cSet = 0;
-	}
-	pthread_mutex_unlock( &m_Mutex );
-	return bRet;
-#endif
 }
 
 
@@ -871,37 +854,37 @@ void CThreadLocalBase::Set( void *value )
 #endif
 
 #ifndef USE_INTRINSIC_INTERLOCKED
-ThreadInterlockedLong_t ThreadInterlockedIncrement( ThreadInterlockedLong_t volatile *pDest )
+long ThreadInterlockedIncrement( long volatile *pDest )
 {
 	Assert( (size_t)pDest % 4 == 0 );
 	return InterlockedIncrement( TO_INTERLOCK_PARAM(pDest) );
 }
 
-ThreadInterlockedLong_t ThreadInterlockedDecrement( ThreadInterlockedLong_t volatile *pDest )
+long ThreadInterlockedDecrement( long volatile *pDest )
 {
 	Assert( (size_t)pDest % 4 == 0 );
 	return InterlockedDecrement( TO_INTERLOCK_PARAM(pDest) );
 }
 
-ThreadInterlockedLong_t ThreadInterlockedExchange( ThreadInterlockedLong_t volatile *pDest, ThreadInterlockedLong_t value )
+long ThreadInterlockedExchange( long volatile *pDest, long value )
 {
 	Assert( (size_t)pDest % 4 == 0 );
 	return InterlockedExchange( TO_INTERLOCK_PARAM(pDest), value );
 }
 
-ThreadInterlockedLong_t ThreadInterlockedExchangeAdd( ThreadInterlockedLong_t volatile *pDest, ThreadInterlockedLong_t value )
+long ThreadInterlockedExchangeAdd( long volatile *pDest, long value )
 {
 	Assert( (size_t)pDest % 4 == 0 );
 	return InterlockedExchangeAdd( TO_INTERLOCK_PARAM(pDest), value );
 }
 
-ThreadInterlockedLong_t ThreadInterlockedCompareExchange( ThreadInterlockedLong_t volatile *pDest, ThreadInterlockedLong_t value, ThreadInterlockedLong_t comperand )
+long ThreadInterlockedCompareExchange( long volatile *pDest, long value, long comperand )
 {
 	Assert( (size_t)pDest % 4 == 0 );
 	return InterlockedCompareExchange( TO_INTERLOCK_PARAM(pDest), value, comperand );
 }
 
-bool ThreadInterlockedAssignIf( ThreadInterlockedLong_t volatile *pDest, ThreadInterlockedLong_t value, ThreadInterlockedLong_t comperand )
+bool ThreadInterlockedAssignIf( long volatile *pDest, long value, long comperand )
 {
 	Assert( (size_t)pDest % 4 == 0 );
 
@@ -1087,32 +1070,32 @@ int64 ThreadInterlockedExchangeAdd64( int64 volatile *pDest, int64 value )
 #endif
 
 
-ThreadInterlockedLong_t ThreadInterlockedIncrement( ThreadInterlockedLong_t volatile *pDest )
+long ThreadInterlockedIncrement( long volatile *pDest )
 {
 	return __sync_fetch_and_add( pDest, 1 ) + 1;
 }
 
-ThreadInterlockedLong_t ThreadInterlockedDecrement( ThreadInterlockedLong_t volatile *pDest )
+long ThreadInterlockedDecrement( long volatile *pDest )
 {
 	return __sync_fetch_and_sub( pDest, 1 ) - 1;
 }
 
-ThreadInterlockedLong_t ThreadInterlockedExchange( ThreadInterlockedLong_t volatile *pDest, ThreadInterlockedLong_t value )
+long ThreadInterlockedExchange( long volatile *pDest, long value )
 {
 	return __sync_lock_test_and_set( pDest, value );
 }
 
-ThreadInterlockedLong_t ThreadInterlockedExchangeAdd( ThreadInterlockedLong_t volatile *pDest, ThreadInterlockedLong_t value )
+long ThreadInterlockedExchangeAdd( long volatile *pDest, long value )
 {
 	return  __sync_fetch_and_add( pDest, value );
 }
 
-ThreadInterlockedLong_t ThreadInterlockedCompareExchange( ThreadInterlockedLong_t volatile *pDest, ThreadInterlockedLong_t value, ThreadInterlockedLong_t comperand )
+long ThreadInterlockedCompareExchange( long volatile *pDest, long value, long comperand )
 {
 	return  __sync_val_compare_and_swap( pDest, comperand, value );
 }
 
-bool ThreadInterlockedAssignIf( ThreadInterlockedLong_t volatile *pDest, ThreadInterlockedLong_t value, ThreadInterlockedLong_t comperand )
+bool ThreadInterlockedAssignIf( long volatile *pDest, long value, long comperand )
 {
 	return __sync_bool_compare_and_swap( pDest, comperand, value );
 }
@@ -1164,49 +1147,27 @@ int64 ThreadInterlockedExchange64( int64 volatile *pDest, int64 value )
 }
 
 
-#ifdef PLATFORM_64BITS
-int64 ThreadInterlockedIncrement64( int64 volatile *pDest )
-{
-	return __sync_fetch_and_add( pDest, 1 ) + 1;
-}
-
-int64 ThreadInterlockedDecrement64( int64 volatile *pDest )
-{
-	return __sync_fetch_and_sub( pDest, 1 ) - 1;
-}
-
-int64 ThreadInterlockedExchangeAdd64( int64 volatile *pDest, int64 value )
-{
-	return __sync_fetch_and_add( pDest, value );
-}
-
-bool ThreadInterlockedAssignIf128( int128 volatile *pDest, const int128 &value, const int128 &comperand )
-{
-	return __sync_bool_compare_and_swap( pDest, comperand, value );
-}
-#endif
-
 #else
 // This will perform horribly,
 #error "Falling back to mutexed interlocked operations, you really don't have intrinsics you can use?"ß
 CThreadMutex g_InterlockedMutex;
 
-ThreadInterlockedLong_t ThreadInterlockedIncrement( ThreadInterlockedLong_t volatile *pDest )
+long ThreadInterlockedIncrement( long volatile *pDest )
 {
 	AUTO_LOCK( g_InterlockedMutex );
 	return ++(*pDest);
 }
 
-ThreadInterlockedLong_t ThreadInterlockedDecrement( ThreadInterlockedLong_t volatile *pDest )
+long ThreadInterlockedDecrement( long volatile *pDest )
 {
 	AUTO_LOCK( g_InterlockedMutex );
 	return --(*pDest);
 }
 
-ThreadInterlockedLong_t ThreadInterlockedExchange( ThreadInterlockedLong_t volatile *pDest, ThreadInterlockedLong_t value )
+long ThreadInterlockedExchange( long volatile *pDest, long value )
 {
 	AUTO_LOCK( g_InterlockedMutex );
-	ThreadInterlockedLong_t retVal = *pDest;
+	long retVal = *pDest;
 	*pDest = value;
 	return retVal;
 }
@@ -1219,18 +1180,18 @@ void *ThreadInterlockedExchangePointer( void * volatile *pDest, void *value )
 	return retVal;
 }
 
-ThreadInterlockedLong_t ThreadInterlockedExchangeAdd( ThreadInterlockedLong_t volatile *pDest, ThreadInterlockedLong_t value )
+long ThreadInterlockedExchangeAdd( long volatile *pDest, long value )
 {
 	AUTO_LOCK( g_InterlockedMutex );
-	ThreadInterlockedLong_t retVal = *pDest;
+	long retVal = *pDest;
 	*pDest += value;
 	return retVal;
 }
 
-ThreadInterlockedLong_t ThreadInterlockedCompareExchange( ThreadInterlockedLong_t volatile *pDest, ThreadInterlockedLong_t value, ThreadInterlockedLong_t comperand )
+long ThreadInterlockedCompareExchange( long volatile *pDest, long value, long comperand )
 {
 	AUTO_LOCK( g_InterlockedMutex );
-	ThreadInterlockedLong_t retVal = *pDest;
+	long retVal = *pDest;
 	if ( *pDest == comperand )
 		*pDest = value;
 	return retVal;
@@ -1275,7 +1236,7 @@ bool ThreadInterlockedAssignIf64(volatile int64 *pDest, int64 value, int64 compe
 	return ( ThreadInterlockedCompareExchange64( pDest, value, comperand ) == comperand ); 
 }
 
-bool ThreadInterlockedAssignIf( ThreadInterlockedLong_t volatile *pDest, ThreadInterlockedLong_t value, ThreadInterlockedLong_t comperand )
+bool ThreadInterlockedAssignIf( long volatile *pDest, long value, long comperand )
 {
 	Assert( (size_t)pDest % 4 == 0 );
 	return ( ThreadInterlockedCompareExchange( pDest, value, comperand ) == comperand ); 
@@ -1381,7 +1342,7 @@ bool CThreadMutex::TryLock()
 
 #define THREAD_SPIN (8*1024)
 
-void CThreadFastMutex::Lock( const uintp threadId, unsigned nSpinSleepTime ) volatile
+void CThreadFastMutex::Lock( const uint32 threadId, unsigned nSpinSleepTime ) volatile 
 {
 	int i;
 	if ( nSpinSleepTime != TT_INFINITE )
@@ -1657,8 +1618,7 @@ void CThreadSpinRWLock::UnlockWrite()
 #if defined(_X360)
 	// X360TBD: Serious Perf implications, not yet. __sync();
 #endif
-	int64 val; memcpy( &val, &newValue, sizeof( val ) );
-	ThreadInterlockedExchange64(  (int64 *)&m_lockInfo, val );
+	ThreadInterlockedExchange64(  (int64 *)&m_lockInfo, *((int64 *)&newValue) );
 	m_nWriters--;
 }
 
@@ -1729,7 +1689,7 @@ const char *CThread::GetName()
 #ifdef _WIN32
 		_snprintf( m_szName, sizeof(m_szName) - 1, "Thread(%p/%p)", this, m_hThread );
 #elif defined(POSIX)
-		_snprintf( m_szName, sizeof(m_szName) - 1, "Thread(0x%x/0x%x)", (uint)(uintp)this, (uint)(uintp)m_threadId );
+		_snprintf( m_szName, sizeof(m_szName) - 1, "Thread(0x%x/0x%x)", (uint)this, (uint)m_threadId );
 #endif
 		m_szName[sizeof(m_szName) - 1] = 0;
 	}
@@ -2074,8 +2034,6 @@ void CThread::Yield()
 {
 #ifdef _WIN32
 	::Sleep(0);
-#elif defined(ANDROID)
-	sched_yield();
 #elif defined(POSIX)
 	pthread_yield();
 #endif
@@ -2152,11 +2110,7 @@ CThread::ThreadProc_t CThread::GetThreadProc()
 
 unsigned __stdcall CThread::ThreadProc(LPVOID pv)
 {
-#ifdef CPP11_NO_LIBCXX
   std::auto_ptr<ThreadInit_t> pInit((ThreadInit_t *)pv);
-#else
-  std::unique_ptr<ThreadInit_t> pInit((ThreadInit_t *)pv);
-#endif
   
 #ifdef _X360
         // Make sure all threads are consistent w.r.t floating-point math

@@ -637,6 +637,10 @@ void CDemoRecorder::StartupDemoFile( void )
 	g_ClientDLL->OnDemoRecordStart( m_szDemoBaseName );
 }
 
+CDemoRecorder::CDemoRecorder()
+{
+}
+
 CDemoRecorder::~CDemoRecorder()
 {
 	CloseDemoFile();	
@@ -686,7 +690,7 @@ void CDemoRecorder::CloseDemoFile()
 
 		m_DemoFile.Close();
 
-		if( g_ClientDLL ) g_ClientDLL->OnDemoRecordStop();
+		g_ClientDLL->OnDemoRecordStop();
 	}
 
 	m_bCloseDemoFile = false;

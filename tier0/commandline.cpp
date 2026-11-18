@@ -44,6 +44,7 @@ public:
 	virtual const char	*GetCmdLine( void ) const;
 	virtual	const char	*CheckParm( const char *psz, const char **ppszValue = 0 ) const;
 	// A bool return of whether param exists, useful for just checking if param that is just a flag is set
+	virtual bool		HasParm( const char *psz ) const;
 
 	virtual void		RemoveParm( const char *parm );
 	virtual void		AppendParm( const char *pszParm, const char *pszValues );
@@ -55,6 +56,7 @@ public:
 	virtual const char	*ParmValue( const char *psz, const char *pDefaultVal = NULL ) const OVERRIDE;
 	virtual int			ParmValue( const char *psz, int nDefaultVal ) const OVERRIDE;
 	virtual float		ParmValue( const char *psz, float flDefaultVal ) const OVERRIDE;
+	virtual const char *ParmValueByIndex( int nIndex, const char *pDefaultVal = 0 ) const OVERRIDE;
 
 	virtual void        SetParm( int nIndex, char const *pParm );
 
@@ -191,14 +193,26 @@ void CCommandLine::CreateCmdLine( int argc, char **argv )
 {
 	char cmdline[ 2048 ];
 	cmdline[ 0 ] = 0;
-	cmdline[ sizeof( cmdline ) - 1 ] = 0;
+
+	char *dest = cmdline;
+	size_t size = sizeof( cmdline );
+	const char *space = "";
 
 	for ( int i = 0; i < argc; ++i )
 	{
-		strncat( cmdline, "\"", sizeof( cmdline ) - 1 );
-		strncat( cmdline, argv[ i ], sizeof( cmdline ) - 1 );
-		strncat( cmdline, "\"", sizeof( cmdline ) - 1 );
-		strncat( cmdline, " ", sizeof( cmdline ) - 1 );
+		// We need room for: space, arg, 2 quotes, and a nil.
+		Assert( strlen( space ) + strlen( argv[ i ] ) + 2 + 1 <= size );
+
+		if ( size )
+		{
+			_snprintf( dest, size, "%s\"%s\"", space, argv[ i ] );
+			dest[ size - 1 ] = 0;
+		}
+
+		size_t len = strlen( dest );
+		size -= len;
+		dest += len;
+		space = " ";
 	}
 
 	CreateCmdLine( cmdline );
@@ -488,13 +502,13 @@ const char *CCommandLine::CheckParm( const char *psz, const char **ppszValue ) c
 //-----------------------------------------------------------------------------
 void CCommandLine::AddArgument( const char *pFirst, const char *pLast )
 {
-	if ( pLast == pFirst )
+	if ( pLast <= pFirst )
 		return;
 
 	if ( m_nParmCount >= MAX_PARAMETERS )
 		Error( "CCommandLine::AddArgument: exceeded %d parameters", MAX_PARAMETERS );
 
-	int nLen = pLast - pFirst + 1;
+	size_t nLen = pLast - pFirst + 1;
 	m_ppParms[m_nParmCount] = new char[nLen];
 	memcpy( m_ppParms[m_nParmCount], pFirst, nLen - 1 );
 	m_ppParms[m_nParmCount][nLen - 1] = 0;
@@ -598,6 +612,11 @@ int CCommandLine::FindParm( const char *psz ) const
 	return 0;
 }
 
+bool CCommandLine::HasParm( const char *psz ) const
+{
+	return ( FindParm( psz ) != 0 );
+}
+
 const char* CCommandLine::GetParm( int nIndex ) const
 {
 	Assert( (nIndex >= 0) && (nIndex < m_nParmCount) );
@@ -663,3 +682,15 @@ float CCommandLine::ParmValue( const char *psz, float flDefaultVal ) const
 
 	return atof( m_ppParms[nIndex + 1] );
 }
+const char *CCommandLine::ParmValueByIndex( int nIndex, const char *pDefaultVal ) const
+{
+	if (( nIndex == 0 ) || (nIndex == m_nParmCount - 1))
+		return pDefaultVal;
+
+	// Probably another cmdline parameter instead of a valid arg if it starts with '+' or '-'
+	if ( m_ppParms[nIndex + 1][0] == '-' || m_ppParms[nIndex + 1][0] == '+' )
+		return pDefaultVal;
+
+	return m_ppParms[nIndex + 1];
+}
+

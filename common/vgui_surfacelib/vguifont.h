@@ -23,14 +23,12 @@ struct newChar_t
 #ifdef WIN32
 #include "Win32Font.h"
 typedef CWin32Font font_t;
-#elif defined(OSX) && defined(BYTEMATCH_RETAIL)
+#elif defined(OSX)
 #include "osxfont.h"
 typedef COSXFont font_t;
-#elif defined(POSIX)
-// The fork renders fonts with FreeType on macOS too.
+#elif defined(LINUX)
 #include "linuxfont.h"
 typedef CLinuxFont font_t;
-#define VGUI_FONT_FREETYPE
 #else
 #error
 #endif

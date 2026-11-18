@@ -16,25 +16,17 @@
 #include <sys/resource.h>
 #include <unistd.h>
 
-#if defined(OSX) || defined(PLATFORM_BSD)
-# ifdef PLATFORM_BSD
-#  include <sys/proc.h>
-#  include <sys/user.h>
-# else
-#  include <mach/mach.h>
-#  include <mach/mach_time.h>
-# endif
+#ifdef OSX
+#include <mach/mach.h>
+#include <mach/mach_time.h>
 #include <stdbool.h>
-#include <unistd.h>
 #include <sys/types.h>
+#include <unistd.h>
 #include <sys/sysctl.h>
 #endif
 #ifdef LINUX
 #include <time.h>
 #include <fcntl.h>
-#endif
-#ifdef ANDROID
-#include <linux/stat.h>
 #endif
 
 #include "tier0/memdbgon.h"
@@ -106,10 +98,10 @@ From http://man7.org/linux/man-pages/man5/proc.5.html:
 	FILE *pFile = fopen( "/proc/self/statm", "r" );
 	if ( pFile )
 	{
-		int nSize, nResident, nShare, nText, nLib_Unused, nDataPlusStack, nDt_Unused;
-		if ( fscanf( pFile, "%d %d %d %d %d %d %d", &nSize, &nResident, &nShare, &nText, &nLib_Unused, &nDataPlusStack, &nDt_Unused ) )
+		size_t nSize, nResident, nShare, nText, nLib_Unused, nDataPlusStack, nDt_Unused;
+		if ( fscanf( pFile, "%zu %zu %zu %zu %zu %zu %zu", &nSize, &nResident, &nShare, &nText, &nLib_Unused, &nDataPlusStack, &nDt_Unused ) >= 2 )
 		{
-			nRet = 4096 * nSize;
+			nRet = 4096 * nResident;
 		}
 		fclose( pFile );
 	}
@@ -441,10 +433,10 @@ PLATFORM_INTERFACE void Plat_SetAllocErrorFn( Plat_AllocErrorFn fn )
 
 #endif // !NO_HOOK_MALLOC
 
-#if defined( OSX ) || defined(PLATFORM_BSD)
+#if defined( OSX )
 
 // From the Apple tech note: http://developer.apple.com/library/mac/#qa/qa1361/_index.html
-bool Plat_IsInDebugSession( bool bForceRecheck )
+bool Plat_IsInDebugSession()
 {
 	int                 junk;
 	int                 mib[4];
@@ -452,13 +444,12 @@ bool Plat_IsInDebugSession( bool bForceRecheck )
 	size_t              size;
 	static int s_IsInDebugSession = -1;
 
-	if ( s_IsInDebugSession == -1 || bForceRecheck )
+	if ( s_IsInDebugSession == -1 )
 	{
 		// Initialize the flags so that, if sysctl fails for some bizarre 
 		// reason, we get a predictable result.
-#ifndef PLATFORM_BSD
+
 		info.kp_proc.p_flag = 0;
-#endif
 
 		// Initialize mib, which tells sysctl the info we want, in this case
 		// we're looking for information about a specific process ID.
@@ -474,11 +465,8 @@ bool Plat_IsInDebugSession( bool bForceRecheck )
 		junk = sysctl(mib, sizeof(mib) / sizeof(*mib), &info, &size, NULL, 0);
 
 		// We're being debugged if the P_TRACED flag is set.
-#ifdef PLATFORM_BSD
-		s_IsInDebugSession = ( ( info.ki_flag & P_TRACED ) != 0 );
-#else
-		s_IsInDebugSession = ( ( info.kp_proc.p_flag & P_TRACED ) != 0 );
-#endif
+
+		s_IsInDebugSession = ( (info.kp_proc.p_flag & P_TRACED) != 0 );
 	}
 
 	return !!s_IsInDebugSession;
@@ -486,7 +474,7 @@ bool Plat_IsInDebugSession( bool bForceRecheck )
 
 #elif defined( LINUX )
 
-bool Plat_IsInDebugSession( bool bForceRecheck )
+bool Plat_IsInDebugSession()
 {
 	// For linux: http://stackoverflow.com/questions/3596781/detect-if-gdb-is-running
 	// Don't use "if (ptrace(PTRACE_TRACEME, 0, NULL, 0) == -1)" as it means debuggers can't attach.
@@ -517,6 +505,7 @@ bool Plat_IsInDebugSession( bool bForceRecheck )
 
 	return ( tracerpid > 0 );
 }
+
 
 #endif // defined( LINUX )
 
@@ -549,7 +538,7 @@ PLATFORM_INTERFACE const tchar *Plat_GetCommandLine()
 			{
 				Assert ( nCharRead < ARRAYSIZE( g_CmdLine ) );
 
-				for( uint i = 0; i < nCharRead; i++ )
+				for( int i = 0; i < nCharRead; i++ )
 				{
 					if( g_CmdLine[ i ] == '\0' )
 						g_CmdLine[ i ] = ' ';
@@ -575,7 +564,7 @@ PLATFORM_INTERFACE const char *Plat_GetCommandLineA()
 
 PLATFORM_INTERFACE bool GetMemoryInformation( MemoryInformation *pOutMemoryInfo )
 {
-	#if defined( LINUX ) || defined( OSX ) || defined(PLATFORM_BSD)
+	#if defined( LINUX ) || defined( OSX )
 		return false;
 	#else
 		#error "Need to fill out GetMemoryInformation or at least return false for this platform"
@@ -587,7 +576,7 @@ PLATFORM_INTERFACE bool Is64BitOS()
 {
 #if defined OSX
 	return true;
-#elif defined(LINUX) || defined(PLATFORM_BSD)
+#elif defined LINUX
 	FILE *pp = popen( "uname -m", "r" );
 	if ( pp != NULL )
 	{
@@ -687,17 +676,13 @@ PLATFORM_INTERFACE void Plat_SetWatchdogHandlerFunction( Plat_WatchDogHandlerFun
 // memory logging this functionality is portable code, except for the way in which it hooks
 // malloc/free. glibc contains the ability for the app to install hooks into malloc/free.
 
-#ifdef OSX
-#include <malloc/malloc.h>
-#else
 #include <malloc.h>
-#endif
 #include <tier1/utlintrusivelist.h>
 #include <execinfo.h>
 #include <tier1/utlvector.h>
      
 #define MEMALLOC_HASHSIZE 8193
-typedef uintp ptrint_t;
+typedef uint32 ptrint_t;
 
 
 
@@ -797,7 +782,7 @@ static void InstallHooks( void )
 	__realloc_hook = ReallocHook;
 
 }
-#elif OSX || PLATFORM_BSD
+#elif OSX
 
 
 static void RemoveHooks( void )
@@ -1005,7 +990,7 @@ static inline bool SortLessFunc( CLinuxMallocContext * const &left, CLinuxMalloc
 void DumpMemoryLog( int nThresh )
 {
 	AUTO_LOCK( s_MemoryMutex );
-    Plat_EndWatchdogTimer();
+	EndWatchdogTimer();
 	RemoveHooks();
 	std::vector<CLinuxMallocContext *> memList;
 	
@@ -1040,7 +1025,7 @@ void DumpMemoryLog( int nThresh )
 void DumpChangedMemory( int nThresh )
 {
 	AUTO_LOCK( s_MemoryMutex );
-    Plat_EndWatchdogTimer();
+	EndWatchdogTimer();
 	RemoveHooks();
 	std::vector<CLinuxMallocContext *> memList;
 	

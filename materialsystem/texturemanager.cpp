@@ -5,6 +5,7 @@
 //===========================================================================//
 
 #include <stdlib.h>
+#include <malloc.h>
 #include "materialsystem_global.h"
 #include "string.h"
 #include "shaderapi/ishaderapi.h"
@@ -245,7 +246,6 @@ static void CreateSolidTexture( ITextureInternal *pTexture, color32 color )
 //-----------------------------------------------------------------------------
 // Creates a normalization cubemap texture
 //-----------------------------------------------------------------------------
-
 class CNormalizationCubemap : public ITextureRegenerator
 {
 public:
@@ -276,39 +276,7 @@ public:
 				{
 					float u = x * flInvWidth - 1.0f;
 					float oow = 1.0f / sqrt( 1.0f + u*u + v*v );
-#ifdef DX_TO_GL_ABSTRACTION
-					float flX = (255.0f * 0.5 * (u*oow + 1.0f) + 0.5f);
-					float flY = (255.0f * 0.5 * (v*oow + 1.0f) + 0.5f);
-					float flZ = (255.0f * 0.5 * (oow + 1.0f) + 0.5f);
 
-					flX /= 256.0f;
-					flY /= 256.0f;
-					flZ /= 256.0f;
-
-					switch (iFace)
-					{
-					case CUBEMAP_FACE_RIGHT:
-						pixelWriter.WritePixelF( flZ, 1.f - flY, 1.f - flX, 1.f );
-						break;
-					case CUBEMAP_FACE_LEFT:
-						pixelWriter.WritePixelF( 1.f - flZ, 1.f - flY, flX, 1.f );
-						break;
-					case CUBEMAP_FACE_BACK:
-						pixelWriter.WritePixelF( flX, flZ, flY, 1.f );
-						break;
-					case CUBEMAP_FACE_FRONT:
-						pixelWriter.WritePixelF( flX, 1.f - flZ, 1.f - flY, 1.f );
-						break;
-					case CUBEMAP_FACE_UP:
-						pixelWriter.WritePixelF( flX, 1.f - flY, flZ, 1.f );
-						break;
-					case CUBEMAP_FACE_DOWN:
-						pixelWriter.WritePixelF( 1.f - flX, 1.f - flY, 1.f - flZ, 1.f );
-						break;
-					default:
-						break;
-					}
-#else
 					int ix = (int)(255.0f * 0.5f * (u*oow + 1.0f) + 0.5f);
 					ix = clamp( ix, 0, 255 );
 					int iy = (int)(255.0f * 0.5f * (v*oow + 1.0f) + 0.5f);
@@ -339,7 +307,6 @@ public:
 					default:
 						break;
 					}
-#endif
 				}
 			}
 		}
@@ -786,8 +753,8 @@ protected:
 	friend class AsyncReader;
 	AsyncReader* m_pAsyncReader;
 
-    ThreadId_t m_nAsyncLoadThread;
-    ThreadId_t m_nAsyncReadThread;
+	uint m_nAsyncLoadThread;
+	uint m_nAsyncReadThread;
 
 	int m_iSuspendTextureStreaming;
 };
@@ -1130,7 +1097,7 @@ private:
 		m_completedJobs.PushItem( pJob );
 	}
 
-	static uintp LoaderMain( void* _this )
+	static unsigned LoaderMain( void* _this )
 	{
 		ThreadSetDebugName( "Loader" );
 
@@ -1431,7 +1398,7 @@ private:
 			mip_h = Max( 1, mip_h >> 1 );
 		}
 	}
-	static uintp ReaderMain( void* _this )
+	static unsigned ReaderMain( void* _this )
 	{
 		ThreadSetDebugName( "Helper" );
 
@@ -1530,16 +1497,13 @@ void CTextureManager::Init( int nFlags )
 	color.a = 0;
 	CreateSolidTexture( m_pGreyAlphaZeroTexture, color );
 
-	int nTextureFlags = TEXTUREFLAGS_ENVMAP | TEXTUREFLAGS_NOMIP | TEXTUREFLAGS_NOLOD | TEXTUREFLAGS_SINGLECOPY | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT | TEXTUREFLAGS_CLAMPU;
-
 	if ( HardwareConfig()->GetMaxDXSupportLevel() >= 80 )
 	{
-		ImageFormat fmt = IsOpenGL() ? IMAGE_FORMAT_RGBA16161616F : IMAGE_FORMAT_BGRX8888;
-
 		// Create a normalization cubemap
 		m_pNormalizationCubemap = CreateProceduralTexture( "normalize", TEXTURE_GROUP_CUBE_MAP,
-			NORMALIZATION_CUBEMAP_SIZE, NORMALIZATION_CUBEMAP_SIZE, 1, fmt,
-			nTextureFlags );
+			NORMALIZATION_CUBEMAP_SIZE, NORMALIZATION_CUBEMAP_SIZE, 1, IMAGE_FORMAT_BGRX8888,
+			TEXTUREFLAGS_ENVMAP | TEXTUREFLAGS_NOMIP | TEXTUREFLAGS_SINGLECOPY |
+			TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT | TEXTUREFLAGS_CLAMPU );
 		CreateNormalizationCubemap( m_pNormalizationCubemap );
 	}
 
@@ -1548,6 +1512,7 @@ void CTextureManager::Init( int nFlags )
 		// In GL, we have poor format support, so we ask for signed float
 		ImageFormat fmt = IsOpenGL() ? IMAGE_FORMAT_RGBA16161616F : IMAGE_FORMAT_UVWQ8888;
 
+		int nTextureFlags = TEXTUREFLAGS_ENVMAP | TEXTUREFLAGS_NOMIP | TEXTUREFLAGS_NOLOD | TEXTUREFLAGS_SINGLECOPY | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT | TEXTUREFLAGS_CLAMPU;
 
 #ifdef OSX
 		// JasonM - ridiculous hack around R500 lameness...we never use this texture on OSX anyways (right?)
@@ -1559,7 +1524,7 @@ void CTextureManager::Init( int nFlags )
 		m_pSignedNormalizationCubemap = CreateProceduralTexture( "normalizesigned", TEXTURE_GROUP_CUBE_MAP,
 																NORMALIZATION_CUBEMAP_SIZE, NORMALIZATION_CUBEMAP_SIZE, 1, fmt, nTextureFlags );
 		CreateSignedNormalizationCubemap( m_pSignedNormalizationCubemap );
-
+		
 		m_pIdentityLightWarp = FindOrLoadTexture( "dev/IdentityLightWarp", TEXTURE_GROUP_OTHER );
 		m_pIdentityLightWarp->IncrementReferenceCount();
 	}
@@ -1819,7 +1784,7 @@ void CTextureManager::RestoreTexture( ITextureInternal* pTexture )
 //-----------------------------------------------------------------------------
 void CTextureManager::CleanupPossiblyUnreferencedTextures()
 {
-	if ( !ThreadInMainThread() || MaterialSystem()->GetRenderThreadId() != (uintp)-1 )
+	if ( !ThreadInMainThread() || MaterialSystem()->GetRenderThreadId() != 0xFFFFFFFF )
 	{
 		Assert( !"CTextureManager::CleanupPossiblyUnreferencedTextures should never be called here" );
 		// This is catastrophically bad, don't do this. Someone needs to fix this. See JohnS or McJohn
@@ -2368,7 +2333,7 @@ void CTextureManager::RemoveTexture( ITextureInternal *pTexture )
 
 	Assert( pTexture->GetReferenceCount() <= 0 );
 
-	if ( !ThreadInMainThread() || MaterialSystem()->GetRenderThreadId() != (uintp)-1 )
+	if ( !ThreadInMainThread() || MaterialSystem()->GetRenderThreadId() != 0xFFFFFFFF )
 	{
 		Assert( !"CTextureManager::RemoveTexture should never be called here");
 		// This is catastrophically bad, don't do this. Someone needs to fix this. 
@@ -2670,7 +2635,7 @@ void CTextureManager::CompleteAsyncRead( AsyncReadJob_t* pJob )
 	;
 
 	// Create the texture
-	ITexture* pFinalTex = MaterialSystem()->CreateNamedTextureFromBitsEx( pJob->m_pDstName, TEXTURE_GROUP_RUNTIME_COMPOSITE, w, h, mips, pJob->m_dstFmt, pJob->m_finalTexelData.Count(), pJob->m_finalTexelData.Base(), nFlags );
+	ITexture* pFinalTex = materials->CreateNamedTextureFromBitsEx( pJob->m_pDstName, TEXTURE_GROUP_RUNTIME_COMPOSITE, w, h, mips, pJob->m_dstFmt, pJob->m_finalTexelData.Count(), pJob->m_finalTexelData.Base(), nFlags );
 	Assert( pFinalTex );
 
 	// Make the callback!

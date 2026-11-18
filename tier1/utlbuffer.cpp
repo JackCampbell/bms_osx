@@ -239,63 +239,6 @@ CUtlBuffer::CUtlBuffer( const void *pBuffer, int nSize, int nFlags ) :
 }
 
 
-CUtlBuffer::CUtlBuffer( const CUtlBuffer& copyFrom )
-: m_Get( copyFrom.m_Get )
-, m_Put( copyFrom.m_Put )
-, m_Error( copyFrom.m_Error )
-, m_Flags( copyFrom.m_Flags )
-, m_Reserved( copyFrom.m_Reserved )
-#if defined( _GAMECONSOLE )
-, pad( copyFrom.pad )
-#endif
-, m_nTab( copyFrom.m_nTab )
-, m_nMaxPut( copyFrom.m_nMaxPut )
-, m_nOffset( copyFrom.m_nOffset )
-, m_GetOverflowFunc( copyFrom.m_GetOverflowFunc )
-, m_PutOverflowFunc( copyFrom.m_PutOverflowFunc )
-, m_Byteswap( copyFrom.m_Byteswap )
-{
-	if(copyFrom.m_Memory.Count() > 0)
-	{
-		Assert( false ); // This is a slow path, don't do this.
-
-		// copy memory
-		m_Memory.EnsureCapacity( copyFrom.m_Memory.Count() );
-		memcpy( m_Memory.Base(), copyFrom.m_Memory.Base(), copyFrom.m_Memory.Count() );
-	}
-}
-
-
-CUtlBuffer& CUtlBuffer::operator=( const CUtlBuffer& copyFrom )
-{
-	if ( copyFrom.m_Memory.Count() > 0 )
-	{
-		Assert( false ); // This is a slow path, don't do this.
-		if(this != &copyFrom)
-		{
-			m_Memory.Purge();
-			m_Memory.EnsureCapacity( copyFrom.m_Memory.Count() );
-			memcpy( m_Memory.Base(), copyFrom.m_Memory.Base(), copyFrom.m_Memory.Count() );
-		}
-	}
-	m_Get = copyFrom.m_Get;
-	m_Put = copyFrom.m_Put;
-	m_Error = copyFrom.m_Error;
-	m_Flags = copyFrom.m_Flags;
-	m_Reserved = copyFrom.m_Reserved;
-#if defined( _GAMECONSOLE )
-	pad = copyFrom.pad;
-#endif
-	m_nTab = copyFrom.m_nTab;
-	m_nMaxPut = copyFrom.m_nMaxPut;
-	m_nOffset = copyFrom.m_nOffset;
-	m_GetOverflowFunc = copyFrom.m_GetOverflowFunc;
-	m_PutOverflowFunc = copyFrom.m_PutOverflowFunc;
-	m_Byteswap = copyFrom.m_Byteswap;
-
-	return *this;
-}
-
 //-----------------------------------------------------------------------------
 // Modifies the buffer to be binary or text; Blows away the buffer and the CONTAINS_CRLF value. 
 //-----------------------------------------------------------------------------
@@ -380,21 +323,6 @@ void CUtlBuffer::AssumeMemory( void *pMemory, int nSize, int nInitialPut, int nF
 	m_nMaxPut = -1;
 	AddNullTermination();
 }
-
-//-----------------------------------------------------------------------------
-// Allows the caller to control memory
-//-----------------------------------------------------------------------------
-void* CUtlBuffer::DetachMemory()
-{
-	// Reset all indices; we just changed memory
-	m_Get = 0;
-	m_Put = 0;
-	m_nTab = 0;
-	m_Error = 0;
-	m_nOffset = 0;
-	return m_Memory.DetachMemory( );
-}
-
 
 //-----------------------------------------------------------------------------
 // Makes sure we've got at least this much memory
@@ -679,17 +607,21 @@ int CUtlBuffer::PeekDelimitedStringLength( CUtlCharConversion *pConv, bool bActu
 //-----------------------------------------------------------------------------
 // Reads a null-terminated string
 //-----------------------------------------------------------------------------
-void CUtlBuffer::GetString( char* pString, int nMaxChars )
+void CUtlBuffer::GetStringInternal( char *pString, size_t maxLenInChars )
 {
-	if (!IsValid())
+	if ( !IsValid() )
 	{
 		*pString = 0;
 		return;
 	}
 
-	if ( nMaxChars == 0 )
+	// This can legitimately be zero if we were told that the buffer is zero length, and
+	// we're asking to duplicate the buffer, so let that pass, too.
+	Assert( maxLenInChars != 0 || PeekStringLength() == 0 );
+
+	if ( maxLenInChars == 0 )
 	{
-		nMaxChars = INT_MAX;
+		return;
 	}
 
 	// Remember, this *includes* the null character
@@ -701,24 +633,21 @@ void CUtlBuffer::GetString( char* pString, int nMaxChars )
 		EatWhiteSpace();
 	}
 
-	if ( nLen == 0 )
+	if ( nLen <= 0 )
 	{
 		*pString = 0;
 		m_Error |= GET_OVERFLOW;
 		return;
 	}
-	
-	// Strip off the terminating NULL
-	if ( nLen <= nMaxChars )
+
+	const size_t nCharsToRead = min( (size_t)nLen, maxLenInChars ) - 1;
+
+	Get( pString, nCharsToRead );
+	pString[nCharsToRead] = 0;
+
+	if ( (size_t)nLen > (nCharsToRead + 1) )
 	{
-		Get( pString, nLen - 1 );
-		pString[ nLen - 1 ] = 0;
-	}
-	else
-	{
-		Get( pString, nMaxChars - 1 );
-		pString[ nMaxChars - 1 ] = 0;
-		SeekGet( SEEK_CURRENT, nLen - 1 - nMaxChars );
+		SeekGet( SEEK_CURRENT, nLen - (nCharsToRead + 1) );
 	}
 
 	// Read the terminating NULL in binary formats
@@ -803,7 +732,7 @@ void CUtlBuffer::GetDelimitedString( CUtlCharConversion *pConv, char *pString, i
 {
 	if ( !IsText() || !pConv )
 	{
-		GetString( pString, nMaxChars );
+		GetStringInternal( pString, nMaxChars );
 		return;
 	}
 
@@ -1113,7 +1042,7 @@ int CUtlBuffer::VaScanf( const char* pFmt, va_list list )
 				case 's':
 					{
 						char* s = va_arg( list, char * );
-						GetString( s );
+						GetStringInternal( s, 256 );
 					}
 					break;
 

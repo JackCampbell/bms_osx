@@ -885,9 +885,9 @@ void EditablePanel::SetControlEnabled(const char *controlName, bool enabled)
 //-----------------------------------------------------------------------------
 // Purpose: Shortcut function to setting visibility state of control
 //-----------------------------------------------------------------------------
-void EditablePanel::SetControlVisible(const char *controlName, bool visible)
+void EditablePanel::SetControlVisible(const char *controlName, bool visible, bool bRecurseDown /*= false*/ )
 {
-	Panel *control = FindChildByName(controlName);
+	Panel *control = FindChildByName(controlName, bRecurseDown);
 	if (control)
 	{
 		control->SetVisible(visible);

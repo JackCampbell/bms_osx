@@ -198,15 +198,9 @@ public:
 
 	unsigned int operator()( const NavVisPair_t &item ) const
 	{
-#if PLATFORM_64BITS
-		COMPILE_TIME_ASSERT( sizeof(CNavArea *) == 8 );
-		int64 key[2] = { (int64)(item.pAreas[0] + item.pAreas[1]->GetID()), (int64)(item.pAreas[1] + item.pAreas[0]->GetID()) };
-		return Hash16( key );
-#else
 		COMPILE_TIME_ASSERT( sizeof(CNavArea *) == 4 );
-		int key[2] = { (int)(item.pAreas[0] + item.pAreas[1]->GetID()), (int)(item.pAreas[1] + item.pAreas[0]->GetID()) };
-		return Hash8( key );
-#endif
+		int key[2] = { (int)item.pAreas[0] + item.pAreas[1]->GetID(), (int)item.pAreas[1] + item.pAreas[0]->GetID() };
+		return Hash8( key );	
 	}
 };
 
@@ -1265,8 +1259,10 @@ extern CNavMesh *TheNavMesh;
 // factory for creating the Navigation Mesh
 extern CNavMesh *NavMeshFactory( void );
 
+#ifdef STAGING_ONLY
 // for debugging the A* algorithm, if nonzero, show debug display and decrement for each pathfind
 extern int g_DebugPathfindCounter;
+#endif
 
 
 //--------------------------------------------------------------------------------------------------------------

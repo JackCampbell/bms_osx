@@ -34,15 +34,6 @@
 
 //-----------------------------------------------------------------------------
 
-#if defined( __has_feature )
-#if __has_feature( address_sanitizer )
-#define TSLIST_NO_SANITIZE_ADDRESS __attribute__((no_sanitize("address")))
-#endif
-#endif
-#ifndef TSLIST_NO_SANITIZE_ADDRESS
-#define TSLIST_NO_SANITIZE_ADDRESS
-#endif
-
 #if defined( PLATFORM_64BITS )
 
 #define TSLIST_HEAD_ALIGNMENT 16
@@ -240,7 +231,7 @@ public:
 #endif
 	}
 
-	TSLIST_NO_SANITIZE_ADDRESS TSLNodeBase_t *Pop()
+	TSLNodeBase_t *Pop()
 	{
 #ifdef USE_NATIVE_SLIST
 #ifdef _X360

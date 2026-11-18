@@ -18,8 +18,6 @@
 #include "SoundEmitterSystem/isoundemittersystembase.h"
 #include "ifilelist.h"
 
-#include <time.h>
-
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -169,7 +167,7 @@ static void AccumulateFileNameAndTimestampIntoChecksum( CRC32_t *crc, char const
 		return;
 	}
 
-	time_t ft = filesystem->GetFileTime( filename, "GAME" );
+	long ft = filesystem->GetFileTime( filename, "GAME" );
 	CRC32_ProcessBuffer( crc, &ft, sizeof( ft ) );
 	CRC32_ProcessBuffer( crc, filename, Q_strlen( filename ) );
 }
@@ -179,15 +177,8 @@ static void AccumulateFileNameAndTimestampIntoChecksum( CRC32_t *crc, char const
 // Purpose: 
 // Output : Returns true on success, false on failure.
 //-----------------------------------------------------------------------------
-bool CSoundEmitterSystemBase::ModInit()
+bool CSoundEmitterSystemBase::InternalModInit()
 {
-	++m_nInitCount;
-
-	if ( m_nInitCount > 1 )
-	{
-		return true;
-	}
-
 	/*
 	if ( m_SoundKeyValues.Count() > 0 )
 	{
@@ -225,6 +216,11 @@ bool CSoundEmitterSystemBase::ModInit()
 				AddSoundsFromFile( sub->GetString(), true );
 				continue;
 			}
+			else if ( !Q_stricmp( sub->GetName(), "faceposer_file" ) )
+			{
+				// do nothing for these files; they're only used for faceposer
+				continue;
+			}
 
 			Warning( "CSoundEmitterSystemBase::BaseInit:  Manifest '%s' with bogus file type '%s', expecting 'declare_file' or 'precache_file'\n", 
 				MANIFEST_FILE, sub->GetName() );
@@ -251,12 +247,26 @@ bool CSoundEmitterSystemBase::ModInit()
 
 //-----------------------------------------------------------------------------
 // Purpose: 
+// Output : Returns true on success, false on failure.
 //-----------------------------------------------------------------------------
-void CSoundEmitterSystemBase::ModShutdown()
+bool CSoundEmitterSystemBase::ModInit()
 {
-	if ( --m_nInitCount > 0 )
-		return;
+	++m_nInitCount;
 
+	if ( m_nInitCount > 1 )
+	{
+		return true;
+	}
+
+	return InternalModInit();
+}
+
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void CSoundEmitterSystemBase::InternalModShutdown()
+{
 	int i;
 	m_SoundKeyValues.RemoveAll();
 
@@ -274,6 +284,18 @@ void CSoundEmitterSystemBase::ModShutdown()
 	m_SavedOverrides.Purge();
 	m_Waves.RemoveAll();
 	m_ActorGenders.Purge();
+}
+
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void CSoundEmitterSystemBase::ModShutdown()
+{
+	if ( --m_nInitCount > 0 )
+		return;
+
+	InternalModShutdown();
 }
 
 //-----------------------------------------------------------------------------
@@ -746,7 +768,7 @@ bool CSoundEmitterSystemBase::InitSoundInternalParameters( const char *soundname
 		else if ( !Q_strcasecmp( pKey->GetName(), "delay_msec" ) )
 		{
 			// Don't allow negative delay
-			params.SetDelayMsec( MAX( 0, pKey->GetInt() ) );
+			params.SetDelayMsec( max( 0, pKey->GetInt() ) );
 
 		}
 
@@ -951,6 +973,17 @@ void CSoundEmitterSystemBase::ReloadSoundEntriesInList( IFileList *pFilesToReloa
 			}
 		}
 	}
+}
+
+
+//-----------------------------------------------------------------------------
+// Purpose: Force ModShutdown and ModInit, skips checks for how many systems have 
+// requested inits (for con commands).
+//-----------------------------------------------------------------------------
+void CSoundEmitterSystemBase::Flush()
+{
+	InternalModShutdown();
+	InternalModInit();
 }
 
 

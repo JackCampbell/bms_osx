@@ -291,23 +291,22 @@ bool CSceneFileCache::GetSceneDataFromImage( const char *pFileName, int iScene, 
 
 	SceneImageEntry_t *pEntries = (SceneImageEntry_t *)( (byte *)pHeader + pHeader->nSceneEntryOffset );
 	unsigned char *pData = (unsigned char *)pHeader + pEntries[iScene].nDataOffset;
-	CLZMA lzma;
 	bool bIsCompressed;
-	bIsCompressed = lzma.IsCompressed( pData );
+	bIsCompressed = CLZMA::IsCompressed( pData );
 	if ( bIsCompressed )
 	{
-		int originalSize = lzma.GetActualSize( pData );
+		int originalSize = CLZMA::GetActualSize( pData );
 		if ( pSceneData )
 		{
 			int nMaxLen = *pSceneLength;
 			if ( originalSize <= nMaxLen )
 			{
-				lzma.Uncompress( pData, pSceneData );
+				CLZMA::Uncompress( pData, pSceneData );
 			}
 			else
 			{
 				unsigned char *pOutputData = (unsigned char *)malloc( originalSize );
-				lzma.Uncompress( pData, pOutputData );
+				CLZMA::Uncompress( pData, pOutputData );
 				V_memcpy( pSceneData, pOutputData, nMaxLen );
 				free( pOutputData );
 			}
@@ -321,7 +320,7 @@ bool CSceneFileCache::GetSceneDataFromImage( const char *pFileName, int iScene, 
 	{
 		if ( pSceneData )
 		{
-			size_t nCountToCopy = MIN( *pSceneLength, (size_t)pEntries[iScene].nDataLength );
+			size_t nCountToCopy = min(*pSceneLength, (size_t)pEntries[iScene].nDataLength );
 			V_memcpy( pSceneData, pData, nCountToCopy );
 		}
 		if ( pSceneLength )

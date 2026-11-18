@@ -24,7 +24,6 @@ unrelated to dx9:
 mat_fullbright 1 doesn't work properly on alpha materials in testroom_standards
 */
 #define DISABLE_PROTECTED_THINGS
-#include "shaderapi/ishaderapistreaming.h"
 #include "shaderapidx8.h"
 #include "shaderapidx8_global.h"
 #include "shadershadowdx8.h"
@@ -43,6 +42,7 @@ mat_fullbright 1 doesn't work properly on alpha materials in testroom_standards
 #include "colorformatdx8.h"
 #include "texturedx8.h"
 #include "textureheap.h"
+#include <malloc.h>
 #include "interface.h"
 #include "utlrbtree.h"
 #include "utlsymbol.h"
@@ -326,7 +326,7 @@ struct DynamicState_t
 	bool	m_bBuffer2Frames;
 #endif
 	
-	DynamicState_t() = default;
+	DynamicState_t() {}
 
 private:
 	DynamicState_t( DynamicState_t const& );
@@ -961,9 +961,6 @@ public:
 	MaterialFogMode_t GetSceneFogMode( );
 	MaterialFogMode_t GetPixelFogMode( );
 	int GetPixelFogCombo( );//0 is either range fog, or no fog simulated with rigged range fog values. 1 is height fog
-	int GetPixelFogCombo1( bool bSupportsRadial );
-	void SceneFogRadial( bool bRadial );
-	bool GetSceneFogRadial();
 	bool ShouldUsePixelFogForMode( MaterialFogMode_t fogMode );
 	void SceneFogColor3ub( unsigned char r, unsigned char g, unsigned char b );
 	void GetSceneFogColor( unsigned char *rgb );
@@ -1021,10 +1018,10 @@ public:
 	void CopyTextureToRenderTargetEx( int nRenderTargetID, ShaderAPITextureHandle_t textureHandle, Rect_t *pSrcRect = NULL, Rect_t *pDstRect = NULL );
 	void CopyRenderTargetToScratchTexture( ShaderAPITextureHandle_t srcHandle, ShaderAPITextureHandle_t dstHandle, Rect_t *pSrcRect = NULL, Rect_t *pDstRect = NULL );
 
-	void LockRect( void** pOutBits, int* pOutPitch, ShaderAPITextureHandle_t texHandle, int mipmap, int x, int y, int w, int h, bool bWrite, bool bRead );
-	void UnlockRect( ShaderAPITextureHandle_t texHandle, int mipmap );
+	virtual void LockRect( void** pOutBits, int* pOutPitch, ShaderAPITextureHandle_t texHandle, int mipmap, int x, int y, int w, int h, bool bWrite, bool bRead );
+	virtual void UnlockRect( ShaderAPITextureHandle_t texHandle, int mipmap );
 
-	void CopyTextureToTexture( ShaderAPITextureHandle_t srcTex, ShaderAPITextureHandle_t dstTex );
+	virtual void CopyTextureToTexture( ShaderAPITextureHandle_t srcTex, ShaderAPITextureHandle_t dstTex );
 
 	// Returns the cull mode (for fill rate computation)
 	D3DCULL GetCullMode() const;
@@ -1699,7 +1696,6 @@ private:
 	// fog
 	unsigned char m_SceneFogColor[3];
 	MaterialFogMode_t m_SceneFogMode;
-	bool m_bSceneFogRadial;
 
 	// Tone Mapping state ( w is gamma scale )
 	Vector4D m_ToneMappingScale;
@@ -1828,42 +1824,6 @@ EXPOSE_SINGLE_INTERFACE_GLOBALVAR( CShaderAPIDx8, IDebugTextureInfo,
 				DEBUG_TEXTURE_INFO_VERSION, g_ShaderAPIDX8 )
 
 //-----------------------------------------------------------------------------
-// Texture streaming hooks; kept off CShaderAPIDx8's own vtable (see ishaderapistreaming.h)
-//-----------------------------------------------------------------------------
-class CShaderAPIDx8Streaming : public IShaderAPIStreaming
-{
-public:
-	virtual void CopyRenderTargetToScratchTexture( ShaderAPITextureHandle_t srcRt, ShaderAPITextureHandle_t dstTex, Rect_t *pSrcRect, Rect_t *pDstRect )
-	{
-		g_ShaderAPIDX8.CopyRenderTargetToScratchTexture( srcRt, dstTex, pSrcRect, pDstRect );
-	}
-	virtual void LockRect( void** pOutBits, int* pOutPitch, ShaderAPITextureHandle_t texHandle, int mipmap, int x, int y, int w, int h, bool bWrite, bool bRead )
-	{
-		g_ShaderAPIDX8.LockRect( pOutBits, pOutPitch, texHandle, mipmap, x, y, w, h, bWrite, bRead );
-	}
-	virtual void UnlockRect( ShaderAPITextureHandle_t texHandle, int mipmap )
-	{
-		g_ShaderAPIDX8.UnlockRect( texHandle, mipmap );
-	}
-	virtual void TexLodClamp( int finest )
-	{
-		g_ShaderAPIDX8.TexLodClamp( finest );
-	}
-	virtual void TexLodBias( float bias )
-	{
-		g_ShaderAPIDX8.TexLodBias( bias );
-	}
-	virtual void CopyTextureToTexture( ShaderAPITextureHandle_t srcTex, ShaderAPITextureHandle_t dstTex )
-	{
-		g_ShaderAPIDX8.CopyTextureToTexture( srcTex, dstTex );
-	}
-};
-
-static CShaderAPIDx8Streaming g_ShaderAPIDX8Streaming;
-EXPOSE_SINGLE_INTERFACE_GLOBALVAR( CShaderAPIDx8Streaming, IShaderAPIStreaming,
-				SHADERAPI_STREAMING_INTERFACE_VERSION, g_ShaderAPIDX8Streaming )
-
-//-----------------------------------------------------------------------------
 // Accessors for major interfaces
 //-----------------------------------------------------------------------------
 
@@ -1975,7 +1935,6 @@ CShaderAPIDx8::CShaderAPIDx8() :
 	m_SceneFogColor[1] = 0;
 	m_SceneFogColor[2] = 0;
 	m_SceneFogMode = MATERIAL_FOG_NONE;
-	m_bSceneFogRadial = false;
 
 	// We haven't yet detected whether we support CreateQuery or not yet.
 	memset(IntRenderingParameters,0,sizeof(IntRenderingParameters));
@@ -3540,8 +3499,7 @@ void CShaderAPIDx8::ResetRenderState( bool bFullReset )
 	SetRenderState( D3DRS_CULLMODE, D3DCULL_CCW );
 
 	// No shade mode yet
-	const D3DSHADEMODE D3DSHADE_NONE = (D3DSHADEMODE)0;
-	m_DynamicState.m_ShadeMode = D3DSHADE_NONE;
+	m_DynamicState.m_ShadeMode = (D3DSHADEMODE)-1;
 	ShadeMode( SHADER_SMOOTH );
 
 	m_DynamicState.m_bHWMorphingEnabled = false;
@@ -6065,35 +6023,6 @@ int CShaderAPIDx8::GetPixelFogCombo( void )
 		return MATERIAL_FOG_NONE;
 }
 
-static ConVar r_radialfog_force( "r_radialfog_force", "-1", 0, "Force-on toggle for testing radial fog on/off. -1 = default. 0 = force off. 1 = force on. This is not a cheat for the joy of playing with this set on if a player wants the new behaviour on old maps." );
-
-int CShaderAPIDx8::GetPixelFogCombo1( bool bSupportsRadial )
-{
-	int nCombo = GetPixelFogCombo();
-	if ( nCombo == 0 && bSupportsRadial )
-	{
-		int nForce = r_radialfog_force.GetInt();
-		bool bRadial = ( nForce == -1 ) ? m_bSceneFogRadial : ( nForce != 0 );
-		if ( bRadial )
-			return 2;
-	}
-	return nCombo;
-}
-
-void CShaderAPIDx8::SceneFogRadial( bool bRadial )
-{
-	if ( m_bSceneFogRadial != bRadial )
-	{
-		FlushBufferedPrimitives();
-		m_bSceneFogRadial = bRadial;
-	}
-}
-
-bool CShaderAPIDx8::GetSceneFogRadial()
-{
-	return m_bSceneFogRadial;
-}
-
 
 static ConVar r_pixelfog( "r_pixelfog", "1" );
 
@@ -6372,16 +6301,27 @@ int CShaderAPIDx8::GetCurrentDynamicVBSize( void )
 
 FORCEINLINE void CShaderAPIDx8::SetVertexShaderConstantInternal( int var, float const* pVec, int numVecs, bool bForce )
 {
-	Assert( numVecs > 0 );
 	Assert( pVec );
 
-	if ( IsPC() || IsPS3() )
+	// DX8 asm shaders use a constant mapping which has transforms and vertex shader
+	// specific constants shifted down by 10 constants (two 5-constant light structures)
+	if ( IsPC() )
 	{
+		if ( (g_pHardwareConfig->Caps().m_nDXSupportLevel < 90) && (var >= VERTEX_SHADER_MODULATION_COLOR) )
+		{
+			var -= 10;
+		}
 		Assert( var + numVecs <= g_pHardwareConfig->NumVertexShaderConstants() );
 
-		if ( !bForce && memcmp( pVec, &m_DynamicState.m_pVectorVertexShaderConstant[var], numVecs * 4 * sizeof( float ) ) == 0 )
-			return;
-
+		if ( !bForce )
+		{
+			int skip = 0;
+			numVecs = AdjustUpdateRange( pVec, &m_DesiredState.m_pVectorVertexShaderConstant[var], numVecs, &skip );
+			if ( !numVecs )
+				return;
+			var += skip;
+			pVec += skip * 4;
+		}
 		Dx9Device()->SetVertexShaderConstantF( var, pVec, numVecs );
 		memcpy( &m_DynamicState.m_pVectorVertexShaderConstant[var], pVec, numVecs * 4 * sizeof(float) );
 	}
@@ -6390,10 +6330,12 @@ FORCEINLINE void CShaderAPIDx8::SetVertexShaderConstantInternal( int var, float 
 		Assert( var + numVecs <= g_pHardwareConfig->NumVertexShaderConstants() );
 	}
 
-	if ( IsX360() && var + numVecs > m_MaxVectorVertexShaderConstant )
-			m_MaxVectorVertexShaderConstant = var + numVecs;
-
 	memcpy( &m_DesiredState.m_pVectorVertexShaderConstant[var], pVec, numVecs * 4 * sizeof(float) );	
+
+	if ( IsX360() )
+	{
+		m_MaxVectorVertexShaderConstant = max( m_MaxVectorVertexShaderConstant, var + numVecs );
+	}	
 }
 
 
@@ -6475,40 +6417,29 @@ FORCEINLINE void CShaderAPIDx8::SetPixelShaderConstantInternal( int nStartConst,
 {
 	Assert( nStartConst + nNumConsts <= g_pHardwareConfig->NumPixelShaderConstants() );
 
-	if ( IsPC() || IsPS3() )
+	if ( IsPC() )
 	{
-		if ( !bForce )
+		if ( ! bForce )
 		{
-			DWORD* pSrc = (DWORD*)pValues;
-			DWORD* pDst = (DWORD*)&m_DesiredState.m_pVectorPixelShaderConstant[nStartConst];
-			while( nNumConsts && ( pSrc[0] == pDst[0] ) && ( pSrc[1] == pDst[1] ) && ( pSrc[2] == pDst[2] ) && ( pSrc[3] == pDst[3] ) )
-			{
-				pSrc += 4;
-				pDst += 4;
-				nNumConsts--;
-				nStartConst++;
-			}
+			int skip = 0;
+			nNumConsts = AdjustUpdateRange( pValues, &m_DesiredState.m_pVectorPixelShaderConstant[nStartConst], nNumConsts, &skip );
 			if ( !nNumConsts )
 				return;
-			pValues = reinterpret_cast< float const * >( pSrc );
+			nStartConst += skip;
+			pValues += skip * 4;
 		}
 					
 		Dx9Device()->SetPixelShaderConstantF( nStartConst, pValues, nNumConsts );
 		memcpy( &m_DynamicState.m_pVectorPixelShaderConstant[nStartConst], pValues, nNumConsts * 4 * sizeof(float) );
 	}
 
-	if ( IsX360() && nStartConst + nNumConsts > m_MaxVectorPixelShaderConstant )
-	{
-		m_MaxVectorPixelShaderConstant = nStartConst + nNumConsts;
-		Assert( m_MaxVectorPixelShaderConstant <= 32 );
-		if ( m_MaxVectorPixelShaderConstant > 32 )
-		{
-			// NOTE!  There really are 224 pixel shader constants on the 360, but we do an optimization that only blasts the first 32 always.
-			Error( "Don't use more then the first 32 pixel shader constants on the 360!" );
-		}
-	}
-
 	memcpy( &m_DesiredState.m_pVectorPixelShaderConstant[nStartConst], pValues, nNumConsts * 4 * sizeof(float) );
+					
+	if ( IsX360() )
+	{
+		m_MaxVectorPixelShaderConstant = max( m_MaxVectorPixelShaderConstant, nStartConst + nNumConsts );
+		Assert( m_MaxVectorPixelShaderConstant <= 32 );
+	}
 }
 
 void CShaderAPIDx8::SetPixelShaderConstant( int var, float const* pVec, int numVecs, bool bForce )

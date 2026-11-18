@@ -105,7 +105,11 @@ void PropertyDialog::PerformLayout()
 {
 	BaseClass::PerformLayout();
 
-	int iBottom = PROPORTIONAL_VALUE( m_iSheetInsetBottom );
+	int iBottom = m_iSheetInsetBottom;
+	if ( IsProportional() )
+	{
+		iBottom = scheme()->GetProportionalScaledValueEx( GetScheme(), iBottom );
+	}
 
 	int x, y, wide, tall;
 	GetClientArea(x, y, wide, tall);
@@ -113,22 +117,22 @@ void PropertyDialog::PerformLayout()
 
 
 	// move the buttons to the bottom-right corner
-	int xpos = x + wide - PROPORTIONAL_VALUE( 80 );
-	int ypos = tall + y - PROPORTIONAL_VALUE( 28 );
+	int xpos = x + wide - 80;
+	int ypos = tall + y - 28;
 
 	if (_applyButton->IsVisible())
 	{
-		_applyButton->SetBounds(xpos, ypos, PROPORTIONAL_VALUE( 72 ), PROPORTIONAL_VALUE( 24 ));
-		xpos -= PROPORTIONAL_VALUE( 80 );
+		_applyButton->SetBounds(xpos, ypos, 72, 24);
+		xpos -= 80;
 	}
 
 	if (_cancelButton->IsVisible())
 	{
-		_cancelButton->SetBounds(xpos, ypos, PROPORTIONAL_VALUE( 72 ), PROPORTIONAL_VALUE( 24 ));
-		xpos -= PROPORTIONAL_VALUE( 80 );
+		_cancelButton->SetBounds(xpos, ypos, 72, 24);
+		xpos -= 80;
 	}
 
-	_okButton->SetBounds(xpos, ypos, PROPORTIONAL_VALUE( 72 ), PROPORTIONAL_VALUE( 24 ));
+	_okButton->SetBounds(xpos, ypos, 72, 24);
 
 	_propertySheet->InvalidateLayout(); // tell the propertysheet to redraw!
 	Repaint();

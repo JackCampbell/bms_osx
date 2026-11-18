@@ -4,13 +4,9 @@
 //
 //===========================================================================//
 
-#include "tier1/mempool.h"
+#include "mempool.h"
 #include <stdio.h>
-#ifdef _OSX
-#include <malloc/malloc.h>
-#else
 #include <malloc.h>
-#endif
 #include <memory.h>
 #include "tier0/dbg.h"
 #include <ctype.h>
@@ -42,11 +38,7 @@ CUtlMemoryPool::CUtlMemoryPool( int blockSize, int numElements, int growMode, co
 	}
 #endif
 
-#ifdef PLATFORM_64BITS
-	m_nAlignment = ( nAlignment != 0 ) ? nAlignment : 8;
-#else
 	m_nAlignment = ( nAlignment != 0 ) ? nAlignment : 1;
-#endif
 	Assert( IsPowerOfTwo( m_nAlignment ) );
 	m_BlockSize = blockSize < sizeof(void*) ? sizeof(void*) : blockSize;
 	m_BlockSize = AlignValue( m_BlockSize, m_nAlignment );
@@ -103,28 +95,6 @@ void CUtlMemoryPool::Clear()
 	}
 	Init();
 }
-
-//-----------------------------------------------------------------------------
-// Is an allocation within the pool? 
-//-----------------------------------------------------------------------------
-bool CUtlMemoryPool::IsAllocationWithinPool( void *pMem ) const
-{
-	for( CBlob *pCur = m_BlobHead.m_pNext; pCur != &m_BlobHead; pCur = pCur->m_pNext )
-	{
-		// Is the allocation within the blob?
-		if ( ( pMem < pCur->m_Data ) || ( pMem >= pCur->m_Data + pCur->m_NumBytes ) )
-			continue;
-
-		// Make sure the allocation is on a block boundary
-		intp pFirstAllocation = AlignValue( ( intp ) pCur->m_Data, m_nAlignment );
-
-		intp nOffset = (intp)pMem - pFirstAllocation;
-		return ( nOffset % m_BlockSize ) == 0;
-	}
-
-	return false;
-}
-
 
 //-----------------------------------------------------------------------------
 // Purpose: Reports memory leaks 

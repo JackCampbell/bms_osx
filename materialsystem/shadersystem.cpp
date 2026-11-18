@@ -27,12 +27,9 @@
 
 // NOTE: This must be the last file included!
 #include "tier0/memdbgon.h"
-#include "mat_stub.h"
 
 
 //#define DEBUG_DEPTH 1
-
-CDummyTextureInternal g_BitchCubemapTexture("bitch_cubemap");
 
 //-----------------------------------------------------------------------------
 // Lovely convars
@@ -40,6 +37,7 @@ CDummyTextureInternal g_BitchCubemapTexture("bitch_cubemap");
 static ConVar mat_showenvmapmask( "mat_showenvmapmask", "0" );
 static ConVar mat_debugdepth( "mat_debugdepth", "0" );
 extern ConVar mat_supportflashlight;
+
 
 //-----------------------------------------------------------------------------
 // Implementation of the shader system
@@ -447,8 +445,7 @@ extern "C"
 
 void CShaderSystem::VerifyBaseShaderDLL( CSysModule *pModule )
 {
-//#if defined( _WIN32 ) && !defined( _X360 )
-#if 0
+#if defined( _WIN32 ) && !defined( _X360 )
 	const char *pErrorStr = "Corrupt save data settings.";
 
 	unsigned char *testData1 = new unsigned char[SHADER_DLL_VERIFY_DATA_LEN1];
@@ -1956,7 +1953,7 @@ void CShaderSystem::LoadTexture( IMaterialVar *pTextureVar, const char *pTexture
 	// Force local cubemaps when using the editor
 	if ( MaterialSystem()->CanUseEditorMaterials() && ( stricmp( pName, "env_cubemap" ) == 0 ) )
 	{
-		pTexture = &g_BitchCubemapTexture;
+		pTexture = (ITextureInternal*)-1;
 	}
 	else
 	{
@@ -2027,9 +2024,10 @@ void CShaderSystem::LoadCubeMap( IMaterialVar **ppParams, IMaterialVar *pTexture
 
 	if ( stricmp( pTextureVar->GetStringValue(), "env_cubemap" ) == 0 )
 	{
-		// don't have to load anything here. . just set the texture value to DummyTexture
+		// garymcthack 
+		// don't have to load anything here. . just set the texture value to something
 		// special that says to use the cubemap entity.
-		pTextureVar->SetTextureValue( &g_BitchCubemapTexture );
+		pTextureVar->SetTextureValue( ( ITexture * )-1 );
 		SetFlags2( ppParams, MATERIAL_VAR2_USES_ENV_CUBEMAP );
 	}
 	else

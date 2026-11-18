@@ -21,7 +21,7 @@
 class CEdgePos
 {
 public:
-	CEdgePos() = default;
+	CEdgePos() {}
 	CEdgePos( int ix, int iy )
 	{
 		x = ix;
@@ -407,10 +407,8 @@ private:
 
 	CByteswap		m_Swap;
 
-#ifndef BYTEMATCH_RETAIL
 	int				m_nFinestMipmapLevel;
 	int				m_nCoarsestMipmapLevel;
-#endif
 
 #if defined( _X360 )
 	int				m_iPreloadDataSize;

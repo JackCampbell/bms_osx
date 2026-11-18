@@ -464,22 +464,6 @@ static char const *Cmd_TranslateFileAssociation(char const *param )
 	return retval;
 }
 
-#ifndef BYTEMATCH_RETAIL
-// The argument following command line parameter nIndex, or NULL if it is missing or is
-// itself a +/- parameter.
-static const char *ParmValueAfter( int nIndex )
-{
-	if ( nIndex + 1 >= CommandLine()->ParmCount() )
-		return NULL;
-
-	const char *pValue = CommandLine()->GetParm( nIndex + 1 );
-	if ( pValue[0] == '-' || pValue[0] == '+' )
-		return NULL;
-
-	return pValue;
-}
-#endif
-
 //-----------------------------------------------------------------------------
 // Purpose: Adds command line parameters as script statements
 // Commands lead with a +, and continue until a - or another +
@@ -509,11 +493,7 @@ CON_COMMAND( stuffcmds, "Parses and stuffs command line + commands to command bu
 		if (szParm[0] == '-') 
 		{
 			// skip -XXX options and eat their args
-#ifdef BYTEMATCH_RETAIL
-			const char *szValue = CommandLine()->ParmValue( szParm );
-#else
-			const char *szValue = ParmValueAfter( i );
-#endif
+			const char *szValue = CommandLine()->ParmValueByIndex( i );
 			if ( szValue )
 				i++;
 			continue;
@@ -521,11 +501,7 @@ CON_COMMAND( stuffcmds, "Parses and stuffs command line + commands to command bu
 		if (szParm[0] == '+')
 		{
 			// convert +XXX options and stuff them into the build buffer
-#ifdef BYTEMATCH_RETAIL
-			const char *szValue = CommandLine()->ParmValue( szParm );
-#else
-			const char *szValue = ParmValueAfter( i );
-#endif
+			const char *szValue = CommandLine()->ParmValueByIndex( i );
 			if (szValue)
 			{
 				build.PutString(va("%s %s\n", szParm+1, szValue));
@@ -603,7 +579,7 @@ void Cmd_Exec_f( const CCommand &args )
 
 	const char *szFile = args[1];
 
-	const char *pPathID = "*";
+	const char *pPathID = "MOD";
 
 	Q_snprintf( fileName, sizeof( fileName ), "//%s/cfg/%s", pPathID, szFile );
 	Q_DefaultExtension( fileName, ".cfg", sizeof( fileName ) );
@@ -648,13 +624,12 @@ void Cmd_Exec_f( const CCommand &args )
 		}
 	}
 
-	char *buf = new char[16384];
+	char buf[16384] = { 0 };
 	int len = 0;
-	char *f = (char *)COM_LoadStackFile( fileName, buf, 16384, len );
+	char *f = (char *)COM_LoadStackFile( fileName, buf, sizeof( buf ), len );
 	if ( !f )
 	{
 		ConMsg( "exec: couldn't exec %s\n", szFile );
-		delete[] buf;
 		return;
 	}
 
@@ -670,7 +645,7 @@ void Cmd_Exec_f( const CCommand &args )
 	ConDMsg( "execing %s\n", szFile );
 
 	// check to make sure we're not going to overflow the cmd_text buffer
-	CommandHandle_t hCommand = s_CommandBuffer.GetNextCommandHandle();
+	int hCommand = s_CommandBuffer.GetNextCommandHandle();
 
 	// Execute each command immediately
 	const char *pszDataPtr = f;
@@ -709,9 +684,6 @@ void Cmd_Exec_f( const CCommand &args )
 			free( f );
 		}
 	}
-
-	delete[] buf;
-
 	// force any queued convar changes to flush before reading/writing them
 	UpdateMaterialSystemConfig();
 }

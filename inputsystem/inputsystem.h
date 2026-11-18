@@ -44,8 +44,6 @@
 
 #include "steam/steam_api.h"
 
-#define TOUCH_FINGER_MAX_COUNT 10
-
 //-----------------------------------------------------------------------------
 // Implementation of the input system
 //-----------------------------------------------------------------------------
@@ -103,21 +101,7 @@ public:
 	virtual void *GetHapticsInterfaceAddress() const { return NULL;}	
 #endif
 	bool GetRawMouseAccumulators( int& accumX, int& accumY );
-#ifndef BYTEMATCH_RETAIL
-	bool GetTouchAccumulators( int fingerId, float &dx, float &dy );
-#endif
-
 	virtual void SetConsoleTextMode( bool bConsoleTextMode );
-
-	// Anniversary Steam Input additions
-	virtual void PulseHapticOnSteamController( uint32 nControllerIndex, ESteamControllerPad ePad, unsigned short usDurationMicroSec );
-	virtual int GetControllerTypeForSlot( int nSlot );
-	virtual EControllerActionOrigin GetActionOriginForSlotAndCode( int nSlot, ButtonCode_t code );
-	virtual void SetActiveInputType( EActiveInputType_t eType, uint64 hInputHandle );
-	virtual uint64 GetActiveSteamInputHandle();
-	virtual bool IsXinputControllerActive();
-	virtual bool IsMouseKeyboardActive();
-	virtual void SteamControllerSkipVideo( bool *pbSkip, bool *pbEscape );
 
 	// Windows proc
 	LRESULT WindowProc( HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam );
@@ -257,14 +241,6 @@ public:
 	// Record button state and post the event
 	void JoystickButtonEvent( ButtonCode_t button, int sample );
 
-#ifndef BYTEMATCH_RETAIL
-	// Init touch
-	void InitializeTouch( void );
-	
-	// Shut down touch	
-	void ShutdownTouch( void );
-#endif
-
 #if defined( WIN32 ) && !defined ( _X360 )
 	// NVNT attaches window to novint devices
 	void AttachWindowToNovintDevices( void * hWnd );
@@ -348,10 +324,6 @@ public:
 	void JoystickButtonRelease( int joystickId, int button ); // same as above.
 	void JoystickAxisMotion( int joystickId, int axis, int value );
 
-#ifndef BYTEMATCH_RETAIL
-	void FingerEvent( int eventType, int fingerId, float x, float y, float dx, float dy );	
-#endif
-
 	// Steam Controller
 	void ReadSteamController( int iIndex );
 	void PostKeyEvent( int iIndex, sKey_t sKey, int nSample );
@@ -364,26 +336,26 @@ public:
 	bool GetControllerStateForSlot( int nSlot );
 	int GetSteamControllerIndexForSlot( int nSlot );
 	bool GetRadialMenuStickValues( int nSlot, float &fX, float &fY );
-	ISteamController* SteamControllerInterface();
+	virtual ISteamController* SteamControllerInterface();
 	bool InitializeSteamControllerActionSets();
 
 	// Gets the action origin (i.e. which physical input) maps to the given action name
-	EControllerActionOrigin GetSteamControllerActionOrigin( const char* action, GameActionSet_t action_set );
-	EControllerActionOrigin GetSteamControllerActionOrigin( const char* action, ControllerActionSetHandle_t action_set_handle );
+	virtual EControllerActionOrigin GetSteamControllerActionOrigin( const char* action, GameActionSet_t action_set );
+	virtual EControllerActionOrigin GetSteamControllerActionOrigin( const char* action, ControllerActionSetHandle_t action_set_handle );
 
 	// Maps a Steam Controller action origin to a string (consisting of a single character) in our SC icon font
-	const wchar_t*	GetSteamControllerFontCharacterForActionOrigin( EControllerActionOrigin origin );
+	virtual const wchar_t*	GetSteamControllerFontCharacterForActionOrigin( EControllerActionOrigin origin );
 
 	// Maps a Steam Controller action origin to a short text string (e.g. "X", "LB", "LDOWN") describing the control.
 	// Prefer to actually use the icon font wherever possible.
-	const wchar_t* GetSteamControllerDescriptionForActionOrigin( EControllerActionOrigin origin );
+	virtual const wchar_t* GetSteamControllerDescriptionForActionOrigin( EControllerActionOrigin origin );
 
 	// Converts SteamController keys to button codes
 	ButtonCode_t SKeyToButtonCode( int nUserId, int nXKey ) const;
 
 	// This is called with "true" by dedicated server initialization (before calling Init) in order to
 	// force us to skip initialization of Steam (which messes up dedicated servers).
-	void SetSkipControllerInitialization( bool bSkip )
+	virtual void SetSkipControllerInitialization( bool bSkip )
 	{
 		m_bSkipControllerInitialization = bSkip;
 	}
@@ -418,9 +390,6 @@ public:
 	CUtlFlags<unsigned short> m_JoysticksEnabled;
 	int m_nJoystickCount;
 	bool m_bJoystickInitialized;
-#ifndef BYTEMATCH_RETAIL
-	bool m_bTouchInitialized;
-#endif
 	bool m_bXController;
 	JoystickInfo_t m_pJoystickInfo[ MAX_JOYSTICKS ];
 
@@ -475,10 +444,6 @@ public:
 	bool m_bRawInputSupported;
 	int	 m_mouseRawAccumX, m_mouseRawAccumY;
 
-#ifndef BYTEMATCH_RETAIL
-	float m_touchAccumX[TOUCH_FINGER_MAX_COUNT], m_touchAccumY[TOUCH_FINGER_MAX_COUNT];
-#endif
-
 	// For the 'SleepUntilInput' feature
 	HANDLE m_hEvent;
 
@@ -491,9 +456,6 @@ public:
 #endif
 
 	bool m_bConsoleTextMode;
-
-	EActiveInputType_t m_eActiveInputType;
-	uint64 m_hActiveSteamInput;
 
 public:
 	// Steam API context for use by input system for access to steam controllers.

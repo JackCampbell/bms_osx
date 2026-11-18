@@ -448,14 +448,6 @@ public:
 			{
 				pFOV->SetVisible( false );
 			}
-
-#ifndef BYTEMATCH_RETAIL
-			pFOV = FindChildByName( "FovValueLabel" );
-			if ( pFOV )
-			{
-				pFOV->SetVisible( false );
-			}
-#endif
 		}
 		
 		MarkDefaultSettingsAsRecommended();
@@ -510,11 +502,7 @@ public:
 		if ( panel == m_pDXLevel && RequiresRestart() )
 		{
 			// notify the user that this will require a disconnect
-#ifdef BYTEMATCH_RETAIL
 			QueryBox *box = new QueryBox("#GameUI_SettingRequiresDisconnect_Title", "#GameUI_SettingRequiresDisconnect_Info");
-#else
-			QueryBox *box = new QueryBox("#GameUI_SettingRequiresDisconnect_Title", "#GameUI_SettingRequiresDisconnect_Info", this);
-#endif
 			box->AddActionSignalTarget( this );
 			box->SetCancelCommand(new KeyValues("ResetDXLevelCombo"));
 			box->DoModal();
@@ -1042,12 +1030,7 @@ COptionsSubVideo::COptionsSubVideo(vgui::Panel *parent) : PropertyPage(parent, N
 	m_pBenchmark = new Button( this, "BenchmarkButton", "#GameUI_LaunchBenchmark" );
 	m_pBenchmark->SetCommand(new KeyValues("LaunchBenchmark"));
 	m_pThirdPartyCredits = new URLButton(this, "ThirdPartyVideoCredits", "#GameUI_ThirdPartyTechCredits");
-#ifdef BYTEMATCH_RETAIL
 	m_pThirdPartyCredits->SetCommand(new KeyValues("OpenThirdPartyVideoCreditsDialog"));
-#else
-//	m_pThirdPartyCredits->SetCommand(new KeyValues("OpenThirdPartyVideoCreditsDialog"));
-	m_pThirdPartyCredits->SetVisible(false);
-#endif
 	m_pHDContent = new CheckButton( this, "HDContentButton", "#GameUI_HDContent" );
 
 	char pszAspectName[3][64];
@@ -1058,7 +1041,6 @@ COptionsSubVideo::COptionsSubVideo(vgui::Panel *parent) : PropertyPage(parent, N
 	unicodeText = g_pVGuiLocalize->Find("#GameUI_AspectWide16x10");
 	g_pVGuiLocalize->ConvertUnicodeToANSI(unicodeText, pszAspectName[2], 32);
 
-#ifndef ANDROID
 	int iNormalItemID = m_pAspectRatio->AddItem( pszAspectName[0], NULL );
 	int i16x9ItemID = m_pAspectRatio->AddItem( pszAspectName[1], NULL );
 	int i16x10ItemID = m_pAspectRatio->AddItem( pszAspectName[2], NULL );
@@ -1079,12 +1061,6 @@ COptionsSubVideo::COptionsSubVideo(vgui::Panel *parent) : PropertyPage(parent, N
 		m_pAspectRatio->ActivateItem( i16x10ItemID );
 		break;
 	}
-#else
-	int iNormalItemID = m_pAspectRatio->AddItem( "lemonparty.org", NULL );
-	m_pAspectRatio->ActivateItem( iNormalItemID );
-
-	m_pGammaButton->SetEnabled(false);
-#endif
 
 	char pszVRModeName[2][64];
 	unicodeText = g_pVGuiLocalize->Find("#GameUI_Disabled");
@@ -1132,10 +1108,6 @@ COptionsSubVideo::COptionsSubVideo(vgui::Panel *parent) : PropertyPage(parent, N
 
 	m_pWindowed->AddItem( "#GameUI_Fullscreen", NULL );
 	m_pWindowed->AddItem( "#GameUI_Windowed", NULL );
-#endif
-
-#ifdef ANDROID
-	m_pWindowed->SetEnabled( false );
 #endif
 
 	LoadControlSettings("Resource\\OptionsSubVideo.res");
@@ -1188,10 +1160,9 @@ void COptionsSubVideo::PrepareResolutionList()
 
 	// Clean up before filling the info again.
 	m_pMode->DeleteAllItems();
-#ifndef ANDROID
 	m_pAspectRatio->SetItemEnabled(1, false);
 	m_pAspectRatio->SetItemEnabled(2, false);
-#endif
+
 	// get full video mode list
 	vmode_t *plist = NULL;
 	int count = 0;
@@ -1254,9 +1225,7 @@ void COptionsSubVideo::PrepareResolutionList()
 		GetResolutionName( plist, sz, sizeof( sz ), desktopWidth, desktopHeight );
 
 		int itemID = -1;
-
 		int iAspectMode = GetScreenAspectMode( plist->width, plist->height );
-#ifndef ANDROID
 		if ( iAspectMode > 0 )
 		{
 			m_pAspectRatio->SetItemEnabled( iAspectMode, true );
@@ -1268,15 +1237,8 @@ void COptionsSubVideo::PrepareResolutionList()
 		{
 			itemID = m_pMode->AddItem( sz, NULL);
 		}
-#else
-		float aspect = (float)plist->width / plist->height;
-		float native_aspect = (float)desktopWidth / desktopHeight;
 
-		if( fabs(native_aspect - aspect) < 0.01f )
-			itemID = m_pMode->AddItem( sz, NULL);
-#endif
-
-		// try and find the bestplistplistplist match for the resolution to be selected
+		// try and find the best match for the resolution to be selected
 		if ( plist->width == currentWidth && plist->height == currentHeight )
 		{
 			selectedItemID = itemID;
@@ -1288,9 +1250,7 @@ void COptionsSubVideo::PrepareResolutionList()
 	}
 
 	// disable ratio selection if we can't display widescreen.
-#ifndef ANDROID
 	m_pAspectRatio->SetEnabled( bFoundWidescreen );
-#endif
 
 	m_nSelectedMode = selectedItemID;
 
@@ -1417,11 +1377,7 @@ void COptionsSubVideo::OnResetData()
 #endif
 
 	// reset gamma control
-#ifdef ANDROID
-	m_pGammaButton->SetEnabled( false );
-#else
 	m_pGammaButton->SetEnabled( !config.Windowed() );
-#endif
 
 	m_pHDContent->SetSelected( BUseHDContent() );
 
@@ -1621,12 +1577,8 @@ void COptionsSubVideo::PerformLayout()
 
 	if ( m_pGammaButton )
 	{
-#ifdef ANDROID
-		m_pGammaButton->SetEnabled( false );
-#else
 		const MaterialSystem_Config_t &config = materials->GetCurrentConfigForVideoCard();
 		m_pGammaButton->SetEnabled( !config.Windowed() );
-#endif
 	}
 }
 
@@ -1648,12 +1600,10 @@ void COptionsSubVideo::OnTextChanged(Panel *pPanel, const char *pszText)
             OnDataChanged();
         }
     }
-#ifndef ANDROID
-	else if (pPanel == m_pAspectRatio)
-	{
+    else if (pPanel == m_pAspectRatio)
+    {
 		PrepareResolutionList();
-	}
-#endif
+    }
 	else if (pPanel == m_pWindowed)
 	{
 		PrepareResolutionList();
@@ -1695,11 +1645,7 @@ void		COptionsSubVideo::EnableOrDisableWindowedForVR()
 	}
 	else
 	{
-#ifdef ANDROID
-		m_pWindowed->SetEnabled( false );
-#else
 		m_pWindowed->SetEnabled( true );
-#endif
 	}
 
 }
@@ -1768,52 +1714,39 @@ void COptionsSubVideo::LaunchBenchmark()
 //-----------------------------------------------------------------------------
 class COptionsSubVideoThirdPartyCreditsDlg : public vgui::Frame
 {
-	DECLARE_CLASS_SIMPLE(COptionsSubVideoThirdPartyCreditsDlg, vgui::Frame);
+   DECLARE_CLASS_SIMPLE( COptionsSubVideoThirdPartyCreditsDlg, vgui::Frame );
 public:
-	COptionsSubVideoThirdPartyCreditsDlg(vgui::VPANEL hParent) : BaseClass(NULL, NULL)
-	{
-		// parent is ignored, since we want look like we're steal focus from the parent (we'll become modal below)
-#ifdef BYTEMATCH_RETAIL
-		SetTitle("#GameUI_ThirdPartyVideo_Title", true);
-		SetSize(500, 200);
-#else
-		int w = 500;
-		int h = 200;
-		if (ipanel()->IsProportional(hParent))
-		{
-			SetProportional(true);
-			w = scheme()->GetProportionalScaledValueEx(GetScheme(), w);
-			h = scheme()->GetProportionalScaledValueEx(GetScheme(), h);
-		}
+   COptionsSubVideoThirdPartyCreditsDlg( vgui::VPANEL hParent ) : BaseClass( NULL, NULL )
+   {
+      // parent is ignored, since we want look like we're steal focus from the parent (we'll become modal below)
 
-		SetTitle("#GameUI_ThirdPartyVideo_Title", true);
-		SetSize(w, h);
-#endif
-		LoadControlSettings("resource/OptionsSubVideoThirdPartyDlg.res");
-		MoveToCenterOfScreen();
-		SetSizeable(false);
-		SetDeleteSelfOnClose(true);
-	}
+      SetTitle("#GameUI_ThirdPartyVideo_Title", true);
+      SetSize( 500, 200 );
+      LoadControlSettings( "resource/OptionsSubVideoThirdPartyDlg.res" );
+      MoveToCenterOfScreen();
+      SetSizeable( false );
+      SetDeleteSelfOnClose( true );
+   }
 
-	virtual void Activate()
-	{
-		BaseClass::Activate();
+   virtual void Activate()
+   {
+      BaseClass::Activate();
 
-		input()->SetAppModalSurface(GetVPanel());
-	}
+      input()->SetAppModalSurface(GetVPanel());
+   }
 
-	void OnKeyCodeTyped(KeyCode code)
-	{
-		// force ourselves to be closed if the escape key it pressed
-		if (code == KEY_ESCAPE)
-		{
-			Close();
-		}
-		else
-		{
-			BaseClass::OnKeyCodeTyped(code);
-		}
-	}
+   void OnKeyCodeTyped(KeyCode code)
+   {
+      // force ourselves to be closed if the escape key it pressed
+      if (code == KEY_ESCAPE)
+      {
+         Close();
+      }
+      else
+      {
+         BaseClass::OnKeyCodeTyped(code);
+      }
+   }
 };
 
 
@@ -1822,9 +1755,9 @@ public:
 //-----------------------------------------------------------------------------
 void COptionsSubVideo::OpenThirdPartyVideoCreditsDialog()
 {
-	if (!m_OptionsSubVideoThirdPartyCreditsDlg.Get())
-	{
-		m_OptionsSubVideoThirdPartyCreditsDlg = new COptionsSubVideoThirdPartyCreditsDlg(GetVParent());
-	}
-	m_OptionsSubVideoThirdPartyCreditsDlg->Activate();
+   if (!m_OptionsSubVideoThirdPartyCreditsDlg.Get())
+   {
+      m_OptionsSubVideoThirdPartyCreditsDlg = new COptionsSubVideoThirdPartyCreditsDlg(GetVParent());
+   }
+   m_OptionsSubVideoThirdPartyCreditsDlg->Activate();
 }

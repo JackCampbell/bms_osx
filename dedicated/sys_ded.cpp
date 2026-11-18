@@ -278,7 +278,7 @@ bool CDedicatedAppSystemGroup::PreInit( )
 		return false;
 
 #ifdef _WIN32
-	g_bVGui = CommandLine()->CheckParm( "-vgui" );
+	g_bVGui = !CommandLine()->CheckParm( "-console" );
 #endif
 
 	CreateInterfaceFn factory = GetFactory();
@@ -470,7 +470,7 @@ bool CDedicatedSteamApplication::Create( )
 //-----------------------------------------------------------------------------
 int main(int argc, char **argv)
 {
-#if !defined( POSIX ) && !defined( PLATFORM_64BITS )
+#ifndef POSIX
 	_asm
 	{
 		fninit

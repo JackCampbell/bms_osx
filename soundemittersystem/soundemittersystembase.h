@@ -139,7 +139,13 @@ public:
 
 	virtual void		ReloadSoundEntriesInList( IFileList *pFilesToReload );
 
+	// Called by either client or server to force ModShutdown and ModInit
+	virtual void			Flush();
+
 private:
+
+	bool InternalModInit();
+	void InternalModShutdown();
 
 	void AddSoundsFromFile( const char *filename, bool bPreload, bool bIsOverride = false, bool bRefresh = false );
 

@@ -42,8 +42,6 @@
 #undef GetCurrentDirectory
 #endif
 
-#include <time.h>
-
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -53,8 +51,6 @@
 
 ConVar fs_report_sync_opens( "fs_report_sync_opens", "0", 0, "0:Off, 1:Blocking only, 2:All" );
 ConVar fs_warning_mode( "fs_warning_mode", "0", 0, "0:Off, 1:Warn main thread, 2:Warn other threads"  );
-
-static ConVar workshop_playing_campaign( "workshop_playing_campaign", "0", FCVAR_HIDDEN );
 
 #define BSPOUTPUT	0	// bsp output flag -- determines type of fs_log output to generate
 
@@ -304,7 +300,7 @@ private:
 //-----------------------------------------------------------------------------
 
 CBaseFileSystem::CBaseFileSystem()
-	: m_FileTracker2( this ), m_nNoFinishAllOnSearchPaths( 0 )
+	: m_FileTracker2( this )
 {
 	g_pBaseFileSystem = this;
 	g_pFullFileSystem = this;
@@ -333,9 +329,6 @@ CBaseFileSystem::CBaseFileSystem()
 #endif
 
 	m_iMapLoad = 0;
-
-	m_bUseLowViolencePaths = false;
-	m_bUseHDMount = false;
 
 	Q_memset( m_PreloadData, 0, sizeof( m_PreloadData ) );
 
@@ -1811,7 +1804,7 @@ const char *CBaseFileSystem::GetWritePath( const char *pFilename, const char *pa
 //-----------------------------------------------------------------------------
 // Reads/writes files to utlbuffers.  Attempts alignment fixups for optimal read
 //-----------------------------------------------------------------------------
-CTHREADLOCAL(char *) g_pszReadFilename;
+CThreadLocal<char *> g_pszReadFilename;
 bool CBaseFileSystem::ReadToBuffer( FileHandle_t fp, CUtlBuffer &buf, int nMaxBytes, FSAllocFunc_t pfnAlloc )
 {
 	SetBufferSize( fp, 0 );  // TODO: what if it's a pack file? restore buffer size?
@@ -2807,7 +2800,7 @@ unsigned int CBaseFileSystem::Size( const char* pFileName, const char *pPathID )
 //			*pFileName - 
 // Output : long
 //-----------------------------------------------------------------------------
-time_t CBaseFileSystem::FastFileTime( const CSearchPath *path, const char *pFileName )
+long CBaseFileSystem::FastFileTime( const CSearchPath *path, const char *pFileName )
 {
 	struct	_stat buf;
 
@@ -2846,7 +2839,7 @@ time_t CBaseFileSystem::FastFileTime( const CSearchPath *path, const char *pFile
 		{
 			return buf.st_mtime;
 		}
-#if defined(LINUX) || defined(PLATFORM_BSD)
+#ifdef LINUX
 		char caseFixedName[ MAX_PATH ];
 		bool found = findFileInDirCaseInsensitive_safe( pTmpFileName, caseFixedName );
 		if ( found && FS_stat( caseFixedName, &buf ) != -1 )
@@ -3330,7 +3323,7 @@ char *CBaseFileSystem::ReadLine( char *pOutput, int maxChars, FileHandle_t file 
 // Input  : *pFileName - 
 // Output : long
 //-----------------------------------------------------------------------------
-time_t CBaseFileSystem::GetFileTime( const char *pFileName, const char *pPathID )
+long CBaseFileSystem::GetFileTime( const char *pFileName, const char *pPathID )
 {
 	VPROF_BUDGET( "CBaseFileSystem::GetFileTime", VPROF_BUDGETGROUP_OTHER_FILESYSTEM );
 
@@ -3347,7 +3340,7 @@ time_t CBaseFileSystem::GetFileTime( const char *pFileName, const char *pPathID 
 
 	for ( CSearchPath *pSearchPath = iter.GetFirst(); pSearchPath != NULL; pSearchPath = iter.GetNext() )
 	{
-		time_t ft = FastFileTime( pSearchPath, tempFileName );
+		long ft = FastFileTime( pSearchPath, tempFileName );
 		if ( ft != 0L )
 		{
 			if ( !pSearchPath->GetPackFile() && m_LogFuncs.Count() )
@@ -3370,10 +3363,10 @@ time_t CBaseFileSystem::GetFileTime( const char *pFileName, const char *pPathID 
 			return ft;
 		}
 	}
-	return (time_t)0L;
+	return 0L;
 }
 
-time_t CBaseFileSystem::GetPathTime( const char *pFileName, const char *pPathID )
+long CBaseFileSystem::GetPathTime( const char *pFileName, const char *pPathID )
 {
 	VPROF_BUDGET( "CBaseFileSystem::GetFileTime", VPROF_BUDGETGROUP_OTHER_FILESYSTEM );
 
@@ -3386,10 +3379,10 @@ time_t CBaseFileSystem::GetPathTime( const char *pFileName, const char *pPathID 
 	Q_strlower( tempFileName );
 #endif
 
-	time_t pathTime = 0L;
+	long pathTime = 0L;
 	for ( CSearchPath *pSearchPath = iter.GetFirst(); pSearchPath != NULL; pSearchPath = iter.GetNext() )
 	{
-		time_t ft = FastFileTime( pSearchPath, tempFileName );
+		long ft = FastFileTime( pSearchPath, tempFileName );
 		if ( ft > pathTime )
 			pathTime = ft;
 		if ( ft != 0L )
@@ -3452,7 +3445,7 @@ void CBaseFileSystem::EnableWhitelistFileTracking( bool bEnable, bool bCacheAllV
 	{
 		Error( "CBaseFileSystem::EnableWhitelistFileTracking called more than once." );
 	}
-
+	
 	m_WhitelistFileTrackingEnabled = bEnable;
 	if ( m_WhitelistFileTrackingEnabled && bCacheAllVPKHashes )
 	{
@@ -3619,453 +3612,6 @@ void CBaseFileSystem::RegisterFileWhitelist( IPureServerWhitelist *pWhiteList, I
 		*pFilesToReload = m_FileTracker2.GetFilesToUnloadForWhitelistChange( pWhiteList );
 }
 
-//-----------------------------------------------------------------------------
-// Game expansions (episodes, Lost Coast, Workshop campaigns) mounted on top of
-// the base game's search paths
-//-----------------------------------------------------------------------------
-void CBaseFileSystem::SetCurrentGameExpansionId( const char *pszExpansionId )
-{
-	m_sCurrentGameExpansionId = pszExpansionId;
-}
-
-bool CBaseFileSystem::GetCurrentGameExpansionId( char *pszExpansionId, int nMaxLen )
-{
-	if ( !m_sCurrentGameExpansionId.Length() )
-		return false;
-
-	V_snprintf( pszExpansionId, nMaxLen, "%s", m_sCurrentGameExpansionId.Get() );
-	return true;
-}
-
-void CBaseFileSystem::SetUseLowViolancePaths( bool bUseLowViolence )
-{
-	m_bUseLowViolencePaths = bUseLowViolence;
-}
-
-void CBaseFileSystem::SetUseHDMount( bool bUseHD )
-{
-	m_bUseHDMount = bUseHD;
-}
-
-void CBaseFileSystem::SetAudioLanguageOverride( const char *pszLanguage )
-{
-	m_sAudioLanguageOverride = pszLanguage;
-}
-
-static void FileSystem_AddLoadedSearchPath( 
-	IFileSystem *pFileSystem, 
-	const char *pPathID, 
-	const char *fullLocationPath, 
-	const char *pLanguage, 
-	bool bLowViolence, 
-	bool bMountHDContent )
-{
-
-	// Check for mounting LV game content in LV builds only
-	if ( V_stricmp( pPathID, "game_lv" ) == 0 )
-	{
-
-		// Not in LV build, don't mount
-		if ( !bLowViolence )
-			return;
-
-		// Mount, as a game path
-		pPathID = "game";
-	}
-
-	// Check for mounting HD game content if enabled
-	if ( V_stricmp( pPathID, "game_hd" ) == 0 )
-	{
-
-		// Not in LV build, don't mount
-		if ( !bMountHDContent )
-			return;
-
-		// Mount, as a game path
-		pPathID = "game";
-	}
-
-
-	// Special processing for ordinary game folders
-	if ( V_stristr( fullLocationPath, ".vpk" ) == NULL && Q_stricmp( pPathID, "game" ) == 0 )
-	{
-		if ( CommandLine()->FindParm( "-tempcontent" ) != 0 )
-		{
-			char szPath[MAX_PATH];
-			Q_snprintf( szPath, sizeof(szPath), "%s_tempcontent", fullLocationPath );
-			pFileSystem->AddSearchPath( szPath, pPathID, PATH_ADD_TO_TAIL );
-		}
-	}
-
-	
-	if ( pLanguage &&
-	     Q_stricmp( pLanguage, "english" ) &&
-	     V_strstr( fullLocationPath, "_english" ) != NULL )
-	{
-		char szPath[MAX_PATH];
-		char szLangString[MAX_PATH];		
-		
-		// Need to add a language version of this path first
-
-		Q_snprintf( szLangString, sizeof(szLangString), "_%s", pLanguage);
-		V_StrSubst( fullLocationPath, "_english", szLangString, szPath, sizeof( szPath ), true );
-		pFileSystem->AddSearchPath( szPath, pPathID, PATH_ADD_TO_TAIL );		
-	}
-
-	pFileSystem->AddSearchPath( fullLocationPath, pPathID, PATH_ADD_TO_TAIL );
-}
-
-static int SortStricmp( char * const * sz1, char * const * sz2 )
-{
-	return V_stricmp( *sz1, *sz2 );
-}
-
-void CBaseFileSystem::AddGameAndModSearchPathsFromGameInfo( const char *pszGameInfoDir, const char *pszBaseDir, KeyValues *pSearchPaths )
-{
-	const char *pszLanguage = m_sAudioLanguageOverride.Get();
-
-	#define GAMEINFOPATH_TOKEN		"|gameinfo_path|"
-	#define BASESOURCEPATHS_TOKEN	"|all_source_engine_paths|"
-
-	const char *pszExtraSearchPath = CommandLine()->ParmValue( "-insert_search_path" );
-	if ( pszExtraSearchPath )
-	{
-		CUtlStringList vecPaths;
-		V_SplitString( pszExtraSearchPath, ",", vecPaths );
-		FOR_EACH_VEC( vecPaths, idxExtraPath )
-		{
-			char szAbsSearchPath[MAX_PATH];
-			Q_StripPrecedingAndTrailingWhitespace( vecPaths[ idxExtraPath ] );
-			V_MakeAbsolutePath( szAbsSearchPath, sizeof( szAbsSearchPath ), vecPaths[ idxExtraPath ], pszBaseDir );
-			V_FixSlashes( szAbsSearchPath );
-			if ( !V_RemoveDotSlashes( szAbsSearchPath ) )
-				Error( "Bad -insert_search_path - Can't resolve pathname for '%s'", szAbsSearchPath );
-			V_StripTrailingSlash( szAbsSearchPath );
-			FileSystem_AddLoadedSearchPath( this, "GAME", szAbsSearchPath, pszLanguage, m_bUseLowViolencePaths, m_bUseHDMount );
-			FileSystem_AddLoadedSearchPath( this, "MOD", szAbsSearchPath, pszLanguage, m_bUseLowViolencePaths, m_bUseHDMount );
-		}
-	}
-
-	for ( KeyValues *pCur=pSearchPaths->GetFirstValue(); pCur; pCur=pCur->GetNextValue() )
-	{
-		const char *pLocation = pCur->GetString();
-		const char *pszLocationBaseDir = pszBaseDir;
-
-		if ( Q_stristr( pLocation, GAMEINFOPATH_TOKEN ) == pLocation )
-		{
-			pLocation += strlen( GAMEINFOPATH_TOKEN );
-			pszLocationBaseDir = pszGameInfoDir;
-		}
-		else if ( Q_stristr( pLocation, BASESOURCEPATHS_TOKEN ) == pLocation )
-		{
-			// This is a special identifier that tells it to add the specified path for all source engine versions equal to or prior to this version.
-			// So in Orange Box, if they specified:
-			//		|all_source_engine_paths|hl2
-			// it would add the ep2\hl2 folder and the base (ep1-era) hl2 folder.
-			//
-			// We need a special identifier in the gameinfo.txt here because the base hl2 folder exists in different places.
-			// In the case of a game or a Steam-launched dedicated server, all the necessary prior engine content is mapped in with the Steam depots,
-			// so we can just use the path as-is.
-			pLocation += strlen( BASESOURCEPATHS_TOKEN );
-		}
-
-		CUtlStringList vecFullLocationPaths;
-		char szAbsSearchPath[MAX_PATH];
-		V_MakeAbsolutePath( szAbsSearchPath, sizeof( szAbsSearchPath ), pLocation, pszLocationBaseDir );
-
-		// Now resolve any ./'s.
-		V_FixSlashes( szAbsSearchPath );
-		if ( !V_RemoveDotSlashes( szAbsSearchPath ) )
-			Error( "FileSystem_AddLoadedSearchPath - Can't resolve pathname for '%s'", szAbsSearchPath );
-		V_StripTrailingSlash( szAbsSearchPath );
-
-		// Don't bother doing any wildcard expansion unless it has wildcards.  This avoids the weird
-		// thing with xxx_dir.vpk files being referred to simply as xxx.vpk.
-		if ( V_stristr( pLocation, "?") == NULL && V_stristr( pLocation, "*") == NULL )
-		{
-			vecFullLocationPaths.CopyAndAddToTail( szAbsSearchPath );
-		}
-		else
-		{
-			FileFindHandle_t findHandle = NULL;
-			const char *pszFoundShortName = FindFirst( szAbsSearchPath, &findHandle );
-			if ( pszFoundShortName )
-			{
-				do 
-				{
-
-					// We only know how to mount VPK's and directories
-					if ( pszFoundShortName[0] != '.' && ( FindIsDirectory( findHandle ) || V_stristr( pszFoundShortName, ".vpk" ) ) )
-					{
-						char szAbsName[MAX_PATH];
-						V_ExtractFilePath( szAbsSearchPath, szAbsName, sizeof( szAbsName ) );
-						V_AppendSlash( szAbsName, sizeof(szAbsName) );
-						V_strcat_safe( szAbsName, pszFoundShortName );
-
-						vecFullLocationPaths.CopyAndAddToTail( szAbsName );
-
-						// Check for a common mistake
-						if (
-							!V_stricmp( pszFoundShortName, "materials" )
-							|| !V_stricmp( pszFoundShortName, "maps" )
-							|| !V_stricmp( pszFoundShortName, "resource" )
-							|| !V_stricmp( pszFoundShortName, "scripts" )
-							|| !V_stricmp( pszFoundShortName, "sound" )
-							|| !V_stricmp( pszFoundShortName, "models" ) )
-						{
-
-							char szReadme[MAX_PATH];
-							V_ExtractFilePath( szAbsSearchPath, szReadme, sizeof( szReadme ) );
-							V_AppendSlash( szReadme, sizeof(szReadme) );
-							V_strcat_safe( szReadme, "readme.txt" );
-
-							Error(
-								"Tried to add %s as a search path.\n"
-								"\nThis is probably not what you intended.\n"
-								"\nCheck %s for more info\n",
-								szAbsName, szReadme );
-						}
-
-					}
-					pszFoundShortName = FindNext( findHandle );
-				} while ( pszFoundShortName );
-				FindClose( findHandle );
-			}
-
-			// Sort alphabetically.  Also note that this will put
-			// all the xxx_000.vpk packs just before the corresponding
-			// xxx_dir.vpk
-			vecFullLocationPaths.Sort( SortStricmp );
-
-			// Now for any _dir.vpk files, remove the _nnn.vpk ones.
-			int idx = vecFullLocationPaths.Count()-1;
-			while ( idx > 0 )
-			{
-				char szTemp[ MAX_PATH ];
-				V_strcpy_safe( szTemp, vecFullLocationPaths[ idx ] );
-				--idx;
-
-				char *szDirVpk = V_stristr( szTemp, "_dir.vpk" );
-				if ( szDirVpk != NULL )
-				{
-					*szDirVpk = '\0';
-					while ( idx >= 0 )
-					{
-						char *pszPath = vecFullLocationPaths[ idx ];
-						if ( V_stristr( pszPath, szTemp ) != pszPath )
-							break;
-						delete pszPath;
-						vecFullLocationPaths.Remove( idx );
-						--idx;
-					}
-				}
-			}
-		}
-
-		// Parse Path ID list
-		CUtlStringList vecPathIDs;
-		V_SplitString( pCur->GetName(), "+", vecPathIDs );
-		FOR_EACH_VEC( vecPathIDs, idxPathID )
-		{
-			Q_StripPrecedingAndTrailingWhitespace( vecPathIDs[ idxPathID ] );
-		}
-
-		// Mount them.
-		FOR_EACH_VEC( vecFullLocationPaths, idxLocation )
-		{
-			FOR_EACH_VEC( vecPathIDs, idxPathID )
-			{
-				FileSystem_AddLoadedSearchPath( this, vecPathIDs[ idxPathID ], vecFullLocationPaths[ idxLocation ], pszLanguage, m_bUseLowViolencePaths, m_bUseHDMount );
-			}
-		}
-	}
-}
-
-void CBaseFileSystem::UpdateSearchPathsForCurrentGameExpansion()
-{
-	Msg( "UpdateSearchPathsForCurrentGameExpansion\n" );
-
-	char szExpansionId[16];
-	if ( !GetCurrentGameExpansionId( szExpansionId, sizeof( szExpansionId ) ) )
-		return;
-
-	Plat_DebugString( "----------------- INITIAL PATHS -----------------\n" );
-	PrintSearchPaths();
-	Plat_DebugString( "--------------------------------------------------\n" );
-
-	CUtlString sGameDir( CommandLine()->ParmValue( "-game", "" ) );
-	if ( !sGameDir.Length() )
-		return;
-
-	// The base game directories stay searchable underneath the expansion's
-	CUtlVector< CUtlString > rootModPaths;
-	GetSearchPaths2( "ROOT_MOD", true, rootModPaths );
-
-	char szBasePath[MAX_PATH];
-	GetSearchPath( "BASE_PATH", true, szBasePath, sizeof( szBasePath ) );
-	V_StripTrailingSlash( szBasePath );
-
-	char szExpansionPath[MAX_PATH];
-	V_snprintf( szExpansionPath, sizeof( szExpansionPath ), "%s/%s/", szBasePath, szExpansionId );
-	V_FixSlashes( szExpansionPath, '/' );
-
-	CUtlSymbol expansionPathSymbol = g_PathIDTable.Find( szExpansionPath );
-	if ( !expansionPathSymbol.IsValid() )
-	{
-		expansionPathSymbol = g_PathIDTable.AddString( szExpansionPath );
-	}
-
-	RemoveSearchPaths( "exp" );
-	AddSearchPath( szExpansionPath, "exp", PATH_ADD_TO_TAIL );
-	MarkPathIDByRequestOnly( "exp", true );
-
-	RemoveSearchPaths( "mod" );
-	RemoveSearchPaths( "game" );
-	RemoveSearchPaths( "mod_write" );
-	RemoveSearchPaths( "game_write" );
-	RemoveSearchPaths( "default_write_path" );
-
-	Plat_DebugString( "------------------ PRUNED PATHS -----------------\n" );
-	PrintSearchPaths();
-	Plat_DebugString( "--------------------------------------------------\n" );
-
-	KeyValues *pGameInfo = new KeyValues( "modinfo" );
-	if ( pGameInfo->LoadFromFile( this, "gameinfo.txt", "EXP" ) )
-	{
-		KeyValues *pFileSystemInfo = pGameInfo->FindKey( "FileSystem" );
-		if ( pFileSystemInfo )
-		{
-			KeyValues *pSearchPaths = pFileSystemInfo->FindKey( "SearchPaths" );
-			if ( pSearchPaths )
-			{
-				AddGameAndModSearchPathsFromGameInfo( szExpansionId, szBasePath, pSearchPaths );
-			}
-		}
-	}
-	pGameInfo->deleteThis();
-
-	FOR_EACH_VEC( rootModPaths, i )
-	{
-		AddSearchPath( rootModPaths[i], "GAME", PATH_ADD_TO_HEAD );
-	}
-
-	if ( workshop_playing_campaign.GetInt() )
-	{
-		// Workshop campaigns write into, and load ahead of everything from, the workshop folder
-		RemoveSearchPaths( "mod" );
-		RemoveSearchPaths( "mod_write" );
-		RemoveSearchPaths( "game_write" );
-		RemoveSearchPaths( "default_write_path" );
-
-		CreateDirHierarchy( "workshop", NULL );
-
-		AddSearchPath( "lostcoast", "game", PATH_ADD_TO_TAIL );
-		AddSearchPath( "lostcoast/lostcoast_pak.vpk", "game", PATH_ADD_TO_TAIL );
-
-		AddSearchPath( "workshop", "mod", PATH_ADD_TO_HEAD );
-		AddSearchPath( "workshop", "game", PATH_ADD_TO_HEAD );
-		AddSearchPath( "workshop", "mod_write", PATH_ADD_TO_HEAD );
-		AddSearchPath( "workshop", "game_write", PATH_ADD_TO_HEAD );
-		AddSearchPath( "workshop", "default_write_path", PATH_ADD_TO_HEAD );
-	}
-
-	Plat_DebugString( "----------------- UPDATED PATHS -----------------\n" );
-	PrintSearchPaths();
-	Plat_DebugString( "--------------------------------------------------\n" );
-}
-
-int CBaseFileSystem::GetSearchPaths2( const char *pathID, bool bGetPackFiles, CUtlVector< CUtlString > &searchPaths )
-{
-	AUTO_LOCK( m_SearchPathsMutex );
-
-	int nCount = 0;
-	CUtlString sResult;
-	CSearchPathsIterator iter( this, pathID, bGetPackFiles ? FILTER_NONE : FILTER_CULLPACK );
-	for ( CSearchPath *pSearchPath = iter.GetFirst(); pSearchPath != NULL; pSearchPath = iter.GetNext() )
-	{
-		CUtlString sName;
-		if ( pSearchPath->GetPackFile() )
-		{
-			sName += pSearchPath->GetPackFile()->m_ZipName.Get();
-			sName += CORRECT_PATH_SEPARATOR_S;
-		}
-		#ifdef SUPPORT_PACKED_STORE
-		else if ( pSearchPath->GetPackedStore() )
-		{
-			sName = pSearchPath->GetPackedStore()->FullPathName();
-		}
-		#endif
-		else
-		{
-			sName = pSearchPath->GetPathString();
-		}
-
-		searchPaths.AddToTail( sName );
-		++nCount;
-	}
-
-	return nCount;
-}
-
-//-----------------------------------------------------------------------------
-// Fonts inside VPKs are copied out to temp_font/ so the OS font loader can open them
-//-----------------------------------------------------------------------------
-bool CBaseFileSystem::GetFontTempFile( const char *pszFontFile, char *pszTempFile, int nMaxLen )
-{
-	const char *pszFileName = V_GetFileName( pszFontFile );
-	const char *pszExtension = V_GetFileExtension( pszFontFile );
-	if ( !pszFileName || !pszExtension || strcmp( pszExtension, "ttf" ) || !nMaxLen )
-		return false;
-
-	pszTempFile[0] = '\0';
-
-	FileHandle_t hFont = Open( pszFontFile, "rb", "GAME" );
-	if ( !hFont )
-	{
-		hFont = Open( pszFontFile, "rb", "PLATFORM" );
-		if ( !hFont )
-			return false;
-	}
-
-	if ( !( (CFileHandle *)hFont )->m_VPKHandle )
-	{
-		// A loose file can be loaded where it is
-		Close( hFont );
-		V_strncpy( pszTempFile, pszFontFile, nMaxLen );
-		return true;
-	}
-
-	CreateDirHierarchy( "temp_font", "GAME" );
-
-	CUtlBuffer buf;
-	if ( !ReadToBuffer( hFont, buf ) )
-	{
-		Close( hFont );
-		return false;
-	}
-	Close( hFont );
-
-	V_snprintf( pszTempFile, nMaxLen, "temp_font/%s", pszFileName );
-	return WriteFile( pszTempFile, "GAME", buf );
-}
-
-//-----------------------------------------------------------------------------
-// Keeps AsyncFinishAll from flushing the IO queue while search paths are rebuilt
-//-----------------------------------------------------------------------------
-void CBaseFileSystem::PushNoFinishAllOnSearchPaths()
-{
-	if ( !m_nNoFinishAllOnSearchPaths )
-	{
-		AsyncFinishAll( INT_MIN );
-	}
-	m_nNoFinishAllOnSearchPaths++;
-}
-
-void CBaseFileSystem::PopNoFinishAllOnSearchPaths()
-{
-	m_nNoFinishAllOnSearchPaths--;
-}
-
 void CBaseFileSystem::NotifyFileUnloaded( const char *pszFilename, const char *pPathId )
 {
 	m_FileTracker2.NoteFileUnloaded( pszFilename, pPathId );
@@ -4073,10 +3619,6 @@ void CBaseFileSystem::NotifyFileUnloaded( const char *pszFilename, const char *p
 
 void CBaseFileSystem::SetSearchPathIsTrustedSource( CSearchPath *pSearchPath )
 {
-#ifndef BYTEMATCH_RETAIL
-	// VPK signatures are not checked in this build
-	pSearchPath->m_bIsTrustedForPureServer = true;
-#else
 	// Most paths are not considered trusted
 	pSearchPath->m_bIsTrustedForPureServer = false;
 
@@ -4133,7 +3675,6 @@ void CBaseFileSystem::SetSearchPathIsTrustedSource( CSearchPath *pSearchPath )
 			Msg( "Setting %s as untrusted.  (Key not in trusted key list)\n", pSearchPath->GetDebugString() );
 		#endif
 	#endif
-#endif
 }
 
 
@@ -4162,7 +3703,7 @@ void CBaseFileSystem::SetWhitelistSpewFlags( int flags )
 //			maxCharsIncludingTerminator - 
 //			fileTime - 
 //-----------------------------------------------------------------------------
-void CBaseFileSystem::FileTimeToString( char *pString, int maxCharsIncludingTerminator, time_t fileTime )
+void CBaseFileSystem::FileTimeToString( char *pString, int maxCharsIncludingTerminator, long fileTime )
 {
 	if ( IsX360() )
 	{
@@ -4229,10 +3770,8 @@ bool CBaseFileSystem::IsFileWritable( char const *pFileName, char const *pPathID
 		{
 #ifdef WIN32
 			if( buf.st_mode & _S_IWRITE )
-#elif defined (LINUX) && !defined (ANDROID) 
+#elif LINUX
 			if( buf.st_mode & S_IWRITE )
-#elif ANDROID
-			if( buf.st_mode & S_IWUSR )
 #else
 			if( buf.st_mode & S_IWRITE )
 #endif
@@ -4253,10 +3792,8 @@ bool CBaseFileSystem::IsFileWritable( char const *pFileName, char const *pPathID
 		{
 #ifdef WIN32
 			if ( buf.st_mode & _S_IWRITE )
-#elif defined (LINUX) && !defined (ANDROID) 
+#elif LINUX
 			if ( buf.st_mode & S_IWRITE )
-#elif ANDROID
-			if ( buf.st_mode & S_IWUSR )
 #else
 			if ( buf.st_mode & S_IWRITE )
 #endif
@@ -4275,8 +3812,6 @@ bool CBaseFileSystem::SetFileWritable( char const *pFileName, bool writable, con
 
 #ifdef _WIN32
 	int pmode = writable ? ( _S_IWRITE | _S_IREAD ) : ( _S_IREAD );
-#elif ANDROID
-	int pmode = writable ? ( S_IWUSR | S_IRUSR ) : ( S_IRUSR );
 #else
 	int pmode = writable ? ( S_IWRITE | S_IREAD ) : ( S_IREAD );
 #endif
@@ -4656,11 +4191,7 @@ bool CBaseFileSystem::FindNextFileInVPKOrPakHelper( FindData_t *pFindData )
 	{
 		V_strncpy( pFindData->findData.cFileName, V_UnqualifiedFileName( pFindData->m_fileMatchesFromVPKOrPak[0] ), sizeof( pFindData->findData.cFileName ) );
 		pFindData->findData.dwFileAttributes = 0;
-#ifdef BYTEMATCH_RETAIL
 		delete pFindData->m_fileMatchesFromVPKOrPak.Head();
-#else
-		delete[] pFindData->m_fileMatchesFromVPKOrPak.Head();
-#endif
 		pFindData->m_fileMatchesFromVPKOrPak.RemoveMultipleFromHead( 1 );
 
 		return true;
@@ -5502,7 +5033,6 @@ CSysModule *CBaseFileSystem::LoadModule( const char *pFileName, const char *pPat
 	CUtlSymbol lookup = g_PathIDTable.AddString( pPathID );
 
 	// a pathID has been specified, find the first match in the path list
-#ifndef ANDROID
 	int c = m_SearchPaths.Count();
 	for ( int i = 0; i < c; i++ )
 	{
@@ -5520,15 +5050,7 @@ CSysModule *CBaseFileSystem::LoadModule( const char *pFileName, const char *pPat
 			// we found the binary in one of our search paths
 			return pModule;
 		}
-
-#if defined( POSIX ) && !defined( BYTEMATCH_RETAIL )
-		Q_snprintf( tempPathID, sizeof(tempPathID), "%slib%s", m_SearchPaths[i].GetPathString(), pFileName ); // append the path to this dir.
-		pModule = Sys_LoadModule( tempPathID );
-		if ( pModule )
-			return pModule;
-#endif
 	}
-#endif
 
 	// couldn't load it from any of the search paths, let LoadLibrary try
 	return Sys_LoadModule( pFileName );

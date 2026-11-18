@@ -6,12 +6,11 @@
 
 #include "client_pch.h"
 #ifdef SWDS
-#include "igame.h"
 #include "hltvclientstate.h"
 #include "convar.h"
 #include "enginestats.h"
 #include "bspfile.h" // dworldlight_t
-#include "soundservice.h"
+#include "audio/public/soundservice.h"
 #include "tier0/systeminformation.h"
 
 ISoundServices *g_pSoundServices = NULL;
@@ -38,9 +37,9 @@ bool CL_IsPortalDemo()
 
 bool HandleRedirectAndDebugLog( const char *msg );
 
-//void BeginLoadingUpdates( MaterialNonInteractiveMode_t mode ) {}
-//void EndLoadingUpdates() {}
+void BeginLoadingUpdates( MaterialNonInteractiveMode_t mode ) {}
 void RefreshScreenIfNecessary() {}
+void EndLoadingUpdates() {}
 
 
 void Con_ColorPrintf( const Color& clr, const char *fmt, ... )

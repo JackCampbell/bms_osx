@@ -16,7 +16,6 @@
 #include "vtf/vtf.h"
 #include "pixelwriter.h"
 #include "tier3/tier3.h"
-#include "inputsystem/iinputsystem.h"
 #include "platform.h"
 
 #include "videoservices.h"
@@ -59,14 +58,14 @@ DEFINE_ENUM_BITWISE_OPERATORS( EPlatform_t );
 	const EPlatform_t	thisPlatform = PLATFORM_XBOX_360;
 #elif defined( _PS3 )
 	const EPlatform_t	thisPlatform = PLATFORM_PS3;
-#elif defined ( _LINUX ) || defined(PLATFORM_BSD)
+#elif defined ( _LINUX ) 
 	const EPlatform_t	thisPlatform = PLATFORM_LINUX;
 #else
   #error "UNABLE TO DETERMINE PLATFORM"
 #endif
 
 
-#if defined( OSX ) || defined( LINUX ) || defined(PLATFORM_BSD)
+#if defined( OSX ) || defined( LINUX )
 ILauncherMgr *g_pLauncherMgr = NULL;
 #endif
 
@@ -1383,7 +1382,7 @@ bool CVideoCommonServices::ProcessFullScreenInput( bool &bAbortEvent, bool &bPau
 	bool bEscPressed    = ( m_bScanEsc )    ? CGEventSourceKeyState( kCGEventSourceStateCombinedSessionState, kVK_Escape ) : false;
 	bool bReturnPressed = ( m_bScanReturn ) ? CGEventSourceKeyState( kCGEventSourceStateCombinedSessionState, kVK_Return ) : false;
 	bool bSpacePressed  = ( m_bScanSpace )  ? CGEventSourceKeyState( kCGEventSourceStateCombinedSessionState, kVK_Space )  : false;
-#elif defined(LINUX) || defined(PLATFORM_BSD)
+#elif defined(LINUX)
 	g_pLauncherMgr->PumpWindowsMessageLoop();
 
 	// Escape, return, or space stops or pauses the playback
@@ -1393,21 +1392,6 @@ bool CVideoCommonServices::ProcessFullScreenInput( bool &bAbortEvent, bool &bPau
 
 	g_pLauncherMgr->PeekAndRemoveKeyboardEvents( &bEscPressed, &bReturnPressed, &bSpacePressed );
 #endif
-
-	// Steam controller buttons act as space (skip) and escape
-	if ( g_pInputSystem )
-	{
-		bool bControllerSkip, bControllerEscape;
-		g_pInputSystem->SteamControllerSkipVideo( &bControllerSkip, &bControllerEscape );
-		if ( bControllerEscape )
-		{
-			bEscPressed = true;
-		}
-		if ( bControllerSkip )
-		{
-			bSpacePressed = true;
-		}
-	}
 
 	// Manual debounce of the keys, only interested in unpressed->pressed transitions
 	bool bEscEvent = ( bEscPressed != m_bEscLast ) && bEscPressed;

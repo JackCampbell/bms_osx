@@ -67,8 +67,6 @@
 #include "vpklib/packedstore.h"
 #endif
 
-#include <time.h>
-
 #include "tier0/memdbgon.h"
 
 #ifdef _WIN32
@@ -293,11 +291,7 @@ public:
 	// path info
 	virtual const char			*GetLocalPath( const char *pFileName, OUT_Z_CAP(maxLenInChars) char *pDest, int maxLenInChars );
 	virtual bool				FullPathToRelativePath( const char *pFullpath, OUT_Z_CAP(maxLenInChars) char *pDest, int maxLenInChars );
-	bool						GetCaseCorrectFullPath_Ptr( const char *pFullPath, OUT_Z_CAP(maxLenInChars) char *pDest, int maxLenInChars );
-	template <size_t maxLenInChars> bool GetCaseCorrectFullPath( const char *pFullPath, OUT_Z_ARRAY char( &pDest )[maxLenInChars] )
-	{
-		return GetCaseCorrectFullPath_Ptr( pFullPath, pDest, (int)maxLenInChars );
-	}
+	virtual bool				GetCaseCorrectFullPath_Ptr( const char *pFullPath, OUT_Z_CAP(maxLenInChars) char *pDest, int maxLenInChars );
 
 	// removes a file from disk
 	virtual void				RemoveFile( char const* pRelativePath, const char *pathID );
@@ -318,10 +312,10 @@ public:
 	virtual void				MarkPathIDByRequestOnly( const char *pPathID, bool bRequestOnly );
 
 	virtual bool				FileExists( const char *pFileName, const char *pPathID = NULL );
-	virtual time_t				GetFileTime( const char *pFileName, const char *pPathID = NULL );
+	virtual long				GetFileTime( const char *pFileName, const char *pPathID = NULL );
 	virtual bool				IsFileWritable( char const *pFileName, const char *pPathID = NULL );
 	virtual bool				SetFileWritable( char const *pFileName, bool writable, const char *pPathID = 0 );
-	virtual void				FileTimeToString( char *pString, int maxChars, time_t fileTime );
+	virtual void				FileTimeToString( char *pString, int maxChars, long fileTime );
 	
 	virtual const char			*FindFirst( const char *pWildCard, FileFindHandle_t *pHandle );
 	virtual const char			*FindFirstEx( const char *pWildCard, const char *pPathID, FileFindHandle_t *pHandle );
@@ -344,7 +338,7 @@ public:
 	virtual FileNameHandle_t	FindFileName( char const *pFileName );
 	virtual bool				String( const FileNameHandle_t& handle, char *buf, int buflen );
 	virtual int					GetPathIndex( const FileNameHandle_t &handle );
-	time_t						GetPathTime( const char *pFileName, const char *pPathID );
+	long						GetPathTime( const char *pFileName, const char *pPathID );
 	
 	virtual void				EnableWhitelistFileTracking( bool bEnable, bool bCacheAllVPKHashes, bool bRecalculateAndCheckHashes );
 	virtual void				RegisterFileWhitelist( IPureServerWhitelist *pWhiteList, IFileList **ppFilesToReload ) OVERRIDE;
@@ -367,19 +361,6 @@ public:
 	virtual void				CacheAllVPKFileHashes( bool bCacheAllVPKHashes, bool bRecalculateAndCheckHashes );
 	virtual bool				CheckVPKFileHash( int PackFileID, int nPackFileNumber, int nFileFraction, MD5Value_t &md5Value );
 	virtual void				NotifyFileUnloaded( const char *pszFilename, const char *pPathId ) OVERRIDE;
-
-	// Anniversary game expansion / HD content / language search path management
-	virtual void				SetCurrentGameExpansionId( const char *pszExpansionId ) OVERRIDE;
-	virtual bool				GetCurrentGameExpansionId( char *pszExpansionId, int nMaxLen ) OVERRIDE;
-	virtual void				UpdateSearchPathsForCurrentGameExpansion() OVERRIDE;
-	virtual void				AddGameAndModSearchPathsFromGameInfo( const char *pszGameDir, const char *pszModDir, KeyValues *pGameInfo ) OVERRIDE;
-	virtual void				SetUseLowViolancePaths( bool bUseLowViolence ) OVERRIDE;
-	virtual void				SetUseHDMount( bool bUseHD ) OVERRIDE;
-	virtual void				SetAudioLanguageOverride( const char *pszLanguage ) OVERRIDE;
-	virtual int					GetSearchPaths2( const char *pszPathID, bool bGetPackFiles, CUtlVector< CUtlString > &searchPaths ) OVERRIDE;
-	virtual bool				GetFontTempFile( const char *pszFontFile, char *pszTempFile, int nMaxLen ) OVERRIDE;
-	virtual void				PushNoFinishAllOnSearchPaths() OVERRIDE;
-	virtual void				PopNoFinishAllOnSearchPaths() OVERRIDE;
 
 	// Returns the file system statistics retreived by the implementation.  Returns NULL if not supported.
 	virtual const FileSystemStatistics *GetFilesystemStatistics();
@@ -714,9 +695,6 @@ public:
 
 	CFileTracker2	m_FileTracker2;
 
-	// Push/PopNoFinishAllOnSearchPaths nesting; AsyncFinishAll does nothing while it is non-zero
-	int				m_nNoFinishAllOnSearchPaths;
-
 protected:
 	//----------------------------------------------------------------------------
 	// Purpose: Functions implementing basic file system behavior.
@@ -816,7 +794,7 @@ protected:
 	void						HandleOpenRegularFile( CFileOpenInfo &openInfo, bool bIsAbsolutePath );
 
 	FileHandle_t				FindFileInSearchPath( CFileOpenInfo &openInfo );
-	time_t						FastFileTime( const CSearchPath *path, const char *pFileName );
+	long						FastFileTime( const CSearchPath *path, const char *pFileName );
 
 	const char					*GetWritePath( const char *pFilename, const char *pathID );
 
@@ -860,11 +838,6 @@ protected:
 	};
 
 	CompiledKeyValuesPreloaders_t	m_PreloadData[ NUM_PRELOAD_TYPES ];
-
-	CUtlString					m_sCurrentGameExpansionId;
-	bool						m_bUseLowViolencePaths;
-	bool						m_bUseHDMount;
-	CUtlString					m_sAudioLanguageOverride;
 
 	static CUtlSymbol			m_GamePathID;
 	static CUtlSymbol			m_BSPPathID;

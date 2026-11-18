@@ -469,11 +469,11 @@ public:
 																				unsigned int textureFlags = TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT,
 																				unsigned int renderTargetFlags = 0 );
 
-	ITexture*					CreateTextureFromBits(int w, int h, int mips, ImageFormat fmt, int srcBufferSize, byte* srcBits);
+	virtual ITexture*			CreateTextureFromBits(int w, int h, int mips, ImageFormat fmt, int srcBufferSize, byte* srcBits);
 
-	virtual void				OverrideRenderTargetAllocation( bool rtAlloc ) OVERRIDE;
+	virtual void				OverrideRenderTargetAllocation( bool rtAlloc );
 
-	ITextureCompositor*			NewTextureCompositor( int w, int h, const char* pCompositeName, int nTeamNum, uint64 randomSeed, KeyValues* stageDesc, uint32 texCompositeCreateFlags = 0 );
+	virtual ITextureCompositor*	NewTextureCompositor( int w, int h, const char* pCompositeName, int nTeamNum, uint64 randomSeed, KeyValues* stageDesc, uint32 texCompositeCreateFlags ) OVERRIDE;
 	void						ScheduleTextureComposite( CTextureCompositor* _texCompositor );
 
 
@@ -483,10 +483,8 @@ public:
 	virtual void				AsyncFindTexture( const char* pFilename, const char *pTextureGroupName, IAsyncTextureOperationReceiver* pRecipient, void* pExtraArgs, bool bComplain = true, int nAdditionalCreationFlags = 0 ) OVERRIDE;
 	virtual ITexture*			CreateNamedTextureFromBitsEx( const char* pName, const char *pTextureGroupName, int w, int h, int mips, ImageFormat fmt, int srcBufferSize, byte* srcBits, int nFlags ) OVERRIDE;
 
-	bool						AddTextureCompositorTemplate( const char* pName, KeyValues* pTmplDesc, int nTexCompositeTemplateFlags = 0 );
-	bool						VerifyTextureCompositorTemplates();
-
-	virtual RenderBackend_t		GetRenderBackend() const OVERRIDE;
+	virtual bool				AddTextureCompositorTemplate( const char* pName, KeyValues* pTmplDesc, int nTexCompositeTemplateFlags = 0 ) OVERRIDE;
+	virtual bool				VerifyTextureCompositorTemplates() OVERRIDE;
 
 
 
@@ -574,7 +572,7 @@ public:
 	MaterialLock_t							Lock();
 	void									Unlock( MaterialLock_t );
 	CMatCallQueue *							GetRenderCallQueue();
-	ThreadId_t									GetRenderThreadId() const { return m_nRenderThreadID; }
+	uint									GetRenderThreadId() const { return m_nRenderThreadID; }
 	void									UnbindMaterial( IMaterial *pMaterial );
 
 	IMaterialProxy							*DetermineProxyReplacements( IMaterial *pMaterial, KeyValues *pFallbackKeyValues );
@@ -619,7 +617,7 @@ private:
 
 	CMaterialDict							m_MaterialDict;
 	CMatLightmaps							m_Lightmaps;
-	CTHREADLOCAL(IMatRenderContextInternal *) m_pRenderContext;
+	CThreadLocal<IMatRenderContextInternal *> m_pRenderContext;
 	CMatRenderContext						m_HardwareRenderContext;
 
 	CMatQueuedRenderContext					m_QueuedRenderContexts[2];
@@ -633,7 +631,6 @@ private:
 	//---------------------------------
 
 	char *									m_pShaderDLL;
-	RenderBackend_t							m_eRenderBackend;
 	CSysModule *							m_ShaderHInst; // Used to dynamically load the shader DLL
 	CreateInterfaceFn						m_ShaderAPIFactory;
 
@@ -701,7 +698,7 @@ private:
 
 	const char *							m_pForcedTextureLoadPathID;
 	FileCacheHandle_t						m_hAsyncLoadFileCache;
-	ThreadId_t									m_nRenderThreadID;
+	uint									m_nRenderThreadID;
 	bool									m_bAllocatingRenderTargets;
 	bool									m_bInStubMode;
 	bool									m_bGeneratedConfig;
