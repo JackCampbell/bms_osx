@@ -65,6 +65,25 @@ Patches in this directory are applied as an uncommitted overlay by
   104/105). Please take it over (and split the component classes into their own headers).
 - `CBlackMesaNavMesh` (`CollectPlayerBaseAreas`) is needed for `CBotSeekAndDestroy::ChooseGoalArea`.
 
+## bms-cb-npc1 / bms-cb-npc2 (base classes now on bms-cb-ai-r2, commit 3e0fc426)
+
+Declarations with retail offsets and sizeof (checked with offsetof probes against the datatables and
+the derived factories); virtuals in retail vtable order; bodies are stubs that forward to the base.
+
+| header | class | sizeof | notes |
+|---|---|---:|---|
+| `ai_basemarine.h` | `CAI_BaseMarine` : `CAI_PlayerAlly` | 0x14a4 | behaviors `m_AssaultBehavior` (0x1188, `CAI_MarineAssaultBehavior`), `m_StandoffBehavior` (nested `CMarineStandoffBehavior`), `m_FollowBehavior`, `m_FuncTankBehavior`, `m_RappelBehavior`, `m_ActBusyBehavior`; `DEFINE_CUSTOM_AI` is last (loader at 0x14a0) |
+| `ai_basecolleague.h` | `CAI_BaseColleague` : `CNPC_PlayerCompanion` | 0x1550 | |
+| `ai_baseflyer.h` | `CAI_BaseFlyer` : `CAI_BaseAviator<CAI_BaseNPC>` | 0xe68 | |
+| `ai_baseswimmer.h` | `CAI_BaseSwimmer` : `CAI_BaseFlyer` | 0xe6c | |
+| `ai_basehelicopter.h` | `CAI_BaseHelicopter` : `CAI_BaseAviator<CAI_TrackPather>`, `CTargetMotionEvent` | 0xfb4 | `m_RotorSound` is 20 bytes of storage until bms-cb-world's `dopplereffecthelper.h` is merged |
+| `ai_baseaviator.h` | `template CAI_BaseAviator<BASE>` | base + 0x2c | flight-model virtuals 616-645 (on CAI_BaseNPC) |
+| `ai_behaviortreehost.h` | `template CAI_BehaviorTreeHost<BASE>` | base + 0x44 | `BEGIN_BEHAVIORTREEHOST_DATADESC( typedef )` + `DEFINE_BEHAVIORTREEHOST_FIELDS()` emit the instantiation's datamap under the retail typedef name (`CNPC_HazardousEnvironmentCombatUnit_BehaviorTreeHost`) |
+
+Return types of Black Mesa's brand-new virtuals were read from retail bodies; unverified ones:
+`CAI_BaseMarine::ChooseWeapon/SelectModel/SelectWeapon` (void), `CAI_BaseHelicopter::FindNearestCrashPoint`
+(`CBaseEntity *`). Unknown fields are named by offset (`m_iUnknown1440`, aviator `m_vecUnknown00` ...).
+
 ## bms-cb-npc2 (zombie subclasses)
 
 - `game/server/bms/ai_basezombie.h` declares `CAI_BaseZombie` with the retail layout and vtable
