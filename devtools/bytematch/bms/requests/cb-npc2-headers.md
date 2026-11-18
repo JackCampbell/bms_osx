@@ -48,6 +48,16 @@ framework inlines that the NPCs use; without them those functions can't match.
    Since the merge of bms-cb-ai-r2 dfd486a1 the field offsets match; only the size (0xf38) is
    left, which costs each zombie TU its factory `GetEntitySize`/`Create`.
 
+6. `CAI_BaseAviator<>` (`ai_baseaviator.h`): retail has a constructor setting +0x10/+0x14 to
+   200.0f/1200.0f (`CEntityFactory<CNPCXenProtozoan>::Create`), and `UpdateAnimations()` is not
+   empty (109 bytes: if the activity is `ACT_IDLE` and the navigator's goal is active, set the
+   ideal activity to the navigator's movement activity; protozoan's override inlines it).
+   `CAI_BaseFlyer` has no `NEXT_CONDITION/NEXT_TASK/NEXT_SCHEDULE`; derived classes use
+   `LAST_SHARED_* + 1/+1/+3` (one condition, one task, three schedules) until it has them.
+7. `cb-npc2-util-spherequery-partitionmask.patch` (bms-server-r2, on top of
+   `cb-ai-util-entities-partitionmask.patch`): retail `CEntitySphereQuery` takes a partition
+   mask (`_ZN18CEntitySphereQueryC1ERK6Vectorfii`; protozoan passes 0x10).
+
 Also needed here, filed by bms-cb-ai-r2 (this lane measures with them applied by `cb-npc2/tu.sh`): `cb-ai-const-mp-flags.patch` (the `FL_*`
 block; `CNPC_Leech::Spawn`/`Touch` use `FL_SWIM` 0x1000, `FL_BASEVELOCITY` 0x1000000),
 `cb-ai-eventlist-animevent.patch` (`animevent_t::Event()`), `cb-ai-cond-hear-grenade.patch`
