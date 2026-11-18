@@ -1139,6 +1139,22 @@ void AnimationController::CancelAnimationsForPanel( Panel *pWithinParent )
 }
 
 //-----------------------------------------------------------------------------
+// Purpose: Stops the running animation of one variable of a panel
+//-----------------------------------------------------------------------------
+void AnimationController::CancelAnimation( Panel *panel, const char *variable )
+{
+	UtlSymId_t var = g_ScriptSymbols.AddString( variable );
+	for ( int i = 0; i < m_ActiveAnimations.Count(); i++ )
+	{
+		if ( m_ActiveAnimations[i].panel == panel && m_ActiveAnimations[i].variable == var && m_ActiveAnimations[i].seqName != UTL_INVAL_SYMBOL )
+		{
+			m_ActiveAnimations.Remove( i );
+			break;
+		}
+	}
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: Runs a custom command from code, not from a script file
 //-----------------------------------------------------------------------------
 void AnimationController::RunAnimationCommand(vgui::Panel *panel, const char *variable, float targetValue, float startDelaySeconds, float duration, Interpolators_e interpolator, float animParameter /* = 0 */ )

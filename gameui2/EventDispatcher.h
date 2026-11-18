@@ -90,14 +90,19 @@ template < class T >
 class IEventHandler
 {
 public:
-	IEventHandler( T *pTarget ) : m_pTarget( pTarget ) {}
+	IEventHandler() : m_pTarget( NULL ) {}
 
 	virtual ~IEventHandler()
+	{
+		RemoveAllDispatchers();
+	}
+
+	void RemoveAllDispatchers()
 	{
 		int nCount = m_Dispatchers.Count();
 		for ( int i = 0; i < nCount; i++ )
 		{
-			m_Dispatchers[i]->m_Handlers.FindAndRemove( this );
+			m_Dispatchers[i]->m_Handlers.FindAndFastRemove( this );
 		}
 		m_Dispatchers.RemoveAll();
 	}
