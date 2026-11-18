@@ -29,3 +29,9 @@ Apply all three to reproduce the lane's numbers: `devtools/bytematch/bms/ccl-wor
 |---|---|
 | `Ray_t::Init( start, end, mins, maxs )` sets `m_pWorldAxisTransform` before `m_IsSwept` (CS:GO order) | `TouchTriggerPlayerMovement` (retail 0x5a3a30) becomes exact; probably helps every inlined box-ray init |
 | `ClientClass::m_pMapClassname` (CS:GO), zeroed in the constructor | every client static initializer with a ClientClass stores 0 at +0x18; three of this lane's initializers became exact |
+
+## bms-headers-r2 + bms-engine-r3: `ccl-world-b-ivrenderview.patch`
+
+| change | evidence |
+|---|---|
+| `IVRenderView` gets CS:GO's `TopViewNoBackfaceCulling( bool )`, `TopViewNoVisCheck( bool )` after `DrawTopView`, and `SetTopViewVolumeCuller( const CVolumeCuller * )` after `TopViewBounds` (CS:GO's PS3/indices-info slots are not there) | retail engine.so `CVRenderView` vtable (layouts lane, engine.lnx.map names): `DrawWorldLists` 13, three unnamed slots 14–16, `TopViewBounds` 17, unnamed 18, `DrawLights` 19 ... `ViewDrawFade` 27 (ours 24); client `CEP1IntroEffect::Render`/`CEP2StunEffect::Render` call `render->ViewDrawFade` at +0x6c and become exact. The engine's `CVRenderView` needs the three implementations (retail 0x54b300, 0x54b330, 0x54b3c0) or it stays abstract. |

@@ -45,6 +45,10 @@ MOVES = [
     (0x51bdd0, 7, 366, 367),     # C_FuncOccluder slot 16
     (0x5a2df0, 7, 455, 456),
 ]
+# Range corrections: (lo, hi, from link, to link) moves every function in [lo, hi).
+RANGE_MOVES = [
+    (0x5bbe60, 0x5bd380, 467, 468),   # episodic_screenspaceeffects methods, merged into entity_client_tools
+]
 
 
 def main():
@@ -56,6 +60,10 @@ def main():
     a = ap.parse_args()
     d = json.load(open(MANIFEST))
     bylink = {int(t['link_index']): t for t in d['tus']}
+    for lo, hi, src, dst in RANGE_MOVES:
+        moved = [f for f in bylink[src]['functions'] if lo <= int(f[0], 16) < hi]
+        bylink[src]['functions'] = [f for f in bylink[src]['functions'] if not lo <= int(f[0], 16) < hi]
+        bylink[dst]['functions'] = sorted(bylink[dst]['functions'] + moved, key=lambda f: int(f[0], 16))
     for addr, size, src, dst in MOVES:
         h = '%#x' % addr
         bylink[src]['functions'] = [f for f in bylink[src]['functions'] if f[0] != h]
