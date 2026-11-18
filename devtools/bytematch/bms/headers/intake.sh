@@ -13,6 +13,7 @@ declare -A branches name
 for b in $(git branch --format='%(refname:short)' --list 'bms-*'); do
   while read -r _ _ blob path; do
     [[ $path == *.patch ]] || continue
+    [[ ${path##*/} == headers-* ]] && continue
     branches[$blob]+=" $b"
     name[$blob]=${path##*/}
   done < <(git ls-tree -r $b devtools/bytematch/bms/requests/ 2>/dev/null)
