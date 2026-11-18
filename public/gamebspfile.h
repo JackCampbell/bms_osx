@@ -142,6 +142,13 @@ enum
 	STATIC_PROP_WC_MASK		= 0x1d8,						// all flags settable in hammer (?)
 };
 
+// m_FlagsEx flags
+enum
+{
+	STATIC_PROP_FLAGS_EX_DISABLE_SHADOW_DEPTH	= 0x00000001,
+	STATIC_PROP_FLAGS_EX_DISABLE_CSM			= 0x00000002,
+};
+
 struct StaticPropDictLump_t
 {
 	DECLARE_BYTESWAP_DATADESC();
@@ -223,6 +230,8 @@ struct StaticPropLump_t
 	unsigned int	m_Flags;
 	unsigned short  m_nLightmapResolutionX;
 	unsigned short  m_nLightmapResolutionY;
+	color32			m_DiffuseModulation;	// per instance color and alpha modulation
+	unsigned int	m_FlagsEx;
 
 
 	StaticPropLump_t& operator=(const StaticPropLumpV4_t& _rhs)
