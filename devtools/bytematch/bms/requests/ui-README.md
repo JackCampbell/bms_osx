@@ -5,6 +5,10 @@ bms-headers and bms-tier-r2: bms-engine-r2's Steamworks 1.52 headers (`steamwork
 `headers-appsystem-tier1.patch`, bms-matsys' `matsys-bitmap.patch`, then every `ui-*.patch` here.
 Round 1 used `overlay.sh` (bms-tier + bms-headers heads plus their request patches).
 
+After integration 1 (bms-xengine 79fb2cc9) only `ui-animationcontroller`, `ui-engineclient015`, `ui-enginesound`,
+`ui-igameui`, `ui-inputsystem` and the `DrawPrintText` bool of `ui-vgui-surface` are still outstanding;
+`ui-vgui-surface.patch` now carries only that bool, the rest of it is in bms-xengine.
+
 Round 2 requests (details in the lane report, /Volumes/Storage/sco/bms-survey/lane-ui-r2.md):
 
 | Patch | Owner | Why (retail evidence, build 26713286) |
