@@ -1,0 +1,33 @@
+diff --git a/engine/vengineserver_impl.cpp b/engine/vengineserver_impl.cpp
+index c10bc806..021c5bee 100644
+--- a/engine/vengineserver_impl.cpp
++++ b/engine/vengineserver_impl.cpp
+@@ -60,6 +60,7 @@ void SV_DetermineMulticastRecipients( bool usepas, const Vector& origin, CBitVec
+ int MapList_ListMaps( const char *pszSubString, bool listobsolete, bool verbose, int maxcount, int maxitemlength, char maplist[][ 64 ] );
+ 
+ extern CNetworkStringTableContainer *networkStringTableContainerServer;
++extern IWorkshop *g_pWorkshop;
+ 
+ CSharedEdictChangeInfo g_SharedEdictChangeInfo;
+ CSharedEdictChangeInfo *g_pSharedChangeInfo = &g_SharedEdictChangeInfo;
+@@ -1724,11 +1725,20 @@ public:
+ 		return (IServer *)&sv;
+ 	}
+ 
++	virtual void ManageAddonsForActiveSession( bool bIsAdding, const char *pszAddonName, const char *pszAddonPath ) OVERRIDE
++	{
++	}
++
+ 	virtual void SetPausedForced( bool bPaused, float flDuration /*= -1.f*/ ) OVERRIDE
+ 	{
+ 		sv.SetPausedForced( bPaused, flDuration );
+ 	}
+ 
++	virtual IWorkshop *GetWorkshop() OVERRIDE
++	{
++		return g_pWorkshop;
++	}
++
+ private:
+ 	
+ 	// Purpose: Sends a temp entity to the client ( follows the format of the original MESSAGE_BEGIN stuff from HL1
