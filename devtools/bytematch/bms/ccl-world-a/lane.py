@@ -26,7 +26,12 @@ MANIFEST = os.path.join(BMS, 'manifest-client', 'client.manifest.json')
 RETAIL = fm_retail = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/client.so'
 
 
-def lane_tus():
+def is_padding(code):
+    return (len(code) > 2 and code[0] == 0xeb and code[1] == len(code) - 2
+            and all(c == 0x90 for c in code[2:]))
+
+
+def lane_tus(padding=None):
     out = []
     for line in open(LIST):
         m = re.match(r'(\S+)\s+# link (\d+), stub (\S+)', line)
@@ -39,9 +44,13 @@ def lane_tus():
             cur[int(l)] = p
     d = json.load(open(MANIFEST))
     by = {t['link_index']: t for t in d['tus']}
+    R = fm.load_retail(RETAIL) if padding is None else None
     for t in out:
         t['path'] = cur.get(t['link'], t['path'])
         t['fns'] = [dict(addr=int(f[0], 16), size=f[1], name=f[2], conf=f[3]) for f in by[t['link']]['functions']]
+        if R is not None:
+            # alignment padding the manifest took for a function: "jmp over" + nops
+            t['fns'] = [f for f in t['fns'] if not is_padding(fm.retail_bytes(R, f['addr'], f['size']))]
         t['items'] = by[t['link']].get('items', {})
     return out
 
@@ -103,16 +112,21 @@ def cmd_metric(a):
         for fn in fns:
             bysize[fn['size']].append((o, fn))
     # own: matched by a function of the TU's own object; any: by any lane object (shared inline code)
+    # The manifest gives a TU's first function (the class's inline YouForgotToImplement...ClientClass,
+    # emitted first in .text) to the previous TU, so the last function may also come from the next TU.
+    nxt = {t['link']: obj_name(t) for t in lane_tus()}
     covered, anyc = {}, {}
     for t in tus:
-        own = obj_name(t)
-        for f in t['fns']:
+        for i, f in enumerate(t['fns']):
+            own = {obj_name(t)}
+            if i == len(t['fns']) - 1 and t['link'] + 1 in nxt:
+                own.add(nxt[t['link'] + 1])
             rb = fm.retail_bytes(R, f['addr'], f['size'])
             for o, fn in bysize.get(f['size'], ()):
                 if fm.masked_eq(rb, fn['code'], fn['mask']):
                     anyc.setdefault(f['addr'], (os.path.basename(o), fn['name']))
-                    if os.path.basename(o) == own:
-                        covered[f['addr']] = (own, fn['name'])
+                    if os.path.basename(o) in own:
+                        covered[f['addr']] = (os.path.basename(o), fn['name'])
                         break
     rows, T = [], [0, 0, 0, 0, 0, 0]
     for t in tus:
@@ -174,16 +188,25 @@ def cmd_diff(a):
     eq = size == fn['size'] and fm.masked_eq(rb, fn['code'], fn['mask'])
     print(f"== {fn['name']} ours={fn['size']} retail={size} @{addr:#x} {'EXACT' if eq else ''}")
     x, y = dis(fn['code']), dis(rb, addr)
-    sm = difflib.SequenceMatcher(None, [s.split()[0] for s in x], [s.split()[0] for s in y])
+    sm = difflib.SequenceMatcher(None, [norm(s) for s in x], [norm(s) for s in y])
     n = 0
+    nd = 0
     for op, i1, i2, j1, j2 in sm.get_opcodes():
         for k in range(max(i2 - i1, j2 - j1)):
             l = x[i1 + k] if i1 + k < i2 else ''
             r = y[j1 + k] if j1 + k < j2 else ''
-            print(f"{'  ' if l == r else '* '}{l:50.50} | {r}")
+            same = norm(l) == norm(r)
+            nd += not same
+            if a.lines and n < a.lines:
+                print(f"{'  ' if same else '* '}{l:50.50} | {r}")
             n += 1
-            if n >= a.lines:
-                return
+    print(f"-- {nd} differing lines")
+
+
+def norm(s):
+    s = re.sub(r'^(call|j\w+) 0x[0-9a-f]+$', r'\1 X', s)
+    s = re.sub(r'\[ebx( [+-] 0x[0-9a-f]+)?\]', '[ebx+G]', s)
+    return re.sub(r'^add ebx, 0x[0-9a-f]+$', 'add ebx, G', s)
 
 
 def main():
