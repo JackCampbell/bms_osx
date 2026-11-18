@@ -262,7 +262,7 @@ public:
     void recalc_friction_s_vals(); // move on surfaces but keep topologie
     IVP_Contact_Point(IVP_Mindist *mindist);
     IVP_FLOAT get_friction_factor() { return real_friction_factor; }
-    void get_contact_normal(IVP_U_Float_Point *normal_out);
+    void get_contact_normal(IVP_U_Float_Point *normal_out); void set_contact_normal( const IVP_U_Float_Point &normal );
     void set_friction_to_neutral();
     void get_material_info(IVP_Material *mtl[2]);
     void recompute_friction();
