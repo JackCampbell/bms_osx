@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Relocation-masked function matching of gcc objects against a retail ELF with a .symtab.
 
-usage: fnmatch_named.py [--json out.json] [--quiet] <retail.so> <obj.o|dir> [...]
+usage: fnmatch_named.py [--json out.json] [--quiet] [--retail-map M] <retail.so> <obj.o|dir> [...]
 
-Retail must carry function names (the Black Mesa *_srv.so builds keep a full .symtab;
-for client modules with identical .text pass the _srv twin). Each STT_FUNC of size > 0 in
+Retail must carry function names (the Black Mesa *_srv.so builds keep a full .symtab; for
+stripped modules pass the symbol survey's name map with --retail-map). Each STT_FUNC of size > 0 in
 the objects is masked like linux-scratch/fnmatch_elf.py of the HL2 survey (relocated fields,
 2 opcode bytes before GOT32/GOT32X, rel8/rel32 of branches leaving the function) and then:
 
@@ -28,7 +28,32 @@ _cs.detail = True
 _cs_plain = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
 
 
-def load_retail(path):
+def load_map(path, names, conf, min_conf=0.0):
+    """Add map rows to names: `ADDR NAME SIZE` (<mod>.lnx.retail.map) or the tab-separated
+    `ADDR NAME SIZE CONFIDENCE METHOD EVIDENCE` (<mod>.lnx.map); conf[(addr, size)] keeps the
+    best confidence per retail function (None when the map has no confidence column)."""
+    n = 0
+    for line in open(path):
+        if line.startswith('#') or not line.strip():
+            continue
+        f = line.rstrip('\n').split('\t') if '\t' in line else line.split()
+        if len(f) < 3 or not f[0].startswith('0x'):   # evidence text may wrap onto its own line
+            continue
+        c = float(f[3]) if len(f) > 3 and f[3] else None
+        if c is not None and c < min_conf:
+            continue
+        v = (int(f[0], 16), int(f[2]))
+        if not v[1]:
+            continue
+        if v not in names[f[1]]:
+            names[f[1]].append(v)
+            n += 1
+        if v not in conf or (c is not None and (conf[v] is None or c > conf[v])):
+            conf[v] = c
+    return n
+
+
+def load_retail(path, maps=(), min_conf=0.0):
     with open(path, 'rb') as f:
         e = ELFFile(f)
         segs = []
@@ -37,6 +62,7 @@ def load_retail(path):
                 segs.append((s['sh_addr'], s.data()))
         text = e.get_section_by_name('.text')
         names = collections.defaultdict(list)
+        conf = {}
         for tn in ('.symtab', '.dynsym'):
             t = e.get_section_by_name(tn)
             if t is None:
@@ -46,7 +72,10 @@ def load_retail(path):
                     v = (sym['st_value'], sym['st_size'])
                     if v not in names[sym.name]:
                         names[sym.name].append(v)
-        return dict(text=text.data(), base=text['sh_addr'], segs=segs, names=names)
+                    conf[v] = 1.0
+        for m in maps:
+            load_map(m, names, conf, min_conf)
+        return dict(text=text.data(), base=text['sh_addr'], segs=segs, names=names, conf=conf)
 
 
 def retail_bytes(R, addr, size):
@@ -172,10 +201,16 @@ def main():
     ap.add_argument('--json')
     ap.add_argument('--quiet', action='store_true')
     ap.add_argument('--no-search', action='store_true', help='skip name-independent search')
+    ap.add_argument('--retail-map', action='append', default=[],
+                    help='extra retail names for stripped modules: <mod>.lnx.map (with confidence) '
+                         'or <mod>.lnx.retail.map (ADDR NAME SIZE)')
+    ap.add_argument('--min-confidence', type=float, default=0.0,
+                    help='ignore map names below this confidence (survey tiers: high >= 0.9)')
+    ap.add_argument('--high', type=float, default=0.9, help='confidence of the high tier for the summary')
     ap.add_argument('retail')
     ap.add_argument('objs', nargs='+')
     a = ap.parse_args()
-    R = load_retail(a.retail)
+    R = load_retail(a.retail, a.retail_map, a.min_confidence)
     seen = {}
     rows = []
     for o in iter_objs(a.objs):
@@ -185,7 +220,7 @@ def main():
                 continue
             seen[key] = True
             cands = R['names'].get(fn['name'], [])
-            st, cls, at = 'unnamed', None, None
+            st, cls, at, key_at = 'unnamed', None, None, None
             if cands:
                 st = 'named_diff'
                 best = None
@@ -194,18 +229,19 @@ def main():
                     if rb is None:
                         continue
                     if size == fn['size'] and masked_eq(rb, fn['code'], fn['mask']):
-                        st, at = 'exact', addr
+                        st, at, key_at = 'exact', addr, (addr, size)
                         break
                     if best is None or abs(size - fn['size']) < abs(best[1] - fn['size']):
                         best = (addr, size, rb)
                 if st != 'exact' and best is not None:
-                    at = best[0]
+                    at, key_at = best[0], best[:2]
                     cls = ('sizediff_' if best[1] != fn['size'] else '') + classify(fn['code'], best[2])
             found = None
             if st != 'exact' and not a.no_search:
                 found = bool(find_all(R['text'], fn['code'], fn['mask'], limit=1))
             rows.append(dict(obj=os.path.basename(o), name=fn['name'], size=fn['size'], section=fn['section'],
                              status=st, cls=cls, retail=hex(at) if at else None,
+                             conf=R['conf'].get(key_at) if key_at else None,
                              found=True if st == 'exact' else found))
     if a.json:
         json.dump(rows, open(a.json, 'w'), indent=0)
@@ -222,6 +258,12 @@ def main():
     retail_funcs = {v for lst in R['names'].values() for v in lst}
     rb = sum(s for _, s in retail_funcs)
     print(f"retail funcs={len(retail_funcs)} bytes={rb}; exact-matched retail bytes={eb} ({pct(eb, rb):.1f}%)")
+    if a.retail_map:
+        hi = [r for r in named if r['conf'] is not None and r['conf'] >= a.high]
+        he = [r for r in hi if r['status'] == 'exact']
+        hb = sum(r['size'] for r in hi); heb = sum(r['size'] for r in he)
+        print(f"high-confidence names (>= {a.high}): named={len(hi)} exact={len(he)} "
+              f"({pct(len(he), len(hi)):.1f}%) bytes {heb}/{hb} ({pct(heb, hb):.1f}%)")
     if not a.quiet:
         for lo, hi in ((0, 16), (16, 64), (64, 256), (256, 1024), (1024, 1 << 30)):
             sub = [r for r in named if lo <= r['size'] < hi]
