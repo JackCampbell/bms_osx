@@ -138,6 +138,9 @@ public:
 	
 	// Simple wrappers for convenience..
 	C_BaseEntity*			GetBaseEntity( int entnum );
+
+	// Deletes the entity now, or at the end of the frame while deletion is deferred.
+	void					AddToDeleteList( C_BaseEntity *pEnt );
 	ICollideable*			GetCollideable( int entnum );
 
 	IClientRenderable*		GetClientRenderableFromHandle( ClientEntityHandle_t hEnt );

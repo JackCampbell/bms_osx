@@ -966,7 +966,7 @@ C_BaseEntity::C_BaseEntity() :
 	m_bWasDeemedInvalid = false;
 #endif
 
-	ParticleProp()->Init( this ); m_nUnknownFlags67c = 0;
+	ParticleProp()->Init( this ); m_spawnflags = 0;
 }
 
 
@@ -2909,6 +2909,7 @@ CStudioHdr *C_BaseEntity::OnNewModel()
 #ifdef TF_CLIENT_DLL
 	m_bValidatedOwner = false;
 #endif
+	InvalidatePhysicsRecursive( BOUNDS_CHANGED | SEQUENCE_CHANGED );
 
 	return NULL;
 }
@@ -5820,6 +5821,27 @@ void C_BaseEntity::OnPostRestoreData()
 
 
 //-----------------------------------------------------------------------------
+// Purpose: Return the player who will predict this entity
+//-----------------------------------------------------------------------------
+C_BasePlayer* C_BaseEntity::GetPredictionOwner()
+{
+	C_BasePlayer *pOwner = ToBasePlayer( this );
+	if ( !pOwner )
+	{
+		pOwner = ToBasePlayer( GetOwnerEntity() );
+		if ( !pOwner )
+		{
+			C_BaseViewModel *vm = ToBaseViewModel(this);
+			if ( vm )
+			{
+				pOwner = ToBasePlayer( vm->GetOwner() );
+			}
+		}
+	}
+	return pOwner;
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: Determine approximate velocity based on updates from server
 // Input  : vel - 
 //-----------------------------------------------------------------------------
@@ -6515,19 +6537,10 @@ bool C_BaseEntity::UnknownVirtual42( void )
 	return true;
 }
 
-int C_BaseEntity::UnknownVirtual146( void )
-{
-	InvalidatePhysicsRecursive( 0x30 );
-	return 0;
-}
-
-void C_BaseEntity::UnknownVirtual150( void )
+void C_BaseEntity::UnknownVirtual148( void )
 {
 }
 
-void C_BaseEntity::UnknownVirtual176( void )
-{
-}
 
 void C_BaseEntity::UnknownVirtual215( void )
 {

@@ -416,6 +416,7 @@ void CHud::Init( void )
 	m_bHudTexturesLoaded = false;
 
 	KeyValues *kv = new KeyValues( "layout" );
+	m_pHudLayout = kv;
 	if ( kv )
 	{
 		if ( kv->LoadFromFile( filesystem, "scripts/HudLayout.res" ) )
@@ -447,8 +448,6 @@ void CHud::Init( void )
 				}
 			}
 		}
-
-		kv->deleteThis();
 	}
 
 	if ( m_bHudTexturesLoaded )
