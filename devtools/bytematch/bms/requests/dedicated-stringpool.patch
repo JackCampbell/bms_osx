@@ -1,0 +1,51 @@
+diff --git a/public/tier1/stringpool.h b/public/tier1/stringpool.h
+index 6b1dfaef..240e5f9f 100644
+--- a/public/tier1/stringpool.h
++++ b/public/tier1/stringpool.h
+@@ -20,10 +20,16 @@
+ //			reusing exising strings if duplicate found.
+ //-----------------------------------------------------------------------------
+ 
++enum StringPoolCase_t
++{
++	StringPoolCaseInsensitive,
++	StringPoolCaseSensitive
++};
++
+ class CStringPool
+ {
+ public:
+-	CStringPool();
++	CStringPool( StringPoolCase_t caseSensitivity = StringPoolCaseInsensitive );
+ 	~CStringPool();
+ 
+ 	unsigned int Count() const;
+@@ -35,7 +41,7 @@ public:
+ 	const char * Find( const char *pszValue );
+ 
+ protected:
+-	typedef CUtlRBTree<const char *, unsigned short> CStrSet;
++	typedef CUtlRBTree<const char *, int> CStrSet;
+ 
+ 	CStrSet m_Strings;
+ };
+diff --git a/tier1/stringpool.cpp b/tier1/stringpool.cpp
+index 6b6b0ff9..148ca671 100644
+--- a/tier1/stringpool.cpp
++++ b/tier1/stringpool.cpp
+@@ -26,8 +26,13 @@ bool StrLess( const char * const &pszLeft, const char * const &pszRight )
+ //-----------------------------------------------------------------------------
+ //-----------------------------------------------------------------------------
+ 
+-CStringPool::CStringPool()
+-  : m_Strings( 32, 256, StrLess )
++bool StrLessCaseSensitive( const char * const &pszLeft, const char * const &pszRight )
++{
++	return ( strcmp( pszLeft, pszRight ) < 0 );
++}
++
++CStringPool::CStringPool( StringPoolCase_t caseSensitivity )
++  : m_Strings( 32, 256, caseSensitivity == StringPoolCaseInsensitive ? StrLess : StrLessCaseSensitive )
+ {
+ }
+ 

@@ -116,6 +116,8 @@ public:
 
 	virtual bool RegisterModelLoadCallback( int modelindex, IModelLoadCallback* pCallback, bool bCallImmediatelyIfLoaded );
 	virtual void UnregisterModelLoadCallback( int modelindex, IModelLoadCallback* pCallback );
+	virtual bool UsesEnvCubemap( const model_t *model ) const;
+	virtual bool UsesStaticLighting( const model_t *model ) const;
 	virtual bool IsDynamicModelLoading( int modelIndex );
 	virtual void AddRefDynamicModel( int modelIndex );
 	virtual void ReleaseDynamicModel( int modelIndex );
@@ -349,6 +351,23 @@ void CModelInfo::UnregisterModelLoadCallback( int modelIndex, IModelLoadCallback
 			modelloader->UnregisterModelLoadCallback( const_cast< model_t *>( pModel ), IsClientOnlyModelIndex( modelIndex ), pCallback );
 		}
 	}
+}
+
+bool CModelInfo::UsesEnvCubemap( const model_t *model ) const
+{
+	if ( model )
+		return ( model->flags & MODELFLAG_STUDIOHDR_USES_ENV_CUBEMAP ) != 0;
+	return false;
+}
+
+bool CModelInfo::UsesStaticLighting( const model_t *model ) const
+{
+	if ( model && model->type == mod_studio && ( model->flags & MODELFLAG_STUDIOHDR_IS_STATIC_PROP ) )
+	{
+		static ConVarRef r_bakedvertexlit_streams( "r_bakedvertexlit_streams" );
+		return ( r_bakedvertexlit_streams.GetInt() > 1 ) || !( model->flags & MODELFLAG_STUDIOHDR_USES_BUMPMAPPING );
+	}
+	return false;
 }
 
 

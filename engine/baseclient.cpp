@@ -295,7 +295,7 @@ bool CBaseClient::SetSignonState(int state, int spawncount)
 		case SIGNONSTATE_PRESPAWN	:	SpawnPlayer();
 										break;
 
-		case SIGNONSTATE_SPAWN		:	ActivatePlayer();
+		case SIGNONSTATE_SPAWN		:	ActivatePlayer( false );
 										break;
 
 		case SIGNONSTATE_FULL		:	OnSignonStateFull();
@@ -500,7 +500,7 @@ void CBaseClient::SetName(const char * playerName)
 	m_Server->UserInfoChanged( m_nClientSlot );
 }
 
-void CBaseClient::ActivatePlayer()
+void CBaseClient::ActivatePlayer( bool bIsFakeClient )
 {
 	COM_TimestampedLog( "CBaseClient::ActivatePlayer" );
 
