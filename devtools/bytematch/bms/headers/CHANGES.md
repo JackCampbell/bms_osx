@@ -1,0 +1,311 @@
+# bms-headers changelog
+
+Shared header changes on branches `bms-headers` (entries 1-16) and
+`bms-headers-r2` (entries 17 on), `public/` and `common/` except the tier
+directories. Each entry names the retail evidence and the request patches
+other lanes need (`../requests/headers-*`). Metric: `fnmatch_named.py`
+against the Linux `_srv` modules of build 26713286, recipe r3; "fn" is
+functions exact, "B" bytes exact.
+
+## Round 2 (bms-headers-r2)
+
+Measurement tree: a detached worktree of `bms-int-1` 25e6a604 under
+`/Volumes/Expansion/mac-ports/blackmesa-work/headers-r2/m`, objects reused
+from int-1's i1 build (copied, then all given one timestamp; the 326 server
+TUs whose `.P` files list no headers are Crowbar placeholders that compile to
+empty objects, not stale dependencies). Each change is copied in and the
+affected modules rebuilt with `tree_report.sh i1 <module>`; gains and losses
+per function with `resdiff.py` (lists in `runs/`). Baseline (int-1 head):
+server_srv 17043 / 20505 fn (55.6 % B), engine_srv 6234 / 6587 (84.2 %),
+engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
+
+### Request decisions (round 2)
+
+| request | decision | why |
+|---|---|---|
+| build-sdkmp-ip4 | applied (17) | `tier2/p4helpers.cpp` needs `IP4::SetFileType` |
+| build-sdkmp-iviewport | applied (17), then reverted (27) | retail keeps `GetPreferredActionSet` (13 slots; bodies return `GameActionSet_t` values) |
+| tier-icvar-vector | already in (4) | identical |
+| engine steamworks152.py, engine-steamworks152-steamid | applied (18) | as bms-int-1 committed them |
+| engine-csgo-disp-multiblend | applied (19) | |
+| vphysics-surfacedata-jump-land | applied (20) | |
+| ui-vgui-panel-scheme, ui-vgui-surface, ui-vgui-controls | applied (21) | bms-ui-r2's current controls patch (adds `SectionedListPanel`) |
+| ui-igametypes, ui-language, ui-steamworks152-context | applied (22) | |
+| render-headers-gpu-gbcsmdata, bms-render's float render-parameter note | applied (23) | bms-render must drop its local enum |
+| small-precache-headers | applied (24) | Valve CS:GO text, provenance in the commit (source policy) |
+| small-utlstringmap, small-utlsymbol-find | not mine | `public/tier1` |
+| cb-ai-const-mp-flags | applied (25) | |
+| cb-npc1-const-flags, cb-world-headers (const.h part) | superseded by (25) | same effect with `#if 0` |
+| cb-weapons-networkvar | applied (26) | |
+| cb-npc1-networkvar-set, server-r2-networkvar-set | subsumed by (26) | the `Set()` half |
+| cb-npc2 array setter suggestion | open | no retail evidence for `CNetworkArray` yet |
+| bms-client-iclientrenderable | already in (8) | identical to engine-staticprops' part |
+| cb-weapons-IAppSystem | superseded by (1) | measuring aid only |
+| cb-ai-zz-collisionproperty-uint, cb-world-server, cb-ai-nextbot/takedamageinfo, cb-npc1-class_t/collision-groups/cond-hear-grenade, cb-weapons-igamemovement | not mine | `game/` |
+| cb-ai-convar-virtual-getters, cb-weapons-convar/iconvar, cb-world-tier, render-tier1-md5-tobase36 | not mine | `public/tier1` |
+| matsys-bitmap | not mine | `bitmap/` (unowned) |
+| ui-engineclient015 | applied with one correction (28) | `IsInCommentaryMode` is not an interface slot (retail `IVEngineClient` 163 slots) |
+| ui-igameui, ui-inputsystem | applied (28) | need bms-ui-r2's gameui/inputsystem in the same merge |
+| server lane: `CSoundParameters` 172 bytes | no change needed | already 176 since (14); see below |
+
+### CSoundParameters is 176 bytes
+
+Retail `CBasePlayer::PlayStepSound` copies the parameters into
+`m_StepSoundCache[side]` with `rep movsl` of 0x2c dwords (176 bytes) and keeps
+`m_usSoundNameIndex` at cache + 0xb0; the constructor stores on the stack
+copy match our member order (channel, volume, pitch, pitchlow, pitchhigh,
+soundlevel, play_to_owner_only, count, soundname, delay_msec, then the three
+music floats at 0xa4/0xa8/0xac). `StepSoundCache_t` is 180 bytes by padding
+alone; the server lane's "172 plus 4 bytes" reading put the index one field
+early. Nothing to add here; bms-server-r2 only has to build with (14).
+
+### Layout check (round 2)
+
+`check_layouts.py` on int-1 25e6a604 with this branch's headers:
+2538 ok, 1001 mismatch, 358 probe failures (round 1's last run: 1160 / 583 /
+2154). In this lane's paths, 237 of the mismatches are one name-map
+artefact: retail `vgui::Panel` slots 94-96 are two empty bodies and a
+`return false` (`ApplyUserConfigSettings`, `GetUserConfigSettings`,
+`HasUserConfigSettings` in Panel.cpp order, as ours), but the GameUI map
+labels the second empty body `ApplyUserConfigSettings`. Other artefacts:
+`IShaderDeviceMgr` slot 10 (implemented by `CShaderDeviceMgrBase`, so it is
+`GetRecommendedConfigurationInfo`, not the map's `GetCurrentModeInfo`),
+`vgui::IPanel` (map names of tiny forwarders shift with `IClientPanel`),
+`IClient::IsReplay` / `IClientMessageHandler::ProcessSaveReplay` (behind
+`REPLAY_ENABLED`, which the engine makefiles define but the probe does not),
+`IServer` (kept, see entry 11). Real ones still open are listed under
+"Not done".
+
+## Integration state
+
+With every change below, the lanes' current branches overlaid for their own
+directories (engine `bms-engine-r2`, materialsystem `bms-matsys`, datacache,
+studiorender, scenefilecache and soundemittersystem `bms-libs`, tier dirs
+`bms-tier` plus `headers-appsystem-tier1.patch`) and the outstanding request
+patches applied, the four engine-side modules compile (engine 171/171 TUs) and
+measure:
+
+| module | fn exact | fn % | bytes % |
+|---|---:|---:|---:|
+| engine_srv | 5867 / 6523 | 89.9 | 69.7 |
+| datacache | 605 / 659 | 91.8 | 62.2 |
+| studiorender | 893 / 931 | 95.9 | 89.0 |
+| materialsystem | 3562 / 3625 | 98.3 | 80.2 |
+
+(Baseline at 240f87d5: 71.1, 63.8, 85.4 and 72.4 % of functions.)
+
+## Requests from other lanes
+
+| request | decision | why |
+|---|---|---|
+| engine-max-edict-bits | already in (2) | identical |
+| engine-iappsystem | rejected, superseded by (1) | same slots, but keeps `m_bIsPrimaryAppSystem`; retail `CTier1AppSystem::Connect` has no flag test (libs, dedicated and this lane all show it) |
+| engine-netchannel-tempents | applied (5) | found here too |
+| engine-spatialpartition | applied (6), replaces this lane's version | superset (adds `PARTITION_CLIENT_TRIGGER_ENTITIES`) |
+| engine-staticprops | applied (8) | `ICollideable` part identical to this lane's |
+| engine-modelinfo | applied (8) | identical to this lane's |
+| engine-sendprop-priority | applied (9) | |
+| engine-ray-worldaxis | applied (10) | |
+| engine-server-interfaces | applied (11) | bms-server must update `CServerGameClients::ClientActive` |
+| engine-bspfile, engine-multiblend-disp | applied (12) | |
+| engine-tier1-gettier | not mine (bms-tier); same as `headers-appsystem-tier1.patch` | |
+| tier-appsystem | rejected, superseded by (1) | keeps the primary-app-system flag (see above); slots identical |
+| tier-icvar-cvar-linkage | applied (4) | needed by bms-tier's `interfaces.h` |
+| tier-engine, tier-tier23-interfaces | not mine (engine, tier2/tier3) | applied locally for the integration build |
+| bms-tier `public/interfaces/interfaces.h` | adopted byte for byte (4) | avoids an add/add conflict; superset of this lane's file |
+| dedicated-appsystem-csgo | `IAppSystem`/tier2/tier3 parts identical to (1); `IAppSystemGroup` part applied (4); `public/tier1/tier1.h` part is bms-tier's (same as `headers-appsystem-tier1.patch`); `appframework/sdlmgr.cpp` is unowned | |
+| dedicated-ifilesystem-vpk | applied (13), replaces this lane's version | all six return void |
+| dedicated-crypto-cryptopp561, dedicated-zip_utils-memdbgon | applied (16) | byte-exact gains in dedicated_srv |
+| dedicated-stringpool | not mine (`public/tier1`) | |
+| libs-idatacache, libs-scenefilecache | applied (14), replace this lane's identical versions | |
+| libs-istudiorender, libs-soundemitter | applied (14) | |
+| libs-shaderapi | applied (15) | |
+| libs-iappsystem, libs-tier1-appsystem, libs-tier0-telemetry, libs-tier1-utlmemory, libs-tier1-utlrbtree | superseded / not mine | marked superseded by bms-libs |
+| libs-tier1-convar | not mine (`public/tier1`) | |
+| matsys-headers | applied (15), replaces this lane's partial `IMaterial`/`ITexture`/CSM version | verified against all 24 materialsystem TUs; measured 82.1 % here vs 90.0 % in bms-matsys |
+| matsys-icvar | applied (4) | identical to this lane's |
+
+Saved overlays (`/Volumes/Storage/sco/bms-survey/requests/`): the
+public/common parts of `engine-overlay-f1b4b064.patch` are exactly the engine
+request patches, and `tier-overlay-e0ca326e.patch` is the tier requests; nothing
+extra to take.
+
+## MAX_EDICT_BITS: 12
+
+The datatables lane's 23-bit EHANDLE props do not imply 13. Retail
+`SendProxy_EHandleToInt` masks the serial with 0x7ff and shifts it by 12
+(`iSerialNum << MAX_EDICT_BITS`), so the 23 bits are 12 index bits plus an
+11-bit serial (`NUM_NETWORKED_EHANDLE_SERIAL_NUMBER_BITS` 11). Engine
+`g_FreeEdicts` (`CBitVec<MAX_EDICTS>`) is 0x200 bytes (4096 bits), retail
+`CClientFrame` is 540 bytes (engine lane), and server code masks handle
+indices with 0x1fff and shifts by 13 (`NUM_ENT_ENTRY_BITS` = 12 + 1, about
+4,900 sites). With 13, the mask would be 0x3fff.
+
+## Outstanding requests to other lanes
+
+- bms-tier: `headers-appsystem-tier1.patch` (no primary-app-system flag,
+  `GetTier`; bms-tier's `tier1.h` still has the flag and does not compile
+  against this branch's `CTier0AppSystem`), `headers-cvar-tier.patch` (CCvar
+  Vector overload stub).
+- bms-engine: `headers-vengineserver-engine.patch` (`ManageAddonsForActiveSession`,
+  `GetWorkshop`), `headers-enginetrace-engine.patch` (EngineTrace004 stubs and
+  the `GetPointContents` caller), `headers-matsys-engine.patch`
+  (`BindLocalCubemap` origin argument), and tier's `tier-engine.patch`.
+- bms-server: `headers-ifaces-server.patch` (`CAI_MoveProbe` trace list via
+  `enginetrace`, `CCollisionProperty` without `OnPreQuery_V1`, with
+  `GetRequiredTriggerFlags`/`GetVPhysicsObject`), and the three-argument
+  `CServerGameClients::ClientActive( edict_t *, bool bLoadGame, bool bIsFakeClient )`.
+- bms-client: `IClientRenderable::GetColorModulationAlpha` /
+  `GetMaterialVarsToColorModulatate` on its implementers, `ICollideable` as above.
+
+## Entries
+
+### 1. CS:GO-era app-system framework (48aa4ac8)
+
+- `IAppSystem` gains `GetDependencies()`, `GetTier()` and `Reconnect()` after
+  `Shutdown()` (every app-system interface's vtable is 3 slots longer;
+  `IDataCache`'s "+0x0c" call offsets). `AppSystemInfo_t` and the new
+  `AppSystemTier_t` move into `IAppSystem.h`.
+- `CBaseAppSystem` implements them (`NULL`, `APP_SYSTEM_TIER_OTHER`,
+  `ReconnectInterface()`); `CTier0AppSystem` is empty (no primary-app-system
+  flag); `CTier2AppSystem`/`CTier3AppSystem` (and the dm variants) connect
+  unconditionally and override `GetTier()`. `CFileSystemPassThru` forwards
+  the new methods.
+- Evidence: `_ZTV` of every `CBaseAppSystem<...>`/`CTierNAppSystem<...>` in
+  the `_srv` modules; retail `CTier1AppSystem::Connect` has no primary check.
+- Metric: engine_srv 71.1 -> 73.8 %, datacache 63.8 -> 74.8 %, studiorender
+  85.4 -> 89.2 %, materialsystem 72.4 -> 73.3 %, server_srv 9571 -> 9645 of
+  19,409 (49.3 -> 49.7 %; the commit message's 9632 came from a build with
+  stale objects and is corrected here).
+
+### 2. Edict and EHANDLE limits (bb918d77)
+
+- `MAX_EDICT_BITS` 12 and `NUM_NETWORKED_EHANDLE_SERIAL_NUMBER_BITS` 11, see
+  above. engine_srv 73.8 -> 76.5 % (+167). The server number in the commit
+  message (9632 -> 9743) is from a build with stale objects and was not
+  re-measured.
+
+### 3. `IVEngineServer` (41470a5d)
+
+- `ManageAddonsForActiveSession( bool, const char *, const char * )` after
+  `GetIServer()` (slot 120) and `IWorkshop *GetWorkshop()` after
+  `SetPausedForced()` (slot 125). Retail `ManageAddonsForActiveSession` is
+  empty, `GetWorkshop` returns the engine's `g_pWorkshop`; the server calls
+  slot 125 on `engine`. engine_srv +4. The server number in the commit message
+  (+91) is from a build with stale objects.
+
+### 4. App-system follow-ups (510db395)
+
+bms-tier's `interfaces.h`, bms-dedicated's `IAppSystemGroup.h`, `icvar.h`
+linkage and Vector overload.
+
+### 5. `INetChannelInfo::TEMPENTS` (94757f79)
+
+### 6. Spatial partition callbacks (e4e2bc44)
+
+### 7. CS:GO `IEngineTrace` (de1c1ee6)
+
+`GetPointContents( pos, contentsMask, ppEntity )`, `GetPointContents_WorldOnly`
+at slot 1, `ITraceListData *`, `CBrushQuery &`, CS:GO `GetBrushInfo` and seven
+new methods; `ITraceListData`, `CBrushQuery`, `BrushSideInfo_t`,
+`DebugTraceCounterBehavior_t`. engine_srv +17 with the stubs.
+
+### 8. Static props, `IClientRenderable`, `ICollideable`, `IVModelInfo` (5092d26f)
+
+### 9. Send-prop priority (86a309f1)
+
+### 10. `Ray_t::m_pWorldAxisTransform` (4811efbb)
+
+### 11. `IServer::GetNumHumanPlayers`, three-argument `ClientActive` (7594c509)
+
+### 12. World lights v1, multiblend displacements (2ab34c47)
+
+### 13. `IFileSystem` VPK slots (5b6f4104)
+
+### 14. bms-libs headers (6f912a2f)
+
+### 15. Material system and shader API (90209237)
+
+### 16. `crypto.cpp` on Crypto++ 5.6.1, `zip_utils.cpp` without memdbgon (8d1ac18b)
+
+### 17. SDK 2013 MP `p4lib/ip4.h` and `game/client/iviewport.h` (9701b5bd, 35629896)
+
+Byte for byte the SDK MP 0d8dceea files (build lane requests). `ip4.h` stays;
+`iviewport.h` was reverted in (27).
+
+### 18. Steamworks SDK 1.52 headers (from bms-int-1 f690b4e4)
+
+bms-engine-r2's `steamworks152.py` output and `common/steamid.cpp`. Retail
+engine_srv asks for SteamClient020 / SteamGameServer014 / SteamUtils010 /
+SteamNetworking006 / HTTP 003 / UGC 015; bms-engine-r2 measured engine_srv
++55. Already in the baseline tree.
+
+### 19. CS:GO multiblend displacement vertices, `InitDispInfo` flags (from bms-int-1)
+
+`CoreDispVert_t` 0xe0 bytes, `DISP_INFO_FLAG_HAS_MULTIBLEND`,
+`LUMP_DISP_MULTIBLEND` 61. bms-engine-r2: engine_srv +36. In the baseline.
+
+### 20. `surfacedata_t` jump/land sounds (from bms-int-1)
+
+bms-vphysics: vphysics +16. In the baseline.
+
+### 21. VGUI proportional mode, sizers, `ISurface` shareable textures, `TextEntry`/`BuildGroup`/`SectionedListPanel` slots
+
+bms-ui's three patches as int-1 applied them, plus bms-ui-r2's
+`SectionedListPanel::SetProportional( bool, int )`. Retail `Panel` 215
+slots (now equal, see the layout check above), `CMatSystemSurface` 186.
+
+### 22. `IGameTypes`, five more languages, `CSteamAPIContext` without `ISteamTV`
+
+bms-ui-r2. Retail engine_srv string table has the 31 languages in this
+order; GameUI's `CSteamAPIContext` is 0x5c bytes.
+
+### 23. `GPU_GBCsmData_t` definition, `RenderParamFloat_t`
+
+bms-render (shaderapidx9 544/583 -> 1300/1383 with its CSM work).
+
+### 24. CS:GO resource precache interfaces
+
+bms-small-r2 (precachesystem.o 30/30, resourceaccesscontrol.o 32/32).
+Kisak-Strike 4c2fdc3, only touched by its initial import.
+
+### 25. Multiplayer `m_fFlags` block for Black Mesa (d6de6c5c)
+
+server_srv 17043 -> 17125 (+82, 0 lost), B 55.6 -> 56.4 %.
+
+### 26. `CNetworkVarBase`: `!=` in `Set()`, no value construction (40483720)
+
+server_srv 17125 -> 17586 (+482, -21), B 56.4 -> 61.5 %; engine_srv
+unchanged. The 21 losses (`runs/networkvar_server_srv.txt`) are mostly
+entity factories and spawn/activate functions whose inlined constructors
+store fewer members; worth a look for network vars that retail still
+initialises.
+
+### 27. `IViewPortPanel::GetPreferredActionSet` kept (3041b8a6)
+
+Retail's 13-slot table and per-panel `GameActionSet_t` returns (see the
+commit); the client name map's `GetAdditionalHeight` label for that slot is a
+misattribution. Client panels implement it instead (request README).
+
+## Not done
+
+- `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
+  change's `m_nSurfaceProps[4]`): a new dword at 0x24 and smaller vectors.
+- `IPrediction` / `CPrediction`: retail `CPrediction` has 26 slots, ours 23;
+  the 3 extra are after `CPrediction`'s own virtuals and all unnamed, so it
+  is open whether they belong to `IPrediction` (this lane) or `CPrediction`
+  (client lane).
+- `IClientEntityList` (retail 10 slots, ours 9) and
+  `IClientLeafSystemEngine` (5, ours 4): one extra unnamed slot each,
+  position unknown.
+- `CTraceListData`: retail allocates 1352 bytes (ours 56). CS:GO keeps it
+  engine-internal (`engine/cmodel_private.h`) with only `ITraceListData`
+  public; moving it needs the engine and server lanes in the same merge.
+- `VEngineClient015` slots 152, 154, 156-158, 160-162 stay unnamed: their
+  retail bodies call unnamed engine functions or read globals, and CS:GO's
+  `IVEngineClient` tail is in a different order.
+- `IVEfx`: retail `CVEfx` has 9 slots, ours 11 (the checker points at
+  `Draw_DecalIndexFromName` and `GetElightByKey`); left alone, SDK client
+  code calls them.
+- `CNetworkArray`: possibly `!=` and no construction too (cb-npc2); needs
+  a retail array store to confirm.

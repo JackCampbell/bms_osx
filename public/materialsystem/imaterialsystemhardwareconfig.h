@@ -15,6 +15,7 @@
 
 
 #include "tier1/interface.h"
+#include "bitmap/imageformat.h"
 
 //-----------------------------------------------------------------------------
 // GL helpers
@@ -62,6 +63,27 @@ enum VertexCompressionType_t
 	//  - if a vertex contains VERTEX_ELEMENT_BONEWEIGHTSx, this is compressed
 	//    (see CVertexBuilder::CompressedBoneWeight3fv)
 	VERTEX_COMPRESSION_ON = 1
+};
+
+enum CSMQualityMode_t
+{
+	CSMQUALITY_VERY_LOW,
+	CSMQUALITY_LOW,
+	CSMQUALITY_MEDIUM,
+	CSMQUALITY_HIGH,
+
+	CSMQUALITY_TOTAL_MODES
+};
+
+// CSMShaderMode_t must match the CSM_MODE static combo in the pixel shaders
+enum CSMShaderMode_t
+{
+	CSMSHADERMODE_LOW_OR_VERY_LOW = 0,
+	CSMSHADERMODE_MEDIUM = 1,
+	CSMSHADERMODE_HIGH = 2,
+	CSMSHADERMODE_ATIFETCH4 = 3,
+
+	CSMSHADERMODE_TOTAL_MODES
 };
 
 
@@ -113,10 +135,6 @@ public:
 	virtual bool SupportsMipmappedCubemaps() const = 0;
 	virtual bool SupportsNonPow2Textures() const = 0;
 
-	// The number of texture stages represents the number of computations
-	// we can do in the fixed-function pipeline, it is *not* related to the
-	// simultaneous number of textures we can use
-	virtual int  GetTextureStageCount() const = 0;
 	virtual int	 NumVertexShaderConstants() const = 0;
 	virtual int	 NumPixelShaderConstants() const = 0;
 	virtual int	 MaxNumLights() const = 0;
@@ -184,6 +202,7 @@ public:
 
 	virtual void OverrideStreamOffsetSupport( bool bOverrideEnabled, bool bEnableSupport ) = 0;
 
+	virtual int GetShadowFilterMode( bool bForceLowQualityShadows, bool bPS30 ) const = 0;
 	virtual int GetShadowFilterMode() const = 0;
 
 	virtual int NeedsShaderSRGBConversion() const = 0;
@@ -206,8 +225,36 @@ public:
 	virtual bool SupportsFetch4( void ) const = 0;
 	virtual bool CanStretchRectFromTextures( void ) const = 0;
 
+	virtual float GetShadowDepthBias() const = 0;
+	virtual float GetShadowSlopeScaleDepthBias() const = 0;
+	virtual bool SupportsShadowDepthTextures( void ) const = 0;
+	virtual ImageFormat GetShadowDepthTextureFormat( void ) const = 0;
+	virtual ImageFormat GetHighPrecisionShadowDepthTextureFormat( void ) const = 0;
+	virtual ImageFormat GetNullTextureFormat( void ) const = 0;
+	virtual ImageFormat GetCSMDepthTextureFormat_Low( void ) const = 0;
+	virtual ImageFormat GetCSMDepthTextureFormat_High( void ) const = 0;
+	virtual ImageFormat GetDefShadow_DepthTextureFormat_Low( void ) const = 0;
+	virtual ImageFormat GetDefShadow_DepthTextureFormat_High( void ) const = 0;
+	virtual ImageFormat GetGbuffer_DepthRT_32( void ) const = 0;
+	virtual ImageFormat GetGbuffer_DepthRT_16( void ) const = 0;
+	virtual ImageFormat GetGbuffer_Normal_32( void ) const = 0;
+	virtual ImageFormat GetGbuffer_Normal_64( void ) const = 0;
+	virtual ImageFormat GetGbuffer_Warp_RGB( void ) const = 0;
+	virtual ImageFormat GetGbuffer_Warp_ARGB( void ) const = 0;
+	virtual ImageFormat GetGbuffer_Diff_RGB8( void ) const = 0;
+	virtual ImageFormat GetGbuffer_Diff_RGB10( void ) const = 0;
+	virtual ImageFormat GetGbuffer_Diff_RGB16( void ) const = 0;
+	virtual float GetLightMapScaleFactor( void ) const = 0;
+
+	virtual bool SupportsCascadedShadowMapping() const = 0;
+	virtual CSMQualityMode_t GetCSMQuality() const = 0;
+	virtual bool SupportsBilinearPCFSampling() const = 0;
+	virtual CSMShaderMode_t GetCSMShaderMode( CSMQualityMode_t nQualityLevel ) const = 0;
+	virtual bool GetCSMAccurateBlending( void ) const = 0;
+	virtual void SetCSMAccurateBlending( bool bEnable ) = 0;
+
 	inline bool ShouldAlwaysUseShaderModel2bShaders() const { return IsOpenGL(); }
-	inline bool PlatformRequiresNonNullPixelShaders() const { return IsOpenGL(); }
+	virtual bool PlatformRequiresNonNullPixelShaders() const = 0;
 };
 
 #endif // IMATERIALSYSTEMHARDWARECONFIG_H
