@@ -49,7 +49,7 @@ mkdir -p "$SRC/obj_logs"
 # VPC's /mksln step checks that prebuilt link inputs exist; mount the stand-ins as build_tree.sh does.
 STANDINS=${STANDINS:-/Volumes/Expansion/mac-ports/blackmesa-work/build/standins}
 MOUNTS=()
-for d in thirdparty/libedit-3.1/src/.libs thirdparty/telemetry/lib; do
+for d in thirdparty/libedit-3.1 thirdparty/telemetry/lib; do
   if [ -d "$STANDINS/$d" ]; then
     mkdir -p "$SRC/$d"
     MOUNTS+=(-v "$STANDINS/$d:/workspace/src/$d:ro")
