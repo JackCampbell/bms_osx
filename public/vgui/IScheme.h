@@ -103,19 +103,26 @@ public:
 
 	// gets the proportional coordinates for doing screen-size independant panel layouts
 	// use these for font, image and panel size scaling (they all use the pixel height of the display for scaling)
-	virtual int GetProportionalScaledValue( int normalizedValue) = 0;
-	virtual int GetProportionalNormalizedValue(int scaledValue) = 0;
+	// nProportionalMode selects the base height: 0 = 480, 1 = 1080 (see IClientPanel::GetProportionalMode)
+	virtual int GetProportionalScaledValue( int nProportionalMode, int normalizedValue ) = 0;
+	virtual int GetProportionalNormalizedValue( int nProportionalMode, int scaledValue ) = 0;
 
 	// loads a scheme from a file
 	// first scheme loaded becomes the default scheme, and all subsequent loaded scheme are derivitives of that
 	virtual HScheme LoadSchemeFromFileEx( VPANEL sizingPanel, const char *fileName, const char *tag) = 0;
 	// gets the proportional coordinates for doing screen-size independant panel layouts
 	// use these for font, image and panel size scaling (they all use the pixel height of the display for scaling)
-	virtual int GetProportionalScaledValueEx( HScheme scheme, int normalizedValue ) = 0;
-	virtual int GetProportionalNormalizedValueEx( HScheme scheme, int scaledValue ) = 0;
+	virtual int GetProportionalScaledValueEx( int nProportionalMode, HScheme scheme, int normalizedValue ) = 0;
+	virtual int GetProportionalNormalizedValueEx( int nProportionalMode, HScheme scheme, int scaledValue ) = 0;
 
 	// Returns true if image evicted, false otherwise
 	virtual bool DeleteImage( const char *pImageName ) = 0;
+
+	// 480-base forms of the calls above
+	int GetProportionalScaledValue( int normalizedValue ) { return GetProportionalScaledValue( 0, normalizedValue ); }
+	int GetProportionalNormalizedValue( int scaledValue ) { return GetProportionalNormalizedValue( 0, scaledValue ); }
+	int GetProportionalScaledValueEx( HScheme scheme, int normalizedValue ) { return GetProportionalScaledValueEx( 0, scheme, normalizedValue ); }
+	int GetProportionalNormalizedValueEx( HScheme scheme, int scaledValue ) { return GetProportionalNormalizedValueEx( 0, scheme, scaledValue ); }
 };
 
 #define VGUI_SCHEME_INTERFACE_VERSION "VGUI_Scheme010"

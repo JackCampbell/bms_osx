@@ -41,6 +41,11 @@ enum ELanguage
 	k_Lang_Bulgarian,
 	k_Lang_Greek,
 	k_Lang_Ukrainian,
+	k_Lang_Mexican_Spanish,
+	k_Lang_Indonesian,
+	k_Lang_Lithuanian,
+	k_Lang_Vietnamese,
+	k_Lang_Arabic,
 	k_Lang_MAX
 };
 

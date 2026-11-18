@@ -314,6 +314,7 @@ private:
 public:
 	virtual void GetTextRange( wchar_t *buf, int from, int numchars );	// copy a portion of the text to the buffer and add zero-termination
 	virtual void GetTextRange( char *buf, int from, int numchars );	// copy a portion of the text to the buffer and add zero-termination
+	virtual bool IsDataChanged() { return _dataChanged; }
 
 private:
 
