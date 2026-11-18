@@ -12,6 +12,7 @@
 #include "cloak_blended_pass_helper.h"
 #include "flesh_interior_blended_pass_helper.h"
 #include "weapon_sheen_pass_helper.h"
+#include "bms_color_mod_pass_helper.h"
 
 
 BEGIN_VS_SHADER( VertexLitGeneric, "Help for VertexLitGeneric" )
@@ -333,6 +334,16 @@ BEGIN_VS_SHADER( VertexLitGeneric, "Help for VertexLitGeneric" )
 		info.m_nBumpTransform = BUMPTRANSFORM;
 	}
 
+	// Color Mod Pass
+	void SetupVarsColorModPass( ColorModPassVars_t &info )
+	{
+		info.m_nColorMaskTexture = COLORMASKTEXTURE;
+		info.m_nPrimaryColor = PRIMARYCOLOR;
+		info.m_nSecondaryColor = SECONDARYCOLOR;
+		info.m_nTertiaryColor = TERTIARYCOLOR;
+		info.m_nBaseTextureTransform = BASETEXTURETRANSFORM;
+	}
+
 	// Weapon Sheen Pass
 	void SetupVarsWeaponSheenPass( WeaponSheenPassVars_t &info )
 	{
@@ -451,9 +462,21 @@ BEGIN_VS_SHADER( VertexLitGeneric, "Help for VertexLitGeneric" )
 			SetupVarsWeaponSheenPass( info );
 			InitParamsWeaponSheenPass( this, params, pMaterialName, info );
 		}
+
+		// Color Mod Pass
+		if ( !params[COLORMODENABLED]->IsDefined() )
+		{
+			params[COLORMODENABLED]->SetIntValue( 0 );
+		}
+		else if ( params[COLORMODENABLED]->GetIntValue() )
+		{
+			ColorModPassVars_t info;
+			SetupVarsColorModPass( info );
+			InitParamsColorModPass( this, params, pMaterialName, info );
+		}
 		
 		// Emissive Scroll Pass
-		if ( !params[EMISSIVEBLENDENABLED]->IsDefined() )
+		if ( !params[EMISSIVEBLENDENABLED]->IsDefined() || r_emissiveblend_force_off.GetBool() )
 		{
 			params[EMISSIVEBLENDENABLED]->SetIntValue( 0 );
 		}
@@ -505,6 +528,14 @@ BEGIN_VS_SHADER( VertexLitGeneric, "Help for VertexLitGeneric" )
 			InitWeaponSheenPass( this, params, info );
 		}
 
+		// Color Mod Pass
+		if ( params[COLORMODENABLED]->GetIntValue() )
+		{
+			ColorModPassVars_t info;
+			SetupVarsColorModPass( info );
+			InitColorModPass( this, params, info );
+		}
+
 		// Emissive Scroll Pass
 		if ( params[EMISSIVEBLENDENABLED]->GetIntValue() )
 		{
@@ -549,6 +580,9 @@ BEGIN_VS_SHADER( VertexLitGeneric, "Help for VertexLitGeneric" )
 			Draw( false );
 		}
 
+		if ( UsingGBuffer( params ) )
+			return;
+
 		// Weapon sheen pass 
 		// only if doing standard as well (don't do it if cloaked)
 		if ( params[SHEENPASSENABLED]->GetIntValue() )
@@ -558,6 +592,35 @@ BEGIN_VS_SHADER( VertexLitGeneric, "Help for VertexLitGeneric" )
 			if ( ( pShaderShadow != NULL ) || ( bDrawStandardPass && ShouldDrawMaterialSheen( params, info ) ) )
 			{
 				DrawWeaponSheenPass( this, params, pShaderAPI, pShaderShadow, info, vertexCompression );
+			}
+			else
+			{
+				// Skip this pass!
+				Draw( false );
+			}
+		}
+
+		// Color Mod Pass
+		if ( bDrawStandardPass && params[COLORMODENABLED]->GetIntValue() )
+		{
+			bool bHasColorMod = false;
+			const float *pPrimaryColor = params[PRIMARYCOLOR]->GetVecValue();
+			const float *pSecondaryColor = params[SECONDARYCOLOR]->GetVecValue();
+			const float *pTertiaryColor = params[TERTIARYCOLOR]->GetVecValue();
+			for ( int i = 0; i < 3; i++ )
+			{
+				if ( pPrimaryColor[i] != 1.0f || pSecondaryColor[i] != 1.0f || pTertiaryColor[i] != 1.0f )
+				{
+					bHasColorMod = true;
+					break;
+				}
+			}
+
+			ColorModPassVars_t info;
+			SetupVarsColorModPass( info );
+			if ( ( pShaderShadow != NULL ) || ( bHasColorMod && params[COLORMODENABLED]->GetIntValue() && params[info.m_nColorMaskTexture]->IsDefined() ) )
+			{
+				DrawColorModPass( this, params, pShaderAPI, pShaderShadow, info, vertexCompression );
 			}
 			else
 			{

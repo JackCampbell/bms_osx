@@ -62,7 +62,7 @@ BEGIN_VS_SHADER_FLAGS( DepthWrite, "Help for Depth Write", SHADER_NOT_EDITABLE )
 	{
 		bool bAlphaClip = IS_FLAG_SET( MATERIAL_VAR_ALPHATEST );
 		int nTreeSwayMode = 0;
-		if ( !r_treesway_force_off.GetInt() )
+		if ( !r_treesway_force_off.GetBool() )
 		{
 			nTreeSwayMode = GetIntParam( TREESWAY, params, 0 );
 			nTreeSwayMode = clamp( nTreeSwayMode, 0, 2 );

@@ -160,6 +160,10 @@ BEGIN_VS_SHADER( UnlitGeneric, "Help for UnlitGeneric" )
 		info.m_nDepthBlend = DEPTHBLEND;
 		info.m_nDepthBlendScale = DEPTHBLENDSCALE;
 		info.m_nReceiveFlashlight = RECEIVEFLASHLIGHT;
+
+		info.m_nEnvmapParallaxOrigin = ENVMAPPARALLAXORIGIN;
+		info.m_nEnvmapParallaxBoxMin = ENVMAPPARALLAXBOXMIN;
+		info.m_nEnvmapParallaxBoxMax = ENVMAPPARALLAXBOXMAX;
 	}
 
 	SHADER_INIT_PARAMS()
@@ -185,6 +189,9 @@ BEGIN_VS_SHADER( UnlitGeneric, "Help for UnlitGeneric" )
 	{
 		VertexLitGeneric_DX9_Vars_t vars;
 		SetupVars( vars );
+
+		if ( UsingGBuffer( params ) && !IS_FLAG_SET( MATERIAL_VAR_MODEL ) )
+			return;
 
 		bool bNewFlashlightPath = IsX360() || ( r_flashlight_version2.GetInt() != 0 );
 		if ( ( pShaderShadow == NULL ) && ( pShaderAPI != NULL ) && !bNewFlashlightPath && pShaderAPI->InFlashlightMode() ) // Not snapshotting && flashlight pass
