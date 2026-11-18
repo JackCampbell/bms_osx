@@ -320,27 +320,30 @@ void C_PropChargerBase::ClientThink()
 		}
 	}
 
+	float flWeight = m_flCCWeight;
 	if ( m_iState == CHARGER_STATE_CHARGING || m_iState == CHARGER_STATE_WARMING )
 	{
-		if ( m_flCCWeight < 1.0f )
+		if ( flWeight < 1.0f )
 		{
-			m_flCCWeight = MIN( m_flCCWeight + gpGlobals->frametime / m_flCCFadeInTime, 1.0f );
+			flWeight = MIN( 1.0f, flWeight + gpGlobals->frametime / m_flCCFadeInTime );
+			m_flCCWeight = flWeight;
 			if ( m_CCHandle )
 			{
-				g_pColorCorrectionMgr->SetColorCorrectionWeight( m_CCHandle, m_flCCWeight );
+				g_pColorCorrectionMgr->SetColorCorrectionWeight( m_CCHandle, flWeight );
 			}
 		}
 		else
 		{
-			g_pColorCorrectionMgr->SetColorCorrectionWeight( m_CCHandle, m_flCCWeight );
+			g_pColorCorrectionMgr->SetColorCorrectionWeight( m_CCHandle, flWeight );
 		}
 	}
-	else if ( m_flCCWeight > 0.0f )
+	else if ( flWeight > 0.0f )
 	{
-		m_flCCWeight = MAX( m_flCCWeight - gpGlobals->frametime / m_flCCFadeOutTime, 0.0f );
+		flWeight = MAX( 0.0f, flWeight - gpGlobals->frametime / m_flCCFadeOutTime );
+		m_flCCWeight = flWeight;
 		if ( m_CCHandle )
 		{
-			g_pColorCorrectionMgr->SetColorCorrectionWeight( m_CCHandle, m_flCCWeight );
+			g_pColorCorrectionMgr->SetColorCorrectionWeight( m_CCHandle, flWeight );
 		}
 	}
 }
@@ -384,15 +387,15 @@ void C_PropChargerBase::UpdateChargingPlayers()
 	for ( unsigned short i = m_ChargeBeams.FirstInorder(); i != m_ChargeBeams.LastInorder(); i = m_ChargeBeams.NextInorder( i ) )
 	{
 		EHANDLE hPlayer = m_ChargeBeams.Key( i );
-		if ( m_hChargingPlayers.Find( hPlayer ) == -1 )
+		if ( !m_hChargingPlayers.HasElement( hPlayer ) )
 		{
 			RemoveChargingPlayer( hPlayer );
 		}
 	}
 
-	for ( int i = 0; i < m_hChargingPlayers.Count(); i++ )
+	for ( CUtlVector<EHANDLE>::iterator it = m_hChargingPlayers.begin(); it != m_hChargingPlayers.end(); ++it )
 	{
-		EHANDLE hPlayer = m_hChargingPlayers[i].Get();
+		EHANDLE hPlayer = it->Get();
 		if ( m_ChargeBeams.Find( hPlayer ) == m_ChargeBeams.InvalidIndex() )
 		{
 			AddChargingPlayer( hPlayer );
@@ -404,7 +407,7 @@ void C_PropChargerBase::StopChargingPlayers()
 {
 	m_hChargingPlayers.Purge();
 
-	for ( unsigned short i = m_ChargeBeams.FirstInorder(); m_ChargeBeams.IsValidIndex( i ); i = m_ChargeBeams.NextInorder( i ) )
+	for ( unsigned short i = m_ChargeBeams.FirstInorder(); i != m_ChargeBeams.InvalidIndex(); i = m_ChargeBeams.NextInorder( i ) )
 	{
 		if ( m_ChargeBeams[i] )
 		{
