@@ -444,6 +444,24 @@ enum
 	SCHED_GONARCH_CHASE_MAPA_CAVES,	// 145
 };
 
+enum
+{
+	GON_ATK_SUMMON = 0,
+	GON_ATK_SPIT,
+	GON_ATK_CHARGE,
+	GON_ATK_3,
+	GON_ATK_4,
+	GON_ATK_PHYSATTACK,
+	GON_ATK_6,
+	GON_ATK_7,
+	GON_ATK_8,
+	GON_ATK_CHASE,
+	GON_ATK_BALLSPIT,
+	GON_ATK_BALLSPITWAVE,
+	GON_ATK_SHOCKWAVE,
+	GON_ATK_COUNT
+};
+
 enum GONARCHSTATE_t
 {
 	GONARCHSTATE_IDLE = 0,
@@ -523,13 +541,13 @@ struct GonarchParams_t
 		m_flUnknown1c = -10.0f;
 		m_flUnknown20 = -1.0f;
 		m_flUnknown24 = -10.0f;
-		m_iUnknown28 = 30;
+		m_iMaxLiveCrabs = 30;
 		m_bUnknown2c = false;
 		m_bHeavyDmgInterruptDisable = false;
 		m_fHeavyDmgInterruptTime = 0;
 		bDisableTheDisablingOfHeavyDmgInterruptDisable = false;
 		m_bUnknown35 = false;
-		for ( int i = 0; i < 13; i++ )
+		for ( int i = 0; i < GON_ATK_COUNT; i++ )
 		{
 			m_AttackTimers[i].Reset();
 		}
@@ -545,16 +563,28 @@ struct GonarchParams_t
 	float	m_flUnknown1c;
 	float	m_flUnknown20;
 	float	m_flUnknown24;
-	int		m_iUnknown28;
+	int		m_iMaxLiveCrabs;
 	bool	m_bUnknown2c;
 	bool	m_bHeavyDmgInterruptDisable;
 	float	m_fHeavyDmgInterruptTime;
 	bool	bDisableTheDisablingOfHeavyDmgInterruptDisable;
 	bool	m_bUnknown35;
-	GON_ATK_STATE_t	m_AttackTimers[13];
+	GON_ATK_STATE_t	m_AttackTimers[GON_ATK_COUNT];
 };
 
 #define MAX_FAILED_PHYSOBJECTS 8
+
+struct GonarchMortarParams_t
+{
+	int		m_nType;
+	bool	m_bPredict;
+	float	m_flDamage;
+	float	m_flRadius;
+	float	m_flScale;
+	float	m_flUnknown10;
+	float	m_flExplodeDelay;
+	float	m_flPredictionTime;
+};
 
 #define	ENVELOPE_CONTROLLER		(CSoundEnvelopeController::GetController())
 
@@ -720,22 +750,8 @@ public:
 
 private:
 	GonarchParams_t	myParams;	// 0xe38
-	int		m_nMortarUnknown7538;	// 0x7538 (SetupMortarParams)
-	bool	m_bMortarUnknown753c;
-	float	m_flMortarUnknown7540;
-	float	m_flMortarUnknown7544;
-	float	m_flMortarUnknown7548;
-	float	m_flMortarUnknown754c;
-	float	m_flMortarUnknown7550;
-	float	m_flMortarUnknown7554;
-	float	m_flMortarUnknown7558;
-	float	m_flMortarUnknown755c;
-	float	m_flMortarUnknown7560;
-	float	m_flMortarUnknown7564;
-	float	m_flMortarUnknown7568;
-	float	m_flMortarUnknown756c;
-	float	m_flMortarUnknown7570;
-	float	m_flMortarUnknown7574;
+	GonarchMortarParams_t	m_MortarParams;	// 0x7538
+	GonarchMortarParams_t	m_MortarParams2;	// 0x7558
 	bool	m_bMortarUnknown7578;
 	int		m_iDeathTaunt;	// 0x757c (1 taunt, 2 teabag; read by SelectFailSchedule)
 	int		m_nFlinchActivity;	// 0x7580
@@ -1594,10 +1610,267 @@ unsigned char CNPC_Gonarch::GetBleedingLevel( void ) const
 
 void CNPC_Gonarch::SetupStateData( GONARCHSTATE_t state )
 {
+	SetNextAttack( -1.0f );
+
+	m_bUnknown7677 = false;
+	m_bUnknown76c0 = false;
+
+	m_CoverPositionsHI.RemoveAll();
+	if ( m_strCoverTargetsHI != NULL_STRING )
+	{
+		CBaseEntity *pEntity = NULL;
+		while ( ( pEntity = gEntList.FindEntityByName( pEntity, STRING( m_strCoverTargetsHI ) ) ) != NULL )
+		{
+			m_CoverPositionsHI.AddToTail( pEntity->GetAbsOrigin() );
+			if ( m_CoverPositionsHI.Count() >= 16 )
+				break;
+		}
+	}
+
+	m_AttackPositionsHI.RemoveAll();
+	if ( m_strAttackTargetsHI != NULL_STRING )
+	{
+		CBaseEntity *pEntity = NULL;
+		while ( ( pEntity = gEntList.FindEntityByName( pEntity, STRING( m_strAttackTargetsHI ) ) ) != NULL )
+		{
+			m_AttackPositionsHI.AddToTail( pEntity->GetAbsOrigin() );
+			if ( m_AttackPositionsHI.Count() >= 16 )
+				break;
+		}
+	}
+
+	myParams.Reset();
+	SetupMortarParams( state );
+
+	switch ( state )
+	{
+	case GONARCHSTATE_IDLE:
+		myParams.m_iMaxLiveCrabs = dev_gn_max_livecrabs.GetInt();
+		myParams.m_bUnknown35 = false;
+		myParams.m_AttackTimers[GON_ATK_SUMMON].m_flInterval = dev_gn_cd_Summon_minCD_mapA_caves.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_SUMMON].m_flWindow = 0;
+		myParams.m_AttackTimers[GON_ATK_SUMMON].m_nMaxInWindow = 0;
+		break;
+
+	case GONARCHSTATE_INTRO:
+	case GONARCHSTATE_PHASE1_MAPA:
+		myParams.m_iMaxLiveCrabs = dev_gn_max_livecrabs.GetInt();
+		myParams.m_bUnknown35 = true;
+		myParams.m_AttackTimers[GON_ATK_SUMMON].m_flInterval = dev_gn_cd_Summon_minCD.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_SUMMON].m_flWindow = dev_gn_cd_Summon.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_SUMMON].m_nMaxInWindow = dev_gn_cnt_Summon.GetInt();
+		myParams.m_AttackTimers[GON_ATK_SPIT].m_flInterval = dev_gn_cd_Spit_minCD.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_SPIT].m_flWindow = dev_gn_cd_Spit.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_SPIT].m_nMaxInWindow = dev_gn_cnt_Spit.GetInt();
+		myParams.m_AttackTimers[GON_ATK_CHARGE].m_flInterval = dev_gn_cd_Charge_min.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_CHARGE].m_flWindow = dev_gn_cd_Charge.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_CHARGE].m_nMaxInWindow = dev_gn_cnt_Charge.GetInt();
+		myParams.m_AttackTimers[GON_ATK_3].m_flInterval = 0;
+		myParams.m_AttackTimers[GON_ATK_3].m_flWindow = 0;
+		myParams.m_AttackTimers[GON_ATK_3].m_nMaxInWindow = 0;
+		myParams.m_AttackTimers[GON_ATK_4].m_flInterval = 0;
+		myParams.m_AttackTimers[GON_ATK_4].m_flWindow = 0;
+		myParams.m_AttackTimers[GON_ATK_4].m_nMaxInWindow = 0;
+		myParams.m_AttackTimers[GON_ATK_PHYSATTACK].m_flInterval = dev_gn_cd_PhysAttack_minCD.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_PHYSATTACK].m_flWindow = dev_gn_cd_PhysAttack.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_PHYSATTACK].m_nMaxInWindow = dev_gn_cnt_PhysAttack.GetInt();
+		myParams.m_AttackTimers[GON_ATK_6].m_flInterval = 0;
+		myParams.m_AttackTimers[GON_ATK_6].m_flWindow = 1.0f;
+		myParams.m_AttackTimers[GON_ATK_6].m_nMaxInWindow = 1;
+		myParams.m_AttackTimers[GON_ATK_7].m_flInterval = 0;
+		myParams.m_AttackTimers[GON_ATK_7].m_flWindow = 0;
+		myParams.m_AttackTimers[GON_ATK_7].m_nMaxInWindow = 0;
+		myParams.m_AttackTimers[GON_ATK_8].m_flInterval = 0;
+		myParams.m_AttackTimers[GON_ATK_8].m_flWindow = 0;
+		myParams.m_AttackTimers[GON_ATK_8].m_nMaxInWindow = 0;
+		myParams.m_AttackTimers[GON_ATK_CHASE].m_flInterval = 0;
+		myParams.m_AttackTimers[GON_ATK_CHASE].m_flWindow = 0;
+		myParams.m_AttackTimers[GON_ATK_CHASE].m_nMaxInWindow = 0;
+		myParams.m_AttackTimers[GON_ATK_BALLSPIT].m_flInterval = dev_gn_cd_BallSpit_minCD.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_BALLSPIT].m_flWindow = dev_gn_cd_BallSpit.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_BALLSPIT].m_nMaxInWindow = dev_gn_cnt_BallSpit.GetInt();
+		myParams.m_AttackTimers[GON_ATK_BALLSPITWAVE].m_flInterval = dev_gn_cd_BallSpitWave_minCD.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_BALLSPITWAVE].m_flWindow = dev_gn_cd_BallSpitWave.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_BALLSPITWAVE].m_nMaxInWindow = dev_gn_cnt_BallSpitWave.GetInt();
+		myParams.m_AttackTimers[GON_ATK_SHOCKWAVE].m_flInterval = 0;
+		myParams.m_AttackTimers[GON_ATK_SHOCKWAVE].m_flWindow = dev_gn_cd_ShockWave.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_SHOCKWAVE].m_nMaxInWindow = dev_gn_cnt_ShockWave.GetInt();
+		break;
+
+	case GONARCHSTATE_PHASE2_CHASEMAP:
+		myParams.m_iMaxLiveCrabs = dev_gn_max_livecrabs.GetInt();
+		myParams.m_AttackTimers[GON_ATK_CHARGE].m_flInterval = 0;
+		myParams.m_AttackTimers[GON_ATK_CHARGE].m_flWindow = dev_gn_cd_Charge.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_CHARGE].m_nMaxInWindow = dev_gn_cnt_Charge.GetInt();
+		myParams.m_AttackTimers[GON_ATK_SHOCKWAVE].m_flInterval = 0;
+		myParams.m_AttackTimers[GON_ATK_SHOCKWAVE].m_flWindow = dev_gn_cd_ShockWave.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_SHOCKWAVE].m_nMaxInWindow = dev_gn_cnt_ShockWave.GetInt();
+		break;
+
+	case GONARCHSTATE_FINAL_ARENA:
+	case GONARCHSTATE_NOT_USED:
+	case GONARCHSTATE_CUSTOM_AI:
+		myParams.m_iMaxLiveCrabs = dev_gn_max_livecrabs_fa.GetInt();
+		myParams.m_bUnknown35 = true;
+		myParams.m_AttackTimers[GON_ATK_SUMMON].m_flInterval = dev_gn_cd_Summon_minCD_fa.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_SUMMON].m_flWindow = dev_gn_cd_Summon_fa.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_SUMMON].m_nMaxInWindow = dev_gn_cnt_Summon.GetInt();
+		myParams.m_AttackTimers[GON_ATK_SPIT].m_flInterval = dev_gn_cd_Spit_minCD_fa.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_SPIT].m_flWindow = dev_gn_cd_Spit_fa.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_SPIT].m_nMaxInWindow = dev_gn_cnt_Spit_fa.GetInt();
+		myParams.m_AttackTimers[GON_ATK_CHARGE].m_flInterval = dev_gn_cd_Charge_minCD_fa.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_CHARGE].m_flWindow = dev_gn_cd_Charge_fa.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_CHARGE].m_nMaxInWindow = dev_gn_cnt_Charge_fa.GetInt();
+		myParams.m_AttackTimers[GON_ATK_3].m_flInterval = 0;
+		myParams.m_AttackTimers[GON_ATK_3].m_flWindow = 0;
+		myParams.m_AttackTimers[GON_ATK_3].m_nMaxInWindow = 0;
+		myParams.m_AttackTimers[GON_ATK_4].m_flInterval = 0;
+		myParams.m_AttackTimers[GON_ATK_4].m_flWindow = 0;
+		myParams.m_AttackTimers[GON_ATK_4].m_nMaxInWindow = 0;
+		myParams.m_AttackTimers[GON_ATK_PHYSATTACK].m_flInterval = dev_gn_cd_PhysAttack_minCD_fa.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_PHYSATTACK].m_flWindow = dev_gn_cd_PhysAttack.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_PHYSATTACK].m_nMaxInWindow = dev_gn_cnt_PhysAttack.GetInt();
+		myParams.m_AttackTimers[GON_ATK_6].m_flInterval = 0;
+		myParams.m_AttackTimers[GON_ATK_6].m_flWindow = 1.0f;
+		myParams.m_AttackTimers[GON_ATK_6].m_nMaxInWindow = 1;
+		myParams.m_AttackTimers[GON_ATK_7].m_flInterval = 0;
+		myParams.m_AttackTimers[GON_ATK_7].m_flWindow = 0;
+		myParams.m_AttackTimers[GON_ATK_7].m_nMaxInWindow = 0;
+		myParams.m_AttackTimers[GON_ATK_8].m_flInterval = 0;
+		myParams.m_AttackTimers[GON_ATK_8].m_flWindow = 0;
+		myParams.m_AttackTimers[GON_ATK_8].m_nMaxInWindow = 0;
+		myParams.m_AttackTimers[GON_ATK_CHASE].m_flInterval = dev_gn_cd_Chase_min_fa.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_CHASE].m_flWindow = 0;
+		myParams.m_AttackTimers[GON_ATK_CHASE].m_nMaxInWindow = 0;
+		myParams.m_AttackTimers[GON_ATK_BALLSPIT].m_flInterval = dev_gn_cd_BallSpit_minCD.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_BALLSPIT].m_flWindow = dev_gn_cd_BallSpit.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_BALLSPIT].m_nMaxInWindow = dev_gn_cnt_BallSpit_fa.GetInt();
+		myParams.m_AttackTimers[GON_ATK_BALLSPITWAVE].m_flInterval = dev_gn_cd_BallSpitWave_minCD_fa.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_BALLSPITWAVE].m_flWindow = dev_gn_cd_BallSpitWave.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_BALLSPITWAVE].m_nMaxInWindow = dev_gn_cnt_BallSpitWave_fa.GetInt();
+		myParams.m_AttackTimers[GON_ATK_SHOCKWAVE].m_flInterval = dev_gn_cd_ShockWave_minCD_fa.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_SHOCKWAVE].m_flWindow = dev_gn_cd_ShockWave.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_SHOCKWAVE].m_nMaxInWindow = dev_gn_cnt_ShockWave.GetInt();
+		break;
+
+	case GONARCHSTATE_MAPB_CLIFF:
+		myParams.m_iMaxLiveCrabs = dev_gn_max_livecrabs.GetInt();
+		myParams.m_AttackTimers[GON_ATK_SPIT].m_flInterval = dev_gn_cd_Spit_mapb_cliff.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_SPIT].m_flWindow = 0;
+		myParams.m_AttackTimers[GON_ATK_SPIT].m_nMaxInWindow = 0;
+		myParams.m_AttackTimers[GON_ATK_6].m_flInterval = 0;
+		myParams.m_AttackTimers[GON_ATK_6].m_flWindow = 1.0f;
+		myParams.m_AttackTimers[GON_ATK_6].m_nMaxInWindow = 1;
+		break;
+
+	case GONARCHSTATE_FINAL_ARENA_3:
+		myParams.m_iMaxLiveCrabs = dev_gn_max_livecrabs_fa3.GetInt();
+		myParams.m_AttackTimers[GON_ATK_SUMMON].m_flInterval = dev_gn_cd_Summon_minCD_fa3.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_SUMMON].m_flWindow = dev_gn_cd_Summon_fa3.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_SUMMON].m_nMaxInWindow = dev_gn_cnt_Summon.GetInt();
+		myParams.m_AttackTimers[GON_ATK_SPIT].m_flInterval = dev_gn_cd_Spit_minCD_fa3.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_SPIT].m_flWindow = 0;
+		myParams.m_AttackTimers[GON_ATK_SPIT].m_nMaxInWindow = 0;
+		myParams.m_AttackTimers[GON_ATK_6].m_flInterval = 0;
+		myParams.m_AttackTimers[GON_ATK_6].m_flWindow = 1.0f;
+		myParams.m_AttackTimers[GON_ATK_6].m_nMaxInWindow = 1;
+		break;
+
+	case GONARCHSTATE_CRYSTALCAVE_MAPC:
+		myParams.m_iMaxLiveCrabs = dev_gn_max_livecrabs.GetInt();
+		myParams.m_AttackTimers[GON_ATK_SUMMON].m_flInterval = dev_gn_cd_Summon_minCD.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_SUMMON].m_flWindow = dev_gn_cd_Summon.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_SUMMON].m_nMaxInWindow = dev_gn_cnt_Summon.GetInt();
+		myParams.m_AttackTimers[GON_ATK_SPIT].m_flInterval = dev_gn_cd_Spit_minCD_mapc_cave.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_SPIT].m_flWindow = dev_gn_cd_Spit.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_SPIT].m_nMaxInWindow = dev_gn_cnt_Spit.GetInt();
+		myParams.m_AttackTimers[GON_ATK_CHARGE].m_flInterval = 0;
+		myParams.m_AttackTimers[GON_ATK_CHARGE].m_flWindow = dev_gn_cd_Charge.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_CHARGE].m_nMaxInWindow = dev_gn_cnt_Charge.GetInt();
+		myParams.m_AttackTimers[GON_ATK_6].m_flInterval = 0;
+		myParams.m_AttackTimers[GON_ATK_6].m_flWindow = 1.0f;
+		myParams.m_AttackTimers[GON_ATK_6].m_nMaxInWindow = 1;
+		myParams.m_AttackTimers[GON_ATK_SHOCKWAVE].m_flInterval = 0;
+		myParams.m_AttackTimers[GON_ATK_SHOCKWAVE].m_flWindow = dev_gn_cd_ShockWave.GetFloat();
+		myParams.m_AttackTimers[GON_ATK_SHOCKWAVE].m_nMaxInWindow = dev_gn_cnt_ShockWave.GetInt();
+		break;
+
+	case GONARCHSTATE_CHASE_MAPC:
+		myParams.m_iMaxLiveCrabs = dev_gn_max_livecrabs.GetInt();
+		break;
+
+	default:
+		break;
+	}
 }
 
 void CNPC_Gonarch::SetupMortarParams( GONARCHSTATE_t state )
 {
+	m_bMortarUnknown7578 = false;
+
+	switch ( state )
+	{
+	case GONARCHSTATE_FINAL_ARENA:
+	case GONARCHSTATE_NOT_USED:
+	case GONARCHSTATE_MORTARSPAM:
+		m_MortarParams.m_nType = 1;
+		m_MortarParams.m_flDamage = sk_gonarch_spit_dmg.GetFloat() * 0.5f;
+		m_MortarParams.m_flRadius = sk_gonarch_spit_blast_radius.GetFloat() * 0.5f;
+		m_MortarParams.m_flScale = 0.75f;
+		m_MortarParams.m_flExplodeDelay = sk_gonarch_spit_bomb_explode_delay.GetFloat();
+		m_MortarParams.m_flPredictionTime = sk_gonarch_spit_prediction_time_fa.GetFloat();
+		m_MortarParams.m_bPredict = true;
+		break;
+
+	case GONARCHSTATE_MAPB_CLIFF:
+		m_MortarParams.m_nType = 1;
+		m_MortarParams.m_flDamage = sk_gonarch_spit_dmg.GetFloat() * 0.5f;
+		m_MortarParams.m_flRadius = sk_gonarch_spit_blast_radius.GetFloat() * 0.5f;
+		m_MortarParams.m_flScale = 0.75f;
+		m_MortarParams.m_flExplodeDelay = sk_gonarch_spit_bomb_explode_delay.GetFloat();
+		m_MortarParams.m_flPredictionTime = 0;
+		m_MortarParams.m_bPredict = false;
+		break;
+
+	case GONARCHSTATE_FINAL_ARENA_3:
+	case GONARCHSTATE_MORTAR_ACID:
+		m_MortarParams.m_nType = 2;
+		m_MortarParams.m_flDamage = sk_gonarch_spit_acid_bomb_damage.GetFloat();
+		m_MortarParams.m_flRadius = sk_gonarch_spit_acid_bomb_radius.GetFloat();
+		m_MortarParams.m_flScale = 0.75f;
+		m_MortarParams.m_flExplodeDelay = sk_gonarch_spit_acid_bomb_explode_delay.GetFloat();
+		m_MortarParams.m_flPredictionTime = sk_gonarch_spit_prediction_time_fa3.GetFloat();
+		m_MortarParams.m_bPredict = true;
+		break;
+
+	case GONARCHSTATE_CHASE_MAPC:
+		m_MortarParams.m_nType = 0;
+		m_MortarParams.m_flDamage = sk_gonarch_spit_dmg.GetFloat() * 0.5f;
+		m_MortarParams.m_flRadius = sk_gonarch_spit_blast_radius.GetFloat();
+		m_MortarParams.m_flScale = 1.0f;
+		m_MortarParams.m_flExplodeDelay = 0;
+		m_MortarParams.m_flPredictionTime = 0;
+		m_MortarParams.m_bPredict = false;
+		break;
+
+	default:
+		m_MortarParams.m_nType = 1;
+		m_MortarParams.m_flDamage = sk_gonarch_spit_dmg.GetFloat();
+		m_MortarParams.m_flRadius = sk_gonarch_spit_blast_radius.GetFloat();
+		m_MortarParams.m_flScale = 1.0f;
+		m_MortarParams.m_flExplodeDelay = sk_gonarch_spit_bomb_explode_delay.GetFloat();
+		m_MortarParams.m_flPredictionTime = 0;
+		m_MortarParams.m_bPredict = false;
+		break;
+	}
+
+	m_MortarParams2.m_nType = 0;
+	m_MortarParams2.m_flDamage = sk_gonarch_spit_dmg.GetFloat() * 0.5f;
+	m_MortarParams2.m_flRadius = sk_gonarch_spit_blast_radius.GetFloat() * 0.5f;
+	m_MortarParams2.m_flScale = 1.0f;
+	m_MortarParams2.m_flExplodeDelay = 0;
+	m_MortarParams2.m_flPredictionTime = 0;
+	m_MortarParams2.m_bPredict = false;
 }
 
 int CNPC_Gonarch::MeleeAttack1Conditions( float flDot, float flDist )
