@@ -4,7 +4,8 @@
 # The baseline is HEAD plus the other lanes' pending request patches this lane measures with
 # (bms-server-r2's requests/server-r2-*.patch, applied by server/overlay.sh, and $OVERLAY/*.patch),
 # so the patches hold only this lane's own edits.
-# Owned (never exported): the lane list, new files, devtools/bytematch/bms/.
+# Owned (never exported): the lane list, new untracked files, devtools/bytematch/bms/.
+# New files meant for other lanes are marked intent-to-add (git add -N) so they are exported.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../../.." && pwd)
