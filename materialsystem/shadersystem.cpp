@@ -57,6 +57,7 @@ public:
 	virtual void		DrawSnapshot( bool bMakeActualDrawCall = true );
 	virtual bool		IsUsingGraphics() const;
 	virtual bool		CanUseEditorMaterials() const;
+	virtual void		AddShaderComboInformation( const ShaderComboSemantics_t *pSemantics );
 
 	// Methods of IShaderSystemInternal
 	virtual void		Init();
@@ -1659,6 +1660,11 @@ bool CShaderSystem::IsUsingGraphics() const
 bool CShaderSystem::CanUseEditorMaterials() const
 {
 	return MaterialSystem()->CanUseEditorMaterials();
+}
+
+void CShaderSystem::AddShaderComboInformation( const ShaderComboSemantics_t *pSemantics )
+{
+	g_pShaderAPI->AddShaderComboInformation( pSemantics );
 }
 
 

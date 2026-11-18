@@ -443,14 +443,14 @@ void DispInfo_CreateEmptyStaticBuffers( model_t *pWorld, const ddispinfo_t *pMap
 // of legacy code. It should all just be stored in the map file, but it's not a high priority right now.
 //-----------------------------------------------------------------------------
 bool DispInfo_CreateFromMapDisp( model_t *pWorld, int iDisp, const ddispinfo_t *pMapDisp, CCoreDispInfo *pCoreDisp, const CDispVert *pVerts,
-								 const CDispTri *pTris,const MaterialSystem_SortInfo_t *pSortInfos, bool bRestoring )
+								 const CDispTri *pTris, const CDispMultiBlend *pMultiBlends, const MaterialSystem_SortInfo_t *pSortInfos, bool bRestoring )
 {
 	// Get the matching CDispInfo to fill in.
 	CDispInfo *pDisp = GetModelDisp( pWorld, iDisp );
 
 	// Initialize the core disp info with data from the map displacement.
 	pCoreDisp->GetSurface()->SetPointStart( pMapDisp->startPosition );
-	pCoreDisp->InitDispInfo( pMapDisp->power, pMapDisp->minTess, pMapDisp->smoothingAngle, pVerts, pTris );
+	pCoreDisp->InitDispInfo( pMapDisp->power, pMapDisp->minTess, pMapDisp->smoothingAngle, pVerts, pTris, pMapDisp->minTess, pMultiBlends );
 	pCoreDisp->SetNeighborData( pMapDisp->m_EdgeNeighbors, pMapDisp->m_CornerNeighbors );
 
 	// Copy the allowed verts list.
@@ -653,8 +653,11 @@ bool DispInfo_LoadDisplacements( model_t *pWorld, bool bRestoring )
 	CDispTri *tempTris = m_DispTrisBuf.Base();
 #endif
 
+	CDispMultiBlend tempMultiBlends[MAX_DISPVERTS];
+
 	int iCurVert = 0;
 	int iCurTri = 0;
+	int iCurMultiBlend = 0;
 
 	// Core displacement list.
 	CUtlVector<CCoreDispInfo*> aCoreDisps;
@@ -667,6 +670,7 @@ bool DispInfo_LoadDisplacements( model_t *pWorld, bool bRestoring )
 	
 	CMapLoadHelper lhDispVerts( LUMP_DISP_VERTS );
 	CMapLoadHelper lhDispTris( LUMP_DISP_TRIS );
+	CMapLoadHelper lhDispMultiBlend( LUMP_DISP_MULTIBLEND );
 
 	for ( iDisp = 0; iDisp < nDisplacements; ++iDisp )
 	{
@@ -681,6 +685,12 @@ bool DispInfo_LoadDisplacements( model_t *pWorld, bool bRestoring )
 		lhDispVerts.LoadLumpData( iCurVert * sizeof(CDispVert), nVerts*sizeof(CDispVert), tempVerts );
 		iCurVert += nVerts;
 
+		if ( pMapDisp->minTess & DISP_INFO_FLAG_HAS_MULTIBLEND )
+		{
+			lhDispMultiBlend.LoadLumpData( iCurMultiBlend * sizeof( CDispMultiBlend ), nVerts * sizeof( CDispMultiBlend ), tempMultiBlends );
+			iCurMultiBlend += nVerts;
+		}
+
 		// Load the triangle indices from the file.
 		int nTris = NUM_DISP_POWER_TRIS( pMapDisp->power );
 		ErrorIfNot( nTris <= MAX_DISPTRIS, ( "DispInfo_LoadDisplacements: invalid tri count (%d)", nTris ) );
@@ -688,7 +698,7 @@ bool DispInfo_LoadDisplacements( model_t *pWorld, bool bRestoring )
 		iCurTri += nTris;
 	
 		// Now create the CoreDispInfo and the base CDispInfo.
-		if ( !DispInfo_CreateFromMapDisp( pWorld, iDisp, pMapDisp, aCoreDisps[iDisp], tempVerts, tempTris, pSortInfos, bRestoring ) )
+		if ( !DispInfo_CreateFromMapDisp( pWorld, iDisp, pMapDisp, aCoreDisps[iDisp], tempVerts, tempTris, tempMultiBlends, pSortInfos, bRestoring ) )
 			return false;
 	}	
 

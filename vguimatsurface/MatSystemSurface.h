@@ -103,7 +103,10 @@ public:
 	virtual void DrawOutlinedCircle(int x, int y, int radius, int segments);
 
 	// textured rendering functions
-	virtual int  CreateNewTextureID( bool procedural = false );
+	virtual int  CreateNewTextureID( bool procedural = false, bool bShareable = false );
+	virtual void *GetTextureShareableHandle( int id );
+	virtual bool CompareExchangeTextureShareableLock( int id, uint32 nExpected, uint32 nDesired );
+	virtual uint32 LoadTextureShareableLock( int id );
 	virtual bool IsTextureIDValid(int id);
 
 	virtual bool DrawGetTextureFile(int id, char *filename, int maxlen );

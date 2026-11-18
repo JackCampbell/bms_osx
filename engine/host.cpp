@@ -125,7 +125,7 @@
 #include "xbox/xbox_win32stubs.h"
 #include "audio_pch.h"
 #endif
-#if defined( LINUX )
+#if defined( LINUX ) && !defined( SWDS )
 #include <locale.h>
 #include "SDL.h"
 #endif
@@ -1283,7 +1283,7 @@ void Host_WriteConfiguration( const char *filename, bool bAllVars )
 
 		if ( pRemoteStorage )
 		{
-			int32 availableBytes, totalBytes = 0;
+			uint64 availableBytes, totalBytes = 0;
 			if ( pRemoteStorage->GetQuota( &totalBytes, &availableBytes ) )
 			{
 				if ( totalBytes > 0 )

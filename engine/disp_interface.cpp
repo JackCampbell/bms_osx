@@ -1445,7 +1445,8 @@ void DispInfo_RenderList( int nSortGroup, SurfaceHandle_t *pList, int listCount,
 	g_pShadowMgr->RenderFlashlights( bFlashlightMask );
 
 	// Draw overlays
-	OverlayMgr()->RenderOverlays( nSortGroup );
+	CMatRenderContextPtr pRenderContext( materials );
+	OverlayMgr()->RenderOverlays( pRenderContext, nSortGroup );
 
 	// Draw flashlight overlays	
 	g_pShadowMgr->DrawFlashlightOverlays( nSortGroup, bFlashlightMask );
