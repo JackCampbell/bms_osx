@@ -7,28 +7,10 @@
 #include "cbase.h"
 #include "bm_mp_coop_gamerules.h"
 #include "bm_mp_teamplay_gamerules.h"
+#include "coop/director.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
-// Stand-in for coop/director.h (bms-cb-ai); retail sizeof( CBlackMesaDirector ) is 0x11c.
-class CBlackMesaDirector final
-{
-public:
-	CBlackMesaDirector();
-	virtual ~CBlackMesaDirector();
-
-	virtual void	Init( void );
-	virtual void	Shutdown( void );
-	virtual void	OnRoundBegin( void );
-	virtual void	OnRoundEnd( void );
-	virtual void	Update( float flFrameTime );
-
-	void			DebugDraw( void );
-
-private:
-	byte			m_Data[0x118];
-};
 
 extern ConVar friendlyfire;
 
