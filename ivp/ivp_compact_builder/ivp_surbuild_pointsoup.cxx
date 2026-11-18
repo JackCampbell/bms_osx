@@ -659,8 +659,8 @@ IVP_Compact_Ledge *IVP_SurfaceBuilder_Pointsoup::convert_triangle_to_compace_led
 
 IVP_Compact_Ledge *IVP_SurfaceBuilder_Pointsoup::convert_pointsoup_to_compact_ledge(IVP_U_Vector<IVP_U_Point> *points)
 {
+	IVP_ScopedExtendedPrecision extended_precision;
 	int n_points = points->len();
-
 	if (n_points <3) return NULL;
 	IVP_Compact_Ledge *pLedge = NULL;
 	if ( n_points == 3 ) 
