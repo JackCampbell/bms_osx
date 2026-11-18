@@ -11,3 +11,4 @@ public/tier0/memalloc.h	cb-weapons request gamerules: CMemZeroOnNew (CS:GO tier0
 game/shared/gamerules.h	cb-weapons request gamerules: CGameRules derives from CMemZeroOnNew first (retail RTTI); ShouldAutoAim returns false
 public/dmxloader/dmxelement.h	cb-weapons request dmxloader: retail UnpackIntoStructure signature; CS:GO 32-byte DmxElementUnpackStructure_t (type name, sub-structure) and DMXELEMENT_UNPACK_STRUCT
 dmxloader/dmxelement.cpp	cb-weapons request dmxloader: forwarding definition; suffix override not reconstructed
+game/server/bms/bms_player.h	cb-weapons request player: CBlackMesaPlayer methods the game rules call (GiveDefaultItems, ClearAllDominations, RemoveDominationIndex, RemoveLongJump, OnClientSettingsChanged)

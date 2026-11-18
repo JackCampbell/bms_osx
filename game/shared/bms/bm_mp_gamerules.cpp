@@ -14,6 +14,9 @@
 #include "eventqueue.h"
 #include "mapentities.h"
 #include "gameinterface.h"
+#include "bm_killstreak_announcer.h"
+#include "hltvdirector.h"
+#include "viewport_panel_names.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -28,6 +31,7 @@ extern bool BlackMesaGlobalShouldCollide( int collisionGroup0, int collisionGrou
 extern void BlackMesa_Relationship_Init( void );
 extern ConVar fraglimit;
 extern ConVar mp_timelimit;
+extern ConVar tv_delaymapchange;
 
 ConVar bm_multiplayer_fall_protection( "bm_multiplayer_fall_protection", "1.5", FCVAR_GAMEDLL|FCVAR_REPLICATED );
 ConVar bm_multiplayer_persistent_scores( "bm_multiplayer_persistent_scores", "1", FCVAR_GAMEDLL );
@@ -313,7 +317,10 @@ const char *CBM_MP_GameRules::SetDefaultPlayerTeam( CBasePlayer *pPlayer )
 
 void CBM_MP_GameRules::ClientSettingsChanged( CBasePlayer *pPlayer )
 {
-	BaseClass::ClientSettingsChanged( pPlayer );
+	if ( !pPlayer || !pPlayer->IsPlayer() )
+		return;
+
+	static_cast< CBlackMesaPlayer * >( pPlayer )->OnClientSettingsChanged();
 }
 
 void CBM_MP_GameRules::PlayerKilled( CBasePlayer *pVictim, const CTakeDamageInfo &info )
@@ -340,25 +347,99 @@ SSpawnPointProperties *CBM_MP_GameRules::DetermineFavorableSpawnpoint( SSpawnPoi
 
 void CBM_MP_GameRules::PlayerSpawn( CBasePlayer *pPlayer )
 {
-	BaseClass::PlayerSpawn( pPlayer );
+	CBlackMesaPlayer *pBMPlayer = static_cast< CBlackMesaPlayer * >( pPlayer );
+
+	pBMPlayer->EquipSuit( true );
+
+	if ( !pBMPlayer->IsPlayer() || pBMPlayer->UsesSpawnpointWeapons() )
+		return;
+
+	pBMPlayer->GiveDefaultItems();
 }
 
 void CBM_MP_GameRules::ResetPlayerScores( void )
 {
+	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
+	{
+		CBlackMesaPlayer *pPlayer = static_cast< CBlackMesaPlayer * >( UTIL_PlayerByIndex( i ) );
+		if ( pPlayer && pPlayer->IsPlayer() )
+		{
+			pPlayer->ResetScores();
+			pPlayer->ClearAllDominations();
+		}
+	}
+
+	for ( int i = FIRST_GAME_TEAM; i < GetNumberOfTeams(); i++ )
+	{
+		CTeam *pTeam = GetGlobalTeam( i );
+		if ( pTeam )
+		{
+			pTeam->ResetScores();
+		}
+	}
+
+	BlackMesaKillStreaksSystem()->ClearAllKillStreaks();
+	BlackMesaKillStreaksSystem()->Reset();
+
+	ClearReconnectionInformation();
 }
 
 void CBM_MP_GameRules::RespawnPlayers( void ) const
 {
+	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
+	{
+		CBlackMesaPlayer *pPlayer = static_cast< CBlackMesaPlayer * >( UTIL_PlayerByIndex( i ) );
+		if ( !pPlayer || !pPlayer->IsPlayer() )
+			continue;
+
+		if ( pPlayer->IsReadyToPlay() )
+		{
+			pPlayer->ForceRespawn();
+			pPlayer->RemoveLongJump();
+		}
+		else if ( pPlayer->ShouldGainInstantSpawn() )
+		{
+			pPlayer->AllowInstantSpawn();
+		}
+	}
 }
 
 bool CBM_MP_GameRules::ClientCommand( CBaseEntity *pEdict, const CCommand &args )
 {
-	return BaseClass::ClientCommand( pEdict, args );
+	if ( BaseClass::ClientCommand( pEdict, args ) )
+		return true;
+
+	CBlackMesaPlayer *pPlayer = static_cast< CBlackMesaPlayer * >( pEdict );
+	if ( pPlayer && pPlayer->ClientCommand( args ) )
+		return true;
+
+	return false;
 }
 
 void CBM_MP_GameRules::GoToIntermission( void )
 {
-	BaseClass::GoToIntermission();
+	if ( g_fGameOver )
+		return;
+
+	g_fGameOver = true;
+
+	float flWaitTime = m_pCurrentState->GetRemainingTime();
+
+	if ( tv_delaymapchange.GetBool() && HLTVDirector()->IsActive() )
+	{
+		flWaitTime = MAX( flWaitTime, HLTVDirector()->GetDelay() );
+	}
+
+	m_flIntermissionEndTime = gpGlobals->curtime + flWaitTime;
+
+	for ( int i = 1; i <= MAX_PLAYERS; i++ )
+	{
+		CBasePlayer *pPlayer = UTIL_PlayerByIndex( i );
+		if ( pPlayer )
+		{
+			pPlayer->ShowViewPortPanel( PANEL_SCOREBOARD );
+		}
+	}
 }
 
 bool CBM_MP_GameRules::IsSpawnPointValid( CBaseEntity *pSpot, CBasePlayer *pPlayer, bool bIgnorePlayers )
