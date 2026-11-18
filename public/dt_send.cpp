@@ -370,7 +370,8 @@ SendProp SendPropFloat(
 	int flags,
 	float fLowValue,		// For floating point, low and high values.
 	float fHighValue,		// High value. If HIGH_DEFAULT, it's (1<<nBits).
-	SendVarProxyFn varProxy
+	SendVarProxyFn varProxy,
+	byte priority
 	)
 {
 	SendProp ret;
@@ -402,6 +403,7 @@ SendProp SendPropFloat(
 	ret.SetOffset( offset );
 	ret.m_nBits = nBits;
 	ret.SetFlags( flags );
+	ret.SetPriority( priority );
 	ret.m_fLowValue = fLowValue;
 	ret.m_fHighValue = fHighValue;
 	ret.m_fHighLowMul = AssignRangeMultiplier( ret.m_nBits, ret.m_fHighValue - ret.m_fLowValue );
@@ -420,7 +422,8 @@ SendProp SendPropVector(
 	int flags,
 	float fLowValue,			// For floating point, low and high values.
 	float fHighValue,			// High value. If HIGH_DEFAULT, it's (1<<nBits).
-	SendVarProxyFn varProxy
+	SendVarProxyFn varProxy,
+	byte priority
 	)
 {
 	SendProp ret;
@@ -438,6 +441,7 @@ SendProp SendPropVector(
 	ret.SetOffset( offset );
 	ret.m_nBits = nBits;
 	ret.SetFlags( flags );
+	ret.SetPriority( priority );
 	ret.m_fLowValue = fLowValue;
 	ret.m_fHighValue = fHighValue;
 	ret.m_fHighLowMul = AssignRangeMultiplier( ret.m_nBits, ret.m_fHighValue - ret.m_fLowValue );
@@ -456,7 +460,8 @@ SendProp SendPropVectorXY(
 	int flags,
 	float fLowValue,			// For floating point, low and high values.
 	float fHighValue,			// High value. If HIGH_DEFAULT, it's (1<<nBits).
-	SendVarProxyFn varProxy
+	SendVarProxyFn varProxy,
+	byte priority
 	)
 {
 	SendProp ret;
@@ -474,6 +479,7 @@ SendProp SendPropVectorXY(
 	ret.SetOffset( offset );
 	ret.m_nBits = nBits;
 	ret.SetFlags( flags );
+	ret.SetPriority( priority );
 	ret.m_fLowValue = fLowValue;
 	ret.m_fHighValue = fHighValue;
 	ret.m_fHighLowMul = AssignRangeMultiplier( ret.m_nBits, ret.m_fHighValue - ret.m_fLowValue );
@@ -528,7 +534,8 @@ SendProp SendPropAngle(
 	int sizeofVar,
 	int nBits,
 	int flags,
-	SendVarProxyFn varProxy
+	SendVarProxyFn varProxy,
+	byte priority
 	)
 {
 	SendProp ret;
@@ -546,6 +553,7 @@ SendProp SendPropAngle(
 	ret.SetOffset( offset );
 	ret.m_nBits = nBits;
 	ret.SetFlags( flags );
+	ret.SetPriority( priority );
 	ret.m_fLowValue = 0.0f;
 	ret.m_fHighValue = 360.0f;
 	ret.m_fHighLowMul = AssignRangeMultiplier( ret.m_nBits, ret.m_fHighValue - ret.m_fLowValue );
@@ -561,7 +569,8 @@ SendProp SendPropQAngles(
 	int sizeofVar,
 	int nBits,
 	int flags,
-	SendVarProxyFn varProxy
+	SendVarProxyFn varProxy,
+	byte priority
 	)
 {
 	SendProp ret;
@@ -579,6 +588,7 @@ SendProp SendPropQAngles(
 	ret.SetOffset( offset );
 	ret.m_nBits = nBits;
 	ret.SetFlags( flags );
+	ret.SetPriority( priority );
 	ret.m_fLowValue = 0.0f;
 	ret.m_fHighValue = 360.0f;
 	ret.m_fHighLowMul = AssignRangeMultiplier( ret.m_nBits, ret.m_fHighValue - ret.m_fLowValue );
@@ -594,7 +604,8 @@ SendProp SendPropInt(
 	int sizeofVar,
 	int nBits,
 	int flags,
-	SendVarProxyFn varProxy
+	SendVarProxyFn varProxy,
+	byte priority
 	)
 {
 	SendProp ret;
@@ -643,6 +654,7 @@ SendProp SendPropInt(
 	ret.SetOffset( offset );
 	ret.m_nBits = nBits;
 	ret.SetFlags( flags );
+	ret.SetPriority( priority );
 
 	// Use UInt proxies if they want unsigned data. This isn't necessary to encode
 	// the values correctly, but it lets us check the ranges of the data to make sure
@@ -673,7 +685,9 @@ SendProp SendPropString(
 	int offset,
 	int bufferLen,
 	int flags,
-	SendVarProxyFn varProxy)
+	SendVarProxyFn varProxy,
+	byte priority
+	)
 {
 	SendProp ret;
 
@@ -683,6 +697,7 @@ SendProp SendPropString(
 	ret.m_pVarName = pVarName;
 	ret.SetOffset( offset );
 	ret.SetFlags( flags );
+	ret.SetPriority( priority );
 	ret.SetProxyFn( varProxy );
 
 	return ret;
@@ -694,7 +709,8 @@ SendProp SendPropArray3(
 	int sizeofVar,
 	int elements,
 	SendProp pArrayProp,
-	SendTableProxyFn varProxy
+	SendTableProxyFn varProxy,
+	byte priority
 	)
 {
 	SendProp ret;
@@ -730,6 +746,8 @@ SendProp SendPropArray3(
 
 	ret.SetDataTable( pTable );
 
+	ret.SetPriority( priority );
+
 	return ret;
 }
 
@@ -737,7 +755,8 @@ SendProp SendPropDataTable(
 	const char *pVarName,
 	int offset,
 	SendTable *pTable,
-	SendTableProxyFn varProxy
+	SendTableProxyFn varProxy,
+	byte priority
 	)
 {
 	SendProp ret;
@@ -758,6 +777,8 @@ SendProp SendPropDataTable(
 	{
 		ret.SetFlags( SPROP_COLLAPSIBLE );
 	}
+
+	ret.SetPriority( priority );
 
 	return ret;
 }
@@ -824,6 +845,7 @@ SendProp::SendProp()
 	m_ArrayLengthProxy = 0;
 	m_nElements = 1;
 	m_ElementStride = -1;
+	m_priority = SENDPROP_DEFAULT_PRIORITY;
 }
 
 
