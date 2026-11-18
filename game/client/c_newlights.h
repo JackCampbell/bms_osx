@@ -15,7 +15,37 @@
 
 struct newGodRaysDir_t
 {
-	int			m_Data[0x58 / 4];
+	newGodRaysDir_t()
+	{
+		m_bActive = false;
+		m_vecDirection.Init( 0.0f, 0.0f, 0.0f );
+		m_vecColor.Init( 1.0f, 1.0f, 1.0f );
+		m_flExposure = 2.5f;
+		m_flDistFactor = 1.0f;
+		m_flDiskRadius = 0.02f;
+		m_flUnknown28 = 0.8f;
+		m_vecColorInner.Init( 0.6f, 0.8f, 1.0f );
+		m_flUnknown38 = 1.0f;
+		m_flUnknown3c = 1.0f;
+		m_flUnknown40 = 0.6f;
+		m_vecColorOuter.Init( 0.6f, 0.8f, 1.0f );
+		m_bUseToneMapRays = true;
+	}
+
+	bool		m_bActive;
+	Vector		m_vecDirection;
+	Vector		m_vecColor;
+	float		m_flExposure;
+	float		m_flDistFactor;
+	float		m_flDiskRadius;
+	float		m_flUnknown28;
+	Vector		m_vecColorInner;
+	float		m_flUnknown38;
+	float		m_flUnknown3c;
+	float		m_flUnknown40;
+	Vector		m_vecColorOuter;
+	bool		m_bUseToneMapRays;
+	C_BaseEntity *m_pOwner;
 };
 
 struct newGodRaysPoint_t

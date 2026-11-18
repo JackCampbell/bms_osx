@@ -41,6 +41,37 @@ IMPLEMENT_CLIENTCLASS_DT( C_NewLightDir, DT_NewLightDir, CNewLightDir )
 	RecvPropString( RECVINFO( lightName ) ),
 END_RECV_TABLE()
 
+C_NewLightDir::C_NewLightDir()
+{
+	m_bLightEnv = true;
+	m_fPushbackDist = 5000.0f;
+	m_bEnableGodRays = true;
+	m_fDensity = 1.0f;
+	m_fWeight = 1.0f;
+	m_fDecay = 1.0f;
+	m_fExposure = 2.5f;
+	m_fDistFactor = 1.0f;
+	m_fDiskRadius = 0.02f;
+	m_fDiskInnerSizePercent = 0.8f;
+	m_tColorInner.r = 255;
+	m_tColorInner.g = 255;
+	m_tColorInner.b = 255;
+	m_tColorInner.a = 255;
+	m_tColorOuter.r = 255;
+	m_tColorOuter.g = 255;
+	m_tColorOuter.b = 255;
+	m_tColorOuter.a = 255;
+	m_tColorRays.r = 255;
+	m_tColorRays.g = 255;
+	m_tColorRays.b = 255;
+	m_tColorRays.a = 255;
+	m_bUseToneMapRays = true;
+	m_bBoundsReady = false;
+	m_vecBounds_Min.Init( 0.0f, 0.0f, 0.0f );
+	m_vecBounds_Max.Init( 0.0f, 0.0f, 0.0f );
+	m_GodRays.m_pOwner = this;
+}
+
 void C_NewLightDir::Spawn( void )
 {
 	MarkMessageReceived();
@@ -373,6 +404,25 @@ IMPLEMENT_CLIENTCLASS_DT( C_NewLightSpawner, DT_NewLightSpawner, CNewLightsSpawn
 	RecvPropVector( RECVINFO( m_vecSpawnDir_Forward ) ),
 	RecvPropVector( RECVINFO( m_vecSpawnDir_Right ) ),
 END_RECV_TABLE()
+
+C_NewLightSpawner::C_NewLightSpawner()
+{
+	m_nLightType = 0;
+	m_nNumLights = 0;
+	m_nNumLightsInRow = 0;
+	m_fLightRange = 100.0f;
+	m_fLightIntensity = 1000.0f;
+	m_fRowSpacing = 100.0f;
+	m_fColSpacing = 100.0f;
+	m_bRandomColor = true;
+	m_tColor.a = 255;
+	m_tColor.r = 255;
+	m_tColor.g = 255;
+	m_tColor.b = 255;
+	m_vecSpawnDir_Forward.Init( 1.0f, 0.0f, 0.0f );
+	m_vecSpawnDir_Right.Init( 1.0f, 0.0f, 0.0f );
+	m_nLightsCreated = 0;
+}
 
 void C_NewLightSpawner::Spawn( void )
 {
