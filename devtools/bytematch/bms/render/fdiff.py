@@ -8,7 +8,7 @@ Prints only differing regions unless --full; relocated operands are not masked.
 """
 import sys, os, re, argparse, difflib, subprocess, itertools
 HERE = os.path.dirname(os.path.abspath(__file__))
-RB = os.environ.get('RB', '/Volumes/Expansion/mac-ports/blackmesa-work/render/build/devtools/bytematch/bms/linux')
+RB = os.environ.get('RB', os.path.join(HERE, '..', 'linux'))
 sys.path.insert(0, RB)
 from fnmatch_named import load_retail, obj_functions, retail_bytes, iter_objs
 import capstone

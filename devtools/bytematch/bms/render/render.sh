@@ -8,8 +8,7 @@
 # Objects: togl/obj_r, shaderapidx9/obj_r, stdshaders/obj_rd (stdshader_dbg) and obj_r
 # (stdshader_dx9) plus materialsystem/shaderlib/obj_c (shaderlib.a, client configuration).
 # Static libraries owned by other lanes (tier1, tier2, mathlib, bitmap, bzip2) are not measured.
-# Builds use bms-build's scripts (build_batch.sh with the projects' own GCC_ExtraCompilerFlags),
-# exported from that branch to $RB.
+# Builds use devtools/bytematch/bms/linux/build_batch.sh (projects' own GCC_ExtraCompilerFlags).
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=$(cd "$HERE/../../../.." && pwd)
 cd "$SRC"
@@ -17,15 +16,8 @@ TAG=$1; shift
 MODS=${*:-togl shaderapidx9 dbg dx9}
 R=/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin
 S=/Volumes/Storage/sco/bms-survey/symbols/out/26713286
-RB=${RB:-/Volumes/Expansion/mac-ports/blackmesa-work/render/build/devtools/bytematch/bms/linux}
+RB=${RB:-$SRC/devtools/bytematch/bms/linux}
 PY=$SRC/devtools/bytematch/.venv-bms/bin/python
-if [ ! -f "$RB/build_batch.sh" ]; then
-  mkdir -p "$RB/../../../.."
-  git archive bms-build devtools/bytematch/bms/linux | tar -x -C "$RB/../../../.."
-fi
-# image_env.sh ends in `[ -d /standins/syslib ] && export ...`: sourced under set -e without the
-# stand-in mount, it returns 1 and the container exits before make.
-tail -1 "$RB/image_env.sh" | grep -qx true || echo true >> "$RB/image_env.sh"
 export SRC JOBS=${JOBS:-3}
 
 build() { [ -n "$NOBUILD" ] && return; rm -rf "$1/obj_$2"; "$RB/build_batch.sh" "$2" "$1:$3"

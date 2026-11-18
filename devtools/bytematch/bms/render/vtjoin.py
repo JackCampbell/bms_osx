@@ -9,7 +9,7 @@ usage: vtjoin.py <clang dump> <class> <module> [--table N] [--pure] [--max-insns
 Clang dumps come from vtdump.py.
 """
 import sys, re, json, argparse
-RB = '/Volumes/Expansion/mac-ports/blackmesa-work/render/build/devtools/bytematch/bms/linux'
+RB = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'linux')
 sys.path.insert(0, RB)
 from fnmatch_named import load_retail, retail_bytes
 import capstone
