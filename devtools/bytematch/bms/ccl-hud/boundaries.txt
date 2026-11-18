@@ -3,3 +3,6 @@
 # CBlackMesaScoreboardDialog slots 241/243/245/246/248 and their helpers follow CTE_BrassEjectManager
 # (TU 281, ccl-npc-weapons) but belong to the scoreboard TU.
 0x417840 0x417f20 282
+# CBlackMesaTeamMenu's destructors, OnCommand, slot 286 and OnKeyCodePressed follow CBlackMesaLoadFadePanel's
+# Update thunk and panel-map helpers; they open the team menu's TU (289, ccl-world-a).
+0x425600 0x425950 289

@@ -117,7 +117,7 @@ void CHudPlayerInformation::OnThink()
 		DebugDrawLine( tr.startpos, tr.endpos, 255, 255, 0, true, -1.0f );
 	}
 
-	if ( ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid ) && tr.m_pEnt && tr.m_pEnt->UnknownVirtual198() && tr.m_pEnt != pPlayer )
+	if ( ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid ) && tr.m_pEnt && tr.m_pEnt->IsPlayer() && tr.m_pEnt != pPlayer )
 	{
 		char szRelation[32] = "ENEMY";
 		if ( g_pGameRules->IsTeamplay() && tr.m_pEnt->GetTeamNumber() == pPlayer->GetTeamNumber() )
