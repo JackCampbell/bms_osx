@@ -220,8 +220,12 @@ def variants(f, pattern, sources):
             st = 'missing'
             for addr, size in R['names'].get(fn['name'], []):
                 rb = fm.retail_bytes(R, addr, size)
-                st = 'exact' if size == fn['size'] and fm.masked_eq(rb, fn['code'], fn['mask']) else \
-                    f"diff {fn['size']}/{size}"
+                if size == fn['size'] and fm.masked_eq(rb, fn['code'], fn['mask']):
+                    st = 'exact'
+                else:
+                    n = min(size, fn['size'])
+                    bad = sum(1 for k in range(n) if rb[k] != fn['code'][k] and fn['mask'][k])
+                    st = f"diff {fn['size']}/{size} ({bad} bytes differ)"
             res.append(f"{fn['name'][:60]}={st}")
         print(f'{src}: ' + ', '.join(res))
 

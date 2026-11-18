@@ -47,6 +47,10 @@ Patches in this directory are applied as an uncommitted overlay by
   condition moves up by one (retail `CAI_BaseNPC::InitDefaultConditionSR` ids).
 - (Withdrawn: the earlier `cb-ai-behaviorhost-debugflag.patch`. The unused byte at 0xe55 is
   `CAI_BaseZombie`'s own schedule loader: its `DEFINE_CUSTOM_AI` is the first member.)
+- `cb-ai-behaviorhost-no-debugflag.patch`: bms-server-r2 d8689950 applied the withdrawn request anyway
+  (`m_fDebugInCreateBehaviors` outside `#ifdef DEBUG`). It moves every `CAI_BehaviorHost<>` subclass's
+  members by one byte: retail `m_fIsTorso` is at 0xe56, ours 0xe57, and `ai_basezombie.cpp` drops from
+  94 to 59 exact functions. Please put the `#ifdef DEBUG` back.
 - `cb-ai-dmg-flags.patch`: Black Mesa's damage bits from retail `s_damageClassNames` (filters.cpp):
   `DMG_FREEZE` 1<<4 where the SDK has `DMG_VEHICLE`, `DMG_SLOWFREEZE` 1<<22, `DMG_REMOVENORAGDOLL` 1<<23,
   `DMG_PLASMA` 1<<24, unnamed 1<<25, `DMG_DISSOLVE` 1<<26 .. `DMG_BUCKSHOT` 1<<29, `DMG_SNIPER` 1<<30.

@@ -41,7 +41,7 @@ public:
 	virtual CSound * GetBestSound( int a0 );
 	virtual bool IsCommandable();
 	virtual void SpeakSentence( int a0 );
-	virtual CAI_Expresser * GetExpresser();
+	virtual CAI_Expresser * GetExpresser() { return CAI_BaseActor::GetExpresser(); }
 	virtual bool CreateBehaviors();
 	virtual const char * SelectRandomExpressionForState( NPC_STATE a0 );
 	virtual void OnStartSpeaking();
@@ -61,7 +61,7 @@ public:
 	virtual void BecomeProvoked( CBaseEntity* a0, float a1 );
 	virtual void PlayerInfractionAnyalizer( CTakeDamageInfo const& a0 );
 	virtual void PrecacheModelComponents();
-	virtual bool IsProvokedForever();
+	virtual bool IsProvokedForever() { return m_flProvokedDuration < 0; }
 	void InputEnableFollow( inputdata_t &inputdata );
 	void InputDisableFollow( inputdata_t &inputdata );
 	void InputCeaseFollowing( inputdata_t &inputdata );
