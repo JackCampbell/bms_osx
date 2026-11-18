@@ -81,6 +81,13 @@ public:
 	virtual void	OnPickedUp( CBaseCombatCharacter *pNewOwner )
 	{
 		BaseClass::OnPickedUp( pNewOwner );
+
+		m_flNextDamage = gpGlobals->curtime;
+		m_flNextPrimaryAttack = gpGlobals->curtime;
+		m_flPickupTime = gpGlobals->curtime;
+		m_hLastWeapon = pNewOwner->GetActiveWeapon();
+
+		pNewOwner->Weapon_Switch( this );
 	}
 
 	virtual void	Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
