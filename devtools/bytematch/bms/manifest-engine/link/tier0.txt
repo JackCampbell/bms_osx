@@ -1,0 +1,37 @@
+# tier0: objects in retail link order (libtier0_srv.so, build 26713286)
+# columns: path  class  functions  bytes  main-range  [basis]
+
+# module
+public/tier0/memoverride.cpp  leak-unchanged  15  810  0x77d0-0x7b37
+tier1/pathmatch.cpp  leak-unchanged  32  10060  0x7b40-0xa34f
+tier0/assert_dialog.cpp  leak-unchanged-candidate  9  2665  0xa350-0xade2
+tier0/commandline.cpp  leak-unchanged  24  4262  0xadf0-0xbedf
+tier0/cpu.cpp  leak-unchanged  7  2114  0xbee0-0xc747
+tier0/cpumonitoring.cpp  leak-unchanged  2  49  0xc750-0xc785
+tier0/cpu_posix.cpp  leak-unchanged  2  1594  0xc790-0xcdd1
+tier0/cpu_usage.cpp  leak-unchanged  1  46  0xcde0-0xce0e
+tier0/dbg.cpp  leak-unchanged  60  6670  0xce10-0xe9a3
+tier0/dynfunction.cpp  leak-unchanged  3  1471  0xe9b0-0xef7e
+tier0/fasttimer.cpp  leak-unchanged-candidate  2  180  0xef80-0xf017
+tier0/mem.cpp  leak-unchanged  4  393  0xf020-0xf1b2
+tier0/memstd.cpp  leak-unchanged  41  864  0xf1c0-0xf685
+tier0/mem_helpers.cpp  leak-unchanged  2  12  0xf690-0xf6a7
+tier0/minidump.cpp  leak-unchanged  5  363  0xf6b0-0xf844
+tier0/platform_posix.cpp  leak-unchanged  24  1947  0xf850-0x100a9
+tier0/pme_posix.cpp  leak-unchanged  6  30  0x100b0-0x10105
+tier0/progressbar.cpp  leak-unchanged  3  146  0x10110-0x1016f
+tier0/security.cpp  leak-unchanged  4  40  0x10170-0x101aa
+tier0/stacktools.cpp  leak-unchanged  17  831  0x101b0-0x10591
+tier0/systeminformation.cpp  leak-unchanged  2  36  0x105a0-0x105ca
+tier0/thread.cpp  leak-unchanged  3  39  0x105d0-0x10605
+tier0/threadtools.cpp  leak-unchanged  99  8090  0x10610-0x12824
+tier0/tier0_strtools.cpp  leak-unchanged  1  148  0x12830-0x128c4
+tier0/tslist.cpp  modified  35  11657  0x128d0-0x15575
+tier0/vcrmode_posix.cpp  leak-unchanged  45  9865  0x15580-0x17d51
+tier0/vprof.cpp  modified  58  14556  0x17d60-0x1b6d3
+
+# in the leak VPC list but no retail function (removed, empty, fully inlined, or an archive member the linker did not pull)
+tier0/memdbg.cpp  empty  leak_ext_defs=0
+tier0/memvalidate.cpp  empty  leak_ext_defs=0
+tier0/pch_tier0.cpp  empty  leak_ext_defs=0
+tier0/PMELib.cpp  empty  leak_ext_defs=0

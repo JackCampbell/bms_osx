@@ -1,0 +1,826 @@
+{
+ "build": "26713286",
+ "modules": {
+  "engine": {
+   "totals": {
+    "functions": 7788,
+    "bytes": 2287472,
+    "named": 7788,
+    "twin_mapped": 6807
+   },
+   "classes": {
+    "modified": {
+     "files": 63,
+     "functions": 4002,
+     "bytes": 1081094
+    },
+    "leak-unchanged-candidate": {
+     "files": 80,
+     "functions": 2396,
+     "bytes": 783050
+    },
+    "leak-unchanged": {
+     "files": 67,
+     "functions": 1125,
+     "bytes": 315208
+    },
+    "crowbar-new": {
+     "files": 3,
+     "functions": 47,
+     "bytes": 17230
+    },
+    "third-party": {
+     "files": 4,
+     "functions": 141,
+     "bytes": 71262
+    },
+    "crowbar-added-file": {
+     "files": 1,
+     "functions": 5,
+     "bytes": 967
+    },
+    "not-linked": {
+     "files": 73,
+     "functions": 0,
+     "bytes": 0
+    },
+    "toolchain (crt/libgcc)": {
+     "files": 0,
+     "functions": 71,
+     "bytes": 18592
+    },
+    "unassigned": {
+     "files": 0,
+     "functions": 1,
+     "bytes": 69
+    }
+   },
+   "evidence": {
+    "symbol": 5464,
+    "sinit": 189,
+    "none": 71,
+    "gap-prev": 41,
+    "comdat": 678,
+    "class": 407,
+    "qualname": 403,
+    "between": 341,
+    "template": 24,
+    "symbol-multi": 35,
+    "class-def": 4,
+    "gap-single": 28,
+    "elsewhere": 23,
+    "gap-multi": 1,
+    "third-party-name": 79
+   },
+   "vpc_order_check": {
+    "objects": 161,
+    "in_vpc_order": 161
+   }
+  },
+  "dedicated": {
+   "totals": {
+    "functions": 7095,
+    "bytes": 1528116,
+    "named": 7095,
+    "twin_mapped": 7090
+   },
+   "classes": {
+    "leak-unchanged": {
+     "files": 16,
+     "functions": 292,
+     "bytes": 81498
+    },
+    "modified": {
+     "files": 14,
+     "functions": 1314,
+     "bytes": 372073
+    },
+    "leak-unchanged-candidate": {
+     "files": 15,
+     "functions": 423,
+     "bytes": 144905
+    },
+    "third-party": {
+     "files": 2,
+     "functions": 4970,
+     "bytes": 901723
+    },
+    "crowbar-new": {
+     "files": 1,
+     "functions": 19,
+     "bytes": 8241
+    },
+    "crowbar-added-file": {
+     "files": 1,
+     "functions": 5,
+     "bytes": 967
+    },
+    "not-linked": {
+     "files": 63,
+     "functions": 0,
+     "bytes": 0
+    },
+    "toolchain (crt/libgcc)": {
+     "files": 0,
+     "functions": 71,
+     "bytes": 18482
+    },
+    "unassigned": {
+     "files": 0,
+     "functions": 1,
+     "bytes": 227
+    }
+   },
+   "evidence": {
+    "symbol": 1497,
+    "third-party-name": 4597,
+    "sinit": 38,
+    "none": 71,
+    "between": 255,
+    "qualname": 47,
+    "class": 31,
+    "comdat": 170,
+    "gap-prev": 354,
+    "template": 1,
+    "elsewhere": 23,
+    "class-def": 10,
+    "gap-multi": 1
+   },
+   "vpc_order_check": {
+    "objects": 16,
+    "in_vpc_order": 15
+   }
+  },
+  "datacache": {
+   "totals": {
+    "functions": 1295,
+    "bytes": 374654,
+    "named": 1295,
+    "twin_mapped": 1290
+   },
+   "classes": {
+    "modified": {
+     "files": 5,
+     "functions": 766,
+     "bytes": 211133
+    },
+    "leak-unchanged": {
+     "files": 2,
+     "functions": 98,
+     "bytes": 26692
+    },
+    "leak-unchanged-candidate": {
+     "files": 16,
+     "functions": 339,
+     "bytes": 112894
+    },
+    "crowbar-new": {
+     "files": 2,
+     "functions": 20,
+     "bytes": 4932
+    },
+    "crowbar-added-file": {
+     "files": 1,
+     "functions": 5,
+     "bytes": 967
+    },
+    "not-linked": {
+     "files": 46,
+     "functions": 0,
+     "bytes": 0
+    },
+    "toolchain (crt/libgcc)": {
+     "files": 0,
+     "functions": 66,
+     "bytes": 17967
+    },
+    "unassigned": {
+     "files": 0,
+     "functions": 1,
+     "bytes": 69
+    }
+   },
+   "evidence": {
+    "sinit": 19,
+    "none": 66,
+    "symbol": 890,
+    "between": 100,
+    "qualname": 28,
+    "template": 9,
+    "class": 15,
+    "comdat": 138,
+    "gap-prev": 6,
+    "class-file": 18,
+    "elsewhere": 5,
+    "gap-multi": 1
+   },
+   "vpc_order_check": {
+    "objects": 6,
+    "in_vpc_order": 6
+   }
+  },
+  "materialsystem": {
+   "totals": {
+    "functions": 5516,
+    "bytes": 1063064,
+    "named": 5516,
+    "twin_mapped": 5507
+   },
+   "classes": {
+    "leak-unchanged": {
+     "files": 5,
+     "functions": 26,
+     "bytes": 2998
+    },
+    "modified": {
+     "files": 22,
+     "functions": 4403,
+     "bytes": 629570
+    },
+    "leak-unchanged-candidate": {
+     "files": 32,
+     "functions": 1001,
+     "bytes": 404219
+    },
+    "crowbar-new": {
+     "files": 1,
+     "functions": 19,
+     "bytes": 8241
+    },
+    "not-linked": {
+     "files": 63,
+     "functions": 0,
+     "bytes": 0
+    },
+    "toolchain (crt/libgcc)": {
+     "files": 0,
+     "functions": 66,
+     "bytes": 17967
+    },
+    "unassigned": {
+     "files": 0,
+     "functions": 1,
+     "bytes": 69
+    }
+   },
+   "evidence": {
+    "symbol": 3366,
+    "template": 41,
+    "sinit": 52,
+    "none": 66,
+    "between": 1172,
+    "class": 168,
+    "comdat": 365,
+    "qualname": 265,
+    "gap-prev": 1,
+    "elsewhere": 18,
+    "gap-single": 1,
+    "gap-multi": 1
+   },
+   "vpc_order_check": {
+    "objects": 22,
+    "in_vpc_order": 22
+   }
+  },
+  "studiorender": {
+   "totals": {
+    "functions": 1844,
+    "bytes": 833974,
+    "named": 1844,
+    "twin_mapped": 1839
+   },
+   "classes": {
+    "leak-unchanged": {
+     "files": 3,
+     "functions": 566,
+     "bytes": 316604
+    },
+    "leak-unchanged-candidate": {
+     "files": 20,
+     "functions": 398,
+     "bytes": 240969
+    },
+    "modified": {
+     "files": 7,
+     "functions": 788,
+     "bytes": 248581
+    },
+    "crowbar-new": {
+     "files": 1,
+     "functions": 19,
+     "bytes": 8241
+    },
+    "crowbar-added-file": {
+     "files": 1,
+     "functions": 5,
+     "bytes": 967
+    },
+    "not-linked": {
+     "files": 79,
+     "functions": 0,
+     "bytes": 0
+    },
+    "toolchain (crt/libgcc)": {
+     "files": 0,
+     "functions": 66,
+     "bytes": 17967
+    },
+    "unassigned": {
+     "files": 0,
+     "functions": 2,
+     "bytes": 645
+    }
+   },
+   "evidence": {
+    "sinit": 24,
+    "none": 66,
+    "symbol": 939,
+    "comdat": 65,
+    "template": 578,
+    "between": 125,
+    "qualname": 18,
+    "class": 4,
+    "elsewhere": 23,
+    "gap-multi": 2
+   },
+   "vpc_order_check": {
+    "objects": 11,
+    "in_vpc_order": 11
+   }
+  },
+  "soundemittersystem": {
+   "totals": {
+    "functions": 800,
+    "bytes": 235855,
+    "named": 800,
+    "twin_mapped": 795
+   },
+   "classes": {
+    "leak-unchanged": {
+     "files": 2,
+     "functions": 17,
+     "bytes": 1128
+    },
+    "leak-unchanged-candidate": {
+     "files": 10,
+     "functions": 249,
+     "bytes": 79564
+    },
+    "modified": {
+     "files": 4,
+     "functions": 444,
+     "bytes": 127988
+    },
+    "crowbar-new": {
+     "files": 1,
+     "functions": 19,
+     "bytes": 8241
+    },
+    "crowbar-added-file": {
+     "files": 1,
+     "functions": 5,
+     "bytes": 967
+    },
+    "not-linked": {
+     "files": 28,
+     "functions": 0,
+     "bytes": 0
+    },
+    "toolchain (crt/libgcc)": {
+     "files": 0,
+     "functions": 66,
+     "bytes": 17967
+    },
+    "unassigned": {
+     "files": 0,
+     "functions": 0,
+     "bytes": 0
+    }
+   },
+   "evidence": {
+    "sinit": 9,
+    "none": 66,
+    "symbol": 598,
+    "between": 24,
+    "class": 6,
+    "comdat": 55,
+    "qualname": 18,
+    "template": 1,
+    "elsewhere": 23
+   },
+   "vpc_order_check": {
+    "objects": 4,
+    "in_vpc_order": 4
+   }
+  },
+  "scenefilecache": {
+   "totals": {
+    "functions": 556,
+    "bytes": 145416,
+    "named": 556,
+    "twin_mapped": 551
+   },
+   "classes": {
+    "leak-unchanged": {
+     "files": 1,
+     "functions": 15,
+     "bytes": 810
+    },
+    "modified": {
+     "files": 3,
+     "functions": 264,
+     "bytes": 52596
+    },
+    "leak-unchanged-candidate": {
+     "files": 8,
+     "functions": 194,
+     "bytes": 60759
+    },
+    "third-party": {
+     "files": 1,
+     "functions": 12,
+     "bytes": 12317
+    },
+    "crowbar-added-file": {
+     "files": 1,
+     "functions": 5,
+     "bytes": 967
+    },
+    "not-linked": {
+     "files": 30,
+     "functions": 0,
+     "bytes": 0
+    },
+    "toolchain (crt/libgcc)": {
+     "files": 0,
+     "functions": 66,
+     "bytes": 17967
+    },
+    "unassigned": {
+     "files": 0,
+     "functions": 0,
+     "bytes": 0
+    }
+   },
+   "evidence": {
+    "sinit": 6,
+    "none": 66,
+    "symbol": 425,
+    "comdat": 15,
+    "gap-prev": 3,
+    "class": 6,
+    "between": 8,
+    "qualname": 21,
+    "template": 1,
+    "elsewhere": 5
+   },
+   "vpc_order_check": {
+    "objects": 2,
+    "in_vpc_order": 2
+   }
+  },
+  "replay": {
+   "totals": {
+    "functions": 2831,
+    "bytes": 767928,
+    "named": 2831,
+    "twin_mapped": 2756
+   },
+   "classes": {
+    "leak-unchanged-candidate": {
+     "files": 37,
+     "functions": 1024,
+     "bytes": 190658
+    },
+    "modified": {
+     "files": 19,
+     "functions": 1062,
+     "bytes": 255243
+    },
+    "crowbar-new": {
+     "files": 2,
+     "functions": 73,
+     "bytes": 12943
+    },
+    "crowbar-added-file": {
+     "files": 1,
+     "functions": 5,
+     "bytes": 967
+    },
+    "third-party": {
+     "files": 6,
+     "functions": 591,
+     "bytes": 288556
+    },
+    "not-linked": {
+     "files": 77,
+     "functions": 0,
+     "bytes": 0
+    },
+    "toolchain (crt/libgcc)": {
+     "files": 0,
+     "functions": 71,
+     "bytes": 18848
+    },
+    "unassigned": {
+     "files": 0,
+     "functions": 5,
+     "bytes": 713
+    }
+   },
+   "evidence": {
+    "qualname": 65,
+    "none": 76,
+    "sinit": 48,
+    "symbol": 1399,
+    "comdat": 154,
+    "class": 310,
+    "between": 375,
+    "gap-single": 53,
+    "template": 3,
+    "elsewhere": 23,
+    "gap-prev": 6,
+    "third-party-name": 319
+   },
+   "vpc_order_check": {
+    "objects": 30,
+    "in_vpc_order": 30
+   }
+  },
+  "vstdlib": {
+   "totals": {
+    "functions": 987,
+    "bytes": 262896,
+    "named": 987,
+    "twin_mapped": 982
+   },
+   "classes": {
+    "leak-unchanged": {
+     "files": 2,
+     "functions": 16,
+     "bytes": 989
+    },
+    "leak-unchanged-candidate": {
+     "files": 14,
+     "functions": 303,
+     "bytes": 88697
+    },
+    "modified": {
+     "files": 6,
+     "functions": 575,
+     "bytes": 145867
+    },
+    "crowbar-new": {
+     "files": 1,
+     "functions": 19,
+     "bytes": 8241
+    },
+    "crowbar-added-file": {
+     "files": 1,
+     "functions": 5,
+     "bytes": 967
+    },
+    "not-linked": {
+     "files": 26,
+     "functions": 0,
+     "bytes": 0
+    },
+    "toolchain (crt/libgcc)": {
+     "files": 0,
+     "functions": 69,
+     "bytes": 18135
+    },
+    "unassigned": {
+     "files": 0,
+     "functions": 0,
+     "bytes": 0
+    }
+   },
+   "evidence": {
+    "sinit": 15,
+    "none": 69,
+    "symbol": 684,
+    "comdat": 62,
+    "qualname": 23,
+    "between": 103,
+    "gap-prev": 2,
+    "class": 5,
+    "template": 1,
+    "elsewhere": 23
+   },
+   "vpc_order_check": {
+    "objects": 7,
+    "in_vpc_order": 7
+   }
+  },
+  "tier0": {
+   "totals": {
+    "functions": 577,
+    "bytes": 97466,
+    "named": 577,
+    "twin_mapped": 572
+   },
+   "classes": {
+    "leak-unchanged": {
+     "files": 23,
+     "functions": 402,
+     "bytes": 49880
+    },
+    "leak-unchanged-candidate": {
+     "files": 2,
+     "functions": 11,
+     "bytes": 2845
+    },
+    "modified": {
+     "files": 2,
+     "functions": 93,
+     "bytes": 26213
+    },
+    "toolchain (crt/libgcc)": {
+     "files": 0,
+     "functions": 70,
+     "bytes": 18478
+    },
+    "unassigned": {
+     "files": 0,
+     "functions": 1,
+     "bytes": 50
+    }
+   },
+   "evidence": {
+    "sinit": 7,
+    "none": 71,
+    "symbol": 467,
+    "comdat": 17,
+    "class": 12,
+    "between": 3
+   },
+   "vpc_order_check": {
+    "objects": 27,
+    "in_vpc_order": 27
+   }
+  },
+  "shaderapiempty": {
+   "totals": {
+    "functions": 1123,
+    "bytes": 121749,
+    "named": 1123,
+    "twin_mapped": 1118
+   },
+   "classes": {
+    "leak-unchanged": {
+     "files": 1,
+     "functions": 15,
+     "bytes": 810
+    },
+    "modified": {
+     "files": 2,
+     "functions": 862,
+     "bytes": 44231
+    },
+    "leak-unchanged-candidate": {
+     "files": 5,
+     "functions": 175,
+     "bytes": 57774
+    },
+    "crowbar-added-file": {
+     "files": 1,
+     "functions": 5,
+     "bytes": 967
+    },
+    "not-linked": {
+     "files": 34,
+     "functions": 0,
+     "bytes": 0
+    },
+    "toolchain (crt/libgcc)": {
+     "files": 0,
+     "functions": 66,
+     "bytes": 17967
+    },
+    "unassigned": {
+     "files": 0,
+     "functions": 0,
+     "bytes": 0
+    }
+   },
+   "evidence": {
+    "sinit": 4,
+    "none": 66,
+    "symbol": 798,
+    "qualname": 103,
+    "between": 134,
+    "class": 6,
+    "comdat": 6,
+    "template": 1,
+    "elsewhere": 5
+   },
+   "vpc_order_check": {
+    "objects": 2,
+    "in_vpc_order": 2
+   }
+  }
+ },
+ "totals": {
+  "leak-unchanged": {
+   "files": 122,
+   "functions": 2572,
+   "bytes": 796617
+  },
+  "leak-unchanged-candidate": {
+   "files": 239,
+   "functions": 6513,
+   "bytes": 2166334
+  },
+  "modified": {
+   "files": 147,
+   "functions": 14573,
+   "bytes": 3194589
+  },
+  "crowbar-new": {
+   "files": 12,
+   "functions": 235,
+   "bytes": 76310
+  },
+  "crowbar-added-file": {
+   "files": 9,
+   "functions": 45,
+   "bytes": 8703
+  },
+  "third-party": {
+   "files": 13,
+   "functions": 5714,
+   "bytes": 1273858
+  },
+  "not-linked": {
+   "files": 519,
+   "functions": 0,
+   "bytes": 0
+  },
+  "toolchain (crt/libgcc)": {
+   "files": 0,
+   "functions": 748,
+   "bytes": 200337
+  },
+  "unassigned": {
+   "files": 0,
+   "functions": 12,
+   "bytes": 1842
+  },
+  "removed": {
+   "files": 0,
+   "functions": 0,
+   "bytes": 0
+  },
+  "empty": {
+   "files": 0,
+   "functions": 0,
+   "bytes": 0
+  }
+ },
+ "engine.so": {
+  "totals": {
+   "functions": 22527,
+   "bytes": 6891711,
+   "by_name_source": {
+    "unnamed": {
+     "functions": 5442,
+     "bytes": 1161538
+    },
+    "other heuristics": {
+     "functions": 900,
+     "bytes": 404087
+    },
+    "engine_srv/_srv pool": {
+     "functions": 7016,
+     "bytes": 1997373
+    },
+    "HL2 macOS reference": {
+     "functions": 3679,
+     "bytes": 1606157
+    },
+    "toolchain": {
+     "functions": 66,
+     "bytes": 19006
+    },
+    "third-party": {
+     "functions": 5424,
+     "bytes": 1703550
+    }
+   }
+  },
+  "client_only_files": {
+   "listed": 100,
+   "placed": 95,
+   "functions": 4806,
+   "bytes": 1406928,
+   "named": 2497,
+   "named_bytes": 986965
+  },
+  "unnamed_regions": {
+   "count": 1543,
+   "functions": 5442,
+   "bytes": 1161538
+  }
+ }
+}

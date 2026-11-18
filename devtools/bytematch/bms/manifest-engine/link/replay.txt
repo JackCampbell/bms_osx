@@ -1,0 +1,177 @@
+# replay: objects in retail link order (replay_srv.so, build 26713286)
+# columns: path  class  functions  bytes  main-range  [basis]
+
+# module
+common/netmessages.cpp  leak-unchanged-candidate  418  66152  0x13bd0-0x2489f
+public/tier0/memoverride.cpp  leak-unchanged-candidate  15  810  0x248b0-0x24c17
+replay/baserecordingsession.cpp  modified  32  3638  0x24c20-0x25aa7
+replay/baserecordingsessionblock.cpp  leak-unchanged-candidate  14  2050  0x25ab0-0x262cb
+replay/baserecordingsessionblockmanager.cpp  modified  55  8870  0x262d0-0x286c3
+replay/baserecordingsessionmanager.cpp  modified  67  13001  0x286d0-0x2bb30
+replay/basethinker.cpp  leak-unchanged-candidate  8  403  0x2bb30-0x2bcfb
+replay/compression.cpp  leak-unchanged-candidate  15  785  0x2bd00-0x2c02d
+replay/errorsystem.cpp  modified  20  3158  0x2c030-0x2ccb2
+replay/replaysystem.cpp  modified  30  3108  0x2ccc0-0x2d91e
+replay/sessioninfoheader.cpp  leak-unchanged-candidate  1  163  0x2d920-0x2d9c3
+replay/shared_cvars.cpp  leak-unchanged-candidate  3  777  0x2d9d0-0x2dafc
+replay/shared_replaycontext.cpp  leak-unchanged-candidate  14  1358  0x2db00-0x2e08c
+replay/spew.cpp  leak-unchanged-candidate  40  1591  0x2e090-0x2e754
+replay/sv_basejob.cpp  leak-unchanged-candidate  26  1292  0x2e760-0x2ecd8
+replay/sv_commands.cpp  leak-unchanged-candidate  7  2689  0x2ece0-0x2f55d
+replay/sv_cvars.cpp  leak-unchanged-candidate  3  2332  0x2f560-0x2f657
+replay/sv_filepublish.cpp  modified  69  10317  0x2f660-0x31f15
+replay/sv_fileservercleanup.cpp  modified  56  7295  0x31f20-0x3400f
+replay/sv_ftp.cpp  crowbar-new  54  4702  0x33860-0x34fba  [static initializer _GLOBAL__sub_I_sv_ftp.cpp between replay/sv_fileservercleanup.cpp and replay/sv_publishtest.cpp]
+replay/sv_publishtest.cpp  modified  18  5406  0x34fc0-0x364c0
+replay/sv_recordingsession.cpp  modified  14  1343  0x364c0-0x36a37
+replay/sv_recordingsessionblock.cpp  leak-unchanged-candidate  7  514  0x36a40-0x36c2b
+replay/sv_recordingsessionblockmanager.cpp  leak-unchanged-candidate  10  409  0x36c30-0x36dca
+replay/sv_recordingsessionmanager.cpp  modified  17  1261  0x36dd0-0x3729a
+replay/sv_replaycontext.cpp  modified  39  4402  0x372a0-0x3846b
+replay/sv_sessionblockpublisher.cpp  leak-unchanged-candidate  24  5681  0x38470-0x39b05
+replay/sv_sessioninfopublisher.cpp  leak-unchanged-candidate  14  1755  0x39b10-0x3a20e
+replay/sv_sessionpublishmanager.cpp  leak-unchanged-candidate  11  1057  0x3a210-0x3a633
+replay/sv_sessionrecorder.cpp  modified  24  3095  0x3a640-0x3b282
+replay/thinkmanager.cpp  leak-unchanged-candidate  9  1647  0x3b290-0x3b852
+
+# lib:tier1
+tier1/bitbuf.cpp  leak-unchanged-candidate  78  17953  0x3b860-0x40060
+tier1/convar.cpp  modified  106  16482  0x40060-0x4431f
+tier1/ilocalize.cpp  leak-unchanged-candidate  11  1977  0x44320-0x44ade
+tier1/interface.cpp  leak-unchanged-candidate  18  1929  0x44ae0-0x452e3
+tier1/KeyValues.cpp  modified  111  46901  0x452f0-0x50c39
+tier1/pathmatch.cpp  leak-unchanged-candidate  32  10100  0x50c40-0x5347f
+tier1/strtools.cpp  modified  129  31119  0x53480-0x5b1d2
+tier1/strtools_unicode.cpp  leak-unchanged-candidate  33  20611  0x5b1e0-0x60325
+tier1/tier1.cpp  leak-unchanged-candidate  3  130  0x60330-0x6037d
+tier1/utlbuffer.cpp  leak-unchanged-candidate  69  22816  0x60380-0x65e30
+tier1/utlstring.cpp  leak-unchanged-candidate  53  11432  0x65e30-0x68c09
+tier1/characterset.cpp  leak-unchanged-candidate  1  162  0x68c10-0x68cb2
+tier1/exprevaluator.cpp  crowbar-new  19  8241  0x68cc0-0x6ad38  [static initializer _GLOBAL__sub_I_exprevaluator.cpp between tier1/utlstring.cpp and tier2/tier2.cpp; leak has external/vpc/tier1/exprevaluator.cpp; source: leak external/vpc/tier1/exprevaluator.cpp]
+tier1/generichash.cpp  leak-unchanged-candidate  12  1947  0x6ad40-0x6b527
+tier1/qsort_s.cpp  modified  2  980  0x6b530-0x6bcf5
+
+# added
+external/vpc/interfaces/interfaces.cpp  crowbar-added-file  5  967  0x6b8c0-0x6bca6  [functions defined in leak external/vpc/interfaces/interfaces.cpp, which the leak VPC list lacks]
+
+# lib:tier2
+tier2/tier2.cpp  leak-unchanged-candidate  3  175  0x6bd00-0x6bd75
+
+# lib:mathlib
+mathlib/mathlib_base.cpp  modified  207  69201  0x6bd80-0x7d0e6
+mathlib/sse.cpp  leak-unchanged-candidate  9  1276  0x7d0f0-0x7d5d6
+mathlib/sseconst.cpp  leak-unchanged-candidate  2  297  0x7d5e0-0x7d6ce
+mathlib/vmatrix.cpp  modified  63  23280  0x7d6d0-0x832c0
+mathlib/color_conversion.cpp  leak-unchanged-candidate  16  3319  0x832c0-0x83fcd
+
+# lib:replay_common
+replay/common/basereplayserializeable.cpp  leak-unchanged-candidate  16  540  0x83fd0-0x8420b
+replay/common/replaylib.cpp  leak-unchanged-candidate  2  108  0x84210-0x84241
+replay/common/replaytime.cpp  leak-unchanged-candidate  18  3362  0x84250-0x84f9f
+replay/common/replayutils.cpp  leak-unchanged-candidate  8  910  0x84fa0-0x8531d
+
+# lib:bzip2
+utils/bzip2/bzlib.c  third-party  30  14812  0x85320-0x88dde
+utils/bzip2/compress.c  third-party  3  24604  0x88de0-0x8ee0d
+utils/bzip2/decompress.c  third-party  1  10072  0x8ee10-0x91568
+utils/bzip2/huffman.c  third-party  3  1780  0x91570-0x91c74
+utils/bzip2/blocksort.c  third-party  4  9287  0x91c80-0x93f58
+
+# archive:libcurl
+<archive:libcurl>  third-party  550  228001  0x93f60-0xcd465
+
+# lib:tier1
+tier1/checksum_md5.cpp  modified  3  2386  0xb3810-0xb417a
+
+# module
+replay/replay_dbg.cpp  leak-unchanged-candidate  1  149  0x11ea0-0x11f35
+
+# in the leak VPC list but no retail function (removed, empty, fully inlined, or an archive member the linker did not pull)
+utils/lzma/C/LzmaDec.c  third-party  leak_ext_defs=10
+tier1/byteswap.cpp  not-linked  leak_ext_defs=2
+tier1/checksum_crc.cpp  not-linked  leak_ext_defs=4
+tier1/checksum_sha1.cpp  not-linked  leak_ext_defs=10
+tier1/commandbuffer.cpp  not-linked  leak_ext_defs=18
+tier1/datamanager.cpp  not-linked  leak_ext_defs=28
+tier1/diff.cpp  not-linked  leak_ext_defs=5
+tier1/keyvaluesjson.cpp  not-linked  leak_ext_defs=12
+tier1/kvpacker.cpp  not-linked  leak_ext_defs=2
+tier1/lzmaDecoder.cpp  not-linked  leak_ext_defs=11
+tier1/lzss.cpp  not-linked  leak_ext_defs=7
+tier1/mempool.cpp  not-linked  leak_ext_defs=12
+tier1/memstack.cpp  not-linked  leak_ext_defs=10
+tier1/NetAdr.cpp  not-linked  leak_ext_defs=24
+tier1/newbitbuf.cpp  not-linked  leak_ext_defs=0
+tier1/processor_detect_linux.cpp  not-linked  leak_ext_defs=4
+tier1/rangecheckedvar.cpp  not-linked  leak_ext_defs=2
+tier1/reliabletimer.cpp  not-linked  leak_ext_defs=2
+tier1/snappy-sinksource.cpp  third-party  leak_ext_defs=10
+tier1/snappy-stubs-internal.cpp  third-party  leak_ext_defs=1
+tier1/snappy.cpp  third-party  leak_ext_defs=15
+tier1/sparsematrix.cpp  not-linked  leak_ext_defs=5
+tier1/splitstring.cpp  not-linked  leak_ext_defs=5
+tier1/stringpool.cpp  not-linked  leak_ext_defs=17
+tier1/tokenreader.cpp  not-linked  leak_ext_defs=12
+tier1/uniqueid.cpp  not-linked  leak_ext_defs=9
+tier1/utlbinaryblock.cpp  not-linked  leak_ext_defs=9
+tier1/utlbufferutil.cpp  not-linked  leak_ext_defs=26
+tier1/utlsymbol.cpp  not-linked  leak_ext_defs=20
+public/map_utils.cpp  not-linked  leak_ext_defs=1
+public/materialsystem/MaterialSystemUtil.cpp  not-linked  leak_ext_defs=17
+tier2/beamsegdraw.cpp  not-linked  leak_ext_defs=6
+tier2/camerautils.cpp  not-linked  leak_ext_defs=4
+tier2/defaultfilesystem.cpp  not-linked  leak_ext_defs=3
+tier2/dmconnect.cpp  not-linked  leak_ext_defs=4
+tier2/fileutils.cpp  not-linked  leak_ext_defs=12
+tier2/keybindings.cpp  not-linked  leak_ext_defs=9
+tier2/keyvaluesmacros.cpp  not-linked  leak_ext_defs=2
+tier2/meshutils.cpp  not-linked  leak_ext_defs=5
+tier2/p4helpers.cpp  not-linked  leak_ext_defs=12
+tier2/renderutils.cpp  not-linked  leak_ext_defs=16
+tier2/riff.cpp  not-linked  leak_ext_defs=35
+tier2/soundutils.cpp  not-linked  leak_ext_defs=11
+tier2/util_init.cpp  not-linked  leak_ext_defs=1
+tier2/utlstreambuffer.cpp  not-linked  leak_ext_defs=11
+tier2/vconfig.cpp  not-linked  leak_ext_defs=0
+mathlib/3dnow.cpp  not-linked  leak_ext_defs=0
+mathlib/almostequal.cpp  not-linked  leak_ext_defs=1
+mathlib/anorms.cpp  not-linked  leak_ext_defs=0
+mathlib/bumpvects.cpp  not-linked  leak_ext_defs=1
+mathlib/halton.cpp  not-linked  leak_ext_defs=2
+mathlib/IceKey.cpp  not-linked  leak_ext_defs=8
+mathlib/imagequant.cpp  not-linked  leak_ext_defs=1
+mathlib/lightdesc.cpp  not-linked  leak_ext_defs=6
+mathlib/polyhedron.cpp  not-linked  leak_ext_defs=10
+mathlib/powsse.cpp  not-linked  leak_ext_defs=5
+mathlib/quantize.cpp  not-linked  leak_ext_defs=17
+mathlib/randsse.cpp  not-linked  leak_ext_defs=5
+mathlib/simdvectormatrix.cpp  not-linked  leak_ext_defs=4
+mathlib/sparse_convolution_noise.cpp  not-linked  leak_ext_defs=7
+mathlib/spherical.cpp  not-linked  leak_ext_defs=3
+mathlib/ssenoise.cpp  not-linked  leak_ext_defs=2
+mathlib/vector.cpp  not-linked  leak_ext_defs=0
+bitmap/bitmap.cpp  not-linked  leak_ext_defs=10
+bitmap/colorconversion.cpp  not-linked  leak_ext_defs=24
+bitmap/float_bm.cpp  not-linked  leak_ext_defs=23
+bitmap/float_bm2.cpp  not-linked  leak_ext_defs=3
+bitmap/float_bm3.cpp  not-linked  leak_ext_defs=7
+bitmap/float_bm_bilateral_filter.cpp  not-linked  leak_ext_defs=1
+bitmap/float_cube.cpp  not-linked  leak_ext_defs=5
+bitmap/ImageByteSwap.cpp  not-linked  leak_ext_defs=4
+bitmap/imageformat.cpp  not-linked  leak_ext_defs=7
+bitmap/psd.cpp  not-linked  leak_ext_defs=9
+bitmap/resample.cpp  not-linked  leak_ext_defs=8
+bitmap/tgaloader.cpp  not-linked  leak_ext_defs=30
+bitmap/tgawriter.cpp  not-linked  leak_ext_defs=4
+replay/common/performance.cpp  not-linked  leak_ext_defs=11
+replay/common/replay.cpp  not-linked  leak_ext_defs=30
+replay/common/screenshot.cpp  not-linked  leak_ext_defs=4
+utils/lzma/C/LzFind.c  third-party  leak_ext_defs=18
+utils/lzma/C/LzmaDec.c  third-party  leak_ext_defs=10
+utils/lzma/C/LzmaEnc.c  third-party  leak_ext_defs=25
+utils/lzma/lzma.cpp  third-party  leak_ext_defs=8
+vtf/convert_x360.cpp  not-linked  leak_ext_defs=7
+vtf/vtf.cpp  not-linked  leak_ext_defs=109
+utils/bzip2/bzip2.c  third-party  leak_ext_defs=2
+utils/bzip2/crctable.c  third-party  leak_ext_defs=0
+utils/bzip2/randtable.c  third-party  leak_ext_defs=0
