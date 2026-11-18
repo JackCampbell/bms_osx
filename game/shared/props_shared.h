@@ -162,6 +162,20 @@ public:
 	// Used for debugging
 	virtual void		SetBasePropData( string_t iszBase ) = 0;
 	virtual string_t	GetBasePropData( void ) = 0;
+
+	// Custom explosion effects (keyvalues explosion_override, explosion_particle, ...)
+	virtual void		SetCustomExplosionOverride( bool bOverride ) = 0;
+	virtual bool		GetCustomExplosionOverride( void ) const = 0;
+	virtual void		SetCustomExplosionParticle( string_t iszParticle ) = 0;
+	virtual string_t	GetCustomExplosionParticle( void ) const = 0;
+	virtual void		SetCustomExplosionParticleUnderwater( string_t iszParticle ) = 0;
+	virtual string_t	GetCustomExplosionParticleUnderwater( void ) const = 0;
+	virtual void		SetCustomExplosionScriptSound( string_t iszSound ) = 0;
+	virtual string_t	GetCustomExplosionScriptSound( void ) const = 0;
+	virtual void		SetCustomExplosionScriptSoundUnderwater( string_t iszSound ) = 0;
+	virtual string_t	GetCustomExplosionScriptSoundUnderwater( void ) const = 0;
+	virtual void		SetCustomExplosionAttachment( string_t iszAttachment ) = 0;
+	virtual string_t	GetCustomExplosionAttachment( void ) const = 0;
 };
 
 //-----------------------------------------------------------------------------

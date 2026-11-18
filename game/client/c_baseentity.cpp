@@ -910,7 +910,7 @@ C_BaseEntity::C_BaseEntity() :
 	m_EntClientFlags = 0;
 
 	m_iParentAttachment = 0;
-	m_nRenderFXBlend = 255;
+	m_nRenderFXBlend = 255; m_bIsValidIKAttachment = false;
 
 	SetPredictionEligible( false );
 	m_bPredictable = false;
@@ -966,7 +966,7 @@ C_BaseEntity::C_BaseEntity() :
 	m_bWasDeemedInvalid = false;
 #endif
 
-	ParticleProp()->Init( this );
+	ParticleProp()->Init( this ); m_nUnknownFlags67c = 0;
 }
 
 
@@ -1052,6 +1052,7 @@ void C_BaseEntity::Clear( void )
 //-----------------------------------------------------------------------------
 void C_BaseEntity::Spawn( void )
 {
+	m_flSpawnTime = engine->GetLastTimeStamp();
 }
 
 //-----------------------------------------------------------------------------
@@ -1059,6 +1060,7 @@ void C_BaseEntity::Spawn( void )
 //-----------------------------------------------------------------------------
 void C_BaseEntity::Activate()
 {
+	ClearRagdollSeparationAttemptCount();
 }
 
 //-----------------------------------------------------------------------------
@@ -6507,3 +6509,26 @@ void CC_CL_Find_Ent_Index( const CCommand& args )
 	}
 }
 static ConCommand cl_find_ent_index("cl_find_ent_index", CC_CL_Find_Ent_Index, "Display data for clientside entity matching specified index.\nFormat: cl_find_ent_index <index>\n", FCVAR_CHEAT);
+
+bool C_BaseEntity::UnknownVirtual42( void )
+{
+	return true;
+}
+
+int C_BaseEntity::UnknownVirtual146( void )
+{
+	InvalidatePhysicsRecursive( 0x30 );
+	return 0;
+}
+
+void C_BaseEntity::UnknownVirtual150( void )
+{
+}
+
+void C_BaseEntity::UnknownVirtual176( void )
+{
+}
+
+void C_BaseEntity::UnknownVirtual215( void )
+{
+}

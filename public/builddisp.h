@@ -146,6 +146,9 @@ protected:
 	Vector2D	m_TexCoords[QUAD_POINT_COUNT];											// texture coordinates at points
 	Vector2D	m_LuxelCoords[NUM_BUMP_VECTS+1][QUAD_POINT_COUNT];						// lightmap coordinates at points
 	float		m_Alphas[QUAD_POINT_COUNT];												// alpha at points
+	Vector4D	m_MultiBlends[QUAD_POINT_COUNT];
+	Vector4D	m_AlphaBlends[QUAD_POINT_COUNT];
+	Vector		m_vBlendColors[QUAD_POINT_COUNT][MAX_MULTIBLEND_CHANNELS];
 
 	// Luxels sizes
 	int					m_nLuxelU;
@@ -685,6 +688,9 @@ struct CoreDispVert_t
 
 	// additional per-vertex data
 	float			m_Alpha;							// displacement alpha values (per displacement vertex)
+	Vector4D		m_MultiBlend;						// multiblend weights
+	Vector4D		m_AlphaBlend;						// multiblend alpha weights
+	Vector			m_vBlendColors[ MAX_MULTIBLEND_CHANNELS ];	// multiblend colors
 };
 
 // New, need to use this at the node level
@@ -773,10 +779,10 @@ public:
 				   bool bHasMappingAxes, Vector& uAxis, Vector& vAxis );
 
 	void InitDispInfo( int power, int minTess, float smoothingAngle, 
-		               float *alphas, Vector *dispVectorField, float *dispDistances );
+		               float *alphas, Vector *dispVectorField, float *dispDistances, int nFlags, const CDispMultiBlend *pvMultiBlends );
 
 	// This just unpacks the contents of the verts into arrays and calls InitDispInfo.
-	void InitDispInfo( int power, int minTess, float smoothingAngle, const CDispVert *pVerts, const CDispTri *pTris );
+	void InitDispInfo( int power, int minTess, float smoothingAngle, const CDispVert *pVerts, const CDispTri *pTris, int nFlags, const CDispMultiBlend *pvMultiBlends );
 					   
 //	bool Create( int creationFlags );
 	bool Create( void );
@@ -930,6 +936,8 @@ private:
 
 	// Triangle data..
 	CoreDispTri_t		*m_pTris;
+
+	int					m_nFlags;
 
 	// render specific data
 	int					m_RenderIndexCount;		// number of indices used in rendering

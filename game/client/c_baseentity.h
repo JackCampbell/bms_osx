@@ -59,6 +59,7 @@ class CEntityMapData;
 class ConVar;
 class CDmgAccumulator;
 class IHasAttributes;
+class IMaterialVar;
 
 struct CSoundParameters;
 
@@ -200,11 +201,11 @@ public:
 	virtual ITraceFilter*			GetBeamTraceFilter( void );
 	virtual void					DispatchTraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator = NULL );
 	virtual void					TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator = NULL );
-	virtual void					DoImpactEffect( trace_t &tr, int nDamageType );
+	virtual void					DoImpactEffect( trace_t &tr, float flDamage, int nDamageType );
 	virtual void					MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int iTracerType );
 	virtual int						GetTracerAttachment( void );
 	void							ComputeTracerStartPosition( const Vector &vecShotSrc, Vector *pVecTracerStart );
-	void							TraceBleed( float flDamage, const Vector &vecDir, trace_t *ptr, int bitsDamageType );
+	virtual void					TraceBleed( float flDamage, const Vector &vecDir, trace_t *ptr, int bitsDamageType );
 	virtual int						BloodColor();
 	virtual const char*				GetTracerType();
 
@@ -218,6 +219,7 @@ public:
 	virtual bool					KeyValue( const char *szKeyName, float flValue );
 	virtual bool					KeyValue( const char *szKeyName, const Vector &vecValue );
 	virtual bool					GetKeyValue( const char *szKeyName, char *szValue, int iMaxLen );
+	virtual bool					UnknownVirtual42( void );
 
 		// Entities block Line-Of-Sight for NPCs by default.
 	// Set this to false if you want to change this behavior.
@@ -314,6 +316,8 @@ public:
 	virtual void					GetColorModulation( float* color );
 
 	virtual void OnThreadedDrawSetup() {}
+	virtual IMaterialVar			**GetMaterialVarsToColorModulatate( unsigned int &nCount ) { return NULL; }
+	virtual float					GetColorModulationAlpha( void ) { return 1.0f; }
 public:
 	virtual bool					TestCollision( const Ray_t &ray, unsigned int fContentsMask, trace_t& tr );
 	virtual bool					TestHitboxes( const Ray_t &ray, unsigned int fContentsMask, trace_t& tr );
@@ -343,6 +347,7 @@ public:
 	// pvs info. NOTE: Do not override these!!
 	virtual void					SetDormant( bool bDormant );
 	virtual bool					IsDormant( void );
+	virtual void					UnknownVirtual80( void ) {}
 
 	// Tells the entity that it's about to be destroyed due to the client receiving
 	// an uncompressed update that's caused it to destroy all entities & recreate them.
@@ -633,7 +638,7 @@ public:
 // C_BaseEntity local functions
 public:
 
-	void UpdatePartitionListEntry();
+	virtual void UpdatePartitionListEntry();
 
 	// This can be used to setup the entity as a client-only entity. 
 	// Override this to perform per-entity clientside setup
@@ -698,6 +703,7 @@ public:
 
 	// Set appropriate flags and store off data when these fields are about to change
 	virtual	void					OnLatchInterpolatedVariables( int flags );
+	virtual int						UnknownVirtual146( void );
 	// For predictable entities, stores last networked value
 	void							OnStoreLastNetworkedValue();
 
@@ -712,6 +718,7 @@ public:
 
 	void							Interp_Reset( VarMapping_t *map );
 	virtual void					ResetLatched();
+	virtual void					UnknownVirtual150( void );
 	
 	float							GetInterpolationAmount( int flags );
 	float							GetLastChangeTime( int flags );
@@ -795,6 +802,7 @@ public:
 	virtual void					UpdateOnRemove( void );
 
 	virtual void					SUB_Remove( void );
+	virtual void					UnknownVirtual176( void );
 
 	// Prediction stuff
 	/////////////////
@@ -808,10 +816,13 @@ public:
 	void							*GetOriginalNetworkDataObject( void );
 	bool							IsIntermediateDataAllocated( void ) const;
 
-	void							InitPredictable( void );
+	virtual void					InitPredictable( void );
 	void							ShutdownPredictable( void );
 
 	virtual void					SetPredictable( bool state );
+	virtual void					UnknownVirtual179( void ) {}
+	virtual bool					UnknownVirtual180( void ) { return true; }
+	virtual bool					UnknownVirtual181( void ) { return false; }
 	bool							GetPredictable( void ) const;
 	void							PreEntityPacketReceived( int commands_acknowledged );
 	void							PostEntityPacketReceived( void );
@@ -824,12 +835,12 @@ public:
 		SLOT_ORIGINALDATA = -1,
 	};
 
-	int								SaveData( const char *context, int slot, int type );
+	virtual int						SaveData( const char *context, int slot, int type );
 	virtual int						RestoreData( const char *context, int slot, int type );
 
 	virtual char const *			DamageDecal( int bitsDamageType, int gameMaterial );
 	virtual void					DecalTrace( trace_t *pTrace, char const *decalName );
-	virtual void					ImpactTrace( trace_t *pTrace, int iDamageType, const char *pCustomImpactName );
+	virtual void					ImpactTrace( trace_t *pTrace, float flDamage, int iDamageType, const char *pCustomImpactName );
 
 	virtual bool					ShouldPredict( void ) { return false; };
 	// interface function pointers
@@ -997,6 +1008,7 @@ public:
 
 	virtual void					PhysicsSimulate( void );
 	virtual bool					IsAlive( void );
+	virtual bool					UnknownVirtual198( void ) { return false; }
 
 	bool							IsInWorld( void ) { return true; }
 
@@ -1021,6 +1033,7 @@ public:
 	virtual Vector			EyePosition( void );
 	virtual const QAngle&	EyeAngles( void );		// Direction of eyes
 	virtual const QAngle&	LocalEyeAngles( void );	// Direction of eyes in local space (pl.v_angle)
+	virtual void		GetAimAngles( QAngle &angles );
 	
 	// position of ears
 	virtual Vector		EarPosition( void );
@@ -1032,6 +1045,7 @@ public:
 
 	// Called by physics to see if we should avoid a collision test....
 	virtual bool		ShouldCollide( int collisionGroup, int contentsMask ) const;
+	virtual void		UnknownVirtual215( void );
 
 	// Sets physics parameters
 	void				SetFriction( float flFriction );
@@ -1078,6 +1092,7 @@ public:
 
 	virtual const Vector &GetViewOffset() const;
 	virtual void		  SetViewOffset( const Vector& v );
+	virtual void		  UnknownVirtual218( Vector &vec ) { vec = vec3_origin; }
 
 #ifdef SIXENSE
 	const Vector&		GetEyeOffset() const;
@@ -1283,7 +1298,7 @@ public:
 	// Render information
 	unsigned char					m_nRenderFX;
 	unsigned char					m_nRenderFXBlend;
-
+	bool							m_bIsValidIKAttachment;
 	// Entity flags that are only for the client (ENTCLIENTFLAG_ defines).
 	unsigned short					m_EntClientFlags;
 
@@ -1437,6 +1452,7 @@ protected:
 #endif
 	// Allow studio models to tell us what their m_nBody value is
 	virtual int						GetStudioBody( void ) { return 0; }
+	virtual bool					HasUnknownFlags67c( int nFlags ) { return ( m_nUnknownFlags67c & nFlags ) != 0; }
 
 public:
 	// This can be used to setup the entity as a client-only entity. It gets an entity handle,
@@ -1482,6 +1498,8 @@ private:
 
 	// Implement this if you use MOVETYPE_CUSTOM
 	virtual void PerformCustomPhysics( Vector *pNewPosition, Vector *pNewVelocity, QAngle *pNewAngles, QAngle *pNewAngVelocity );
+	virtual void UnknownVirtual238( void ) {}
+	virtual void UnknownVirtual239( void ) {}
 
 	// methods related to decal adding
 	void AddStudioDecal( const Ray_t& ray, int hitbox, int decalIndex, bool doTrace, trace_t& tr, int maxLODToDecal = ADDDECAL_TO_ALL_LODS );
@@ -1628,9 +1646,11 @@ private:
 #if !defined( NO_ENTITY_PREDICTION )
 	// For storing prediction results and pristine network state
 	byte							*m_pIntermediateData[ MULTIPLAYER_BACKUP ];
+	byte							*m_pIntermediateData_FirstPredicted[ MULTIPLAYER_BACKUP + 1 ];
 	byte							*m_pOriginalData;
 	int								m_nIntermediateDataCount;
-
+	int								m_nIntermediateData_FirstPredictedShiftMarker;
+	bool							m_bEverHadPredictionErrorsForThisCommand;
 	bool							m_bIsPlayerSimulated;
 #endif
 
@@ -1690,6 +1710,22 @@ protected:
 
 	CThreadFastMutex m_CalcAbsolutePositionMutex;
 	CThreadFastMutex m_CalcAbsoluteVelocityMutex;
+
+	// Names unknown (retail offsets 0x678, 0x67c).
+	bool							m_bUnknown678;
+	int								m_nUnknownFlags67c;
+
+public:
+	int								GetRagdollSeparationAttemptCount() const;
+	int								GetRagdollSeparationConsecutiveAttemptCount() const;
+	int								PreviousRagdollSeparationAttemptTick() const;
+	bool							IncrementRagdollSeparationAttemptCount();
+	void							ClearRagdollSeparationAttemptCount();
+
+private:
+	int								m_nRagdollSeparationAttemptCount;
+	int								m_nRagdollSeparationConsecutiveAttemptCount;
+	int								m_nPreviousRagdollSeparationAttemptTick;
 
 #ifdef TF_CLIENT_DLL
 	// TF prevents drawing of any entity attached to players that aren't items in the inventory of the player.

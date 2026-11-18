@@ -56,7 +56,7 @@ IterationRetval_t CRagdollEnumerator::EnumElement( IHandleEntity *pHandleEntity 
 
 	if ( tr.fraction < 1.0 )
 	{
-		pModel->ImpactTrace( &tr, m_iDamageType, NULL );
+		pModel->ImpactTrace( &tr, 0, m_iDamageType, NULL );
 		m_bHit = true;
 
 		//FIXME: Yes?  No?

@@ -137,7 +137,7 @@ public:
 	void InputStopRotorWashForces( inputdata_t &inputdata );
 
 	// Allows the shooter to change the impact effect of his bullets
-	virtual void DoImpactEffect( trace_t &tr, int nDamageType );
+	virtual void DoImpactEffect( trace_t &tr, float flDamage, int nDamageType );
 	
 	// Airboat passengers do not directly receive damage from blasts or radiation damage
 	virtual bool PassengerShouldReceiveDamage( CTakeDamageInfo &info ) 
@@ -856,7 +856,7 @@ bool CPropAirboat::ShouldDrawWaterImpacts( void )
 //-----------------------------------------------------------------------------
 // Allows the shooter to change the impact effect of his bullets
 //-----------------------------------------------------------------------------
-void CPropAirboat::DoImpactEffect( trace_t &tr, int nDamageType )
+void CPropAirboat::DoImpactEffect( trace_t &tr, float flDamage, int nDamageType )
 {
 	// The airboat spits out so much crap that we need to do cheaper versions
 	// of the impact effects. Also, we need to do less of them.
@@ -868,7 +868,7 @@ void CPropAirboat::DoImpactEffect( trace_t &tr, int nDamageType )
 		return;
 
 	m_flLastImpactEffectTime = gpGlobals->curtime;
-	UTIL_ImpactTrace( &tr, nDamageType, "AirboatGunImpact" );
+	UTIL_ImpactTrace( &tr, flDamage, nDamageType, "AirboatGunImpact" );
 } 
  
 //-----------------------------------------------------------------------------

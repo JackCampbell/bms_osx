@@ -107,8 +107,8 @@ public:
 
 	void SetMinDXLevel( int nMinDXLevel ) { m_nMinDXLevel = nMinDXLevel; }
 
-	void TurnOn( void );
-	void TurnOff( void );
+	virtual void TurnOn( void );
+	virtual void TurnOff( void );
 
 	int	GetType( void ) const;
 	int	GetBeamFlags( void ) const;

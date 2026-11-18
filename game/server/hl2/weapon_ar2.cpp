@@ -184,7 +184,7 @@ Activity CWeaponAR2::GetPrimaryAttackActivity( void )
 // Input  : &tr - 
 //			nDamageType - 
 //-----------------------------------------------------------------------------
-void CWeaponAR2::DoImpactEffect( trace_t &tr, int nDamageType )
+void CWeaponAR2::DoImpactEffect( trace_t &tr, float flDamage, int nDamageType )
 {
 	CEffectData data;
 
@@ -193,7 +193,7 @@ void CWeaponAR2::DoImpactEffect( trace_t &tr, int nDamageType )
 
 	DispatchEffect( "AR2Impact", data );
 
-	BaseClass::DoImpactEffect( tr, nDamageType );
+	BaseClass::DoImpactEffect( tr, flDamage, nDamageType );
 }
 
 //-----------------------------------------------------------------------------

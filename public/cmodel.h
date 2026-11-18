@@ -64,8 +64,11 @@ struct Ray_t
 	VectorAligned  m_Delta;	// direction + length of the ray
 	VectorAligned  m_StartOffset;	// Add this to m_Start to get the actual ray start
 	VectorAligned  m_Extents;	// Describes an axis aligned box extruded along a ray
+	const matrix3x4_t *m_pWorldAxisTransform;
 	bool	m_IsRay;	// are the extents zero?
 	bool	m_IsSwept;	// is delta != 0?
+
+	Ray_t() : m_pWorldAxisTransform( NULL ) {}
 
 	void Init( Vector const& start, Vector const& end )
 	{
@@ -74,6 +77,7 @@ struct Ray_t
 		m_IsSwept = (m_Delta.LengthSqr() != 0);
 
 		VectorClear( m_Extents );
+		m_pWorldAxisTransform = NULL;
 		m_IsRay = true;
 
 		// Offset m_Start to be in the center of the box...
@@ -89,6 +93,7 @@ struct Ray_t
 
 		VectorSubtract( maxs, mins, m_Extents );
 		m_Extents *= 0.5f;
+		m_pWorldAxisTransform = NULL;
 		m_IsRay = (m_Extents.LengthSqr() < 1e-6);
 
 		// Offset m_Start to be in the center of the box...

@@ -918,6 +918,8 @@ struct surfacesoundnames_t
 
 	unsigned short	breakSound;
 	unsigned short	strainSound;
+	unsigned short	jump;
+	unsigned short	land;
 };
 
 struct surfacesoundhandles_t
@@ -936,6 +938,8 @@ struct surfacesoundhandles_t
 
 	short	breakSound;
 	short	strainSound;
+	short	jump;
+	short	land;
 };
 
 struct surfacegameprops_t

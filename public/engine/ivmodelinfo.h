@@ -200,6 +200,9 @@ public:
 	// Automatically adds reference, pair with ReleaseDynamicModel.
 	virtual bool					RegisterModelLoadCallback( int modelindex, IModelLoadCallback* pCallback, bool bCallImmediatelyIfLoaded = true ) = 0;
 	virtual void					UnregisterModelLoadCallback( int modelindex, IModelLoadCallback* pCallback ) = 0;
+
+	virtual bool					UsesEnvCubemap( const model_t *model ) const = 0;
+	virtual bool					UsesStaticLighting( const model_t *model ) const = 0;
 };
 
 typedef IVModelInfo IVModelInfo003;
