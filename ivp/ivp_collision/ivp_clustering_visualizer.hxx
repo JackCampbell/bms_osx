@@ -279,4 +279,6 @@ public:
 extern IVP_Clustering_Visualizer ivp_global_clustering_visualizer;
 #endif
 
+#define VISUALIZE_COLLISIONS()
+
 #endif
