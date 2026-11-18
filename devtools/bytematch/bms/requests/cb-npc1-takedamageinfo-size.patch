@@ -1,14 +1,13 @@
 diff --git a/game/shared/takedamageinfo.h b/game/shared/takedamageinfo.h
-index 43dfdf49..8e7c8026 100644
+index 7081aad4..794f917a 100644
 --- a/game/shared/takedamageinfo.h
 +++ b/game/shared/takedamageinfo.h
-@@ -133,6 +133,9 @@ protected:
+@@ -144,7 +144,7 @@ protected:
+ 	bool			m_bForceFriendlyFire;	// Ideally this would be a dmg type, but we can't add more
  
  	float			m_flDamageForForce;
+-	int				m_iUnknown64;	// name unknown; zeroed by Init
++	float			m_iUnknown64;	// name unknown; zeroed by Init; copied with movss, so a float
  
-+	float			m_flUnknown64;			// Black Mesa: read as a float by damage code; name unknown
-+	int				m_eCritType;			// Black Mesa: CTakeDamageInfo::SetCritType( ECritType ) writes it
-+
- 	DECLARE_SIMPLE_DATADESC();
- };
+ 	ECritType		m_eCritType;
  
