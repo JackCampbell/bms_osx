@@ -667,3 +667,10 @@ CLoadingDialog *LoadingDialog()
 {
 	return g_hLoadingDialog.Get();
 }
+
+//-----------------------------------------------------------------------------
+// Purpose: per-level loading screen; body not reconstructed yet (GameUI.so 0x24ac90, 1979 bytes)
+//-----------------------------------------------------------------------------
+void CLoadingDialog::SetLevelName( const char *pszLevelName )
+{
+}

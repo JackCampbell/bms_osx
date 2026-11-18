@@ -746,7 +746,7 @@ void CGameUI::OnGameUIActivated()
 	staticPanel->SetVisible( true );
 
 	// pause the server in single player
-	if ( engine->GetMaxClients() <= 1 )
+	if ( engine->GetMaxClients() <= 1 && !engine->IsLevelMainMenuBackground() )
 	{
 		engine->ClientCmd_Unrestricted( "setpause" );
 	}
@@ -936,7 +936,7 @@ void CGameUI::OnDisconnectFromServer( uint8 eSteamLoginFailure )
 //-----------------------------------------------------------------------------
 // Purpose: activates the loading dialog on level load start
 //-----------------------------------------------------------------------------
-void CGameUI::OnLevelLoadingStarted( bool bShowProgressDialog )
+void CGameUI::OnLevelLoadingStarted( const char *levelName, bool bLocalServer, bool bShowProgressDialog )
 {
 	g_VModuleLoader.PostMessageToAllModules( new KeyValues( "LoadingStarted" ) );
 
@@ -950,6 +950,11 @@ void CGameUI::OnLevelLoadingStarted( bool bShowProgressDialog )
 
 	// Don't play the start game sound if this happens before we get to the first frame
 	m_bPlayGameStartupSound = false;
+
+	if ( LoadingDialog() )
+	{
+		LoadingDialog()->SetLevelName( levelName );
+	}
 }
 
 //-----------------------------------------------------------------------------

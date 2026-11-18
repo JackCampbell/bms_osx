@@ -29,6 +29,7 @@ public:
 	void SetStatusText(const char *statusText);
 	void SetSecondaryProgress(float progress);
 	void SetSecondaryProgressText(const char *statusText);
+	void SetLevelName( const char *pszLevelName );
 	bool SetShowProgressText( bool show );
 
 	void DisplayGenericError(const char *failureReason, const char *extendedReason = NULL);
