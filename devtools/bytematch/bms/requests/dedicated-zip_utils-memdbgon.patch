@@ -1,5 +1,5 @@
 diff --git a/public/zip_utils.cpp b/public/zip_utils.cpp
-index 4366f47c..317d3aef 100644
+index 4366f47c..3edc9dbd 100644
 --- a/public/zip_utils.cpp
 +++ b/public/zip_utils.cpp
 @@ -30,7 +30,6 @@
@@ -10,3 +10,14 @@ index 4366f47c..317d3aef 100644
  
  // Data descriptions for byte swapping - only needed
  // for structures that are written to file for use by the game.
+@@ -1248,7 +1247,10 @@ void CZipFile::AddFileToZip( const char *relativename, const char *fullpath, IZi
+ {
+ 	FILE *temp = fopen( fullpath, "rb" );
+ 	if ( !temp )
++	{
++		Warning( "AddFileToZip(%s, %s) failed! %s not found.\n", relativename, fullpath, fullpath );
+ 		return;
++	}
+ 
+ 	// Determine length
+ 	fseek( temp, 0, SEEK_END );
