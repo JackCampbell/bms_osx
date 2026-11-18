@@ -1,0 +1,346 @@
+//========= Copyright Valve Corporation, All rights reserved. ============//
+
+#include "cbase.h"
+#include "particle_parse.h"
+#include "props.h"
+#include "ai_sentence.h"
+#include "ai_blended_movement.h"
+#include "ai_baseactor.h"
+#include "ai_behavior_assault.h"
+#include "ai_behavior_fragevade.h"
+#include "ai_behavior_standoff.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+ConVar sk_human_assassin_pistol_damage( "sk_human_assassin_pistol_damage", "3", 0 );
+ConVar sk_human_assassin_pistol_spread( "sk_human_assassin_pistol_spread", "0.04362", 0 );
+ConVar sk_human_assassin_pistol_burstinterval( "sk_human_assassin_pistol_burstinterval", "0.15", 0 );
+ConVar sk_human_assassin_pistol_burstcount( "sk_human_assassin_pistol_burstcount", "2", 0 );
+ConVar sk_human_assassin_pistol_restinterval( "sk_human_assassin_pistol_restinterval", "1", 0 );
+ConVar sk_human_assassin_pistol_range( "sk_human_assassin_pistol_range", "512", 0 );
+ConVar sk_human_assassin_melee_range( "sk_human_assassin_melee_range", "75", 0 );
+ConVar sk_human_assassin_melee_damage( "sk_human_assassin_melee_damage", "25", 0 );
+ConVar sk_human_assassin_melee_viewpunch( "sk_human_assassin_melee_viewpunch", "0", 0 );
+ConVar sk_human_assassin_health( "sk_human_assassin_health", "100", 0 );
+ConVar sk_human_assassin_flip_hratio( "sk_human_assassin_flip_hratio", "128", 0 );
+ConVar sk_human_assassin_jump_rise( "sk_human_assassin_jump_rise", "300", 0 );
+ConVar sk_human_assassin_jump_distance( "sk_human_assassin_jump_distance", "756", 0 );
+ConVar sk_human_assassin_jump_drop( "sk_human_assassin_jump_drop", "756", 0 );
+ConVar sk_human_assassin_decloak_damage( "sk_human_assassin_decloak_damage", "4", 0 );
+ConVar sk_human_assassin_decloak_flip( "sk_human_assassin_decloak_flip", "3", 0 );
+ConVar sk_human_assassin_decloak_melee( "sk_human_assassin_decloak_melee", "3", 0 );
+ConVar sk_human_assassin_decloak_shoot( "sk_human_assassin_decloak_shoot", "0.2", 0 );
+ConVar sk_human_assassin_force_cloak( "sk_human_assassin_force_cloak", "0", 0 );
+ConVar sk_human_assassin_use_voice( "sk_human_assassin_use_voice", "0", 0 );
+
+class CAI_AssassinMotor : public CAI_BlendedMotor
+{
+public:
+	DECLARE_CLASS( CAI_AssassinMotor, CAI_BlendedMotor );
+
+	virtual void MoveJumpStart( Vector const& a0 );
+	virtual int MoveJumpExecute();
+	virtual AIMoveResult_t MoveJumpStop();
+
+private:
+};
+
+class CNPC_Human_Assassin : public CAI_BaseActor
+{
+public:
+	DECLARE_CLASS( CNPC_Human_Assassin, CAI_BaseActor );
+	DECLARE_SERVERCLASS();
+	DECLARE_DATADESC();
+
+	virtual void Spawn();
+	virtual void Precache();
+	virtual Class_T Classify();
+	virtual void Event_Killed( CTakeDamageInfo const& a0 );
+	virtual void FireBullets( FireBulletsInfo_t const& a0 );
+	virtual float GetIdealSpeed() const;
+	virtual void HandleAnimEvent( animevent_t* a0 );
+	virtual Vector Weapon_ShootPosition();
+	virtual int OnTakeDamage_Alive( CTakeDamageInfo const& a0 );
+	virtual void DoMuzzleFlash();
+	virtual bool CreateComponents();
+	virtual CAI_Motor * CreateMotor();
+	virtual void GatherConditions();
+	virtual void PrescheduleThink();
+	virtual int SelectSchedule();
+	virtual int TranslateSchedule( int a0 );
+	virtual void StartTask( Task_t const* a0 );
+	virtual void RunTask( Task_t const* a0 );
+	virtual bool IsInterruptable();
+	virtual void BuildScheduleTestBits();
+	virtual void DeathSound( CTakeDamageInfo const& a0 );
+	virtual void AlertSound();
+	virtual void IdleSound();
+	virtual void PainSound( CTakeDamageInfo const& a0 );
+	virtual void FoundEnemySound();
+	virtual bool ShouldPlayIdleSound();
+	virtual bool IsJumpLegal( Vector const& a0, Vector const& a1, Vector const& a2 ) const;
+	virtual float GetMaxJumpSpeed() const;
+	virtual float GetJumpGravity() const;
+	virtual void OnRangeAttack1();
+	virtual void OnUpdateShotRegulator();
+	virtual int MeleeAttack1Conditions( float a0, float a1 );
+	virtual bool CreateBehaviors();
+
+	DEFINE_CUSTOM_AI;
+
+private:
+	CAI_AssaultBehavior		m_AssaultBehavior;	// 0x1064
+	CAI_FragEvadeBehavior	m_FragEvadeBehavior;	// 0x1098
+	char	m_pad_10ac[4];	// retail CAI_FragEvadeBehavior has 4 more bytes at +0x14; see requests/cb-npc1-notes.md
+	CAI_StandoffBehavior	m_StandoffBehavior;	// 0x10b0
+	bool	m_bFireRight;	// 0x117c
+	char	m_pad_117d[3];
+	EHANDLE	m_pSecondWeapon;	// 0x1180
+	float	m_flFlipTime;	// 0x1184
+	Vector	m_vFlipSpot;	// 0x1188
+	Vector	m_vFlipVelocity;	// 0x1194
+	CBaseEntity *	m_pEyeTrail1;	// 0x11a0
+	CBaseEntity *	m_pEyeTrail2;	// 0x11a4
+	CAI_Sentence< CNPC_Human_Assassin > m_Sentences;	// 0x11a8
+	// sizeof 4544 (0x11c0)
+};
+
+void CAI_AssassinMotor::MoveJumpStart( Vector const& a0 )
+{
+	BaseClass::MoveJumpStart( a0 );
+}
+
+int CAI_AssassinMotor::MoveJumpExecute()
+{
+	return BaseClass::MoveJumpExecute();
+}
+
+AIMoveResult_t CAI_AssassinMotor::MoveJumpStop()
+{
+	return BaseClass::MoveJumpStop();
+}
+
+void CNPC_Human_Assassin::Spawn()
+{
+	BaseClass::Spawn();
+}
+
+void CNPC_Human_Assassin::Precache()
+{
+	PrecacheModel( "models/humans/hassassin.mdl" );
+	PrecacheModel( "models/weapons/w_glock_lh.mdl" );
+
+	PrecacheParticleSystem( "npc_assassin_eyeglow" );
+	PrecacheParticleSystem( "npc_assassin_jump" );
+	PrecacheParticleSystem( "npc_assassin_land" );
+
+	PrecacheScriptSound( "NPC_Assassin.Die" );
+	PrecacheScriptSound( "NPC_Assassin.Pain" );
+	PrecacheScriptSound( "NPC_Assassin.FootstepLeft" );
+	PrecacheScriptSound( "NPC_Assassin.FootstepRight" );
+	PrecacheScriptSound( "NPC_Assassin.Land" );
+	PrecacheScriptSound( "NPC_Assassin.Jump" );
+	PrecacheScriptSound( "NPC_Assassin.SentenceParameters" );
+
+	BaseClass::Precache();
+}
+
+Class_T CNPC_Human_Assassin::Classify()
+{
+	return CLASS_HUMAN_MILITARY;
+}
+
+void CNPC_Human_Assassin::Event_Killed( CTakeDamageInfo const& a0 )
+{
+	BaseClass::Event_Killed( a0 );
+}
+
+void CNPC_Human_Assassin::FireBullets( FireBulletsInfo_t const& a0 )
+{
+	BaseClass::FireBullets( a0 );
+}
+
+float CNPC_Human_Assassin::GetIdealSpeed() const
+{
+	Activity activity = const_cast<CNPC_Human_Assassin *>( this )->GetActivity();
+	if ( activity == ACT_RUN || activity == ACT_RUN_AIM_PISTOL )
+		return BaseClass::GetIdealSpeed() * 0.75f;
+
+	return BaseClass::GetIdealSpeed();
+}
+
+void CNPC_Human_Assassin::HandleAnimEvent( animevent_t* a0 )
+{
+	BaseClass::HandleAnimEvent( a0 );
+}
+
+Vector CNPC_Human_Assassin::Weapon_ShootPosition()
+{
+	return BaseClass::Weapon_ShootPosition();
+}
+
+int CNPC_Human_Assassin::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
+{
+	return BaseClass::OnTakeDamage_Alive( a0 );
+}
+
+void CNPC_Human_Assassin::DoMuzzleFlash()
+{
+	BaseClass::DoMuzzleFlash();
+}
+
+bool CNPC_Human_Assassin::CreateComponents()
+{
+	return BaseClass::CreateComponents();
+}
+
+CAI_Motor * CNPC_Human_Assassin::CreateMotor()
+{
+	return BaseClass::CreateMotor();
+}
+
+void CNPC_Human_Assassin::GatherConditions()
+{
+	BaseClass::GatherConditions();
+}
+
+void CNPC_Human_Assassin::PrescheduleThink()
+{
+	BaseClass::PrescheduleThink();
+	m_Sentences.UpdateSentenceQueue();
+}
+
+int CNPC_Human_Assassin::SelectSchedule()
+{
+	return BaseClass::SelectSchedule();
+}
+
+int CNPC_Human_Assassin::TranslateSchedule( int a0 )
+{
+	return BaseClass::TranslateSchedule( a0 );
+}
+
+void CNPC_Human_Assassin::StartTask( Task_t const* a0 )
+{
+	BaseClass::StartTask( a0 );
+}
+
+void CNPC_Human_Assassin::RunTask( Task_t const* a0 )
+{
+	BaseClass::RunTask( a0 );
+}
+
+bool CNPC_Human_Assassin::IsInterruptable()
+{
+	return BaseClass::IsInterruptable();
+}
+
+void CNPC_Human_Assassin::BuildScheduleTestBits()
+{
+	BaseClass::BuildScheduleTestBits();
+}
+
+void CNPC_Human_Assassin::DeathSound( CTakeDamageInfo const& a0 )
+{
+	EmitSound( "NPC_Assassin.Die" );
+}
+
+void CNPC_Human_Assassin::AlertSound()
+{
+	if ( sk_human_assassin_use_voice.GetBool() )
+	{
+		m_Sentences.Speak( "ASSASSIN_ALERT_IDLE", SENTENCE_PRIORITY_NORMAL, SENTENCE_CRITERIA_NORMAL );
+	}
+}
+
+void CNPC_Human_Assassin::IdleSound()
+{
+	BaseClass::IdleSound();
+}
+
+void CNPC_Human_Assassin::PainSound( CTakeDamageInfo const& a0 )
+{
+	EmitSound( "NPC_Assassin.Pain" );
+}
+
+void CNPC_Human_Assassin::FoundEnemySound()
+{
+	if ( sk_human_assassin_use_voice.GetBool() )
+	{
+		m_Sentences.Speak( "ASSASSIN_NEW_ENEMY", SENTENCE_PRIORITY_MEDIUM, SENTENCE_CRITERIA_NORMAL );
+	}
+}
+
+bool CNPC_Human_Assassin::ShouldPlayIdleSound()
+{
+	if ( ( m_NPCState == NPC_STATE_IDLE || m_NPCState == NPC_STATE_ALERT || m_NPCState == NPC_STATE_COMBAT ) &&
+		random->RandomInt( 0, 99 ) == 0 && !HasSpawnFlags( SF_NPC_GAG ) )
+	{
+		return true;
+	}
+
+	return false;
+}
+
+bool CNPC_Human_Assassin::IsJumpLegal( Vector const& a0, Vector const& a1, Vector const& a2 ) const
+{
+	return BaseClass::IsJumpLegal( a0, a1, a2 );
+}
+
+float CNPC_Human_Assassin::GetMaxJumpSpeed() const
+{
+	return BaseClass::GetMaxJumpSpeed();
+}
+
+float CNPC_Human_Assassin::GetJumpGravity() const
+{
+	return 2.0f;
+}
+
+void CNPC_Human_Assassin::OnRangeAttack1()
+{
+	BaseClass::OnRangeAttack1();
+}
+
+void CNPC_Human_Assassin::OnUpdateShotRegulator()
+{
+	BaseClass::OnUpdateShotRegulator();
+}
+
+int CNPC_Human_Assassin::MeleeAttack1Conditions( float a0, float a1 )
+{
+	return BaseClass::MeleeAttack1Conditions( a0, a1 );
+}
+
+bool CNPC_Human_Assassin::CreateBehaviors()
+{
+	AddBehavior( &m_AssaultBehavior );
+	AddBehavior( &m_FragEvadeBehavior );
+	AddBehavior( &m_StandoffBehavior );
+
+	return BaseClass::CreateBehaviors();
+}
+
+// Generated by devtools/bytematch/bms/datatables/cppgen.py from server_srv.so.
+// Items are in retail construction order.
+
+BEGIN_DATADESC( CNPC_Human_Assassin )	// base CAI_BaseActor
+	DEFINE_FIELD( m_bFireRight, FIELD_BOOLEAN ),	// +0x117c
+	DEFINE_FIELD( m_flFlipTime, FIELD_FLOAT ),	// +0x1184
+	DEFINE_FIELD( m_vFlipSpot, FIELD_VECTOR ),	// +0x1188
+	DEFINE_FIELD( m_vFlipVelocity, FIELD_VECTOR ),	// +0x1194
+	DEFINE_FIELD( m_pSecondWeapon, FIELD_EHANDLE ),	// +0x1180
+	DEFINE_FIELD( m_pEyeTrail1, FIELD_CLASSPTR ),	// +0x11a0
+	DEFINE_FIELD( m_pEyeTrail2, FIELD_CLASSPTR ),	// +0x11a4
+	DEFINE_EMBEDDED( m_Sentences ),	// +0x11a8 td=CAI_SentenceBase
+END_DATADESC()
+
+IMPLEMENT_SERVERCLASS_ST( CNPC_Human_Assassin, DT_NPC_Human_Assassin )
+END_SEND_TABLE()
+
+LINK_ENTITY_TO_CLASS( npc_human_assassin, CNPC_Human_Assassin );	// sizeof 4544
+
+AI_BEGIN_CUSTOM_NPC( npc_cnpc_human_assassin, CNPC_Human_Assassin )
+AI_END_CUSTOM_NPC()
+

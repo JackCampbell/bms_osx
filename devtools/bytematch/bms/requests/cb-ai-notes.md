@@ -1,42 +1,59 @@
-# Requests from bms-cb-ai
+# Requests from bms-cb-ai (bms-cb-ai-r2)
 
 Patches in this directory are applied as an uncommitted overlay by
-`devtools/bytematch/bms/cb-ai/overlay.sh` for this lane's measurements.
+`devtools/bytematch/bms/cb-ai/overlay.sh` for this lane's measurements (together with
+`server-r2-*.patch`). All of them apply on top of bms-server-r2 a3153c00.
 
-## bms-tier
+## bms-tier-r2 (merged)
 
-- `cb-ai-convar-virtual-getters.patch`: Black Mesa's `ConVar` has virtual `GetFloat`/`GetInt`/`GetVector`
-  (vtable slots 11-13). Call sites on a global convar are devirtualized and inlined (parent check,
-  value XOR'd with `this`, else a virtual call on the parent); `GetBool()` stays `!!GetInt()`, a virtual
-  call through `this`. The patch only changes the getters; the full ConVar rework (lane-tier.md) is still
-  needed for convar.cpp/cvar.cpp.
-- Uses `bms-tier-r2`'s `utlrbtree.h`/`utlmemory.h` (constant sentinel); with them all CUtlRBTree
-  instances of the behavior-tree factory map match.
+- The ConVar virtual getters, `CUtlRBTree`/`CUtlMemory` and the 108-byte `CTakeDamageInfo` that the first
+  round requested are in bms-tier-r2 / bms-server-r2; the old request patches were removed.
 - Still different from retail (tier1 templates): `CUtlMemory<T, unsigned short>::Grow` (block layout of
   the index overflow check), `CUtlMemory<int,int>::Grow` gets inlined into `CUtlVector::AddToTail` (retail
   calls it out of line), CUtlRBTree constructor store order and `Find` keeping the index in a 16-bit stack
   slot. Examples: `BehaviorTreeNodeSafePointerSaveRestoreOperations()`,
   `CBehaviorTreeNodeSafePointerSaveRestoreOperations::FindFactory`, `CBehaviorTreeNodeNPCInterrupter::AppendCondition*`.
 
-## bms-headers
+## bms-headers-r2
 
 - `cb-ai-const-mp-flags.patch`: Black Mesa defines `HL2_DLL` but uses the multiplayer `FL_*` block of
-  `public/const.h` (`FL_ANIMDUCKING`, `FL_FLY` 1<<11, ...), like its engine. bms-cb-world found the same.
-- `cb-ai-zz-collisionproperty-uint.patch`: `headers-ifaces-server.patch` declares
-  `CCollisionProperty::GetRequiredTriggerFlags()` returning `int`, but the merged `ICollideable` returns
-  `uint`; the server doesn't compile without this fix.
+  `public/const.h` (`FL_ANIMDUCKING`, `FL_FLY` 1<<11, `FL_ONFIRE` 1<<28, ...), like its engine.
 
-## bms-server
+## bms-server-r2
 
+- `cb-ai-takedamageinfo-float64.patch`: `CTakeDamageInfo` +0x64 is a float (copied with `movss` in
+  `CBotDead::CBotDead(const CTakeDamageInfo &)`), not `int m_iUnknown64`.
 - `cb-ai-nextbot-mybotaipointer.patch`: `NextBotCombatCharacter` has a new virtual
   `MyBotAIPointer() const` at slot 344 (before `Ignite(float, CBaseEntity*)`).
-- `cb-ai-takedamageinfo-size.patch`: `CTakeDamageInfo` is 0x6c bytes in retail: a float at +0x64 and a
-  4-byte field at +0x68 after `m_flDamageForForce` (names unknown; seen in `CBotDead`'s copy and stack
-  temporaries).
-- `Class_T`: Black Mesa's enum differs from HL2's; `CLASS_PLAYER_ALLY_VITAL` is 5
-  (`CAI_AllyManager::CountAllies`). `cb-ai/classify.py` lists the constants plain `Classify()` bodies return.
-- `animevent_t` is the CS:GO version with `Event()` (16-bit id for the new event system, else the old
-  32-bit id); `ai_behavior_force_leap.cpp` spells the expression out until the header has it.
+- Committed on bms-cb-ai-r2 at the coordinator's request (no longer a request patch): Black Mesa's shared
+  `Animevent` enum in `game/shared/eventlist.h` (retail `EventList_RegisterSharedEvents` order = enum
+  values: seven client events after `AE_RD_ROBOT_POP_PANELS_OFF`, `AE_ZOMBIE_ATTACK_RIGHT` (0x33) ..
+  `AE_ZOMBIE_POPHEADCRAB` (0x40) before `AE_TAUNT_*`, `AE_CL_REMOVE_PARTICLE_EFFECT` last) and
+  `animevent_t::Event()` in `game/shared/npcevent.h` (16-bit id at +2 when `type & AE_TYPE_NEWEVENTSYSTEM`).
+  Registration in eventlist.cpp still needs the same entries (flags not recovered). Note for the NPC
+  lanes: retail `HandleAnimEvent` bodies read the id once (`int nEvent = pEvent->Event();` then an
+  if-chain on `nEvent`); that made the zombie's exact.
+- `cb-ai-cond-hear-grenade.patch`: `COND_HEAR_GRENADE` (0x3c) after `COND_HEAR_SPOOKY`; every later shared
+  condition moves up by one (retail `CAI_BaseNPC::InitDefaultConditionSR` ids).
+- (Withdrawn: the earlier `cb-ai-behaviorhost-debugflag.patch`. The unused byte at 0xe55 is
+  `CAI_BaseZombie`'s own schedule loader: its `DEFINE_CUSTOM_AI` is the first member.)
+- `cb-ai-dmg-flags.patch`: Black Mesa's damage bits from retail `s_damageClassNames` (filters.cpp):
+  `DMG_FREEZE` 1<<4 where the SDK has `DMG_VEHICLE`, `DMG_SLOWFREEZE` 1<<22, `DMG_REMOVENORAGDOLL` 1<<23,
+  `DMG_PLASMA` 1<<24, unnamed 1<<25, `DMG_DISSOLVE` 1<<26 .. `DMG_BUCKSHOT` 1<<29, `DMG_SNIPER` 1<<30.
+  `DMG_PHYSGUN` is not in the table; the patch parks it at 1<<31 (unverified) and aliases `DMG_VEHICLE`
+  to `DMG_FREEZE`.
+- `cb-ai-namesmatch-inline.patch`: `NamesMatch` and `CBaseEntity::ClassMatchesComplex` are header inlines
+  (retail has no `NamesMatch` symbol and emits `ClassMatchesComplex` in baseentity.cpp's COMDAT tail;
+  `FClassnameIs` call sites inline the whole compare).
+- `cb-ai-ragdoll-submodel-force.patch`: `CreateServerRagdollSubmodel` takes a sixth `const Vector &`
+  (mangled name); the zombie passes its velocity (headcrab) or `vec3_origin` (legs). The patch feeds it to
+  `InitRagdoll` as the force (unverified).
+- `cb-ai-util-entities-partitionmask.patch`: `UTIL_EntitiesInBox`/`UTIL_EntitiesInSphere` take the
+  partition mask as a fourth argument (retail passes it to `EnumerateElementsInBox`).
+- `cb-ai-util-shared-blood-qangle.patch`: `UTIL_BloodDrips`/`UTIL_BloodImpact` take a trailing
+  `CBaseEntity *` (callers pass NULL), and `QAngle UTIL_QAngleFromConVar( ConVar & )` (util_shared.cpp:
+  parses the ConVar string into three floats).
+- Class_T slots 15/16/20/22/23: nothing in this lane's finished code names them yet.
 - `game/server/ai_behavior_fear.h` and `game/server/ai_behavior_rappel.h`: Black Mesa moved and changed
   these classes; the lane's versions are `game/server/bms/ai_behavior_{fear,rappel}.h`. The SDK copies in
   `game/server/` should go once nothing else includes them.
@@ -48,6 +65,34 @@ Patches in this directory are applied as an uncommitted overlay by
   `CBotAIBody`/`CBotAILocomotion` getters with `SetAcceleration`/`SetVelocity` at locomotion slots
   104/105). Please take it over (and split the component classes into their own headers).
 - `CBlackMesaNavMesh` (`CollectPlayerBaseAreas`) is needed for `CBotSeekAndDestroy::ChooseGoalArea`.
+
+## bms-cb-npc1 / bms-cb-npc2 (base classes now on bms-cb-ai-r2, commit 3e0fc426)
+
+Declarations with retail offsets and sizeof (checked with offsetof probes against the datatables and
+the derived factories); virtuals in retail vtable order; bodies are stubs that forward to the base.
+
+| header | class | sizeof | notes |
+|---|---|---:|---|
+| `ai_basemarine.h` | `CAI_BaseMarine` : `CAI_PlayerAlly` | 0x14a4 | behaviors `m_AssaultBehavior` (0x1188, `CAI_MarineAssaultBehavior`), `m_StandoffBehavior` (nested `CMarineStandoffBehavior`), `m_FollowBehavior`, `m_FuncTankBehavior`, `m_RappelBehavior`, `m_ActBusyBehavior`; `DEFINE_CUSTOM_AI` is last (loader at 0x14a0) |
+| `ai_basecolleague.h` | `CAI_BaseColleague` : `CNPC_PlayerCompanion` | 0x1550 | |
+| `ai_baseflyer.h` | `CAI_BaseFlyer` : `CAI_BaseAviator<CAI_BaseNPC>` | 0xe68 | |
+| `ai_baseswimmer.h` | `CAI_BaseSwimmer` : `CAI_BaseFlyer` | 0xe6c | |
+| `ai_basehelicopter.h` | `CAI_BaseHelicopter` : `CAI_BaseAviator<CAI_TrackPather>`, `CTargetMotionEvent` | 0xfb4 | `m_RotorSound` is 20 bytes of storage until bms-cb-world's `dopplereffecthelper.h` is merged |
+| `ai_basesentry.h` | `CAI_BaseSentry` : `CAI_BaseNPC` | 0xecc | `DEFINE_CUSTOM_AI` last (loader 0xec8) |
+| `ai_baselandvehicle.h` | `CAI_BaseLandVehicle` : `CAI_BlendedNPC` | 0xe68 | aim-cone fields 0xe50-0xe60 unnamed; loader 0xe64 |
+| `ai_baseaviator.h` | `template CAI_BaseAviator<BASE>` | base + 0x2c | flight-model virtuals 616-645 (on CAI_BaseNPC) |
+| `ai_behaviortreehost.h` | `template CAI_BehaviorTreeHost<BASE>` | base + 0x44 | `BEGIN_BEHAVIORTREEHOST_DATADESC( typedef )` + `DEFINE_BEHAVIORTREEHOST_FIELDS()` emit the instantiation's datamap under the retail typedef name (`CNPC_HazardousEnvironmentCombatUnit_BehaviorTreeHost`) |
+
+Return types of Black Mesa's brand-new virtuals were read from retail bodies; unverified ones:
+`CAI_BaseMarine::ChooseWeapon/SelectModel/SelectWeapon` (void), `CAI_BaseHelicopter::FindNearestCrashPoint`
+(`CBaseEntity *`). Unknown fields are named by offset (`m_iUnknown1440`, aviator `m_vecUnknown00` ...).
+
+## bms-cb-npc2 (zombie subclasses)
+
+- `game/server/bms/ai_basezombie.h` declares `CAI_BaseZombie` with the retail layout and vtable
+  (new virtuals 651-671; `GetLegsModel`/`GetTorsoModel` pure at 660/661; Black Mesa's `npc_zombie.*`
+  sounds are inline defaults). `DEFINE_CUSTOM_AI` comes first (loader 0xe55), `m_fIsTorso` 0xe56,
+  sizeof 0xf34, correct on a plain tree. Zombie spawnflag 1<<16 is named `SF_ZOMBIE_NO_HEADCRAB` (name guessed).
 
 ## manifest-server
 
