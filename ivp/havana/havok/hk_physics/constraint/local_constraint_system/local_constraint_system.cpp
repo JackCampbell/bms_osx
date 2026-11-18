@@ -202,6 +202,11 @@ void hk_Local_Constraint_System::solve_penetration(IVP_Real_Object* pivp0, IVP_R
 		m_penetrationCount++;
 }
 
+hk_real hk_Local_Constraint_System::get_epsilon()
+{
+	return 0.2f;
+}
+
 void hk_Local_Constraint_System::sort_constraints()
 {
 	hk_Array<hk_Constraint*> fixed_constraints;

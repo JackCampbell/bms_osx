@@ -64,7 +64,7 @@ public:	// internal
 
 	void apply_effector_collision(hk_PSI_Info&, hk_Array<hk_Entity*>*) { ; }
 
-	inline hk_real get_epsilon() { return 0.2f; }
+	hk_real get_epsilon();
 	inline bool is_active() const { return m_is_active; }
 
 	inline void set_client_data(void* client_data) { m_client_data = client_data; }

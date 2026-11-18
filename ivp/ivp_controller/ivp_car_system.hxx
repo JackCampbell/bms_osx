@@ -189,7 +189,7 @@ public:
 	virtual void GetCarSystemDebugData( IVP_CarSystemDebugData_t &carSystemDebugData ) = 0;
 
     // handle events
-    void event_object_deleted(IVP_Event_Object* pEvent) { };
+    void event_object_deleted(IVP_Event_Object* pEvent);
 };
 
 
@@ -236,6 +236,7 @@ protected:
 	IVP_CarSystemDebugData_t	m_CarSystemDebugData;
 
     virtual void environment_will_be_deleted(IVP_Environment *);
+    void event_object_deleted(IVP_Event_Object *);
 public:
     /**** Methods: Primitives ****/
     /**** Methods: Primitives ****/

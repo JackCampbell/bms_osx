@@ -753,6 +753,14 @@ void IVP_Car_System_Real_Wheels::environment_will_be_deleted(IVP_Environment *){
     delete this;
 }
 
+void IVP_Car_System_Real_Wheels::event_object_deleted(IVP_Event_Object *){
+    car_constraint_solver = NULL;
+    delete this;
+}
+
+void IVP_Car_System::event_object_deleted(IVP_Event_Object *){
+}
+
 IVP_FLOAT IVP_Car_System::calc_ackerman_angle(IVP_FLOAT alpha, IVP_FLOAT dx, IVP_FLOAT dz){
 
     // We got the steering angle for that front wheel towards
