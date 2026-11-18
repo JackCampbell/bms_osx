@@ -52,6 +52,32 @@ inline void CodeLightSetOrigin( newLightPoint_t *pLight, Vector vecOrigin )
 	}
 }
 
+// Six shadow faces around the light: 10 unit near plane, light range as far plane, 90 degree FOV.
+inline void CodeLightEnableShadows( newLightPoint_t *pLight )
+{
+	for ( int i = 0; i < 6; i++ )
+	{
+		pLight->m_bFaceEnabled[i] = true;
+	}
+
+	for ( int i = 0; i < 6; i++ )
+	{
+		newLightShadowFace_t &face = pLight->m_Faces[i];
+		*reinterpret_cast< Vector * >( reinterpret_cast< byte * >( pLight ) + 0x70 + i * sizeof( newLightShadowFace_t ) ) = CodeLightOrigin( pLight );
+		face.m_nShadowType = pLight->m_bFaceEnabled[i] ? pLight->m_nUnknown34[1] + 1 : 0;
+		face.m_flParams[4] = 10.0f;
+		face.m_flParams[5] = pLight->m_flRange;
+		face.m_flParams[6] = 90.0f;
+		pLight->m_bFaceEnabled[i] = face.m_nShadowType > 0;
+	}
+}
+
+// CNewRenderer +0xd7f48, compared against 20 when enabling code light shadows
+inline int NewRendererUnknownd7f48( void )
+{
+	return *reinterpret_cast< int * >( reinterpret_cast< byte * >( &g_NewRenderer ) + 0xd7f48 );
+}
+
 inline void SetCodeLightOrigin( newLightPoint_t *pLight, const Vector &vecOrigin )
 {
 	if ( !pLight )
