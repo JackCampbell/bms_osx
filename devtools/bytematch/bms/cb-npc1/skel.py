@@ -222,6 +222,9 @@ def main():
         out.append('')
         out.append('private:')
         cur = None
+        if mem:
+            out.append('\tchar\tm_pad_lead[%d - sizeof( %s )];' % (min(mem), b))
+            cur = min(mem)
         for off in sorted(mem):
             typ, nm, cnt, sz = mem[off]
             if cur is not None and off > cur:
@@ -250,6 +253,10 @@ def main():
             return m.group(0) if m.group(2) in declared else '//' + m.group(0)
         txt = re.sub(r'^(\t(?:DEFINE_[A-Z_]+|SendProp[A-Za-z0-9]+)\( *(?:SENDINFO(?:_[A-Z]+)?\( *)?(m_\w+).*)$',
                      lambda m: m.group(0) if m.group(2) in declared else '//' + m.group(0), txt, flags=re.M)
+        cv = re.findall(r'^ConVar .*$', txt, flags=re.M)
+        txt = re.sub(r'^ConVar .*\n\n?', '', txt, flags=re.M)
+        k = out.index('#include "tier0/memdbgon.h"') + 1
+        out[k:k] = [''] + cv
         out.append(txt)
     for c in order:
         if any(f.startswith(c + '::LoadedSchedules') for f in funcs):

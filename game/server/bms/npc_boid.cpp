@@ -6,6 +6,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+
 class CNPC_FlockingFlyer : public CAI_BaseNPC
 {
 public:
@@ -22,6 +23,7 @@ public:
 	void FallHack();
 
 private:
+	char	m_pad_lead[3640 - sizeof( CAI_BaseNPC )];
 	CBaseEntity *	m_pSquadLeader;	// 0xe38
 	CBaseEntity *	m_pSquadNext;	// 0xe3c
 	bool	m_fTurning;	// 0xe40
@@ -50,6 +52,7 @@ public:
 	virtual bool KeyValue( char const* a0, char const* a1 );
 
 private:
+	char	m_pad_lead[3640 - sizeof( CAI_BaseNPC )];
 	int	m_cFlockSize;	// 0xe38
 	float	m_flFlockRadius;	// 0xe3c
 	// sizeof 3648 (0xe40)
