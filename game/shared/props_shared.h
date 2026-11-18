@@ -163,6 +163,7 @@ public:
 	virtual void		SetBasePropData( string_t iszBase ) = 0;
 	virtual string_t	GetBasePropData( void ) = 0;
 
+#ifdef GAME_DLL
 	// Custom explosion effects (keyvalues explosion_override, explosion_particle, ...)
 	virtual void		SetCustomExplosionOverride( bool bOverride ) = 0;
 	virtual bool		GetCustomExplosionOverride( void ) const = 0;
@@ -176,6 +177,7 @@ public:
 	virtual string_t	GetCustomExplosionScriptSoundUnderwater( void ) const = 0;
 	virtual void		SetCustomExplosionAttachment( string_t iszAttachment ) = 0;
 	virtual string_t	GetCustomExplosionAttachment( void ) const = 0;
+#endif
 };
 
 //-----------------------------------------------------------------------------
@@ -232,6 +234,13 @@ struct breakmodel_t
 	bool		isMotionDisabled;
 	mp_break_t	mpBreakMode;
 	Vector		velocity;
+	bool		bEffectOnly;
+	char		szParticleName[512];
+	char		szSoundName[512];
+	int			nOdds;
+	bool		bRandomVelocity;
+	float		flRandomVelocityMin;
+	float		flRandomVelocityMax;
 };
 
 struct breakablepropparams_t
@@ -243,16 +252,20 @@ struct breakablepropparams_t
 		defBurstScale = 0;
 		defCollisionGroup = COLLISION_GROUP_NONE;
 		nDefaultSkin = 0;
+		iGibType = 0;
+		bUnknown44 = false;
 	}
 
-	const Vector &origin;
-	const QAngle &angles;
-	const Vector &velocity;
-	const AngularImpulse &angularVelocity;
+	Vector origin;
+	QAngle angles;
+	Vector velocity;
+	AngularImpulse angularVelocity;
 	float impactEnergyScale;
 	float defBurstScale;
 	int defCollisionGroup;
 	int nDefaultSkin;
+	int iGibType;		// EBlackMesaGibType, passed to the gib manager
+	bool bUnknown44;
 };
 
 const char *GetMassEquivalent(float flMass);

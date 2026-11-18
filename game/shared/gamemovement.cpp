@@ -622,9 +622,12 @@ CGameMovement::CGameMovement( void )
 	m_flWaterEntryTime	= 0;
 	m_nOnLadder			= 0;
 
+	m_bProcessingMovement = false;
+
 	mv					= NULL;
 
 	memset( m_flStuckCheckTime, 0, sizeof(m_flStuckCheckTime) );
+	m_pTraceListData = NULL;
 }
 
 //-----------------------------------------------------------------------------
@@ -632,14 +635,43 @@ CGameMovement::CGameMovement( void )
 //-----------------------------------------------------------------------------
 CGameMovement::~CGameMovement( void )
 {
+	if ( enginetrace )
+	{
+		enginetrace->FreeTraceListData( m_pTraceListData );
+	}
 }
 
 //-----------------------------------------------------------------------------
 // Purpose: Allow bots etc to use slightly different solid masks
 //-----------------------------------------------------------------------------
-unsigned int CGameMovement::PlayerSolidMask( bool brushOnly )
+unsigned int CGameMovement::PlayerSolidMask( bool brushOnly, CBasePlayer *testPlayer ) const
 {
 	return ( brushOnly ) ? MASK_PLAYERSOLID_BRUSHONLY : MASK_PLAYERSOLID;
+}
+
+#define MAX_NESTING 8
+static CTraceFilterSkipTwoEntities s_TraceFilter[MAX_NESTING];
+static int s_nTraceFilterCount = 0;
+
+ITraceFilter *CGameMovement::LockTraceFilter( int collisionGroup )
+{
+	// If this assertion triggers, you forgot to call UnlockTraceFilter
+	Assert( s_nTraceFilterCount < MAX_NESTING );
+	if ( s_nTraceFilterCount >= MAX_NESTING )
+		return NULL;
+
+	CTraceFilterSkipTwoEntities *pFilter = &s_TraceFilter[s_nTraceFilterCount++];
+	pFilter->SetPassEntity( mv->m_nPlayerHandle.Get() );
+	pFilter->SetCollisionGroup( collisionGroup );
+	return pFilter;
+}
+
+void CGameMovement::UnlockTraceFilter( ITraceFilter *&pFilter )
+{
+	Assert( s_nTraceFilterCount > 0 );
+	--s_nTraceFilterCount;
+	Assert( &s_TraceFilter[s_nTraceFilterCount] == pFilter );
+	pFilter = NULL;
 }
 
 //-----------------------------------------------------------------------------
@@ -1134,18 +1166,23 @@ void CGameMovement::ProcessMovement( CBasePlayer *pPlayer, CMoveData *pMove )
 {
 	Assert( pMove && pPlayer );
 
+	m_nTraceCount = 0;
+
 	float flStoreFrametime = gpGlobals->frametime;
 
 	//!!HACK HACK: Adrian - slow down all player movement by this factor.
 	//!!Blame Yahn for this one.
 	gpGlobals->frametime *= pPlayer->GetLaggedMovementValue();
 
-	ResetGetPointContentsCache();
+	ResetGetWaterContentsForPointCache();
 
 	// Cropping movement speed scales mv->m_fForwardSpeed etc. globally
 	// Once we crop, we don't want to recursively crop again, so we set the crop
 	//  flag globally here once per usercmd cycle.
 	m_iSpeedCropped = SPEED_CROPPED_RESET;
+
+	m_bProcessingMovement = true;
+	m_bInStuckTest = false;
 	
 	// StartTrackPredictionErrors should have set this
 	Assert( player == pPlayer );
@@ -1170,12 +1207,70 @@ void CGameMovement::ProcessMovement( CBasePlayer *pPlayer, CMoveData *pMove )
 	//This is probably not needed, but just in case.
 	gpGlobals->frametime = flStoreFrametime;
 
-// 	player = NULL;
+	m_bProcessingMovement = false;
+}
+
+void CGameMovement::Reset( void )
+{
+	player = NULL;
+}
+
+bool CGameMovement::IsMovingPlayerStuck( void ) const
+{
+	return m_bProcessingMovement && !m_bInStuckTest && player && player->m_StuckLast > 0;
+}
+
+CBasePlayer *CGameMovement::GetMovingPlayer( void ) const
+{
+	if ( m_bProcessingMovement )
+		return player;
+
+	return NULL;
+}
+
+void CGameMovement::UnblockPusher( CBasePlayer *pPlayer, CBaseEntity *pPusher )
+{
+}
+
+void CGameMovement::SetupMovementBounds( CMoveData *pMove )
+{
+	if ( m_pTraceListData )
+	{
+		m_pTraceListData->Reset();
+	}
+	else
+	{
+		m_pTraceListData = enginetrace->AllocTraceListData();
+	}
+	if ( pMove->m_nPlayerHandle.IsValid() == false )
+		return;
+
+	CBasePlayer *pPlayer = (CBasePlayer *)pMove->m_nPlayerHandle.Get();
+
+	Vector moveMins, moveMaxs;
+	ClearBounds( moveMins, moveMaxs );
+	Vector start = pMove->GetAbsOrigin();
+	float radius = ((pMove->m_vecVelocity.Length() + pMove->m_flMaxSpeed) * gpGlobals->frametime) + 1.0f;
+	// NOTE: assumes the unducked bbox encloses the ducked bbox
+	Vector boxMins = GetPlayerMins(false);
+	Vector boxMaxs = GetPlayerMaxs(false);
+
+	// bloat by traveling the max velocity in all directions, plus the stepsize up/down
+	Vector bloat;
+	bloat.Init(radius, radius, radius);
+	bloat += Vector( 0, 0, pPlayer->m_Local.m_flStepSize );
+	AddPointToBounds( start + boxMaxs + bloat, moveMins, moveMaxs );
+	AddPointToBounds( start + boxMins - bloat, moveMins, moveMaxs );
+	// now build an optimized trace within these bounds
+	enginetrace->SetupLeafAndEntityListBox( moveMins, moveMaxs, m_pTraceListData );
 }
 
 void CGameMovement::StartTrackPredictionErrors( CBasePlayer *pPlayer )
 {
 	player = pPlayer;
+
+	if ( pPlayer->IsBot() )
+		return;
 
 #if PREDICTION_ERROR_CHECK_LEVEL > 0
 	StartCommand( CBaseEntity::IsServer(), player->CurrentCommandNumber() );
@@ -1184,9 +1279,12 @@ void CGameMovement::StartTrackPredictionErrors( CBasePlayer *pPlayer )
 
 void CGameMovement::FinishTrackPredictionErrors( CBasePlayer *pPlayer )
 {
-#if PREDICTION_ERROR_CHECK_LEVEL > 0
+	if ( pPlayer->IsBot() )
+		return;
+
 	Assert( player == pPlayer );
 
+#if PREDICTION_ERROR_CHECK_LEVEL > 0
 	// DiffPrint( "end %f", player->m_Local.m_vecPunchAngleVel.m_Value.x );
 
 	// Call validate at end of checking
@@ -1200,6 +1298,7 @@ void CGameMovement::FinishTrackPredictionErrors( CBasePlayer *pPlayer )
 void CGameMovement::FinishMove( void )
 {
 	mv->m_nOldButtons = mv->m_nButtons;
+	mv->m_flOldForwardMove = mv->m_flForwardMove;
 }
 
 #define PUNCH_DAMPING		9.0f		// bigger number makes the response more damped, smaller is less damped
@@ -1256,7 +1355,7 @@ void CGameMovement::StartGravity( void )
 
 	// Add gravity so they'll be in the correct position during movement
 	// yes, this 0.5 looks wrong, but it's not.  
-	mv->m_vecVelocity[2] -= (ent_gravity * GetCurrentGravity() * 0.5 * gpGlobals->frametime );
+	mv->m_vecVelocity[2] -= (ent_gravity * sv_gravity.GetFloat() * 0.5 * gpGlobals->frametime );
 	mv->m_vecVelocity[2] += player->GetBaseVelocity()[2] * gpGlobals->frametime;
 
 	Vector temp = player->GetBaseVelocity();
@@ -1272,11 +1371,10 @@ void CGameMovement::StartGravity( void )
 void CGameMovement::CheckWaterJump( void )
 {
 	Vector	flatforward;
-	Vector forward;
 	Vector	flatvelocity;
 	float curspeed;
 
-	AngleVectors( mv->m_vecViewAngles, &forward );  // Determine movement angles
+	Vector forward = m_vecForward;
 
 	// Already water jumping.
 	if (player->m_flWaterJumpTime)
@@ -1306,11 +1404,11 @@ void CGameMovement::CheckWaterJump( void )
 
 	Vector vecStart;
 	// Start line trace at waist height (using the center of the player for this here)
-	vecStart = mv->GetAbsOrigin() + (GetPlayerMins() + GetPlayerMaxs() ) * 0.5;
+	vecStart= mv->GetAbsOrigin() + (GetPlayerMins() + GetPlayerMaxs() ) * 0.5;
 
 	Vector vecEnd;
 	VectorMA( vecStart, 24.0f, flatforward, vecEnd );
-	
+
 	trace_t tr;
 	TracePlayerBBox( vecStart, vecEnd, PlayerSolidMask(), COLLISION_GROUP_PLAYER_MOVEMENT, tr );
 	if ( tr.fraction < 1.0 )		// solid at waist
@@ -1516,44 +1614,56 @@ void CGameMovement::WaterMove( void )
 //-----------------------------------------------------------------------------
 void CGameMovement::StepMove( Vector &vecDestination, trace_t &trace )
 {
-	Vector vecEndPos;
-	VectorCopy( vecDestination, vecEndPos );
-
-	// Try sliding forward both on ground and up 16 pixels
-	//  take the move that goes farthest
+	//
+	// Save the move position and velocity in case we need to put it back later.
+	//
 	Vector vecPos, vecVel;
 	VectorCopy( mv->GetAbsOrigin(), vecPos );
 	VectorCopy( mv->m_vecVelocity, vecVel );
 
-	// Slide move down.
+	//
+	// First try walking straight to where they want to go.
+	//
+	Vector vecEndPos;
+	VectorCopy( vecDestination, vecEndPos );
 	TryPlayerMove( &vecEndPos, &trace );
 	
-	// Down results.
+	//
+	// mv now contains where they ended up if they tried to walk straight there.
+	// Save those results for use later.
+	//	
 	Vector vecDownPos, vecDownVel;
 	VectorCopy( mv->GetAbsOrigin(), vecDownPos );
 	VectorCopy( mv->m_vecVelocity, vecDownVel );
 	
-	// Reset original values.
+	//
+	// Reset original values to try some other things.
+	//
 	mv->SetAbsOrigin( vecPos );
 	VectorCopy( vecVel, mv->m_vecVelocity );
 	
+	//
 	// Move up a stair height.
+	// Slide forward at the same velocity but from the higher position.
+	//
 	VectorCopy( mv->GetAbsOrigin(), vecEndPos );
 	if ( player->m_Local.m_bAllowAutoMovement )
 	{
 		vecEndPos.z += player->m_Local.m_flStepSize + DIST_EPSILON;
 	}
-	
+
+	// Only step up as high as we have headroom to do so.	
 	TracePlayerBBox( mv->GetAbsOrigin(), vecEndPos, PlayerSolidMask(), COLLISION_GROUP_PLAYER_MOVEMENT, trace );
 	if ( !trace.startsolid && !trace.allsolid )
 	{
 		mv->SetAbsOrigin( trace.endpos );
 	}
-	
-	// Slide move up.
 	TryPlayerMove();
 	
+	//
 	// Move down a stair (attempt to).
+	// Slide forward at the same velocity from the lower position.
+	//
 	VectorCopy( mv->GetAbsOrigin(), vecEndPos );
 	if ( player->m_Local.m_bAllowAutoMovement )
 	{
@@ -1719,8 +1829,8 @@ void CGameMovement::AirAccelerate( Vector& wishdir, float wishspeed, float accel
 		return;
 
 	// Cap speed
-	if ( wishspd > GetAirSpeedCap() )
-		wishspd = GetAirSpeedCap();
+	if (wishspd > 30)
+		wishspd = 30;
 
 	// Determine veer amount
 	currentspeed = mv->m_vecVelocity.Dot(wishdir);
@@ -1839,8 +1949,10 @@ void CGameMovement::Accelerate( Vector& wishdir, float wishspeed, float accel )
 	if (addspeed <= 0)
 		return;
 
-	// Determine amount of accleration.
-	accelspeed = accel * gpGlobals->frametime * wishspeed * player->m_surfaceFriction;
+	const float kAccelerationScale = MAX(250.0f, wishspeed);
+
+	// Determine amount of acceleration.
+	accelspeed = accel * gpGlobals->frametime * kAccelerationScale * player->m_surfaceFriction;
 
 	// Cap at addspeed
 	if (accelspeed > addspeed)
@@ -1958,8 +2070,15 @@ void CGameMovement::WalkMove( void )
 
 	// Set pmove velocity
 	mv->m_vecVelocity[2] = 0;
-	Accelerate ( wishdir, wishspeed, sv_accelerate.GetFloat() );
+	Accelerate( wishdir, wishspeed, sv_accelerate.GetFloat() );
 	mv->m_vecVelocity[2] = 0;
+
+	// Additional max speed clamp to keep us from going faster than allowed while turning
+	if ( mv->m_vecVelocity.LengthSqr() > mv->m_flMaxSpeed * mv->m_flMaxSpeed )
+	{
+		float fRatio = mv->m_flMaxSpeed / mv->m_vecVelocity.Length();
+		mv->m_vecVelocity *= fRatio;
+	}
 
 	// Add in any base velocity to the current velocity.
 	VectorAdd (mv->m_vecVelocity, player->GetBaseVelocity(), mv->m_vecVelocity );
@@ -1996,7 +2115,7 @@ void CGameMovement::WalkMove( void )
 	}
 
 	// Don't walk up stairs if not on ground.
-	if ( oldground == NULL && player->GetWaterLevel()  == 0 )
+	if ( oldground == NULL && player->GetWaterLevel()  == WL_NotInWater )
 	{
 		// Now pull the base velocity back out.   Base velocity is set if you are on a moving object, like a conveyor (or maybe another monster?)
 		VectorSubtract( mv->m_vecVelocity, player->GetBaseVelocity(), mv->m_vecVelocity );
@@ -2095,6 +2214,7 @@ void CGameMovement::FullWalkMove( )
 		if (player->GetGroundEntity() != NULL)
 		{
 			mv->m_vecVelocity[2] = 0.0;
+			player->m_Local.m_flFallVelocity = 0.0f;
 			Friction();
 		}
 
@@ -2104,6 +2224,9 @@ void CGameMovement::FullWalkMove( )
 		if (player->GetGroundEntity() != NULL)
 		{
 			WalkMove();
+
+			// the player is on the ground again
+			player->m_bHasWalkMovedSinceLastJump = true;
 		}
 		else
 		{
@@ -2133,10 +2256,13 @@ void CGameMovement::FullWalkMove( )
 	if  ( ( m_nOldWaterLevel == WL_NotInWater && player->GetWaterLevel() != WL_NotInWater ) ||
 		  ( m_nOldWaterLevel != WL_NotInWater && player->GetWaterLevel() == WL_NotInWater ) )
 	{
-		PlaySwimSound();
+		if ( player->GetAbsVelocity().Length() > 135 )
+		{
+			PlaySwimSound();
 #if !defined( CLIENT_DLL )
-		player->Splash();
+			player->Splash();
 #endif
+		}
 	}
 }
 
@@ -3102,7 +3228,7 @@ void CGameMovement::AddGravity( void )
 		ent_gravity = 1.0;
 
 	// Add gravity incorrectly
-	mv->m_vecVelocity[2] -= (ent_gravity * GetCurrentGravity() * gpGlobals->frametime);
+	mv->m_vecVelocity[2] -= (ent_gravity * sv_gravity.GetFloat() * gpGlobals->frametime);
 	mv->m_vecVelocity[2] += player->GetBaseVelocity()[2] * gpGlobals->frametime;
 	Vector temp = player->GetBaseVelocity();
 	temp[2] = 0;
@@ -3171,6 +3297,8 @@ int CGameMovement::ClipVelocity( Vector& in, Vector& normal, Vector& out, float 
 	float adjust = DotProduct( out, normal );
 	if( adjust < 0.0f )
 	{
+		// min this against a small number (but no further from zero than -DIST_EPSILON) to account for crossing a plane with a near-parallel normal
+		adjust = MIN( adjust, -DIST_EPSILON );
 		out -= ( normal * adjust );
 //		Msg( "Adjustment = %lf\n", adjust );
 	}
@@ -3376,6 +3504,14 @@ void ResetStuckOffsets( CBasePlayer *pPlayer )
 //-----------------------------------------------------------------------------
 int CGameMovement::CheckStuck( void )
 {
+#if defined( CLIENT_DLL )
+	// Don't bother trying to jitter the player on the client, the server position will fix any true "stuck" issues and
+	//  we send player origins with full precision anyway so getting stuck due to epsilon issues shouldn't occur...
+	// The potential bad effect would be interacting with NPCs with a lot of lag might feel more warpy w/o the unstuck code running
+	if ( !cl_pred_checkstuck.GetBool() )
+		return 0;
+#endif
+
 	Vector base;
 	Vector offset;
 	Vector test;
@@ -3386,7 +3522,11 @@ int CGameMovement::CheckStuck( void )
 
 	CreateStuckTable();
 
+	// player->SetStuckCharacter( NULL );
+
+	m_bInStuckTest = true;
 	hitent = TestPlayerPosition( mv->GetAbsOrigin(), COLLISION_GROUP_PLAYER_MOVEMENT, traceresult );
+	m_bInStuckTest = false;
 	if ( hitent == INVALID_ENTITY_HANDLE )
 	{
 		ResetStuckOffsets( player );
@@ -3435,7 +3575,7 @@ int CGameMovement::CheckStuck( void )
 	// Only an issue on the client.
 	idx = player->IsServer() ? 0 : 1;
 
-	fTime = engine->Time();
+	fTime = Plat_FloatTime();
 	// Too soon?
 	if ( m_flStuckCheckTime[ player->entindex() ][ idx ] >=  fTime - CHECKSTUCK_MINTIME )
 	{
@@ -3444,6 +3584,7 @@ int CGameMovement::CheckStuck( void )
 	m_flStuckCheckTime[ player->entindex() ][ idx ] = fTime;
 
 	MoveHelper( )->AddToTouched( traceresult, mv->m_vecVelocity );
+	m_bInStuckTest = true;
 	GetRandomStuckOffsets( player, offset );
 	VectorAdd( base, offset, test );
 
@@ -3453,6 +3594,7 @@ int CGameMovement::CheckStuck( void )
 		mv->SetAbsOrigin( test );
 		return 0;
 	}
+	m_bInStuckTest = false;
 
 	return 1;
 }
@@ -3467,7 +3609,7 @@ bool CGameMovement::InWater( void )
 }
 
 
-void CGameMovement::ResetGetPointContentsCache()
+void CGameMovement::ResetGetWaterContentsForPointCache()
 {
 	for ( int slot = 0; slot < MAX_PC_CACHE_SLOTS; ++slot )
 	{
@@ -3479,7 +3621,7 @@ void CGameMovement::ResetGetPointContentsCache()
 }
 
 
-int CGameMovement::GetPointContentsCached( const Vector &point, int slot )
+int CGameMovement::GetWaterContentsForPointCached( const Vector &point, int slot )
 {
 	if ( g_bMovementOptimizations ) 
 	{
@@ -3490,7 +3632,7 @@ int CGameMovement::GetPointContentsCached( const Vector &point, int slot )
 
 		if ( m_CachedGetPointContents[ idx ][ slot ] == -9999 || point.DistToSqr( m_CachedGetPointContentsPoint[ idx ][ slot ] ) > 1 )
 		{
-			m_CachedGetPointContents[ idx ][ slot ] = enginetrace->GetPointContents ( point );
+			m_CachedGetPointContents[ idx ][ slot ] = enginetrace->GetPointContents ( point, MASK_WATER );
 			m_CachedGetPointContentsPoint[ idx ][ slot ] = point;
 		}
 		
@@ -3498,7 +3640,7 @@ int CGameMovement::GetPointContentsCached( const Vector &point, int slot )
 	}
 	else
 	{
-		return enginetrace->GetPointContents ( point );
+		return enginetrace->GetPointContents ( point, MASK_WATER );
 	}
 }
 
@@ -3513,20 +3655,15 @@ bool CGameMovement::CheckWater( void )
 	Vector	point;
 	int		cont;
 
-	Vector vPlayerMins = GetPlayerMins();
-	Vector vPlayerMaxs = GetPlayerMaxs();
-
 	// Pick a spot just above the players feet.
-	point[0] = mv->GetAbsOrigin()[0] + (vPlayerMins[0] + vPlayerMaxs[0]) * 0.5;
-	point[1] = mv->GetAbsOrigin()[1] + (vPlayerMins[1] + vPlayerMaxs[1]) * 0.5;
-	point[2] = mv->GetAbsOrigin()[2] + vPlayerMins[2] + 1;
+	GetWaterCheckPosition( WL_Feet, &point );
 	
 	// Assume that we are not in water at all.
 	player->SetWaterLevel( WL_NotInWater );
 	player->SetWaterType( CONTENTS_EMPTY );
 
 	// Grab point contents.
-	cont = GetPointContentsCached( point, 0 );	
+	cont = GetWaterContentsForPointCached( point, 0 );	
 	
 	// Are we under water? (not solid and not empty?)
 	if ( cont & MASK_WATER )
@@ -3538,8 +3675,8 @@ bool CGameMovement::CheckWater( void )
 		player->SetWaterLevel( WL_Feet );
 
 		// Now check a point that is at the player hull midpoint.
-		point[2] = mv->GetAbsOrigin()[2] + (vPlayerMins[2] + vPlayerMaxs[2])*0.5;
-		cont = GetPointContentsCached( point, 1 );
+		GetWaterCheckPosition( WL_Waist, &point );
+		cont = GetWaterContentsForPointCached( point, 1 );
 		// If that point is also under water...
 		if ( cont & MASK_WATER )
 		{
@@ -3547,8 +3684,8 @@ bool CGameMovement::CheckWater( void )
 			player->SetWaterLevel( WL_Waist );
 
 			// Now check the eye position.  (view_ofs is relative to the origin)
-			point[2] = mv->GetAbsOrigin()[2] + player->GetViewOffset()[2];
-			cont = GetPointContentsCached( point, 2 );
+			GetWaterCheckPosition( WL_Eyes, &point );
+			cont = GetWaterContentsForPointCached( point, 2 );
 			if ( cont & MASK_WATER )
 				player->SetWaterLevel( WL_Eyes );  // In over our eyes
 		}
@@ -3586,6 +3723,26 @@ bool CGameMovement::CheckWater( void )
 	}
 
 	return ( player->GetWaterLevel() > WL_Feet );
+}
+
+void CGameMovement::GetWaterCheckPosition( int waterLevel, Vector *pos )
+{
+	(*pos)[0] = mv->GetAbsOrigin()[0] + (GetPlayerMins()[0] + GetPlayerMaxs()[0]) * 0.5;
+	(*pos)[1] = mv->GetAbsOrigin()[1] + (GetPlayerMins()[1] + GetPlayerMaxs()[1]) * 0.5;
+
+	switch ( waterLevel )
+	{
+	case WL_Eyes:
+		(*pos)[2] = mv->GetAbsOrigin()[2] + player->GetViewOffset()[2];
+		return;
+
+	case WL_Waist:
+		(*pos)[2] = mv->GetAbsOrigin()[2] + (GetPlayerMins()[2] + GetPlayerMaxs()[2])*0.5;
+		return;
+
+	default:
+		(*pos)[2] = mv->GetAbsOrigin()[2] + GetPlayerMins()[2] + 1;
+	}
 }
 
 void CGameMovement::SetGroundEntity( trace_t *pm )
@@ -3626,7 +3783,8 @@ void CGameMovement::SetGroundEntity( trace_t *pm )
 			MoveHelper()->AddToTouched( *pm, mv->m_vecVelocity );
 		}
 
-		mv->m_vecVelocity.z = 0.0f;
+		if( player->GetMoveType() != MOVETYPE_NOCLIP )
+			mv->m_vecVelocity.z = 0.0f;
 	}
 }
 
@@ -4206,29 +4364,22 @@ void CGameMovement::FinishDuck( void )
 		for ( int i = 0; i < 3; i++ )
 		{
 			Vector org = mv->GetAbsOrigin();
-			org[ i ]-= ( VEC_DUCK_HULL_MIN_SCALED( player )[i] - VEC_HULL_MIN_SCALED( player )[i] );
+			org[ i ]-= ( VEC_DUCK_HULL_MIN[i] - VEC_HULL_MIN[i] );
 			mv->SetAbsOrigin( org );
 		}
 	}
 	else
 	{
-		Vector hullSizeNormal = VEC_HULL_MAX_SCALED( player ) - VEC_HULL_MIN_SCALED( player );
-		Vector hullSizeCrouch = VEC_DUCK_HULL_MAX_SCALED( player ) - VEC_DUCK_HULL_MIN_SCALED( player );
+		Vector hullSizeNormal = VEC_HULL_MAX - VEC_HULL_MIN;
+		Vector hullSizeCrouch = VEC_DUCK_HULL_MAX - VEC_DUCK_HULL_MIN;
 		Vector viewDelta = ( hullSizeNormal - hullSizeCrouch );
 		Vector out;
    		VectorAdd( mv->GetAbsOrigin(), viewDelta, out );
 		mv->SetAbsOrigin( out );
 
 #ifdef CLIENT_DLL
-#ifdef STAGING_ONLY
-		if ( debug_latch_reset_onduck.GetBool() )
-		{
-			player->ResetLatched();
-		}
-#else
 		player->ResetLatched();
 #endif
-#endif // CLIENT_DLL
 	}
 
 	// See if we are stuck?
@@ -4270,7 +4421,10 @@ void CGameMovement::StartUnDuckJump( void )
 //-----------------------------------------------------------------------------
 void CGameMovement::SetDuckedEyeOffset( float duckFraction )
 {
- 	Vector vDuckHullMin = GetPlayerMins( true );
+
+	duckFraction = SimpleSpline( duckFraction );
+
+	Vector vDuckHullMin = GetPlayerMins( true );
 	Vector vStandHullMin = GetPlayerMins( false );
 
 	float fMore = ( vDuckHullMin.z - vStandHullMin.z );
@@ -4905,12 +5059,21 @@ bool CGameMovement::GameHasLadders() const
 //-----------------------------------------------------------------------------
 void CGameMovement::TracePlayerBBox( const Vector& start, const Vector& end, unsigned int fMask, int collisionGroup, trace_t& pm )
 {
+	m_nTraceCount++;
 	VPROF( "CGameMovement::TracePlayerBBox" );
 
 	Ray_t ray;
 	ray.Init( start, end, GetPlayerMins(), GetPlayerMaxs() );
-	UTIL_TraceRay( ray, fMask, mv->m_nPlayerHandle.Get(), collisionGroup, &pm );
-
+	ITraceFilter *pFilter = LockTraceFilter( collisionGroup );
+	if ( m_pTraceListData && m_pTraceListData->CanTraceRay( ray ) )
+	{
+		enginetrace->TraceRayAgainstLeafAndEntityList( ray, m_pTraceListData, fMask, pFilter, &pm );
+	}
+	else
+	{
+		enginetrace->TraceRay( ray, fMask, pFilter, &pm );
+	}
+	UnlockTraceFilter( pFilter );
 }
 
 

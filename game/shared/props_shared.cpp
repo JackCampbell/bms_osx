@@ -604,6 +604,27 @@ public:
 		{
 			UTIL_StringToVector( pModel->velocity.Base(), pValue );
 		}
+		else if ( !strcmpi( pKey, "particle" ) )
+		{
+			Q_strncpy( pModel->szParticleName, pValue, sizeof(pModel->szParticleName) );
+		}
+		else if ( !strcmpi( pKey, "sound" ) )
+		{
+			Q_strncpy( pModel->szSoundName, pValue, sizeof(pModel->szSoundName) );
+		}
+		else if ( !strcmpi( pKey, "effect_only" ) )
+		{
+			pModel->bEffectOnly = V_atoi( pValue ) > 0;
+		}
+		else if ( !strcmpi( pKey, "random_velocity" ) )
+		{
+			sscanf( pValue, "%f %f", &pModel->flRandomVelocityMin, &pModel->flRandomVelocityMax );
+			pModel->bRandomVelocity = true;
+		}
+		else if ( !strcmpi( pKey, "odds" ) )
+		{
+			pModel->nOdds = V_atoi( pValue );
+		}
 	}
 	virtual void SetDefaults( void *pData ) 
 	{
@@ -622,6 +643,13 @@ public:
 		pModel->placementIsBone = false;
 		pModel->mpBreakMode = MULTIPLAYER_BREAK_DEFAULT;
 		pModel->velocity = vec3_origin;
+		pModel->bEffectOnly = false;
+		pModel->szParticleName[0] = 0;
+		pModel->szSoundName[0] = 0;
+		pModel->nOdds = 100;
+		pModel->bRandomVelocity = false;
+		pModel->flRandomVelocityMin = 0.0f;
+		pModel->flRandomVelocityMax = 0.0f;
 		m_wroteCollisionGroup = false;
 	}
 
