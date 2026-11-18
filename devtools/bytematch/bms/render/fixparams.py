@@ -26,7 +26,7 @@ def main():
     retail = [(ad, name, replay(M, ad, size)) for ad, name, size in init_functions(M)]
     retail = [r for r in retail if r[2]]
     for path in a.files:
-        txt = open(path).read()
+        txt = open(path, encoding='latin-1').read()
         blocks = list(BLOCK.finditer(txt))
         if len(blocks) != 1:
             print(f"{path}: {len(blocks)} param blocks, skipped")
@@ -81,7 +81,7 @@ def main():
         print(f"{path}: retail {name or hex(ad)} score {score(ps):.2f} +{added} -{removed} ~{changed}")
         if not a.dry_run and (added or removed or changed):
             txt = txt[:b.start(3)] + '\n'.join(new) + txt[b.end(3):]
-            open(path, 'w').write(txt)
+            open(path, 'w', encoding='latin-1').write(txt)
 
 
 if __name__ == '__main__':
