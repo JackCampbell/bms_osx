@@ -46,7 +46,7 @@ void IVP_Compact_Edge::byte_swap()
 
 #if defined (__POWERPC__) || defined (_X360)
 
-#elif defined (WIN32)
+#elif defined (WIN32) || defined (POSIX)
 
 	uint bitfield0 = (bitfields & 0x0000FFFF) << 16;
 	uint bitfield1 = (bitfields & 0x7FFF0000) >> 15;
@@ -89,7 +89,7 @@ void IVP_Compact_Triangle::byte_swap()
 
 #if defined (__POWERPC__) || defined (_X360)
 
-#elif defined (WIN32)
+#elif defined (WIN32) || defined (POSIX)
 
 	uint bitfield0 = (bitfields & 0x00000FFF) << 20;
 	uint bitfield1 = (bitfields & 0x00FFF000) >> 4;
@@ -150,7 +150,7 @@ void IVP_Compact_Ledge::byte_swap()
 
 #if defined (__POWERPC__) || defined (_X360)
 
-#elif defined (WIN32)
+#elif defined (WIN32) || defined (POSIX)
 
 	uint bitfield0 = bitfields << 24;
 	uint bitfield00 = bitfield0 & 0x03000000;
@@ -234,12 +234,12 @@ void IVP_Compact_Ledge::byte_swap_all(IVP_U_BigVector<IVP_Compact_Poly_Point>* p
 		ProcessPoint( points[i1], pre_swapped_points);
 		ProcessPoint( points[i2], pre_swapped_points);
 
-#if defined (WIN32) && !defined (_X360)
+#if ( defined (WIN32) || defined (POSIX) ) && !defined (_X360)
 		triangles[j].byte_swap();
 #endif
 	}
 
-#if defined (WIN32) && !defined (_X360)
+#if ( defined (WIN32) || defined (POSIX) ) && !defined (_X360)
 	byte_swap();
 #endif
 }
@@ -296,7 +296,7 @@ void IVP_Compact_Ledgetree_Node::byte_swap_all(IVP_U_BigVector<IVP_Compact_Poly_
 		const_cast<IVP_Compact_Ledgetree_Node*>(r)->byte_swap_all(pre_swapped_points);
 	}
 
-#if defined WIN32 && !defined(_X360)
+#if ( defined WIN32 || defined POSIX ) && !defined(_X360)
 	const IVP_Compact_Ledge* ledge = get_compact_hull(); //returns const only?!
 	if(ledge != NULL)
 	{

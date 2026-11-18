@@ -30,7 +30,7 @@ void IVP_Compact_Surface::byte_swap()
 
 #if defined (__POWERPC__) || defined (_X360)
 	
-#elif defined (WIN32)
+#elif defined (WIN32) || defined (POSIX)
 
 	uint bitfield0 = bitfields << 24;
 	uint bitfield1 = bitfields >> 8;
@@ -65,27 +65,16 @@ void IVP_Compact_Surface::byte_swap_all(IVP_BOOL swap_points, int point_estimate
 			// IVP_U_BigVector is a pointer array
 			IVP_U_BigVector<IVP_Compact_Poly_Point> swapped_points(point_estimate);
 
-			const IVP_Compact_Ledge* ledge = ltn->get_compact_hull(); //returns const only?!
-
-			if(ledge != NULL)
-			{
-				//
-				// just swap the convex hull ledge, no recursion
-				//
-				const_cast<IVP_Compact_Ledge*>(ledge)->byte_swap_all(&swapped_points);
-			}
-
 			//
 			// recursively swap the ledgetree
 			//
 			const_cast<IVP_Compact_Ledgetree_Node*>(ltn)->byte_swap_all(&swapped_points);
-			printf("Found %d unique points\n", swapped_points.len());
 		}
 		else
 			const_cast<IVP_Compact_Ledgetree_Node*>(ltn)->byte_swap_all(NULL);
 	}
 
-#if defined (WIN32)
+#if defined (WIN32) || defined (POSIX)
 	byte_swap();
 #endif
 }
