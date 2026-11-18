@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build and measure the render modules without _srv twins (stripped; names from the symbol
 # survey's maps). usage: render.sh <tag> [module ...]     modules: togl shaderapidx9 dbg dx9
-# (default all). Env: NOBUILD=1 (measure existing objects), JOBS (default 6),
+# (default all). Env: NOBUILD=1 (measure existing objects), JOBS (default 3),
 # BASE (directory with <module>.json of an earlier run, for per-object deltas).
 # Results: obj_logs/res/<tag>/<module>.json and a per-object table per module.
 #
@@ -26,7 +26,7 @@ fi
 # image_env.sh ends in `[ -d /standins/syslib ] && export ...`: sourced under set -e without the
 # stand-in mount, it returns 1 and the container exits before make.
 tail -1 "$RB/image_env.sh" | grep -qx true || echo true >> "$RB/image_env.sh"
-export SRC JOBS=${JOBS:-6}
+export SRC JOBS=${JOBS:-3}
 
 build() { [ -n "$NOBUILD" ] && return; rm -rf "$1/obj_$2"; "$RB/build_batch.sh" "$2" "$1:$3"
   grep -E ' error:' "obj_logs/build_$(echo $1 | tr / _)_$2.log" | sed 's|/workspace/src/||' | sort -u | head -15; }

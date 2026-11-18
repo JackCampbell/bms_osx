@@ -339,6 +339,7 @@ COpenGLEntryPoints::COpenGLEntryPoints()
 	, m_nOpenGLVersionMinor(GetOpenGLVersionMinor())
 	, m_nOpenGLVersionPatch(GetOpenGLVersionPatch())
 	, m_bHave_OpenGL(CheckBaseOpenGLVersion())  // may reset to false as these lookups happen.
+	, m_bUseBoneUniformBuffers(true)
 #define GL_EXT(x,glmajor,glminor) , m_bHave_##x(CheckOpenGLExtension(#x, glmajor, glminor))
 #define GL_FUNC(ext,req,ret,fn,arg,call) , fn(#fn, m_bHave_##ext)
 #define GL_FUNC_VOID(ext,req,fn,arg,call) , fn(#fn, m_bHave_##ext)
