@@ -14,6 +14,7 @@ ConVar sk_beneathicle_bite_dmg_to_player( "sk_beneathicle_bite_dmg_to_player", "
 class CNPC_Beneathticle : public CAI_BaseNPC
 {
 public:
+	CNPC_Beneathticle();
 	DECLARE_CLASS( CNPC_Beneathticle, CAI_BaseNPC );
 	DECLARE_SERVERCLASS();
 	DECLARE_DATADESC();
@@ -71,7 +72,7 @@ void CNPC_Beneathticle::Activate()
 
 Class_T CNPC_Beneathticle::Classify()
 {
-	return BaseClass::Classify();
+	return CLASS_BARNACLE;
 }
 
 void CNPC_Beneathticle::Event_Killed( CTakeDamageInfo const& a0 )
@@ -142,3 +143,6 @@ LINK_ENTITY_TO_CLASS( npc_beneathticle, CNPC_Beneathticle );	// sizeof 3748
 AI_BEGIN_CUSTOM_NPC( npc_cnpc_beneathticle, CNPC_Beneathticle )
 AI_END_CUSTOM_NPC()
 
+CNPC_Beneathticle::CNPC_Beneathticle()
+{
+}

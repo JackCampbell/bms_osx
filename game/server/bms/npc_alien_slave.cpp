@@ -40,6 +40,7 @@ ConVar sk_alien_slave_remain_possessed( "sk_alien_slave_remain_possessed", "1", 
 class CNPC_AlienSlave : public CAI_BaseActor
 {
 public:
+	CNPC_AlienSlave();
 	DECLARE_CLASS( CNPC_AlienSlave, CAI_BaseActor );
 	DECLARE_SERVERCLASS();
 	DECLARE_DATADESC();
@@ -366,4 +367,8 @@ AI_END_CUSTOM_NPC()
 bool CNPC_AlienSlave::IsPossessed() const
 {
 	return m_bIsPossessed;
+}
+
+CNPC_AlienSlave::CNPC_AlienSlave()
+{
 }
