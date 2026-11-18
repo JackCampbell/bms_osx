@@ -333,7 +333,7 @@ EXPOSE_SINGLE_INTERFACE_GLOBALVAR( CShaderDeviceEmpty, IShaderDevice,
 //-----------------------------------------------------------------------------
 // The DX8 implementation of the shader device
 //-----------------------------------------------------------------------------
-class CShaderDeviceMgrEmpty : public IShaderDeviceMgr
+class CShaderDeviceMgrEmpty : public CBaseAppSystem< IShaderDeviceMgr >
 {
 public:
 	// Methods of IAppSystem
