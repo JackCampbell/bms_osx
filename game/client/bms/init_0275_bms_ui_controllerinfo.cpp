@@ -562,3 +562,55 @@ void ProxyUI_OnDisconnectFromServer()
 ProxyUIEngineClient::~ProxyUIEngineClient()
 {
 }
+
+int ProxyUI_GetServerFilters( MatchMakingKeyValuePair_t **ppFilters )
+{
+	static CUtlVector< MatchMakingKeyValuePair_t > s_Filters;
+	if ( s_Filters.Count() == 0 )
+	{
+		MatchMakingKeyValuePair_t filter;
+		V_snprintf( filter.m_szKey, sizeof( filter.m_szKey ), "gamedir" );
+		V_snprintf( filter.m_szValue, sizeof( filter.m_szValue ), "%s", V_UnqualifiedFileName( BMSGameUI()->GetEngine()->GetGameDirectory() ) );
+		s_Filters.AddToTail( filter );
+		V_snprintf( filter.m_szKey, sizeof( filter.m_szKey ), "version_match" );
+		V_snprintf( filter.m_szValue, sizeof( filter.m_szValue ), "%s", BMSGameUI()->GetEngine()->GetProductVersionString() );
+		s_Filters.AddToTail( filter );
+	}
+	*ppFilters = s_Filters.Base();
+	return s_Filters.Count();
+}
+
+void *ProxyUIEngineClient::RequestFavoritesServerList()
+{
+	MatchMakingKeyValuePair_t *pFilters;
+	int nFilters = ProxyUI_GetServerFilters( &pFilters );
+	return BMSGameUI()->GetSteamMatchmakingServers()->RequestFavoritesServerList( GetSteamApplicationId(), &pFilters, nFilters, BMSGameUI() );
+}
+
+void *ProxyUIEngineClient::RequestFriendsServerList()
+{
+	MatchMakingKeyValuePair_t *pFilters;
+	int nFilters = ProxyUI_GetServerFilters( &pFilters );
+	return BMSGameUI()->GetSteamMatchmakingServers()->RequestFriendsServerList( GetSteamApplicationId(), &pFilters, nFilters, BMSGameUI() );
+}
+
+void *ProxyUIEngineClient::RequestHistoryServerList()
+{
+	MatchMakingKeyValuePair_t *pFilters;
+	int nFilters = ProxyUI_GetServerFilters( &pFilters );
+	return BMSGameUI()->GetSteamMatchmakingServers()->RequestHistoryServerList( GetSteamApplicationId(), &pFilters, nFilters, BMSGameUI() );
+}
+
+void *ProxyUIEngineClient::RequestInternetServerList()
+{
+	MatchMakingKeyValuePair_t *pFilters;
+	int nFilters = ProxyUI_GetServerFilters( &pFilters );
+	return BMSGameUI()->GetSteamMatchmakingServers()->RequestInternetServerList( GetSteamApplicationId(), &pFilters, nFilters, BMSGameUI() );
+}
+
+void *ProxyUIEngineClient::RequestSpectatorServerList()
+{
+	MatchMakingKeyValuePair_t *pFilters;
+	int nFilters = ProxyUI_GetServerFilters( &pFilters );
+	return BMSGameUI()->GetSteamMatchmakingServers()->RequestSpectatorServerList( GetSteamApplicationId(), &pFilters, nFilters, BMSGameUI() );
+}
