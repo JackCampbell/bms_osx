@@ -59,6 +59,9 @@ class IFileList;
 class CRenamedRecvTableInfo;
 class CMouthInfo;
 class IConVar;
+class IClientEntity;
+class ICollideable;
+class IClientNetworkable;
 
 //-----------------------------------------------------------------------------
 // Purpose: This data structure is filled in by the engine when the client .dll requests information about
@@ -185,7 +188,7 @@ struct OcclusionParams_t
 #define VENGINE_CLIENT_RANDOM_INTERFACE_VERSION	"VEngineRandom001"
 
 // change this when the new version is incompatable with the old
-#define VENGINE_CLIENT_INTERFACE_VERSION		"VEngineClient014"
+#define VENGINE_CLIENT_INTERFACE_VERSION		"VEngineClient015"
 #define VENGINE_CLIENT_INTERFACE_VERSION_13		"VEngineClient013"
 
 //-----------------------------------------------------------------------------
@@ -270,6 +273,8 @@ public:
 	// Given the string pBinding which may be bound to a key, 
 	//  returns the string name of the key to which this string is bound. Returns NULL if no such binding exists
 	virtual	const char			*Key_LookupBinding( const char *pBinding ) = 0;
+	// Writes every key bound to the command into pszOut
+	virtual int					Key_LookupBindingList( const char *pBinding, char *pszOut, int nOutLen ) = 0;
 
 	// Given the name of the key "mouse1", "e", "tab", etc., return the string it is bound to "+jump", "impulse 50", etc.
 	virtual const char			*Key_BindingForKey( ButtonCode_t code ) = 0;
@@ -354,6 +359,8 @@ public:
 	// Get the name of the current map
 	virtual void GetChapterName( char *pchBuff, int iMaxLength ) = 0;
 	virtual char const	*GetLevelName( void ) = 0;
+	// "dedicated" on a dedicated server, else the map name without path and extension
+	virtual char const	*GetLevelNameShort( void ) = 0;
 	virtual int	GetLevelVersion( void ) = 0;
 #if !defined( NO_VOICE )
 	// Obtain access to the voice tweaking API
@@ -474,6 +481,7 @@ public:
 	// returns if the loaded map was processed with HDR info. This will be set regardless
 	// of what HDR mode the player is in.
 	virtual bool MapHasHDRLighting(void) = 0;
+	virtual bool MapHasLightMapAlphaData(void) = 0;
 
 	virtual int	GetAppID() = 0;
 
@@ -548,6 +556,7 @@ public:
 	//  returns the string name of the key to which this string is bound. Returns NULL if no such binding exists
 	// Unlike Key_LookupBinding, leading '+' characters are not stripped from bindings.
 	virtual	const char		*Key_LookupBindingExact( const char *pBinding ) = 0;
+	virtual	int				Key_LookupBindingListExact( const char *pBinding, char *pszOut, int nOutLen ) = 0;
 	
 	virtual void			AddPhonemeFile( const char *pszPhonemeFile ) = 0;
 	virtual float			GetPausedExpireTime( void ) = 0;
@@ -575,6 +584,23 @@ public:
 	virtual void DisconnectInternal() = 0;
 
 	virtual int GetInstancesRunningCount( ) = 0;
+
+	// VEngineClient015 (Black Mesa). Names in brackets are the engine functions the slot wraps;
+	// UnknownNNN are slots whose purpose is not recovered yet (NNN = vtable slot).
+	virtual void SolidMoved( IClientEntity *pSolidEnt, ICollideable *pSolidCollide, const Vector *pPrevAbsOrigin, bool accurateBboxTriggerChecks ) = 0;
+	virtual void TriggerMoved( IClientEntity *pTriggerEnt, bool accurateBboxTriggerChecks ) = 0;
+	virtual bool IsConnectedToVACSecureServer() = 0;	// [Steam3Client()]
+	virtual void Unknown152() = 0;						// empty
+	virtual void DecayLights() = 0;						// [CL_DecayLights]
+	virtual bool Unknown154() = 0;
+	virtual bool IsTransitioningToLoad() = 0;			// [HostState_IsTransitioningToLoad]
+	virtual void Unknown156( void *p1, void *p2 ) = 0;
+	virtual void Unknown157( void *p1, void *p2 ) = 0;
+	virtual int Unknown158() = 0;
+	virtual bool IsSecureServerAllowed() = 0;			// [Host_IsSecureServerAllowed]
+	virtual int Unknown160() = 0;
+	virtual int Unknown161() = 0;
+	virtual void *Unknown162() = 0;
 };
 
 
@@ -584,10 +610,12 @@ public:
 abstract_class IBaseClientDLL
 {
 public:
-	// Called once when the client DLL is loaded
-	virtual int				Init( CreateInterfaceFn appSystemFactory, 
-									CreateInterfaceFn physicsFactory,
-									CGlobalVarsBase *pGlobals ) = 0;
+	// Connect appsystem components, get global interfaces, don't run any other init code
+	virtual int				Connect( CreateInterfaceFn appSystemFactory, CGlobalVarsBase *pGlobals ) = 0;
+	virtual void            Disconnect() = 0;
+
+	// run other init code here
+	virtual int				Init( CreateInterfaceFn appSystemFactory, CGlobalVarsBase *pGlobals ) = 0;
 
 	virtual void			PostInit() = 0;
 
@@ -789,9 +817,15 @@ public:
 	virtual bool DisconnectAttempt( void ) = 0;
 
 	virtual bool IsConnectedUserInfoChangeAllowed( IConVar *pCvar ) = 0;
+
+	// VClient018 (Black Mesa): slots 79 and 80 are not recovered yet (NNN = vtable slot);
+	// the engine's ClientDLL_DeleteNetworkedEntity hands the networkable to slot 81
+	virtual void			Unknown079( void *p1, void *p2 ) = 0;
+	virtual void			Unknown080() = 0;
+	virtual void			DeleteNetworkedEntity( IClientNetworkable *pNetworkable ) = 0;
 };
 
-#define CLIENT_DLL_INTERFACE_VERSION		"VClient017"
+#define CLIENT_DLL_INTERFACE_VERSION		"VClient018"
 
 //-----------------------------------------------------------------------------
 // Purpose: Interface exposed from the client .dll back to the engine for specifying shared .dll IAppSystems (e.g., ISoundEmitterSystem)
