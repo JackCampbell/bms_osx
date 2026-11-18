@@ -1,0 +1,18 @@
+exact 17901 / 20628 -> 17914 / 20628: +15 -2 (net +13)
++ baseanimating.o _ZN14CBaseAnimating16CalculateIKLocksEf
++ baseflex.o _ZN14CEntityFactoryI18CGenericFlexCyclerE6CreateEPKc
++ baseflex.o _ZN14CEntityFactoryI9CBaseFlexE6CreateEPKc
++ baseflex.o _ZN9CBaseFlexC1Ev
++ baseflex.o _ZN9CBaseFlexC2Ev
++ beam_shared.o _ZN14CEntityFactoryI5CBeamE6CreateEPKc
++ beam_shared.o _ZN5CBeamC1Ev
++ beam_shared.o _ZN5CBeamC2Ev
++ env_screenoverlay.o _ZN14CEntityFactoryI17CEnvScreenOverlayE6CreateEPKc
++ func_breakablesurf.o _ZN14CEntityFactoryI17CBreakableSurfaceE6CreateEPKc
++ obstacle_pushaway.o _Z15GetPushawayEntsP20CBaseCombatCharacterPP11CBaseEntityifiP19CPushAwayEnumerator
++ physics_npc_solver.o _ZN17CPhysicsNPCSolver14IsIntersectingEv
++ point_posecontroller.o _ZN14CEntityFactoryI15CPoseControllerE6CreateEPKc
++ script_intro.o _ZN14CEntityFactoryI12CScriptIntroE6CreateEPKc
++ triggers.o _ZL38TestEntityTriggerIntersection_AccurateP11CBaseEntityS0_
+- baseanimating.o _ZN14CBaseAnimating30GetInputDispatchEffectPositionEPKcR6VectorR6QAngle
+- baseanimating.o _ZN14CBaseAnimating6ScorchEii

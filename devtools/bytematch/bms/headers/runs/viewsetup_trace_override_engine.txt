@@ -1,0 +1,23 @@
+exact 10010 / 10978 -> 10032 / 10978: +22 -0 (net +22)
++ enginetool.o _ZN11CEngineTool13GetPlayerViewER10CViewSetupiiii
++ enginetrace.o _ZN12CEngineTrace16ClipTraceToTraceER10CGameTracePS0_
++ enginetrace.o _ZN12CEngineTrace17ClipRayToHitboxesERK5Ray_tjP12ICollideableP10CGameTrace
++ gl_rmain.o _ZN7CRender10ViewAnglesEv
++ gl_rmain.o _ZN7CRender10ViewMatrixEv
++ gl_rmain.o _ZN7CRender10ViewOriginEv
++ gl_rmain.o _ZN7CRender11SetViewportEiiii
++ gl_rmain.o _ZN7CRender12OnViewActiveEP6VPlane
++ gl_rmain.o _ZN7CRender14ViewGetCurrentEv
++ gl_rmain.o _ZN7CRender15ExtractMatricesEv
++ gl_rmain.o _ZN7CRender15GetFovViewmodelEv
++ gl_rmain.o _ZN7CRender15ScreenTransformERK6VectorPS0_
++ gl_rmain.o _ZN7CRender19WorldToScreenMatrixEv
++ gl_rmain.o _ZN7CRender20ExtractFrustumPlanesEP6VPlane
++ gl_rmain.o _ZN7CRender25OrthoExtractFrustumPlanesEP6VPlane
++ gl_rmain.o _ZN7CRender6GetFovEv
++ gl_rmain.o _ZN7CRenderC2Ev
++ gl_rmain.o _ZN9CUtlStackIN7CRender11ViewStack_tE10CUtlMemoryIS1_iEE4PushEv
++ r_areaportal.o _GLOBAL__sub_I_r_areaportal.cpp
++ r_areaportal.o _ZL26R_SetupVisibleAreaFrustumsv
++ shadowmgr.o _Z20ExtractFrustumPlanesP6VPlanef
++ shadowmgr.o _Z27ConstructNearAndFarPolygonsP6VectorS0_f

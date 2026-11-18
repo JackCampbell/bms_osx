@@ -38,7 +38,8 @@ engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
 | cb-npc1-const-flags, cb-world-headers (const.h part) | superseded by (25) | same effect with `#if 0` |
 | cb-weapons-networkvar | applied (26) | |
 | cb-npc1-networkvar-set, server-r2-networkvar-set | subsumed by (26) | the `Set()` half |
-| cb-npc2 array setter suggestion | open | no retail evidence for `CNetworkArray` yet |
+| cb-npc2-networkvar-array-set (bms-cb-npc2-r2) | withdrawn by bms-cb-npc2-r2; also measured -30 here | retail still calls memcmp in the array setter (server_srv alone: 17586 -> 17563, +7 -30) |
+| cb-npc2-networkvar-noconstruct (bms-cb-npc2-r2) | already in (26) | same as the cb-weapons and client lanes' change |
 | bms-client-iclientrenderable | already in (8) | identical to engine-staticprops' part |
 | cb-weapons-IAppSystem | superseded by (1) | measuring aid only |
 | cb-ai-zz-collisionproperty-uint, cb-world-server, cb-ai-nextbot/takedamageinfo, cb-npc1-class_t/collision-groups/cond-hear-grenade, cb-weapons-igamemovement | not mine | `game/` |
@@ -46,6 +47,30 @@ engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
 | matsys-bitmap | not mine | `bitmap/` (unowned) |
 | ui-engineclient015 | applied with one correction (28) | `IsInCommentaryMode` is not an interface slot (retail `IVEngineClient` 163 slots) |
 | ui-igameui, ui-inputsystem | applied (28) | need bms-ui-r2's gameui/inputsystem in the same merge |
+| bms-client-networkvar-noconstruct (bms-client-r2) | already in (26) | same change; server_srv +482/-21 with `!=` |
+| bms-client-iclientrenderable (bms-client-r2) | already in (8) | identical |
+| bms-client-viewsetup.md (bms-client-r2) | applied (30) | CS:GO members fit every retail constructor store; 328 bytes |
+| small-gametrace-worldsurfaceindex, small-istudiorender-overridetype | applied (31) | measured across engine, engine_srv, server_srv, vphysics_srv, studiorender_srv |
+| render-headers-shader-macros, render-headers-gbuffer-flag, render-headers-renderparm-wind (bms-render-r2 9d859c3a) | applied (32) | block shaderapidx9 and the shader DLLs in the integrated tree |
+| tier-appsystemgroup, tier-filesystem-init-posix (bms-tier-r3 6f2e8f2d) | see (33) | |
+| tier-imesh-end-nullcheck (bms-tier-r3 0889a5b6) | applied (34) | string in retail engine_srv; renderutils.o 14 -> 25 of 25 |
+| tier-iprecachesystem-include-case | applied (34) | also fixed in iresourceaccesscontrol.h |
+| tier-launcher-currentstage | same as headers-appsystemgroup-launcher.patch | not mine (launcher/) |
+| small-vtx-vertex-int (bms-small-r2 83a1210c) | applied (34) | datacache_srv +5/-2 (bms-small-r2) |
+| server-r2-networkarray-construct | applied (34) | arrays not zeroed either (server-r2, client-r2, cb-npc2-r2) |
+| ccl-world-b-headers, ccl-world-b-ivrenderview (bms-ccl-world-b 352a7ad2) | applied (34) | engine side: headers-ivrenderview-engine.patch |
+| engine-iprediction-server-ticks, engine-igametypes, engine-sourceappinfo-bms (bms-engine-r3 74d26394) | applied (34) | |
+| engine-viewsetup-csgo | already in (30) | same layout (0x148) |
+| server-r2-ivdebugoverlay-screentextline (bms-server-r2 b796ca71) | applied (35) | engine forwarder in headers-ivdebugoverlay-engine.patch |
+| small-wf-headers (bms-small-r2 5a5d9513) | interfaces.h, ip4.h applied (a8b0a3ba); convar.h, strtools.h not mine | 27 version strings equal the subsystem headers; retail has VP4001 only |
+| CS:GO CTraceListData for EngineTrace004 (bms-engine-r3) | applied (36) | engine-gametrace-tracelistdata: the class stays engine-internal (f30fbcb2), `gametrace.h` keeps `ITraceListData` only |
+| engine-ienginetrace-getbrushinfo, engine-dt-send-netvar-flags (bms-engine-r3 cf383645) | applied (36) | flags patch fixes the changelevel crash; first half of the network-var port |
+| ui-engineclient015 (update), ui-vgui-surface (`DrawPrintText` bool), ui-animationcontroller (bms-ui-r2) | applied (36) | same text as integration 2 |
+| ui-engineclient015 rebased (bms-ui-r2 de8ae04f) | slots 156/157 already in (36); `IsInCommentaryMode` slot rejected again | no retail module calls `IVEngineClient` slot 163: the only `call *0x28c` sites in client, GameUI and GameUI2 are vgui_controls `Panel` code (`Panel` slot 163); it stays a `CEngineClient` virtual, same vtable |
+| ui-enginesound (bms-ui-r2) | waiting for the engine side (36) | integration 2 dropped it twice: `CEngineSoundClient/Server` still return void; header plus engine in `headers-enginesound-engine.patch` |
+| cb-ai-debugoverlay-persist (bms-cb-ai-r3), cb-weapons-dmxloader header part (bms-cb-weapons-r2) | applied (36) | `dmxloader/dmxelement.cpp` part is bms-tier-r3's |
+| ccl-world-a-iefx-bms-order (bms-ccl-world-a 41031430) | applied (36) | retail `CVEfx` has 7 interface slots |
+| bms-render-r2 dee70567, 0ded2637 (`public/togl`, committed on its branch) | taken (36) | integration 2 took them; libtogl 419 -> 492 / 551 |
 | server lane: `CSoundParameters` 172 bytes | no change needed | already 176 since (14); see below |
 
 ### CSoundParameters is 176 bytes
@@ -287,6 +312,178 @@ Retail's 13-slot table and per-panel `GameActionSet_t` returns (see the
 commit); the client name map's `GetAdditionalHeight` label for that slot is a
 misattribution. Client panels implement it instead (request README).
 
+### 28. `VEngineClient015`, `VClient018`, `IGameUI`, `IInputSystem` (857dfcee, 75c58406, 22110abb, bc56920d)
+
+- `IVEngineClient`: bms-ui-r2's 164-slot recovery without its last slot
+  (`IsInCommentaryMode` is `CEngineClient`'s own virtual; retail interface
+  163 slots). Retail callees confirm the named appended slots
+  (`CL_SolidMoved`, `CL_TriggerMoved`, `Steam3Client`, `CL_DecayLights`,
+  `HostState_IsTransitioningToLoad`, `Host_IsSecureServerAllowed`).
+- `IBaseClientDLL` VClient018: CS:GO `Connect`/`Disconnect` first,
+  CS:GO two-argument `Init`, three retail-only slots at the end (81 =
+  `DeleteNetworkedEntity`, called by the engine's
+  `ClientDLL_DeleteNetworkedEntity`). Retail engine.so calls slot 0 from
+  `ClientDLL_Connect` (0x2d8c50) and slot 1 from `ClientDLL_Disconnect`
+  (0x2d8c90) and `ClientDLL_Unload`; both helpers are called from
+  `CModAppSystemGroup`.
+- `IGameUI : IBaseInterface`, `OnLevelLoadingStarted( levelName,
+  bLocalServer, bShowProgressDialog )`; `IInputSystem` as bms-ui-r2 rebuilt
+  it.
+- Measured together with `headers-client-iface-engine.patch`: engine.so
+  (map) 9903 -> 10009 / 10978 (+107, -1: `CEngineVGui::SystemNotification`),
+  engine_srv 6234 -> 6242 (+8). The layout check now passes
+  `IBaseClientDLL`, `IGameUI` and `IInputSystem`.
+
+### 29. `ITraceListData` in `gametrace.h`; `vector4d.h` out of `cmodel.h`'s chain (19cfe694)
+
+bms-ui-r2 and the engine lane saw two extra static initializers
+(`vec4_origin`, `vec4_invalid` from `mathlib/vector4d.h`). Round 1's
+`gametrace.h` included `engine/IEngineTrace.h`, which includes
+`vector4d.h`. CS:GO declares `ITraceListData` in `gametrace.h` instead; done
+the same way. Tested and rejected: also dropping `vector4d.h` from
+`bspfile.h` (moving `CDispMultiBlend` to `builddisp.h`) lost 8 engine_srv
+initializers that retail has (those TUs reach `vector4d.h` through
+`iservernetworkable.h` -> `bspfile.h`, as in CS:GO). Result: engine_srv and
+engine.so +1 each (`spatialpartition.o`), 0 lost. bms-ui-r2's inputsystem
+still gets the constants through `eiface.h` -> ... -> `bspfile.h`; the same
+chain exists in CS:GO, so retail inputsystem.cpp probably doesn't include
+`eiface.h` (bms-ui-r2 to check).
+
+### Network vars: what is and isn't settled (bms-cb-npc2-r2 question)
+
+- `CNetworkVarBase::Set` with `!=` and no value construction: in (26).
+  Retail's float store is `comiss` + `je` over the change call (fast-math
+  `!=`), e.g. `CAI_Navigator::MoveClimb` at 0x4c44df.
+- `CNetworkArray::Set` keeps `memcmp` (bms-cb-npc2-r2 confirmed retail calls
+  memcmp there; `!=` lost 30 server functions here).
+- Retail keeps the per-variable changers out of line (61 distinct
+  `NetworkVar_*::NetworkStateChanged` functions in server_srv, e.g.
+  `NetworkVar_m_flGravity::NetworkStateChanged(void*)`, 36 bytes, a virtual
+  call to `NetworkStateChanged_m_flGravity`); ours inlines all but 18. Retail
+  also has CS:GO's two-argument changer
+  (`NetworkVar_m_vecVelocity::NetworkStateChanged(void*, void*)`), and the
+  datatables lane's vector SendProp offset flags 1/3/5 are CS:GO's
+  `NETWORKVAR_IS_A_VECTOR`/`_XYZ_FLAG`/`_XY_SEPARATEZ_FLAG`, so Black Mesa's
+  `networkvar.h` is CS:GO-era. Switching `NETWORK_VAR_END` to CS:GO's
+  two-argument form alone changed nothing (server_srv identical, still 18
+  out-of-line changers). In `MoveClimb` the change path is the fall-through,
+  so it is the changer's inlining, not block placement, that differs; the
+  cause is open. Next step: port CS:GO's network var classes and the
+  `SENDINFO` flag encoding together (`public/networkvar.h`,
+  `public/dt_send.h`), which also addresses the SendProp offset flags.
+
+### 30. `CViewSetup` with CS:GO's custom view/projection matrices and CSM fields
+
+bms-client-r2: retail `CViewRender::CViewRender` builds its views at a
+0x148 stride. Our SDK MP layout matches retail up to the ortho floats; CS:GO's
+`m_bCustomViewMatrix` + `matrix3x4_t`, `m_bCustomProjMatrix` + `VMatrix` and
+`const CVolumeCuller *m_pCSMVolumeCuller` (Valve text, Kisak-Strike 4c2fdc3
+public/view_shared.h) then put every later member on a retail store: 56,
+108, 176 (NULL), 228, 232 (aspect 0.0f), 236, 256 (bloom = 1), 257, 258, the
+`VMatrix` at 260, a 1-bit field at 324 cleared with `andb $-2` (CS:GO's
+`m_bCSMView:1`) and a byte at 325 (`m_bUnknown325`). sizeof 328 (clang
+probe). Constructor statements follow retail's store order.
+
+### 31. `CGameTrace::worldSurfaceIndex`, `OverrideType_t` (e189700d, f84fa71e)
+
+Measured together with (30) on int-1 25e6a604: engine_srv 6243 -> 6245,
+engine.so 10010 -> 10032 (+20 view-side from (30), +2 enginetrace.o),
+server_srv 17592 -> 17597 (+6 -1), vphysics_srv 1337 -> 1339 (+3 -1),
+studiorender_srv 906 unchanged (its gains need bms-small-r2's
+studiorender code). Lists: `runs/viewsetup_trace_override_*.txt`.
+
+### 32. bms-render-r2's shader headers (13d2a65e, 76af0857, e10c6772)
+
+CS:GO `shadercombosemantics.h` (byte for byte Kisak-Strike 4c2fdc3) and
+Crowbar's `cshader.h` dump macros, `MATERIAL_VAR2_USE_GBUFFER`,
+`GPU_GBUFFER_MODE_ON`, `CBaseShader::UsingGBuffer`,
+`VECTOR_RENDERPARM_WIND_DIRECTION` (10). Taken on bms-render-r2's
+measurements (stdshader_dx9 1394 -> 1740) so integration 2 can build the
+render modules; only shader DLLs and shaderapi include the changed parts.
+
+For bms-render-r2: the G-buffer, god-ray and CSM state structs
+(`GPU_GBufferState_t`, `GPU_GodRayState_t`, `GPU_GBCsmData_t`) still use
+placeholder member names. The CS:GO tree has no Crowbar G-buffer or god-ray
+state, so no names are recovered yet; this changelog will say so here when
+any are.
+
+### 33. CS:GO `IAppSystemGroup.h`, POSIX `FileSystem_GetFileSystemDLLName` (aa2f2972, f769fdb9)
+
+bms-tier-r3. With its appframework files and the launcher fix: launcher
+117 -> 118 / 118, dedicated_srv 1945 -> 1947, engine_srv +1, 0 lost
+(`runs/tier_r3_*.txt`).
+
+### 34. Backlog landed on the requesting lanes' measurements
+
+Committed without a measurement here, in this order: `CMeshBuilder::End`
+null-mesh `DevMsg` (1ddecc01), precache include case (f17531ae), arrays not
+zeroed (d95ffe38), VTX `Vertex_t` 32-bit `origMeshVertID` (63c21113),
+`ClientClass::m_pMapClassname` / `Ray_t::Init` order / 12-bit solid flags
+(8c1b3b93), `IVRenderView` top-view slots (7431dab3, engine stubs in
+`requests/headers-ivrenderview-engine.patch`), `IPrediction` server ticks
+(4e549a77), `IGameTypes` (6c4f20f6), `k_App_BMS` (6000142d). Measured afterwards as one batch on the merged tree (9b6a8c98 with the
+engine/launcher/appframework request overlays, the IVRenderView engine stubs
+and bms-engine-r3's PreEntityPacketReceived caller with 0 ticks), against
+the merged-tree run at f769fdb9: engine.so 10043 -> 10072 (+30 -1), engine_srv
+6249 -> 6255 (+6), server_srv 17901 -> 17914 (+15 -2), materialsystem_srv
+4344 -> 4351 (+7), studiorender_srv 906 -> 915 (+9; bytes 90.5 -> 97.2 %),
+datacache_srv 709 -> 712 (+5 -2), vphysics_srv 1353 -> 1354. Losses:
+StudioByteSwap::ByteswapVVD and ByteswapIKRules (VTX change, as bms-small-r2
+predicted), IterateLightmapSamples (engine disp.o), and
+CBaseAnimating::GetInputDispatchEffectPosition / Scorch. Lists:
+`runs/backlog_*.txt`.
+
+`CTraceListData` (bms-engine-r3): CS:GO's class (engine/cmodel_private.h in
+Kisak-Strike 4c2fdc3: two vtables, `CUtlVectorFixedGrowable` brush list 64,
+displacement list 32, entity and static-prop lists of 64
+`collideable_handleentity_t`, mins/maxs, `CEngineTrace *`, a bool) is
+exactly retail's 1352 bytes with our tier1 (clang probe). Every current
+engine user (enginetrace.cpp `SetupLeafAndEntityListRay/Box`,
+`TraceRayAgainstLeafAndEntityList`) uses the old members, so the header can't
+change alone. bms-engine-r3: send the enginetrace.cpp side (CS:GO bodies)
+as a request and the header lands in the same step.
+
+### 35. `IVDebugOverlay` slot 7: line-offset `AddScreenTextOverlay`
+
+From bms-server-r2: retail's `IVDebugOverlay` has an extra slot 7,
+`AddScreenTextOverlay( flXPos, flYPos, iLine, flDuration, r, g, b, a, text )`,
+after the SDK one (not in CS:GO), so every later slot is one further on.
+For bms-engine-r3: `CIVDebugOverlay` must implement it
+(`requests/headers-ivdebugoverlay-engine.patch` forwards to the existing
+`CDebugOverlay::AddScreenTextOverlay` with a line offset). For
+bms-client-r2: every `debugoverlay->` call past slot 6 shifts by 4 bytes on
+rebuild; nothing to change in client code unless it implements the
+interface.
+
+### 36. Intake after integration 2 started (e3234fc6 .. f1880f61)
+
+Scanned with `intake.sh` (new: lists every distinct request blob touching
+these paths with its state against HEAD: applied, applicable or conflict;
+blobs already decided are listed in `seen.txt`).
+
+- bms-engine-r3: SDK `CTraceListData` out of `gametrace.h` and `int
+  GetBrushInfo` (e3234fc6), landed in step with its EngineTrace004 port
+  (f30fbcb2, engine_srv +70 there). CS:GO network-var flags in
+  `SendProp::m_Offset` (40586d10): 194 retail server SendProps carry
+  `NETWORKVAR_*` values 1/3/5 in bits 20+, and our unmasked `GetOffset()`
+  crashed `SendTable_Encode` on changelevel; engine_srv +15, engine.so +12
+  on bms-engine-r3. The server side (`SENDINFO*` ORing in the flags) is the
+  network-var port below.
+- Integration 2 parity: bms-render-r2's `COpenGLEntryPoints` (866643fb),
+  bms-ui-r2's slot names / `DrawPrintText` bool / `CancelAnimation`
+  (21b235cf), CS:GO `NDEBUG_PERSIST_TILL_NEXT_SERVER` 0.01023f and the
+  32-byte `DmxElementUnpackStructure_t` (3bd758b6). The dmx struct is not
+  CS:GO's (CS:GO adds bitfield members, 40 bytes); bms-cb-weapons-r2's
+  retail tables are 32 bytes. bms-tier-r3 owns the matching
+  `CDmxElement::UnpackIntoStructure( pData, pUnpack, pszSuffix )` body.
+- `IVEfx` without `CL_AllocDlight`/`CL_AllocElight` in slots 4-5
+  (f1880f61); they stay at the end for SDK callers (resolves the `IVEfx`
+  item in "Not done").
+- Held: `int EmitAmbientSound` (ui-enginesound). The engine implementations
+  must change in the same merge; `requests/headers-enginesound-engine.patch`
+  carries both sides (CS:GO text: client returns `S_StartSound`, server
+  asserts and returns 0).
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
@@ -298,14 +495,8 @@ misattribution. Client panels implement it instead (request README).
 - `IClientEntityList` (retail 10 slots, ours 9) and
   `IClientLeafSystemEngine` (5, ours 4): one extra unnamed slot each,
   position unknown.
-- `CTraceListData`: retail allocates 1352 bytes (ours 56). CS:GO keeps it
-  engine-internal (`engine/cmodel_private.h`) with only `ITraceListData`
-  public; moving it needs the engine and server lanes in the same merge.
 - `VEngineClient015` slots 152, 154, 156-158, 160-162 stay unnamed: their
   retail bodies call unnamed engine functions or read globals, and CS:GO's
   `IVEngineClient` tail is in a different order.
-- `IVEfx`: retail `CVEfx` has 9 slots, ours 11 (the checker points at
-  `Draw_DecalIndexFromName` and `GetElightByKey`); left alone, SDK client
-  code calls them.
 - `CNetworkArray`: possibly `!=` and no construction too (cb-npc2); needs
   a retail array store to confirm.
