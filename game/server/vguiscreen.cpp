@@ -25,6 +25,7 @@ IMPLEMENT_SERVERCLASS_ST(CVGuiScreen, DT_VGuiScreen)
 	SendPropInt(SENDINFO(m_fScreenFlags), VGUI_SCREEN_MAX_BITS, SPROP_UNSIGNED ),
 	SendPropInt(SENDINFO(m_nOverlayMaterial), MAX_MATERIAL_STRING_BITS, SPROP_UNSIGNED ),
 	SendPropEHandle(SENDINFO(m_hPlayerOwner)),
+	SendPropBool(SENDINFO(m_bAcceptsInput)),
 END_SEND_TABLE();
 
 LINK_ENTITY_TO_CLASS( vgui_screen, CVGuiScreen );
@@ -45,6 +46,7 @@ BEGIN_DATADESC( CVGuiScreen )
 	DEFINE_KEYFIELD( m_flHeight, FIELD_FLOAT, "height" ),
 	DEFINE_KEYFIELD( m_strOverlayMaterial, FIELD_STRING, "overlaymaterial" ),
 	DEFINE_FIELD( m_hPlayerOwner, FIELD_EHANDLE ),
+	DEFINE_KEYFIELD( m_bAcceptsInput, FIELD_BOOLEAN, "acceptsinput" ),
 
 	DEFINE_INPUTFUNC( FIELD_VOID, "SetActive", InputSetActive ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "SetInactive", InputSetInactive ),

@@ -144,7 +144,7 @@ protected:
 	bool			m_bForceFriendlyFire;	// Ideally this would be a dmg type, but we can't add more
 
 	float			m_flDamageForForce;
-	int				m_iUnknown64;	// name unknown; zeroed by Init
+	float			m_flUnknown64;	// name unknown; zeroed by Init
 
 	ECritType		m_eCritType;
 
