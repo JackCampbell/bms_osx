@@ -279,7 +279,7 @@ bool CWeaponAR2::Reload( void )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-void CWeaponAR2::AddViewKick( void )
+void CWeaponAR2::AddViewKick( float flScale )
 {
 	#define	EASY_DAMPEN			0.5f
 	#define	MAX_VERTICAL_KICK	8.0f	//Degrees
