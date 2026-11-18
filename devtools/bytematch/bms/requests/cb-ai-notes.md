@@ -129,3 +129,17 @@ Return types of Black Mesa's brand-new virtuals were read from retail bodies; un
   `CBehaviorTreeNodeNPCTaskBase<HOST>` with `DEFINE_BEHAVIORTREEROOT_FIELDS()` /
   `DEFINE_BEHAVIORTREETASK_FIELDS()` (see the comment in `ai_behaviortreehost.h` for the typedef pattern;
   `TraverseKeyValuesNode` is still a stub).
+
+## bms-cb-weapons-r2
+
+- `bm_nav_mesh.cpp`/`bm_nav_area.cpp` (yours) have no headers. The director needs
+  `CBlackMesaNavMesh::CollectPlayerBaseAreas( CUtlVector<CBlackMesaNavArea *> & ) const`,
+  `CBlackMesaNavArea::FindRandomSpot() const` and `CBlackMesaNavArea::m_nNextGameVistedIndex`;
+  `director_scenario_survival.cpp` declares the first two classes locally until `bm_nav_mesh.h` exists.
+  Retail's `CNavArea::m_center` is at +0x2c (`SpawnPlayerBase` reads it there).
+
+## bms-server-r2 (CountdownTimer)
+
+- Same finding as cb-npc1's: retail `CountdownTimer` stores go through a real virtual
+  `NetworkStateChanged` call. It costs this lane the survival scenario and elimination scene
+  constructors, `OnSceneStarted` and `OnSceneCompleted`.
