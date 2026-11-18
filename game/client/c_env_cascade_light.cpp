@@ -1249,9 +1249,9 @@ void CCascadeLightManager::DrawTextDebugInfo()
 	uint m_nTotalCenterHalfDiagonalPassed = 0;
 
 	uint i;
-	for ( i = 0; i < 4; i++ )
+	for ( i = 0; i < 5; i++ )
 	{
-		CVolumeCuller &cascadeVolumeCuller = (i == 3) ? m_curViewModelState.m_CSMParallelSplit.GetLightState().m_CascadeVolumeCullers[0] : curState.m_CSMParallelSplit.GetLightState().m_CascadeVolumeCullers[i];
+		CVolumeCuller &cascadeVolumeCuller = (i == 4) ? m_staticState.m_CSMParallelSplit.GetLightState().m_CascadeVolumeCullers[0] : (i == 3) ? m_curViewModelState.m_CSMParallelSplit.GetLightState().m_CascadeVolumeCullers[0] : curState.m_CSMParallelSplit.GetLightState().m_CascadeVolumeCullers[i];
 		CVolumeCuller::CullCheckStats_t &cullStats = cascadeVolumeCuller.GetStats();
 		
 		ScreenText( 5, cur_y, 255, 95, 95, 255, "Cascade %u: Total AABB Cull Checks: %u, Passed: %u, Total World AABB Cull Checks: %u, Passed: %u", 
@@ -1400,12 +1400,13 @@ void CCascadeLightManager::EndReflectionView()
 void CCascadeLightManager::DumpStatus()
 {
 	Msg( "CSM enabled: %i\n", cl_csm_enabled.GetBool() );
+	Msg( "CSM Quality Mode: %i\n", cl_csm_qualitymode.GetInt() );
 	Msg( "Render targets allocated: %i\n", m_bRenderTargetsAllocated );
 	Msg( "Depth texture resolution: %i\n", m_nDepthTextureResolution );
 	Msg( "Hardware config supportsCascadedShadowMapping: %i\n", g_pMaterialSystemHardwareConfig->SupportsCascadedShadowMapping() );
 	Msg( "Hardware config supportsShadowDepthTextures: %i\n", g_pMaterialSystemHardwareConfig->SupportsShadowDepthTextures() );
 	Msg( "Hardware config SupportsBilinearPCFSampling: %i\n", g_pMaterialSystemHardwareConfig->SupportsBilinearPCFSampling() );
-	Msg( "Current actual CSM quality level (%i=highest, will be forced to 0 if HW doesn't support bilinear PCF): %i\n", CSMQUALITY_TOTAL_MODES - 1, GetCSMQualityMode() );
+	Msg( "Current actual CSM quality level (%i=highest, will be forced to 0 if HW doesn't support bilinear PCF): %i\n", CSMQUALITY_TOTAL_MODES, GetCSMQualityMode() );
 	Msg( "env_cascade_light entity exists: %i\n", C_CascadeLight::Get() != NULL );
 	if ( C_CascadeLight::Get() )
 	{
@@ -1433,10 +1434,10 @@ CSMQualityMode_t CCascadeLightManager::GetCSMQualityMode()
 	}
 
 	int nQualityMode = cl_csm_qualitymode.GetInt();
-	if ( mat_unlock_gfx_highend_unsupported.GetBool() )
-		nQualityMode = clamp( nQualityMode, 0, 4 );
-	else
+	if ( !mat_unlock_gfx_highend_unsupported.GetBool() )
 		nQualityMode = clamp( (float)nQualityMode, 0.0f, 3.0f );
+	else
+		nQualityMode = clamp( nQualityMode, 0, 4 );
 
 	if ( nQualityMode != cl_csm_qualitymode.GetInt() )
 		cl_csm_qualitymode.SetValue( nQualityMode );
