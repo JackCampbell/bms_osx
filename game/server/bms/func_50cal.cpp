@@ -1,0 +1,212 @@
+//========= Copyright Crowbar Collective, All rights reserved. ============//
+//
+// Purpose: Mounted .50 cal machine gun: a func_tank driving the dynamic prop it
+//			is parented to
+//
+//=============================================================================//
+
+#include "cbase.h"
+#include "func_tank.h"
+#include "props.h"
+#include "ammodef.h"
+#include "eventqueue.h"
+#include "effect_dispatch_data.h"
+#include "te_effect_dispatch.h"
+#include "particle_parse.h"
+#include "ipredictionsystem.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+static ConVar bm_50cal_scale( "bm_50cal_scale", "1.5", FCVAR_HIDDEN );
+
+static Vector g50CalSpread[] =
+{
+	vec3_origin,
+	VECTOR_CONE_3DEGREES,
+	VECTOR_CONE_5DEGREES,
+	VECTOR_CONE_10DEGREES,
+	VECTOR_CONE_20DEGREES,
+};
+#define MAX_FIRING_SPREADS ARRAYSIZE( g50CalSpread )
+
+#define FUNC50CAL_RETURN_SPEED	0.1f
+
+class CFunc50Cal : public CFuncTank
+{
+public:
+	DECLARE_CLASS( CFunc50Cal, CFuncTank );
+	DECLARE_DATADESC();
+
+	virtual void MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int iTracerType );
+	void InputStopFiring( inputdata_t &inputdata );
+	virtual void OnStartControlled();
+	virtual void OnStopControlled();
+	virtual void Fire( int bulletCount, const Vector &barrelEnd, const Vector &forward, CBaseEntity *pAttacker, bool bIgnoreSpread );
+	virtual void StopControl();
+	virtual void Precache();
+	virtual void Spawn();
+	virtual void Think();
+
+private:
+	int m_iFireSeq;
+	int m_iIdleSeq;
+	bool m_bReturning;
+	float m_flReturnStartTime;
+	QAngle m_angStartAngles;
+	CHandle< CDynamicProp > m_hDynamicProp;
+};
+
+BEGIN_DATADESC( CFunc50Cal )
+	DEFINE_FIELD( m_iFireSeq, FIELD_INTEGER ),
+	DEFINE_FIELD( m_iIdleSeq, FIELD_INTEGER ),
+	DEFINE_FIELD( m_hDynamicProp, FIELD_EHANDLE ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "StopFiring", InputStopFiring ),
+END_DATADESC()
+
+LINK_ENTITY_TO_CLASS( func_50cal, CFunc50Cal );
+
+void CFunc50Cal::MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int iTracerType )
+{
+	Vector vecOrigin;
+	QAngle angAngles;
+	m_hDynamicProp->GetAttachment( "muzzle", vecOrigin, angAngles );
+	UTIL_ParticleTracer( "weapon_tracer_50cal", vecOrigin, tr.endpos, entindex(), -1, true );
+}
+
+void CFunc50Cal::InputStopFiring( inputdata_t &inputdata )
+{
+	if ( m_hDynamicProp && m_iIdleSeq != -1 )
+	{
+		m_hDynamicProp->ResetSequence( m_iIdleSeq );
+	}
+}
+
+void CFunc50Cal::OnStartControlled()
+{
+	EmitSound( "func_50cal.Deploy" );
+	m_bReturning = false;
+}
+
+void CFunc50Cal::OnStopControlled()
+{
+	EmitSound( "func_50cal.Retire" );
+	m_bReturning = true;
+	m_flReturnStartTime = gpGlobals->curtime;
+}
+
+void CFunc50Cal::Fire( int bulletCount, const Vector &barrelEnd, const Vector &forward, CBaseEntity *pAttacker, bool bIgnoreSpread )
+{
+	CDisablePredictionFiltering disabler;
+
+	if ( m_hDynamicProp )
+	{
+		if ( m_iFireSeq != -1 )
+		{
+			m_hDynamicProp->ResetSequence( m_iFireSeq );
+		}
+
+		m_hDynamicProp->DoMuzzleFlash();
+	}
+
+	FireBulletsInfo_t info( bulletCount, barrelEnd, forward, g50CalSpread[m_spread], 4096.0f, GetAmmoDef()->Index( "50cal" ) );
+	info.m_flDamage = m_iBulletDamage;
+	info.m_iPlayerDamage = m_iBulletDamageVsPlayer;
+	info.m_pAttacker = pAttacker;
+	info.m_pAdditionalIgnoreEnt = GetParent();
+	info.m_iTracerFreq = 1;
+
+	for ( int i = 0; i < bulletCount; i++ )
+	{
+		EmitSound( "func_50cal.Single" );
+
+		if ( m_hDynamicProp )
+		{
+			CEffectData data;
+			if ( m_hDynamicProp->GetAttachment( "eject", data.m_vOrigin, data.m_vAngles ) )
+			{
+				DispatchEffect( "ShellEject50CallFunTime", data );
+			}
+		}
+	}
+
+	trace_t tr;
+	CTraceFilterSimple filter( this, COLLISION_GROUP_NONE );
+	UTIL_TraceLine( barrelEnd, barrelEnd + forward * MAX_TRACE_LENGTH, MASK_SHOT & ~CONTENTS_GRATE, &filter, &tr );
+
+	FireBullets( info );
+
+	BaseClass::Fire( bulletCount, barrelEnd, forward, pAttacker, bIgnoreSpread );
+
+	g_EventQueue.CancelEventOn( this, "StopFiring" );
+
+	variant_t emptyVariant;
+	g_EventQueue.AddEvent( this, "StopFiring", emptyVariant, 1.0f / m_fireRate, this, this );
+}
+
+void CFunc50Cal::StopControl()
+{
+	BaseClass::StopControl();
+	SetNextThink( gpGlobals->curtime );
+}
+
+void CFunc50Cal::Precache()
+{
+	PrecacheModel( "models/props_marines/50cal_shell.mdl" );
+	PrecacheParticleSystem( "func_50cal_impact" );
+	PrecacheParticleSystem( "weapon_tracer_50cal" );
+
+	PrecacheScriptSound( "func_50cal.Deploy" );
+	PrecacheScriptSound( "func_50cal.Retire" );
+	PrecacheScriptSound( "func_50cal.Single" );
+
+	BaseClass::Precache();
+}
+
+void CFunc50Cal::Spawn()
+{
+	m_hDynamicProp = dynamic_cast< CDynamicProp * >( GetParent() );
+	m_angStartAngles = GetLocalAngles();
+	m_bReturning = false;
+
+	if ( m_hDynamicProp )
+	{
+		m_hDynamicProp->SetModelScale( bm_50cal_scale.GetFloat() );
+		m_iFireSeq = m_hDynamicProp->LookupSequence( "fire" );
+		m_iIdleSeq = m_hDynamicProp->LookupSequence( "idle" );
+	}
+
+	if ( m_spread > MAX_FIRING_SPREADS )
+	{
+		m_spread = 0;
+	}
+
+	int nSpread = m_spread;
+	BaseClass::Spawn();
+	m_spread = nSpread;
+}
+
+void CFunc50Cal::Think()
+{
+	if ( m_hDynamicProp )
+	{
+		m_hDynamicProp->NotifyPositionChanged( GetParent() );
+	}
+
+	BaseClass::Think();
+
+	if ( m_bReturning )
+	{
+		float flFraction = clamp( ( gpGlobals->curtime - m_flReturnStartTime ) * FUNC50CAL_RETURN_SPEED, 0.0f, 1.0f );
+		SetLocalAngles( Lerp( flFraction, GetLocalAngles(), m_angStartAngles ) );
+
+		if ( flFraction == 1.0f )
+		{
+			m_bReturning = false;
+		}
+		else
+		{
+			SetNextThink( gpGlobals->curtime + gpGlobals->frametime );
+		}
+	}
+}
