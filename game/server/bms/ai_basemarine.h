@@ -306,7 +306,7 @@ protected:
 	float	m_flRestrainedAdvancePeriod;	// 0x1470
 	bool	m_bSavedIsVisibleByEnemyWhileHiding;	// 0x1474
 	float	m_flLastTimeVisibleByEnemyWhileHiding;	// 0x1478
-	bool	m_bUnknown147c;	// 0x147c
+	bool	m_bForceHidingUpdate;	// 0x147c
 	float	m_flLastBuddyAlertTime;	// 0x1480
 	float	m_flLastMovementTagTime;	// 0x1484
 

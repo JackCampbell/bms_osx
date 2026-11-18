@@ -16,8 +16,8 @@ fi
 for p in devtools/bytematch/bms/requests/server-r2-*.patch devtools/bytematch/bms/requests/cb-ai-*.patch; do
   if git apply -R --check "$p" 2>/dev/null; then
     echo "landed: $p"
-  else
-    git apply --whitespace=nowarn "$p"
+  elif ! git apply --whitespace=nowarn "$p" 2>/dev/null; then
+    echo "SKIPPED (does not apply, partly landed?): $p"
   fi
 done
 git status --short -- $PATHS | wc -l | xargs echo "overlay files:"
