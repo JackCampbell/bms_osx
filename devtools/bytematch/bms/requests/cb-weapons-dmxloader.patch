@@ -1,0 +1,31 @@
+diff --git a/dmxloader/dmxelement.cpp b/dmxloader/dmxelement.cpp
+index 7537590f..d6547309 100644
+--- a/dmxloader/dmxelement.cpp
++++ b/dmxloader/dmxelement.cpp
+@@ -338,6 +338,14 @@ void CDmxElement::RemoveAllElementsRecursive()
+ //-----------------------------------------------------------------------------
+ // Method to unpack data into a structure
+ //-----------------------------------------------------------------------------
++//-----------------------------------------------------------------------------
++// Black Mesa: attributes named <name>_<suffix> override <name> (not reconstructed yet)
++//-----------------------------------------------------------------------------
++void CDmxElement::UnpackIntoStructure( void *pData, const DmxElementUnpackStructure_t *pUnpack, const char *pszSuffix ) const
++{
++	UnpackIntoStructure( pData, INT_MAX, pUnpack );
++}
++
+ void CDmxElement::UnpackIntoStructure( void *pData, size_t DestSizeInBytes, const DmxElementUnpackStructure_t *pUnpack ) const
+ {
+ 	void *pDataEnd = ( char * )pData + DestSizeInBytes;
+diff --git a/public/dmxloader/dmxelement.h b/public/dmxloader/dmxelement.h
+index c4aadd8a..66663a20 100644
+--- a/public/dmxloader/dmxelement.h
++++ b/public/dmxloader/dmxelement.h
+@@ -135,6 +135,7 @@ public:
+ 
+ 	// Method to unpack data into a structure
+ 	void UnpackIntoStructure( void *pData, size_t DataSizeInBytes, const DmxElementUnpackStructure_t *pUnpack ) const;
++	void UnpackIntoStructure( void *pData, const DmxElementUnpackStructure_t *pUnpack, const char *pszSuffix ) const;
+ 
+ 	// Creates attributes based on the unpack structure
+ 	template <typename T>

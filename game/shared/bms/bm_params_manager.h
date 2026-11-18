@@ -21,6 +21,8 @@ typedef unsigned short ParamsHandle_t;
 //-----------------------------------------------------------------------------
 // One loaded params block
 //-----------------------------------------------------------------------------
+class iParamsDefinition;
+
 class IParamsInstance : public CMemZeroOnNew
 {
 public:
@@ -28,6 +30,8 @@ public:
 
 	virtual void	InitParams( const char *pszName ) = 0;
 	virtual bool	ValidateParams( void ) = 0;
+
+	const iParamsDefinition	*m_pDefinition;
 };
 
 //-----------------------------------------------------------------------------
@@ -40,8 +44,8 @@ public:
 
 	virtual const char *GetName( void ) const = 0;
 	virtual ParamsHandle_t GetHandle( void ) const = 0;
-	virtual const DmxElementUnpackStructure_t *GetDMXStructure( void ) const = 0;
 	virtual IParamsInstance *CreateInstance( void ) const = 0;
+	virtual const DmxElementUnpackStructure_t *GetDMXStructure( void ) const = 0;
 };
 
 abstract_class IParamsManager
@@ -50,11 +54,11 @@ public:
 	virtual ~IParamsManager() {}
 
 	virtual void	Reload( void ) = 0;
-	virtual void	RegisterParamsDefinition( iParamsDefinition *pDefinition ) = 0;
+	virtual ParamsHandle_t RegisterParamsDefinition( iParamsDefinition *pDefinition ) = 0;
 	virtual ParamsHandle_t GetInvalidInstanceHandle( void ) const = 0;
 	virtual ParamsHandle_t GetParamsInstanceHandle( const char *pszName ) const = 0;
 	virtual IParamsInstance *GetParamsInstance( ParamsHandle_t hInstance ) const = 0;
-	virtual void	LoadParamsInstance( const char *pszName, CUtlBuffer &buf ) = 0;
+	virtual ParamsHandle_t LoadParamsInstance( const char *pszName, CUtlBuffer &buf ) = 0;
 };
 
 IParamsManager *GetParamsManager( void );
