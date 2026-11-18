@@ -4,7 +4,7 @@
 362	game/client/c_func_brush.cpp
 366	game/client/c_func_movelinear.cpp
 379	game/client/bms/init_0379_CNewLightDir.cpp
-380	game/client/bms/init_0380_CNewXogGlobal.cpp
+380	game/client/c_newxog.cpp
 456	game/client/c_triggers.cpp
 468	game/client/episodic/episodic_screenspaceeffects.cpp
 533	game/client/bms/init_0533_in_gyro_look_pitch_sensitivity.cpp

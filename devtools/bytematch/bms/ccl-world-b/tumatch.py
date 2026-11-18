@@ -44,6 +44,9 @@ MOVES = [
     (0x51b3e0, 7, 365, 366),
     (0x51bdd0, 7, 366, 367),     # C_FuncOccluder slot 16
     (0x5a2df0, 7, 455, 456),
+    (0x533370, 7, 379, 380),
+    (0x535ab0, 7, 380, 381),
+    (0x533431, 15, 380, None),   # jmp + nop padding after C_NewXogVolume::DrawModel
 ]
 # Range corrections: (lo, hi, from link, to link) moves every function in [lo, hi).
 RANGE_MOVES = [
