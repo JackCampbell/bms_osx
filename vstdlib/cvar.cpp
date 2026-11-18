@@ -102,6 +102,7 @@ public:
 	virtual void			QueueMaterialThreadSetValue( ConVar *pConVar, const char *pValue );
 	virtual void			QueueMaterialThreadSetValue( ConVar *pConVar, int nValue );
 	virtual void			QueueMaterialThreadSetValue( ConVar *pConVar, float flValue );
+	virtual void			QueueMaterialThreadSetValue( ConVar *pConVar, const Vector &vecValue );
 	virtual bool			HasQueuedMaterialThreadConVarSets() const;
 	virtual int				ProcessQueuedMaterialThreadConVarSets();
 private:
@@ -152,6 +153,7 @@ protected:
 		CONVAR_SET_STRING = 0,
 		CONVAR_SET_INT,
 		CONVAR_SET_FLOAT,
+		CONVAR_SET_VECTOR,
 	};
 	struct QueuedConVarSet_t
 	{
@@ -159,6 +161,7 @@ protected:
 		ConVarSetType_t m_nType;
 		int m_nInt;
 		float m_flFloat;
+		Vector m_vecValue;
 		CUtlString m_String;
 	};
 	CUtlVector< QueuedConVarSet_t > m_QueuedConVarSets;
@@ -342,17 +345,15 @@ void CCvar::RegisterConCommand( ConCommandBase *variable )
 				// Absorb material thread related convar flags
 				const_cast<ConVar*>( pParentVar )->m_nFlags |= pChildVar->m_nFlags & ( FCVAR_MATERIAL_THREAD_MASK | FCVAR_ACCESSIBLE_FROM_THREADS );
 
-				// check the parent's callbacks and slam if doesn't have, warn if both have callbacks
-				if(  pChildVar->m_fnChangeCallback )
+				// Transfer children's callbacks to parent
+				if ( pChildVar->m_fnChangeCallbacks.Count() )
 				{
-					if ( !pParentVar->m_fnChangeCallback )
+					for ( int i = 0; i < pChildVar->m_fnChangeCallbacks.Count(); ++i )
 					{
-						const_cast<ConVar*>( pParentVar )->m_fnChangeCallback = pChildVar->m_fnChangeCallback;
+						const_cast<ConVar*>( pParentVar )->m_fnChangeCallbacks.AddToTail( pChildVar->m_fnChangeCallbacks[ i ] );
 					}
-					else
-					{
-						Warning( "Convar %s has multiple different change callbacks\n", variable->GetName() );
-					}
+					// Wipe child callbacks
+					const_cast<ConVar*>( pChildVar )->m_fnChangeCallbacks.RemoveAll();
 				}
 
 				// make sure we don't have conflicting help strings.
@@ -666,6 +667,15 @@ void CCvar::QueueMaterialThreadSetValue( ConVar *pConVar, float flValue )
 	m_QueuedConVarSets[j].m_flFloat = flValue;
 }
 
+void CCvar::QueueMaterialThreadSetValue( ConVar *pConVar, const Vector &vecValue )
+{
+	Assert( ThreadInMainThread() );
+	int j = m_QueuedConVarSets.AddToTail();
+	m_QueuedConVarSets[j].m_pConVar = pConVar;
+	m_QueuedConVarSets[j].m_nType = CONVAR_SET_VECTOR;
+	m_QueuedConVarSets[j].m_vecValue = vecValue;
+}
+
 bool CCvar::HasQueuedMaterialThreadConVarSets() const
 {
 	Assert( ThreadInMainThread() );
@@ -692,6 +702,9 @@ int CCvar::ProcessQueuedMaterialThreadConVarSets()
 			break;
 		case CONVAR_SET_STRING:
 			set.m_pConVar->SetValue( set.m_String );
+			break;
+		case CONVAR_SET_VECTOR:
+			set.m_pConVar->SetValue( set.m_vecValue );
 			break;
 		}
 
