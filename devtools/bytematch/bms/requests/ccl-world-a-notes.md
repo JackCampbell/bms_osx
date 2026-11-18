@@ -38,3 +38,10 @@ lane can measure. With it, TU 268 goes from 14 to 18 of 22 functions.
 The PsychokinesisCharge proxy (TU 268) inlines CS:GO's `NamesMatch` (pointer-equality shortcut,
 ASCII case folding, trailing `*`) where it tests the bound entity's classname, with the NULL
 check inside. TU 268 carries a local `FORCEINLINE NamesMatch( const char *, const char * )` for now.
+
+## bms-client-r2: drop `hl2\hl_prediction.cpp` from `client_bms.vpc`
+
+Retail has no `hl_prediction.cpp` TU (manifest-client); link slot 203
+(`bms\init_0203_VClientPrediction002.cpp`, exact) defines `CBlackMesaPrediction`, the
+`VClientPrediction002` interface, `g_pMoveData` (a `CBlackMesaMoveData`) and `prediction`.
+Keeping `hl_prediction.cpp` duplicates those globals at link time.
