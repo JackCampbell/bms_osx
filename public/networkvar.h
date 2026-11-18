@@ -204,7 +204,7 @@ public:
 	
 	const Type& Set( const Type &val )
 	{
-		if ( memcmp( &m_Value, &val, sizeof(Type) ) )
+		if ( m_Value != val )
 		{
 			NetworkStateChanged();
 			m_Value = val;
