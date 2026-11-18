@@ -109,9 +109,11 @@ def main():
                 if '<' not in c and '::' not in c and c not in classes and ('_ZTV%d%s' % (len(c), c)) in vts:
                     classes.append(c)
     base_of = {}
+    base_ti = {}
     for c in classes:
         b = bases(img, img.sym.get('_ZTI%d%s' % (len(c), c)))
         base_of[c] = dem([b[0][0]])[0].replace('typeinfo for ', '') if b and b[0][0] else 'CBaseEntity'
+        base_ti[c] = b[0][0] if b and b[0][0] else '_ZTI11CBaseEntity'
     # order: bases inside the TU first
     order = []
     def visit(c):
@@ -145,6 +147,9 @@ def main():
         dd = dem(ents)
         own = []
         seen = set()
+        bents = vts.get(base_ti[c].replace('_ZTI', '_ZTV', 1), [])
+        nbase = next((i for i in range(2, len(bents)) if bents[i].startswith('0xffff') or bents[i].startswith('_ZTI')), len(bents))
+        newv = set(x for i, x in enumerate(dd) if i >= nbase and i < len(ents) and x.startswith(c + '::'))
         for e, x in zip(ents, dd):
             if x.startswith(c + '::') and not x.startswith(c + '::~') and '(' in x and x not in seen:
                 seen.add(x)
@@ -174,6 +179,10 @@ def main():
             out.append('\tvirtual %s %s( %s )%s;' % (rt, name, params, const) if params else
                        '\tvirtual %s %s()%s;' % (rt, name, const))
             call = 'BaseClass::%s( %s )' % (name, ', '.join('a%d' % i for i in range(len(al)))) if al else 'BaseClass::%s()' % name
+            if x in newv:
+                call = '0' if rt != 'void' else ''
+                if rt not in ('void', 'int', 'float', 'bool', 'unsigned int') and not rt.endswith('*'):
+                    call = '%s()' % rt
             bodies.append('%s %s::%s(%s)%s\n{\n\t%s%s;\n}\n' % (
                 rt, c, name, (' ' + params + ' ') if params else '', const,
                 'return ' if rt != 'void' else '', call))
@@ -203,6 +212,8 @@ def main():
             if not f['offset'] or f['name'].startswith(('Input', 'm_pfn')):
                 continue
             nm = f['name'].split('[')[0]
+            if '.' in nm:
+                continue
             cnt = f.get('count', 1)
             if f['type'] in FT:
                 typ = FT[f['type']]
@@ -252,7 +263,7 @@ def main():
         txt = open(cpp).read()
         def keep(m):
             return m.group(0) if m.group(2) in declared else '//' + m.group(0)
-        txt = re.sub(r'^(\t(?:DEFINE_[A-Z_]+|SendProp[A-Za-z0-9]+)\( *(?:SENDINFO(?:_[A-Z]+)?\( *)?(m_\w+).*)$',
+        txt = re.sub(r'^(\t(?:DEFINE_[A-Z_]+|SendProp[A-Za-z0-9]+)\( *(?:SENDINFO(?:_[A-Z]+)?\( *)?([A-Za-z_][\w.]*).*)$',
                      lambda m: m.group(0) if m.group(2) in declared else '//' + m.group(0), txt, flags=re.M)
         cv = re.findall(r'^ConVar .*$', txt, flags=re.M)
         txt = re.sub(r'^ConVar .*\n\n?', '', txt, flags=re.M)
