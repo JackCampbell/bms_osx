@@ -17,10 +17,10 @@ rm -f "$lib" && exec ar crs "$lib" "$@"
 EOF
 chmod +x /tmp/ar_fresh.sh
 : > /out/logs/summary.tsv
-while IFS=$'\t' read -r projdir mak conftype config output own; do
+while IFS=$'\t' read -r projdir mak conftype config output objsuffix own; do
   case "$projdir" in ''|'#'*) continue ;; esac
-  suffix=; [ "$config" = srv ] && suffix=_srv
-  objdir=./obj_${VAR}${suffix}
+  [ "$objsuffix" = - ] && objsuffix=
+  objdir=./obj_${VAR}${objsuffix}
   log=/out/logs/$(echo "$projdir" | tr / _)__${mak%.mak}.log
   if [ "$conftype" = lib ]; then outvars=(OUTPUTFILE="$output" GAMEOUTPUTFILE=); else outvars=(); fi
   if [ "$TARGET" = objs ]; then mk="-f /tmp/objs.mak MAKEFILE_ARG=$mak objs"; else mk="-f $mak all"; fi

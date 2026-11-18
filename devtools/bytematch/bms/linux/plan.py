@@ -7,16 +7,18 @@ Prints the projects to build for the given modules.tsv ids (default: every in-sc
 dependency order: static libraries, then import libraries (libtier0, libvstdlib, libtogl), then
 the modules. One line per project, tab separated:
 
-    projdir  makefile  conftype  config  output  extraflags
+    projdir  makefile  conftype  config  output  objsuffix  extraflags
 
 config is "srv" for <proj>_linux32_srv.mak / *_srv_* makefiles, else "client". For archives,
 output is the in-container path the module makefiles' LIBFILES expect (GAMEOUTPUTFILE
 override; jpeglib.a is installed as libjpeg.a); for dll/exe projects it is the makefile's own
 GAMEOUTPUTFILE/OUTPUTFILE (relative path). extraflags is the project's own
 GCC_ExtraCompilerFlags (e.g. vstdlib's -U_FORTIFY_SOURCE), which build scripts must keep.
+Objects go to <projdir>/obj_<variant><objsuffix>: "_srv" for _srv makefiles, plus "_<NAME>" when
+several projects of one configuration share a directory (stdshader_dbg / stdshader_dx9).
 Both VPC flavours are parsed: SDK makefiles and the leak VPC's debug+release makefiles.
 """
-import argparse, json, os, re, sys
+import argparse, collections, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # Archives a module expects under a name the project does not produce.
@@ -108,6 +110,12 @@ class Tree:
                     rel = os.path.normpath(os.path.join(p['projdir'], item))
                     self.libpath.setdefault(os.path.basename(rel), rel)
 
+        shared = collections.Counter((p['projdir'], p['config']) for p in self.projs.values())
+        for p in self.projs.values():
+            # obj_<var>[_srv]; projects sharing a directory and configuration also get _<NAME>
+            p['objsuffix'] = ('_srv' if p['config'] == 'srv' else '') + \
+                ('_' + p['name'] if shared[(p['projdir'], p['config'])] > 1 else '')
+
     def project(self, m):
         return self.projs.get((m['projdir'], m['makefile']))
 
@@ -153,7 +161,8 @@ class Tree:
             else:
                 out = p['gameoutput'] or p['output']
             rows.append(dict(projdir=p['projdir'], makefile=p['makefile'], conftype=p['conftype'],
-                             config=p['config'], output=out, extraflags=p['extraflags']))
+                             config=p['config'], output=out, extraflags=p['extraflags'],
+                             objsuffix=p['objsuffix']))
         return rows, sorted(missing)
 
 
@@ -185,7 +194,7 @@ def main():
     else:
         for r in rows:
             print('\t'.join([r['projdir'], r['makefile'], r['conftype'], r['config'], r['output'],
-                             r['extraflags']]))
+                             r['objsuffix'] or '-', r['extraflags']]))
         if missing:
             print('# external archives (stand-ins): ' + ' '.join(missing), file=sys.stderr)
 

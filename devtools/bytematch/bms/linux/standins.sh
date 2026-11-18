@@ -9,7 +9,8 @@
 #        SRC (tree root, for external/crypto++-5.6.3), IMAGE, JOBS (default 4).
 #
 # Layout (build_tree.sh copies lib/ into each variant's lib dir and mounts the rest):
-#   lib/public/linux32/   libz.a libprotobuf.a (SDK 2013 MP 0d8dceea), libpng.a (scout i386),
+#   lib/public/linux32/   libz.a libprotobuf.a (SDK 2013 MP 0d8dceea), libpng.a (built: upstream
+#                         libpng 1.5.2, retail's version, matching the tree's public/libpng headers),
 #                         libsteam_api.so libSDL2.so libopenvr_api.so (retail depot, user-provided)
 #   lib/common/{linux32,ubuntu12_32}/  libcrypto.a libssl.a (SDK OpenSSL 1.0.1a), libcurl.a
 #                         libcurlssl.a (SDK curl 7.21.2), libcryptopp.a (built: tree's Crypto++
@@ -30,6 +31,7 @@ SDK=/Volumes/Storage/sco/source-sdk-2013
 SDKREV=0d8dceea
 RETAIL=/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin
 LIBEDIT=libedit-20150325-3.1
+LIBPNG=libpng-1.5.2
 mkdir -p "$D"/lib/public/linux32 "$D"/lib/common/linux32 "$D"/lib/common/ubuntu12_32 \
   "$D"/thirdparty/libedit-3.1/src/.libs "$D"/thirdparty/telemetry/lib "$D"/syslib "$D"/src "$D"/build
 
@@ -48,6 +50,8 @@ cp "$RETAIL/libSDL2-2.0.so.0" "$D/lib/public/linux32/libSDL2.so"
 cp "$RETAIL/libtcmalloc_minimal.so.4" "$D/syslib/libtcmalloc_minimal.so"
 mkdir -p "$D/thirdparty/gperftools-2.0/.libs"
 cp "$RETAIL/libtcmalloc_minimal.so.4" "$D/thirdparty/gperftools-2.0/.libs/libtcmalloc_minimal.so"
+[ -f "$D/src/$LIBPNG.tar.gz" ] || curl -sSfL -o "$D/src/$LIBPNG.tar.gz" \
+  "https://download.sourceforge.net/libpng/$LIBPNG.tar.gz"
 [ -f "$D/src/$LIBEDIT.tar.gz" ] || curl -sSfL -o "$D/src/$LIBEDIT.tar.gz" \
   "https://thrysoee.dk/editline/$LIBEDIT.tar.gz"
 if [ ! -f "$D/lib/common/linux32/libcryptopp.a" ]; then
@@ -60,7 +64,13 @@ docker run --rm --platform linux/amd64 -v "$D":/standins -v "$HERE/standins":/in
   ln -sf /usr/lib/i386-linux-gnu/libcurl-gnutls.so.4 syslib/libcurl-gnutls.so
   ln -sf /usr/lib/i386-linux-gnu/libfontconfig.so.1 syslib/libfontconfig.so
   ln -sf /usr/lib/i386-linux-gnu/libfreetype.so.6 syslib/libfreetype.so
-  cp /usr/lib/i386-linux-gnu/libpng.a lib/public/linux32/libpng.a
+  if ! grep -q 'libpng version 1.5.2' lib/public/linux32/libpng.a 2>/dev/null; then
+    rm -rf build/$LIBPNG && tar -xzf src/$LIBPNG.tar.gz -C build && cd build/$LIBPNG
+    make -f scripts/makefile.linux CC='gcc-4.8 -m32' CFLAGS='-I/usr/include -O2 -fPIC' \
+      AR_RC='ar rc' RANLIB=ranlib libpng.a > ../libpng-make.log 2>&1
+    cp libpng.a /standins/lib/public/linux32/libpng.a
+    cd /standins
+  fi
   if [ ! -f thirdparty/telemetry/lib/libtelemetryx86.link.a ]; then
     gcc-4.8 -m32 -O2 -fPIC -c /in/telemetry_stub.c -o build/telemetry_stub.o
     ar crs thirdparty/telemetry/lib/libtelemetryx86.link.a build/telemetry_stub.o
