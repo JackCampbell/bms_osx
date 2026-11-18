@@ -11,6 +11,7 @@
 
 #ifndef CLIENT_DLL
 #include "bms_player.h"
+#include "gib.h"
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -92,6 +93,33 @@ public:
 
 	virtual void	Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
 	{
+		if ( pEvent->Event() == EVENT_WEAPON_THROW )
+		{
+			UTIL_Remove( this );
+
+			CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+			if ( pPlayer )
+			{
+				if ( m_hLastWeapon.Get() )
+				{
+					pPlayer->Weapon_Switch( m_hLastWeapon.Get() );
+				}
+				else
+				{
+					pPlayer->SwitchToNextBestWeapon( NULL );
+				}
+			}
+
+			pPlayer = GetBlackMesaPlayer();
+			if ( pPlayer )
+			{
+				Vector vecForward, vecRight, vecUp;
+				pPlayer->GetVectors( &vecForward, &vecRight, &vecUp );
+
+				CreateRagGib( GetWorldModel(), pPlayer->EyePosition() + ( vecRight * 10.0f + vecUp * -10.0f ), EyeAngles(), vecForward * 4500.0f + vecUp * 1125.0f, 15.0f, false );
+			}
+		}
+
 		BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
 	}
 
