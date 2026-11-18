@@ -33,7 +33,7 @@ mounts=(); created=()
 PATCHED=$LOG/overlay-patched
 rm -rf "$PATCHED"; mkdir -p "$PATCHED"
 if [ "${NO_OVERLAY:-0}" != 1 ]; then
-  for p in "$HERE"/overlay-patches/*.patch "$HERE"/../requests/cb-npc2-*.patch "$HERE"/../requests/server-r2-*.patch; do
+  for p in "$HERE"/overlay-patches/*.patch "$HERE"/../requests/cb-ai-*.patch "$HERE"/../requests/cb-npc2-*.patch "$HERE"/../requests/server-r2-*.patch; do
     [ -e "$p" ] || continue
     git -C "$TREE" apply --reverse --check "$p" 2>/dev/null && continue
     for f in $(grep -E '^\+\+\+ b/' "$p" | sed -E 's#^\+\+\+ b/##; s#	.*##'); do

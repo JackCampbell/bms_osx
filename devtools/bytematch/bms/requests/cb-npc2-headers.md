@@ -16,11 +16,9 @@ framework inlines that the NPCs use; without them those functions can't match.
    `static int CAI_BaseNPC::GetOrCreateActivityID( const char * )` (retail symbol
    `_ZN11CAI_BaseNPC21GetOrCreateActivityIDEPKc`, defined in `ai_activity.cpp`), used by Crowbar NPC
    schedule setup; makes `Break( CBaseEntity * )` protected (`CNPCPuffballFungus::Event_Killed` calls it).
-3. `cb-npc2-util-partition-mask.patch` (`game/server/util.h`, `util.cpp`): `UTIL_EntitiesInBox`,
-   `UTIL_EntitiesAlongRay` and `UTIL_EntitiesInSphere` take a trailing `int nPartitionMask`
-   (CS:GO; retail symbols end in `...CFlaggedEntitiesEnumi` and pass it as the first argument of
-   `EnumerateElements*`); the inline list wrappers take it too, defaulting to
-   `PARTITION_ENGINE_NON_STATIC_EDICTS` (0x10, what `CNPCPuffballFungus::GatherConditions` passes).
+3. Withdrawn in favour of bms-cb-ai-r2's `cb-ai-util-entities-partitionmask.patch`, which misses one
+   function: retail `UTIL_EntitiesAlongRay` takes the partition mask too
+   (`_Z21UTIL_EntitiesAlongRayRK5Ray_tP20CFlaggedEntitiesEnumi`, 74 bytes).
 
 ## bms-cb-ai-r2
 
@@ -33,11 +31,10 @@ framework inlines that the NPCs use; without them those functions can't match.
    upstream of these fields): retail has `m_fIsTorso` at 0xe56 and `m_fIsHeadless` at 0xe57
    (`CNPC_Zombie_*::SetZombieModel`), the header gives 0xe55/0xe56; retail
    `sizeof(CNPC_Zombie_Security)` = `sizeof(CAI_BaseZombie)` = 0xf34, the header gives 0xf38.
-   With those fixed, `npc_zombie_security/scientist/grunt.cpp` gain their last 3/6/6 functions
-   (factory `GetEntitySize`/`Create`, `SetZombieModel`, torso `Spawn`), all same instructions today.
+   Since the merge of bms-cb-ai-r2 dfd486a1 the field offsets match; only the size (0xf38) is
+   left, which costs each zombie TU its factory `GetEntitySize`/`Create`.
 
-Also needed here, filed by bms-cb-ai-r2 (this lane measures with copies in
-`cb-npc2/overlay-patches/from-cb-ai-*.patch`): `cb-ai-const-mp-flags.patch` (the `FL_*`
+Also needed here, filed by bms-cb-ai-r2 (this lane measures with them applied by `cb-npc2/tu.sh`): `cb-ai-const-mp-flags.patch` (the `FL_*`
 block; `CNPC_Leech::Spawn`/`Touch` use `FL_SWIM` 0x1000, `FL_BASEVELOCITY` 0x1000000),
 `cb-ai-eventlist-animevent.patch` (`animevent_t::Event()`), `cb-ai-cond-hear-grenade.patch`
 (custom `COND_*` start at 72 in puffball and xentacle), `cb-ai-util-shared-blood-qangle.patch`
