@@ -35,6 +35,8 @@ def main():
     ap.add_argument('--no-funcs', action='store_true')
     ap.add_argument('--dis', nargs='?', const='', default=None,
                     help='retail disassembly of the TU functions (non-COMDAT, or matching REGEX)')
+    ap.add_argument('--skip', default=r'GetDataDescMap|GetBaseMap|DataMapInit|ServerClassInit|GetServerClass|YouForgot|~|CEntityFactory|_GLOBAL__sub_I|NetworkStateChanged|__tcf_|::GetSendTable|::GetDataDesc|SendProxy_|DataDescInit',
+                    help='with --dis: skip functions matching REGEX (boilerplate)')
     ap.add_argument('tu')
     a = ap.parse_args()
     d = json.load(open(MANIFEST))
@@ -80,13 +82,13 @@ def main():
             print(f"-- datatables {base}:")
             print(open(p).read())
         if a.dis is not None:
-            dis(t, ff, a.dis)
+            dis(t, ff, a.dis, a.skip)
 
 
 _IM = None
 
 
-def dis(t, ff, pat):
+def dis(t, ff, pat, skip=None):
     global _IM
     import sys
     import capstone
@@ -103,6 +105,8 @@ def dis(t, ff, pat):
         if rx and not rx.search(f['dem']):
             continue
         if not rx and f['kind'] == 'comdat':
+            continue
+        if skip and not rx and re.search(skip, f['dem']):
             continue
         addr, size = f['srv'], f['size']
         print(f"== {f['dem']}  [{f['name']}] @{addr:#x} size {size}")
@@ -121,7 +125,9 @@ def dis(t, ff, pat):
                     if op.mem.base == X.X86_REG_EBX or disp < -0x100 or disp > 0x10000:
                         tt = (im.got + disp) & 0xffffffff
                         note = im.gotent.get(tt) or im.name_at(tt) or ''
-            print(f'  {ins.address:8x}  {ins.mnemonic:7} {ins.op_str:44} {("; " + note) if note else ""}')
+            if ins.mnemonic == 'nop' or (ins.mnemonic == 'lea' and ins.op_str in ('esi, [esi]', 'edi, [edi]', 'esi, [esi + eiz]', 'edi, [edi + eiz]')):
+                continue
+            print(f'  {ins.address:6x} {ins.mnemonic:6} {ins.op_str:40} {("; " + note) if note else ""}')
 
 
 if __name__ == '__main__':

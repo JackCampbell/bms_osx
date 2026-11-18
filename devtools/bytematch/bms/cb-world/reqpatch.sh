@@ -1,19 +1,30 @@
 #!/bin/bash
-# Write the local edits to files this lane doesn't own (bms-server, bms-tier, ...) as request patches.
+# Write this lane's local edits to files it doesn't own as request patches.
 # usage: reqpatch.sh      -> devtools/bytematch/bms/requests/cb-world-<owner>.patch
-# Owned: the lane list, headers created next to lane files, devtools/bytematch/bms/cb-world/.
+# The baseline is HEAD plus the other lanes' pending changes this lane measures with
+# ($OVERLAY/*.patch, see overlay.sh), so the patches hold only this lane's own edits.
+# Owned (never exported): the lane list, new files, devtools/bytematch/bms/.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../../.." && pwd)
 cd "$TREE"
 LIST=${LANE_LIST:-/Volumes/Storage/sco/bms-survey/briefs/crowbar-server-world.txt}
+OVERLAY=${OVERLAY:-/Volumes/Storage/sco/bms-survey/cb-world-scratch/overlay}
 REQ=devtools/bytematch/bms/requests
-files=$(git diff --name-only HEAD | grep -vxF -f "$LIST" | grep -v '^devtools/bytematch/bms/' || true)
+idx=$(mktemp)
+GIT_INDEX_FILE=$idx git read-tree HEAD
+for p in "$OVERLAY"/*.patch; do
+  [ -s "$p" ] && GIT_INDEX_FILE=$idx git apply --cached --whitespace=nowarn "$p"
+done
+base=$(GIT_INDEX_FILE=$idx git write-tree)
+rm -f "$idx"
+files=$(git diff --name-only "$base" | while read f; do [ -f "$f" ] && git ls-files --error-unmatch "$f" >/dev/null 2>&1 && echo "$f"; done \
+  | grep -vxF -f "$LIST" | grep -v '^devtools/bytematch/bms/' || true)
 server=$(echo "$files" | grep -E '^game/(server|shared)/' || true)
 tier=$(echo "$files" | grep -E '^(tier0|tier1|mathlib|vstdlib|public/(tier0|tier1|mathlib|vstdlib))/' || true)
 headers=$(echo "$files" | grep -E '^(public|common)/' | grep -vE '^public/(tier0|tier1|mathlib|vstdlib)/' || true)
 for pair in "server:$server" "tier:$tier" "headers:$headers"; do
   owner=${pair%%:*}; fl=${pair#*:}
   out=$REQ/cb-world-$owner.patch
-  if [ -n "$fl" ]; then git diff HEAD -- $fl > "$out"; echo "$out: $(echo $fl | wc -w) files"; else rm -f "$out"; fi
+  if [ -n "$fl" ]; then git diff "$base" -- $fl > "$out"; echo "$out: $(echo $fl | wc -w) files"; else rm -f "$out"; fi
 done

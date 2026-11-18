@@ -1,3 +1,37 @@
+diff --git a/game/server/EnvLaser.cpp b/game/server/EnvLaser.cpp
+index 0e603db6..0fb13b80 100644
+--- a/game/server/EnvLaser.cpp
++++ b/game/server/EnvLaser.cpp
+@@ -13,7 +13,6 @@
+ // memdbgon must be the last include file in a .cpp file!!!
+ #include "tier0/memdbgon.h"
+ 
+-LINK_ENTITY_TO_CLASS( env_laser, CEnvLaser );
+ 
+ BEGIN_DATADESC( CEnvLaser )
+ 
+@@ -31,6 +30,8 @@ BEGIN_DATADESC( CEnvLaser )
+ 	DEFINE_INPUTFUNC( FIELD_VOID, "TurnOff", InputTurnOff ),
+ 	DEFINE_INPUTFUNC( FIELD_VOID, "Toggle", InputToggle ),
+ 
++	DEFINE_OUTPUT( m_OnTouchedByPlayer, "OnTouchedByPlayer" ),
++
+ END_DATADESC()
+ 
+ 
+diff --git a/game/server/EnvLaser.h b/game/server/EnvLaser.h
+index 79165042..49832f07 100644
+--- a/game/server/EnvLaser.h
++++ b/game/server/EnvLaser.h
+@@ -46,6 +46,8 @@ public:
+ 	Vector  m_firePosition;
+ 
+ 	float	m_flStartFrame;
++
++	COutputEvent m_OnTouchedByPlayer;
+ };
+ 
+ #endif // ENVLASER_H
 diff --git a/game/server/func_movelinear.h b/game/server/func_movelinear.h
 index 8f09adc2..0f5e8c2d 100644
 --- a/game/server/func_movelinear.h
@@ -42,3 +76,18 @@ index 8f09adc2..0f5e8c2d 100644
 +	CNetworkString( m_netWaterMaterial, 256 );
  };
  #endif // FUNC_MOVELINEAR_H
+diff --git a/game/shared/beam_shared.h b/game/shared/beam_shared.h
+index b9e2b905..972ea63a 100644
+--- a/game/shared/beam_shared.h
++++ b/game/shared/beam_shared.h
+@@ -107,8 +107,8 @@ public:
+ 
+ 	void SetMinDXLevel( int nMinDXLevel ) { m_nMinDXLevel = nMinDXLevel; }
+ 
+-	void TurnOn( void );
+-	void TurnOff( void );
++	virtual void TurnOn( void );
++	virtual void TurnOff( void );
+ 
+ 	int	GetType( void ) const;
+ 	int	GetBeamFlags( void ) const;
