@@ -76,51 +76,53 @@ bool BlackMesaUIInstance::requestImageData()
 
 void BlackMesaUIInstance::onCursorMoved( int x, int y )
 {
-	if ( m_bInitialized )
-	{
-		m_cursorPosition.setX( x );
-		m_cursorPosition.setY( y );
-		QCoreApplication::postEvent( m_pQuickWindow, new QMouseEvent( QEvent::MouseMove, m_cursorPosition, m_cursorPosition, Qt::NoButton, m_mouseButtons, Qt::NoModifier ) );
-	}
+	if ( Q_UNLIKELY( !m_bInitialized ) )
+		return;
+
+	m_cursorPosition.setX( x );
+	m_cursorPosition.setY( y );
+	QCoreApplication::postEvent( m_pQuickWindow, new QMouseEvent( QEvent::MouseMove, m_cursorPosition, m_cursorPosition, Qt::NoButton, m_mouseButtons, Qt::NoModifier ) );
 }
 
 void BlackMesaUIInstance::onMousePressed( int code )
 {
-	if ( m_bInitialized )
-	{
-		Qt::MouseButton button = (Qt::MouseButton)translateSourceEngineKeyCode( code );
-		m_mouseButtons |= button;
-		QCoreApplication::postEvent( m_pQuickWindow, new QMouseEvent( QEvent::MouseButtonPress, m_cursorPosition, m_cursorPosition, button, m_mouseButtons, m_keyboardModifiers ) );
-	}
+	if ( Q_UNLIKELY( !m_bInitialized ) )
+		return;
+
+	Qt::MouseButton button = (Qt::MouseButton)translateSourceEngineKeyCode( code );
+	m_mouseButtons |= button;
+	QCoreApplication::postEvent( m_pQuickWindow, new QMouseEvent( QEvent::MouseButtonPress, m_cursorPosition, m_cursorPosition, button, m_mouseButtons, m_keyboardModifiers ) );
 }
 
 void BlackMesaUIInstance::onMouseDoublePressed( int code )
 {
-	if ( m_bInitialized )
-	{
-		Qt::MouseButton button = (Qt::MouseButton)translateSourceEngineKeyCode( code );
-		m_mouseButtons |= button;
-		QCoreApplication::postEvent( m_pQuickWindow, new QMouseEvent( QEvent::MouseButtonPress, m_cursorPosition, m_cursorPosition, button, m_mouseButtons, m_keyboardModifiers ) );
-		QCoreApplication::postEvent( m_pQuickWindow, new QMouseEvent( QEvent::MouseButtonDblClick, m_cursorPosition, m_cursorPosition, button, m_mouseButtons, m_keyboardModifiers ) );
-		m_mouseButtons &= ~button;
-		QCoreApplication::postEvent( m_pQuickWindow, new QMouseEvent( QEvent::MouseButtonRelease, m_cursorPosition, m_cursorPosition, button, m_mouseButtons, m_keyboardModifiers ) );
-	}
+	if ( Q_UNLIKELY( !m_bInitialized ) )
+		return;
+
+	Qt::MouseButton button = (Qt::MouseButton)translateSourceEngineKeyCode( code );
+	m_mouseButtons |= button;
+	QCoreApplication::postEvent( m_pQuickWindow, new QMouseEvent( QEvent::MouseButtonPress, m_cursorPosition, m_cursorPosition, button, m_mouseButtons, m_keyboardModifiers ) );
+	QCoreApplication::postEvent( m_pQuickWindow, new QMouseEvent( QEvent::MouseButtonDblClick, m_cursorPosition, m_cursorPosition, button, m_mouseButtons, m_keyboardModifiers ) );
+	m_mouseButtons &= ~button;
+	QCoreApplication::postEvent( m_pQuickWindow, new QMouseEvent( QEvent::MouseButtonRelease, m_cursorPosition, m_cursorPosition, button, m_mouseButtons, m_keyboardModifiers ) );
 }
 
 void BlackMesaUIInstance::onMouseReleased( int code )
 {
-	if ( m_bInitialized )
-	{
-		Qt::MouseButton button = (Qt::MouseButton)translateSourceEngineKeyCode( code );
-		m_mouseButtons &= ~button;
-		QCoreApplication::postEvent( m_pQuickWindow, new QMouseEvent( QEvent::MouseButtonRelease, m_cursorPosition, m_cursorPosition, button, m_mouseButtons, m_keyboardModifiers ) );
-	}
+	if ( Q_UNLIKELY( !m_bInitialized ) )
+		return;
+
+	Qt::MouseButton button = (Qt::MouseButton)translateSourceEngineKeyCode( code );
+	m_mouseButtons &= ~button;
+	QCoreApplication::postEvent( m_pQuickWindow, new QMouseEvent( QEvent::MouseButtonRelease, m_cursorPosition, m_cursorPosition, button, m_mouseButtons, m_keyboardModifiers ) );
 }
 
 void BlackMesaUIInstance::onMouseWheeled( int delta )
 {
-	if ( m_bInitialized )
-		QCoreApplication::postEvent( m_pQuickWindow, new QWheelEvent( m_cursorPosition, delta * 120, m_mouseButtons, m_keyboardModifiers ) );
+	if ( Q_UNLIKELY( !m_bInitialized ) )
+		return;
+
+	QCoreApplication::postEvent( m_pQuickWindow, new QWheelEvent( m_cursorPosition, delta * 120, m_mouseButtons, m_keyboardModifiers ) );
 }
 
 void BlackMesaUIInstance::onDisconnectedFromServer()
@@ -185,14 +187,16 @@ void BlackMesaUIInstance::shutdown()
 
 void BlackMesaUIInstance::performKeyboardAutoRepeatFinisher()
 {
-	QCoreApplication::postEvent( m_pQuickWindow, new QKeyEvent( QEvent::KeyRelease, m_nRepeatKey, m_keyboardModifiers ) );
+	QKeyEvent *pKeyEvent = new QKeyEvent( QEvent::KeyRelease, m_nRepeatKey, m_keyboardModifiers );
+	QCoreApplication::postEvent( m_pQuickWindow, pKeyEvent );
 	m_pKeyRepeatTimer->setInterval( 40 );
-	QCoreApplication::postEvent( m_pQuickWindow, new QKeyEvent( QEvent::KeyPress, m_nRepeatKey, m_keyboardModifiers ) );
+	pKeyEvent = new QKeyEvent( QEvent::KeyPress, m_nRepeatKey, m_keyboardModifiers );
+	QCoreApplication::postEvent( m_pQuickWindow, pKeyEvent );
 }
 
 void BlackMesaUIInstance::onKeyCodePressed( int code )
 {
-	if ( !m_bInitialized )
+	if ( Q_UNLIKELY( !m_bInitialized ) )
 		return;
 
 	int key = translateSourceEngineKeyCode( code );
@@ -205,15 +209,19 @@ void BlackMesaUIInstance::onKeyCodePressed( int code )
 		m_pKeyRepeatTimer->start();
 	}
 
-	emit m_pPublicEngineClient->navigationSourceChanged( code < BlackMesaUIEngineClient::JOYSTICK_FIRST ? 0 : 1 );
+	if ( code >= BlackMesaUIEngineClient::JOYSTICK_FIRST )
+		emit m_pPublicEngineClient->navigationSourceChanged( 1 );
+	else
+		emit m_pPublicEngineClient->navigationSourceChanged( 0 );
 	m_pPublicEngineClient->updateInputProperties();
 
-	QCoreApplication::postEvent( m_pQuickWindow, new QKeyEvent( QEvent::KeyPress, key, m_keyboardModifiers ) );
+	QKeyEvent *pKeyEvent = new QKeyEvent( QEvent::KeyPress, key, m_keyboardModifiers );
+	QCoreApplication::postEvent( m_pQuickWindow, pKeyEvent );
 }
 
 void BlackMesaUIInstance::onKeyCodeReleased( int code )
 {
-	if ( !m_bInitialized )
+	if ( Q_UNLIKELY( !m_bInitialized ) )
 		return;
 
 	int key = translateSourceEngineKeyCode( code );
@@ -225,26 +233,33 @@ void BlackMesaUIInstance::onKeyCodeReleased( int code )
 		m_pKeyRepeatTimer->stop();
 	}
 
-	QCoreApplication::postEvent( m_pQuickWindow, new QKeyEvent( QEvent::KeyRelease, key, m_keyboardModifiers ) );
+	QKeyEvent *pKeyEvent = new QKeyEvent( QEvent::KeyRelease, key, m_keyboardModifiers );
+	QCoreApplication::postEvent( m_pQuickWindow, pKeyEvent );
 }
 
 void BlackMesaUIInstance::releaseHeldKeys()
 {
-	if ( !m_bInitialized || m_nRepeatKey == Qt::Key_unknown )
+	if ( Q_UNLIKELY( !m_bInitialized ) )
+		return;
+
+	if ( m_nRepeatKey == Qt::Key_unknown )
 		return;
 
 	m_pKeyRepeatTimer->stop();
-	QCoreApplication::postEvent( m_pQuickWindow, new QKeyEvent( QEvent::KeyRelease, m_nRepeatKey, m_keyboardModifiers ) );
+	QKeyEvent *pKeyEvent = new QKeyEvent( QEvent::KeyRelease, m_nRepeatKey, m_keyboardModifiers );
+	QCoreApplication::postEvent( m_pQuickWindow, pKeyEvent );
 	m_nRepeatKey = Qt::Key_unknown;
 }
 
 void BlackMesaUIInstance::onKeyTyped( wchar_t unichar )
 {
-	if ( !m_bInitialized )
+	if ( Q_UNLIKELY( !m_bInitialized ) )
 		return;
 
-	QCoreApplication::postEvent( m_pQuickWindow, new QKeyEvent( QEvent::KeyPress, Qt::Key_unknown, m_keyboardModifiers, QString( QChar( unichar ) ) ) );
-	QCoreApplication::postEvent( m_pQuickWindow, new QKeyEvent( QEvent::KeyRelease, Qt::Key_unknown, m_keyboardModifiers, QString( QChar( unichar ) ) ) );
+	QKeyEvent *pKeyEvent = new QKeyEvent( QEvent::KeyPress, Qt::Key_unknown, m_keyboardModifiers, QString( QChar( unichar ) ) );
+	QCoreApplication::postEvent( m_pQuickWindow, pKeyEvent );
+	pKeyEvent = new QKeyEvent( QEvent::KeyRelease, Qt::Key_unknown, m_keyboardModifiers, QString( QChar( unichar ) ) );
+	QCoreApplication::postEvent( m_pQuickWindow, pKeyEvent );
 }
 
 void BlackMesaUIInstance::onLevelLoadingStarted( const char *levelName, bool bLocalServer, bool bShowProgressDialog )
@@ -495,16 +510,15 @@ void BlackMesaUIInstance::onMessageReceived( const char *pszMessage )
 {
 	QJsonParseError parseError;
 	QJsonDocument document = QJsonDocument::fromJson( QByteArray( pszMessage ), &parseError );
-	if ( document.isObject() )
-	{
-		m_pPublicEngineClient->updateSessionProperties();
-		m_pPublicEngineClient->updateInterfaceProperties();
-		emit m_pPublicEngineClient->messageReceived( document.object().toVariantMap() );
-	}
-	else
+	if ( !document.isObject() )
 	{
 		qWarning( "Message from the game is not a JSON object (%s): %s", qPrintable( parseError.errorString() ), pszMessage );
+		return;
 	}
+
+	m_pPublicEngineClient->updateSessionProperties();
+	m_pPublicEngineClient->updateInterfaceProperties();
+	emit m_pPublicEngineClient->messageReceived( document.object().toVariantMap() );
 }
 
 bool BlackMesaUIInstance::constructInstance( int argc, const char **argv )
@@ -524,7 +538,7 @@ bool BlackMesaUIInstance::constructInstance( int argc, const char **argv )
 
 		qmlRegisterSingletonType<BlackMesaUIEngineClient>( "CrowbarCollective", 1, 0, "BlackMesaEngine", BlackMesaEngineSingletonTypeProvider );
 
-		QCoreApplication::setAttribute( Qt::AA_ShareOpenGLContexts );
+		QCoreApplication::setAttribute( Qt::AA_UseDesktopOpenGL );
 		s_guiApplicationReference = new QGuiApplication( argc, const_cast<char **>( argv ) );
 		QQuickWindow::setDefaultAlphaBuffer( true );
 	}
@@ -533,7 +547,7 @@ bool BlackMesaUIInstance::constructInstance( int argc, const char **argv )
 	GLXDrawable drawable = glXGetCurrentDrawable();
 	GLXContext context = glXGetCurrentContext();
 
-	m_pEngineContext = new QOpenGLContext;
+	m_pEngineContext = new QOpenGLContext( this );
 	m_pEngineContext->setNativeHandle( QVariant::fromValue( QGLXNativeContext( context, pDisplay ) ) );
 	m_pEngineContext->create();
 	glXMakeCurrent( pDisplay, drawable, context );
@@ -569,11 +583,12 @@ bool BlackMesaUIInstance::constructInstance( int argc, const char **argv )
 	QCoreApplication::postEvent( m_pQuickWindow, new QFocusEvent( QEvent::FocusIn, Qt::ActiveWindowFocusReason ) );
 	QCoreApplication::processEvents();
 
-	m_pRenderer = new BlackMesaUIRenderer();
-	m_pRenderer->setContext( m_pContext );
-	m_pRenderer->setSurface( m_pOffscreenSurface );
-	m_pRenderer->setQuickWindow( m_pQuickWindow );
-	m_pRenderer->setRenderControl( m_pRenderControl );
+	BlackMesaUIRenderer *pRenderer = new BlackMesaUIRenderer();
+	m_pRenderer = pRenderer;
+	pRenderer->setContext( m_pContext );
+	pRenderer->setSurface( m_pOffscreenSurface );
+	pRenderer->setQuickWindow( m_pQuickWindow );
+	pRenderer->setRenderControl( m_pRenderControl );
 
 	m_pRenderThread = new QThread;
 	connect( m_pRenderThread, &QThread::finished, m_pRenderer, &QObject::deleteLater );
@@ -650,10 +665,11 @@ bool BlackMesaUIInstance::event( QEvent *pEvent )
 		{
 			m_pFrameTimer->start();
 			polishSyncAndRender();
-			return true;
 		}
-
-		m_bUpdateRequested = false;
+		else
+		{
+			m_bUpdateRequested = false;
+		}
 		return true;
 	}
 	else if ( pEvent->type() == QEvent::Close )
