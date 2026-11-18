@@ -1,0 +1,13 @@
+diff --git a/launcher/launcher.cpp b/launcher/launcher.cpp
+index 61490643..a15f71e9 100644
+--- a/launcher/launcher.cpp
++++ b/launcher/launcher.cpp
+@@ -1470,7 +1470,7 @@ DLL_EXPORT int LauncherMain( int argc, char **argv )
+ 		CSourceAppSystemGroup sourceSystems;
+ 		CSteamApplication steamApplication( &sourceSystems );
+ 		int nRetval = steamApplication.Run();
+-		if ( steamApplication.GetErrorStage() == CSourceAppSystemGroup::INITIALIZATION )
++		if ( steamApplication.GetCurrentStage() == CSourceAppSystemGroup::INITIALIZATION )
+ 		{
+ 			bRestart = (nRetval == INIT_RESTART);
+ 		}

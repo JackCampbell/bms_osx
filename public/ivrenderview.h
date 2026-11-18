@@ -28,6 +28,7 @@ class IClientEntity;
 class IMaterial;
 struct model_t;
 class IClientRenderable;
+class CVolumeCuller;
 
 
 //-----------------------------------------------------------------------------
@@ -230,7 +231,10 @@ public:
 
 	// Optimization for top view
 	virtual void			DrawTopView( bool enable ) = 0;
+	virtual void			TopViewNoBackfaceCulling( bool bDisable ) = 0;
+	virtual void			TopViewNoVisCheck( bool bDisable ) = 0;
 	virtual void			TopViewBounds( Vector2D const& mins, Vector2D const& maxs ) = 0;
+	virtual void			SetTopViewVolumeCuller( const CVolumeCuller *pVolumeCuller ) = 0;
 
 	// Draw lights
 	virtual void			DrawLights( void ) = 0;
