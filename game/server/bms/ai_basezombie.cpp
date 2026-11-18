@@ -756,6 +756,11 @@ void CAI_BaseZombie::TraceAttack( const CTakeDamageInfo &info, const Vector &vec
 {
 	CTakeDamageInfo infoCopy = info;
 
+	if ( ptr->hitgroup != HITGROUP_HEAD && !( infoCopy.GetDamageType() & DMG_BLAST ) )
+	{
+		infoCopy.ScaleDamage( sk_zombie_dmg_take_scale.GetFloat() );
+	}
+
 	// Keep track of headshots so we can determine whether to pop off our headcrab.
 	if (ptr->hitgroup == HITGROUP_HEAD)
 	{
@@ -1306,8 +1311,6 @@ void CAI_BaseZombie::CopyRenderColorTo( CBaseEntity *pOther )
 CBaseEntity *CAI_BaseZombie::ClawAttack( float flDist, int iDamage, QAngle &qaViewPunch, Vector &vecVelocityPunch, int BloodOrigin  )
 {
 	// Added test because claw attack anim sometimes used when for cases other than melee
-	int iDriverInitialHealth = -1;
-	CBaseEntity *pDriver = NULL;
 	if ( GetEnemy() )
 	{
 		trace_t	tr;
@@ -1315,26 +1318,6 @@ CBaseEntity *CAI_BaseZombie::ClawAttack( float flDist, int iDamage, QAngle &qaVi
 
 		if ( tr.fraction < 1.0f )
 			return NULL;
-
-		// CheckTraceHullAttack() can damage player in vehicle as side effect of melee attack damaging physics objects, which the car forwards to the player
-		// need to detect this to get correct damage effects
-		CBaseCombatCharacter *pCCEnemy = ( GetEnemy() != NULL ) ? GetEnemy()->MyCombatCharacterPointer() : NULL;
-		CBaseEntity *pVehicleEntity;
-		if ( pCCEnemy != NULL && ( pVehicleEntity = pCCEnemy->GetVehicleEntity() ) != NULL )
-		{
-			if ( pVehicleEntity->GetServerVehicle() && dynamic_cast<CPropVehicleDriveable *>(pVehicleEntity) )
-			{
-				pDriver = static_cast<CPropVehicleDriveable *>(pVehicleEntity)->GetDriver();
-				if ( pDriver && pDriver->IsPlayer() )
-				{
-					iDriverInitialHealth = pDriver->GetHealth();
-				}
-				else
-				{
-					pDriver = NULL;
-				}
-			}
-		}
 	}
 
 	//
@@ -1357,11 +1340,6 @@ CBaseEntity *CAI_BaseZombie::ClawAttack( float flDist, int iDamage, QAngle &qaVi
 	{
 		// Try to hit them with a trace
 		pHurt = CheckTraceHullAttack( flDist, vecMins, vecMaxs, iDamage, DMG_SLASH );
-	}
-
-	if ( pDriver && iDriverInitialHealth != pDriver->GetHealth() )
-	{
-		pHurt = pDriver;
 	}
 
 	if ( !pHurt && m_hPhysicsEnt != NULL && IsCurSchedule(SCHED_ZOMBIE_ATTACKITEM) )
@@ -2339,8 +2317,7 @@ void CAI_BaseZombie::Event_Killed( const CTakeDamageInfo &info )
 //---------------------------------------------------------
 bool CAI_BaseZombie::BecomeRagdoll( const CTakeDamageInfo &info, const Vector &forceVector )
 {
-	bool bKilledByVehicle = ( ( info.GetDamageType() & DMG_VEHICLE ) != 0 );
-	if( m_fIsTorso || !IsChopped(info) || bKilledByVehicle )
+	if( m_fIsTorso || !IsChopped(info) )
 	{
 		return BaseClass::BecomeRagdoll( info, forceVector );
 	}

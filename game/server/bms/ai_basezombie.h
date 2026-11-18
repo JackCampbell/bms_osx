@@ -259,7 +259,9 @@ public:
 	static int g_angryZombies;
 
 protected:
+	DEFINE_CUSTOM_AI;	// schedule loader is the first member (0xe55)
 
+protected:
 	bool	m_fIsTorso;			// is this is a half-zombie?
 	bool	m_fIsHeadless;		// is this zombie headless
 
@@ -310,8 +312,6 @@ protected:
 	static int ACT_ZOM_EATING;
 
 	DECLARE_DATADESC();
-
-	DEFINE_CUSTOM_AI;
 };
 
 #endif // AI_BASEZOMBIE_H
