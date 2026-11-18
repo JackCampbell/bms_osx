@@ -78,6 +78,85 @@ inline int NewRendererUnknownd7f48( void )
 	return *reinterpret_cast< int * >( reinterpret_cast< byte * >( &g_NewRenderer ) + 0xd7f48 );
 }
 
+// newLightSpot_t fields newrenderer.h still types as placeholders
+inline bool &CodeSpotLightActive( newLightSpot_t *pLight )
+{
+	return *reinterpret_cast< bool * >( reinterpret_cast< byte * >( pLight ) + 0x4 );
+}
+
+inline Vector &CodeSpotLightOrigin( newLightSpot_t *pLight )
+{
+	return *reinterpret_cast< Vector * >( reinterpret_cast< byte * >( pLight ) + 0x8 );
+}
+
+inline float &CodeSpotLightRange( newLightSpot_t *pLight )
+{
+	return *reinterpret_cast< float * >( reinterpret_cast< byte * >( pLight ) + 0x14 );
+}
+
+inline Vector &CodeSpotLightColor( newLightSpot_t *pLight )
+{
+	return *reinterpret_cast< Vector * >( reinterpret_cast< byte * >( pLight ) + 0x24 );
+}
+
+inline float &CodeSpotLightIntensity( newLightSpot_t *pLight )
+{
+	return *reinterpret_cast< float * >( reinterpret_cast< byte * >( pLight ) + 0x30 );
+}
+
+inline Vector &CodeSpotLightDirection( newLightSpot_t *pLight )
+{
+	return *reinterpret_cast< Vector * >( reinterpret_cast< byte * >( pLight ) + 0x38 );
+}
+
+// cone angles in radians
+inline float &CodeSpotLightOuterAngle( newLightSpot_t *pLight )
+{
+	return *reinterpret_cast< float * >( reinterpret_cast< byte * >( pLight ) + 0x44 );
+}
+
+inline float &CodeSpotLightInnerAngle( newLightSpot_t *pLight )
+{
+	return *reinterpret_cast< float * >( reinterpret_cast< byte * >( pLight ) + 0x48 );
+}
+
+inline float &CodeSpotLightUnknown4c( newLightSpot_t *pLight )
+{
+	return *reinterpret_cast< float * >( reinterpret_cast< byte * >( pLight ) + 0x4c );
+}
+
+inline int &CodeSpotLightUnknown60( newLightSpot_t *pLight )
+{
+	return *reinterpret_cast< int * >( reinterpret_cast< byte * >( pLight ) + 0x60 );
+}
+
+// m_Face +0x20 and +0x2c
+inline QAngle &CodeSpotLightAngles( newLightSpot_t *pLight )
+{
+	return *reinterpret_cast< QAngle * >( reinterpret_cast< byte * >( pLight ) + 0x84 );
+}
+
+inline Vector &CodeSpotLightFaceOrigin( newLightSpot_t *pLight )
+{
+	return *reinterpret_cast< Vector * >( reinterpret_cast< byte * >( pLight ) + 0x90 );
+}
+
+// newCodeLight_Spot_t +0x4b0
+inline int &CodeSpotLightStyle( newCodeLight_Spot_t *pLight )
+{
+	return *reinterpret_cast< int * >( &pLight->m_Unknown470[0x40] );
+}
+
+inline void CodeSpotLightSetOriginAngles( newLightSpot_t *pLight, Vector vecOrigin, QAngle angles )
+{
+	CodeSpotLightOrigin( pLight ) = vecOrigin;
+	Vector vecForward;
+	AngleVectors( angles, &vecForward );
+	CodeSpotLightAngles( pLight ) = angles;
+	CodeSpotLightDirection( pLight ) = vecForward.Normalized();
+	CodeSpotLightFaceOrigin( pLight ) = CodeSpotLightOrigin( pLight );
+}
+
 inline void SetCodeLightOrigin( newLightPoint_t *pLight, const Vector &vecOrigin )
 {
 	if ( !pLight )
