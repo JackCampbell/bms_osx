@@ -34,6 +34,7 @@ def main():
     ap.add_argument('src')
     ap.add_argument('cls')
     ap.add_argument('--module', default='engine_srv')
+    ap.add_argument('--loose', action='store_true', help='compare name/arity only; pure virtuals match anything')
     a = ap.parse_args()
     r = json.load(open(os.path.join(RETAIL, a.module + '.json')))['classes'][a.cls]
     out = subprocess.run([os.path.join(HERE, 'layout.sh'), a.src, a.cls], env=dict(os.environ, VTABLE='1'),
@@ -48,6 +49,16 @@ def main():
     for i, t in enumerate(r['tables']):
         rs = [norm(x) for x in t['slots']]
         os_ = ours[i] if i < len(ours) else []
+        if a.loose:
+            def key(x):
+                m = re.match(r'(~?[\w]+|operator\S+)\((.*)\)', x)
+                if not m:
+                    return x
+                args = m.group(2).strip()
+                n = 0 if args in ('', 'void') else args.count(',') + 1 - len(re.findall(r'<[^<>]*,[^<>]*>', args))
+                return f"{m.group(1)}/{n}"
+            os_ = [key(x) for x in os_]
+            rs = [o if r == '__cxa_pure_virtual' and j < len(os_) else key(r) for j, (r, o) in enumerate(zip(rs + [None] * max(0, len(os_) - len(rs)), os_ + [None] * max(0, len(rs) - len(os_)))) if r is not None]
         print(f"=== table {i} offset_to_top {t['offset_to_top']}: retail {len(rs)} ours {len(os_)}")
         for l in difflib.unified_diff(os_, rs, 'ours', 'retail', lineterm='', n=1):
             print(l)

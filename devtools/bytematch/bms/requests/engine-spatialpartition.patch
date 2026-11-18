@@ -1,5 +1,5 @@
 diff --git a/public/ispatialpartition.h b/public/ispatialpartition.h
-index ff9bd7da..256dc48e 100644
+index ff9bd7da..d3f11c04 100644
 --- a/public/ispatialpartition.h
 +++ b/public/ispatialpartition.h
 @@ -37,6 +37,7 @@ enum
@@ -20,7 +20,18 @@ index ff9bd7da..256dc48e 100644
  	)
  
  
-@@ -95,7 +97,7 @@ public:
+@@ -83,9 +85,7 @@ class IPartitionEnumerator
+ {
+ public:
+ 	virtual IterationRetval_t EnumElement( IHandleEntity *pHandleEntity ) = 0;
+-	// XXX(johns): This should have a virtual destructor, but would be ABI breaking (non-versioned interface implemented
+-	//             by the game)
+-	// virtual ~IPartitionEnumerator(){}
++	virtual ~IPartitionEnumerator(){}
+ };
+ 
+ 
+@@ -95,7 +95,7 @@ public:
  class IPartitionQueryCallback
  {
  public:
@@ -29,7 +40,7 @@ index ff9bd7da..256dc48e 100644
  	virtual void OnPreQuery( SpatialPartitionListMask_t listMask ) = 0;
  	virtual void OnPostQuery( SpatialPartitionListMask_t listMask ) = 0;
  };
-@@ -152,7 +154,7 @@ public:
+@@ -152,7 +152,7 @@ public:
  	virtual void UnhideElement( SpatialPartitionHandle_t handle, SpatialTempHandle_t tempHandle ) = 0;
  	
  	// Installs callbacks to get called right before a query occurs
@@ -38,7 +49,7 @@ index ff9bd7da..256dc48e 100644
  	virtual void RemoveQueryCallback( IPartitionQueryCallback *pCallback ) = 0;
  
  	// Gets all entities in a particular volume...
-@@ -209,8 +211,6 @@ public:
+@@ -209,8 +209,6 @@ public:
  	virtual void RenderObjectsAlongRay( const Ray_t& ray, float flTime ) = 0;
  
  	virtual void ReportStats( const char *pFileName ) = 0;
