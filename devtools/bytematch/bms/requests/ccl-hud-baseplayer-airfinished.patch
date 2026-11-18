@@ -1,0 +1,13 @@
+diff --git a/game/client/c_baseplayer.h b/game/client/c_baseplayer.h
+index ee5ef560..6244dabc 100644
+--- a/game/client/c_baseplayer.h
++++ b/game/client/c_baseplayer.h
+@@ -657,6 +657,8 @@ private:
+ 	// One for left and one for right side of step
+ 	StepSoundCache_t		m_StepSoundCache[ 2 ];
+ 
++public:
++	// Black Mesa: read by the HUD's air meter (CHudAir)
+ 	float					m_AirFinished;
+ 
+ public:

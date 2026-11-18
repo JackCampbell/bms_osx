@@ -11,12 +11,19 @@ MANIFEST = os.path.join(HERE, '..', 'manifest-client', 'client.manifest.json')
 LIST = '/Volumes/Storage/sco/bms-survey/briefs/crowbar-client-hud.txt'
 
 
+TREE = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
+
+
 def lane_links():
+    """(link, path) per lane TU; the VPC stub name when the suggested path isn't in the tree."""
     out = []
     for line in open(LIST):
         if '# link' in line:
             path = line.split('\t')[0].strip()
             link = int(line.split('# link ')[1].split(',')[0])
+            stub = line.split(' stub ')[1].split(',')[0].strip()
+            if stub != 'None' and not os.path.exists(os.path.join(TREE, path)):
+                path = stub
             out.append((link, path))
     return out
 
