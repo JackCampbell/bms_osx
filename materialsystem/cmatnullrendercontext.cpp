@@ -333,6 +333,45 @@ public:
 		AssertMsg( 0, "CMatNullRenderContext only provides base features, not a stub (right now)" );
 	}
 
+	bool IsCascadedShadowMapping() const { return false; }
+	void SetCascadedShadowMapping( bool bEnable ) {}
+	bool IsCSMDeferred() const { return false; }
+	void SetCSMDeferred( bool bEnable ) {}
+	void SetCSMQualityMode( CSMQualityMode_t mode ) {}
+	CSMQualityMode_t GetCSMQualityMode() const { return CSMQUALITY_LOW; }
+	void SetCascadedShadowMappingState( const CascadedShadowMappingState_t &state, ITexture *pDepthTextureAtlas ) {}
+	void SetGBufferViewModelMode( int nMode ) {}
+	void SetGBufferEnableNoise( int nEnable ) {}
+	void SetGBufferMode( GPU_GBUFFER_MODES_TYPE_T mode ) {}
+	void SetGBufferQualityLevel( int nLevel ) {}
+	void SetGBLightBufferQualityLevel( int nLevel ) {}
+	void SetGBNormalCompressMode( int nMode ) {}
+	void SetGBufferState( const GPU_GBufferState_t &state ) {}
+	void SetGBufferTexDepth( ITexture *pTexture ) {}
+	void SetGBufferTexNormal( ITexture *pTexture ) {}
+	void SetGBufferTexData( ITexture *pTexture ) {}
+	void SetGBufferTexLightDiff( ITexture *pTexture ) {}
+	void SetGBufferTexLightDiffNeg( ITexture *pTexture ) {}
+	void SetGBufferTexLightSpec( ITexture *pTexture ) {}
+	void SetGBufferTexLightRim( ITexture *pTexture ) {}
+	void SetGBufferShadowMap( ITexture *pTexture ) {}
+	void SetGBufferShadowMapStatic( ITexture *pTexture ) {}
+	void SetGBufferNoise( ITexture *pTexture ) {}
+	void SetGpuCsmData( GPU_GBCsmData_t *pData ) {}
+	void SetGBufferTexCSM( ITexture *pTexture ) {}
+	void SetCSM_StaticMap( ITexture *pTexture ) {}
+	void SetCSM_StaticMapRT( ITexture *pTexture ) {}
+	void SetCSM_AtlasMap( ITexture *pTexture ) {}
+	void SetCSM_AtlasMapRT( ITexture *pTexture ) {}
+	void SetGodRayState( const GPU_GodRayState_t &state ) {}
+	void SetGodRayBackBuffer( ITexture *pTexture ) {}
+	void SetGodRayBlur( ITexture *pTexture ) {}
+	void SetGodRayMask( ITexture *pTexture ) {}
+	void SetXogState( const GPU_XogState_t &state ) {}
+	void SetXogGradientTex( ITexture *pTexture ) {}
+	void SetNihiShieldState( const GPU_NIHI_SHIELD_DATA_t &state ) {}
+	void SetNextGenBloomState( const GPU_NEXTGEN_BLOOM_t &state ) {}
+
 	void SetScissorRect( const int nLeft, const int nTop, const int nRight, const int nBottom, const bool bEnableScissor  )
 	{
 		AssertMsg( 0, "CMatNullRenderContext only provides base features, not a stub (right now)" );
@@ -530,6 +569,10 @@ public:
 	{
 		AssertMsg( 0, "CMatNullRenderContext only provides base features, not a stub (right now)" );
 		return NULL;
+	}
+
+	void GetLocalParallaxCubemapVolume( Vector &vecOrigin, Vector &vecMins, Vector &vecMaxs ) const
+	{
 	}
 
 	void ClearBuffersObeyStencil(bool,bool)
@@ -810,6 +853,7 @@ public:
 	virtual void LoadLookup( ColorCorrectionHandle_t handle, const char *pLookupName ) {}
 	virtual void UnlockLookup( ColorCorrectionHandle_t handle ) {}
 	virtual void SetLookupWeight( ColorCorrectionHandle_t handle, float flWeight ) {}
+	virtual void SetExclusive( ColorCorrectionHandle_t handle, bool bExclusive ) {}
 	virtual void ResetLookupWeights( ) {}
 	virtual void SetResetable( ColorCorrectionHandle_t handle, bool bResetable ) {}
 	virtual void SetFullScreenDepthTextureValidityFlag( bool bIsValid ) {}

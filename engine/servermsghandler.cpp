@@ -865,7 +865,7 @@ bool CClientState::ProcessPacketEntities( SVC_PacketEntities *msg )
 		if ( m_nSignonState == SIGNONSTATE_SPAWN  )
 		{	
 			// We are done with signon sequence.
-			SetSignonState( SIGNONSTATE_FULL, m_nServerCount );
+			SetSignonState( SIGNONSTATE_FULL, m_nServerCount, NULL );
 		}
 
 		// ignore message, all entities are transmitted using fast local memcopy routines

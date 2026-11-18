@@ -632,7 +632,9 @@ void CBaseShader::SetModulationShadowState( int tintVar )
 	// We activate color modulating when we're alpha or color modulating
 	doModulation = doModulation || IsAlphaModulating() || IsColorModulating();
 
+#ifdef SHADERLIB_FIXED_FUNCTION_PIPELINE
 	s_pShaderShadow->EnableConstantColor( doModulation );
+#endif
 }
 
 void CBaseShader::SetModulationDynamicState( int tintVar )
@@ -1104,6 +1106,8 @@ void CBaseShader::DefaultFog( void )
 }
 
 
+// The CS:GO-era IShaderShadow (VMaterialSystem081) has no fixed-function pipeline.
+#ifdef SHADERLIB_FIXED_FUNCTION_PIPELINE
 //-----------------------------------------------------------------------------
 // Fixed function multiply by detail texture pass
 //-----------------------------------------------------------------------------
@@ -1619,6 +1623,7 @@ void CBaseShader::FixedFunctionAdditiveMaskedEnvmapPass( int envMapVar, int envM
 		Draw();
 	}
 }
+#endif
 
 
 void CBaseShader::CleanupDynamicStateFixedFunction( )
@@ -1651,6 +1656,7 @@ bool CBaseShader::UsingEditor( IMaterialVar **params ) const
 	}
 }
 
+#ifdef SHADERLIB_FIXED_FUNCTION_PIPELINE
 void CBaseShader::DrawFlashlight_dx70( 
 	IMaterialVar** params, IShaderDynamicAPI *pShaderAPI, IShaderShadow* pShaderShadow, 
 	int flashlightTextureVar, int flashlightTextureFrameVar,
@@ -1746,6 +1752,7 @@ void CBaseShader::DrawFlashlight_dx70(
 	}
 	Draw();
 }
+#endif
 
 void CBaseShader::SetFlashlightFixedFunctionTextureTransform( MaterialMatrixMode_t matrix )
 {

@@ -7,9 +7,9 @@
 #include "sv_recordingsession.h"
 #include "spew.h"
 
-#if BUILD_CURL
+#include "replay_dbg.h"
+#include "fmtstr.h"
 #include "curl/curl.h"
-#endif
 
 #undef AddJob
 
@@ -198,6 +198,156 @@ CLocalFileDeleterJob *SV_CreateLocalFileDeleterJob()
 	return new CLocalFileDeleterJob();
 }
 
+//----------------------------------------------------------------------------------------
+
+CFtpFileDeleterJob::CFtpFileDeleterJob( const char *pHostname, const char *pRemotePath, const char *pLogin,
+										const char *pPassword, int nPort, const char *pProxyHost, int nProxyPort )
+:	m_pCommands( NULL ),
+	m_nNumDeleted( 0 ),
+	m_pFtp( NULL )
+{
+	m_pFtp = new CFtp( pHostname, pRemotePath, pLogin, pPassword, nPort, this, g_pSimpleSpewer );
+
+	if ( pProxyHost )
+	{
+		m_pFtp->UseProxy( pProxyHost, nProxyPort );
+	}
+}
+
+void CFtpFileDeleterJob::AddFileForDelete( const char *pFilename )
+{
+	++m_nNumDeleted;
+
+	CFmtStr fmtCommand( "*DELE %s", pFilename );
+	IF_REPLAY_DBG2( Warning( "Adding FTP command: %s\n", fmtCommand.Access() ) );
+
+	m_pCommands = curl_slist_append( m_pCommands, fmtCommand.Access() );
+}
+
+JobStatus_t CFtpFileDeleterJob::DoExecute()
+{
+	return m_pFtp->Go() ? JOB_OK : JOB_FAILED;
+}
+
+void CFtpFileDeleterJob::DoCleanup()
+{
+	delete m_pFtp;
+	m_pFtp = NULL;
+}
+
+const char *CFtpFileDeleterJob::FTP_GetFilename() const
+{
+	return ".dummyfilename";
+}
+
+bool CFtpFileDeleterJob::FTP_SetupAdditionalCurlOperations( void *pCurl )
+{
+	return curl_easy_setopt( pCurl, CURLOPT_PREQUOTE, m_pCommands ) == CURLE_OK;
+}
+
+void CFtpFileDeleterJob::FTP_OnPreExecuteCurlOperations()
+{
+	PrintEventStartMsg( "Logging in and deleting" );
+}
+
+void CFtpFileDeleterJob::FTP_OnPostExecuteCurlOperations()
+{
+	curl_slist_free_all( m_pCommands );
+}
+
+bool CFtpFileDeleterJob::FTP_IsCurlResultOK( int nResult ) const
+{
+	// Deleting a file that's already gone is fine
+	const bool bResult = nResult == CURLE_OK || nResult == CURLE_REMOTE_FILE_NOT_FOUND;
+	PrintEventResult( bResult );
+	return bResult;
+}
+
+void CFtpFileDeleterJob::FTP_SetError( int nError, const char *pError )
+{
+	SetError( nError, pError );
+}
+
+CFtpFileDeleterJob *SV_CreateFtpFileDeleterJob( const char *pFilename )
+{
+	extern ConVar replay_fileserver_offload_remotepath;
+	extern ConVar replay_fileserver_offload_login;
+	extern ConVar replay_fileserver_offload_password;
+	extern ConVar replay_fileserver_offload_port;
+	extern ConVar replay_fileserver_offload_useproxy;
+	extern ConVar replay_fileserver_offload_proxy_port;
+
+	const char *pHostname = SV_GetFileserverIP();
+	const char *pRemotePath = replay_fileserver_offload_remotepath.GetString();
+	const char *pLogin = replay_fileserver_offload_login.GetString();
+	const char *pPassword = replay_fileserver_offload_password.GetString();
+	const int nPort = replay_fileserver_offload_port.GetInt();
+	const char *pProxyHost = replay_fileserver_offload_useproxy.GetBool() ? SV_GetFileserverProxyIP() : NULL;
+	const int nProxyPort = replay_fileserver_offload_proxy_port.GetInt();
+
+	CFtpFileDeleterJob *pJob = new CFtpFileDeleterJob( pHostname, pRemotePath, pLogin, pPassword, nPort, pProxyHost, nProxyPort );
+
+	if ( pFilename )
+	{
+		pJob->AddFileForDelete( pFilename );
+	}
+
+	return pJob;
+}
+
+//----------------------------------------------------------------------------------------
+
+CFtpDirListRetriever::CFtpDirListRetriever( const char *pHostname, const char *pRemotePath, const char *pLogin,
+											const char *pPassword, int nPort, const char *pProxyHost, int nProxyPort )
+:	m_nSize( 0 ),
+	m_pCommands( NULL )
+{
+	m_pFtp = new CFtp( pHostname, pRemotePath, pLogin, pPassword, nPort, this, g_pSimpleSpewer );
+
+	if ( pProxyHost )
+	{
+		m_pFtp->UseProxy( pProxyHost, nProxyPort );
+	}
+}
+
+size_t CFtpDirListRetriever::WriteCallback( void *pData, size_t nSize, size_t nMemb, void *pUserData )
+{
+	CFtpDirListRetriever *pRetriever = (CFtpDirListRetriever *)pUserData;
+	const size_t nBytes = nSize * nMemb;
+
+	pRetriever->m_Buffer.EnsureCapacity( pRetriever->m_nSize + nBytes + 1 );
+
+	char *pDest = pRetriever->m_Buffer.Base() + pRetriever->m_nSize;
+	V_memcpy( pDest, pData, nBytes );
+	pDest[ nBytes ] = '\0';
+
+	pRetriever->m_nSize += nBytes;
+
+	return nBytes;
+}
+
+bool CFtpDirListRetriever::FTP_SetupAdditionalCurlOperations( void *pCurl )
+{
+	m_Buffer.Init( 4096, 1024 );
+	m_nSize = 0;
+
+	if ( curl_easy_setopt( pCurl, CURLOPT_WRITEFUNCTION, WriteCallback ) != CURLE_OK )
+		return false;
+
+	if ( curl_easy_setopt( pCurl, CURLOPT_WRITEDATA, this ) != CURLE_OK )
+		return false;
+
+	if ( curl_easy_setopt( pCurl, CURLOPT_DIRLISTONLY, 1L ) != CURLE_OK )
+		return false;
+
+	return curl_easy_setopt( pCurl, CURLOPT_POSTQUOTE, m_pCommands ) == CURLE_OK;
+}
+
+void CFtpDirListRetriever::FTP_OnPostExecuteCurlOperations()
+{
+	curl_slist_free_all( m_pCommands );
+}
+
 
 //----------------------------------------------------------------------------------------
 
@@ -254,6 +404,10 @@ bool SV_DoFileserverCleanup( bool bForceCleanAll, ISpewer *pSpewer )
 
 CBaseJob *SV_CreateDeleteFileJob()
 {
+	extern ConVar replay_fileserver_offload_enable;
+	if ( replay_fileserver_offload_enable.GetBool() )
+		return SV_CreateFtpFileDeleterJob( NULL );
+
 	return SV_CreateLocalFileDeleterJob();
 }
 

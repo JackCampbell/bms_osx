@@ -138,7 +138,7 @@ public:
 	virtual void	ClearRenderLists();
 	virtual void	ClearRenderLists( int nSortGroup );
 	virtual void	AddFragmentListToRenderList( int nSortGroup, OverlayFragmentHandle_t iFragment, bool bDisp );
-	virtual void	RenderOverlays( int nSortGroup );
+	virtual void	RenderOverlays( IMatRenderContext *pRenderContext, int nSortGroup );
 
 	virtual void	SetOverlayBindProxy( int iOverlayID, void *pBindProxy );
 
@@ -573,7 +573,7 @@ void COverlayMgr::ClearRenderLists( int nSortGroup )
 //-----------------------------------------------------------------------------
 // Renders all queued up overlays
 //-----------------------------------------------------------------------------
-void COverlayMgr::RenderOverlays( int nSortGroup )
+void COverlayMgr::RenderOverlays( IMatRenderContext *pRenderContext, int nSortGroup )
 {
 #ifndef SWDS
 	VPROF_BUDGET( "COverlayMgr::RenderOverlays", VPROF_BUDGETGROUP_OVERLAYS );
@@ -583,8 +583,6 @@ void COverlayMgr::RenderOverlays( int nSortGroup )
 		ClearRenderLists( nSortGroup );
 		return;
 	}
-
-	CMatRenderContextPtr pRenderContext( materials );
 
 	bool bWireframeFragments = ( r_overlaywireframe.GetInt() != 0 );
 	if ( bWireframeFragments )

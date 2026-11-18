@@ -104,6 +104,7 @@ BEGIN_DATADESC( CBaseCombatCharacter )
 	DEFINE_AUTO_ARRAY( m_hMyWeapons, FIELD_EHANDLE ),
 	DEFINE_FIELD( m_hActiveWeapon, FIELD_EHANDLE ),
 	DEFINE_FIELD( m_bForceServerRagdoll, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_bForceServerGibs, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_bPreventWeaponPickup, FIELD_BOOLEAN ),
 
 	DEFINE_INPUTFUNC( FIELD_VOID, "KilledNPC", InputKilledNPC ),
@@ -198,6 +199,7 @@ IMPLEMENT_SERVERCLASS_ST(CBaseCombatCharacter, DT_BaseCombatCharacter)
 
 	SendPropEHandle( SENDINFO( m_hActiveWeapon ) ),
 	SendPropArray3( SENDINFO_ARRAY3(m_hMyWeapons), SendPropEHandle( SENDINFO_ARRAY(m_hMyWeapons) ) ),
+	SendPropInt( SENDINFO( m_iMaxHealth ), 16 ),
 
 #ifdef INVASION_DLL
 	SendPropInt( SENDINFO(m_iPowerups), MAX_POWERUPS, SPROP_UNSIGNED ), 
@@ -228,17 +230,7 @@ int	CBaseCombatCharacter::GetInteractionID(void)
 // ============================================================================
 bool CBaseCombatCharacter::HasHumanGibs( void )
 {
-#if defined( HL2_DLL )
-	Class_T myClass = Classify();
-	if ( myClass == CLASS_CITIZEN_PASSIVE   ||
-		 myClass == CLASS_CITIZEN_REBEL		||
-		 myClass == CLASS_COMBINE			||
-		 myClass == CLASS_CONSCRIPT			||
-		 myClass == CLASS_METROPOLICE		||
-		 myClass == CLASS_PLAYER )	
-		 return true;
-
-#elif defined( HL1_DLL )
+#if defined( HL2_DLL ) || defined( HL1_DLL )
 	Class_T myClass = Classify();
 	if (	myClass == CLASS_HUMAN_MILITARY		||
 			myClass == CLASS_PLAYER_ALLY		||
@@ -263,18 +255,7 @@ bool CBaseCombatCharacter::HasHumanGibs( void )
 
 bool CBaseCombatCharacter::HasAlienGibs( void )
 {
-#if defined( HL2_DLL )
-	Class_T myClass = Classify();
-	if ( myClass == CLASS_BARNACLE		 || 
-		 myClass == CLASS_STALKER		 ||
-		 myClass == CLASS_ZOMBIE		 ||
-		 myClass == CLASS_VORTIGAUNT	 ||
-		 myClass == CLASS_HEADCRAB )
-	{
-		 return true;
-	}
-
-#elif defined( HL1_DLL )
+#if defined( HL2_DLL ) || defined( HL1_DLL )
 	Class_T myClass = Classify();
 	if ( myClass == CLASS_ALIEN_MILITARY ||
 		 myClass == CLASS_ALIEN_MONSTER	||

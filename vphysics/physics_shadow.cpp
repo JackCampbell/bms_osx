@@ -190,9 +190,11 @@ public:
 	void GetShadowVelocity( Vector *velocity );
 	virtual void GetLastImpulse( Vector *pOut )
 	{
-		ConvertPositionToHL( m_lastImpulse, *pOut );
+		Vector vecImpulse;
+		ConvertPositionToHL( m_lastImpulse, vecImpulse );
+		const bool bValid = vecImpulse.IsValid();
+		*pOut = ( vecImpulse != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) && bValid ) ? vecImpulse : vec3_origin;
 	}
-
 	virtual void StepUp( float height );
 	virtual void Jump();
 	virtual IPhysicsObject *GetObject() { return m_pObject; }

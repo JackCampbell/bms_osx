@@ -225,6 +225,7 @@ typedef CCubeMap< LightShadowZBufferSample_t, SHADOW_ZBUF_RES> lightzbuffer_t;
 #define MODELFLAG_STUDIOHDR_USES_ENV_CUBEMAP	0x0400	// persisted from studiohdr
 #define MODELFLAG_STUDIOHDR_AMBIENT_BOOST		0x0800	// persisted from studiohdr
 #define MODELFLAG_STUDIOHDR_DO_NOT_CAST_SHADOWS	0x1000	// persisted from studiohdr
+#define MODELFLAG_STUDIOHDR_IS_STATIC_PROP		0x2000	// persisted from studiohdr
 
 struct worldbrushdata_t
 {
@@ -281,8 +282,6 @@ struct worldbrushdata_t
 	msurfacelighting_t *surfacelighting;
 	msurfacenormal_t *surfacenormals;
 
-	bool		unloadedlightmaps;
-
 	int			numvertindices;
 	unsigned short *vertindices;
 
@@ -290,6 +289,10 @@ struct worldbrushdata_t
 	SurfaceHandle_t *marksurfaces;
 
 	ColorRGBExp32		*lightdata;
+	int					m_nLightingDataSize;
+	int					m_nUnused;
+
+	bool		unloadedlightmaps;
 
 	int			numworldlights;
 	dworldlight_t *worldlights;
@@ -342,6 +345,12 @@ struct brushdata_t
 {
 	worldbrushdata_t	*pShared;
 	int			firstmodelsurface, nummodelsurfaces;
+
+	// track the union of all lightstyles on this brush.  That way we can avoid
+	// searching all faces if the lightstyle hasn't changed since the last update
+	int				nLightstyleLastComputedFrame;
+	unsigned short	nLightstyleIndex;	// index into string table of lightstyles
+	unsigned short	nLightstyleCount;
 
 	unsigned short	renderHandle;
 	unsigned short	firstnode;

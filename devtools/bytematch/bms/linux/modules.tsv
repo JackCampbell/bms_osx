@@ -1,0 +1,52 @@
+# First-party Linux modules of Black Mesa build 26713286 with source in the tree.
+# id: name used by build_tree.sh / report.py. retail: path under depot 362892/26713286.
+# map: name map for stripped modules (symbols/out/26713286/<map>.lnx.retail.map); "-" for _srv
+#      modules (own .symtab) or none. scope: in | out (not built by default; reason in notes).
+# id	retail	projdir	makefile	map	scope	notes
+libtier0	bin/libtier0.so	tier0	tier0_linux32.mak	tier0	in
+libtier0_srv	bin/libtier0_srv.so	tier0	tier0_linux32_srv.mak	-	in
+libvstdlib	bin/libvstdlib.so	vstdlib	vstdlib_linux32.mak	vstdlib	in
+libvstdlib_srv	bin/libvstdlib_srv.so	vstdlib	vstdlib_linux32_srv.mak	-	in
+filesystem_stdio	bin/filesystem_stdio.so	filesystem	filesystem_stdio_linux32.mak	filesystem_stdio	in	dedicated servers load this client build too
+engine	bin/engine.so	engine	engine_linux32.mak	engine	in
+engine_srv	bin/engine_srv.so	engine	engine_linux32_srv.mak	-	in
+dedicated	bin/dedicated.so	dedicated	dedicated_linux32.mak	dedicated	in
+dedicated_srv	bin/dedicated_srv.so	dedicated	dedicated_linux32_srv.mak	-	in
+datacache	bin/datacache.so	datacache	datacache_linux32.mak	datacache	in
+datacache_srv	bin/datacache_srv.so	datacache	datacache_linux32_srv.mak	-	in
+materialsystem	bin/materialsystem.so	materialsystem	materialsystem_linux32.mak	materialsystem	in
+materialsystem_srv	bin/materialsystem_srv.so	materialsystem	materialsystem_linux32_srv.mak	-	in
+shaderapiempty	bin/shaderapiempty.so	materialsystem/shaderapiempty	shaderapiempty_linux32.mak	shaderapiempty	in
+shaderapiempty_srv	bin/shaderapiempty_srv.so	materialsystem/shaderapiempty	shaderapiempty_linux32_srv.mak	-	in
+studiorender	bin/studiorender.so	studiorender	studiorender_linux32.mak	studiorender	in
+studiorender_srv	bin/studiorender_srv.so	studiorender	studiorender_linux32_srv.mak	-	in
+vphysics	bin/vphysics.so	vphysics	vphysics_linux32.mak	vphysics	in
+vphysics_srv	bin/vphysics_srv.so	vphysics	vphysics_linux32_srv.mak	-	in
+soundemittersystem	bin/soundemittersystem.so	soundemittersystem	soundemittersystem_linux32.mak	soundemittersystem	in
+soundemittersystem_srv	bin/soundemittersystem_srv.so	soundemittersystem	soundemittersystem_linux32_srv.mak	-	in
+scenefilecache	bin/scenefilecache.so	scenefilecache	scenefilecache_linux32.mak	scenefilecache	in
+scenefilecache_srv	bin/scenefilecache_srv.so	scenefilecache	scenefilecache_linux32_srv.mak	-	in
+replay	bin/replay.so	replay	replay_linux32.mak	replay	in
+replay_srv	bin/replay_srv.so	replay	replay_linux32_srv.mak	-	in
+inputsystem	bin/inputsystem.so	inputsystem	inputsystem_linux32.mak	inputsystem	in
+launcher	bin/launcher.so	launcher	launcher_linux32.mak	launcher	in
+libtogl	bin/libtogl.so	togl	togl_linux32.mak	-	in
+shaderapidx9	bin/shaderapidx9.so	materialsystem/shaderapidx9	shaderapidx9_linux32.mak	shaderapidx9	in
+stdshader_dbg	bin/stdshader_dbg.so	materialsystem/stdshaders	stdshader_dbg_linux32.mak	-	in
+stdshader_dx9	bin/stdshader_dx9.so	materialsystem/stdshaders	stdshader_dx9_linux32.mak	stdshader_dx9	in
+vgui2	bin/vgui2.so	vgui2/src	vgui_dll_linux32.mak	vgui2	in
+vguimatsurface	bin/vguimatsurface.so	vguimatsurface	vguimatsurface_linux32.mak	vguimatsurface	in
+GameUI	bin/GameUI.so	gameui	GameUI_linux32.mak	GameUI	in	retail adds CS:GO BaseModUI classes
+ServerBrowser	bin/ServerBrowser.so	serverbrowser	ServerBrowser_linux32.mak	ServerBrowser	in
+bsppack	bin/bsppack.so	utils/bsppack	bsppack_linux32.mak	-	in
+bugreporter_filequeue	bin/bugreporter_filequeue.so	utils/bugreporter_filequeue	bugreporter_filequeue_linux32.mak	-	in
+bugreporter_public	bin/bugreporter_public.so	utils/bugreporter_public	bugreporter_public_linux32.mak	-	in
+serverplugin_empty	bin/serverplugin_empty.so	utils/serverplugin_sample	serverplugin_empty_linux32.mak	-	in
+sourcevr	bin/sourcevr.so	sourcevr	sourcevr_linux32.mak	-	in
+vtex_dll	bin/vtex_dll.so	utils/vtex	vtex_dll_linux32.mak	-	in
+srcds_linux	srcds_linux	dedicated_main	dedicated_main_linux32_srv.mak	-	in
+bms_linux	bms_linux	launcher_main	launcher_main_linux32.mak	-	in	retail is Crowbar's launcher (links tcmalloc); ours is Valve's hl2_linux
+server	bms/bin/server.so	game/server	server_linux32_bms.mak	server	in	game/server/server_bms.vpc (bms-server; retail TU set and link order)
+server_srv	bms/bin/server_srv.so	game/server	server_linux32_srv_bms.mak	-	in	game/server/server_bms.vpc (bms-server; retail TU set and link order)
+client	bms/bin/client.so	game/client	client_linux32_hl2mp.mak	client	in	SDK 2013 MP hl2mp project until client_bms.vpc exists
+video_services	bin/video_services.so	video	video_services_linux32.mak	-	out	stale prebuilt (all GCC 4.8.1 steamrt2), never relinked
