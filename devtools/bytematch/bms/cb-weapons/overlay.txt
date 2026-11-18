@@ -1,0 +1,8 @@
+public/SoundEmitterSystem/isoundemittersystembase.h	bms-headers 6f912a2f (CSoundParameters bpm/signature/fadetime)
+public/networkvar.h	cb-weapons request: CNetworkVarBase ctor does not construct, Set() compares with !=
+game/shared/igamemovement.h	cb-weapons request: CMoveData m_flOldForwardMove + two Black Mesa fields
+public/dt_send.h	bms-headers (SendProp priority)
+public/dt_send.cpp	bms-headers (SendProp priority)
+public/tier1/convar.h	cb-weapons request: retail ConVar layout and virtual getters (CS:GO XOR values, vector cvars)
+public/tier1/iconvar.h	cb-weapons request: IConVar::SetValue(const Vector&)
+public/appframework/IAppSystem.h	cb-weapons request (= bms-headers IAppSystem): GetDependencies/GetTier/Reconnect

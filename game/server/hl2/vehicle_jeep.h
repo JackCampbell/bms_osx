@@ -84,7 +84,7 @@ public:
 	void			NPC_AimPrimaryWeapon( Vector vecTarget );
 
 	const char		*GetTracerType( void ) { return "AR2Tracer"; }
-	void			DoImpactEffect( trace_t &tr, int nDamageType );
+	void			DoImpactEffect( trace_t &tr, float flDamage, int nDamageType );
 
 	bool HeadlightIsOn( void ) { return m_bHeadlightIsOn; }
 	void HeadlightTurnOn( void ) { m_bHeadlightIsOn = true; }

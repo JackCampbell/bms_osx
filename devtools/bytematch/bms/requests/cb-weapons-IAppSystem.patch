@@ -1,0 +1,54 @@
+diff --git a/public/appframework/IAppSystem.h b/public/appframework/IAppSystem.h
+index 33bcbb2e..595d9c58 100644
+--- a/public/appframework/IAppSystem.h
++++ b/public/appframework/IAppSystem.h
+@@ -24,6 +24,22 @@
+ // reverse order from which they are initialized.
+ //-----------------------------------------------------------------------------
+ 
++struct AppSystemInfo_t
++{
++	const char *m_pModuleName;
++	const char *m_pInterfaceName;
++};
++
++enum AppSystemTier_t
++{
++	APP_SYSTEM_TIER0 = 0,
++	APP_SYSTEM_TIER1,
++	APP_SYSTEM_TIER2,
++	APP_SYSTEM_TIER3,
++
++	APP_SYSTEM_TIER_OTHER,
++};
++
+ enum InitReturnVal_t
+ {
+ 	INIT_FAILED = 0,
+@@ -47,6 +63,15 @@ public:
+ 	// Init, shutdown
+ 	virtual InitReturnVal_t Init() = 0;
+ 	virtual void Shutdown() = 0;
++
++	// Returns all dependent libraries
++	virtual const AppSystemInfo_t* GetDependencies() { return NULL; }
++
++	// Returns the tier
++	virtual AppSystemTier_t GetTier() { return APP_SYSTEM_TIER_OTHER; }
++
++	// Reconnect to a particular interface
++	virtual void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName ) {}
+ };
+ 
+ 
+@@ -68,6 +93,10 @@ public:
+ 	// Init, shutdown
+ 	virtual InitReturnVal_t Init() { return INIT_OK; }
+ 	virtual void Shutdown() {}
++
++	virtual const AppSystemInfo_t* GetDependencies() { return NULL; }
++	virtual AppSystemTier_t GetTier() { return APP_SYSTEM_TIER_OTHER; }
++	virtual void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName ) {}
+ };
+ 
+ 

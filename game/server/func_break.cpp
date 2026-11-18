@@ -136,6 +136,12 @@ const char *pFGDPropData[] =
 LINK_ENTITY_TO_CLASS( func_breakable, CBreakable );
 BEGIN_DATADESC( CBreakable )
 
+	DEFINE_KEYFIELD( m_bIsCustomExplosionOverrideEnabled, FIELD_BOOLEAN, "explosion_override" ),
+	DEFINE_KEYFIELD( m_strCustomExplosionParticle, FIELD_STRING, "explosion_particle" ),
+	DEFINE_KEYFIELD( m_strCustomExplosionParticleUnderwater, FIELD_STRING, "explosion_particle_liquid" ),
+	DEFINE_KEYFIELD( m_strCustomExplosionScriptSound, FIELD_STRING, "explosion_soundscript" ),
+	DEFINE_KEYFIELD( m_strCustomExplosionScriptSoundUnderwater, FIELD_STRING, "explosion_soundscript_liquid" ),
+	DEFINE_KEYFIELD( m_strCustomExplosionAttachment, FIELD_STRING, "explosion_attachment" ),
 	DEFINE_FIELD( m_Material, FIELD_INTEGER ),
 	DEFINE_KEYFIELD( m_Explosion, FIELD_INTEGER, "explosion" ),
 	DEFINE_KEYFIELD( m_GibDir, FIELD_VECTOR, "gibdir" ),

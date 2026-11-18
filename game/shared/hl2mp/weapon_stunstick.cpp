@@ -239,7 +239,7 @@ void CWeaponStunStick::ImpactEffect( trace_t &traceHit )
 //#endif
 
 	//FIXME: need new decals
-	UTIL_ImpactTrace( &traceHit, DMG_CLUB );
+	UTIL_ImpactTrace( &traceHit, 0.0f, DMG_CLUB );
 }
 
 #ifndef CLIENT_DLL
