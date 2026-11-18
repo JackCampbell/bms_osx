@@ -37,7 +37,7 @@ public:
 	virtual void	FireBullets( const FireBulletsInfo_t &info );
 	virtual bool	Deploy( void );
 
-	virtual const Vector &GetBulletSpread( void );
+	virtual const Vector &GetBulletSpread( WeaponAttackMode_t mode ) const;
 
 	int				WeaponSoundRealtime( WeaponSound_t shoot_type );
 
