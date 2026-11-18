@@ -3,7 +3,7 @@
 # usage: cc.sh <path.cpp> [...]     (paths relative to the tree root, e.g. game/server/bms/env_laser.cpp)
 # Objects: $OBJ (default game/server/obj_cbw)/<basename>.o. Container: $CTR (default bms-cb-world),
 # started on demand with this checkout mounted at /workspace/src.
-# Env: XFLAGS (appended to the command line), JOBS (parallel compiles, default 4), ERRLINES.
+# Env: XFLAGS (appended to the command line), JOBS (parallel compiles, default 3), ERRLINES.
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../../.." && pwd)
@@ -25,5 +25,5 @@ rm -f /workspace/src/$OBJ/$b.o
 $FLAGS ${XFLAGS:-} -o /workspace/src/$OBJ/$b.o -c /workspace/src/$f 2>&1 | grep -E 'error' | head -${ERRLINES:-15} | sed 's#^#$b: #'
 EOF
 done
-docker exec "$CTR" bash -c "ls /workspace/src/${dir#$TREE/}/*.sh | xargs -P ${JOBS:-4} -n1 bash"
+docker exec "$CTR" bash -c "ls /workspace/src/${dir#$TREE/}/*.sh | xargs -P ${JOBS:-3} -n1 bash"
 rm -rf "$dir"

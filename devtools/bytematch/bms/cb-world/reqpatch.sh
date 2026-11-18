@@ -1,19 +1,20 @@
 #!/bin/bash
 # Write this lane's local edits to files it doesn't own as request patches.
 # usage: reqpatch.sh      -> devtools/bytematch/bms/requests/cb-world-<owner>.patch
-# The baseline is HEAD plus the other lanes' pending changes this lane measures with
-# ($OVERLAY/*.patch, see overlay.sh), so the patches hold only this lane's own edits.
+# The baseline is HEAD plus the other lanes' pending request patches this lane measures with
+# (bms-server-r2's requests/server-r2-*.patch, applied by server/overlay.sh, and $OVERLAY/*.patch),
+# so the patches hold only this lane's own edits.
 # Owned (never exported): the lane list, new files, devtools/bytematch/bms/.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../../.." && pwd)
 cd "$TREE"
 LIST=${LANE_LIST:-/Volumes/Storage/sco/bms-survey/briefs/crowbar-server-world.txt}
-OVERLAY=${OVERLAY:-/Volumes/Storage/sco/bms-survey/cb-world-scratch/overlay}
+OVERLAY=${OVERLAY:-/Volumes/Storage/sco/bms-survey/cb-world-scratch/overlay/active}
 REQ=devtools/bytematch/bms/requests
 idx=$(mktemp)
 GIT_INDEX_FILE=$idx git read-tree HEAD
-for p in "$OVERLAY"/*.patch; do
+for p in "$REQ"/server-r2-*.patch "$OVERLAY"/*.patch; do
   [ -s "$p" ] && GIT_INDEX_FILE=$idx git apply --cached --whitespace=nowarn "$p"
 done
 base=$(GIT_INDEX_FILE=$idx git write-tree)
