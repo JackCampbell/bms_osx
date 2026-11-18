@@ -60,8 +60,11 @@ def main():
         return m.group(0)
 
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-    import vt
-    vts = vt.load()
+    try:
+        import vt
+        vts = vt.load()
+    except ImportError:
+        vts = {}
     slots = {}
 
     def slotname(cls, off):
