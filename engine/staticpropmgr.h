@@ -55,6 +55,8 @@ public:
 	// Check if a static prop is in a particular PVS.
 	virtual bool IsPropInPVS( IHandleEntity *pHandleEntity, const byte *pVis ) const = 0;
 
+	virtual void DisableCSMRenderingForStaticProp( int nIndex ) = 0;
+
 	// returns a collideable interface to static props
 	virtual ICollideable *GetStaticProp( IHandleEntity *pHandleEntity ) = 0;
 
@@ -69,6 +71,8 @@ public:
 	virtual int GetStaticPropIndex( IHandleEntity *pHandleEntity ) const = 0;
 
 	virtual bool PropHasBakedLightingDisabled( IHandleEntity *pHandleEntity) const = 0;
+
+	virtual void RestoreStaticProps() = 0;
 };
 
 

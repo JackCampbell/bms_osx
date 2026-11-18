@@ -29,7 +29,7 @@ public:
 public:
 	
 	const char *GetCDKeyHash() { return "HLTVHLTVHLTVHLTVHLTVHLTVHLTVHLTV"; }; // haha
-	bool SetSignonState ( int state, int count );
+	bool SetSignonState ( int state, int count, NET_SignonState *msg );
 	void SendClientInfo( void );
 	void PacketEnd( void );
 	void Clear( void );
