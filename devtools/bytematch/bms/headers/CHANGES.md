@@ -31,3 +31,14 @@ functions exact, "B" bytes exact.
   `headers-appsystem-libs.patch` (`CMDLCache` overrides, no `BaseClass(false)`),
   `headers-interfaces-lib.md` (the `interfaces` library, needed at link time).
   The tree only compiles with all four patches applied.
+
+## 2. Edict and EHANDLE limits (`const.h`)
+
+- `MAX_EDICT_BITS` 11 -> 12 (4096 edicts, `NUM_ENT_ENTRY_BITS` 13, 8192
+  handle entries) and `NUM_NETWORKED_EHANDLE_SERIAL_NUMBER_BITS` 10 -> 11
+  (23-bit networked EHANDLEs).
+- Evidence: engine `g_FreeEdicts` (`CBitVec<MAX_EDICTS>`) is 0x200 bytes;
+  server code masks handles with 0x1fff / shifts by 13 (about 4,900 sites);
+  `SendProxy_EHandleToInt` masks the serial with 0x7ff and shifts it by 12;
+  the datatables lane's 23-bit `SendPropEHandle`s.
+- No requests.
