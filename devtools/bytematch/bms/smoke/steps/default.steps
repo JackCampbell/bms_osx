@@ -1,0 +1,60 @@
+# Default smoke sequence. Ops (one per line):
+#   send <console command>
+#   expect <seconds> <regex>    wait for a matching line after the previous match
+#   expect? <seconds> <regex>   same, but a miss is only recorded
+#   sleep <seconds>
+# smoke.py boots "+map credits" and sends quit after the last step.
+
+# Boot: plugin, engine, server_srv, credits (no map models; global precache only)
+expect 300 ^SMOKE_PLUGIN: loaded \(botmanager yes\)
+expect 600 ^SMOKE_PLUGIN: ServerActivate
+send status
+expect 30 ^map\s+:\s+credits\b
+send smoke_frames 300 credits
+expect 300 ^SMOKE_FRAMES_DONE credits 300
+
+# changelevel to a real level: static props, physics props, node graph
+send changelevel background04
+expect 30 ^SMOKE_PLUGIN: LevelShutdown
+expect 600 ^SMOKE_PLUGIN: ServerActivate
+send status
+expect 30 ^map\s+:\s+background04\b
+send smoke_frames 300 background04
+expect 300 ^SMOKE_FRAMES_DONE background04 300
+
+# A bot gives ent_create a command client
+send sv_cheats 1
+send smoke_bot_add smokebot
+expect 60 ^SMOKE_BOT CREATED smokebot
+send smoke_frames 60 bot
+expect 120 ^SMOKE_FRAMES_DONE bot
+send status
+expect 30 "smokebot"\s+BOT\s+active
+
+send smoke_as_bot ent_create npc_headcrab
+expect 60 ^SMOKE_AS_BOT DONE ent_create npc_headcrab
+send smoke_as_bot ent_create npc_houndeye
+expect 60 ^SMOKE_AS_BOT DONE ent_create npc_houndeye
+send smoke_as_bot ent_create npc_bullsquid
+expect 60 ^SMOKE_AS_BOT DONE ent_create npc_bullsquid
+send smoke_as_bot ent_create weapon_glock
+expect 60 ^SMOKE_AS_BOT DONE ent_create weapon_glock
+send smoke_as_bot ent_create item_battery
+expect 60 ^SMOKE_AS_BOT DONE ent_create item_battery
+send smoke_frames 600 entities
+expect 300 ^SMOKE_FRAMES_DONE entities 600
+send report_entities
+expect 30 ^Class: item_battery \(1\)
+expect 30 ^Class: npc_bullsquid \(1\)
+expect 30 ^Class: npc_headcrab \(1\)
+expect 30 ^Class: npc_houndeye \(1\)
+expect 30 ^Class: weapon_glock \(1\)
+expect 30 ^Total \d+ entities
+
+# Full map load through "map" (drops the bot), then idle and quit
+send map credits
+expect 600 ^SMOKE_PLUGIN: ServerActivate
+send status
+expect 30 ^map\s+:\s+credits\b
+send smoke_frames 300 final
+expect 300 ^SMOKE_FRAMES_DONE final 300

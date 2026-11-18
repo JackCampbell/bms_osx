@@ -1,0 +1,1277 @@
+{
+ "server_srv": {
+  "in_sdk": {
+   "CBeam datadesc": {
+    "sdk_file": "game/shared/beam_shared.cpp",
+    "removed": [
+     "m_bDrawInMainRender",
+     "m_bDrawInPortalRender"
+    ]
+   },
+   "CTriggerGravity datadesc": {
+    "sdk_file": "game/server/triggers.cpp",
+    "removed": [
+     "CTriggerGravityGravityTouch"
+    ]
+   },
+   "CTriggerTeleport datadesc": {
+    "sdk_file": "game/server/triggers.cpp",
+    "added": [
+     "InputSetTarget"
+    ]
+   },
+   "CFuncLadder datadesc": {
+    "sdk_file": "game/shared/func_ladder.cpp",
+    "added": [
+     "InputDisable",
+     "InputEnable",
+     "m_OnPlayerGotOffLadder",
+     "m_OnPlayerGotOnLadder",
+     "m_surfacePropName"
+    ]
+   },
+   "CSprite datadesc": {
+    "sdk_file": "game/shared/Sprite.cpp",
+    "removed": [
+     "m_bDrawInMainRender",
+     "m_bDrawInPortalRender"
+    ]
+   },
+   "CAI_FollowGoal datadesc": {
+    "sdk_file": "game/server/ai_behavior_follow.cpp",
+    "removed": [
+     "InputOutsideTransition"
+    ]
+   },
+   "CAI_MoveAndShootOverlay datadesc": {
+    "sdk_file": "game/server/ai_moveshoot.cpp",
+    "added": [
+     "m_flAnimDelay"
+    ]
+   },
+   "CAI_Squad datadesc": {
+    "sdk_file": "game/server/ai_squad.cpp",
+    "removed": [
+     "m_squadSlotsUsed"
+    ]
+   },
+   "CBaseAnimating datadesc": {
+    "sdk_file": "game/server/baseanimating.cpp",
+    "added": [
+     "m_flNextDetailFx",
+     "m_nLastDetailFX"
+    ]
+   },
+   "CBaseCombatCharacter datadesc": {
+    "sdk_file": "game/server/basecombatcharacter.cpp",
+    "added": [
+     "m_bForceServerGibs"
+    ],
+    "removed": [
+     "m_flFractionalBoost",
+     "m_flPowerupAttemptTimes",
+     "m_flPowerupEndTimes",
+     "m_iPowerups"
+    ]
+   },
+   "CBaseEntity datadesc": {
+    "sdk_file": "game/server/baseentity.cpp",
+    "added": [
+     "m_bLagCompensate"
+    ],
+    "removed": [
+     "m_nModelIndexOverrides"
+    ]
+   },
+   "CAI_RappelBehavior datadesc": {
+    "sdk_file": "game/server/ai_behavior_rappel.cpp",
+    "added": [
+     "m_flRopeLength",
+     "m_iOwnerAttachment"
+    ]
+   },
+   "CFuncConveyor datadesc": {
+    "sdk_file": "game/server/bmodels.cpp",
+    "added": [
+     "CFuncConveyorThink",
+     "InputActivate",
+     "InputDeactivate",
+     "InputReverseDirection",
+     "InputToggle",
+     "m_angDirection",
+     "m_flSpeed",
+     "m_pController"
+    ],
+    "removed": [
+     "InputSetSpeed",
+     "InputToggleDirection",
+     "m_flConveyorSpeed",
+     "m_vecMoveDir"
+    ]
+   },
+   "CItem_AmmoCrate datadesc": {
+    "sdk_file": "game/server/hl2/item_ammo.cpp",
+    "added": [
+     "m_bCanMove",
+     "m_iAmmoCount",
+     "m_iszAmmoType"
+    ],
+    "removed": [
+     "m_nAmmoType"
+    ]
+   },
+   "CLogicPlayerProxy datadesc": {
+    "sdk_file": "game/server/hl2/hl2_player.cpp",
+    "added": [
+     "m_OnDuck",
+     "m_OnJump",
+     "m_OnUnDuck"
+    ],
+    "removed": [
+     "InputLowerWeapon",
+     "InputSetFlashlightNormalDrain",
+     "InputSetFlashlightSlowDrain",
+     "InputSetLocatorTargetEntity",
+     "InputSuppressCrosshair"
+    ]
+   },
+   "CNPC_Barnacle datadesc": {
+    "sdk_file": "game/server/hl2/npc_barnacle.cpp",
+    "added": [
+     "InputTongueTipUpdated"
+    ],
+    "removed": [
+     "m_bSwallowingBomb"
+    ]
+   },
+   "CNPC_Bullsquid datadesc": {
+    "sdk_file": "game/server/hl2/npc_bullsquid.cpp",
+    "added": [
+     "InputAssault",
+     "m_eBullsquidType",
+     "m_flNextForceBash",
+     "m_hBlocker"
+    ],
+    "removed": [
+     "m_fCanThreatDisplay",
+     "m_flHungryTime",
+     "m_flLastHurtTime",
+     "m_flNextSpitTime",
+     "m_nextSquidSoundTime"
+    ]
+   },
+   "CNPC_Houndeye datadesc": {
+    "sdk_file": "game/server/hl2/npc_houndeye.cpp",
+    "added": [
+     "InputAssault",
+     "InputDisableMemUpdatePerFrame",
+     "InputEnableMemUpdatePerFrame",
+     "m_bEnableMemoryUpdateEveryFrame",
+     "m_eHoundeyeType",
+     "m_fLastBlastAttack",
+     "m_flNextIdleSound",
+     "m_hBlocker"
+    ],
+    "removed": [
+     "m_bLoopClockwise",
+     "m_fAsleep",
+     "m_fDontBlink",
+     "m_flEndEnergyWaveTime",
+     "m_flNextSecondaryAttack",
+     "m_pEnergyWave"
+    ]
+   },
+   "CNPC_Ichthyosaur datadesc": {
+    "sdk_file": "game/server/hl2/npc_ichthyosaur.cpp",
+    "added": [
+     "m_SwimSound",
+     "m_poseMove"
+    ],
+    "removed": [
+     "m_bHasMoveTarget",
+     "m_bIgnoreSurface",
+     "m_flHoldTime",
+     "m_flNextBiteTime",
+     "m_flNextGrowlTime",
+     "m_flNextPingTime",
+     "m_flSwimSpeed",
+     "m_flTailPitch",
+     "m_flTailYaw",
+     "m_pVictim",
+     "m_vecLastMoveTarget"
+    ]
+   },
+   "CColorCorrection datadesc": {
+    "sdk_file": "game/server/colorcorrection.cpp",
+    "added": [
+     "m_Exclusive"
+    ]
+   },
+   "CBaseDoor datadesc": {
+    "sdk_file": "game/server/doors.cpp",
+    "removed": [
+     "m_hBlockFilter",
+     "m_iBlockFilterName"
+    ]
+   },
+   "CEnvShooter datadesc": {
+    "sdk_file": "game/server/effects.cpp",
+    "added": [
+     "m_bKillOnImpact",
+     "m_cBloodColor",
+     "m_flGibDamage",
+     "m_pGibSound"
+    ]
+   },
+   "CEnvBeam datadesc": {
+    "sdk_file": "game/server/EnvBeam.cpp",
+    "added": [
+     "m_OnTouchedByNPC",
+     "m_OnTouchedByPlayer"
+    ]
+   },
+   "CEnvLaser datadesc": {
+    "sdk_file": "game/server/EnvLaser.cpp",
+    "added": [
+     "m_OnTouchedByPlayer"
+    ]
+   },
+   "CCredits datadesc": {
+    "sdk_file": "game/server/EnvMessage.cpp",
+    "removed": [
+     "InputRollCredits"
+    ]
+   },
+   "CEnvMicrophone datadesc": {
+    "sdk_file": "game/server/envmicrophone.cpp",
+    "retyped": [
+     {
+      "field": "m_hSpeaker",
+      "bms": "FIELD_CUSTOM",
+      "sdk": "FIELD_EHANDLE"
+     }
+    ]
+   },
+   "CEnvTonemapController datadesc": {
+    "sdk_file": "game/server/env_tonemap_controller.cpp",
+    "added": [
+     "InputSetBloomNxtGen_Exponent",
+     "InputSetBloomNxtGen_Threshold",
+     "InputSetBloomNxtGen_TintB",
+     "InputSetBloomNxtGen_TintG",
+     "InputSetBloomNxtGen_TintR",
+     "m_bUseCustomBloomNextGen_Threshold",
+     "m_bUseCustomBloomNextGen_tintExponent",
+     "m_bUseNextGenBloom",
+     "m_fCustomBloomNextGen_Threshold",
+     "m_fCustomBloomNextGen_b",
+     "m_fCustomBloomNextGen_exponent",
+     "m_fCustomBloomNextGen_g",
+     "m_fCustomBloomNextGen_r"
+    ]
+   },
+   "CEnvExplosion datadesc": {
+    "sdk_file": "game/server/explode.cpp",
+    "added": [
+     "m_strEntityNameToIgnore"
+    ]
+   },
+   "CBreakable datadesc": {
+    "sdk_file": "game/server/func_break.cpp",
+    "added": [
+     "m_bIsCustomExplosionOverrideEnabled",
+     "m_strCustomExplosionAttachment",
+     "m_strCustomExplosionParticle",
+     "m_strCustomExplosionParticleUnderwater",
+     "m_strCustomExplosionScriptSound",
+     "m_strCustomExplosionScriptSoundUnderwater"
+    ]
+   },
+   "CFuncMoveLinear datadesc": {
+    "sdk_file": "game/server/func_movelinear.cpp",
+    "added": [
+     "InputResetPosition",
+     "InputTeleportToTarget",
+     "m_waterMaterial"
+    ]
+   },
+   "CGib datadesc": {
+    "sdk_file": "game/server/gib.cpp",
+    "added": [
+     "CGibExplodeGibTouch"
+    ]
+   },
+   "CFuncTank datadesc": {
+    "sdk_file": "game/server/hl2/func_tank.cpp",
+    "removed": [
+     "m_iAmmoType",
+     "m_iszAmmoType"
+    ]
+   },
+   "CNPC_PlayerCompanion datadesc": {
+    "sdk_file": "game/server/hl2/npc_playercompanion.cpp",
+    "removed": [
+     "InputCancelEnterVehicle",
+     "InputClearAllOuputs",
+     "InputEnterVehicle",
+     "InputEnterVehicleImmediately",
+     "InputExitVehicle",
+     "m_hFlare"
+    ]
+   },
+   "CProtoSniper datadesc": {
+    "sdk_file": "game/server/hl2/proto_sniper.cpp",
+    "removed": [
+     "InputSetPaintInterval",
+     "InputSetPaintIntervalVariance"
+    ]
+   },
+   "CItem datadesc": {
+    "sdk_file": "game/server/item_world.cpp",
+    "removed": [
+     "CItemFallThink",
+     "m_flNextResetCheckTime"
+    ]
+   },
+   "CMathCounter datadesc": {
+    "sdk_file": "game/server/logicentities.cpp",
+    "added": [
+     "InputSetMaxValueNoFire",
+     "InputSetMinValueNoFire",
+     "m_OnChangedFromMax",
+     "m_OnChangedFromMin"
+    ]
+   },
+   "CGamePlayerEquip datadesc": {
+    "sdk_file": "game/server/maprules.cpp",
+    "added": [
+     "InputTriggerForAllPlayers"
+    ]
+   },
+   "CBaseNPCMaker datadesc": {
+    "sdk_file": "game/server/monstermaker.cpp",
+    "added": [
+     "m_szSetScheduleOnSpawn"
+    ]
+   },
+   "CParticleSystem datadesc": {
+    "sdk_file": "game/server/particle_system.cpp",
+    "added": [
+     "InputDestroy",
+     "InputReset",
+     "m_bOrientationFollowsViewer"
+    ]
+   },
+   "CPhysSlideConstraint datadesc": {
+    "sdk_file": "game/server/physconstraint.cpp",
+    "removed": [
+     "CPhysSlideConstraintSoundThink",
+     "m_soundInfo.m_iszReversalSounds[0]",
+     "m_soundInfo.m_iszReversalSounds[1]",
+     "m_soundInfo.m_iszReversalSounds[2]",
+     "m_soundInfo.m_iszTravelSoundBack",
+     "m_soundInfo.m_iszTravelSoundFwd",
+     "m_soundInfo.m_soundProfile.m_keyPoints[SimpleConstraintSoundProfile::kMIN_FULL]",
+     "m_soundInfo.m_soundProfile.m_keyPoints[SimpleConstraintSoundProfile::kMIN_THRESHOLD]",
+     "m_soundInfo.m_soundProfile.m_reversalSoundThresholds[0]",
+     "m_soundInfo.m_soundProfile.m_reversalSoundThresholds[1]",
+     "m_soundInfo.m_soundProfile.m_reversalSoundThresholds[2]"
+    ]
+   },
+   "CPhysHinge datadesc": {
+    "sdk_file": "game/server/physconstraint.cpp",
+    "removed": [
+     "CPhysHingeSoundThink",
+     "m_soundInfo.m_iszReversalSounds[0]",
+     "m_soundInfo.m_iszReversalSounds[1]",
+     "m_soundInfo.m_iszReversalSounds[2]",
+     "m_soundInfo.m_iszTravelSoundBack",
+     "m_soundInfo.m_iszTravelSoundFwd",
+     "m_soundInfo.m_soundProfile.m_keyPoints[SimpleConstraintSoundProfile::kMIN_FULL]",
+     "m_soundInfo.m_soundProfile.m_keyPoints[SimpleConstraintSoundProfile::kMIN_THRESHOLD]",
+     "m_soundInfo.m_soundProfile.m_reversalSoundThresholds[0]",
+     "m_soundInfo.m_soundProfile.m_reversalSoundThresholds[1]",
+     "m_soundInfo.m_soundProfile.m_reversalSoundThresholds[2]"
+    ]
+   },
+   "CBoneFollowerManager datadesc": {
+    "sdk_file": "game/server/physics_bone_follower.cpp",
+    "retyped": [
+     {
+      "field": "m_physBones",
+      "bms": "FIELD_CUSTOM",
+      "sdk": "FIELD_EMBEDDED"
+     }
+    ]
+   },
+   "CRagdollProp datadesc": {
+    "sdk_file": "game/server/physics_prop_ragdoll.cpp",
+    "added": [
+     "m_iszMimicName",
+     "m_ragdoll.list[10].originParentSpace",
+     "m_ragdoll.list[10].pConstraint",
+     "m_ragdoll.list[10].pObject",
+     "m_ragdoll.list[10].parentIndex",
+     "m_ragdoll.list[11].originParentSpace",
+     "m_ragdoll.list[11].pConstraint",
+     "m_ragdoll.list[11].pObject",
+     "m_ragdoll.list[11].parentIndex",
+     "m_ragdoll.list[12].originParentSpace",
+     "m_ragdoll.list[12].pConstraint",
+     "m_ragdoll.list[12].pObject",
+     "m_ragdoll.list[12].parentIndex",
+     "m_ragdoll.list[13].originParentSpace",
+     "m_ragdoll.list[13].pConstraint",
+     "m_ragdoll.list[13].pObject",
+     "m_ragdoll.list[13].parentIndex",
+     "m_ragdoll.list[14].originParentSpace",
+     "m_ragdoll.list[14].pConstraint",
+     "m_ragdoll.list[14].pObject",
+     "m_ragdoll.list[14].parentIndex",
+     "m_ragdoll.list[15].originParentSpace",
+     "m_ragdoll.list[15].pConstraint",
+     "m_ragdoll.list[15].pObject",
+     "m_ragdoll.list[15].parentIndex",
+     "m_ragdoll.list[16].originParentSpace",
+     "m_ragdoll.list[16].pConstraint",
+     "m_ragdoll.list[16].pObject",
+     "m_ragdoll.list[16].parentIndex",
+     "m_ragdoll.list[17].originParentSpace",
+     "m_ragdoll.list[17].pConstraint",
+     "m_ragdoll.list[17].pObject",
+     "m_ragdoll.list[17].parentIndex",
+     "m_ragdoll.list[18].originParentSpace",
+     "m_ragdoll.list[18].pConstraint",
+     "m_ragdoll.list[18].pObject",
+     "m_ragdoll.list[18].parentIndex",
+     "m_ragdoll.list[19].originParentSpace",
+     "m_ragdoll.list[19].pConstraint",
+     "m_ragdoll.list[19].pObject",
+     "m_ragdoll.list[19].parentIndex",
+     "m_ragdoll.list[1].originParentSpace",
+     "m_ragdoll.list[1].pConstraint",
+     "m_ragdoll.list[1].pObject",
+     "m_ragdoll.list[1].parentIndex",
+     "m_ragdoll.list[20].originParentSpace",
+     "m_ragdoll.list[20].pConstraint",
+     "m_ragdoll.list[20].pObject",
+     "m_ragdoll.list[20].parentIndex",
+     "m_ragdoll.list[21].originParentSpace",
+     "m_ragdoll.list[21].pConstraint",
+     "m_ragdoll.list[21].pObject",
+     "m_ragdoll.list[21].parentIndex",
+     "m_ragdoll.list[22].originParentSpace",
+     "m_ragdoll.list[22].pConstraint",
+     "m_ragdoll.list[22].pObject",
+     "m_ragdoll.list[22].parentIndex",
+     "m_ragdoll.list[23].originParentSpace",
+     "m_ragdoll.list[23].pConstraint",
+     "m_ragdoll.list[23].pObject",
+     "m_ragdoll.list[23].parentIndex",
+     "m_ragdoll.list[2].originParentSpace",
+     "m_ragdoll.list[2].pConstraint",
+     "m_ragdoll.list[2].pObject",
+     "m_ragdoll.list[2].parentIndex",
+     "m_ragdoll.list[3].originParentSpace",
+     "m_ragdoll.list[3].pConstraint",
+     "m_ragdoll.list[3].pObject",
+     "m_ragdoll.list[3].parentIndex",
+     "m_ragdoll.list[4].originParentSpace",
+     "m_ragdoll.list[4].pConstraint",
+     "m_ragdoll.list[4].pObject",
+     "m_ragdoll.list[4].parentIndex",
+     "m_ragdoll.list[5].originParentSpace",
+     "m_ragdoll.list[5].pConstraint",
+     "m_ragdoll.list[5].pObject",
+     "m_ragdoll.list[5].parentIndex",
+     "m_ragdoll.list[6].originParentSpace",
+     "m_ragdoll.list[6].pConstraint",
+     "m_ragdoll.list[6].pObject",
+     "m_ragdoll.list[6].parentIndex",
+     "m_ragdoll.list[7].originParentSpace",
+     "m_ragdoll.list[7].pConstraint",
+     "m_ragdoll.list[7].pObject",
+     "m_ragdoll.list[7].parentIndex",
+     "m_ragdoll.list[8].originParentSpace",
+     "m_ragdoll.list[8].pConstraint",
+     "m_ragdoll.list[8].pObject",
+     "m_ragdoll.list[8].parentIndex",
+     "m_ragdoll.list[9].originParentSpace",
+     "m_ragdoll.list[9].pConstraint",
+     "m_ragdoll.list[9].pObject",
+     "m_ragdoll.list[9].parentIndex"
+    ],
+    "removed": [
+     "1",
+     "10",
+     "11",
+     "12",
+     "13",
+     "14",
+     "15",
+     "16",
+     "17",
+     "18",
+     "19",
+     "2",
+     "20",
+     "21",
+     "22",
+     "23",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9"
+    ]
+   },
+   "CPhysExplosion datadesc": {
+    "sdk_file": "game/server/physobj.cpp",
+    "added": [
+     "m_iIgnoredEntity"
+    ]
+   },
+   "CPhysBox datadesc": {
+    "sdk_file": "game/server/physobj.cpp",
+    "added": [
+     "InputDisablePhyscannonPickup",
+     "InputEnablePhyscannonPickup"
+    ]
+   },
+   "CRevertSaved datadesc": {
+    "sdk_file": "game/server/player.cpp",
+    "removed": [
+     "CRevertSavedMessageThink",
+     "m_iszMessage",
+     "m_messageTime"
+    ]
+   },
+   "CBasePlayer datadesc": {
+    "sdk_file": "game/server/player.cpp",
+    "added": [
+     "m_bDuckEnabled",
+     "m_bHasWalkMovedSinceLastJump",
+     "m_bShouldDrawPlayerWhileUsingViewEntity",
+     "m_ladderSurfaceProps",
+     "m_quickSwitchFire_originalWeapon"
+    ],
+    "removed": [
+     "m_AttributeList"
+    ]
+   },
+   "CPlayerLocalData datadesc": {
+    "sdk_file": "game/server/playerlocaldata.cpp",
+    "added": [
+     "m_flOldForwardMove"
+    ]
+   },
+   "CPointCamera datadesc": {
+    "sdk_file": "game/server/point_camera.cpp",
+    "added": [
+     "InputSetFrameRate",
+     "m_nFrameRate"
+    ]
+   },
+   "CPhysicsPropRespawnable datadesc": {
+    "sdk_file": "game/server/props.cpp",
+    "added": [
+     "InputRespawn",
+     "m_OnMaterialize"
+    ]
+   },
+   "CPhysicsProp datadesc": {
+    "sdk_file": "game/server/props.cpp",
+    "added": [
+     "InputSetMass",
+     "m_flPhysicsDamageLimit",
+     "m_flPhysicsDamageScale"
+    ]
+   },
+   "CDynamicProp datadesc": {
+    "sdk_file": "game/server/props.cpp",
+    "added": [
+     "m_IgnoreNPCCollisions",
+     "m_SpawnSolid",
+     "m_bAnimateEveryFrame",
+     "m_bAnimationDone",
+     "m_bHoldAnimation"
+    ]
+   },
+   "CBreakableProp datadesc": {
+    "sdk_file": "game/server/props.cpp",
+    "added": [
+     "m_bIsCustomExplosionOverrideEnabled",
+     "m_strCustomExplosionAttachment",
+     "m_strCustomExplosionParticle",
+     "m_strCustomExplosionParticleUnderwater",
+     "m_strCustomExplosionScriptSound",
+     "m_strCustomExplosionScriptSoundUnderwater"
+    ]
+   },
+   "CRopeKeyframe datadesc": {
+    "sdk_file": "game/server/rope.cpp",
+    "added": [
+     "InputSetMaterial"
+    ]
+   },
+   "CAI_ScriptedSequence datadesc": {
+    "sdk_file": "game/server/scripted.cpp",
+    "added": [
+     "m_bNoBlendedMovement",
+     "m_flPostYaw"
+    ]
+   },
+   "CShadowControl datadesc": {
+    "sdk_file": "game/server/shadowcontrol.cpp",
+    "added": [
+     "m_bForceBlobs"
+    ]
+   },
+   "CAmbientGeneric datadesc": {
+    "sdk_file": "game/server/sound.cpp",
+    "added": [
+     "m_bDontModifyPitchVolOnSpawn"
+    ]
+   },
+   "CFuncTrackAuto datadesc": {
+    "sdk_file": "game/server/trains.cpp",
+    "added": [
+     "ForceTriggerTrackChange"
+    ]
+   },
+   "CFuncTrackTrain datadesc": {
+    "sdk_file": "game/server/trains.cpp",
+    "removed": [
+     "m_bOnTrackChange"
+    ]
+   },
+   "CBasePlatTrain datadesc": {
+    "sdk_file": "game/server/trains.cpp",
+    "removed": [
+     "m_MoveSound",
+     "m_StopSound"
+    ]
+   },
+   "CTriggerCamera datadesc": {
+    "sdk_file": "game/server/triggers.cpp",
+    "added": [
+     "CTriggerCameraReturnToEyes",
+     "InputReturnToEyes",
+     "InputSetPath",
+     "InputSetTarget",
+     "InputSetTargetAttachment",
+     "InputSetTrackSpeed",
+     "InputTeleportToView",
+     "m_fov",
+     "m_fovSpeed",
+     "m_trackSpeed"
+    ],
+    "removed": [
+     "m_bInterpolatePosition",
+     "m_flInterpStartTime",
+     "m_vEndPos",
+     "m_vStartPos"
+    ]
+   },
+   "CTriggerPush datadesc": {
+    "sdk_file": "game/server/triggers.cpp",
+    "added": [
+     "InputSetPushDirection"
+    ]
+   },
+   "CTriggerLook datadesc": {
+    "sdk_file": "game/server/triggers.cpp",
+    "added": [
+     "m_OnNotLooking",
+     "m_OnStopLooking",
+     "m_flLastTime_OnNotLooking_Triggered",
+     "m_flNotLookingFrequency"
+    ]
+   },
+   "CBaseTrigger datadesc": {
+    "sdk_file": "game/server/triggers.cpp",
+    "added": [
+     "InputDisableAndEndTouch"
+    ]
+   },
+   "CPropVehicle datadesc": {
+    "sdk_file": "game/server/vehicle_base.cpp",
+    "removed": [
+     "m_hPhysicsChildren"
+    ]
+   },
+   "CVGuiScreen datadesc": {
+    "sdk_file": "game/server/vguiscreen.cpp",
+    "added": [
+     "m_bAcceptsInput"
+    ]
+   },
+   "CWorld datadesc": {
+    "sdk_file": "game/server/world.cpp",
+    "added": [
+     "m_iszUnderWaterParticle"
+    ]
+   }
+  },
+  "not_in_sdk": [
+   "CBlackMesaJumpData datadesc",
+   "CBlackMesaPlayer datadesc",
+   "PlayerPersistentData_t datadesc",
+   "CBaseCharger datadesc",
+   "CItem_HealthCharger datadesc",
+   "CItem_SuitCharger datadesc",
+   "CEnvBeamTeam datadesc",
+   "CEnvLaserDot datadesc",
+   "CMaterialCountdown datadesc",
+   "CSpriteTeam datadesc",
+   "CFuncSimpleLadder datadesc",
+   "CBlackMesaBaseDetonator datadesc",
+   "CBlackMesaBaseGrenade datadesc",
+   "CBlackMesaBaseProjectile datadesc",
+   "CLensflare datadesc",
+   "CPropXenHealShower datadesc",
+   "CPropXenHealPool datadesc",
+   "CPropXenPushPad datadesc",
+   "CBlackMesaViewModel datadesc",
+   "CBlackMesaBaseWeapon datadesc",
+   "CBlackMesaBaseWeaponIronSights datadesc",
+   "CBlackMesaBaseWeaponThrown datadesc",
+   "CWeapon_Frag datadesc",
+   "CWeaponAssassinGlock datadesc",
+   "CWeapon_Glock datadesc",
+   "CWeapon_Gluon datadesc",
+   "CWeapon_Headcrab datadesc",
+   "CWeapon_HiveHand datadesc",
+   "CWeapon_MP5 datadesc",
+   "CWeapon_RPG datadesc",
+   "CWeapon_Satchel datadesc",
+   "CWeapon_Shotgun datadesc",
+   "CWeapon_Snark datadesc",
+   "CWeapon_Tau datadesc",
+   "CWeapon_Tripmine datadesc",
+   "CTimeline datadesc",
+   "IntervalTimer datadesc",
+   "flexweight_t datadesc",
+   "flexsetting_t datadesc",
+   "flexsettinghdr_t datadesc",
+   "CBehaviorTreeNodeBase datadesc",
+   "CBehaviorTreeNodeCompositeBase datadesc",
+   "CBehaviorTreeNodeCooldown datadesc",
+   "CBehaviorTreeNodeDecoratorBase datadesc",
+   "CBehaviorTreeNodeInverter datadesc",
+   "CBehaviorTreeNodeNPCInterrupter datadesc",
+   "CBehaviorTreeNodeRepeater datadesc",
+   "CBehaviorTreeNodeRepeatUntilFail datadesc",
+   "CBehaviorTreeNodeSelector datadesc",
+   "CBehaviorTreeNodeSequence datadesc",
+   "CBehaviorTreeNodeSucceeder datadesc",
+   "CBehaviorTreeNodeTimeLimit datadesc",
+   "CAI_BaseColleague datadesc",
+   "CAI_BaseFlyer datadesc",
+   "CTargetHelicopterCrash datadesc",
+   "CAI_BaseHelicopter datadesc",
+   "CAI_BaseLandVehicle datadesc",
+   "CAI_BaseMarine datadesc",
+   "CAI_BaseSentry datadesc",
+   "CAI_BaseSwimmer datadesc",
+   "CAI_BaseZombie datadesc",
+   "CAI_ChargeBehavior datadesc",
+   "CAI_ChaseBehavior datadesc",
+   "CAI_EatBehavior datadesc",
+   "CAI_FragEvadeBehavior datadesc",
+   "CAI_BehaviorHeal datadesc",
+   "CAI_JumpBehavior datadesc",
+   "CAI_MakeCover datadesc",
+   "CAI_MoveAwayBehavior datadesc",
+   "CAI_PhysicsBashBehavior datadesc",
+   "CAI_Goal_Throw_Prop datadesc",
+   "CAI_RotorWash datadesc",
+   "CAnimatedFollower datadesc",
+   "CBlackMesaRagdoll datadesc",
+   "CTracerBullet datadesc",
+   "CAttackComponentBase datadesc",
+   "CAttackComponentBlastRain datadesc",
+   "CBlastRainSingleAttackController datadesc",
+   "CAttackComponentPsychokinesis datadesc",
+   "CPsychokinesisObjectController datadesc",
+   "CDirectorResource datadesc",
+   "CDopplerEffectHelper datadesc",
+   "EntityMpGameRules datadesc",
+   "CRoundStart datadesc",
+   "CTeamplayRoundWin datadesc",
+   "CEnv_Dispenser datadesc",
+   "CEnv_Doppler_Emitter datadesc",
+   "CEnvGargantuaFlame datadesc",
+   "CEnv_GibShooter datadesc",
+   "CEnvGravity datadesc",
+   "CEnv_Holo_Emitter datadesc",
+   "CCreditEntity datadesc",
+   "CEnv_Laser datadesc",
+   "CEnv_Mine datadesc",
+   "CMortarLauncher datadesc",
+   "CEnvMortarController datadesc",
+   "CEnvParticleBeam datadesc",
+   "CEnv_ParticleTesla datadesc",
+   "CEnv_Pinch datadesc",
+   "CTramScreen datadesc",
+   "CEnv_XenPortalTemplate datadesc",
+   "CEnv_XenPortalMaker datadesc",
+   "CEnv_XenPortalEffect datadesc",
+   "CMusicTrack datadesc",
+   "FilterActivatorFlag datadesc",
+   "FilterDamageClass datadesc",
+   "CFunc50Cal datadesc",
+   "CBMS_FuncTrackTrain datadesc",
+   "CFuncMineField datadesc",
+   "CFuncTOW datadesc",
+   "CFuncTOWMP datadesc",
+   "CGrenade_ApacheRPG datadesc",
+   "CGrenade_Bolt datadesc",
+   "CGrenade_ElectroClusterProjectile datadesc",
+   "CGrenade_Energy datadesc",
+   "CGrenade_Frag datadesc",
+   "CGrenade_Hornet datadesc",
+   "CGrenade_BaseMortar datadesc",
+   "CGrenade_Nuke datadesc",
+   "CGrenade_RPG datadesc",
+   "CGrenade_Thunderball datadesc",
+   "CGrenade_Tow datadesc",
+   "CGrenade_Tripmine datadesc",
+   "CDLightmap_Update datadesc",
+   "CInfoMultiplayerSpawn datadesc",
+   "CInfoObserverMenu datadesc",
+   "CStopAllSounds datadesc",
+   "CInfoTimescaleController datadesc",
+   "CAmmoBox datadesc",
+   "SAmmoData datadesc",
+   "CAmmoCanister datadesc",
+   "CBasePickup datadesc",
+   "CItem_Crate datadesc",
+   "SItemCrateSpew datadesc",
+   "CItem_HealthKit datadesc",
+   "CItem_HealthKitRagdoll datadesc",
+   "CItemTowMissile datadesc",
+   "CLogicParent datadesc",
+   "CMiscDeadHEV datadesc",
+   "CMiscMarionettist datadesc",
+   "MarionettistPuppetData datadesc",
+   "CPsychokinesisProjectile datadesc",
+   "CXenShieldPanel datadesc",
+   "CXenShieldController datadesc",
+   "CXenHealingPylon datadesc",
+   "XenPylonHealingRequestData datadesc",
+   "CRoundTime datadesc",
+   "CNPC_AlienController datadesc",
+   "CNPC_AlienGrunt datadesc",
+   "CNPC_AlienGruntElite datadesc",
+   "CNPC_AlienGrunt_Melee datadesc",
+   "CNPC_AlienSlave datadesc",
+   "CNPC_Apache datadesc",
+   "CBabyCrab datadesc",
+   "CNPC_Beneathticle datadesc",
+   "CNPC_FlockingFlyer datadesc",
+   "CNPC_FlockingFlyerFlock datadesc",
+   "CTriggerGargantuaShake datadesc",
+   "CNPC_Gargantua datadesc",
+   "CNPC_Gonarch datadesc",
+   "CGonMortarArea datadesc",
+   "CBSpitWave datadesc",
+   "CBMortar datadesc",
+   "CAI_HazardousEnvironmentCombatUnitBase datadesc",
+   "CAI_HazardousEnvironmentCombatUnitMotor datadesc",
+   "CNPC_HazardousEnvironmentCombatUnit_BehaviorTreeTask datadesc",
+   "CNPC_HazardousEnvironmentCombatUnit_BehaviorTreeRoot datadesc",
+   "CNPC_HazardousEnvironmentCombatUnit_BehaviorTreeHost datadesc",
+   "CNPC_HazardousEnvironmentCombatUnit datadesc",
+   "CNPC_Human_Assassin datadesc",
+   "CNPC_Human_Commander datadesc",
+   "CNPC_Human_Grenadier datadesc",
+   "CNPC_Human_Grunt datadesc",
+   "CNPC_Human_Scientist datadesc",
+   "CNPC_Human_Security datadesc",
+   "CNPC_Leech datadesc",
+   "CInfoNihilanthSummon datadesc",
+   "CNPC_Nihilanth datadesc",
+   "CNPC_NihilanthPylon datadesc",
+   "CNihiAnimeBeam datadesc",
+   "CNihiBallz datadesc",
+   "CNihiPortalsBase datadesc",
+   "CNihilanth_Shield_Front datadesc",
+   "CPropNihilanthShield datadesc",
+   "CPhysicsProp_Teleprop datadesc",
+   "CNihiPortalsTeleProp datadesc",
+   "CGruntList datadesc",
+   "CNPC_Osprey datadesc",
+   "CNPCPlantLight datadesc",
+   "CNPCXenProtozoan datadesc",
+   "CNPCPuffballFungus datadesc",
+   "CNPC_Sentry_Ceiling datadesc",
+   "CNPC_Sentry_Ground datadesc",
+   "CNPC_Snark datadesc",
+   "CNPC_Tentacle datadesc",
+   "CNPC_Abrams datadesc",
+   "CAI_MotorAbramsTracks datadesc",
+   "CNPC_Lav datadesc",
+   "CAI_MotorTires datadesc",
+   "CNPC_Xentacle datadesc",
+   "CNPCXenTree datadesc",
+   "CNPC_XenTurret datadesc",
+   "CAI_XenGruntBase datadesc",
+   "CAI_XenGruntMotor datadesc",
+   "CNPC_XenGrunt_BehaviorTreeTask datadesc",
+   "CNPC_XenGrunt_BehaviorTreeRoot datadesc",
+   "CNPC_XenGrunt_BehaviorTreeHost datadesc",
+   "CNPC_XenGrunt datadesc",
+   "CAI_XontrollerBase datadesc",
+   "CNPC_Xontroller_BehaviorTreeTask datadesc",
+   "CNPC_Xontroller_BehaviorTreeRoot datadesc",
+   "CNPC_Xontroller_BehaviorTreeHost datadesc",
+   "CNPC_Xontroller datadesc",
+   "CNPC_Xort datadesc",
+   "CNPC_XortEB datadesc",
+   "CNPC_Zombie_Hev datadesc",
+   "CParticleEmitterHelper datadesc",
+   "CPointWeaponStrip datadesc",
+   "CProp_BoneMerge datadesc",
+   "CPropBreakableRagdoll datadesc",
+   "CProp_Flare datadesc",
+   "CPropChargerBase datadesc",
+   "CPropPhysicsPsychokinesis datadesc",
+   "CProp_Qe_SurgeryBot datadesc",
+   "CProp_RetinalScanner datadesc",
+   "CProp_Soda datadesc",
+   "COAR_Yellow_Apprehension datadesc",
+   "CBasePropTrain datadesc",
+   "CXenBarrel datadesc",
+   "CDynamicXenGruntPod datadesc",
+   "CXenGruntPod datadesc",
+   "CXenIntBarrel datadesc",
+   "CPropWebBurnable datadesc",
+   "CTargetMotionEvent datadesc",
+   "CTriggerLift datadesc",
+   "CTriggerWeaponFire datadesc",
+   "CCSMVolume datadesc",
+   "CCascadeLight datadesc",
+   "CFilterModel datadesc",
+   "CFogVolume datadesc",
+   "CFuncInstanceIoProxy datadesc",
+   "CLogicSkillPuzzle datadesc",
+   "CLogicSkill datadesc",
+   "CLogicRegisterActivator datadesc",
+   "CNewRendererSettings datadesc",
+   "CNewLightsSpawner datadesc",
+   "CNewLightsSettings datadesc",
+   "CGodRaysSettings datadesc",
+   "CNewLightSpot datadesc",
+   "CNewLightPoint datadesc",
+   "CNewLightDir datadesc",
+   "CNewXogVolume datadesc",
+   "CNewXogSettings datadesc",
+   "CNewXogGlobal datadesc",
+   "CFuncNavPrerequisite datadesc",
+   "NextBotCombatCharacter datadesc",
+   "CDynamicProp_PlayerTouch datadesc",
+   "CTriggerAutoCrouch datadesc",
+   "CTriggerHierarchy datadesc",
+   "CTriggerViewProxy datadesc",
+   "CTriggerCameraMultiplayer datadesc"
+  ]
+ },
+ "client": {
+  "in_sdk": {
+   "CBeam pred": {
+    "sdk_file": "game/shared/beam_shared.cpp",
+    "removed": [
+     "m_bDrawInMainRender",
+     "m_bDrawInPortalRender"
+    ]
+   },
+   "CSprite pred": {
+    "sdk_file": "game/shared/Sprite.cpp",
+    "removed": [
+     "m_bDrawInMainRender",
+     "m_bDrawInPortalRender"
+    ]
+   },
+   "CSpriteTrail datadesc": {
+    "sdk_file": "game/shared/SpriteTrail.cpp",
+    "added": [
+     "m_flPrevSkyboxScale",
+     "m_flUpdateTime",
+     "m_nFirstStep",
+     "m_nStepCount",
+     "m_vecPrevSkyboxOrigin",
+     "m_vecRenderMaxs",
+     "m_vecRenderMins",
+     "m_vecSteps"
+    ]
+   },
+   "TrailPoint_t datadesc": {
+    "sdk_file": "game/shared/SpriteTrail.cpp",
+    "retyped": [
+     {
+      "field": "m_vecScreenPos",
+      "bms": "FIELD_POSITION_VECTOR",
+      "sdk": "FIELD_VECTOR"
+     }
+    ]
+   },
+   "C_ClientRagdoll datadesc": {
+    "sdk_file": "game/client/c_baseanimating.cpp",
+    "added": [
+     "m_gibParams"
+    ]
+   },
+   "C_BaseEntity pred": {
+    "sdk_file": "game/client/c_baseentity.cpp",
+    "added": [
+     "m_bEverHadPredictionErrorsForThisCommand",
+     "m_hPlayerSimulationOwner"
+    ]
+   },
+   "C_BasePlayer pred": {
+    "sdk_file": "game/client/c_baseplayer.cpp",
+    "added": [
+     "m_bHasWalkMovedSinceLastJump",
+     "m_ladderSurfaceProps"
+    ]
+   },
+   "CPlayerLocalData pred": {
+    "sdk_file": "game/client/c_baseplayer.cpp",
+    "added": [
+     "m_flOldForwardMove"
+    ]
+   },
+   "C_PlayerResource pred": {
+    "sdk_file": "game/client/c_playerresource.cpp",
+    "added": [
+     "m_bValid",
+     "m_iAccountID",
+     "m_iFrags"
+    ]
+   },
+   "CRagdoll datadesc": {
+    "sdk_file": "game/client/ragdoll.cpp",
+    "added": [
+     "m_ragdoll.list[0].originParentSpace",
+     "m_ragdoll.list[0].pConstraint",
+     "m_ragdoll.list[0].pObject",
+     "m_ragdoll.list[0].parentIndex",
+     "m_ragdoll.list[10].originParentSpace",
+     "m_ragdoll.list[10].pConstraint",
+     "m_ragdoll.list[10].pObject",
+     "m_ragdoll.list[10].parentIndex",
+     "m_ragdoll.list[11].originParentSpace",
+     "m_ragdoll.list[11].pConstraint",
+     "m_ragdoll.list[11].pObject",
+     "m_ragdoll.list[11].parentIndex",
+     "m_ragdoll.list[12].originParentSpace",
+     "m_ragdoll.list[12].pConstraint",
+     "m_ragdoll.list[12].pObject",
+     "m_ragdoll.list[12].parentIndex",
+     "m_ragdoll.list[13].originParentSpace",
+     "m_ragdoll.list[13].pConstraint",
+     "m_ragdoll.list[13].pObject",
+     "m_ragdoll.list[13].parentIndex",
+     "m_ragdoll.list[14].originParentSpace",
+     "m_ragdoll.list[14].pConstraint",
+     "m_ragdoll.list[14].pObject",
+     "m_ragdoll.list[14].parentIndex",
+     "m_ragdoll.list[15].originParentSpace",
+     "m_ragdoll.list[15].pConstraint",
+     "m_ragdoll.list[15].pObject",
+     "m_ragdoll.list[15].parentIndex",
+     "m_ragdoll.list[16].originParentSpace",
+     "m_ragdoll.list[16].pConstraint",
+     "m_ragdoll.list[16].pObject",
+     "m_ragdoll.list[16].parentIndex",
+     "m_ragdoll.list[17].originParentSpace",
+     "m_ragdoll.list[17].pConstraint",
+     "m_ragdoll.list[17].pObject",
+     "m_ragdoll.list[17].parentIndex",
+     "m_ragdoll.list[18].originParentSpace",
+     "m_ragdoll.list[18].pConstraint",
+     "m_ragdoll.list[18].pObject",
+     "m_ragdoll.list[18].parentIndex",
+     "m_ragdoll.list[19].originParentSpace",
+     "m_ragdoll.list[19].pConstraint",
+     "m_ragdoll.list[19].pObject",
+     "m_ragdoll.list[19].parentIndex",
+     "m_ragdoll.list[1].originParentSpace",
+     "m_ragdoll.list[1].pConstraint",
+     "m_ragdoll.list[1].pObject",
+     "m_ragdoll.list[1].parentIndex",
+     "m_ragdoll.list[20].originParentSpace",
+     "m_ragdoll.list[20].pConstraint",
+     "m_ragdoll.list[20].pObject",
+     "m_ragdoll.list[20].parentIndex",
+     "m_ragdoll.list[21].originParentSpace",
+     "m_ragdoll.list[21].pConstraint",
+     "m_ragdoll.list[21].pObject",
+     "m_ragdoll.list[21].parentIndex",
+     "m_ragdoll.list[22].originParentSpace",
+     "m_ragdoll.list[22].pConstraint",
+     "m_ragdoll.list[22].pObject",
+     "m_ragdoll.list[22].parentIndex",
+     "m_ragdoll.list[23].originParentSpace",
+     "m_ragdoll.list[23].pConstraint",
+     "m_ragdoll.list[23].pObject",
+     "m_ragdoll.list[23].parentIndex",
+     "m_ragdoll.list[2].originParentSpace",
+     "m_ragdoll.list[2].pConstraint",
+     "m_ragdoll.list[2].pObject",
+     "m_ragdoll.list[2].parentIndex",
+     "m_ragdoll.list[3].originParentSpace",
+     "m_ragdoll.list[3].pConstraint",
+     "m_ragdoll.list[3].pObject",
+     "m_ragdoll.list[3].parentIndex",
+     "m_ragdoll.list[4].originParentSpace",
+     "m_ragdoll.list[4].pConstraint",
+     "m_ragdoll.list[4].pObject",
+     "m_ragdoll.list[4].parentIndex",
+     "m_ragdoll.list[5].originParentSpace",
+     "m_ragdoll.list[5].pConstraint",
+     "m_ragdoll.list[5].pObject",
+     "m_ragdoll.list[5].parentIndex",
+     "m_ragdoll.list[6].originParentSpace",
+     "m_ragdoll.list[6].pConstraint",
+     "m_ragdoll.list[6].pObject",
+     "m_ragdoll.list[6].parentIndex",
+     "m_ragdoll.list[7].originParentSpace",
+     "m_ragdoll.list[7].pConstraint",
+     "m_ragdoll.list[7].pObject",
+     "m_ragdoll.list[7].parentIndex",
+     "m_ragdoll.list[8].originParentSpace",
+     "m_ragdoll.list[8].pConstraint",
+     "m_ragdoll.list[8].pObject",
+     "m_ragdoll.list[8].parentIndex",
+     "m_ragdoll.list[9].originParentSpace",
+     "m_ragdoll.list[9].pConstraint",
+     "m_ragdoll.list[9].pObject",
+     "m_ragdoll.list[9].parentIndex"
+    ],
+    "removed": [
+     "0",
+     "1",
+     "10",
+     "11",
+     "12",
+     "13",
+     "14",
+     "15",
+     "16",
+     "17",
+     "18",
+     "19",
+     "2",
+     "20",
+     "21",
+     "22",
+     "23",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9"
+    ]
+   }
+  },
+  "not_in_sdk": [
+   "CaptionLookup_t datadesc",
+   "CompiledCaptionHeader_t datadesc",
+   "CBaseParticleEntity pred",
+   "CBlackMesaJumpData pred",
+   "CBlackMesaPlayer datadesc",
+   "CBlackMesaPlayer pred",
+   "CBaseCharger datadesc",
+   "CItem_HealthCharger datadesc",
+   "CItem_SuitCharger datadesc",
+   "CEnvBeamTeam pred",
+   "CEnvLaserDot datadesc",
+   "CMaterialCountdown datadesc",
+   "CSpriteTeam pred",
+   "CFuncSimpleLadder datadesc",
+   "CBlackMesaBaseDetonator datadesc",
+   "CBlackMesaBaseDetonator pred",
+   "CBlackMesaBaseGrenade datadesc",
+   "CBlackMesaBaseGrenade pred",
+   "CBlackMesaBaseProjectile datadesc",
+   "CBlackMesaBaseProjectile pred",
+   "CLensflare pred",
+   "CPropXenHealShower datadesc",
+   "CPropXenHealPool datadesc",
+   "CPropXenPushPad datadesc",
+   "CPropXenPushPad pred",
+   "CTriggerGravity pred",
+   "CTriggerGravity datadesc",
+   "CTriggerTeleport pred",
+   "CTriggerTeleport datadesc",
+   "CBlackMesaViewModel datadesc",
+   "CBlackMesaBaseWeapon datadesc",
+   "CBlackMesaBaseWeapon pred",
+   "CBlackMesaBaseWeaponIronSights pred",
+   "CBlackMesaBaseWeaponIronSights datadesc",
+   "CBlackMesaBaseWeaponThrown datadesc",
+   "CBlackMesaBaseWeaponThrown pred",
+   "CWeapon_357 pred",
+   "CWeapon_Crossbow pred",
+   "CWeapon_Crowbar pred",
+   "CWeapon_Frag datadesc",
+   "CWeapon_Frag pred",
+   "CWeaponAssassinGlock datadesc",
+   "CWeapon_Glock datadesc",
+   "CWeaponAssassinGlock pred",
+   "CWeapon_Glock pred",
+   "CWeapon_Gluon datadesc",
+   "CWeapon_Gluon pred",
+   "CWeapon_Headcrab datadesc",
+   "CWeapon_Headcrab pred",
+   "CWeapon_HiveHand pred",
+   "CWeapon_HiveHand datadesc",
+   "CWeapon_MP5 datadesc",
+   "CWeapon_MP5 pred",
+   "CWeapon_RPG datadesc",
+   "CWeapon_RPG pred",
+   "CWeapon_Satchel datadesc",
+   "CWeapon_Satchel pred",
+   "CWeapon_Shotgun datadesc",
+   "CWeapon_Shotgun pred",
+   "CWeapon_Snark datadesc",
+   "CWeapon_Snark pred",
+   "CWeapon_Tau datadesc",
+   "CWeapon_Tau pred",
+   "CWeapon_Tripmine pred",
+   "CWeapon_Tripmine datadesc",
+   "CSpriteTrail pred",
+   "CTimeline datadesc",
+   "CountdownTimerCSGO pred",
+   "CountdownTimer pred",
+   "IntervalTimer pred",
+   "IntervalTimer datadesc",
+   "C_BlackMesaClientRagdoll datadesc",
+   "C_NPC_Beneathticle pred",
+   "C_NPC_Gonarch datadesc",
+   "C_NPC_Sentry_Ground datadesc",
+   "C_MusicTrack datadesc",
+   "player_info_s datadesc",
+   "C_BaseAnimating datadesc",
+   "SClientRagdollParams datadesc",
+   "C_BaseAnimatingOverlay pred",
+   "flexweight_t datadesc",
+   "flexsetting_t datadesc",
+   "flexsettinghdr_t datadesc",
+   "C_BaseFlex pred",
+   "C_BaseToggle pred",
+   "VTFFileHeaderX360_t datadesc",
+   "VTFFileHeader_t datadesc",
+   "VTFFileHeaderV7_3_t datadesc",
+   "VTFFileHeaderV7_2_t datadesc",
+   "VTFFileHeaderV7_1_t datadesc",
+   "VTFFileBaseHeader_t datadesc"
+  ]
+ }
+}
