@@ -2909,6 +2909,7 @@ CStudioHdr *C_BaseEntity::OnNewModel()
 #ifdef TF_CLIENT_DLL
 	m_bValidatedOwner = false;
 #endif
+	InvalidatePhysicsRecursive( BOUNDS_CHANGED | SEQUENCE_CHANGED );
 
 	return NULL;
 }
@@ -6536,13 +6537,7 @@ bool C_BaseEntity::UnknownVirtual42( void )
 	return true;
 }
 
-int C_BaseEntity::UnknownVirtual146( void )
-{
-	InvalidatePhysicsRecursive( 0x30 );
-	return 0;
-}
-
-void C_BaseEntity::UnknownVirtual150( void )
+void C_BaseEntity::UnknownVirtual148( void )
 {
 }
 
