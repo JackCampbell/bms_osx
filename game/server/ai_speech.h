@@ -117,6 +117,7 @@ class AI_Response;
 class CAI_ExpresserSink
 {
 public:
+	virtual ~CAI_ExpresserSink() {}
 	virtual void OnSpokeConcept( AIConcept_t concept, AI_Response *response )	{};
 	virtual void OnStartSpeaking()						{}
 	virtual bool UseSemaphore()							{ return true; }

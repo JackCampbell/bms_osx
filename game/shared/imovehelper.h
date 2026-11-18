@@ -24,6 +24,7 @@ struct model_t;
 struct cmodel_t;
 struct vcollide_t;
 class CGameTrace;
+class CBasePlayer;
 enum soundlevel_t;
 
 //-----------------------------------------------------------------------------
@@ -60,6 +61,7 @@ public:
 	
 	// Methods associated with a particular entity
 	virtual	char const*		GetName( EntityHandle_t handle ) const = 0;
+	virtual void	SetHost( CBasePlayer *host ) = 0;
 
 	// Adds the trace result to touch list, if contact is not already in list.
 	virtual void	ResetTouchList( void ) = 0;

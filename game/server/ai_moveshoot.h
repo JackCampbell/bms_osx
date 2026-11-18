@@ -45,6 +45,7 @@ private:
 	bool	m_bNoShootWhileMove;
 	float	m_initialDelay;
 	float	m_flSuspendUntilTime;
+	float	m_flAnimDelay;
 
 	DECLARE_SIMPLE_DATADESC();
 };

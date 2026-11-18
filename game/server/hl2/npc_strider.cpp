@@ -2750,9 +2750,9 @@ void CNPC_Strider::MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, in
 
 //---------------------------------------------------------
 //---------------------------------------------------------
-void CNPC_Strider::DoImpactEffect( trace_t &tr, int nDamageType )
+void CNPC_Strider::DoImpactEffect( trace_t &tr, float flDamage, int nDamageType )
 {
-	BaseClass::DoImpactEffect( tr, nDamageType );
+	BaseClass::DoImpactEffect( tr, flDamage, nDamageType );
 
 	// Add a halo
 	CBroadcastRecipientFilter filter;
@@ -2792,7 +2792,7 @@ void CNPC_Strider::DoImpactEffect( trace_t &tr, int nDamageType )
 		{
 			AI_TraceLine( vecReTrace, vecReTrace - vecDir * 24, MASK_SHOT, NULL, COLLISION_GROUP_NONE, &retrace );
 
-			BaseClass::DoImpactEffect( retrace, nDamageType );
+			BaseClass::DoImpactEffect( retrace, flDamage, nDamageType );
 		}
 	}
 }

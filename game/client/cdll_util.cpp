@@ -376,7 +376,7 @@ void UTIL_Tracer( const Vector &vecStart, const Vector &vecEnd, int iEntIndex, i
 // Input   :
 // Output  :
 //------------------------------------------------------------------------------
-void UTIL_ImpactTrace( trace_t *pTrace, int iDamageType, const char *pCustomImpactName )
+void UTIL_ImpactTrace( trace_t *pTrace, float flDamage, int iDamageType, const char *pCustomImpactName )
 {
 	C_BaseEntity *pEntity = pTrace->m_pEnt;
 
@@ -391,7 +391,7 @@ void UTIL_ImpactTrace( trace_t *pTrace, int iDamageType, const char *pCustomImpa
 	if ( pTrace->surface.flags & SURF_NODRAW )
 		return;
 
-	pEntity->ImpactTrace( pTrace, iDamageType, pCustomImpactName );
+	pEntity->ImpactTrace( pTrace, flDamage, iDamageType, pCustomImpactName );
 }
 
 //-----------------------------------------------------------------------------

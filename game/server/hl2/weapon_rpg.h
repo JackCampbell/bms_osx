@@ -128,7 +128,7 @@ public:
 	void	ExplodeDelay( float flDelayTime );
 	void	DisableGuiding();
 #if defined( HL2_DLL )
-	virtual Class_T Classify ( void ) { return CLASS_COMBINE; }
+	virtual Class_T Classify ( void ) { return CLASS_HUMAN_MILITARY; }
 #endif
 
 	void	AimAtSpecificTarget( CBaseEntity *pTarget );

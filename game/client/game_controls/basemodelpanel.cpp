@@ -588,11 +588,11 @@ void CModelPanel::Paint()
 
 	if ( g_pMaterialSystemHardwareConfig->GetHDREnabled() )
 	{
-		pRenderContext->BindLocalCubemap( m_DefaultHDREnvCubemap );
+		pRenderContext->BindLocalCubemap( m_DefaultHDREnvCubemap, vec3_origin );
 	}
 	else
 	{
-		pRenderContext->BindLocalCubemap( m_DefaultEnvCubemap );
+		pRenderContext->BindLocalCubemap( m_DefaultEnvCubemap, vec3_origin );
 	}
 
 	pRenderContext->SetLightingOrigin( vec3_origin );
@@ -640,7 +640,7 @@ void CModelPanel::Paint()
 	
 	render->PopView( dummyFrustum );
 
-	pRenderContext->BindLocalCubemap( NULL );
+	pRenderContext->BindLocalCubemap( NULL, vec3_origin );
 
 	/*
 	vgui::surface()->DrawSetColor( Color(0,0,0,255) );

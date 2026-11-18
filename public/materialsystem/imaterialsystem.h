@@ -294,6 +294,7 @@ private:
 // XBOX ONLY:
 #define CREATERENDERTARGETFLAGS_NOEDRAM			0x00000008 // inhibit allocation in 360 EDRAM
 #define CREATERENDERTARGETFLAGS_TEMP			0x00000010 // only allocates memory upon first resolve, destroyed at level end
+#define CREATERENDERTARGETFLAGS_MAPPINGISRTSIZE	0x00000020 // GetMappingWidth/Height report the requested size
 
 //-----------------------------------------------------------------------------
 // allowed stencil operations. These match the d3d operations
@@ -433,12 +434,18 @@ struct FlashlightState_t
 		m_flShadowDepthBias = 0.0005f;
 		m_flShadowJitterSeed = 0.0f;
 		m_flShadowAtten = 0.0f;
+		m_nShadowQuality = 0;
 		m_bScissor = false; 
 		m_nLeft = -1;
 		m_nTop = -1;
 		m_nRight = -1;
 		m_nBottom = -1;
-		m_nShadowQuality = 0;
+
+		m_bOrtho = false;
+		m_fOrthoLeft = -1.0f;
+		m_fOrthoRight = 1.0f;
+		m_fOrthoTop = -1.0f;
+		m_fOrthoBottom = 1.0f;
 	}
 
 	Vector m_vecLightOrigin;
@@ -447,6 +454,11 @@ struct FlashlightState_t
 	float m_FarZ;
 	float m_fHorizontalFOVDegrees;
 	float m_fVerticalFOVDegrees;
+	bool  m_bOrtho;
+	float m_fOrthoLeft;
+	float m_fOrthoRight;
+	float m_fOrthoTop;
+	float m_fOrthoBottom;
 	float m_fQuadraticAtten;
 	float m_fLinearAtten;
 	float m_fConstantAtten;
@@ -1012,6 +1024,19 @@ public:
 
 	// Vendor-dependent shadow depth texture format
 	virtual ImageFormat			GetShadowDepthTextureFormat() = 0;
+	virtual ImageFormat			GetCSMDepthTextureFormat_Low() = 0;
+	virtual ImageFormat			GetCSMDepthTextureFormat_High() = 0;
+	virtual ImageFormat			GetDefShadow_DepthTextureFormat_Low() = 0;
+	virtual ImageFormat			GetDefShadow_DepthTextureFormat_High() = 0;
+	virtual ImageFormat			GetGbuffer_DepthRT_32() = 0;
+	virtual ImageFormat			GetGbuffer_DepthRT_16() = 0;
+	virtual ImageFormat			GetGbuffer_Normal_32() = 0;
+	virtual ImageFormat			GetGbuffer_Normal_64() = 0;
+	virtual ImageFormat			GetGbuffer_Warp_RGB() = 0;
+	virtual ImageFormat			GetGbuffer_Warp_ARGB() = 0;
+	virtual ImageFormat			GetGbuffer_Diff_RGB8() = 0;
+	virtual ImageFormat			GetGbuffer_Diff_RGB10() = 0;
+	virtual ImageFormat			GetGbuffer_Diff_RGB16() = 0;
 
 	virtual bool				SupportsFetch4( void ) = 0;
 
@@ -1047,6 +1072,12 @@ public:
 
 	// For sv_pure mode. The filesystem figures out which files the client needs to reload to be "pure" ala the server's preferences.
 	virtual void ReloadFilesInList( IFileList *pFilesToReload ) = 0;
+
+	// Called by the shader API when it's just about to finish allocating render targets
+	virtual void				FinishRenderTargetAllocation( void ) = 0;
+	// This will release all textures and render targets, then reallocate them
+	virtual void				ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly( void ) = 0;
+
 	virtual	bool				AllowThreading( bool bAllow, int nServiceThread ) = 0;
 
 	// Extended version of FindMaterial().
@@ -1071,12 +1102,6 @@ public:
 	// The bits will be retained by the material system and can be freed upon return.
 	virtual ITexture*			CreateTextureFromBits(int w, int h, int mips, ImageFormat fmt, int srcBufferSize, byte* srcBits) = 0;
 
-	// Lie to the material system to pretend to be in render target allocation mode at the beginning of time.
-	// This was a thing that mattered a lot to old hardware, but doesn't matter at all to new hardware,
-	// where new is defined to be "anything from the last decade." However, we want to preserve legacy behavior
-	// for the old games because it's easier than testing them.
-	virtual void				OverrideRenderTargetAllocation( bool rtAlloc ) = 0;
-
 	// creates a texture compositor that will attempt to composite a new textuer from the steps of the specified KeyValues.
 	virtual ITextureCompositor*	NewTextureCompositor( int w, int h, const char* pCompositeName, int nTeamNum, uint64 randomSeed, KeyValues* stageDesc, uint32 texCompositeCreateFlags = 0 ) = 0;
 
@@ -1093,6 +1118,153 @@ public:
 
 	// Performs final verification of all compositor templates (after they've all been initially loaded).
 	virtual bool				VerifyTextureCompositorTemplates( ) = 0;
+
+	// Parallax-corrected cubemap volumes, keyed by cubemap origin
+	virtual void				LoadParallaxCubemapVolumes( const char *pMapName ) = 0;
+	virtual void				SaveParallaxCubemapVolumes( const char *pMapName ) = 0;
+	virtual void				UpdateParallaxCubemapVolume( const Vector &vecOrigin, const Vector &vecMins, const Vector &vecMaxs ) = 0;
+	virtual void				LookupParallaxCubemapVolume( const Vector &vecOrigin, Vector &vecMins, Vector &vecMaxs ) = 0;
+};
+
+
+//-----------------------------------------------------------------------------
+// Black Mesa deferred renderer / CSM state blocks passed through the render context.
+// Sizes and member types follow the retail queued-context copies; names are ours.
+//-----------------------------------------------------------------------------
+struct CascadedShadowMappingState_t
+{
+	int m_nNumCascades;
+	bool m_bIsRenderingViewModels;
+	bool m_bData0;
+	int m_nData0;
+	float m_flData0;
+	float m_flData1;
+	bool m_bData1;
+	float m_flData2;
+	float m_flData3;
+	float m_flData4;
+	float m_flData5;
+	int m_nData1[3];
+	float m_flData6;
+	matrix3x4_t m_matData0;
+	VMatrix m_matWorldToShadowTexMatrices[4];
+	Vector4D m_vecCascadeAtlasUVOffsets[4];
+	Vector4D m_vecCamPosition;
+	Vector4D m_vecData0[4];
+	VMatrix m_matData1;
+	VMatrix m_matData2[4];
+};
+
+enum GPU_GBUFFER_MODES_TYPE_T
+{
+	GPU_GBUFFER_MODE_OFF = 0,
+};
+
+// Retail copies it member by member (SetGpuCsmData): three bools, an int, four floats,
+// a matrix and eight floats, 0x78 bytes. Member names are ours.
+struct GPU_GBCsmData_t
+{
+	bool m_bData0;
+	bool m_bData1;
+	bool m_bData2;
+	int m_nData0;
+	float m_flData0;
+	float m_flData1;
+	float m_flData2;
+	float m_flData3;
+	VMatrix m_matData0;
+	float m_flData4;
+	float m_flData5;
+	float m_flData6;
+	float m_flData7;
+	float m_flData8;
+	float m_flData9;
+	float m_flData10;
+	float m_flData11;
+};
+
+struct GPU_GBufferState_t
+{
+	int m_nData0[16];
+	int m_nData1[16];
+	int m_nLight0[3];
+	float m_flLight0;
+	int m_nLight1[3];
+	float m_flLight1;
+	int m_nLight2[3];
+	float m_flLight2;
+	int m_nLight3[3];
+	float m_flLight3;
+	int m_nLight4[3];
+	float m_flLight4;
+	int m_nLight5[3];
+	float m_flLight5;
+	Vector4D m_vecData0;
+	Vector4D m_vecData1;
+	VMatrix m_matData0;
+	VMatrix m_matData1[6];
+	Vector4D m_vecData2[6];
+	int m_nData2[6];
+	float m_flData0;
+	float m_flData1;
+	float m_flData2;
+	float m_flData3;
+	float m_flData4;
+	float m_flData5;
+	int m_nData3[3];
+	float m_flData6;
+	int m_nData4[16];
+	int m_nData5[16];
+	bool m_bData0;
+	int m_nData6;
+};
+
+struct GPU_GodRayState_t
+{
+	float m_flData0;
+	int m_nData0[7];
+	bool m_bData0;
+	int m_nData1[16];
+	int m_nData2[16];
+	float m_flData1;
+	float m_flData2;
+	float m_flData3;
+	float m_flData4;
+	float m_flData5;
+	float m_flData6;
+	float m_flData7;
+	float m_flData8;
+	float m_flData9;
+	int m_nData3[3];
+	float m_flData10;
+	int m_nData4[3];
+	float m_flData11;
+	int m_nData5[3];
+	float m_flData12;
+	Vector4D m_vecData0;
+	Vector4D m_vecData1;
+	Vector4D m_vecData2;
+};
+
+struct GPU_XogState_t
+{
+	uint8 m_Data[0x200];
+};
+
+struct GPU_NIHI_SHIELD_DATA_t
+{
+	bool m_bEnabled;
+	Vector4D m_vecData0;
+	Vector4D m_vecData1;
+	int m_nData0[3];
+	float m_flData1;
+	Vector4D m_vecData2[20];
+	Vector4D m_vecData3[20];
+};
+
+struct GPU_NEXTGEN_BLOOM_t
+{
+	int m_nData[7];
 };
 
 
@@ -1107,7 +1279,7 @@ public:
 
 	virtual void				Flush( bool flushHardware = false ) = 0;
 
-	virtual void				BindLocalCubemap( ITexture *pTexture ) = 0;
+	virtual void				BindLocalCubemap( ITexture *pTexture, const Vector &vecOrigin ) = 0;
 
 	// pass in an ITexture (that is build with "rendertarget" "1") or
 	// pass in NULL for the regular backbuffer.
@@ -1294,6 +1466,50 @@ public:
 
 	virtual void SetFlashlightState( const FlashlightState_t &state, const VMatrix &worldToTexture ) = 0;
 
+	// Cascaded shadow maps
+	virtual bool IsCascadedShadowMapping() const = 0;
+	virtual void SetCascadedShadowMapping( bool bEnable ) = 0;
+	virtual bool IsCSMDeferred() const = 0;
+	virtual void SetCSMDeferred( bool bEnable ) = 0;
+	virtual void SetCascadedShadowMappingState( const CascadedShadowMappingState_t &state, ITexture *pDepthTextureAtlas ) = 0;
+	virtual void SetCSMQualityMode( CSMQualityMode_t mode ) = 0;
+	virtual CSMQualityMode_t GetCSMQualityMode() const = 0;
+
+	// Deferred renderer (G-buffer)
+	virtual void SetGBufferViewModelMode( int nMode ) = 0;
+	virtual void SetGBufferEnableNoise( int nEnable ) = 0;
+	virtual void SetGBufferMode( GPU_GBUFFER_MODES_TYPE_T mode ) = 0;
+	virtual void SetGBufferQualityLevel( int nLevel ) = 0;
+	virtual void SetGBLightBufferQualityLevel( int nLevel ) = 0;
+	virtual void SetGBNormalCompressMode( int nMode ) = 0;
+	virtual void SetGBufferState( const GPU_GBufferState_t &state ) = 0;
+	virtual void SetGBufferTexDepth( ITexture *pTexture ) = 0;
+	virtual void SetGBufferTexNormal( ITexture *pTexture ) = 0;
+	virtual void SetGBufferTexData( ITexture *pTexture ) = 0;
+	virtual void SetGBufferTexLightDiff( ITexture *pTexture ) = 0;
+	virtual void SetGBufferTexLightDiffNeg( ITexture *pTexture ) = 0;
+	virtual void SetGBufferTexLightSpec( ITexture *pTexture ) = 0;
+	virtual void SetGBufferTexLightRim( ITexture *pTexture ) = 0;
+	virtual void SetGBufferShadowMap( ITexture *pTexture ) = 0;
+	virtual void SetGBufferShadowMapStatic( ITexture *pTexture ) = 0;
+	virtual void SetGBufferNoise( ITexture *pTexture ) = 0;
+	virtual void SetGpuCsmData( GPU_GBCsmData_t *pData ) = 0;
+	virtual void SetGBufferTexCSM( ITexture *pTexture ) = 0;
+	virtual void SetCSM_StaticMap( ITexture *pTexture ) = 0;
+	virtual void SetCSM_StaticMapRT( ITexture *pTexture ) = 0;
+	virtual void SetCSM_AtlasMap( ITexture *pTexture ) = 0;
+	virtual void SetCSM_AtlasMapRT( ITexture *pTexture ) = 0;
+
+	// God rays, Xen fog, Nihilanth shield, bloom
+	virtual void SetGodRayState( const GPU_GodRayState_t &state ) = 0;
+	virtual void SetGodRayBackBuffer( ITexture *pTexture ) = 0;
+	virtual void SetGodRayBlur( ITexture *pTexture ) = 0;
+	virtual void SetGodRayMask( ITexture *pTexture ) = 0;
+	virtual void SetXogState( const GPU_XogState_t &state ) = 0;
+	virtual void SetXogGradientTex( ITexture *pTexture ) = 0;
+	virtual void SetNihiShieldState( const GPU_NIHI_SHIELD_DATA_t &state ) = 0;
+	virtual void SetNextGenBloomState( const GPU_NEXTGEN_BLOOM_t &state ) = 0;
+
 	// Gets the current height clip mode
 	virtual MaterialHeightClipMode_t GetHeightClipMode( ) = 0;
 
@@ -1427,6 +1643,7 @@ public:
 
 	// Returns the currently bound local cubemap
 	virtual ITexture *GetLocalCubemap( ) = 0;
+	virtual void GetLocalParallaxCubemapVolume( Vector &vecOrigin, Vector &vecMins, Vector &vecMaxs ) const = 0;
 
 	// This is a version of clear buffers which will only clear the buffer at pixels which pass the stencil test
 	virtual void ClearBuffersObeyStencil( bool bClearColor, bool bClearDepth ) = 0;
@@ -1518,6 +1735,7 @@ public:
 	virtual void LoadLookup( ColorCorrectionHandle_t handle, const char *pLookupName ) = 0;
 	virtual void UnlockLookup( ColorCorrectionHandle_t handle ) = 0;
 	virtual void SetLookupWeight( ColorCorrectionHandle_t handle, float flWeight ) = 0;
+	virtual void SetExclusive( ColorCorrectionHandle_t handle, bool bExclusive ) = 0;
 	virtual void ResetLookupWeights( ) = 0;
 	virtual void SetResetable( ColorCorrectionHandle_t handle, bool bResetable ) = 0;
 

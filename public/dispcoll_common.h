@@ -318,7 +318,7 @@ protected:
 	Vector							m_vecSurfPoints[4];						// Base surface points.
 	// Collision data.
 	Vector							m_vecStabDir;							// Direction to stab for this displacement surface (is the base face normal)
-	short							m_nSurfaceProps[2];						// Surface properties (save off from texdata for impact responses)
+	short							m_nSurfaceProps[MAX_MULTIBLEND_CHANNELS];						// Surface properties (save off from texdata for impact responses)
 
 protected:
 	CDispVector<Vector>				m_aVerts;								// Displacement verts.

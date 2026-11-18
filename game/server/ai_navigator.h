@@ -421,7 +421,7 @@ public:
 	bool				SimplifyFlyPath(  const AI_ProgressFlyPathParams_t &params );
 	
 	bool				CanFitAtNode(int nodeNum, unsigned int collisionMask = MASK_NPCSOLID_BRUSHONLY); 
-	float				MovementCost( int moveType, Vector &vecStart, Vector &vecEnd );
+	float				MovementCost( int moveType, Vector &vecStart, Vector &vecEnd, int iSrcNode, int iDestNode );
 
 	bool				CanFitAtPosition( const Vector &vStartPos, unsigned int collisionMask, bool bIgnoreTransients = false, bool bAllowPlayerAvoid = true );
 	bool				IsOnNetwork() const			{ return !m_bNotOnNetwork; }
