@@ -62,6 +62,7 @@ engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
 | engine-iprediction-server-ticks, engine-igametypes, engine-sourceappinfo-bms (bms-engine-r3 74d26394) | applied (34) | |
 | engine-viewsetup-csgo | already in (30) | same layout (0x148) |
 | server-r2-ivdebugoverlay-screentextline (bms-server-r2 b796ca71) | applied (35) | engine forwarder in headers-ivdebugoverlay-engine.patch |
+| small-wf-headers (bms-small-r2 5a5d9513) | interfaces.h, ip4.h applied (a8b0a3ba); convar.h, strtools.h not mine | 27 version strings equal the subsystem headers; retail has VP4001 only |
 | CS:GO CTraceListData for EngineTrace004 (bms-engine-r3) | ready, not landed | see entry 34; needs engine code in the same merge |
 | server lane: `CSoundParameters` 172 bytes | no change needed | already 176 since (14); see below |
 
