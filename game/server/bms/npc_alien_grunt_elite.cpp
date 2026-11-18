@@ -1,11 +1,14 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 
 #include "cbase.h"
+#include "particle_parse.h"
+#include "props.h"
 #include "ai_baseactor.h"
 #include "ai_squadslot.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
+
 
 extern ConVar sk_alien_grunt_turn_speed;
 extern ConVar sk_alien_grunt_hornet_min_range;
@@ -17,6 +20,8 @@ extern ConVar sk_alien_grunt_melee_jump_range;
 class CNPC_AlienGruntElite : public CAI_BaseActor
 {
 public:
+	static const char *AGRUNT_ARMORED_MDL;
+
 	DECLARE_CLASS( CNPC_AlienGruntElite, CAI_BaseActor );
 	DECLARE_DATADESC();
 
@@ -63,6 +68,8 @@ private:
 	// sizeof 4644 (0x1224)
 };
 
+const char *CNPC_AlienGruntElite::AGRUNT_ARMORED_MDL = "models/xenians/agrunt.mdl";
+
 void CNPC_AlienGruntElite::Spawn()
 {
 	BaseClass::Spawn();
@@ -70,6 +77,31 @@ void CNPC_AlienGruntElite::Spawn()
 
 void CNPC_AlienGruntElite::Precache()
 {
+	PrecacheModel( AGRUNT_ARMORED_MDL );
+	PrecacheModel( "models/xenians/agrunt_02.mdl" );
+
+	UTIL_PrecacheOther( "grenade_hornet" );
+	UTIL_PrecacheOther( "npc_snark" );
+
+	PrecacheScriptSound( "npc_sounds_alien_grunt.Idle" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.Alert" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.Pain" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.Die" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.MeleeAttack" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.ShoveHit" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.Jump" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.Land" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.MeleeHigh" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.MeleeLow" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.Step" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.AnnounceAttack" );
+	PrecacheScriptSound( "weapon_hivehand.Single_NPC" );
+
+	PrecacheParticleSystem( "agrunt_spineglow" );
+
+	PropBreakablePrecacheAll( GetModelName() );
+	UTIL_PrecacheOther( "item_snark_grenade" );
+
 	BaseClass::Precache();
 }
 

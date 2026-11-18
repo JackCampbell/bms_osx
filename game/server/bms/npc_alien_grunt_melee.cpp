@@ -1,12 +1,15 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 
 #include "cbase.h"
+#include "particle_parse.h"
+#include "props.h"
 #include "ai_baseactor.h"
 #include "ai_squadslot.h"
 #include "ai_default.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
+
 
 ConVar sk_mgrunt_health( "sk_mgrunt_health", "120", 0 );
 ConVar sk_mgrunt_melee_range( "sk_mgrunt_melee_range", "128", 0 );
@@ -46,6 +49,8 @@ private:
 class CNPC_AlienGrunt_Melee : public CAI_BaseActor
 {
 public:
+	static const char *AGRUNT_UNARMORED_MDL;
+
 	DECLARE_CLASS( CNPC_AlienGrunt_Melee, CAI_BaseActor );
 	DECLARE_DATADESC();
 
@@ -101,6 +106,8 @@ private:
 	// sizeof 4672 (0x1240)
 };
 
+const char *CNPC_AlienGrunt_Melee::AGRUNT_UNARMORED_MDL = "models/xenians/agrunt_unarmored.mdl";
+
 bool CTraceFilterCharge::ShouldHitEntity( IHandleEntity* a0, int a1 )
 {
 	return BaseClass::ShouldHitEntity( a0, a1 );
@@ -118,6 +125,33 @@ void CNPC_AlienGrunt_Melee::Spawn()
 
 void CNPC_AlienGrunt_Melee::Precache()
 {
+	if ( !GetModelName() )
+	{
+		SetModelName( MAKE_STRING( AGRUNT_UNARMORED_MDL ) );
+	}
+	PrecacheModel( STRING( GetModelName() ) );
+
+	UTIL_PrecacheOther( "grenade_hornet" );
+	UTIL_PrecacheOther( "npc_snark" );
+
+	PrecacheScriptSound( "npc_sounds_alien_grunt.Idle" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.Alert" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.Pain" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.Die" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.MeleeAttack" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.ShoveHit" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.Jump" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.Land" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.MeleeHigh" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.MeleeLow" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.Step" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.AnnounceAttack" );
+	PrecacheScriptSound( "weapon_hivehand.Single_NPC" );
+
+	PrecacheParticleSystem( "agrunt_spineglow" );
+
+	PropBreakablePrecacheAll( GetModelName() );
+
 	BaseClass::Precache();
 }
 
