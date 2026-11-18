@@ -168,6 +168,43 @@ inline void MemAlloc_Free( void *ptr, const char *pFileName, int nLine )
 }
 
 //-----------------------------------------------------------------------------
+// Derive from this to get zeroed memory from new
+//-----------------------------------------------------------------------------
+class CMemZeroOnNew
+{
+public:
+	void *operator new( size_t nSize )
+	{
+		void *pMem = MemAlloc_Alloc( nSize );
+		memset( pMem, 0, nSize );
+		return pMem;
+	}
+
+	void *operator new( size_t nSize, int nBlockUse, const char *pFileName, int nLine )
+	{
+		void *pMem = MemAlloc_Alloc( nSize, pFileName, nLine );
+		memset( pMem, 0, nSize );
+		return pMem;
+	}
+
+	void operator delete( void *pData )
+	{
+		if ( pData )
+		{
+			MemAlloc_Free( pData );
+		}
+	}
+
+	void operator delete( void *pData, int nBlockUse, const char *pFileName, int nLine )
+	{
+		if ( pData )
+		{
+			MemAlloc_Free( pData, pFileName, nLine );
+		}
+	}
+};
+
+//-----------------------------------------------------------------------------
 
 inline bool ValueIsPowerOfTwo( size_t value )			// don't clash with mathlib definition
 {
