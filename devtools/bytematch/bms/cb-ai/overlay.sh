@@ -1,0 +1,17 @@
+#!/bin/bash
+# Apply (or with -r remove) the uncommitted header overlay this lane measures against:
+# other lanes' pending request patches plus this lane's own.
+#   requests/server-r2-*.patch  (bms-server-r2's pending requests to other lanes)
+#   requests/cb-ai-*.patch      (this lane's requests to bms-headers-r2 and bms-server-r2)
+# The overlay paths belong to other lanes: never commit them from this branch.
+set -euo pipefail
+cd "$(dirname "$0")/../../../.."
+PATHS="public common game/server game/shared"
+if [ "${1:-}" = "-r" ]; then
+  git diff --name-only HEAD -- $PATHS | grep -v '/bms/' | xargs -r git checkout HEAD --
+  exit 0
+fi
+for p in devtools/bytematch/bms/requests/server-r2-*.patch devtools/bytematch/bms/requests/cb-ai-*.patch; do
+  git apply --whitespace=nowarn "$p"
+done
+git status --short -- $PATHS | wc -l | xargs echo "overlay files:"
