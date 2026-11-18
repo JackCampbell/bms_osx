@@ -1,8 +1,8 @@
 # object link order of server_srv.so (loose objects, then archive members as pulled)
 
    0  loose                    common/language.cpp                                                    sdk-modified               9 fn      863 B
-   1  loose                    common/randoverride.cpp                                                sdk-modified             108 fn     1729 B
-   2  loose                    game/server/bms/bms_triggers.cpp                                       crowbar-new               14 fn     2403 B
+   1  loose                    common/randoverride.cpp                                                sdk-unchanged              2 fn       49 B
+   2  loose                    game/server/bms/bms_triggers.cpp                                       crowbar-new              120 fn     4083 B
    3  loose                    game/server/bms/ai_allymanager.cpp                                     sdk-relocated             58 fn     4090 B
    4  loose                    game/server/serverbenchmark_base.cpp                                   sdk-unchanged             20 fn     5339 B
    5  loose                    game/server/vote_controller.cpp                                        sdk-modified             126 fn    41847 B
@@ -298,9 +298,9 @@
  295  loose                    game/server/bms/ai_behavior_makecover.cpp                              crowbar-new               20 fn     5173 B
  296  loose                    game/server/bms/ai_behavior_moveaway.cpp                               crowbar-new               13 fn     2481 B
  297  loose                    game/server/bms/ai_behavior_physbash.cpp                               crowbar-new               22 fn     8345 B
- 298  loose                    game/server/bms/ai_behavior_rappel.cpp                                 sdk-relocated             33 fn    11946 B
- 299  loose                    game/server/bms/ai_behavior_taunt.cpp                                  crowbar-new                6 fn      880 B
- 300  loose                    game/server/bms/ai_goal_throw_prop.cpp                                 crowbar-new               30 fn     6587 B
+ 298  loose                    game/server/bms/ai_behavior_rappel.cpp                                 sdk-relocated             39 fn    13005 B
+ 299  loose                    game/server/bms/ai_behavior_taunt.cpp                                  crowbar-new               18 fn     5092 B
+ 300  loose                    game/server/bms/ai_goal_throw_prop.cpp                                 crowbar-new               12 fn     1316 B
  301  loose                    game/server/bms/ai_motor_track.cpp                                     crowbar-new                1 fn      123 B
  302  loose                    game/server/bms/ai_rotorwash.cpp                                       crowbar-new               35 fn     9926 B
  303  loose                    game/server/bms/animated_follower.cpp                                  crowbar-new               16 fn     5197 B
@@ -441,10 +441,10 @@
  438  loose                    game/server/bms/npc_beneathticle.cpp                                   crowbar-new               42 fn    25963 B
  439  loose                    game/server/bms/npc_boid.cpp                                           crowbar-new               41 fn    19471 B
  440  loose                    game/server/bms/npc_bullsquid.cpp                                      crowbar-new              179 fn    25502 B
- 441  loose                    game/server/bms/npc_gargantua.cpp                                      crowbar-new               72 fn    25443 B
- 442  loose                    game/server/bms/npc_gman.cpp                                           sdk-relocated             22 fn     6206 B
- 443  loose                    game/server/bms/npc_gonarch.cpp                                        crowbar-new              170 fn   182102 B
- 444  loose                    game/server/bms/npc_gonarchold.cpp                                     crowbar-new                7 fn      290 B
+ 441  loose                    game/server/bms/npc_gargantua.cpp                                      crowbar-new               74 fn    25903 B
+ 442  loose                    game/server/bms/npc_gman.cpp                                           sdk-relocated             20 fn     5746 B
+ 443  loose                    game/server/bms/npc_gonarch.cpp                                        crowbar-new              176 fn   182269 B
+ 444  loose                    game/server/bms/npc_gonarchold.cpp                                     crowbar-new                1 fn      123 B
  445  loose                    game/server/bms/npc_gonarcMortar.cpp                                   crowbar-new               63 fn    27639 B
  446  loose                    game/server/bms/npc_grunt_snark_grenade.cpp                            crowbar-new                1 fn      175 B
  447  loose                    game/server/bms/npc_headcrab.cpp                                       crowbar-new                1 fn      123 B

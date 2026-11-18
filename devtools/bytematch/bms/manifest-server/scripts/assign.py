@@ -253,13 +253,17 @@ def main(argv):
         # functions that cannot live in a COMDAT section
         clone = S.CLONE.search(n0) is not None
         base0 = look[0] if look else n0
-        text_sure = (base0.startswith('_ZL') or n0.startswith('__tcf_') or explicit_spec_class(dem) is not None or
-                     any(not S.is_header(r[1]) and not r[5] and not r[6] for r in recs) or
-                     (bool(refs) and not any(S.norm(n) in ref_comdat for n in look)))
-        if clone and not base0.startswith('_ZL'):
-            text_sure = False
-        phase = 'text' if text_sure else 'tail' if kind == 'comdat' and not clone else None
-        return dict(kind=kind, cands=cands, hdr=hdr, via=via, files=files, phase=phase)
+        if base0.startswith('_ZL') or n0.startswith('__tcf_') or explicit_spec_class(dem) is not None:
+            text_why = 'local'
+        elif any(not S.is_header(r[1]) and not r[5] and not r[6] for r in recs) or \
+                (bool(refs) and not any(S.norm(n) in ref_comdat for n in look)):
+            text_why = 'sdk-def'       # out of line in the SDK; Crowbar may have made it inline
+        else:
+            text_why = None
+        if clone and text_why != 'local':
+            text_why = None
+        phase = 'text' if text_why else 'tail' if kind == 'comdat' and not clone else None
+        return dict(kind=kind, cands=cands, hdr=hdr, via=via, files=files, phase=phase, text_why=text_why)
 
     ev = [classify_fn(f) for f in main_f]
     # validation: MS_HOLDOUT=<fraction> hides that share of the .cpp anchors (they become unknown
@@ -396,7 +400,7 @@ def main(argv):
     # ---------- emission scores ----------
     N = len(main_f)
     A_STRONG, A_WEAK, A_MISS, DATA_W, CLASS_W, NAME_W, INIT_W, MOVE = 10.0, 3.0, -3.0, 2.0, 1.5, 2.0, 10.0, -1.0
-    PHASE = -8.0
+    PHASE = -4.0
     phase = [e.get('phase') for e in ev]
     slot_key = collections.defaultdict(list)
     for k, s in enumerate(slots):
@@ -462,6 +466,8 @@ def main(argv):
                 sc[k] = max(sc.get(k, 0), A_WEAK)
             if not e['strong'] and not e['weak']:
                 e['kind'] = 'moved'          # SDK code whose file has no slot: renamed/merged by Crowbar
+        if e.get('text_why') == 'sdk-def' and not e['strong']:
+            phase[i] = None                  # Crowbar's copy of SDK code: inline-ness not known
         if e['kind'] in ('unknown', 'moved', 'local-hdr') or (e['kind'] == 'anchor' and not e['strong']):
             for k in name_slots(aff_class(f)):
                 sc[k] = sc.get(k, 0) + NAME_W
@@ -548,6 +554,12 @@ def main(argv):
                 rows[i][k] = rows[i].get(k, 0) + CLASS_W * v / tot
     lab, ph = viterbi(rows)
 
+    if os.environ.get('MS_DEBUG'):          # MS_DEBUG=lo,hi (hex): dump evidence of that address range
+        lo, hi = (int(x, 16) for x in os.environ['MS_DEBUG'].split(','))
+        for i, f in enumerate(main_f):
+            if lo <= f['a'] < hi:
+                print(hex(f['a']), int(lab[i]), slots[int(lab[i])]['base'], 'tail' if ph[i] else 'text',
+                      phase[i], ev[i]['kind'], rows[i], miss[i], (f['dem'] or [''])[0][:60])
     out_f = []
     for i, f in enumerate(main_f):
         e = ev[i]
