@@ -2845,9 +2845,9 @@ void CBugUIPanel::CheckContinueQueryingSteamForCSERList()
 		return;
 	}
 	
-	uint32 unIP;
-	uint16 usPort;
-	Steam3Client().SteamUtils()->GetCSERIPPort( &unIP, &usPort );
+	uint32 unIP = 0;
+	uint16 usPort = 0;
+	// Steamworks 1.52: ISteamUtils::GetCSERIPPort is private
 	if ( unIP )
 	{
 		m_cserIP.SetIPAndPort( unIP, usPort );

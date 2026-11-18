@@ -133,6 +133,7 @@ public:
 	// This is used in edit mode to override the default wnd proc associated w/
 	bool			InputAttachToGameWindow();
 	void			InputDetachFromGameWindow();
+	void			InputReattachToGameWindow();
 
 	void			PlayStartupVideos( void );
 	
@@ -1242,6 +1243,10 @@ void CGame::InputDetachFromGameWindow()
 	AppActivate( false );
 
 	DetachFromWindow();
+}
+
+void CGame::InputReattachToGameWindow()
+{
 }
 
 void CGame::PlayStartupVideos( void )

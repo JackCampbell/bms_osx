@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Disassemble retail functions by symbol regex, with call targets and string refs named.
 
-usage: rdis.py <retail.so> <symbol-regex> [max_functions]
+usage: [RMAP=<mod>.lnx.map] rdis.py <retail.so> <symbol-regex> [max_functions]
+RMAP adds the symbol lane's names for a stripped module (e.g. engine.so).
 """
 import sys, os, re, bisect, subprocess
 import capstone
@@ -13,7 +14,7 @@ from fnmatch_named import load_retail, retail_bytes
 def main():
     path, pat = sys.argv[1], re.compile(sys.argv[2])
     lim = int(sys.argv[3]) if len(sys.argv) > 3 else 5
-    R = load_retail(path)
+    R = load_retail(path, [os.environ['RMAP']] if os.environ.get('RMAP') else [], 0.0)
     f = open(path, 'rb'); e = ELFFile(f)
     got = e.get_section_by_name('.got.plt')['sh_addr']
     ro = e.get_section_by_name('.rodata'); rod, roa = ro.data(), ro['sh_addr']

@@ -564,6 +564,26 @@ public:
 
 	virtual int		GetInstancesRunningCount( );
 
+	// VEngineClient015 (Black Mesa); compile-only bodies until the engine lane recovers them
+	virtual int		Key_LookupBindingList( const char *pBinding, char *pszOut, int nOutLen );
+	virtual int		Key_LookupBindingListExact( const char *pBinding, char *pszOut, int nOutLen );
+	virtual char const *GetLevelNameShort( void );
+	virtual bool	MapHasLightMapAlphaData( void );
+	virtual void	SolidMoved( IClientEntity *pSolidEnt, ICollideable *pSolidCollide, const Vector *pPrevAbsOrigin, bool accurateBboxTriggerChecks );
+	virtual void	TriggerMoved( IClientEntity *pTriggerEnt, bool accurateBboxTriggerChecks );
+	virtual bool	IsConnectedToVACSecureServer();
+	virtual void	Unknown152() {}
+	virtual void	DecayLights();
+	virtual bool	Unknown154() { return false; }
+	virtual bool	IsTransitioningToLoad();
+	virtual void	Unknown156( void *p1, void *p2 ) {}
+	virtual void	Unknown157( void *p1, void *p2 ) {}
+	virtual int		Unknown158() { return 0; }
+	virtual bool	IsSecureServerAllowed();
+	virtual int		Unknown160() { return 0; }
+	virtual int		Unknown161() { return 0; }
+	virtual void	*Unknown162() { return NULL; }
+
 	virtual float	GetPausedExpireTime( void ) OVERRIDE;
 
 	virtual bool	StartDemoRecording( const char *pszFilename, const char *pszFolder = NULL );
@@ -1800,6 +1820,34 @@ void InitExtraClientCmdCanExecuteVars()
 //-----------------------------------------------------------------------------
 // Purpose: Inits the client .dll
 //-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+// VClient018: app-system connect/disconnect (CS:GO). Retail CModAppSystemGroup calls these;
+// until the engine lane places those calls, ClientDLL_Init/ClientDLL_Unload do.
+//-----------------------------------------------------------------------------
+void ClientDLL_Connect( void )
+{
+	if ( g_ClientDLL )
+	{
+		g_ClientDLL->Connect( g_AppSystemFactory, &g_ClientGlobalVariables );
+	}
+}
+
+void ClientDLL_Disconnect()
+{
+	if( g_ClientDLL )
+	{
+		g_ClientDLL->Disconnect();
+	}
+}
+
+void ClientDLL_DeleteNetworkedEntity( IClientNetworkable *pEnt )
+{
+	if ( g_ClientDLL )
+	{
+		g_ClientDLL->DeleteNetworkedEntity( pEnt );
+	}
+}
+
 void ClientDLL_Init( void )
 {
 	extern void CL_SetSteamCrashComment();
@@ -1815,7 +1863,8 @@ void ClientDLL_Init( void )
 	{
 		COM_TimestampedLog( "g_ClientDLL->Init" );
 
-		if ( !g_ClientDLL->Init(g_AppSystemFactory, g_AppSystemFactory, &g_ClientGlobalVariables ) )
+		ClientDLL_Connect();
+		if ( !g_ClientDLL->Init(g_AppSystemFactory, &g_ClientGlobalVariables ) )
 		{
 			Sys_Error("Client.dll Init() in library client failed.");
 		}
@@ -1971,6 +2020,7 @@ void ClientDLL_Shutdown( void )
 //-----------------------------------------------------------------------------
 void ClientDLL_Unload()
 {
+	ClientDLL_Disconnect();
 	FileSystem_UnloadModule( g_ClientDLLModule );
 
 	g_ClientDLL = NULL;
@@ -2067,6 +2117,67 @@ void CEngineClient::FlashWindow()
 int CEngineClient::GetInstancesRunningCount( )
 {
 	return CheckOtherInstancesRunning( );
+}
+
+int CEngineClient::Key_LookupBindingList( const char *pBinding, char *pszOut, int nOutLen )
+{
+	const char *pKey = ::Key_NameForBinding( pBinding );
+	V_strncpy( pszOut, pKey ? pKey : "", nOutLen );
+	return pKey ? 1 : 0;
+}
+
+int CEngineClient::Key_LookupBindingListExact( const char *pBinding, char *pszOut, int nOutLen )
+{
+	const char *pKey = ::Key_NameForBindingExact( pBinding );
+	V_strncpy( pszOut, pKey ? pKey : "", nOutLen );
+	return pKey ? 1 : 0;
+}
+
+char const *CEngineClient::GetLevelNameShort( void )
+{
+	if ( sv.IsDedicated() )
+	{
+		return "dedicated";
+	}
+	else if ( !cl.IsConnected() )
+	{
+		return "";
+	}
+
+	return cl.m_szLevelBaseName;
+}
+
+bool CEngineClient::MapHasLightMapAlphaData( void )
+{
+	return false;
+}
+
+void CEngineClient::SolidMoved( IClientEntity *pSolidEnt, ICollideable *pSolidCollide, const Vector *pPrevAbsOrigin, bool accurateBboxTriggerChecks )
+{
+}
+
+void CEngineClient::TriggerMoved( IClientEntity *pTriggerEnt, bool accurateBboxTriggerChecks )
+{
+}
+
+bool CEngineClient::IsConnectedToVACSecureServer()
+{
+	return Steam3Client().BGSSecure();
+}
+
+void CEngineClient::DecayLights()
+{
+	CL_DecayLights();
+}
+
+bool CEngineClient::IsTransitioningToLoad()
+{
+	return false;
+}
+
+bool CEngineClient::IsSecureServerAllowed()
+{
+	return Host_IsSecureServerAllowed();
 }
 
 //-----------------------------------------------------------------------------

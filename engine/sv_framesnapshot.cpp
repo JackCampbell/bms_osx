@@ -58,6 +58,8 @@ void CFrameSnapshotManager::LevelChanged()
 	Assert( m_FrameSnapshots.Count() == 0 );
 
 	// Release the most recent snapshot...
+	m_PackedEntities.RemoveAll();
+	m_PackedEntitiesPool.Clear();
 	m_PackedEntityCache.RemoveAll();
 	COMPILE_TIME_ASSERT( INVALID_PACKED_ENTITY_HANDLE == 0 );
 	Q_memset( m_pPackedData, 0x00, MAX_EDICTS * sizeof(PackedEntityHandle_t) );
@@ -79,8 +81,12 @@ CFrameSnapshot*	CFrameSnapshotManager::NextSnapshot( const CFrameSnapshot *pSnap
 
 CFrameSnapshot*	CFrameSnapshotManager::CreateEmptySnapshot( int tickcount, int maxEntities )
 {
-	CFrameSnapshot *snap = new CFrameSnapshot;
-	snap->AddReference();
+	CFrameSnapshot *snap = NULL;
+	{
+		AUTO_LOCK( m_FrameSnapshotsWriteMutex );
+		snap = new CFrameSnapshot;
+		snap->AddReference();
+	}
 	snap->m_nTickCount = tickcount;
 	snap->m_nNumEntities = maxEntities;
 	snap->m_nValidEntities = 0;
@@ -100,7 +106,11 @@ CFrameSnapshot*	CFrameSnapshotManager::CreateEmptySnapshot( int tickcount, int m
 		entry++;
 	}
 
-	snap->m_ListIndex = m_FrameSnapshots.AddToTail( snap );
+	{
+		AUTO_LOCK( m_FrameSnapshotsWriteMutex );
+		snap->m_ListIndex = m_FrameSnapshots.AddToTail( snap );
+	}
+
 	return snap;
 }
 
@@ -198,12 +208,13 @@ void CFrameSnapshotManager::RemoveEntityReference( PackedEntityHandle_t handle )
 {
 	Assert( handle != INVALID_PACKED_ENTITY_HANDLE );
 
-	PackedEntity *packedEntity = reinterpret_cast< PackedEntity * >( handle );
+	PackedEntity *packedEntity = m_PackedEntities[ handle ];
 
 	if ( --packedEntity->m_ReferenceCount <= 0)
 	{
 		AUTO_LOCK( m_WriteMutex );
 
+		m_PackedEntities.Remove( handle ); 
 		m_PackedEntitiesPool.Free( packedEntity );
 
 		// if we have a uncompression cache, remove reference too
@@ -223,7 +234,8 @@ void CFrameSnapshotManager::RemoveEntityReference( PackedEntityHandle_t handle )
 void CFrameSnapshotManager::AddEntityReference( PackedEntityHandle_t handle )
 {
 	Assert( handle != INVALID_PACKED_ENTITY_HANDLE );
-	reinterpret_cast< PackedEntity * >( handle )->m_ReferenceCount++;
+
+	m_PackedEntities[ handle ]->m_ReferenceCount++;
 }
 
 void CFrameSnapshotManager::AddExplicitDelete( int iSlot )
@@ -244,7 +256,7 @@ bool CFrameSnapshotManager::ShouldForceRepack( CFrameSnapshot* pSnapshot, int en
 {
 	if ( sv_creationtickcheck.GetBool() )
 	{
-		PackedEntity *pe = reinterpret_cast< PackedEntity * >( handle );
+		PackedEntity *pe = m_PackedEntities[ handle ];
 		Assert( pe );
 		if ( pe && pe->ShouldCheckCreationTick() )
 		{
@@ -278,7 +290,7 @@ bool CFrameSnapshotManager::UsePreviouslySentPacket( CFrameSnapshot* pSnapshot,
 
 			Assert( entity < pSnapshot->m_nNumEntities );
 			pSnapshot->m_pEntities[entity].m_pPackedData = handle;
-			reinterpret_cast< PackedEntity * >( handle )->m_ReferenceCount++;
+			m_PackedEntities[handle]->m_ReferenceCount++;
 			return true;
 		}
 		else
@@ -300,7 +312,7 @@ PackedEntity* CFrameSnapshotManager::GetPreviouslySentPacket( int iEntity, int i
 		// serial number change....
 		if ( m_pSerialNumber[iEntity] == iSerialNumber )
 		{
-			return reinterpret_cast< PackedEntity * >( handle );
+			return m_PackedEntities[handle];
 		}
 		else
 		{
@@ -324,7 +336,7 @@ PackedEntity* CFrameSnapshotManager::CreatePackedEntity( CFrameSnapshot* pSnapsh
 {
 	m_WriteMutex.Lock();
 	PackedEntity *packedEntity = m_PackedEntitiesPool.Alloc();
-	PackedEntityHandle_t handle = reinterpret_cast< PackedEntityHandle_t >( packedEntity );
+	PackedEntityHandle_t handle = m_PackedEntities.AddToTail( packedEntity );
 	m_WriteMutex.Unlock();
 	
 	Assert( entity < pSnapshot->m_nNumEntities );
@@ -365,9 +377,8 @@ PackedEntity* CFrameSnapshotManager::GetPackedEntity( CFrameSnapshot* pSnapshot,
 	if ( index == INVALID_PACKED_ENTITY_HANDLE )
 		return NULL;
 
-	PackedEntity *packedEntity = reinterpret_cast< PackedEntity * >( index );
-	Assert( packedEntity->m_nEntityIndex == entity );
-	return packedEntity;
+	Assert( m_PackedEntities[index]->m_nEntityIndex == entity );
+	return m_PackedEntities[index];
 }
 
 
@@ -422,6 +433,41 @@ UnpackedDataCache_t *CFrameSnapshotManager::GetCachedUncompressedEntity( PackedE
 	pdcOldest->bits = -1;	// important, this is the signal for the caller to fill this structure
 	pdcOldest->pEntity = packedEntity;
 	return pdcOldest;
+}
+
+void CFrameSnapshotManager::BuildSnapshotList( CFrameSnapshot *pCurrentSnapshot, CFrameSnapshot *pLastSnapshot, CReferencedSnapshotList &list )
+{
+	// Keep list building thread-safe
+	AUTO_LOCK( m_FrameSnapshotsWriteMutex );
+
+	int nInsanity = 0;
+	CFrameSnapshot *pSnapshot;
+	if ( pLastSnapshot )
+	{
+		pSnapshot = NextSnapshot( pLastSnapshot );
+	} 
+	else
+	{
+		pSnapshot = pCurrentSnapshot;
+	}
+
+	while ( pSnapshot )
+	{
+		pSnapshot->AddReference();
+		list.m_vecSnapshots.AddToTail( pSnapshot );
+
+		++nInsanity;
+		if ( nInsanity > 100000 )
+		{
+			Error( "CFrameSnapshotManager::BuildSnapshotList:  infinite loop building list!!!" );
+		}
+
+		if ( pSnapshot == pCurrentSnapshot )
+			break; 
+
+		// got to next snapshot
+		pSnapshot = NextSnapshot( pSnapshot );
+	}
 }
 
 
@@ -491,10 +537,16 @@ void CFrameSnapshot::AddReference()
 
 void CFrameSnapshot::ReleaseReference()
 {
+	// Keep list building thread-safe
+	// This lock was moved to to fix bug https://bugbait.valvesoftware.com/show_bug.cgi?id=53403
+	// Crash in CFrameSnapshotManager::GetPackedEntity where a CBaseClient's m_pBaseline snapshot could be removed the CReferencedSnapshotList destructor 
+	// for another client that is in WriteTempEntities
+	//
+	AUTO_LOCK( framesnapshotmanager->m_FrameSnapshotsWriteMutex );
+
 	Assert( m_nReferences > 0 );
 
-	--m_nReferences;
-	if ( m_nReferences == 0 )
+	if ( --m_nReferences == 0 )
 	{
 		g_FrameSnapshotManager.DeleteFrameSnapshot( this );
 	}
