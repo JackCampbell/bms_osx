@@ -2699,9 +2699,7 @@ bool CNPC_PlayerCompanion::IsMortar( CBaseEntity *pEntity )
 //-----------------------------------------------------------------------------
 bool CNPC_PlayerCompanion::IsSniper( CBaseEntity *pEntity )
 {
-	if ( !pEntity )
-		return false;
-	return ( pEntity->Classify() == CLASS_PROTOSNIPER );
+	return false;
 }
 
 //-----------------------------------------------------------------------------
@@ -2718,9 +2716,7 @@ bool CNPC_PlayerCompanion::IsTurret( CBaseEntity *pEntity )
 //-----------------------------------------------------------------------------
 bool CNPC_PlayerCompanion::IsGunship( CBaseEntity *pEntity )
 {
-	if( !pEntity )
-		return false;
-	return (pEntity->Classify() == CLASS_COMBINE_GUNSHIP );
+	return false;
 }
 
 //-----------------------------------------------------------------------------
@@ -2817,11 +2813,6 @@ bool CNPC_PlayerCompanion::IsValidMoveAwayDest( const Vector &vecDest )
 	// Don't care what the destination is unless I have an enemy and 
 	// that enemy is a sniper (for now).
 	if( !GetEnemy() )
-	{
-		return true;
-	}
-
-	if( GetEnemy()->Classify() != CLASS_PROTOSNIPER )
 	{
 		return true;
 	}

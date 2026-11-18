@@ -2674,7 +2674,7 @@ void CServerGameClients::ClientActive( edict_t *pEdict, bool bLoadGame, bool bIs
 {
 	MDLCACHE_CRITICAL_SECTION();
 	
-	::ClientActive( pEdict, bLoadGame );
+	::ClientActive( pEdict, bLoadGame, bIsFakeClient );
 
 	// If we just loaded from a save file, call OnRestore on valid entities
 	EndRestoreEntities();

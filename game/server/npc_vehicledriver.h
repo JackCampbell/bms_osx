@@ -152,7 +152,7 @@ public:
 	int				BloodColor( void ) { return DONT_BLEED; }
 
 #ifdef HL2_DLL
-	Class_T			Classify( void ) { return CLASS_METROPOLICE; }
+	Class_T			Classify( void ) { return CLASS_NONE; }
 #else
 	Class_T			Classify( void ) { return CLASS_NONE; }
 #endif
