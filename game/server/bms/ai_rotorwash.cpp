@@ -30,6 +30,10 @@ CAI_RotorWash::CAI_RotorWash()
 	m_flPushForceMax = 0;
 }
 
+CAI_RotorWash::~CAI_RotorWash()
+{
+}
+
 void CAI_RotorWash::Init( CAI_BaseNPC *pOuter )
 {
 	SetOuter( pOuter );

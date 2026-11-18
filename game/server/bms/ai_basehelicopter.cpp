@@ -433,21 +433,6 @@ void CAI_BaseHelicopter::Spawn()
 	CapabilitiesAdd( bits_CAP_SQUAD );
 
 	BaseClass::Spawn();
-
-	SetMoveType( MOVETYPE_FLY );
-	AddFlag( FL_FLY | FL_STEPMOVEMENT );
-
-	CapabilitiesClear();
-	CapabilitiesAdd( bits_CAP_MOVE_FLY | bits_CAP_MOVE_SHOOT );
-
-	SetNavType( NAV_FLY );
-	SetState( NPC_STATE_IDLE );
-
-	SetSpeed( GetMaxSpeed() );
-
-	SetBoneCacheFlags( BCF_NO_ANIMATION_SKIP );
-
-	m_vecUnknown18.Zero();
 }
 
 void CAI_BaseHelicopter::InputEnableRotorWash( inputdata_t &inputdata )
