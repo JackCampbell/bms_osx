@@ -8,7 +8,7 @@
 #include "particles/particles.h"
 #include "networkstringtable_gamedll.h"
 #include "particle_system.h"
-
+#include "eventqueue.h"
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -17,7 +17,7 @@ extern void SendProxy_Angles( const SendProp *pProp, const void *pStruct, const 
 
 // Stripped down CBaseEntity send table
 IMPLEMENT_SERVERCLASS_ST_NOBASE(CParticleSystem, DT_ParticleSystem)
-	SendPropVector	(SENDINFO(m_vecOrigin), -1,  SPROP_COORD|SPROP_CHANGES_OFTEN, 0.0f, HIGH_DEFAULT, SendProxy_Origin ),
+	SendPropVector	(SENDINFO(m_vecOrigin), -1,  SPROP_COORD_MP|SPROP_CHANGES_OFTEN, 0.0f, HIGH_DEFAULT, SendProxy_Origin ),
 	SendPropEHandle (SENDINFO(m_hOwnerEntity)),
 	SendPropEHandle (SENDINFO_NAME(m_hMoveParent, moveparent)),
 	SendPropInt		(SENDINFO(m_iParentAttachment), NUM_PARENTATTACHMENT_BITS, SPROP_UNSIGNED),
@@ -25,14 +25,17 @@ IMPLEMENT_SERVERCLASS_ST_NOBASE(CParticleSystem, DT_ParticleSystem)
 
 	SendPropInt( SENDINFO(m_iEffectIndex), MAX_PARTICLESYSTEMS_STRING_BITS, SPROP_UNSIGNED ),
 	SendPropBool( SENDINFO(m_bActive) ),
+	SendPropInt( SENDINFO( m_nStopType ), Q_log2(CParticleSystem::NUM_STOP_TYPES)+1, SPROP_UNSIGNED ),
 	SendPropFloat( SENDINFO(m_flStartTime) ),
 
 	SendPropArray3( SENDINFO_ARRAY3(m_hControlPointEnts), SendPropEHandle( SENDINFO_ARRAY(m_hControlPointEnts) ) ),
 	SendPropArray3( SENDINFO_ARRAY3(m_iControlPointParents), SendPropInt( SENDINFO_ARRAY(m_iControlPointParents), 3, SPROP_UNSIGNED ) ),
 	SendPropBool( SENDINFO(m_bWeatherEffect) ),
+	SendPropBool( SENDINFO(m_bOrientationFollowsViewer) ),
 END_SEND_TABLE()
 
 BEGIN_DATADESC( CParticleSystem )
+	DEFINE_KEYFIELD( m_bOrientationFollowsViewer,	FIELD_BOOLEAN, "orientation_follows_viewer" ),
 	DEFINE_KEYFIELD( m_bStartActive,	FIELD_BOOLEAN, "start_active" ),
 	DEFINE_KEYFIELD( m_bWeatherEffect,	FIELD_BOOLEAN, "flag_as_weather" ),
 	DEFINE_FIELD( m_bActive,			FIELD_BOOLEAN ),
@@ -116,6 +119,8 @@ BEGIN_DATADESC( CParticleSystem )
 
 	DEFINE_INPUTFUNC( FIELD_VOID, "Start", InputStart ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "Stop", InputStop ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "DestroyImmediately", InputDestroy ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "Reset", InputReset ),
 
 	DEFINE_THINKFUNC( StartParticleSystemThink ),
 
@@ -208,9 +213,10 @@ void CParticleSystem::StartParticleSystem( void )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-void CParticleSystem::StopParticleSystem( void )
+void CParticleSystem::StopParticleSystem( int nStopType )
 {
 	m_bActive = false;
+	m_nStopType = nStopType;
 }
 
 //-----------------------------------------------------------------------------
@@ -226,7 +232,27 @@ void CParticleSystem::InputStart( inputdata_t &inputdata )
 //-----------------------------------------------------------------------------
 void CParticleSystem::InputStop( inputdata_t &inputdata )
 {
-	StopParticleSystem();
+	StopParticleSystem( STOP_NORMAL );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void CParticleSystem::InputDestroy( inputdata_t &inputdata )
+{
+	StopParticleSystem( STOP_DESTROY_IMMEDIATELY );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Stop, then start again shortly after
+//-----------------------------------------------------------------------------
+void CParticleSystem::InputReset( inputdata_t &inputdata )
+{
+	if ( m_bActive )
+	{
+		StopParticleSystem( STOP_NORMAL );
+		g_EventQueue.AddEvent( this, "Start", 0.25f, this, this );
+	}
 }
 
 //-----------------------------------------------------------------------------
