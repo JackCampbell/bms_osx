@@ -2431,6 +2431,103 @@ FORCEINLINE void ConvertStoreAsIntsSIMD(intx4 * RESTRICT pDest, const fltx4 &vSr
 
 
 
+typedef fltx4 bi32x4;
+class VPlane;
+
+inline bool IsVector4LessThan(const fltx4 &v1, const fltx4 &v2 )
+{
+	bi32x4 isOut = CmpLtSIMD( v1, v2 );
+	return IsAnyNegative( isOut );
+}
+
+struct ALIGN16 fourplanes_t
+{
+	fltx4		nX;
+	fltx4		nY;
+	fltx4		nZ;
+	fltx4		dist;
+	bi32x4		xSign;
+	bi32x4		ySign;
+	bi32x4		zSign;
+	fltx4		nXAbs;
+	fltx4		nYAbs;
+	fltx4		nZAbs;
+
+	void ComputeSignbits();
+
+	// fast SIMD loads
+	void Set4Planes( const VPlane *pPlanes );
+	void Set2Planes( const VPlane *pPlanes );
+	void Get4Planes( VPlane *pPlanesOut ) const;
+	void Get2Planes( VPlane *pPlanesOut ) const;
+	// not-SIMD, much slower
+	void GetPlane( int index, Vector *pNormal, float *pDist ) const;
+	void SetPlane( int index, const Vector &vecNormal, float planeDist );
+};
+
+class ALIGN16 FrustumCSM_t
+{
+public:
+	FrustumCSM_t();
+	void SetPlane( int i, const Vector &vecNormal, float dist );
+	void GetPlane( int i, Vector *pNormalOut, float *pDistOut ) const;
+	void SetPlanes( const VPlane *pPlanes );
+	void GetPlanes( VPlane *pPlanesOut ) const;
+	// returns false if the box is within the frustum, true if it is outside
+	bool CullBox( const Vector &mins, const Vector &maxs ) const;
+	bool CullBoxCenterExtents( const Vector &center, const Vector &extents ) const;
+
+	bool CullBox( const fltx4 &fl4Mins, const fltx4 &fl4Maxs ) const;
+	bool CullBoxCenterExtents( const fltx4 &fl4Center, const fltx4 &fl4Extents ) const;
+
+
+	// Return true if frustum contains this bounding volume, false if any corner is outside
+	bool Contains( const Vector &mins, const Vector &maxs ) const;
+
+	// Return true if this frustum intersects the frustum, false if it is outside
+	bool Intersects( FrustumCSM_t &otherFrustum ) const;
+
+	// Return true if this bounding volume intersects the frustum, false if it is outside
+	bool Intersects( const Vector &mins, const Vector &maxs ) const;
+	bool IntersectsCenterExtents( const Vector &center, const Vector &extents ) const;
+
+	bool Intersects( const fltx4 &fl4Mins, const fltx4 &fl4Maxs ) const;
+	bool IntersectsCenterExtents( const fltx4 &fl4Center, const fltx4 &fl4Extents ) const;
+
+	
+	void CreatePerspectiveFrustum( const Vector& origin, const Vector &forward, 
+		const Vector &right, const Vector &up, float flZNear, float flZFar, 
+		float flFovX, float flAspect );
+
+	void CreatePerspectiveFrustumFLU( const Vector& vOrigin, const Vector &vForward, 
+		const Vector &vLeft, const Vector &vUp, float flZNear, float flZFar, 
+		float flFovX, float flAspect );
+
+	// Version that accepts angles instead of vectors
+	void CreatePerspectiveFrustum( const Vector& origin, const QAngle &angles, float flZNear, 
+		float flZFar, float flFovX, float flAspectRatio );
+
+	// Generate a frustum based on orthographic parameters
+	void CreateOrthoFrustum( const Vector &origin, const Vector &forward, const Vector &right, const Vector &up, 
+		float flLeft, float flRight, float flBottom, float flTop, float flZNear, float flZFar );
+
+	void CreateOrthoFrustumFLU( const Vector &vOrigin, const Vector &vForward, const Vector &vLeft, const Vector &vUp, 
+		float flLeft, float flRight, float flBottom, float flTop, float flZNear, float flZFar );
+
+	// The points returned correspond to the corners of the frustum faces 
+	// Points 0 to 3 correspond to the near face 
+	// Points 4 to 7 correspond to the far face 
+	// Returns points in a face in this order:
+	//  2--3
+	//	|  |
+	//	0--1
+	// Returns false if a corner couldn't be generated for some reason.
+	bool GetCorners( Vector *pPoints ) const;
+		
+	fourplanes_t	planes[2];
+};
+
+
 /// class FourVectors stores 4 independent vectors for use in SIMD processing. These vectors are
 /// stored in the format x x x x y y y y z z z z so that they can be efficiently SIMD-accelerated.
 class ALIGN16 FourVectors
@@ -2914,6 +3011,12 @@ FourVectors CurlNoiseSIMD( FourVectors const &v );
 inline fltx4 fabs( const fltx4 & x )
 {
 	return AndSIMD( x, LoadAlignedSIMD( g_SIMD_clear_signmask ) );
+}
+
+// Convenience version
+inline fltx4 AbsSIMD( const fltx4 & x )
+{
+	return fabs( x );
 }
 
 /// negate all four components of a SIMD packed single

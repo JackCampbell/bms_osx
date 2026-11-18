@@ -33,7 +33,15 @@ function of those objects stopped matching.
 Prose notes read: `cb-ai-notes.md` (tier1 template differences in server code:
 `CUtlMemory<T,unsigned short>::Grow` block layout, `CUtlMemory<int,int>::Grow` inlined into
 `AddToTail`, `CUtlRBTree` constructor store order, `Find` keeping the index in a 16-bit slot) is
-tracked as lane work, not a patch.
+tracked as lane work, not a patch. Our `CUtlMemory<T,I>::Grow` is already identical to CS:GO's
+(Kisak-Strike 9cec48a `public/tier1/utlmemory.h`), so the server differences are inlining
+decisions in those TUs, not header text.
+
+## Scan 2 (2026-11-18 11:30)
+
+New: `server-r2-cb-weapons-gamerules.patch` (bms-server-r2) is the same blob as
+`cb-weapons-gamerules.patch` (memalloc.h part already applied). New revisions of `cb-ai-notes.md`
+and `cb-npc2-headers.md` only restate the template note above.
 
 ## Coordinator question: bms-tier-r2 245da0c3 (vmatrix by-value copy) vs server_srv
 
@@ -53,8 +61,84 @@ bms-headers), and the only bms-tier-r2 headers a server TU sees are `convar.h`/`
 
 | Patch | Owner | Why |
 |---|---|---|
-| `tier-build-image-env.patch` | bms-build | `image_env.sh` ends in `[ -d /standins/syslib ] && export ...`; without the stand-in mount (every `build_batch.sh` run) the sourced file returns 1 and the container's `set -e` exits before `make`, so nothing compiles and the log is empty. |
 | `tier-engine.patch` | bms-engine-r3 | Unchanged from bms-tier (see `requests/tier-requests.md`). |
 | `tier-appsystemgroup.patch` | bms-headers-r2 | `public/appframework/IAppSystemGroup.h` as CS:GO's (Kisak-Strike 9cec48a), keeping the virtual `~IAppSystemGroup` and without `CreateAppWindow`/`SetAppWindowTitle` (retail vtable: 12 slots, dtor first, `LoadModuleDLL` last). Adds `ReloadModule`, `AddNonAppSystemFactory`, `RemoveNonAppSystemFactory`, `ReconnectSystems`, `LoadDependentSystems`, `ComputeDependencies`, `SortDependentLibraries`, `FindSystemName`, `SortLessFunc`, `sm_pSortDependencies`, all present in retail engine_srv and dedicated_srv; `GetErrorStage`/`m_nErrorStage` become `GetCurrentStage`/`m_nCurrentStage`, stage 1 is `DEPENDENCIES`. Layout unchanged (0x64). Needed by the lane's CS:GO `AppSystemGroup.cpp`. |
 | `tier-filesystem-init-posix.patch` | bms-headers-r2 | `public/filesystem_init.cpp`: `FileSystem_GetFileSystemDLLName` has no `stat`/`filesystem_steam` fallback on Linux (retail engine_srv 0x64400, dedicated_srv 0x6a830, launcher 0x69d0: 632 bytes, 0x23c frame, returns `FS_OK` after the `filesystem_stdio` snprintf). With it `filesystem_init.o` is 50/50 exact (was 49/50). Same line count. engine, dedicated and launcher compile this file too. |
+| `tier-imesh-end-nullcheck.patch` | bms-headers-r2 | `public/materialsystem/imesh.h`: Black Mesa's `CMeshBuilder::End` starts with `if ( !m_pMesh ) { DevMsg( "%s: %d - You have already drew me or something bad happened.\nI won't try to start drawing again, because mesh is nullptr!\n\n", __FUNCTION__, __LINE__ ); return; }`. Retail engine_srv has the string and four `CMeshBuilder::End(bool, bool)::__FUNCTION__` copies; the `__LINE__` argument is 0xd8e (3470), which the patch reproduces. tier2 `renderutils.o` 14/25 -> 25/25 (+11 functions, about 27 KB). Every module that inlines `CMeshBuilder::End` (engine, matsys, studiorender, client, shaders) should re-measure. |
+| `tier-iprecachesystem-include-case.patch` | bms-headers-r2 | `public/datacache/iprecachesystem.h` includes `appframework/iappsystem.h`; the file is `IAppSystem.h`. It only builds because the macOS mount is case-insensitive. tier2.cpp now includes this header. |
 | `tier-launcher-currentstage.patch` | bms-small-r2 | `launcher/launcher.cpp` calls `GetCurrentStage()` (retail has no `GetErrorStage`); against bms-small-r2's file. Needed to compile with `tier-appsystemgroup.patch`. |
+
+## Integration 1 (bms-xengine 79fb2cc9)
+
+`tier-build-image-env.patch` landed on bms-xengine (fcd00fdd) and was removed. The merge changed
+nothing in the lane's paths.
+
+## Scan 3 (2026-11-18 12:00, after integration 1)
+
+| Patch (branch) | Files in scope | Decision | Evidence / effect |
+|---|---|---|---|
+| `cb-weapons-tokenset` (cb-weapons-r2) | `public/tier1/tokenset.h` (new) | Applied | CS:GO header (Kisak-Strike 9cec48a); template-only, no lane object includes it. Needed by Black Mesa's `DamageIDToClassname`/`ClassnameToDamageID`. |
+| `engine-utlstringmap-initsize` (engine-r3) | `public/tier1/UtlStringMap.h` | Already in | Same constructor as the CS:GO `UtlStringMap.h` taken from `small-utlstringmap`. |
+| `cb-weapons-gamerules` (now also as `server-r2-cb-weapons-gamerules`) | `public/tier0/memalloc.h` | Already in | |
+
+## Request from bms-ccl-world-b: CS:GO mathlib camera / volume culler (ccl-world-b.md, no patch)
+
+Applied. Kisak-Strike 9cec48a `public/mathlib/camera.h`, `volumeculler.h`, `aabb.h`, `vertexcolor.h`,
+`mathlib/camera.cpp`, `mathlib/volumeculler.cpp` (added to `mathlib.vpc`). Black Mesa compiles both
+.cpp files: built here, all 31 `camera.o` functions plus its static initializer and all 9
+`volumeculler.o` functions are byte-exact in retail client.so (`camera.o` at 0x7aab50-0x7aef80 just
+before `color_conversion.o`, `volumeculler.o` right after `vmatrix.o`; the client's mathlib members are
+in alphabetical order). Adaptations, all codegen-neutral elsewhere: CS:GO's `Frustum_t` is
+`FrustumCSM_t` (Black Mesa's name, already in `ssemath.h`); `camera.h` declares the `X_AXIS`/`Y_AXIS`/
+`Z_AXIS`/`ORIGIN` names it uses (CS:GO's `MatrixAxisType_t` lives in `math_pfns.h`, where
+`movieobjects` would clash); `aabb.h` defines an empty `schema` annotation; `volumeculler.h` includes
+`tier0/memalloc.h` for `CAlignedNewDelete`. Supporting CS:GO inlines: `VMatrix::As3x4()` non-const,
+`Vector::SmallestComponentValue`, two-argument `VectorMin`/`VectorMax`, `Snap`, `BoxSurfaceArea`,
+`AbsSIMD`, `IsPlatformOSX()`.
+
+Note for the client/build lanes: retail client.so also keeps tier2 `camerautils.o` copies of four of
+the same functions (`ComputeViewMatrix(VMatrix*, const Camera_t&)` is byte-identical at 0x823e60), so
+linking mathlib's `camera.o` and tier2's `camerautils.o` into one module may need attention.
+
+## bms-small-r2 whole-file requests (5a5d9513)
+
+| Patch | Files | Decision |
+|---|---|---|
+| `small-wf-tier1` | `tier1/strtools.cpp`, `tier1/convar.cpp`, `tier1/tier1.vpc`, `interfaces/interfaces.cpp`, new `interfaces/interfaces.vpc` | Applied (coordinator-approved together with the build patch). |
+| `small-wf-build` | `gen_makefiles.sh` LIBS, `vpc_scripts/projects.vgc`, `vpc_scripts/source_posix_base.vpc` | Applied except the `image_env.sh` hunk (already on bms-xengine); coordinator granted the out-of-lane lines for this change. |
+| `small-wf-headers` | `public/interfaces/interfaces.h`, `public/tier1/convar.h` (COMMAND_COMPLETION_MAXITEMS 1024), `public/tier1/strtools.h` | Applied (lane paths). The `public/p4lib/ip4.h` hunk (VP4001) is bms-headers-r2's; `interfaces.cpp` no longer includes `ip4.h`, so the lane does not need it. |
+
+Measured on every retail `_srv` module that links tier1 (`meas_srv.sh`): +18 functions in each
+(shaderapiempty_srv +3), 0 lost; tier0, vstdlib, mathlib, tier2, tier3, appframework unchanged.
+
+## Console completion constants (coordinator question, bms-ui-r2 vs bms-tier / bms-small-r2)
+
+Both values in `public/tier1/convar.h` match retail; no change.
+
+- `COMMAND_COMPLETION_ITEM_LENGTH` 512: every symbol-bearing retail module mangles the item array as
+  `char (*)[512]` and none as `[64]` (engine_srv 15, server_srv 12, dedicated/vstdlib/materialsystem
+  _srv 5 each: `ConCommand::ConCommand(..., int (*)(char const*, char (*)[512]))`,
+  `DefaultCompletionFunc`, `MapList_ListMaps`, the `Host_*_CompletionFunc`s). Retail GameUI.so's
+  `CC_GameMenuCompletionFunc` (0x1ecc10) passes 0x200 to `V_snprintf` and advances the item pointer by
+  0x200. bms-ui-r2's "64" comes from GameUI's name map, whose mangled name
+  (`_ZL25CC_GameMenuCompletionFuncPKcPA64_c`) was taken from a compiled `BasePanel.o` built with the
+  leak's header (`cref-order`, "compiled ... in BasePanel.o"), so it is not retail evidence.
+- `COMMAND_COMPLETION_MAXITEMS` 1024: retail `ConCommand::AutoCompleteSuggest` (engine_srv 0x1e6000)
+  reserves 0x8003c bytes of stack, a 0x80000 = 1024 x 512 `commands` array; GameUI's
+  `CC_GameMenuCompletionFunc` stops at `slot > 0x3ff`. (Engine `Host_Map_f` keeps no completion array
+  in retail: 0x9c-byte frame.)
+
+## bms-ccl-world-b: "CS:GO-style VPROF" in C_CascadeLight::ClientThink (lane-ccl-world-b.md)
+
+No tier0 change. On Linux CS:GO's `VPROF` expands to the same code as ours: `VPROF_1` uses
+`TM_ZONE` (CS:GO) instead of `tmZone` (ours), and both are empty with telemetry off; CS:GO's
+`CVProfScope` derives from `CVProfSnMarkerScope`, which outside PS3 is an empty class with an empty
+constructor; `CVProfile::EnterScope`/`ExitScope` and `~CVProfScope` are identical.
+
+Retail `C_CascadeLight::ClientThink` (client.so 0x5049e0, 299 B) and bms-ccl-world-b's object (378 B)
+are identical except the exception landing pad: retail calls the out-of-line
+`CVProfile::ExitScope` (0x247e90) before `_Unwind_Resume`, ours inlines it. Compiling their TU
+(read-only, their tree at 3f44fab6) with a CS:GO-style `CVProfScope` gives the same 378 bytes. Our
+engine builds already call the out-of-line `ExitScope` from landing pads (264-877 call relocations
+per build, retail engine_srv 139), so the header produces retail's form; inlining it here is an
+inline-budget decision in `c_env_cascade_light.cpp`.
