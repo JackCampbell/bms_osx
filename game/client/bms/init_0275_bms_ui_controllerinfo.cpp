@@ -13,6 +13,9 @@
 #include "gamerules.h"
 #include "tier0/icommandline.h"
 #include "inetchannelinfo.h"
+#include "tier1/utlbuffer.h"
+#include "vtf/vtf.h"
+#include "bitmap/tgaloader.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -85,8 +88,8 @@ public:
 	virtual void SetConsoleVariableAsString( const char *pName, const char *pValue );
 	virtual void ListConsoleAutocompleteEntries( const char *pPartialCommand, char *pBuffer, int nBufferSize );
 	virtual void ListConsoleSuggestions( const char *pCommand, const char *pPartialArgument, char *pBuffer, int nBufferSize );
-	virtual bool LoadVTFImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData );
-	virtual bool LoadTGAImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData );
+	virtual void LoadVTFImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData );
+	virtual void LoadTGAImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData );
 	virtual void GrabInputForGameUI();
 	virtual void ReleaseInputFromGameUI();
 	virtual bool ShouldUpdateProgressBar();
@@ -613,4 +616,96 @@ void *ProxyUIEngineClient::RequestSpectatorServerList()
 	MatchMakingKeyValuePair_t *pFilters;
 	int nFilters = ProxyUI_GetServerFilters( &pFilters );
 	return BMSGameUI()->GetSteamMatchmakingServers()->RequestSpectatorServerList( GetSteamApplicationId(), &pFilters, nFilters, BMSGameUI() );
+}
+
+void ProxyUIEngineClient::ListVideoModes( int *pCount, ProxyUIVideoModeDescription *pModes )
+{
+	int nCount = 0;
+	vmode_t *pVideoModes = NULL;
+	BMSGameUI()->GetEngine()->GetVideoModes( nCount, pVideoModes );
+	if ( pCount )
+		*pCount = nCount;
+	if ( pModes )
+	{
+		if ( pVideoModes )
+			memcpy( pModes, pVideoModes, nCount * sizeof( ProxyUIVideoModeDescription ) );
+		else
+			memset( pModes, 0, nCount * sizeof( ProxyUIVideoModeDescription ) );
+	}
+}
+
+void ProxyUIEngineClient::LoadVTFImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData )
+{
+	IFileSystem *pFileSystem = BMSGameUI()->GetFileSystem();
+	FileHandle_t hFile = pFileSystem->Open( pFileName, "rb", "GAME" );
+	if ( !hFile )
+	{
+		*pWidth = 0;
+		*pHeight = 0;
+		return;
+	}
+
+	CUtlBuffer buf( 0, 0, 0 );
+	buf.EnsureCapacity( pFileSystem->Size( hFile ) );
+	int nBytesRead = pFileSystem->Read( buf.Base(), pFileSystem->Size( hFile ), hFile );
+	pFileSystem->Close( hFile );
+	buf.SeekPut( CUtlBuffer::SEEK_HEAD, nBytesRead );
+
+	bool bHeaderOnly = ( pData == NULL );
+	IVTFTexture *pTexture = CreateVTFTexture();
+	if ( !pTexture->Unserialize( buf, bHeaderOnly ) )
+	{
+		DestroyVTFTexture( pTexture );
+		*pWidth = 0;
+		*pHeight = 0;
+		return;
+	}
+
+	*pWidth = pTexture->Width();
+	*pHeight = pTexture->Height();
+	if ( !bHeaderOnly )
+	{
+		pTexture->ConvertImageFormat( IMAGE_FORMAT_RGBA8888, false );
+		memcpy( pData, pTexture->ImageData(), pTexture->Width() * pTexture->Height() * 4 );
+	}
+	DestroyVTFTexture( pTexture );
+}
+
+void ProxyUIEngineClient::LoadTGAImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData )
+{
+	*pWidth = 0;
+	*pHeight = 0;
+	if ( pData )
+	{
+		int nWidth = 0;
+		int nHeight = 0;
+		CUtlMemory< unsigned char > image;
+		if ( TGALoader::LoadRGBA8888( pFileName, image, nWidth, nHeight ) )
+		{
+			*pWidth = nWidth;
+			*pHeight = nHeight;
+			memcpy( pData, image.Base(), nWidth * nHeight * 4 );
+		}
+	}
+	else
+	{
+		ImageFormat format = IMAGE_FORMAT_UNKNOWN;
+		float flGamma = 2.2f;
+		TGALoader::GetInfo( pFileName, pWidth, pHeight, &format, &flGamma );
+	}
+}
+
+bool ProxyUIEngineClient::RemoveSaveEntry( const char *pSaveEntryName )
+{
+	char szFileName[MAX_PATH];
+	IFileSystem *pFileSystem = BMSGameUI()->GetFileSystem();
+	V_sprintf_safe( szFileName, "save/%s.sav", pSaveEntryName );
+	if ( !pFileSystem->FileExists( szFileName, "MOD" ) )
+		return false;
+
+	pFileSystem->RemoveFile( szFileName, "MOD" );
+	V_sprintf_safe( szFileName, "save/%s.tga", pSaveEntryName );
+	if ( pFileSystem->FileExists( szFileName, "MOD" ) )
+		pFileSystem->RemoveFile( szFileName, "MOD" );
+	return true;
 }
