@@ -390,6 +390,7 @@ void CStudioRender::InitDebugMaterials( void )
 	pVMTKeyValues->SetInt( "$GBUFFER_MODE", 1 );
 	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
 	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	pVMTKeyValues->SetString( "$BUMPMAP_DEFAULT", "dev/devNormalMap" );
 	m_pGBFast2PropWrite[0][0][0] = g_pMaterialSystem->FindProceduralMaterial( "__GBFast2PropWrite000", TEXTURE_GROUP_OTHER, pVMTKeyValues );
 	m_pGBFast2PropWrite[0][0][0]->IncrementReferenceCount();
 
@@ -401,6 +402,7 @@ void CStudioRender::InitDebugMaterials( void )
 	pVMTKeyValues->SetInt( "$GBUFFER_MODE", 1 );
 	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
 	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	pVMTKeyValues->SetString( "$BUMPMAP_DEFAULT", "dev/devNormalMap" );
 	m_pGBFast2PropWrite[0][1][0] = g_pMaterialSystem->FindProceduralMaterial( "__GBFast2PropWrite010", TEXTURE_GROUP_OTHER, pVMTKeyValues );
 	m_pGBFast2PropWrite[0][1][0]->IncrementReferenceCount();
 
@@ -412,6 +414,7 @@ void CStudioRender::InitDebugMaterials( void )
 	pVMTKeyValues->SetInt( "$GBUFFER_MODE", 1 );
 	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
 	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	pVMTKeyValues->SetString( "$BUMPMAP_DEFAULT", "dev/devNormalMap" );
 	m_pGBFast2PropWrite[1][0][0] = g_pMaterialSystem->FindProceduralMaterial( "__GBFast2PropWrite100", TEXTURE_GROUP_OTHER, pVMTKeyValues );
 	m_pGBFast2PropWrite[1][0][0]->IncrementReferenceCount();
 
@@ -423,6 +426,7 @@ void CStudioRender::InitDebugMaterials( void )
 	pVMTKeyValues->SetInt( "$GBUFFER_MODE", 1 );
 	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
 	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	pVMTKeyValues->SetString( "$BUMPMAP_DEFAULT", "dev/devNormalMap" );
 	m_pGBFast2PropWrite[1][1][0] = g_pMaterialSystem->FindProceduralMaterial( "__GBFast2PropWrite110", TEXTURE_GROUP_OTHER, pVMTKeyValues );
 	m_pGBFast2PropWrite[1][1][0]->IncrementReferenceCount();
 
@@ -434,6 +438,7 @@ void CStudioRender::InitDebugMaterials( void )
 	pVMTKeyValues->SetInt( "$GBUFFER_MODE", 1 );
 	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
 	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	pVMTKeyValues->SetString( "$BUMPMAP_DEFAULT", "dev/devNormalMap" );
 	m_pGBFast2PropWrite[0][0][1] = g_pMaterialSystem->FindProceduralMaterial( "__GBFast2PropWrite001", TEXTURE_GROUP_OTHER, pVMTKeyValues );
 	m_pGBFast2PropWrite[0][0][1]->IncrementReferenceCount();
 
@@ -445,6 +450,7 @@ void CStudioRender::InitDebugMaterials( void )
 	pVMTKeyValues->SetInt( "$GBUFFER_MODE", 1 );
 	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
 	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	pVMTKeyValues->SetString( "$BUMPMAP_DEFAULT", "dev/devNormalMap" );
 	m_pGBFast2PropWrite[0][1][1] = g_pMaterialSystem->FindProceduralMaterial( "__GBFast2PropWrite011", TEXTURE_GROUP_OTHER, pVMTKeyValues );
 	m_pGBFast2PropWrite[0][1][1]->IncrementReferenceCount();
 
@@ -456,6 +462,7 @@ void CStudioRender::InitDebugMaterials( void )
 	pVMTKeyValues->SetInt( "$GBUFFER_MODE", 1 );
 	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
 	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	pVMTKeyValues->SetString( "$BUMPMAP_DEFAULT", "dev/devNormalMap" );
 	m_pGBFast2PropWrite[1][0][1] = g_pMaterialSystem->FindProceduralMaterial( "__GBFast2PropWrite101", TEXTURE_GROUP_OTHER, pVMTKeyValues );
 	m_pGBFast2PropWrite[1][0][1]->IncrementReferenceCount();
 
@@ -467,6 +474,7 @@ void CStudioRender::InitDebugMaterials( void )
 	pVMTKeyValues->SetInt( "$GBUFFER_MODE", 1 );
 	pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
 	pVMTKeyValues->SetInt( "$PROP_MODE", 1 );
+	pVMTKeyValues->SetString( "$BUMPMAP_DEFAULT", "dev/devNormalMap" );
 	m_pGBFast2PropWrite[1][1][1] = g_pMaterialSystem->FindProceduralMaterial( "__GBFast2PropWrite111", TEXTURE_GROUP_OTHER, pVMTKeyValues );
 	m_pGBFast2PropWrite[1][1][1]->IncrementReferenceCount();
 
@@ -784,7 +792,7 @@ void CStudioRender::DrawModel( const DrawModelInfo_t& info, const StudioRenderCo
 	// This code assumes the model has been rendered!
 	// So skip if the model hasn't been rendered
 	// Also, skip if we're rendering to the shadow depth map
-	if ( ( m_pStudioMeshes != 0 ) && !( flags & ( STUDIORENDER_SHADOWDEPTHTEXTURE | STUDIORENDER_SSAODEPTHTEXTURE )) )
+	if ( ( m_pStudioMeshes != 0 ) && !( flags & ( STUDIORENDER_SHADOWDEPTHTEXTURE | STUDIORENDER_SSAODEPTHTEXTURE | STUDIORENDER_GBUFFERTEXTURE )) )
 	{
 		if ((flags & STUDIORENDER_DRAW_GROUP_MASK) != STUDIORENDER_DRAW_TRANSLUCENT_ONLY)
 		{
@@ -862,7 +870,7 @@ void CStudioRender::DrawModelStaticProp( const DrawModelInfo_t& info,
 		info.m_pHardwareData->m_pLODs[lod].pMaterialFlags, flags, BONE_USED_BY_ANYTHING, lod, info.m_pColorMeshes);
 
 	// If we're not shadow depth mapping
-	if ( ( flags & ( STUDIORENDER_SHADOWDEPTHTEXTURE | STUDIORENDER_SSAODEPTHTEXTURE ) ) == 0 )
+	if ( ( flags & ( STUDIORENDER_SHADOWDEPTHTEXTURE | STUDIORENDER_SSAODEPTHTEXTURE | STUDIORENDER_GBUFFERTEXTURE ) ) == 0 )
 	{
 		// FIXME: Should this occur in a separate call?
 		// Draw all the decals on this model
