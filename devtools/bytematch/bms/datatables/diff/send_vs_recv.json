@@ -1,0 +1,209 @@
+{
+ "only_server": [
+  "DT_EnvBeamTeamPredictableId",
+  "DT_SpriteTeamPredictableId",
+  "DT_WORLD"
+ ],
+ "only_client": [
+  "DT_BMS_AmbientGeneric",
+  "DT_BaseButton",
+  "DT_FuncConveyor",
+  "DT_NPC_XenTurret",
+  "DT_ParticleProperty",
+  "DT_PropJeep",
+  "DT_PropVehicleChoreoGeneric",
+  "DT_TeamplayRoundBasedRules",
+  "DT_TeamplayRoundBasedRulesProxy",
+  "DT_World"
+ ],
+ "tables": {
+  "DT_BaseAnimating": {
+   "recv_only": [
+    "m_flModelWidthScale:DPT_Float"
+   ]
+  },
+  "DT_BreakableSurface": {
+   "mismatch": [
+    {
+     "prop": "baseclass",
+     "send_table": "DT_Breakable",
+     "recv_table": "DT_BaseEntity"
+    }
+   ]
+  },
+  "DT_CascadeLight": {
+   "recv_only": [
+    "baseclass:DPT_DataTable"
+   ]
+  },
+  "DT_ColorCorrection": {
+   "send_only": [
+    "m_Exclusive:DPT_Int",
+    "m_MaxFalloff:DPT_Float",
+    "m_MinFalloff:DPT_Float",
+    "m_netlookupFilename:DPT_String"
+   ],
+   "recv_only": [
+    "baseclass:DPT_DataTable",
+    "m_exclusive:DPT_Int",
+    "m_maxFalloff:DPT_Float",
+    "m_minFalloff:DPT_Float",
+    "m_netLookupFilename:DPT_String"
+   ]
+  },
+  "DT_ColorCorrectionVolume": {
+   "recv_only": [
+    "baseclass:DPT_DataTable"
+   ]
+  },
+  "DT_EnvWind": {
+   "recv_only": [
+    "baseclass:DPT_DataTable"
+   ]
+  },
+  "DT_FuncOccluder": {
+   "recv_only": [
+    "baseclass:DPT_DataTable"
+   ]
+  },
+  "DT_FuncSmokeVolume": {
+   "recv_only": [
+    "m_Collision:DPT_DataTable"
+   ]
+  },
+  "DT_LocalPlayerExclusive": {
+   "recv_only": [
+    "m_ArmorValue:DPT_Int",
+    "m_vecViewOffset[0]:DPT_Float",
+    "m_vecViewOffset[1]:DPT_Float",
+    "m_vecViewOffset[2]:DPT_Float"
+   ]
+  },
+  "DT_MaterialModifyControl": {
+   "recv_only": [
+    "m_bFloatLerpWrap:DPT_Int"
+   ]
+  },
+  "DT_NPC_Gonarch": {
+   "recv_only": [
+    "m_bCavernBreed:DPT_Int",
+    "m_bInCavern:DPT_Int"
+   ]
+  },
+  "DT_NPC_XortEB": {
+   "recv_only": [
+    "m_hXontrollerOwner:DPT_Int"
+   ]
+  },
+  "DT_NewLightSpot": {
+   "recv_only": [
+    "m_bEnableGodRays:DPT_Int",
+    "m_bLightnGodRayMode:DPT_Int",
+    "m_fDecay:DPT_Float",
+    "m_fDensity:DPT_Float",
+    "m_fDiskRadius:DPT_Float",
+    "m_fDistFactor:DPT_Float",
+    "m_fExposure:DPT_Float",
+    "m_fWeight:DPT_Float",
+    "m_tColorInner:DPT_Int",
+    "m_tColorRays:DPT_Int",
+    "m_vecDir:DPT_Vector"
+   ]
+  },
+  "DT_NewXogGlobal": {
+   "recv_only": [
+    "m_bLEditorSelected:DPT_Int"
+   ]
+  },
+  "DT_NewXogVolume": {
+   "recv_only": [
+    "m_bLEditorSelected:DPT_Int"
+   ],
+   "mismatch": [
+    {
+     "prop": "baseclass",
+     "send_table": "DT_BaseTrigger",
+     "recv_table": "DT_BaseEntity"
+    }
+   ]
+  },
+  "DT_NihiBallz": {
+   "mismatch": [
+    {
+     "prop": "baseclass",
+     "send_table": "DT_DynamicProp",
+     "recv_table": "DT_BaseAnimating"
+    }
+   ]
+  },
+  "DT_PhysBox": {
+   "recv_only": [
+    "m_mass:DPT_Float"
+   ]
+  },
+  "DT_PhysicsProp_Teleprop": {
+   "mismatch": [
+    {
+     "prop": "baseclass",
+     "send_table": "DT_PhysicsProp",
+     "recv_table": "DT_BreakableProp"
+    }
+   ]
+  },
+  "DT_Plasma": {
+   "recv_only": [
+    "m_flStartScale:DPT_Float"
+   ]
+  },
+  "DT_PropChargerBase": {
+   "recv_only": [
+    "m_angRotation:DPT_Vector",
+    "m_vecOrigin:DPT_Vector"
+   ],
+   "mismatch": [
+    {
+     "prop": "baseclass",
+     "send_table": "DT_DynamicProp",
+     "recv_table": "DT_BaseAnimating"
+    }
+   ]
+  },
+  "DT_SceneEntity": {
+   "recv_only": [
+    "baseclass:DPT_DataTable"
+   ]
+  },
+  "DT_ShadowControl": {
+   "recv_only": [
+    "baseclass:DPT_DataTable"
+   ]
+  },
+  "DT_TEImpact": {
+   "recv_only": [
+    "m_ucFlags:DPT_Int"
+   ]
+  },
+  "DT_WaterLODControl": {
+   "recv_only": [
+    "baseclass:DPT_DataTable"
+   ]
+  }
+ },
+ "serverclass_only": [],
+ "clientclass_only": [
+  "CBMS_AmbientGeneric",
+  "CBaseButton",
+  "CFuncConveyor",
+  "CNPC_XenTurret",
+  "CPropJeep",
+  "CPropVehicleChoreoGeneric",
+  "CTeamplayRoundBasedRulesProxy"
+ ],
+ "class_table_mismatch": [
+  [
+   "CWorld",
+   "DT_WORLD",
+   "DT_World"
+  ]
+ ]
+}

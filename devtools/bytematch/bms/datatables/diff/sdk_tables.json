@@ -1,0 +1,925 @@
+{
+ "server_srv": {
+  "in_sdk": {
+   "DT_LocalWeaponData": {
+    "sdk_file": "game/shared/basecombatweapon_shared.cpp",
+    "removed": [
+     "exclude:m_flAnimTime"
+    ]
+   },
+   "DT_LocalActiveWeaponData": {
+    "sdk_file": "game/shared/basecombatweapon_shared.cpp",
+    "removed": [
+     "exclude:m_flAnimTime"
+    ]
+   },
+   "DT_BaseViewModel": {
+    "sdk_file": "game/shared/baseviewmodel_shared.cpp",
+    "added": [
+     "m_ModulationColors"
+    ]
+   },
+   "DT_Beam": {
+    "sdk_file": "game/shared/beam_shared.cpp",
+    "removed": [
+     "m_bDrawInMainRender",
+     "m_bDrawInPortalRender"
+    ]
+   },
+   "DT_EffectData": {
+    "sdk_file": "game/shared/effect_dispatch_data.cpp",
+    "added": [
+     "m_ControlPoint1.m_vecOffset[0]",
+     "m_vOrigin[0]",
+     "m_vStart[0]"
+    ],
+    "removed": [
+     "m_ControlPoint1.m_vecOffset",
+     "m_vOrigin",
+     "m_vStart"
+    ],
+    "changed": [
+     {
+      "prop": "m_vOrigin[1]",
+      "bms_bits": 17,
+      "sdk_bits": 0
+     },
+     {
+      "prop": "m_vOrigin[2]",
+      "bms_bits": 17,
+      "sdk_bits": 0
+     },
+     {
+      "prop": "m_vStart[1]",
+      "bms_bits": 17,
+      "sdk_bits": 0
+     },
+     {
+      "prop": "m_vStart[2]",
+      "bms_bits": 17,
+      "sdk_bits": 0
+     },
+     {
+      "prop": "m_vNormal",
+      "bms_bits": 0,
+      "sdk_bits": 6
+     }
+    ]
+   },
+   "DT_Sprite": {
+    "sdk_file": "game/shared/Sprite.cpp",
+    "removed": [
+     "m_bDrawInMainRender",
+     "m_bDrawInPortalRender"
+    ]
+   },
+   "DT_BaseAnimating": {
+    "sdk_file": "game/server/baseanimating.cpp",
+    "added": [
+     "m_ModulationColors",
+     "m_nDeathFlags"
+    ]
+   },
+   "DT_Animationlayer": {
+    "sdk_file": "game/server/BaseAnimatingOverlay.cpp",
+    "changed": [
+     {
+      "prop": "m_flWeight",
+      "bms_bits": 8,
+      "sdk_bits": 0
+     }
+    ]
+   },
+   "DT_BaseCombatCharacter": {
+    "sdk_file": "game/server/basecombatcharacter.cpp",
+    "added": [
+     "m_iMaxHealth"
+    ],
+    "removed": [
+     "m_iPowerups"
+    ]
+   },
+   "DT_BaseEntity": {
+    "sdk_file": "game/server/baseentity.cpp",
+    "added": [
+     "m_hPlayerSimulationOwner"
+    ],
+    "removed": [
+     "m_nModelIndexOverrides"
+    ],
+    "changed": [
+     {
+      "prop": "m_iTeamNum",
+      "bms_bits": 6,
+      "sdk_bits": 0
+     },
+     {
+      "prop": "m_angRotation",
+      "bms_bits": 13,
+      "sdk_bits": -1
+     }
+    ]
+   },
+   "DT_BaseFlex": {
+    "sdk_file": "game/server/baseflex.cpp",
+    "added": [
+     "m_vecViewOffset[0]"
+    ],
+    "removed": [
+     "m_vecViewOffset"
+    ]
+   },
+   "DT_FuncRotating": {
+    "sdk_file": "game/server/bmodels.cpp",
+    "added": [
+     "m_angRotation[0]"
+    ],
+    "removed": [
+     "m_angRotation"
+    ]
+   },
+   "DT_ColorCorrection": {
+    "sdk_file": "game/server/colorcorrection.cpp",
+    "added": [
+     "m_Exclusive"
+    ]
+   },
+   "DT_EnvTonemapController": {
+    "sdk_file": "game/server/env_tonemap_controller.cpp",
+    "added": [
+     "m_bUseCustomBloomNextGen_Threshold",
+     "m_bUseCustomBloomNextGen_tintExponent",
+     "m_bUseNextGenBloom",
+     "m_fCustomBloomNextGen_Threshold",
+     "m_fCustomBloomNextGen_b",
+     "m_fCustomBloomNextGen_exponent",
+     "m_fCustomBloomNextGen_g",
+     "m_fCustomBloomNextGen_r"
+    ]
+   },
+   "DT_ParticleSystem": {
+    "sdk_file": "game/server/particle_system.cpp",
+    "added": [
+     "m_bOrientationFollowsViewer",
+     "m_nStopType"
+    ]
+   },
+   "DT_BasePlayer": {
+    "sdk_file": "game/server/player.cpp",
+    "added": [
+     "m_bShouldDrawPlayerWhileUsingViewEntity",
+     "m_hViewEntity",
+     "m_ladderSurfaceProps",
+     "m_quickSwitchFire_originalWeapon",
+     "m_vecLadderNormal"
+    ],
+    "removed": [
+     "m_AttributeList",
+     "m_hMyWearables"
+    ]
+   },
+   "DT_LocalPlayerExclusive": {
+    "sdk_file": "game/server/player.cpp",
+    "added": [
+     "m_AirFinished",
+     "m_vecBaseVelocity[0]",
+     "m_vecBaseVelocity[1]",
+     "m_vecBaseVelocity[2]",
+     "m_vecVelocity[0]"
+    ],
+    "removed": [
+     "m_vecBaseVelocity",
+     "m_vecVelocity",
+     "m_vecViewOffset",
+     "m_vecViewOffset[1]",
+     "m_vecViewOffset[2]"
+    ]
+   },
+   "DT_Local": {
+    "sdk_file": "game/server/playerlocaldata.cpp",
+    "added": [
+     "m_audio.localSound[0]",
+     "m_audio.localSound[1]",
+     "m_audio.localSound[2]",
+     "m_audio.localSound[3]",
+     "m_audio.localSound[4]",
+     "m_audio.localSound[5]",
+     "m_audio.localSound[6]",
+     "m_audio.localSound[7]"
+    ],
+    "removed": [
+     "m_audio.localSound",
+     "m_vecPunchAngleVel[1]",
+     "m_vecPunchAngleVel[2]",
+     "m_vecPunchAngle[1]",
+     "m_vecPunchAngle[2]"
+    ],
+    "changed": [
+     {
+      "prop": "m_flDucktime",
+      "bms_bits": 0,
+      "sdk_bits": 12
+     },
+     {
+      "prop": "m_flDuckJumpTime",
+      "bms_bits": 0,
+      "sdk_bits": 12
+     },
+     {
+      "prop": "m_flJumpTime",
+      "bms_bits": 0,
+      "sdk_bits": 12
+     },
+     {
+      "prop": "m_flFallVelocity",
+      "bms_bits": 17,
+      "sdk_bits": 32
+     },
+     {
+      "prop": "m_vecPunchAngle",
+      "bms": "SendPropVector",
+      "sdk": "SendPropFloat"
+     },
+     {
+      "prop": "m_vecPunchAngleVel",
+      "bms": "SendPropVector",
+      "sdk": "SendPropFloat"
+     }
+    ]
+   },
+   "DT_PlayerResource": {
+    "sdk_file": "game/server/player_resource.cpp",
+    "added": [
+     "m_bValid",
+     "m_iAccountID",
+     "m_iFrags"
+    ]
+   },
+   "DT_PointCamera": {
+    "sdk_file": "game/server/point_camera.cpp",
+    "added": [
+     "m_nFrameRate"
+    ]
+   },
+   "DT_ShadowControl": {
+    "sdk_file": "game/server/shadowcontrol.cpp",
+    "added": [
+     "m_bForceBlobs"
+    ]
+   },
+   "DT_Team": {
+    "sdk_file": "game/server/team.cpp",
+    "added": [
+     "\"player_array\"",
+     "player_array_element"
+    ],
+    "removed": [
+     ""
+    ]
+   },
+   "DT_TestTraceline": {
+    "sdk_file": "game/server/testtraceline.cpp",
+    "added": [
+     "m_angRotation[0]"
+    ],
+    "removed": [
+     "m_angRotation"
+    ]
+   },
+   "DT_TEBreakModel": {
+    "sdk_file": "game/server/te_breakmodel.cpp",
+    "added": [
+     "m_angRotation[0]"
+    ],
+    "removed": [
+     "m_angRotation"
+    ]
+   },
+   "DT_TEShatterSurface": {
+    "sdk_file": "game/server/te_glassshatter.cpp",
+    "added": [
+     "m_uchBackColor[0]",
+     "m_uchBackColor[1]",
+     "m_uchBackColor[2]",
+     "m_uchFrontColor[0]",
+     "m_uchFrontColor[1]",
+     "m_uchFrontColor[2]"
+    ],
+    "removed": [
+     "m_uchBackColor",
+     "m_uchFrontColor"
+    ]
+   },
+   "DT_TEParticleSystem": {
+    "sdk_file": "game/server/te_particlesystem.cpp",
+    "added": [
+     "m_vecOrigin[0]"
+    ],
+    "removed": [
+     "m_vecOrigin"
+    ]
+   },
+   "DT_TEPhysicsProp": {
+    "sdk_file": "game/server/te_physicsprop.cpp",
+    "added": [
+     "m_angRotation[0]"
+    ],
+    "removed": [
+     "m_angRotation"
+    ]
+   },
+   "DT_VGuiScreen": {
+    "sdk_file": "game/server/vguiscreen.cpp",
+    "added": [
+     "m_bAcceptsInput"
+    ]
+   },
+   "DT_WORLD": {
+    "sdk_file": "game/server/world.cpp",
+    "added": [
+     "m_iszUnderWaterParticle"
+    ]
+   }
+  },
+  "not_in_sdk": [
+   "DT_BaseParticleEntity",
+   "DT_BlackMesaJumpData",
+   "DT_BlackMesaPlayer",
+   "DT_BlackMesaNonLocalPlayerExclusive",
+   "DT_BlackMesaLocalPlayerExclusive",
+   "DT_PlayerPersistentData",
+   "DT_BM_MP_Coop_GameRulesProxy",
+   "DT_BM_MP_Coop_GameRules",
+   "DT_BM_MP_GameRulesProxy",
+   "DT_BM_MP_GameRules",
+   "DT_BM_MP_Teamplay_GameRulesProxy",
+   "DT_BM_MP_Teamplay_GameRules",
+   "DT_BM_SP_GameRulesProxy",
+   "DT_BM_SP_GameRules",
+   "DT_BotAIAnimationLayer",
+   "DT_CameraDeath",
+   "DT_BaseCharger",
+   "DT_Item_HealthCharger",
+   "DT_Item_SuitCharger",
+   "DT_EntityPlayerBase",
+   "DT_EnvBeamTeamPredictableId",
+   "DT_EnvBeamTeam",
+   "DT_EnvLaserDot",
+   "DT_MaterialCountdown",
+   "DT_SpriteTeamPredictableId",
+   "DT_SpriteTeam",
+   "DT_EnvCrossbowTracerEffect",
+   "DT_Env_SpriteNoInterp",
+   "DT_FuncSimpleLadder",
+   "DT_BlackMesaBaseDetonator",
+   "DT_BlackMesaBaseGrenade",
+   "DT_BlackMesaBaseProjectile",
+   "DT_BM_GameRulesStateIntermission",
+   "DT_BM_GameRulesStateRound",
+   "DT_BM_GameRulesStateWarmup",
+   "DT_NetworkedPointEntity",
+   "DT_Lensflare",
+   "DT_PropXenHealShower",
+   "DT_PropXenHealPool",
+   "DT_PropXenPushPad",
+   "DT_TEWeaponBullets",
+   "DT_TE_TauBeam",
+   "DT_TriggerGravity",
+   "DT_TriggerTeleport",
+   "DT_BlackMesaViewModel",
+   "DT_BlackMesaBaseWeapon",
+   "DT_LocalActiveBlackMesaWeaponData",
+   "DT_BlackMesaBaseWeaponIronSights",
+   "DT_BlackMesaBaseWeaponMelee",
+   "DT_BlackMesaBaseWeaponThrown",
+   "DT_BlackMesaFireBullets",
+   "DT_Weapon_357",
+   "DT_Weapon_Crossbow",
+   "DT_Weapon_Crowbar",
+   "DT_Weapon_Frag",
+   "DT_WeaponAssassinGlock",
+   "DT_Weapon_Glock",
+   "DT_Weapon_Gluon",
+   "DT_Weapon_Headcrab",
+   "DT_Weapon_HiveHand",
+   "DT_Weapon_MP5",
+   "DT_Weapon_RPG",
+   "DT_Weapon_Satchel",
+   "DT_Weapon_Shotgun",
+   "DT_Weapon_Snark",
+   "DT_Weapon_Tau",
+   "DT_Weapon_Tripmine",
+   "DT_InfoLadderDismount",
+   "DT_GameRulesProxy",
+   "DT_SpriteOriented",
+   "DT_Timeline",
+   "DT_CountdownTimerCSGO",
+   "DT_CountdownTimer",
+   "DT_IntervalTimer",
+   "DT_BaseTempEntity",
+   "DT_AnimatedFollower",
+   "DT_BlackMesaRagdoll",
+   "DT_BotAI",
+   "DT_DirectorResource",
+   "DT_EnvGargantuaFlame",
+   "DT_EnvParticleBeam",
+   "DT_Env_ParticleTesla",
+   "DT_Env_Pinch",
+   "DT_TramScreen",
+   "DT_Env_XenPortalEffect",
+   "DT_MusicTrack",
+   "DT_BMS_FuncTrackTrain",
+   "DT_Grenade_Hornet",
+   "DT_LoadingScreenGenerator",
+   "DT_InfoObserverMenu",
+   "DT_AmmoBox",
+   "DT_Item_Ammo_Canister",
+   "DT_BasePickup",
+   "DT_Item_Battery",
+   "DT_NPC_AlienSlave",
+   "DT_Beneathticle",
+   "DT_NPC_Gargantua",
+   "DT_NPC_Gonarch",
+   "DT_NPC_Human_Assassin",
+   "DT_NPC_Nihilanth",
+   "DT_NihiAnimeBeam",
+   "DT_NihiBallz",
+   "DT_NihiPortalsBase",
+   "DT_PropNihilanthShield_Front",
+   "DT_PropNihilanthShield",
+   "DT_PhysicsProp_Teleprop",
+   "DT_NihiPortalsTeleProp",
+   "DT_NPC_PlantLight",
+   "DT_NPC_Sentry_Ground",
+   "DT_NPC_Xontroller",
+   "DT_NPC_Xort",
+   "DT_NPC_XortEB",
+   "DT_NPC_Zombie_Hev",
+   "DT_Prop_Flare",
+   "DT_PropRadiationCharger",
+   "DT_PropHevCharger",
+   "DT_PropChargerBase",
+   "DT_PropPhysicsPsychokinesis",
+   "DT_OAR_Awesome_Train",
+   "DT_BasePropTrain",
+   "DT_XenBarrel",
+   "DT_DynamicXenGruntPod",
+   "DT_XenGruntPod",
+   "DT_XenIntBarrel",
+   "DT_PropWebBurnable",
+   "DT_CascadeLight",
+   "DT_Breakable",
+   "DT_FuncMoveLinear",
+   "DT_FuncReflectiveGlass",
+   "DT_FuncMonitor",
+   "DT_FuncBrush",
+   "DT_MovieExplosion",
+   "DT_NewLightRendererSettings",
+   "DT_NewLightSpawner",
+   "DT_NewLightSpot",
+   "DT_NewLightPoint",
+   "DT_NewLightDir",
+   "DT_NewXogVolume",
+   "DT_NewXogGlobal",
+   "DT_NextBot",
+   "DT_PhysMagnet",
+   "DT_PhysBox",
+   "DT_BasePropDoor",
+   "DT_BreakableProp",
+   "DT_BaseToggle",
+   "DT_TEArmorRicochet",
+   "DT_FuncTrackTrain",
+   "DT_BaseVPhysicsTrigger",
+   "DT_TriggerPlayerMovement",
+   "DT_BaseTrigger",
+   "DT_WaterBullet"
+  ]
+ },
+ "client": {
+  "in_sdk": {
+   "DT_BaseViewModel": {
+    "sdk_file": "game/shared/baseviewmodel_shared.cpp",
+    "added": [
+     "m_ModulationColors",
+     "m_flPoseParameter"
+    ]
+   },
+   "DT_Beam": {
+    "sdk_file": "game/shared/beam_shared.cpp",
+    "removed": [
+     "m_bDrawInMainRender",
+     "m_bDrawInPortalRender"
+    ]
+   },
+   "DT_EffectData": {
+    "sdk_file": "game/shared/effect_dispatch_data.cpp",
+    "added": [
+     "m_ControlPoint1.m_vecOffset[0]",
+     "m_vOrigin[0]",
+     "m_vStart[0]"
+    ],
+    "removed": [
+     "m_ControlPoint1.m_vecOffset",
+     "m_vOrigin",
+     "m_vStart"
+    ]
+   },
+   "DT_Sprite": {
+    "sdk_file": "game/shared/Sprite.cpp",
+    "removed": [
+     "m_bDrawInMainRender",
+     "m_bDrawInPortalRender"
+    ]
+   },
+   "DT_TeamplayRoundBasedRules": {
+    "sdk_file": "game/shared/teamplayroundbased_gamerules.cpp",
+    "added": [
+     "m_flCountdownTime",
+     "m_nRoundsPlayed"
+    ]
+   },
+   "DT_BaseAnimating": {
+    "sdk_file": "game/client/c_baseanimating.cpp",
+    "added": [
+     "m_ModulationColors",
+     "m_nDeathFlags"
+    ]
+   },
+   "DT_Animationlayer": {
+    "sdk_file": "game/client/c_ai_basehumanoid.cpp",
+    "removed": [
+     "cycle",
+     "playbackrate",
+     "sequence",
+     "weight"
+    ]
+   },
+   "DT_BaseCombatCharacter": {
+    "sdk_file": "game/client/c_basecombatcharacter.cpp",
+    "added": [
+     "m_iMaxHealth"
+    ],
+    "removed": [
+     "m_iPowerups"
+    ]
+   },
+   "DT_BaseEntity": {
+    "sdk_file": "game/client/c_baseentity.cpp",
+    "added": [
+     "m_hPlayerSimulationOwner"
+    ],
+    "removed": [
+     "m_nModelIndexOverrides"
+    ]
+   },
+   "DT_BaseFlex": {
+    "sdk_file": "game/client/c_baseflex.cpp",
+    "added": [
+     "m_vecViewOffset[0]"
+    ],
+    "removed": [
+     "m_vecViewOffset"
+    ]
+   },
+   "DT_BasePlayer": {
+    "sdk_file": "game/client/c_baseplayer.cpp",
+    "added": [
+     "m_bShouldDrawPlayerWhileUsingViewEntity",
+     "m_hViewEntity",
+     "m_ladderSurfaceProps",
+     "m_quickSwitchFire_originalWeapon",
+     "m_vecLadderNormal"
+    ],
+    "removed": [
+     "m_AttributeList",
+     "m_hMyWearables"
+    ]
+   },
+   "DT_LocalPlayerExclusive": {
+    "sdk_file": "game/client/c_baseplayer.cpp",
+    "added": [
+     "m_AirFinished",
+     "m_ArmorValue",
+     "m_vecBaseVelocity[0]",
+     "m_vecBaseVelocity[1]",
+     "m_vecBaseVelocity[2]",
+     "m_vecVelocity[0]",
+     "m_vecViewOffset[0]"
+    ],
+    "removed": [
+     "m_vecBaseVelocity",
+     "m_vecVelocity",
+     "m_vecViewOffset"
+    ]
+   },
+   "DT_Local": {
+    "sdk_file": "game/client/c_baseplayer.cpp",
+    "added": [
+     "m_audio.localSound[0]"
+    ],
+    "removed": [
+     "m_audio.localSound",
+     "m_vecPunchAngleVel[1]",
+     "m_vecPunchAngleVel[2]",
+     "m_vecPunchAngle[1]",
+     "m_vecPunchAngle[2]"
+    ],
+    "changed": [
+     {
+      "prop": "m_vecPunchAngle",
+      "bms": "RecvPropVector",
+      "sdk": "RecvPropFloat"
+     },
+     {
+      "prop": "m_vecPunchAngleVel",
+      "bms": "RecvPropVector",
+      "sdk": "RecvPropFloat"
+     }
+    ]
+   },
+   "DT_ColorCorrection": {
+    "sdk_file": "game/client/c_colorcorrection.cpp",
+    "added": [
+     "m_exclusive"
+    ]
+   },
+   "DT_EnvTonemapController": {
+    "sdk_file": "game/client/c_env_tonemap_controller.cpp",
+    "added": [
+     "m_bUseCustomBloomNextGen_Threshold",
+     "m_bUseCustomBloomNextGen_tintExponent",
+     "m_bUseNextGenBloom",
+     "m_fCustomBloomNextGen_Threshold",
+     "m_fCustomBloomNextGen_b",
+     "m_fCustomBloomNextGen_exponent",
+     "m_fCustomBloomNextGen_g",
+     "m_fCustomBloomNextGen_r"
+    ]
+   },
+   "DT_FuncRotating": {
+    "sdk_file": "game/client/c_func_rotating.cpp",
+    "added": [
+     "m_angRotation[0]"
+    ],
+    "removed": [
+     "m_angRotation"
+    ]
+   },
+   "DT_ParticleSystem": {
+    "sdk_file": "game/client/c_particle_system.cpp",
+    "added": [
+     "m_bOrientationFollowsViewer",
+     "m_nStopType"
+    ]
+   },
+   "DT_PlayerResource": {
+    "sdk_file": "game/client/c_playerresource.cpp",
+    "added": [
+     "m_bValid",
+     "m_iAccountID",
+     "m_iFrags"
+    ]
+   },
+   "DT_PointCamera": {
+    "sdk_file": "game/client/c_point_camera.cpp",
+    "added": [
+     "m_nFrameRate"
+    ]
+   },
+   "DT_ShadowControl": {
+    "sdk_file": "game/client/c_shadowcontrol.cpp",
+    "added": [
+     "m_bForceBlobs"
+    ]
+   },
+   "DT_Team": {
+    "sdk_file": "game/client/c_team.cpp",
+    "added": [
+     "\"player_array\"",
+     "player_array_element"
+    ],
+    "removed": [
+     ""
+    ]
+   },
+   "DT_TestTraceline": {
+    "sdk_file": "game/client/c_testtraceline.cpp",
+    "added": [
+     "m_angRotation[0]"
+    ],
+    "removed": [
+     "m_angRotation"
+    ]
+   },
+   "DT_TEParticleSystem": {
+    "sdk_file": "game/client/c_te_particlesystem.cpp",
+    "added": [
+     "m_vecOrigin[0]"
+    ],
+    "removed": [
+     "m_vecOrigin"
+    ]
+   },
+   "DT_VGuiScreen": {
+    "sdk_file": "game/client/c_vguiscreen.cpp",
+    "added": [
+     "m_bAcceptsInput"
+    ]
+   },
+   "DT_World": {
+    "sdk_file": "game/client/c_world.cpp",
+    "added": [
+     "m_iszUnderWaterParticle"
+    ]
+   }
+  },
+  "not_in_sdk": [
+   "DT_BaseParticleEntity",
+   "DT_BlackMesaJumpData",
+   "DT_BlackMesaPlayer",
+   "DT_BlackMesaNonLocalPlayerExclusive",
+   "DT_BlackMesaLocalPlayerExclusive",
+   "DT_PlayerPersistentData",
+   "DT_BM_MP_Coop_GameRulesProxy",
+   "DT_BM_MP_Coop_GameRules",
+   "DT_BM_MP_GameRulesProxy",
+   "DT_BM_MP_GameRules",
+   "DT_BM_MP_Teamplay_GameRulesProxy",
+   "DT_BM_MP_Teamplay_GameRules",
+   "DT_BM_SP_GameRulesProxy",
+   "DT_BM_SP_GameRules",
+   "DT_BotAIAnimationLayer",
+   "DT_CameraDeath",
+   "DT_BaseCharger",
+   "DT_Item_HealthCharger",
+   "DT_Item_SuitCharger",
+   "DT_EntityPlayerBase",
+   "DT_EnvBeamTeam",
+   "DT_EnvLaserDot",
+   "DT_MaterialCountdown",
+   "DT_SpriteTeam",
+   "DT_EnvCrossbowTracerEffect",
+   "DT_Env_SpriteNoInterp",
+   "DT_FuncSimpleLadder",
+   "DT_BlackMesaBaseDetonator",
+   "DT_BlackMesaBaseGrenade",
+   "DT_BlackMesaBaseProjectile",
+   "DT_BM_GameRulesStateIntermission",
+   "DT_BM_GameRulesStateRound",
+   "DT_BM_GameRulesStateWarmup",
+   "DT_NetworkedPointEntity",
+   "DT_Lensflare",
+   "DT_PropXenHealShower",
+   "DT_PropXenHealPool",
+   "DT_PropXenPushPad",
+   "DT_TEWeaponBullets",
+   "DT_TE_TauBeam",
+   "DT_TriggerGravity",
+   "DT_TriggerTeleport",
+   "DT_BlackMesaViewModel",
+   "DT_BlackMesaBaseWeapon",
+   "DT_LocalActiveBlackMesaWeaponData",
+   "DT_BlackMesaBaseWeaponIronSights",
+   "DT_BlackMesaBaseWeaponMelee",
+   "DT_BlackMesaBaseWeaponThrown",
+   "DT_BlackMesaFireBullets",
+   "DT_Weapon_357",
+   "DT_Weapon_Crossbow",
+   "DT_Weapon_Crowbar",
+   "DT_Weapon_Frag",
+   "DT_WeaponAssassinGlock",
+   "DT_Weapon_Glock",
+   "DT_Weapon_Gluon",
+   "DT_Weapon_Headcrab",
+   "DT_Weapon_HiveHand",
+   "DT_Weapon_MP5",
+   "DT_Weapon_RPG",
+   "DT_Weapon_Satchel",
+   "DT_Weapon_Shotgun",
+   "DT_Weapon_Snark",
+   "DT_Weapon_Tau",
+   "DT_Weapon_Tripmine",
+   "DT_InfoLadderDismount",
+   "DT_GameRulesProxy",
+   "DT_ParticleProperty",
+   "DT_SpriteOriented",
+   "DT_Timeline",
+   "DT_CountdownTimerCSGO",
+   "DT_CountdownTimer",
+   "DT_IntervalTimer",
+   "DT_BotAI",
+   "DT_DirectorResource",
+   "DT_AnimatedFollower",
+   "DT_BlackMesaRagdoll",
+   "DT_BMS_AmbientGeneric",
+   "DT_EnvGargantuaFlame",
+   "DT_EnvParticleBeam",
+   "DT_Env_ParticleTesla",
+   "DT_Env_Pinch",
+   "DT_Env_XenPortalEffect",
+   "DT_BMS_FuncTrackTrain",
+   "DT_LoadingScreenGenerator",
+   "DT_InfoObserverMenu",
+   "DT_NPC_AlienSlave",
+   "DT_NPC_Human_Assassin",
+   "DT_Beneathticle",
+   "DT_NPC_Gargantua",
+   "DT_NPC_Gonarch",
+   "DT_NPC_Nihilanth",
+   "DT_NihiAnimeBeam",
+   "DT_NihiPortalsBase",
+   "DT_NihiBallz",
+   "DT_PropNihilanthShield_Front",
+   "DT_PropNihilanthShield",
+   "DT_PhysicsProp_Teleprop",
+   "DT_NihiPortalsTeleProp",
+   "DT_NPC_PlantLight",
+   "DT_NPC_Sentry_Ground",
+   "DT_NPC_XenTurret",
+   "DT_NPC_Xontroller",
+   "DT_NPC_Xort",
+   "DT_NPC_XortEB",
+   "DT_NPC_Zombie_Hev",
+   "DT_MusicTrack",
+   "DT_Grenade_Hornet",
+   "DT_Item_Ammo_Canister",
+   "DT_AmmoBox",
+   "DT_Item_Battery",
+   "DT_BasePickup",
+   "DT_Prop_Flare",
+   "DT_PropRadiationCharger",
+   "DT_PropHevCharger",
+   "DT_PropChargerBase",
+   "DT_PropPhysicsPsychokinesis",
+   "DT_OAR_Awesome_Train",
+   "DT_BasePropTrain",
+   "DT_XenBarrel",
+   "DT_DynamicXenGruntPod",
+   "DT_XenGruntPod",
+   "DT_XenIntBarrel",
+   "DT_PropWebBurnable",
+   "DT_TramScreen",
+   "DT_BaseTempEntity",
+   "DT_BaseButton",
+   "DT_BaseToggle",
+   "DT_BreakableProp",
+   "DT_CascadeLight",
+   "DT_FuncBrush",
+   "DT_TEDust",
+   "DT_FuncMoveLinear",
+   "DT_FuncReflectiveGlass",
+   "DT_FuncTrackTrain",
+   "DT_TEGaussExplosion",
+   "DT_MovieExplosion",
+   "DT_NewLightRendererSettings",
+   "DT_NewLightSpawner",
+   "DT_NewLightSpot",
+   "DT_NewLightPoint",
+   "DT_NewLightDir",
+   "DT_NewXogVolume",
+   "DT_NewXogGlobal",
+   "DT_Breakable",
+   "DT_PhysMagnet",
+   "DT_BasePropDoor",
+   "DT_TEArmorRicochet",
+   "DT_TEBeamEntPoint",
+   "DT_TEBeamLaser",
+   "DT_TEBeamPoints",
+   "DT_TEBeamRing",
+   "DT_TEBeamRingPoint",
+   "DT_TEBloodStream",
+   "DT_TEBreakModel",
+   "DT_TEBSPDecal",
+   "DT_TEBubbles",
+   "DT_TEBubbleTrail",
+   "DT_TEClientProjectile",
+   "DT_TEDecal",
+   "DT_TEDynamicLight",
+   "DT_TEEffectDispatch",
+   "DT_TEExplosion",
+   "DT_TEFizz",
+   "DT_TEFootprintDecal",
+   "DT_TEShatterSurface",
+   "DT_TEGlowSprite",
+   "DT_TEImpact",
+   "DT_TEKillPlayerAttachments",
+   "DT_TELargeFunnel",
+   "DT_TEMuzzleFlash",
+   "DT_TEPhysicsProp",
+   "DT_TEPlayerDecal",
+   "DT_TEProjectedDecal",
+   "DT_TEShowLine",
+   "DT_TESmoke",
+   "DT_TESparks",
+   "DT_TESprite",
+   "DT_TESpriteSpray",
+   "DT_TEWorldDecal",
+   "DT_BaseVPhysicsTrigger",
+   "DT_TriggerPlayerMovement",
+   "DT_BaseTrigger",
+   "DT_FuncMonitor",
+   "DT_WaterBullet",
+   "DT_NextBot"
+  ]
+ }
+}
