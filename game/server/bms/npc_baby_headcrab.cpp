@@ -2017,26 +2017,6 @@ void CBaseHeadcrab::TraceAttack( const CTakeDamageInfo &info, const Vector &vecD
 {
 	CTakeDamageInfo	newInfo = info;
 
-	// Ignore if we're in a dynamic scripted sequence
-	if ( info.GetDamageType() & DMG_PHYSGUN && !IsRunningDynamicInteraction() )
-	{
-		Vector	puntDir = ( info.GetDamageForce() * 1000.0f );
-
-		newInfo.SetDamage( m_iMaxHealth / 3.0f );
-
-		if( info.GetDamage() >= GetHealth() )
-		{
-			// This blow will be fatal, so scale the damage force
-			// (it's a unit vector) so that the ragdoll will be 
-			// affected.
-			newInfo.SetDamageForce( info.GetDamageForce() * 3000.0f );
-		}
-
-		PainSound( newInfo );
-		SetGroundEntity( NULL );
-		ApplyAbsVelocityImpulse( puntDir );
-	}
-
 	BaseClass::TraceAttack( newInfo, vecDir, ptr, pAccumulator );
 }
 
@@ -2091,51 +2071,6 @@ bool CBaseHeadcrab::HandleInteraction(int interactionType, void *data, CBaseComb
 	{
 		// Die instantly
 		return false;
-	}
-	else if (interactionType ==	g_interactionVortigauntStomp)
-	{
-		SetIdealState( NPC_STATE_PRONE );
-		return true;
-	}
-	else if (interactionType ==	g_interactionVortigauntStompFail)
-	{
-		SetIdealState( NPC_STATE_COMBAT );
-		return true;
-	}
-	else if (interactionType ==	g_interactionVortigauntStompHit)
-	{
-		// Gib the existing guy, but only with legs and guts
-		m_nGibCount = HEADCRAB_LEGS_GIB_COUNT;
-		OnTakeDamage ( CTakeDamageInfo( sourceEnt, sourceEnt, m_iHealth, DMG_CRUSH|DMG_ALWAYSGIB ) );
-		
-		// Create dead headcrab in its place
-		CBaseHeadcrab *pEntity = (CBaseHeadcrab*) CreateEntityByName( "npc_headcrab" );
-		pEntity->Spawn();
-		pEntity->SetLocalOrigin( GetLocalOrigin() );
-		pEntity->SetLocalAngles( GetLocalAngles() );
-		pEntity->m_NPCState = NPC_STATE_DEAD;
-		return true;
-	}
-	else if (	interactionType ==	g_interactionVortigauntKick
-				/* || (interactionType ==	g_interactionBullsquidThrow) */
-				)
-	{
-		SetIdealState( NPC_STATE_PRONE );
-		
-		if( HasHeadroom() )
-		{
-			MoveOrigin( Vector( 0, 0, 1 ) );
-		}
-
-		Vector vHitDir = GetLocalOrigin() - sourceEnt->GetLocalOrigin();
-		VectorNormalize(vHitDir);
-
-		CTakeDamageInfo info( sourceEnt, sourceEnt, m_iHealth+1, DMG_CLUB );
-		CalculateMeleeDamageForce( &info, vHitDir, GetAbsOrigin() );
-
-		TakeDamage( info );
-
-		return true;
 	}
 
 	return BaseClass::HandleInteraction( interactionType, data, sourceEnt );
@@ -2374,28 +2309,6 @@ void CBaseHeadcrab::InputDropFromCeiling( inputdata_t &inputdata )
 //-----------------------------------------------------------------------------
 void CBaseHeadcrab::CreateDust( bool placeDecal )
 {
-	trace_t	tr;
-	AI_TraceLine( GetAbsOrigin()+Vector(0,0,1), GetAbsOrigin()-Vector(0,0,64), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
-
-	if ( tr.fraction < 1.0f )
-	{
-		const surfacedata_t *pdata = physprops->GetSurfaceData( tr.surface.surfaceProps );
-
-		if ( ( (char) pdata->game.material == CHAR_TEX_CONCRETE ) || ( (char) pdata->game.material == CHAR_TEX_DIRT ) )
-		{
-			UTIL_CreateAntlionDust( tr.endpos + Vector(0, 0, 24), GetLocalAngles() );
-
-			//CEffectData data;
-			//data.m_vOrigin = GetAbsOrigin();
-			//data.m_vNormal = tr.plane.normal;
-			//DispatchEffect( "headcrabdust", data );
-			
-			if ( placeDecal )
-			{
-				UTIL_DecalTrace( &tr, "Headcrab.Unburrow" );
-			}
-		}
-	}
 }
 
 
