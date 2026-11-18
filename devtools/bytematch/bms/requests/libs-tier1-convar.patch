@@ -13,16 +13,18 @@ Values are stored XORed with `this`: retail ConVar::GetInt is
 (e.g. CReplaySystem::IsReplayEnabled, CDataCacheSection::Lock).
 IConVar also gains SetValue( const Vector & ) after SetValue( int ) (retail secondary vtable:
 SetValue x4, GetName, IsFlagSet), so ConVarRef::GetName calls +0x10.
+ConVarRef::GetFloat/GetInt call m_pConVarState->GetFloat()/GetInt() (virtual) instead of reading
+the fields (retail OnReplayEnableChanged).
 This patch is the header part only, enough to compile the callers identically;
 tier1/convar.cpp needs the matching implementation (CVValue_t contents, Vector values).
 
 Measured in bms-libs (fn%/bytes%, other request patches applied, before -> after):
   replay 92.9/81.9 -> 96.0/91.0, datacache 84.7/46.0 -> 88.0/51.7,
   studiorender 92.5/83.1 -> 92.6/82.9 (+2 exact, no losses; denominator grew);
-  with IConVar::SetValue(Vector) and the final branch order replay reaches 96.7/93.3.
+  with IConVar::SetValue(Vector) and the final branch order replay reaches 96.7/93.3, and with the ConVarRef change replay 96.9/93.5, datacache 88.1/51.8.
 
 diff --git a/public/tier1/convar.h b/public/tier1/convar.h
-index 5043b6bc..29336dfb 100644
+index 5043b6bc..79730266 100644
 --- a/public/tier1/convar.h
 +++ b/public/tier1/convar.h
 @@ -354,8 +354,9 @@ public:
@@ -90,6 +92,24 @@ index 5043b6bc..29336dfb 100644
  }
  
  
+@@ -554,7 +567,7 @@ FORCEINLINE_CVAR const char *ConVarRef::GetName() const
+ //-----------------------------------------------------------------------------
+ FORCEINLINE_CVAR float ConVarRef::GetFloat( void ) const
+ {
+-	return m_pConVarState->m_fValue;
++	return m_pConVarState->GetFloat();
+ }
+ 
+ //-----------------------------------------------------------------------------
+@@ -562,7 +575,7 @@ FORCEINLINE_CVAR float ConVarRef::GetFloat( void ) const
+ //-----------------------------------------------------------------------------
+ FORCEINLINE_CVAR int ConVarRef::GetInt( void ) const 
+ {
+-	return m_pConVarState->m_nValue;
++	return m_pConVarState->GetInt();
+ }
+ 
+ //-----------------------------------------------------------------------------
 diff --git a/public/tier1/iconvar.h b/public/tier1/iconvar.h
 index cdbbda8a..080c6597 100644
 --- a/public/tier1/iconvar.h
