@@ -1,7 +1,23 @@
 # Requests from bms-ccl-world-b (Black Mesa client TUs, world-b list)
 
-Apply all three to reproduce the lane's numbers: `devtools/bytematch/bms/ccl-world-b/overlay.sh`
-(`git apply` of the patches below; `overlay.sh -R` removes them).
+`devtools/bytematch/bms/ccl-world-b/overlay.sh` applies the patches still open (`-R` removes them).
+Landed: `-client` (bms-client-r2 e9c152e8), `-headers` and `-ivrenderview` (bms-headers-r2 8c1b3b93,
+7431dab3), the CS:GO camera/volume culler (bms-tier-r3 0f7991cd). Open: `-shared`, `-ivdebugoverlay`.
+
+## bms-headers-r2: `ccl-world-b-ivdebugoverlay.patch`
+
+| change | evidence |
+|---|---|
+| `NDEBUG_PERSIST_TILL_NEXT_SERVER` is `0.01023f` (CS:GO value; SDK and the 2018 leak have `0.0f`) | the float 0.01023 occurs 77 times in retail server_srv.so in 21 named functions, SDK ones included (`NavDrawLine`, `NavDrawTriangle`, `CEnvSoundscape::UpdateForPlayer`, `CFuncNavBlocker::DrawDebugTextOverlays`), and 16 times in client.so; three CSM debug functions in client slot 352 (3.9 KB) become exact with it |
+
+## bms-ccl-world-a: `game/client/csm_parallel_split.h` (slot 331), notes only
+
+This lane added CS:GO's `csm_parallel_split.h` next to `c_env_cascade_light.cpp` (slot 352 needs the
+declarations). Black Mesa differences found from slot 352's code, please keep them when slot 331 lands:
+`CCSMParallelSplit::Init( uint, uint, bool )` (called as `Init( 2, 4, false )` for the live and view-model
+states and `Init( 2, 1, true )` for the new static state), and `SunLightState_t` is 0x30 bytes longer
+(after `m_flZLerpEndDist`: five dwords, a bool, six dwords, a bool; `CFullCSMState`'s implicit
+`operator=` at retail 0x5086a0 copies them member by member). Names there are placeholders.
 
 ## bms-client-r2: `ccl-world-b-client.patch`
 
@@ -61,3 +77,18 @@ inlined VPROF `ExitScope` with it: adding `GetPredictionOwner`'s body (itself ex
 something else in retail's c_baseentity.cpp still differs from ours. `cdll_client_int.cpp` does not
 compile after integration 1 (`IBaseClientDLL::Connect` returns int in public/cdll_int.h), unrelated
 to these patches.
+
+## Session 4 requests
+
+- `ccl-world-b-viewsetup.patch` (bms-headers-r2): CS:GO 9cec48a `public/view_shared.h`'s inline
+  `CViewSetup::ComputeViewMatrices` (and `#include "mathlib/camera.h"`). Retail client.so inlines it into
+  `CCascadeLightManager::CFullCSMState::Update` (0x4ff980: aspect fallback, `ComputeViewMatrix` with or
+  without the custom matrix, custom/ortho/off-centre/perspective projection, `MatrixMultiply`); with the
+  patch that function is byte-exact.
+- `ccl-world-b-cullmode.patch` (bms-headers-r2): CS:GO's `MATERIAL_CULLMODE_NONE` (2). The CSM
+  `RenderViews` (0x504c60) calls `CullMode( 2 )` before each cascade.
+- `ccl-world-b-viewrender-csm.patch` (bms-client-r2): retail `CViewRender` vtable slot 33 (0x708640) sits
+  between `UpdateShadowDepthTexture` (32) and `GetReplayScreenshotSystem` (34; `FreezeFrame` is 35, ours has
+  34/35 swapped). The CSM code calls it as `( rt, depth, const CViewSetup &, 5 x bool, bool )`; the body
+  stores the six bools on the depth view at +0x9a0..+0x9a5. Declared as `UpdateCSMShadowDepthTexture`; the
+  `viewrender.cpp` body in the patch is a placeholder that forwards to `UpdateShadowDepthTexture`.

@@ -5,6 +5,8 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../../.." && pwd)
 cd "$TREE"
-for p in client shared headers ivrenderview; do
+# Landed upstream: -client (bms-client-r2 e9c152e8), -headers and -ivrenderview (bms-headers-r2 8c1b3b93, 7431dab3),
+# -shared (bms-server-r2) and -ivdebugoverlay (bms-headers-r2).
+for p in viewsetup viewrender-csm cullmode; do
   git apply ${1:-} "devtools/bytematch/bms/requests/ccl-world-b-$p.patch"
 done
