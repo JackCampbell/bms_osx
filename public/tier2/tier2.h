@@ -82,20 +82,12 @@ class CTier2AppSystem : public CTier1AppSystem< IInterface, ConVarFlag >
 	typedef CTier1AppSystem< IInterface, ConVarFlag > BaseClass;
 
 public:
-	CTier2AppSystem( bool bIsPrimaryAppSystem = true ) : BaseClass( bIsPrimaryAppSystem )
-	{
-	}
-
 	virtual bool Connect( CreateInterfaceFn factory ) 
 	{
 		if ( !BaseClass::Connect( factory ) )
 			return false;
 
-		if ( BaseClass::IsPrimaryAppSystem() )
-		{
-			ConnectTier2Libraries( &factory, 1 );
-		}
-
+		ConnectTier2Libraries( &factory, 1 );
 		return true;
 	}
 
@@ -108,6 +100,11 @@ public:
 		return INIT_OK;
 	}
 
+	virtual AppSystemTier_t GetTier()
+	{
+		return APP_SYSTEM_TIER2;
+	}
+
 	virtual void Shutdown()
 	{
 		BaseClass::Shutdown();
@@ -115,10 +112,7 @@ public:
 
 	virtual void Disconnect() 
 	{
-		if ( BaseClass::IsPrimaryAppSystem() )
-		{
-			DisconnectTier2Libraries();
-		}
+		DisconnectTier2Libraries();
 		BaseClass::Disconnect();
 	}
 };

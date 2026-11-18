@@ -1486,7 +1486,7 @@ public:
 			{
 				edict_t *pEdict = engine->PEntityOfEntIndex( nPlayerIndex );
 				ClientPutInServer( pEdict, "unnamed" );
-				ClientActive( pEdict, false );
+				ClientActive( pEdict, false, false );
 
 				CBasePlayer *pPlayer = ( CBasePlayer * )CBaseEntity::Instance( pEdict );
 				SceneManager_ClientActive( pPlayer );
