@@ -416,6 +416,36 @@ enum
 	SCHED_GONARCH_CHASE_MAPA_CAVES,	// 145
 };
 
+struct GonarchAttackTimer_t
+{
+	float	m_flNextAttackTime;
+	CUtlVectorFixed< float, 500 >	m_AttackTimes;
+	float	m_flInterval;
+	float	m_flWindow;
+	int		m_nMaxInWindow;
+};
+
+struct GonarchParams_t
+{
+	float	m_flUnknown00;
+	int		m_iUnknown04;
+	int		m_iUnknown08;
+	bool	m_bUnknown0c;
+	int		m_iUnknown10;
+	int		m_iUnknown14;
+	bool	m_bUnknown18;
+	float	m_flUnknown1c;
+	float	m_flUnknown20;
+	float	m_flUnknown24;
+	int		m_iUnknown28;
+	bool	m_bUnknown2c;
+	bool	m_bHeavyDmgInterruptDisable;
+	float	m_fHeavyDmgInterruptTime;
+	bool	bDisableTheDisablingOfHeavyDmgInterruptDisable;
+	bool	m_bUnknown35;
+	GonarchAttackTimer_t	m_AttackTimers[13];
+};
+
 class CNPC_Gonarch : public CAI_BaseNPC
 {
 public:
@@ -521,7 +551,25 @@ public:
 	DEFINE_CUSTOM_AI;
 
 private:
-	char	m_pad_lead[30080 - sizeof( CAI_BaseNPC ) - 1];
+	GonarchParams_t	myParams;	// 0xe38
+	int		m_nMortarUnknown7538;	// 0x7538 (SetupMortarParams)
+	bool	m_bMortarUnknown753c;
+	float	m_flMortarUnknown7540;
+	float	m_flMortarUnknown7544;
+	float	m_flMortarUnknown7548;
+	float	m_flMortarUnknown754c;
+	float	m_flMortarUnknown7550;
+	float	m_flMortarUnknown7554;
+	float	m_flMortarUnknown7558;
+	float	m_flMortarUnknown755c;
+	float	m_flMortarUnknown7560;
+	float	m_flMortarUnknown7564;
+	float	m_flMortarUnknown7568;
+	float	m_flMortarUnknown756c;
+	float	m_flMortarUnknown7570;
+	float	m_flMortarUnknown7574;
+	bool	m_bMortarUnknown7578;
+	int		m_nMortarUnknown757c;
 	float	m_nFlinchActivity;	// 0x7580
 	char	m_pad_7584[4];
 	bool	m_bPlayerInHealingPool;	// 0x7588
@@ -572,7 +620,10 @@ private:
 	float	m_fTimeSinceChaseStarted;	// 0x76f0
 	EHANDLE	m_hChaseTargetGonACave;	// 0x76f4
 	float	m_nCrabsInSpawnQue;	// 0x76f8
-	char	m_pad_76fc[556];
+	CUtlVectorFixed< int, 8 >		m_Unknown76fc;	// 0x76fc
+	CUtlVectorFixed< Vector, 9 >	m_Positions7724;	// 0x7724
+	CUtlVectorFixed< Vector, 16 >	m_CoverPositionsHI;	// 0x7798 (from m_strCoverTargetsHI)
+	CUtlVectorFixed< Vector, 16 >	m_AttackPositionsHI;	// 0x7860 (from m_strAttackTargetsHI)
 	COutputEvent	m_OnSummon;	// 0x7928
 	COutputEvent	m_OnGonarchDeathPhase1;	// 0x7940
 	COutputEvent	m_OnGonarchDeathPhase2;	// 0x7958
@@ -1132,9 +1183,9 @@ BEGIN_DATADESC( CNPC_Gonarch )	// base CAI_BaseNPC
 	DEFINE_FIELD( m_fHidingTime, FIELD_FLOAT ),	// +0x7594
 	DEFINE_FIELD( m_iNumLiveCrabs, FIELD_INTEGER ),	// +0x7598
 	DEFINE_FIELD( m_nFlood_NumLiveCrabs, FIELD_INTEGER ),	// +0x759c
-//	DEFINE_FIELD( myParams.m_bHeavyDmgInterruptDisable, FIELD_BOOLEAN ),	// +0xe65
-//	DEFINE_FIELD( myParams.m_fHeavyDmgInterruptTime, FIELD_FLOAT ),	// +0xe68
-//	DEFINE_FIELD( myParams.bDisableTheDisablingOfHeavyDmgInterruptDisable, FIELD_BOOLEAN ),	// +0xe6c
+	DEFINE_FIELD( myParams.m_bHeavyDmgInterruptDisable, FIELD_BOOLEAN ),	// +0xe65
+	DEFINE_FIELD( myParams.m_fHeavyDmgInterruptTime, FIELD_FLOAT ),	// +0xe68
+	DEFINE_FIELD( myParams.bDisableTheDisablingOfHeavyDmgInterruptDisable, FIELD_BOOLEAN ),	// +0xe6c
 	DEFINE_KEYFIELD( m_bTouchKillActive, FIELD_BOOLEAN, "bTouchKillActive" ),	// +0x75a1
 	DEFINE_KEYFIELD( m_tGSState, FIELD_INTEGER, "m_tGSState" ),	// +0x79b8
 	DEFINE_FIELD( m_nFlinchActivity, FIELD_FLOAT ),	// +0x7580
