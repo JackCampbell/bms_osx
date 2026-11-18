@@ -1477,7 +1477,9 @@ void CAI_BaseZombie::PoundSound()
 //-----------------------------------------------------------------------------
 void CAI_BaseZombie::HandleAnimEvent( animevent_t *pEvent )
 {
-	if ( pEvent->Event() == AE_NPC_ATTACK_BROADCAST )
+	int nEvent = pEvent->Event();
+
+	if ( nEvent == AE_NPC_ATTACK_BROADCAST )
 	{
 		if( GetEnemy() && GetEnemy()->IsNPC() )
 		{
@@ -1492,33 +1494,33 @@ void CAI_BaseZombie::HandleAnimEvent( animevent_t *pEvent )
 		return;
 	}
 
-	if ( pEvent->Event() == AE_ZOMBIE_POUND )
+	if ( nEvent == AE_ZOMBIE_POUND )
 	{
 		PoundSound();
 		return;
 	}
 
-	if ( pEvent->Event() == AE_ZOMBIE_ALERTSOUND )
+	if ( nEvent == AE_ZOMBIE_ALERTSOUND )
 	{
 		AlertSound();
 		return;
 	}
 
-	if ( pEvent->Event() == AE_ZOMBIE_STEP_LEFT )
+	if ( nEvent == AE_ZOMBIE_STEP_LEFT )
 	{
 		MakeAIFootstepSound( 180.0f );
 		FootstepSound( false );
 		return;
 	}
 	
-	if ( pEvent->Event() == AE_ZOMBIE_STEP_RIGHT )
+	if ( nEvent == AE_ZOMBIE_STEP_RIGHT )
 	{
 		MakeAIFootstepSound( 180.0f );
 		FootstepSound( true );
 		return;
 	}
 
-	if ( pEvent->Event() == AE_ZOMBIE_GET_UP )
+	if ( nEvent == AE_ZOMBIE_GET_UP )
 	{
 		MakeAIFootstepSound( 180.0f, 3.0f );
 		if( !IsOnFire() )
@@ -1530,14 +1532,14 @@ void CAI_BaseZombie::HandleAnimEvent( animevent_t *pEvent )
 		return;
 	}
 
-	if ( pEvent->Event() == AE_ZOMBIE_SCUFF_LEFT )
+	if ( nEvent == AE_ZOMBIE_SCUFF_LEFT )
 	{
 		MakeAIFootstepSound( 180.0f );
 		FootscuffSound( false );
 		return;
 	}
 
-	if ( pEvent->Event() == AE_ZOMBIE_SCUFF_RIGHT )
+	if ( nEvent == AE_ZOMBIE_SCUFF_RIGHT )
 	{
 		MakeAIFootstepSound( 180.0f );
 		FootscuffSound( true );
@@ -1545,20 +1547,20 @@ void CAI_BaseZombie::HandleAnimEvent( animevent_t *pEvent )
 	}
 
 	// all swat animations are handled as a single case.
-	if ( pEvent->Event() == AE_ZOMBIE_STARTSWAT )
+	if ( nEvent == AE_ZOMBIE_STARTSWAT )
 	{
 		MakeAIFootstepSound( 180.0f );
 		AttackSound();
 		return;
 	}
 
-	if ( pEvent->Event() == AE_ZOMBIE_ATTACK_SCREAM )
+	if ( nEvent == AE_ZOMBIE_ATTACK_SCREAM )
 	{
 		AttackSound();
 		return;
 	}
 
-	if ( pEvent->Event() == AE_ZOMBIE_SWATITEM )
+	if ( nEvent == AE_ZOMBIE_SWATITEM )
 	{
 		CBaseEntity *pEnemy = GetEnemy();
 		if ( pEnemy )
@@ -1610,7 +1612,7 @@ void CAI_BaseZombie::HandleAnimEvent( animevent_t *pEvent )
 		}
 	}
 	
-	if ( pEvent->Event() == AE_ZOMBIE_ATTACK_RIGHT )
+	if ( nEvent == AE_ZOMBIE_ATTACK_RIGHT )
 	{
 		Vector right, forward;
 		AngleVectors( GetLocalAngles(), &forward, &right, NULL );
@@ -1624,7 +1626,7 @@ void CAI_BaseZombie::HandleAnimEvent( animevent_t *pEvent )
 		return;
 	}
 
-	if ( pEvent->Event() == AE_ZOMBIE_ATTACK_LEFT )
+	if ( nEvent == AE_ZOMBIE_ATTACK_LEFT )
 	{
 		Vector right, forward;
 		AngleVectors( GetLocalAngles(), &forward, &right, NULL );
@@ -1638,7 +1640,7 @@ void CAI_BaseZombie::HandleAnimEvent( animevent_t *pEvent )
 		return;
 	}
 
-	if ( pEvent->Event() == AE_ZOMBIE_ATTACK_BOTH )
+	if ( nEvent == AE_ZOMBIE_ATTACK_BOTH )
 	{
 		Vector forward;
 		QAngle qaPunch = UTIL_QAngleFromConVar( sk_zombie_viewpunch_slash_both );
@@ -1648,7 +1650,7 @@ void CAI_BaseZombie::HandleAnimEvent( animevent_t *pEvent )
 		return;
 	}
 
-	if ( pEvent->Event() == AE_ZOMBIE_POPHEADCRAB )
+	if ( nEvent == AE_ZOMBIE_POPHEADCRAB )
 	{
 		if ( GetInteractionPartner() == NULL )
 			return;
@@ -1667,7 +1669,7 @@ void CAI_BaseZombie::HandleAnimEvent( animevent_t *pEvent )
 
 		pString = nexttoken( token, pString, ' ' );
 
-		if ( !token )
+		if ( token[0] )
 		{
 			Warning( "AE_ZOMBIE_POPHEADCRAB event format missing velocity parameter! Usage: event AE_ZOMBIE_POPHEADCRAB \"<BoneName> <Speed>\" \n" );
 			return;
@@ -1690,9 +1692,10 @@ void CAI_BaseZombie::HandleAnimEvent( animevent_t *pEvent )
 
 		dmgInfo.SetDamagePosition( vecHeadCrabPosition );
 
-		ReleaseHeadcrab( CTakeDamageInfo(), EyePosition(), vVelocity * iSpeed, true, false, true );
-
 		GuessDamageForce( &dmgInfo, vVelocity, vecHeadCrabPosition, 0.5f );
+
+		ReleaseHeadcrab( dmgInfo, EyePosition(), vVelocity * iSpeed, true, false, true );
+
 		TakeDamage( dmgInfo );
 		return;
 	}
@@ -2203,18 +2206,17 @@ void CAI_BaseZombie::StartTask( const Task_t *pTask )
 			vecVelocity = vecForward * 30;
 			vecVelocity.z += 100;
 
-			ReleaseHeadcrab( CTakeDamageInfo(), EyePosition(), vecVelocity, true, true );
+			CTakeDamageInfo info( this, this, m_iHealth, DMG_DIRECT );
+			info.SetDamagePosition( EyePosition() );
+			GuessDamageForce( &info, EyeDirection3D() * RandomFloat( 100, 200 ), EyePosition(), 0.5f );
+
+			ReleaseHeadcrab( info, EyePosition(), vecVelocity, true, true );
 			TaskComplete();
 		}
 		break;
 
 	case TASK_ZOMBIE_WAIT_POST_MELEE:
 		{
-#ifndef HL2_EPISODIC
-			TaskComplete();
-			return;
-#endif
-
 			// Don't wait when attacking the player
 			if ( GetEnemy() && GetEnemy()->IsPlayer() )
 			{

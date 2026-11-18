@@ -88,8 +88,7 @@ int CAI_ForceLeapBehavior::SelectSchedule( void )
 //-----------------------------------------------------------------------------
 void CAI_ForceLeapBehavior::HandleAnimEvent( animevent_t *pEvent )
 {
-	// animevent_t::Event() of the CS:GO-era animevent_t (16-bit id for the new event system)
-	if ( AE_BEGIN_LEAP == ( ( pEvent->type & AE_TYPE_NEWEVENTSYSTEM ) ? reinterpret_cast< const unsigned short * >( &pEvent->event )[1] : pEvent->event ) )
+	if ( pEvent->Event() == AE_BEGIN_LEAP )
 	{
 		ApplyLeapVelocity();
 		return;
