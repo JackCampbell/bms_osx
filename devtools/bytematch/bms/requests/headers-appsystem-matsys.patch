@@ -1,0 +1,27 @@
+diff --git a/materialsystem/cmaterialsystem.h b/materialsystem/cmaterialsystem.h
+index a5c890dc..48df85ae 100644
+--- a/materialsystem/cmaterialsystem.h
++++ b/materialsystem/cmaterialsystem.h
+@@ -73,6 +73,9 @@ public:
+ 	virtual void *							QueryInterface( const char *pInterfaceName );
+ 	virtual InitReturnVal_t					Init();
+ 	virtual void							Shutdown();
++	virtual const AppSystemInfo_t*			GetDependencies() { return BaseClass::GetDependencies(); }
++	virtual AppSystemTier_t					GetTier() { return BaseClass::GetTier(); }
++	virtual void							Reconnect( CreateInterfaceFn factory, const char *pInterfaceName ) { BaseClass::Reconnect( factory, pInterfaceName ); }
+ 
+ 	CreateInterfaceFn						Init( const char* pShaderDLL,
+ 													IMaterialProxyFactory* pMaterialProxyFactory,
+diff --git a/materialsystem/mat_stub.cpp b/materialsystem/mat_stub.cpp
+index 67d77f87..4a78dc68 100644
+--- a/materialsystem/mat_stub.cpp
++++ b/materialsystem/mat_stub.cpp
+@@ -835,7 +835,7 @@ public:
+ // ---------------------------------------------------------------------------------------- //
+ // CDummyMaterialSystem.
+ // ---------------------------------------------------------------------------------------- //
+-class CDummyMaterialSystem : public IMaterialSystemStub, public CRefCounted1<IMatRenderContext, CRefCountServiceNull>
++class CDummyMaterialSystem : public CBaseAppSystem< IMaterialSystemStub >, public CRefCounted1<IMatRenderContext, CRefCountServiceNull>
+ {
+ private:
+ 	IMaterialSystem *m_pRealMaterialSystem;

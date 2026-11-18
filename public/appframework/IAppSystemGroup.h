@@ -74,16 +74,6 @@ public:
 
 
 //-----------------------------------------------------------------------------
-// Specifies a module + interface name for initialization
-//-----------------------------------------------------------------------------
-struct AppSystemInfo_t
-{
-	const char *m_pModuleName;
-	const char *m_pInterfaceName;
-};
-
-
-//-----------------------------------------------------------------------------
 // This class represents a group of app systems that all have the same lifetime
 // that need to be connected/initialized, etc. in a well-defined order
 //-----------------------------------------------------------------------------

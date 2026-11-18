@@ -1,0 +1,13 @@
+diff --git a/engine/toolframework.cpp b/engine/toolframework.cpp
+index 78174224..9f181dac 100644
+--- a/engine/toolframework.cpp
++++ b/engine/toolframework.cpp
+@@ -24,7 +24,7 @@ void EngineTool_InstallQuitHandler( void *pvUserData, FnQuitHandler func );
+ //-----------------------------------------------------------------------------
+ // Purpose: -tools loads framework
+ //-----------------------------------------------------------------------------
+-class CToolFrameworkInternal : public IToolFrameworkInternal
++class CToolFrameworkInternal : public CBaseAppSystem< IToolFrameworkInternal >
+ {
+ public:
+ 	// Here's where the app systems get to learn about each other 
