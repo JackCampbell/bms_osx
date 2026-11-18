@@ -178,7 +178,7 @@ void CWeaponStunStick::ImpactEffect( trace_t &traceHit )
 	//UTIL_DecalTrace( &m_trLineHit, "PlasmaGlowFade" );
 	
 	//FIXME: need new decals
-	UTIL_ImpactTrace( &traceHit, DMG_CLUB );
+	UTIL_ImpactTrace( &traceHit, 0.0f, DMG_CLUB );
 }
 
 void CWeaponStunStick::Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
