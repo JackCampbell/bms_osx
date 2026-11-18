@@ -108,7 +108,7 @@ engine/cmodel_disp.cpp  modified  -  70  22  11035  6307  0x341050-0x344d4f
 engine/colorcorrectionpanel.cpp  modified  C  393  125  94591  48092  0x3429e0-0x35ba6f
 engine/common.cpp  leak-unchanged-candidate  -  47  47  9439  9439  0x35ba70-0x35e0a1
 engine/console.cpp  modified  -  55  36  18063  13515  0x35e0b0-0x3622ec
-engine/cvar.cpp  modified  -  37  37  12553  12553  0x3622f0-0x3652b6
+engine/cvar.cpp  leak-unchanged-candidate  -  37  37  12553  12553  0x3622f0-0x3652b6
 engine/debugoverlay.cpp  modified  C  61  24  26469  11653  0x3652c0-0x36bb79
 engine/debug_leafvis.cpp  modified  C  18  15  16469  15962  0x36bb80-0x36fc58
 engine/decals.cpp  modified  -  14  7  4228  1892  0x36fc60-0x370d46
@@ -186,7 +186,7 @@ engine/mem_fgets.cpp  leak-unchanged-candidate  -  1  1  169  169  0x44bc40-0x44
 engine/ModelInfo.cpp  modified  -  105  94  16741  14670  0x44bcf0-0x45001b
 engine/modelloader.cpp  modified  -  188  185  75428  74569  0x450020-0x4622ff
 engine/mod_vis.cpp  leak-unchanged-candidate  -  15  15  6271  6271  0x462300-0x463a30
-engine/networkstringtable.cpp  modified  -  105  105  25188  25188  0x463a30-0x469e7e
+engine/networkstringtable.cpp  leak-unchanged-candidate  -  105  105  25188  25188  0x463a30-0x469e7e
 engine/networkstringtableclient.cpp  leak-unchanged-candidate  -  3  3  279  279  0x469e80-0x469ed0
 engine/NetworkStringTableItem.cpp  leak-unchanged-candidate  -  8  8  1803  1803  0x469ed0-0x46a602
 engine/networkstringtableserver.cpp  leak-unchanged-candidate  -  4  4  371  371  0x46a610-0x46a6c6
@@ -243,7 +243,7 @@ engine/sys_linuxwind.cpp  leak-unchanged-candidate  -  1  0  40  0  0x526cc0-0x5
 engine/sys_mainwind.cpp  modified  C  40  18  5580  1832  0x526cf0-0x5283d3
 engine/testscriptmgr.cpp  modified  -  18  18  4517  4517  0x5283e0-0x529532
 engine/tmessage.cpp  leak-unchanged-candidate  -  17  17  6691  6691  0x529540-0x52ae92
-engine/toolframework.cpp  modified  -  111  110  8779  8681  0x52aea0-0x52d20f
+engine/toolframework.cpp  leak-unchanged-candidate  -  111  110  8779  8681  0x52aea0-0x52d20f
 engine/traceinit.cpp  leak-unchanged-candidate  -  8  8  1498  1498  0x52d210-0x52d81f
 engine/vengineserver_impl.cpp  modified  -  145  142  19211  18830  0x52d820-0x53258a
 vgui2/vgui_controls/HTML.cpp  modified  -  1  1  84  84  0x532590-0x5325e4
@@ -287,7 +287,7 @@ tier1/strtools.cpp  modified  -  130  130  31982  31982  0x5811b0-0x58926f
 tier1/strtools_unicode.cpp  leak-unchanged-candidate  -  32  32  19748  19748  0x589270-0x58e055
 tier1/tier1.cpp  leak-unchanged-candidate  -  3  3  130  130  0x58e060-0x58e0ad
 tier1/utlbuffer.cpp  modified  -  69  69  22816  22816  0x58e0b0-0x593b60
-tier1/utlstring.cpp  modified  -  54  54  11741  11741  0x593b60-0x596a75
+tier1/utlstring.cpp  leak-unchanged-candidate  -  54  54  11741  11741  0x593b60-0x596a75
 tier1/utlsymbol.cpp  modified  -  36  36  13738  13738  0x596a80-0x599f63
 utils/lzma/C/LzmaDec.c  third-party  -  12  12  12317  12317  0x599f70-0x59cfd9
 tier1/exprevaluator.cpp  crowbar-new  -  19  19  8241  8241  0x59cfe0-0x59f058

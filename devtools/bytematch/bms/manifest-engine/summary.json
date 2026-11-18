@@ -10,14 +10,14 @@
    },
    "classes": {
     "modified": {
-     "files": 63,
-     "functions": 4002,
-     "bytes": 1081094
+     "files": 60,
+     "functions": 3813,
+     "bytes": 1033621
     },
     "leak-unchanged-candidate": {
-     "files": 80,
-     "functions": 2396,
-     "bytes": 783050
+     "files": 83,
+     "functions": 2585,
+     "bytes": 830523
     },
     "leak-unchanged": {
      "files": 67,
@@ -91,14 +91,14 @@
      "bytes": 81498
     },
     "modified": {
-     "files": 14,
-     "functions": 1314,
-     "bytes": 372073
+     "files": 12,
+     "functions": 1138,
+     "bytes": 327934
     },
     "leak-unchanged-candidate": {
-     "files": 15,
-     "functions": 423,
-     "bytes": 144905
+     "files": 17,
+     "functions": 599,
+     "bytes": 189044
     },
     "third-party": {
      "files": 2,
@@ -160,9 +160,9 @@
    },
    "classes": {
     "modified": {
-     "files": 5,
-     "functions": 766,
-     "bytes": 211133
+     "files": 4,
+     "functions": 646,
+     "bytes": 181562
     },
     "leak-unchanged": {
      "files": 2,
@@ -170,9 +170,9 @@
      "bytes": 26692
     },
     "leak-unchanged-candidate": {
-     "files": 16,
-     "functions": 339,
-     "bytes": 112894
+     "files": 17,
+     "functions": 459,
+     "bytes": 142465
     },
     "crowbar-new": {
      "files": 2,
@@ -296,14 +296,14 @@
      "bytes": 316604
     },
     "leak-unchanged-candidate": {
-     "files": 20,
-     "functions": 398,
-     "bytes": 240969
+     "files": 21,
+     "functions": 544,
+     "bytes": 284461
     },
     "modified": {
-     "files": 7,
-     "functions": 788,
-     "bytes": 248581
+     "files": 6,
+     "functions": 642,
+     "bytes": 205089
     },
     "crowbar-new": {
      "files": 1,
@@ -362,14 +362,14 @@
      "bytes": 1128
     },
     "leak-unchanged-candidate": {
-     "files": 10,
-     "functions": 249,
-     "bytes": 79564
+     "files": 11,
+     "functions": 346,
+     "bytes": 112930
     },
     "modified": {
-     "files": 4,
-     "functions": 444,
-     "bytes": 127988
+     "files": 3,
+     "functions": 347,
+     "bytes": 94622
     },
     "crowbar-new": {
      "files": 1,
@@ -488,14 +488,14 @@
    },
    "classes": {
     "leak-unchanged-candidate": {
-     "files": 37,
-     "functions": 1024,
-     "bytes": 190658
+     "files": 38,
+     "functions": 1054,
+     "bytes": 193766
     },
     "modified": {
-     "files": 19,
-     "functions": 1062,
-     "bytes": 255243
+     "files": 18,
+     "functions": 1032,
+     "bytes": 252135
     },
     "crowbar-new": {
      "files": 2,
@@ -622,9 +622,9 @@
    },
    "classes": {
     "leak-unchanged": {
-     "files": 23,
-     "functions": 402,
-     "bytes": 49880
+     "files": 24,
+     "functions": 437,
+     "bytes": 61537
     },
     "leak-unchanged-candidate": {
      "files": 2,
@@ -632,9 +632,9 @@
      "bytes": 2845
     },
     "modified": {
-     "files": 2,
-     "functions": 93,
-     "bytes": 26213
+     "files": 1,
+     "functions": 58,
+     "bytes": 14556
     },
     "toolchain (crt/libgcc)": {
      "files": 0,
@@ -723,19 +723,19 @@
  },
  "totals": {
   "leak-unchanged": {
-   "files": 122,
-   "functions": 2572,
-   "bytes": 796617
+   "files": 123,
+   "functions": 2607,
+   "bytes": 808274
   },
   "leak-unchanged-candidate": {
-   "files": 239,
-   "functions": 6513,
-   "bytes": 2166334
+   "files": 248,
+   "functions": 7271,
+   "bytes": 2367483
   },
   "modified": {
-   "files": 147,
-   "functions": 14573,
-   "bytes": 3194589
+   "files": 137,
+   "functions": 13780,
+   "bytes": 2981783
   },
   "crowbar-new": {
    "files": 12,
@@ -776,6 +776,38 @@
    "files": 0,
    "functions": 0,
    "bytes": 0
+  }
+ },
+ "distinct_files": {
+  "modified": {
+   "files": 103,
+   "functions": 9983,
+   "bytes": 1904254
+  },
+  "leak-unchanged-candidate": {
+   "files": 161,
+   "functions": 5062,
+   "bytes": 1732575
+  },
+  "leak-unchanged": {
+   "files": 82,
+   "functions": 1736,
+   "bytes": 588373
+  },
+  "crowbar-new": {
+   "files": 6,
+   "functions": 121,
+   "bytes": 26864
+  },
+  "third-party": {
+   "files": 8,
+   "functions": 84,
+   "bytes": 81276
+  },
+  "crowbar-added-file": {
+   "files": 1,
+   "functions": 5,
+   "bytes": 967
   }
  },
  "engine.so": {
@@ -820,7 +852,29 @@
   "unnamed_regions": {
    "count": 1543,
    "functions": 5442,
-   "bytes": 1161538
+   "bytes": 1161538,
+   "by_category": {
+    "unplaced": {
+     "functions": 179,
+     "bytes": 35714
+    },
+    "shared library": {
+     "functions": 337,
+     "bytes": 98382
+    },
+    "shared file (client-side code)": {
+     "functions": 530,
+     "bytes": 150293
+    },
+    "client-only file": {
+     "functions": 2309,
+     "bytes": 419963
+    },
+    "client-only library": {
+     "functions": 2087,
+     "bytes": 457186
+    }
+   }
   }
  }
 }

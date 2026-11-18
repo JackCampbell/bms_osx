@@ -12,7 +12,7 @@ studiorender/r_studiogettriangles.cpp  leak-unchanged-candidate  8  3833  0x2ce0
 studiorender/r_studiolight.cpp  leak-unchanged  536  312758  0x2dcb0-0x7afee
 studiorender/r_studiostats.cpp  leak-unchanged-candidate  11  12705  0x7aff0-0x7e0ef
 studiorender/studiorender.cpp  modified  26  18699  0x7e0f0-0x82a02
-studiorender/studiorendercontext.cpp  modified  146  43492  0x82a10-0x8d57c
+studiorender/studiorendercontext.cpp  leak-unchanged-candidate  146  43492  0x82a10-0x8d57c
 
 # lib:tier1
 tier1/convar.cpp  modified  106  16482  0x8d580-0x9183f

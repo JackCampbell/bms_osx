@@ -11,7 +11,7 @@ replay/baserecordingsessionmanager.cpp  modified  67  13001  0x286d0-0x2bb30
 replay/basethinker.cpp  leak-unchanged-candidate  8  403  0x2bb30-0x2bcfb
 replay/compression.cpp  leak-unchanged-candidate  15  785  0x2bd00-0x2c02d
 replay/errorsystem.cpp  modified  20  3158  0x2c030-0x2ccb2
-replay/replaysystem.cpp  modified  30  3108  0x2ccc0-0x2d91e
+replay/replaysystem.cpp  leak-unchanged-candidate  30  3108  0x2ccc0-0x2d91e
 replay/sessioninfoheader.cpp  leak-unchanged-candidate  1  163  0x2d920-0x2d9c3
 replay/shared_cvars.cpp  leak-unchanged-candidate  3  777  0x2d9d0-0x2dafc
 replay/shared_replaycontext.cpp  leak-unchanged-candidate  14  1358  0x2db00-0x2e08c

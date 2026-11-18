@@ -73,13 +73,17 @@ def classify(tu, fs, db, lane_known):
     own_ext = {mg for mg, q, d, f, l1, l2, fl in tu.own if mg and not set(fl) & set('sti')}
     own_all = {mg for mg, q, d, f, l1, l2, fl in tu.own if mg}
     present = {elfmod.strip_suffix(n) for f in fs for n in (f.aliases or [f.name]) if n}
-    extra = [f for f in fs if f.name and f.kind is None and f.leakdef is None and not f.name.startswith('_GLOBAL__sub_I')]
+    unknown = [f for f in fs if f.name and f.kind is None and f.leakdef is None and not f.name.startswith('_GLOBAL__sub_I')]
+    # instances of templates (header code, libstdc++) the leak file does not instantiate: header drift
+    tinst = [f for f in unknown if '<' in (f.dem or '').split('(')[0] or (f.q or '').startswith(('std::', '__gnu_cxx::'))]
+    extra = [f for f in unknown if f not in tinst]
     sig = [f for f in fs if f.leakdef == 'qualname']
     missing_ext = sorted(own_ext - present)
     lane = [f.lane for f in fs if f.lane]
     exact = sum(1 for s in lane if s == 'exact')
     st = dict(functions=len(fs), bytes=sum(f.size for f in fs), leak_defs=len(own_all), leak_ext_defs=len(own_ext),
               found=len(own_all & present), extra=len(extra), extra_bytes=sum(f.size for f in extra),
+              extra_template_instances=len(tinst),
               signature_changed=len(sig), missing_external=len(missing_ext),
               lane_compared=len(lane), lane_exact=exact)
     if missing_ext:

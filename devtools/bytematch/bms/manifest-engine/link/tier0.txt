@@ -26,7 +26,7 @@ tier0/systeminformation.cpp  leak-unchanged  2  36  0x105a0-0x105ca
 tier0/thread.cpp  leak-unchanged  3  39  0x105d0-0x10605
 tier0/threadtools.cpp  leak-unchanged  99  8090  0x10610-0x12824
 tier0/tier0_strtools.cpp  leak-unchanged  1  148  0x12830-0x128c4
-tier0/tslist.cpp  modified  35  11657  0x128d0-0x15575
+tier0/tslist.cpp  leak-unchanged  35  11657  0x128d0-0x15575
 tier0/vcrmode_posix.cpp  leak-unchanged  45  9865  0x15580-0x17d51
 tier0/vprof.cpp  modified  58  14556  0x17d60-0x1b6d3
 

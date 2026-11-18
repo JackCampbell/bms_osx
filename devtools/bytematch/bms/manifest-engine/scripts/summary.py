@@ -51,6 +51,29 @@ def main():
     L.append(f'| **total** | {sum(m["totals"]["functions"] for m in rows.values())} | '
              f'{kb(sum(m["totals"]["bytes"] for m in rows.values()))} | ' + ' | '.join(cells) + ' |')
     out['totals'] = {k: dict(files=v[0], functions=v[1], bytes=v[2]) for k, v in tot.items()}
+    # distinct files: a static-library member linked into several modules counts once, with its least
+    # favourable class and its largest copy
+    rank = {c: k for k, c in enumerate(['crowbar-new', 'crowbar-added-file', 'modified', 'leak-unchanged-candidate',
+                                        'leak-unchanged', 'third-party'])}
+    best = {}
+    for mod, m in rows.items():
+        for o in m['objects']:
+            if not o['path'] or o['cls'] not in rank or not o['stats']['functions']:
+                continue
+            cur = best.get(o['path'])
+            cand = (rank[o['cls']], o['cls'], o['stats']['functions'], o['stats']['bytes'])
+            if cur is None or cand[0] < cur[0] or (cand[0] == cur[0] and cand[3] > cur[3]):
+                best[o['path']] = cand
+    dist = collections.defaultdict(lambda: [0, 0, 0])
+    for p, (_, c, n, b) in best.items():
+        d = dist[c]
+        d[0] += 1; d[1] += n; d[2] += b
+    L += ['', 'Distinct files over all modules (a library member linked into several modules counts once, with its '
+          'least favourable class and its largest copy):', '', '| class | files | functions | KB |', '|---|---|---|---|']
+    for c in rank:
+        if c in dist:
+            L.append(f'| {c} | {dist[c][0]} | {dist[c][1]} | {kb(dist[c][2])} |')
+    out['distinct_files'] = {c: dict(files=v[0], functions=v[1], bytes=v[2]) for c, v in dist.items()}
     # evidence
     L += ['', '## How functions were placed (share of functions / bytes)', '',
           '| module | strong (symbol, template, static init, `__FILE__`) | signature changed | position (between, '

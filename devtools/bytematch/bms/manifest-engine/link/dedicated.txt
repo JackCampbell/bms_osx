@@ -8,13 +8,13 @@ filesystem/filesystem_async.cpp  modified  94  20625  0x57d70-0x5cdea
 filesystem/filesystem_stdio.cpp  leak-unchanged-candidate  61  7101  0x5cdf0-0x5e94d
 filesystem/linux_support.cpp  leak-unchanged  6  2148  0x5e950-0x5f1e5
 filesystem/packfile.cpp  leak-unchanged-candidate  49  14439  0x5f1f0-0x62af9
-filesystem/QueuedLoader.cpp  modified  155  42476  0x62b00-0x6d2ef
+filesystem/QueuedLoader.cpp  leak-unchanged-candidate  155  42476  0x62b00-0x6d2ef
 public/tier0/memoverride.cpp  leak-unchanged  15  810  0x6d2f0-0x6d657
 public/zip_utils.cpp  leak-unchanged-candidate  84  25374  0x6d660-0x73a9a
 dedicated/console/textconsole.cpp  leak-unchanged  5  113  0x73aa0-0x73b2b
 dedicated/console/TextConsoleUnix.cpp  modified  25  4510  0x73b30-0x74cb2
 dedicated/filesystem.cpp  leak-unchanged-candidate  2  279  0x74cc0-0x74d5c
-dedicated/sys_common.cpp  modified  21  1663  0x74d60-0x753fa
+dedicated/sys_common.cpp  leak-unchanged-candidate  21  1663  0x74d60-0x753fa
 dedicated/sys_ded.cpp  modified  31  9259  0x75400-0x7757a
 dedicated/sys_linux.cpp  leak-unchanged  22  1307  0x77580-0x77a9b
 

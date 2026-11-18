@@ -55,7 +55,7 @@ engine/cmodel_bsp.cpp  leak-unchanged-candidate  25  12600  0xb4140-0xb72bc
 engine/cmodel_disp.cpp  modified  22  6571  0xb72c0-0xb8bcf
 engine/common.cpp  leak-unchanged-candidate  48  9227  0xb8bd0-0xbb0b1
 engine/console.cpp  leak-unchanged-candidate  19  3869  0xbb0c0-0xbbef2
-engine/cvar.cpp  modified  37  12383  0xbbf00-0xbee23
+engine/cvar.cpp  leak-unchanged-candidate  37  12383  0xbbf00-0xbee23
 engine/decals.cpp  leak-unchanged-candidate  8  1436  0xbee30-0xbf2a9
 engine/decal_clip.cpp  leak-unchanged-candidate  7  7757  0xbf2b0-0xc10a5
 engine/demofile.cpp  leak-unchanged-candidate  29  10107  0xc10b0-0xc387e
@@ -65,7 +65,7 @@ engine/disp_helpers.cpp  modified  3  301  0xc9290-0xc934b
 engine/disp_interface.cpp  modified  52  10965  0xc9350-0xcbc6b
 engine/disp_mapload.cpp  modified  42  20568  0xcbc70-0xd0cdf
 engine/DownloadListGenerator.cpp  leak-unchanged-candidate  15  5642  0xd0ce0-0xd2229
-engine/dt.cpp  modified  42  26413  0xd2230-0xd88bf
+engine/dt.cpp  leak-unchanged-candidate  42  26413  0xd2230-0xd88bf
 engine/dt_common_eng.cpp  leak-unchanged-candidate  24  10961  0xd88c0-0xdb381
 engine/dt_encode.cpp  leak-unchanged-candidate  65  22406  0xdb390-0xe0c88
 engine/dt_instrumentation.cpp  leak-unchanged-candidate  11  3202  0xe0c90-0xe184d
@@ -157,7 +157,7 @@ engine/sys_engine.cpp  leak-unchanged-candidate  18  3467  0x1bdcc0-0x1be85b
 engine/sys_linuxwind.cpp  modified  26  596  0x1be860-0x1beaab
 engine/testscriptmgr.cpp  leak-unchanged-candidate  19  4584  0x1beab0-0x1bfc52
 engine/tmessage.cpp  leak-unchanged  17  6691  0x1bfc60-0x1c15b2
-engine/toolframework.cpp  modified  110  8677  0x1c15c0-0x1c38bf
+engine/toolframework.cpp  leak-unchanged-candidate  110  8677  0x1c15c0-0x1c38bf
 engine/traceinit.cpp  leak-unchanged  9  1609  0x1c38c0-0x1c3ecf
 engine/vengineserver_impl.cpp  modified  142  18186  0x1c3ed0-0x1c8847
 engine/voiceserver_impl.cpp  leak-unchanged-candidate  9  723  0x1c8850-0x1c8a8b

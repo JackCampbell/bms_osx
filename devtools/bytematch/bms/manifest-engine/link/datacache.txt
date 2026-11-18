@@ -6,7 +6,7 @@ common/studiobyteswap.cpp  modified  173  71361  0x7410-0x18a9e
 public/studio.cpp  leak-unchanged  83  25882  0x18ab0-0x1f139
 public/studio_virtualmodel.cpp  leak-unchanged-candidate  34  18531  0x1f140-0x239cd
 public/tier0/memoverride.cpp  leak-unchanged  15  810  0x239d0-0x23d37
-datacache/datacache.cpp  modified  120  29571  0x23d40-0x2b26f
+datacache/datacache.cpp  leak-unchanged-candidate  120  29571  0x23d40-0x2b26f
 datacache/mdlcache.cpp  modified  239  62791  0x2b270-0x3bb8f
 datacache/precachesystem.cpp  crowbar-new  8  2252  0x3a130-0x3ab60  [static initializer _GLOBAL__sub_I_precachesystem.cpp between datacache/mdlcache.cpp and tier1/byteswap.cpp]
 datacache/resourceaccesscontrol.cpp  crowbar-new  12  2680  0x3ac90-0x3b945  [static initializer _GLOBAL__sub_I_resourceaccesscontrol.cpp between datacache/precachesystem.cpp and tier1/byteswap.cpp]
