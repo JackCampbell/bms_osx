@@ -123,7 +123,7 @@
 0xed600 _ZN24CSolidEnergy_DX9_ContextD0Ev
 # relocation-masked pairs (pairbytes.py --reloc --max-size 400) within each object's span
 0x83a20 _ZN34CLightmapped_4WayBlend_DX9_ContextD0Ev	# was unnamed
-0x14e280 _ZN11CBaseShader18OnInitShaderParamsEPP12IMaterialVarPKc	# was unnamed
+0x4d080 _ZN11CBaseShader18OnInitShaderParamsEPP12IMaterialVarPKc	# vtpair.py CBaseShader t0 s17 (0x14e280 is another byte-identical empty function)
 0x14f160 _ZNK10CShaderDLL25ShaderComboSemanticsCountEv	# was unnamed
 # Static initializers the map leaves unnamed (initnames.py combo sequences; the rest by link position and equal size)
 0x14b50 _GLOBAL__sub_I_bms_postprocess.cpp

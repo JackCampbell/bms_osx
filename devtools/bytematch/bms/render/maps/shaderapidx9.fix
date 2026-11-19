@@ -110,8 +110,6 @@
 0x300b0 _ZN13CShaderAPIDx812SceneFogModeE17MaterialFogMode_t	# was unnamed
 0x30810 _ZThn544_NK13CShaderAPIDx814GetGodRayStateEv	# was unnamed
 0x30f30 _ZThn544_NK13CShaderAPIDx815GetGBufferStateEv	# was unnamed
-0x37810 _ZThn544_N13CShaderAPIDx827CopyRenderTargetToTextureExEiiP6Rect_tS1_	# was unnamed
-0x42880 _ZThn544_N13CShaderAPIDx810ReadPixelsEP6Rect_tS1_Ph11ImageFormati	# was _ZThn544_N13CShaderAPIDx810RenderPassEii
 0x4d0f0 _ZN19CShaderDeviceMgrDx823CheckBorderColorSupportEP14HardwareCaps_ti	# was unnamed
 # relocation-masked pairs (pairbytes.py --reloc --max-size 400): equal size and equal bytes outside our relocation sites, unique both ways within the object's span
 0x17410 _ZNK15CHardwareConfig29SupportsVertexAndPixelShadersEv	# was unnamed
@@ -129,7 +127,6 @@
 0x183b0 _Z31ccs_create_convar_from_hwconfigIfEvRKT_PKc.isra.7	# was _Z31ccs_create_convar_from_hwconfigIfEvRKT_PKc.isra.4
 0x18530 _Z31ccs_create_convar_from_hwconfigIbEvRKT_PKc.isra.9	# was _Z31ccs_create_convar_from_hwconfigIbEvRKT_PKc.isra.6
 0x18740 _ZNK15CHardwareConfig27SupportsBilinearPCFSamplingEv	# was unnamed
-0x20a90 _ZN13IShaderAPIDX8D0Ev	# was _ZN16CVertexBufferDx8D1Ev
 0x29de0 _ZNK13CShaderAPIDx816InFlashlightModeEv	# was _ZN13CShaderAPIDx819GetBoundMorphFormatEv
 0x29e20 _ZNK13CShaderAPIDx823IsCascadedShadowMappingEv	# was unnamed
 0x29e60 _ZNK13CShaderAPIDx813IsCSMDeferredEv	# was unnamed
@@ -293,9 +290,6 @@
 0x1a060 _ZN15CHardwareConfig22SetCSMAccurateBlendingEb
 0x1a070 _ZNK15CHardwareConfig22GetCSMAccurateBlendingEv
 0x1a080 _ZNK15CHardwareConfig35PlatformRequiresNonNullPixelShadersEv
-0x2bd60 _ZN14CBaseAppSystemI16IShaderDeviceMgrE15GetDependenciesEv
-0x2c480 _ZN14CBaseAppSystemI16IShaderDeviceMgrE8ShutdownEv
-0x2c4a0 _ZN14CBaseAppSystemI16IShaderDeviceMgrE10DisconnectEv
 0x45010 _ZN14CBaseAppSystemI16IShaderDeviceMgrE14QueryInterfaceEPKc
 0x49150 _ZN10CUtlVectorIN20CShaderDeviceMgrBase13AdapterInfo_tE10CUtlMemoryIS1_iEED2Ev
 0x4bf80 _ZN20CShaderDeviceMgrBase21AddModeChangeCallbackEPFvvE
@@ -328,3 +322,65 @@
 0x20dd0 _ZN8CMeshDX84LockEbiiR11IndexDesc_t
 0x483f0 _ZNK13CShaderAPIDx815IsRenderingMeshEv
 0x48420 _ZNK13CShaderAPIDx822GetCurrentFrameCounterEv
+# CShaderAPIDx8 vtable slots (vtpair.py: our _ZTV13CShaderAPIDx8 relocations against the layouts lane's retail table; thunk targets agree)
+0x36e30 _ZN13CShaderAPIDx88CullModeE18MaterialCullMode_t	# t0 s107, ours 186 retail 199, was unnamed None
+0x30320 _ZN13CShaderAPIDx825GetShareableTextureHandleEi	# t0 s158, ours 28 retail 23, was unnamed None
+0x2e840 _ZN13CShaderAPIDx835CompareExchangeShareableTextureLockEijj	# t0 s159, ours 71 retail 64, was unnamed None
+0x30350 _ZN13CShaderAPIDx824LoadShareableTextureLockEi	# t0 s160, ours 23 retail 29, was unnamed None
+0x314a0 _ZN13CShaderAPIDx836ReleaseInternalShareableTextureLocksEv	# t0 s161, ours 334 retail 360, was unnamed None
+0x43af0 _ZN13CShaderAPIDx810ReadPixelsEiiiiPh11ImageFormat	# t0 s173, ours 256 retail 1207, was unnamed None
+0x43fc0 _ZN13CShaderAPIDx810ReadPixelsEP6Rect_tS1_Ph11ImageFormati	# t0 s174, ours 282 retail 1471, was unnamed None
+0x345d0 _ZN13CShaderAPIDx88SetLightEiRK11LightDesc_t	# t0 s213, ours 863 retail 871, was unnamed None
+0x371c0 _ZN13CShaderAPIDx827CopyRenderTargetToTextureExEiiP6Rect_tS1_	# t0 s223, ours 781 retail 813, was unnamed None
+0x37500 _ZN13CShaderAPIDx827CopyTextureToRenderTargetExEiiP6Rect_tS1_	# t0 s224, ours 751 retail 783, was unnamed None
+0x2d240 _ZN13CShaderAPIDx820SetFlashlightStateExERK17FlashlightState_tRK7VMatrixP8ITexture	# t0 s256, ours 567 retail 261, was unnamed None
+0x31d20 _ZN13CShaderAPIDx829SetCascadedShadowMappingStateERK28CascadedShadowMappingState_tP8ITexture	# t0 s263, ours 1236 retail 1324, was unnamed None
+0x2d360 _ZN13CShaderAPIDx815SetGBufferStateERK18GPU_GBufferState_t	# t0 s271, ours 1542 retail 1042, was unnamed None
+0x2dd00 _ZN13CShaderAPIDx814SetGodRayStateERK17GPU_GodRayState_t	# t0 s288, ours 689 retail 713, was unnamed None
+0x2d790 _ZN13CShaderAPIDx811SetXogStateERK14GPU_XogState_t	# t0 s292, ours 855 retail 1091, was unnamed None
+0x30f40 _ZNK13CShaderAPIDx818GetNihiShieldStateEv	# t0 s324, ours 311 retail 303, was unnamed None
+0x2c440 _ZNK13CShaderAPIDx822GetLightMapScaleFactorEv	# t0 s342, ours 122 retail 43, was unnamed None
+0x36980 _ZN13CShaderAPIDx825SetStencilCompareFunctionE27StencilComparisonFunction_t	# t0 s356, ours 300 retail 87, was unnamed None
+0x41470 _ZN13CShaderAPIDx825CommitPixelShaderLightingEi	# t0 s382, ours 1306 retail 1165, was unnamed None
+0x2bd60 _ZN13CShaderAPIDx816SupportsCSAAModeEii	# t0 s386, ours 7 retail 7, was unnamed None
+0x2c480 _ZN13CShaderAPIDx88PrintfVAEPcS0_	# t0 s387, ours 5 retail 5, was unnamed None
+0x2c4a0 _ZN13CShaderAPIDx86PrintfEPKcz	# t0 s388, ours 5 retail 5, was unnamed None
+0x48440 _ZN13CShaderAPIDx817SetDisallowAccessEb	# t0 s412, ours 27 retail 27, was unnamed None
+0x48470 _ZN13CShaderAPIDx823EnableShaderShaderMutexEb	# t0 s413, ours 27 retail 27, was unnamed None
+0x484a0 _ZN13CShaderAPIDx810ShaderLockEv	# t0 s414, ours 5 retail 5, was unnamed None
+0x484c0 _ZN13CShaderAPIDx812ShaderUnlockEv	# t0 s415, ours 5 retail 5, was unnamed None
+0x41900 _ZThn544_N13CShaderAPIDx825CommitPixelShaderLightingEi	# t1 s45, ours 13 retail 13, was unnamed None
+0x29e10 _ZThn544_NK13CShaderAPIDx816InFlashlightModeEv	# t1 s47, ours 10 retail 10, was unnamed None
+0x2c470 _ZThn544_NK13CShaderAPIDx822GetLightMapScaleFactorEv	# t1 s55, ours 13 retail 10, was unnamed None
+0x369e0 _ZThn544_N13CShaderAPIDx825SetStencilCompareFunctionE27StencilComparisonFunction_t	# t1 s68, ours 13 retail 10, was unnamed None
+0x31070 _ZThn544_NK13CShaderAPIDx818GetNihiShieldStateEv	# t1 s128, ours 13 retail 13, was unnamed None
+0x2a6e0 _ZThn544_NK13CShaderAPIDx820GetNextGenBloomStateEv	# t1 s129, ours 10 retail 10, was unnamed None
+0x42880 _ZThn544_N13CShaderAPIDx810RenderPassEii	# t1 s156, ours 13 retail 13, was unnamed None
+0x34940 _ZThn544_N13CShaderAPIDx88SetLightEiRK11LightDesc_t	# t1 s158, ours 13 retail 13, was unnamed None
+0x36f00 _ZThn544_N13CShaderAPIDx88CullModeE18MaterialCullMode_t	# t1 s163, ours 13 retail 13, was unnamed None
+0x30340 _ZThn544_N13CShaderAPIDx825GetShareableTextureHandleEi	# t1 s177, ours 10 retail 10, was unnamed None
+0x2e880 _ZThn544_N13CShaderAPIDx835CompareExchangeShareableTextureLockEijj	# t1 s178, ours 10 retail 10, was unnamed None
+0x30370 _ZThn544_N13CShaderAPIDx824LoadShareableTextureLockEi	# t1 s179, ours 10 retail 10, was unnamed None
+0x31610 _ZThn544_N13CShaderAPIDx836ReleaseInternalShareableTextureLocksEv	# t1 s180, ours 13 retail 13, was unnamed None
+0x43fb0 _ZThn544_N13CShaderAPIDx810ReadPixelsEiiiiPh11ImageFormat	# t1 s193, ours 13 retail 13, was unnamed None
+0x32250 _ZThn544_N13CShaderAPIDx829SetCascadedShadowMappingStateERK28CascadedShadowMappingState_tP8ITexture	# t1 s225, ours 13 retail 13, was unnamed None
+0x2d780 _ZThn544_N13CShaderAPIDx815SetGBufferStateERK18GPU_GBufferState_t	# t1 s232, ours 13 retail 13, was unnamed None
+0x2dfd0 _ZThn544_N13CShaderAPIDx814SetGodRayStateERK17GPU_GodRayState_t	# t1 s249, ours 13 retail 13, was unnamed None
+0x2dbe0 _ZThn544_N13CShaderAPIDx811SetXogStateERK14GPU_XogState_t	# t1 s253, ours 13 retail 13, was unnamed None
+0x37810 _ZThn544_N13CShaderAPIDx827CopyTextureToRenderTargetExEiiP6Rect_tS1_	# t1 s265, ours 13 retail 13, was unnamed None
+0x2d350 _ZThn544_N13CShaderAPIDx820SetFlashlightStateExERK17FlashlightState_tRK7VMatrixP8ITexture	# t1 s277, ours 13 retail 13, was unnamed None
+0x48460 _ZThn544_N13CShaderAPIDx817SetDisallowAccessEb	# t1 s288, ours 10 retail 10, was unnamed None
+0x48490 _ZThn544_N13CShaderAPIDx823EnableShaderShaderMutexEb	# t1 s289, ours 10 retail 10, was unnamed None
+0x484b0 _ZThn544_N13CShaderAPIDx810ShaderLockEv	# t1 s290, ours 10 retail 10, was unnamed None
+0x484d0 _ZThn544_N13CShaderAPIDx812ShaderUnlockEv	# t1 s291, ours 10 retail 10, was unnamed None
+0x2bd70 _ZThn544_N13CShaderAPIDx816SupportsCSAAModeEii	# t1 s313, ours 10 retail 10, was unnamed None
+0x2c490 _ZThn544_N13CShaderAPIDx88PrintfVAEPcS0_	# t1 s328, ours 10 retail 10, was unnamed None
+0x2c4b0 _ZThn544_N13CShaderAPIDx86PrintfEPKcz	# t1 s329, ours 10 retail 10, was unnamed None
+0x2c430 _ZThn544_N13CShaderAPIDx825AddShaderComboInformationEPK22ShaderComboSemantics_t	# t1 s340, ours 10 retail 10, was unnamed None
+0x48410 _ZThn544_NK13CShaderAPIDx815IsRenderingMeshEv	# t1 s366, ours 10 retail 10, was unnamed None
+0x48430 _ZThn544_NK13CShaderAPIDx822GetCurrentFrameCounterEv	# t1 s368, ours 10 retail 10, was unnamed None
+# vtpair.py over every class in the retail layout scan (CShaderDeviceMgrBase, IShaderAPIDX8, CHardwareConfig); replaces byte-identical pairings that took tiny CShaderAPIDx8 functions and CVertexBufferDx8::~D1
+0x4c0b0 _ZN14CBaseAppSystemI16IShaderDeviceMgrE8ShutdownEv	# CShaderDeviceMgrBase t0 s4
+0x4c0c0 _ZN14CBaseAppSystemI16IShaderDeviceMgrE15GetDependenciesEv	# CShaderDeviceMgrBase t0 s5
+0x485b0 _ZN13IShaderAPIDX8D0Ev	# IShaderAPIDX8 t0 s342 (0x20a90 is CVertexBufferDx8::~D1, the survey name)
+0x18170 _ZNK15CHardwareConfig16GetCSMShaderModeE16CSMQualityMode_t	# CHardwareConfig t0 s97, ours 68 retail 64
