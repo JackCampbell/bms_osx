@@ -33,6 +33,7 @@
 #include "tier1/KeyValues.h"
 #include "tier0/fasttimer.h"
 #include "tier1/checksum_md5.h"
+#include "tier1/lzss.h"
 
 #if GLMDEBUG && defined( _MSC_VER )
 #include <direct.h>
@@ -41,14 +42,20 @@
 // memdbgon -must- be the last include file in a .cpp file.
 #include "tier0/memdbgon.h"
 
-#if GLMDEBUG
+// GLSL text stays around (LZSS-compressed) until CGLMShaderPair::SetProgramPair compiles it
 #define GLM_FREE_SHADER_TEXT 0
-#else
-#define GLM_FREE_SHADER_TEXT 1
-#endif
 
 //===============================================================================
 
+// GLSL text up to this size is kept LZSS-compressed between Compile and SetProgramPair
+#define GLM_MAX_COMPRESSED_SHADER_TEXT ( 192 * 1024 )
+
+static CLZSS s_ShaderTextLZSS;
+
+// linked program binaries read from and written to the shader cache
+static unsigned char s_ProgramBinary[ 2 * 1024 * 1024 ];
+
+ConVar	gl_use_glsl_text_compression( "gl_use_glsl_text_compression", "1", FCVAR_RELOAD_MATERIALS | FCVAR_RELOAD_TEXTURES | FCVAR_MATERIAL_SYSTEM_THREAD );
 ConVar	gl_shaderpair_cacherows_lg2( "gl_paircache_rows_lg2", "10");		// 10 is minimum
 ConVar	gl_shaderpair_cacheways_lg2( "gl_paircache_ways_lg2", "5");		// 5 is minimum
 ConVar	gl_shaderpair_cachelog( "gl_shaderpair_cachelog", "0" );
@@ -126,7 +133,7 @@ CGLMProgram::CGLMProgram( GLMContext *ctx, EGLMProgramType type )
 	GLMShaderDesc *glslDesc = &m_descs[ kGLMGLSL ];
 	GLenum glslStage = GLMProgTypeToGLSLEnum( m_type );
 
-	glslDesc->m_object.glsl = gGL->glCreateShaderObjectARB( glslStage );;
+	glslDesc->m_object.glsl = (GLhandleARB)gGL->glCreateShader( glslStage );
 
 	m_shaderName[0] = '\0';
 
@@ -370,7 +377,7 @@ void	CGLMProgram::CompileActiveSources	( void )
 
 void	CGLMProgram::Compile( EGLMProgramLang lang )
 {
-	bool bTimeShaderCompiles = (CommandLine()->FindParm( "-gl_time_shader_compiles" ) != 0);
+	static bool bTimeShaderCompiles = (CommandLine()->FindParm( "-gl_time_shader_compiles" ) != 0);
 	// If using "-gl_time_shader_compiles", keeps track of total cycle count spent on shader compiles.
 	CFastTimer shaderCompileTimer;
 	if (bTimeShaderCompiles)
@@ -449,69 +456,24 @@ void	CGLMProgram::Compile( EGLMProgramLang lang )
 			// no GLSL program either
 			gGL->glUseProgram(0);
 			
-			// pump text into GLSL shader object
-
-			char *section = m_text + glslDesc->m_textOffset;
-			char *lastCharOfSection = section + glslDesc->m_textLength;	// actually it's one past the last textual character
-			lastCharOfSection;
-
-			#if GLMDEBUG
-				if(noisy)
+			// The text is compiled by CGLMShaderPair::SetProgramPair; until then keep it LZSS-compressed.
+			if ( gl_use_glsl_text_compression.GetBool() )
+			{
+				if ( glslDesc->m_textLength < GLM_MAX_COMPRESSED_SHADER_TEXT )
 				{
-					GLMPRINTF((">-D- CGLMProgram::Compile submitting following text for GLSL %s program (name %d) ---------------------",
-						glslStage == GL_FRAGMENT_SHADER_ARB ? "fragment" : "vertex",
-						glslDesc->m_object.glsl ));
-
-					// we don't have a "print this many chars" call yet
-					// just temporarily null terminate the text we want to print
-					
-					char saveChar = *lastCharOfSection;
-					
-					*lastCharOfSection= 0;
-					GLMPRINTTEXT(( section, eDebugDump ));
-					*lastCharOfSection= saveChar;
-
-					GLMPRINTF(("<-D- CGLMProgram::Compile GLSL EOT--" ));
+					unsigned char compressedText[ GLM_MAX_COMPRESSED_SHADER_TEXT ];
+					unsigned int nCompressedSize = 0;
+					s_ShaderTextLZSS.CompressNoAlloc( (unsigned char *)m_text + glslDesc->m_textOffset, glslDesc->m_textLength + 1, compressedText, &nCompressedSize );
+					if ( nCompressedSize )
+					{
+						free( m_text );
+						m_text = (char *)malloc( nCompressedSize );
+						memcpy( m_text, compressedText, nCompressedSize );
+					}
 				}
-			#endif
-
-			gGL->glShaderSourceARB( glslDesc->m_object.glsl, 1, (const GLchar **)&section, &glslDesc->m_textLength);	
-
-#if GLM_FREE_SHADER_TEXT
-			// Free the shader program text - not needed anymore (GL has its own copy)
-			if ( m_text && !m_descs[kGLMARB].m_textPresent )
-			{
-				free( m_text );
-				m_text = NULL;
-			}
-#endif
-
-			// compile
-			gGL->glCompileShaderARB( glslDesc->m_object.glsl );
-			glslDesc->m_compiled = true;	// compiled but not necessarily valid
-
-			// Check shader validity at creation time.  This will cause the driver to not be able to
-			// multi-thread/defer shader compiles, but it is useful for getting error messages on the
-			// shader when it is compiled
-			bool bValidateShaderEarly = (CommandLine()->FindParm( "-gl_validate_shader_early" ) != 0);
-			if (bValidateShaderEarly)
-			{
-				CheckValidity( lang );
 			}
 
-			if (loglevel>=2)
-			{
-				char tempname[128];
-				//int tempindex = -1;
-				//int tempcombo = -1;
-
-				//GetLabelIndexCombo( tempname, sizeof(tempname), &tempindex, &tempcombo );
-				//printf("\ncompile: - [ %s/%d/%d ] on GL name %d ", tempname, tempindex, tempcombo, glslDesc->m_object.glsl );
-				
-
-				GetComboIndexNameString( tempname, sizeof(tempname) );
-				printf("\ncompile: %s on GL name %d ", tempname, glslDesc->m_object.glsl );
-			}
+			glslDesc->m_compiled = true;
 		}
 		break;
 	}
@@ -672,7 +634,7 @@ bool CGLMProgram::CheckValidity( EGLMProgramLang lang )
 {
 	static char *targnames[] = { "vertex", "fragment" };
 
-	bool bTimeShaderCompiles = (CommandLine()->FindParm( "-gl_time_shader_compiles" ) != 0);
+	static bool bTimeShaderCompiles = (CommandLine()->FindParm( "-gl_time_shader_compiles" ) != 0);
 	// If using "-gl_time_shader_compiles", keeps track of total cycle count spent on shader compiles.
 	CFastTimer shaderCompileTimer;
 	if (bTimeShaderCompiles)
@@ -754,46 +716,12 @@ bool CGLMProgram::CheckValidity( EGLMProgramLang lang )
 		case kGLMGLSL:
 		{
 			GLMShaderDesc *glslDesc;
-			GLcharARB *logString = NULL;
 			glslDesc = &m_descs[ kGLMGLSL ];
-			
-			GLenum glslStage = GLMProgTypeToGLSLEnum( m_type ); glslStage;
 
 			Assert( glslDesc->m_compiled );
-			
-			glslDesc->m_valid = true;	// assume success til we see otherwise
 
-			// GLSL error check
-			int compiled = 0, length = 0, laux = 0;
-
-			gGL->glGetObjectParameterivARB( (GLhandleARB)glslDesc->m_object.glsl, GL_OBJECT_COMPILE_STATUS_ARB, &compiled);
-			gGL->glGetObjectParameterivARB( (GLhandleARB)glslDesc->m_object.glsl, GL_OBJECT_INFO_LOG_LENGTH_ARB, &length);
-            if ( length > 0 )
-            {
-                logString = (GLcharARB *)malloc(length * sizeof(GLcharARB));
-                gGL->glGetInfoLogARB((GLhandleARB)glslDesc->m_object.glsl, length, &laux, logString);	
-			}
-			// we may not be able to check "native limits" stuff until link time. meh
-
-			if (!compiled)
-			{
-				glslDesc->m_valid = false;
-			}
-			
-			if (!glslDesc->m_valid)
-			{
-				GLMPRINTF(("-D- ----- GLSL compile failed: \n %s \n",logString ));
-#if !GLM_FREE_SHADER_TEXT
-				char *temp = strdup(m_text);
-				temp[ glslDesc->m_textOffset + glslDesc->m_textLength ] = 0;
-				GLMPRINTTEXT(( temp + glslDesc->m_textOffset, eDebugDump, GLMPRINTTEXT_NUMBEREDLINES ));
-				free( temp );
-#endif
-				GLMPRINTF(("-D- -----end-----" ));
-			}
-			
-            if ( logString )
-                free( logString );
+			// compile errors are reported by CGLMShaderPair::SetProgramPair, which compiles the text
+			glslDesc->m_valid = true;
 
 			bValid = glslDesc->m_valid;
 		}
@@ -898,7 +826,7 @@ CGLMShaderPair::CGLMShaderPair( GLMContext *ctx  )
 	m_ctx = ctx;
 	m_vertexProg = m_fragmentProg = NULL;
 
-	m_program = gGL->glCreateProgramObjectARB();
+	m_program = (GLhandleARB)gGL->glCreateProgram();
 
 	m_locVertexParams = -1;
 	m_locVertexBoneParams = -1;
@@ -925,7 +853,7 @@ CGLMShaderPair::~CGLMShaderPair( )
 {
 	if (m_program)
 	{
-		gGL->glDeleteObjectARB( (GLhandleARB)m_program );
+		gGL->glDeleteProgram( (GLuint)m_program );
 		m_program = 0;
 	}
 }
@@ -943,7 +871,7 @@ bool CGLMShaderPair::ValidateProgramPair()
 	
 	if ( !m_valid && m_bCheckLinkStatus )
 	{
-		bool bTimeShaderCompiles = (CommandLine()->FindParm( "-gl_time_shader_compiles" ) != 0);
+		static bool bTimeShaderCompiles = (CommandLine()->FindParm( "-gl_time_shader_compiles" ) != 0);
 		// If using "-gl_time_shader_compiles", keeps track of total cycle count spent on shader compiles.
 		CFastTimer shaderCompileTimer;
 		if (bTimeShaderCompiles)
@@ -953,7 +881,7 @@ bool CGLMShaderPair::ValidateProgramPair()
 
 		// check for success
 		GLint result = 0;
-		gGL->glGetObjectParameterivARB( m_program, GL_OBJECT_LINK_STATUS_ARB, &result );	// want GL_TRUE
+		gGL->glGetProgramiv( (GLuint)m_program, GL_LINK_STATUS, &result );	// want GL_TRUE
 		m_bCheckLinkStatus = false;
 
 		if (result == GL_TRUE)
@@ -969,45 +897,31 @@ bool CGLMShaderPair::ValidateProgramPair()
 			GLint laux = 0;
 
 			// do some digging
-			gGL->glGetObjectParameterivARB( m_program, GL_OBJECT_INFO_LOG_LENGTH_ARB, &length );
+			gGL->glGetProgramiv( (GLuint)m_program, GL_INFO_LOG_LENGTH, &length );
+			if ( length > 0 )
+			{
+				GLchar *logString = (GLchar *)malloc( length * sizeof(GLchar) );
+				gGL->glGetProgramInfoLog( (GLuint)m_program, length, &laux, logString );
 
-			GLcharARB *logString = (GLcharARB *)malloc( length * sizeof(GLcharARB) );
-			gGL->glGetInfoLogARB( m_program, length, &laux, logString );
-
-			GLMPRINTF( ("-D- ----- GLSL link failed: \n %s ", logString) );
-#if !GLM_FREE_SHADER_TEXT
-			char *vtemp = strdup( m_vertexProg->m_text );
-			vtemp[m_vertexProg->m_descs[kGLMGLSL].m_textOffset + m_vertexProg->m_descs[kGLMGLSL].m_textLength] = 0;
-
-			char *ftemp = strdup( m_fragmentProg->m_text );
-			ftemp[m_fragmentProg->m_descs[kGLMGLSL].m_textOffset + m_fragmentProg->m_descs[kGLMGLSL].m_textLength] = 0;
-
-			GLMPRINTF( ("-D- ----- GLSL vertex program selected: %08x (handle %08x)", m_vertexProg, m_vertexProg->m_descs[kGLMGLSL].m_object.glsl) );
-			GLMPRINTTEXT( (vtemp + m_vertexProg->m_descs[kGLMGLSL].m_textOffset, eDebugDump, GLMPRINTTEXT_NUMBEREDLINES) );
-
-			GLMPRINTF( ("-D- ----- GLSL fragment program selected: %08x (handle %08x)", m_fragmentProg, m_fragmentProg->m_descs[kGLMGLSL].m_object.glsl) );
-			GLMPRINTTEXT( (ftemp + m_fragmentProg->m_descs[kGLMGLSL].m_textOffset, eDebugDump, GLMPRINTTEXT_NUMBEREDLINES) );
-
-			free( ftemp );
-			free( vtemp );
-#endif
-			free( logString );
+				GLMPRINTF( ("-D- ----- GLSL link failed: \n %s ", logString) );
+				free( logString );
+			}
 
 			GLMPRINTF( ("-D- -----end-----") );
 		}
 
 		if (m_valid)
 		{
-			gGL->glUseProgram( m_program );
+			gGL->glUseProgram( (GLuint)m_program );
 
 			m_ctx->NewLinkedProgram();
 
-			m_locVertexParams = gGL->glGetUniformLocationARB( m_program, "vc" );
-			m_locVertexBoneParams = gGL->glGetUniformLocationARB( m_program, "vcbones" );
-			m_locVertexScreenParams = gGL->glGetUniformLocationARB( m_program, "vcscreen" );
+			m_locVertexParams = gGL->glGetUniformLocation( (GLuint)m_program, "vc" );
+			m_locVertexBoneParams = gGL->glGetUniformLocation( (GLuint)m_program, "vcbones" );
+			m_locVertexScreenParams = gGL->glGetUniformLocation( (GLuint)m_program, "vcscreen" );
 			m_nScreenWidthHeight = 0xFFFFFFFF;
 
-			m_locVertexInteger0 = gGL->glGetUniformLocationARB( m_program, "i0" );
+			m_locVertexInteger0 = gGL->glGetUniformLocation( (GLuint)m_program, "i0" );
 
 			m_bHasBoolOrIntUniforms = false;
 			if (m_locVertexInteger0 >= 0)
@@ -1017,7 +931,7 @@ bool CGLMShaderPair::ValidateProgramPair()
 			{
 				char buf[256];
 				V_snprintf( buf, sizeof(buf), "b%d", i );
-				m_locVertexBool[i] = gGL->glGetUniformLocationARB( m_program, buf );
+				m_locVertexBool[i] = gGL->glGetUniformLocation( (GLuint)m_program, buf );
 				if (m_locVertexBool[i] != -1)
 					m_bHasBoolOrIntUniforms = true;
 			}
@@ -1026,12 +940,12 @@ bool CGLMShaderPair::ValidateProgramPair()
 			{
 				char buf[256];
 				V_snprintf( buf, sizeof(buf), "fb%d", i );
-				m_locFragmentBool[i] = gGL->glGetUniformLocationARB( m_program, buf );
+				m_locFragmentBool[i] = gGL->glGetUniformLocation( (GLuint)m_program, buf );
 				if (m_locFragmentBool[i] != -1)
 					m_bHasBoolOrIntUniforms = true;
 			}
 
-			m_locFragmentParams = gGL->glGetUniformLocationARB( m_program, "pc" );
+			m_locFragmentParams = gGL->glGetUniformLocation( (GLuint)m_program, "pc" );
 
 			for (uint i = 0; i < kGLMNumProgramTypes; i++)
 			{
@@ -1053,7 +967,7 @@ bool CGLMShaderPair::ValidateProgramPair()
 					char buf[256];
 					V_snprintf( buf, sizeof(buf), "%cc[%i]", "vp"[i], j );
 					// Grab the handle of each array element, so we can more efficiently update array elements in the middle.
-					int l = m_UniformBufferParams[i][j] = gGL->glGetUniformLocationARB( m_program, buf );
+					int l = m_UniformBufferParams[i][j] = gGL->glGetUniformLocation( (GLuint)m_program, buf );
 					if (l < 0)
 						break;
 				}
@@ -1061,7 +975,7 @@ bool CGLMShaderPair::ValidateProgramPair()
 				m_NumUniformBufferParams[i] = j;
 			}
 
-			m_locFragmentFakeSRGBEnable = gGL->glGetUniformLocationARB( m_program, "flSRGBWrite" );
+			m_locFragmentFakeSRGBEnable = gGL->glGetUniformLocation( (GLuint)m_program, "flSRGBWrite" );
 			m_fakeSRGBEnableValue = -1.0f;
 
 			for (int sampler = 0; sampler < 16; sampler++)
@@ -1069,11 +983,11 @@ bool CGLMShaderPair::ValidateProgramPair()
 				char tmp[16];
 				sprintf( tmp, "sampler%d", sampler );	// sampler0 .. sampler1.. etc
 
-				GLint nLoc = gGL->glGetUniformLocationARB( m_program, tmp );
+				GLint nLoc = gGL->glGetUniformLocation( (GLuint)m_program, tmp );
 				m_locSamplers[sampler] = nLoc;
 				if (nLoc >= 0)
 				{
-					gGL->glUniform1iARB( nLoc, sampler );
+					gGL->glUniform1i( nLoc, sampler );
 				}
 			}
 		}
@@ -1111,7 +1025,8 @@ bool CGLMShaderPair::ValidateProgramPair()
 // glUseProgram() will be called as a side effect!
 bool CGLMShaderPair::SetProgramPair( CGLMProgram *vp, CGLMProgram *fp )
 {
-	bool bTimeShaderCompiles = (CommandLine()->FindParm( "-gl_time_shader_compiles" ) != 0);
+	static bool bTimeShaderCompiles = (CommandLine()->FindParm( "-gl_time_shader_compiles" ) != 0);
+	static bool bUseBinaryCache = (CommandLine()->FindParm( "-gldisablebinarycache" ) == 0);
 	// If using "-gl_time_shader_compiles", keeps track of total cycle count spent on shader compiles.
 	CFastTimer shaderCompileTimer;
 	if (bTimeShaderCompiles)
@@ -1121,12 +1036,6 @@ bool CGLMShaderPair::SetProgramPair( CGLMProgram *vp, CGLMProgram *fp )
 	
 	m_valid	= false;			// assume failure
 	
-	// No need to check that vp and fp are valid at this point (ie shader compile succeed)
-	// It is permissible to attach a shader object to a program before source code has been loaded
-	// into the shader object or before the shader object has been compiled. The program won't 
-	// link if one or more of the shader objects has not been successfully compiled.
-	// (Defer querying the compile and link status to take advantage of GLSL shaders
-	// building in parallels)
 	bool vpgood = (vp != NULL);
 	bool fpgood = (fp != NULL);
 	
@@ -1138,31 +1047,159 @@ bool CGLMShaderPair::SetProgramPair( CGLMProgram *vp, CGLMProgram *fp )
 
 	if ( vpgood && fpgood )
 	{
+		gGL->glUseProgram( 0 );
+
+		// cache/<driver key>/<vs label hash>/<ps label hash>.bin holds the linked program binary
+		char szCacheDir[MAX_PATH];
+		char szCacheFile[MAX_PATH];
+		if ( bUseBinaryCache )
+		{
+			V_strncpy( szCacheDir, "cache/", sizeof( szCacheDir ) );
+			V_strncat( szCacheDir, gGL->m_szShaderCacheKey, sizeof( szCacheDir ), 25 );
+			V_strncat( szCacheDir, "/", sizeof( szCacheDir ), 1 );
+			V_strncat( szCacheDir, vp->m_szLabelHash, sizeof( szCacheDir ), 25 );
+			V_strncpy( szCacheFile, szCacheDir, sizeof( szCacheFile ) );
+			V_strncat( szCacheFile, "/", sizeof( szCacheFile ), 1 );
+			V_strncat( szCacheFile, fp->m_szLabelHash, sizeof( szCacheFile ), 25 );
+			V_strncat( szCacheFile, ".bin", sizeof( szCacheFile ), 4 );
+
+			FileHandle_t hFile = g_pFullFileSystem->Open( szCacheFile, "rb" );
+			if ( hFile )
+			{
+				int nBinarySize = g_pFullFileSystem->Size( hFile ) - sizeof( gGL->m_ShaderCacheKeyData ) - sizeof( GLenum );
+				if ( nBinarySize >= 0 )
+				{
+					COpenGLEntryPoints::ShaderCacheKeyData_t key;
+					g_pFullFileSystem->Read( &key, sizeof( key ), hFile );
+					if ( !memcmp( &key, &gGL->m_ShaderCacheKeyData, sizeof( key ) ) )
+					{
+						GLenum nFormat;
+						g_pFullFileSystem->Read( &nFormat, sizeof( nFormat ), hFile );
+						g_pFullFileSystem->Read( s_ProgramBinary, nBinarySize, hFile );
+						g_pFullFileSystem->Close( hFile );
+
+						gGL->glProgramBinary( (GLuint)m_program, nFormat, s_ProgramBinary, nBinarySize );
+
+						GLint nLinked = 0;
+						gGL->glGetProgramiv( (GLuint)m_program, GL_LINK_STATUS, &nLinked );
+						if ( nLinked == GL_TRUE )
+						{
+							if (bTimeShaderCompiles)
+							{
+								shaderCompileTimer.End();
+								gShaderLinkTime += shaderCompileTimer.GetDuration();
+								gShaderLinkCount++;
+							}
+
+							m_bCheckLinkStatus = true;
+							m_vertexProg = vp;
+							m_fragmentProg = fp;
+							return true;
+						}
+
+						GLint nLogLength = 0;
+						gGL->glGetProgramiv( (GLuint)m_program, GL_INFO_LOG_LENGTH, &nLogLength );
+						if ( nLogLength > 0 )
+						{
+							GLchar *pLog = (GLchar *)malloc( nLogLength );
+							gGL->glGetProgramInfoLog( (GLuint)m_program, nLogLength, NULL, pLog );
+							Warning( "!-- ToGL, Program, Link Error: [%s/%s]\n%s\n", vp->m_labelName, fp->m_labelName, pLog );
+							if ( Plat_IsInDebugSession() )
+								DebuggerBreak();
+							free( pLog );
+						}
+					}
+					else
+					{
+						g_pFullFileSystem->Close( hFile );
+					}
+				}
+				else
+				{
+					g_pFullFileSystem->Close( hFile );
+				}
+			}
+		}
+
 		if ( vp->m_nCentroidMask != fp->m_nCentroidMask )
 		{
 			Warning( "CGLMShaderPair::SetProgramPair: Centroid masks differ at link time of vertex shader %s and pixel shader %s!\n", 
 				vp->m_shaderName, fp->m_shaderName );
 		}
 
-		// attempt link. but first, detach any previously attached programs
-		if (m_vertexProg)
+		// the text is LZSS-compressed by CGLMProgram::Compile when it fits
+		unsigned char vpText[ GLM_MAX_COMPRESSED_SHADER_TEXT ];
+		unsigned char fpText[ GLM_MAX_COMPRESSED_SHADER_TEXT ];
+		const GLchar *pVPText = (const GLchar *)vpText;
+		const GLchar *pFPText = (const GLchar *)fpText;
+		if ( !s_ShaderTextLZSS.Uncompress( (unsigned char *)vp->m_text, (unsigned char *)pVPText ) )
+			pVPText = vp->m_text + vp->m_descs[kGLMGLSL].m_textOffset;
+		if ( !s_ShaderTextLZSS.Uncompress( (unsigned char *)fp->m_text, (unsigned char *)pFPText ) )
+			pFPText = fp->m_text + fp->m_descs[kGLMGLSL].m_textOffset;
+
+		GLMShaderDesc *vpDesc = &vp->m_descs[kGLMGLSL];
+		GLMShaderDesc *fpDesc = &fp->m_descs[kGLMGLSL];
+
+		if ( vpDesc->m_object.glsl )
 		{
-			gGL->glDetachObjectARB(m_program, m_vertexProg->m_descs[kGLMGLSL].m_object.glsl);
-			m_vertexProg = NULL;			
+			gGL->glDeleteShader( (GLuint)vpDesc->m_object.glsl );
+			vpDesc->m_object.glsl = 0;
 		}
-		
-		if (m_fragmentProg)
+		if ( fpDesc->m_object.glsl )
 		{
-			gGL->glDetachObjectARB(m_program, m_fragmentProg->m_descs[kGLMGLSL].m_object.glsl);
-			m_fragmentProg = NULL;			
+			gGL->glDeleteShader( (GLuint)fpDesc->m_object.glsl );
+			fpDesc->m_object.glsl = 0;
 		}
-		
-		// now attach
-		
-		gGL->glAttachObjectARB( m_program, vp->m_descs[kGLMGLSL].m_object.glsl );
+
+		vpDesc->m_object.glsl = (GLhandleARB)gGL->glCreateShader( GL_VERTEX_SHADER );
+		fpDesc->m_object.glsl = (GLhandleARB)gGL->glCreateShader( GL_FRAGMENT_SHADER );
+		gGL->glShaderSource( (GLuint)vpDesc->m_object.glsl, 1, &pVPText, &vpDesc->m_textLength );
+		gGL->glShaderSource( (GLuint)fpDesc->m_object.glsl, 1, &pFPText, &fpDesc->m_textLength );
+		gGL->glCompileShader( (GLuint)vpDesc->m_object.glsl );
+		gGL->glCompileShader( (GLuint)fpDesc->m_object.glsl );
+
+		GLint nVPCompiled = 0;
+		gGL->glGetShaderiv( (GLuint)vpDesc->m_object.glsl, GL_COMPILE_STATUS, &nVPCompiled );
+		if ( nVPCompiled != GL_TRUE )
+		{
+			GLint nLogLength = 0;
+			gGL->glGetShaderiv( (GLuint)vpDesc->m_object.glsl, GL_INFO_LOG_LENGTH, &nLogLength );
+			if ( nLogLength > 0 )
+			{
+				GLchar *pLog = (GLchar *)malloc( nLogLength );
+				gGL->glGetShaderInfoLog( (GLuint)vpDesc->m_object.glsl, nLogLength, NULL, pLog );
+				gGL->glDeleteShader( (GLuint)vpDesc->m_object.glsl );
+				vpDesc->m_object.glsl = 0;
+				Warning( "!-- ToGL, Vertex Shader, Compile Error: [%s]\n%s\n", vp->m_labelName, pLog );
+				if ( Plat_IsInDebugSession() )
+					DebuggerBreak();
+				free( pLog );
+			}
+		}
+
+		GLint nFPCompiled = 0;
+		gGL->glGetShaderiv( (GLuint)fpDesc->m_object.glsl, GL_COMPILE_STATUS, &nFPCompiled );
+		if ( nFPCompiled != GL_TRUE )
+		{
+			GLint nLogLength = 0;
+			gGL->glGetShaderiv( (GLuint)fpDesc->m_object.glsl, GL_INFO_LOG_LENGTH, &nLogLength );
+			if ( nLogLength > 0 )
+			{
+				GLchar *pLog = (GLchar *)malloc( nLogLength );
+				gGL->glGetShaderInfoLog( (GLuint)fpDesc->m_object.glsl, nLogLength, NULL, pLog );
+				gGL->glDeleteShader( (GLuint)fpDesc->m_object.glsl );
+				fpDesc->m_object.glsl = 0;
+				Warning( "!-- ToGL, Fragment Shader, Compile Error: [%s]\n%s\n", fp->m_labelName, pLog );
+				if ( Plat_IsInDebugSession() )
+					DebuggerBreak();
+				free( pLog );
+			}
+		}
+
+		gGL->glAttachShader( (GLuint)m_program, (GLuint)vpDesc->m_object.glsl );
 		m_vertexProg = vp;
 
-		gGL->glAttachObjectARB( m_program, fp->m_descs[kGLMGLSL].m_object.glsl );
+		gGL->glAttachShader( (GLuint)m_program, (GLuint)fpDesc->m_object.glsl );
 		m_fragmentProg = fp;
 	
 		// force the locations for input attributes v0-vN to be at locations 0-N
@@ -1174,9 +1211,9 @@ bool CGLMShaderPair::SetProgramPair( CGLMProgram *vp, CGLMProgram *fp )
 			char tmp[16];
 			sprintf(tmp, "v%d", i);	// v0 v1 v2 ... et al
 				
-			gGL->glBindAttribLocationARB( m_program, i, tmp );
+			gGL->glBindAttribLocation( (GLuint)m_program, i, tmp );
 		}
-#if !GLM_FREE_SHADER_TEXT
+
 		if (CommandLine()->CheckParm("-dumpallshaders"))
 		{
 			// Dump all shaders, for debugging.
@@ -1188,11 +1225,58 @@ bool CGLMShaderPair::SetProgramPair( CGLMProgram *vp, CGLMProgram *fp )
 				fclose(pFile);
 			}
 		}
-#endif
 			
 		// now link
-		gGL->glLinkProgramARB( m_program );
+		gGL->glLinkProgram( (GLuint)m_program );
 		m_bCheckLinkStatus = true;
+
+		if ( bUseBinaryCache )
+		{
+			GLint nLinked = 0;
+			gGL->glGetProgramiv( (GLuint)m_program, GL_LINK_STATUS, &nLinked );
+			if ( nLinked == GL_TRUE )
+			{
+				GLint nBinaryLength = 0;
+				gGL->glGetProgramiv( (GLuint)m_program, GL_PROGRAM_BINARY_LENGTH, &nBinaryLength );
+				if ( nBinaryLength > 0 && nBinaryLength <= (GLint)sizeof( s_ProgramBinary ) )
+				{
+					GLenum nFormat;
+					gGL->glGetProgramBinary( (GLuint)m_program, nBinaryLength, NULL, &nFormat, s_ProgramBinary );
+
+					g_pFullFileSystem->CreateDirHierarchy( szCacheDir );
+					FileHandle_t hFile = g_pFullFileSystem->Open( szCacheFile, "wb" );
+					if ( hFile )
+					{
+						g_pFullFileSystem->Write( &gGL->m_ShaderCacheKeyData, sizeof( gGL->m_ShaderCacheKeyData ), hFile );
+						g_pFullFileSystem->Write( &nFormat, sizeof( nFormat ), hFile );
+						g_pFullFileSystem->Write( s_ProgramBinary, nBinaryLength, hFile );
+						g_pFullFileSystem->Close( hFile );
+					}
+				}
+			}
+			else
+			{
+				GLint nLogLength = 0;
+				gGL->glGetProgramiv( (GLuint)m_program, GL_INFO_LOG_LENGTH, &nLogLength );
+				if ( nLogLength > 0 )
+				{
+					GLchar *pLog = (GLchar *)malloc( nLogLength );
+					gGL->glGetProgramInfoLog( (GLuint)m_program, nLogLength, NULL, pLog );
+					Warning( "!-- ToGL, Program, Link Error: [%s/%s]\n%s\n", vp->m_labelName, fp->m_labelName, pLog );
+					if ( Plat_IsInDebugSession() )
+						DebuggerBreak();
+					free( pLog );
+				}
+			}
+		}
+
+		// the linked program keeps what it needs; the shader objects are rebuilt from text next time
+		gGL->glDetachShader( (GLuint)m_program, (GLuint)vpDesc->m_object.glsl );
+		gGL->glDetachShader( (GLuint)m_program, (GLuint)fpDesc->m_object.glsl );
+		gGL->glDeleteShader( (GLuint)vpDesc->m_object.glsl );
+		gGL->glDeleteShader( (GLuint)fpDesc->m_object.glsl );
+		vpDesc->m_object.glsl = 0;
+		fpDesc->m_object.glsl = 0;
 	}
 	else
 	{
@@ -1203,7 +1287,7 @@ bool CGLMShaderPair::SetProgramPair( CGLMProgram *vp, CGLMProgram *fp )
 	// Check shader validity at creation time.  This will cause the driver to not be able to
 	// multi-thread/defer shader compiles, but it is useful for getting error messages on the
 	// shader when it is compiled
-	bool bValidateShaderEarly = (CommandLine()->FindParm( "-gl_validate_shader_early" ) != 0);
+	static bool bValidateShaderEarly = (CommandLine()->FindParm( "-gl_validate_shader_early" ) != 0);
 	if (bValidateShaderEarly)
 	{
 		ValidateProgramPair();
