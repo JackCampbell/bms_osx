@@ -6,7 +6,8 @@ Crowbar AI server files (`files.txt`, from `briefs/crowbar-server-ai.txt`) again
 ```sh
 devtools/bytematch/bms/cb-ai/overlay.sh          # uncommitted overlay: requests/server-r2-*.patch + requests/cb-ai-*.patch
 P=devtools/bytematch/.venv-bms/bin/python CB=devtools/bytematch/bms/cb-ai/cb.py
-$P $CB build [tu-substr ...]     # compile in a persistent scout container -> game/server/obj_cbai/
+$P $CB build [tu-substr ...]     # compile in the lane's scout container (created on demand) -> game/server/obj_cbai/
+$P $CB stop                      # remove that container (no idle containers: run it after each compile session)
 $P $CB match [--json F] [...]    # per-TU exact functions/bytes against the manifest's retail functions
 $P $CB todo <tu-substr> [-a]     # retail functions of a TU with our status
 $P $CB rmiss <tu-substr ...>     # annotated retail disassembly of every non-exact function
@@ -21,7 +22,7 @@ devtools/bytematch/bms/cb-ai/overlay.sh -r       # remove the overlay before com
 | `vt.py CLASS` | retail vtable slots and bases (layouts lane data) |
 | `rodata.py ADDR [f/d/i/s]` | constants in retail `.rodata` |
 | `classify.py` | constants returned by plain retail `Classify()` bodies (Class_T evidence) |
-| `calls.py <tu> <mangled>` | call/vcall/string skeleton of one function, ours vs retail, aligned (finds structural differences when the instruction diff is misaligned) |
+| `calls.py <tu|obj.o> <mangled> [--diff]` | call/vcall/string skeleton of one function, ours vs retail, aligned (finds structural differences when the instruction diff is misaligned); `--diff` prints only the calls one side has |
 | `enumval.py HEADER FIRST [value/name ...]` | values of a sequential enum (schedules, conditions, Class_T, ...) |
 | `compile_cmd.txt` | the server lane's compile command (recipe r3) with `-std=gnu++11` |
 

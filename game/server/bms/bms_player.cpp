@@ -44,6 +44,10 @@
 #include "script_intro.h"
 #include "ammodef.h"
 #include "bms_ragdoll_manager.h"
+#include "autoaimsystem.h"
+#include "info_observer_menu.h"
+#include "logic_playerproxy.h"
+#include "npc_alien_slave.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -138,7 +142,7 @@ public:
 
 	virtual ~CBlackMesaRagdoll();
 
-	virtual int ObjectCaps( void ) { return BaseClass::ObjectCaps() & ~FCAP_ACROSS_TRANSITION; }
+	virtual int ObjectCaps( void ) { return BaseClass::ObjectCaps() | FCAP_DONT_SAVE; }
 	virtual int UpdateTransmitState() { return SetTransmitState( FL_EDICT_ALWAYS ); }
 
 	void PruneThink( void );
@@ -396,10 +400,12 @@ void CBlackMesaPlayer::StateEnter_ACTIVE(  )
 //-----------------------------------------------------------------------------
 Disposition_t CBlackMesaPlayer::IRelationType( CBaseEntity *pTarget )
 {
-	// TODO(decomp) needs CNPC_AlienSlave (declared only in npc_alienslave.cpp):
-	//	CNPC_AlienSlave *pSlave = dynamic_cast< CNPC_AlienSlave * >( pTarget );
-	//	if ( pSlave && !pSlave->IsPossessed() )
-	//		return D_LI;
+	CNPC_AlienSlave *pSlave = dynamic_cast< CNPC_AlienSlave * >( pTarget );
+	if ( pSlave )
+	{
+		if ( !pSlave->IsPossessed() )
+			return D_LI;
+	}
 	return BaseClass::IRelationType( pTarget );
 }
 
@@ -535,11 +541,10 @@ void CBlackMesaPlayer::OnSpokeConcept( AIConcept_t concept, AI_Response *respons
 //-----------------------------------------------------------------------------
 bool CBlackMesaPlayer::SpeakIfAllowed( AIConcept_t concept, SpeechPriorityType priority, const char *modifiers, char *pszOutResponseChosen, size_t bufsize, IRecipientFilter *filter )
 {
-	if ( !IsAlive() )
+	if ( !IsAlive() || !g_pGameRules->IsMultiplayer() )
+	{
 		return false;
-
-	if ( !g_pGameRules->IsMultiplayer() )
-		return false;
+	}
 
 	if ( priority < m_iCurrentSpeechPriority )
 	{
@@ -800,7 +805,7 @@ void CBlackMesaPlayer::GetCharacterModelData( const char *pszCharacter, const ch
 
 	if ( models.IsValidIndex( iIndex ) )
 	{
-		*ppszModel = STRING( models[iIndex].m_iszModel );
+		*ppszModel = STRING( (*ppData)->m_iszModel );
 	}
 }
 
@@ -1685,13 +1690,10 @@ void CBlackMesaPlayer::CmdJoinTeam( int iTeam )
 			return;
 		}
 
-		if ( iTeam != -2 )
+		if ( iTeam == -2 )
 		{
-			ChangeTeam( iTeam );
-			return;
+			iTeam = BlackMesaMPTeamplayGameRules()->GetTeamWithFewestPlayers();
 		}
-
-		iTeam = BlackMesaMPTeamplayGameRules()->GetTeamWithFewestPlayers();
 	}
 	else if ( g_pGameRules->IsMultiplayer() && BlackMesaMPGameRules() && iTeam > TEAM_SPECTATOR )
 	{
@@ -1767,17 +1769,19 @@ bool CBlackMesaPlayer::EquipLongJump( bool bSilent )
 //-----------------------------------------------------------------------------
 bool CBlackMesaPlayer::RemoveLongJump(  )
 {
-	if ( !m_JumpData.m_bHasJumpModule )
-		return false;
-
-	m_JumpData.m_bHasJumpModule = false;
-
-	if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+	if ( m_JumpData.m_bHasJumpModule )
 	{
-		SetBodygroup( FindBodygroupByName( "longjump" ), 0 );
+		m_JumpData.m_bHasJumpModule = false;
+
+		if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+		{
+			SetBodygroup( FindBodygroupByName( "longjump" ), 0 );
+		}
+
+		return true;
 	}
 
-	return true;
+	return false;
 }
 
 //-----------------------------------------------------------------------------
@@ -2425,16 +2429,6 @@ CBaseEntity				* CBlackMesaPlayer::FindNearestObservableTarget( Vector vecOrigin
 }
 
 //-----------------------------------------------------------------------------
-// TODO(decomp) move to the header of info_observer_menu.cpp once that lane exists.
-//-----------------------------------------------------------------------------
-class CInfoObserverMenu : public CPointEntity
-{
-public:
-	DECLARE_CLASS( CInfoObserverMenu, CPointEntity );
-
-	int m_nID;
-};
-
 void CBlackMesaPlayer::FindInitialObserverTarget(  )
 {
 	if ( m_bHoldingUse && g_pGameRules->IsMultiplayer() )
@@ -2447,7 +2441,7 @@ void CBlackMesaPlayer::FindInitialObserverTarget(  )
 			CInfoObserverMenu *pObserverMenu = static_cast< CInfoObserverMenu * >( gEntList.FindEntityByClassname( NULL, "info_observer_menu" ) );
 			while ( pObserverMenu )
 			{
-				if ( pObserverMenu->m_nID == iIndex )
+				if ( pObserverMenu->m_iObserverId == iIndex )
 				{
 					m_hObserverTarget.Set( pObserverMenu );
 					SetFOV( this, 100 );
@@ -2775,21 +2769,21 @@ Activity CBlackMesaPlayer::GetFlinchActivity(  )
 	switch ( LastHitGroup() )
 	{
 	case HITGROUP_HEAD:
-		return ACT_FLINCH_HEAD;
+		return ACT_GESTURE_FLINCH_HEAD;
 	case HITGROUP_CHEST:
-		return ACT_FLINCH_CHEST;
+		return ACT_GESTURE_FLINCH_CHEST;
 	case HITGROUP_STOMACH:
-		return ACT_FLINCH_STOMACH;
+		return ACT_GESTURE_FLINCH_STOMACH;
 	case HITGROUP_LEFTARM:
-		return ACT_FLINCH_LEFTARM;
+		return ACT_GESTURE_FLINCH_LEFTARM;
 	case HITGROUP_RIGHTARM:
-		return ACT_FLINCH_RIGHTARM;
+		return ACT_GESTURE_FLINCH_RIGHTARM;
 	case HITGROUP_LEFTLEG:
-		return ACT_FLINCH_LEFTLEG;
+		return ACT_GESTURE_FLINCH_LEFTLEG;
 	case HITGROUP_RIGHTLEG:
-		return ACT_FLINCH_RIGHTLEG;
+		return ACT_GESTURE_FLINCH_RIGHTLEG;
 	default:
-		return ACT_FLINCH_CHEST;
+		return ACT_GESTURE_FLINCH_CHEST;
 	}
 }
 
@@ -2916,7 +2910,7 @@ void CBlackMesaPlayer::UpdateDomination( CBaseEntity *pVictim )
 	if ( g_pGameRules && !g_pGameRules->IsMultiplayer() )
 		return;
 
-	if ( pVictim && pVictim->IsPlayer() && pVictim->entindex() != entindex() )
+	if ( pVictim && pVictim->IsPlayer() && entindex() != pVictim->entindex() )
 	{
 		if ( gpGlobals->teamplay && pVictim->GetTeamNumber() == GetTeamNumber() )
 			return;
@@ -3226,44 +3220,6 @@ void CBlackMesaPlayer::Splash(  )
 }
 
 //-----------------------------------------------------------------------------
-// TODO(decomp) Black Mesa's CLogicPlayerProxy (0x45c bytes, m_hPlayer at 0x458)
-// lives in its own TU; move this to that header once the lane exists.
-//-----------------------------------------------------------------------------
-class CLogicPlayerProxy : public CLogicalEntity
-{
-	DECLARE_CLASS( CLogicPlayerProxy, CLogicalEntity );
-
-private:
-
-	DECLARE_DATADESC();
-
-public:
-
-	COutputEvent m_OnJump;
-	COutputEvent m_OnDuck;
-	COutputEvent m_OnUnDuck;
-	COutputEvent m_OnFlashlightOn;
-	COutputEvent m_OnFlashlightOff;
-	COutputEvent m_PlayerHasAmmo;
-	COutputEvent m_PlayerHasNoAmmo;
-	COutputEvent m_PlayerDied;
-	COutputEvent m_PlayerMissedAR2AltFire;
-
-	COutputInt m_RequestedPlayerHealth;
-
-	void InputRequestPlayerHealth( inputdata_t &inputdata );
-	void InputSetPlayerHealth( inputdata_t &inputdata );
-	void InputRequestAmmoState( inputdata_t &inputdata );
-	void InputEnableCappedPhysicsDamage( inputdata_t &inputdata );
-	void InputDisableCappedPhysicsDamage( inputdata_t &inputdata );
-
-	void Activate ( void );
-
-	bool PassesDamageFilter( const CTakeDamageInfo &info );
-
-	EHANDLE m_hPlayer;
-};
-
 CLogicPlayerProxy		* CBlackMesaPlayer::GetPlayerProxy(  )
 {
 	CLogicPlayerProxy *pProxy = dynamic_cast< CLogicPlayerProxy * >( m_hPlayerProxy.Get() );
@@ -3416,20 +3372,6 @@ void CBlackMesaPlayer::UpdateWeaponPosture(  )
 }
 
 //-----------------------------------------------------------------------------
-// TODO(decomp) move to the header of autoaimsystem.cpp once that lane exists.
-//-----------------------------------------------------------------------------
-class IAutoAimSystem
-{
-public:
-	virtual ~IAutoAimSystem() {}
-
-	virtual bool	IsAutoAimEnabled() const = 0;
-	virtual bool	IsAutoAimAllowed() const = 0;
-	virtual int		GetAutoAimMode() const = 0;
-	virtual float	GetAutoAimScale() const = 0;
-};
-
-extern IAutoAimSystem *AutoAimSystem();
 extern bool IsPlayerHoldingItem( CBaseEntity *pEntity );
 
 //-----------------------------------------------------------------------------
@@ -3956,7 +3898,7 @@ void CBlackMesaPlayer::CreateAmmoBox(  )
 			if ( iAmmoType > 0 && iAmmoType < AMMO_MAX && m_hMyWeapons[i]->m_iClip1 > 0 )
 			{
 				int iMaxCarry = GetAmmoDef()->MaxCarry( iAmmoType );
-				ammo[iAmmoType].m_iAmount = MIN( ammo[iAmmoType].m_iAmount + m_hMyWeapons[i]->m_iClip1, iMaxCarry );
+				ammo[iAmmoType].m_iAmount = Min( ammo[iAmmoType].m_iAmount + m_hMyWeapons[i]->m_iClip1, iMaxCarry );
 			}
 		}
 
@@ -3966,7 +3908,7 @@ void CBlackMesaPlayer::CreateAmmoBox(  )
 			if ( iAmmoType > 0 && iAmmoType < AMMO_MAX && m_hMyWeapons[i]->m_iClip2 > 0 )
 			{
 				int iMaxCarry = GetAmmoDef()->MaxCarry( iAmmoType );
-				ammo[iAmmoType].m_iAmount = MIN( ammo[iAmmoType].m_iAmount + m_hMyWeapons[i]->m_iClip2, iMaxCarry );
+				ammo[iAmmoType].m_iAmount = Min( ammo[iAmmoType].m_iAmount + m_hMyWeapons[i]->m_iClip2, iMaxCarry );
 			}
 		}
 	}
@@ -4299,11 +4241,31 @@ int CBlackMesaPlayer::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 }
 
 //-----------------------------------------------------------------------------
+#include "bms_basedetenator.h"
+#include "weapon_frag.h"
+
 void CBlackMesaPlayer::Event_Killed( const CTakeDamageInfo &info )
 {
-	// TODO(decomp) retail first drops a live grenade when the active weapon is a primed
-	// weapon_frag (CBlackMesaBaseDetonator::Create( DETENATOR_FRAG, ... ) with the remaining
-	// fuse time); CWeapon_Frag is declared only in weapon_frag.cpp (weapons lane).
+	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
+	if ( pWeapon )
+	{
+		Activity nActivity = pWeapon->GetSequenceActivity( pWeapon->GetSequence() );
+		if ( pWeapon->GetWeaponID() == WEAPON_FRAG && ( nActivity == ACT_VM_PULLBACK_HIGH || nActivity == ACT_VM_PULLBACK_LOW ) )
+		{
+			CWeapon_Frag *pFrag = dynamic_cast< CWeapon_Frag * >( pWeapon );
+			if ( pFrag )
+			{
+				Vector vecVelocity( 0, 0, 0 );
+				Vector vecAngVelocity( 0, 0, 0 );
+				CBlackMesaBaseDetonator *pGrenade = CBlackMesaBaseDetonator::Create( DETENATOR_FRAG, vecVelocity, vecAngVelocity, this, NULL, CBlackMesaBaseDetonator::DETONATOR_THROW_ORIGIN_DEFAULT );
+				if ( pGrenade )
+				{
+					pFrag->m_flFuseTime = Max( pFrag->GetFuseTime() - ( gpGlobals->curtime - pFrag->m_flPrimeTime ), 0.0f );
+					pGrenade->SetDetonateTimer( pFrag->m_flFuseTime );
+				}
+			}
+		}
+	}
 
 	m_bHoldingUse = false;
 
@@ -4311,13 +4273,16 @@ void CBlackMesaPlayer::Event_Killed( const CTakeDamageInfo &info )
 
 	BaseClass::Event_Killed( info );
 
-	if ( !g_pGameRules->IsMultiplayer() )
+	if ( g_pGameRules->IsMultiplayer() )
+	{
+		if ( BlackMesaMPGameRules()->ShouldCanistersDropOnDeath() )
+		{
+			CreateAmmoBox();
+		}
+	}
+	else
 	{
 		RemoveAllItems( true );
-	}
-	else if ( BlackMesaMPGameRules()->ShouldCanistersDropOnDeath() )
-	{
-		CreateAmmoBox();
 	}
 
 	StateTransition( STATE_DYING );
@@ -4475,7 +4440,7 @@ void CBlackMesaPlayer::ValidateCurrentObserverTarget(  )
 		}
 	}
 
-	if ( m_hObserverTarget && !m_hObserverTarget->IsPlayer() && GetObserverMode() == OBS_MODE_IN_EYE )
+	if ( m_hObserverTarget && !m_hObserverTarget->IsPlayer() && m_iObserverMode == OBS_MODE_IN_EYE )
 	{
 		ForceObserverMode( OBS_MODE_CHASE );
 	}
@@ -4694,11 +4659,11 @@ const impactdamagetable_t & CBlackMesaPlayer::GetPhysicsImpactDamageTable(  )
 //-----------------------------------------------------------------------------
 void CBlackMesaPlayer::WaterMove(  )
 {
-	if ( ( GetWaterLevel() != WL_Eyes || CanBreatheUnderwater() ) && m_AirFinished < gpGlobals->curtime )
+	if ( GetWaterLevel() != WL_Eyes || CanBreatheUnderwater() )
 	{
-		SpeakSeizeDrowning();
+		if ( m_AirFinished < gpGlobals->curtime )
+			SpeakSeizeDrowning();
 	}
-
 	BaseClass::WaterMove();
 }
 

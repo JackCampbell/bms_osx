@@ -33,51 +33,31 @@
 #include "ai_node.h"
 #include "ai_hint.h"
 #include "bms_basedetenator.h"
+#include "bms_basegrenade.h"
+#include "gamesystem_tacticalawareness.h"
 #include "fmtstr.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
+FORCEINLINE bool IsValidPoint( const Vector &v ) { bool bValid = v.IsValid(); return v != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) && bValid; }
 
-// Declared by cb-world's gamesystem_tacticalawareness.cpp, which has no header yet.
-struct TacticalAwarenessEntry_t
-{
-	float m_flDistance;
-	float m_flDot;
-};
 
-class CGameSystemTacticalAwareness
-{
-public:
-	int FindTacticalAwarenessEntryIndex( const CBaseEntity *pEntity ) const;
-	const TacticalAwarenessEntry_t *GetTacticalAwarenessEntryByIndex( int iNode, int iEntry ) const;
-};
 
-CGameSystemTacticalAwareness *GameSystemTacticalAwareness();
 
-// Declared nowhere yet; the grenades derive from cb-weapons' CBlackMesaBaseDetonator.
-class CBlackMesaBaseGrenade : public CBlackMesaBaseDetonator
-{
-};
 
-// Defined in ai_network.cpp; ai_network.h only forward-declares the filter interface.
-abstract_class INodeListFilter
-{
-public:
-	virtual bool	NodeIsValid( CAI_Node &node ) = 0;
-	virtual float	NodeDistanceSqr( CAI_Node &node ) = 0;
-};
 
-class CNodeListFilterSimple : public INodeListFilter
-{
-public:
-	CNodeListFilterSimple( const Vector &pos );
 
-	virtual bool	NodeIsValid( CAI_Node &node );
-	virtual float	NodeDistanceSqr( CAI_Node &node );
 
-private:
-	Vector			m_vecPos;
-};
+
+
+
+
+
+
+
+
+
+
 
 ConVar npc_marines_melee_dmg( "npc_marines_melee_dmg", "0", 0 );
 ConVar npc_marines_melee_viewpunch( "npc_marines_melee_viewpunch", "0", 0 );
@@ -489,7 +469,7 @@ bool CAI_BaseMarine::MovementCost( int moveType, const Vector &vecStart, const V
 				float flPenalty = 0.0f;
 				if ( IsFinite( pEntry->m_flDot ) )
 				{
-					float flDistance = clamp( pEntry->m_flDistance, 0.0f, 512.0f );
+					float flDistance = Clamp( pEntry->m_flDistance, 0.0f, 512.0f );
 					flPenalty = ( pEntry->m_flDot + 1.0f ) * 0.5f * ( 512.0f - flDistance );
 				}
 				flCost += flPenalty;
@@ -513,9 +493,9 @@ bool CAI_BaseMarine::MovementCost( int moveType, const Vector &vecStart, const V
 		float flPenalty = 0.0f;
 		if ( IsFinite( pEntry->m_flDot ) )
 		{
-			float flDistance = clamp( pEntry->m_flDistance, 0.0f, 4096.0f );
+			float flDistance = Clamp( pEntry->m_flDistance, 0.0f, 4096.0f );
 			float flDot = MAX( pEntry->m_flDot, 0.0f );
-			flPenalty = sqrt( flDot ) * ( 4096.0f - flDistance );
+			flPenalty = sqrtf( flDot ) * ( 4096.0f - flDistance );
 		}
 
 		flCost += ( pEnemy == GetEnemy() ? 1.0f : 0.375f ) * flPenalty;
@@ -1070,7 +1050,7 @@ bool CAI_BaseMarine::PickTacticalLookTarget( AILookTargetArgs_t *pArgs )
 		bEnemyIsValidHeadTarget = true;
 	}
 
-	if ( vecSuppressionPoint != vec3_invalid && vecSuppressionPoint.IsValid() )
+	if ( IsValidPoint( vecSuppressionPoint ) )
 	{
 		pArgs->hTarget = NULL;
 		pArgs->vTarget = vecSuppressionPoint;
@@ -1099,7 +1079,7 @@ Vector CAI_BaseMarine::GetActualShootPosition( const Vector &shootOrigin )
 	Vector vecSuppressionPoint = GetSuppressionPoint();
 	Vector vecTarget = GetEnemyLKP();
 
-	if ( !FVisible( pEnemy ) && vecSuppressionPoint != vec3_invalid && vecSuppressionPoint.IsValid() )
+	if ( !FVisible( pEnemy ) && IsValidPoint( vecSuppressionPoint ) )
 		vecTarget = vecSuppressionPoint;
 
 	Vector vecEnemyOffset = pEnemy->BodyTarget( shootOrigin ) - pEnemy->GetAbsOrigin();
@@ -1332,21 +1312,21 @@ void CAI_BaseMarine::Event_Killed( const CTakeDamageInfo &info )
 		}
 	}
 
-	g_AiMarineChargeManager.m_ChargingMarines.FindAndRemove( this );
+	if ( g_AiMarineChargeManager.m_ChargingMarines.Find( this ) != g_AiMarineChargeManager.m_ChargingMarines.InvalidIndex() ) g_AiMarineChargeManager.m_ChargingMarines.FindAndRemove( this );
 
 	CTakeDamageInfo newInfo = info;
-	Vector vecForce = newInfo.GetDamageForce() * RandomFloat( 1.0f, 4.0f );
-	if ( vecForce != vec3_invalid && vecForce.IsValid() && vecForce.Length() > 0.0f )
-	{
-		float flLength = MIN( vecForce.Length(), 65536.0f );
-		VectorNormalize( vecForce );
-		vecForce *= flLength;
-	}
-	else
-	{
-		vecForce = vec3_origin;
-	}
-	newInfo.SetDamageForce( vecForce );
+	newInfo.SetDamageForce( newInfo.GetDamageForce() * RandomFloat( 1.0f, 4.0f ) );
+
+
+
+
+
+
+
+
+
+
+
 
 	BaseClass::Event_Killed( newInfo );
 }
@@ -1947,7 +1927,7 @@ bool CAI_BaseMarine::CanThrowGrenade( const Vector &vecTarget )
 
 bool CAI_BaseMarine::CheckCanAltFireTarget( const Vector &vecTarget )
 {
-	if ( vecTarget != vec3_invalid && vecTarget.IsValid() )
+	if ( IsValidPoint( vecTarget ) )
 	{
 		float flDist = ( EyePosition() - vecTarget ).Length();
 		if ( flDist >= 256 && flDist <= 2048 )
@@ -2017,7 +1997,7 @@ bool CAI_BaseMarine::CanAltFireEnemy( bool bUseFreeKnowledge )
 	{
 		vecTarget = pEnemy->EyePosition();
 	}
-	else if ( vecSuppressionPoint != vec3_invalid && vecSuppressionPoint.IsValid() )
+	else if ( IsValidPoint( vecSuppressionPoint ) )
 	{
 		vecTarget = vecSuppressionPoint;
 	}
@@ -2114,7 +2094,7 @@ int CAI_BaseMarine::TranslateSchedule( int scheduleType )
 
 			float flRange = RandomFloat( 256.0f, 768.0f );
 			float flVisibility = ( pEnemy && FVisible( pEnemy ) ) ? 1.0f : 0.25f;
-			float flFraction = clamp( flDist / ( flVisibility * flRange ), 0.0f, 1.0f );
+			float flFraction = Clamp( flDist / ( flVisibility * flRange ), 0.0f, 1.0f );
 
 			if ( RandomFloat( 0.0f, 1.0f ) < 1.0f - flFraction )
 				return SCHED_MARINE_PLAY_CAT_AND_MOUSE;
@@ -2198,7 +2178,7 @@ int CAI_BaseMarine::TranslateSchedule( int scheduleType )
 
 			float flRange = RandomFloat( 256.0f, 768.0f );
 			float flVisibility = ( pEnemy && FVisible( pEnemy ) ) ? 1.0f : 0.25f;
-			float flFraction = clamp( flDist / ( flVisibility * flRange ), 0.0f, 1.0f );
+			float flFraction = Clamp( flDist / ( flVisibility * flRange ), 0.0f, 1.0f );
 
 			if ( RandomFloat( 0.0f, 1.0f ) < 1.0f - flFraction )
 				return SCHED_MARINE_PLAY_CAT_AND_MOUSE;
@@ -2267,7 +2247,7 @@ bool CAI_BaseMarine::CanGrenadeEnemy( bool bUseFreeKnowledge )
 	{
 		vecTarget = pEnemy->EyePosition();
 	}
-	else if ( vecSuppressionPoint != vec3_invalid && vecSuppressionPoint.IsValid() )
+	else if ( IsValidPoint( vecSuppressionPoint ) )
 	{
 		vecTarget = vecSuppressionPoint;
 	}
@@ -2291,13 +2271,13 @@ float CAI_BaseMarine::GetMovementSpeedScale() const
 		{
 			float flSkill = 1.0f;
 			if ( g_pGameRules )
-				flSkill = clamp( (float)g_pGameRules->GetSkillLevel(), 1.0f, 3.0f );
+				flSkill = Clamp( (float)g_pGameRules->GetSkillLevel(), 1.0f, 3.0f );
 
-			float flFraction = ( flTimeSinceTag * sqrt( flSkill ) ) / flRecoveryTime;
+			float flFraction = ( flTimeSinceTag * sqrtf( flSkill ) ) / flRecoveryTime;
 			if ( flFraction < 1.0f )
 			{
-				flFraction = clamp( flFraction, 1.0f / 256.0f, 1.0f );
-				return ( ( flFraction * flFraction + flFraction ) * 0.5f - sqrt( flFraction ) ) / flSkill + sqrt( flFraction );
+				flFraction = Clamp( flFraction, 1.0f / 256.0f, 1.0f );
+				return ( ( flFraction * flFraction + flFraction ) * 0.5f - sqrtf( flFraction ) ) / flSkill + sqrtf( flFraction );
 			}
 		}
 	}
@@ -2668,7 +2648,7 @@ void CAI_BaseMarine::DeferSquadGrenades()
 
 void CAI_BaseMarine::DeferSquadAlternativeFire()
 {
-	float flNextAltFireTime = gpGlobals->curtime + RandomFloat( 2.0f, 5.0f ) - ( g_pGameRules->GetSkillLevel() - 1 ) * 0.75f;
+	float flNextAltFireTime = gpGlobals->curtime + RandomFloat( 3.0f, 7.5f ) - ( g_pGameRules->GetSkillLevel() - 1 ) * 0.75f;
 
 	ExecuteLambdaExpressionForEachMarine( [flNextAltFireTime, this]( CAI_BaseMarine *pMarine )
 	{
@@ -3011,8 +2991,8 @@ void CAI_BaseMarine::StartTask( const Task_t *pTask )
 			m_nShots = 0;
 			if ( pWeapon )
 			{
-				m_nShots = MAX( pWeapon->GetRandomBurst(), 1 );
-				m_flShotDelay = MAX( pWeapon->GetFireRate( WEAPON_ATTACK_PRIMARY ), 0.03125f );
+				m_nShots = Max( pWeapon->GetRandomBurst(), 1 );
+				m_flShotDelay = Max( pWeapon->GetFireRate( WEAPON_ATTACK_PRIMARY ), 0.03125f );
 				m_flStopAttackingTime = gpGlobals->curtime + RandomFloat( 0.125f, 0.375f ) + m_nShots * m_flShotDelay;
 			}
 		}
@@ -3147,7 +3127,7 @@ void CAI_BaseMarine::StartTask( const Task_t *pTask )
 	case TASK_MARINE_SUPPRESSION_PROTOCOL:
 		{
 			Vector vecSuppressionPoint = GetSuppressionPoint();
-			if ( vecSuppressionPoint != vec3_invalid && vecSuppressionPoint.IsValid() && CanThrowGrenade( vecSuppressionPoint ) )
+			if ( IsValidPoint( vecSuppressionPoint ) && CanThrowGrenade( vecSuppressionPoint ) )
 			{
 				AlertNearbyBuddies();
 				SpeakIfAllowed( "TLK_HG_THROW" );
@@ -3161,7 +3141,7 @@ void CAI_BaseMarine::StartTask( const Task_t *pTask )
 
 	case TASK_MARINE_STORE_REASONABLE_SUPPRESSION_POINT_IN_SAVEPOSITION:
 		{
-			if ( m_vecLastReasonableSuppressionPoint == vec3_invalid || !m_vecLastReasonableSuppressionPoint.IsValid() )
+			if ( !IsValidPoint( m_vecLastReasonableSuppressionPoint ) )
 			{
 				TaskFail( FAIL_NO_SHOOT );
 				return;
@@ -3333,7 +3313,7 @@ void CAI_BaseMarine::RunTask( const Task_t *pTask )
 			{
 				vecTarget = pEnemy->GetAbsOrigin();
 			}
-			else if ( vecSuppressionPoint != vec3_invalid && vecSuppressionPoint.IsValid() )
+			else if ( IsValidPoint( vecSuppressionPoint ) )
 			{
 				vecTarget = vecSuppressionPoint;
 			}
@@ -3343,9 +3323,10 @@ void CAI_BaseMarine::RunTask( const Task_t *pTask )
 			if ( gpGlobals->curtime < m_flNextAttack )
 				break;
 
-			Vector2D vecToTarget = ( vecTarget - GetAbsOrigin() ).AsVector2D();
-			Vector2DNormalize( vecToTarget );
-			if ( DotProduct2D( vecToTarget, BodyDirection2D().AsVector2D() ) <= 0.9659258f )
+			Vector los = vecTarget - GetAbsOrigin();
+			los.z = 0;
+			VectorNormalize( los );
+			if ( DotProduct( los, BodyDirection2D() ) <= 0.9659258f )
 				break;
 
 			if ( WeaponLOSCondition( EyePosition(), vecTarget + EyePosition() - GetAbsOrigin(), false ) && m_nShots-- > 0 )
@@ -3385,7 +3366,7 @@ void CAI_BaseMarine::RunTask( const Task_t *pTask )
 						{
 							m_flNextAttack = gpGlobals->curtime;
 
-							if ( vecSuppressionPoint != vec3_invalid && vecSuppressionPoint.IsValid() && CanThrowGrenade( vecSuppressionPoint ) )
+							if ( IsValidPoint( vecSuppressionPoint ) && CanThrowGrenade( vecSuppressionPoint ) )
 							{
 								AlertNearbyBuddies();
 								SpeakIfAllowed( "TLK_HG_THROW" );
@@ -3399,7 +3380,7 @@ void CAI_BaseMarine::RunTask( const Task_t *pTask )
 							if ( pWeapon )
 							{
 								m_nShots = MAX( pWeapon->m_iClip1, 1 );
-								m_flShotDelay = MAX( pWeapon->GetFireRate( WEAPON_ATTACK_PRIMARY ), 0.03125f );
+								m_flShotDelay = Max( pWeapon->GetFireRate( WEAPON_ATTACK_PRIMARY ), 0.03125f );
 								AlertNearbyBuddies();
 								SpeakIfAllowed( "TLK_HG_TAUNT" );
 							}
@@ -3424,7 +3405,7 @@ void CAI_BaseMarine::RunTask( const Task_t *pTask )
 						vecCoverPos.Invalidate();
 					}
 
-					if ( vecCoverPos == vec3_invalid || !vecCoverPos.IsValid() || !GetNavigator()->SetGoal( AI_NavGoal_t( vecCoverPos ), AIN_CLEAR_PREVIOUS_STATE ) )
+					if ( !IsValidPoint( vecCoverPos ) || !GetNavigator()->SetGoal( AI_NavGoal_t( vecCoverPos ), AIN_CLEAR_PREVIOUS_STATE ) )
 					{
 						if ( !GetNavigator()->SetRandomGoal( 384.0f ) )
 						{
@@ -3462,7 +3443,7 @@ void CAI_BaseMarine::RunTask( const Task_t *pTask )
 				{
 					vecTarget = pEnemy->GetAbsOrigin();
 				}
-				else if ( vecSuppressionPoint != vec3_invalid && vecSuppressionPoint.IsValid() )
+				else if ( IsValidPoint( vecSuppressionPoint ) )
 				{
 					vecTarget = vecSuppressionPoint;
 				}
@@ -3471,9 +3452,10 @@ void CAI_BaseMarine::RunTask( const Task_t *pTask )
 
 				if ( pTask->iTask == TASK_MARINE_PLAY_CAT_AND_MOUSE && !GetNavigator()->IsGoalActive() && gpGlobals->curtime >= m_flNextAttack )
 				{
-					Vector2D vecToTarget = ( vecTarget - GetAbsOrigin() ).AsVector2D();
-					Vector2DNormalize( vecToTarget );
-					if ( DotProduct2D( vecToTarget, BodyDirection2D().AsVector2D() ) > 0.9659258f )
+					Vector los = vecTarget - GetAbsOrigin();
+					los.z = 0;
+					VectorNormalize( los );
+					if ( DotProduct( los, BodyDirection2D() ) > 0.9659258f )
 					{
 						if ( WeaponLOSCondition( EyePosition(), vecTarget + EyePosition() - GetAbsOrigin(), false ) && m_nShots-- > 0 )
 						{
@@ -3513,11 +3495,11 @@ void CAI_BaseMarine::RunTask( const Task_t *pTask )
 // Purpose: 
 //-----------------------------------------------------------------------------
 Vector CAI_BaseMarine::GetSuppressionPoint()
-{
-	if ( gpGlobals->curtime > m_flNextSuppressionPointUpdate )
+{	float flCurTime = gpGlobals->curtime;
+	if ( flCurTime > m_flNextSuppressionPointUpdate )
 	{
 		m_vecSuppressionPoint.Invalidate();
-		m_flNextSuppressionPointUpdate = gpGlobals->curtime + RandomFloat( 0.375f, 0.75f );
+		m_flNextSuppressionPointUpdate = flCurTime + RandomFloat( 0.375f, 0.75f );
 
 		CBaseCombatCharacter *pEnemy = GetEnemyCombatCharacterPointer();
 		if ( pEnemy )
@@ -3532,12 +3514,12 @@ Vector CAI_BaseMarine::GetSuppressionPoint()
 			Vector vecCenter = ( pEnemy->EyePosition() + pEnemy->GetAbsOrigin() ) * 0.5f;
 
 			CNodeListFilterSimple filter( vecCenter );
-			Vector vecMins = vecCenter - Vector( flRadius, flRadius, 96.0f );
-			Vector vecMaxs = vecCenter + Vector( flRadius, flRadius, 96.0f );
+
+
 
 			AI_NearNode_t nodes[16];
 			CNodeList list( nodes, ARRAYSIZE( nodes ) );
-			g_pBigAINet->ListNodesInBox( list, ARRAYSIZE( nodes ), vecMins, vecMaxs, &filter );
+			g_pBigAINet->ListNodesInBox( list, ARRAYSIZE( nodes ), vecCenter - Vector( flRadius, flRadius, 96.0f ), vecCenter + Vector( flRadius, flRadius, 96.0f ), &filter );
 
 			CUtlVector<Vector> candidates( 0, ARRAYSIZE( nodes ) );
 			while ( list.Count() )
@@ -3560,16 +3542,16 @@ Vector CAI_BaseMarine::GetSuppressionPoint()
 
 			if ( candidates.Count() )
 			{
-				int iCandidate = Floor2Int( sqrt( RandomFloat( 0.0f, candidates.Count() - 1 ) ) + 0.5f );
+				int iCandidate = (int)floorf( sqrtf( RandomFloat( 0.0f, candidates.Count() - 1 ) ) + 0.5f );
 				Vector vecCandidate = candidates[iCandidate];
 
-				float flFraction = clamp( ( vecCenter - EyePosition() ).Length() / flRadius * 0.5f, 0.0f, 1.0f );
+				float flFraction = Clamp( ( vecCenter - EyePosition() ).Length() / flRadius * 0.5f, 0.0f, 1.0f );
 				m_vecSuppressionPoint = vecCenter + ( vecCandidate - vecCenter ) * flFraction;
 			}
 		}
 	}
 
-	if ( m_vecSuppressionPoint != vec3_invalid && m_vecSuppressionPoint.IsValid() )
+	if ( IsValidPoint( m_vecSuppressionPoint ) )
 	{
 		m_vecLastReasonableSuppressionPoint = m_vecSuppressionPoint;
 	}

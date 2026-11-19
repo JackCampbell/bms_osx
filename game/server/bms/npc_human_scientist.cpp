@@ -2,7 +2,9 @@
 
 #include "cbase.h"
 #include "ai_behavior_heal.h"
+#include "ai_behavior_fear.h"
 #include "ai_basecolleague.h"
+#include "props.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -18,11 +20,28 @@ class CScientist_BehaviorHeal : public CAI_BehaviorHeal
 public:
 	DECLARE_CLASS( CScientist_BehaviorHeal, CAI_BehaviorHeal );
 
-	virtual bool CanSelectSchedule();
-	virtual CBaseEntity * FindHealTarget();
-	virtual void OnHealTarget( CBaseEntity* a0 );
+	CScientist_BehaviorHeal()
+	{
+		m_pHealTarget = NULL;
+	}
 
-private:
+	virtual bool CanSelectSchedule()
+	{
+		if ( !m_pHealTarget )
+			return false;
+
+		return BaseClass::CanSelectSchedule();
+	}
+
+	virtual CBaseEntity *FindHealTarget();
+
+	virtual void OnHealTarget( CBaseEntity *pTarget )
+	{
+		BaseClass::OnHealTarget( pTarget );
+		m_pHealTarget = NULL;
+	}
+
+	CBaseEntity *m_pHealTarget;
 };
 
 static int AE_TOGGLE_SYRINGE;
@@ -33,24 +52,121 @@ public:
 	DECLARE_CLASS( CNPC_Human_Scientist, CAI_BaseColleague );
 	DECLARE_DATADESC();
 
-	virtual void Spawn();
-	virtual void Precache();
+	virtual void Spawn()
+	{
+		BaseClass::Spawn();
+
+		SetHealth( sk_human_scientist_health.GetFloat() );
+		SetMaxHealth( sk_human_scientist_health.GetFloat() );
+
+		CapabilitiesRemove( bits_CAP_USE_WEAPONS );
+		CapabilitiesRemove( bits_CAP_FRIENDLY_DMG_IMMUNE );
+
+		NPCInit();
+
+		m_HealBehavior.SetHealAmount( sk_human_scientist_health.GetInt() );
+		m_HealBehavior.SetHealthThreshold( sk_human_scientist_min_target_health.GetFloat() );
+		m_HealBehavior.SetHealRearmTime( sk_human_scientist_heal_recharge_time.GetFloat() );
+		m_HealBehavior.SetMaxHealDistance( sk_human_scientist_heal_distance.GetFloat() );
+	}
+
+	virtual void Precache()
+	{
+		PrecacheScriptSound( "NPC_Scientist.Death" );
+
+		BaseClass::Precache();
+
+		SelectModel();
+		PropBreakablePrecacheAll( GetModelName() );
+	}
+
 	virtual Class_T Classify();
-	virtual void Event_Killed( CTakeDamageInfo const& a0 );
-	virtual void Use( CBaseEntity* a0, CBaseEntity* a1, USE_TYPE a2, float a3 );
-	virtual bool Weapon_CanUse( CBaseCombatWeapon* a0 );
-	virtual void DeathSound( CTakeDamageInfo const& a0 );
-	virtual void SpeakSentence( int a0 );
+
+	virtual void Event_Killed( const CTakeDamageInfo &info )
+	{
+		m_HealBehavior.OnKilled();
+		BaseClass::Event_Killed( info );
+	}
+
+	virtual void Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
+	{
+		if ( m_HealBehavior.ShouldHealTarget( pActivator ) )
+		{
+			m_HealBehavior.m_pHealTarget = pActivator;
+			if ( m_HealBehavior.CanSelectSchedule() )
+			{
+				m_HealBehavior.m_pHealTarget = pActivator;
+				return;
+			}
+
+			m_HealBehavior.m_pHealTarget = NULL;
+		}
+
+		BaseClass::Use( pActivator, pCaller, useType, value );
+	}
+
+	virtual bool Weapon_CanUse( CBaseCombatWeapon *pWeapon );
+
+	virtual void DeathSound( const CTakeDamageInfo &info )
+	{
+		if ( IsEFlagSet( EFL_IS_BEING_LIFTED_BY_BARNACLE ) )
+			return;
+
+		EmitSound( "NPC_Scientist.Death" );
+	}
+
+	virtual void SpeakSentence( int sentenceType )
+	{
+		if ( sentenceType == 2 )
+		{
+			Speak( "TLK_HEAL" );
+			return;
+		}
+
+		BaseClass::SpeakSentence( sentenceType );
+	}
+
 	virtual bool ShouldLookForBetterWeapon();
-	virtual bool CreateBehaviors();
-	virtual bool ShouldBehaviorSelectSchedule( CAI_BehaviorBase* a0 );
-	virtual void SelectModel();
-	virtual bool IgnorePlayerPushing();
+
+	virtual bool CreateBehaviors()
+	{
+		AddBehavior( &m_FearBehavior );
+		AddBehavior( &m_HealBehavior );
+
+		return BaseClass::CreateBehaviors();
+	}
+
+	virtual bool ShouldBehaviorSelectSchedule( CAI_BehaviorBase *pBehavior )
+	{
+		if ( pBehavior == &m_HealBehavior )
+		{
+			if ( GetEnemy() || m_FearBehavior.CanSelectSchedule() || HasCondition( COND_HEAR_DANGER ) )
+				return false;
+
+			if ( IsPredisaster() || IsProvoked() )
+				return false;
+		}
+
+		return true;
+	}
+	virtual void SelectModel()
+	{
+		if ( GetModelName() == NULL_STRING )
+		{
+			SetModelName( AllocPooledString( "models/humans/scientist.mdl" ) );
+		}
+	}
+
+	virtual bool IgnorePlayerPushing()
+	{
+		return ( BaseClass::IgnorePlayerPushing() || m_HealBehavior.IsHealing() );
+	}
 
 	DEFINE_CUSTOM_AI;
 
-private:
-	char	m_pad[5544 - sizeof( CAI_BaseColleague ) - 1];
+protected:
+	CAI_FearBehavior		m_FearBehavior;		// 0x1544
+	CScientist_BehaviorHeal	m_HealBehavior;		// 0x157c
 	// sizeof 5544 (0x15a8)
 };
 
@@ -59,13 +175,25 @@ class CNPC_Human_Scientist_Female : public CNPC_Human_Scientist
 public:
 	DECLARE_CLASS( CNPC_Human_Scientist_Female, CNPC_Human_Scientist );
 
-	virtual void Precache();
-	virtual void DeathSound( CTakeDamageInfo const& a0 );
-	virtual void SelectModel();
+	virtual void Precache()
+	{
+		PrecacheScriptSound( "NPC_Scientist_Female.Death" );
 
-private:
-	char	m_pad[5544 - sizeof( CNPC_Human_Scientist )];
-	// sizeof 5544 (0x15a8)
+		BaseClass::Precache();
+	}
+
+	virtual void DeathSound( const CTakeDamageInfo &info )
+	{
+		if ( IsEFlagSet( EFL_IS_BEING_LIFTED_BY_BARNACLE ) )
+			return;
+
+		EmitSound( "NPC_Scientist_Female.Death" );
+	}
+
+	virtual void SelectModel()
+	{
+		SetModelName( AllocPooledString( "models/humans/scientist_female.mdl" ) );
+	}
 };
 
 class CNPC_Eli : public CNPC_Human_Scientist
@@ -73,12 +201,15 @@ class CNPC_Eli : public CNPC_Human_Scientist
 public:
 	DECLARE_CLASS( CNPC_Eli, CNPC_Human_Scientist );
 
-	virtual bool CreateBehaviors();
-	virtual void SelectModel();
+	virtual bool CreateBehaviors()
+	{
+		return CAI_BaseColleague::CreateBehaviors();
+	}
 
-private:
-	char	m_pad[5544 - sizeof( CNPC_Human_Scientist )];
-	// sizeof 5544 (0x15a8)
+	virtual void SelectModel()
+	{
+		SetModelName( AllocPooledString( "models/humans/scientist_eli.mdl" ) );
+	}
 };
 
 class CNPC_Kleiner : public CNPC_Human_Scientist
@@ -86,128 +217,22 @@ class CNPC_Kleiner : public CNPC_Human_Scientist
 public:
 	DECLARE_CLASS( CNPC_Kleiner, CNPC_Human_Scientist );
 
-	virtual bool CreateBehaviors();
-	virtual void SelectModel();
+	virtual bool CreateBehaviors()
+	{
+		return CAI_BaseColleague::CreateBehaviors();
+	}
 
-private:
-	char	m_pad[5544 - sizeof( CNPC_Human_Scientist )];
-	// sizeof 5544 (0x15a8)
+	virtual void SelectModel()
+	{
+		SetModelName( AllocPooledString( "models/humans/scientist_kliener.mdl" ) );
+	}
 };
 
-bool CScientist_BehaviorHeal::CanSelectSchedule()
-{
-	return BaseClass::CanSelectSchedule();
-}
+AI_BEGIN_CUSTOM_NPC( npc_cnpc_human_scientist, CNPC_Human_Scientist )
 
-CBaseEntity * CScientist_BehaviorHeal::FindHealTarget()
-{
-	return BaseClass::FindHealTarget();
-}
+	DECLARE_ANIMEVENT( AE_TOGGLE_SYRINGE )
 
-void CScientist_BehaviorHeal::OnHealTarget( CBaseEntity* a0 )
-{
-	BaseClass::OnHealTarget( a0 );
-}
-
-void CNPC_Human_Scientist::Spawn()
-{
-	BaseClass::Spawn();
-}
-
-void CNPC_Human_Scientist::Precache()
-{
-	BaseClass::Precache();
-}
-
-Class_T CNPC_Human_Scientist::Classify()
-{
-	return BaseClass::Classify();
-}
-
-void CNPC_Human_Scientist::Event_Killed( CTakeDamageInfo const& a0 )
-{
-	BaseClass::Event_Killed( a0 );
-}
-
-void CNPC_Human_Scientist::Use( CBaseEntity* a0, CBaseEntity* a1, USE_TYPE a2, float a3 )
-{
-	BaseClass::Use( a0, a1, a2, a3 );
-}
-
-bool CNPC_Human_Scientist::Weapon_CanUse( CBaseCombatWeapon* a0 )
-{
-	return BaseClass::Weapon_CanUse( a0 );
-}
-
-void CNPC_Human_Scientist::DeathSound( CTakeDamageInfo const& a0 )
-{
-	BaseClass::DeathSound( a0 );
-}
-
-void CNPC_Human_Scientist::SpeakSentence( int a0 )
-{
-	BaseClass::SpeakSentence( a0 );
-}
-
-bool CNPC_Human_Scientist::ShouldLookForBetterWeapon()
-{
-	return BaseClass::ShouldLookForBetterWeapon();
-}
-
-bool CNPC_Human_Scientist::CreateBehaviors()
-{
-	return BaseClass::CreateBehaviors();
-}
-
-bool CNPC_Human_Scientist::ShouldBehaviorSelectSchedule( CAI_BehaviorBase* a0 )
-{
-	return BaseClass::ShouldBehaviorSelectSchedule( a0 );
-}
-
-void CNPC_Human_Scientist::SelectModel()
-{
-	BaseClass::SelectModel();
-}
-
-bool CNPC_Human_Scientist::IgnorePlayerPushing()
-{
-	return BaseClass::IgnorePlayerPushing();
-}
-
-void CNPC_Human_Scientist_Female::Precache()
-{
-	BaseClass::Precache();
-}
-
-void CNPC_Human_Scientist_Female::DeathSound( CTakeDamageInfo const& a0 )
-{
-	BaseClass::DeathSound( a0 );
-}
-
-void CNPC_Human_Scientist_Female::SelectModel()
-{
-	BaseClass::SelectModel();
-}
-
-bool CNPC_Eli::CreateBehaviors()
-{
-	return CAI_BaseColleague::CreateBehaviors();
-}
-
-void CNPC_Eli::SelectModel()
-{
-	BaseClass::SelectModel();
-}
-
-bool CNPC_Kleiner::CreateBehaviors()
-{
-	return CAI_BaseColleague::CreateBehaviors();
-}
-
-void CNPC_Kleiner::SelectModel()
-{
-	BaseClass::SelectModel();
-}
+AI_END_CUSTOM_NPC()
 
 // Generated by devtools/bytematch/bms/datatables/cppgen.py from server_srv.so.
 // Items are in retail construction order.
@@ -227,9 +252,22 @@ LINK_ENTITY_TO_CLASS( npc_human_scientist_kleiner, CNPC_Kleiner );	// sizeof 554
 
 LINK_ENTITY_TO_CLASS( npc_kleiner, CNPC_Kleiner );	// sizeof 5544
 
-AI_BEGIN_CUSTOM_NPC( npc_cnpc_human_scientist, CNPC_Human_Scientist )
+CBaseEntity *CScientist_BehaviorHeal::FindHealTarget()
+{
+	return m_pHealTarget;
+}
 
-	DECLARE_ANIMEVENT( AE_TOGGLE_SYRINGE )
+Class_T CNPC_Human_Scientist::Classify()
+{
+	return IsGameEndAlly() ? CLASS_PLAYER_ALLY_VITAL : CLASS_HUMAN_PASSIVE;
+}
 
-AI_END_CUSTOM_NPC()
+bool CNPC_Human_Scientist::Weapon_CanUse( CBaseCombatWeapon *pWeapon )
+{
+	return false;
+}
 
+bool CNPC_Human_Scientist::ShouldLookForBetterWeapon()
+{
+	return false;
+}

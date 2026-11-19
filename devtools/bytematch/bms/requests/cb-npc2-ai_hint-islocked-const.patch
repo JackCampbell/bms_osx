@@ -1,0 +1,37 @@
+diff --git a/game/server/ai_hint.cpp b/game/server/ai_hint.cpp
+index c0014220..37f9b5b7 100644
+--- a/game/server/ai_hint.cpp
++++ b/game/server/ai_hint.cpp
+@@ -1103,7 +1103,7 @@ void CAI_Hint::Unlock( float delay )
+ // Input  :
+ // Output :
+ //-----------------------------------------------------------------------------
+-bool CAI_Hint::IsLockedBy(  CBaseEntity *pNPC )
++bool CAI_Hint::IsLockedBy(  CBaseEntity *pNPC ) const
+ {
+ 	return (m_hHintOwner == pNPC);
+ };
+@@ -1113,7 +1113,7 @@ bool CAI_Hint::IsLockedBy(  CBaseEntity *pNPC )
+ // Input  :
+ // Output :
+ //-----------------------------------------------------------------------------
+-bool CAI_Hint::IsLocked( void )
++bool CAI_Hint::IsLocked( void ) const
+ {
+ 	if (m_NodeData.iDisabled)
+ 	{
+diff --git a/game/server/ai_hint.h b/game/server/ai_hint.h
+index 89daef3d..4eb90e27 100644
+--- a/game/server/ai_hint.h
++++ b/game/server/ai_hint.h
+@@ -273,8 +273,8 @@ public:
+ 	// Interface for specific nodes
+ 	bool				Lock( CBaseEntity *pNPC );			// Makes unavailable for hints
+ 	void				Unlock( float delay = 0.0 );		// Makes available for hints after delay
+-	bool				IsLocked(void);						// Whether this node is available for use.
+-	bool				IsLockedBy( CBaseEntity *pNPC );	// Whether this node is available for use.
++	bool				IsLocked(void) const;						// Whether this node is available for use.
++	bool				IsLockedBy( CBaseEntity *pNPC ) const;	// Whether this node is available for use.
+ 	void				GetPosition(CBaseCombatCharacter *pBCC, Vector *vPosition);
+ 	void				GetPosition( Hull_t hull, Vector *vPosition );
+ 	Vector				GetDirection( void );

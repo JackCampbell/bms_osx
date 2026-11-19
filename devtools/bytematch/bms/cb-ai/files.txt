@@ -62,3 +62,4 @@ game/server/bms/coop/director_spawners.cpp
 game/server/bms/coop/director_spawn_object.cpp
 game/server/bms/squadmanagersystem.cpp
 game/server/bms/targetmotionevent.cpp
+game/server/bms/npc_alien_slave.cpp

@@ -38,8 +38,9 @@ void CC_NewXog_Picker_print_Selection()
 	if ( selectedNewXogEntity->ClassMatches( "newxog_volume" ) )
 		pszType = "New Xog Volume";
 
+	const Vector &vecOrigin = selectedNewXogEntity->GetAbsOrigin();
 	Msg( "XogEditor>> Selected Xog Type - %s  \n  Name - %s \n Position - %g %g %g", pszType, STRING( selectedNewXogEntity->GetEntityName() ),
-		selectedNewXogEntity->GetAbsOrigin().x, selectedNewXogEntity->GetAbsOrigin().y, selectedNewXogEntity->GetAbsOrigin().z );
+		vecOrigin.x, vecOrigin.y, vecOrigin.z );
 }
 
 void CC_NewXog_Picker_selection_Lock_Global()
@@ -304,10 +305,10 @@ void CNewXogGlobal::TurnOff()
 
 void CNewXogGlobal::Toggle()
 {
-	if ( m_bEnabled )
-		TurnOff();
-	else
+	if ( !m_bEnabled )
 		TurnOn();
+	else
+		TurnOff();
 }
 
 void CNewXogGlobal::InputToggle( inputdata_t &inputdata )
@@ -791,10 +792,10 @@ void CNewXogVolume::TurnOff()
 
 void CNewXogVolume::Toggle()
 {
-	if ( m_bEnabled )
-		TurnOff();
-	else
+	if ( !m_bEnabled )
 		TurnOn();
+	else
+		TurnOff();
 }
 
 void CNewXogVolume::InputToggle( inputdata_t &inputdata )

@@ -7,21 +7,10 @@
 
 #include "cbase.h"
 #include "player.h"
+#include "info_observer_menu.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
-class CInfoObserverMenu : public CBaseEntity
-{
-public:
-	DECLARE_CLASS( CInfoObserverMenu, CBaseEntity );
-	DECLARE_DATADESC();
-	DECLARE_SERVERCLASS();
-
-	virtual int UpdateTransmitState();
-
-	int m_iObserverId;
-};
 
 LINK_ENTITY_TO_CLASS( info_observer_menu, CInfoObserverMenu );
 

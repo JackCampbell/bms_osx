@@ -18,16 +18,24 @@ public:
 	DECLARE_CLASS( CAI_BaseSwimmer, CAI_BaseFlyer );
 	DECLARE_DATADESC();
 
-	virtual void Spawn();
-	virtual bool FVisible( CBaseEntity* a0, int a1, CBaseEntity** a2 );
-	virtual bool IsValidEnemy( CBaseEntity* a0 );
-	virtual bool CanBeAnEnemyOf( CBaseEntity* a0 );
-	virtual bool OverrideMove( float a0 );
-	virtual bool IsUnreachable( CBaseEntity* a0 );
-	virtual void ValidateGoalPosition( Vector& a0 );
-	virtual void ApplyVelocity( Vector& a0 );
-	virtual void GetAngleLimits( float& a0, float& a1, float& a2 );
+	virtual void Spawn()
+	{
+		BaseClass::Spawn();
+		AddFlag( FL_SWIM );
+		m_iLastWaterLevel = GetWaterLevel();
+	}
+	virtual bool FVisible( CBaseEntity *pEntity, int traceMask = MASK_BLOCKLOS, CBaseEntity **ppBlocker = NULL );
+	virtual bool IsValidEnemy( CBaseEntity *pEnemy );
+	virtual bool CanBeAnEnemyOf( CBaseEntity *pEnemy );
+	virtual bool OverrideMove( float flInterval );
+	virtual bool IsUnreachable( CBaseEntity *pEntity );
+	virtual void ValidateGoalPosition( Vector &vecGoal );
+	virtual void ApplyVelocity( Vector &vecVelocity );
+	virtual void GetAngleLimits( float &flPitch, float &flYaw, float &flRoll );
 	virtual void CheckWaterSplash();
+
+	float	GetWaterLevelFraction();
+	bool	CanMeleeAttack();
 
 protected:
 	int		m_iLastWaterLevel;	// 0xe68

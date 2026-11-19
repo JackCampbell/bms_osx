@@ -26,7 +26,7 @@ public:
 	virtual void RunTask( const Task_t *pTask );
 	virtual bool CanSelectSchedule( void );
 	virtual void GatherConditionsNotActive( void );
-	void Jump( Vector  const * );
+	bool Jump( const Vector *pvecTarget );
 	virtual void StartTask( const Task_t *pTask );
 
 	void SetJumpRange( float flRange ) { m_flJumpRange = flRange; }
