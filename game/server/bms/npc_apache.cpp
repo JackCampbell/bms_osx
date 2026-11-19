@@ -63,8 +63,13 @@ class CNPC_Apache : public CAI_BaseHelicopter
 {
 public:
 	CNPC_Apache() :
+		CAI_BaseHelicopter( "NPC_Apache.HoverLoop" ),
+		m_iDamageLevel( 0 ),
 		m_MuzzleParticle( "npc_apache_muzzleflash" )
 	{
+		m_pGunFiringSound = NULL;
+		m_pDangerCrashSound = NULL;
+		m_bNerfedFireCone = false;
 	}
 
 	DECLARE_CLASS( CNPC_Apache, CAI_BaseHelicopter );
@@ -234,7 +239,13 @@ void CNPC_Apache::Spawn()
 		m_nRocketState = 0;
 		UpdateWarningLights( m_nRocketState );
 	}
+	m_bAllowMiniGun = true;
+	m_bAllowRockets = true;
+	m_bAllowRocketBarrage = false;
 	m_iRocketBarrageShots = 0;
+	m_bRightRocket = true;
+	m_bBlindfire = true;
+	m_bOmniscient = true;
 
 	CreateWarningLight( 0, "lightpodl" );
 	CreateWarningLight( 1, "lightpodr" );
