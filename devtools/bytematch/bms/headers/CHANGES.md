@@ -81,6 +81,8 @@ engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
 | small-vtx-two-vertex-formats (bms-small-r2 016a18b8, blob 1b25656e) | applied (39) | studiorender_srv smoke crash fix; requester's numbers |
 | ccl-hud-engineclient-getworkshop (bms-ccl-hud ba29d028) | applied (40) | engine half in `requests/headers-getworkshop-engine.patch` |
 | ccl-hud-engineclient-basedirectory (bms-ccl-hud, blob 592de6f8) | applied (40) | same engine patch |
+| ccl-world-a-notes: `IEngineMixerClient001`, `OcclusionTracker001` (bms-ccl-world-a-r2 96bbf45b) | applied (41) | declarations moved to public headers unchanged |
+| ccl-world-a-clientclass-mapclassname (bms-ccl-world-a-r2) | already applied | `ClientClass::m_pMapClassname` landed with the integration-1 backlog |
 | small-studiobyteswap-order.md (bms-small-r2 016a18b8) | open | findings only: retail emits `ByteswapVVD` first; not investigated yet | the per-component offsets come from retail's `CNetworkQAngleXYZ m_angEyeAngles` (flag 3); CS:GO's plain vector keeps one change offset |
 
 ### CSoundParameters is 176 bytes
@@ -607,6 +609,15 @@ gets the engine's `CBlackMesaWorkshopBase`. Engine half:
 `requests/headers-getworkshop-engine.patch` (bms-engine-r3 0f008080);
 `CEngineClient::GetWorkshop` compiles to retail's instructions. Client callers
 can use it in place of the `Unknown160` placeholder.
+
+### 41. `public/engine/IEngineMixer.h`, `public/IOcclusionTracker.h`
+
+bms-ccl-world-a-r2's declarations from its TUs 240 and 265, unchanged:
+`IEngineMixerClient` / `IEngineMixerChannel` (engine.so RTTI
+`CEngineMixerClient`; client.so connects `IEngineMixerClient001` right after
+`IEngineSoundClient003`) and `IOcclusionTracker : IAppSystem`
+(`OcclusionTracker001`, exposed by client.so TU 265). The file names are
+guesses (no retail paths). New files only; nothing includes them yet.
 
 ## Not done
 
