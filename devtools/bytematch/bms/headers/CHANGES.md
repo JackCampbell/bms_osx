@@ -1679,6 +1679,19 @@ morph 114 / 115, texturemanager 239 / 244, r_studioflex 20 / 21; those functions
 `LockTexture`'s case order). shaderapidx8, ctexture, cmaterialsystem, cmatlightmaps and vguimatsurface's
 TextureDictionary / FontTextureCache compile to identical code.
 
+### 99. Brush lightmaps 64 texels with border (bms-engine-r3 cd4cbeae / 6dd2e625)
+
+`engine-bspfile-brush-lightmap-dim.patch`: `MAX_BRUSH_LIGHTMAP_DIM_INCLUDING_BORDER` 35 -> 64,
+`_WITHOUT_BORDER` 32 -> 61. Retail checks for 64: engine-r3's inlined `ComputeLightmapSize` cap (0x1000 =
+64 x 64) and `Mod_LoadFaces`; also retail Windows `vrad_dll.dll` `BuildFacesamples` (0x10047520, after the
+two `sqrtss` for `worldAreaPerLuxel`) calls `sampleData.SetCount( 0x2000 )` = `SINGLE_BRUSH_MAP * 2` with 64
+(35 would be 0x992, absent from vrad). 61 can't be checked in any shipped binary: retail `vbsp.exe` still cuts
+faces at `g_maxLightmapDimension` = 32.0f (0x529508), and hammer's `CMapFace::MaxLightmapSize`, the only
+user, isn't linked into `hammer_dll.dll`; 61 keeps the 3-texel border used for 32/35 and 253/256. Strict,
+engine-r3 d8a6b175 export with its overlay: engine_srv modelloader.o 190 -> 191 / 208 (`Mod_LoadFaces`),
+engine.so gl_lightmap.o 58 -> 59 / 60 (`R_BuildLightMapGuts`), engine.so modelloader.o 188 / 206 unchanged.
+engine-r3 can drop the patch from overlay.sh.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
