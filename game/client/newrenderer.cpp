@@ -3573,3 +3573,111 @@ void CNewRenderer::DrawPointLights( const CViewSetup &view, CMatRenderContextPtr
 		}
 	}
 }
+
+void CNewRenderer::DrawSpotLights( const CViewSetup &view, CMatRenderContextPtr &pRenderContext )
+{
+	bool bShadows = false;
+	if ( m_bShadowRenderTargetsReady )
+		bShadows = nr_shadow_quality.GetInt() > 0;
+
+	pRenderContext->CullMode( MATERIAL_CULLMODE_NONE );
+	if ( m_SpotLight1068.m_bActive || gb_flashlight_enabled.GetBool() )
+	{
+		pRenderContext->Bind( m_pFlashlightMaterial );
+		pRenderContext->SetGBufferShadowMap( m_ShadowMapFlashlight );
+		pRenderContext->SetGBufferTexLightSpec( m_FlashlightTexture );
+		memcpy( m_GBufferState.m_nLight0, &m_SpotLight1068.m_ShaderData, sizeof( newLightShaderData_t ) );
+		pRenderContext->SetGBufferState( m_GBufferState );
+		m_pLightMesh2->Draw();
+		pRenderContext->SetGBufferShadowMap( m_ShadowMap );
+	}
+
+	if ( gb_spot_debug_enabled.GetBool() )
+	{
+		if ( bShadows && gb_spot_shadow_debug_enabled.GetBool() )
+			pRenderContext->Bind( m_pSpotLightInsideMaterials[1] );
+		else
+			pRenderContext->Bind( m_pSpotLightInsideMaterials[0] );
+		memcpy( m_GBufferState.m_nLight0, &m_SpotLightbf8.m_ShaderData, sizeof( newLightShaderData_t ) );
+		pRenderContext->SetGBufferState( m_GBufferState );
+		m_pLightMesh2->Draw();
+	}
+
+	pRenderContext->CullMode( MATERIAL_CULLMODE_CCW );
+	for ( int i = 0; i < 4; i++ )
+	{
+		CUtlVectorFixed< newLightSpot_t *, NEWRENDERER_MAX_VISIBLE_LIGHTS > &lights = m_VisibleSpotLights0[i];
+		if ( !lights.Count() )
+			continue;
+
+		if ( !nr_debug_lights_mesh.GetBool() )
+		{
+			switch ( i )
+			{
+			case 0:
+				pRenderContext->Bind( m_pSpotLightMaterials[0] );
+				break;
+			case 1:
+				pRenderContext->Bind( bShadows ? m_pSpotLightMaterials[1] : m_pSpotLightMaterials[0] );
+				break;
+			case 2:
+				pRenderContext->Bind( bShadows ? m_pSpotLightMaterials[2] : m_pSpotLightMaterials[0] );
+				break;
+			case 3:
+				pRenderContext->Bind( bShadows ? m_pSpotLightMaterials[3] : m_pSpotLightMaterials[0] );
+				break;
+			}
+		}
+		else
+		{
+			pRenderContext->Bind( m_pDebugModeMaterial );
+		}
+
+		for ( int j = 0; j < lights.Count(); j++ )
+		{
+			if ( i == 2 || i == 3 )
+				pRenderContext->SetGBufferTexLightSpec( lights[j]->m_CookieTexture );
+			memcpy( m_GBufferState.m_nLight0, &lights[j]->m_ShaderData, sizeof( newLightShaderData_t ) );
+			pRenderContext->SetGBufferState( m_GBufferState );
+			m_pLightMesh1->Draw();
+			lights[j]->m_bDrawnThisFrame = false;
+		}
+	}
+
+	pRenderContext->CullMode( MATERIAL_CULLMODE_NONE );
+	for ( int i = 0; i < 4; i++ )
+	{
+		CUtlVectorFixed< newLightSpot_t *, NEWRENDERER_MAX_VISIBLE_LIGHTS > &lights = m_VisibleSpotLights1[i];
+		if ( !lights.Count() )
+			continue;
+
+		if ( !nr_debug_lights_mesh.GetBool() )
+		{
+			switch ( i )
+			{
+			case 0:
+				pRenderContext->Bind( m_pSpotLightInsideMaterials[0] );
+				break;
+			case 1:
+				pRenderContext->Bind( bShadows ? m_pSpotLightInsideMaterials[1] : m_pSpotLightInsideMaterials[0] );
+				break;
+			case 2:
+				pRenderContext->Bind( bShadows ? m_pSpotLightInsideMaterials[2] : m_pSpotLightInsideMaterials[0] );
+				break;
+			case 3:
+				pRenderContext->Bind( bShadows ? m_pSpotLightInsideMaterials[3] : m_pSpotLightInsideMaterials[0] );
+				break;
+			}
+		}
+
+		for ( int j = 0; j < lights.Count(); j++ )
+		{
+			if ( i == 2 || i == 3 )
+				pRenderContext->SetGBufferTexLightSpec( lights[j]->m_CookieTexture );
+			memcpy( m_GBufferState.m_nLight0, &lights[j]->m_ShaderData, sizeof( newLightShaderData_t ) );
+			pRenderContext->SetGBufferState( m_GBufferState );
+			m_pLightMesh2->Draw();
+			lights[j]->m_bDrawnThisFrame = false;
+		}
+	}
+}
