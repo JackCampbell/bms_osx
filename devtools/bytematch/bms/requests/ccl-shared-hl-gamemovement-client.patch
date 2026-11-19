@@ -1,0 +1,37 @@
+diff --git a/game/shared/bms/hl_gamemovement.cpp b/game/shared/bms/hl_gamemovement.cpp
+index f11439331..0cb68ad6d 100644
+--- a/game/shared/bms/hl_gamemovement.cpp
++++ b/game/shared/bms/hl_gamemovement.cpp
+@@ -18,7 +18,7 @@ static ConVar sv_ladderautomountdot( "sv_ladderautomountdot", "0.4", FCVAR_REPLI
+ static ConVar sv_ladder_useonly( "sv_ladder_useonly", "0", FCVAR_REPLICATED, "If set, ladders can only be mounted by pressing +USE" );
+ 
+ #define USE_DISMOUNT_SPEED 100
+-#ifndef CLIENT_DLL
++
+ bool CHL2GameMovement::LadderMove( void )
+ {
+ 	if ( LadderMove_HL2_Ladder() )
+@@ -1170,4 +1170,3 @@ bool CHL2GameMovement::CanAccelerate()
+ 
+ 	return true;
+ }
+-#endif // !CLIENT_DLL
+diff --git a/game/shared/bms/hl_gamemovement.h b/game/shared/bms/hl_gamemovement.h
+index 499afb26e..164282146 100644
+--- a/game/shared/bms/hl_gamemovement.h
++++ b/game/shared/bms/hl_gamemovement.h
+@@ -92,7 +92,6 @@ protected:
+ };
+ 
+ 
+-#ifndef CLIENT_DLL
+ //-----------------------------------------------------------------------------
+ // Purpose: 
+ // Output : inline LadderMove*
+@@ -131,6 +130,5 @@ inline CFuncLadder *CHL2GameMovement::GetLadder()
+ {
+ 	return static_cast<CFuncLadder*>( m_pBlackMesaPlayer->GetLadderEntity() );
+ }
+-#endif // !CLIENT_DLL
+ 
+ #endif // HL_GAMEMOVEMENT_H
