@@ -191,6 +191,7 @@ IFileSystem *filesystem = NULL;
 IShadowMgr *shadowmgr = NULL;
 IStaticPropMgrClient *staticpropmgr = NULL;
 IEngineSound *enginesound = NULL;
+class IEngineMixerClient *enginemixer = NULL;
 IUniformRandomStream *random = NULL;
 static CGaussianRandomStream s_GaussianRandomStream;
 CGaussianRandomStream *randomgaussian = &s_GaussianRandomStream;
@@ -933,6 +934,8 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CGlobalVarsBase *pGloba
 		return false;
 	if ( (enginesound = (IEngineSound *)appSystemFactory(IENGINESOUND_CLIENT_INTERFACE_VERSION, NULL)) == NULL )
 		return false;
+	if ( (enginemixer = (IEngineMixerClient *)appSystemFactory( "IEngineMixerClient001", NULL )) == NULL )
+		return false;
 	if ( (filesystem = (IFileSystem *)appSystemFactory(FILESYSTEM_INTERFACE_VERSION, NULL)) == NULL )
 		return false;
 	if ( (random = (IUniformRandomStream *)appSystemFactory(VENGINE_CLIENT_RANDOM_INTERFACE_VERSION, NULL)) == NULL )
@@ -1450,7 +1453,6 @@ void CHLClient::ExtraMouseSample( float frametime, bool active )
 
 void CHLClient::IN_SetSampleTime( float frametime )
 {
-	input->Joystick_SetSampleTime( frametime );
 	input->IN_SetSampleTime( frametime );
 
 #ifdef SIXENSE
