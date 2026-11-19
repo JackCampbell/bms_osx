@@ -1,5 +1,5 @@
 diff --git a/game/server/bms/bms_player.h b/game/server/bms/bms_player.h
-index acbb7665..68c88646 100644
+index acbb7665..cc6561e2 100644
 --- a/game/server/bms/bms_player.h
 +++ b/game/server/bms/bms_player.h
 @@ -19,6 +19,7 @@
@@ -27,3 +27,12 @@ index acbb7665..68c88646 100644
  
  	void					InputForceDropPhysObjects( inputdata_t &data );
  	void					InputPerformForcedWeaponDeploy( inputdata_t &inputdata );
+@@ -270,6 +274,8 @@ public:
+ 	void					DoLongJumpBreak( void );
+ 	void					OnFinishDuck( void );
+ 	static bool				CanPickupObject( CBaseEntity *pObject, float massLimit, float sizeLimit );
++
++	static bool				m_bBlackMesaPlayerNeedsPrecache;
+ 	void					SetSprintingEnabled( bool bEnabled );
+ 	void					OnAutoRunChanged( bool bAutoRun );
+ 	void					CheckNPCFlashlightIlluminance( void );

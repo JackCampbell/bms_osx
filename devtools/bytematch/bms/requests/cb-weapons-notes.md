@@ -150,3 +150,18 @@ placeholder (`SOUNDENT_CHANNEL_BM_UNKNOWN2`). Every `InsertSound` call with a ch
 
 `IncrementRecoil( const QAngle &angPunch, const QAngle &angSnap, const Vector &vecOffset )`
 (retail 0x2d80c0, bms_player_shared.cpp), called by `CBlackMesaBaseWeapon::AddViewKick`.
+
+## bms-cb-world: `cb-weapons-autoaimsystem.patch` (new game/server/bms/autoaimsystem.h)
+
+`autoaimsystem.cpp` is cb-world's and still empty, and there is no interface header.
+`CBM_SP_GameRules::ShouldAutoAim` (bm_sp_gamerules.cpp, byte-exact with this header) calls
+`AutoAimSystem()->IsAutoAimAllowed()` through vtable slot 3. The slot order is the
+`IAutoAimSystem` secondary vtable of `CAutoAimGameSystem` (offset 16): dtor, dtor,
+`IsAutoAimEnabled`, `IsAutoAimAllowed`, `GetAutoAimMode`, `GetAutoAimScale`, `Repopulate`,
+`GetBestAutoAimCandidate`, `GetAutoAimCandidates`, `GetAutoAimScore`. Return types of slots
+7 and 9 and the parameter names are guesses.
+
+## bms-cb-world: `cb-weapons-player.patch` adds `static bool m_bBlackMesaPlayerNeedsPrecache`
+
+Retail data symbol `CBlackMesaPlayer::m_bBlackMesaPlayerNeedsPrecache` (.data, 0xf97d80);
+`CBM_SP_GameRules::Precache` sets it. Its definition belongs in bms_player.cpp.

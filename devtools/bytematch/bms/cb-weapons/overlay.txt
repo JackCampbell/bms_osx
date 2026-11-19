@@ -6,3 +6,4 @@ public/tier1/tokenset.h	cb-weapons request tokenset: CS:GO tier1 tokenset_t (Val
 game/server/ilagcompensationmanager.h	cb-weapons request lagcompensation: CS:GO LagCompensationType and StartLagCompensation( player, type, weaponPos, weaponAngles, range ) as in retail; SDK MP slot order kept
 game/server/player_lagcompensation.cpp	cb-weapons request lagcompensation: matching StartLagCompensation signature (cmd taken from the player; body not reconstructed)
 game/server/soundent.h	cb-weapons request soundent: Black Mesa has one more sound channel at index 2 (retail REPEATING 1, REPEATED_DANGER 3, WEAPON 5, INJURY 6)
+game/server/bms/autoaimsystem.h	cb-weapons request autoaimsystem: new header with IAutoAimSystem (retail slot order from CAutoAimGameSystem secondary vtable) and AutoAimSystem(); CBM_SP_GameRules::ShouldAutoAim calls IsAutoAimAllowed (slot 3)

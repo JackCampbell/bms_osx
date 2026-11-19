@@ -46,6 +46,8 @@ MOVE = {
     'IParamsInstance::': 'game/shared/bms/bm_params_player.cpp',
     'iParamsDefinition::': 'game/shared/bms/bm_params_weapons.cpp',
     'CParamsDefinition<weaponParams_t>::': 'game/shared/bms/bm_params_weapons.cpp',
+    'GetActivityFlags(': 'game/shared/bms/BotAIActivityFlags.cpp',
+    'INextBotEventResponder::': 'game/shared/bms/BotAIActivityFlags.cpp',
 }
 
 
