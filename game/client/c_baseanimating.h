@@ -337,6 +337,7 @@ public:
 	virtual void					SetSequence(int nSequence);
 	virtual void					OnSequenceChanged( int nPrevSequence, int nNewSequence );
 	inline void						ResetSequence(int nSequence);
+	int								ExtractBbox( int sequence, Vector& mins, Vector& maxs );
 	float							GetSequenceGroundSpeed( CStudioHdr *pStudioHdr, int iSequence );
 	inline float					GetSequenceGroundSpeed( int iSequence ) { return GetSequenceGroundSpeed(GetModelPtr(), iSequence); }
 	bool							IsSequenceLooping( CStudioHdr *pStudioHdr, int iSequence );

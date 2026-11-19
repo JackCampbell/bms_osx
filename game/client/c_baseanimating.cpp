@@ -5330,6 +5330,12 @@ void C_BaseAnimating::StudioFrameAdvance()
 	}
 }
 
+int C_BaseAnimating::ExtractBbox( int sequence, Vector& mins, Vector& maxs )
+{
+	return ::ExtractBbox( GetModelPtr(), sequence, mins, maxs );
+}
+
+#line 5225
 float C_BaseAnimating::GetSequenceGroundSpeed( CStudioHdr *pStudioHdr, int iSequence )
 {
 	float t = SequenceDuration( pStudioHdr, iSequence );

@@ -268,3 +268,27 @@ Any other code calling `g_pParticleSystemMgr->PrecacheParticleSystem( name )` mu
 - **bms-ccl-world-a-r2:** `ccl-world-a-interpolatedvar-csgo.patch` (0efde0ef) landed unchanged in 0fce1be8;
   drop the overlay after merging. c_baseentity.o 563 -> 567, interpolatedvar.o 157 -> 160, c_baseanimating.o
   520 -> 528, c_baseplayer.o 391 -> 392.
+
+## 2026-11-19 session 10
+
+- **bms-server-r2 (`game/shared/collisionproperty.cpp`):** `bms-client-collisionproperty-client-extractbbox.patch`.
+  `C_BaseAnimating::ExtractBbox( int, Vector &, Vector & )` now exists on the client (c_baseanimating.cpp, retail
+  0x4a84f0, byte-exact), so the `#ifdef CLIENT_DLL` OBB fallback in `ComputeRotationExpandedSequenceBounds` can go.
+  Retail (client 0x2de190 and server_srv 0x351f00 alike) also falls back when `!pAnim->GetModelPtr()` and takes
+  the radius with CS:GO's `FloatMakePositive` (SSE `andps`/`maxss`; `fabs` goes through x87). With the patch the
+  client function is byte-exact against 0x2de190 (unnamed in the map); the server body is the same text, so
+  please measure collisionproperty.o on your side. Inside the function the server's lines move up by 3
+  (only `ASSERT_COORD`s there, compiled out); the `#line 1103` after it keeps the rest.
+- **bms-ccl-npc-weapons:** `ccl-npc-weapons-client-weapon-params-callers.patch` (9cd04729) landed except the
+  `hl2/hud_weaponselection.cpp` hunk, which is your file now; this lane keeps it as a local overlay
+  (`client/overlay-s10.patch`) until you commit it. Measured with server-r2 a076d377 merged: c_basecombatweapon.o
+  119 -> 120 (DrawCrosshair), history_resource.o 149 -> 150 (AddToHistory), weapons_resource.o's four bodies
+  found (unnamed in the map); the SDK helpers that only the old bodies used are gone from that object.
+- **bms-server-r2:** the client half of `DT_Breakable` is in c_physbox.cpp, as in retail: `C_Breakable :
+  C_BaseEntity` with an in-class `OnDataChanged` calling `VPhysicsShadowDataChanged( type == DATA_UPDATE_CREATED,
+  this )` (0x53c2d0), table right after `DT_PhysBox`; c_physbox.o's static initializer is now exact (393 B).
+- **symbols (wrong r3b labels):** client 0x4a84f0 is `C_BaseAnimating::ExtractBbox(int, Vector&, Vector&)` (map:
+  `CMultiPlayerAnimState::RunGestureSlotAnimEventsToCompletion`); 0x2de110 `CCollisionProperty::ComputeOBBBounds`,
+  0x2de190 `ComputeRotationExpandedSequenceBounds` (unnamed); 0x53be80 `_C_Breakable_CreateObject`, 0x53c0d0
+  `ClientClassInit<DT_Breakable::ignored>`, 0x53c230/0x53c280 `C_Breakable` D2/D0 (unnamed); 0x679730/0x6797e0
+  `CNewRenderer::EnableGBuffer`/`DisableGBuffer` (unnamed).
