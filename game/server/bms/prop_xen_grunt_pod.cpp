@@ -172,7 +172,9 @@ void CXenGruntPod::Event_Killed( const CTakeDamageInfo &info )
 	if ( pEntity )
 	{
 		const Vector &vecOrigin = GetAbsOrigin();
-		pEntity->SetAbsOrigin( Vector( vecOrigin.x, vecOrigin.y, vecOrigin.z + 100 ) );
+		float z = vecOrigin.z;
+		z += 100;
+		pEntity->SetAbsOrigin( Vector( vecOrigin.x, vecOrigin.y, z ) );
 		DispatchSpawn( pEntity );
 	}
 
@@ -193,7 +195,9 @@ void CDynamicXenGruntPod::Event_Killed( const CTakeDamageInfo &info )
 	if ( pEntity )
 	{
 		const Vector &vecOrigin = GetAbsOrigin();
-		pEntity->SetAbsOrigin( Vector( vecOrigin.x, vecOrigin.y, vecOrigin.z + 100 ) );
+		float z = vecOrigin.z;
+		z += 100;
+		pEntity->SetAbsOrigin( Vector( vecOrigin.x, vecOrigin.y, z ) );
 		DispatchSpawn( pEntity );
 	}
 
@@ -209,7 +213,9 @@ void CXenGruntPod::InputBreakNSpawn( inputdata_t &inputdata )
 	if ( pEntity )
 	{
 		const Vector &vecOrigin = GetAbsOrigin();
-		pEntity->SetAbsOrigin( Vector( vecOrigin.x, vecOrigin.y, vecOrigin.z + 100 ) );
+		float z = vecOrigin.z;
+		z += 100;
+		pEntity->SetAbsOrigin( Vector( vecOrigin.x, vecOrigin.y, z ) );
 		DispatchSpawn( pEntity );
 	}
 
@@ -223,7 +229,9 @@ void CDynamicXenGruntPod::InputBreakNSpawn( inputdata_t &inputdata )
 	if ( pEntity )
 	{
 		const Vector &vecOrigin = GetAbsOrigin();
-		pEntity->SetAbsOrigin( Vector( vecOrigin.x, vecOrigin.y, vecOrigin.z + 100 ) );
+		float z = vecOrigin.z;
+		z += 100;
+		pEntity->SetAbsOrigin( Vector( vecOrigin.x, vecOrigin.y, z ) );
 		DispatchSpawn( pEntity );
 	}
 
