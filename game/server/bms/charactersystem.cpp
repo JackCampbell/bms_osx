@@ -46,33 +46,33 @@ public:
 		m_pCharacterManifest = new KeyValues( "character_manifest.txt" );
 		PurgeTemplateCharacters();
 
-		if ( !m_pCharacterManifest->LoadFromFile( filesystem, "scripts/character_manifest.txt" ) )
+		if ( m_pCharacterManifest->LoadFromFile( filesystem, "scripts/character_manifest.txt" ) )
+		{
+			for ( CBaseEntity *pEntity = gEntList.NextEnt( NULL ); pEntity; pEntity = gEntList.NextEnt( pEntity ) )
+			{
+				CBaseAnimating *pAnimating = dynamic_cast< CBaseAnimating * >( pEntity );
+				if ( !pAnimating )
+					continue;
+				OnEntityPreSpawned( pEntity );
+				int nSequence = pAnimating->GetSequence();
+				float flCycle = pAnimating->GetCycle();
+				float flAnimTime = pAnimating->GetAnimTime();
+				int fEffects = pAnimating->GetEffects() | EF_NOINTERP;
+				pAnimating->SetModel( STRING( pEntity->GetModelName() ) );
+				pAnimating->SetCycle( flCycle );
+				pAnimating->SetEffects( fEffects );
+				pAnimating->SetSequence( nSequence );
+				pAnimating->SetAnimTime( flAnimTime );
+				pAnimating->CopyAnimationDataFrom( pAnimating );
+				OnEntitySpawned( pEntity );
+			}
+		}
+		else
 		{
 			m_pCharacterManifest->deleteThis();
 			m_pCharacterManifest = NULL;
 			Error( "Failed to load Character System!!!!!" );
 			gEntList.RemoveListenerEntity( this );
-			return;
-		}
-
-		for ( CBaseEntity *pEntity = gEntList.NextEnt( NULL ); pEntity; pEntity = gEntList.NextEnt( pEntity ) )
-		{
-			CBaseAnimating *pAnimating = dynamic_cast< CBaseAnimating * >( pEntity );
-			if ( !pAnimating )
-				continue;
-
-			OnEntityPreSpawned( pEntity );
-			int nSequence = pAnimating->GetSequence();
-			float flCycle = pAnimating->GetCycle();
-			float flAnimTime = pAnimating->GetAnimTime();
-			int fEffects = pAnimating->GetEffects() | EF_NOINTERP;
-			pAnimating->SetModel( STRING( pEntity->GetModelName() ) );
-			pAnimating->SetCycle( flCycle );
-			pAnimating->SetEffects( fEffects );
-			pAnimating->SetSequence( nSequence );
-			pAnimating->SetAnimTime( flAnimTime );
-			pAnimating->CopyAnimationDataFrom( pAnimating );
-			OnEntitySpawned( pEntity );
 		}
 	}
 
@@ -82,9 +82,9 @@ public:
 		if ( engine )
 		{
 			IWorkshop *pWorkshop = engine->GetWorkshop();
+			CUtlVector< SteamUGCDetails_t > addons;
 			if ( pWorkshop )
 			{
-				CUtlVector< SteamUGCDetails_t > addons;
 				pWorkshop->GetSubscribedAddons( addons );
 				bHasWorkshopAddons = addons.Count() > 0;
 			}
