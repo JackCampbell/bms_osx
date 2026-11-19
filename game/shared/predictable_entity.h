@@ -142,13 +142,34 @@ class SendTable;
 
 // On the client .dll this creates a mapping between a classname and
 //  a client side class.  Probably could be templatized at some point.
-#define LINK_ENTITY_TO_CLASS_CLIENTONLY( localName, className ) LINK_ENTITY_TO_CLASS( localName, className )
+
 #define LINK_ENTITY_TO_CLASS( localName, className )						\
 	static C_BaseEntity *C##className##Factory( void )						\
 	{																		\
 		return static_cast< C_BaseEntity * >( new className );				\
 	};																		\
 	extern ClientClass LINK_ENTITY_CLIENTCLASS( className );				\
+	class C##localName##Foo													\
+	{																		\
+	public:																	\
+		C##localName##Foo( void )											\
+		{																	\
+			GetClassMap().Add( #localName, #className, sizeof( className ),	\
+				&C##className##Factory );									\
+			LINK_ENTITY_CLIENTCLASS( className ).m_pMapClassname = #localName;	\
+		}																	\
+	};																		\
+	static C##localName##Foo g_C##localName##Foo;
+
+// className may be an alias macro (CBeam -> C_Beam); expand it before pasting
+#define LINK_ENTITY_CLIENTCLASS( className ) LINK_ENTITY_CLIENTCLASS_( className )
+#define LINK_ENTITY_CLIENTCLASS_( className ) __g_##className##ClientClass
+
+#define LINK_ENTITY_TO_CLASS_CLIENTONLY( localName, className )				\
+	static C_BaseEntity *C##className##Factory( void )						\
+	{																		\
+		return static_cast< C_BaseEntity * >( new className );				\
+	};																		\
 	class C##localName##Foo													\
 	{																		\
 	public:																	\

@@ -2303,23 +2303,14 @@ CEnvQuadraticBeam *CreateQuadraticBeam( const char *pSpriteName, const Vector &s
 	return pBeam;
 }
 
-void EffectsPrecache( void *pUser )
-{
-	CBaseEntity::PrecacheScriptSound( "Underwater.BulletImpact" );
-
-	CBaseEntity::PrecacheScriptSound( "FX_RicochetSound.Ricochet" );
-
-	CBaseEntity::PrecacheScriptSound( "Physics.WaterSplash" );
-	CBaseEntity::PrecacheScriptSound( "BaseExplosionEffect.Sound" );
-	CBaseEntity::PrecacheScriptSound( "Splash.SplashSound" );
-
-	if ( gpGlobals->maxClients > 1 )
-	{
-		CBaseEntity::PrecacheScriptSound( "HudChat.Message" );
-	}
-}
-
-PRECACHE_REGISTER_FN( EffectsPrecache );
+PRECACHE_REGISTER_BEGIN( GLOBAL, EffectsPrecache )
+	PRECACHE( GAMESOUND, "Underwater.BulletImpact" )
+	PRECACHE( GAMESOUND, "FX_RicochetSound.Ricochet" )
+	PRECACHE( GAMESOUND, "Physics.WaterSplash" )
+	PRECACHE( GAMESOUND, "BaseExplosionEffect.Sound" )
+	PRECACHE( GAMESOUND, "Splash.SplashSound" )
+	PRECACHE_CONDITIONAL( GAMESOUND, "HudChat.Message", gpGlobals->maxClients > 1 )
+PRECACHE_REGISTER_END()
 
 
 class CEnvViewPunch : public CPointEntity
