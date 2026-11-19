@@ -48,12 +48,18 @@ public:
 	C_BlackMesaViewModel	*GetBlackMesaViewModel( int iViewModel );
 	bool					IsWeaponLowered( void ) const;
 	bool					IsSprinting( void ) const;
+	bool					CanSprint( void ) const;
+	void					SetSprinting( bool bSprinting );
+	void					StartWalking( void );
+	void					StopWalking( void );
+	bool					CanUseFlashlight( void ) const;
+	void					UpdateFlashlightImpulse( void );
 	bool					IsZooming( void ) { return m_bZooming; }
 	BMWeaponID				GetForcedWeaponDeployID( void );
 	void					DoAnimationEvent( PlayerAnimEvent_t event, int nData = 0 );
 	void					IncrementRecoil( const QAngle &angPunch, const QAngle &angSnap, const Vector &vecOffset );
 	int						GetArmorValue( void );
-	void					GetTeamColor( Color &color );
+	bool					GetTeamColor( Color &color );
 	void					SimulateSprint( void );
 	void					SimulateRecoil( void );
 
@@ -116,10 +122,10 @@ public:
 	void					PerformClientSideObstacleAvoidance( CUserCmd *pCmd );
 	void					ApplyCharacterPreset( void );
 
-	LadderMove_t			*GetLadderMove( void ) { return &m_LadderMove; }
-	C_BaseEntity			*GetLadderEntity( void ) { return m_hLadder.Get(); }
-	void					SetLadderEntity( C_BaseEntity *pLadder ) { m_hLadder.Set( pLadder ); }
-	void					ClearPlayUseDenySound( void ) { m_bPlayUseDenySound = false; }
+	LadderMove_t			*GetLadderMove( void );
+	C_BaseEntity			*GetLadderEntity( void );
+	void					SetLadderEntity( C_BaseEntity *pLadder );
+	void					ClearPlayUseDenySound( void ) {}
 
 public:
 	EHANDLE					m_hClosestNPC;				// 0x16cc
@@ -142,7 +148,7 @@ public:
 	CNetworkVar( bool, m_bIsSprinting );				// 0x176c
 	CNetworkHandle( C_BaseEntity, m_hLadder );			// 0x1770
 	CNetworkVar( bool, m_bSprintEnabled );				// 0x1774
-	bool					m_bPlayUseDenySound;		// 0x1775
+	bool					m_bIsWalking;				// 0x1775
 	LadderMove_t			m_LadderMove;				// 0x1778
 	int						m_ArmorValue;				// 0x17a4
 	CBlackMesaPlayerAnimState *m_PlayerAnimState;		// 0x17a8
@@ -168,8 +174,8 @@ public:
 	CNetworkQAngle( m_recoilPunchAngles );				// 0x1918
 	CNetworkVector( m_recoilPositionOffset );			// 0x1924
 	CNetworkVar( float, m_recoilStartTime );			// 0x1930
-	QAngle					m_angUnknown1934;			// 0x1934
-	float					m_flUnknown1940;			// 0x1940
+	float					m_flRecoilSnapTime;			// 0x1934 view snap left (IncrementRecoil / SimulateRecoil)
+	QAngle					m_angRecoilSnap;			// 0x1938
 	CInterpolatedVar< QAngle > m_iv_recoilPunchAngles;	// 0x1944
 	CInterpolatedVar< Vector > m_iv_recoilPositionOffset;	// 0x1974
 	bool					m_bPlayerDominated[MAX_PLAYERS+1];		// 0x19a4
