@@ -26,30 +26,43 @@ ConVar gib_ragdoll_energy_chance( "gib_ragdoll_energy_chance", "0.075", FCVAR_AR
 
 #define RAGDOLL_COORD_MAX	16383.9375f
 
+static FORCEINLINE float ClampRagdollCoord( float flValue )
+{
+	if ( !IsFinite( flValue ) )
+		return -RAGDOLL_COORD_MAX;
+
+	return fpmax( fpmin( flValue, RAGDOLL_COORD_MAX ), -RAGDOLL_COORD_MAX );
+}
+
 static FORCEINLINE Vector ClampRagdollCoord( const Vector &vecIn )
 {
 	Vector vecOut = vecIn;
 	for ( int i = 0; i < 3; i++ )
 	{
-		if ( !IsFinite( vecOut[i] ) )
-			vecOut[i] = -RAGDOLL_COORD_MAX;
-		else
-			vecOut[i] = fpmax( fpmin( vecOut[i], RAGDOLL_COORD_MAX ), -RAGDOLL_COORD_MAX );
+		vecOut[i] = ClampRagdollCoord( vecOut[i] );
 	}
 	return vecOut;
 }
 
-static FORCEINLINE Vector ClampGibForce( const Vector &vecForce )
+static FORCEINLINE void ClampGibForce( Vector &vecForce )
 {
-	if ( ( vecForce.x == FLT_MAX && vecForce.y == FLT_MAX && vecForce.z == FLT_MAX ) || !vecForce.IsValid() )
-		return vec3_origin;
+	bool bValid = vecForce.IsValid();
+	if ( ( vecForce.x == FLT_MAX && vecForce.y == FLT_MAX && vecForce.z == FLT_MAX ) || !bValid )
+	{
+		vecForce = vec3_origin;
+		return;
+	}
 
 	float flLength = vecForce.Length();
 	if ( flLength <= 0.0f )
-		return vec3_origin;
+	{
+		vecForce = vec3_origin;
+		return;
+	}
 
 	flLength = fpmin( flLength, 65536.0f );
-	return vecForce.Normalized() * flLength;
+	VectorNormalize( vecForce );
+	vecForce *= flLength;
 }
 
 //-----------------------------------------------------------------------------
@@ -208,17 +221,18 @@ void CPropBreakableRagdoll::BloodPoolThink( void )
 		{
 			QAngle angles;
 			VectorAngles( tr.plane.normal, angles );
+			Vector vecOrigin = tr.endpos;
 
 			switch ( BloodColor() )
 			{
 			case BLOOD_COLOR_YELLOW:
-				DispatchParticleEffect( "corpse_bleedout_green", tr.endpos, angles, this );
+				DispatchParticleEffect( "corpse_bleedout_green", vecOrigin, angles, this );
 				break;
 			case BLOOD_COLOR_GREEN:
-				DispatchParticleEffect( "corpse_bleedout_yellow", tr.endpos, angles, this );
+				DispatchParticleEffect( "corpse_bleedout_yellow", vecOrigin, angles, this );
 				break;
 			default:
-				DispatchParticleEffect( "corpse_bleedout_red", tr.endpos, angles, this );
+				DispatchParticleEffect( "corpse_bleedout_red", vecOrigin, angles, this );
 				break;
 			}
 
@@ -371,20 +385,25 @@ void CPropBreakableRagdoll::RagdollBreakNormal( const CTakeDamageInfo &info, con
 		IPhysicsObject *pPhys = pBreakable->VPhysicsGetObject();
 		if ( pPhys )
 		{
-			Vector vecDamagePos = ClampRagdollCoord( info.GetDamagePosition() );
+			Vector vecDamagePos( ClampRagdollCoord( info.GetDamagePosition().x ), ClampRagdollCoord( info.GetDamagePosition().y ), ClampRagdollCoord( info.GetDamagePosition().z ) );
 
 			Vector vecPos;
 			pPhys->GetPosition( &vecPos, NULL );
 			vecPos = ClampRagdollCoord( vecPos );
 
-			Vector vecDir = vecPos - vecDamagePos;
+			Vector vecForce = vecPos - vecDamagePos;
 
+			float flDamage = info.GetDamage();
+			bool bBlast = ( info.GetDamageType() & DMG_BLAST ) != 0;
+			bool bBuckshot = ( info.GetDamageType() & DMG_BUCKSHOT ) != 0;
 			float flMinForce = RandomFloat( 1024, 2048 );
-			float flScale = ( info.GetDamageType() & DMG_BLAST ) ? 32.0f : 128.0f;
-			float flMultiplier = ( info.GetDamageType() & DMG_BUCKSHOT ) ? RandomFloat( 2, 4 ) : 1.0f;
-			float flForce = fpmax( flMultiplier * flScale * info.GetDamage(), flMinForce );
+			float flForce = ( bBlast ? 32.0f : 128.0f ) * flDamage;
+			float flMultiplier = bBuckshot ? RandomFloat( 2, 4 ) : 1.0f;
+			flForce = fpmax( flMultiplier * flForce, flMinForce );
 
-			Vector vecForce = ClampGibForce( vecDir.Normalized() * flForce );
+			VectorNormalize( vecForce );
+			vecForce *= flForce;
+			ClampGibForce( vecForce );
 			pPhys->ApplyForceOffset( vecForce, vecPos );
 		}
 	}
