@@ -133,6 +133,11 @@ public:
 
 	CPropChargerBase()
 	{
+		m_pszSounds = NULL;
+		m_pszEffects = NULL;
+		m_flChargerRange = 0;
+		m_flChargerRate = 0;
+		m_flChargerAmt = 0;
 		m_bChargingPlayers = false;
 	}
 
@@ -385,16 +390,18 @@ public:
 
 	virtual bool ShouldApplyEffect( CBlackMesaPlayer *pPlayer )
 	{
-		int nAmmo = pPlayer->GetAmmoCount( AMMO_URANIUM );
-		int nMaxAmmo = GetAmmoDef()->MaxCarry( AMMO_URANIUM );
+		bool bShouldApply = pPlayer->GetAmmoCount( AMMO_URANIUM ) < GetAmmoDef()->MaxCarry( AMMO_URANIUM );
 
 		CBlackMesaBaseWeapon *pWeapon = pPlayer->GetActiveBlackMesaWeapon();
 		if ( pWeapon && pWeapon->GetPrimaryAmmoType() == AMMO_URANIUM )
 		{
-			return ( pPlayer->m_nButtons & IN_ATTACK ) || nAmmo < nMaxAmmo;
+			if ( pPlayer->m_nButtons & IN_ATTACK )
+			{
+				bShouldApply = true;
+			}
 		}
 
-		return nAmmo < nMaxAmmo;
+		return bShouldApply;
 	}
 
 	virtual void ApplyEffect( CBlackMesaPlayer *pPlayer )
@@ -470,7 +477,7 @@ IMPLEMENT_SERVERCLASS_ST( CPropChargerBase, DT_PropChargerBase )
 	SendPropVector( SENDINFO( m_LightPosition ), 8192 ),
 	SendPropFloat( SENDINFO( m_flLightIntensity ), 0, SPROP_NOSCALE ),
 	SendPropFloat( SENDINFO( m_flLightRange ), 0, SPROP_NOSCALE ),
-	SendPropUtlVector( SENDINFO_UTLVECTOR( m_hChargingPlayers ), 4, SendPropEHandle( NULL, 0 ) ),
+	SendPropUtlVector( SENDINFO_UTLVECTOR( m_hChargingPlayers ), MAX_PLAYERS, SendPropEHandle( NULL, 0 ) ),
 END_SEND_TABLE()
 
 IMPLEMENT_SERVERCLASS_ST( CPropHevCharger, DT_PropHevCharger )
@@ -491,5 +498,5 @@ void CPropChargerBase::ApplyEffect( CBlackMesaPlayer *pPlayer )
 bool CPropHevCharger::ShouldApplyEffect( CBlackMesaPlayer *pPlayer )
 {
 	bool bHasSuit = pPlayer->IsSuitEquipped();
-	return pPlayer->ArmorValue() < pPlayer->GetMaxBattery() && bHasSuit;
+	return bHasSuit & ( pPlayer->ArmorValue() < pPlayer->GetMaxBattery() );
 }
