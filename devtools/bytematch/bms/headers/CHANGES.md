@@ -1006,6 +1006,23 @@ client lane). Client tree `c`: `cliententitylist.o` +7 -0 (the
 `...FromHandle` family and `HandleToEntIndex`). The engine can use the array
 (CS:GO's engine does); nothing in this tree needs it yet.
 
+### 63. `CascadedShadowMappingState_t` with CS:GO's member names
+
+bms-ccl-world-a-r2 (c4ee2d1e, `ccl-world-a-csmstate-csgo-fields`): Kisak-Strike
+9cec48ae's `m_vLightColor` (`Vector4D`), `m_vLightDir` + padding, and the
+three `m_TexParams*` blocks in place of `m_flData2..6`, `m_nData1[3]` and
+`m_matData0`; Crowbar's extra arrays named `m_vecCascadeNearFarRadius` and
+`m_matCascadeWorldToView`. Same offsets (light colour +0xc, direction +0x1c,
+tex params +0x2c..+0x5c). Since typed members changed copy shapes in (55),
+measured at both copy sites with this branch's header and with the request:
+shaderapiempty_srv (tree `m`) 740 / 741 both, `GetCascadedShadowMappingState`'s
+static dummy exact both; shaderapidx9 `shaderapidx8.o` (tree `r`, bms-render-r2
+78ea3ea8) 593 / 624 both, found 847 / 894 both. Its
+`SetCascadedShadowMappingState` (retail 0x31d20, two struct assignments) isn't
+exact either way, but its instruction sequence is closer with the request
+(similarity to retail 0.935 -> 0.979; what's left is a few `mulss` stores
+retail has in the body). Landed as filed.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
