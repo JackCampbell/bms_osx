@@ -28,6 +28,7 @@
 #include "te_effect_dispatch.h"
 #include "newlights.h"
 #include "hl2_shareddefs.h"
+#include "bms_basedetenator.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -66,6 +67,8 @@ public:
 
 	CUtlVector<EHANDLE> &SelectedTelekinesisObjects( void ) { return *(CUtlVector<EHANDLE> *)( (byte *)this + 0xff0 ); }
 };
+
+extern ConVar sk_detenator_energy_max_speed;
 
 class CInfoNihilanthSummon : public CPointEntity
 {
@@ -2128,12 +2131,12 @@ void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent )
 	}
 	else if ( nEvent == AE_NIHILANTH_ATTACK_BALLZ )
 	{
-		LaunchEnergyBall( m_arrBeamIndex[1], DETENATOR_ELECTRIC_BALL_2 );
-		LaunchEnergyBall( m_arrBeamIndex[1], DETENATOR_ELECTRIC_BALL_2 );
-		LaunchEnergyBall( m_arrBeamIndex[1], DETENATOR_ELECTRIC_BALL_2 );
-		LaunchEnergyBall( m_arrBeamIndex[0], DETENATOR_ELECTRIC_BALL_2 );
-		LaunchEnergyBall( m_arrBeamIndex[0], DETENATOR_ELECTRIC_BALL_2 );
-		LaunchEnergyBall( m_arrBeamIndex[0], DETENATOR_ELECTRIC_BALL_2 );
+		LaunchEnergyBall( m_arrBeamIndex[1], DETENATOR_ELECTRIC_BALL_LARGE_2 );
+		LaunchEnergyBall( m_arrBeamIndex[1], DETENATOR_ELECTRIC_BALL_LARGE_2 );
+		LaunchEnergyBall( m_arrBeamIndex[1], DETENATOR_ELECTRIC_BALL_LARGE_2 );
+		LaunchEnergyBall( m_arrBeamIndex[0], DETENATOR_ELECTRIC_BALL_LARGE_2 );
+		LaunchEnergyBall( m_arrBeamIndex[0], DETENATOR_ELECTRIC_BALL_LARGE_2 );
+		LaunchEnergyBall( m_arrBeamIndex[0], DETENATOR_ELECTRIC_BALL_LARGE_2 );
 	}
 	else if ( nEvent == AE_NIHILANTH_ATTACK_BALLZ_P2_0 )
 	{
@@ -2641,7 +2644,61 @@ int CNPC_Nihilanth::ExecuteHealingFromPylons( void )
 
 	return nResult;
 }
-void CNPC_Nihilanth::LaunchEnergyBall( int iAttachment, BMDetenatorID iID ) {}
+void CNPC_Nihilanth::LaunchEnergyBall( int iAttachment, BMDetenatorID iID )
+{
+	Vector vecSrc;
+	if ( !GetAttachment( iAttachment, vecSrc ) )
+	{
+		vecSrc = GetAbsOrigin();
+		DevMsg( "Attachment point %d missing for npc_nihilanth!\n", iAttachment );
+	}
+
+	float flAngularSpeed;
+	if ( iID == DETENATOR_ELECTRIC_BALL_LARGE || iID == DETENATOR_ELECTRIC_BALL_LARGE_2 )
+	{
+		flAngularSpeed = 750.0f;
+	}
+	else
+	{
+		flAngularSpeed = 720.0f;
+	}
+
+	Vector vecPredicted, vecEnemyPredicted;
+	UTIL_PredictedPosition( this, 0.35f, &vecPredicted );
+	UTIL_PredictedPosition( GetEnemy(), 0.35f, &vecEnemyPredicted );
+
+	if ( GetEnemy() )
+	{
+		Vector vecEnemyOrigin = GetEnemy()->GetAbsOrigin();
+		Vector vecDir = vecEnemyPredicted + GetEnemy()->BodyTarget( vecPredicted, true ) - vecSrc - vecEnemyOrigin;
+		VectorNormalize( vecDir );
+		vecDir += RandomVector( -5.0625f, 5.0625f );
+
+		QAngle angAngles;
+		VectorAngles( vecDir, angAngles );
+		angAngles += RandomAngle( -5.0f, 5.0f );
+
+		AngularImpulse angVelocity = RandomAngularImpulse( -flAngularSpeed, flAngularSpeed );
+
+		float flSpeed = sk_detenator_energy_max_speed.GetFloat() * 0.125f;
+		DevMsg( "initialispeed for a ball: %f\n", flSpeed );
+		Vector vecVelocity = vecDir * flSpeed;
+		DevMsg( "Initial velocity %f %f %f\n", vecVelocity.x, vecVelocity.y, vecVelocity.z );
+
+		CBlackMesaBaseDetonator *pBall = CBlackMesaBaseDetonator::Create( iID, vecSrc, angAngles, vecVelocity, angVelocity, this );
+		if ( pBall )
+		{
+			variant_t value;
+			value.SetEntity( GetEnemy() );
+			pBall->AcceptInput( "SetTarget", this, this, value, 0 );
+			pBall->SetCollisionGroup( BMSCOLLISION_GROUP_NIHILANTH );
+			*(float *)( (byte *)pBall + 0x4dc ) = 0.4f;	// m_flTrackDrag, protected in CBlackMesaBaseDetonator
+		}
+
+		myParams.arrAtks[NIHI_WT_BALLZ].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_BALLZ].fCoolDownMin;
+		myParams.arrAtks[NIHI_WT_BALLZ].listTimes.AddToTail( gpGlobals->curtime + myParams.arrAtks[NIHI_WT_BALLZ].fCoolDown + 3.0f );
+	}
+}
 void CNPC_Nihilanth::LaunchEnergyBallzPhase3( int iAttachment, int iIndex ) {}
 void CNPC_Nihilanth::LaunchBallzOut( void ) {}
 void CNPC_Nihilanth::DispelAttack( void )
@@ -2670,7 +2727,53 @@ void CNPC_Nihilanth::LaunchFinalFlash( void )
 	myParams.arrAtks[NIHI_WT_ZAP].listTimes.AddToTail( gpGlobals->curtime + myParams.arrAtks[NIHI_WT_ZAP].fCoolDown + flAttackTime );
 	m_bCanMortar2 = false;
 }
-void CNPC_Nihilanth::LaunchShockwave( void ) {}
+void CNPC_Nihilanth::LaunchShockwave( void )
+{
+	static NihiBallzParams_t tempParams;
+
+	Vector vecUp, vecForward, vecRight;
+	GetVectors( &vecForward, &vecRight, &vecUp );
+	if ( GetEnemy() )
+	{
+		vecForward = GetEnemy()->GetAbsOrigin() - GetAbsOrigin();
+		vecForward.z = 0;
+		VectorNormalize( vecForward );
+	}
+
+	tempParams.ballType = 9;
+	tempParams.m_fScale = 1.0f;
+	tempParams.m_fActivationDelay = 0;
+	tempParams.m_nActualExplosionType = 0;
+	tempParams.m_fExplosionDmg = sk_nihi_shockwave_dmg.GetFloat();
+	tempParams.m_fExplosionDelay = sk_nihi_shockwave_die_delay.GetFloat();
+	tempParams.m_fExplosionRadius = 0;
+	tempParams.m_bDamageOverTime = false;
+	tempParams.m_fDOTDamage = 0;
+	tempParams.m_fDOTDamageRadius = sk_nihi_shockwave_dmg_rad_width.GetFloat();
+	tempParams.m_pTarget = GetEnemy();
+	tempParams.m_fPredictionTime = 0;
+	tempParams.m_fVelocityTime = sk_nihi_shockwave_wave_delay.GetFloat();
+	tempParams.m_vecVelocity = vec3_origin;
+
+	Vector vecPos = GetAbsOrigin();
+	float flBaseZ = GetAbsOrigin().z;
+	tempParams.numShockwaves = sk_nihi_shockwave_wave_count.GetInt();
+	float flOffset = ( m_tNHState == NH_STATE_PHASE4 ) ? sk_nihi_shockwave_offset_p4.GetFloat() : sk_nihi_shockwave_offset.GetFloat();
+	tempParams.m_bNotifyNihi = true;
+	tempParams.m_nAttackType = NIHI_WT_SHOCKWAVE;
+	vecPos.z = flOffset + flBaseZ;
+	CNihiBallz::Shoot( this, vecPos, tempParams );
+
+	if ( m_tNHState == NH_STATE_PHASE3 && m_bFirstShockwave )
+	{
+		m_OnFirstShockWave.FireOutput( this, this );
+		m_bFirstShockwave = false;
+	}
+
+	float flDuration = tempParams.m_fVelocityTime + tempParams.m_fActivationDelay + tempParams.m_fExplosionDelay;
+	myParams.arrAtks[NIHI_WT_SHOCKWAVE].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_SHOCKWAVE].fCoolDownMin;
+	myParams.arrAtks[NIHI_WT_SHOCKWAVE].listTimes.AddToTail( flDuration + gpGlobals->curtime + myParams.arrAtks[NIHI_WT_SHOCKWAVE].fCoolDown );
+}
 bool CNPC_Nihilanth::LaunchVortexSheild( void )
 {
 	ConVarRef sk_nihi_vs_scale( "sk_nihi_vs_scale" );
