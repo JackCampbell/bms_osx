@@ -9,5 +9,5 @@
 468	game/client/episodic/episodic_screenspaceeffects.cpp
 533	game/client/bms/init_0533_in_gyro_look_pitch_sensitivity.cpp
 545	game/client/bms/init_0545_np_FPS_Indicator_enabled.cpp
-546	game/client/bms/init_0546_gb_flashlight_Col.cpp
+546	game/client/newrenderer.cpp
 547	game/client/bms/init_0547_le_config_selected_sphere_size.cpp

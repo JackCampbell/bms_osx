@@ -296,11 +296,20 @@ public:
 	virtual void LevelShutdownPreEntity();
 	virtual void LevelShutdownPostEntity();
 
+	// Console commands
+	void PrintInfo();
+
 	// Renderer settings entity (C_NewRendererSettings)
 	void SetNerf4Ways( bool bEnable );
 	void SetDisableGbufferOnSecondaryCams( bool bEnable );
 	void SetDisableGbufferOnRefractions( bool bEnable );
 	void SetDisableGbufferOnReflections( bool bEnable );
+
+	// The directional light and its light_environment proxy (one of each)
+	void SetLightEnvProxy( C_BaseEntity *pEntity );
+	void SetDirLight( C_BaseEntity *pEntity );
+	void RemoveLightEnvProxy( C_BaseEntity *pEntity );
+	void RemoveDirLight( C_BaseEntity *pEntity );
 
 	// Map light entities (C_NewLightPoint, C_NewLightSpot)
 	void AddPointLight( newLightPoint_t *pLight );
@@ -332,10 +341,17 @@ public:
 	void	DrawEditorSelection( const CViewSetup &view, bool bDraw, int nPass );
 
 private:
-	byte		m_Unknown00c[0x401];
+	int			m_nNerf4Ways;					// 0xc
+	int			m_nGbufferOnSecondaryCams;		// 0x10
+	int			m_nGbufferOnRefractions;		// 0x14
+	int			m_nGbufferOnReflections;		// 0x18
+	byte		m_Unknown01c[0x3f1];
 	bool		m_bProceduralLights;			// 0x40d
 	int			m_nProceduralLightQuality;		// 0x410
-	byte		m_Unknown414[0x10c4];
+	byte		m_Unknown414[0x60];
+	C_BaseEntity *m_pLightEnvProxy;				// 0x474
+	C_BaseEntity *m_pDirLight;					// 0x478
+	byte		m_Unknown47c[0x105c];
 	CUtlVectorFixed< newLightPoint_t *, NEWRENDERER_MAX_LIGHTS > m_PointLights;			// 0x14d8, map lights
 	byte		m_Unknown1ce0[0x6040];
 	CUtlVectorFixed< newLightSpot_t *, NEWRENDERER_MAX_CODE_LIGHTS > m_SpotLights;		// 0x7d20
