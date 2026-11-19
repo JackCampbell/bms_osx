@@ -89,10 +89,13 @@ static ConVar mod_dynamicloadpause( "mod_dynamicloadpause", "0", FCVAR_CHEAT | F
 static ConVar mod_dynamicloadthrottle( "mod_dynamicloadthrottle", "0", FCVAR_CHEAT | FCVAR_HIDDEN | FCVAR_DONTRECORD );
 static ConVar mod_dynamicloadspew( "mod_dynamicloadspew", "0", FCVAR_HIDDEN | FCVAR_DONTRECORD );
 
+static ConVar r_bakedvertexlit_streams( "r_bakedvertexlit_streams", "1", FCVAR_HIDDEN );
+static ConVar r_bakedvertexlit_version( "r_bakedvertexlit_version", "0", FCVAR_HIDDEN );
+static ConVar r_bakedvertexlit_rgbe( "r_bakedvertexlit_rgbe", "1", FCVAR_ARCHIVE );
+
 #define DynamicModelDebugMsg(...) ( mod_dynamicloadspew.GetBool() ? Msg(__VA_ARGS__) : (void)0 )
 
 
-bool g_bMapHasLightmapAlphaData;
 bool g_bHunkAllocLightmaps;
 
 extern	CGlobalVars g_ServerGlobalVariables;
@@ -101,6 +104,12 @@ extern	ConVar		r_rootlod;
 
 bool g_bLoadedMapHasBakedPropLighting = false;
 bool g_bBakedPropLightingNoSeparateHDR = false;  // Some maps only have HDR lighting on props, contained in the file for non-hdr light data
+bool g_bHasLightmapAlphaData = false;
+bool g_bHasLightmapAlphaData3 = false;		// newer alpha data for CSM blending
+bool g_bBakedPropLightingStreams3 = false;
+bool g_bCascadeShadowDataHasAlternateLayout = false;
+bool g_bDirectSunlightIsForAdditiveMode = false;
+bool g_bBakedStaticPropLightingWithStableOrthonormalBasis = false;
 
 double g_flAccumulatedModelLoadTime;
 double g_flAccumulatedModelLoadTimeStudio;
@@ -998,10 +1007,25 @@ void EnableHDR( bool bEnable )
 //-----------------------------------------------------------------------------
 // Determine feature flags
 //-----------------------------------------------------------------------------
+#ifndef LVLFLAGS_LIGHTMAP_ALPHA
+#define LVLFLAGS_LIGHTMAP_ALPHA							0x00000004
+#define LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_3			0x00000008
+#define LVLFLAGS_LIGHTMAP_ALPHA_3						0x00000010
+#define LVLFLAGS_CASCADE_SHADOW_ALTERNATE_LAYOUT		0x00000020
+#define LVLFLAGS_DIRECT_SUNLIGHT_ADDITIVE				0x00000040
+#define LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_STABLE_BASIS	0x00001000
+#define LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_RGBE		0x00002000
+#endif
+
 void Map_CheckFeatureFlags()
 {
 	g_bLoadedMapHasBakedPropLighting = false;
 	g_bBakedPropLightingNoSeparateHDR = false;
+	g_bHasLightmapAlphaData = false;
+
+	static ConVarRef r_bakedvertexlit_rgbe( "r_bakedvertexlit_rgbe" );
+	static ConVarRef r_bakedvertexlit_streams( "r_bakedvertexlit_streams" );
+	static ConVarRef r_bakedvertexlit_version( "r_bakedvertexlit_version" );
 
 	if ( CMapLoadHelper::LumpSize( LUMP_MAP_FLAGS ) > 0 )
 	{
@@ -1015,6 +1039,28 @@ void Map_CheckFeatureFlags()
 			( flags_lump.m_LevelFlags & LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_HDR ) != 0;
 		g_bBakedPropLightingNoSeparateHDR = 
 			( flags_lump.m_LevelFlags & LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_HDR ) == 0;
+		g_bHasLightmapAlphaData = ( flags_lump.m_LevelFlags & LVLFLAGS_LIGHTMAP_ALPHA ) != 0;
+		g_bHasLightmapAlphaData3 = ( flags_lump.m_LevelFlags & LVLFLAGS_LIGHTMAP_ALPHA_3 ) != 0;
+
+		g_pMaterialSystemHardwareConfig->SetCSMAccurateBlending( g_bHasLightmapAlphaData3 );
+
+		g_bBakedPropLightingStreams3 = ( flags_lump.m_LevelFlags & LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_3 ) != 0;
+		r_bakedvertexlit_streams.SetValue( g_bBakedPropLightingStreams3 ? 3 : 1 );
+
+		g_bBakedStaticPropLightingWithStableOrthonormalBasis = ( flags_lump.m_LevelFlags & LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_STABLE_BASIS ) != 0;
+		if ( g_bBakedPropLightingStreams3 && ( flags_lump.m_LevelFlags & LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_RGBE ) && r_bakedvertexlit_rgbe.GetBool() )
+		{
+			r_bakedvertexlit_streams.SetValue( 4 );
+		}
+
+		r_bakedvertexlit_version.SetValue( 0 );
+		if ( g_bBakedStaticPropLightingWithStableOrthonormalBasis )
+		{
+			r_bakedvertexlit_version.SetValue( 1 );
+		}
+
+		g_bCascadeShadowDataHasAlternateLayout = ( flags_lump.m_LevelFlags & LVLFLAGS_CASCADE_SHADOW_ALTERNATE_LAYOUT ) != 0;
+		g_bDirectSunlightIsForAdditiveMode = ( flags_lump.m_LevelFlags & LVLFLAGS_DIRECT_SUNLIGHT_ADDITIVE ) != 0;
 	}
 }
 
@@ -1691,6 +1737,8 @@ static void CalcSurfaceExtents ( CMapLoadHelper& lh, SurfaceHandle_t surfID )
 //			*pLump - 
 //			*loadname - 
 //-----------------------------------------------------------------------------
+static ConVar mod_curlvertnormals( "mod_curlvertnormals", "0", FCVAR_INTERNAL_USE );
+
 void Mod_LoadVertNormals( void )
 {
 	CMapLoadHelper lh( LUMP_VERTNORMALS );
@@ -1707,6 +1755,21 @@ void Mod_LoadVertNormals( void )
 	int count = lh.LumpSize() / sizeof(*pVertNormals);
 	Vector *out = (Vector *)Hunk_AllocName( lh.LumpSize(), va( "%s [%s]", lh.GetLoadName(), "vertnormals" ) );
 	memcpy( out, pVertNormals, lh.LumpSize() );
+
+	if ( mod_curlvertnormals.GetBool() )
+	{
+		for ( int i = 0; i < count; i++ )
+		{
+			Vector &vecNormal = out[i];
+			float flCurl = 0.125f / ( vecNormal.Length() + ( 1.0f / 16384.0f ) );
+			vecNormal += Vector( flCurl, flCurl, flCurl );
+			VectorNormalize( vecNormal );
+			for ( int j = 0; j < 3; j++ )
+			{
+				vecNormal[j] = floor( vecNormal[j] * 512.0f + 0.5f ) * ( 1.0f / 512.0f );
+			}
+		}
+	}
 	
 	lh.GetMap()->vertnormals = out;
 	lh.GetMap()->numvertnormals = count;
@@ -5096,7 +5159,7 @@ bool CModelLoader::LastLoadedMapHasHDRLighting(void)
 
 bool CModelLoader::LastLoadedMapHasLightmapAlphaData(void)
 {
-	return g_bMapHasLightmapAlphaData;
+	return g_bHasLightmapAlphaData;
 }
 
 byte *CModelLoader::GetLightstyles( model_t *pModel )

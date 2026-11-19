@@ -11,6 +11,14 @@ requests committed here: `headers-enginesound-engine.patch` (616c5284), `headers
 (9ee082b2), `headers-networkvar-engine.patch` (0f008080, together with the rest of CS:GO's local-transfer change
 tracking). The patch files below stay for reference only.
 
+**Session 7 (open; `overlay.sh` applies the first one):**
+
+| Patch | Owner | Change | Evidence |
+|---|---|---|---|
+| `engine-builddisp-adjustsurfpointdata.patch` | bms-headers-r2 | `CCoreDispSurface::AdjustSurfPointData` rotates the multiblend, alpha-blend and blend-colour arrays with the points (CS:GO text, Kisak-Strike 9cec48ae `public/builddisp.cpp`); the members were already ported in 092f7680 | Retail engine_srv 0x40fc0 is 1,118 bytes, ours 488; with the patch `builddisp.o` is 82/82 exact in engine_srv (it is in engine.so too) |
+| `engine-dt-send-changes-often-priority.patch` | bms-headers-r2 | `#define SENDPROP_CHANGES_OFTEN_PRIORITY ((byte)64)` next to `SENDPROP_DEFAULT_PRIORITY` (CS:GO `public/dt_send.h`) | Used by CS:GO's `SendTable_SortByPriority` (`engine/dt.cpp`, retail engine_srv 0xd4c00 compares against 0x40). `dt.cpp` defines it under `#ifndef` until this lands |
+| `engine-bspfile-lvlflags.patch` | bms-headers-r2 | Level flags 0x4/0x8/0x10 (CS:GO names) and Black Mesa's 0x20/0x40/0x1000/0x2000 (our names, after retail's globals `g_bCascadeShadowDataHasAlternateLayout`, `g_bDirectSunlightIsForAdditiveMode`, `g_bBakedStaticPropLightingWithStableOrthonormalBasis` and the `r_bakedvertexlit_rgbe` test) | Retail `Map_CheckFeatureFlags` (engine_srv 0x12d690) tests each bit. `modelloader.cpp` defines them under `#ifndef` until this lands |
+
 **Session 5 (open, applied in this worktree's build):**
 
 | Patch | Owner | Change | Evidence |

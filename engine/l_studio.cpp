@@ -117,6 +117,8 @@ static ConVar	r_modelwireframedecal ( "r_modelwireframedecal", "0", FCVAR_CHEAT 
 static ConVar	r_maxmodeldecal ( "r_maxmodeldecal", "50" );
 
 static StudioRenderConfig_t s_StudioRenderConfig;
+//#define VPROF_TEMPORARY_OVERRIDE_BECAUSE_SPECIFYING_LEVEL_2_FROM_THE_COMMANDLINE_DOESNT_WORK 1
+#define VPROF_TEMPORARY_OVERRIDE_BECAUSE_SPECIFYING_LEVEL_2_FROM_THE_COMMANDLINE_DOESNT_WORK( name ) VPROF_( name , 1, VPROF_BUDGETGROUP_OTHER_UNACCOUNTED, false, 0 )
 
 void UpdateStudioRenderConfig( void )
 {
@@ -299,6 +301,7 @@ bool WorldLightToMaterialLight( dworldlight_t* pWorldLight, LightDesc_t& light )
 static void R_SetNonAmbientLightingState( int numLights, dworldlight_t *locallight[MAXLOCALLIGHTS],
 										  int *pNumLightDescs, LightDesc_t *pLightDescs, bool bUpdateStudioRenderLights )
 {
+	VPROF_TEMPORARY_OVERRIDE_BECAUSE_SPECIFYING_LEVEL_2_FROM_THE_COMMANDLINE_DOESNT_WORK("R_SetNonAmbientLightingState");
 	Assert( numLights >= 0 && numLights <= MAXLOCALLIGHTS );
 
 	// convert dworldlight_t's to LightDesc_t's and send 'em down to g_pStudioRender->
@@ -1392,6 +1395,7 @@ void CModelRender::StudioSetupLighting( const DrawModelState_t &state, const Vec
 	LightCacheHandle_t* pLightcache, bool bVertexLit, bool bNeedsEnvCubemap, bool &bStaticLighting, 
 	DrawModelInfo_t &drawInfo, const ModelRenderInfo_t &pInfo, int drawFlags )
 {
+	VPROF_TEMPORARY_OVERRIDE_BECAUSE_SPECIFYING_LEVEL_2_FROM_THE_COMMANDLINE_DOESNT_WORK( "CModelRender::StudioSetupLighting");
 	if ( m_bSuppressEngineLighting )
 		return;
 
@@ -1442,6 +1446,7 @@ void CModelRender::StudioSetupLighting( const DrawModelState_t &state, const Vec
 
 	if ( pLightcache )
 	{
+		VPROF_TEMPORARY_OVERRIDE_BECAUSE_SPECIFYING_LEVEL_2_FROM_THE_COMMANDLINE_DOESNT_WORK( "StudioSetupLighting (pLightcache)");
 		// static prop case.
 		if ( bStaticLighting )
 		{
@@ -2513,6 +2518,8 @@ int	CModelRender::DrawModelEx( ModelRenderInfo_t &pInfo )
 
 int	CModelRender::DrawModelExStaticProp( ModelRenderInfo_t &pInfo )
 {
+	VPROF_TEMPORARY_OVERRIDE_BECAUSE_SPECIFYING_LEVEL_2_FROM_THE_COMMANDLINE_DOESNT_WORK( "CModelRender::DrawModelExStaticProp");
+
 #ifndef SWDS
 	bool bShadowDepth = ( pInfo.flags & STUDIO_SHADOWDEPTHTEXTURE ) != 0;
 
@@ -2806,6 +2813,7 @@ ConVar r_staticprop_lod("r_staticprop_lod", "-1");
 int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int count, bool bShadowDepth )
 {
 #ifndef SWDS
+	VPROF_TEMPORARY_OVERRIDE_BECAUSE_SPECIFYING_LEVEL_2_FROM_THE_COMMANDLINE_DOESNT_WORK( "CModelRender::DrawStaticPropArrayFast");
 	MDLCACHE_CRITICAL_SECTION_( g_pMDLCache );
 	CMatRenderContextPtr pRenderContext( materials );
 	const int MAX_OBJECTS = 1024;
@@ -4430,6 +4438,8 @@ LightCacheHandle_t CModelRender::GetStaticLighting( ModelInstanceHandle_t handle
 bool CModelRender::RecomputeStaticLighting( ModelInstanceHandle_t handle )
 {
 #ifndef SWDS
+
+	VPROF_TEMPORARY_OVERRIDE_BECAUSE_SPECIFYING_LEVEL_2_FROM_THE_COMMANDLINE_DOESNT_WORK( "CModelRender::RecomputeStaticLighting");
 	if ( handle == MODEL_INSTANCE_INVALID )
 	{
 		return false;

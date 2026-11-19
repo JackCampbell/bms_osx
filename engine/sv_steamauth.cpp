@@ -535,41 +535,61 @@ void CSteam3Server::OnLogonFailure( SteamServerConnectFailure_t *pLogonFailure )
 	if ( !BIsActive() )
 		return;
 
-	//bool bRetrying = false;
 	if ( !m_bLogOnResult )
 	{
-		if ( pLogonFailure->m_eResult == k_EResultServiceUnavailable )
+		char const *szFatalError = NULL;
+		switch ( pLogonFailure->m_eResult )
 		{
+		case k_EResultAccountNotFound:	// account not found
+			szFatalError = "*  Invalid Steam account token was specified.      *\n";
+			break;
+		case k_EResultGSLTDenied:		// a game server login token owned by this token's owner has been banned
+			szFatalError = "*  Steam account token specified was revoked.      *\n";
+			break;
+		case k_EResultGSOwnerDenied:	// game server owner is denied for other reason (account lock, community ban, vac ban, missing phone)
+			szFatalError = "*  Steam account token owner no longer eligible.   *\n";
+			break;
+		case k_EResultGSLTExpired:		// this game server login token was disused for a long time and was marked expired
+			szFatalError = "*  Steam account token has expired from inactivity.*\n";
+			break;
+		case k_EResultServiceUnavailable:
 			if ( !BLanOnly() )
 			{
 				MsgAndLog( "Connection to Steam servers successful (SU).\n" );
 			}
-		}
-		else
-		{
-			// we tried to be in secure mode but failed
-			// force into insecure mode
-			// eventually change this to set sv_lan as well
+			break;
+		default:
 			if ( !BLanOnly() )
 			{
-				WarningAndLog( "Could not establish connection to Steam servers.  (Result = %d)\n", pLogonFailure->m_eResult );
+				WarningAndLog( "Could not establish connection to Steam servers.\n" );
+			}
+			break;
+		}
 
-				// If this was a permanent failure, switch to anonymous
-				// TODO: Requires SDK update
-				/*if ( m_bWantsPersistentAccountLogon && ( pLogonFailure->m_eResult == k_EResultInvalidParam || pLogonFailure->m_eResult == k_EResultAccountNotFound ) )
-				{
-					WarningAndLog( "Invalid game server account token. Retrying Steam connection with anonymous logon\n" );
-
-					m_bWantsPersistentAccountLogon = false;
-					bRetrying = true;
-					SteamGameServer()->LogOnAnonymous();
-				}*/
+		if ( szFatalError )
+		{
+			if ( NET_IsDedicated() || sv.IsDedicated() )
+			{
+				WarningAndLog( "****************************************************\n" );
+				WarningAndLog( "*                FATAL ERROR                       *\n" );
+				WarningAndLog( "%s", szFatalError );
+				WarningAndLog( "*  Double-check your sv_setsteamaccount setting.   *\n" );
+				WarningAndLog( "*                                                  *\n" );
+				WarningAndLog( "*  To create a game server account go to           *\n" );
+				WarningAndLog( "*  http://steamcommunity.com/dev/managegameservers *\n" );
+				WarningAndLog( "*                                                  *\n" );
+				WarningAndLog( "****************************************************\n" );
+				Cbuf_AddText( "quit;" );
+				return;
+			}
+			if ( !BLanOnly() )
+			{
+				MsgAndLog( "Connection to Steam servers successful (%d).\n", pLogonFailure->m_eResult );
 			}
 		}
 	}
 
 	m_bLogOnResult = true;
-	//m_bLogOnResult = !bRetrying;
 }
 
 
@@ -582,6 +602,29 @@ void CSteam3Server::OnLoggedOff( SteamServersDisconnected_t *pLoggedOff )
 	if ( !BLanOnly() )
 	{
 		WarningAndLog( "Connection to Steam servers lost.  (Result = %d)\n", pLoggedOff->m_eResult );
+	}
+
+	if ( GetGSSteamID().BPersistentGameServerAccount() )
+	{
+		switch ( pLoggedOff->m_eResult )
+		{
+		case k_EResultLoggedInElsewhere:
+		case k_EResultLogonSessionReplaced:
+			WarningAndLog( "****************************************************\n" );
+			WarningAndLog( "*                                                  *\n" );
+			WarningAndLog( "*  Steam account token was reused elsewhere.       *\n" );
+			WarningAndLog( "*  Make sure you are using a separate account      *\n" );
+			WarningAndLog( "*  token for each game server that you operate.    *\n" );
+			WarningAndLog( "*                                                  *\n" );
+			WarningAndLog( "*  To create additional game server accounts go to *\n" );
+			WarningAndLog( "*  http://steamcommunity.com/dev/managegameservers *\n" );
+			WarningAndLog( "*                                                  *\n" );
+			WarningAndLog( "*  This game server instance will now shut down!   *\n" );
+			WarningAndLog( "*                                                  *\n" );
+			WarningAndLog( "****************************************************\n" );
+			Cbuf_AddText( "quit;\n" );
+			return;
+		}
 	}
 }
 
