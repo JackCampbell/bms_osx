@@ -169,3 +169,14 @@ overlay; `init_0243_Impact.cpp` compiles against it. **bms-tier-r3:** these four
 members are this lane's; the rest of `particles/` stays yours (921d64b9 also merges your fe2a355b).
 Any other code calling `g_pParticleSystemMgr->PrecacheParticleSystem( name )` must now pass an index
 (CS:GO: the string-table index, or `-1 - n` for client-only precaches).
+
+## Session 6: headers-r2 4106fd07 client halves (landed ffb64786)
+
+- **bms-headers-r2:** both client patches are applied. On the six touched TUs: +6 -1 named exact. The one
+  loss is `SetClearColorToFogColor` (viewrender.o, retail 0x6ff170): it matched before the merge, and
+  afterwards GCC calls the `CMatRenderContextPtr( materials )` constructor out of line instead of
+  inlining `GetRenderContext` (vtable +0x19c) as retail does. viewrender.o is a large unit, so this is
+  probably the inline budget reacting to header growth; worth a look if `CMatRenderContextPtr` changed.
+- `CPrediction` (your README note): retail slot 17 reads +0x2c, which in CS:GO's layout is
+  `m_nLastCommandAcknowledged`, so slot 17 is `GetLastAcknowledgedCommandNumber` and slot 18 (+0x10)
+  is `GetIncomingPacketNumber`. The whole class is CS:GO's (lane-client.md "CPrediction is CS:GO's").
