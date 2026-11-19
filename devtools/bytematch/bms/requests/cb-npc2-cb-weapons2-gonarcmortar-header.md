@@ -17,4 +17,10 @@ It contains:
   the definitions (`= -1`, in `.data` just before the mortar TU's datamaps) go into npc_gonarcMortar.cpp in
   bms-cb-npc2-r2's next commit. If the gonarch precaches them, use the header's declarations; don't define them.
 
-`CBMortar::Shoot` and the Fractal functions get their bodies in that next commit; until then they are declared only.
+Update (bms-cb-npc2-r2 3716f682): every mortar function now has its body (`CBMortar::Shoot`, `CBSpitWave::Shoot`,
+`VecCheckSplatToss2`, the Fractal functions), `gSpitSprite2`/`gSpitDebrisSprite2` are defined in npc_gonarcMortar.cpp,
+and `CGonMortarArea::Spawn` is now an empty in-class function (retail's 5-byte COMDAT in your TU is
+`push ebp; mov ebp, esp; pop ebp; ret`). The mortar classes' key function is out of line in npc_gonarcMortar.cpp, so if
+your retail tail really has `CBMortar::~CBMortar` and the `GetDataDescMap` COMDATs, check that against the manifest:
+it attributes functions after a TU's code to that TU even when they belong to the next one (the mortar's own tail
+holds npc_grunt_snark_grenade.cpp's functions).
