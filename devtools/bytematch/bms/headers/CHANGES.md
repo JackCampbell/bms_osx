@@ -1287,7 +1287,9 @@ compares or stores 0x766 at every use: GameUI.so's two
 save code and no 0x766. Engine host_saverestore.o (tree `m`, engine-r3
 0f008080): 165 / 177 named exact either way (`SaveReadHeader` 997 -> 1005 B,
 retail 1104, and `SaveGameSlot` still differ elsewhere); the immediates now
-match retail.
+match retail. No game code includes `savegame_version.h` (bms-server-r2,
+bms-cb-world-r2); server_srv's two `$0x766` are a string plus 1894 passed as
+assert line numbers (0x287663, 0x424662), not the save version.
 
 ### 74. ToGL `D3DFORMAT`: CS:GO's appended formats plus one at 0x27
 
