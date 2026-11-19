@@ -46,6 +46,9 @@ public:
 	void InputClose( inputdata_t &inputdata );
 	void InputSetPosition( inputdata_t &inputdata );
 	void InputSetSpeed( inputdata_t &inputdata );
+	void InputTeleportToTarget( inputdata_t &inputdata );
+	void InputResetPosition( inputdata_t &inputdata );
+#line 49
 	
 	DECLARE_DATADESC();
 
@@ -66,6 +69,6 @@ public:
 	COutputEvent m_OnFullyOpen;
 	COutputEvent m_OnFullyClosed;
 
-	CNetworkString( m_netWaterMaterial, 256 );
+	CNetworkString( m_netWaterMaterial, 255 );
 };
 #endif // FUNC_MOVELINEAR_H

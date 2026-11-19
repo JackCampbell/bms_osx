@@ -1,0 +1,32 @@
+diff --git a/game/shared/basecombatweapon_shared.cpp b/game/shared/basecombatweapon_shared.cpp
+index e87f36173..c469081b5 100644
+--- a/game/shared/basecombatweapon_shared.cpp
++++ b/game/shared/basecombatweapon_shared.cpp
+@@ -161,6 +161,14 @@ void CBaseCombatWeapon::GiveDefaultAmmo( void )
+ 	}
+ }
+ 
++#ifdef GAME_DLL
++const weaponParams_t &CBaseCombatWeapon::GetWpnData( void ) const
++{
++	return *GetFileWeaponInfoFromHandle( m_hWeaponFileInfo );
++}
++#endif
++#line 163
++
+ //-----------------------------------------------------------------------------
+ // Purpose: Set mode to world model and start falling to the ground
+ //-----------------------------------------------------------------------------
+diff --git a/game/shared/basecombatweapon_shared.h b/game/shared/basecombatweapon_shared.h
+index fa334d2e5..f56346231 100644
+--- a/game/shared/basecombatweapon_shared.h
++++ b/game/shared/basecombatweapon_shared.h
+@@ -378,7 +378,7 @@ public:
+ 
+ 	// Weapon info accessors for data in the weapon's data file
+ #ifdef GAME_DLL
+-	const weaponParams_t	&GetWpnData( void ) const { return *GetFileWeaponInfoFromHandle( m_hWeaponFileInfo ); }
++	const weaponParams_t	&GetWpnData( void ) const;
+ #else
+ 	const FileWeaponInfo_t	&GetWpnData( void ) const;
+ #endif

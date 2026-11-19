@@ -7,6 +7,8 @@
 //===========================================================================//
 
 #include "cbase.h"
+#include "bms_shareddefs.h"
+#line 10
 #include "gamestringpool.h"
 #include "mapentities_shared.h"
 #include "game.h"
@@ -331,6 +333,99 @@ bool UTIL_GetModDir( char *lpszTextOut, unsigned int nSize )
 	}
 
 	return true;
+}
+
+CBaseEntity *FindNewLightForward( CBasePlayer *pMe, bool fHull )
+{
+	if ( pMe )
+	{
+		trace_t tr;
+		Vector forward;
+		int mask;
+
+		if( fHull )
+		{
+			mask = MASK_SOLID;
+		}
+		else
+		{
+			mask = MASK_SHOT;
+		}
+
+		pMe->EyeVectors( &forward );
+		UTIL_TraceLine(pMe->EyePosition(),
+			pMe->EyePosition() + forward * MAX_COORD_RANGE,
+			mask, pMe, BMSCOLLISION_GROUP_EDITOR, &tr );
+		if ( tr.fraction != 1.0 && tr.DidHitNonWorldEntity() )
+		{
+			return tr.m_pEnt;
+		}
+	}
+	return NULL;
+}
+
+CBaseEntity *FindPickerEntityNewLight( CBasePlayer *pPlayer )
+{
+	// First try to trace a hull to an entity
+	CBaseEntity *pEntity = FindNewLightForward( pPlayer, true );
+
+	// If that fails just look for the nearest facing entity
+	if (!pEntity) 
+	{
+		Vector forward;
+		Vector origin;
+		pPlayer->EyeVectors( &forward );
+		origin = pPlayer->WorldSpaceCenter();		
+		pEntity = gEntList.FindEntityClassNearestFacingTwoNames( origin, forward, 0.95, "newlight_point", "newlight_spot" );
+	}
+	return pEntity;
+}
+
+CBaseEntity *FindNewXogForward( CBasePlayer *pMe, bool fHull )
+{
+	if ( pMe )
+	{
+		trace_t tr;
+		Vector forward;
+		int mask;
+
+		if( fHull )
+		{
+			mask = MASK_SOLID;
+		}
+		else
+		{
+			mask = MASK_SHOT;
+		}
+
+		pMe->EyeVectors( &forward );
+		UTIL_TraceLine(pMe->EyePosition(),
+			pMe->EyePosition() + forward * MAX_COORD_RANGE,
+			mask, pMe, BMSCOLLISION_GROUP_EDITOR, &tr );
+		if ( tr.fraction != 1.0 && tr.DidHitNonWorldEntity() )
+		{
+			return tr.m_pEnt;
+		}
+	}
+	return NULL;
+}
+
+CBaseEntity *FindPickerEntityNewXog( CBasePlayer *pPlayer )
+{
+	// First try to trace a hull to an entity
+	CBaseEntity *pEntity = FindNewXogForward( pPlayer, true );
+
+	// If that fails just look for the nearest facing entity
+	if (!pEntity) 
+	{
+		Vector forward;
+		Vector origin;
+		pPlayer->EyeVectors( &forward );
+		origin = pPlayer->WorldSpaceCenter();		
+		pEntity = gEntList.FindEntityClassNearestFacingTwoNames( origin, forward, 0.95, "newxog_global", "newxog_volume" );
+	}
+	return pEntity;
+#line 334
 }
 
 extern void InitializeCvars( void );
@@ -899,6 +994,22 @@ static bool g_OneWayTransition = false;
 void Game_SetOneWayTransition( void )
 {
 	g_OneWayTransition = true;
+}
+
+void CServerGameDLL::PrecacheWeapons( void )
+{
+	const char *pszClassname = WeaponIDToClassname( WEAPON_TAU );
+	if ( pszClassname && pszClassname[0] )
+	{
+		UTIL_PrecacheOther( pszClassname );
+	}
+
+	pszClassname = WeaponIDToClassname( WEAPON_SHOTGUN );
+	if ( pszClassname && pszClassname[0] )
+	{
+		UTIL_PrecacheOther( pszClassname );
+	}
+#line 902
 }
 
 static CUtlVector<EHANDLE> g_RestoredEntities;
@@ -2811,6 +2922,13 @@ void CServerGameClients::ClientDisconnect( edict_t *pEdict )
 			}
 		#endif
 	}
+}
+
+void ClientFullyConnect( edict_t *pEntity );
+
+void CServerGameClients::ClientFullyConnect( edict_t *pEntity )
+{
+	::ClientFullyConnect( pEntity );
 }
 
 void CServerGameClients::ClientPutInServer( edict_t *pEntity, const char *playername )

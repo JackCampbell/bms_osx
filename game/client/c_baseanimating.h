@@ -243,7 +243,7 @@ public:
 	C_BaseAnimating*	GetBoneAttachment( int i );
 	virtual void		NotifyBoneAttached( C_BaseAnimating* attachTarget );
 	virtual void		UpdateBoneAttachments( void );
-	virtual C_ClientRagdoll		*UnknownVirtual264( void );
+	virtual C_ClientRagdoll		*CreateClientRagdoll( bool bRestoring = true );
 
 	//bool solveIK(float a, float b, const Vector &Foot, const Vector &Knee1, Vector &Knee2);
 	//void DebugIK( mstudioikchain_t *pikchain );
@@ -303,11 +303,10 @@ public:
 	// returns true if we're currently being ragdolled
 	bool							IsRagdoll() const;
 	bool							IsAboutToRagdoll() const;
-	virtual C_BaseAnimating			*BecomeRagdollOnClient();
-	C_BaseAnimating					*BecomeRagdollOnClient( const struct SClientRagdollParams &params );
+	virtual C_BaseAnimating			*BecomeRagdollOnClient( const struct SClientRagdollParams &params );
 	void							CopyRagdollAnimationLayers( C_BaseAnimating *pSource );
-	C_BaseAnimating					*CreateRagdollCopy();
-	bool							InitAsClientRagdoll( const matrix3x4_t *pDeltaBones0, const matrix3x4_t *pDeltaBones1, const matrix3x4_t *pCurrentBonePosition, float boneDt, bool bFixedConstraints=false );
+	C_BaseAnimating					*CreateRagdollCopy( const struct SClientRagdollParams &params, bool bHideSelf );
+	bool							InitAsClientRagdoll( const matrix3x4_t *pDeltaBones0, const matrix3x4_t *pDeltaBones1, const matrix3x4_t *pCurrentBonePosition, float boneDt, Vector vecForce, int nForceBone, bool bFixedConstraints=false );
 	void							IgniteRagdoll( C_BaseAnimating *pSource );
 	void							TransferDissolveFrom( C_BaseAnimating *pSource );
 	virtual void					SaveRagdollInfo( int numbones, const matrix3x4_t &cameraTransform, CBoneAccessor &pBoneToWorld );
@@ -336,8 +335,9 @@ public:
 
 	int								GetSequence();
 	virtual void					SetSequence(int nSequence);
-	virtual void					UnknownVirtual271( int nOldSequence, int nNewSequence );
+	virtual void					OnSequenceChanged( int nPrevSequence, int nNewSequence );
 	inline void						ResetSequence(int nSequence);
+	int								ExtractBbox( int sequence, Vector& mins, Vector& maxs );
 	float							GetSequenceGroundSpeed( CStudioHdr *pStudioHdr, int iSequence );
 	inline float					GetSequenceGroundSpeed( int iSequence ) { return GetSequenceGroundSpeed(GetModelPtr(), iSequence); }
 	bool							IsSequenceLooping( CStudioHdr *pStudioHdr, int iSequence );
@@ -672,6 +672,18 @@ enum
 struct SClientRagdollParams
 {
 	DECLARE_SIMPLE_DATADESC();
+
+	SClientRagdollParams()
+	{
+		ragdollType = 0;
+		gibType = 0;
+		health = 0;
+		deathFlags = 0;
+		for ( int i = 0; i < 3; i++ )
+		{
+			unknown10[i][0] = unknown10[i][1] = unknown10[i][2] = unknown10[i][3] = 255;
+		}
+	}
 
 	int ragdollType;
 	int gibType;

@@ -1,0 +1,177 @@
+diff -ru a/materialsystem/stdshaders/gb4way.cpp b/materialsystem/stdshaders/gb4way.cpp
+--- a/materialsystem/stdshaders/gb4way.cpp	2026-11-19 02:43:03
++++ b/materialsystem/stdshaders/gb4way.cpp	2026-11-19 02:43:03
+@@ -763,7 +763,7 @@
+ 			if ( pDepthTextureAtlas )
+ 			{
+ 				DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER15, pDepthTextureAtlas, 0 );
+-				DynamicCmdsOut.SetPixelShaderConstant( 64, &cascadeState.m_flData2, 1 );
++				DynamicCmdsOut.SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 1 );
+ 				bCSMEnabled = true;
+ 			}
+ 		}
+diff -ru a/materialsystem/stdshaders/gbbrush.cpp b/materialsystem/stdshaders/gbbrush.cpp
+--- a/materialsystem/stdshaders/gbbrush.cpp	2026-11-19 02:43:03
++++ b/materialsystem/stdshaders/gbbrush.cpp	2026-11-19 02:43:03
+@@ -902,7 +902,7 @@
+ 			if ( pDepthTextureAtlas )
+ 			{
+ 				DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER15, pDepthTextureAtlas, 0 );
+-				DynamicCmdsOut.SetPixelShaderConstant( 64, &cascadeState.m_flData2, 1 );
++				DynamicCmdsOut.SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 1 );
+ 			}
+ 			else
+ 			{
+diff -ru a/materialsystem/stdshaders/gblight.cpp b/materialsystem/stdshaders/gblight.cpp
+--- a/materialsystem/stdshaders/gblight.cpp	2026-11-19 02:43:03
++++ b/materialsystem/stdshaders/gblight.cpp	2026-11-19 02:43:03
+@@ -124,7 +124,7 @@
+ 
+ 			int tempSHADOW_FILTER_QUALITY = 0;
+ 			if ( nShadowType > 0 )
+-				tempSHADOW_FILTER_QUALITY = state.m_nData6;
++				tempSHADOW_FILTER_QUALITY = state.m_nShadowFilterQuality;
+ 			int tempCLIP_RANGE_ENABLED = r_nr_deffered_lights_hlslclip_range_on.GetBool();
+ 			int tempCLIP_DIR_ENABLED = r_nr_deffered_lights_hlslclip_dir_on.GetBool();
+ 			int tempDEBUG_NORMALS = r_nr_deffered_debug_normals.GetBool();
+@@ -156,9 +156,9 @@
+ 			SET_DYNAMIC_PIXEL_SHADER_COMBO( FORCE_DIFFUSE_ONLY, tempFORCE_DIFFUSE_ONLY );
+ 			SET_DYNAMIC_PIXEL_SHADER( gblight_ps30_togl );
+ 
+-			pShaderAPI->SetVertexShaderConstant( 14, ( float * )state.m_nData1, 6, true );
+-			pShaderAPI->GetWorldSpaceCameraPosition( ( float * )state.m_nData3 );
+-			pShaderAPI->SetPixelShaderConstant( 8, ( float * )state.m_nLight2, 52, true );
++			pShaderAPI->SetVertexShaderConstant( 14, state.m_matWorldToProjection.Base(), 6, true );
++			pShaderAPI->GetWorldSpaceCameraPosition( state.m_vecCameraOrigin.Base() );
++			pShaderAPI->SetPixelShaderConstant( 8, state.m_vecLightOrigin.Base(), 52, true );
+ 
+ 			BindTexture( SHADER_SAMPLER0, pShaderAPI->GetGBufferTexDepth(), 0 );
+ 			BindTexture( SHADER_SAMPLER1, pShaderAPI->GetGBufferTexNormal(), 0 );
+diff -ru a/materialsystem/stdshaders/gbprop.cpp b/materialsystem/stdshaders/gbprop.cpp
+--- a/materialsystem/stdshaders/gbprop.cpp	2026-11-19 02:43:03
++++ b/materialsystem/stdshaders/gbprop.cpp	2026-11-19 02:43:04
+@@ -389,7 +389,7 @@
+ 
+ 		GPU_GBufferState_t state = pShaderAPI->GetGBufferState();
+ 		float flHalfLambert = 0.0f;
+-		if ( state.m_bData0 )
++		if ( state.m_bEnabled )
+ 			flHalfLambert = 64.0f;
+ 		float vGBufferParams[4];
+ 		vGBufferParams[0] = 0.694f;
+@@ -1029,7 +1029,7 @@
+ 			lightState.m_bAmbientLight = true;
+ 			bCSMEnabled = false;
+ 			lightState.m_bStaticLightVertex = false;
+-			lightState.m_bCascadedShadowMapping = false;
++			lightState.m_bStaticLight = false;
+ 			lightState.m_nNumLights = 0;
+ 		}
+ 
+@@ -1056,10 +1056,10 @@
+ 				if ( r_bakedvertexlit_version.GetInt() == 1 )
+ 					flLightScale = 0.33333334f;
+ 				float vLightColor[4];
+-				vLightColor[1] = cascadeState.m_flData3 * flLightScale;
+-				vLightColor[0] = cascadeState.m_flData2 * flLightScale;
+-				vLightColor[2] = cascadeState.m_flData4 * flLightScale;
+-				vLightColor[3] = cascadeState.m_flData5;
++				vLightColor[1] = cascadeState.m_vLightColor.y * flLightScale;
++				vLightColor[0] = cascadeState.m_vLightColor.x * flLightScale;
++				vLightColor[2] = cascadeState.m_vLightColor.z * flLightScale;
++				vLightColor[3] = cascadeState.m_vLightColor.w;
+ 				float flMax = Max( Max( vLightColor[0], vLightColor[1] ), vLightColor[2] );
+ 				if ( flMax > 4.0f && nVertexShaderStaticLightingVariant != 2 )
+ 				{
+diff -ru a/materialsystem/stdshaders/gbprop_debug.cpp b/materialsystem/stdshaders/gbprop_debug.cpp
+--- a/materialsystem/stdshaders/gbprop_debug.cpp	2026-11-19 02:43:04
++++ b/materialsystem/stdshaders/gbprop_debug.cpp	2026-11-19 02:43:04
+@@ -967,7 +967,7 @@
+ 			lightState.m_bAmbientLight = true;
+ 			bCSMEnabled = false;
+ 			lightState.m_bStaticLightVertex = false;
+-			lightState.m_bCascadedShadowMapping = false;
++			lightState.m_bStaticLight = false;
+ 			lightState.m_nNumLights = 0;
+ 		}
+ 
+@@ -978,7 +978,7 @@
+ 			if ( pDepthTextureAtlas )
+ 			{
+ 				DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER15, pDepthTextureAtlas, 0 );
+-				DynamicCmdsOut.SetPixelShaderConstant( 64, &cascadeState.m_flData2, 2 );
++				DynamicCmdsOut.SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 2 );
+ 			}
+ 			else
+ 			{
+diff -ru a/materialsystem/stdshaders/gbskin.cpp b/materialsystem/stdshaders/gbskin.cpp
+--- a/materialsystem/stdshaders/gbskin.cpp	2026-11-19 02:43:04
++++ b/materialsystem/stdshaders/gbskin.cpp	2026-11-19 02:43:04
+@@ -272,7 +272,7 @@
+ 		{
+ 			GPU_GBufferState_t state = pShaderAPI->GetGBufferState();
+ 			float flHalfLambert = 0.0f;
+-			if ( state.m_bData0 )
++			if ( state.m_bEnabled )
+ 				flHalfLambert = 64.0f;
+ 			float vGBufferParams[4];
+ 			vGBufferParams[0] = 0.694f;
+@@ -874,10 +874,10 @@
+ 				if ( r_bakedvertexlit_version.GetInt() == 1 )
+ 					flLightScale = 0.33333334f;
+ 				float vLightColor[4];
+-				vLightColor[1] = cascadeState.m_flData3 * flLightScale;
+-				vLightColor[0] = cascadeState.m_flData2 * flLightScale;
+-				vLightColor[2] = cascadeState.m_flData4 * flLightScale;
+-				vLightColor[3] = cascadeState.m_flData5;
++				vLightColor[1] = cascadeState.m_vLightColor.y * flLightScale;
++				vLightColor[0] = cascadeState.m_vLightColor.x * flLightScale;
++				vLightColor[2] = cascadeState.m_vLightColor.z * flLightScale;
++				vLightColor[3] = cascadeState.m_vLightColor.w;
+ 				float flMax = Max( Max( vLightColor[0], vLightColor[1] ), vLightColor[2] );
+ 				if ( flMax > 4.0f && nVertexShaderStaticLightingVariant != 2 )
+ 				{
+diff -ru a/materialsystem/stdshaders/gbskin_debug.cpp b/materialsystem/stdshaders/gbskin_debug.cpp
+--- a/materialsystem/stdshaders/gbskin_debug.cpp	2026-11-19 02:43:04
++++ b/materialsystem/stdshaders/gbskin_debug.cpp	2026-11-19 02:43:04
+@@ -295,7 +295,7 @@
+ 		{
+ 			GPU_GBufferState_t state = pShaderAPI->GetGBufferState();
+ 			float flHalfLambert = 0.0f;
+-			if ( state.m_bData0 )
++			if ( state.m_bEnabled )
+ 				flHalfLambert = 64.0f;
+ 			float vGBufferParams[4];
+ 			vGBufferParams[0] = 0.694f;
+@@ -1000,7 +1000,7 @@
+ 			if ( pDepthTextureAtlas )
+ 			{
+ 				DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER15, pDepthTextureAtlas, 0 );
+-				DynamicCmdsOut.SetPixelShaderConstant( 64, &cascadeState.m_flData2, 2 );
++				DynamicCmdsOut.SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 2 );
+ 			}
+ 			else
+ 			{
+diff -ru a/materialsystem/stdshaders/gbxog.cpp b/materialsystem/stdshaders/gbxog.cpp
+--- a/materialsystem/stdshaders/gbxog.cpp	2026-11-19 02:43:04
++++ b/materialsystem/stdshaders/gbxog.cpp	2026-11-19 02:43:04
+@@ -145,7 +145,7 @@
+ 			SET_DYNAMIC_PIXEL_SHADER_COMBO( GBUFFER_QUALITY, nGbufferQuality );
+ 			SET_DYNAMIC_PIXEL_SHADER( gbxog_ps30 );
+ 
+-			pShaderAPI->SetVertexShaderConstant( 14, ( float * )state.m_nData1, 4 );
++			pShaderAPI->SetVertexShaderConstant( 14, state.m_matWorldToProjection.Base(), 4 );
+ 			pShaderAPI->SetVertexShaderConstant( 18, xogState._vCenter, 10 );
+ 			pShaderAPI->SetPixelShaderConstant( 8, xogState._vColorTop, 13, true );
+ 
+@@ -153,8 +153,8 @@
+ 			vTime[0] = pShaderAPI->CurrentTime();
+ 			pShaderAPI->SetPixelShaderConstant( 49, vTime, 1, true );
+ 
+-			pShaderAPI->GetWorldSpaceCameraPosition( ( float * )state.m_nData3 );
+-			pShaderAPI->SetPixelShaderConstant( 50, &state.m_flData2, 11, true );
++			pShaderAPI->GetWorldSpaceCameraPosition( state.m_vecCameraOrigin.Base() );
++			pShaderAPI->SetPixelShaderConstant( 50, &state.m_flInvViewWidth, 11, true );
+ 
+ 			BindTexture( SHADER_SAMPLER0, pShaderAPI->GetGBufferTexDepth(), 0 );
+ 			BindTexture( SHADER_SAMPLER1, pShaderAPI->GetGBufferTexNormal(), 0 );

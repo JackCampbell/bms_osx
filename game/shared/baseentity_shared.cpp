@@ -2619,4 +2619,55 @@ bool CBaseEntity::IsToolRecording() const
 	return false;
 #endif
 }
+
 #endif
+
+void CBaseEntity::PhysicsTouchTriggers( const Vector *pPrevAbsOrigin )
+{
+#if defined( CLIENT_DLL )
+	IClientEntity *pEntity = this;
+#else
+	edict_t *pEntity = edict();
+#endif
+#line 2626
+
+	if ( pEntity && !IsWorld() )
+	{
+		Assert(CollisionProp());
+		bool isTriggerCheckSolids = IsSolidFlagSet( FSOLID_TRIGGER );
+		bool isSolidCheckTriggers = IsSolid() && !isTriggerCheckSolids;		// NOTE: Moving triggers (items, ammo etc) are not 
+		// checked against other triggers ot reduce the number of touchlinks created
+		if ( !(isSolidCheckTriggers || isTriggerCheckSolids) )
+			return;
+
+		if ( GetSolid() == SOLID_BSP ) 
+		{
+			if ( !GetModel() && Q_strlen( STRING( GetModelName() ) ) == 0 ) 
+			{
+				Warning( "Inserted %s with no model\n", GetClassname() );
+				return;
+			}
+		}
+
+		SetCheckUntouch( true );
+		if ( isSolidCheckTriggers )
+		{
+#if defined( CLIENT_DLL )
+			engine->SolidMoved( pEntity, CollisionProp(), pPrevAbsOrigin, true );
+#else
+			engine->SolidMoved( pEntity, CollisionProp(), pPrevAbsOrigin, sm_bAccurateTriggerBboxChecks );
+#endif
+#line 2649
+		}
+		if ( isTriggerCheckSolids )
+		{
+#if defined( CLIENT_DLL )
+			engine->TriggerMoved( pEntity, true );
+#else
+			engine->TriggerMoved( pEntity, sm_bAccurateTriggerBboxChecks );
+#endif
+#line 2653
+		}
+	}
+}
+

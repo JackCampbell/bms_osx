@@ -157,78 +157,76 @@ bool CBlackMesaBaseWeaponIronSights::ToggleIronSights( void )
 	if ( !pPlayer )
 		return false;
 
-	if ( !InIronsights() && !IronSightsEnabled() )
-		return false;
-
-	if ( pPlayer->IsZooming() && !InIronsights() )
-		return false;
-
-	if ( pPlayer->IsWeaponLowered() )
-		return false;
-
-	bool bMultiplayer = g_pGameRules && g_pGameRules->IsMultiplayer();
-
-	m_bIronSights = !m_bIronSights;
-	if ( bMultiplayer )
+	if ( ( InIronsights() || IronSightsEnabled() ) && ( !pPlayer->IsZooming() || InIronsights() ) && !pPlayer->IsWeaponLowered() )
 	{
-		m_bIronSightsScopePostprocess = m_bIronSights;
-	}
+		bool bMultiplayer = false;
+		if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+			bMultiplayer = true;
 
-	float flZoomTime = bMultiplayer ? mp_weapon_zoom_time.GetFloat() : GetBlackMesaWpnData().m_flFovZoomSpeed;
-
-	if ( pPlayer->m_bIronSightsClassicZoom )
-	{
-		pPlayer->SetFOV( this, m_bIronSights ? (int)GetBlackMesaWpnData().m_flFovZoomClassic : 0, flZoomTime );
-	}
-	else
-	{
-		if ( SkipAnimations() )
+		m_bIronSights = !m_bIronSights;
+		if ( bMultiplayer )
 		{
-			flZoomTime = 0.0f;
+			m_bIronSightsScopePostprocess = m_bIronSights;
+		}
+
+		float flZoomTime = bMultiplayer ? mp_weapon_zoom_time.GetFloat() : GetBlackMesaWpnData().m_flFovZoomSpeed;
+
+		if ( pPlayer->m_bIronSightsClassicZoom )
+		{
+			pPlayer->SetFOV( this, m_bIronSights ? (int)GetBlackMesaWpnData().m_flFovZoomClassic : 0, flZoomTime );
 		}
 		else
 		{
-			SendWeaponAnim( GetISToggleActivity() );
-			m_flPlaybackRate = 1.0f / flZoomTime;
-
-			CBaseViewModel *pViewModel = pPlayer->GetViewModel( m_nViewModelIndex );
-			if ( pViewModel )
+			if ( SkipAnimations() )
 			{
-				pViewModel->SetPlaybackRate( GetPlaybackRate() );
+				flZoomTime = 0.0f;
+			}
+			else
+			{
+				SendWeaponAnim( GetISToggleActivity() );
+				m_flPlaybackRate = 1.0f / flZoomTime;
+
+				CBaseViewModel *pViewModel = pPlayer->GetViewModel( m_nViewModelIndex );
+				if ( pViewModel )
+				{
+					pViewModel->SetPlaybackRate( GetPlaybackRate() );
+				}
+			}
+
+			if ( bMultiplayer || GetWeaponID() != WEAPON_CROSSBOW )
+			{
+				pPlayer->SetFOV( this, m_bIronSights ? (int)GetBlackMesaWpnData().m_flFovZoomIronsight : 0, flZoomTime );
+	#ifndef CLIENT_DLL
+				pPlayer->ShowCrosshair( !m_bIronSights );
+	#endif
+			}
+
+			if ( SkipAnimations() )
+			{
+	#ifndef CLIENT_DLL
+				pPlayer->ShowViewModel( !m_bIronSights );
+	#endif
+			}
+			else
+			{
+	#ifndef CLIENT_DLL
+				pPlayer->ShowViewModel( true );
+	#endif
 			}
 		}
 
-		if ( bMultiplayer || GetWeaponID() != WEAPON_CROSSBOW )
+		if ( flZoomTime > 0.0f )
 		{
-			pPlayer->SetFOV( this, m_bIronSights ? (int)GetBlackMesaWpnData().m_flFovZoomIronsight : 0, flZoomTime );
-#ifndef CLIENT_DLL
-			pPlayer->ShowCrosshair( !m_bIronSights );
-#endif
+			SetNextPrimaryAttack( gpGlobals->curtime + flZoomTime, false );
+			SetNextSecondaryAttack( gpGlobals->curtime + flZoomTime, false );
+			m_IronsightTransitionTimer.Start( flZoomTime );
 		}
 
-		if ( SkipAnimations() )
-		{
-#ifndef CLIENT_DLL
-			pPlayer->ShowViewModel( !m_bIronSights );
-#endif
-		}
-		else
-		{
-#ifndef CLIENT_DLL
-			pPlayer->ShowViewModel( true );
-#endif
-		}
+		SetWeaponIdleTime( gpGlobals->curtime );
+		return true;
 	}
 
-	if ( flZoomTime > 0.0f )
-	{
-		SetNextPrimaryAttack( gpGlobals->curtime + flZoomTime, false );
-		SetNextSecondaryAttack( gpGlobals->curtime + flZoomTime, false );
-		m_IronsightTransitionTimer.Start( flZoomTime );
-	}
-
-	SetWeaponIdleTime( gpGlobals->curtime );
-	return true;
+	return false;
 }
 
 bool CBlackMesaBaseWeaponIronSights::Holster( CBaseCombatWeapon *pSwitchingTo )

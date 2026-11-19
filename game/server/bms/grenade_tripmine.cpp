@@ -337,10 +337,7 @@ void CGrenade_Tripmine::InputTripmineActivate( inputdata_t &inputdata )
 	{
 		m_hLight->SetAttachment( this, LookupAttachment( "beam" ) );
 		m_hLight->SetScale( 0.25f );
-		m_hLight->SetRenderMode( kRenderWorldGlow );
-		m_hLight->SetColor( 0, 216, 200 );
-		m_hLight->SetBrightness( 255 );
-		m_hLight->m_nRenderFX = kRenderFxNoDissipation;
+		m_hLight->SetTransparency( kRenderWorldGlow, 0, 216, 200, 255, kRenderFxNoDissipation );
 	}
 
 	int iHealth = clamp( sk_detenator_tripmine_health.GetInt(), 0, 100 );

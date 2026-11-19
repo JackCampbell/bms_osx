@@ -49,6 +49,8 @@
 #include "steam/steam_api.h"
 #include "sourcevr/isourcevirtualreality.h"
 #include "client_virtualreality.h"
+#include "newrenderer.h"
+#line 52
 
 #if defined USES_ECON_ITEMS
 #include "econ_wearable.h"
@@ -1250,43 +1252,73 @@ void C_BasePlayer::TeamChange( int iNewTeam )
 }
 
 
-static CFlashlightEffect *s_pFlashlight = NULL;
+static inline bool IsReasonableVector( const Vector &vec )
+{
+	return vec.IsValid() & ( vec != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) );
+}
 
 //-----------------------------------------------------------------------------
-// Purpose: Creates, destroys, and updates the flashlight effect as needed.
+// Purpose: Turns the flashlight on and off and updates it as needed.
 //-----------------------------------------------------------------------------
 void C_BasePlayer::UpdateFlashlight()
 {
+	// if we're in-eye spectating, use that player's flashlight
+	C_BasePlayer *pFlashlightPlayer = this;
+	if ( !IsAlive() )
+	{
+		if ( GetObserverMode() == OBS_MODE_IN_EYE )
+		{
+			pFlashlightPlayer = ToBasePlayer( GetObserverTarget() );
+		}
+	}
+
 	// The dim light is the flashlight.
-	if ( IsEffectActive( EF_DIMLIGHT ) )
+	if ( pFlashlightPlayer && pFlashlightPlayer->IsAlive() && pFlashlightPlayer->IsEffectActive( EF_DIMLIGHT ) && !pFlashlightPlayer->m_hViewEntity.Get() )
 	{
 		if ( !m_bFlashlightOn )
 		{
-			// Turned on the headlight; create it.
-			s_pFlashlight = new CFlashlightEffect(index);
-
-			if (!s_pFlashlight)
-				return;
-
-			s_pFlashlight->TurnOn();
 			m_bFlashlightOn = true;
+			g_NewRenderer.m_SpotLight1068.m_bActive = true;
 		}
-
-		Vector vecForward, vecRight, vecUp;
-		EyeVectors( &vecForward, &vecRight, &vecUp );
-
-		// Update the light with the new position and direction.		
-		s_pFlashlight->UpdateLight( EyePosition(), vecForward, vecRight, vecUp, FLASHLIGHT_DISTANCE );
 	}
 	else if ( m_bFlashlightOn )
 	{
-		// Turned off the flashlight; delete it.
-		delete s_pFlashlight;
-		s_pFlashlight = NULL;
 		m_bFlashlightOn = false;
+		g_NewRenderer.m_SpotLight1068.m_bActive = false;
+	}
+
+	if ( pFlashlightPlayer && m_bFlashlightOn )
+	{
+		Vector vecForward, vecRight, vecUp;
+		Vector vecPos;
+		//Check to see if we have an externally specified flashlight origin, if not, use eye vectors/render origin
+		if ( pFlashlightPlayer->m_vecFlashlightOrigin != vec3_origin && IsReasonableVector( pFlashlightPlayer->m_vecFlashlightOrigin ) )
+		{
+			vecPos = pFlashlightPlayer->m_vecFlashlightOrigin;
+			vecForward = pFlashlightPlayer->m_vecFlashlightForward;
+			vecRight = pFlashlightPlayer->m_vecFlashlightRight;
+			vecUp = pFlashlightPlayer->m_vecFlashlightUp;
+		}
+		else
+		{
+			EyeVectors( &vecForward, &vecRight, &vecUp );
+			vecPos = GetRenderOrigin() + m_vecViewOffset;
+		}
+
+		// Update the light with the new position and direction.
+		g_NewRenderer.UpdateFlashlight( vecPos, this, vecForward.Normalized(), vecRight.Normalized(), vecUp.Normalized() );
 	}
 }
 
+void C_BasePlayer::TurnOffFlashlight( void )
+{
+	if ( m_bFlashlightOn )
+	{
+		m_bFlashlightOn = false;
+		g_NewRenderer.m_SpotLight1068.m_bActive = false;
+	}
+}
+#line 1290
 
 //-----------------------------------------------------------------------------
 // Purpose: Creates player flashlight if it's ative

@@ -4746,9 +4746,9 @@ void CAI_BaseNPC::GatherConditions( void )
 //-----------------------------------------------------------------------------
 void CAI_BaseNPC::PrescheduleThink( void )
 {
-#ifdef HL2_EPISODIC
+
 	CheckForScriptedNPCInteractions();
-#endif
+
 
 	// If we use weapons, and our desired weapon state is not the current, fix it
 	if( (CapabilitiesGet() & bits_CAP_USE_WEAPONS) && (m_iDesiredWeaponState == DESIREDWEAPONSTATE_HOLSTERED || m_iDesiredWeaponState == DESIREDWEAPONSTATE_UNHOLSTERED || m_iDesiredWeaponState == DESIREDWEAPONSTATE_HOLSTERED_DESTROYED ) )
@@ -8131,7 +8131,9 @@ Vector CAI_BaseNPC::EyePosition( void )
 void CAI_BaseNPC::HandleAnimEvent( animevent_t *pEvent )
 {
 	// UNDONE: Share this code into CBaseAnimating as appropriate?
-	switch( pEvent->event )
+	int nEvent = pEvent->Event();
+
+	switch( nEvent )
 	{
 	case SCRIPT_EVENT_DEAD:
 		if ( m_NPCState == NPC_STATE_SCRIPT )
@@ -8443,7 +8445,7 @@ void CAI_BaseNPC::HandleAnimEvent( animevent_t *pEvent )
 	default:
 		if ((pEvent->type & AE_TYPE_NEWEVENTSYSTEM) && (pEvent->type & AE_TYPE_SERVER))
 		{
-			if (pEvent->event == AE_NPC_HOLSTER)
+			if (nEvent == AE_NPC_HOLSTER)
 			{
 				// Cache off the weapon.
 				CBaseCombatWeapon *pWeapon = GetActiveWeapon(); 
@@ -8470,7 +8472,7 @@ void CAI_BaseNPC::HandleAnimEvent( animevent_t *pEvent )
 
 				return;
 			}
-			else if (pEvent->event == AE_NPC_DRAW)
+			else if (nEvent == AE_NPC_DRAW)
 			{
 				if (GetActiveWeapon())
 				{
@@ -8487,7 +8489,7 @@ void CAI_BaseNPC::HandleAnimEvent( animevent_t *pEvent )
 				}
 				return;
 			}
-			else if ( pEvent->event == AE_NPC_BODYDROP_HEAVY )
+			else if ( nEvent == AE_NPC_BODYDROP_HEAVY )
 			{
 				if ( GetFlags() & FL_ONGROUND )
 				{
@@ -8495,17 +8497,17 @@ void CAI_BaseNPC::HandleAnimEvent( animevent_t *pEvent )
 				}
 				return;
 			}
-			else if ( pEvent->event == AE_NPC_LEFTFOOT || pEvent->event == AE_NPC_RIGHTFOOT )
+			else if ( nEvent == AE_NPC_LEFTFOOT || nEvent == AE_NPC_RIGHTFOOT )
 			{
 				return;
 			}
-			else if ( pEvent->event == AE_NPC_RAGDOLL )
+			else if ( nEvent == AE_NPC_RAGDOLL )
 			{
 				// Convert to ragdoll immediately
 				BecomeRagdollOnClient( vec3_origin );
 				return;
 			}
-			else if ( pEvent->event == AE_NPC_ADDGESTURE )
+			else if ( nEvent == AE_NPC_ADDGESTURE )
 			{
 				Activity act = ( Activity )LookupActivity( pEvent->options );
 				if (act != ACT_INVALID)
@@ -8518,7 +8520,7 @@ void CAI_BaseNPC::HandleAnimEvent( animevent_t *pEvent )
 				}
 				return;
 			}
-			else if ( pEvent->event == AE_NPC_RESTARTGESTURE )
+			else if ( nEvent == AE_NPC_RESTARTGESTURE )
 			{
 				Activity act = ( Activity )LookupActivity( pEvent->options );
 				if (act != ACT_INVALID)
@@ -8531,7 +8533,7 @@ void CAI_BaseNPC::HandleAnimEvent( animevent_t *pEvent )
 				}
 				return;
 			}
- 			else if ( pEvent->event == AE_NPC_WEAPON_DROP )
+ 			else if ( nEvent == AE_NPC_WEAPON_DROP )
 			{
 				// Drop our active weapon (or throw it at the specified target entity).
 				CBaseEntity *pTarget = NULL;
@@ -8551,7 +8553,7 @@ void CAI_BaseNPC::HandleAnimEvent( animevent_t *pEvent )
 				}
 				return;
 			}
-			else if ( pEvent->event == AE_NPC_WEAPON_SET_ACTIVITY )
+			else if ( nEvent == AE_NPC_WEAPON_SET_ACTIVITY )
 			{
 				CBaseCombatWeapon *pWeapon = GetActiveWeapon();
 				if ((pWeapon) && (pEvent->options))
@@ -8571,12 +8573,12 @@ void CAI_BaseNPC::HandleAnimEvent( animevent_t *pEvent )
 				}
 				return;
 			}
-			else if ( pEvent->event == AE_NPC_SET_INTERACTION_CANTDIE )
+			else if ( nEvent == AE_NPC_SET_INTERACTION_CANTDIE )
 			{
 				SetInteractionCantDie( (atoi(pEvent->options) != 0) );
 				return;
 			}
-			else if ( pEvent->event == AE_NPC_HURT_INTERACTION_PARTNER )
+			else if ( nEvent == AE_NPC_HURT_INTERACTION_PARTNER )
 			{
 				// If we're currently interacting with an enemy, hurt them/me
 				if ( m_hInteractionPartner )
@@ -8621,7 +8623,7 @@ void CAI_BaseNPC::HandleAnimEvent( animevent_t *pEvent )
 					}
 					
 					// Bad data. Explain how to use this anim event.
-					const char *pName = EventList_NameForIndex( pEvent->event );
+					const char *pName = EventList_NameForIndex( nEvent );
 					DevWarning( 1, "Bad %s format. Should be: { AE_NPC_HURT_INTERACTION_PARTNER <frame number> \"<ME/THEM> <Amount of damage done>\" }\n", pName );
 					return;
 				}
@@ -8634,7 +8636,7 @@ void CAI_BaseNPC::HandleAnimEvent( animevent_t *pEvent )
 		// FIXME: why doesn't this code pass unhandled events down to its parent?
 		// Came from my weapon?
 		//Adrian I'll clean this up once the old event system is phased out.
-		if ( pEvent->pSource != this || ( pEvent->type & AE_TYPE_NEWEVENTSYSTEM && pEvent->type & AE_TYPE_WEAPON ) || (pEvent->event >= EVENT_WEAPON && pEvent->event <= EVENT_WEAPON_LAST) )
+		if ( pEvent->pSource != this || ( pEvent->type & AE_TYPE_NEWEVENTSYSTEM && pEvent->type & AE_TYPE_WEAPON ) || ( nEvent >= EVENT_WEAPON && nEvent <= EVENT_WEAPON_LAST ) )
 		{
 			Weapon_HandleAnimEvent( pEvent );
 		}

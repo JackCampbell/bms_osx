@@ -3,7 +3,8 @@
 
 usage: variants.py TU SYMBOL_REGEX VARIANTS.py
 VARIANTS.py defines VARIANTS = [(name, [(old, new), ...]), ...]; each variant is applied to
-game/server/bms/TU.cpp on its own (old must occur), compiled with tu.sh and scored by the number
+game/server/bms/TU.cpp (or the tree file in $SRC, e.g. a header) on its own (old must occur),
+compiled with tu.sh and scored by the number
 of differing lines fd prints for SYMBOL_REGEX. The file is restored afterwards.
 """
 import os
@@ -33,8 +34,9 @@ def main():
     tu, sym, vfile = sys.argv[1:4]
     ns = {}
     exec(open(vfile).read(), ns)
-    src = os.path.join(TREE, 'game', 'server', 'bms', tu + '.cpp')
-    backup = os.path.join(TREE, 'obj_logs', 'npc2', tu + '.variants-orig.cpp')
+    src = os.path.join(TREE, os.environ['SRC']) if os.environ.get('SRC') else \
+        os.path.join(TREE, 'game', 'server', 'bms', tu + '.cpp')
+    backup = os.path.join(TREE, 'obj_logs', 'npc2', os.path.basename(src) + '.variants-orig')
     if os.path.exists(backup):
         print(f'restoring {tu}.cpp from an interrupted run')
         os.replace(backup, src)

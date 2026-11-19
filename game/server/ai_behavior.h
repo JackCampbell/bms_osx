@@ -530,7 +530,9 @@ private:
 
 	bool			m_bCalledBehaviorSelectSchedule;
 	
+#ifdef DEBUG
 	bool 			m_fDebugInCreateBehaviors;
+#endif
 	
 };
 

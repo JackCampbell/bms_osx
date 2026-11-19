@@ -8,6 +8,9 @@
 #include "cbase.h"
 #include "lights.h"
 #include "world.h"
+#include "env_cascade_light.h"
+#include "newlights.h"
+#line 11
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -35,7 +38,7 @@ BEGIN_DATADESC( CLight )
 
 END_DATADESC()
 
-
+ConVar r_lights_disable_old_lightstyles( "r_lights_disable_old_lightstyles", "0", 0 );
 
 //
 // Cache user-entity-field values until spawn is called.
@@ -60,7 +63,7 @@ bool CLight::KeyValue( const char *szKeyName, const char *szValue )
 // If targeted, it will toggle between on or off.
 void CLight::Spawn( void )
 {
-	if (!GetEntityName())
+	if (!GetEntityName() || r_lights_disable_old_lightstyles.GetBool())
 	{       // inert light
 		UTIL_Remove( this );
 		return;
@@ -246,20 +249,40 @@ LINK_ENTITY_TO_CLASS( light_environment, CEnvLight );
 
 bool CEnvLight::KeyValue( const char *szKeyName, const char *szValue )
 {
+	bool bResult;
 	if (FStrEq(szKeyName, "_light"))
 	{
-		// nothing
+		int nColor[4] = { 0, 0, 0, 0 };
+		V_StringToIntArray( nColor, 4, szValue );
+		CCascadeLight::SetLightColor( nColor[0], nColor[1], nColor[2], nColor[3] );
+		CNewLightDir::SetEnvLightCol( nColor[0], nColor[1], nColor[2], nColor[3] );
+		bResult = true;
+	}
+	else if (FStrEq(szKeyName, "_ambient"))
+	{
+		bResult = true;
+#line 252
 	}
 	else
 	{
-		return BaseClass::KeyValue( szKeyName, szValue );
+		bResult = BaseClass::KeyValue( szKeyName, szValue );
 	}
 
-	return true;
+	if (FStrEq(szKeyName, "pitch"))
+	{
+		CCascadeLight::SetEnvLightShadowPitch( atof( szValue ) );
+		CNewLightDir::SetEnvLightPitch( atof( szValue ) );
+	}
+	CCascadeLight::SetEnvLightShadowAngles( GetAbsAngles() );
+	CNewLightDir::SetEnvLightAngles( GetAbsAngles() );
+
+	return bResult;
+#line 259
 }
 
 
 void CEnvLight::Spawn( void )
 {
 	BaseClass::Spawn( );
+	CCascadeLight::SetEnvLightShadowAngles( GetAbsAngles() );
 }

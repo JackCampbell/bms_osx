@@ -325,6 +325,7 @@ public:
 private:
 	int			m_listIndex;
 	int			m_listCount;
+	int			m_nUnused;
 	CBaseEntity *m_pList[MAX_SPHERE_QUERY];
 };
 

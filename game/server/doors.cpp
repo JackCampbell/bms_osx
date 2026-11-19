@@ -519,6 +519,22 @@ void CBaseDoor::InputSetToggleState( inputdata_t &inputdata )
 {
 	SetToggleState( inputdata.value.Int() );
 }
+void CBaseDoor::UpdateOnRemove( void )
+{
+	if ( m_NoiseMoving != NULL_STRING )
+	{
+		StopSound( entindex(), CHAN_STATIC, STRING( m_NoiseMoving ) );
+	}
+
+	if ( m_NoiseMovingClosed != NULL_STRING )
+	{
+		StopSound( entindex(), CHAN_STATIC, STRING( m_NoiseMovingClosed ) );
+	}
+
+	BaseClass::UpdateOnRemove();
+}
+
+#line 522
 
 void CBaseDoor::SetToggleState( int state )
 {

@@ -52,6 +52,19 @@ MOVE = {
     'CBlackMesaSharedGibManager::': 'game/shared/bms/bms_gib_manager_shared.cpp',
     'CUtlMemory<UtlLinkedListElem_t<CHandle<CBaseAnimating>, unsigned short>, unsigned short>::Grow(':
         'game/shared/bms/bms_gib_manager_shared.cpp',
+    'CBMS_AmbientGeneric::': 'game/server/bms/bm_ambient_generic.cpp',
+    'CEntityFactory<CBMS_AmbientGeneric>::': 'game/server/bms/bm_ambient_generic.cpp',
+    'CVoiceGameMgrHelper::': 'game/server/bms/bm_voicemanager.cpp',
+    'IVoiceGameMgrHelper::': 'game/server/bms/bm_voicemanager.cpp',
+    'CBM_MP_GameRules::Damage_': 'game/shared/bms/bm_mp_coop_gamerules.cpp',
+    'CBM_MP_GameRules::IsSavingAllowed(': 'game/shared/bms/bm_mp_coop_gamerules.cpp',
+    'CBM_MP_GameRules::FAllowFlashlight(': 'game/shared/bms/bm_mp_coop_gamerules.cpp',
+    'CBM_MP_GameRules::GetOverrideColors(': 'game/shared/bms/bm_mp_coop_gamerules.cpp',
+    'CBM_MP_GameRules::PlayerThink(': 'game/shared/bms/bm_mp_coop_gamerules.cpp',
+    'CBM_MP_Coop_GameRules::IsCoOp(': 'game/shared/bms/bm_mp_coop_gamerules.cpp',
+    'CEntityFactory<CBM_MP_Coop_GameRulesProxy>::': 'game/shared/bms/bm_mp_coop_gamerules.cpp',
+    'CBM_MP_Coop_GameRulesProxy::~': 'game/shared/bms/bm_mp_coop_gamerules.cpp',
+    'CGameRulesProxy::ObjectCaps(': 'game/shared/bms/bm_mp_coop_gamerules.cpp',
 }
 
 
