@@ -565,7 +565,7 @@ private:
 	bool			m_bScopePostProcessActive;	// Black Mesa: crossbow scope post-process drawn this frame (hides the view model)
 	int				m_BuildRenderableListsNumber;
 
-	friend class CBase3dView; friend class CBaseWorldView;
+	friend class CBase3dView; friend class CBaseWorldView; friend class CShadowDepthView; friend class CShadowCSMDepthView; friend class CDepthViewNew;
 
 	Frustum m_Frustum;
 
