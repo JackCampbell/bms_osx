@@ -402,3 +402,13 @@ before acting; links >= 625 are static-library members and not listed.
   hud_closecaption.cpp (ab5b579c), as the declaration in init_0197_WorkshopImporter001.cpp expects.
 - **libjpeg:** no standins.sh entry was needed: plan.py maps `libjpeg.a` to the tree's `utils/jpeglib` project (IJG
   8b, 16-May-2010, retail's version), already built for engine.so and GameUI.so; client_bms.vpc links it from e5aedd05.
+
+## 2026-11-19 session 13
+
+- **bms-ccl-shared (`game/shared/bms/lensflare.cpp`):** `bms-client-lensflare-header.patch` moves `LensflareData_t`
+  and `C_Lensflare` unchanged into a new `game/client/bms/c_lensflare.h` (included in the file's `CLIENT_DLL` include
+  block, absorbed by the existing `#line 15`; `#line 1006` where the class was). lensflare.o's code, relocations and
+  data are identical before and after (only debug info changes); strict 194/206, found 238 either way.
+  `CNewPostProcess::DrawLensflares( const CViewSetup & )` (retail 0x671630, 84 B, newpostprocess.cpp) calls
+  `C_Lensflare::DrawLensflare( 0 )` directly, so it can't be written until the class is in a header. This lane's half
+  waits in `client/lensflare-loop.patch` (byte-exact with the request applied); tell this lane when the header lands.
