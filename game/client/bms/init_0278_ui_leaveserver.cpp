@@ -505,7 +505,7 @@ void ProxyGameUI::RunFrame()
 
 	ProxyUI_SendTeamState();
 	ProxyUI_UpdateServerHistory();
-	ProxyUI_UpdateCharacterPreview();
+	ProxyUI_UpdateControllerBindings();
 
 	if ( m_pData->m_bLevelLoadingFinishedPending )
 	{
@@ -698,19 +698,19 @@ void ProxyGameUI::OnServerResponse( HServerListRequest hRequest, int iServer, bo
 	memset( &entry, 0, sizeof( entry ) );
 	SanitizeString( pServer->GetName(), entry.name );
 	SanitizeString( pServer->m_szMap, entry.map );
-	SanitizeString( pServer->m_szGameDir, entry.gameDir );
+	SanitizeString( pServer->m_szGameDir, entry.gameDirectory );
 	SanitizeString( pServer->m_szGameDescription, entry.gameDescription );
-	SanitizeString( pServer->m_NetAdr.GetConnectionAddressString(), entry.address );
-	entry.appId = pServer->m_nAppID;
+	SanitizeString( pServer->m_NetAdr.GetConnectionAddressString(), entry.connectionAddressString );
+	entry.steamApplicationId = pServer->m_nAppID;
 	entry.ping = pServer->m_nPing;
-	entry.players = pServer->m_nPlayers;
-	entry.maxPlayers = pServer->m_nMaxPlayers;
-	entry.botPlayers = pServer->m_nBotPlayers;
-	entry.password = pServer->m_bPassword;
-	entry.secure = pServer->m_bSecure;
-	entry.timeLastPlayed = pServer->m_ulTimeLastPlayed;
+	entry.playersOnServerCurrently = pServer->m_nPlayers;
+	entry.playersOnServerMaximum = pServer->m_nMaxPlayers;
+	entry.botsOnServerCurrently = pServer->m_nBotPlayers;
+	entry.isPasswordProtected = pServer->m_bPassword;
+	entry.isSecure = pServer->m_bSecure;
+	entry.lastPlayed = pServer->m_ulTimeLastPlayed;
 	entry.queryPort = pServer->m_NetAdr.GetQueryPort();
-	entry.responded = bResponded;
+	entry.isResponding = bResponded;
 	pExternalUI->onMatchmakingServerResponded( entry, hRequest );
 }
 

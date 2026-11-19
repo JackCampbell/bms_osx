@@ -1,0 +1,700 @@
+//========= Copyright Crowbar Collective, All rights reserved. ============//
+//
+// Purpose: The Qt Quick UI instance: offscreen scene, input forwarding and engine callbacks
+//
+//===========================================================================//
+
+#include "BlackMesaUIInstance.h"
+#include "BlackMesaUI.h"
+#include "BlackMesaUIRenderer.h"
+#include "BlackMesaUIEngineClient.h"
+#include "BlackMesaQuickImageProvider.h"
+#include "BlackMesaUINetworkAccessManager.h"
+#include "BlackMesaEngineKeyCodes.h"
+#include "IProxyUIEngineClient.h"
+
+#include <QGuiApplication>
+#include <QThread>
+#include <QTimer>
+#include <QElapsedTimer>
+#include <QDateTime>
+#include <QMouseEvent>
+#include <QKeyEvent>
+#include <QWheelEvent>
+#include <QFocusEvent>
+#include <QDebug>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QOpenGLContext>
+#include <QOffscreenSurface>
+#include <QSurfaceFormat>
+#include <QQmlEngine>
+#include <QQmlComponent>
+#include <QQmlError>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QQuickRenderControl>
+#include <QtPlatformHeaders/QGLXNativeContext>
+#include <GL/glx.h>
+
+#undef KeyPress
+#undef KeyRelease
+#undef FocusIn
+
+static const QEvent::Type UPDATE = QEvent::Type( QEvent::User + 4 );
+
+static QGuiApplication *s_guiApplicationReference;
+
+BlackMesaUIInstance *BlackMesaUIInstance::s_lastCreatedInstanceReference;
+
+bool BlackMesaUIInstance::isInitialized() const
+{
+	return m_bInitialized;
+}
+
+bool BlackMesaUIInstance::requiresImageDataUpdate() const
+{
+	return m_bInitialized;
+}
+
+void BlackMesaUIInstance::requestUpdate()
+{
+	if ( m_bInitialized && !m_bUpdateRequested )
+	{
+		m_bUpdateRequested = true;
+		QCoreApplication::postEvent( this, new QEvent( UPDATE ) );
+	}
+}
+
+bool BlackMesaUIInstance::requestImageData()
+{
+	QCoreApplication::sendPostedEvents( 0, QEvent::DeferredDelete );
+	requestUpdate();
+	QCoreApplication::processEvents();
+	QCoreApplication::sendPostedEvents( 0, QEvent::DeferredDelete );
+	return false;
+}
+
+void BlackMesaUIInstance::onCursorMoved( int x, int y )
+{
+	if ( Q_UNLIKELY( !m_bInitialized ) )
+		return;
+
+	m_cursorPosition.setX( x );
+	m_cursorPosition.setY( y );
+	QCoreApplication::postEvent( m_pQuickWindow, new QMouseEvent( QEvent::MouseMove, m_cursorPosition, m_cursorPosition, Qt::NoButton, m_mouseButtons, Qt::NoModifier ) );
+}
+
+void BlackMesaUIInstance::onMousePressed( int code )
+{
+	if ( Q_UNLIKELY( !m_bInitialized ) )
+		return;
+
+	Qt::MouseButton button = (Qt::MouseButton)translateSourceEngineKeyCode( code );
+	m_mouseButtons |= button;
+	QCoreApplication::postEvent( m_pQuickWindow, new QMouseEvent( QEvent::MouseButtonPress, m_cursorPosition, m_cursorPosition, button, m_mouseButtons, m_keyboardModifiers ) );
+}
+
+void BlackMesaUIInstance::onMouseDoublePressed( int code )
+{
+	if ( Q_UNLIKELY( !m_bInitialized ) )
+		return;
+
+	Qt::MouseButton button = (Qt::MouseButton)translateSourceEngineKeyCode( code );
+	m_mouseButtons |= button;
+	QCoreApplication::postEvent( m_pQuickWindow, new QMouseEvent( QEvent::MouseButtonPress, m_cursorPosition, m_cursorPosition, button, m_mouseButtons, m_keyboardModifiers ) );
+	QCoreApplication::postEvent( m_pQuickWindow, new QMouseEvent( QEvent::MouseButtonDblClick, m_cursorPosition, m_cursorPosition, button, m_mouseButtons, m_keyboardModifiers ) );
+	m_mouseButtons &= ~button;
+	QCoreApplication::postEvent( m_pQuickWindow, new QMouseEvent( QEvent::MouseButtonRelease, m_cursorPosition, m_cursorPosition, button, m_mouseButtons, m_keyboardModifiers ) );
+}
+
+void BlackMesaUIInstance::onMouseReleased( int code )
+{
+	if ( Q_UNLIKELY( !m_bInitialized ) )
+		return;
+
+	Qt::MouseButton button = (Qt::MouseButton)translateSourceEngineKeyCode( code );
+	m_mouseButtons &= ~button;
+	QCoreApplication::postEvent( m_pQuickWindow, new QMouseEvent( QEvent::MouseButtonRelease, m_cursorPosition, m_cursorPosition, button, m_mouseButtons, m_keyboardModifiers ) );
+}
+
+void BlackMesaUIInstance::onMouseWheeled( int delta )
+{
+	if ( Q_UNLIKELY( !m_bInitialized ) )
+		return;
+
+	QCoreApplication::postEvent( m_pQuickWindow, new QWheelEvent( m_cursorPosition, delta * 120, m_mouseButtons, m_keyboardModifiers ) );
+}
+
+void BlackMesaUIInstance::onDisconnectedFromServer()
+{
+	m_nRepeatKey = Qt::Key_unknown;
+	m_pKeyRepeatTimer->stop();
+	m_pPublicEngineClient->updateSessionProperties();
+	m_pPublicEngineClient->updateInterfaceProperties();
+	emit m_pPublicEngineClient->disconnectedFromServer();
+}
+
+void BlackMesaUIInstance::onGameUIActiaved()
+{
+	m_nRepeatKey = Qt::Key_unknown;
+	m_pKeyRepeatTimer->stop();
+	m_pPublicEngineClient->updateInterfaceProperties();
+	emit m_pPublicEngineClient->gameUIActived();
+}
+
+void BlackMesaUIInstance::onGameUIHidden()
+{
+	m_nRepeatKey = Qt::Key_unknown;
+	m_pKeyRepeatTimer->stop();
+	m_pPublicEngineClient->updateInterfaceProperties();
+	emit m_pPublicEngineClient->gameUIHidden();
+}
+
+void BlackMesaUIInstance::onKeyCaptured( int code )
+{
+	emit m_pPublicEngineClient->keyCaptured( (BlackMesaUIEngineClient::KeyCode)code );
+}
+
+void BlackMesaUIInstance::onGameConsoleActived()
+{
+	m_nRepeatKey = Qt::Key_unknown;
+	m_pKeyRepeatTimer->stop();
+	emit m_pPublicEngineClient->gameConsoleActived();
+}
+
+void BlackMesaUIInstance::onGameConsoleHidden()
+{
+	m_nRepeatKey = Qt::Key_unknown;
+	m_pKeyRepeatTimer->stop();
+	emit m_pPublicEngineClient->gameConsoleHidden();
+}
+
+void BlackMesaUIInstance::onGameConsoleCleared()
+{
+	emit m_pPublicEngineClient->gameConsoleCleared();
+}
+
+void BlackMesaUIInstance::shutdown()
+{
+	if ( !m_bShuttingDown )
+	{
+		m_bShuttingDown = true;
+		QCoreApplication::postEvent( this, new QEvent( QEvent::Close ) );
+		QCoreApplication::processEvents();
+		delete this;
+	}
+}
+
+void BlackMesaUIInstance::performKeyboardAutoRepeatFinisher()
+{
+	QKeyEvent *pKeyEvent = new QKeyEvent( QEvent::KeyRelease, m_nRepeatKey, m_keyboardModifiers );
+	QCoreApplication::postEvent( m_pQuickWindow, pKeyEvent );
+	m_pKeyRepeatTimer->setInterval( 40 );
+	pKeyEvent = new QKeyEvent( QEvent::KeyPress, m_nRepeatKey, m_keyboardModifiers );
+	QCoreApplication::postEvent( m_pQuickWindow, pKeyEvent );
+}
+
+void BlackMesaUIInstance::onKeyCodePressed( int code )
+{
+	if ( Q_UNLIKELY( !m_bInitialized ) )
+		return;
+
+	int key = translateSourceEngineKeyCode( code );
+	Qt::KeyboardModifier modifier = translateQtKeyToKeyboardModifier( key );
+	m_keyboardModifiers |= modifier;
+	if ( !modifier )
+	{
+		m_nRepeatKey = key;
+		m_pKeyRepeatTimer->setInterval( 240 );
+		m_pKeyRepeatTimer->start();
+	}
+
+	if ( code >= BlackMesaUIEngineClient::JOYSTICK_FIRST )
+		emit m_pPublicEngineClient->navigationSourceChanged( 1 );
+	else
+		emit m_pPublicEngineClient->navigationSourceChanged( 0 );
+	m_pPublicEngineClient->updateInputProperties();
+
+	QKeyEvent *pKeyEvent = new QKeyEvent( QEvent::KeyPress, key, m_keyboardModifiers );
+	QCoreApplication::postEvent( m_pQuickWindow, pKeyEvent );
+}
+
+void BlackMesaUIInstance::onKeyCodeReleased( int code )
+{
+	if ( Q_UNLIKELY( !m_bInitialized ) )
+		return;
+
+	int key = translateSourceEngineKeyCode( code );
+	Qt::KeyboardModifier modifier = translateQtKeyToKeyboardModifier( key );
+	m_keyboardModifiers &= ~modifier;
+	if ( !modifier && key == m_nRepeatKey )
+	{
+		m_nRepeatKey = Qt::Key_unknown;
+		m_pKeyRepeatTimer->stop();
+	}
+
+	QKeyEvent *pKeyEvent = new QKeyEvent( QEvent::KeyRelease, key, m_keyboardModifiers );
+	QCoreApplication::postEvent( m_pQuickWindow, pKeyEvent );
+}
+
+void BlackMesaUIInstance::releaseHeldKeys()
+{
+	if ( Q_UNLIKELY( !m_bInitialized ) )
+		return;
+
+	if ( m_nRepeatKey == Qt::Key_unknown )
+		return;
+
+	m_pKeyRepeatTimer->stop();
+	QKeyEvent *pKeyEvent = new QKeyEvent( QEvent::KeyRelease, m_nRepeatKey, m_keyboardModifiers );
+	QCoreApplication::postEvent( m_pQuickWindow, pKeyEvent );
+	m_nRepeatKey = Qt::Key_unknown;
+}
+
+void BlackMesaUIInstance::onKeyTyped( wchar_t unichar )
+{
+	if ( Q_UNLIKELY( !m_bInitialized ) )
+		return;
+
+	QKeyEvent *pKeyEvent = new QKeyEvent( QEvent::KeyPress, Qt::Key_unknown, m_keyboardModifiers, QString( QChar( unichar ) ) );
+	QCoreApplication::postEvent( m_pQuickWindow, pKeyEvent );
+	pKeyEvent = new QKeyEvent( QEvent::KeyRelease, Qt::Key_unknown, m_keyboardModifiers, QString( QChar( unichar ) ) );
+	QCoreApplication::postEvent( m_pQuickWindow, pKeyEvent );
+}
+
+void BlackMesaUIInstance::onLevelLoadingStarted( const char *levelName, bool bLocalServer, bool bShowProgressDialog )
+{
+	m_nRepeatKey = Qt::Key_unknown;
+	m_pKeyRepeatTimer->stop();
+	m_pPublicEngineClient->updateSessionProperties();
+	m_pPublicEngineClient->updateInterfaceProperties();
+	emit m_pPublicEngineClient->levelLoadingStarted( QString( levelName ), bLocalServer, bShowProgressDialog );
+}
+
+void BlackMesaUIInstance::onLevelLoadingFinished( bool bError, const char *failureReason, const char *extendedReason )
+{
+	m_nRepeatKey = Qt::Key_unknown;
+	m_pKeyRepeatTimer->stop();
+	m_pPublicEngineClient->updateSessionProperties();
+	m_pPublicEngineClient->updateInterfaceProperties();
+	emit m_pPublicEngineClient->levelLoadingFinished( bError, QString( failureReason ), QString( extendedReason ) );
+}
+
+void BlackMesaUIInstance::onUpdateProgressValue( float progress, const char *statusText )
+{
+	m_pPublicEngineClient->updateInterfaceProperties();
+	emit m_pPublicEngineClient->updateProgressValue( progress, QString( statusText ) );
+}
+
+void BlackMesaUIInstance::onGameConsoleMessage( const char *pszMessage )
+{
+	m_pPublicEngineClient->printConsoleMessage( QColor( Qt::lightGray ), QString::fromUtf8( pszMessage ) );
+}
+
+void BlackMesaUIInstance::onGameConsoleDeveloperMessage( const char *pszMessage )
+{
+	m_pPublicEngineClient->printConsoleMessage( QColor( Qt::lightGray ), QString::fromUtf8( pszMessage ) );
+}
+
+void BlackMesaUIInstance::onGameConsoleColoredMessage( const ProxyUIVector3D &color, float alpha, const char *pszMessage )
+{
+	QColor messageColor = QColor::fromRgbF( color.x, color.y, color.z, alpha );
+	m_pPublicEngineClient->printConsoleMessage( messageColor, QString::fromUtf8( pszMessage ) );
+}
+
+void BlackMesaUIInstance::onMatchmakingQueryCompleted( void *pQuery )
+{
+	emit m_pPublicEngineClient->matchmakingQueryCompleted( QString::number( reinterpret_cast<quintptr>( pQuery ), 16 ).toUpper() );
+}
+
+BlackMesaUIInstance::BlackMesaUIInstance()
+	: m_pRenderer( nullptr ),
+	m_pRenderThread( nullptr ),
+	m_pEngineContext( nullptr ),
+	m_pContext( nullptr ),
+	m_pOffscreenSurface( nullptr ),
+	m_pRenderControl( nullptr ),
+	m_pQuickWindow( nullptr ),
+	m_pQmlEngine( nullptr ),
+	m_pQmlComponent( nullptr ),
+	m_pRootItem( nullptr ),
+	m_pFrameTimer( nullptr ),
+	m_pEngineClient( nullptr ),
+	m_pPublicEngineClient( nullptr ),
+	m_pImageProvider( nullptr ),
+	m_pNetworkAccessManagerFactory( nullptr ),
+	m_bInitialized( false ),
+	m_bRendererInitialized( false ),
+	m_bUpdateRequested( false ),
+	m_bShuttingDown( false ),
+	m_mouseButtons( Qt::NoButton ),
+	m_keyboardModifiers( Qt::NoModifier ),
+	m_pKeyRepeatTimer( nullptr ),
+	m_nRepeatKey( Qt::Key_unknown )
+{
+	s_lastCreatedInstanceReference = this;
+}
+
+void BlackMesaUIInstance::polishSyncAndRender()
+{
+	m_pRenderControl->polishItems();
+
+	QMutexLocker lock( m_pRenderer->mutex() );
+	m_pRenderer->requestRender();
+	m_pRenderer->cond()->wait( m_pRenderer->mutex() );
+	m_bUpdateRequested = false;
+}
+
+void BlackMesaUIInstance::updateWindowGeometry()
+{
+	m_pRootItem->setSize( QSizeF( m_pRenderer->width(), m_pRenderer->height() ) );
+	m_pQuickWindow->setGeometry( 0, 0, uiRoundUpPowerOfTwo( m_pRenderer->width() ), uiRoundUpPowerOfTwo( m_pRenderer->height() ) );
+}
+
+void BlackMesaUIInstance::setShareableTextureHandle( unsigned int handle, int width, int height )
+{
+	QMutexLocker lock( m_pRenderer->mutex() );
+	m_pRenderer->setExternalTexture( reinterpret_cast<const GLuint *>( handle )[4], width, height );
+	if ( m_bInitialized )
+		updateWindowGeometry();
+}
+
+void BlackMesaUIInstance::createQmlEngine()
+{
+	m_pQmlEngine = new QQmlEngine( this );
+	m_pQmlEngine->setNetworkAccessManagerFactory( m_pNetworkAccessManagerFactory );
+	if ( !m_pQmlEngine->incubationController() )
+		m_pQmlEngine->setIncubationController( m_pQuickWindow->incubationController() );
+
+	m_pImageProvider = new BlackMesaQuickImageProvider( QQmlImageProviderBase::Image );
+	m_pImageProvider->setParentInstance( this );
+	m_pQmlEngine->addImageProvider( "game", m_pImageProvider );
+}
+
+void BlackMesaUIInstance::destroyQmlEngine()
+{
+	m_bInitialized = false;
+	m_bUpdateRequested = false;
+
+	delete m_pRootItem;
+	m_pRootItem = nullptr;
+	delete m_pQmlComponent;
+	m_pQmlComponent = nullptr;
+	delete m_pQmlEngine;
+	m_pQmlEngine = nullptr;
+	m_pImageProvider = nullptr;
+}
+
+BlackMesaUIInstance::~BlackMesaUIInstance()
+{
+	if ( s_lastCreatedInstanceReference == this )
+		s_lastCreatedInstanceReference = nullptr;
+
+	m_pRenderer->mutex()->lock();
+	m_pRenderer->requestCleanup();
+	m_pRenderer->cond()->wait( m_pRenderer->mutex() );
+	m_pRenderer->mutex()->unlock();
+
+	m_pRenderThread->quit();
+	m_pRenderThread->wait();
+	delete m_pRenderThread;
+	m_pRenderThread = nullptr;
+	m_pRenderer = nullptr;
+
+	destroyQmlEngine();
+
+	delete m_pKeyRepeatTimer;
+	m_pKeyRepeatTimer = nullptr;
+	delete m_pFrameTimer;
+	m_pFrameTimer = nullptr;
+
+	bool bCurrent = m_pContext->makeCurrent( m_pOffscreenSurface );
+	delete m_pRenderControl;
+	m_pRenderControl = nullptr;
+	delete m_pQuickWindow;
+	m_pQuickWindow = nullptr;
+	if ( bCurrent )
+		m_pContext->doneCurrent();
+
+	delete m_pNetworkAccessManagerFactory;
+	m_pNetworkAccessManagerFactory = nullptr;
+	delete m_pOffscreenSurface;
+	m_pOffscreenSurface = nullptr;
+	delete m_pContext;
+	m_pContext = nullptr;
+	delete m_pPublicEngineClient;
+	m_pPublicEngineClient = nullptr;
+}
+
+IProxyUIEngineClient *BlackMesaUIInstance::engineUIClient() const
+{
+	return m_pEngineClient;
+}
+
+BlackMesaUIEngineClient *BlackMesaUIInstance::publicEngineUIClient() const
+{
+	return m_pPublicEngineClient;
+}
+
+static QObject *BlackMesaEngineSingletonTypeProvider( QQmlEngine *pEngine, QJSEngine *pScriptEngine )
+{
+	Q_UNUSED( pScriptEngine );
+
+	BlackMesaUIInstance *pInstance = static_cast<BlackMesaUIInstance *>( pEngine->parent() );
+	if ( !pInstance )
+		return nullptr;
+
+	BlackMesaUIEngineClient *pEngineClient = pInstance->publicEngineUIClient();
+	QQmlEngine::setObjectOwnership( pEngineClient, QQmlEngine::CppOwnership );
+	return pEngineClient;
+}
+
+BlackMesaUIInstance *BlackMesaUIInstance::lastCreatedInstance()
+{
+	return s_lastCreatedInstanceReference;
+}
+
+void BlackMesaUIInstance::startInstance()
+{
+	qInfo() << "Loading Black Mesa UI instance...";
+
+	disconnect( m_pQmlComponent, &QQmlComponent::statusChanged, this, &BlackMesaUIInstance::startInstance );
+
+	if ( m_pQmlComponent->isError() )
+	{
+		const QList<QQmlError> errorList = m_pQmlComponent->errors();
+		for ( const QQmlError &error : errorList )
+			qWarning() << error.url() << error.line() << error;
+		return;
+	}
+
+	// Creating the root object can switch the current GL context away from the engine's
+	Display *pDisplay = glXGetCurrentDisplay();
+	GLXDrawable drawable = glXGetCurrentDrawable();
+	GLXContext context = glXGetCurrentContext();
+	QObject *pRootObject = m_pQmlComponent->create();
+	glXMakeCurrent( pDisplay, drawable, context );
+
+	if ( m_pQmlComponent->isError() )
+	{
+		const QList<QQmlError> errorList = m_pQmlComponent->errors();
+		for ( const QQmlError &error : errorList )
+			qWarning() << error.url() << error.line() << error;
+		delete pRootObject;
+		return;
+	}
+
+	m_pRootItem = qobject_cast<QQuickItem *>( pRootObject );
+	if ( !m_pRootItem )
+	{
+		qWarning() << "Root Item Is Not an QQuickItem";
+		delete pRootObject;
+		return;
+	}
+
+	m_pRootItem->setParentItem( m_pQuickWindow->contentItem() );
+	updateWindowGeometry();
+
+	if ( !m_bRendererInitialized )
+	{
+		m_pRenderer->requestInitialization( m_pEngineClient );
+		m_bRendererInitialized = true;
+	}
+
+	m_bInitialized = true;
+	m_pFrameTimer->start();
+	polishSyncAndRender();
+}
+
+void BlackMesaUIInstance::onMessageReceived( const char *pszMessage )
+{
+	QJsonParseError parseError;
+	QJsonDocument document = QJsonDocument::fromJson( QByteArray( pszMessage ), &parseError );
+	if ( !document.isObject() )
+	{
+		qWarning( "Message from the game is not a JSON object (%s): %s", qPrintable( parseError.errorString() ), pszMessage );
+		return;
+	}
+
+	m_pPublicEngineClient->updateSessionProperties();
+	m_pPublicEngineClient->updateInterfaceProperties();
+	emit m_pPublicEngineClient->messageReceived( document.object().toVariantMap() );
+}
+
+bool BlackMesaUIInstance::constructInstance( int argc, const char **argv )
+{
+	if ( !QCoreApplication::instance() )
+	{
+		initializeSourceEngineKeyCodesMapping();
+
+		for ( int i = 0; i < argc; i++ )
+		{
+			if ( !qstricmp( argv[i], "-verbose" ) || !qstricmp( argv[i], "-developer" ) || !qstricmp( argv[i], "-dev" ) )
+			{
+				qInstallMessageHandler( uiMessageHandler );
+				break;
+			}
+		}
+
+		qmlRegisterSingletonType<BlackMesaUIEngineClient>( "CrowbarCollective", 1, 0, "BlackMesaEngine", BlackMesaEngineSingletonTypeProvider );
+
+		QCoreApplication::setAttribute( Qt::AA_UseDesktopOpenGL );
+		s_guiApplicationReference = new QGuiApplication( argc, const_cast<char **>( argv ) );
+		QQuickWindow::setDefaultAlphaBuffer( true );
+	}
+
+	Display *pDisplay = glXGetCurrentDisplay();
+	GLXDrawable drawable = glXGetCurrentDrawable();
+	GLXContext context = glXGetCurrentContext();
+
+	m_pEngineContext = new QOpenGLContext( this );
+	m_pEngineContext->setNativeHandle( QVariant::fromValue( QGLXNativeContext( context, pDisplay ) ) );
+	m_pEngineContext->create();
+	glXMakeCurrent( pDisplay, drawable, context );
+
+	QSurfaceFormat format;
+	format.setDepthBufferSize( 24 );
+	format.setStencilBufferSize( 8 );
+	format.setRedBufferSize( 8 );
+	format.setGreenBufferSize( 8 );
+	format.setBlueBufferSize( 8 );
+	format.setAlphaBufferSize( 8 );
+	format.setSamples( 0 );
+	format.setSwapBehavior( QSurfaceFormat::DoubleBuffer );
+	format.setSwapInterval( 0 );
+	format.setRenderableType( QSurfaceFormat::OpenGL );
+	format.setMajorVersion( 2 );
+	format.setMinorVersion( 1 );
+
+	m_pContext = new QOpenGLContext;
+	m_pContext->setFormat( format );
+	m_pContext->setShareContext( m_pEngineContext );
+	m_pContext->create();
+
+	m_pOffscreenSurface = new QOffscreenSurface;
+	m_pOffscreenSurface->setFormat( m_pContext->format() );
+	m_pOffscreenSurface->create();
+
+	m_pRenderControl = new QQuickRenderControl( this );
+
+	m_pQuickWindow = new QQuickWindow( m_pRenderControl );
+	m_pQuickWindow->setClearBeforeRendering( true );
+	m_pQuickWindow->setColor( QColor( Qt::transparent ) );
+	QCoreApplication::postEvent( m_pQuickWindow, new QFocusEvent( QEvent::FocusIn, Qt::ActiveWindowFocusReason ) );
+	QCoreApplication::processEvents();
+
+	BlackMesaUIRenderer *pRenderer = new BlackMesaUIRenderer();
+	m_pRenderer = pRenderer;
+	pRenderer->setContext( m_pContext );
+	pRenderer->setSurface( m_pOffscreenSurface );
+	pRenderer->setQuickWindow( m_pQuickWindow );
+	pRenderer->setRenderControl( m_pRenderControl );
+
+	m_pRenderThread = new QThread;
+	connect( m_pRenderThread, &QThread::finished, m_pRenderer, &QObject::deleteLater );
+
+	m_pRenderControl->prepareThread( m_pRenderThread );
+	m_pContext->moveToThread( m_pRenderThread );
+	m_pRenderer->moveToThread( m_pRenderThread );
+
+	m_pFrameTimer = new QElapsedTimer;
+
+	m_pKeyRepeatTimer = new QTimer;
+	m_pKeyRepeatTimer->setSingleShot( false );
+	connect( m_pKeyRepeatTimer, &QTimer::timeout, this, &BlackMesaUIInstance::performKeyboardAutoRepeatFinisher );
+
+	m_pRenderThread->start();
+
+	connect( m_pRenderControl, &QQuickRenderControl::renderRequested, this, &BlackMesaUIInstance::requestUpdate );
+	connect( m_pRenderControl, &QQuickRenderControl::sceneChanged, this, &BlackMesaUIInstance::requestUpdate );
+
+	return true;
+}
+
+void BlackMesaUIInstance::startQuickScene( const QString &fileName )
+{
+	m_sceneFileName = fileName;
+	m_pQmlComponent = new QQmlComponent( m_pQmlEngine, QUrl( m_sceneFileName ) );
+	if ( m_pQmlComponent->isLoading() )
+		connect( m_pQmlComponent, &QQmlComponent::statusChanged, this, &BlackMesaUIInstance::startInstance );
+	else
+		startInstance();
+}
+
+void BlackMesaUIInstance::initialize( IProxyUIEngineClient *pEngineClient, int argc, const char **argv )
+{
+	constructInstance( argc, argv );
+
+	m_pEngineClient = pEngineClient;
+	m_pNetworkAccessManagerFactory = new BlackMesaUINetworkAccessManagerFactory( this );
+	m_pPublicEngineClient = new BlackMesaUIEngineClient( m_pEngineClient, nullptr );
+
+	createQmlEngine();
+	startQuickScene( QStringLiteral( "vfs:///ui/main.qml" ) );
+	QCoreApplication::processEvents();
+}
+
+void BlackMesaUIInstance::reload()
+{
+	if ( !m_bShuttingDown && m_pQmlEngine && !m_sceneFileName.isEmpty() )
+	{
+		m_pKeyRepeatTimer->stop();
+		m_nRepeatKey = Qt::Key_unknown;
+		m_mouseButtons = Qt::NoButton;
+		m_keyboardModifiers = Qt::NoModifier;
+
+		destroyQmlEngine();
+		createQmlEngine();
+		startQuickScene( m_sceneFileName );
+		QCoreApplication::processEvents();
+	}
+}
+
+void BlackMesaUIInstance::onMatchmakingServerResponded( const ProxyUIServerEntry &server, void *pQuery )
+{
+	QVariantMap serverEntry;
+	serverEntry["name"] = QString::fromUtf8( server.name );
+	serverEntry["map"] = QString::fromUtf8( server.map );
+	serverEntry["gameDirectory"] = QString::fromUtf8( server.gameDirectory );
+	serverEntry["gameDescription"] = QString::fromUtf8( server.gameDescription );
+	serverEntry["connectionAddressString"] = QString::fromUtf8( server.connectionAddressString );
+	serverEntry["steamApplicationId"] = server.steamApplicationId;
+	serverEntry["ping"] = server.ping;
+	serverEntry["playersOnServerCurrently"] = server.playersOnServerCurrently;
+	serverEntry["playersOnServerMaximum"] = server.playersOnServerMaximum;
+	serverEntry["botsOnServerCurrently"] = server.botsOnServerCurrently;
+	serverEntry["isPasswordProtected"] = server.isPasswordProtected;
+	serverEntry["isSecure"] = server.isSecure;
+	serverEntry["lastPlayed"] = QDateTime::fromSecsSinceEpoch( server.lastPlayed );
+	serverEntry["lastPlayedTimestamp"] = server.lastPlayed;
+	serverEntry["queryPort"] = server.queryPort;
+	serverEntry["isResponding"] = server.isResponding;
+
+	emit m_pPublicEngineClient->matchmakingServerResponded( serverEntry, QString::number( reinterpret_cast<quintptr>( pQuery ), 16 ).toUpper() );
+}
+
+bool BlackMesaUIInstance::event( QEvent *pEvent )
+{
+	if ( pEvent->type() == UPDATE )
+	{
+		// Render at most 90 frames a second
+		if ( !m_bShuttingDown && m_bInitialized && m_pFrameTimer->nsecsElapsed() >= 1000000000 / 90 )
+		{
+			m_pFrameTimer->start();
+			polishSyncAndRender();
+		}
+		else
+		{
+			m_bUpdateRequested = false;
+		}
+		return true;
+	}
+	else if ( pEvent->type() == QEvent::Close )
+	{
+		m_pRenderer->aboutToQuit();
+		return true;
+	}
+
+	return QObject::event( pEvent );
+}
