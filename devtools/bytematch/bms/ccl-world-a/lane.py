@@ -33,6 +33,9 @@ MOVED = [
     # registers that client effect, bms-ccl-hud); TU 204's own code ends with the render-targets
     # constructor.
     (204, 0x3a9e90, 0x3aa640, None),
+    # CMusicTrackOperator::IsDone, the pitch-up operator's empty OnDone and the music manager's
+    # Name() precede its Init: they open TU 240, not C_MusicTrack's TU.
+    (239, 0x3d8a50, 0x3d8ab0, 240),
     # PrecacheHitSounds' PrecacheResources and CBlackMesaHitSounds::Init open TU 241.
     (240, 0x3dd730, 0x3dd8b0, 241),
     # The $dtrail_* material reader and its neighbours follow TU 241's implicit destructors and
@@ -40,6 +43,33 @@ MOVED = [
     (241, 0x3ddd30, 0x3de080, 242),
     # CDlightManager::LevelInitPreEntity (its vtable slot 4) opens TU 238 (bms-ccl-npc-weapons owns 237).
     (237, 0x3d8100, 0x3d8120, 238),
+    # CBlackMesaTeamMenu's destructors, OnCommand, slot 286 and OnKeyCodePressed follow
+    # CBlackMesaLoadFadePanel's code and open TU 289 (bms-ccl-hud's boundaries.txt).
+    (288, 0x425600, 0x425950, 289),
+    # CBlackMesaSpectatorGUI's scheme/update/hint members call TU 283's helpers out of line
+    # (283 inlines them into its own functions): they are init-only TU 284's code.
+    (283, 0x41ffe0, 0x420710, 284),
+    # The deathmatch menu follows the spectator panel's COMDATs: init-only TU 286, laid out like
+    # the team menu's TU 289.
+    (285, 0x421cd0, 0x423500, 286),
+    # CBlackMesaLoadFadePanel's out-of-line members (IsVisible ... the base-object destructor) open
+    # TU 288 (bms-ccl-hud): the menus call them out of line, and its D2 is not the deathmatch TU's.
+    (285, 0x423500, 0x423b50, None),
+    # PrecacheOcclusionTracker's client effect and COcclusionTracker's IAppSystem inlines open TU 265.
+    (264, 0x3efa00, 0x3efb20, 265),
+    # TU 197 (CBaseWorkshopImporter, sorts before beamdraw.cpp) owns only its factory and
+    # ReloadResources. beamdraw.cpp (no static init; bms-client-r2's client_base.vpc file) follows
+    # with its CVertexBuilder/CIndexBuilder COMDATs.
+    (197, 0x39bc00, 0x3a3350, None),
+    # The close-caption Arabic helpers and their CUtlVector<wchar_t> COMDATs follow beamdraw.cpp:
+    # one of the init-only TUs 198/199 (no code tells which; counted as 198).
+    (197, 0x3a3350, 0x3a4120, 198),
+    # ClientModeBlackMesaNormal's first out-of-line members (HudElementKeyInput ... InitViewport)
+    # run straight into GetViewModelFOV: TU 200's clientmode file (bms-ccl-hud).
+    (197, 0x3a4120, 0x3a4360, None),
+    # CHudMultiplayer's out-of-line members (Reset, destructors, ApplySchemeSettings, ShouldDraw, ...)
+    # follow CLJHudBootUpSequence::LevelShutdown: they open TU 305 (its vtable, slots 0-20).
+    (304, 0x44c090, 0x44ce10, 305),
 ]
 
 
@@ -219,7 +249,7 @@ def cmd_diff(a):
     eq = size == fn['size'] and fm.masked_eq(rb, fn['code'], fn['mask'])
     print(f"== {fn['name']} ours={fn['size']} retail={size} @{addr:#x} {'EXACT' if eq else ''}")
     x, y = dis(fn['code']), dis(rb, addr)
-    sm = difflib.SequenceMatcher(None, [norm(s) for s in x], [norm(s) for s in y])
+    sm = difflib.SequenceMatcher(None, [norm(s) for s in x], [norm(s) for s in y], autojunk=False)
     n = 0
     nd = 0
     for op, i1, i2, j1, j2 in sm.get_opcodes():

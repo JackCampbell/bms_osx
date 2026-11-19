@@ -2,20 +2,18 @@
 
 Header changes outside `engine/` that the engine_srv numbers depend on. Owner lane in brackets.
 
-**Round 3 (bms-engine-r3).** bms-headers-r2 and bms-tier-r2 are merged into the branch, so every
-older patch below is in. The open requests are applied in the working tree by
-`devtools/bytematch/bms/engine/overlay.sh` and the numbers in `lane-engine-r3.md` are measured with
-them (`engine-viewsetup-csgo.patch` was retired: bms-headers-r2 5131ed37 has the same
-CS:GO `CViewSetup` layout; bms-headers-r2 9f02e13e landed `IPrediction`, `IGameTypes`, `SourceAppInfo`, `IVRenderView` top-view and the `IVDebugOverlay` slot 7, so those patches are gone too):
+**Round 3 (bms-engine-r3).** bms-headers-r2 (71ae94b4), bms-tier-r3 and bms-xengine are merged.
+Every request of this lane has landed; `devtools/bytematch/bms/engine/overlay.sh` is now empty. Landed in
+bms-headers-r2: `engine-dt-send-netvar-flags.patch` (40586d10), `engine-gametrace-tracelistdata.patch` and
+`engine-ienginetrace-getbrushinfo.patch` (e3234fc6), `engine-matsysconfig-nowindowborder.patch` (d41beb58),
+the `IEngineSound.h` half of `headers-enginesound-engine.patch` (5b0aa186). Engine halves of bms-headers-r2's
+requests committed here: `headers-enginesound-engine.patch` (616c5284), `headers-windowedborderless-engine.patch`
+(9ee082b2), `headers-networkvar-engine.patch` (0f008080, together with the rest of CS:GO's local-transfer change
+tracking). The patch files below stay for reference only.
 
-| Patch | Owner | Change | Evidence |
+| Patch | Owner | Status / change | Evidence |
 |---|---|---|---|
-| `engine-dt-send-netvar-flags.patch` | bms-headers-r2 (bms-server-r2 for the game side) | CS:GO network-var flags in `SendProp::m_Offset` bits 20+: `SENDPROP_NETWORKVAR_FLAGS_SHIFT`/`SENDPROP_OFFSET_MASK`, masked `GetOffset()`, `SetOffsetAndNetworkVarFlags`, `GetNetworkVarFlags`, `AreNetworkVarFlagsSet` (`dt_send.h`); `SendPropFloat/Vector/VectorXY/Angle/QAngles` store the flagged offset, set the priority after the proxy (also `SendPropInt/String/DataTable`), `InternalSendPropArray` takes CS:GO's `byte priority = SENDPROP_DEFAULT_PRIORITY`, and `SendPropFloat` has CS:GO's `CNetworkVector` `Error` check (`dt_send.cpp`); `NETWORKVAR_IS_A_VECTOR`/`_VECTOR_XYZ_FLAG`/`_VECTOR_XY_SEPARATEZ_FLAG` (`networkvar.h`) | **runtime fix**: 194 retail server_srv SendProps carry flags 1/3/5 in offset bits 20+ (datatables `netvar_flags`, e.g. `DT_Beam.m_vecEndPos`); our unmasked engine added them to the struct base and crashed in `SendTable_Encode` from `SV_CreateBaseline` on `changelevel background04`. With the patch the engine_srv smoke swap passes. Retail `SendPropFloat` tests `(offset >> 20)` bits 2/1/4 and calls `Error( "SendPropFloat( %s ) is referencing a CNetworkVector, ..." )`. engine_srv +15 exact, 0 lost; engine.so +12. The server's `SENDINFO*` macros should OR in `NETWORKVAR_OFFSET_FLAGS` (CS:GO `networkvar.h` `GetNetworkVarFlags`) to reproduce retail's tables |
-| `engine-gametrace-tracelistdata.patch` | bms-headers-r2 | drop the SDK leaf-list `CTraceListData` and `TLD_DEF_LEAF_MAX/ENTITY_MAX` from `public/gametrace.h`, leaving `ITraceListData` only (as CS:GO's gametrace.h); the engine defines CS:GO's `CTraceListData` in `engine/cmodel_private.h` | retail `CTraceListData` is 1,352 bytes (layouts lane): CS:GO's four `CUtlVectorFixedGrowable` lists (brushes 64, displacements 32, entities 64, static props 64), bounds, `CEngineTrace*`, `m_bFoundNonSolidLeaf`. Needed for EngineTrace004 (engine_srv +70 with the engine port) |
-| `engine-ienginetrace-getbrushinfo.patch` | bms-headers-r2 | `IEngineTrace::GetBrushInfo` returns `int` (CS:GO) instead of `bool` | retail returns 6, the side count, minus the needed array size, or 0 (`neg eax` path) |
-| `engine-utlstringmap-initsize.patch` | bms-tier-r3 | CS:GO `CUtlStringMap( bool caseInsensitive = true, int initsize = 32 )` (`m_Vector( initsize )`) | retail `CGameTypes` ctor stores grow size 32 in both string maps' vectors |
-| `engine-build-image-env.patch` | bms-build | `image_env.sh`: `if [ -d /standins/syslib ]; then ...; fi` | the `[ -d ] && export` line returned 1 without stand-ins and `build_proj.sh`'s `set -e` exited silently |
-| (tier1.h) `headers-appsystem-tier1.patch` | bms-tier-r3 | bms-headers' request, still open | as before |
+| (note) `public/gametrace.h` | bms-headers-r2 | **keep e3234fc6 as landed; no change requested.** | Six functions changed when the SDK `CTraceListData` left the header (engine_srv `CUtlMemory<UtlLinkedListElem_t<ushort,ushort>,ushort>::Grow`, client `CVisibleFogVolumeQuery::FindVisibleFogVolume`, `CRS_Alloc`, `PSET_Alloc`, `ADSP_SetupAutoReverb`; `CM_TransformedBoxTrace` is a real `cmodel.cpp` difference). Putting the class back (renamed, so it doesn't clash with the engine's CS:GO class) restores five of them but loses more: whole modules engine_srv -22 (`CEngineRecipientFilter` x6, `CUtlMemory::Grow` instantiations, `CModAppSystemGroup::Create`) and engine.so net -27. On the 18 affected client TUs: landed header 1,546 found, full SDK class 1,510, entity-list half only 1,524, leaf-list half only 1,537. The losses move to TUs that use neither vector type, so this is GCC 4.8's per-TU inlining heuristics reacting to the extra inline template instantiations, not a missing retail class. Retail engine_srv has a single `CTraceListData` (the CS:GO one), and CS:GO's `gametrace.h` has no SDK class either |
 
 **Status (bms-engine-r2):** bms-headers applied every bms-headers patch below except
 `engine-iappsystem.patch` (superseded by its own CS:GO `IAppSystem`) by `0807fcd0`; the tier1

@@ -7,6 +7,7 @@
 //===========================================================================//
 #include "BaseVSShader.h"
 #include "skin_dx9_helper.h"
+#include "bms_shader_convars.h"
 #include "convar.h"
 #include "cpp_shader_constant_register_map.h"
 #include "skin_vs20.inc"
@@ -16,6 +17,7 @@
 #ifndef _X360
 #include "skin_vs30.inc"
 #include "skin_ps30.inc"
+#include "skin_ps30_togl.inc"
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!

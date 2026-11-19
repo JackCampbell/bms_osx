@@ -47,4 +47,38 @@ extern ClientClass *g_pClientClasses;
 extern bool scr_drawloading;
 extern IClientReplay *g_pClientReplay;
 
+//-----------------------------------------------------------------------------
+// Black Mesa client.dll interfaces. Only the slots the engine calls are known;
+// the method names are ours.
+//-----------------------------------------------------------------------------
+#define OCCLUSIONTRACKER_INTERFACE_VERSION	"OcclusionTracker001"
+
+class IOcclusionTracker
+{
+public:
+	virtual void Unknown0() = 0;
+	virtual void Unknown1() = 0;
+	virtual void Unknown2() = 0;
+	virtual void Unknown3() = 0;
+	virtual void Unknown4() = 0;
+	virtual void Unknown5() = 0;
+	virtual void Unknown6() = 0;
+	virtual void Unknown7() = 0;
+	virtual void Unknown8() = 0;
+	virtual void Unknown9() = 0;
+	virtual void OnSignonSpawn() = 0;
+	virtual void OnLevelShutdown() = 0;
+};
+
+#define WORKSHOPIMPORTER_INTERFACE_VERSION	"WorkshopImporter001"
+
+class IWorkshopImporter
+{
+public:
+	virtual void OnAddonsMounted() = 0;
+};
+
+extern IOcclusionTracker *g_pOcclusionTracker;
+extern IWorkshopImporter *g_pWorkshopImporter;
+
 #endif // CDLL_ENGINE_INT_H

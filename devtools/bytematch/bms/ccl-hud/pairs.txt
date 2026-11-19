@@ -43,3 +43,35 @@ CBlackMesaLoadFadePanel::LoadMapInfo(char const*) 0x424cd0
 # link 310 C_TramScreen / CTramControlScreen
 _C_TramScreen_CreateObject(int, int) 0x45cec0
 int ClientClassInit<DT_TramScreen::ignored>(DT_TramScreen::ignored*) 0x45cf50
+RunCommand(ICvar*, char const*) 0x40bea0
+CopySanitizedString(char const*, char*) 0x40c610
+ui_leaveserver(CCommand const&) 0x40c9c0
+_ZN11ProxyGameUI11SendMessageEPKc 0x40d210
+_ZN11ProxyGameUI15ReleaseHeldKeysEv 0x40d260
+_ZN11ProxyGameUI16OnServerResponseEPvib 0x40d3a0
+_ZN11ProxyGameUI16PlayAmbientSoundEPKcf 0x40d7d0
+_ZN11ProxyGameUI20StopAllAmbientSoundsEv 0x40d760
+_Z20ProxyUI_ParseMessagePKc 0x4110e0
+_ZL12AddJSONValueP9KeyValuesPKcRKN9rapidjson12GenericValueINS3_4UTF8IcEENS3_19MemoryPoolAllocatorINS3_12CrtAllocatorEEEEEi 0x40d990
+_ZN14ProxyUIMessage8AddFloatEPKcf 0x40ed30
+_ZN9rapidjson13GenericReaderINS_4UTF8IcEES2_NS_12CrtAllocatorEE11ParseNumberILj0ENS_19GenericStringStreamIS2_EENS_15GenericDocumentIS2_NS_19MemoryPoolAllocatorIS3_EES3_EEEEvRT0_RT1_ 0x412900
+_ZN9rapidjson13GenericReaderINS_4UTF8IcEES2_NS_12CrtAllocatorEE10ParseValueILj0ENS_19GenericStringStreamIS2_EENS_15GenericDocumentIS2_NS_19MemoryPoolAllocatorIS3_EES3_EEEEvRT0_RT1_ 0x4132b0
+CDlcImageDownload::OnImageDownloaded(HTTPRequestCompleted_t*, bool) 0x408410
+CDlcImageDownload::OnHTTPRequestCompleted(HTTPRequestCompleted_t*, bool) 0x408660
+ProxyUIEngineClient::ListSaveEntries(int*, ProxyUISaveEntry*) 0x406b40
+ProxyUIEngineClient::ListConsoleSuggestions(char const*, char const*, char*, int) 0x4011c0
+ProxyUIEngineClient::ListDirectoryEntries(char const*, char*, int, char const*) 0x4053e0
+ProxyUIEngineClient::ListConsoleAutocompleteEntries(char const*, char*, int) 0x405a50
+ProxyUIEngineClient::ListWorkshopItems(int*, ProxyUIWorkshopItem*) 0x4036b0
+IsWorkshopItemMounted(unsigned long long) 0x401c70
+RemoveFavoriteServers(unsigned int, unsigned short, unsigned int) 0x3ff5c0
+JoinTeam(int) 0x403060
+_ZL13AddModEntriesP11IFileSystemPKcyS2_R10CUtlVectorI15ProxyUIModEntry10CUtlMemoryIS4_iEE 0x404160
+ProxyUI_OnConnectToServer(unsigned int, int, int) 0x402610
+ProxyUI_OnDisconnectFromServer() 0x402730
+ProxyUI_SendTeamState() 0x402360
+ProxyUI_UpdateServerHistory() 0x403120
+ProxyUI_UpdateControllerBindings() 0x402770
+CHudBootUpSequence::CreateActivationPanels() 0x42a9c0
+CHudBootUpSequence::CreateTextPanels() 0x42b1b0
+CHudBootUpSequence::Start() 0x42d180

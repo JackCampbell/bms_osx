@@ -73,6 +73,7 @@
 #endif
 
 #include "igame.h"
+#include "gl_rmain.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -604,6 +605,7 @@ void CL_ClearState ( void )
 		}
 		audiosourcecache->LevelShutdown();
 		g_ClientDLL->LevelShutdown();
+		g_pOcclusionTracker->OnLevelShutdown();
 	}
 
 	R_LevelShutdown();
@@ -2277,6 +2279,21 @@ void CL_HudMessage( const char *pMessage )
 	}
 }
 
+void CL_GetStartupImage( char *pOutBuffer, int nOutBufferSize )
+{
+	const char *pszSuffix = "";
+	float flAspectRatio = GetScreenAspect();
+	if ( flAspectRatio > 1.7f && flAspectRatio < 1.8f )
+	{
+		pszSuffix = "_widescreen";
+	}
+	else if ( flAspectRatio == 1.6f )
+	{
+		pszSuffix = "_widescreen_16_10";
+	}
+	Q_snprintf( pOutBuffer, nOutBufferSize, "console/startup%s", pszSuffix );
+}
+
 CON_COMMAND_F( cl_showents, "Dump entity list to console.", FCVAR_CHEAT )
 {
 	for ( int i = 0; i < entitylist->GetMaxEntities(); i++ )
@@ -2485,6 +2502,14 @@ void CL_GetBackgroundLevelName( char *pszBackgroundName, int bufSize, bool bMapN
 	}
 
 	pChapterFile->deleteThis();
+}
+
+void CL_GetMainMenuBackgroundImage( char *pOutBuffer, int nOutBufferSize )
+{
+	float flAspectRatio = GetScreenAspect();
+	char szBackgroundName[MAX_PATH];
+	CL_GetBackgroundLevelName( szBackgroundName, nOutBufferSize, false );
+	Q_snprintf( pOutBuffer, nOutBufferSize, "console/%s%s", szBackgroundName, ( flAspectRatio >= 1.5999f ) ? "_widescreen" : "" );
 }
 
 //-----------------------------------------------------------------------------

@@ -1,0 +1,5 @@
+# stdshader_dbg.so name corrections (bms-render). ADDR NAME
+# BaseVSShader helpers between SetEnvMapTintPixelShaderDynamicState and EvaluateBlendRequirements (unnamed in the map)
+0x7400 _ZN13CBaseVSShader38SetAmbientCubeDynamicStateVertexShaderEv
+0x7430 _ZN13CBaseVSShader28GetAmbientLightCubeLuminanceEv
+0x7460 _ZN13CBaseVSShader27SetHWMorphVertexShaderStateEii22VertexTextureSampler_tf

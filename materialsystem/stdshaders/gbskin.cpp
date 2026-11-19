@@ -6,11 +6,15 @@
 
 #include "BaseVSShader.h"
 #include "skin_dx9_helper.h"
+#include "bms_shader_convars.h"
 
 #include "GBSkin_vs30.inc"
+#include "GBSkin_vs30_togl.inc"
 #include "GBSkin_ps30.inc"
+#include "GBSkin_ps30_togl.inc"
 #include "GBProp_Gbuffer_vs30.inc"
 #include "GBSkin_GBuffer_ps30.inc"
+#include "GBSkin_GBuffer_ps30_togl.inc"
 #include "gbskin_linux_ps30.inc"
 
 // NOTE: This has to be the last file included!

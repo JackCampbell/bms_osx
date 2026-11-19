@@ -74,7 +74,7 @@ private:
 	float		m_flSmoothFactor;		// 0 = no smoothing of samples, 0.9 = maximum smoothing
 	float		m_flMaxRange;			// Maximum sound hearing range, irrelevant of attenuation
 	string_t	m_iszSpeakerName;		// Name of a speaker to output any heard sounds through
-	EHANDLE		m_hSpeaker;				// Speaker to output any heard sounds through
+	CUtlVector< EHANDLE > m_hSpeaker;	// Speakers to output any heard sounds through
 	bool		m_bAvoidFeedback;
 	int			m_iSpeakerDSPPreset;	// Speaker DSP preset to use when this microphone is enabled
 	string_t	m_iszListenFilter;

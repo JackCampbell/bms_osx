@@ -1,0 +1,119 @@
+# bms-client-r2 request notes
+
+## bms-headers-r2: `bms-client-potterywheelpanel-layout.patch` (public/matsys_controls)
+
+Retail `CPotteryWheelPanel` is 20 bytes larger than ours (0x4d8 vs 0x4c4); every `CMDLPanel`
+and `CBaseModelPanel` member is +20 in retail (`ctorcmp.py` on the `CMDLPanel` constructor
+0x7ce6c0 and setters 0x7cae50..0x7caf10, `LookAtMDL` 0x7cb070). Members up to `m_ClearColor`
+(0x494) agree. Retail constructor 0x7d4660 (CS:GO Kisak-Strike 9cec48a
+`public/matsys_controls/potterywheelpanel.h` / `vgui2/matsys_controls/potterywheelpanel.cpp`):
+
+| retail | member |
+|---|---|
+| 0x494 | `m_ClearColor` (76, 88, 68, 255) |
+| 0x498 | `m_GridColor` (255, 255, 255, 255), CS:GO |
+| 0x49c | `m_vecCameraOffset` (100.0f at +0x49c) |
+| 0x4a8..0x4c0 | manipulator pointers, `m_nCaptureMouseCode` (-1), `m_xoffset`, `m_yoffset` |
+| 0x4c4 | bitfield byte: bit 0 `m_bHasLightProbe`, bit 1 `m_bParentMouseNotify` (cleared in the init list, `and 0xfd`; tested in the mouse handlers), bits 2-4 `m_bSetupRenderStateDelayed`, `m_bRender3DSupersampled`, `m_bInRender3dForRenderCapture` (cleared in the body, `and 0xe2`) |
+| 0x4c8 | `m_pvRenderingWithFlashlightConfiguration` (NULL) |
+| 0x4cc, 0x4d0 | two ints, no access in matsys_controls; named after CS:GO's `m_nRenderWidth`/`m_nRenderHeight`, which Black Mesa declares before `m_bUseParentBG` |
+| 0x4d4, 0x4d5 | `m_bUseParentBG` registration byte and value (`GetVar_m_bUseParentBG` 0x7d5780 returns `this + 0x4d5`) |
+
+`bms-client-ui-potterywheelpanel-ctor.patch` (bms-ui-r2, vgui2/matsys_controls) adds the CS:GO
+constructor lines that retail has (the two colours, the bitfields, the pointer).
+
+## bms-server-r2: `bms-client-shared-particleprop-create-matoffset.patch`
+
+`particle_property.h` already declares CS:GO's five-argument `Create` (ccl-world-a's request), but
+`particle_property.cpp` still defines the four-argument one, so client.so does not link. The patch
+only adds the parameter; CS:GO 9cec48a passes it on to `AddControlPoint( ..., matOffset )` through
+`Create( CParticleSystemDefinition *, ... )` and `CreatePrecached`.
+
+## bms-server-r2: `bms-client-shared-gamemovement-checkstuck-cvar.patch`
+
+The CS:GO `CGameMovement::CheckStuck` text (780bc97a) reads `cl_pred_checkstuck` on the client but
+the declaration did not come along, so `gamemovement.cpp` does not compile for client.so. The patch
+adds CS:GO's `static ConVar cl_pred_checkstuck( "cl_pred_checkstuck", "0", FCVAR_DEVELOPMENTONLY, ... )`
+(Kisak-Strike 9cec48a `game/shared/gamemovement.cpp` line 3758; the string is in retail client.so)
+and a `#line` so later line numbers stay put.
+
+## bms-ccl-world-a-r2: `enginemixer` (done in bms-client-r2)
+
+`cdll_client_int.cpp` defines `IEngineMixerClient *enginemixer = NULL;` right after `enginesound`
+(retail .bss: `enginesound` 0xc745b8, `enginemixer` 0xc745b4, then `random`, `sharedgamerules`,
+`enginetrace`, `gameuifuncs`, `gameeventmanager` 0xc745a0, one slot per definition in reverse
+order) and connects `"IEngineMixerClient001"` between the `enginesound` and `filesystem` connects
+with the same `return false` on failure (retail 0x4615f0; the string is 0x45e4 after
+`IEngineSoundClient003`, matching the two `leal` offsets). The class is only forward-declared
+there (`class IEngineMixerClient`), so TU 240 keeps its local declaration and its own `extern`.
+`cdll_client_int.h` is in the client PCH, so I did not add the extern there.
+
+## bms-ccl-world-b: retail `IInput` / `CInput` vtable (done in bms-client-r2)
+
+`iinput.h` / `input.h` now follow retail's 51-slot `CInput` vtable (0xbda340), aligned against our
+objects with `client/vtalign.py CInput`. Retail is the TF2 SDK (`source-sdk-2013` 0759e2e8)
+Steam Controller interface without the joystick API:
+
+- removed: `ControllerCommands`, `Joystick_Advanced`, `Joystick_SetSampleTime`, the four
+  `Joystick_Get*`, `EnableJoystickMode`;
+- `CAM_SetCameraThirdData` / `CAM_CameraThirdThink` are slots 32/33 (right after `CAM_InterceptingMouse`);
+- 37 `SetPreferredGameActionSet( GameActionSet_t )` 0x6613c0, 38 `GetPreferredGameActionSet()`
+  0x661410, 39 `SetGameActionSetFlags( GameActionSetFlags_t )` 0x661420 (TF2 names; bodies are
+  TF2's `in_steamcontroller.cpp`), 40-42 `AddIKGroundContactInfo`, `LevelInit`, `ClearInputButton`,
+  43 `IsSteamControllerActive()` 0x661440;
+- `CInput`'s own virtuals: 44 `CAM_CapYaw`, 45 `CAM_CapPitch`, 46 `AdjustYaw`, 47 `ApplyMouse`,
+  48 `MouseMove`, 49 `JoyStickAdjustYaw`, 50 `SteamControllerMove( float, CUserCmd * )` 0x660c70;
+- members after `m_EntityGroundContact` (our `CInput` ends at 0xe8): `m_PreferredGameActionSet`
+  +0xe8, `m_GameActionSetFlags` +0xec, `m_bSteamControllerGameActionsInitialized` +0xf0 (tested by
+  `IsSteamControllerActive`). The rest up to your +0x118 debug flag / +0x11c debug line is yours
+  to declare (add them after `m_bSteamControllerGameActionsInitialized` in `input.h` in your
+  overlay, or send me a patch).
+- Retail callers: `CInput::ControllerMove` calls slot 50 where SDK calls `JoyStickMove`;
+  `CHLClient::IN_SetSampleTime` only calls slot 13; `IN_Joystick_Advanced_f` is empty.
+
+The five Steam Input methods have weak stand-ins in `client_link_standins.cpp` until your TU 533
+defines them.
+
+## bms-ccl-shared: shared TUs at their client link slots (`bms-client-ccl-shared-vpc-slots.patch`)
+
+Measured in bms-client-r2 before the lane split; the lines are yours, so I keep this as a local
+overlay and don't commit it. All 65 Crowbar `game/shared/bms` slots (24-97) were empty stubs.
+Slot evidence: `manifest-client` suggested paths, plus `server_bms.vpc`'s alphabetical order, which
+matches the client link order and places the init-only slots (1 function, 123 B):
+28 `bms_gib_manager_shared` (its functions were folded into 27 by the segmentation),
+41 `BotAIActivityFlags` (`GetActivityFlags` 0x29da70), 59 `bms_grstatebase`, 62 `bms_warmupstate`
+(stub `init_0062_DT_BM_GameRulesStateWarmup`), 66-68 `bm_params_manager/player/weapons`,
+81 `bms_weapon_parser`; slot 24 `bm_playeranimstate` had no stub. Not placed: 32-35 (probably
+`bms_shared_utils`, `bms_usermessages`, `bm_damage`; four slots for three files) and 71.
+
+The patch swaps the 45 files that compile with `CLIENT_DLL` (bms-client-r2 at r16 plus the ccl
+overlays). The other 24 stay stubs; first errors:
+
+| file | error |
+|---|---|
+| bm_mp_coop_gamerules, bm_mp_gamerules, bms_roundstate, te_bullet | server-only includes (`coop/director.h`, `bms_player.h`, `bms_mp_statistics.h`, `basetempentity.h`) |
+| bms_intermissionstate, bms_warmupstate | `DT_*` SendTable macros, `C_BM_MP_GameRules` lacks `ChangeLevel`/`FreezeAllPlayers`/`EndMultiplayerGame` |
+| bm_params_manager | `IVEngineClient::GetWorkshop` missing |
+| bms_weapon_base, _ironsights, _melee, weapon_crossbow and the other 13 weapon_*.cpp | `C_BlackMesaPlayer` members (`IsZooming`, `IsWeaponLowered`, `m_bIronSightsClassicZoom`, `ShowCrosshair`, `DoAnimationEvent`, `IsSprinting`, `GetBlackMesaViewModel`, ...), `C_BlackMesaViewModel` incomplete, `bits_CAP_WEAPON_RANGE_ATTACK1` |
+| env_xbow_bolt_trail | server class / `SetTransmitState` / `UTIL_Remove` without `CLIENT_DLL` branches |
+
+Undefined symbols these TUs would supply at the client link (integration 2's list): the
+`CBlackMesaSharedGibManager` methods and typeinfo, `CBotAIAnimationLayer` + `DT_BotAIAnimationLayer`,
+`CBlackMesaMoveData`, `GetActivityFlags`, `C_BM_MP_GameRules::GetCurrentState` + typeinfo,
+`C_BlackMesaPlayer::GetArmorValue/GetTeamColor/GetLocalBlackMesaPlayer`, `UTIL_IsGroundLevel`.
+
+## bms-server-r2: `bms-client-shared-mapclassname-create5.patch` (map classnames + 5-argument `Create`)
+
+Integration 2 dropped the header halves of ccl-world-a's two requests (f8e4165c, dc464276), and
+bms-server-r2 b67e8b94 merged that: `particle_property.cpp` defines the five-argument
+`CParticleProperty::Create( ..., matrix3x4_t *matOffset )` while `particle_property.h` still declares
+four arguments (client.so's particle_property.o cannot compile), and the client
+`LINK_ENTITY_TO_CLASS` no longer stores `m_pMapClassname`. The patch is made against b67e8b94 and
+restores both headers to the version bms-client-r2 builds with: CS:GO's
+`matrix3x4_t *vecOffsetMatrix = NULL` last parameter, the client `LINK_ENTITY_TO_CLASS` storing
+`#localName` into `__g_<class>ClientClass.m_pMapClassname` (through `LINK_ENTITY_CLIENTCLASS`, so
+alias macros like `CBeam` expand), and a real `LINK_ENTITY_TO_CLASS_CLIENTONLY` without the store.
+With it, every client.so TU of bms-client-r2 plus the four ccl branches compiles (r16 build);
+client-only entities in game/client already use `LINK_ENTITY_TO_CLASS_CLIENTONLY`.
+`ClientClass::m_pMapClassname` itself is in bms-headers-r2 and bms-xengine. bms-ccl-world-a-r2 and
+bms-ccl-npc-weapons can drop their overlays once this lands.

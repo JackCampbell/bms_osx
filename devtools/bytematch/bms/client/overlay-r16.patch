@@ -1,0 +1,213 @@
+diff --git a/blackmesaui/IProxyUIEngineClient.h b/blackmesaui/IProxyUIEngineClient.h
+index 1305382a..c60ccf53 100644
+--- a/blackmesaui/IProxyUIEngineClient.h
++++ b/blackmesaui/IProxyUIEngineClient.h
+@@ -169,8 +169,8 @@ public:
+ 	virtual void SetConsoleVariableAsString( const char *pName, const char *pValue ) = 0;
+ 	virtual void ListConsoleAutocompleteEntries( const char *pPartialCommand, char *pBuffer, int nBufferSize ) = 0;
+ 	virtual void ListConsoleSuggestions( const char *pCommand, const char *pPartialArgument, char *pBuffer, int nBufferSize ) = 0;
+-	virtual bool LoadVTFImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData ) = 0;
+-	virtual bool LoadTGAImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData ) = 0;
++	virtual void LoadVTFImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData ) = 0;
++	virtual void LoadTGAImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData ) = 0;
+ 	virtual void GrabInputForGameUI() = 0;
+ 	virtual void ReleaseInputFromGameUI() = 0;
+ 	virtual bool ShouldUpdateProgressBar() = 0;
+diff --git a/devtools/bytematch/bms/linux/modules.tsv b/devtools/bytematch/bms/linux/modules.tsv
+index d14ddfbe..7a215366 100644
+--- a/devtools/bytematch/bms/linux/modules.tsv
++++ b/devtools/bytematch/bms/linux/modules.tsv
+@@ -48,5 +48,5 @@ srcds_linux	srcds_linux	dedicated_main	dedicated_main_linux32_srv.mak	-	in
+ bms_linux	bms_linux	launcher_main	launcher_main_linux32.mak	-	in	retail is Crowbar's launcher (links tcmalloc); ours is Valve's hl2_linux
+ server	bms/bin/server.so	game/server	server_linux32_bms.mak	server	in	game/server/server_bms.vpc (bms-server; retail TU set and link order)
+ server_srv	bms/bin/server_srv.so	game/server	server_linux32_srv_bms.mak	-	in	game/server/server_bms.vpc (bms-server; retail TU set and link order)
+-client	bms/bin/client.so	game/client	client_linux32_hl2mp.mak	client	in	SDK 2013 MP hl2mp project until client_bms.vpc exists
++client	bms/bin/client.so	game/client	client_linux32_bms.mak	client	in	client_bms.vpc (GAME=bms gen_makefiles.sh)
+ video_services	bin/video_services.so	video	video_services_linux32.mak	-	out	stale prebuilt (all GCC 4.8.1 steamrt2), never relinked
+diff --git a/game/shared/bms/BotAIAnimationLayer.h b/game/shared/bms/BotAIAnimationLayer.h
+index c55dce2c..4bb23d04 100644
+--- a/game/shared/bms/BotAIAnimationLayer.h
++++ b/game/shared/bms/BotAIAnimationLayer.h
+@@ -31,16 +31,30 @@ public:
+ 
+ 	void Bind( CBotAI *pOwner, int iLayer );
+ 	void Update( CAnimationLayer *pLayer );
++#ifdef CLIENT_DLL
++	int DrawDebugInfo( CAnimationLayer *pLayer, int nLine );
++#endif
+ 
+ private:
+ 	CBotAI *m_pOwner;
++#ifdef CLIENT_DLL
++	float m_flLastUpdate;
++	int m_iLayer;
++#else
+ 	int m_iLayer;
+ 	float m_flLastUpdate;
++#endif
+ 
+ 	CNetworkVar( int, m_nSequence );
+ 	CNetworkVar( float, m_flStartTime );
+ 	CNetworkVar( int, m_nOrder );
+ 	CNetworkVar( bool, m_bLooping );
++
++#ifdef CLIENT_DLL
++	int m_nLastSequence;
++	float m_flLastStartTime;
++	bool m_bLastLooping;
++#endif
+ };
+ 
+ EXTERN_SEND_TABLE( DT_BotAIAnimationLayer );
+diff --git a/game/shared/bms/bm_mp_gamerules.h b/game/shared/bms/bm_mp_gamerules.h
+index f58016a3..15c1b969 100644
+--- a/game/shared/bms/bm_mp_gamerules.h
++++ b/game/shared/bms/bm_mp_gamerules.h
+@@ -132,9 +132,21 @@ public:
+ 	virtual void	GoToIntermission( void );
+ #endif
+ 
++#ifdef CLIENT_DLL
++	// retail client slot 59 is inherited (C_MultiplayRules, returns true); 60 and 61 return false
++	virtual bool	UnknownClientVirtual59( void ) { return true; }
++	virtual bool	UnknownClientVirtual60( void ) { return false; }
++	virtual bool	UnknownClientVirtual61( void ) { return false; }
++#endif
++
+ 	virtual int		GetFragLimit( void ) const;
+ 	virtual bool	GetOverrideColors( int iPlayer, color32 (&colors)[3] ) const;
+ 
++#ifdef CLIENT_DLL
++	// retail client slot 64 (uses GameResources(); GetPlayerPlacements on the server)
++	virtual void	UnknownClientVirtual64( void );
++#endif
++
+ #ifndef CLIENT_DLL
+ 	virtual void	GetPlayerPlacements( PlayerPlacements_t &placements );
+ 	virtual void	Activate( void );
+diff --git a/game/shared/bms/bm_mp_teamplay_gamerules.h b/game/shared/bms/bm_mp_teamplay_gamerules.h
+index a3dc721d..17d83d41 100644
+--- a/game/shared/bms/bm_mp_teamplay_gamerules.h
++++ b/game/shared/bms/bm_mp_teamplay_gamerules.h
+@@ -80,12 +80,16 @@ public:
+ 
+ 	virtual bool	GetTeamColor( int iTeam, Color &color ) const;
+ 	virtual void	ReadInTeamColors( void );
++#ifdef CLIENT_DLL
++	virtual const char *GetGameDescription( void );
++#else
+ 	virtual bool	ShouldBlockTeamChange( int iOldTeam, int iNewTeam ) const;
+ 	virtual int		GetTeamWithFewestPlayers( void ) const;
+ 	virtual int		GetHighestScoringTeam( void ) const;
+ 	using CBM_MP_GameRules::OnForceWin;
+ 	virtual void	OnForceWin( int iWinningTeam );
+ 	virtual void	CreateTeams( void );
++#endif
+ 
+ 	int				m_iForcedWinningTeam;
+ 	CUtlMap< int, TeamColors_t, unsigned short > m_TeamColors;
+diff --git a/public/view_shared.h b/public/view_shared.h
+index e9438136..ffabfc68 100644
+--- a/public/view_shared.h
++++ b/public/view_shared.h
+@@ -13,6 +13,7 @@
+ 
+ #include "convar.h"
+ #include "mathlib/vector.h"
++#include "mathlib/camera.h"
+ #include "materialsystem/MaterialSystemUtil.h"
+ 
+ class CVolumeCuller;
+@@ -64,6 +65,8 @@ public:
+ 		m_bUnknown325 = false;
+ 	}
+ 
++	float ComputeViewMatrices( VMatrix *pWorldToView, VMatrix *pViewToProjection, VMatrix *pWorldToProjection ) const;
++
+ // shared by 2D & 3D views
+ 
+ 	// left side of view window
+@@ -154,6 +157,46 @@ public:
+ 	bool		m_bUnknown325;
+ };
+ 
++inline float CViewSetup::ComputeViewMatrices( VMatrix *pWorldToView, VMatrix *pViewToProjection, VMatrix *pWorldToProjection ) const
++{
++	float flAspectRatio = m_flAspectRatio;
++	if ( flAspectRatio == 0.0f )
++	{
++		flAspectRatio = (height != 0) ? ( (float)width / (float)height ) : 1.0f;
++	}
++
++	if( !m_bCustomViewMatrix )
++	{
++		ComputeViewMatrix( pWorldToView, origin, angles );
++	}
++	else
++	{
++		ComputeViewMatrix( pWorldToView, m_matCustomViewMatrix );
++	}
++
++	if ( m_bCustomProjMatrix )
++	{
++		*pViewToProjection = m_matCustomProjMatrix;
++	}
++	else if ( m_bOrtho )
++	{
++		MatrixBuildOrtho( *pViewToProjection, m_OrthoLeft, m_OrthoTop, 
++			m_OrthoRight, m_OrthoBottom, zNear, zFar );
++	}
++	else if ( m_bOffCenter ) // Off-center projection, useful for AA jitter and tiled output of posters
++	{
++		MatrixBuildPerspectiveOffCenterX( *pViewToProjection, fov, flAspectRatio, 
++			zNear, zFar, m_flOffCenterBottom, m_flOffCenterTop,
++			m_flOffCenterLeft, m_flOffCenterRight );
++	}
++	else
++	{
++		MatrixBuildPerspectiveX( *pViewToProjection, fov, flAspectRatio, zNear, zFar );
++	}
++
++	MatrixMultiply( *pViewToProjection, *pWorldToView, *pWorldToProjection );
+ 
++	return flAspectRatio;
++}
+ 
+ #endif // VIEW_SHARED_H
+diff --git a/vgui2/matsys_controls/potterywheelpanel.cpp b/vgui2/matsys_controls/potterywheelpanel.cpp
+index 60b3e100..c96452b9 100644
+--- a/vgui2/matsys_controls/potterywheelpanel.cpp
++++ b/vgui2/matsys_controls/potterywheelpanel.cpp
+@@ -231,13 +231,19 @@ CPotteryWheelPanel::CPotteryWheelPanel( vgui::Panel *pParent, const char *pName
+ 	m_pCurrentManip( NULL ),
+ 	m_nCaptureMouseCode( vgui::MouseCode( -1 ) ),
+ 	m_xoffset( 0 ), m_yoffset( 0 ),
+-	m_bRenderToTexture( true )
++	m_bRenderToTexture( true ),
++	m_bParentMouseNotify( false )
+ {
+ 	m_bHasLightProbe = false;
++	m_bSetupRenderStateDelayed = false;
++	m_bRender3DSupersampled = false;
++	m_bInRender3dForRenderCapture = false;
++	m_pvRenderingWithFlashlightConfiguration = NULL;
+ 
+ 	SetPaintBackgroundEnabled( false );
+ 	SetPaintBorderEnabled( false );
+ 	m_ClearColor.SetColor( 76, 88, 68, 255 );
++	m_GridColor.SetColor( 255, 255, 255, 255 );
+ 
+ 	SetIdentityMatrix( m_CameraPivot );
+ 
+diff --git a/vpc_scripts/projects.vgc b/vpc_scripts/projects.vgc
+index cd828660..e70ed834 100644
+--- a/vpc_scripts/projects.vgc
++++ b/vpc_scripts/projects.vgc
+@@ -113,6 +113,7 @@ $Project "client"
+ 	"game\client\client_cstrike.vpc"	[($WIN32||$POSIX) && $CSTRIKE]
+ 	"game\client\client_portal.vpc"		[($WIN32||$X360||$POSIX) && $PORTAL]
+ 	"game\client\client_hl2mp.vpc"		[($WIN32||$POSIX) && $HL2MP]
++	"game\client\client_bms.vpc"		[($WIN32||$POSIX) && $BMS]
+ 	"game\client\client_hl1.vpc"		[($WIN32||$POSIX) && $HL1]
+ 	"game\client\client_hl1mp.vpc"		[($WIN32||$POSIX) && $HL1MP]
+ }

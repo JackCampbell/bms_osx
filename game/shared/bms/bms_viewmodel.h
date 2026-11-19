@@ -11,12 +11,14 @@
 #endif
 
 #include "baseviewmodel_shared.h"
+#include "bms_shareddefs.h"
 
 #ifdef CLIENT_DLL
 #define CBlackMesaViewModel C_BlackMesaViewModel
 #endif
 
-// Retail sizeof is 1288; the members after CBaseViewModel (+0x4ec..+0x504) are not declared yet.
+class CBlackMesaBaseWeapon;
+
 class CBlackMesaViewModel : public CBaseViewModel
 {
 public:
@@ -30,6 +32,13 @@ public:
 	virtual void	OnRestore( void );
 	virtual void	SetWeaponModel( const char *pszModelname, CBaseCombatWeapon *weapon );
 	virtual void	CalcViewModelView( CBasePlayer *owner, const Vector &eyePosition, const QAngle &eyeAngles );
+
+	CBlackMesaBaseWeapon	*GetBlackMesaWeapon( void );
+	void			AddBodygroupOverride( string_t iszBodygroup, int iValue );
+
+private:
+	CCopyableUtlVector< SBodygroupOverride >	m_BodygroupOverrides;
+	bool			m_bBodygroupOverridesApplied;
 };
 
 #endif // BMS_VIEWMODEL_H

@@ -345,6 +345,14 @@ public:
 		BindTexture( nSampler, hTexture );
 	}
 
+	FORCEINLINE void BindTexture( CBaseVSShader *pShader, Sampler_t nSampler, ITexture *pTexture, int nFrame )
+	{
+		ShaderAPITextureHandle_t hTexture = pShader->GetShaderAPITextureBindHandle( pTexture, nFrame );
+		m_Storage.PutInt( CBCMD_BIND_SHADERAPI_TEXTURE_HANDLE );
+		m_Storage.PutInt( nSampler );
+		m_Storage.PutInt( hTexture );
+	}
+
 	FORCEINLINE void BindMultiTexture( CBaseVSShader *pShader, Sampler_t nSampler1, Sampler_t nSampler2, int nTextureVar, int nFrameVar )
 	{
 		ShaderAPITextureHandle_t hTexture = pShader->GetShaderAPITextureBindHandle( nTextureVar, nFrameVar, 0 );

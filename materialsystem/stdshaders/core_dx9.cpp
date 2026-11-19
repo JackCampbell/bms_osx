@@ -37,6 +37,8 @@ BEGIN_VS_SHADER( Core_DX90,
 		SHADER_PARAM( CORECOLORTEXTURE, SHADER_PARAM_TYPE_TEXTURE, "", "" );
 		SHADER_PARAM( CORECOLORTEXTUREFRAME, SHADER_PARAM_TYPE_INTEGER, "", "" );
 		SHADER_PARAM( FLOWMAPTEXCOORDOFFSET, SHADER_PARAM_TYPE_FLOAT, "0.0", "" );
+		SHADER_PARAM( DIAMETER, SHADER_PARAM_TYPE_FLOAT, "0.0", "" );
+		SHADER_PARAM( ENTITYORIGIN, SHADER_PARAM_TYPE_VEC3, "[2688 12139 5170]", "" );
 	END_SHADER_PARAMS
 	SHADER_INIT_PARAMS()
 	{
@@ -275,16 +277,25 @@ BEGIN_VS_SHADER( Core_DX90,
 
 
 
+			float timeVec[4];
 			if( bHasFlowmap )
 			{
 				float curTime = pShaderAPI->CurrentTime();
-				float timeVec[4] = { curTime, curTime, curTime, curTime };
+				timeVec[0] = curTime;
+				timeVec[1] = curTime;
+				timeVec[2] = curTime;
+				timeVec[3] = curTime;
 				pShaderAPI->SetPixelShaderConstant( 6, timeVec, 1 );
 
 				SetPixelShaderConstant( 7, FLOWMAPSCROLLRATE );
 
 				SetPixelShaderConstant( 9, FLOWMAPTEXCOORDOFFSET );
 			}
+
+			const float *pEntityOrigin = params[ENTITYORIGIN]->GetVecValue();
+			float c10[4] = { pEntityOrigin[0], pEntityOrigin[1], pEntityOrigin[2],
+				params[DIAMETER]->GetFloatValue() };
+			pShaderAPI->SetPixelShaderConstant( 10, c10, 1 );
 		}
 		Draw();
 	}

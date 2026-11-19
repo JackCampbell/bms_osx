@@ -2306,6 +2306,7 @@ public:
 	{
 		m_nServerCount = -1;
 		m_bSndCacheDebug = false;
+		m_bInitialized = false;
 	}
 
 	bool Init( unsigned int memSize );
@@ -2323,6 +2324,7 @@ public:
 	virtual CAudioSourceCachedInfo *GetInfo( int audiosourcetype, bool soundisprecached, CSfxTable *sfx );
 	virtual void RebuildCacheEntry( int audiosourcetype, bool soundisprecached, CSfxTable *sfx );
 	virtual void ForceRecheckDiskInfo();
+	virtual void UpdateSearchPaths();
 
 private:
 	SearchPathCache *LookUpCacheEntry( const char *szCleanedFilename, int audiosourcetype, bool soundisprecached, CSfxTable *sfx );
@@ -2339,6 +2341,7 @@ private:
 
 	int						m_nServerCount;
 	bool					m_bSndCacheDebug;
+	bool					m_bInitialized;
 };
 
 static CAudioSourceCache	g_ASCache;
@@ -2372,10 +2375,20 @@ bool CAudioSourceCache::Init( unsigned int memSize )
 		return false;
 	}
 
+	m_bInitialized = true;
+	UpdateSearchPaths();
+	return true;
+}
+
+void CAudioSourceCache::UpdateSearchPaths()
+{
+	if ( !m_bInitialized )
+		return;
+
 	if ( IsX360() )
 	{
 		// 360 doesn't use audio source caches
-		return true;
+		return;
 	}
 
 	// Gather up list of search paths
@@ -2410,8 +2423,6 @@ bool CAudioSourceCache::Init( unsigned int memSize )
 		SearchPathCache *pCache = CreateCacheForSearchPath( szSearchPath );
 		m_vecCaches.AddToTail( pCache );
 	}
-
-	return true;
 }
 
 CAudioSourceCache::SearchPathCache *CAudioSourceCache::FindCacheForSearchPath( const char *pszSearchPath )

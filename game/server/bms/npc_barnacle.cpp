@@ -26,10 +26,7 @@
 #include "combine_mine.h"
 #include "explode.h"
 #include "modelentities.h"
-
-#if HL2_EPISODIC
-#include "npc_antlion.h"
-#endif
+#include "particle_parse.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -163,9 +160,7 @@ BEGIN_DATADESC( CNPC_Barnacle )
 	DEFINE_FIELD( m_hLastSpitEnemy, FIELD_EHANDLE ),
 	DEFINE_FIELD( m_nShakeCount, FIELD_INTEGER ),
 	DEFINE_FIELD( m_flNextBloodTime, FIELD_TIME ),
-#ifndef _XBOX
 	DEFINE_FIELD( m_nBloodColor, FIELD_INTEGER ),
-#endif
 	DEFINE_FIELD( m_vecBloodPos, FIELD_POSITION_VECTOR ),
 	DEFINE_FIELD( m_flBarnaclePullSpeed, FIELD_FLOAT ),
 	DEFINE_FIELD( m_flLocalTimer, FIELD_TIME ),
@@ -173,28 +168,25 @@ BEGIN_DATADESC( CNPC_Barnacle )
 	DEFINE_FIELD( m_flLastPull, FIELD_FLOAT ),
 	DEFINE_EMBEDDED( m_StuckTimer ),
 
-	DEFINE_INPUTFUNC( FIELD_VOID, "DropTongue", InputDropTongue ),
 	DEFINE_INPUTFUNC( FIELD_INTEGER, "SetDropTongueSpeed", InputSetDropTongueSpeed ),
-
-#ifdef HL2_EPISODIC
+	DEFINE_INPUTFUNC( FIELD_VOID, "DropTongue", InputDropTongue ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "LetGo", InputLetGo ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "TongueTipUpdated", InputTongueTipUpdated ),
+
 	DEFINE_OUTPUT( m_OnGrab,     "OnGrab" ),
 	DEFINE_OUTPUT( m_OnRelease, "OnRelease" ),
-#endif
 
 	// Function pointers
 	DEFINE_THINKFUNC( BarnacleThink ),
 	DEFINE_THINKFUNC( WaitTillDead ),
 
-	DEFINE_FIELD( m_bSwallowingBomb, FIELD_BOOLEAN ),
-
 END_DATADESC()
 
 IMPLEMENT_SERVERCLASS_ST( CNPC_Barnacle, DT_Barnacle )
 	SendPropFloat(  SENDINFO( m_flAltitude ), 0, SPROP_NOSCALE),
-	SendPropVector( SENDINFO( m_vecRoot ), 0, SPROP_COORD ),
-	SendPropVector( SENDINFO( m_vecTip ), 0, SPROP_COORD ), 
-	SendPropVector( SENDINFO( m_vecTipDrawOffset ), 0, SPROP_NOSCALE ), 
+	SendPropVector( SENDINFO( m_vecRoot ), 0, SPROP_COORD_MP ),
+	SendPropVector( SENDINFO( m_vecTip ), 0, SPROP_COORD_MP ), 
+	SendPropVector( SENDINFO( m_vecTipDrawOffset ), 0 ), 
 END_SEND_TABLE()
 
 
@@ -230,23 +222,23 @@ void CNPC_Barnacle::ComputeWorldSpaceSurroundingBox( Vector *pVecWorldMins, Vect
 //=========================================================
 void CNPC_Barnacle::HandleAnimEvent( animevent_t *pEvent )
 {
-	if ( pEvent->event== AE_BARNACLE_PUKEGIB )
+	int nEvent = pEvent->Event();
+	if ( nEvent == AE_BARNACLE_PUKEGIB )
 	{
-		CGib::SpawnSpecificGibs( this, 1, 50, 1, "models/gibs/hgibs_rib.mdl");
-		return;
+		CGib::SpawnSpecificGibs( this, 1, 50, 1, "models/gibs/hgibs_rib.mdl", 25 );
 	}
-	if ( pEvent->event == AE_BARNACLE_BITE )
+	else if ( nEvent == AE_BARNACLE_BITE )
 	{
 		BitePrey();
-		return;
 	}
-	if ( pEvent->event == AE_BARNACLE_SPIT )
+	else if ( nEvent == AE_BARNACLE_SPIT )
 	{
 		SpitPrey();
-		return;
 	}
-	
-	BaseClass::HandleAnimEvent( pEvent );
+	else
+	{
+		BaseClass::HandleAnimEvent( pEvent );
+	}
 }
 
 //=========================================================
@@ -262,11 +254,7 @@ void CNPC_Barnacle::Spawn()
 	SetSolid( SOLID_BBOX );
 	AddSolidFlags( FSOLID_NOT_STANDABLE );
 	CollisionProp()->SetSurroundingBoundsType( USE_GAME_CODE );
-#if HL2_EPISODIC // the episodic barnacle is solid, so it can be sawbladed.
 	SetMoveType( MOVETYPE_PUSH );
-#else
-	SetMoveType( MOVETYPE_NONE );
-#endif
 	SetBloodColor( BLOOD_COLOR_GREEN );
 	m_iHealth			= sk_barnacle_health.GetFloat();
 	m_flFieldOfView		= 0.5;// indicates the width of this monster's forward view cone ( as a dotproduct result )
@@ -274,18 +262,15 @@ void CNPC_Barnacle::Spawn()
 	m_cGibs				= 0;
 	m_bLiftingPrey		= false;
 	m_bSwallowingPrey	= false;
-	m_bSwallowingBomb	= false;
 	m_flDigestFinish	= 0;
 	m_takedamage		= DAMAGE_YES;
 	m_pConstraint		= NULL;
 	m_nShakeCount = 0;
-#if HL2_EPISODIC // the episodic barnacle is solid, so it can be sawbladed.
 	IPhysicsObject *pPhys = VPhysicsInitShadow( false, false );
 	if (pPhys)
 	{
 		pPhys->SetMass(500);
 	}
-#endif
 	InitBoneControllers();
 	InitTonguePosition();
 
@@ -487,28 +472,14 @@ void CNPC_Barnacle::BarnacleThink ( void )
 			else
 			{
 				// Finished digesting
-#if HL2_EPISODIC
-				// have to save this off because LostPrey() resets it (and if we take damage before hitting that,
-				// then the dead thing will go flying)
-				bool poisoned = m_bSwallowingPoison;
-
 				LostPrey( true ); // Remove all evidence
 				m_flDigestFinish = 0;
-
-				if ( poisoned )
-				{	// hurt me
-					TakeDamage( CTakeDamageInfo( this, this, m_iHealth, DMG_ACID ) );
-				}
-#else
-				LostPrey( true ); // Remove all evidence
-				m_flDigestFinish = 0;
-#endif
 			}
 		}
 	}
 	else if ( GetEnemy()  )
 	{
- 		if ( m_bLiftingPrey || m_bSwallowingBomb == true )
+ 		if ( m_bLiftingPrey )
 		{	
 			LiftPrey();
 		}
@@ -532,22 +503,8 @@ void CNPC_Barnacle::BarnacleThink ( void )
 			else
 			{
 				// Finished digesting
-#if HL2_EPISODIC
-				// have to save this off because LostPrey() resets it (and if we take damage before hitting that,
-				// then the dead thing will go flying)
-				bool poisoned = m_bSwallowingPoison;
-
 				LostPrey( true ); // Remove all evidence
 				m_flDigestFinish = 0;
-
-				if ( poisoned )
-				{	// hurt me
-					TakeDamage( CTakeDamageInfo( this, this, m_iHealth, DMG_ACID ) );
-				}
-#else
-				LostPrey( true ); // Remove all evidence
-				m_flDigestFinish = 0;
-#endif
 			}
 		}
 	}
@@ -658,10 +615,6 @@ bool CNPC_Barnacle::CanPickup( CBaseCombatCharacter *pBCC )
 	// in TongueTouchEnt. It just isn't an NPC or player and doesn't need further inspection.
 	if( !pBCC )
 		return true;
-
-	// Don't pickup turrets
-	if( FClassnameIs( pBCC, "npc_turret_floor" ) )
-		return false;
 
 	// Don't pick up a dead player or NPC
 	if( !pBCC->IsAlive() )
@@ -1146,23 +1099,7 @@ void CNPC_Barnacle::LiftPhysicsObject( float flBiteZOffset )
 
 		if ( hl2_episodic.GetBool() )
 		{
-			CBounceBomb *pBounce = dynamic_cast<CBounceBomb *>( pVictim );
-
-			if ( pBounce )
-			{
-				if ( m_bSwallowingBomb == true )
-				{
-					pBounce->ExplodeThink();
-					return;
-				}
-
-				SetActivity( (Activity)ACT_BARNACLE_BITE_SMALL_THINGS );
-			}
-			else
-			{
-				// Start the bite animation. The anim event in it will finish the job.
-				SetActivity( (Activity)ACT_BARNACLE_TASTE_SPIT );
-			}
+			SetActivity( (Activity)ACT_BARNACLE_BITE_SMALL_THINGS );
 		}
 		else
 		{
@@ -1170,7 +1107,6 @@ void CNPC_Barnacle::LiftPhysicsObject( float flBiteZOffset )
 			SetActivity( (Activity)ACT_BARNACLE_TASTE_SPIT );
 		}
 		
-#ifdef HL2_EPISODIC
 		// if the object is a combatclass, send it a chomp interaction in case it wants to respond to that
 		// in some nonstandard way.
 		CBaseCombatCharacter *pBCC = dynamic_cast<CBaseCombatCharacter *>(pVictim);
@@ -1180,7 +1116,6 @@ void CNPC_Barnacle::LiftPhysicsObject( float flBiteZOffset )
 
 			pBCC->DispatchInteraction( g_interactionBarnacleVictimBite, &tipPos, this );
 		}
-#endif
 	}
 	else
 	{
@@ -1326,10 +1261,8 @@ CRagdollProp *CNPC_Barnacle::AttachRagdollToTongue( CBaseAnimating *pAnimating )
 	CRagdollProp *pRagdoll = CreateServerRagdollAttached( pAnimating, vec3_origin, -1, COLLISION_GROUP_NONE, pTonguePhysObject, m_hTongueTip, 0, vecBonePos, m_iGrabbedBoneIndex, vec3_origin );
 	if ( pRagdoll )
 	{
-#if HL2_EPISODIC
 		PhysEnableEntityCollisions( this, pAnimating );
 		PhysDisableEntityCollisions( this, pRagdoll );
-#endif
 
 		pRagdoll->DisableAutoFade();
 		pRagdoll->SetThink( NULL );
@@ -1354,9 +1287,7 @@ void CNPC_Barnacle::InputDropTongue( inputdata_t &inputdata )
 void CNPC_Barnacle::AttachTongueToTarget( CBaseEntity *pTouchEnt, Vector vecGrabPos )
 {
 
-#if HL2_EPISODIC
 	m_OnGrab.Set( pTouchEnt, this, this );
-#endif
 
 	// Reset this valricue each time we attach prey. If it needs to be reduced, code below will do so.
 	m_flBarnaclePullSpeed = BARNACLE_PULL_SPEED;
@@ -1399,10 +1330,8 @@ void CNPC_Barnacle::AttachTongueToTarget( CBaseEntity *pTouchEnt, Vector vecGrab
 	}
 
 	SetEnemy( pTouchEnt );
-#if HL2_EPISODIC
 	// Disable collision between myself and the obejct I've seized.
 	PhysDisableEntityCollisions( this, pTouchEnt );
-#endif
 
 	// teleporting the player in this way is illegitimate -- try it in third person to see the problem
 	if ( /* pTouchEnt->IsPlayer() || */ pTouchEnt->MyNPCPointer() )
@@ -1576,37 +1505,6 @@ void CNPC_Barnacle::BitePrey( void )
 
 	CBaseCombatCharacter *pVictim = GetEnemyCombatCharacterPointer();
 
-#ifdef HL2_EPISODIC
- 	if ( pVictim == NULL )
-	{
-		if ( GetEnemy() )
-		{
-			CBounceBomb *pBounce = dynamic_cast<CBounceBomb *>( GetEnemy() );
-
-			if ( pBounce )
-			{
-				// Stop the ragdoll moving and start to pull the sucker up into our mouth
-				m_bSwallowingPrey = true;
-				m_bSwallowingBomb = true;
-				IPhysicsObject *pTonguePhys = m_hTongueTip->VPhysicsGetObject();
-
-				// Stop the tongue's spring getting in the way of swallowing
-				m_hTongueTip->m_pSpring->SetSpringConstant( 0 );
-
-				// Switch the tongue tip to shadow and drag it up
-				pTonguePhys->SetShadow( 1e4, 1e4, false, false );
-				pTonguePhys->UpdateShadow( m_hTongueTip->GetAbsOrigin(), m_hTongueTip->GetAbsAngles(), false, 0 );
-				m_hTongueTip->SetMoveType( MOVETYPE_NOCLIP );
-				m_hTongueTip->SetAbsVelocity( Vector(0,0,32) );
-				
-
-				SetAltitude( (GetAbsOrigin().z - m_hTongueTip->GetAbsOrigin().z) );
-			}
-		}
-		
-		return;
-	}
-#endif
 	
 	Assert( pVictim );
 	if ( !pVictim )
@@ -1639,10 +1537,6 @@ void CNPC_Barnacle::BitePrey( void )
 	}
 
 	
-#if HL2_EPISODIC
-	m_bSwallowingPoison = IsPoisonous(pVictim);
-	unsigned int enemyClass = GetEnemy()->Classify();
-#endif
 	// DMG_CRUSH because we don't wan't to impart physics forces
 
 	pVictim->TakeDamage( CTakeDamageInfo( this, this, nDamage, iDamageType | DMG_CRUSH ) );
@@ -1650,30 +1544,6 @@ void CNPC_Barnacle::BitePrey( void )
 	m_cGibs = 3;
 
 	// In episodic, bite the zombie's headcrab off & drop the body
-#ifdef HL2_EPISODIC
-
-	if ( enemyClass == CLASS_ZOMBIE )
-	{
-		if ( m_hRagdoll )
-		{
-			m_hRagdoll->SetBodygroup( ZOMBIE_BODYGROUP_HEADCRAB, false );
-			DetachAttachedRagdoll( m_hRagdoll );
-			m_hLastSpitEnemy = m_hRagdoll.Get();
-			m_hRagdoll->EmitSound( "NPC_HeadCrab.Die" );
-			m_hRagdoll = NULL;
-		}
-
-		// Create some blood to hide the vanishing headcrab
-		Vector vecBloodPos;
-		CollisionProp()->NormalizedToWorldSpace( Vector( 0.5f, 0.5f, 0.0f ), &vecBloodPos );
-		UTIL_BloodSpray( vecBloodPos, Vector(0,0,-1), GetEnemy()->BloodColor(), 8, FX_BLOODSPRAY_ALL );
-		
-		m_flDigestFinish = gpGlobals->curtime + 10.0;
-		return;
-	}
-
-
-#endif
 
 	// Players are never swallowed, nor is anything we don't have a ragdoll for
 	if ( !m_hRagdoll || pVictim->IsPlayer() )
@@ -1782,15 +1652,7 @@ void CNPC_Barnacle::SwallowPrey( void )
 		m_bSwallowingPrey = false;
 		m_hTongueTip->SetAbsVelocity( vec3_origin );
 
-#if HL2_EPISODIC
-		// digest poisonous things for just a moment before being killed by them (it looks wierd if it's instant)
-		// Parentheses were probably intended around the ?: part of the expression, but putting them there now
-		// would change the behavior which is undesirable, so parentheses were placed around the '+' to suppress
-		// compiler warnings.
-		m_flDigestFinish = ( gpGlobals->curtime + m_bSwallowingPoison ) ? 0.48f : 10.0f;
-#else
 		m_flDigestFinish = gpGlobals->curtime + 10.0;
-#endif
 	}
 
 	if ( npc_barnacle_swallow.GetBool() )
@@ -1847,17 +1709,13 @@ void CNPC_Barnacle::RemoveRagdoll( bool bDestroyRagdoll )
 void CNPC_Barnacle::LostPrey( bool bRemoveRagdoll )
 {
 	
-#if HL2_EPISODIC
 	m_OnRelease.Set( GetEnemy(), this, this );
-#endif
 
 	CBaseEntity * const pEnemy = GetEnemy();
 
  	if ( pEnemy )
 	{
-#if HL2_EPISODIC
 		PhysEnableEntityCollisions( this, pEnemy );
-#endif
 
 		//No one survives being snatched by a barnacle anymore, so leave
 		// this flag set so that their entity gets removed.
@@ -1891,9 +1749,6 @@ void CNPC_Barnacle::LostPrey( bool bRemoveRagdoll )
 	RemoveRagdoll( bRemoveRagdoll );
 	m_bLiftingPrey = false;
 	m_bSwallowingPrey = false;
-#if HL2_EPISODIC
-	m_bSwallowingPoison = false;
-#endif
 	SetEnemy( NULL );
 
 
@@ -1925,7 +1780,7 @@ void CNPC_Barnacle::LostPrey( bool bRemoveRagdoll )
 //-----------------------------------------------------------------------------
 // The tongue's vphysics updated
 //-----------------------------------------------------------------------------
-void CNPC_Barnacle::OnTongueTipUpdated()
+void CNPC_Barnacle::InputTongueTipUpdated( inputdata_t &inputdata )
 {
 	// Update the tip's position
 	const Vector &vecNewTip = m_hTongueTip->GetAbsOrigin();
@@ -2169,35 +2024,6 @@ void CNPC_Barnacle::WaitTillDead ( void )
 	}
 }
 
-#if HL2_EPISODIC
-//=========================================================
-// Some creatures are poisonous to barnacles, and the barnacle
-// will die after consuming them. This determines if a given 
-// entity is one of those things.
-// todo: could be a bit faster
-//=========================================================
-bool CNPC_Barnacle::IsPoisonous( CBaseEntity *pVictim )
-{
-	if (!pVictim)
-		return false;
-
-	if ( FClassnameIs(pVictim,"npc_headcrab_poison") )
-		return true;
-
-	if ( FClassnameIs(pVictim,"npc_headcrab_black") )
-		return true;
-
-	if ( FClassnameIs(pVictim,"npc_antlion") &&
-		 static_cast<CNPC_Antlion *>(pVictim)->IsWorker()
-		)
-		return true;
-	
-	return false;
-}
-
-
-
-
 //=========================================================
 // script input to immediately abandon whatever I am lifting
 //=========================================================
@@ -2262,7 +2088,6 @@ const impactdamagetable_t &CNPC_Barnacle::GetPhysicsImpactDamageTable( void )
 	return gBarnacleImpactDamageTable;
 }
 
-#endif
 
 
 //=========================================================
@@ -2270,6 +2095,10 @@ const impactdamagetable_t &CNPC_Barnacle::GetPhysicsImpactDamageTable( void )
 //=========================================================
 void CNPC_Barnacle::Precache()
 {
+	PrecacheParticleSystem( "barnacle_slime" );
+	PrecacheParticleSystem( "barnacle_bite_red" );
+	PrecacheParticleSystem( "barnacle_bite_yellow" );
+
 	PrecacheModel("models/barnacle.mdl");
 
 	// Precache all gibs
@@ -2309,9 +2138,9 @@ public:
 	bool AddToList( CBaseEntity *pEntity );
 	
 private:
-	CBaseEntity		**m_pList;
 	int				m_nListMax;
 	int				m_nCount;
+	CBaseEntity		**m_pList;
 };
 
 CTongueEntitiesEnum::CTongueEntitiesEnum( CBaseEntity **pList, int listMax )
@@ -2343,12 +2172,12 @@ IterationRetval_t CTongueEntitiesEnum::EnumElement( IHandleEntity *pHandleEntity
 //-----------------------------------------------------------------------------
 // Barnacle must trace against only brushes and its last enemy
 //-----------------------------------------------------------------------------
-class CBarnacleTongueFilter : public CTraceFilterSimple
+class CTongueFilter : public CTraceFilterSimple
 {
-	DECLARE_CLASS( CBarnacleTongueFilter, CTraceFilterSimple );
+	DECLARE_CLASS( CTongueFilter, CTraceFilterSimple );
 
 public:
-	CBarnacleTongueFilter( CBaseEntity *pLastEnemy, const IHandleEntity *passedict, int collisionGroup ) : 
+	CTongueFilter( CBaseEntity *pLastEnemy, const IHandleEntity *passedict, int collisionGroup ) : 
 		CTraceFilterSimple( passedict, collisionGroup )
 	{
 		m_pLastEnemy = pLastEnemy;
@@ -2360,7 +2189,6 @@ public:
 		if ( pServerEntity == m_pLastEnemy )
 			return true;
 
-#ifdef HL2_EPISODIC
 		CBaseEntity *pEntity = EntityFromEntityHandle( pServerEntity );
 
 		if ( pEntity )
@@ -2380,7 +2208,6 @@ public:
 				{
 					if ( pFuncBrush->m_iszExcludedClass != m_pBarnacle->m_iClassname )
 						return false;
-
 				}
 			}
 
@@ -2389,7 +2216,6 @@ public:
 				return false;
 			}
 		}
-#endif
 
 		return BaseClass::ShouldHitEntity( pServerEntity, contentsMask );
 	}
@@ -2408,12 +2234,9 @@ CBaseEntity *CNPC_Barnacle::TongueTouchEnt ( float *pflLength )
 
 	int iMask = MASK_SOLID_BRUSHONLY;
 
-#ifdef HL2_EPISODIC
-	iMask = MASK_NPCSOLID;
-#endif
 
 	// trace once to hit architecture and see if the tongue needs to change position.
-	CBarnacleTongueFilter tongueFilter( m_hLastSpitEnemy, this, COLLISION_GROUP_NONE );
+	CTongueFilter tongueFilter( m_hLastSpitEnemy, this, COLLISION_GROUP_NONE );
 	AI_TraceLine ( GetAbsOrigin(), GetAbsOrigin() - Vector ( 0 , 0 , 2048 ), 
 		iMask, &tongueFilter, &tr );
 	
@@ -2484,7 +2307,6 @@ CBaseEntity *CNPC_Barnacle::TongueTouchEnt ( float *pflLength )
 				}
 
 				// Allow the barnacles to grab stuff while their tongue is lowering
-#ifdef HL2_EPISODIC
 				length = fabs( GetAbsOrigin().z - pTest->WorldSpaceCenter().z );
 				// Pull it up a tad
 				length = MAX(8, length - m_flRestUnitsAboveGround);
@@ -2492,7 +2314,6 @@ CBaseEntity *CNPC_Barnacle::TongueTouchEnt ( float *pflLength )
 				{
 					*pflLength = length;
 				}
-#endif
 
 				return pTest;
 			}
@@ -2512,7 +2333,6 @@ CBaseEntity *CNPC_Barnacle::TongueTouchEnt ( float *pflLength )
 		{
 
 			// Allow the barnacles to grab stuff while their tongue is lowering
-#ifdef HL2_EPISODIC
 			length = fabs( GetAbsOrigin().z - pTest->WorldSpaceCenter().z );
 			// Pull it up a tad
 			length = MAX(8, length - m_flRestUnitsAboveGround);
@@ -2520,7 +2340,6 @@ CBaseEntity *CNPC_Barnacle::TongueTouchEnt ( float *pflLength )
 			{
 				*pflLength = length;
 			}
-#endif
 
 			return pTest;
 		}
@@ -2596,7 +2415,8 @@ void CBarnacleTongueTip::VPhysicsUpdate( IPhysicsObject *pPhysics )
 
 	if ( m_hBarnacle.Get() )
 	{
-		m_hBarnacle->OnTongueTipUpdated();
+		variant_t emptyVariant;
+		m_hBarnacle->AcceptInput( "TongueTipUpdated", this, this, emptyVariant, 0 );
 	}
 }
 

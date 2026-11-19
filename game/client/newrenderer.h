@@ -12,22 +12,49 @@
 #endif
 
 #include "igamesystem.h"
+#include "materialsystem/imaterialsystem.h"
 #include "materialsystem/MaterialSystemUtil.h"
 #include "mathlib/vmatrix.h"
+#include "mathlib/vector4d.h"
 #include "tier1/utlvector.h"
 
 class KeyValues;
+class IMaterialSystem;
+class IMesh;
+class C_BaseEntity;
+class CViewSetup;
+
+enum
+{
+	NEWLIGHT_SHADOW_NONE = 0,
+	NEWLIGHT_SHADOW_STATIC,
+	NEWLIGHT_SHADOW_STATIONARY,
+	NEWLIGHT_SHADOW_DYNAMIC,
+};
+
+enum
+{
+	NEWLIGHT_SHADOWRES_LOW = 0,
+	NEWLIGHT_SHADOWRES_MEDIUM,
+	NEWLIGHT_SHADOWRES_HIGH,
+};
 
 struct newLightShadowFace_t
 {
-	int			m_nShadowType;
-	float		m_flParams[7];
-	int			m_nParams[6];
-	float		m_flMinusOne;
-	int			m_nUnknown3c[2];
+	int			m_nShadowType;				// NEWLIGHT_SHADOW_*
+	union
+	{
+		int		m_nShadowRes;				// NEWLIGHT_SHADOWRES_*: shadow atlas slot size
+		float	m_flParams[7];				// [1] depth bias [2] slope bias [3] normal bias [4] near plane, [5] far plane, [6] FOV
+	};
+	QAngle		m_angAngles;
+	Vector		m_vecOrigin;
+	float		m_flShadowRadius;			// < 0: the slot size's default
+	struct newLightPoint_t *m_pPointLight;	// owner (CNewRenderer::AddPointLight/AddCodeLight)
+	struct newLightSpot_t *m_pSpotLight;	// owner (CNewRenderer::AddSpotLight/AddCodeSpotLight)
 	bool		m_bFlags[4];
-	int			m_nIndex;
-	int			m_nUnknown4c[4];
+	int			m_nIndex;					// shadow atlas slot, -1: none
+	Vector4D	m_vecUnknown4c;
 	VMatrix		m_matShadow;
 	bool		m_bNeedsUpdate;
 	bool		m_bRendered;
@@ -37,12 +64,14 @@ struct newLightShadowFace_t
 
 struct newLightPoint_t
 {
+	newLightPoint_t() { Reset(); }
+
 	virtual void Reset();
 
 	bool		m_bActive;
-	int			m_nUnknown08[3];
-	float		m_flRange;
 	Vector		m_vecOrigin;
+	float		m_flRange;
+	Vector		m_vecUnknown18;
 	Vector		m_vecColor;
 	float		m_flMaxDist;
 	int			m_nUnknown34[2];
@@ -51,51 +80,346 @@ struct newLightPoint_t
 	bool		m_bHasCookie;
 	CTextureReference m_CookieTexture;
 	VMatrix		m_matCookie;
-	bool		m_bUnknown494;
+	bool		m_bEditorSelected;
 	Vector		m_vecUnknown498;
 	Vector		m_vecUnknown4a4;
 	int			m_nQualityLevel;	// compared with CNewRenderer's procedural light quality
-	int			m_nUnknown4b4;
-	bool		m_bUnknown4b8;
-	bool		m_bUnknown4b9;
+	C_BaseEntity *m_pOwner;
+	bool		m_bShadowSlotsAssigned;
+	bool		m_bRegistered;
 	bool		m_bDrawnThisFrame;
 	bool		m_bUnknown4bb;
 	char		m_Data[0x2c0];
 };
 
+// What the deferred spot light shaders read (newLightSpot_t::m_ShaderData)
+struct newLightSpotShaderData_t
+{
+	Vector		m_vecCenter;
+	float		m_flUnknown0c;
+	Vector		m_vecExtents;
+	float		m_flUnknown1c;
+	Vector		m_vecOrigin;
+	float		m_flRange;
+	Vector		m_vecColor;					// color * intensity
+	float		m_flSpecMul;
+	Vector		m_vecAmbient;
+	float		m_flCosInner;				// cos( inner angle / 2 )
+	Vector		m_vecDirection;
+	float		m_flCosOuter;				// cos( outer angle / 2 )
+	Vector4D	m_vecUnknown60;
+	Vector4D	m_vecCookieFrame;			// u, v offset, frame u, v size
+	VMatrix		m_matCookie;
+	VMatrix		m_matShadow;
+	byte		m_Unknown100[0x140];
+	Vector4D	m_vecShadowRect;			// shadow atlas UV rect
+	byte		m_Unknown250[0x50];
+	float		m_flShadowRadius;
+	byte		m_Unknown2a4[0x14];
+	float		m_flAngularFalloff;
+	float		m_flNormalBias;
+};
+
 struct newLightSpot_t
 {
+	newLightSpot_t() { Reset(); }
+
 	virtual void Reset();
 
-	byte		m_Unknown04[0x60];
+	void	ComputeBounds();
+
+	bool		m_bActive;
+	Vector		m_vecOrigin;
+	float		m_flRange;
+	Vector		m_vecUnknown18;
+	Vector		m_vecColor;
+	float		m_flMaxDist;
+	int			m_nUnknown34;
+	Vector		m_vecDirection;
+	float		m_flOuterAngle;		// radians
+	float		m_flInnerAngle;		// radians
+	float		m_flUnknown4c;
+	bool		m_bUnknown50;
+	float		m_flUnknown54;
+	float		m_flUnknown58;
+	float		m_flUnknown5c;
+	int			m_nUnknown60;
 	newLightShadowFace_t m_Face;
-	byte		m_Unknown110[0x4];
+	bool		m_bHasCookie;
 	CTextureReference m_CookieTexture;
-	byte		m_Unknown118[0x88];
+	VMatrix		m_matCookie;
+	int			m_nCookieFrames;
+	int			m_nCookieFramesX;
+	int			m_nCookieFramesY;
+	float		m_flCookieFrameU;
+	float		m_flCookieFrameV;
+	float		m_flUnknown16c;
+	float		m_flUnknown170;
+	float		m_flCookieFps;
+	float		m_flUnknown178;
+	bool		m_bCookieScrollMode;
+	float		m_flCookieScrollSpeedU;
+	float		m_flCookieScrollSpeedV;
+	Vector		m_vecUnknown188;
+	Vector		m_vecUnknown194;
 	int			m_nQualityLevel;	// compared with CNewRenderer's procedural light quality
-	byte		m_Unknown1a4[0xa];
+	bool		m_bEditorSelected;
+	C_BaseEntity *m_pOwner;
+	bool		m_bShadowSlotsAssigned;
+	bool		m_bRegistered;
 	bool		m_bDrawnThisFrame;
-	byte		m_Unknown1af[0x2c1];
+	bool		m_bUnknown1af;
+	newLightSpotShaderData_t m_ShaderData;
 };
+
+struct newCodeLightFade_t
+{
+	bool		m_bActive;
+	float		m_flValue;
+	float		m_flMax;
+	float		m_flMin;
+};
+
+inline void newLightPoint_t::Reset()
+{
+	m_bActive = false;
+	m_vecOrigin.Init( 0.0f, 0.0f, 0.0f );
+	m_flRange = 1000.0f;
+	m_vecUnknown18.Init( 0.0f, 0.0f, 0.0f );
+	m_vecColor.Init( 1.0f, 1.0f, 1.0f );
+	m_flMaxDist = FLT_MAX;
+	m_nUnknown34[0] = 0;
+	m_nUnknown34[1] = 0;
+
+	for ( int i = 0; i < 6; i++ )
+	{
+		m_bFaceEnabled[i] = false;
+
+		newLightShadowFace_t &face = m_Faces[i];
+		face.m_nShadowType = 0;
+		face.m_flParams[0] = 0.0f;
+		face.m_flParams[1] = 0.0002f;
+		face.m_flParams[2] = 2.0f;
+		face.m_flParams[3] = 1.0f;
+		face.m_flParams[4] = 0.0f;
+		face.m_flParams[5] = 0.1f;
+		face.m_flParams[6] = 90.0f;
+		face.m_angAngles.Init();
+		face.m_vecOrigin.Init();
+		face.m_flShadowRadius = -1.0f;
+		face.m_nIndex = -1;
+		face.m_vecUnknown4c.Init();
+		MatrixSetIdentity( face.m_matShadow );
+		face.m_bNeedsUpdate = false;
+		face.m_bRendered = false;
+		face.m_nUpdateCount = 100;
+		face.m_bState[0] = false;
+		face.m_bState[1] = false;
+		face.m_bState[2] = false;
+		face.m_bState[3] = false;
+		face.m_bState[4] = false;
+		face.m_bFlags[0] = true;
+		face.m_bFlags[1] = true;
+		face.m_bFlags[2] = true;
+		face.m_bFlags[3] = true;
+	}
+
+	m_bHasCookie = false;
+	m_CookieTexture.Shutdown( false );
+	MatrixSetIdentity( m_matCookie );
+	m_bEditorSelected = false;
+	m_nQualityLevel = 1;
+	m_bShadowSlotsAssigned = false;
+	m_bRegistered = false;
+	memset( m_Data, 0, sizeof( m_Data ) );
+	m_vecUnknown4a4 = vec3_origin;
+	m_vecUnknown498 = vec3_origin;
+	m_bDrawnThisFrame = false;
+}
+
+inline void newLightSpot_t::Reset()
+{
+	m_bActive = false;
+	m_vecOrigin.Init( 0.0f, 0.0f, 0.0f );
+	m_flRange = 1000.0f;
+	m_vecUnknown18.Init( 0.0f, 0.0f, 0.0f );
+	m_vecColor.Init( 1.0f, 1.0f, 1.0f );
+	m_flMaxDist = FLT_MAX;
+	m_nUnknown34 = 0;
+	m_vecDirection = vec3_origin;
+	m_flOuterAngle = DEG2RAD( 60.0f );
+	m_flInnerAngle = DEG2RAD( 15.0f );
+	m_flUnknown4c = 2.0f;
+	m_bUnknown50 = false;
+	m_flUnknown58 = 0.0f;
+	m_flUnknown54 = 0.0f;
+	m_flUnknown5c = 0.0f;
+	m_nUnknown60 = 0;
+
+	newLightShadowFace_t &face = m_Face;
+	face.m_nShadowType = 0;
+	face.m_flParams[0] = 0.0f;
+	face.m_flParams[1] = 0.0002f;
+	face.m_flParams[2] = 2.0f;
+	face.m_flParams[3] = 1.0f;
+	face.m_flParams[4] = 0.0f;
+	face.m_flParams[5] = 0.1f;
+	face.m_flParams[6] = 90.0f;
+	face.m_angAngles.Init();
+	face.m_vecOrigin.Init();
+	face.m_flShadowRadius = -1.0f;
+	face.m_nIndex = -1;
+	face.m_vecUnknown4c.Init();
+	MatrixSetIdentity( face.m_matShadow );
+	face.m_bNeedsUpdate = false;
+	face.m_bRendered = false;
+	face.m_nUpdateCount = 100;
+	face.m_bState[0] = false;
+	face.m_bState[1] = false;
+	face.m_bState[2] = false;
+	face.m_bState[3] = false;
+	face.m_bState[4] = false;
+	face.m_bFlags[0] = true;
+	face.m_bFlags[1] = true;
+	face.m_bFlags[2] = true;
+	face.m_bFlags[3] = true;
+
+	m_bHasCookie = false;
+	m_CookieTexture.Shutdown( false );
+	MatrixSetIdentity( m_matCookie );
+	m_nCookieFrames = 1;
+	m_nCookieFramesX = 0;
+	m_nCookieFramesY = 0;
+	m_flCookieFrameU = 1.0f;
+	m_flCookieFrameV = 1.0f;
+	m_flUnknown16c = 0.0f;
+	m_flUnknown170 = 0.0f;
+	m_flCookieFps = 0.0f;
+	m_flUnknown178 = 0.0f;
+	m_bCookieScrollMode = false;
+	m_flCookieScrollSpeedU = 0.0f;
+	m_flCookieScrollSpeedV = 1.0f;
+	m_bEditorSelected = false;
+	m_nQualityLevel = 1;
+	m_bShadowSlotsAssigned = false;
+	m_bRegistered = false;
+	memset( &m_ShaderData, 0, sizeof( m_ShaderData ) );
+	m_vecUnknown194 = vec3_origin;
+	m_vecUnknown188 = vec3_origin;
+	m_bDrawnThisFrame = false;
+}
+
+extern ConVar nr_debug_light_mesh_volumesize_large;
+
+// Bounding box of the cone (m_vecUnknown188/m_vecUnknown194)
+inline void newLightSpot_t::ComputeBounds()
+{
+	float flRadius = m_flRange;
+	if ( !nr_debug_light_mesh_volumesize_large.GetBool() )
+	{
+		float flHalfAngle = m_flOuterAngle * 0.5f;
+		if ( flHalfAngle >= DEG2RAD( 92.0f ) || flHalfAngle <= DEG2RAD( 88.0f ) )
+		{
+			float flAngle = flHalfAngle + DEG2RAD( 1.0f );
+			flRadius = ( m_flRange / ( fabs( cosf( flAngle ) ) + FLT_MIN ) ) * fabs( sinf( flAngle ) ) + 1.0f;
+		}
+	}
+
+	m_vecUnknown188 = m_vecOrigin;
+	m_vecUnknown194 = m_vecOrigin;
+
+	Vector vecDir = m_vecDirection;
+	VectorNormalize( vecDir );
+	Vector vecRight( -vecDir.y, vecDir.x, 0.0f );
+	VectorNormalize( vecRight );
+	VectorNormalize( vecRight );
+	Vector vecUp = CrossProduct( vecDir, vecRight );
+	vecRight *= flRadius;
+	vecUp *= flRadius;
+	Vector vecEnd = m_vecOrigin + vecDir * m_flRange;
+
+	AddPointToBounds( vecEnd + m_vecOrigin, m_vecUnknown188, m_vecUnknown194 );
+	AddPointToBounds( m_vecOrigin + vecRight + vecUp, m_vecUnknown188, m_vecUnknown194 );
+	AddPointToBounds( m_vecOrigin + vecRight - vecUp, m_vecUnknown188, m_vecUnknown194 );
+	AddPointToBounds( m_vecOrigin - vecRight + vecUp, m_vecUnknown188, m_vecUnknown194 );
+	AddPointToBounds( m_vecOrigin - vecRight - vecUp, m_vecUnknown188, m_vecUnknown194 );
+	AddPointToBounds( vecEnd + vecRight + vecUp, m_vecUnknown188, m_vecUnknown194 );
+	AddPointToBounds( vecEnd + vecRight - vecUp, m_vecUnknown188, m_vecUnknown194 );
+	AddPointToBounds( vecEnd - vecRight + vecUp, m_vecUnknown188, m_vecUnknown194 );
+	AddPointToBounds( vecEnd - vecRight - vecUp, m_vecUnknown188, m_vecUnknown194 );
+}
 
 // Pool entries handed out by CNewRenderer::CreateCodePointLight/CreateCodeSpotLight.
 struct newCodeLight_Point_t : public newLightPoint_t
 {
+	newCodeLight_Point_t() { Reset(); m_pAttachEntity = NULL; m_nPoolIndex = -1; }
+
 	virtual void Reset();
 
-	byte		m_Unknown77c[0x44];
+	float		m_flDieTime;		// the renderer frees the light after this time (-1: never)
+	newCodeLightFade_t m_Fades[2];
+	int			m_nUnknown7a0[6];		// [0..2]: Vector offset from the attach entity's origin
+	C_BaseEntity *m_pAttachEntity;		// non-NULL: the renderer moves the light with this entity (third code-light list)
+	int			m_nLightStyle;		// from CNewRenderer::GetLightPreset
 	int			m_nPoolIndex;
 };
 
 struct newCodeLight_Spot_t : public newLightSpot_t
 {
+	newCodeLight_Spot_t() { Reset(); m_pAttachEntity = NULL; m_nPoolIndex = -1; }
+
 	virtual void Reset();
 
-	byte		m_Unknown470[0x44];
+	float		m_flDieTime;
+	newCodeLightFade_t m_Fades[2];
+	int			m_nUnknown494[6];
+	C_BaseEntity *m_pAttachEntity;		// non-NULL: also in the renderer's third code-light list
+	int			m_nLightStyle;
 	int			m_nPoolIndex;
 };
 
+inline void newCodeLight_Point_t::Reset()
+{
+	m_flDieTime = -1.0f;
+	for ( int i = 0; i < 2; i++ )
+	{
+		m_Fades[i].m_bActive = false;
+		m_Fades[i].m_flValue = 0.0f;
+		m_Fades[i].m_flMin = FLT_MAX;
+		m_Fades[i].m_flMax = -FLT_MIN;
+	}
+	for ( int i = 0; i < 6; i++ )
+	{
+		m_nUnknown7a0[i] = 0;
+	}
+	m_pAttachEntity = NULL;
+	m_nLightStyle = 0;
+	newLightPoint_t::Reset();
+}
+
+inline void newCodeLight_Spot_t::Reset()
+{
+	m_flDieTime = -1.0f;
+	for ( int i = 0; i < 2; i++ )
+	{
+		m_Fades[i].m_bActive = false;
+		m_Fades[i].m_flValue = 0.0f;
+		m_Fades[i].m_flMin = FLT_MAX;
+		m_Fades[i].m_flMax = -FLT_MIN;
+	}
+	for ( int i = 0; i < 6; i++ )
+	{
+		m_nUnknown494[i] = 0;
+	}
+	m_pAttachEntity = NULL;
+	m_nLightStyle = 0;
+	newLightSpot_t::Reset();
+}
+
+#define NEWRENDERER_MAX_LIGHTS		512
 #define NEWRENDERER_MAX_CODE_LIGHTS	256
+#define NEWRENDERER_MAX_SHADOW_SLOTS	48
+#define NEWRENDERER_MAX_VISIBLE_LIGHTS	768
 
 class CNewRenderer : CAutoGameSystem
 {
@@ -111,46 +435,184 @@ public:
 	virtual void LevelShutdownPreEntity();
 	virtual void LevelShutdownPostEntity();
 
+	// Console commands
+	void PrintInfo();
+
 	// Renderer settings entity (C_NewRendererSettings)
 	void SetNerf4Ways( bool bEnable );
 	void SetDisableGbufferOnSecondaryCams( bool bEnable );
 	void SetDisableGbufferOnRefractions( bool bEnable );
 	void SetDisableGbufferOnReflections( bool bEnable );
 
+	// The directional light and its light_environment proxy (one of each)
+	void SetLightEnvProxy( C_BaseEntity *pEntity );
+	void SetDirLight( C_BaseEntity *pEntity );
+	void RemoveLightEnvProxy( C_BaseEntity *pEntity );
+	void RemoveDirLight( C_BaseEntity *pEntity );
+
 	// Map light entities (C_NewLightPoint, C_NewLightSpot)
+	void AddPointLight( newLightPoint_t *pLight );
 	void RemovePointLight( newLightPoint_t *pLight );
+	void AddSpotLight( newLightSpot_t *pLight );
 	void RemoveSpotLight( newLightSpot_t *pLight );
 
 	// Code-created (dynamic) lights. Create returns NULL when procedural lights are off, the
 	// quality level is above the current setting or the pool is empty; Free returns the entry
 	// to the pool.
 	newCodeLight_Point_t *CreateCodePointLight( int nQualityLevel );
-	void	AddCodeLight( newLightPoint_t *pLight );
-	void	RemoveCodeLight( newLightPoint_t *pLight );
+	void	AddCodeLight( newCodeLight_Point_t *pLight );
+	void	RemoveCodeLight( newCodeLight_Point_t *pLight );
 	void	FreeCodePointLight( newCodeLight_Point_t *pLight );
 
 	newCodeLight_Spot_t *CreateCodeSpotLight( int nQualityLevel );
-	void	AddCodeSpotLight( newLightSpot_t *pLight );
-	void	RemoveCodeSpotLight( newLightSpot_t *pLight );
+	void	AddCodeSpotLight( newCodeLight_Spot_t *pLight );
+	void	RemoveCodeSpotLight( newCodeLight_Spot_t *pLight );
 	void	FreeCodeSpotLight( newCodeLight_Spot_t *pLight );
 
 	// Named light presets (color, intensity, light style) from a KeyValues file.
 	void	GetLightPreset( const char *pszName, color32 *pColor, float *pIntensity, int *pStyle );
 
+	// Light style brightness (0..2) at the current time; the debug variant honours nr_debug_force_lightstyle_custom_string for styles above 12
+	static float GetLightStyleValue( int nStyle );
+	static float GetDebugLightStyleValue( int nStyle );
+
+	// Light editor: spheres around the selected lights and xog volumes
+	void	DrawEditorSelection( const CViewSetup &view, bool bDraw, int nPass );
+
 private:
-	byte		m_Unknown00c[0x401];
+	void	SetupRendererCaps();
+	void	UpdateDebugLights();
+	bool	SetupDeferredLighting();
+	void	UpdateSpotLights();
+	void	SetupShadowAtlas();
+	void	ComputeShadowSlotRects();
+	void	InitCustomRenderTargets( IMaterialSystem *pMaterialSystem );
+	void	ShutdownCustomRenderTargets();
+
+	// Shadow atlas: render targets and the free slot lists of each slot size
+	bool	InitShadowRenderTargets( IMaterialSystem *pMaterialSystem );
+	void	ShutdownShadowRenderTargets();
+	void	ResetLightLists();
+	void	EnableGBuffer();
+	void	DisableGBuffer();
+	void	ShutdownLightMeshes();
+	void	SortShadowUpdateQueue();
+	void	ClearGBufferTargets();
+	void	ClearSecondaryGBufferTargets();
+	Vector4D GetShadowSlotRect( int nSlot, int nShadowRes );
+	Vector4D GetAtlasRect( int nIndex, int nGrid );
+	bool	AllocSpotShadowSlot( newLightShadowFace_t *pFace );
+	bool	FreeSpotShadowSlot( newLightShadowFace_t *pFace );
+	bool	ClearShadowSlot( newLightShadowFace_t *pFace );
+	bool	AllocPointShadowSlots( newLightPoint_t *pLight, int nSlots );
+	bool	FreePointShadowSlots( newLightPoint_t *pLight );
+
+	int			m_nNerf4Ways;					// 0xc
+	int			m_nGbufferOnSecondaryCams;		// 0x10
+	int			m_nGbufferOnRefractions;		// 0x14
+	int			m_nGbufferOnReflections;		// 0x18
+	bool		m_bUnknown01c[4];
+	GPU_GBufferState_t m_GBufferState;			// 0x20
+	bool		m_bUnknown408;					// 0x408
+	bool		m_bUnknown409;					// 0x409
+	bool		m_bUnknown40a;					// 0x40a
+	bool		m_bLightMeshesReady;			// 0x40b
+	bool		m_bUnknown40c;					// 0x40c
 	bool		m_bProceduralLights;			// 0x40d
 	int			m_nProceduralLightQuality;		// 0x410
-	byte		m_Unknown414[0xdd54];
-	CUtlVectorFixed< newLightPoint_t *, NEWRENDERER_MAX_CODE_LIGHTS > m_PointLightLists[3];	// 0xe168
+	bool		m_bShadowRenderTargetsReady;	// 0x414
+	bool		m_bShadowsEnabled;				// 0x415
+	bool		m_bUnknown416;					// 0x416
+	int			m_nGBufferQuality;				// 0x418
+	int			m_nUnknown41c;
+	int			m_nUnknown420;
+	bool		m_bUnknown424;
+	bool		m_bUnknown425;
+	bool		m_bUnknown426;
+	bool		m_bUnknown427;
+	int			m_nSecondaryGBufferQuality;		// 0x428
+	int			m_nUnknown42c;
+	int			m_nUnknown430;
+	CTextureReference m_GBufDepth;				// 0x434 _rt_gbDepth
+	CTextureReference m_GBufDepthRT;			// 0x438 _rt_gbDepthRT
+	CTextureReference m_GBufNormal;				// 0x43c _rt_gbNormal
+	CTextureReference m_GBufWarp;				// 0x440 _rt_gbWarp
+	CTextureReference m_GBufLightDiff;			// 0x444 _rt_gbLightDiff
+	CTextureReference m_GBufUnknown448;
+	CTextureReference m_GBufLightSpec;			// 0x44c _rt_gbLightSpec
+	CTextureReference m_GBufLightRim;			// 0x450 _rt_gbLightRim
+	CTextureReference m_GBufDepth2;				// 0x454 _rt_gbDepth2 (secondary cameras, 1024x1024)
+	CTextureReference m_GBufDepthRT2;			// 0x458
+	CTextureReference m_GBufNormal2;			// 0x45c
+	CTextureReference m_GBufWarp2;				// 0x460
+	CTextureReference m_GBufLightDiff2;			// 0x464
+	CTextureReference m_GBufUnknown468;
+	CTextureReference m_GBufLightSpec2;			// 0x46c
+	CTextureReference m_GBufLightRim2;			// 0x470
+	C_BaseEntity *m_pLightEnvProxy;				// 0x474
+	C_BaseEntity *m_pDirLight;					// 0x478
+	newLightPoint_t m_PointLight47c;			// 0x47c
+	newLightSpot_t m_SpotLightbf8;				// 0xbf8
+	newLightSpot_t m_SpotLight1068;				// 0x1068
+	CUtlVectorFixed< newLightPoint_t *, NEWRENDERER_MAX_LIGHTS > m_PointLights;			// 0x14d8, map lights
+	CUtlVectorFixed< newLightPoint_t *, NEWRENDERER_MAX_VISIBLE_LIGHTS > m_VisiblePointLights0[4];	// 0x1ce0
+	CUtlVectorFixed< newLightPoint_t *, NEWRENDERER_MAX_VISIBLE_LIGHTS > m_VisiblePointLights1[4];	// 0x4d00
+	CUtlVectorFixed< newLightSpot_t *, NEWRENDERER_MAX_CODE_LIGHTS > m_SpotLights;		// 0x7d20
+	CUtlVectorFixed< newLightSpot_t *, NEWRENDERER_MAX_VISIBLE_LIGHTS > m_VisibleSpotLights0[4];	// 0x8128
+	CUtlVectorFixed< newLightSpot_t *, NEWRENDERER_MAX_VISIBLE_LIGHTS > m_VisibleSpotLights1[4];	// 0xb148
+	CUtlVectorFixed< newCodeLight_Point_t *, NEWRENDERER_MAX_CODE_LIGHTS > m_PointLightList0;	// 0xe168
+	CUtlVectorFixed< newCodeLight_Point_t *, NEWRENDERER_MAX_CODE_LIGHTS > m_PointLightList1;	// 0xe570
+	CUtlVectorFixed< newCodeLight_Point_t *, NEWRENDERER_MAX_CODE_LIGHTS > m_PointLightList2;	// 0xe978
 	CUtlVectorFixed< int, NEWRENDERER_MAX_CODE_LIGHTS > m_FreeCodePointLights;			// 0xed80
 	newCodeLight_Point_t m_CodePointLights[NEWRENDERER_MAX_CODE_LIGHTS];					// 0xf188
-	CUtlVectorFixed< newLightSpot_t *, NEWRENDERER_MAX_CODE_LIGHTS > m_SpotLightLists[3];	// 0x8b588
+	CUtlVectorFixed< newCodeLight_Spot_t *, NEWRENDERER_MAX_CODE_LIGHTS > m_SpotLightList0;	// 0x8b588
+	CUtlVectorFixed< newCodeLight_Spot_t *, NEWRENDERER_MAX_CODE_LIGHTS > m_SpotLightList1;
+	CUtlVectorFixed< newCodeLight_Spot_t *, NEWRENDERER_MAX_CODE_LIGHTS > m_SpotLightList2;
 	CUtlVectorFixed< int, NEWRENDERER_MAX_CODE_LIGHTS > m_FreeCodeSpotLights;			// 0x8c1a0
 	newCodeLight_Spot_t m_CodeSpotLights[NEWRENDERER_MAX_CODE_LIGHTS];					// 0x8c5a8
-	byte		m_Unknownd7da8[0xe78];
+	CTextureReference m_ShadowMapRT;			// 0xd7da8 _rt_gbShadowMapRT
+	CTextureReference m_ShadowMap;				// 0xd7dac _rt_gbShadowMap
+	CTextureReference m_ShadowMapStaticRT;		// 0xd7db0 _rt_gbShadowMapStaticRT
+	CTextureReference m_ShadowMapFlashlight;	// 0xd7db4 _rt_gbShadowMapFlashLight
+	CTextureReference m_ShadowMapFlashlightRT;	// 0xd7db8 _rt_gbShadowMapFlashLightRT
+	CTextureReference m_FlashlightTexture;		// 0xd7dbc effects/flashlight001
+	CUtlVectorFixed< int, NEWRENDERER_MAX_SHADOW_SLOTS > m_FreeShadowSlotsHigh;		// 0xd7dc0
+	CUtlVectorFixed< int, NEWRENDERER_MAX_SHADOW_SLOTS > m_FreeShadowSlotsMedium;	// 0xd7e88
+	CUtlVectorFixed< int, NEWRENDERER_MAX_SHADOW_SLOTS > m_FreeShadowSlotsLow;		// 0xd7f50
+	CUtlVectorFixed< newLightShadowFace_t *, NEWRENDERER_MAX_SHADOW_SLOTS * 3 + 1 > m_ShadowUpdateQueue;	// 0xd8018
+	Vector4D	m_ShadowSlotRects[3][NEWRENDERER_MAX_SHADOW_SLOTS];	// 0xd8264 atlas UV rects: high, medium, low
+	bool		m_bUnknownd8b64;
+	bool		m_bUnknownd8b65;
+	int			m_nShadowAtlasWidth;			// 0xd8b68
+	int			m_nShadowAtlasHeight;			// 0xd8b6c
+	Vector4D	m_vecShadowTexelOffset[3];		// 0xd8b70 half a texel of each slot size: low, medium, high
+	float		m_flShadowSlotSize[3];			// 0xd8ba0 pixels: low, medium, high
+	float		m_flShadowSlotUV[3];			// 0xd8bac
+	float		m_flDefaultShadowRadius[3];		// 0xd8bb8 low, medium, high
+	bool		m_bUnknownd8bc4;
+	IMesh		*m_pLightMesh0;					// 0xd8bc8
+	IMaterial	*m_pPointLightMaterials[4];		// 0xd8bcc __GBLightPoint<n>: [shadowed | textured << 1]
+	IMaterial	*m_pPointLightInsideMaterials[4];	// 0xd8bdc __GBLightPointInside<n>
+	IMesh		*m_pLightMesh1;					// 0xd8bec
+	IMaterial	*m_pSpotLightMaterials[4];		// 0xd8bf0 __GBLightSpot<n>
+	IMaterial	*m_pSpotLightInsideMaterials[4];	// 0xd8c00 __GBLightSpotInside<n>
+	IMaterial	*m_pDebugModeMaterial;			// 0xd8c10 __GBLightDebugModeMat
+	IMaterial	*m_pFlashlightMaterial;			// 0xd8c14 __GBLightSpot_FlashLight[_Shadowed]
+	IMesh		*m_pLightMesh2;					// 0xd8c18
+	IMaterial	*m_pDepthCopyMaterial;			// 0xd8c1c __depthCopy0
 	KeyValues	*m_pLightPresets;				// 0xd8c20
-	byte		m_Unknownd8c24[0x60];
+	byte		m_Unknownd8c24[0x48];
+
+	struct Throttle_t
+	{
+		Throttle_t( float flInterval ) : m_flLastTime( -86400.0f ), m_flInterval( flInterval ) {}
+		float	m_flLastTime;
+		float	m_flInterval;
+	};
+	Throttle_t	m_Throttled8c6c;				// 0xd8c6c
+	int			m_nUnknownd8c74;
+	int			m_nUnknownd8c78;
+	Throttle_t	m_Throttled8c7c;				// 0xd8c7c
 };
 
 extern CNewRenderer g_NewRenderer;

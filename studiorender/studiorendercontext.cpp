@@ -391,7 +391,7 @@ int CStudioRenderContext::CountFlexedVertices( mstudiomesh_t* pMesh, OptimizedMo
 	memset( pMeshIndexToGroupIndex, 0xFF, pMesh->pModel()->numvertices * sizeof(unsigned short) );
 	for ( int i = 0; i < pStripGroup->numVerts; ++i )
 	{
-		int nMeshVert = pStripGroup->pVertex(i)->origMeshVertID;
+		int nMeshVert = pStripGroup->GetOrigMeshVertID(i);
 		pMeshIndexToGroupIndex[ nMeshVert ] = (unsigned short)i;
 	}
 
@@ -709,6 +709,11 @@ inline const mstudio_meshvertexdata_t * GetFatVertexData( mstudiomesh_t * pMesh,
 	return pVertData;
 }
 
+FORCEINLINE bool IsInvalidTriangleVector( const Vector &vec )
+{
+	return !( vec.IsValid() & ( vec != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) ) ) || vec.Length() < FLT_EPSILON * 0.5f;
+}
+
 //-----------------------------------------------------------------------------
 // Builds the group
 //-----------------------------------------------------------------------------
@@ -742,17 +747,184 @@ void CStudioRenderContext::R_StudioBuildMeshGroup( const char *pModelName, bool 
 		const mstudio_meshvertexdata_t *vertData = GetFatVertexData( pMesh, pStudioHdr );
 		Assert( vertData );
 
+		bool bValidateTriangles = r_studio_validate_triangles.GetBool();
+		bool bSkipUpdated = r_studio_validate_triangles_skip_updated.GetBool();
+		bool bSkipValidNormals = r_studio_validate_triangles_skip_valid_normals.GetBool();
+		bool bSkipValidTangents = r_studio_validate_triangles_skip_valid_tangents.GetBool();
+		bool bUpdated = ( pStripGroup->flags & OptimizedModel::STRIPGROUP_USES_INT_VERTEX_ID ) != 0;
+		bool bHasTangentData = vertData->HasTangentData();
+		if ( bValidateTriangles && !( bSkipUpdated && bUpdated ) )
+		{
+			bool bRebuildNormals = !bSkipValidNormals;
+			bool bRebuildTangents = !bSkipValidTangents;
+			for ( int nStrip = 0; nStrip < pStripGroup->numStrips; ++nStrip )
+			{
+				OptimizedModel::StripHeader_t *pStrip = pStripGroup->pStrip( nStrip );
+				bool bIsTriStrip = ( pStrip->flags & OptimizedModel::STRIP_IS_TRISTRIP ) != 0;
+				for ( int j = 0; j < pStrip->numIndices - ( bIsTriStrip ? 2 : 0 ); j += ( bIsTriStrip ? 1 : 3 ) )
+				{
+					for ( int k = 0; k < 3; ++k )
+					{
+						int idx = pStripGroup->GetOrigMeshVertID( *pStripGroup->pIndex( j + k ) );
+						const Vector &vecNormal = vertData->Vertex( idx )->m_vecNormal;
+						bRebuildNormals |= ( vecNormal.Length() < 0.25f );
+						if ( bHasTangentData )
+						{
+							const Vector &vecTangent = vertData->TangentS( idx )->AsVector3D();
+							bRebuildTangents |= ( vecTangent.Length() < 0.25f );
+							if ( !bRebuildTangents )
+							{
+								bRebuildTangents = fabs( DotProduct( vecNormal, vecTangent ) ) > 0.75f;
+							}
+						}
+					}
+				}
+			}
+
+			bool bRebuild = bRebuildNormals || bRebuildTangents;
+			if ( bRebuildNormals )
+			{
+				for ( i = 0; i < pStripGroup->numVerts; ++i )
+				{
+					vertData->Vertex( pStripGroup->GetOrigMeshVertID( i ) )->m_vecNormal = vec3_origin;
+				}
+			}
+
+			if ( bRebuild )
+			{
+				if ( bHasTangentData )
+				{
+					for ( i = 0; i < pStripGroup->numVerts; ++i )
+					{
+						Vector4D *pTangent = vertData->TangentS( pStripGroup->GetOrigMeshVertID( i ) );
+						pTangent->Init( vec3_origin.x, vec3_origin.y, vec3_origin.z, 0.0f );
+					}
+				}
+
+				for ( int nStrip = 0; nStrip < pStripGroup->numStrips; ++nStrip )
+				{
+					OptimizedModel::StripHeader_t *pStrip = pStripGroup->pStrip( nStrip );
+					bool bIsTriStrip = ( pStrip->flags & OptimizedModel::STRIP_IS_TRISTRIP ) != 0;
+					for ( int j = 0; j < pStrip->numIndices - ( bIsTriStrip ? 2 : 0 ); j += ( bIsTriStrip ? 1 : 3 ) )
+					{
+						mstudiovertex_t *pVerts[3] = { NULL, NULL, NULL };
+						for ( int k = 0; k < 3; ++k )
+						{
+							pVerts[k] = vertData->Vertex( pStripGroup->GetOrigMeshVertID( *pStripGroup->pIndex( j + k ) ) );
+						}
+
+						Vector vecNormal = CrossProduct( pVerts[1]->m_vecPosition - pVerts[0]->m_vecPosition, pVerts[1]->m_vecPosition - pVerts[2]->m_vecPosition );
+						if ( bRebuildNormals && IsInvalidTriangleVector( vecNormal ) )
+						{
+							LOCAL_THREAD_LOCK();
+							static char szLastInvalidModelName[MAX_PATH];
+							if ( V_strnicmp( pModelName, szLastInvalidModelName, MAX_PATH ) )
+							{
+								V_strncpy( szLastInvalidModelName, pModelName, MAX_PATH );
+								static char szLastInvalidModelFixedPath[MAX_PATH];
+								V_FixupPathName( szLastInvalidModelFixedPath, MAX_PATH, szLastInvalidModelName );
+								Warning( "Studio [Validate Triangles]: unable to compute the normal vector, malformed triangle detected in \"%s\"\n", szLastInvalidModelFixedPath );
+							}
+							continue;
+						}
+
+						VectorNormalize( vecNormal );
+						if ( bRebuildNormals )
+						{
+							for ( int k = 0; k < 3; ++k )
+							{
+								pVerts[k]->m_vecNormal += vecNormal;
+							}
+						}
+
+						if ( !bHasTangentData )
+							continue;
+
+						Vector4D *pTangents[3] = { NULL, NULL, NULL };
+						for ( int k = 0; k < 3; ++k )
+						{
+							pTangents[k] = vertData->TangentS( pStripGroup->GetOrigMeshVertID( *pStripGroup->pIndex( j + k ) ) );
+						}
+
+						Vector vecTangentS, vecTangentT;
+						CalcTriangleTangentSpace( pVerts[0]->m_vecPosition, pVerts[1]->m_vecPosition, pVerts[2]->m_vecPosition,
+							pVerts[0]->m_vecTexCoord, pVerts[1]->m_vecTexCoord, pVerts[2]->m_vecTexCoord, vecTangentS, vecTangentT );
+						if ( IsInvalidTriangleVector( vecTangentS ) || IsInvalidTriangleVector( vecTangentT ) )
+						{
+							LOCAL_THREAD_LOCK();
+							static char szLastInvalidModelName[MAX_PATH];
+							if ( V_strnicmp( pModelName, szLastInvalidModelName, MAX_PATH ) )
+							{
+								V_strncpy( szLastInvalidModelName, pModelName, MAX_PATH );
+								static char szLastInvalidModelFixedPath[MAX_PATH];
+								V_FixupPathName( szLastInvalidModelFixedPath, MAX_PATH, szLastInvalidModelName );
+								Warning( "Studio [Validate Triangles]: unable to compute the tangent vector, malformed triangle detected in \"%s\"\n", szLastInvalidModelFixedPath );
+							}
+
+							// any tangent space perpendicular to the normal
+							float flSign = ( vecNormal.z > 0.0f ) ? 1.0f : -1.0f;
+							float a = -1.0f / ( flSign + vecNormal.z );
+							float b = vecNormal.x * vecNormal.y * a;
+							vecTangentS.x = -b;
+							vecTangentS.y = -( flSign + vecNormal.y * vecNormal.y * a );
+							vecTangentS.z = vecNormal.y;
+							vecTangentT.x = 1.0f + flSign * vecNormal.x * vecNormal.x * a;
+							vecTangentT.y = flSign * b;
+							vecTangentT.z = -flSign * vecNormal.x;
+						}
+
+						for ( int k = 0; k < 3; ++k )
+						{
+							Vector vecVertNormal;
+							if ( bRebuildNormals )
+							{
+								vecVertNormal = vecNormal;
+							}
+							else
+							{
+								vecVertNormal = pVerts[k]->m_vecNormal;
+								VectorNormalize( vecVertNormal );
+							}
+
+							float flHandedness = ( DotProduct( CrossProduct( vecTangentS, vecTangentT ), vecVertNormal ) < 0.0f ) ? -1.0f : 1.0f;
+							Vector vecBinormal = CrossProduct( vecVertNormal, vecTangentS ) * flHandedness;
+							VectorNormalize( vecBinormal );
+							Vector vecTangent = CrossProduct( vecBinormal, vecVertNormal ) * flHandedness;
+							VectorNormalize( vecTangent );
+							pTangents[k]->AsVector3D() += vecTangent;
+							pTangents[k]->w += flHandedness;
+						}
+					}
+				}
+			}
+
+			for ( i = 0; i < pStripGroup->numVerts; ++i )
+			{
+				VectorNormalize( vertData->Vertex( pStripGroup->GetOrigMeshVertID( i ) )->m_vecNormal );
+			}
+
+			if ( bHasTangentData )
+			{
+				for ( i = 0; i < pStripGroup->numVerts; ++i )
+				{
+					Vector4D *pTangent = vertData->TangentS( pStripGroup->GetOrigMeshVertID( i ) );
+					VectorNormalize( pTangent->AsVector3D() );
+					pTangent->w = ( pTangent->w > 0.0f ) ? 1.0f : -1.0f;
+				}
+			}
+		}
+
 		for ( i = 0; i < pStripGroup->numVerts; ++i )
 		{
-			bool success;
+			bool success; OptimizedModel::Vertex_t vertex = pStripGroup->GetVertex( i );
 			switch ( compressionType )
 			{
 			case VERTEX_COMPRESSION_ON:
-				success = R_AddVertexToMesh<VERTEX_COMPRESSION_ON>( pModelName, bNeedsTangentSpace, meshBuilder, pStripGroup->pVertex(i), pMesh, vertData, hwSkin );
+				success = R_AddVertexToMesh<VERTEX_COMPRESSION_ON>( pModelName, bNeedsTangentSpace, meshBuilder, &vertex, pMesh, vertData, hwSkin );
 				break;
 			case VERTEX_COMPRESSION_NONE:
 			default:
-				success = R_AddVertexToMesh<VERTEX_COMPRESSION_NONE>( pModelName, bNeedsTangentSpace, meshBuilder, pStripGroup->pVertex(i), pMesh, vertData, hwSkin );
+				success = R_AddVertexToMesh<VERTEX_COMPRESSION_NONE>( pModelName, bNeedsTangentSpace, meshBuilder, &vertex, pMesh, vertData, hwSkin );
 				break;
 			}
 			if ( !success )
@@ -830,7 +1002,7 @@ void CStudioRenderContext::R_StudioBuildMorph( studiohdr_t *pStudioHdr,
 	memset( pMeshIndexToGroupIndex, 0xFF, pMesh->pModel()->numvertices * sizeof(unsigned short) );
 	for ( int i = 0; i < pStripGroup->numVerts; ++i )
 	{
-		int nMeshVert = pStripGroup->pVertex(i)->origMeshVertID;
+		int nMeshVert = pStripGroup->GetOrigMeshVertID(i);
 		pMeshIndexToGroupIndex[ nMeshVert ] = (unsigned short)i;
 	}
 
@@ -1174,7 +1346,7 @@ void CStudioRenderContext::R_StudioCreateSingleMesh( studiohdr_t *pStudioHdr, st
 		int j;
 		for ( j = 0; j < pStripGroup->numVerts; ++j )
 		{
-			pMeshGroup->m_pGroupIndexToMeshIndex[j] = pStripGroup->pVertex(j)->origMeshVertID;
+			pMeshGroup->m_pGroupIndexToMeshIndex[j] = pStripGroup->GetOrigMeshVertID(j);
 		}
 
 		// Extra copies are for precaching...
@@ -1339,7 +1511,7 @@ void CStudioRenderContext::BuildDecalBoneMap( studiohdr_t *pStudioHdr, int *pUse
 	Assert( pVertData );
 	for ( int i = 0; i < pStripGroup->numVerts; ++i )
 	{
-		int nMeshVert = pStripGroup->pVertex( i )->origMeshVertID;
+		int nMeshVert = pStripGroup->GetOrigMeshVertID( i );
 		mstudioboneweight_t &boneWeight = pVertData->Vertex( nMeshVert )->m_BoneWeights;
 		int nBoneCount = boneWeight.numbones;
 		for ( int j = 0; j < nBoneCount; ++j )

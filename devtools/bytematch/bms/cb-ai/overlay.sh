@@ -5,12 +5,19 @@
 #   requests/cb-ai-*.patch      (this lane's requests to bms-headers-r2 and bms-server-r2)
 # The overlay paths belong to other lanes: never commit them from this branch.
 set -euo pipefail
+shopt -s nullglob
 cd "$(dirname "$0")/../../../.."
 PATHS="public common game/server game/shared"
 if [ "${1:-}" = "-r" ]; then
   # everything the overlay touched: other lanes' files, including ones under bms/ that aren't this lane's TUs
-  git diff --name-only HEAD -- $PATHS | grep -vxF -f devtools/bytematch/bms/cb-ai/files.txt \
-    | grep -vE '^game/(server|shared)/bms/.*\.h$' | xargs -r git checkout HEAD --
+  git diff --name-only HEAD -- $PATHS | { grep -vxF -f devtools/bytematch/bms/cb-ai/files.txt || true; } \
+    | { grep -vE '^game/(server|shared)/bms/.*\.h$' || true; } | xargs -r git checkout HEAD --
+  # files the request patches create (untracked here)
+  for p in devtools/bytematch/bms/requests/server-r2-*.patch devtools/bytematch/bms/requests/cb-ai-*.patch; do
+    awk '/^--- \/dev\/null/{getline; sub(/^\+\+\+ b\//, ""); print}' "$p"
+  done | while read -r f; do
+    if [ -f "$f" ] && ! git ls-files --error-unmatch "$f" >/dev/null 2>&1; then rm -f "$f"; fi
+  done
   exit 0
 fi
 for p in devtools/bytematch/bms/requests/server-r2-*.patch devtools/bytematch/bms/requests/cb-ai-*.patch; do

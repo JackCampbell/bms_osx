@@ -11,6 +11,13 @@
 #include "voice_gamemgr.h"
 #include "haptics/haptic_msgs.h"
 #include "tier1/tokenset.h"
+#ifndef CLIENT_DLL
+#include "bms_basegrenade.h"
+#include "hl2_shareddefs.h"
+#include "bone_setup.h"
+#include "physics.h"
+#include "player.h"
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -191,6 +198,257 @@ int ClassnameToDetenatorID( const char *pszClassname )
 
 	return -1;
 }
+
+#ifndef CLIENT_DLL
+bool CTraceFilterCollisionGrenades::ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask )
+{
+	if ( !PassServerEntityFilter( pHandleEntity, m_pPassEnt ) )
+		return false;
+
+	CBaseEntity *pEntity = EntityFromEntityHandle( pHandleEntity );
+	if ( pEntity )
+	{
+		if ( pEntity == m_pPassEnt2 )
+			return false;
+		if ( pEntity->GetCollisionGroup() == COLLISION_GROUP_PROJECTILE )
+			return false;
+		if ( pEntity->GetCollisionGroup() == BMSCOLLISION_GROUP_GRENADE )
+			return false;
+		if ( pEntity->GetCollisionGroup() == BMSCOLLISION_GROUP_PROJECTILE )
+			return false;
+		if ( pEntity->GetCollisionGroup() == COLLISION_GROUP_DEBRIS )
+			return false;
+		if ( pEntity->GetCollisionGroup() == COLLISION_GROUP_NONE )
+			return false;
+
+		return true;
+	}
+
+	return true;
+}
+static bool IsInvalidBoneMergeOrigin( const Vector &vec )
+{
+	return vec.x == FLT_MAX && vec.y == FLT_MAX && vec.z == FLT_MAX;
+}
+
+bool GetBoneMergePosition( CBaseAnimating *pEntity, Vector *pOrigin, QAngle *pAngles, CBaseAnimating *pFollow )
+{
+	if ( !pEntity )
+		return false;
+
+	if ( !pFollow )
+	{
+		if ( !pEntity->IsFollowingEntity() )
+			return false;
+
+		pFollow = pEntity->GetFollowedEntity()->GetBaseAnimating();
+		if ( !pFollow )
+			return false;
+	}
+
+	CStudioHdr *pFollowHdr = pFollow->GetModelPtr();
+	CStudioHdr *pHdr = pEntity->GetModelPtr();
+
+	for ( int i = 0; i < pFollowHdr->numbones(); i++ )
+	{
+		int iBone = Studio_BoneIndexByName( pHdr, pFollowHdr->pBone( i )->pszName() );
+		if ( iBone == -1 )
+			continue;
+
+		matrix3x4_t followBones[MAXSTUDIOBONES];
+		pFollow->SetupBones( followBones, BONE_USED_BY_ANYTHING );
+
+		matrix3x4_t boneLocal, boneLocalInv, boneWorld;
+		SetupSingleBoneMatrix( pHdr, pEntity->GetSequence(), 0, iBone, boneLocal );
+		MatrixInvert( boneLocal, boneLocalInv );
+		ConcatTransforms( followBones[i], boneLocalInv, boneWorld );
+
+		if ( pAngles )
+			MatrixAngles( boneWorld, *pAngles );
+		if ( pOrigin )
+			MatrixGetColumn( boneWorld, 3, *pOrigin );
+
+		return true;
+	}
+
+	return false;
+}
+
+bool GenerateBoneMergePosition( CBaseAnimating *pEntity, Vector &vecOrigin, QAngle &angAngles, CBaseAnimating *pOwner )
+{
+	if ( !pEntity || !pOwner )
+		return false;
+
+	vecOrigin.Invalidate();
+	angAngles.Invalidate();
+
+	if ( pOwner->IsPlayer() )
+	{
+		CBaseViewModel *pViewModel = ToBasePlayer( pOwner )->GetViewModel( 0, true );
+		pViewModel->SetAbsOrigin( pOwner->EyePosition() );
+		pViewModel->SetAbsAngles( pOwner->EyeAngles() );
+
+		if ( GetBoneMergePosition( pEntity, &vecOrigin, &angAngles, pViewModel ) )
+		{
+			Vector vecForward, vecRight, vecUp;
+			pOwner->GetVectors( &vecForward, &vecRight, &vecUp );
+
+			Vector vecDelta = vecOrigin - pOwner->EyePosition();
+			float flForward = DotProduct( vecDelta, vecForward ) * 2.0f;
+			float flRight = DotProduct( vecDelta, vecRight ) * 2.0f;
+			float flUp = DotProduct( vecDelta, vecUp ) * 2.0f;
+			Vector vecEnd = pOwner->EyePosition() + vecForward * flForward + vecRight * flRight + vecUp * flUp;
+
+			trace_t tr;
+			UTIL_TraceEntity( pEntity, pOwner->EyePosition(), vecEnd, pEntity->PhysicsSolidMaskForEntity(), &tr );
+			vecOrigin = tr.endpos;
+			if ( tr.startsolid || tr.allsolid )
+				vecOrigin.Invalidate();
+		}
+	}
+	else if ( pOwner->IsNPC() )
+	{
+		CBaseCombatWeapon *pWeapon = pOwner->MyCombatCharacterPointer()->GetActiveWeapon();
+		if ( GetBoneMergePosition( pWeapon, &vecOrigin, &angAngles, pOwner ) )
+		{
+			pWeapon->SetAbsOrigin( vecOrigin );
+			pWeapon->SetAbsAngles( angAngles );
+			if ( !GetBoneMergePosition( pEntity, &vecOrigin, &angAngles, pWeapon ) )
+			{
+				vecOrigin.Invalidate();
+				return false;
+			}
+		}
+	}
+	else
+	{
+		if ( !GetBoneMergePosition( pEntity, &vecOrigin, &angAngles, pOwner ) )
+		{
+			vecOrigin.Invalidate();
+			return false;
+		}
+
+		for ( CBaseEntity *pFollower = gEntList.FindEntityByClassname( NULL, "phys_bone_follower" ); pFollower;
+			pFollower = gEntList.FindEntityByClassname( pFollower, "phys_bone_follower" ) )
+		{
+			if ( pFollower->GetOwnerEntity() == pOwner )
+				PhysDisableEntityCollisions( pFollower, pEntity );
+		}
+	}
+
+	if ( IsInvalidBoneMergeOrigin( vecOrigin ) )
+		return false;
+
+	return vecOrigin.IsValid();
+}
+
+bool GenerateWeaponTracedBoneMergePosition( CBaseAnimating *pEntity, Vector &vecOrigin, QAngle &angAngles, CBaseAnimating *pOwner )
+{
+	if ( !pOwner )
+		return false;
+
+	vecOrigin = pOwner->EyePosition();
+	angAngles = pOwner->EyeAngles();
+
+	Vector vecForward;
+	AngleVectors( angAngles, &vecForward );
+
+	vecOrigin = pOwner->EyePosition();
+	vecOrigin.z -= 10.0f;
+	angAngles = pOwner->EyeAngles();
+
+	return true;
+}
+
+bool GenerateWeaponTracedBoneMergePositionDentenatorVersion( CBaseAnimating *pEntity, Vector &vecOrigin, QAngle &angAngles, CBaseAnimating *pOwner )
+{
+	if ( !pOwner )
+		return false;
+
+	vecOrigin = pOwner->EyePosition();
+	angAngles = pOwner->EyeAngles();
+
+	Vector vecForward;
+	AngleVectors( angAngles, &vecForward );
+
+	if ( !GenerateBoneMergePosition( pEntity, vecOrigin, angAngles, pOwner ) )
+	{
+		vecOrigin = pOwner->EyePosition();
+		angAngles = pOwner->EyeAngles();
+		return true;
+	}
+
+	trace_t tr;
+	if ( pOwner->MyCombatCharacterPointer() )
+	{
+		CTraceFilterSkipTwoEntities filter( pOwner, pOwner->MyCombatCharacterPointer()->GetActiveWeapon(), COLLISION_GROUP_NONE );
+		UTIL_TraceLine( pOwner->EyePosition(), vecOrigin, MASK_SHOT, &filter, &tr );
+	}
+	else
+	{
+		CTraceFilterSimple filter( pOwner, COLLISION_GROUP_NONE );
+		UTIL_TraceLine( pOwner->EyePosition(), vecOrigin, MASK_SHOT, &filter, &tr );
+	}
+
+	vecOrigin = tr.endpos;
+
+	Vector vecDir = tr.endpos - tr.startpos;
+	if ( vecDir.IsZero() )
+		return true;
+
+	VectorNormalize( vecDir );
+	VectorAngles( vecDir, angAngles );
+	return true;
+}
+
+CBaseAnimating *CreateWeaponTracedBoneMergeEntity( const char *pszClassname, CBaseAnimating *pOwner )
+{
+	if ( !pOwner )
+		return NULL;
+
+	CBaseEntity *pEntity = CreateEntityByName( pszClassname );
+	if ( !pEntity )
+		return NULL;
+
+	CBaseAnimating *pAnimating = pEntity->GetBaseAnimating();
+	if ( !pAnimating )
+	{
+		UTIL_RemoveImmediate( pEntity );
+		return NULL;
+	}
+
+	pAnimating->SetOwnerEntity( pOwner );
+	pAnimating->SetAbsOrigin( pOwner->GetAbsOrigin() );
+	pAnimating->SetAbsAngles( pOwner->GetAbsAngles() );
+	DispatchSpawn( pAnimating );
+
+	Vector vecOrigin;
+	QAngle angAngles;
+	if ( !GenerateWeaponTracedBoneMergePosition( pAnimating, vecOrigin, angAngles, pOwner ) )
+	{
+		UTIL_RemoveImmediate( pAnimating );
+		return NULL;
+	}
+
+	if ( pAnimating->VPhysicsGetObject() )
+	{
+		pAnimating->VPhysicsGetObject()->SetPosition( vecOrigin, angAngles, true );
+	}
+	else
+	{
+		pAnimating->SetAbsOrigin( vecOrigin );
+		pAnimating->SetAbsAngles( angAngles );
+	}
+
+	return pAnimating;
+}
+
+CTraceFilterCollisionGrenades::CTraceFilterCollisionGrenades( const IHandleEntity *passentity, const IHandleEntity *passentity2 )
+	: m_pPassEnt( passentity ), m_pPassEnt2( passentity2 )
+{
+}
+
+#endif // !CLIENT_DLL
 
 void RegisterUserMessages( void )
 {

@@ -39,11 +39,11 @@ public:
 
 	const char *GetTracerType( void ) { return "AR2Tracer"; }
 
-	void	AddViewKick( void );
+	void	AddViewKick( float flScale );
 
 	int		GetMinBurst( void ) { return 2; }
 	int		GetMaxBurst( void ) { return 5; }
-	float	GetFireRate( void ) { return 0.1f; }
+	float	GetFireRate( WeaponAttackMode_t mode ) const { return 0.1f; }
 
 	bool	CanHolster( void );
 	bool	Reload( void );
@@ -55,7 +55,7 @@ public:
 	virtual bool Deploy( void );
 
 
-	virtual const Vector& GetBulletSpread( void )
+	virtual const Vector& GetBulletSpread( WeaponAttackMode_t mode ) const
 	{
 		static Vector cone;
 		

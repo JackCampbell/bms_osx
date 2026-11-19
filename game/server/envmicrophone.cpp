@@ -19,6 +19,7 @@
 #include "soundflags.h"
 #include "engine/IEngineSound.h"
 #include "filters.h"
+#include "saverestore_utlvector.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -43,7 +44,7 @@ BEGIN_DATADESC( CEnvMicrophone )
 	DEFINE_KEYFIELD(m_iszSpeakerName, FIELD_STRING, "SpeakerName"),
 	DEFINE_KEYFIELD(m_iszListenFilter, FIELD_STRING, "ListenFilter"),
 	DEFINE_FIELD(m_hListenFilter, FIELD_EHANDLE),
-	DEFINE_FIELD(m_hSpeaker, FIELD_EHANDLE),
+	DEFINE_UTLVECTOR(m_hSpeaker, FIELD_EHANDLE),
 	// DEFINE_FIELD(m_bAvoidFeedback, FIELD_BOOLEAN),	// DONT SAVE
 	DEFINE_KEYFIELD(m_iSpeakerDSPPreset, FIELD_INTEGER, "speaker_dsp_preset" ),
 	DEFINE_KEYFIELD(m_flMaxRange, FIELD_FLOAT, "MaxRange"),
@@ -214,9 +215,15 @@ void CEnvMicrophone::InputEnable( inputdata_t &inputdata )
 void CEnvMicrophone::InputDisable( inputdata_t &inputdata )
 {
 	m_bDisabled = true;
-	if ( m_hSpeaker )
+	if ( m_hSpeaker.Count() )
 	{
-		CBaseEntity::StopSound( m_hSpeaker->entindex(), CHAN_STATIC, m_szLastSound );
+		for ( int i = 0; i < m_hSpeaker.Count(); i++ )
+		{
+			if ( m_hSpeaker[i] )
+			{
+				CBaseEntity::StopSound( m_hSpeaker[i]->entindex(), CHAN_STATIC, m_szLastSound );
+			}
+		}
 		m_szLastSound[0] = 0;
 
 		// Remove ourselves from the list of active mics
@@ -370,8 +377,8 @@ void CEnvMicrophone::SetSpeakerName( string_t iszSpeakerName )
 {
 	m_iszSpeakerName = iszSpeakerName;
 
-	// Set the speaker to null. This will force it to find the speaker next time a sound is routed.
-	m_hSpeaker = NULL;
+	// Clear the speakers. This will force it to find them next time a sound is routed.
+	m_hSpeaker.RemoveAll();
 	ActivateSpeaker();
 }
 
@@ -451,23 +458,36 @@ MicrophoneResult_t CEnvMicrophone::SoundPlayed( int entindex, const char *soundn
 	if ( !CanHearSound( entindex, soundlevel, flVolume, pOrigin ) )
 		return MicrophoneResult_Ok;
 
-	// We've heard it. Play it out our speaker. If our speaker's gone away, we're done.
-	if ( !m_hSpeaker )
+	// Forget speakers that have gone away.
+	for ( int i = 0; i < m_hSpeaker.Count(); i++ )
 	{
-		// First time, find our speaker. Done here, because finding it in Activate() wouldn't
+		if ( !m_hSpeaker[i] )
+		{
+			m_hSpeaker.FastRemove( i-- );
+		}
+	}
+
+	// We've heard it. Play it out our speakers. If our speakers have gone away, we're done.
+	if ( !m_hSpeaker.Count() )
+	{
+		// First time, find our speakers. Done here, because finding them in Activate() wouldn't
 		// find players, and we need to be able to specify !player for a speaker.
 		if ( m_iszSpeakerName != NULL_STRING )
 		{
-			m_hSpeaker = gEntList.FindEntityByName(NULL, STRING(m_iszSpeakerName) );
+			CBaseEntity *pSpeaker = NULL;
+			while ( ( pSpeaker = gEntList.FindEntityByName( pSpeaker, STRING(m_iszSpeakerName) ) ) != NULL )
+			{
+				m_hSpeaker.AddToTail( pSpeaker );
+			}
 
-			if ( !m_hSpeaker )
+			if ( !m_hSpeaker.Count() )
 			{
 				Warning( "EnvMicrophone %s specifies a non-existent speaker name: %s\n", STRING(GetEntityName()), STRING(m_iszSpeakerName) );
 				m_iszSpeakerName = NULL_STRING;
 			}
 		}
 
-		if ( !m_hSpeaker )
+		if ( !m_hSpeaker.Count() )
 		{
 			return MicrophoneResult_Remove;
 		}
@@ -476,32 +496,47 @@ MicrophoneResult_t CEnvMicrophone::SoundPlayed( int entindex, const char *soundn
 	m_bAvoidFeedback = true;
 
 	// Add the speaker flag. Detected at playback and applies the speaker filter.
-	iFlags |= SND_SPEAKER;
-	CPASAttenuationFilter filter( m_hSpeaker );
+	iFlags |= SND_SPEAKER | SND_SHOULDPAUSE;
 
-	EmitSound_t ep;
-	ep.m_nChannel = CHAN_STATIC;
-	ep.m_pSoundName = soundname;
-	ep.m_flVolume = flVolume;
-	ep.m_SoundLevel = soundlevel;
-	ep.m_nFlags = iFlags;
-	ep.m_nPitch = iPitch;
-	ep.m_pOrigin = &m_hSpeaker->GetAbsOrigin();
-	ep.m_flSoundTime = soundtime;
-	ep.m_nSpeakerEntity = entindex;
+	for ( int i = 0; i < m_hSpeaker.Count(); i++ )
+	{
+		if ( !m_hSpeaker[i] )
+			continue;
 
-	CBaseEntity::EmitSound( filter, m_hSpeaker->entindex(), ep );
+		CPASAttenuationFilter filter( m_hSpeaker[i] );
+
+		EmitSound_t ep;
+		ep.m_nChannel = CHAN_STATIC;
+		ep.m_pSoundName = soundname;
+		ep.m_flVolume = flVolume;
+		ep.m_SoundLevel = soundlevel;
+		ep.m_nFlags = iFlags;
+		ep.m_nPitch = iPitch;
+		ep.m_pOrigin = &m_hSpeaker[i]->GetAbsOrigin();
+		ep.m_flSoundTime = soundtime;
+		ep.m_nSpeakerEntity = entindex;
+
+		int iSentence = SENTENCEG_GetIndex( soundname );
+		if ( iSentence != -1 )
+		{
+			SENTENCEG_PlaySentenceIndex( m_hSpeaker[i]->edict(), iSentence, flVolume, soundlevel, iFlags, iPitch );
+		}
+		else
+		{
+			CBaseEntity::EmitSound( filter, m_hSpeaker[i]->entindex(), ep );
+		}
+
+		// Copy emitted origin to soundorigins array
+		for ( int j = 0; j < ep.m_UtlVecSoundOrigin.Count(); ++j )
+		{
+			soundorigins.AddToTail( ep.m_UtlVecSoundOrigin[ j ] );
+		}
+	}
 
 	Q_strncpy( m_szLastSound, soundname, sizeof(m_szLastSound) );
 	m_OnRoutedSound.FireOutput( this, this, 0 );
 
 	m_bAvoidFeedback = false;
-
-	// Copy emitted origin to soundorigins array
-	for ( int i = 0; i < ep.m_UtlVecSoundOrigin.Count(); ++i )
-	{
-		soundorigins.AddToTail( ep.m_UtlVecSoundOrigin[ i ] );
-	}
 
 	// Do we want to allow the original sound to play?
 	if ( m_spawnflags & SF_MICROPHONE_SWALLOW_ROUTED_SOUNDS )

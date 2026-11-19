@@ -95,8 +95,8 @@ void CTEDecal::Test( const Vector& current_origin, const QAngle& current_angles 
 
 
 IMPLEMENT_SERVERCLASS_ST(CTEDecal, DT_TEDecal)
-	SendPropVector( SENDINFO(m_vecOrigin), -1, SPROP_COORD),
-	SendPropVector( SENDINFO(m_vecStart), -1, SPROP_COORD),
+	SendPropVector( SENDINFO(m_vecOrigin), -1, SPROP_COORD_MP),
+	SendPropVector( SENDINFO(m_vecStart), -1, SPROP_COORD_MP),
 	SendPropInt( SENDINFO(m_nEntity), MAX_EDICT_BITS, SPROP_UNSIGNED ),
 	SendPropInt( SENDINFO(m_nHitbox), 12, SPROP_UNSIGNED ),
 	SendPropInt( SENDINFO(m_nIndex), 9, SPROP_UNSIGNED ),

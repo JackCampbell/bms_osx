@@ -127,3 +127,118 @@ The engine owner should drop them from `CVEfx` as well.
 lights. TU 238 declares it as `C_BasePlayer *GetLocalBlackMesaPlayer()`; please tell me its real
 name. `CDlightManager::LevelInitPreEntity` (0x3d8100) is TU 238's although the manifest gives it to
 link 237.
+
+# Session r2 (branch bms-ccl-world-a-r2)
+
+## bms-ccl-hud: TU 283 helpers, TU 288's real start, menus
+
+- The six scoreboard helpers are defined in `init_0283.cpp` under the names in
+  `bms_ui_helpers.h` (`BmsUI_YRes`, `BmsUI_IsFading`, `BmsUI_RequestDeveloperGroup`,
+  `BmsUI_IsDeveloper`, `BmsUI_DrawText`, `BmsUI_GetTextWide`); five are exact, `IsDeveloper`
+  compares `GetStaticAccountKey()`s and differs only in block layout. `BmsUI_YRes` scales by
+  1/1080 (0.0009259259), not 1/480: please fix the header comment. TU 283's other helpers (team
+  colours, avatars, counters, key/controller glyphs, title/name panels) are declared in
+  `game/client/bms/bms_ui_draw.h`; retail calls them from TU 282 (0x41954d, 0x41cb30), TU 275
+  (0x402a1a) and the TUs at 0x43c9xx and 0x44c196.
+- `BmsUI_IsFading` reads a bool at +0x824 of the object `GetClientModeNormal()` returns
+  (0xc66520, built by TU 200's static init with constructor 0x3a48b0; the next global starts at
+  0xc66e8c, so the class is about 0x96c bytes, not the layouts lane's 256). `init_0283.cpp` uses a
+  layout stand-in until `ClientModeBlackMesaNormal` exists.
+- **TU 288 starts at 0x423500**, not 0x423b50: `CBlackMesaLoadFadePanel::IsVisible`, `SetParent`,
+  `ShowPanel` (calls `Activate()`, not `Update()`), the destructor (D1/D0 here, D2 at 0x423a60),
+  `ApplySchemeSettings`, `OnThink`, `PerformLayout`, a global `GetLoadingScreenImageSuffix()`
+  (0x4239d0, inlined into `LoadMapInfo` too) and an unreferenced non-virtual member
+  (0x423aa0, here `ShowLoadingProgress()`) are out-of-line members of TU 288. Evidence: both
+  menus call `OnThink`/`ShowPanel` out of line, and the deathmatch TU's implicit destructor would
+  have emitted D2 as its own COMDAT if the base destructor were inline. `GetLoadFadeTime()` is a
+  non-static member (callers pass `this`). `requests/ccl-world-a-loadfade-outofline-288.patch`
+  adds the definitions to `init_0288_bm_load_fade_time.cpp`: all 11 plus `GetLoadFadeTime` are
+  exact. `bms_loadfadepanel.h` (my branch, as you asked) now declares them out of line, so TU 288
+  needs that patch to link. There is no member at 0x274: the menus' members start at 0x278
+  because of the virtual base's layout.
+- Manifest TU 285 is three things: 0x41ffe0-0x420710 (spectator scheme/update/hint members) is
+  init-only TU 284's code, 0x420710-0x421cd0 is the spectator panel (285), 0x421cd0-0x423500 is
+  the deathmatch menu (init-only TU 286). Team and deathmatch menu classes are in
+  `game/client/bms/bms_teammenu.h` for `CHudViewport::CreatePanelByName` (sizes 0x294 and
+  0x28c; the spectator panel is 0x200, `bms_spectatorgui.h`).
+- 0x4022b0 (TU 275) is `CommandLine()->FindParm( "-oldgameui" ) != 0`; TU 289 declares it as
+  `bool ProxyUI_IsOldGameUI()`. Please define it under that name in `bms_proxyui.h` (or tell me
+  yours).
+
+## bms-cb-weapons-r3 (+ bms-server-r2): client vtables of the multiplayer game rules
+
+Retail client `C_BM_MP_Teamplay_GameRules` has 68 slots; ours also has 68 but with
+`GetTeamColor` at slot 61 instead of 65 (TU 283 calls `GetTeamColor` at +0x104).
+Retail (vt.py on 0xb39560 and the base's table):
+- slot 59 is inherited from below `C_BM_MP_GameRules` and returns true (0x299fd0): our
+  `C_MultiplayRules`/`C_GameRules` stop at 58 (bms-server-r2);
+- `C_BM_MP_GameRules` adds 60 and 61 (both return 0/false), 62 `GetFragLimit` (reads a ConVar),
+  63 `GetOverrideColors`, 64 0x29afb0 (uses `GameResources()`: `GetPlayerPlacements` on the
+  client too?);
+- `C_BM_MP_Teamplay_GameRules` overrides 5, 13, 14, 42 (`IsTeamplay`) and 63, and adds only
+  65 `GetTeamColor`, 66 `ReadInTeamColors`, 67 `GetGameDescription` ("Black Mesa: Team
+  Deathmatch"); `ShouldBlockTeamChange`, `GetTeamWithFewestPlayers`, `GetHighestScoringTeam`,
+  `OnForceWin( int )` and `CreateTeams` are server-only. The client header also fails to compile:
+  `using CBM_MP_GameRules::OnForceWin;` names a server-only member.
+My local overlay (`ccl-world-a/overlay/ccl-world-a-mp-gamerules-client-vtable.patch`) adds
+client-only placeholders `UnknownClientVirtual59/60/61/64`, `GetGameDescription` on the client
+and moves the five members above under `#ifndef CLIENT_DLL`; a probe then reproduces retail's 68
+slots. Please replace the placeholders with the real members.
+
+## bms-client-r2: `CSpectatorGUI::GetPreferredActionSet` is declared last
+
+`requests/ccl-world-a-spectatorgui-actionset-slot.patch`. Retail `CSpectatorGUI` (and
+`CBlackMesaSpectatorGUI`) have `GetPreferredActionSet` at primary slot 251 after `GetResFile`
+(250); 246/247 are `GetTopBarHeight`/`GetBottomBarHeight`. Ours puts it at 246 after
+`ShowPanel`.
+
+## bms-client-r2 + bms-headers-r2: `IEngineMixerClient001` and `OcclusionTracker001` (session r2, after the drive outage)
+
+- `client.so` connects a Black Mesa engine interface `IEngineMixerClient001` right after
+  `IEngineSoundClient003` (retail 0x4615f0; the pointer is .bss 0xc745b4, 4 bytes before
+  `enginesound` at 0xc745b8; `gameeventmanager` is 0xc745a0). Its global is used only by TU 240 (the music
+  track manager), through the GOT, so it is a default-visibility global defined in
+  `cdll_client_int.cpp`: `IEngineMixerClient *enginemixer = NULL;` plus
+  `enginemixer = (IEngineMixerClient *)appSystemFactory( "IEngineMixerClient001", NULL )` with
+  the same failure handling as `enginesound`. Engine RTTI: `IEngineMixerClient`/`CEngineMixerClient`
+  (engine.so vtable at 0x3a7f00..: D1, D0, `GetChannel( int )` returns a new channel for indices
+  < 128, `FindChannel( const char *pszSound, int )`, `ReleaseChannel( IEngineMixerChannel * )`
+  deletes it) and `IEngineMixerChannel` (D1, D0, sample position, sample rate, a float rate,
+  sample count, `IsValid`). TU 240 declares both locally; a `public/engine/IEngineMixer.h`
+  with those declarations would let the engine lane implement them.
+- TU 265 exposes `OcclusionTracker001` (`IOcclusionTracker : IAppSystem`, virtual destructor,
+  then `LevelInit`, `LevelShutdown`, `BeginView( short, int, const VPlane &, bool )`, `EndView`,
+  `IsBoxVisible( short, int, const Vector &, const Vector & )`). The interface is declared in the
+  TU for now; whoever owns its callers (view/CSM code) should move it into a shared header.
+
+## Session r2, after integration 2 (bms-xengine 2f2fc03f)
+
+- Integration dropped `ccl-world-a-link-entity-mapclassname` and
+  `ccl-world-a-particleprop-create-matoffset` because only their header halves were present
+  (15 client TUs failed). Both are still needed: without them this lane loses five exact
+  functions (static initializers of TUs 211 and 267/268 that store `m_pMapClassname`, and the
+  `ClientThink`s of TUs 213/214 that pass a fifth `ParticleProp()->Create` argument). The lane
+  measures with its pre-merge versions of both headers as a local overlay
+  (`ccl-world-a/overlay/ccl-world-a-mapclassname-matoffset.patch`). What the complete fixes need:
+  - bms-server-r2 (`game/shared/particle_property.cpp`): the `int iAttachmentPoint` `Create`
+    takes `matrix3x4_t *vecOffsetMatrix = NULL` as its last parameter (retail callers push it;
+    the body can ignore it until the matrix use is decoded).
+  - bms-server-r2 / bms-client-r2 (`predictable_entity.h`): the client `LINK_ENTITY_TO_CLASS`
+    stores `#localName` into the class's `ClientClass::m_pMapClassname`, which requires a
+    `ClientClass` for every client `LINK_ENTITY_TO_CLASS` user. Classes without a network table
+    (client-only entities) need `LINK_ENTITY_TO_CLASS_CLIENTONLY` (no store), which retail's
+    static initializers also show.
+- TU 242 (decal trails) adds `game/client/bms/bms_decal_trail.h`: `CDecalTrail` (`Init(
+  material, decal )`, `Break()`, `AddTrace( trace_t & )`) is used twice by TU 237 (gluon, bms-ccl-npc-weapons)
+  and `DrawDecalTrails()` is called from `CBaseWorldView::DrawExecute` (bms-client-r2).
+- TU 256 (`MaterialCountdown` proxy) calls TU 51's out-of-line accessor at 0x2a2da0 (44 bytes:
+  `return list.Count() > 0 ? list[0] : NULL` over a global `CUtlVector<C_MaterialCountdown *>` at
+  .bss 0xc52058). `C_MaterialCountdown : C_BaseEntity` has `m_bActive` +0x68c, `m_bStarted` +0x68d,
+  `m_flEndTime` +0x690, `m_fLength` +0x694 (datatables `init_0051_DT_MaterialCountdown.cpp`). TU 256
+  declares the class and `C_MaterialCountdown *GetMaterialCountdown()` locally (bms-client-r2 owns TU 51).
+- TU 261 (`BMSPostProcessProxy`) reads five floats of the client mode returned by
+  `GetClientModeNormal()` (0x3a44d0, TU 200, bms-ccl-hud): noise strength +0x828, noise luminance
+  weight +0x85c, chromatic strength +0x890, lens distortion +0x8c4, cubic distortion +0x8f8 (0x34
+  apart, so probably the first float of five 0x34-byte members), next to the fade flag at +0x824
+  that TU 283 reads. Both TUs use layout stand-ins until `ClientModeBlackMesaNormal` exists.
+  The convars `mat_chromatic_damage_enable` and `mat_geiger_noise_enable` are TU 200's.

@@ -47,11 +47,13 @@ BEGIN_VS_SHADER_FLAGS( sfm_downsample_shader, "Help for Downsample", SHADER_NOT_
 			if( g_pHardwareConfig->SupportsPixelShaders_2_b() )
 			{
 				DECLARE_STATIC_PIXEL_SHADER( downsample_ps20b );
+				SET_STATIC_PIXEL_SHADER_COMBO( NEW_VER, 0 );
 				SET_STATIC_PIXEL_SHADER( downsample_ps20b );
 			}
 			else
 			{
 				DECLARE_STATIC_PIXEL_SHADER( downsample_ps20 );
+				SET_STATIC_PIXEL_SHADER_COMBO( NEW_VER, 0 );
 				SET_STATIC_PIXEL_SHADER( downsample_ps20 );
 			}
 		}
