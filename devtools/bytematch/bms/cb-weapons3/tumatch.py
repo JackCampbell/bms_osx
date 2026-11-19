@@ -49,6 +49,13 @@ MOVE = {
     'CEntityFactory<CGrenade_Spit>::': 'game/server/bms/grenade_spit.cpp',
 }
 
+# Address-range corrections (srv address [start, end) of a manifest TU -> real TU). The manifest puts
+# bm_nav_file.cpp's and bm_nav_mesh.cpp's text (they only have static-init anchors) into bm_nav_area.cpp.
+SPLIT_RANGES = [
+    (0x690800, 0x690b10, 'game/server/bms/bm_nav_file.cpp'),
+    (0x690b10, 0x691b80, 'game/server/bms/bm_nav_mesh.cpp'),
+]
+
 
 # GCC numbers .part/.isra/.constprop clones per TU, so ours can carry another number than retail's;
 # a missing retail clone is paired with our only same-base, same-kind clone that retail doesn't name.
@@ -66,10 +73,12 @@ def clone_partner(name, ours, retail_names):
 def corrected_tus(m):
     F = m['function_fields']
     di = F.index('dem')
+    si = F.index('srv')
     by = {t['file']: dict(t, functions=[]) for t in m['tus']}
     for t in m['tus']:
         for rec in t['functions']:
             dst = next((v for k, v in MOVE.items() if rec[di].startswith(k)), t['file'])
+            dst = next((d for lo, hi, d in SPLIT_RANGES if rec[si] and lo <= rec[si] < hi), dst)
             by[dst]['functions'].append(rec)
     return by
 
