@@ -234,6 +234,7 @@ public:
 	bool					ApplyBattery( float flPower, bool bSilent );
 	void					DestroyRagdoll( void );
 	void					ClearRecoil( bool bClearPunch );
+	void					IncrementRecoil( const QAngle &angPunch, const QAngle &angSnap, const Vector &vecOffset );
 
 	void					InputForceDropPhysObjects( inputdata_t &data );
 	void					InputPerformForcedWeaponDeploy( inputdata_t &inputdata );
