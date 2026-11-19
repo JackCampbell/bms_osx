@@ -228,3 +228,13 @@
   `AddToHistory(weapon)` tests `m_nItemFlags` (+0x2d0, exact); `weapons_resource.cpp` functions are all empty or
   return NULL in retail (0x7259a0-0x725a10; the four mapped ones are exact); `hl2/hud_weaponselection.cpp` reads
   the print name from `m_szUnknown188` (compile fix only; retail's link 307 is a 20 KB Crowbar rewrite).
+
+## Session 13
+
+- **bms-client-r2 (`game_controls/baseviewport.h`):** `ccl-npc-weapons-baseviewport-getpanels.patch` adds a public
+  inline `CUtlVector<IViewPortPanel*> &GetPanels()`. Retail `ClientModeBlackMesaNormal::Update` (client 0x3a58b0,
+  840 B, TF2's `ClientModeTFNormal::Update` action-set picker) walks the viewport's panel list and `gHUD.m_HudList`
+  and calls `IInput::SetPreferredGameActionSet` / `SetGameActionSetFlags`; the list is protected. Layout note:
+  retail reads the panel vector at `CBaseViewport` +0x1cc (count +0x1d8), ours is at +0x1a8, so something in
+  `CBaseViewport` or its `vgui::EditablePanel` base is 0x24 bytes short in our tree. `Update` can't match until that
+  is fixed (89 differing lines now, the rest is register allocation in the first loop).
