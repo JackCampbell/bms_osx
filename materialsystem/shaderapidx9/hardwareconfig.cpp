@@ -1493,17 +1493,17 @@ bool CHardwareConfig::SupportsBilinearPCFSampling() const
 
 CSMShaderMode_t CHardwareConfig::GetCSMShaderMode( CSMQualityMode_t nQualityLevel ) const
 {
-	// Special case for ATI DX9-class (pre ATI HD 2xxx) cards that don't support NVidia-style PCF filtering - always set to CSMSHADERMODE_ATIFETCH4.
 	if ( !SupportsBilinearPCFSampling() )
-		return CSMSHADERMODE_ATIFETCH4;
+		return CSMSHADERMODE_LOW_OR_VERY_LOW;
 
-	int nMode = nQualityLevel - 1;
-	if ( nMode < CSMSHADERMODE_LOW_OR_VERY_LOW )
-		nMode = CSMSHADERMODE_LOW_OR_VERY_LOW;
-	else if ( nMode > CSMSHADERMODE_HIGH )
-		nMode = CSMSHADERMODE_HIGH;
-
-	return static_cast< CSMShaderMode_t >( nMode );
+	// Crowbar's fifth quality level (4) has its own shader mode 4; neither is in the public enums yet
+	switch ( (int)nQualityLevel )
+	{
+	case CSMQUALITY_MEDIUM: return CSMSHADERMODE_MEDIUM;
+	case CSMQUALITY_HIGH: return CSMSHADERMODE_HIGH;
+	case 4: return (CSMShaderMode_t)4;
+	}
+	return CSMSHADERMODE_LOW_OR_VERY_LOW;
 }
 
 bool CHardwareConfig::GetCSMAccurateBlending( void ) const
