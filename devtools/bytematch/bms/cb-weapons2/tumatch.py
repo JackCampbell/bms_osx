@@ -67,6 +67,10 @@ MOVE = {
     'CEntityFactory<CGrenade_Spit>::': 'game/server/bms/grenade_spit.cpp',
     'CBMS_AmbientGeneric::': 'game/server/bms/bm_ambient_generic.cpp',
     'CEntityFactory<CBMS_AmbientGeneric>::': 'game/server/bms/bm_ambient_generic.cpp',
+    # the six mortar COMDATs the manifest gives the gonarch start the mortar TU (0x720730+)
+    'CBMortar::': 'game/server/bms/npc_gonarcMortar.cpp',
+    'CBSpitWave::': 'game/server/bms/npc_gonarcMortar.cpp',
+    'CGonMortarArea::': 'game/server/bms/npc_gonarcMortar.cpp',
 }
 
 
