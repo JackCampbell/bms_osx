@@ -885,6 +885,7 @@ void BuildGroup::LoadControlSettings(const char *controlResourceName, const char
 			int nIndex = m_dictCachedResFiles.Find( controlResourceName );
 			if ( nIndex != m_dictCachedResFiles.InvalidIndex() )
 			{
+				DevMsg( 2, "Found %s in resource file cache.\n", controlResourceName );
 				rDat = m_dictCachedResFiles[nIndex];
 				bUsingPrecachedSourceKeys = true;
 				bDeleteKeys = false;
@@ -912,10 +913,6 @@ void BuildGroup::LoadControlSettings(const char *controlResourceName, const char
 			if ( !bSuccess )
 			{
 				bSuccess = rDat->LoadFromFile( g_pFullFileSystem, controlResourceName, "vgui" );
-			}
-			if ( !bSuccess )
-			{
-				bSuccess = rDat->LoadFromFile( g_pFullFileSystem, controlResourceName, "BSP" );
 			}
 			// only allow to load loose files when using insecure mode
 			if ( !bSuccess && CommandLine()->FindParm( "-insecure" ) )
