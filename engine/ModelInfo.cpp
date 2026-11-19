@@ -1298,7 +1298,7 @@ void CModelInfoClient::GetModelMaterialColorAndLighting( const model_t *model, c
 			// Get the lighting at the point
 			LightingState_t lightingState;
 			LightcacheGetDynamic_Stats stats;
-			LightcacheGetDynamic( pTrace->endpos, lightingState, stats, LIGHTCACHEFLAGS_STATIC|LIGHTCACHEFLAGS_DYNAMIC|LIGHTCACHEFLAGS_LIGHTSTYLE|LIGHTCACHEFLAGS_ALLOWFAST );
+			LightcacheGetDynamic( pTrace->endpos, lightingState, NULL, stats, LIGHTCACHEFLAGS_STATIC|LIGHTCACHEFLAGS_DYNAMIC|LIGHTCACHEFLAGS_LIGHTSTYLE|LIGHTCACHEFLAGS_ALLOWFAST );
 			// Convert the light parameters into something studiorender can digest
 			LightDesc_t desc[MAXLOCALLIGHTS];
 			int count = 0;

@@ -235,3 +235,34 @@ public:
 	}
 };
 #define shaderDynamicTest_sprite_ps20b psh_forgot_to_set_dynamic_HDRENABLED + psh_forgot_to_set_dynamic_PIXELFOGTYPE + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_sprite_ps20b[2] = 
+{
+	{ "HDRENABLED", 0, 1 },
+	{ "PIXELFOGTYPE", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_sprite_ps20b[6] = 
+{
+	{ "CONVERT_TO_SRGB", 0, 1 },
+	{ "VERTEXCOLOR", 0, 1 },
+	{ "CONSTANTCOLOR", 0, 1 },
+	{ "HDRTYPE", 0, 2 },
+	{ "SRGB", 0, 1 },
+	{ "SRGB_OUTPUT_ADAPTER", 0, 1 },
+};
+static const ShaderComboSemantics_t sprite_ps20b_combos =
+{
+	"sprite_ps20b", s_DynamicComboArray_sprite_ps20b, 2, s_StaticComboArray_sprite_ps20b, 6 
+};
+
+class ConstructMe_sprite_ps20b
+{
+public:
+	ConstructMe_sprite_ps20b()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &sprite_ps20b_combos );
+	}
+};
+
+static ConstructMe_sprite_ps20b s_ConstructMe_sprite_ps20b;

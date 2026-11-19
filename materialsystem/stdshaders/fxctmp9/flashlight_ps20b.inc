@@ -260,3 +260,35 @@ public:
 	}
 };
 #define shaderDynamicTest_flashlight_ps20b psh_forgot_to_set_dynamic_PIXELFOGTYPE + psh_forgot_to_set_dynamic_FLASHLIGHTSHADOWS + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_flashlight_ps20b[2] = 
+{
+	{ "PIXELFOGTYPE", 0, 1 },
+	{ "FLASHLIGHTSHADOWS", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_flashlight_ps20b[7] = 
+{
+	{ "NORMALMAP", 0, 2 },
+	{ "NORMALMAP2", 0, 1 },
+	{ "WORLDVERTEXTRANSITION", 0, 1 },
+	{ "SEAMLESS", 0, 1 },
+	{ "DETAILTEXTURE", 0, 1 },
+	{ "DETAIL_BLEND_MODE", 0, 1 },
+	{ "FLASHLIGHTDEPTHFILTERMODE", 0, 2 },
+};
+static const ShaderComboSemantics_t flashlight_ps20b_combos =
+{
+	"flashlight_ps20b", s_DynamicComboArray_flashlight_ps20b, 2, s_StaticComboArray_flashlight_ps20b, 7 
+};
+
+class ConstructMe_flashlight_ps20b
+{
+public:
+	ConstructMe_flashlight_ps20b()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &flashlight_ps20b_combos );
+	}
+};
+
+static ConstructMe_flashlight_ps20b s_ConstructMe_flashlight_ps20b;

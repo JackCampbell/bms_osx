@@ -176,7 +176,7 @@ IVP_MRC_TYPE IVP_Mindist_Minimize_Solver::p_minimize_Leave_PF(const IVP_Compact_
 
 #ifdef IVP_HALFSPACE_OPTIMIZATION_ENABLED	
 	IVP_U_Float_Point diff_center;
-	diff_center.subtract( &m_cache_P->get_object_cache()->core_pos, &m_cache_F->get_object_cache()->core_pos );
+	diff_center.subtract( m_cache_P->get_object_cache()->get_core_pos(), m_cache_F->get_object_cache()->get_core_pos() );
 	mindist->contact_dot_diff_center = diff_center.dot_product(&mindist->contact_plane);
 #endif
     }
@@ -647,7 +647,7 @@ IVP_MRC_TYPE IVP_Mindist_Minimize_Solver::p_minimize_BP(IVP_Cache_Ball *m_cache_
     
 #ifdef IVP_HALFSPACE_OPTIMIZATION_ENABLED	
     IVP_U_Float_Point diff_center;
-    diff_center.subtract( &m_cache_ball->cache_object->core_pos, &m_cache_P->get_object_cache()->core_pos );
+    diff_center.subtract( m_cache_ball->cache_object->get_core_pos(), m_cache_P->get_object_cache()->get_core_pos() );
     mindist->contact_dot_diff_center = diff_center.dot_product(&mindist->contact_plane);
 #endif    
     IVP_DOUBLE s_grad_max = 0; 
@@ -949,7 +949,7 @@ IVP_MRC_TYPE IVP_Mindist_Minimize_Solver::p_minimize_Leave_BK(IVP_Cache_Ball *m_
 
 #ifdef IVP_HALFSPACE_OPTIMIZATION_ENABLED	
     IVP_U_Float_Point diff_center;
-    diff_center.subtract( &m_cache_ball->cache_object->core_pos, &m_cache_K->get_object_cache()->core_pos );
+    diff_center.subtract( m_cache_ball->cache_object->get_core_pos(), m_cache_K->get_object_cache()->get_core_pos() );
     mindist->contact_dot_diff_center = diff_center.dot_product(&mindist->contact_plane);
 #endif
     
@@ -1093,7 +1093,7 @@ IVP_MRC_TYPE IVP_Mindist_Minimize_Solver::p_minimize_Leave_PK(const IVP_Compact_
 
 #ifdef IVP_HALFSPACE_OPTIMIZATION_ENABLED	
 	IVP_U_Float_Point diff_center;
-	diff_center.subtract( &m_cache_P->get_object_cache()->core_pos, &m_cache_K->get_object_cache()->core_pos );
+	diff_center.subtract( m_cache_P->get_object_cache()->get_core_pos(), m_cache_K->get_object_cache()->get_core_pos() );
 	mindist->contact_dot_diff_center = diff_center.dot_product(&mindist->contact_plane);
 #endif
     }

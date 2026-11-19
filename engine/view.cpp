@@ -388,9 +388,24 @@ public:
 		R_DrawTopView( enable );
 	}
 
+	void TopViewNoBackfaceCulling( bool bDisable )
+	{
+		R_TopViewNoBackfaceCulling( bDisable );
+	}
+
+	void TopViewNoVisCheck( bool bDisable )
+	{
+		R_TopViewNoVisCheck( bDisable );
+	}
+
 	void TopViewBounds( Vector2D const& mins, Vector2D const& maxs )
 	{
 		R_TopViewBounds( mins, maxs );
+	}
+
+	void SetTopViewVolumeCuller( const CVolumeCuller *pVolumeCuller )
+	{
+		R_SetTopViewVolumeCuller( pVolumeCuller );
 	}
 
 	void DrawLights( void )

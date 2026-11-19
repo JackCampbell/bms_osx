@@ -1,0 +1,27 @@
+--- a/game/server/util.h
++++ b/game/server/util.h
+@@ -317,7 +317,7 @@
+ 	// currently this builds the list in the constructor
+ 	// UNDONE: make an iterative query of ISpatialPartition so we could
+ 	// make queries like this optimal
+-	CEntitySphereQuery( const Vector &center, float radius, int flagMask=0 );
++	CEntitySphereQuery( const Vector &center, float radius, int flagMask=0, int partitionMask=PARTITION_ENGINE_NON_STATIC_EDICTS );
+ 	CBaseEntity *GetCurrentEntity();
+ 	inline void NextEntity() { m_listIndex++; }
+ 
+--- a/game/server/util.cpp
++++ b/game/server/util.cpp
+@@ -300,10 +300,11 @@
+ 	return pEnum->GetCount();
+ }
+ 
+-CEntitySphereQuery::CEntitySphereQuery( const Vector &center, float radius, int flagMask )
++CEntitySphereQuery::CEntitySphereQuery( const Vector &center, float radius, int flagMask, int partitionMask )
+ {
+ 	m_listIndex = 0;
+-	m_listCount = UTIL_EntitiesInSphere( m_pList, ARRAYSIZE(m_pList), center, radius, flagMask );
++	CFlaggedEntitiesEnum sphereEnum( m_pList, ARRAYSIZE(m_pList), flagMask );
++	m_listCount = UTIL_EntitiesInSphere( center, radius, &sphereEnum, partitionMask );
+ }
+ 
+ CBaseEntity *CEntitySphereQuery::GetCurrentEntity()

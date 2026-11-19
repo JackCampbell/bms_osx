@@ -600,7 +600,9 @@ class CHLClient : public IBaseClientDLL
 public:
 	CHLClient();
 
-	virtual int						Init( CreateInterfaceFn appSystemFactory, CreateInterfaceFn physicsFactory, CGlobalVarsBase *pGlobals );
+	virtual int						Connect( CreateInterfaceFn appSystemFactory, CGlobalVarsBase *pGlobals );
+	virtual void					Disconnect();
+	virtual int						Init( CreateInterfaceFn appSystemFactory, CGlobalVarsBase *pGlobals );
 
 	virtual void					PostInit();
 	virtual void					Shutdown( void );
@@ -732,6 +734,11 @@ public:
 
 	virtual bool IsConnectedUserInfoChangeAllowed( IConVar *pCvar );
 
+	// VClient018 (Black Mesa)
+	virtual void Unknown079( void *p1, void *p2 ) {}
+	virtual void Unknown080() {}
+	virtual void DeleteNetworkedEntity( IClientNetworkable *pNetworkable );
+
 private:
 	void UncacheAllMaterials( );
 	void ResetStringTablePointers();
@@ -857,11 +864,10 @@ ISourceVirtualReality *g_pSourceVR = NULL;
 // Input  : engineFactory - 
 // Output : int
 //-----------------------------------------------------------------------------
-int CHLClient::Init( CreateInterfaceFn appSystemFactory, CreateInterfaceFn physicsFactory, CGlobalVarsBase *pGlobals )
+int CHLClient::Connect( CreateInterfaceFn appSystemFactory, CGlobalVarsBase *pGlobals )
 {
 	InitCRTMemDebug();
 	MathLib_Init( 2.2f, 2.2f, 0.0f, 2.0f );
-
 
 #ifdef SIXENSE
 	g_pSixenseInput = new SixenseInput;
@@ -873,7 +879,24 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CreateInterfaceFn physi
 	ConnectTier1Libraries( &appSystemFactory, 1 );
 	ConnectTier2Libraries( &appSystemFactory, 1 );
 	ConnectTier3Libraries( &appSystemFactory, 1 );
+	return true;
+}
 
+void CHLClient::Disconnect()
+{
+	ConVar_Unregister( );
+}
+
+void CHLClient::DeleteNetworkedEntity( IClientNetworkable *pNetworkable )
+{
+	if ( pNetworkable )
+	{
+		pNetworkable->Release();
+	}
+}
+
+int CHLClient::Init( CreateInterfaceFn appSystemFactory, CGlobalVarsBase *pGlobals )
+{
 #ifndef NO_STEAM
 	ClientSteamContext().Activate();
 #endif
@@ -956,7 +979,6 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CreateInterfaceFn physi
 
 	factorylist_t factories;
 	factories.appSystemFactory = appSystemFactory;
-	factories.physicsFactory = physicsFactory;
 	FactoryList_Store( factories );
 
 	// Yes, both the client and game .dlls will try to Connect, the soundemittersystem.dll will handle this gracefully
@@ -1070,7 +1092,7 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CreateInterfaceFn physi
 		GetClientVoiceMgr()->Init( &g_VoiceStatusHelper, parent );
 	}
 
-	if ( !PhysicsDLLInit( physicsFactory ) )
+	if ( !PhysicsDLLInit( appSystemFactory ) )
 		return false;
 
 	g_pGameSaveRestoreBlockSet->AddBlockHandler( GetEntitySaveRestoreBlockHandler() );
@@ -1217,7 +1239,6 @@ void CHLClient::Shutdown( void )
 	// This call disconnects the VGui libraries which we rely on later in the shutdown path, so don't do it
 //	DisconnectTier3Libraries( );
 	DisconnectTier2Libraries( );
-	ConVar_Unregister();
 	DisconnectTier1Libraries( );
 
 	gameeventmanager = NULL;

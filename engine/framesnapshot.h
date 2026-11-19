@@ -111,6 +111,21 @@ private:
 	CInterlockedInt			m_nReferences;
 };
 
+class CReferencedSnapshotList
+{
+public:
+	~CReferencedSnapshotList()
+	{
+		for ( int i = 0; i < m_vecSnapshots.Count(); ++i )
+		{
+			m_vecSnapshots[ i ]->ReleaseReference();
+		}
+		m_vecSnapshots.RemoveAll();
+	}
+
+	CUtlVector< CFrameSnapshot * > m_vecSnapshots;
+};
+
 //-----------------------------------------------------------------------------
 // Purpose: snapshot manager class
 //-----------------------------------------------------------------------------
@@ -163,11 +178,17 @@ public:
 	// List of entities to explicitly delete
 	void			AddExplicitDelete( int iSlot );
 
+	void			BuildSnapshotList( CFrameSnapshot *pCurrentSnapshot, CFrameSnapshot *pLastSnapshot, CReferencedSnapshotList &list );
+
 private:
 	void	DeleteFrameSnapshot( CFrameSnapshot* pSnapshot );
 
 	CUtlLinkedList<CFrameSnapshot*, unsigned short>		m_FrameSnapshots;
 	CClassMemoryPool< PackedEntity >					m_PackedEntitiesPool;
+	CUtlFixedLinkedList<PackedEntity *>					m_PackedEntities; 
+
+	// Mutex for m_FrameSnapshots array
+	CThreadFastMutex									m_FrameSnapshotsWriteMutex;
 
 	int								m_nPackedEntityCacheCounter;  // increase with every cache access
 	CUtlVector<UnpackedDataCache_t>	m_PackedEntityCache;	// cache for uncompressed packed entities

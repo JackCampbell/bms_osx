@@ -2,14 +2,53 @@
 #	include <hk_math/math_ps2.inl>
 #else	//HK_PS2
 
-#ifdef _WIN32
+#ifdef _PS3
+#include <ppu_intrinsics.h>
+#endif
+
+#if COMPILER_SNC
+#define __fsqrt __fsqrts
+#endif
+
+
+#if defined( _WIN32 ) || defined( _PS3 )
 inline hk_double hk_Math::fabsd( hk_double r ) { return hk_double(::fabs(r)); }
 
+#if defined(_X360)  || defined (_PS3)
+inline double isqrt_estimate(double square)
+{
+	return __frsqrte(square);
+}
+
+inline double isqrt_newton(double square)
+{
+	// Refinement (Newton-Raphson) for 1.0 / sqrt(x)
+	//     y0 = reciprocal_sqrt_estimate(x)
+	//     y1 = y0 + 0.5 * y0 * (1.0 - x * y0 * y0) 
+	//        = y0 + y0 * (0.5 - 0.5 * x * y0 * y0)
+	double y0 = __frsqrte(square);
+	const double onehalf = 0.5f;
+	return y0 + y0 * (onehalf - onehalf * square * y0 * y0);
+}
+
+inline double isqrt_full(double square)
+{
+	return 1.0f/__fsqrt(square);
+}
+
+inline hk_real hk_Math::sqrt( hk_real r) { return __fsqrt(r); }
+inline hk_real hk_Math::sqrt_inv( hk_real r) { return isqrt_newton(r); }
+
+inline hk_real hk_Math::fast_sqrt( hk_real r) { return __fsqrt(r); }
+inline hk_real hk_Math::fast_sqrt_inv( hk_real r) { return isqrt_estimate(r); }
+
+#else
 inline hk_real hk_Math::sqrt( hk_real r) { return hk_real(::sqrt(r)); }
 inline hk_real hk_Math::sqrt_inv( hk_real r) { return 1.0f / hk_real(::sqrt(r)); }
 
 inline hk_real hk_Math::fast_sqrt( hk_real r) { return hk_real(::sqrt(r)); }
 inline hk_real hk_Math::fast_sqrt_inv( hk_real r) { return 1.0f / hk_real(::sqrt(r)); }
+#endif
 
 inline hk_real hk_Math::fabs( hk_real r) { return hk_real(::fabs(r)); }
 inline hk_real hk_Math::tan( hk_real r) { return hk_real(::tan(r)); }
@@ -28,49 +67,29 @@ inline hk_real hk_Math::ceil( hk_real r) { return hk_real(::ceil(r)); }
 inline hk_real hk_Math::pow( hk_real r, hk_real p) { return hk_real(::pow(r,p)); }
 
 #elif POSIX
+inline hk_double hk_Math::fabsd( hk_double r ) { return hk_double(__builtin_fabs((long double)r)); }
 
-namespace c_math
-{
-	extern "C"
-	{
-		double sqrt(double);
-		double fabs(double);
-		double sin(double);
-		double cos(double);
-		double tan(double);
-		double atan2(double, double);
-		double asin(double);
-		double acos(double);
-		double exp(double);
-		double floor(double);
-		double ceil(double);
-		double pow(double, double);
-	}
-}
+inline hk_real hk_Math::sqrt( hk_real r) { return hk_real(__builtin_sqrtf(r)); }
+inline hk_real hk_Math::sqrt_inv( hk_real r) { return 1.0f / hk_real(__builtin_sqrtf(r)); }
 
-inline hk_double hk_Math::fabsd( hk_double r ) { return hk_double(c_math::fabs(r)); }
+inline hk_real hk_Math::fast_sqrt( hk_real r) { return hk_real(__builtin_sqrtf(r)); }
+inline hk_real hk_Math::fast_sqrt_inv( hk_real r) { return 1.0f / hk_real(__builtin_sqrtf(r)); }
 
-inline hk_real hk_Math::sqrt( hk_real r) { return hk_real(c_math::sqrt(r)); }
-inline hk_real hk_Math::sqrt_inv( hk_real r) { return 1.0f / hk_real(c_math::sqrt(r)); }
-
-inline hk_real hk_Math::fast_sqrt( hk_real r) { return hk_real(c_math::sqrt(r)); }
-inline hk_real hk_Math::fast_sqrt_inv( hk_real r) { return 1.0f / hk_real(c_math::sqrt(r)); }
-
-inline hk_real hk_Math::fabs( hk_real r) { return hk_real(c_math::fabs(r)); }
-inline hk_real hk_Math::tan( hk_real r) { return hk_real(c_math::tan(r)); }
-inline hk_real hk_Math::sin( hk_real r) { return hk_real(c_math::sin(r)); }
-inline hk_real hk_Math::cos( hk_real r) { return hk_real(c_math::cos(r)); }
-inline hk_real hk_Math::atan2( hk_real a, hk_real b)  { return hk_real(c_math::atan2(a,b)); }
-inline hk_real hk_Math::asin( hk_real r) { return hk_real(c_math::asin(r)); }
-inline hk_real hk_Math::acos( hk_real r) { return hk_real(c_math::acos(r)); }
+inline hk_real hk_Math::fabs( hk_real r) { return hk_real(__builtin_fabs((float)r)); }
+inline hk_real hk_Math::tan( hk_real r) { return hk_real(__builtin_tan(r)); }
+inline hk_real hk_Math::sin( hk_real r) { return hk_real(__builtin_sin(r)); }
+inline hk_real hk_Math::cos( hk_real r) { return hk_real(__builtin_cos(r)); }
+inline hk_real hk_Math::atan2( hk_real a, hk_real b)  { return hk_real(__builtin_atan2(a,b)); }
+inline hk_real hk_Math::asin( hk_real r) { return hk_real(__builtin_asin(r)); }
+inline hk_real hk_Math::acos( hk_real r) { return hk_real(__builtin_acos(r)); }
 inline hk_real hk_Math::max( hk_real a, hk_real b) { return a>b ? a : b; }
 inline hk_real hk_Math::min( hk_real a, hk_real b) { return a<b ? a : b; }
 
-inline hk_real hk_Math::exp( hk_real e) { return hk_real(c_math::exp(e)); }
+inline hk_real hk_Math::exp( hk_real e) { return hk_real(__builtin_exp(e)); }
 
-inline hk_real hk_Math::floor( hk_real r ) { return hk_real(c_math::floor(r)); }
-inline hk_real hk_Math::ceil( hk_real r) { return hk_real(c_math::ceil(r)); }
-inline hk_real hk_Math::pow( hk_real r, hk_real p) { return hk_real(c_math::pow(r,p)); }
+inline hk_real hk_Math::floor( hk_real r ) { return hk_real(__builtin_floor(r)); }
+inline hk_real hk_Math::ceil( hk_real r) { return hk_real(__builtin_ceil(r)); }
+inline hk_real hk_Math::pow( hk_real r, hk_real p) { return hk_real(__builtin_pow(r,p)); }
 #endif
 
 inline hk_real hk_Math::clamp( hk_real r, hk_real mn, hk_real mx)

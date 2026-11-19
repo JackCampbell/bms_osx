@@ -1,0 +1,45 @@
+Create_CHudHitMarker() 0x443000
+Create_CHudCrosshair() 0x430a70
+Create_CHudBuildInfo() 0x42ffc0
+_ZN13CHudBuildInfoC2EPKc 0x42fc40
+_ZN13CHudBuildInfoC1EPKc 0x42fe00
+CHudBuildInfo::GetBuildString() 0x430080
+CHudBuildInfo::GetBuildDate() 0x430560
+CHudBuildInfo::GetBuildTime() 0x4306a0
+CHudBuildInfo::GetMonthFromString(char const*) 0x430750
+Create_CHudPlayerInformation() 0x450000
+cl_reload_imagecache(CCommand const&) 0x4439d0
+GetHudImageTextureID(int, int) 0x443a30
+GetHudImageScale(int, int, float*, float*) 0x443af0
+_ZN20CCommonHudImageCacheC2Ev 0x443cc0
+_ZN20CCommonHudImageCacheC1Ev 0x443cc0
+CCommonHudImageCache::CacheImage(int, int) 0x443ea0
+Create_CHudArmor() 0x426a00
+HudArmorBootUp() 0x4277f0
+Create_CHudAir() 0x3e6420
+# link 282 CBlackMesaScoreboardDialog (0x417840-0x417f1f were given to TU 281 by the manifest)
+ScoreboardPlayerSortFunc(ScoreboardPlayer_t const*, ScoreboardPlayer_t const*) 0x417a80
+CBlackMesaScoreboardDialog::ScrollToLocalPlayer() 0x417cd0
+CBlackMesaScoreboardDialog::OnMouseWheel(int) 0x417d70
+CBlackMesaScoreboardDialog::GetColumns(int, ScoreboardColumns_t&) 0x417e10
+CBlackMesaScoreboardDialog::GetHeaderTall() 0x418ba0
+CBlackMesaScoreboardDialog::PaintSpectators(bool, int, int, ScoreboardColumns_t&) 0x418c60
+CBlackMesaScoreboardDialog::PaintScrollBar() 0x4192d0
+CBlackMesaScoreboardDialog::PaintTeamHeader(bool, int, int, int, ScoreboardColumns_t&) 0x4194b0
+_ZN26CBlackMesaScoreboardDialogD2Ev 0x41a430
+_ZN26CBlackMesaScoreboardDialogC2EP9IViewPort 0x41a6c0
+_ZN26CBlackMesaScoreboardDialogC1EP9IViewPort 0x41ae10
+CBlackMesaScoreboardDialog::UpdatePlayerInfo() 0x41b550
+CBlackMesaScoreboardDialog::GetAvatar(int, int, int, int, float) 0x41bcc0
+CBlackMesaScoreboardDialog::PaintPlayerRow(bool, ScoreboardPlayer_t*, int, int, int, ScoreboardColumns_t&) 0x41bfc0
+CBlackMesaScoreboardDialog::PaintRows(bool, int) 0x41d0e0
+CBlackMesaScoreboardDialog::UpdateLayout() 0x41d2f0
+# link 288 CBlackMesaLoadFadePanel
+GetLoadFadeTime() 0x423b50
+_ZN23CBlackMesaLoadFadePanelC1EPN4vgui5PanelEPKcS4_ 0x423ba0
+_ZN23CBlackMesaLoadFadePanelC2EPN4vgui5PanelEPKcS4_ 0x424390
+CBlackMesaLoadFadePanel::GetRandomKeyName(KeyValues*) 0x424b80
+CBlackMesaLoadFadePanel::LoadMapInfo(char const*) 0x424cd0
+# link 310 C_TramScreen / CTramControlScreen
+_C_TramScreen_CreateObject(int, int) 0x45cec0
+int ClientClassInit<DT_TramScreen::ignored>(DT_TramScreen::ignored*) 0x45cf50

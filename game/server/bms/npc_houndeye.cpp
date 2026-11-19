@@ -1,0 +1,545 @@
+//========= Copyright Valve Corporation, All rights reserved. ============//
+
+#include "cbase.h"
+#include "particle_parse.h"
+#include "ai_behavior.h"
+#include "ai_basenpc.h"
+#include "ai_behavior_assault.h"
+#include "ai_behavior_drown.h"
+#include "ai_behavior_force_leap.h"
+#include "ammodef.h"
+#include "npcevent.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+ConVar sk_houndeye_health( "sk_houndeye_health", "0", 0 );
+ConVar sk_houndeye_health_knockback( "sk_houndeye_health_knockback", "0", 0 );
+ConVar sk_houndeye_blast_damage( "sk_houndeye_blast_dmg", "0", 0 );
+ConVar sk_houndeye_knockback_blast_damage( "sk_houndeye_knockback_blast_damage", "0", 0 );
+ConVar sk_houndeye_blast_force( "sk_houndeye_blast_force", "0", 0 );
+ConVar sk_houndeye_blast_force_knockback_variant( "sk_houndeye_blast_force_knockback_variant", "2200", 0 );
+ConVar sk_houndeye_blast_punch_angle( "sk_houndeye_punch_angle", "0", 0 );
+ConVar sk_houndeye_blast_punch_angle_knockback_variant( "sk_houndeye_punch_angle_knockback_variant", "35", 0 );
+ConVar sk_houndeye_blast_radius( "sk_houndeye_blast_radius", "0", 0 );
+ConVar sk_houndeye_blast_delay( "sk_houndeye_blast_delay", "4", 0 );
+ConVar sk_houndeye_bullet_dmg_scale( "sk_houndeye_bullet_dmg_scale", "0", 0 );
+ConVar sk_houndeye_357_dmg_scale( "sk_houndeye_357_dmg_scale", "0", 0 );
+ConVar sk_houndeye_buckshot_dmg_scale( "sk_houndeye_buckshot_dmg_scale", "0", 0 );
+ConVar sk_houndeye_blunt_dmg_scale( "sk_houndeye_blunt_dmg_scale", "0", 0 );
+ConVar sk_houndeye_suicide_radius( "sk_houndeye_suicide_radius", "150", 0 );
+ConVar sk_houndeye_suicide_dmg( "sk_houndeye_suicide_dmg", "50", 0 );
+ConVar bm_sv_houndeye_tinnitus( "sv_houndeye_tinnitus", "0", FCVAR_ARCHIVE );
+#include "props.h"
+#include "world.h"
+#include "hl2_shareddefs.h"
+
+#define HOUNDEYE_SUICIDE	1
+#define HOUNDEYE_KNOCKBACK	2
+
+int ACT_HOUNDEYE_PORTAL_LEAP;
+int AE_HOUND_PRE_RANGE_ATTACK1;
+int AE_HOUND_RANGE_ATTACK1;
+
+class CNPC_Houndeye : public CAI_BehaviorHost<CAI_BaseNPC>
+{
+public:
+	DECLARE_CLASS( CNPC_Houndeye, CAI_BehaviorHost<CAI_BaseNPC> );
+	DECLARE_DATADESC();
+
+	virtual void Spawn();
+	virtual void Precache();
+	virtual Class_T Classify();
+	virtual void Event_Killed( CTakeDamageInfo const& a0 );
+	virtual void StartTouch( CBaseEntity* a0 );
+	virtual void HandleAnimEvent( animevent_t* a0 );
+	virtual int OnTakeDamage_Alive( CTakeDamageInfo const& a0 );
+	virtual bool ShouldGib( CTakeDamageInfo const& a0 );
+	virtual bool BecomeRagdoll( CTakeDamageInfo const& a0, Vector const& a1 );
+	virtual void NPCThink();
+	virtual int SelectSchedule();
+	virtual int SelectFailSchedule( int a0, int a1, int a2 );
+	virtual void StartTask( Task_t const* a0 );
+	virtual void BuildScheduleTestBits();
+	virtual bool OnBehaviorChangeStatus( CAI_BehaviorBase* a0, bool a1 );
+	virtual void DeathSound( CTakeDamageInfo const& a0 );
+	virtual void AlertSound();
+	virtual void IdleSound();
+	virtual void PainSound( CTakeDamageInfo const& a0 );
+	virtual bool ShouldPlayIdleSound();
+	virtual bool OnObstructionPreSteer( AILocalMoveGoal_t* a0, float a1, AIMoveResult_t* a2 );
+	virtual int RangeAttack1Conditions( float a0, float a1 );
+	virtual float InnateRange1MaxRange();
+	virtual bool UseAttackSquadSlots();
+	virtual bool CreateBehaviors();
+	virtual bool OnInsufficientStopDist( AILocalMoveGoal_t* a0, float a1, AIMoveResult_t* a2 );
+	void InputAssault( inputdata_t &inputdata );
+	void InputEnableMemUpdatePerFrame( inputdata_t &inputdata );
+	void InputDisableMemUpdatePerFrame( inputdata_t &inputdata );
+
+	void DoSonicBlast( float flScale );
+	void Explode();
+	void Knockback();
+
+	DEFINE_CUSTOM_AI;
+
+private:
+	CAI_DrowningBehavior	m_DrowningBehavior;	// 0xe58
+	CAI_ForceLeapBehavior	m_ForceLeapBehavior;	// 0xe6c
+	CAI_AssaultBehavior	m_AssaultBehavior;	// 0xe90
+	EHANDLE	m_hBlocker;	// 0xec4
+	int	m_eHoundeyeType;	// 0xec8
+	float	m_flNextIdleSound;	// 0xecc
+	bool	m_bEnableMemoryUpdateEveryFrame;	// 0xed0
+	char	m_pad_ed1[3];
+	float	m_fLastBlastAttack;	// 0xed4
+	// sizeof 3800 (0xed8)
+};
+
+void CNPC_Houndeye::Spawn()
+{
+	Precache();
+
+	SetState( NPC_STATE_IDLE );
+
+	BaseClass::Spawn();
+
+	m_eHoundeyeType = 0;
+	if ( FClassnameIs( this, "npc_houndeye_suicide" ) )
+	{
+		m_eHoundeyeType = HOUNDEYE_SUICIDE;
+	}
+	else if ( FClassnameIs( this, "npc_houndeye_knockback" ) )
+	{
+		m_eHoundeyeType = HOUNDEYE_KNOCKBACK;
+	}
+
+	if ( m_eHoundeyeType == HOUNDEYE_SUICIDE )
+	{
+		SetModel( "models/xenians/houndeye_suicide.mdl" );
+	}
+	else if ( m_eHoundeyeType == HOUNDEYE_KNOCKBACK )
+	{
+		SetModel( "models/xenians/houndeye_knockback.mdl" );
+	}
+	else
+	{
+		SetModel( "models/xenians/houndeye.mdl" );
+	}
+
+	SetMoveType( MOVETYPE_STEP );
+	SetHullType( (Hull_t)10 );
+	SetHullSizeNormal();
+
+	SetSolid( SOLID_BBOX );
+	AddSolidFlags( FSOLID_NOT_STANDABLE );
+
+	CapabilitiesClear();
+	CapabilitiesAdd( bits_CAP_MOVE_GROUND | bits_CAP_INNATE_RANGE_ATTACK1 | bits_CAP_SQUAD );
+
+	CollisionProp()->SetSurroundingBoundsType( USE_HITBOXES );
+
+	SetBloodColor( BLOOD_COLOR_GREEN );
+
+	if ( m_eHoundeyeType == HOUNDEYE_KNOCKBACK )
+	{
+		SetHealth( sk_houndeye_health_knockback.GetInt() );
+		SetMaxHealth( sk_houndeye_health_knockback.GetInt() );
+	}
+	else
+	{
+		SetHealth( sk_houndeye_health.GetInt() );
+		SetMaxHealth( sk_houndeye_health.GetInt() );
+	}
+
+	m_flFieldOfView = 0.5f;
+
+	NPCInit();
+
+	m_flNextIdleSound = 0;
+	m_bEnableMemoryUpdateEveryFrame = false;
+}
+
+void CNPC_Houndeye::Precache()
+{
+	PrecacheScriptSound( "npc_houndeye.Blast" );
+	PrecacheScriptSound( "npc_houndeye.Charge" );
+	PrecacheScriptSound( "npc_houndeye.Die" );
+	PrecacheScriptSound( "npc_houndeye.Pain" );
+	PrecacheScriptSound( "npc_houndeye.Alert" );
+	PrecacheScriptSound( "npc_houndeye.Idle" );
+
+	PrecacheParticleSystem( "houndeye_sonic_attack" );
+	PrecacheParticleSystem( "houndeye_explosion" );
+	PrecacheParticleSystem( "houndeye_knockback_attack" );
+
+	PropBreakablePrecacheAll( MAKE_STRING( "models/xenians/houndeye.mdl" ) );
+	PropBreakablePrecacheAll( MAKE_STRING( "models/xenians/houndeye_suicide.mdl" ) );
+	PropBreakablePrecacheAll( MAKE_STRING( "models/xenians/houndeye_knockback.mdl" ) );
+
+	BaseClass::Precache();
+}
+
+Class_T CNPC_Houndeye::Classify()
+{
+	return CLASS_HOUNDEYE;
+}
+
+void CNPC_Houndeye::Event_Killed( CTakeDamageInfo const& a0 )
+{
+	StopParticleEffects( this );
+
+	if ( LastHitGroup() == HITGROUP_HEAD )
+	{
+		SetBodygroup( FindBodygroupByName( "eye" ), 1 );
+	}
+
+	BaseClass::Event_Killed( a0 );
+
+	if ( m_eHoundeyeType == HOUNDEYE_SUICIDE )
+	{
+		Explode();
+	}
+}
+
+void CNPC_Houndeye::StartTouch( CBaseEntity* a0 )
+{
+	BaseClass::StartTouch( a0 );
+
+	if ( m_eHoundeyeType == HOUNDEYE_SUICIDE && IRelationType( a0 ) == D_HT )
+	{
+		CTakeDamageInfo info( GetWorldEntity(), GetWorldEntity(), Vector( 0, 0, 1024 ), GetAbsOrigin(), 8192.0f, DMG_ALWAYSGIB | DMG_SONIC | DMG_SHOCK | DMG_BLAST );
+		TakeDamage( info );
+	}
+}
+
+void CNPC_Houndeye::HandleAnimEvent( animevent_t* a0 )
+{
+	if ( a0->Event() == AE_HOUND_PRE_RANGE_ATTACK1 )
+	{
+		if ( m_eHoundeyeType == HOUNDEYE_SUICIDE )
+		{
+			CTakeDamageInfo info( GetWorldEntity(), GetWorldEntity(), Vector( 0, 0, 1024 ), GetAbsOrigin(), 8192.0f, DMG_ALWAYSGIB | DMG_SONIC | DMG_SHOCK | DMG_BLAST );
+			TakeDamage( info );
+		}
+		else if ( m_eHoundeyeType == HOUNDEYE_KNOCKBACK )
+		{
+			m_flNextIdleSound = gpGlobals->curtime + 0.4f;
+			EmitSound( "npc_houndeye_knockback.Charge" );
+		}
+		else if ( m_eHoundeyeType == 0 )
+		{
+			m_flNextIdleSound = gpGlobals->curtime + 0.4f;
+			EmitSound( "npc_houndeye.Charge" );
+		}
+		return;
+	}
+
+	if ( a0->Event() == AE_HOUND_RANGE_ATTACK1 )
+	{
+		if ( m_eHoundeyeType == HOUNDEYE_SUICIDE )
+		{
+			CTakeDamageInfo info( GetWorldEntity(), GetWorldEntity(), Vector( 0, 0, 1024 ), GetAbsOrigin(), 8192.0f, DMG_ALWAYSGIB | DMG_SONIC | DMG_SHOCK | DMG_BLAST );
+			TakeDamage( info );
+		}
+		else if ( m_eHoundeyeType == HOUNDEYE_KNOCKBACK )
+		{
+			Knockback();
+		}
+		else if ( m_eHoundeyeType == 0 )
+		{
+			DoSonicBlast( 1.0f );
+		}
+		m_fLastBlastAttack = gpGlobals->curtime;
+		return;
+	}
+
+	BaseClass::HandleAnimEvent( a0 );
+}
+
+int CNPC_Houndeye::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
+{
+	CTakeDamageInfo info = a0;
+
+	if ( a0.GetDamageType() & DMG_BULLET )
+	{
+		if ( a0.GetAmmoType() == GetAmmoDef()->Index( "357" ) )
+		{
+			info.ScaleDamage( sk_houndeye_357_dmg_scale.GetFloat() );
+		}
+		else if ( a0.GetDamageType() & DMG_BUCKSHOT )
+		{
+			info.ScaleDamage( sk_houndeye_buckshot_dmg_scale.GetFloat() );
+		}
+		else
+		{
+			info.ScaleDamage( sk_houndeye_bullet_dmg_scale.GetFloat() );
+		}
+	}
+
+	if ( a0.GetDamageType() & DMG_CLUB )
+	{
+		info.ScaleDamage( sk_houndeye_blunt_dmg_scale.GetFloat() );
+	}
+
+	if ( m_eHoundeyeType == HOUNDEYE_SUICIDE )
+	{
+		info.SetDamage( 8192.0f );
+	}
+
+	return BaseClass::OnTakeDamage_Alive( info );
+}
+
+bool CNPC_Houndeye::ShouldGib( CTakeDamageInfo const& a0 )
+{
+	if ( m_eHoundeyeType == HOUNDEYE_SUICIDE )
+		return true;
+
+	return CBaseCombatCharacter::ShouldGib( a0 );
+}
+
+bool CNPC_Houndeye::BecomeRagdoll( CTakeDamageInfo const& a0, Vector const& a1 )
+{
+	if ( m_eHoundeyeType == HOUNDEYE_SUICIDE )
+	{
+		RemoveDeferred();
+		return false;
+	}
+
+	return BaseClass::BecomeRagdoll( a0, a1 );
+}
+
+void CNPC_Houndeye::NPCThink()
+{
+	if ( m_bEnableMemoryUpdateEveryFrame )
+	{
+		if ( GetEnemy() )
+		{
+			UpdateEnemyMemory( GetEnemy(), GetEnemy()->GetAbsOrigin() );
+		}
+		else
+		{
+			SetEnemy( UTIL_GetLocalPlayer() );
+			UpdateEnemyMemory( GetEnemy(), GetEnemy()->GetAbsOrigin() );
+			DevMsg( " \n xxxxxxxxx MemoryUpdatePErFrame - ENEMY NOT FOUND xxxxxxxxxxxx \n " );
+		}
+	}
+
+	BaseClass::NPCThink();
+}
+
+int CNPC_Houndeye::SelectSchedule()
+{
+	if ( BehaviorSelectSchedule() )
+		return BaseClass::SelectSchedule();
+
+	return BaseClass::SelectSchedule();
+}
+
+int CNPC_Houndeye::SelectFailSchedule( int a0, int a1, int a2 )
+{
+	if ( m_hBlocker && IsPathTaskFailure( (AI_TaskFailureCode_t)a2 ) )
+	{
+		if ( ( GetAbsOrigin() - m_hBlocker->GetAbsOrigin() ).Length() < InnateRange1MaxRange() * 0.5f )
+			return SCHED_RANGE_ATTACK1;
+	}
+
+	return BaseClass::SelectFailSchedule( a0, a1, a2 );
+}
+
+void CNPC_Houndeye::StartTask( Task_t const* a0 )
+{
+	switch ( a0->iTask )
+	{
+	case TASK_SMALL_FLINCH:
+		Remember( bits_MEMORY_FLINCHED );
+		SetIdealActivity( GetFlinchActivity( false, false ) );
+		m_flNextFlinchTime = gpGlobals->curtime + random->RandomFloat( 1.5f, 3.0f );
+		break;
+
+	case TASK_BIG_FLINCH:
+		Remember( bits_MEMORY_FLINCHED );
+		SetIdealActivity( GetFlinchActivity( true, false ) );
+		m_flNextFlinchTime = gpGlobals->curtime + random->RandomFloat( 0.5f, 1.5f );
+		break;
+	}
+
+	BaseClass::StartTask( a0 );
+}
+
+void CNPC_Houndeye::BuildScheduleTestBits()
+{
+	if ( IsCurSchedule( SCHED_RANGE_ATTACK1 ) )
+	{
+		ClearCustomInterruptConditions();
+	}
+
+	BaseClass::BuildScheduleTestBits();
+}
+
+bool CNPC_Houndeye::OnBehaviorChangeStatus( CAI_BehaviorBase* a0, bool a1 )
+{
+	return dynamic_cast<CAI_DrowningBehavior *>( a0 ) != NULL;
+}
+
+void CNPC_Houndeye::DeathSound( CTakeDamageInfo const& a0 )
+{
+	EmitSound( "npc_houndeye.Die" );
+}
+
+void CNPC_Houndeye::AlertSound()
+{
+	EmitSound( "npc_houndeye.Alert" );
+}
+
+void CNPC_Houndeye::IdleSound()
+{
+	if ( m_NPCState == NPC_STATE_IDLE )
+	{
+		EmitSound( "npc_houndeye.Idle" );
+	}
+	else
+	{
+		AlertSound();
+	}
+
+	m_flNextIdleSound = gpGlobals->curtime + 0.2f;
+}
+
+void CNPC_Houndeye::PainSound( CTakeDamageInfo const& a0 )
+{
+	EmitSound( "npc_houndeye.Pain" );
+}
+
+bool CNPC_Houndeye::ShouldPlayIdleSound()
+{
+	if ( HasSpawnFlags( SF_NPC_GAG ) )
+		return false;
+
+	if ( m_flNextIdleSound > gpGlobals->curtime )
+		return false;
+
+	return random->RandomInt( 0, 20 ) == 0;
+}
+
+bool CNPC_Houndeye::OnObstructionPreSteer( AILocalMoveGoal_t* a0, float a1, AIMoveResult_t* a2 )
+{
+	if ( a0->directTrace.pObstruction )
+	{
+		CPhysicsProp *pProp = dynamic_cast<CPhysicsProp *>( a0->directTrace.pObstruction );
+		if ( pProp )
+		{
+			m_hBlocker = pProp->GetRefEHandle();
+		}
+	}
+
+	return BaseClass::OnObstructionPreSteer( a0, a1, a2 );
+}
+
+int CNPC_Houndeye::RangeAttack1Conditions( float a0, float a1 )
+{
+	if ( m_fLastBlastAttack + sk_houndeye_blast_delay.GetFloat() > gpGlobals->curtime )
+		return COND_NONE;
+
+	if ( !GetEnemy() )
+		return COND_NONE;
+
+	if ( a1 > InnateRange1MaxRange() )
+		return COND_TOO_FAR_TO_ATTACK;
+
+	float flMinDot = ( m_eHoundeyeType == HOUNDEYE_SUICIDE ) ? 0.0f : m_flFieldOfView;
+	if ( a0 < flMinDot )
+		return COND_NOT_FACING_ATTACK;
+
+	return COND_CAN_RANGE_ATTACK1;
+}
+
+float CNPC_Houndeye::InnateRange1MaxRange()
+{
+	if ( m_eHoundeyeType == HOUNDEYE_SUICIDE )
+		return 50.0f;
+
+	return sk_houndeye_blast_radius.GetFloat();
+}
+
+bool CNPC_Houndeye::UseAttackSquadSlots()
+{
+	return true;
+}
+
+bool CNPC_Houndeye::CreateBehaviors()
+{
+	AddBehavior( &m_ForceLeapBehavior );
+	AddBehavior( &m_DrowningBehavior );
+	AddBehavior( &m_AssaultBehavior );
+
+	return true;
+}
+
+bool CNPC_Houndeye::OnInsufficientStopDist( AILocalMoveGoal_t* a0, float a1, AIMoveResult_t* a2 )
+{
+	if ( a0->directTrace.fStatus == AIMR_BLOCKED_ENTITY && a0->directTrace.pObstruction )
+	{
+		CPhysicsProp *pProp = dynamic_cast<CPhysicsProp *>( a0->directTrace.pObstruction );
+		if ( pProp )
+		{
+			m_hBlocker = pProp->GetRefEHandle();
+		}
+	}
+
+	return false;
+}
+
+void CNPC_Houndeye::InputAssault( inputdata_t &inputdata )
+{
+	m_AssaultBehavior.SetParameters( AllocPooledString( inputdata.value.String() ), CUE_DONT_WAIT, RALLY_POINT_SELECT_DEFAULT );
+}
+
+void CNPC_Houndeye::DoSonicBlast( float flScale )
+{
+}
+
+void CNPC_Houndeye::Explode()
+{
+}
+
+void CNPC_Houndeye::Knockback()
+{
+}
+
+void CNPC_Houndeye::InputEnableMemUpdatePerFrame( inputdata_t &inputdata )
+{
+	m_bEnableMemoryUpdateEveryFrame = true;
+}
+
+void CNPC_Houndeye::InputDisableMemUpdatePerFrame( inputdata_t &inputdata )
+{
+	m_bEnableMemoryUpdateEveryFrame = false;
+}
+
+// Generated by devtools/bytematch/bms/datatables/cppgen.py from server_srv.so.
+// Items are in retail construction order.
+
+BEGIN_DATADESC( CNPC_Houndeye )	// base CAI_BaseNPC
+	DEFINE_FIELD( m_flNextIdleSound, FIELD_TIME ),	// +0xecc
+	DEFINE_FIELD( m_fLastBlastAttack, FIELD_TIME ),	// +0xed4
+	DEFINE_FIELD( m_hBlocker, FIELD_EHANDLE ),	// +0xec4
+	DEFINE_FIELD( m_eHoundeyeType, FIELD_INTEGER ),	// +0xec8
+	DEFINE_KEYFIELD( m_bEnableMemoryUpdateEveryFrame, FIELD_BOOLEAN, "m_bEnableMemoryUpdateEveryFrame" ),	// +0xed0
+	DEFINE_INPUTFUNC( FIELD_STRING, "Assault", InputAssault ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "InputEnableMemUpdatePerFrame", InputEnableMemUpdatePerFrame ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "InputDisableMemUpdatePerFrame", InputDisableMemUpdatePerFrame ),
+END_DATADESC()
+
+LINK_ENTITY_TO_CLASS( npc_houndeye, CNPC_Houndeye );	// sizeof 3800
+
+LINK_ENTITY_TO_CLASS( npc_houndeye_suicide, CNPC_Houndeye );	// sizeof 3800
+
+LINK_ENTITY_TO_CLASS( npc_houndeye_knockback, CNPC_Houndeye );	// sizeof 3800
+
+AI_BEGIN_CUSTOM_NPC( npc_cnpc_houndeye, CNPC_Houndeye )
+	DECLARE_ACTIVITY( ACT_HOUNDEYE_PORTAL_LEAP )
+	DECLARE_ANIMEVENT( AE_HOUND_PRE_RANGE_ATTACK1 )
+	DECLARE_ANIMEVENT( AE_HOUND_RANGE_ATTACK1 )
+AI_END_CUSTOM_NPC()
+

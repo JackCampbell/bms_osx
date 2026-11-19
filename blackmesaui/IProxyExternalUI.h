@@ -1,42 +1,49 @@
-// IProxyExternalUI: slot order from BlackMesaUIInstance's secondary vtable (non-virtual thunks).
-// The interface is exported to client.so (ProxyUIEngineClient / ProxyUIRootPanel side).
+#ifndef IPROXYEXTERNALUI_H
+#define IPROXYEXTERNALUI_H
 
+class IProxyUIEngineClient;
+struct ProxyUIVector3D;
+struct ProxyUIServerEntry;
+
+// Interface client.so loads from BlackMesaUI.so (CreateInterface); slot order from
+// BlackMesaUIInstance's secondary vtable.
 class IProxyExternalUI
 {
 public:
-	virtual /*ret*/ ~IProxyExternalUI() = 0;	// [0]
-	virtual /*ret*/ ~IProxyExternalUI() = 0;	// [1]
-	virtual /*ret*/ initialize(IProxyUIEngineClient*, int, char const**) = 0;	// [2]
-	virtual /*ret*/ reload() = 0;	// [3]
-	virtual /*ret*/ shutdown() = 0;	// [4]
-	virtual /*ret*/ isInitialized() const = 0;	// [5]
-	virtual /*ret*/ requestImageData() = 0;	// [6]
-	virtual /*ret*/ requiresImageDataUpdate() const = 0;	// [7]
-	virtual /*ret*/ onCursorMoved(int, int) = 0;	// [8]
-	virtual /*ret*/ onMousePressed(int) = 0;	// [9]
-	virtual /*ret*/ onMouseDoublePressed(int) = 0;	// [10]
-	virtual /*ret*/ onMouseReleased(int) = 0;	// [11]
-	virtual /*ret*/ onMouseWheeled(int) = 0;	// [12]
-	virtual /*ret*/ onKeyCodePressed(int) = 0;	// [13]
-	virtual /*ret*/ onKeyCodeReleased(int) = 0;	// [14]
-	virtual /*ret*/ onKeyTyped(wchar_t) = 0;	// [15]
-	virtual /*ret*/ setShareableTextureHandle(unsigned int, int, int) = 0;	// [16]
-	virtual /*ret*/ onLevelLoadingStarted(char const*, bool, bool) = 0;	// [17]
-	virtual /*ret*/ onLevelLoadingFinished(bool, char const*, char const*) = 0;	// [18]
-	virtual /*ret*/ onDisconnectedFromServer() = 0;	// [19]
-	virtual /*ret*/ onUpdateProgressValue(float, char const*) = 0;	// [20]
-	virtual /*ret*/ onGameUIActiaved() = 0;	// [21]
-	virtual /*ret*/ onGameUIHidden() = 0;	// [22]
-	virtual /*ret*/ onKeyCaptured(int) = 0;	// [23]
-	virtual /*ret*/ onGameConsoleActived() = 0;	// [24]
-	virtual /*ret*/ onGameConsoleHidden() = 0;	// [25]
-	virtual /*ret*/ onGameConsoleCleared() = 0;	// [26]
-	virtual /*ret*/ onGameConsoleMessage(char const*) = 0;	// [27]
-	virtual /*ret*/ onGameConsoleDeveloperMessage(char const*) = 0;	// [28]
-	virtual /*ret*/ onGameConsoleColoredMessage(ProxyUIVector3D const&, float, char const*) = 0;	// [29]
-	virtual /*ret*/ onMatchmakingServerResponded(ProxyUIServerEntry const&, void*) = 0;	// [30]
-	virtual /*ret*/ onMatchmakingQueryCompleted(void*) = 0;	// [31]
-	virtual /*ret*/ onMessageReceived(char const*) = 0;	// [32]
-	virtual /*ret*/ releaseHeldKeys() = 0;	// [33]
-	virtual /*ret*/ import = 0;	// [34]
+	virtual ~IProxyExternalUI() {}
+
+	virtual bool initialize( IProxyUIEngineClient *pEngineClient, int argc, const char **argv ) = 0;
+	virtual void reload() = 0;
+	virtual void shutdown() = 0;
+	virtual bool isInitialized() const = 0;
+	virtual void requestImageData() = 0;
+	virtual bool requiresImageDataUpdate() const = 0;
+	virtual void onCursorMoved( int x, int y ) = 0;
+	virtual void onMousePressed( int code ) = 0;
+	virtual void onMouseDoublePressed( int code ) = 0;
+	virtual void onMouseReleased( int code ) = 0;
+	virtual void onMouseWheeled( int delta ) = 0;
+	virtual void onKeyCodePressed( int code ) = 0;
+	virtual void onKeyCodeReleased( int code ) = 0;
+	virtual void onKeyTyped( wchar_t unichar ) = 0;
+	virtual void setShareableTextureHandle( unsigned int handle, int width, int height ) = 0;
+	virtual void onLevelLoadingStarted( const char *levelName, bool bLocalServer, bool bShowProgressDialog ) = 0;
+	virtual void onLevelLoadingFinished( bool bError, const char *failureReason, const char *extendedReason ) = 0;
+	virtual void onDisconnectedFromServer() = 0;
+	virtual void onUpdateProgressValue( float progress, const char *statusText ) = 0;
+	virtual void onGameUIActiaved() = 0;
+	virtual void onGameUIHidden() = 0;
+	virtual void onKeyCaptured( int code ) = 0;
+	virtual void onGameConsoleActived() = 0;
+	virtual void onGameConsoleHidden() = 0;
+	virtual void onGameConsoleCleared() = 0;
+	virtual void onGameConsoleMessage( const char *pszMessage ) = 0;
+	virtual void onGameConsoleDeveloperMessage( const char *pszMessage ) = 0;
+	virtual void onGameConsoleColoredMessage( const ProxyUIVector3D &color, float alpha, const char *pszMessage ) = 0;
+	virtual void onMatchmakingServerResponded( const ProxyUIServerEntry &server, void *pQuery ) = 0;
+	virtual void onMatchmakingQueryCompleted( void *pQuery ) = 0;
+	virtual void onMessageReceived( const char *pszMessage ) = 0;
+	virtual void releaseHeldKeys() = 0;
 };
+
+#endif // IPROXYEXTERNALUI_H

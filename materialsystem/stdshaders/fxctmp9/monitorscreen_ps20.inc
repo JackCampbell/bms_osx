@@ -85,3 +85,28 @@ public:
 	}
 };
 #define shaderDynamicTest_monitorscreen_ps20 psh_forgot_to_set_dynamic_PIXELFOGTYPE + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_monitorscreen_ps20[1] = 
+{
+	{ "PIXELFOGTYPE", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_monitorscreen_ps20[1] = 
+{
+	{ "TEXTURE2", 0, 1 },
+};
+static const ShaderComboSemantics_t monitorscreen_ps20_combos =
+{
+	"monitorscreen_ps20", s_DynamicComboArray_monitorscreen_ps20, 1, s_StaticComboArray_monitorscreen_ps20, 1 
+};
+
+class ConstructMe_monitorscreen_ps20
+{
+public:
+	ConstructMe_monitorscreen_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &monitorscreen_ps20_combos );
+	}
+};
+
+static ConstructMe_monitorscreen_ps20 s_ConstructMe_monitorscreen_ps20;
