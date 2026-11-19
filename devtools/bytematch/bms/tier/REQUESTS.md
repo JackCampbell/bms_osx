@@ -190,3 +190,13 @@ unit stops at 12997 of 13000 (`inline-unit-growth`) and that edge needs 15. Rema
 `FromString`, `SaveToFile` (4740 vs 4836) and `SaveKeyToFile.part.66` (3080 vs 3096, jump targets
 and `ecx`/`edx` swaps), and `GetPtr` is emitted before `IsEmpty` (retail after). Raising the growth
 limit to 31-33% makes it worse, so it is the last few inline choices, not headroom.
+
+## Scan 10 (2026-11-18 22:20, after merging bms-xengine 2f2fc03f / integration 2)
+
+`reqscan.py` now also covers `dmxloader/` and `public/dmxloader/` (the lane's round-3 paths). All
+23 patches that touch the older paths were already decided above. One patch was new to this lane:
+
+| Patch (branch) | Files in scope | Decision | Evidence / effect |
+|---|---|---|---|
+| `cb-weapons-dmxloader` (bms-cb-weapons-r2 d8f31c0c, now on most branches) | `public/dmxloader/dmxelement.h`, `dmxloader/dmxelement.cpp` | Header half landed through bms-headers-r2. The `dmxelement.cpp` stub (applied by integration, f1320318) is replaced by the reconstruction below. | |
+| `tier-dmxloader-unpack-retail` (new, this lane) | `public/dmxloader/dmxelement.h` (bms-headers-r2), `particles/particles.cpp` (unowned; integration) | Filed. Needed by this lane's `dmxelement.cpp`, which does not compile without it. | Retail server_srv has only `UnpackIntoStructure( void*, const DmxElementUnpackStructure_t*, const char* )` (0xbc3a80, 905 B) and `AddAttributesFromStructure( const void*, const DmxElementUnpackStructure_t* )` (0xbc4220, 650 B); no size-taking forms. `CParticleSystemDefinition::ParseChildren` passes a NULL suffix (default argument). With the patch: dmxloader in server_srv 272/280 to 274/279 (89,622 to 91,177 exact B), `dmxelement.o` 45/45; particles `particles.o`+`psheet.o` 152 to 158 (`Read`, `Write`, `ParseChildren`, `ParseOperators`, `WriteChildren`, `WriteOperators`), 0 lost; engine_srv unchanged. |

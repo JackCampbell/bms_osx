@@ -4,7 +4,7 @@
 # against every retail _srv module and check its .text order (tuorder.py).
 # usage: tutry.sh <variant> <src rel path> <tag> [alt source] [-- extra gcc flags]
 # Output: obj_logs/tu/<tag>.o and <tag>_<module>.json. Env: IMAGE, MODS (regex on module names,
-# default all _srv modules), ORDER (module for the order check, default scenefilecache_srv).
+# default all _srv modules), LOG (build log with the compile line), ORDER (module for the order check, default scenefilecache_srv).
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=$(cd "$HERE/../../../.." && pwd)
@@ -16,7 +16,7 @@ ALT=; [ $# -gt 0 ] && [ "$1" != -- ] && { ALT=$1; shift; }
 [ "${1:-}" = -- ] && shift
 XF="$*"
 proj=${REL%%/*}
-LOG=$SRC/obj_logs/build_${proj}_$V.log
+LOG=${LOG:-$SRC/obj_logs/build_${proj}_$V.log}
 line=$(grep -m1 -- "-c /workspace/src/$REL *$" "$LOG" | sed -E 's/^echo "[^"]*"; //; s/^mkdir -p [^&]*&& //')
 [ -n "$line" ] || { echo "no compile line for $REL in $LOG" >&2; exit 1; }
 D=$SRC/obj_logs/tu; mkdir -p "$D"
