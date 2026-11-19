@@ -11,21 +11,10 @@
 #include "GameEventListener.h"
 #include "particle_parse.h"
 #include "eventqueue.h"
-#include "env_tram_screen.h"
+#include "func_bm_tracktrain.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
-// func_bm_tracktrain.cpp (bms-cb-weapons3) has no header yet.
-class CBMS_FuncTrackTrain : public CFuncTrackTrain
-{
-public:
-	DECLARE_CLASS( CBMS_FuncTrackTrain, CFuncTrackTrain );
-
-	virtual bool OnControls( CBaseEntity *pControls );
-
-	EHANDLE m_hTramScreenListener;
-};
 
 ConVar sv_tram_allow_mouse_input( "sv_tram_allow_mouse_input", "0", FCVAR_ARCHIVE );
 
