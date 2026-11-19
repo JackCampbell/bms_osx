@@ -29,7 +29,7 @@ class CBase3dView;
 // Frame-time statistics of one render pass, printed when nr_fps_spam > 0.
 struct NRTimer_t
 {
-	NRTimer_t()
+	FORCEINLINE NRTimer_t()
 	{
 		m_flStart = Plat_FloatTime();
 		m_flEnd = Plat_FloatTime();
@@ -41,7 +41,7 @@ struct NRTimer_t
 
 struct NRPerfStats_t
 {
-	NRPerfStats_t( const char *pszName ) : m_flLast( 0.0f ), m_flAvg( 0.0f ), m_flAccum( 0.0f ), m_nCount( 0 )
+	FORCEINLINE NRPerfStats_t( const char *pszName ) : m_flLast( 0.0f ), m_flAvg( 0.0f ), m_flAccum( 0.0f ), m_nCount( 0 )
 	{
 		m_flLast = 0.0f;
 		m_flAvg = 0.0f;
