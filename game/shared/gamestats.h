@@ -264,6 +264,7 @@ public:
 	void SetHDRStatistic( bool bHDREnabled );
 	void SetCaptionsStatistic( bool bClosedCaptionsEnabled );
 	void SetSkillStatistic( int iSkillSetting );
+	void SetSkillPuzzleStatistic( int iSkillSetting );
 	void SetDXLevelStatistic( int iDXLevel );
 	void SetHL2UnlockedChapterStatistic( void );
 #endif // GAMEDLL

@@ -233,8 +233,35 @@ void CRagdollProp::OnRestore()
 	m_ragdoll.list[0].originParentSpace.Init();
 
 	BaseClass::OnRestore();
-	if ( !m_ragdoll.listCount )
+
+	IPhysicsObject *pRootObject = VPhysicsGetObject();
+	if ( m_ragdoll.listCount <= 0 )
+	{
+		DevWarning( "%s: Empty ragdoll list, count: %d. [classname: %s, name: %s]\n", __FUNCTION__, m_ragdoll.listCount, GetClassname(), pRootObject->GetName() );
+		UTIL_Remove( this );
 		return;
+	}
+
+	Vector vecPosition;
+	pRootObject->GetPosition( &vecPosition, NULL );
+
+	Vector vecReasonable = vecPosition;
+	for ( int i = 0; i < 3; ++i )
+	{
+		if ( !IsFinite( vecReasonable[i] ) )
+			vecReasonable[i] = -( MAX_COORD_FLOAT - 0.0625f );
+		else
+			vecReasonable[i] = Max( Min( vecReasonable[i], MAX_COORD_FLOAT - 0.0625f ), -( MAX_COORD_FLOAT - 0.0625f ) );
+	}
+
+	if ( vecPosition != vecReasonable )
+	{
+		DevWarning( "%s: Unreasonable position for root physics object. Removing. Original Position (%f, %f, %f) vs. Reasonable (%f, %f, %f). [classname: %s, name: %s]\n", __FUNCTION__,
+			vecPosition.x, vecPosition.y, vecPosition.z, vecReasonable.x, vecReasonable.y, vecReasonable.z, GetClassname(), pRootObject->GetName() );
+		UTIL_Remove( this );
+		return;
+	}
+#line 238
 
 	// JAY: Reset collision relationships
 	RagdollSetupCollisions( m_ragdoll, modelinfo->GetVCollide( GetModelIndex() ), GetModelIndex() );
@@ -1273,6 +1300,30 @@ static void SyncAnimatingWithPhysics( CBaseAnimating *pAnimating )
 	
 CBaseAnimating *CreateServerRagdollSubmodel( CBaseAnimating *pOwner, const char *pModelName, const Vector &position, const QAngle &angles, int collisionGroup, const Vector &vecForce )
 {
+	float flMaxForce = RandomFloat( 1024.0f, 2048.0f );
+
+	bool bValid = vecForce.IsValid();
+	Vector vecClampedForce;
+	if ( ( vecForce.x == FLT_MAX && vecForce.y == FLT_MAX && vecForce.z == FLT_MAX ) || !bValid )
+	{
+		vecClampedForce = vec3_origin;
+	}
+	else
+	{
+		float flLength = vecForce.Length();
+		if ( flLength <= 0.0f )
+		{
+			vecClampedForce = vec3_origin;
+		}
+		else
+		{
+			vecClampedForce = vecForce;
+			VectorNormalize( vecClampedForce );
+			vecClampedForce *= MIN( flLength, flMaxForce );
+		}
+	}
+
+#line 1276
 	CRagdollProp *pRagdoll = (CRagdollProp *)CBaseEntity::CreateNoSpawn( "prop_ragdoll", position, angles, pOwner );
 	pRagdoll->SetModelName( AllocPooledString( pModelName ) );
 	pRagdoll->SetModel( STRING(pRagdoll->GetModelName()) );
@@ -1285,9 +1336,12 @@ CBaseAnimating *CreateServerRagdollSubmodel( CBaseAnimating *pOwner, const char 
 	// HACKHACK: don't want this parent anymore
 	pRagdoll->SetParent( NULL );
 
+	CBaseAnimating::CloneModelFx( pOwner, pRagdoll, false );
+
 	memcpy( pBoneToWorldNext, pBoneToWorld, sizeof(pBoneToWorld) );
 
-	pRagdoll->InitRagdoll( vecForce, -1, vec3_origin, pBoneToWorld, pBoneToWorldNext, 0.1, collisionGroup, true );
+	pRagdoll->InitRagdoll( vecClampedForce, -1, position, pBoneToWorld, pBoneToWorldNext, 0.1, collisionGroup, true, true );
+#line 1291
 	return pRagdoll;
 }
 
@@ -1571,6 +1625,30 @@ void CRagdollPropAttached::InitRagdollAttached(
 
 CRagdollProp *CreateServerRagdollAttached( CBaseAnimating *pAnimating, const Vector &vecForce, int forceBone, int collisionGroup, IPhysicsObject *pAttached, CBaseAnimating *pParentEntity, int boneAttach, const Vector &originAttached, int parentBoneAttach, const Vector &boneOrigin )
 {
+	float flMaxForce = RandomFloat( 1024.0f, 2048.0f );
+
+	bool bValid = vecForce.IsValid();
+	Vector vecClampedForce;
+	if ( ( vecForce.x == FLT_MAX && vecForce.y == FLT_MAX && vecForce.z == FLT_MAX ) || !bValid )
+	{
+		vecClampedForce = vec3_origin;
+	}
+	else
+	{
+		float flLength = vecForce.Length();
+		if ( flLength <= 0.0f )
+		{
+			vecClampedForce = vec3_origin;
+		}
+		else
+		{
+			vecClampedForce = vecForce;
+			VectorNormalize( vecClampedForce );
+			vecClampedForce *= MIN( flLength, flMaxForce );
+		}
+	}
+
+#line 1574
 	// Return immediately if the model doesn't have a vcollide
 	if ( modelinfo->GetVCollide( pAnimating->GetModelIndex() ) == NULL )
 		return NULL;
@@ -1581,7 +1659,7 @@ CRagdollProp *CreateServerRagdollAttached( CBaseAnimating *pAnimating, const Vec
 	pRagdoll->InitRagdollAnimation();
 	matrix3x4_t pBoneToWorld[MAXSTUDIOBONES];
 	pAnimating->SetupBones( pBoneToWorld, BONE_USED_BY_ANYTHING );
-	pRagdoll->InitRagdollAttached( pAttached, vecForce, forceBone, pBoneToWorld, pBoneToWorld, 0.1, collisionGroup, pParentEntity, boneAttach, boneOrigin, parentBoneAttach, originAttached );
+	pRagdoll->InitRagdollAttached( pAttached, vecClampedForce, forceBone, pBoneToWorld, pBoneToWorld, 0.1, collisionGroup, pParentEntity, boneAttach, boneOrigin, parentBoneAttach, originAttached );
 	
 	return pRagdoll;
 }

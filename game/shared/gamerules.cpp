@@ -587,11 +587,15 @@ void CGameRules::FrameUpdatePostEntityThink()
 
 // Hook into the convar from the engine
 ConVar skill( "skill", "1" );
+ConVar skill_puzzle( "skill_puzzle", "2" );
+#line 575
 
 void CGameRules::Think()
 {
 	GetVoiceGameMgr()->Update( gpGlobals->frametime );
 	SetSkillLevel( skill.GetInt() );
+	SetSkillPuzzleLevel( skill_puzzle.GetInt() );
+#line 580
 
 	if ( log_verbose_enable.GetBool() )
 	{

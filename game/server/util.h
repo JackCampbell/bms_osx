@@ -333,6 +333,7 @@ enum soundlevel_t;
 
 // Drops an entity onto the floor
 int			UTIL_DropToFloor( CBaseEntity *pEntity, unsigned int mask, CBaseEntity *pIgnore = NULL );
+void		UTIL_CustomExplosion( CBaseEntity *pAttacker, const Vector &vecOrigin, const QAngle &angles, float flDamage, float flRadius, int iDamageType, const char *pszParticle, const char *pszParticleWater, const char *pszSound, const char *pszSoundWater );
 
 // Returns false if any part of the bottom of the entity is off an edge that is not a staircase.
 bool		UTIL_CheckBottom( CBaseEntity *pEntity, ITraceFilter *pTraceFilter, float flStepSize );

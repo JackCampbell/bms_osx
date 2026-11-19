@@ -195,6 +195,8 @@ private:
 	DECLARE_DATADESC();
 
 	bool OnControls( CBaseEntity *pTest );
+	virtual int UpdateTransmitState();
+	virtual int ShouldTransmit( const CCheckTransmitInfo *pInfo );
 	bool HasController( void );
 
 	CBaseEntity *FindTarget( string_t targetName, CBaseEntity *pActivator );
