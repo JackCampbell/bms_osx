@@ -1137,7 +1137,7 @@ void CNihiBallz::Spawn( void )
 		m_takedamage = DAMAGE_NO;
 		m_nRenderMode = kRenderEnvironmental;
 		m_fTimeToActivate = -1.0f;
-		m_nNumShockwaves = myParams.numShockwaves;
+		m_nNumShockwaves.Set( myParams.numShockwaves );
 		m_iShockwavesIndex = 0;
 		break;
 
