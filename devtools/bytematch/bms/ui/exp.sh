@@ -7,7 +7,7 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=$(cd "$HERE/../../../.." && pwd)
-IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0}
+IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0}
 LOG=$SRC/obj_logs/build_$1.log; TU=$2; ALT=$3; MOD=$4; shift 4
 line=$(grep -E "^echo \"---- $TU ----\"" "$LOG" | head -1 | sed -E 's/^echo "[^"]*"; mkdir -p [^ ]+ && //')
 [ -n "$line" ] || { echo "no compile command for $TU in $LOG" >&2; exit 1; }
