@@ -19,3 +19,13 @@ devtools/bytematch/bms/cb-world/pending/foreign-headers.patch` restores them. Me
 
 Also for bms-cb-ai-r3: `ai_basecolleague.cpp` has its own copy of `CNPC_AlienSlave` ("Declared by cb-npc1's
 npc_alien_slave.cpp, which has no header yet"); include `npc_alien_slave.h` once the npc1 patch lands.
+
+## `cb-world-server-movelinear-table.patch` (bms-server-r2)
+
+Retail's `DT_FuncMoveLinear` (bms-headers-r2 `headers-r2-README.md`): the table goes in `func_movelinear.cpp` (retail
+puts `ServerClassInit<DT_FuncMoveLinear>` there, not in this lane's `func_movelinear_shared.cpp`), and
+`m_netWaterMaterial` is a 255-byte `CNetworkString` (retail buffer length 0xff; the client's `char[255]` agrees).
+Against bms-server-r2 323fed92. Measured with it applied: `ServerClassInit<DT_FuncMoveLinear>` exact,
+`func_movelinear.cpp` 26 / 36. Still missing from that file (Crowbar additions, not in the patch): the `WaterMaterial`
+keyfield and the `TeleportToTarget` / `ResetPosition` inputs (`datatables/cpp/server_srv/func_movelinear.cpp` has
+retail's datadesc order), and a `SendProxy_CropFlagsToConveyorFlagBitsLength` that retail keeps just before the table.
