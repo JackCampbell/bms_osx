@@ -887,7 +887,7 @@ C_BlackMesaPlayer::C_BlackMesaPlayer() :
 	m_recoilStartTime = 0.0f;
 	m_angUnknown1934.Init();
 	m_flUnknown1940 = 0.0f;
-	m_iLastKillStreak = 0;
+	m_flSpawnTime = 0;
 	m_flLastTimeHitEnemyPlayer = 0.0f;
 	m_iUnknown19e8 = 0;
 	m_iUnknown19ec = 0;
@@ -932,36 +932,93 @@ void C_BlackMesaPlayer::DoAnimationEvent( PlayerAnimEvent_t event, int nData )
 	m_PlayerAnimState->DoAnimationEvent( event, nData );
 }
 
-void C_BlackMesaPlayer::Virtual_290a40( void )
+float C_BlackMesaPlayer::GetSpawnTime( void ) const
 {
+	return m_flSpawnTime;
 }
 
-void C_BlackMesaPlayer::Virtual_28a580( void )
+void C_BlackMesaPlayer::UpdateCollisionBounds( void )
 {
+	SetCollisionBounds( GetPlayerMins(), GetPlayerMaxs() );
 }
 
-void C_BlackMesaPlayer::Virtual_28a0b0( void )
+surfacedata_t *C_BlackMesaPlayer::GetLadderSurface( const Vector &origin )
 {
+	return BaseClass::GetLadderSurface( origin );
 }
 
-void C_BlackMesaPlayer::Virtual_289fe0( void )
+const QAngle &C_BlackMesaPlayer::GetAnimEyeAngles( void )
 {
+	return m_angEyeAngles;
 }
 
-void C_BlackMesaPlayer::Virtual_28a5f0( void )
+Activity C_BlackMesaPlayer::TranslateActivity( Activity baseAct, bool *pRequired )
 {
+	C_BaseCombatWeapon *pWeapon = GetActiveWeapon();
+	if ( pWeapon )
+	{
+		baseAct = pWeapon->ActivityOverride( baseAct, pRequired );
+	}
+	else
+	{
+		if ( pRequired )
+			*pRequired = false;
+
+		switch ( baseAct )
+		{
+	case ACT_MP_STAND_IDLE:	baseAct = ACT_BMMP_IDLE; break;
+	case ACT_MP_CROUCH_IDLE: baseAct = ACT_BMMP_CROUCH_IDLE; break;
+	case ACT_MP_RUN:		baseAct = ACT_BMMP_RUN; break;
+	case ACT_MP_CROUCHWALK:	baseAct = ACT_BMMP_WALK_CROUCH; break;
+	case ACT_MP_JUMP_START:	baseAct = ACT_BMMP_JUMP_START; break;
+	case ACT_MP_JUMP_FLOAT:	baseAct = ACT_BMMP_JUMP_FLOAT; break;
+	case ACT_MP_JUMP_LAND:	baseAct = ACT_BMMP_JUMP_LAND_NOWEAPON; break;
+	case ACT_MP_SWIM:		baseAct = ACT_BMMP_SWIM; break;
+		}
+	}
+
+	return baseAct;
 }
 
-void C_BlackMesaPlayer::Virtual_28a000( void )
+bool C_BlackMesaPlayer::FlashlightIsOn( void )
 {
+	return IsEffectActive( EF_DIMLIGHT );
 }
 
-void C_BlackMesaPlayer::Virtual_28a6a0( void )
+bool C_BlackMesaPlayer::FlashlightTurnOn( bool bPlaySound )
 {
+	if ( !m_bFlashlightEnabled )
+		return false;
+
+	if ( m_lifeState != LIFE_ALIVE || !IsSuitEquipped() )
+		return false;
+
+	if ( IsEffectActive( EF_DIMLIGHT ) )
+		return false;
+
+	AddEffects( EF_DIMLIGHT );
+
+	if ( bPlaySound )
+	{
+		CPASAttenuationFilter filter( this );
+		EmitSound( filter, entindex(), "HL2Player.FlashlightOn" );
+	}
+
+	return true;
 }
 
-void C_BlackMesaPlayer::Virtual_28a7c0( void )
+void C_BlackMesaPlayer::FlashlightTurnOff( bool bPlaySound )
 {
+	if ( IsEffectActive( EF_DIMLIGHT ) )
+	{
+		RemoveEffects( EF_DIMLIGHT );
+
+		if ( IsAlive() && bPlaySound )
+		{
+			CPASAttenuationFilter filter( this );
+			EmitSound( filter, entindex(), "HL2Player.FlashLightOff" );
+		}
+	}
 }
 
 #endif // CLIENT_DLL
