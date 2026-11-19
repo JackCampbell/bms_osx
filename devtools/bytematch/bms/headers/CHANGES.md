@@ -1040,6 +1040,20 @@ New lane bms-gameui-basemod (Portal 2 BaseModUI-style menus in GameUI):
 `common/GameUI/cvarslider.h`. Neither changes code in TUs that don't use them.
 Landed as filed.
 
+### 66. `CPotteryWheelPanel` CS:GO methods, `AnimationController::m_sVisible`
+
+bms-ui-r2 (0cea42d6): the updated `ui-matsys-controls-bms` adds, on top of
+(58), CS:GO's `CPotteryWheelPanel::OnMouseDoublePressed` (overrides Panel
+slot 107, no new slot), `SetGridColor( int, int, int )` and
+`SetParentMouseNotify( bool )` (the bitfield was already there from 37);
+`ui-animationcontroller-visible` adds Crowbar's `UtlSymId_t m_sVisible` after
+`m_sModelPos` (retail ctor stores it at +0x1b2, which was padding; no layout
+change). Its current `vgui2/` sources use all of them, so only the "after"
+side compiles there: detached bms-ui-r2 0cea42d6 (tree `u`, int-3's
+makefiles) with this branch's headers, matched against GameUI.so:
+`potterywheelpanel.o` 102 / 102 found exact (the four new methods included),
+`mdlpanel.o` 71 / 72, `AnimationController.o` 103 / 105. Landed as filed.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
