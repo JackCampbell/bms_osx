@@ -3943,21 +3943,22 @@ void CNewRenderer::RenderShadows()
 				pFace->m_nUpdateCount = 0;
 				if ( !pFace->m_bRendered )
 				{
-					if ( pFace->m_nShadowType == NEWLIGHT_SHADOW_STATIONARY )
+					switch ( pFace->m_nShadowType )
 					{
+					case NEWLIGHT_SHADOW_STATIONARY:
 						pFace->m_bState[0] = false;
 						pFace->m_bState[1] = false;
 						pFace->m_bState[2] = true;
 						pFace->m_bState[3] = false;
 						pFace->m_bState[4] = true;
-					}
-					else if ( pFace->m_nShadowType == NEWLIGHT_SHADOW_STATIC )
-					{
+						break;
+					case NEWLIGHT_SHADOW_STATIC:
 						pFace->m_bState[0] = false;
 						pFace->m_bState[1] = false;
 						pFace->m_bState[2] = false;
 						pFace->m_bState[3] = false;
 						pFace->m_bState[4] = false;
+						break;
 					}
 					pFace->m_bRendered = true;
 				}
