@@ -27,7 +27,7 @@ public:
 	virtual float		GetAutoAimScale( void ) const = 0;
 	virtual void		Repopulate( void ) = 0;
 	virtual CBaseEntity	*GetBestAutoAimCandidate( CBasePlayer *pPlayer, Vector &vecAim, float flMaxDist, float flMaxDot ) const = 0;
-	virtual void		GetAutoAimCandidates( CUtlVector< EHANDLE > &candidates ) const = 0;
+	virtual bool		GetAutoAimCandidates( CUtlVector< EHANDLE > &candidates ) const = 0;
 	virtual float		GetAutoAimScore( const Vector &vecSrc, const Vector &vecDir, const Vector &vecTarget, CBaseEntity *pTarget, float flMaxDist, CBaseCombatWeapon *pWeapon ) const = 0;
 };
 

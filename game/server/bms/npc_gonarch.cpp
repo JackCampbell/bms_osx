@@ -3235,7 +3235,7 @@ public:
 			}
 
 			// If we hit an antlion, don't stop, but kill it
-			if ( pEntity->Classify() == CLASS_ANTLION )
+			if ( pEntity->Classify() == CLASS_ICHTHYOSAUR )
 			{
 				CBaseEntity *pGuard = (CBaseEntity*)EntityFromEntityHandle( m_pPassEnt );
 				ApplyChargeDamage( pGuard, pEntity, pEntity->GetHealth() );

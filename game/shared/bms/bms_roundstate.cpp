@@ -5,13 +5,14 @@
 //=============================================================================//
 
 #include "cbase.h"
+#ifndef CLIENT_DLL
 #include "bms_roundstate.h"
 #include "bm_mp_gamerules.h"
 #include "bms_mp_statistics.h"
-
+#endif
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
+#ifndef CLIENT_DLL
 
 extern ConVar mp_timelimit;
 
@@ -101,3 +102,4 @@ bool CBM_GameRulesStateRound::IsStateDone( void )
 
 	return BaseClass::IsStateDone();
 }
+#endif // !CLIENT_DLL

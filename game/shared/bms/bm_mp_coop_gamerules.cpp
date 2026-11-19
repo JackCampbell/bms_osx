@@ -5,13 +5,14 @@
 //=============================================================================//
 
 #include "cbase.h"
+#ifndef CLIENT_DLL
 #include "bm_mp_coop_gamerules.h"
 #include "bm_mp_teamplay_gamerules.h"
 #include "coop/director.h"
-
+#endif
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
+#ifndef CLIENT_DLL
 extern ConVar friendlyfire;
 
 REGISTER_GAMERULES_CLASS( CBM_MP_Coop_GameRules );
@@ -114,3 +115,4 @@ void CBM_MP_Coop_GameRules::OnStateLeave( EBM_MP_GameRulesStates state )
 		m_pDirector->OnRoundEnd();
 	}
 }
+#endif // !CLIENT_DLL

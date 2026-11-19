@@ -51,3 +51,27 @@ your side. Re-run the layout checker for it after merging.
   disable `IN_JUMP` (0x2000) and `IN_FORWARD|IN_BACK|IN_LEFT|IN_RIGHT` (0x4000) through
   `DisableButtons`, so client prediction must see them too.
 - `CBeam::BeamDamage` default damage type is -1 (server-only body).
+
+## bms-cb-ai-r3 (bms/ai_behavior_assault_shared.cpp, bms/ai_basemarine.cpp)
+
+`CAI_AssaultBehavior` now has retail's 96-slot vtable (ai_behavior_assault.h: Crowbar made every
+public method virtual, plus `virtual bool ShouldTakeCoverFromSound( CSound * )` after
+`UnlockRallyPoint`). That alone takes ai_behavior_assault_shared.o from 101 to 124 of 129 exact.
+Take `server-r2-cb-ai-assault-shouldtakecover.patch`: the base body moves out of line (retail
+0x576b30 is in .text, and CAI_MarineAssaultBehavior's override calls it rather than inlining
+`return true`), `SelectSchedule` asks it about `GetOuter()->GetBestSound()` before
+`SCHED_TAKE_COVER_FROM_BEST_SOUND` (exact), and the marine override returns false for
+`SOUND_CONTEXT_MORTAR` sounds before calling the base (retail 0x576800). The header hunk is
+this lane's file; apply it with the rest and this lane will take the same line when it merges you.
+Still differing: `GetClassScheduleIdSpace`/`GetSchedulingErrorName` (retail reaches the
+schedule-id-space static through the GOT), `IsValidShootPosition`, `CAI_AssaultGoal::InputBeginAssault`.
+
+## bms-client-r2 (precacher)
+
+game/shared/precache_register.{h,cpp} are now CS:GO's resource precacher (Kisak 9cec48ae; retail
+client.so has the same CPrecacheRegister game system, LevelInitPreEntity 165 bytes with
+`materials->CacheUsedMaterials()`). The old macros now come from tier2/resourceprecacher.h and
+register `CResourcePrecacher` objects that only run through the game system. On the client:
+add `IGameSystem::Add( g_pPrecacheRegister );` in cdll_client_int.cpp (CS:GO does it in Init) and
+drop `CPrecacheRegister::Precache();` from c_world.cpp; a client-only no-op `Precache()` in the
+header keeps c_world.cpp compiling until then (remove it after, tell this lane).

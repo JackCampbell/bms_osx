@@ -10,6 +10,8 @@
 #pragma once
 #endif
 
+#ifndef CLIENT_DLL
+
 DECLARE_AUTO_LIST( iRocketTargetAutoList );
 
 class CEnvLaserDot : public CBaseEntity, public iRocketTargetAutoList
@@ -34,5 +36,7 @@ protected:
 	Vector		m_vecNormal;
 	EHANDLE		m_hTargetEnt;
 };
+
+#endif // !CLIENT_DLL
 
 #endif // ENV_LASER_DOT_H

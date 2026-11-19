@@ -190,18 +190,18 @@ public:
 	virtual void	BeginScheduleSelection();
 	virtual void	EndScheduleSelection();
 	
-	bool HasHitRallyPoint() { return m_bHitRallyPoint; }
-	bool HasHitAssaultPoint() { return m_bHitAssaultPoint; }
+	virtual bool HasHitRallyPoint() { return m_bHitRallyPoint; }
+	virtual bool HasHitAssaultPoint() { return m_bHitAssaultPoint; }
 
-	void ClearAssaultPoint( void );
-	void OnHitAssaultPoint( void );
-	bool PollAssaultCue( void );
-	void ReceiveAssaultCue( AssaultCue_t cue );
-	bool HasAssaultCue( void ) { return m_AssaultCue != CUE_NO_ASSAULT; }
-	bool AssaultHasBegun();
+	virtual void ClearAssaultPoint( void );
+	virtual void OnHitAssaultPoint( void );
+	virtual bool PollAssaultCue( void );
+	virtual void ReceiveAssaultCue( AssaultCue_t cue );
+	virtual bool HasAssaultCue( void ) { return m_AssaultCue != CUE_NO_ASSAULT; }
+	virtual bool AssaultHasBegun();
 
-	CAssaultPoint *FindAssaultPoint( string_t iszAssaultPointName );
-	void SetAssaultPoint( CAssaultPoint *pAssaultPoint );
+	virtual CAssaultPoint *FindAssaultPoint( string_t iszAssaultPointName );
+	virtual void SetAssaultPoint( CAssaultPoint *pAssaultPoint );
 
 	void GatherConditions( void );
 	void StartTask( const Task_t *pTask );
@@ -209,26 +209,26 @@ public:
 	void BuildScheduleTestBits();
 	int TranslateSchedule( int scheduleType );
 	void OnStartSchedule( int scheduleType );
-	void ClearSchedule( const char *szReason );
+	virtual void ClearSchedule( const char *szReason );
 
-	void InitializeBehavior();
-	void SetParameters( string_t rallypointname, AssaultCue_t assaultcue, int rallySelectMethod );
-	void SetParameters( CBaseEntity *pRallyEnt, AssaultCue_t assaultcue );
+	virtual void InitializeBehavior();
+	virtual void SetParameters( string_t rallypointname, AssaultCue_t assaultcue, int rallySelectMethod );
+	virtual void SetParameters( CBaseEntity *pRallyEnt, AssaultCue_t assaultcue );
 
-	bool IsAllowedToDivert( void );
+	virtual bool IsAllowedToDivert( void );
 	bool IsValidShootPosition( const Vector &vLocation, CAI_Node *pNode, CAI_Hint const *pHint );
 	float GetMaxTacticalLateralMovement( void );
 
 	void UpdateOnRemove();
 
-	bool OnStrictAssault( void	);
-	bool UpdateForceCrouch( void );
-	bool IsForcingCrouch( void );
-	bool IsUrgent( void );
+	virtual bool OnStrictAssault( void	);
+	virtual bool UpdateForceCrouch( void );
+	virtual bool IsForcingCrouch( void );
+	virtual bool IsUrgent( void );
 
-	CRallyPoint *FindBestRallyPointInRadius( const Vector &vecCenter, float flRadius );;
+	virtual CRallyPoint *FindBestRallyPointInRadius( const Vector &vecCenter, float flRadius );;
 
-	void Disable( void ) { m_AssaultCue = CUE_NO_ASSAULT; m_bHitRallyPoint = false; m_bHitAssaultPoint = false; }
+	virtual void Disable( void ) { m_AssaultCue = CUE_NO_ASSAULT; m_bHitRallyPoint = false; m_bHitAssaultPoint = false; }
 
 	enum
 	{
@@ -271,7 +271,8 @@ public:
 	CHandle<CRallyPoint> m_hRallyPoint;
 
 public:
-	void			UnlockRallyPoint( void );
+	virtual void	UnlockRallyPoint( void );
+	virtual bool	ShouldTakeCoverFromSound( CSound *pSound ) { return true; }
 
 private:
 	void			OnScheduleChange();
