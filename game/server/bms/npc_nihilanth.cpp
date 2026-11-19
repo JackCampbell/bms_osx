@@ -4901,11 +4901,9 @@ bool CNPC_Nihilanth::IsPhysicsObjectAvailableToBeSelected( const CBaseEntity *pO
 			CNPC_Xontroller *pXontroller = dynamic_cast<CNPC_Xontroller *>( pEntity );
 			if ( pXontroller )
 			{
-				// m_selectedTelekinesisObjectsList (0xff0) until cb-npc3-npc2-xontroller-friend-nihilanth.patch lands
-				CUtlVector<EHANDLE> &list = *(CUtlVector<EHANDLE> *)( (byte *)pXontroller + 0xff0 );
-				for ( int i = 0; i < list.Count(); i++ )
+				for ( int i = 0; i < pXontroller->m_selectedTelekinesisObjectsList.Count(); i++ )
 				{
-					if ( list[i] == pObject )
+					if ( pXontroller->m_selectedTelekinesisObjectsList[i] == pObject )
 						return false;
 				}
 			}
