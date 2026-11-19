@@ -5,6 +5,9 @@
 #include "ai_behavior.h"
 #include "ai_baseflyer.h"
 #include "ai_squadslot.h"
+#include "ai_squad.h"
+#include "ai_localnavigator.h"
+#include "npcevent.h"
 #include "ai_behavior_assault.h"
 #include "ai_utils.h"
 #include "dopplereffecthelper.h"
@@ -249,9 +252,85 @@ void CNPC_AlienController::UpdateOnRemove()
 	BaseClass::UpdateOnRemove();
 }
 
-void CNPC_AlienController::HandleAnimEvent( animevent_t* a0 )
+void CNPC_AlienController::HandleAnimEvent( animevent_t *pEvent )
 {
-	BaseClass::HandleAnimEvent( a0 );
+	int nEvent = pEvent->Event();
+
+	if ( nEvent == AE_CONTROLLER_GLOW_START )
+	{
+		if ( !stricmp( pEvent->options, "head" ) )
+		{
+			DispatchParticleEffect( "controller_head_glow", PATTACH_POINT_FOLLOW, this, "brain" );
+		}
+		else if ( !stricmp( pEvent->options, "hand" ) )
+		{
+			DispatchParticleEffect( "controller_hands_glow", PATTACH_POINT_FOLLOW, this, "handLeft" );
+			DispatchParticleEffect( "controller_hands_glow", PATTACH_POINT_FOLLOW, this, "handRight" );
+		}
+		else
+		{
+			DispatchParticleEffect( "controller_head_glow", PATTACH_POINT_FOLLOW, this, "brain" );
+			DispatchParticleEffect( "controller_hands_glow", PATTACH_POINT_FOLLOW, this, "handLeft" );
+			DispatchParticleEffect( "controller_hands_glow", PATTACH_POINT_FOLLOW, this, "handRight" );
+		}
+
+		if ( GetTask()->iTask == TASK_CONTROLLER_TAKE_OWNERSHIP_OVER_SELECTED_SLAVE )
+			TakeOwnershipOverSelectedSlave();
+	}
+	else if ( nEvent == AE_CONTROLLER_GLOW_STOP )
+	{
+		StopParticleEffects( this );
+	}
+	else if ( nEvent == AE_CONTROLLER_LIFT_OBJ )
+	{
+	}
+	else if ( nEvent == AE_CONTROLLER_THROW_OBJ )
+	{
+		if ( !m_hChosenThrowObj )
+			return;
+
+		StopParticleEffects( m_hChosenThrowObj );
+
+		CBaseEntity *pEnemy = GetEnemy();
+		if ( !pEnemy )
+			return;
+
+		Vector vecDir = pEnemy->EyePosition() - m_hChosenThrowObj->CollisionProp()->WorldSpaceCenter();
+		VectorNormalize( vecDir );
+		Vector vecVelocity = vecDir * 2500.0f;
+
+		ThrowSound();
+		SetNextAttack( 1.0f );
+
+		CBreakableProp *pProp = dynamic_cast< CBreakableProp * >( m_hChosenThrowObj.Get() );
+		if ( pProp )
+		{
+			pProp->OnPhysGunDrop( NULL, LAUNCHED_BY_CANNON );
+			pProp->SetInteraction( PROPINTER_PHYSGUN_FIRST_BREAK );
+		}
+
+		IPhysicsObject *pPhysObj = m_hChosenThrowObj->VPhysicsGetObject();
+		if ( pPhysObj )
+		{
+			pPhysObj->EnableDrag( false );
+			pPhysObj->SetVelocity( &vecVelocity, NULL );
+			pPhysObj->ApplyForceCenter( vecVelocity * pPhysObj->GetMass() );
+		}
+	}
+	else if ( nEvent == AE_NPC_BODYDROP_LIGHT )
+	{
+		animevent_t event = *pEvent;
+		if ( event.type & AE_TYPE_NEWEVENTSYSTEM )
+			reinterpret_cast< unsigned short * >( &event.event )[1] = NPC_EVENT_BODYDROP_LIGHT;
+		else
+			event.event = NPC_EVENT_BODYDROP_LIGHT;
+
+		BaseClass::HandleAnimEvent( &event );
+	}
+	else
+	{
+		BaseClass::HandleAnimEvent( pEvent );
+	}
 }
 
 void CNPC_AlienController::PopulatePoseParameters()
@@ -291,6 +370,82 @@ void CNPC_AlienController::OnScheduleChange()
 
 int CNPC_AlienController::SelectSchedule()
 {
+	if ( BehaviorSelectSchedule() )
+		return BaseClass::SelectSchedule();
+
+	CBaseEntity *pEnemy;
+	if ( RandomFloat( 0, 1 ) < sk_controller_random_object_lift_chance.GetFloat() && m_controlledAlienSlavesList.Count() == 0 && ( pEnemy = GetEnemy() ) != NULL )
+	{
+		Vector vecEyes = GetAbsOrigin() + GetViewOffset();
+		Vector vecEnemyEyes = pEnemy->GetAbsOrigin() + pEnemy->GetViewOffset();
+
+		CBaseEntity *pCandidates[ MAX_SPHERE_QUERY ];
+		int nCandidates = 0;
+
+		CBaseEntity *pEnt;
+		for ( CEntitySphereQuery sphere( GetAbsOrigin(), 512, 0, PARTITION_ENGINE_SOLID_EDICTS ); ( pEnt = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+		{
+			if ( pEnt->GetMoveType() != MOVETYPE_VPHYSICS || !pEnt->VPhysicsGetObject() )
+				continue;
+
+			IPhysicsObject *pPhysObj = pEnt->VPhysicsGetObject();
+			float flMass = pPhysObj->GetMass();
+			if ( flMass > 120.0f || flMass < 10.0f )
+				continue;
+
+			Vector vecCenter;
+			VectorTransform( pPhysObj->GetMassCenterLocalSpace(), pEnt->EntityToWorldTransform(), vecCenter );
+
+			Vector vecDir = vecCenter - vecEyes;
+			VectorNormalize( vecDir );
+
+			trace_t tr;
+			UTIL_TraceLine( vecEyes, vecEyes + vecDir * 8192, MASK_VISIBLE_AND_NPCS, this, COLLISION_GROUP_NONE, &tr );
+			if ( tr.m_pEnt != pEnt )
+				continue;
+
+			vecDir = vecEnemyEyes - vecCenter;
+			VectorNormalize( vecDir );
+
+			UTIL_TraceLine( vecCenter, vecCenter + vecDir * 8192, MASK_SHOT_HULL, pEnt, COLLISION_GROUP_NONE, &tr );
+			if ( tr.m_pEnt != pEnemy )
+				continue;
+
+			bool bTaken = false;
+			CBaseEntity *pOther;
+			for ( CEntitySphereQuery controllers( GetAbsOrigin(), 768, FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pOther = controllers.GetCurrentEntity() ) != NULL; controllers.NextEntity() )
+			{
+				CNPC_AlienController *pController = dynamic_cast< CNPC_AlienController * >( pOther );
+				if ( pController && pController->m_hChosenThrowObj == pEnt )
+				{
+					bTaken = true;
+					break;
+				}
+			}
+
+			if ( !bTaken )
+				pCandidates[ nCandidates++ ] = pEnt;
+		}
+
+		if ( nCandidates )
+			m_hChosenThrowObj = pCandidates[ RandomInt( 0, nCandidates - 1 ) ];
+	}
+
+	if ( m_hChosenThrowObj )
+	{
+		if ( !m_pPhysicsController )
+			m_pPhysicsController = physenv->CreateMotionController( this );
+
+		if ( m_pPhysicsController && OccupyStrategySlot( SQUAD_SLOT_SPECIAL_ATTACK ) )
+		{
+			m_hCurTarget = m_hChosenThrowObj.Get();
+			return SCHED_CONTROLLER_PHYS_OBJECT;
+		}
+	}
+
+	if ( RandomFloat( 0, 1 ) < sk_controller_take_ownership_over_slaves_chance.GetFloat() || m_controlledAlienSlavesList.Count() > 0 )
+		return SCHED_CONTROLLER_TAKE_CONTROL_OVER_SLAVES;
+
 	return BaseClass::SelectSchedule();
 }
 
@@ -302,14 +457,311 @@ int CNPC_AlienController::TranslateSchedule( int scheduleType )
 	return BaseClass::TranslateSchedule( scheduleType );
 }
 
-void CNPC_AlienController::StartTask( Task_t const* a0 )
+void CNPC_AlienController::StartTask( const Task_t *pTask )
 {
-	BaseClass::StartTask( a0 );
+	switch ( pTask->iTask )
+	{
+	case TASK_GET_PATH_TO_ENEMY:
+		if ( GetEnemy() && GetNavigator()->SetRandomGoal( GetEnemy()->GetAbsOrigin(), m_flFarAttackDistance ) )
+		{
+			Vector vecGoal = GetNavigator()->GetCurWaypointPos();
+			ValidateGoalPosition( vecGoal );
+
+			AI_NavGoal_t goal( GOALTYPE_LOCATION, vecGoal, ACT_FLY );
+			if ( GetNavigator()->SetGoal( goal ) )
+			{
+				TaskComplete();
+				return;
+			}
+		}
+
+		BaseClass::StartTask( pTask );
+		break;
+
+	case TASK_WAIT_FOR_MOVEMENT:
+		m_flTaskTime = gpGlobals->curtime;
+		BaseClass::StartTask( pTask );
+		break;
+
+	case TASK_RANGE_ATTACK1:
+		{
+			PlanNewAttackAltitude();
+
+			Activity activity = (Activity)ACT_CONTROLLER_ATTACK_HANDS;
+			if ( random->RandomInt( 1, 10 ) > 4 )
+			{
+				Vector vecOrigin = GetAbsOrigin();
+				trace_t tr;
+				UTIL_TraceHull( vecOrigin, vecOrigin + Vector( 0, 0, 256 ), NAI_Hull::Mins( GetHullType() ), NAI_Hull::Maxs( GetHullType() ), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
+				if ( tr.fraction >= 1.0f && !tr.allsolid && !tr.startsolid )
+				{
+					activity = ( random->RandomInt( 1, 10 ) < 5 ) ? (Activity)ACT_CONTROLLER_ATTACK_HEAD : (Activity)ACT_CONTROLLER_ATTACK_BOTH;
+				}
+			}
+
+			int iLayer = AddGesture( activity );
+			if ( !IsValidLayer( iLayer ) )
+			{
+				TaskFail( "Gesture Failed" );
+				return;
+			}
+
+			SetLayerWeight( iLayer, 1.0f );
+			SetLayerPriority( iLayer, 1 );
+
+			float flRestInterval = random->RandomFloat( 2.5f, 4.0f );
+			if ( GetSquad() )
+			{
+				int nMembers = clamp( GetSquad()->NumMembers(), 0, 4 );
+				if ( nMembers > 0 )
+					flRestInterval += random->RandomFloat( 0, nMembers );
+			}
+
+			AttackSound();
+
+			if ( activity == ACT_CONTROLLER_ATTACK_HEAD || activity == ACT_CONTROLLER_ATTACK_BOTH )
+			{
+				float flDuration = GetLayerDuration( iLayer );
+				float flMinRest = ( flDuration - 0.35f ) / sk_controller_max_large_eballs.GetFloat() + random->RandomFloat( 0.05f, 0.1f );
+				float flMaxRest = ( flDuration - 0.35f ) / sk_controller_max_large_eballs.GetFloat() + random->RandomFloat( 0.05f, 0.1f );
+				m_BallRegulator[1].SetParameters( sk_controller_max_large_eballs.GetInt(), sk_controller_max_large_eballs.GetInt(), flMinRest, flMaxRest );
+				m_BallRegulator[1].SetRestInterval( flRestInterval, flRestInterval );
+				m_BallRegulator[1].FireNoEarlierThan( gpGlobals->curtime + 0.35f );
+			}
+
+			if ( activity == ACT_CONTROLLER_ATTACK_HANDS || activity == ACT_CONTROLLER_ATTACK_BOTH )
+			{
+				float flDuration = GetLayerDuration( iLayer );
+				float flMinRest = ( flDuration - 0.25f ) / sk_controller_max_small_eballs.GetFloat() + random->RandomFloat( 0.05f, 0.1f );
+				float flMaxRest = ( flDuration - 0.25f ) / sk_controller_min_small_eballs.GetFloat() + random->RandomFloat( 0.05f, 0.1f );
+				m_BallRegulator[0].SetParameters( sk_controller_min_small_eballs.GetInt(), sk_controller_max_small_eballs.GetInt(), flMinRest, flMaxRest );
+				m_BallRegulator[0].SetRestInterval( flRestInterval, flRestInterval );
+				m_BallRegulator[0].FireNoEarlierThan( gpGlobals->curtime + 0.25f );
+			}
+		}
+		break;
+
+	case TASK_CONTROLLER_GET_PATH_AWAY_FROM_OBJ:
+		{
+			if ( !m_hChosenThrowObj )
+			{
+				TaskFail( "Conditions Failed" );
+				return;
+			}
+
+			Vector vecCover;
+			if ( FindCoverPosInRadius( m_hChosenThrowObj, GetAbsOrigin(), CoverRadius(), &vecCover ) )
+			{
+				ValidateGoalPosition( vecCover );
+
+				AI_NavGoal_t goal( GOALTYPE_LOCATION, vecCover, ACT_FLY );
+				GetNavigator()->SetGoal( goal, AIN_NO_PATH_TASK_FAIL );
+				m_vSavePosition = vecCover;
+				m_flMoveWaitFinished = gpGlobals->curtime + pTask->flTaskData;
+			}
+
+			TaskComplete();
+		}
+		break;
+
+	case TASK_CONTROLLER_OBJ_LIFT:
+		{
+			if ( !m_hChosenThrowObj )
+			{
+				TaskFail( "Conditions Failed" );
+				return;
+			}
+
+			int iLayer = AddGesture( (Activity)ACT_CONTROLLER_ATTACK_LIFT );
+			if ( !IsValidLayer( iLayer ) )
+			{
+				TaskFail( "Conditions Failed" );
+				return;
+			}
+
+			DispatchParticleEffect( "controller_obj_lift", PATTACH_ABSORIGIN_FOLLOW, m_hChosenThrowObj );
+			LiftSound();
+
+			m_pPhysicsController->AttachObject( m_hChosenThrowObj->VPhysicsGetObject(), true );
+			m_pPhysicsController->WakeObjects();
+
+			SetLayerWeight( iLayer, 1.0f );
+			SetLayerPriority( iLayer, 1 );
+			SetLayerDuration( iLayer, GetChosenThrowObjectLiftDuration() );
+		}
+		break;
+
+	case TASK_CONTROLLER_OBJ_THROW:
+		if ( !m_hChosenThrowObj )
+		{
+			TaskFail( "Conditions Failed" );
+			return;
+		}
+
+		m_hCurTarget = NULL;
+		SetActivity( (Activity)ACT_CONTROLLER_ATTACK_THROW );
+		break;
+
+	case TASK_CONTROLLER_FIND_AND_SELECT_SLAVE:
+		{
+			if ( m_controlledAlienSlavesList.Count() >= sk_controller_maximum_controlled_slaves_count.GetInt() )
+			{
+				TaskFail( "All slots for controller are busy!" );
+				return;
+			}
+
+			m_hSelectedSlave = NULL;
+
+			CNPC_Xort *pSlaves[ MAX_SPHERE_QUERY ];
+			int nSlaves = 0;
+
+			CBaseEntity *pEnt;
+			for ( CEntitySphereQuery sphere( GetAbsOrigin(), 512, FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEnt = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+			{
+				CNPC_Xort *pXort = dynamic_cast< CNPC_Xort * >( pEnt );
+				if ( pXort && FVisible( pXort ) && pXort->GetXortState() != CNPC_Xort::XORT_STATE_POSSESSED && pXort->IsAlive() )
+					pSlaves[ nSlaves++ ] = pXort;
+			}
+
+			if ( nSlaves )
+				m_hSelectedSlave = pSlaves[ RandomInt( 0, nSlaves - 1 ) ];
+
+			SetTarget( m_hSelectedSlave );
+
+			if ( !m_hSelectedSlave )
+			{
+				TaskFail( "No one to take control over!" );
+				return;
+			}
+
+			TaskComplete();
+		}
+		break;
+
+	case TASK_CONTROLLER_TAKE_OWNERSHIP_OVER_SELECTED_SLAVE:
+		{
+			if ( !CanTakeOwnershipOverSelectedSlave() )
+			{
+				TaskFail( "Cannot to take ownership over selected slave!" );
+				return;
+			}
+
+			int iLayer = AddGesture( (Activity)ACT_CONTROLLER_ATTACK_HANDS );
+			if ( !IsValidLayer( iLayer ) )
+			{
+				TaskFail( "Gesture for taking control failed!" );
+				return;
+			}
+
+			SetLayerWeight( iLayer, 1.0f );
+			SetLayerPriority( iLayer, 1 );
+		}
+		break;
+
+	default:
+		BaseClass::StartTask( pTask );
+		break;
+	}
 }
 
-void CNPC_AlienController::RunTask( Task_t const* a0 )
+void CNPC_AlienController::RunTask( const Task_t *pTask )
 {
-	BaseClass::RunTask( a0 );
+	switch ( pTask->iTask )
+	{
+	case TASK_WAIT_FOR_MOVEMENT:
+		{
+			float flDist = ( GetNavigator()->GetGoalPos() - GetAbsOrigin() ).Length();
+			float flTimeout = clamp( sk_controller_wait_for_movement_timeout.GetFloat(), 0.0f, 60.0f );
+			if ( flDist < NAI_Hull::Width( GetHullType() ) * 1.5f || flDist < NAI_Hull::Height( GetHullType() ) * 1.5f || gpGlobals->curtime - m_flTaskTime >= flTimeout )
+			{
+				TaskComplete();
+				return;
+			}
+
+			BaseClass::RunTask( pTask );
+		}
+		break;
+
+	case TASK_RANGE_ATTACK1:
+		if ( GetEnemy() && GetEnemy()->IsAlive() )
+		{
+			if ( !GetNavigator()->IsGoalActive() )
+			{
+				if ( ( GetSquad() && GetSquad()->NumMembers() >= 2 && GetNavigator()->SetRadialGoal( GetEnemyLKP(), WorldSpaceCenter(), random->RandomInt( m_flNearAttackDistance, m_flFarAttackDistance ), random->RandomInt( 0, 360 ), 64, true, true ) ) ||
+					GetNavigator()->SetRandomGoal( m_flFarAttackDistance ) )
+				{
+					Vector vecGoal = GetNavigator()->GetCurWaypointPos();
+					ValidateGoalPosition( vecGoal );
+
+					AI_NavGoal_t goal( GOALTYPE_LOCATION, vecGoal, ACT_FLY );
+					GetNavigator()->SetGoal( goal, AIN_NO_PATH_TASK_FAIL );
+				}
+			}
+
+			OverrideMove( GetAnimTimeInterval() );
+			GetMotor()->SetIdealYawToTargetAndUpdate( FInAimCone( GetEnemy()->GetAbsOrigin() ) ? GetEnemy()->GetAbsOrigin() : GetEnemyLKP(), 2.0f );
+
+			if ( IsPlayingGesture( (Activity)ACT_CONTROLLER_ATTACK_HEAD ) || IsPlayingGesture( (Activity)ACT_CONTROLLER_ATTACK_BOTH ) )
+			{
+				if ( !m_BallRegulator[1].IsInRestInterval() && m_BallRegulator[1].ShouldShoot() )
+					OnBallAttack( 1 );
+
+				if ( !IsPlayingGesture( (Activity)ACT_CONTROLLER_ATTACK_BOTH ) )
+					return;
+			}
+
+			if ( IsPlayingGesture( (Activity)ACT_CONTROLLER_ATTACK_HANDS ) || IsPlayingGesture( (Activity)ACT_CONTROLLER_ATTACK_BOTH ) )
+			{
+				if ( !m_BallRegulator[0].IsInRestInterval() && m_BallRegulator[0].ShouldShoot() )
+					OnBallAttack( 0 );
+
+				return;
+			}
+		}
+
+		TaskComplete();
+		break;
+
+	case TASK_CONTROLLER_OBJ_LIFT:
+		if ( !m_hChosenThrowObj )
+		{
+			TaskFail( "Conditions Failed" );
+			return;
+		}
+
+		if ( IsPlayingGesture( (Activity)ACT_CONTROLLER_ATTACK_LIFT ) )
+		{
+			if ( GetChosenThrowObjectLiftDuration() > 1.0f )
+				OverrideMove( GetAnimTimeInterval() );
+			return;
+		}
+
+		TaskComplete();
+		break;
+
+	case TASK_CONTROLLER_OBJ_THROW:
+		if ( !m_hChosenThrowObj )
+		{
+			TaskFail( "Conditions Failed" );
+			return;
+		}
+
+		if ( IsActivityFinished() )
+		{
+			m_hChosenThrowObj = NULL;
+			TaskComplete();
+		}
+		break;
+
+	case TASK_CONTROLLER_TAKE_OWNERSHIP_OVER_SELECTED_SLAVE:
+		if ( !IsPlayingGesture( (Activity)ACT_CONTROLLER_ATTACK_HANDS ) )
+			TaskComplete();
+		break;
+
+	default:
+		BaseClass::RunTask( pTask );
+		break;
+	}
 }
 
 void CNPC_AlienController::TaskFail( AI_TaskFailureCode_t code )
@@ -388,14 +840,43 @@ void CNPC_AlienController::ThrowSound()
 	EmitSound( "npc_sounds_alien_controller.Throw" );
 }
 
-bool CNPC_AlienController::MovementCost( int a0, Vector const& a1, Vector const& a2, int a3, int a4, float* a5 )
+bool CNPC_AlienController::MovementCost( int moveType, const Vector &vecStart, const Vector &vecEnd, int iSrcNode, int iDestNode, float *pCost )
 {
-	return BaseClass::MovementCost( a0, a1, a2, a3, a4, a5 );
+	if ( m_hChosenThrowObj && GetEnemy() )
+	{
+		Vector vecMove = vecEnd - vecStart;
+		VectorNormalize( vecMove );
+
+		Vector vecThrow = GetEnemy()->GetAbsOrigin() - m_hChosenThrowObj->GetAbsOrigin();
+		VectorNormalize( vecThrow );
+
+		*pCost *= CrossProduct( vecThrow, vecMove ).Length() * 16.0f;
+	}
+	return BaseClass::MovementCost( moveType, vecStart, vecEnd, iSrcNode, iDestNode, pCost );
 }
 
-bool CNPC_AlienController::OverrideMove( float a0 )
+bool CNPC_AlienController::OverrideMove( float flInterval )
 {
-	return BaseClass::OverrideMove( a0 );
+	BaseClass::OverrideMove( flInterval );
+
+	if ( GetSquad() && GetEnemy() )
+	{
+		AISquadIter_t iter;
+		for ( CAI_BaseNPC *pMember = GetSquad()->GetFirstMember( &iter ); pMember; pMember = GetSquad()->GetNextMember( &iter ) )
+		{
+			if ( pMember->IsAlive() && pMember != this )
+			{
+				GetLocalNavigator()->AddObstacle( pMember->GetAbsOrigin() + pMember->GetAbsVelocity() * flInterval, m_flNearAttackDistance, AIMST_AVOID_OBJECT );
+			}
+		}
+	}
+
+	if ( GetCurrentTarget() && GetCurrentTarget()->VPhysicsGetObject() )
+	{
+		GetLocalNavigator()->AddObstacle( GetCurrentTarget()->GetAbsOrigin(), sk_controller_enemy_avoidance_distance.GetFloat(), AIMST_AVOID_OBJECT );
+	}
+
+	return true;
 }
 
 int CNPC_AlienController::RangeAttack1Conditions( float flDot, float flDist )
@@ -411,19 +892,81 @@ int CNPC_AlienController::RangeAttack1Conditions( float flDot, float flDist )
 
 	return COND_CAN_RANGE_ATTACK1;
 }
-void CNPC_AlienController::ValidateGoalPosition( Vector& a0 )
+void CNPC_AlienController::ValidateGoalPosition( Vector &vecGoal )
 {
-	BaseClass::ValidateGoalPosition( a0 );
+	if ( GetCurrentTarget() )
+	{
+		float flDist = Lerp( 0.5f, m_flNearAttackDistance, m_flFarAttackDistance );
+		Vector vecDir = vecGoal - GetCurrentTarget()->GetAbsOrigin();
+		vecDir.z = 0;
+		VectorNormalize( vecDir );
+		vecGoal += vecDir * ( random->RandomInt( -1, 1 ) * flDist );
+		vecGoal.z += m_flNearAttackDistance;
+	}
+
+	if ( ShouldAvoidPosition( vecGoal ) && GetCurrentTarget() )
+	{
+		DevMsg( 3, "FORCING BACKWARDS MOVEMENT AND LANDING\n" );
+		float flDist = Lerp( 0.5f, m_flNearAttackDistance, m_flFarAttackDistance );
+		Vector vecDir = vecGoal - GetCurrentTarget()->GetAbsOrigin();
+		vecDir.z = 0;
+		VectorNormalize( vecDir );
+		vecGoal += vecDir * ( random->RandomInt( -1, 0 ) * flDist );
+		vecGoal.z += GetCurrentTarget()->GetAbsOrigin().z + 150.0f;
+	}
+	BaseClass::ValidateGoalPosition( vecGoal );
+
+	if ( GetCurrentTarget() )
+	{
+		vecGoal.z = GetCurrentTarget()->GetAbsOrigin().z + m_flFlightAltitude;
+	}
 }
 
-void CNPC_AlienController::ComputeIdealPosition( Vector& a0 )
+void CNPC_AlienController::ComputeIdealPosition( Vector &vecIdeal )
 {
-	BaseClass::ComputeIdealPosition( a0 );
+	if ( GetNavigator() && GetNavigator()->IsGoalActive() )
+	{
+		BaseClass::ComputeIdealPosition( vecIdeal );
+		m_vSavePosition = vecIdeal;
+	}
+
+	if ( vecIdeal == Vector( FLT_MAX, FLT_MAX, FLT_MAX ) || !vecIdeal.IsValid() )
+	{
+		vecIdeal = GetAbsOrigin();
+		m_vSavePosition = vecIdeal;
+	}
+
+	vecIdeal = m_vSavePosition;
+	vecIdeal.z += TableCos( gpGlobals->curtime * 8.0f ) * 192.0f;
 }
 
-void CNPC_AlienController::ComputeLinearVelocity( float const& a0 )
+void CNPC_AlienController::ComputeLinearVelocity( const float &flInterval )
 {
-	BaseClass::ComputeLinearVelocity( a0 );
+	Vector vecAccel;
+	BaseClass::ComputeLinearAcceleration( vecAccel );
+
+	Vector vecVelocity;
+	BaseClass::ComputeLinearVelocity( vecAccel, flInterval, vecVelocity );
+
+	trace_t tr;
+	UTIL_TraceHull( GetAbsOrigin(), GetAbsOrigin() + vecVelocity, NAI_Hull::Mins( GetHullType() ), NAI_Hull::Maxs( GetHullType() ), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
+	if ( tr.fraction < 1.0f )
+	{
+		Vector vecPush = tr.plane.normal * ( ( vecVelocity * ( 1.0f - tr.fraction ) * flInterval ).Length() / flInterval );
+		if ( vecPush.z < 0.0f )
+		{
+			float flFloor = GetFloorZ( GetAbsOrigin() );
+			if ( fabs( GetAbsOrigin().z - flFloor ) < 36.0f )
+				vecPush.z = 0.0f;
+		}
+
+		VectorNormalize( vecPush );
+		Vector vecDir = -vecPush;
+		float flSpeed = clamp( vecVelocity.Length(), 100.0f, 400.0f );
+		vecVelocity += ( vecDir - 2.0f * DotProduct( vecDir, tr.plane.normal ) * tr.plane.normal ) * flSpeed;
+	}
+
+	SetAbsVelocity( vecVelocity );
 }
 
 bool CNPC_AlienController::ShouldAvoidPosition( const Vector &vecPos )
@@ -571,10 +1114,11 @@ void CNPC_AlienController::InputThrowObject( inputdata_t &inputdata )
 
 float CNPC_AlienController::GetChosenThrowObjectMass() const
 {
-	if ( !m_hChosenThrowObj )
+	CBaseEntity *pObj = m_hChosenThrowObj;
+	if ( !pObj )
 		return 0.0f;
 
-	IPhysicsObject *pPhysObj = m_hChosenThrowObj->VPhysicsGetObject();
+	IPhysicsObject *pPhysObj = pObj->VPhysicsGetObject();
 	if ( !pPhysObj )
 		return 0.0f;
 

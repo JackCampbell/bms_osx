@@ -31,3 +31,14 @@ Patches in this directory named `cb-npc1-*.patch` (shared headers; npc1 measured
 - bms-cb-npc1-r2 f4090f74: `npc_gonarch.cpp` now tests `CLASS_ICHTHYOSAUR` (value 25, same as the alias) in its
   charge trace filter. No file in this lane's list uses `CLASS_ANTLION` any more, so the
   `CLASS_ANTLION = CLASS_ICHTHYOSAUR` alias in `game/server/baseentity.h` can be removed.
+
+## For bms-cb-ai-r3: `inline` on four CAI_BaseAviator<> methods (`cb-npc1-cb-ai-aviator-inline.patch`)
+
+- Retail inlines `BaseClass::OverrideMove`, `BaseClass::ComputeIdealPosition`, `ComputeLinearAcceleration` and the
+  three-argument `ComputeLinearVelocity` into the alien controller's overrides. Without `inline` GCC rejects them on
+  `max-inline-insns-auto` (not the unit budget: `inline-unit-growth=200` changes nothing), so the controller's
+  `OverrideMove`/`ComputeIdealPosition`/`ComputeLinearVelocity` stay 120-1150 bytes short. Out-of-line copies are
+  still emitted (vtable), and the controller's 140 tail functions stay exact.
+- Measured (bms-cb-npc1-r2, scout image): ai_basehelicopter tail 41 -> 42 of 49, npc_xontroller own 75 -> 76 of
+  111, alien controller +2 own (`OverrideMove` and `ComputeIdealPosition` near instead of different); ai_baseflyer,
+  npc_osprey, npc_protozoan, npc_apache unchanged.
