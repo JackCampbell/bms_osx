@@ -58,3 +58,23 @@ public:
 	}
 };
 #define shaderDynamicTest_hsl_filmgrain_pass1_ps20b 0
+
+static const ShaderComboInformation_t s_StaticComboArray_hsl_filmgrain_pass1_ps20b[1] = 
+{
+	{ "CONVERT_TO_SRGB", 0, 1 },
+};
+static const ShaderComboSemantics_t hsl_filmgrain_pass1_ps20b_combos =
+{
+	"hsl_filmgrain_pass1_ps20b", NULL, 0, s_StaticComboArray_hsl_filmgrain_pass1_ps20b, 1 
+};
+
+class ConstructMe_hsl_filmgrain_pass1_ps20b
+{
+public:
+	ConstructMe_hsl_filmgrain_pass1_ps20b()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &hsl_filmgrain_pass1_ps20b_combos );
+	}
+};
+
+static ConstructMe_hsl_filmgrain_pass1_ps20b s_ConstructMe_hsl_filmgrain_pass1_ps20b;

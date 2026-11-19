@@ -232,6 +232,27 @@ public:
 		m_bBLENDTINTBYBASEALPHA = true;
 #endif
 	}
+private:
+	int m_nCASCADED_SHADOW_MAPPING;
+#ifdef _DEBUG
+	bool m_bCASCADED_SHADOW_MAPPING;
+#endif
+public:
+	void SetCASCADED_SHADOW_MAPPING( int i )
+	{
+		Assert( i >= 0 && i <= 0 );
+		m_nCASCADED_SHADOW_MAPPING = i;
+#ifdef _DEBUG
+		m_bCASCADED_SHADOW_MAPPING = true;
+#endif
+	}
+	void SetCASCADED_SHADOW_MAPPING( bool i )
+	{
+		m_nCASCADED_SHADOW_MAPPING = i ? 1 : 0;
+#ifdef _DEBUG
+		m_bCASCADED_SHADOW_MAPPING = true;
+#endif
+	}
 public:
 	vertexlit_and_unlit_generic_bump_ps20_Static_Index( )
 	{
@@ -279,16 +300,20 @@ public:
 		m_bBLENDTINTBYBASEALPHA = false;
 #endif // _DEBUG
 		m_nBLENDTINTBYBASEALPHA = 0;
+#ifdef _DEBUG
+		m_bCASCADED_SHADOW_MAPPING = true;
+#endif // _DEBUG
+		m_nCASCADED_SHADOW_MAPPING = 0;
 	}
 	int GetIndex()
 	{
 		// Asserts to make sure that we aren't using any skipped combinations.
 		// Asserts to make sure that we are setting all of the combination vars.
 #ifdef _DEBUG
-		bool bAllStaticVarsDefined = m_bCUBEMAP && m_bDIFFUSELIGHTING && m_bLIGHTWARPTEXTURE && m_bSELFILLUM && m_bSELFILLUMFRESNEL && m_bNORMALMAPALPHAENVMAPMASK && m_bHALFLAMBERT && m_bFLASHLIGHT && m_bDETAILTEXTURE && m_bDETAIL_BLEND_MODE && m_bBLENDTINTBYBASEALPHA;
+		bool bAllStaticVarsDefined = m_bCUBEMAP && m_bDIFFUSELIGHTING && m_bLIGHTWARPTEXTURE && m_bSELFILLUM && m_bSELFILLUMFRESNEL && m_bNORMALMAPALPHAENVMAPMASK && m_bHALFLAMBERT && m_bFLASHLIGHT && m_bDETAILTEXTURE && m_bDETAIL_BLEND_MODE && m_bBLENDTINTBYBASEALPHA && m_bCASCADED_SHADOW_MAPPING;
 		Assert( bAllStaticVarsDefined );
 #endif // _DEBUG
-		return ( 24 * m_nCUBEMAP ) + ( 48 * m_nDIFFUSELIGHTING ) + ( 96 * m_nLIGHTWARPTEXTURE ) + ( 192 * m_nSELFILLUM ) + ( 384 * m_nSELFILLUMFRESNEL ) + ( 768 * m_nNORMALMAPALPHAENVMAPMASK ) + ( 1536 * m_nHALFLAMBERT ) + ( 3072 * m_nFLASHLIGHT ) + ( 6144 * m_nDETAILTEXTURE ) + ( 12288 * m_nDETAIL_BLEND_MODE ) + ( 86016 * m_nBLENDTINTBYBASEALPHA ) + 0;
+		return ( 24 * m_nCUBEMAP ) + ( 48 * m_nDIFFUSELIGHTING ) + ( 96 * m_nLIGHTWARPTEXTURE ) + ( 192 * m_nSELFILLUM ) + ( 384 * m_nSELFILLUMFRESNEL ) + ( 768 * m_nNORMALMAPALPHAENVMAPMASK ) + ( 1536 * m_nHALFLAMBERT ) + ( 3072 * m_nFLASHLIGHT ) + ( 6144 * m_nDETAILTEXTURE ) + ( 12288 * m_nDETAIL_BLEND_MODE ) + ( 86016 * m_nBLENDTINTBYBASEALPHA ) + ( 172032 * m_nCASCADED_SHADOW_MAPPING ) + 0;
 	}
 };
 #define shaderStaticTest_vertexlit_and_unlit_generic_bump_ps20 psh_forgot_to_set_static_CUBEMAP + psh_forgot_to_set_static_DIFFUSELIGHTING + psh_forgot_to_set_static_LIGHTWARPTEXTURE + psh_forgot_to_set_static_SELFILLUM + psh_forgot_to_set_static_SELFILLUMFRESNEL + psh_forgot_to_set_static_NORMALMAPALPHAENVMAPMASK + psh_forgot_to_set_static_HALFLAMBERT + psh_forgot_to_set_static_FLASHLIGHT + psh_forgot_to_set_static_DETAILTEXTURE + psh_forgot_to_set_static_DETAIL_BLEND_MODE + psh_forgot_to_set_static_BLENDTINTBYBASEALPHA + 0
@@ -378,6 +403,48 @@ public:
 		m_bAMBIENT_LIGHT = true;
 #endif
 	}
+private:
+	int m_nCSM_MODE;
+#ifdef _DEBUG
+	bool m_bCSM_MODE;
+#endif
+public:
+	void SetCSM_MODE( int i )
+	{
+		Assert( i >= 0 && i <= 0 );
+		m_nCSM_MODE = i;
+#ifdef _DEBUG
+		m_bCSM_MODE = true;
+#endif
+	}
+	void SetCSM_MODE( bool i )
+	{
+		m_nCSM_MODE = i ? 1 : 0;
+#ifdef _DEBUG
+		m_bCSM_MODE = true;
+#endif
+	}
+private:
+	int m_nCSM_DEFERRED;
+#ifdef _DEBUG
+	bool m_bCSM_DEFERRED;
+#endif
+public:
+	void SetCSM_DEFERRED( int i )
+	{
+		Assert( i >= 0 && i <= 0 );
+		m_nCSM_DEFERRED = i;
+#ifdef _DEBUG
+		m_bCSM_DEFERRED = true;
+#endif
+	}
+	void SetCSM_DEFERRED( bool i )
+	{
+		m_nCSM_DEFERRED = i ? 1 : 0;
+#ifdef _DEBUG
+		m_bCSM_DEFERRED = true;
+#endif
+	}
 public:
 	vertexlit_and_unlit_generic_bump_ps20_Dynamic_Index()
 	{
@@ -397,16 +464,65 @@ public:
 		m_bAMBIENT_LIGHT = false;
 #endif // _DEBUG
 		m_nAMBIENT_LIGHT = 0;
+#ifdef _DEBUG
+		m_bCSM_MODE = false;
+#endif // _DEBUG
+		m_nCSM_MODE = 0;
+#ifdef _DEBUG
+		m_bCSM_DEFERRED = false;
+#endif // _DEBUG
+		m_nCSM_DEFERRED = 0;
 	}
 	int GetIndex()
 	{
 		// Asserts to make sure that we aren't using any skipped combinations.
 		// Asserts to make sure that we are setting all of the combination vars.
 #ifdef _DEBUG
-		bool bAllDynamicVarsDefined = m_bPIXELFOGTYPE && m_bWRITEWATERFOGTODESTALPHA && m_bNUM_LIGHTS && m_bAMBIENT_LIGHT;
+		bool bAllDynamicVarsDefined = m_bPIXELFOGTYPE && m_bWRITEWATERFOGTODESTALPHA && m_bNUM_LIGHTS && m_bAMBIENT_LIGHT && m_bCSM_MODE && m_bCSM_DEFERRED;
 		Assert( bAllDynamicVarsDefined );
 #endif // _DEBUG
-		return ( 1 * m_nPIXELFOGTYPE ) + ( 2 * m_nWRITEWATERFOGTODESTALPHA ) + ( 4 * m_nNUM_LIGHTS ) + ( 12 * m_nAMBIENT_LIGHT ) + 0;
+		return ( 1 * m_nPIXELFOGTYPE ) + ( 2 * m_nWRITEWATERFOGTODESTALPHA ) + ( 4 * m_nNUM_LIGHTS ) + ( 12 * m_nAMBIENT_LIGHT ) + ( 24 * m_nCSM_MODE ) + ( 24 * m_nCSM_DEFERRED ) + 0;
 	}
 };
 #define shaderDynamicTest_vertexlit_and_unlit_generic_bump_ps20 psh_forgot_to_set_dynamic_PIXELFOGTYPE + psh_forgot_to_set_dynamic_WRITEWATERFOGTODESTALPHA + psh_forgot_to_set_dynamic_NUM_LIGHTS + psh_forgot_to_set_dynamic_AMBIENT_LIGHT + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_vertexlit_and_unlit_generic_bump_ps20[6] = 
+{
+	{ "PIXELFOGTYPE", 0, 1 },
+	{ "WRITEWATERFOGTODESTALPHA", 0, 1 },
+	{ "NUM_LIGHTS", 0, 2 },
+	{ "AMBIENT_LIGHT", 0, 1 },
+	{ "CSM_MODE", 0, 0 },
+	{ "CSM_DEFERRED", 0, 0 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_vertexlit_and_unlit_generic_bump_ps20[12] = 
+{
+	{ "CUBEMAP", 0, 1 },
+	{ "DIFFUSELIGHTING", 0, 1 },
+	{ "LIGHTWARPTEXTURE", 0, 1 },
+	{ "SELFILLUM", 0, 1 },
+	{ "SELFILLUMFRESNEL", 0, 1 },
+	{ "NORMALMAPALPHAENVMAPMASK", 0, 1 },
+	{ "HALFLAMBERT", 0, 1 },
+	{ "FLASHLIGHT", 0, 1 },
+	{ "DETAILTEXTURE", 0, 1 },
+	{ "DETAIL_BLEND_MODE", 0, 6 },
+	{ "BLENDTINTBYBASEALPHA", 0, 1 },
+	{ "CASCADED_SHADOW_MAPPING", 0, 0 },
+};
+static const ShaderComboSemantics_t vertexlit_and_unlit_generic_bump_ps20_combos =
+{
+	"vertexlit_and_unlit_generic_bump_ps20", s_DynamicComboArray_vertexlit_and_unlit_generic_bump_ps20, 6, s_StaticComboArray_vertexlit_and_unlit_generic_bump_ps20, 12 
+};
+
+class ConstructMe_vertexlit_and_unlit_generic_bump_ps20
+{
+public:
+	ConstructMe_vertexlit_and_unlit_generic_bump_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &vertexlit_and_unlit_generic_bump_ps20_combos );
+	}
+};
+
+static ConstructMe_vertexlit_and_unlit_generic_bump_ps20 s_ConstructMe_vertexlit_and_unlit_generic_bump_ps20;

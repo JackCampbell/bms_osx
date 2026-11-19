@@ -1,0 +1,71 @@
+Request from bms-small-r2 to the build scripts (coordinator) for whole-file matching.
+
+- Retail was linked with the native i386 scout SDK (registry.gitlab.steamos.cloud/steamrt/scout/
+  sdk/i386, same gcc-4.8 "SteamRT 4.8.4-1ubuntu15~12.04+steamrt1.2+srt2"): retail's libgcc_eh
+  static is once_regsizes.8792, which only /usr/lib/gcc/i686-linux-gnu/4.8/libgcc_eh.a in the
+  i386 image has (the amd64 image's 4.8/32 copy is .8719). With IMAGE=.../sdk/i386:0.20221019.0
+  build_tree.sh works unchanged except image_env.sh, which must not copy the amd64-only SDL2
+  config header there (guard below). .strtab then matches.
+- interfaces as a static library linked after tier1 (CS:GO source_posix_base.vpc): new
+  interfaces/interfaces.vpc (in small-wf-tier1), projects.vgc entry, $Lib "$LIBPUBLIC\interfaces"
+  after tier1, interfaces.cpp removed from tier1.vpc, gen_makefiles.sh LIBS += interfaces.
+  Retail's member order then matches exactly.
+
+diff --git a/devtools/bytematch/bms/linux/gen_makefiles.sh b/devtools/bytematch/bms/linux/gen_makefiles.sh
+index 025c9f51..b1802819 100755
+--- a/devtools/bytematch/bms/linux/gen_makefiles.sh
++++ b/devtools/bytematch/bms/linux/gen_makefiles.sh
+@@ -43,7 +43,7 @@ MODULES="tier0 vstdlib engine dedicated datacache materialsystem studiorender vp
+   togl shaderapidx9 stdshader_dbg stdshader_dx9 vgui_dll vguimatsurface gameui serverbrowser
+   bsppack bugreporter_filequeue bugreporter_public serverplugin_empty sourcevr vtex_dll
+   video_services dedicated_main launcher_main"
+-LIBS="tier1 tier2 tier3 mathlib appframework bitmap vtf dmxloader choreoobjects bzip2
++LIBS="tier1 interfaces tier2 tier3 mathlib appframework bitmap vtf dmxloader choreoobjects bzip2
+   matsys_controls vgui_controls vgui_surfacelib shaderlib particles replay_common vpklib jpeglib
+   lzma raytrace ivp_physics havana_constraints hk_base hk_math ivp_compactbuilder"
+ SRVONLY="tier0 vstdlib engine dedicated datacache materialsystem studiorender vphysics
+diff --git a/devtools/bytematch/bms/linux/image_env.sh b/devtools/bytematch/bms/linux/image_env.sh
+index 829c3dfe..c017292a 100755
+--- a/devtools/bytematch/bms/linux/image_env.sh
++++ b/devtools/bytematch/bms/linux/image_env.sh
+@@ -5,8 +5,10 @@
+ # the compile line nor DW_AT_producer. scout ships libsdl2-dev for amd64 only; its config header is
+ # architecture-neutral (identical to the i386 one in the Steam Runtime libsdl2-dev packages), so
+ # expose it to -m32 compiles too.
+-mkdir -p /usr/include/i386-linux-gnu/SDL2
+-cp /usr/include/x86_64-linux-gnu/SDL2/_real_SDL_config.h /usr/include/i386-linux-gnu/SDL2/
++if [ -f /usr/include/x86_64-linux-gnu/SDL2/_real_SDL_config.h ]; then
++  mkdir -p /usr/include/i386-linux-gnu/SDL2
++  cp /usr/include/x86_64-linux-gnu/SDL2/_real_SDL_config.h /usr/include/i386-linux-gnu/SDL2/
++fi
+ export CPATH=/usr/include/SDL2
+ # -l<name> link inputs the image lacks as i386 dev symlinks (standins.sh syslib/), if mounted.
+ if [ -d /standins/syslib ]; then export LIBRARY_PATH=/standins/syslib; fi
+diff --git a/vpc_scripts/projects.vgc b/vpc_scripts/projects.vgc
+index b9152460..cd828660 100644
+--- a/vpc_scripts/projects.vgc
++++ b/vpc_scripts/projects.vgc
+@@ -1176,6 +1176,11 @@ $Project "tier1"
+ 	"tier1\tier1.vpc" 	[$WINDOWS || $X360||$POSIX]
+ }
+ 
++$Project "interfaces"
++{
++	"interfaces\interfaces.vpc" 	[$WINDOWS || $X360||$POSIX]
++}
++
+ $Project "tier2"
+ {
+ 	"tier2\tier2.vpc" 	[$WINDOWS||$X360||$POSIX]
+diff --git a/vpc_scripts/source_posix_base.vpc b/vpc_scripts/source_posix_base.vpc
+index 907a008c..230cf2a1 100644
+--- a/vpc_scripts/source_posix_base.vpc
++++ b/vpc_scripts/source_posix_base.vpc
+@@ -69,6 +69,7 @@ $Project
+ 	{
+ 		$ImpLib "$LIBPUBLIC\tier0"		[!$IS_LIB_PROJECT]
+ 		$Lib	"$LIBPUBLIC\tier1"		[!$IS_LIB_PROJECT]
++		$Lib	"$LIBPUBLIC\interfaces"	[!$IS_LIB_PROJECT]
+ 		$ImpLib "$LIBPUBLIC\vstdlib"	[!$IS_LIB_PROJECT]
+ 	}
+ }

@@ -58,3 +58,23 @@ public:
 	}
 };
 #define shaderDynamicTest_bufferclearobeystencil_vs20 0
+
+static const ShaderComboInformation_t s_StaticComboArray_bufferclearobeystencil_vs20[1] = 
+{
+	{ "USESCOLOR", 0, 1 },
+};
+static const ShaderComboSemantics_t bufferclearobeystencil_vs20_combos =
+{
+	"bufferclearobeystencil_vs20", NULL, 0, s_StaticComboArray_bufferclearobeystencil_vs20, 1 
+};
+
+class ConstructMe_bufferclearobeystencil_vs20
+{
+public:
+	ConstructMe_bufferclearobeystencil_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &bufferclearobeystencil_vs20_combos );
+	}
+};
+
+static ConstructMe_bufferclearobeystencil_vs20 s_ConstructMe_bufferclearobeystencil_vs20;

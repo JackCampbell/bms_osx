@@ -1517,6 +1517,7 @@ void IVP_SurfaceBuilder_Ledge_Soup::convert_ledges_to_templates(IVP_U_BigVector<
 	    p->k[0] = cpp_array[j].k[0];
 	    p->k[1] = cpp_array[j].k[1];
 	    p->k[2] = cpp_array[j].k[2];
+		p->hesse_val = 0;
 	    points.add(p);
 	    //p->print();
 	}

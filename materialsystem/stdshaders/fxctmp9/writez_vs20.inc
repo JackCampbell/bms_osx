@@ -83,3 +83,24 @@ public:
 	}
 };
 #define shaderDynamicTest_writez_vs20 vsh_forgot_to_set_dynamic_COMPRESSED_VERTS + vsh_forgot_to_set_dynamic_DOWATERFOG + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_writez_vs20[2] = 
+{
+	{ "COMPRESSED_VERTS", 0, 1 },
+	{ "DOWATERFOG", 0, 1 },
+};
+static const ShaderComboSemantics_t writez_vs20_combos =
+{
+	"writez_vs20", s_DynamicComboArray_writez_vs20, 2, NULL, 0 
+};
+
+class ConstructMe_writez_vs20
+{
+public:
+	ConstructMe_writez_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &writez_vs20_combos );
+	}
+};
+
+static ConstructMe_writez_vs20 s_ConstructMe_writez_vs20;

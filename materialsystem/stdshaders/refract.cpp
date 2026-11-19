@@ -39,6 +39,9 @@ BEGIN_VS_SHADER( Refract_DX90, "Help for Refract" )
 		SHADER_PARAM( MASKED, SHADER_PARAM_TYPE_BOOL, "0", "mask using dest alpha" )
 		SHADER_PARAM( VERTEXCOLORMODULATE, SHADER_PARAM_TYPE_BOOL, "0","Use the vertex color to effect refract color. alpha will adjust refract amount" )
 		SHADER_PARAM( FORCEALPHAWRITE, SHADER_PARAM_TYPE_BOOL, "0","Force the material to write alpha to the dest buffer" )
+		SHADER_PARAM( ENVMAPPARALLAXORIGIN, SHADER_PARAM_TYPE_VEC3, "[0 0 0]", "Center of the parallax box (the cubemap capture origin)" )
+		SHADER_PARAM( ENVMAPPARALLAXBOXMIN, SHADER_PARAM_TYPE_VEC3, "[-16777216 -16777216 -16777216]", "World-space AABB minimum of the correction box" )
+		SHADER_PARAM( ENVMAPPARALLAXBOXMAX, SHADER_PARAM_TYPE_VEC3, "[16777216 16777216 16777216]", "World-space AABB maximum of the correction box" )
 	END_SHADER_PARAMS
 // FIXME: doesn't support Fresnel!
 
@@ -68,6 +71,9 @@ BEGIN_VS_SHADER( Refract_DX90, "Help for Refract" )
 		info.m_nMasked = MASKED;
 		info.m_nVertexColorModulate = VERTEXCOLORMODULATE;
 		info.m_nForceAlphaWrite = FORCEALPHAWRITE;
+		info.m_nEnvmapParallaxOrigin = ENVMAPPARALLAXORIGIN;
+		info.m_nEnvmapParallaxBoxMin = ENVMAPPARALLAXBOXMIN;
+		info.m_nEnvmapParallaxBoxMax = ENVMAPPARALLAXBOXMAX;
 	}
 
 	SHADER_INIT_PARAMS()
@@ -96,7 +102,10 @@ BEGIN_VS_SHADER( Refract_DX90, "Help for Refract" )
 	{
 		Refract_DX9_Vars_t info;
 		SetupVars( info );
-		
+
+		if ( UsingGBuffer( params ) )
+			return;
+
 		// If ( snapshotting ) or ( we need to draw this frame )
 		bool bHasFlashlight = this->UsingFlashlight( params );
 		if ( ( pShaderShadow != NULL ) || ( bHasFlashlight == false ) )

@@ -142,7 +142,7 @@ class SendTable;
 
 // On the client .dll this creates a mapping between a classname and
 //  a client side class.  Probably could be templatized at some point.
-
+#define LINK_ENTITY_TO_CLASS_CLIENTONLY( localName, className ) LINK_ENTITY_TO_CLASS( localName, className )
 #define LINK_ENTITY_TO_CLASS( localName, className )						\
 	static C_BaseEntity *C##className##Factory( void )						\
 	{																		\

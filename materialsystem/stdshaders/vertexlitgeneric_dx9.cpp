@@ -12,6 +12,7 @@
 #include "cloak_blended_pass_helper.h"
 #include "flesh_interior_blended_pass_helper.h"
 #include "weapon_sheen_pass_helper.h"
+#include "bms_color_mod_pass_helper.h"
 
 
 BEGIN_VS_SHADER( VertexLitGeneric, "Help for VertexLitGeneric" )
@@ -136,6 +137,61 @@ BEGIN_VS_SHADER( VertexLitGeneric, "Help for VertexLitGeneric" )
 
 		SHADER_PARAM( BLENDTINTBYBASEALPHA, SHADER_PARAM_TYPE_BOOL, "0", "Use the base alpha to blend in the $color modulation")
 		SHADER_PARAM( BLENDTINTCOLOROVERBASE, SHADER_PARAM_TYPE_FLOAT, "0", "blend between tint acting as a multiplication versus a replace" )
+		SHADER_PARAM( COLORMODENABLED, SHADER_PARAM_TYPE_BOOL, "0", "Enable color modulation pass" )
+		SHADER_PARAM( COLORMASKTEXTURE, SHADER_PARAM_TYPE_TEXTURE, "", "Color mask texture" )
+		SHADER_PARAM( PRIMARYCOLOR, SHADER_PARAM_TYPE_COLOR, "[1 1 1]", "Primary color" )
+		SHADER_PARAM( SECONDARYCOLOR, SHADER_PARAM_TYPE_COLOR, "[1 1 1]", "Secondary color" )
+		SHADER_PARAM( TERTIARYCOLOR, SHADER_PARAM_TYPE_COLOR, "[1 1 1]", "Tertiary color" )
+		SHADER_PARAM( DISABLECSMLOOKUP, SHADER_PARAM_TYPE_BOOL, "0", "Force no CSM lookup/filter (faster)" )
+		SHADER_PARAM( HEIGHTMAP, SHADER_PARAM_TYPE_TEXTURE, "models/shadertest/shader1_normal", "height map" )
+		SHADER_PARAM( POMSCALE, SHADER_PARAM_TYPE_FLOAT, "0.1", "height scale of the pom Default 10" )
+		SHADER_PARAM( POMMINSAMPLES, SHADER_PARAM_TYPE_FLOAT, "10", "min samples for pom Default 10" )
+		SHADER_PARAM( POMMAXSAMPLES, SHADER_PARAM_TYPE_FLOAT, "100", "max samples for pom Default 100" )
+		SHADER_PARAM( POMSILHOUETTES, SHADER_PARAM_TYPE_BOOL, "0", "Turn On POM Silhouettes" )
+		SHADER_PARAM( minU, SHADER_PARAM_TYPE_FLOAT, "0", "min U for Silhouettes Clipping" )
+		SHADER_PARAM( maxU, SHADER_PARAM_TYPE_FLOAT, "1", "max U for Silhouettes Clipping" )
+		SHADER_PARAM( minV, SHADER_PARAM_TYPE_FLOAT, "0", "min V for Silhouettes Clipping" )
+		SHADER_PARAM( maxV, SHADER_PARAM_TYPE_FLOAT, "1", "max V for Silhouettes Clipping" )
+		SHADER_PARAM( TREESWAY, SHADER_PARAM_TYPE_INTEGER, "0", "" )
+		SHADER_PARAM( TREESWAYHEIGHT, SHADER_PARAM_TYPE_FLOAT, "1000", "" )
+		SHADER_PARAM( TREESWAYSTARTHEIGHT, SHADER_PARAM_TYPE_FLOAT, "0.2", "" )
+		SHADER_PARAM( TREESWAYRADIUS, SHADER_PARAM_TYPE_FLOAT, "300", "" )
+		SHADER_PARAM( TREESWAYSTARTRADIUS, SHADER_PARAM_TYPE_FLOAT, "0.1", "" )
+		SHADER_PARAM( TREESWAYSPEED, SHADER_PARAM_TYPE_FLOAT, "1", "" )
+		SHADER_PARAM( TREESWAYSPEEDHIGHWINDMULTIPLIER, SHADER_PARAM_TYPE_FLOAT, "2", "" )
+		SHADER_PARAM( TREESWAYSTRENGTH, SHADER_PARAM_TYPE_FLOAT, "10", "" )
+		SHADER_PARAM( TREESWAYSCRUMBLESPEED, SHADER_PARAM_TYPE_FLOAT, "0.1", "" )
+		SHADER_PARAM( TREESWAYSCRUMBLESTRENGTH, SHADER_PARAM_TYPE_FLOAT, "0.1", "" )
+		SHADER_PARAM( TREESWAYSCRUMBLEFREQUENCY, SHADER_PARAM_TYPE_FLOAT, "0.1", "" )
+		SHADER_PARAM( TREESWAYFALLOFFEXP, SHADER_PARAM_TYPE_FLOAT, "1.5", "" )
+		SHADER_PARAM( TREESWAYSCRUMBLEFALLOFFEXP, SHADER_PARAM_TYPE_FLOAT, "1.0", "" )
+		SHADER_PARAM( TREESWAYSPEEDLERPSTART, SHADER_PARAM_TYPE_FLOAT, "3", "" )
+		SHADER_PARAM( TREESWAYSPEEDLERPEND, SHADER_PARAM_TYPE_FLOAT, "6", "" )
+		SHADER_PARAM( SPECULARCOLOR, SHADER_PARAM_TYPE_COLOR, "[ 0 0 0 ]", "specular color" )
+		SHADER_PARAM( SPECULARGLOSS, SHADER_PARAM_TYPE_FLOAT, "0", "gloss" )
+		SHADER_PARAM( SPECMAP_MODE, SHADER_PARAM_TYPE_INTEGER, "0", "specmap mode" )
+		SHADER_PARAM( SPECMAP_TEXTURE, SHADER_PARAM_TYPE_TEXTURE, "0", "specmap texture" )
+		SHADER_PARAM( MOSS_ENABLE, SHADER_PARAM_TYPE_INTEGER, "0", "MOSS_ENABLE" )
+		SHADER_PARAM( MOSS_TEXTURE, SHADER_PARAM_TYPE_TEXTURE, "0", "MOSS_TEXTURE" )
+		SHADER_PARAM( MOSS_REF_DIRECTION, SHADER_PARAM_TYPE_VEC3, "[ 0 0 0 ]", "MOSS_REF_DIRECTION" )
+		SHADER_PARAM( MOSS_ANGLE_THETA, SHADER_PARAM_TYPE_FLOAT, "0", "MOSS_ANGLE_THETA" )
+		SHADER_PARAM( MOSS_ANGLE_PHI, SHADER_PARAM_TYPE_FLOAT, "0", "MOSS_ANGLE_PHI" )
+		SHADER_PARAM( MOSS_ANGLE_FALLOFF, SHADER_PARAM_TYPE_FLOAT, "0", "MOSS_ANGLE_FALLOFF" )
+		SHADER_PARAM( MOSS_BLEND_FACTOR, SHADER_PARAM_TYPE_FLOAT, "0", "MOSS_BLEND_FACTOR" )
+		SHADER_PARAM( MOSS_SCALE, SHADER_PARAM_TYPE_FLOAT, "1.0f", "MOSS_SCALE" )
+		SHADER_PARAM( ALPHATEST2, SHADER_PARAM_TYPE_BOOL, "0", "ALPHATEST2" )
+		SHADER_PARAM( ALPHATEST2_TEXTURE, SHADER_PARAM_TYPE_TEXTURE, "0", "ALPHATEST2_TEXTURE" )
+		SHADER_PARAM( WARPINDEX_DIFF, SHADER_PARAM_TYPE_INTEGER, "0", "WARPINDEX_DIFF" )
+		SHADER_PARAM( WARPINDEX_SPEC, SHADER_PARAM_TYPE_INTEGER, "0", "WARPINDEX_SPEC" )
+		SHADER_PARAM( WEB_SHADER, SHADER_PARAM_TYPE_INTEGER, "0", "WEB_SHADER" )
+		SHADER_PARAM( WEB_MASK_TEXTURE, SHADER_PARAM_TYPE_TEXTURE, "", "WEB_MASK_TEXTURE" )
+		SHADER_PARAM( WEB_BURN_FACTOR, SHADER_PARAM_TYPE_FLOAT, "0", "WEB_BURN_RATE" )
+		SHADER_PARAM( WEB_GLOW_THRESHOLD, SHADER_PARAM_TYPE_FLOAT, "0", "WEB_GLOW_THRESHOLD" )
+		SHADER_PARAM( WEB_GLOW_COLOR, SHADER_PARAM_TYPE_COLOR, "[ 0 0 0 ]", "WEB_GLOW_COLOR" )
+		SHADER_PARAM( HALFLAMBERT_GBUFFER_OFF, SHADER_PARAM_TYPE_FLOAT, "0", "HALFLAMBERT_GBUFFER_OFF" )
+		SHADER_PARAM( ENVMAPPARALLAXORIGIN, SHADER_PARAM_TYPE_VEC3, "[0 0 0]", "Center of the parallax box (the cubemap capture origin)" )
+		SHADER_PARAM( ENVMAPPARALLAXBOXMIN, SHADER_PARAM_TYPE_VEC3, "[-16777216 -16777216 -16777216]", "World-space AABB minimum of the correction box" )
+		SHADER_PARAM( ENVMAPPARALLAXBOXMAX, SHADER_PARAM_TYPE_VEC3, "[16777216 16777216 16777216]", "World-space AABB maximum of the correction box" )
 	END_SHADER_PARAMS
 
 	void SetupVars( VertexLitGeneric_DX9_Vars_t& info )
@@ -213,6 +269,56 @@ BEGIN_VS_SHADER( VertexLitGeneric, "Help for VertexLitGeneric" )
 		info.m_nSelfIllumMask = SELFILLUMMASK;
 		info.m_nBlendTintByBaseAlpha = BLENDTINTBYBASEALPHA;
 		info.m_nTintReplacesBaseColor = BLENDTINTCOLOROVERBASE;
+		info.m_nDisableCSMLookup = DISABLECSMLOOKUP;
+		info.m_nHeightMap = HEIGHTMAP;
+		info.m_nPOMScale = POMSCALE;
+		info.m_nPOMMaxSamples = POMMAXSAMPLES;
+		info.m_nPOMMinSamples = POMMINSAMPLES;
+		info.m_nPOMSilhouettes = POMSILHOUETTES;
+		info.m_nPOMMinU = minU;
+		info.m_nPOMMaxU = maxU;
+		info.m_nPOMMinV = minV;
+		info.m_nPOMMaxV = maxV;
+		info.m_nTreeSway = TREESWAY;
+		info.m_nTreeSwayHeight = TREESWAYHEIGHT;
+		info.m_nTreeSwayStartHeight = TREESWAYSTARTHEIGHT;
+		info.m_nTreeSwayRadius = TREESWAYRADIUS;
+		info.m_nTreeSwayStartRadius = TREESWAYSTARTRADIUS;
+		info.m_nTreeSwaySpeed = TREESWAYSPEED;
+		info.m_nTreeSwaySpeedHighWindMultiplier = TREESWAYSPEEDHIGHWINDMULTIPLIER;
+		info.m_nTreeSwayStrength = TREESWAYSTRENGTH;
+		info.m_nTreeSwayScrumbleSpeed = TREESWAYSCRUMBLESPEED;
+		info.m_nTreeSwayScrumbleStrength = TREESWAYSCRUMBLESTRENGTH;
+		info.m_nTreeSwayScrumbleFrequency = TREESWAYSCRUMBLEFREQUENCY;
+		info.m_nTreeSwayFalloffExp = TREESWAYFALLOFFEXP;
+		info.m_nTreeSwayScrumbleFalloffExp = TREESWAYSCRUMBLEFALLOFFEXP;
+		info.m_nTreeSwaySpeedLerpStart = TREESWAYSPEEDLERPSTART;
+		info.m_nTreeSwaySpeedLerpEnd = TREESWAYSPEEDLERPEND;
+		info.m_nSpecularColor = SPECULARCOLOR;
+		info.m_nSpecularGloss = SPECULARGLOSS;
+		info.m_nSpecMapMode = SPECMAP_MODE;
+		info.m_nSpecMapTexture = SPECMAP_TEXTURE;
+		info.m_nMossEnable = MOSS_ENABLE;
+		info.m_nMossTexture = MOSS_TEXTURE;
+		info.m_nMossRefDirection = MOSS_REF_DIRECTION;
+		info.m_nMossAngleTheta = MOSS_ANGLE_THETA;
+		info.m_nMossAnglePhi = MOSS_ANGLE_PHI;
+		info.m_nMossAngleFalloff = MOSS_ANGLE_FALLOFF;
+		info.m_nMossBlendFactor = MOSS_BLEND_FACTOR;
+		info.m_nMossScale = MOSS_SCALE;
+		info.m_nAlphaTest2 = ALPHATEST2;
+		info.m_nAlphaTest2Texture = ALPHATEST2_TEXTURE;
+		info.m_nWarpIndexDiff = WARPINDEX_DIFF;
+		info.m_nWarpIndexSpec = WARPINDEX_SPEC;
+		info.m_nWebShader = WEB_SHADER;
+		info.m_nWebMaskTexture = WEB_MASK_TEXTURE;
+		info.m_nWebBurnFactor = WEB_BURN_FACTOR;
+		info.m_nWebGlowThreshold = WEB_GLOW_THRESHOLD;
+		info.m_nWebGlowColor = WEB_GLOW_COLOR;
+		info.m_nHalfLambertGBufferOff = HALFLAMBERT_GBUFFER_OFF;
+		info.m_nEnvmapParallaxOrigin = ENVMAPPARALLAXORIGIN;
+		info.m_nEnvmapParallaxBoxMin = ENVMAPPARALLAXBOXMIN;
+		info.m_nEnvmapParallaxBoxMax = ENVMAPPARALLAXBOXMAX;
 	}
 
 	// Cloak Pass
@@ -226,6 +332,16 @@ BEGIN_VS_SHADER( VertexLitGeneric, "Help for VertexLitGeneric" )
 		info.m_nBumpmap = BUMPMAP;
 		info.m_nBumpFrame = BUMPFRAME;
 		info.m_nBumpTransform = BUMPTRANSFORM;
+	}
+
+	// Color Mod Pass
+	void SetupVarsColorModPass( ColorModPassVars_t &info )
+	{
+		info.m_nColorMaskTexture = COLORMASKTEXTURE;
+		info.m_nPrimaryColor = PRIMARYCOLOR;
+		info.m_nSecondaryColor = SECONDARYCOLOR;
+		info.m_nTertiaryColor = TERTIARYCOLOR;
+		info.m_nBaseTextureTransform = BASETEXTURETRANSFORM;
 	}
 
 	// Weapon Sheen Pass
@@ -346,9 +462,21 @@ BEGIN_VS_SHADER( VertexLitGeneric, "Help for VertexLitGeneric" )
 			SetupVarsWeaponSheenPass( info );
 			InitParamsWeaponSheenPass( this, params, pMaterialName, info );
 		}
+
+		// Color Mod Pass
+		if ( !params[COLORMODENABLED]->IsDefined() )
+		{
+			params[COLORMODENABLED]->SetIntValue( 0 );
+		}
+		else if ( params[COLORMODENABLED]->GetIntValue() )
+		{
+			ColorModPassVars_t info;
+			SetupVarsColorModPass( info );
+			InitParamsColorModPass( this, params, pMaterialName, info );
+		}
 		
 		// Emissive Scroll Pass
-		if ( !params[EMISSIVEBLENDENABLED]->IsDefined() )
+		if ( !params[EMISSIVEBLENDENABLED]->IsDefined() || r_emissiveblend_force_off.GetBool() )
 		{
 			params[EMISSIVEBLENDENABLED]->SetIntValue( 0 );
 		}
@@ -374,15 +502,6 @@ BEGIN_VS_SHADER( VertexLitGeneric, "Help for VertexLitGeneric" )
 
 	SHADER_FALLBACK
 	{
-		if (g_pHardwareConfig->GetDXSupportLevel() < 70)
-			return "VertexLitGeneric_DX6";
-
-		if (g_pHardwareConfig->GetDXSupportLevel() < 80)
-			return "VertexLitGeneric_DX7";
-
-		if (g_pHardwareConfig->GetDXSupportLevel() < 90)
-			return "VertexLitGeneric_DX8";
-
 		return 0;
 	}
 
@@ -407,6 +526,14 @@ BEGIN_VS_SHADER( VertexLitGeneric, "Help for VertexLitGeneric" )
 			WeaponSheenPassVars_t info;
 			SetupVarsWeaponSheenPass( info );
 			InitWeaponSheenPass( this, params, info );
+		}
+
+		// Color Mod Pass
+		if ( params[COLORMODENABLED]->GetIntValue() )
+		{
+			ColorModPassVars_t info;
+			SetupVarsColorModPass( info );
+			InitColorModPass( this, params, info );
 		}
 
 		// Emissive Scroll Pass
@@ -453,6 +580,9 @@ BEGIN_VS_SHADER( VertexLitGeneric, "Help for VertexLitGeneric" )
 			Draw( false );
 		}
 
+		if ( UsingGBuffer( params ) )
+			return;
+
 		// Weapon sheen pass 
 		// only if doing standard as well (don't do it if cloaked)
 		if ( params[SHEENPASSENABLED]->GetIntValue() )
@@ -462,6 +592,35 @@ BEGIN_VS_SHADER( VertexLitGeneric, "Help for VertexLitGeneric" )
 			if ( ( pShaderShadow != NULL ) || ( bDrawStandardPass && ShouldDrawMaterialSheen( params, info ) ) )
 			{
 				DrawWeaponSheenPass( this, params, pShaderAPI, pShaderShadow, info, vertexCompression );
+			}
+			else
+			{
+				// Skip this pass!
+				Draw( false );
+			}
+		}
+
+		// Color Mod Pass
+		if ( bDrawStandardPass && params[COLORMODENABLED]->GetIntValue() )
+		{
+			bool bHasColorMod = false;
+			const float *pPrimaryColor = params[PRIMARYCOLOR]->GetVecValue();
+			const float *pSecondaryColor = params[SECONDARYCOLOR]->GetVecValue();
+			const float *pTertiaryColor = params[TERTIARYCOLOR]->GetVecValue();
+			for ( int i = 0; i < 3; i++ )
+			{
+				if ( pPrimaryColor[i] != 1.0f || pSecondaryColor[i] != 1.0f || pTertiaryColor[i] != 1.0f )
+				{
+					bHasColorMod = true;
+					break;
+				}
+			}
+
+			ColorModPassVars_t info;
+			SetupVarsColorModPass( info );
+			if ( ( pShaderShadow != NULL ) || ( bHasColorMod && params[COLORMODENABLED]->GetIntValue() && params[info.m_nColorMaskTexture]->IsDefined() ) )
+			{
+				DrawColorModPass( this, params, pShaderAPI, pShaderShadow, info, vertexCompression );
 			}
 			else
 			{

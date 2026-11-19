@@ -260,3 +260,35 @@ public:
 	}
 };
 #define shaderDynamicTest_refract_ps20 psh_forgot_to_set_dynamic_PIXELFOGTYPE + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_refract_ps20[1] = 
+{
+	{ "PIXELFOGTYPE", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_refract_ps20[8] = 
+{
+	{ "BLUR", 0, 1 },
+	{ "FADEOUTONSILHOUETTE", 0, 1 },
+	{ "CUBEMAP", 0, 1 },
+	{ "REFRACTTINTTEXTURE", 0, 1 },
+	{ "MASKED", 0, 1 },
+	{ "COLORMODULATE", 0, 1 },
+	{ "SECONDARY_NORMAL", 0, 1 },
+	{ "NORMAL_DECODE_MODE", 0, 0 },
+};
+static const ShaderComboSemantics_t refract_ps20_combos =
+{
+	"refract_ps20", s_DynamicComboArray_refract_ps20, 1, s_StaticComboArray_refract_ps20, 8 
+};
+
+class ConstructMe_refract_ps20
+{
+public:
+	ConstructMe_refract_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &refract_ps20_combos );
+	}
+};
+
+static ConstructMe_refract_ps20 s_ConstructMe_refract_ps20;

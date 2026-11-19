@@ -29,7 +29,7 @@ $Project "inputsystem"
 	{
 		$File	"inputsystem.cpp"
 		$File	"inputsystem.h"
-		$File	"joystick_sdl.cpp"
+		$File	"joystick_sdl.cpp"		[!$POSIX]
 		$File	"novint.cpp"			[$WIN32]
 		$File	"key_translation.cpp"
 		$File	"key_translation.h"

@@ -1,0 +1,106 @@
+diff --git a/game/server/bms/ai_rotorwash.cpp b/game/server/bms/ai_rotorwash.cpp
+index cb906154..4d00cde6 100644
+--- a/game/server/bms/ai_rotorwash.cpp
++++ b/game/server/bms/ai_rotorwash.cpp
+@@ -70,3 +70,50 @@ void CAI_RotorWash::PhysicsPush( void )
+ void CAI_RotorWash::Update( void )
+ {
+ }
++
++//-----------------------------------------------------------------------------
++// CAI_MotorTracks (stub bodies; retail compiles them in this TU)
++//-----------------------------------------------------------------------------
++int ACT_GESTURE_RIGHT_FORWARD;
++int ACT_GESTURE_LEFT_FORWARD;
++int ACT_GESTURE_RIGHT_BACKWARD;
++int ACT_GESTURE_LEFT_BACKWARD;
++
++CAI_MotorTracks::CAI_MotorTracks( CAI_BaseNPC *pOuter ) : CAI_Motor( pOuter )
++{
++	m_flLeftTrackRate = 0;
++	m_flRightTrackRate = 0;
++	m_flUnknown68 = 0;
++	m_flUnknown6C = 0;
++}
++
++void CAI_MotorTracks::ResetMoveCalculations()
++{
++	BaseClass::ResetMoveCalculations();
++}
++
++void CAI_MotorTracks::UpdateYaw( int speed )
++{
++	BaseClass::UpdateYaw( speed );
++}
++
++AIMotorMoveResult_t CAI_MotorTracks::MoveGroundExecute( const AILocalMoveGoal_t &move, AIMoveTrace_t *pTraceResult )
++{
++	AIMotorMoveResult_t result = BaseClass::MoveGroundExecute( move, pTraceResult );
++	if ( result == AIMR_CHANGE_TYPE )
++	{
++		m_flLeftTrackRate = 0.8f;
++		m_flRightTrackRate = 0.8f;
++	}
++	UpdateMovementGestures();
++	return result;
++}
++
++void CAI_MotorTracks::UpdateMovementGestures()
++{
++}
++
++int CAI_MotorTracks::GetOrCreateLayer( Activity activity )
++{
++	return -1;
++}
+diff --git a/game/server/bms/ai_rotorwash.h b/game/server/bms/ai_rotorwash.h
+index 34dc13c7..e9d0a198 100644
+--- a/game/server/bms/ai_rotorwash.h
++++ b/game/server/bms/ai_rotorwash.h
+@@ -11,6 +11,7 @@
+ #endif
+ 
+ #include "ai_component.h"
++#include "ai_motor.h"
+ #include "utlvector.h"
+ 
+ struct washentity_t
+@@ -50,4 +51,38 @@ private:
+ 	float						m_flPushForceMax;			// +0x2c
+ };
+ 
++// Movement gesture activities, shared by the tracked vehicles (hidden globals defined in ai_rotorwash.cpp)
++extern int ACT_GESTURE_RIGHT_FORWARD;
++extern int ACT_GESTURE_LEFT_FORWARD;
++extern int ACT_GESTURE_RIGHT_BACKWARD;
++extern int ACT_GESTURE_LEFT_BACKWARD;
++
++//-----------------------------------------------------------------------------
++// Motor for tracked vehicles: turns in place and plays per-track gestures.
++//-----------------------------------------------------------------------------
++class CAI_MotorTracks : public CAI_Motor
++{
++	DECLARE_CLASS( CAI_MotorTracks, CAI_Motor );
++
++public:
++	CAI_MotorTracks( CAI_BaseNPC *pOuter );
++
++	virtual void	ResetMoveCalculations();
++	virtual void	UpdateYaw( int speed );
++	virtual float	GetSequenceGroundSpeed( int iSequence ) { return GetIdealSpeed(); }
++	virtual AIMotorMoveResult_t MoveGroundExecute( const AILocalMoveGoal_t &move, AIMoveTrace_t *pTraceResult );
++
++	virtual void	StopMovingSounds() {}
++	virtual void	PlayMovingSounds() {}
++
++	void			UpdateMovementGestures();
++	int				GetOrCreateLayer( Activity activity );
++
++protected:
++	float			m_flLeftTrackRate;		// +0x60 (set to 0.8 by MoveGroundExecute)
++	float			m_flRightTrackRate;		// +0x64
++	float			m_flUnknown68;			// +0x68
++	float			m_flUnknown6C;			// +0x6c
++};
++
+ #endif // AI_ROTORWASH_H
