@@ -1534,6 +1534,17 @@ All 43 retail Linux modules carry `"Localize_001"` and none carries `"VGUI_Local
 `public/interfaces/interfaces.h` already defines `LOCALIZE_INTERFACE_VERSION` with that string, so
 vgui2's expose and vgui_controls' lookup now name the same interface (one merged literal).
 
+### 87. Inline parameters: no tree-wide setting (partial; measurement only, no change)
+
+Frozen snapshots of the owners' trees, owner's compile line plus one `--param`, i386 `as`
+(`inlvar.sh`, `inlcmp.py`). 15 complete server_srv / datacache TUs, 5,353 functions exact at the
+defaults: `inline-unit-growth` 25 / 40 / 200 net -74 / -39 / -122, `max-inline-insns-auto=60` -173,
+`large-unit-insns=20000` -52, `large-function-growth=200` no change. Gains only in the TUs lanes
+flagged (cb-world `newlights`/`newxog`), losses in every complete Valve TU. engine_srv, client and
+engine.so are still to be measured, and the CHANGES 83 shadowmgr numbers are to be rechecked from a
+snapshot (engine-r3 changed `gl_matsysiface.h` between those two compiles). Details:
+lane-headers-r2.md session 10.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
