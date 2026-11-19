@@ -1,0 +1,142 @@
+# Hand-reported name-map corrections (briefs/symbols-corrections.md and lane reports).
+# module	address	name ('-' = the published label is wrong and the right name is not a symbol of ours)	source
+client	0x708930	-	symbols-corrections.md (bms-ccl-world-b 40c70072, bms-client-r2): Black Mesa depth-texture call at IViewRender slot 34, not GetReplayScreenshotSystem
+client	0x689e80	-	symbols-corrections.md (bms-ccl-world-b): "DefLights UpdatePerFrame" timer, not CViewRender::PerformScreenSpaceEffects
+client	0x5306c0	-	lane-ccl-world-b.md: 341 B new-lights helper, not the C_BaseCombatCharacter ctor
+engine	0x5341f0	_ZL18gameui_allowescapeRK8CCommand	symbols-corrections.md (bms-engine-r3 25482a1a)
+engine	0x534130	_ZL20gameui_preventescapeRK8CCommand	symbols-corrections.md (bms-engine-r3 25482a1a)
+engine	0x2d3bd0	_ZN24CBlackMesaWorkshopClient10MountAddonEjPKcy	lane-engine-r3.md: CBlackMesaWorkshopClient MountAddon, not Sys_TryInitSteamInfo.constprop.75
+stdshader_dx9	0x2b3b0	-	symbols-corrections.md (bms-render-r2 143f36f5): out-of-line __static_initialization_and_destruction_0 body, not _GLOBAL__sub_I_lightmappedgeneric_dx9.cpp (named in render-stdshader_dx9.fix)
+stdshader_dx9	0x2e150	-	symbols-corrections.md (bms-render-r2 143f36f5): same for lightmapped_4wayblend (named in render-stdshader_dx9.fix)
+stdshader_dx9	0x8b7c0	-	symbols-corrections.md (bms-render-r2 round 2b): a gbeyes G-buffer function, not DrawVertexLitGeneric_DX9_Internal
+# Added after the 02:09 snapshot (symbols-corrections.md "(r3)" rows; render's entries come with its fix files at 64706743)
+client	0x28bda0	_ZN17C_BlackMesaPlayer21GetBlackMesaViewModelEi	symbols-corrections.md (bms-ccl-world-a-r2 72edac62): client name, not the server's CBlackMesaPlayer
+client	0x3b0150	_ZN17C_BlackMesaPlayer8TestMoveERK6VectorffS2_S2_	symbols-corrections.md (bms-ccl-world-a-r2 72edac62): vtable slot 420
+GameUI	0x21a770	_ZN20MouseKeyboardOptions12ResetOptionsEv	symbols-corrections.md (bms-gameui-basemod 5f60c5b0): r3 had Reset/DefaultOptions swapped
+GameUI	0x21ab30	_ZN20MouseKeyboardOptions14DefaultOptionsEv	symbols-corrections.md (bms-gameui-basemod 5f60c5b0): r3 had Reset/DefaultOptions swapped
+client	0x818e70	_Z19GetParticleManifestR10CUtlVectorI10CUtlString10CUtlMemoryIS0_iEEPKc	symbols-corrections.md (bms-tier-r3 f36a55fa): two-argument GetParticleManifest
+client	0x704650	_ZN16CRendering3dView9DrawWorldEP17IMatRenderContextf	symbols-corrections.md (bms-client-r2 f8abc8ca): CS:GO render-context signature
+client	0x704b10	_ZN16CRendering3dView28DrawTranslucentWorldInLeavesEP17IMatRenderContextb	symbols-corrections.md (bms-client-r2 f8abc8ca): CS:GO render-context signature
+client	0x704cc0	_ZN16CRendering3dView42DrawTranslucentWorldAndDetailPropsInLeavesEP17IMatRenderContextiiiRiPtb	symbols-corrections.md (bms-client-r2 f8abc8ca): CS:GO render-context signature
+client	0x46b4b0	_ZN17CClientEntityList16SetDeferDeletionEb	symbols-corrections.md (bms-client-r2 f8abc8ca, 1526dee8)
+client	0x46b550	_ZN17CClientEntityList17ProcessDeleteListEv	symbols-corrections.md (bms-client-r2 1526dee8): SetDeferDeletion's flush helper (name provisional per lane-client.md)
+client	0x706960	_Z22DrawingShadowDepthViewv	symbols-corrections.md (bms-client-r2 f8abc8ca)
+client	0x7049b0	_ZN16CRendering3dView18DrawDeferredLightsEv	symbols-corrections.md (bms-client-r2 f8abc8ca)
+client	0x26bd90	_ZN12C_BaseEntity20PhysicsTouchTriggersEPK6Vector	symbols-corrections.md (bms-client-r2 fb3265a6)
+client	0x2ce060	_ZN17C_Weapon_Crossbow26UpdateBoltAdvancePoseParamEv	symbols-corrections.md (bms-ccl-npc-weapons 8bdb320b)
+client	0x280c00	_ZN25CBlackMesaPlayerAnimState18DebugShowAnimStateEi	symbols-corrections.md (bms-ccl-world-a-r2 0efde0ef)
+client	0x282480	_ZN25CBlackMesaPlayerAnimState19ComputeMainSequenceEv	symbols-corrections.md (bms-ccl-world-a-r2 0efde0ef)
+client	0x280be0	_ZN25CBlackMesaPlayerAnimState17DebugShowActivityE8Activity	symbols-corrections.md (bms-ccl-world-a-r2 0efde0ef): empty
+client	0x280bf0	_ZN25CBlackMesaPlayerAnimState15DebugShowEyeYawEv	symbols-corrections.md (bms-ccl-world-a-r2 0efde0ef): empty
+client	0x3b6bd0	_Z22GetCharacterFlexConVari	symbols-corrections.md (bms-ccl-world-a-r2 0efde0ef)
+client	0x3b3c60	_ZN17C_BlackMesaPlayer34PerformClientSideObstacleAvoidanceEP8CUserCmd	symbols-corrections.md (bms-ccl-world-a-r2 0efde0ef)
+# Found by the literal and target checks (strict.py mapcheck): our function passes every check (masked bytes, call/data targets, strings and constants) at the address below and not at its old label
+client	0x5b9ec0	_ZN12CClientTools12GetClassnameEj	strict.py mapcheck (session 4): swapped with GetModelName (call target C_BaseEntity::GetClassname)
+client	0x5b9fb0	_ZN12CClientTools12GetModelNameEj	strict.py mapcheck (session 4): swapped with GetClassname (call target C_BaseEntity::GetModelName)
+client	0x5d2280	_ZN18CExplosionParticle14UpdateVelocityEP14SimpleParticlef	strict.py mapcheck (session 4): swapped with CWaterExplosionParticle (float constants 1024/32 vs 64/8)
+client	0x5d2120	_ZN23CWaterExplosionParticle14UpdateVelocityEP14SimpleParticlef	strict.py mapcheck (session 4): swapped with CExplosionParticle (float constants 64/8 vs 1024/32)
+client	0x41d5c0	_ZN24CBlackMesaScoreboardList13GetMessageMapEv	strict.py mapcheck (session 4): reads "CBlackMesaScoreboardList"; swapped with the Dialog's
+client	0x41d540	_ZN26CBlackMesaScoreboardDialog13GetMessageMapEv	strict.py mapcheck (session 4): reads "CBlackMesaScoreboardDialog"; swapped with the List's
+client	0x41d670	_ZN24CBlackMesaScoreboardList10GetAnimMapEv	strict.py mapcheck (session 4): reads "CBlackMesaScoreboardList"; swapped with the Dialog's
+client	0x41d640	_ZN26CBlackMesaScoreboardDialog10GetAnimMapEv	strict.py mapcheck (session 4): reads "CBlackMesaScoreboardDialog"; swapped with the List's
+client	0x41d720	_ZN24CBlackMesaScoreboardList8GetKBMapEv	strict.py mapcheck (session 4): reads "CBlackMesaScoreboardList"; swapped with the Dialog's
+client	0x41d6a0	_ZN26CBlackMesaScoreboardDialog8GetKBMapEv	strict.py mapcheck (session 4): reads "CBlackMesaScoreboardDialog"; swapped with the List's
+client	0x3d88a0	_Z15ClientClassInitIN13DT_MusicTrack7ignoredEEiPT_	strict.py mapcheck (session 4): reads "DT_MusicTrack" (was labelled DT_NPC_Nihilanth's)
+client	0x3c5af0	_Z15ClientClassInitIN16DT_NPC_Nihilanth7ignoredEEiPT_	strict.py mapcheck (session 4): reads "DT_NPC_Nihilanth" (was labelled DT_NPC_Human_Assassin's)
+client	0x3c24f0	_Z15ClientClassInitIN21DT_NPC_Human_Assassin7ignoredEEiPT_	strict.py mapcheck (session 4): reads "DT_NPC_Human_Assassin" (was unnamed)
+client	0x3bec40	-	strict.py mapcheck (session 4): reads "DT_InfoObserverMenu", not DT_MusicTrack's ClientClassInit (no such table of ours)
+client	0x3a62c0	_ZN13CBaseViewport13GetMessageMapEv	strict.py mapcheck (session 4): reads "CBaseViewport" (was unnamed)
+client	0x3a6420	_ZN13CBaseViewport8GetKBMapEv	strict.py mapcheck (session 4): reads "CBaseViewport" (was labelled CHudWeaponSelection::GetKBMap)
+client	0x3a6240	-	strict.py mapcheck (session 4): CHudViewport's GetMessageMap (reads "CHudViewport"), not CBaseViewport's; no such class of ours
+client	0x3a63a0	-	strict.py mapcheck (session 4): CHudViewport's GetKBMap (reads "CHudViewport"), not CBaseViewport's; no such class of ours
+client	0x450390	_ZN21CHudPlayerInformation10GetAnimMapEv	strict.py mapcheck (session 4): reads "CHudPlayerInformation" (was unnamed)
+client	0x452b00	_ZN19CHudWeaponSelection13GetMessageMapEv	strict.py mapcheck (session 4): reads "CHudWeaponSelection", next to GetWeaponInSlot (was labelled CHudPlayerInformation's)
+client	0x452b90	_ZN19CHudWeaponSelection10GetAnimMapEv	strict.py mapcheck (session 4): reads "CHudWeaponSelection"; ours passes here (was labelled CHudPlayerInformation's)
+client	0x452bd0	_ZN19CHudWeaponSelection8GetKBMapEv	strict.py mapcheck (session 4): reads "CHudWeaponSelection" (was labelled CHudPlayerInformation's)
+GameUI2	0x100ef0	_ZN4vgui10MessageBox13GetMessageMapEv	strict.py mapcheck (session 4): reads "MessageBox" and ours passes here; retail GameUI2 has no "CMessageDialog" string
+GameUI2	0x100f70	_ZN4vgui10MessageBox10GetAnimMapEv	strict.py mapcheck (session 4): reads "MessageBox" and ours passes here (the old label at 0x6c660 is a 101 B function)
+GameUI2	0x100fa0	_ZN4vgui10MessageBox8GetKBMapEv	strict.py mapcheck (session 4): reads "MessageBox" and ours passes here
+client	0x450300	_ZN21CHudPlayerInformation13GetMessageMapEv	strict.py mapcheck (session 4): reads "CHudPlayerInformation" and ours passes here (was unnamed)
+client	0x4503d0	_ZN21CHudPlayerInformation8GetKBMapEv	strict.py mapcheck (session 4): reads "CHudPlayerInformation" and ours passes here (was unnamed)
+client	0x438380	_ZN15CHudDeathNotice13GetMessageMapEv	strict.py mapcheck (session 4): reads "CHudDeathNotice" and ours passes here (was unnamed)
+client	0x438660	_ZN15CHudDeathNotice8GetKBMapEv	strict.py mapcheck (session 4): reads "CHudDeathNotice" and ours passes here (was unnamed)
+client	0x438200	-	strict.py mapcheck (session 4): CBaseDeathNoticeLabel's GetMessageMap (reads "CBaseDeathNoticeLabel"); no such class of ours
+client	0x4384e0	-	strict.py mapcheck (session 4): CBaseDeathNoticeLabel's GetKBMap (reads "CBaseDeathNoticeLabel"); no such class of ours
+# Session 6: symbols-corrections.md rows not yet applied, checked with strict.py verify (passes = masked bytes, targets and literals all equal retail's)
+client	0x28be00	_ZNK17C_BlackMesaPlayer15IsWeaponLoweredEv	symbols-corrections.md (bms-ccl-npc-weapons 174ab957): client function, not the server's CBlackMesaPlayer; ours is 71 vs 84 B, proven by its callers CalcGunLowering and ToggleIronSights passing with this name
+client	0x2c8450	_ZN21C_BlackMesaBaseWeapon6ReloadEv	symbols-corrections.md (bms-ccl-npc-weapons 174ab957): ours (obj_ccl/bms_weapon_base.o) passes here; the old label at 0x2cf1d0 (0.67) is something else
+client	0x62e490	_ZN12CBaseHudChatD2Ev	symbols-corrections.md (bms-ccl-npc-weapons 174ab957): base-object dtor (takes the VTT; CBaseHudChat has vgui::Panel's virtual base, so D1 0x6268c0 is a separate function); the weak copy in obj_ccl/hud_chat.o passes here, and CHudChat's ctors and factory unwind to it
+client	0x62c2c0	_ZN8CHudChatC2EPKc	strict.py verify (bms-ccl-npc-weapons obj_ccl/hud_chat.o): passes here once 0x62e490 is CBaseHudChat D2 (was unnamed)
+client	0x62c4e0	_ZN8CHudChatC1EPKc	strict.py verify (bms-ccl-npc-weapons obj_ccl/hud_chat.o): passes here once 0x62e490 is CBaseHudChat D2 (was unnamed)
+client	0x62c700	_ZL15Create_CHudChatv	strict.py verify (bms-ccl-npc-weapons obj_ccl/hud_chat.o): passes here once 0x62e490 is CBaseHudChat D2 (was unnamed)
+client	0x28be60	_ZNK17C_BlackMesaPlayer24GetActiveBlackMesaWeaponEv	symbols-corrections.md (bms-ccl-shared e91e7c1e): ours passes here (the old label 0x4ea030, cref-canon, is a different 64 B function)
+client	0x28bcc0	_Z11DataMapInitI17C_BlackMesaPlayerEP9datamap_tPT_	symbols-corrections.md (bms-ccl-shared 4adaed7c): ours passes here
+client	0x289fc0	_ZN17C_BlackMesaPlayer14GetDataDescMapEv	symbols-corrections.md (bms-ccl-shared 4adaed7c): ours passes here, vtable slot 15 (r3b already had it at 0.85)
+client	0x462500	_ZN9CHLClient22MarkEntitiesAsTouchingEP13IClientEntityS1_	symbols-corrections.md (bms-client-r2 29e8f7c7): byte-exact in its build (CS:GO function, was the Unknown079 stub)
+client	0x4b3640	-	symbols-corrections.md (bms-ccl-world-a-r2 f7893d8c): not CUtlVector<C_AnimationLayer>::InsertBefore
+client	0x6b5700	_ZN11CPrediction4InitEv	symbols-corrections.md (bms-client-r2 38e7cd89, lane-client.md session 7): not the D0
+client	0x6b5e10	_ZN11CPredictionD0Ev	symbols-corrections.md (bms-client-r2 38e7cd89, lane-client.md session 7)
+client	0x6b56c0	_ZNK11CPrediction20IsFirstTimePredictedEv	lane-client.md session 7 (bms-client-r2 dc39d05e)
+client	0x6b56d0	_ZNK11CPrediction32GetLastAcknowledgedCommandNumberEv	lane-client.md session 7 (bms-client-r2 dc39d05e)
+client	0x6b56e0	_ZNK11CPrediction23GetIncomingPacketNumberEv	lane-client.md session 7 (bms-client-r2 dc39d05e)
+client	0x6b57e0	_ZN11CPrediction17CheckMovingGroundEP12C_BasePlayerd	lane-client.md session 7 (bms-client-r2 dc39d05e): was CGameMovement::FinishDuck (0.67)
+client	0x6b7690	_ZN11CPrediction23ShowPredictionListEntryEiiP12C_BaseEntityRiS2_	lane-client.md session 7 (bms-client-r2 dc39d05e)
+client	0x6b7950	_ZN11CPrediction20FinishPredictionListEiiii	lane-client.md session 7 (bms-client-r2 dc39d05e)
+client	0x6b7ad0	_ZN11CPrediction18CheckPredictConvarEv	lane-client.md session 7 (bms-client-r2 dc39d05e)
+client	0x6b8690	_ZN11CPrediction19ResetSimulationTickEv	lane-client.md session 7 (bms-client-r2 dc39d05e)
+client	0x6b8990	_ZN11CPrediction28ShiftIntermediateDataForwardEii	lane-client.md session 7 (bms-client-r2 dc39d05e): r3b had it at 0.67
+client	0x6b8bd0	_ZN11CPrediction42ShiftFirstPredictedIntermediateDataForwardEi	lane-client.md session 7 (bms-client-r2 dc39d05e)
+client	0x6b8e10	_ZN11CPrediction29RestoreEntityToPredictedFrameEi	lane-client.md session 7 (bms-client-r2 dc39d05e): r3b had it at 0.62
+client	0x6b9390	_ZNK11CPrediction12GetSavedTimeEv	lane-client.md session 7 (bms-client-r2 dc39d05e)
+client	0x6b94a0	_ZN11CPrediction10CheckErrorEP12C_BasePlayeri	lane-client.md session 7 (bms-client-r2 dc39d05e): CS:GO signature
+client	0x6bb3f0	_ZN11CPrediction17PerformPredictionEP12C_BasePlayerbii	lane-client.md session 7 (bms-client-r2 dc39d05e): CS:GO signature
+client	0x4c3ac0	_Z15GetPredictablesv	lane-client.md session 7 (bms-client-r2 dc39d05e)
+client	0x4c3ae0	_ZN16CPredictableList26RemoveFromPredictablesListEP12C_BaseEntity	lane-client.md session 7 (bms-client-r2 dc39d05e): takes C_BaseEntity *
+client	0x4c5d20	_ZN12C_BaseEntity24CheckShutdownPredictableEPKc	lane-client.md session 7 (bms-client-r2 dc39d05e)
+client	0x4cb1d0	_ZN12C_BaseEntity42ShiftFirstPredictedIntermediateDataForwardEi	lane-client.md session 7 (bms-client-r2 dc39d05e)
+client	0x4cb630	_ZN12C_BaseEntity32ShiftIntermediateData_TickAdjustEii	lane-client.md session 7 (bms-client-r2 dc39d05e)
+engine	0x55e9d0	-	symbols-corrections.md (bms-engine-r3 9f17422a): a CXboxSystem stub, not CTouchLinks_ClientSide::EnumElement
+engine	0x55e9e0	-	symbols-corrections.md (bms-engine-r3 9f17422a): a CXboxSystem stub, not CTriggerMoved::EnumElement
+engine	0x55e9f0	-	symbols-corrections.md (bms-engine-r3 9f17422a): a CXboxSystem stub, not CTriggerMoved_ClientSide::EnumElement
+engine	0x55e0d0	_ZN13CTriggerMoved11EnumElementEP13IHandleEntity	symbols-corrections.md (bms-engine-r3 9f17422a): ours passes here
+engine	0x43d820	-	symbols-corrections.md (bms-engine-r3 9f17422a): a 4-byte stub, not InitWellKnownRenderTargets
+engine	0x43d830	-	symbols-corrections.md (bms-engine-r3 9f17422a): a 4-byte stub, not ShutdownWellKnownRenderTargets
+engine	0x446ab0	_Z26InitWellKnownRenderTargetsv	symbols-corrections.md (bms-engine-r3 9f17422a): ours passes here
+engine	0x4478c0	_Z30ShutdownWellKnownRenderTargetsv	symbols-corrections.md (bms-engine-r3 9f17422a): ours passes here
+engine	0x44e010	_ZN10CModelInfo18LookupDynamicModelEi.part.80	symbols-corrections.md (bms-engine-r3 9f17422a): ours passes here; not the main body
+engine	0x5fb920	_ZN8CFrustum23UpdateFrustumFromCameraEv	symbols-corrections.md (bms-engine-r3 9f17422a): "a mathlib function, not ComputeViewMatrices"; ours (mathlib camera.o) passes here
+engine	0x3d3680	_Z24Shader_DrawChainsDynamicP17IMatRenderContextRK17CMSurfaceSortListi16ERenderDepthMode	symbols-corrections.md (bms-engine-r3 2a54eb41), name from engine-r3/engine.s9.map (CS:GO depth-mode signature; ours 311 vs 261 B)
+engine	0x3d3190	_Z23Shader_DrawDynamicChainP17IMatRenderContextRK17CMSurfaceSortListRK18surfacesortgroup_t16ERenderDepthMode	symbols-corrections.md (bms-engine-r3 2a54eb41): its obj_e3r/gl_rsurf.o passes here
+engine	0x449c10	_Z32BuildMSurfaceVertexArraysGBufferP16worldbrushdata_tP11msurface2_tfR12CMeshBuilder	symbols-corrections.md (bms-engine-r3 2a54eb41): its obj_e3r/matsys_interface.o passes here
+engine	0x4098c0	_Z11DataMapInitI11GAME_HEADEREP9datamap_tPT_	symbols-corrections.md (bms-engine-r3 2a54eb41): reads "GAME_HEADER" (swapped with SAVE_HEADER's)
+engine	0x4099b0	_Z11DataMapInitI11SAVE_HEADEREP9datamap_tPT_	symbols-corrections.md (bms-engine-r3 2a54eb41): swapped with GAME_HEADER's
+engine	0x3d1310	_Z25Shader_DrawSurfaceDynamicP17IMatRenderContextP11msurface2_t	engine-r3/engine.s9.map (bms-engine-r3 2a54eb41): retail signature, no bool
+engine	0x3d20d0	_Z27Shader_SetChainTextureStateP17IMatRenderContextP11msurface2_tP13IClientEntity16ERenderDepthMode	engine-r3/engine.s9.map (bms-engine-r3 2a54eb41): takes ERenderDepthMode (lane-engine-r3.md stubs list)
+engine	0x449820	_Z28SurfComputeTextureCoordinateP11msurface2_tRK6VectorPf	engine-r3/engine.s9.map (bms-engine-r3 2a54eb41): its obj_e3r/matsys_interface.o passes here
+engine	0x3d26c0	_Z36BuildMSurfaceVertexArraysTextureOnlyP16worldbrushdata_tP11msurface2_tR12CMeshBuilder	engine-r3/engine.s9.map (bms-engine-r3 2a54eb41): its obj_e3r/gl_rsurf.o passes here
+engine	0x3d2830	_Z35Shader_AddSurfaceDynamicTextureOnlyR12CMeshBuilderP11msurface2_t	engine-r3/engine.s9.map (bms-engine-r3 2a54eb41): its obj_e3r/gl_rsurf.o passes here
+engine	0x3d2b10	_Z42BuildMSurfaceVertexArraysTextureOnlyNormalP16worldbrushdata_tP11msurface2_tR12CMeshBuilder	engine-r3/engine.s9.map (bms-engine-r3 2a54eb41): its obj_e3r/gl_rsurf.o passes here
+engine	0x3d2c80	_Z41Shader_AddSurfaceDynamicTextureOnlyNormalR12CMeshBuilderP11msurface2_t	engine-r3/engine.s9.map (bms-engine-r3 2a54eb41): its obj_e3r/gl_rsurf.o passes here
+engine	0x3d2e30	_Z31Shader_AddSurfaceDynamicGBufferR12CMeshBuilderP11msurface2_t	engine-r3/engine.s9.map (bms-engine-r3 2a54eb41): byte-identical to 0x3d2fe0, order as engine-r3 has it
+engine	0x3d2fe0	_Z24Shader_AddSurfaceDynamicR12CMeshBuilderP11msurface2_t	engine-r3/engine.s9.map (bms-engine-r3 2a54eb41): byte-identical to 0x3d2e30, order as engine-r3 has it
+vgui2	0x191d0	_ZN14CSchemeManager32GetProportionalNormalizedValueExEimi	symbols-corrections.md (bms-ui-r2 23728ea9): swapped; ours passes here
+vgui2	0x194f0	_ZN14CSchemeManager28GetProportionalScaledValueExEimi	symbols-corrections.md (bms-ui-r2 23728ea9): swapped; ours passes here
+ServerBrowser	0x147040	_ZN4vgui13ListViewPanel13GetMessageMapEv	symbols-corrections.md (bms-ui-r2 23728ea9): reads "ListViewPanel"; ours passes here (was ListViewItem::GetKBMap, 0.62)
+inputsystem	0x8790	_ZN14CBaseAppSystemI12IInputSystemE4InitEv	symbols-corrections.md (bms-ui-r2 23728ea9): returns 1 (10 B), so Init; swapped with Shutdown
+inputsystem	0x87a0	_ZN14CBaseAppSystemI12IInputSystemE8ShutdownEv	symbols-corrections.md (bms-ui-r2 23728ea9): empty (5 B), so Shutdown; swapped with Init
+GameUI	0x3990f0	_ZN4vgui13ListViewPanel7AddItemEPK9KeyValuesbb	symbols-corrections.md (bms-ui-r2 db809a81): ours passes here
+GameUI	0x421de0	_ZN4vgui12ListViewItemC1EPNS_5PanelE	symbols-corrections.md (bms-ui-r2 db809a81): the item constructor; ui-r2's obj_ui11/ListViewItem.o C1 passes here
+GameUI	0x421c10	_ZN4vgui12ListViewItemC2EPNS_5PanelE	strict.py verify on bms-ui-r2 obj_ui11/ListViewItem.o: passes here (lane-ui-r2.md: this TU's labels are off by one)
+GameUI	0x421a50	_ZN4vgui12ListViewItem11UpdateImageEv	lane-ui-r2.md (bms-ui-r2): ui-r2's obj_ui11/ListViewItem.o passes here (was ListViewPanel::ClearSelectedItems)
+GameUI	0x421480	_ZN4vgui12ListViewItem7GetDataEv	strict.py verify on bms-ui-r2 obj_ui11/ListViewItem.o: passes here (was unnamed)
+GameUI	0x421490	_ZN4vgui12ListViewItem11SetSelectedEb	strict.py verify on bms-ui-r2 obj_ui11/ListViewItem.o: passes here (was unnamed)
+GameUI	0x421560	_ZN4vgui12ListViewItem7SetDataEPK9KeyValues	strict.py verify on bms-ui-r2 obj_ui11/ListViewItem.o: passes here (was unnamed)
+GameUI	0x421fa0	_ZN4vgui12ListViewItemD2Ev	strict.py verify on bms-ui-r2 obj_ui11/ListViewItem.o: passes here (was unnamed)
+GameUI	0x396630	_ZN4vgui13ListViewPanel18ClearSelectedItemsEv	strict.py verify on bms-ui-r2 obj_ui11/ListViewPanel.o: passes here (was unnamed; its old label was 0x421a50)
+GameUI	0x3984a0	_ZN4vgui13ListViewPanelC2EPNS_5PanelEPKc	strict.py verify on bms-ui-r2 obj_ui11/ListViewPanel.o: passes here (was unnamed)
+GameUI	0x3988b0	_ZN4vgui13ListViewPanelC1EPNS_5PanelEPKc	strict.py verify on bms-ui-r2 obj_ui11/ListViewPanel.o: passes here (was unnamed)
+GameUI	0x395cb0	_ZN4vgui13ListViewPanel22SetSingleSelectionModeEb	strict.py verify on bms-ui-r2 obj_ui11/ListViewPanel.o: passes here (was unnamed)
+GameUI	0x395cd0	_ZN4vgui13ListViewPanel21IsSingleSelectionModeEv	strict.py verify on bms-ui-r2 obj_ui11/ListViewPanel.o: passes here (was unnamed)
+GameUI	0x395d50	_ZN4vgui13ListViewPanel12SetImageListEPNS_9ImageListEb	strict.py verify on bms-ui-r2 obj_ui11/ListViewPanel.o: passes here (was unnamed)
+GameUI	0x395ed0	_ZN4vgui13ListViewPanel5PaintEv	strict.py verify on bms-ui-r2 obj_ui11/ListViewPanel.o: passes here (was unnamed)
+GameUI	0x396100	_ZN4vgui13ListViewPanel13ApplySettingsEP9KeyValues	strict.py verify on bms-ui-r2 obj_ui11/ListViewPanel.o: passes here (was unnamed)
