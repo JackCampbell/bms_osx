@@ -58,3 +58,23 @@ public:
 	}
 };
 #define shaderDynamicTest_floattoscreen_vanilla_ps20b 0
+
+static const ShaderComboInformation_t s_StaticComboArray_floattoscreen_vanilla_ps20b[1] = 
+{
+	{ "CONVERT_TO_SRGB", 0, 1 },
+};
+static const ShaderComboSemantics_t floattoscreen_vanilla_ps20b_combos =
+{
+	"floattoscreen_vanilla_ps20b", NULL, 0, s_StaticComboArray_floattoscreen_vanilla_ps20b, 1 
+};
+
+class ConstructMe_floattoscreen_vanilla_ps20b
+{
+public:
+	ConstructMe_floattoscreen_vanilla_ps20b()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &floattoscreen_vanilla_ps20b_combos );
+	}
+};
+
+static ConstructMe_floattoscreen_vanilla_ps20b s_ConstructMe_floattoscreen_vanilla_ps20b;

@@ -1,0 +1,268 @@
+#include "shaderlib/cshader.h"
+class watercheap_ps30_Static_Index
+{
+private:
+	int m_nMULTITEXTURE;
+#ifdef _DEBUG
+	bool m_bMULTITEXTURE;
+#endif
+public:
+	void SetMULTITEXTURE( int i )
+	{
+		Assert( i >= 0 && i <= 1 );
+		m_nMULTITEXTURE = i;
+#ifdef _DEBUG
+		m_bMULTITEXTURE = true;
+#endif
+	}
+	void SetMULTITEXTURE( bool i )
+	{
+		m_nMULTITEXTURE = i ? 1 : 0;
+#ifdef _DEBUG
+		m_bMULTITEXTURE = true;
+#endif
+	}
+private:
+	int m_nFRESNEL;
+#ifdef _DEBUG
+	bool m_bFRESNEL;
+#endif
+public:
+	void SetFRESNEL( int i )
+	{
+		Assert( i >= 0 && i <= 1 );
+		m_nFRESNEL = i;
+#ifdef _DEBUG
+		m_bFRESNEL = true;
+#endif
+	}
+	void SetFRESNEL( bool i )
+	{
+		m_nFRESNEL = i ? 1 : 0;
+#ifdef _DEBUG
+		m_bFRESNEL = true;
+#endif
+	}
+private:
+	int m_nBLEND;
+#ifdef _DEBUG
+	bool m_bBLEND;
+#endif
+public:
+	void SetBLEND( int i )
+	{
+		Assert( i >= 0 && i <= 1 );
+		m_nBLEND = i;
+#ifdef _DEBUG
+		m_bBLEND = true;
+#endif
+	}
+	void SetBLEND( bool i )
+	{
+		m_nBLEND = i ? 1 : 0;
+#ifdef _DEBUG
+		m_bBLEND = true;
+#endif
+	}
+private:
+	int m_nREFRACTALPHA;
+#ifdef _DEBUG
+	bool m_bREFRACTALPHA;
+#endif
+public:
+	void SetREFRACTALPHA( int i )
+	{
+		Assert( i >= 0 && i <= 1 );
+		m_nREFRACTALPHA = i;
+#ifdef _DEBUG
+		m_bREFRACTALPHA = true;
+#endif
+	}
+	void SetREFRACTALPHA( bool i )
+	{
+		m_nREFRACTALPHA = i ? 1 : 0;
+#ifdef _DEBUG
+		m_bREFRACTALPHA = true;
+#endif
+	}
+private:
+	int m_nHDRTYPE;
+#ifdef _DEBUG
+	bool m_bHDRTYPE;
+#endif
+public:
+	void SetHDRTYPE( int i )
+	{
+		Assert( i >= 0 && i <= 2 );
+		m_nHDRTYPE = i;
+#ifdef _DEBUG
+		m_bHDRTYPE = true;
+#endif
+	}
+	void SetHDRTYPE( bool i )
+	{
+		m_nHDRTYPE = i ? 1 : 0;
+#ifdef _DEBUG
+		m_bHDRTYPE = true;
+#endif
+	}
+private:
+	int m_nNORMAL_DECODE_MODE;
+#ifdef _DEBUG
+	bool m_bNORMAL_DECODE_MODE;
+#endif
+public:
+	void SetNORMAL_DECODE_MODE( int i )
+	{
+		Assert( i >= 0 && i <= 0 );
+		m_nNORMAL_DECODE_MODE = i;
+#ifdef _DEBUG
+		m_bNORMAL_DECODE_MODE = true;
+#endif
+	}
+	void SetNORMAL_DECODE_MODE( bool i )
+	{
+		m_nNORMAL_DECODE_MODE = i ? 1 : 0;
+#ifdef _DEBUG
+		m_bNORMAL_DECODE_MODE = true;
+#endif
+	}
+public:
+	watercheap_ps30_Static_Index( )
+	{
+#ifdef _DEBUG
+		m_bMULTITEXTURE = false;
+#endif // _DEBUG
+		m_nMULTITEXTURE = 0;
+#ifdef _DEBUG
+		m_bFRESNEL = false;
+#endif // _DEBUG
+		m_nFRESNEL = 0;
+#ifdef _DEBUG
+		m_bBLEND = false;
+#endif // _DEBUG
+		m_nBLEND = 0;
+#ifdef _DEBUG
+		m_bREFRACTALPHA = false;
+#endif // _DEBUG
+		m_nREFRACTALPHA = 0;
+#ifdef _DEBUG
+		m_bHDRTYPE = false;
+#endif // _DEBUG
+		m_nHDRTYPE = 0;
+#ifdef _DEBUG
+		m_bNORMAL_DECODE_MODE = false;
+#endif // _DEBUG
+		m_nNORMAL_DECODE_MODE = 0;
+	}
+	int GetIndex()
+	{
+		// Asserts to make sure that we aren't using any skipped combinations.
+		// Asserts to make sure that we are setting all of the combination vars.
+#ifdef _DEBUG
+		bool bAllStaticVarsDefined = m_bMULTITEXTURE && m_bFRESNEL && m_bBLEND && m_bREFRACTALPHA && m_bHDRTYPE && m_bNORMAL_DECODE_MODE;
+		Assert( bAllStaticVarsDefined );
+#endif // _DEBUG
+		return ( 4 * m_nMULTITEXTURE ) + ( 8 * m_nFRESNEL ) + ( 16 * m_nBLEND ) + ( 32 * m_nREFRACTALPHA ) + ( 64 * m_nHDRTYPE ) + ( 192 * m_nNORMAL_DECODE_MODE ) + 0;
+	}
+};
+#define shaderStaticTest_watercheap_ps30 psh_forgot_to_set_static_MULTITEXTURE + psh_forgot_to_set_static_FRESNEL + psh_forgot_to_set_static_BLEND + psh_forgot_to_set_static_REFRACTALPHA + psh_forgot_to_set_static_HDRTYPE + psh_forgot_to_set_static_NORMAL_DECODE_MODE + 0
+class watercheap_ps30_Dynamic_Index
+{
+private:
+	int m_nHDRENABLED;
+#ifdef _DEBUG
+	bool m_bHDRENABLED;
+#endif
+public:
+	void SetHDRENABLED( int i )
+	{
+		Assert( i >= 0 && i <= 1 );
+		m_nHDRENABLED = i;
+#ifdef _DEBUG
+		m_bHDRENABLED = true;
+#endif
+	}
+	void SetHDRENABLED( bool i )
+	{
+		m_nHDRENABLED = i ? 1 : 0;
+#ifdef _DEBUG
+		m_bHDRENABLED = true;
+#endif
+	}
+private:
+	int m_nPIXELFOGTYPE;
+#ifdef _DEBUG
+	bool m_bPIXELFOGTYPE;
+#endif
+public:
+	void SetPIXELFOGTYPE( int i )
+	{
+		Assert( i >= 0 && i <= 1 );
+		m_nPIXELFOGTYPE = i;
+#ifdef _DEBUG
+		m_bPIXELFOGTYPE = true;
+#endif
+	}
+	void SetPIXELFOGTYPE( bool i )
+	{
+		m_nPIXELFOGTYPE = i ? 1 : 0;
+#ifdef _DEBUG
+		m_bPIXELFOGTYPE = true;
+#endif
+	}
+public:
+	watercheap_ps30_Dynamic_Index()
+	{
+#ifdef _DEBUG
+		m_bHDRENABLED = false;
+#endif // _DEBUG
+		m_nHDRENABLED = 0;
+#ifdef _DEBUG
+		m_bPIXELFOGTYPE = false;
+#endif // _DEBUG
+		m_nPIXELFOGTYPE = 0;
+	}
+	int GetIndex()
+	{
+		// Asserts to make sure that we aren't using any skipped combinations.
+		// Asserts to make sure that we are setting all of the combination vars.
+#ifdef _DEBUG
+		bool bAllDynamicVarsDefined = m_bHDRENABLED && m_bPIXELFOGTYPE;
+		Assert( bAllDynamicVarsDefined );
+#endif // _DEBUG
+		return ( 1 * m_nHDRENABLED ) + ( 2 * m_nPIXELFOGTYPE ) + 0;
+	}
+};
+#define shaderDynamicTest_watercheap_ps30 psh_forgot_to_set_dynamic_HDRENABLED + psh_forgot_to_set_dynamic_PIXELFOGTYPE + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_WaterCheap_ps30[2] = 
+{
+	{ "HDRENABLED", 0, 1 },
+	{ "PIXELFOGTYPE", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_WaterCheap_ps30[6] = 
+{
+	{ "MULTITEXTURE", 0, 1 },
+	{ "FRESNEL", 0, 1 },
+	{ "BLEND", 0, 1 },
+	{ "REFRACTALPHA", 0, 1 },
+	{ "HDRTYPE", 0, 2 },
+	{ "NORMAL_DECODE_MODE", 0, 0 },
+};
+static const ShaderComboSemantics_t WaterCheap_ps30_combos =
+{
+	"WaterCheap_ps30", s_DynamicComboArray_WaterCheap_ps30, 2, s_StaticComboArray_WaterCheap_ps30, 6 
+};
+
+class ConstructMe_WaterCheap_ps30
+{
+public:
+	ConstructMe_WaterCheap_ps30()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &WaterCheap_ps30_combos );
+	}
+};
+
+static ConstructMe_WaterCheap_ps30 s_ConstructMe_WaterCheap_ps30;

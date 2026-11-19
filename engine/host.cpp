@@ -131,6 +131,7 @@
 #endif
 
 #include "ixboxsystem.h"
+#include "CBlackMesaWorkshopBase.h"
 extern IXboxSystem *g_pXboxSystem;
 
 extern ConVar cl_cloud_settings;
@@ -3552,7 +3553,7 @@ void _Host_RunFrame (float time)
 		//-------------------
 		// time
 		//-------------------
-
+		if ( g_pWorkshop ) g_pWorkshop->RunFrame();
 		Host_Speeds();
 
 		Host_UpdateMapList();

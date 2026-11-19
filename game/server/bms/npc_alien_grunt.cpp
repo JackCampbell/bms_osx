@@ -33,6 +33,17 @@ ConVar sk_alien_grunt_burst_shot_count_max( "sk_alien_grunt_burst_shot_count_max
 ConVar sk_alien_grunt_shot_rest_interval_min( "sk_alien_grunt_shot_rest_interval_min", "0.25", 0 );
 ConVar sk_alien_grunt_shot_rest_interval_max( "sk_alien_grunt_shot_rest_interval_max", "0.75", 0 );
 
+static int AE_AGRUNT_RANGE_ATTACK1;
+static int AE_AGRUNT_MELEE_ATTACK_HIGH;
+static int AE_AGRUNT_MELEE_ATTACK_LOW;
+
+enum
+{
+	SCHED_AGRUNT_ADVANCE = LAST_SHARED_SCHEDULE,	// 88
+	SCHED_AGRUNT_PATROL,	// 89
+	SCHED_AGRUNT_ESTABLISH_LINE_OF_FIRE,	// 90
+};
+
 class CNPC_AlienGrunt : public CAI_BaseActor
 {
 public:
@@ -281,6 +292,74 @@ END_DATADESC()
 LINK_ENTITY_TO_CLASS( npc_alien_grunt, CNPC_AlienGrunt );	// sizeof 4644
 
 AI_BEGIN_CUSTOM_NPC( npc_cnpc_aliengrunt, CNPC_AlienGrunt )
+
+	DECLARE_ANIMEVENT( AE_AGRUNT_RANGE_ATTACK1 )
+	DECLARE_ANIMEVENT( AE_AGRUNT_MELEE_ATTACK_HIGH )
+	DECLARE_ANIMEVENT( AE_AGRUNT_MELEE_ATTACK_LOW )
+
+	DECLARE_SQUADSLOT( SQUAD_SLOT_CHARGE )
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_AGRUNT_ADVANCE,
+
+		"	Tasks"
+		"		TASK_SET_ACTIVITY					ACTIVITY:ACT_IDLE_ANGRY"
+		"		TASK_FACE_ENEMY						0"
+		"		TASK_GET_PATH_TO_ENEMY			    0"
+		"		TASK_RUN_PATH						0"
+		"		TASK_FACE_ENEMY						0"
+		"		TASK_WAIT						    3"
+		"		TASK_SET_SCHEDULE				    SCHEDULE:SCHED_AGRUNT_PATROL"
+		"	Interrupts"
+		"		COND_CAN_RANGE_ATTACK1"
+		"		COND_ENEMY_DEAD       COND_ENEMY_UNREACHABLE"
+	)
+
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_AGRUNT_PATROL,
+
+		"	Tasks"
+		"		TASK_WANDER						900540"
+		"		TASK_WALK_PATH					0"
+		"		TASK_WAIT_FOR_MOVEMENT			0"
+		"		TASK_STOP_MOVING				0"
+		"		TASK_FACE_REASONABLE			0"
+		"		TASK_WAIT						3"
+		"		TASK_WAIT_RANDOM				3"
+		"		TASK_SET_SCHEDULE				SCHEDULE:SCHED_AGRUNT_PATROL"
+		"	Interrupts"
+		"		COND_LIGHT_DAMAGE"
+		"		COND_HEAVY_DAMAGE"
+		"		COND_HEAR_DANGER       COND_HEAR_PLAYER"
+		"		COND_HEAR_MOVE_AWAY"
+		"		COND_NEW_ENEMY"
+		"		COND_SEE_ENEMY"
+		"		COND_CAN_RANGE_ATTACK1"
+		"		COND_CAN_RANGE_ATTACK2"
+	)
+
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_AGRUNT_ESTABLISH_LINE_OF_FIRE,
+
+		"	Tasks "
+		"		TASK_SET_TOLERANCE_DISTANCE		48"
+		"		TASK_GET_PATH_TO_ENEMY_LKP_LOS	0"
+		"		TASK_RUN_PATH					0"
+		"		TASK_SET_SCHEDULE				SCHEDULE:SCHED_AGRUNT_ADVANCE	"
+		"	Interrupts "
+		"		COND_NEW_ENEMY"
+		"		COND_ENEMY_DEAD"
+		"		COND_CAN_RANGE_ATTACK1"
+		"		COND_CAN_RANGE_ATTACK2"
+		"		COND_CAN_MELEE_ATTACK1"
+		"		COND_CAN_MELEE_ATTACK2"
+	)
+
 AI_END_CUSTOM_NPC()
 
 

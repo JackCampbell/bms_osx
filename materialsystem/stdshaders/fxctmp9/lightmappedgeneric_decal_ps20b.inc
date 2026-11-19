@@ -85,3 +85,28 @@ public:
 	}
 };
 #define shaderDynamicTest_lightmappedgeneric_decal_ps20b psh_forgot_to_set_dynamic_PIXELFOGTYPE + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_lightmappedgeneric_decal_ps20b[1] = 
+{
+	{ "PIXELFOGTYPE", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_lightmappedgeneric_decal_ps20b[1] = 
+{
+	{ "CONVERT_TO_SRGB", 0, 1 },
+};
+static const ShaderComboSemantics_t lightmappedgeneric_decal_ps20b_combos =
+{
+	"lightmappedgeneric_decal_ps20b", s_DynamicComboArray_lightmappedgeneric_decal_ps20b, 1, s_StaticComboArray_lightmappedgeneric_decal_ps20b, 1 
+};
+
+class ConstructMe_lightmappedgeneric_decal_ps20b
+{
+public:
+	ConstructMe_lightmappedgeneric_decal_ps20b()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &lightmappedgeneric_decal_ps20b_combos );
+	}
+};
+
+static ConstructMe_lightmappedgeneric_decal_ps20b s_ConstructMe_lightmappedgeneric_decal_ps20b;

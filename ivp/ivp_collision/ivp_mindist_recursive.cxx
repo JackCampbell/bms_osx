@@ -18,7 +18,6 @@ void IVP_Mindist_Recursive::mindist_rescue_push(){
     // will be solved later
 }
 
-#line 22
 void IVP_Mindist_Recursive::do_impact(){
     IVP_Environment *env = get_environment();
 
@@ -73,21 +72,22 @@ void IVP_Mindist_Recursive::do_impact(){
 	    }
 	    // now check details
 	    {
-		// search smaller radius	    
-		const IVP_Compact_Ledge *l0 = syn0->get_edge()->get_triangle()->get_compact_ledge();
-		const IVP_Compact_Ledge *l1 = syn1->get_edge()->get_triangle()->get_compact_ledge();
-
-		const IVP_Compact_Ledgetree_Node *n0 = l0->get_ledgetree_node();
-		const IVP_Compact_Ledgetree_Node *n1 = l1->get_ledgetree_node();
-
-		IVP_DOUBLE rad0 = n0 ? n0->radius : P_FLOAT_MAX;
-		IVP_DOUBLE rad1 = n1 ? n1->radius : P_FLOAT_MAX;
-
-		if ( rad0 > rad1 ){
-		    recursive_status = IVP_MR_FIRST_SYNAPSE_RECURSIVE;
-		}else{
-		    recursive_status = IVP_MR_SECOND_SYNAPSE_RECURSIVE;
-		}
+			// search smaller radius	    
+			const IVP_Compact_Ledge *l0 = syn0->get_edge()->get_triangle()->get_compact_ledge();
+			const IVP_Compact_Ledge *l1 = syn1->get_edge()->get_triangle()->get_compact_ledge();
+			
+			const IVP_Compact_Ledgetree_Node *n0 = l0->get_ledgetree_node();
+			const IVP_Compact_Ledgetree_Node *n1 = l1->get_ledgetree_node();
+			float radius0 = n0 ? n0->radius : 1e15f;
+			float radius1 = n1 ? n1->radius : 1e15f;
+			if ( radius0 > radius1 )
+			{
+				recursive_status = IVP_MR_FIRST_SYNAPSE_RECURSIVE;
+			}
+			else
+			{
+				recursive_status = IVP_MR_SECOND_SYNAPSE_RECURSIVE;
+			}
 	    }
 	    break;
 	default: CORE;
@@ -137,22 +137,28 @@ void IVP_Mindist_Recursive::exact_mindist_went_invalid(IVP_Mindist_Manager *mm){
     const IVP_Compact_Ledge *l0 = syn0->get_edge()->get_compact_ledge();
     const IVP_Compact_Ledge *l1 = syn1->get_edge()->get_compact_ledge();
 
-    if ( l0->is_terminal() ){
-	recursive_status = IVP_MR_SECOND_SYNAPSE_RECURSIVE;
-    }else if ( l1->is_terminal() ){
-	recursive_status = IVP_MR_FIRST_SYNAPSE_RECURSIVE;
-    }else{
-	const IVP_Compact_Ledgetree_Node *n0 = l0->get_ledgetree_node();
-	const IVP_Compact_Ledgetree_Node *n1 = l1->get_ledgetree_node();
-
-	IVP_DOUBLE rad0 = n0 ? n0->radius : P_FLOAT_MAX;
-	IVP_DOUBLE rad1 = n1 ? n1->radius : P_FLOAT_MAX;
-
-	if ( rad0 > rad1 ){
-	    recursive_status = IVP_MR_FIRST_SYNAPSE_RECURSIVE;
-	}else{
-	    recursive_status = IVP_MR_SECOND_SYNAPSE_RECURSIVE;
-        }
+    if ( l0->is_terminal() )
+	{
+		recursive_status = IVP_MR_SECOND_SYNAPSE_RECURSIVE;
+    }
+	else if ( l1->is_terminal() )
+	{
+		recursive_status = IVP_MR_FIRST_SYNAPSE_RECURSIVE;
+    }
+	else
+	{
+		const IVP_Compact_Ledgetree_Node *n0 = l0->get_ledgetree_node();
+		const IVP_Compact_Ledgetree_Node *n1 = l1->get_ledgetree_node();
+		float radius0 = n0 ? n0->radius : 1e15f;
+		float radius1 = n1 ? n1->radius : 1e15f;
+		if ( radius0 > radius1 )
+		{
+			recursive_status = IVP_MR_FIRST_SYNAPSE_RECURSIVE;
+		}
+		else
+		{
+			recursive_status = IVP_MR_SECOND_SYNAPSE_RECURSIVE;
+		}    
     }
     mm->remove_exact_mindist(this);
     //mindists.ensure_capacity(16);
@@ -194,11 +200,10 @@ void IVP_Mindist_Recursive::collision_is_going_to_be_deleted_event(IVP_Collision
     mindists.remove_allow_resort(c);
 }
 
-void IVP_Mindist_Recursive::recheck_recursive_childs(IVP_DOUBLE dist_intra){
+void IVP_Mindist_Recursive::recheck_recursive_childs(IVP_DOUBLE dist_intra)
+{
     IVP_Real_Object *obj0 = get_synapse(0)->get_object();
     IVP_Real_Object *obj1 = get_synapse(1)->get_object();    
-
-    IVP_Environment *env = obj0->get_environment();
 
 	if(this->get_spawned_mindist_count() > ivp_mindist_settings.max_spawned_mindist_count)//@@CB
 		return;
@@ -208,10 +213,10 @@ void IVP_Mindist_Recursive::recheck_recursive_childs(IVP_DOUBLE dist_intra){
     sl[1-recursive_status] = get_synapse(1-recursive_status)->get_edge()->get_triangle()->get_compact_ledge();
     rl[recursive_status] = get_synapse(recursive_status)->get_edge()->get_triangle()->get_compact_ledge();
 
-    IVP_Mindist_Manager *mm = env->get_mindist_manager();
-
 	int l = mindists.len(); //@@CB
-    mm->create_exact_mindists(obj0,obj1,  dist_intra, &mindists, sl[0], sl[1], rl[0], rl[1], this);
+
+    IVP_Mindist_Manager::create_exact_mindists(obj0,obj1,  dist_intra, &mindists, sl[0], sl[1], rl[0], rl[1], this);
+
 	l = mindists.len() - l; //@@CB
 	this->change_spawned_mindist_count(l); //@@CB
 }

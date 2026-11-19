@@ -133,6 +133,8 @@ public:
 	CBaseCombatCharacter *GetThrower( void ) const;
 	void			SetThrower( CBaseCombatCharacter *pThrower );
 	void			SetDetonateTimer( float flTime );
+	float			GetDamageRadius( void ) const { return m_flDamageRadius; }
+	void			SetDamageRadius( float flRadius ) { m_flDamageRadius = flRadius; }
 	void			SetTargetPos( const Vector &vecTarget );
 	Vector			GetTargetPos( void );
 

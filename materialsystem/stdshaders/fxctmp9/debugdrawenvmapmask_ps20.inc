@@ -58,3 +58,23 @@ public:
 	}
 };
 #define shaderDynamicTest_debugdrawenvmapmask_ps20 psh_forgot_to_set_dynamic_SHOWALPHA + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_DebugDrawEnvmapMask_ps20[1] = 
+{
+	{ "SHOWALPHA", 0, 1 },
+};
+static const ShaderComboSemantics_t DebugDrawEnvmapMask_ps20_combos =
+{
+	"DebugDrawEnvmapMask_ps20", s_DynamicComboArray_DebugDrawEnvmapMask_ps20, 1, NULL, 0 
+};
+
+class ConstructMe_DebugDrawEnvmapMask_ps20
+{
+public:
+	ConstructMe_DebugDrawEnvmapMask_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &DebugDrawEnvmapMask_ps20_combos );
+	}
+};
+
+static ConstructMe_DebugDrawEnvmapMask_ps20 s_ConstructMe_DebugDrawEnvmapMask_ps20;

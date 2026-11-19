@@ -185,3 +185,32 @@ public:
 	}
 };
 #define shaderDynamicTest_cloak_vs20 vsh_forgot_to_set_dynamic_COMPRESSED_VERTS + vsh_forgot_to_set_dynamic_DOWATERFOG + vsh_forgot_to_set_dynamic_SKINNING + vsh_forgot_to_set_dynamic_NUM_LIGHTS + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_cloak_vs20[4] = 
+{
+	{ "COMPRESSED_VERTS", 0, 1 },
+	{ "DOWATERFOG", 0, 1 },
+	{ "SKINNING", 0, 1 },
+	{ "NUM_LIGHTS", 0, 2 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_cloak_vs20[2] = 
+{
+	{ "MODEL", 0, 1 },
+	{ "USE_STATIC_CONTROL_FLOW", 0, 1 },
+};
+static const ShaderComboSemantics_t cloak_vs20_combos =
+{
+	"cloak_vs20", s_DynamicComboArray_cloak_vs20, 4, s_StaticComboArray_cloak_vs20, 2 
+};
+
+class ConstructMe_cloak_vs20
+{
+public:
+	ConstructMe_cloak_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &cloak_vs20_combos );
+	}
+};
+
+static ConstructMe_cloak_vs20 s_ConstructMe_cloak_vs20;

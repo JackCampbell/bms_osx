@@ -18,7 +18,7 @@ for g in "${groups[@]}"; do
                  soundemittersystem:soundemittersystem_linux32.mak scenefilecache:scenefilecache_linux32.mak
                  materialsystem/shaderapiempty:shaderapiempty_linux32.mak replay:replay_linux32_srv.mak) ;;
     ded) args+=(dedicated:dedicated_linux32.mak filesystem:filesystem_stdio_linux32.mak
-                launcher:launcher_linux32.mak dedicated_main:dedicated_main_linux32.mak
+                launcher:launcher_linux32.mak dedicated_main:dedicated_main_linux32_srv.mak
                 launcher_main:launcher_main_linux32.mak) ;;
     support) args+=(tier1:tier1_linux32.mak appframework:appframework_linux32.mak mathlib:mathlib_linux32.mak
                     tier2:tier2_linux32.mak tier3:tier3_linux32.mak vpklib:vpklib_linux32.mak) ;;

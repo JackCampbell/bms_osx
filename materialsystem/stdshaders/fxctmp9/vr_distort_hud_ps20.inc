@@ -58,3 +58,23 @@ public:
 	}
 };
 #define shaderDynamicTest_vr_distort_hud_ps20 psh_forgot_to_set_dynamic_CMBO_HUDUNDISTORT + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_vr_distort_hud_ps20[1] = 
+{
+	{ "CMBO_HUDUNDISTORT", 0, 1 },
+};
+static const ShaderComboSemantics_t vr_distort_hud_ps20_combos =
+{
+	"vr_distort_hud_ps20", s_DynamicComboArray_vr_distort_hud_ps20, 1, NULL, 0 
+};
+
+class ConstructMe_vr_distort_hud_ps20
+{
+public:
+	ConstructMe_vr_distort_hud_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &vr_distort_hud_ps20_combos );
+	}
+};
+
+static ConstructMe_vr_distort_hud_ps20 s_ConstructMe_vr_distort_hud_ps20;

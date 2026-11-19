@@ -145,7 +145,7 @@ public:
 		m_nMaxOutProps = nMaxOutProps;
 		m_nNewProxyProps = 0;
 
-		Init();
+		Init( false, false );
 
 		// This list will have any newly available props written into it. Write a sentinel at the end.
 		m_NewProxyProps[m_nNewProxyProps] = -1; // invalid marker
@@ -427,7 +427,7 @@ bool SendTable_Encode(
 	CEncodeInfo info( pPrecalc, (unsigned char*)pStruct, objectID, pOut );
 	info.m_pRecipients = pRecipients;	// optional buffer to store the bits for which clients get what data.
 
-	info.Init();
+	info.Init( false, false );
 	
 	int iNumProps = pPrecalc->GetNumProps();
 

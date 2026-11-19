@@ -108,3 +108,25 @@ public:
 	}
 };
 #define shaderDynamicTest_debugtangentspace_vs20 vsh_forgot_to_set_dynamic_COMPRESSED_VERTS + vsh_forgot_to_set_dynamic_DOWATERFOG + vsh_forgot_to_set_dynamic_SKINNING + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_debugtangentspace_vs20[3] = 
+{
+	{ "COMPRESSED_VERTS", 0, 1 },
+	{ "DOWATERFOG", 0, 1 },
+	{ "SKINNING", 0, 1 },
+};
+static const ShaderComboSemantics_t debugtangentspace_vs20_combos =
+{
+	"debugtangentspace_vs20", s_DynamicComboArray_debugtangentspace_vs20, 3, NULL, 0 
+};
+
+class ConstructMe_debugtangentspace_vs20
+{
+public:
+	ConstructMe_debugtangentspace_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &debugtangentspace_vs20_combos );
+	}
+};
+
+static ConstructMe_debugtangentspace_vs20 s_ConstructMe_debugtangentspace_vs20;

@@ -462,6 +462,10 @@ private:
 		const eyeballstate_t *pstate, const Vector& vright, const Vector& vup, const Vector& r_origin );
 	void R_MouthSetupVertexShader( IMaterial* pMaterial );
 
+	void GetDepthWriteMaterial( IMaterial** ppDepthMaterial, bool *pIsAlphaTested, bool *pUsesTreeSway, IMaterial *pSrcMaterial, bool bIsTranslucentUnderModulation, int nOverrideType );
+	void SetupAlphaTestedDepthWrite( IMaterial* pDepthMaterial, IMaterial *pSrcMaterial );
+	void SetupTreeSwayDepthWrite( IMaterial* pDepthMaterial, IMaterial *pSrcMaterial );
+
 	// Computes a vertex format to use
 	VertexFormat_t ComputeSWSkinVertexFormat( IMaterial *pMaterial ) const;
 

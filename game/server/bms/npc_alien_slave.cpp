@@ -4,6 +4,11 @@
 #include "particle_parse.h"
 #include "props.h"
 #include "ai_baseactor.h"
+#include "ai_behavior_actbusy.h"
+#include "ai_behavior_assault.h"
+#include "ai_behavior_follow.h"
+#include "ai_behavior_standoff.h"
+#include "ai_behavior_force_leap.h"
 #include "ai_default.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -38,6 +43,19 @@ ConVar sk_alien_slave_angry_points_friendly_killed_min( "sk_alien_slave_angry_po
 ConVar sk_alien_slave_angry_points_friendly_killed_max( "sk_alien_slave_angry_points_friendly_killed_max", "6", 0 );
 ConVar sk_alien_slave_angry_become_coward_on_health_value_of( "sk_alien_slave_angry_become_coward_on_health_value_of", "0.65", 0 );
 ConVar sk_alien_slave_remain_possessed( "sk_alien_slave_remain_possessed", "1", 0 );
+
+static int AE_VORTIGAUNT_CLAW_LEFT;
+static int AE_VORTIGAUNT_CLAW_RIGHT;
+static int AE_VORTIGAUNT_ZAP_POWERUP;
+static int AE_VORTIGAUNT_ZAP_SHOOT;
+static int AE_VORTIGAUNT_ZAP_DON;
+static int AE_VORTIGAUNT_SWING_SOUND;
+static int AE_VORTIGAUNT_SHOOT_SOUNDSTART;
+static int AE_VORTIGAUNT_START_DISPEL;
+static int AE_VORTIGAUNT_ACCEL_DISPEL;
+static int AE_VORTIGAUNT_DISPEL;
+static int ACT_VORTIGAUNT_DISPEL;
+extern int ACT_TELEPORT_LAND;
 
 class CNPC_AlienSlave : public CAI_BaseActor
 {
@@ -88,6 +106,7 @@ public:
 	enum
 	{
 		SCHED_VORTIGAUNT_RANGE_ATTACK = LAST_SHARED_SCHEDULE,
+		SCHED_ALIENSLAVE_UNUSED_89,
 		SCHED_VORTIGAUNT_TAKE_COVER,
 		SCHED_VORTIGAUNT_DISPEL_ATTACK,
 		SCHED_VORTIGAUNT_CHASE_ENEMY,
@@ -101,7 +120,11 @@ public:
 private:
 	char	m_pad_lead[4200 - sizeof( CAI_BaseActor ) - 1];
 	int	m_BodyTargetBone;	// 0x1068
-	char	m_pad_106c[648];
+	CAI_ActBusyBehavior		m_ActBusyBehavior;	// 0x106c
+	CAI_StandoffBehavior	m_StandoffBehavior;	// 0x10e4
+	CAI_AssaultBehavior		m_AssaultBehavior;	// 0x11b0
+	CAI_FollowBehavior		m_FollowBehavior;	// 0x11e4
+	CAI_ForceLeapBehavior	m_ForceLeapBehavior;	// 0x12d0
 	Vector	m_vShotDirection;	// 0x12f4
 	int	m_nLightningSprite;	// 0x1300
 	float	m_flNextPainSoundTime;	// 0x1304
@@ -361,6 +384,12 @@ bool CNPC_AlienSlave::InnateWeaponLOSCondition( Vector const& a0, Vector const& 
 
 bool CNPC_AlienSlave::CreateBehaviors()
 {
+	AddBehavior( &m_ForceLeapBehavior );
+	AddBehavior( &m_ActBusyBehavior );
+	AddBehavior( &m_AssaultBehavior );
+	AddBehavior( &m_FollowBehavior );
+	AddBehavior( &m_StandoffBehavior );
+
 	return BaseClass::CreateBehaviors();
 }
 
@@ -389,6 +418,111 @@ END_SEND_TABLE()
 LINK_ENTITY_TO_CLASS( npc_alien_slave_dummy, CNPC_AlienSlave );	// sizeof 4920
 
 AI_BEGIN_CUSTOM_NPC( npc_cnpc_alienslave, CNPC_AlienSlave )
+
+	DECLARE_ANIMEVENT( AE_VORTIGAUNT_CLAW_LEFT )
+	DECLARE_ANIMEVENT( AE_VORTIGAUNT_CLAW_RIGHT )
+	DECLARE_ANIMEVENT( AE_VORTIGAUNT_ZAP_POWERUP )
+	DECLARE_ANIMEVENT( AE_VORTIGAUNT_ZAP_SHOOT )
+	DECLARE_ANIMEVENT( AE_VORTIGAUNT_ZAP_DON )
+	DECLARE_ANIMEVENT( AE_VORTIGAUNT_SWING_SOUND )
+	DECLARE_ANIMEVENT( AE_VORTIGAUNT_SHOOT_SOUNDSTART )
+	DECLARE_ANIMEVENT( AE_VORTIGAUNT_START_DISPEL )
+	DECLARE_ANIMEVENT( AE_VORTIGAUNT_ACCEL_DISPEL )
+	DECLARE_ANIMEVENT( AE_VORTIGAUNT_DISPEL )
+
+	DECLARE_ACTIVITY( ACT_VORTIGAUNT_DISPEL )
+	DECLARE_ACTIVITY( ACT_TELEPORT_LAND )
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_VORTIGAUNT_RANGE_ATTACK,
+
+		"	Tasks"
+		"		TASK_STOP_MOVING				0"
+		"		TASK_FACE_ENEMY					0"
+		"		TASK_ANNOUNCE_ATTACK			0"
+		"		TASK_RANGE_ATTACK1				0"
+		"		TASK_WAIT						0.2"
+		"	Interrupts"
+		"		COND_NO_CUSTOM_INTERRUPTS"
+	)
+
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_VORTIGAUNT_TAKE_COVER,
+
+		"	Tasks"
+		"		TASK_SET_FAIL_SCHEDULE			SCHEDULE:SCHED_COMBAT_FACE"
+		"		TASK_STOP_MOVING				0"
+		"		TASK_WAIT						0.2"
+		"		TASK_FIND_COVER_FROM_ENEMY		0"
+		"		TASK_RUN_PATH					0"
+		"		TASK_WAIT_FOR_MOVEMENT			0"
+		"		TASK_REMEMBER					MEMORY:INCOVER"
+		"		TASK_SET_ACTIVITY				ACTIVITY:ACT_IDLE"
+		"		TASK_FACE_ENEMY					0"
+		"	Interrupts"
+		"		COND_NEW_ENEMY"
+		"		COND_LIGHT_DAMAGE"
+		"		COND_CAN_RANGE_ATTACK1"
+		"		COND_CAN_MELEE_ATTACK1"
+		"		COND_CAN_MELEE_ATTACK2       COND_SEE_ENEMY       COND_SEE_PLAYER"
+	)
+
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_VORTIGAUNT_DISPEL_ATTACK,
+
+		"	Tasks"
+		"		TASK_STOP_MOVING		0"
+		"		TASK_FACE_ENEMY			0"
+		"		TASK_PLAY_SEQUENCE		ACTIVITY:ACT_VORTIGAUNT_DISPEL"
+		"	Interrupts"
+		"		COND_NO_CUSTOM_INTERRUPTS"
+	)
+
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_VORTIGAUNT_CHASE_ENEMY,
+
+		"	Tasks"
+		"		TASK_FACE_ENEMY					0"
+		"		TASK_STOP_MOVING				0"
+		"		TASK_SET_FAIL_SCHEDULE			SCHEDULE:SCHED_CHASE_ENEMY_FAILED"
+		"		TASK_GET_CHASE_PATH_TO_ENEMY	300"
+		"		TASK_RUN_PATH					0"
+		"		TASK_WAIT_FOR_MOVEMENT			0"
+		"		TASK_FACE_ENEMY					0"
+		"	Interrupts"
+		"		COND_NEW_ENEMY"
+		"		COND_ENEMY_DEAD"
+		"		COND_ENEMY_UNREACHABLE"
+		"		COND_CAN_RANGE_ATTACK1"
+		"		COND_CAN_MELEE_ATTACK1"
+		"		COND_CAN_RANGE_ATTACK2"
+		"		COND_CAN_MELEE_ATTACK2"
+		"		COND_TOO_CLOSE_TO_ATTACK"
+		"		COND_TASK_FAILED"
+		"		COND_LOST_ENEMY"
+		"		COND_BETTER_WEAPON_AVAILABLE"
+		"		COND_HEAR_DANGER"
+	)
+
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_VORT_TELEPORT,
+
+		"	Tasks"
+		"		TASK_STOP_MOVING		0"
+		"		TASK_PLAY_SEQUENCE		ACTIVITY:ACT_TELEPORT_LAND"
+		"	Interrupts"
+		"		COND_NO_CUSTOM_INTERRUPTS"
+	)
+
 AI_END_CUSTOM_NPC()
 
 

@@ -31,3 +31,18 @@ public:
 	}
 };
 #define shaderDynamicTest_vr_distort_texture_vs20 0
+static const ShaderComboSemantics_t vr_distort_texture_vs20_combos =
+{
+	"vr_distort_texture_vs20", NULL, 0, NULL, 0 
+};
+
+class ConstructMe_vr_distort_texture_vs20
+{
+public:
+	ConstructMe_vr_distort_texture_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &vr_distort_texture_vs20_combos );
+	}
+};
+
+static ConstructMe_vr_distort_texture_vs20 s_ConstructMe_vr_distort_texture_vs20;
