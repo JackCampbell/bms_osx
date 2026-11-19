@@ -49,9 +49,9 @@ void CBlackMesaNavArea::OnRoundRestart( void )
 {
 	BaseClass::OnRoundRestart();
 
-	ClearAllPotentiallyVisibleActors();
-
 	m_combatIntensity = 0.0f;
+
+	ClearAllPotentiallyVisibleActors();
 }
 
 
@@ -59,7 +59,7 @@ void CBlackMesaNavArea::OnRoundRestart( void )
 bool CBlackMesaNavArea::IsAbleToMergeWith( CNavArea *other ) const
 {
 	CBlackMesaNavArea *otherArea = static_cast< CBlackMesaNavArea * >( other );
-	if ( HasGameAttributes( 1 ) != otherArea->HasGameAttributes( 1 ) )
+	if ( ( otherArea->GetGameAttributes() & 1 ) != ( GetGameAttributes() & 1 ) )
 		return false;
 
 	return BaseClass::IsAbleToMergeWith( other );
@@ -90,23 +90,27 @@ Vector CBlackMesaNavArea::FindRandomSpot( void ) const
 {
 	const float margin = 25.0f;
 
-	if ( GetSizeX() >= 2.0f * margin && GetSizeY() >= 2.0f * margin )
+	Vector spot;
+	if ( GetSizeX() < 2.0f * margin || GetSizeY() < 2.0f * margin )
 	{
-		Vector spot;
+		spot = GetCenter();
+		spot.z += 10.0f;
+	}
+	else
+	{
 		spot.x = m_nwCorner.x + margin + RandomFloat( 0.0f, GetSizeX() - 2.0f * margin );
 		spot.y = m_nwCorner.y + margin + RandomFloat( 0.0f, GetSizeY() - 2.0f * margin );
 		spot.z = GetZ( spot.x, spot.y ) + 10.0f;
-		return spot;
 	}
 
-	return GetCenter() + Vector( 0, 0, 10.0f );
+	return spot;
 }
 
 
 //------------------------------------------------------------------------------------------------
 unsigned int CBlackMesaNavArea::GetGameAttributeFromString( const char *pszName )
 {
-	if ( !V_stricmp( pszName, "player_base" ) )
+	if ( FStrEq( pszName, "player_base" ) )
 		return 1;
 
 	return 0;
@@ -126,7 +130,7 @@ void CBlackMesaNavArea::DrawAttributeFlags( void ) const
 
 	if ( this == BlackMesaNavMesh()->GetAttributeArea() )
 	{
-		char attrib[ 80 ];
+		char attrib[ 256 ];
 		attrib[0] = 0;
 
 		if ( HasGameAttributes( 1 ) )
@@ -230,7 +234,7 @@ bool FloodSelectCollector::operator() ( CNavArea *baseArea )
 	if ( m_excludedAttributes && area->HasGameAttributes( m_excludedAttributes ) )
 		return false;
 
-	if ( m_maxRange > 0.0f && ( m_start->GetCenter() - area->GetCenter() ).IsLengthGreaterThan( m_maxRange ) )
+	if ( m_maxRange > 0.0f && m_start->GetCenter().DistToSqr( area->GetCenter() ) > m_maxRange * m_maxRange )
 		return false;
 
 	int tolerance = nav_flood_select_tolerance.GetInt();
