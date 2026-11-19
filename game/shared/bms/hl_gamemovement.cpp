@@ -18,12 +18,41 @@ static ConVar sv_ladderautomountdot( "sv_ladderautomountdot", "0.4", FCVAR_REPLI
 static ConVar sv_ladder_useonly( "sv_ladder_useonly", "0", FCVAR_REPLICATED, "If set, ladders can only be mounted by pressing +USE" );
 
 #define USE_DISMOUNT_SPEED 100
+#ifndef CLIENT_DLL
+bool CHL2GameMovement::LadderMove( void )
+{
+	if ( LadderMove_HL2_Ladder() )
+		return true;
+
+	return LadderMove_HL1_Ladder();
+}
+
+bool CHL2GameMovement::LadderMove_HL1_Ladder( void )
+{
+	// TODO(decomp): retail 3272 bytes (HL1-style func_simpleladder movement)
+	return false;
+}
 
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
 CHL2GameMovement::CHL2GameMovement()
 {
+}
+
+void CHL2GameMovement::ProcessMovement( CBasePlayer *pPlayer, CMoveData *pMove )
+{
+	m_pBlackMesaPlayer = static_cast< CBlackMesaPlayer * >( pPlayer );
+
+	BaseClass::ProcessMovement( pPlayer, pMove );
+
+	if ( !m_pBlackMesaPlayer->GetGroundEntity() )
+		return;
+
+	m_pBlackMesaPlayer->m_JumpData.m_bCanAirBoost = false;
+	m_pBlackMesaPlayer->m_JumpData.m_bCanDoubleJump = true;
+	m_pBlackMesaPlayer->m_JumpData.m_bIsPerformingLongJump = false;
+	m_pBlackMesaPlayer->m_JumpData.m_bIsPerformingJumpPadBoost = false;
 }
 
 //-----------------------------------------------------------------------------
@@ -58,7 +87,7 @@ void CHL2GameMovement::SwallowUseKey()
 	mv->m_nOldButtons |= IN_USE;
 	player->m_afButtonPressed &= ~IN_USE;
 
-	GetHL2Player()->m_bPlayUseDenySound = false;
+	m_pBlackMesaPlayer->ClearPlayUseDenySound();
 }
 
 #if !defined( CLIENT_DLL )
@@ -155,7 +184,7 @@ void CHL2GameMovement::StartForcedMove( bool mounting, float transit_speed, cons
 #if !defined( CLIENT_DLL )
 	if ( ladder )
 	{
-		ladder->PlayerGotOn( GetHL2Player() );
+		ladder->PlayerGotOn( m_pBlackMesaPlayer );
 
 		// If the Ladder only wants to be there for automount checking, abort now
 		if ( ladder->DontGetOnLadder() )
@@ -661,7 +690,7 @@ void CHL2GameMovement::FullLadderMove()
 			player->SetMoveType( MOVETYPE_WALK );
 			player->SetMoveCollide( MOVECOLLIDE_DEFAULT );
 			SetLadder( NULL );
-			GetHL2Player()->m_bPlayUseDenySound = false;
+			m_pBlackMesaPlayer->ClearPlayUseDenySound();
 
 			// Dismount with a bit of velocity in facing direction
 			VectorScale( m_vecForward, USE_DISMOUNT_SPEED, mv->m_vecVelocity );
@@ -881,7 +910,7 @@ bool CHL2GameMovement::CheckLadderAutoMount( CFuncLadder *ladder, const Vector& 
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-bool CHL2GameMovement::LadderMove( void )
+bool CHL2GameMovement::LadderMove_HL2_Ladder( void )
 {
 
 	if ( player->GetMoveType() == MOVETYPE_NOCLIP )
@@ -907,7 +936,7 @@ bool CHL2GameMovement::LadderMove( void )
 		 ( !ladder->IsEnabled() ||
 		 ( player->GetBaseVelocity().LengthSqr() > 1.0f ) ) )
 	{
-		GetHL2Player()->ExitLadder();
+		m_pBlackMesaPlayer->ExitLadder();
 		ladder = NULL;
 	}
 
@@ -916,7 +945,7 @@ bool CHL2GameMovement::LadderMove( void )
 		Findladder( 64.0f, &bestLadder, bestOrigin, NULL );
 	}
 
-#if !defined (CLIENT_DLL)
+#if 0
 	if( !ladder && bestLadder && sv_ladder_useonly.GetBool() )
 	{
 		GetHL2Player()->DisplayLadderHudHint();
@@ -974,7 +1003,7 @@ bool CHL2GameMovement::LadderMove( void )
 	// Don't play the deny sound
 	if ( pressed_use )
 	{
-		GetHL2Player()->m_bPlayUseDenySound = false;
+		m_pBlackMesaPlayer->ClearPlayUseDenySound();
 	}
 
 	// Make sure we are on the ladder
@@ -1141,12 +1170,4 @@ bool CHL2GameMovement::CanAccelerate()
 
 	return true;
 }
-
-
-#ifndef PORTAL	// Portal inherits from this but needs to declare it's own global interface
-	// Expose our interface.
-	static CHL2GameMovement g_GameMovement;
-	IGameMovement *g_pGameMovement = ( IGameMovement * )&g_GameMovement;
-
-	EXPOSE_SINGLE_INTERFACE_GLOBALVAR(CGameMovement, IGameMovement,INTERFACENAME_GAMEMOVEMENT, g_GameMovement );
-#endif
+#endif // !CLIENT_DLL

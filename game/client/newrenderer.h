@@ -22,7 +22,62 @@ class KeyValues;
 class IMaterialSystem;
 class IMesh;
 class C_BaseEntity;
+class C_BasePlayer;
 class CViewSetup;
+class CBase3dView;
+
+// Frame-time statistics of one render pass, printed when nr_fps_spam > 0.
+struct NRTimer_t
+{
+	NRTimer_t()
+	{
+		m_flStart = Plat_FloatTime();
+		m_flEnd = Plat_FloatTime();
+	}
+
+	double	m_flStart;
+	double	m_flEnd;
+};
+
+struct NRPerfStats_t
+{
+	NRPerfStats_t( const char *pszName ) : m_flLast( 0.0f ), m_flAvg( 0.0f ), m_flAccum( 0.0f ), m_nCount( 0 )
+	{
+		m_flLast = 0.0f;
+		m_flAvg = 0.0f;
+		m_flAccum = 0.0f;
+		m_Timer.m_flStart = 0.0f;
+		m_Timer.m_flEnd = 0.0f;
+		m_nCount = 0;
+		V_strcpy( m_szName, pszName );
+	}
+
+	void Start()
+	{
+		m_Timer.m_flStart = Plat_FloatTime();
+	}
+
+	void End()
+	{
+		m_Timer.m_flEnd = Plat_FloatTime();
+		m_flLast = ( m_Timer.m_flEnd - m_Timer.m_flStart ) * 1000.0f;
+		m_nCount++;
+		m_flAccum += m_flLast;
+		if ( m_flAccum > 1.0 )
+		{
+			m_flAvg = m_flAccum / m_nCount;
+			m_nCount = 0;
+			m_flAccum = 0.0f;
+		}
+	}
+
+	double	m_flLast;
+	double	m_flAvg;
+	double	m_flAccum;
+	int		m_nCount;
+	NRTimer_t m_Timer;
+	char	m_szName[256];
+};
 
 enum
 {
@@ -62,6 +117,31 @@ struct newLightShadowFace_t
 	bool		m_bState[5];
 };
 
+// What the deferred light shaders read (point lights: one shadow map per cube face; spot lights: [0])
+struct newLightShaderData_t
+{
+	Vector		m_vecCenter;
+	float		m_flUnknown0c;
+	Vector		m_vecExtents;
+	float		m_flUnknown1c;
+	Vector		m_vecOrigin;
+	float		m_flRange;
+	Vector		m_vecColor;					// color * intensity
+	float		m_flSpecMul;
+	Vector		m_vecAmbient;
+	float		m_flCosInner;				// spot: cos( inner angle / 2 )
+	Vector		m_vecDirection;
+	float		m_flCosOuter;				// spot: cos( outer angle / 2 )
+	Vector4D	m_vecUnknown60;
+	Vector4D	m_vecCookieFrame;			// u, v offset, frame u, v size
+	VMatrix		m_matCookie;
+	VMatrix		m_matShadow[6];
+	Vector4D	m_vecShadowRect[6];			// shadow atlas UV rect
+	float		m_flShadowRadius[6];
+	float		m_flAngularFalloff;
+	float		m_flNormalBias;
+};
+
 struct newLightPoint_t
 {
 	newLightPoint_t() { Reset(); }
@@ -89,35 +169,7 @@ struct newLightPoint_t
 	bool		m_bRegistered;
 	bool		m_bDrawnThisFrame;
 	bool		m_bUnknown4bb;
-	char		m_Data[0x2c0];
-};
-
-// What the deferred spot light shaders read (newLightSpot_t::m_ShaderData)
-struct newLightSpotShaderData_t
-{
-	Vector		m_vecCenter;
-	float		m_flUnknown0c;
-	Vector		m_vecExtents;
-	float		m_flUnknown1c;
-	Vector		m_vecOrigin;
-	float		m_flRange;
-	Vector		m_vecColor;					// color * intensity
-	float		m_flSpecMul;
-	Vector		m_vecAmbient;
-	float		m_flCosInner;				// cos( inner angle / 2 )
-	Vector		m_vecDirection;
-	float		m_flCosOuter;				// cos( outer angle / 2 )
-	Vector4D	m_vecUnknown60;
-	Vector4D	m_vecCookieFrame;			// u, v offset, frame u, v size
-	VMatrix		m_matCookie;
-	VMatrix		m_matShadow;
-	byte		m_Unknown100[0x140];
-	Vector4D	m_vecShadowRect;			// shadow atlas UV rect
-	byte		m_Unknown250[0x50];
-	float		m_flShadowRadius;
-	byte		m_Unknown2a4[0x14];
-	float		m_flAngularFalloff;
-	float		m_flNormalBias;
+	newLightShaderData_t m_ShaderData;
 };
 
 struct newLightSpot_t
@@ -169,7 +221,7 @@ struct newLightSpot_t
 	bool		m_bRegistered;
 	bool		m_bDrawnThisFrame;
 	bool		m_bUnknown1af;
-	newLightSpotShaderData_t m_ShaderData;
+	newLightShaderData_t m_ShaderData;
 };
 
 struct newCodeLightFade_t
@@ -231,7 +283,7 @@ inline void newLightPoint_t::Reset()
 	m_nQualityLevel = 1;
 	m_bShadowSlotsAssigned = false;
 	m_bRegistered = false;
-	memset( m_Data, 0, sizeof( m_Data ) );
+	memset( &m_ShaderData, 0, sizeof( m_ShaderData ) );
 	m_vecUnknown4a4 = vec3_origin;
 	m_vecUnknown498 = vec3_origin;
 	m_bDrawnThisFrame = false;
@@ -479,11 +531,38 @@ public:
 	// Light editor: spheres around the selected lights and xog volumes
 	void	DrawEditorSelection( const CViewSetup &view, bool bDraw, int nPass );
 
+	// Per-frame light updates (0x689e80, called by the view render)
+	void	UpdatePerFrame( const CViewSetup &view );
+
+	// Per-view gbuffer state and visible light lists (CDepthViewNew::Draw)
+	void	UpdatePerCamera( CBase3dView *pView, const CViewSetup &view, bool bMainView );
+
+	// Light accumulation pass of a gbuffer view (CDepthViewNew::Draw); the last two arguments are unused
+	void	RenderLightBuffer( CViewSetup &view, bool bMainView, int nPass, int nUnused, bool *pUnused );
+
+	// Frame time between two calls ("WholeScene"), printed when nr_fps_spam > 0
+	static void UpdateWholeSceneStats();
+
+	// Shadow atlas updates of the frame (CViewRender::RenderView)
+	void	RenderShadows();
+
+	// Flashlight shadow map (IViewRender::UpdateDeferredShadowDepthTexture)
+	void	RenderFlashlightShadowMap();
+
+	// Flashlight position and direction (C_BasePlayer::UpdateFlashlight)
+	void	UpdateFlashlight( const Vector &vecPos, C_BasePlayer *pPlayer, const Vector &vecForward, const Vector &vecRight, const Vector &vecUp );
+
 private:
+	friend class CNewPostProcess;
+
 	void	SetupRendererCaps();
 	void	UpdateDebugLights();
 	bool	SetupDeferredLighting();
-	void	UpdateSpotLights();
+	void	UpdatePointLights( const CViewSetup &view );
+	void	DrawPointLights( const CViewSetup &view, CMatRenderContextPtr &pRenderContext );
+	void	DrawSpotLights( const CViewSetup &view, CMatRenderContextPtr &pRenderContext );
+	void	RenderShadowFace( newLightShadowFace_t *pFace, bool bStatic, bool bFlag5, bool bClear, bool bFlags01, bool bFlag2 );
+	void	UpdateSpotLights( const CViewSetup &view );
 	void	SetupShadowAtlas();
 	void	ComputeShadowSlotRects();
 	void	InitCustomRenderTargets( IMaterialSystem *pMaterialSystem );
@@ -506,6 +585,8 @@ private:
 	bool	ClearShadowSlot( newLightShadowFace_t *pFace );
 	bool	AllocPointShadowSlots( newLightPoint_t *pLight, int nSlots );
 	bool	FreePointShadowSlots( newLightPoint_t *pLight );
+
+public:
 
 	int			m_nNerf4Ways;					// 0xc
 	int			m_nGbufferOnSecondaryCams;		// 0x10
@@ -601,18 +682,27 @@ private:
 	IMesh		*m_pLightMesh2;					// 0xd8c18
 	IMaterial	*m_pDepthCopyMaterial;			// 0xd8c1c __depthCopy0
 	KeyValues	*m_pLightPresets;				// 0xd8c20
-	byte		m_Unknownd8c24[0x48];
 
+	// The flashlight follows a jittered copy of the view axes and the player's speed, both
+	// sampled every m_flInterval seconds and interpolated in between.
+	struct FlashlightAxes_t
+	{
+		Vector	m_vecForward;
+		Vector	m_vecRight;
+		Vector	m_vecUp;
+	};
 	struct Throttle_t
 	{
 		Throttle_t( float flInterval ) : m_flLastTime( -86400.0f ), m_flInterval( flInterval ) {}
 		float	m_flLastTime;
 		float	m_flInterval;
 	};
-	Throttle_t	m_Throttled8c6c;				// 0xd8c6c
-	int			m_nUnknownd8c74;
-	int			m_nUnknownd8c78;
-	Throttle_t	m_Throttled8c7c;				// 0xd8c7c
+	FlashlightAxes_t m_FlashlightAxesPrev;		// 0xd8c24
+	FlashlightAxes_t m_FlashlightAxesTarget;	// 0xd8c48
+	Throttle_t	m_FlashlightAxesUpdate;			// 0xd8c6c
+	float		m_flFlashlightSpeedPrev;		// 0xd8c74
+	float		m_flFlashlightSpeedTarget;		// 0xd8c78
+	Throttle_t	m_FlashlightSpeedUpdate;		// 0xd8c7c
 };
 
 extern CNewRenderer g_NewRenderer;

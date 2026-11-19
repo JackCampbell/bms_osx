@@ -320,9 +320,9 @@ public:
 	skin_ps30_togl_Static_Index( )
 	{
 #ifdef _DEBUG
-		m_bCONVERT_TO_SRGB = true;
+		m_bCONVERT_TO_SRGB = false;
 #endif // _DEBUG
-		m_nCONVERT_TO_SRGB = g_pHardwareConfig->NeedsShaderSRGBConversion();
+		m_nCONVERT_TO_SRGB = 0;
 #ifdef _DEBUG
 		m_bCUBEMAP = false;
 #endif // _DEBUG

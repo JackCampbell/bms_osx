@@ -29,6 +29,9 @@ RETAIL = fm_retail = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892
 # Manifest boundary errors: retail functions [first, end) the manifest gives to TU `link` that belong
 # to TU `to` (None: a TU outside the lane). (link, first, end, to)
 MOVED = [
+    # CDominationMarker::Init and Shutdown follow TU 2's CSteamID COMDATs: TU 3 constructs that
+    # game system (bms-ccl-hud's boundaries.txt agrees).
+    (2, 0x23fbb0, 0x23fcf0, 3),
     # PrecacheHUDPostProcessingEffects::Cache and its neighbours are TU 206's (its static init
     # registers that client effect, bms-ccl-hud); TU 204's own code ends with the render-targets
     # constructor.
@@ -70,6 +73,9 @@ MOVED = [
     # CHudMultiplayer's out-of-line members (Reset, destructors, ApplySchemeSettings, ShouldDraw, ...)
     # follow CLJHudBootUpSequence::LevelShutdown: they open TU 305 (its vtable, slots 0-20).
     (304, 0x44c090, 0x44ce10, 305),
+    # CHudLongJump's ApplySchemeSettings (+ thunk), its slot-22 boot-up virtual and Paint (+ thunk)
+    # follow CHudDeathNotice::ShouldDraw: TU 303's (its vtable slots 20-22; bms-ccl-npc-weapons agrees).
+    (302, 0x446520, 0x446bf0, 303),
 ]
 
 

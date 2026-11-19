@@ -117,3 +117,66 @@ With it, every client.so TU of bms-client-r2 plus the four ccl branches compiles
 client-only entities in game/client already use `LINK_ENTITY_TO_CLASS_CLIENTONLY`.
 `ClientClass::m_pMapClassname` itself is in bms-headers-r2 and bms-xengine. bms-ccl-world-a-r2 and
 bms-ccl-npc-weapons can drop their overlays once this lands.
+
+## Session 5: `CViewRender` vtable (for bms-ccl-hud, bms-ccl-world-b, the symbols rerun)
+
+bms-client-r2 now declares retail's 49-slot `CViewRender` vtable and size 0x748 (probe: `m_Frustum`
+0x6d4, `m_pActiveRenderer` 0x734). Differences from `ccl-hud-viewrender-crowbar-virtuals.md`:
+
+- Slot 32 is CS:GO's `UpdateShadowDepthTexture( rt, depth, view, bool bRenderWorldAndObjects = true,
+  bool bRenderViewModels = false )`: retail 0x7083b0 reads both bools and stores them on the
+  `CShadowDepthView` (+0x9a0/+0x9a1, view size 0x9a4). There is no separate 3-argument slot.
+- Slot 44 (0x708c40) is a different function: it builds a `CDepthViewNew` (Windows RTTI name; size
+  0x9a8, a `CShadowDepthView` subclass with 4000.0f at +0x9a4) and uses the strings
+  "UpdateDepthTexture (%s)" / "depth textures rendered". Declared as
+  `bool UpdateDepthTexture( rt, depth, view, bool bRenderWorldAndObjects, bool bRenderViewModels )`.
+  **bms-ccl-hud:** a call written as the 5-argument `UpdateShadowDepthTexture( ..., true, false )` now
+  binds to slot 32; call `UpdateDepthTexture` for slot 44.
+- Slot 42 takes the view: retail `CViewRender::RenderView` calls it as `this->slot42( view )` right
+  after `SafeRelease( pSkyView )`. Declared `virtual void ResetCrossbowScope( const CViewSetup &view )`
+  (empty, view.cpp after `Render`); **bms-ccl-hud:** add the parameter to the override. The global it
+  clears (0xdc985c) is `s_bCanAccessCurrentView` (retail `AllowCurrentViewAccess` 0x701af0 writes it).
+- Slot 43 `RenderHudPostProcessing( const CViewSetup & )` is called right after
+  `render->VGui_Paint( PAINT_INGAMEPANELS )`; slot 48 `UpdateCascadedShadows( const CViewSetup & )` is
+  only called from Crowbar code (0x3a75e4, 0x3af7ad). Both protected/public as ccl-hud's override needs.
+- Slot 34 keeps bms-ccl-world-b's name `UpdateDeferredShadowDepthTexture` (8 bools); retail builds a
+  `CShadowDepthNextGenView` there, and slot 33 a `CShadowCSMDepthView` (RTTI names). Bodies are still
+  placeholders forwarding to slot 32.
+- The bool at 0x6cc is `m_bScopePostProcessActive` (cleared in the constructor; `ShouldDrawViewModel`
+  returns `!m_bScopePostProcessActive`); **bms-ccl-world-b:** `CNewPostProcess::Render` can call
+  `CViewRender::GetMainView()->SetScopePostProcessActive( b )` instead of the byte store.
+- Symbols rerun: the client map's names for `CClientEntityList` slots 4-6 are shifted by one
+  (0x46a980 is `GetClientNetworkable`, 0x46a9b0 `GetClientNetworkableArray`, 0x46a9d0
+  `GetClientEntity`), and 0x7083b0 is the 5-argument `UpdateShadowDepthTexture`.
+
+## Session 5: `CNewParticleEffect::CreatePrecached` (owner of `particles/` and `public/particles/`)
+
+Retail's `CNewParticleEffect( CBaseEntity *pOwner, int nPrecacheIndex )` (0x6a1490) calls CS:GO's
+`CParticleSystemMgr::FindPrecachedParticleSystem( int )` (0x8143f0, 98 bytes): two
+`CUtlVector< ParticleSystemHandle_t >` lookups at +0x150 (server precache indices) and +0x164 (client
+ones, index `~n` for negative `n`), then `m_pParticleSystemDictionary` (+0x8c) by handle; also
+`PrecacheParticleSystem( int, const char * )` (0x817d00). Our particles library and header don't have
+the lookup. The client half (`particles_new.h` `CreatePrecached`, the `int` constructor,
+`Create` storing `pDebugName` as given; `ccl-world-a-particlesnew-createprecached.patch`) waits on it;
+nobody owns `particles/` in COMMON's list, so this needs an owner.
+
+**Landed in bms-client-r2 921d64b9** (the coordinator gave this lane the precache lookup): the manager
+part (lookup vectors at +0x150/+0x164, `PrecacheParticleSystem( int, const char * )` replacing the
+name-only overload, `FindParticleSystem( handle )`, `FindPrecachedParticleSystem`), the client
+`PrecacheParticleSystem` returning the index, and world-a's `CreatePrecached` patch. All three
+`CNewParticleEffect` constructors are byte-exact. **bms-ccl-world-a-r2:** merge 921d64b9 and drop the
+overlay; `init_0243_Impact.cpp` compiles against it. **bms-tier-r3:** these four functions and the two
+members are this lane's; the rest of `particles/` stays yours (921d64b9 also merges your fe2a355b).
+Any other code calling `g_pParticleSystemMgr->PrecacheParticleSystem( name )` must now pass an index
+(CS:GO: the string-table index, or `-1 - n` for client-only precaches).
+
+## Session 6: headers-r2 4106fd07 client halves (landed ffb64786)
+
+- **bms-headers-r2:** both client patches are applied. On the six touched TUs: +6 -1 named exact. The one
+  loss is `SetClearColorToFogColor` (viewrender.o, retail 0x6ff170): it matched before the merge, and
+  afterwards GCC calls the `CMatRenderContextPtr( materials )` constructor out of line instead of
+  inlining `GetRenderContext` (vtable +0x19c) as retail does. viewrender.o is a large unit, so this is
+  probably the inline budget reacting to header growth; worth a look if `CMatRenderContextPtr` changed.
+- `CPrediction` (your README note): retail slot 17 reads +0x2c, which in CS:GO's layout is
+  `m_nLastCommandAcknowledged`, so slot 17 is `GetLastAcknowledgedCommandNumber` and slot 18 (+0x10)
+  is `GetIncomingPacketNumber`. The whole class is CS:GO's (lane-client.md "CPrediction is CS:GO's").

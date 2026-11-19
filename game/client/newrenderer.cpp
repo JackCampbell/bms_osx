@@ -15,6 +15,10 @@
 #include "tier2/tier2.h"
 #include "filesystem.h"
 #include "mathlib/camera.h"
+#include "tier0/vprof.h"
+#include "viewrender.h"
+#include "baseviewmodel_shared.h"
+#include "c_env_cascade_light.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -216,6 +220,39 @@ CNewRenderer::~CNewRenderer()
 	m_bUnknown416 = false;
 }
 
+static void nr_debug_print_shadow_slots_info( const CCommand &args )
+{
+	Msg( "\n ************* SHADOW MAP SLOTS INFO - Advance MODE ******************** \n" );
+	for ( int i = 0; i < g_NewRenderer.m_PointLights.Count(); i++ )
+	{
+		newLightPoint_t *pLight = g_NewRenderer.m_PointLights[i];
+		Msg( "\nPoint(%d) ShadowEnabled( %d, %d, %d, %d, %d, %d ), ShadowNums - %d, %d, %d, %d, %d, %d, Name- %s(%g, %g, %g)", i,
+			pLight->m_Faces[0].m_nShadowType > NEWLIGHT_SHADOW_NONE, pLight->m_Faces[1].m_nShadowType > NEWLIGHT_SHADOW_NONE,
+			pLight->m_Faces[2].m_nShadowType > NEWLIGHT_SHADOW_NONE, pLight->m_Faces[3].m_nShadowType > NEWLIGHT_SHADOW_NONE,
+			pLight->m_Faces[4].m_nShadowType > NEWLIGHT_SHADOW_NONE, pLight->m_Faces[5].m_nShadowType > NEWLIGHT_SHADOW_NONE,
+			pLight->m_Faces[0].m_nIndex, pLight->m_Faces[1].m_nIndex, pLight->m_Faces[2].m_nIndex,
+			pLight->m_Faces[3].m_nIndex, pLight->m_Faces[4].m_nIndex, pLight->m_Faces[5].m_nIndex,
+			pLight->m_pOwner ? (const char *)pLight->m_pOwner + 0x1040 : "No_name_PointL",
+			pLight->m_vecOrigin.x, pLight->m_vecOrigin.y, pLight->m_vecOrigin.z );
+	}
+	Msg( "\n\n" );
+	for ( int i = 0; i < g_NewRenderer.m_SpotLights.Count(); i++ )
+	{
+		newLightSpot_t *pLight = g_NewRenderer.m_SpotLights[i];
+		Msg( "\nSpot(%d) ShadowsEnabled( %d ), ShadowIndices - %d, Name- %s(%g, %g, %g)", i,
+			pLight->m_Face.m_nShadowType > NEWLIGHT_SHADOW_NONE, pLight->m_Face.m_nIndex,
+			pLight->m_pOwner ? (const char *)pLight->m_pOwner + 0xd00 : "No_name_PointL",
+			pLight->m_vecOrigin.x, pLight->m_vecOrigin.y, pLight->m_vecOrigin.z );
+	}
+	Msg( "\n ******************************************************** \n\n" );
+	Msg( "\n ************* SHADOW MAP SLOTS INFO ******************** \n" );
+	Msg( "\nShadowMap Atlas Size - %d X %d", g_NewRenderer.m_nShadowAtlasWidth, g_NewRenderer.m_nShadowAtlasHeight );
+	Msg( "\nShadowMapSlots FREE High %d out of 48", g_NewRenderer.m_FreeShadowSlotsHigh.Count() );
+	Msg( "\nShadowMapSlots FREE Medium %d out of 48", g_NewRenderer.m_FreeShadowSlotsMedium.Count() );
+	Msg( "\nShadowMapSlots FREE Low %d out of 47 \n", g_NewRenderer.m_FreeShadowSlotsLow.Count() );
+	Msg( "\n ******************************************************** \n" );
+}
+
 bool CNewRenderer::Init()
 {
 	DevMsg( "CNewRenderer::Init\n" );
@@ -333,11 +370,11 @@ void CNewRenderer::DisableGBuffer()
 	pRenderContext->SetGBufferState( m_GBufferState );
 }
 
-static QAngle GetCubeFaceAngles( int nFace )
+QAngle GetCubeFaceAngles( int nFace )
 {
 	switch ( nFace )
 	{
-	default:
+	case 0:
 		return QAngle( 0.0f, 0.0f, 0.0f );
 	case 1:
 		return QAngle( 0.0f, 180.0f, 0.0f );
@@ -349,15 +386,43 @@ static QAngle GetCubeFaceAngles( int nFace )
 		return QAngle( -90.0f, 0.0f, 0.0f );
 	case 5:
 		return QAngle( 90.0f, 0.0f, 0.0f );
+	default:
+		return QAngle( 0.0f, 0.0f, 0.0f );
 	}
+}
+
+void GetNewStyleAttenuation( float fFiftyPercentDistance, float fZeroPercentDistance, float *pAttenuation1, float *pAttenuation2, float *pAttenuation0 )
+{
+	// new style storing 50% and 0% distances
+	float d50=fFiftyPercentDistance;
+	float d0=fZeroPercentDistance;
+	if (d0<d50)
+	{
+		// !!warning in lib code???!!!
+		Warning("light has _fifty_percent_distance of %f but no zero_percent_distance\n",d50);
+		d0=2.0*d50;
+	}
+	float a=0,b=1,c=0;
+	if (! SolveInverseQuadraticMonotonic(0,1.0,d50,2.0,d0,256.0,a,b,c))
+	{
+		Warning("can't solve quadratic for light %f %f\n",d50,d0);
+	}
+	float v50=c+d50*(b+d50*a);
+	float scale=2.0/v50;
+	a*=scale;
+	b*=scale;
+	c*=scale;
+	*pAttenuation2=a;
+	*pAttenuation1=b;
+	*pAttenuation0=c;
 }
 
 void CNewRenderer::SetupRendererCaps()
 {
-	m_Throttled8c6c = Throttle_t( 0.0625f );
-	m_nUnknownd8c74 = 0;
-	m_nUnknownd8c78 = 0;
-	m_Throttled8c7c = Throttle_t( 0.25f );
+	m_FlashlightAxesUpdate = Throttle_t( 0.0625f );
+	m_flFlashlightSpeedPrev = 0;
+	m_flFlashlightSpeedTarget = 0;
+	m_FlashlightSpeedUpdate = Throttle_t( 0.25f );
 	m_pLightPresets = NULL;
 	m_bUnknownd8bc4 = true;
 	memset( &m_GBufferState, 0, sizeof( m_GBufferState ) );
@@ -558,7 +623,7 @@ void CNewRenderer::SetupRendererCaps()
 
 CNewRenderer::CNewRenderer() : CAutoGameSystem( NULL ),
 	m_bUnknown424( false ), m_bUnknown425( false ), m_bUnknown426( false ), m_bUnknown427( false ),
-	m_Throttled8c6c( 0.0625f ), m_nUnknownd8c74( 0 ), m_nUnknownd8c78( 0 ), m_Throttled8c7c( 0.25f )
+	m_FlashlightAxesUpdate( 0.0625f ), m_flFlashlightSpeedPrev( 0 ), m_flFlashlightSpeedTarget( 0 ), m_FlashlightSpeedUpdate( 0.25f )
 {
 	m_pLightPresets = NULL;
 	m_bUnknown409 = false;
@@ -2353,7 +2418,381 @@ void CNewRenderer::ClearSecondaryGBufferTargets()
 	pRenderContext->PopRenderTargetAndViewport();
 }
 
-void CNewRenderer::UpdateSpotLights()
+void CNewRenderer::UpdatePerCamera( CBase3dView *pView, const CViewSetup &view, bool bMainView )
+{
+	VPROF_BUDGET( "CNewRenderer::UpdatePerCamera", "DEFERRED_LIGHTS" );
+
+	if ( !m_bUnknown40c )
+		return;
+
+	static ConVarRef nr_fps_spam( "nr_fps_spam" );
+	static NRPerfStats_t s_Stats( "DefLights UpdatePerCamera" );
+	static NRPerfStats_t s_StatsSecondary( "DefLights UpdatePerCamera SecondaryCam" );
+	if ( bMainView )
+		s_Stats.Start();
+	else
+		s_StatsSecondary.Start();
+
+	VMatrix matView, matProj, matViewProj;
+	view.ComputeViewMatrices( &matView, &matProj, &matViewProj );
+	MatrixInverseGeneral( matViewProj, *(VMatrix *)m_GBufferState.m_nData4 );
+	*(VMatrix *)m_GBufferState.m_nData1 = matViewProj;
+	*(Vector *)m_GBufferState.m_nData3 = view.origin;
+	m_GBufferState.m_flData2 = 1.0f / view.width;
+	m_GBufferState.m_flData3 = 1.0f / view.height;
+	m_GBufferState.m_nData6 = nr_shadow_filter_quality.GetInt();
+	m_GBufferState.m_flData6 = 1.0f / m_nShadowAtlasWidth;
+
+	float flZNear = view.zNear;
+	float flThreshold = nr_lights_vol_check_threshold.GetFloat();
+	float flBloat = flThreshold + flZNear;
+
+	for ( int i = 0; i < 4; i++ )
+	{
+		m_VisiblePointLights0[i].RemoveAll();
+		m_VisiblePointLights1[i].RemoveAll();
+	}
+
+	Frustum_t frustum = FrustumCache()->m_Frustums[0];
+	Vector vecEye = view.origin;
+
+	for ( int i = 0; i < m_PointLights.Count(); i++ )
+	{
+		if ( !m_PointLights[i]->m_bActive )
+			continue;
+		if ( nr_debug_cull_deferred_lights.GetBool() && !m_PointLights[i]->m_bDrawnThisFrame )
+			continue;
+
+		float flRadius = m_PointLights[i]->m_flRange;
+		Vector vecOrigin = m_PointLights[i]->m_vecOrigin;
+		if ( nr_debug_lights_mesh.GetBool() || ( ( flRadius + flZNear ) * ( flRadius + flZNear ) * 4.0f + flThreshold <= ( vecOrigin - vecEye ).LengthSqr() && !nr_debug_lights_mesh_fullscreen.GetBool() ) )
+			m_VisiblePointLights0[m_PointLights[i]->m_bShadowSlotsAssigned + m_PointLights[i]->m_bHasCookie * 2].AddToTail( m_PointLights[i] );
+		else
+			m_VisiblePointLights1[m_PointLights[i]->m_bShadowSlotsAssigned + m_PointLights[i]->m_bHasCookie * 2].AddToTail( m_PointLights[i] );
+	}
+
+	for ( int i = 0; i < m_PointLightList0.Count(); i++ )
+	{
+		if ( !m_PointLightList0[i]->m_bActive )
+			continue;
+
+		if ( nr_debug_cull_deferred_lights.GetBool() )
+		{
+			const Vector &vecMins = m_PointLightList0[i]->m_vecUnknown498;
+			const Vector &vecMaxs = m_PointLightList0[i]->m_vecUnknown4a4;
+			static ConVarRef nr_debug_cull_deferred_code_lights_via_bsp( "nr_debug_cull_deferred_code_lights_via_bsp" );
+			if ( R_CullBox( vecMins, vecMaxs, frustum ) || ( nr_debug_cull_deferred_code_lights_via_bsp.GetBool() && engine->IsOccluded( vecMins, vecMaxs ) ) )
+				continue;
+		}
+
+		for ( int j = 0; j < 6; j++ )
+		{
+			newCodeLight_Point_t *pLight = m_PointLightList0[i];
+			pLight->m_bDrawnThisFrame = true;
+			for ( int k = 0; k < 6; k++ )
+			{
+				newLightShadowFace_t &face = pLight->m_Faces[k];
+				if ( face.m_nShadowType > NEWLIGHT_SHADOW_NONE )
+				{
+					if ( face.m_nShadowType == NEWLIGHT_SHADOW_STATIC && face.m_bRendered )
+						continue;
+					face.m_nUpdateCount++;
+					face.m_bNeedsUpdate = true;
+				}
+			}
+		}
+
+		float flRadius = m_PointLightList0[i]->m_flRange;
+		Vector vecOrigin = m_PointLightList0[i]->m_vecOrigin;
+		if ( nr_debug_lights_mesh.GetBool() || ( ( flRadius + flZNear ) * ( flRadius + flZNear ) * 4.0f + flThreshold <= ( vecOrigin - vecEye ).LengthSqr() && !nr_debug_lights_mesh_fullscreen.GetBool() ) )
+			m_VisiblePointLights0[m_PointLightList0[i]->m_bShadowSlotsAssigned + m_PointLightList0[i]->m_bHasCookie * 2].AddToTail( m_PointLightList0[i] );
+		else
+			m_VisiblePointLights1[m_PointLightList0[i]->m_bShadowSlotsAssigned + m_PointLightList0[i]->m_bHasCookie * 2].AddToTail( m_PointLightList0[i] );
+	}
+
+	for ( int i = 0; i < 4; i++ )
+	{
+		m_VisibleSpotLights0[i].RemoveAll();
+		m_VisibleSpotLights1[i].RemoveAll();
+	}
+
+	for ( int i = 0; i < m_SpotLights.Count(); i++ )
+	{
+		if ( !m_SpotLights[i]->m_bActive )
+			continue;
+		if ( nr_debug_cull_deferred_lights.GetBool() && !m_SpotLights[i]->m_bDrawnThisFrame )
+			continue;
+
+		Vector vecMins = m_SpotLights[i]->m_vecUnknown188 - Vector( flBloat, flBloat, flBloat );
+		Vector vecMaxs = m_SpotLights[i]->m_vecUnknown194 + Vector( flBloat, flBloat, flBloat );
+		if ( !nr_debug_lights_mesh.GetBool() && ( IsPointInBounds( vecEye, vecMins, vecMaxs ) || nr_debug_lights_mesh_fullscreen.GetBool() ) )
+			m_VisibleSpotLights1[m_SpotLights[i]->m_bShadowSlotsAssigned + m_SpotLights[i]->m_bHasCookie * 2].AddToTail( m_SpotLights[i] );
+		else
+			m_VisibleSpotLights0[m_SpotLights[i]->m_bShadowSlotsAssigned + m_SpotLights[i]->m_bHasCookie * 2].AddToTail( m_SpotLights[i] );
+	}
+
+	for ( int i = 0; i < m_SpotLightList0.Count(); i++ )
+	{
+		if ( !m_SpotLightList0[i]->m_bActive )
+			continue;
+
+		if ( nr_debug_cull_deferred_lights.GetBool() )
+		{
+			const Vector &vecMins = m_SpotLightList0[i]->m_vecUnknown188;
+			const Vector &vecMaxs = m_SpotLightList0[i]->m_vecUnknown194;
+			static ConVarRef nr_debug_cull_deferred_code_lights_via_bsp( "nr_debug_cull_deferred_code_lights_via_bsp" );
+			if ( R_CullBox( vecMins, vecMaxs, frustum ) || ( nr_debug_cull_deferred_code_lights_via_bsp.GetBool() && engine->IsOccluded( vecMins, vecMaxs ) ) )
+				continue;
+		}
+
+		m_SpotLightList0[i]->m_bDrawnThisFrame = true;
+		newLightShadowFace_t &face = m_SpotLightList0[i]->m_Face;
+		if ( face.m_nShadowType > NEWLIGHT_SHADOW_NONE && ( face.m_nShadowType != NEWLIGHT_SHADOW_STATIC || !face.m_bRendered ) )
+		{
+			face.m_nUpdateCount++;
+			face.m_bNeedsUpdate = true;
+		}
+
+		Vector vecMins = m_SpotLightList0[i]->m_vecUnknown188 - Vector( flBloat, flBloat, flBloat );
+		Vector vecMaxs = m_SpotLightList0[i]->m_vecUnknown194 + Vector( flBloat, flBloat, flBloat );
+		if ( !nr_debug_lights_mesh.GetBool() && ( IsPointInBounds( vecEye, vecMins, vecMaxs ) || nr_debug_lights_mesh_fullscreen.GetBool() ) )
+			m_VisibleSpotLights1[m_SpotLightList0[i]->m_bShadowSlotsAssigned + m_SpotLightList0[i]->m_bHasCookie * 2].AddToTail( m_SpotLightList0[i] );
+		else
+			m_VisibleSpotLights0[m_SpotLightList0[i]->m_bShadowSlotsAssigned + m_SpotLightList0[i]->m_bHasCookie * 2].AddToTail( m_SpotLightList0[i] );
+	}
+
+	if ( bMainView )
+	{
+		s_Stats.End();
+		if ( nr_fps_spam.GetInt() > 0 )
+			DevMsg( " %s - ms : %g  Avg: %g \n", s_Stats.m_szName, s_Stats.m_flLast, s_Stats.m_flAvg );
+	}
+	else
+	{
+		s_StatsSecondary.End();
+		if ( nr_fps_spam.GetInt() > 0 )
+			DevMsg( " %s - ms : %g  Avg: %g \n", s_StatsSecondary.m_szName, s_StatsSecondary.m_flLast, s_StatsSecondary.m_flAvg );
+	}
+}
+
+void CNewRenderer::UpdatePointLights( const CViewSetup &view )
+{
+	static ConVarRef nr_debug_force_lightstyle( "nr_debug_force_lightstyle" );
+	static Vector s_vecUnit( 1.0f, 1.0f, 1.0f );
+	static newCodeLight_Point_t *s_pExpiredLights[NEWRENDERER_MAX_CODE_LIGHTS];
+
+	bool bShadows = m_bShadowRenderTargetsReady && nr_shadow_quality.GetInt() > 0;
+	if ( gb_point_debug_enabled.GetBool() )
+	{
+		bool bShadow = bShadows && gb_point_shadow_debug_enabled.GetBool();
+		newLightPoint_t &light = m_PointLight47c;
+		Vector vec;
+
+		UTIL_StringToFloatArray( vec.Base(), 3, gb_point_Pos.GetString() );
+		light.m_vecOrigin = vec;
+		light.m_flRange = gb_point_Range.GetFloat();
+		UTIL_StringToFloatArray( vec.Base(), 3, gb_point_ColAmbient.GetString() );
+		light.m_vecUnknown18 = vec;
+		UTIL_StringToFloatArray( vec.Base(), 3, gb_point_Col.GetString() );
+		light.m_vecColor = vec;
+		light.m_flMaxDist = gb_point_Intensity.GetFloat();
+		if ( nr_debug_force_lightstyle.GetInt() > 0 )
+		{
+			light.m_flMaxDist *= GetDebugLightStyleValue( nr_debug_force_lightstyle.GetInt() );
+		}
+		*(float *)&light.m_nUnknown34[0] = gb_point_SpecMul.GetFloat();
+
+		for ( int i = 0; i < 6; i++ )
+		{
+			newLightShadowFace_t &face = light.m_Faces[i];
+			light.m_bFaceEnabled[i] = bShadow;
+			face.m_flParams[1] = gb_point_shadow_biasdepth.GetFloat();
+			face.m_flParams[2] = gb_point_shadow_bias_slope.GetFloat();
+			face.m_flParams[4] = gb_point_shadow_nearZ.GetFloat();
+			face.m_flParams[5] = light.m_flRange;
+			face.m_nShadowRes = clamp( gb_point_shadow_lod.GetInt(), 0, 2 );
+			face.m_nIndex = i;
+			face.m_flShadowRadius = m_flDefaultShadowRadius[face.m_nShadowRes];
+			face.m_vecOrigin = light.m_vecOrigin;
+		}
+
+		newLightShaderData_t &data = light.m_ShaderData;
+		data.m_vecCenter = light.m_vecOrigin;
+		data.m_vecExtents = s_vecUnit * ( light.m_flRange * 1.4142135f );
+		data.m_vecOrigin = light.m_vecOrigin;
+		data.m_flRange = light.m_flRange;
+		data.m_vecColor = light.m_vecColor * light.m_flMaxDist;
+		data.m_flSpecMul = *(float *)&light.m_nUnknown34[0];
+		data.m_vecAmbient = light.m_vecUnknown18;
+		data.m_vecUnknown60.Init();
+		data.m_flNormalBias = nr_shadow_biasnormaloffset.GetFloat();
+		for ( int i = 0; i < 6; i++ )
+		{
+			data.m_matShadow[i] = light.m_Faces[i].m_matShadow;
+			data.m_vecShadowRect[i] = light.m_Faces[i].m_vecUnknown4c;
+			if ( nr_shadow_rad_override.GetInt() > 0 )
+				data.m_flShadowRadius[i] = nr_shadow_rad_radius.GetFloat() / m_nShadowAtlasWidth;
+			else
+				data.m_flShadowRadius[i] = light.m_Faces[i].m_flShadowRadius;
+		}
+	}
+
+	int nExpired = 0;
+	for ( int i = 0; i < m_PointLightList1.Count(); i++ )
+	{
+		if ( m_PointLightList1[i]->m_flDieTime < gpGlobals->curtime )
+		{
+			s_pExpiredLights[nExpired++] = m_PointLightList1[i];
+		}
+	}
+	for ( int i = 0; i < nExpired; i++ )
+	{
+		RemoveCodeLight( s_pExpiredLights[i] );
+		FreeCodePointLight( s_pExpiredLights[i] );
+	}
+
+	for ( int i = 0; i < m_PointLightList2.Count(); i++ )
+	{
+		newCodeLight_Point_t *pLight = m_PointLightList2[i];
+		pLight->m_vecOrigin = pLight->m_pAttachEntity->GetAbsOrigin() + *reinterpret_cast< Vector * >( pLight->m_nUnknown7a0 );
+		for ( int j = 0; j < 6; j++ )
+		{
+			pLight->m_Faces[j].m_vecOrigin = pLight->m_vecOrigin;
+		}
+	}
+
+	for ( int i = 0; i < 4; i++ )
+	{
+		m_VisiblePointLights0[i].RemoveAll();
+	}
+
+	for ( int i = 0; i < m_PointLights.Count(); i++ )
+	{
+		if ( !m_PointLights[i]->m_bActive )
+			continue;
+
+		m_PointLights[i]->m_ShaderData.m_vecCenter = m_PointLights[i]->m_vecOrigin;
+		m_PointLights[i]->m_ShaderData.m_vecExtents = s_vecUnit * ( m_PointLights[i]->m_flRange * 1.4142135f );
+		m_PointLights[i]->m_ShaderData.m_vecOrigin = m_PointLights[i]->m_vecOrigin;
+		m_PointLights[i]->m_ShaderData.m_flRange = m_PointLights[i]->m_flRange;
+		m_PointLights[i]->m_ShaderData.m_vecColor = m_PointLights[i]->m_vecColor * m_PointLights[i]->m_flMaxDist;
+		m_PointLights[i]->m_ShaderData.m_flSpecMul = *(float *)&m_PointLights[i]->m_nUnknown34[0];
+		m_PointLights[i]->m_ShaderData.m_vecAmbient = m_PointLights[i]->m_vecUnknown18;
+		m_PointLights[i]->m_ShaderData.m_vecUnknown60.Init();
+		m_PointLights[i]->m_ShaderData.m_flNormalBias = nr_shadow_biasoverwrite.GetBool() ? nr_shadow_biasnormaloffset.GetFloat() : m_PointLights[i]->m_Faces[0].m_flParams[3];
+		m_PointLights[i]->m_ShaderData.m_matCookie = m_PointLights[i]->m_matCookie;
+		for ( int j = 0; j < 6; j++ )
+		{
+			m_PointLights[i]->m_ShaderData.m_matShadow[j] = m_PointLights[i]->m_Faces[j].m_matShadow;
+			m_PointLights[i]->m_ShaderData.m_vecShadowRect[j] = m_PointLights[i]->m_Faces[j].m_vecUnknown4c;
+			if ( nr_shadow_rad_override.GetInt() > 0 )
+				m_PointLights[i]->m_ShaderData.m_flShadowRadius[j] = nr_shadow_rad_radius.GetFloat() / m_nShadowAtlasWidth;
+			else
+				m_PointLights[i]->m_ShaderData.m_flShadowRadius[j] = m_PointLights[i]->m_Faces[j].m_flShadowRadius;
+
+			if ( m_PointLights[i]->m_Faces[j].m_bNeedsUpdate )
+			{
+				m_ShadowUpdateQueue.AddToTail( &m_PointLights[i]->m_Faces[j] );
+			}
+		}
+	}
+
+	for ( int i = 0; i < m_PointLightList0.Count(); i++ )
+	{
+		if ( !m_PointLightList0[i]->m_bActive )
+			continue;
+
+		float flStyle;
+		if ( nr_debug_force_lightstyle.GetInt() > 0 )
+			flStyle = GetDebugLightStyleValue( nr_debug_force_lightstyle.GetInt() );
+		else
+			flStyle = GetLightStyleValue( m_PointLightList0[i]->m_nLightStyle );
+
+		if ( m_PointLightList0[i]->m_Fades[0].m_bActive )
+		{
+			m_PointLightList0[i]->m_flRange = gpGlobals->frametime * m_PointLightList0[i]->m_Fades[0].m_flValue + m_PointLightList0[i]->m_flRange;
+			m_PointLightList0[i]->m_flRange = MIN( MAX( m_PointLightList0[i]->m_flRange, m_PointLightList0[i]->m_Fades[0].m_flMax ), m_PointLightList0[i]->m_Fades[0].m_flMin );
+		}
+		if ( m_PointLightList0[i]->m_Fades[1].m_bActive )
+		{
+			m_PointLightList0[i]->m_flMaxDist = gpGlobals->frametime * m_PointLightList0[i]->m_Fades[1].m_flValue + m_PointLightList0[i]->m_flMaxDist;
+			m_PointLightList0[i]->m_flMaxDist = MIN( MAX( m_PointLightList0[i]->m_flMaxDist, m_PointLightList0[i]->m_Fades[1].m_flMax ), m_PointLightList0[i]->m_Fades[1].m_flMin );
+		}
+
+		float flRange = m_PointLightList0[i]->m_flRange;
+		m_PointLightList0[i]->m_vecUnknown498 = m_PointLightList0[i]->m_vecOrigin - Vector( flRange, flRange, flRange );
+		m_PointLightList0[i]->m_vecUnknown4a4 = m_PointLightList0[i]->m_vecOrigin + Vector( flRange, flRange, flRange );
+
+		m_PointLightList0[i]->m_ShaderData.m_vecCenter = m_PointLightList0[i]->m_vecOrigin;
+		m_PointLightList0[i]->m_ShaderData.m_vecExtents = s_vecUnit * ( m_PointLightList0[i]->m_flRange * 1.4142135f );
+		m_PointLightList0[i]->m_ShaderData.m_vecOrigin = m_PointLightList0[i]->m_vecOrigin;
+		m_PointLightList0[i]->m_ShaderData.m_flRange = m_PointLightList0[i]->m_flRange;
+		m_PointLightList0[i]->m_ShaderData.m_vecColor = m_PointLightList0[i]->m_vecColor * m_PointLightList0[i]->m_flMaxDist * flStyle;
+		m_PointLightList0[i]->m_ShaderData.m_flSpecMul = *(float *)&m_PointLightList0[i]->m_nUnknown34[0];
+		m_PointLightList0[i]->m_ShaderData.m_vecAmbient = m_PointLightList0[i]->m_vecUnknown18;
+		m_PointLightList0[i]->m_ShaderData.m_vecUnknown60.Init();
+		m_PointLightList0[i]->m_ShaderData.m_flNormalBias = nr_shadow_biasoverwrite.GetBool() ? nr_shadow_biasnormaloffset.GetFloat() : m_PointLightList0[i]->m_Faces[0].m_flParams[3];
+		m_PointLightList0[i]->m_ShaderData.m_matCookie = m_PointLightList0[i]->m_matCookie;
+		for ( int j = 0; j < 6; j++ )
+		{
+			m_PointLightList0[i]->m_ShaderData.m_matShadow[j] = m_PointLightList0[i]->m_Faces[j].m_matShadow;
+			m_PointLightList0[i]->m_ShaderData.m_vecShadowRect[j] = m_PointLightList0[i]->m_Faces[j].m_vecUnknown4c;
+			if ( nr_shadow_rad_override.GetInt() > 0 )
+				m_PointLightList0[i]->m_ShaderData.m_flShadowRadius[j] = nr_shadow_rad_radius.GetFloat() / m_nShadowAtlasWidth;
+			else
+				m_PointLightList0[i]->m_ShaderData.m_flShadowRadius[j] = m_PointLightList0[i]->m_Faces[j].m_flShadowRadius;
+
+			if ( m_PointLightList0[i]->m_Faces[j].m_bNeedsUpdate )
+			{
+				m_ShadowUpdateQueue.AddToTail( &m_PointLightList0[i]->m_Faces[j] );
+			}
+		}
+	}
+
+	if ( !nr_debug_cull_deferred_lights.GetBool() )
+	{
+		for ( int i = 0; i < m_PointLights.Count(); i++ )
+		{
+			newLightPoint_t *pLight = m_PointLights[i];
+			if ( !pLight->m_bActive )
+				continue;
+
+			pLight->m_bDrawnThisFrame = true;
+			for ( int j = 0; j < 6; j++ )
+			{
+				newLightShadowFace_t &face = pLight->m_Faces[j];
+				if ( face.m_nShadowType > NEWLIGHT_SHADOW_NONE )
+				{
+					if ( face.m_nShadowType == NEWLIGHT_SHADOW_STATIC && face.m_bRendered )
+						continue;
+					face.m_nUpdateCount++;
+					face.m_bNeedsUpdate = true;
+				}
+			}
+		}
+		for ( int i = 0; i < m_PointLightList0.Count(); i++ )
+		{
+			newCodeLight_Point_t *pLight = m_PointLightList0[i];
+			if ( !pLight->m_bActive )
+				continue;
+
+			pLight->m_bDrawnThisFrame = true;
+			for ( int j = 0; j < 6; j++ )
+			{
+				newLightShadowFace_t &face = pLight->m_Faces[j];
+				if ( face.m_nShadowType > NEWLIGHT_SHADOW_NONE )
+				{
+					if ( face.m_nShadowType == NEWLIGHT_SHADOW_STATIC && face.m_bRendered )
+						continue;
+					face.m_nUpdateCount++;
+					face.m_bNeedsUpdate = true;
+				}
+			}
+		}
+	}
+}
+
+void CNewRenderer::UpdateSpotLights( const CViewSetup &view )
 {
 	static ConVarRef nr_debug_force_lightstyle( "nr_debug_force_lightstyle" );
 	static Vector s_vecUnit( 1.0f, 1.0f, 1.0f );
@@ -2408,7 +2847,7 @@ void CNewRenderer::UpdateSpotLights()
 			AngleVectors( face.m_angAngles, &vecDir );
 		}
 
-		newLightSpotShaderData_t &data = light.m_ShaderData;
+		newLightShaderData_t &data = light.m_ShaderData;
 		Vector vecLightDir = light.m_vecDirection;
 		VectorNormalize( vecLightDir );
 		data.m_vecCenter = light.m_vecOrigin;
@@ -2425,11 +2864,11 @@ void CNewRenderer::UpdateSpotLights()
 		data.m_flAngularFalloff = light.m_flUnknown4c;
 		data.m_flNormalBias = nr_shadow_biasnormaloffset.GetFloat();
 		data.m_matCookie = face.m_matShadow;
-		data.m_vecShadowRect = face.m_vecUnknown4c;
+		data.m_vecShadowRect[0] = face.m_vecUnknown4c;
 		if ( nr_shadow_rad_override.GetInt() > 0 )
-			data.m_flShadowRadius = nr_shadow_rad_radius.GetFloat() / m_nShadowAtlasWidth;
+			data.m_flShadowRadius[0] = nr_shadow_rad_radius.GetFloat() / m_nShadowAtlasWidth;
 		else
-			data.m_flShadowRadius = face.m_flShadowRadius;
+			data.m_flShadowRadius[0] = face.m_flShadowRadius;
 		data.m_vecCookieFrame.Init( light.m_flUnknown16c, light.m_flUnknown170, light.m_flCookieFrameU, light.m_flCookieFrameV );
 	}
 
@@ -2442,7 +2881,7 @@ void CNewRenderer::UpdateSpotLights()
 
 		newLightSpot_t &light = m_SpotLight1068;
 		newLightShadowFace_t &face = light.m_Face;
-		newLightSpotShaderData_t &data = light.m_ShaderData;
+		newLightShaderData_t &data = light.m_ShaderData;
 		Vector vecLightDir = light.m_vecDirection;
 		VectorNormalize( vecLightDir );
 		data.m_vecCenter = s_vecUnit * ( light.m_flRange * 1.4142135f );
@@ -2460,10 +2899,10 @@ void CNewRenderer::UpdateSpotLights()
 		data.m_flNormalBias = gb_flashlight_shadow_bias_normal.GetFloat();
 		data.m_matCookie = face.m_matShadow;
 		data.m_matCookie = face.m_matShadow;
-		data.m_matShadow = face.m_matShadow;
-		data.m_vecShadowRect = face.m_vecUnknown4c;
+		data.m_matShadow[0] = face.m_matShadow;
+		data.m_vecShadowRect[0] = face.m_vecUnknown4c;
 		face.m_vecUnknown4c.Init( 0.0f, 0.0f, 1.0f, 1.0f );
-		data.m_flShadowRadius = face.m_flShadowRadius;
+		data.m_flShadowRadius[0] = face.m_flShadowRadius;
 		data.m_vecCookieFrame.Init( light.m_flUnknown16c, light.m_flUnknown170, light.m_flCookieFrameU, light.m_flCookieFrameV );
 
 		VMatrix matView, matProj, matViewProj;
@@ -2526,12 +2965,12 @@ void CNewRenderer::UpdateSpotLights()
 		m_SpotLights[i]->m_ShaderData.m_flAngularFalloff = m_SpotLights[i]->m_flUnknown4c;
 		m_SpotLights[i]->m_ShaderData.m_flNormalBias = nr_shadow_biasoverwrite.GetBool() ? nr_shadow_biasnormaloffset.GetFloat() : m_SpotLights[i]->m_Face.m_flParams[3];
 		m_SpotLights[i]->m_ShaderData.m_matCookie = m_SpotLights[i]->m_matCookie;
-		m_SpotLights[i]->m_ShaderData.m_matShadow = m_SpotLights[i]->m_Face.m_matShadow;
-		m_SpotLights[i]->m_ShaderData.m_vecShadowRect = m_SpotLights[i]->m_Face.m_vecUnknown4c;
+		m_SpotLights[i]->m_ShaderData.m_matShadow[0] = m_SpotLights[i]->m_Face.m_matShadow;
+		m_SpotLights[i]->m_ShaderData.m_vecShadowRect[0] = m_SpotLights[i]->m_Face.m_vecUnknown4c;
 		if ( nr_shadow_rad_override.GetInt() > 0 )
-			m_SpotLights[i]->m_ShaderData.m_flShadowRadius = nr_shadow_rad_radius.GetFloat() / m_nShadowAtlasWidth;
+			m_SpotLights[i]->m_ShaderData.m_flShadowRadius[0] = nr_shadow_rad_radius.GetFloat() / m_nShadowAtlasWidth;
 		else
-			m_SpotLights[i]->m_ShaderData.m_flShadowRadius = m_SpotLights[i]->m_Face.m_flShadowRadius;
+			m_SpotLights[i]->m_ShaderData.m_flShadowRadius[0] = m_SpotLights[i]->m_Face.m_flShadowRadius;
 
 		if ( m_SpotLights[i]->m_bHasCookie )
 		{
@@ -2598,12 +3037,12 @@ void CNewRenderer::UpdateSpotLights()
 		m_SpotLightList0[i]->m_ShaderData.m_flAngularFalloff = m_SpotLightList0[i]->m_flUnknown4c;
 		m_SpotLightList0[i]->m_ShaderData.m_flNormalBias = nr_shadow_biasoverwrite.GetBool() ? nr_shadow_biasnormaloffset.GetFloat() : m_SpotLightList0[i]->m_Face.m_flParams[3];
 		m_SpotLightList0[i]->m_ShaderData.m_matCookie = m_SpotLightList0[i]->m_matCookie;
-		m_SpotLightList0[i]->m_ShaderData.m_matShadow = m_SpotLightList0[i]->m_Face.m_matShadow;
-		m_SpotLightList0[i]->m_ShaderData.m_vecShadowRect = m_SpotLightList0[i]->m_Face.m_vecUnknown4c;
+		m_SpotLightList0[i]->m_ShaderData.m_matShadow[0] = m_SpotLightList0[i]->m_Face.m_matShadow;
+		m_SpotLightList0[i]->m_ShaderData.m_vecShadowRect[0] = m_SpotLightList0[i]->m_Face.m_vecUnknown4c;
 		if ( nr_shadow_rad_override.GetInt() > 0 )
-			m_SpotLightList0[i]->m_ShaderData.m_flShadowRadius = nr_shadow_rad_radius.GetFloat() / m_nShadowAtlasWidth;
+			m_SpotLightList0[i]->m_ShaderData.m_flShadowRadius[0] = nr_shadow_rad_radius.GetFloat() / m_nShadowAtlasWidth;
 		else
-			m_SpotLightList0[i]->m_ShaderData.m_flShadowRadius = m_SpotLightList0[i]->m_Face.m_flShadowRadius;
+			m_SpotLightList0[i]->m_ShaderData.m_flShadowRadius[0] = m_SpotLightList0[i]->m_Face.m_flShadowRadius;
 
 		if ( m_SpotLightList0[i]->m_bHasCookie )
 		{
@@ -2663,4 +3102,1024 @@ void CNewRenderer::UpdateSpotLights()
 			}
 		}
 	}
+}
+
+void CNewRenderer::UpdatePerFrame( const CViewSetup &view )
+{
+	VPROF_BUDGET( "CNewRenderer::UpdatePerFrame", "DEFERRED_LIGHTS" );
+
+	static ConVarRef r_gbuffer_disable( "r_gbuffer_disable" );
+	if ( !m_bUnknown40c || r_gbuffer_disable.GetBool() )
+		return;
+
+	switch ( nr_allow_hammer_nerfs_4ways.GetInt() )
+	{
+	case 1:
+		m_bUnknown01c[0] = m_nNerf4Ways > 0;
+		break;
+	case 2:
+		m_bUnknown01c[0] = true;
+		break;
+	default:
+		m_bUnknown01c[0] = false;
+		break;
+	}
+
+	switch ( nr_allow_hammer_nerfs.GetInt() )
+	{
+	case 1:
+		m_bUnknown01c[1] = m_nGbufferOnSecondaryCams > 0;
+		m_bUnknown01c[2] = m_nGbufferOnRefractions != 0;
+		m_bUnknown01c[3] = m_nGbufferOnReflections != 0;
+		break;
+	case 2:
+		m_bUnknown01c[1] = true;
+		m_bUnknown01c[2] = true;
+		m_bUnknown01c[3] = true;
+		break;
+	default:
+		m_bUnknown01c[1] = false;
+		m_bUnknown01c[2] = false;
+		m_bUnknown01c[3] = false;
+		break;
+	}
+
+	if ( m_bUnknown424 )
+	{
+		m_bUnknown425 = !m_bUnknown01c[1];
+		m_bUnknown427 = !m_bUnknown01c[2] && nr_gbuffer_for_refraction_enabled.GetBool();
+		m_bUnknown426 = !m_bUnknown01c[3] && nr_gbuffer_for_reflection_enabled.GetBool();
+	}
+	else
+	{
+		m_bUnknown425 = false;
+		m_bUnknown426 = false;
+		m_bUnknown427 = false;
+	}
+
+	static ConVarRef nr_fps_spam( "nr_fps_spam" );
+	static NRPerfStats_t s_Stats( "DefLights UpdatePerFrame" );
+	s_Stats.Start();
+	UpdatePointLights( view );
+	UpdateSpotLights( view );
+	s_Stats.End();
+	if ( nr_fps_spam.GetInt() > 0 )
+		DevMsg( " %s - ms : %g  Avg: %g \n", s_Stats.m_szName, s_Stats.m_flLast, s_Stats.m_flAvg );
+}
+
+void CNewRenderer::GetLightPreset( const char *pszName, color32 *pColor, float *pIntensity, int *pStyle )
+{
+	static Color s_DefaultColor( 255, 0, 255, 255 );
+
+	if ( m_pLightPresets )
+	{
+		KeyValues *pPreset = m_pLightPresets->FindKey( pszName );
+		if ( pPreset )
+		{
+			if ( pColor )
+			{
+				KeyValues *pKey = pPreset->FindKey( "color" );
+				if ( pKey )
+					*reinterpret_cast< Color * >( pColor ) = pKey->GetColor();
+				else
+					*reinterpret_cast< Color * >( pColor ) = s_DefaultColor;
+			}
+			if ( pIntensity )
+			{
+				KeyValues *pKey = pPreset->FindKey( "intensity" );
+				if ( pKey )
+					*pIntensity = pKey->GetFloat();
+				else
+					*pIntensity = 2048.0f;
+			}
+			if ( pStyle )
+			{
+				KeyValues *pKey = pPreset->FindKey( "style" );
+				if ( pKey )
+				{
+					const char *pszStyle = pKey->GetString();
+					if ( !stricmp( "NORMAL", pszStyle ) )
+						*pStyle = 0;
+					else if ( !stricmp( "FLICKER", pszStyle ) )
+						*pStyle = 1;
+					else if ( !stricmp( "SLOW STRONG PULSE", pszStyle ) )
+						*pStyle = 2;
+					else if ( !stricmp( "CANDLE 1", pszStyle ) )
+						*pStyle = 3;
+					else if ( !stricmp( "FAST STROBE", pszStyle ) )
+						*pStyle = 4;
+					else if ( !stricmp( "GENTLE PULSE", pszStyle ) )
+						*pStyle = 5;
+					else if ( !stricmp( "CANDLE 2", pszStyle ) )
+						*pStyle = 7;
+					else if ( !stricmp( "CANDLE 3", pszStyle ) )
+						*pStyle = 8;
+					else if ( !stricmp( "SLOW STROBE", pszStyle ) )
+						*pStyle = 9;
+					else if ( !stricmp( "FLUORESCENT FLICKER", pszStyle ) )
+						*pStyle = 10;
+					else if ( !stricmp( "SLOW PULSE NOT FADE TO BLACK", pszStyle ) )
+						*pStyle = 11;
+					else if ( !stricmp( "UNDERWATER LIGHT MUTATION", pszStyle ) )
+						*pStyle = 12;
+					else
+						*pStyle = 0;
+				}
+				else
+				{
+					*pStyle = 0;
+				}
+			}
+			return;
+		}
+	}
+
+	if ( pColor )
+		*reinterpret_cast< Color * >( pColor ) = s_DefaultColor;
+	if ( pIntensity )
+		*pIntensity = 2048.0f;
+	if ( pStyle )
+		*pStyle = 0;
+}
+
+void CNewRenderer::UpdateWholeSceneStats()
+{
+	static ConVarRef nr_fps_spam( "nr_fps_spam" );
+	static NRPerfStats_t s_Stats( "WholeScene" );
+	s_Stats.End();
+	if ( nr_fps_spam.GetInt() > 0 )
+		DevMsg( " %s - ms : %g  Avg: %g \n", s_Stats.m_szName, s_Stats.m_flLast, s_Stats.m_flAvg );
+	s_Stats.Start();
+}
+
+void CNewRenderer::RenderFlashlightShadowMap()
+{
+	newLightShadowFace_t &face = m_SpotLight1068.m_Face;
+	if ( face.m_nShadowType == NEWLIGHT_SHADOW_NONE )
+		return;
+
+	CMatRenderContextPtr pRenderContext( materials );
+
+	CViewSetup shadowView;
+	Vector4D vecRect = face.m_vecUnknown4c;
+	int nSize = ( vecRect.z - vecRect.x ) * 1024.0f;
+	shadowView.x = vecRect.x * 1024.0f;
+	shadowView.y = vecRect.y * 1024.0f;
+	shadowView.width = nSize;
+	shadowView.height = nSize;
+	shadowView.m_flAspectRatio = 1.0f;
+	shadowView.origin = face.m_vecOrigin;
+	shadowView.angles = face.m_angAngles;
+	shadowView.fov = face.m_flParams[6];
+	shadowView.zNear = face.m_flParams[4];
+	shadowView.zFar = face.m_flParams[5];
+	shadowView.m_bDoBloomAndToneMapping = false;
+
+	float flDepthBias = face.m_flParams[1];
+	float flSlopeBias = face.m_flParams[2];
+	if ( nr_shadow_biasoverwrite.GetInt() )
+	{
+		flDepthBias = nr_shadow_biasdepth.GetFloat();
+		flSlopeBias = nr_shadow_biasslope.GetFloat();
+	}
+	pRenderContext->SetShadowDepthBiasFactors( flSlopeBias, flDepthBias );
+	pRenderContext->CullMode( MATERIAL_CULLMODE_CCW );
+	view->UpdateDeferredShadowDepthTexture( m_ShadowMapFlashlightRT, m_ShadowMapFlashlight, shadowView, true, true, true, false, true, true, false, true );
+	pRenderContext->Flush( false );
+}
+
+void CNewRenderer::UpdateDebugLights()
+{
+	static ConVarRef nr_debug_force_lightstyle( "nr_debug_force_lightstyle" );
+	newLightSpot_t &light = m_SpotLight1068;
+	newLightShadowFace_t &face = light.m_Face;
+	Vector vec;
+
+	light.m_flRange = gb_flashlight_Range.GetFloat();
+	UTIL_StringToFloatArray( vec.Base(), 3, gb_flashlight_Col.GetString() );
+	light.m_vecColor.x = GammaToLinearFullRange( vec.x / 255.0f );
+	light.m_vecColor.y = GammaToLinearFullRange( vec.y / 255.0f );
+	light.m_vecColor.z = GammaToLinearFullRange( vec.z / 255.0f );
+	UTIL_StringToFloatArray( vec.Base(), 3, gb_flashlight_ColAmbient.GetString() );
+	light.m_vecUnknown18.x = GammaToLinearFullRange( vec.x / 255.0f );
+	light.m_vecUnknown18.y = GammaToLinearFullRange( vec.y / 255.0f );
+	light.m_vecUnknown18.z = GammaToLinearFullRange( vec.z / 255.0f );
+	light.m_flMaxDist = gb_flashlight_Intensity.GetFloat();
+	if ( nr_debug_force_lightstyle.GetInt() > 0 )
+	{
+		m_PointLight47c.m_flMaxDist *= GetDebugLightStyleValue( nr_debug_force_lightstyle.GetInt() );
+	}
+	*(float *)&light.m_nUnknown34 = gb_flashlight_SpecMul.GetFloat();
+	light.m_flOuterAngle = DEG2RAD( gb_flashlight_phi.GetFloat() );
+	light.m_flInnerAngle = DEG2RAD( gb_flashlight_theta.GetFloat() );
+	light.m_flUnknown4c = gb_flashlight_angular.GetFloat();
+	light.m_flUnknown54 = gb_flashlight_oldfalloff_quad.GetFloat();
+	light.m_flUnknown58 = gb_flashlight_oldfalloff_linear.GetFloat();
+	light.m_flUnknown5c = gb_flashlight_oldfalloff_const.GetFloat();
+
+	face.m_flParams[1] = gb_flashlight_shadow_biasdepth.GetFloat();
+	face.m_flParams[2] = gb_flashlight_shadow_bias_slope.GetFloat();
+	face.m_flParams[5] = light.m_flRange;
+	face.m_flParams[6] = gb_flashlight_shadow_fov.GetFloat() > 0.0f ? gb_flashlight_shadow_fov.GetFloat() : gb_flashlight_phi.GetFloat();
+	face.m_flShadowRadius = gb_flashlight_shadow_radius.GetFloat() / m_nShadowAtlasWidth;
+	face.m_nShadowType = NEWLIGHT_SHADOW_DYNAMIC;
+	face.m_bState[0] = false;
+	face.m_bState[1] = true;
+	face.m_bState[2] = false;
+	face.m_bState[3] = true;
+	face.m_bState[4] = true;
+}
+
+class CTraceFilterSkipPlayerAndViewModelNew : public CTraceFilter
+{
+public:
+	CTraceFilterSkipPlayerAndViewModelNew( C_BasePlayer *pPlayer, bool bTracePlayers )
+	{
+		m_pPlayer = pPlayer;
+		m_bSkipPlayers = !bTracePlayers;
+
+		{
+			m_pLowerBody = NULL;
+		}
+	}
+
+	virtual bool ShouldHitEntity( IHandleEntity *pServerEntity, int contentsMask )
+	{
+		// Test against the vehicle too?
+		// FLASHLIGHTFIXME: how do you know that you are actually inside of the vehicle?
+		C_BaseEntity *pEntity = EntityFromEntityHandle( pServerEntity );
+		if ( !pEntity )
+			return true;
+
+		if ( ( ToBaseViewModel( pEntity ) != NULL ) ||
+			 pEntity == m_pPlayer ||
+			 pEntity == m_pLowerBody ||
+			 ( m_bSkipPlayers && pEntity->IsPlayer() ) ||
+			 pEntity->GetCollisionGroup() == COLLISION_GROUP_DEBRIS ||
+			 pEntity->GetCollisionGroup() == COLLISION_GROUP_INTERACTIVE_DEBRIS )
+		{
+			return false;
+		}
+
+		return true;
+	}
+
+private:
+	C_BaseEntity *m_pPlayer;
+	C_BaseEntity *m_pLowerBody;
+	bool m_bSkipPlayers;
+};
+
+
+void CNewRenderer::UpdateFlashlight( const Vector &vecPos, C_BasePlayer *pPlayer, const Vector &vecForward, const Vector &vecRight, const Vector &vecUp )
+{
+	float flCurTime = gpGlobals->curtime;
+
+	float flAxesDelta = flCurTime - m_FlashlightAxesUpdate.m_flLastTime;
+	if ( flAxesDelta >= m_FlashlightAxesUpdate.m_flInterval )
+	{
+		m_FlashlightAxesPrev = m_FlashlightAxesTarget;
+		Vector vecDir;
+		int nRandX = rand();
+		int nRandY = rand();
+		int nRandZ = rand();
+		vecDir.x = vecForward.x + ( nRandX * ( 2.0f / VALVE_RAND_MAX ) - 1.0f ) * ( 3.0f / 2048.0f );
+		vecDir.y = vecForward.y + ( nRandY * ( 2.0f / VALVE_RAND_MAX ) - 1.0f ) * ( 3.0f / 2048.0f );
+		vecDir.z = vecForward.z + ( nRandZ * ( 2.0f / VALVE_RAND_MAX ) - 1.0f ) * ( 3.0f / 2048.0f );
+		VectorNormalize( vecDir );
+		m_FlashlightAxesTarget.m_vecForward = vecDir;
+		m_FlashlightAxesTarget.m_vecRight = vecRight;
+		m_FlashlightAxesTarget.m_vecUp = vecUp;
+		m_FlashlightAxesUpdate.m_flLastTime = flCurTime;
+	}
+
+	if ( flAxesDelta >= m_FlashlightAxesUpdate.m_flInterval * 2.0f )
+	{
+		m_FlashlightAxesPrev = m_FlashlightAxesTarget;
+		flAxesDelta = 0.0f;
+	}
+	float flAxesFrac = flAxesDelta / m_FlashlightAxesUpdate.m_flInterval;
+	flAxesFrac -= floor( flAxesFrac );
+	Vector vecFwd = Lerp( flAxesFrac, m_FlashlightAxesPrev.m_vecForward, m_FlashlightAxesTarget.m_vecForward );
+	Vector vecRt = Lerp( flAxesFrac, m_FlashlightAxesPrev.m_vecRight, m_FlashlightAxesTarget.m_vecRight );
+	Vector vecUpAxis = Lerp( flAxesFrac, m_FlashlightAxesPrev.m_vecUp, m_FlashlightAxesTarget.m_vecUp );
+
+	float flSpeedDelta = flCurTime - m_FlashlightSpeedUpdate.m_flLastTime;
+	if ( flSpeedDelta >= m_FlashlightSpeedUpdate.m_flInterval )
+	{
+		m_flFlashlightSpeedPrev = m_flFlashlightSpeedTarget;
+		m_flFlashlightSpeedTarget = Min( pPlayer->GetAbsVelocity().Length2D(), 320.0f );
+		if ( !( pPlayer->GetFlags() & FL_ONGROUND ) )
+			m_flFlashlightSpeedTarget = 0.0f;
+		m_FlashlightSpeedUpdate.m_flLastTime = flCurTime;
+	}
+
+	if ( flSpeedDelta >= m_FlashlightSpeedUpdate.m_flInterval * 2.0f )
+	{
+		m_flFlashlightSpeedPrev = m_flFlashlightSpeedTarget;
+		flSpeedDelta = 0.0f;
+	}
+	float flSpeedFrac = flSpeedDelta / m_FlashlightSpeedUpdate.m_flInterval;
+	flSpeedFrac -= floor( flSpeedFrac );
+	float flSpeed = Lerp( flSpeedFrac, m_flFlashlightSpeedPrev, m_flFlashlightSpeedTarget );
+
+	Vector vecOffset;
+	if ( pPlayer->IsDucked() )
+		vecOffset = vecFwd * gb_flashlight_PosZ_Crouch.GetFloat() + vecRt * gb_flashlight_PosX_Crouch.GetFloat() + vecUpAxis * gb_flashlight_PosY_Crouch.GetFloat();
+	else
+		vecOffset = vecFwd * gb_flashlight_PosZ.GetFloat() + vecRt * gb_flashlight_PosX.GetFloat() + vecUpAxis * gb_flashlight_PosY.GetFloat();
+
+	CTraceFilterSkipPlayerAndViewModelNew traceFilter( pPlayer, true );
+	Vector vecOrigin = vecPos;
+	if ( pPlayer->GetMoveType() != MOVETYPE_LADDER )
+	{
+		vecOrigin = vecPos + vecOffset;
+		trace_t tr;
+		UTIL_TraceHull( pPlayer->GetRenderOrigin() + pPlayer->GetViewOffset(), vecOrigin, Vector( -2, -2, -2 ), Vector( 2, 2, 2 ), MASK_SOLID, &traceFilter, &tr );
+		if ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid )
+			vecOrigin = tr.endpos;
+	}
+
+	float flSpeedScale = Min( flSpeed * ( 1.0f / 320.0f ), 1.0f );
+	float flSpeedScaleSq = flSpeedScale * flSpeedScale;
+	float flBobScale = FastSqrt( flSpeedScale * 0.31640625f );
+	float flBobRight = Lerp( flSpeedScaleSq, sin( flCurTime * 0.25f ), sin( flCurTime * 8.75f ) ) * flBobScale + 0.5f;
+	float flBobUp = sin( flCurTime * 2.0f ) * 0.09375f + 2.0f + Lerp( flSpeedScaleSq, abs( cos( flCurTime * 0.25f ) ) - 0.5f, abs( cos( flCurTime * 8.75f ) ) - 0.5f ) * flBobScale;
+
+	newLightSpot_t &light = m_SpotLight1068;
+	newLightShadowFace_t &face = light.m_Face;
+	light.m_vecOrigin = vecOrigin;
+	face.m_vecOrigin = vecOrigin;
+
+	Vector vecDir = vecRt * flBobRight + vecFwd * 8.0f + vecUpAxis * flBobUp;
+	VectorNormalize( vecDir );
+	light.m_vecDirection = vecDir;
+	QAngle angles;
+	VectorAngles( vecDir, angles );
+	face.m_angAngles = angles;
+
+	if ( gb_flashlight_debug_mode.GetInt() > 1 )
+	{
+		Vector vecDebugPos;
+		UTIL_StringToFloatArray( vecDebugPos.Base(), 3, gb_flashlight_pos.GetString() );
+		light.m_vecOrigin = vecDebugPos;
+		face.m_vecOrigin = vecDebugPos;
+	}
+
+	if ( gb_flashlight_angles_override.GetInt() == 1 )
+	{
+		Vector vecAngles;
+		UTIL_StringToFloatArray( vecAngles.Base(), 3, gb_flashlight_angles.GetString() );
+		VectorNormalize( vecAngles );
+		light.m_vecDirection = vecAngles;
+		VectorAngles( vecAngles, angles );
+		face.m_angAngles = angles;
+	}
+	else if ( gb_flashlight_angles_override.GetInt() == 2 )
+	{
+		Vector vecAngles;
+		UTIL_StringToFloatArray( vecAngles.Base(), 3, gb_flashlight_angles.GetString() );
+		face.m_angAngles.Init( vecAngles.x, vecAngles.y, vecAngles.z );
+		angles = face.m_angAngles;
+		Vector vecDebugDir;
+		AngleVectors( angles, &vecDebugDir );
+		VectorNormalize( vecDebugDir );
+		light.m_vecDirection = vecDebugDir;
+		VectorNormalize( light.m_vecDirection );
+	}
+
+	face.m_flParams[4] = gb_flashlight_shadow_nearZ.GetFloat();
+}
+
+void CNewRenderer::DrawPointLights( const CViewSetup &view, CMatRenderContextPtr &pRenderContext )
+{
+	static ConVarRef nr_debug_force_lightstyle( "nr_debug_force_lightstyle" );
+
+	bool bShadows = false;
+	if ( m_bShadowRenderTargetsReady )
+		bShadows = nr_shadow_quality.GetInt() > 0;
+
+	pRenderContext->CullMode( MATERIAL_CULLMODE_CCW );
+	for ( int i = 0; i < 4; i++ )
+	{
+		CUtlVectorFixed< newLightPoint_t *, NEWRENDERER_MAX_VISIBLE_LIGHTS > &lights = m_VisiblePointLights0[i];
+		if ( !lights.Count() )
+			continue;
+
+		if ( !nr_debug_lights_mesh.GetBool() )
+		{
+			switch ( i )
+			{
+			case 0:
+				pRenderContext->Bind( m_pPointLightMaterials[0] );
+				break;
+			case 1:
+				pRenderContext->Bind( bShadows ? m_pPointLightMaterials[1] : m_pPointLightMaterials[0] );
+				break;
+			case 2:
+				pRenderContext->Bind( bShadows ? m_pPointLightMaterials[2] : m_pPointLightMaterials[0] );
+				break;
+			case 3:
+				pRenderContext->Bind( bShadows ? m_pPointLightMaterials[3] : m_pPointLightMaterials[0] );
+				break;
+			}
+		}
+		else
+		{
+			pRenderContext->Bind( m_pDebugModeMaterial );
+		}
+
+		for ( int j = 0; j < lights.Count(); j++ )
+		{
+			if ( i == 2 || i == 3 )
+				pRenderContext->SetGBufferTexLightSpec( lights[j]->m_CookieTexture );
+			memcpy( m_GBufferState.m_nLight0, &lights[j]->m_ShaderData, sizeof( newLightShaderData_t ) );
+			pRenderContext->SetGBufferState( m_GBufferState );
+			m_pLightMesh0->Draw();
+			lights[j]->m_bDrawnThisFrame = false;
+		}
+	}
+
+	pRenderContext->CullMode( MATERIAL_CULLMODE_NONE );
+	for ( int i = 0; i < 4; i++ )
+	{
+		CUtlVectorFixed< newLightPoint_t *, NEWRENDERER_MAX_VISIBLE_LIGHTS > &lights = m_VisiblePointLights1[i];
+		if ( !lights.Count() )
+			continue;
+
+		if ( !nr_debug_lights_mesh.GetBool() )
+		{
+			switch ( i )
+			{
+			case 0:
+				pRenderContext->Bind( m_pPointLightInsideMaterials[0] );
+				break;
+			case 1:
+				pRenderContext->Bind( bShadows ? m_pPointLightInsideMaterials[1] : m_pPointLightInsideMaterials[0] );
+				break;
+			case 2:
+				pRenderContext->Bind( bShadows ? m_pPointLightInsideMaterials[2] : m_pPointLightInsideMaterials[0] );
+				break;
+			case 3:
+				pRenderContext->Bind( bShadows ? m_pPointLightInsideMaterials[3] : m_pPointLightInsideMaterials[0] );
+				break;
+			}
+		}
+
+		for ( int j = 0; j < lights.Count(); j++ )
+		{
+			if ( i == 2 || i == 3 )
+				pRenderContext->SetGBufferTexLightSpec( lights[j]->m_CookieTexture );
+			memcpy( m_GBufferState.m_nLight0, &lights[j]->m_ShaderData, sizeof( newLightShaderData_t ) );
+			pRenderContext->SetGBufferState( m_GBufferState );
+			m_pLightMesh2->Draw();
+			lights[j]->m_bDrawnThisFrame = false;
+		}
+	}
+}
+
+void CNewRenderer::DrawSpotLights( const CViewSetup &view, CMatRenderContextPtr &pRenderContext )
+{
+	bool bShadows = false;
+	if ( m_bShadowRenderTargetsReady )
+		bShadows = nr_shadow_quality.GetInt() > 0;
+
+	pRenderContext->CullMode( MATERIAL_CULLMODE_NONE );
+	if ( m_SpotLight1068.m_bActive || gb_flashlight_enabled.GetBool() )
+	{
+		pRenderContext->Bind( m_pFlashlightMaterial );
+		pRenderContext->SetGBufferShadowMap( m_ShadowMapFlashlight );
+		pRenderContext->SetGBufferTexLightSpec( m_FlashlightTexture );
+		memcpy( m_GBufferState.m_nLight0, &m_SpotLight1068.m_ShaderData, sizeof( newLightShaderData_t ) );
+		pRenderContext->SetGBufferState( m_GBufferState );
+		m_pLightMesh2->Draw();
+		pRenderContext->SetGBufferShadowMap( m_ShadowMap );
+	}
+
+	if ( gb_spot_debug_enabled.GetBool() )
+	{
+		if ( bShadows && gb_spot_shadow_debug_enabled.GetBool() )
+			pRenderContext->Bind( m_pSpotLightInsideMaterials[1] );
+		else
+			pRenderContext->Bind( m_pSpotLightInsideMaterials[0] );
+		memcpy( m_GBufferState.m_nLight0, &m_SpotLightbf8.m_ShaderData, sizeof( newLightShaderData_t ) );
+		pRenderContext->SetGBufferState( m_GBufferState );
+		m_pLightMesh2->Draw();
+	}
+
+	pRenderContext->CullMode( MATERIAL_CULLMODE_CCW );
+	for ( int i = 0; i < 4; i++ )
+	{
+		CUtlVectorFixed< newLightSpot_t *, NEWRENDERER_MAX_VISIBLE_LIGHTS > &lights = m_VisibleSpotLights0[i];
+		if ( !lights.Count() )
+			continue;
+
+		if ( !nr_debug_lights_mesh.GetBool() )
+		{
+			switch ( i )
+			{
+			case 0:
+				pRenderContext->Bind( m_pSpotLightMaterials[0] );
+				break;
+			case 1:
+				pRenderContext->Bind( bShadows ? m_pSpotLightMaterials[1] : m_pSpotLightMaterials[0] );
+				break;
+			case 2:
+				pRenderContext->Bind( bShadows ? m_pSpotLightMaterials[2] : m_pSpotLightMaterials[0] );
+				break;
+			case 3:
+				pRenderContext->Bind( bShadows ? m_pSpotLightMaterials[3] : m_pSpotLightMaterials[0] );
+				break;
+			}
+		}
+		else
+		{
+			pRenderContext->Bind( m_pDebugModeMaterial );
+		}
+
+		for ( int j = 0; j < lights.Count(); j++ )
+		{
+			if ( i == 2 || i == 3 )
+				pRenderContext->SetGBufferTexLightSpec( lights[j]->m_CookieTexture );
+			memcpy( m_GBufferState.m_nLight0, &lights[j]->m_ShaderData, sizeof( newLightShaderData_t ) );
+			pRenderContext->SetGBufferState( m_GBufferState );
+			m_pLightMesh1->Draw();
+			lights[j]->m_bDrawnThisFrame = false;
+		}
+	}
+
+	pRenderContext->CullMode( MATERIAL_CULLMODE_NONE );
+	for ( int i = 0; i < 4; i++ )
+	{
+		CUtlVectorFixed< newLightSpot_t *, NEWRENDERER_MAX_VISIBLE_LIGHTS > &lights = m_VisibleSpotLights1[i];
+		if ( !lights.Count() )
+			continue;
+
+		if ( !nr_debug_lights_mesh.GetBool() )
+		{
+			switch ( i )
+			{
+			case 0:
+				pRenderContext->Bind( m_pSpotLightInsideMaterials[0] );
+				break;
+			case 1:
+				pRenderContext->Bind( bShadows ? m_pSpotLightInsideMaterials[1] : m_pSpotLightInsideMaterials[0] );
+				break;
+			case 2:
+				pRenderContext->Bind( bShadows ? m_pSpotLightInsideMaterials[2] : m_pSpotLightInsideMaterials[0] );
+				break;
+			case 3:
+				pRenderContext->Bind( bShadows ? m_pSpotLightInsideMaterials[3] : m_pSpotLightInsideMaterials[0] );
+				break;
+			}
+		}
+
+		for ( int j = 0; j < lights.Count(); j++ )
+		{
+			if ( i == 2 || i == 3 )
+				pRenderContext->SetGBufferTexLightSpec( lights[j]->m_CookieTexture );
+			memcpy( m_GBufferState.m_nLight0, &lights[j]->m_ShaderData, sizeof( newLightShaderData_t ) );
+			pRenderContext->SetGBufferState( m_GBufferState );
+			m_pLightMesh2->Draw();
+			lights[j]->m_bDrawnThisFrame = false;
+		}
+	}
+}
+
+void CNewRenderer::RenderLightBuffer( CViewSetup &view, bool bMainView, int nPass, int nUnused, bool *pUnused )
+{
+	VPROF_BUDGET( "CNewRenderer::RenderLightBuffer", "DEFERRED_LIGHTS" );
+	UpdateWholeSceneStats();
+	m_GBufferState.m_bData0 = false;
+	DrawEditorSelection( view, bMainView, nPass );
+
+	CMatRenderContextPtr pRenderContext( materials );
+	pRenderContext->SetGBufferState( g_NewRenderer.m_GBufferState );
+
+	static ConVarRef nr_fps_spam( "nr_fps_spam" );
+	static NRPerfStats_t s_Stats( "LightBuffer RenderPass" );
+	static NRPerfStats_t s_StatsSecondary( "LightBuffer RenderPass SecondaryCam" );
+
+	float flAspectRatio = view.m_flAspectRatio;
+	if ( bMainView )
+	{
+		pRenderContext->SetGBufferTexDepth( m_GBufDepthRT );
+		pRenderContext->SetGBufferTexNormal( m_GBufNormal );
+		pRenderContext->SetGBufferTexLightRim( m_GBufWarp );
+		pRenderContext->SetGBufferShadowMap( m_ShadowMap );
+		if ( !m_bUnknown40c )
+			return;
+
+		if ( view.width != m_GBufLightDiff->GetActualWidth() || view.height != m_GBufLightDiff->GetActualHeight() )
+		{
+			DevMsg( "ERROR!! - Main View NewLights will only work with FullScreen RT - %d : %d : %d \n", view.width, view.height, nPass );
+			pRenderContext->SetGBufferMode( (GPU_GBUFFER_MODES_TYPE_T)2 );
+			pRenderContext->SetGBufferState( g_NewRenderer.m_GBufferState );
+			g_CascadeLightManager.DisableCSM( false );
+			return;
+		}
+
+		s_Stats.Start();
+		pRenderContext->PushRenderTargetAndViewport( m_GBufLightDiff, m_GBufDepth, 0, 0, view.width, view.height );
+		pRenderContext->SetRenderTargetEx( 1, m_GBufLightSpec );
+		pRenderContext->SetRenderTargetEx( 2, m_GBufLightRim );
+	}
+	else
+	{
+		pRenderContext->SetGBufferTexDepth( m_GBufDepthRT2 );
+		pRenderContext->SetGBufferTexNormal( m_GBufNormal2 );
+		pRenderContext->SetGBufferTexLightRim( m_GBufWarp2 );
+		pRenderContext->SetGBufferShadowMap( m_ShadowMap );
+		if ( !m_bUnknown40c )
+			return;
+
+		if ( view.width != m_GBufDepthRT2->GetActualWidth() || view.height != m_GBufDepthRT2->GetActualHeight() )
+		{
+			DevMsg( "ERROR!! - Secondary View NewLights RT SIZE MISMATCH VIEWSIZE - %d : %d : %d GBUFFER SIZE - %d : %d \n", view.width, view.height, nPass, m_GBufDepthRT2->GetActualWidth(), m_GBufDepthRT2->GetActualHeight() );
+			pRenderContext->SetGBufferMode( (GPU_GBUFFER_MODES_TYPE_T)2 );
+			pRenderContext->SetGBufferState( g_NewRenderer.m_GBufferState );
+			g_CascadeLightManager.DisableCSM( false );
+			return;
+		}
+
+		s_StatsSecondary.Start();
+		pRenderContext->PushRenderTargetAndViewport( m_GBufLightDiff2, m_GBufDepth2, 0, 0, view.width, view.height );
+		pRenderContext->SetRenderTargetEx( 1, m_GBufLightSpec2 );
+		pRenderContext->SetRenderTargetEx( 2, m_GBufLightRim2 );
+	}
+
+	pRenderContext->ClearColor4ub( 0, 0, 0, 0 );
+	pRenderContext->ClearBuffers( true, false, false );
+	pRenderContext->SetStencilEnable( false );
+	DrawPointLights( view, pRenderContext );
+	DrawSpotLights( view, pRenderContext );
+	pRenderContext->ClearBuffers( false, false, false );
+	pRenderContext->SetStencilEnable( false );
+	pRenderContext->CullMode( MATERIAL_CULLMODE_CCW );
+	pRenderContext->SetRenderTargetEx( 1, NULL );
+	pRenderContext->SetRenderTargetEx( 2, NULL );
+	pRenderContext->PopRenderTargetAndViewport();
+
+	if ( bMainView )
+	{
+		pRenderContext->SetGBufferTexDepth( m_GBufDepthRT );
+		pRenderContext->SetGBufferTexLightDiff( m_GBufLightDiff );
+		pRenderContext->SetGBufferTexLightSpec( m_GBufLightSpec );
+		pRenderContext->SetGBufferTexLightRim( m_GBufLightRim );
+		pRenderContext->SetGBufferTexLightDiffNeg( m_GBufLightDiff );
+	}
+	else
+	{
+		pRenderContext->SetGBufferTexDepth( m_GBufDepthRT2 );
+		pRenderContext->SetGBufferTexLightDiff( m_GBufLightDiff2 );
+		pRenderContext->SetGBufferTexLightSpec( m_GBufLightSpec2 );
+		pRenderContext->SetGBufferTexLightRim( m_GBufLightRim2 );
+		pRenderContext->SetGBufferTexLightDiffNeg( m_GBufLightDiff2 );
+		view.m_flAspectRatio = flAspectRatio;
+	}
+	pRenderContext->CullMode( MATERIAL_CULLMODE_CCW );
+
+	if ( bMainView )
+	{
+		s_Stats.End();
+		if ( nr_fps_spam.GetInt() > 0 )
+			DevMsg( " %s - ms : %g  Avg: %g \n", s_Stats.m_szName, s_Stats.m_flLast, s_Stats.m_flAvg );
+	}
+	else
+	{
+		s_StatsSecondary.End();
+		if ( nr_fps_spam.GetInt() > 0 )
+			DevMsg( " %s - ms : %g  Avg: %g \n", s_StatsSecondary.m_szName, s_StatsSecondary.m_flLast, s_StatsSecondary.m_flAvg );
+	}
+}
+
+void CNewRenderer::RenderShadowFace( newLightShadowFace_t *pFace, bool bStatic, bool bFlag5, bool bClear, bool bFlags01, bool bFlag2 )
+{
+	if ( nr_debug_shadow_render_internal_disable.GetBool() )
+		return;
+	if ( pFace->m_nIndex < 0 )
+		return;
+
+	CMatRenderContextPtr pRenderContext( materials );
+
+	Vector4D vecRect, vecOffset;
+	switch ( pFace->m_nShadowRes )
+	{
+	case NEWLIGHT_SHADOWRES_HIGH:
+		vecRect = m_ShadowSlotRects[0][pFace->m_nIndex];
+		vecOffset = m_vecShadowTexelOffset[2];
+		break;
+	case NEWLIGHT_SHADOWRES_LOW:
+		vecRect = m_ShadowSlotRects[2][pFace->m_nIndex];
+		vecOffset = m_vecShadowTexelOffset[0];
+		break;
+	case NEWLIGHT_SHADOWRES_MEDIUM:
+		vecRect = m_ShadowSlotRects[1][pFace->m_nIndex];
+		vecOffset = m_vecShadowTexelOffset[1];
+		break;
+	default:
+		vecRect.Init();
+		vecOffset.Init();
+		break;
+	}
+	pFace->m_vecUnknown4c = vecRect + vecOffset;
+
+	CViewSetup shadowView;
+	shadowView.x = vecRect.x * m_nShadowAtlasWidth;
+	shadowView.y = vecRect.y * m_nShadowAtlasHeight;
+	shadowView.width = ( vecRect.z - vecRect.x ) * m_nShadowAtlasWidth;
+	shadowView.height = ( vecRect.z - vecRect.x ) * m_nShadowAtlasHeight;
+	shadowView.m_bRenderToSubrectOfLargerScreen = true;
+	shadowView.m_flAspectRatio = 1.0f;
+	shadowView.origin = pFace->m_vecOrigin;
+	shadowView.angles = pFace->m_angAngles;
+	shadowView.fov = nr_shadow_fov_overrite.GetFloat() < 0.0f ? pFace->m_flParams[6] : nr_shadow_fov_overrite.GetFloat();
+	shadowView.zNear = nr_shadow_nearz_overrite.GetFloat() < 0.0f ? pFace->m_flParams[4] : nr_shadow_nearz_overrite.GetFloat();
+	shadowView.zFar = nr_shadow_farz_overrite.GetFloat() < 0.0f ? pFace->m_flParams[5] : nr_shadow_farz_overrite.GetFloat();
+	shadowView.m_bDoBloomAndToneMapping = false;
+
+	VMatrix matView, matProj, matViewProj;
+	MatrixSetIdentity( matView );
+	MatrixSetIdentity( matProj );
+	MatrixSetIdentity( matViewProj );
+	shadowView.ComputeViewMatrices( &matView, &matProj, &matViewProj );
+	pFace->m_matShadow = matViewProj;
+
+	float flDepthBias = pFace->m_flParams[1];
+	float flSlopeBias = pFace->m_flParams[2];
+	if ( nr_shadow_biasoverwrite.GetInt() )
+	{
+		flDepthBias = nr_shadow_biasdepth.GetFloat();
+		flSlopeBias = nr_shadow_biasslope.GetFloat();
+	}
+
+	bool bFlag0 = bFlags01 && pFace->m_bFlags[0];
+	bool bFlag1 = m_bUnknownd8b64 && bFlags01 && pFace->m_bFlags[1];
+	bool bFlag2Face = m_bUnknownd8b65 && bFlag2 && pFace->m_bFlags[2];
+	bool bFlag4 = pFace->m_bFlags[3];
+
+	if ( bClear )
+	{
+		m_GBufferState.m_vecData2[0] = vecRect;
+		pRenderContext->SetGBufferState( m_GBufferState );
+		pRenderContext->SetGBufferTexDepth( m_ShadowMapStaticRT );
+		pRenderContext->PushRenderTargetAndViewport( m_ShadowMapRT, m_ShadowMap, shadowView.x, shadowView.y, shadowView.width, shadowView.height );
+		pRenderContext->ClearColor4ub( 255, 255, 255, 255 );
+		pRenderContext->ClearBuffers( true, true, true );
+		pRenderContext->CullMode( MATERIAL_CULLMODE_NONE );
+		pRenderContext->Bind( m_pDepthCopyMaterial );
+		m_pLightMesh2->Draw();
+		pRenderContext->PopRenderTargetAndViewport();
+		pRenderContext->CullMode( MATERIAL_CULLMODE_CCW );
+	}
+
+	pRenderContext->SetShadowDepthBiasFactors( flSlopeBias, flDepthBias );
+	if ( bStatic )
+		view->UpdateDeferredShadowDepthTexture( m_ShadowMapStaticRT, m_ShadowMap, shadowView, bFlag0, bFlag1, bFlag2Face, false, bFlag4, bFlag5, true, false );
+	else
+		view->UpdateDeferredShadowDepthTexture( m_ShadowMapRT, m_ShadowMap, shadowView, bFlag0, bFlag1, bFlag2Face, false, bFlag4, bFlag5, false, true );
+	pRenderContext->Flush( true );
+}
+
+void CNewRenderer::RenderShadows()
+{
+	CMatRenderContextPtr pRenderContext( materials );
+	static int s_nFrames;
+
+	if ( !m_bUnknown408 )
+	{
+		s_nFrames++;
+		if ( s_nFrames > 3 && !g_CascadeLightManager.GetUnknown992e() )
+		{
+			VPROF_BUDGET( "CViewRender::RenderShadows", "DEFERRED_SHADOWS" );
+			static ConVarRef r_gbuffer_disable( "r_gbuffer_disable" );
+			if ( !r_gbuffer_disable.GetInt() && m_bShadowRenderTargetsReady && nr_shadow_quality.GetInt() > 0 )
+			{
+				static ConVarRef nr_fps_spam( "nr_fps_spam" );
+				static NRPerfStats_t s_Stats( "ShadowPass" );
+				s_Stats.Start();
+
+				int nPasses = nr_shadow_max_passes_per_frame.GetInt();
+				int nMaxPasses = 1;
+				if ( nPasses > 0 )
+					nMaxPasses = Min( nPasses, 50 );
+				nMaxPasses = Min( nMaxPasses, m_ShadowUpdateQueue.Count() );
+				for ( int i = 0; i < nMaxPasses; i++ )
+				{
+					newLightShadowFace_t *pFace = m_ShadowUpdateQueue[i];
+					RenderShadowFace( pFace, pFace->m_bState[0], pFace->m_bState[1], pFace->m_bState[2], pFace->m_bState[3], pFace->m_bState[4] );
+
+					pFace = m_ShadowUpdateQueue[i];
+					pFace->m_bNeedsUpdate = false;
+					pFace->m_nUpdateCount = 0;
+					if ( !pFace->m_bRendered )
+					{
+						if ( pFace->m_nShadowType == NEWLIGHT_SHADOW_STATIONARY )
+						{
+							pFace->m_bState[0] = false;
+							pFace->m_bState[1] = false;
+							pFace->m_bState[2] = true;
+							pFace->m_bState[3] = false;
+							pFace->m_bState[4] = true;
+						}
+						else if ( pFace->m_nShadowType == NEWLIGHT_SHADOW_STATIC )
+						{
+							pFace->m_bState[0] = false;
+							pFace->m_bState[1] = false;
+							pFace->m_bState[2] = false;
+							pFace->m_bState[3] = false;
+							pFace->m_bState[4] = false;
+						}
+						pFace->m_bRendered = true;
+					}
+				}
+				m_ShadowUpdateQueue.RemoveAll();
+
+				if ( gb_point_debug_enabled.GetBool() && gb_point_shadow_debug_enabled.GetBool() )
+				{
+					for ( int i = 0; i < 6; i++ )
+						RenderShadowFace( &m_PointLight47c.m_Faces[i], false, true, false, true, true );
+				}
+				if ( gb_spot_debug_enabled.GetBool() && gb_spot_shadow_debug_enabled.GetBool() )
+					RenderShadowFace( &m_SpotLightbf8.m_Face, false, true, false, true, true );
+				if ( m_SpotLight1068.m_bActive || gb_flashlight_enabled.GetBool() )
+					RenderFlashlightShadowMap();
+
+				s_Stats.End();
+				if ( nr_fps_spam.GetInt() > 0 )
+					DevMsg( " %s - ms : %g  Avg: %g \n", s_Stats.m_szName, s_Stats.m_flLast, s_Stats.m_flAvg );
+				return;
+			}
+			m_ShadowUpdateQueue.RemoveAll();
+			return;
+		}
+	}
+	else
+	{
+		m_bUnknown408 = false;
+		pRenderContext->PushRenderTargetAndViewport( m_ShadowMapRT, m_ShadowMap, 0, 0, m_nShadowAtlasWidth, m_nShadowAtlasHeight );
+		pRenderContext->ClearColor4ub( 255, 255, 255, 255 );
+		pRenderContext->ClearBuffers( true, true );
+		pRenderContext->PopRenderTargetAndViewport();
+		pRenderContext->PushRenderTargetAndViewport( m_ShadowMapStaticRT, NULL, 0, 0, m_nShadowAtlasWidth, m_nShadowAtlasHeight );
+		pRenderContext->ClearColor4ub( 255, 255, 255, 255 );
+		pRenderContext->ClearBuffers( true, true );
+		pRenderContext->PopRenderTargetAndViewport();
+		pRenderContext->PushRenderTargetAndViewport( m_ShadowMapFlashlightRT, m_ShadowMapFlashlight, 0, 0, m_nShadowAtlasWidth, m_nShadowAtlasHeight );
+		pRenderContext->ClearColor4ub( 255, 255, 255, 255 );
+		pRenderContext->ClearBuffers( true, true );
+		pRenderContext->PopRenderTargetAndViewport();
+		s_nFrames = 1;
+	}
+	m_ShadowUpdateQueue.RemoveAll();
+}
+
+static void gb_point_spawn100( const CCommand &args )
+{
+	static Vector s_vecXfireOrigin( 254.55106f, -45.205376f, 43.498455f );
+	static QAngle s_angXfire( 0.0f, 170.668f, 0.0f );
+
+	if ( s_bSpawnedLights )
+	{
+		Msg( "You forgot to remove prev 100 lights..... Removing....\n" );
+		gb_point_spawn100_remove( args );
+	}
+
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	Vector vecOrigin = pPlayer->GetAbsOrigin();
+	QAngle angles = pPlayer->GetAbsAngles();
+	if ( gb_point_spawn100_mode_xfire.GetBool() )
+	{
+		vecOrigin = s_vecXfireOrigin;
+		angles = s_angXfire;
+	}
+
+	VMatrix mat = SetupMatrixAngles( angles );
+	Vector vecForward = mat.GetForward();
+	Vector vecLeft = mat.GetLeft();
+	VectorNormalize( vecForward );
+	VectorNormalize( vecLeft );
+
+	for ( int i = 0; i < 10; i++ )
+	{
+		for ( int j = 0; j < 10; j++ )
+		{
+			s_pSpawnedLights[i][j] = NULL;
+			s_pSpawnedLights[i][j] = g_NewRenderer.CreateCodePointLight( 0 );
+			if ( !s_pSpawnedLights[i][j] )
+				continue;
+
+			s_pSpawnedLights[i][j]->m_bActive = true;
+			s_pSpawnedLights[i][j]->m_vecOrigin = vecOrigin + vecForward * 100.0f * i + -vecLeft * 100.0f * j;
+			s_pSpawnedLights[i][j]->m_flRange = random->RandomFloat( 100.0f, 500.0f );
+			s_pSpawnedLights[i][j]->m_vecColor = Vector( random->RandomFloat( 0.0f, 1.0f ), random->RandomFloat( 0.0f, 1.0f ), random->RandomFloat( 0.0f, 1.0f ) );
+			s_pSpawnedLights[i][j]->m_flMaxDist = random->RandomFloat( 200.0f, 6000.0f );
+			s_pSpawnedLights[i][j]->m_nUnknown34[1] = 2;
+			s_pSpawnedLights[i][j]->m_bHasCookie = false;
+			float flRange = s_pSpawnedLights[i][j]->m_flRange;
+			s_pSpawnedLights[i][j]->m_vecUnknown498 = s_pSpawnedLights[i][j]->m_vecOrigin - Vector( flRange, flRange, flRange );
+			s_pSpawnedLights[i][j]->m_vecUnknown4a4 = s_pSpawnedLights[i][j]->m_vecOrigin + Vector( flRange, flRange, flRange );
+
+			int nLight = i * 10 + j;
+			if ( nLight == 0 )
+			{
+				for ( int f = 0; f < 6; f++ )
+				{
+					s_pSpawnedLights[i][j]->m_bFaceEnabled[f] = true;
+					s_pSpawnedLights[i][j]->m_Faces[f].m_nShadowType = NEWLIGHT_SHADOW_DYNAMIC;
+					s_pSpawnedLights[i][j]->m_Faces[f].m_nShadowRes = NEWLIGHT_SHADOWRES_HIGH;
+					s_pSpawnedLights[i][j]->m_Faces[f].m_flParams[1] = nr_shadow_biasdepth.GetFloat();
+					s_pSpawnedLights[i][j]->m_Faces[f].m_flParams[2] = nr_shadow_biasslope.GetFloat();
+					s_pSpawnedLights[i][j]->m_Faces[f].m_flParams[4] = 1.0f;
+					s_pSpawnedLights[i][j]->m_Faces[f].m_flParams[5] = s_pSpawnedLights[i][j]->m_flRange;
+					s_pSpawnedLights[i][j]->m_Faces[f].m_flParams[6] = 90.0f;
+					s_pSpawnedLights[i][j]->m_Faces[f].m_vecOrigin = s_pSpawnedLights[i][j]->m_vecOrigin;
+				}
+			}
+			else if ( nLight < 14 )
+			{
+				for ( int f = 0; f < 6; f++ )
+				{
+					s_pSpawnedLights[i][j]->m_bFaceEnabled[f] = true;
+					s_pSpawnedLights[i][j]->m_Faces[f].m_nShadowType = NEWLIGHT_SHADOW_DYNAMIC;
+					s_pSpawnedLights[i][j]->m_Faces[f].m_nShadowRes = NEWLIGHT_SHADOWRES_MEDIUM;
+					s_pSpawnedLights[i][j]->m_Faces[f].m_flParams[1] = nr_shadow_biasdepth.GetFloat();
+					s_pSpawnedLights[i][j]->m_Faces[f].m_flParams[2] = nr_shadow_biasslope.GetFloat();
+					s_pSpawnedLights[i][j]->m_Faces[f].m_flParams[4] = 1.0f;
+					s_pSpawnedLights[i][j]->m_Faces[f].m_flParams[5] = s_pSpawnedLights[i][j]->m_flRange;
+					s_pSpawnedLights[i][j]->m_Faces[f].m_flParams[6] = 90.0f;
+					s_pSpawnedLights[i][j]->m_Faces[f].m_vecOrigin = s_pSpawnedLights[i][j]->m_vecOrigin;
+				}
+			}
+			else if ( nLight < 21 )
+			{
+				for ( int f = 0; f < 6; f++ )
+				{
+					s_pSpawnedLights[i][j]->m_bFaceEnabled[f] = true;
+					s_pSpawnedLights[i][j]->m_Faces[f].m_nShadowType = NEWLIGHT_SHADOW_DYNAMIC;
+					s_pSpawnedLights[i][j]->m_Faces[f].m_nShadowRes = NEWLIGHT_SHADOWRES_LOW;
+					s_pSpawnedLights[i][j]->m_Faces[f].m_flParams[1] = nr_shadow_biasdepth.GetFloat();
+					s_pSpawnedLights[i][j]->m_Faces[f].m_flParams[2] = nr_shadow_biasslope.GetFloat();
+					s_pSpawnedLights[i][j]->m_Faces[f].m_flParams[4] = 1.0f;
+					s_pSpawnedLights[i][j]->m_Faces[f].m_flParams[5] = s_pSpawnedLights[i][j]->m_flRange;
+					s_pSpawnedLights[i][j]->m_Faces[f].m_flParams[6] = 90.0f;
+					s_pSpawnedLights[i][j]->m_Faces[f].m_vecOrigin = s_pSpawnedLights[i][j]->m_vecOrigin;
+				}
+			}
+
+			g_NewRenderer.AddCodeLight( s_pSpawnedLights[i][j] );
+		}
+	}
+	s_bSpawnedLights = true;
+}
+
+static void gb_point_spawn1002( const CCommand &args )
+{
+	static Vector s_vecXfireOrigin( 254.55106f, -45.205376f, 43.498455f );
+	static QAngle s_angXfire( 0.0f, 170.668f, 0.0f );
+
+	if ( s_bSpawnedLights2 )
+	{
+		Msg( "You forgot to remove prev 100 lights..... Removing....\n" );
+		gb_point_spawn100_remove2( args );
+	}
+
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	Vector vecOrigin = pPlayer->GetAbsOrigin();
+	QAngle angles = pPlayer->GetAbsAngles();
+	if ( gb_point_spawn100_mode_xfire.GetBool() )
+	{
+		vecOrigin = s_vecXfireOrigin;
+		angles = s_angXfire;
+	}
+
+	VMatrix mat = SetupMatrixAngles( angles );
+	Vector vecForward = mat.GetForward();
+	Vector vecLeft = mat.GetLeft();
+	VectorNormalize( vecForward );
+	VectorNormalize( vecLeft );
+
+	for ( int i = 0; i < 10; i++ )
+	{
+		for ( int j = 0; j < 10; j++ )
+		{
+			s_pSpawnedLights2[i][j] = NULL;
+			s_pSpawnedLights2[i][j] = g_NewRenderer.CreateCodePointLight( 0 );
+			if ( !s_pSpawnedLights[i][j] )
+				continue;
+
+			s_pSpawnedLights2[i][j]->m_bActive = true;
+			s_pSpawnedLights2[i][j]->m_vecOrigin = vecOrigin + vecForward * 100.0f * i + -vecLeft * 100.0f * j;
+			s_pSpawnedLights2[i][j]->m_flRange = random->RandomFloat( 400.0f, 800.0f );
+			s_pSpawnedLights2[i][j]->m_vecColor = Vector( random->RandomFloat( 0.0f, 1.0f ), random->RandomFloat( 0.0f, 1.0f ), random->RandomFloat( 0.0f, 1.0f ) );
+			s_pSpawnedLights2[i][j]->m_flMaxDist = random->RandomFloat( 200.0f, 8000.0f );
+			s_pSpawnedLights2[i][j]->m_nUnknown34[1] = 2;
+			s_pSpawnedLights2[i][j]->m_bHasCookie = false;
+			float flRange = s_pSpawnedLights2[i][j]->m_flRange;
+			s_pSpawnedLights2[i][j]->m_vecUnknown498 = s_pSpawnedLights2[i][j]->m_vecOrigin - Vector( flRange, flRange, flRange );
+			s_pSpawnedLights2[i][j]->m_vecUnknown4a4 = s_pSpawnedLights2[i][j]->m_vecOrigin + Vector( flRange, flRange, flRange );
+			g_NewRenderer.AddCodeLight( s_pSpawnedLights2[i][j] );
+		}
+	}
+	s_bSpawnedLights2 = true;
 }

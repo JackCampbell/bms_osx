@@ -80,7 +80,6 @@ public:
 // Maximum size of entity list
 #define INVALID_CLIENTENTITY_HANDLE CBaseHandle( INVALID_EHANDLE_INDEX )
 
-
 //
 // This is the IClientEntityList implemenation. It serves two functions:
 //
@@ -109,6 +108,7 @@ public:
 public:
 
 	virtual IClientNetworkable*	GetClientNetworkable( int entnum );
+	virtual EntityCacheInfo_t	*GetClientNetworkableArray();
 	virtual IClientEntity*		GetClientEntity( int entnum );
 
 	virtual int					NumberOfEntities( bool bIncludeNonNetworkable = false );
@@ -187,14 +187,6 @@ public:
 	void NotifyRemoveEntity( C_BaseEntity *pEnt );
 
 private:
-
-	// Cached info for networked entities.
-	struct EntityCacheInfo_t
-	{
-		// Cached off because GetClientNetworkable is called a *lot*
-		IClientNetworkable *m_pNetworkable;
-		unsigned short m_BaseEntitiesIndex;	// Index into m_BaseEntities (or m_BaseEntities.InvalidIndex() if none).
-	};
 
 	// Current count
 	int					m_iNumServerEnts;

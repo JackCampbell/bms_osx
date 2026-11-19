@@ -8,12 +8,12 @@ GH=/Volumes/Expansion/mac-ports/blackmesa-work/cb-npc1/ghidra_12.2_PUBLIC
 G=/Volumes/Expansion/mac-ports/blackmesa-work/ccl-shared
 PY="$TREE/devtools/bytematch/.venv-bms/bin/python"
 if [ "$1" = --tu ]; then
-  OUT=$2; LST="$OUT.lst"
+  OUT=$3; LST="$OUT.lst"
   python3 -c "
 import json,sys
 m=json.load(open('$TREE/devtools/bytematch/bms/manifest-client/client.manifest.json'))
 for t in m['tus']:
-    if t['link_index']==$3:
+    if t['link_index']==$2:
         for f in t['functions']: print(f[0])
 " > "$LST"
 else

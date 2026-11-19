@@ -11,3 +11,26 @@
 # ProxyUIEngineClient's simple slots (wrappers over BMSGameUI()'s interfaces) follow C_PropWebBurnable's
 # constructor; the manifest gave them to link 274 (ccl-npc-weapons), but they open TU 275.
 0x3fe090 0x3ff3e0 275
+# CMortarControlScreen's out-of-line functions (destructor, Init, mouse handlers, draw helpers, Paint) follow the
+# ammo HUD's in-class functions; TU 309's initializer registers mortar_control_screen, so they open TU 309, not 308.
+0x45b690 0x45c370 309
+# PrecacheHUDPostProcessingEffects::ClientEffectRegister::Cache (retail map name) and CBlackMesaViewRender's slot 42
+# override open TU 206 (the precache block sits above the view renderer), not 204.
+0x3aa530 0x3aa650 206
+# ProxyUICharacterPreview's out-of-line functions (slots 250/90/130, the character KeyValues cache, constructor,
+# Hide, SetOpacity) follow TU 275's template instantiations; they open TU 276, not 275.
+0x4098f0 0x40a400 276
+# CDominationMarker::Init/Shutdown open the domination-marker file (TU 3, ccl-world-a): TU 3's initializer
+# constructs the CDominationMarker global and registers its destructor 0x23fcf0. TU 2 is Valve's steamid.cpp.
+0x23fbb0 0x23fcf0 3
+# CHudCredits::Clear/Init/ApplySchemeSettings ... C1 (0x3e71b0-0x3e8c90) are hl2/hud_credits.cpp (TU 249, bms-client-r2):
+# the map names them from hud_credits.o and the file continues with Create_CHudCredits, C2, ReadNames, Prepare*.
+0x3e71b0 0x3e8c90 249
+# CHudFreezePanel's out-of-line slots 240/241/243 (+ CHudElement thunks), 90, 130 and both constructors follow
+# CHudDeathNoticeLabel::ApplySchemeSettings (0x43a740, 8,549 B, ends 0x43c8a5); TU 297's initializer registers the
+# CHudFreezePanel factory 0x43d4c0, which calls the C1 at 0x43d180. They open TU 297, not hl2mp/hud_deathnotice.cpp (296).
+0x43c8b0 0x43d4c0 297
+# 0x450cb0 (214 B) finds "CHudWeaponSelection", sets its float at element+0x194 to 1 and runs the BootingUp/BootUpSlot
+# animations on its panel (element+0x34): a weapon-selection boot-up helper like TU 290's HudArmorBootUp, so it opens
+# hl2/hud_weaponselection.cpp (TU 307, bms-client-r2), not TU 306.
+0x450cb0 0x450d90 307

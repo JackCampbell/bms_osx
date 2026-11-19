@@ -57,6 +57,13 @@ void InitParamsRefract_DX9( CBaseVSShader *pShader, IMaterialVar** params, const
 		params[info.m_nForceAlphaWrite]->SetIntValue( 0 );
 	}
 	SET_FLAGS2( MATERIAL_VAR2_NEEDS_POWER_OF_TWO_FRAME_BUFFER_TEXTURE );
+
+	if ( ( info.m_nEnvmapParallaxOrigin != -1 ) && !params[info.m_nEnvmapParallaxOrigin]->IsDefined() )
+		params[info.m_nEnvmapParallaxOrigin]->SetVecValue( 0.0f, 0.0f, 0.0f );
+	if ( ( info.m_nEnvmapParallaxBoxMin != -1 ) && !params[info.m_nEnvmapParallaxBoxMin]->IsDefined() )
+		params[info.m_nEnvmapParallaxBoxMin]->SetVecValue( -16777216.0f, -16777216.0f, -16777216.0f );
+	if ( ( info.m_nEnvmapParallaxBoxMax != -1 ) && !params[info.m_nEnvmapParallaxBoxMax]->IsDefined() )
+		params[info.m_nEnvmapParallaxBoxMax]->SetVecValue( 16777216.0f, 16777216.0f, 16777216.0f );
 }
 
 void InitRefract_DX9( CBaseVSShader *pShader, IMaterialVar** params, Refract_DX9_Vars_t &info )
@@ -247,6 +254,23 @@ void DrawRefract_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDyna
 		if( bRefractTintTexture )
 		{
 			pShader->BindTexture( SHADER_SAMPLER5, info.m_nRefractTintTexture, info.m_nRefractTintTextureFrame );
+		}
+
+		if ( ( info.m_nEnvmap != -1 ) && params[info.m_nEnvmap]->IsTexture() )
+		{
+			Vector4D vOrigin, vBoxMin, vBoxMax;
+			if ( !params[info.m_nEnvmap]->GetLocalParallaxCubemapVolume( vOrigin.AsVector3D(), vBoxMin.AsVector3D(), vBoxMax.AsVector3D() ) )
+			{
+				if ( ( info.m_nEnvmapParallaxOrigin >= 0 ) && params[info.m_nEnvmapParallaxOrigin]->IsDefined() )
+					params[info.m_nEnvmapParallaxOrigin]->GetVecValue( vOrigin.Base(), 3 );
+				if ( ( info.m_nEnvmapParallaxBoxMin >= 0 ) && params[info.m_nEnvmapParallaxBoxMin]->IsDefined() )
+					params[info.m_nEnvmapParallaxBoxMin]->GetVecValue( vBoxMin.Base(), 3 );
+				if ( ( info.m_nEnvmapParallaxBoxMax >= 0 ) && params[info.m_nEnvmapParallaxBoxMax]->IsDefined() )
+					params[info.m_nEnvmapParallaxBoxMax]->GetVecValue( vBoxMax.Base(), 3 );
+			}
+			pShaderAPI->SetPixelShaderConstant( 16, vOrigin.Base(), 1 );
+			pShaderAPI->SetPixelShaderConstant( 17, vBoxMin.Base(), 1 );
+			pShaderAPI->SetPixelShaderConstant( 18, vBoxMax.Base(), 1 );
 		}
 
 		DECLARE_DYNAMIC_VERTEX_SHADER( refract_vs20 );

@@ -41,8 +41,12 @@ enum PhysGunForce_t
 	PHYSGUN_FORCE_LAUNCHED,	// Launched by cannon
 };
 
+class CTakeDamageInfo;
+
 void PlayerPickupObject( CBasePlayer *pPlayer, CBaseEntity *pObject );
 void Pickup_ForcePlayerToDropThisObject( CBaseEntity *pTarget );
+bool IsPlayerHoldingItem( CBaseEntity *pEntity );
+bool BreakOrDropPlayerHeldItem( CBaseEntity *pAttacker, CBaseEntity *pEntity, CTakeDamageInfo *pInfo, float flDamage );
 
 void Pickup_OnPhysGunDrop( CBaseEntity *pDroppedObject, CBasePlayer *pPlayer, PhysGunDrop_t reason );
 void Pickup_OnPhysGunPickup( CBaseEntity *pPickedUpObject, CBasePlayer *pPlayer, PhysGunPickup_t reason = PICKED_UP_BY_CANNON );

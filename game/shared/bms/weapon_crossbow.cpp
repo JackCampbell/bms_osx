@@ -422,7 +422,9 @@ void CWeapon_Crossbow::PrimaryAttack( void )
 		ToggleIronSights();
 	}
 
+#ifndef CLIENT_DLL
 	pPlayer->OnMyWeaponFired( this );
+#endif
 }
 
 bool CWeapon_Crossbow::Deploy( void )

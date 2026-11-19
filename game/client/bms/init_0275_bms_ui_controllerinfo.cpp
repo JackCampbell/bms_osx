@@ -22,6 +22,7 @@
 #include "tier1/netadr.h"
 #include "game/client/iviewport.h"
 #include "c_playerresource.h"
+#include "CharacterFile.h"
 #include <algorithm>
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -38,7 +39,7 @@ public:
 	virtual bool IsInGame();
 	virtual bool IsInMultiplayerMode();
 	virtual bool IsLevelMainMenuBackground();
-	virtual unsigned int CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand );
+	virtual bool CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand );
 	virtual unsigned int LoadShareableTextureLock();
 	virtual void WriteHostMultiplayerSettings();
 	virtual void GetAvailableMultiplayerModels( int *pCount, ProxyUIMultiplayerModel *pModels );
@@ -511,6 +512,32 @@ void ProxyUIEngineClient::RequestKeyCapture()
 	GetProxyUIRootPanel()->RequestKeyCapture();
 }
 
+int ProxyUIEngineClient::GetMultiplayerModelSkins( const char *pModel )
+{
+	return ProxyUI_GetCharacterSkinCount( ProxyUI_FindCharacter( pModel ) );
+}
+
+static inline CCharacter GetCurrentCharacter( CCharacterFile *pFile )
+{
+	ConVarRef cl_charactername( "cl_charactername" );
+	CCharacter character = pFile->GetCharacterByName( cl_charactername.GetString() );
+	if ( !character.GetRawKeyValues() )
+		character = pFile->GetCharacterByIndex( 0 );
+	return character;
+}
+
+void ProxyUIEngineClient::SetCurrentMultiplayerModel( const char *pModel, int nSkin )
+{
+	CCharacterFile *pFile = CCharacterFile::LoadCharacterFile();
+	CCharacter character = GetCurrentCharacter( pFile );
+	character.SetType( pModel );
+	character.SetSkin( nSkin );
+	ConVarRef cl_charactername( "cl_charactername" );
+	cl_charactername.SetValue( character.GetName() );
+	pFile->Write();
+	pFile->DeleteThis();
+}
+
 void ProxyUIEngineClient::ShowCharacterPreview( const char *pModel, int nSkin, float flYaw, int x, int y, int w, int h )
 {
 	GetProxyUIRootPanel()->ShowCharacterPreview( pModel, nSkin, flYaw, x, y, w, h );
@@ -521,7 +548,7 @@ void ProxyUIEngineClient::HideCharacterPreview()
 	GetProxyUIRootPanel()->HideCharacterPreview();
 }
 
-unsigned int ProxyUIEngineClient::CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand )
+bool ProxyUIEngineClient::CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand )
 {
 	return GetProxyUIRootPanel()->CompareExchangeShareableTextureLock( nExchange, nComparand );
 }
@@ -876,6 +903,16 @@ void *ProxyUIEngineClient::RequestSpectatorServerList()
 	MatchMakingKeyValuePair_t *pFilters;
 	int nFilters = ProxyUI_GetServerFilters( &pFilters );
 	return BMSGameUI()->GetSteamMatchmakingServers()->RequestSpectatorServerList( GetSteamApplicationId(), &pFilters, nFilters, BMSGameUI() );
+}
+
+void ProxyUIEngineClient::GetCurrentMultiplayerModel( ProxyUIMultiplayerModel *pModel )
+{
+	CCharacterFile *pFile = CCharacterFile::LoadCharacterFile();
+	CCharacter character = GetCurrentCharacter( pFile );
+	V_strncpy( pModel->name, character.GetName(), sizeof( pModel->name ) );
+	V_strncpy( pModel->model, character.GetType(), sizeof( pModel->model ) );
+	pModel->skins = character.GetSkin();
+	pFile->DeleteThis();
 }
 
 void ProxyUIEngineClient::ListVideoModes( int *pCount, ProxyUIVideoModeDescription *pModes )
@@ -1347,6 +1384,28 @@ struct SaveFileHeader_t
 	int nSymbols;
 	int nBytesSymbols;
 };
+
+void ProxyUIEngineClient::GetAvailableMultiplayerModels( int *pCount, ProxyUIMultiplayerModel *pModels )
+{
+	CUtlVector< ProxyUIMultiplayerModel > models;
+	KeyValues *pManifest = ProxyUI_GetCharacterManifest();
+	if ( pManifest )
+	{
+		for ( KeyValues *pCharacter = pManifest->GetFirstTrueSubKey(); pCharacter; pCharacter = pCharacter->GetNextTrueSubKey() )
+		{
+			ProxyUIMultiplayerModel model;
+			V_strncpy( model.name, pCharacter->GetString( "label", "ERROR STRING" ), sizeof( model.name ) );
+			V_strncpy( model.model, pCharacter->GetName(), sizeof( model.model ) );
+			model.skins = pModels ? ProxyUI_GetCharacterSkinCount( pCharacter ) : 1;
+			models.AddToTail( model );
+		}
+	}
+
+	if ( pCount )
+		*pCount = models.Count();
+	if ( pModels )
+		memcpy( pModels, models.Base(), models.Count() * sizeof( ProxyUIMultiplayerModel ) );
+}
 
 void ProxyUIEngineClient::ListSaveEntries( int *pCount, ProxyUISaveEntry *pEntries )
 {

@@ -1,7 +1,7 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
 // Purpose: Client side of the gluon gun: beam renderable (main beam, spiral
-//			beam and glow sprites along a quadratic curve).
+//			beam and glow sprites along a quadratic curve), effects and decal trails.
 //
 //=============================================================================//
 
@@ -9,6 +9,13 @@
 #include "beamdraw.h"
 #include "materialsystem/imaterial.h"
 #include "c_bms_player.h"
+#include "weapon_gluon_shared.h"
+#include "bms_viewmodel.h"
+#include "bms_decal_trail.h"
+#include "bms_codelights.h"
+#include "iinput.h"
+#include "vgui/ISurface.h"
+#include "vgui_controls/Controls.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -36,34 +43,6 @@ ConVar cl_gluon_noise_end_frequency( "cl_gluon_noise_end_frequency", "3", FCVAR_
 ConVar cl_gluon_noise_middle_frequency( "cl_gluon_noise_middle_frequency", "3", FCVAR_CHEAT );
 ConVar cl_gluon_noise_middle_amplitude( "cl_gluon_noise_middle_amplitude", "20", FCVAR_CHEAT );
 ConVar cl_gluon_awesome_dlight( "cl_gluon_awesome_dlight", "1", FCVAR_CHEAT );
-
-class C_GluonBeamFx : public CDefaultClientRenderable
-{
-public:
-	C_GluonBeamFx();
-	virtual ~C_GluonBeamFx();
-
-	void Update( C_BasePlayer *pOwner, const Vector &vecStart, const Vector &vecControl, const Vector &vecEnd );
-	void Deactivate( void );
-
-	virtual const Vector &GetRenderOrigin( void );
-	virtual const QAngle &GetRenderAngles( void );
-	virtual const matrix3x4_t &RenderableToWorldTransform();
-	virtual bool ShouldDraw( void );
-	virtual bool IsTransparent( void );
-	virtual bool ShouldReceiveProjectedTextures( int flags );
-	virtual int DrawModel( int flags );
-	virtual void GetRenderBounds( Vector &mins, Vector &maxs );
-
-	bool m_bActive;
-	Vector m_vecStart;
-	Vector m_vecControl;
-	Vector m_vecEnd;
-	int m_nMaterialSet;		// 1 when supercharged
-	CMaterialReference m_MainBeamMaterial[2];
-	CMaterialReference m_GlowMaterial[2];
-	CMaterialReference m_SpiralBeamMaterial[2];
-};
 
 const Vector &C_GluonBeamFx::GetRenderOrigin( void )
 {
@@ -98,6 +77,19 @@ const matrix3x4_t &C_GluonBeamFx::RenderableToWorldTransform()
 	return mat;
 }
 
+void C_Weapon_Gluon::DrawCrosshair( void )
+{
+	C_BlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+	if ( !pPlayer )
+		return;
+
+	WeaponAttackMode_t mode = GetCurrentAttackMode();
+	const Vector &vecSpread = GetBulletSpread( mode );
+	int iSpreadX = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.x ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+	int iSpreadY = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.y ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+	vgui::surface()->DrawOutlinedCircle( ScreenWidth() / 2, ScreenHeight() / 2, MIN( iSpreadX, iSpreadY ), 16 );
+}
+
 C_GluonBeamFx::~C_GluonBeamFx()
 {
 	m_MainBeamMaterial[0].Shutdown();
@@ -123,21 +115,73 @@ void C_GluonBeamFx::GetRenderBounds( Vector &mins, Vector &maxs )
 	maxs -= GetRenderOrigin();
 }
 
-inline float GluonNoiseHash( int n )
+void C_Weapon_Gluon::Spawn( void )
 {
-	n = ( n << 13 ) ^ n;
-	n = ( ( n * n * 19379 + 819233 ) * n + 1266122899 ) & 0x7fffffff;
-	return n / 1073741824.0f - 1.0f;
+	BaseClass::Spawn();
+
+	if ( m_pDecalTrail1 && m_pDecalTrail2 )
+	{
+		if ( !m_pDecalTrail1->Init( "effects/gluon_glow_trail", "" ) )
+		{
+			Warning( "Could not initialize decal trail 1.\n" );
+			return;
+		}
+
+		if ( !m_pDecalTrail2->Init( "effects/gluon_burn_trail", "" ) )
+		{
+			Warning( "Could not initialize decal trail 2.\n" );
+			return;
+		}
+	}
 }
 
-// x is 16.16 fixed point
-inline float GluonNoise( int x )
+C_Weapon_Gluon::~C_Weapon_Gluon()
 {
-	int i = x >> 16;
-	float flNoise0 = GluonNoiseHash( i );
-	float flNoise1 = GluonNoiseHash( i + 1 );
-	float f = ( 1.0f - cosf( ( x & 0xffff ) / 65536.0f * M_PI ) ) * 0.5f;
-	return flNoise0 * ( 1.0f - f ) + flNoise1 * f;
+	if ( m_pDecalTrail1 )
+	{
+		delete m_pDecalTrail1;
+	}
+
+	if ( m_pDecalTrail2 )
+	{
+		delete m_pDecalTrail2;
+	}
+}
+
+void C_Weapon_Gluon::OnDataChanged( DataUpdateType_t updateType )
+{
+	BaseClass::OnDataChanged( updateType );
+
+	if ( m_iLastFiringState != m_iFiringState )
+	{
+		m_bFiringStateChanged = true;
+	}
+
+	C_BaseAnimating *pEntity = this;
+	if ( C_BasePlayer::IsLocalPlayer( GetOwner() ) && !input->CAM_IsThirdPerson() && GetBlackMesaViewModel( 0 ) )
+	{
+		pEntity = GetBlackMesaViewModel( 0 );
+	}
+
+	CParticleProperty *pParticleProp = pEntity->ParticleProp();
+	if ( m_bIsChargedByRadiation && !m_hSuperchargeArc1 )
+	{
+		m_hSuperchargeArc1 = pParticleProp->Create( "gluon_supercharge", PATTACH_POINT_FOLLOW, LookupAttachment( "arc01" ) );
+		m_hSuperchargeArc2 = pParticleProp->Create( "gluon_supercharge", PATTACH_POINT_FOLLOW, LookupAttachment( "arc02" ) );
+		m_hSuperchargeArc3 = pParticleProp->Create( "gluon_supercharge", PATTACH_POINT_FOLLOW, LookupAttachment( "arc03" ) );
+	}
+
+	if ( !m_bIsChargedByRadiation && m_hSuperchargeArc1 )
+	{
+		pParticleProp->StopEmission( m_hSuperchargeArc1 );
+		pParticleProp->StopEmission( m_hSuperchargeArc2 );
+		pParticleProp->StopEmission( m_hSuperchargeArc3 );
+		m_hSuperchargeArc1 = NULL;
+		m_hSuperchargeArc2 = NULL;
+		m_hSuperchargeArc3 = NULL;
+	}
+
+	SetNextClientThink( CLIENT_THINK_ALWAYS );
 }
 
 inline Vector GluonBeamPoint( const Vector &vecStart, const Vector &vecControl, const Vector &vecEnd, float t )
@@ -253,6 +297,190 @@ int C_GluonBeamFx::DrawModel( int flags )
 	return 1;
 }
 
+void C_Weapon_Gluon::ResetGluonAmmo( void )
+{
+}
+
+void C_Weapon_Gluon::TakeGluonAmmo( void )
+{
+}
+
+void C_Weapon_Gluon::CancelPrimaryAttack_DLL( void )
+{
+}
+
+void C_Weapon_Gluon::FireGluonBeam_DLL( C_BlackMesaPlayer *pPlayer )
+{
+}
+
+// The beam end wanders around the aim point until it hits something.
+void C_Weapon_Gluon::WeaponPerformGluonTrace_DLL( Vector &vecForward, Vector &vecRight, Vector &vecUp )
+{
+	if ( m_bHitSomething )
+		return;
+
+	const Vector &vecSpread = GetBulletSpread( WEAPON_ATTACK_PRIMARY );
+	float flNoiseX = m_EndNoiseX.Sample();
+	float flNoiseY = m_EndNoiseY.Sample();
+	vecForward += vecRight * ( vecSpread.x * flNoiseX ) + vecUp * ( vecSpread.y * flNoiseY );
+}
+
+void C_Weapon_Gluon::KillEffect( CNewParticleEffect **ppEffect )
+{
+	if ( ppEffect && *ppEffect )
+	{
+		( *ppEffect )->StopEmission( false, true );
+		*ppEffect = NULL;
+	}
+}
+
+void C_Weapon_Gluon::CreateBeamEndEffect( C_BaseAnimating *pEntity, int iAttachment, const Vector &vecStart, const Vector &vecEnd )
+{
+	m_hBeamEnd = CreateGluonEffect( pEntity->ParticleProp(), "gluon_beam_end", PATTACH_ABSORIGIN );
+}
+
+void C_Weapon_Gluon::DispatchGluonEffect( const char *pszName, ParticleAttachment_t iAttachType, C_BaseEntity *pEntity, int iAttachment )
+{
+	CUtlString strName = IsLocalPlayerEntity( ToBasePlayer( GetOwner() ) ) ? CUtlString( pszName ) + ( m_bSuperchargeEffects ? "_supercharge" : "" ) : CUtlString( pszName ) + "_thirdperson";
+	DispatchParticleEffect( strName.Get(), iAttachType, pEntity, iAttachment );
+}
+
+void C_Weapon_Gluon::StartupEffects( C_BaseAnimating *pEntity, int iAttachment )
+{
+	m_bSuperchargeEffects = m_bIsChargedByRadiation;
+	DispatchGluonEffect( "gluon_beam_burst", PATTACH_POINT_FOLLOW, pEntity, iAttachment );
+	DispatchGluonEffect( "gluon_beam_burst_glow", PATTACH_POINT_FOLLOW, pEntity, iAttachment );
+	DispatchGluonEffect( "gluon_beam_startup_glow", PATTACH_POINT_FOLLOW, pEntity, iAttachment );
+	DispatchGluonEffect( "gluon_beam_startup_glow_bits", PATTACH_POINT_FOLLOW, pEntity, iAttachment );
+	DispatchGluonEffect( "gluon_beam_startup_sparkle", PATTACH_POINT_FOLLOW, pEntity, iAttachment );
+	DispatchGluonEffect( "gluon_beam_magic_flies", PATTACH_POINT_FOLLOW, pEntity, iAttachment );
+}
+
+CNewParticleEffect *C_Weapon_Gluon::CreateGluonEffect( CParticleProperty *pParticleProp, const char *pszName, ParticleAttachment_t iAttachType )
+{
+	CUtlString strName = IsLocalPlayerEntity( ToBasePlayer( GetOwner() ) ) ? CUtlString( pszName ) + ( m_bSuperchargeEffects ? "_supercharge" : "" ) : CUtlString( pszName ) + "_thirdperson";
+	return pParticleProp->Create( strName.Get(), iAttachType, 0 );
+}
+
+void C_Weapon_Gluon::StopGluonEffect( CParticleProperty *pParticleProp, const char *pszName )
+{
+	CUtlString strName = IsLocalPlayerEntity( ToBasePlayer( GetOwner() ) ) ? CUtlString( pszName ) + ( m_bSuperchargeEffects ? "_supercharge" : "" ) : CUtlString( pszName ) + "_thirdperson";
+	pParticleProp->StopParticlesNamed( strName.Get() );
+}
+
+void C_Weapon_Gluon::StopGluonEffects( C_BaseEntity *pEntity )
+{
+	CParticleProperty *pParticleProp = pEntity->ParticleProp();
+	StopGluonEffect( pParticleProp, "gluon_beam_burst" );
+	StopGluonEffect( pParticleProp, "gluon_beam_burst_glow" );
+	StopGluonEffect( pParticleProp, "gluon_beam_end" );
+	StopGluonEffect( pParticleProp, "gluon_beam_startup_glow" );
+	StopGluonEffect( pParticleProp, "gluon_beam_startup_glow_bits" );
+	StopGluonEffect( pParticleProp, "gluon_beam_startup_sparkle" );
+	StopGluonEffect( pParticleProp, "gluon_beam_magic_flies" );
+	m_hBeamEnd = NULL;
+}
+
+void C_Weapon_Gluon::ClientThink( void )
+{
+	C_BaseAnimating *pEntity;
+	int iAttachment;
+	if ( C_BasePlayer::IsLocalPlayer( GetOwner() ) && !input->CAM_IsThirdPerson() && GetBlackMesaViewModel( 0 ) )
+	{
+		pEntity = GetBlackMesaViewModel( 0 );
+		iAttachment = pEntity->LookupAttachment( "Fire01" );
+	}
+	else
+	{
+		iAttachment = LookupAttachment( "muzzle" );
+		pEntity = this;
+	}
+
+	C_BlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+	if ( !pPlayer || IsFireState( GLUON_FIRE_OFF ) )
+	{
+		StopGluonEffects( pEntity );
+		if ( m_pDecalTrail1 && m_pDecalTrail2 )
+		{
+			m_pDecalTrail1->Break();
+			m_pDecalTrail2->Break();
+		}
+		m_BeamFx.Deactivate();
+		return;
+	}
+
+	trace_t tr;
+	WeaponPerformGluonTrace( pPlayer, tr );
+
+	Vector vecStart;
+	QAngle angStart;
+	pEntity->GetAttachment( iAttachment, vecStart, angStart );
+
+	Vector vecDir = tr.endpos - vecStart;
+	vecDir.NormalizeInPlace();
+	vecStart += vecDir;
+
+	Vector vecControl = vecStart + ( tr.endpos - vecStart ) * 0.5f;
+	float flNoiseX = m_MiddleNoiseX.Sample();
+	float flNoiseY = m_MiddleNoiseY.Sample();
+
+	QAngle angAim;
+	pPlayer->GetAimAngles( angAim );
+	Vector vecRight, vecUp;
+	AngleVectors( angAim, NULL, &vecRight, &vecUp );
+	vecControl += vecRight * ( flNoiseX * cl_gluon_noise_middle_amplitude.GetFloat() );
+	vecControl += vecUp * ( flNoiseY * cl_gluon_noise_middle_amplitude.GetFloat() );
+
+	if ( m_bFiringStateChanged )
+	{
+		switch ( m_iFiringState )
+		{
+		case GLUON_FIRE_STARTUP:
+			StartupEffects( pEntity, iAttachment );
+			break;
+		case GLUON_FIRE_CHARGING:
+			CreateBeamEndEffect( pEntity, iAttachment, vecStart, tr.endpos );
+			break;
+		}
+
+		m_bFiringStateChanged = false;
+		m_iLastFiringState = m_iFiringState;
+	}
+
+	if ( m_hBeamEnd )
+	{
+		m_hBeamEnd->SetControlPoint( 0, tr.endpos );
+
+		if ( cl_gluon_awesome_dlight.GetBool() )
+		{
+			Vector vecLight = tr.endpos + tr.plane.normal * 8.0f;
+			newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 1 );
+			if ( pLight )
+			{
+				pLight->m_bActive = true;
+				pLight->m_nUnknown34[1] = 0;
+				CodeLightSetOrigin( pLight, vecLight );
+				pLight->m_vecColor.x = GammaToLinearFullRange( m_LightColor.r() / 255.0f );
+				pLight->m_vecColor.y = GammaToLinearFullRange( m_LightColor.g() / 255.0f );
+				pLight->m_vecColor.z = GammaToLinearFullRange( m_LightColor.b() / 255.0f );
+				pLight->m_flMaxDist = m_flLightIntensity;
+				pLight->m_flRange = 256.0f;
+				CodeLightStyle( pLight ) = m_nLightStyle;
+				CodeLightDieTime( pLight ) = gpGlobals->curtime + 0.1f;
+				g_NewRenderer.AddCodeLight( pLight );
+			}
+		}
+	}
+
+	if ( m_pDecalTrail1 && m_pDecalTrail2 )
+	{
+		m_pDecalTrail1->AddTrace( tr );
+		m_pDecalTrail2->AddTrace( tr );
+	}
+
+	m_BeamFx.Update( ToBasePlayer( GetOwner() ), vecStart, vecControl, tr.endpos );
+}
+
 C_GluonBeamFx::C_GluonBeamFx() : m_bActive( false ), m_vecStart( 0, 0, 0 ), m_vecControl( 0, 0, 0 ), m_vecEnd( 0, 0, 0 )
 {
 	m_MainBeamMaterial[0].Init( "effects/gluon_beam_noz", TEXTURE_GROUP_OTHER );
@@ -297,4 +525,32 @@ void C_GluonBeamFx::Deactivate( void )
 	{
 		ClientLeafSystem()->RemoveRenderable( m_hRenderHandle );
 	}
+}
+
+C_Weapon_Gluon::C_Weapon_Gluon()
+{
+	m_iFiringState = GLUON_FIRE_OFF;
+	m_iLastFiringState = GLUON_FIRE_OFF;
+	m_flStartFireTime = 0.0f;
+	m_bHitSomething = false;
+	m_bIsChargedByRadiation = false;
+	m_bSuperchargeEffects = false;
+	m_hSuperchargeArc1 = NULL;
+	m_hSuperchargeArc2 = NULL;
+	m_hSuperchargeArc3 = NULL;
+	m_flNextDamageTime = 0.0f;
+
+	float flEndFrequency = cl_gluon_noise_end_frequency.GetFloat();
+	m_EndNoiseX.Init( flEndFrequency, 1.0f, 0 );
+	m_EndNoiseY.Init( flEndFrequency, 1.0f, 0xdeadbeef );
+	float flMiddleFrequency = cl_gluon_noise_middle_frequency.GetFloat();
+	m_MiddleNoiseX.Init( flMiddleFrequency, 1.0f, 0xfc703786 );
+	m_MiddleNoiseY.Init( flMiddleFrequency, 1.0f, 0x270ddf90 );
+
+	m_pDecalTrail1 = new CDecalTrail;
+	m_pDecalTrail2 = new CDecalTrail;
+
+	g_NewRenderer.GetLightPreset( "GluonRay", (color32 *)&m_LightColor, &m_flLightIntensity, &m_nLightStyle );
+
+	m_hBeamEnd = NULL;
 }

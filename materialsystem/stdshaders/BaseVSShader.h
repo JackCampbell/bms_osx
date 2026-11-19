@@ -497,5 +497,19 @@ FORCEINLINE bool IsSRGBDetailTexture( int nMode )
 			( nMode == DETAIL_BLEND_MODE_BASE_OVER_DETAIL );
 }
 
+inline void ClampDetailBlendModeAndWarn( int &nDetailBlendMode, int nMin, int nMax )
+{
+	if ( nDetailBlendMode < nMin || nDetailBlendMode > nMax )
+	{
+		Warning( "========================================================================\n" );
+		Warning( "========================================================================\n" );
+		Warning( "========================================================================\n" );
+		Warning( "Material uses an out of range $detailblendmode of %d. Should be in [%d,%d].\nGive a programmer a repro case, or look at your modified vmt files\n", nDetailBlendMode, nMin, nMax );
+		Warning( "========================================================================\n" );
+		Warning( "========================================================================\n" );
+		Warning( "========================================================================\n" );
+		nDetailBlendMode = DETAIL_BLEND_MODE_NONE;
+	}
+}
 
 #endif // BASEVSSHADER_H

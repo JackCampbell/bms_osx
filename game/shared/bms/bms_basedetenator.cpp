@@ -8,6 +8,7 @@
 #include "bms_basedetenator.h"
 #include "bms_shareddefs.h"
 #include "hl2_shareddefs.h"
+#ifndef CLIENT_DLL
 #include "soundent.h"
 #include "explode.h"
 #include "te.h"
@@ -17,9 +18,12 @@
 #include "saverestore_utlvector.h"
 
 extern short g_sModelIndexWExplosion;
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
+
+#ifndef CLIENT_DLL
 
 BEGIN_DATADESC( CBlackMesaBaseDetonator )
 	DEFINE_FIELD( m_hThrower, FIELD_EHANDLE ),
@@ -805,3 +809,5 @@ int CBlackMesaBaseDetonator::GetDamageType( void ) const
 {
 	return m_nDamageType;
 }
+
+#endif // !CLIENT_DLL

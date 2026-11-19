@@ -52,6 +52,7 @@ public:
 	// During ducking process, amount of time before full duc
 	CNetworkVar( float, m_flDucktime );
 	CNetworkVar( bool, m_bDuckFlag );	// name unknown; set/cleared by CGameMovement::Duck
+	CNetworkVar( bool, m_bDuckButtonHeld );	// name unknown; IN_DUCK last command, toggle-duck edge detection
 	CNetworkVar( float, m_flDuckJumpTime );
 	// Jump time, time to auto unduck (since we auto crouch jump now).
 	CNetworkVar( float, m_flJumpTime );

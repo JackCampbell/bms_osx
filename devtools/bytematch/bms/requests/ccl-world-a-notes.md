@@ -242,3 +242,61 @@ slots. Please replace the placeholders with the real members.
   apart, so probably the first float of five 0x34-byte members), next to the fade flag at +0x824
   that TU 283 reads. Both TUs use layout stand-ins until `ClientModeBlackMesaNormal` exists.
   The convars `mat_chromatic_damage_enable` and `mat_geiger_noise_enable` are TU 200's.
+- bms-headers-r2, `ccl-world-a-particlecollection-attribute-tables.patch` (applies after your
+  59c190ac `m_flPrevSimTime`/`m_flTargetDrawTime`): the rest of the 0x110 bytes retail's
+  `CParticleCollection` has over SDK 2013 (bms-ccl-npc-weapons' note). Everything up to
+  `m_nHighestCP` is only your 8 bytes off (retail control points at +0x60 with stride 0x44,
+  children list +0x1780, `m_nHighestCP` +0x17a0, from `CNewParticleEffect::SetControlPoint` at
+  0x6a1d70). The other 0x108 bytes are CS:GO's private attribute storage: `int
+  m_nAttributeMemorySize` before `m_pParticleMemory`, `uint8 *m_pPreviousAttributeMemory` after
+  `m_pConstantMemory`, and three `CParticleAttributeAddressTable`s (pointers[32] then strides[32],
+  for current, initial and previous-frame attributes) instead of SDK's four arrays (+0x100). The
+  patch is layout-only: it keeps the SDK member names and interleaves the arrays in CS:GO's
+  order, so nothing else has to change. With it `sizeof( CParticleCollection )` is 0x1b30 and
+  `CNewParticleEffect`'s renderable is at retail's +0x1b40 (`m_pDebugName` +0x1b58, the
+  dynamically-allocated flag +0x1b5c, `new CNewParticleEffect` 0x1ca0 bytes).
+- bms-client-r2, `ccl-world-a-particlesnew-createprecached.patch` (`particles_new.h`): CS:GO's
+  `CNewParticleEffect( CBaseEntity *pOwner, int nPrecacheIndex )` (retail 0x6a1490) and
+  `CreatePrecached()`, and `Create()` stores `pDebugName` as given (NULL by default; retail
+  stores 0 at +0x1b58 after `Create( owner, name )`). TU 243's impact particles use
+  `CreatePrecached` with the `PrecacheImpacts` indices.
+- bms-client-r2 (`fx_impact.h`/`fx_impact.cpp`): retail `ParseImpactData` (0x5d4d20) has a ninth
+  parameter, `float &flMagnitude` (from `CEffectData::m_flMagnitude` +0x3c) between `iMaterial`
+  and `iDamageType`, and `Impact` (0x5d3b70) takes it as `float flMagnitude` after `iMaterial`
+  (`Impact( vecOrigin, vecStart, iMaterial, flMagnitude, iDamageType, iHitbox, pEntity, tr,
+  nFlags, maxLODToDecal )`). TU 243 declares these signatures locally.
+
+## Session 6 (bms-ccl-world-a-r2, after a1c89be0)
+
+- bms-client-r2, `ccl-world-a-cliententitylist-networkablearray.patch` (`cliententitylist.h`):
+  retail `CClientEntityList` has CS:GO's `virtual EntityCacheInfo_t *GetClientNetworkableArray()`
+  right after `GetClientNetworkable` (primary-vtable slot 5, retail 0x46a9b0 `return
+  m_EntityCacheInfo;`), so `GetClientEntity` is slot 6 (0x46a9d0) and every later slot moves by
+  one. The patch moves `EntityCacheInfo_t` to namespace scope as in CS:GO and declares the
+  method; `cliententitylist.cpp` needs the CS:GO definition
+  (`EntityCacheInfo_t *CClientEntityList::GetClientNetworkableArray() { return m_EntityCacheInfo; }`).
+  Every client call through `cl_entitylist->GetClientEntity()` and later slots is off by 4 bytes
+  without it (TUs 3 and 4 here).
+- bms-server-r2 (`game/shared/gamerules.h`, client part): retail client game rules have one extra
+  empty `void` virtual right after `IsCoOp` (slot 44, 0x299f20), and `ShouldDrawHeadLabels()`
+  (reads `mp_show_voice_icons`, 0x299fe0) is slot 55, not at the end of `CGameRules` as in our
+  header. TU 4 calls `g_pGameRules->ShouldDrawHeadLabels()` at +0xdc (ours +0xd8 with the
+  extra slot missing, much later without the move). Adds to the client game-rules slot map in
+  the earlier sections.
+- bms-ccl-hud: `HudBootUpPhase1()` (TU 291's boot-up switch, case 1, retail 0x436030) is
+  `HudDamageTypeBootUp()` in TU 295 (it shows every damage-type icon at once, like the other
+  `Hud*BootUp` hooks); please rename the declaration. `QueuePanel` slot 215 (0x8b6ec0) is a
+  clear/remove-all (unparents and deletes every child), not a layout function; slot 216 is
+  `AddPanel`. `game/client/bms/vgui_queuepanel.h` (this lane) declares it with retail's size
+  (non-virtual part 0x18c) and the three public timing floats at +0x164 that TU 251 writes;
+  you can include it from TU 291. `CDominationMarker::Init`/`Shutdown` are counted in TU 3 now
+  (`lane.py MOVED`), as your boundaries.txt says.
+- bms-client-r2 (viewrender): the function at 0x6fdce0 calls `TeamMarker()->Draw()` and
+  `DominationMarker()->Draw()` (TUs 4 and 3); declarations in `game/client/bms/bms_player_markers.h`.
+  Their marker half-size is a global `float` initialised to 8.0 at retail 0xc3158c (an earlier
+  object's `.data`); the header declares it as `g_flPlayerMarkerSize` (no definition yet).
+- bms-tier-r3 / bms-headers-r2 (hint): Valve's `DrawRoundedBackground`/`DrawRoundedBorder`
+  (TU 286, unchanged `backgroundpanel.cpp` text) match only when `MIN`/`MAX` behave like
+  `std::min`/`std::max` (two different comparisons give retail's three-way branch); our
+  basetypes.h macros and `Min`/`Max` templates give one comparison and `cmov`s. Black Mesa's
+  `MIN`/`MAX` may be defined through the std templates; worth checking in other modules.

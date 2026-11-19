@@ -209,18 +209,58 @@ void ProxyUI_OnDisconnectFromServer();
 void ProxyUI_UpdateServerHistory();
 void ProxyUI_UpdateControllerBindings();
 
+// scripts/playermodel_manifest.txt (init_0276)
+KeyValues *ProxyUI_GetCharacterManifest();
+KeyValues *ProxyUI_FindCharacter( const char *pName );
+int ProxyUI_GetCharacterSkinCount( KeyValues *pCharacter );
+
+class ProxyUICharacterPreview;
+
 class ProxyUIRootPanel : public vgui::Panel
 {
+	DECLARE_CLASS_SIMPLE( ProxyUIRootPanel, vgui::Panel );
+
 public:
+	ProxyUIRootPanel();
+	~ProxyUIRootPanel();
+
+	virtual void OnCursorMoved( int x, int y );
+	virtual void OnMousePressed( vgui::MouseCode code );
+	virtual void OnMouseDoublePressed( vgui::MouseCode code );
+	virtual void OnMouseReleased( vgui::MouseCode code );
+	virtual void OnMouseWheeled( int delta );
+	virtual void OnKeyCodePressed( vgui::KeyCode code );
+	virtual void OnKeyCodeReleased( vgui::KeyCode code );
+	virtual void OnKeyTyped( wchar_t unichar );
+	virtual void SetKeyBoardInputEnabled( bool state );
+	virtual void SetMouseInputEnabled( bool state );
+	virtual void Paint();
+
 	void Update( float flFrameTime );
 	void SetExternalUI( IProxyExternalUI *pExternalUI );
-	unsigned int CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand );
-	unsigned int LoadShareableTextureLock();
-	void RequestKeyCapture();
-	void ShowCharacterPreview( const char *pModel, int nSkin, float flYaw, int x, int y, int w, int h );
-	void HideCharacterPreview();
 	void SetBackgroundBlur( bool bEnabled );
+	void RequestKeyCapture();
+	void CancelKeyCapture();
+	bool CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand );
+	unsigned int LoadShareableTextureLock();
+	void ShowCharacterPreview( const char *pModel, int nSkin, float flYaw, int x, int y, int w, int h );
 	void SetCharacterPreviewOpacity( float flOpacity );
+	void HideCharacterPreview();
+	void Reload();
+
+private:
+	void UpdateTexture();
+	void PaintBackgroundBlur();
+
+	int							m_nTextureID;
+	unsigned int				m_hShareableTexture;
+	int							m_nTextureWide;
+	int							m_nTextureTall;
+	bool						m_bKeyCapture;
+	IProxyExternalUI			*m_pExternalUI;
+	ProxyUICharacterPreview		*m_pCharacterPreview;
+	bool						m_bBackgroundBlur;
+	float						m_flBackgroundBlur;
 };
 
 ProxyUIRootPanel *GetProxyUIRootPanel();

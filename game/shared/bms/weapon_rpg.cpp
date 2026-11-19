@@ -12,6 +12,11 @@
 #include "ai_basenpc.h"
 #include "bms_player.h"
 #endif
+#ifdef CLIENT_DLL
+#include "c_bms_player.h"
+#include "vgui/ISurface.h"
+#include "vgui_controls/Controls.h"
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -45,7 +50,9 @@ public:
 	}
 
 	virtual int		GetWeaponID( void ) const;
+#ifndef CLIENT_DLL
 	virtual int		CapabilitiesGet( void );
+#endif
 
 	virtual bool	HasAnyAmmo( void )
 	{
@@ -75,10 +82,67 @@ public:
 		return BaseClass::Holster( pSwitchingTo );
 	}
 
+#ifndef CLIENT_DLL
 	virtual void	PrimaryAttackNPC( void )
 	{
 		BaseClass::PrimaryAttackNPC();
 	}
+#endif
+
+#ifdef CLIENT_DLL
+	virtual void	DrawCrosshair( void )
+	{
+		C_BlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( !pPlayer )
+			return;
+
+		int iSpreadX = std::floor( ScreenWidth() * 0.5f / pPlayer->GetDefaultFOV() + 0.5f );
+		int iSpreadY = std::floor( ScreenWidth() * 0.5f / pPlayer->GetDefaultFOV() + 0.5f );
+		int iLength = MIN( XRES( 2 ), YRES( 2 ) );
+		int iCenterX = ScreenWidth() / 2;
+		int iCenterY = ScreenHeight() / 2;
+
+		for ( int i = 0; i < 360; i += 90 )
+		{
+			float flSin = sin( DEG2RAD( i ) );
+			float flCos = cos( DEG2RAD( i ) );
+			int x0 = std::floor( iSpreadX * flCos + ( iCenterX + 0.5f ) );
+			int y0 = std::floor( iSpreadY * flSin + ( iCenterY + 0.5f ) );
+			int x1 = std::floor( ( iSpreadX + iLength ) * flCos + ( iCenterX + 0.5f ) );
+			int y1 = std::floor( ( iSpreadY + iLength ) * flSin + ( iCenterY + 0.5f ) );
+			vgui::surface()->DrawLine( x0, y0, x1, y1 );
+		}
+
+		if ( m_bLaserOn )
+		{
+			// four triangles circling the crosshair, pointing at it
+			vgui::surface()->DrawSetColor( 255, 0, 0, 255 );
+
+			float flRadius = XRES( 6 );
+			float flSize = XRES( 1 );
+			float flTime = gpGlobals->curtime;
+			float flAngle = 0.0f;
+			for ( int i = 0; i < 4; i++ )
+			{
+				float flSin = sin( flTime + flAngle );
+				float flCos = cos( flTime + flAngle );
+				float flX = flRadius * flCos + iCenterX;
+				float flY = flRadius * flSin + iCenterY;
+
+				int x[3], y[3];
+				x[0] = std::floor( flX - flSize * flSin + 0.5f );
+				x[1] = std::floor( flX + flSize * flSin + 0.5f );
+				x[2] = std::floor( ( flRadius - flSize ) * flCos + ( iCenterX + 0.5f ) );
+				y[0] = std::floor( flY + flSize * flCos + 0.5f );
+				y[1] = std::floor( flY - flSize * flCos + 0.5f );
+				y[2] = std::floor( ( flRadius - flSize ) * flSin + ( iCenterY + 0.5f ) );
+				vgui::surface()->DrawPolyLine( x, y, 3 );
+
+				flAngle += M_PI / 2;
+			}
+		}
+	}
+#endif
 
 	virtual void	PrimaryAttack( void )
 	{
@@ -158,7 +222,9 @@ int CWeapon_RPG::GetWeaponID( void ) const
 	return WEAPON_RPG;
 }
 
+#ifndef CLIENT_DLL
 int CWeapon_RPG::CapabilitiesGet( void )
 {
 	return bits_CAP_WEAPON_RANGE_ATTACK1;
 }
+#endif

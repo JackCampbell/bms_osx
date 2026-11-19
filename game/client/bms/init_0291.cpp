@@ -18,6 +18,7 @@
 #include "vgui/ISurface.h"
 #include "vgui/ILocalize.h"
 #include "filesystem.h"
+#include "vgui_queuepanel.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -31,37 +32,12 @@ extern ConVar hidehud;
 
 // Boot-up hooks of the HUD elements the activation lists switch on
 void HudArmorBootUp();
-void HudBootUpPhase1();
+void HudDamageTypeBootUp();
 void HudHealthBootUp();
 void HudPlayerInformationBootUp();
 void HudWeaponSelectionBootUp();
 
 using namespace vgui;
-
-namespace vgui
-{
-// Crowbar's vgui_controls panel that shows queued child panels one after another
-class QueuePanel : public Panel
-{
-	DECLARE_CLASS_SIMPLE( QueuePanel, Panel );
-public:
-	QueuePanel( Panel *parent, const char *panelName );
-	~QueuePanel();
-
-	virtual void ApplySchemeSettings( IScheme *pScheme );
-	virtual void ApplySettings( KeyValues *inResourceData );
-	virtual void GetSettings( KeyValues *outResourceData );
-	virtual void OnThink();
-	virtual void Paint();
-	virtual void LayoutPanels();
-	virtual void AddPanel( Panel *pPanel );
-
-protected:
-	unsigned char m_QueueData[0x18c - sizeof( Panel )];
-	float m_flAddDelay;
-	float m_flNextAddTime;
-};
-}
 
 class ScrollTextLabel : public vgui::Label
 {
@@ -162,6 +138,10 @@ public:
 	}
 
 	int GetFilesToShow() const { return m_iFilesToShow; }
+
+public:
+	float m_flAddDelay;
+	float m_flNextAddTime;
 
 private:
 	CPanelAnimationVar( int, m_iFilesToShow, "filestoshow", "10" );
@@ -350,7 +330,7 @@ void CBootUpSequenceActivation::OnThink()
 			HudArmorBootUp();
 			break;
 		case 1:
-			HudBootUpPhase1();
+			HudDamageTypeBootUp();
 			break;
 		case 2:
 			HudHealthBootUp();
@@ -426,6 +406,17 @@ void CHudBootUpSequence::CreateActivationPanels()
 	}
 }
 
+FORCEINLINE void AddFilePanels( CBootUpSequenceFiles *pFiles )
+{
+	for ( int i = 0; i < pFiles->GetFilesToShow(); i++ )
+	{
+		char szPath[8];
+		V_snprintf( szPath, sizeof( szPath ), "#PATH%1i", i );
+		if ( g_pVGuiLocalize->Find( szPath ) )
+			pFiles->AddPanel( new ScrollTextLabel( NULL, g_pVGuiLocalize->Find( szPath ), 0, 0.0f, 10.0f, 1.0f, false ) );
+	}
+}
+
 void CHudBootUpSequence::CreateTextPanels()
 {
 	ScrollTextLabel *pTitle = new ScrollTextLabel( this, g_pVGuiLocalize->Find( "#TITLE" ), 0, 0.0f, 12.0f, 1.0f, true );
@@ -464,13 +455,7 @@ void CHudBootUpSequence::CreateTextPanels()
 		pFiles->ApplySettings( gHUD.m_pHudLayout->FindKey( "CBootUpSequenceFiles" ) );
 	pFiles->Start();
 
-	for ( int i = 0; i < pFiles->GetFilesToShow(); i++ )
-	{
-		char szPath[8];
-		V_snprintf( szPath, sizeof( szPath ), "#PATH%1i", i );
-		if ( g_pVGuiLocalize->Find( szPath ) )
-			pFiles->AddPanel( new ScrollTextLabel( NULL, g_pVGuiLocalize->Find( szPath ), 0, 0.0f, 10.0f, 1.0f, false ) );
-	}
+	AddFilePanels( pFiles );
 }
 
 void CHudBootUpSequence::Start()
@@ -567,3 +552,5 @@ void CHudBootUpSequence::OnThink()
 		hidehud.SetValue( hidehud.GetInt() & ~HIDEHUD_BOOTUP_DONE );
 	}
 }
+
+static_assert( offsetof( CBootUpSequenceFiles, m_flAddDelay ) == 0x190, "retail offset" );

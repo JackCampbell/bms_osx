@@ -78,7 +78,7 @@ BEGIN_VS_SHADER( csmShadowBuffer, "Help for csmShadowBuffer" )
 		{
 			ITexture *pDepthTextureAtlas = NULL;
 			const CascadedShadowMappingState_t &cascadeState = pShaderAPI->GetCascadedShadowMappingState( &pDepthTextureAtlas, false );
-			pShaderAPI->SetPixelShaderConstant( 65, ( const float * )&cascadeState.m_nData1[0], 33 );
+			pShaderAPI->SetPixelShaderConstant( 65, cascadeState.m_vLightDir.Base(), 33 );
 
 			if ( g_pHardwareConfig->GetDXSupportLevel() > 94 )
 			{

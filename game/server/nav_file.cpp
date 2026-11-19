@@ -38,6 +38,8 @@
 // TODO: Was changed from 15, update when latest 360 code is integrated (MSB 5/5/09)
 const int NavCurrentVersion = 16;
 
+ConVar nav_save_history( "nav_save_history", "10", 0, "Keep this many backup copies of nav files." );
+
 //--------------------------------------------------------------------------------------------------------------
 //
 // The 'place directory' is used to save and load places from
@@ -179,6 +181,7 @@ PlaceDirectory placeDirectory;
 #else
 	#define FORMAT_BSPFILE "maps\\%s.bsp"
 	#define FORMAT_NAVFILE "maps\\%s.nav"
+	#define PATH_NAVFILE_EMBEDDED "maps\\embed.nav"
 #endif
 
 //--------------------------------------------------------------------------------------------------------------
@@ -1020,6 +1023,92 @@ inline void COM_FixSlashes( char *pname )
 #endif
 }
 
+//--------------------------------------------------------------------------------------------------------------
+/**
+ * Return true if the nav file and its text dump are writable (or don't exist yet)
+ */
+bool CNavMesh::TestFilesWritable( void ) const
+{
+	bool bWritable = m_isWritable;
+	if ( !bWritable )
+	{
+		const char *filename = GetFilename();
+		COM_FixSlashes( const_cast<char *>(filename) );
+
+		char dumpFilename[ MAX_PATH ];
+		int len = V_strlen( filename );
+		if ( len <= 4 )
+		{
+			Warning( "Couldn't test if nav file was writable, file name too short!" );
+			return bWritable;
+		}
+
+		V_strcpy( dumpFilename, filename );
+		V_strcpy( dumpFilename + len - 4, "_nav.txt" );
+
+		if ( filesystem->FileExists( filename ) )
+		{
+			bWritable = filesystem->IsFileWritable( filename );
+			if ( !bWritable )
+			{
+				Warning( "*******************************************\n" );
+				Warning( "*******************************************\n" );
+				Warning( "** ERROR: .NAV FILE NOT WRITABLE!!!      **\n" );
+				Warning( "** YOU MUST CHECK IT OUT FROM PERFORCE!  **\n" );
+				Warning( "*******************************************\n" );
+				Warning( "*******************************************\n" );
+				return bWritable;
+			}
+		}
+
+		if ( filesystem->FileExists( dumpFilename ) )
+		{
+			bWritable = filesystem->IsFileWritable( dumpFilename );
+			if ( !bWritable )
+			{
+				Warning( "*******************************************\n" );
+				Warning( "*******************************************\n" );
+				Warning( "** ERROR: _NAV.TXT FILE NOT WRITABLE!!!  **\n" );
+				Warning( "** YOU MUST CHECK IT OUT FROM PERFORCE!  **\n" );
+				Warning( "*******************************************\n" );
+				Warning( "*******************************************\n" );
+				return bWritable;
+			}
+		}
+
+		bWritable = true;
+		m_isWritable = true;
+	}
+
+	return bWritable;
+}
+
+//--------------------------------------------------------------------------------------------------------------
+/**
+ * Write a text description of this area
+ */
+void CNavArea::Dump( CUtlBuffer &fileBuffer ) const
+{
+	fileBuffer.Printf( "\n" );
+	fileBuffer.Printf( "NAV AREA\n" );
+	fileBuffer.Printf( "--------\n" );
+	fileBuffer.Printf( "Center Position: %f, %f, %f\n", m_center.x, m_center.y, m_center.z );
+
+	const char dirName[ NUM_DIRECTIONS ][ 16 ] = { "North", "East", "South", "West" };
+	for ( int d=0; d<NUM_DIRECTIONS; ++d )
+	{
+		fileBuffer.Printf( "%s Connection Count: %d\n", dirName[ d ], m_connect[ d ].Count() );
+	}
+
+	const char ladderDirName[ CNavLadder::NUM_LADDER_DIRECTIONS ][ 16 ] = { "Up", "Down" };
+	for ( int i=0; i<CNavLadder::NUM_LADDER_DIRECTIONS; ++i )
+	{
+		fileBuffer.Printf( "%s Ladder Count: %d\n", ladderDirName[ i ], m_ladder[ i ].Count() );
+	}
+
+	fileBuffer.Printf( "Base Attribute Flags: 0x%08x\n", m_attributeFlags );
+}
+
 static void WarnIfMeshNeedsAnalysis( int version )
 {
 	// Quick check to warn about needing to analyze: nav_strip, nav_delete, etc set
@@ -1065,11 +1154,46 @@ static void WarnIfMeshNeedsAnalysis( int version )
 #endif
 }
 
+//--------------------------------------------------------------------------------------------------------------
+/**
+ * Rename filename01..filenameNN up by one and move the current file to filename01
+ */
+static void BumpFileHistory( const char *filename, int historyCount )
+{
+	char oldName[1024];
+	char newName[1024];
+
+	int i = MIN( historyCount, 99 );
+	V_snprintf( oldName, sizeof( oldName ), "%s%02d", filename, i );
+	if ( filesystem->FileExists( oldName ) )
+	{
+		filesystem->RemoveFile( oldName );
+	}
+
+	for ( --i; i > 0; --i )
+	{
+		V_snprintf( oldName, sizeof( oldName ), "%s%02d", filename, i );
+		V_snprintf( newName, sizeof( newName ), "%s%02d", filename, i + 1 );
+		if ( filesystem->FileExists( oldName ) )
+		{
+			filesystem->RenameFile( oldName, newName );
+		}
+	}
+
+	if ( filesystem->FileExists( filename ) )
+	{
+		filesystem->RenameFile( filename, oldName );
+	}
+}
+
 /**
  * Store Navigation Mesh to a file
  */
 bool CNavMesh::Save( void ) const
 {
+	if ( !TestFilesWritable() )
+		return false;
+
 	WarnIfMeshNeedsAnalysis( NavCurrentVersion );
 
 	const char *filename = GetFilename();
@@ -1185,6 +1309,8 @@ bool CNavMesh::Save( void ) const
 	//
 	SaveCustomData( fileBuffer );
 
+	BumpFileHistory( filename, nav_save_history.GetInt() );
+
 	if ( !filesystem->WriteFile( filename, "MOD", fileBuffer ) )
 	{
 		Warning( "Unable to save %d bytes to %s\n", fileBuffer.Size(), filename );
@@ -1194,7 +1320,86 @@ bool CNavMesh::Save( void ) const
 	unsigned int navSize = filesystem->Size( filename );
 	DevMsg( "Size of nav file '%s' is %u bytes.\n", filename, navSize );
 
-	return true;
+	return Dump();
+}
+
+
+//--------------------------------------------------------------------------------------------------------------
+static int NavAreaDumpSortFn( const int *pLeft, const int *pRight )
+{
+	const Vector &left = TheNavAreas[ *pLeft ]->GetCenter();
+	const Vector &right = TheNavAreas[ *pRight ]->GetCenter();
+
+	if ( left.x < right.x )
+		return -1;
+	if ( left.x > right.x )
+		return 1;
+	if ( left.y < right.y )
+		return -1;
+	if ( left.y > right.y )
+		return 1;
+	if ( left.z < right.z )
+		return -1;
+	if ( left.z > right.z )
+		return 1;
+	return 0;
+}
+
+/**
+ * Write a text description of the mesh, areas sorted by position, next to the nav file
+ */
+bool CNavMesh::Dump( void ) const
+{
+	const char *filename = GetFilename();
+
+	char dumpFilename[ MAX_PATH ];
+	int len = V_strlen( filename );
+	bool bResult = false;
+	if ( len <= 4 )
+	{
+		Warning( "Nav file name too short." );
+	}
+	else
+	{
+		V_strcpy( dumpFilename, filename );
+		V_strcpy( dumpFilename + len - 4, "_nav.txt" );
+
+		CUtlBuffer fileBuffer( 0, 0, CUtlBuffer::TEXT_BUFFER );
+		fileBuffer.Printf( "----------------------------------------------\n" );
+		fileBuffer.Printf( "         Valve Nav Mesh Text Dump v1.0        \n" );
+		fileBuffer.Printf( "----------------------------------------------\n" );
+		fileBuffer.Printf( "\n" );
+
+		int count = TheNavAreas.Count();
+		fileBuffer.Printf( "Number of Nav Areas: %d\n", count );
+		fileBuffer.Printf( "\n" );
+
+		CUtlVector< int > sortedAreas;
+		sortedAreas.SetCount( count );
+		for ( int i=0; i<count; ++i )
+		{
+			sortedAreas[ i ] = i;
+		}
+		sortedAreas.Sort( NavAreaDumpSortFn );
+
+		FOR_EACH_VEC( sortedAreas, it )
+		{
+			TheNavAreas[ sortedAreas[ it ] ]->Dump( fileBuffer );
+		}
+
+		bResult = filesystem->WriteFile( dumpFilename, "MOD", fileBuffer );
+		if ( !bResult )
+		{
+			Warning( "Unable to save %d bytes to %s\n", fileBuffer.Size(), dumpFilename );
+		}
+		else
+		{
+			unsigned int dumpSize = filesystem->Size( dumpFilename );
+			DevMsg( "Size of nav dump file '%s' is %u bytes.\n", dumpFilename, dumpSize );
+		}
+	}
+
+	return bResult;
 }
 
 
@@ -1307,24 +1512,9 @@ const CUtlVector< Place > *CNavMesh::GetPlacesFromNavFile( bool *hasUnnamedPlace
 	Q_snprintf( filename, sizeof( filename ), FORMAT_NAVFILE, STRING( gpGlobals->mapname ) );
 
 	CUtlBuffer fileBuffer( 4096, 1024*1024, CUtlBuffer::READ_ONLY );
-	if ( !filesystem->ReadFile( filename, "GAME", fileBuffer ) )	// this ignores .nav files embedded in the .bsp ...
+	if ( GetNavDataFromFile( fileBuffer ) != NAV_OK )
 	{
-		if ( !filesystem->ReadFile( filename, "BSP", fileBuffer ) )	// ... and this looks for one if it's the only one around.
-		{
-			return NULL;
-		}
-	}
-	
-	if ( IsX360() )
-	{
-		// 360 has compressed NAVs
-		if ( CLZMA::IsCompressed( (unsigned char *)fileBuffer.Base() ) )
-		{
-			int originalSize = CLZMA::GetActualSize( (unsigned char *)fileBuffer.Base() );
-			unsigned char *pOriginalData = new unsigned char[originalSize];
-			CLZMA::Uncompress( (unsigned char *)fileBuffer.Base(), pOriginalData );
-			fileBuffer.AssumeMemory( pOriginalData, originalSize, originalSize, CUtlBuffer::READ_ONLY );
-		}
+		return NULL;
 	}
 
 	// check magic number
@@ -1374,6 +1564,46 @@ const CUtlVector< Place > *CNavMesh::GetPlacesFromNavFile( bool *hasUnnamedPlace
 	return placeDirectory.GetPlaces();
 }
 
+//--------------------------------------------------------------------------------------------------------------
+/**
+ * Fetch raw nav data into buffer
+ */
+NavErrorType CNavMesh::GetNavDataFromFile( CUtlBuffer &outBuffer, bool *pNavDataFromBSP )
+{
+	// nav filename is derived from map filename
+	char filename[MAX_PATH] = { 0 };
+	Q_snprintf( filename, sizeof( filename ), FORMAT_NAVFILE, STRING( gpGlobals->mapname ) );
+
+	if ( !filesystem->ReadFile( filename, "MOD", outBuffer ) )	// this ignores .nav files embedded in the .bsp ...
+	{
+		if ( !filesystem->ReadFile( filename, "BSP", outBuffer ) )	// ... and this looks for one if it's the only one around.
+		{
+			// Finally, check for the special embed name for in-BSP nav meshes only
+			if ( !filesystem->ReadFile( PATH_NAVFILE_EMBEDDED, "BSP", outBuffer ) )
+			{
+				return NAV_CANT_ACCESS_FILE;
+			}
+		}
+		if ( pNavDataFromBSP )
+		{
+			*pNavDataFromBSP = true;
+		}
+	}
+
+	if ( IsX360() )
+	{
+		// 360 has compressed NAVs
+		if ( CLZMA::IsCompressed( (unsigned char *)outBuffer.Base() ) )
+		{
+			int originalSize = CLZMA::GetActualSize( (unsigned char *)outBuffer.Base() );
+			unsigned char *pOriginalData = new unsigned char[originalSize];
+			CLZMA::Uncompress( (unsigned char *)outBuffer.Base(), pOriginalData );
+			outBuffer.AssumeMemory( pOriginalData, originalSize, originalSize, CUtlBuffer::READ_ONLY );
+		}
+	}
+
+	return NAV_OK;
+}
 
 //--------------------------------------------------------------------------------------------------------------
 /**
@@ -1392,38 +1622,22 @@ NavErrorType CNavMesh::Load( void )
 
 	CNavArea::m_nextID = 1;
 
-	// nav filename is derived from map filename
-	char filename[256];
+	char filename[256];	// path to the nav file
 	Q_snprintf( filename, sizeof( filename ), FORMAT_NAVFILE, STRING( gpGlobals->mapname ) );
 
 	bool navIsInBsp = false;
 	CUtlBuffer fileBuffer( 4096, 1024*1024, CUtlBuffer::READ_ONLY );
-	if ( !filesystem->ReadFile( filename, "MOD", fileBuffer ) )	// this ignores .nav files embedded in the .bsp ...
+	NavErrorType readResult = GetNavDataFromFile( fileBuffer, &navIsInBsp );
+	if ( readResult != NAV_OK )
 	{
-		navIsInBsp = true;
-		if ( !filesystem->ReadFile( filename, "BSP", fileBuffer ) )	// ... and this looks for one if it's the only one around.
-		{
-			return NAV_CANT_ACCESS_FILE;
-		}
-	}
-
-	if ( IsX360() )
-	{
-		// 360 has compressed NAVs
-		if ( CLZMA::IsCompressed( (unsigned char *)fileBuffer.Base() ) )
-		{
-			int originalSize = CLZMA::GetActualSize( (unsigned char *)fileBuffer.Base() );
-			unsigned char *pOriginalData = new unsigned char[originalSize];
-			CLZMA::Uncompress( (unsigned char *)fileBuffer.Base(), pOriginalData );
-			fileBuffer.AssumeMemory( pOriginalData, originalSize, originalSize, CUtlBuffer::READ_ONLY );
-		}
+		return readResult;
 	}
 
 	// check magic number
 	unsigned int magic = fileBuffer.GetUnsignedInt();
 	if ( !fileBuffer.IsValid() || magic != NAV_MAGIC_NUMBER )
 	{
-		Msg( "Invalid navigation file '%s'.\n", filename );
+		Msg( "Invalid navigation file.\n" );
 		return NAV_INVALID_FILE;
 	}
 
@@ -1434,7 +1648,7 @@ NavErrorType CNavMesh::Load( void )
 		Msg( "Unknown navigation file version.\n" );
 		return NAV_BAD_FILE_VERSION;
 	}
-	
+
 	unsigned int subVersion = 0;
 	if ( version >= 10 )
 	{
@@ -1452,11 +1666,8 @@ NavErrorType CNavMesh::Load( void )
 		unsigned int saveBspSize = fileBuffer.GetUnsignedInt();
 
 		// verify size
-		char *bspFilename = GetBspFilename( filename );
-		if ( bspFilename == NULL )
-		{
-			return NAV_INVALID_FILE;
-		}
+		char bspFilename[MAX_PATH] = { 0 };
+		Q_snprintf( bspFilename, sizeof( bspFilename ), FORMAT_BSPFILE , STRING( gpGlobals->mapname ) );
 
 		unsigned int bspSize = filesystem->Size( bspFilename );
 

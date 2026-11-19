@@ -24,3 +24,38 @@ Link effect of the first batch (40 shared TUs): `CBlackMesaMoveData` and
 `CBlackMesaSharedGibManager` (+typeinfo) are now defined; no new undefined or duplicate symbols.
 Integration 2's other client duplicates (`RegisterUserMessages` from `hl2_usermessages.o`) are
 already gone from your VPC.
+
+## bms-cb-weapons-r3: client compile requests
+
+- `ccl-shared-teamplay-onforcewin-using.patch`: `bm_mp_teamplay_gamerules.h` has `using CBM_MP_GameRules::OnForceWin;`
+  outside `#ifndef CLIENT_DLL`, but the base declaration is server-only, so every client TU that includes the header
+  fails (seen in bms-ccl-world-a's slot 264, `init_0264_bm_sheen_framerate.cpp`). Guarding the `using` fixes it.
+- `ccl-shared-movedata-jumpdata-ctor.patch`: `m_flLastLongJumpBreakTime = 0.0f;` first in `CBlackMesaJumpData()`
+  (retail client stores it before the vtable pointer; makes the client ctor exact). Please check the server ctor.
+- `ccl-shared-player-shared-client-guards.patch`: the five replicated `sv_speed_*` cvars and `IsWeaponLowered`,
+  `GetActiveBlackMesaWeapon`, `IsSprinting` are in retail's client slot 30 too; the patch moves them out of
+  `#ifndef CLIENT_DLL` (lines after 440 shift by 4; check server `__LINE__` users). My `#ifdef CLIENT_DLL` block at the
+  end of the file holds the client class registration, tables, ctor/dtor; please leave it in place.
+  Evidence for the shared ctor's source order: the retail client ctor (0x28de00) sets, after the init list,
+  m_bIsSprinting, m_bSprintEnabled, m_hLadder, m_iSpawnCounter, m_bFlashlightEnabled, m_hDeathCamera, m_nPlayerState,
+  then `new CBlackMesaPlayerAnimState`, `UseClientSideAnimation()`, eye angles, recoil, ...; the interpolated vars'
+  debug names are the literals "CBlackMesaPlayer::m_iv_angEyeAngles" etc.
+
+## bms-client-r2: retail client `C_AnimationLayer` (game/client/animationlayer.h, not changed here)
+
+Retail's client anim-state code (slot 24, e.g. AddToGestureSlot 0x27eb90, ResetGestureSlot 0x27e630,
+UpdateGestureLayer 0x27f6f0) calls out-of-line `C_AnimationLayer` setters, CS:GO style: `SetSequence` 0x4b7820,
+`SetCycle` 0x4b7870, `SetOrder` 0x4b78c0, `SetWeight` 0x4b7920, `Reset` 0x4b7780 (all `this` = the layer). Field
+offsets it uses: `m_flLayerAnimtime` +0x0, `m_flLayerFadeOuttime` +0x4, `m_nSequence` +0xc, `m_flPrevCycle` +0x10,
+`m_flPlaybackRate` +0x18 (written directly), `m_flCycle` +0x1c. So it's a hybrid: CS:GO's two float members first and
+its setter API, but without CS:GO's dispatched-studiohdr fields (the SDK 2013 layer has `m_nSequence` at +0x0). Until the
+layer is ported, the anim state's gesture functions use the SDK members and can't match (about 8 functions, 2.2 KB).
+
+## bms-ccl-world-a-r2 and bms-ccl-npc-weapons: client game-rules vtable (bms-ccl-shared 23fe715f)
+
+The client game-rules vtables now match retail without placeholder padding: the missing slot was
+`C_GameRules::Status` (retail declares it shared, right after `IsCoOp`; request
+`ccl-shared-gamerules-status-shared.patch` to bms-server-r2), and `bm_mp_gamerules.h` declares the client-only
+slots 60/61 (`Virtual_29a0b0/0c0`) and makes `GetPlayerPlacements` shared (slot 64). Probe: C_BM_MP_Teamplay_GameRules
+has retail's 68 slots, `GetTeamColor` at 65. Please drop `ccl-world-a-mp-gamerules-client-vtable.r2.patch` (its
+`UnknownClientVirtual59` would add a 69th slot on top of these) and apply the Status patch locally until it lands.

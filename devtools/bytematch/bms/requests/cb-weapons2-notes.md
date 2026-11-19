@@ -31,3 +31,12 @@
 to `bool`. Retail `CAutoAimGameSystem::GetAutoAimCandidates` (0x5d6f90) returns 1 on both paths, and
 `CGrenade_Hornet::FindPotentialTarget` tests the result (`if ( AutoAimSystem()->GetAutoAimCandidates( list ) && list.Count() )`).
 Slot order is unchanged.
+
+## bms-server-r2: trigger_teleport moved to game/shared/bms (2026-11-18 23:06)
+
+`cb-weapons2-server-r2-trigger-teleport-moved.patch` (against bms-server-r2 ad8a1004) removes the SDK `CTriggerTeleport`
+(class, `trigger_teleport` factory, datadesc, Spawn, Touch, `SF_TELEPORT_PRESERVE_ANGLES`) from `game/server/triggers.cpp`.
+Retail builds Black Mesa's networked `CTriggerTeleport` in `game/shared/bms/trigger_teleport.cpp` (this lane, 19/20 exact;
+`DT_TriggerTeleport`, `SetRemoteDestination` input, MP telefrag), and the manifest puts every `CTriggerTeleport::` function
+there, so server.so won't link with both. `info_teleport_destination` stays in triggers.cpp. Check retail `__LINE__`
+constants after that point in triggers.cpp; if they still count the removed lines, keep the gap with `#line` instead.

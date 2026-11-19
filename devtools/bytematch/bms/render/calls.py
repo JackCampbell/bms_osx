@@ -25,10 +25,17 @@ def ours(path, sym):
         if isinstance(r, RelocationSection) and r['sh_info'] == s['st_shndx']:
             for x in r.iter_relocations():
                 rel[x['r_offset']] = st.get_symbol(x['r_info_sym']).name
+    loc = {x['st_value']: x.name for x in st.iter_symbols()
+           if x['st_shndx'] == s['st_shndx'] and x['st_info']['type'] == 'STT_FUNC'}
     out = []
     for i in cs.disasm(code, s['st_value']):
-        if i.mnemonic == 'call' and i.op_str.startswith('0x'):
-            out.append(rel.get(i.address + 1, '?'))
+        if i.mnemonic == 'call' and re.match(r'(0x[0-9a-f]+|\d+)$', i.op_str):
+            n = rel.get(i.address + 1)
+            if n == '':
+                n = loc.get(int(i.op_str, 0) - i.address - 1, '?')
+            elif n is None:
+                n = loc.get(int(i.op_str, 0), '?')
+            out.append(n)
         elif i.mnemonic == 'call' and VIRT:
             out.append(virt(i.op_str))
     return out
