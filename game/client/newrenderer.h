@@ -553,6 +553,7 @@ private:
 	void	UpdateDebugLights();
 	bool	SetupDeferredLighting();
 	void	UpdatePointLights( const CViewSetup &view );
+	void	DrawPointLights( const CViewSetup &view, CMatRenderContextPtr &pRenderContext );
 	void	UpdateSpotLights( const CViewSetup &view );
 	void	SetupShadowAtlas();
 	void	ComputeShadowSlotRects();
