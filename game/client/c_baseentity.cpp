@@ -6668,6 +6668,17 @@ void C_BaseEntity::UnknownVirtual148( void )
 }
 
 
-void C_BaseEntity::UnknownVirtual215( void )
+void C_BaseEntity::Teleport( const Vector *newPosition, const QAngle *newAngles, const Vector *newVelocity )
 {
+	if ( newPosition )
+		m_vecNetworkOrigin = *newPosition;
+
+	if ( newAngles )
+		m_angNetworkAngles = *newAngles;
+
+	if ( newVelocity )
+		SetLocalVelocity( *newVelocity );
+
+	if ( newPosition || newAngles || newVelocity )
+		m_ubInterpolationFrame = ( m_ubInterpolationFrame + 1 ) % NOINTERP_PARITY_MAX;
 }

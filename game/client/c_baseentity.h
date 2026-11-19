@@ -1049,7 +1049,7 @@ public:
 
 	// Called by physics to see if we should avoid a collision test....
 	virtual bool		ShouldCollide( int collisionGroup, int contentsMask ) const;
-	virtual void		UnknownVirtual215( void );
+	virtual void		Teleport( const Vector *newPosition, const QAngle *newAngles, const Vector *newVelocity );
 
 	// Sets physics parameters
 	void				SetFriction( float flFriction );
