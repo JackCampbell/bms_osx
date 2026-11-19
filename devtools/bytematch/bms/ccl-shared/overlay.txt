@@ -5,3 +5,4 @@ ccl-shared-baseplayer-bmsgamemovement-friend.patch
 ccl-shared-baseentity-teleport-slot215.patch
 ccl-shared-world-a-material-countdown-header.patch
 ccl-shared-world-a-viewrender-shutdown-rename.patch
+ccl-world-a-weapon-world-muzzle.patch
