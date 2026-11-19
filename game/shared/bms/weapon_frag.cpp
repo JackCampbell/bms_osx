@@ -8,6 +8,7 @@
 #include "bms_weapon_base_thrown.h"
 #include "bms_shareddefs.h"
 #include "npcevent.h"
+#include "weapon_frag.h"
 
 #ifndef CLIENT_DLL
 #include "bms_player.h"
@@ -19,113 +20,11 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-#ifdef CLIENT_DLL
-#define CWeapon_Frag C_Weapon_Frag
-#endif
-
 ConVar sk_detenator_frag_fuse_time( "sk_detenator_frag_fuse_time", "3", FCVAR_NOTIFY | FCVAR_REPLICATED );
 ConVar sk_detenator_frag_throw_forward_speed_primary( "sk_detenator_frag_throw_forward_speed_primary", "750.0", FCVAR_NOTIFY | FCVAR_REPLICATED );
 ConVar sk_detenator_frag_throw_up_speed_primary( "sk_detenator_frag_throw_up_speed_primary", "225.0", FCVAR_NOTIFY | FCVAR_REPLICATED );
 ConVar sk_detenator_frag_throw_forward_speed_secondary( "sk_detenator_frag_throw_forward_speed_secondary", "500.0", FCVAR_NOTIFY | FCVAR_REPLICATED );
 ConVar sk_detenator_frag_throw_up_speed_secondary( "sk_detenator_frag_throw_up_speed_secondary", "100.0", FCVAR_NOTIFY | FCVAR_REPLICATED );
-
-class CWeapon_Frag : public CBlackMesaBaseWeaponThrown
-{
-public:
-	DECLARE_CLASS( CWeapon_Frag, CBlackMesaBaseWeaponThrown );
-	DECLARE_NETWORKCLASS();
-	DECLARE_PREDICTABLE();
-	DECLARE_DATADESC();
-	DECLARE_ACTTABLE();
-
-	CWeapon_Frag()
-	{
-		m_bFiresUnderwater = true;
-		m_bAltFiresUnderwater = true;
-		m_flPrimeTime = FLT_MAX;
-		m_bIsThrowing = false;
-	}
-
-	virtual void	Precache( void )
-	{
-		UTIL_PrecacheOther( DetenatorIDToClassname( DETENATOR_FRAG ) );
-		BaseClass::Precache();
-	}
-
-	virtual int		GetWeaponID( void ) const;
-
-	virtual void	OnSprintEntered( void )
-	{
-		if ( m_bIsThrowing )
-			return;
-
-		BaseClass::OnSprintEntered();
-	}
-
-	virtual void	OnSprintLeaved( void )
-	{
-		if ( m_bIsThrowing )
-			return;
-
-		BaseClass::OnSprintLeaved();
-	}
-
-	virtual bool	ShouldPlaySprintAnim( void ) const
-	{
-		return BaseClass::ShouldPlaySprintAnim();
-	}
-
-	virtual void	OnRestore( void )
-	{
-		BaseClass::OnRestore();
-
-		if ( m_iState == WEAPON_IS_ACTIVE )
-		{
-			Deploy();
-		}
-	}
-
-	virtual bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL )
-	{
-		return BaseClass::Holster( pSwitchingTo );
-	}
-
-	virtual bool	Deploy( void )
-	{
-		return BaseClass::Deploy();
-	}
-
-	virtual void	PrimaryAttack( void )
-	{
-		BaseClass::PrimaryAttack();
-	}
-
-	virtual void	SecondaryAttack( void )
-	{
-		BaseClass::SecondaryAttack();
-	}
-
-	virtual void	ItemPostFrame( void )
-	{
-		BaseClass::ItemPostFrame();
-	}
-
-	virtual void	UpdateOnRemove( void )
-	{
-		BaseClass::UpdateOnRemove();
-	}
-
-#ifndef CLIENT_DLL
-	virtual void	Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator );
-#endif
-
-	float			GetFuseTime( void ) const;
-
-private:
-	float			m_flFuseTime;
-	CNetworkVar( bool, m_bIsThrowing );
-	CNetworkVar( float, m_flPrimeTime );
-};
 
 acttable_t	CWeapon_Frag::m_acttable[] = 
 {
@@ -193,7 +92,24 @@ static ConCommand physswap( "swap_frag", CC_Player_FragSwap, "Automatically swap
 #ifndef CLIENT_DLL
 void CWeapon_Frag::Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
 {
-	BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
+	switch ( pEvent->Event() )
+	{
+	case EVENT_WEAPON_THROW:
+		ThrowGrenade( pOperator, sk_detenator_frag_throw_forward_speed_primary.GetFloat(), sk_detenator_frag_throw_up_speed_primary.GetFloat() );
+		break;
+
+	case EVENT_WEAPON_THROW2:
+		ThrowGrenade( pOperator, sk_detenator_frag_throw_forward_speed_secondary.GetFloat(), sk_detenator_frag_throw_up_speed_secondary.GetFloat() );
+		break;
+
+	case EVENT_WEAPON_SEQUENCE_FINISHED:
+		m_flPrimeTime = gpGlobals->curtime;
+		break;
+
+	default:
+		BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
+		break;
+	}
 }
 #endif
 

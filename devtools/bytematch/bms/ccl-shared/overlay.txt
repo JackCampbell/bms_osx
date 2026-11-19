@@ -2,5 +2,6 @@
 ccl-shared-movedata-jumpdata-ctor.patch
 ccl-shared-player-shared-client-guards.patch
 ccl-shared-team-predictableid-server-only.patch
-ccl-shared-gamerules-status-shared.patch
 ccl-npc-weapons-baseentity-hasspawnflags-public.patch
+ccl-shared-te-bullet-client.patch
+ccl-shared-hl-gamemovement-client.patch

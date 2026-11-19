@@ -92,7 +92,12 @@ def main():
     byname = collections.defaultdict(list)
     for fn in sorted(os.listdir(a.objdir)):
         if fn.endswith('.o'):
-            for f in obj_functions(os.path.join(a.objdir, fn)):
+            try:
+                fns = obj_functions(os.path.join(a.objdir, fn))
+            except Exception as ex:
+                print('skipping %s: %s' % (fn, ex), file=sys.stderr)
+                continue
+            for f in fns:
                 f['obj'] = fn
                 bysize[f['size']].append(f)
                 byname[f['name']].append(f)

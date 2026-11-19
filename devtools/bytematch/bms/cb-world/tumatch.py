@@ -17,7 +17,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 TREE = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
 sys.path.insert(0, os.path.join(HERE, '..', 'linux'))
-from fnmatch_named import load_retail, obj_functions, retail_bytes, masked_eq, classify  # noqa: E402
+from fnmatch_named import load_retail, obj_functions, retail_bytes, masked_eq, strict_exact, classify  # noqa: E402
 
 RETAIL = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/server_srv.so'
 MANIFEST = os.path.join(HERE, '..', 'manifest-server', 'server.manifest.json')
@@ -56,6 +56,8 @@ def main():
     ap.add_argument('--list', action='store_true')
     ap.add_argument('--json')
     ap.add_argument('--all', action='store_true', help='include the MOVED_OUT TUs')
+    ap.add_argument('--loose', action='store_true',
+                    help='diagnostics only: masked bytes alone (no call/data target or literal check)')
     ap.add_argument('tus', nargs='*')
     a = ap.parse_args()
     d = json.load(open(MANIFEST))
@@ -66,7 +68,7 @@ def main():
     tus = [t for t in d['tus'] if t['file'] in lane]
     if a.tus:
         tus = [t for t in tus if any(s in t['file'] for s in a.tus)]
-    R = load_retail(RETAIL)
+    R = load_retail(RETAIL, targets=not a.loose)
     objs = {}
     if os.path.isdir(a.obj):
         for fn in sorted(os.listdir(a.obj)):
@@ -78,7 +80,7 @@ def main():
         if o not in cache:
             try:
                 cache[o] = {}
-                for f in obj_functions(o):
+                for f in obj_functions(o, refs=not a.loose):
                     cache[o][f['name']] = f
                     cache[o].setdefault(CLONE.sub(r'\1', f['name']), f)
             except Exception:
@@ -113,15 +115,17 @@ def main():
             rb = retail_bytes(R, f['srv'], f['size'])
             if ours is None:
                 st = 'missing'
-            elif ours['size'] == f['size'] and masked_eq(rb, ours['code'], ours['mask']):
+            elif ours['size'] == f['size'] and strict_exact(R, ours, f['srv'], rb):
                 st = 'exact'
+            elif ours['size'] == f['size'] and masked_eq(rb, ours['code'], ours['mask']):
+                st = 'wrong_target_or_literal'
             else:
                 st = ('sizediff_' if ours['size'] != f['size'] else '') + classify(ours['code'], rb)
             if st == 'exact':
                 ne += 1
                 be += f['size']
             else:
-                miss.append((f['srv'], f['size'], st, f['phase'], f['dem']))
+                miss.append((f['srv'], f['size'], st, f['phase'], f['dem'], ours['size'] if ours else 0))
         tot.update(fn=n, fe=ne, b=b, be=be, tu=1, tue=int(n == ne))
         out.append(dict(file=t['file'], n=n, exact=ne, bytes=b, bytes_exact=be, miss=miss))
         print(f"{'OK ' if n == ne else '   '}{ne:4}/{n:<4} {be:7}/{b:<7} {t['file']}")

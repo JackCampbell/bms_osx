@@ -26,9 +26,9 @@ public:
 	void			InitTracer( const Vector &vecStart, const Vector &vecEnd );
 
 private:
-	CNetworkVector( m_vStart );
-	CNetworkVector( m_vEnd );
-	CNetworkVector( m_vWindDir );
+	CNetworkVar( Vector, m_vStart );
+	CNetworkVar( Vector, m_vEnd );
+	CNetworkVar( Vector, m_vWindDir );
 	CNetworkVar( float, m_flStartTime );
 	bool			m_bFirstThink;
 };

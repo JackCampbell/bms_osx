@@ -53,9 +53,9 @@ public:
 	int						GetArmorValue( void );
 	void					GetTeamColor( Color &color );
 
-	// New virtuals of retail slots 408-421, not identified yet (named by retail address).
-	virtual void			Virtual_3b2ff0( void );
-	virtual void			Virtual_3b5950( void );
+	// New virtuals of retail slots 408-421; the Virtual_<addr> ones are not identified yet.
+	virtual void			ResetFlexWeights( CStudioHdr *pStudioHdr );
+	virtual void			ClientPlayerRespawn( void );
 	virtual float			GetSpawnTime( void ) const;
 	virtual void			UpdateCollisionBounds( void );
 	virtual surfacedata_t	*GetLadderSurface( const Vector &origin );
@@ -64,10 +64,17 @@ public:
 	virtual bool			FlashlightIsOn( void );
 	virtual bool			FlashlightTurnOn( bool bPlaySound = false );
 	virtual void			FlashlightTurnOff( bool bPlaySound = false );
-	virtual void			Virtual_3b21a0( void );
+	virtual Vector			GetRagdollEyePosition( void );
 	virtual int				Virtual_3b2120( void );
 	virtual void			Virtual_3b0150( void );
-	virtual void			Virtual_3b2b40( void );
+	virtual bool			ShouldDrawThisPlayer( void );
+
+	void					Function_3b52c0( void );
+
+	LadderMove_t			*GetLadderMove( void ) { return &m_LadderMove; }
+	C_BaseEntity			*GetLadderEntity( void ) { return m_hLadder.Get(); }
+	void					SetLadderEntity( C_BaseEntity *pLadder ) { m_hLadder.Set( pLadder ); }
+	void					ClearPlayUseDenySound( void ) { m_bPlayUseDenySound = false; }
 
 public:
 	EHANDLE					m_hClosestNPC;				// 0x16cc
