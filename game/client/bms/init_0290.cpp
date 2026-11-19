@@ -122,8 +122,9 @@ void CHudArmor::OnThink()
 	{
 		if ( nArmor < 1 )
 		{
-			pController->RunAnimationCommand( this, "TextFGColor", Color( 0, 0, 0, 0 ), 0.0f, 1.0f, AnimationController::INTERPOLATOR_SIMPLESPLINE );
-			pController->RunAnimationCommand( this, "TextBGColor", Color( 0, 0, 0, 0 ), 0.0f, 1.0f, AnimationController::INTERPOLATOR_SIMPLESPLINE );
+			Color clrNone( 0, 0, 0, 0 );
+			pController->RunAnimationCommand( this, "TextFGColor", clrNone, 0.0f, 1.0f, AnimationController::INTERPOLATOR_BOUNCE );
+			pController->RunAnimationCommand( this, "TextBGColor", clrNone, 0.0f, 1.0f, AnimationController::INTERPOLATOR_BOUNCE );
 		}
 		else
 		{

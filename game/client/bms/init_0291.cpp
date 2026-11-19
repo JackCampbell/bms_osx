@@ -247,7 +247,7 @@ void CBootUpSequenceFiles::OnThink()
 {
 	BaseClass::OnThink();
 
-	if ( m_flAddDelay + m_flNextAddTime < gpGlobals->curtime && m_PendingPanels.Count() )
+	if ( m_flNextAddTime + m_flAddDelay < gpGlobals->curtime && m_PendingPanels.Count() )
 	{
 		m_PendingPanels[0]->SetEnabled( true );
 		m_PendingPanels[0]->SetParent( this );
@@ -266,7 +266,7 @@ void CHudBootUpSequence::Paint()
 	int nTall = ScreenHeight();
 	m_nSuitTall = nTall / 2;
 	m_nSuitWide = m_nSuitTall / 2;
-	m_nSuitX = ScreenWidth() - m_nSuitWide * 1.5f;
+	m_nSuitX = ScreenWidth() - m_nSuitWide * 1.5;
 	m_nSuitY = m_nSuitTall - m_nSuitTall / 2;
 
 	surface()->DrawSetTexture( m_nTextureId );

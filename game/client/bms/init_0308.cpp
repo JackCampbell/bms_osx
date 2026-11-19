@@ -181,8 +181,8 @@ void CHudBaseAmmo::Paint()
 			float flHorizontal = 1.0f;
 			float flVertical = 1.0f;
 			GetHudImageScale( HUDIMAGE_AMMO, m_nAmmoID, &flHorizontal, &flVertical );
-			int nWide = flHorizontal * m_iAmmoIconSize;
-			int nTall = m_iAmmoIconSize * flVertical;
+			int nWide = RoundFloatToInt( flHorizontal * m_iAmmoIconSize );
+			int nTall = RoundFloatToInt( m_iAmmoIconSize * flVertical );
 			surface()->DrawSetColor( m_cNormalTextBGColor );
 			surface()->DrawTexturedRect( x, 0, x + nWide, nTall );
 			surface()->DrawSetColor( m_cNormalTextFGColor );
