@@ -25,6 +25,8 @@ while read -r o; do
     [ -n "$csrc" ] && [ -n "$any" ] && line=$(echo "$any" | sed -E "s# -c [^ ]+# -c $csrc#")
   fi
   [ -n "$line" ] || { echo "no compile line for $o" >&2; continue; }
+  # a force-included PCH (.gch) was built with the original header and would hide the change
+  case "$line" in *" -include "*) echo "skipped (PCH) $o" >&2; continue;; esac
   mkdir -p "$OUT/$od"
   line=$(echo "$line" | sed -E "s# -MMD -MP -MF [^ ]+ -MT [^ ]+ -o [^ ]+ # -o /out/$o #")
   printf 'cd /workspace/src/%s && %s > /out/%s.log 2>&1 || echo "FAIL %s"\n' "$proj" "$line" "$o" "$o" >> "$JOB"
