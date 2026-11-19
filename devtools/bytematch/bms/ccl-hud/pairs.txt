@@ -69,3 +69,9 @@ JoinTeam(int) 0x403060
 _ZL13AddModEntriesP11IFileSystemPKcyS2_R10CUtlVectorI15ProxyUIModEntry10CUtlMemoryIS4_iEE 0x404160
 ProxyUI_OnConnectToServer(unsigned int, int, int) 0x402610
 ProxyUI_OnDisconnectFromServer() 0x402730
+ProxyUI_SendTeamState() 0x402360
+ProxyUI_UpdateServerHistory() 0x403120
+ProxyUI_UpdateControllerBindings() 0x402770
+CHudBootUpSequence::CreateActivationPanels() 0x42a9c0
+CHudBootUpSequence::CreateTextPanels() 0x42b1b0
+CHudBootUpSequence::Start() 0x42d180

@@ -21,6 +21,7 @@
 #include "tier1/convar_serverbounded.h"
 #include "tier1/netadr.h"
 #include "game/client/iviewport.h"
+#include "c_playerresource.h"
 #include <algorithm>
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -571,6 +572,47 @@ void ProxyUI_SendMessage( ProxyUIMessage &message )
 	BMSGameUI()->SendMessage( pszMessage );
 }
 
+void ProxyUI_SendTeamState()
+{
+	ProxyUIMessage message( "teamStateChanged" );
+	message.AddBool( "isTeamplay", g_pGameRules ? g_pGameRules->IsTeamplay() : false );
+
+	ConVarRef mp_allowspectators( "mp_allowspectators" );
+	message.AddBool( "allowSpectators", mp_allowspectators.IsValid() ? mp_allowspectators.GetBool() : true );
+
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	message.AddInt( "localTeam", pPlayer ? pPlayer->GetTeamNumber() : -1 );
+	message.AddBool( "isLocalPlayerPlaying", pPlayer && pPlayer->IsAlive() && pPlayer->GetObserverMode() == OBS_MODE_NONE );
+
+	int nTeamPlayerCounts[4] = { 0, 0, 0, 0 };
+	if ( g_PR )
+	{
+		for ( int i = 1; i <= gpGlobals->maxClients; i++ )
+		{
+			if ( !g_PR->IsConnected( i ) )
+				continue;
+
+			int nTeam = g_PR->GetTeam( i );
+			if ( nTeam >= 0 && nTeam < 4 )
+				nTeamPlayerCounts[nTeam]++;
+		}
+	}
+
+	message.BeginArray( "teamPlayerCounts" );
+	for ( int i = 0; i < 4; i++ )
+		message.AddInt( NULL, nTeamPlayerCounts[i] );
+	message.EndArray();
+
+	const char *pszMessage = message.GetString();
+	if ( s_bTeamStateRequested || !s_TeamState.IsEqual_CaseSensitive( pszMessage ) )
+	{
+		if ( !BMSGameUI()->SendMessage( pszMessage ) )
+			return;
+		s_TeamState = pszMessage;
+		s_bTeamStateRequested = false;
+	}
+}
+
 struct ProxyUICurrentServer_t
 {
 	uint16 m_usQueryPort;
@@ -612,6 +654,172 @@ void ProxyUI_OnDisconnectFromServer()
 		s_CurrentServer.m_usQueryPort = 0;
 		s_bServerHistoryChanged = true;
 	}
+}
+
+// Steam Input action names for console commands (link 532)
+const char *SteamInput_GetDigitalActionForCommand( const char *pszCommand );
+const char *SteamInput_GetAnalogActionForCommand( const char *pszCommand );
+// init_0283.cpp
+wchar_t BmsUI_GetControllerGlyph( EInputActionOrigin origin );
+
+static double s_flNextControllerBindingsUpdate;
+
+static EInputActionOrigin GetDigitalActionOrigin( ISteamInput *pSteamInput, InputHandle_t hController, const char *pszActionSet, const char *pszAction )
+{
+	InputActionSetHandle_t hActionSet = pSteamInput->GetActionSetHandle( pszActionSet );
+	if ( !hActionSet )
+		return k_EInputActionOrigin_None;
+	InputDigitalActionHandle_t hAction = pSteamInput->GetDigitalActionHandle( pszAction );
+	if ( !hAction )
+		return k_EInputActionOrigin_None;
+	EInputActionOrigin origins[STEAM_INPUT_MAX_ORIGINS];
+	if ( pSteamInput->GetDigitalActionOrigins( hController, hActionSet, hAction, origins ) <= 0 )
+		return k_EInputActionOrigin_None;
+	return origins[0];
+}
+
+static EInputActionOrigin GetAnalogActionOrigin( ISteamInput *pSteamInput, InputHandle_t hController, const char *pszActionSet, const char *pszAction )
+{
+	InputActionSetHandle_t hActionSet = pSteamInput->GetActionSetHandle( pszActionSet );
+	if ( !hActionSet )
+		return k_EInputActionOrigin_None;
+	InputAnalogActionHandle_t hAction = pSteamInput->GetAnalogActionHandle( pszAction );
+	if ( !hAction )
+		return k_EInputActionOrigin_None;
+	EInputActionOrigin origins[STEAM_INPUT_MAX_ORIGINS];
+	if ( pSteamInput->GetAnalogActionOrigins( hController, hActionSet, hAction, origins ) <= 0 )
+		return k_EInputActionOrigin_None;
+	return origins[0];
+}
+
+
+void ProxyUI_UpdateControllerBindings()
+{
+	if ( s_ControllerBindingCommands.Count() == 0 )
+		return;
+
+	double flTime = Plat_FloatTime();
+	if ( !s_bControllerBindingsRequested && flTime < s_flNextControllerBindingsUpdate )
+		return;
+	s_flNextControllerBindingsUpdate = flTime + 0.5f;
+
+	IInputSystem *pInputSystem = BMSGameUI()->GetInputSystem();
+	ISteamInput *pSteamInput = SteamInput();
+	InputHandle_t hController = 0;
+	bool bControllerConnected = false;
+	if ( pSteamInput && pInputSystem && pInputSystem->IsSteamControllerActive() )
+	{
+		hController = pInputSystem->GetSteamControllerHandle( pInputSystem->GetLastActiveController() );
+		bControllerConnected = hController != 0;
+	}
+
+	ProxyUIMessage message( "controllerBindingsChanged" );
+	message.AddBool( "isControllerConnected", bControllerConnected );
+	message.BeginObject( "bindings" );
+	for ( int i = 0; i < s_ControllerBindingCommands.Count(); i++ )
+	{
+		const char *pszCommand = s_ControllerBindingCommands[i].Get();
+		if ( !bControllerConnected )
+			continue;
+
+		EInputActionOrigin origin = k_EInputActionOrigin_None;
+		const char *pszAction = SteamInput_GetDigitalActionForCommand( pszCommand );
+		if ( pszAction )
+		{
+			origin = GetDigitalActionOrigin( pSteamInput, hController, "FPSControls", pszAction );
+			if ( origin == k_EInputActionOrigin_None && !V_strcmp( pszAction, "chooseteam" ) )
+				origin = GetDigitalActionOrigin( pSteamInput, hController, "SpectatorControls", pszAction );
+		}
+		else
+		{
+			pszAction = SteamInput_GetAnalogActionForCommand( pszCommand );
+			if ( pszAction )
+				origin = GetAnalogActionOrigin( pSteamInput, hController, "FPSControls", pszAction );
+		}
+
+		if ( origin == k_EInputActionOrigin_None )
+			continue;
+
+		wchar_t wszGlyph[] = { BmsUI_GetControllerGlyph( origin ), 0 };
+		char szGlyph[8] = {};
+		if ( wszGlyph[0] )
+			Q_UTF32ToUTF8( wszGlyph, szGlyph, sizeof( szGlyph ) );
+		const char *pszDescription = pSteamInput->GetStringForActionOrigin( origin );
+
+		message.BeginObject( pszCommand );
+		message.AddString( "glyph", szGlyph );
+		message.AddString( "description", pszDescription ? pszDescription : "" );
+		message.EndObject();
+	}
+	message.EndObject();
+
+	const char *pszMessage = message.GetString();
+	if ( s_bControllerBindingsRequested || !s_ControllerBindings.IsEqual_CaseSensitive( pszMessage ) )
+	{
+		if ( !BMSGameUI()->SendMessage( pszMessage ) )
+			return;
+		s_ControllerBindings = pszMessage;
+		s_bControllerBindingsRequested = false;
+	}
+}
+
+static CUtlString FormatServerAddress( uint32 unIP, uint16 usPort )
+{
+	return CUtlString( CFmtStr( "%u.%u.%u.%u:%u", unIP >> 24, ( unIP >> 16 ) & 0xff, ( unIP >> 8 ) & 0xff, unIP & 0xff, usPort ) );
+}
+
+static bool IsServerForThisApp( AppId_t nAppID )
+{
+	return nAppID == 0 || nAppID == GetSteamAppID();
+}
+
+void ProxyUI_UpdateServerHistory()
+{
+	if ( !s_bServerHistoryChanged )
+		return;
+
+	ProxyUIMessage message( "favoriteServersChanged" );
+	message.BeginArray( "servers" );
+	if ( steamapicontext && steamapicontext->SteamMatchmaking() )
+	{
+		ISteamMatchmaking *pMatchmaking = steamapicontext->SteamMatchmaking();
+		int nFavorites = pMatchmaking->GetFavoriteGameCount();
+		for ( int i = 0; i < nFavorites; i++ )
+		{
+			AppId_t nAppID;
+			uint32 unIP;
+			uint16 usConnectionPort;
+			uint16 usQueryPort;
+			uint32 unFlags;
+			uint32 rTime32LastPlayedOnServer;
+			if ( !pMatchmaking->GetFavoriteGame( i, &nAppID, &unIP, &usConnectionPort, &usQueryPort, &unFlags, &rTime32LastPlayedOnServer ) )
+				continue;
+
+			if ( !IsServerForThisApp( nAppID ) )
+				continue;
+
+			message.BeginObject( NULL );
+			message.AddString( "address", FormatServerAddress( unIP, usConnectionPort ).Get() );
+			message.AddInt( "queryPort", usQueryPort );
+			message.AddBool( "isFavorite", ( unFlags & k_unFavoriteFlagFavorite ) != 0 );
+			message.AddBool( "isHistory", ( unFlags & k_unFavoriteFlagHistory ) != 0 );
+			message.AddInt( "lastPlayed", rTime32LastPlayedOnServer );
+			message.EndObject();
+		}
+	}
+	message.EndArray();
+
+	if ( s_CurrentServer.m_unIP )
+	{
+		message.BeginObject( "currentServer" );
+		message.AddString( "address", FormatServerAddress( s_CurrentServer.m_unIP, s_CurrentServer.m_usConnectionPort ).Get() );
+		message.AddInt( "queryPort", s_CurrentServer.m_usQueryPort );
+		message.EndObject();
+	}
+
+	const char *pszMessage = message.GetString();
+	if ( BMSGameUI()->SendMessage( pszMessage ) )
+		s_bServerHistoryChanged = false;
 }
 
 ProxyUIEngineClient::~ProxyUIEngineClient()
