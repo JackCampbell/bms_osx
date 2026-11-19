@@ -79,20 +79,18 @@ void CNihiBallz::Precache( void )
 		PrecacheScriptSound( "npc.nihilanth.fire_orb_attack_main" );
 		PrecacheScriptSound( "npc.nihilanth.fire_orb_impact" );
 		SetModelName( MAKE_STRING( "models/effects/combineball.mdl" ) );
-		break;
+		return;
 
 	case 1:
 		PrecacheParticleSystem( "nihilanth_attack_bullethell_zap" );
 		PrecacheModel( "models/props_xen/gonarch_bomb.mdl" );
 		SetModelName( MAKE_STRING( "models/props_xen/gonarch_bomb.mdl" ) );
-		BaseClass::Precache();
 		break;
 
 	case 2:
 		PrecacheParticleSystem( "nihilanth_attack_bullethell_zap" );
 		PrecacheModel( "models/props_xen/c4a4/nihilanth_shockwave_disc.mdl" );
 		SetModelName( MAKE_STRING( "models/props_xen/c4a4/nihilanth_shockwave_disc.mdl" ) );
-		BaseClass::Precache();
 		break;
 
 	case 3:
@@ -101,7 +99,7 @@ void CNihiBallz::Precache( void )
 		PrecacheParticleSystem( "nihilanth_vortex_ballz_fire" );
 		PrecacheModel( "models/dev/nihilanth_mortar_yellow.mdl" );
 		SetModelName( MAKE_STRING( "models/dev/nihilanth_mortar_yellow.mdl" ) );
-		break;
+		return;
 
 	case 4:
 		PrecacheModel( "models/dev/nihilanth_mortar_yellow.mdl" );
@@ -109,25 +107,23 @@ void CNihiBallz::Precache( void )
 		PrecacheParticleSystem( "nihilanth_vortex_ballz_shock" );
 		PrecacheModel( "models/dev/nihilanth_mortar_blue.mdl" );
 		SetModelName( MAKE_STRING( "models/dev/nihilanth_mortar_yellow.mdl" ) );
-		break;
+		return;
 
 	case 5:
 		PrecacheParticleSystem( "nihilanth_ballzout" );
 		PrecacheModel( "models/dev/nihilanth_mortar_yellow.mdl" );
 		PrecacheParticleSystem( "grenade_ballz3" );
 		SetModelName( MAKE_STRING( "models/dev/nihilanth_mortar_yellow.mdl" ) );
-		break;
+		return;
 
 	case 6:
 		PrecacheModel( "models/props_xen/c4a4/nihilanth_portalquad_02.mdl" );
 		SetModelName( MAKE_STRING( "models/props_xen/c4a4/nihilanth_portalquad_02.mdl" ) );
-		BaseClass::Precache();
 		break;
 
 	case 7:
 		PrecacheModel( "models/props_xen/c4a4/nihilanth_portalquad_01.mdl" );
 		SetModelName( MAKE_STRING( "models/props_xen/c4a4/nihilanth_portalquad_01.mdl" ) );
-		BaseClass::Precache();
 		break;
 
 	case 8:
@@ -137,7 +133,6 @@ void CNihiBallz::Precache( void )
 		SetModelName( MAKE_STRING( "models/props_xen/c4a4/nihilanth_cylinder_01.mdl" ) );
 		PrecacheScriptSound( "npc.nihilanth.beam_attack_start" );
 		PrecacheScriptSound( "npc.nihilanth.beam_attack_stop" );
-		BaseClass::Precache();
 		break;
 
 	case 9:
@@ -146,7 +141,6 @@ void CNihiBallz::Precache( void )
 		PrecacheScriptSound( "npc.nihilanth.shockwave_attack" );
 		PrecacheScriptSound( "npc.nihilanth.shockwave_attack2" );
 		PrecacheScriptSound( "npc.nihilanth.shockwave_start" );
-		BaseClass::Precache();
 		break;
 
 	case 10:
@@ -156,12 +150,13 @@ void CNihiBallz::Precache( void )
 		PrecacheScriptSound( "npc.nihilanth.shockwave_attack" );
 		PrecacheScriptSound( "npc.nihilanth.shockwave_attack2" );
 		PrecacheScriptSound( "npc.nihilanth.shockwave_start" );
-		break;
+		return;
 
 	default:
-		BaseClass::Precache();
 		break;
 	}
+
+	BaseClass::Precache();
 }
 
 //-----------------------------------------------------------------------------
