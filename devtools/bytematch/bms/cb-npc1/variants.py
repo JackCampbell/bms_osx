@@ -19,4 +19,6 @@ for n,v in enumerate(vs):
     print(n, line[0].strip() if line else 'NOT FOUND (compile error?)', flush=True)
     if line and ' exact ' in line[0] and keep is None: keep=n
 open(p,'w').write(orig[:i]+vs[keep].rstrip('\n')+'\n'+orig[j:] if keep is not None else orig)
+if keep != len(vs)-1:
+    subprocess.run(['bash',f'{W}/devtools/bytematch/bms/cb-npc1/cc.sh',f'game/server/bms/{tu}.cpp'],cwd=W,env=dict(os.environ,CTR=os.environ.get('CTR', 'bms-cb-npc1-r2'),JOBS='1'),capture_output=True)
 print('kept', keep)
