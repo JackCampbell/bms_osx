@@ -1512,6 +1512,21 @@ function on the TU's layout and inline budget (shadowmgr still has 11 unmatched 
 - `engine-budgetpanel-height` (blob 959734cd): `budget_panel_height` default "768" (retail ConVar dump
   and initializer literal). Requester: engine.so +1 (`_GLOBAL__sub_I_vgui_budgetpanelshared.cpp`).
 
+### 85. Assembler host per module: i386 everywhere (follow-up to 78)
+
+Same `.s` (compiled once in the amd64 image from the owners' trees) assembled with both images'
+`as` (`hostas.sh`), then classified per function against retail (`hostcmp.py`). Sample: 7.6 MB of
+code (server_srv 85 TUs, engine.so 38, engine_srv 56, client 29, shaderapidx9 19, libtogl 11). In
+every clean case (all earlier functions of the section match retail, or for stripped modules the same
+offset from the TU's first function) only the i386 `as` reproduces retail: 8 to 0 (server
+`collisionutils` x2 and `CBaseCombatCharacter::IsAbleToSee`; engine.so and client `collisionutils`;
+client `CMapOverview::DrawIcon`). The amd64-only matches (CHANGES 78's `CommitUserClipPlanes`,
+engine-r3's `cmodel` `CM_BoxTrace`, server `CAI_BaseNPC`/`CAI_Navigator`) all follow earlier code that
+differs from retail. On engine `shadowmgr` the constructor's matching image flips from i386 to amd64
+when only `UpdateFlashlightState` (earlier in `.text`) changes size (83). Compiler host doesn't
+matter (identical code from both images' `cc1plus`), and static libgcc/crt code is identical in both
+images. Per-module table and evidence: lane-headers-r2.md session 9.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
