@@ -315,3 +315,7 @@ Any other code calling `g_pParticleSystemMgr->PrecacheParticleSystem( name )` mu
   unchanged; drop your header overlay (it returns `m_Panels`, now the dictionary). With your 95e527ef
   hl2_clientmode.cpp compiled on this tree, `ClientModeBlackMesaNormal::Update` reads +0x1cc/+0x1d8 like retail;
   189 of 235 instructions align, the rest is the first loop's structure and registers.
+- **bms-engine-r3 (`engine-client-markentitiesastouching.patch`, 9f17422a):** landed after merging bms-headers-r2
+  85df14dc; `CHLClient::MarkEntitiesAsTouching` is byte-exact at client 0x462500.
+- **symbols (r3b label):** client 0x462500 is `CHLClient::MarkEntitiesAsTouching(IClientEntity*, IClientEntity*)`
+  (map: `CHLClient::Unknown079`, our old stub's name).
