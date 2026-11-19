@@ -1746,8 +1746,6 @@ functions over the four modules.
 
 ## Not done
 
-- `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
-  change's `m_nSurfaceProps[4]`): a new dword at 0x24 and smaller vectors.
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
   (client.so, `CBlackMesaPrediction`) ends `IPrediction` at slot 14
   (`SetLocalViewAngles`), as ours does. After `InPrediction` (15) retail has
