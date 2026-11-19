@@ -833,7 +833,7 @@ void DrawLightmapped_4WayBlend_DX9( CBaseVSShader *pShader, IMaterialVar** param
 			{
 				DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER15, pDepthTextureAtlas, 0 );
 				Vector4D vCascadeParams( cascadeState.m_flData0, cascadeState.m_flData1, 0.0f, 0.0f );
-				DynamicCmdsOut.SetPixelShaderConstant( 64, &cascadeState.m_flData2, 2 );
+				DynamicCmdsOut.SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 2 );
 				DynamicCmdsOut.SetPixelShaderConstant( 66, vCascadeParams.Base(), 1 );
 				bCSMEnabled = true;
 			}

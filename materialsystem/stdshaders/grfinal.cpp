@@ -72,7 +72,7 @@ BEGIN_VS_SHADER_FLAGS( grfinal, "Help for grfinal", SHADER_NOT_EDITABLE )
 			SET_DYNAMIC_VERTEX_SHADER( grfinal_vs30 );
 
 			DECLARE_DYNAMIC_PIXEL_SHADER( grfinal_ps30 );
-			SET_DYNAMIC_PIXEL_SHADER_COMBO( WORLDSPACE, state.m_bWorldSpace ? 1 : 0 );
+			SET_DYNAMIC_PIXEL_SHADER_COMBO( WORLDSPACE, state.bWorldSpace ? 1 : 0 );
 			SET_DYNAMIC_PIXEL_SHADER( grfinal_ps30 );
 
 			BindTexture( SHADER_SAMPLER0, pShaderAPI->GetGodRayBackBuffer(), 0 );

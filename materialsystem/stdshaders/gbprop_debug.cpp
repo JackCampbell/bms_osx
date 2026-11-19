@@ -967,7 +967,7 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			lightState.m_bAmbientLight = true;
 			bCSMEnabled = false;
 			lightState.m_bStaticLightVertex = false;
-			lightState.m_bCascadedShadowMapping = false;
+			lightState.m_bStaticLight = false;
 			lightState.m_nNumLights = 0;
 		}
 
@@ -978,7 +978,7 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			if ( pDepthTextureAtlas )
 			{
 				DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER15, pDepthTextureAtlas, 0 );
-				DynamicCmdsOut.SetPixelShaderConstant( 64, &cascadeState.m_flData2, 2 );
+				DynamicCmdsOut.SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 2 );
 			}
 			else
 			{

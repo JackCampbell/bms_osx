@@ -987,7 +987,7 @@ void DrawLightmappedGeneric_DX9_Internal(CBaseVSShader *pShader, IMaterialVar** 
 				if ( pDepthTextureAtlas )
 				{
 					DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER15, pDepthTextureAtlas, 0 );
-					DynamicCmdsOut.SetPixelShaderConstant( 64, &cascadeState.m_flData2, 33 );
+					DynamicCmdsOut.SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 33 );
 				}
 				else
 				{

@@ -1340,7 +1340,7 @@ static void DrawVertexLitGeneric_DX9_Internal( CBaseVSShader *pShader, IMaterial
 		{
 			lightState.m_bStaticLightVertex = false;
 			lightState.m_bStaticLightTexel = true;
-			lightState.m_bCascadedShadowMapping = true;
+			lightState.m_bStaticLight = true;
 			
 			// Usual case, not debugging.
 			if (!bHasMatLuxel)
@@ -1443,12 +1443,12 @@ static void DrawVertexLitGeneric_DX9_Internal( CBaseVSShader *pShader, IMaterial
 						DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER15, pDepthTextureAtlas, 0 );
 						if ( !nCSMDerred )
 						{
-							DynamicCmdsOut.SetPixelShaderConstant( 64, &cascadeState.m_flData2, 33 );
+							DynamicCmdsOut.SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 33 );
 						}
 						else
 						{
 							Vector4D vCascadeParams( cascadeState.m_flData0, cascadeState.m_flData1, 0.0f, 0.0f );
-							DynamicCmdsOut.SetPixelShaderConstant( 64, &cascadeState.m_flData2, 2 );
+							DynamicCmdsOut.SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 2 );
 							DynamicCmdsOut.SetPixelShaderConstant( 66, vCascadeParams.Base(), 1 );
 						}
 					}
@@ -1504,7 +1504,7 @@ static void DrawVertexLitGeneric_DX9_Internal( CBaseVSShader *pShader, IMaterial
 			{
 				lightState.m_bAmbientLight = true;
 				lightState.m_bStaticLightVertex = false;
-				lightState.m_bCascadedShadowMapping = false;
+				lightState.m_bStaticLight = false;
 				lightState.m_nNumLights = 0;
 				nCSMMode = 0;
 				nCSMDerred = 0;
@@ -1521,7 +1521,7 @@ static void DrawVertexLitGeneric_DX9_Internal( CBaseVSShader *pShader, IMaterial
 				bool bUseStaticControlFlow = g_pHardwareConfig->SupportsStaticControlFlow();
 
 				DECLARE_DYNAMIC_VERTEX_SHADER( vertexlit_and_unlit_generic_vs20 );
-				SET_DYNAMIC_VERTEX_SHADER_COMBO( DYNAMIC_LIGHT, lightState.HasDynamicLight() && !lightState.m_bCascadedShadowMapping );
+				SET_DYNAMIC_VERTEX_SHADER_COMBO( DYNAMIC_LIGHT, lightState.HasDynamicLight() && !lightState.m_bStaticLight );
 				SET_DYNAMIC_VERTEX_SHADER_COMBO( STATIC_LIGHT_VERTEX,  lightState.m_bStaticLightVertex  ? 1 : 0 );
 				SET_DYNAMIC_VERTEX_SHADER_COMBO( STATIC_LIGHT_LIGHTMAP, lightState.m_bStaticLightTexel ? 1 : 0);
 				SET_DYNAMIC_VERTEX_SHADER_COMBO( DOWATERFOG,  fogIndex );
@@ -1572,12 +1572,12 @@ static void DrawVertexLitGeneric_DX9_Internal( CBaseVSShader *pShader, IMaterial
 						DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER15, pDepthTextureAtlas, 0 );
 						if ( !nCSMDerred )
 						{
-							DynamicCmdsOut.SetPixelShaderConstant( 64, &cascadeState.m_flData2, 33 );
+							DynamicCmdsOut.SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 33 );
 						}
 						else
 						{
 							Vector4D vCascadeParams( cascadeState.m_flData0, cascadeState.m_flData1, 0.0f, 0.0f );
-							DynamicCmdsOut.SetPixelShaderConstant( 64, &cascadeState.m_flData2, 2 );
+							DynamicCmdsOut.SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 2 );
 							DynamicCmdsOut.SetPixelShaderConstant( 66, vCascadeParams.Base(), 1 );
 						}
 					}
@@ -1608,7 +1608,7 @@ static void DrawVertexLitGeneric_DX9_Internal( CBaseVSShader *pShader, IMaterial
 				}
 
 				DECLARE_DYNAMIC_VERTEX_SHADER( vertexlit_and_unlit_generic_vs30 );
-				SET_DYNAMIC_VERTEX_SHADER_COMBO( DYNAMIC_LIGHT, lightState.HasDynamicLight() && !lightState.m_bCascadedShadowMapping );
+				SET_DYNAMIC_VERTEX_SHADER_COMBO( DYNAMIC_LIGHT, lightState.HasDynamicLight() && !lightState.m_bStaticLight );
 				SET_DYNAMIC_VERTEX_SHADER_COMBO( STATIC_LIGHT_VERTEX,  lightState.m_bStaticLightVertex  ? 1 : 0 );
 				SET_DYNAMIC_VERTEX_SHADER_COMBO( STATIC_LIGHT_LIGHTMAP,  lightState.m_bStaticLightTexel  ? 1 : 0 );
 				SET_DYNAMIC_VERTEX_SHADER_COMBO( DOWATERFOG,  fogIndex );
@@ -2309,7 +2309,7 @@ static void DrawPropShader_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 			{
 				DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER15, pDepthTextureAtlas, 0 );
 				Vector4D vCascadeParams( cascadeState.m_flData0, cascadeState.m_flData1, 0.0f, 0.0f );
-				DynamicCmdsOut.SetPixelShaderConstant( 64, &cascadeState.m_flData2, 2 );
+				DynamicCmdsOut.SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 2 );
 				nCSMEnabled = 1;
 				DynamicCmdsOut.SetPixelShaderConstant( 66, vCascadeParams.Base(), 1 );
 			}

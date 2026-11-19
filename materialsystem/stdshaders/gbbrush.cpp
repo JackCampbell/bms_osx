@@ -902,7 +902,7 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 			if ( pDepthTextureAtlas )
 			{
 				DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER15, pDepthTextureAtlas, 0 );
-				DynamicCmdsOut.SetPixelShaderConstant( 64, &cascadeState.m_flData2, 1 );
+				DynamicCmdsOut.SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 1 );
 			}
 			else
 			{

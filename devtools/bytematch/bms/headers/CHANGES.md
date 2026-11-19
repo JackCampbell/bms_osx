@@ -798,6 +798,24 @@ a whole-client before/after (bms-client-r2's tree) before it lands. Lists:
 `/Volumes/Expansion/mac-ports/blackmesa-work/headers-r2/res_tld_{b10,a10}.json`,
 sample `runs/tld_sample.txt`.
 
+Whole client, session 6 (tree `c`: bms-int-3 bfdca51a + this branch at
+90739448, int-3's makefile; `hdc-b` without, `hdc-t` with the class under
+`#if defined( CLIENT_DLL )`; 646 of 653 TUs in both, the same 7 failures),
+matched against client.so through the name map:
+
+| | without | with |
+|---|---:|---:|
+| named exact | 10,575 / 11,864 | 10,572 / 11,869 (+18 -21) |
+| found anywhere | 15,792 / 17,607 | 15,782 / 17,607 |
+| exact-matched retail bytes | 2,415,996 (42.3 %) | 2,442,458 (42.7 %) |
+
+Gains are mostly large animation functions (`bone_setup.o` x5,
+`C_BaseAnimating::BuildTransformations`, `C_BasePlayer` ctor,
+`CClientShadowMgr` ctor); losses are template `Grow` / `InsertBefore`
+instances, five `C_RecipientFilter` functions and physics helpers. Fewer
+functions either way, so it stays held: not net positive by count, though
+it is by bytes. List: `runs/tld_client_whole.txt`.
+
 ### 53. CS:GO inline `CViewSetup::ComputeViewMatrices`
 
 bms-ccl-world-b: CS:GO's `view_shared.h` text (Kisak-Strike 9cec48ae: the
@@ -889,16 +907,319 @@ retail places it). Tree `x` (bms-server-r2 1983c07c), `gameinterface.o` with
 and without both halves: 262 / 274 -> 263 / 275 exact, +1 -0
 (`ClientFullyConnect`).
 
+### 57. `CParticleCollection` attribute tables in CS:GO's layout
+
+bms-ccl-world-a-r2 (79318941, `ccl-world-a-particlecollection-attribute-tables`):
+CS:GO's `m_nAttributeMemorySize` and `m_pPreviousAttributeMemory`, and its three
+`CParticleAttributeAddressTable`s (current, initial, previous frame; each the
+pointer array then the stride array) written as plain arrays, which fills the
+0x110-byte gap after (47). Same order as Kisak-Strike 9cec48ae
+`public/particles/particles.h`. Tree `x`, the ten `particles/` TUs plus
+`particlesystemquery.cpp` against (47)'s `hr6p`: server_srv 191 -> 218 / 246
+named exact, +27 -0, bytes 59.4 -> 69.0 % (all in `particles.o`:
+`CParticleCollection` bounds, translucency/batching queries, `Render`,
+`SkipToTime`, def-list linking, and `CParticleSystemMgr::CreateParticleCollection`
+/ kill lists). Landed as filed with the comment shortened.
+Client sample afterwards (coordinator request), tree `c` (bms-int-3 + this
+branch 90739448), `particles_new`, `particle_property`, `c_particle_system`,
+`particlemgr`, `particles_simple`, `c_te_effect_dispatch`, `fx_impact`,
+`c_baseanimating` with and without the change: 680 -> 712 / 805 named exact,
++32 -0, found 879 -> 934 / 1044 (`CNewParticleEffect` control points,
+`Update`, `StopEmission`; `CParticleMgr` update/retire/sim-list functions;
+`CParticleProperty::StopEmission*`).
+
+### 58. matsys_controls: `CPotteryWheelPanel::ResetView`, `CMDLPanel` bodygroups, colour picker handlers
+
+bms-ui-r2 (45614f59, `ui-matsys-controls-bms`): a virtual
+`CPotteryWheelPanel::ResetView()` before the private `OnPaint3D` (retail
+GameUI slot 240; with it every `CMDLPanel` virtual sits in its retail slot and
+`CMDLPanel::SetMDL( const char * )`, both `DoAnimationEvents` and
+`CPotteryWheelPanel::OnKeyCodePressed` / `OnKeyCodeReleased` become exact,
+`ResetView` itself exact; requester's GameUI measurement), Crowbar's
+`CMDLPanel::SetBodygroup` / `ResetBodygroups` / `FindBodygroupByName`, and
+`CColorPickerButton`'s three message handlers moved from private to
+protected. Also `CMDLPanel::RemoveMergeMDL( MDLHandle_t )`, which bms-ui-r2
+had committed straight into its copy of `mdlpanel.h` (b27016b4; the body is
+in its `mdlpanel.cpp`). All bodies are in bms-ui-r2's `vgui2/matsys_controls/`,
+so the two land together. Client classes derived from `CMDLPanel` (bms-ccl-hud
+TU 276 `ProxyUICharacterPreview`) get the new slot from the header.
+
+### 59. Crowbar's `common/steamid.cpp`
+
+bms-ccl-hud (`ccl-hud-common-steamid-retail`, 08a927c7): `SetFromString` skips
+leading spaces, tests the account-type prefix through `toupper` (retail keeps
+the dead `'g'` / `'i'` compares; `'c'` stays raw), scans `"%d:%d"`, bounds the
+unprefixed 64-bit path with `UINT_MAX`; `BValidExternalSteamID` has no
+`k_EAccountTypeAnonUser` exception. The space skip shares a line with the `[`
+test so later `Assert` line numbers stay. engine_srv doesn't get `UINT_MAX`
+through its includes (the client does through `cbase.h`), so `<limits.h>` goes
+on the blank line after the header comment, again keeping line numbers.
+engine_srv in tree `m`, `steamid.o` against `hr4ep`: 4 / 8 -> 8 / 8 exact,
+6,629 / 6,629 bytes (`SetFromString`, both string constructors,
+`BValidExternalSteamID`); the requester has every `CSteamID` function in
+client.so exact with it. Only `engine` (and bms-ccl-hud's client TU 2, which
+includes the file) compiles it.
+
+### 60. `IVRenderView`: render context on the six view/world-list entries
+
+bms-ccl-hud's request (`ccl-hud-ivrenderview-push2dview-context`, 4e347df0)
+changed `Push2DView` and `PopView`. Retail's `CVRenderView` table (engine.so
+0xac4968 region, 55 `IVRenderView` slots, same order as ours) shows more:
+slot 13 `DrawWorldLists` reads four arguments (0x54ac20), slot 21
+`DrawTranslucentSurfaces` forwards four plus a bool to
+`Shader_DrawTranslucentSurfaces` (0x54b420), slots 40/41 forward five to
+`CRender` slots 24/25 (0x54ae40 passes an extra NULL depth texture), slot 42
+`PopView` forwards two (0x54aef0), slot 52 forwards six (0x54b040); retail's
+own `CRender::Push3DView` (0x3c8ae0) also takes the context. So all six take a
+leading `IMatRenderContext *pRenderContext`: CS:GO's text (Kisak-Strike
+9cec48ae `public/ivrenderview.h`) for `DrawWorldLists`, both `Push3DView`s,
+`Push2DView`, `PopView`; `DrawTranslucentSurfaces` keeps our sort-index
+parameters (CS:GO's takes a sort list instead; retail's body shows ours plus
+the context).
+
+Three halves, all needed in the same merge:
+`requests/headers-ivrenderview-context-engine.patch` (minimal, compile-safe
+`CVRenderView`), `requests/headers-ivrenderview-context-engine-full.patch`
+(`IRender` and `Shader_DrawTranslucentSurfaces` take the context too; needs the
+`gl_rmain.cpp` / `gl_rsurf.cpp` definitions changed), and
+`requests/headers-ivrenderview-context-client.patch` (39 call sites in five
+client files; a `CMatRenderContextPtr` declared where none was in scope).
+
+| measurement | before | after |
+|---|---:|---:|
+| engine.so `view.o` (tree `m`, bms-engine-r3), minimal engine half, found exact | 61 / 69 | 60 / 69 |
+| same, full engine half | 61 / 69 | 66 / 69 (both `Push3DView`, `Push2DView`, `PopView`, `DrawWorldLists` exact) |
+| client.so, tree `c` (bms-int-3 + this branch 90739448), `viewrender`, `view`, `viewdebug`, `basemodelpanel`, `client_virtualreality` named exact | | +5 -0 (`CleanupMain3DView`, `CBaseWorldView` / `CReflectiveGlassView` / `CRefractiveGlassView::PopView`, `CClientVirtualReality::DrawMainMenu`) |
+
+The engine name map labels the wrappers with our old mangled names, so named
+counts there drop; the found counts are the comparable ones.
+
+### 61. `RichText` text-stream accessors
+
+bms-ccl-npc-weapons (`ccl-npc-weapons-richtext-textstream-accessors`,
+03272dd0): inline `GetTextStreamCount`, `GetMaxCharCount`,
+`GetTextStreamPosPixel`, `GetTextStreamPosFade` for Crowbar's chat history
+(retail has no out-of-line copies, so they're inlined at their callers).
+Requester: TU 517 `hud_chat.cpp` 37 -> 43 / 49. Its note said retail's
+`m_bResetFades` is at +0x16a and ours at +0x168; ours is already +0x16a
+(scout g++ probe: `_vertScrollBar` +0x164, `m_bRecalcLineBreaks` +0x1ac,
+sizeof 564; retail's constructor stores the four bools at 0x16a..0x16d), so no
+layout change. Client tree `c`: `hud_basechat.o` (includes `RichText.h`)
+unchanged. Comment shortened.
+
+### 62. `IClientEntityList::GetClientNetworkableArray`, `EntityCacheInfo_t` in the interface header
+
+The "one extra unnamed slot" from the old Not-done list. Retail client.so's
+`IClientEntityList` table (in `CClientEntityList`, offset 0x20014) has 10
+slots in CS:GO's order; slot 9 (0x46a9b0) takes no arguments and returns
+`&m_EntityCacheInfo[0]`, CS:GO's `GetClientNetworkableArray()`. Retail
+0x46b120 writes a `short` at +6 of each 8-byte cache entry (CS:GO's
+`CClientEntityList::SetDormant`), so the struct is CS:GO's three-field
+`EntityCacheInfo_t`, which CS:GO declares in `public/icliententitylist.h`
+(Kisak-Strike 9cec48ae text). Client half
+`requests/headers-cliententitylist-array-client.patch` (bms-client-r2: drop
+the nested struct, declare the override after `GetClientNetworkable` as in
+CS:GO and retail's table order, body in the .cpp; `SetDormant` is left to the
+client lane). Client tree `c`: `cliententitylist.o` +7 -0 (the
+`...FromHandle` family and `HandleToEntIndex`). The engine can use the array
+(CS:GO's engine does); nothing in this tree needs it yet.
+
+### 63. `CascadedShadowMappingState_t` with CS:GO's member names
+
+bms-ccl-world-a-r2 (c4ee2d1e, `ccl-world-a-csmstate-csgo-fields`): Kisak-Strike
+9cec48ae's `m_vLightColor` (`Vector4D`), `m_vLightDir` + padding, and the
+three `m_TexParams*` blocks in place of `m_flData2..6`, `m_nData1[3]` and
+`m_matData0`; Crowbar's extra arrays named `m_vecCascadeNearFarRadius` and
+`m_matCascadeWorldToView`. Same offsets (light colour +0xc, direction +0x1c,
+tex params +0x2c..+0x5c). Since typed members changed copy shapes in (55),
+measured at both copy sites with this branch's header and with the request:
+shaderapiempty_srv (tree `m`) 740 / 741 both, `GetCascadedShadowMappingState`'s
+static dummy exact both; shaderapidx9 `shaderapidx8.o` (tree `r`, bms-render-r2
+78ea3ea8) 593 / 624 both, found 847 / 894 both. Its
+`SetCascadedShadowMappingState` (retail 0x31d20, two struct assignments) isn't
+exact either way, but its instruction sequence is closer with the request
+(similarity to retail 0.935 -> 0.979; what's left is a few `mulss` stores
+retail has in the body). Landed as filed.
+
+### 64. Dynamic vertex buffer sizes (`imesh.h`)
+
+bms-render-r2 (b354d1ac, `render-imesh-dynvb`): `DYNAMIC_VERTEX_BUFFER_MEMORY`
+2048 KB and `_SMALL` 512 KB, retail's constants. Only shaderapidx9
+(`meshdx8.cpp`, `shaderapidx8.cpp`) uses them; requester's shaderapidx9
+measurement with it and its own `VERTEX_BUFFER_SIZE` change: named exact
+1651 -> 1657, `shaderdevicebase` full, no regressions. Landed as filed.
+
+### 65. bms-gameui-basemod: `Panel` navigation members protected, `CCvarSlider::GetCVarName`
+
+New lane bms-gameui-basemod (Portal 2 BaseModUI-style menus in GameUI):
+`gbm-panel-nav-protected` makes `m_sNavUpName` .. `m_NavToRelay` protected
+(access only; GCC keeps the member order, so no layout change), and
+`gbm-cvarslider-getcvarname` adds an inline `GetCVarName()` to
+`common/GameUI/cvarslider.h`. Neither changes code in TUs that don't use them.
+Landed as filed.
+
+### 66. `CPotteryWheelPanel` CS:GO methods, `AnimationController::m_sVisible`
+
+bms-ui-r2 (0cea42d6): the updated `ui-matsys-controls-bms` adds, on top of
+(58), CS:GO's `CPotteryWheelPanel::OnMouseDoublePressed` (overrides Panel
+slot 107, no new slot), `SetGridColor( int, int, int )` and
+`SetParentMouseNotify( bool )` (the bitfield was already there from 37);
+`ui-animationcontroller-visible` adds Crowbar's `UtlSymId_t m_sVisible` after
+`m_sModelPos` (retail ctor stores it at +0x1b2, which was padding; no layout
+change). Its current `vgui2/` sources use all of them, so only the "after"
+side compiles there: detached bms-ui-r2 0cea42d6 (tree `u`, int-3's
+makefiles) with this branch's headers, matched against GameUI.so:
+`potterywheelpanel.o` 102 / 102 found exact (the four new methods included),
+`mdlpanel.o` 71 / 72, `AnimationController.o` 103 / 105. Landed as filed.
+
+### 67. `CompareExchangeShareableTextureLock` returns `uint32`
+
+bms-render-r2 (6b494930, `render-shareable-lock-headers.patch`, blob 1f6d783b):
+`IShaderAPI` and `ITexture` return the previous lock value instead of `bool`.
+Retail shaderapidx9 `CShaderAPIDx8::CompareExchangeShareableTextureLock`
+(0x2e840) is a `lock cmpxchg` returning the old value, and `SetTextureState`
+(0x45300) compares the result with 0x4c7 and 0, which a `bool` can't hold.
+Retail materialsystem `CTexture::CompareExchangeShareableTextureLock`
+(0x73d00) passes EAX through, `CDummyTexture`'s returns 0; both fit either
+type. Requester: shaderapidx9 named exact 1657 -> 1665 with its
+`SetTextureState`/`ReadPixels` work. Must merge with bms-render-r2 6b494930
+(`CShaderAPIDx8`, `CTexture`, mat_stub) and bms-tier-r3's
+`render-shareable-lock-shaderapiempty.patch`; the overrides conflict without
+them. vguimatsurface's `CTextureDictionary` keeps `bool` and converts.
+Landed as filed.
+
+`render-imesh-dynvb.patch` (blob aed12c40) is the same text as (64);
+nothing more to land.
+
+### 68. `GPU_GBufferState_t` typed and named, two retail god-ray names
+
+Coordinator task: bms-render-gb and bms-render-r2 read the G-buffer and
+god-ray states through placeholders.
+
+God ray: retail stdshader_dx9 (Linux and Windows) keeps the stringified
+combo expressions `state._nBlurSampleCombo` and `state.bWorldSpace ? 1 : 0`
+(grblur's sample-count combo and grfinal's WORLDSPACE), so `m_nSampleCount`
+is `_nBlurSampleCombo` and `m_bWorldSpace` is `bWorldSpace` (Xog's style,
+`xogState._nColorMode`). With the old names those `.rodata` strings differ.
+`m_flData1` (-1 by default, 1 while rays draw, grblur's first parameter) and
+`m_nData0[6]` have no evidence and stay.
+
+G-buffer state: no member names survive in any retail string, so the names
+come from what bms-ccl-world-b's `CNewRenderer` (from retail) writes and the
+shaders upload: +0x40 world-to-projection, +0x80..+0x33f the current light
+(the client copies its 0x2c0-byte `newLightShaderData_t` there: centre,
+extents, origin/range, colour/spec, ambient/cos inner, direction/cos outer,
+cookie frame and matrix, six shadow matrices, rects and radii, angular
+falloff, normal bias), 1/width, 1/height, camera origin, 1/shadow-atlas
+size, projection-to-world, `m_bEnabled` (`EnableGBuffer`) and
+`nr_shadow_filter_quality`. Unknowns: +0x00 and +0x3a0 matrices, +0x348/+0x34c
+floats, the two light floats at +0x8c/+0x9c, the `Vector4D` at +0xe0.
+
+The types come from retail's two copies. Copy construction
+(`CShaderAPIEmpty::GetGBufferState`, retail 1909 B) moves the triples and the
+64-byte blocks as dwords and the scalar floats / `Vector4D`s as floats; the
+assignment `CShaderAPIDx8::SetGBufferState` (shaderapidx9 0x2d360, 0x412 B)
+calls `VMatrix::operator=` for +0x00, +0x40, +0x100, each of +0x140[6], +0x360
+and +0x3a0, and moves the triples as floats. That's `Vector` (trivial copy
+constructor in this tree, user `operator=`) and `VMatrix`; `int[3]`/`int[16]`
+(the old header) inline both as dwords, so our `SetGBufferState` was 0x606 B.
+`float[3]` was tried too (dword moves in the assignment, wrong). The six
+radii at +0x320 are dwords in both copies (`float[6]`). Layout probe: every
+offset above and sizeof 0x3e8 / 0x128 unchanged.
+
+| object (tree) | old header | this header |
+|---|---|---|
+| shaderapiempty_srv `shaderapiempty.o` (`m`) | | `.text`/`.rodata` identical |
+| materialsystem `cmatqueuedrendercontext.o` (`r`) | | identical |
+| shaderapidx9 `shaderapidx8.o`, bms-render-r2 6b494930 (`r`, amd64 image) | 590 / 618 named, 70.0 % B, found 850 / 887 | 590 / 618, 77.0 % B, found 851 |
+| same, bms-render-r2 78ea3ea8 | 593 / 624, found 847 | 590 / 624, found 845 |
+
+On 6b494930: `SetGBufferState` (not in the name map) is instruction-identical
+to retail and retail's size; `ResetRenderState` gains;
+`CommitUserClipPlanes` loses only through the assembler shortening one
+forward `jmp` (`eb 0c`, retail `e9`), the known image artifact. The older
+tree's three losses (`ResetRenderState`, `CreateDepthTexture`,
+`SetVertexShaderStateSkinningMatrices`, the same three as render-r2's
+all-plain arrays in (55)) are instruction-identical; they moved with the
+size of `SetGBufferState` placed before them.
+
+Requests (renames only, same codegen; `headers/gbstate_rename.pl` does them,
+including (63)'s CSM names the render lanes haven't merged yet):
+`headers-gbstate-names-render-gb.patch` (8 gb* shaders),
+`headers-gbstate-names-render-r2.patch` (12 shaders),
+`headers-gbstate-names-client.patch` (bms-ccl-world-b `newrenderer.cpp`,
+`newpostprocess.cpp`). The renamed grfinal, grblur, gblight, gbxog,
+Downsample, csmshadowbuffer, vertexlitgeneric_dx9_helper and gbprop pass a
+syntax-only compile against this header (the last two only stop on an
+unrelated missing `SetHWMorphVertexShaderState` define); the client patch
+isn't compile-tested.
+
+`GPU_GBCsmData_t`: nothing in our tree reads or writes a member, so nothing
+to name it from.
+
+### 69. `LightState_t::m_bStaticLight`
+
+bms-render-gb's `render-note-lightstate-staticlight.md` (blob 8accd719, no
+patch). Retail stdshader_dx9's VertexLitGeneric prints the combo text
+`lightState.HasDynamicLight() && !lightState.m_bStaticLight`, and CS:GO
+(Kisak-Strike 9cec48ae `public/shaderapi/ishaderdynamic.h`) has an
+`m_bStaticLight` after `m_bAmbientLight`; Black Mesa keeps its
+`m_bStaticLightVertex` / `m_bStaticLightTexel` (also retail combo texts) in
+between. Our fifth field was `m_bCascadedShadowMapping`. Rename only (layout
+and code unchanged; the stringified combo now equals retail's `.rodata`
+text). Users get it from `gbstate_rename.pl`, which leaves
+`CMatRenderContext`'s own `m_bCascadedShadowMapping` bitfield alone:
+`headers-gbstate-names-render-gb.patch` (gbprop, gbprop_debug),
+`headers-gbstate-names-render-r2.patch` (vertexlitgeneric_dx9_helper),
+`headers-lightstate-staticlight-tier.patch` (bms-tier-r3 `shaderapiempty.cpp`
+`GetDX9LightState`).
+
+Other notes checked in this intake, nothing new for this lane:
+`ccl-hud-viewrender-crowbar-virtuals.md` (its `IVRenderView` part is (60)),
+`ccl-hud-note-client-characterfile.md` / `ui-characterfile-gameui.md`
+(`public/CharacterFile.cpp` is bms-cb-world-r2's Crowbar file). bms-ui-r2's
+two patches are (58) and (66). No new patch blob touches `public/` or
+`common/` (`intake.sh`); `intake_notes.sh` lists request notes that mention
+this lane and aren't named here yet.
+
+### 70. Networked `bool` set to true: no header change
+
+Coordinator note (bms-cb-weapons3 56bbc3fe). bms-cb-weapons3 8e1ad79b's
+`npc_nihi_animbeam.cpp` compiled here (checkout
+`/Volumes/Expansion/mac-ports/blackmesa-work/headers-r2/w`, removed after)
+against the current `networkvar.h`: `CNihiAnimeBeam::Spawn`'s
+`m_pLight->m_bHasShadow` set is `cmpb $0x0, 0x404(%edi); je <cold>` at
++0x6a1 with the cold block at +0xd80, exactly retail's hot path (server_srv
+0x77b891, same offsets), and the cold block stores `movb $0x1` after the change call, as
+retail does. The difference is only that retail calls the out-of-line
+`CServerNetworkProperty::NetworkStateChanged( unsigned short )` (0x29f590,
+332 B, the SDK `edict.h` `StateChanged` inlined into it, same text as ours)
+from the cold block, where ours inlines it. That's an inline decision in
+the caller's TU (still 3 of 22 functions short), not the compare: CS:GO's
+`Set()` is ours apart from `NetworkParanoidUnequal`, which is plain `!=`
+for non-float types. Nothing to change in `networkvar.h`.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
   change's `m_nSurfaceProps[4]`): a new dword at 0x24 and smaller vectors.
-- `IPrediction` / `CPrediction`: retail `CPrediction` has 26 slots, ours 23;
-  the 3 extra are after `CPrediction`'s own virtuals and all unnamed, so it
-  is open whether they belong to `IPrediction` (this lane) or `CPrediction`
-  (client lane).
-- `IClientEntityList` (retail 10 slots, ours 9) and
-  `IClientLeafSystemEngine` (5, ours 4): one extra unnamed slot each,
-  position unknown.
+- `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
+  (client.so, `CBlackMesaPrediction`) ends `IPrediction` at slot 14
+  (`SetLocalViewAngles`), as ours does. After `InPrediction` (15) retail has
+  three getters (16 `bool` at +0x18 = `IsFirstTimePredicted`, 17 `int` at
+  +0x2c = `GetIncomingPacketNumber`, 18 `int` at +0x10, new), 19 CS:GO's
+  `CheckMovingGround( C_BasePlayer *, double frametime )` (0x6b57e0; tests
+  `FL_ONGROUND` and `FL_BASEVELOCITY`), then `RunCommand`, `SetupMove`,
+  `FinishMove`, `SetIdealPitch`, a virtual `CheckError( int )` (24) and
+  `_Update`. Note for bms-client-r2 in the requests README.
+- `IClientLeafSystemEngine` (5 slots, ours 4): the extra one is slot 4
+  (client.so 0x46df20), `( ClientRenderHandle_t, bool )`: returns on the
+  invalid handle, else sets bit 0 of the byte at +0x3c of the 0x44-byte
+  `RenderableInfo_t` when it differs (no counter, unlike CS:GO's setters).
+  `CollateRenderablesInLeaf` (0x46eb60) reads that bit under setup flag 4.
+  Candidates from CS:GO's interface: `DisableShadowDepthRendering`,
+  `DisableCSMRendering`, `RenderInFastReflections` (same shape). No direct
+  caller found in client.so or engine.so; not named yet.
+- `IClientEntityList` slot 9: see (62).
 - `VEngineClient015` slot 152 stays unnamed (empty body; the others are
   named in 36, 37, 40 and 45).

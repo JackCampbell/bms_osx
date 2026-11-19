@@ -742,12 +742,12 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
 					pShader->BindTexture( SHADER_SAMPLER15, pDepthTextureAtlas, -1 );
 					if ( !nCSMDerred )
 					{
-						pShaderAPI->SetPixelShaderConstant( 64, &cascadeState.m_flData2, 33 );
+						pShaderAPI->SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 33 );
 					}
 					else
 					{
 						Vector4D vCascadeParams( cascadeState.m_flData0, cascadeState.m_flData1, 0.0f, 0.0f );
-						pShaderAPI->SetPixelShaderConstant( 64, &cascadeState.m_flData2, 2 );
+						pShaderAPI->SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 2 );
 						pShaderAPI->SetPixelShaderConstant( 66, vCascadeParams.Base(), 1 );
 					}
 				}

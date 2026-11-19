@@ -124,7 +124,7 @@ BEGIN_VS_SHADER( GBLight, "Help for GBLight" )
 
 			int tempSHADOW_FILTER_QUALITY = 0;
 			if ( nShadowType > 0 )
-				tempSHADOW_FILTER_QUALITY = state.m_nData6;
+				tempSHADOW_FILTER_QUALITY = state.m_nShadowFilterQuality;
 			int tempCLIP_RANGE_ENABLED = r_nr_deffered_lights_hlslclip_range_on.GetBool();
 			int tempCLIP_DIR_ENABLED = r_nr_deffered_lights_hlslclip_dir_on.GetBool();
 			int tempDEBUG_NORMALS = r_nr_deffered_debug_normals.GetBool();
@@ -156,9 +156,9 @@ BEGIN_VS_SHADER( GBLight, "Help for GBLight" )
 			SET_DYNAMIC_PIXEL_SHADER_COMBO( FORCE_DIFFUSE_ONLY, tempFORCE_DIFFUSE_ONLY );
 			SET_DYNAMIC_PIXEL_SHADER( gblight_ps30_togl );
 
-			pShaderAPI->SetVertexShaderConstant( 14, ( float * )state.m_nData1, 6, true );
-			pShaderAPI->GetWorldSpaceCameraPosition( ( float * )state.m_nData3 );
-			pShaderAPI->SetPixelShaderConstant( 8, ( float * )state.m_nLight2, 52, true );
+			pShaderAPI->SetVertexShaderConstant( 14, state.m_matWorldToProjection.Base(), 6, true );
+			pShaderAPI->GetWorldSpaceCameraPosition( state.m_vecCameraOrigin.Base() );
+			pShaderAPI->SetPixelShaderConstant( 8, state.m_vecLightOrigin.Base(), 52, true );
 
 			BindTexture( SHADER_SAMPLER0, pShaderAPI->GetGBufferTexDepth(), 0 );
 			BindTexture( SHADER_SAMPLER1, pShaderAPI->GetGBufferTexNormal(), 0 );
