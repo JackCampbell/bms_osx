@@ -28,6 +28,12 @@ public:
 	DECLARE_SERVERCLASS();
 	DECLARE_DATADESC();
 
+	CBasePropTrain()
+	{
+		m_pPointL = NULL;
+		m_bTrainDisabled = false;
+	}
+
 	virtual void Spawn()
 	{
 		Precache();
@@ -46,7 +52,10 @@ public:
 			m_pPointL->SetLocalOrigin( vec3_origin );
 			m_pPointL->m_tLightType = 2;
 			m_pPointL->m_iStyle = 6;
-			m_pPointL->m_tColor.Init( 255, 255, 255, 255 );
+			m_pPointL->m_tColor.SetR( 255 );
+			m_pPointL->m_tColor.SetG( 255 );
+			m_pPointL->m_tColor.SetB( 255 );
+			m_pPointL->m_tColor.SetA( 255 );
 			m_pPointL->m_fRange = bm_sv_train_light_radius.GetFloat();
 			m_pPointL->m_fIntensity = bm_sv_train_light_intensity.GetFloat();
 			m_pPointL->m_bEnabled = false;
@@ -69,7 +78,7 @@ public:
 
 	virtual int ObjectCaps()
 	{
-		return ( BaseClass::ObjectCaps() & ~FCAP_ACROSS_TRANSITION ) | FCAP_IMPULSE_USE;
+		return ( BaseClass::ObjectCaps() | FCAP_IMPULSE_USE ) & ~FCAP_ACROSS_TRANSITION;
 	}
 
 	virtual void UpdateOnRemove()
@@ -226,7 +235,9 @@ public:
 
 		if ( m_pPointL )
 		{
-			m_pPointL->m_tColor.Init( color.r(), color.g(), color.b() );
+			m_pPointL->m_tColor.SetR( color.r() );
+			m_pPointL->m_tColor.SetG( color.g() );
+			m_pPointL->m_tColor.SetB( color.b() );
 			m_pPointL->m_bEnabled = true;
 		}
 	}
@@ -247,7 +258,7 @@ public:
 		NewUpdateOnlyColors();
 	}
 
-	void UpdateNotificationLight()
+	FORCEINLINE void UpdateNotificationLight()
 	{
 		if ( m_hTrain->m_pDriver )
 		{
@@ -283,7 +294,9 @@ public:
 
 			if ( m_pPointL )
 			{
-				m_pPointL->m_tColor.Init( color.r(), color.g(), color.b() );
+				m_pPointL->m_tColor.SetR( color.r() );
+				m_pPointL->m_tColor.SetG( color.g() );
+				m_pPointL->m_tColor.SetB( color.b() );
 				m_pPointL->m_bEnabled = true;
 			}
 		}
@@ -380,7 +393,11 @@ public:
 		inputdata_t inputdata;
 		InputRestoreScreen( inputdata );
 
-		BaseClass::TrainRestored();
+		m_hTrain->KeyValue( "velocitytype", "1" );
+		m_hTrain->KeyValue( "ManualAccelSpeed", "200" );
+		m_hTrain->KeyValue( "ManualDecelSpeed", "200" );
+		m_hTrain->KeyValue( "MoveSound", "OarTram.Move" );
+		m_hTrain->KeyValue( "StopSound", "OarTram.Stop" );
 	}
 
 	void InputKillScreen( inputdata_t &inputdata )
