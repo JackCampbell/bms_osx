@@ -355,7 +355,7 @@ public:
 	color32		m_tColor;
 	Vector		m_vecSpawnDir_Forward;
 	Vector		m_vecSpawnDir_Right;
-	newLightPoint_t *m_pLights[MAX_SPAWNED_LIGHTS];
+	newCodeLight_Point_t *m_pLights[MAX_SPAWNED_LIGHTS];
 	int			m_nLightsCreated;
 };
 

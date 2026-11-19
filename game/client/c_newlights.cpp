@@ -308,7 +308,7 @@ void C_NewLightPoint::SetupCookieTexture( void )
 	{
 		newLightShadowFace_t &face = m_Light.m_Faces[i];
 		face.m_nShadowType = m_Light.m_bFaceEnabled[i] ? nShadowType : 0;
-		*(int *)&face.m_flParams[0] = nr_debug_force_shadowmap_res.GetInt() < 0 ? m_tShadowLod : nr_debug_force_shadowmap_res.GetInt();
+		face.m_nShadowRes = nr_debug_force_shadowmap_res.GetInt() < 0 ? m_tShadowLod : nr_debug_force_shadowmap_res.GetInt();
 		face.m_flParams[1] = m_fDepthBias;
 		face.m_flParams[2] = m_fSlopeDepthBias;
 		face.m_flParams[3] = m_fNormalBias;
@@ -444,7 +444,7 @@ void C_NewLightPoint::OnDataChanged( DataUpdateType_t type )
 			UpdateLight();
 			for ( int i = 0; i < 6; i++ )
 			{
-				m_Light.m_Faces[i].m_flMinusOne = m_fShadowRadius;
+				m_Light.m_Faces[i].m_flShadowRadius = m_fShadowRadius;
 			}
 			g_NewRenderer.AddPointLight( &m_Light );
 		}

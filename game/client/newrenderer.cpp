@@ -244,6 +244,56 @@ float CNewRenderer::GetDebugLightStyleValue( int nStyle )
 	return ( pszStyle[(int)( gpGlobals->curtime * 10.0f ) % nLength] - 'a' ) * ( 1.0f / 12.0f );
 }
 
+static QAngle GetCubeFaceAngles( int nFace )
+{
+	switch ( nFace )
+	{
+	default:
+		return QAngle( 0.0f, 0.0f, 0.0f );
+	case 1:
+		return QAngle( 0.0f, 180.0f, 0.0f );
+	case 2:
+		return QAngle( 0.0f, 90.0f, 0.0f );
+	case 3:
+		return QAngle( 0.0f, -90.0f, 0.0f );
+	case 4:
+		return QAngle( -90.0f, 0.0f, 0.0f );
+	case 5:
+		return QAngle( 90.0f, 0.0f, 0.0f );
+	}
+}
+
+Vector4D CNewRenderer::GetShadowSlotRect( int nSlot, int nShadowRes )
+{
+	if ( nShadowRes == NEWLIGHT_SHADOWRES_MEDIUM )
+	{
+		int x = MAX( 0, nSlot % 8 );
+		int y = nSlot / 8;
+		return Vector4D( x * 0.0625f + 0.5f, y * 0.0625f + 0.5f, ( x + 1 ) * 0.0625f + 0.5f, ( y + 1 ) * 0.0625f + 0.5f );
+	}
+	else if ( nShadowRes == NEWLIGHT_SHADOWRES_HIGH )
+	{
+		int x = MAX( 0, nSlot % 8 );
+		int y = nSlot / 8;
+		return Vector4D( x * 0.125f, y * 0.125f, ( x + 1 ) * 0.125f, ( y + 1 ) * 0.125f );
+	}
+	else if ( nShadowRes == NEWLIGHT_SHADOWRES_LOW )
+	{
+		int x = MAX( 0, nSlot % 8 );
+		int y = nSlot / 8;
+		return Vector4D( x * 0.03125f + 0.75f, y * 0.03125f + 0.75f, ( x + 1 ) * 0.03125f + 0.75f, ( y + 1 ) * 0.03125f + 0.75f );
+	}
+	return Vector4D( 0.0f, 0.0f, 0.0f, 0.0f );
+}
+
+Vector4D CNewRenderer::GetAtlasRect( int nIndex, int nGrid )
+{
+	float flSize = 1.0f / nGrid;
+	int x = MAX( 0, nIndex % nGrid );
+	int y = nIndex / nGrid;
+	return Vector4D( x * flSize, y * flSize, ( x + 1 ) * flSize, ( y + 1 ) * flSize );
+}
+
 void CNewRenderer::SetNerf4Ways( bool bEnable )
 {
 	m_nNerf4Ways = bEnable;
@@ -267,6 +317,241 @@ void CNewRenderer::SetDisableGbufferOnRefractions( bool bEnable )
 void CNewRenderer::SetDisableGbufferOnReflections( bool bEnable )
 {
 	m_nGbufferOnReflections = bEnable;
+}
+
+bool CNewRenderer::AllocSpotShadowSlot( newLightShadowFace_t *pFace )
+{
+	switch ( pFace->m_nShadowRes )
+	{
+	case NEWLIGHT_SHADOWRES_LOW:
+		if ( m_FreeShadowSlotsLow.Count() > 0 )
+		{
+			pFace->m_nIndex = m_FreeShadowSlotsLow[0];
+			if ( pFace->m_flShadowRadius < 0.0f )
+				pFace->m_flShadowRadius = m_flShadowRadiusLow;
+			else
+				pFace->m_flShadowRadius = pFace->m_flShadowRadius / (float)m_nShadowAtlasWidth;
+			m_FreeShadowSlotsLow.Remove( 0 );
+			return true;
+		}
+		pFace->m_nShadowType = NEWLIGHT_SHADOW_NONE;
+		Warning( "ShadowMap Slot Allocation for SPOT FAILED!!!!!!!! \n ResType: LOW  FreeSlots: %d \n", m_FreeShadowSlotsLow.Count() );
+		return false;
+	case NEWLIGHT_SHADOWRES_MEDIUM:
+		if ( m_FreeShadowSlotsMedium.Count() > 0 )
+		{
+			pFace->m_nIndex = m_FreeShadowSlotsMedium[0];
+			if ( pFace->m_flShadowRadius < 0.0f )
+				pFace->m_flShadowRadius = m_flShadowRadiusMedium;
+			else
+				pFace->m_flShadowRadius = pFace->m_flShadowRadius / (float)m_nShadowAtlasWidth;
+			m_FreeShadowSlotsMedium.Remove( 0 );
+			return true;
+		}
+		pFace->m_nShadowType = NEWLIGHT_SHADOW_NONE;
+		Warning( "ShadowMap Slot Allocation for SPOT FAILED!!!!!!!! \n ResType: LOW  FreeSlots: %d \n", m_FreeShadowSlotsMedium.Count() );
+		return false;
+	case NEWLIGHT_SHADOWRES_HIGH:
+		if ( m_FreeShadowSlotsHigh.Count() > 0 )
+		{
+			pFace->m_nIndex = m_FreeShadowSlotsHigh[0];
+			if ( pFace->m_flShadowRadius < 0.0f )
+				pFace->m_flShadowRadius = m_flShadowRadiusHigh;
+			else
+				pFace->m_flShadowRadius = pFace->m_flShadowRadius / (float)m_nShadowAtlasWidth;
+			m_FreeShadowSlotsHigh.Remove( 0 );
+			return true;
+		}
+		pFace->m_nShadowType = NEWLIGHT_SHADOW_NONE;
+		Warning( "ShadowMap Slot Allocation for SPOT FAILED!!!!!!!! \n ResType: LOW  FreeSlots: %d \n", m_FreeShadowSlotsHigh.Count() );
+		return false;
+	default:
+		pFace->m_nShadowType = NEWLIGHT_SHADOW_NONE;
+		Warning( "ShadowMap Slot Allocation for SPOT FAILED!!!!!!!! UNKNOWN SHADOW MAP RES TYPE \n" );
+		return false;
+	}
+}
+
+bool CNewRenderer::FreeSpotShadowSlot( newLightShadowFace_t *pFace )
+{
+	switch ( pFace->m_nShadowRes )
+	{
+	case NEWLIGHT_SHADOWRES_LOW:
+		{
+			int nIndex = pFace->m_nIndex;
+			if ( nIndex >= 0 )
+			{
+				m_FreeShadowSlotsLow.AddToTail( nIndex );
+				pFace->m_nIndex = -1;
+			}
+		}
+		break;
+	case NEWLIGHT_SHADOWRES_HIGH:
+		{
+			int nIndex = pFace->m_nIndex;
+			if ( nIndex >= 0 )
+			{
+				m_FreeShadowSlotsHigh.AddToTail( nIndex );
+				pFace->m_nIndex = -1;
+			}
+		}
+		break;
+	case NEWLIGHT_SHADOWRES_MEDIUM:
+		{
+			int nIndex = pFace->m_nIndex;
+			if ( nIndex >= 0 )
+			{
+				m_FreeShadowSlotsMedium.AddToTail( nIndex );
+				pFace->m_nIndex = -1;
+			}
+		}
+		break;
+	default:
+		return false;
+	}
+	return true;
+}
+
+bool CNewRenderer::ClearShadowSlot( newLightShadowFace_t *pFace )
+{
+	pFace->m_nIndex = -1;
+	pFace->m_vecUnknown4c.Init( 1.0f, 1.0f, 1.0f, 1.0f );
+	return true;
+}
+
+bool CNewRenderer::AllocPointShadowSlots( newLightPoint_t *pLight, int nSlots )
+{
+	switch ( pLight->m_Faces[0].m_nShadowRes )
+	{
+	case NEWLIGHT_SHADOWRES_LOW:
+		if ( nSlots > m_FreeShadowSlotsLow.Count() )
+		{
+			for ( int i = 0; i < 6; i++ )
+			{
+				pLight->m_Faces[i].m_nShadowType = NEWLIGHT_SHADOW_NONE;
+			}
+			Warning( "ShadowMap Slot Allocation for PointLight FAILED!!!!!!!! \n ResType: LOW  FreeSlots: %d Requested: %d \n", m_FreeShadowSlotsLow.Count(), nSlots );
+			return false;
+		}
+
+		for ( int i = 0; i < 6; i++ )
+		{
+			if ( pLight->m_Faces[i].m_nShadowType > NEWLIGHT_SHADOW_NONE )
+			{
+				pLight->m_Faces[i].m_nIndex = m_FreeShadowSlotsLow[0];
+				m_FreeShadowSlotsLow.Remove( 0 );
+				pLight->m_Faces[i].m_angAngles = GetCubeFaceAngles( i );
+				if ( pLight->m_Faces[i].m_flShadowRadius < 0.0f )
+					pLight->m_Faces[i].m_flShadowRadius = m_flShadowRadiusLow;
+				else
+					pLight->m_Faces[i].m_flShadowRadius = pLight->m_Faces[i].m_flShadowRadius / (float)m_nShadowAtlasWidth;
+			}
+			else
+			{
+				ClearShadowSlot( &pLight->m_Faces[i] );
+			}
+		}
+		return true;
+	case NEWLIGHT_SHADOWRES_HIGH:
+		if ( nSlots > m_FreeShadowSlotsHigh.Count() )
+		{
+			for ( int i = 0; i < 6; i++ )
+			{
+				pLight->m_Faces[i].m_nShadowType = NEWLIGHT_SHADOW_NONE;
+			}
+			Warning( "ShadowMap Slot Allocation for PointLight FAILED!!!!!!!! \n ResType: HIGH  FreeSlots: %d Requested: %d \n", m_FreeShadowSlotsHigh.Count(), nSlots );
+			return false;
+		}
+
+		for ( int i = 0; i < 6; i++ )
+		{
+			if ( pLight->m_Faces[i].m_nShadowType > NEWLIGHT_SHADOW_NONE )
+			{
+				pLight->m_Faces[i].m_nIndex = m_FreeShadowSlotsHigh[0];
+				m_FreeShadowSlotsHigh.Remove( 0 );
+				pLight->m_Faces[i].m_angAngles = GetCubeFaceAngles( i );
+				if ( pLight->m_Faces[i].m_flShadowRadius < 0.0f )
+					pLight->m_Faces[i].m_flShadowRadius = m_flShadowRadiusHigh;
+				else
+					pLight->m_Faces[i].m_flShadowRadius = pLight->m_Faces[i].m_flShadowRadius / (float)m_nShadowAtlasWidth;
+			}
+			else
+			{
+				ClearShadowSlot( &pLight->m_Faces[i] );
+			}
+		}
+		return true;
+	case NEWLIGHT_SHADOWRES_MEDIUM:
+		if ( nSlots > m_FreeShadowSlotsMedium.Count() )
+		{
+			for ( int i = 0; i < 6; i++ )
+			{
+				pLight->m_Faces[i].m_nShadowType = NEWLIGHT_SHADOW_NONE;
+			}
+			Warning( "ShadowMap Slot Allocation for PointLight FAILED!!!!!!!! \n ResType: Medium  FreeSlots: %d Requested: %d \n", m_FreeShadowSlotsMedium.Count(), nSlots );
+			return false;
+		}
+
+		for ( int i = 0; i < 6; i++ )
+		{
+			if ( pLight->m_Faces[i].m_nShadowType > NEWLIGHT_SHADOW_NONE )
+			{
+				pLight->m_Faces[i].m_nIndex = m_FreeShadowSlotsMedium[0];
+				m_FreeShadowSlotsMedium.Remove( 0 );
+				pLight->m_Faces[i].m_angAngles = GetCubeFaceAngles( i );
+				if ( pLight->m_Faces[i].m_flShadowRadius < 0.0f )
+					pLight->m_Faces[i].m_flShadowRadius = m_flShadowRadiusMedium;
+				else
+					pLight->m_Faces[i].m_flShadowRadius = pLight->m_Faces[i].m_flShadowRadius / (float)m_nShadowAtlasWidth;
+			}
+			else
+			{
+				ClearShadowSlot( &pLight->m_Faces[i] );
+			}
+		}
+		return true;
+	default:
+		for ( int i = 0; i < 6; i++ )
+		{
+			pLight->m_Faces[i].m_nShadowType = NEWLIGHT_SHADOW_NONE;
+		}
+		Warning( "ShadowMap Slot Allocation for PointLight FAILED!!!!!!!! >>>> UNKNOWN SHADOW MAP RES \n" );
+		return false;
+	}
+}
+
+bool CNewRenderer::FreePointShadowSlots( newLightPoint_t *pLight )
+{
+	switch ( pLight->m_Faces[0].m_nShadowRes )
+	{
+	case NEWLIGHT_SHADOWRES_LOW:
+		for ( int i = 0; i < 6; i++ )
+		{
+			int nIndex = pLight->m_Faces[i].m_nIndex;
+			if ( nIndex >= 0 )
+				m_FreeShadowSlotsLow.AddToTail( nIndex );
+		}
+		break;
+	case NEWLIGHT_SHADOWRES_HIGH:
+		for ( int i = 0; i < 6; i++ )
+		{
+			int nIndex = pLight->m_Faces[i].m_nIndex;
+			if ( nIndex >= 0 )
+				m_FreeShadowSlotsHigh.AddToTail( nIndex );
+		}
+		break;
+	case NEWLIGHT_SHADOWRES_MEDIUM:
+		for ( int i = 0; i < 6; i++ )
+		{
+			int nIndex = pLight->m_Faces[i].m_nIndex;
+			if ( nIndex >= 0 )
+				m_FreeShadowSlotsMedium.AddToTail( nIndex );
+		}
+		break;
+	default:
+		return false;
+	}
+	return true;
 }
 
 void CNewRenderer::SetLightEnvProxy( C_BaseEntity *pEntity )
@@ -309,7 +594,454 @@ void CNewRenderer::RemoveDirLight( C_BaseEntity *pEntity )
 	m_pDirLight = NULL;
 }
 
+void CNewRenderer::AddPointLight( newLightPoint_t *pLight )
+{
+	for ( int i = 0; i < 6; i++ )
+	{
+		pLight->m_Faces[i].m_nIndex = -1;
+	}
+
+	if ( nr_shadow_quality.GetInt() == 0 )
+	{
+		for ( int i = 0; i < 6; i++ )
+		{
+			pLight->m_Faces[i].m_nShadowType = NEWLIGHT_SHADOW_NONE;
+			pLight->m_bFaceEnabled[i] = false;
+		}
+		pLight->m_bHasCookie = false;
+	}
+	else if ( nr_shadow_quality.GetInt() < 3 )
+	{
+		pLight->m_bHasCookie = nr_shadow_quality.GetInt() > 1 ? pLight->m_bHasCookie : false;
+		for ( int i = 0; i < 6; i++ )
+		{
+			if ( pLight->m_bFaceEnabled[i] )
+			{
+				newLightShadowFace_t &face = pLight->m_Faces[i];
+				if ( face.m_nShadowType == NEWLIGHT_SHADOW_STATIONARY )
+					face.m_nShadowType = NEWLIGHT_SHADOW_STATIC;
+				if ( nr_shadow_quality.GetInt() < 3 && face.m_nShadowType == NEWLIGHT_SHADOW_DYNAMIC )
+					face.m_nShadowType = NEWLIGHT_SHADOW_NONE;
+			}
+		}
+	}
+
+	for ( int i = 0; i < 6; i++ )
+	{
+		newLightShadowFace_t &face = pLight->m_Faces[i];
+		face.m_pPointLight = pLight;
+		if ( face.m_nShadowType == NEWLIGHT_SHADOW_STATIONARY )
+		{
+			face.m_bState[0] = true;
+			face.m_bState[1] = true;
+			face.m_bState[2] = false;
+			face.m_bState[3] = true;
+			face.m_bState[4] = false;
+		}
+		else if ( face.m_nShadowType == NEWLIGHT_SHADOW_DYNAMIC )
+		{
+			face.m_bState[0] = false;
+			face.m_bState[1] = true;
+			face.m_bState[2] = false;
+			face.m_bState[3] = true;
+			face.m_bState[4] = true;
+		}
+		else if ( face.m_nShadowType == NEWLIGHT_SHADOW_STATIC )
+		{
+			face.m_bState[0] = false;
+			face.m_bState[1] = true;
+			face.m_bState[2] = false;
+			face.m_bState[3] = true;
+			face.m_bState[4] = false;
+		}
+		else
+		{
+			face.m_bState[0] = false;
+			face.m_bState[1] = false;
+			face.m_bState[2] = false;
+			face.m_bState[3] = false;
+			face.m_bState[4] = false;
+		}
+}
+
+	int nShadowedFaces = 0;
+	for ( int i = 0; i < 6; i++ )
+	{
+		if ( pLight->m_Faces[i].m_nShadowType != NEWLIGHT_SHADOW_NONE )
+			nShadowedFaces++;
+	}
+
+	if ( nShadowedFaces > 0 )
+	{
+		pLight->m_bShadowSlotsAssigned = AllocPointShadowSlots( pLight, nShadowedFaces );
+		if ( nr_debug_shadow_print_indices_assignment.GetBool() )
+		{
+			Msg( "NR::AddPoint:- ShadowAssign:%i - %d, %d, %d, %d, %d, %d \n", pLight->m_bShadowSlotsAssigned,
+				pLight->m_Faces[0].m_nIndex, pLight->m_Faces[1].m_nIndex, pLight->m_Faces[2].m_nIndex,
+				pLight->m_Faces[3].m_nIndex, pLight->m_Faces[4].m_nIndex, pLight->m_Faces[5].m_nIndex );
+		}
+	}
+
+	m_PointLights.AddToTail( pLight );
+	pLight->m_bRegistered = true;
+}
+
+void CNewRenderer::RemovePointLight( newLightPoint_t *pLight )
+{
+	if ( pLight->m_Faces[0].m_nShadowType != NEWLIGHT_SHADOW_NONE )
+		FreePointShadowSlots( pLight );
+
+	m_PointLights.FindAndFastRemove( pLight );
+	pLight->m_bRegistered = false;
+
+	for ( int i = 0; i < 6; i++ )
+	{
+		pLight->m_Faces[i].m_nIndex = -1;
+	}
+}
+
+newCodeLight_Point_t *CNewRenderer::CreateCodePointLight( int nQualityLevel )
+{
+	if ( !m_bProceduralLights )
+	{
+		DevMsg( "CodeSpotLight - Procedural Lights ARE OFF \n" );
+		return NULL;
+	}
+	if ( m_nProceduralLightQuality < nQualityLevel )
+	{
+		DevMsg( 2, "CodeSpotLight - Procedural Lights Quality LEvel TOO LOW \n" );
+		return NULL;
+	}
+	if ( m_FreeCodePointLights.Count() <= 0 )
+	{
+		DevMsg( "CodePointLight - No Free Slots \n" );
+		return NULL;
+	}
+
+	int nIndex = m_FreeCodePointLights[0];
+	m_FreeCodePointLights.Remove( 0 );
+	newCodeLight_Point_t *pLight = &m_CodePointLights[nIndex];
+	pLight->Reset();
+	return pLight;
+}
+
 void CNewRenderer::FreeCodePointLight( newCodeLight_Point_t *pLight )
 {
 	m_FreeCodePointLights.AddToTail( pLight->m_nPoolIndex );
+}
+
+void CNewRenderer::AddCodeLight( newCodeLight_Point_t *pLight )
+{
+	if ( !m_bProceduralLights || pLight->m_nQualityLevel > m_nProceduralLightQuality )
+		return;
+
+	for ( int i = 0; i < 6; i++ )
+	{
+		pLight->m_Faces[i].m_nIndex = -1;
+	}
+
+	if ( nr_shadow_quality.GetInt() == 0 )
+	{
+		for ( int i = 0; i < 6; i++ )
+		{
+			pLight->m_bFaceEnabled[i] = false;
+			pLight->m_Faces[i].m_nShadowType = NEWLIGHT_SHADOW_NONE;
+		}
+		pLight->m_bHasCookie = false;
+	}
+	else if ( nr_shadow_quality.GetInt() < 3 )
+	{
+		pLight->m_bHasCookie = nr_shadow_quality.GetInt() > 1 ? pLight->m_bHasCookie : false;
+		for ( int i = 0; i < 6; i++ )
+		{
+			newLightShadowFace_t &face = pLight->m_Faces[i];
+			if ( pLight->m_bFaceEnabled[i] )
+			{
+				if ( face.m_nShadowType == NEWLIGHT_SHADOW_STATIONARY )
+					face.m_nShadowType = NEWLIGHT_SHADOW_STATIC;
+				if ( nr_shadow_quality.GetInt() < 3 && face.m_nShadowType == NEWLIGHT_SHADOW_DYNAMIC )
+					face.m_nShadowType = NEWLIGHT_SHADOW_NONE;
+			}
+			else
+			{
+				face.m_nShadowType = NEWLIGHT_SHADOW_NONE;
+			}
+		}
+	}
+
+	for ( int i = 0; i < 6; i++ )
+	{
+		newLightShadowFace_t &face = pLight->m_Faces[i];
+		face.m_pPointLight = pLight;
+		if ( !pLight->m_bFaceEnabled[i] )
+			face.m_nShadowType = NEWLIGHT_SHADOW_NONE;
+		switch ( face.m_nShadowType )
+		{
+		case NEWLIGHT_SHADOW_STATIONARY:
+			face.m_bState[0] = true;
+			face.m_bState[1] = true;
+			face.m_bState[2] = false;
+			face.m_bState[3] = true;
+			face.m_bState[4] = false;
+			break;
+		case NEWLIGHT_SHADOW_DYNAMIC:
+			face.m_bState[0] = false;
+			face.m_bState[1] = true;
+			face.m_bState[2] = false;
+			face.m_bState[3] = true;
+			face.m_bState[4] = true;
+			break;
+		case NEWLIGHT_SHADOW_STATIC:
+			face.m_bState[0] = false;
+			face.m_bState[1] = true;
+			face.m_bState[2] = false;
+			face.m_bState[3] = true;
+			face.m_bState[4] = false;
+			break;
+		default:
+			face.m_bState[0] = false;
+			face.m_bState[1] = false;
+			face.m_bState[2] = false;
+			face.m_bState[3] = false;
+			face.m_bState[4] = false;
+			break;
+		}
+	}
+
+	int nShadowedFaces = 0;
+	for ( int i = 0; i < 6; i++ )
+	{
+		if ( pLight->m_Faces[i].m_nShadowType != NEWLIGHT_SHADOW_NONE )
+			nShadowedFaces++;
+	}
+
+	if ( nShadowedFaces )
+	{
+		pLight->m_bShadowSlotsAssigned = AllocPointShadowSlots( pLight, nShadowedFaces );
+		if ( nr_debug_shadow_print_indices_assignment.GetBool() )
+		{
+			Msg( "NR::AddCodePoint:- ShadowAssign:%i - %d, %d, %d, %d, %d, %d \n", pLight->m_bShadowSlotsAssigned,
+				pLight->m_Faces[0].m_nIndex, pLight->m_Faces[1].m_nIndex, pLight->m_Faces[2].m_nIndex,
+				pLight->m_Faces[3].m_nIndex, pLight->m_Faces[4].m_nIndex, pLight->m_Faces[5].m_nIndex );
+		}
+	}
+
+	m_PointLightLists[0].AddToTail( pLight );
+	if ( pLight->m_flDieTime > 0.001f )
+		m_PointLightLists[1].AddToTail( pLight );
+	if ( pLight->m_pUnknown7b8 )
+		m_PointLightLists[2].AddToTail( pLight );
+	pLight->m_bRegistered = true;
+}
+
+void CNewRenderer::RemoveCodeLight( newCodeLight_Point_t *pLight )
+{
+	if ( !pLight )
+	{
+#line 2653
+		DevMsg( "%s: %d - Surely, you can't be serious. The ptrLight is nullptr!\nI am serious... and don't call me Shirley.\n\n", __FUNCTION__, __LINE__ );
+		return;
+	}
+
+	if ( pLight->m_Faces[0].m_nShadowType != NEWLIGHT_SHADOW_NONE )
+		FreePointShadowSlots( pLight );
+
+	m_PointLightLists[0].FindAndFastRemove( pLight );
+	m_PointLightLists[1].FindAndFastRemove( pLight );
+	m_PointLightLists[2].FindAndFastRemove( pLight );
+
+	for ( int i = 0; i < 6; i++ )
+	{
+		pLight->m_Faces[i].m_nIndex = -1;
+	}
+	pLight->m_bRegistered = false;
+}
+
+void CNewRenderer::AddSpotLight( newLightSpot_t *pLight )
+{
+	newLightShadowFace_t &face = pLight->m_Face;
+	face.m_nIndex = -1;
+
+	if ( nr_shadow_quality.GetInt() == 0 )
+	{
+		face.m_nShadowType = NEWLIGHT_SHADOW_NONE;
+		pLight->m_bHasCookie = false;
+	}
+	else if ( nr_shadow_quality.GetInt() < 3 )
+	{
+		pLight->m_bHasCookie = nr_shadow_quality.GetInt() > 1 ? pLight->m_bHasCookie : false;
+		if ( face.m_nShadowType == NEWLIGHT_SHADOW_STATIONARY )
+			face.m_nShadowType = NEWLIGHT_SHADOW_STATIC;
+		if ( nr_shadow_quality.GetInt() < 3 && face.m_nShadowType == NEWLIGHT_SHADOW_DYNAMIC )
+			face.m_nShadowType = NEWLIGHT_SHADOW_NONE;
+	}
+
+	face.m_pSpotLight = pLight;
+	switch ( face.m_nShadowType )
+	{
+	case NEWLIGHT_SHADOW_STATIONARY:
+		face.m_bState[0] = true;
+		face.m_bState[1] = true;
+		face.m_bState[2] = false;
+		face.m_bState[3] = true;
+		face.m_bState[4] = false;
+		break;
+	case NEWLIGHT_SHADOW_DYNAMIC:
+		face.m_bState[0] = false;
+		face.m_bState[1] = true;
+		face.m_bState[2] = false;
+		face.m_bState[3] = true;
+		face.m_bState[4] = true;
+		break;
+	case NEWLIGHT_SHADOW_STATIC:
+		face.m_bState[0] = false;
+		face.m_bState[1] = true;
+		face.m_bState[2] = false;
+		face.m_bState[3] = true;
+		face.m_bState[4] = false;
+		break;
+	default:
+		face.m_bState[0] = false;
+		face.m_bState[1] = false;
+		face.m_bState[2] = false;
+		face.m_bState[3] = false;
+		face.m_bState[4] = false;
+		break;
+	}
+
+	if ( face.m_nShadowType != NEWLIGHT_SHADOW_NONE )
+	{
+		pLight->m_bShadowSlotsAssigned = AllocSpotShadowSlot( &face );
+		if ( nr_debug_shadow_print_indices_assignment.GetBool() )
+		{
+			Msg( "NR::AddSpot:- ShadowAssign:%i - %d \n", pLight->m_bShadowSlotsAssigned, face.m_nIndex );
+		}
+	}
+
+	m_SpotLights.AddToTail( pLight );
+	pLight->m_bRegistered = true;
+}
+
+void CNewRenderer::RemoveSpotLight( newLightSpot_t *pLight )
+{
+	if ( pLight->m_Face.m_nShadowType != NEWLIGHT_SHADOW_NONE )
+		FreeSpotShadowSlot( &pLight->m_Face );
+
+	m_SpotLights.FindAndFastRemove( pLight );
+	pLight->m_bRegistered = false;
+	pLight->m_Face.m_nIndex = -1;
+}
+
+newCodeLight_Spot_t *CNewRenderer::CreateCodeSpotLight( int nQualityLevel )
+{
+	if ( !m_bProceduralLights )
+	{
+		DevMsg( "CodeSpotLight - Procedural Lights ARE OFF \n" );
+		return NULL;
+	}
+	if ( m_nProceduralLightQuality < nQualityLevel )
+	{
+		DevMsg( 2, "CodeSpotLight - Procedural Lights Quality LEvel TOO LOW \n" );
+		return NULL;
+	}
+	if ( m_FreeCodeSpotLights.Count() <= 0 )
+	{
+		DevMsg( "CodeSpotLight - No Free Slots \n" );
+		return NULL;
+	}
+
+	int nIndex = m_FreeCodeSpotLights[0];
+	m_FreeCodeSpotLights.Remove( 0 );
+	newCodeLight_Spot_t *pLight = &m_CodeSpotLights[nIndex];
+	pLight->Reset();
+	return pLight;
+}
+
+void CNewRenderer::FreeCodeSpotLight( newCodeLight_Spot_t *pLight )
+{
+	m_FreeCodeSpotLights.AddToTail( pLight->m_nPoolIndex );
+}
+
+void CNewRenderer::AddCodeSpotLight( newCodeLight_Spot_t *pLight )
+{
+	if ( !m_bProceduralLights || pLight->m_nQualityLevel > m_nProceduralLightQuality )
+		return;
+
+	newLightShadowFace_t &face = pLight->m_Face;
+	face.m_nIndex = -1;
+
+	if ( nr_shadow_quality.GetInt() == 0 )
+	{
+		face.m_nShadowType = NEWLIGHT_SHADOW_NONE;
+		pLight->m_bHasCookie = false;
+	}
+	else if ( nr_shadow_quality.GetInt() < 3 )
+	{
+		pLight->m_bHasCookie = nr_shadow_quality.GetInt() > 1 ? pLight->m_bHasCookie : false;
+		if ( face.m_nShadowType == NEWLIGHT_SHADOW_STATIONARY )
+			face.m_nShadowType = NEWLIGHT_SHADOW_STATIC;
+		if ( nr_shadow_quality.GetInt() < 3 && face.m_nShadowType == NEWLIGHT_SHADOW_DYNAMIC )
+			face.m_nShadowType = NEWLIGHT_SHADOW_NONE;
+	}
+
+	face.m_pSpotLight = pLight;
+	switch ( face.m_nShadowType )
+	{
+	case NEWLIGHT_SHADOW_STATIONARY:
+		face.m_bState[0] = true;
+		face.m_bState[1] = true;
+		face.m_bState[2] = false;
+		face.m_bState[3] = true;
+		face.m_bState[4] = false;
+		break;
+	case NEWLIGHT_SHADOW_DYNAMIC:
+		face.m_bState[0] = false;
+		face.m_bState[1] = true;
+		face.m_bState[2] = false;
+		face.m_bState[3] = true;
+		face.m_bState[4] = true;
+		break;
+	case NEWLIGHT_SHADOW_STATIC:
+		face.m_bState[0] = false;
+		face.m_bState[1] = true;
+		face.m_bState[2] = false;
+		face.m_bState[3] = true;
+		face.m_bState[4] = false;
+		break;
+	default:
+		face.m_bState[0] = false;
+		face.m_bState[1] = false;
+		face.m_bState[2] = false;
+		face.m_bState[3] = false;
+		face.m_bState[4] = false;
+		break;
+	}
+
+	if ( face.m_nShadowType != NEWLIGHT_SHADOW_NONE )
+	{
+		pLight->m_bShadowSlotsAssigned = AllocSpotShadowSlot( &face );
+		if ( nr_debug_shadow_print_indices_assignment.GetBool() )
+		{
+			Msg( "NR::AddCodeSpot:- ShadowAssign:%i - %d \n", pLight->m_bShadowSlotsAssigned, face.m_nIndex );
+		}
+	}
+
+	m_SpotLightLists[0].AddToTail( pLight );
+	if ( pLight->m_flDieTime > 0.001f )
+		m_SpotLightLists[1].AddToTail( pLight );
+	if ( pLight->m_pUnknown4ac )
+		m_SpotLightLists[2].AddToTail( pLight );
+	pLight->m_bRegistered = true;
+}
+
+void CNewRenderer::RemoveCodeSpotLight( newCodeLight_Spot_t *pLight )
+{
+	if ( pLight->m_Face.m_nShadowType != NEWLIGHT_SHADOW_NONE )
+		FreeSpotShadowSlot( &pLight->m_Face );
+
+	m_SpotLightLists[0].FindAndFastRemove( pLight );
+	m_SpotLightLists[1].FindAndFastRemove( pLight );
+	m_SpotLightLists[2].FindAndFastRemove( pLight );
+	pLight->m_bRegistered = false;
+	pLight->m_Face.m_nIndex = -1;
 }
