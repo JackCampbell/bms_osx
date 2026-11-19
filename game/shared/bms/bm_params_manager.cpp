@@ -211,6 +211,10 @@ IParamsManager *GetParamsManager( void )
 static void ParamsReload_f( void )
 {
 	GetParamsManager()->Reload();
+#ifdef CLIENT_DLL
+	engine->ClientCmd( "params_reload_server" );
+#endif
+#line 214
 }
 
 #ifdef CLIENT_DLL
@@ -238,8 +242,9 @@ ParamsHandle_t CParamsManager::LoadParamsInstance( const char *pszName, CUtlBuff
 {
 	DECLARE_DMX_CONTEXT();
 
-	CDmxElement *pRoot = NULL;
-	if ( !UnserializeDMX( buf, &pRoot, pszName ) || !pRoot )
+	CDmxElement *pRoot;
+	bool bOK = UnserializeDMX( buf, &pRoot, pszName );
+	if ( !pRoot || !bOK )
 	{
 		Warning( "Unable to read params definition '%s'! Invalid Buffer!\n", pszName );
 		return m_Instances.InvalidIndex();

@@ -78,6 +78,7 @@ public:
 	const char		*IdToSoundname( StreakSounds sound );
 	StreakSounds	SoundnameToId( const char *pszSoundname, bool bStripPrefix );
 
+	bool			LoadTeamVoicePack( int iTeam );
 	bool			LoadVoicePack( const char *pszFile );
 
 private:

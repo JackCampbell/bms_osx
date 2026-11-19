@@ -64,6 +64,8 @@ MOVED = {71: (0x2b79f0, 0x2bb810), 36: (0x2988b0, 0x2989d0), 24: (0x27e0d0, 0x27
          55: (0x2a4770, 0x2a47b0)}
 # TUs owned by the lane but not in the brief's list: 71 from 08:33 (COMMON.md Lanes).
 EXTRA_TUS = [(71, 'game/client/bms/tentacle_spine_solver.cpp')]
+# Manifest entries that are alignment padding, not functions.
+NOT_FUNCTIONS = {0x2a3181}
 
 
 def lane_tus():
@@ -146,6 +148,8 @@ def main():
         rows = []
         for addr_s, size, mname, conf, ev in t['functions']:
             addr = int(addr_s, 16)
+            if addr in NOT_FUNCTIONS:
+                continue
             rb = retail_bytes(R, addr, size)
             loose = [f for f in bysize.get(size, []) if masked_eq(rb, f['code'], f['mask'])]
             hit = next((f for f in loose if strict_exact(R, f, addr, rb)), None)
