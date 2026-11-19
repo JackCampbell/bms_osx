@@ -1371,7 +1371,7 @@ void LensflareRotatePoint( float flCenterX, float flCenterY, float flAngle, Vect
 	vecOut = vecPoint;
 }
 
-void C_Lensflare::DrawFlareQuad( IMaterial *pMaterial, int x, int y, int w, int h, const color32 &color, float flAngle )
+void C_Lensflare::DrawFlareQuad( IMaterial *pMaterial, int x, int y, int w, int h, const unsigned char *color, float flAngle )
 {
 	CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
 
@@ -1412,7 +1412,7 @@ void C_Lensflare::DrawFlareQuad( IMaterial *pMaterial, int x, int y, int w, int 
 		LensflareRotatePoint( flCenterX, flBottom, flAngle, vecPoint, vecRotated );
 
 		meshBuilder.Position3f( vecRotated.x, vecRotated.y, 0.0f );
-		meshBuilder.Color4ubv( (const unsigned char *)&color );
+		meshBuilder.Color4ubv( color );
 		meshBuilder.Normal3f( 0.0f, 0.0f, 1.0f );
 		meshBuilder.TexCoord2f( 0, ( i == 0 || i == 3 ) ? 0.0f : 1.0f, ( i & 2 ) ? 1.0f : 0.0f );
 		meshBuilder.TangentS3f( 0.0f, 1.0f, 0.0f );
@@ -1471,8 +1471,8 @@ void C_Lensflare::DrawFlare( float flBrightness, Vector vecOrigin, LensflareData
 	if ( flIntensity <= 0.0f )
 		flIntensity = 0.0f;
 
-	color32 drawColor;
-	drawColor.a = 255;
+	unsigned char drawColor[4];
+	drawColor[3] = 255;
 
 	float flY = ( vecScreen.y - vecFlare.y ) - flPos * dy;
 
@@ -1486,9 +1486,9 @@ void C_Lensflare::DrawFlare( float flBrightness, Vector vecOrigin, LensflareData
 		g = 255.0f;
 	if ( b >= 255.0f )
 		b = 255.0f;
-	drawColor.r = (int)r;
-	drawColor.g = (int)g;
-	drawColor.b = (int)b;
+	drawColor[0] = (int)r;
+	drawColor[1] = (int)g;
+	drawColor[2] = (int)b;
 
 	float flAngle = 0.0f;
 	float flWidth, flHeight;

@@ -71,6 +71,8 @@ public:
 	virtual bool			ShouldCollide( int collisionGroup, int contentsMask ) const;
 	virtual void			SharedSpawn();
 	virtual void			UpdateStepSound( surfacedata_t *psurface, const Vector &vecOrigin, const Vector &vecVelocity );
+	virtual void			FireBullets( const FireBulletsInfo_t &info );
+	virtual void			ItemPostFrame( void );
 	virtual void			CalcViewRoll( QAngle& eyeAngles );
 	virtual void			ExitLadder();
 	virtual void			CalcPlayerView( Vector& eyeOrigin, QAngle& eyeAngles, float& fov );
