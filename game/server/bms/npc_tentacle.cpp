@@ -114,7 +114,10 @@ int CNPC_Tentacle::SelectSchedule( void )
 	if ( !pPlayer )
 		return SCHED_TENTACLE_IDLE;
 
-	return ( ( pPlayer->GetAbsOrigin() - GetAbsOrigin() ).Length2D() > 600.0f ) ? SCHED_TENTACLE_IDLE : SCHED_TENTACLE_ATTACK_RANDOM;
+	if ( ( pPlayer->GetAbsOrigin() - GetAbsOrigin() ).Length2D() > 600.0f )
+		return SCHED_TENTACLE_IDLE;
+
+	return SCHED_TENTACLE_ATTACK_RANDOM;
 }
 
 bool CNPC_Tentacle::CreateVPhysics( void )
