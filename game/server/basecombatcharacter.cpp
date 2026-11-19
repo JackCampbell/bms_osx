@@ -2747,17 +2747,19 @@ Vector CBaseCombatCharacter::Weapon_ShootPosition( )
 
 	AngleVectors( GetAbsAngles(), &forward, &right, &up );
 
-	Vector vecSrc = GetAbsOrigin() 
+	Vector vecHackedSrc = GetAbsOrigin() 
 					+ forward * m_HackedGunPos.y 
 					+ right * m_HackedGunPos.x 
 					+ up * m_HackedGunPos.z;
 
+	Vector vecSrc = vecHackedSrc;
+#line 2761
 	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
 	if ( pWeapon && IsNPC() )
 	{
-		Vector vecMuzzle;
-		if ( pWeapon->GetAttachment( "muzzle", vecMuzzle ) )
-			return vecMuzzle;
+		if ( !pWeapon->GetAttachment( "muzzle", vecSrc ) )
+			vecSrc = vecHackedSrc;
+#line 2767
 	}
 
 #line 2761
