@@ -7,9 +7,14 @@
 #include "cbase.h"
 #include "bms_weapon_base.h"
 #include "bms_shareddefs.h"
+#include "in_buttons.h"
+#include "gamerules.h"
+#include "te_bullet.h"
 
 #ifndef CLIENT_DLL
+#include "bms_player.h"
 #include "ai_basenpc.h"
+#include "soundent.h"
 #else
 #include "c_bms_player.h"
 #include "vgui/ISurface.h"
@@ -55,7 +60,22 @@ public:
 
 	virtual bool	Reload( void )
 	{
-		return BaseClass::Reload();
+		if ( m_iClip1 >= GetMaxClip1() )
+			return false;
+
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( !pPlayer )
+			return false;
+
+		if ( !pPlayer->GetAmmoCount( GetPrimaryAmmoType() ) )
+			return false;
+
+		pPlayer->RemoveAmmo( 1, GetPrimaryAmmoType() );
+		SendWeaponAnimResetAttack( ACT_VM_RELOAD, 0.0f );
+		int iClip = m_iClip1 + 1;
+		m_iClip1.GetForModify() = iClip;
+		pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
+		return true;
 	}
 
 #ifdef CLIENT_DLL
@@ -75,23 +95,200 @@ public:
 
 	virtual void	PrimaryAttack( void )
 	{
-		BaseClass::PrimaryAttack();
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( pPlayer )
+		{
+			int nShells = MIN( m_iClip1, 1 );
+
+			Vector vecSrc = pPlayer->Weapon_ShootPosition();
+			QAngle angAim;
+#ifndef CLIENT_DLL
+			pPlayer->GetAimAngles( angAim );
+#else
+			angAim = pPlayer->EyeAngles();
+#endif
+			FireWeaponBullets( pPlayer, vecSrc, angAim, GetWeaponID(), WEAPON_ATTACK_PRIMARY, CBaseEntity::GetPredictionRandomSeed( true ) );
+
+#ifndef CLIENT_DLL
+			if ( GetOwner() )
+				CSoundEnt::InsertSound( SOUND_COMBAT, GetOwner()->GetAbsOrigin(), 512, 0.1f, GetOwner() );
+#endif
+
+			pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_PRIMARY );
+
+			m_iClip1 -= nShells;
+			if ( m_iClip1 > 0 )
+				m_nButtons |= IN_WEAPON1;
+
+			AddViewKick( WEAPON_ATTACK_PRIMARY, 1.0f );
+#ifndef CLIENT_DLL
+			pPlayer->OnMyWeaponFired( this );
+#endif
+		}
+
+		WeaponSound( SINGLE );
+		SendWeaponAnimResetAttack( ACT_VM_PRIMARYATTACK, 0.0f );
 	}
 
 	virtual void	SecondaryAttack( void )
 	{
-		BaseClass::SecondaryAttack();
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( pPlayer )
+		{
+			int nShells = MIN( m_iClip1, 2 );
+
+			Vector vecSrc = pPlayer->Weapon_ShootPosition();
+			QAngle angAim;
+#ifndef CLIENT_DLL
+			pPlayer->GetAimAngles( angAim );
+#else
+			angAim = pPlayer->EyeAngles();
+#endif
+			FireWeaponBullets( pPlayer, vecSrc, angAim, GetWeaponID(), WEAPON_ATTACK_SECONDARY, CBaseEntity::GetPredictionRandomSeed( true ) );
+
+#ifndef CLIENT_DLL
+			if ( GetOwner() )
+				CSoundEnt::InsertSound( SOUND_COMBAT, GetOwner()->GetAbsOrigin(), 512, 0.1f, GetOwner() );
+#endif
+
+			pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_PRIMARY );
+
+			m_iClip1 -= nShells;
+			if ( m_iClip1 > 0 )
+				m_nButtons |= IN_WEAPON1;
+
+			AddViewKick( WEAPON_ATTACK_SECONDARY, 1.0f );
+#ifndef CLIENT_DLL
+			pPlayer->OnMyWeaponFired( this );
+#endif
+		}
+
+		WeaponSound( WPN_DOUBLE );
+		SendWeaponAnimResetAttack( ACT_VM_SECONDARYATTACK, 0.0f );
+	}
+
+	void			StartReload( void )
+	{
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( !pPlayer )
+			return;
+
+		if ( m_iClip1 < GetMaxClip1() && pPlayer->GetAmmoCount( GetPrimaryAmmoType() ) )
+		{
+			SendWeaponAnimResetAttack( ACT_SHOTGUN_RELOAD_START, 0.0f );
+			m_bInReload = true;
+			if ( m_iClip1 == 0 )
+				m_nButtons |= IN_WEAPON1;
+		}
+		else if ( m_iClip1 == 0 )
+		{
+			pPlayer->SetSuitUpdate( "!HEV_AMO0", FALSE, 0 );
+			pPlayer->SwitchToNextBestWeapon( this );
+		}
+
+		m_nButtons &= ~IN_RELOAD;
+		m_nButtons &= ~( IN_ATTACK | IN_ATTACK2 );
 	}
 
 	virtual void	ItemPostFrame( void )
 	{
-		BaseClass::ItemPostFrame();
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( !pPlayer )
+			return;
+
+		if ( !m_bInReload )
+		{
+			if ( m_flNextPrimaryAttack > gpGlobals->curtime )
+				return;
+
+			if ( pPlayer->m_nButtons )
+				ResetFidgetTime();
+
+			if ( m_nButtons & IN_WEAPON1 )
+			{
+				SendWeaponAnimResetAttack( ACT_SHOTGUN_PUMP, 0.0f );
+				m_nButtons &= ~IN_WEAPON1;
+				return;
+			}
+
+			m_nButtons |= pPlayer->m_nButtons;
+
+			if ( ( m_nButtons & IN_RELOAD ) || m_iClip1 <= 0 )
+			{
+				StartReload();
+				return;
+			}
+
+			if ( !( m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) ) )
+			{
+				WeaponIdle();
+				return;
+			}
+
+			void ( CWeapon_Shotgun::*pfnAttack )( void ) = &CWeapon_Shotgun::PrimaryAttack;
+			if ( m_nButtons & IN_ATTACK2 )
+				pfnAttack = ( m_iClip1 != 1 ) ? &CWeapon_Shotgun::SecondaryAttack : &CWeapon_Shotgun::PrimaryAttack;
+
+			m_nButtons &= ~( IN_ATTACK | IN_ATTACK2 );
+
+			if ( m_iClip1 <= 0 )
+			{
+				StartReload();
+				return;
+			}
+
+			if ( pPlayer->GetWaterLevel() < WL_Eyes || m_bFiresUnderwater )
+				( this->*pfnAttack )();
+			else
+				SetNextPrimaryAttack( gpGlobals->curtime + 0.2, false );
+			return;
+		}
+
+		int nAttack = pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 );
+		if ( nAttack && m_iClip1 != 0 )
+		{
+			m_nButtons |= nAttack;
+			if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+			{
+				SetNextPrimaryAttack( gpGlobals->curtime, false );
+				m_bInReload = false;
+				return;
+			}
+		}
+		else
+		{
+			if ( m_flNextPrimaryAttack > gpGlobals->curtime )
+				return;
+
+			if ( Reload() )
+				return;
+		}
+
+		FinishReload();
 	}
 
 #ifndef CLIENT_DLL
 	virtual void	PrimaryAttackNPC( void )
 	{
-		BaseClass::PrimaryAttackNPC();
+		CAI_BaseNPC *pNPC = GetOwner()->MyNPCPointer();
+		if ( !pNPC )
+			return;
+
+		WeaponSound( SINGLE_NPC );
+
+		Vector vecShootOrigin = pNPC->Weapon_ShootPosition();
+		QAngle angShoot;
+		Vector vecShootDir = pNPC->GetActualShootTrajectory( vecShootOrigin );
+		VectorAngles( vecShootDir, angShoot );
+
+		FireWeaponBullets( pNPC, vecShootOrigin, angShoot, GetWeaponID(), WEAPON_ATTACK_PRIMARY, CBaseEntity::GetPredictionRandomSeed( true ) );
+
+		pNPC->DoMuzzleFlash();
+
+		CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_CONTEXT_GUNFIRE, pNPC->GetAbsOrigin(), SOUNDENT_VOLUME_MACHINEGUN, 0.2f, pNPC, SOUNDENT_CHANNEL_WEAPON, pNPC->GetEnemy() );
+
+		int iClip = m_iClip1 - 1;
+		m_iClip1.GetForModify() = iClip;
 	}
 #endif
 
