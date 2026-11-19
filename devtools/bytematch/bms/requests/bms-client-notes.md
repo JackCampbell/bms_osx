@@ -428,3 +428,4 @@ before acting; links >= 625 are static-library members and not listed.
   `CNetGraphPanel::DrawSvFrameRate(vrect_t, svframerate_t*, int, int, int)`, 0x671630 `CNewPostProcess::DrawLensflares(CViewSetup const&)`,
   0x708930 `CViewRender::UpdateDeferredShadowDepthTexture(ITexture*, ITexture*, CViewSetup const&, bool x8)`,
   0x708c40 `CViewRender::UpdateDepthTexture`; 0x7083b0/0x708c40 take two trailing bools.
+- **symbols:** 0x4c1fb0 is `C_BaseEntity::Teleport(Vector const*, QAngle const*, Vector const*)` (map: `UnknownVirtual215`, taken from our old stub); byte-exact from this lane's dae9c836.
