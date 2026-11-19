@@ -543,6 +543,9 @@ public:
 	// Frame time between two calls ("WholeScene"), printed when nr_fps_spam > 0
 	static void UpdateWholeSceneStats();
 
+	// Shadow atlas updates of the frame (CViewRender::RenderView)
+	void	RenderShadows();
+
 	// Flashlight shadow map (IViewRender::UpdateDeferredShadowDepthTexture)
 	void	RenderFlashlightShadowMap();
 
