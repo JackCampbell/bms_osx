@@ -216,6 +216,33 @@ void CNewRenderer::PostInit()
 	DevMsg( "CNewRenderer::PostInit\n" );
 }
 
+void CNewRenderer::LevelInitPreEntity()
+{
+	DevMsg( "CNewRenderer::LevelInitPreEntity\n" );
+
+	CMatRenderContextPtr pRenderContext( materials );
+	if ( !pRenderContext )
+	{
+		m_bUnknown40c = false;
+		return;
+	}
+
+	SetupRendererCaps();
+	if ( m_bUnknown40c )
+		SetupDeferredLighting();
+	if ( !m_bUnknown40a )
+		SetupShadowAtlas();
+
+	m_bUnknown416 = true;
+	materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
+	materials->BeginRenderTargetAllocation();
+	InitGBufferRenderTargets( materials );
+	InitShadowRenderTargets( materials );
+	materials->EndRenderTargetAllocation();
+	materials->FinishRenderTargetAllocation();
+	m_bUnknown408 = true;
+}
+
 void CNewRenderer::LevelInitPostEntity()
 {
 	DevMsg( "CNewRenderer::LevelInitPostEntity\n" );

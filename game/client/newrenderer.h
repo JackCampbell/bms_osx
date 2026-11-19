@@ -406,6 +406,11 @@ public:
 	void	DrawEditorSelection( const CViewSetup &view, bool bDraw, int nPass );
 
 private:
+	void	SetupRendererCaps();
+	void	SetupDeferredLighting();
+	void	SetupShadowAtlas();
+	void	InitGBufferRenderTargets( IMaterialSystem *pMaterialSystem );
+
 	// Shadow atlas: render targets and the free slot lists of each slot size
 	bool	InitShadowRenderTargets( IMaterialSystem *pMaterialSystem );
 	void	ShutdownShadowRenderTargets();
@@ -432,7 +437,7 @@ private:
 	GPU_GBufferState_t m_GBufferState;			// 0x20
 	bool		m_bUnknown408;					// 0x408
 	bool		m_bUnknown409;					// 0x409
-	byte		m_Unknown40a;
+	bool		m_bUnknown40a;					// 0x40a
 	bool		m_bLightMeshesReady;			// 0x40b
 	bool		m_bUnknown40c;					// 0x40c
 	bool		m_bProceduralLights;			// 0x40d
