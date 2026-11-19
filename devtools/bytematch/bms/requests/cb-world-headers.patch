@@ -1,25 +1,13 @@
-diff --git a/public/networkvar.h b/public/networkvar.h
-index 1bebb9d0..ab29174b 100644
---- a/public/networkvar.h
-+++ b/public/networkvar.h
-@@ -319,6 +319,11 @@ protected:
- 	{
- 		Changer::NetworkStateChanged( this );
- 	}
-+
-+	inline void NetworkStateChanged( void *pVar )
-+	{
-+		Changer::NetworkStateChanged( pVar );
-+	}
- };
- 
- 
-@@ -448,7 +453,7 @@ private:
+diff --git a/public/networkvar_vector.h b/public/networkvar_vector.h
+index 1a388099..ae11deb2 100644
+--- a/public/networkvar_vector.h
++++ b/public/networkvar_vector.h
+@@ -122,7 +122,7 @@ protected:
  	{
  		if ( out != in ) 
  		{
--			CNetworkVectorBase<Type,Changer>::NetworkStateChanged();
-+			CNetworkVectorBase<Type,Changer>::NetworkStateChanged( &out );
+-			this->NetworkStateChanged();
++			this->NetworkStateChanged( &out );
  			out = in;
  		}
  	}

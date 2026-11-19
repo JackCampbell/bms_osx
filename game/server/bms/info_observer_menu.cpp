@@ -78,7 +78,6 @@ public:
 
 		m_bSwitch.GetForModify() = !m_bSwitch;
 
-		float flDelay = 0.5f;
 		if ( m_bSwitch )
 		{
 			m_hCurrentMenu = gEntList.FindEntityByClassname( m_hCurrentMenu, "info_observer_menu" );
@@ -93,8 +92,8 @@ public:
 
 			CInfoObserverMenu *pMenu = dynamic_cast< CInfoObserverMenu * >( m_hCurrentMenu.Get() );
 			m_nID = pMenu->m_iObserverId;
-			m_vPos = pMenu->GetAbsOrigin();
-			m_vAng = pMenu->GetAbsAngles();
+			m_vPos.Set( pMenu->GetAbsOrigin() );
+			m_vAng.Set( pMenu->GetAbsAngles() );
 
 			for ( int i = 0; i < gpGlobals->maxClients; i++ )
 			{
@@ -108,10 +107,12 @@ public:
 
 			Msg( "Moving to info_observer_menu (id = %d)\n", pMenu->m_iObserverId );
 
-			flDelay = 7.0f;
+			SetNextThink( gpGlobals->curtime + 7.0f );
 		}
-
-		SetNextThink( gpGlobals->curtime + flDelay );
+		else
+		{
+			SetNextThink( gpGlobals->curtime + 0.5f );
+		}
 	}
 
 	virtual void UpdateOnRemove()
@@ -134,8 +135,8 @@ public:
 	}
 
 private:
-	CNetworkVector( m_vPos );
-	CNetworkQAngle( m_vAng );
+	CNetworkVar( Vector, m_vPos );
+	CNetworkVar( QAngle, m_vAng );
 	CNetworkVar( int, m_nID );
 	CNetworkVar( bool, m_bSwitch );
 
