@@ -54,14 +54,16 @@ public:
 
 	void SetTransparency( bool bTransparent );
 
+	void SetAcceptsInput( bool bAcceptsInput ) { m_bAcceptsInput = bAcceptsInput; }
+
 	virtual int UpdateTransmitState( void );
 	virtual int ShouldTransmit( const CCheckTransmitInfo *pInfo );
 
 	void SetPlayerOwner( CBasePlayer *pPlayer, bool bOwnerOnlyInput = false );
 
-private:
 	void SetAttachmentIndex( int nIndex );
  	void SetPanelName( const char *pPanelName );
+private:
 	void InputSetActive( inputdata_t &inputdata );
 	void InputSetInactive( inputdata_t &inputdata );
 

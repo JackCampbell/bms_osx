@@ -221,3 +221,65 @@ const char *GetLanguageVGUILocalization( ELanguage eLang )
 	return s_LanguageNames[0].m_pchVGUILocalizationName;
 }
 
+static const ELanguage s_BMSLanguages[] =
+{
+	k_Lang_English,
+	k_Lang_German,
+	k_Lang_French,
+	k_Lang_Italian,
+	k_Lang_Korean,
+	k_Lang_Spanish,
+	k_Lang_Simplified_Chinese,
+	k_Lang_Traditional_Chinese,
+	k_Lang_Russian,
+	k_Lang_Thai,
+	k_Lang_Japanese,
+	k_Lang_Portuguese,
+	k_Lang_Polish,
+	k_Lang_Danish,
+	k_Lang_Dutch,
+	k_Lang_Finnish,
+	k_Lang_Norwegian,
+	k_Lang_Swedish,
+	k_Lang_Romanian,
+	k_Lang_Turkish,
+	k_Lang_Hungarian,
+	k_Lang_Czech,
+	k_Lang_Brazilian,
+	k_Lang_Bulgarian,
+	k_Lang_Greek,
+	k_Lang_Ukrainian,
+	k_Lang_Mexican_Spanish,
+	k_Lang_Indonesian,
+	k_Lang_Lithuanian,
+	k_Lang_Vietnamese,
+	k_Lang_Arabic,
+};
+
+//-----------------------------------------------------------------------------
+// Purpose: find a language Black Mesa ships by its short name
+//-----------------------------------------------------------------------------
+ELanguage GetBMSLanguageForVGUILocalizationName( const char *pchName )
+{
+	for ( const ELanguage &eLang : s_BMSLanguages )
+	{
+		if ( !Q_stricmp( pchName, GetLanguageShortName( eLang ) ) )
+			return eLang;
+	}
+
+	return k_Lang_English;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: is this short name one of the languages Black Mesa ships
+//-----------------------------------------------------------------------------
+bool IsLanguageSupportedBMS( const char *pchName )
+{
+	for ( const ELanguage &eLang : s_BMSLanguages )
+	{
+		if ( !Q_stricmp( pchName, GetLanguageShortName( eLang ) ) )
+			return true;
+	}
+
+	return false;
+}

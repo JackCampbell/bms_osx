@@ -288,9 +288,9 @@ int UTIL_EntitiesInBox( const Vector &mins, const Vector &maxs, CFlaggedEntities
 	return pEnum->GetCount();
 }
 
-int UTIL_EntitiesAlongRay( const Ray_t &ray, CFlaggedEntitiesEnum *pEnum )
+int UTIL_EntitiesAlongRay( const Ray_t &ray, CFlaggedEntitiesEnum *pEnum, int nPartitionMask )
 {
-	partition->EnumerateElementsAlongRay( PARTITION_ENGINE_NON_STATIC_EDICTS, ray, false, pEnum );
+	partition->EnumerateElementsAlongRay( nPartitionMask, ray, false, pEnum );
 	return pEnum->GetCount();
 }
 

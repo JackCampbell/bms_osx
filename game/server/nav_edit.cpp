@@ -547,6 +547,9 @@ void StepAlongClimbableSurface( Vector &pos, const Vector &increment, const Vect
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavBuildLadder( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	if ( !IsEditMode( NORMAL ) || !m_climbableSurface )
 	{
 		return;
@@ -1140,6 +1143,9 @@ void CNavMesh::SetMarkedArea( CNavArea *area )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavDelete( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -1241,6 +1247,9 @@ public:
 //-------------------------------------------------------------------------------------------------------------- 
 void CNavMesh::CommandNavDeleteMarked( void ) 
 { 
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost(); 
 	if (player == NULL) 
 		return; 
@@ -1281,6 +1290,9 @@ void CNavMesh::CommandNavDeleteMarked( void )
  */
 void CNavMesh::CommandNavFloodSelect( const CCommand &args )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -1327,6 +1339,9 @@ void CNavMesh::CommandNavFloodSelect( const CCommand &args )
 */
 void CNavMesh::CommandNavToggleSelectedSet( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -1370,6 +1385,9 @@ void CNavMesh::CommandNavToggleSelectedSet( void )
 */
 void CNavMesh::CommandNavStoreSelectedSet( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -1394,6 +1412,9 @@ void CNavMesh::CommandNavStoreSelectedSet( void )
 */
 void CNavMesh::CommandNavRecallSelectedSet( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -1424,6 +1445,9 @@ void CNavMesh::CommandNavRecallSelectedSet( void )
  */
 void CNavMesh::CommandNavAddToSelectedSet( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -1446,6 +1470,9 @@ void CNavMesh::CommandNavAddToSelectedSet( void )
 */
 void CNavMesh::CommandNavAddToSelectedSetByID( const CCommand &args )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -1473,6 +1500,9 @@ void CNavMesh::CommandNavAddToSelectedSetByID( const CCommand &args )
  */
 void CNavMesh::CommandNavRemoveFromSelectedSet( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -1496,6 +1526,9 @@ void CNavMesh::CommandNavRemoveFromSelectedSet( void )
 */
 void CNavMesh::CommandNavToggleInSelectedSet( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -1526,6 +1559,9 @@ void CNavMesh::CommandNavToggleInSelectedSet( void )
  */
 void CNavMesh::CommandNavClearSelectedSet( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -1544,6 +1580,9 @@ void CNavMesh::CommandNavClearSelectedSet( void )
  */
 void CNavMesh::CommandNavBeginSelecting( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -1564,6 +1603,9 @@ void CNavMesh::CommandNavBeginSelecting( void )
  */
 void CNavMesh::CommandNavEndSelecting( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -1581,6 +1623,9 @@ void CNavMesh::CommandNavEndSelecting( void )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavBeginDragSelecting( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -1616,6 +1661,9 @@ void CNavMesh::CommandNavBeginDragSelecting( void )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavEndDragSelecting( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -1642,6 +1690,9 @@ void CNavMesh::CommandNavEndDragSelecting( void )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavBeginDragDeselecting( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -1678,6 +1729,9 @@ void CNavMesh::CommandNavBeginDragDeselecting( void )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavEndDragDeselecting( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -1705,6 +1759,9 @@ void CNavMesh::CommandNavEndDragDeselecting( void )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavRaiseDragVolumeMax( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -1717,6 +1774,9 @@ void CNavMesh::CommandNavRaiseDragVolumeMax( void )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavLowerDragVolumeMax( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -1729,6 +1789,9 @@ void CNavMesh::CommandNavLowerDragVolumeMax( void )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavRaiseDragVolumeMin( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -1741,6 +1804,9 @@ void CNavMesh::CommandNavRaiseDragVolumeMin( void )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavLowerDragVolumeMin( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -1756,6 +1822,9 @@ void CNavMesh::CommandNavLowerDragVolumeMin( void )
  */
 void CNavMesh::CommandNavToggleSelecting( bool playSound )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -1779,6 +1848,9 @@ void CNavMesh::CommandNavToggleSelecting( bool playSound )
  */
 void CNavMesh::CommandNavBeginDeselecting( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -1799,6 +1871,9 @@ void CNavMesh::CommandNavBeginDeselecting( void )
  */
 void CNavMesh::CommandNavEndDeselecting( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -1819,6 +1894,9 @@ void CNavMesh::CommandNavEndDeselecting( void )
  */
 void CNavMesh::CommandNavToggleDeselecting( bool playSound )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -1843,6 +1921,9 @@ void CNavMesh::CommandNavToggleDeselecting( bool playSound )
  */
 void CNavMesh::CommandNavSelectHalfSpace( const CCommand &args )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -1963,6 +2044,9 @@ void CNavMesh::CommandNavSelectHalfSpace( const CCommand &args )
  */
 void CNavMesh::CommandNavBeginShiftXY( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -2038,6 +2122,9 @@ private:
  */
 void CNavMesh::CommandNavEndShiftXY( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -2160,6 +2247,9 @@ ConCommand nav_world_center( "nav_world_center", CommandNavCenterInWorld, "Cente
  */
 void CNavMesh::CommandNavSelectInvalidAreas( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -2217,6 +2307,9 @@ void CNavMesh::CommandNavSelectInvalidAreas( void )
  */
 void CNavMesh::CommandNavSelectBlockedAreas( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -2255,6 +2348,9 @@ void CNavMesh::CommandNavSelectBlockedAreas( void )
  */
 void CNavMesh::CommandNavSelectObstructedAreas( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -2293,6 +2389,9 @@ void CNavMesh::CommandNavSelectObstructedAreas( void )
  */
 void CNavMesh::CommandNavSelectDamagingAreas( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -2331,6 +2430,9 @@ void CNavMesh::CommandNavSelectDamagingAreas( void )
  */
 void CNavMesh::CommandNavSelectStairs( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if ( player == NULL )
 		return;
@@ -2367,6 +2469,9 @@ void CNavMesh::CommandNavSelectStairs( void )
 // Adds areas not connected to mesh to the selected set
 void CNavMesh::CommandNavSelectOrphans( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -2404,6 +2509,9 @@ void CNavMesh::CommandNavSelectOrphans( void )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavSplit( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -2480,6 +2588,9 @@ bool MakeSniperSpots( CNavArea *area )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavMakeSniperSpots( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -2516,6 +2627,9 @@ void CNavMesh::CommandNavMakeSniperSpots( void )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavMerge( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -2558,6 +2672,9 @@ void CNavMesh::CommandNavMerge( void )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavMark( const CCommand &args )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -2694,6 +2811,9 @@ void CNavMesh::CommandNavMark( const CCommand &args )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavUnmark( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -2710,6 +2830,9 @@ void CNavMesh::CommandNavUnmark( void )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavBeginArea( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -2760,6 +2883,9 @@ void CNavMesh::CommandNavBeginArea( void )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavEndArea( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -2895,6 +3021,9 @@ void CNavMesh::CommandNavEndArea( void )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavConnect( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -3014,6 +3143,9 @@ void CNavMesh::CommandNavConnect( void )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavDisconnect( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -3112,6 +3244,9 @@ void CNavMesh::CommandNavDisconnect( void )
 // Disconnect all outgoing one-way connects from each area in the selected set
 void CNavMesh::CommandNavDisconnectOutgoingOneWays( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if ( !player )
 		return;
@@ -3160,6 +3295,9 @@ void CNavMesh::CommandNavDisconnectOutgoingOneWays( void )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavSplice( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -3217,6 +3355,9 @@ void CNavMesh::DoToggleAttribute( CNavArea *area, NavAttributeType attribute )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavToggleAttribute( NavAttributeType attribute )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -3260,6 +3401,9 @@ void CNavMesh::CommandNavToggleAttribute( NavAttributeType attribute )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavTogglePlaceMode( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -3283,6 +3427,9 @@ void CNavMesh::CommandNavTogglePlaceMode( void )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavPlaceFloodFill( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -3306,6 +3453,9 @@ void CNavMesh::CommandNavPlaceFloodFill( void )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavPlaceSet( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -3327,6 +3477,9 @@ void CNavMesh::CommandNavPlaceSet( void )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavPlacePick( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -3350,6 +3503,9 @@ void CNavMesh::CommandNavPlacePick( void )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavTogglePlacePainting( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -3385,6 +3541,9 @@ void CNavMesh::CommandNavTogglePlacePainting( void )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavMarkUnnamed( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -3450,6 +3609,9 @@ void CNavMesh::CommandNavMarkUnnamed( void )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavCornerSelect( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -3478,6 +3640,9 @@ void CNavMesh::CommandNavCornerSelect( void )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavCornerRaise( const CCommand &args )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -3529,6 +3694,9 @@ void CNavMesh::CommandNavCornerRaise( const CCommand &args )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavCornerLower( const CCommand &args )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -3580,6 +3748,9 @@ void CNavMesh::CommandNavCornerLower( const CCommand &args )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavCornerPlaceOnGround( const CCommand &args )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -3635,6 +3806,9 @@ void CNavMesh::CommandNavCornerPlaceOnGround( const CCommand &args )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavWarpToMark( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;
@@ -3694,6 +3868,9 @@ void CNavMesh::CommandNavWarpToMark( void )
 //--------------------------------------------------------------------------------------------------------------
 void CNavMesh::CommandNavLadderFlip( void )
 {
+	if ( !TestFilesWritable() )
+		return;
+
 	CBasePlayer *player = UTIL_GetListenServerHost();
 	if (player == NULL)
 		return;

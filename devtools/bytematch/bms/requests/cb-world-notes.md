@@ -5,7 +5,7 @@ class definition breaks the one-definition rule and goes wrong silently when the
 
 | Patch | Owner | What |
 |---|---|---|
-| `cb-world-npc1-alien-slave-header.patch` | bms-cb-npc1-r2 | Moves `CNPC_AlienSlave` verbatim from `npc_alien_slave.cpp` into a new `npc_alien_slave.h` (with the five behavior headers its members need). Against bms-cb-npc1-r2 5f35f068. |
+| `cb-world-npc1-alien-slave-header.patch` | bms-cb-ai-r3 (was bms-cb-npc1-r2; `npc_alien_slave.cpp` moved at the coordinator's 09:35 note, and cb-ai writes `npc_alien_slave.h` itself) | Reference only: moves `CNPC_AlienSlave` verbatim from `npc_alien_slave.cpp` into a new `npc_alien_slave.h` (with the five behavior headers its members need). Against bms-cb-npc1-r2 5f35f068. |
 | `cb-world-weapons-frag-header.patch` | bms-cb-weapons-r3 (client part: bms-ccl-npc-weapons) | Moves `CWeapon_Frag` and the client's `#define CWeapon_Frag C_Weapon_Frag` from `weapon_frag.cpp` into a new `game/shared/bms/weapon_frag.h`, and adds `friend class CBlackMesaPlayer;` (server only) before the private fields: retail `CBlackMesaPlayer::Event_Killed` writes `m_flFuseTime` and reads `m_flPrimeTime`. Against bms-cb-weapons-r3 b878171e. |
 | `cb-world-npc3-psychokinesis-projectile-header.patch` | bms-cb-npc3 | `npc_nihilanth.cpp` drops its copy of `CPsychokinesisProjectile` and includes this lane's new `misc_psychokinesis_projectile.h` (committed on bms-cb-world-r2). Against bms-cb-npc3 37e4dd20. Not compile-checked here (needs that branch's Nihilanth headers). |
 
@@ -17,8 +17,8 @@ drop in `Event_Killed` wait for the headers; once both have landed, `git apply
 devtools/bytematch/bms/cb-world/pending/foreign-headers.patch` restores them. Measured with both headers present:
 `bms_player` 163 / 194 (161 with the old local copies).
 
-Also for bms-cb-ai-r3: `ai_basecolleague.cpp` has its own copy of `CNPC_AlienSlave` ("Declared by cb-npc1's
-npc_alien_slave.cpp, which has no header yet"); include `npc_alien_slave.h` once the npc1 patch lands.
+bms-cb-ai-r3's `ai_basecolleague.cpp` copy of `CNPC_AlienSlave` (base `CAI_BaseActor`, which retail's type info
+confirms) goes away when they publish `npc_alien_slave.h`.
 
 ## `cb-world-server-movelinear-table.patch` (bms-server-r2)
 

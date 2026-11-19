@@ -338,6 +338,7 @@ public:
 	const QAngle			&EyeAngles( );
 	void					EyePositionAndVectors( Vector *pPosition, Vector *pForward, Vector *pRight, Vector *pUp );
 	virtual const QAngle	&LocalEyeAngles();		// Direction of eyes
+	virtual void			GetAimAngles( QAngle &angles ) { angles = EyeAngles(); angles += m_Local.m_vecPunchAngle; }
 	void					EyeVectors( Vector *pForward, Vector *pRight = NULL, Vector *pUp = NULL );
 	void					CacheVehicleView( void );	// Calculate and cache the position of the player in the vehicle
 
@@ -1166,6 +1167,7 @@ protected:
 	friend class CHL1GameMovement;
 	friend class CCSGameMovement;	
 	friend class CHL2GameMovement;
+	friend class CBlackMesaGameMovement;
 	friend class CDODGameMovement;
 	friend class CPortalGameMovement;
 	
