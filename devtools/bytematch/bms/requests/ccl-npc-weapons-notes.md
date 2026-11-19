@@ -155,3 +155,29 @@
   CLIENT_DLL block). `ccl-npc-weapons-tau-ctor-order.patch`: `m_flChargeStartTime` before `m_bChargeComplete`.
   The client bodies of `Deploy`, `MakeTracer` and `GetMuzzleAttachmentIndex` are in CLIENT_DLL branches; when
   the server bodies are written, the shared prologue (button/fidget resets) can be merged.
+
+## Session 11 (crossbow, satchel, frag, tripmine, hive hand, headcrab client parts)
+
+- **bms-server-r2 (`game/shared/predictable_entity.h`):** `ccl-npc-weapons-link-entity-expanded-classname.patch`.
+  The client `LINK_ENTITY_TO_CLASS` registers the expanded class name in the class map: retail client
+  `GetClassMap().Add( "weapon_headcrab", "C_Weapon_Headcrab", 0xacc, factory )`, while `#className` gives
+  `"CWeapon_Headcrab"` (the network-name string) for aliased classes. The patch stringizes through a helper
+  macro. Headcrab's static initializer becomes exact with it; it affects every aliased client class.
+- **bms-cb-weapons-r3 (`weapon_crossbow.cpp`, shared code):** `ccl-npc-weapons-crossbow-primaryattack-toggle.patch`:
+  `PrimaryAttack` toggles iron sights when `Clip1() > 0` (server_srv 0x3337dc `jle` skips the toggle; ours has
+  `<= 0`), and the next-attack time is `MAX( GetFireRate( mode ), SequenceDuration() ) + gpGlobals->curtime`
+  (retail loads curtime after the calls). Client `PrimaryAttack` reaches retail's 769 B with both.
+- **bms-cb-weapons-r3 / bms-server-r2 (weapon info):** the retail client's `GetWpnData()` is also
+  `GetParamsManager()->GetParamsInstance( m_hWeaponFileInfo )` (client 0x265ef0, 53 B, out of line; the handle
+  is a `uint16` at +0xa82). It returns `weaponParams_t`, not `FileWeaponInfo_t`: the crossbow reads
+  `m_nClipSize` at +0x2d8 (ours `iMaxClip1` at +0x160). bms-server-r2 b0c040cc3 made this change for GAME_DLL
+  only. Crossbow `ClientThink` and the bolt-advance target setter differ only in that offset.
+- **owner of `game/client/view.cpp` (link 616):** `CViewRender::RenderView` calls the headcrab blur (retail
+  0x715016 -> 0x2d1e10) with the view rectangle. This lane defines it as
+  `void DrawHeadcrabBlur( int x, int y, int w, int h )` in `weapon_headcrab.cpp` (no retail name).
+- **bms-cb-weapons-r3 (shared code that the client shows differently):** the satchel's `CheckRadioDeploy` and
+  `CheckRadioIdleAnim` load `gpGlobals->curtime` into a register and compare it with the field (`jae`); server_srv
+  0x344364 does the same, ours loads the field. `!(a < b)` / `b > a` spellings don't change it (GCC
+  canonicalises); the nested positive form is untested. Crossbow `GetISToggleActivity` (71 B) and
+  `CheckRearmActivityState` differ in block order only. Frag/hive hand `PrimaryAttack`/`SecondaryAttack`/
+  `ItemPostFrame` and hive hand `HornetAttack` are server stubs; the client bodies sit in CLIENT_DLL branches.
