@@ -47,7 +47,7 @@ def names_for(m):
     if m['makefile'].endswith('_srv.mak') or '_srv_' in m['makefile']:
         return retail, [], '.symtab'
     if m['map'] not in ('', '-'):
-        for ext in ('.lnx.map.r3b', '.lnx.map.r3', '.lnx.map', '.lnx.retail.map'):   # .lnx.map carries confidence; .r3 = round 3, .r3b = r3 + corrections
+        for ext in ('.lnx.map' + os.environ.get('BMS_MAP_TAG', '.r3c'), '.lnx.map.r3b', '.lnx.map.r3', '.lnx.map', '.lnx.retail.map'):   # .lnx.map carries confidence; .r3* = round 3 (+ corrections); BMS_MAP_TAG=.r3b for int3-comparable numbers
             mp = os.path.join(MAPS, m['map'] + ext)
             if os.path.exists(mp):
                 return retail, [mp], 'map'
