@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../../../.."
 V=$1; shift
 TUS=(); while [ $# -gt 0 ] && [ "$1" != -- ]; do TUS+=("$1"); shift; done; [ "${1:-}" = -- ] && shift
 for t in "${TUS[@]}"; do rm -f engine/obj_$V/$t.o; done
-devtools/bytematch/bms/headers/quick_tu.sh . "$V" engine "${MAK:-engine_linux32_srv.mak}" "" "${TUS[@]}"
+devtools/bytematch/bms/engine/quick_tu.sh . "$V" engine "${MAK:-engine_linux32_srv.mak}" "" "${TUS[@]}"
 if [ $# -ge 2 ]; then
   R=/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin/engine${RETAIL_SUFFIX-_srv}.so
   devtools/bytematch/.venv-bms/bin/python devtools/bytematch/bms/engine/fdiff.py "$R" "engine/obj_$V/$1.o" "$2" ${3:-60}
