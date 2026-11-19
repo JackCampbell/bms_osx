@@ -16,10 +16,23 @@ class CEnvLaserDot : public CBaseEntity, public iRocketTargetAutoList
 {
 public:
 	DECLARE_CLASS( CEnvLaserDot, CBaseEntity );
+	DECLARE_SERVERCLASS();
+	DECLARE_DATADESC();
+
+	CEnvLaserDot();
 
 	static CEnvLaserDot *Create( const Vector &origin, CBaseEntity *pOwner );
 
+	virtual void Precache( void );
+	virtual int ObjectCaps( void ) { return ( BaseClass::ObjectCaps() & ~FCAP_ACROSS_TRANSITION ) | FCAP_DONT_SAVE; }
+
 	virtual void Update( CBaseEntity *pTarget, const Vector &vecOrigin, const Vector &vecNormal );
+
+	CBaseEntity *GetTargetEntity( void ) { return m_hTargetEnt; }
+
+protected:
+	Vector		m_vecNormal;
+	EHANDLE		m_hTargetEnt;
 };
 
 #endif // ENV_LASER_DOT_H

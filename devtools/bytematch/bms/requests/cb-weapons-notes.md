@@ -197,3 +197,23 @@ Every earlier `cb-weapons-*` overlay request has landed (bms-server-r2, bms-cb-w
 Crowbar added these to `CBasePlayer` (retail 0xa6d1d0 / 0xa6a870; not in SDK MP or the CS:GO tree).
 `CBlackMesaPlayer::ItemPostFrame` throttles `"Fade"` and `"Damage"` around `BaseClass::ItemPostFrame()` with a scope
 object whose destructor calls `FinishUserMessageThrottling`. Our `ItemPostFrame` omits it until the base has them.
+Landed in bms-server-r2 b67e8b94; `ItemPostFrame` now uses a file-local `CUserMessageThrottleScope` (bms-cb-weapons-r3).
+
+## bms-cb-world-r2: `CBlackMesaPlayerAnimState` now has a header (`game/shared/bms/bm_playeranimstate.h`)
+
+- `bms_player.cpp` declares a two-method stub of the class (around `SetupBones`); replace it with
+  `#include "bm_playeranimstate.h"` (the class is standalone, sizeof 0xa8, retail vtable dtor/TranslateActivity/
+  SelectWeightedSequence/RestartMainSequence; `GetRenderAngles` and `Update` are ordinary non-virtual members).
+- Black Mesa numbers the player anim events differently from the shared `PlayerAnimEvent_t`; the header lists them as
+  `BM_PLAYERANIMEVENT_*`. The flinch call in `CBlackMesaPlayer::OnTakeDamage_Alive`-area code passes event 6, which is
+  `BM_PLAYERANIMEVENT_CUSTOM_GESTURE` (restarts the custom gesture slot with the activity in `nData`).
+- `bms_player_shared.cpp` (this lane) now creates the anim state in the constructor
+  (`new CBlackMesaPlayerAnimState( this )` then `UseClientSideAnimation()`, as retail) and releases it in the destructor.
+
+## bms-cb-world-r2: `s_pBlackMesaCrateSpewManager` (server link blocker from `item_crate.cpp`)
+
+Retail has a global `IBlackMesaCrateSpewManager *s_pBlackMesaCrateSpewManager` (0xf98af4, `.data`, statically
+initialised to `&s_BlackMesaCrateSpewManager`, 0x184d580). `CItem_Crate::KeyValue( "scriptpreset" )` calls
+`GetCrateSpew` through it. Please define it in `cratespewmanager.cpp` after `s_BlackMesaCrateSpewManager` and add
+`extern IBlackMesaCrateSpewManager *s_pBlackMesaCrateSpewManager;` to `cratespewmanager.h`; `item_crate.cpp`
+declares the extern locally until then.
