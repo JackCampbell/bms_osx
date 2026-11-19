@@ -581,7 +581,7 @@ public:
 	virtual int		Unknown158() { return 0; }
 	virtual bool	IsSecureServerAllowed();
 	virtual int		Unknown160() { return 0; }
-	virtual int		Unknown161() { return 0; }
+	virtual bool	IsWindowedBorderlessMode() { return videomode->NoWindowBorder(); }
 	virtual void	*Unknown162() { return NULL; }
 
 	virtual float	GetPausedExpireTime( void ) OVERRIDE;
