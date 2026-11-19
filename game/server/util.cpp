@@ -166,7 +166,9 @@ IServerNetworkable *CEntityFactoryDictionary::Create( const char *pClassName )
 		if ( tf_bot_use_items.IsValid() && tf_bot_use_items.GetInt() )
 			return NULL;
 #endif
-		Warning("Attempted to create unknown entity type %s!\n", pClassName );
+		if ( !UTIL_IsEngineOnlyEntity( pClassName ) )
+			Warning("Attempted to create unknown entity type %s!\n", pClassName );
+#line 170
 		return NULL;
 	}
 #if defined(TRACK_ENTITY_MEMORY) && defined(USE_MEM_DEBUG)
@@ -312,6 +314,25 @@ CBaseEntity *CEntitySphereQuery::GetCurrentEntity()
 	if ( m_listIndex < m_listCount )
 		return m_pList[m_listIndex];
 	return NULL;
+}
+
+void UTIL_CustomExplosion( CBaseEntity *pAttacker, const Vector &vecOrigin, const QAngle &angles, float flDamage, float flRadius, int iDamageType, const char *pszParticle, const char *pszParticleWater, const char *pszSound, const char *pszSoundWater )
+{
+	PrecacheParticleSystem( pszParticle );
+	PrecacheParticleSystem( pszParticleWater );
+	CBaseEntity::PrecacheScriptSound( pszSound );
+	CBaseEntity::PrecacheScriptSound( pszSoundWater );
+
+	bool bInWater = ( enginetrace->GetPointContents( vecOrigin, CONTENTS_WATER ) & CONTENTS_WATER ) != 0;
+
+	CTakeDamageInfo info( pAttacker, pAttacker, flDamage, iDamageType );
+	RadiusDamage( info, vecOrigin, flRadius, CLASS_NONE, NULL );
+
+	CPASAttenuationFilter filter( vecOrigin );
+	CBaseEntity::EmitSound( filter, 0, bInWater ? pszSoundWater : pszSound );
+
+	DispatchParticleEffect( bInWater ? pszParticleWater : pszParticle, vecOrigin, angles );
+#line 315
 }
 
 

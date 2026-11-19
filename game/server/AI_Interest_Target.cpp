@@ -61,6 +61,17 @@ float CAI_InterestTarget_t::Interest( void )
 	return t;
 }
 
+BEGIN_SIMPLE_DATADESC( CAI_InterestTarget_t )
+	DEFINE_FIELD( m_eType,		FIELD_INTEGER ),
+	DEFINE_FIELD( m_hTarget,		FIELD_EHANDLE ),
+	DEFINE_FIELD( m_vecPosition,	FIELD_POSITION_VECTOR ),
+	DEFINE_FIELD( m_flStartTime,	FIELD_TIME ),
+	DEFINE_FIELD( m_flEndTime,	FIELD_TIME ),
+	DEFINE_FIELD( m_flRamp,		FIELD_FLOAT ),
+	DEFINE_FIELD( m_flInterest,	FIELD_FLOAT ),
+END_DATADESC()
+#line 63
+
 
 void CAI_InterestTarget::Add( CBaseEntity *pTarget, float flImportance, float flDuration, float flRamp )
 {

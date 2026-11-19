@@ -176,6 +176,9 @@ void CEnvExplosion::Precache( void )
 	{
 		m_sFireballSprite = PrecacheModel( STRING( m_iszFireballSprite ) );
 	}
+
+	PrecacheScriptSound( "EnvExplosionEffect.Sound" );
+#line 179
 }
 
 void CEnvExplosion::Spawn( void )
@@ -276,6 +279,21 @@ void CEnvExplosion::InputExplode( inputdata_t &inputdata )
 	
 	if( m_spawnflags & SF_ENVEXPLOSION_NOSOUND )
 	{
+		nFlags |= TE_EXPLFLAG_NOSOUND;
+	}
+	else
+	{
+		PrecacheScriptSound( "EnvExplosionEffect.Sound" );
+		PrecacheScriptSound( "xen.cactus_explode" );
+		PrecacheScriptSound( "EnvExplosionEffect.Sound" );
+		PrecacheScriptSound( "xen.cactus_explode" );
+
+		enginetrace->GetPointContents( vecExplodeOrigin, CONTENTS_WATER );
+		const char *pszSound = HasSpawnFlags( SF_ENVEXPLOSION_XEN_SOUND ) ? "xen.cactus_explode" : "EnvExplosionEffect.Sound";
+		CPASFilter filter( vecExplodeOrigin );
+		EmitSound( filter, entindex(), pszSound, &vecExplodeOrigin );
+
+#line 279
 		nFlags |= TE_EXPLFLAG_NOSOUND;
 	}
 	
@@ -479,6 +497,51 @@ void ExplosionCreate( const Vector &center, const QAngle &angles,
 	ExplosionCreate( center, angles, pOwner, magnitude, radius, nFlags, flExplosionForce, NULL, iCustomDamageType, ignoredEntity, ignoredClass );
 }
 
+void FumerExplosionCreate( const Vector &center, const QAngle &angles, 
+	CBaseEntity *pOwner, int magnitude, int radius, int nSpawnFlags, float flExplosionForce, CBaseEntity *pInflictor, int iCustomDamageType,
+	const EHANDLE *ignoredEntity , Class_T ignoredClass )
+{
+	char			buf[128];
+
+	CEnvExplosion *pExplosion = (CEnvExplosion*)CBaseEntity::Create( "env_explosion", center, angles, pOwner );
+	Q_snprintf( buf,sizeof(buf), "%3d", magnitude );
+	char *szKeyName = "iMagnitude";
+	char *szValue = buf;
+	pExplosion->KeyValue( szKeyName, szValue );
+
+	pExplosion->AddSpawnFlags( nSpawnFlags );
+
+	if ( radius )
+	{
+		Q_snprintf( buf,sizeof(buf), "%d", radius );
+		pExplosion->KeyValue( "iRadiusOverride", buf );
+	}
+
+	if ( flExplosionForce != 0.0f )
+	{
+		Q_snprintf( buf,sizeof(buf), "%.3f", flExplosionForce );
+		pExplosion->KeyValue( "DamageForce", buf );
+	}
+
+	pExplosion->KeyValue( "fireballsprite", "sprites/zerogxplode.spr" );
+
+	variant_t emptyVariant;
+	pExplosion->m_nRenderMode = kRenderTransAdd;
+	pExplosion->SetOwnerEntity( pOwner );
+	pExplosion->Spawn();
+	pExplosion->m_hInflictor = pInflictor;
+	pExplosion->SetCustomDamageType( iCustomDamageType );
+	if (ignoredEntity)
+	{
+		pExplosion->m_hEntityIgnore = *ignoredEntity;
+		pExplosion->m_strEntityNameToIgnore = NULL_STRING;
+	}
+	pExplosion->m_iClassIgnore = ignoredClass;
+
+	pExplosion->AcceptInput( "Explode", NULL, NULL, emptyVariant, 0 );
+}
+
+#line 482
 //-----------------------------------------------------------------------------
 // Purpose: Draw any debug text overlays
 // Output : Current text offset from the top

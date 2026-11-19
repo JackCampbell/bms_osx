@@ -77,6 +77,12 @@ class CAI_ScriptedSequence : public CBaseEntity
 {
 	DECLARE_CLASS( CAI_ScriptedSequence, CBaseEntity );
 public:
+	CAI_ScriptedSequence()
+	{
+		m_flPostYaw = -1.0f;
+		m_bNoBlendedMovement = false;
+	}
+
 	void Spawn( void );
 	virtual void Blocked( CBaseEntity *pOther );
 	virtual void Touch( CBaseEntity *pOther );

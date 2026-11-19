@@ -967,6 +967,17 @@ void CAI_ScriptedSequence::SequenceDone( CAI_BaseNPC *pNPC )
 	}
 
 	m_OnEndSequence.FireOutput(NULL, this);
+
+	if ( m_flPostYaw >= 0.0f )
+	{
+		Vector vecForward;
+		QAngle angPostYaw( 0, m_flPostYaw, 0 );
+		AngleVectors( angPostYaw, &vecForward );
+		pNPC->GetMotor()->SetIdealYawToTargetAndUpdate( pNPC->GetAbsOrigin() + vecForward * 1024.0f, 360 );
+		pNPC->GetMotor()->UpdateYaw( 360 );
+		pNPC->Remember( bits_MEMORY_MOVED_FROM_SPAWN );
+	}
+#line 970
 }
 
 //-----------------------------------------------------------------------------

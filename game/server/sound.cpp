@@ -374,7 +374,7 @@ void CAmbientGeneric::ValidateSoundFile( void )
 			if ( !g_pFullFileSystem->FileExists( szPathTest ) )
 			{
 				V_strcpy_safe( szNewSoundFile, szSoundFile );
-				V_SetExtension( szNewSoundFile, ".mp3", ARRAYSIZE( szNewSoundFile ) );
+				V_SetExtension( szNewSoundFile, ".ogg", ARRAYSIZE( szNewSoundFile ) );
 				V_sprintf_safe( szPathTest, "sound/%s", szNewSoundFile );
 				if ( g_pFullFileSystem->FileExists( szPathTest ) )
 				{
@@ -981,6 +981,12 @@ bool CAmbientGeneric::KeyValue( const char *szKeyName, const char *szValue )
 	// NOTE: changing any of the modifiers in this code
 	// NOTE: also requires changing InitModulationParms code.
 
+	if ( FStrEq( szKeyName, "m_bDontModifyPitchVolOnSpawn" ) )
+	{
+		m_bDontModifyPitchVolOnSpawn = atoi( szValue ) > 0;
+	}
+
+#line 1079
 	// preset
 	if (FStrEq(szKeyName, "preset"))
 	{
@@ -1121,6 +1127,25 @@ bool CAmbientGeneric::KeyValue( const char *szKeyName, const char *szValue )
 		m_dpv.cspinup = atoi(szValue);
 		if (m_dpv.cspinup > 100) m_dpv.cspinup = 100;
 		if (m_dpv.cspinup < 0) m_dpv.cspinup = 0;
+	}
+	else if ( FStrEq( szKeyName, "message" ) )
+	{
+		if ( szValue && szValue[0] )
+		{
+			if ( V_stristr( szValue, ".mp3" ) )
+			{
+				Warning( "%s (%s) is using an mp3!!! Attemping to replace with .ogg!!! \n", GetClassname(), GetDebugName() );
+
+				char szSoundFile[512];
+				V_StripExtension( szValue, szSoundFile, sizeof( szSoundFile ) );
+				V_DefaultExtension( szSoundFile, ".ogg", sizeof( szSoundFile ) );
+				m_iszSound = AllocPooledString( szSoundFile );
+				return true;
+			}
+
+			m_iszSound = AllocPooledString( szValue );
+		}
+#line 1219
 	}
 	else
 		return BaseClass::KeyValue( szKeyName, szValue );

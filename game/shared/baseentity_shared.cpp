@@ -2620,9 +2620,16 @@ bool CBaseEntity::IsToolRecording() const
 #endif
 }
 
+#endif
+
 void CBaseEntity::PhysicsTouchTriggers( const Vector *pPrevAbsOrigin )
 {
+#if defined( CLIENT_DLL )
 	IClientEntity *pEntity = this;
+#else
+	edict_t *pEntity = edict();
+#endif
+#line 2626
 
 	if ( pEntity && !IsWorld() )
 	{
@@ -2645,12 +2652,22 @@ void CBaseEntity::PhysicsTouchTriggers( const Vector *pPrevAbsOrigin )
 		SetCheckUntouch( true );
 		if ( isSolidCheckTriggers )
 		{
+#if defined( CLIENT_DLL )
 			engine->SolidMoved( pEntity, CollisionProp(), pPrevAbsOrigin, true );
+#else
+			engine->SolidMoved( pEntity, CollisionProp(), pPrevAbsOrigin, sm_bAccurateTriggerBboxChecks );
+#endif
+#line 2649
 		}
 		if ( isTriggerCheckSolids )
 		{
+#if defined( CLIENT_DLL )
 			engine->TriggerMoved( pEntity, true );
+#else
+			engine->TriggerMoved( pEntity, sm_bAccurateTriggerBboxChecks );
+#endif
+#line 2653
 		}
 	}
 }
-#endif
+

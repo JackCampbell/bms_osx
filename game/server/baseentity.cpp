@@ -77,6 +77,8 @@ extern ConVar sv_vehicle_autoaim_scale;
 // Init static class variables
 bool CBaseEntity::m_bInDebugSelect = false;	// Used for selection in debug overlays
 int CBaseEntity::m_nDebugPlayer = -1;		// Player doing the selection
+int CBaseEntity::m_nNewLightEditorPlayer = -1;
+#line 80
 bool CBaseEntity::m_bNewLightEditorSelect = false;
 bool CBaseEntity::m_bNewLightEditorSelect_Lock = false;
 bool CBaseEntity::m_bNewXogEditorSelect = false;
@@ -245,6 +247,24 @@ void SendProxy_OriginZ( const SendProp *pProp, const void *pStruct, const void *
 }
 
 
+void SendProxy_BreakAngle( const SendProp *pProp, const void *pStruct, const void *pData, DVariant *pOut, int iElement, int objectID )
+{
+	CBaseEntity *entity = (CBaseEntity*)pStruct;
+	Assert( entity );
+
+	const QAngle *a;
+
+	if ( entity->UseStepSimulationNetworkAngles( &a ) )
+	{
+		pOut->m_Float = anglemod( (*a)[ (const float *)pData - &entity->GetLocalAngles().x ] );
+	}
+	else
+	{
+		pOut->m_Float = anglemod( *(const float *)pData );
+	}
+}
+
+#line 248
 void SendProxy_Angles( const SendProp *pProp, const void *pStruct, const void *pData, DVariant *pOut, int iElement, int objectID )
 {
 	CBaseEntity *entity = (CBaseEntity*)pStruct;
@@ -314,6 +334,8 @@ IMPLEMENT_SERVERCLASS_ST_NOBASE( CBaseEntity, DT_BaseEntity )
 
 END_SEND_TABLE()
 
+static ConVar le_config_selection_box_size( "le_config_selection_box_size", "10", 0, "Size of box that appears during selection mode" );
+#line 317
 
 // dynamic models
 class CBaseEntityModelLoadProxy
@@ -737,6 +759,20 @@ void CBaseEntity::DrawBBoxOverlay( float flDuration )
 			Vector center = 0.5f * (vecTriggerMins + vecTriggerMaxs);
 			Vector extents = vecTriggerMaxs - center;
 			NDebugOverlay::Box(center, -extents, extents, 0, 255, 255, 0, flDuration );
+		}
+		else if ( FClassnameIs( this, "newlight_point" ) || FClassnameIs( this, "newlight_spot" ) )
+		{
+			Vector vecMins, vecMaxs;
+			CollisionProp()->WorldSpaceSurroundingBounds( &vecMins, &vecMaxs );
+			Vector center = 0.5f * (vecMins + vecMaxs);
+			Vector extents = vecMaxs - center;
+			NDebugOverlay::Box(center, -extents, extents, 0, 255, 255, 0, flDuration );
+
+			Vector vecOrigin = GetAbsOrigin();
+			Vector vecSize;
+			vecSize.x = vecSize.y = vecSize.z = le_config_selection_box_size.GetFloat() * 0.5f;
+			NDebugOverlay::Box( vecOrigin, -vecSize, vecSize, 255, 255, 255, 0, flDuration );
+#line 740
 		}
 	}
 }
@@ -1348,6 +1384,9 @@ void CBaseEntity::Activate( void )
 #ifdef HL1_DLL
 	ValidateEntityConnections();
 #endif //HL1_DLL
+
+	ClearRagdollSeparationAttemptCount();
+#line 1351
 }
 
 ////////////////////////////  old CBaseEntity stuff ///////////////////////////////////
@@ -2610,38 +2649,7 @@ void CBaseEntity::PhysicsRelinkChildren( float dt )
 	}
 }
 
-void CBaseEntity::PhysicsTouchTriggers( const Vector *pPrevAbsOrigin )
-{
-	edict_t *pEdict = edict();
-	if ( pEdict && !IsWorld() )
-	{
-		Assert(CollisionProp());
-		bool isTriggerCheckSolids = IsSolidFlagSet( FSOLID_TRIGGER );
-		bool isSolidCheckTriggers = IsSolid() && !isTriggerCheckSolids;		// NOTE: Moving triggers (items, ammo etc) are not 
-																			// checked against other triggers to reduce the number of touchlinks created
-		if ( !(isSolidCheckTriggers || isTriggerCheckSolids) )
-			return;
-
-		if ( GetSolid() == SOLID_BSP ) 
-		{
-			if ( !GetModel() && Q_strlen( STRING( GetModelName() ) ) == 0 ) 
-			{
-				Warning( "Inserted %s with no model\n", GetClassname() );
-				return;
-			}
-		}
-
-		SetCheckUntouch( true );
-		if ( isSolidCheckTriggers )
-		{
-			engine->SolidMoved( pEdict, CollisionProp(), pPrevAbsOrigin, sm_bAccurateTriggerBboxChecks );
-		}
-		if ( isTriggerCheckSolids )
-		{
-			engine->TriggerMoved( pEdict, sm_bAccurateTriggerBboxChecks );
-		}
-	}
-}
+#line 2645
 
 void CBaseEntity::VPhysicsShadowCollision( int index, gamevcollisionevent_t *pEvent )
 {
@@ -2784,24 +2792,41 @@ extern ConVar ai_LOS_mode;
 //=========================================================
 bool CBaseEntity::FVisible( CBaseEntity *pEntity, int traceMask, CBaseEntity **ppBlocker )
 {
-	VPROF( "CBaseEntity::FVisible" );
+	VPROF( __FUNCTION__ );
+
+	Vector vecTarget = pEntity->EyePosition();
+	bool bVisible = FVisibleTrace( pEntity, vecTarget, traceMask, ppBlocker );
+
+	Vector vecMins = pEntity->GetCollideable()->GetCollisionOrigin() + pEntity->GetCollideable()->OBBMins() * 0.9375f;
+	Vector vecMaxs = pEntity->GetCollideable()->GetCollisionOrigin() + pEntity->GetCollideable()->OBBMaxs() * 0.9375f;
+	if ( !bVisible )
+	{
+		for ( int i = 0; i < 2; i++ )
+		{
+			vecTarget = Vector( RandomFloat( vecMins.x, vecMaxs.x ), RandomFloat( vecMins.y, vecMaxs.y ), RandomFloat( vecMins.z, vecMaxs.z ) );
+			bVisible = FVisibleTrace( pEntity, vecTarget, traceMask, ppBlocker );
+			if ( bVisible )
+				break;
+		}
+	}
+
+	return bVisible;
+#line 2850
+}
+
+bool CBaseEntity::FVisibleTrace( CBaseEntity *pEntity, const Vector &vecTarget, int traceMask, CBaseEntity **ppBlocker )
+{
+	VPROF( __FUNCTION__ );
 
 	if ( pEntity->GetFlags() & FL_NOTARGET )
 		return false;
 
-#if HL1_DLL
-	// FIXME: only block LOS through opaque water
-	// don't look through water
-	if ((m_nWaterLevel != 3 && pEntity->m_nWaterLevel == 3) 
-		|| (m_nWaterLevel == 3 && pEntity->m_nWaterLevel == 0))
-		return false;
-#endif
-
 	Vector vecLookerOrigin = EyePosition();//look through the caller's 'eyes'
-	Vector vecTargetOrigin = pEntity->EyePosition();
+	Vector vecTargetOrigin = vecTarget;
 
 	trace_t tr;
-	if ( !IsXbox() && ai_LOS_mode.GetBool() )
+	if ( ai_LOS_mode.GetBool() )
+#line 2805
 	{
 		UTIL_TraceLine(vecLookerOrigin, vecTargetOrigin, traceMask, this, COLLISION_GROUP_NONE, &tr);
 	}
@@ -3215,6 +3240,40 @@ int CBaseEntity::Restore( IRestore &restore )
 }
 
 
+FORCEINLINE void ClampAbsOriginAndAngles( CBaseEntity *pEntity )
+{
+	{
+		Vector vecOrigin = pEntity->GetAbsOrigin();
+#line 3230
+		for ( int i = 0; i < 3; ++i )
+		{
+			if ( !IsFinite( vecOrigin[i] ) )
+				vecOrigin[i] = -( MAX_COORD_FLOAT - 0.0625f );
+			else
+				vecOrigin[i] = Max( Min( vecOrigin[i], MAX_COORD_FLOAT - 0.0625f ), -( MAX_COORD_FLOAT - 0.0625f ) );
+		}
+		pEntity->SetAbsOrigin( vecOrigin );
+	}
+
+	{
+		QAngle angAbs = pEntity->GetAbsAngles();
+		for ( int i = 0; i < 3; ++i )
+		{
+			if ( !IsFinite( angAbs[i] ) )
+			{
+				angAbs[i] = 0.0f;
+			}
+			else if ( fabs( angAbs[i] ) > 345600.0f )
+			{
+				float flRemainder = fmodf( angAbs[i], 360.0f );
+				int nTurns = Max( Min( (int)( angAbs[i] / 360.0f ), 768 ), -768 );
+				angAbs[i] = flRemainder + nTurns * 360.0f;
+			}
+		}
+		pEntity->SetAbsAngles( angAbs );
+	}
+}
+
 //-----------------------------------------------------------------------------
 // handler to do stuff before you are saved
 //-----------------------------------------------------------------------------
@@ -3224,6 +3283,9 @@ void CBaseEntity::OnSave( IEntitySaveUtils *pUtils )
 	// We can't leave the dirty bits set because the loader can't cope with it.
 	CalcAbsolutePosition();
 	CalcAbsoluteVelocity();
+
+	ClampAbsOriginAndAngles( this );
+#line 3227
 }
 
 //-----------------------------------------------------------------------------
@@ -3231,18 +3293,8 @@ void CBaseEntity::OnSave( IEntitySaveUtils *pUtils )
 //-----------------------------------------------------------------------------
 void CBaseEntity::OnRestore()
 {
-#if defined( PORTAL ) || defined( HL2_EPISODIC ) || defined ( HL2_DLL ) || defined( HL2_LOSTCOAST )
-	// We had a short period during the 2013 beta where the FL_* flags had a bogus value near the top, so detect
-	// these bad saves and just give up. Only saves from the short beta period should have been effected.
-	if ( GetFlags() & FL_FAKECLIENT )
-	{
-		char szMsg[256];
-		V_snprintf( szMsg, sizeof(szMsg), "\nInvalid save, unable to load. Please run \"map %s\" to restart this level manually\n\n", gpGlobals->mapname.ToCStr() );
-		Msg( "%s", szMsg );
-		
-		engine->ServerCommand("wait;wait;disconnect;showconsole\n");
-	}
-#endif
+	ClampAbsOriginAndAngles( this );
+#line 3246
 
 	SimThink_EntityChanged( this );
 
@@ -3414,10 +3466,22 @@ void CBaseEntity::SetMoveType( MoveType_t val, MoveCollide_t moveCollide )
 		return;
 	}
 
+	if ( m_MoveType == MOVETYPE_NOCLIP && val != m_MoveType )
+	{
+		RemoveEFlags( EFL_NOCLIP_ACTIVE );
+	}
+
+#line 3417
 	// This is needed to the removal of MOVETYPE_FOLLOW:
 	// We can't transition from follow to a different movetype directly
 	// or the leaf code will break.
 	Assert( !IsEffectActive( EF_BONEMERGE ) );
+	if ( IsPushableMoveType(val) != IsPushableMoveType(m_MoveType) )
+	{
+		CollisionProp()->MarkPartitionHandleDirty();
+	}
+
+#line 3421
 	m_MoveType = val;
 	m_MoveCollide = moveCollide;
 
@@ -5661,6 +5725,43 @@ void CC_Ent_Picker( void )
 }
 static ConCommand picker("picker", CC_Ent_Picker, "Toggles 'picker' mode.  When picker is on, the bounding box, pivot and debugging text is displayed for whatever entity the player is looking at.\n\tArguments:	full - enables all debug information", FCVAR_CHEAT);
 
+void CC_NewLight_Picker( void )
+{
+	CBaseEntity::m_bNewLightEditorSelect = CBaseEntity::m_bNewLightEditorSelect ? false : true;
+	CBaseEntity::m_nNewLightEditorPlayer = UTIL_GetCommandClientIndex();
+}
+static ConCommand le_editor_selection_mode_enabled("le_editor_selection_mode_enabled", CC_NewLight_Picker, "Toggles New Light selection mode.  When it is on, the bounding box, pivot and debugging text is displayed for whatever LIGHT the player is looking at.", FCVAR_CHEAT);
+
+void CC_NewLight_Picker_selection_Lock( void )
+{
+	if ( !CBaseEntity::m_bNewLightEditorSelect )
+	{
+		Msg( "LIGHT_EDITOR>> ERROR - Locking Selection only works when Light picker is active \n" );
+		return;
+	}
+	CBaseEntity::m_bNewLightEditorSelect_Lock = true;
+}
+static ConCommand le_editor_selection_lock("le_editor_selection_lock", CC_NewLight_Picker_selection_Lock, "Locks the selected light and exits selection mode", FCVAR_CHEAT);
+
+void CC_NewXog_Picker( void )
+{
+	CBaseEntity::m_bNewXogEditorSelect = CBaseEntity::m_bNewXogEditorSelect ? false : true;
+	CBaseEntity::m_nNewLightEditorPlayer = UTIL_GetCommandClientIndex();
+}
+static ConCommand xe_editor_selection_mode_enabled("xe_editor_selection_mode_enabled", CC_NewXog_Picker, "Toggles New XOG selection mode.  When it is on, the bounding box, pivot and debugging text is displayed for whatever LIGHT the player is looking at.", FCVAR_CHEAT);
+
+void CC_NewXog_Picker_selection_Lock( void )
+{
+	if ( !CBaseEntity::m_bNewXogEditorSelect )
+	{
+		Msg( "XOG_EDITOR>> ERROR - Locking Selection only works when XOG picker is active \n" );
+		return;
+	}
+	CBaseEntity::m_bNewXogEditorSelect_Lock = true;
+}
+static ConCommand xe_editor_selection_lock("xe_editor_selection_lock", CC_NewXog_Picker_selection_Lock, "Locks the selected XOG and exits selection mode", FCVAR_CHEAT);
+
+#line 5664
 //------------------------------------------------------------------------------
 // Purpose : 
 // Input   :
@@ -6647,9 +6748,13 @@ void CBaseEntity::DispatchResponse( const char *conceptName )
 	ModifyOrAppendCriteria( set );
 
 	// Append local player criteria to set,too
-	CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
-	if( pPlayer )
-		pPlayer->ModifyOrAppendPlayerCriteria( set );
+	if ( !g_pGameRules->IsMultiplayer() )
+	{
+		CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+		if( pPlayer )
+			pPlayer->ModifyOrAppendPlayerCriteria( set );
+	}
+#line 6653
 
 	// Now that we have a criteria set, ask for a suitable response
 	AI_Response result;
@@ -6663,6 +6768,11 @@ void CBaseEntity::DispatchResponse( const char *conceptName )
 	{
 	case RESPONSE_SPEAK:
 		EmitSound( szResponse );
+		break;
+
+	case RESPONSE_NONE:
+		Warning( "env_speaker %s failed to find response to criteria.\n", STRING( GetEntityName() ) );
+#line 6666
 		break;
 
 	case RESPONSE_SENTENCE:
@@ -7026,17 +7136,7 @@ void CBaseEntity::RemoveRecipientsIfNotCloseCaptioning( CRecipientFilter& filter
 //			bUpdatePositions - 
 //			soundtime - 
 //-----------------------------------------------------------------------------
-void CBaseEntity::EmitSentenceByIndex( IRecipientFilter& filter, int iEntIndex, int iChannel, int iSentenceIndex, 
-	float flVolume, soundlevel_t iSoundlevel, int iFlags /*= 0*/, int iPitch /*=PITCH_NORM*/,
-	const Vector *pOrigin /*=NULL*/, const Vector *pDirection /*=NULL*/, 
-	bool bUpdatePositions /*=true*/, float soundtime /*=0.0f*/ )
-{
-	CUtlVector< Vector > dummy;
-	enginesound->EmitSentenceByIndex( filter, iEntIndex, iChannel, iSentenceIndex, 
-		flVolume, iSoundlevel, iFlags, iPitch, 0, pOrigin, pDirection, &dummy, bUpdatePositions, soundtime );
-}
-
-
+#line 7040
 void CBaseEntity::SetRefEHandle( const CBaseHandle &handle )
 {
 	m_RefEHandle = handle;
@@ -7256,10 +7356,10 @@ bool CBaseEntity::DoesHavePlayerChild()
 
 
 //------------------------------------------------------------------------------
-void CBaseEntity::IncrementInterpolationFrame()
-{
-	m_ubInterpolationFrame = (m_ubInterpolationFrame + 1) % NOINTERP_PARITY_MAX;
-}
+
+
+
+
 
 //------------------------------------------------------------------------------
 
@@ -7303,37 +7403,27 @@ void CBaseEntity::SetCollisionBoundsFromModel()
 //------------------------------------------------------------------------------
 void CC_Ent_Create( const CCommand& args )
 {
-	MDLCACHE_CRITICAL_SECTION();
-
 	CBasePlayer *pPlayer = UTIL_GetCommandClient();
-	if (!pPlayer)
+	if ( !pPlayer || !pPlayer->IsPlayer() )
+#line 7310
 	{
 		return;
 	}
 
-	// Don't allow regular users to create point_servercommand entities for the same reason as blocking ent_fire
-	if ( !Q_stricmp( args[1], "point_servercommand" ) )
+	if ( !sv_cheats->GetBool() )
 	{
-		if ( engine->IsDedicatedServer() )
-		{
-			// We allow people with disabled autokick to do it, because they already have rcon.
-			if ( pPlayer->IsAutoKickDisabled() == false )
-				return;
-		}
-		else if ( gpGlobals->maxClients > 1 )
-		{
-			// On listen servers with more than 1 player, only allow the host to create point_servercommand.
-			CBasePlayer *pHostPlayer = UTIL_GetListenServerHost();
-			if ( pPlayer != pHostPlayer )
-				return;
-		}
+		ClientPrint( pPlayer, HUD_PRINTCONSOLE, "ent_create is cheat protected\n" );
+		return;
 	}
+
+	MDLCACHE_CRITICAL_SECTION();
+#line 7331
 
 	bool allowPrecache = CBaseEntity::IsPrecacheAllowed();
 	CBaseEntity::SetAllowPrecache( true );
 
 	// Try to create entity
-	CBaseEntity *entity = dynamic_cast< CBaseEntity * >( CreateEntityByName(args[1]) );
+	CBaseEntity *entity = CreateEntityByName(args[1]);
 	if (entity)
 	{
 		entity->Precache();
@@ -7353,14 +7443,14 @@ void CC_Ent_Create( const CCommand& args )
 		Vector forward;
 		pPlayer->EyeVectors( &forward );
 		UTIL_TraceLine(pPlayer->EyePosition(),
-			pPlayer->EyePosition() + forward * MAX_TRACE_LENGTH,MASK_SOLID, 
+			pPlayer->EyePosition() + forward * MAX_TRACE_LENGTH,MASK_NPCSOLID, 
 			pPlayer, COLLISION_GROUP_NONE, &tr );
 		if ( tr.fraction != 1.0 )
 		{
 			// Raise the end position a little up off the floor, place the npc and drop him down
 			tr.endpos.z += 12;
 			entity->Teleport( &tr.endpos, NULL, NULL );
-			UTIL_DropToFloor( entity, MASK_SOLID );
+			UTIL_DropToFloor( entity, MASK_NPCSOLID );
 		}
 
 		entity->Activate();
