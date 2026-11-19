@@ -1,15 +1,17 @@
 Request from bms-render-r2 to bms-headers-r2: GPU_XogState_t fields (public/materialsystem/imaterialsystem.h).
 
-Same size (0x200), replaces the uint8 blob. Retail stdshader_dx9 GBXog (0xaf760) prints the combo
+Same size (0x200), replaces the uint8 blob; plain int/float arrays on purpose: Vector4D/VMatrix
+members (user-provided constructors) cost shaderapidx9 three exact functions (ResetRenderState,
+ApplyTextureEnable, D3DBlendOperationToGL), the float arrays keep it at the blob's 593/624. Retail stdshader_dx9 GBXog (0xaf760) prints the combo
 texts xogState._nColorMode (+0x04) and xogState._nVolHeightEnabled (+0x0c), sets vs c18 from +0x10
 (10 registers: centre, extents, two matrices) and ps c8 from +0x130 (13 registers). The other names
 follow bms-client-r2's NewXogParams_t (game/client/c_newxog.h), which has the same layout, with the
-retail '_' prefix. No other reader in the tree; shaderapidx9 and shaderapiempty only copy the struct
-(bms-libs' note: retail copies these structs member by member, which typed members give).
-Measured: stdshader_dx9 gbxog.o 11/12 exact with it (the TU does not compile without it).
+retail '_' prefix. No other reader in the tree; shaderapidx9 and shaderapiempty only copy the struct.
+bms-libs noted that retail shaderapiempty copies these structs member by member; not re-measured here.
+Measured: stdshader_dx9 gbxog.o 14/15 exact with it (the TU does not compile without it).
 
 diff --git a/public/materialsystem/imaterialsystem.h b/public/materialsystem/imaterialsystem.h
-index 1177c86f..051c33d2 100644
+index 1177c86f..58ab91d3 100644
 --- a/public/materialsystem/imaterialsystem.h
 +++ b/public/materialsystem/imaterialsystem.h
 @@ -1250,7 +1250,29 @@ struct GPU_GodRayState_t
@@ -21,25 +23,25 @@ index 1177c86f..051c33d2 100644
 +	int _nColorMode;
 +	int _nReserved;
 +	int _nVolHeightEnabled;
-+	Vector4D _vCenter;
-+	Vector4D _vExtents;
-+	VMatrix _matVolume;
-+	VMatrix _matVolumeInv;
-+	VMatrix _matView;
-+	VMatrix _matProj;
-+	Vector4D _vColorTop;
-+	Vector4D _vColorBottom;
-+	Vector4D _vSkyColor;
-+	Vector4D _vSkyParams;
-+	Vector4D _vDistParams;
-+	Vector4D _vHeightParams;
-+	Vector4D _vNoise1Speed;
-+	Vector4D _vNoise1Tiling;
-+	Vector4D _vNoise2Speed;
-+	Vector4D _vNoise2Tiling;
-+	Vector4D _vVolumeCenter;
-+	Vector4D _vVolumeParams;
-+	Vector4D _vVolumeExtents;
++	float _vCenter[4];
++	float _vExtents[4];
++	float _matVolume[4][4];
++	float _matVolumeInv[4][4];
++	float _matView[4][4];
++	float _matProj[4][4];
++	float _vColorTop[4];
++	float _vColorBottom[4];
++	float _vSkyColor[4];
++	float _vSkyParams[4];
++	float _vDistParams[4];
++	float _vHeightParams[4];
++	float _vNoise1Speed[4];
++	float _vNoise1Tiling[4];
++	float _vNoise2Speed[4];
++	float _vNoise2Tiling[4];
++	float _vVolumeCenter[4];
++	float _vVolumeParams[4];
++	float _vVolumeExtents[4];
  };
  
  struct GPU_NIHI_SHIELD_DATA_t

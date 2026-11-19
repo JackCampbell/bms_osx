@@ -146,8 +146,8 @@ BEGIN_VS_SHADER( GBXog, "Help for GBXog" )
 			SET_DYNAMIC_PIXEL_SHADER( gbxog_ps30 );
 
 			pShaderAPI->SetVertexShaderConstant( 14, ( float * )state.m_nData1, 4 );
-			pShaderAPI->SetVertexShaderConstant( 18, xogState._vCenter.Base(), 10 );
-			pShaderAPI->SetPixelShaderConstant( 8, xogState._vColorTop.Base(), 13, true );
+			pShaderAPI->SetVertexShaderConstant( 18, xogState._vCenter, 10 );
+			pShaderAPI->SetPixelShaderConstant( 8, xogState._vColorTop, 13, true );
 
 			float vTime[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 			vTime[0] = pShaderAPI->CurrentTime();
