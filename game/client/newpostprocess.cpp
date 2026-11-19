@@ -212,6 +212,327 @@ void CNewPostProcess::ResetState()
 	m_pXogSkyOnly = NULL;
 }
 
+bool CNewPostProcess::InitEverything()
+{
+	Msg( "CNewPostProcess::InitEVerything\n" );
+
+	CMatRenderContextPtr pRenderContext( materials );
+	if ( m_bActive )
+	{
+		if ( !pRenderContext )
+			return false;
+
+		CMeshBuilder meshBuilder;
+
+		if ( !m_pMeshes49c[0] )
+		{
+			m_pMeshes49c[0] = pRenderContext->CreateStaticMesh( VERTEX_POSITION | VERTEX_TEXCOORD_SIZE( 0, 2 ), TEXTURE_GROUP_RENDER_TARGET );
+			meshBuilder.Begin( m_pMeshes49c[0], MATERIAL_QUADS, 1 );
+			meshBuilder.SetCompressionType( VERTEX_COMPRESSION_NONE );
+
+			meshBuilder.Position3f( -1.0f, -1.0f, 0.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( -1.0f, 1.0f, 0.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, 1.0f, 0.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, -1.0f, 0.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+
+			meshBuilder.End();
+		}
+
+		if ( !m_pMeshes49c[1] )
+		{
+			m_pMeshes49c[1] = pRenderContext->CreateStaticMesh( VERTEX_POSITION | VERTEX_TEXCOORD_SIZE( 0, 2 ), TEXTURE_GROUP_RENDER_TARGET );
+			meshBuilder.Begin( m_pMeshes49c[1], MATERIAL_QUADS, 1 );
+			meshBuilder.SetCompressionType( VERTEX_COMPRESSION_NONE );
+
+			meshBuilder.Position3f( 0.0f, 1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 0.0f, 1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 0.0f, -1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 0.0f, -1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+
+			meshBuilder.End();
+		}
+
+		if ( !m_pMeshes49c[2] )
+		{
+			m_pMeshes49c[2] = pRenderContext->CreateStaticMesh( VERTEX_POSITION | VERTEX_TEXCOORD_SIZE( 0, 2 ), TEXTURE_GROUP_RENDER_TARGET );
+			meshBuilder.Begin( m_pMeshes49c[2], MATERIAL_QUADS, 6 );
+			meshBuilder.SetCompressionType( VERTEX_COMPRESSION_NONE );
+
+			meshBuilder.Position3f( -1.0f, -1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( -1.0f, 1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, 1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, -1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+
+			meshBuilder.Position3f( -1.0f, -1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, -1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, 1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( -1.0f, 1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+
+			meshBuilder.Position3f( -1.0f, 1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( -1.0f, 1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, 1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, 1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+
+			meshBuilder.Position3f( -1.0f, -1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( -1.0f, -1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, -1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, -1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+
+			meshBuilder.Position3f( 1.0f, -1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, 1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, 1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, -1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+
+			meshBuilder.Position3f( -1.0f, -1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( -1.0f, 1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( -1.0f, 1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( -1.0f, -1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+
+			meshBuilder.End();
+		}
+
+		if ( !m_pMeshes49c[3] )
+		{
+			m_pMeshes49c[3] = pRenderContext->CreateStaticMesh( VERTEX_POSITION | VERTEX_TEXCOORD_SIZE( 0, 2 ), TEXTURE_GROUP_RENDER_TARGET );
+			meshBuilder.Begin( m_pMeshes49c[3], MATERIAL_QUADS, 6 );
+			meshBuilder.SetCompressionType( VERTEX_COMPRESSION_NONE );
+
+			meshBuilder.Position3f( -1.0f, -1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( -1.0f, 1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, 1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, -1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+
+			meshBuilder.Position3f( -1.0f, -1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, -1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, 1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( -1.0f, 1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+
+			meshBuilder.Position3f( -1.0f, 1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( -1.0f, 1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, 1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, 1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+
+			meshBuilder.Position3f( -1.0f, -1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( -1.0f, -1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, -1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, -1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+
+			meshBuilder.Position3f( 1.0f, -1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, 1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, 1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, -1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+
+			meshBuilder.Position3f( -1.0f, -1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( -1.0f, 1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( -1.0f, 1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( -1.0f, -1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+
+			meshBuilder.End();
+		}
+
+		if ( !m_pMesh6d8 )
+		{
+			m_pMesh6d8 = pRenderContext->CreateStaticMesh( VERTEX_POSITION | VERTEX_TEXCOORD_SIZE( 0, 2 ), TEXTURE_GROUP_RENDER_TARGET );
+			meshBuilder.Begin( m_pMesh6d8, MATERIAL_QUADS, 6 );
+			meshBuilder.SetCompressionType( VERTEX_COMPRESSION_NONE );
+
+			meshBuilder.Position3f( -1.0f, -1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( -1.0f, 1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, 1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, -1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+
+			meshBuilder.Position3f( -1.0f, -1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, -1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, 1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( -1.0f, 1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+
+			meshBuilder.Position3f( -1.0f, 1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( -1.0f, 1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, 1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, 1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+
+			meshBuilder.Position3f( -1.0f, -1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( -1.0f, -1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, -1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, -1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+
+			meshBuilder.Position3f( 1.0f, -1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, 1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, 1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( 1.0f, -1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+
+			meshBuilder.Position3f( -1.0f, -1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( -1.0f, 1.0f, -1.0f );
+			meshBuilder.TexCoord2f( 0, 0.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( -1.0f, 1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 0.0f );
+			meshBuilder.AdvanceVertex();
+			meshBuilder.Position3f( -1.0f, -1.0f, 1.0f );
+			meshBuilder.TexCoord2f( 0, 1.0f, 1.0f );
+			meshBuilder.AdvanceVertex();
+
+			meshBuilder.End();
+		}
+	}
+
+	return m_bActive;
+}
+
 void CNewPostProcess::RemoveGodRaysDir( newGodRaysDir_t *pRays )
 {
 	m_GodRaysDir.FindAndFastRemove( pRays );
