@@ -89,6 +89,8 @@ public:
 	void InputSetScrollSpeed( inputdata_t &inputdata );
 	void InputSetForce( inputdata_t &inputdata );
 	void InputBreak( inputdata_t &inputdata );
+	void InputSetMaterial( inputdata_t &inputdata );
+#line 92
 
 public:
 

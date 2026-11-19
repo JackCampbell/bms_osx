@@ -193,6 +193,10 @@ BEGIN_DATADESC( CBreakable )
 
 END_DATADESC()
 
+IMPLEMENT_SERVERCLASS_ST( CBreakable, DT_Breakable )
+END_SEND_TABLE()
+#line 195
+
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------

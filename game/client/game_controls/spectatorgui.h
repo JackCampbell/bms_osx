@@ -55,7 +55,6 @@ public:
 	virtual bool NeedsUpdate( void ) { return false; }
 	virtual bool HasInputElements( void ) { return false; }
 	virtual void ShowPanel( bool bShow );
-	virtual GameActionSet_t GetPreferredActionSet() { return GAME_ACTION_SET_SPECTATOR; }
 	
 	// both vgui::Frame and IViewPortPanel define these, so explicitly define them here as passthroughs to vgui
 	vgui::VPANEL GetVPanel( void ) { return BaseClass::GetVPanel(); }
@@ -71,6 +70,8 @@ public:
 	virtual Color GetBlackBarColor( void ) { return BLACK_BAR_COLOR; }
 
 	virtual const char *GetResFile( void ) { return "Resource/UI/Spectator.res"; }
+
+	virtual GameActionSet_t GetPreferredActionSet() { return GAME_ACTION_SET_SPECTATOR; }
 	
 protected:
 

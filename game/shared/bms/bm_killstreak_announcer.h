@@ -78,6 +78,9 @@ public:
 	void			FireSoundForSinglePlayer( int iPlayer, StreakSounds sound );
 	bool			SuppressSound( StreakSounds sound );
 
+	bool			LoadTeamVoicePack( int iTeam );
+	bool			LoadVoicePack( const char *pszFile );
+
 	void			Reset( void );
 	void			ClearAllKillStreaks( void );
 	void			ClearKillStreak( int iPlayer );

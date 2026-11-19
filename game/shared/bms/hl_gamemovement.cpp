@@ -8,9 +8,8 @@
 #include "in_buttons.h"
 #include "utlrbtree.h"
 #include "hl2_shareddefs.h"
-#ifndef CLIENT_DLL
 #include "func_simpleladder.h"
-#endif
+#line 14
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -448,7 +447,7 @@ bool CHL2GameMovement::OnLadder( trace_t &trace )
 
 	if ( trace.fraction >= 1.0f || !BaseClass::OnLadder( trace ) )
 		return false;
-#ifndef CLIENT_DLL
+#line 452
 	CFuncSimpleLadder *pSimpleLadder = dynamic_cast< CFuncSimpleLadder * >( trace.m_pEnt );
 	if ( pSimpleLadder )
 	{
@@ -464,7 +463,7 @@ bool CHL2GameMovement::OnLadder( trace_t &trace )
 				return false;
 		}
 	}
-#endif
+#line 468
 	if ( player->GetMoveType() != MOVETYPE_LADDER && player->GetGroundEntity() )
 	{
 		Vector vecForward;

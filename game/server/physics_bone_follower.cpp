@@ -439,6 +439,16 @@ void CBoneFollower::Touch( CBaseEntity *pOther )
 
 	BaseClass::Touch( pOther );
 }
+bool CBoneFollower::PassesDamageFilter( const CTakeDamageInfo &info )
+{
+	CBaseEntity *pOwner = GetOwnerEntity();
+	if ( pOwner )
+		return pOwner->PassesDamageFilter( info );
+
+	return BaseClass::PassesDamageFilter( info );
+}
+
+#line 442
 
 //-----------------------------------------------------------------------------
 // Purpose: Pass on trace attack calls to the entity we're following

@@ -1,0 +1,98 @@
+Request from bms-small-r2 for bms-tier-r3 (tier1/convar.cpp). Function-level gain, whole-file loss:
+measure in your modules before taking it.
+
+The material-thread queue check in ConVar::InternalSetValue, InternalSetFloatValue and
+InternalSetVectorValue as a helper returning bool (static inline here; an inline ConVar member
+defined in convar.cpp gives identical code). GCC 4.8's early inliner refuses it (growth 21 > 11),
+ipa-split cuts it after the IsFlagSet test, and the IPA inliner inlines it later. The caller's
+branch on the result keeps its pre-inlining 50/50 prediction, and that changes block frequencies:
+- ConVar::InternalSetValue becomes exact (the loop-alignment nop before its shared return
+  disappears). It is the only convar.o miss today, so convar.o goes from 126/127 to 127/127
+  against retail scenefilecache_srv.so; every module linking tier1 should gain it.
+- InternalSetFloatValue and InternalSetVectorValue stay exact with the helper; InternalSetIntValue
+  only stays exact without it (with it: same size, different register allocation and layout).
+- It also explains retail's convar.o function order: the helper's inline clones are newer
+  call-graph nodes than ConCommand::Dispatch.part.0, so retail emits Dispatch before the setters.
+
+Not solved: retail emits ChangeStringValue, ClampValue, Dispatch, Vector, Float, Int. That needs
+Float's helper clone created before Int's, i.e. Int's call to the helper inlined after Float's. The
+IPA badness here is exactly -48695 x relative time benefit; Int's benefit is 13.7% (call frequency
+0.51, from the integer == "opcode nonequal" heuristic) against Float's 12.5% (0.29) and Vector's
+8.3%, so Int always goes first. With Int expanded (this patch), Int is emitted before Dispatch.
+Whole-file scenefilecache_srv: 1565 differing bytes today, 5568 with this patch (Int misplaced),
+2318 with the helper in Int as well (Vector, Int, Float order, Int not exact). Trials and tools:
+bms-small-r2 report, "Session 6"; dumps were made with small/tutry.sh (-fdump-ipa-inline-details,
+-fdump-tree-profile_estimate-details) and small/emitorder.py.
+
+diff --git a/tier1/convar.cpp b/tier1/convar.cpp
+index fc89d4a9..7d0984de 100644
+--- a/tier1/convar.cpp
++++ b/tier1/convar.cpp
+@@ -687,6 +687,16 @@ ConVar::~ConVar( void )
+ }
+ 
+ 
++static inline bool ShouldQueueMaterialThreadSet( const ConVar *pVar )
++{
++	if ( pVar->IsFlagSet( FCVAR_MATERIAL_THREAD_MASK ) )
++	{
++		if ( g_pCVar && !g_pCVar->IsMaterialThreadSetAllowed() )
++			return true;
++	}
++	return false;
++}
++
+ //-----------------------------------------------------------------------------
+ // Values are stored XORed with the address of the ConVar
+ //-----------------------------------------------------------------------------
+@@ -941,13 +951,10 @@ void ConVar::InternalSetVectorValue( const Vector &value )
+ 		 XorFloat( m_Value.m_vecValue.z, this ) == value.z )
+ 		return;
+ 
+-	if ( IsFlagSet( FCVAR_MATERIAL_THREAD_MASK ) )
++	if ( ShouldQueueMaterialThreadSet( this ) )
+ 	{
+-		if ( g_pCVar && !g_pCVar->IsMaterialThreadSetAllowed() )
+-		{
+-			g_pCVar->QueueMaterialThreadSetValue( this, value );
+-			return;
+-		}
++		g_pCVar->QueueMaterialThreadSetValue( this, value );
++		return;
+ 	}
+ 
+ 	Assert( m_pParent == this ); // Only valid for root convars.
+@@ -991,13 +998,10 @@ void ConVar::InternalSetFloatValue( float fNewValue, bool bForce /*= false */ )
+ 	if ( fNewValue == XorFloat( m_Value.m_fValue, this ) )
+ 		return;
+ 
+-	if ( IsFlagSet( FCVAR_MATERIAL_THREAD_MASK ) )
++	if ( ShouldQueueMaterialThreadSet( this ) )
+ 	{
+-		if ( g_pCVar && !g_pCVar->IsMaterialThreadSetAllowed() )
+-		{
+-			g_pCVar->QueueMaterialThreadSetValue( this, fNewValue );
+-			return;
+-		}
++		g_pCVar->QueueMaterialThreadSetValue( this, fNewValue );
++		return;
+ 	}
+ 
+ 	Assert( m_pParent == this ); // Only valid for root convars.
+@@ -1075,13 +1079,10 @@ void ConVar::InternalSetIntValue( int nValue )
+ //-----------------------------------------------------------------------------
+ void ConVar::InternalSetValue( const char *value )
+ {
+-	if ( IsFlagSet( FCVAR_MATERIAL_THREAD_MASK ) )
++	if ( ShouldQueueMaterialThreadSet( this ) )
+ 	{
+-		if ( g_pCVar && !g_pCVar->IsMaterialThreadSetAllowed() )
+-		{
+-			g_pCVar->QueueMaterialThreadSetValue( this, value );
+-			return;
+-		}
++		g_pCVar->QueueMaterialThreadSetValue( this, value );
++		return;
+ 	}
+ 
+ 	char  tempVal[ 32 ];

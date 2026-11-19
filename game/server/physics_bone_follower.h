@@ -83,6 +83,8 @@ public:
 	void Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
 	
 	void Touch( CBaseEntity *pOther );
+	bool PassesDamageFilter( const CTakeDamageInfo &info );
+#line 86
 
 	void TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator );
 

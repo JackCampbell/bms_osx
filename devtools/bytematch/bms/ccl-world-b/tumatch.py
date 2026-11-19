@@ -56,6 +56,7 @@ MOVES = [
 RANGE_MOVES = [
     (0x5bbe60, 0x5bd380, 467, 468),   # episodic_screenspaceeffects methods, merged into entity_client_tools
     (0x66c7e0, 0x66c8d0, 543, 545),   # CNewPostProcess Init/PostInit/LevelInitPostEntity/LevelShutdownPreEntity/Shutdown
+    (0x65fea0, 0x660110, 532, 533),   # Steam Input analog helper and the two command lookups (after in_mouse's ConVar_m_pitch COMDATs)
 ]
 
 

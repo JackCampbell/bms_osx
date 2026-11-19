@@ -133,13 +133,15 @@ public:
 	virtual C_BaseEntity *GetCurrentlyDrawingEntity() = 0;
 	virtual void		SetCurrentlyDrawingEntity( C_BaseEntity *pEnt ) = 0;
 
-	virtual bool		UpdateShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView ) = 0;
-	// Black Mesa: cascaded shadow map depth views; the six flags are stored on the depth view (meaning not recovered)
+	virtual bool		UpdateShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView, bool bRenderWorldAndObjects = true, bool bRenderViewModels = false ) = 0;
+	// Black Mesa: cascaded shadow map depth views (CShadowCSMDepthView); the six flags are stored on the depth view (meaning not recovered)
 	virtual bool		UpdateCSMShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView, bool bFlag0, bool bFlag1, bool bFlag2, bool bFlag3, bool bFlag4, bool bDynamic ) = 0;
-
-	virtual IReplayScreenshotSystem *GetReplayScreenshotSystem() = 0;
+	// Black Mesa: deferred renderer shadow depth views (CShadowDepthNextGenView)
+	virtual bool		UpdateDeferredShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView, bool bFlag0, bool bFlag1, bool bFlag2, bool bFlag3, bool bFlag4, bool bFlag5, bool bFlag6, bool bFlag7 ) = 0;
 
 	virtual void		FreezeFrame( float flFreezeTime ) = 0;
+
+	virtual IReplayScreenshotSystem *GetReplayScreenshotSystem() = 0;
 };
 
 extern IViewRender *view;

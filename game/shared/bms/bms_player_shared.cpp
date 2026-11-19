@@ -11,7 +11,19 @@
 #include "c_bms_player.h"
 #include "c_basetempentity.h"
 #include "bm_playeranimstate.h"
+#include "bms_viewmodel.h"
+#include "in_buttons.h"
+#include "prediction.h"
+#include "datacache/imdlcache.h"
+#include "bm_mp_teamplay_gamerules.h"
+#include "iviewrender.h"
+#include "ivieweffects.h"
+
+extern ConVar sv_always_run;
+extern ConVar bm_avoidteammates;
+extern ConVar sv_rollspeed;
 #else
+#line 22
 #include "bms_player.h"
 #include "bms_viewmodel.h"
 #include "bm_playeranimstate.h"
@@ -24,6 +36,7 @@
 #include "ai_speech.h"
 #include "bm_mp_teamplay_gamerules.h"
 #endif
+#line 27
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -189,6 +202,8 @@ int CBlackMesaPlayer::FlashlightIsOn( void )
 	return IsEffectActive( EF_DIMLIGHT );
 }
 
+#endif // !CLIENT_DLL
+#line 190
 void CBlackMesaPlayer::GetAimAngles( QAngle &angles )
 {
 	angles = EyeAngles();
@@ -204,6 +219,8 @@ void CBlackMesaPlayer::UpdateStepSound( surfacedata_t *psurface, const Vector &v
 	BaseClass::UpdateStepSound( psurface, vecOrigin, vecVelocity );
 }
 
+#ifndef CLIENT_DLL
+#line 205
 surfacedata_t *CBlackMesaPlayer::GetLadderSurface( const Vector &origin )
 {
 	CBaseEntity *pLadder = m_hLadder.Get();
@@ -225,15 +242,70 @@ void CBlackMesaPlayer::FireBullets( const FireBulletsInfo_t &info )
 	lagcompensation->FinishLagCompensation( this );
 }
 
+#endif // !CLIENT_DLL
+#line 226
 void CBlackMesaPlayer::CalcViewRoll( QAngle& eyeAngles )
 {
 	if ( GetMoveType() == MOVETYPE_NOCLIP )
 		return;
 
-	float side = CalcRoll( eyeAngles, GetAbsVelocity(), m_flViewRoll, sv_rollspeed.GetFloat() );
+	float flViewRoll = m_flViewRoll;
+	float side = CalcRoll( eyeAngles, GetAbsVelocity(), flViewRoll, sv_rollspeed.GetFloat() );
 	eyeAngles[ROLL] += side;
 }
 
+#ifdef CLIENT_DLL
+void CBlackMesaPlayer::CalcPlayerView( Vector& eyeOrigin, QAngle& eyeAngles, float& fov )
+{
+	if ( !IsAlive() && m_hDeathCamera.Get() )
+	{
+		eyeOrigin = m_hDeathCamera->WorldSpaceCenter();
+		eyeAngles = m_hDeathCamera->GetAbsAngles();
+		return;
+	}
+
+	if ( !prediction->InPrediction() )
+	{
+		view->DriftPitch();
+	}
+
+	VectorCopy( EyePosition(), eyeOrigin );
+	VectorCopy( EyeAngles(), eyeAngles );
+
+	if ( !prediction->InPrediction() )
+	{
+		SmoothViewOnStairs( eyeOrigin );
+	}
+
+	QAngle angRecoil = eyeAngles;
+
+	CalcViewRoll( eyeAngles );
+
+	eyeAngles += m_Local.m_vecPunchAngle;
+	eyeAngles += m_recoilPunchAngles;
+
+	if ( fabs( m_recoilPositionOffset->LengthSqr() ) > 0.001f )
+	{
+		Vector vecForward, vecRight, vecUp;
+		AngleVectors( angRecoil, &vecForward, &vecRight, &vecUp );
+		eyeOrigin += vecForward * m_recoilPositionOffset.GetX() + vecRight * m_recoilPositionOffset.GetY() + vecUp * m_recoilPositionOffset.GetZ();
+	}
+
+	if ( !prediction->InPrediction() )
+	{
+		vieweffects->CalcShake();
+		vieweffects->ApplyShake( eyeOrigin, eyeAngles, 1.0 );
+	}
+
+	Vector vSmoothOffset;
+	GetPredictionErrorSmoothingVector( vSmoothOffset );
+	eyeOrigin += vSmoothOffset;
+	m_flObserverChaseDistance = 0.0;
+
+	fov = GetFOV();
+}
+#else
+#line 235
 void CBlackMesaPlayer::CalcPlayerView( Vector& eyeOrigin, QAngle& eyeAngles, float& fov )
 {
 	CBaseEntity *pDeathCamera = m_hDeathCamera.Get();
@@ -266,6 +338,8 @@ void CBlackMesaPlayer::UpdateCollisionBounds( void )
 	SetCollisionBounds( GetPlayerMins(), GetPlayerMaxs() );
 }
 
+#endif // !CLIENT_DLL
+#line 267
 bool CBlackMesaPlayer::ShouldCollide( int collisionGroup, int contentsMask ) const
 {
 	if ( collisionGroup == COLLISION_GROUP_PLAYER_MOVEMENT && bm_avoidteammates.GetBool() )
@@ -286,6 +360,8 @@ bool CBlackMesaPlayer::ShouldCollide( int collisionGroup, int contentsMask ) con
 	return BaseClass::ShouldCollide( collisionGroup, contentsMask );
 }
 
+#ifndef CLIENT_DLL
+#line 287
 Activity CBlackMesaPlayer::TranslateActivity( Activity baseAct, bool *pRequired )
 {
 	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
@@ -338,6 +414,8 @@ bool CBlackMesaPlayer::FlashlightTurnOn( bool playSound )
 	return true;
 }
 
+#endif // !CLIENT_DLL
+#line 339
 void CBlackMesaPlayer::ExitLadder()
 {
 	if ( GetMoveType() == MOVETYPE_LADDER )
@@ -350,6 +428,8 @@ void CBlackMesaPlayer::ExitLadder()
 	}
 }
 
+#ifndef CLIENT_DLL
+#line 351
 void CBlackMesaPlayer::FlashlightTurnOff( bool playSound )
 {
 	if ( !IsEffectActive( EF_DIMLIGHT ) )
@@ -416,6 +496,8 @@ void CBlackMesaPlayer::ItemPostFrame( void )
 	BaseClass::ItemPostFrame();
 }
 
+#endif // !CLIENT_DLL
+#line 417
 void CBlackMesaPlayer::SharedSpawn()
 {
 	m_angEyeAngles = EyeAngles();
@@ -427,6 +509,8 @@ void CBlackMesaPlayer::SharedSpawn()
 	m_flSpawnTime = gpGlobals->curtime;
 }
 
+#ifndef CLIENT_DLL
+#line 428
 void TE_PlayerAnimEvent( CBasePlayer *pPlayer, PlayerAnimEvent_t event, int nData )
 {
 	CPVSFilter filter( (const Vector&)pPlayer->EyePosition() );
@@ -437,6 +521,8 @@ void TE_PlayerAnimEvent( CBasePlayer *pPlayer, PlayerAnimEvent_t event, int nDat
 	g_TEPlayerAnimEvent.Create( filter, 0 );
 }
 
+#endif // !CLIENT_DLL
+#line 440
 CBlackMesaViewModel *CBlackMesaPlayer::GetBlackMesaViewModel( int iViewModel )
 {
 	CBaseViewModel *pViewModel = GetViewModel( iViewModel, true );
@@ -446,11 +532,11 @@ CBlackMesaViewModel *CBlackMesaPlayer::GetBlackMesaViewModel( int iViewModel )
 	return NULL;
 }
 
-#endif // !CLIENT_DLL
+
 
 bool CBlackMesaPlayer::IsWeaponLowered( void ) const
 {
-	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
+	CBaseCombatWeapon *pWeapon = BaseClass::GetActiveWeapon();
 	if ( pWeapon && pWeapon->IsBaseCombatWeapon() )
 		static_cast< CBlackMesaBaseWeapon * >( pWeapon )->CanLower();
 
@@ -459,54 +545,38 @@ bool CBlackMesaPlayer::IsWeaponLowered( void ) const
 
 CBlackMesaBaseWeapon *CBlackMesaPlayer::GetActiveBlackMesaWeapon( void ) const
 {
-	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
+	CBaseCombatWeapon *pWeapon = BaseClass::GetActiveWeapon();
 	if ( pWeapon && pWeapon->IsBaseCombatWeapon() )
 		return static_cast< CBlackMesaBaseWeapon * >( pWeapon );
 
 	return NULL;
 }
 
-#ifndef CLIENT_DLL
+
 bool CBlackMesaPlayer::CanSprint( void ) const
 {
-	if ( g_pGameRules->IsMultiplayer() )
-		return false;
-
-	if ( !m_Local.m_bWearingSuit )
-		return false;
-
-	if ( m_Local.m_bDucked && !m_Local.m_bDucking )
-		return false;
-
-	if ( !m_bSprintEnabled )
-		return false;
-
-	if ( m_hLadder.Get() )
-		return false;
-
-	if ( m_Local.m_flFallVelocity >= g_pGameRules->CalcMaxSafeFallSpeed() )
-		return false;
-
 	bool bForward = ( m_nButtons & IN_FORWARD ) != 0;
 	bool bBack = ( m_nButtons & IN_BACK ) != 0;
 	bool bLeft = ( m_nButtons & IN_MOVELEFT ) != 0;
 	bool bRight = ( m_nButtons & IN_MOVERIGHT ) != 0;
-	if ( !bLeft && !bRight && !bBack && !bForward )
-		return false;
 
-	if ( ( sv_always_run.GetBool() || ( m_nButtons & IN_SPEED ) || ( m_afButtonPressed & IN_SPEED ) ) && GetWaterLevel() < WL_Waist )
-		return GetGroundEntity() != NULL;
-
-	return false;
-}
+	return !g_pGameRules->IsMultiplayer() && m_Local.m_bWearingSuit && ( !m_Local.m_bDucked || m_Local.m_bDucking ) && m_bSprintEnabled && !m_hLadder.Get()
+		&& m_Local.m_flFallVelocity < g_pGameRules->CalcMaxSafeFallSpeed() && ( bLeft || bRight || bBack || bForward )
+		&& ( sv_always_run.GetBool() || ( m_nButtons & IN_SPEED ) || ( m_afButtonPressed & IN_SPEED ) ) && GetWaterLevel() < WL_Waist
+#ifdef CLIENT_DLL
+		&& const_cast< CBlackMesaPlayer * >( this )->GetGroundEntity() != NULL;
+#else
+		&& GetGroundEntity() != NULL;
 #endif
+}
+#line 502
 
 bool CBlackMesaPlayer::IsSprinting( void ) const
 {
 	return m_bIsSprinting;
 }
 
-#ifndef CLIENT_DLL
+
 
 void CBlackMesaPlayer::SetSprinting( bool bSprinting )
 {
@@ -559,7 +629,12 @@ void CBlackMesaPlayer::StopWalking( void )
 void CBlackMesaPlayer::SimulateSprint( void )
 {
 	CBlackMesaBaseWeapon *pWeapon = GetActiveBlackMesaWeapon();
+#ifndef CLIENT_DLL
 	bool bHoldingObject = GetHeldObject() != NULL;
+#else
+	bool bHoldingObject = false;
+#endif
+#line 563
 
 	if ( m_bIsSprinting )
 	{
@@ -604,11 +679,13 @@ void CBlackMesaPlayer::SimulateSprint( void )
 
 	SetSprinting( true );
 }
-
+#ifndef CLIENT_DLL
 const QAngle &CBlackMesaPlayer::GetAnimEyeAngles( void )
 {
 	return m_angEyeAngles.Get();
 }
+#endif
+#line 612
 
 LadderMove_t *CBlackMesaPlayer::GetLadderMove( void )
 {
@@ -627,13 +704,28 @@ void CBlackMesaPlayer::SetLadderEntity( CBaseEntity *pLadder )
 
 void CBlackMesaPlayer::DoAnimationEvent( PlayerAnimEvent_t event, int nData )
 {
+#ifdef CLIENT_DLL
+	if ( GetPredictable() && C_BasePlayer::IsLocalPlayer( this ) && !prediction->IsFirstTimePredicted() )
+		return;
+
+	MDLCACHE_CRITICAL_SECTION();
+#endif
+#line 630
 	m_PlayerAnimState->DoAnimationEvent( event, nData );
+#ifndef CLIENT_DLL
 	TE_PlayerAnimEvent( this, event, nData );
+#endif
+#line 632
 }
 
 bool CBlackMesaPlayer::CanUseFlashlight( void ) const
 {
+#ifdef CLIENT_DLL
+	return m_bFlashlightEnabled && m_lifeState == LIFE_ALIVE && m_Local.m_bWearingSuit;
+#else
 	return m_bFlashlightEnabled && m_lifeState == LIFE_ALIVE && IsSuitEquipped() && g_pGameRules->FAllowFlashlight();
+#endif
+#line 637
 }
 
 void CBlackMesaPlayer::UpdateFlashlightImpulse( void )
@@ -673,6 +765,14 @@ void CBlackMesaPlayer::IncrementRecoil( const QAngle &angPunch, const QAngle &an
 		m_recoilPositionOffset.Set( i, clamp( vecOffset[i] + m_recoilPositionOffset[i], -8.0f, 8.0f ) );
 	}
 
+#ifdef CLIENT_DLL
+	if ( !g_pGameRules->IsMultiplayer() || prediction->IsFirstTimePredicted() )
+	{
+		m_flRecoilSnapTime = 0.1f;
+		m_angRecoilSnap.Init( angSnap.x, angSnap.y, 0.0f );
+	}
+#endif
+#line 676
 	m_recoilStartTime = gpGlobals->curtime;
 }
 
@@ -681,6 +781,23 @@ void CBlackMesaPlayer::SimulateRecoil( void )
 	if ( gpGlobals->frametime <= FLT_EPSILON )
 		return;
 
+#ifdef CLIENT_DLL
+	if ( m_flRecoilSnapTime > FLT_EPSILON && IsLocalPlayer() )
+	{
+		QAngle angView;
+		engine->GetViewAngles( angView );
+		if ( m_flRecoilSnapTime > FLT_EPSILON )
+		{
+			float flDelta = Min( m_flRecoilSnapTime, gpGlobals->frametime );
+			m_flRecoilSnapTime -= flDelta;
+			angView[PITCH] += m_angRecoilSnap[PITCH] * flDelta * 10.0f;
+			angView[YAW] += m_angRecoilSnap[YAW] * flDelta * 10.0f;
+		}
+		engine->SetViewAngles( angView );
+	}
+
+#endif
+#line 684
 	if ( gpGlobals->curtime - m_recoilStartTime < 0.1f )
 		return;
 
@@ -699,14 +816,26 @@ void CBlackMesaPlayer::SimulateRecoil( void )
 			m_recoilPositionOffset.Set( i, 0.0f );
 	}
 }
-
+#line 703
 void CBlackMesaPlayer::ClearRecoil( bool bClearPunch )
 {
 	m_recoilPunchAngles.Init();
 	m_recoilPositionOffset.Init();
 	m_recoilStartTime = 0.0f;
+#ifdef CLIENT_DLL
+	m_flRecoilSnapTime = 0.0f;
+	m_angRecoilSnap.Init();
+	if ( bClearPunch )
+	{
+		m_iv_recoilPunchAngles.Reset();
+		m_iv_recoilPositionOffset.Reset();
+	}
+#endif
+#line 708
 }
 
+#ifndef CLIENT_DLL
+#line 710
 CBlackMesaPlayer::CBlackMesaPlayer() : BaseClass(),
 	m_bIsWalking( false ),
 	m_flAdmireGlovesAnimTime( 0.0f ),
@@ -941,6 +1070,7 @@ static void RecvProxy_BlackMesaPlayer_OriginZ( const CRecvProxyData *pData, void
 IMPLEMENT_CLIENTCLASS( C_BlackMesaPlayer, DT_BlackMesaPlayer, CBlackMesaPlayer )
 
 LINK_ENTITY_TO_CLASS( player, C_BlackMesaPlayer );
+PRECACHE_REGISTER( player );
 
 BEGIN_RECV_TABLE_NOBASE( C_BlackMesaPlayer, DT_BlackMesaLocalPlayerExclusive )
 	RecvPropVectorXY( RECVINFO_NAME( m_vecNetworkOrigin, m_vecOrigin ), 0, RecvProxy_BlackMesaPlayer_OriginXY ),
@@ -962,7 +1092,7 @@ BEGIN_RECV_TABLE_NOBASE( C_BlackMesaPlayer, DT_BlackMesaLocalPlayerExclusive )
 END_RECV_TABLE()
 
 BEGIN_RECV_TABLE_NOBASE( C_BlackMesaPlayer, DT_BlackMesaNonLocalPlayerExclusive )
-	RecvPropVectorXY( RECVINFO_NAME( m_vecNetworkOrigin, m_vecOrigin ), 0, RecvProxy_BlackMesaPlayer_OriginXY ),
+	RecvPropVectorXY( RECVINFO_NAME( m_vecNetworkOrigin, m_vecOrigin ) ),
 	RecvPropFloat( RECVINFO_NAME( m_vecNetworkOrigin[2], m_vecOrigin[2] ) ),
 	RecvPropFloat( RECVINFO( m_angEyeAngles[0] ) ),
 	RecvPropFloat( RECVINFO( m_angEyeAngles[1] ) ),
@@ -1011,21 +1141,21 @@ BEGIN_PREDICTION_DATA( C_BlackMesaPlayer )
 	DEFINE_PRED_FIELD_TOL( m_recoilStartTime, FIELD_FLOAT, FTYPEDESC_INSENDTABLE, 0.001f ),
 END_PREDICTION_DATA()
 
+BEGIN_DATADESC( C_BlackMesaPlayer )
+END_DATADESC()
+
 C_BlackMesaPlayer::C_BlackMesaPlayer() :
 	m_flSpeedMod( cl_forwardspeed.GetFloat() ),
 	m_flExitSpeedMod( 0.0f ),
 	m_flSpeedModTime( 0.0f ),
 	m_iv_angEyeAngles( "CBlackMesaPlayer::m_iv_angEyeAngles" ),
-	m_iUnknown1754( 0 ),
-	m_iUnknown1758( 0 ),
-	m_bPlayUseDenySound( false ),
+	m_iOldSpawnCounter( 0 ),
+	m_iOldHealth( 0 ),
+	m_bIsWalking( false ),
 	m_ArmorValue( 0 ),
 	m_iv_recoilPunchAngles( "CBlackMesaPlayer::m_iv_recoilPunchAngles" ),
 	m_iv_recoilPositionOffset( "CBlackMesaPlayer::m_iv_recoilPositionOffset" )
 {
-	memset( m_pUnknownLink17b4, 0, sizeof( m_pUnknownLink17b4 ) );
-	memset( m_pUnknownLink17c0, 0, sizeof( m_pUnknownLink17c0 ) );
-
 	m_bIsSprinting = false;
 	m_bSprintEnabled = true;
 	m_hLadder = NULL;
@@ -1038,19 +1168,18 @@ C_BlackMesaPlayer::C_BlackMesaPlayer() :
 	UseClientSideAnimation();
 
 	m_angEyeAngles.Init();
-	m_recoilPunchAngles = vec3_angle;
-	m_recoilPositionOffset = vec3_origin;
-	m_recoilStartTime = 0.0f;
-	m_angUnknown1934.Init();
-	m_flUnknown1940 = 0.0f;
+	ClearRecoil( false );
 	m_flSpawnTime = 0;
 	m_flLastTimeHitEnemyPlayer = 0.0f;
-	m_iUnknown19e8 = 0;
-	m_iUnknown19ec = 0;
-	m_iUnknown175c = 0;
-	m_flUnknown17b0 = 0.0f;
-	m_bUnknown1908 = false;
-	m_vecUnknown190c.Init();
+	m_pUnderwaterEffect = NULL;
+	m_flWaterSurfaceZ = 0;
+	m_iOldTeam = 0;
+	m_pFlashlightBeam = NULL;
+	m_hFlashlightEffect = NULL;
+	m_bDuckJumping = false;
+	m_flDuckJumpStartTime = 0.0f;
+	m_flDuckJumpTime = 0.0f;
+	m_flDuckJumpFraction = 0.0f;
 
 	AddVar( &m_angEyeAngles, &m_iv_angEyeAngles, LATCH_SIMULATION_VAR );
 	AddVar( &m_recoilPunchAngles, &m_iv_recoilPunchAngles, LATCH_SIMULATION_VAR );
@@ -1081,11 +1210,6 @@ C_BlackMesaPlayer::~C_BlackMesaPlayer()
 		m_PlayerAnimState->Release();
 		m_PlayerAnimState = NULL;
 	}
-}
-
-void C_BlackMesaPlayer::DoAnimationEvent( PlayerAnimEvent_t event, int nData )
-{
-	m_PlayerAnimState->DoAnimationEvent( event, nData );
 }
 
 float C_BlackMesaPlayer::GetSpawnTime( void ) const

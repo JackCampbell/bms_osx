@@ -91,6 +91,7 @@ public:
 // Methods of IClientLeafSystem
 public:
 	
+	virtual void DisableShadowDepthRendering( ClientRenderHandle_t handle, bool bDisable );
 	virtual void AddRenderable( IClientRenderable* pRenderable, RenderGroup_t group );
 	virtual bool IsRenderableInPVS( IClientRenderable *pRenderable );
 	virtual void CreateRenderableHandle( IClientRenderable* pRenderable, bool bIsStaticProp );
@@ -255,6 +256,7 @@ private:
 		unsigned short		m_FirstShadow;	// The first shadow caster that cast on it
 		short m_Area;	// -1 if the renderable spans multiple areas.
 		signed char			m_TranslucencyCalculatedView;
+		unsigned char		m_bDisableShadowDepthRendering : 1;	// Should we not render into the shadow depth map?
 	};
 
 	// The leaf contains an index into a list of renderables
@@ -705,6 +707,18 @@ void CClientLeafSystem::EnableAlternateSorting( ClientRenderHandle_t handle, boo
 //-----------------------------------------------------------------------------
 // Add/remove renderable
 //-----------------------------------------------------------------------------
+void CClientLeafSystem::DisableShadowDepthRendering( ClientRenderHandle_t handle, bool bDisable )
+{
+	if ( handle == INVALID_CLIENT_RENDER_HANDLE )
+		return;
+
+	RenderableInfo_t &info = m_Renderables[handle];
+	if ( bDisable != info.m_bDisableShadowDepthRendering )
+	{
+		info.m_bDisableShadowDepthRendering = bDisable;
+	}
+}
+
 void CClientLeafSystem::AddRenderable( IClientRenderable* pRenderable, RenderGroup_t group )
 {
 	// force a relink we we try to draw it for the first time

@@ -11,7 +11,10 @@
 #include "globalstate.h"
 #include "gamerules.h"
 #include "eventqueue.h"
+#else
+#include "gamerules.h"
 #endif
+#line 15
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -284,6 +287,105 @@ void CBaseCharger::Activate( void )
 }
 
 void CBaseCharger::OnRestore( void )
+{
+	BaseClass::OnRestore();
+
+	if ( m_flChargeRate == 0.0f )
+	{
+		if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+		{
+			m_flChargeRate = 2.0f;
+		}
+		else
+		{
+			m_flChargeRate = 1.0f;
+		}
+	}
+}
+
+#else // !CLIENT_DLL
+
+ConVar cl_charger_animspeed( "cl_charger_animspeed", "0.5", 0 );
+
+BEGIN_DATADESC( C_BaseCharger )
+END_DATADESC()
+
+IMPLEMENT_CLIENTCLASS( C_BaseCharger, DT_BaseCharger, CBaseCharger )
+BEGIN_RECV_TABLE( C_BaseCharger, DT_BaseCharger )
+	RecvPropFloat( RECVINFO( m_flCharge ) ),
+	RecvPropBool( RECVINFO( m_bOn ) ),
+	RecvPropInt( RECVINFO( m_iResetCounter ) ),
+	RecvPropInt( RECVINFO( m_iAdditonalObjectCaps ) ),
+	RecvPropFloat( RECVINFO( m_flChargeRate ) ),
+END_RECV_TABLE()
+
+void C_BaseCharger::UpdateClientSideAnimation( void )
+{
+	CStudioHdr *pStudioHdr = GetModelPtr();
+	if ( !pStudioHdr )
+		return;
+
+	float flCurTime = gpGlobals->curtime;
+	float flDelta = flCurTime - m_flAnimTime;
+	if ( 0.001f < flDelta )
+	{
+		if ( m_flAnimTime == 0.0f )
+			flDelta = 0.0f;
+
+		float flTargetCycle = GetCycleForCharge( m_flCharge );
+		float flCycle = GetCycle();
+		if ( GetEmptyChargeCycle() <= flTargetCycle + 0.001f )
+		{
+			flCycle += GetSequenceCycleRate( pStudioHdr, GetSequence() ) * flDelta;
+		}
+		else
+		{
+			float flAnimSpeed = cl_charger_animspeed.GetFloat();
+			flCycle = Approach( flTargetCycle, flCycle, flDelta * m_flChargeRate * flAnimSpeed );
+		}
+
+		m_flAnimTime = flCurTime;
+		SetCycle( flCycle );
+		InvalidatePhysicsRecursive( ANIMATION_CHANGED );
+	}
+}
+
+C_BaseCharger::C_BaseCharger()
+{
+	m_flCharge = 1.0f;
+	m_bOn = false;
+	m_iResetCounter = 0;
+	m_iAdditonalObjectCaps = 0;
+	m_flChargeRate = 1.0f;
+	m_iLastResetCounter = 0;
+	UseClientSideAnimation();
+}
+
+float C_BaseCharger::GetCycleForCharge( float flCharge )
+{
+	float flFullCycle = GetFullChargeCycle();
+	float flEmptyCycle = GetEmptyChargeCycle();
+	return ( flFullCycle - flEmptyCycle ) * clamp( flCharge, 0.0f, 1.0f ) + flEmptyCycle;
+}
+
+int C_BaseCharger::ObjectCaps( void )
+{
+	return BaseClass::ObjectCaps() | m_iAdditonalObjectCaps;
+}
+
+void C_BaseCharger::PostDataUpdate( DataUpdateType_t updateType )
+{
+	BaseClass::PostDataUpdate( updateType );
+
+	if ( updateType == DATA_UPDATE_CREATED || m_iResetCounter != m_iLastResetCounter )
+	{
+		m_iLastResetCounter = m_iResetCounter;
+		SetCycle( GetCycleForCharge( m_flCharge ) );
+		InvalidatePhysicsRecursive( ANIMATION_CHANGED );
+	}
+}
+
+void C_BaseCharger::OnRestore( void )
 {
 	BaseClass::OnRestore();
 
