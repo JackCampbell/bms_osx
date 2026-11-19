@@ -31,3 +31,18 @@ public:
 	}
 };
 #define shaderDynamicTest_debugluxel_ps20b 0
+static const ShaderComboSemantics_t debugluxel_ps20b_combos =
+{
+	"debugluxel_ps20b", NULL, 0, NULL, 0 
+};
+
+class ConstructMe_debugluxel_ps20b
+{
+public:
+	ConstructMe_debugluxel_ps20b()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &debugluxel_ps20b_combos );
+	}
+};
+
+static ConstructMe_debugluxel_ps20b s_ConstructMe_debugluxel_ps20b;

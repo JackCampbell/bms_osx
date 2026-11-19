@@ -8,6 +8,19 @@
 
 ConVar sk_human_grenadier_health( "sk_human_grenadier_health", "0", 0 );
 
+enum
+{
+	TASK_SWITCH_WEAPON = LAST_SHARED_TASK + 28,	// 178
+	TASK_SELECT_RPG,	// 179
+	TASK_SHOOT_RPG_AT_TARGET,	// 180
+};
+
+enum
+{
+	SCHED_SWITCH_WEAPON = LAST_SHARED_SCHEDULE + 41,	// 129
+	SCHED_FIRE_RPG,	// 130
+};
+
 class CNPC_Human_Grenadier : public CAI_BaseMarine
 {
 public:
@@ -94,5 +107,37 @@ END_DATADESC()
 LINK_ENTITY_TO_CLASS( npc_human_grenadier, CNPC_Human_Grenadier );	// sizeof 5288
 
 AI_BEGIN_CUSTOM_NPC( npc_cnpc_human_grenadier, CNPC_Human_Grenadier )
+
+	DECLARE_TASK( TASK_SWITCH_WEAPON )
+	DECLARE_TASK( TASK_SELECT_RPG )
+	DECLARE_TASK( TASK_SHOOT_RPG_AT_TARGET )
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_SWITCH_WEAPON,
+
+		"	Tasks"
+		"		TASK_STOP_MOVING		0"
+		"		TASK_SWITCH_WEAPON		0"
+	)
+
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_FIRE_RPG,
+
+		"	Tasks"
+		"		TASK_SELECT_RPG		0"
+		"		TASK_STOP_MOVING		0"
+		"		TASK_FACE_ENEMY				0"
+		"		TASK_WAIT				1"
+		"		TASK_ANNOUNCE_ATTACK	1"
+		"		TASK_RANGE_ATTACK1		0"
+		"		TASK_SHOOT_RPG_AT_TARGET		0"
+		"	Interrupts"
+		"		COND_NEW_ENEMY"
+		"		COND_ENEMY_DEAD"
+	)
+
 AI_END_CUSTOM_NPC()
 

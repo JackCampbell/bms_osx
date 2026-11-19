@@ -11,7 +11,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=${SRC:-$(cd "$HERE/../../../.." && pwd)}
 TOOLS=${TOOLS:-/Volumes/Expansion/mac-ports/blackmesa-work/build/vpc}
-IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0}
+IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0}
 mkdir -p "$TOOLS"
 rsync -a --delete --exclude obj "$SRC/external/vpc/" "$TOOLS/src/"
 docker run --rm --platform linux/amd64 -v "$TOOLS/src":/vpc -w /vpc/utils/vpc "$IMAGE" bash -c '

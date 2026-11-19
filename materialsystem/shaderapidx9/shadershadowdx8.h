@@ -78,28 +78,18 @@ struct ShadowState_t
 	D3DCMPFUNC		m_AlphaFunc;
 	int				m_AlphaRef;
 
-	// Texture stage state
-	TextureStageShadowState_t m_TextureStage[MAX_TEXTURE_STAGES];
-
 	// Sampler state
 	SamplerShadowState_t	m_SamplerState[MAX_SAMPLERS];
 
 	ShaderFogMode_t			m_FogMode;
 
-	D3DMATERIALCOLORSOURCE	m_DiffuseMaterialSource;
-
 	unsigned char			m_ZWriteEnable:1;
 	unsigned char			m_ZBias:2;
 	// Cull State?
 	unsigned char			m_CullEnable:1;
-	// Lighting in hardware?
-	unsigned char			m_Lighting:1;
-	unsigned char			m_SpecularEnable:1;
 	unsigned char			m_AlphaBlendEnable:1;
 	unsigned char			m_AlphaTestEnable:1;
 
-	// Fixed function?
-	unsigned char			m_UsingFixedFunction:1;
 	// Vertex blending?
 	unsigned char			m_VertexBlendEnable:1;
 	// Auto-convert from linear to gamma upon writing to the frame buffer?

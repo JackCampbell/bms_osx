@@ -58,3 +58,23 @@ public:
 	}
 };
 #define shaderDynamicTest_weapon_sheen_pass_ps20 0
+
+static const ShaderComboInformation_t s_StaticComboArray_weapon_sheen_pass_ps20[1] = 
+{
+	{ "BUMPMAP", 0, 1 },
+};
+static const ShaderComboSemantics_t weapon_sheen_pass_ps20_combos =
+{
+	"weapon_sheen_pass_ps20", NULL, 0, s_StaticComboArray_weapon_sheen_pass_ps20, 1 
+};
+
+class ConstructMe_weapon_sheen_pass_ps20
+{
+public:
+	ConstructMe_weapon_sheen_pass_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &weapon_sheen_pass_ps20_combos );
+	}
+};
+
+static ConstructMe_weapon_sheen_pass_ps20 s_ConstructMe_weapon_sheen_pass_ps20;

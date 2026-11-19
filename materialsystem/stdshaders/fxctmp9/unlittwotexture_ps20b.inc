@@ -28,7 +28,7 @@ public:
 #ifdef _DEBUG
 		m_bCONVERT_TO_SRGB = true;
 #endif // _DEBUG
-		m_nCONVERT_TO_SRGB =  g_pHardwareConfig->NeedsShaderSRGBConversion();
+		m_nCONVERT_TO_SRGB = g_pHardwareConfig->NeedsShaderSRGBConversion();
 	}
 	int GetIndex()
 	{
@@ -38,7 +38,7 @@ public:
 		bool bAllStaticVarsDefined = m_bCONVERT_TO_SRGB;
 		Assert( bAllStaticVarsDefined );
 #endif // _DEBUG
-		return ( 12 * m_nCONVERT_TO_SRGB ) + 0;
+		return ( 8 * m_nCONVERT_TO_SRGB ) + 0;
 	}
 };
 #define shaderStaticTest_unlittwotexture_ps20b 0
@@ -73,7 +73,7 @@ private:
 public:
 	void SetLIGHTING_PREVIEW( int i )
 	{
-		Assert( i >= 0 && i <= 2 );
+		Assert( i >= 0 && i <= 1 );
 		m_nLIGHTING_PREVIEW = i;
 #ifdef _DEBUG
 		m_bLIGHTING_PREVIEW = true;
@@ -131,7 +131,34 @@ public:
 		bool bAllDynamicVarsDefined = m_bPIXELFOGTYPE && m_bLIGHTING_PREVIEW && m_bWRITE_DEPTH_TO_DESTALPHA;
 		Assert( bAllDynamicVarsDefined );
 #endif // _DEBUG
-		return ( 1 * m_nPIXELFOGTYPE ) + ( 2 * m_nLIGHTING_PREVIEW ) + ( 6 * m_nWRITE_DEPTH_TO_DESTALPHA ) + 0;
+		return ( 1 * m_nPIXELFOGTYPE ) + ( 2 * m_nLIGHTING_PREVIEW ) + ( 4 * m_nWRITE_DEPTH_TO_DESTALPHA ) + 0;
 	}
 };
 #define shaderDynamicTest_unlittwotexture_ps20b psh_forgot_to_set_dynamic_PIXELFOGTYPE + psh_forgot_to_set_dynamic_LIGHTING_PREVIEW + psh_forgot_to_set_dynamic_WRITE_DEPTH_TO_DESTALPHA + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_unlittwotexture_ps20b[3] = 
+{
+	{ "PIXELFOGTYPE", 0, 1 },
+	{ "LIGHTING_PREVIEW", 0, 1 },
+	{ "WRITE_DEPTH_TO_DESTALPHA", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_unlittwotexture_ps20b[1] = 
+{
+	{ "CONVERT_TO_SRGB", 0, 1 },
+};
+static const ShaderComboSemantics_t unlittwotexture_ps20b_combos =
+{
+	"unlittwotexture_ps20b", s_DynamicComboArray_unlittwotexture_ps20b, 3, s_StaticComboArray_unlittwotexture_ps20b, 1 
+};
+
+class ConstructMe_unlittwotexture_ps20b
+{
+public:
+	ConstructMe_unlittwotexture_ps20b()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &unlittwotexture_ps20b_combos );
+	}
+};
+
+static ConstructMe_unlittwotexture_ps20b s_ConstructMe_unlittwotexture_ps20b;

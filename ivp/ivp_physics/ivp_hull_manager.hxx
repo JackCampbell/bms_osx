@@ -27,7 +27,7 @@ public:
     inline void increase_hull_by_x(IVP_Time t_now, IVP_FLOAT delta_time, IVP_FLOAT gradient, IVP_FLOAT center_gradient_);
 
     // inline functions, include ivp_hull_manager_macros.hxx
-    inline void check_hull_synapses();
+    inline void check_hull_synapses( IVP_Environment * );
     inline IVP_BOOL are_events_in_hull(); // quick check for events in hull
     
     inline void check_for_reset(){
@@ -50,6 +50,8 @@ public:
      return (current_time - last_vpsi_time) * (gradient - center_gradient) + ( hull_value_last_vpsi - hull_center_value_last_vpsi);
   }
   
+	int get_synapse_check_count(IVP_Environment *);
+	int too_many_synapses_checked_error_get_additional( IVP_Environment *, int checked );
     void init_hull_for_simulation(){
     }
     void reset_time(IVP_Time offset);

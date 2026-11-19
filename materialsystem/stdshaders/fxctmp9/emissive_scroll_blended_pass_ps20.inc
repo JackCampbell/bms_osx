@@ -31,3 +31,18 @@ public:
 	}
 };
 #define shaderDynamicTest_emissive_scroll_blended_pass_ps20 0
+static const ShaderComboSemantics_t emissive_scroll_blended_pass_ps20_combos =
+{
+	"emissive_scroll_blended_pass_ps20", NULL, 0, NULL, 0 
+};
+
+class ConstructMe_emissive_scroll_blended_pass_ps20
+{
+public:
+	ConstructMe_emissive_scroll_blended_pass_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &emissive_scroll_blended_pass_ps20_combos );
+	}
+};
+
+static ConstructMe_emissive_scroll_blended_pass_ps20 s_ConstructMe_emissive_scroll_blended_pass_ps20;

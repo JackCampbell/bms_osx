@@ -225,7 +225,7 @@ public:
     IVP_U_Float_Point core_pos;		// core position of anchor
     class IVP_Actuator *l_actuator;
 public:
-    IVP_Anchor() = default;
+    IVP_Anchor() {}
     void object_is_going_to_be_deleted_event(IVP_Real_Object *obj);
     
     void init_anchor(IVP_Actuator *, IVP_Template_Anchor *);	// constructor, called by IVP_Real_Object::create_anchor
@@ -405,7 +405,7 @@ public:
     void set_power(IVP_DOUBLE);
     IVP_FLOAT get_power() { return power; };
     void set_max_torque(IVP_DOUBLE);
-
+	virtual const char *get_controller_name() { return "sys:motor"; }
     void do_simulation_controller(IVP_Event_Sim *,IVP_U_Vector<IVP_Core> *core_list);
   
     virtual ~IVP_Actuator_Rot_Mot();

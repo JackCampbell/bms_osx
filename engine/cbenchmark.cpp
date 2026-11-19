@@ -125,7 +125,7 @@ void CBenchmarkResults::SetResultsFilename( const char *pFilename )
 //-----------------------------------------------------------------------------
 void CBenchmarkResults::Upload()
 {
-#ifndef SWDS
+#if 0 // Steamworks 1.52: ISteamUtils::GetCSERIPPort is private
 	if ( !m_szFilename[0] || !Steam3Client().SteamUtils() )
 		return;
 	uint32 cserIP = 0;

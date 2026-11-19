@@ -304,7 +304,6 @@ struct DynamicState_t
 	IntVector4D*	m_pIntegerPixelShaderConstant;
 
 	// Texture stage state
-	TextureStageState_t m_TextureStage[MAX_TEXTURE_STAGES];
 	SamplerState_t m_SamplerState[MAX_SAMPLERS];
 
 	// Vertex texture stage state
@@ -319,7 +318,6 @@ struct DynamicState_t
 	bool	m_bSRGBWritesEnabled;
 	bool	m_bHWMorphingEnabled;
 
-	float	m_DestAlphaDepthRange; //Dest alpha writes compress the depth to get better results. This holds the default setting that can be overriden with r_destalpharange
 
 #if defined( _X360 )
 	int		m_iVertexShaderGPRAllocation; //only need to track vertex shader
@@ -582,6 +580,11 @@ public:
 	short m_Count;
 	short m_CountIndex;
 
+	// Shared with another device/process (Crowbar)
+	void *m_pShareableHandle;
+	volatile uint32 m_nShareableLock;
+	IDirect3DQuery9 *m_pShareableQuery;
+
 	short GetCount() const
 	{
 		return m_Count;
@@ -843,6 +846,12 @@ public:
 	void TexLodClamp( int finest );
 	void TexLodBias( float bias );
 
+	// Shareable (cross-process) textures
+	void *GetShareableTextureHandle( ShaderAPITextureHandle_t textureHandle );
+	bool CompareExchangeShareableTextureLock( ShaderAPITextureHandle_t textureHandle, uint32 nValue, uint32 nComperand );
+	uint32 LoadShareableTextureLock( ShaderAPITextureHandle_t textureHandle );
+	void ReleaseInternalShareableTextureLocks();
+
 	ShaderAPITextureHandle_t CreateTextureHandle( void );
 	void CreateTextureHandles( ShaderAPITextureHandle_t *handles, int count );
 
@@ -995,8 +1004,6 @@ public:
 	virtual MorphFormat_t GetBoundMorphFormat();
 
 	// Helper to get at the texture state stage
-	TextureStageState_t& TextureStage( int stage ) { return m_DynamicState.m_TextureStage[stage]; }
-	const TextureStageState_t& TextureStage( int stage ) const { return m_DynamicState.m_TextureStage[stage]; }
 	SamplerState_t& SamplerState( int nSampler ) { return m_DynamicState.m_SamplerState[nSampler]; }
 	const SamplerState_t& SamplerState( int nSampler ) const { return m_DynamicState.m_SamplerState[nSampler]; }
 
@@ -1054,8 +1061,6 @@ public:
 	void ApplyAlphaBlend( bool bEnable, D3DBLEND srcBlend, D3DBLEND destBlend );
 
 	// Applies alpha texture op
-	void ApplyColorTextureStage( int stage, D3DTEXTUREOP op, int arg1, int arg2 );
-	void ApplyAlphaTextureStage( int stage, D3DTEXTUREOP op, int arg1, int arg2 );
 
 	// Sets texture stage stage + render stage state
 	void SetSamplerState( int stage, D3DSAMPLERSTATETYPE state, DWORD val );
@@ -1094,9 +1099,6 @@ public:
 
 	virtual bool IsRenderingMesh() const { return m_pRenderMesh != 0; }
 
-	void SetTextureTransformDimension( TextureStage_t textureStage, int dimension, bool projected );
-	void DisableTextureTransform( TextureStage_t textureMatrix );
-	void SetBumpEnvMatrix( TextureStage_t textureStage, float m00, float m01, float m10, float m11 );
 
 	int GetCurrentFrameCounter( void ) const
 	{
@@ -1125,6 +1127,75 @@ public:
 
 	// Gets at the shadow state for a particular state snapshot
 	virtual bool IsDepthWriteEnabled( StateSnapshot_t id ) const;
+
+	// Cascaded shadow maps, deferred renderer and effect state
+	virtual bool IsCascadedShadowMapping() const;
+	virtual bool IsCSMDeferred() const;
+	virtual CSMQualityMode_t GetCSMQualityMode() const;
+	virtual void SetCascadedShadowMappingState( const CascadedShadowMappingState_t &state, ITexture *pDepthTextureAtlas );
+	virtual const CascadedShadowMappingState_t &GetCascadedShadowMappingState( ITexture **pDepthTextureAtlas, bool bStatic ) const;
+	virtual void SetGBufferViewModelMode( int nMode );
+	virtual void SetGBufferEnableNoise( int nEnable );
+	virtual void SetGBufferMode( GPU_GBUFFER_MODES_TYPE_T mode );
+	virtual void SetGBufferQualityLevel( int nLevel );
+	virtual void SetGBLightBufferQualityLevel( int nLevel );
+	virtual void SetGBNormalCompressMode( int nMode );
+	virtual void SetGBufferState( const GPU_GBufferState_t &state );
+	virtual void SetGBufferTexDepth( ITexture *pTexture );
+	virtual void SetGBufferTexNormal( ITexture *pTexture );
+	virtual void SetGBufferTexData( ITexture *pTexture );
+	virtual void SetGBufferTexLightDiff( ITexture *pTexture );
+	virtual void SetGBufferTexLightDiffNeg( ITexture *pTexture );
+	virtual void SetGBufferTexLightSpec( ITexture *pTexture );
+	virtual void SetGBufferTexLightRim( ITexture *pTexture );
+	virtual void SetGBufferShadowMap( ITexture *pTexture );
+	virtual void SetGBufferShadowMapStatic( ITexture *pTexture );
+	virtual void SetGBufferNoise( ITexture *pTexture );
+	virtual void SetGpuCsmData( GPU_GBCsmData_t *pData );
+	virtual void SetGBufferTexCSM( ITexture *pTexture );
+	virtual void SetCSM_StaticMap( ITexture *pTexture );
+	virtual void SetCSM_StaticMapRT( ITexture *pTexture );
+	virtual void SetCSM_AtlasMap( ITexture *pTexture );
+	virtual void SetCSM_AtlasMapRT( ITexture *pTexture );
+	virtual void SetGodRayState( const GPU_GodRayState_t &state );
+	virtual void SetGodRayBackBuffer( ITexture *pTexture );
+	virtual void SetGodRayBlur( ITexture *pTexture );
+	virtual void SetGodRayMask( ITexture *pTexture );
+	virtual void SetXogState( const GPU_XogState_t &state );
+	virtual void SetXogGradientTex( ITexture *pTexture );
+	virtual void SetNihiShieldState( const GPU_NIHI_SHIELD_DATA_t &state );
+	virtual void SetNextGenBloomState( const GPU_NEXTGEN_BLOOM_t &state );
+	virtual int GetGBufferViewModelMode() const;
+	virtual int GetGBufferEnableNoise() const;
+	virtual GPU_GBUFFER_MODES_TYPE_T GetGBufferMode() const;
+	virtual int GetGBuffer_QualityLevel() const;
+	virtual int GetGLightBuffer_qualityLevel() const;
+	virtual int GetGBNormalCompressedMode() const;
+	virtual GPU_GBufferState_t GetGBufferState() const;
+	virtual ITexture *GetGBufferTexDepth() const;
+	virtual ITexture *GetGBufferTexNormal() const;
+	virtual ITexture *GetGBufferTexLightSpec() const;
+	virtual ITexture *GetGBufferTexLightDiff() const;
+	virtual ITexture *GetGBufferTexLightDiffNeg() const;
+	virtual ITexture *GetGBufferTexLightRim() const;
+	virtual ITexture *GetGBufferTexShadowMap() const;
+	virtual ITexture *GetGBufferTexShadowMapStatic() const;
+	virtual ITexture *GetGBufferTNoise() const;
+	virtual GPU_GBCsmData_t *GetGpuCsmData() const;
+	virtual ITexture *GetGBufferTexCSM() const;
+	virtual ITexture *GetCSM_StaticMap() const;
+	virtual ITexture *GetCSM_StaticMapRT() const;
+	virtual ITexture *GetCSM_AtlasMap() const;
+	virtual ITexture *GetCSM_AtlasMapRT() const;
+	virtual GPU_GodRayState_t GetGodRayState() const;
+	virtual ITexture *GetGodRayBackBuffer() const;
+	virtual ITexture *GetGodRayBlur() const;
+	virtual ITexture *GetGodRayMask() const;
+	virtual GPU_XogState_t GetXogState() const;
+	virtual ITexture *GetXogGradientTex() const;
+	virtual GPU_NIHI_SHIELD_DATA_t GetNihiShieldState() const;
+	virtual GPU_NEXTGEN_BLOOM_t GetNextGenBloomState() const;
+	virtual void SetAutoConstantsEnabledDisabled( bool bEnabled );
 
 // IDebugTextureInfo implementation.
 
@@ -1265,6 +1336,47 @@ private:
 	FlashlightState_t m_FlashlightState;
 	VMatrix m_FlashlightWorldToTexture;
 	ITexture *m_pFlashlightDepthTexture;
+
+	// Cascaded shadow maps
+	CascadedShadowMappingState_t m_CascadedShadowMappingState;
+	CascadedShadowMappingState_t m_CascadedShadowMappingStateStatic;
+	ITexture *m_pCascadedShadowMappingDepthTexture;
+
+	// Deferred renderer
+	int m_nGBufferViewModelMode;
+	int m_nGBufferEnableNoise;
+	GPU_GBUFFER_MODES_TYPE_T m_nGBufferMode;
+	int m_nGBufferQualityLevel;
+	int m_nGLightBufferQualityLevel;
+	int m_nGBNormalCompressMode;
+	GPU_GBufferState_t m_GBufferState;
+	ITexture *m_pGBufferTexDepth;
+	ITexture *m_pGBufferTexNormal;
+	ITexture *m_pGBufferTexData;
+	ITexture *m_pGBufferTexLightDiff;
+	ITexture *m_pGBufferTexLightDiffNeg;
+	ITexture *m_pGBufferTexLightSpec;
+	ITexture *m_pGBufferTexLightRim;
+	ITexture *m_pGBufferShadowMap;
+	ITexture *m_pGBufferShadowMapStatic;
+	ITexture *m_pGBufferNoise;
+	GPU_GBCsmData_t m_GpuCsmData;
+	ITexture *m_pGBufferTexCSM;
+	ITexture *m_pCSMStaticMap;
+	ITexture *m_pCSMStaticMapRT;
+	ITexture *m_pCSMAtlasMap;
+	ITexture *m_pCSMAtlasMapRT;
+
+	// God rays, Xen fog, Nihilanth shield, bloom
+	GPU_GodRayState_t m_GodRayState;
+	ITexture *m_pGodRayBackBuffer;
+	ITexture *m_pGodRayBlur;
+	ITexture *m_pGodRayMask;
+	GPU_XogState_t m_XogState;
+	ITexture *m_pXogGradientTex;
+	GPU_NIHI_SHIELD_DATA_t m_NihiShieldState;
+	GPU_NEXTGEN_BLOOM_t m_NextGenBloomState;
+	bool m_bAutoConstantsEnabled;
 
 	CShaderAPIDx8( CShaderAPIDx8 const& );
 
@@ -1582,6 +1694,8 @@ private:
 	void Printf( const char *fmt, ... );	
 	float Knob( char *knobname, float *setvalue = NULL );
 
+	void AddShaderComboInformation( const ShaderComboSemantics_t *pSemantics );
+
 	// "normal" back buffer and depth buffer.  Need to keep this around so that we
 	// know what to set the render target to when we are done rendering to a texture.
 	IDirect3DSurface	*m_pBackBufferSurface;
@@ -1729,13 +1843,26 @@ private:
 	}
 
 	// Reports support for shadow depth texturing
-	bool SupportsShadowDepthTextures( void );
+	bool SupportsShadowDepthTextures( void ) const;
 	bool SupportsFetch4( void );
 
 	void SetShadowDepthBiasFactors( float fShadowSlopeScaleDepthBias, float fShadowDepthBias );
 
 	// Vendor-dependent depth stencil texture format
-	ImageFormat GetShadowDepthTextureFormat( void );
+	ImageFormat GetShadowDepthTextureFormat( void ) const;
+	ImageFormat GetCSMDepthTextureFormat_Low( void ) const;
+	ImageFormat GetCSMDepthTextureFormat_High( void ) const;
+	ImageFormat GetDefShadow_DepthTextureFormat_Low( void ) const;
+	ImageFormat GetDefShadow_DepthTextureFormat_High( void ) const;
+	ImageFormat GetGbuffer_DepthRT_32( void ) const;
+	ImageFormat GetGbuffer_DepthRT_16( void ) const;
+	ImageFormat GetGbuffer_Normal_32( void ) const;
+	ImageFormat GetGbuffer_Normal_64( void ) const;
+	ImageFormat GetGbuffer_Warp_RGB( void ) const;
+	ImageFormat GetGbuffer_Warp_ARGB( void ) const;
+	ImageFormat GetGbuffer_Diff_RGB8( void ) const;
+	ImageFormat GetGbuffer_Diff_RGB10( void ) const;
+	ImageFormat GetGbuffer_Diff_RGB16( void ) const;
 
 	bool SupportsBorderColor( void ) const;
 	bool SupportsFetch4( void ) const;
@@ -1766,7 +1893,7 @@ private:
 	}
 
 	// Vendor-dependent slim texture format
-	ImageFormat GetNullTextureFormat( void );
+	ImageFormat GetNullTextureFormat( void ) const;
 
 	//The idea behind a delayed constant is this.
 	// Some shaders set constants based on rendering states, and some rendering states aren't updated until after a shader's already called Draw().
@@ -1803,6 +1930,9 @@ private:
 #ifdef ENABLE_NULLREF_DEVICE_SUPPORT
 	bool m_NullDevice;
 #endif
+
+	// Shareable textures locked by this process, see ReleaseInternalShareableTextureLocks
+	CUtlVector< ShaderAPITextureHandle_t > m_InternalShareableTextureLocks;
 };
 
 
@@ -3453,7 +3583,7 @@ void CShaderAPIDx8::ResetRenderState( bool bFullReset )
 	}
 
 	//Set the default compressed depth range written to dest alpha. Only need to compress it for 8bit alpha to get a useful gradient.
-	m_DynamicState.m_DestAlphaDepthRange = (g_pHardwareConfig->GetHDRType() == HDR_TYPE_FLOAT) ? 8192.0f : 192.0f;
+	SetFloatRenderingParameter( FLOAT_RENDERPARM_DEST_ALPHA_DEPTH_SCALE, (g_pHardwareConfig->GetHDRType() == HDR_TYPE_FLOAT) ? 8192.0f : 192.0f );
 
 	m_CachedAmbientLightCube = STATE_CHANGED;
 
@@ -3528,21 +3658,6 @@ void CShaderAPIDx8::ResetRenderState( bool bFullReset )
 	}
 	
 	int i;
-	for ( i = 0; i < g_pHardwareConfig->ActualCaps().m_NumTextureStages; ++i )
-	{
-		TextureStage(i).m_TextureTransformFlags = D3DTTFF_DISABLE;
-		TextureStage(i).m_BumpEnvMat00 = 1.0f;
-		TextureStage(i).m_BumpEnvMat01 = 0.0f;
-		TextureStage(i).m_BumpEnvMat10 = 0.0f;
-		TextureStage(i).m_BumpEnvMat11 = 1.0f;
-
-		SetTextureStageState( i, D3DTSS_TEXTURETRANSFORMFLAGS, TextureStage(i).m_TextureTransformFlags );
-		SetTextureStageState( i, D3DTSS_BUMPENVMAT00, *( ( LPDWORD ) (&TextureStage(i).m_BumpEnvMat00) ) );
-		SetTextureStageState( i, D3DTSS_BUMPENVMAT01, *( ( LPDWORD ) (&TextureStage(i).m_BumpEnvMat01) ) );
-		SetTextureStageState( i, D3DTSS_BUMPENVMAT10, *( ( LPDWORD ) (&TextureStage(i).m_BumpEnvMat10) ) );
-		SetTextureStageState( i, D3DTSS_BUMPENVMAT11, *( ( LPDWORD ) (&TextureStage(i).m_BumpEnvMat11) ) );
-	}
-
 	for ( i = 0; i < g_pHardwareConfig->ActualCaps().m_NumSamplers; ++i )
 	{
 		SamplerState(i).m_BoundTexture = INVALID_SHADERAPI_TEXTURE_HANDLE;						  
@@ -3776,23 +3891,6 @@ void CShaderAPIDx8::SetDefaultState()
 {
 	LOCK_SHADERAPI();
 
-	// NOTE: This used to be in the material system, but I want to avoid all the per pass/batch
-	// virtual function calls.
-	int numTextureStages = g_pHardwareConfig->GetTextureStageCount();
-
-	// FIXME: This is a brutal hack. We only need to load these transforms for fixed-function
-	// hardware. Cap the max here to 4.
-	if ( IsPC() )
-	{
-		numTextureStages = min( numTextureStages, 4 );
-		int i;
-		for( i = 0; i < numTextureStages; i++ )
-		{
-			CShaderAPIDx8::DisableTextureTransform( (TextureStage_t)i );
-			CShaderAPIDx8::MatrixMode( (MaterialMatrixMode_t)(MATERIAL_TEXTURE0 + i) );
-			CShaderAPIDx8::LoadIdentity( );
-		}
-	}
 	CShaderAPIDx8::MatrixMode( MATERIAL_MODEL );
 
 	CShaderAPIDx8::Color4ub( 255, 255, 255, 255 );
@@ -5245,7 +5343,7 @@ void CShaderAPIDx8::SetDepthFeatheringPixelShaderConstant( int iConstant, float 
 	}
 	else
 	{
-		fConstantValues[0] = m_DynamicState.m_DestAlphaDepthRange / fDepthBlendScale;
+		fConstantValues[0] = GetFloatRenderingParameter( FLOAT_RENDERPARM_DEST_ALPHA_DEPTH_SCALE ) / fDepthBlendScale;
 		fConstantValues[1] = fConstantValues[2] = fConstantValues[3] = 0.0f; //empty
 	}
 
@@ -5898,7 +5996,7 @@ void CShaderAPIDx8::UpdatePixelFogColorConstant( void )
 		NO_DEFAULT;
 	};	
 
-	fogColor[3] = 1.0f / m_DynamicState.m_DestAlphaDepthRange;
+	fogColor[3] = 1.0f / GetFloatRenderingParameter( FLOAT_RENDERPARM_DEST_ALPHA_DEPTH_SCALE );
 
 	SetPixelShaderConstant( LINEAR_FOG_COLOR, fogColor );
 }
@@ -10022,75 +10120,11 @@ bool CShaderAPIDx8::MatrixIsChanging( TransformType_t type )
 	return true;
 }
 
-void CShaderAPIDx8::SetTextureTransformDimension( TextureStage_t textureMatrix, int dimension, bool projected )
-{
-	D3DTEXTURETRANSFORMFLAGS textureTransformFlags = ( D3DTEXTURETRANSFORMFLAGS )dimension;
-	if( projected )
-	{
-		Assert( sizeof( int ) == sizeof( D3DTEXTURETRANSFORMFLAGS ) );
-		( *( int * )&textureTransformFlags ) |= D3DTTFF_PROJECTED;
-	}
-
-	if (TextureStage(textureMatrix).m_TextureTransformFlags != textureTransformFlags )
-	{
-		SetTextureStageState( textureMatrix, D3DTSS_TEXTURETRANSFORMFLAGS, textureTransformFlags );
-		TextureStage(textureMatrix).m_TextureTransformFlags = textureTransformFlags;
-	}
-}
-
-void CShaderAPIDx8::DisableTextureTransform( TextureStage_t textureMatrix )
-{
-	if (TextureStage(textureMatrix).m_TextureTransformFlags != D3DTTFF_DISABLE )
-	{
-		SetTextureStageState( textureMatrix, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE );
-		TextureStage(textureMatrix).m_TextureTransformFlags = D3DTTFF_DISABLE;
-	}
-}
-
-void CShaderAPIDx8::SetBumpEnvMatrix( TextureStage_t textureStage, float m00, float m01, float m10, float m11 )
-{	
-	TextureStageState_t &textureStageState = TextureStage( textureStage );
-	
-	if( textureStageState.m_BumpEnvMat00 != m00 ||
-		textureStageState.m_BumpEnvMat01 != m01 ||
-		textureStageState.m_BumpEnvMat10 != m10 ||
-		textureStageState.m_BumpEnvMat11 != m11 )
-	{
-		SetTextureStageState( textureStage, D3DTSS_BUMPENVMAT00, *( ( LPDWORD ) (&m00) ) );
-		SetTextureStageState( textureStage, D3DTSS_BUMPENVMAT01, *( ( LPDWORD ) (&m01) ) );
-		SetTextureStageState( textureStage, D3DTSS_BUMPENVMAT10, *( ( LPDWORD ) (&m10) ) );
-		SetTextureStageState( textureStage, D3DTSS_BUMPENVMAT11, *( ( LPDWORD ) (&m11) ) );
-		textureStageState.m_BumpEnvMat00 = m00;
-		textureStageState.m_BumpEnvMat01 = m01;
-		textureStageState.m_BumpEnvMat10 = m10;
-		textureStageState.m_BumpEnvMat11 = m11;
-	}
-}
-
 //-----------------------------------------------------------------------------
 // Sets the actual matrix state
 //-----------------------------------------------------------------------------
 void CShaderAPIDx8::UpdateMatrixTransform( TransformType_t type )
 {
-	int textureMatrix = m_CurrStack - MATERIAL_TEXTURE0;
-	if (( textureMatrix >= 0 ) && (textureMatrix < NUM_TEXTURE_TRANSFORMS))
-	{
-		// NOTE: Flush shouldn't happen here because we
-		// expect that texture transforms will be set within the shader
-
-		// FIXME: We only want to use D3DTTFF_COUNT3 for cubemaps
-		// D3DTFF_COUNT2 is used for non-cubemaps. Of course, if there's
-		// no performance penalty for COUNT3, we should just use that.
-		D3DTEXTURETRANSFORMFLAGS transformFlags;
-		transformFlags = (type == TRANSFORM_IS_IDENTITY) ? D3DTTFF_DISABLE : D3DTTFF_COUNT3;
-
-		if (TextureStage(textureMatrix).m_TextureTransformFlags != transformFlags )
-		{
-			SetTextureStageState( textureMatrix, D3DTSS_TEXTURETRANSFORMFLAGS, transformFlags );
-			TextureStage(textureMatrix).m_TextureTransformFlags = transformFlags;
-		}
-	}
-
 	m_DynamicState.m_TransformType[m_CurrStack] = type;
 	m_DynamicState.m_TransformChanged[m_CurrStack] = STATE_CHANGED;
 
@@ -13072,7 +13106,7 @@ bool CShaderAPIDx8::SupportsCSAAMode( int nNumSamples, int nQualityLevel )
 	return ( ( D3D_OK == hr ) && ( (int) dwQualityLevels >= nQualityLevel ) );
 }
 
-bool CShaderAPIDx8::SupportsShadowDepthTextures( void )
+bool CShaderAPIDx8::SupportsShadowDepthTextures( void ) const
 {
 	return g_pHardwareConfig->Caps().m_bSupportsShadowDepthTextures;
 }
@@ -13087,12 +13121,77 @@ bool CShaderAPIDx8::SupportsFetch4( void )
 	return IsPC() && g_pHardwareConfig->Caps().m_bSupportsFetch4;
 }
 
-ImageFormat CShaderAPIDx8::GetShadowDepthTextureFormat( void )
+ImageFormat CShaderAPIDx8::GetShadowDepthTextureFormat( void ) const
 {
 	return g_pHardwareConfig->Caps().m_ShadowDepthTextureFormat;
 }
 
-ImageFormat CShaderAPIDx8::GetNullTextureFormat( void )
+ImageFormat CShaderAPIDx8::GetCSMDepthTextureFormat_Low( void ) const
+{
+	return g_pHardwareConfig->Caps().m_CSMDepthTextureFormat_Low;
+}
+
+ImageFormat CShaderAPIDx8::GetCSMDepthTextureFormat_High( void ) const
+{
+	return g_pHardwareConfig->Caps().m_CSMDepthTextureFormat_High;
+}
+
+ImageFormat CShaderAPIDx8::GetDefShadow_DepthTextureFormat_Low( void ) const
+{
+	return g_pHardwareConfig->Caps().m_DefShadow_DepthTextureFormat_Low;
+}
+
+ImageFormat CShaderAPIDx8::GetDefShadow_DepthTextureFormat_High( void ) const
+{
+	return g_pHardwareConfig->Caps().m_DefShadow_DepthTextureFormat_High;
+}
+
+ImageFormat CShaderAPIDx8::GetGbuffer_DepthRT_32( void ) const
+{
+	return g_pHardwareConfig->Caps().m_Gbuffer_DepthRT_32;
+}
+
+ImageFormat CShaderAPIDx8::GetGbuffer_DepthRT_16( void ) const
+{
+	return g_pHardwareConfig->Caps().m_Gbuffer_DepthRT_16;
+}
+
+ImageFormat CShaderAPIDx8::GetGbuffer_Normal_32( void ) const
+{
+	return g_pHardwareConfig->Caps().m_Gbuffer_Normal_32;
+}
+
+ImageFormat CShaderAPIDx8::GetGbuffer_Normal_64( void ) const
+{
+	return g_pHardwareConfig->Caps().m_Gbuffer_Normal_64;
+}
+
+ImageFormat CShaderAPIDx8::GetGbuffer_Warp_RGB( void ) const
+{
+	return g_pHardwareConfig->Caps().m_Gbuffer_Warp_RGB;
+}
+
+ImageFormat CShaderAPIDx8::GetGbuffer_Warp_ARGB( void ) const
+{
+	return g_pHardwareConfig->Caps().m_Gbuffer_Warp_ARGB;
+}
+
+ImageFormat CShaderAPIDx8::GetGbuffer_Diff_RGB8( void ) const
+{
+	return g_pHardwareConfig->Caps().m_Gbuffer_Diff_RGB8;
+}
+
+ImageFormat CShaderAPIDx8::GetGbuffer_Diff_RGB10( void ) const
+{
+	return g_pHardwareConfig->Caps().m_Gbuffer_Diff_RGB10;
+}
+
+ImageFormat CShaderAPIDx8::GetGbuffer_Diff_RGB16( void ) const
+{
+	return g_pHardwareConfig->Caps().m_Gbuffer_Diff_RGB16;
+}
+
+ImageFormat CShaderAPIDx8::GetNullTextureFormat( void ) const
 {
 	return g_pHardwareConfig->Caps().m_NullTextureFormat;
 }
@@ -14352,3 +14451,425 @@ static void r_blocking_spew_threshold_callback( IConVar *var, const char *pOldVa
 ConVar r_blocking_spew_threshold( "r_blocking_spew_threshold", "-1", 0, "Enable spew of Direct3D Blocks. Specify the minimum blocking time in milliseconds before spewing a warning.", r_blocking_spew_threshold_callback );
 #endif
 
+//-----------------------------------------------------------------------------
+// Shareable (cross-process) textures
+//-----------------------------------------------------------------------------
+#define SHAREABLE_TEXTURE_LOCK_INTERNAL 0x4c7
+
+static ConVar r_release_internal_shareable_texture_locks_strategy( "r_release_internal_shareable_texture_locks_strategy", "1" );
+
+void *CShaderAPIDx8::GetShareableTextureHandle( ShaderAPITextureHandle_t textureHandle )
+{
+	if ( textureHandle == INVALID_SHADERAPI_TEXTURE_HANDLE )
+		return NULL;
+
+	Texture_t &tex = GetTexture( textureHandle );
+	if ( !( tex.m_Flags & Texture_t::IS_ALLOCATED ) )
+		return NULL;
+
+	return tex.m_pShareableHandle;
+}
+
+bool CShaderAPIDx8::CompareExchangeShareableTextureLock( ShaderAPITextureHandle_t textureHandle, uint32 nValue, uint32 nComperand )
+{
+	if ( textureHandle == INVALID_SHADERAPI_TEXTURE_HANDLE )
+		return false;
+
+	Texture_t &tex = GetTexture( textureHandle );
+	if ( !( tex.m_Flags & Texture_t::IS_ALLOCATED ) )
+		return false;
+
+	return ThreadInterlockedAssignIf( (long volatile *)&tex.m_nShareableLock, nValue, nComperand );
+}
+
+uint32 CShaderAPIDx8::LoadShareableTextureLock( ShaderAPITextureHandle_t textureHandle )
+{
+	if ( textureHandle == INVALID_SHADERAPI_TEXTURE_HANDLE )
+		return 0;
+
+	Texture_t &tex = GetTexture( textureHandle );
+	if ( !( tex.m_Flags & Texture_t::IS_ALLOCATED ) )
+		return 0;
+
+	return tex.m_nShareableLock;
+}
+
+void CShaderAPIDx8::ReleaseInternalShareableTextureLocks()
+{
+	FOR_EACH_VEC( m_InternalShareableTextureLocks, i )
+	{
+		ShaderAPITextureHandle_t textureHandle = m_InternalShareableTextureLocks[i];
+		if ( LoadShareableTextureLock( textureHandle ) != SHAREABLE_TEXTURE_LOCK_INTERNAL )
+			continue;
+
+		Texture_t &tex = GetTexture( textureHandle );
+		if ( !r_release_internal_shareable_texture_locks_strategy.GetInt() )
+		{
+			tex.m_pShareableQuery->Issue( D3DISSUE_END );
+		}
+
+		// Wait for the GPU to finish with the texture before handing it back
+		for ( int nSpin = 0; tex.m_pShareableQuery->GetData( NULL, 0, D3DGETDATA_FLUSH ) != S_OK; ++nSpin )
+		{
+			ThreadPause();
+			if ( nSpin && !( nSpin % 64 ) )
+			{
+				ThreadSleep( 0 );
+			}
+		}
+
+		CompareExchangeShareableTextureLock( textureHandle, 0, SHAREABLE_TEXTURE_LOCK_INTERNAL );
+	}
+
+	m_InternalShareableTextureLocks.RemoveAll();
+}
+
+void CShaderAPIDx8::AddShaderComboInformation( const ShaderComboSemantics_t *pSemantics )
+{
+	ShaderManager()->AddShaderComboInformation( pSemantics );
+}
+
+
+//-----------------------------------------------------------------------------
+// Cascaded shadow maps, deferred renderer and effect state
+//-----------------------------------------------------------------------------
+bool CShaderAPIDx8::IsCascadedShadowMapping() const
+{
+	return ShaderUtil()->IsCascadedShadowMapping();
+}
+
+bool CShaderAPIDx8::IsCSMDeferred() const
+{
+	return ShaderUtil()->IsCSMDeferred();
+}
+
+CSMQualityMode_t CShaderAPIDx8::GetCSMQualityMode() const
+{
+	return ShaderUtil()->GetCSMQualityMode();
+}
+
+void CShaderAPIDx8::SetCascadedShadowMappingState( const CascadedShadowMappingState_t &state, ITexture *pDepthTextureAtlas )
+{
+	m_CascadedShadowMappingState = state;
+	m_CascadedShadowMappingStateStatic = state;
+	m_pCascadedShadowMappingDepthTexture = pDepthTextureAtlas;
+}
+
+const CascadedShadowMappingState_t & CShaderAPIDx8::GetCascadedShadowMappingState( ITexture **pDepthTextureAtlas, bool bStatic ) const
+{
+	if ( pDepthTextureAtlas )
+	{
+		*pDepthTextureAtlas = m_pCascadedShadowMappingDepthTexture;
+	}
+	return bStatic ? m_CascadedShadowMappingStateStatic : m_CascadedShadowMappingState;
+}
+
+void CShaderAPIDx8::SetGBufferViewModelMode( int nMode )
+{
+	m_nGBufferViewModelMode = nMode;
+}
+
+void CShaderAPIDx8::SetGBufferEnableNoise( int nEnable )
+{
+	m_nGBufferEnableNoise = nEnable;
+}
+
+void CShaderAPIDx8::SetGBufferMode( GPU_GBUFFER_MODES_TYPE_T mode )
+{
+	m_nGBufferMode = mode;
+}
+
+void CShaderAPIDx8::SetGBufferQualityLevel( int nLevel )
+{
+	m_nGBufferQualityLevel = nLevel;
+}
+
+void CShaderAPIDx8::SetGBLightBufferQualityLevel( int nLevel )
+{
+	m_nGLightBufferQualityLevel = nLevel;
+}
+
+void CShaderAPIDx8::SetGBNormalCompressMode( int nMode )
+{
+	m_nGBNormalCompressMode = nMode;
+}
+
+void CShaderAPIDx8::SetGBufferState( const GPU_GBufferState_t &state )
+{
+	m_GBufferState = state;
+}
+
+void CShaderAPIDx8::SetGBufferTexDepth( ITexture *pTexture )
+{
+	m_pGBufferTexDepth = pTexture;
+}
+
+void CShaderAPIDx8::SetGBufferTexNormal( ITexture *pTexture )
+{
+	m_pGBufferTexNormal = pTexture;
+}
+
+void CShaderAPIDx8::SetGBufferTexData( ITexture *pTexture )
+{
+	m_pGBufferTexData = pTexture;
+}
+
+void CShaderAPIDx8::SetGBufferTexLightDiff( ITexture *pTexture )
+{
+	m_pGBufferTexLightDiff = pTexture;
+}
+
+void CShaderAPIDx8::SetGBufferTexLightDiffNeg( ITexture *pTexture )
+{
+	m_pGBufferTexLightDiffNeg = pTexture;
+}
+
+void CShaderAPIDx8::SetGBufferTexLightSpec( ITexture *pTexture )
+{
+	m_pGBufferTexLightSpec = pTexture;
+}
+
+void CShaderAPIDx8::SetGBufferTexLightRim( ITexture *pTexture )
+{
+	m_pGBufferTexLightRim = pTexture;
+}
+
+void CShaderAPIDx8::SetGBufferShadowMap( ITexture *pTexture )
+{
+	m_pGBufferShadowMap = pTexture;
+}
+
+void CShaderAPIDx8::SetGBufferShadowMapStatic( ITexture *pTexture )
+{
+	m_pGBufferShadowMapStatic = pTexture;
+}
+
+void CShaderAPIDx8::SetGBufferNoise( ITexture *pTexture )
+{
+	m_pGBufferNoise = pTexture;
+}
+
+void CShaderAPIDx8::SetGpuCsmData( GPU_GBCsmData_t *pData )
+{
+	m_GpuCsmData = *pData;
+}
+
+void CShaderAPIDx8::SetGBufferTexCSM( ITexture *pTexture )
+{
+	m_pGBufferTexCSM = pTexture;
+}
+
+void CShaderAPIDx8::SetCSM_StaticMap( ITexture *pTexture )
+{
+	m_pCSMStaticMap = pTexture;
+}
+
+void CShaderAPIDx8::SetCSM_StaticMapRT( ITexture *pTexture )
+{
+	m_pCSMStaticMapRT = pTexture;
+}
+
+void CShaderAPIDx8::SetCSM_AtlasMap( ITexture *pTexture )
+{
+	m_pCSMAtlasMap = pTexture;
+}
+
+void CShaderAPIDx8::SetCSM_AtlasMapRT( ITexture *pTexture )
+{
+	m_pCSMAtlasMapRT = pTexture;
+}
+
+void CShaderAPIDx8::SetGodRayState( const GPU_GodRayState_t &state )
+{
+	m_GodRayState = state;
+}
+
+void CShaderAPIDx8::SetGodRayBackBuffer( ITexture *pTexture )
+{
+	m_pGodRayBackBuffer = pTexture;
+}
+
+void CShaderAPIDx8::SetGodRayBlur( ITexture *pTexture )
+{
+	m_pGodRayBlur = pTexture;
+}
+
+void CShaderAPIDx8::SetGodRayMask( ITexture *pTexture )
+{
+	m_pGodRayMask = pTexture;
+}
+
+void CShaderAPIDx8::SetXogState( const GPU_XogState_t &state )
+{
+	m_XogState = state;
+}
+
+void CShaderAPIDx8::SetXogGradientTex( ITexture *pTexture )
+{
+	m_pXogGradientTex = pTexture;
+}
+
+void CShaderAPIDx8::SetNihiShieldState( const GPU_NIHI_SHIELD_DATA_t &state )
+{
+	m_NihiShieldState = state;
+}
+
+void CShaderAPIDx8::SetNextGenBloomState( const GPU_NEXTGEN_BLOOM_t &state )
+{
+	m_NextGenBloomState = state;
+}
+
+int CShaderAPIDx8::GetGBufferViewModelMode() const
+{
+	return m_nGBufferViewModelMode;
+}
+
+int CShaderAPIDx8::GetGBufferEnableNoise() const
+{
+	return m_nGBufferEnableNoise;
+}
+
+GPU_GBUFFER_MODES_TYPE_T CShaderAPIDx8::GetGBufferMode() const
+{
+	return m_nGBufferMode;
+}
+
+int CShaderAPIDx8::GetGBuffer_QualityLevel() const
+{
+	return m_nGBufferQualityLevel;
+}
+
+int CShaderAPIDx8::GetGLightBuffer_qualityLevel() const
+{
+	return m_nGLightBufferQualityLevel;
+}
+
+int CShaderAPIDx8::GetGBNormalCompressedMode() const
+{
+	return m_nGBNormalCompressMode;
+}
+
+GPU_GBufferState_t CShaderAPIDx8::GetGBufferState() const
+{
+	return m_GBufferState;
+}
+
+ITexture * CShaderAPIDx8::GetGBufferTexDepth() const
+{
+	return m_pGBufferTexDepth;
+}
+
+ITexture * CShaderAPIDx8::GetGBufferTexNormal() const
+{
+	return m_pGBufferTexNormal;
+}
+
+ITexture * CShaderAPIDx8::GetGBufferTexLightSpec() const
+{
+	return m_pGBufferTexLightSpec;
+}
+
+ITexture * CShaderAPIDx8::GetGBufferTexLightDiff() const
+{
+	return m_pGBufferTexLightDiff;
+}
+
+ITexture * CShaderAPIDx8::GetGBufferTexLightDiffNeg() const
+{
+	return m_pGBufferTexLightDiffNeg;
+}
+
+ITexture * CShaderAPIDx8::GetGBufferTexLightRim() const
+{
+	return m_pGBufferTexLightRim;
+}
+
+ITexture * CShaderAPIDx8::GetGBufferTexShadowMap() const
+{
+	return m_pGBufferShadowMap;
+}
+
+ITexture * CShaderAPIDx8::GetGBufferTexShadowMapStatic() const
+{
+	return m_pGBufferShadowMapStatic;
+}
+
+ITexture * CShaderAPIDx8::GetGBufferTNoise() const
+{
+	return m_pGBufferNoise;
+}
+
+GPU_GBCsmData_t * CShaderAPIDx8::GetGpuCsmData() const
+{
+	return const_cast< GPU_GBCsmData_t * >( &m_GpuCsmData );
+}
+
+ITexture * CShaderAPIDx8::GetGBufferTexCSM() const
+{
+	return m_pGBufferTexCSM;
+}
+
+ITexture * CShaderAPIDx8::GetCSM_StaticMap() const
+{
+	return m_pCSMStaticMap;
+}
+
+ITexture * CShaderAPIDx8::GetCSM_StaticMapRT() const
+{
+	return m_pCSMStaticMapRT;
+}
+
+ITexture * CShaderAPIDx8::GetCSM_AtlasMap() const
+{
+	return m_pCSMAtlasMap;
+}
+
+ITexture * CShaderAPIDx8::GetCSM_AtlasMapRT() const
+{
+	return m_pCSMAtlasMapRT;
+}
+
+GPU_GodRayState_t CShaderAPIDx8::GetGodRayState() const
+{
+	return m_GodRayState;
+}
+
+ITexture * CShaderAPIDx8::GetGodRayBackBuffer() const
+{
+	return m_pGodRayBackBuffer;
+}
+
+ITexture * CShaderAPIDx8::GetGodRayBlur() const
+{
+	return m_pGodRayBlur;
+}
+
+ITexture * CShaderAPIDx8::GetGodRayMask() const
+{
+	return m_pGodRayMask;
+}
+
+GPU_XogState_t CShaderAPIDx8::GetXogState() const
+{
+	return m_XogState;
+}
+
+ITexture * CShaderAPIDx8::GetXogGradientTex() const
+{
+	return m_pXogGradientTex;
+}
+
+GPU_NIHI_SHIELD_DATA_t CShaderAPIDx8::GetNihiShieldState() const
+{
+	return m_NihiShieldState;
+}
+
+GPU_NEXTGEN_BLOOM_t CShaderAPIDx8::GetNextGenBloomState() const
+{
+	return m_NextGenBloomState;
+}
+
+void CShaderAPIDx8::SetAutoConstantsEnabledDisabled( bool bEnabled )
+{
+	m_bAutoConstantsEnabled = bEnabled;
+}

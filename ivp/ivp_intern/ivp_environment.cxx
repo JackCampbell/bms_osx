@@ -171,7 +171,7 @@ IVP_Environment::IVP_Environment(IVP_Environment_Manager *manager,IVP_Applicatio
 	this->delete_debug_information = IVP_TRUE;
     }
 
-    integrated_energy_damp = IVP_Inline_Math::ivp_expf ( IVP_FLOAT(log(0.9f)) * get_delta_PSI_time() );
+
 
     IVP_Mindist_Minimize_Solver::init_mms_function_table();
     IVP_Mindist_Event_Solver::init_mim_function_table();
@@ -200,6 +200,7 @@ void IVP_Environment::set_delta_PSI_time(IVP_DOUBLE psi_time){
     IVP_ASSERT(psi_time <= IVP_MAX_DELTA_PSI_TIME);
     delta_PSI_time = psi_time;
     inv_delta_PSI_time = 1.0f / delta_PSI_time;
+    integrated_energy_damp = IVP_Inline_Math::ivp_expf ( IVP_FLOAT(log(0.9f)) * delta_PSI_time );
 }
 
 IVP_Environment::~IVP_Environment(){
@@ -504,14 +505,9 @@ void IVP_Environment::delete_draw_vector_debug(){
 
 }
 
-void IVP_Environment::force_psi_on_next_simulation()
+void IVP_Environment::force_psi_on_next_simulation( void )
 {
-    double now_seconds = current_time.get_seconds();
-    IVP_Time_Event_PSI *last_event = time_manager->psi_event;
-    double diff_seconds = now_seconds - time_manager->base_time.get_seconds();
-
-    time_manager->min_hash->remove_minlist_elem(last_event->index);
-    last_event->index = time_manager->min_hash->add(last_event, diff_seconds);
+	time_manager->update_event( time_manager->psi_event, current_time ); //move the psi event to happen NOW
 }
 
 IVP_Polygon *IVP_Environment::create_polygon(IVP_SurfaceManager *vic, const IVP_Template_Real_Object *templ,

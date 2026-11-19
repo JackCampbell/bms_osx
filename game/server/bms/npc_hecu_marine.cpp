@@ -57,6 +57,17 @@ public:
 private:
 };
 
+enum
+{
+	TASK_HECU_MARINE_SET_STANDING = LAST_SHARED_TASK + 22,	// 172
+};
+
+enum
+{
+	COND_HECU_MARINE_HEALTH_MEDIUM = LAST_SHARED_CONDITION,	// 72
+	COND_HECU_MARINE_HEALTH_LOW,	// 73
+};
+
 class CNPC_HazardousEnvironmentCombatUnit : public CAI_BehaviorTreeHost<CAI_HazardousEnvironmentCombatUnitBase>
 {
 public:
@@ -97,7 +108,9 @@ public:
 	virtual bool ValidHeadTarget( Vector const& a0 );
 
 private:
-	char	m_pad_lead[4261 - sizeof( CAI_BehaviorTreeHost<CAI_HazardousEnvironmentCombatUnitBase> )];
+	DEFINE_CUSTOM_AI;	// m_ScheduleLoader at 0x10a4
+
+private:
 	bool	m_bIsSwarmingEnabled;	// 0x10a5
 	char	m_pad_10a6[2];
 	float	m_flNextObstacleCheckTime;	// 0x10a8
@@ -301,42 +314,34 @@ END_DATADESC()
 
 typedef CAI_BehaviorTreeHost<CAI_HazardousEnvironmentCombatUnitBase> CNPC_HazardousEnvironmentCombatUnit_BehaviorTreeHost;
 BEGIN_BEHAVIORTREEHOST_DATADESC( CNPC_HazardousEnvironmentCombatUnit_BehaviorTreeHost )	// base CAI_HazardousEnvironmentCombatUnitBase
-//	DEFINE_KEYFIELD( m_behaviorTreeNameMain, FIELD_STRING, "mainbehaviortreename" ),	// +0x109c
-//	DEFINE_KEYFIELD( m_behaviorTreeNameAssault, FIELD_STRING, "assaultbehaviortreename" ),	// +0x10a0
-//	DEFINE_FIELD( m_iSavedTaskStatus, FIELD_INTEGER ),	// +0x1068
-//	DEFINE_FIELD( m_flTimeTaskStarted, FIELD_TIME ),	// +0x106c
-//	DEFINE_FIELD( m_savedWrappedTask.iTask, FIELD_INTEGER ),	// +0x1060
-//	DEFINE_FIELD( m_savedWrappedTask.flTaskData, FIELD_FLOAT ),	// +0x1064
-//	DEFINE_FIELD( m_bScriptedOverride, FIELD_BOOLEAN ),	// +0x1070
-//	DEFINE_FIELD( m_bScheduledFollowPath, FIELD_BOOLEAN ),	// +0x1071
-//	DEFINE_FIELD( m_bScheduledMoveToGoalEntity, FIELD_BOOLEAN ),	// +0x1072
-//	DEFINE_FIELD( m_bScriptedScheduleOverride, FIELD_BOOLEAN ),	// +0x1073
-//	DEFINE_FIELD( m_iSecondaryMemory, FIELD_INTEGER ),	// +0x1074
-//	DEFINE_INPUTFUNC( FIELD_STRING, "Assault", /*virtual +0xa94*/ NULL ),
-//	DEFINE_INPUTFUNC( FIELD_VOID, "ControlPointClear", /*virtual +0xa98*/ NULL ),
-//	DEFINE_INPUTFUNC( FIELD_STRING, "ControlPointSet", /*virtual +0xa9c*/ NULL ),
-//	DEFINE_FIELD( m_hRallyPoint, FIELD_EHANDLE ),	// +0x1080
-//	DEFINE_FIELD( m_hAssaultPoint, FIELD_EHANDLE ),	// +0x1084
-//	DEFINE_CUSTOM_FIELD( m_pRootBehaviorTreeNode, BehaviorTreeNodeSafePointerSaveRestoreOperations ),	// +0x107c
-//	DEFINE_CUSTOM_FIELD( m_pScriptBehaviorTreeNode, BehaviorTreeNodeSafePointerSaveRestoreOperations ),	// +0x1078
-//	DEFINE_UTLVECTOR( m_controlPointsList, FIELD_EHANDLE ),	// +0x1088
+	DEFINE_BEHAVIORTREEHOST_FIELDS()
 END_DATADESC()
 
-//BEGIN_DATADESC( CNPC_HazardousEnvironmentCombatUnit_BehaviorTreeRoot )	// base CBehaviorTreeNodeDecoratorBase
-////	DEFINE_FIELD( m_pOuter, FIELD_CLASSPTR ),	// +0x14
-//END_DATADESC()
+typedef CBehaviorTreeNodeNPCRootBase<CNPC_HazardousEnvironmentCombatUnit_BehaviorTreeHost> CNPC_HazardousEnvironmentCombatUnit_BehaviorTreeRoot;
+BEGIN_BEHAVIORTREEHOST_DATADESC( CNPC_HazardousEnvironmentCombatUnit_BehaviorTreeRoot )	// base CBehaviorTreeNodeDecoratorBase
+	DEFINE_BEHAVIORTREEROOT_FIELDS()
+END_DATADESC()
 
-//BEGIN_DATADESC( CNPC_HazardousEnvironmentCombatUnit_BehaviorTreeTask )	// base CBehaviorTreeNodeBase
-////	DEFINE_FIELD( m_pOuter, FIELD_CLASSPTR ),	// +0x10
-////	DEFINE_FIELD( m_iTaskId, FIELD_INTEGER ),	// +0x14
-////	DEFINE_FIELD( m_flTaskData, FIELD_FLOAT ),	// +0x18
-////	DEFINE_FIELD( m_strTaskData, FIELD_STRING ),	// +0x1c
-//END_DATADESC()
+typedef CBehaviorTreeNodeNPCTaskBase<CNPC_HazardousEnvironmentCombatUnit_BehaviorTreeHost> CNPC_HazardousEnvironmentCombatUnit_BehaviorTreeTask;
+BEGIN_BEHAVIORTREEHOST_DATADESC( CNPC_HazardousEnvironmentCombatUnit_BehaviorTreeTask )	// base CBehaviorTreeNodeBase
+	DEFINE_BEHAVIORTREETASK_FIELDS()
+END_DATADESC()
 
 BEGIN_DATADESC( CAI_HazardousEnvironmentCombatUnitMotor )	// base CAI_BlendedMotor
 END_DATADESC()
 
 LINK_ENTITY_TO_CLASS( npc_hecu_marine, CNPC_HazardousEnvironmentCombatUnit );	// sizeof 4292
+
+COMPILE_TIME_ASSERT( sizeof( CNPC_HazardousEnvironmentCombatUnit ) == 0x10c4 );
+
+AI_BEGIN_CUSTOM_NPC( npc_hecu_marine, CNPC_HazardousEnvironmentCombatUnit )
+
+	DECLARE_TASK( TASK_HECU_MARINE_SET_STANDING )
+
+	DECLARE_CONDITION( COND_HECU_MARINE_HEALTH_MEDIUM )
+	DECLARE_CONDITION( COND_HECU_MARINE_HEALTH_LOW )
+
+AI_END_CUSTOM_NPC()
 
 BEGIN_DATADESC( CAI_HazardousEnvironmentCombatUnitBase )	// base CAI_BaseActor
 END_DATADESC()

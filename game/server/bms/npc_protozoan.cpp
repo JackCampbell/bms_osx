@@ -116,18 +116,6 @@ void CNPCXenProtozoan::Spawn( void )
 
 	BaseClass::Spawn();
 
-	SetMoveType( MOVETYPE_FLY );
-	AddFlag( FL_FLY | FL_STEPMOVEMENT );
-
-	CapabilitiesClear();
-	CapabilitiesAdd( bits_CAP_MOVE_FLY | bits_CAP_MOVE_SHOOT );
-
-	SetNavType( NAV_FLY );
-	SetState( NPC_STATE_IDLE );
-
-	SetSpeed( GetMaxSpeed() );
-	m_vecUnknown18.x = m_vecUnknown18.y = m_vecUnknown18.z = 0.0f;
-
 	CollisionProp()->SetSolid( SOLID_BBOX );
 
 	Vector vecMins = GetCollideable()->OBBMinsPreScaled();

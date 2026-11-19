@@ -25,6 +25,8 @@ public:
 private:
 };
 
+static int AE_TOGGLE_SYRINGE;
+
 class CNPC_Human_Scientist : public CAI_BaseColleague
 {
 public:
@@ -226,5 +228,8 @@ LINK_ENTITY_TO_CLASS( npc_human_scientist_kleiner, CNPC_Kleiner );	// sizeof 554
 LINK_ENTITY_TO_CLASS( npc_kleiner, CNPC_Kleiner );	// sizeof 5544
 
 AI_BEGIN_CUSTOM_NPC( npc_cnpc_human_scientist, CNPC_Human_Scientist )
+
+	DECLARE_ANIMEVENT( AE_TOGGLE_SYRINGE )
+
 AI_END_CUSTOM_NPC()
 
