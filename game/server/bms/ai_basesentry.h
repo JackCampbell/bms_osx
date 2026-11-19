@@ -29,6 +29,7 @@ class CAI_BaseSentry : public CAI_BaseNPC
 public:
 	DECLARE_CLASS( CAI_BaseSentry, CAI_BaseNPC );
 	DECLARE_DATADESC();
+	DEFINE_CUSTOM_AI;	// schedule loader is the first member (0xe35), sizeof 0xec8
 
 	virtual void Spawn();
 	virtual void Activate();
@@ -115,8 +116,6 @@ protected:
 	QAngle	m_angLocalTarget;	// 0xea4
 	QAngle	m_angWorldTarget;	// 0xeb0
 	Vector	m_vecMuzzle;	// 0xebc
-
-	DEFINE_CUSTOM_AI;	// schedule loader at 0xec8, sizeof 0xecc
 };
 
 #endif // AI_BASESENTRY_H
