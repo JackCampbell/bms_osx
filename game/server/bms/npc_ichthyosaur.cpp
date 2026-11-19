@@ -4,6 +4,8 @@
 #include "ai_baseswimmer.h"
 #include "dopplereffecthelper.h"
 #include "ai_utils.h"
+#include "npcevent.h"
+#include "shake.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -14,6 +16,9 @@ ConVar sk_ichthyosaur_max_linear_speed( "sk_ichthyosaur_max_linear_speed", "0", 
 ConVar sk_ichthyosaur_max_linear_accel_f( "sk_ichthyosaur_max_linear_accel_f", "0", 0 );
 ConVar sk_ichthyosaur_max_linear_accel_r( "sk_ichthyosaur_max_linear_accel_r", "0", 0 );
 ConVar sk_ichthyosaur_max_linear_accel_u( "sk_ichthyosaur_max_linear_accel_u", "0", 0 );
+
+#define ICH_AE_BITE			11
+#define ICH_AE_BITE_START	12
 
 static int ACT_ICH_THRASH;
 static int ACT_ICH_BITE_HIT;
@@ -126,9 +131,65 @@ Class_T CNPC_Ichthyosaur::Classify()
 	return CLASS_ICHTHYOSAUR;
 }
 
-void CNPC_Ichthyosaur::HandleAnimEvent( animevent_t* a0 )
+void CNPC_Ichthyosaur::HandleAnimEvent( animevent_t *pEvent )
 {
-	BaseClass::HandleAnimEvent( a0 );
+	switch ( pEvent->Event() )
+	{
+	case ICH_AE_BITE:
+		{
+			if ( !GetEnemy() )
+			{
+				EmitSound( "NPC_Ichthyosaur.BiteMiss" );
+				SetActivity( (Activity)ACT_ICH_BITE_MISS );
+				return;
+			}
+
+			Vector vecDir = GetEnemy()->EyePosition() - GetAbsOrigin();
+			VectorNormalize( vecDir );
+
+			CBaseEntity *pHurt = CheckTraceHullAttack( GetAbsOrigin(), GetAbsOrigin() + vecDir * m_flFarAttackDistance, Vector( -32, -32, -32 ), Vector( 32, 32, 32 ), 0, DMG_CLUB );
+			if ( !pHurt )
+				return;
+
+			CTakeDamageInfo info( this, this, sk_ichthyosaur_melee_dmg.GetFloat(), DMG_CLUB );
+			info.SetDamage( sk_ichthyosaur_melee_dmg.GetFloat() * 3.0f );
+			CalculateMeleeDamageForce( &info, GetAbsVelocity(), pHurt->GetAbsOrigin() );
+			pHurt->TakeDamage( info );
+
+			if ( pHurt->IsPlayer() )
+			{
+				CBasePlayer *pPlayer = ToBasePlayer( pHurt );
+				if ( pPlayer )
+				{
+					Vector vecPush = pPlayer->GetAbsOrigin() - GetAbsOrigin();
+					VectorNormalize( vecPush );
+
+					float flScale = ( 1.0f - DotProduct( pPlayer->BodyDirection3D(), BodyDirection3D() ) ) * 150.0f;
+					vecPush *= flScale;
+					vecPush.z -= 300.0f;
+					pPlayer->ApplyAbsVelocityImpulse( vecPush );
+
+					color32 red = { 64, 0, 0, 255 };
+					UTIL_ScreenFade( pPlayer, red, 1.0f, 0.1f, FFADE_IN );
+
+					QAngle angPunch( random->RandomInt( 60, 25 ), random->RandomInt( 60, 25 ), 0 );
+					pPlayer->ViewPunch( angPunch );
+				}
+			}
+
+			SetNextAttack( gpGlobals->curtime + 5.0f );
+
+			UTIL_Bubbles( pHurt->GetAbsOrigin() - Vector( 32, 32, 32 ), pHurt->GetAbsOrigin() + Vector( 32, 32, 0 ), random->RandomInt( 16, 32 ) );
+
+			EmitSound( "NPC_Ichthyosaur.Bite" );
+			SetActivity( (Activity)ACT_ICH_BITE_HIT );
+		}
+		break;
+
+	case ICH_AE_BITE_START:
+		EmitSound( "NPC_Ichthyosaur.AttackGrowl" );
+		break;
+	}
 }
 
 void CNPC_Ichthyosaur::PopulatePoseParameters()
@@ -253,9 +314,37 @@ void CNPC_Ichthyosaur::ApplyVelocity( Vector& vecVelocity )
 	BaseClass::ApplyVelocity( vecVelocity );
 }
 
-void CNPC_Ichthyosaur::SetPoses( float const& a0 )
+void CNPC_Ichthyosaur::SetPoses( const float &flInterval )
 {
-	BaseClass::SetPoses( a0 );
+	Vector vecVelocity;
+	vecVelocity = GetAbsVelocity();
+	vecVelocity.NormalizeInPlace();
+
+	float flSide = GetPoseParameter( m_poseMove[1] ) * 0.8f;
+	float flUp = GetPoseParameter( m_poseMove[0] ) * 0.8f;
+
+	Vector vecForward, vecUp, vecRight;
+	GetVectors( &vecForward, &vecRight, &vecUp );
+
+	bool bValid = vecVelocity.IsValid();
+	if ( vecVelocity != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) && bValid )
+	{
+		flSide += ( DotProduct( vecVelocity, vecRight ) / GetLinearAccel().y - m_vecUnknown18.y / GetMaxAngularAccel().y ) * -20.0f;
+		flUp += ( DotProduct( vecVelocity, vecUp ) / GetLinearAccel().z - m_vecUnknown18.x / GetMaxAngularAccel().x ) * -20.0f;
+	}
+
+	SetPoseParameter( m_poseMove[1], clamp( flSide, -90.0f, 90.0f ) );
+	SetPoseParameter( m_poseMove[0], clamp( flUp, -90.0f, 90.0f ) );
+
+	if ( GetIdealActivity() == ACT_RUN )
+	{
+		float flMin = Max( GetMaxSpeedRatio(), 0.05f );
+		m_flPlaybackRate = clamp( DotProduct( vecVelocity, vecForward ), flMin, 1.0f );
+	}
+	else
+	{
+		m_flPlaybackRate = 1.0f;
+	}
 }
 
 float CNPC_Ichthyosaur::GetMaxSpeed()
