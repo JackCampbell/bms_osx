@@ -26,6 +26,7 @@
 #include "activitylist.h"
 #include "IEffects.h"
 #include "beam_flags.h"
+#include "sprite.h"
 #include "te_effect_dispatch.h"
 #include "newlights.h"
 #include "hl2_shareddefs.h"
@@ -3553,8 +3554,84 @@ void CNPC_Nihilanth::DispelAttack( void )
 	data.m_vOrigin = GetAbsOrigin();
 	DispatchEffect( "NihilanthDispel", data );
 }
-void CNPC_Nihilanth::LaunchZapBeam( void ) {}
-void CNPC_Nihilanth::LaunchZapBeamStorm( float flAccuracy ) {}
+void CNPC_Nihilanth::LaunchZapBeam( void )
+{
+	if ( !GetEnemy() )
+		return;
+
+	Vector vecSrc = GetAbsOrigin() + GetViewOffset();
+	Vector vecEnd = GetEnemy()->GetAbsOrigin();
+
+	trace_t tr;
+	UTIL_TraceHull( vecSrc, vecEnd, -Vector( 4, 4, 4 ), Vector( 4, 4, 4 ), MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
+
+	EntityMessageBegin( this, true );
+		WRITE_BYTE( 0 );
+		WRITE_LONG( entindex() );
+		WRITE_VEC3COORD( vecEnd );
+	MessageEnd();
+
+	UTIL_ScreenShake( tr.endpos, 20.0f, 150.0f, 1.0f, 1250.0f, SHAKE_START );
+
+	CTakeDamageInfo info( this, this, 50.0f, DMG_BLAST );
+	g_pGameRules->RadiusDamage( info, tr.endpos, 100.0f, CLASS_NONE, NULL );
+
+	DebugDrawLine( GetAbsOrigin(), tr.endpos, 0, 255, 0, false, 0.5f );
+
+	CSprite *pBlastSprite = CSprite::SpriteCreate( "sprites/vortring1.vmt", tr.endpos, true );
+	if ( pBlastSprite != NULL )
+	{
+		pBlastSprite->SetTransparency( kRenderTransAddFrameBlend, 255, 255, 255, 255, kRenderFxNone );
+		pBlastSprite->SetBrightness( 255 );
+		pBlastSprite->SetScale( random->RandomFloat( 1.0f, 1.5f ) );
+		pBlastSprite->AnimateAndDie( 45.0f );
+		pBlastSprite->EmitSound( "NPC_Vortigaunt.Explode" );
+	}
+
+	CPVSFilter filter2( tr.endpos );
+	te->GaussExplosion( filter2, 0.0f, tr.endpos, tr.plane.normal, 0 );
+}
+void CNPC_Nihilanth::LaunchZapBeamStorm( float flAccuracy )
+{
+	if ( !GetEnemy() )
+		return;
+
+	Vector vecSrc = GetAbsOrigin() + GetViewOffset();
+
+	float flInaccuracy = Max( 0.0f, sk_nihi_zapstorm_initial_inaccuracy.GetFloat() - flAccuracy );
+	Vector vecSpread;
+	vecSpread.x = RandomFloat( -1.0f, 1.0f ) * flInaccuracy;
+	vecSpread.y = RandomFloat( -1.0f, 1.0f ) * flInaccuracy;
+	vecSpread.z = RandomFloat( -1.0f, 1.0f ) * flInaccuracy;
+	Vector vecEnd = GetEnemy()->GetAbsOrigin() + vecSpread;
+
+	trace_t tr;
+	UTIL_TraceHull( vecSrc, vecEnd, -Vector( 4, 4, 4 ), Vector( 4, 4, 4 ), MASK_SHOT, this, BMSCOLLISION_GROUP_NIHILANTH, &tr );
+
+	EntityMessageBegin( this, true );
+		WRITE_BYTE( 0 );
+		WRITE_LONG( entindex() );
+		WRITE_VEC3COORD( vecEnd );
+	MessageEnd();
+
+	UTIL_ScreenShake( tr.endpos, 20.0f, 150.0f, 1.0f, 312.5f, SHAKE_START );
+
+	CTakeDamageInfo info( this, this, sk_nihi_zapstorm_blast_damage.GetFloat(), DMG_BLAST );
+	g_pGameRules->RadiusDamage( info, tr.endpos, sk_nihi_zapstorm_blast_radius.GetFloat(), CLASS_ALIEN_MONSTER, NULL );
+
+	CSprite *pBlastSprite = CSprite::SpriteCreate( "sprites/vortring1.vmt", tr.endpos, true );
+	if ( pBlastSprite != NULL )
+	{
+		pBlastSprite->SetTransparency( kRenderTransAddFrameBlend, 255, 255, 255, 255, kRenderFxNone );
+		pBlastSprite->SetBrightness( 255 );
+		pBlastSprite->SetScale( random->RandomFloat( 1.0f, 1.5f ) );
+		pBlastSprite->AnimateAndDie( 45.0f );
+		pBlastSprite->EmitSound( "NPC_Vortigaunt.Explode" );
+	}
+
+	CPVSFilter filter2( tr.endpos );
+	te->GaussExplosion( filter2, 0.0f, tr.endpos, tr.plane.normal, 0 );
+}
 void CNPC_Nihilanth::LaunchBeamSwipe( void ) {}
 void CNPC_Nihilanth::LaunchFinalFlash( void )
 {
