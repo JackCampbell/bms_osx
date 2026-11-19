@@ -38,4 +38,8 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 								   bool bVertexLitGeneric, VertexLitGeneric_DX9_Vars_t &info, VertexCompressionType_t vertexCompression,
 								   CBasePerMaterialContextData **pContextDataPtr, bool bNewContext );
 
+void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAPI *pShaderAPI, IShaderShadow* pShaderShadow,
+						   bool bVertexLitGeneric, bool bHasFlashlight, VertexLitGeneric_DX9_Vars_t &info, VertexCompressionType_t vertexCompression,
+						   int nGBufferMode, CBasePerMaterialContextData **pContextDataPtr, bool bNewContext );
+
 #endif // GBPROP_HELPER_H
