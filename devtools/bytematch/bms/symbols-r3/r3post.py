@@ -43,7 +43,7 @@ def aliases(n):
     """The name plus its complete/base ctor or dtor twin (C1/C2, D1/D2): objects carry both symbols at
     one address, so a map row with only one leaves the other unnamed for the matcher."""
     m = list(CDTOR.finditer(n))
-    if len(m) != 1 or not n.startswith('_ZN'):
+    if len(m) != 1 or not n.startswith(('_ZN', '_ZTh', '_ZTv')):
         return [n]
     x = m[0]
     return [n, n[:x.start(2)] + ('1' if x.group(2) == '2' else '2') + n[x.end(2):]]

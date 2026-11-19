@@ -8,18 +8,17 @@
 "old_exact": 77,
 "old_exact_bytes": 14054,
 "old_found_not_named_exact": 67,
-"new_named": 151,
-"new_exact": 135,
-"new_exact_bytes": 23078,
-"new_found_not_named_exact": 9,
-"to_exact": 59,
-"to_exact_from_unnamed": 58,
-"newly_named": 71,
-"to_exact_from_named_diff": 1,
-"lost_exact": 1
+"new_named": 156,
+"new_exact": 139,
+"new_exact_bytes": 25945,
+"new_found_not_named_exact": 5,
+"to_exact": 62,
+"to_exact_from_unnamed": 61,
+"newly_named": 75,
+"to_exact_from_named_diff": 1
 },
 "old_summary": "objects funcs=157 named_in_retail=81 exact=77 (95.1%) bytes 14054/14704 (95.6%) | found_anywhere=77/157 (49.0%)\nretail funcs=554 bytes=135258; exact-matched retail bytes=14054 (10.4%)\nhigh-confidence names (>= 0.9): named=46 exact=46 (100.0%) bytes 7398/7398 (100.0%)",
-"new_summary": "objects funcs=157 named_in_retail=151 exact=135 (89.4%) bytes 23078/28368 (81.4%) | found_anywhere=144/157 (91.7%)\nretail funcs=636 bytes=153400; exact-matched retail bytes=23078 (15.0%)\nhigh-confidence names (>= 0.9): named=115 exact=113 (98.3%) bytes 22543/22614 (99.7%)",
+"new_summary": "objects funcs=157 named_in_retail=156 exact=139 (89.1%) bytes 25945/31266 (83.0%) | found_anywhere=144/157 (91.7%)\nretail funcs=636 bytes=153400; exact-matched retail bytes=25945 (16.9%)\nhigh-confidence names (>= 0.9): named=118 exact=116 (98.3%) bytes 25302/25373 (99.7%)",
 "flips": {
 "to_exact": [
 [
@@ -213,6 +212,13 @@ null,
 ],
 [
 "inputsystem.o",
+"_ZN12CInputSystemD2Ev",
+"unnamed",
+null,
+"0x5d90"
+],
+[
+"inputsystem.o",
 "_ZN12CInputSystemD1Ev",
 "unnamed",
 null,
@@ -241,6 +247,13 @@ null,
 ],
 [
 "inputsystem.o",
+"_ZN10CUtlRBTreeIN7CUtlMapI10CUtlStringitE6Node_tEtNS2_8CKeyLessE10CUtlMemoryI15UtlRBTreeNode_tIS3_tEtEED2Ev",
+"unnamed",
+null,
+"0x8ab0"
+],
+[
+"inputsystem.o",
 "_ZN10CUtlRBTreeIN7CUtlMapI10CUtlStringitE6Node_tEtNS2_8CKeyLessE10CUtlMemoryI15UtlRBTreeNode_tIS3_tEtEED1Ev",
 "unnamed",
 null,
@@ -252,6 +265,13 @@ null,
 "unnamed",
 null,
 "0x8a40"
+],
+[
+"inputsystem.o",
+"_ZN12CInputSystemC1Ev",
+"unnamed",
+null,
+"0x75d0"
 ],
 [
 "steamcontroller.o",
@@ -434,15 +454,6 @@ null,
 "unnamed",
 null,
 "0xb690"
-]
-],
-"lost_exact": [
-[
-"inputsystem.o",
-"_ZN10CUtlVectorI12InputEvent_t10CUtlMemoryIS0_iEED1Ev",
-"unnamed",
-"0x8a40",
-null
 ]
 ]
 }

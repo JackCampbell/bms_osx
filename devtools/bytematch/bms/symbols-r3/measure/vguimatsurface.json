@@ -8,18 +8,17 @@
 "old_exact": 351,
 "old_exact_bytes": 80281,
 "old_found_not_named_exact": 97,
-"new_named": 429,
-"new_exact": 421,
-"new_exact_bytes": 99608,
-"new_found_not_named_exact": 27,
-"to_exact": 82,
-"to_exact_from_unnamed": 77,
-"newly_named": 81,
-"lost_exact": 12,
-"to_exact_from_named_diff": 5
+"new_named": 456,
+"new_exact": 448,
+"new_exact_bytes": 106648,
+"new_found_not_named_exact": 0,
+"to_exact": 97,
+"to_exact_from_unnamed": 91,
+"newly_named": 95,
+"to_exact_from_named_diff": 6
 },
 "old_summary": "objects funcs=456 named_in_retail=361 exact=351 (97.2%) bytes 80281/86201 (93.1%) | found_anywhere=351/456 (77.0%)\nretail funcs=4166 bytes=1175117; exact-matched retail bytes=80281 (6.8%)\nhigh-confidence names (>= 0.9): named=241 exact=240 (99.6%) bytes 46069/46113 (99.9%)",
-"new_summary": "objects funcs=456 named_in_retail=429 exact=421 (98.1%) bytes 99608/109015 (91.4%) | found_anywhere=448/456 (98.2%)\nretail funcs=4503 bytes=1244627; exact-matched retail bytes=99608 (8.0%)\nhigh-confidence names (>= 0.9): named=369 exact=366 (99.2%) bytes 97764/98005 (99.8%)",
+"new_summary": "objects funcs=456 named_in_retail=456 exact=448 (98.2%) bytes 106648/116055 (91.9%) | found_anywhere=448/456 (98.2%)\nretail funcs=4503 bytes=1244627; exact-matched retail bytes=106648 (8.6%)\nhigh-confidence names (>= 0.9): named=390 exact=387 (99.2%) bytes 104156/104397 (99.8%)",
 "flips": {
 "to_exact": [
 [
@@ -28,6 +27,20 @@
 "unnamed",
 null,
 "0x5e6d0"
+],
+[
+"Clip2D.o",
+"_ZN10CUtlVectorIN4vgui8Vertex_tE10CUtlMemoryIS1_iEED2Ev",
+"unnamed",
+null,
+"0x5e800"
+],
+[
+"Clip2D.o",
+"_ZN10CUtlVectorIPN4vgui8Vertex_tE10CUtlMemoryIS2_iEED1Ev",
+"unnamed",
+null,
+"0x5e870"
 ],
 [
 "Cursor.o",
@@ -49,6 +62,13 @@ null,
 "unnamed",
 null,
 "0x61050"
+],
+[
+"FontTextureCache.o",
+"_ZN10CUtlRBTreeIN7CUtlMapImN17CFontTextureCache6Page_tEtE6Node_tEtNS3_8CKeyLessE10CUtlMemoryI15UtlRBTreeNode_tIS4_tEtEED2Ev",
+"unnamed",
+null,
+"0x610c0"
 ],
 [
 "FontTextureCache.o",
@@ -150,6 +170,13 @@ null,
 ],
 [
 "MatSystemSurface.o",
+"_ZN15IVguiMatInfoVarD1Ev",
+"unnamed",
+null,
+"0x71820"
+],
+[
+"MatSystemSurface.o",
 "_ZN12IVguiMatInfoD2Ev",
 "unnamed",
 null,
@@ -196,6 +223,13 @@ null,
 "unnamed",
 null,
 "0x71970"
+],
+[
+"MatSystemSurface.o",
+"_ZN12CVguiMatInfoD2Ev",
+"unnamed",
+null,
+"0x71980"
 ],
 [
 "MatSystemSurface.o",
@@ -395,6 +429,20 @@ null,
 ],
 [
 "MatSystemSurface.o",
+"_ZN14CVertexBuilderD1Ev",
+"unnamed",
+null,
+"0x72020"
+],
+[
+"MatSystemSurface.o",
+"_ZN13CIndexBuilderD2Ev",
+"unnamed",
+null,
+"0x72060"
+],
+[
+"MatSystemSurface.o",
 "_ZN17CMatSystemSurface19DrawFilledRectArrayEPN4vgui7IntRectEi",
 "unnamed",
 null,
@@ -451,10 +499,31 @@ null,
 ],
 [
 "MatSystemSurface.o",
+"_ZN10CUtlVectorIN17CMatSystemSurface12PaintState_tE10CUtlMemoryIS1_iEED1Ev",
+"unnamed",
+null,
+"0x72180"
+],
+[
+"MatSystemSurface.o",
 "_ZN10CUtlVectorIN17CMatSystemSurface10TitleEntryE10CUtlMemoryIS1_iEED2Ev",
 "unnamed",
 null,
 "0x721f0"
+],
+[
+"MatSystemSurface.o",
+"_ZN10CUtlVectorIN17CMatSystemSurface10TitleEntryE10CUtlMemoryIS1_iEED1Ev",
+"unnamed",
+null,
+"0x721f0"
+],
+[
+"MatSystemSurface.o",
+"_ZN10CUtlVectorI10CUtlSymbol10CUtlMemoryIS0_iEED1Ev",
+"unnamed",
+null,
+"0x72260"
 ],
 [
 "MatSystemSurface.o",
@@ -472,10 +541,38 @@ null,
 ],
 [
 "MatSystemSurface.o",
+"_ZN10CUtlRBTreeIN7CUtlMapIPKciiE6Node_tEiNS3_8CKeyLessE10CUtlMemoryI15UtlRBTreeNode_tIS4_iEiEED1Ev",
+"unnamed",
+null,
+"0x727b0"
+],
+[
+"MatSystemSurface.o",
+"_ZN17CMatSystemSurfaceC1Ev",
+"unnamed",
+null,
+"0x6ffc0"
+],
+[
+"MatSystemSurface.o",
+"_ZN17CMatSystemSurfaceD2Ev",
+"unnamed",
+null,
+"0x70660"
+],
+[
+"MatSystemSurface.o",
 "_ZN10CUtlRBTreeIN7CUtlMapIPKcN17CMatSystemSurface10font_entryEtE6Node_tEtNS5_8CKeyLessE10CUtlMemoryI15UtlRBTreeNode_tIS6_tEtEE9RemoveAllEv",
 "unnamed",
 null,
 "0x72960"
+],
+[
+"MatSystemSurface.o",
+"_ZN8CUtlDictIN17CMatSystemSurface10font_entryEtED1Ev",
+"unnamed",
+null,
+"0x72a20"
 ],
 [
 "MatSystemSurface.o",
@@ -577,6 +674,13 @@ null,
 ],
 [
 "TextureDictionary.o",
+"_ZN18CTextureDictionaryC2Ev",
+"named_diff",
+"0x76d90",
+"0x76ac0"
+],
+[
+"TextureDictionary.o",
 "_ZN18CTextureDictionaryC1Ev",
 "unnamed",
 null,
@@ -595,92 +699,6 @@ null,
 "unnamed",
 null,
 "0x770a0"
-]
-],
-"lost_exact": [
-[
-"Clip2D.o",
-"_ZN17ScreenClipState_tD1Ev",
-"unnamed",
-"0x5e6d0",
-null
-],
-[
-"Cursor.o",
-"_ZN20CMatRenderContextPtrD2Ev",
-"unnamed",
-"0x5fa40",
-null
-],
-[
-"FontTextureCache.o",
-"_ZN10CUtlRBTreeIN17CFontTextureCache12CacheEntry_tEtPFbRKS1_S3_E10CUtlMemoryI15UtlRBTreeNode_tIS1_tEtEED2Ev",
-"unnamed",
-"0x60f00",
-null
-],
-[
-"FontTextureCache.o",
-"_ZN10CUtlVectorIN17CFontTextureCache6Page_tE10CUtlMemoryIS1_iEED1Ev",
-"unnamed",
-"0x61050",
-null
-],
-[
-"FontTextureCache.o",
-"_ZN17CFontTextureCacheD1Ev",
-"unnamed",
-"0x5fad0",
-null
-],
-[
-"FontTextureCache.o",
-"_ZN17CFontTextureCacheC1Ev",
-"unnamed",
-"0x5fd30",
-null
-],
-[
-"MatSystemSurface.o",
-"_ZN12IVguiMatInfoD1Ev",
-"unnamed",
-"0x71840",
-null
-],
-[
-"MatSystemSurface.o",
-"_ZN15CVguiMatInfoVarD1Ev",
-"unnamed",
-"0x719a0",
-null
-],
-[
-"MatSystemSurface.o",
-"_ZN10CUtlVectorIm10CUtlMemoryImiEED1Ev",
-"unnamed",
-"0x72110",
-null
-],
-[
-"TextureDictionary.o",
-"_ZN18CTextureDictionaryD1Ev",
-"unnamed",
-"0x77c20",
-null
-],
-[
-"TextureDictionary.o",
-"_ZN17CMatSystemTextureC1Ev",
-"unnamed",
-"0x74660",
-null
-],
-[
-"TextureDictionary.o",
-"_ZN17CMatSystemTextureD2Ev",
-"unnamed",
-"0x746d0",
-null
 ]
 ]
 }

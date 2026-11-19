@@ -8,16 +8,16 @@
 "old_exact": 103,
 "old_exact_bytes": 13056,
 "old_found_not_named_exact": 48,
-"new_named": 144,
-"new_exact": 141,
-"new_exact_bytes": 23313,
-"new_found_not_named_exact": 10,
-"to_exact": 38,
-"to_exact_from_unnamed": 38,
-"newly_named": 41
+"new_named": 148,
+"new_exact": 145,
+"new_exact_bytes": 23745,
+"new_found_not_named_exact": 6,
+"to_exact": 42,
+"to_exact_from_unnamed": 42,
+"newly_named": 45
 },
 "old_summary": "objects funcs=155 named_in_retail=104 exact=103 (99.0%) bytes 13056/13061 (100.0%) | found_anywhere=103/155 (66.5%)\nretail funcs=928 bytes=241720; exact-matched retail bytes=13056 (5.4%)\nhigh-confidence names (>= 0.9): named=46 exact=45 (97.8%) bytes 7144/7149 (99.9%)",
-"new_summary": "objects funcs=155 named_in_retail=144 exact=141 (97.9%) bytes 23313/29474 (79.1%) | found_anywhere=151/155 (97.4%)\nretail funcs=999 bytes=260203; exact-matched retail bytes=23313 (9.0%)\nhigh-confidence names (>= 0.9): named=117 exact=117 (100.0%) bytes 22304/22304 (100.0%)",
+"new_summary": "objects funcs=155 named_in_retail=148 exact=145 (98.0%) bytes 23745/29906 (79.4%) | found_anywhere=151/155 (97.4%)\nretail funcs=999 bytes=260203; exact-matched retail bytes=23745 (9.1%)\nhigh-confidence names (>= 0.9): named=121 exact=121 (100.0%) bytes 22736/22736 (100.0%)",
 "flips": {
 "to_exact": [
 [
@@ -79,6 +79,13 @@ null,
 [
 "debugdepth.o",
 "_ZN10CUtlVectorIPN10DebugDepth12CShaderParamE10CUtlMemoryIS2_iEED2Ev",
+"unnamed",
+null,
+"0x96c0"
+],
+[
+"debugdepth.o",
+"_ZN10CUtlVectorIPN10DebugDepth12CShaderParamE10CUtlMemoryIS2_iEED1Ev",
 "unnamed",
 null,
 "0x96c0"
@@ -151,7 +158,7 @@ null,
 "_ZN10CUtlVectorIPN11DebugLuxels12CShaderParamE10CUtlMemoryIS2_iEED1Ev",
 "unnamed",
 null,
-"0xa5e0"
+"0xa030"
 ],
 [
 "debugluxel.o",
@@ -191,6 +198,13 @@ null,
 [
 "debugnormalmap.o",
 "_ZN10CUtlVectorIPN14DebugNormalMap12CShaderParamE10CUtlMemoryIS2_iEED2Ev",
+"unnamed",
+null,
+"0xb100"
+],
+[
+"debugnormalmap.o",
+"_ZN10CUtlVectorIPN14DebugNormalMap12CShaderParamE10CUtlMemoryIS2_iEED1Ev",
 "unnamed",
 null,
 "0xb100"
@@ -245,6 +259,13 @@ null,
 "0xb720"
 ],
 [
+"debugtangentspace.o",
+"_ZN10CUtlVectorIPN17DebugTangentSpace12CShaderParamE10CUtlMemoryIS2_iEED1Ev",
+"unnamed",
+null,
+"0xb720"
+],
+[
 "fillrate.o",
 "_GLOBAL__sub_I_fillrate.cpp",
 "unnamed",
@@ -275,6 +296,13 @@ null,
 [
 "fillrate.o",
 "_ZN10CUtlVectorIPN8Fillrate12CShaderParamE10CUtlMemoryIS2_iEED2Ev",
+"unnamed",
+null,
+"0xc500"
+],
+[
+"fillrate.o",
+"_ZN10CUtlVectorIPN8Fillrate12CShaderParamE10CUtlMemoryIS2_iEED1Ev",
 "unnamed",
 null,
 "0xc500"

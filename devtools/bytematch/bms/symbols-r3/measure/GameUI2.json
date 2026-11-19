@@ -8,17 +8,16 @@
 "old_exact": 15,
 "old_exact_bytes": 1168,
 "old_found_not_named_exact": 428,
-"new_named": 417,
-"new_exact": 397,
-"new_exact_bytes": 57743,
-"new_found_not_named_exact": 46,
-"to_exact": 383,
-"to_exact_from_unnamed": 383,
-"newly_named": 403,
-"lost_exact": 1
+"new_named": 445,
+"new_exact": 425,
+"new_exact_bytes": 60223,
+"new_found_not_named_exact": 18,
+"to_exact": 410,
+"to_exact_from_unnamed": 410,
+"newly_named": 430
 },
 "old_summary": "objects funcs=464 named_in_retail=15 exact=15 (100.0%) bytes 1168/1168 (100.0%) | found_anywhere=15/464 (3.2%)\nretail funcs=3449 bytes=989701; exact-matched retail bytes=1168 (0.1%)\nhigh-confidence names (>= 0.9): named=7 exact=7 (100.0%) bytes 452/452 (100.0%)",
-"new_summary": "objects funcs=464 named_in_retail=417 exact=397 (95.2%) bytes 57743/75366 (76.6%) | found_anywhere=443/464 (95.5%)\nretail funcs=4159 bytes=1109364; exact-matched retail bytes=57743 (5.2%)\nhigh-confidence names (>= 0.9): named=268 exact=266 (99.3%) bytes 50447/51853 (97.3%)",
+"new_summary": "objects funcs=464 named_in_retail=445 exact=425 (95.5%) bytes 60223/77846 (77.4%) | found_anywhere=443/464 (95.5%)\nretail funcs=4159 bytes=1109364; exact-matched retail bytes=60223 (5.4%)\nhigh-confidence names (>= 0.9): named=290 exact=288 (99.3%) bytes 52313/53719 (97.4%)",
 "flips": {
 "to_exact": [
 [
@@ -44,10 +43,31 @@ null,
 ],
 [
 "GameConsole.o",
+"_ZN14IBaseInterfaceD1Ev",
+"unnamed",
+null,
+"0x6dcf0"
+],
+[
+"GameConsole.o",
 "_ZN12IGameConsoleD2Ev",
 "unnamed",
 null,
 "0x6dd10"
+],
+[
+"GameConsole.o",
+"_ZN12IGameConsoleD1Ev",
+"unnamed",
+null,
+"0x6dd10"
+],
+[
+"GameConsole.o",
+"_ZN12CGameConsoleD2Ev",
+"unnamed",
+null,
+"0x6d970"
 ],
 [
 "GameConsole.o",
@@ -125,6 +145,13 @@ null,
 "unnamed",
 null,
 "0x6dbf0"
+],
+[
+"GameConsole.o",
+"_ZN12CGameConsoleC2Ev",
+"unnamed",
+null,
+"0x6dc10"
 ],
 [
 "GameConsole.o",
@@ -485,6 +512,13 @@ null,
 ],
 [
 "GameUIBasePanel.o",
+"_ZN27CBasePanelFactoryDictionaryC1Ev",
+"unnamed",
+null,
+"0x71380"
+],
+[
+"GameUIBasePanel.o",
 "_ZN27CBasePanelFactoryDictionary3GetEi",
 "unnamed",
 null,
@@ -507,6 +541,13 @@ null,
 [
 "GameUIBasePanel.o",
 "_ZN10CUtlVectorIm10CUtlMemoryImiEED2Ev",
+"unnamed",
+null,
+"0x711f0"
+],
+[
+"GameUIBasePanel.o",
+"_ZN10CUtlVectorIm10CUtlMemoryImiEED1Ev",
 "unnamed",
 null,
 "0x711f0"
@@ -555,6 +596,13 @@ null,
 ],
 [
 "GameUIConfirmationPanel.o",
+"_ZN17IBasePanelFactoryD2Ev",
+"unnamed",
+null,
+"0x72d50"
+],
+[
+"GameUIConfirmationPanel.o",
 "_ZN17IBasePanelFactoryD1Ev",
 "unnamed",
 null,
@@ -570,6 +618,13 @@ null,
 [
 "GameUIConfirmationPanel.o",
 "_ZN17SBasePanelFactoryI24CGameUIConfirmationPanelED2Ev",
+"unnamed",
+null,
+"0x72d70"
+],
+[
+"GameUIConfirmationPanel.o",
+"_ZN17SBasePanelFactoryI24CGameUIConfirmationPanelED1Ev",
 "unnamed",
 null,
 "0x72d70"
@@ -646,6 +701,13 @@ null,
 ],
 [
 "GameUIConfirmationPanel.o",
+"_ZN16IEventDispatcherI21IConfirmationCallbackED2Ev",
+"unnamed",
+null,
+"0x72ff0"
+],
+[
+"GameUIConfirmationPanel.o",
 "_ZN16IEventDispatcherI21IConfirmationCallbackED1Ev",
 "unnamed",
 null,
@@ -682,6 +744,13 @@ null,
 [
 "GameUIConfirmationPanel.o",
 "_ZN10CUtlVectorIP13IEventHandlerI21IConfirmationCallbackE10CUtlMemoryIS3_iEED2Ev",
+"unnamed",
+null,
+"0x73240"
+],
+[
+"GameUIConfirmationPanel.o",
+"_ZN10CUtlVectorIP13IEventHandlerI21IConfirmationCallbackE10CUtlMemoryIS3_iEED1Ev",
 "unnamed",
 null,
 "0x73240"
@@ -849,10 +918,24 @@ null,
 ],
 [
 "GameUIMainMenu.o",
+"_ZN13IEventHandlerI21IConfirmationCallbackED1Ev",
+"unnamed",
+null,
+"0x75b00"
+],
+[
+"GameUIMainMenu.o",
 "_ZN13IEventHandlerI21IConfirmationCallbackED0Ev",
 "unnamed",
 null,
 "0x75c00"
+],
+[
+"GameUIMainMenu.o",
+"_ZN13IEventHandlerI20HybridButtonListenerED2Ev",
+"unnamed",
+null,
+"0x75d10"
 ],
 [
 "GameUIMainMenu.o",
@@ -1003,6 +1086,13 @@ null,
 ],
 [
 "GameUIOptionsPanel.o",
+"_ZN17SBasePanelFactoryI19CGameUIOptionsPanelED2Ev",
+"unnamed",
+null,
+"0x76670"
+],
+[
+"GameUIOptionsPanel.o",
 "_ZN17SBasePanelFactoryI19CGameUIOptionsPanelED1Ev",
 "unnamed",
 null,
@@ -1095,6 +1185,13 @@ null,
 [
 "GameUIRootPanel.o",
 "_ZN15CTextureHandlerD2Ev",
+"unnamed",
+null,
+"0x798b0"
+],
+[
+"GameUIRootPanel.o",
+"_ZN15CTextureHandlerD1Ev",
 "unnamed",
 null,
 "0x798b0"
@@ -1367,7 +1464,21 @@ null,
 ],
 [
 "GameUI_Interface.o",
+"_ZN7IGameUID1Ev",
+"unnamed",
+null,
+"0x7be30"
+],
+[
+"GameUI_Interface.o",
 "_ZN7CGameUID2Ev",
+"unnamed",
+null,
+"0x7a0f0"
+],
+[
+"GameUI_Interface.o",
+"_ZN7CGameUID1Ev",
 "unnamed",
 null,
 "0x7a0f0"
@@ -1850,6 +1961,13 @@ null,
 ],
 [
 "GameUI_Interface.o",
+"_ZN7CGameUIC2Ev",
+"unnamed",
+null,
+"0x7b4b0"
+],
+[
+"GameUI_Interface.o",
 "_ZN7CGameUIC1Ev",
 "unnamed",
 null,
@@ -1977,6 +2095,13 @@ null,
 [
 "GameUI_Interface.o",
 "_ZN10CUtlVectorIPc10CUtlMemoryIS0_iEED2Ev",
+"unnamed",
+null,
+"0x7c430"
+],
+[
+"GameUI_Interface.o",
+"_ZN10CUtlVectorIPc10CUtlMemoryIS0_iEED1Ev",
 "unnamed",
 null,
 "0x7c430"
@@ -2116,6 +2241,13 @@ null,
 ],
 [
 "HybridButton.o",
+"_ZN16IEventDispatcherI20HybridButtonListenerED2Ev",
+"unnamed",
+null,
+"0x7ebf0"
+],
+[
+"HybridButton.o",
 "_ZN16IEventDispatcherI20HybridButtonListenerED1Ev",
 "unnamed",
 null,
@@ -2169,6 +2301,13 @@ null,
 "unnamed",
 null,
 "0x7da10"
+],
+[
+"HybridButton.o",
+"_ZN10CUtlVectorIP13IEventHandlerI20HybridButtonListenerE10CUtlMemoryIS3_iEED2Ev",
+"unnamed",
+null,
+"0x7ee40"
 ],
 [
 "HybridButton.o",
@@ -2235,6 +2374,13 @@ null,
 ],
 [
 "MainMenuMusic.o",
+"_ZN14CMainMenuMusicC1Ev",
+"unnamed",
+null,
+"0x7f160"
+],
+[
+"MainMenuMusic.o",
 "_ZN14CMainMenuMusic14CreateInstanceEv",
 "unnamed",
 null,
@@ -2257,6 +2403,13 @@ null,
 [
 "MainMenuMusic.o",
 "_ZN14CMainMenuMusicD2Ev",
+"unnamed",
+null,
+"0x7f1c0"
+],
+[
+"MainMenuMusic.o",
+"_ZN14CMainMenuMusicD1Ev",
 "unnamed",
 null,
 "0x7f1c0"
@@ -2417,6 +2570,13 @@ null,
 ],
 [
 "RunGameEngine.o",
+"_ZN14IRunGameEngineD2Ev",
+"unnamed",
+null,
+"0x7fa30"
+],
+[
+"RunGameEngine.o",
 "_ZN14IRunGameEngineD1Ev",
 "unnamed",
 null,
@@ -2425,6 +2585,13 @@ null,
 [
 "RunGameEngine.o",
 "_ZN14CRunGameEngineD2Ev",
+"unnamed",
+null,
+"0x7fa50"
+],
+[
+"RunGameEngine.o",
+"_ZN14CRunGameEngineD1Ev",
 "unnamed",
 null,
 "0x7fa50"
@@ -2536,6 +2703,13 @@ null,
 ],
 [
 "VGuiSystemModuleLoader.o",
+"_ZN17IVGuiModuleLoaderD2Ev",
+"unnamed",
+null,
+"0x809d0"
+],
+[
+"VGuiSystemModuleLoader.o",
 "_ZN17IVGuiModuleLoaderD1Ev",
 "unnamed",
 null,
@@ -2592,6 +2766,13 @@ null,
 ],
 [
 "VGuiSystemModuleLoader.o",
+"_ZN23CVGuiSystemModuleLoaderD2Ev",
+"unnamed",
+null,
+"0x7ff40"
+],
+[
+"VGuiSystemModuleLoader.o",
 "_ZN23CVGuiSystemModuleLoaderD1Ev",
 "unnamed",
 null,
@@ -2607,6 +2788,13 @@ null,
 [
 "VGuiSystemModuleLoader.o",
 "_ZN23CVGuiSystemModuleLoaderC2Ev",
+"unnamed",
+null,
+"0x80050"
+],
+[
+"VGuiSystemModuleLoader.o",
+"_ZN23CVGuiSystemModuleLoaderC1Ev",
 "unnamed",
 null,
 "0x80050"
@@ -2701,15 +2889,6 @@ null,
 "unnamed",
 null,
 "0x80620"
-]
-],
-"lost_exact": [
-[
-"MainMenuMusic.o",
-"_ZN8CFmtStrNILi256ELb0EEC1EPKcz",
-"unnamed",
-"0x7f780",
-null
 ]
 ]
 }

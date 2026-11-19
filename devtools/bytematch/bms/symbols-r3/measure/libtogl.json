@@ -8,20 +8,26 @@
 "old_exact": 499,
 "old_exact_bytes": 151685,
 "old_found_not_named_exact": 53,
-"new_named": 570,
-"new_exact": 519,
-"new_exact_bytes": 158224,
-"new_found_not_named_exact": 33,
-"to_exact": 35,
-"to_exact_from_unnamed": 34,
-"newly_named": 36,
-"lost_exact": 15,
+"new_named": 606,
+"new_exact": 549,
+"new_exact_bytes": 170508,
+"new_found_not_named_exact": 3,
+"to_exact": 50,
+"to_exact_from_unnamed": 49,
+"newly_named": 55,
 "to_exact_from_named_diff": 1
 },
 "old_summary": "objects funcs=609 named_in_retail=551 exact=499 (90.6%) bytes 151685/253906 (59.7%) | found_anywhere=499/609 (81.9%)\nretail funcs=1454 bytes=537879; exact-matched retail bytes=151685 (28.2%)\nhigh-confidence names (>= 0.9): named=458 exact=440 (96.1%) bytes 110273/125508 (87.9%)",
-"new_summary": "objects funcs=609 named_in_retail=570 exact=519 (91.1%) bytes 158224/260104 (60.8%) | found_anywhere=552/609 (90.6%)\nretail funcs=1495 bytes=552568; exact-matched retail bytes=158224 (28.6%)\nhigh-confidence names (>= 0.9): named=517 exact=498 (96.3%) bytes 157432/169934 (92.6%)",
+"new_summary": "objects funcs=609 named_in_retail=606 exact=549 (90.6%) bytes 170508/304519 (56.0%) | found_anywhere=552/609 (90.6%)\nretail funcs=1495 bytes=552568; exact-matched retail bytes=170508 (30.9%)\nhigh-confidence names (>= 0.9): named=544 exact=521 (95.8%) bytes 169372/183050 (92.5%)",
 "flips": {
 "to_exact": [
+[
+"cglmbuffer.o",
+"_ZN17CPersistentBufferC1Ev",
+"unnamed",
+null,
+"0xef40"
+],
 [
 "cglmbuffer.o",
 "_ZN17CPersistentBufferD2Ev",
@@ -44,6 +50,20 @@ null,
 "0xf630"
 ],
 [
+"cglmfbo.o",
+"_ZN7CGLMFBOC1EP10GLMContext",
+"unnamed",
+null,
+"0xffe0"
+],
+[
+"cglmfbo.o",
+"_ZN7CGLMFBOD1Ev",
+"unnamed",
+null,
+"0x10080"
+],
+[
 "cglmprogram.o",
 "_ZL19WriteToProgramCacheP14CGLMShaderPair.isra.4",
 "unnamed",
@@ -58,11 +78,46 @@ null,
 "0x113d0"
 ],
 [
+"cglmprogram.o",
+"_ZN19CGLMShaderPairCacheC1EP10GLMContext",
+"unnamed",
+null,
+"0x13a50"
+],
+[
+"cglmquery.o",
+"_ZN9CGLMQueryC1EP10GLMContextP14GLMQueryParams",
+"unnamed",
+null,
+"0x145f0"
+],
+[
 "cglmquery.o",
 "_ZN9CGLMQueryD1Ev",
 "unnamed",
 null,
 "0x146c0"
+],
+[
+"cglmtex.o",
+"_ZN18CGLMTexLayoutTableC1Ev",
+"unnamed",
+null,
+"0x164f0"
+],
+[
+"cglmtex.o",
+"_ZN7CGLMTexD1Ev",
+"unnamed",
+null,
+"0x166c0"
+],
+[
+"cglmtex.o",
+"_ZN10CUtlVectorIh10CUtlMemoryIhiEED2Ev",
+"unnamed",
+null,
+"0x18a00"
 ],
 [
 "cglmtex.o",
@@ -163,6 +218,13 @@ null,
 "0x38e00"
 ],
 [
+"glentrypoints.o",
+"_ZN18COpenGLEntryPointsD2Ev",
+"unnamed",
+null,
+"0x3fbf0"
+],
+[
 "glmgr.o",
 "_ZN5GLMgr8DelGLMgrEv",
 "unnamed",
@@ -199,10 +261,31 @@ null,
 ],
 [
 "glmgr.o",
+"_ZN9GLMTesterC2EP13GLMTestParams",
+"unnamed",
+null,
+"0x45c10"
+],
+[
+"glmgr.o",
 "_ZN9GLMTesterD1Ev",
 "unnamed",
 null,
 "0x45c50"
+],
+[
+"glmgr.o",
+"_ZN10CUtlVectorI14GLMTexLockDesc10CUtlMemoryIS0_iEED2Ev",
+"unnamed",
+null,
+"0x4b6a0"
+],
+[
+"glmgr.o",
+"_ZN10CUtlVectorIP7CGLMFBO10CUtlMemoryIS1_iEED1Ev",
+"unnamed",
+null,
+"0x4b710"
 ],
 [
 "glmgr.o",
@@ -213,10 +296,24 @@ null,
 ],
 [
 "glmgr.o",
+"_ZN8CTSQueueIP7CGLMTexLb0EED2Ev",
+"unnamed",
+null,
+"0x4b7f0"
+],
+[
+"glmgr.o",
 "_ZN10GLMContextD1Ev",
 "unnamed",
 null,
 "0x46510"
+],
+[
+"glmgrbasics.o",
+"_ZN20CGPUTimestampManagerD2Ev",
+"unnamed",
+null,
+"0x4f1f0"
 ],
 [
 "glmgrbasics.o",
@@ -231,6 +328,13 @@ null,
 "unnamed",
 null,
 "0x4cd10"
+],
+[
+"glmgrbasics.o",
+"_ZN14CGLMFileMirrorC1EPc",
+"unnamed",
+null,
+"0x4d150"
 ],
 [
 "glmgrbasics.o",
@@ -266,113 +370,6 @@ null,
 "unnamed",
 null,
 "0x4e260"
-]
-],
-"lost_exact": [
-[
-"cglmbuffer.o",
-"_ZN17CPersistentBufferD1Ev",
-"unnamed",
-"0xef70",
-null
-],
-[
-"cglmbuffer.o",
-"_ZN10CGLMBufferC2EP10GLMContext14EGLMBufferTypejj",
-"unnamed",
-"0xf390",
-null
-],
-[
-"cglmbuffer.o",
-"_ZN10CGLMBufferD2Ev",
-"unnamed",
-"0xf630",
-null
-],
-[
-"cglmprogram.o",
-"_ZN11CGLMProgramD2Ev",
-"unnamed",
-"0x113d0",
-null
-],
-[
-"cglmquery.o",
-"_ZN9CGLMQueryD2Ev",
-"unnamed",
-"0x146c0",
-null
-],
-[
-"cglmtex.o",
-"_ZN7CGLMTexC2EP10GLMContextP12GLMTexLayoutjPKc",
-"unnamed",
-"0x17880",
-null
-],
-[
-"dx9asmtogl2.o",
-"_ZN7D3DToGLC1Ev",
-"unnamed",
-"0x1a9b0",
-null
-],
-[
-"glmgr.o",
-"_ZN9GLMTesterD2Ev",
-"unnamed",
-"0x45c50",
-null
-],
-[
-"glmgr.o",
-"_ZN10CUtlVectorIN10GLMContext14TextureEntry_tE10CUtlMemoryIS1_iEED1Ev",
-"unnamed",
-"0x4b780",
-null
-],
-[
-"glmgr.o",
-"_ZN10GLMContextD2Ev",
-"unnamed",
-"0x46510",
-null
-],
-[
-"glmgrbasics.o",
-"_ZN14CGLMFileMirrorD2Ev",
-"unnamed",
-"0x4ccb0",
-null
-],
-[
-"glmgrbasics.o",
-"_ZN20CGLMEditableTextItemD1Ev",
-"unnamed",
-"0x4d880",
-null
-],
-[
-"glmgrbasics.o",
-"_ZN20CGLMEditableTextItemC1EPcjbS0_S0_",
-"unnamed",
-"0x4dcb0",
-null
-],
-[
-"glmgrbasics.o",
-"_ZN17CGLMTextSectionerD1Ev",
-"unnamed",
-"0x4e1b0",
-null
-],
-[
-"glmgrbasics.o",
-"_ZN17CGLMTextSectionerC1EPciPPKc",
-"unnamed",
-"0x4e260",
-null
 ]
 ]
 }

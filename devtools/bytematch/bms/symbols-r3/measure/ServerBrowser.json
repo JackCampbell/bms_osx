@@ -8,20 +8,26 @@
 "old_exact": 657,
 "old_exact_bytes": 176388,
 "old_found_not_named_exact": 144,
-"new_named": 770,
-"new_exact": 770,
-"new_exact_bytes": 194166,
-"new_found_not_named_exact": 31,
-"to_exact": 131,
-"to_exact_from_unnamed": 125,
-"newly_named": 125,
-"lost_exact": 18,
+"new_named": 800,
+"new_exact": 800,
+"new_exact_bytes": 197656,
+"new_found_not_named_exact": 1,
+"to_exact": 143,
+"to_exact_from_unnamed": 137,
+"newly_named": 137,
 "to_exact_from_named_diff": 6
 },
 "old_summary": "objects funcs=801 named_in_retail=663 exact=657 (99.1%) bytes 176388/178601 (98.8%) | found_anywhere=657/801 (82.0%)\nretail funcs=4435 bytes=1234000; exact-matched retail bytes=176388 (14.3%)\nhigh-confidence names (>= 0.9): named=394 exact=393 (99.7%) bytes 121393/121406 (100.0%)",
-"new_summary": "objects funcs=801 named_in_retail=770 exact=770 (100.0%) bytes 194166/194166 (100.0%) | found_anywhere=801/801 (100.0%)\nretail funcs=4780 bytes=1297110; exact-matched retail bytes=194166 (15.0%)\nhigh-confidence names (>= 0.9): named=543 exact=543 (100.0%) bytes 172676/172676 (100.0%)",
+"new_summary": "objects funcs=801 named_in_retail=800 exact=800 (100.0%) bytes 197656/197656 (100.0%) | found_anywhere=801/801 (100.0%)\nretail funcs=4780 bytes=1297110; exact-matched retail bytes=197656 (15.2%)\nhigh-confidence names (>= 0.9): named=557 exact=557 (100.0%) bytes 174394/174394 (100.0%)",
 "flips": {
 "to_exact": [
+[
+"blacklisted_server_manager.o",
+"_ZN25CBlacklistedServerManagerC1Ev",
+"unnamed",
+null,
+"0xa2c20"
+],
 [
 "BaseGamesPage.o",
 "_ZN14CBaseGamesPage12UpdateStatusEv.part.21",
@@ -157,6 +163,20 @@ null,
 ],
 [
 "BaseGamesPage.o",
+"_ZN13CCallbackImplILi28EED2Ev",
+"unnamed",
+null,
+"0xb11f0"
+],
+[
+"BaseGamesPage.o",
+"_ZN9CCallbackI14CBaseGamesPage22FavoritesListChanged_tLb0EED2Ev",
+"unnamed",
+null,
+"0xb1270"
+],
+[
+"BaseGamesPage.o",
 "_ZN14CBaseGamesPage15ServerRespondedER16gameserveritem_t",
 "unnamed",
 null,
@@ -206,6 +226,13 @@ null,
 ],
 [
 "BaseGamesPage.o",
+"_ZN10CUtlRBTreeIN7CUtlMapIi15serverdisplay_ttE6Node_tEtNS2_8CKeyLessE10CUtlMemoryI15UtlRBTreeNode_tIS3_tEtEED1Ev",
+"unnamed",
+null,
+"0xb1730"
+],
+[
+"BaseGamesPage.o",
 "_ZN10CUtlRBTreeIN7CUtlMapI8netadr_sitE6Node_tEtNS2_8CKeyLessE10CUtlMemoryI15UtlRBTreeNode_tIS3_tEtEED1Ev",
 "unnamed",
 null,
@@ -224,6 +251,13 @@ null,
 "unnamed",
 null,
 "0xb1a40"
+],
+[
+"BaseGamesPage.o",
+"_ZN10CUtlVectorI19serverqualitysort_t10CUtlMemoryIS0_iEED1Ev",
+"unnamed",
+null,
+"0xb1ab0"
 ],
 [
 "BaseGamesPage.o",
@@ -520,6 +554,13 @@ null,
 "0xbb760"
 ],
 [
+"CustomGames.o",
+"_ZN10CUtlVectorI10tagentry_t10CUtlMemoryIS0_iEED1Ev",
+"unnamed",
+null,
+"0xbbb60"
+],
+[
 "DialogAddServer.o",
 "_ZThn544_N16CDialogAddServer21ServerFailedToRespondEv",
 "unnamed",
@@ -682,6 +723,13 @@ null,
 ],
 [
 "InternetGames.o",
+"_ZN10CUtlVectorIN14CInternetGames9regions_sE10CUtlMemoryIS1_iEED2Ev",
+"unnamed",
+null,
+"0xc8850"
+],
+[
+"InternetGames.o",
 "_ZThn416_N14CInternetGames15RefreshCompleteEPv26EMatchMakingServerResponse",
 "unnamed",
 null,
@@ -742,6 +790,27 @@ null,
 "unnamed",
 null,
 "0xc9a30"
+],
+[
+"ModList.o",
+"_ZN8CModListC1Ev",
+"unnamed",
+null,
+"0xc97c0"
+],
+[
+"ServerBrowser.o",
+"_ZN14IBaseInterfaceD1Ev",
+"unnamed",
+null,
+"0xccca0"
+],
+[
+"ServerBrowser.o",
+"_ZN11IVGuiModuleD2Ev",
+"unnamed",
+null,
+"0xcccc0"
 ],
 [
 "ServerBrowser.o",
@@ -906,6 +975,20 @@ null,
 ],
 [
 "ServerBrowser.o",
+"_ZN10CUtlVectorI11gametypes_t10CUtlMemoryIS0_iEED2Ev",
+"unnamed",
+null,
+"0xcd2f0"
+],
+[
+"ServerBrowser.o",
+"_ZN14CServerBrowserD1Ev",
+"unnamed",
+null,
+"0xcc3e0"
+],
+[
+"ServerBrowser.o",
 "_ZN14CServerBrowserC2Ev",
 "unnamed",
 null,
@@ -938,134 +1021,6 @@ null,
 "unnamed",
 null,
 "0xd2770"
-]
-],
-"lost_exact": [
-[
-"BaseGamesPage.o",
-"_ZN10CUtlVectorIPc10CUtlMemoryIS0_iEED2Ev",
-"unnamed",
-"0xb1500",
-null
-],
-[
-"BaseGamesPage.o",
-"_ZN10CUtlVectorIi10CUtlMemoryIiiEED2Ev",
-"unnamed",
-"0xb1570",
-null
-],
-[
-"BaseGamesPage.o",
-"_ZN10CUtlRBTreeIN7CUtlMapIyitE6Node_tEtNS1_8CKeyLessE10CUtlMemoryI15UtlRBTreeNode_tIS2_tEtEED1Ev",
-"unnamed",
-"0xb15e0",
-null
-],
-[
-"BaseGamesPage.o",
-"_ZN10CUtlRBTreeIN7CUtlMapI8netadr_sitE6Node_tEtNS2_8CKeyLessE10CUtlMemoryI15UtlRBTreeNode_tIS3_tEtEED2Ev",
-"unnamed",
-"0xb1880",
-null
-],
-[
-"BaseGamesPage.o",
-"_ZN10CUtlVectorI25MatchMakingKeyValuePair_t10CUtlMemoryIS0_iEED1Ev",
-"unnamed",
-"0xb19d0",
-null
-],
-[
-"BaseGamesPage.o",
-"_ZN10CUtlVectorI12servermaps_t10CUtlMemoryIS0_iEED2Ev",
-"unnamed",
-"0xb1a40",
-null
-],
-[
-"BaseGamesPage.o",
-"_ZN10CUtlRBTreeIN7CUtlMapIPKc23CQuickListMapServerListiE6Node_tEiNS4_8CKeyLessE10CUtlMemoryI15UtlRBTreeNode_tIS5_iEiEED1Ev",
-"unnamed",
-"0xb20d0",
-null
-],
-[
-"BlacklistedServers.o",
-"_ZN10CUtlVectorI20blacklisted_server_t10CUtlMemoryIS0_iEED1Ev",
-"unnamed",
-"0xb83f0",
-null
-],
-[
-"DialogAddServer.o",
-"_ZN10CUtlVectorI16gameserveritem_t10CUtlMemoryIS0_iEED1Ev",
-"unnamed",
-"0xbee70",
-null
-],
-[
-"DialogAddServer.o",
-"_ZN10CUtlVectorI8netadr_s10CUtlMemoryIS0_iEED2Ev",
-"unnamed",
-"0xbeee0",
-null
-],
-[
-"DialogAddServer.o",
-"_ZN10CUtlVectorIt10CUtlMemoryItiEED2Ev",
-"unnamed",
-"0xbef50",
-null
-],
-[
-"DialogGameInfo.o",
-"_ZN13CCallbackImplILi12EED1Ev",
-"unnamed",
-"0xc39b0",
-null
-],
-[
-"DialogGameInfo.o",
-"_ZN9CCallbackI15CDialogGameInfo20PersonaStateChange_tLb0EED1Ev",
-"unnamed",
-"0xc3a30",
-null
-],
-[
-"ModList.o",
-"_ZN8CModListD2Ev",
-"unnamed",
-"0xc9970",
-null
-],
-[
-"ModList.o",
-"_ZN10CUtlVectorIN8CModList5mod_tE10CUtlMemoryIS1_iEED2Ev",
-"unnamed",
-"0xc9a30",
-null
-],
-[
-"ServerBrowser.o",
-"_ZThn4_N14CServerBrowserD1Ev",
-"unnamed",
-"0xcc490",
-null
-],
-[
-"ServerBrowser.o",
-"_ZN14CServerBrowserC1Ev",
-"unnamed",
-"0xcc590",
-null
-],
-[
-"ServerBrowserDialog.o",
-"_ZN10CUtlVectorIN4vgui7DHANDLEI15CDialogGameInfoEE10CUtlMemoryIS3_iEED1Ev",
-"unnamed",
-"0xd11a0",
-null
 ]
 ]
 }
