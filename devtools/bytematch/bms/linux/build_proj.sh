@@ -7,12 +7,12 @@
 #   proj_dir  project dir relative to src root (e.g. tier0)
 #   makefile  generated makefile name (e.g. tier0_linux32.mak)
 #   variant   object dir suffix; objects end up in <proj_dir>/obj_<variant>/
-# Env: IMAGE (default scout/sdk:0.20221019.0), TARGET (make target, default objects only),
+# Env: IMAGE (default scout/sdk/i386:0.20221019.0, whose libgcc_eh matches retail), TARGET (make target, default objects only),
 #      MAKEVARS (extra make variable assignments), JOBS (make -j, default 4).
 set -euo pipefail
 SRC=$1; PROJ=$2; MAK=$3; VAR=$4; shift 4
 EXTRA="$*"
-IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0}
+IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0}
 HERE=$(cd "$(dirname "$0")" && pwd)
 TARGET=${TARGET:-objs}
 docker run --rm --platform linux/amd64 \

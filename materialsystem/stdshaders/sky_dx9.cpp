@@ -21,10 +21,6 @@ BEGIN_VS_SHADER( Sky_DX9, "Help for Sky_DX9 shader" )
 
 	SHADER_FALLBACK
 	{
-		if( g_pHardwareConfig->GetDXSupportLevel() < 90 )
-		{
-			return "sky_dx6";
-		}
 		return 0;
 	}
 

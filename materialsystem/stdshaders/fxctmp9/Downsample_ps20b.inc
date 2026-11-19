@@ -22,23 +22,48 @@ public:
 		m_bCONVERT_TO_SRGB = true;
 #endif
 	}
+private:
+	int m_nNEW_VER;
+#ifdef _DEBUG
+	bool m_bNEW_VER;
+#endif
+public:
+	void SetNEW_VER( int i )
+	{
+		Assert( i >= 0 && i <= 1 );
+		m_nNEW_VER = i;
+#ifdef _DEBUG
+		m_bNEW_VER = true;
+#endif
+	}
+	void SetNEW_VER( bool i )
+	{
+		m_nNEW_VER = i ? 1 : 0;
+#ifdef _DEBUG
+		m_bNEW_VER = true;
+#endif
+	}
 public:
 	downsample_ps20b_Static_Index( )
 	{
 #ifdef _DEBUG
 		m_bCONVERT_TO_SRGB = true;
 #endif // _DEBUG
-		m_nCONVERT_TO_SRGB =  g_pHardwareConfig->NeedsShaderSRGBConversion();
+		m_nCONVERT_TO_SRGB = g_pHardwareConfig->NeedsShaderSRGBConversion();
+#ifdef _DEBUG
+		m_bNEW_VER = true;
+#endif // _DEBUG
+		m_nNEW_VER = 0;
 	}
 	int GetIndex()
 	{
 		// Asserts to make sure that we aren't using any skipped combinations.
 		// Asserts to make sure that we are setting all of the combination vars.
 #ifdef _DEBUG
-		bool bAllStaticVarsDefined = m_bCONVERT_TO_SRGB;
+		bool bAllStaticVarsDefined = m_bCONVERT_TO_SRGB && m_bNEW_VER;
 		Assert( bAllStaticVarsDefined );
 #endif // _DEBUG
-		return ( 1 * m_nCONVERT_TO_SRGB ) + 0;
+		return ( 1 * m_nCONVERT_TO_SRGB ) + ( 2 * m_nNEW_VER ) + 0;
 	}
 };
 #define shaderStaticTest_downsample_ps20b 0
@@ -58,3 +83,24 @@ public:
 	}
 };
 #define shaderDynamicTest_downsample_ps20b 0
+
+static const ShaderComboInformation_t s_StaticComboArray_Downsample_ps20b[2] = 
+{
+	{ "CONVERT_TO_SRGB", 0, 1 },
+	{ "NEW_VER", 0, 1 },
+};
+static const ShaderComboSemantics_t Downsample_ps20b_combos =
+{
+	"Downsample_ps20b", NULL, 0, s_StaticComboArray_Downsample_ps20b, 2 
+};
+
+class ConstructMe_Downsample_ps20b
+{
+public:
+	ConstructMe_Downsample_ps20b()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &Downsample_ps20b_combos );
+	}
+};
+
+static ConstructMe_Downsample_ps20b s_ConstructMe_Downsample_ps20b;

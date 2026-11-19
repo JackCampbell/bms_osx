@@ -1,23 +1,64 @@
-// HybridButton: GameUI2.so (build 26713286) skeleton from devtools/bytematch/bms/ui/gameui2_skeleton.py
-// origin: crowbar-or-other ; sizeof 1172 (operator new)
+//========= Copyright Valve Corporation, All rights reserved. ============//
+//
+// Purpose: GameUI2 menu button; colours, font and text placement come from the scheme
+//			("HybridButton.<style>.*") and presses are dispatched to HybridButtonListeners
+//
+//===========================================================================//
+
+#ifndef HYBRIDBUTTON_H
+#define HYBRIDBUTTON_H
+#pragma once
+
+#include "vgui_controls/Button.h"
+#include "EventDispatcher.h"
 
 class HybridButton : public vgui::Button
 {
+	DECLARE_CLASS_SIMPLE( HybridButton, vgui::Button );
+
 public:
-	// vtable 0 offset_to_top 0: 291 slots (primary base vgui::Button: 289)
-	//  [29] 0x7e770 overrides vgui::Button::GetMessageMap()
-	//  [30] 0x7e8f0 overrides vgui::Button::GetAnimMap()
-	//  [31] 0x7e980 overrides vgui::Button::GetKBMap()
-	//  [32] 0x7c970 overrides vgui::Button::~Button()
-	//  [33] 0x7cb00 overrides vgui::Button::~Button()
-	//  [90] 0x7c560 overrides vgui::Button::ApplySchemeSettings(vgui::IScheme*)  -- vgui::MenuButton::ApplySchemeSettings(vgui::IScheme*) (map 0.70)
-	//  [91] 0x7da10 overrides vgui::Button::ApplySettings(KeyValues*)
-	//  [104] 0x7c750 overrides vgui::Button::OnCursorEntered()
-	//  [105] 0x7c6c0 overrides vgui::Button::OnCursorExited()
-	//  [106] 0x7c7b0 overrides vgui::Button::OnMousePressed(ButtonCode_t)
-	//  [130] 0x7cca0 overrides vgui::Button::Paint()
-	//  [183] 0x7c590 overrides vgui::Button::NavigateTo()
-	//  [184] 0x7c690 overrides vgui::Button::NavigateFrom()
-	//  [289] 0x7e690 new virtual
-	//  [290] 0x7c6f0 new virtual
+	enum EButtonState
+	{
+		STATE_ENABLED = 0,
+		STATE_DISABLED,
+		STATE_FOCUS,
+		STATE_FOCUS_DISABLED,
+
+		STATE_COUNT,
+	};
+
+	HybridButton( vgui::Panel *pParent, const char *pszName, const char *pszText, vgui::Panel *pActionSignalTarget = NULL, const char *pszCommand = NULL );
+	HybridButton( vgui::Panel *pParent, const char *pszName, const wchar_t *pszText, vgui::Panel *pActionSignalTarget = NULL, const char *pszCommand = NULL );
+	virtual ~HybridButton();
+
+	virtual void ApplySchemeSettings( vgui::IScheme *pScheme );
+	virtual void ApplySettings( KeyValues *inResourceData );
+	virtual void NavigateTo();
+	virtual void NavigateFrom();
+	virtual void OnCursorEntered();
+	virtual void OnCursorExited();
+	virtual void OnMousePressed( vgui::MouseCode code );
+	virtual void Paint();
+	virtual void OnHotkey();
+
+	virtual void AddHandler( IEventHandler< HybridButtonListener > *pHandler );
+	virtual void RemoveHandler( IEventHandler< HybridButtonListener > *pHandler );
+
+	void SetStyle( const char *pszStyle );
+	int GetState();
+
+private:
+	void LoadStyle( const char *pszStyle );
+	void GetTextPos( int wide, int tall, int textWide, int textTall, int &x, int &y );
+
+	char m_szStyle[MAX_PATH];
+	int m_nTextOffsetX;
+	int m_nTextOffsetY;
+	vgui::HFont m_hTextFont;
+	int m_eTextAlignment;
+	Color m_TextColor[STATE_COUNT];
+	Color m_BgColor[STATE_COUNT];
+	IEventDispatcher< HybridButtonListener > m_Listeners;
 };
+
+#endif // HYBRIDBUTTON_H

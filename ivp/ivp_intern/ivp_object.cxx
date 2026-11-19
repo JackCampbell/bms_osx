@@ -36,51 +36,54 @@
 void IVP_Real_Object::set_pinned(IVP_BOOL is_pinned)
 {
     IVP_Core* core = this->get_core();
+	if ( core->physical_unmoveable )
+		return;
 
     /**
-     * Set the core pinned flag and zero the velocities
-     */
+	* Set the core pinned flag and zero the velocities
+	*/
     core->pinned = is_pinned;
     core->speed.set_to_zero();
     core->rot_speed.set_to_zero();
-
+	
     if(is_pinned == IVP_TRUE)
     {
 	/**
-	 * Disable collision detection
-	 */
-	IVP_BOOL c_enabled = is_collision_detection_enabled();
-	this->enable_collision_detection(IVP_FALSE);
-
-	/**
-	 * Pinning: Set the inertia tensor inverse and mass inverse to 0; this
-	 * will make the object virtually of infinite mass (i.e. 1/mass ~= 0)
-	 */
-	core->inv_rot_inertia.set(0.0f, 0.0f, 0.0f);
-	core->inv_rot_inertia.hesse_val = 0.0f;
-	core->speed_change.set_to_zero();
-	core->rot_speed_change.set_to_zero();
-
-	/**
-	 * Reset collision detection
-	 */
-	this->enable_collision_detection(c_enabled);
+	* Disable collision detection
+		*/
+		IVP_BOOL c_enabled = is_collision_detection_enabled();
+		this->enable_collision_detection(IVP_FALSE);
+		
+		/**
+		* Pinning: Set the inertia tensor inverse and mass inverse to 0; this
+		* will make the object virtually of infinite mass (i.e. 1/mass ~= 0)
+		*/
+		core->inv_rot_inertia.set(0.0f, 0.0f, 0.0f);
+		core->inv_rot_inertia.hesse_val = 0.0f;
+		
+		// clear any velocity change
+		core->speed_change.set_to_zero();
+		core->rot_speed_change.set_to_zero();
+		/**
+		* Reset collision detection
+		*/
+		this->enable_collision_detection(c_enabled);
     }
     else
     {
 	/**
-	 * Unpinning: Set the inertia tensor inverse to be the inverse of the
-	 * inertia tensor, and the mass inverse to be the inverse of the mass.
-	 * (i.e., restore the object mass values)
-	 */
-	const IVP_U_Float_Point* i = core->get_rot_inertia();
-	core->inv_rot_inertia.set(1.0f / i->k[0], 1.0f / i->k[1], 1.0f / i->k[2]);
-	core->inv_rot_inertia.hesse_val = 1.0f / core->get_mass();
-
+	* Unpinning: Set the inertia tensor inverse to be the inverse of the
+	* inertia tensor, and the mass inverse to be the inverse of the mass.
+	* (i.e., restore the object mass values)
+		*/
+		const IVP_U_Float_Point* i = core->get_rot_inertia();
+		core->inv_rot_inertia.set(1.0f / i->k[0], 1.0f / i->k[1], 1.0f / i->k[2]);
+		core->inv_rot_inertia.hesse_val = 1.0f / core->get_mass();
+		
         /**
-	 * Rebuild mindists for this object
-	 */
-	this->get_environment()->get_mindist_manager()->recheck_ov_element(this);
+		* Rebuild mindists for this object
+		*/
+		this->get_environment()->get_mindist_manager()->recheck_ov_element(this);
     }
 }
 
@@ -372,7 +375,7 @@ void IVP_Real_Object::set_new_surface_manager( IVP_SurfaceManager *new_sm){
 
     this->surface_manager = new_sm;
 
-    IVP_FLOAT rad, rad_dev;
+    IVP_FLOAT rad = 0.0f, rad_dev = 0.0f;
     
     IVP_OBJECT_TYPE type = get_type();
     switch (type){
@@ -403,7 +406,7 @@ void IVP_Real_Object::set_new_surface_manager( IVP_SurfaceManager *new_sm){
 
 void IVP_Real_Object::recalc_core_radius( ){
 
-    IVP_FLOAT rad, rad_dev;
+    IVP_FLOAT rad = 0.0f, rad_dev = 0.0f;
     
     IVP_OBJECT_TYPE type = get_type();
     switch (type){
@@ -801,7 +804,7 @@ void IVP_Real_Object::init_object_core(IVP_Environment *i_environment, const IVP
     IVP_Core *core = get_core();
     // radius
 
-    IVP_FLOAT rad, rad_dev;
+    IVP_FLOAT rad = 0.0f, rad_dev = 0.0f;
     switch (type){
     case IVP_POLYGON:
 	surface_manager->get_radius_and_radius_dev_to_given_center(&center, &rad, &rad_dev);

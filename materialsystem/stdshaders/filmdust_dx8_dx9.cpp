@@ -40,19 +40,6 @@ BEGIN_VS_SHADER_FLAGS( FilmDust_dx8, "Help for FilmDust", SHADER_NOT_EDITABLE )
 
 	SHADER_FALLBACK
 	{
-#ifdef STDSHADER_DX9_DLL_EXPORT
-		// Requires DX9 + above
-		if ( g_pHardwareConfig->GetDXSupportLevel() < 90)
-		{
-			return "FilmDust_DX8";
-		}
-#else // We're DX8
-		// Requires DX8 + above
-		if ( g_pHardwareConfig->GetDXSupportLevel() < 80)
-		{
-			return "FilmDust_DX7";
-		}
-#endif
 		return 0;
 	}
 

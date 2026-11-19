@@ -148,6 +148,9 @@ static bool s_bFastZRejectDisplacements = false;
 // Top view bounds
 //-----------------------------------------------------------------------------
 static bool r_drawtopview = false;
+static bool r_bTopViewNoBackfaceCulling = false;
+static bool r_bTopViewNoVisCheck = false;
+static const CVolumeCuller *s_pTopViewVolumeCuller = NULL;
 static Vector2D s_OrthographicCenter;
 static Vector2D s_OrthographicHalfDiagonal;
 
@@ -391,11 +394,26 @@ void R_DrawTopView( bool enable )
 	r_drawtopview = enable;
 }
 
+void R_TopViewNoBackfaceCulling( bool bDisable )
+{
+	r_bTopViewNoBackfaceCulling = bDisable;
+}
+
+void R_TopViewNoVisCheck( bool bDisable )
+{
+	r_bTopViewNoVisCheck = bDisable;
+}
+
 void R_TopViewBounds( Vector2D const& mins, Vector2D const& maxs )
 {
 	Vector2DAdd( maxs, mins, s_OrthographicCenter );
 	s_OrthographicCenter *= 0.5f;
 	Vector2DSubtract( maxs, s_OrthographicCenter, s_OrthographicHalfDiagonal );
+}
+
+void R_SetTopViewVolumeCuller( const CVolumeCuller *pTopViewVolumeCuller )
+{
+	s_pTopViewVolumeCuller = pTopViewVolumeCuller;
 }
 
 #define MOVE_DLIGHTS_TO_NEW_TEXTURE 0

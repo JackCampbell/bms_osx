@@ -260,3 +260,35 @@ public:
 	}
 };
 #define shaderDynamicTest_watercheap_ps20b psh_forgot_to_set_dynamic_HDRENABLED + psh_forgot_to_set_dynamic_PIXELFOGTYPE + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_WaterCheap_ps20b[2] = 
+{
+	{ "HDRENABLED", 0, 1 },
+	{ "PIXELFOGTYPE", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_WaterCheap_ps20b[7] = 
+{
+	{ "CONVERT_TO_SRGB", 0, 1 },
+	{ "MULTITEXTURE", 0, 1 },
+	{ "FRESNEL", 0, 1 },
+	{ "BLEND", 0, 1 },
+	{ "REFRACTALPHA", 0, 1 },
+	{ "HDRTYPE", 0, 2 },
+	{ "NORMAL_DECODE_MODE", 0, 0 },
+};
+static const ShaderComboSemantics_t WaterCheap_ps20b_combos =
+{
+	"WaterCheap_ps20b", s_DynamicComboArray_WaterCheap_ps20b, 2, s_StaticComboArray_WaterCheap_ps20b, 7 
+};
+
+class ConstructMe_WaterCheap_ps20b
+{
+public:
+	ConstructMe_WaterCheap_ps20b()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &WaterCheap_ps20b_combos );
+	}
+};
+
+static ConstructMe_WaterCheap_ps20b s_ConstructMe_WaterCheap_ps20b;

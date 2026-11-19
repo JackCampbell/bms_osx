@@ -110,3 +110,29 @@ public:
 	}
 };
 #define shaderDynamicTest_weapon_sheen_pass_vs20 vsh_forgot_to_set_dynamic_COMPRESSED_VERTS + vsh_forgot_to_set_dynamic_SKINNING + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_weapon_sheen_pass_vs20[2] = 
+{
+	{ "COMPRESSED_VERTS", 0, 1 },
+	{ "SKINNING", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_weapon_sheen_pass_vs20[1] = 
+{
+	{ "BUMPMAP", 0, 1 },
+};
+static const ShaderComboSemantics_t weapon_sheen_pass_vs20_combos =
+{
+	"weapon_sheen_pass_vs20", s_DynamicComboArray_weapon_sheen_pass_vs20, 2, s_StaticComboArray_weapon_sheen_pass_vs20, 1 
+};
+
+class ConstructMe_weapon_sheen_pass_vs20
+{
+public:
+	ConstructMe_weapon_sheen_pass_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &weapon_sheen_pass_vs20_combos );
+	}
+};
+
+static ConstructMe_weapon_sheen_pass_vs20 s_ConstructMe_weapon_sheen_pass_vs20;

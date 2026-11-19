@@ -31,3 +31,18 @@ public:
 	}
 };
 #define shaderDynamicTest_floatcombine_autoexpose_ps20 0
+static const ShaderComboSemantics_t floatcombine_autoexpose_ps20_combos =
+{
+	"floatcombine_autoexpose_ps20", NULL, 0, NULL, 0 
+};
+
+class ConstructMe_floatcombine_autoexpose_ps20
+{
+public:
+	ConstructMe_floatcombine_autoexpose_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &floatcombine_autoexpose_ps20_combos );
+	}
+};
+
+static ConstructMe_floatcombine_autoexpose_ps20 s_ConstructMe_floatcombine_autoexpose_ps20;

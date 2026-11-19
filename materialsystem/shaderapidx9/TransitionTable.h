@@ -39,17 +39,13 @@ enum RenderStateFunc_t
 	RENDER_STATE_ColorWriteEnable,
 	RENDER_STATE_AlphaTest,
 	RENDER_STATE_FillMode,
-	RENDER_STATE_Lighting,
-	RENDER_STATE_SpecularEnable,
 	RENDER_STATE_SRGBWriteEnable,
 	RENDER_STATE_AlphaBlend,
 	RENDER_STATE_SeparateAlphaBlend,
 	RENDER_STATE_CullEnable,
 	RENDER_STATE_VertexBlendEnable,
 	RENDER_STATE_FogMode,
-	RENDER_STATE_ActivateFixedFunction,
 	RENDER_STATE_TextureEnable,
-	RENDER_STATE_DiffuseMaterialSource,
 	RENDER_STATE_DisableFogGammaCorrection,
 	RENDER_STATE_EnableAlphaToCoverage,
 	
@@ -61,15 +57,12 @@ enum RenderStateFunc_t
 // NOTE: If you change this, change the function table s_pTextureFunctionTable[] below!!
 enum TextureStateFunc_t	
 {
-	TEXTURE_STATE_TexCoordIndex = 0,
-	TEXTURE_STATE_SRGBReadEnable,
+	TEXTURE_STATE_SRGBReadEnable = 0,
 	TEXTURE_STATE_Fetch4Enable,
 #ifdef DX_TO_GL_ABSTRACTION
 	TEXTURE_STATE_ShadowFilterEnable,
 #endif	
 	// Fixed function states
-	TEXTURE_STATE_ColorTextureStage,
-	TEXTURE_STATE_AlphaTextureStage,
 	TEXTURE_STATE_COUNT
 };
 
@@ -150,8 +143,6 @@ public:
 		DWORD				m_StencilPass;
 		int					m_StencilWriteMask;
 
-		// Texture stage state
-		CurrentTextureStageState_t m_TextureStage[MAX_TEXTURE_STAGES];
 		CurrentSamplerState_t m_SamplerState[MAX_SAMPLERS];
 	};
 
@@ -214,8 +205,6 @@ public:
 	void ApplyDepthTest( const ShadowState_t& state );
 
 	// Applies alpha texture op
-	void ApplyColorTextureStage( const ShadowState_t& state, int stage );
-	void ApplyAlphaTextureStage( const ShadowState_t& state, int stage );
 
 	void ApplySRGBWriteEnable( const ShadowState_t& state );
 private:
@@ -281,8 +270,6 @@ private:
 		bool Less( const TransitionList_t &src1, const TransitionList_t &src2, void *pCtx );
 	};
 
-	CurrentTextureStageState_t &TextureStage( int stage ) { return m_CurrentState.m_TextureStage[stage]; }
-	const CurrentTextureStageState_t &TextureStage( int stage ) const { return m_CurrentState.m_TextureStage[stage]; }
 
 	CurrentSamplerState_t &SamplerState( int stage ) { return m_CurrentState.m_SamplerState[stage]; }
 	const CurrentSamplerState_t &SamplerState( int stage ) const { return m_CurrentState.m_SamplerState[stage]; }

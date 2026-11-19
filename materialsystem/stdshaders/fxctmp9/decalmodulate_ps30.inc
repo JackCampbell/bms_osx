@@ -85,3 +85,28 @@ public:
 	}
 };
 #define shaderDynamicTest_decalmodulate_ps30 psh_forgot_to_set_dynamic_PIXELFOGTYPE + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_decalmodulate_ps30[1] = 
+{
+	{ "PIXELFOGTYPE", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_decalmodulate_ps30[1] = 
+{
+	{ "CONVERT_TO_SRGB", 0, 1 },
+};
+static const ShaderComboSemantics_t decalmodulate_ps30_combos =
+{
+	"decalmodulate_ps30", s_DynamicComboArray_decalmodulate_ps30, 1, s_StaticComboArray_decalmodulate_ps30, 1 
+};
+
+class ConstructMe_decalmodulate_ps30
+{
+public:
+	ConstructMe_decalmodulate_ps30()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &decalmodulate_ps30_combos );
+	}
+};
+
+static ConstructMe_decalmodulate_ps30 s_ConstructMe_decalmodulate_ps30;

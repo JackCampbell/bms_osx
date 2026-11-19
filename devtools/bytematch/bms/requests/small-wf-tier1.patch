@@ -1,0 +1,491 @@
+Request from bms-small-r2 to the tier lane (tier1/, interfaces/): retail-exact tier1 for whole-file
+matching. With this, the headers and build requests (small-wf-headers, small-wf-build) and the
+i386 scout SDK image, scenefilecache_srv differs from retail in 1565 bytes after the 24-byte
+build-id/debuglink patch (was 205222), all from two remaining convar.o issues listed at the end.
+
+- strtools.cpp: retail has the unsized nexttoken(char*, const char*, char) (92 bytes) and
+  V_StringToIntArray / V_StringToColor32 (void, no FloatArray) between V_SetCurrentDirectory and
+  V_StrSlice (retail symbol order). Bodies from external/vpc/tier1/strtools.cpp / CS:GO. All 3 exact.
+- interfaces.cpp: only CS:GO's three includes. The subsystem headers pulled in vector4d.h and
+  vector2d.h, whose const statics gave interfaces.cpp a static initializer retail does not have
+  (_GLOBAL__sub_I_interfaces.cpp, vec4_origin, vec4_invalid). Needs the version #defines in
+  public/interfaces/interfaces.h (small-wf-headers).
+- interfaces is its own static library (CS:GO interfaces.vpc), not part of tier1.vpc: retail links
+  interfaces.o after every tier1 member (ld extracts it from a later archive). See small-wf-build.
+- convar.cpp:
+  * XorFloat reads the bits as int (not uint32): retail keeps the float in memory and reloads it
+    after IsFinite (ctor/Create diff 74 -> 12 lines).
+  * InternalSetVectorFromString: float vecValue[3] instead of Vector (75 -> 13), and the zero-fill
+    as `vecValue[2] = 0; switch ( nCount ) { case 2: break; default: vecValue[1] = vecValue[0] = 0; }`
+    inside the else (retail treats the zero-fill as cold). All ConVar ctors and the parser exact.
+  * Ctor definition order 3,9,13,5,4,8 (by argument count): GCC 4.8 emits these address-taken
+    functions in a fixed permutation of definition order; this reproduces retail's 3,5,8,9,13,4.
+  * Setter definitions ChangeStringValue, ClampValue, InternalSetVectorValue,
+    InternalSetFloatValue, InternalSetIntValue, with InternalSetValue moved before Create
+    (InternalSetValue defined earlier pins Float/Int first).
+  Remaining (not solved): (1) retail emits ConCommand::Dispatch between ClampValue and
+  InternalSetVectorValue. In GCC 4.8 functions that ipa-split clones are emitted late; ours
+  splits Dispatch but not the three setters (Float: "use of non-ssa function parameter" since
+  ClampValue takes fNewValue by reference; Int/Vector: "incoming frequency is too large" at the
+  early equality return). Retail evidently splits the setters too. (2) InternalSetValue has one
+  alignment nop before the shared return label (loop-alignment of a join block; ours predicts
+  the material-thread queue path below 20%).
+
+diff --git a/interfaces/interfaces.cpp b/interfaces/interfaces.cpp
+index 44d30b7f..b4b7d0fa 100644
+--- a/interfaces/interfaces.cpp
++++ b/interfaces/interfaces.cpp
+@@ -7,35 +7,6 @@
+ #include "tier0/platform.h"
+ #include "tier0/dbg.h"
+ #include "interfaces/interfaces.h"
+-#include <string.h>
+-#include "icvar.h"
+-#include "vstdlib/iprocessutils.h"
+-#include "filesystem.h"
+-#include "materialsystem/imaterialsystem.h"
+-#include "materialsystem/imaterialsystemhardwareconfig.h"
+-#include "materialsystem/idebugtextureinfo.h"
+-#include "materialsystem/ivballoctracker.h"
+-#include "materialsystem/IColorCorrection.h"
+-#include "inputsystem/iinputsystem.h"
+-#include "networksystem/inetworksystem.h"
+-#include "soundsystem/isoundsystem.h"
+-#include "p4lib/ip4.h"
+-#include "mdllib/mdllib.h"
+-#include "filesystem/IQueuedLoader.h"
+-#include "istudiorender.h"
+-#include "vgui/IVGui.h"
+-#include "vgui/IInput.h"
+-#include "vgui/IPanel.h"
+-#include "vgui/ISurface.h"
+-#include "vgui/IScheme.h"
+-#include "vgui/ISystem.h"
+-#include "VGuiMatSurface/IMatSystemSurface.h"
+-#include "datacache/idatacache.h"
+-#include "datacache/imdlcache.h"
+-#include "movieobjects/idmemakefileutils.h"
+-#include "vphysics_interface.h"
+-#include "SoundEmitterSystem/isoundemittersystembase.h"
+-#include "ivtex.h"
+ 
+ 
+ //-----------------------------------------------------------------------------
+diff --git a/tier1/convar.cpp b/tier1/convar.cpp
+index 3272e6f5..fc89d4a9 100644
+--- a/tier1/convar.cpp
++++ b/tier1/convar.cpp
+@@ -648,35 +648,35 @@ ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags /* = 0 *
+ 	Create( pName, pDefaultValue, flags );
+ }
+ 
+-ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags, const char *pHelpString )
++ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags, const char *pHelpString, bool bMin, float fMin, bool bMax, float fMax, FnChangeCallback_t callback )
+ {
+-	Create( pName, pDefaultValue, flags, pHelpString );
++	Create( pName, pDefaultValue, flags, pHelpString, bMin, fMin, bMax, fMax, false, 0.0, false, 0.0, callback );
+ }
+ 
+-ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags, const char *pHelpString, bool bMin, float fMin, bool bMax, float fMax )
++ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags, const char *pHelpString, bool bMin, float fMin, bool bMax, float fMax, bool bCompMin, float fCompMin, bool bCompMax, float fCompMax, FnChangeCallback_t callback )
+ {
+-	Create( pName, pDefaultValue, flags, pHelpString, bMin, fMin, bMax, fMax );
++	Create( pName, pDefaultValue, flags, pHelpString, bMin, fMin, bMax, fMax, bCompMin, fCompMin, bCompMax, fCompMax, callback );
+ }
+ 
++
++//-----------------------------------------------------------------------------
++// Destructor
++//-----------------------------------------------------------------------------
+ ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags, const char *pHelpString, FnChangeCallback_t callback )
+ {
+ 	Create( pName, pDefaultValue, flags, pHelpString, false, 0.0, false, 0.0, false, 0.0, false, 0.0, callback );
+ }
+ 
+-ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags, const char *pHelpString, bool bMin, float fMin, bool bMax, float fMax, FnChangeCallback_t callback )
++ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags, const char *pHelpString )
+ {
+-	Create( pName, pDefaultValue, flags, pHelpString, bMin, fMin, bMax, fMax, false, 0.0, false, 0.0, callback );
++	Create( pName, pDefaultValue, flags, pHelpString );
+ }
+ 
+-ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags, const char *pHelpString, bool bMin, float fMin, bool bMax, float fMax, bool bCompMin, float fCompMin, bool bCompMax, float fCompMax, FnChangeCallback_t callback )
++ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags, const char *pHelpString, bool bMin, float fMin, bool bMax, float fMax )
+ {
+-	Create( pName, pDefaultValue, flags, pHelpString, bMin, fMin, bMax, fMax, bCompMin, fCompMin, bCompMax, fCompMax, callback );
++	Create( pName, pDefaultValue, flags, pHelpString, bMin, fMin, bMax, fMax );
+ }
+ 
+-
+-//-----------------------------------------------------------------------------
+-// Destructor
+-//-----------------------------------------------------------------------------
+ ConVar::~ConVar( void )
+ {
+ 	if ( m_Value.m_pszString )
+@@ -692,7 +692,7 @@ ConVar::~ConVar( void )
+ //-----------------------------------------------------------------------------
+ static inline float XorFloat( float flValue, const ConVar *pVar )
+ {
+-	uint32 nValue = *(uint32 *)&flValue ^ (uint32)pVar;
++	int nValue = *(int *)&flValue ^ (int)pVar;
+ 	return *(float *)&nValue;
+ }
+ 
+@@ -791,7 +791,7 @@ bool ConVar::InternalSetVectorFromString( const char *value )
+ 	bool bVector = false;
+ 	if ( IsFlagSet( FCVAR_VECTOR | FCVAR_VECTOR_ANGLES ) )
+ 	{
+-		Vector vecValue;
++		float vecValue[3];
+ 		int nCount = sscanf( value, "%f %f %f", &vecValue[0], &vecValue[1], &vecValue[2] );
+ 		if ( nCount == 1 )
+ 		{
+@@ -800,10 +800,14 @@ bool ConVar::InternalSetVectorFromString( const char *value )
+ 		else
+ 		{
+ 			vecValue[2] = 0.0f;
+-			if ( nCount != 2 )
++			switch ( nCount )
+ 			{
++			case 2:
++				break;
++			default:
+ 				vecValue[1] = 0.0f;
+ 				vecValue[0] = 0.0f;
++				break;
+ 			}
+ 		}
+ 
+@@ -827,62 +831,6 @@ bool ConVar::InternalSetVectorFromString( const char *value )
+ 	return bVector;
+ }
+ 
+-//-----------------------------------------------------------------------------
+-// Purpose: 
+-// Input  : *value - 
+-//-----------------------------------------------------------------------------
+-void ConVar::InternalSetValue( const char *value )
+-{
+-	if ( IsFlagSet( FCVAR_MATERIAL_THREAD_MASK ) )
+-	{
+-		if ( g_pCVar && !g_pCVar->IsMaterialThreadSetAllowed() )
+-		{
+-			g_pCVar->QueueMaterialThreadSetValue( this, value );
+-			return;
+-		}
+-	}
+-
+-	char  tempVal[ 32 ];
+-	char  *val;
+-
+-	Assert(m_pParent == this); // Only valid for root convars.
+-
+-	CVValue_t oldValue = CVValue_t();
+-	oldValue.m_fValue = XorFloat( m_Value.m_fValue, this );
+-	oldValue.m_nValue = XorInt( m_Value.m_nValue, this );
+-
+-	val = (char *)value;
+-	if ( !val )
+-		val = "";
+-
+-	if ( !InternalSetVectorFromString( value ) )
+-	{
+-		double dNewValue = V_atod( value );
+-		float fNewValue = dNewValue;
+-		if ( !IsFinite( fNewValue ) )
+-		{
+-			Warning( "Warning:  %s = '%s' is infinite, clamping value.\n", GetName(), value );
+-			dNewValue = fNewValue = FLT_MAX;
+-		}
+-
+-		if ( ClampValue( fNewValue ) )
+-		{
+-			dNewValue = fNewValue;
+-			V_snprintf( tempVal,sizeof(tempVal), "%f", dNewValue );
+-			val = tempVal;
+-		}
+-
+-		// Redetermine value
+-		m_Value.m_fValue = XorFloat( fNewValue, this );
+-		m_Value.m_nValue = XorInt( ( int )( dNewValue ), this );
+-	}
+-
+-	if ( !( m_nFlags & FCVAR_NEVER_AS_STRING ) )
+-	{
+-		ChangeStringValue( val, oldValue );
+-	}
+-}
+-
+ //-----------------------------------------------------------------------------
+ // Purpose: 
+ // Input  : *tempVal - 
+@@ -982,6 +930,58 @@ bool ConVar::ClampValue( float& value )
+ 	return false;
+ }
+ 
++//-----------------------------------------------------------------------------
++// Purpose: 
++// Input  : &value - 
++//-----------------------------------------------------------------------------
++void ConVar::InternalSetVectorValue( const Vector &value )
++{
++	if ( XorFloat( m_Value.m_vecValue.x, this ) == value.x &&
++		 XorFloat( m_Value.m_vecValue.y, this ) == value.y &&
++		 XorFloat( m_Value.m_vecValue.z, this ) == value.z )
++		return;
++
++	if ( IsFlagSet( FCVAR_MATERIAL_THREAD_MASK ) )
++	{
++		if ( g_pCVar && !g_pCVar->IsMaterialThreadSetAllowed() )
++		{
++			g_pCVar->QueueMaterialThreadSetValue( this, value );
++			return;
++		}
++	}
++
++	Assert( m_pParent == this ); // Only valid for root convars.
++
++	// Check bounds
++	Vector vecNewValue = value;
++	ClampValue( vecNewValue.x );
++	ClampValue( vecNewValue.y );
++	ClampValue( vecNewValue.z );
++
++	// Redetermine value
++	CVValue_t oldValue = CVValue_t();
++	oldValue.m_vecValue.x = XorFloat( m_Value.m_vecValue.x, this );
++	oldValue.m_vecValue.y = XorFloat( m_Value.m_vecValue.y, this );
++	oldValue.m_vecValue.z = XorFloat( m_Value.m_vecValue.z, this );
++	m_Value.m_vecValue.x = XorFloat( vecNewValue.x, this );
++	m_Value.m_vecValue.y = XorFloat( vecNewValue.y, this );
++	m_Value.m_vecValue.z = XorFloat( vecNewValue.z, this );
++
++	if ( !( m_nFlags & FCVAR_NEVER_AS_STRING ) )
++	{
++		if ( IsFlagSet( FCVAR_VECTOR_ANGLES ) )
++		{
++			vecNewValue.x = RAD2DEG( asin( vecNewValue.x ) ) * 2.0f;
++			vecNewValue.y = RAD2DEG( asin( vecNewValue.y ) ) * 2.0f;
++			vecNewValue.z = RAD2DEG( asin( vecNewValue.z ) ) * 2.0f;
++		}
++
++		char tempVal[ 32 ];
++		Q_snprintf( tempVal, sizeof( tempVal ), "%f %f %f", vecNewValue.x, vecNewValue.y, vecNewValue.z );
++		ChangeStringValue( tempVal, oldValue );
++	}
++}
++
+ //-----------------------------------------------------------------------------
+ // Purpose: 
+ // Input  : *value - 
+@@ -1071,15 +1071,10 @@ void ConVar::InternalSetIntValue( int nValue )
+ 
+ //-----------------------------------------------------------------------------
+ // Purpose: 
+-// Input  : &value - 
++// Input  : *value - 
+ //-----------------------------------------------------------------------------
+-void ConVar::InternalSetVectorValue( const Vector &value )
++void ConVar::InternalSetValue( const char *value )
+ {
+-	if ( XorFloat( m_Value.m_vecValue.x, this ) == value.x &&
+-		 XorFloat( m_Value.m_vecValue.y, this ) == value.y &&
+-		 XorFloat( m_Value.m_vecValue.z, this ) == value.z )
+-		return;
+-
+ 	if ( IsFlagSet( FCVAR_MATERIAL_THREAD_MASK ) )
+ 	{
+ 		if ( g_pCVar && !g_pCVar->IsMaterialThreadSetAllowed() )
+@@ -1089,35 +1084,44 @@ void ConVar::InternalSetVectorValue( const Vector &value )
+ 		}
+ 	}
+ 
+-	Assert( m_pParent == this ); // Only valid for root convars.
++	char  tempVal[ 32 ];
++	char  *val;
+ 
+-	// Check bounds
+-	Vector vecNewValue = value;
+-	ClampValue( vecNewValue.x );
+-	ClampValue( vecNewValue.y );
+-	ClampValue( vecNewValue.z );
++	Assert(m_pParent == this); // Only valid for root convars.
+ 
+-	// Redetermine value
+ 	CVValue_t oldValue = CVValue_t();
+-	oldValue.m_vecValue.x = XorFloat( m_Value.m_vecValue.x, this );
+-	oldValue.m_vecValue.y = XorFloat( m_Value.m_vecValue.y, this );
+-	oldValue.m_vecValue.z = XorFloat( m_Value.m_vecValue.z, this );
+-	m_Value.m_vecValue.x = XorFloat( vecNewValue.x, this );
+-	m_Value.m_vecValue.y = XorFloat( vecNewValue.y, this );
+-	m_Value.m_vecValue.z = XorFloat( vecNewValue.z, this );
++	oldValue.m_fValue = XorFloat( m_Value.m_fValue, this );
++	oldValue.m_nValue = XorInt( m_Value.m_nValue, this );
+ 
+-	if ( !( m_nFlags & FCVAR_NEVER_AS_STRING ) )
++	val = (char *)value;
++	if ( !val )
++		val = "";
++
++	if ( !InternalSetVectorFromString( value ) )
+ 	{
+-		if ( IsFlagSet( FCVAR_VECTOR_ANGLES ) )
++		double dNewValue = V_atod( value );
++		float fNewValue = dNewValue;
++		if ( !IsFinite( fNewValue ) )
+ 		{
+-			vecNewValue.x = RAD2DEG( asin( vecNewValue.x ) ) * 2.0f;
+-			vecNewValue.y = RAD2DEG( asin( vecNewValue.y ) ) * 2.0f;
+-			vecNewValue.z = RAD2DEG( asin( vecNewValue.z ) ) * 2.0f;
++			Warning( "Warning:  %s = '%s' is infinite, clamping value.\n", GetName(), value );
++			dNewValue = fNewValue = FLT_MAX;
+ 		}
+ 
+-		char tempVal[ 32 ];
+-		Q_snprintf( tempVal, sizeof( tempVal ), "%f %f %f", vecNewValue.x, vecNewValue.y, vecNewValue.z );
+-		ChangeStringValue( tempVal, oldValue );
++		if ( ClampValue( fNewValue ) )
++		{
++			dNewValue = fNewValue;
++			V_snprintf( tempVal,sizeof(tempVal), "%f", dNewValue );
++			val = tempVal;
++		}
++
++		// Redetermine value
++		m_Value.m_fValue = XorFloat( fNewValue, this );
++		m_Value.m_nValue = XorInt( ( int )( dNewValue ), this );
++	}
++
++	if ( !( m_nFlags & FCVAR_NEVER_AS_STRING ) )
++	{
++		ChangeStringValue( val, oldValue );
+ 	}
+ }
+ 
+@@ -1158,7 +1162,7 @@ void ConVar::Create( const char *pName, const char *pDefaultValue, int flags /*=
+ 
+ 	double dValue = V_atod( m_Value.m_pszString );
+ 	float fValue = dValue;
+-	if ( !IsFinite( dValue ) )
++	if ( !IsFinite( fValue ) )
+ 	{
+ 		Warning( "ConVar(%s) defined with infinite float value (%s)\n", pName, m_Value.m_pszString );
+ 		fValue = FLT_MAX;
+diff --git a/tier1/strtools.cpp b/tier1/strtools.cpp
+index acfdf176..309dc39c 100644
+--- a/tier1/strtools.cpp
++++ b/tier1/strtools.cpp
+@@ -2531,6 +2531,43 @@ bool V_SetCurrentDirectory( const char *pDirName )
+ }
+ 
+ 
++void V_StringToIntArray( int *pVector, int count, const char *pString )
++{
++	char *pstr, *pfront, tempString[128];
++	int	j;
++
++	V_strncpy( tempString, pString, sizeof(tempString) );
++	pstr = pfront = tempString;
++
++	for ( j = 0; j < count; j++ )			// lifted from pr_edict.c
++	{
++		pVector[j] = atoi( pfront );
++
++		while ( *pstr && *pstr != ' ' )
++			pstr++;
++		if (!*pstr)
++			break;
++		pstr++;
++		pfront = pstr;
++	}
++
++	for ( j++; j < count; j++ )
++	{
++		pVector[j] = 0;
++	}
++}
++
++void V_StringToColor32( color32 *color, const char *pString )
++{
++	int tmp[4];
++	V_StringToIntArray( tmp, 4, pString );
++	color->r = tmp[0];
++	color->g = tmp[1];
++	color->b = tmp[2];
++	color->a = tmp[3];
++}
++
++
+ // This function takes a slice out of pStr and stores it in pOut.
+ // It follows the Python slice convention:
+ // Negative numbers wrap around the string (-1 references the last character).
+@@ -3100,27 +3137,19 @@ inline int V_iswspace( int c ) { return ( c <= 0xFFFF ) ? iswspace( (wint_t)c )
+ //			sep - Character to use as separator. UNDONE: allow multiple separator chars
+ // Output : Returns a pointer to the next token to be parsed.
+ //-----------------------------------------------------------------------------
+-const char *nexttoken(char *token, size_t nMaxTokenLen, const char *str, char sep)
++const char *nexttoken(char *token, const char *str, char sep)
+ {
+-	if (nMaxTokenLen < 1)
+-	{
+-		Assert(nMaxTokenLen > 0);
+-		return NULL;
+-	}
+-
+ 	if ((str == NULL) || (*str == '\0'))
+ 	{
+ 		*token = '\0';
+ 		return(NULL);
+ 	}
+ 
+-	char *pTokenLast = token + nMaxTokenLen - 1;
+-
+ 	//
+ 	// Copy everything up to the first separator into the return buffer.
+ 	// Do not include separators in the return buffer.
+ 	//
+-	while ((*str != sep) && (*str != '\0') && (token < pTokenLast))
++	while ((*str != sep) && (*str != '\0'))
+ 	{
+ 		*token++ = *str++;
+ 	}
+diff --git a/tier1/tier1.vpc b/tier1/tier1.vpc
+index eeae126e..2caef82d 100644
+--- a/tier1/tier1.vpc
++++ b/tier1/tier1.vpc
+@@ -80,7 +80,6 @@ $Project "tier1"
+ 		$File	"snappy.cpp"
+ 		$File	"snappy-sinksource.cpp"
+ 		$File	"snappy-stubs-internal.cpp"
+-		$File	"$SRCDIR\interfaces\interfaces.cpp"
+ 	}
+ 
+ 	// Select bits from the LZMA SDK to support lzmaDecoder.h
+diff --git a/interfaces/interfaces.vpc b/interfaces/interfaces.vpc
+new file mode 100644
+index 00000000..9d0acfff
+--- /dev/null
++++ b/interfaces/interfaces.vpc
+@@ -0,0 +1,21 @@
++//-----------------------------------------------------------------------------
++//	INTERFACES.VPC
++//
++//	Project Script
++//-----------------------------------------------------------------------------
++
++$Macro SRCDIR		".."
++$include "$SRCDIR\vpc_scripts\source_lib_base.vpc"
++
++$Project "interfaces"
++{
++	$Folder	"Source Files"
++	{
++		$File	"interfaces.cpp"
++	}
++
++	$Folder	"Public Header Files"
++	{
++		$File	"$SRCDIR\public\interfaces\interfaces.h"
++	}
++}

@@ -1,0 +1,13 @@
+diff --git a/game/client/c_physicsprop.h b/game/client/c_physicsprop.h
+index 9c8804e4..700c8849 100644
+--- a/game/client/c_physicsprop.h
++++ b/game/client/c_physicsprop.h
+@@ -26,6 +26,8 @@ public:
+ 	virtual bool OnInternalDrawModel( ClientModelRenderInfo_t *pInfo );
+ 
+ protected:
++	bool m_bUnknownA01;
++
+ 	// Networked vars.
+ 	bool m_bAwake;
+ 	bool m_bAwakeLastTime;

@@ -236,7 +236,7 @@ void IVP_Contact_Point::p_calc_friction_ss_KK(const IVP_Compact_Edge *K, const I
 
   IVP_DOUBLE quad_dist = norm.quad_length();
     
-  if(quad_dist > (P_DOUBLE_RES * P_DOUBLE_RES)){ // not parallel
+  if ( quad_dist > P_FLOAT_EPS ){ // not parallel
     IVP_U_Point K_area;	// area vertical to K and norm
     IVP_U_Point L_area;	// area vertical to L and norm
     K_area.calc_cross_product(&Kvec, &norm);
@@ -245,13 +245,25 @@ void IVP_Contact_Point::p_calc_friction_ss_KK(const IVP_Compact_Edge *K, const I
     IVP_DOUBLE a,b,x;
     a = K_area.dot_product( &Lp );
     b = K_area.dot_product( &Lp_next );
-    IVP_DOUBLE inv_a_b = 1.0f / (a-b);
+	IVP_DOUBLE flDenom = a - b;
+
+	// double check here so we don't produce INF
+	if ( fabs(flDenom) < P_DOUBLE_EPS )
+		goto friction_error;
+
+	IVP_DOUBLE inv_a_b = 1.0f / flDenom;
     x = K_area.dot_product( &Kp );
     sl = (a-x) * inv_a_b;
 
     a = L_area.dot_product( &Kp );
     b = L_area.dot_product( &Kp_next );
-    inv_a_b = 1.0f / (a-b);
+	flDenom = a - b;
+
+	// double check here so we don't produce INF
+	if ( fabs(flDenom) < P_DOUBLE_EPS )
+		goto friction_error;
+
+	inv_a_b = 1.0f / flDenom;
     x = L_area.dot_product( &Lp );
     sk = (a-x) * inv_a_b;
 
@@ -297,6 +309,7 @@ void IVP_Contact_Point::p_calc_friction_ss_KK(const IVP_Compact_Edge *K, const I
 #endif  
 
   } else {
+friction_error:
       info->friction_is_broken = IVP_TRUE;
       diff_contact_vec->set_to_zero();
       last_gap_len = ivp_mindist_settings.keeper_dist;
@@ -552,3 +565,9 @@ IVP_Contact_Point *IVP_Friction_Manager::generate_contact_point(IVP_Mindist *min
     return friction;
 }
 
+void IVP_Contact_Point::set_contact_normal( const IVP_U_Float_Point &normal )
+{
+	last_contact_normal_ws_x = normal.k[0];
+	last_contact_normal_ws_y = normal.k[1];
+	last_contact_point_ws.hesse_val = normal.k[2];
+}

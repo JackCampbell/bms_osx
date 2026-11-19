@@ -2266,35 +2266,34 @@ static bool CEventInfo_LessFunc( CEventInfo * const &lhs, CEventInfo * const &rh
 
 void CBaseServer::WriteTempEntities( CBaseClient *client, CFrameSnapshot *pCurrentSnapshot, CFrameSnapshot *pLastSnapshot, bf_write &buf, int ev_max )
 {
-	VPROF_BUDGET( "CBaseServer::WriteTempEntities", VPROF_BUDGETGROUP_OTHER_NETWORKING );
+
 
 	ALIGN4 char data[NET_MAX_PAYLOAD] ALIGN4_POST;
 	SVC_TempEntities msg;
 	msg.m_DataOut.StartWriting( data, sizeof(data) );
 	bf_write &buffer = msg.m_DataOut; // shortcut
 	
-	CFrameSnapshot *pSnapshot;
 	CEventInfo *pLastEvent = NULL;
 
 	bool bDebug = sv_debugtempentities.GetBool();
 
+	// Container which calls ReleaseReference on all snapshots in list on exit of function scope
+	CReferencedSnapshotList snapshotlist;
+	// Builds list and calls AddReference on each item in list (uses a mutex to be thread safe)
+	framesnapshotmanager->BuildSnapshotList( pCurrentSnapshot, pLastSnapshot, snapshotlist );
+
 	// limit max entities to field bit length
 	ev_max = min( ev_max, ((1<<CEventInfo::EVENT_INDEX_BITS)-1) );
-
-	if ( pLastSnapshot )
-	{
-		pSnapshot = pLastSnapshot->NextSnapshot();
-	} 
-	else
-	{
-		pSnapshot = pCurrentSnapshot;
-	}
 
 	CUtlRBTree< CEventInfo * >	sorted( 0, ev_max, CEventInfo_LessFunc );
 
 	// Build list of events sorted by send table classID (makes the delta work better in cases with a lot of the same message type )
-	while ( pSnapshot && ((int)sorted.Count() < ev_max) )
+	for ( int nSnapShotIndex = 0; 
+		 nSnapShotIndex < snapshotlist.m_vecSnapshots.Count() && ((int)sorted.Count() < ev_max); 
+		 ++nSnapShotIndex )
 	{
+		CFrameSnapshot *pSnapshot = snapshotlist.m_vecSnapshots[ nSnapShotIndex ];
+
 		for( int i = 0; i < pSnapshot->m_nTempEntities; ++i )
 		{
 			CEventInfo *event = pSnapshot->m_pTempEntities[ i ];
@@ -2307,13 +2306,6 @@ void CBaseServer::WriteTempEntities( CBaseClient *client, CFrameSnapshot *pCurre
 			if ( (int)sorted.Count() >= ev_max )
 				break;	
 		}
-
-		// stop, we reached our current snapshot
-		if ( pSnapshot == pCurrentSnapshot )
-			break; 
-
-		// got to next snapshot
-		pSnapshot = framesnapshotmanager->NextSnapshot( pSnapshot );
 	}
 
 	if ( sorted.Count() <= 0 )
