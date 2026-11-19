@@ -13,16 +13,11 @@
 
 #include "string_t.h"
 #include "utlvector.h"
+#include "bms_shareddefs.h"
 
 //-----------------------------------------------------------------------------
 // Player models
 //-----------------------------------------------------------------------------
-struct SBodygroupOverride
-{
-	string_t	m_iszBodygroup;
-	int			m_nValue;
-};
-
 struct S_VM_BodygroupOverride
 {
 	string_t	m_iszBodygroup;
