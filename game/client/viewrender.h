@@ -241,10 +241,10 @@ protected:
 	void			BuildShadowDepthRenderableRenderLists();
 
 	void			DrawWorld( IMatRenderContext *pRenderContext, float waterZAdjust );
-	void			DrawDeferredLights();
+	void			DrawDeferredLights( bool bUnknown0, bool bUnknown1, bool bUnknown2 );
 
 	// Draws all opaque/translucent renderables in leaves that were rendered
-	void			DrawOpaqueRenderables( ERenderDepthMode DepthMode );
+	void			DrawOpaqueRenderables( ERenderDepthMode DepthMode, bool bUnknown1 = true, bool bUnknown2 = true );
 	void			DrawTranslucentRenderables( bool bInSkybox, bool bShadowDepth );
 
 	// Renders all translucent entities in the render list
@@ -252,6 +252,10 @@ protected:
 
 	// Draws translucent renderables that ignore the Z buffer
 	void			DrawNoZBufferTranslucentRenderables( void );
+
+	// Translucent entities of a G-buffer pass (no translucent world, no detail props)
+	void			DrawTranslucentRenderablesGBuffer();
+#line 255
 
 	// Renders all translucent world surfaces in a particular set of leaves
 	void			DrawTranslucentWorldInLeaves( IMatRenderContext *pRenderContext, bool bShadowDepth );
@@ -478,7 +482,7 @@ private:
 
 	// Drawing primitives
 	bool			ShouldDrawViewModel( bool drawViewmodel );
-	void			DrawViewModels( const CViewSetup &view, bool drawViewmodel );
+	void			DrawViewModels( const CViewSetup &view, bool drawViewmodel, bool bUnknown );
 
 protected:
 	virtual void	PerformScreenSpaceEffects( const CViewSetup &view );
@@ -557,7 +561,7 @@ private:
 	bool			m_bScopePostProcessActive;	// Black Mesa: crossbow scope post-process drawn this frame (hides the view model)
 	int				m_BuildRenderableListsNumber;
 
-	friend class CBase3dView;
+	friend class CBase3dView; friend class CBaseWorldView;
 
 	Frustum m_Frustum;
 
