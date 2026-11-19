@@ -34,6 +34,7 @@
 #include "tier0/memdbgon.h"
 
 float GetCurrentGravity( void );
+void PhysClearEntityGameFlags( CBaseEntity *pEntity, unsigned short flags );
 static ConVar sk_barnacle_health( "sk_barnacle_health", "0", 0 );
 static ConVar sk_barnacle_bullet_dmg_scale( "sk_barnacle_bullet_dmg_scale", "0", 0 );
 static ConVar sk_barnacle_357_dmg_scale( "sk_barnacle_357_dmg_scale", "0", 0 );
@@ -320,8 +321,7 @@ void CNPC_Barnacle::Spawn()
 
 	float flLength;
 	TongueTouchEnt( &flLength );
-	if ( !HasSpawnFlags( SF_BARNACLE_AMBUSH ) )
-		m_flAltitude = flLength;
+	SetAltitude( flLength );
 
 	Vector origin;
 	GetAttachment( "TongueEnd", origin );
@@ -457,7 +457,7 @@ void CNPC_Barnacle::BarnacleThink ( void )
 	CBaseEntity *pTouchEnt;
 	float flLength;
 
- 	SetNextThink( gpGlobals->curtime + 0.1f );
+ 	SetNextThink( gpGlobals->curtime + TICK_INTERVAL );
 
 	UpdateTongue();
 
@@ -1708,6 +1708,7 @@ inline void CNPC_Barnacle::RemoveRagdoll( bool bDestroyRagdoll )
 		m_hRagdoll->SetDamageEntity( NULL );
 		m_hRagdoll->SetThink( NULL );
 		m_hRagdoll->SetBlendWeight( 1.0f );
+		PhysClearEntityGameFlags( m_hRagdoll, FVPHYSICS_NO_SELF_COLLISIONS );
 		DetachAttachedRagdoll( m_hRagdoll );
 		if ( bDestroyRagdoll )
 		{
@@ -1847,9 +1848,12 @@ inline void CNPC_Barnacle::SpawnDeathGibs( void )
 	// Drop a random number of gibs
 	for ( int i=0; i < ARRAYSIZE(m_szGibNames); i++ )
 	{
+		if ( i == 0 && HasSpawnFlags( SF_BARNACLE_NO_HEAD_GIB ) )
+			continue;
+
 		if ( random->RandomInt( 0, 1 ) )
 		{
-			CGib::SpawnSpecificGibs( this, 1, 32, 1, m_szGibNames[i] );
+			CGib::SpawnSpecificGibs( this, 2, 32, 1, m_szGibNames[i] );
 			bDroppedAny = true;
 		}
 	}
@@ -1873,11 +1877,16 @@ void CNPC_Barnacle::Event_Killed( const CTakeDamageInfo &info )
 	m_takedamage = DAMAGE_NO;
 	m_lifeState	= LIFE_DYING;
 
+	// Puke gibs unless we're told to be cheap
+	bool spawnGibs = ( !HasSpawnFlags( SF_BARNACLE_CHEAP_DEATH ) || random->RandomInt( 0, 1 ) );
+
 	// Are we lifting prey?
 	if ( GetEnemy() )
 	{
 		// Cleanup
-		LostPrey( false );
+		bool bNearMouth = ( GetAbsOrigin().z - m_vecTip.Get().z < 60.0f );
+		spawnGibs = spawnGibs && bNearMouth;
+		LostPrey( bNearMouth );
 	}
 	else if ( m_bSwallowingPrey && m_hRagdoll )
 	{
@@ -1892,6 +1901,7 @@ void CNPC_Barnacle::Event_Killed( const CTakeDamageInfo &info )
 		m_hRagdoll->RecheckCollisionFilter();
 		m_hRagdoll->SetThink( NULL );
 		m_hRagdoll->SetBlendWeight( 1.0f );
+		spawnGibs = false;
 	}
 	else
 	{
@@ -1903,9 +1913,6 @@ void CNPC_Barnacle::Event_Killed( const CTakeDamageInfo &info )
   		}
 		LostPrey( true );
 	}
-
-	// Puke gibs unless we're told to be cheap
-	bool spawnGibs = ( !HasSpawnFlags( SF_BARNACLE_CHEAP_DEATH ) || random->RandomInt( 0, 1 ) );
 
 	if ( spawnGibs )
 	{
@@ -1938,7 +1945,7 @@ void CNPC_Barnacle::Event_Killed( const CTakeDamageInfo &info )
 
 	StudioFrameAdvance();
 
-	SetNextThink( gpGlobals->curtime + 0.1f );
+	SetNextThink( gpGlobals->curtime + TICK_INTERVAL );
 	SetThink ( &CNPC_Barnacle::WaitTillDead );
 
 	// we deliberately do not call BaseClass::EventKilled
@@ -1949,7 +1956,7 @@ void CNPC_Barnacle::Event_Killed( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 void CNPC_Barnacle::WaitTillDead ( void )
 {
-	SetNextThink( gpGlobals->curtime + 0.1f );
+	SetNextThink( gpGlobals->curtime + TICK_INTERVAL );
 
 	StudioFrameAdvance();
 	DispatchAnimEvents ( this );
@@ -2253,8 +2260,9 @@ CBaseEntity *CNPC_Barnacle::TongueTouchEnt ( float *pflLength )
 	trace_t		tr;
 	float		length;
 
-	int iMask = MASK_SOLID_BRUSHONLY;
-
+	int iMask = MASK_NPCSOLID_BRUSHONLY | CONTENTS_MONSTER;
+	if ( HasSpawnFlags( SF_BARNACLE_TONGUE_HITS_WATER ) )
+		iMask |= CONTENTS_WATER | CONTENTS_SLIME;
 
 	// trace once to hit architecture and see if the tongue needs to change position.
 	CTongueFilter tongueFilter( m_hLastSpitEnemy, this, COLLISION_GROUP_NONE );
@@ -2345,6 +2353,9 @@ CBaseEntity *CNPC_Barnacle::TongueTouchEnt ( float *pflLength )
 		if ( !pVictim )
 			continue;
 
+		if ( pVictim->IsNPC() && pVictim->SelectWeightedSequence( ACT_DIERAGDOLL ) == ACTIVITY_NOT_AVAILABLE )
+			continue;
+
 		// only clients and monsters
 		if ( pTest != this && 
 			 IRelationType( pTest ) == D_HT && 
@@ -2381,12 +2392,12 @@ void CBarnacleTongueTip::Spawn( void )
 {
 	Precache();
 	SetModel( "models/props_junk/rock001a.mdl" );
-	AddEffects( EF_NODRAW );
 
 	// We don't want this to be solid, because we don't want it to collide with the barnacle.
 	SetSolid( SOLID_VPHYSICS );
 	AddSolidFlags( FSOLID_NOT_SOLID );
 	BaseClass::Spawn();
+	AddEffects( EF_NODRAW );
 
 	m_pSpring = NULL;
 }

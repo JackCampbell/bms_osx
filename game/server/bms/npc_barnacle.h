@@ -29,6 +29,8 @@ class CNPC_Barnacle;
 
 #define	SF_BARNACLE_CHEAP_DEATH	(1<<16)	// Don't spawn as many gibs
 #define	SF_BARNACLE_AMBUSH	(1<<17)	// Start with tongue retracted and wait for input.
+#define	SF_BARNACLE_TONGUE_HITS_WATER	(1<<18)
+#define	SF_BARNACLE_NO_HEAD_GIB	(1<<19)
 
 // when true, causes the barnacle's visible tongue to offset
 // from the physical one when pulling the player.
