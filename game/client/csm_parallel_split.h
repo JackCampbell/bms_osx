@@ -74,8 +74,9 @@ struct SunLightState_t
 
 	// Black Mesa additions; copied member by member by CFullCSMState's operator=.
 	bool m_bStaticCascade;
-	int m_nUnknown[6];
-	bool m_bUnknown1;
+	Vector m_vecStaticBoundsMin;	// static cascade volume: env_cascade_light's manual bounds, or around the local player
+	Vector m_vecStaticBoundsMax;
+	bool m_bStaticBoundsValid;
 };
 
 struct SunLightViewState_t
