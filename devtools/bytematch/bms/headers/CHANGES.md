@@ -869,6 +869,26 @@ The landed version gains `ResetRenderState` (8,049 B),
 all-plain Xog. So it stays. render-r2's 593 / 624 baseline equals the landed
 number.
 
+### 56. `IServerGameClients` slot 18: `ClientFullyConnect( edict_t * )`
+
+bms-server-r2 (d6309610 open item). Retail server_srv's `CServerGameClients`
+vtable has 19 slots; slot 18 is `CServerGameClients::ClientFullyConnect(edict_t*)`
+(0x8c7770, a forwarder to the global `ClientFullyConnect(edict_t*)` that
+bms-server-r2 already has in `bms/bms_client.cpp`). CS:GO declares the same
+method after `ClientActive`; Black Mesa appended it, so it goes after
+`ClientSpawned` with CS:GO's declaration text. No interface version change
+(retail keeps `ServerGameClients004`). Retail engine_srv doesn't call slot 18
+through `serverGameClients` (no `*0x48` call in `CGameClient`/server code), so
+there's no engine half.
+
+`CServerGameClients` is the only implementer and becomes abstract without the
+override, so the server half lands in the same merge:
+`requests/headers-clientfullyconnect-server.patch` (`gameinterface.h`
+declaration, `gameinterface.cpp` forwarder before `ClientPutInServer`, where
+retail places it). Tree `x` (bms-server-r2 1983c07c), `gameinterface.o` with
+and without both halves: 262 / 274 -> 263 / 275 exact, +1 -0
+(`ClientFullyConnect`).
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
