@@ -18,6 +18,7 @@
 #ifdef CLIENT_DLL
 #include "c_bms_player.h"
 #include "bms_viewmodel.h"
+#include "bms_basedetenator.h"
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -30,9 +31,7 @@
 ConVar sk_weapon_tripmine_max_active( "sk_weapon_tripmine_max_active", "10", FCVAR_NOTIFY | FCVAR_REPLICATED );
 
 class CWeapon_Tripmine : public CBlackMesaBaseWeaponThrown
-#ifndef CLIENT_DLL
 	, public iDetonatorDeathNotice
-#endif
 {
 public:
 	DECLARE_CLASS( CWeapon_Tripmine, CBlackMesaBaseWeaponThrown );
@@ -49,12 +48,14 @@ public:
 
 	virtual int		GetWeaponID( void ) const;
 
+#ifndef CLIENT_DLL
 	virtual void	Precache( void )
 	{
 		UTIL_PrecacheOther( DetenatorIDToClassname( DETENATOR_TRIPMINE ) );
 
 		BaseClass::Precache();
 	}
+#endif
 
 	virtual void	OnRestore( void )
 	{
@@ -189,6 +190,8 @@ public:
 			break;
 		}
 	}
+#else
+	virtual void	DeathNotice( CBlackMesaBaseDetonator *pDetonator ) {}
 #endif
 
 private:
@@ -218,9 +221,9 @@ acttable_t	CWeapon_Tripmine::m_acttable[] =
 IMPLEMENT_ACTTABLE( CWeapon_Tripmine );
 
 BEGIN_DATADESC( CWeapon_Tripmine )
+#ifndef CLIENT_DLL
 	DEFINE_FIELD( m_vecPlacementOrigin, FIELD_VECTOR ),
 	DEFINE_FIELD( m_vecPlacementAngles, FIELD_VECTOR ),
-#ifndef CLIENT_DLL
 	DEFINE_UTLVECTOR( m_TripmineList, FIELD_EHANDLE ),
 #endif
 END_DATADESC()
