@@ -1437,7 +1437,7 @@ void C_Lensflare::DrawFlare( float flBrightness, Vector vecOrigin, LensflareData
 	CMatRenderContextPtr pRenderContext( materials );
 
 	float flPos = 0.0f;
-	if ( pFlare->m_nShape == LENSFLARE_SHAPE_CLA || pFlare->m_nShape == LENSFLARE_SHAPE_DISKH )
+	if ( pFlare->m_nShape == LENSFLARE_SHAPE_DISKH || pFlare->m_nShape == LENSFLARE_SHAPE_CLA )
 		flPos = pFlare->m_flParams[0];
 
 	Vector vecCamera;
