@@ -8,10 +8,14 @@
 #include "bms_basegrenade.h"
 #include "hl2_shareddefs.h"
 
+#ifndef CLIENT_DLL
 extern void SendProxy_Angles( const SendProp *pProp, const void *pStruct, const void *pData, DVariant *pOut, int iElement, int objectID );
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
+
+#ifndef CLIENT_DLL
 
 BEGIN_DATADESC( CBlackMesaBaseGrenade )
 	DEFINE_FIELD( m_flCoefficientOfRestitution, FIELD_FLOAT ),
@@ -153,3 +157,5 @@ void CBlackMesaBaseContactGrenade::Init( const Vector &vecVelocity, const Vector
 
 	SetTouch( &CBlackMesaBaseDetonator::ExplodeTouch );
 }
+
+#endif // !CLIENT_DLL

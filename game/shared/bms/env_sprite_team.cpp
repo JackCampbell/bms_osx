@@ -15,12 +15,15 @@ IMPLEMENT_NETWORKCLASS_ALIASED( SpriteTeam, DT_SpriteTeam )
 LINK_ENTITY_TO_CLASS( spriteteam, CSpriteTeam );
 
 BEGIN_NETWORK_TABLE( CSpriteTeam, DT_SpriteTeam )
+#ifndef CLIENT_DLL
 	SendPropInt( SENDINFO( m_iOwnerEntIdx ) ),
+#endif
 END_NETWORK_TABLE()
 
 BEGIN_NETWORK_TABLE( CSpriteTeam, DT_SpriteTeamPredictableId )
 END_NETWORK_TABLE()
 
+#ifndef CLIENT_DLL
 BEGIN_DATADESC( CSpriteTeam )
 	DEFINE_FIELD( m_iTeamNum, FIELD_INTEGER ),
 	DEFINE_FIELD( m_iOwnerEntIdx, FIELD_INTEGER ),
@@ -41,3 +44,5 @@ CSpriteTeam *CSpriteTeam::SpriteCreate( int iTeam, int iOwnerEntIdx, const char 
 
 	return pSprite;
 }
+
+#endif // !CLIENT_DLL
