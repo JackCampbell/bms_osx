@@ -121,7 +121,14 @@ void CNihiAnimeBeam::UpdateDirectionFromTarget( CBaseEntity *pTarget, bool bSmoo
 	{
 		if ( m_pBeamTracker )
 		{
-			Vector vecEyes = GetOwnerEntity()->EyePosition();
+			if ( GetOwnerEntity() )
+			{
+				QAngle angles = GetAbsAngles();
+				Vector vecForward, vecRight, vecUp;
+				AngleVectors( angles, &vecForward, &vecRight, &vecUp );
+			}
+
+			Vector vecEyes = pTarget->EyePosition();
 			m_pBeamTracker->SetEndPos( vecEyes - Vector( 0, 0, 20 ) );
 			m_pBeamTracker->RelinkBeam();
 		}
