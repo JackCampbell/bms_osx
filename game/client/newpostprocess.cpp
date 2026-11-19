@@ -93,6 +93,10 @@ static void np_xog_debug_show_all( const CCommand &args )
 	Msg( "\n >>>>>>>>>>>>>>>>>>>>>>>> Select Desired XogEntity with np_xog_override for Editing <<<<<<<<<<<<<<<<<<<<<<<<<<<< \n\n" );
 }
 
+CNewPostProcess::~CNewPostProcess()
+{
+}
+
 void CNewPostProcess::ResetState()
 {
 	m_bUnknown32c = false;
@@ -210,4 +214,48 @@ void CNewPostProcess::AddGodRaysSpot( newGodRaysSpot_t *pRays )
 		return;
 	}
 	m_GodRaysSpot.AddToTail( pRays );
+}
+
+CNewPostProcess::CNewPostProcess() : CAutoGameSystem( NULL ), m_flUnknown3e0( -1.0f )
+{
+	m_bUnknown32c = false;
+	m_bUnknown32d = false;
+	m_bUnknown32e = false;
+	m_bActive = false;
+	m_bUnknown330 = false;
+	m_bUnknown331 = false;
+	for ( int i = 0; i < 4; i++ )
+	{
+		m_pGRMaterials[i] = NULL;
+		m_pGRMaterials[i + 1] = NULL;
+		m_pGRMaterials[i + 2] = NULL;
+	}
+	m_pGRDiskMaterial = NULL;
+	m_pMaterial480 = NULL;
+	m_pMaterial484 = NULL;
+	m_pMaterial488 = NULL;
+	m_pMaterials49c[0] = NULL;
+	m_pMaterials49c[1] = NULL;
+	m_pMaterials49c[2] = NULL;
+	m_pMaterials49c[3] = NULL;
+	m_flUnknown334 = 1.0f;
+	m_flUnknown338 = 1.0f;
+	memset( m_nUnknown4b0, 0, sizeof( m_nUnknown4b0 ) );
+	for ( int i = 0; i < 2; i++ )
+	{
+		for ( int j = 0; j < 5; j++ )
+		{
+			m_pMaterials6b0[i][j] = NULL;
+		}
+	}
+	m_bUnknown4ac = false;
+	m_pMaterials704[0] = NULL;
+	m_pMaterials704[1] = NULL;
+	m_pMaterials704[2] = NULL;
+	m_pMaterials704[3] = NULL;
+	m_nUnknown6e0[0] = 0;
+	m_nUnknown6e0[1] = 0;
+	m_nUnknown6e0[2] = 0;
+	m_pXogGlobal = NULL;
+	m_pXogSkyOnly = NULL;
 }
