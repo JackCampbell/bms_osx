@@ -993,17 +993,17 @@ void CNPC_XenGrunt::HandleAnimEvent( animevent_t *pEvent )
 //-----------------------------------------------------------------------------
 void CNPC_XenGrunt::GatherConditions()
 {
-	int iMaxHealth = GetMaxHealth();
-	int iHealth = m_iHealth;
+	float flMaxHealth = GetMaxHealth();
+	float flHealth = m_iHealth;
 
 	ClearCondition( COND_XEN_GRUNT_HEALTH_MEDIUM );
 	ClearCondition( COND_XEN_GRUNT_HEALTH_LOW );
 
-	if ( iHealth < iMaxHealth * 0.3515625f )
+	if ( flHealth < flMaxHealth * 0.3515625f )
 	{
 		SetCondition( COND_XEN_GRUNT_HEALTH_LOW );
 	}
-	else if ( iHealth < iMaxHealth * 0.6591797f )
+	else if ( flHealth < flMaxHealth * 0.6591797f )
 	{
 		SetCondition( COND_XEN_GRUNT_HEALTH_MEDIUM );
 	}
