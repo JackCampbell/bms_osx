@@ -140,7 +140,7 @@ BEGIN_DATADESC(CRagdollProp)
 	DEFINE_RAGDOLL_ELEMENT( 21 ),
 	DEFINE_RAGDOLL_ELEMENT( 22 ),
 	DEFINE_RAGDOLL_ELEMENT( 23 ),
-
+	DEFINE_KEYFIELD( m_iszMimicName, FIELD_STRING, "MimicName" ),
 END_DATADESC()
 
 //-----------------------------------------------------------------------------
