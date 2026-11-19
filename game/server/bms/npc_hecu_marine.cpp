@@ -8,6 +8,8 @@
 #include "ai_blended_movement.h"
 #include "ai_baseactor.h"
 #include "ai_behaviortreehost.h"
+#include "npcevent.h"
+#include "gamesystem_tacticalawareness.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -37,6 +39,8 @@ ConVar sk_hecu_marine_dodge_span_abosolute_minimum( "sk_hecu_marine_dodge_span_a
 ConVar sk_hecu_marine_dodge_span_randomization_minimum( "sk_hecu_marine_dodge_span_randomization_minimum", "1.75", 0 );
 ConVar sk_hecu_marine_dodge_span_randomization_maximum( "sk_hecu_marine_dodge_span_randomization_maximum", "5.25", 0 );
 ConVar sk_hecu_marine_dodge_ledge_distance_check( "sk_hecu_marine_dodge_ledge_distance_check", "160.0", 0 );
+
+#define HECU_AE_RELOAD	2
 
 extern bool BreakOrDropPlayerHeldItem( CBaseEntity *pBreaker, CBaseEntity *pHeld, CTakeDamageInfo *pInfo, float flDamage );
 
@@ -171,7 +175,43 @@ void CAI_HazardousEnvironmentCombatUnitMotor::MoveJumpStart( const Vector &veloc
 
 void CNPC_HazardousEnvironmentCombatUnit::Spawn()
 {
+	Precache();
+	SetModel( STRING( GetModelName() ) );
+
 	BaseClass::Spawn();
+
+	SetSolid( SOLID_BBOX );
+	AddSolidFlags( FSOLID_NOT_STANDABLE );
+	SetHullType( HULL_HUMAN );
+	SetHullSizeNormal();
+	SetMoveType( MOVETYPE_STEP );
+	SetNavType( NAV_GROUND );
+	SetDefaultEyeOffset();
+	m_flFieldOfView = -0.7f;
+	SetBloodColor( BLOOD_COLOR_RED );
+
+	SetMaxHealth( sk_hecu_marine_health.GetInt() );
+	SetHealth( GetMaxHealth() );
+	SetNextAttack( 0 );
+	AddSpawnFlags( SF_NPC_LONG_RANGE );
+
+	CapabilitiesClear();
+	CapabilitiesAdd( bits_CAP_MOVE_GROUND | bits_CAP_DUCK );
+	CapabilitiesAdd( bits_CAP_USE | bits_CAP_DOORS_GROUP );
+	CapabilitiesAdd( bits_CAP_SQUAD | bits_CAP_FRIENDLY_DMG_IMMUNE | bits_CAP_NO_HIT_SQUADMATES );
+	CapabilitiesAdd( bits_CAP_MOVE_SHOOT | bits_CAP_USE_WEAPONS | bits_CAP_AIM_GUN );
+	CapabilitiesAdd( bits_CAP_TURN_HEAD | bits_CAP_ANIMATEDFACE );
+
+	m_HackedGunPos = Vector( 0, 0, 48 );
+
+	OnUpdateShotRegulator();
+	GetShotRegulator()->Reset( true );
+
+	NPCInit();
+
+	SetDistLook( 4096.0f );
+
+	GiveWeapon( MAKE_STRING( "weapon_mp5" ) );
 }
 
 void CNPC_HazardousEnvironmentCombatUnit::Precache()
@@ -218,16 +258,49 @@ bool CNPC_HazardousEnvironmentCombatUnit::CanStandOn( CBaseEntity *pSurface ) co
 	return BaseClass::CanStandOn( pSurface );
 }
 
-void CNPC_HazardousEnvironmentCombatUnit::StartTouch( CBaseEntity* a0 )
+void CNPC_HazardousEnvironmentCombatUnit::StartTouch( CBaseEntity *pOther )
 {
-	BaseClass::StartTouch( a0 );
+	CBaseCombatCharacter *pBCC = dynamic_cast<CBaseCombatCharacter *>( pOther );
+	if ( pBCC )
+	{
+		Vector vecMyVelocity = GetAbsVelocity();
+		Vector vecOtherVelocity = pOther->GetAbsVelocity();
+		float flSpeed = vecMyVelocity.Length() + vecOtherVelocity.Length();
+
+		Vector vecForce = pOther->EyePosition() - EyePosition();
+		VectorNormalize( vecForce );
+		vecForce *= flSpeed;
+		float flDamage = MIN( vecForce.Length() * 0.02f, 50.0f );
+		if ( flDamage > 10.0f )
+		{
+			CTakeDamageInfo info( this, this, vecForce, EyePosition(), flDamage, DMG_CRUSH );
+			pBCC->TakeDamage( info );
+		}
+	}
+
+	BaseClass::StartTouch( pOther );
 }
 
-void CNPC_HazardousEnvironmentCombatUnit::HandleAnimEvent( animevent_t* a0 )
+void CNPC_HazardousEnvironmentCombatUnit::HandleAnimEvent( animevent_t *pEvent )
 {
-	BaseClass::HandleAnimEvent( a0 );
-}
+	if ( pEvent->Event() == HECU_AE_RELOAD )
+	{
+		CBaseCombatWeapon *pWeapon = GetActiveWeapon();
+		if ( pWeapon )
+		{
+			pWeapon->WeaponSound( RELOAD_NPC );
+			pWeapon->m_iClip1 = pWeapon->GetMaxClip1();
+			pWeapon->m_iClip2 = pWeapon->GetMaxClip2();
+		}
 
+		ClearCondition( COND_LOW_PRIMARY_AMMO );
+		ClearCondition( COND_NO_PRIMARY_AMMO );
+		ClearCondition( COND_NO_SECONDARY_AMMO );
+		return;
+	}
+
+	BaseClass::HandleAnimEvent( pEvent );
+}
 Activity CNPC_HazardousEnvironmentCombatUnit::NPC_TranslateActivity( Activity eNewActivity )
 {
 	if ( eNewActivity == ACT_IDLE )
@@ -342,9 +415,32 @@ void CNPC_HazardousEnvironmentCombatUnit::PainSound( const CTakeDamageInfo &info
 	EmitSound( "npc_sounds_alien_grunt.Pain" );
 }
 
-bool CNPC_HazardousEnvironmentCombatUnit::MovementCost( int a0, Vector const& a1, Vector const& a2, int a3, int a4, float* a5 )
+bool CNPC_HazardousEnvironmentCombatUnit::MovementCost( int moveType, const Vector &vecStart, const Vector &vecEnd, int iSrcNode, int iDestNode, float *pCost )
 {
-	return BaseClass::MovementCost( a0, a1, a2, a3, a4, a5 );
+	float flCost = sqrtf( ( vecEnd - vecStart ).LengthSqr() );
+	CAI_Enemies *pEnemies = GetEnemies();
+	AIEnemiesIter_t iter;
+	for ( AI_EnemyInfo_t *pEMemory = pEnemies->GetFirst( &iter ); pEMemory; pEMemory = pEnemies->GetNext( &iter ) )
+	{
+		CBaseCombatCharacter *pBCC = pEMemory->hEnemy->MyCombatCharacterPointer();
+		if ( !pBCC )
+			continue;
+
+		int iEntry = GameSystemTacticalAwareness()->FindTacticalAwarenessEntryIndex( pBCC );
+		const TacticalAwarenessEntry_t *pEntry = GameSystemTacticalAwareness()->GetTacticalAwarenessEntryByIndex( iDestNode, iEntry );
+		if ( !pEntry )
+			continue;
+
+		float flDistance = pEntry->m_flDistance;
+		float flDot = pEntry->m_flDot;
+		float flThreat = 0.0f;
+		if ( IsFinite( flDot ) )
+			flThreat = ( 4096.0f - Max( Min( flDistance, 4096.0f ), 0.0f ) ) * Max( flDot, 0.0f );
+		flCost += flThreat * ( pBCC == GetEnemy() ? 1.0f : 0.375f );
+	}
+
+	*pCost = flCost;
+	return true;
 }
 
 float CNPC_HazardousEnvironmentCombatUnit::MaxYawSpeed()
@@ -499,9 +595,26 @@ CAI_HazardousEnvironmentCombatUnitMotor::CAI_HazardousEnvironmentCombatUnitMotor
 {
 }
 
-bool CNPC_HazardousEnvironmentCombatUnit::OverrideMoveFacing( AILocalMoveGoal_t const& a0, float a1 )
+bool CNPC_HazardousEnvironmentCombatUnit::OverrideMoveFacing( const AILocalMoveGoal_t &move, float flInterval )
 {
-	return BaseClass::OverrideMoveFacing( a0, a1 );
+	CBaseCombatCharacter *pEnemy = GetEnemyCombatCharacterPointer();
+	if ( pEnemy && pEnemy->FVisible( this ) )
+	{
+		Vector vecEnemyLKP = GetEnemyLKP();
+		Vector vecMoveDir = move.dir;
+		Vector vecEyePosition = EyePosition();
+		Vector vecToEnemy = vecEnemyLKP - vecEyePosition;
+		VectorNormalize( vecToEnemy );
+
+		float flDot = DotProduct( vecMoveDir, vecToEnemy );
+		if ( flDot > -0.38268343f )
+		{
+			AddFacingTarget( pEnemy, pEnemy->WorldSpaceCenter(), 2.5f, ( flDot + 0.38268343f ) * 0.25f );
+		}
+	}
+
+	LocalNavigatorCheckForObstacles( flInterval );
+	return BaseClass::OverrideMoveFacing( move, flInterval );
 }
 
 bool CNPC_HazardousEnvironmentCombatUnit::ValidEyeTarget( const Vector &lookTargetPos )
