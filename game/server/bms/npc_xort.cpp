@@ -1288,7 +1288,8 @@ void CNPC_Xort::ZapBeam( void )
 	GetVectors( &vecForward, NULL, NULL );
 
 	Vector vecSrc = GetAbsOrigin() + GetViewOffset();
-	Vector vecAim = m_vShotDirection;
+	Vector vecAim;
+	vecAim = m_vShotDirection;
 
 	if ( GetEnemy() && FVisible( GetEnemy(), MASK_BLOCKLOS, NULL ) )
 	{

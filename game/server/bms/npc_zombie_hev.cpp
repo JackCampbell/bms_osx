@@ -36,7 +36,7 @@ class CNPC_Zombie_Hev : public CAI_BaseZombie
 public:
 	CNPC_Zombie_Hev()
 	{
-		m_flashlightStatusNetwork = 1;
+		m_flashlightStatusNetwork.GetForModify() = 1;
 	}
 
 	virtual void	Spawn( void );
@@ -56,6 +56,20 @@ public:
 	virtual const char *GetTorsoModel( void );
 
 	void			InputSetFlashLightState( inputdata_t &inputdata );
+
+	void CreateFlashlightSprite( void )
+	{
+		if ( !m_flashlightSprite && m_flashlightStatusNetwork )
+		{
+			m_flashlightSprite = CSprite::SpriteCreate( ZOMBIE_HEV_FLASHLIGHT, GetAbsOrigin(), false );
+			if ( m_flashlightSprite )
+			{
+				m_flashlightSprite->SetAttachment( this, LookupAttachment( "flashlight" ) );
+				m_flashlightSprite->SetSpriteScale( 0.02f );
+				m_flashlightSprite->SetTransparency( kRenderWorldGlow, 255, 255, 255, 255, kRenderFxNoDissipation );
+			}
+		}
+	}
 
 private:
 	CHandle<CSprite>	m_flashlightSprite;
@@ -101,35 +115,17 @@ void CNPC_Zombie_Hev::Spawn( void )
 
 	BaseClass::Spawn();
 
-	if ( !m_flashlightSprite )
-	{
-		m_flashlightSprite = CSprite::SpriteCreate( ZOMBIE_HEV_FLASHLIGHT, GetAbsOrigin(), false );
-		if ( m_flashlightSprite )
-		{
-			m_flashlightSprite->SetAttachment( this, LookupAttachment( "flashlight" ) );
-			m_flashlightSprite->SetScale( 0.02f );
-			m_flashlightSprite->SetTransparency( kRenderWorldGlow, 255, 255, 255, 255, kRenderFxNoDissipation );
-		}
-	}
+	CreateFlashlightSprite();
 }
 
 //-----------------------------------------------------------------------------
 void CNPC_Zombie_Hev::InputSetFlashLightState( inputdata_t &inputdata )
 {
-	if ( inputdata.value.FieldType() == FIELD_INTEGER && inputdata.value.Int() > 0 )
+	if ( inputdata.value.Int() > 0 )
 	{
 		m_flashlightStatusNetwork = 1;
 
-		if ( !m_flashlightSprite && m_flashlightStatusNetwork )
-		{
-			m_flashlightSprite = CSprite::SpriteCreate( ZOMBIE_HEV_FLASHLIGHT, GetAbsOrigin(), false );
-			if ( m_flashlightSprite )
-			{
-				m_flashlightSprite->SetAttachment( this, LookupAttachment( "flashlight" ) );
-				m_flashlightSprite->SetScale( 0.02f );
-				m_flashlightSprite->SetTransparency( kRenderWorldGlow, 255, 255, 255, 255, kRenderFxNoDissipation );
-			}
-		}
+		CreateFlashlightSprite();
 
 		if ( m_flashlightSprite )
 		{
