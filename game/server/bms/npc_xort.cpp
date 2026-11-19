@@ -1943,12 +1943,12 @@ void CNPC_Xort::GatherConditions( void )
 	BaseClass::GatherConditions();
 
 	int nHealth = m_iHealth;
-	if ( nHealth > m_nHealBreakThreshold || !m_bHealingEnabled )
+	if ( m_nHealBreakThreshold < nHealth || !m_bHealingEnabled )
 	{
 		SetCondition( COND_XORT_INTERRUPT_HEALING );
 		ClearCondition( COND_XORT_SEARCH_FEAR_NODE );
 
-		if ( !m_bHealingEnabled && nHealth < m_nHealSearchThreshold && !IsCurSchedule( SCHED_XORT_RUN_TO_HEAL_NODE ) && !IsCurSchedule( SCHED_XORT_STAY_FOR_HEAL ) && m_nFearLevel > -2 )
+		if ( !m_bHealingEnabled && m_nHealSearchThreshold > nHealth && !IsCurSchedule( SCHED_XORT_RUN_TO_HEAL_NODE ) && !IsCurSchedule( SCHED_XORT_STAY_FOR_HEAL ) && m_nFearLevel > -2 )
 			SetCondition( COND_XORT_CAN_SEARCH_FOR_HEAL );
 	}
 
@@ -1985,7 +1985,7 @@ void CNPC_Xort::GatherConditions( void )
 				 ( m_nXortState == XORT_STATE_EVIL && nEnemies >= sk_xort_dispel_evil_forced_num_enemy_threshold.GetInt() ) )
 			{
 				if ( !( IsCurSchedule( SCHED_MELEE_ATTACK2 ) || IsCurSchedule( SCHED_XORT_DISPEL_ATTACK ) || IsCurSchedule( SCHED_XORT_DISPEL_ATTACK_NOFACING ) ) ||
-					 nEnemies / 2 >= sk_xort_dispel_evil_forced_num_enemy_threshold.GetInt() )
+					 ( nEnemies >> 1 ) >= sk_xort_dispel_evil_forced_num_enemy_threshold.GetInt() )
 				{
 					SetCondition( COND_XORT_FORCE_DISPEL );
 				}
