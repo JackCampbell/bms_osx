@@ -1,0 +1,18 @@
+diff --git a/game/server/bms/npc_alien_slave.cpp b/game/server/bms/npc_alien_slave.cpp
+index e69de29b..f0367a2e 100644
+--- a/game/server/bms/npc_alien_slave.cpp
++++ b/game/server/bms/npc_alien_slave.cpp
+@@ -0,0 +1,13 @@
++// Animation events and activities shared with npc_xortEB.cpp (cb-npc3), which declares them extern:
++// retail defines them in this TU (hidden globals in its .bss) and npc_xortEB reaches them through the GOT.
++int AE_VORTIGAUNT_CLAW_LEFT;
++int AE_VORTIGAUNT_CLAW_RIGHT;
++int AE_VORTIGAUNT_ZAP_POWERUP;
++int AE_VORTIGAUNT_ZAP_SHOOT;
++int AE_VORTIGAUNT_ZAP_DONE;
++int AE_VORTIGAUNT_SWING_SOUND;
++int AE_VORTIGAUNT_SHOOT_SOUNDSTART;
++int AE_VORTIGAUNT_START_DISPEL;
++int AE_VORTIGAUNT_ACCEL_DISPEL;
++int AE_VORTIGAUNT_DISPEL;
++int ACT_VORTIGAUNT_DISPEL;
