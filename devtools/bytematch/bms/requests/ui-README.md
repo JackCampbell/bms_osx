@@ -103,3 +103,9 @@ Retail `CMatSystemSurface` has 186 vtable slots, ours 184 (vguimatsurface.so, la
   insertion helpers (`InsertPanel`/`AddSizer`/...) are not emitted in GameUI.so and are not declared yet.
 
 Names chosen here (`GetProportionalMode`, `m_nProportionalMode`) are ours; retail has no symbols for them.
+
+## ui-characterfile-gameui (to bms-cb-world-r2)
+
+Retail GameUI compiles `public/CharacterFile.cpp` too, without the `cl_flex_*` ConVars. bms-ui-r2 carries
+bms-cb-world-r2's file with the ConVar block wrapped in `#if defined( CLIENT_DLL ) || defined( GAME_DLL )`.
+Details in `ui-characterfile-gameui.md`.
