@@ -11,6 +11,12 @@ requests committed here: `headers-enginesound-engine.patch` (616c5284), `headers
 (9ee082b2), `headers-networkvar-engine.patch` (0f008080, together with the rest of CS:GO's local-transfer change
 tracking). The patch files below stay for reference only.
 
+**Session 10 (open; `overlay.sh` applies it).** Found by the string-constant diff (`engine/strdiff.py`):
+
+| Patch | Owner | Change | Evidence |
+|---|---|---|---|
+| `engine-savegame-version.patch` | bms-headers-r2 | `SAVEGAME_VERSION` 0x0073 -> 0x0766 (`public/savegame_version.h`) | Retail engine.so `CSaveRestore::SaveReadHeader` (0x40eb20) compares the save tag with 0x766, prints it as the expected version, and shows Crowbar's "Outdated save is incompatible" message box for tags below it. Only `host_saverestore.cpp` uses the macro in the engine; no game TU includes the header |
+
 **Session 9 (open; `overlay.sh` applies all three).** Found by bms-symbols-r3's literal check (`fnmatch_named.py --check-literals`):
 
 | Patch | Owner | Change | Evidence |

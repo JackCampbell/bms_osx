@@ -52,6 +52,8 @@
 #include "tier0/vprof.h"
 #include <vgui/ILocalize.h>
 #include "vgui_controls/Controls.h"
+#include "vgui_controls/MessageBox.h"
+#line 55
 #include "tier0/icommandline.h"
 #include "testscriptmgr.h"
 #include "vengineserver_impl.h"
@@ -905,8 +907,14 @@ int CSaveRestore::SaveReadHeader( FileHandle_t pFile, GAME_HEADER *pHeader, int 
 	if ( tag != SAVEGAME_VERSION )				// Enforce version for now
 	{
 		Warning( "Can't load saved game, incorrect version (got %i expecting %i)\n", tag, SAVEGAME_VERSION );
+		if ( tag < SAVEGAME_VERSION )
+		{
+			vgui::MessageBox *pMessageBox = new vgui::MessageBox( "Load error", " Outdated save is incompatible with current version of the game. Please restart the chapter from the \"New Game\" menu.", NULL );
+			pMessageBox->DoModal( NULL );
+		}
 		return 0;
 	}
+#line 910
 
 	if ( g_pSaveRestoreFileSystem->Read( &size, sizeof(int), pFile ) != sizeof(int) )
 		return 0;
@@ -1176,7 +1184,9 @@ bool CSaveRestore::LoadGame( const char *pName )
 	cl.demonum = -1;		
 
 	deathmatch.SetValue( 0 );
-	coop.SetValue( 0 );
+	ConVarRef mp_coop( "mp_coop" );
+	mp_coop.SetValue( 0 );
+#line 1180
 
 	if ( !CL_HL2Demo_MapCheck( gameHeader.mapName ) )
 	{

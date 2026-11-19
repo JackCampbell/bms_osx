@@ -4579,9 +4579,17 @@ void CModelLoader::Map_LoadModel( model_t *mod )
 
 	SetWorldModel( mod );
 
+	COM_TimestampedLog( "  LoadParallaxCubemapVolumes" );
+	{
+		char szParallaxCubemapFile[512];
+		V_sprintf_safe( szParallaxCubemapFile, "maps/%s.pcv", m_szLoadName );
+		materials->LoadParallaxCubemapVolumes( szParallaxCubemapFile );
+	}
+
 	// point at the shared world/brush data
 	mod->brush.pShared = &m_worldBrushData;
 	mod->brush.renderHandle = 0;
+#line 4585
 
 	// HDR and features must be established first
 	COM_TimestampedLog( "  Map_CheckForHDR" );
@@ -4773,6 +4781,32 @@ void CModelLoader::Map_LoadModel( model_t *mod )
 
 	COM_TimestampedLog( "  Map_SetRenderInfoAllocated" );
 	Map_SetRenderInfoAllocated( false );
+
+	COM_TimestampedLog( "  LoadSkyAmbientCube" );
+	{
+		for ( int i = 0; i < 6; i++ )
+		{
+			m_SkyAmbientCube[i].Init();
+		}
+		for ( int i = 0; i < m_worldBrushData.numworldlights; i++ )
+		{
+			dworldlight_t *pLight = &m_worldBrushData.worldlights[i];
+			if ( pLight->type == emit_skyambient )
+			{
+				for ( int j = 0; j < 6; j++ )
+				{
+					m_SkyAmbientCube[j] = pLight->intensity;
+				}
+				break;
+			}
+		}
+		CUtlBuffer skyAmbientBuf;
+		if ( g_pFileSystem->ReadFile( "world.saf", "GAME", skyAmbientBuf, sizeof( m_SkyAmbientCube ) ) )
+		{
+			memcpy( m_SkyAmbientCube, skyAmbientBuf.Base(), sizeof( m_SkyAmbientCube ) );
+		}
+	}
+#line 4776
 
 	// Close map file, etc.
 	CMapLoadHelper::Shutdown();

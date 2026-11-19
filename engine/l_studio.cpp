@@ -115,6 +115,8 @@ static ConVar	r_eyes			( "r_eyes", "1" );
 static ConVar	r_skin			( "r_skin", "0", FCVAR_CHEAT );
 static ConVar	r_modelwireframedecal ( "r_modelwireframedecal", "0", FCVAR_CHEAT );
 static ConVar	r_maxmodeldecal ( "r_maxmodeldecal", "50" );
+static ConVar	r_bakedvertexlit( "r_bakedvertexlit", "1", FCVAR_CHEAT );
+#line 118
 
 static StudioRenderConfig_t s_StudioRenderConfig;
 //#define VPROF_TEMPORARY_OVERRIDE_BECAUSE_SPECIFYING_LEVEL_2_FROM_THE_COMMANDLINE_DOESNT_WORK 1
@@ -886,11 +888,13 @@ public:
 	{
 		DataCacheHandle_t	m_ColorMeshHandle;
 		CColorMeshData		*m_pColorMeshData;
+		int					m_nStaticPropIndex;
 		int					m_nMeshes;
 		unsigned int		m_nRootLOD;
 		char				m_szFilenameVertex[MAX_PATH];
 		char				m_szFilenameTexel[MAX_PATH];
 	};
+#line 894
 
 
 	void StaticPropColorMeshCallback( void *pContext, const void *pData, int numReadBytes, FSAsyncStatus_t asyncStatus );
@@ -3647,6 +3651,8 @@ void CModelRender::ValidateStaticPropColorData( ModelInstanceHandle_t handle )
 
 	MEM_ALLOC_CREDIT();
 
+	static ConVarRef r_bakedvertexlit_streams( "r_bakedvertexlit_streams", true );
+	int nStreams = r_bakedvertexlit_streams.GetInt();
 	// fetch the header
 	CUtlBuffer utlBuf;
 	char fileName[MAX_PATH];
@@ -3656,8 +3662,9 @@ void CModelRender::ValidateStaticPropColorData( ModelInstanceHandle_t handle )
 	}
 	else
 	{	
-		Q_snprintf( fileName, sizeof( fileName ), "sp_hdr_%d%s.vhv", StaticPropMgr()->GetStaticPropIndex( pProp ), GetPlatformExt() );
+		Q_snprintf( fileName, sizeof( fileName ), nStreams == 4 ? "sp_rgbe_%d%s.vhv" : "sp_hdr_%d%s.vhv", StaticPropMgr()->GetStaticPropIndex( pProp ), GetPlatformExt() );
 	}
+#line 3661
 
 	if ( IsX360()  )
 	{
@@ -3683,7 +3690,7 @@ void CModelRender::ValidateStaticPropColorData( ModelInstanceHandle_t handle )
 	HardwareVerts::FileHeader_t *pVhvHdr = (HardwareVerts::FileHeader_t *)utlBuf.Base();
 	if ( pVhvHdr->m_nVersion != VHV_VERSION || 
 		pVhvHdr->m_nChecksum != (unsigned int)pStudioHdr->checksum || 
-		pVhvHdr->m_nVertexSize != 4 )
+		pVhvHdr->m_nVertexSize != nStreams * 4 )
 	{
 		// out of sync
 		// mark for debug visualization
@@ -3942,6 +3949,8 @@ bool CModelRender::LoadStaticPropColorData( IHandleEntity *pProp, DataCacheHandl
 	}
 
 	// each static prop has its own compiled color mesh
+	static ConVarRef r_bakedvertexlit_streams( "r_bakedvertexlit_streams", true );
+	int nStreams = r_bakedvertexlit_streams.GetInt();
 	char fileName[MAX_PATH];
 	if ( g_pMaterialSystemHardwareConfig->GetHDRType() == HDR_TYPE_NONE || g_bBakedPropLightingNoSeparateHDR )
 	{
@@ -3949,8 +3958,9 @@ bool CModelRender::LoadStaticPropColorData( IHandleEntity *pProp, DataCacheHandl
 	}
 	else
 	{
-        Q_snprintf( fileName, sizeof( fileName ), "sp_hdr_%d%s.vhv", StaticPropMgr()->GetStaticPropIndex( pProp ), GetPlatformExt() );
+        Q_snprintf( fileName, sizeof( fileName ), nStreams == 4 ? "sp_rgbe_%d%s.vhv" : "sp_hdr_%d%s.vhv", StaticPropMgr()->GetStaticPropIndex( pProp ), GetPlatformExt() );
 	}
+#line 3954
 
 	// mark as invalid, async callback will set upon completion
 	// prevents rendering during async transfer into locked mesh, otherwise d3drip
@@ -3967,6 +3977,8 @@ bool CModelRender::LoadStaticPropColorData( IHandleEntity *pProp, DataCacheHandl
 	pContextVertex->m_nMeshes = pColorMeshData->m_nMeshes;
 	pContextVertex->m_ColorMeshHandle = colorMeshHandle;
 	pContextVertex->m_pColorMeshData = pColorMeshData;
+	pContextVertex->m_nStaticPropIndex = StaticPropMgr()->GetStaticPropIndex( pProp );
+#line 3970
 	V_strncpy( pContextVertex->m_szFilenameVertex, fileName, sizeof( pContextVertex->m_szFilenameVertex ) );
 
 	if ( IsX360() && g_pQueuedLoader->IsMapLoading() )

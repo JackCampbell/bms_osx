@@ -60,28 +60,28 @@ ConVar sv_master_share_game_socket( "sv_master_share_game_socket", "1", 0,
 
 static char s_szTempMsgBuf[16000];
 
-static void MsgAndLog( const char *fmt, ... )
-{
-	va_list ap;
-	va_start(ap, fmt);
-	V_vsprintf_safe( s_szTempMsgBuf, fmt, ap );
-
-	// Does Log always print to the console?
-	//if ( !engine->IsDedicatedServer() )
-	//	Msg("%s", s_szTempMsgBuf );
-	Log("%s", s_szTempMsgBuf );
-}
-
 static void WarningAndLog( const char *fmt, ... )
 {
 	va_list ap;
 	va_start(ap, fmt);
 	V_vsprintf_safe( s_szTempMsgBuf, fmt, ap );
 
-	// Does Log always print to the console?
-	Warning("%s", s_szTempMsgBuf );
-	Log("%s", s_szTempMsgBuf );
+	if ( !sv.IsDedicated() )
+		Warning( "[STEAM] %s", s_szTempMsgBuf );
+	Log( "[STEAM] %s", s_szTempMsgBuf );
 }
+
+static void MsgAndLog( const char *fmt, ... )
+{
+	va_list ap;
+	va_start(ap, fmt);
+	V_vsprintf_safe( s_szTempMsgBuf, fmt, ap );
+
+	if ( !sv.IsDedicated() )
+		Msg( "[STEAM] %s", s_szTempMsgBuf );
+	Log( "[STEAM] %s", s_szTempMsgBuf );
+}
+#line 85
 
 
 //-----------------------------------------------------------------------------
@@ -169,12 +169,7 @@ void CSteam3Server::Activate( EServerType serverType )
 	}
 
 	m_unIP = INADDR_ANY;
-	m_usPort = 26900;
-
-	if ( CommandLine()->FindParm( "-steamport" ) )
-	{
-		m_usPort = CommandLine()->ParmValue( "-steamport", 26900 );
-	}
+	m_usPort = CommandLine()->ParmValue( "-steamport", 26900 );
 
 	ConVarRef ipname( "ip" );
 	if ( ipname.IsValid() )
@@ -186,12 +181,6 @@ void CSteam3Server::Activate( EServerType serverType )
 			m_unIP = ipaddr.GetIPHostByteOrder();
 		}
 	}
-
-	m_eServerMode = GetCurrentServerMode();
-	m_eServerType = serverType;
-
-	char gamedir[MAX_OSPATH];
-	Q_FileBase( com_gamedir, gamedir, sizeof( gamedir ) );
 
 	// Figure out the game port. If we're doing a SrcTV relay, then ignore the NS_SERVER port and don't tell Steam that we have a game server.
 	uint16 usGamePort = 0;
@@ -216,7 +205,12 @@ void CSteam3Server::Activate( EServerType serverType )
 		usMasterServerUpdaterPort = m_usPort;
 		m_QueryPort = m_usPort;
 	}
-#ifndef _X360
+
+	m_eServerMode = GetCurrentServerMode();
+	m_eServerType = serverType;
+
+	char gamedir[MAX_OSPATH];
+	Q_FileBase( com_gamedir, gamedir, sizeof( gamedir ) );
 
 	switch ( m_eServerMode )
 	{
@@ -236,30 +230,29 @@ void CSteam3Server::Activate( EServerType serverType )
 	}
 
 	SteamAPI_SetTryCatchCallbacks( false ); // We don't use exceptions, so tell steam not to use try/catch in callback handlers
-	if ( CommandLine()->FindParm("-hushsteam") || !SteamGameServer_Init(
+	bool bInitOK = SteamGameServer_Init(
 			m_unIP,
 			0,
 			usGamePort,
 			usMasterServerUpdaterPort,
 			m_eServerMode,
-			GetSteamInfIDVersionInfo().szVersionString ) )
+			GetSteamInfIDVersionInfo().szVersionString );
+	bool bContextOK = Init(); // Steam API context init
+	if ( !bInitOK || !bContextOK )
 	{
-steam_no_good:
-#if !defined( NO_STEAM )
-		WarningAndLog( "*********************************************************\n" );
-		WarningAndLog( "*\tUnable to load Steam support library.*\n" );
-		WarningAndLog( "*\tThis server will operate in LAN mode only.*\n" );
-		WarningAndLog( "*********************************************************\n" );
-#endif
+		WarningAndLog( "***********************************************************\n" );
+		WarningAndLog( "*              Unable to initialize Steam!                *\n" );
+		WarningAndLog( "***********************************************************\n" );
+		WarningAndLog( "* -----> This server will operate in LAN mode only <----- *\n" );
+		WarningAndLog( "***********************************************************\n" );
+		if ( !bInitOK )
+			WarningAndLog( "Steam Game Server API initialization failed.\n" );
+		if ( !bContextOK )
+			WarningAndLog( "Steam Game Server context initialization failed.\n" );
+		WarningAndLog( "\n" );
 		m_eServerMode = eServerModeNoAuthentication;
-		sv_lan.SetValue( true );
+		sv_lan.SetValue( false );
 		return;
-	}
-	Init(); // Steam API context init
-	if ( SteamGameServer() == NULL )
-	{
-		Assert( false );
-		goto steam_no_good;
 	}
 
 	// Note that SteamGameServer_InitSafe() calls SteamAPI_SetBreakpadAppID() for you, which is what we don't want if we wish
@@ -286,16 +279,13 @@ steam_no_good:
 	else
 	{
 		m_bWantsPersistentAccountLogon = true;
-		MsgAndLog( "Logging into Steam game server account\n" );
+		MsgAndLog( "Logging into Steam game server account.\n" );
 
 		// TODO: Change this to use just the token when the SDK is updated
 		SteamGameServer()->LogOn( m_sAccountToken );
 	}
-
-#endif
-
-	SendUpdatedServerDetails();
 }
+#line 299
 
 //-----------------------------------------------------------------------------
 // Purpose: set up the dedicated server's workshop content folder
@@ -375,9 +365,11 @@ void CSteam3Server::Shutdown()
 	m_bLogOnResult = false;
 	m_SteamIDGS = k_steamIDNotInitYetGS;
 	m_eServerMode = eServerModeInvalid;
-
+	m_bWorkshopInitialized = false;
+	m_vecSubscribedFileIDs.RemoveAll();
 	Clear(); // Steam API context shutdown
 }
+#line 381
 
 
 //-----------------------------------------------------------------------------

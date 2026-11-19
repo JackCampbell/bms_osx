@@ -41,5 +41,17 @@ for name in sorted(retail):
             out.append(f'help {hlp!r} -> {r["help"]!r}')
         if out:
             print(f'{path}:{line} {name}: ' + '; '.join(out))
-missing = sorted(n for n in retail if n not in ours)
-print(f'# {len(missing)} retail ConVars not declared with a plain ConVar(...) here:', ' '.join(missing))
+cmds = set()
+cmd_decl = re.compile(r'\bCON_COMMAND\w*\s*\(\s*(\w+)|\bConCommand\s+\w+\s*\(\s*"([^"]+)"')
+for d in dirs:
+    for root, _, files in os.walk(os.path.join(L, d)):
+        for fn in files:
+            if fn.endswith(('.cpp', '.h')):
+                for m in cmd_decl.finditer(open(os.path.join(root, fn), errors='replace').read()):
+                    cmds.add(m.group(1) or m.group(2))
+allc = [c for c in json.load(open(f'{L}/devtools/bytematch/bms/datatables/json/{mod}.json'))['convars']
+        if c.get('kind') in ('ConVar', 'ConCommand')]
+print('# retail ConVars/ConCommands not declared here (kind, name, retail TU, default):')
+for c in sorted(allc, key=lambda c: ((c.get('tu') or {}).get('file') or '', c['name'] or '')):
+    if c['name'] and c['name'] not in (ours if c['kind'] == 'ConVar' else cmds):
+        print(f"  {c['kind']:10} {c['name']:40} {(c.get('tu') or {}).get('file') or '?':32} {c.get('default')!r}")

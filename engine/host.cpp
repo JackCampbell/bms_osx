@@ -627,8 +627,8 @@ ConVar  developer( "developer", "0", 0, "Set developer message level");
 #endif
 
 ConVar	skill( "skill","1", FCVAR_ARCHIVE | FCVAR_ARCHIVE_XBOX, "Game skill level (1-3).", true, 1, true, 3 );			// 1 - 3
+ConVar	skill_puzzle( "skill_puzzle","2", FCVAR_ARCHIVE | FCVAR_ARCHIVE_XBOX, "Puzzle skill level (1-3).", true, 1, true, 3 );
 ConVar	deathmatch( "deathmatch","0", FCVAR_NOTIFY | FCVAR_INTERNAL_USE, "Running a deathmatch server." );	// 0, 1, or 2
-ConVar	coop( "coop","0", FCVAR_NOTIFY, "Cooperative play." );			// 0 or 1
 
 #ifdef _DEBUG
 ConVar	r_ForceRestore( "r_ForceRestore", "0", 0 );
@@ -721,7 +721,7 @@ bool Host_IsSinglePlayerGame( void )
 	}
 	else
 	{
-		return cl.m_nMaxClients == 1;
+		return cl.m_nMaxClients <= 1;
 	}
 }
 
@@ -1636,6 +1636,19 @@ void Host_ReadConfiguration()
 
 	Cbuf_Execute();
 
+	if ( g_pFileSystem->FileExists( "//mod/cfg/autoconfig_intermediate.cfg" ) )
+	{
+		ConVarRef mat_autoconfigtriggered( "mat_autoconfigtriggered" );
+		if ( mat_autoconfigtriggered.GetInt() )
+		{
+			Cbuf_AddText( "exec autoconfig_intermediate.cfg\n" );
+			Cbuf_Execute();
+			saveconfig = true;
+		}
+		g_pFileSystem->RemoveFile( "//mod/cfg/autoconfig_intermediate.cfg" );
+	}
+#line 1638
+
 	if ( pRemoteStorage )
 	{
 		if ( cl_cloud_settings.GetInt() == STEAMREMOTESTORAGE_CLOUD_ON )
@@ -1840,11 +1853,21 @@ void Host_ShutdownServer( void )
 	g_Log.Close();
 }
 
+bool Host_CanChangeTimescale()
+{
+#if defined( SWDS )
+	return false;
+#else
+	return sv.IsActive() && !sv.IsMultiplayer() && V_stristr( sv.m_szMapname, "bm_c4a4a" ) != NULL;
+#endif
+}
+
 //-----------------------------------------------------------------------------
 // Purpose: 
 // Input  : time - 
 // Output : bool
 //-----------------------------------------------------------------------------
+#line 1861
 void Host_AccumulateTime( float dt )
 {
 	// Accumulate some time
@@ -1871,7 +1894,7 @@ void Host_AccumulateTime( float dt )
 #if 1
 	if ( host_framerate.GetFloat() > 0 
 #if !defined(SWDS)
-		&& ( CanCheat() || demoplayer->IsPlayingBack() ) 
+		&& ( Host_CanChangeTimescale() || CanCheat() || demoplayer->IsPlayingBack() ) 
 #endif
 		)
 	{
@@ -1895,7 +1918,7 @@ void Host_AccumulateTime( float dt )
 	}
 	else if (host_timescale.GetFloat() > 0 
 #if !defined(SWDS)
-		&& ( CanCheat() || demoplayer->IsPlayingBack() ) 
+		&& ( Host_CanChangeTimescale() || CanCheat() || demoplayer->IsPlayingBack() ) 
 #endif
 		)
 	{

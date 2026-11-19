@@ -126,6 +126,8 @@ static void voiceconvar_file_changed_f( IConVar *pConVar, const char *pOldValue,
 ConVar voice_recordtofile("voice_recordtofile", "0", 0, "Record mic data and decompressed voice data into 'voice_micdata.wav' and 'voice_decompressed.wav'");
 ConVar voice_inputfromfile("voice_inputfromfile", "0", 0, "Get voice input from 'voice_input.wav' rather than from the microphone.", &voiceconvar_file_changed_f );
 ConVar sv_allow_voice_from_file( "sv_allow_voice_from_file", "1", FCVAR_REPLICATED, "Allow or disallow clients from using voice_inputfromfile on this server.", &voiceconvar_file_changed_f );
+ConVar sv_use_steam_voice( "sv_use_steam_voice", "1", FCVAR_REPLICATED, "Enable/disable using Steam Voice instead of the old voice codec (if enabled, voice_inputfromfile will no longer function)." );
+#line 129
 
 class CStatusLineBuilder
 {
@@ -313,6 +315,50 @@ CON_COMMAND( _restart, "Shutdown and restart the engine." )
 
 	HostState_Restart();
 }
+
+CON_COMMAND( changegame, "Switch to another installed game." )
+{
+	if ( args.ArgC() != 2 )
+	{
+		Msg( "Usage: changegame <gamedir>\n" );
+		return;
+	}
+
+	const char *pszGameDir = args[1];
+	if ( V_strlen( pszGameDir ) >= MAX_PATH )
+	{
+		Warning( "Change Game: Game directory path is too long.\n" );
+		return;
+	}
+
+	char szGameDir[MAX_PATH];
+	V_strncpy( szGameDir, pszGameDir, sizeof( szGameDir ) );
+	V_FixSlashes( szGameDir, '/' );
+	V_FixDoubleSlashes( szGameDir );
+
+	if ( !g_pFullFileSystem )
+	{
+		Warning( "Change Game: File system is not initialized.\n" );
+		return;
+	}
+
+	if ( !g_pFullFileSystem->IsDirectory( szGameDir ) )
+	{
+		Warning( "Change Game: Invalid game directory: %s\n", szGameDir );
+		return;
+	}
+
+	char szParm[MAX_PATH + 2];
+	V_strncpy( szParm, "\"", sizeof( szParm ) );
+	V_strncat( szParm, szGameDir, sizeof( szParm ) );
+	V_strncat( szParm, "\"", sizeof( szParm ) );
+
+	CommandLine()->RemoveParm( "-pendingchangegame" );
+	CommandLine()->AppendParm( "-pendingchangegame", szParm );
+
+	HostState_Restart();
+}
+#line 316
 
 #ifndef SWDS
 //-----------------------------------------------------------------------------
@@ -1004,6 +1050,19 @@ CON_COMMAND( reload, "Reload the most recent saved game (add setpos to jump to c
 		HostState_NewGame( host_map.GetString(), remember_location, false );
 	}
 }
+
+ConVar nr_disable_setting_auto_reload( "nr_disable_setting_auto_reload", "0" );
+
+CON_COMMAND( savereloadaftersettingschange, "Reload the most recent saved game (add setpos to jump to current view position on reload)." )
+{
+	if ( nr_disable_setting_auto_reload.GetBool() || strstr( sv.GetMapName(), "background" ) )
+		return;
+
+	g_pVEngineServer->ServerCommand( "save __vidsettings\n" );
+	g_pVEngineServer->ServerExecute();
+	g_pVEngineServer->ServerCommand( "reload\n" );
+}
+#line 1007
 
 
 //-----------------------------------------------------------------------------
