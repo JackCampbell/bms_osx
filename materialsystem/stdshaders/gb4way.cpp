@@ -534,7 +534,8 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 
 			pContextData->m_SemiStaticCmdsOut.SetEnvMapTintPixelShaderDynamicState( 0, info.m_nEnvmapTint );
 
-			float vBlendParams[60] = { 0 };
+			float vBlendParams[60];
+			memset( vBlendParams, 0, sizeof( vBlendParams ) );
 			if ( info.m_nTexture2uvScale != -1 )
 			{
 				params[ info.m_nTexture2uvScale ]->GetVecValue( &vBlendParams[ 0 ], 2 );
@@ -811,8 +812,8 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 			float vScreenParams[4];
 			vScreenParams[0] = 1.0f / viewport.m_nWidth;
 			vScreenParams[1] = 1.0f / viewport.m_nHeight;
-			vScreenParams[2] = ( 1.0f / viewport.m_nWidth ) * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
-			vScreenParams[3] = ( 1.0f / viewport.m_nHeight ) * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams[2] = vScreenParams[0] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams[3] = vScreenParams[1] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
 			DynamicCmdsOut.SetPixelShaderConstant( 18, vScreenParams );
 			DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER10, pShaderAPI->GetGBufferTexLightDiff(), 0 );
 			if ( nLightBufferQuality )
@@ -827,8 +828,8 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 			float vScreenParams[4];
 			vScreenParams[0] = 1.0f / viewport.m_nWidth;
 			vScreenParams[1] = 1.0f / viewport.m_nHeight;
-			vScreenParams[2] = ( 1.0f / viewport.m_nWidth ) * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
-			vScreenParams[3] = ( 1.0f / viewport.m_nHeight ) * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams[2] = vScreenParams[0] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams[3] = vScreenParams[1] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
 			DynamicCmdsOut.SetPixelShaderConstant( 6, vScreenParams );
 			DynamicCmdsOut.BindStandardTexture( SHADER_SAMPLER10, TEXTURE_BLACK );
 		}
