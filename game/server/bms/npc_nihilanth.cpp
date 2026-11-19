@@ -2699,8 +2699,153 @@ void CNPC_Nihilanth::LaunchEnergyBall( int iAttachment, BMDetenatorID iID )
 		myParams.arrAtks[NIHI_WT_BALLZ].listTimes.AddToTail( gpGlobals->curtime + myParams.arrAtks[NIHI_WT_BALLZ].fCoolDown + 3.0f );
 	}
 }
-void CNPC_Nihilanth::LaunchEnergyBallzPhase3( int iAttachment, int iIndex ) {}
-void CNPC_Nihilanth::LaunchBallzOut( void ) {}
+void CNPC_Nihilanth::LaunchEnergyBallzPhase3( int iAttachment, int iIndex )
+{
+	static NihiBallzParams_t tempParams;
+	tempParams.ballType = 0;
+	tempParams.m_fScale = 1.0f;
+	tempParams.m_fActivationDelay = 0;
+	tempParams.m_nActualExplosionType = 0;
+	tempParams.m_fExplosionDmg = sk_nihi_ballz3_explosion_dmg.GetFloat();
+	if ( m_tNHState == NH_STATE_PHASE1 )
+	{
+		tempParams.m_fExplosionDmg = sk_nihi_ballz3_explosion_dmg_p1.GetFloat();
+	}
+	else if ( m_tNHState == NH_STATE_PHASE2 )
+	{
+		tempParams.m_fExplosionDmg = sk_nihi_ballz3_explosion_dmg_p2.GetFloat();
+	}
+	tempParams.m_fExplosionDelay = 0;
+	tempParams.m_fExplosionRadius = 0;
+	tempParams.m_bDamageOverTime = false;
+	tempParams.m_fDOTDamage = 0;
+	tempParams.m_fDOTDamageRadius = 0;
+	tempParams.m_pTarget = GetEnemy();
+	tempParams.m_vecVelocity = vec3_origin;
+
+	Vector vecUp, vecRight;
+	Vector vecDir = tempParams.m_pTarget->GetAbsOrigin() - GetAbsOrigin();
+	VectorNormalize( vecDir );
+	QAngle angDir;
+	VectorAngles( vecDir, angDir );
+	AngleVectors( angDir, &vecDir, &vecRight, &vecUp );
+
+	switch ( iIndex )
+	{
+	case 1:
+		tempParams.m_vecVelocity = vecRight * sk_nihi_ballz3_extraballz_pushout_dist_side.GetFloat();
+		break;
+
+	case 2:
+		tempParams.m_vecVelocity = -vecRight * sk_nihi_ballz3_extraballz_pushout_dist_side.GetFloat();
+		break;
+
+	case 3:
+		tempParams.m_vecVelocity = vecUp * sk_nihi_ballz3_extraballz_pushout_dist_vert.GetFloat();
+		break;
+
+	case 4:
+		tempParams.m_vecVelocity = -vecUp * sk_nihi_ballz3_extraballz_pushout_dist_vert.GetFloat();
+		break;
+	}
+
+	switch ( m_tNHState )
+	{
+	case NH_STATE_PHASE1:
+	case NH_STATE_BALLZ1:
+		tempParams.m_fPredictionTime = sk_nihi_ballz3_prediction_time_p1.GetFloat();
+		tempParams.m_fVelocityTime = sk_nihi_ballz3_velocity_time_p1.GetFloat();
+		break;
+
+	case NH_STATE_PHASE2:
+	case NH_STATE_BALLZ2:
+		tempParams.m_fPredictionTime = sk_nihi_ballz3_prediction_time_p2.GetFloat();
+		tempParams.m_fVelocityTime = sk_nihi_ballz3_velocity_time_p2.GetFloat();
+		break;
+
+	default:
+		tempParams.m_fPredictionTime = sk_nihi_ballz3_prediction_time.GetFloat();
+		tempParams.m_fVelocityTime = sk_nihi_ballz3_velocity_time.GetFloat();
+		break;
+	}
+
+	Vector vecSrc = GetAbsOrigin();
+	QAngle angSrc = GetAbsAngles();
+	if ( !GetAttachment( iAttachment, vecSrc, angSrc ) )
+	{
+		Warning( "Nihi::ShootEnergyBallzPhase3 Cant Fetch pos from Attachment - %d", iAttachment );
+	}
+
+	if ( iIndex == 5 )
+	{
+		myParams.nextAttackTime = 0;
+		tempParams.m_bNotifyNihi = true;
+		tempParams.m_nAttackType = NIHI_WT_BALLZ;
+		myParams.arrAtks[NIHI_WT_BALLZ].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_BALLZ].fCoolDownMin;
+		myParams.arrAtks[NIHI_WT_BALLZ].listTimes.AddToTail( tempParams.m_fVelocityTime + tempParams.m_fActivationDelay + gpGlobals->curtime + myParams.arrAtks[NIHI_WT_BALLZ].fCoolDown );
+	}
+
+	CNihiBallz::Shoot( this, vecSrc, tempParams );
+}
+void CNPC_Nihilanth::LaunchBallzOut( void )
+{
+	static NihiBallzParams_t tempParams;
+
+	Vector vecDir = vec3_origin;
+	float flYaw = 0;
+	if ( GetEnemy() )
+	{
+		vecDir = GetEnemy()->GetAbsOrigin() - GetAbsOrigin();
+		vecDir.z = 0;
+		VectorNormalize( vecDir );
+
+		QAngle angDir;
+		VectorAngles( vecDir, angDir );
+		flYaw = angDir.y;
+	}
+
+	for ( int i = 0; i < 24; i++ )
+	{
+		float flSin, flCos;
+		SinCos( DEG2RAD( (int)( i * 15.0f + flYaw ) ), &flSin, &flCos );
+
+		Vector vecPos( GetAbsOrigin().x + flCos * 600.0f, GetAbsOrigin().y + flSin * 600.0f, 0 );
+		vecPos.z = GetAbsOrigin().z - ( myParams.bPlayerInHealingPool ? sk_nihi_ballzout_z_offset_healingpool.GetFloat() : sk_nihi_ballzout_z_offset.GetFloat() );
+
+		Vector vecVelocity = vecPos - GetAbsOrigin();
+		vecVelocity.z = 0;
+		VectorNormalize( vecVelocity );
+
+		tempParams.ballType = 5;
+		tempParams.m_fScale = 1.0f;
+		tempParams.m_fActivationDelay = sk_nihi_ballzout_activation_delay.GetFloat();
+		tempParams.m_nActualExplosionType = 0;
+		tempParams.m_fExplosionDmg = 0;
+		tempParams.m_fExplosionRadius = 0;
+		tempParams.m_bDamageOverTime = true;
+		if ( m_tNHState == NH_STATE_PHASE4 )
+		{
+			tempParams.m_fExplosionDelay = sk_nihi_ballzout_aoe_ttl_p4.GetFloat();
+			tempParams.m_fDOTDamage = sk_nihi_ballzout_dmg_over_time_p4.GetFloat();
+			tempParams.m_fDOTDamageRadius = sk_nihi_ballzout_dmg_radius_p4.GetFloat();
+		}
+		else
+		{
+			tempParams.m_fExplosionDelay = sk_nihi_ballzout_aoe_ttl.GetFloat();
+			tempParams.m_fDOTDamage = sk_nihi_ballzout_dmg_over_time.GetFloat();
+			tempParams.m_fDOTDamageRadius = sk_nihi_ballzout_dmg_radius.GetFloat();
+		}
+		tempParams.m_pTarget = GetEnemy();
+		tempParams.m_fPredictionTime = sk_nihi_ballzout_prediction_time.GetFloat();
+		tempParams.m_fVelocityTime = sk_nihi_ballzout_velocity_time.GetFloat();
+		tempParams.m_vecVelocity = vecVelocity;
+		CNihiBallz::Shoot( this, vecPos, tempParams );
+
+		myParams.nextAttackTime = 0;
+		myParams.arrAtks[NIHI_WT_CAMP].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_CAMP].fCoolDownMin;
+		myParams.arrAtks[NIHI_WT_CAMP].listTimes.AddToTail( tempParams.m_fVelocityTime + tempParams.m_fActivationDelay + tempParams.m_fExplosionDelay + gpGlobals->curtime + myParams.arrAtks[NIHI_WT_CAMP].fCoolDown );
+	}
+}
 void CNPC_Nihilanth::DispelAttack( void )
 {
 	CBroadcastRecipientFilter filter;
