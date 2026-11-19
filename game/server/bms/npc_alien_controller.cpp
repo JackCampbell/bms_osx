@@ -1042,9 +1042,9 @@ void CNPC_AlienController::UpdateAnimations()
 
 void CNPC_AlienController::SetPoses( const float &flInterval )
 {
-	Vector vecVelocity = GetAbsVelocity();
+	Vector vecVelocity;
+	vecVelocity = GetAbsVelocity();
 	VectorNormalize( vecVelocity );
-
 	if ( m_poseMove[0] != -1 )
 	{
 		float flCurrent = GetPoseParameter( m_poseMove[0] );
@@ -1376,6 +1376,9 @@ LINK_ENTITY_TO_CLASS( npc_alien_controller, CNPC_AlienController );	// sizeof 39
 
 
 CNPC_AlienController::CNPC_AlienController() :
-	m_HoverSound( "npc_sounds_alien_controller.HoverLoop", 1.0f, 100.0f, 8016.0f )
+	m_HoverSound( "npc_sounds_alien_controller.HoverLoop", 1.0f, 100.0f, 8016.0f ),
+	m_flFlightAltitude( 100.0f )
 {
+	m_flNearAttackDistance = 200.0f;
+	m_flFarAttackDistance = 2400.0f;
 }

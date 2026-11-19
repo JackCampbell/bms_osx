@@ -76,7 +76,7 @@ private:
 	char	m_pad_e49[3];
 	CNetworkVar( float, m_flTongueLength );	// 0xe4c
 	CNetworkVar( float, m_flBeneathiclePullSpeed );	// 0xe50
-	CNetworkVar( Vector, m_vWaterSurface );	// 0xe54
+	CNetworkVector( m_vWaterSurface );	// 0xe54
 	float	m_flTongueLengthOverride;	// 0xe60
 	Vector	m_vLastEnemyPos;	// 0xe64
 	bool	m_bPlayerWasStanding;	// 0xe70
