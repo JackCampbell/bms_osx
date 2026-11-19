@@ -1,6 +1,7 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 
 #include "cbase.h"
+#include "props.h"
 #include "ai_behavior.h"
 #include "ai_baseflyer.h"
 #include "ai_squadslot.h"
@@ -39,6 +40,7 @@ static int ACT_CONTROLLER_ATTACK_LIFT;
 static int ACT_CONTROLLER_ATTACK_THROW;
 static int ACT_CONTROLLER_ATTACK_BOTH;
 static int ACT_FLYZ;
+extern const char *DetenatorIDToClassname( int iDetonatorID );
 static int AE_CONTROLLER_GLOW_START;
 static int AE_CONTROLLER_GLOW_STOP;
 static int AE_CONTROLLER_LIFT_OBJ;
@@ -154,6 +156,24 @@ void CNPC_AlienController::Spawn()
 
 void CNPC_AlienController::Precache()
 {
+	UTIL_PrecacheOther( DetenatorIDToClassname( 8 ) );
+
+	PrecacheParticleSystem( "controller_head_glow" );
+	PrecacheParticleSystem( "controller_obj_lift" );
+	PrecacheParticleSystem( "controller_hands_glow" );
+
+	PrecacheScriptSound( "npc_sounds_alien_controller.Idle" );
+	PrecacheScriptSound( "npc_sounds_alien_controller.Alert" );
+	PrecacheScriptSound( "npc_sounds_alien_controller.Pain" );
+	PrecacheScriptSound( "npc_sounds_alien_controller.Die" );
+	PrecacheScriptSound( "npc_sounds_alien_controller.Attack" );
+	PrecacheScriptSound( "npc_sounds_alien_controller.Lift" );
+	PrecacheScriptSound( "npc_sounds_alien_controller.Throw" );
+
+	PropBreakablePrecacheAll( MAKE_STRING( "models/xenians/controller.mdl" ) );
+
+	m_HoverSound.Precache();
+
 	BaseClass::Precache();
 }
 
@@ -191,6 +211,12 @@ void CNPC_AlienController::HandleAnimEvent( animevent_t* a0 )
 
 void CNPC_AlienController::PopulatePoseParameters()
 {
+	m_poseMove[0] = LookupPoseParameter( "move_pitch" );
+	m_poseMove[1] = LookupPoseParameter( "move_yaw" );
+	m_poseHead[0] = LookupPoseParameter( "head_pitch" );
+	m_poseHead[1] = LookupPoseParameter( "head_yaw" );
+	m_poseHead[2] = LookupPoseParameter( "head_roll" );
+
 	BaseClass::PopulatePoseParameters();
 }
 
@@ -411,7 +437,14 @@ void CNPC_AlienController::UpdateMovementGestureWeights()
 
 void CNPC_AlienController::UpdateAnimations()
 {
-	BaseClass::UpdateAnimations();
+	if ( GetActivity() == ACT_IDLE && GetNavigator() && GetNavigator()->IsGoalActive() && GetNavigator()->GetMovementActivity() != ACT_INVALID )
+	{
+		SetIdealActivity( GetNavigator()->GetMovementActivity() );
+	}
+
+	UpdateMovementGestureWeights();
+	UpdateMovementGesture( ACT_RUN, m_flFlightWeight[0] );
+	UpdateMovementGesture( (Activity)ACT_FLYZ, m_flFlightWeight[1] );
 }
 
 void CNPC_AlienController::SetPoses( float const& a0 )
