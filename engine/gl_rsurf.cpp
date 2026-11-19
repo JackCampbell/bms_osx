@@ -2138,11 +2138,11 @@ static void Shader_WorldZFill( CWorldRenderList *pRenderList, unsigned long flag
 //-----------------------------------------------------------------------------
 // Call this after lists of stuff to render are made; it renders opaque surfaces
 //-----------------------------------------------------------------------------
-static void Shader_WorldEnd( CWorldRenderList *pRenderList, unsigned long flags, float waterZAdjust )
+static void Shader_WorldEnd( IMatRenderContext *pRenderContext, CWorldRenderList *pRenderList, unsigned long flags, float waterZAdjust )
 {
 	VPROF("Shader_WorldEnd");
 
-	CMatRenderContextPtr pRenderContext( materials );
+
 
 	if ( flags & ( DRAWWORLDLISTS_DRAW_SHADOWDEPTH | DRAWWORLDLISTS_DRAW_SSAO ) )
 	{
@@ -2279,14 +2279,14 @@ bool Shader_LeafContainsTranslucentSurfaces( IWorldRenderList *pRenderListIn, in
 	return false;
 }
 
-void Shader_DrawTranslucentSurfaces( IWorldRenderList *pRenderListIn, int sortIndex, unsigned long flags, bool bShadowDepth )
+void Shader_DrawTranslucentSurfaces( IMatRenderContext *pRenderContext, IWorldRenderList *pRenderListIn, int sortIndex, unsigned long flags, bool bShadowDepth )
 {
 	if ( !r_drawtranslucentworld.GetBool() )
 		return;
 
 	CWorldRenderList *pRenderList = assert_cast<CWorldRenderList *>(pRenderListIn);
 
-	CMatRenderContextPtr pRenderContext( materials );
+
 
 	bool skipLight = false;
 	if ( g_pMaterialSystemConfig->nFullbright == 1 )
@@ -3275,7 +3275,7 @@ void R_GetVisibleFogVolume( const Vector& vEyePoint, VisibleFogVolumeInfo_t *pIn
 int g_DebugSurfIndex = -1;
 #endif
 
-void R_DrawWorldLists( IWorldRenderList *pRenderListIn, unsigned long flags, float waterZAdjust )
+void R_DrawWorldLists( IMatRenderContext *pRenderContext, IWorldRenderList *pRenderListIn, unsigned long flags, float waterZAdjust )
 {
 	CWorldRenderList *pRenderList = assert_cast<CWorldRenderList *>(pRenderListIn);
 	if ( g_bTextMode || g_LostVideoMemory )
@@ -3283,7 +3283,7 @@ void R_DrawWorldLists( IWorldRenderList *pRenderListIn, unsigned long flags, flo
 
 	VPROF("R_DrawWorldLists");
 	tmZone( TELEMETRY_LEVEL0, TMZF_NONE, "%s", __FUNCTION__  );
-	Shader_WorldEnd( pRenderList, flags, waterZAdjust );
+	Shader_WorldEnd( pRenderContext, pRenderList, flags, waterZAdjust );
 
 #ifdef DEBUG_SURF
 	{
