@@ -138,7 +138,7 @@ public:
 
 	void		DoSparks( const Vector &start, const Vector &end );
 	CBaseEntity *RandomTargetname( const char *szName );
-	void		BeamDamage( trace_t *ptr, int nDamageType = 0 );
+	void		BeamDamage( trace_t *ptr, int nDamageType = -1 );
 	// Init after BeamCreate()
 	void		BeamInit( const char *pSpriteName, float width );
 	void		PointsInit( const Vector &start, const Vector &end );
