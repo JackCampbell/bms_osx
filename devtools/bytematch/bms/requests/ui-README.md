@@ -161,3 +161,14 @@ Two `public/matsys_controls` headers for Black Mesa's character dialog (GameUI):
   `SetupRenderState` and every `CMDLPanel` virtual down one slot, as in retail (`CMDLPanel` 254 slots,
   `CCharacterPreview::PrePaint3D` at 249). The name is ours. Every module that compiles matsys_controls or
   derives from `CMDLPanel` (client.so) gets the new slot.
+
+## ui-ilocalize-version.patch (to bms-headers-r2)
+
+`public/vgui/ILocalize.h`: `VGUI_LOCALIZE_INTERFACE_VERSION` is CS:GO's `"Localize_001"` in Black Mesa. No
+retail module carries `"VGUI_Localize005"`; vgui2.so, GameUI.so, vguimatsurface.so, engine.so, client.so and
+replay.so all carry `"Localize_001"`. vgui2's `LocalizedStringTable.cpp` static initialiser (which exposes
+the table) only became strict-exact with that name; bms-ui-r2 uses `LOCALIZE_INTERFACE_VERSION` in its own
+file meanwhile. Other users in the tree: `replay/replaysystem.cpp`, `utils/hlfaceposer/mdlviewer.cpp`.
+
+Lead (not filed): `public/bone_setup.cpp` `CBoneSetup::AccumulatePose` in retail GameUI.so (0x1cb5f0) warns
+`"%s: Non-finite cycle detected in pose: %f!"`, which our copy lacks (CS:GO-era check).
