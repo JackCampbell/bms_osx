@@ -1256,6 +1256,26 @@ Gains `SetClearColorToFogColor`, `CViewRender::SetupVis`,
 name map carries the three old mangled names (`...DrawWorldEf` etc.), which
 are our own; the symbols rerun should take the `IMatRenderContext` forms.
 
+### 72. `CParticleAttributeAddressTable` (CS:GO struct form)
+
+bms-tier-r3 `tier-particles-attribute-table-struct.patch` (blob e06463ef,
+REQUESTS.md part 8, 9121cf1b), landed early at the coordinator's request.
+Retail server_srv has `CParticleAttributeAddressTable::CopyParticleAttributes
+( int, int ) const` (0xbf2260, called by `MoveParticle` on the three
+tables), so (55)'s six flat arrays become CS:GO's struct with its
+`FORCEINLINE` accessors; the collection accessors take CS:GO's text, plus
+`GetAttributeMemory` / `GetPrevAttributeMemory` and the
+`CopyParticleAttributesToPreviousAttributes` declaration. Same layout (each
+struct is the old pointer and stride arrays in order). Applied as is apart
+from one trailing space.
+
+Only `particles/` uses these members or accessors (no game code on
+bms-client-r2, bms-server-r2 or the ccl branches), so it must merge with
+bms-tier-r3 1d6ca55b's `particles.cpp`; this branch's old `particles.cpp`
+no longer compiles against it. Requester's numbers: server_srv particles.o
+240 / 243 named exact, client.so particle TUs 1077 / 1082 high-confidence
+names (client particle library unmatched bytes 87 KB -> 3.7 KB).
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
