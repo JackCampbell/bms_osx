@@ -67,3 +67,5 @@ IsWorkshopItemMounted(unsigned long long) 0x401c70
 RemoveFavoriteServers(unsigned int, unsigned short, unsigned int) 0x3ff5c0
 JoinTeam(int) 0x403060
 _ZL13AddModEntriesP11IFileSystemPKcyS2_R10CUtlVectorI15ProxyUIModEntry10CUtlMemoryIS4_iEE 0x404160
+ProxyUI_OnConnectToServer(unsigned int, int, int) 0x402610
+ProxyUI_OnDisconnectFromServer() 0x402730

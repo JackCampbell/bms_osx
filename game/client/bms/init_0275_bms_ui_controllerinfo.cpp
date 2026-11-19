@@ -582,9 +582,7 @@ static ProxyUICurrentServer_t s_CurrentServer;
 
 static AppId_t GetSteamAppID()
 {
-	if ( steamapicontext && steamapicontext->SteamUtils() )
-		return steamapicontext->SteamUtils()->GetAppID();
-	return 0;
+	return ( steamapicontext && steamapicontext->SteamUtils() ) ? steamapicontext->SteamUtils()->GetAppID() : 0;
 }
 static bool s_bServerHistoryChanged;
 
@@ -1391,8 +1389,11 @@ static void RemoveFavoriteServers( uint32 unIP, uint16 usConnectionPort, uint32 
 		if ( nIP != unIP || nConnPort != usConnectionPort || !( unFavoriteFlags & unFlags ) )
 			continue;
 
-		if ( nAppID && nAppID != GetSteamAppID() )
-			continue;
+		if ( nAppID )
+		{
+			if ( !steamapicontext || !steamapicontext->SteamUtils() || nAppID != steamapicontext->SteamUtils()->GetAppID() )
+				continue;
+		}
 
 		pMatchmaking->RemoveFavoriteGame( nAppID, nIP, nConnPort, nQueryPort, unFlags );
 	}
