@@ -95,6 +95,7 @@ engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
 | render-headers-texture-bindhandle (bms-render-r2, blob 934a5e32) | applied (49) | declaration only |
 | ui-language-bms (bms-ui-r2, blob 1ab2fc0c) | applied (50) | server_srv `language.o` 7 -> 9 / 9 |
 | tier-dmxloader-unpack-retail (bms-tier-r3 852ba715, blob 831b5f9d), header half | applied (51) | needs bms-tier-r3 fe2a355b (dmxloader and particles halves) in the same merge |
+| cb-world-headers v3 (bms-cb-world-r2 8fa8eebd, blob 2f77ca42: plain `CNetworkVectorBase::DetectChange` passes `&out`) | rejected, superseded by (38) | the evidence is `bms_player` `PostThink`'s `m_angEyeAngles.SetX/Y/Z`; retail sends `m_angEyeAngles` with flag 3, so the member is a `CNetworkQAngleXYZ` (whose `DetectChange` already reports each component). Declared that way in `bms_player.h` it gives the same code without touching plain vectors, whose component offsets the engine doesn't map (flag 0: one offset per vector) |
 
 ### CSoundParameters is 176 bytes
 
