@@ -218,6 +218,8 @@ class CNPC_Nihilanth : public CAI_BaseFlyer, protected CEntityWithNihiShield, pu
 	DECLARE_SERVERCLASS();
 	DECLARE_DATADESC();
 
+	friend class CPropNihilanthShield;
+
 public:
 	CNPC_Nihilanth();
 
