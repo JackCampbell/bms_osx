@@ -140,3 +140,37 @@ GameUI	0x395cd0	_ZN4vgui13ListViewPanel21IsSingleSelectionModeEv	strict.py verif
 GameUI	0x395d50	_ZN4vgui13ListViewPanel12SetImageListEPNS_9ImageListEb	strict.py verify on bms-ui-r2 obj_ui11/ListViewPanel.o: passes here (was unnamed)
 GameUI	0x395ed0	_ZN4vgui13ListViewPanel5PaintEv	strict.py verify on bms-ui-r2 obj_ui11/ListViewPanel.o: passes here (was unnamed)
 GameUI	0x396100	_ZN4vgui13ListViewPanel13ApplySettingsEP9KeyValues	strict.py verify on bms-ui-r2 obj_ui11/ListViewPanel.o: passes here (was unnamed)
+# Session 8 (r3c): symbols-corrections.md rows added after session 6, checked with strict.py verify against the lanes' newest objects
+client	0x46bc70	_ZN17CClientEntityList15AddToDeleteListEP12C_BaseEntity	symbols-corrections.md (bms-ccl-shared 09cd8bfd; bms-client-r2 80564a54 found its copy equal to retail here except member offsets): int3's cliententitylist.o copy is 32 vs 232 B, so lane evidence only
+client	0x2b22c0	_ZN10CUtlVectorI15LensflareData_t10CUtlMemoryIS0_iEE12InsertBeforeEiRKS0_	symbols-corrections.md (bms-ccl-shared c38905c9, f5ad602c): ours (obj_ccls/lensflare.o) passes here
+client	0x30a650	_ZN12C_BaseEntity29PhysicsMarkEntitiesAsTouchingEPS_R10CGameTrace	symbols-corrections.md (bms-ccl-world-b 744fd6e0): the client class (ours 362 vs 435 B)
+client	0x30a810	_ZN12C_BaseEntity40PhysicsMarkEntitiesAsTouchingEventDrivenEPS_R10CGameTrace	symbols-corrections.md (bms-ccl-world-b 744fd6e0): the client class (ours 385 vs 399 B)
+client	0x67fe40	_ZN12CNewRenderer20CreateCodePointLightEi	symbols-corrections.md (bms-ccl-world-b 744fd6e0): ours is the same 234 B, masked bytes differ (was unnamed)
+client	0x67ff70	_ZN12CNewRenderer12AddCodeLightEP20newCodeLight_Point_t	symbols-corrections.md (bms-ccl-world-b 744fd6e0): ours 1054 vs 1006 B (was unnamed)
+client	0x680360	_ZN12CNewRenderer15RemoveCodeLightEP20newCodeLight_Point_t	symbols-corrections.md (bms-ccl-world-b 744fd6e0): ours (newrenderer.o) passes here (was unnamed)
+client	0x67ff30	_ZN12CNewRenderer18FreeCodePointLightEP20newCodeLight_Point_t	symbols-corrections.md (bms-ccl-world-b 744fd6e0): ours (newrenderer.o) passes here (was unnamed)
+client	0x409c90	_Z35ProxyUI_ReleaseCharacterPreviewDatav	symbols-corrections.md (bms-ccl-hud db2536de): ours (TU 276) passes here (was MaterialSystem_DestroySortinfo, srv-pool)
+client	0x28a020	_ZN17C_BlackMesaPlayer12GetAimAnglesER6QAngle	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f): ccl-shared's bms_player_shared.o passes here (r3b had it at 0.85)
+client	0x423b50	_ZN23CBlackMesaLoadFadePanel15GetLoadFadeTimeEv	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f): ccl-hud's TU 288 member passes here (was the free GetLoadFadeTime)
+client	0x421660	_ZN13CSpectatorGUI21GetPreferredActionSetEv	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f): ours passes here (10 B, so also at four other addresses; was CSpectatorGUI::GetResFile, cref-vtable)
+client	0x40b8b0	_ZL46__CreateProxyGameConsoleIGameConsole_interfacev	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its obj_cwa12/init_0277_GameConsole004.o passes here
+client	0x40b8e0	_ZN16ProxyGameConsole16IsConsoleVisibleEv	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here
+client	0x40b900	_ZN16ProxyGameConsoleD2Ev	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here
+client	0x40b940	_ZN16ProxyGameConsoleD0Ev	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here
+client	0x40b980	_ZN16ProxyGameConsole8ActivateEv	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here
+client	0x40b9b0	_ZN16ProxyGameConsole4HideEv	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here
+client	0x40b9e0	_ZN16ProxyGameConsole5ClearEv	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here
+client	0x40ba30	_ZN16ProxyGameConsole14ConsoleState_tC2EPS_	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here
+client	0x40ba50	_ZN16ProxyGameConsoleC2Ev	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here; the TU's static initializer calls it
+client	0x33bfe0	_ZN21CBlackMesaKillStreaks13LoadVoicePackEPKc	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f; lane-ccl-shared.md): no object of ours yet; 0x33c430 tail-jumps here three times
+client	0x33c430	_ZN21CBlackMesaKillStreaks17LoadTeamVoicePackEi	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f): no object of ours yet; 176 B, ends in jumps to LoadVoicePack
+client	0x2b79f0	_ZN20CTentacleSpineSolver10BuildBonesEP6VectorP10Quaternion	symbols-corrections.md (bms-ccl-shared f5ad602c, dead code in retail): ours 1466 vs 1517 B (was unnamed)
+client	0x2b7fe0	_ZN20CTentacleSpineSolverC2Ev	symbols-corrections.md (bms-ccl-shared f5ad602c): ours is the same 3728 B, masked bytes differ (was unnamed)
+client	0x4c1fb0	_ZN12C_BaseEntity8TeleportEPK6VectorPK6QAngleS2_	symbols-corrections.md (bms-ccl-shared f5ad602c): vtable slot 215, called by C_TriggerTeleport::Touch; our body is still a stub (mangling as server_srv's CBaseEntity::Teleport)
+client	0x4d1580	_ZNK14CUtlSortVectorIP12C_BaseEntity17CEntIndexLessFunc10CUtlVectorIS1_10CUtlMemoryIS1_iEEE4FindIS1_EEiRKT_	lane-client.md session 7 (bms-client-r2): its client-scratch/prediction c_baseentity.o passes here (was unnamed)
+client	0x4d23c0	_ZN14CUtlSortVectorIP12C_BaseEntity17CEntIndexLessFunc10CUtlVectorIS1_10CUtlMemoryIS1_iEEE6InsertERKS1_	lane-client.md session 7 (bms-client-r2): its client-scratch/prediction c_baseentity.o passes here (was unnamed)
+engine	0x3132f0	_Z26CL_GetBackgroundLevelIndexi	symbols-corrections.md (bms-engine-r3 a009394f; fb0fc062 had called it a save-scan function in cl_main): its obj_e3r/cl_main.o copy is 1161 B like retail, masked bytes differ (was ListViewPanel::SetImageList, 0.61)
+engine	0x3f5170	_Z23Host_CanChangeTimescalev	symbols-corrections.md (bms-engine-r3 fb0fc062): ours 80 vs 73 B (was unnamed)
+engine	0x3115e0	_Z22SaveReadNameAndCommentPvPciS0_i	symbols-corrections.md (bms-engine-r3 a009394f): the free function in its obj_e3r/cl_main.o passes here (CSaveRestore's member passes at 0x4074f0)
+engine	0x30d540	_ZL16SaveGameSortFuncPKvS0_	symbols-corrections.md (bms-engine-r3 a009394f): its obj_e3r/cl_main.o passes here (was unnamed)
+engine	0x3ddef0	_Z23Shader_DrawChainsStaticP17IMatRenderContextRK17CMSurfaceSortListi16ERenderDepthMode	symbols-corrections.md (bms-engine-r3 d27f7262): depth-mode signature; its obj_e3r/gl_rsurf.o copy is the same 4096 B, masked bytes differ

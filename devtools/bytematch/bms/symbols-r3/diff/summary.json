@@ -4,50 +4,50 @@
   "own_funcs": 26829,
   "own_bytes": 7467601,
   "old_named": 19486,
-  "new_named": 24401,
+  "new_named": 24410,
   "old_pct_bytes": 74.3,
-  "new_pct_bytes": 88.9,
+  "new_pct_bytes": 89.0,
   "old_pct_bytes_high": 39.9,
-  "new_pct_bytes_high": 67.4,
-  "changed": 1066,
-  "wrong_proven": 666,
+  "new_pct_bytes_high": 67.5,
+  "changed": 1070,
+  "wrong_proven": 672,
   "classes": {
-   "added-proven": 2238,
+   "added-proven": 2248,
    "same-clone-number": 717,
-   "same": 17703,
-   "added": 2812,
-   "renamed-proven": 631,
-   "renamed": 300,
-   "dropped": 100,
-   "dropped-name-moved": 31,
+   "same": 17699,
+   "added": 2809,
+   "renamed-proven": 638,
+   "renamed": 299,
+   "dropped": 99,
+   "dropped-name-moved": 30,
    "dropped-by-correction": 4
   },
   "class_bytes": {
-   "added-proven": 546542,
+   "added-proven": 550634,
    "same-clone-number": 174207,
-   "same": 5148888,
-   "added": 607290,
-   "renamed-proven": 93863,
-   "renamed": 68234,
-   "dropped": 50944,
-   "dropped-name-moved": 9791,
+   "same": 5147776,
+   "added": 607011,
+   "renamed-proven": 100452,
+   "renamed": 68002,
+   "dropped": 45761,
+   "dropped-name-moved": 9729,
    "dropped-by-correction": 2957
   },
   "old_label_check_vs_proven": {
-   "high:agree": 9448,
+   "high:agree": 9444,
    "medium:agree": 2185,
    "medium:wrong": 205,
-   "high:wrong": 239,
-   "low:wrong": 187,
+   "high:wrong": 243,
+   "low:wrong": 190,
    "low:agree": 449
   },
   "post": {
    "corr-removed": 9,
-   "corr-applied": 69,
-   "corr-moved-away": 13,
-   "corr-agrees": 3,
-   "thunk-same": 1620,
-   "thunk-renamed": 67,
+   "corr-applied": 96,
+   "corr-moved-away": 14,
+   "corr-agrees": 4,
+   "thunk-same": 1621,
+   "thunk-renamed": 66,
    "thunk-target-unnamed": 78,
    "thunk-added": 103,
    "alias-skipped": 434
@@ -84,6 +84,110 @@
     "round3": "_ZN20CBlackMesaBaseWeapon6ReloadEv",
     "round3_method": "srv-pool",
     "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x2b22c0",
+    "correction": "_ZN10CUtlVectorI15LensflareData_t10CUtlMemoryIS0_iEE12InsertBeforeEiRKS0_",
+    "source": "hand.tsv: symbols-corrections.md (bms-ccl-shared c38905c9, f5ad602c): ours (obj_ccls/lensflare.o) passes here",
+    "round3": "_ZN10CUtlVectorI13maplist_map_t10CUtlMemoryIS0_iEE12InsertBeforeEiRKS0_",
+    "round3_method": "srv-pool",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x30a650",
+    "correction": "_ZN12C_BaseEntity29PhysicsMarkEntitiesAsTouchingEPS_R10CGameTrace",
+    "source": "hand.tsv: symbols-corrections.md (bms-ccl-world-b 744fd6e0): the client class (ours 362 vs 435 B)",
+    "round3": "_ZN11CBaseEntity29PhysicsMarkEntitiesAsTouchingEPS_R10CGameTrace",
+    "round3_method": "srv-pool",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x30a810",
+    "correction": "_ZN12C_BaseEntity40PhysicsMarkEntitiesAsTouchingEventDrivenEPS_R10CGameTrace",
+    "source": "hand.tsv: symbols-corrections.md (bms-ccl-world-b 744fd6e0): the client class (ours 385 vs 399 B)",
+    "round3": "_ZN11CBaseEntity40PhysicsMarkEntitiesAsTouchingEventDrivenEPS_R10CGameTrace",
+    "round3_method": "srv-pool",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x409c90",
+    "correction": "_Z35ProxyUI_ReleaseCharacterPreviewDatav",
+    "source": "hand.tsv: symbols-corrections.md (bms-ccl-hud db2536de): ours (TU 276) passes here (was MaterialSystem_DestroySortinfo, srv-pool)",
+    "round3": "_Z30MaterialSystem_DestroySortinfov",
+    "round3_method": "srv-pool",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x423b50",
+    "correction": "_ZN23CBlackMesaLoadFadePanel15GetLoadFadeTimeEv",
+    "source": "hand.tsv: symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f): ccl-hud's TU 288 member passes here (was the free GetLoadFadeTime)",
+    "round3": "_Z15GetLoadFadeTimev",
+    "round3_method": "cref-exact",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x40b8e0",
+    "correction": "_ZN16ProxyGameConsole16IsConsoleVisibleEv",
+    "source": "hand.tsv: symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here",
+    "round3": "_ZN12CGameConsole16IsConsoleVisibleEv",
+    "round3_method": "cref-exact",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x40b900",
+    "correction": "_ZN16ProxyGameConsoleD2Ev",
+    "source": "hand.tsv: symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here",
+    "round3": "_ZN12CGameConsoleD2Ev",
+    "round3_method": "cref-exact",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x40b940",
+    "correction": "_ZN16ProxyGameConsoleD0Ev",
+    "source": "hand.tsv: symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here",
+    "round3": "_ZN12CGameConsoleD0Ev",
+    "round3_method": "cref-exact",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x40b980",
+    "correction": "_ZN16ProxyGameConsole8ActivateEv",
+    "source": "hand.tsv: symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here",
+    "round3": "_ZN12CGameConsole8ActivateEv",
+    "round3_method": "cref-exact",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x40b9b0",
+    "correction": "_ZN16ProxyGameConsole4HideEv",
+    "source": "hand.tsv: symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here",
+    "round3": "_ZN12CGameConsole4HideEv",
+    "round3_method": "cref-exact",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x40b9e0",
+    "correction": "_ZN16ProxyGameConsole5ClearEv",
+    "source": "hand.tsv: symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here",
+    "round3": "_ZN12CGameConsole5ClearEv",
+    "round3_method": "cref-exact",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x40ba30",
+    "correction": "_ZN16ProxyGameConsole14ConsoleState_tC2EPS_",
+    "source": "hand.tsv: symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here",
+    "round3": "_ZN12CGameConsole14ConsoleState_tC2EPS_",
+    "round3_method": "cref-exact",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x40ba50",
+    "correction": "_ZN16ProxyGameConsoleC2Ev",
+    "source": "hand.tsv: symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here; the TU's static initializer calls it",
+    "round3": "_ZN12CGameConsoleC2Ev",
+    "round3_method": "cref-exact",
+    "why": "byte-proven round-3 name differs"
    }
   ]
  },
@@ -92,55 +196,71 @@
   "own_funcs": 18012,
   "own_bytes": 5657157,
   "old_named": 16409,
-  "new_named": 17117,
+  "new_named": 17112,
   "old_pct_bytes": 90.8,
-  "new_pct_bytes": 93.4,
+  "new_pct_bytes": 93.2,
   "old_pct_bytes_high": 51.9,
-  "new_pct_bytes_high": 67.9,
-  "changed": 214,
-  "wrong_proven": 159,
+  "new_pct_bytes_high": 67.5,
+  "changed": 211,
+  "wrong_proven": 166,
   "classes": {
-   "same-clone-number": 547,
+   "same-clone-number": 550,
    "same": 15648,
-   "added-proven": 406,
-   "added": 321,
-   "renamed-proven": 150,
-   "renamed": 45,
+   "added-proven": 428,
+   "added": 295,
+   "renamed-proven": 156,
+   "renamed": 35,
    "dropped": 10,
-   "dropped-name-moved": 4,
+   "dropped-name-moved": 5,
    "dropped-by-correction": 5
   },
   "class_bytes": {
-   "same-clone-number": 106407,
-   "same": 4969332,
-   "added-proven": 104060,
-   "added": 44534,
-   "renamed-proven": 33764,
-   "renamed": 23446,
+   "same-clone-number": 115302,
+   "same": 4957407,
+   "added-proven": 105199,
+   "added": 34821,
+   "renamed-proven": 38507,
+   "renamed": 21658,
    "dropped": 3498,
-   "dropped-name-moved": 1012,
+   "dropped-name-moved": 1087,
    "dropped-by-correction": 31
   },
   "old_label_check_vs_proven": {
-   "high:agree": 10722,
-   "medium:agree": 1210,
-   "low:agree": 259,
-   "low:wrong": 59,
+   "high:agree": 10729,
+   "medium:agree": 1284,
+   "low:agree": 342,
+   "low:wrong": 55,
    "high:wrong": 69,
-   "medium:wrong": 22
+   "medium:wrong": 32
   },
   "post": {
-   "corr-agrees": 3,
+   "corr-applied": 26,
+   "corr-agrees": 1,
    "corr-removed": 5,
-   "corr-applied": 19,
    "corr-moved-away": 1,
-   "thunk-same": 483,
-   "thunk-renamed": 45,
+   "thunk-same": 486,
+   "thunk-renamed": 42,
    "thunk-added": 6,
    "thunk-target-unnamed": 3,
-   "alias-skipped": 460
+   "alias-skipped": 458
   },
   "conflicts": [
+   {
+    "addr": "0x5341f0",
+    "correction": "_ZL18gameui_allowescapeRK8CCommand",
+    "source": "hand.tsv: symbols-corrections.md (bms-engine-r3 25482a1a)",
+    "round3": "_ZL24gameui_allowescapetoshowRK8CCommand",
+    "round3_method": "cref-exact",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x534130",
+    "correction": "_ZL20gameui_preventescapeRK8CCommand",
+    "source": "hand.tsv: symbols-corrections.md (bms-engine-r3 25482a1a)",
+    "round3": "_ZL26gameui_preventescapetoshowRK8CCommand",
+    "round3_method": "cref-exact",
+    "why": "byte-proven round-3 name differs"
+   },
    {
     "addr": "0x4098c0",
     "correction": "_Z11DataMapInitI11GAME_HEADEREP9datamap_tPT_",
@@ -387,7 +507,8 @@
    "medium:wrong": 5
   },
   "post": {
-   "thunk-same": 11
+   "thunk-same": 11,
+   "alias-skipped": 162
   },
   "conflicts": []
  },
@@ -528,7 +649,8 @@
    "thunk-same": 153,
    "thunk-renamed": 79,
    "thunk-target-unnamed": 334,
-   "thunk-added": 418
+   "thunk-added": 418,
+   "alias-skipped": 30
   },
   "conflicts": []
  },
@@ -545,19 +667,19 @@
   "changed": 60,
   "wrong_proven": 54,
   "classes": {
+   "same-clone-number": 76,
    "same": 2356,
    "added": 163,
    "added-proven": 219,
    "renamed-proven": 54,
-   "same-clone-number": 76,
    "renamed": 6
   },
   "class_bytes": {
-   "same": 636988,
+   "same-clone-number": 19046,
+   "same": 637358,
    "added": 15557,
    "added-proven": 29080,
    "renamed-proven": 7714,
-   "same-clone-number": 19416,
    "renamed": 443
   },
   "old_label_check_vs_proven": {
@@ -569,7 +691,7 @@
    "low:agree": 72
   },
   "post": {
-   "corr-agrees": 374,
+   "corr-agrees": 375,
    "corr-applied": 10,
    "corr-moved-away": 1,
    "thunk-renamed": 8,
@@ -587,32 +709,32 @@
   "new_pct_bytes": 98.3,
   "old_pct_bytes_high": 29.3,
   "new_pct_bytes_high": 67.4,
-  "changed": 32,
+  "changed": 30,
   "wrong_proven": 20,
   "classes": {
    "added-proven": 201,
-   "same": 2832,
+   "same": 2834,
    "added": 69,
    "dropped-by-correction": 2,
    "same-clone-number": 50,
    "renamed-proven": 17,
-   "renamed": 11,
+   "renamed": 9,
    "dropped-name-moved": 1,
    "dropped": 1
   },
   "class_bytes": {
    "added-proven": 168164,
-   "same": 815877,
+   "same": 815889,
    "added": 260970,
    "dropped-by-correction": 10931,
    "same-clone-number": 5507,
    "renamed-proven": 13438,
-   "renamed": 883,
+   "renamed": 871,
    "dropped-name-moved": 108,
    "dropped": 821
   },
   "old_label_check_vs_proven": {
-   "medium:agree": 456,
+   "medium:agree": 458,
    "high:agree": 802,
    "low:agree": 73,
    "medium:wrong": 5,
@@ -621,8 +743,8 @@
   },
   "post": {
    "corr-agrees": 234,
-   "corr-applied": 16,
-   "corr-moved-away": 3,
+   "corr-applied": 18,
+   "corr-moved-away": 4,
    "corr-removed": 3,
    "thunk-same": 13,
    "alias-skipped": 2
@@ -729,19 +851,19 @@
   "wrong_proven": 14,
   "classes": {
    "same": 1339,
-   "added": 6,
+   "added": 7,
    "same-clone-number": 46,
    "renamed-proven": 13,
-   "added-proven": 38,
+   "added-proven": 37,
    "dropped-name-moved": 1,
    "renamed": 1
   },
   "class_bytes": {
    "same": 504111,
-   "added": 380,
+   "added": 385,
    "same-clone-number": 14085,
    "renamed-proven": 2573,
-   "added-proven": 15156,
+   "added-proven": 15151,
    "dropped-name-moved": 108,
    "renamed": 7
   },
@@ -753,11 +875,11 @@
    "low:wrong": 3
   },
   "post": {
-   "corr-agrees": 17,
-   "corr-applied": 6,
+   "corr-agrees": 18,
+   "corr-applied": 5,
    "corr-moved-away": 1,
    "thunk-same": 11,
-   "alias-skipped": 6
+   "alias-skipped": 4
   },
   "conflicts": [
    {

@@ -27,6 +27,12 @@ MAPS = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286'
 FN = os.path.join(HERE, '..', 'linux', 'fnmatch_named.py')
 PY = sys.executable
 INT3 = 'bms-int-3'
+# Integration 3's objects and makefiles (638ad20a), copied before integration 4 reused its worktree.
+INT3_TREE = '/Volumes/Expansion/mac-ports/blackmesa-work/symbols-r3/int3snap/tree'
+# Integration 3's last merge of every lane head (catch-up round 2): an owner-lane object older than this
+# carries source integration 3 already has, so integration 3's build of the file is preferred.
+INT3_MERGED = 1795062600     # 2026-11-18 22:30 local
+MAP_TAGS = [t for t in os.environ.get('STRICT_MAPS', 'r3c r3b r3').split()]
 
 # module: retail binary, (projdir, makefile), name map (None: the retail .symtab), engine variant
 MODULES = {
@@ -45,6 +51,10 @@ MODULES = {
                        'vguimatsurface.lnx.map.r3'),
     'inputsystem': ('bin/inputsystem.so', ('inputsystem', 'inputsystem_linux32.mak'), 'inputsystem.lnx.map.r3b'),
 }
+for _m, (_r, _p, _map) in list(MODULES.items()):
+    if _map:
+        _base = _map.rsplit('.', 1)[0]
+        MODULES[_m] = (_r, _p, next((f'{_base}.{t}' for t in MAP_TAGS if os.path.exists(f'{MAPS}/{_base}.{t}')), _map))
 
 # Ownership (COMMON.md Lanes), most specific first.
 SERVER_LISTS = ['world', 'ai', 'npc1', 'npc2', 'weapons', 'weapons2', 'npc3', 'weapons3']   # later lists win
@@ -86,6 +96,7 @@ def worktrees():
             path = line.split(' ', 1)[1]
         elif line.startswith('branch refs/heads/'):
             out[line[len('branch refs/heads/'):]] = path
+    out[INT3] = INT3_TREE
     return out
 
 
@@ -251,12 +262,14 @@ def stage(mods):
                 lane = owner(own, side, src)
                 builder = owner({}, side, pd + '/x.cpp')          # the lane that builds the whole project
                 pick = None
-                for cand_lane in dict.fromkeys([l for l in (lane, builder) if l in wts] + [INT3]):
+                lanes = [l for l in (lane, builder) if l in wts and l != INT3]
+                order = [(l, True) for l in lanes] + [(INT3, False)] + [(l, False) for l in lanes]
+                for cand_lane, fresh in dict.fromkeys(order):
                     best = None
                     found = []
                     for d in objdirs(wts[cand_lane], pd, mod, lib=pd != projdir):
                         p = os.path.join(d, o)
-                        if os.path.exists(p):
+                        if os.path.exists(p) and (not fresh or os.path.getmtime(p) >= INT3_MERGED):
                             found.append((os.path.getmtime(p), p))
                     for _, p in sorted(found, reverse=True):     # lanes are compiling: copy, then check the copy
                         shutil.copy2(p, os.path.join(dst, pd, o))
