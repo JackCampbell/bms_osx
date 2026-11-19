@@ -16,8 +16,9 @@ from elftools.elf.elffile import ELFFile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'client'))
-from fnmatch_client import obj_functions  # noqa: E402
+from fnmatch_client import load_retail, obj_functions, retail_bytes  # noqa: E402
 from objvt import vtables  # noqa: E402
+from scanfn import RETAIL, feats  # noqa: E402
 
 TREE = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
 OBJ = {200: 'hl2_clientmode', 302: 'hud_itempickup', 517: 'hud_chat'}
@@ -90,9 +91,11 @@ def main():
     ap.add_argument('--min', type=int, default=32)
     ap.add_argument('--tu', default='')
     ap.add_argument('--pairs', action='store_true', help='print every pairing, not only the size outliers')
+    ap.add_argument('--scan', action='store_true', help="scanfn.py's call/argument diff for every pairing")
     ap.add_argument('--objdir', default=os.path.join(TREE, 'game', 'client', 'obj_ccl'))
     a = ap.parse_args()
     out = []
+    R = load_retail(RETAIL) if a.scan else None
     rslots = retail_slots()
     allvt = {}
     for fn in sorted(os.listdir(a.objdir)):
@@ -144,7 +147,12 @@ def main():
         for r, f, how in pairs:
             if max(r['size'], f['size']) < a.min:
                 continue
-            if a.pairs:
+            if a.scan:
+                fo, fr = feats(f['code']), feats(retail_bytes(R, int(r['addr'], 16), r['size']))
+                d = ', '.join(f'{k} {fo[k]}/{fr[k]}' for k in sorted(set(fo) | set(fr)) if fo[k] != fr[k])
+                if d:
+                    out.append((tu['link'], 'scan' + how, r['addr'], f['size'], r['size'], f['name'] + ' = ' + d))
+            elif a.pairs:
                 out.append((tu['link'], 'pair' + how, r['addr'], f['size'], r['size'], f['name'] + ' = ' + (r['name'] or '?')))
             elif f['size'] < r['size'] * a.ratio:
                 out.append((tu['link'], 'small' + how, r['addr'], f['size'], r['size'], f['name'] + ' = ' + (r['name'] or '?')))

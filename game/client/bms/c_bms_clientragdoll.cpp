@@ -330,6 +330,31 @@ void C_BlackMesaClientRagdoll::ImpactTrace( trace_t *pTrace, float flDamage, int
 			// apply force where we hit it
 			pPhysicsObject->ApplyForceOffset( dir, hitpos );
 		}
+
+		m_pRagdoll->ResetRagdollSleepAfterTime();
+
+		if ( CanGib() )
+		{
+			SBlackMesaGibCriteria criteria;
+			criteria.m_pEntity = this;
+			criteria.m_flDamage = flDamage;
+			criteria.m_flHealth = m_health - flDamage;
+			criteria.m_bitsDamageType = iDamageType;
+
+			float flHealth = MAX( 0.0f, criteria.m_flHealth );
+			if ( fabs( flHealth - m_health ) > FLT_EPSILON )
+			{
+				m_health = flHealth;
+			}
+
+			if ( BlackMesaGibManager()->ShouldGib( criteria ) && GibRagdoll( hitpos, dir, 0 ) )
+			{
+				SUB_Remove();
+				return;
+			}
+		}
+
+		ResetBloodPoolThink();
 	}
 	else
 	{
@@ -370,32 +395,32 @@ void C_BlackMesaClientRagdoll::ImpactTrace( trace_t *pTrace, float flDamage, int
 		dir = ClampVectorLength( dir * flForce, 65536.0f );
 
 		pPhysicsObject->ApplyForceOffset( dir, hitpos );
-	}
 
-	m_pRagdoll->ResetRagdollSleepAfterTime();
+		m_pRagdoll->ResetRagdollSleepAfterTime();
 
-	if ( CanGib() )
-	{
-		SBlackMesaGibCriteria criteria;
-		criteria.m_pEntity = this;
-		criteria.m_flDamage = flDamage;
-		criteria.m_flHealth = m_health - flDamage;
-		criteria.m_bitsDamageType = iDamageType;
-
-		float flHealth = MAX( 0.0f, criteria.m_flHealth );
-		if ( fabs( flHealth - m_health ) > FLT_EPSILON )
+		if ( CanGib() )
 		{
-			m_health = flHealth;
+			SBlackMesaGibCriteria criteria;
+			criteria.m_pEntity = this;
+			criteria.m_flDamage = flDamage;
+			criteria.m_flHealth = m_health - flDamage;
+			criteria.m_bitsDamageType = iDamageType;
+
+			float flHealth = MAX( 0.0f, criteria.m_flHealth );
+			if ( fabs( flHealth - m_health ) > FLT_EPSILON )
+			{
+				m_health = flHealth;
+			}
+
+			if ( BlackMesaGibManager()->ShouldGib( criteria ) && GibRagdoll( hitpos, dir, 0 ) )
+			{
+				SUB_Remove();
+				return;
+			}
 		}
 
-		if ( BlackMesaGibManager()->ShouldGib( criteria ) && GibRagdoll( hitpos, dir, 0 ) )
-		{
-			SUB_Remove();
-			return;
-		}
+		ResetBloodPoolThink();
 	}
-
-	ResetBloodPoolThink();
 }
 
 void C_BlackMesaClientRagdoll::ClientThink( void )
