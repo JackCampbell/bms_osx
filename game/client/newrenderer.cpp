@@ -3239,3 +3239,49 @@ void CNewRenderer::GetLightPreset( const char *pszName, color32 *pColor, float *
 	if ( pStyle )
 		*pStyle = 0;
 }
+
+void CNewRenderer::UpdateWholeSceneStats()
+{
+	static ConVarRef nr_fps_spam( "nr_fps_spam" );
+	static NRPerfStats_t s_Stats( "WholeScene" );
+	s_Stats.End();
+	if ( nr_fps_spam.GetInt() > 0 )
+		DevMsg( " %s - ms : %g  Avg: %g \n", s_Stats.m_szName, s_Stats.m_flLast, s_Stats.m_flAvg );
+	s_Stats.Start();
+}
+
+void CNewRenderer::RenderFlashlightShadowMap()
+{
+	newLightShadowFace_t &face = m_SpotLight1068.m_Face;
+	if ( face.m_nShadowType == NEWLIGHT_SHADOW_NONE )
+		return;
+
+	CMatRenderContextPtr pRenderContext( materials );
+
+	CViewSetup shadowView;
+	Vector4D vecRect = face.m_vecUnknown4c;
+	int nSize = ( vecRect.z - vecRect.x ) * 1024.0f;
+	shadowView.x = vecRect.x * 1024.0f;
+	shadowView.y = vecRect.y * 1024.0f;
+	shadowView.width = nSize;
+	shadowView.height = nSize;
+	shadowView.m_flAspectRatio = 1.0f;
+	shadowView.origin = face.m_vecOrigin;
+	shadowView.angles = face.m_angAngles;
+	shadowView.fov = face.m_flParams[6];
+	shadowView.zNear = face.m_flParams[4];
+	shadowView.zFar = face.m_flParams[5];
+	shadowView.m_bDoBloomAndToneMapping = false;
+
+	float flDepthBias = face.m_flParams[1];
+	float flSlopeBias = face.m_flParams[2];
+	if ( nr_shadow_biasoverwrite.GetInt() )
+	{
+		flDepthBias = nr_shadow_biasdepth.GetFloat();
+		flSlopeBias = nr_shadow_biasslope.GetFloat();
+	}
+	pRenderContext->SetShadowDepthBiasFactors( flSlopeBias, flDepthBias );
+	pRenderContext->CullMode( MATERIAL_CULLMODE_CCW );
+	view->UpdateDeferredShadowDepthTexture( m_ShadowMapFlashlightRT, m_ShadowMapFlashlight, shadowView, true, true, true, false, true, true, false, true );
+	pRenderContext->Flush( false );
+}

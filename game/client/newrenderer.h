@@ -536,6 +536,12 @@ public:
 	// Per-view gbuffer state and visible light lists (CDepthViewNew::Draw)
 	void	UpdatePerCamera( CBase3dView *pView, const CViewSetup &view, bool bMainView );
 
+	// Frame time between two calls ("WholeScene"), printed when nr_fps_spam > 0
+	static void UpdateWholeSceneStats();
+
+	// Flashlight shadow map (IViewRender::UpdateDeferredShadowDepthTexture)
+	void	RenderFlashlightShadowMap();
+
 private:
 	friend class CNewPostProcess;
 
