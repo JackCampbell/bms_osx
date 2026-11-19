@@ -295,8 +295,13 @@ public:
     static inline IVP_FLOAT fast_approx_asin(IVP_FLOAT angle);   //   "
     static inline IVP_FLOAT fast_anywhere_asin(IVP_FLOAT angle); //   "
 
+#if defined(IVP_PIII)
+    static inline IVP_FLOAT isqrt_float(IVP_FLOAT quad){ return __builtin_ia32_rsqrtf( quad ); }
+    static inline IVP_DOUBLE isqrt_double(IVP_DOUBLE quad){ return 1.0f / ::sqrt(quad); }
+#else
     static IVP_FLOAT isqrt_float(IVP_FLOAT quad); //   "
     static IVP_DOUBLE isqrt_double(IVP_DOUBLE quad); //   "
+#endif
 
     static inline int int_div_2(int a); //workaround for compiler bug in CodeWarrior1.6
 

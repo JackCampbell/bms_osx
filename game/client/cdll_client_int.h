@@ -157,7 +157,7 @@ const char *GetMaterialNameFromIndex( int nIndex );
 //-----------------------------------------------------------------------------
 // Precache-related methods for particle systems
 //-----------------------------------------------------------------------------
-void PrecacheParticleSystem( const char *pParticleSystemName );
+int PrecacheParticleSystem( const char *pParticleSystemName );
 int GetParticleSystemIndex( const char *pParticleSystemName );
 const char *GetParticleSystemNameFromIndex( int nIndex );
 
