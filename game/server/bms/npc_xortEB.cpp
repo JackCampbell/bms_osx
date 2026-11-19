@@ -2524,6 +2524,7 @@ int CNPC_XortEB::SelectSchedule( void )
 		if ( HasCondition( COND_XORTEB_CAN_SEARCH_FOR_HEAL ) )
 			return SCHED_XORTEB_RUN_TO_HEAL_NODE;
 
+		BehaviorSelectSchedule();
 		return BaseClass::SelectSchedule();
 	}
 
