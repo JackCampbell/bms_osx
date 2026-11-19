@@ -1208,40 +1208,45 @@ struct GPU_GBCsmData_t
 	float m_flData11;
 };
 
+// Member types follow retail's two copies: CShaderAPIDx8::SetGBufferState assigns
+// the four matrices through VMatrix::operator= and the Vectors with float moves,
+// the copy constructor (CShaderAPIEmpty::GetGBufferState) moves both as dwords.
+// 0x80-0x33f is the current deferred light (the client copies its
+// newLightShaderData_t there); gblight uploads 0xa0-0x3df as 52 pixel constants.
 struct GPU_GBufferState_t
 {
-	int m_nData0[16];
-	int m_nData1[16];
-	int m_nLight0[3];
-	float m_flLight0;
-	int m_nLight1[3];
-	float m_flLight1;
-	int m_nLight2[3];
-	float m_flLight2;
-	int m_nLight3[3];
-	float m_flLight3;
-	int m_nLight4[3];
-	float m_flLight4;
-	int m_nLight5[3];
-	float m_flLight5;
-	Vector4D m_vecData0;
-	Vector4D m_vecData1;
 	VMatrix m_matData0;
-	VMatrix m_matData1[6];
-	Vector4D m_vecData2[6];
-	int m_nData2[6];
-	float m_flData0;
-	float m_flData1;
-	float m_flData2;
-	float m_flData3;
+	VMatrix m_matWorldToProjection;			// CNewRenderer::UpdatePerCamera
+	Vector m_vecLightCenter;
+	float m_flLight0;
+	Vector m_vecLightExtents;
+	float m_flLight1;
+	Vector m_vecLightOrigin;
+	float m_flLightRange;
+	Vector m_vecLightColor;					// color * intensity
+	float m_flLightSpecMul;
+	Vector m_vecLightAmbient;
+	float m_flLightCosInner;				// spot: cos( inner angle / 2 )
+	Vector m_vecLightDirection;
+	float m_flLightCosOuter;				// spot: cos( outer angle / 2 )
+	Vector4D m_vecLightData0;
+	Vector4D m_vecLightCookieFrame;			// u, v offset, frame u, v size
+	VMatrix m_matLightCookie;
+	VMatrix m_matLightShadow[6];
+	Vector4D m_vecLightShadowRect[6];		// shadow atlas UV rect; [0] is also the copy shaders' viewport rect
+	float m_flLightShadowRadius[6];
+	float m_flLightAngularFalloff;
+	float m_flLightNormalBias;
+	float m_flInvViewWidth;
+	float m_flInvViewHeight;
 	float m_flData4;
 	float m_flData5;
-	int m_nData3[3];
-	float m_flData6;
-	int m_nData4[16];
-	int m_nData5[16];
-	bool m_bData0;
-	int m_nData6;
+	Vector m_vecCameraOrigin;
+	float m_flInvShadowAtlasSize;
+	VMatrix m_matProjectionToWorld;
+	VMatrix m_matData1;
+	bool m_bEnabled;						// CNewRenderer::EnableGBuffer / DisableGBuffer
+	int m_nShadowFilterQuality;				// nr_shadow_filter_quality
 };
 
 struct GPU_GodRayState_t
@@ -1250,8 +1255,8 @@ struct GPU_GodRayState_t
 
 	float m_flDepth;				// projected depth of the light, 1 for directional rays
 	int m_nData0[6];
-	int m_nSampleCount;				// np_gr_quality_sample_count
-	bool m_bWorldSpace;
+	int _nBlurSampleCombo;			// np_gr_quality_sample_count
+	bool bWorldSpace;
 	VMatrix m_matWorldSpace;		// disk placement of world-space point rays
 	VMatrix m_matWorldToProjection;
 	float m_flData1;
