@@ -26,6 +26,19 @@ extern ConVar hidehud;
 
 using namespace vgui;
 
+// ClientModeBlackMesaNormal (init_0200) flag: the HUD draws unlit '0' digits behind the numbers
+static inline bool HudDrawsDigitBackground()
+{
+	return *( (bool *)GetClientModeNormal() + 0x824 );
+}
+
+// C_BasePlayer::m_ArmorValue (DT_LocalPlayerExclusive, +0x1330) is private in this tree's c_baseplayer.h;
+// request ccl-hud-baseplayer-armorvalue asks for Crowbar's public accessor
+FORCEINLINE int GetPlayerArmorValue( C_BasePlayer *pPlayer )
+{
+	return *(int *)( (char *)pPlayer + 0x1330 );
+}
+
 class CHudArmor : public CHudElement, public vgui::EditablePanel
 {
 	DECLARE_CLASS_SIMPLE( CHudArmor, vgui::EditablePanel );
@@ -47,6 +60,54 @@ protected:
 
 private:
 	friend void HudArmorBootUp();
+
+	void UpdateTeamColors()
+	{
+		C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
+		Color clr;
+		if ( pPlayer )
+		{
+			pPlayer->GetTeamColor( clr );
+			m_cTextFGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cTextFGColor.a() );
+			m_cTextBGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cTextBGColor.a() );
+			m_cNormalTextFGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cNormalTextFGColor.a() );
+			m_cNormalBrightTextFGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cNormalBrightTextFGColor.a() );
+			m_cNormalTextBGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cNormalTextBGColor.a() );
+		}
+	}
+
+	void UpdateArmor( int nArmor )
+	{
+		nArmor = Max( nArmor, 0 );
+
+		vgui::AnimationController *pController = vgui::GetAnimationController();
+		pController->StopAnimationSequence( this, "TextFGColor" );
+		pController->StopAnimationSequence( this, "TextBGColor" );
+
+		if ( nArmor < m_nWarnIfLessThan )
+		{
+			if ( nArmor < 1 )
+			{
+				Color clrNone( 0, 0, 0, 0 );
+				pController->RunAnimationCommand( this, "TextFGColor", clrNone, 0.0f, 1.0f, AnimationController::INTERPOLATOR_BOUNCE );
+				pController->RunAnimationCommand( this, "TextBGColor", clrNone, 0.0f, 1.0f, AnimationController::INTERPOLATOR_BOUNCE );
+			}
+			else
+			{
+				pController->RunAnimationCommand( this, "TextFGColor", m_cWarnBrightTextFGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+				pController->RunAnimationCommand( this, "TextFGColor", m_cWarnTextFGColor, 0.1f, 1.2f, AnimationController::INTERPOLATOR_LINEAR );
+				pController->RunAnimationCommand( this, "TextBGColor", m_cWarnTextBGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+			}
+		}
+		else
+		{
+			pController->RunAnimationCommand( this, "TextFGColor", m_cNormalBrightTextFGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
+			pController->RunAnimationCommand( this, "TextFGColor", m_cNormalTextFGColor, 0.3f, 0.75f, AnimationController::INTERPOLATOR_LINEAR );
+			pController->RunAnimationCommand( this, "TextBGColor", m_cNormalTextBGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
+		}
+
+		m_iArmor = nArmor;
+	}
 
 	int		m_iArmor;
 
@@ -89,12 +150,26 @@ void HudArmorBootUp()
 
 void CHudArmor::Reset()
 {
-	m_iArmor = 0;
+	if ( g_pGameRules && g_pGameRules->IsTeamplay() )
+		UpdateTeamColors();
+	else if ( gHUD.m_pHudLayout && gHUD.m_pHudLayout->FindKey( "CHudArmor" ) )
+		ApplySettings( gHUD.m_pHudLayout->FindKey( "CHudArmor" ) );
+
+	if ( !g_pGameRules || !g_pGameRules->IsMultiplayer() )
+	{
+		C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+		UpdateArmor( pPlayer ? GetPlayerArmorValue( pPlayer ) : m_iArmor );
+	}
 }
 
 void CHudArmor::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
 	BaseClass::ApplySchemeSettings( pScheme );
+
+	UpdateArmor( m_iArmor );
+
+	if ( g_pGameRules && g_pGameRules->IsTeamplay() )
+		UpdateTeamColors();
 }
 
 void CHudArmor::OnThink()
@@ -145,4 +220,44 @@ void CHudArmor::OnThink()
 
 void CHudArmor::Paint()
 {
+	int nMinDigits = m_nDigits > 0 ? m_nDigits : 1;
+	int nDigits = Max( (int)( log10( (double)m_iArmor ) + 1 ), nMinDigits );
+	int nCharWide = surface()->GetCharacterWidth( m_hFont, '0' );
+	int nTotalWide = nDigits * nCharWide;
+	surface()->DrawSetTextFont( m_hFont );
+
+	if ( HudDrawsDigitBackground() )
+	{
+		surface()->DrawSetTextColor( m_cTextBGColor );
+		int nFontTall = surface()->GetFontTall( m_hFont );
+		int y = ( GetTall() - nFontTall ) / 2;
+		int xDigit = 0;
+		for ( int i = 0; i < nDigits; i++ )
+		{
+			surface()->DrawSetTextPos( xDigit, y );
+			surface()->DrawUnicodeChar( '0' );
+			xDigit += nCharWide;
+		}
+	}
+
+	surface()->DrawSetTextColor( GetFgColor() );
+	wchar_t wszValue[16];
+	_snwprintf( wszValue, ARRAYSIZE( wszValue ), L"%d", m_iArmor );
+	int nWide, nTall;
+	surface()->GetTextSize( m_hFont, wszValue, nWide, nTall );
+	int yText = ( GetTall() - nTall ) / 2;
+	surface()->DrawSetTextColor( m_cTextFGColor );
+	surface()->DrawSetTextPos( nTotalWide - nWide, yText );
+	surface()->DrawUnicodeString( wszValue );
+
+	if ( m_nSuitTextureID >= 0 )
+	{
+		int x = m_iXGap + nTotalWide;
+		int y = ( GetTall() - m_iSuitSize ) / 2;
+		surface()->DrawSetTexture( m_nSuitTextureID );
+		surface()->DrawSetColor( m_cTextBGColor );
+		surface()->DrawTexturedRect( x, y, x + m_iSuitSize, y + m_iSuitSize );
+		surface()->DrawSetColor( m_cTextFGColor );
+		surface()->DrawTexturedRect( x, y, x + m_iSuitSize, y + m_iSuitSize );
+	}
 }
