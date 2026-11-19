@@ -37,3 +37,7 @@
 # CBlackMesaLoadFadePanel's out-of-line virtuals (IsVisible, SetParent, ShowPanel, ApplySchemeSettings, OnThink,
 # PerformLayout, dtors, GetLoadFadeTime) precede its constructors; found by bms-ccl-world-a-r2 (d3c5d314).
 0x423500 0x423b50 288
+# CTE_BrassEjectManager::Name/Shutdown (0x415f00, 0x415f20) are te_brassejectmanager.cpp's (link 281, bms-ccl-npc-weapons,
+# exact there); the manifest appended them to TU 280. Found by the string diff ("TE_BrassEjectManager"): our TU 280
+# functions of the same sizes matched them only with masking, the literal check fails them.
+0x415f00 0x415f30 281

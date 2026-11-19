@@ -6,19 +6,20 @@ usage: tumatch.py [--objdir DIR] [--tu LINK] [--list|--misses] [--json out]
 
 For every retail function of a TU (address, size from manifest-client), the function is "covered"
 when a compiled function of the same size in the TU's object, or a COMDAT in any object of OBJDIR,
-has relocation-masked bytes identical to retail (fnmatch_named's rules). "found" counts the TU
-object's own compiled functions that are byte-exact anywhere in retail .text (name-independent),
-"named" those whose client map name (high confidence, >= 0.9) is exact at the named address.
+passes fnmatch_named.strict_exact (masked bytes, call/data targets and literals; the 06:55 metric).
+"masked" counts the older test (relocation-masked bytes only). "found" counts the TU object's own
+compiled functions that are byte-exact anywhere in retail .text (name-independent), "named" those
+whose client map name (high confidence, >= 0.9) is strictly exact at the named address.
 """
 import argparse, collections, json, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, '..', 'client'))
-from fnmatch_client import load_retail, load_map, obj_functions, retail_bytes, masked_eq, find_all, classify  # noqa: E402
+sys.path.insert(0, os.path.join(HERE, '..', 'linux'))
+from fnmatch_named import load_retail, obj_functions, retail_bytes, masked_eq, find_all, strict_exact  # noqa: E402
 
 TREE = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
 RETAIL = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/client.so'
-MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3'
+MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3b'
 MANIFEST = os.path.join(HERE, '..', 'manifest-client', 'client.manifest.json')
 sys.path.insert(0, HERE)
 from tus import lane_links  # noqa: E402
@@ -68,13 +69,9 @@ def main():
     ap.add_argument('--misses', action='store_true')
     ap.add_argument('--json')
     ap.add_argument('--any', action='store_true', help='count matches from any function of any object')
+    ap.add_argument('--map', default=MAP)
     a = ap.parse_args()
-    R = load_retail(RETAIL)
-    load_map(R, MAP, 0.0)
-    byaddr = {}
-    for n, lst in R['names'].items():
-        for v in lst:
-            byaddr[v[0]] = (n, R['conf'][v])
+    R = load_retail(RETAIL, maps=[a.map], targets=True)
     m = json.load(open(MANIFEST))
     tus = {t['link_index']: t for t in m['tus']}
     apply_boundaries(tus)
@@ -82,7 +79,7 @@ def main():
     for fn in sorted(os.listdir(a.objdir)):
         if fn.endswith('.o'):
             try:
-                objs[fn] = obj_functions(os.path.join(a.objdir, fn))
+                objs[fn] = obj_functions(os.path.join(a.objdir, fn), refs=True)
             except Exception as ex:
                 print(f'skipping {fn}: {ex}', file=sys.stderr)
     comdat = collections.defaultdict(list)
@@ -112,8 +109,15 @@ def main():
             st, who = 'missing', ''
             for objn, f in bysize.get(size, []) + comdat.get(size, []):
                 if masked_eq(rb, f['code'], f['mask']):
-                    st, who = 'exact', (f['name'] if objn == on else f'{objn}:{f["name"]}')
-                    break
+                    nm = f['name'] if objn == on else f'{objn}:{f["name"]}'
+                    if strict_exact(R, f, addr, rb):
+                        st, who = 'exact', nm
+                        break
+                    if st == 'missing':
+                        st, who = 'strict', nm
+            if st != 'missing':
+                c['m'] += 1
+                c['mb'] += size
             c['n'] += 1
             c['b'] += size
             if st == 'exact':
@@ -133,20 +137,22 @@ def main():
             if hi:
                 c['named'] += 1
                 for addr, size in hi:
-                    if size == f['size'] and masked_eq(retail_bytes(R, addr, size), f['code'], f['mask']):
+                    if size == f['size'] and strict_exact(R, f, addr, retail_bytes(R, addr, size)):
                         c['named_x'] += 1
                         break
         tot.update(c)
         full = c['n'] == c['x']
         print(f"{link:4d} {os.path.basename(path)[:44]:44} cov {c['x']:4}/{c['n']:<4} {c['xb']:6}/{c['b']:<6} "
-              f"found {c['found']:3}/{c['own']:<3} named {c['named_x']:3}/{c['named']:<3}{'  FULL' if full else ''}")
+              f"found {c['found']:3}/{c['own']:<3} named {c['named_x']:3}/{c['named']:<3}{'  FULL' if full else ''}"
+              f"{'  (masked %d)' % c['m'] if c['m'] != c['x'] else ''}")
         if a.list or a.misses:
             for r in rows:
                 if a.list or r['status'] != 'exact':
                     print(f"     {r['addr']} {r['size']:6} {r['status']:7} {r['ours'][:50]:50} {r['map'] or ''}")
         out.append(dict(link=link, path=path, counts=dict(c), rows=rows))
     n, x, b, xb = tot['n'], tot['x'], tot['b'], tot['xb']
-    print(f"TOTAL retail coverage {x}/{n} fns ({100.0 * x / max(n, 1):.1f}%) {xb}/{b} B ({100.0 * xb / max(b, 1):.1f}%) | "
+    print(f"TOTAL strict coverage {x}/{n} fns ({100.0 * x / max(n, 1):.1f}%) {xb}/{b} B ({100.0 * xb / max(b, 1):.1f}%) | "
+          f"masked {tot['m']}/{n} {tot['mb']} B | "
           f"found {tot['found']}/{tot['own']} | named-exact {tot['named_x']}/{tot['named']} | "
           f"full TUs {sum(1 for o in out if o['counts']['n'] == o['counts'].get('x', 0))}/{len(out)}")
     if a.json:
