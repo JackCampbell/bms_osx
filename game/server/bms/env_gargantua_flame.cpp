@@ -67,7 +67,7 @@ public:
 	{
 		if ( m_pFlameSound )
 		{
-			CSoundEnvelopeController::GetController().SoundDestroy( m_pFlameSound );
+			CSoundEnvelopeController::GetController().Shutdown( m_pFlameSound );
 			m_pFlameSound = NULL;
 
 			EmitSound( "npc_sounds_gargantua.FlameOff" );
@@ -80,7 +80,7 @@ public:
 	{
 		static ConVarRef sk_gargantua_flame_length( "sk_gargantua_flame_length" );
 
-		if ( !GetOwnerEntity() )
+		if ( !GetParent() )
 		{
 			SetNextThink( TICK_NEVER_THINK );
 			UTIL_Remove( this );
@@ -90,7 +90,7 @@ public:
 		CBaseEntity *pEntity = NULL;
 		while ( ( pEntity = gEntList.FindEntityInSphere( pEntity, GetAbsOrigin(), sk_gargantua_flame_length.GetFloat() ) ) != NULL )
 		{
-			if ( pEntity->m_takedamage == DAMAGE_YES && pEntity != GetOwnerEntity() && pEntity->GetOwnerEntity() != GetOwnerEntity() )
+			if ( pEntity->m_takedamage == DAMAGE_YES && pEntity != GetParent() && pEntity->GetParent() != GetParent() )
 			{
 				ComputeFlameDamage( pEntity );
 			}
@@ -107,7 +107,7 @@ public:
 		AngleVectors( GetAbsAngles(), &vecForward );
 
 		trace_t tr;
-		UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecForward * sk_gargantua_flame_length.GetFloat(), MASK_SOLID, GetOwnerEntity(), COLLISION_GROUP_NONE, &tr );
+		UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecForward * sk_gargantua_flame_length.GetFloat(), MASK_SOLID, GetParent(), COLLISION_GROUP_NONE, &tr );
 
 		Vector vecFlameDir = tr.endpos - tr.startpos;
 		Vector vecFlameCenter = tr.startpos + vecFlameDir * 0.5f;
@@ -121,7 +121,7 @@ public:
 		if ( t <= 0.0f )
 			return;
 
-		UTIL_TraceLine( GetAbsOrigin(), vecTarget, MASK_SOLID, GetOwnerEntity(), COLLISION_GROUP_NONE, &tr );
+		UTIL_TraceLine( GetAbsOrigin(), vecTarget, MASK_SOLID, GetParent(), COLLISION_GROUP_NONE, &tr );
 
 		if ( tr.m_pEnt != pEntity )
 			return;
@@ -143,7 +143,7 @@ public:
 
 		ClearMultiDamage();
 
-		CTakeDamageInfo info( GetOwnerEntity(), GetOwnerEntity(), flDamage, DMG_BURN | DMG_NEVERGIB );
+		CTakeDamageInfo info( GetParent(), GetParent(), flDamage, DMG_BURN | DMG_NEVERGIB );
 		info.SetDamagePosition( tr.endpos );
 		info.SetDamageForce( vecFlameDir );
 
