@@ -5,7 +5,8 @@
 # bms-headers-r2 session 9), the .s is assembled by the i386 image's `as` (retail's relaxation).
 # usage: cvvar.sh <snapshot> <projdir> <makefile> <outdir> <variant dir> <variants> <basename>...
 #   variants: comma list; "base" uses the snapshot's header, any other name mounts <variant dir>/<name>.h
-#   read-only over public/tier1/convar.h. One container per variant (PCH rebuilt per variant).
+#   read-only over public/tier1/convar.h, or, if <variant dir>/<name>.mounts exists, each of its
+#   "<host file> <tree-relative path>" lines. One container per variant (PCH rebuilt per variant).
 # Writes <outdir>/<variant>/<b>.s and <b>.o; existing .s files are kept. Env: CPUS (2), PAR (2).
 set -uo pipefail
 W=$(cd "$1" && pwd); PROJ=$2; MAK=$3; OUT=$(mkdir -p "$4" && cd "$4" && pwd); VD=$(cd "$5" && pwd); VARS=$6; shift 6
@@ -52,7 +53,11 @@ for v in "${vlist[@]}"; do
   [ ${#jobs[@]} -gt 0 ] || continue
   printf '%s\n' "${jobs[@]}" > "$OUT/$v/.jobs"
   mounts=(-v "$W":/workspace/src:ro -v "$OUT":/out)
-  [ "$v" = base ] || mounts+=(-v "$VD/$v.h":/workspace/src/public/tier1/convar.h:ro)
+  if [ -f "$VD/$v.mounts" ]; then
+    while read -r host rel; do [ -n "$host" ] && mounts+=(-v "$host":/workspace/src/$rel:ro); done < "$VD/$v.mounts"
+  elif [ "$v" != base ]; then
+    mounts+=(-v "$VD/$v.h":/workspace/src/public/tier1/convar.h:ro)
+  fi
   [ -f "$W/devtools/bytematch/bms/linux/fake_cpuinfo" ] && mounts+=(-v "$W/devtools/bytematch/bms/linux/fake_cpuinfo":/proc/cpuinfo:ro)
   echo "== $v ${#jobs[@]} TUs $(date +%T)"
   docker run --rm --name "tier-cv-$v-$$" --cpus "${CPUS:-2}" --platform linux/amd64 "${mounts[@]}" \
