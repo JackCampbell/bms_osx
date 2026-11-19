@@ -186,7 +186,45 @@ bool CTraceFilterChopper::ShouldHitEntity( IHandleEntity *pServerEntity, int con
 
 void CNPC_Apache::Spawn()
 {
+	Precache();
+	SetModel( "models/props_vehicles/apache.mdl" );
+
 	BaseClass::Spawn();
+
+	SetDistLook( 8000 );
+	SetFarthestPathDist( 8000 );
+
+	m_iHealth = HasSpawnFlags( 1 << 20 ) ? sk_apache_boss_stage_0_health.GetFloat() : sk_apache_health.GetFloat();
+
+	InitPathingData( 128, 128, 800 );
+	NPCInit();
+
+	m_MuzzleParticle.AttachTo( this, "muzzle" );
+	GetShotRegulator()->SetBurstInterval( 0.025f, 0.035f );
+
+	if ( !HasSpawnFlags( 1 << 19 ) && gpGlobals->eLoadType == MapLoad_Transition && m_iDamageLevel < m_sDamageTransition )
+	{
+		m_iDamageLevel = m_sDamageTransition;
+	}
+
+	if ( !m_pGunFiringSound )
+	{
+		CPASAttenuationFilter filter( this, 0.8f );
+		m_pGunFiringSound = CSoundEnvelopeController::GetController().SoundCreate( filter, entindex(), "NPC_Apache.FireGun" );
+		CSoundEnvelopeController::GetController().Play( m_pGunFiringSound, 0.0f, 100 );
+	}
+
+	m_nBossStage = 0;
+	m_nGunState = 0;
+	if ( m_nRocketState != 0 )
+	{
+		m_nRocketState = 0;
+		UpdateWarningLights( m_nRocketState );
+	}
+	m_iRocketBarrageShots = 0;
+
+	CreateWarningLight( 0, "lightpodl" );
+	CreateWarningLight( 1, "lightpodr" );
 }
 
 void CNPC_Apache::Precache()
