@@ -567,6 +567,8 @@ private:
 	bool	AllocPointShadowSlots( newLightPoint_t *pLight, int nSlots );
 	bool	FreePointShadowSlots( newLightPoint_t *pLight );
 
+public:
+
 	int			m_nNerf4Ways;					// 0xc
 	int			m_nGbufferOnSecondaryCams;		// 0x10
 	int			m_nGbufferOnRefractions;		// 0x14

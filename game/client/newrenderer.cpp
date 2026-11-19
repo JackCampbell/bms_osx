@@ -218,6 +218,39 @@ CNewRenderer::~CNewRenderer()
 	m_bUnknown416 = false;
 }
 
+static void nr_debug_print_shadow_slots_info( const CCommand &args )
+{
+	Msg( "\n ************* SHADOW MAP SLOTS INFO - Advance MODE ******************** \n" );
+	for ( int i = 0; i < g_NewRenderer.m_PointLights.Count(); i++ )
+	{
+		newLightPoint_t *pLight = g_NewRenderer.m_PointLights[i];
+		Msg( "\nPoint(%d) ShadowEnabled( %d, %d, %d, %d, %d, %d ), ShadowNums - %d, %d, %d, %d, %d, %d, Name- %s(%g, %g, %g)", i,
+			pLight->m_Faces[0].m_nShadowType > NEWLIGHT_SHADOW_NONE, pLight->m_Faces[1].m_nShadowType > NEWLIGHT_SHADOW_NONE,
+			pLight->m_Faces[2].m_nShadowType > NEWLIGHT_SHADOW_NONE, pLight->m_Faces[3].m_nShadowType > NEWLIGHT_SHADOW_NONE,
+			pLight->m_Faces[4].m_nShadowType > NEWLIGHT_SHADOW_NONE, pLight->m_Faces[5].m_nShadowType > NEWLIGHT_SHADOW_NONE,
+			pLight->m_Faces[0].m_nIndex, pLight->m_Faces[1].m_nIndex, pLight->m_Faces[2].m_nIndex,
+			pLight->m_Faces[3].m_nIndex, pLight->m_Faces[4].m_nIndex, pLight->m_Faces[5].m_nIndex,
+			pLight->m_pOwner ? (const char *)pLight->m_pOwner + 0x1040 : "No_name_PointL",
+			pLight->m_vecOrigin.x, pLight->m_vecOrigin.y, pLight->m_vecOrigin.z );
+	}
+	Msg( "\n\n" );
+	for ( int i = 0; i < g_NewRenderer.m_SpotLights.Count(); i++ )
+	{
+		newLightSpot_t *pLight = g_NewRenderer.m_SpotLights[i];
+		Msg( "\nSpot(%d) ShadowsEnabled( %d ), ShadowIndices - %d, Name- %s(%g, %g, %g)", i,
+			pLight->m_Face.m_nShadowType > NEWLIGHT_SHADOW_NONE, pLight->m_Face.m_nIndex,
+			pLight->m_pOwner ? (const char *)pLight->m_pOwner + 0xd00 : "No_name_PointL",
+			pLight->m_vecOrigin.x, pLight->m_vecOrigin.y, pLight->m_vecOrigin.z );
+	}
+	Msg( "\n ******************************************************** \n\n" );
+	Msg( "\n ************* SHADOW MAP SLOTS INFO ******************** \n" );
+	Msg( "\nShadowMap Atlas Size - %d X %d", g_NewRenderer.m_nShadowAtlasWidth, g_NewRenderer.m_nShadowAtlasHeight );
+	Msg( "\nShadowMapSlots FREE High %d out of 48", g_NewRenderer.m_FreeShadowSlotsHigh.Count() );
+	Msg( "\nShadowMapSlots FREE Medium %d out of 48", g_NewRenderer.m_FreeShadowSlotsMedium.Count() );
+	Msg( "\nShadowMapSlots FREE Low %d out of 47 \n", g_NewRenderer.m_FreeShadowSlotsLow.Count() );
+	Msg( "\n ******************************************************** \n" );
+}
+
 bool CNewRenderer::Init()
 {
 	DevMsg( "CNewRenderer::Init\n" );
@@ -335,11 +368,11 @@ void CNewRenderer::DisableGBuffer()
 	pRenderContext->SetGBufferState( m_GBufferState );
 }
 
-static QAngle GetCubeFaceAngles( int nFace )
+QAngle GetCubeFaceAngles( int nFace )
 {
 	switch ( nFace )
 	{
-	default:
+	case 0:
 		return QAngle( 0.0f, 0.0f, 0.0f );
 	case 1:
 		return QAngle( 0.0f, 180.0f, 0.0f );
@@ -351,7 +384,35 @@ static QAngle GetCubeFaceAngles( int nFace )
 		return QAngle( -90.0f, 0.0f, 0.0f );
 	case 5:
 		return QAngle( 90.0f, 0.0f, 0.0f );
+	default:
+		return QAngle( 0.0f, 0.0f, 0.0f );
 	}
+}
+
+void GetNewStyleAttenuation( float fFiftyPercentDistance, float fZeroPercentDistance, float *pAttenuation1, float *pAttenuation2, float *pAttenuation0 )
+{
+	// new style storing 50% and 0% distances
+	float d50=fFiftyPercentDistance;
+	float d0=fZeroPercentDistance;
+	if (d0<d50)
+	{
+		// !!warning in lib code???!!!
+		Warning("light has _fifty_percent_distance of %f but no zero_percent_distance\n",d50);
+		d0=2.0*d50;
+	}
+	float a=0,b=1,c=0;
+	if (! SolveInverseQuadraticMonotonic(0,1.0,d50,2.0,d0,256.0,a,b,c))
+	{
+		Warning("can't solve quadratic for light %f %f\n",d50,d0);
+	}
+	float v50=c+d50*(b+d50*a);
+	float scale=2.0/v50;
+	a*=scale;
+	b*=scale;
+	c*=scale;
+	*pAttenuation2=a;
+	*pAttenuation1=b;
+	*pAttenuation0=c;
 }
 
 void CNewRenderer::SetupRendererCaps()
@@ -3102,4 +3163,79 @@ void CNewRenderer::UpdatePerFrame( const CViewSetup &view )
 	s_Stats.End();
 	if ( nr_fps_spam.GetInt() > 0 )
 		DevMsg( " %s - ms : %g  Avg: %g \n", s_Stats.m_szName, s_Stats.m_flLast, s_Stats.m_flAvg );
+}
+
+void CNewRenderer::GetLightPreset( const char *pszName, color32 *pColor, float *pIntensity, int *pStyle )
+{
+	static Color s_DefaultColor( 255, 0, 255, 255 );
+
+	if ( m_pLightPresets )
+	{
+		KeyValues *pPreset = m_pLightPresets->FindKey( pszName );
+		if ( pPreset )
+		{
+			if ( pColor )
+			{
+				KeyValues *pKey = pPreset->FindKey( "color" );
+				if ( pKey )
+					*reinterpret_cast< Color * >( pColor ) = pKey->GetColor();
+				else
+					*reinterpret_cast< Color * >( pColor ) = s_DefaultColor;
+			}
+			if ( pIntensity )
+			{
+				KeyValues *pKey = pPreset->FindKey( "intensity" );
+				if ( pKey )
+					*pIntensity = pKey->GetFloat();
+				else
+					*pIntensity = 2048.0f;
+			}
+			if ( pStyle )
+			{
+				KeyValues *pKey = pPreset->FindKey( "style" );
+				if ( pKey )
+				{
+					const char *pszStyle = pKey->GetString();
+					if ( !stricmp( "NORMAL", pszStyle ) )
+						*pStyle = 0;
+					else if ( !stricmp( "FLICKER", pszStyle ) )
+						*pStyle = 1;
+					else if ( !stricmp( "SLOW STRONG PULSE", pszStyle ) )
+						*pStyle = 2;
+					else if ( !stricmp( "CANDLE 1", pszStyle ) )
+						*pStyle = 3;
+					else if ( !stricmp( "FAST STROBE", pszStyle ) )
+						*pStyle = 4;
+					else if ( !stricmp( "GENTLE PULSE", pszStyle ) )
+						*pStyle = 5;
+					else if ( !stricmp( "CANDLE 2", pszStyle ) )
+						*pStyle = 7;
+					else if ( !stricmp( "CANDLE 3", pszStyle ) )
+						*pStyle = 8;
+					else if ( !stricmp( "SLOW STROBE", pszStyle ) )
+						*pStyle = 9;
+					else if ( !stricmp( "FLUORESCENT FLICKER", pszStyle ) )
+						*pStyle = 10;
+					else if ( !stricmp( "SLOW PULSE NOT FADE TO BLACK", pszStyle ) )
+						*pStyle = 11;
+					else if ( !stricmp( "UNDERWATER LIGHT MUTATION", pszStyle ) )
+						*pStyle = 12;
+					else
+						*pStyle = 0;
+				}
+				else
+				{
+					*pStyle = 0;
+				}
+			}
+			return;
+		}
+	}
+
+	if ( pColor )
+		*reinterpret_cast< Color * >( pColor ) = s_DefaultColor;
+	if ( pIntensity )
+		*pIntensity = 2048.0f;
+	if ( pStyle )
+		*pStyle = 0;
 }
