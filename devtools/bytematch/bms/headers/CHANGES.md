@@ -96,6 +96,8 @@ engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
 | ui-language-bms (bms-ui-r2, blob 1ab2fc0c) | applied (50) | server_srv `language.o` 7 -> 9 / 9 |
 | tier-dmxloader-unpack-retail (bms-tier-r3 852ba715, blob 831b5f9d), header half | applied (51) | needs bms-tier-r3 fe2a355b (dmxloader and particles halves) in the same merge |
 | bms-ccl-hud: "`vgui::Label` is 0x1b4 in retail, ours 0x1b8" (lane-ccl-hud.md) | no change needed | with this branch's headers (same on bms-ccl-hud, bms-ui-r2, bms-client-r2, bms-int-3), a scout g++-4.8 `-DCLIENT_DLL` probe gives `Label` 436 = 0x1b4 (the layouts reference's retail size in GameUI, ServerBrowser, engine, vguimatsurface), `EditablePanel` 400 (retail 400), `Panel` 348; `VGUI_USEDRAGDROP` / `VGUI_USEKEYBINDINGMAPS` change none of them. The 4-byte field at +0x1b4 is `ScrollTextLabel`'s own first member |
+| ccl-world-b-viewsetup (bms-ccl-world-b, blob ff5e0a72) | applied (53) | engine_srv: no function changes in the 62 TUs that include `view_shared.h`; server_srv doesn't include it |
+| ccl-world-a-animationcontroller-queue (bms-ccl-world-a-r2, blob 48bd88c6) | applied (54) | bodies are bms-ui-r2's (b91edfc6), exact in client.so and GameUI.so |
 | ccl-hud-gametrace-tracelistdata-gamedlls (bms-ccl-hud, blob 8fcc59e0) | held (52) | server_srv sample -14 net (+10 -24, 10 of 30 TUs move); needs a whole-client measurement before a `CLIENT_DLL`-only version |
 | cb-world-headers v3 (bms-cb-world-r2 8fa8eebd, blob 2f77ca42: plain `CNetworkVectorBase::DetectChange` passes `&out`) | rejected, superseded by (38) | the evidence is `bms_player` `PostThink`'s `m_angEyeAngles.SetX/Y/Z`; retail sends `m_angEyeAngles` with flag 3, so the member is a `CNetworkQAngleXYZ` (whose `DetectChange` already reports each component). Declared that way in `bms_player.h` it gives the same code without touching plain vectors, whose component offsets the engine doesn't map (flag 0: one offset per vector) |
 
@@ -794,6 +796,29 @@ which the requester didn't build, so a `CLIENT_DLL`-only version also needs
 a whole-client before/after (bms-client-r2's tree) before it lands. Lists:
 `/Volumes/Expansion/mac-ports/blackmesa-work/headers-r2/res_tld_{b10,a10}.json`,
 sample `runs/tld_sample.txt`.
+
+### 53. CS:GO inline `CViewSetup::ComputeViewMatrices`
+
+bms-ccl-world-b: CS:GO's `view_shared.h` text (Kisak-Strike 9cec48ae: the
+`mathlib/camera.h` include, the declaration, and the inline body returning
+the aspect ratio at the end of the file). Retail client inlines it into
+`CFullCSMState::Update` (0x4ff980), which is exact with it (requester).
+`camera.h` (bms-tier-r3 0f7991cd, already merged) adds only includes and
+externs. engine_srv in tree `m` (bms-engine-r3 0f008080 + this branch's
+overlays): the 62 non-PCH TUs that include `view_shared.h` rebuilt with it
+(`hr6v`) against the same TUs without it: no function changes
+(`dt_localtransfer.o`, the only TU that differed from the older `hr4ep`
+baseline, rebuilt without the patch gives the same 30 / 31). server_srv has
+no TU that includes the header.
+
+### 54. `AnimationController::QueueAnimationCommand` (float and `Color`)
+
+bms-ccl-world-a-r2: retail's non-cancelling variants of
+`RunAnimationCommand` (client.so 0x835b20 / 0x835cc0, no "remove previous
+animations on this variable" loop; 125 HUD call sites). Declarations only;
+the bodies are in bms-ui-r2's `vgui_controls/AnimationController.cpp`, which
+it confirmed exact in client.so and GameUI.so (b91edfc6). Both lanes can drop
+their overlay.
 
 ## Not done
 
