@@ -385,3 +385,4 @@
 0x485b0 _ZN13IShaderAPIDX8D0Ev	# IShaderAPIDX8 t0 s342 (0x20a90 is CVertexBufferDx8::~D1, the survey name)
 0x18170 _ZNK15CHardwareConfig16GetCSMShaderModeE16CSMQualityMode_t	# CHardwareConfig t0 s97, ours 68 retail 64
 0x4d100 _ZN19CShaderDeviceMgrDx840CheckVendorDependentShadowMappingSupportEP14HardwareCaps_ti	# was unnamed in r3 (render-r2 4e855275 report)
+0x3e360 _ZN13CShaderAPIDx813SetLightStateEiRK11LightDesc_tb	# unreferenced in retail; name invented (SetLight inlines it with true)

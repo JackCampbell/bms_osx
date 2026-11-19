@@ -1546,6 +1546,8 @@ private:
 	// Recomputes ambient light cube
 	void RecomputeAmbientLightCube( );
 
+	void SetLightState( int lightNum, const LightDesc_t& desc, bool bUpdateEnable );
+
 	// Debugging spew
 	void SpewBoardState();
 
@@ -8821,13 +8823,20 @@ void CShaderAPIDx8::SetLight( int lightNum, const LightDesc_t& desc_ )
 	if( lightNum >= g_pHardwareConfig->Caps().m_MaxNumLights || lightNum < 0 )
 		return;
 	
-	m_DynamicState.m_LightDescs[lightNum] = desc;
-	
 	FlushBufferedPrimitives();
+
+	SetLightState( lightNum, desc, true );
+}
+
+void CShaderAPIDx8::SetLightState( int lightNum, const LightDesc_t& desc_, bool bUpdateEnable )
+{
+	LightDesc_t &desc = const_cast<LightDesc_t &>(desc_); // to permit '&'
+
+	m_DynamicState.m_LightDescs[lightNum] = desc;
 
 	if (desc.m_Type == MATERIAL_LIGHT_DISABLE)
 	{
-		if (m_DynamicState.m_LightEnable[lightNum])
+		if ( bUpdateEnable && m_DynamicState.m_LightEnable[lightNum] )
 		{
 			m_DynamicState.m_LightEnableChanged[lightNum] = STATE_CHANGED;
 			m_DynamicState.m_LightEnable[lightNum] = false;
@@ -8835,7 +8844,7 @@ void CShaderAPIDx8::SetLight( int lightNum, const LightDesc_t& desc_ )
 		return;
 	}
 
-	if (!m_DynamicState.m_LightEnable[lightNum])
+	if ( bUpdateEnable && !m_DynamicState.m_LightEnable[lightNum] )
 	{
 		m_DynamicState.m_LightEnableChanged[lightNum] = STATE_CHANGED;
 		m_DynamicState.m_LightEnable[lightNum] = true;
@@ -8864,9 +8873,6 @@ void CShaderAPIDx8::SetLight( int lightNum, const LightDesc_t& desc_ )
 		return;
 	}
 
-	// This is a D3D limitation
-	Assert( (light.Range >= 0) && (light.Range <= sqrt(FLT_MAX)) );
-
 	memcpy( &light.Diffuse, &desc.m_Color[0], 3*sizeof(float) );
 	memcpy( &light.Specular, &desc.m_Color[0], 3*sizeof(float) );
 	light.Diffuse.a = 1.0f;
@@ -8879,14 +8885,11 @@ void CShaderAPIDx8::SetLight( int lightNum, const LightDesc_t& desc_ )
 	light.Attenuation1 = desc.m_Attenuation1;
 	light.Attenuation2 = desc.m_Attenuation2;
 
-	// normalize light color...
 	light.Theta = desc.m_Theta;
 	light.Phi = desc.m_Phi;
 	if (light.Phi > M_PI)
 		light.Phi = M_PI;
 
-	// This piece of crap line of code is because if theta gets too close to phi,
-	// we get no light at all.
 	if (light.Theta - light.Phi > -1e-3)
 		light.Theta = light.Phi - 1e-3;
 
