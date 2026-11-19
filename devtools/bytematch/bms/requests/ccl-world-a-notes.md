@@ -338,3 +338,30 @@ slots. Please replace the placeholders with the real members.
 - bms-ccl-npc-weapons, `ccl-world-a-weapon-world-muzzle.patch`: inline
   `GetWorldMuzzleAttachment()` returning `m_iMuzzleAttachment` (retail reads weapon+0xabc directly
   for the third-person flashlight).
+
+## bms-client-r2: CS:GO interpolated-var fixes (`ccl-world-a-interpolatedvar-csgo.patch`, session 11)
+
+Retail's `CInterpolatedVarArrayBase` is SDK MP's (same virtual signatures, `m_bDebug` bitfield and
+its "LatchChanged"/"Interpolate at" messages) with three CS:GO changes, all visible in the
+out-of-line `CInterpolatedVar<float>` copies that client link 24 emits (`Interpolate( float, float )`
+0x284270, `NoteChanged` 0x285030) and in the anim state's inlined `NoteChanged`:
+
+- `NoteChanged( changetime, interpolation_amount, bUpdate )`: Paul's re-instated
+  `RemoveOldEntries( gpGlobals->curtime - interpolation_amount - 0.5f )` before
+  `RemoveEntriesPreviousTo` (the `#if 0` block gone). `RemoveOldEntries` keeps SDK's `--i > 2`.
+- Hermite time fixup: `extern bool g_bHermiteFix` (defined `= true` in interpolatedvar.cpp) and
+  `bAllowHermiteFix` on `TimeFixup2_Hermite` / `TimeFixup_Hermite` /
+  `_Derivative_Hermite_SmoothVelocity` / `GetDerivative_SmoothVelocity`; fixups copy `prev` when
+  `g_bHermiteFix && bAllowHermiteFix`. `_Interpolate_Hermite` and `_Derivative_Hermite` pass `true`;
+  `C_BaseEntity::EstimateAbsVelocity` passes `!IsPlayer()` (CS:GO's text; not checked against
+  retail). Retail also has CS:GO's `hermite_fix` cvar ("Don't interpolate previous hermite sample
+  when fixing up times.", c_baseentity.cpp before `InterpolateServerEntities`, which copies
+  `hermite.GetBool()` into `g_bHermiteFix`); not in the patch.
+- `lerp_functions.h` `LoopingLerp_Hermite( float ... )`: the inner `abs( p1 - p0 ) > 0.5` is a
+  float compare in retail (`andps` + `comiss` with 0.5f); ours resolves to C's integer `abs`.
+  Patched as `fabs`; Black Mesa's build presumably had a float `abs` overload in scope.
+
+Measured (single TUs, r3 map, scout image): c_baseentity.o 563 -> 567 exact (+3,342 B),
+interpolatedvar.o 157 -> 160 (+3,105 B); client link 24 (this lane) `UpdateInterpolators`,
+`ResetGroundSpeed`, `NoteChanged` and `Interpolate( float, float )` exact (+6,686 B). Any client TU
+that inlines `NoteChanged` or the Hermite path should be re-measured.

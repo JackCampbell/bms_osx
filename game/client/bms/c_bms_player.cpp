@@ -1101,7 +1101,7 @@ void C_BlackMesaPlayer::ResetFlexWeights( CStudioHdr *pStudioHdr )
 	m_iv_flexWeight.Reset();
 }
 
-inline ConVar *GetCharacterFlexConVar( int iFlex )
+inline ConVar *GetCharacterFlexConVarInline( int iFlex )
 {
 	static bool s_bInitialized = false;
 	static ConVar *s_pFlexConVars[36];
@@ -1151,6 +1151,11 @@ inline ConVar *GetCharacterFlexConVar( int iFlex )
 	}
 
 	return s_pFlexConVars[iFlex];
+}
+
+ConVar *GetCharacterFlexConVar( int iFlex )
+{
+	return GetCharacterFlexConVarInline( iFlex );
 }
 
 inline int GetCharacterFlexIndex( const char *pszFlexName )
@@ -1268,7 +1273,7 @@ void C_BlackMesaPlayer::UpdateCharacterFlexes( bool bFindControllers )
 	{
 		float flWeight;
 		ConVar *pConVar;
-		if ( IsLocalPlayer() && ( pConVar = GetCharacterFlexConVar( i ) ) != NULL )
+		if ( IsLocalPlayer() && ( pConVar = GetCharacterFlexConVarInline( i ) ) != NULL )
 		{
 			flWeight = pConVar->GetFloat();
 		}
@@ -1289,7 +1294,7 @@ static void CC_RandomizeCharacterFlexes( const CCommand &args )
 
 	for ( int i = 0; i < 36; i++ )
 	{
-		IConVar *pConVar = GetCharacterFlexConVar( i );
+		IConVar *pConVar = GetCharacterFlexConVarInline( i );
 		if ( pConVar )
 		{
 			float flValue = RandomFloat( 0.0f, 1.0f );
@@ -1703,7 +1708,7 @@ void C_BlackMesaPlayer::ApplyCharacterPreset( void )
 			int iFlex = GetCharacterFlexIndex( pStudioHdr->pFlexcontroller( i )->pszName() );
 			if ( iFlex >= 0 && iFlex < 36 )
 			{
-				ConVar *pConVar = GetCharacterFlexConVar( iFlex );
+				ConVar *pConVar = GetCharacterFlexConVarInline( iFlex );
 				if ( pConVar && fabs( flValue - pConVar->GetFloat() ) >= 0.001f )
 				{
 					pConVar->SetValue( flValue );
@@ -1758,7 +1763,7 @@ void C_BlackMesaPlayer::ClientPlayerRespawn( void )
 	{
 		float flWeight;
 		ConVar *pConVar;
-		if ( IsLocalPlayer() && ( pConVar = GetCharacterFlexConVar( i ) ) != NULL )
+		if ( IsLocalPlayer() && ( pConVar = GetCharacterFlexConVarInline( i ) ) != NULL )
 		{
 			flWeight = pConVar->GetFloat();
 		}

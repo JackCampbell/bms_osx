@@ -190,6 +190,9 @@ protected:
 
 	void				DebugShowAnimStateForPlayer( bool bIsServer );
 	void				DebugShowEyeYaw( void );
+#ifdef CLIENT_DLL
+	void				DebugShowActivity( Activity activity );
+#endif
 
 protected:
 

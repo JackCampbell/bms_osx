@@ -1841,8 +1841,57 @@ Activity CBlackMesaPlayerAnimState::CalcMainActivity()
 
 	ShowDebugInfo();
 
+#ifdef CLIENT_DLL
+	if ( anim_showmainactivity.GetBool() )
+	{
+		DebugShowActivity( idealActivity );
+	}
+#endif
+#line 1824
 	return idealActivity;
 }
+
+#ifdef CLIENT_DLL
+//-----------------------------------------------------------------------------
+// Purpose: 
+// Input  : activity - 
+//-----------------------------------------------------------------------------
+void CBlackMesaPlayerAnimState::DebugShowActivity( Activity activity )
+{
+#ifdef _DEBUG
+
+	const char *pszActivity = "other";
+
+	switch( activity )
+	{
+	case ACT_MP_STAND_IDLE:
+		{
+			pszActivity = "idle";
+			break;
+		}
+	case ACT_MP_SPRINT:
+		{
+			pszActivity = "sprint";
+			break;
+		}
+	case ACT_MP_WALK:
+		{
+			pszActivity = "walk";
+			break;
+		}
+	case ACT_MP_RUN:
+		{
+			pszActivity = "run";
+			break;
+		}
+	}
+
+	Msg( "Activity: %s\n", pszActivity );
+
+#endif
+}
+#endif
+#line 1826
 
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -1857,6 +1906,10 @@ void CBlackMesaPlayerAnimState::ComputeMainSequence()
 	// Have our class or the mod-specific class determine what the current activity is.
 	Activity idealActivity = CalcMainActivity();
 
+#ifdef CLIENT_DLL
+	Activity oldActivity = m_eCurrentMainSequenceActivity;
+#endif
+#line 1840
 	// Store our current activity so the aim and fire layers know what to do.
 	m_eCurrentMainSequenceActivity = idealActivity;
 
@@ -1889,6 +1942,17 @@ void CBlackMesaPlayerAnimState::ComputeMainSequence()
 	}
 
 	pPlayer->ResetSequence( animDesired );
+
+#ifdef CLIENT_DLL
+	// If we went from idle to walk, reset the interpolation history.
+	if ( ( oldActivity == ACT_MP_CROUCH_IDLE || oldActivity == ACT_MP_STAND_IDLE || oldActivity == ACT_MP_STAND_SECONDARY ||
+		   oldActivity == ACT_MP_DEPLOYED_IDLE || oldActivity == ACT_MP_CROUCH_DEPLOYED_IDLE ) &&
+		 ( idealActivity == ACT_MP_WALK || idealActivity == ACT_MP_CROUCHWALK ) )
+	{
+		ResetGroundSpeed();
+	}
+#endif
+#line 1872
 }
 
 //-----------------------------------------------------------------------------
@@ -1947,6 +2011,19 @@ void CBlackMesaPlayerAnimState::DebugShowAnimState( int iStartLine )
 	int iLine = iStartLine;
 	Anim_StatePrintf( iLine++, "main: %s, cycle: %.2f\n", GetSequenceName( GetBasePlayer()->GetModelPtr(), GetBasePlayer()->GetSequence() ), GetBasePlayer()->GetCycle() );
 
+#if defined( CLIENT_DLL )
+	for ( int i=0; i < GetBasePlayer()->GetNumAnimOverlays()-1; i++ )
+	{
+		C_AnimationLayer *pLayer = GetBasePlayer()->GetAnimOverlay( i );
+		Anim_StatePrintf( iLine++, "%s, weight: %.2f, cycle: %.2f, aim (%d)", 
+			pLayer->m_nOrder == CBaseAnimatingOverlay::MAX_OVERLAYS ? "--" : GetSequenceName( GetBasePlayer()->GetModelPtr(), pLayer->m_nSequence ), 
+			pLayer->m_nOrder == CBaseAnimatingOverlay::MAX_OVERLAYS ? -1 :(float)pLayer->m_flWeight, 
+			pLayer->m_nOrder == CBaseAnimatingOverlay::MAX_OVERLAYS ? -1 :(float)pLayer->m_flCycle, 
+			i
+			);
+	}
+#endif
+#line 1930
 	Anim_StatePrintf( iLine++, "vel: %.2f, time: %.2f, max: %.2f", 
 		vOuterVel.Length2D(), gpGlobals->curtime, GetInterpolatedGroundSpeed() );
 		
@@ -2067,6 +2144,13 @@ void CBlackMesaPlayerAnimState::Update( float eyeYaw, float eyePitch )
 		GetBasePlayer()->SetLocalAngles( QAngle( 0, m_flCurrentFeetYaw, 0 ) );
 	}
 
+#ifdef CLIENT_DLL
+	if ( C_BasePlayer::ShouldDrawLocalPlayer() && m_PoseParameterData.m_iAnimType == BM_ANIMTYPE_9WAY )
+	{
+		GetBasePlayer()->SetPlaybackRate( 1.0f );
+	}
+#endif
+#line 2050
 	if( mp_showgestureslots.GetInt() == GetBasePlayer()->entindex() )
 	{
 		DebugGestureInfo();
