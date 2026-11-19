@@ -8,7 +8,7 @@
 #include <ivu_memory.hxx>
 #include <ivp_great_matrix.hxx>
 #include <ivp_core_macros.hxx>
-
+#include "mathlib/mathlib.h"
 #include <ivp_mindist_intern.hxx> // because of Mindist
 #include <ivp_friction.hxx>
 #include <ivp_friction_solver.hxx>
@@ -1246,15 +1246,21 @@ void IVP_Friction_System::undo_complex_pushes() {
     }
 }
 
-IVP_DOUBLE IVP_Friction_System::get_max_energy_gain() {
-    IVP_DOUBLE sum_gain=0.0f;
-    for (int k = cores_of_friction_system.len()-1; k>=0; k--){
-	IVP_Core *my_core = cores_of_friction_system.element_at(k);
-	if(my_core->physical_unmoveable==IVP_FALSE) {
-	    IVP_DOUBLE force_gravity=my_core->get_mass()*9.81f; //@@TL #+# oh oh 
-	    // allow lift of 10cm
-	    sum_gain+=force_gravity*0.1f;
+IVP_DOUBLE IVP_Friction_System::get_max_energy_gain() 
+{
+	IVP_DOUBLE sum_gain=0.0f;
+	float gravLength = l_environment->get_gravity_length();
+	float minFrictionMass = l_environment->get_anomaly_limits()->min_friction_mass;
+	float maxFrictionMass = l_environment->get_anomaly_limits()->min_friction_mass;
+	for (int k = cores_of_friction_system.len()-1; k>=0; k--){
+		IVP_Core *my_core = cores_of_friction_system.element_at(k);
+		if(my_core->physical_unmoveable==IVP_FALSE) {
+			float mass = my_core->get_mass();
+			mass = clamp(mass, minFrictionMass, maxFrictionMass);
+			IVP_DOUBLE force_gravity=mass*gravLength;
+			// allow lift of 10cm
+			sum_gain+=force_gravity*0.1f;
+		}
 	}
-    }
-    return sum_gain;
+	return sum_gain;
 }

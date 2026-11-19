@@ -480,7 +480,7 @@ void CParticleSystemDefinition::ParseOperators(
 			const DmxElementUnpackStructure_t *pUnpack = flist[j]->GetUnpackStructure();
 			if ( pUnpack )
 			{
-				ops[i]->UnpackIntoStructure( pNewRef, flist[j]->GetClassSize(), pUnpack );
+				ops[i]->UnpackIntoStructure( pNewRef, pUnpack );
 			}
 			pNewRef->InitParams( this, pElement );
 			m_nAttributeReadMask |= pNewRef->GetReadAttributes();
@@ -535,7 +535,7 @@ void CParticleSystemDefinition::ParseChildren( CDmxElement *pElement )
 			continue;
 
 		int j = m_Children.AddToTail();
-		children[i]->UnpackIntoStructure( &m_Children[j], sizeof( m_Children[j] ), s_ChildrenInfoUnpack );
+		children[i]->UnpackIntoStructure( &m_Children[j], s_ChildrenInfoUnpack );
 		m_Children[j].m_bUseNameBasedLookup = !pChild->GetValue<bool>( "preventNameBasedLookup" );
 		if ( m_Children[j].m_bUseNameBasedLookup )
 		{
@@ -556,7 +556,7 @@ void CParticleSystemDefinition::Read( CDmxElement *pElement )
 {
 	m_Name = pElement->GetName();
 	CopyUniqueId( pElement->GetId(), &m_Id );
-	pElement->UnpackIntoStructure( this, sizeof( *this ), s_pParticleSystemDefinitionUnpack );
+	pElement->UnpackIntoStructure( this, s_pParticleSystemDefinitionUnpack );
 
 #ifndef SWDS												// avoid material/ texture load
 // NOTE: This makes a X appear for uncached particles.
