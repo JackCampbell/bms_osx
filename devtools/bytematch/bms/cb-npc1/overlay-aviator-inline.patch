@@ -1,5 +1,5 @@
 diff --git a/game/server/bms/ai_baseaviator.h b/game/server/bms/ai_baseaviator.h
-index 8b5d781c..9767ed26 100644
+index a26fb418..9767ed26 100644
 --- a/game/server/bms/ai_baseaviator.h
 +++ b/game/server/bms/ai_baseaviator.h
 @@ -116,7 +116,7 @@ void CAI_BaseAviator<BASE_NPC>::Event_Killed( const CTakeDamageInfo &info )
@@ -11,15 +11,6 @@ index 8b5d781c..9767ed26 100644
  {
  	this->SetGroundEntity( NULL );
  	this->Forget( bits_MEMORY_TURNING );
-@@ -168,7 +168,7 @@ void CAI_BaseAviator<BASE_NPC>::ValidateGoalPosition( Vector &vecGoal )
- //-----------------------------------------------------------------------------
- //-----------------------------------------------------------------------------
- template < class BASE_NPC >
--void CAI_BaseAviator<BASE_NPC>::ComputeIdealPosition( Vector &vecIdeal )
-+inline void CAI_BaseAviator<BASE_NPC>::ComputeIdealPosition( Vector &vecIdeal )
- {
- 	if ( this->GetNavigator() && this->GetNavigator()->IsGoalActive() )
- 	{
 @@ -231,7 +231,7 @@ void CAI_BaseAviator<BASE_NPC>::ComputeIdealAcceleration( Vector &vecAccel )
  //-----------------------------------------------------------------------------
  //-----------------------------------------------------------------------------

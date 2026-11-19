@@ -6,10 +6,14 @@
 #include "particleemitterhelper.h"
 #include "props.h"
 #include "ai_hint.h"
+#include "ai_memory.h"
 #include "particle_parse.h"
 #include "soundenvelope.h"
 #include "sprite.h"
+#include "soundent.h"
+#include "ammodef.h"
 #include "bms_shareddefs.h"
+#include "bms_basedetenator.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -38,6 +42,13 @@ ConVar sk_apache_boss_stage_3_health( "sk_apache_boss_stage_3_health", "35", 0 )
 ConVar sk_apache_boss_max_stages( "sk_apache_boss_max_stages", "3", 0 );
 ConVar sk_apache_rpg_speed( "sk_apache_rpg_speed", "250", 0 );
 ConVar sk_apache_50cal_dmg( "sk_apache_50cal_dmg", "7", 0 );
+
+enum
+{
+	GUN_STATE_IDLE = 0,
+	GUN_STATE_CHARGING,
+	GUN_STATE_FIRING,
+};
 
 class CTraceFilterChopper : public CTraceFilterSimple
 {
@@ -105,6 +116,8 @@ public:
 	void InputBlindfireOff( inputdata_t &inputdata );
 	void CreateWarningLight( int iLight, const char *pszAttachment );
 	void UpdateWarningLights( int iLevel );
+	void ShootAtPlayer( const Vector &vBasePos, const Vector &vGunDir );
+	void AttemptToFire9mm();
 
 private:
 	int	m_iAttachmentRocketPodLeft;	// 0xfb4
@@ -365,9 +378,105 @@ void CNPC_Apache::PopulatePoseParameters()
 	BaseClass::PopulatePoseParameters();
 }
 
-int CNPC_Apache::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
+int CNPC_Apache::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 {
-	return BaseClass::OnTakeDamage_Alive( a0 );
+	CTakeDamageInfo dmgInfo = info;
+
+	bool bKilled = ( m_iHealth - dmgInfo.GetDamage() <= 0 );
+	if ( ( dmgInfo.GetDamageType() & DMG_BLAST ) || bKilled )
+	{
+		if ( !HasSpawnFlags( 1 << 18 ) )
+		{
+			Vector damageDir = dmgInfo.GetDamageForce();
+			VectorNormalize( damageDir );
+			ApplyAbsVelocityImpulse( damageDir * 500.0f );
+
+			Vector vecRight;
+			GetVectors( NULL, &vecRight, NULL );
+
+			m_flGoalRollDmg = random->RandomFloat( 10, 30 );
+		}
+
+		if ( bKilled && !( dmgInfo.GetDamageType() & DMG_PHYSGUN ) )
+		{
+			m_iDamageLevel = clamp( m_iDamageLevel + 1, 0, 2 );
+
+			if ( !HasSpawnFlags( 0x80000 ) )
+			{
+				m_sDamageTransition = m_iDamageLevel;
+			}
+
+			if ( m_iDamageLevel > 0 )
+			{
+				DispatchParticleEffect( "apache_main_smoke", PATTACH_POINT_FOLLOW, this, "Damage0" );
+
+				if ( m_iDamageLevel > 1 )
+				{
+					DispatchParticleEffect( "apache_tail_smoke", PATTACH_POINT_FOLLOW, this, "Damage1" );
+				}
+			}
+
+			if ( !HasSpawnFlags( 1 << 20 ) )
+			{
+				m_iHealth = sk_apache_health.GetFloat();
+
+				if ( !m_pDangerCrashSound )
+				{
+					CPASAttenuationFilter filter( this, 0.8f );
+					CSoundEnvelopeController &controller = CSoundEnvelopeController::GetController();
+					m_pDangerCrashSound = controller.SoundCreate( filter, entindex(), "NPC_Apache.BadlyDamagedAlert" );
+					controller.Play( m_pDangerCrashSound, 1.0f, 100 );
+				}
+
+				m_nRemainingBursts = 0;
+				m_OnWishToDie.FireOutput( dmgInfo.GetAttacker(), this );
+			}
+			else
+			{
+				int nMaxStage = clamp( sk_apache_boss_max_stages.GetInt() - 1, 0, 3 );
+				m_nBossStage = clamp( m_nBossStage + 1, 0, nMaxStage );
+
+				float flHealth;
+				switch ( m_nBossStage )
+				{
+				case 1:
+					m_OnBossStage1.FireOutput( dmgInfo.GetAttacker(), this );
+					flHealth = sk_apache_boss_stage_1_health.GetFloat();
+					break;
+				case 2:
+					m_OnBossStage2.FireOutput( dmgInfo.GetAttacker(), this );
+					flHealth = sk_apache_boss_stage_2_health.GetFloat();
+					break;
+				case 3:
+					m_OnBossStage3.FireOutput( dmgInfo.GetAttacker(), this );
+					flHealth = sk_apache_boss_stage_3_health.GetFloat();
+					break;
+				default:
+					m_OnBossStage0.FireOutput( dmgInfo.GetAttacker(), this );
+					flHealth = sk_apache_boss_stage_0_health.GetFloat();
+					break;
+				}
+				m_iHealth = flHealth;
+
+				if ( m_nBossStage == nMaxStage )
+				{
+					if ( !m_pDangerCrashSound )
+					{
+						CPASAttenuationFilter filter( this, 0.8f );
+						CSoundEnvelopeController &controller = CSoundEnvelopeController::GetController();
+						m_pDangerCrashSound = controller.SoundCreate( filter, entindex(), "NPC_Apache.BadlyDamagedAlert" );
+						controller.Play( m_pDangerCrashSound, 1.0f, 100 );
+					}
+
+					m_OnWishToDie.FireOutput( dmgInfo.GetAttacker(), this );
+				}
+			}
+
+			dmgInfo.SetDamage( 0 );
+		}
+	}
+
+	return BaseClass::OnTakeDamage_Alive( dmgInfo );
 }
 
 Vector CNPC_Apache::GetAttackSpread( CBaseCombatWeapon *pWeapon, CBaseEntity *pTarget )
@@ -381,6 +490,212 @@ Vector CNPC_Apache::GetAttackSpread( CBaseCombatWeapon *pWeapon, CBaseEntity *pT
 void CNPC_Apache::RunAI()
 {
 	BaseClass::RunAI();
+
+	if ( m_flGoalRollDmg != 0 )
+	{
+		m_flGoalRollDmg = Approach( 0, m_flGoalRollDmg, 2 );
+	}
+
+	AttemptToFire9mm();
+
+	if ( !IsAlive() || !m_bAllowRockets )
+	{
+		if ( m_nRocketState != 0 )
+		{
+			m_nRocketState = 0;
+			UpdateWarningLights( m_nRocketState );
+		}
+		return;
+	}
+
+	if ( gpGlobals->curtime >= m_flNextRpgAttack && m_nRocketState != 2 )
+	{
+		CBaseEntity *pTarget = m_hForcedRocketTarget;
+		if ( !pTarget )
+		{
+			CAI_Hint *pHint = dynamic_cast< CAI_Hint * >( GetTarget() );
+			CBaseEntity *pEnemy;
+			if ( !pHint || pHint->IsDisabled() )
+			{
+				pEnemy = GetEnemy();
+				if ( pEnemy && pEnemy->IsPlayer() )
+				{
+					CHintCriteria hintCriteria;
+					hintCriteria.SetGroup( GetHintGroup() );
+					hintCriteria.SetHintType( 1200 );
+					hintCriteria.SetFlag( bits_HINT_NODE_NEAREST );
+					hintCriteria.AddIncludePosition( GetEnemy()->GetAbsOrigin(), 512 );
+					pHint = CAI_HintManager::FindHint( NULL, GetEnemy()->GetAbsOrigin(), hintCriteria );
+				}
+				else
+				{
+					pHint = NULL;
+				}
+			}
+			else
+			{
+				pEnemy = GetEnemy();
+			}
+
+			if ( pHint && pEnemy )
+			{
+				Vector vecToEnemy = pEnemy->GetAbsOrigin() - pHint->GetAbsOrigin();
+				if ( fabs( vecToEnemy.x ) + fabs( vecToEnemy.y ) > 512 )
+					pHint = NULL;
+			}
+
+			pTarget = pHint;
+			if ( !pTarget && GetEnemy() )
+				pTarget = GetEnemy();
+		}
+
+		SetTarget( pTarget );
+
+		if ( GetTarget() && GetTarget()->IsPlayer() && GetTarget()->GetWaterLevel() >= WL_Eyes )
+		{
+			if ( m_nRocketState != 0 )
+			{
+				m_nRocketState = 0;
+				UpdateWarningLights( m_nRocketState );
+			}
+			m_flNextRpgAttack = gpGlobals->curtime + 1.0f;
+			return;
+		}
+	}
+
+	switch ( m_nRocketState )
+	{
+	case 0:
+		{
+			if ( gpGlobals->curtime < m_flNextRpgAttack )
+				return;
+
+			if ( m_bAllowRocketBarrage )
+				EmitSound( "NPC_Apache.ChargeRockets_Barrage" );
+			else
+				EmitSound( "NPC_Apache.ChargeRockets" );
+
+			if ( m_nRocketState != 1 )
+			{
+				m_nRocketState = 1;
+				UpdateWarningLights( m_nRocketState );
+			}
+			m_iRocketBarrageShots = 0;
+			m_flNextRpgAttack = gpGlobals->curtime + 1.0f;
+		}
+		break;
+
+	case 1:
+		{
+			if ( gpGlobals->curtime < m_flNextRpgAttack )
+				return;
+
+			if ( !GetTarget() )
+				return;
+
+			Vector vecToTarget = m_vTargetPosition - GetAbsOrigin();
+			Vector vecForward;
+			GetVectors( &vecForward, NULL, NULL );
+			if ( DotProduct( vecToTarget, vecForward ) <= sk_apache_rocket_min_rocket_dot.GetFloat() )
+				return;
+
+			if ( HasCondition( COND_ENEMY_OCCLUDED ) && !m_bBlindfire )
+				return;
+
+			if ( m_nRocketState != 2 )
+			{
+				m_nRocketState = 2;
+				UpdateWarningLights( m_nRocketState );
+			}
+		}
+		break;
+
+	case 2:
+		{
+			if ( !GetTarget() )
+			{
+				if ( m_nRocketState != 0 )
+				{
+					m_nRocketState = 0;
+					UpdateWarningLights( m_nRocketState );
+				}
+				m_flNextRpgAttack = gpGlobals->curtime + 1.0f;
+				return;
+			}
+
+			Vector vecToTarget = m_vTargetPosition - GetAbsOrigin();
+			Vector vecForward;
+			GetVectors( &vecForward, NULL, NULL );
+			if ( DotProduct( vecToTarget, vecForward ) <= sk_apache_rocket_min_rocket_dot.GetFloat() )
+				return;
+
+			if ( HasCondition( COND_ENEMY_OCCLUDED ) && !m_bBlindfire )
+				return;
+
+			if ( gpGlobals->curtime < m_flNextRpgAttack )
+				return;
+
+			m_iRocketBarrageShots++;
+
+			int nRockets = m_bAllowRocketBarrage ? 1 : 2;
+			for ( int i = 0; i < nRockets; i++ )
+			{
+				Vector vecSrc;
+				QAngle angles;
+				GetAttachment( m_bRightRocket ? m_iAttachmentRocketPodLeft : m_iAttachmentRocketPodRight, vecSrc, angles );
+				m_bRightRocket = !m_bRightRocket;
+
+				Vector vecPredicted;
+				UTIL_PredictedPosition( GetTarget(), clamp( GetTarget()->GetAbsOrigin().Length() / 750.0f, 0.0f, 1.0f ), &vecPredicted );
+
+				Vector vecDir = GetTarget()->GetAbsOrigin() - vecSrc;
+				VectorNormalize( vecDir );
+				if ( vecDir.IsZero() )
+				{
+					AngleVectors( angles, &vecDir );
+				}
+
+				vecDir *= sk_apache_rpg_speed.GetFloat();
+				VectorAngles( vecDir, angles );
+
+				CBlackMesaBaseDetonator::Create( DETENATOR_APACHE_RPG, vecSrc, angles, vecDir, Vector( 0, 0, 0 ), this );
+			}
+
+			EmitSound( "NPC_Apache.FireRockets" );
+
+			float flRestTime;
+			if ( m_bAllowRocketBarrage )
+			{
+				if ( m_iRocketBarrageShots < sk_apache_rocket_barrage_count.GetInt() )
+				{
+					m_flNextRpgAttack = gpGlobals->curtime + sk_apache_rocket_barrage_bursttime.GetFloat();
+					return;
+				}
+
+				flRestTime = sk_apache_rocket_barrage_resttime.GetFloat();
+			}
+			else
+			{
+				flRestTime = m_bAllowMiniGun ? sk_apache_rocket_resttime.GetFloat() : sk_apache_rocket_resttime_nominigun.GetFloat();
+			}
+
+			m_flNextRpgAttack = gpGlobals->curtime + flRestTime;
+
+			if ( GetTarget() == m_hForcedRocketTarget )
+			{
+				m_hForcedRocketTarget = NULL;
+			}
+
+			SetTarget( NULL );
+
+			if ( m_nRocketState != 0 )
+			{
+				m_nRocketState = 0;
+				UpdateWarningLights( m_nRocketState );
+			}
+		}
+		break;
+	}
 }
 
 int CNPC_Apache::SelectSchedule()
@@ -493,9 +808,55 @@ void CNPC_Apache::ComputeLinearAcceleration( Vector &vecAccel )
 	m_vLinearAcceleration = vecAccel;
 }
 
-void CNPC_Apache::GetAngleLimits( float& a0, float& a1, float& a2 )
+void CNPC_Apache::GetAngleLimits( float &flPitch, float &flYaw, float &flRoll )
 {
-	BaseClass::GetAngleLimits( a0, a1, a2 );
+	if ( GetTarget() )
+	{
+		m_vTargetPosition = GetTarget()->GetAbsOrigin();
+	}
+	else if ( !IsCrashing() && GetEnemy() && ( m_bBlindfire || ( IRelationType( GetEnemy() ) == D_HT && ( gpGlobals->curtime - GetEnemyLastTimeSeen() ) <= 1.0f ) ) )
+	{
+		if ( FVisible( GetEnemy() ) )
+			m_vTargetPosition = GetEnemy()->EyePosition();
+		else
+			m_vTargetPosition = GetEnemies()->LastKnownPosition( GetEnemy() );
+	}
+	else
+	{
+		m_vTargetPosition = GetDesiredPosition();
+	}
+
+	Vector vecVelDir = GetAbsVelocity();
+	VectorNormalize( vecVelDir );
+	if ( GetDestPathTarget() || GetEnemy() || GetTarget() )
+	{
+		m_vFacingDirection = m_vTargetPosition - GetAbsOrigin();
+		VectorNormalize( m_vFacingDirection );
+	}
+	else
+	{
+		m_vFacingDirection = vecVelDir;
+	}
+
+	Vector vecForward, vecRight, vecUp;
+	GetVectors( &vecForward, &vecRight, &vecUp );
+
+	Vector vecAccelDir = m_vLinearAcceleration;
+	VectorNormalize( vecAccelDir );
+
+	bool bAttacking = ( m_nRocketState != 0 || m_nGunState != 0 );
+	Vector vecPitchDir = bAttacking ? -m_vFacingDirection : vecAccelDir;
+	flPitch = RAD2DEG( asin( DotProduct( vecPitchDir, vecUp ) ) ) * 0.75f;
+	flYaw = UTIL_VecToYaw( m_vFacingDirection );
+
+	Vector vecRollDir = bAttacking ? vecAccelDir : m_vFacingDirection;
+	flRoll = RAD2DEG( asin( DotProduct( vecRollDir, vecRight ) ) + m_flGoalRollDmg );
+
+	if ( !GetTarget() )
+	{
+		flPitch = clamp( flPitch, GetThetaPitchLimit().x, GetThetaPitchLimit().y );
+	}
+	flRoll = clamp( flRoll, GetThetaRollLimit().x, GetThetaRollLimit().y );
 }
 
 float CNPC_Apache::GetMaxSpeed()
@@ -555,7 +916,7 @@ void CNPC_Apache::CreateWarningLight( int iLight, const char *pszAttachment )
 	m_hRocketWarningLight[iLight]->SetGlowProxySize( 16.0f );
 }
 
-void CNPC_Apache::UpdateWarningLights( int iLevel )
+inline void CNPC_Apache::UpdateWarningLights( int iLevel )
 {
 	static Color colorState[] =
 	{
@@ -572,8 +933,308 @@ void CNPC_Apache::UpdateWarningLights( int iLevel )
 	}
 }
 
+void CNPC_Apache::ShootAtPlayer( const Vector &vBasePos, const Vector &vGunDir )
+{
+	// Fire one shots per round right at the player, using usual rules
+	FireBulletsInfo_t info;
+	info.m_vecSrc = vBasePos;
+	info.m_vecSpread = VECTOR_CONE_PRECALCULATED;
+	info.m_flDistance = MAX_COORD_RANGE;
+	info.m_iAmmoType = GetAmmoDef()->Index( "9mm" );
+	info.m_iTracerFreq = 1;
+	info.m_vecDirShooting = GetActualShootTrajectory( vBasePos );
+	info.m_nFlags = FIRE_BULLETS_TEMPORARY_DANGER_SOUND;
+	info.m_iPlayerDamage = sk_apache_50cal_dmg.GetFloat();
+
+	QAngle	vGunAng;
+	VectorAngles( vGunDir, vGunAng );
+	
+	FireBullets( info );
+
+	// Fire the rest of the bullets at objects around the player
+	CBaseEntity *ppNearbyTargets[16];
+	int nActualTargets = 0;
+
+	CBaseEntity *pEnts[256];
+	Vector radius( 150, 150, 150 );
+	const Vector &vecSource = GetEnemy()->WorldSpaceCenter();
+
+	int numEnts = UTIL_EntitiesInBox( pEnts, 256, vecSource - radius, vecSource+radius, 0 );
+
+	for ( int i = 0; i < numEnts; i++ )
+	{
+		if ( pEnts[i] == NULL )
+			continue;
+
+		if ( nActualTargets >= 16 )
+			break;
+
+		if ( pEnts[i] == GetEnemy() )
+			continue;
+
+		// See if it's a good target candidate
+		if ( FClassnameIs( pEnts[i], "prop_dynamic" ) || 
+			 FClassnameIs( pEnts[i], "prop_physics" ) || 
+			 FClassnameIs( pEnts[i], "physics_prop" ) )
+		{
+			ppNearbyTargets[nActualTargets++] = pEnts[i];
+		}
+	}
+
+	// Randomly sort it...
+	int i;
+	for ( i = 0; i < nActualTargets; ++i )
+	{
+		int nSwap = random->RandomInt( 0, nActualTargets - 1 ); 
+		V_swap( ppNearbyTargets[i], ppNearbyTargets[nSwap] );
+	}
+
+	// Just shoot where we're facing
+	float flConeDegrees = m_bNerfedFireCone ? sk_apache_fire_cone_nerfed.GetFloat() : sk_apache_fire_cone.GetFloat();
+	float flSinConeDegrees = sinf( flConeDegrees * 0.5f * (3.14f / 180.0f) );
+	Vector vecSpread( flSinConeDegrees, flSinConeDegrees, flSinConeDegrees );
+
+	// How many times should we hit the player this time?
+	int nDesiredHitCount = (int)(((float)( m_nMaxBurstHits - m_nBurstHits ) / (float)m_nRemainingBursts) + 0.5f);
+	int nNearbyTargetCount = 0;
+	int nPlayerShotCount = 0;
+	for ( i = sk_apache_burst_interval.GetInt() - 1; --i >= 0; )
+	{
+		// Find something interesting around the enemy to shoot instead of just missing.
+		if ( nActualTargets > nNearbyTargetCount )
+		{
+			ppNearbyTargets[nNearbyTargetCount]->CollisionProp()->RandomPointInBounds( Vector(.25, .25, .25), Vector(.75, .75, .75), &info.m_vecDirShooting );
+			info.m_vecDirShooting -= vBasePos;
+			VectorNormalize( info.m_vecDirShooting );
+			info.m_vecSpread = VECTOR_CONE_PRECALCULATED;
+			info.m_flDistance = MAX_COORD_RANGE;
+			info.m_nFlags = FIRE_BULLETS_TEMPORARY_DANGER_SOUND;
+			
+			FireBullets( info );
+
+			++nNearbyTargetCount;
+			continue;
+		}
+
+		if ( GetEnemy() && GetEnemy()->GetWaterLevel() < WL_Eyes && ( nPlayerShotCount < nDesiredHitCount ))
+		{
+			GetEnemy()->CollisionProp()->RandomPointInBounds( Vector(0, 0, 0), Vector(1, 1, 1), &info.m_vecDirShooting );
+			info.m_vecDirShooting -= vBasePos;
+			VectorNormalize( info.m_vecDirShooting );
+			info.m_vecSpread = VECTOR_CONE_PRECALCULATED;
+			info.m_flDistance = MAX_COORD_RANGE;
+			info.m_nFlags = FIRE_BULLETS_TEMPORARY_DANGER_SOUND;
+			FireBullets( info );
+			++nPlayerShotCount;
+			continue;
+		}
+
+		// Nothing nearby; just fire randomly...
+		info.m_vecDirShooting = vGunDir;
+		info.m_vecSpread = vecSpread;
+		info.m_flDistance = 8192;
+		info.m_nFlags = FIRE_BULLETS_TEMPORARY_DANGER_SOUND;
+
+		FireBullets( info );
+	}
+}
+
+void CNPC_Apache::AttemptToFire9mm()
+{
+	if ( !IsAlive() || !m_bAllowMiniGun )
+	{
+		if ( m_nGunState != GUN_STATE_IDLE )
+		{
+			m_nGunState = GUN_STATE_IDLE;
+			SetPauseState( PAUSE_NO_PAUSE );
+			m_MuzzleParticle.TurnOff( 0 );
+
+			if ( m_pGunFiringSound && CSoundEnvelopeController::GetController().SoundGetVolume( m_pGunFiringSound ) != 1.0f )
+			{
+				CSoundEnvelopeController::GetController().SoundChangeVolume( m_pGunFiringSound, 0.0f, 0.0f );
+			}
+		}
+		return;
+	}
+
+	if ( m_nGunState == GUN_STATE_IDLE && !m_bBlindfire )
+	{
+		if ( IRelationType( GetEnemy() ) != D_HT || ( gpGlobals->curtime - GetEnemyLastTimeSeen() ) > 1.0f )
+			return;
+	}
+
+	// Get gun attachment points
+	Vector vBasePos;
+	GetAttachment( m_iAttachmentGun, vBasePos );
+
+	if ( GetEnemy() && GetEnemy()->IsAlive() )
+	{
+		m_vecTargetPosition = GetEnemy()->WorldSpaceCenter();
+	}
+
+	Vector vTargetDir = m_vecTargetPosition - vBasePos;
+	VectorNormalize( vTargetDir );
+
+	// Makes the model of the gun point to where we're aiming.
+	Vector vecOut;
+	VectorIRotate( vTargetDir, EntityToWorldTransform(), vecOut );
+
+	QAngle angles;
+	VectorAngles(vecOut, angles);
+
+	if (angles.y > 180)
+	{
+		angles.y = angles.y - 360;
+	}
+	else if (angles.y < -180)
+	{
+		angles.y = angles.y + 360;
+	}
+	if (angles.x > 180)
+	{
+		angles.x = angles.x - 360;
+	}
+	else if (angles.x < -180)
+	{
+		angles.x = angles.x + 360;
+	}
+
+	angles.x = clamp( angles.x, -10.0f, 10.0f );
+	angles.y = clamp( angles.y, -10.0f, 10.0f );
+
+	if (angles.x > m_angGun.x)
+	{
+		m_angGun.x = MIN( angles.x, m_angGun.x + 12 );
+	}
+	if (angles.x < m_angGun.x)
+	{
+		m_angGun.x = MAX( angles.x, m_angGun.x - 12 );
+	}
+	if (angles.y > m_angGun.y)
+	{
+		m_angGun.y = MIN( angles.y, m_angGun.y + 12 );
+	}
+	if (angles.y < m_angGun.y)
+	{
+		m_angGun.y = MAX( angles.y, m_angGun.y - 12 );
+	}
+
+	SetPoseParameter( "weapon_pitch", -m_angGun.x );
+	SetPoseParameter( "weapon_yaw", m_angGun.y );
+
+	// Are we charging?
+	if ( m_nGunState == GUN_STATE_CHARGING )
+	{
+		if ( m_flChargeTime > gpGlobals->curtime )
+			return;
+
+		m_nGunState = GUN_STATE_FIRING;
+		m_nRemainingBursts = random->RandomInt( sk_apache_burst_count_min.GetInt(), sk_apache_burst_count_max.GetInt() );
+		m_nMaxBurstHits = random->RandomInt( sk_apache_burst_hit_min.GetInt(), sk_apache_burst_hit_max.GetInt() );
+		m_nBurstHits = 0;
+		m_MuzzleParticle.TurnOn();
+		SetPauseState( PAUSE_AT_NEXT_LOS_POSITION );
+	}
+
+	Vector vTipPos;
+	GetAttachment( m_iAttachmentMuzzle, vTipPos );
+
+	Vector vGunDir = vTipPos - vBasePos;
+	VectorNormalize( vGunDir );
+
+	if ( m_nGunState != GUN_STATE_FIRING )
+	{
+		// Can't continually fire....
+		if (m_flNextAttack > gpGlobals->curtime)
+			return;
+
+		// Don't fire if we're too far away, or if the enemy isn't in front of us
+		if (!GetEnemy())
+			return;
+
+		float flDistSqr = WorldSpaceCenter().DistToSqr( GetEnemy()->WorldSpaceCenter() );
+		if (flDistSqr > 16000.0f * 16000.0f)
+			return;
+
+		// If he's mostly within the cone, shoot away!
+		float flChargeCone = ( m_bNerfedFireCone ? sk_apache_fire_cone_nerfed.GetFloat() : sk_apache_fire_cone.GetFloat() ) * 0.5f;
+		if ( flChargeCone < 15.0f )
+		{
+			flChargeCone = 15.0f;	
+		}
+
+		float flCosConeDegrees = cosf( flChargeCone * (3.14f / 180.0f) );
+		float fDotPr = DotProduct( vGunDir, vTargetDir );
+		if (fDotPr < flCosConeDegrees)
+			return;
+
+		EmitSound( "NPC_Apache.ChargeGun" );
+		float flChargeTime = sk_apache_chargetime.GetFloat();
+		float flVariance = flChargeTime * 0.1f;
+		m_flChargeTime = gpGlobals->curtime + random->RandomFloat(flChargeTime - flVariance, flChargeTime + flVariance);
+		m_nGunState = GUN_STATE_CHARGING;
+		return;
+	}
+
+	if ( m_pGunFiringSound && CSoundEnvelopeController::GetController().SoundGetVolume( m_pGunFiringSound ) != 1.0f )
+	{
+		CSoundEnvelopeController::GetController().SoundChangeVolume( m_pGunFiringSound, 1.0f, 0.01f );
+	}
+
+	if ( GetEnemy() && GetEnemy()->IsPlayer() )
+	{
+		ShootAtPlayer( vTipPos, vGunDir );
+	}
+	else
+	{
+		float flConeDegrees = m_bNerfedFireCone ? sk_apache_fire_cone_nerfed.GetFloat() : sk_apache_fire_cone.GetFloat();
+		int nShots = sk_apache_burst_interval.GetInt();
+		float flSinConeDegrees = sinf( flConeDegrees * 0.5f * (3.14f / 180.0f) );
+		Vector vecSpread( flSinConeDegrees, flSinConeDegrees, flSinConeDegrees );
+
+		if ( GetEnemy() )
+		{
+			CSoundEnt::InsertSound( SOUND_DANGER, GetEnemy()->WorldSpaceCenter(), 180, 0.5f, this, SOUNDENT_CHANNEL_REPEATED_DANGER );
+		}
+
+		FireBulletsInfo_t info( nShots, vTipPos, vGunDir, vecSpread, 8192, GetAmmoDef()->Index( "9mm" ) );
+		info.m_iTracerFreq = 1;
+		FireBullets( info );
+	}
+
+	if ( --m_nRemainingBursts > 0 )
+		return;
+
+	if ( m_pGunFiringSound )
+	{
+		CSoundEnvelopeController::GetController().SoundChangeVolume( m_pGunFiringSound, 0.0f, 0.01f );
+	}
+
+	float flRestTime = sk_apache_resttime.GetFloat();
+	float flVariance = flRestTime * 0.1f;
+	m_flNextAttack = gpGlobals->curtime + random->RandomFloat( flRestTime - flVariance, flRestTime + flVariance );
+	m_nGunState = GUN_STATE_IDLE;
+	SetPauseState( PAUSE_NO_PAUSE );
+	m_MuzzleParticle.TurnOff( 0 );
+}
+
 void CNPC_Apache::InputSetRocketTarget( inputdata_t &inputdata )
 {
+	SetTarget( gEntList.FindEntityByName( NULL, inputdata.value.String(), this, inputdata.pActivator, inputdata.pCaller ) );
+	m_hForcedRocketTarget = GetTarget();
+
+	if ( !GetTarget() )
+		return;
+
+	m_flNextRpgAttack = 0;
+	if ( m_nRocketState != 0 )
+	{
+		m_nRocketState = 0;
+		UpdateWarningLights( m_nRocketState );
+	}
+
+	SetEnemy( GetTarget(), true );
+	GetEnemies()->UpdateMemory( NULL, GetTarget(), GetTarget()->GetAbsOrigin(), 0.1f, true );
 }
 
 void CNPC_Apache::InputEnableRockets( inputdata_t &inputdata )
