@@ -1669,6 +1669,10 @@ public:
 typedef CTraceFilterSimpleList CBulletsTraceFilter;
 #endif
 
+#ifdef GAME_DLL
+void TE_BlackMesaFireBullets( bool bIsPlayer, int iEntityIndex, const Vector &vOrigin, const Vector &vDir, int iAmmoID, int iSeed, int iShots, float flSpread, float flDamage, bool bDoTracers, bool bDoImpacts );
+#endif
+#line 1672
 void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
 {
 	static int	tracerCount;
@@ -1677,10 +1681,11 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
 	int			nDamageType	= pAmmoDef->DamageType(info.m_iAmmoType);
 	int			nAmmoFlags	= pAmmoDef->Flags(info.m_iAmmoType);
 	
+#if defined( GAME_DLL )
+	char szWeaponName[64] = "";
+	bool bDoServerEffects = !g_pGameRules->IsMultiplayer();
+#else
 	bool bDoServerEffects = true;
-
-#if defined( HL2MP ) && defined( GAME_DLL )
-	bDoServerEffects = false;
 #endif
 
 #if defined( GAME_DLL )
@@ -1688,20 +1693,25 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
 	{
 		CBasePlayer *pPlayer = dynamic_cast<CBasePlayer*>(this);
 
-		int rumbleEffect = pPlayer->GetActiveWeapon()->GetRumbleEffect();
-
-		if( rumbleEffect != RUMBLE_INVALID )
+		if ( pPlayer->GetActiveWeapon() )
 		{
-			if( rumbleEffect == RUMBLE_SHOTGUN_SINGLE )
-			{
-				if( info.m_iShots == 12 )
-				{
-					// Upgrade to double barrel rumble effect
-					rumbleEffect = RUMBLE_SHOTGUN_DOUBLE;
-				}
-			}
+			V_strncpy( szWeaponName, pPlayer->GetActiveWeapon()->GetClassname(), sizeof( szWeaponName ) );
 
-			pPlayer->RumbleEffect( rumbleEffect, 0, RUMBLE_FLAG_RESTART );
+			int rumbleEffect = pPlayer->GetActiveWeapon()->GetRumbleEffect();
+
+			if( rumbleEffect != RUMBLE_INVALID )
+			{
+				if( rumbleEffect == RUMBLE_SHOTGUN_SINGLE )
+				{
+					if( info.m_iShots == 12 )
+					{
+						// Upgrade to double barrel rumble effect
+						rumbleEffect = RUMBLE_SHOTGUN_DOUBLE;
+					}
+				}
+
+				pPlayer->RumbleEffect( rumbleEffect, 0, RUMBLE_FLAG_RESTART );
+			}
 		}
 	}
 #endif// GAME_DLL
@@ -1748,7 +1758,7 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
 	bool bStartedInWater = false;
 	if ( bUnderwaterBullets )
 	{
-		bStartedInWater = ( enginetrace->GetPointContents( info.m_vecSrc ) & (CONTENTS_WATER|CONTENTS_SLIME) ) != 0;
+		bStartedInWater = ( enginetrace->GetPointContents( info.m_vecSrc, MASK_WATER ) & (CONTENTS_WATER|CONTENTS_SLIME) ) != 0;
 	}
 
 	// Prediction is only usable on players
@@ -1757,6 +1767,12 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
 	{
 		iSeed = CBaseEntity::GetPredictionRandomSeed( true ) & 255;
 	}
+#ifdef GAME_DLL
+	else
+	{
+		iSeed = RandomInt( 0, 255 ) & 255;
+	}
+#endif
 
 #if defined( HL2MP ) && defined( GAME_DLL )
 	int iEffectSeed = iSeed;
@@ -1779,7 +1795,7 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
 		// Prediction is only usable on players
 		if ( IsPlayer() )
 		{
-			RandomSeed( iSeed );	// init random system with this seed
+			RandomSeed( iSeed + iShot );	// init random system with this seed
 		}
 
 		// If we're firing multiple shots, and the first shot has to be bang on target, ignore spread
@@ -1925,11 +1941,17 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
 			// For shots that don't need persistance
 			int soundEntChannel = ( info.m_nFlags&FIRE_BULLETS_TEMPORARY_DANGER_SOUND ) ? SOUNDENT_CHANNEL_BULLET_IMPACT : SOUNDENT_CHANNEL_UNSPECIFIED;
 
-			CSoundEnt::InsertSound( SOUND_BULLET_IMPACT, tr.endpos, info.m_flImpactSoundVolume, 0.5, this, soundEntChannel );
+			Vector vecSoundPos = tr.endpos;
+			if ( tr.fraction != 1.0 )
+			{
+				vecSoundPos = tr.endpos + tr.plane.normal * 4.6f;
+			}
+
+			CSoundEnt::InsertSound( SOUND_BULLET_IMPACT, vecSoundPos, info.m_flImpactSoundVolume, 0.5, this, soundEntChannel );
 #endif
 
 			// See if the bullet ended up underwater + started out of the water
-			if ( !bHitWater && ( enginetrace->GetPointContents( tr.endpos ) & (CONTENTS_WATER|CONTENTS_SLIME) ) )
+			if ( !bHitWater && ( enginetrace->GetPointContents( tr.endpos, MASK_WATER ) & (CONTENTS_WATER|CONTENTS_SLIME) ) )
 			{
 				bHitWater = HandleShotImpactingWater( info, vecEnd, &traceFilter, &vecTracerDest );
 			}
@@ -1955,20 +1977,15 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
 #endif
 			}
 
-			int nActualDamageType = nDamageType;
 			if ( flActualDamage == 0.0 )
 			{
 				flActualDamage = g_pGameRules->GetAmmoDamage( pAttacker, tr.m_pEnt, info.m_iAmmoType );
-			}
-			else
-			{
-				nActualDamageType = nDamageType | ((flActualDamage > 16) ? DMG_ALWAYSGIB : DMG_NEVERGIB );
 			}
 
 			if ( !bHitWater || ((info.m_nFlags & FIRE_BULLETS_DONT_HIT_UNDERWATER) == 0) )
 			{
 				// Damage specified by function parameter
-				CTakeDamageInfo dmgInfo( this, pAttacker, flActualDamage, nActualDamageType );
+				CTakeDamageInfo dmgInfo( this, pAttacker, flActualDamage, nDamageType );
 				ModifyFireBulletsDamage( &dmgInfo );
 				CalculateBulletDamageForce( &dmgInfo, info.m_iAmmoType, vecDir, tr.endpos );
 				dmgInfo.ScaleDamageForce( info.m_flDamageForceScale );
@@ -1998,6 +2015,7 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
 					data.m_vStart = tr.startpos;
 					data.m_vOrigin = tr.endpos;
 					data.m_nDamageType = nDamageType;
+					data.m_flMagnitude = flActualDamage;
 					
 					DispatchEffect( "RagdollImpact", data );
 				}
@@ -2087,27 +2105,27 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
 		}
 #endif
 
-		iSeed++;
 	}
 
-#if defined( HL2MP ) && defined( GAME_DLL )
-	if ( bDoServerEffects == false )
+#if defined( GAME_DLL )
+	if ( g_pGameRules->IsMultiplayer() && bDoServerEffects == false )
 	{
-		TE_HL2MPFireBullets( entindex(), tr.startpos, info.m_vecDirShooting, info.m_iAmmoType, iEffectSeed, info.m_iShots, info.m_vecSpread.x, bDoTracers, bDoImpacts );
+		TE_BlackMesaFireBullets( IsPlayer(), entindex(), tr.startpos, info.m_vecDirShooting, info.m_iAmmoType, iSeed, info.m_iShots, info.m_vecSpread.x, info.m_flDamage, bDoTracers, bDoImpacts );
 	}
 #endif
 
 #ifdef GAME_DLL
 	ApplyMultiDamage();
 
-	if ( IsPlayer() && flCumulativeDamage > 0.0f )
+	if ( IsPlayer() && flCumulativeDamage > 0.0f && szWeaponName[0] )
 	{
 		CBasePlayer *pPlayer = static_cast< CBasePlayer * >( this );
 		CTakeDamageInfo dmgInfo( this, pAttacker, flCumulativeDamage, nDamageType );
-		gamestats->Event_WeaponHit( pPlayer, info.m_bPrimaryAttack, pPlayer->GetActiveWeapon()->GetClassname(), dmgInfo );
+		gamestats->Event_WeaponHit( pPlayer, info.m_bPrimaryAttack, szWeaponName, dmgInfo );
 	}
 #endif
 }
+#line 2111
 
 
 //-----------------------------------------------------------------------------
