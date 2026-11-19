@@ -8,6 +8,7 @@
 #include "cbase.h"
 #include "newrenderer.h"
 #include "materialsystem/imaterialsystem.h"
+#include "materialsystem/imaterialsystemhardwareconfig.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -265,25 +266,29 @@ static QAngle GetCubeFaceAngles( int nFace )
 
 Vector4D CNewRenderer::GetShadowSlotRect( int nSlot, int nShadowRes )
 {
-	if ( nShadowRes == NEWLIGHT_SHADOWRES_MEDIUM )
+	switch ( nShadowRes )
 	{
-		int x = MAX( 0, nSlot % 8 );
-		int y = nSlot / 8;
-		return Vector4D( x * 0.0625f + 0.5f, y * 0.0625f + 0.5f, ( x + 1 ) * 0.0625f + 0.5f, ( y + 1 ) * 0.0625f + 0.5f );
-	}
-	else if ( nShadowRes == NEWLIGHT_SHADOWRES_HIGH )
-	{
-		int x = MAX( 0, nSlot % 8 );
-		int y = nSlot / 8;
-		return Vector4D( x * 0.125f, y * 0.125f, ( x + 1 ) * 0.125f, ( y + 1 ) * 0.125f );
-	}
-	else if ( nShadowRes == NEWLIGHT_SHADOWRES_LOW )
+	case NEWLIGHT_SHADOWRES_LOW:
 	{
 		int x = MAX( 0, nSlot % 8 );
 		int y = nSlot / 8;
 		return Vector4D( x * 0.03125f + 0.75f, y * 0.03125f + 0.75f, ( x + 1 ) * 0.03125f + 0.75f, ( y + 1 ) * 0.03125f + 0.75f );
 	}
-	return Vector4D( 0.0f, 0.0f, 0.0f, 0.0f );
+	case NEWLIGHT_SHADOWRES_HIGH:
+	{
+		int x = MAX( 0, nSlot % 8 );
+		int y = nSlot / 8;
+		return Vector4D( x * 0.125f, y * 0.125f, ( x + 1 ) * 0.125f, ( y + 1 ) * 0.125f );
+	}
+	case NEWLIGHT_SHADOWRES_MEDIUM:
+	{
+		int x = MAX( 0, nSlot % 8 );
+		int y = nSlot / 8;
+		return Vector4D( x * 0.0625f + 0.5f, y * 0.0625f + 0.5f, ( x + 1 ) * 0.0625f + 0.5f, ( y + 1 ) * 0.0625f + 0.5f );
+	}
+	default:
+		return Vector4D( 0.0f, 0.0f, 0.0f, 0.0f );
+	}
 }
 
 Vector4D CNewRenderer::GetAtlasRect( int nIndex, int nGrid )
@@ -1044,4 +1049,108 @@ void CNewRenderer::RemoveCodeSpotLight( newCodeLight_Spot_t *pLight )
 	m_SpotLightLists[2].FindAndFastRemove( pLight );
 	pLight->m_bRegistered = false;
 	pLight->m_Face.m_nIndex = -1;
+}
+
+bool CNewRenderer::InitShadowRenderTargets( IMaterialSystem *pMaterialSystem )
+{
+	if ( !m_bUnknown40c || !m_bUnknown409 )
+		return false;
+
+	if ( !m_bShadowsEnabled )
+	{
+		m_bShadowRenderTargetsReady = false;
+		return false;
+	}
+
+	ImageFormat shadowFormat = pMaterialSystem->GetDefShadow_DepthTextureFormat_Low();
+	ImageFormat staticFormat = pMaterialSystem->GetGbuffer_DepthRT_32();
+	if ( shadowFormat == IMAGE_FORMAT_UNKNOWN || staticFormat == IMAGE_FORMAT_UNKNOWN )
+		return false;
+
+	m_ShadowMap.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_gbShadowMap", m_nShadowAtlasWidth, m_nShadowAtlasHeight,
+		RT_SIZE_LITERAL, shadowFormat, MATERIAL_RT_DEPTH_NONE,
+		TEXTUREFLAGS_TRILINEAR | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT | TEXTUREFLAGS_NOMIP, CREATERENDERTARGETFLAGS_NOEDRAM ) );
+	if ( !m_ShadowMap.IsValid() )
+	{
+		Msg( "Cant Initiate _rt_gbShadowMap" );
+		return false;
+	}
+
+	ImageFormat nullFormat = g_pMaterialSystemHardwareConfig->GetNullTextureFormat();
+	m_ShadowMapRT.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_gbShadowMapRT", m_nShadowAtlasWidth, m_nShadowAtlasHeight,
+		RT_SIZE_LITERAL, nullFormat, MATERIAL_RT_DEPTH_NONE,
+		TEXTUREFLAGS_POINTSAMPLE | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT | TEXTUREFLAGS_NOMIP, CREATERENDERTARGETFLAGS_NOEDRAM ) );
+	if ( !m_ShadowMapRT.IsValid() )
+	{
+		Msg( "Cant Initiate _rt_gbShadowMapRT" );
+		return false;
+	}
+
+	m_ShadowMapStaticRT.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_gbShadowMapStaticRT", m_nShadowAtlasWidth, m_nShadowAtlasHeight,
+		RT_SIZE_LITERAL, staticFormat, MATERIAL_RT_DEPTH_NONE,
+		TEXTUREFLAGS_POINTSAMPLE | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT | TEXTUREFLAGS_NOMIP, CREATERENDERTARGETFLAGS_NOEDRAM ) );
+	if ( !m_ShadowMapStaticRT.IsValid() )
+	{
+		Msg( "Cant Initiate _rt_gbShadowMapStaticRT" );
+		return false;
+	}
+
+	m_ShadowMapFlashlight.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_gbShadowMapFlashLight", 1024, 1024,
+		RT_SIZE_LITERAL, shadowFormat, MATERIAL_RT_DEPTH_NONE,
+		TEXTUREFLAGS_TRILINEAR | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT | TEXTUREFLAGS_NOMIP, CREATERENDERTARGETFLAGS_NOEDRAM ) );
+	if ( !m_ShadowMapFlashlight.IsValid() )
+	{
+		Msg( "Cant Initiate _rt_gbShadowMapFlashLight" );
+		return false;
+	}
+
+	m_ShadowMapFlashlightRT.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_gbShadowMapFlashLightRT", 1024, 1024,
+		RT_SIZE_LITERAL, nullFormat, MATERIAL_RT_DEPTH_NONE,
+		TEXTUREFLAGS_POINTSAMPLE | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT | TEXTUREFLAGS_NOMIP, CREATERENDERTARGETFLAGS_NOEDRAM ) );
+	if ( !m_ShadowMapFlashlightRT.IsValid() )
+	{
+		Msg( "Cant Initiate _rt_gbShadowMapFlashLightRT" );
+		return false;
+	}
+
+	m_FlashlightTexture.Init( "effects/flashlight001", TEXTURE_GROUP_OTHER, true );
+	m_bShadowRenderTargetsReady = true;
+	return true;
+}
+
+void CNewRenderer::ShutdownShadowRenderTargets()
+{
+	m_bShadowRenderTargetsReady = false;
+	m_ShadowMapRT.Shutdown( false );
+	m_ShadowMap.Shutdown( false );
+	m_ShadowMapStaticRT.Shutdown( false );
+	m_ShadowMapFlashlight.Shutdown( false );
+}
+
+void CNewRenderer::ClearGBufferTargets()
+{
+	CMatRenderContextPtr pRenderContext( materials );
+	pRenderContext->PushRenderTargetAndViewport( m_GBufferTextures[1] );
+	pRenderContext->ClearColor4ub( 0, 0, 0, 0 );
+	pRenderContext->SetRenderTargetEx( 1, m_GBufferTextures[3] );
+	pRenderContext->SetRenderTargetEx( 2, m_GBufferTextures[4] );
+	pRenderContext->CullMode( MATERIAL_CULLMODE_NONE );
+	pRenderContext->ClearBuffers( true, true, true );
+	pRenderContext->SetRenderTargetEx( 1, NULL );
+	pRenderContext->SetRenderTargetEx( 2, NULL );
+	pRenderContext->PopRenderTargetAndViewport();
+}
+
+void CNewRenderer::ClearSecondaryGBufferTargets()
+{
+	CMatRenderContextPtr pRenderContext( materials );
+	pRenderContext->PushRenderTargetAndViewport( m_GBufferTextures[9] );
+	pRenderContext->ClearColor4ub( 0, 0, 0, 0 );
+	pRenderContext->SetRenderTargetEx( 1, m_GBufferTextures[11] );
+	pRenderContext->SetRenderTargetEx( 2, m_GBufferTextures[12] );
+	pRenderContext->CullMode( MATERIAL_CULLMODE_NONE );
+	pRenderContext->ClearBuffers( true, true, true );
+	pRenderContext->SetRenderTargetEx( 1, NULL );
+	pRenderContext->SetRenderTargetEx( 2, NULL );
+	pRenderContext->PopRenderTargetAndViewport();
 }

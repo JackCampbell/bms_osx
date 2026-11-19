@@ -406,6 +406,8 @@ private:
 	// Shadow atlas: render targets and the free slot lists of each slot size
 	bool	InitShadowRenderTargets( IMaterialSystem *pMaterialSystem );
 	void	ShutdownShadowRenderTargets();
+	void	ClearGBufferTargets();
+	void	ClearSecondaryGBufferTargets();
 	Vector4D GetShadowSlotRect( int nSlot, int nShadowRes );
 	Vector4D GetAtlasRect( int nIndex, int nGrid );
 	bool	AllocSpotShadowSlot( newLightShadowFace_t *pFace );
@@ -426,7 +428,8 @@ private:
 	int			m_nProceduralLightQuality;		// 0x410
 	bool		m_bShadowRenderTargetsReady;	// 0x414
 	bool		m_bShadowsEnabled;				// 0x415
-	byte		m_Unknown416[0x5e];
+	byte		m_Unknown416[0x2a];
+	CTextureReference m_GBufferTextures[13];	// 0x440
 	C_BaseEntity *m_pLightEnvProxy;				// 0x474
 	C_BaseEntity *m_pDirLight;					// 0x478
 	byte		m_Unknown47c[0x105c];
