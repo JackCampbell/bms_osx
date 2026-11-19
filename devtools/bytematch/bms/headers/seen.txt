@@ -100,3 +100,4 @@ ff5e0a720a2850836b2687b305bfd7c038ca2250 ccl-world-b-viewsetup.patch applied
 f029e1fa41783c6855e035b883566412dabba781 ccl-world-b-godraystate.patch applied-modified
 8fcc59e0801597ec207d99f60ab4293d09fe0702 ccl-hud-gametrace-tracelistdata-gamedlls.patch held
 2eebb7433f1a37db438351a5db9625d8d9746f34 render-headers-xogstate.patch superseded-by-55
+1df2cb38203b12821cd179e9d8d9b03a28665ae2 ccl-world-a-particlecollection-attribute-tables.patch applied

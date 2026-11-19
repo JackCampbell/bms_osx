@@ -889,6 +889,20 @@ retail places it). Tree `x` (bms-server-r2 1983c07c), `gameinterface.o` with
 and without both halves: 262 / 274 -> 263 / 275 exact, +1 -0
 (`ClientFullyConnect`).
 
+### 57. `CParticleCollection` attribute tables in CS:GO's layout
+
+bms-ccl-world-a-r2 (79318941, `ccl-world-a-particlecollection-attribute-tables`):
+CS:GO's `m_nAttributeMemorySize` and `m_pPreviousAttributeMemory`, and its three
+`CParticleAttributeAddressTable`s (current, initial, previous frame; each the
+pointer array then the stride array) written as plain arrays, which fills the
+0x110-byte gap after (47). Same order as Kisak-Strike 9cec48ae
+`public/particles/particles.h`. Tree `x`, the ten `particles/` TUs plus
+`particlesystemquery.cpp` against (47)'s `hr6p`: server_srv 191 -> 218 / 246
+named exact, +27 -0, bytes 59.4 -> 69.0 % (all in `particles.o`:
+`CParticleCollection` bounds, translucency/batching queries, `Render`,
+`SkipToTime`, def-list linking, and `CParticleSystemMgr::CreateParticleCollection`
+/ kill lists). Landed as filed with the comment shortened.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
