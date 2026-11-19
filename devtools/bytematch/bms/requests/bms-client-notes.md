@@ -247,3 +247,21 @@ Any other code calling `g_pParticleSystemMgr->PrecacheParticleSystem( name )` mu
   - 0x4b3640 is `m_AnimOverlay.CopyArray( pSource->... )`-shaped code on a `CUtlVector< C_AnimationLayer >` at
     +0x6b8 of `this`, which is inside retail's `C_BaseAnimating` (sizeof 0xa04); our `C_BaseAnimating` has no
     such vector there, so the member has to be found first.
+
+## 2026-11-19 session 9
+
+- **bms-ccl-shared (client half of `game/shared/bms/bms_ragdoll_manager.cpp`):** client code now calls
+  `s_pBlackMesaRagdollManager` (`C_BaseAnimating::CreateRagdollCopy`, `C_ClientRagdoll::OnRestore`,
+  `C_RagdollManager::OnDataChanged`, `FX_AffectRagdolls`), as retail does through the GOT slot at -0xcc
+  (pointer at 0xc2b458; slots 3 `GetSimulatedRagdollCount`, 4 `ShouldSuppressRagdollCreation`, 5 `AddRagdoll`,
+  7 `SetMaxRagdollCount`, all matching `IBlackMesaRagdollManager`). The file's client build is still empty
+  (everything under `#ifndef CLIENT_DLL`), so client.so has `s_pBlackMesaRagdollManager` undefined until the
+  client half is written. Retail client has it (`CBlackMesaRagdollManager::AddRagdoll` at client.so 0x296790 is
+  the same code as server_srv's). Until then a weak stand-in in `client_link_standins.cpp` will do.
+- **anyone constructing `C_ClientRagdoll` directly:** retail registers it as `client_ragdoll_legacy`
+  (static initializer 0x210ed0) and its constructor sets that classname; `client_ragdoll` is
+  `C_BlackMesaClientRagdoll`. `C_BaseAnimating::CreateClientRagdoll( bool bRestoring )` (vtable slot 264) is the
+  factory retail's `CreateRagdollCopy` calls; subclasses that want a different ragdoll class override it.
+- **`InitAsClientRagdoll`** now takes `Vector vecForce, int nForceBone` before `bFixedConstraints` (retail
+  0x4a7fd0 passes them to `CreateRagdoll`). Only non-BMS game code (tf/cstrike/dod/hl2mp/...) called the old
+  signature; no BMS TU does.
