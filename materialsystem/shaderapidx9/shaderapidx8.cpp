@@ -7699,12 +7699,41 @@ void CShaderAPIDx8::DeleteTexture( ShaderAPITextureHandle_t textureHandle )
 	// Unbind it!
 	UnbindTexture( textureHandle );
 
+	if ( GetShareableTextureHandle( textureHandle ) )
+	{
+		for ( ;; )
+		{
+			int nStartTime = Plat_MSTime();
+			uint32 nLock = CompareExchangeShareableTextureLock( textureHandle, SHAREABLE_TEXTURE_LOCK_INTERNAL, 0 );
+			if ( nLock == 0 || nLock == SHAREABLE_TEXTURE_LOCK_INTERNAL )
+				break;
+
+			uint32 nSpin = 0;
+			uint32 nElapsed;
+			do
+			{
+				nElapsed = Plat_MSTime() - nStartTime;
+				ShareableTextureLockBackoff( nSpin );
+				nLock = LoadShareableTextureLock( textureHandle );
+			} while ( nLock != 0 && nLock != SHAREABLE_TEXTURE_LOCK_INTERNAL && nElapsed < 8 );
+		}
+		m_InternalShareableTextureLocks.FindAndRemove( textureHandle );
+	}
+
 	// Delete it baby
 	DeleteD3DTexture( textureHandle );
 
 	// Now remove the texture from the list
 	// Mark as deallocated so that it can be reused.
-	GetTexture( textureHandle ).m_Flags = 0;
+	Texture_t &tex = GetTexture( textureHandle );
+	__atomic_exchange_n( &tex.m_nShareableLock, 0, __ATOMIC_SEQ_CST );
+	if ( tex.m_pShareableQuery )
+	{
+		tex.m_pShareableQuery->Release();
+	}
+	memset( &tex, 0, sizeof( tex ) );
+	tex.m_Count = 1;
+	tex.SetImageFormat( IMAGE_FORMAT_RGBA8888 );
 }
 
 
