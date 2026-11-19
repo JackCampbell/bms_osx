@@ -238,10 +238,10 @@ int CNPC_AlienGrunt::SelectCombatSchedule()
 
 		if ( HasCondition( COND_HAVE_ENEMY_LOS ) && HasCondition( COND_SEE_ENEMY ) )
 		{
-			if ( !HasCondition( COND_ENEMY_UNREACHABLE ) )
-				return SCHED_CHASE_ENEMY;
+			if ( HasCondition( COND_ENEMY_UNREACHABLE ) )
+				return SCHED_RANGE_ATTACK1;
 
-			return SCHED_RANGE_ATTACK1;
+			return SCHED_CHASE_ENEMY;
 		}
 	}
 
@@ -251,24 +251,23 @@ int CNPC_AlienGrunt::SelectCombatSchedule()
 	if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
 		return SCHED_RANGE_ATTACK1;
 
-	if ( HasCondition( COND_ENEMY_OCCLUDED ) && m_Timer1200.IsElapsed() )
+	if ( HasCondition( COND_ENEMY_OCCLUDED ) )
 	{
-		m_Timer1200.Start( 5.0f );
-		return SCHED_RANGE_ATTACK1;
+		if ( m_Timer1200.IsElapsed() )
+		{
+			m_Timer1200.Start( 5.0f );
+			return SCHED_RANGE_ATTACK1;
+		}
 	}
 
 	return SCHED_AGRUNT_ESTABLISH_LINE_OF_FIRE;
 }
-
 int CNPC_AlienGrunt::SelectSchedule()
 {
-	if ( BehaviorSelectSchedule() )
+	if ( BehaviorSelectSchedule() || m_NPCState != NPC_STATE_COMBAT )
 		return BaseClass::SelectSchedule();
 
-	if ( m_NPCState == NPC_STATE_COMBAT )
-		return SelectCombatSchedule();
-
-	return BaseClass::SelectSchedule();
+	return SelectCombatSchedule();
 }
 
 void CNPC_AlienGrunt::StartTask( Task_t const* a0 )

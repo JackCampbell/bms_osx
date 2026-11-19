@@ -19,8 +19,10 @@ import mf  # noqa: E402
 TREE = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
 RETAIL = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/server_srv.so'
 LIST = os.environ.get('TULIST', '/Volumes/Storage/sco/bms-survey/briefs/crowbar-server-npc1.txt')
-# Moved to bms-cb-weapons2 at 2026-11-19 03:10 (COMMON.md Lanes); still in the brief's list.
-EXCLUDE = {'game/server/bms/npc_gonarch.cpp'}
+# Moved to other lanes (COMMON.md Lanes) but still in the brief's list: the gonarch to bms-cb-weapons2
+# (03:10), the alien slave to bms-cb-ai-r3 (03:36), the mortar, assassin and gargantua to bms-cb-npc2-r2 (03:40).
+EXCLUDE = {'game/server/bms/' + f + '.cpp' for f in (
+    'npc_gonarch', 'npc_alien_slave', 'npc_gonarcMortar', 'npc_human_assassin', 'npc_gargantua')}
 # GCC's clone suffix numbers (.part.N, .isra.N, .constprop.N) are a per-TU counter, not part of the name.
 CLONE = re.compile(r'\.(part|isra|constprop)\.\d+')
 
