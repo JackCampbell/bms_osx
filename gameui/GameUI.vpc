@@ -152,6 +152,25 @@ $Project "GameUI"
 		$File	"vcontrolslistpanel.h"
 	}
 
+	$Folder	"BlackMesa"
+	{
+		$File	"BlackMesa\BlackMesaBaseFrame.cpp"
+		$File	"BlackMesa\BlackMesaBaseFrame.h"
+		$File	"BlackMesa\BlackMesaBasePanel.h"
+		$File	"BlackMesa\DropDownMenu.cpp"
+		$File	"BlackMesa\DropDownMenu.h"
+		$File	"BlackMesa\FlyoutMenu.cpp"
+		$File	"BlackMesa\FlyoutMenu.h"
+		$File	"BlackMesa\GenericConfirmation.cpp"
+		$File	"BlackMesa\GenericConfirmation.h"
+		$File	"BlackMesa\GenericPanelList.cpp"
+		$File	"BlackMesa\GenericPanelList.h"
+		$File	"BlackMesa\HybridButton.cpp"
+		$File	"BlackMesa\HybridButton.h"
+		$File	"BlackMesa\MainMenu.cpp"
+		$File	"BlackMesa\MainMenu.h"
+	}
+
 	$Folder	"Dialogs"
 	{
 		$File	"AddonDialog.cpp"

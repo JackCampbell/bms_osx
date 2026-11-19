@@ -67,7 +67,8 @@ public:
 	static CBlackMesaBasePanel &GetSingleton() { return *m_CFactoryBasePanel; }
 	static CBlackMesaBasePanel *GetSingletonPtr() { return m_CFactoryBasePanel; }
 
-	CBlackMesaBaseFrame *OpenWindow( const WINDOW_TYPE &wt, CBlackMesaBaseFrame *caller, bool hidePrevious = true );
+	CBlackMesaBaseFrame *OpenWindow( WINDOW_TYPE wt, CBlackMesaBaseFrame *caller, bool hidePrevious = true, KeyValues *pParameters = NULL );
+	CBlackMesaBaseFrame *CreateWindow( WINDOW_TYPE wt );
 	CBlackMesaBaseFrame *GetWindow( const WINDOW_TYPE &wt ) { return m_Frames[wt].Get(); }
 
 	void OnFrameClosed( CBlackMesaBaseFrame *pFrame );
@@ -78,15 +79,19 @@ public:
 
 	void CloseAllWindows( int ePolicy = CLOSE_POLICY_DEFAULT );
 
+	void SafeNavigateTo( Panel *pExpectedFocus, Panel *pNavigateTo, bool bAllowStealFocus );
+
 	static void DrawBorderedRect( int nStyle, int x, int y, int wide, int tall );
+	static void DrawAlignedText( int nAlignment, int x, int y, int wide, int tall, vgui::HFont hFont, const Color &color, const wchar_t *pText, int *pRight = NULL, int *pBottom = NULL );
 
 	MESSAGE_FUNC_CHARPTR( OnNavigateTo, "OnNavigateTo", panelName );
+
+	virtual void OnCommand( const char *command );
 
 protected:
 	virtual void ApplySchemeSettings( vgui::IScheme *pScheme );
 	virtual void PaintBackground();
 	virtual void PostChildPaint();
-	virtual void OnCommand( const char *command );
 
 private:
 	static CBlackMesaBasePanel *m_CFactoryBasePanel;
