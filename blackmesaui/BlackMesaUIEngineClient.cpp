@@ -675,7 +675,7 @@ QVariantList BlackMesaUIEngineClient::listWorkshopItems()
 		if ( isDirectory( campaignFile, "GAME" ) )
 			continue;
 
-		quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( campaignFile.toLatin1().constData() );
+		quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( campaignFile.toLatin1().constData(), "GAME" );
 		if ( workshopItemId )
 			campaignItems.insert( workshopItemId );
 	}
@@ -720,7 +720,7 @@ QVariantList BlackMesaUIEngineClient::listWorkshopMaps()
 		if ( mapNames.contains( mapName.toLower() ) )
 			continue;
 
-		quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( mapFile.toLatin1().constData() );
+		quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( mapFile.toLatin1().constData(), "GAME" );
 		if ( !workshopItemId )
 			continue;
 
@@ -781,7 +781,7 @@ QJsonArray BlackMesaUIEngineClient::listCampaignEntries()
 
 				if ( isImageMissing && !isOfficial )
 				{
-					quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( campaignFile.toLatin1().constData() );
+					quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( campaignFile.toLatin1().constData(), "GAME" );
 					if ( workshopItemId )
 						workshopImageSource = workshopPreviewSource( workshopItemId );
 				}
