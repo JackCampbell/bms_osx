@@ -67,6 +67,9 @@ MOVED = [
     # ClientModeBlackMesaNormal's first out-of-line members (HudElementKeyInput ... InitViewport)
     # run straight into GetViewModelFOV: TU 200's clientmode file (bms-ccl-hud).
     (197, 0x3a4120, 0x3a4360, None),
+    # CHudMultiplayer's out-of-line members (Reset, destructors, ApplySchemeSettings, ShouldDraw, ...)
+    # follow CLJHudBootUpSequence::LevelShutdown: they open TU 305 (its vtable, slots 0-20).
+    (304, 0x44c090, 0x44ce10, 305),
 ]
 
 
