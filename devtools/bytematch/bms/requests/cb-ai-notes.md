@@ -24,6 +24,17 @@ Patches in this directory are applied as an uncommitted overlay by
 
 ## bms-server-r2
 
+- `cb-ai-ai_hint-mini-hint-types.patch` (`game/server/ai_hint.h`, `ai_hint.cpp`): Crowbar's hint types 1200-1208,
+  `HINT_MINI_BOSS_NODE` .. `HINT_MINI_NIHILANTH_AIR`, and their nine `g_pszHintDescriptions` rows. Read from retail
+  `g_pszHintDescriptions` (35 rows; ours has 26; each new description string is the enum name). Users still
+  write the numbers: `CAI_TauntBehavior` 1200 (local `HINT_GARGANTUA_TAUNT`), `npc_apache` 1200, `npc_nihilanth`
+  1203/1207/1208; they switch to the names once this lands. Applies to bms-server-r2 92020e9f.
+- `cb-ai-squadmanager-onsquadsinitialized.patch` (`game/server/ai_squad.h`, `ai_squad.cpp`): Black Mesa's
+  `CAI_SquadManager::OnSquadsInitialized()` (retail 0x50ae80, right after `DeleteAllSquads`): for every squad, every
+  live member gets `CAI_BaseNPC::OnSquadInitialized()` (slot 545, already declared). Called once per level by
+  `CSquadManagerSystem::FrameUpdatePostEntityThink` (this lane, exact with the patch; it doesn't link without it).
+  Ours is 144/144 bytes: only the inner loop's exit compare has its operands swapped (retail `cmp 0x48(%edi), %esi;
+  jge`); `Count() > i`, `FOR_EACH_VEC` and indexing twice all give the same. Applies to bms-server-r2 92020e9f.
 - `cb-ai-debugoverlay-screentextline.patch` (`game/shared/debugoverlay_shared.h`): declares Black Mesa's
   `NDebugOverlay::ScreenTextLine( float x, float y, int line, const char *, int r, int g, int b, int a,
   float duration )` (retail `_ZN13NDebugOverlay14ScreenTextLineEffiPKciiiif`, 119 bytes). Its body calls
