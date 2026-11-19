@@ -4,6 +4,8 @@
 #include "particle_parse.h"
 #include "props.h"
 #include "ai_basenpc.h"
+#include "gib.h"
+#include "hl2_player.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -49,11 +51,19 @@ public:
 	virtual int OnTakeDamage_Alive( CTakeDamageInfo const& a0 );
 	void BeneathicleThink();
 	void InputGoToNextHeight( inputdata_t &inputdata );
+	bool CanPickup( CBaseCombatCharacter *pBCC );
+	void ExtendTongue( float flLength );
+	void SpawnDeathGibs();
+
+	static const char *m_szGibNames[4];
 
 	DEFINE_CUSTOM_AI;
 
 private:
-	char	m_pad_lead[3656 - sizeof( CAI_BaseNPC ) - 1];
+	int		m_nStrikeAttachment;	// 0xe38
+	int		m_poseTongueHeight;	// 0xe3c
+	float	m_flTongueHeightMin;	// 0xe40
+	float	m_flTongueHeightMax;	// 0xe44
 	CNetworkVar( bool, m_bIsGlowing );	// 0xe48
 	char	m_pad_e49[3];
 	CNetworkVar( float, m_flTongueLength );	// 0xe4c
@@ -72,6 +82,14 @@ private:
 	bool	m_bInterpTongueLen;	// 0xe94
 	char	m_pad_e95[15];
 	// sizeof 3748 (0xea4)
+};
+
+const char *CNPC_Beneathticle::m_szGibNames[4] =
+{
+	"models/gibs/hgibs.mdl",
+	"models/gibs/hgibs_scapula.mdl",
+	"models/gibs/hgibs_rib.mdl",
+	"models/gibs/hgibs_spine.mdl",
 };
 
 void CNPC_Beneathticle::Spawn()
@@ -114,9 +132,11 @@ void CNPC_Beneathticle::Event_Killed( CTakeDamageInfo const& a0 )
 	BaseClass::Event_Killed( a0 );
 }
 
-Vector CNPC_Beneathticle::BodyTarget( Vector const& a0, bool a1 )
+Vector CNPC_Beneathticle::BodyTarget( Vector const& posSrc, bool bNoisy )
 {
-	return BaseClass::BodyTarget( a0, a1 );
+	Vector vecDir = GetAbsOrigin() - posSrc;
+	VectorNormalize( vecDir );
+	return GetAbsOrigin() + vecDir * 16;
 }
 
 void CNPC_Beneathticle::HandleAnimEvent( animevent_t* a0 )
@@ -126,12 +146,65 @@ void CNPC_Beneathticle::HandleAnimEvent( animevent_t* a0 )
 
 void CNPC_Beneathticle::PopulatePoseParameters()
 {
+	m_nStrikeAttachment = LookupAttachment( "StrikePoint" );
+	m_poseTongueHeight = LookupPoseParameter( "tongue_height" );
+	GetPoseParameterRange( m_poseTongueHeight, m_flTongueHeightMin, m_flTongueHeightMax );
+
 	BaseClass::PopulatePoseParameters();
 }
 
-int CNPC_Beneathticle::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
+int CNPC_Beneathticle::OnTakeDamage_Alive( CTakeDamageInfo const& inputInfo )
 {
-	return BaseClass::OnTakeDamage_Alive( a0 );
+	CTakeDamageInfo info = inputInfo;
+
+	if ( GetActivity() == ACT_IDLE )
+	{
+		SetActivity( ACT_SMALL_FLINCH );
+	}
+
+	return BaseClass::OnTakeDamage_Alive( info );
+}
+
+bool CNPC_Beneathticle::CanPickup( CBaseCombatCharacter *pBCC )
+{
+	if ( !pBCC )
+		return true;
+
+	if ( !pBCC->IsAlive() )
+		return false;
+
+	if ( pBCC->IsPlayer() )
+	{
+		CBasePlayer *pPlayer = dynamic_cast<CBasePlayer *>( pBCC );
+		if ( pPlayer->HasPhysicsFlag( PFLAG_ONBARNACLE ) )
+			return false;
+	}
+
+	return true;
+}
+
+void CNPC_Beneathticle::ExtendTongue( float flLength )
+{
+	m_flTongueLength = flLength;
+}
+
+void CNPC_Beneathticle::SpawnDeathGibs()
+{
+	bool bDroppedAny = false;
+
+	for ( int i = 0; i < ARRAYSIZE( m_szGibNames ); i++ )
+	{
+		if ( random->RandomInt( 0, 1 ) )
+		{
+			CGib::SpawnSpecificGibs( this, 2, 32, 1, m_szGibNames[i], 25 );
+			bDroppedAny = true;
+		}
+	}
+
+	if ( !bDroppedAny )
+	{
+		CGib::SpawnSpecificGibs( this, 1, 32, 1, m_szGibNames[0], 25 );
+	}
 }
 
 void CNPC_Beneathticle::BeneathicleThink()
@@ -199,4 +272,6 @@ AI_END_CUSTOM_NPC()
 
 CNPC_Beneathticle::CNPC_Beneathticle()
 {
+	COMPILE_TIME_ASSERT( offsetof( CNPC_Beneathticle, m_nStrikeAttachment ) == 0xe38 );
+	COMPILE_TIME_ASSERT( offsetof( CNPC_Beneathticle, m_bIsGlowing ) == 0xe48 );
 }
