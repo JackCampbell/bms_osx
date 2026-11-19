@@ -1917,13 +1917,11 @@ void CNPC_Nihilanth::RunTask( const Task_t *pTask )
 		{
 			int nResult = ExecuteHealingFromPylons();
 			Vector vecDelta = GetAbsOrigin() - GetEnemy()->GetAbsOrigin();
+			float flDist = vecDelta.AsVector2D().Length();
 
-			if ( gpGlobals->curtime > m_fHealDefendersTime )
+			if ( gpGlobals->curtime > m_fHealDefendersTime && flDist < sk_nihi_summon_heal_defenders_distthreshold.GetFloat() )
 			{
-				if ( vecDelta.Length2D() < sk_nihi_summon_heal_defenders_distthreshold.GetFloat() )
-				{
-					SummonProcessSpawnQueue();
-				}
+				SummonProcessSpawnQueue();
 			}
 
 			if ( nResult < 0 )
@@ -1953,23 +1951,23 @@ void CNPC_Nihilanth::NPCThink( void )
 {
 	if ( m_nZapType > 0 && gpGlobals->curtime > m_nextZapAttackTime )
 	{
-		if ( m_nZapType == 1 )
+		switch ( m_nZapType )
 		{
+		case 1:
 			m_ZapAccuracy += sk_nihi_zapstorm_accuracy_gain_per_attack.GetFloat();
 			m_nextZapAttackTime = gpGlobals->curtime + sk_nihi_zapstorm_wait_per_strike.GetFloat();
 			LaunchZapBeamStorm( m_ZapAccuracy );
-		}
-		else if ( m_nZapType == 2 )
-		{
+			break;
+		case 2:
 			m_ZapAccuracy += sk_nihi_zapstorm2_accuracy_gain_per_attack.GetFloat();
 			m_nextZapAttackTime = gpGlobals->curtime + sk_nihi_zapstorm2_wait_per_strike.GetFloat();
 			LaunchZapBeamStorm( m_ZapAccuracy );
-		}
-		else
-		{
+			break;
+		default:
 			m_ZapAccuracy = 0;
 			m_nextZapAttackTime = -1.0f;
 			LaunchZapBeamStorm( 0 );
+			break;
 		}
 	}
 
