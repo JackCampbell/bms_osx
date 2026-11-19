@@ -68,7 +68,7 @@ void CNihiPortalsBase::Spawn( void )
 	Precache();
 
 	UTIL_SetModel( this, STRING( GetModelName() ) );
-	SetCollisionGroup( HL2COLLISION_GROUP_COMBINE_BALL );
+	SetCollisionGroup( BMSCOLLISION_GROUP_NIHILANTH );
 	SetSolid( SOLID_NONE );
 	SetMoveType( MOVETYPE_NONE );
 	m_takedamage = DAMAGE_NO;

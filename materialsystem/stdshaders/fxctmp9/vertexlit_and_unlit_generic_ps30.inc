@@ -219,7 +219,7 @@ private:
 public:
 	void SetSEAMLESS_BASE( int i )
 	{
-		Assert( i >= 0 && i <= 1 );
+		Assert( i >= 0 && i <= 0 );
 		m_nSEAMLESS_BASE = i;
 #ifdef _DEBUG
 		m_bSEAMLESS_BASE = true;
@@ -240,7 +240,7 @@ private:
 public:
 	void SetSEAMLESS_DETAIL( int i )
 	{
-		Assert( i >= 0 && i <= 1 );
+		Assert( i >= 0 && i <= 0 );
 		m_nSEAMLESS_DETAIL = i;
 #ifdef _DEBUG
 		m_bSEAMLESS_DETAIL = true;
@@ -442,6 +442,27 @@ public:
 		m_bCUBEMAP_SPHERE_LEGACY = true;
 #endif
 	}
+private:
+	int m_nCASCADED_SHADOW_MAPPING;
+#ifdef _DEBUG
+	bool m_bCASCADED_SHADOW_MAPPING;
+#endif
+public:
+	void SetCASCADED_SHADOW_MAPPING( int i )
+	{
+		Assert( i >= 0 && i <= 1 );
+		m_nCASCADED_SHADOW_MAPPING = i;
+#ifdef _DEBUG
+		m_bCASCADED_SHADOW_MAPPING = true;
+#endif
+	}
+	void SetCASCADED_SHADOW_MAPPING( bool i )
+	{
+		m_nCASCADED_SHADOW_MAPPING = i ? 1 : 0;
+#ifdef _DEBUG
+		m_bCASCADED_SHADOW_MAPPING = true;
+#endif
+	}
 public:
 	vertexlit_and_unlit_generic_ps30_Static_Index( )
 	{
@@ -529,16 +550,20 @@ public:
 		m_bCUBEMAP_SPHERE_LEGACY = false;
 #endif // _DEBUG
 		m_nCUBEMAP_SPHERE_LEGACY = 0;
+#ifdef _DEBUG
+		m_bCASCADED_SHADOW_MAPPING = true;
+#endif // _DEBUG
+		m_nCASCADED_SHADOW_MAPPING = 0;
 	}
 	int GetIndex()
 	{
 		// Asserts to make sure that we aren't using any skipped combinations.
 		// Asserts to make sure that we are setting all of the combination vars.
 #ifdef _DEBUG
-		bool bAllStaticVarsDefined = m_bDETAILTEXTURE && m_bCUBEMAP && m_bDIFFUSELIGHTING && m_bENVMAPMASK && m_bBASEALPHAENVMAPMASK && m_bSELFILLUM && m_bVERTEXCOLOR && m_bFLASHLIGHT && m_bSELFILLUM_ENVMAPMASK_ALPHA && m_bDETAIL_BLEND_MODE && m_bSEAMLESS_BASE && m_bSEAMLESS_DETAIL && m_bDISTANCEALPHA && m_bDISTANCEALPHAFROMDETAIL && m_bSOFT_MASK && m_bOUTLINE && m_bOUTER_GLOW && m_bFLASHLIGHTDEPTHFILTERMODE && m_bDEPTHBLEND && m_bBLENDTINTBYBASEALPHA && m_bCUBEMAP_SPHERE_LEGACY;
+		bool bAllStaticVarsDefined = m_bDETAILTEXTURE && m_bCUBEMAP && m_bDIFFUSELIGHTING && m_bENVMAPMASK && m_bBASEALPHAENVMAPMASK && m_bSELFILLUM && m_bVERTEXCOLOR && m_bFLASHLIGHT && m_bSELFILLUM_ENVMAPMASK_ALPHA && m_bDETAIL_BLEND_MODE && m_bSEAMLESS_BASE && m_bSEAMLESS_DETAIL && m_bDISTANCEALPHA && m_bDISTANCEALPHAFROMDETAIL && m_bSOFT_MASK && m_bOUTLINE && m_bOUTER_GLOW && m_bFLASHLIGHTDEPTHFILTERMODE && m_bDEPTHBLEND && m_bBLENDTINTBYBASEALPHA && m_bCUBEMAP_SPHERE_LEGACY && m_bCASCADED_SHADOW_MAPPING;
 		Assert( bAllStaticVarsDefined );
 #endif // _DEBUG
-		return ( 24 * m_nDETAILTEXTURE ) + ( 48 * m_nCUBEMAP ) + ( 96 * m_nDIFFUSELIGHTING ) + ( 192 * m_nENVMAPMASK ) + ( 384 * m_nBASEALPHAENVMAPMASK ) + ( 768 * m_nSELFILLUM ) + ( 1536 * m_nVERTEXCOLOR ) + ( 3072 * m_nFLASHLIGHT ) + ( 6144 * m_nSELFILLUM_ENVMAPMASK_ALPHA ) + ( 12288 * m_nDETAIL_BLEND_MODE ) + ( 122880 * m_nSEAMLESS_BASE ) + ( 245760 * m_nSEAMLESS_DETAIL ) + ( 491520 * m_nDISTANCEALPHA ) + ( 983040 * m_nDISTANCEALPHAFROMDETAIL ) + ( 1966080 * m_nSOFT_MASK ) + ( 3932160 * m_nOUTLINE ) + ( 7864320 * m_nOUTER_GLOW ) + ( 15728640 * m_nFLASHLIGHTDEPTHFILTERMODE ) + ( 47185920 * m_nDEPTHBLEND ) + ( 94371840 * m_nBLENDTINTBYBASEALPHA ) + ( 188743680 * m_nCUBEMAP_SPHERE_LEGACY ) + 0;
+		return ( 32 * m_nDETAILTEXTURE ) + ( 64 * m_nCUBEMAP ) + ( 128 * m_nDIFFUSELIGHTING ) + ( 256 * m_nENVMAPMASK ) + ( 512 * m_nBASEALPHAENVMAPMASK ) + ( 1024 * m_nSELFILLUM ) + ( 2048 * m_nVERTEXCOLOR ) + ( 4096 * m_nFLASHLIGHT ) + ( 8192 * m_nSELFILLUM_ENVMAPMASK_ALPHA ) + ( 16384 * m_nDETAIL_BLEND_MODE ) + ( 163840 * m_nSEAMLESS_BASE ) + ( 163840 * m_nSEAMLESS_DETAIL ) + ( 163840 * m_nDISTANCEALPHA ) + ( 327680 * m_nDISTANCEALPHAFROMDETAIL ) + ( 655360 * m_nSOFT_MASK ) + ( 1310720 * m_nOUTLINE ) + ( 2621440 * m_nOUTER_GLOW ) + ( 5242880 * m_nFLASHLIGHTDEPTHFILTERMODE ) + ( 15728640 * m_nDEPTHBLEND ) + ( 31457280 * m_nBLENDTINTBYBASEALPHA ) + ( 62914560 * m_nCUBEMAP_SPHERE_LEGACY ) + ( 125829120 * m_nCASCADED_SHADOW_MAPPING ) + 0;
 	}
 };
 #define shaderStaticTest_vertexlit_and_unlit_generic_ps30 psh_forgot_to_set_static_DETAILTEXTURE + psh_forgot_to_set_static_CUBEMAP + psh_forgot_to_set_static_DIFFUSELIGHTING + psh_forgot_to_set_static_ENVMAPMASK + psh_forgot_to_set_static_BASEALPHAENVMAPMASK + psh_forgot_to_set_static_SELFILLUM + psh_forgot_to_set_static_VERTEXCOLOR + psh_forgot_to_set_static_FLASHLIGHT + psh_forgot_to_set_static_SELFILLUM_ENVMAPMASK_ALPHA + psh_forgot_to_set_static_DETAIL_BLEND_MODE + psh_forgot_to_set_static_SEAMLESS_BASE + psh_forgot_to_set_static_SEAMLESS_DETAIL + psh_forgot_to_set_static_DISTANCEALPHA + psh_forgot_to_set_static_DISTANCEALPHAFROMDETAIL + psh_forgot_to_set_static_SOFT_MASK + psh_forgot_to_set_static_OUTLINE + psh_forgot_to_set_static_OUTER_GLOW + psh_forgot_to_set_static_FLASHLIGHTDEPTHFILTERMODE + psh_forgot_to_set_static_DEPTHBLEND + psh_forgot_to_set_static_BLENDTINTBYBASEALPHA + psh_forgot_to_set_static_CUBEMAP_SPHERE_LEGACY + 0
@@ -552,7 +577,7 @@ private:
 public:
 	void SetLIGHTING_PREVIEW( int i )
 	{
-		Assert( i >= 0 && i <= 2 );
+		Assert( i >= 0 && i <= 1 );
 		m_nLIGHTING_PREVIEW = i;
 #ifdef _DEBUG
 		m_bLIGHTING_PREVIEW = true;
@@ -628,6 +653,48 @@ public:
 		m_bDEBUG_LUXELS = true;
 #endif
 	}
+private:
+	int m_nCSM_MODE;
+#ifdef _DEBUG
+	bool m_bCSM_MODE;
+#endif
+public:
+	void SetCSM_MODE( int i )
+	{
+		Assert( i >= 0 && i <= 0 );
+		m_nCSM_MODE = i;
+#ifdef _DEBUG
+		m_bCSM_MODE = true;
+#endif
+	}
+	void SetCSM_MODE( bool i )
+	{
+		m_nCSM_MODE = i ? 1 : 0;
+#ifdef _DEBUG
+		m_bCSM_MODE = true;
+#endif
+	}
+private:
+	int m_nCSM_DEFERRED;
+#ifdef _DEBUG
+	bool m_bCSM_DEFERRED;
+#endif
+public:
+	void SetCSM_DEFERRED( int i )
+	{
+		Assert( i >= 0 && i <= 1 );
+		m_nCSM_DEFERRED = i;
+#ifdef _DEBUG
+		m_bCSM_DEFERRED = true;
+#endif
+	}
+	void SetCSM_DEFERRED( bool i )
+	{
+		m_nCSM_DEFERRED = i ? 1 : 0;
+#ifdef _DEBUG
+		m_bCSM_DEFERRED = true;
+#endif
+	}
 public:
 	vertexlit_and_unlit_generic_ps30_Dynamic_Index()
 	{
@@ -647,16 +714,75 @@ public:
 		m_bDEBUG_LUXELS = false;
 #endif // _DEBUG
 		m_nDEBUG_LUXELS = 0;
+#ifdef _DEBUG
+		m_bCSM_MODE = false;
+#endif // _DEBUG
+		m_nCSM_MODE = 0;
+#ifdef _DEBUG
+		m_bCSM_DEFERRED = false;
+#endif // _DEBUG
+		m_nCSM_DEFERRED = 0;
 	}
 	int GetIndex()
 	{
 		// Asserts to make sure that we aren't using any skipped combinations.
 		// Asserts to make sure that we are setting all of the combination vars.
 #ifdef _DEBUG
-		bool bAllDynamicVarsDefined = m_bLIGHTING_PREVIEW && m_bFLASHLIGHTSHADOWS && m_bSTATIC_LIGHT_LIGHTMAP && m_bDEBUG_LUXELS;
+		bool bAllDynamicVarsDefined = m_bLIGHTING_PREVIEW && m_bFLASHLIGHTSHADOWS && m_bSTATIC_LIGHT_LIGHTMAP && m_bDEBUG_LUXELS && m_bCSM_MODE && m_bCSM_DEFERRED;
 		Assert( bAllDynamicVarsDefined );
 #endif // _DEBUG
-		return ( 1 * m_nLIGHTING_PREVIEW ) + ( 3 * m_nFLASHLIGHTSHADOWS ) + ( 6 * m_nSTATIC_LIGHT_LIGHTMAP ) + ( 12 * m_nDEBUG_LUXELS ) + 0;
+		return ( 1 * m_nLIGHTING_PREVIEW ) + ( 2 * m_nFLASHLIGHTSHADOWS ) + ( 4 * m_nSTATIC_LIGHT_LIGHTMAP ) + ( 8 * m_nDEBUG_LUXELS ) + ( 16 * m_nCSM_MODE ) + ( 16 * m_nCSM_DEFERRED ) + 0;
 	}
 };
 #define shaderDynamicTest_vertexlit_and_unlit_generic_ps30 psh_forgot_to_set_dynamic_LIGHTING_PREVIEW + psh_forgot_to_set_dynamic_FLASHLIGHTSHADOWS + psh_forgot_to_set_dynamic_STATIC_LIGHT_LIGHTMAP + psh_forgot_to_set_dynamic_DEBUG_LUXELS + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_vertexlit_and_unlit_generic_ps30[6] = 
+{
+	{ "LIGHTING_PREVIEW", 0, 1 },
+	{ "FLASHLIGHTSHADOWS", 0, 1 },
+	{ "STATIC_LIGHT_LIGHTMAP", 0, 1 },
+	{ "DEBUG_LUXELS", 0, 1 },
+	{ "CSM_MODE", 0, 0 },
+	{ "CSM_DEFERRED", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_vertexlit_and_unlit_generic_ps30[22] = 
+{
+	{ "DETAILTEXTURE", 0, 1 },
+	{ "CUBEMAP", 0, 1 },
+	{ "DIFFUSELIGHTING", 0, 1 },
+	{ "ENVMAPMASK", 0, 1 },
+	{ "BASEALPHAENVMAPMASK", 0, 1 },
+	{ "SELFILLUM", 0, 1 },
+	{ "VERTEXCOLOR", 0, 1 },
+	{ "FLASHLIGHT", 0, 1 },
+	{ "SELFILLUM_ENVMAPMASK_ALPHA", 0, 1 },
+	{ "DETAIL_BLEND_MODE", 0, 9 },
+	{ "SEAMLESS_BASE", 0, 0 },
+	{ "SEAMLESS_DETAIL", 0, 0 },
+	{ "DISTANCEALPHA", 0, 1 },
+	{ "DISTANCEALPHAFROMDETAIL", 0, 1 },
+	{ "SOFT_MASK", 0, 1 },
+	{ "OUTLINE", 0, 1 },
+	{ "OUTER_GLOW", 0, 1 },
+	{ "FLASHLIGHTDEPTHFILTERMODE", 0, 2 },
+	{ "DEPTHBLEND", 0, 1 },
+	{ "BLENDTINTBYBASEALPHA", 0, 1 },
+	{ "CUBEMAP_SPHERE_LEGACY", 0, 1 },
+	{ "CASCADED_SHADOW_MAPPING", 0, 1 },
+};
+static const ShaderComboSemantics_t vertexlit_and_unlit_generic_ps30_combos =
+{
+	"vertexlit_and_unlit_generic_ps30", s_DynamicComboArray_vertexlit_and_unlit_generic_ps30, 6, s_StaticComboArray_vertexlit_and_unlit_generic_ps30, 22 
+};
+
+class ConstructMe_vertexlit_and_unlit_generic_ps30
+{
+public:
+	ConstructMe_vertexlit_and_unlit_generic_ps30()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &vertexlit_and_unlit_generic_ps30_combos );
+	}
+};
+
+static ConstructMe_vertexlit_and_unlit_generic_ps30 s_ConstructMe_vertexlit_and_unlit_generic_ps30;

@@ -110,3 +110,29 @@ public:
 	}
 };
 #define shaderDynamicTest_eyes_flashlight_ps30 psh_forgot_to_set_dynamic_PIXELFOGTYPE + psh_forgot_to_set_dynamic_FLASHLIGHTSHADOWS + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_eyes_flashlight_ps30[2] = 
+{
+	{ "PIXELFOGTYPE", 0, 1 },
+	{ "FLASHLIGHTSHADOWS", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_eyes_flashlight_ps30[1] = 
+{
+	{ "FLASHLIGHTDEPTHFILTERMODE", 0, 2 },
+};
+static const ShaderComboSemantics_t eyes_flashlight_ps30_combos =
+{
+	"eyes_flashlight_ps30", s_DynamicComboArray_eyes_flashlight_ps30, 2, s_StaticComboArray_eyes_flashlight_ps30, 1 
+};
+
+class ConstructMe_eyes_flashlight_ps30
+{
+public:
+	ConstructMe_eyes_flashlight_ps30()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &eyes_flashlight_ps30_combos );
+	}
+};
+
+static ConstructMe_eyes_flashlight_ps30 s_ConstructMe_eyes_flashlight_ps30;

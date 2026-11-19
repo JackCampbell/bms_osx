@@ -85,3 +85,28 @@ public:
 	}
 };
 #define shaderDynamicTest_debugtextureview_ps20 psh_forgot_to_set_dynamic_ISCUBEMAP + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_DebugTextureView_ps20[1] = 
+{
+	{ "ISCUBEMAP", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_DebugTextureView_ps20[1] = 
+{
+	{ "SHOWALPHA", 0, 1 },
+};
+static const ShaderComboSemantics_t DebugTextureView_ps20_combos =
+{
+	"DebugTextureView_ps20", s_DynamicComboArray_DebugTextureView_ps20, 1, s_StaticComboArray_DebugTextureView_ps20, 1 
+};
+
+class ConstructMe_DebugTextureView_ps20
+{
+public:
+	ConstructMe_DebugTextureView_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &DebugTextureView_ps20_combos );
+	}
+};
+
+static ConstructMe_DebugTextureView_ps20 s_ConstructMe_DebugTextureView_ps20;

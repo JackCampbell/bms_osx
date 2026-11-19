@@ -14,6 +14,10 @@ ConVar sk_ichthyosaur_max_linear_accel_f( "sk_ichthyosaur_max_linear_accel_f", "
 ConVar sk_ichthyosaur_max_linear_accel_r( "sk_ichthyosaur_max_linear_accel_r", "0", 0 );
 ConVar sk_ichthyosaur_max_linear_accel_u( "sk_ichthyosaur_max_linear_accel_u", "0", 0 );
 
+static int ACT_ICH_THRASH;
+static int ACT_ICH_BITE_HIT;
+static int ACT_ICH_BITE_MISS;
+
 class CNPC_Ichthyosaur : public CAI_BaseSwimmer
 {
 public:
@@ -202,5 +206,10 @@ END_DATADESC()
 LINK_ENTITY_TO_CLASS( npc_ichthyosaur, CNPC_Ichthyosaur );	// sizeof 3724
 
 AI_BEGIN_CUSTOM_NPC( npc_cnpc_ichthyosaur, CNPC_Ichthyosaur )
+
+	DECLARE_ACTIVITY( ACT_ICH_THRASH )
+	DECLARE_ACTIVITY( ACT_ICH_BITE_HIT )
+	DECLARE_ACTIVITY( ACT_ICH_BITE_MISS )
+
 AI_END_CUSTOM_NPC()
 

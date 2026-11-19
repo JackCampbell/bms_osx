@@ -31,7 +31,7 @@ public:
     IVP_U_Quat		q_world_f_object;
     IVP_U_Matrix	m_world_f_object;
     IVP_U_Point         core_pos;
-    
+	inline IVP_U_Point *get_core_pos() { return &core_pos; }
     void update_cache_object();
 
     void transform_vector_to_world_coords(const IVP_U_Point *P_object, IVP_U_Point *P_world_out) const;

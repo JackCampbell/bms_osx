@@ -45,27 +45,27 @@ public:
 		 return hk_Vector3(&get_core()->get_position_PSI()->k[0]); 
 	}
 
-	inline hk_Transform get_transform_next_PSI(float deltaTime){
-		hk_Transform t;
+	inline hk_Transform get_transform_next_PSI( hk_real deltaTime )
+	{
 		IVP_U_Matrix next_m_world_f_core;
 		IVP_U_Quat q_core_f_core;
 		IVP_U_Quat q_next_PSI;
 
-		q_core_f_core.set_fast_multiple_with_clip(&get_core()->rot_speed, deltaTime);
+		q_core_f_core.set_fast_multiple_with_clip( &this->get_core()->rot_speed,deltaTime );
+
 		q_next_PSI.inline_set_mult_quat( (IVP_U_Quat*)&this->get_core()->q_world_f_core_next_psi, &q_core_f_core);
 		q_next_PSI.fast_normize_quat();
-		q_next_PSI.set_matrix(&next_m_world_f_core);
-/*
-		next_m_world_f_core.vv.k[0] = this->get_core()->speed.k[0] * deltaTime + this->get_core()->m_world_f_core_last_psi.vv.k[0];
-		next_m_world_f_core.vv.k[1] = this->get_core()->speed.k[1] * deltaTime + this->get_core()->m_world_f_core_last_psi.vv.k[1];
-		next_m_world_f_core.vv.k[2] = this->get_core()->speed.k[2] * deltaTime + this->get_core()->m_world_f_core_last_psi.vv.k[2];
-*/
-		next_m_world_f_core.vv.add_multiple( get_core()->m_world_f_core_last_psi.get_position(), &get_core()->speed, deltaTime );
 
-		if ( !this->flags.shift_core_f_object_is_zero)
-			next_m_world_f_core.vmult4(get_shift_core_f_object(), &next_m_world_f_core.vv);
+		q_next_PSI.set_matrix( &next_m_world_f_core );
 
-		next_m_world_f_core.get_4x4_column_major((hk_real*)&t);
+		next_m_world_f_core.get_position()->add_multiple( this->get_core()->get_m_world_f_core_PSI()->get_position(), &this->get_core()->speed, deltaTime );
+
+		hk_Transform t;
+		if ( !this->flags.shift_core_f_object_is_zero )
+		{
+			next_m_world_f_core.vmult4( this->get_shift_core_f_object(), &next_m_world_f_core.vv );
+		}
+		next_m_world_f_core.get_4x4_column_major( (hk_real *)&t );
 
 		return t;
 	}
@@ -110,6 +110,9 @@ public:
 class hk_Rigid_Body_Core: protected IVP_Core {
 public:
 	hk_Rigid_Body_Core(const IVP_Core &core): IVP_Core(core) {} 
+
+	inline  hk_bool is_moveable() { return (physical_unmoveable || pinned) ? false : true; }
+	inline unsigned is_not_moveable() {return physical_unmoveable | pinned;}
 
 	hk_Vector3 &_get_spin(){
 		return *(hk_Vector3*)&rot_speed;

@@ -98,11 +98,12 @@ float IntervalDistance(float a1, float a2, float a3)
 	return a1 - a3;
 }
 
-int hk_Stiff_Spring_Constraint::setup_and_step_constraint( hk_PSI_Info& pi, void *mem, hk_real tau_factor, hk_real damp_factor )
+int	hk_Stiff_Spring_Constraint::setup_and_step_constraint( hk_PSI_Info& pi, void *mem, hk_real tau_factor, hk_real damp_factor )
 {
-	hk_Stiff_Spring_Work& work = *new (mem) hk_Stiff_Spring_Work;
+	hk_Stiff_Spring_Work &work = *new (mem) hk_Stiff_Spring_Work;
 	hk_VM_Query_Builder< hk_VMQ_Storage<1> > &query_engine = work.query_engine;
 
+	
 	hk_Rigid_Body *b0 = get_rigid_body(0);
 	hk_Rigid_Body *b1 = get_rigid_body(1);
 
@@ -114,53 +115,56 @@ int hk_Stiff_Spring_Constraint::setup_and_step_constraint( hk_PSI_Info& pi, void
 	hk_Vector3 dir;
 	dir.set_sub( translation_ws_ks[1], translation_ws_ks[0] );
 
-	hk_real norm_length = dir.normalize_with_length();
-
-	work.current_dist = IntervalDistance(norm_length, m_min_length, m_stiff_spring_length);
-
-	if (this->m_min_length == this->m_stiff_spring_length || work.current_dist != 0.f)
+	work.current_dist = IntervalDistance( dir.normalize_with_length(), this->m_min_length,  this->m_stiff_spring_length );
+	if ( m_min_length == m_stiff_spring_length || work.current_dist != 0 )
+	{
 		work.skip_solve = false;
+	}
 	else
 	{
-		hk_Vector3 next_translation_ws_ks[2];
-		next_translation_ws_ks[0]._set_transformed_pos(b0->get_transform_next_PSI(pi.get_delta_time()), m_translation_os_ks[0]);
-		next_translation_ws_ks[1]._set_transformed_pos(b1->get_transform_next_PSI(pi.get_delta_time()), m_translation_os_ks[1]);
+		// HACKHACK: Project the object to its next position.  If it violates the constraint at
+		// that time, then this frame will cross the inequality.  So solve anyway.  Note that
+		// this will effectively push the object toward the constraint, but that's a better 
+		// artifact than bouncing at the limit
+		hk_Vector3 translation_ws_ks_next[2];
 
-		hk_Vector3 next_dir;
-		next_dir.set_sub(next_translation_ws_ks[1], next_translation_ws_ks[0]);
+		translation_ws_ks_next[0]._set_transformed_pos( b0->get_transform_next_PSI(pi.get_delta_time()), m_translation_os_ks[0]);
+		translation_ws_ks_next[1]._set_transformed_pos( b1->get_transform_next_PSI(pi.get_delta_time()), m_translation_os_ks[1]);
 
-		hk_real next_norm_length = next_dir.normalize_with_length();
-
-		hk_real next_dist = IntervalDistance(next_norm_length, m_min_length, m_stiff_spring_length);
-		work.skip_solve = next_dist == 0.f;
-		if (work.skip_solve)
-			return HK_NEXT_MULTIPLE_OF(16, sizeof(hk_Stiff_Spring_Work));
+		hk_Vector3 dirSkip;
+		dirSkip.set_sub( translation_ws_ks_next[1], translation_ws_ks_next[0] );
+		float estLen = IntervalDistance( dirSkip.normalize_with_length(), this->m_min_length, this->m_stiff_spring_length );
+		work.skip_solve = ( estLen != 0 ) ? false : true;
 	}
 
-	query_engine.begin(1);
+	if ( !work.skip_solve )
 	{
-		query_engine.begin_entries(1);
+		query_engine.begin(1);
+
 		{
-			query_engine.add_linear( 0, HK_BODY_A, b0, translation_ws_ks[0], dir,  1.0f );
-			query_engine.add_linear( 0, HK_BODY_B, b1, translation_ws_ks[0], dir, -1.0f );
+			query_engine.begin_entries(1);
+			{
+				query_engine.add_linear( 0, HK_BODY_A, b0, translation_ws_ks[0], dir,  1.0f );
+				query_engine.add_linear( 0, HK_BODY_B, b1, translation_ws_ks[0], dir, -1.0f );
+			}
+			query_engine.commit_entries(1);
 		}
-		query_engine.commit_entries(1);
-	}
-	query_engine.commit(HK_BODY_A, b0);
-	query_engine.commit(HK_BODY_B, b1);
+		query_engine.commit(HK_BODY_A, b0);
+		query_engine.commit(HK_BODY_B, b1);
 
-	hk_Dense_Matrix& mass_matrix = query_engine.get_vmq_storage().get_dense_matrix();
-	mass_matrix(0, 0) = 1.0f / mass_matrix(0, 0); // invert in place
+		hk_Dense_Matrix& mass_matrix = query_engine.get_vmq_storage().get_dense_matrix();
+		mass_matrix(0,0) = 1.0f / mass_matrix(0,0); // invert in place
 
-	{ // step
-		hk_real *approaching_velocity = query_engine.get_vmq_storage().get_velocities();
-		hk_real delta_dist = tau_factor * m_tau * pi.get_inv_delta_time() * work.current_dist - damp_factor * m_strength * approaching_velocity[0];
+		{ // step
+			hk_real *approaching_velocity = query_engine.get_vmq_storage().get_velocities();
+			hk_real delta_dist = tau_factor * m_tau * pi.get_inv_delta_time() * work.current_dist - damp_factor * m_strength * approaching_velocity[0];
 
-		hk_Vector3 impulses;
-		impulses(0) = delta_dist * mass_matrix(0,0);
+			hk_Vector3 impulses;
+			impulses(0) = delta_dist * mass_matrix(0,0);
 
-		query_engine.apply_impulses( HK_BODY_A, b0, (hk_real *)&impulses(0) );
-		query_engine.apply_impulses( HK_BODY_B, b1, (hk_real *)&impulses(0) );
+			query_engine.apply_impulses( HK_BODY_A, b0, (hk_real *)&impulses(0) );
+			query_engine.apply_impulses( HK_BODY_B, b1, (hk_real *)&impulses(0) );
+		}
 	}
 	return HK_NEXT_MULTIPLE_OF(16, sizeof(hk_Stiff_Spring_Work));
 }

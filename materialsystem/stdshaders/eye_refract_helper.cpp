@@ -21,6 +21,7 @@
 #include "convar.h"
 
 static ConVar r_lightwarpidentity( "r_lightwarpidentity","0", FCVAR_CHEAT );
+static ConVar mat_fullbright( "mat_fullbright", "0", FCVAR_CHEAT );
 
 void InitParams_Eyes_Refract( CBaseVSShader *pShader, IMaterialVar** params, const char *pMaterialName, Eye_Refract_Vars_t &info )
 {
@@ -449,13 +450,32 @@ void Draw_Eyes_Refract( CBaseVSShader *pShader, IMaterialVar** params, IShaderDy
 	IShaderShadow* pShaderShadow, Eye_Refract_Vars_t &info, VertexCompressionType_t vertexCompression )
 {
 	bool bHasFlashlight = pShader->UsingFlashlight( params );
-	if( bHasFlashlight && ( IsX360() || r_flashlight_version2.GetInt() ) )
+	bool bUsingGBuffer = pShader->UsingGBuffer( params );
+	bool bForward = g_pConfig->bEditMode || pShader->CanUseEditorMaterials() || bHasFlashlight ||
+		g_pHardwareConfig->GetDXSupportLevel() < 95;
+
+	int nGBufferMode = 2;
+	if ( !pShader->IsSnapshotting() )
 	{
-		Draw_Eyes_Refract_Internal( pShader, params, pShaderAPI, pShaderShadow, false, info, vertexCompression );
-		if ( pShaderShadow )
+		int nFixedLighting = pShaderAPI->GetIntRenderingParameter( INT_RENDERPARM_ENABLE_FIXED_LIGHTING );
+		ClampFixedLightingAndWarn( nFixedLighting, 0, 1 );
+		bForward = bForward || nFixedLighting;
+		nGBufferMode = pShaderAPI->GetGBufferMode();
+	}
+
+	if ( !bForward )
+	{
+		if ( bUsingGBuffer )
 		{
-			pShader->SetInitialShadowState( );
+			DrawGBEyesRefract_GBuffer( pShader, params, pShaderAPI, pShaderShadow, false, info, vertexCompression, nGBufferMode );
+		}
+		else
+		{
+			DrawGBEyesRefract( pShader, params, pShaderAPI, pShaderShadow, false, info, vertexCompression, nGBufferMode );
 		}
 	}
-	Draw_Eyes_Refract_Internal( pShader, params, pShaderAPI, pShaderShadow, bHasFlashlight, info, vertexCompression );
+	else
+	{
+		Draw_Eyes_Refract_Internal( pShader, params, pShaderAPI, pShaderShadow, bHasFlashlight, info, vertexCompression );
+	}
 }

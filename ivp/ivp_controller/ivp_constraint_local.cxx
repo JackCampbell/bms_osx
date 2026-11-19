@@ -10,12 +10,12 @@
 #     pragma implementation "ivp_constraint_local.hxx"
 #endif
 
-
 #include <ivp_great_matrix.hxx>
 #include <ivp_core_macros.hxx>
 
 #include <ivp_template_constraint.hxx>
 #include "ivp_constraint_local.hxx"
+
 
 // if set, constraints pushes at the same point in ws
 //#define PUSH_SAMEPOINT
@@ -730,6 +730,7 @@ void IVP_Constraint_Local::do_simulation_controller(IVP_Event_Sim *es,IVP_U_Vect
 		in_range = qlen * inv_dtime * inv_dtime < 1.0f;
 	    }
 	    break;
+	default:
 	case IVP_NORM_MAXIMUM:
 	    in_range = IVP_Inline_Math::fabsd(impulseR_fs.k[0]) < maxforce->halfimpulse[0]
 		&& IVP_Inline_Math::fabsd(impulseR_fs.k[1]) < maxforce->halfimpulse[1]
@@ -751,7 +752,7 @@ void IVP_Constraint_Local::do_simulation_controller(IVP_Event_Sim *es,IVP_U_Vect
 	    /// #+# switch ausserhalb von loop
 	    for (int i = 0; i < 3; i++) {
 		short map[5] = {0, 1, 2, 0, 1};
-		IVP_DOUBLE simplenorm_transdir, simplenorm_rotdir;
+		IVP_DOUBLE simplenorm_transdir, simplenorm_rotdir=1.0f;
 		switch (norm) {
 		case IVP_NORM_MINIMUM:
 		    simplenorm_transdir = IVP_Inline_Math::fabsd(impulseR_fs.k[0]) + IVP_Inline_Math::fabsd(impulseR_fs.k[1]) + IVP_Inline_Math::fabsd(impulseR_fs.k[2]);
@@ -759,6 +760,7 @@ void IVP_Constraint_Local::do_simulation_controller(IVP_Event_Sim *es,IVP_U_Vect
 		case IVP_NORM_EUCLIDIC: 
 		    simplenorm_transdir = IVP_Inline_Math::fabsd(impulseR_fs.k[map[i]]) + IVP_Inline_Math::fabsd(impulseR_fs.k[map[i + 1]]) * (1.0f / 2.41f) + IVP_Inline_Math::fabsd(impulseR_fs.k[map[i + 2]]) * (1.0f/ 2.41f);
 		    break;
+		default:
 		case IVP_NORM_MAXIMUM:
 		    simplenorm_transdir = IVP_Inline_Math::fabsd(impulseR_fs.k[i]);
 		    simplenorm_rotdir = IVP_Inline_Math::fabsd(impulserotR_rs.k[i]);
@@ -783,9 +785,6 @@ void IVP_Constraint_Local::do_simulation_controller(IVP_Event_Sim *es,IVP_U_Vect
 			deactivate();
 			//P_DELETE_THIS(this);
 			return;
-			//free_translation_axis((IVP_COORDINATE_INDEX) i);
-			IVP_IF (1) printf("Translationsachse %d ist gebrochen!\n", i);
-			break;
 		    case IVP_CFE_BEND: // Constraint verschiebt sich in diese Richtung
                         // Maybe I should call a notify() function
                         // Matrizen verschieben und verdrehen
@@ -805,9 +804,6 @@ void IVP_Constraint_Local::do_simulation_controller(IVP_Event_Sim *es,IVP_U_Vect
 			deactivate();
 			//P_DELETE_THIS(this);
 			return;
-			//ee_rotation_axis((IVP_COORDINATE_INDEX) i);
-			IVP_IF (1) printf("Rotationsachse %d ist gebrochen!\n", i);
-			break;
 		    case IVP_CFE_BEND:
 			// NOT implemented
 			break;

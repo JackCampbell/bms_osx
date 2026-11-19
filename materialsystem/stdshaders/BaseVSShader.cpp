@@ -857,7 +857,7 @@ const char *CBaseVSShader::UnlitGeneric_ComputePixelShaderName( bool bMask,
 //-----------------------------------------------------------------------------
 // Sets up hw morphing state for the vertex shader
 //-----------------------------------------------------------------------------
-void CBaseVSShader::SetHWMorphVertexShaderState( int nDimConst, int nSubrectConst, VertexTextureSampler_t morphSampler )
+void CBaseVSShader::SetHWMorphVertexShaderState( int nDimConst, int nSubrectConst, VertexTextureSampler_t morphSampler, float flMorphW )
 {
 #ifndef _X360
 	if ( !s_pShaderAPI->IsHWMorphingEnabled() )
@@ -867,7 +867,7 @@ void CBaseVSShader::SetHWMorphVertexShaderState( int nDimConst, int nSubrectCons
 	s_pShaderAPI->GetStandardTextureDimensions( &nMorphWidth, &nMorphHeight, TEXTURE_MORPH_ACCUMULATOR );
 
 	int nDim = s_pShaderAPI->GetIntRenderingParameter( INT_RENDERPARM_MORPH_ACCUMULATOR_4TUPLE_COUNT );
-	float pMorphAccumSize[4] = { (float)nMorphWidth, (float)nMorphHeight, (float)nDim, 0.0f };
+	float pMorphAccumSize[4] = { (float)nMorphWidth, (float)nMorphHeight, (float)nDim, flMorphW };
 	s_pShaderAPI->SetVertexShaderConstant( nDimConst, pMorphAccumSize );
 
 	int nXOffset = s_pShaderAPI->GetIntRenderingParameter( INT_RENDERPARM_MORPH_ACCUMULATOR_X_OFFSET );
@@ -1461,57 +1461,7 @@ void CBaseVSShader::DrawModelBumpedSpecularLighting( int bumpMapVar, int bumpMap
 	}
 	Draw();
 }
-
-void CBaseVSShader::DrawBaseTextureBlend( int baseTextureVar, int baseTextureTransformVar, 
-									 int baseTextureFrameVar,
-									 int baseTexture2Var, int baseTextureTransform2Var, 
-									 int baseTextureFrame2Var, int colorVar, int alphaVar )
-{
-	if( IsSnapshotting() )
-	{
-		SetInitialShadowState();
-		s_pShaderShadow->EnableTexture( SHADER_SAMPLER0, true );
-		s_pShaderShadow->EnableTexture( SHADER_SAMPLER1, true );
-		s_pShaderShadow->EnableTexture( SHADER_SAMPLER2, true );
-		s_pShaderShadow->DrawFlags( SHADER_DRAW_POSITION | SHADER_DRAW_TEXCOORD0 |
-			SHADER_DRAW_LIGHTMAP_TEXCOORD1 );
-		// FIXME: Remove the normal (needed for tangent space gen)
-		s_pShaderShadow->VertexShaderVertexFormat( 
-			VERTEX_POSITION, 2, 0, 0 );
-
-		lightmappedgeneric_basetextureblend_Static_Index vshIndex;
-		s_pShaderShadow->SetVertexShader( "lightmappedgeneric_basetextureblend", vshIndex.GetIndex() );
-
-		s_pShaderShadow->SetPixelShader( "lightmappedgeneric_basetextureblend", 0 );
-		FogToOOOverbright();
-	}
-	else
-	{
-		IMaterialVar** params = s_ppParams;
-		bool bLightingOnly = mat_fullbright.GetInt() == 2 && !IS_FLAG_SET( MATERIAL_VAR_NO_DEBUG_OVERRIDE );
-
-		s_pShaderAPI->SetDefaultState();
-		if( bLightingOnly )
-		{
-			s_pShaderAPI->BindStandardTexture( SHADER_SAMPLER0, TEXTURE_GREY );
-			s_pShaderAPI->BindStandardTexture( SHADER_SAMPLER1, TEXTURE_GREY );
-		}
-		else
-		{
-			BindTexture( SHADER_SAMPLER0, baseTextureVar, baseTextureFrameVar );
-			BindTexture( SHADER_SAMPLER1, baseTexture2Var, baseTextureFrame2Var );
-		}
-		s_pShaderAPI->BindStandardTexture( SHADER_SAMPLER2, TEXTURE_LIGHTMAP );
-		SetVertexShaderTextureTransform( VERTEX_SHADER_SHADER_SPECIFIC_CONST_0, baseTextureTransformVar );
-		SetVertexShaderTextureTransform( VERTEX_SHADER_SHADER_SPECIFIC_CONST_2, baseTextureTransform2Var );
-		SetColorPixelShaderConstant( 0, colorVar, alphaVar );
-		lightmappedgeneric_basetextureblend_Dynamic_Index vshIndex;
-		vshIndex.SetDOWATERFOG( s_pShaderAPI->GetSceneFogMode() == MATERIAL_FOG_LINEAR_BELOW_FOG_Z );
-		s_pShaderAPI->SetVertexShaderIndex( vshIndex.GetIndex() );
-	}
-	Draw();
-}
-
+#if 0 // fixed-function DrawBaseTextureBlend is gone; retail has no DrawWorldBumpedUsingVertexShader
 void CBaseVSShader::DrawWorldBumpedUsingVertexShader( int baseTextureVar, int baseTextureTransformVar,
 													  int bumpmapVar, int bumpFrameVar, 
 													  int bumpTransformVar,
@@ -1571,8 +1521,8 @@ void CBaseVSShader::DrawWorldBumpedUsingVertexShader( int baseTextureVar, int ba
 			bBlendSpecular );
 	}
 }
+#endif
 #endif // GAME_SHADER_DLL
-
 
 //-----------------------------------------------------------------------------
 // GR - translucency query
@@ -1649,161 +1599,6 @@ void CBaseVSShader::SetFlashlightVertexShaderConstants( bool bBump, int bumpTran
 }
 
 #if SUPPORT_DX8
-void CBaseVSShader::DrawFlashlight_dx80( IMaterialVar** params, IShaderDynamicAPI *pShaderAPI, IShaderShadow* pShaderShadow, bool bBump,
-										int bumpmapVar, int bumpmapFrame, int bumpTransform, int flashlightTextureVar, int flashlightTextureFrameVar,
-										bool bLightmappedGeneric, bool bWorldVertexTransition, int nWorldVertexTransitionPassID, int baseTexture2Var,
-										int baseTexture2FrameVar, bool bTeeth, int nTeethForwardVar, int nTeethIllumFactorVar )
-{
-	// FLASHLIGHTFIXME: hack . . need to fix the vertex shader so that it can deal with and without bumps for vertexlitgeneric
-	if( !bLightmappedGeneric )
-	{
-		bBump = false;
-	}
-	if( pShaderShadow )
-	{
-		SetInitialShadowState();
-		pShaderShadow->EnableDepthWrites( false );
-
-		// Be sure not to write to dest alpha
-		pShaderShadow->EnableAlphaWrites( false );
-
-		// Never alpha test the flashlight pass
-		pShaderShadow->EnableAlphaTest( false );
-
-		if ( IS_FLAG_SET( MATERIAL_VAR_ALPHATEST ) )
-		{
-			// use zfunc zequals since alpha isn't guaranteed to 
-			// be the same on both the regular pass and the flashlight pass.
-			pShaderShadow->DepthFunc( SHADER_DEPTHFUNC_EQUAL );
-		}
-
-		// Alpha blend
-		if( bWorldVertexTransition )
-		{
-			// use separate alpha blend to make sure that we aren't adding alpha from source
-			if( nWorldVertexTransitionPassID == 0 )
-			{
-				EnableAlphaBlending( SHADER_BLEND_DST_ALPHA, SHADER_BLEND_ONE );
-			}
-			else
-			{
-				EnableAlphaBlending( SHADER_BLEND_ONE_MINUS_DST_ALPHA, SHADER_BLEND_ONE );
-			}
-		}
-		else
-		{
-			SetAdditiveBlendingShadowState( BASETEXTURE, true );
-		}
-		
-		pShaderShadow->EnableTexture( SHADER_SAMPLER0, true );
-		pShaderShadow->EnableTexture( SHADER_SAMPLER1, true );
-		pShaderShadow->EnableTexture( SHADER_SAMPLER2, true );
-		pShaderShadow->EnableTexture( SHADER_SAMPLER3, true );
-
-		if( bLightmappedGeneric )
-		{
-			bool bUsingVertexColor = IS_FLAG_SET( MATERIAL_VAR_VERTEXCOLOR );
-			lightmappedgeneric_flashlight_vs11_Static_Index	vshIndex;
-			vshIndex.SetNORMALMAP( bBump );
-			vshIndex.SetWORLDVERTEXTRANSITION( bWorldVertexTransition );
-			vshIndex.SetVERTEXCOLOR( bUsingVertexColor );
-			pShaderShadow->SetVertexShader( "lightmappedgeneric_flashlight_vs11", vshIndex.GetIndex() );
-
-			unsigned int flags = VERTEX_POSITION | VERTEX_NORMAL;
-			if( bBump )
-			{
-				flags |= VERTEX_TANGENT_S | VERTEX_TANGENT_T;
-			}
-			if ( bWorldVertexTransition || bUsingVertexColor )
-			{
-				flags |= VERTEX_COLOR;
-			}
-			pShaderShadow->VertexShaderVertexFormat( flags, 1, 0, 0 );
-		}
-		else
-		{
-			vertexlitgeneric_flashlight_vs11_Static_Index vshIndex;
-			vshIndex.SetTEETH( bTeeth );
-			pShaderShadow->SetVertexShader( "vertexlitgeneric_flashlight_vs11", vshIndex.GetIndex() );
-
-			unsigned int flags = VERTEX_POSITION | VERTEX_NORMAL;
-			pShaderShadow->VertexShaderVertexFormat( flags, 1, 0, bBump ? 4 : 0 );
-		}
-
-		bool bNoCull = IS_FLAG_SET( MATERIAL_VAR_NOCULL );
-
-		flashlight_ps11_Static_Index	pshIndex;
-		pshIndex.SetNORMALMAP( bBump );
-		pshIndex.SetNOCULL( bNoCull );
-		pShaderShadow->SetPixelShader( "flashlight_ps11", pshIndex.GetIndex() );
-
-		FogToBlack();
-	}
-	else
-	{
-		// Specify that we have XYZ texcoords that need to be divided by W before the pixel shader.
-		// NOTE Tried to divide XY by Z, but doesn't work.
-		// The dx9.0c runtime says that we shouldn't have a non-zero dimension when using vertex and pixel shaders.
-		pShaderAPI->SetTextureTransformDimension( SHADER_TEXTURE_STAGE0, 0, true );
-		BindTexture( SHADER_SAMPLER0, flashlightTextureVar, flashlightTextureFrameVar );
-
-		if( bWorldVertexTransition && ( nWorldVertexTransitionPassID == 1 ) )
-		{
-			BindTexture( SHADER_SAMPLER1, baseTexture2Var, baseTexture2FrameVar );
-		}
-		else
-		{
-			if( params[BASETEXTURE]->IsTexture() )
-			{
-				BindTexture( SHADER_SAMPLER1, BASETEXTURE, FRAME );
-			}
-			else
-			{
-				pShaderAPI->BindStandardTexture( SHADER_SAMPLER1, TEXTURE_GREY );
-			}
-		}
-		pShaderAPI->BindStandardTexture( SHADER_SAMPLER2, TEXTURE_NORMALIZATION_CUBEMAP );
-		if( bBump )
-		{
-			BindTexture( SHADER_SAMPLER3, bumpmapVar, bumpmapFrame );
-		}
-		else
-		{
-			pShaderAPI->BindStandardTexture( SHADER_SAMPLER3, TEXTURE_NORMALIZATION_CUBEMAP );
-		}
-
-		if( bLightmappedGeneric )
-		{
-			lightmappedgeneric_flashlight_vs11_Dynamic_Index vshIndex;
-			vshIndex.SetDOWATERFOG( pShaderAPI->GetSceneFogMode() == MATERIAL_FOG_LINEAR_BELOW_FOG_Z );
-			pShaderAPI->SetVertexShaderIndex( vshIndex.GetIndex() );
-		}
-		else
-		{
-			vertexlitgeneric_flashlight_vs11_Dynamic_Index vshIndex;
-			vshIndex.SetDOWATERFOG( pShaderAPI->GetSceneFogMode() == MATERIAL_FOG_LINEAR_BELOW_FOG_Z );
-
-			if( bTeeth )
-			{
-				Assert( nTeethForwardVar >= 0 );
-				Assert( nTeethIllumFactorVar >= 0 );
-				Vector4D lighting;
-				params[nTeethForwardVar]->GetVecValue( lighting.Base(), 3 );
-				lighting[3] = params[nTeethIllumFactorVar]->GetFloatValue();
-				pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_10, lighting.Base() );
-			}
-
-			vshIndex.SetSKINNING( pShaderAPI->GetCurrentNumBones() > 0 );
-			pShaderAPI->SetVertexShaderIndex( vshIndex.GetIndex() );
-		}
-
-		flashlight_ps11_Dynamic_Index pshIndex;
-		pShaderAPI->SetPixelShaderIndex( pshIndex.GetIndex() );
-
-		SetFlashlightVertexShaderConstants( bBump, bumpTransform, false, -1, true );
-	}
-	Draw();
-}
 #endif // support_dx8
 
 #ifdef STDSHADER_DX9_DLL_EXPORT

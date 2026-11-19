@@ -31,3 +31,18 @@ public:
 	}
 };
 #define shaderDynamicTest_eyeglint_ps20 0
+static const ShaderComboSemantics_t eyeglint_ps20_combos =
+{
+	"eyeglint_ps20", NULL, 0, NULL, 0 
+};
+
+class ConstructMe_eyeglint_ps20
+{
+public:
+	ConstructMe_eyeglint_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &eyeglint_ps20_combos );
+	}
+};
+
+static ConstructMe_eyeglint_ps20 s_ConstructMe_eyeglint_ps20;

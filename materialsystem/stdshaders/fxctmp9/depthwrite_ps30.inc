@@ -2,49 +2,6 @@
 class depthwrite_ps30_Static_Index
 {
 private:
-	int m_nCOLOR_DEPTH;
-#ifdef _DEBUG
-	bool m_bCOLOR_DEPTH;
-#endif
-public:
-	void SetCOLOR_DEPTH( int i )
-	{
-		Assert( i >= 0 && i <= 1 );
-		m_nCOLOR_DEPTH = i;
-#ifdef _DEBUG
-		m_bCOLOR_DEPTH = true;
-#endif
-	}
-	void SetCOLOR_DEPTH( bool i )
-	{
-		m_nCOLOR_DEPTH = i ? 1 : 0;
-#ifdef _DEBUG
-		m_bCOLOR_DEPTH = true;
-#endif
-	}
-public:
-	depthwrite_ps30_Static_Index( )
-	{
-#ifdef _DEBUG
-		m_bCOLOR_DEPTH = false;
-#endif // _DEBUG
-		m_nCOLOR_DEPTH = 0;
-	}
-	int GetIndex()
-	{
-		// Asserts to make sure that we aren't using any skipped combinations.
-		// Asserts to make sure that we are setting all of the combination vars.
-#ifdef _DEBUG
-		bool bAllStaticVarsDefined = m_bCOLOR_DEPTH;
-		Assert( bAllStaticVarsDefined );
-#endif // _DEBUG
-		return ( 2 * m_nCOLOR_DEPTH ) + 0;
-	}
-};
-#define shaderStaticTest_depthwrite_ps30 psh_forgot_to_set_static_COLOR_DEPTH + 0
-class depthwrite_ps30_Dynamic_Index
-{
-private:
 	int m_nALPHACLIP;
 #ifdef _DEBUG
 	bool m_bALPHACLIP;
@@ -65,23 +22,85 @@ public:
 		m_bALPHACLIP = true;
 #endif
 	}
+private:
+	int m_nWRITECOLOR;
+#ifdef _DEBUG
+	bool m_bWRITECOLOR;
+#endif
 public:
-	depthwrite_ps30_Dynamic_Index()
+	void SetWRITECOLOR( int i )
+	{
+		Assert( i >= 0 && i <= 1 );
+		m_nWRITECOLOR = i;
+#ifdef _DEBUG
+		m_bWRITECOLOR = true;
+#endif
+	}
+	void SetWRITECOLOR( bool i )
+	{
+		m_nWRITECOLOR = i ? 1 : 0;
+#ifdef _DEBUG
+		m_bWRITECOLOR = true;
+#endif
+	}
+public:
+	depthwrite_ps30_Static_Index( )
 	{
 #ifdef _DEBUG
-		m_bALPHACLIP = false;
+		m_bALPHACLIP = true;
 #endif // _DEBUG
 		m_nALPHACLIP = 0;
+#ifdef _DEBUG
+		m_bWRITECOLOR = true;
+#endif // _DEBUG
+		m_nWRITECOLOR = 0;
 	}
 	int GetIndex()
 	{
 		// Asserts to make sure that we aren't using any skipped combinations.
 		// Asserts to make sure that we are setting all of the combination vars.
 #ifdef _DEBUG
-		bool bAllDynamicVarsDefined = m_bALPHACLIP;
-		Assert( bAllDynamicVarsDefined );
+		bool bAllStaticVarsDefined = m_bALPHACLIP && m_bWRITECOLOR;
+		Assert( bAllStaticVarsDefined );
 #endif // _DEBUG
-		return ( 1 * m_nALPHACLIP ) + 0;
+		return ( 1 * m_nALPHACLIP ) + ( 2 * m_nWRITECOLOR ) + 0;
 	}
 };
-#define shaderDynamicTest_depthwrite_ps30 psh_forgot_to_set_dynamic_ALPHACLIP + 0
+#define shaderStaticTest_depthwrite_ps30 0
+class depthwrite_ps30_Dynamic_Index
+{
+public:
+	depthwrite_ps30_Dynamic_Index()
+	{
+	}
+	int GetIndex()
+	{
+		// Asserts to make sure that we aren't using any skipped combinations.
+		// Asserts to make sure that we are setting all of the combination vars.
+#ifdef _DEBUG
+#endif // _DEBUG
+		return 0;
+	}
+};
+#define shaderDynamicTest_depthwrite_ps30 0
+
+static const ShaderComboInformation_t s_StaticComboArray_depthwrite_ps30[2] = 
+{
+	{ "ALPHACLIP", 0, 1 },
+	{ "WRITECOLOR", 0, 1 },
+};
+static const ShaderComboSemantics_t depthwrite_ps30_combos =
+{
+	"depthwrite_ps30", NULL, 0, s_StaticComboArray_depthwrite_ps30, 2 
+};
+
+class ConstructMe_depthwrite_ps30
+{
+public:
+	ConstructMe_depthwrite_ps30()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &depthwrite_ps30_combos );
+	}
+};
+
+static ConstructMe_depthwrite_ps30 s_ConstructMe_depthwrite_ps30;

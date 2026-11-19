@@ -65,16 +65,6 @@ BEGIN_VS_SHADER_FLAGS( ParticleSphere_DX9, "Help for BumpmappedEnvMap", SHADER_N
 
 	SHADER_FALLBACK
 	{
-		if ( !UsePixelShaders(params) )
-		{
-			return "UnlitGeneric_DX6";
-		}
-
-		if ( g_pHardwareConfig->GetDXSupportLevel() < 90 )
-		{
-			return "ParticleSphere_DX8";
-		}
-
 		return 0;
 	}
 

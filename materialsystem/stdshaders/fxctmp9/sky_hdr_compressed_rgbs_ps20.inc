@@ -31,3 +31,18 @@ public:
 	}
 };
 #define shaderDynamicTest_sky_hdr_compressed_rgbs_ps20 0
+static const ShaderComboSemantics_t sky_hdr_compressed_rgbs_ps20_combos =
+{
+	"sky_hdr_compressed_rgbs_ps20", NULL, 0, NULL, 0 
+};
+
+class ConstructMe_sky_hdr_compressed_rgbs_ps20
+{
+public:
+	ConstructMe_sky_hdr_compressed_rgbs_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &sky_hdr_compressed_rgbs_ps20_combos );
+	}
+};
+
+static ConstructMe_sky_hdr_compressed_rgbs_ps20 s_ConstructMe_sky_hdr_compressed_rgbs_ps20;

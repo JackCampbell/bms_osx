@@ -31,3 +31,18 @@ public:
 	}
 };
 #define shaderDynamicTest_accumbuff4sample_ps20 0
+static const ShaderComboSemantics_t AccumBuff4Sample_ps20_combos =
+{
+	"AccumBuff4Sample_ps20", NULL, 0, NULL, 0 
+};
+
+class ConstructMe_AccumBuff4Sample_ps20
+{
+public:
+	ConstructMe_AccumBuff4Sample_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &AccumBuff4Sample_ps20_combos );
+	}
+};
+
+static ConstructMe_AccumBuff4Sample_ps20 s_ConstructMe_AccumBuff4Sample_ps20;

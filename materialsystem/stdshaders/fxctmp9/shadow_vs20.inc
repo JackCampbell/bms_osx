@@ -58,3 +58,23 @@ public:
 	}
 };
 #define shaderDynamicTest_shadow_vs20 vsh_forgot_to_set_dynamic_DOWATERFOG + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_shadow_vs20[1] = 
+{
+	{ "DOWATERFOG", 0, 1 },
+};
+static const ShaderComboSemantics_t shadow_vs20_combos =
+{
+	"shadow_vs20", s_DynamicComboArray_shadow_vs20, 1, NULL, 0 
+};
+
+class ConstructMe_shadow_vs20
+{
+public:
+	ConstructMe_shadow_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &shadow_vs20_combos );
+	}
+};
+
+static ConstructMe_shadow_vs20 s_ConstructMe_shadow_vs20;

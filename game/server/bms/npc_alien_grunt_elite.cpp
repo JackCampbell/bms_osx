@@ -21,6 +21,13 @@ extern ConVar sk_alien_grunt_melee_range;
 extern ConVar sk_alien_grunt_melee_jump_range;
 
 
+enum
+{
+	SCHED_AGRUNT_ADVANCE = LAST_SHARED_SCHEDULE,	// 88
+	SCHED_AGRUNT_PATROL,	// 89
+	SCHED_AGRUNT_ESTABLISH_LINE_OF_FIRE,	// 90
+};
+
 class CNPC_AlienGruntElite : public CAI_BaseActor
 {
 public:
@@ -64,6 +71,10 @@ public:
 	void RangeAttackSound();
 	virtual const char* GetSquadSlotDebugName( int a0 );
 	virtual bool CreateBehaviors();
+
+	static int AE_AGRUNT_RANGE_ATTACK1;
+	static int AE_AGRUNT_MELEE_ATTACK_HIGH;
+	static int AE_AGRUNT_MELEE_ATTACK_LOW;
 
 	DEFINE_CUSTOM_AI;
 
@@ -268,7 +279,79 @@ END_DATADESC()
 
 LINK_ENTITY_TO_CLASS( npc_alien_grunt_elite, CNPC_AlienGruntElite );	// sizeof 4644
 
+int CNPC_AlienGruntElite::AE_AGRUNT_RANGE_ATTACK1;
+int CNPC_AlienGruntElite::AE_AGRUNT_MELEE_ATTACK_HIGH;
+int CNPC_AlienGruntElite::AE_AGRUNT_MELEE_ATTACK_LOW;
+
 AI_BEGIN_CUSTOM_NPC( npc_cnpc_aliengruntelite, CNPC_AlienGruntElite )
+
+	DECLARE_ANIMEVENT( AE_AGRUNT_RANGE_ATTACK1 )
+	DECLARE_ANIMEVENT( AE_AGRUNT_MELEE_ATTACK_HIGH )
+	DECLARE_ANIMEVENT( AE_AGRUNT_MELEE_ATTACK_LOW )
+
+	DECLARE_SQUADSLOT( SQUAD_SLOT_CHARGE )
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_AGRUNT_ADVANCE,
+
+		"	Tasks"
+		"		TASK_SET_ACTIVITY					ACTIVITY:ACT_IDLE_ANGRY"
+		"		TASK_FACE_ENEMY						0"
+		"		TASK_GET_PATH_TO_ENEMY			    0"
+		"		TASK_RUN_PATH						0"
+		"		TASK_FACE_ENEMY						0"
+		"		TASK_WAIT						    3"
+		"		TASK_SET_SCHEDULE				    SCHEDULE:SCHED_AGRUNT_PATROL"
+		"	Interrupts"
+		"		COND_CAN_RANGE_ATTACK1"
+		"		COND_ENEMY_DEAD       COND_ENEMY_UNREACHABLE"
+	)
+
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_AGRUNT_PATROL,
+
+		"	Tasks"
+		"		TASK_WANDER						900540"
+		"		TASK_WALK_PATH					0"
+		"		TASK_WAIT_FOR_MOVEMENT			0"
+		"		TASK_STOP_MOVING				0"
+		"		TASK_FACE_REASONABLE			0"
+		"		TASK_WAIT						3"
+		"		TASK_WAIT_RANDOM				3"
+		"		TASK_SET_SCHEDULE				SCHEDULE:SCHED_AGRUNT_PATROL"
+		"	Interrupts"
+		"		COND_LIGHT_DAMAGE"
+		"		COND_HEAVY_DAMAGE"
+		"		COND_HEAR_DANGER       COND_HEAR_PLAYER"
+		"		COND_HEAR_MOVE_AWAY"
+		"		COND_NEW_ENEMY"
+		"		COND_SEE_ENEMY"
+		"		COND_CAN_RANGE_ATTACK1"
+		"		COND_CAN_RANGE_ATTACK2"
+	)
+
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_AGRUNT_ESTABLISH_LINE_OF_FIRE,
+
+		"	Tasks "
+		"		TASK_SET_TOLERANCE_DISTANCE		48"
+		"		TASK_GET_PATH_TO_ENEMY_LKP_LOS	0"
+		"		TASK_RUN_PATH					0"
+		"		TASK_SET_SCHEDULE				SCHEDULE:SCHED_AGRUNT_ADVANCE	"
+		"	Interrupts "
+		"		COND_NEW_ENEMY"
+		"		COND_ENEMY_DEAD"
+		"		COND_CAN_RANGE_ATTACK1"
+		"		COND_CAN_RANGE_ATTACK2"
+		"		COND_CAN_MELEE_ATTACK1"
+		"		COND_CAN_MELEE_ATTACK2"
+	)
+
 AI_END_CUSTOM_NPC()
 
 float CNPC_AlienGruntElite::InnateMelee1MaxRange() const

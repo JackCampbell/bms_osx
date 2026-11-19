@@ -210,3 +210,33 @@ public:
 	}
 };
 #define shaderDynamicTest_teeth_vs30 vsh_forgot_to_set_dynamic_COMPRESSED_VERTS + vsh_forgot_to_set_dynamic_DOWATERFOG + vsh_forgot_to_set_dynamic_SKINNING + vsh_forgot_to_set_dynamic_DYNAMIC_LIGHT + vsh_forgot_to_set_dynamic_STATIC_LIGHT + vsh_forgot_to_set_dynamic_MORPHING + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_teeth_vs30[6] = 
+{
+	{ "COMPRESSED_VERTS", 0, 1 },
+	{ "DOWATERFOG", 0, 1 },
+	{ "SKINNING", 0, 1 },
+	{ "DYNAMIC_LIGHT", 0, 1 },
+	{ "STATIC_LIGHT", 0, 1 },
+	{ "MORPHING", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_teeth_vs30[1] = 
+{
+	{ "INTRO", 0, 1 },
+};
+static const ShaderComboSemantics_t teeth_vs30_combos =
+{
+	"teeth_vs30", s_DynamicComboArray_teeth_vs30, 6, s_StaticComboArray_teeth_vs30, 1 
+};
+
+class ConstructMe_teeth_vs30
+{
+public:
+	ConstructMe_teeth_vs30()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &teeth_vs30_combos );
+	}
+};
+
+static ConstructMe_teeth_vs30 s_ConstructMe_teeth_vs30;
