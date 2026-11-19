@@ -85,3 +85,22 @@ if ( flDot < 0.5f ) { ...; return true; } } return false;`; ShouldPenetrate with
 (retail spills it and stores the DidHitWorld() result into it) and `if ( flDepth <= flMaxDepth )`; the split spread
 assigned per component (`vecSpread.x = rand() * ...; .y; .z`; the 3-argument Vector constructor calls rand() right to
 left); water and sky tests as two bools computed before ApplyDamage.
+
+## bms-ccl-world-a-r2: c_bms_player.h edits for the shared TU 30 code (bms-ccl-shared ba3ddd4d)
+
+While you were paused, COMMON.md let bms-ccl-shared make TU 30's sprint/walk code shared, which needed your header:
+0x1775 is `m_bIsWalking` (retail's client touches it only in TU 30's walk code, the ctor and UpdateStepSound), so
+`ClearPlayUseDenySound()` is an empty inline on the client (CHL2GameMovement calls it; hl_gamemovement 21 -> 23/24);
+0x1934/0x1938 are `m_flRecoilSnapTime` / `m_angRecoilSnap` (same bytes as your m_angUnknown1934 / m_flUnknown1940);
+declarations for CanSprint, SetSprinting, StartWalking, StopWalking, CanUseFlashlight, UpdateFlashlightImpulse;
+`bool GetTeamColor( Color & )` (retail returns the game rules' result); GetLadderMove / GetLadderEntity /
+SetLadderEntity out of line (retail defines them in TU 30). c_bms_player.cpp shows the same 14 errors before and after.
+
+## bms-ccl-npc-weapons: client stubs found by the size-ratio check (bms-ccl-shared session 6)
+
+Named client functions much smaller than retail (ours / retail bytes): C_BlackMesaBaseWeapon::FireBullet 5/932,
+Lower 61/218; C_Weapon_Tau ItemPostFrame 35/4200, PrimaryAttack 35/2060, Holster 42/660, Deploy 35/170;
+C_Weapon_Shotgun SecondaryAttack 5/340, ItemPostFrame 35/851, PrimaryAttack 35/339, Reload 35/196; C_Weapon_MP5
+SecondaryAttack 5/161; C_Weapon_Frag ItemPostFrame 35/424, PrimaryAttack 35/182, Deploy 35/82; C_Weapon_RPG
+PrimaryAttack 35/400, ItemPostFrame 35/283, ItemBusyFrame 35/92 (objects from bms-ccl-shared's merged tree, which may
+be older than your branch).
