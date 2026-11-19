@@ -209,6 +209,11 @@ void ProxyUI_OnDisconnectFromServer();
 void ProxyUI_UpdateServerHistory();
 void ProxyUI_UpdateControllerBindings();
 
+// scripts/playermodel_manifest.txt (init_0276)
+KeyValues *ProxyUI_GetCharacterManifest();
+KeyValues *ProxyUI_FindCharacter( const char *pName );
+int ProxyUI_GetCharacterSkinCount( KeyValues *pCharacter );
+
 class ProxyUICharacterPreview;
 
 class ProxyUIRootPanel : public vgui::Panel

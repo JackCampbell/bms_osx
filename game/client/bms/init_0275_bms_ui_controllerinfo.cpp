@@ -511,6 +511,11 @@ void ProxyUIEngineClient::RequestKeyCapture()
 	GetProxyUIRootPanel()->RequestKeyCapture();
 }
 
+int ProxyUIEngineClient::GetMultiplayerModelSkins( const char *pModel )
+{
+	return ProxyUI_GetCharacterSkinCount( ProxyUI_FindCharacter( pModel ) );
+}
+
 void ProxyUIEngineClient::ShowCharacterPreview( const char *pModel, int nSkin, float flYaw, int x, int y, int w, int h )
 {
 	GetProxyUIRootPanel()->ShowCharacterPreview( pModel, nSkin, flYaw, x, y, w, h );
@@ -1347,6 +1352,28 @@ struct SaveFileHeader_t
 	int nSymbols;
 	int nBytesSymbols;
 };
+
+void ProxyUIEngineClient::GetAvailableMultiplayerModels( int *pCount, ProxyUIMultiplayerModel *pModels )
+{
+	CUtlVector< ProxyUIMultiplayerModel > models;
+	KeyValues *pManifest = ProxyUI_GetCharacterManifest();
+	if ( pManifest )
+	{
+		for ( KeyValues *pCharacter = pManifest->GetFirstTrueSubKey(); pCharacter; pCharacter = pCharacter->GetNextTrueSubKey() )
+		{
+			ProxyUIMultiplayerModel model;
+			V_strncpy( model.name, pCharacter->GetString( "label", "ERROR STRING" ), sizeof( model.name ) );
+			V_strncpy( model.model, pCharacter->GetName(), sizeof( model.model ) );
+			model.skins = pModels ? ProxyUI_GetCharacterSkinCount( pCharacter ) : 1;
+			models.AddToTail( model );
+		}
+	}
+
+	if ( pCount )
+		*pCount = models.Count();
+	if ( pModels )
+		memcpy( pModels, models.Base(), models.Count() * sizeof( ProxyUIMultiplayerModel ) );
+}
 
 void ProxyUIEngineClient::ListSaveEntries( int *pCount, ProxyUISaveEntry *pEntries )
 {
