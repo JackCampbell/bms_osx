@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Per-TU match status of the cb-weapons lane against server_srv.so.
 
-usage: tumatch.py [--obj DIR] [--json OUT] [-v] [--miss] <tu.cpp|basename|all> [...]
+usage: tumatch.py [--obj DIR] [--json OUT] [-v] [--miss] [--lane all|kept|released] <tu.cpp|basename|all> [...]
 
 For each TU the manifest-server lane assigns retail functions to (own .text plus the COMDAT
 tail it emitted first), the compiled object's function of the same symbol name is compared
@@ -20,8 +20,21 @@ LIST = '/Volumes/Storage/sco/bms-survey/briefs/crowbar-server-weapons.txt'
 MANIFEST = os.path.join(TREE, 'devtools/bytematch/bms/manifest-server/server.manifest.json')
 
 
-def lane_files():
-    return [l.strip() for l in open(LIST) if l.strip()]
+SPLIT = os.path.join(HERE, 'SPLIT.md')
+
+
+def released_files():
+    txt = open(SPLIT).read()
+    block = re.search(r'```released\n(.*?)```', txt, re.S).group(1)
+    return {l.strip() for l in block.splitlines() if l.strip()}
+
+
+def lane_files(lane='all'):
+    files = [l.strip() for l in open(LIST) if l.strip()]
+    if lane == 'all':
+        return files
+    rel = released_files()
+    return [f for f in files if (f in rel) == (lane == 'released')]
 
 
 # Manifest boundary corrections: functions whose retail TU differs from the manifest's guess
@@ -67,18 +80,20 @@ def main():
     ap.add_argument('-v', action='store_true')
     ap.add_argument('--miss', action='store_true')
     ap.add_argument('--list', action='store_true', help='print "0xADDR demangled" for decomp.sh and exit')
+    ap.add_argument('--lane', choices=('all', 'kept', 'released'), default='all',
+                    help='which part of the SPLIT.md split `all` means (default: the whole brief list)')
     ap.add_argument('tus', nargs='+')
     a = ap.parse_args()
     m = json.load(open(MANIFEST))
     F = m['function_fields']
     by = corrected_tus(m)
-    files = lane_files()
+    files = lane_files(a.lane)
     want = []
     for t in a.tus:
         if t == 'all':
             want += files
         else:
-            hit = [f for f in files if f == t or os.path.basename(f) in (t, t + '.cpp')]
+            hit = [f for f in lane_files() if f == t or os.path.basename(f) in (t, t + '.cpp')]
             want += hit or [t]
     if a.list:
         for f in want:
