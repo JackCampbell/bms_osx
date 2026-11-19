@@ -1669,6 +1669,16 @@ Measured on an int-4 snapshot (9ebdc881) with the strict matcher: shaderapidx8.o
 741 / 741; stdshader_dx9 gbxog, fpsindicator, grblur, grdisk, grfinal, grmask all whole-TU exact before and
 after; client newpostprocess.o 129 / 140. render-r2 can drop its overlay.
 
+### 98. `CPixelWriter::SetPixelMemory`: G16R16F sets only `PIXELWRITER_USING_FLOAT_FORMAT` (bms-render-r2 22f32207)
+
+`render-pixelwriter-g16r16f-flags.patch`: retail shaderapidx9 `LockTexture` (inlined `SetPixelMemory`) stores
+flags 1 in the `IMAGE_FORMAT_G16R16F` case; ours stored 3 (`| PIXELWRITER_USING_16BIT_FLOAT_FORMAT`). Measured on
+the int-4 snapshot, strict: the constant goes 3 -> 1 in texturedx8.o, materialsystem_srv morph.o and
+texturemanager.o and studiorender_srv r_studioflex.o; no function changes status anywhere (texturedx8 34 / 35,
+morph 114 / 115, texturemanager 239 / 244, r_studioflex 20 / 21; those functions still miss elsewhere, e.g.
+`LockTexture`'s case order). shaderapidx8, ctexture, cmaterialsystem, cmatlightmaps and vguimatsurface's
+TextureDictionary / FontTextureCache compile to identical code.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
