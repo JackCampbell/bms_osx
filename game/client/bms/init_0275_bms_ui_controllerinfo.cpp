@@ -18,6 +18,7 @@
 #include "bitmap/tgaloader.h"
 #include "iachievementmgr.h"
 #include "tier1/fmtstr.h"
+#include "tier1/convar_serverbounded.h"
 #include <algorithm>
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -714,6 +715,104 @@ void ProxyUIEngineClient::ListConsoleSuggestions( const char *pCommand, const ch
 		const char *pszSuggestion = suggestions[i].Get();
 		V_strncat( pBuffer, pszSuggestion, nBufferSize - V_strlen( pBuffer ) - V_strlen( pszSuggestion ) - 1 );
 		if ( i < suggestions.Count() - 1 )
+			V_strncat( pBuffer, "\n", nBufferSize - V_strlen( pBuffer ) - 2 );
+	}
+}
+
+void ProxyUIEngineClient::ListDirectoryEntries( const char *pWildCard, char *pBuffer, int nBufferSize, const char *pPathID )
+{
+	IFileSystem *pFileSystem = BMSGameUI()->GetFileSystem();
+	memset( pBuffer, 0, nBufferSize );
+
+	char szDirectory[MAX_PATH];
+	V_strncpy( szDirectory, pWildCard, sizeof( szDirectory ) );
+	V_StripFilename( szDirectory );
+
+	char szPath[MAX_PATH];
+	FileFindHandle_t hFind = FILESYSTEM_INVALID_FIND_HANDLE;
+	CUtlVector< CUtlString > entries;
+	for ( const char *pFileName = pFileSystem->FindFirstEx( pWildCard, pPathID, &hFind );
+		pFileName && hFind != FILESYSTEM_INVALID_FIND_HANDLE;
+		pFileName = pFileSystem->FindNext( hFind ) )
+	{
+		V_ComposeFileName( szDirectory, pFileName, szPath, sizeof( szPath ) );
+		entries.AddToTail( CUtlString( szPath ) );
+	}
+	pFileSystem->FindClose( hFind );
+
+	std::sort( entries.begin(), entries.end(), []( const CUtlString &a, const CUtlString &b ) { return V_stricmp( a.Get(), b.Get() ) < 0; } );
+
+	for ( int i = 0; i < entries.Count(); i++ )
+	{
+		char szEntry[2048];
+		V_strncpy( szEntry, entries[i].Get(), sizeof( szEntry ) - 1 );
+		for ( int j = 0; j < V_strlen( szEntry ); j++ )
+		{
+			if ( szEntry[j] == '\\' )
+				szEntry[j] = '/';
+		}
+
+		const char *pszName = strrchr( szEntry, '/' );
+		if ( pszName && ( !strcmp( pszName + 1, "." ) || !strcmp( pszName + 1, ".." ) ) )
+			continue;
+
+		V_strncat( pBuffer, szEntry, nBufferSize - V_strlen( pBuffer ) - V_strlen( szEntry ) - 1 );
+		if ( i < entries.Count() - 1 )
+			V_strncat( pBuffer, ":", nBufferSize - V_strlen( pBuffer ) - 2 );
+	}
+}
+
+void ProxyUIEngineClient::ListConsoleAutocompleteEntries( const char *pPartialCommand, char *pBuffer, int nBufferSize )
+{
+	ICvar *pCvar = BMSGameUI()->GetCvar();
+	memset( pBuffer, 0, nBufferSize );
+
+	CUtlString partial( pPartialCommand );
+	partial.Trim();
+	const char *pszPartial = partial.Get();
+
+	CUtlVector< CUtlString > entries;
+	for ( ConCommandBase *pCommand = pCvar->GetCommands(); pCommand; pCommand = pCommand->GetNext() )
+	{
+		if ( pCommand->IsFlagSet( FCVAR_DEVELOPMENTONLY ) || pCommand->IsFlagSet( FCVAR_HIDDEN ) )
+			continue;
+
+		if ( V_strnicmp( pszPartial, pCommand->GetName(), V_strlen( pszPartial ) ) )
+			continue;
+
+		if ( pCommand->IsCommand() )
+		{
+			entries.AddToTail( CUtlString( pCommand->GetName() ) );
+		}
+		else
+		{
+			ConVar *pVar = dynamic_cast< ConVar * >( pCommand );
+			ConVar_ServerBounded *pBounded = dynamic_cast< ConVar_ServerBounded * >( pVar );
+			char szEntry[1024];
+			if ( pBounded || pVar->IsFlagSet( FCVAR_NEVER_AS_STRING ) )
+			{
+				int intVal = pBounded ? pBounded->GetInt() : pVar->GetInt();
+				float floatVal = pBounded ? pBounded->GetFloat() : pVar->GetFloat();
+				if ( floatVal == intVal )
+					V_snprintf( szEntry, sizeof( szEntry ), "%s %d", pVar->GetName(), intVal );
+				else
+					V_snprintf( szEntry, sizeof( szEntry ), "%s %f", pVar->GetName(), floatVal );
+			}
+			else
+			{
+				V_snprintf( szEntry, sizeof( szEntry ), "%s %s", pVar->GetName(), pVar->GetString() );
+			}
+			entries.AddToTail( CUtlString( szEntry ) );
+		}
+	}
+
+	std::sort( entries.begin(), entries.end(), []( const CUtlString &a, const CUtlString &b ) { return V_stricmp( a.Get(), b.Get() ) < 0; } );
+
+	for ( int i = 0; i < entries.Count(); i++ )
+	{
+		const char *pszEntry = entries[i].Get();
+		V_strncat( pBuffer, pszEntry, nBufferSize - V_strlen( pBuffer ) - V_strlen( pszEntry ) - 1 );
+		if ( i < entries.Count() - 1 )
 			V_strncat( pBuffer, "\n", nBufferSize - V_strlen( pBuffer ) - 2 );
 	}
 }
