@@ -1,11 +1,11 @@
 ccl-npc-weapons-baseprojectile-ctor-dtor.patch
-ccl-npc-weapons-particlecollection-simtime.patch
 ccl-npc-weapons-particleprop-addcontrolpoint-matoffset.patch
 ccl-npc-weapons-baseanimating-mdldetailfx-methods.patch
-../ccl-npc-weapons/overlay/ccl-world-a-mp-gamerules-client-vtable.r2.patch
 ccl-npc-weapons-richtext-textstream-accessors.patch
 ccl-npc-weapons-iclientmode-layout-reloadscheme.patch
 ccl-shared-movedata-jumpdata-ctor.patch
 ccl-shared-player-shared-client-guards.patch
 ccl-npc-weapons-baseentity-hasspawnflags-public.patch
 ../ccl-npc-weapons/overlay/ccl-npc-weapons-tau-ctor-order.r1.patch
+ccl-npc-weapons-gluon-viewpunch-temporary.patch
+ccl-shared-gamerules-status-shared.patch
