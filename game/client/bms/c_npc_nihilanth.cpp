@@ -59,7 +59,7 @@ void C_NPC_Nihilanth::OnDataChanged( DataUpdateType_t updateType )
 //-----------------------------------------------------------------------------
 // Purpose: Receive messages from the server
 //-----------------------------------------------------------------------------
-void C_NPC_Nihilanth::ReceiveMessage( int classID, bf_read &msg )
+inline void C_NPC_Nihilanth::ReceiveMessage( int classID, bf_read &msg )
 {
 	// Is the message for a sub-class?
 	if ( classID != GetClientClass()->m_ClassID )

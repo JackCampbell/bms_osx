@@ -26,6 +26,9 @@ class CBlackMesaJumpData
 {
 public:
 	DECLARE_CLASS_NOBASE( CBlackMesaJumpData );
+#ifdef CLIENT_DLL
+	DECLARE_PREDICTABLE();
+#endif
 	DECLARE_EMBEDDED_NETWORKVAR();
 	DECLARE_SIMPLE_DATADESC();
 

@@ -74,6 +74,12 @@ enum BMDetenatorID
 #define ITEM_MAX		30
 #define AMMO_MAX		17
 
+struct SBodygroupOverride
+{
+	string_t	m_iszBodygroup;
+	int			m_nValue;
+};
+
 const char *WeaponIDToClassname( int iWeaponID );
 int ClassnameToWeaponID( const char *pszClassname );
 #ifndef CLIENT_DLL
@@ -90,5 +96,15 @@ const char *AmmoIDToAmmoName( int iAmmoID );
 int AmmoNameToAmmoID( const char *pszAmmoName );
 const char *DetenatorIDToClassname( int iDetenatorID );
 int ClassnameToDetenatorID( const char *pszClassname );
+
+class KeyValues;
+bool BlackMesaGlobalShouldCollide( int collisionGroup0, int collisionGroup1 );
+void ConvertFloatToCString( float flValue, char *pszBuffer, int iBufferSize, int iUnused );
+void ParseVector( KeyValues *pKV, const char *pszKey, Vector &vec );
+#ifndef CLIENT_DLL
+class CBaseEntity;
+bool IsFlimsy( CBaseEntity *pEntity );
+Vector VecCheckHullThrowTolerance( CBaseEntity *pEdict, const Vector &vecSpot1, const Vector &vecSpot2, const Vector &vecMins, const Vector &vecMaxs, float flSpeed, float flGravityScale, float flTolerance, trace_t *ptr );
+#endif
 
 #endif // BMS_SHAREDDEFS_H

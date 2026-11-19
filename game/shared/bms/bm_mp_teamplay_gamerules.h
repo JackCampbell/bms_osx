@@ -18,7 +18,7 @@
 #define CBM_MP_Teamplay_GameRulesProxy C_BM_MP_Teamplay_GameRulesProxy
 #endif
 
-struct TeamColors_t
+struct CBMTeamColors
 {
 	int				m_iTeam;
 	Color			m_HudColor;
@@ -30,6 +30,10 @@ class CBM_MP_Teamplay_GameRulesProxy : public CBM_MP_GameRulesProxy
 public:
 	DECLARE_CLASS( CBM_MP_Teamplay_GameRulesProxy, CBM_MP_GameRulesProxy );
 	DECLARE_NETWORKCLASS();
+
+#ifndef CLIENT_DLL
+	virtual void	Activate( void );
+#endif
 };
 
 class CBM_MP_Teamplay_GameRules : public CBM_MP_GameRules
@@ -47,7 +51,9 @@ public:
 	virtual ~CBM_MP_Teamplay_GameRules();
 
 	virtual void	LevelInitPostEntity( void );
+#ifndef CLIENT_DLL
 	virtual void	LevelShutdownPostEntity( void );
+#endif
 
 	virtual bool	IsTeamplay( void );
 
@@ -74,12 +80,16 @@ public:
 	virtual void	TriggerEndOfTheRoundAnnouncements( void );
 	virtual bool	CheckFragLimitReached( CBlackMesaPlayer *pPlayer );
 	virtual const char *GetOverrideCharacter( const char *pszCharacter, int iTeam ) const;
-	virtual int		GetOverrideBodyGroups( const char *pszCharacter, int iTeam ) const;
+	virtual CCopyableUtlVector< SBodygroupOverride > GetOverrideBodyGroups( const char *pszCharacter, int iTeam ) const;
 	virtual int		IsEntityASpawnpoint( CBaseEntity *pEntity, bool &bIsSpawnpoint );
 #endif
 
 	virtual bool	GetTeamColor( int iTeam, Color &color ) const;
-	virtual void	ReadInTeamColors( void );
+	virtual bool	ReadInTeamColors( void );
+#ifdef CLIENT_DLL
+	virtual const char *GetGameDescription( void );
+#endif
+#ifndef CLIENT_DLL
 	virtual bool	ShouldBlockTeamChange( int iOldTeam, int iNewTeam ) const;
 	virtual int		GetTeamWithFewestPlayers( void ) const;
 	virtual int		GetHighestScoringTeam( void ) const;
@@ -88,7 +98,8 @@ public:
 	virtual void	CreateTeams( void );
 
 	int				m_iForcedWinningTeam;
-	CUtlMap< int, TeamColors_t, unsigned short > m_TeamColors;
+#endif
+	CUtlMap< int, CBMTeamColors, unsigned short > m_TeamColors;
 };
 
 inline CBM_MP_Teamplay_GameRules *BlackMesaMPTeamplayGameRules()

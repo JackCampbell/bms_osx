@@ -1,0 +1,268 @@
+//========= Copyright Crowbar Collective, All rights reserved. ============//
+//
+// Purpose: The Nihilanth's rain of charged blasts on a set of ground points
+//
+//=============================================================================//
+
+#include "cbase.h"
+#include "attackcomponent_blastrain.h"
+#include "particle_system.h"
+#include "particle_parse.h"
+#include "saverestore_utlvector.h"
+#include "world.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+float CBlastRainSingleAttackController::s_flNextAvailableSoundCue;
+
+BEGIN_DATADESC_NO_BASE( CBlastRainSingleAttackController )
+	DEFINE_ARRAY( m_ArrayStateTimeTargets, FIELD_TIME, CBlastRainSingleAttackController::STATE_COUNT ),
+	DEFINE_FIELD( m_hWarningParticleSystem, FIELD_EHANDLE ),
+	DEFINE_FIELD( m_flDamageAmount, FIELD_FLOAT ),
+	DEFINE_FIELD( m_flDamageRadius, FIELD_FLOAT ),
+	DEFINE_FIELD( m_vecObjectOrigin, FIELD_VECTOR ),
+	DEFINE_FIELD( m_hParentCombatCharacter, FIELD_EHANDLE ),
+	DEFINE_FIELD( m_StateCurrent, FIELD_INTEGER ),
+END_DATADESC()
+
+BEGIN_DATADESC( CAttackComponentBlastRain )
+	DEFINE_UTLVECTOR( m_BlastRainSingleAttackControllersList, FIELD_EMBEDDED ),
+	DEFINE_FIELD( m_pNihi, FIELD_CLASSPTR ),
+END_DATADESC()
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+inline void CBlastRainSingleAttackController::Explode()
+{
+	float flCurTime = gpGlobals->curtime;
+
+	CParticleSystem *pParticles = m_hWarningParticleSystem;
+	if ( pParticles && !pParticles->IsMarkedForDeletion() )
+	{
+		pParticles->StopSound( "npc.nihilanth.mortar_charge" );
+
+		if ( s_flNextAvailableSoundCue < flCurTime )
+		{
+			s_flNextAvailableSoundCue = flCurTime + 0.09375f;
+			pParticles->EmitSound( "npc.nihilanth.mortar_explode" );
+		}
+
+		pParticles->StopParticleSystem();
+	}
+
+	DispatchParticleEffect( m_bPhase3 ? "nihilanth_attack_bullethell_zap_explode_phase3" : "nihilanth_attack_bullethell_zap_explode", m_vecObjectOrigin, vec3_angle );
+
+	CBaseCombatCharacter *pParent = m_hParentCombatCharacter;
+	if ( pParent && !pParent->IsMarkedForDeletion() )
+	{
+		CTakeDamageInfo info( pParent, pParent, m_flDamageAmount, DMG_GENERIC );
+		info.SetMaxDamage( m_flDamageAmount * 0.5f + 1.0f );
+		RadiusDamage( info, m_vecObjectOrigin + Vector( 0, 0, 10 ), m_flDamageRadius, CLASS_NONE, pParent );
+	}
+}
+
+inline void CBlastRainSingleAttackController::RemoveWarningEffect()
+{
+	CParticleSystem *pParticles = m_hWarningParticleSystem;
+	if ( pParticles && !pParticles->IsMarkedForDeletion() )
+	{
+		pParticles->RemoveDeferred();
+	}
+}
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+void CAttackComponentBlastRain::OnRestore()
+{
+	EnsureEverythingReady();
+}
+
+CAttackComponentBlastRain::~CAttackComponentBlastRain()
+{
+	for ( CBlastRainSingleAttackController &controller : m_BlastRainSingleAttackControllersList )
+	{
+		controller.Terminate( true );
+	}
+}
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+void CBlastRainSingleAttackController::ConfigureSingleAttackController( CBaseCombatCharacter *pParent, const Vector &vecOrigin, float flDelay, float flChargeTime, float flDamage, float flRadius, bool bPhase3 )
+{
+	float flCurTime = gpGlobals->curtime;
+
+	m_hParentCombatCharacter = pParent;
+
+	m_ArrayStateTimeTargets[STATE_DELAY] = flCurTime + flDelay;
+	m_ArrayStateTimeTargets[STATE_CHARGE] = m_ArrayStateTimeTargets[STATE_DELAY] + flChargeTime;
+	m_ArrayStateTimeTargets[STATE_EXPLODE] = m_ArrayStateTimeTargets[STATE_CHARGE] + 2.5f;
+
+	m_flDamageAmount = flDamage;
+	m_flDamageRadius = flRadius;
+	m_vecObjectOrigin = vecOrigin;
+	m_bPhase3 = bPhase3;
+}
+
+void CBlastRainSingleAttackController::OnRestore()
+{
+}
+
+void CBlastRainSingleAttackController::Terminate( bool bRemove )
+{
+	if ( m_StateCurrent == STATE_CHARGE )
+	{
+		m_StateCurrent = STATE_EXPLODE;
+		Explode();
+	}
+
+	if ( bRemove )
+	{
+		m_StateCurrent = STATE_FINISHED;
+		RemoveWarningEffect();
+	}
+}
+
+bool CBlastRainSingleAttackController::IsFinished() const
+{
+	return m_StateCurrent == STATE_FINISHED;
+}
+
+void CBlastRainSingleAttackController::GotoState( const State &state )
+{
+	State oldState = m_StateCurrent;
+	OnEndState( oldState );
+	m_StateCurrent = state;
+	OnBeginState( oldState );
+}
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+void CBlastRainSingleAttackController::OnBeginState( const State &state )
+{
+	float flCurTime = gpGlobals->curtime;
+
+	switch ( m_StateCurrent )
+	{
+	case STATE_CHARGE:
+		{
+			CParticleSystem *pParticles = dynamic_cast< CParticleSystem * >( CreateEntityByName( "info_particle_system" ) );
+			if ( pParticles )
+			{
+				pParticles->KeyValue( "start_active", "1" );
+				pParticles->KeyValue( "flag_as_weather", "0" );
+				pParticles->KeyValue( "effect_name", m_bPhase3 ? "nihilanth_attack_bullethell_zap_pre_phase3" : "nihilanth_attack_bullethell_zap_pre" );
+				pParticles->SetAbsOrigin( m_vecObjectOrigin );
+				pParticles->Precache();
+				DispatchSpawn( pParticles );
+				pParticles->Activate();
+
+				if ( s_flNextAvailableSoundCue < flCurTime )
+				{
+					s_flNextAvailableSoundCue = flCurTime + 0.09375f;
+					pParticles->EmitSound( "npc.nihilanth.mortar_charge" );
+				}
+
+				m_hWarningParticleSystem = pParticles;
+			}
+		}
+		break;
+
+	case STATE_EXPLODE:
+		Explode();
+		break;
+
+	case STATE_FINISHED:
+		RemoveWarningEffect();
+		break;
+
+	default:
+		break;
+	}
+}
+
+void CBlastRainSingleAttackController::OnEndState( const State &state )
+{
+}
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+void CBlastRainSingleAttackController::Tick( float flFrameTime )
+{
+	bool bTimeUp = gpGlobals->curtime > m_ArrayStateTimeTargets[m_StateCurrent];
+
+	switch ( m_StateCurrent )
+	{
+	case STATE_INIT:
+		GotoState( STATE_DELAY );
+		break;
+
+	case STATE_DELAY:
+		if ( bTimeUp )
+			GotoState( STATE_CHARGE );
+		break;
+
+	case STATE_CHARGE:
+		if ( !bTimeUp )
+			break;
+		m_StateCurrent = STATE_EXPLODE;
+		Explode();
+		// fall through
+
+	case STATE_EXPLODE:
+		if ( bTimeUp )
+		{
+			m_StateCurrent = STATE_FINISHED;
+			RemoveWarningEffect();
+		}
+		break;
+
+	default:
+		break;
+	}
+}
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+void CAttackComponentBlastRain::Tick( float flFrameTime )
+{
+	FOR_EACH_VEC_BACK( m_BlastRainSingleAttackControllersList, i )
+	{
+		m_BlastRainSingleAttackControllersList[i].Tick( flFrameTime );
+		if ( m_BlastRainSingleAttackControllersList[i].IsFinished() )
+		{
+			m_BlastRainSingleAttackControllersList.Remove( i );
+		}
+	}
+
+	if ( m_BlastRainSingleAttackControllersList.Count() == 0 && m_pNihi )
+	{
+		// Retail also updates three CNPC_Nihilanth counters here (+0x1a6ac, +0x1a67c, +0x1a684);
+		// cb-npc2's npc_nihilanth.h does not declare them yet.
+		m_pNihi = NULL;
+	}
+}
+
+void CAttackComponentBlastRain::EnsureEverythingReady()
+{
+	if ( GetWorldEntity() )
+	{
+		CBaseEntity::PrecacheScriptSound( "weapon_tau.UnderCharge" );
+		CBaseEntity::PrecacheScriptSound( "BaseExplosionEffect.Sound" );
+		CBaseEntity::PrecacheScriptSound( "npc.nihilanth.mortar_charge" );
+		CBaseEntity::PrecacheScriptSound( "npc.nihilanth.mortar_explode" );
+	}
+
+	PrecacheParticleSystem( "nihilanth_attack_bullethell_zap_pre" );
+	PrecacheParticleSystem( "nihilanth_attack_bullethell_zap_explode" );
+	PrecacheParticleSystem( "nihilanth_attack_bullethell_zap_pre_phase3" );
+	PrecacheParticleSystem( "nihilanth_attack_bullethell_zap_explode_phase3" );
+}
+
+void CAttackComponentBlastRain::LaunchBlastRainOnPoints( const CUtlVector<Vector> &points, const BlastRainAttackConfiguration &config, int nCount, Vector vecCenter, CNPC_Nihilanth *pNihilanth, bool bPhase3 )
+{
+}
+
+void CAttackComponentBlastRain::LaunchBlastRain( const BlastRainAttackConfiguration &config, CNPC_Nihilanth *pNihilanth )
+{
+}

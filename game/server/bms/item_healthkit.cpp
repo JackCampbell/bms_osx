@@ -1,0 +1,193 @@
+//========= Copyright Valve Corporation, All rights reserved. ============//
+//
+// Purpose: Health kit and health vial pickups. In single player the pickup
+//			hides itself and spawns a physics ragdoll clone of its model.
+//
+//=============================================================================//
+
+#include "cbase.h"
+#include "item_basepickup.h"
+#include "physics_prop_ragdoll.h"
+#include "player.h"
+#include "gamerules.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+ConVar sk_item_healthkit_value( "sk_item_healthkit_value", "25", 0 );
+ConVar sk_item_healthvial_value( "sk_item_healthvial_value", "10", 0 );
+
+class CItem_HealthKitRagdoll : public CRagdollProp
+{
+public:
+	DECLARE_CLASS( CItem_HealthKitRagdoll, CRagdollProp );
+	DECLARE_DATADESC();
+
+	virtual void Spawn( void )
+	{
+		BaseClass::Spawn();
+
+		AddSolidFlags( FSOLID_TRIGGER | FSOLID_NOT_STANDABLE );
+		SetCollisionGroup( COLLISION_GROUP_WEAPON );
+		m_takedamage = DAMAGE_EVENTS_ONLY;
+		CollisionProp()->UseTriggerBounds( true, 24.0f );
+	}
+
+	virtual int ObjectCaps( void )
+	{
+		return BaseClass::ObjectCaps() | FCAP_IMPULSE_USE;
+	}
+
+	virtual void Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
+	{
+		CBasePlayer *pPlayer = ToBasePlayer( pActivator );
+		if ( pPlayer )
+		{
+			pPlayer->PickupObject( this, true );
+		}
+
+		BaseClass::Use( pActivator, pCaller, useType, value );
+	}
+
+	virtual void Touch( CBaseEntity *pOther )
+	{
+		if ( !pOther || !pOther->IsPlayer() )
+			return;
+
+		CBasePickup *pPickup = dynamic_cast< CBasePickup * >( GetOwnerEntity() );
+		if ( pPickup )
+		{
+			pPickup->PickupTouch( pOther );
+		}
+	}
+
+	virtual void UpdateOnRemove( void )
+	{
+		if ( GetOwnerEntity() )
+		{
+			UTIL_Remove( GetOwnerEntity() );
+		}
+
+		BaseClass::UpdateOnRemove();
+	}
+};
+
+BEGIN_DATADESC( CItem_HealthKitRagdoll )
+END_DATADESC()
+
+LINK_ENTITY_TO_CLASS( item_healthkit_ragdoll_clone, CItem_HealthKitRagdoll );
+
+class CItem_HealthKit : public CBasePickup
+{
+public:
+	DECLARE_CLASS( CItem_HealthKit, CBasePickup );
+	DECLARE_DATADESC();
+
+	CItem_HealthKit() : CBasePickup( "models/weapons/w_medkit.mdl" ) {}
+
+	virtual void Spawn( void )
+	{
+		if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+		{
+			BaseClass::Spawn();
+			return;
+		}
+
+		Precache();
+		SetModel( STRING( GetModelName() ) );
+
+		m_hRagdollMimic = CBaseEntity::CreateNoSpawn( "item_healthkit_ragdoll_clone", GetAbsOrigin(), GetAbsAngles() );
+		if ( m_hRagdollMimic )
+		{
+			m_hRagdollMimic->SetOwnerEntity( this );
+			m_hRagdollMimic->SetModelName( GetModelName() );
+			m_hRagdollMimic->AddEffects( GetEffects() & EF_NOSHADOW );
+			DispatchSpawn( m_hRagdollMimic );
+
+			IPhysicsObject *pPhysicsObject = m_hRagdollMimic->VPhysicsGetObject();
+			if ( pPhysicsObject )
+			{
+				if ( HasSpawnFlags( SF_PICKUP_MOTION_DISABLED ) )
+				{
+					pPhysicsObject->EnableMotion( false );
+				}
+			}
+			else
+			{
+				m_hRagdollMimic->SetMoveType( MOVETYPE_FLYGRAVITY );
+			}
+		}
+
+		SetCollisionGroup( COLLISION_GROUP_DEBRIS );
+		SetSolid( SOLID_NONE );
+		SetMoveType( MOVETYPE_NONE );
+		AddEffects( EF_NODRAW );
+	}
+
+	virtual void Precache( void )
+	{
+		PrecacheScriptSound( "item.PickupMedkit" );
+
+		BaseClass::Precache();
+	}
+
+	virtual int ObjectCaps( void )
+	{
+		if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+			return BaseClass::ObjectCaps();
+
+		return CBaseEntity::ObjectCaps();
+	}
+
+	virtual void UpdateOnRemove( void )
+	{
+		if ( m_hRagdollMimic )
+		{
+			UTIL_Remove( m_hRagdollMimic );
+			m_hRagdollMimic = NULL;
+		}
+
+		BaseClass::UpdateOnRemove();
+	}
+
+	virtual int GetItemID( void ) const
+	{
+		return 22;
+	}
+
+	float GetHealthValue( void )
+	{
+		return FClassnameIs( this, "item_healthvial" ) ? sk_item_healthvial_value.GetFloat() : sk_item_healthkit_value.GetFloat();
+	}
+
+	virtual bool OnTryPickUp( CBaseEntity *pOther )
+	{
+		CBasePlayer *pPlayer = ToBasePlayer( pOther );
+		if ( !pPlayer )
+			return false;
+
+		if ( pPlayer->TakeHealth( MAX( GetHealthValue(), 0.0f ), DMG_GENERIC ) > 0 )
+		{
+			if ( !HasSpawnFlags( SF_PICKUP_SILENT ) )
+			{
+				EmitSound( "item.PickupMedkit" );
+			}
+
+			OnPlayerPickup( pPlayer );
+			return true;
+		}
+
+		OnPlayerDenied( pPlayer );
+		return false;
+	}
+
+private:
+	EHANDLE		m_hRagdollMimic;
+};
+
+BEGIN_DATADESC( CItem_HealthKit )
+	DEFINE_FIELD( m_hRagdollMimic, FIELD_EHANDLE ),
+END_DATADESC()
+
+LINK_ENTITY_TO_CLASS( item_healthvial, CItem_HealthKit );
+LINK_ENTITY_TO_CLASS( item_healthkit, CItem_HealthKit );

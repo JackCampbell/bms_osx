@@ -12,9 +12,12 @@
 
 CBM_GameRulesStateBase::~CBM_GameRulesStateBase()
 {
+#ifndef CLIENT_DLL
 	m_pGameRules = NULL;
+#endif
 }
 
+#ifndef CLIENT_DLL
 void CBM_GameRulesStateBase::Initialize( CGameRules *pGameRules )
 {
 	m_pGameRules = pGameRules;
@@ -24,6 +27,7 @@ float CBM_GameRulesStateBase::GetIntermissionTime( void ) const
 {
 	return 0.0f;
 }
+#endif
 
 bool CBM_GameRulesStateBase::HasPostStateIntermission( void ) const
 {
@@ -40,6 +44,7 @@ bool CBM_GameRulesStateBase::IsInIntermission( void ) const
 	return m_bIsInIntermission;
 }
 
+#ifndef CLIENT_DLL
 void CBM_GameRulesStateBase::GoToIntermission( void )
 {
 	if ( HasPostStateIntermission() && !IsInIntermission() )
@@ -48,6 +53,7 @@ void CBM_GameRulesStateBase::GoToIntermission( void )
 		m_bIsInIntermission = true;
 	}
 }
+#endif
 
 void CBM_GameRulesStateBase::RemoveTime( int nSeconds )
 {
@@ -64,7 +70,10 @@ void CBM_GameRulesStateBase::SetTimeLeft( int nSeconds )
 	m_flStateDoneTime = gpGlobals->curtime + nSeconds;
 }
 
-CBM_GameRulesStateBase::CBM_GameRulesStateBase() : m_pGameRules( NULL )
+CBM_GameRulesStateBase::CBM_GameRulesStateBase()
+#ifndef CLIENT_DLL
+	: m_pGameRules( NULL )
+#endif
 {
 	m_nNextState = -1;
 	m_flStateDoneTime = 0.0f;

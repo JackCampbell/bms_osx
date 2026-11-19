@@ -42,7 +42,9 @@ public:
 	}
 
 	virtual int		GetWeaponID( void ) const;
+#ifndef CLIENT_DLL
 	virtual int		CapabilitiesGet( void );
+#endif
 	virtual Activity GetReloadActivity( void );
 
 	virtual bool	Reload( void )
@@ -55,10 +57,12 @@ public:
 		BaseClass::SecondaryAttack();
 	}
 
+#ifndef CLIENT_DLL
 	virtual void	Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
 	{
 		BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
 	}
+#endif
 };
 
 acttable_t	CWeapon_MP5::m_acttable[] = 
@@ -129,10 +133,12 @@ int CWeapon_MP5::GetWeaponID( void ) const
 	return WEAPON_MP5;
 }
 
+#ifndef CLIENT_DLL
 int CWeapon_MP5::CapabilitiesGet( void )
 {
 	return bits_CAP_WEAPON_RANGE_ATTACK1;
 }
+#endif
 
 Activity CWeapon_MP5::GetReloadActivity( void )
 {

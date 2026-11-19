@@ -362,7 +362,8 @@ bool CWeapon_Crossbow::FireBolt( bool bHitscan )
 	}
 #endif
 
-	m_iClip1--;
+	int iClip = m_iClip1 - 1;
+	m_iClip1.GetForModify() = iClip;
 
 	return bFired;
 }
@@ -421,7 +422,9 @@ void CWeapon_Crossbow::PrimaryAttack( void )
 		ToggleIronSights();
 	}
 
+#ifndef CLIENT_DLL
 	pPlayer->OnMyWeaponFired( this );
+#endif
 }
 
 bool CWeapon_Crossbow::Deploy( void )

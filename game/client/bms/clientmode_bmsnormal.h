@@ -1,0 +1,117 @@
+//========= Copyright Valve Corporation, All rights reserved. ============//
+//
+// Purpose: Black Mesa's client mode (hl2_clientmode.cpp).
+//
+//=============================================================================//
+
+#ifndef CLIENTMODE_BMSNORMAL_H
+#define CLIENTMODE_BMSNORMAL_H
+#ifdef _WIN32
+#pragma once
+#endif
+
+#include "clientmode_shared.h"
+#include "utlmap.h"
+#include "fx_interpvalue.h"
+#include "colorcorrectionmgr.h"
+
+class CHudViewport;
+
+enum BmsPostProcessChannel_t
+{
+	BMS_POSTPROCESS_GEIGER_NOISE = 0,
+	BMS_POSTPROCESS_GEIGER_GRAIN,
+	BMS_POSTPROCESS_DAMAGE_FLASH,
+	BMS_POSTPROCESS_DAMAGE_SHIFT_Y,
+	BMS_POSTPROCESS_DAMAGE_SHIFT_X,
+
+	BMS_POSTPROCESS_COUNT
+};
+
+class ClientModeBlackMesaNormal : public ClientModeShared
+{
+public:
+	DECLARE_CLASS( ClientModeBlackMesaNormal, ClientModeShared );
+
+	ClientModeBlackMesaNormal();
+	~ClientModeBlackMesaNormal();
+
+	virtual void	InitViewport();
+	virtual void	Init();
+	virtual void	VGui_Shutdown();
+	virtual void	Shutdown();
+	virtual void	LevelInit( const char *newmap );
+	virtual void	LevelShutdown( void );
+	virtual void	Update();
+	virtual void	OverrideView( CViewSetup *pSetup );
+	virtual bool	CreateMove( float flInputSampleTime, CUserCmd *cmd );
+	virtual bool	ShouldDrawCrosshair( void );
+	virtual bool	ShouldDrawFog( void );
+	virtual void	ProcessInput( bool bActive );
+	virtual int		KeyInput( int down, ButtonCode_t keynum, const char *pszCurrentBinding );
+	virtual int		HudElementKeyInput( int down, ButtonCode_t keynum, const char *pszCurrentBinding );
+	virtual int		HandleSpectatorKeyInput( int down, ButtonCode_t keynum, const char *pszCurrentBinding );
+	virtual void	ActivateInGameVGuiContext( vgui::Panel *pPanel );
+	virtual float	GetViewModelFOV( void );
+	virtual void	FireGameEvent( IGameEvent *event );
+
+	virtual wchar_t	*GetServerName() { return m_wszServerName; }
+	virtual void	SetServerName( wchar_t *name );
+	virtual wchar_t	*GetMapName() { return m_wszMapName; }
+	virtual void	SetMapName( wchar_t *name );
+
+	virtual void	UnknownVirtual55() {}
+	virtual void	UnknownVirtual56();
+
+	void			UpdatePickupColorCorrection( void );
+	void			SetGeigerRange( float flRange );
+	bool			IsPostProcessActive( void );
+	void			OnPlayerDamaged( void );
+	float			GetPostProcessValue( int iChannel ) const { return m_PostProcess[iChannel].m_flValue; }
+	bool			IsFading( void ) const { return m_bFading; }
+
+private:
+	struct PostProcessFade_t
+	{
+		float	m_flTimeLeft;
+		float	m_flDuration;
+		float	m_flStart;
+		float	m_flEnd;
+	};
+
+	struct PostProcessChannel_t
+	{
+		PostProcessChannel_t()
+		{
+			m_Values.SetLessFunc( DefLessFunc( int ) );
+		}
+
+		float	m_flValue;
+		CUtlMap< int, float > m_Values;
+		CUtlVector< PostProcessFade_t > m_Fades;
+	};
+
+	void			UpdatePickupFades( void );
+	void			UpdateGeiger( float flFrameTime );
+	void			UpdatePostProcess( void );
+
+	friend void __MsgFunc_Geiger( bf_read &msg );
+
+	wchar_t			m_wszServerName[256];
+	wchar_t			m_wszMapName[256];
+	bool			m_bFading;
+	PostProcessChannel_t m_PostProcess[BMS_POSTPROCESS_COUNT];
+	float			m_flGeigerRange;
+	float			m_flGeigerRangeCurrent;
+	float			m_flBatteryCCWeight;
+	ClientCCHandle_t m_hBatteryCC;
+	CInterpolatedValue m_BatteryCCInterp;
+	float			m_flMedkitCCWeight;
+	ClientCCHandle_t m_hMedkitCC;
+	CInterpolatedValue m_MedkitCCInterp;
+};
+
+extern IClientMode *GetClientModeNormal();
+extern ClientModeBlackMesaNormal *GetClientModeBlackMesaNormal();
+
+#endif // CLIENTMODE_BMSNORMAL_H

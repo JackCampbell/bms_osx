@@ -148,7 +148,6 @@ class SendTable;
 	{																		\
 		return static_cast< C_BaseEntity * >( new className );				\
 	};																		\
-	extern ClientClass LINK_ENTITY_CLIENTCLASS( className );				\
 	class C##localName##Foo													\
 	{																		\
 	public:																	\

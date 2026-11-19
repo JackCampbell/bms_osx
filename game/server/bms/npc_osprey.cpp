@@ -213,6 +213,17 @@ AI_BEGIN_CUSTOM_NPC( npc_osprey, CNPC_Osprey )
 AI_END_CUSTOM_NPC()
 
 //-----------------------------------------------------------------------------
+static float OspreySinWave( float flFrequency, float flAmplitude )
+{
+	return sin( ( gpGlobals->curtime + 1.0f ) * flFrequency ) * flAmplitude;
+}
+
+static float OspreyCosWave( float flFrequency, float flAmplitude )
+{
+	return cos( ( gpGlobals->curtime + 1.0f ) * flFrequency ) * flAmplitude;
+}
+
+//-----------------------------------------------------------------------------
 void CNPC_Osprey::UpdateEfficiency( bool bInPVS )
 {
 	SetEfficiency( GetSleepState() != AISS_AWAKE ? AIE_DORMANT : AIE_NORMAL );
@@ -464,15 +475,15 @@ void CNPC_Osprey::PopulatePoseParameters()
 //-----------------------------------------------------------------------------
 void CNPC_Osprey::SetPoses( const float &flInterval )
 {
-	SetPoseParameter( m_poseRudderR, RemapVal( GetLocalAngularVelocity().y, -30, 30, 25, -25 ) + sin( ( gpGlobals->curtime + 1.0f ) * 3.0f ) * 4.0f );
-	SetPoseParameter( m_poseRudderM, RemapVal( GetLocalAngularVelocity().x, -10, 10, 25, -25 ) + sin( ( gpGlobals->curtime + 1.0f ) * 4.0f ) * 2.0f );
-	SetPoseParameter( m_poseRudderL, RemapVal( GetLocalAngularVelocity().y, -30, 30, 25, -25 ) + cos( ( gpGlobals->curtime + 1.0f ) * 3.0f ) * 4.0f );
+	SetPoseParameter( m_poseRudderR, RemapVal( GetLocalAngularVelocity().y, -30, 30, 25, -25 ) + OspreySinWave( 3.0f, 4.0f ) );
+	SetPoseParameter( m_poseRudderM, RemapVal( GetLocalAngularVelocity().x, -10, 10, 25, -25 ) + OspreySinWave( 4.0f, 2.0f ) );
+	SetPoseParameter( m_poseRudderL, RemapVal( GetLocalAngularVelocity().y, -30, 30, 25, -25 ) + OspreyCosWave( 3.0f, 4.0f ) );
 
 	float flRoll = SimpleSplineRemapVal( GetLocalAngularVelocity().z, -25, 25, 10, -10 );
 	float flClimb = SimpleSplineRemapVal( GetAbsVelocity().z, -50, 50, 15, -15 );
 
-	float flWingFlapR = RemapVal( flRoll + flClimb + 25.0f + sin( ( gpGlobals->curtime + 1.0f ) * 4.0f ) * 1.5f, 0, 50, -15, 15 ) * 0.6f + GetPoseParameter( m_poseWingFlapR ) * 0.4f;
-	float flWingFlapL = RemapVal( flClimb + 25.0f - flRoll + cos( ( gpGlobals->curtime + 1.0f ) * 4.0f ) * 1.5f, 0, 50, -15, 15 ) * 0.6f + GetPoseParameter( m_poseWingFlapL ) * 0.4f;
+	float flWingFlapR = RemapVal( flRoll + flClimb + 25.0f + OspreySinWave( 4.0f, 1.5f ), 0, 50, -15, 15 ) * 0.6f + GetPoseParameter( m_poseWingFlapR ) * 0.4f;
+	float flWingFlapL = RemapVal( flClimb + 25.0f - flRoll + OspreyCosWave( 4.0f, 1.5f ), 0, 50, -15, 15 ) * 0.6f + GetPoseParameter( m_poseWingFlapL ) * 0.4f;
 	SetPoseParameter( m_poseWingFlapR, flWingFlapR );
 	SetPoseParameter( m_poseWingFlapL, flWingFlapL );
 
@@ -516,7 +527,7 @@ bool CNPC_Osprey::KeyValue( const char *szKeyName, const char *szValue )
 //-----------------------------------------------------------------------------
 void CNPC_Osprey::GetFaceDirection( Vector &vecPitchDir, Vector &vecYawDir, Vector &vecRollDir )
 {
-	if ( GetCurrentTarget() && ( m_iOspreyState == OSPREY_STATE_WAITING || m_iOspreyState == OSPREY_STATE_RAPPELLING || PathTrackForceAngles() ) )
+	if ( GetCurrentTarget() && ( m_iOspreyState == OSPREY_STATE_WAITING || ( m_iOspreyState == OSPREY_STATE_RAPPELLING || PathTrackForceAngles() ) ) )
 	{
 		if ( m_iOspreyState == OSPREY_STATE_WAITING || PathTrackForceAngles() )
 		{
@@ -527,7 +538,7 @@ void CNPC_Osprey::GetFaceDirection( Vector &vecPitchDir, Vector &vecYawDir, Vect
 			AngleVectors( GetAbsAngles(), &vecYawDir );
 		}
 
-		VectorNormalize( vecYawDir );
+		vecYawDir.NormalizeInPlace();
 		vecPitchDir.Init();
 		vecRollDir.Init();
 		return;
@@ -550,7 +561,7 @@ void CNPC_Osprey::GetFaceDirection( Vector &vecPitchDir, Vector &vecYawDir, Vect
 
 	if ( GetCurrentTarget() && GetAbsOrigin().z > GetCurrentTarget()->GetAbsOrigin().z )
 	{
-		vecPitchDir = -vecPitchDir;
+		vecPitchDir.Negate();
 	}
 }
 
@@ -632,27 +643,14 @@ void CNPC_Osprey::StartTask( const Task_t *pTask )
 //-----------------------------------------------------------------------------
 void CNPC_Osprey::GetAngleLimits( float &flPitch, float &flYaw, float &flRoll )
 {
-	Vector vecForward, vecRight, vecUp;
-	GetVectors( &vecForward, &vecRight, &vecUp );
-
-	Vector vecPitchDir, vecYawDir, vecRollDir;
-	GetFaceDirection( vecPitchDir, vecYawDir, vecRollDir );
-
-	flPitch = RAD2DEG( acos( DotProduct( vecPitchDir, vecForward ) ) );
-	flPitch = clamp( flPitch, GetThetaPitchLimit().x, GetThetaPitchLimit().y );
-
-	flYaw = ( vecYawDir.x == 0 && vecYawDir.y == 0 ) ? 0 : RAD2DEG( atan2( vecYawDir.y, vecYawDir.x ) );
-	flYaw = GetYawOffset() + clamp( flYaw, GetThetaYawLimit().x, GetThetaYawLimit().y );
-
-	flRoll = RAD2DEG( acos( DotProduct( vecRollDir, vecRight ) ) );
-	flRoll = clamp( flRoll, GetThetaRollLimit().x, GetThetaRollLimit().y );
+	BaseClass::GetAngleLimits( flPitch, flYaw, flRoll );
 
 	if ( HasSpawnFlags( SF_OSPREY_NO_WOBBLE ) )
 		return;
 
-	flPitch += sin( ( gpGlobals->curtime + 1.0f ) * RemapVal( GetHealth(), 0, GetMaxHealth(), 4.0f, 0.8f ) ) * 2.0f;
-	flYaw += sin( ( gpGlobals->curtime + 1.0f ) * RemapVal( GetHealth(), 0, GetMaxHealth(), 2.0f, 0.8f ) );
-	flRoll += cos( ( gpGlobals->curtime + 1.0f ) * RemapVal( GetHealth(), 0, GetMaxHealth(), 5.0f, 0.8f ) ) * 0.5f;
+	flPitch += OspreySinWave( RemapVal( GetHealth(), 0, GetMaxHealth(), 4.0f, 0.8f ), 2.0f );
+	flYaw += OspreySinWave( RemapVal( GetHealth(), 0, GetMaxHealth(), 2.0f, 0.8f ), 1.0f );
+	flRoll += OspreyCosWave( RemapVal( GetHealth(), 0, GetMaxHealth(), 5.0f, 0.8f ), 0.5f );
 }
 
 //-----------------------------------------------------------------------------
@@ -695,21 +693,25 @@ void CNPC_Osprey::RunTask( const Task_t *pTask )
 				flYawDiff = fabs( AngleDiff( vecTargetForward.y, vecForward.y ) );
 			}
 
-			if ( GetAbsVelocity().Length() > 50 || flYawDiff > 1 || fabs( flPitchDiff ) > 1 || fabs( flRollDiff ) > 1 || pTask->flTaskData <= m_flIdealDistance )
-				return;
-
-			if ( m_iOspreyState == OSPREY_STATE_WAITING )
+			if ( GetAbsVelocity().Length() <= 50 && flYawDiff <= 1 && fabs( flPitchDiff ) <= 1 && fabs( flRollDiff ) <= 1 && pTask->flTaskData > m_flIdealDistance )
 			{
-				SetAbsVelocity( vec3_origin );
-				SetLocalAngularVelocity( vec3_angle );
+				if ( m_iOspreyState == OSPREY_STATE_WAITING )
+				{
+					SetAbsVelocity( vec3_origin );
+					SetLocalAngularVelocity( vec3_angle );
+				}
+
+				TaskComplete();
 			}
 		}
-		break;
+		return;
 
 	case TASK_OSPREY_RAPPEL:
 		{
-			bool bLeftRappelling = m_hCurrentGrunts[0] && m_hCurrentGrunts[0]->IsAlive() && !m_hCurrentGrunts[0]->GetGroundEntity() && ( m_hCurrentGrunts[0]->GetFlags() & FL_FLY );
-			bool bRightRappelling = m_hCurrentGrunts[1] && m_hCurrentGrunts[1]->IsAlive() && !m_hCurrentGrunts[1]->GetGroundEntity() && ( m_hCurrentGrunts[1]->GetFlags() & FL_FLY );
+			CBaseEntity *pLeft = m_hCurrentGrunts[0];
+			bool bLeftRappelling = pLeft && pLeft->IsAlive() && !pLeft->GetGroundEntity() && ( pLeft->GetFlags() & FL_FLY );
+			CBaseEntity *pRight = m_hCurrentGrunts[1];
+			bool bRightRappelling = pRight && pRight->IsAlive() && !pRight->GetGroundEntity() && ( pRight->GetFlags() & FL_FLY );
 
 			if ( bLeftRappelling && bRightRappelling )
 				return;
@@ -761,7 +763,7 @@ void CNPC_Osprey::RunTask( const Task_t *pTask )
 				int iAttachment = LookupAttachment( bUseLeft ? "left" : "right" );
 				Vector vecAttachment;
 				GetAttachment( iAttachment, vecAttachment );
-				vecAttachment += vecUp * -88.0f;
+				VectorMA( vecAttachment, -88.0f, vecUp, vecAttachment );
 
 				if ( m_hRappelTarget )
 				{

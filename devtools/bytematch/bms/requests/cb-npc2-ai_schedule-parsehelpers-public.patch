@@ -1,0 +1,12 @@
+diff --git a/game/server/ai_schedule.h b/game/server/ai_schedule.h
+index 2a2d96cc..6976defd 100644
+--- a/game/server/ai_schedule.h
++++ b/game/server/ai_schedule.h
+@@ -97,6 +97,7 @@ private:
+ 	//											int schedIDOffset,  int schedENOffset,
+ 	//											int condIDOffset,	int condENOffset);
+ 
++public:
+ 	// parsing helpers
+ 	int	GetStateID(const char *state_name);
+ 	int	GetMemoryID(const char *memory_name);
