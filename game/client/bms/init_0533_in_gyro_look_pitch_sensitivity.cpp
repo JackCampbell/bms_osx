@@ -7,9 +7,34 @@
 #include "cbase.h"
 #include "input.h"
 #include "inputsystem/iinputsystem.h"
+#include "iviewrender.h"
+#include "view.h"
+#include "iloadingdisc.h"
+#include "ienginevgui.h"
+#include "cam_thirdperson.h"
+#include "bms_weapon_base.h"
+#include "bms_shareddefs.h"
+#include "c_bms_player.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
+
+// up / down
+#define	PITCH	0
+// left / right
+#define	YAW		1
+
+extern ConVar cam_idealyaw;
+extern ConVar cam_idealpitch;
+extern ConVar thirdperson_platformer;
+
+extern ConVar cl_forwardspeed;
+extern ConVar cl_backspeed;
+extern ConVar cl_sidespeed;
+extern ConVar cl_yawspeed;
+extern ConVar cl_pitchspeed;
+
+extern ConVar sensitivity_IronSightMultiplier;
 
 ConVar in_joy_look_yaw_sensitivity( "in_joy_look_yaw_sensitivity", "0.80", FCVAR_ARCHIVE, "Joystick look yaw sensitivity." );
 ConVar in_joy_look_pitch_sensitivity( "in_joy_look_pitch_sensitivity", "0.80", FCVAR_ARCHIVE, "Joystick look pitch sensitivity." );
@@ -62,6 +87,238 @@ static int g_ControllerMoveHandle = -1;
 static int g_ControllerCameraHandle = -1;
 static int g_ControllerJoystickCameraHandle = -1;
 
+static int s_nLastSteamControllerCount;
+
+static const char *const s_pszMoveCommands[] = { "+forward", "+back", "+moveleft", "+moveright" };
+static const char *const s_pszLookCommands[] = { "+lookup", "+lookdown", "+left", "+right" };
+
+// Multiplayer has no saves: the quicksave action shows the scoreboard there.
+inline const char *GetDigitalActionCommand( const ControllerDigitalActionToCommand &cmdmap )
+{
+	if ( gpGlobals->maxClients > 1 && !V_strcmp( cmdmap.action, "quicksave" ) )
+		return "+showscores";
+	return cmdmap.cmd;
+}
+
+// The data of the controller with the largest active deflection.
+static bool GetAnalogActionData( int nAction, InputAnalogActionData_t &data )
+{
+	data.eMode = k_EInputSourceMode_None;
+	data.x = 0.0f;
+	data.y = 0.0f;
+	data.bActive = false;
+
+	bool bGotData = false;
+	float flBestLengthSqr = -1.0f;
+	int nControllers = inputsystem->GetNumSteamControllersConnected();
+	for ( int i = 0; i < nControllers; ++i )
+	{
+		InputAnalogActionData_t controllerData;
+		if ( !inputsystem->GetAnalogActionData( i, nAction, &controllerData ) )
+			continue;
+
+		float flLengthSqr = controllerData.bActive ? controllerData.x * controllerData.x + controllerData.y * controllerData.y : -1.0f;
+		if ( flLengthSqr > flBestLengthSqr )
+		{
+			flBestLengthSqr = flLengthSqr;
+			data = controllerData;
+		}
+		bGotData = true;
+	}
+
+	return bGotData;
+}
+
+// The sum of every active controller's data.
+static bool GetSummedAnalogActionData( int nAction, InputAnalogActionData_t &data )
+{
+	V_memset( &data, 0, sizeof( data ) );
+
+	bool bGotData = false;
+	int nControllers = inputsystem->GetNumSteamControllersConnected();
+	for ( int i = 0; i < nControllers; ++i )
+	{
+		InputAnalogActionData_t controllerData;
+		if ( !inputsystem->GetAnalogActionData( i, nAction, &controllerData ) )
+			continue;
+
+		if ( controllerData.bActive )
+		{
+			if ( !data.bActive )
+			{
+				data.eMode = controllerData.eMode;
+			}
+			data.bActive = true;
+			data.x += controllerData.x;
+			data.y += controllerData.y;
+		}
+		bGotData = true;
+	}
+
+	return bGotData;
+}
+
+const char *SteamInput_GetDigitalActionForCommand( const char *pszCommand )
+{
+	for ( int i = 0; i < ARRAYSIZE( g_ControllerDigitalGameActions ); ++i )
+	{
+		ControllerDigitalActionToCommand &cmdmap = g_ControllerDigitalGameActions[i];
+		if ( !V_strcmp( GetDigitalActionCommand( cmdmap ), pszCommand ) )
+			return cmdmap.action;
+	}
+
+	return NULL;
+}
+
+const char *SteamInput_GetAnalogActionForCommand( const char *pszCommand )
+{
+	for ( int i = 0; i < ARRAYSIZE( s_pszMoveCommands ); ++i )
+	{
+		if ( !V_stricmp( pszCommand, s_pszMoveCommands[i] ) )
+			return "Move";
+	}
+
+	for ( int i = 0; i < ARRAYSIZE( s_pszLookCommands ); ++i )
+	{
+		if ( !V_stricmp( pszCommand, s_pszLookCommands[i] ) )
+			return "JoystickCamera";
+	}
+
+	return NULL;
+}
+
+void CInput::SteamControllerJoystickLook( float frametime, QAngle &viewangles, CUserCmd *cmd )
+{
+	static ConVarRef cl_pitchdown( "cl_pitchdown" );
+	static ConVarRef cl_pitchup( "cl_pitchup" );
+
+	InputAnalogActionData_t lookData;
+	if ( !GetAnalogActionData( g_ControllerJoystickCameraHandle, lookData ) )
+	{
+		DWarning( "InputSystem", 2, "[STEAM INPUT]: Could not get Camera analog action data.\n" );
+		return;
+	}
+
+	// Clamp input to a vector no longer than 1 unit.
+	Vector2D lookDir( lookData.x, lookData.y );
+	if ( lookDir.LengthSqr() > 1.0 )
+	{
+		lookDir.NormalizeInPlace();
+	}
+
+	if ( m_bInputDebug )
+	{
+		engine->Con_NPrintf( m_nInputDebugLine++, "Joystick input: %f, %f", lookDir.x, lookDir.y );
+	}
+
+	lookDir *= Vector2D( cl_yawspeed.GetFloat(), cl_pitchspeed.GetFloat() );
+	lookDir *= Vector2D( in_joy_look_yaw_sensitivity.GetFloat(), in_joy_look_pitch_sensitivity.GetFloat() );
+
+	C_BlackMesaPlayer *pPlayer = ToBlackMesaPlayer( C_BasePlayer::GetLocalPlayer() );
+	if ( pPlayer )
+	{
+		C_BlackMesaBaseWeapon *pWeapon = pPlayer->GetActiveBlackMesaWeapon();
+		if ( pWeapon && pWeapon->InIronsights() && pWeapon->GetWeaponID() == WEAPON_CROSSBOW )
+		{
+			lookDir *= sensitivity_IronSightMultiplier.GetFloat() * 0.78f;
+		}
+	}
+
+	float yaw = CAM_CapYaw( lookDir.x );
+	float pitch = CAM_CapPitch( lookDir.y );
+	yaw *= frametime;
+	pitch *= frametime;
+
+	if ( m_bInputDebug )
+	{
+		engine->Con_NPrintf( m_nInputDebugLine++, "Joystick Yaw: %f", yaw );
+		engine->Con_NPrintf( m_nInputDebugLine++, "Joystick Pitch: %f", pitch );
+	}
+
+	if ( CAM_IsThirdPerson() )
+	{
+		if ( yaw )
+		{
+			Vector vecCameraOffset = g_ThirdPersonManager.GetCameraOffsetAngles();
+
+			// use the stick to orbit the camera around the player, and update the idealAngle
+			vecCameraOffset[YAW] -= yaw;
+			cam_idealyaw.SetValue( vecCameraOffset[ YAW ] - viewangles[ YAW ] );
+			viewangles[YAW] -= yaw;
+		}
+	}
+	else
+	{
+		// Otherwize, use the stick to spin around vertical axis
+		viewangles[YAW] -= yaw;
+	}
+
+	if ( CAM_IsThirdPerson() && thirdperson_platformer.GetInt() )
+	{
+		if ( pitch )
+		{
+			// use the stick to orbit the camera around the player, and update the idealAngle
+			Vector vecCameraOffset = g_ThirdPersonManager.GetCameraOffsetAngles();
+			vecCameraOffset[PITCH] += pitch;
+			cam_idealpitch.SetValue( vecCameraOffset[ PITCH ] - viewangles[ PITCH ] );
+		}
+	}
+	else
+	{
+		viewangles[PITCH] -= pitch;
+
+		// Check pitch bounds
+		viewangles[PITCH] = clamp ( viewangles[PITCH], -cl_pitchdown.GetFloat(), cl_pitchup.GetFloat() );
+	}
+}
+
+void CInput::SteamControllerGyroLook( float frametime, QAngle &viewangles, CUserCmd *cmd )
+{
+	static ConVarRef cl_pitchdown( "cl_pitchdown" );
+	static ConVarRef cl_pitchup( "cl_pitchup" );
+
+	if ( CAM_IsThirdPerson() )
+		return;
+
+	InputAnalogActionData_t gyroData;
+	if ( !GetSummedAnalogActionData( g_ControllerCameraHandle, gyroData ) )
+	{
+		DWarning( "InputSystem", 2, "[STEAM INPUT]: Could not get Camera analog action data.\n" );
+		return;
+	}
+
+	if ( gyroData.bActive )
+	{
+		if ( m_bInputDebug )
+		{
+			engine->Con_NPrintf( m_nInputDebugLine++, "Gyro input: %f, %f", gyroData.x, gyroData.y );
+		}
+
+		float yaw = in_gyro_look_yaw_sensitivity.GetFloat() * TICK_INTERVAL * gyroData.x;
+		float pitch = in_gyro_look_pitch_sensitivity.GetFloat() * TICK_INTERVAL * gyroData.y;
+
+		viewangles[YAW] -= yaw;
+		viewangles[PITCH] += pitch;
+
+		if ( m_bInputDebug )
+		{
+			engine->Con_NPrintf( m_nInputDebugLine++, "Gyro computed delta: %f, %f", yaw, pitch );
+		}
+	}
+
+	if ( viewangles[PITCH] > cl_pitchdown.GetFloat() )
+	{
+		viewangles[PITCH] = cl_pitchdown.GetFloat();
+	}
+	if ( viewangles[PITCH] < -cl_pitchup.GetFloat() )
+	{
+		viewangles[PITCH] = -cl_pitchup.GetFloat();
+	}
+
+	cmd->mousedx = (int)gyroData.x;
+	cmd->mousedy = (int)gyroData.y;
+}
+
 bool CInput::InitializeSteamControllerGameActionSets()
 {
 	bool bResult = inputsystem->IsSteamInputAvailable();
@@ -98,6 +355,140 @@ bool CInput::InitializeSteamControllerGameActionSets()
 	}
 
 	return bResult;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: SteamControllerMove -- main entry point for applying Steam Controller Movements
+// Input  : *cmd - 
+//-----------------------------------------------------------------------------
+void CInput::SteamControllerMove( float frametime, CUserCmd *cmd )
+{
+	if ( m_bInputDebug )
+	{
+		m_nInputDebugLine = 15;
+		engine->Con_NPrintf( m_nInputDebugLine++, "Client Input" );
+		engine->Con_NPrintf( m_nInputDebugLine++, "---------------------------------" );
+	}
+
+	// Pause the game when a controller goes away
+	int nControllers = inputsystem->GetNumSteamControllersConnected();
+	if ( nControllers < s_nLastSteamControllerCount && !engine->IsDrawingLoadingImage() && !engine->IsLevelMainMenuBackground() && !enginevgui->IsGameUIVisible() )
+	{
+		engine->ClientCmd_Unrestricted( "pause" );
+		if ( loadingdisc )
+		{
+			loadingdisc->SetPausedVisible( true, -1.0f );
+		}
+	}
+	s_nLastSteamControllerCount = nControllers;
+
+	if ( !inputsystem->IsSteamControllerActive() || !inputsystem->IsSteamControllerConnected() )
+		return;
+
+	// Initialize action handles if we haven't successfully done so already.
+	if ( !m_bSteamControllerGameActionsInitialized )
+	{
+		m_bSteamControllerGameActionsInitialized = InitializeSteamControllerGameActionSets();
+		if ( !m_bSteamControllerGameActionsInitialized )
+		{
+			return;
+		}
+	}
+
+	inputsystem->ActivateSteamControllerActionSet( m_PreferredGameActionSet );
+
+	QAngle	viewangles;
+	engine->GetViewAngles( viewangles );
+
+	view->StopPitchDrift();
+
+	for ( int i = 0; i < ARRAYSIZE( g_ControllerDigitalGameActions ); ++i )
+	{
+		ControllerDigitalActionToCommand &cmdmap = g_ControllerDigitalGameActions[ i ];
+		ControllerDigitalActionState &state = g_ControllerDigitalActionState[ i ];
+
+		// Combine the action over every controller
+		InputDigitalActionData_t data;
+		V_memset( &data, 0, sizeof( data ) );
+		bool bGotData = false;
+		int nCount = inputsystem->GetNumSteamControllersConnected();
+		for ( int j = 0; j < nCount; ++j )
+		{
+			InputDigitalActionData_t controllerData;
+			if ( inputsystem->GetDigitalActionData( j, cmdmap.handle, &controllerData ) )
+			{
+				if ( controllerData.bActive )
+				{
+					data.bActive = true;
+					data.bState = data.bState || controllerData.bState;
+				}
+				bGotData = true;
+			}
+		}
+
+		if ( !bGotData )
+		{
+			DWarning( "InputSystem", 2, "[STEAM INPUT]: Could not get data for action %s.\n", cmdmap.action );
+			continue;
+		}
+
+		if ( data.bActive && data.bState != state.bState )
+		{
+			const char *pszCmd = GetDigitalActionCommand( cmdmap );
+			if ( data.bState || pszCmd[0] == '+' )
+			{
+				char cmdbuf[128];
+				Q_snprintf( cmdbuf, sizeof( cmdbuf ), "%s", pszCmd );
+				if ( !data.bState )
+				{
+					cmdbuf[0] = '-';
+				}
+
+				engine->ClientCmd_Unrestricted( cmdbuf );
+			}
+
+			state.bState = data.bState;
+		}
+	}
+
+	InputAnalogActionData_t moveData;
+	if ( GetAnalogActionData( g_ControllerMoveHandle, moveData ) )
+	{
+		// Clamp input to a vector no longer than 1 unit.
+		Vector2D moveDir( moveData.x, moveData.y );
+		if ( moveDir.LengthSqr() > 1.0 )
+		{
+			moveDir.NormalizeInPlace();
+		}
+
+		if ( m_bInputDebug )
+		{
+			engine->Con_NPrintf( m_nInputDebugLine++, "Move Data: %f, %f", moveData.x, moveData.y );
+			engine->Con_NPrintf( m_nInputDebugLine++, "Move Direction: %f, %f", moveDir.x, moveDir.y );
+		}
+
+		// Apply forward/back movement
+		if ( moveDir.y > 0.0 )
+		{
+			cmd->forwardmove += cl_forwardspeed.GetFloat() * moveDir.y;
+		}
+		else
+		{
+			cmd->forwardmove += cl_backspeed.GetFloat() * moveDir.y;
+		}
+
+		// Apply sidestep movement
+		cmd->sidemove += cl_sidespeed.GetFloat() * moveDir.x;
+	}
+	else
+	{
+		DWarning( "InputSystem", 2, "[STEAM INPUT]: Could not get Move analog action data.\n" );
+	}
+
+	SteamControllerJoystickLook( frametime, viewangles, cmd );
+	SteamControllerGyroLook( frametime, viewangles, cmd );
+
+	engine->SetViewAngles( viewangles );
 }
 
 void CInput::SetPreferredGameActionSet( GameActionSet_t action_set )
