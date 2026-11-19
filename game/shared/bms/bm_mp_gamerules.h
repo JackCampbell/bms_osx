@@ -210,7 +210,7 @@ public:
 	virtual void	UpdateTimeAnnouncements( void );
 	virtual void	ClearReconnectionInformation( void );
 	virtual void	BuildSpawnPointList( void );
-	virtual CBaseEntity *FindSpawnSpot( const SpawnPointList_t &spawnPoints, CBasePlayer *pPlayer );
+	virtual SSpawnPointProperties *FindSpawnSpot( const SpawnPointList_t &spawnPoints, CBasePlayer *pPlayer );
 	virtual int		IsEntityASpawnpoint( CBaseEntity *pEntity, bool &bIsSpawnpoint );
 #endif
 
