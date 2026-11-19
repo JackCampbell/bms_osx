@@ -8726,9 +8726,10 @@ void CBasePlayer::InitFogController( void )
 // Purpose: 
 // Input  : *pEntity - 
 //-----------------------------------------------------------------------------
-void CBasePlayer::SetViewEntity( CBaseEntity *pEntity ) 
+void CBasePlayer::SetViewEntity( CBaseEntity *pEntity, bool bShouldDrawPlayer /*= true*/ ) 
 { 
 	m_hViewEntity = pEntity; 
+	m_bShouldDrawPlayerWhileUsingViewEntity = bShouldDrawPlayer;
 
 	if ( m_hViewEntity )
 	{

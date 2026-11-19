@@ -211,6 +211,8 @@ private:
 	float		m_flUnmodifiedDesiredSpeed;
 
 	bool		m_bDamageChild;
+
+	CBaseEntity	*m_pDriver;
 };
 
 
