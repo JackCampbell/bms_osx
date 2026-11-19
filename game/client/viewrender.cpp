@@ -3632,7 +3632,7 @@ void CRendering3dView::UpdateRenderablesOpacity()
 //-----------------------------------------------------------------------------
 // Kinda awkward...three optional parameters at the end...
 void CRendering3dView::BuildWorldRenderLists( bool bDrawEntities, int iForceViewLeaf /* = -1 */, 
-	bool bUseCacheIfEnabled /* = true */, bool bShadowDepth /* = false */, float *pReflectionWaterHeight /*= NULL*/ )
+	bool bUseCacheIfEnabled /* = true */, int nDepthMode /* = 0 */, float *pReflectionWaterHeight /*= NULL*/ )
 {
 	VPROF_BUDGET( "BuildWorldRenderLists", VPROF_BUDGETGROUP_WORLD_RENDERING );
 
@@ -3654,7 +3654,7 @@ void CRendering3dView::BuildWorldRenderLists( bool bDrawEntities, int iForceView
 
 		render->BuildWorldLists( m_pWorldRenderList, m_pWorldListInfo, 
 			( m_pCustomVisibility ) ? m_pCustomVisibility->m_iForceViewLeaf : iForceViewLeaf, 
-			pVisData, bShadowDepth, pReflectionWaterHeight );
+			pVisData, nDepthMode, pReflectionWaterHeight );
 
 		if ( bUseCache && !pVisData )
 		{
