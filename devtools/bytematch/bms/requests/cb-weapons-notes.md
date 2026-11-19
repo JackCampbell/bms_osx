@@ -165,3 +165,12 @@ placeholder (`SOUNDENT_CHANNEL_BM_UNKNOWN2`). Every `InsertSound` call with a ch
 
 Retail data symbol `CBlackMesaPlayer::m_bBlackMesaPlayerNeedsPrecache` (.data, 0xf97d80);
 `CBM_SP_GameRules::Precache` sets it. Its definition belongs in bms_player.cpp.
+
+## bms-server-r2: `cb-weapons-ragdoll-mimicname.patch` (game/server/physics_prop_ragdoll.h)
+
+Retail `CRagdollProp` is 0xc30 bytes (ours 0xc2c). Retail's datadesc has
+`m_iszMimicName` (FIELD_STRING, SAVE|KEY, key "MimicName") at +0x4ac, and every later field
+(`m_ragdoll` at +0x4b0 ... `m_ragdollMaxs` at +0xb10) sits 4 bytes after ours. The patch adds
+the member before `m_ragdoll`; the matching `DEFINE_KEYFIELD( m_iszMimicName, FIELD_STRING,
+"MimicName" )` belongs in physics_prop_ragdoll.cpp's datadesc (position not checked).
+With it, item_healthkit.cpp's `CItem_HealthKitRagdoll` factory functions become exact.

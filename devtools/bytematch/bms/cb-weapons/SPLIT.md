@@ -174,3 +174,11 @@ params, movement (`bms_gamemovement`, `hl_gamemovement`, `bms_movedata`), `bms_p
 - Round 2 and 3 findings that apply to entity code are in the lane report's Findings sections (static-init order of
   `IMPLEMENT_SERVERCLASS_ST` around the factory, `GetForModify().Init()` for zeroed network vectors, out-of-line
   network-state blocks, `DidHit()`).
+
+## Coordinator notes for the new lane (2026-11-19)
+
+- bms-cb-ai-r3's damage-radius request is fixed in 340dc45e: it adds three inline accessors to
+  `bms_basedetenator.h`. Use that version; the older two-accessor copy
+  (`requests/cb-ai-detonator-damage-radius.patch` as first written) is superseded.
+- bms-cb-ai-r3 wrote psychokinesis code (34/50) against a minimal `CPropPhysicsPsychokinesis`.
+  `prop_physics_psychokinesis.cpp` is released above: check cb-ai's requests for the members it needs.
