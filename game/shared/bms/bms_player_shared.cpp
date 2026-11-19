@@ -489,7 +489,7 @@ bool CBlackMesaPlayer::CanSprint( void ) const
 	bool bBack = ( m_nButtons & IN_BACK ) != 0;
 	bool bLeft = ( m_nButtons & IN_MOVELEFT ) != 0;
 	bool bRight = ( m_nButtons & IN_MOVERIGHT ) != 0;
-	if ( !bForward && !bBack && !bLeft && !bRight )
+	if ( !bLeft && !bRight && !bBack && !bForward )
 		return false;
 
 	if ( ( sv_always_run.GetBool() || ( m_nButtons & IN_SPEED ) || ( m_afButtonPressed & IN_SPEED ) ) && GetWaterLevel() < WL_Waist )
@@ -705,42 +705,53 @@ void CBlackMesaPlayer::ClearRecoil( bool bClearPunch )
 	m_recoilStartTime = 0.0f;
 }
 
-CBlackMesaPlayer::CBlackMesaPlayer() : BaseClass()
+CBlackMesaPlayer::CBlackMesaPlayer() : BaseClass(),
+	m_bIsWalking( false ),
+	m_flAdmireGlovesAnimTime( 0.0f ),
+	m_sndLJBreak( NULL ),
+	m_iLastWeaponFireUsercmd( 0 ),
+	m_flNextFlashlightCheckTime( 0.0f ),
+	m_flTimeUseSuspended( 0.0f ),
+	m_flTargetFindTime( 0.0f ),
+	m_bUseCappedPhysicsDamageTable( false ),
+	m_iAutoBalanceScore( 0 ),
+	m_flLastAutoBalanceTime( 0.0f ),
+	m_flConnectTime( gpGlobals->curtime ),
+	m_bRadiationChargeState( false ),
+	m_iForcedWeaponDeployID( -1 ),
+	m_flAutoAimLockTime( -1.0f )
 {
+	m_bIsSprinting = false;
+	if ( !m_bSprintEnabled )
+		m_bSprintEnabled = true;
+	m_hLadder = NULL;
+	m_iSpawnCounter = 0;
+	if ( !m_bFlashlightEnabled )
+		m_bFlashlightEnabled.GetForModify() = true;
+	m_hDeathCamera = NULL;
+	m_nPlayerState = STATE_CONNECTING;
+
 	m_PlayerAnimState = new CBlackMesaPlayerAnimState( this );
 	UseClientSideAnimation();
-	m_pExpresser = NULL;
-	m_pCurStateInfo = NULL;
-	m_sndLJBreak = NULL;
 
 	m_angEyeAngles.Init();
-	m_iSpawnCounter = 0;
+	ClearRecoil( false );
+
 	m_flSpawnTime = 0.0f;
 	m_flLastTimeHitEnemyPlayer = 0.0f;
-	m_bIsSprinting = false;
-	m_bSprintEnabled = true;
-	m_bIsWalking = false;
-	m_flAdmireGlovesAnimTime = 0.0f;
-	m_iLastWeaponFireUsercmd = 0;
-	m_bPlayUseDenySound = false;
-	m_flNextFlinchTime = 0.0f;
-	m_bZooming = false;
-	m_bFlashlightEnabled = true;
-	m_flNextFlashlightCheckTime = 0.0f;
-	m_nPlayerState = STATE_CONNECTING;
 	m_bAbortFreezeCam = false;
 	m_bPlayedFreezeCamSound = false;
-	m_flTimeUseSuspended = 0.0f;
-	m_flTargetFindTime = 0.0f;
-	m_bUseCappedPhysicsDamageTable = false;
-	m_iAutoBalanceScore = 0;
-	m_flLastAutoBalanceTime = 0.0f;
-	m_flConnectTime = 0.0f;
-	m_flViewRoll = 0.3f;
-	m_bIronSightsClassicZoom = false;
-	m_bIronSightsSticky = false;
-	m_bAutoCrouchJump = false;
-	m_szCharacterName[0] = '\0';
+	m_lifeState = LIFE_DEAD;
+	m_pCurStateInfo = NULL;
+	m_iHealthBeforeDamage = 0;
+
+	m_iCurrentSpeechPriority = SPEECH_PRIORITY_NORMAL;
+	m_iPendingSpeechPriority = SPEECH_PRIORITY_NORMAL;
+	m_iszExpressionScene = NULL_STRING;
+	m_hExpressionSceneEnt = NULL;
+	m_flNextRandomExpressionTime = 0.0f;
+
+	V_strncpy( m_szCharacterName, "mp_scientist_hev", sizeof( m_szCharacterName ) );
 	for ( int i = 0; i < 3; i++ )
 	{
 		m_CharacterColors[i].r = 255;
@@ -748,20 +759,38 @@ CBlackMesaPlayer::CBlackMesaPlayer() : BaseClass()
 		m_CharacterColors[i].b = 255;
 		m_CharacterColors[i].a = 255;
 	}
-	m_bClientSettingsReceived = false;
-	m_iCurrentSpeechPriority = SPEECH_PRIORITY_NORMAL;
-	m_iPendingSpeechPriority = SPEECH_PRIORITY_NORMAL;
-	m_iszExpressionScene = NULL_STRING;
-	m_flNextRandomExpressionTime = 0.0f;
-	m_iHealthBeforeDamage = 0;
-	m_recoilPunchAngles.Init();
-	m_recoilPositionOffset.Init();
-	m_recoilStartTime = 0.0f;
+
 	m_bHoldingUse = false;
-	m_bUsesSpawnpointWeapons = false;
-	m_bRadiationChargeState = false;
-	m_iForcedWeaponDeployID = -1;
-	m_flAutoAimLockTime = -1.0f;
+	m_bClientSettingsReceived = false;
+
+	SetContextThink( &CBlackMesaPlayer::PlayerThink, gpGlobals->curtime, "PlayerThink" );
+
+	for ( int i = 0; i <= MAX_PLAYERS; i++ )
+	{
+		m_bPlayerDominated.GetForModify( i ) = false;
+		m_bPlayerDominatingMe.GetForModify( i ) = false;
+		m_iKillsAgainstPlayer[i] = 0;
+		m_iDeathsByPlayer[i] = 0;
+	}
+
+	m_flViewRoll = 0.3f;
+	m_bIronSightsClassicZoom = false;
+	m_bIronSightsSticky = false;
+	m_bAutoCrouchJump = false;
+
+	SetViewOffset( VEC_VIEW_SCALED( this ) );
+
+	for ( int i = 0; i < m_flCharacterFlexData.Count(); i++ )
+	{
+		m_flCharacterFlexData.Set( i, 0.0f );
+	}
+
+	for ( int i = 0; i < MAX_WEAPONS; i++ )
+	{
+		m_persistentData.m_bPlayedWeaponPickup[i] = false;
+	}
+
+	m_hAutoAimTarget = NULL;
 	m_vecAutoAimPoint.Init();
 	m_bAutoAimTarget = false;
 }
