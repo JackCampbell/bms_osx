@@ -44,6 +44,8 @@ public:
 
 	static unsigned int GetGameAttributeFromString( const char *pszName );
 
+	bool HasGameAttributes( unsigned int nFlags ) const { return ( m_nGameAttributeFlags & nFlags ) != 0; }
+
 	static unsigned int m_nNextGameVistedIndex;
 
 private:
