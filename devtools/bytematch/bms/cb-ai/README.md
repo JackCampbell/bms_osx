@@ -22,7 +22,7 @@ devtools/bytematch/bms/cb-ai/overlay.sh -r       # remove the overlay before com
 | `vt.py CLASS` | retail vtable slots and bases (layouts lane data) |
 | `rodata.py ADDR [f/d/i/s]` | constants in retail `.rodata` |
 | `classify.py` | constants returned by plain retail `Classify()` bodies (Class_T evidence) |
-| `calls.py <tu> <mangled>` | call/vcall/string skeleton of one function, ours vs retail, aligned (finds structural differences when the instruction diff is misaligned) |
+| `calls.py <tu|obj.o> <mangled> [--diff]` | call/vcall/string skeleton of one function, ours vs retail, aligned (finds structural differences when the instruction diff is misaligned); `--diff` prints only the calls one side has |
 | `enumval.py HEADER FIRST [value/name ...]` | values of a sequential enum (schedules, conditions, Class_T, ...) |
 | `compile_cmd.txt` | the server lane's compile command (recipe r3) with `-std=gnu++11` |
 
