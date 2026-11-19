@@ -1,5 +1,5 @@
 Working-tree overlays (other owners' files; never commit them on bms-cb-weapons2):
-  /Volumes/Storage/sco/bms-survey/requests/cb-weapons-overlay-824428b8.patch   dmxloader/dmxelement.cpp, game/server/bms/bms_player.h (bms-cb-weapons-r3's requests)
   devtools/bytematch/bms/requests/server-r2-networkvar-flags.patch            public/networkvar.h, public/dt_send.h, new public/networkvar_vector.h (bms-server-r2's request to bms-headers-r2)
-Apply in a clean tree:  git apply <first> && git apply <second>
-Remove:                 git checkout -- dmxloader/dmxelement.cpp game/server/bms/bms_player.h public/networkvar.h public/dt_send.h && rm public/networkvar_vector.h
+(cb-weapons-overlay-824428b8.patch was dropped after merging integration 2: partly upstream, not needed by this lane.)
+Apply in a clean tree:  git apply devtools/bytematch/bms/requests/server-r2-networkvar-flags.patch
+Remove:                 git checkout -- public/networkvar.h public/dt_send.h && rm public/networkvar_vector.h
