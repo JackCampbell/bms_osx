@@ -1,12 +1,12 @@
 diff --git a/game/shared/bms/bm_mp_gamerules.cpp b/game/shared/bms/bm_mp_gamerules.cpp
-index a3865d0c..287f70cf 100644
+index a3865d0c..d2f32a67 100644
 --- a/game/shared/bms/bm_mp_gamerules.cpp
 +++ b/game/shared/bms/bm_mp_gamerules.cpp
 @@ -8,6 +8,7 @@
  #include "bm_mp_gamerules.h"
  #include "bm_mp_coop_gamerules.h"
  #include "bms_player.h"
-+#include "bms_game_instance_data.h"
++#include "bms_viewmodel.h"
  #include "bms_dm_entityfilter.h"
  #include "voice_gamemgr.h"
  #include "team.h"
@@ -56,18 +56,3 @@ index a3dc721d..9b2191f3 100644
  	virtual int		IsEntityASpawnpoint( CBaseEntity *pEntity, bool &bIsSpawnpoint );
  #endif
  
-diff --git a/game/shared/bms/bms_viewmodel.h b/game/shared/bms/bms_viewmodel.h
-index dd6d8419..5067779f 100644
---- a/game/shared/bms/bms_viewmodel.h
-+++ b/game/shared/bms/bms_viewmodel.h
-@@ -30,6 +30,10 @@ public:
- 	virtual void	OnRestore( void );
- 	virtual void	SetWeaponModel( const char *pszModelname, CBaseCombatWeapon *weapon );
- 	virtual void	CalcViewModelView( CBasePlayer *owner, const Vector &eyePosition, const QAngle &eyeAngles );
-+
-+#ifndef CLIENT_DLL
-+	void			AddBodygroupOverride( string_t iszBodygroup, int nValue );
-+#endif
- };
- 
- #endif // BMS_VIEWMODEL_H
