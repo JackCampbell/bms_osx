@@ -1,8 +1,24 @@
+diff --git a/game/server/trains.h b/game/server/trains.h
+index e57c62be..1588a39e 100644
+--- a/game/server/trains.h
++++ b/game/server/trains.h
+@@ -155,9 +155,9 @@ public:
+ 										// riding on a func_trackchange
+ #endif
+ 
+-private:
+-
++public:
+ 	TrainVelocityType_t GetTrainVelocityType();
++private:
+ 	virtual void UpdateTrainVelocity( CPathTrack *pnext, CPathTrack *pNextNext, const Vector &nextPos, float flInterval );
+ 
+ 	TrainOrientationType_t GetTrainOrientationType();
 diff --git a/game/server/vguiscreen.h b/game/server/vguiscreen.h
-index ce7472b9..a8d6e90e 100644
+index ce7472b9..0c675ea3 100644
 --- a/game/server/vguiscreen.h
 +++ b/game/server/vguiscreen.h
-@@ -54,6 +54,8 @@ public:
+@@ -54,14 +54,16 @@ public:
  
  	void SetTransparency( bool bTransparent );
  
@@ -10,4 +26,13 @@ index ce7472b9..a8d6e90e 100644
 +
  	virtual int UpdateTransmitState( void );
  	virtual int ShouldTransmit( const CCheckTransmitInfo *pInfo );
+ 
+ 	void SetPlayerOwner( CBasePlayer *pPlayer, bool bOwnerOnlyInput = false );
+ 
+-private:
+ 	void SetAttachmentIndex( int nIndex );
+  	void SetPanelName( const char *pPanelName );
++private:
+ 	void InputSetActive( inputdata_t &inputdata );
+ 	void InputSetInactive( inputdata_t &inputdata );
  
