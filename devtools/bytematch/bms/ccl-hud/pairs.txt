@@ -30,10 +30,13 @@ _ZN26CBlackMesaScoreboardDialogD2Ev 0x41a430
 _ZN26CBlackMesaScoreboardDialogC2EP9IViewPort 0x41a6c0
 _ZN26CBlackMesaScoreboardDialogC1EP9IViewPort 0x41ae10
 CBlackMesaScoreboardDialog::UpdatePlayerInfo() 0x41b550
-CBlackMesaScoreboardDialog::GetAvatar(int, int, int, int, float) 0x41bcc0
+CBlackMesaScoreboardDialog::DrawAvatar(int, int, int, int, float) 0x41bcc0
 CBlackMesaScoreboardDialog::PaintPlayerRow(bool, ScoreboardPlayer_t*, int, int, int, ScoreboardColumns_t&) 0x41bfc0
 CBlackMesaScoreboardDialog::PaintRows(bool, int) 0x41d0e0
 CBlackMesaScoreboardDialog::UpdateLayout() 0x41d2f0
+_ZN26CBlackMesaScoreboardDialog5PaintEv.part 0x417f20
+_ZN26CBlackMesaScoreboardDialog9PaintRowsEbi.part 0x41ce50
+_ZN26CBlackMesaScoreboardDialog12UpdateLayoutEv.part 0x41d110
 # link 288 CBlackMesaLoadFadePanel
 GetLoadFadeTime() 0x423b50
 _ZN23CBlackMesaLoadFadePanelC1EPN4vgui5PanelEPKcS4_ 0x423ba0

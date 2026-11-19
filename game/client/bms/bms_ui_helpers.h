@@ -22,6 +22,8 @@ int BmsUI_YRes( int value );
 bool BmsUI_IsFading();
 // the color with its alpha scaled while BmsUI_IsFading()
 Color BmsUI_FadeColor( const Color &clr );
+// the team's colour from the teamplay game rules, else clrDefault
+Color BmsUI_GetTeamColor( int iTeam, const Color &clrDefault );
 // asks Steam for the Crowbar Collective group (developer icons)
 void BmsUI_RequestDeveloperGroup();
 bool BmsUI_IsDeveloper( int iPlayerIndex );
