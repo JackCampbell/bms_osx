@@ -395,7 +395,8 @@ void CCSMParallelSplit::CalculateShadowFrustaParallelSplits(
 	float flMaxShadowDistance, 
 	float flMaxVisibleDistance,
 	int nCSMQualityLevel,
-	ShadowFrustaDebugInfo_t* pDebugInfo )
+	ShadowFrustaDebugInfo_t* pDebugInfo,
+	int nOnlyCascade )
 {
 	const uint NUM_WORLD_FOCUS_POINTS = 8;
 	
@@ -830,10 +831,22 @@ bool CCSMParallelSplit::Update( const SunLightViewState_t &viewState, int nOnlyC
 		Vector4D( 0.5f, 0.5f, 0.5f, 0.5f )
 	};
 	
-	// Initializing them all because the loop below reads them all (to guarantee ALL shader constants are all initialized to something).
-	for ( int i = 0; i < MAX_SUN_LIGHT_SHADOW_CASCADE_SIZE; ++i )
+	if ( !m_lightState.m_bStaticCascade && ( viewState.m_nMaxCascadeSize != 1 || viewState.m_nAtlasFirstCascadeIndex != 0 ) )
 	{
-		m_lightState.m_SunLightShaderParams.m_vecCascadeAtlasUVOffsets[i] = s_vecAtlasUVs[ ( i + viewState.m_nAtlasFirstCascadeIndex ) % MAX_SUN_LIGHT_SHADOW_CASCADE_SIZE ];
+		// Initializing them all because the loop below reads them all (to guarantee ALL shader constants are all initialized to something).
+		for ( int i = 0; i < MAX_SUN_LIGHT_SHADOW_CASCADE_SIZE; ++i )
+		{
+			m_lightState.m_SunLightShaderParams.m_vecCascadeAtlasUVOffsets[i] = s_vecAtlasUVs[ ( i + viewState.m_nAtlasFirstCascadeIndex ) % MAX_SUN_LIGHT_SHADOW_CASCADE_SIZE ];
+		}
+	}
+	else
+	{
+		// A single cascade (or the static one) uses the whole atlas.
+		static const Vector4D s_vecFullAtlasUV( 0.0f, 0.0f, 1.0f, 1.0f );
+		for ( int i = 0; i < MAX_SUN_LIGHT_SHADOW_CASCADE_SIZE; ++i )
+		{
+			m_lightState.m_SunLightShaderParams.m_vecCascadeAtlasUVOffsets[i] = s_vecFullAtlasUV;
+		}
 	}
 				
 	Vector vDirToLight( 0, 0, 1 );
@@ -869,11 +882,14 @@ bool CCSMParallelSplit::Update( const SunLightViewState_t &viewState, int nOnlyC
 	
 	const float flMaxShadowDist = m_viewState.m_flMaxShadowDist;
 	
-	CalculateShadowFrustaParallelSplits( sceneFrustum, m_lightState.m_nShadowCascadeSize, m_lightState.m_CascadeFrustums, m_lightState.m_CascadeVolumeCullers, m_lightState.m_flActualMaxShadowDist, nMaxCascades, vDirToLight, flMaxShadowDist, flMaxVisibleDist, viewState.m_nCSMQualityLevel, m_lightState.m_DebugInfo );
+	CalculateShadowFrustaParallelSplits( sceneFrustum, m_lightState.m_nShadowCascadeSize, m_lightState.m_CascadeFrustums, m_lightState.m_CascadeVolumeCullers, m_lightState.m_flActualMaxShadowDist, nMaxCascades, vDirToLight, flMaxShadowDist, flMaxVisibleDist, viewState.m_nCSMQualityLevel, m_lightState.m_DebugInfo, nOnlyCascade );
 
 	m_lightState.m_SunLightShaderParams.m_nNumCascades = m_lightState.m_nShadowCascadeSize;
-	for ( uint nCascadeIndex = 0; nCascadeIndex < MAX_SUN_LIGHT_SHADOW_CASCADE_SIZE; ++nCascadeIndex )
+	for ( int nCascadeIndex = 0; nCascadeIndex < MAX_SUN_LIGHT_SHADOW_CASCADE_SIZE; ++nCascadeIndex )
 	{
+		if ( nOnlyCascade >= 0 && nOnlyCascade != nCascadeIndex )
+			continue;
+
 		m_lightState.m_SunLightShaderParams.m_matWorldToShadowTexMatrices[nCascadeIndex] = m_lightState.m_CascadeProjToTexMatrices[nCascadeIndex] * m_lightState.m_CascadeFrustums[nCascadeIndex].GetViewProj();
 
 		Rect_t &viewport = m_lightState.m_CascadeViewports[nCascadeIndex];
@@ -885,19 +901,36 @@ bool CCSMParallelSplit::Update( const SunLightViewState_t &viewState, int nOnlyC
 		ExtractClipPlanesFromNonTransposedMatrix( m_lightState.m_CascadeFrustums[nCascadeIndex].GetViewProj(), &m_lightState.m_CascadeFrustumPlanes[nCascadeIndex][0] );
 	}		
 
+	m_lightState.m_SunLightShaderParams.m_vLightDir = vDirToLight;
+	m_lightState.m_SunLightShaderParams.m_vLightColor = lightColor;	
 	
+	m_lightState.m_SunLightShaderParams.m_TexParams.m_flInvShadowTextureWidth = 1.0f / m_nShadowAtlasWidth;
+	m_lightState.m_SunLightShaderParams.m_TexParams.m_flInvShadowTextureHeight = 1.0f / m_nShadowAtlasHeight;
+	m_lightState.m_SunLightShaderParams.m_TexParams.m_flHalfInvShadowTextureWidth = .5f / m_nShadowAtlasWidth;
+	m_lightState.m_SunLightShaderParams.m_TexParams.m_flHalfInvShadowTextureHeight = .5f / m_nShadowAtlasHeight;
 	
+	m_lightState.m_SunLightShaderParams.m_TexParams2.m_flShadowTextureWidth = m_nShadowAtlasWidth;
+	m_lightState.m_SunLightShaderParams.m_TexParams2.m_flShadowTextureHeight = m_nShadowAtlasHeight;
+	m_lightState.m_SunLightShaderParams.m_TexParams2.m_flSplitLerpFactorBase = .5f - cl_csm_shadow_split_lerp_factor_range.GetFloat();
+	m_lightState.m_SunLightShaderParams.m_TexParams2.m_flSplitLerpFactorInvRange = 1.0f / cl_csm_shadow_split_lerp_factor_range.GetFloat();
 
 #if 0
 	// old linear distance fade (requires recip sqrt and sqrt in shader)
 	float flZLerpStartDist = m_lightState.m_flActualMaxShadowDist * cl_csm_shadow_split_radial_dist_lerp_factor_multiplier.GetFloat();
+	m_lightState.m_SunLightShaderParams.m_TexParams3.m_flDistLerpFactorBase = flZLerpStartDist;
+	m_lightState.m_SunLightShaderParams.m_TexParams3.m_flDistLerpFactorInvRange = 1.0f / ( m_lightState.m_flActualMaxShadowDist - flZLerpStartDist );
+	m_lightState.m_SunLightShaderParams.m_TexParams3.m_flDistLerpFactorBase *= -m_lightState.m_SunLightShaderParams.m_TexParams3.m_flDistLerpFactorInvRange;
 #else
 	// cheaper quadratic distance fade 
 	float flZLerpStartDist = m_lightState.m_flActualMaxShadowDist * cl_csm_shadow_split_radial_dist_lerp_factor_multiplier.GetFloat();
 	float flZLerpEndDist = m_lightState.m_flActualMaxShadowDist;
 	float flQ = 1.0f / ( flZLerpEndDist * flZLerpEndDist - flZLerpStartDist * flZLerpStartDist );
+	m_lightState.m_SunLightShaderParams.m_TexParams3.m_flDistLerpFactorBase = - ( ( flZLerpStartDist * flZLerpStartDist ) * flQ );
+	m_lightState.m_SunLightShaderParams.m_TexParams3.m_flDistLerpFactorInvRange = flQ;
 #endif
 
+	m_lightState.m_SunLightShaderParams.m_TexParams3.m_flUnused0 = 0.0f;
+	m_lightState.m_SunLightShaderParams.m_TexParams3.m_flUnused1 = 0.0f;
 
 	m_lightState.m_SunLightShaderParams.m_vecCamPosition.Init( sceneFrustum.GetCameraPosition().x, sceneFrustum.GetCameraPosition().y, sceneFrustum.GetCameraPosition().z, 1.0f );
 	
@@ -913,6 +946,15 @@ bool CCSMParallelSplit::Update( const SunLightViewState_t &viewState, int nOnlyC
 			m_lightState.m_SunLightShaderParams.m_vecCascadeAtlasUVOffsets[i] = m_lightState.m_SunLightShaderParams.m_vecCascadeAtlasUVOffsets[0];
 			m_lightState.m_SunLightShaderParams.m_matWorldToShadowTexMatrices[ i ] = m_lightState.m_SunLightShaderParams.m_matWorldToShadowTexMatrices[ 0 ];
 		}
+	}
+
+	// Black Mesa: per-cascade depth range and light radius, and the cascade view matrices.
+	float flLightRadius[3] = { cl_csm_light_radius1.GetFloat(), cl_csm_light_radius2.GetFloat(), cl_csm_light_radius3.GetFloat() };
+	for ( int i = 0; i < MAX_SUN_LIGHT_SHADOW_CASCADE_SIZE; ++i )
+	{
+		const CFrustum &frustum = m_lightState.m_CascadeFrustums[i];
+		m_lightState.m_SunLightShaderParams.m_vecCascadeNearFarRadius[i].Init( frustum.GetCameraNearPlane(), frustum.GetCameraFarPlane(), flLightRadius[i], flLightRadius[i] );
+		m_lightState.m_SunLightShaderParams.m_matCascadeWorldToView[i] = VMatrix( frustum.GetView() );
 	}
 	
 	m_bValid = true;
