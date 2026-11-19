@@ -56,6 +56,7 @@
 #include "tier1/callqueue.h"
 #include "bms_gib_manager_client.h"
 #include "bms_ragdoll_manager.h"
+#include "bms/bms_codelights.h"
 #line 57
 
 #ifdef TF_CLIENT_DLL
@@ -95,7 +96,7 @@ bool NPC_IsImportantNPC( C_BaseAnimating *pAnimating );
 void VCollideWireframe_ChangeCallback( IConVar *pConVar, char const *pOldString, float flOldValue );
 
 ConVar vcollide_wireframe( "vcollide_wireframe", "0", FCVAR_CHEAT, "Render physics collision models in wireframe", VCollideWireframe_ChangeCallback );
-
+ConVar cl_clientragdoll_normalize_impact( "cl_clientragdoll_normalize_impact", "1", FCVAR_ARCHIVE, "Normalizes the impact force applied to client-side ragdolls to ensure consistent and stable physics reactions: 0 = Off, 1 = On" );
 bool C_AnimationLayer::IsActive( void )
 {
 	return (m_nOrder != C_BaseAnimatingOverlay::MAX_OVERLAYS);
@@ -204,11 +205,11 @@ IMPLEMENT_CLIENTCLASS_DT(C_BaseAnimating, DT_BaseAnimating, CBaseAnimating)
 	RecvPropEHandle(RECVINFO(m_hLightingOriginRelative)),
 
 	RecvPropDataTable( "serveranimdata", 0, 0, &REFERENCE_RECV_TABLE( DT_ServerAnimationData ) ),
-
 	RecvPropFloat( RECVINFO( m_fadeMinDist ) ), 
 	RecvPropFloat( RECVINFO( m_fadeMaxDist ) ), 
 	RecvPropFloat( RECVINFO( m_flFadeScale ) ), 
-
+	RecvPropInt( RECVINFO( m_nDeathFlags ) ),
+	RecvPropArray3( RECVINFO_ARRAY( m_ModulationColors ), RecvPropInt( RECVINFO( m_ModulationColors[0] ), 0, RecvProxy_IntToColor32 ) ),
 END_RECV_TABLE()
 
 BEGIN_PREDICTION_DATA( C_BaseAnimating )
@@ -404,6 +405,35 @@ void C_ClientRagdoll::OnRestore( void )
 	RagdollMoved();
 }
 
+static inline bool IsReasonableImpactVector( const Vector &vec )
+{
+	return vec.IsValid() & ( vec != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) );
+}
+
+static inline float ClampImpactCoord( float flValue )
+{
+	if ( !IsFinite( flValue ) )
+		return -16383.9375f;
+
+	return clamp( flValue, -16383.9375f, 16383.9375f );
+}
+
+static inline Vector ClampImpactVectorLength( const Vector &vec, float flMaxLength )
+{
+	if ( IsReasonableImpactVector( vec ) )
+	{
+		float flLength = vec.Length();
+		if ( flLength > 0.0f )
+		{
+			Vector vecDir = vec;
+			VectorNormalize( vecDir );
+			return vecDir * MIN( flLength, flMaxLength );
+		}
+	}
+
+	return vec3_origin;
+}
+
 void C_ClientRagdoll::ImpactTrace( trace_t *pTrace, float flDamage, int iDamageType, const char *pCustomImpactName )
 {
 	VPROF( "C_ClientRagdoll::ImpactTrace" );
@@ -413,30 +443,77 @@ void C_ClientRagdoll::ImpactTrace( trace_t *pTrace, float flDamage, int iDamageT
 	if( !pPhysicsObject )
 		return;
 
-	Vector dir = pTrace->endpos - pTrace->startpos;
-
-	if ( iDamageType == DMG_BLAST )
+	if ( !cl_clientragdoll_normalize_impact.GetBool() )
 	{
-		dir *= 500;  // adjust impact strenght
+		Vector dir = pTrace->endpos - pTrace->startpos;
 
-		// apply force at object mass center
-		pPhysicsObject->ApplyForceCenter( dir );
+		if ( iDamageType == DMG_BLAST )
+		{
+			dir *= 500;  // adjust impact strenght
+
+			// apply force at object mass center
+			pPhysicsObject->ApplyForceCenter( dir );
+		}
+		else
+		{
+			Vector hitpos;  
+		
+			VectorMA( pTrace->startpos, pTrace->fraction, dir, hitpos );
+			VectorNormalize( dir );
+
+			dir *= 4000;  // adjust impact strenght
+
+			// apply force where we hit it
+			pPhysicsObject->ApplyForceOffset( dir, hitpos );	
+		}
+
+		m_pRagdoll->ResetRagdollSleepAfterTime();
+		return;
+	}
+
+	if ( !IsReasonableImpactVector( pTrace->startpos ) || !IsReasonableImpactVector( pTrace->endpos ) )
+		return;
+
+	Vector vecStart = pTrace->startpos;
+	for ( int i = 0; i < 3; i++ )
+	{
+		vecStart[i] = ClampImpactCoord( vecStart[i] );
+	}
+
+	Vector vecEnd = pTrace->endpos;
+	for ( int i = 0; i < 3; i++ )
+	{
+		vecEnd[i] = ClampImpactCoord( vecEnd[i] );
+	}
+
+	Vector dir = vecEnd - vecStart;
+	Vector hitpos;
+
+	if ( iDamageType & DMG_BLAST )
+	{
+		hitpos = vecStart;
 	}
 	else
 	{
-		Vector hitpos;  
-	
-		VectorMA( pTrace->startpos, pTrace->fraction, dir, hitpos );
-		VectorNormalize( dir );
-
-		dir *= 4000;  // adjust impact strenght
-
-		// apply force where we hit it
-		pPhysicsObject->ApplyForceOffset( dir, hitpos );	
+		VectorMA( vecStart, pTrace->fraction, dir, hitpos );
+		hitpos.x = ClampImpactCoord( hitpos.x );
+		hitpos.y = ClampImpactCoord( hitpos.y );
+		hitpos.z = ClampImpactCoord( hitpos.z );
 	}
+
+	float flMinForce = RandomFloat( 1024.0f, 2048.0f );
+	float flForce = ( ( iDamageType & DMG_BLAST ) ? 32.0f : 128.0f ) * flDamage * ( ( iDamageType & DMG_BUCKSHOT ) ? 2.0f : 1.0f );
+	flForce = MAX( flForce, flMinForce );
+
+	VectorNormalize( dir );
+	dir = ClampImpactVectorLength( dir * flForce, 65536.0f );
+
+	// apply force where we hit it
+	pPhysicsObject->ApplyForceOffset( dir, hitpos );
 
 	m_pRagdoll->ResetRagdollSleepAfterTime();
 }
+#line 417
 
 ConVar g_debug_ragdoll_visualize( "g_debug_ragdoll_visualize", "0", FCVAR_CHEAT );
 
@@ -3802,41 +3879,42 @@ void C_BaseAnimating::FireEvent( const Vector& origin, const QAngle& angles, int
 		{
 			int iAttachment = -1;
 			int iAttachType = PATTACH_ABSORIGIN_FOLLOW;
-			char token[256];
 			char szParticleEffect[256];
+			CSplitString splitString( options, " " );
+
+			if ( splitString.Count() < 2 )
+			{
+				Warning( "Invalid options specified for AE_CL_CREATE_PARTICLE_EFFECT event. Must specify \"<particle effect name> <attachment type> <attachment point>\"\n" );
+				return;
+			}
 
 			// Get the particle effect name
-			const char *p = options;
-			p = nexttoken(token, p, ' ');
-
-			const char* mtoken = ModifyEventParticles( token );
+			const char* mtoken = ModifyEventParticles( splitString[0] );
 			if ( !mtoken || mtoken[0] == '\0' )
 				return;
-			Q_strncpy( szParticleEffect, mtoken, sizeof(szParticleEffect) );
+			V_strncpy( szParticleEffect, mtoken, sizeof(szParticleEffect) );
 
-			// Get the attachment type
-			p = nexttoken(token, p, ' ');
-
-			iAttachType = GetAttachTypeFromString( token );
+			const char *pszAttachType = splitString[1];
+			iAttachType = GetAttachTypeFromString( pszAttachType );
 			if ( iAttachType == -1 )
 			{
-				Warning("Invalid attach type specified for particle effect anim event. Trying to spawn effect '%s' with attach type of '%s'\n", szParticleEffect, token );
+				Warning( "Invalid attach type specified for AE_CL_CREATE_PARTICLE_EFFECT event. Trying to spawn effect '%s' with attach type of '%s'\n", szParticleEffect, pszAttachType );
 				return;
 			}
 
 			// Get the attachment point index
-			p = nexttoken(token, p, ' ');
-			if ( token[0] )
+			if ( splitString.Count() > 2 )
 			{
-				iAttachment = atoi(token);
+				const char *pszAttachment = splitString[2];
+				iAttachment = atoi( pszAttachment );
 
 				// See if we can find any attachment points matching the name
-				if ( token[0] != '0' && iAttachment == 0 )
+				if ( pszAttachment[0] != '0' && iAttachment == 0 )
 				{
-					iAttachment = LookupAttachment( token );
+					iAttachment = LookupAttachment( pszAttachment );
 					if ( iAttachment <= 0 )
 					{
-						Warning( "Failed to find attachment point specified for particle effect anim event. Trying to spawn effect '%s' on attachment named '%s'\n", szParticleEffect, token );
+						Warning( "Failed to find attachment point specified for AE_CL_CREATE_PARTICLE_EFFECT event. Trying to spawn effect '%s' on attachment named '%s'\n", szParticleEffect, pszAttachment );
 						return;
 					}
 				}
@@ -3847,19 +3925,72 @@ void C_BaseAnimating::FireEvent( const Vector& origin, const QAngle& angles, int
 		}
 		break;
 
-	case AE_CL_PLAYSOUND:
+	case AE_CL_REMOVE_PARTICLE_EFFECT:
 		{
-			CLocalPlayerFilter filter;
-
-			if ( m_Attachments.Count() > 0)
+			int iAttachment = -1;
+			char szParticleEffect[256];
+			CSplitString splitString( options, " " );
+			if ( splitString.Count() < 1 )
 			{
-				GetAttachment( 1, attachOrigin, attachAngles );
-				EmitSound( filter, GetSoundSourceIndex(), options, &attachOrigin );
+				Warning( "Invalid options specified for AE_CL_REMOVE_PARTICLE_EFFECT event. Must specify \"<particle effect name> <attachment point>\"\n" );
+				return;
+			}
+
+			const char* mtoken = ModifyEventParticles( splitString[0] );
+			if ( !mtoken || mtoken[0] == '\0' )
+				return;
+			V_strncpy( szParticleEffect, mtoken, sizeof(szParticleEffect) );
+
+			if ( splitString.Count() > 1 )
+			{
+				const char *pszAttachment = splitString[1];
+				iAttachment = atoi( pszAttachment );
+
+				// See if we can find any attachment points matching the name
+				if ( pszAttachment[0] != '0' && iAttachment == 0 )
+				{
+					iAttachment = LookupAttachment( pszAttachment );
+					if ( iAttachment <= 0 )
+					{
+						Warning( "Failed to find attachment point specified for AE_CL_REMOVE_PARTICLE_EFFECT event. Trying to spawn effect '%s' on attachment named '%s'\n", szParticleEffect, pszAttachment );
+						return;
+					}
+				}
+			}
+			
+			if ( iAttachment != -1 )
+			{
+				ParticleProp()->StopParticlesWithNameAndAttachment( szParticleEffect, iAttachment );
 			}
 			else
 			{
-				EmitSound( filter, GetSoundSourceIndex(), options, &GetAbsOrigin() );
-			} 
+				// if no attachment specicied, just remove all particles with specified name from this entity
+				ParticleProp()->StopParticlesNamed( szParticleEffect );
+			}
+		}
+		break;
+
+#line 3827
+	case AE_CL_PLAYSOUND:
+		{
+			CLocalPlayerFilter filter;
+			char token[256] = "";
+			char szSoundName[256] = "";
+			attachOrigin = GetAbsOrigin();
+			const char *p = options;
+			p = nexttoken( token, p, ' ' );
+			if ( token[0] )
+				Q_strncpy( szSoundName, token, sizeof( szSoundName ) );
+			p = nexttoken( token, p, ' ' );
+			if ( token[0] )
+			{
+				int iAttachment = atoi( token );
+				if ( token[0] && iAttachment == 0 )
+					iAttachment = LookupAttachment( token );
+				if ( iAttachment != -1 )
+					GetAttachment( iAttachment, attachOrigin, attachAngles );
+			}
+			EmitSound( filter, GetSoundSourceIndex(), szSoundName, &attachOrigin );
 		}
 		break;
 	case AE_CL_STOPSOUND:
@@ -4044,10 +4175,63 @@ void C_BaseAnimating::FireEvent( const Vector& origin, const QAngle& angles, int
 		}
 		break;
 
+	case AE_CL_CREATE_DLIGHT_EFFECT:
+		{
+			attachOrigin = GetAbsOrigin();
+
+			char token[256] = "";
+			const char *p = options;
+
+			p = nexttoken( token, p, ' ' );
+			int r = token[0] ? atoi( token ) : 0;
+			p = nexttoken( token, p, ' ' );
+			int g = token[0] ? atoi( token ) : 0;
+			p = nexttoken( token, p, ' ' );
+			int b = token[0] ? atoi( token ) : 255;
+			p = nexttoken( token, p, ' ' );
+			int exponent = token[0] ? atoi( token ) : 255;
+			p = nexttoken( token, p, ' ' );
+			int radius = token[0] ? atoi( token ) : 255;
+			p = nexttoken( token, p, ' ' );
+			int decay = token[0] ? atoi( token ) : 0;
+			p = nexttoken( token, p, ' ' );
+			int iAttachment = token[0] ? atoi( token ) : -1;
+			if ( token[0] )
+			{
+				iAttachment = atoi( token );
+				if ( token[0] && iAttachment == 0 )
+					iAttachment = LookupAttachment( token );
+				if ( iAttachment != -1 )
+					GetAttachment( iAttachment, attachOrigin, attachAngles );
+			}
+
+			newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 1 );
+			if ( pLight )
+			{
+				pLight->m_bActive = true;
+				pLight->m_nUnknown34[1] = 0;
+				CodeLightSetOrigin( pLight, attachOrigin );
+				pLight->m_flRange = radius;
+				pLight->m_vecColor.x = GammaToLinearFullRange( r / 255.0f );
+				pLight->m_vecColor.y = GammaToLinearFullRange( g / 255.0f );
+				pLight->m_vecColor.z = GammaToLinearFullRange( b / 255.0f );
+				float flIntensity = powf( 2.0f, exponent + 2.0f );
+				pLight->m_flMaxDist = flIntensity;
+				CodeLightDieTime( pLight ) = gpGlobals->curtime + 0.1f;
+				pLight->m_Fades[1].m_bActive = true;
+				pLight->m_Fades[1].m_flValue = -flIntensity * 10.0f;
+				pLight->m_Fades[1].m_flMax = 0.0f;
+				pLight->m_Fades[1].m_flMin = flIntensity;
+				g_NewRenderer.AddCodeLight( pLight );
+			}
+		}
+		break;
+
 	default:
 		break;
 	}
 }
+#line 4028
 
 //-----------------------------------------------------------------------------
 // Purpose: These events are all obsolete events, left here to support old games.
