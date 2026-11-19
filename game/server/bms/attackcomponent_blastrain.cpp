@@ -52,7 +52,14 @@ inline void CBlastRainSingleAttackController::Explode()
 		pParticles->StopParticleSystem();
 	}
 
-	DispatchParticleEffect( m_bPhase3 ? "nihilanth_attack_bullethell_zap_explode_phase3" : "nihilanth_attack_bullethell_zap_explode", m_vecObjectOrigin, vec3_angle );
+	if ( m_bPhase3 )
+	{
+		DispatchParticleEffect( "nihilanth_attack_bullethell_zap_explode_phase3", m_vecObjectOrigin, vec3_angle );
+	}
+	else
+	{
+		DispatchParticleEffect( "nihilanth_attack_bullethell_zap_explode", m_vecObjectOrigin, vec3_angle );
+	}
 
 	CBaseCombatCharacter *pParent = m_hParentCombatCharacter;
 	if ( pParent && !pParent->IsMarkedForDeletion() )
@@ -95,9 +102,11 @@ void CBlastRainSingleAttackController::ConfigureSingleAttackController( CBaseCom
 
 	m_hParentCombatCharacter = pParent;
 
-	m_ArrayStateTimeTargets[STATE_DELAY] = flCurTime + flDelay;
-	m_ArrayStateTimeTargets[STATE_CHARGE] = m_ArrayStateTimeTargets[STATE_DELAY] + flChargeTime;
-	m_ArrayStateTimeTargets[STATE_EXPLODE] = m_ArrayStateTimeTargets[STATE_CHARGE] + 2.5f;
+	float flDelayEnd = flCurTime + flDelay;
+	float flChargeEnd = flDelayEnd + flChargeTime;
+	m_ArrayStateTimeTargets[STATE_DELAY] = flDelayEnd;
+	m_ArrayStateTimeTargets[STATE_CHARGE] = flChargeEnd;
+	m_ArrayStateTimeTargets[STATE_EXPLODE] = flChargeEnd + 2.5f;
 
 	m_flDamageAmount = flDamage;
 	m_flDamageRadius = flRadius;
@@ -152,7 +161,14 @@ void CBlastRainSingleAttackController::OnBeginState( const State &state )
 			{
 				pParticles->KeyValue( "start_active", "1" );
 				pParticles->KeyValue( "flag_as_weather", "0" );
-				pParticles->KeyValue( "effect_name", m_bPhase3 ? "nihilanth_attack_bullethell_zap_pre_phase3" : "nihilanth_attack_bullethell_zap_pre" );
+				if ( m_bPhase3 )
+				{
+					pParticles->KeyValue( "effect_name", "nihilanth_attack_bullethell_zap_pre_phase3" );
+				}
+				else
+				{
+					pParticles->KeyValue( "effect_name", "nihilanth_attack_bullethell_zap_pre" );
+				}
 				pParticles->SetAbsOrigin( m_vecObjectOrigin );
 				pParticles->Precache();
 				DispatchSpawn( pParticles );
@@ -192,10 +208,10 @@ void CBlastRainSingleAttackController::Tick( float flFrameTime )
 {
 	bool bTimeUp = gpGlobals->curtime > m_ArrayStateTimeTargets[m_StateCurrent];
 
-	switch ( m_StateCurrent )
+	switch ( (unsigned int)m_StateCurrent )
 	{
 	case STATE_INIT:
-		GotoState( STATE_DELAY );
+		m_StateCurrent = STATE_DELAY;
 		break;
 
 	case STATE_DELAY:
@@ -204,18 +220,9 @@ void CBlastRainSingleAttackController::Tick( float flFrameTime )
 		break;
 
 	case STATE_CHARGE:
-		if ( !bTimeUp )
-			break;
-		m_StateCurrent = STATE_EXPLODE;
-		Explode();
-		// fall through
-
 	case STATE_EXPLODE:
 		if ( bTimeUp )
-		{
-			m_StateCurrent = STATE_FINISHED;
-			RemoveWarningEffect();
-		}
+			Terminate( true );
 		break;
 
 	default:
