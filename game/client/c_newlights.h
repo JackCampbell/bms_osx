@@ -15,17 +15,125 @@
 
 struct newGodRaysDir_t
 {
-	int			m_Data[0x58 / 4];
+	newGodRaysDir_t()
+	{
+		m_bActive = false;
+		m_vecDirection.Init( 0.0f, 0.0f, 0.0f );
+		m_flDensity = 1.0f;
+		m_flWeight = 1.0f;
+		m_flDecay = 1.0f;
+		m_flExposure = 2.5f;
+		m_flDistFactor = 1.0f;
+		m_flDiskRadius = 0.02f;
+		m_flDiskInnerSizePercent = 0.8f;
+		m_vecColorInner.Init( 0.6f, 0.8f, 1.0f );
+		m_vecColorOuter.Init( 1.0f, 1.0f, 0.6f );
+		m_vecColorRays.Init( 0.6f, 0.8f, 1.0f );
+		m_bUseToneMapRays = true;
+	}
+
+	bool		m_bActive;
+	Vector		m_vecDirection;
+	float		m_flDensity;
+	float		m_flWeight;
+	float		m_flDecay;
+	float		m_flExposure;
+	float		m_flDistFactor;
+	float		m_flDiskRadius;
+	float		m_flDiskInnerSizePercent;
+	Vector		m_vecColorInner;
+	Vector		m_vecColorOuter;
+	Vector		m_vecColorRays;
+	bool		m_bUseToneMapRays;
+	C_BaseEntity *m_pOwner;
 };
 
 struct newGodRaysPoint_t
 {
-	int			m_Data[0x88 / 4];
+	newGodRaysPoint_t()
+	{
+		m_bActive = false;
+		m_vecOrigin.Init( 0.0f, 0.0f, 0.0f );
+		m_flDensity = 1.0f;
+		m_flWeight = 1.0f;
+		m_flDecay = 1.0f;
+		m_flExposure = 2.5f;
+		m_flDistFactor = 1.0f;
+		m_flDiskRadius = 0.02f;
+		m_vecColorInner.Init( 0.6f, 0.8f, 1.0f );
+		m_vecColorRays.Init( 0.6f, 0.8f, 1.0f );
+		m_nGodRaysType = 0;
+		m_flDiskInnerSizePercent = 1.0f;
+		m_vecColorOuter.Init( 1.0f, 1.0f, 0.6f );
+		m_bEnableWorldSpace = false;
+		m_flAlphaDiskInner = 1.0f;
+		m_flAlphaDiskOuter = 1.0f;
+		m_bUseToneMapRays = true;
+		m_bUseToneMapDisk = true;
+	}
+
+	bool		m_bActive;
+	Vector		m_vecOrigin;
+	float		m_flDensity;
+	float		m_flWeight;
+	float		m_flDecay;
+	float		m_flExposure;
+	float		m_flDistFactor;
+	float		m_flDiskRadius;
+	Vector		m_vecColorInner;
+	Vector		m_vecColorRays;
+	int			m_nGodRaysType;
+	float		m_flDiskInnerSizePercent;
+	Vector		m_vecColorOuter;
+	float		m_flEll_FR_ConstA;
+	float		m_flEll_FR_ConstB;
+	float		m_flEll_SR_ConstA;
+	float		m_flEll_SR_ConstB;
+	float		m_flEll_RRF_ConstA;
+	float		m_flEll_RRF_ConstB;
+	float		m_flRotSpeed;
+	float		m_flRotPatternFreq;
+	bool		m_bEnableWorldSpace;
+	float		m_flAlphaDiskInner;
+	float		m_flAlphaDiskOuter;
+	bool		m_bUseToneMapRays;
+	bool		m_bUseToneMapDisk;
+	C_BaseEntity *m_pOwner;
 };
 
 struct newGodRaysSpot_t
 {
-	int			m_Data[0x60 / 4];
+	newGodRaysSpot_t()
+	{
+		m_bActive = false;
+		m_vecOrigin.Init( 0.0f, 0.0f, 0.0f );
+		m_vecDirection.Init( 0.0f, 0.0f, 0.0f );
+		m_flDensity = 1.0f;
+		m_flWeight = 1.0f;
+		m_flDecay = 1.0f;
+		m_flExposure = 2.5f;
+		m_flDistFactor = 1.0f;
+		m_flDiskRadius = 0.02f;
+		m_flUnknown34 = 0.8f;
+		m_vecColorInner.Init( 0.6f, 0.8f, 1.0f );
+		m_vecColorOuter.Init( 1.0f, 1.0f, 0.6f );
+		m_vecColorRays.Init( 0.6f, 0.8f, 1.0f );
+	}
+
+	bool		m_bActive;
+	Vector		m_vecOrigin;
+	Vector		m_vecDirection;
+	float		m_flDensity;
+	float		m_flWeight;
+	float		m_flDecay;
+	float		m_flExposure;
+	float		m_flDistFactor;
+	float		m_flDiskRadius;
+	float		m_flUnknown34;
+	Vector		m_vecColorInner;
+	Vector		m_vecColorOuter;
+	Vector		m_vecColorRays;
+	C_BaseEntity *m_pOwner;
 };
 
 class C_NewLightDir : public C_BaseEntity
@@ -40,6 +148,8 @@ public:
 	virtual void	Release( void );
 	virtual void	ClientThink( void );
 	virtual void	OnDataChanged( DataUpdateType_t type );
+
+	void		UpdateGodRays( void );
 
 	bool		m_bLightEnv;
 	float		m_fPushbackDist;
@@ -80,6 +190,10 @@ public:
 	virtual bool			ShouldDraw() { return m_bEnabled; }
 	virtual RenderGroup_t	GetRenderGroup() { return RENDER_GROUP_COUNT; }
 	virtual int				DrawModel( int flags );
+
+	void		SetupCookieTexture( void );
+	void		UpdateLight( void );
+	void		UpdateGodRays( void );
 
 	int			m_nUnknown68c;
 	bool		m_bLEditorSelected;
@@ -160,6 +274,10 @@ public:
 	virtual RenderGroup_t	GetRenderGroup() { return RENDER_GROUP_COUNT; }
 	virtual int				DrawModel( int flags );
 
+	void		SetupCookieTexture( void );
+	void		UpdateLight( void );
+	void		UpdateGodRays( void );
+
 	int			m_nUnknown68c;
 	bool		m_bLEditorSelected;
 	bool		m_bReverseDir;
@@ -237,7 +355,7 @@ public:
 	color32		m_tColor;
 	Vector		m_vecSpawnDir_Forward;
 	Vector		m_vecSpawnDir_Right;
-	newLightPoint_t *m_pLights[MAX_SPAWNED_LIGHTS];
+	newCodeLight_Point_t *m_pLights[MAX_SPAWNED_LIGHTS];
 	int			m_nLightsCreated;
 };
 
@@ -246,6 +364,8 @@ class C_NewRendererSettings : public C_BaseEntity
 public:
 	DECLARE_CLASS( C_NewRendererSettings, C_BaseEntity );
 	DECLARE_CLIENTCLASS();
+
+	C_NewRendererSettings();
 
 	virtual void	Spawn( void );
 	virtual void	OnDataChanged( DataUpdateType_t type );

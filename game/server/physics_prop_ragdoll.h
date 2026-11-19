@@ -97,6 +97,8 @@ public:
 
 	void			DisableMotion( void );
 
+	string_t		GetMimicName( void ) const { return m_iszMimicName; }
+
 	// Input/Output
 	void			InputStartRadgollBoogie( inputdata_t &inputdata );
 	void			InputEnableMotion( inputdata_t &inputdata );
@@ -109,6 +111,7 @@ public:
 
 protected:
 	void CalcRagdollSize( void );
+	string_t			m_iszMimicName;
 	ragdoll_t			m_ragdoll;
 
 private:

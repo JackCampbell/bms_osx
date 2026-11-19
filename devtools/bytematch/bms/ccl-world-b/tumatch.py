@@ -50,10 +50,12 @@ MOVES = [
     (0x533370, 7, 379, 380),
     (0x535ab0, 7, 380, 381),
     (0x533431, 15, 380, None),   # jmp + nop padding after C_NewXogVolume::DrawModel
+    (0x6768b0, 37, 545, 546),    # newrenderer.cpp's shadow face qsort comparator (first function of the TU)
 ]
 # Range corrections: (lo, hi, from link, to link) moves every function in [lo, hi).
 RANGE_MOVES = [
     (0x5bbe60, 0x5bd380, 467, 468),   # episodic_screenspaceeffects methods, merged into entity_client_tools
+    (0x66c7e0, 0x66c8d0, 543, 545),   # CNewPostProcess Init/PostInit/LevelInitPostEntity/LevelShutdownPreEntity/Shutdown
 ]
 
 

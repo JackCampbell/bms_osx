@@ -14,6 +14,10 @@
 #ifndef CLIENT_DLL
 #include "bms_player.h"
 #endif
+#ifdef CLIENT_DLL
+#include "c_bms_player.h"
+#include "bms_viewmodel.h"
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -139,7 +143,9 @@ void CWeapon_Gluon::PrimaryAttack( void )
 	case GLUON_FIRE_CHARGING:
 		if ( FireGluonBeam() )
 		{
+#ifndef CLIENT_DLL
 			pPlayer->OnMyWeaponFired( this );
+#endif
 		}
 		else
 		{

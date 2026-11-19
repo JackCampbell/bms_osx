@@ -60,6 +60,8 @@ class CFuncTrackTrain : public CBaseEntity
 	DECLARE_CLASS( CFuncTrackTrain, CBaseEntity );
 	DECLARE_SERVERCLASS();
 
+	friend class CBasePropTrain;
+
 public:
 	CFuncTrackTrain();
 
@@ -211,6 +213,8 @@ private:
 	float		m_flUnmodifiedDesiredSpeed;
 
 	bool		m_bDamageChild;
+
+	CBaseEntity	*m_pDriver;
 };
 
 

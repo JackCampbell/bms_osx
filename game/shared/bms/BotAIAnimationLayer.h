@@ -30,17 +30,29 @@ public:
 	CBotAIAnimationLayer();
 
 	void Bind( CBotAI *pOwner, int iLayer );
+#ifdef GAME_DLL
+	void Reset();
+#endif
 	void Update( CAnimationLayer *pLayer );
+#ifdef CLIENT_DLL
+	int DrawDebugInfo( CAnimationLayer *pLayer, int nLine );
+#endif
 
 private:
 	CBotAI *m_pOwner;
-	int m_iLayer;
 	float m_flLastUpdate;
+	int m_iLayer;
 
 	CNetworkVar( int, m_nSequence );
 	CNetworkVar( float, m_flStartTime );
 	CNetworkVar( int, m_nOrder );
 	CNetworkVar( bool, m_bLooping );
+
+#ifdef CLIENT_DLL
+	int m_nLastSequence;
+	float m_flLastStartTime;
+	bool m_bLastLooping;
+#endif
 };
 
 EXTERN_SEND_TABLE( DT_BotAIAnimationLayer );

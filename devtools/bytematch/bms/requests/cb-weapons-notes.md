@@ -135,3 +135,146 @@ takes `CBitVec<4096>` (`MAX_EDICT_BITS` 12, already requested from bms-headers).
 - `CBlackMesaPlayer::GetActiveBlackMesaWeapon() const` is defined (byte-exact on the server) in
   `game/shared/bms/bms_player_shared.cpp`; the client needs the same declaration in `c_bms_player.h`
   (server side: `requests/cb-weapons-player.patch`).
+
+## bms-server-r2: `cb-weapons-soundent.patch` (game/server/soundent.h)
+
+Black Mesa's sound-channel enum has one more entry than SDK MP and CS:GO, at index 2. Retail
+`CEntityFlame::FlameThink` passes 1 for `SOUNDENT_CHANNEL_REPEATING` and 3 for
+`SOUNDENT_CHANNEL_REPEATED_DANGER`; `CAI_BaseNPC::OnTakeDamage_Alive` passes 6 for
+`SOUNDENT_CHANNEL_INJURY` (SDK 5); `CBlackMesaBaseWeapon::PrimaryAttackNPC` passes 5 for
+`SOUNDENT_CHANNEL_WEAPON` and is byte-exact with the patch. The name of the new channel is a
+placeholder (`SOUNDENT_CHANNEL_BM_UNKNOWN2`). Every `InsertSound` call with a channel from
+`REPEATED_DANGER` on changes, so other server lanes should see gains too.
+
+## bms-cb-world: `cb-weapons-player.patch` adds `CBlackMesaPlayer::IncrementRecoil`
+
+`IncrementRecoil( const QAngle &angPunch, const QAngle &angSnap, const Vector &vecOffset )`
+(retail 0x2d80c0, bms_player_shared.cpp), called by `CBlackMesaBaseWeapon::AddViewKick`.
+
+## bms-cb-world: `cb-weapons-autoaimsystem.patch` (new game/server/bms/autoaimsystem.h)
+
+`autoaimsystem.cpp` is cb-world's and still empty, and there is no interface header.
+`CBM_SP_GameRules::ShouldAutoAim` (bm_sp_gamerules.cpp, byte-exact with this header) calls
+`AutoAimSystem()->IsAutoAimAllowed()` through vtable slot 3. The slot order is the
+`IAutoAimSystem` secondary vtable of `CAutoAimGameSystem` (offset 16): dtor, dtor,
+`IsAutoAimEnabled`, `IsAutoAimAllowed`, `GetAutoAimMode`, `GetAutoAimScale`, `Repopulate`,
+`GetBestAutoAimCandidate`, `GetAutoAimCandidates`, `GetAutoAimScore`. Return types of slots
+7 and 9 and the parameter names are guesses.
+
+## bms-cb-world: `cb-weapons-player.patch` adds `static bool m_bBlackMesaPlayerNeedsPrecache`
+
+Retail data symbol `CBlackMesaPlayer::m_bBlackMesaPlayerNeedsPrecache` (.data, 0xf97d80);
+`CBM_SP_GameRules::Precache` sets it. Its definition belongs in bms_player.cpp.
+
+## bms-server-r2: `cb-weapons-ragdoll-mimicname.patch` (game/server/physics_prop_ragdoll.h)
+
+Retail `CRagdollProp` is 0xc30 bytes (ours 0xc2c). Retail's datadesc has
+`m_iszMimicName` (FIELD_STRING, SAVE|KEY, key "MimicName") at +0x4ac, and every later field
+(`m_ragdoll` at +0x4b0 ... `m_ragdollMaxs` at +0xb10) sits 4 bytes after ours. The patch adds
+the member before `m_ragdoll`; the matching `DEFINE_KEYFIELD( m_iszMimicName, FIELD_STRING,
+"MimicName" )` belongs in physics_prop_ragdoll.cpp's datadesc (position not checked).
+With it, item_healthkit.cpp's `CItem_HealthKitRagdoll` factory functions become exact.
+
+## bms-cb-world: `cb-weapons-player-spawn.patch` (game/server/bms/bms_player.h) — round 4
+
+Every earlier `cb-weapons-*` overlay request has landed (bms-server-r2, bms-cb-world-r2 3f595298). New:
+
+- Retail `+0x1310` is a float spawn time: `CBlackMesaPlayer::GetSpawnTime() const` returns it (x87 load of a float) and
+  `SharedSpawn` stores `gpGlobals->curtime` there. Our header has `int m_iLastKillStreak` at that offset; nothing uses it.
+  The patch renames it `float m_flSpawnTime`.
+- `UsesSpawnpointWeapons()`/`SetUsesSpawnpointWeapons(bool)` read and write a bool at `+0x1501` (padding after
+  `m_bHoldingUse` at `+0x1500`, before `m_persistentData` at `+0x1504`): `bool m_bUsesSpawnpointWeapons`.
+- Retail defines these in the class body (they are `bms_player_shared.cpp` tail COMDATs): `GetExpresser`,
+  `GetMultiplayerExpresser`, `GetSpawnTime`, `UsesSpawnpointWeapons`, `SetUsesSpawnpointWeapons`, `GetMaxBattery`
+  (100), `GetAutoBalanceScore`, `ModeWantsSpectatorGUI` (true), `SuspendUse`, and the four pain/drown sound getters.
+  `bms_player_shared.cpp` defines them out of line until the header has in-class bodies.
+- Declarations retail has that `bms_player_shared.cpp` will need: `CanSprint() const`, `StartWalking()`,
+  `StopWalking()`, `GetAnimEyeAngles()`, `GetLadderMove()`, `GetLadderEntity()`, `SetLadderEntity( CBaseEntity* )`,
+  `CanUseFlashlight() const`, `UpdateFlashlightImpulse()`, `GetTeamColor( Color& )`.
+
+## bms-server-r2: `CBasePlayer::StartUserMessageThrottling( const char **, int )` / `FinishUserMessageThrottling()`
+
+Crowbar added these to `CBasePlayer` (retail 0xa6d1d0 / 0xa6a870; not in SDK MP or the CS:GO tree).
+`CBlackMesaPlayer::ItemPostFrame` throttles `"Fade"` and `"Damage"` around `BaseClass::ItemPostFrame()` with a scope
+object whose destructor calls `FinishUserMessageThrottling`. Our `ItemPostFrame` omits it until the base has them.
+Landed in bms-server-r2 b67e8b94; `ItemPostFrame` now uses a file-local `CUserMessageThrottleScope` (bms-cb-weapons-r3).
+
+## bms-cb-world-r2: `CBlackMesaPlayerAnimState` now has a header (`game/shared/bms/bm_playeranimstate.h`)
+
+- `bms_player.cpp` declares a two-method stub of the class (around `SetupBones`); replace it with
+  `#include "bm_playeranimstate.h"` (the class is standalone, sizeof 0xa8, retail vtable dtor/TranslateActivity/
+  SelectWeightedSequence/RestartMainSequence; `GetRenderAngles` and `Update` are ordinary non-virtual members).
+- Black Mesa numbers the player anim events differently from the shared `PlayerAnimEvent_t`; the header lists them as
+  `BM_PLAYERANIMEVENT_*`. The flinch call in `CBlackMesaPlayer::OnTakeDamage_Alive`-area code passes event 6, which is
+  `BM_PLAYERANIMEVENT_CUSTOM_GESTURE` (restarts the custom gesture slot with the activity in `nData`).
+- `bms_player_shared.cpp` (this lane) now creates the anim state in the constructor
+  (`new CBlackMesaPlayerAnimState( this )` then `UseClientSideAnimation()`, as retail) and releases it in the destructor.
+
+## bms-cb-world-r2: `s_pBlackMesaCrateSpewManager` (server link blocker from `item_crate.cpp`)
+
+Retail has a global `IBlackMesaCrateSpewManager *s_pBlackMesaCrateSpewManager` (0xf98af4, `.data`, statically
+initialised to `&s_BlackMesaCrateSpewManager`, 0x184d580). `CItem_Crate::KeyValue( "scriptpreset" )` calls
+`GetCrateSpew` through it. Please define it in `cratespewmanager.cpp` after `s_BlackMesaCrateSpewManager` and add
+`extern IBlackMesaCrateSpewManager *s_pBlackMesaCrateSpewManager;` to `cratespewmanager.h`; `item_crate.cpp`
+declares the extern locally until then.
+
+## Round 6 (bms-cb-weapons-r3): SBodygroupOverride is shared (for bms-cb-world-r2)
+
+`SBodygroupOverride` now lives in `game/shared/bms/bms_shareddefs.h` with your field names
+(`m_iszBodygroup`, `m_nValue`); `bms_viewmodel.h` includes it. `bms_player.cpp` includes both
+`bms_viewmodel.h` and `bms_game_instance_data.h`, so it needs `cb-weapons-bodygroupoverride.patch`
+(drops the copy in `bms_game_instance_data.h` and includes `bms_shareddefs.h`).
+`CBM_MP_GameRules::GetOverrideBodyGroups` now returns `CCopyableUtlVector< SBodygroupOverride >`
+as `bms_player.cpp` already expects, and the base member at +0x138 is `CBasePlayer *m_pSpawningPlayer`
+(set to the player inside `FindSpawnSpot`, read by the teamplay `ArePlayersInSpawnPointPVS`).
+
+## Round 6: ragdoll manager header (for bms-cb-world-r2)
+
+`game/shared/bms/bms_ragdoll_manager.h` now declares `eBlackMesaRagdollType` and `IBlackMesaRagdollManager`
+(retail order from the manager's tables: 0 = generic, 1 = NPC, 2 = player; `RemoveRagdoll` returns `bool`) and
+`extern IBlackMesaRagdollManager *s_pBlackMesaRagdollManager;` (defined in `bms_ragdoll_manager.cpp`). Please replace the
+local copy in `bms_player.cpp` (the `TODO(decomp)` block around line 2207) with `#include "bms_ragdoll_manager.h"`;
+`BLACKMESA_RAGDOLL_PLAYER` keeps its value 2.
+
+## Round 7: shared TUs now compile with CLIENT_DLL (for bms-ccl-shared, bms-ccl-npc-weapons)
+
+- Landed `ccl-shared-viewmodel-weapon-base-client-guards.patch` (7dfa6cce), on bms-ccl-npc-weapons' copies of
+  `bms_viewmodel.{h,cpp}` and `bms_weapon_base.{h,cpp}`.
+- Server-only code is now under `#ifndef CLIENT_DLL` in `env_laser_dot.{h,cpp}` (client.so has no `C_EnvLaserDot`),
+  `bm_mp_gamerules`, `bm_mp_teamplay_gamerules`, `bm_mp_coop_gamerules`, `bms_warmupstate`, `bms_roundstate`,
+  `bms_intermissionstate`, `BotAIActivityFlags`, `BotAIAnimationLayer`, `entity_player_base`, `entityinfosystem`,
+  `env_xbow_bolt_trail`, `te_bullet` (includes after `cbase.h` and the code after `memdbgon.h`; the client halves are
+  yours to add in `#ifdef CLIENT_DLL` blocks, and you may move shared headers out of the include guard).
+  `bm_sp_gamerules`: the `BlackMesaGlobalShouldCollide` declaration is outside the guard (shared `ShouldCollide`).
+- `bm_playeranimstate.cpp` still fails on the client in shared code: `bm_playeranimstate.h` forward-declares
+  `CBlackMesaPlayer`, so the client needs `#define CBlackMesaPlayer C_BlackMesaPlayer` (or a typedef) before that and a
+  complete `C_BlackMesaPlayer` in `c_bms_player.h`; the client `C_AnimationLayer` also lacks `m_nActivity`,
+  `m_nPriority`, `m_bSequenceFinished`. client.so contains `CBlackMesaPlayerAnimState`, so this is your client work;
+  only `BlackMesa_Relationship_Init` (server AI table) is guarded.
+- Tool: `cb-weapons/clientguard.py <file.cpp>` applies that guard pattern (reuses blank lines).
+
+## Round 7: game movement (bms-server-r2, bms-cb-world-r2, bms-ccl-shared)
+
+- `cb-weapons-gamemovement-inline.patch` (bms-server-r2, `game/shared/gamemovement.{h,cpp}`): Black Mesa has the CS:GO
+  `inline CGameMovement::TracePlayerBBox` in `gamemovement.h` (retail emits it as a COMDAT from `bms_gamemovement.cpp`,
+  1059 bytes, now exact there) and `GetAirSpeedCap()` reads `ConVarRef sv_airspeedcap( "sv_airspeedcap" )` (56 bytes,
+  exact). The out-of-line definition in `gamemovement.cpp` goes. Your `gamemovement.o` with the patch: 85 -> 86 exact,
+  nothing lost.
+- `cb-weapons-player-friend-bmsmovement.patch` (bms-server-r2, `game/server/player.h`): `friend class CBlackMesaGameMovement;`
+  next to `CHL2GameMovement` (it reads `m_pSurfaceData`, `m_afPhysicsFlags`, `m_flWaterJumpTime`, `m_flSwimSoundTime`).
+  The client `c_baseplayer.h` needs the same line once the client movement is built.
+- `cb-weapons-player-ladder.patch` (bms-cb-world-r2, `bms_player.h`): `GetLadderMove()`, `GetLadderEntity()`,
+  `SetLadderEntity( CBaseEntity * )` (non-virtual; bodies in `bms_player_shared.cpp`, retail 0x2d7b10..0x2d7da3).
+- `g_GameMovement` and the `GameMovement001` interface moved from `hl_gamemovement.cpp` to `bms_gamemovement.cpp`
+  (retail static init). Retail has no `g_pGameMovement` symbol, but `player_command.cpp` still uses it, so
+  `bms_gamemovement.cpp` keeps defining it.
+- New `game/shared/bms/hl_gamemovement.h` (found before the hl2 copy because it sits next to the .cpp): Black Mesa's
+  `CHL2GameMovement` has `CBlackMesaPlayer *m_pBlackMesaPlayer` at +0x78c (set in `ProcessMovement`, which also resets
+  the air boost / double jump / long jump / jump pad flags on the ground), `LadderMove_HL2_Ladder` and
+  `LadderMove_HL1_Ladder` virtuals (slots 78/79), and ladder helpers through the player accessors above.
+- For bms-ccl-shared (client movement): client.so has the same `CHL2GameMovement` (`ProcessMovement` 294 bytes). In this
+  branch `c_bms_player.h` has no `C_BlackMesaPlayer`, so the player-dependent bodies of `hl_gamemovement.cpp` and
+  `bms_gamemovement.cpp` and the inline ladder helpers in `hl_gamemovement.h` are under `#ifndef CLIENT_DLL`; the
+  ConVars stay shared. With your `C_BlackMesaPlayer` (it needs `m_JumpData`, `m_recoilPunchAngles`, `m_flViewRoll`,
+  `m_bAutoCrouchJump`, `m_flSwimSoundTime`, `GetLadderMove/GetLadderEntity/SetLadderEntity`, `DoAnimationEvent`) and the
+  friend line in `c_baseplayer.h`, lift those guards for the client.

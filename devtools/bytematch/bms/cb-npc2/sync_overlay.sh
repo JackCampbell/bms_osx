@@ -19,5 +19,5 @@ for spec in "${specs[@]}"; do
     mkdir -p "$OUT/$(dirname "$f")"
     git show "$b:$f" > "$OUT/$f"
     echo "$b $f"
-  done
+  done || true
 done

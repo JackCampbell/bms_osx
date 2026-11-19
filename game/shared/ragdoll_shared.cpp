@@ -703,6 +703,7 @@ void RagdollSolveSeparation( ragdoll_t &ragdoll, CBaseEntity *pEntity )
 	}
 }
 
+#ifdef CLIENT_DLL
 //-----------------------------------------------------------------------------
 // LRU
 //-----------------------------------------------------------------------------
@@ -1073,6 +1074,7 @@ void CRagdollLRURetirement::MoveToTopOfLRU( CBaseAnimating *pRagdoll, bool bImpo
 
 	m_LRU.AddToTail( pRagdoll );
 }
+#endif // CLIENT_DLL
 
 
 //EFFECT/ENTITY TRANSFERS

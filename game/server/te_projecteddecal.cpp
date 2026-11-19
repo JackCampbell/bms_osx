@@ -88,7 +88,7 @@ void CTEProjectedDecal::Test( const Vector& current_origin, const QAngle& curren
 }
 
 IMPLEMENT_SERVERCLASS_ST(CTEProjectedDecal, DT_TEProjectedDecal)
-	SendPropVector( SENDINFO(m_vecOrigin), -1, SPROP_COORD),
+	SendPropVector( SENDINFO(m_vecOrigin), -1, SPROP_COORD_MP),
 	SendPropQAngles( SENDINFO(m_angRotation), 10 ),
 	SendPropFloat( SENDINFO(m_flDistance), 10, SPROP_ROUNDUP, 0, 1024 ),
 	SendPropInt( SENDINFO(m_nIndex), 9, SPROP_UNSIGNED ),

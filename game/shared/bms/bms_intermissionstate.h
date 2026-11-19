@@ -22,9 +22,11 @@ public:
 	DECLARE_CLASS( CBM_GameRulesStateIntermission, CBM_GameRulesStateBase );
 	DECLARE_EMBEDDED_NETWORKVAR();
 
+#ifndef CLIENT_DLL
 	virtual void	OnStateEnter( void );
 	virtual void	OnStateThink( void );
 	virtual void	OnStateLeave( void );
+#endif
 
 	virtual bool	IsInIntermission( void ) const;
 

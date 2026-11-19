@@ -10,6 +10,7 @@
 
 
 #include "dt_send.h"
+#include "sendprop_priorities.h"
 
 
 class DVariant;

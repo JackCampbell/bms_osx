@@ -33,9 +33,13 @@ def masked_eq(rb, code, mask):
 RENAMED = {246: "game/client/c_stickybolt.cpp", 244: "game/client/fx_tracer.cpp", 245: "game/client/bms/bms_gib_manager_client.cpp", 232: "game/client/bms/c_npc_xenturret.cpp", 281: "game/client/bms/te_brassejectmanager.cpp", 201: "game/client/bms/c_bms_clientragdoll.cpp", 223: "game/client/bms/c_npc_gargantua.cpp"}
 
 
-def lane_tus():
+WEAPONS = os.path.join(HERE, 'weapons.txt')
+
+
+def lane_tus(which='brief'):
     out = []
-    for l in open(LIST):
+    files = {'brief': [LIST], 'weapons': [WEAPONS], 'all': [LIST, WEAPONS]}[which]
+    for l in (l for f in files for l in open(f)):
         if not l.strip():
             continue
         path, rest = l.split('\t', 1)
@@ -79,6 +83,8 @@ def main():
     ap.add_argument('--misses', action='store_true')
     ap.add_argument('--json')
     ap.add_argument('--tu', default='')
+    ap.add_argument('--set', choices=['brief', 'weapons', 'all'], default='brief',
+                    help='TU list: the brief (40 TUs), the weapon slots (weapons.txt), or both')
     ap.add_argument('--objdir', default=os.path.join(TREE, 'game', 'client', 'obj_ccl'))
     a = ap.parse_args()
     R = load_retail(RETAIL)
@@ -87,7 +93,12 @@ def main():
     byname = collections.defaultdict(list)
     for fn in sorted(os.listdir(a.objdir)):
         if fn.endswith('.o'):
-            for f in obj_functions(os.path.join(a.objdir, fn)):
+            try:
+                fns = obj_functions(os.path.join(a.objdir, fn))
+            except Exception as ex:
+                print(f'skipping {fn}: {ex}', file=sys.stderr)
+                continue
+            for f in fns:
                 f['obj'] = fn
                 bysize[f['size']].append(f)
                 byname[f['name']].append(f)
@@ -95,7 +106,7 @@ def main():
     man = {t['link_index']: t for t in json.load(open(MANIFEST))['tus']}
     tot = collections.Counter()
     out = []
-    for link, path in lane_tus():
+    for link, path in lane_tus(a.set):
         if a.tu not in path:
             continue
         t = man[link]

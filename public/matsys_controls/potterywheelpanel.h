@@ -83,6 +83,9 @@ public:
 	void ComputeCameraTransform( matrix3x4_t *pWorldToCamera );
 	void UpdateCameraTransform();
 
+	// Puts the camera back at its default orbit
+	virtual void ResetView();
+
 private:
 	// Inherited classes must implement this
 	virtual void OnPaint3D() = 0;
@@ -152,6 +155,7 @@ private:
 	Vector4D m_vecAmbientCube[6];
 
 	Color m_ClearColor;
+	Color m_GridColor;
 	Vector					m_vecCameraOffset;
 	CTransformManipulator	*m_pCameraRotate;
 	CTransformManipulator	*m_pCameraTranslate;
@@ -162,6 +166,13 @@ private:
 	int m_xoffset, m_yoffset;
 
 	bool	m_bHasLightProbe : 1;
+	bool    m_bParentMouseNotify : 1;
+	bool	m_bSetupRenderStateDelayed : 1;
+	bool	m_bRender3DSupersampled : 1;
+	bool	m_bInRender3dForRenderCapture : 1;
+	
+	void *	m_pvRenderingWithFlashlightConfiguration;
+	int		m_nRenderWidth, m_nRenderHeight;
 
 	CPanelAnimationVar( bool, m_bUseParentBG, "useparentbg", "0" );
 };

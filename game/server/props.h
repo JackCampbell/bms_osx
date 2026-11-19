@@ -360,7 +360,7 @@ class CPhysicsProp : public CBreakableProp, public IPhysicsPropAutoList
 
 public:
 	~CPhysicsProp();
-	CPhysicsProp( void ) 
+	CPhysicsProp( void ) : m_flPhysicsDamageScale( 1.0f ), m_flPhysicsDamageLimit( 0.0f )
 	{
 	}
 

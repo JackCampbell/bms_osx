@@ -92,3 +92,27 @@ to these patches.
   34/35 swapped). The CSM code calls it as `( rt, depth, const CViewSetup &, 5 x bool, bool )`; the body
   stores the six bools on the depth view at +0x9a0..+0x9a5. Declared as `UpdateCSMShadowDepthTexture`; the
   `viewrender.cpp` body in the patch is a placeholder that forwards to `UpdateShadowDepthTexture`.
+  Landed in bms-client-r2 (78ffcb35).
+
+## Session 5: bms-ccl-npc-weapons, `ccl-world-b-npc-weapons-codelights.patch`
+
+`newrenderer.h` now types the fields npc-weapons asked for (offsets checked against retail with
+compile-time asserts; `newLightPoint_t::Reset` 0x532d50 and `newLightSpot_t::Reset` 0x533000 are byte-exact
+with these types):
+
+- `newLightPoint_t` +0x8 `Vector m_vecOrigin` (the old `m_vecOrigin` at +0x18 is now `m_vecUnknown18`);
+  `newLightShadowFace_t` +0x20 `QAngle m_angAngles`, +0x2c `Vector m_vecOrigin`, +0x4c `Vector4D
+  m_vecUnknown4c` (retail initialises each through its own sub-object pointer, i.e. an inlined `Init()`).
+- `newLightSpot_t` is fully typed (origin, range, colour, `m_flMaxDist`, direction, outer/inner angle in
+  radians, `m_flUnknown4c`, `m_nUnknown60`, `m_Face`, cookie, quality level, `m_bDrawnThisFrame`).
+- `newCodeLight_Point_t` / `newCodeLight_Spot_t` (from retail `Reset` 0x68ea80 / 0x68e670): `float
+  m_flDieTime` (-1 after reset), two `newCodeLightFade_t { bool; float; float -FLT_MIN; float FLT_MAX }`,
+  seven ints, `int m_nLightStyle` (+0x7bc / +0x4b0), `m_nPoolIndex`.
+- Unchanged names: `m_nUnknown34[2]`, `m_flMaxDist`, `m_flRange`, `m_vecColor`, `m_bFaceEnabled`, `m_Faces`.
+
+The placeholder members `m_nUnknown08`, `m_nParams`, `m_Unknown77c` and `m_Unknown470` are gone, so
+`game/client/bms/bms_codelights.h` (bms-ccl-npc-weapons) needs the patch: its accessors return the typed
+members instead of casting. Checked: applies to bms-ccl-npc-weapons fd8a8cf2 and compiles against this
+header; the light TUs' numbers were not re-measured here. `CodeLightSetOrigin` and
+`CodeLightEnableShadows` keep their byte-offset face addressing (the induction-variable note), and
+`NewRendererUnknownd7f48` is untouched.

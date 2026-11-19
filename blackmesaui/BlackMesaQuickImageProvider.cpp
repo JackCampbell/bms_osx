@@ -18,17 +18,12 @@ static QImage ScaleToRequestedSize( const QImage &image, const QSize &requestedS
 	if ( !image.isNull() )
 	{
 		QSize scaledSize = image.size();
-		if ( requestedSize.width() > 0 )
-		{
-			if ( requestedSize.height() > 0 )
-				scaledSize = requestedSize;
-			else
-				scaledSize = QSize( requestedSize.width(), qMax( qRound( float( requestedSize.width() * image.height() ) / image.width() ), 1 ) );
-		}
+		if ( requestedSize.width() > 0 && requestedSize.height() > 0 )
+			scaledSize = requestedSize;
+		else if ( requestedSize.width() > 0 )
+			scaledSize = QSize( requestedSize.width(), qMax( 1, qRound( qreal( requestedSize.width() * image.height() ) / image.width() ) ) );
 		else if ( requestedSize.height() > 0 )
-		{
-			scaledSize = QSize( qMax( qRound( float( image.width() * requestedSize.height() ) / image.height() ), 1 ), requestedSize.height() );
-		}
+			scaledSize = QSize( qMax( 1, qRound( qreal( requestedSize.height() * image.width() ) / image.height() ) ), requestedSize.height() );
 
 		if ( scaledSize != image.size() )
 			return image.scaled( scaledSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation );
@@ -110,11 +105,11 @@ QImage BlackMesaQuickImageProvider::requestImage( const QString &id, QSize *size
 			if ( requestedSize.height() > 0 )
 				scaledSize = requestedSize;
 			else if ( imageSize.width() > 0 )
-				scaledSize = QSize( requestedSize.width(), qRound( float( imageSize.height() * requestedSize.width() ) / imageSize.width() ) );
+				scaledSize = QSize( requestedSize.width(), qRound( qreal( imageSize.height() * requestedSize.width() ) / imageSize.width() ) );
 		}
 		else if ( requestedSize.height() > 0 && imageSize.height() > 0 )
 		{
-			scaledSize = QSize( qRound( float( imageSize.width() * requestedSize.height() ) / imageSize.height() ), requestedSize.height() );
+			scaledSize = QSize( qRound( qreal( imageSize.width() * requestedSize.height() ) / imageSize.height() ), requestedSize.height() );
 		}
 
 		if ( scaledSize.isEmpty() )
