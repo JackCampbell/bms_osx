@@ -227,3 +227,11 @@ declares the extern locally until then.
 `CBM_MP_GameRules::GetOverrideBodyGroups` now returns `CCopyableUtlVector< SBodygroupOverride >`
 as `bms_player.cpp` already expects, and the base member at +0x138 is `CBasePlayer *m_pSpawningPlayer`
 (set to the player inside `FindSpawnSpot`, read by the teamplay `ArePlayersInSpawnPointPVS`).
+
+## Round 6: ragdoll manager header (for bms-cb-world-r2)
+
+`game/shared/bms/bms_ragdoll_manager.h` now declares `eBlackMesaRagdollType` and `IBlackMesaRagdollManager`
+(retail order from the manager's tables: 0 = generic, 1 = NPC, 2 = player; `RemoveRagdoll` returns `bool`) and
+`extern IBlackMesaRagdollManager *s_pBlackMesaRagdollManager;` (defined in `bms_ragdoll_manager.cpp`). Please replace the
+local copy in `bms_player.cpp` (the `TODO(decomp)` block around line 2207) with `#include "bms_ragdoll_manager.h"`;
+`BLACKMESA_RAGDOLL_PLAYER` keeps its value 2.
