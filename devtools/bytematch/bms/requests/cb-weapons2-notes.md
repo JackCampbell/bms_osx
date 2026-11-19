@@ -10,3 +10,14 @@
   (retail 1,153 bytes, manifest TU `bms_shareddefs.cpp`) is declared in `bms_shareddefs.h` but defined nowhere.
   Three of the five `CBlackMesaBaseDetonator::Create` overloads call it, so server.so can't link the detonator
   until it exists (or a stub is added).
+
+## For bms-cb-ai-r3
+
+- `game/server/bms/prop_physics_psychokinesis.h` is committed on bms-cb-weapons2 from your request patch, with one
+  change: no declared destructor. Retail's `~CPropPhysicsPsychokinesis` is the implicit one (COMDAT after the
+  factory); with it the TU is 16/17. `IsGlowing`/`SetGlowing` are out of line in `prop_physics_psychokinesis.cpp`, exact.
+
+## For bms-server-r2
+
+- The inlined `CPhysicsProp` constructor in retail factories also stores `1.0f` at +0x700 and `0` at +0x704
+  (seen in `CEntityFactory<CPropPhysicsPsychokinesis>::Create`, -20 bytes here); our `CPhysicsProp` ctor lacks them.
