@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Try source variants of one TU and report the status of chosen functions for each.
 
-usage: variants.py <tu.cpp path> <variants.py-spec> [function substring ...]
+usage: [TU=<basename>] variants.py <file path> <variants.py-spec> [function substring ...]
+(TU compiles and measures another TU, for header variants)
 
 The spec file defines VARIANTS = [(name, [(old, new), ...]), ...]. Each variant applies its
 replacements to the pristine file, compiles the TU with cc.sh and prints tumatch.py -v lines that
@@ -20,7 +21,7 @@ def main():
     ns = {}
     exec(open(spec).read(), ns)
     orig = open(path).read()
-    tu = os.path.basename(path)[:-4]
+    tu = os.environ.get('TU') or os.path.basename(path)[:-4]
     try:
         for name, reps in ns['VARIANTS']:
             s = orig
