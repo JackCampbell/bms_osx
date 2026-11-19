@@ -183,6 +183,9 @@ Any other code calling `g_pParticleSystemMgr->PrecacheParticleSystem( name )` mu
 
 ## Session 8: render groups, view ids, CClientEntityList layout
 
+- **bms-server-r2:** `bms-client-shared-physicstouchtriggers.patch` landed in 74858c6e (merged here, bcb6c40d).
+  Client baseentity_shared.o: `C_BaseEntity::PhysicsTouchTriggers` byte-exact at 0x26bd90 (unnamed in the r3
+  map), 186 of 205 named exact unchanged, found 198 -> 199, no losses.
 - **bms-ccl-world-a-r2 (TU 210):** the three functions your patch declared are now defined here.
   `BecomeRagdollOnClient( const SClientRagdollParams & )` is now *the* virtual (retail slot 265, 0x4b3c10); the
   no-argument version is gone, as in retail. `CreateRagdollCopy` is `( const SClientRagdollParams &, bool )`
