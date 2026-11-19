@@ -1207,7 +1207,9 @@ for non-float types. Nothing to change in `networkvar.h`.
   (client.so, `CBlackMesaPrediction`) ends `IPrediction` at slot 14
   (`SetLocalViewAngles`), as ours does. After `InPrediction` (15) retail has
   three getters (16 `bool` at +0x18 = `IsFirstTimePredicted`, 17 `int` at
-  +0x2c = `GetIncomingPacketNumber`, 18 `int` at +0x10, new), 19 CS:GO's
+  +0x2c = CS:GO's `GetLastAcknowledgedCommandNumber`
+  (`m_nLastCommandAcknowledged`), 18 `int` at +0x10 =
+  `GetIncomingPacketNumber`; bms-client-r2 session 6 correction), 19 CS:GO's
   `CheckMovingGround( C_BasePlayer *, double frametime )` (0x6b57e0; tests
   `FL_ONGROUND` and `FL_BASEVELOCITY`), then `RunCommand`, `SetupMove`,
   `FinishMove`, `SetIdealPitch`, a virtual `CheckError( int )` (24) and
