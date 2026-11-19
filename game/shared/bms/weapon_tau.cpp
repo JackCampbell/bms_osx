@@ -82,6 +82,7 @@ public:
 		StopWeaponSound( RELOAD );
 	}
 
+#ifndef CLIENT_DLL
 	virtual void	Precache( void )
 	{
 		PrecacheParticleSystem( "tau_fire" );
@@ -95,6 +96,7 @@ public:
 		PrecacheParticleSystem( "tau_wave" );
 		BaseClass::Precache();
 	}
+#endif
 
 	virtual int		GetWeaponID( void ) const;
 

@@ -485,7 +485,7 @@ public:
 		}
 		else
 		{
-			flAlpha = RemapVal( flAge, 0.9f, 2.5f, 1.0f, 0.0f );
+			flAlpha = flAge * -0.625f + 1.5625f;
 			if ( flAlpha <= 0.0f )
 			{
 				HideSelection();
@@ -681,9 +681,8 @@ private:
 
 	static Color FadeColor( const Color &clr, float flAlpha )
 	{
-		unsigned int nColor = clr.GetRawColor();
-		Color faded;
-		faded.SetRawColor( ( nColor & 0x00ffffff ) | ( (int)( ( nColor >> 24 ) * flAlpha ) << 24 ) );
+		Color faded = clr;
+		faded[3] = (unsigned int)faded[3] * flAlpha;
 		return faded;
 	}
 

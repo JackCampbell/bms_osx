@@ -165,11 +165,17 @@ bool CBlackMesaBaseWeaponIronSights::ToggleIronSights( void )
 		return false;
 
 #ifdef CLIENT_DLL
-	if ( ( InIronsights() || IronSightsEnabled() ) && !pPlayer->IsWeaponLowered() )
+	if ( !InIronsights() && !IronSightsEnabled() )
+		return false;
+
+	if ( pPlayer->IsWeaponLowered() )
+		return false;
+
+	{
 #else
 	if ( ( InIronsights() || IronSightsEnabled() ) && ( !pPlayer->IsZooming() || InIronsights() ) && !pPlayer->IsWeaponLowered() )
-#endif
 	{
+#endif
 		bool bMultiplayer = false;
 		if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
 			bMultiplayer = true;

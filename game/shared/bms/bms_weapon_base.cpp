@@ -108,7 +108,9 @@ BEGIN_PREDICTION_DATA( CBlackMesaBaseWeapon )
 #endif
 END_PREDICTION_DATA()
 
+#ifndef CLIENT_DLL
 ConVar sv_reload_point_enabled( "sv_reload_point_enabled", "1", FCVAR_CHEAT );
+#endif
 
 bool CBlackMesaBaseWeapon::ForceWeaponSwitch( void ) const
 {
