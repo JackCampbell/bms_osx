@@ -204,6 +204,8 @@ public:
 	bool HurtEntity( CBaseEntity *pOther, float damage );
 	int HurtAllTouchers( float dt );
 
+	void NavThink( void );
+
 	DECLARE_DATADESC();
 
 	float	m_flOriginalDamage;	// Damage as specified by the level designer.
@@ -226,6 +228,42 @@ public:
 	COutputEvent m_OnHurtPlayer;
 
 	CUtlVector<EHANDLE>	m_hurtEntities;
+};
+//
+//  Callback trigger
+//
+
+class CTriggerCallback : public CBaseTrigger
+{
+public:
+	DECLARE_CLASS( CTriggerCallback, CBaseTrigger );
+	DECLARE_DATADESC();
+	
+	virtual void Spawn( void );
+	virtual void StartTouch( CBaseEntity *pOther );
+
+	static CTriggerCallback *Create( const Vector &vecOrigin, const QAngle &vecAngles, const Vector &vecMins, const Vector &vecMaxs, CBaseEntity *pOwner, void (CBaseEntity::*pfnCallback)(CBaseEntity *) )
+	{
+		CTriggerCallback *pTrigger = (CTriggerCallback *) CreateEntityByName( "trigger_callback" );
+		if ( pTrigger == NULL )
+			return NULL;
+
+		UTIL_SetOrigin( pTrigger, vecOrigin );
+		pTrigger->SetAbsAngles( vecAngles );
+		UTIL_SetSize( pTrigger, vecMins, vecMaxs );
+
+		DispatchSpawn( pTrigger );
+
+		pTrigger->SetParent( (CBaseEntity *) pOwner );
+
+		// Save our callback function
+		pTrigger->m_pfnCallback = pfnCallback;
+
+		return pTrigger;
+	}
+
+private:
+	void (CBaseEntity::*m_pfnCallback)(CBaseEntity *);
 };
 
 bool IsTakingTriggerHurtDamageAtPoint( const Vector &vecPoint );

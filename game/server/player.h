@@ -519,6 +519,7 @@ public:
 	virtual void			GiveNamedItemPreSpawn( CBaseEntity *pItem, bool bForce );
 	virtual void			GiveNamedItemPostSpawn( CBaseEntity *pItem, bool bForce );
 	void					EnableControl(bool fControl);
+	void					SetDuckEnabled( bool bEnabled );
 	virtual void			CheckTrainUpdate( void );
 	void					AbortReload( void );
 
@@ -567,7 +568,7 @@ public:
 	virtual bool			ShouldAutoaim( void );
 	void					SetTargetInfo( Vector &vecSrc, float flDist );
 
-	void					SetViewEntity( CBaseEntity *pEntity );
+	void					SetViewEntity( CBaseEntity *pEntity, bool bShouldDrawPlayer = true );
 	CBaseEntity				*GetViewEntity( void ) { return m_hViewEntity; }
 
 	virtual void			ForceClientDllUpdate( void );  // Forces all client .dll specific data to be resent to client.
@@ -1355,6 +1356,11 @@ inline void CBasePlayer::SetTouchedPhysics( bool bTouch )
 inline bool CBasePlayer::TouchedPhysics( void )			
 { 
 	return m_touchedPhysObject; 
+}
+
+inline void CBasePlayer::SetDuckEnabled( bool bEnabled ) 
+{ 
+	m_bDuckEnabled = bEnabled; 
 }
 
 
