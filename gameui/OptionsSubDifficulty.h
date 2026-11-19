@@ -21,7 +21,7 @@ class COptionsSubDifficulty : public vgui::PropertyPage
 	DECLARE_CLASS_SIMPLE( COptionsSubDifficulty, vgui::PropertyPage );
 
 public:
-	COptionsSubDifficulty(vgui::Panel *parent);
+	COptionsSubDifficulty(vgui::Panel *parent, const char *name);
 
 	virtual void OnResetData();
 	virtual void OnApplyChanges();
@@ -32,6 +32,9 @@ private:
 	vgui::RadioButton *m_pEasyRadio;
 	vgui::RadioButton *m_pNormalRadio;
 	vgui::RadioButton *m_pHardRadio;
+	vgui::RadioButton *m_pPuzzle1Radio;
+	vgui::RadioButton *m_pPuzzle2Radio;
+	vgui::RadioButton *m_pPuzzle3Radio;
 };
 
 

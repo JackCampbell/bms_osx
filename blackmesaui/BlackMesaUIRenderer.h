@@ -1,35 +1,79 @@
-// BlackMesaUIRenderer: skeleton generated from retail BlackMesaUI.so (build 26713286) by
-// devtools/bytematch/bms/ui/bmui_skeleton.py. Return types are unknown (Itanium names omit them).
-// sizeof 60 (operator new), bases: QObject @0
+#ifndef BLACKMESAUIRENDERER_H
+#define BLACKMESAUIRENDERER_H
 
+#include <QObject>
+#include <QWaitCondition>
+#include <QMutex>
+#include <QSharedPointer>
+#include <qopengl.h>
+
+class QOpenGLContext;
+class QOffscreenSurface;
+class QQuickWindow;
+class QQuickRenderControl;
+class QOpenGLShaderProgram;
+class QMutexLocker;
+class IProxyUIEngineClient;
+
+// Runs the Qt Quick scene graph's sync and render phases on the render thread, then blits the
+// result into the engine's shareable texture (see Qt's examples/quick/rendercontrol).
 class BlackMesaUIRenderer : public QObject
 {
 	Q_OBJECT
 public:
-	// vtable 0 (offset_to_top 0), 13 slots
-	//  [0] BlackMesaUIRenderer::metaObject() const
-	//  [1] BlackMesaUIRenderer::qt_metacast(char const*)
-	//  [2] BlackMesaUIRenderer::qt_metacall(QMetaObject::Call, int, void**)
-	//  [3] BlackMesaUIRenderer::~BlackMesaUIRenderer()
-	//  [4] BlackMesaUIRenderer::~BlackMesaUIRenderer()
-	//  [5] BlackMesaUIRenderer::event(QEvent*)
-	//  [6] import
-	//  [7] import
-	//  [8] import
-	//  [9] import
-	//  [10] import
-	//  [11] import
-	//  [12] import
-	/*ret*/ requestInitialization(IProxyUIEngineClient*);	// 0x115a0 103 B
-	/*ret*/ requestRender();	// 0x11610 96 B
-	/*ret*/ requestCleanup();	// 0x11670 96 B
-	/*ret*/ initialize();	// 0x116d0 72 B
-	/*ret*/ cleanup();	// 0x11720 723 B
-	/*ret*/ ensureInternalFramebufferObject();	// 0x11a00 975 B
-	/*ret*/ ensureExternalFramebufferObject();	// 0x11dd0 573 B
-	/*ret*/ aboutToQuit();	// 0x12010 69 B
-	/*ret*/ render(QMutexLocker*);	// 0x12060 1797 B
-	virtual /*ret*/ event(QEvent*);	// 0x12770 220 B
-	virtual /*ret*/ ~BlackMesaUIRenderer();	// 0x2f2f0 130 B
-	virtual /*ret*/ ~BlackMesaUIRenderer();	// 0x2f380 136 B
+	void requestInitialization( IProxyUIEngineClient *pEngineClient );
+	void requestRender();
+	void requestCleanup();
+
+	QWaitCondition *cond() { return &m_cond; }
+	QMutex *mutex() { return &m_mutex; }
+
+	void setContext( QOpenGLContext *pContext ) { m_context = pContext; }
+	void setSurface( QOffscreenSurface *pSurface ) { m_surface = pSurface; }
+	void setQuickWindow( QQuickWindow *pQuickWindow ) { m_quickWindow = pQuickWindow; }
+	void setRenderControl( QQuickRenderControl *pRenderControl ) { m_renderControl = pRenderControl; }
+
+	int width() const { return m_width; }
+	int height() const { return m_height; }
+	void setExternalTexture( GLuint texture, int width, int height )
+	{
+		m_externalTexture = texture;
+		m_width = width;
+		m_height = height;
+	}
+
+	void aboutToQuit();
+
+private:
+	bool event( QEvent *e ) Q_DECL_OVERRIDE;
+	void initialize();
+	void cleanup();
+	bool ensureInternalFramebufferObject();
+	bool ensureExternalFramebufferObject();
+	void render( QMutexLocker *lock );
+
+	QWaitCondition m_cond;
+	QMutex m_mutex;
+	QOpenGLContext *m_context = nullptr;
+	QOffscreenSurface *m_surface = nullptr;
+	QQuickWindow *m_quickWindow = nullptr;
+	QQuickRenderControl *m_renderControl = nullptr;
+	int m_width = 0;
+	int m_height = 0;
+	IProxyUIEngineClient *m_pEngineClient = nullptr;
+	GLuint m_internalTexture = 0;
+	GLuint m_externalTexture = 0;
+	GLuint m_internalRenderbuffer = 0;
+	GLuint m_externalRenderbuffer = 0;
+	GLuint m_internalFramebuffer = 0;
+	GLuint m_externalFramebuffer = 0;
+	QSharedPointer<QOpenGLShaderProgram> m_blitProgram;
+	GLuint m_lastExternalTexture = 0;
+	int m_internalWidth = 0;
+	int m_internalHeight = 0;
+	QMutex m_quitMutex;
+	bool m_bNeedsBlitProgram = true;
+	bool m_quit = false;
 };
+
+#endif // BLACKMESAUIRENDERER_H

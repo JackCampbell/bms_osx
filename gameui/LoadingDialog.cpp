@@ -21,6 +21,10 @@
 #include <vgui_controls/HTML.h>
 #include <vgui_controls/RichText.h>
 #include "tier0/icommandline.h"
+#include "tier1/convar.h"
+#include "tier1/utlstring.h"
+#include "filesystem.h"
+#include "KeyValues.h"
 
 #include "GameUI_Interface.h"
 #include "ModInfo.h"
@@ -36,6 +40,7 @@ using namespace vgui;
 //-----------------------------------------------------------------------------
 CLoadingDialog::CLoadingDialog( vgui::Panel *parent ) : Frame(parent, "LoadingDialog")
 {
+	SetScheme( "ClientScheme" );
 	SetDeleteSelfOnClose(true);
 
 	// Use console style
@@ -54,6 +59,16 @@ CLoadingDialog::CLoadingDialog( vgui::Panel *parent ) : Frame(parent, "LoadingDi
 	m_flSecondaryProgress = 0.0f;
 	m_flLastSecondaryProgressUpdateTime = 0.0f;
 	m_flSecondaryProgressStartTime = 0.0f;
+
+	m_pHeaderPanel = new Panel( this, "BlackMesaHeaderPanel" );
+	m_pFooterPanel = new Panel( this, "BlackMesaFooterPanel" );
+	m_pLogo = new ImagePanel( this, "BlackMesaLogo" );
+	m_pMapImage = new ImagePanel( this, "BlackMesaLoadingDialogMapImage" );
+	m_pMapNameLabel = new Label( this, "BlackMesaFooterMapNameLabel", "N/A" );
+	m_pMapPlayerCountLabel = new Label( this, "BlackMesaFooterMapPlayerCountLabel", "N/A" );
+	m_pMapDescriptionLabel = new Label( this, "BlackMesaFooterMapDescriptionLabel", "N/A" );
+	m_pTipHeaderLabel = new Label( this, "BlackMesaFooterTipHeaderLabel", "N/A" );
+	m_pTipDescriptionLabel = new Label( this, "BlackMesaFooterTipDescriptionLabel", "N/A" );
 
 	m_pProgress = new ProgressBar( this, "Progress" );
 	m_pProgress2 = new ProgressBar( this, "Progress2" );
@@ -76,6 +91,7 @@ CLoadingDialog::CLoadingDialog( vgui::Panel *parent ) : Frame(parent, "LoadingDi
 	SetCloseButtonVisible( false );
 	SetSizeable( false );
 	SetMoveable( false );
+	SetProportional( true );
 
 	if ( m_bConsoleStyle )
 	{
@@ -101,6 +117,8 @@ CLoadingDialog::CLoadingDialog( vgui::Panel *parent ) : Frame(parent, "LoadingDi
 	}
 
 	SetupControlSettings( false );
+
+	m_bLevelNameSet = false;
 }
 
 //-----------------------------------------------------------------------------
@@ -666,4 +684,147 @@ extern vgui::DHANDLE<CLoadingDialog> g_hLoadingDialog;
 CLoadingDialog *LoadingDialog()
 {
 	return g_hLoadingDialog.Get();
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: name of a random subkey
+//-----------------------------------------------------------------------------
+const char *CLoadingDialog::GetRandomKeyName( KeyValues *pKeyValues )
+{
+	if ( !pKeyValues )
+		return NULL;
+
+	CUtlVector< const char * > names;
+	for ( KeyValues *pKey = pKeyValues->GetFirstSubKey(); pKey; pKey = pKey->GetNextKey() )
+	{
+		names.AddToTail( pKey->GetName() );
+	}
+
+	return names[ RandomInt( 0, names.Count() - 1 ) ];
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: per-level loading screen (map image, name, description) and a random tip
+//-----------------------------------------------------------------------------
+void CLoadingDialog::SetLevelName( const char *pszLevelName )
+{
+	if ( !pszLevelName || m_bLevelNameSet )
+		return;
+
+	if ( engine->GetMaxClients() <= 1 )
+		return;
+
+	ConVarRef bm_loading_screen_index( "bm_loading_screen_index", true );
+	if ( bm_loading_screen_index.IsValid() )
+	{
+		bm_loading_screen_index.SetValue( "0" );
+	}
+
+	InvalidateLayout( true, true );
+
+	KeyValues *pMapData = new KeyValues( "LoadingScreenData" );
+	CUtlString strMapFile = CUtlString( "" ) + "maps/" + pszLevelName + ".txt";
+	if ( pMapData && pMapData->LoadFromFile( g_pFullFileSystem, strMapFile.Get(), NULL, true ) )
+	{
+		DevMsg( 1, "[GAMEUI]: Loading map information for %s\n", pszLevelName );
+
+		m_pMapNameLabel->SetText( pMapData->GetString( "name", pszLevelName ) );
+		m_pMapNameLabel->SetEnabled( true );
+		m_pMapNameLabel->SetVisible( true );
+		m_pMapPlayerCountLabel->SetText( pMapData->GetString( "players", "32" ) );
+		m_pMapPlayerCountLabel->SetVisible( true );
+
+		KeyValues *pImages = pMapData->FindKey( "Images" );
+		if ( pImages )
+		{
+			const char *pszImageKey = GetRandomKeyName( pImages );
+			KeyValues *pImage = pImages->FindKey( pszImageKey );
+			if ( pImage )
+			{
+				const char *pszImage = pImage->GetString( NULL, "" );
+				if ( pszImage )
+				{
+					int screenWide, screenTall;
+					vgui::surface()->GetScreenSize( screenWide, screenTall );
+					float flAspect = (float)screenWide / (float)screenTall;
+
+					const char *pszSuffix;
+					if ( flAspect > 1.77 && flAspect < 1.78 )
+					{
+						pszSuffix = "_widescreen";
+					}
+					else
+					{
+						pszSuffix = ( flAspect == 1.6f ) ? "_widescreen_16_10" : "";
+					}
+
+					CUtlString strImage = CUtlString( "" ) + pszImage + pszSuffix;
+					m_pMapImage->SetImage( strImage.Get() );
+					m_pMapImage->SetVisible( true );
+
+					if ( bm_loading_screen_index.IsValid() )
+					{
+						bm_loading_screen_index.SetValue( pszImageKey );
+					}
+				}
+			}
+		}
+
+		KeyValues *pDescriptions = pMapData->FindKey( "Descriptions" );
+		if ( pDescriptions )
+		{
+			KeyValues *pDescription = pDescriptions->FindKey( GetRandomKeyName( pDescriptions ) );
+			if ( pDescription )
+			{
+				const char *pszDescription = pDescription->GetString( NULL, "" );
+				if ( pszDescription )
+				{
+					m_pMapDescriptionLabel->SetText( pszDescription );
+					m_pMapDescriptionLabel->SetWrap( true );
+					m_pMapDescriptionLabel->SetVisible( true );
+				}
+			}
+		}
+
+		pMapData->deleteThis();
+		m_bLevelNameSet = true;
+	}
+
+	KeyValues *pTipData = new KeyValues( "LoadingScreenData" );
+	if ( pTipData && pTipData->LoadFromFile( g_pFullFileSystem, "resource/gameui_loading_screen.txt", NULL, true ) )
+	{
+		KeyValues *pTips = pTipData->FindKey( "Tips" );
+		if ( pTips )
+		{
+			ConVarRef bm_loading_screen_hint_title( "bm_loading_screen_hint_title", true );
+			ConVarRef bm_loading_screen_hint_body( "bm_loading_screen_hint_body", true );
+
+			const char *pszTipTitle = GetRandomKeyName( pTips );
+			KeyValues *pTip = pTips->FindKey( pszTipTitle );
+			if ( pTip )
+			{
+				const char *pszTipBody = pTip->GetString( "description", "" );
+				if ( pszTipBody )
+				{
+					m_pTipHeaderLabel->SetText( pszTipTitle );
+					m_pTipDescriptionLabel->SetWrap( true );
+					m_pTipHeaderLabel->SetVisible( true );
+					m_pTipDescriptionLabel->SetText( pszTipBody );
+					m_pTipDescriptionLabel->SetWrap( true );
+					m_pTipDescriptionLabel->SetVisible( true );
+
+					if ( bm_loading_screen_hint_title.IsValid() )
+					{
+						bm_loading_screen_hint_title.SetValue( pszTipTitle );
+					}
+					if ( bm_loading_screen_hint_body.IsValid() )
+					{
+						bm_loading_screen_hint_body.SetValue( pszTipBody );
+					}
+				}
+			}
+		}
+
+		pTipData->deleteThis();
+	}
 }
