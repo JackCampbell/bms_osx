@@ -1,6 +1,6 @@
 diff -ru a/materialsystem/stdshaders/Downsample.cpp b/materialsystem/stdshaders/Downsample.cpp
---- a/materialsystem/stdshaders/Downsample.cpp	2026-11-19 02:29:17
-+++ b/materialsystem/stdshaders/Downsample.cpp	2026-11-19 02:29:17
+--- a/materialsystem/stdshaders/Downsample.cpp	2026-11-19 02:43:05
++++ b/materialsystem/stdshaders/Downsample.cpp	2026-11-19 02:43:05
 @@ -105,8 +105,8 @@
  			if ( bNewVer )
  			{
@@ -13,8 +13,8 @@ diff -ru a/materialsystem/stdshaders/Downsample.cpp b/materialsystem/stdshaders/
  				pShaderAPI->SetPixelShaderConstant( 8, vOffsets, 2 );
  
 diff -ru a/materialsystem/stdshaders/cable_dx9.cpp b/materialsystem/stdshaders/cable_dx9.cpp
---- a/materialsystem/stdshaders/cable_dx9.cpp	2026-11-19 02:29:17
-+++ b/materialsystem/stdshaders/cable_dx9.cpp	2026-11-19 02:29:17
+--- a/materialsystem/stdshaders/cable_dx9.cpp	2026-11-19 02:43:05
++++ b/materialsystem/stdshaders/cable_dx9.cpp	2026-11-19 02:43:05
 @@ -239,7 +239,7 @@
  
  					GPU_GBufferState_t state = pShaderAPI->GetGBufferState();
@@ -25,8 +25,8 @@ diff -ru a/materialsystem/stdshaders/cable_dx9.cpp b/materialsystem/stdshaders/c
  					float vGBufferParams[4];
  					vGBufferParams[0] = 0.694f;
 diff -ru a/materialsystem/stdshaders/copyshader.cpp b/materialsystem/stdshaders/copyshader.cpp
---- a/materialsystem/stdshaders/copyshader.cpp	2026-11-19 02:29:17
-+++ b/materialsystem/stdshaders/copyshader.cpp	2026-11-19 02:29:17
+--- a/materialsystem/stdshaders/copyshader.cpp	2026-11-19 02:43:05
++++ b/materialsystem/stdshaders/copyshader.cpp	2026-11-19 02:43:05
 @@ -100,7 +100,7 @@
  			BindTexture( SHADER_SAMPLER0, pShaderAPI->GetGBufferTexDepth(), 0 );
  
@@ -37,8 +37,8 @@ diff -ru a/materialsystem/stdshaders/copyshader.cpp b/materialsystem/stdshaders/
  		Draw();
  	}
 diff -ru a/materialsystem/stdshaders/csmshadowbuffer.cpp b/materialsystem/stdshaders/csmshadowbuffer.cpp
---- a/materialsystem/stdshaders/csmshadowbuffer.cpp	2026-11-19 02:29:17
-+++ b/materialsystem/stdshaders/csmshadowbuffer.cpp	2026-11-19 02:29:17
+--- a/materialsystem/stdshaders/csmshadowbuffer.cpp	2026-11-19 02:43:05
++++ b/materialsystem/stdshaders/csmshadowbuffer.cpp	2026-11-19 02:43:05
 @@ -78,7 +78,7 @@
  		{
  			ITexture *pDepthTextureAtlas = NULL;
@@ -49,8 +49,8 @@ diff -ru a/materialsystem/stdshaders/csmshadowbuffer.cpp b/materialsystem/stdsha
  			if ( g_pHardwareConfig->GetDXSupportLevel() > 94 )
  			{
 diff -ru a/materialsystem/stdshaders/depthcopy.cpp b/materialsystem/stdshaders/depthcopy.cpp
---- a/materialsystem/stdshaders/depthcopy.cpp	2026-11-19 02:29:17
-+++ b/materialsystem/stdshaders/depthcopy.cpp	2026-11-19 02:29:17
+--- a/materialsystem/stdshaders/depthcopy.cpp	2026-11-19 02:43:05
++++ b/materialsystem/stdshaders/depthcopy.cpp	2026-11-19 02:43:05
 @@ -68,7 +68,7 @@
  			BindTexture( SHADER_SAMPLER0, pShaderAPI->GetGBufferTexDepth(), 0 );
  
@@ -61,8 +61,8 @@ diff -ru a/materialsystem/stdshaders/depthcopy.cpp b/materialsystem/stdshaders/d
  			pShaderAPI->SetAutoConstantsEnabledDisabled( true );
  		}
 diff -ru a/materialsystem/stdshaders/grblur.cpp b/materialsystem/stdshaders/grblur.cpp
---- a/materialsystem/stdshaders/grblur.cpp	2026-11-19 02:29:17
-+++ b/materialsystem/stdshaders/grblur.cpp	2026-11-19 02:29:17
+--- a/materialsystem/stdshaders/grblur.cpp	2026-11-19 02:43:05
++++ b/materialsystem/stdshaders/grblur.cpp	2026-11-19 02:43:05
 @@ -63,7 +63,7 @@
  			SET_DYNAMIC_VERTEX_SHADER( grblur_vs30 );
  
@@ -73,8 +73,8 @@ diff -ru a/materialsystem/stdshaders/grblur.cpp b/materialsystem/stdshaders/grbl
  
  			BindTexture( SHADER_SAMPLER0, pShaderAPI->GetGodRayMask(), 0 );
 diff -ru a/materialsystem/stdshaders/grfinal.cpp b/materialsystem/stdshaders/grfinal.cpp
---- a/materialsystem/stdshaders/grfinal.cpp	2026-11-19 02:29:17
-+++ b/materialsystem/stdshaders/grfinal.cpp	2026-11-19 02:29:17
+--- a/materialsystem/stdshaders/grfinal.cpp	2026-11-19 02:43:05
++++ b/materialsystem/stdshaders/grfinal.cpp	2026-11-19 02:43:05
 @@ -72,7 +72,7 @@
  			SET_DYNAMIC_VERTEX_SHADER( grfinal_vs30 );
  
@@ -85,8 +85,8 @@ diff -ru a/materialsystem/stdshaders/grfinal.cpp b/materialsystem/stdshaders/grf
  
  			BindTexture( SHADER_SAMPLER0, pShaderAPI->GetGodRayBackBuffer(), 0 );
 diff -ru a/materialsystem/stdshaders/lightmapped_4wayblend_dx9_helper.cpp b/materialsystem/stdshaders/lightmapped_4wayblend_dx9_helper.cpp
---- a/materialsystem/stdshaders/lightmapped_4wayblend_dx9_helper.cpp	2026-11-19 02:29:17
-+++ b/materialsystem/stdshaders/lightmapped_4wayblend_dx9_helper.cpp	2026-11-19 02:29:17
+--- a/materialsystem/stdshaders/lightmapped_4wayblend_dx9_helper.cpp	2026-11-19 02:43:06
++++ b/materialsystem/stdshaders/lightmapped_4wayblend_dx9_helper.cpp	2026-11-19 02:43:06
 @@ -833,7 +833,7 @@
  			{
  				DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER15, pDepthTextureAtlas, 0 );
@@ -97,8 +97,8 @@ diff -ru a/materialsystem/stdshaders/lightmapped_4wayblend_dx9_helper.cpp b/mate
  				bCSMEnabled = true;
  			}
 diff -ru a/materialsystem/stdshaders/lightmappedgeneric_dx9_helper.cpp b/materialsystem/stdshaders/lightmappedgeneric_dx9_helper.cpp
---- a/materialsystem/stdshaders/lightmappedgeneric_dx9_helper.cpp	2026-11-19 02:29:17
-+++ b/materialsystem/stdshaders/lightmappedgeneric_dx9_helper.cpp	2026-11-19 02:29:17
+--- a/materialsystem/stdshaders/lightmappedgeneric_dx9_helper.cpp	2026-11-19 02:43:06
++++ b/materialsystem/stdshaders/lightmappedgeneric_dx9_helper.cpp	2026-11-19 02:43:06
 @@ -1024,7 +1024,7 @@
  				if ( pDepthTextureAtlas )
  				{
@@ -109,8 +109,8 @@ diff -ru a/materialsystem/stdshaders/lightmappedgeneric_dx9_helper.cpp b/materia
  				else
  				{
 diff -ru a/materialsystem/stdshaders/skin_dx9_helper.cpp b/materialsystem/stdshaders/skin_dx9_helper.cpp
---- a/materialsystem/stdshaders/skin_dx9_helper.cpp	2026-11-19 02:29:17
-+++ b/materialsystem/stdshaders/skin_dx9_helper.cpp	2026-11-19 02:29:17
+--- a/materialsystem/stdshaders/skin_dx9_helper.cpp	2026-11-19 02:43:06
++++ b/materialsystem/stdshaders/skin_dx9_helper.cpp	2026-11-19 02:43:06
 @@ -754,12 +754,12 @@
  					pShader->BindTexture( SHADER_SAMPLER15, pDepthTextureAtlas, -1 );
  					if ( !nCSMDerred )
@@ -127,8 +127,17 @@ diff -ru a/materialsystem/stdshaders/skin_dx9_helper.cpp b/materialsystem/stdsha
  					}
  				}
 diff -ru a/materialsystem/stdshaders/vertexlitgeneric_dx9_helper.cpp b/materialsystem/stdshaders/vertexlitgeneric_dx9_helper.cpp
---- a/materialsystem/stdshaders/vertexlitgeneric_dx9_helper.cpp	2026-11-19 02:29:17
-+++ b/materialsystem/stdshaders/vertexlitgeneric_dx9_helper.cpp	2026-11-19 02:29:17
+--- a/materialsystem/stdshaders/vertexlitgeneric_dx9_helper.cpp	2026-11-19 02:43:06
++++ b/materialsystem/stdshaders/vertexlitgeneric_dx9_helper.cpp	2026-11-19 02:43:06
+@@ -1340,7 +1340,7 @@
+ 		{
+ 			lightState.m_bStaticLightVertex = false;
+ 			lightState.m_bStaticLightTexel = true;
+-			lightState.m_bCascadedShadowMapping = true;
++			lightState.m_bStaticLight = true;
+ 			
+ 			// Usual case, not debugging.
+ 			if (!bHasMatLuxel)
 @@ -1443,12 +1443,12 @@
  						DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER15, pDepthTextureAtlas, 0 );
  						if ( !nCSMDerred )
@@ -144,6 +153,24 @@ diff -ru a/materialsystem/stdshaders/vertexlitgeneric_dx9_helper.cpp b/materials
  							DynamicCmdsOut.SetPixelShaderConstant( 66, vCascadeParams.Base(), 1 );
  						}
  					}
+@@ -1504,7 +1504,7 @@
+ 			{
+ 				lightState.m_bAmbientLight = true;
+ 				lightState.m_bStaticLightVertex = false;
+-				lightState.m_bCascadedShadowMapping = false;
++				lightState.m_bStaticLight = false;
+ 				lightState.m_nNumLights = 0;
+ 				nCSMMode = 0;
+ 				nCSMDerred = 0;
+@@ -1521,7 +1521,7 @@
+ 				bool bUseStaticControlFlow = g_pHardwareConfig->SupportsStaticControlFlow();
+ 
+ 				DECLARE_DYNAMIC_VERTEX_SHADER( vertexlit_and_unlit_generic_vs20 );
+-				SET_DYNAMIC_VERTEX_SHADER_COMBO( DYNAMIC_LIGHT, lightState.HasDynamicLight() && !lightState.m_bCascadedShadowMapping );
++				SET_DYNAMIC_VERTEX_SHADER_COMBO( DYNAMIC_LIGHT, lightState.HasDynamicLight() && !lightState.m_bStaticLight );
+ 				SET_DYNAMIC_VERTEX_SHADER_COMBO( STATIC_LIGHT_VERTEX,  lightState.m_bStaticLightVertex  ? 1 : 0 );
+ 				SET_DYNAMIC_VERTEX_SHADER_COMBO( STATIC_LIGHT_LIGHTMAP, lightState.m_bStaticLightTexel ? 1 : 0);
+ 				SET_DYNAMIC_VERTEX_SHADER_COMBO( DOWATERFOG,  fogIndex );
 @@ -1572,12 +1572,12 @@
  						DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER15, pDepthTextureAtlas, 0 );
  						if ( !nCSMDerred )
@@ -159,6 +186,15 @@ diff -ru a/materialsystem/stdshaders/vertexlitgeneric_dx9_helper.cpp b/materials
  							DynamicCmdsOut.SetPixelShaderConstant( 66, vCascadeParams.Base(), 1 );
  						}
  					}
+@@ -1608,7 +1608,7 @@
+ 				}
+ 
+ 				DECLARE_DYNAMIC_VERTEX_SHADER( vertexlit_and_unlit_generic_vs30 );
+-				SET_DYNAMIC_VERTEX_SHADER_COMBO( DYNAMIC_LIGHT, lightState.HasDynamicLight() && !lightState.m_bCascadedShadowMapping );
++				SET_DYNAMIC_VERTEX_SHADER_COMBO( DYNAMIC_LIGHT, lightState.HasDynamicLight() && !lightState.m_bStaticLight );
+ 				SET_DYNAMIC_VERTEX_SHADER_COMBO( STATIC_LIGHT_VERTEX,  lightState.m_bStaticLightVertex  ? 1 : 0 );
+ 				SET_DYNAMIC_VERTEX_SHADER_COMBO( STATIC_LIGHT_LIGHTMAP,  lightState.m_bStaticLightTexel  ? 1 : 0 );
+ 				SET_DYNAMIC_VERTEX_SHADER_COMBO( DOWATERFOG,  fogIndex );
 @@ -2309,7 +2309,7 @@
  			{
  				DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER15, pDepthTextureAtlas, 0 );
@@ -169,8 +205,8 @@ diff -ru a/materialsystem/stdshaders/vertexlitgeneric_dx9_helper.cpp b/materials
  				DynamicCmdsOut.SetPixelShaderConstant( 66, vCascadeParams.Base(), 1 );
  			}
 diff -ru a/materialsystem/stdshaders/xbownewscope_gather.cpp b/materialsystem/stdshaders/xbownewscope_gather.cpp
---- a/materialsystem/stdshaders/xbownewscope_gather.cpp	2026-11-19 02:29:17
-+++ b/materialsystem/stdshaders/xbownewscope_gather.cpp	2026-11-19 02:29:17
+--- a/materialsystem/stdshaders/xbownewscope_gather.cpp	2026-11-19 02:43:06
++++ b/materialsystem/stdshaders/xbownewscope_gather.cpp	2026-11-19 02:43:06
 @@ -71,7 +71,7 @@
  			BindTexture( SHADER_SAMPLER2, pShaderAPI->GetGodRayBlur(), 0 );
  

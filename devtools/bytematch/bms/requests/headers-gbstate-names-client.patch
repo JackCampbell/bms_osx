@@ -1,6 +1,6 @@
 diff -ru a/game/client/newpostprocess.cpp b/game/client/newpostprocess.cpp
---- a/game/client/newpostprocess.cpp	2026-11-19 02:29:17
-+++ b/game/client/newpostprocess.cpp	2026-11-19 02:29:17
+--- a/game/client/newpostprocess.cpp	2026-11-19 02:43:07
++++ b/game/client/newpostprocess.cpp	2026-11-19 02:43:07
 @@ -1316,7 +1316,7 @@
  				m_GodRayState.m_flOuterWidth = m_GodRayState.m_flRadius - pRays->m_flDiskInnerSizePercent * m_GodRayState.m_flRadius;
  			}
@@ -45,8 +45,8 @@ diff -ru a/game/client/newpostprocess.cpp b/game/client/newpostprocess.cpp
  			pRenderContext->SetGodRayBackBuffer( m_Texture48c );
  			pRenderContext->SetGodRayMask( m_Texture6f4 );
 diff -ru a/game/client/newrenderer.cpp b/game/client/newrenderer.cpp
---- a/game/client/newrenderer.cpp	2026-11-19 02:29:17
-+++ b/game/client/newrenderer.cpp	2026-11-19 02:29:17
+--- a/game/client/newrenderer.cpp	2026-11-19 02:43:07
++++ b/game/client/newrenderer.cpp	2026-11-19 02:43:07
 @@ -358,14 +358,14 @@
  
  void CNewRenderer::EnableGBuffer()

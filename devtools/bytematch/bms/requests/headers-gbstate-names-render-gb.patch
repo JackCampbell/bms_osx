@@ -1,6 +1,6 @@
 diff -ru a/materialsystem/stdshaders/gb4way.cpp b/materialsystem/stdshaders/gb4way.cpp
---- a/materialsystem/stdshaders/gb4way.cpp	2026-11-19 02:29:16
-+++ b/materialsystem/stdshaders/gb4way.cpp	2026-11-19 02:29:16
+--- a/materialsystem/stdshaders/gb4way.cpp	2026-11-19 02:43:03
++++ b/materialsystem/stdshaders/gb4way.cpp	2026-11-19 02:43:03
 @@ -763,7 +763,7 @@
  			if ( pDepthTextureAtlas )
  			{
@@ -11,8 +11,8 @@ diff -ru a/materialsystem/stdshaders/gb4way.cpp b/materialsystem/stdshaders/gb4w
  			}
  		}
 diff -ru a/materialsystem/stdshaders/gbbrush.cpp b/materialsystem/stdshaders/gbbrush.cpp
---- a/materialsystem/stdshaders/gbbrush.cpp	2026-11-19 02:29:16
-+++ b/materialsystem/stdshaders/gbbrush.cpp	2026-11-19 02:29:16
+--- a/materialsystem/stdshaders/gbbrush.cpp	2026-11-19 02:43:03
++++ b/materialsystem/stdshaders/gbbrush.cpp	2026-11-19 02:43:03
 @@ -902,7 +902,7 @@
  			if ( pDepthTextureAtlas )
  			{
@@ -23,8 +23,8 @@ diff -ru a/materialsystem/stdshaders/gbbrush.cpp b/materialsystem/stdshaders/gbb
  			else
  			{
 diff -ru a/materialsystem/stdshaders/gblight.cpp b/materialsystem/stdshaders/gblight.cpp
---- a/materialsystem/stdshaders/gblight.cpp	2026-11-19 02:29:16
-+++ b/materialsystem/stdshaders/gblight.cpp	2026-11-19 02:29:16
+--- a/materialsystem/stdshaders/gblight.cpp	2026-11-19 02:43:03
++++ b/materialsystem/stdshaders/gblight.cpp	2026-11-19 02:43:03
 @@ -124,7 +124,7 @@
  
  			int tempSHADOW_FILTER_QUALITY = 0;
@@ -48,8 +48,8 @@ diff -ru a/materialsystem/stdshaders/gblight.cpp b/materialsystem/stdshaders/gbl
  			BindTexture( SHADER_SAMPLER0, pShaderAPI->GetGBufferTexDepth(), 0 );
  			BindTexture( SHADER_SAMPLER1, pShaderAPI->GetGBufferTexNormal(), 0 );
 diff -ru a/materialsystem/stdshaders/gbprop.cpp b/materialsystem/stdshaders/gbprop.cpp
---- a/materialsystem/stdshaders/gbprop.cpp	2026-11-19 02:29:16
-+++ b/materialsystem/stdshaders/gbprop.cpp	2026-11-19 02:29:16
+--- a/materialsystem/stdshaders/gbprop.cpp	2026-11-19 02:43:03
++++ b/materialsystem/stdshaders/gbprop.cpp	2026-11-19 02:43:04
 @@ -389,7 +389,7 @@
  
  		GPU_GBufferState_t state = pShaderAPI->GetGBufferState();
@@ -59,6 +59,15 @@ diff -ru a/materialsystem/stdshaders/gbprop.cpp b/materialsystem/stdshaders/gbpr
  			flHalfLambert = 64.0f;
  		float vGBufferParams[4];
  		vGBufferParams[0] = 0.694f;
+@@ -1029,7 +1029,7 @@
+ 			lightState.m_bAmbientLight = true;
+ 			bCSMEnabled = false;
+ 			lightState.m_bStaticLightVertex = false;
+-			lightState.m_bCascadedShadowMapping = false;
++			lightState.m_bStaticLight = false;
+ 			lightState.m_nNumLights = 0;
+ 		}
+ 
 @@ -1056,10 +1056,10 @@
  				if ( r_bakedvertexlit_version.GetInt() == 1 )
  					flLightScale = 0.33333334f;
@@ -75,8 +84,17 @@ diff -ru a/materialsystem/stdshaders/gbprop.cpp b/materialsystem/stdshaders/gbpr
  				if ( flMax > 4.0f && nVertexShaderStaticLightingVariant != 2 )
  				{
 diff -ru a/materialsystem/stdshaders/gbprop_debug.cpp b/materialsystem/stdshaders/gbprop_debug.cpp
---- a/materialsystem/stdshaders/gbprop_debug.cpp	2026-11-19 02:29:16
-+++ b/materialsystem/stdshaders/gbprop_debug.cpp	2026-11-19 02:29:16
+--- a/materialsystem/stdshaders/gbprop_debug.cpp	2026-11-19 02:43:04
++++ b/materialsystem/stdshaders/gbprop_debug.cpp	2026-11-19 02:43:04
+@@ -967,7 +967,7 @@
+ 			lightState.m_bAmbientLight = true;
+ 			bCSMEnabled = false;
+ 			lightState.m_bStaticLightVertex = false;
+-			lightState.m_bCascadedShadowMapping = false;
++			lightState.m_bStaticLight = false;
+ 			lightState.m_nNumLights = 0;
+ 		}
+ 
 @@ -978,7 +978,7 @@
  			if ( pDepthTextureAtlas )
  			{
@@ -87,8 +105,8 @@ diff -ru a/materialsystem/stdshaders/gbprop_debug.cpp b/materialsystem/stdshader
  			else
  			{
 diff -ru a/materialsystem/stdshaders/gbskin.cpp b/materialsystem/stdshaders/gbskin.cpp
---- a/materialsystem/stdshaders/gbskin.cpp	2026-11-19 02:29:16
-+++ b/materialsystem/stdshaders/gbskin.cpp	2026-11-19 02:29:16
+--- a/materialsystem/stdshaders/gbskin.cpp	2026-11-19 02:43:04
++++ b/materialsystem/stdshaders/gbskin.cpp	2026-11-19 02:43:04
 @@ -272,7 +272,7 @@
  		{
  			GPU_GBufferState_t state = pShaderAPI->GetGBufferState();
@@ -114,8 +132,8 @@ diff -ru a/materialsystem/stdshaders/gbskin.cpp b/materialsystem/stdshaders/gbsk
  				if ( flMax > 4.0f && nVertexShaderStaticLightingVariant != 2 )
  				{
 diff -ru a/materialsystem/stdshaders/gbskin_debug.cpp b/materialsystem/stdshaders/gbskin_debug.cpp
---- a/materialsystem/stdshaders/gbskin_debug.cpp	2026-11-19 02:29:16
-+++ b/materialsystem/stdshaders/gbskin_debug.cpp	2026-11-19 02:29:16
+--- a/materialsystem/stdshaders/gbskin_debug.cpp	2026-11-19 02:43:04
++++ b/materialsystem/stdshaders/gbskin_debug.cpp	2026-11-19 02:43:04
 @@ -295,7 +295,7 @@
  		{
  			GPU_GBufferState_t state = pShaderAPI->GetGBufferState();
@@ -135,8 +153,8 @@ diff -ru a/materialsystem/stdshaders/gbskin_debug.cpp b/materialsystem/stdshader
  			else
  			{
 diff -ru a/materialsystem/stdshaders/gbxog.cpp b/materialsystem/stdshaders/gbxog.cpp
---- a/materialsystem/stdshaders/gbxog.cpp	2026-11-19 02:29:16
-+++ b/materialsystem/stdshaders/gbxog.cpp	2026-11-19 02:29:16
+--- a/materialsystem/stdshaders/gbxog.cpp	2026-11-19 02:43:04
++++ b/materialsystem/stdshaders/gbxog.cpp	2026-11-19 02:43:04
 @@ -145,7 +145,7 @@
  			SET_DYNAMIC_PIXEL_SHADER_COMBO( GBUFFER_QUALITY, nGbufferQuality );
  			SET_DYNAMIC_PIXEL_SHADER( gbxog_ps30 );

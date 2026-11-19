@@ -1139,6 +1139,31 @@ isn't compile-tested.
 `GPU_GBCsmData_t`: nothing in our tree reads or writes a member, so nothing
 to name it from.
 
+### 69. `LightState_t::m_bStaticLight`
+
+bms-render-gb's `render-note-lightstate-staticlight.md` (blob 8accd719, no
+patch). Retail stdshader_dx9's VertexLitGeneric prints the combo text
+`lightState.HasDynamicLight() && !lightState.m_bStaticLight`, and CS:GO
+(Kisak-Strike 9cec48ae `public/shaderapi/ishaderdynamic.h`) has an
+`m_bStaticLight` after `m_bAmbientLight`; Black Mesa keeps its
+`m_bStaticLightVertex` / `m_bStaticLightTexel` (also retail combo texts) in
+between. Our fifth field was `m_bCascadedShadowMapping`. Rename only (layout
+and code unchanged; the stringified combo now equals retail's `.rodata`
+text). Users get it from `gbstate_rename.pl`, which leaves
+`CMatRenderContext`'s own `m_bCascadedShadowMapping` bitfield alone:
+`headers-gbstate-names-render-gb.patch` (gbprop, gbprop_debug),
+`headers-gbstate-names-render-r2.patch` (vertexlitgeneric_dx9_helper),
+`headers-lightstate-staticlight-tier.patch` (bms-tier-r3 `shaderapiempty.cpp`
+`GetDX9LightState`).
+
+Other notes checked in this intake, nothing new for this lane:
+`ccl-hud-viewrender-crowbar-virtuals.md` (its `IVRenderView` part is (60)),
+`ccl-hud-note-client-characterfile.md` / `ui-characterfile-gameui.md`
+(`public/CharacterFile.cpp` is bms-cb-world-r2's Crowbar file). bms-ui-r2's
+two patches are (58) and (66). No new patch blob touches `public/` or
+`common/` (`intake.sh`); `intake_notes.sh` lists request notes that mention
+this lane and aren't named here yet.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend

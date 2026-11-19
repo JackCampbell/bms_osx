@@ -1,6 +1,7 @@
 #!/usr/bin/perl -pi
-# Renames placeholder members of GPU_GBufferState_t, GPU_GodRayState_t (CHANGES 68) and
-# CascadedShadowMappingState_t (CHANGES 63) in shader and client sources, in place:
+# Renames placeholder members of GPU_GBufferState_t, GPU_GodRayState_t (CHANGES 68),
+# CascadedShadowMappingState_t (CHANGES 63) and LightState_t (CHANGES 69) in shader, shader API
+# and client sources, in place:
 #   perl gbstate_rename.pl <files>
 # G-buffer state: variables named state, m_GBufferState or g_NewRenderer.m_GBufferState.
 # God-ray state: variables named state or m_GodRayState. CSM state: cascadeState.
@@ -35,3 +36,6 @@ s/\bcascadeState\.m_flData2\b/cascadeState.m_vLightColor.x/g;
 s/\bcascadeState\.m_flData3\b/cascadeState.m_vLightColor.y/g;
 s/\bcascadeState\.m_flData4\b/cascadeState.m_vLightColor.z/g;
 s/\bcascadeState\.m_flData5\b/cascadeState.m_vLightColor.w/g;
+
+# LightState_t's fifth field (CHANGES 69); CMatRenderContext's own bitfield of that name stays
+s/\b(lightState|state)(\.|->)m_bCascadedShadowMapping\b/$1$2m_bStaticLight/g;
