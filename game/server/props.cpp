@@ -44,6 +44,10 @@
 #include "pushentity.h"
 #include "particle_parse.h"
 #include "hl2_shareddefs.h"
+#include "bms_gib_manager_server.h"
+#include "bms_player.h"
+
+bool PlayerPickupControllerIsHoldingEntity( CBaseEntity *pPickupController, CBaseEntity *pHeldEntity );
 #line 44
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -68,12 +72,7 @@ ConVar breakable_multiplayer( "breakable_multiplayer", "1" );
 // AI Interaction for being hit by a physics object
 int g_interactionHitByPlayerThrownPhysObj = 0;
 int	g_interactionPlayerPuntedHeavyObject = 0;
-
-int g_ActiveGibCount = 0;
-ConVar prop_active_gib_limit( "prop_active_gib_limit", "999999" );
-ConVar prop_active_gib_max_fade_time( "prop_active_gib_max_fade_time", "999999" );
-#define ACTIVE_GIB_LIMIT prop_active_gib_limit.GetInt()
-#define ACTIVE_GIB_FADE prop_active_gib_max_fade_time.GetInt()
+#line 73
 
 
 // Damage type modifiers for breakable objects.
@@ -450,7 +449,7 @@ void CBreakableProp::Ignite( float flFlameLifetime, bool bNPCOnly, float flSize,
 	}
 
 	// Frighten AIs, just in case this is an exploding thing.
-	CSoundEnt::InsertSound( SOUND_DANGER, GetAbsOrigin(), 128.0f, 1.0f, this, SOUNDENT_CHANNEL_REPEATED_DANGER );
+	CSoundEnt::InsertSound( SOUND_DANGER, GetAbsOrigin(), Max( m_explodeRadius, 128.0f ), 1.0f, this, SOUNDENT_CHANNEL_REPEATED_DANGER );
 }
 
 //-----------------------------------------------------------------------------
@@ -823,6 +822,8 @@ CBreakableProp::CBreakableProp()
 	
 	// This defaults to on. Most times mapmakers won't specify a punt sound to play.
 	m_bUsePuntSound = true;
+	m_bClientPhysics = false;
+#line 822
 }
 
 //-----------------------------------------------------------------------------
@@ -1696,11 +1697,31 @@ void CBreakableProp::Break( CBaseEntity *pBreaker, const CTakeDamageInfo &info )
 
 	if ( m_explodeDamage > 0 || m_explodeRadius > 0 )
 	{
-		if( HasInteraction( PROPINTER_PHYSGUN_BREAK_EXPLODE ) )
+		if ( GetCustomExplosionOverride() )
+		{
+			float flScale = GetModelScale();
+			const char *pszParticle = STRING( GetCustomExplosionParticle() );
+			const char *pszParticleUnderwater = STRING( GetCustomExplosionParticleUnderwater() );
+			const char *pszSound = STRING( GetCustomExplosionScriptSound() );
+			const char *pszSoundUnderwater = STRING( GetCustomExplosionScriptSoundUnderwater() );
+
+			Vector vecExplosionOrigin;
+			QAngle angExplosion;
+			if ( !GetAttachment( STRING( GetCustomExplosionAttachment() ), vecExplosionOrigin, angExplosion ) )
+			{
+				vecExplosionOrigin = WorldSpaceCenter();
+				angExplosion = angles;
+			}
+
+			UTIL_CustomExplosion( pAttacker, vecExplosionOrigin, angExplosion, m_explodeDamage * flScale, m_explodeRadius * flScale, DMG_GENERIC,
+				pszParticle, pszParticleUnderwater, pszSound, pszSoundUnderwater );
+		}
+		else if( HasInteraction( PROPINTER_PHYSGUN_BREAK_EXPLODE ) )
+#line 1696
 		{
 			ExplosionCreate( WorldSpaceCenter(), angles, pAttacker, m_explodeDamage, m_explodeRadius, 
 				SF_ENVEXPLOSION_NOSPARKS | SF_ENVEXPLOSION_NODLIGHTS | SF_ENVEXPLOSION_NOSMOKE | SF_ENVEXPLOSION_SURFACEONLY | SF_ENVEXPLOSION_NOSOUND,
-				0.0f, this );
+				m_explodeDamage * m_explodeRadius / RandomFloat( 1.0f, 4.0f ), this );
 			EmitSound("PropaneTank.Burst");
 		}
 		else
@@ -1708,7 +1729,7 @@ void CBreakableProp::Break( CBaseEntity *pBreaker, const CTakeDamageInfo &info )
 			float flScale = GetModelScale();
 			ExplosionCreate( WorldSpaceCenter(), angles, pAttacker, m_explodeDamage * flScale, m_explodeRadius * flScale,
 				SF_ENVEXPLOSION_NOSPARKS | SF_ENVEXPLOSION_NODLIGHTS | SF_ENVEXPLOSION_NOSMOKE | SF_ENVEXPLOSION_SURFACEONLY,
-				0.0f, this );
+				m_explodeDamage * m_explodeRadius * flScale / RandomFloat( 1.0f, 4.0f ), this );
 		}
 
 		bExploded = true;
@@ -1757,7 +1778,7 @@ void CBreakableProp::Break( CBaseEntity *pBreaker, const CTakeDamageInfo &info )
 		{
 		case MULTIPLAYER_BREAK_DEFAULT:		// default is to break client-side
 		case MULTIPLAYER_BREAK_CLIENTSIDE:
-			te->PhysicsProp( filter, -1, GetModelIndex(), m_nSkin, GetAbsOrigin(), GetAbsAngles(), velocity, true, GetEffects() );
+			te->PhysicsProp( filter, -1, GetModelIndex(), m_nSkin, GetAbsOrigin(), GetAbsAngles(), velocity, 3, GetEffects() );
 			break;
 		case MULTIPLAYER_BREAK_SERVERSIDE:	// server-side break
 			if ( m_PerformanceMode != PM_NO_GIBS || breakable_disable_gib_limit.GetBool() )
@@ -1766,7 +1787,7 @@ void CBreakableProp::Break( CBaseEntity *pBreaker, const CTakeDamageInfo &info )
 			}
 			break;
 		case MULTIPLAYER_BREAK_BOTH:	// pieces break from both dlls
-			te->PhysicsProp( filter, -1, GetModelIndex(), m_nSkin, GetAbsOrigin(), GetAbsAngles(), velocity, true, GetEffects() );
+			te->PhysicsProp( filter, -1, GetModelIndex(), m_nSkin, GetAbsOrigin(), GetAbsAngles(), velocity, 3, GetEffects() );
 			if ( m_PerformanceMode != PM_NO_GIBS || breakable_disable_gib_limit.GetBool() )
 			{
 				PropBreakableCreateAll( GetModelIndex(), pPhysics, params, this, -1, ( m_PerformanceMode == PM_FULL_GIBS ), false );
@@ -2539,10 +2560,7 @@ bool PropIsGib( CBaseEntity *pEntity )
 
 CPhysicsProp::~CPhysicsProp()
 {
-	if (HasSpawnFlags(SF_PHYSPROP_IS_GIB))
-	{
-		g_ActiveGibCount--;
-	}
+#line 2477
 }
 
 bool CPhysicsProp::IsGib()
@@ -2555,10 +2573,7 @@ bool CPhysicsProp::IsGib()
 //-----------------------------------------------------------------------------
 void CPhysicsProp::Spawn( )
 {
-	if (HasSpawnFlags(SF_PHYSPROP_IS_GIB))
-	{
-		g_ActiveGibCount++;
-	}
+#line 2493
 	// Condense classname's to one, except for "prop_physics_override"
 	if ( FClassnameIs( this, "physics_prop" ) )
 	{
@@ -2975,7 +2990,7 @@ int CPhysicsProp::ObjectCaps()
 	{
 		caps |= FCAP_IMPULSE_USE;
 	}
-	else if ( CBasePlayer::CanPickupObject( this, 35, 128 ) )
+	else if ( CBlackMesaPlayer::CanPickupObject( this, 35, 128 ) )
 	{
 		caps |= FCAP_IMPULSE_USE;
 
@@ -2990,7 +3005,7 @@ int CPhysicsProp::ObjectCaps()
 		caps |= FCAP_USE_IN_RADIUS;
 	}
 
-	return caps;
+	return caps | 0x00000800;
 }
 
 //-----------------------------------------------------------------------------
@@ -3167,7 +3182,9 @@ void CPhysicsProp::VPhysicsCollision( int index, gamevcollisionevent_t *pEvent )
 		}
 	}
 
-	if ( m_bThrownByPlayer || m_bFirstCollisionAfterLaunch )
+	CBasePlayer *pPhysicsAttacker = HasPhysicsAttacker( gpGlobals->curtime );
+	if ( m_bThrownByPlayer || m_bFirstCollisionAfterLaunch || ( pPhysicsAttacker && PlayerPickupControllerIsHoldingEntity( pPhysicsAttacker->GetUseEntity(), this ) ) )
+#line 3075
 	{
 		// If we were thrown by a player, and we've hit an NPC, let the NPC know
 		CBaseEntity *pHitEntity = pEvent->pEntities[!index];
@@ -3229,9 +3246,14 @@ int CPhysicsProp::OnTakeDamage( const CTakeDamageInfo &info )
 
 				trace_t tr;
 				UTIL_TraceLine( WorldSpaceCenter(), WorldSpaceCenter() + vel, MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
-				CSoundEnt::InsertSound( SOUND_DANGER, tr.endpos, dangerRadius, 1.0, this, SOUNDENT_CHANNEL_REPEATED_DANGER );
+				CSoundEnt::InsertSound( SOUND_DANGER, tr.endpos, Max( (float)dangerRadius, m_explodeRadius ), 1.0, this, SOUNDENT_CHANNEL_REPEATED_DANGER );
 			}
 		}
+	}
+	else if ( HasInteraction( PROPINTER_PHYSGUN_BREAK_EXPLODE ) )
+	{
+		CSoundEnt::InsertSound( SOUND_DANGER, GetAbsOrigin(), Max( m_explodeRadius, 128.0f ), 1.0, this, SOUNDENT_CHANNEL_REPEATED_DANGER );
+#line 3139
 	}
 	
 	// If we have a force to enable motion, and we're still disabled, check to see if this should enable us
@@ -3385,13 +3407,18 @@ static CBreakableProp *BreakModelCreate_Prop( CBaseEntity *pOwner, breakmodel_t 
 		{
 			pEntity->AddSpawnFlags( SF_PHYSPROP_IS_GIB );
 		}
-		pEntity->Spawn();
+		DispatchSpawn( pEntity );
+
+		if ( pBreakableOwner && pBreakableOwner->GetModelScale() != 1.0f && pEntity->VPhysicsGetObject() )
+		{
+			UTIL_CreateScaledPhysObject( pEntity, pBreakableOwner->GetModelScale() );
+		}
 
 		// If we're burning, break into burning pieces
-		CBaseAnimating *pAnimating = dynamic_cast<CBreakableProp *>(pOwner);
-		if ( pAnimating && pAnimating->IsOnFire() )
+		if ( pBreakableOwner && pBreakableOwner->IsOnFire() )
 		{
-			CEntityFlame *pOwnerFlame = dynamic_cast<CEntityFlame*>( pAnimating->GetEffectEntity() );
+			CEntityFlame *pOwnerFlame = dynamic_cast<CEntityFlame*>( pBreakableOwner->GetEffectEntity() );
+#line 3299
 
 			if ( pOwnerFlame )
 			{
@@ -3420,11 +3447,15 @@ CBaseEntity *BreakModelCreateSingle( CBaseEntity *pOwner, breakmodel_t *pModel, 
 	const QAngle &angles, const Vector &velocity, const AngularImpulse &angVelocity, int nSkin, const breakablepropparams_t &params, bool bNoGibManager )
 {
 	CBaseAnimating *pEntity = NULL;
-	// stop creating gibs if too many
-	if ( g_ActiveGibCount >= ACTIVE_GIB_LIMIT )
+	if ( !bNoGibManager )
 	{
-		//DevMsg(1,"Gib limit on %s\n", pModel->modelName );
-		return NULL;
+		if ( !pOwner )
+			return NULL;
+
+		CBaseAnimating *pOwnerAnimating = pOwner->GetBaseAnimating();
+		if ( !pOwnerAnimating || BlackMesaGibManager()->ShouldSuppressGib( pOwnerAnimating, params.nGibType ) )
+			return NULL;
+#line 3332
 	}
 
 	if ( !pModel->isRagdoll )
@@ -3439,10 +3470,7 @@ CBaseEntity *BreakModelCreateSingle( CBaseEntity *pOwner, breakmodel_t *pModel, 
 	{
 		pEntity->m_nSkin = nSkin;
 		pEntity->m_iHealth = pModel->health;
-		if ( g_ActiveGibCount >= ACTIVE_GIB_FADE )
-		{
-			pModel->fadeTime = MIN( 3, pModel->fadeTime );
-		}
+#line 3350
 		if ( pModel->fadeTime )
 		{
 			pEntity->SUB_StartFadeOut( pModel->fadeTime, false );
@@ -3453,6 +3481,9 @@ CBaseEntity *BreakModelCreateSingle( CBaseEntity *pOwner, breakmodel_t *pModel, 
 				pProp->m_takedamage = DAMAGE_EVENTS_ONLY;
 			}
 		}
+
+		BlackMesaGibManager()->AddGib( pEntity, params.nGibType );
+#line 3360
 
 		IPhysicsObject *pList[VPHYSICS_MAX_OBJECT_LIST_COUNT];
 		int count = pEntity->VPhysicsGetObjectList( pList, ARRAYSIZE(pList) );
@@ -3539,6 +3570,8 @@ int PropBreakablePrecacheAll( string_t modelName )
 	}
 
 	int modelIndex = CBaseEntity::PrecacheModel( STRING(modelName) );
+	PrecacheGibsForModel( modelIndex );
+#line 3446
 
 	CUtlVector<breakmodel_t> list;
 
@@ -3827,7 +3860,7 @@ void CBasePropDoor::HandleAnimEvent(animevent_t *pEvent)
 {
 	// Opening is called here via an animation event if the open sequence has one,
 	// otherwise it is called immediately when the open sequence is set.
-	if (pEvent->event == AE_DOOR_OPEN)
+	if (pEvent->Event() == AE_DOOR_OPEN)
 	{
 		DoorActivate();
 	}
