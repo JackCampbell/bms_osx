@@ -101,7 +101,7 @@ static inline bool IsArabicDiacritic( wchar_t c )
 
 static inline bool IsArabicPunctuation( wchar_t c )
 {
-	return c == 0x060C || c == 0x061B || c == 0x061F;
+	return c == 0x060C || ( c == 0x061B || c == 0x061F );
 }
 
 static inline bool IsSentencePunctuation( wchar_t c )
@@ -124,15 +124,13 @@ static inline const ArabicLetter_t *FindArabicLetter( wchar_t c )
 
 bool ContainsArabic( const wchar_t *pText )
 {
-	for ( ;; pText++ )
+	while ( *pText )
 	{
-		wchar_t c = *pText;
-		if ( !c )
-			return false;
-		if ( ( c >= 0x0621 && c <= 0x065F ) || ( c >= 0xFB50 && c <= 0xFDFF ) || ( c >= 0xFE70 && c <= 0xFEFF ) || c == 0x0670 )
+		if ( IsArabicLetter( *pText ) || IsArabicDiacritic( *pText ) )
 			return true;
-		if ( c == 0x060C || ( c == 0x061B || c == 0x061F ) )
+		if ( IsArabicPunctuation( *pText ) )
 			return true;
+		pText++;
 	}
 	return false;
 }
@@ -305,9 +303,9 @@ void ReorderArabic( const wchar_t *pText, CUtlVector< wchar_t > &out )
 		i = iEnd;
 	}
 
+	int nRuns = runStart.Count();
 	out.EnsureCapacity( nLength + 1 );
 
-	int nRuns = runStart.Count();
 	int iRun = 0;
 	int iReverse = nRuns - 1;
 	for ( int iPos = 0; iPos < nLength; )

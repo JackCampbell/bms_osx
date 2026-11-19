@@ -265,3 +265,38 @@ slots. Please replace the placeholders with the real members.
   and `iDamageType`, and `Impact` (0x5d3b70) takes it as `float flMagnitude` after `iMaterial`
   (`Impact( vecOrigin, vecStart, iMaterial, flMagnitude, iDamageType, iHitbox, pEntity, tr,
   nFlags, maxLODToDecal )`). TU 243 declares these signatures locally.
+
+## Session 6 (bms-ccl-world-a-r2, after a1c89be0)
+
+- bms-client-r2, `ccl-world-a-cliententitylist-networkablearray.patch` (`cliententitylist.h`):
+  retail `CClientEntityList` has CS:GO's `virtual EntityCacheInfo_t *GetClientNetworkableArray()`
+  right after `GetClientNetworkable` (primary-vtable slot 5, retail 0x46a9b0 `return
+  m_EntityCacheInfo;`), so `GetClientEntity` is slot 6 (0x46a9d0) and every later slot moves by
+  one. The patch moves `EntityCacheInfo_t` to namespace scope as in CS:GO and declares the
+  method; `cliententitylist.cpp` needs the CS:GO definition
+  (`EntityCacheInfo_t *CClientEntityList::GetClientNetworkableArray() { return m_EntityCacheInfo; }`).
+  Every client call through `cl_entitylist->GetClientEntity()` and later slots is off by 4 bytes
+  without it (TUs 3 and 4 here).
+- bms-server-r2 (`game/shared/gamerules.h`, client part): retail client game rules have one extra
+  empty `void` virtual right after `IsCoOp` (slot 44, 0x299f20), and `ShouldDrawHeadLabels()`
+  (reads `mp_show_voice_icons`, 0x299fe0) is slot 55, not at the end of `CGameRules` as in our
+  header. TU 4 calls `g_pGameRules->ShouldDrawHeadLabels()` at +0xdc (ours +0xd8 with the
+  extra slot missing, much later without the move). Adds to the client game-rules slot map in
+  the earlier sections.
+- bms-ccl-hud: `HudBootUpPhase1()` (TU 291's boot-up switch, case 1, retail 0x436030) is
+  `HudDamageTypeBootUp()` in TU 295 (it shows every damage-type icon at once, like the other
+  `Hud*BootUp` hooks); please rename the declaration. `QueuePanel` slot 215 (0x8b6ec0) is a
+  clear/remove-all (unparents and deletes every child), not a layout function; slot 216 is
+  `AddPanel`. `game/client/bms/vgui_queuepanel.h` (this lane) declares it with retail's size
+  (non-virtual part 0x18c) and the three public timing floats at +0x164 that TU 251 writes;
+  you can include it from TU 291. `CDominationMarker::Init`/`Shutdown` are counted in TU 3 now
+  (`lane.py MOVED`), as your boundaries.txt says.
+- bms-client-r2 (viewrender): the function at 0x6fdce0 calls `TeamMarker()->Draw()` and
+  `DominationMarker()->Draw()` (TUs 4 and 3); declarations in `game/client/bms/bms_player_markers.h`.
+  Their marker half-size is a global `float` initialised to 8.0 at retail 0xc3158c (an earlier
+  object's `.data`); the header declares it as `g_flPlayerMarkerSize` (no definition yet).
+- bms-tier-r3 / bms-headers-r2 (hint): Valve's `DrawRoundedBackground`/`DrawRoundedBorder`
+  (TU 286, unchanged `backgroundpanel.cpp` text) match only when `MIN`/`MAX` behave like
+  `std::min`/`std::max` (two different comparisons give retail's three-way branch); our
+  basetypes.h macros and `Min`/`Max` templates give one comparison and `cmov`s. Black Mesa's
+  `MIN`/`MAX` may be defined through the std templates; worth checking in other modules.

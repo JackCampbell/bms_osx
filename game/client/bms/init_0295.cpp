@@ -20,6 +20,7 @@
 #include "vgui_controls/Panel.h"
 #include "vgui_controls/ImagePanel.h"
 #include "vgui_controls/AnimationController.h"
+#include "vgui_queuepanel.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -28,29 +29,6 @@ using namespace vgui;
 
 namespace vgui
 {
-// Crowbar's vgui_controls panel that shows queued child panels one after another (0x190 bytes).
-class QueuePanel : public Panel
-{
-	DECLARE_CLASS_SIMPLE( QueuePanel, Panel );
-public:
-	QueuePanel( Panel *parent, const char *panelName );
-	~QueuePanel();
-
-	virtual void ApplySchemeSettings( IScheme *pScheme );
-	virtual void ApplySettings( KeyValues *inResourceData );
-	virtual void GetSettings( KeyValues *outResourceData );
-	virtual void OnThink();
-	virtual void Paint();
-	virtual void RemoveAllPanels();
-	virtual void AddPanel( Panel *pPanel );
-
-	// Shows a queued panel again at the given alpha.
-	void RefreshPanel( Panel *pPanel, float flAlpha );
-
-private:
-	unsigned char m_QueueData[0x188 - sizeof( Panel )];
-};
-
 // Crowbar's vgui_controls image of a texture file (0x30 bytes).
 class StaticImage : public CRefCounted<>, public IImage
 {

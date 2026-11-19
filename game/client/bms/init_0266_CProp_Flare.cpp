@@ -96,12 +96,11 @@ IMPLEMENT_CLIENTCLASS_DT( C_Prop_Flare, DT_Prop_Flare, CProp_Flare )
 	RecvPropBool( RECVINFO( m_bActive ) ),
 END_RECV_TABLE()
 
-C_Prop_Flare::C_Prop_Flare()
+C_Prop_Flare::C_Prop_Flare() : m_pLight( NULL )
 {
 	m_iFuseAttachment = -1;
-	m_pSmokeEffect = NULL;
 	m_pFireEffect = NULL;
-	m_pLight = NULL;
+	m_pSmokeEffect = NULL;
 	g_NewRenderer.GetLightPreset( "Flare", (color32 *)&m_LightColor, &m_flLightIntensity, &m_nLightStyle );
 }
 
