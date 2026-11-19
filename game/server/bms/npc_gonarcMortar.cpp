@@ -6,91 +6,15 @@
 #include "explode.h"
 #include "particle_parse.h"
 #include "te_effect_dispatch.h"
+#include "sprite.h"
+#include "newlights.h"
+#include "npc_gonarcMortar.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
 ConVar sk_gonarch_mortar_rotation_speed_X( "sk_gonarch_mortar_rotation_speed_X", "12.0", FCVAR_CHEAT, " " );
 ConVar sk_gonarch_mortar_rotation_speed_y( "sk_gonarch_mortar_rotation_speed_y", "12.0", FCVAR_CHEAT, " " );
-
-class CBMortar : public CBaseAnimating
-{
-public:
-	DECLARE_CLASS( CBMortar, CBaseAnimating );
-	DECLARE_DATADESC();
-
-	CBMortar();
-
-	virtual void Spawn();
-	virtual void Precache();
-	virtual Class_T Classify();
-	virtual int OnTakeDamage( CTakeDamageInfo const& a0 );
-	virtual void Event_Killed( CTakeDamageInfo const& a0 );
-	virtual void Touch( CBaseEntity* a0 );
-	void Animate();
-	void Explode_DelayedExplosion( bool bRemove );
-	void Explode_ACID();
-	void Explode_InstaDeath( CBaseEntity *pOther );
-
-private:
-	char	m_pad_lead[1192 - sizeof( CBaseAnimating )];
-	float	m_flDmgTime;	// 0x4a8
-	float	m_flMagnitude;	// 0x4ac
-	float	m_flRadius;	// 0x4b0
-	int		m_nType;	// 0x4b4
-	float	m_flUnknown4b8;	// 0x4b8
-	int		m_iUnknown4bc;	// 0x4bc
-	float	m_flUnknown4c0;	// 0x4c0
-	float	m_flUnknown4c4;	// 0x4c4
-	bool	m_bTouched;	// 0x4c8
-	bool	m_bExploded;	// 0x4c9
-	int		m_iUnknown4cc;	// 0x4cc
-	EHANDLE	m_hTrail;	// 0x4d0
-	// sizeof 1236 (0x4d4)
-};
-
-class CBSpitWave : public CBaseAnimating
-{
-public:
-	DECLARE_CLASS( CBSpitWave, CBaseAnimating );
-	DECLARE_DATADESC();
-
-	virtual void Spawn();
-	virtual void Precache();
-	virtual void Touch( CBaseEntity* a0 );
-	void Animate();
-
-	static CBSpitWave *Shoot( CBaseEntity *pOwner, Vector vecStart, Vector vecVelocity, float flDamage, float flRadius );
-
-private:
-	char	m_pad_lead[1192 - sizeof( CBaseAnimating )];
-	float	m_flDmgTime;	// 0x4a8
-	float	m_flDamage;	// 0x4ac
-	float	m_flRadius;	// 0x4b0
-	int	m_maxFrame;	// 0x4b4
-	int	m_iFrame;	// 0x4b8
-	CBaseEntity *	pSprite;	// 0x4bc
-	// sizeof 1216 (0x4c0)
-};
-
-class CGonMortarArea : public CBaseEntity
-{
-public:
-	DECLARE_CLASS( CGonMortarArea, CBaseEntity );
-	DECLARE_DATADESC();
-
-	CGonMortarArea()
-	{
-		m_fSizeX = 0;
-	}
-
-	virtual void Spawn();
-
-private:
-	char	m_pad_lead[872 - sizeof( CBaseEntity )];
-	float	m_fSizeX;	// 0x368
-	// sizeof 876 (0x36c)
-};
 
 void MortarSpray( const Vector &position, const Vector &direction, int spriteModel, int count, float flUnused )
 {
@@ -109,9 +33,9 @@ Vector VecCheckSplatTossWave( CBaseEntity *pEnt, const Vector &vecSpot1, Vector 
 CBMortar::CBMortar()
 {
 	m_nType = 0;
-	m_flUnknown4c0 = 0;
-	m_flUnknown4c4 = 0;
-	m_flUnknown4b8 = 0;
+	m_flDamage = 0;
+	m_flBaseRadius = 0;
+	m_flExplodeDelay = 0;
 }
 
 void CBMortar::Explode_DelayedExplosion( bool bRemove )
@@ -123,7 +47,7 @@ void CBMortar::Explode_DelayedExplosion( bool bRemove )
 		0.0f, pOwner, -1, NULL, CLASS_ALIEN_MONSTER );
 
 	m_bExploded = true;
-	UTIL_Remove( m_hTrail );
+	UTIL_Remove( m_hLight );
 
 	if ( bRemove )
 		UTIL_Remove( this );
@@ -139,14 +63,14 @@ void CBMortar::Explode_InstaDeath( CBaseEntity *pOther )
 		0.0f, pOwner, -1, NULL, CLASS_ALIEN_MONSTER );
 
 	m_bExploded = true;
-	UTIL_Remove( m_hTrail );
+	UTIL_Remove( m_hLight );
 	UTIL_Remove( this );
 }
 
 void CBMortar::Explode_ACID()
 {
 	m_bExploded = true;
-	UTIL_Remove( m_hTrail );
+	UTIL_Remove( m_hLight );
 	UTIL_Remove( this );
 }
 
