@@ -79,6 +79,21 @@ struct NIHI_ATTACK_WT_t
 	float	fCoolDownMin;
 	float	fCoolDown;
 	int		nCount;
+
+	void RemoveExpiredTimes( float flTime )
+	{
+		int nExpired;
+		for ( nExpired = 0; nExpired < listTimes.Count(); nExpired++ )
+		{
+			if ( listTimes[nExpired] > flTime )
+				break;
+		}
+
+		if ( nExpired > 0 )
+		{
+			listTimes.RemoveMultipleFromHead( nExpired );
+		}
+	}
 };
 
 struct NIHIParams_t
@@ -224,7 +239,7 @@ struct NIHI_TELEPROP_DATA_t
 struct NIHI_SUMMON_NPC_CLASS_t
 {
 	float		fWeight;
-	const char	*pszClassname;
+	string_t	iszClassname;
 };
 
 struct NIHI_SUMMON_NPC_TYPE_t
@@ -242,8 +257,8 @@ struct NIHI_SUMMON_NPC_TYPE_t
 struct NIHI_SUMMON_SPAWN_NODE_t
 {
 	Vector		vecPos;
-	float		fSpawnTime;
-	CUtlVectorFixed<int, 5> listTypes;
+	float		fPushDist;
+	CUtlVectorFixed<string_t, 5> listTypes;
 };
 
 //-----------------------------------------------------------------------------
@@ -356,11 +371,11 @@ public:
 	bool	TelePropProcessSpawnQueue( bool bForce );
 	bool	SpawnAPortalEffect( Vector vecOrigin );
 
-	void	SummonGatherNodes( int nMax, float flMinDist );
-	void	SummonGatherNodesAir( int nMax, float flMinDist );
+	bool	SummonGatherNodes( int nMin, float flRadius );
+	bool	SummonGatherNodesAir( int nMin, float flRadius );
 	bool	SummonGetNodesForCurrentAttack( Vector vecCenter, float flRadMin, float flRadMax, int nCount, CUtlVector<Vector> &list );
 	bool	SummonGetNodesForCurrentAttackAir( Vector vecCenter, float flRadMin, float flRadMax, int nCount, CUtlVector<Vector> &list );
-	void	SummonWaveNPC( int nMin, int nMax, int nPerNode, const NIHI_SUMMON_NPC_TYPE_t &type );
+	void	SummonWaveNPC( int nType, int nNodes, int nCount, const NIHI_SUMMON_NPC_TYPE_t &type );
 	void	LaunchSummon( void );
 	void	SummonClearData( void );
 	bool	SummonProcessSpawnQueue( void );
@@ -469,9 +484,9 @@ public:
 	CUtlVectorFixed<Vector, 1024> m_listSummonNodes;
 	CUtlVectorFixed<Vector, 1024> m_listSummonNodesAir;
 	float	m_fSummonNextSpawnTime;
-	float	m_fSummonEndTime;
-	int		m_nSummonSpawned;
-	int		m_nSummonAlive;
+	float	m_fSummonTimeBetweenSpawns;
+	int		m_nSummonPerSpawn;
+	int		m_nSummonSpawnSteps;
 	CUtlVectorFixed<NIHI_SUMMON_SPAWN_NODE_t, 1024> m_listSummonSpawnQueue;
 	int		m_nSummonQueued;
 	int		m_nSummonMaxBeforeNextAttack;

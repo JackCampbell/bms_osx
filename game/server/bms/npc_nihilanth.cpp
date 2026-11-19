@@ -8,10 +8,13 @@
 #include "npc_nihilanth.h"
 #include "npc_nihilanth_pylon.h"
 #include "npc_nihi_Ballz.h"
+#include "npc_nihi_animbeam.h"
 #include "ai_default.h"
 #include "ai_schedule.h"
 #include "ai_hint.h"
 #include "ai_squad.h"
+#include "ai_senses.h"
+#include "npcevent.h"
 #include "props.h"
 #include "particle_parse.h"
 #include "saverestore_utlvector.h"
@@ -114,6 +117,7 @@ int AE_NIHILANTH_ATTACK_BALLZ_P2_2;
 int AE_NIHILANTH_ATTACK_BALLZ_P2_3;
 int AE_NIHILANTH_ATTACK_BALLZ_P2_4;
 int AE_NIHILANTH_ATTACK_BALLZ_P3;
+int AE_NIHILANTH_ATTACK_BALLZ_P3_LAST;
 int AE_NIHILANTH_ATTACK_BALLZ_OUT;
 int AE_NIHILANTH_ATTACK_ZAP_START;
 int AE_NIHILANTH_ATTACK_ZAP_END;
@@ -1119,8 +1123,8 @@ inline void CNPC_Nihilanth::SummonClearData( void )
 	m_listSummonNodes.RemoveAll();
 	m_listSummonNodesAir.RemoveAll();
 	m_fSummonNextSpawnTime = 0;
-	m_nSummonSpawned = 0;
-	m_nSummonAlive = 0;
+	m_nSummonPerSpawn = 0;
+	m_nSummonSpawnSteps = 0;
 	m_listSummonSpawnQueue.RemoveAll();
 	m_nSummonQueued = 0;
 	m_nSummonMaxBeforeNextAttack = 0;
@@ -1154,7 +1158,7 @@ void CNPC_Nihilanth::SetupSummonData( NIHILANT_STATE_T state )
 			NIHI_SUMMON_NPC_TYPE_t type;
 			NIHI_SUMMON_NPC_CLASS_t npc;
 			npc.fWeight = 100.0f;
-			npc.pszClassname = "npc_houndeye";
+			npc.iszClassname = MAKE_STRING( "npc_houndeye" );
 			type.listClasses.AddToTail( npc );
 			NIHI_SUMMON_TYPE( he1, false );
 
@@ -1163,7 +1167,7 @@ void CNPC_Nihilanth::SetupSummonData( NIHILANT_STATE_T state )
 				NIHI_SUMMON_NPC_TYPE_t type;
 				NIHI_SUMMON_NPC_CLASS_t npc;
 				npc.fWeight = 100.0f;
-				npc.pszClassname = "npc_bullsquid_melee";
+				npc.iszClassname = MAKE_STRING( "npc_bullsquid_melee" );
 				type.listClasses.AddToTail( npc );
 				NIHI_SUMMON_TYPE( mbq1, false );
 			}
@@ -1181,7 +1185,7 @@ void CNPC_Nihilanth::SetupSummonData( NIHILANT_STATE_T state )
 			NIHI_SUMMON_NPC_TYPE_t type;
 			NIHI_SUMMON_NPC_CLASS_t npc;
 			npc.fWeight = 100.0f;
-			npc.pszClassname = "npc_houndeye";
+			npc.iszClassname = MAKE_STRING( "npc_houndeye" );
 			type.listClasses.AddToTail( npc );
 			NIHI_SUMMON_TYPE( he1, false );
 		}
@@ -1189,7 +1193,7 @@ void CNPC_Nihilanth::SetupSummonData( NIHILANT_STATE_T state )
 			NIHI_SUMMON_NPC_TYPE_t type;
 			NIHI_SUMMON_NPC_CLASS_t npc;
 			npc.fWeight = 100.0f;
-			npc.pszClassname = "npc_xontroller";
+			npc.iszClassname = MAKE_STRING( "npc_xontroller" );
 			type.listClasses.AddToTail( npc );
 			NIHI_SUMMON_TYPE( xc3, true );
 		}
@@ -1207,10 +1211,10 @@ void CNPC_Nihilanth::SetupSummonData( NIHILANT_STATE_T state )
 				NIHI_SUMMON_NPC_TYPE_t type;
 				NIHI_SUMMON_NPC_CLASS_t npc;
 				npc.fWeight = 30.0f;
-				npc.pszClassname = "npc_bullsquid";
+				npc.iszClassname = MAKE_STRING( "npc_bullsquid" );
 				type.listClasses.AddToTail( npc );
 				npc.fWeight = 70.0f;
-				npc.pszClassname = "npc_bullsquid_melee";
+				npc.iszClassname = MAKE_STRING( "npc_bullsquid_melee" );
 				type.listClasses.AddToTail( npc );
 				NIHI_SUMMON_TYPE( bq3, false );
 			}
@@ -1218,7 +1222,7 @@ void CNPC_Nihilanth::SetupSummonData( NIHILANT_STATE_T state )
 				NIHI_SUMMON_NPC_TYPE_t type;
 				NIHI_SUMMON_NPC_CLASS_t npc;
 				npc.fWeight = 100.0f;
-				npc.pszClassname = "npc_xontroller";
+				npc.iszClassname = MAKE_STRING( "npc_xontroller" );
 				type.listClasses.AddToTail( npc );
 				NIHI_SUMMON_TYPE( xc3, true );
 			}
@@ -1226,10 +1230,10 @@ void CNPC_Nihilanth::SetupSummonData( NIHILANT_STATE_T state )
 				NIHI_SUMMON_NPC_TYPE_t type;
 				NIHI_SUMMON_NPC_CLASS_t npc;
 				npc.fWeight = 50.0f;
-				npc.pszClassname = "npc_xen_grunt";
+				npc.iszClassname = MAKE_STRING( "npc_xen_grunt" );
 				type.listClasses.AddToTail( npc );
 				npc.fWeight = 50.0f;
-				npc.pszClassname = "npc_alien_grunt_melee";
+				npc.iszClassname = MAKE_STRING( "npc_alien_grunt_melee" );
 				type.listClasses.AddToTail( npc );
 				NIHI_SUMMON_TYPE( gr3, false );
 			}
@@ -2013,10 +2017,550 @@ void CNPC_Nihilanth::PrescheduleThink( void )
 //-----------------------------------------------------------------------------
 // Not yet written
 //-----------------------------------------------------------------------------
-void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent ) { BaseClass::HandleAnimEvent( pEvent ); }
-int CNPC_Nihilanth::OnTakeDamage_Alive( const CTakeDamageInfo &info ) { return BaseClass::OnTakeDamage_Alive( info ); }
-void CNPC_Nihilanth::GatherConditions( void ) { BaseClass::GatherConditions(); }
-void CNPC_Nihilanth::StartTask( const Task_t *pTask ) { BaseClass::StartTask( pTask ); }
+void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent )
+{
+	int nEvent = pEvent->Event();
+	if ( nEvent == AE_NIHILANTH_LIGHT_ON )
+	{
+		char token[256];
+		const char *p = pEvent->options;
+
+		p = nexttoken( token, p, ' ' );
+		byte r = token[0] ? atoi( token ) : 0;
+		p = nexttoken( token, p, ' ' );
+		byte g = token[0] ? atoi( token ) : 0;
+		p = nexttoken( token, p, ' ' );
+		byte b = token[0] ? atoi( token ) : 0;
+		p = nexttoken( token, p, ' ' );
+		float flRange = token[0] ? atof( token ) : 0;
+		p = nexttoken( token, p, ' ' );
+		float flIntensity = token[0] ? atof( token ) : 0;
+
+		if ( m_pLightL )
+		{
+			m_pLightL->m_tColor.SetR( r );
+			m_pLightL->m_tColor.SetG( g );
+			m_pLightL->m_tColor.SetB( b );
+			m_pLightL->m_tColor.SetA( 255 );
+			m_pLightL->m_fRange = flRange;
+			m_pLightL->m_fIntensity = flIntensity;
+			m_pLightL->m_bEnabled = true;
+		}
+
+		if ( m_pLightR )
+		{
+			m_pLightR->m_tColor.SetR( r );
+			m_pLightR->m_tColor.SetG( g );
+			m_pLightR->m_tColor.SetB( b );
+			m_pLightR->m_tColor.SetA( 255 );
+			m_pLightR->m_fRange = flRange;
+			m_pLightR->m_fIntensity = flIntensity;
+			m_pLightR->m_bEnabled = true;
+		}
+	}
+	else if ( nEvent == AE_NIHILANTH_LIGHT_OFF )
+	{
+		if ( m_pLightL )
+		{
+			m_pLightL->m_bEnabled = false;
+		}
+
+		if ( m_pLightR )
+		{
+			m_pLightR->m_bEnabled = false;
+		}
+	}
+	else if ( nEvent == AE_NIHILANTH_ATTACK_SHOCKWAVE_A )
+	{
+		DevMsg( " SHOCK WAVE\n" );
+		LaunchShockwave();
+	}
+	else if ( nEvent == AE_NIHILANTH_ATTACK_SHOCKWAVE_B || nEvent == AE_NIHILANTH_ATTACK_SHOCKWAVE_C )
+	{
+		DevMsg( " SHOCK WAVE\n" );
+	}
+	else if ( nEvent == AE_NIHILANTH_ATTACK_ZAP_START )
+	{
+		Zap1Start();
+	}
+	else if ( nEvent == AE_NIHILANTH_ATTACK_ZAP_END )
+	{
+		Zap1End();
+	}
+	else if ( nEvent == AE_NIHILANTH_ATTACK_ZAP_P2_START )
+	{
+		Zap2Start();
+	}
+	else if ( nEvent == AE_NIHILANTH_ATTACK_ZAP_P2_END )
+	{
+		Zap2End();
+	}
+	else if ( nEvent == AE_NIHILANTH_ATTACK_ZAP_P3_START )
+	{
+		Zap4Start();
+	}
+	else if ( nEvent == AE_NIHILANTH_ATTACK_ZAP_P3_END )
+	{
+		Zap4End();
+	}
+	else if ( nEvent == AE_NIHILANTH_ATTACK_BEAM_SWIPE_START )
+	{
+		LaunchBeamSwipe();
+	}
+	else if ( nEvent == AE_NIHILANTH_ATTACK_BEAM_SWIPE_END )
+	{
+	}
+	else if ( nEvent == AE_NIHILANTH_ATTACK_BALLZ )
+	{
+		LaunchEnergyBall( m_arrBeamIndex[1], DETENATOR_ELECTRIC_BALL_2 );
+		LaunchEnergyBall( m_arrBeamIndex[1], DETENATOR_ELECTRIC_BALL_2 );
+		LaunchEnergyBall( m_arrBeamIndex[1], DETENATOR_ELECTRIC_BALL_2 );
+		LaunchEnergyBall( m_arrBeamIndex[0], DETENATOR_ELECTRIC_BALL_2 );
+		LaunchEnergyBall( m_arrBeamIndex[0], DETENATOR_ELECTRIC_BALL_2 );
+		LaunchEnergyBall( m_arrBeamIndex[0], DETENATOR_ELECTRIC_BALL_2 );
+	}
+	else if ( nEvent == AE_NIHILANTH_ATTACK_BALLZ_P2_0 )
+	{
+		LaunchEnergyBall( m_arrBeamIndex[3], DETENATOR_ELECTRIC_BALL_LARGE );
+	}
+	else if ( nEvent == AE_NIHILANTH_ATTACK_BALLZ_P2_1 )
+	{
+		LaunchEnergyBall( m_arrBeamIndex[4], DETENATOR_ELECTRIC_BALL_LARGE );
+	}
+	else if ( nEvent == AE_NIHILANTH_ATTACK_BALLZ_P2_2 )
+	{
+		LaunchEnergyBall( m_arrBeamIndex[5], DETENATOR_ELECTRIC_BALL_LARGE );
+	}
+	else if ( nEvent == AE_NIHILANTH_ATTACK_BALLZ_P2_3 )
+	{
+		LaunchEnergyBall( m_arrBeamIndex[6], DETENATOR_ELECTRIC_BALL_LARGE );
+	}
+	else if ( nEvent == AE_NIHILANTH_ATTACK_BALLZ_P2_4 )
+	{
+		LaunchEnergyBall( m_arrBeamIndex[7], DETENATOR_ELECTRIC_BALL_LARGE );
+	}
+	else if ( nEvent == AE_NIHILANTH_BARRIER_REQUEST )
+	{
+		if ( m_tNHState == NH_STATE_PHASE2 )
+		{
+			LaunchBarriers();
+		}
+	}
+	else if ( nEvent == AE_NIHILANTH_ATTACK_BALLZ_P3 )
+	{
+		int iAttachment = LookupAttachment( pEvent->options );
+		LaunchEnergyBallzPhase3( iAttachment, 0 );
+		if ( m_tNHState == NH_STATE_PHASE2 )
+		{
+			LaunchEnergyBallzPhase3( iAttachment, 1 );
+			LaunchEnergyBallzPhase3( iAttachment, 2 );
+		}
+
+		if ( m_tNHState == NH_STATE_PHASE3 || m_tNHState == NH_STATE_PHASE4 || m_tNHState == NH_STATE_BALLZ3 )
+		{
+			LaunchEnergyBallzPhase3( iAttachment, 1 );
+			LaunchEnergyBallzPhase3( iAttachment, 2 );
+			LaunchEnergyBallzPhase3( iAttachment, 3 );
+			LaunchEnergyBallzPhase3( iAttachment, 4 );
+		}
+	}
+	else if ( nEvent == AE_NIHILANTH_ATTACK_BALLZ_P3_LAST )
+	{
+		int iAttachment = LookupAttachment( pEvent->options );
+		LaunchEnergyBallzPhase3( iAttachment, 5 );
+		if ( m_tNHState == NH_STATE_PHASE2 )
+		{
+			LaunchEnergyBallzPhase3( iAttachment, 1 );
+			LaunchEnergyBallzPhase3( iAttachment, 2 );
+		}
+
+		if ( m_tNHState == NH_STATE_PHASE3 || m_tNHState == NH_STATE_PHASE4 || m_tNHState == NH_STATE_BALLZ3 )
+		{
+			LaunchEnergyBallzPhase3( iAttachment, 1 );
+			LaunchEnergyBallzPhase3( iAttachment, 2 );
+			LaunchEnergyBallzPhase3( iAttachment, 3 );
+			LaunchEnergyBallzPhase3( iAttachment, 4 );
+		}
+	}
+	else if ( nEvent == AE_NIHILANTH_ATTACK_BALLZ_OUT )
+	{
+		LaunchBallzOut();
+	}
+	else if ( nEvent == AE_NIHILANTH_ATTACK_MORTAR_SIMPLE || nEvent == AE_NIHILANTH_ATTACK_MORTAR_SIMPLE_2 )
+	{
+		LaunchMortars();
+	}
+	else if ( nEvent == AE_NIHILANTH_ATTACK_SUMMON )
+	{
+		LaunchSummon();
+	}
+	else if ( nEvent == AE_NIHILANTH_ATTACK_VORTEX_SHIELD )
+	{
+	}
+	else if ( nEvent == AE_NIHILANTH_DRAW_HEALTH )
+	{
+		if ( !HealingEnter() )
+		{
+			SetCondition( COND_NIHILANTH_PYLON_KILLED );
+		}
+	}
+	else if ( nEvent == AE_NIHILANTH_ATTACK_DROP_MOON )
+	{
+	}
+	else if ( nEvent == AE_NIHILANTH_ATTACK_TELEKENESIS_BEGIN )
+	{
+		LaunchTelekinesis();
+	}
+	else if ( nEvent == AE_NIHILANTH_ATTACK_TELE_PROP || nEvent == AE_NIHILANTH_ATTACK_TELEKENESIS_END )
+	{
+	}
+	else
+	{
+		BaseClass::HandleAnimEvent( pEvent );
+	}
+}
+int CNPC_Nihilanth::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
+{
+	if ( inputInfo.GetAttacker() == this || inputInfo.GetInflictor() == this )
+		return 0;
+
+	if ( m_bGodMode || m_pShield )
+		return 0;
+
+	if ( inputInfo.GetDamage() < FLT_EPSILON )
+		return 0;
+
+	CTakeDamageInfo info = inputInfo;
+	if ( m_tNHState == NH_STATE_PHASE3 && ( m_bFirstShockwave || m_bCanMortar2 || m_bCanMortar3 || m_bCanMortar ) && !g_pGameRules->IsSkillLevel( SKILL_EASY ) )
+	{
+		info.ScaleDamage( 0.5f );
+	}
+
+	int nOldHealth = m_iHealth;
+	int nRet = BaseClass::OnTakeDamage_Alive( info );
+	int nNewHealth = m_iHealth;
+
+	if ( nRet > sk_nihi_hp_threshold_mini_flinch.GetInt() )
+	{
+		AddGesture( (Activity)ACT_NIHILANTH_FLINCH_LIGHT );
+	}
+
+	if ( m_tNHState == NH_STATE_PHASE1 || m_tNHState == NH_STATE_PHASE2 )
+	{
+		if ( nNewHealth <= 200 || nOldHealth <= 200 )
+		{
+			m_iHealth = 200;
+			return 0;
+		}
+	}
+	else if ( m_tNHState == NH_STATE_PHASE3 && ( nNewHealth <= 200 || nOldHealth <= 200 ) )
+	{
+		m_iHealth = 200;
+		OnPhaseEnd( (NIHILANT_STATE_T)m_tNHState );
+		return 0;
+	}
+
+	if ( nRet > 0 )
+	{
+		DispatchParticleEffect( "blood_impact_nihilanth", info.GetDamagePosition(), vec3_angle );
+	}
+
+	if ( m_bNeedDamageThresholdEvent )
+	{
+		m_fDamageThreshold -= fabs( (float)( nOldHealth - m_iHealth ) );
+		if ( m_fDamageThreshold < 0 )
+		{
+			m_bNeedDamageThresholdEvent = false;
+			DevMsg( "NIHILant - DMG Threshold Event Called \n" );
+			m_OnDamageThreshold.FireOutput( this, this );
+		}
+	}
+
+	if ( gpGlobals->curtime - myParams.lastHpLostTime < sk_nihi_hp_tracker_time.GetFloat() )
+	{
+		myParams.hpLostTracker += nOldHealth - m_iHealth;
+	}
+	else
+	{
+		myParams.hpLostTracker = nOldHealth - m_iHealth;
+	}
+	myParams.lastHpLostTime = gpGlobals->curtime;
+
+	return nRet;
+}
+
+#define NIHI_ATK_AVAILABLE( atk ) ( gpGlobals->curtime > myParams.arrAtks[atk].fNextTime && ( myParams.arrAtks[atk].listTimes.Count() < myParams.arrAtks[atk].nCount || myParams.arrAtks[atk].nCount == 0 ) )
+
+void CNPC_Nihilanth::GatherConditions( void )
+{
+	BaseClass::GatherConditions();
+
+	if ( GetSenses()->CanSeeEntity( UTIL_GetLocalPlayer() ) )
+	{
+		myParams.playerCampingMeter = 0;
+	}
+	else
+	{
+		myParams.playerCampingMeter += gpGlobals->frametime * 10.0f;
+	}
+
+	for ( int i = 0; i < NIHI_WT_COUNT; i++ )
+	{
+		myParams.arrAtks[i].RemoveExpiredTimes( gpGlobals->curtime );
+	}
+
+	CBaseEntity *pEnemy = GetEnemy();
+	int nOldZone = myParams.zone;
+	myParams.distToEnemy = FLT_MAX;
+	myParams.zone = 4;
+
+	if ( pEnemy )
+	{
+		myParams.distToEnemy = EnemyDistance( pEnemy );
+		myParams.zone = 3;
+		if ( myParams.distToEnemy < sk_nihi_zone3.GetFloat() )
+		{
+			myParams.zone = 2;
+			if ( myParams.distToEnemy < sk_nihi_zone2.GetFloat() )
+			{
+				myParams.zone = 1;
+				if ( myParams.distToEnemy < sk_nihi_zone1.GetFloat() )
+				{
+					myParams.zone = 0;
+				}
+			}
+		}
+
+		float flLastHP = myParams.lastPlayerHP;
+		if ( flLastHP < 0 )
+		{
+			flLastHP = GetEnemy()->m_iHealth;
+			myParams.lastPlayerHPTime = 0;
+			myParams.lastPlayerHP = flLastHP;
+		}
+
+		float flDamage = flLastHP - GetEnemy()->m_iHealth;
+		if ( flDamage > 0 )
+		{
+			myParams.bPlayerDamaged = true;
+			myParams.lastPlayerDmgTime = gpGlobals->curtime + sk_nihi_player_dmg_time_threshold.GetFloat();
+			flDamage += myParams.lastPlayerHPTime;
+			myParams.lastPlayerHPTime = flDamage;
+			myParams.lastPlayerHP = GetEnemy()->m_iHealth;
+
+			if ( m_tNHState == NH_STATE_PHASE3 && flDamage > sk_nihi_player_dmg_threshold.GetFloat() )
+			{
+				SetCondition( COND_NIHI_TAUNT );
+				myParams.bPlayerDamaged = false;
+				myParams.lastPlayerHPTime = 0;
+			}
+		}
+		else if ( myParams.bPlayerDamaged && gpGlobals->curtime > myParams.lastPlayerDmgTime )
+		{
+			myParams.bPlayerDamaged = false;
+			myParams.lastPlayerHPTime = 0;
+			myParams.lastPlayerHP = GetEnemy()->m_iHealth;
+		}
+	}
+
+	if ( nOldZone != myParams.zone )
+	{
+		SetCondition( COND_NIHI_ZONE_CHANGED );
+	}
+
+	if ( m_tNHState == NH_STATE_PHASE3 && ( IsCurSchedule( SCHED_NIHILANTH_SHOCKWAVE_ATTACK ) || IsCurSchedule( SCHED_NIHILANTH_SHOCKWAVE_ATTACK_WAIT ) ) && m_bFirstShockwave )
+		return;
+
+	ClearCondition( COND_NIHI_INTERRUPT_NEED_HEAL_URGENT );
+	ClearCondition( COND_ATK_HEALING );
+
+	if ( m_tNHState == NH_STATE_PHASE2 )
+	{
+		if ( m_bFirstHealInPhase2 || ( CanHeal() && NIHI_ATK_AVAILABLE( NIHI_WT_HEALING ) ) )
+		{
+			if ( m_iHealth < GetMaxHealth() * sk_nihi_hp_before_trying_to_heal_2.GetFloat() )
+			{
+				SetCondition( COND_NIHI_INTERRUPT_NEED_HEAL_URGENT );
+			}
+		}
+	}
+
+	if ( ( myParams.playerCampingMeter > sk_nihi_camp_hiding_threshold.GetFloat() || ( myParams.bPlayerInHealingPool && gpGlobals->curtime > myParams.playerHealingTime ) ) && NIHI_ATK_AVAILABLE( NIHI_WT_CAMP ) )
+		SetCondition( COND_ATK_CAMPING_COUNTER );
+	else
+		ClearCondition( COND_ATK_CAMPING_COUNTER );
+
+	if ( NIHI_ATK_AVAILABLE( NIHI_WT_BALLZ ) )
+		SetCondition( COND_ATK_BALLZ );
+	else
+		ClearCondition( COND_ATK_BALLZ );
+
+	if ( NIHI_ATK_AVAILABLE( NIHI_WT_ZAP ) )
+		SetCondition( COND_ATK_ZAP );
+	else
+		ClearCondition( COND_ATK_ZAP );
+
+	if ( NIHI_ATK_AVAILABLE( NIHI_WT_MORTAR ) )
+		SetCondition( COND_ATK_MORTAR );
+	else
+		ClearCondition( COND_ATK_MORTAR );
+
+	if ( NIHI_ATK_AVAILABLE( NIHI_WT_SUMMON ) && SummonCanDoNextAttack( gpGlobals->curtime ) )
+		SetCondition( COND_ATK_SUMMON );
+	else
+		ClearCondition( COND_ATK_SUMMON );
+
+	if ( NIHI_ATK_AVAILABLE( NIHI_WT_SHOCKWAVE ) )
+		SetCondition( COND_ATK_SHOCKWAVE );
+	else
+		ClearCondition( COND_ATK_SHOCKWAVE );
+
+	if ( NIHI_ATK_AVAILABLE( NIHI_WT_BEAMSWIPE ) )
+		SetCondition( COND_ATK_BEAMSWIPE );
+	else
+		ClearCondition( COND_ATK_BEAMSWIPE );
+
+	ClearCondition( COND_NIHI_INTERRUPT_HEAVY_DAMAGE );
+
+	if ( !m_pShield )
+	{
+		if ( m_bCanUseVortexShield && m_tNHState == NH_STATE_PHASE3 && NIHI_ATK_AVAILABLE( NIHI_WT_VORTEXSHIELD ) )
+		{
+			if ( myParams.hpLostTracker > sk_nihi_hp_tracker_threshold_vortex.GetFloat() )
+			{
+				SetCondition( COND_ATK_VORTEX_SHIELD );
+			}
+
+			if ( myParams.hpLostTracker > sk_nihi_hp_tracker_threshold_vortex_urgent.GetFloat() )
+			{
+				SetCondition( COND_ATK_VORTEX_SHIELD_URGENT );
+				SetCondition( COND_NIHI_INTERRUPT_HEAVY_DAMAGE );
+				myParams.hpLostTracker = 0;
+			}
+		}
+
+		if ( HasCondition( COND_HEAVY_DAMAGE ) || ( myParams.hpLostTracker > sk_nihi_hp_tracker_threshold.GetFloat() && RandomInt( 0, 100 ) < sk_nihi_hp_tracker_interrupt_chance.GetFloat() ) )
+		{
+			if ( gpGlobals->curtime > myParams.nextFlinchTime && m_tNHState != NH_STATE_PHASE4 )
+			{
+				SetCondition( COND_NIHI_INTERRUPT_HEAVY_DAMAGE );
+				myParams.hpLostTracker = 0;
+			}
+		}
+	}
+
+	if ( NIHI_ATK_AVAILABLE( NIHI_WT_TELEKINESIS ) )
+		SetCondition( COND_ATK_TELEKENESIS );
+	else
+		ClearCondition( COND_ATK_TELEKENESIS );
+
+	if ( NIHI_ATK_AVAILABLE( NIHI_WT_TELEPROPS ) )
+		SetCondition( COND_ATK_TELEPORT_PROPS );
+	else
+		ClearCondition( COND_ATK_TELEPORT_PROPS );
+
+	ClearCondition( COND_NIHI_P3_READY_FOR_NEXT_ATTACK );
+	if ( gpGlobals->curtime > myParams.nextAttackTime )
+	{
+		SetCondition( COND_NIHI_P3_READY_FOR_NEXT_ATTACK );
+	}
+}
+
+void CNPC_Nihilanth::StartTask( const Task_t *pTask )
+{
+	switch ( pTask->iTask )
+	{
+	case TASK_NIHILANTH_ZAP_P1_START:
+		Zap1Start();
+		TaskComplete();
+		break;
+
+	case TASK_NIHILANTH_ZAP_P1_END:
+		Zap1End();
+		TaskComplete();
+		break;
+
+	case TASK_NIHILANTH_ZAP_P2_START:
+		Zap2Start();
+		TaskComplete();
+		break;
+
+	case TASK_NIHILANTH_ZAP_P2_END:
+		Zap2End();
+		TaskComplete();
+		break;
+
+	case TASK_NIHILANTH_ZAP_FF_START:
+		LaunchFinalFlash();
+		TaskComplete();
+		break;
+
+	case TASK_NIHILANTH_ZAP_FF_END:
+	case TASK_NIHILANTH_BEAM_SWIPE_START:
+	case TASK_NIHILANTH_BEAM_SWIPE_END:
+		TaskComplete();
+		break;
+
+	case TASK_NIHILANTH_HEALING_FIND_DICKS:
+		if ( HealingEnter() )
+		{
+			TaskComplete();
+		}
+		else
+		{
+			TaskFail( FAIL_NO_GOAL );
+		}
+		break;
+
+	case TASK_NIHILANTH_HEALING_EXECUTE:
+		SetIdealActivity( (Activity)ACT_NIHILANTH_HEAL );
+		ResetIdealActivity( (Activity)ACT_NIHILANTH_HEAL );
+		break;
+
+	case TASK_NIHILANTH_HEALING_END:
+		HealingEnd();
+		TaskComplete();
+		break;
+
+	case TASK_NIHILANTH_VORTEX_SHIELD_CREATE:
+		if ( !m_bVortexSpawned )
+		{
+			LaunchVortexSheild();
+		}
+		TaskComplete();
+		break;
+
+	case TASK_NIHILANTH_SUMMON:
+		SetIdealActivity( (Activity)ACT_NIHILANTH_ATTACK_SUMMON_LOOP );
+		ResetIdealActivity( (Activity)ACT_NIHILANTH_ATTACK_SUMMON_LOOP );
+		LaunchSummon();
+		break;
+
+	case TASK_NIHILANTH_SUMMON_ONLY_GATHER:
+		SetIdealActivity( (Activity)ACT_NIHILANTH_ATTACK_SUMMON_LOOP );
+		ResetIdealActivity( (Activity)ACT_NIHILANTH_ATTACK_SUMMON_LOOP );
+		LaunchSummon();
+		TaskComplete();
+		break;
+
+	case TASK_NIHILANTH_TELE_PROP:
+		{
+			SetIdealActivity( (Activity)ACT_NIHILANTH_ATTACK_TELE_PROP_LOOP );
+			ResetIdealActivity( (Activity)ACT_NIHILANTH_ATTACK_TELE_PROP_LOOP );
+			int nCount = RandomInt( m_TelePropData.nMin, m_TelePropData.nMax );
+			TelePropGatherNodes();
+			TelePropWave( nCount, nCount + 10, m_TelePropData.fRadius, m_TelePropData );
+		}
+		break;
+
+	case TASK_NIHILANTH_WAIT_TILL_DEATHS_EMBRACE:
+		break;
+
+	default:
+		BaseClass::StartTask( pTask );
+		break;
+	}
+}
 int CNPC_Nihilanth::SelectCombatSchedule( void ) { return SCHED_NONE; }
 int CNPC_Nihilanth::SelectCombatSchedule_Default( void ) { return SCHED_NONE; }
 int CNPC_Nihilanth::SelectCombatSchedule_Phase1( void ) { return SCHED_NONE; }
@@ -2031,7 +2575,19 @@ void CNPC_Nihilanth::DispelAttack( void ) {}
 void CNPC_Nihilanth::LaunchZapBeam( void ) {}
 void CNPC_Nihilanth::LaunchZapBeamStorm( float flAccuracy ) {}
 void CNPC_Nihilanth::LaunchBeamSwipe( void ) {}
-void CNPC_Nihilanth::LaunchFinalFlash( void ) {}
+void CNPC_Nihilanth::LaunchFinalFlash( void )
+{
+	Vector vecUp, vecForward, vecRight;
+	GetVectors( &vecForward, &vecRight, &vecUp );
+	Vector vecSrc = GetAbsOrigin() + vecForward * 500.0f;
+	CNihiAnimeBeam::Shoot( this, vecSrc, GetEnemy() );
+
+	myParams.nextAttackTime = gpGlobals->curtime + sk_nihi_ff_damagebeam_delay.GetFloat() + sk_nihi_ff_damagebeam_ttl.GetFloat() * 0.5f;
+	float flAttackTime = sk_nihi_ff_damagebeam_delay.GetFloat() + sk_nihi_ff_damagebeam_ttl.GetFloat();
+	myParams.arrAtks[NIHI_WT_ZAP].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_ZAP].fCoolDownMin;
+	myParams.arrAtks[NIHI_WT_ZAP].listTimes.AddToTail( gpGlobals->curtime + myParams.arrAtks[NIHI_WT_ZAP].fCoolDown + flAttackTime );
+	m_bCanMortar2 = false;
+}
 void CNPC_Nihilanth::LaunchShockwave( void ) {}
 bool CNPC_Nihilanth::LaunchVortexSheild( void ) { return false; }
 bool CNPC_Nihilanth::TelePropGatherNodes( void ) { return false; }
@@ -2039,18 +2595,370 @@ bool CNPC_Nihilanth::TelePropGetNodesForCurrentAttack( Vector vecCenter, float f
 bool CNPC_Nihilanth::TelePropGetNodesForCurrentAttackOnFace( Vector vecCenter, float flRadius, int nCount, CUtlVector<Vector> &list ) { return false; }
 void CNPC_Nihilanth::TelePropWave( int nMin, int nMax, float flRadius, NIHI_TELEPROP_DATA_t &data ) {}
 bool CNPC_Nihilanth::TelePropProcessSpawnQueue( bool bForce ) { return false; }
-void CNPC_Nihilanth::SummonGatherNodes( int nMax, float flMinDist ) {}
-void CNPC_Nihilanth::SummonGatherNodesAir( int nMax, float flMinDist ) {}
-bool CNPC_Nihilanth::SummonGetNodesForCurrentAttack( Vector vecCenter, float flRadMin, float flRadMax, int nCount, CUtlVector<Vector> &list ) { return false; }
-bool CNPC_Nihilanth::SummonGetNodesForCurrentAttackAir( Vector vecCenter, float flRadMin, float flRadMax, int nCount, CUtlVector<Vector> &list ) { return false; }
-void CNPC_Nihilanth::SummonWaveNPC( int nMin, int nMax, int nPerNode, const NIHI_SUMMON_NPC_TYPE_t &type ) {}
-void CNPC_Nihilanth::LaunchSummon( void ) {}
+bool CNPC_Nihilanth::SummonGatherNodes( int nMin, float flRadius )
+{
+	m_listSummonNodes.RemoveAll();
+
+	Vector vecCenter = GetAbsOrigin();
+	if ( GetEnemy() )
+	{
+		vecCenter = GetEnemy()->GetAbsOrigin();
+	}
+
+	CHintCriteria criteria;
+	criteria.SetHintType( 1207 );
+	criteria.SetFlag( 0 );
+	criteria.AddIncludePosition( vecCenter, flRadius );
+
+	CUtlVector<CAI_Hint *> hintList;
+	int nCount = CAI_HintManager::FindAllHints( this, GetAbsOrigin(), criteria, &hintList );
+	for ( int i = 0; i < nCount; i++ )
+	{
+		if ( hintList[i]->GetAbsOrigin().z < -450.0f )
+		{
+			const Vector &vecPos = hintList[i]->GetAbsOrigin();
+			DevMsg( "Nihi::SummonGatherNodes GatherNode (%d) - %f %f %f \n", i, vecPos.x, vecPos.y, vecPos.z );
+			m_listSummonNodes.AddToTail( hintList[i]->GetAbsOrigin() );
+		}
+	}
+
+	if ( m_listSummonNodes.Count() <= nMin )
+	{
+		Warning( "CNPC_Nihilanth::SummonGatherNodes - FAILED Requested :( %d ) Found : ( %d ) \n", nMin, m_listSummonNodes.Count() );
+		return false;
+	}
+
+	return true;
+}
+
+bool CNPC_Nihilanth::SummonGatherNodesAir( int nMin, float flRadius )
+{
+	Vector vecCenter = GetAbsOrigin();
+	if ( GetEnemy() )
+	{
+		vecCenter = GetEnemy()->GetAbsOrigin();
+	}
+
+	CHintCriteria criteria;
+	criteria.SetHintType( 1208 );
+	criteria.SetFlag( 0 );
+	criteria.AddIncludePosition( vecCenter, flRadius );
+
+	CUtlVector<CAI_Hint *> hintList;
+	int nCount = CAI_HintManager::FindAllHints( this, GetAbsOrigin(), criteria, &hintList );
+	for ( int i = 0; i < nCount; i++ )
+	{
+		if ( hintList[i]->GetAbsOrigin().z > -300.0f )
+		{
+			const Vector &vecPos = hintList[i]->GetAbsOrigin();
+			DevMsg( "Nihi::SummonGatherNodesAir GatherNode (%d) - %f %f %f \n", i, vecPos.x, vecPos.y, vecPos.z );
+			m_listSummonNodesAir.AddToTail( hintList[i]->GetAbsOrigin() );
+		}
+	}
+
+	if ( m_listSummonNodesAir.Count() <= nMin )
+	{
+		Warning( "CNPC_Nihilanth::SummonGatherNodesAir - FAILED Requested :( %d ) Found : ( %d ) \n", nMin, m_listSummonNodesAir.Count() );
+		return false;
+	}
+
+	return true;
+}
+
+bool CNPC_Nihilanth::SummonGetNodesForCurrentAttack( Vector vecCenter, float flRadMin, float flRadMax, int nCount, CUtlVector<Vector> &list )
+{
+	for ( int i = 0; i < m_listSummonNodes.Count(); i++ )
+	{
+		float flDist = ( m_listSummonNodes[i] - vecCenter ).Length();
+		if ( flDist > flRadMin && flDist < flRadMax )
+		{
+			list.AddToTail( m_listSummonNodes[i] );
+			if ( list.Count() >= nCount )
+				break;
+		}
+	}
+
+	int nLast = list.Count() - 1;
+	int nHalf = nLast / 2;
+	for ( int i = 0; i < nHalf; i++ )
+	{
+		int j = RandomInt( nHalf, nLast );
+		Vector vecTemp = list[i];
+		list[i] = list[j];
+		list[j] = vecTemp;
+	}
+
+	return list.Count() > 0;
+}
+
+bool CNPC_Nihilanth::SummonGetNodesForCurrentAttackAir( Vector vecCenter, float flRadMin, float flRadMax, int nCount, CUtlVector<Vector> &list )
+{
+	for ( int i = 0; i < m_listSummonNodesAir.Count(); i++ )
+	{
+		float flDist = ( m_listSummonNodesAir[i] - vecCenter ).Length();
+		if ( flDist > flRadMin && flDist < flRadMax )
+		{
+			list.AddToTail( m_listSummonNodesAir[i] );
+			if ( list.Count() >= nCount )
+				break;
+		}
+	}
+
+	int nLast = list.Count() - 1;
+	int nHalf = nLast / 2;
+	for ( int i = 0; i < nHalf; i++ )
+	{
+		int j = RandomInt( nHalf, nLast );
+		Vector vecTemp = list[i];
+		list[i] = list[j];
+		list[j] = vecTemp;
+	}
+
+	return list.Count() > 0;
+}
+void CNPC_Nihilanth::SummonWaveNPC( int nType, int nNodes, int nCount, const NIHI_SUMMON_NPC_TYPE_t &type )
+{
+	CUtlVector<Vector> listNodes;
+	DevMsg( "Nihi::SummonWaveNPC Type- %d Count- %d PerNode- %d \n", nType, nCount, type.nPerNode );
+
+	bool bFound;
+	if ( type.bAir )
+	{
+		bFound = SummonGetNodesForCurrentAttackAir( GetEnemy()->GetAbsOrigin(), type.fRadMin, type.fRadMax, nNodes, listNodes );
+	}
+	else
+	{
+		bFound = SummonGetNodesForCurrentAttack( GetEnemy()->GetAbsOrigin(), type.fRadMin, type.fRadMax, nNodes, listNodes );
+	}
+
+	if ( !bFound )
+	{
+		Warning( "ERROR!! Nihilanth:SummonWaveNPC -> Ccouldn't find any summon points! \n" );
+		return;
+	}
+
+	if ( listNodes.Count() < nNodes )
+	{
+		Warning( "Nihilanth:SummonWaveNPC -> Insuffient Nodes Required : ( %d ) Needed : ( %d ) \n", listNodes.Count(), nNodes );
+	}
+
+	int nPerNode = MIN( type.nPerNode, 5 );
+	int iNode = 0;
+	int iLast = m_listSummonSpawnQueue.Count() - 1;
+	for ( int i = 0; i < nCount; i++ )
+	{
+		int nRand = RandomInt( 0, 100 );
+
+		int iClass;
+		int nWeight = 0;
+		for ( iClass = 0; iClass < type.listClasses.Count() - 1; iClass++ )
+		{
+			nWeight += type.listClasses[iClass].fWeight;
+			if ( nRand < nWeight )
+				break;
+		}
+		const NIHI_SUMMON_NPC_CLASS_t &npc = type.listClasses[iClass];
+
+		if ( iLast < 0 || i == 0 || m_listSummonSpawnQueue[iLast].listTypes.Count() >= nPerNode )
+		{
+			NIHI_SUMMON_SPAWN_NODE_t node;
+			node.vecPos = listNodes[iNode];
+			node.fPushDist = type.fMultiPushDist;
+			m_listSummonSpawnQueue.AddToTail( node );
+			iNode++;
+			iLast = m_listSummonSpawnQueue.Count() - 1;
+		}
+
+		NIHI_SUMMON_SPAWN_NODE_t &node = m_listSummonSpawnQueue[iLast];
+		DevMsg( "NIHI::SummonWaveNPC >> NPC Added to SpawnList type - %s at -  %f %f %f \n", STRING( npc.iszClassname ), node.vecPos.x, node.vecPos.y, node.vecPos.z );
+		node.listTypes.AddToTail( npc.iszClassname );
+	}
+}
+
+void CNPC_Nihilanth::LaunchSummon( void )
+{
+	int nState = m_tNHState;
+	if ( nState == NH_STATE_PHASE2 && m_listPylons.Count() > 0 )
+	{
+		nState = NH_STATE_PHASE1;
+	}
+
+	m_listSummonNodes.RemoveAll();
+	m_listSummonNodesAir.RemoveAll();
+	m_fSummonNextSpawnTime = 0;
+	m_nSummonPerSpawn = 0;
+	m_nSummonSpawnSteps = 0;
+	m_listSummonSpawnQueue.RemoveAll();
+
+	int arrCount[5];
+	int arrNodes[5];
+	float flMaxRad = 500.0f;
+	float flSteps;
+	float flTimeBetweenSpawns;
+
+	switch ( nState )
+	{
+	case NH_STATE_PHASE1:
+	case NH_STATE_SUMMON:
+		{
+			int nTotalNodes = 5;
+			int nTypes = m_listSummonTypes.Count();
+			for ( int i = 0; i < nTypes; i++ )
+			{
+				const NIHI_SUMMON_NPC_TYPE_t &type = m_listSummonTypes[i];
+				arrCount[i] = RandomInt( type.nMin, type.nMax ) * 1.0f;
+				if ( m_listPylons.Count() > 3 || m_listPylons.Count() == 1 )
+				{
+					if ( arrCount[i] < 2 )
+						arrCount[i] = 2;
+				}
+
+				if ( flMaxRad <= type.fRadMax )
+					flMaxRad = type.fRadMax;
+
+				arrNodes[i] = ceil( (float)arrCount[i] / (float)type.nPerNode );
+				nTotalNodes += arrNodes[i];
+			}
+
+			SummonGatherNodes( nTotalNodes, flMaxRad );
+			SummonGatherNodesAir( nTotalNodes, flMaxRad );
+			DevMsg( "\n\n\n" );
+
+			for ( int i = 0; i < nTypes; i++ )
+			{
+				DevMsg( "\n\n --------------------------------------------------------------- \n\n" );
+				SummonWaveNPC( i, arrNodes[i], arrCount[i], m_listSummonTypes[i] );
+				DevMsg( "\n\n --------------------------------------------------------------- \n\n" );
+			}
+
+			flTimeBetweenSpawns = sk_nihi_summon_time_between_spawns.GetFloat();
+			flSteps = ceil( sk_nihi_summon_time_total.GetFloat() / flTimeBetweenSpawns );
+		}
+		break;
+
+	case NH_STATE_PHASE2:
+	case NH_STATE_PHASE3:
+	case NH_STATE_SUMMON_2:
+	case NH_STATE_SUMMON_3:
+		{
+			int nTotalNodes = 5;
+			for ( int i = 0; i < m_listSummonTypes.Count(); i++ )
+			{
+				const NIHI_SUMMON_NPC_TYPE_t &type = m_listSummonTypes[i];
+				arrCount[i] = RandomInt( type.nMin, type.nMax );
+
+				if ( flMaxRad <= type.fRadMax )
+					flMaxRad = type.fRadMax;
+
+				arrNodes[i] = ceil( (float)arrCount[i] / (float)type.nPerNode );
+				nTotalNodes += arrNodes[i];
+			}
+
+			SummonGatherNodes( nTotalNodes, flMaxRad );
+			SummonGatherNodesAir( nTotalNodes, flMaxRad );
+			DevMsg( "\n\n\n" );
+
+			for ( int i = 0; i < m_listSummonTypes.Count(); i++ )
+			{
+				DevMsg( "\n\n --------------------------------------------------------------- \n\n" );
+				SummonWaveNPC( i, arrNodes[i], arrCount[i], m_listSummonTypes[i] );
+				DevMsg( "\n\n --------------------------------------------------------------- \n\n" );
+			}
+
+			flTimeBetweenSpawns = sk_nihi_summon_time_between_spawns.GetFloat();
+			flSteps = ceil( sk_nihi_summon_time_total.GetFloat() / flTimeBetweenSpawns );
+		}
+		break;
+
+	default:
+		return;
+	}
+
+	m_fSummonNextSpawnTime = 0;
+	m_fSummonTimeBetweenSpawns = flTimeBetweenSpawns;
+	int nSteps = flSteps - 1.0;
+	m_nSummonSpawnSteps = nSteps;
+	m_nSummonPerSpawn = m_listSummonSpawnQueue.Count() / nSteps;
+}
+
 bool CNPC_Nihilanth::SummonProcessSpawnQueue( void )
 {
 	if ( gpGlobals->curtime < m_fSummonNextSpawnTime )
 		return true;
 
-	return false;
+	int nSpawn = m_nSummonSpawnSteps > 1 ? MIN( m_listSummonSpawnQueue.Count(), m_nSummonPerSpawn ) : m_listSummonSpawnQueue.Count();
+
+	CUtlVectorFixed<Vector, 9> listOffsets;
+	listOffsets.AddToTail( vec3_origin );
+	listOffsets.AddToTail( Vector( 0.5f, 0.5f, 0 ) );
+	listOffsets.AddToTail( Vector( -0.5f, 0.5f, 0 ) );
+	listOffsets.AddToTail( Vector( 0.5f, -0.5f, 0 ) );
+	listOffsets.AddToTail( Vector( -0.5f, -0.5f, 0 ) );
+
+	for ( int i = 0; i < nSpawn; i++ )
+	{
+		NIHI_SUMMON_SPAWN_NODE_t &node = m_listSummonSpawnQueue[i];
+		for ( int j = 0; j < node.listTypes.Count(); j++ )
+		{
+			Vector vecPos = node.vecPos + listOffsets[j] * node.fPushDist;
+
+			if ( j == 0 )
+			{
+				SpawnAPortalEffect( vecPos + Vector( 0, 0, 10 ) );
+			}
+
+			CBaseEntity *pEntity = CreateEntityByName( STRING( node.listTypes[j] ) );
+			if ( !pEntity->IsNPC() )
+			{
+				pEntity->KeyValue( "OnBreak", UTIL_VarArgs( "%s,InputOnSpawnedMinionDead,,0,-1", STRING( GetEntityName() ) ) );
+				pEntity->KeyValue( "SpawnEntityName", "npc_alien_grunt_melee" );
+				pEntity->KeyValue( "targetname", "phyxprop" );
+				m_nSummonQueued++;
+				pEntity->SetAbsOrigin( vecPos );
+				pEntity->AddSpawnFlags( SF_NPC_FALL_TO_GROUND );
+				pEntity->AddSpawnFlags( SF_NPC_FADE_CORPSE );
+				DispatchSpawn( pEntity );
+				pEntity->Activate();
+				DevMsg( "NIHI::SummonProcessSpawnQueue >> NON-NPC Spawned type - %s at -  %f %f %f \n", STRING( node.listTypes[j] ), vecPos.x, vecPos.y, vecPos.z );
+				continue;
+			}
+
+			CAI_BaseNPC *pNPC = dynamic_cast<CAI_BaseNPC *>( pEntity );
+			if ( !pNPC )
+			{
+				Warning( "!!! NIHI::SummonProcessSpawnQueue >> NPC Spawned FAILED !!! type - %s at -  %f %f %f \n", STRING( node.listTypes[j] ), vecPos.x, vecPos.y, vecPos.z );
+				continue;
+			}
+
+			pNPC->KeyValue( "OnDeath", UTIL_VarArgs( "%s,InputOnSpawnedMinionDead,,0,-1", STRING( GetEntityName() ) ) );
+			m_nSummonQueued++;
+			if ( GetEnemy() )
+			{
+				pNPC->KeyValue( "m_bEnableMemoryUpdateEveryFrame", "1" );
+			}
+			pNPC->SetAbsOrigin( vecPos );
+			pNPC->AddSpawnFlags( SF_NPC_FALL_TO_GROUND );
+			pNPC->AddSpawnFlags( SF_NPC_FADE_CORPSE );
+			pNPC->SetDistLook( 4096.0f );
+			static_cast<CNPC_Nihilanth *>( static_cast<CBaseCombatCharacter *>( pNPC ) )->m_flFieldOfView = -1.0f;	// protected in CBaseCombatCharacter
+			DispatchSpawn( pNPC );
+			pNPC->Activate();
+
+			if ( GetEnemy() )
+			{
+				pNPC->SetEnemy( GetEnemy() );
+				pNPC->UpdateEnemyMemory( GetEnemy(), GetEnemy()->GetAbsOrigin() );
+				pNPC->SetState( NPC_STATE_COMBAT );
+			}
+
+			DevMsg( "NIHI::SummonProcessSpawnQueue >> NPC Spawned type - %s at -  %f %f %f \n", STRING( node.listTypes[j] ), vecPos.x, vecPos.y, vecPos.z );
+		}
+	}
+
+	m_listSummonSpawnQueue.RemoveMultipleFromHead( nSpawn );
+	m_nSummonSpawnSteps--;
+	m_fSummonNextSpawnTime = gpGlobals->curtime + m_fSummonTimeBetweenSpawns;
+	return m_nSummonSpawnSteps > 0;
 }
 void CNPC_Nihilanth::LaunchMortars( void ) {}
 void CNPC_Nihilanth::LaunchMortarsInternal( Vector vecCenter, float flRadius, float flInnerVariance, float flOuterVariance, float flDamageRadius, int nCount, CUtlVector<Vector> &list ) {}
