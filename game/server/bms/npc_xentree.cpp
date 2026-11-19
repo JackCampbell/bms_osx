@@ -438,6 +438,8 @@ void CNPCXenTree::RunTask( const Task_t *pTask )
 {
 	VPROF_BUDGET( "CNPCXenTree::RunTask", VPROF_BUDGETGROUP_NPCS );
 
+	bool bTaskComplete = false;
+
 	switch ( pTask->iTask )
 	{
 	case TASK_HACKTREE_PLAY_IDLE:
@@ -448,7 +450,7 @@ void CNPCXenTree::RunTask( const Task_t *pTask )
 	case TASK_HACKTREE_PLAY_ANNOYED:
 		if ( IsActivityFinished() )
 		{
-			TaskComplete();
+			bTaskComplete = true;
 		}
 		break;
 
@@ -456,7 +458,7 @@ void CNPCXenTree::RunTask( const Task_t *pTask )
 		if ( IsActivityFinished() )
 		{
 			m_iRetractState = HACKTREE_STATE_RETRACTED;
-			TaskComplete();
+			bTaskComplete = true;
 		}
 		break;
 
@@ -464,17 +466,22 @@ void CNPCXenTree::RunTask( const Task_t *pTask )
 		if ( gpGlobals->curtime > m_flWakeTime )
 		{
 			m_iRetractState = HACKTREE_STATE_COMING_OUT;
-			TaskComplete();
+			bTaskComplete = true;
 		}
 		break;
 
 	case TASK_HACKTREE_COME_OUT_OF_RETRACT:
-		TaskComplete();
+		bTaskComplete = true;
 		break;
 
 	default:
 		BaseClass::RunTask( pTask );
 		break;
+	}
+
+	if ( bTaskComplete )
+	{
+		TaskComplete();
 	}
 }
 
