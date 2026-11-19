@@ -311,7 +311,7 @@ public:
 	virtual void	Spawn( void );
 	virtual void	Precache( void );
 	virtual void	OnRestore( void );
-	virtual Class_T	Classify( void );
+	virtual Class_T	Classify( void ) { return CLASS_ALIEN_MONSTER; }
 	virtual void	TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator );
 	virtual bool	FVisible( CBaseEntity *pEntity, int traceMask = MASK_BLOCKLOS, CBaseEntity **ppBlocker = NULL );
 	virtual void	HandleAnimEvent( animevent_t *pEvent );
