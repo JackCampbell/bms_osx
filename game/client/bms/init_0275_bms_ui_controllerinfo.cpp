@@ -1247,3 +1247,115 @@ void ProxyUIEngineClient::ListSaveEntries( int *pCount, ProxyUISaveEntry *pEntri
 		*pCount = saves.Count();
 	}
 }
+
+class IWorkshop
+{
+public:
+	virtual void GetSubscribedAddons( CUtlVector< SteamUGCDetails_t > &addons ) = 0;
+};
+
+static bool HasVPKFiles( IFileSystem *pFileSystem, const char *pszDirectory )
+{
+	char szWildCard[MAX_PATH];
+	V_ComposeFileName( pszDirectory, "*.vpk", szWildCard, sizeof( szWildCard ) );
+	FileFindHandle_t hFind = FILESYSTEM_INVALID_FIND_HANDLE;
+	const char *pFileName = pFileSystem->FindFirst( szWildCard, &hFind );
+	if ( hFind != FILESYSTEM_INVALID_FIND_HANDLE )
+		pFileSystem->FindClose( hFind );
+	return pFileName != NULL;
+}
+
+static bool IsWorkshopItemMounted( PublishedFileId_t nPublishedFileId )
+{
+	ISteamUGC *pSteamUGC = SteamUGC();
+	if ( !pSteamUGC )
+		return false;
+
+	uint32 nState = pSteamUGC->GetItemState( nPublishedFileId );
+	if ( !( nState & k_EItemStateInstalled ) )
+		return false;
+
+	uint64 nSizeOnDisk = 0;
+	char szFolder[MAX_PATH];
+	uint32 nTimeStamp = 0;
+	if ( !pSteamUGC->GetItemInstallInfo( nPublishedFileId, &nSizeOnDisk, szFolder, sizeof( szFolder ), &nTimeStamp ) )
+		return false;
+
+	IFileSystem *pFileSystem = BMSGameUI()->GetFileSystem();
+	char szGameName[MAX_PATH];
+	V_FileBase( engine->GetGameDirectory(), szGameName, sizeof( szGameName ) );
+	bool bIsBaseGame = !V_stricmp( szGameName, "bms" );
+
+	if ( !pFileSystem->IsDirectory( szFolder ) )
+		return bIsBaseGame && ( nState & k_EItemStateLegacyItem ) && pFileSystem->FileExists( szFolder );
+
+	char szGameDirectory[MAX_PATH];
+	V_ComposeFileName( szFolder, szGameName, szGameDirectory, sizeof( szGameDirectory ) );
+	char szAddonInfo[MAX_PATH];
+	V_ComposeFileName( szFolder, "addoninfo.txt", szAddonInfo, sizeof( szAddonInfo ) );
+	if ( pFileSystem->FileExists( szAddonInfo ) )
+	{
+		KeyValues *pAddonInfo = new KeyValues( "AddonInfo" );
+		bool bMounted = false;
+		if ( pAddonInfo->LoadFromFile( pFileSystem, szAddonInfo ) )
+		{
+			for ( KeyValues *pKey = pAddonInfo->GetFirstSubKey(); pKey; pKey = pKey->GetNextKey() )
+			{
+				const char *pszDirectory = pKey->GetString( szGameName, NULL );
+				if ( !pszDirectory )
+					continue;
+
+				int nLength = V_strlen( pszDirectory );
+				if ( nLength <= 0 || pszDirectory[0] == '.' ||
+					V_strnchr( pszDirectory, '\\', nLength ) || V_strnchr( pszDirectory, '/', nLength ) || V_strnchr( pszDirectory, ':', nLength ) )
+					continue;
+
+				if ( V_strlen( szFolder ) + nLength + 1 >= MAX_PATH )
+					continue;
+
+				char szDirectory[MAX_PATH];
+				V_ComposeFileName( szFolder, pszDirectory, szDirectory, sizeof( szDirectory ) );
+				if ( pFileSystem->IsDirectory( szDirectory ) )
+					bMounted |= HasVPKFiles( pFileSystem, szDirectory );
+			}
+		}
+		pAddonInfo->deleteThis();
+		return bMounted;
+	}
+
+	if ( pFileSystem->IsDirectory( szGameDirectory ) )
+	{
+		char szGameInfo[MAX_PATH];
+		V_ComposeFileName( szGameDirectory, "gameinfo.txt", szGameInfo, sizeof( szGameInfo ) );
+		if ( pFileSystem->FileExists( szGameInfo ) )
+			return true;
+		return HasVPKFiles( pFileSystem, szGameDirectory );
+	}
+
+	return bIsBaseGame && HasVPKFiles( pFileSystem, szFolder );
+}
+
+void ProxyUIEngineClient::ListWorkshopItems( int *pCount, ProxyUIWorkshopItem *pItems )
+{
+	CUtlVector< SteamUGCDetails_t > addons;
+	IWorkshop *pWorkshop = BMSGameUI()->GetEngine()->GetWorkshop();
+	if ( pWorkshop )
+		pWorkshop->GetSubscribedAddons( addons );
+
+	if ( !pItems )
+	{
+		*pCount = addons.Count();
+		return;
+	}
+
+	int nCount = Min( addons.Count(), *pCount );
+	*pCount = nCount;
+	for ( int i = 0; i < nCount; i++ )
+	{
+		ProxyUIWorkshopItem *pItem = &pItems[i];
+		memset( pItem, 0, sizeof( *pItem ) );
+		pItem->id = addons[i].m_nPublishedFileId;
+		V_strncpy( pItem->title, addons[i].m_rgchTitle, sizeof( pItem->title ) );
+		pItem->isMounted = IsWorkshopItemMounted( addons[i].m_nPublishedFileId );
+	}
+}

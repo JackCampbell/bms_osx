@@ -62,3 +62,5 @@ ProxyUIEngineClient::ListSaveEntries(int*, ProxyUISaveEntry*) 0x406b40
 ProxyUIEngineClient::ListConsoleSuggestions(char const*, char const*, char*, int) 0x4011c0
 ProxyUIEngineClient::ListDirectoryEntries(char const*, char*, int, char const*) 0x4053e0
 ProxyUIEngineClient::ListConsoleAutocompleteEntries(char const*, char*, int) 0x405a50
+ProxyUIEngineClient::ListWorkshopItems(int*, ProxyUIWorkshopItem*) 0x4036b0
+IsWorkshopItemMounted(unsigned long long) 0x401c70
