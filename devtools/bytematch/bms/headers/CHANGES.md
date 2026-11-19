@@ -1645,6 +1645,17 @@ engine view.o 62 / 63 -> 62 / 62 named (the int `CVRenderView::BuildWorldLists` 
 client viewrender.o 300 / 352 either way; client init_0203 99 -> 100 / 109 (the literal); engine
 cdll_engine_int.o 185 / 194 either way.
 
+### 96. `inline-min-speedup`: retail used the default 10 (measurement only, no change)
+
+bms-render-r2 7422091b found `Handle_DCL` exact with `--param inline-min-speedup=13`. Both scout images
+ship retail's gcc-4.8 build and honour the parameter; `=10` gives the same code as no flag (40 TUs).
+Frozen snapshots, `inlvar.sh` / `inlcmp.py`, 141 TUs: libtogl 592 -> 588 / 586 / 582 at 11 / 13 / 15,
+shaderapidx9 1,819 -> 1,809 / 1,781 / 1,779, studiorender_srv 943 -> 940 / 937 / 936, cb-world-r2's 78 server
+TUs 8,480 -> 8,476 / 8,468 / 8,464, 23 client TUs 6,118 -> 6,092 / 6,053 / 6,016; total 17,952 -> 17,905
+(+9 -56) / 17,825 (+18 -145) / 17,777 (+20 -195). Whole-TU-exact files lose from 11 or 12 up (server
+bms_game_instance_data, misc_dead_hev; studiorender r_studiodecal). No global or per-file flag.
+Verdict: `/Volumes/Storage/sco/bms-survey/requests/headers-inline-min-speedup.md`.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
