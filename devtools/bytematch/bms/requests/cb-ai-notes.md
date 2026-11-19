@@ -24,6 +24,24 @@ Patches in this directory are applied as an uncommitted overlay by
 
 ## bms-server-r2
 
+- `cb-ai-ai_hint-mini-hint-types.patch` (`game/server/ai_hint.h`, `ai_hint.cpp`): Crowbar's hint types 1200-1208,
+  `HINT_MINI_BOSS_NODE` .. `HINT_MINI_NIHILANTH_AIR`, and their nine `g_pszHintDescriptions` rows. Read from retail
+  `g_pszHintDescriptions` (35 rows; ours has 26; each new description string is the enum name). Users still
+  write the numbers: `CAI_TauntBehavior` 1200 (local `HINT_GARGANTUA_TAUNT`), `npc_apache` 1200, `npc_nihilanth`
+  1203/1207/1208; they switch to the names once this lands. Applies to bms-server-r2 92020e9f.
+- `cb-ai-squadmanager-onsquadsinitialized.patch` (`game/server/ai_squad.h`, `ai_squad.cpp`): Black Mesa's
+  `CAI_SquadManager::OnSquadsInitialized()` (retail 0x50ae80, right after `DeleteAllSquads`): for every squad, every
+  live member gets `CAI_BaseNPC::OnSquadInitialized()` (slot 545, already declared). Called once per level by
+  `CSquadManagerSystem::FrameUpdatePostEntityThink` (this lane, exact with the patch; it doesn't link without it).
+  Ours is 144/144 bytes: only the inner loop's exit compare has its operands swapped (retail `cmp 0x48(%edi), %esi;
+  jge`); `Count() > i`, `FOR_EACH_VEC` and indexing twice all give the same. Applies to bms-server-r2 92020e9f.
+- `cb-ai-util-entityplacementtest-decl.patch` (`game/shared/util_shared.h`): declares Crowbar's
+  `bool UTIL_EntityPlacementTest( CBaseEntity *, const Vector &vOrigin, Vector &outPos, bool bDropToGround,
+  unsigned int mask, ITraceFilter *pFilter, float flZTolerance )` (retail 0x3e0000, 2,415 bytes, in
+  `util_shared.cpp` after `UTIL_DropToGround`; the CS/DOD gamerules `EntityPlacementTest` with a mask, filter and
+  Z tolerance). `CBlackMesaDirector::GenerateSpawnLocation` calls it as `( pEntity, spot, vecOrigin, false,
+  MASK_NPCSOLID, NULL, 0.03125f )`. Only the declaration: the definition is still unwritten in `util_shared.cpp`
+  (link blocker for server.so until it is). Applies to bms-server-r2 92020e9f.
 - `cb-ai-debugoverlay-screentextline.patch` (`game/shared/debugoverlay_shared.h`): declares Black Mesa's
   `NDebugOverlay::ScreenTextLine( float x, float y, int line, const char *, int r, int g, int b, int a,
   float duration )` (retail `_ZN13NDebugOverlay14ScreenTextLineEffiPKciiiif`, 119 bytes). Its body calls
@@ -190,6 +208,14 @@ Return types of Black Mesa's brand-new virtuals were read from retail bodies; un
   That header also declares `IPsychokinesisEventListener` (slots 2/3: lifted/launched, `( CBaseEntity *, bool bSummoned )`;
   names guessed) for the listener entities.
 
+## bms-cb-weapons3 (bm_nav_area.h)
+
+- `cb-ai-cb-weapons3-navarea-haspotentiallyvisibleactors.patch`: a non-virtual inline
+  `bool HasPotentiallyVisibleActors( void ) const { return m_potentiallyVisibleActor[ 0 ].Count() > 0; }`
+  (name is a guess). `CBlackMesaDirector::GenerateSpawnLocation` skips candidate areas whose
+  `m_potentiallyVisibleActor[0]` count (+0x180, offsetof-checked) is above zero; retail reads the count directly,
+  so it can't be `CNavArea`'s virtual `IsPotentiallyVisibleToTeam`. Applies to bms-cb-weapons3 1644e09f.
+
 ## bms-cb-weapons2 (prop_physics_psychokinesis.cpp, prop_bonemerge.cpp)
 
 - `cb-ai-cb-weapons2-prop-physics-psychokinesis-header.patch` creates `game/server/bms/prop_physics_psychokinesis.h`
@@ -207,9 +233,7 @@ Return types of Black Mesa's brand-new virtuals were read from retail bodies; un
   `m_ragdoll` (0x4b0; ours is at 0x4ac, offsetof-checked), keyfield `MimicName` last in the datadesc.
   `CAI_CharacterSystem::OnEntityPreSpawned` reads it (public). The patch keeps the line count of both files.
 
-- `cb-ai-cb-world-botai-unknown96c-accessor.patch` (for bms-cb-world-r2, owner of `BotAI.h`): public
-  `bool GetUnknown96C() const` for the protected `m_bUnknown96C`. `CBotAttack::IsPossible` returns false when it
-  is set (retail reads byte +0x96c first). Name is a placeholder; rename freely.
-- Possible request for bms-server-r2: CS:GO's `inline int UTIL_PointContents( const Vector &vec, int contentsMask )`
-  in `util_shared.h` (retail swimmer calls `GetPointContents( v, CONTENTS_WATER, NULL )`); this lane calls
-  `enginetrace->GetPointContents` directly meanwhile.
+- Landed and retired: the `BotAI.h` +0x96c accessor (bms-cb-world-r2 482a059f, `IsMeleeAttacking()`) and the
+  two-argument `UTIL_PointContents` (bms-server-r2 15a32f1d).
+- Possible request for bms-server-r2 (`ai_hint.h`): Crowbar hint type 1200 (gargantua taunt spots); the taunt
+  behavior uses a file-local `HINT_GARGANTUA_TAUNT` meanwhile.

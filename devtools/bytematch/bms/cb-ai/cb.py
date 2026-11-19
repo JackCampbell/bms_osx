@@ -235,6 +235,9 @@ def main():
     if not a:
         sys.exit(__doc__)
     cmd, rest = a[0], a[1:]
+    if cmd == 'stop':
+        subprocess.run(['docker', 'rm', '-f', CONTAINER], capture_output=True)
+        return
     if cmd == 'build':
         ok = build(select(rest))
         sys.exit(0 if ok else 1)

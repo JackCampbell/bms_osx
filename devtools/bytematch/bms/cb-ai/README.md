@@ -6,7 +6,8 @@ Crowbar AI server files (`files.txt`, from `briefs/crowbar-server-ai.txt`) again
 ```sh
 devtools/bytematch/bms/cb-ai/overlay.sh          # uncommitted overlay: requests/server-r2-*.patch + requests/cb-ai-*.patch
 P=devtools/bytematch/.venv-bms/bin/python CB=devtools/bytematch/bms/cb-ai/cb.py
-$P $CB build [tu-substr ...]     # compile in a persistent scout container -> game/server/obj_cbai/
+$P $CB build [tu-substr ...]     # compile in the lane's scout container (created on demand) -> game/server/obj_cbai/
+$P $CB stop                      # remove that container (no idle containers: run it after each compile session)
 $P $CB match [--json F] [...]    # per-TU exact functions/bytes against the manifest's retail functions
 $P $CB todo <tu-substr> [-a]     # retail functions of a TU with our status
 $P $CB rmiss <tu-substr ...>     # annotated retail disassembly of every non-exact function
