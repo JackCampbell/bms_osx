@@ -49,13 +49,16 @@ public:
 	virtual void FireGameEvent( IGameEvent *event );
 
 private:
-	byte	m_Data[0x550 - 0x1a0];
+	byte	m_Data[0x550 - 0x19c];
 };
 
 class CBlackMesaSpectatorGUI : public CSpectatorGUI
 {
 public:
 	CBlackMesaSpectatorGUI( IViewPort *pViewPort );
+
+private:
+	byte	m_Data[0x200 - 0x1b0];
 };
 
 // game rules state reset on level change (owner unknown)
