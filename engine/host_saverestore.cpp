@@ -910,7 +910,7 @@ int CSaveRestore::SaveReadHeader( FileHandle_t pFile, GAME_HEADER *pHeader, int 
 		if ( tag < SAVEGAME_VERSION )
 		{
 			vgui::MessageBox *pMessageBox = new vgui::MessageBox( "Load error", " Outdated save is incompatible with current version of the game. Please restart the chapter from the \"New Game\" menu.", NULL );
-			pMessageBox->DoModal( NULL );
+			pMessageBox->ShowWindow( NULL );
 		}
 		return 0;
 	}
