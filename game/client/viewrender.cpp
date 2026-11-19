@@ -3592,6 +3592,23 @@ void CRendering3dView::DrawWorld( IMatRenderContext *pRenderContext, float water
 	render->DrawWorldLists( pRenderContext, m_pWorldRenderList, engineFlags, waterZAdjust );
 }
 
+void CRendering3dView::DrawDeferredLights()
+{
+	static ConVarRef nr_debug_cull_deferred_lights( "nr_debug_cull_deferred_lights" );
+	VPROF_BUDGET( "CViewRender::DrawDeferredLights", "DEFERRED_LIGHTS" );
+
+	if ( nr_debug_cull_deferred_lights.GetBool() )
+	{
+		CClientRenderablesList::CEntry *pEntities = m_pRenderablesList->m_RenderGroups[RENDER_GROUP_DEFERRED_LIGHTS];
+		CClientRenderablesList::CEntry *pEnd = pEntities + m_pRenderablesList->m_RenderGroupCounts[RENDER_GROUP_DEFERRED_LIGHTS];
+		for ( ; pEntities < pEnd; ++pEntities )
+		{
+			pEntities->m_pRenderable->DrawModel( 0 );
+		}
+	}
+}
+#line 3537
+
 
 CMaterialReference g_material_WriteZ; //init'ed on by CViewRender::Init()
 
