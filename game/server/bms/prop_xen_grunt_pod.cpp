@@ -442,7 +442,8 @@ void CXenGruntPod::UpdateEntityCollisionsWith( const char *pszEntityName, bool b
 	CBaseEntity *pEntity = NULL;
 	while ( ( pEntity = gEntList.FindEntityByName( pEntity, pszEntityName ) ) != NULL )
 	{
-		if ( pEntity->VPhysicsGetObject() && pPhysics )
+		if ( pEntity->VPhysicsGetObject() )
+		if ( pPhysics )
 		{
 			if ( bEnable )
 			{
