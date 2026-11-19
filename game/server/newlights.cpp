@@ -201,8 +201,8 @@ CNewLightDir::CNewLightDir()
 	m_tColorRays = white;
 	m_bUseToneMapRays = true;
 	m_bBoundsReady = false;
-	m_vecBounds_Min = vec3_origin;
-	m_vecBounds_Max = vec3_origin;
+	m_vecBounds_Min = Vector( 0, 0, 0 );
+	m_vecBounds_Max = Vector( 0, 0, 0 );
 	m_pTargetSettings = NULL;
 	m_flTransitionStart = 0;
 	m_flTransitionFraction = 0;
