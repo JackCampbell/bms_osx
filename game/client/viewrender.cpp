@@ -391,8 +391,8 @@ CWorldListCache g_WorldListCache;
 // Set while a glass view draws; its clip plane is pushed by the G-buffer passes
 static bool s_bRefractiveGlassClip = false;
 static bool s_bReflectiveGlassClip = false;
-static float s_flRefractiveGlassPlane[4];
-static float s_flReflectiveGlassPlane[4];
+static Vector4D s_vecRefractiveGlassPlane;
+static Vector4D s_vecReflectiveGlassPlane;
 #line 369
 
 //-----------------------------------------------------------------------------
@@ -5485,9 +5485,9 @@ void CBaseWorldView::DrawGBufferSlowPass( float waterHeight, int viewID, float w
 	render->Push3DView( pRenderContext, *this, 0, pDepthRT, GetFrustum(), pDepth );
 
 	if ( s_bReflectiveGlassClip )
-		pRenderContext->PushCustomClipPlane( s_flReflectiveGlassPlane );
+		pRenderContext->PushCustomClipPlane( s_vecReflectiveGlassPlane.Base() );
 	if ( s_bRefractiveGlassClip )
-		pRenderContext->PushCustomClipPlane( s_flRefractiveGlassPlane );
+		pRenderContext->PushCustomClipPlane( s_vecRefractiveGlassPlane.Base() );
 
 	pRenderContext->SetRenderTargetEx( 1, pNormal );
 	if ( g_NewRenderer.m_nUnknown41c > 0 )
@@ -5745,9 +5745,9 @@ void CBaseWorldView::DrawGBufferFastPass( float waterHeight, int viewID, float w
 	render->Push3DView( pRenderContext, *this, 0, pDepthRT, GetFrustum(), pDepth );
 
 	if ( s_bReflectiveGlassClip )
-		pRenderContext->PushCustomClipPlane( s_flReflectiveGlassPlane );
+		pRenderContext->PushCustomClipPlane( s_vecReflectiveGlassPlane.Base() );
 	if ( s_bRefractiveGlassClip )
-		pRenderContext->PushCustomClipPlane( s_flRefractiveGlassPlane );
+		pRenderContext->PushCustomClipPlane( s_vecRefractiveGlassPlane.Base() );
 
 	pRenderContext->SetRenderTargetEx( 1, pNormal );
 
@@ -6910,8 +6910,8 @@ void CReflectiveGlassView::PushView( float waterHeight )
 	 
 	Vector4D plane;
 	VectorCopy( m_ReflectionPlane.normal, plane.AsVector3D() );
-	plane.w = m_ReflectionPlane.dist + 0.1f;
-
+	plane.w = m_ReflectionPlane.dist + 0.125f;
+	s_vecReflectiveGlassPlane = plane;
 	pRenderContext->PushCustomClipPlane( plane.Base() );
 }
 
@@ -6936,12 +6936,12 @@ void CReflectiveGlassView::Draw()
 	// Disable occlusion visualization in reflection
 	bool bVisOcclusion = r_visocclusion.GetInt();
 	r_visocclusion.SetValue( 0 );
-				   
-	BaseClass::Draw();
-
+	int nSaveViewID = g_CurrentViewID;	s_bReflectiveGlassClip = true;	g_CurrentViewID = VIEW_REFLECTION;
+	g_CascadeLightManager.BeginReflectionView();
+	DrawSetup( pRenderContext, -16384.0f, m_DrawFlags, 0.0f );	SetupCurrentView( origin, angles, VIEW_REFLECTION );	EnableWorldFog();
+	DrawExecute( -16384.0f, VIEW_REFLECTION, 0.0f );	g_CascadeLightManager.EndReflectionView();
+	s_bReflectiveGlassClip = false;	g_CurrentViewID = nSaveViewID;
 	r_visocclusion.SetValue( bVisOcclusion );
-
-	pRenderContext->ClearColor4ub( 0, 0, 0, 255 );
 	pRenderContext->Flush();
 }
 
@@ -6976,9 +6976,9 @@ void CRefractiveGlassView::PushView( float waterHeight )
 	render->Push3DView( pRenderContext, *this, m_ClearFlags, GetWaterRefractionTexture(), GetFrustum() );
 
 	Vector4D plane;
-	VectorMultiply( m_ReflectionPlane.normal, -1, plane.AsVector3D() );
-	plane.w = -m_ReflectionPlane.dist + 0.1f;
-
+	plane.AsVector3D() = -m_ReflectionPlane.normal;
+	plane.w = -m_ReflectionPlane.dist + 0.125f;
+	s_vecRefractiveGlassPlane = plane;
 	pRenderContext->PushCustomClipPlane( plane.Base() );
 }
 
@@ -7001,9 +7001,9 @@ void CRefractiveGlassView::Draw()
 
 	CMatRenderContextPtr pRenderContext( materials );
 	PIXEVENT( pRenderContext, "CRefractiveGlassView::Draw" );
-
-	BaseClass::Draw();
-
+	int nSaveViewID = g_CurrentViewID;	s_bRefractiveGlassClip = true;	g_CurrentViewID = VIEW_REFRACTION;	g_CascadeLightManager.BeginRefractionView();
+	DrawSetup( pRenderContext, -16384.0f, m_DrawFlags, 0.0f );	SetupCurrentView( origin, angles, VIEW_REFRACTION );	EnableWorldFog();	DrawExecute( -16384.0f, VIEW_REFRACTION, 0.0f );
+	g_CascadeLightManager.EndRefractionView();	s_bRefractiveGlassClip = false;	g_CurrentViewID = nSaveViewID;
 	pRenderContext->ClearColor4ub( 0, 0, 0, 255 );
 	pRenderContext->Flush();
 }
