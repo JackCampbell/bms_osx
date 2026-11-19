@@ -16,6 +16,7 @@
 #ifdef CLIENT_DLL
 #include "c_bms_player.h"
 #include "engine/ivdebugoverlay.h"
+#include "eventlist.h"
 #else
 #include "bms_player.h"
 #endif
@@ -25,6 +26,9 @@
 
 #define MOVING_MINIMUM_SPEED	0.5f
 
+#ifdef CLIENT_DLL
+ConVar anim_showmainactivity( "anim_showmainactivity", "0", FCVAR_CHEAT, "Show the idle, walk, run, and/or sprint activities." );
+#endif
 ConVar anim_showstate( "anim_showstate", "-1", FCVAR_CHEAT | FCVAR_REPLICATED | FCVAR_DEVELOPMENTONLY, "Show the (client) animation state for the specified entity (-1 for none)." );
 ConVar anim_showstatelog( "anim_showstatelog", "0", FCVAR_CHEAT | FCVAR_REPLICATED | FCVAR_DEVELOPMENTONLY, "1 to output anim_showstate to Msg(). 2 to store in AnimState.log. 3 for both." );
 ConVar mp_showgestureslots( "mp_showgestureslots", "-1", FCVAR_CHEAT | FCVAR_REPLICATED | FCVAR_DEVELOPMENTONLY, "Show multiplayer client/server gesture slot information for the specified player index (-1 for no one)." );
@@ -33,7 +37,7 @@ ConVar movement_anim_playback_minrate( "movement_anim_playback_minrate", "0.25",
 
 extern ConVar sv_speed_mp;
 extern ConVar sv_speed_crouch_crop;
-
+#ifndef CLIENT_DLL
 void BlackMesa_Relationship_Init( void )
 {
 	CBaseCombatCharacter::SetDefaultRelationship( CLASS_NONE, CLASS_NONE, D_NU, 0 );
@@ -518,7 +522,7 @@ void BlackMesa_Relationship_Init( void )
 	CBaseCombatCharacter::SetDefaultRelationship( CLASS_NIHILANTH, CLASS_ICHTHYOSAUR, D_NU, 0 );
 	CBaseCombatCharacter::SetDefaultRelationship( CLASS_NIHILANTH, CLASS_NIHILANTH, D_NU, 0 );
 }
-
+#endif
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
@@ -583,7 +587,7 @@ void CBlackMesaPlayerAnimState::RestartMainSequence( void )
 // Purpose: 
 // Input  :  - 
 //-----------------------------------------------------------------------------
-void CBlackMesaPlayerAnimState::ClearAnimationState()
+FORCEINLINE void CBlackMesaPlayerAnimState::ClearAnimationStateInline()
 {
 	// Reset state.
 	m_bJumping = false;
@@ -603,6 +607,11 @@ void CBlackMesaPlayerAnimState::ClearAnimationState()
 		}
 		pPlayer->SetSequence( iSequence );
 	}
+}
+
+void CBlackMesaPlayerAnimState::ClearAnimationState()
+{
+	ClearAnimationStateInline();
 }
 
 //=============================================================================
@@ -642,6 +651,11 @@ void CBlackMesaPlayerAnimState::ResetGestureSlot( int iGestureSlot )
 	GestureSlot_t *pGestureSlot = &m_aGestureSlots[iGestureSlot];
 	if ( pGestureSlot )
 	{
+#ifdef CLIENT_DLL
+		// briefly set to 1.0 so we catch the events, before we reset the slot
+		pGestureSlot->m_pAnimLayer->SetCycle( 1.0 );
+		RunGestureSlotAnimEventsToCompletion( pGestureSlot );
+#endif
 		pGestureSlot->m_iGestureSlot = GESTURE_SLOT_INVALID;
 		pGestureSlot->m_iActivity = ACT_INVALID;
 		pGestureSlot->m_bAutoKill = false;
@@ -649,6 +663,9 @@ void CBlackMesaPlayerAnimState::ResetGestureSlot( int iGestureSlot )
 		if ( pGestureSlot->m_pAnimLayer )
 		{
 			pGestureSlot->m_pAnimLayer->SetOrder( CBaseAnimatingOverlay::MAX_OVERLAYS );
+#ifdef CLIENT_DLL
+			pGestureSlot->m_pAnimLayer->Reset();
+#endif
 		}
 	}
 }
@@ -699,6 +716,22 @@ void CBlackMesaPlayerAnimState::AddToGestureSlot( int iGestureSlot, Activity iGe
 	if ( iGestureSequence <= 0 )
 		return;
 
+#ifdef CLIENT_DLL
+	// Setup the gesture.
+	m_aGestureSlots[iGestureSlot].m_iGestureSlot = iGestureSlot;
+	m_aGestureSlots[iGestureSlot].m_iActivity = iGestureActivity;
+	m_aGestureSlots[iGestureSlot].m_bAutoKill = bAutoKill;
+	m_aGestureSlots[iGestureSlot].m_bActive = true;
+	m_aGestureSlots[iGestureSlot].m_pAnimLayer->SetSequence( iGestureSequence );
+	m_aGestureSlots[iGestureSlot].m_pAnimLayer->SetOrder( iGestureSlot );
+	m_aGestureSlots[iGestureSlot].m_pAnimLayer->SetWeight( 1.0f );
+	m_aGestureSlots[iGestureSlot].m_pAnimLayer->m_flPlaybackRate = 1.0f;
+	m_aGestureSlots[iGestureSlot].m_pAnimLayer->SetCycle( 0.0f );
+	m_aGestureSlots[iGestureSlot].m_pAnimLayer->m_flPrevCycle = 0.0f;
+	m_aGestureSlots[iGestureSlot].m_pAnimLayer->m_flLayerAnimtime = 0.0f;
+	m_aGestureSlots[iGestureSlot].m_pAnimLayer->m_flLayerFadeOuttime = 0.0f;
+#endif
+#ifndef CLIENT_DLL
 	// Setup the gesture.
 	m_aGestureSlots[iGestureSlot].m_iGestureSlot = iGestureSlot;
 	m_aGestureSlots[iGestureSlot].m_iActivity = iGestureActivity;
@@ -728,6 +761,7 @@ void CBlackMesaPlayerAnimState::AddToGestureSlot( int iGestureSlot, Activity iGe
 		m_aGestureSlots[iGestureSlot].m_pAnimLayer->m_fFlags &= ~ANIM_LAYER_AUTOKILL;
 	}
 	m_aGestureSlots[iGestureSlot].m_pAnimLayer->m_fFlags |= ANIM_LAYER_ACTIVE;
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -740,13 +774,29 @@ void CBlackMesaPlayerAnimState::RestartGesture( int iGestureSlot, Activity iGest
 
 	if ( !IsGestureSlotPlaying( iGestureSlot, iGestureActivity ) )
 	{
+#ifdef CLIENT_DLL
+		if ( IsGestureSlotActive( iGestureSlot ) )
+		{
+			GestureSlot_t *pGesture = &m_aGestureSlots[iGestureSlot];
+			if ( pGesture && pGesture->m_pAnimLayer )
+			{
+				pGesture->m_pAnimLayer->SetCycle( 1.0 ); // run until the end
+				RunGestureSlotAnimEventsToCompletion( &m_aGestureSlots[iGestureSlot] );
+			}
+		}
+#endif
 		Activity iIdealGestureActivity = TranslateActivity( iGestureActivity );
 		AddToGestureSlot( iGestureSlot, iIdealGestureActivity, bAutoKill );
 		return;
 	}
 
 	// Reset the cycle = restart the gesture.
+#ifdef CLIENT_DLL
+	m_aGestureSlots[iGestureSlot].m_pAnimLayer->SetCycle( 0.0f );
+#else
 	m_aGestureSlots[iGestureSlot].m_pAnimLayer->m_flCycle = 0.0f;
+#endif
+#line 790
 	m_aGestureSlots[iGestureSlot].m_pAnimLayer->m_flPrevCycle = 0.0f;
 }
 
@@ -826,6 +876,22 @@ void CBlackMesaPlayerAnimState::AddVCDSequenceToGestureSlot( int iGestureSlot, i
 	// Set the activity.
 	Activity iGestureActivity = ACT_MP_VCD;
 
+#ifdef CLIENT_DLL
+	// Setup the gesture.
+	m_aGestureSlots[iGestureSlot].m_iGestureSlot = iGestureSlot;
+	m_aGestureSlots[iGestureSlot].m_iActivity = iGestureActivity;
+	m_aGestureSlots[iGestureSlot].m_bAutoKill = bAutoKill;
+	m_aGestureSlots[iGestureSlot].m_bActive = true;
+	m_aGestureSlots[iGestureSlot].m_pAnimLayer->SetSequence( iGestureSequence );
+	m_aGestureSlots[iGestureSlot].m_pAnimLayer->SetOrder( iGestureSlot );
+	m_aGestureSlots[iGestureSlot].m_pAnimLayer->SetWeight( 1.0f );
+	m_aGestureSlots[iGestureSlot].m_pAnimLayer->m_flPlaybackRate = 1.0f;
+	m_aGestureSlots[iGestureSlot].m_pAnimLayer->SetCycle( 0.0f );
+	m_aGestureSlots[iGestureSlot].m_pAnimLayer->m_flPrevCycle = 0.0f;
+	m_aGestureSlots[iGestureSlot].m_pAnimLayer->m_flLayerAnimtime = 0.0f;
+	m_aGestureSlots[iGestureSlot].m_pAnimLayer->m_flLayerFadeOuttime = 0.0f;
+#endif
+#ifndef CLIENT_DLL
 	// Setup the gesture.
 	m_aGestureSlots[iGestureSlot].m_iGestureSlot = iGestureSlot;
 	m_aGestureSlots[iGestureSlot].m_iActivity = iGestureActivity;
@@ -855,6 +921,7 @@ void CBlackMesaPlayerAnimState::AddVCDSequenceToGestureSlot( int iGestureSlot, i
 		m_aGestureSlots[iGestureSlot].m_pAnimLayer->m_fFlags &= ~ANIM_LAYER_AUTOKILL;
 	}
 	m_aGestureSlots[iGestureSlot].m_pAnimLayer->m_fFlags |= ANIM_LAYER_ACTIVE;
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -1154,6 +1221,11 @@ float CBlackMesaPlayerAnimState::GetInterpolatedGroundSpeed( void )
 //-----------------------------------------------------------------------------
 void CBlackMesaPlayerAnimState::ResetGroundSpeed( void )
 {
+#ifdef CLIENT_DLL
+		m_flMaxGroundSpeed = GetCurrentMaxGroundSpeed();
+		m_iv_flMaxGroundSpeed.Reset();
+		m_iv_flMaxGroundSpeed.NoteChanged( gpGlobals->curtime, 0, false );
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -1166,7 +1238,23 @@ void CBlackMesaPlayerAnimState::UpdateInterpolators()
 
 	// First, figure out their current max speed based on their current activity.
 	float flCurMaxSpeed = GetCurrentMaxGroundSpeed();
+#ifdef CLIENT_DLL
+	float flGroundSpeedInterval = 0.1;
+
+	// Only update this 10x/sec so it has an interval to interpolate over.
+	if ( gpGlobals->curtime - m_flLastGroundSpeedUpdateTime >= flGroundSpeedInterval )
+	{
+		m_flLastGroundSpeedUpdateTime = gpGlobals->curtime;
+
+		m_flMaxGroundSpeed = flCurMaxSpeed;
+		m_iv_flMaxGroundSpeed.NoteChanged( gpGlobals->curtime, flGroundSpeedInterval, false );
+	}
+
+	m_iv_flMaxGroundSpeed.Interpolate( gpGlobals->curtime, flGroundSpeedInterval );
+#endif
+#ifndef CLIENT_DLL
 	m_flMaxGroundSpeed = flCurMaxSpeed;
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -1210,10 +1298,18 @@ void CBlackMesaPlayerAnimState::UpdateGestureLayer( CStudioHdr *pStudioHdr, Gest
 	flCycle += pPlayer->GetSequenceCycleRate( pStudioHdr, pGesture->m_pAnimLayer->m_nSequence ) * gpGlobals->frametime;
 
 	pGesture->m_pAnimLayer->m_flPrevCycle =	pGesture->m_pAnimLayer->m_flCycle;
+#ifdef CLIENT_DLL
+	pGesture->m_pAnimLayer->SetCycle( flCycle );
+#else
 	pGesture->m_pAnimLayer->m_flCycle = flCycle;
+#endif
+#line 1292
 
 	if( flCycle > 1.0f )
 	{
+#ifdef CLIENT_DLL
+		RunGestureSlotAnimEventsToCompletion( pGesture );
+#endif
 		if ( pGesture->m_bAutoKill )
 		{
 			ResetGestureSlot( pGesture->m_iGestureSlot );
@@ -1221,14 +1317,21 @@ void CBlackMesaPlayerAnimState::UpdateGestureLayer( CStudioHdr *pStudioHdr, Gest
 		}
 		else
 		{
+#ifdef CLIENT_DLL
+			pGesture->m_pAnimLayer->SetCycle( 1.0f );
+#else
 			pGesture->m_pAnimLayer->m_flCycle = 1.0f;
+#endif
+#line 1306
 		}
 	}
 
+#ifndef CLIENT_DLL
 	if ( pGesture->m_iActivity != ACT_INVALID && pGesture->m_pAnimLayer->m_nActivity == ACT_INVALID )
 	{
 		ResetGestureSlot( pGesture->m_iGestureSlot );
 	}
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -1242,6 +1345,11 @@ bool CBlackMesaPlayerAnimState::ShouldUpdateAnimState()
 	if ( GetBasePlayer()->IsEffectActive( EF_NODRAW ) )
 		return false;
 
+#ifdef CLIENT_DLL
+	if ( GetBasePlayer()->IsDormant() )
+		return false;
+#endif
+#line 1328
 	// By default, don't update their animation state when they're dead because they're
 	// either a ragdoll or they're not drawn.
 	return (GetBasePlayer()->IsAlive() || m_bDying);
@@ -1369,17 +1477,11 @@ void CBlackMesaPlayerAnimState::ComputePoseParam_MoveYaw( CStudioHdr *pStudioHdr
 				vecCurrentMoveYaw.x *= flSpeed / flMaxSpeed;
 				vecCurrentMoveYaw.y *= flSpeed / flMaxSpeed;
 			}
+		}
 
-			// Set the 9-way blend movement pose parameters.
-			GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveX, vecCurrentMoveYaw.x );
-			GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveY, vecCurrentMoveYaw.y );
-		}
-		else
-		{
-			// Set the 9-way blend movement pose parameters.
-			GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveX, 0.0f );
-			GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveY, 0.0f );
-		}
+		// Set the 9-way blend movement pose parameters.
+		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveX, vecCurrentMoveYaw.x );
+		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveY, vecCurrentMoveYaw.y );
 	}
 	else
 	{
@@ -1515,17 +1617,18 @@ void CBlackMesaPlayerAnimState::ComputePoseParam_AimYaw( CStudioHdr *pStudioHdr 
 	flAimYaw = AngleNormalize( flAimYaw );
 
 	// Set the aim yaw and save.
-	int iAimYaw = ( m_PoseParameterData.m_iAnimType == BM_ANIMTYPE_9WAY ) ? m_PoseParameterData.m_iAimYaw : m_PoseParameterData.m_iBodyYaw;
-	GetBasePlayer()->SetPoseParameter( pStudioHdr, iAimYaw, flAimYaw );
+	if ( m_PoseParameterData.m_iAnimType == BM_ANIMTYPE_9WAY ) GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iAimYaw, flAimYaw );
+	else GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iBodyYaw, flAimYaw );
 	m_DebugAnimData.m_flAimYaw	= flAimYaw;
 
 	// Turn off a force aim yaw - either we have already updated or we don't need to.
 	m_bForceAimYaw = false;
-
+#ifndef CLIENT_DLL
 	QAngle angle = GetBasePlayer()->GetAbsAngles();
 	angle[YAW] = m_flCurrentFeetYaw;
 
 	GetBasePlayer()->SetAbsAngles( angle );
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -1977,7 +2080,7 @@ void CBlackMesaPlayerAnimState::OnNewModel( void )
 {
 	m_bPoseParameterInit = false;
 	m_PoseParameterData.Init();
-	ClearAnimationState();
+	ClearAnimationStateInline();
 }
 
 //-----------------------------------------------------------------------------
@@ -2015,6 +2118,9 @@ bool CBlackMesaPlayerAnimState::InitGestureSlots( void )
 // Input  : *pPlayer - 
 //-----------------------------------------------------------------------------
 CBlackMesaPlayerAnimState::CBlackMesaPlayerAnimState( CBlackMesaPlayer *pPlayer )
+#ifdef CLIENT_DLL
+	: m_iv_flMaxGroundSpeed( "CBlackMesaPlayerAnimState::m_iv_flMaxGroundSpeed" )
+#endif
 {
 	// Pose parameters.
 	m_bPoseParameterInit = false;
@@ -2052,6 +2158,11 @@ CBlackMesaPlayerAnimState::CBlackMesaPlayerAnimState( CBlackMesaPlayer *pPlayer 
 	// Weapon data.
 	m_hActiveWeapon = NULL;
 
+#ifdef CLIENT_DLL
+	m_iv_flMaxGroundSpeed.Setup( &m_flMaxGroundSpeed, LATCH_ANIMATION_VAR | INTERPOLATE_LINEAR_ONLY );
+	m_flLastGroundSpeedUpdateTime = 0.0f;
+#endif
+
 	m_flMaxGroundSpeed = 0.0f;
 
 	m_bForceAimYaw = false;
@@ -2061,3 +2172,47 @@ CBlackMesaPlayerAnimState::CBlackMesaPlayerAnimState( CBlackMesaPlayer *pPlayer 
 
 	InitGestureSlots();
 }
+
+#ifdef CLIENT_DLL
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+extern mstudioevent_t *GetEventIndexForSequence( mstudioseqdesc_t &seqdesc );
+
+void CBlackMesaPlayerAnimState::RunGestureSlotAnimEventsToCompletion( GestureSlot_t *pGesture )
+{
+	CBlackMesaPlayer *pPlayer = GetBasePlayer();
+	if( !pPlayer )
+		return;
+
+	// Get the studio header for the player.
+	CStudioHdr *pStudioHdr = pPlayer->GetModelPtr();
+	if ( !pStudioHdr )
+		return;
+
+	// Do all the anim events between previous cycle and 1.0, inclusive
+	mstudioseqdesc_t &seqdesc = pStudioHdr->pSeqdesc( pGesture->m_pAnimLayer->m_nSequence );
+	if ( seqdesc.numevents > 0 )
+	{
+		mstudioevent_t *pevent = GetEventIndexForSequence( seqdesc );
+
+		for (int i = 0; i < (int)seqdesc.numevents; i++)
+		{
+			if ( pevent[i].type & AE_TYPE_NEWEVENTSYSTEM )
+			{
+				if ( !( pevent[i].type & AE_TYPE_SERVER ) )
+					continue;
+			}
+			else if ( pevent[i].event >= 5000 )
+				continue;
+
+			if ( pevent[i].cycle > pGesture->m_pAnimLayer->m_flPrevCycle &&
+				pevent[i].cycle <= pGesture->m_pAnimLayer->m_flCycle )
+			{
+				pPlayer->FireEvent( pPlayer->GetAbsOrigin(), pPlayer->GetAbsAngles(),
+					( pevent[i].type & AE_TYPE_NEWEVENTSYSTEM ) ? (unsigned short)pevent[i].event : pevent[i].event, pevent[ i ].pszOptions() );
+			}
+		}
+	}
+}
+#endif

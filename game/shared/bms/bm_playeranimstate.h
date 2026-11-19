@@ -13,6 +13,10 @@
 #include "basecombatweapon_shared.h"
 #include "Multiplayer/multiplayer_animstate.h"
 
+#ifdef CLIENT_DLL
+#define CBlackMesaPlayer C_BlackMesaPlayer
+#endif
+
 class CBlackMesaPlayer;
 
 // Black Mesa's player anim events (the shared PlayerAnimEvent_t numbers them differently)
@@ -107,6 +111,7 @@ public:
 	virtual ~CBlackMesaPlayerAnimState();
 
 	void ClearAnimationState();
+	FORCEINLINE void ClearAnimationStateInline();
 	void DoAnimationEvent( PlayerAnimEvent_t event, int nData = 0 );
 	Activity CalcMainActivity();
 	void Update( float eyeYaw, float eyePitch );
@@ -158,6 +163,9 @@ protected:
 	void	ComputeGestureSequence( CStudioHdr *pStudioHdr );
 	void	UpdateGestureLayer( CStudioHdr *pStudioHdr, GestureSlot_t *pGesture );
 	void	DebugGestureInfo( void );
+#ifdef CLIENT_DLL
+	void	RunGestureSlotAnimEventsToCompletion( GestureSlot_t *pGesture );
+#endif
 
 	float CalcMovementSpeed( bool *bIsMoving );
 	float CalcMovementPlaybackRate( bool *bIsMoving );
@@ -226,6 +234,10 @@ protected:
 	// Weapon data.
 	CHandle<CBaseCombatWeapon>	m_hActiveWeapon;
 
+#ifdef CLIENT_DLL
+	float m_flLastGroundSpeedUpdateTime;
+	CInterpolatedVar<float> m_iv_flMaxGroundSpeed;
+#endif
 	float m_flMaxGroundSpeed;
 };
 
