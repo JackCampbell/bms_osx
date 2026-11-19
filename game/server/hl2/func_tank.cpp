@@ -735,6 +735,13 @@ void CFuncTank::Spawn( void )
 {
 	Precache();
 
+	CDynamicProp *pParentProp = dynamic_cast<CDynamicProp*>( GetParent() );
+	if ( pParentProp )
+	{
+		pParentProp->SetClientSideAnimation( false );
+	}
+#line 737
+
 #ifdef HL2_EPISODIC
 	m_iAmmoType = GetAmmoDef()->Index( STRING( m_iszAmmoType ) );
 #else
@@ -1824,7 +1831,11 @@ bool CFuncTank::RotateTankToAngles( const QAngle &angles, float *pDistX, float *
 	vecAngVel.x = clamp( vecAngVel.x, -m_pitchRate, m_pitchRate );
 
 	// How exciting! We're done
-	SetLocalAngularVelocity( vecAngVel );
+	if ( m_yawRange * 0.5f > fabs( flActualYaw ) || m_yawRange * 0.5f > fabs( UTIL_AngleDistance( GetLocalAngles().y, 0 ) ) )
+	{
+		SetLocalAngularVelocity( vecAngVel );
+	}
+#line 1811
 
 	if ( pDistX && pDistY )
 	{

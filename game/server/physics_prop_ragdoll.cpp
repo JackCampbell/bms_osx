@@ -547,6 +547,12 @@ void CRagdollProp::VPhysicsCollision( int index, gamevcollisionevent_t *pEvent )
 				damageForce = pEvent->postVelocity[!index] * pEvent->pObjects[!index]->GetMass();
 			}
 
+			if ( BloodColor() != DONT_BLEED )
+			{
+				damageType |= DMG_NEVERGIB;
+			}
+
+#line 523
 			// FIXME: this doesn't pass in who is responsible if some other entity "caused" this collision
 			PhysCallbackDamage( this, CTakeDamageInfo( pHitEntity, pHitEntity, damageForce, damagePos, damage, damageType ), *pEvent, index );
 		}
@@ -893,7 +899,17 @@ void CRagdollProp::SetupBones( matrix3x4_t *pBoneToWorld, int boneMask )
 
 		matrix3x4_t matBoneLocal;
 		AngleMatrix( pbones[i].rot, pbones[i].pos, matBoneLocal );
-		ConcatTransforms( pBoneToWorld[pbones[i].parent], matBoneLocal, pBoneToWorld[i]);
+		if ( pbones[i].parent == -1 )
+		{
+			matrix3x4_t matEntity;
+			AngleMatrix( GetAbsAngles(), GetAbsOrigin(), matEntity );
+			ConcatTransforms( matEntity, matBoneLocal, pBoneToWorld[i] );
+		}
+		else
+		{
+			ConcatTransforms( pBoneToWorld[pbones[i].parent], matBoneLocal, pBoneToWorld[i]);
+		}
+#line 870
 	}
 }
 
@@ -1033,7 +1049,24 @@ void CRagdollProp::VPhysicsUpdate( IPhysicsObject *pPhysics )
 	{
 		if ( m_ragdoll.pGroup->IsInErrorState() )
 		{
-			RagdollSolveSeparation( m_ragdoll, this );
+			if ( IncrementRagdollSeparationAttemptCount() )
+			{
+				RagdollSolveSeparation( m_ragdoll, this );
+
+				int nAttempts = GetRagdollSeparationConsecutiveAttemptCount();
+				if ( nAttempts > 15 && ( nAttempts & 3 ) == 0 )
+				{
+					Vector vecStart = GetAbsOrigin();
+					Vector vecDir( RandomFloat( -1, 1 ), RandomFloat( -1, 1 ), RandomFloat( 2, 4 ) );
+					trace_t tr;
+					UTIL_TraceLine( vecStart, vecStart + vecDir, MASK_SOLID, this, COLLISION_GROUP_NONE, &tr );
+					tr.fraction = 0.984375f;
+					tr.m_pEnt = this;
+					int nDamageType = ( nAttempts >= 32 ) ? ( DMG_ALWAYSGIB | DMG_CRUSH ) : ( DMG_BUCKSHOT | DMG_NEVERGIB | DMG_BULLET );
+					ImpactTrace( &tr, ( nAttempts - 15 ) * 8.0f, nDamageType );
+				}
+			}
+#line 1010
 		}
 	}
 	
