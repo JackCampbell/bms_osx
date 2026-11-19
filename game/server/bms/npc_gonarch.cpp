@@ -30,6 +30,8 @@
 #include "physics_prop_ragdoll.h"
 #include "bms_basedetenator.h"
 #include "hl2_shareddefs.h"
+#include "npc_gonarcMortar.h"
+#include "shot_manipulator.h"
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 #define	SF_GONARCH_SERVERSIDE_RAGDOLL	( 1 << 16 )
@@ -597,17 +599,6 @@ struct GonarchParams_t
 
 #define MAX_FAILED_PHYSOBJECTS 8
 
-struct GonarchMortarParams_t
-{
-	int		m_nType;
-	bool	m_bPredict;
-	float	m_flDamage;
-	float	m_flRadius;
-	float	m_flScale;
-	float	m_flUnknown10;
-	float	m_flExplodeDelay;
-	float	m_flPredictionTime;
-};
 
 #define	ENVELOPE_CONTROLLER		(CSoundEnvelopeController::GetController())
 
@@ -814,8 +805,8 @@ public:
 
 private:
 	GonarchParams_t	myParams;	// 0xe38
-	GonarchMortarParams_t	m_MortarParams;	// 0x7538
-	GonarchMortarParams_t	m_MortarParams2;	// 0x7558
+	MortarParams_t	m_MortarParams;	// 0x7538
+	MortarParams_t	m_MortarParams2;	// 0x7558
 	bool	m_bMortarUnknown7578;
 	int		m_iDeathTaunt;	// 0x757c (1 taunt, 2 teabag; read by SelectFailSchedule)
 	int		m_nFlinchActivity;	// 0x7580
@@ -5460,7 +5451,6 @@ void CNPC_Gonarch::CreateGlow( CSprite **pSprite, const char *pAttachName )
 	(*pSprite)->SetNextThink( TICK_NEVER_THINK );
 }
 
-Vector VecCheckSplatToss2( CBaseEntity *pEnt, const Vector &vecSpot1, Vector vecSpot2, float maxHeight, float flGravityAdj );
 
 bool CNPC_Gonarch::CalculateSpitLocation( int iAttachment, Vector vecTarget, Vector &vecSpitStart, Vector &vecSpitTarget, Vector &vecSpitVelocity )
 {
@@ -5700,6 +5690,182 @@ bool CNPC_Gonarch::CalculateBallWaveLocation2( int iAttachment, CBaseEntity *pTa
 		return false;
 
 	return true;
+}
+
+void CNPC_Gonarch::LaunchMortar( void )
+{
+	static int idMortar = -1;
+	if ( idMortar < 0 )
+		idMortar = LookupAttachment( "top_spit" );
+
+	CBaseEntity *pTarget = m_hMortarSpitTarget;
+	if ( pTarget )
+	{
+		myParams.m_flEnemyDist = ( pTarget->GetAbsOrigin() - GetAbsOrigin() ).Length();
+
+		Vector vecTarget = pTarget->GetAbsOrigin();
+		bool bResult;
+		if ( !m_bMortarUnknown7578 )
+			bResult = CalculateSpitLocation( idMortar, vecTarget, m_vecUnknown75a4[0], m_vecUnknown75ec[0], m_vSpitVelocity[0] );
+		else
+			bResult = CalculateSpitLocation_insta_quicker( idMortar, vecTarget, m_vecUnknown75a4[0], m_vecUnknown75ec[0], m_vSpitVelocity[0] );
+
+		m_hMortarSpitTarget = NULL;
+
+		if ( !bResult )
+			return;
+	}
+	else if ( m_tGSState == GONARCHSTATE_FINAL_ARENA_3 )
+	{
+		GON_ATK_STATE_t &spit = myParams.m_AttackTimers[GON_ATK_SPIT];
+		spit.m_flNextAttackTime = gpGlobals->curtime + RandomFloat( 0.1f, 1.0f ) * spit.m_flInterval;
+	}
+	else
+	{
+		myParams.m_AttackTimers[GON_ATK_SPIT].DoAttack( 0 );
+	}
+
+	if ( m_vSpitVelocity[0] == vec3_origin )
+		return;
+
+	CPASAttenuationFilter filter( this );
+
+	if ( m_MortarParams.m_bPredict && !m_bMortarUnknown7578 )
+	{
+		EmitSound( filter, entindex(), "gonarch.LaunchMortar" );
+
+		Vector vecTarget = GetEnemy()->GetAbsOrigin();
+		if ( m_MortarParams.m_flPredictionTime > 0 && RandomInt( 0, 100 ) > 50 )
+		{
+			UTIL_PredictedPosition( GetEnemy(), 0.2f, &vecTarget );
+		}
+
+		Vector vecOffset = m_Positions7724[0];
+		m_Positions7724.Remove( 0 );
+		bool bResult = CalculateSpitLocationOffset( idMortar, vecTarget, vecOffset, m_vecUnknown75a4[0], m_vecUnknown75ec[0], m_vSpitVelocity[0] );
+
+		vecOffset = m_Positions7724[0];
+		m_Positions7724.Remove( 0 );
+		if ( bResult )
+			bResult = CalculateSpitLocationOffset( idMortar, vecTarget, vecOffset, m_vecUnknown75a4[1], m_vecUnknown75ec[1], m_vSpitVelocity[1] );
+
+		vecOffset = m_Positions7724[0];
+		m_Positions7724.Remove( 0 );
+		if ( bResult )
+			CalculateSpitLocationOffset( idMortar, vecTarget, vecOffset, m_vecUnknown75a4[2], m_vecUnknown75ec[2], m_vSpitVelocity[2] );
+
+		for ( int i = 0; i < 3; i++ )
+		{
+			CBMortar::Shoot( this, m_vecUnknown75a4[i], m_vSpitVelocity[i], m_MortarParams );
+		}
+	}
+	else
+	{
+		CBMortar::Shoot( this, m_vecUnknown75a4[0], m_vSpitVelocity[0], m_bMortarUnknown7578 ? m_MortarParams2 : m_MortarParams );
+	}
+
+	m_bMortarUnknown7578 = false;
+}
+
+void CNPC_Gonarch::LaunchBallSpit( void )
+{
+	static int idBallSpit = -1;
+	if ( idBallSpit < 0 )
+		idBallSpit = LookupAttachment( "ball_spit" );
+
+	CBaseEntity *pTarget = m_hBallSpitTarget;
+	if ( pTarget )
+	{
+		myParams.m_flEnemyDist = ( pTarget->GetAbsOrigin() - GetAbsOrigin() ).Length();
+
+		bool bResult = CalculateBallSpitLocation( idBallSpit, pTarget, m_vecUnknown7610[0], m_vecUnknown7610[2], m_vecUnknown7610[1] );
+		m_hBallSpitTarget = NULL;
+		if ( !bResult )
+			return;
+	}
+	else
+	{
+		myParams.m_AttackTimers[GON_ATK_BALLSPIT].DoAttack( 0 );
+	}
+
+	CBaseEntity *pEnemy = GetEnemy();
+	myParams.m_flEnemyDist = ( pEnemy->GetAbsOrigin() - GetAbsOrigin() ).Length();
+
+	Vector vecStart, vecTarget, vecVelocity;
+	bool bResult = CalculateBallSpitLocation( idBallSpit, pEnemy, vecStart, vecTarget, vecVelocity );
+	m_hBallSpitTarget = NULL;
+	if ( bResult )
+	{
+		m_vecUnknown7610[0] = vecStart;
+		m_vecUnknown7610[1] = vecVelocity;
+		m_vecUnknown7610[2] = vecTarget;
+	}
+
+	if ( m_vecUnknown7610[1].IsZero() )
+		return;
+
+	CPASAttenuationFilter filter( this );
+	EmitSound( filter, entindex(), "npc_gonarch.ball.spit" );
+
+	float flSpeed = VectorNormalize( m_vecUnknown7610[1] );
+	CShotManipulator manipulator( m_vecUnknown7610[1] );
+
+	int nCount = sk_gonarch_ballspit_count.GetInt();
+	Vector vecSpread = ( myParams.m_flEnemyDist >= sk_gonarch_ballspit_cone_change_dist.GetFloat() ) ? sk_gonarch_ballspit_cone_long_range.GetVector() : sk_gonarch_ballspit_cone_close_range.GetVector();
+
+	for ( int i = 0; i < nCount; i++ )
+	{
+		Vector vecVelocity = manipulator.ApplySpread( vecSpread ) * flSpeed;
+		QAngle angles = RandomAngle( 0, 360 );
+		AngularImpulse angVelocity = RandomAngularImpulse( -720, 720 );
+		CBlackMesaBaseDetonator::Create( DETENATOR_SPIT, m_vecUnknown7610[0], angles, vecVelocity, angVelocity, this );
+		GetShotRegulator()->OnFiredWeapon();
+	}
+}
+
+void CNPC_Gonarch::LaunchBallSpitWave( void )
+{
+	static int idBallSpitWave = -1;
+	if ( idBallSpitWave < 0 )
+		idBallSpitWave = LookupAttachment( "ball_spit_wave" );
+
+	CBaseEntity *pEnemy = GetEnemy();
+	Vector vecPredicted;
+	UTIL_PredictedPosition( pEnemy, 0.5f, &vecPredicted );
+	myParams.m_flEnemyDist = ( vecPredicted - GetAbsOrigin() ).Length();
+
+	Vector vecStart, vecTarget, vecVelocity;
+	bool bResult = CalculateBallWaveLocation( idBallSpitWave, pEnemy, vecStart, vecTarget, vecVelocity );
+	m_hBallSpitTarget = NULL;
+	if ( bResult )
+	{
+		m_vecUnknown7634[0] = vecStart;
+		m_vecUnknown7634[2] = vecTarget;
+		m_vecUnknown7634[1] = vecVelocity;
+	}
+
+	myParams.m_AttackTimers[GON_ATK_BALLSPITWAVE].DoAttack( 0 );
+
+	if ( m_vecUnknown7634[1].IsZero() )
+		return;
+
+	CPASAttenuationFilter filter( this );
+	EmitSound( filter, entindex(), "npc_gonarch.ball.spit" );
+
+	float flSpeed = VectorNormalize( m_vecUnknown7634[1] );
+	CShotManipulator manipulator( m_vecUnknown7634[1] );
+
+	int nCount = sk_gonarch_ballspitwave_count.GetInt();
+	Vector vecSpread = ( myParams.m_flEnemyDist < sk_gonarch_ballwave_cone_change_dist.GetFloat() ) ? sk_gonarch_ballwave_cone_close_range.GetVector() : sk_gonarch_ballwave_cone_long_range.GetVector();
+
+	for ( int i = 0; i < nCount; i++ )
+	{
+		Vector vecVelocity = manipulator.ApplySpread( vecSpread ) * flSpeed;
+		QAngle angles = RandomAngle( 0, 360 );
+		AngularImpulse angVelocity = RandomAngularImpulse( -720, 720 );
+		CBlackMesaBaseDetonator::Create( DETENATOR_SPIT, m_vecUnknown7634[0], angles, vecVelocity, angVelocity, this );
+		GetShotRegulator()->OnFiredWeapon();
+	}
 }
 
 bool CNPC_Gonarch::RememberFailedPhysicsTarget( CBaseEntity *pTarget )
