@@ -498,11 +498,8 @@ ConVarRef suitcharger( "sk_suitcharger" );
 			return false;
 		}
 
-		if ( !V_atoi( engine->GetClientConVarValue( pPlayer->entindex(), "cl_weapon_autoswitch" ) ) )
-			return false;
-#line 489
-
-		if ( pWeapon->GetWeight() > pPlayer->GetActiveWeapon()->GetWeight() )
+		if ( V_atoi( engine->GetClientConVarValue( pPlayer->entindex(), "cl_weapon_autoswitch" ) ) && pWeapon->GetWeight() > pPlayer->GetActiveWeapon()->GetWeight() )
+#line 491
 		{
 			return true;
 		}

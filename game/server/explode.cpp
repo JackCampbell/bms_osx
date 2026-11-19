@@ -277,11 +277,8 @@ void CEnvExplosion::InputExplode( inputdata_t &inputdata )
 		nFlags |= TE_EXPLFLAG_NOFIREBALL;
 	}
 	
-	if( m_spawnflags & SF_ENVEXPLOSION_NOSOUND )
-	{
-		nFlags |= TE_EXPLFLAG_NOSOUND;
-	}
-	else
+	nFlags |= TE_EXPLFLAG_NOSOUND;
+	if( !( m_spawnflags & SF_ENVEXPLOSION_NOSOUND ) )
 	{
 		PrecacheScriptSound( "EnvExplosionEffect.Sound" );
 		PrecacheScriptSound( "xen.cactus_explode" );
@@ -292,10 +289,8 @@ void CEnvExplosion::InputExplode( inputdata_t &inputdata )
 		const char *pszSound = HasSpawnFlags( SF_ENVEXPLOSION_XEN_SOUND ) ? "xen.cactus_explode" : "EnvExplosionEffect.Sound";
 		CPASFilter filter( vecExplodeOrigin );
 		EmitSound( filter, entindex(), pszSound, &vecExplodeOrigin );
-
-#line 279
-		nFlags |= TE_EXPLFLAG_NOSOUND;
 	}
+#line 281
 	
 	if ( m_spawnflags & SF_ENVEXPLOSION_RND_ORIENT )
 	{
@@ -325,6 +320,12 @@ void CEnvExplosion::InputExplode( inputdata_t &inputdata )
 	{
 		nFlags |= TE_EXPLFLAG_NOFIREBALLSMOKE;
 	}
+
+	if ( HasSpawnFlags( SF_ENVEXPLOSION_XEN_SOUND ) )
+	{
+		nFlags |= TE_EXPLFLAG_XEN;
+	}
+#line 310
 
 	//Get the damage override if specified
 	int	iRadius = ( m_iRadiusOverride > 0 ) ? m_iRadiusOverride : ( m_iMagnitude * 2.5f );
@@ -378,7 +379,7 @@ void CEnvExplosion::InputExplode( inputdata_t &inputdata )
 	SetNextThink( gpGlobals->curtime + 0.3 );
 
 	// Only do these effects if we're not submerged
-	if ( UTIL_PointContents( GetAbsOrigin() ) & CONTENTS_WATER )
+	if ( UTIL_PointContents( GetAbsOrigin(), CONTENTS_WATER ) & CONTENTS_WATER )
 	{
 		// draw sparks
 		if ( !( m_spawnflags & SF_ENVEXPLOSION_NOSPARKS ) )

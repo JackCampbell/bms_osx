@@ -26,6 +26,11 @@ int GlobalEntity_GetCounter( int globalIndex );
 void GlobalEntity_SetCounter( int globalIndex, int counter );
 int GlobalEntity_AddToCounter( int globalIndex, int delta );
 
+int GlobalEntity_GetFlags( int globalIndex );
+void GlobalEntity_SetFlags( int globalIndex, int flags );
+void GlobalEntity_AddFlags( int globalIndex, int flags );
+void GlobalEntity_RemoveFlags( int globalIndex, int flags );
+
 int			GlobalEntity_GetNumGlobals( void );
 void		GlobalEntity_EnableStateUpdates( bool bEnable );
 
