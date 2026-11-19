@@ -80,6 +80,13 @@ struct NIHI_ATTACK_WT_t
 	float	fCoolDown;
 	int		nCount;
 
+	void Reset( void )
+	{
+		fCoolDownMin = -1.0f;
+		fNextTime = 0;
+		listTimes.RemoveAll();
+	}
+
 	void RemoveExpiredTimes( float flTime )
 	{
 		int nExpired;
@@ -144,9 +151,7 @@ struct NIHIParams_t
 
 		for ( int i = 0; i < NIHI_WT_COUNT; i++ )
 		{
-			arrAtks[i].fCoolDownMin = -1.0f;
-			arrAtks[i].fNextTime = 0;
-			arrAtks[i].listTimes.RemoveAll();
+			arrAtks[i].Reset();
 			arrAtksBlocked[i] = 0;
 			_debug_AIP[i] = 0;
 			arrAtksPRobBuff[i] = 0;

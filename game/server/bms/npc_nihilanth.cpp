@@ -2635,7 +2635,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_HEAL:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			SetHealth( sk_nihi_hp_max.GetInt() / 2 );
 			if ( m_pShield )
@@ -2649,7 +2649,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_ZAP1:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 10.0f;
 			return SCHED_NIHILANTH_ZAP;
@@ -2658,7 +2658,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_ZAP2:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 10.0f;
 			return SCHED_NIHILANTH_ZAP_P2;
@@ -2667,7 +2667,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_FINALFLASH:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 1000.0f;
 			return SCHED_NIHILANTH_FINAL_FLASH;
@@ -2676,7 +2676,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_BALLZ1:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 3.0f;
 			return SCHED_NIHILANTH_ENERGY_BALL_ATTACK;
@@ -2685,7 +2685,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_BALLZ2:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 30.0f;
 			return SCHED_NIHILANTH_ENERGY_BALL_ATTACK_P2;
@@ -2694,7 +2694,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_BALLZ3:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 20.0f;
 			return SCHED_NIHILANTH_ENERGY_BALL_ATTACK_P3;
@@ -2703,7 +2703,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_SHOCKWAVE:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 40.0f;
 			return SCHED_NIHILANTH_SHOCKWAVE_ATTACK;
@@ -2714,7 +2714,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 	case NH_STATE_MORTAR_2:
 	case NH_STATE_MORTAR_3:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 2500.0f;
 			return SCHED_NIHILANTH_MORTAR_SIMPLE;
@@ -2723,7 +2723,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_SUMMON:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 500.0f;
 			return SCHED_NIHILANTH_SUMMON;
@@ -2732,7 +2732,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_VORTEXSHIELD:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 500.0f;
 			return SCHED_NIHILANTH_VORTEX_SHIELD;
@@ -2743,7 +2743,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 	case NH_STATE_TELEPROPS_2:
 	case NH_STATE_TELEPROPS_3:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 600.0f;
 			return SCHED_NIHILANTH_TELE_PROP;
@@ -2752,7 +2752,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_BALLZOUT:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 600.0f;
 			return SCHED_NIHILANTH_BALLZ_OUT;
@@ -2761,7 +2761,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_DROPMOON:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 600.0f;
 			return SCHED_NIHILANTH_DROP_MOON;
@@ -2770,7 +2770,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_BEAMSWIPE:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 600.0f;
 			return SCHED_NIHILANTH_BEAM_SWIPE;
@@ -2779,7 +2779,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_TELEKENESIS:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 100.0f;
 			return SCHED_NIHILANTH_TELEKINESIS;
@@ -2788,7 +2788,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_SUMMON_2:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 500.0f;
 			return SCHED_NIHILANTH_SUMMON;
@@ -2797,18 +2797,10 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_SUMMON_3:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 500.0f;
 			return SCHED_NIHILANTH_SUMMON;
-		}
-		break;
-
-	case NH_STATE_ROCKBARRIER1:
-		if ( gpGlobals->curtime > m_flNextAttack )
-		{
-			LaunchRockBarrier1();
-			m_flNextAttack = gpGlobals->curtime + 500.0f;
 		}
 		break;
 
@@ -2816,6 +2808,14 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 		if ( gpGlobals->curtime > m_flNextAttack )
 		{
 			LaunchRockBarrier2();
+			m_flNextAttack = gpGlobals->curtime + 500.0f;
+		}
+		break;
+
+	case NH_STATE_ROCKBARRIER1:
+		if ( gpGlobals->curtime > m_flNextAttack )
+		{
+			LaunchRockBarrier1();
 			m_flNextAttack = gpGlobals->curtime + 500.0f;
 		}
 		break;
