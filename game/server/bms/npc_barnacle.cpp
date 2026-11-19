@@ -34,7 +34,7 @@
 #include "tier0/memdbgon.h"
 
 float GetCurrentGravity( void );
-void PhysClearEntityGameFlags( CBaseEntity *pEntity, unsigned short flags );
+
 static ConVar sk_barnacle_health( "sk_barnacle_health", "0", 0 );
 static ConVar sk_barnacle_bullet_dmg_scale( "sk_barnacle_bullet_dmg_scale", "0", 0 );
 static ConVar sk_barnacle_357_dmg_scale( "sk_barnacle_357_dmg_scale", "0", 0 );
