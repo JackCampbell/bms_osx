@@ -373,8 +373,8 @@ public:
 	void	LaunchTelekinesis( void );
 	bool	IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEntity *pObject, const CBaseEntity *pTarget, Vector vecOffset ) const;
 	bool	IsPhysicsObjectAvailableToBeSelected( const CBaseEntity *pObject, float flMaxDist ) const;
-	bool	IsThereTelekinesisPropsInMap( const string_t &strName );
-	bool	TelekinesisGatherPropsByName( const string_t &strName, int nMax, CUtlVector<EHANDLE> &list, bool bCheckVisible );
+	int		IsThereTelekinesisPropsInMap( const string_t &strName );
+	bool	TelekinesisGatherPropsByName( const string_t &strName, int nMax, CUtlVector<EHANDLE> &list, bool bAppend );
 	bool	TelekinesisSelectObjects( int nMax, float flMinMass, float flMaxMass, float flMaxDist, bool bCheckVisible );
 	Vector	GetTelekinesisTargetPosition( void );
 	void	TelekinesisBeginWithSelectedObjects( void );

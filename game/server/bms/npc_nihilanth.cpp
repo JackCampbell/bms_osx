@@ -1693,6 +1693,118 @@ bool CNPC_Nihilanth::HealingEnter( void )
 	return bOpened;
 }
 
+int CNPC_Nihilanth::IsThereTelekinesisPropsInMap( const string_t &strName )
+{
+	int nCount = 0;
+	if ( strName != NULL_STRING )
+	{
+		CBaseEntity *pEntity = NULL;
+		while ( ( pEntity = gEntList.FindEntityByName( pEntity, STRING( strName ), this, this, this ) ) != NULL )
+		{
+			if ( pEntity->GetMoveType() == MOVETYPE_VPHYSICS && pEntity->VPhysicsGetObject() )
+			{
+				nCount++;
+			}
+		}
+	}
+
+	return nCount;
+}
+
+Vector CNPC_Nihilanth::GetTelekinesisTargetPosition( void )
+{
+	Vector vecTarget;
+	Vector vecEye = GetAbsOrigin() + GetViewOffset();
+
+	CBaseEntity *pEnemy = GetEnemy();
+	if ( pEnemy )
+	{
+		vecTarget = pEnemy->GetAbsOrigin() + pEnemy->GetViewOffset();
+	}
+	else
+	{
+		vecTarget = vecEye + BodyDirection3D() * 65536.0f;
+	}
+
+	vecTarget.z += 64.0f;
+	return vecTarget;
+}
+
+void CNPC_Nihilanth::TelekinesisBeginWithSelectedObjects( void )
+{
+	if ( !m_pPhysicsMotionController )
+	{
+		m_pPhysicsMotionController = physenv->CreateMotionController( this );
+	}
+
+	if ( m_selectedTelekinesisObjectsList.Count() == 0 )
+	{
+		Warning( "CNPC_Nihilanth::TelekinesisBeginWithSelectedObjects - 0 Objects" );
+	}
+
+	for ( int i = m_selectedTelekinesisObjectsList.Count() - 1; i >= 0; i-- )
+	{
+		CBaseEntity *pObject = m_selectedTelekinesisObjectsList[i];
+		if ( !pObject )
+		{
+			m_selectedTelekinesisObjectsList.Remove( i );
+			continue;
+		}
+
+		pObject->EmitSound( "npc_sounds_xontroller.TelekinesisBegin" );
+		m_pPhysicsMotionController->AttachObject( pObject->VPhysicsGetObject(), true );
+		m_pPhysicsMotionController->WakeObjects();
+		DispatchParticleEffect( "controller_obj_lift", PATTACH_ABSORIGIN_FOLLOW, pObject );
+	}
+}
+
+void CNPC_Nihilanth::TelekinesisEndWithSelectedObjects( void )
+{
+	for ( int i = m_selectedTelekinesisObjectsList.Count() - 1; i >= 0; i-- )
+	{
+		CBaseEntity *pObject = m_selectedTelekinesisObjectsList[i];
+		if ( pObject )
+		{
+			StopParticleEffects( pObject );
+		}
+	}
+
+	m_selectedTelekinesisObjectsList.RemoveAll();
+
+	if ( m_pPhysicsMotionController )
+	{
+		m_pPhysicsMotionController->ClearObjects();
+		physenv->DestroyMotionController( m_pPhysicsMotionController );
+		m_pPhysicsMotionController = NULL;
+	}
+}
+
+bool CNPC_Nihilanth::TelekinesisGatherPropsByName( const string_t &strName, int nMax, CUtlVector<EHANDLE> &list, bool bAppend )
+{
+	if ( !bAppend )
+	{
+		list.RemoveAll();
+	}
+
+	if ( strName != NULL_STRING )
+	{
+		CBaseEntity *pEntity = NULL;
+		while ( list.Count() < nMax )
+		{
+			pEntity = gEntList.FindEntityByName( pEntity, STRING( strName ), this, this, this );
+			if ( !pEntity )
+				break;
+
+			if ( pEntity->GetMoveType() == MOVETYPE_VPHYSICS && pEntity->VPhysicsGetObject() )
+			{
+				list.AddToTail( pEntity->GetRefEHandle() );
+			}
+		}
+	}
+
+	return list.Count() != 0;
+}
+
 //-----------------------------------------------------------------------------
 // Not yet written
 //-----------------------------------------------------------------------------
@@ -1742,13 +1854,8 @@ void CNPC_Nihilanth::MortarsInternalSpawnSimple( Vector vecOrigin ) {}
 void CNPC_Nihilanth::LaunchTelekinesis( void ) {}
 bool CNPC_Nihilanth::IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEntity *pObject, const CBaseEntity *pTarget, Vector vecOffset ) const { return false; }
 bool CNPC_Nihilanth::IsPhysicsObjectAvailableToBeSelected( const CBaseEntity *pObject, float flMaxDist ) const { return false; }
-bool CNPC_Nihilanth::IsThereTelekinesisPropsInMap( const string_t &strName ) { return false; }
-bool CNPC_Nihilanth::TelekinesisGatherPropsByName( const string_t &strName, int nMax, CUtlVector<EHANDLE> &list, bool bCheckVisible ) { return false; }
 bool CNPC_Nihilanth::TelekinesisSelectObjects( int nMax, float flMinMass, float flMaxMass, float flMaxDist, bool bCheckVisible ) { return false; }
-Vector CNPC_Nihilanth::GetTelekinesisTargetPosition( void ) { return vec3_origin; }
-void CNPC_Nihilanth::TelekinesisBeginWithSelectedObjects( void ) {}
 void CNPC_Nihilanth::TelekinesisThrowSelectedObjects( bool bForce ) {}
-void CNPC_Nihilanth::TelekinesisEndWithSelectedObjects( void ) {}
 
 //-----------------------------------------------------------------------------
 // Schedules
