@@ -24,7 +24,6 @@ BEGIN_VS_SHADER( WorldTwoTextureBlend,
 			  "Help for WorldTwoTextureBlend" )
 
 BEGIN_SHADER_PARAMS
-    SHADER_PARAM_OVERRIDE( BASETEXTURE, SHADER_PARAM_TYPE_TEXTURE, "shadertest/WorldTwoTextureBlend", "iris texture", 0 )
 	SHADER_PARAM( ALBEDO, SHADER_PARAM_TYPE_TEXTURE, "shadertest/WorldTwoTextureBlend", "albedo (Base texture with no baked lighting)" )
 	SHADER_PARAM( SELFILLUMTINT, SHADER_PARAM_TYPE_COLOR, "[1 1 1]", "Self-illumination tint" )
 	SHADER_PARAM( DETAIL, SHADER_PARAM_TYPE_TEXTURE, "shadertest/WorldTwoTextureBlend_detail", "detail texture" )
@@ -42,118 +41,15 @@ END_SHADER_PARAMS
 
 	SHADER_FALLBACK
 	{
-		if( g_pHardwareConfig->GetDXSupportLevel() < 80 )
-			return "WorldTwoTextureBlend_DX6";
-
-		if( g_pHardwareConfig->GetDXSupportLevel() < 90 )
-			return "WorldTwoTextureBlend_DX8";
-
 		return 0;
 	}
 
 	SHADER_INIT_PARAMS()
 	{
-
-		if( !params[DETAIL_ALPHA_MASK_BASE_TEXTURE]->IsDefined() )
-		{
-			params[DETAIL_ALPHA_MASK_BASE_TEXTURE]->SetIntValue( 0 );
-		}
-	
-		if ( g_pHardwareConfig->SupportsBorderColor() )
-		{
-			params[FLASHLIGHTTEXTURE]->SetStringValue( "effects/flashlight_border" );
-		}
-		else
-		{
-			params[FLASHLIGHTTEXTURE]->SetStringValue( "effects/flashlight001" );
-		}
-	
-		// Write over $basetexture with $albedo if we are going to be using diffuse normal mapping.
-		if( g_pConfig->UseBumpmapping() && params[BUMPMAP]->IsDefined() && params[ALBEDO]->IsDefined() &&
-			params[BASETEXTURE]->IsDefined() && 
-			!( params[NODIFFUSEBUMPLIGHTING]->IsDefined() && params[NODIFFUSEBUMPLIGHTING]->GetIntValue() ) )
-		{
-			params[BASETEXTURE]->SetStringValue( params[ALBEDO]->GetStringValue() );
-		}
-	
-		if( !params[NODIFFUSEBUMPLIGHTING]->IsDefined() )
-		{
-			params[NODIFFUSEBUMPLIGHTING]->SetIntValue( 0 );
-		}
-
-		if( !params[SELFILLUMTINT]->IsDefined() )
-		{
-			params[SELFILLUMTINT]->SetVecValue( 1.0f, 1.0f, 1.0f );
-		}
-
-		if( !params[DETAILSCALE]->IsDefined() )
-		{
-			params[DETAILSCALE]->SetFloatValue( 4.0f );
-		}
-
-		if( !params[BUMPFRAME]->IsDefined() )
-		{
-			params[BUMPFRAME]->SetIntValue( 0 );
-		}
-
-		if( !params[DETAILFRAME]->IsDefined() )
-		{
-			params[DETAILFRAME]->SetIntValue( 0 );
-		}
-
-		// No texture means no self-illum or env mask in base alpha
-		if ( !params[BASETEXTURE]->IsDefined() )
-		{
-			CLEAR_FLAGS( MATERIAL_VAR_SELFILLUM );
-			CLEAR_FLAGS( MATERIAL_VAR_BASEALPHAENVMAPMASK );
-		}
-
-		// If in decal mode, no debug override...
-		if (IS_FLAG_SET(MATERIAL_VAR_DECAL))
-		{
-			SET_FLAGS( MATERIAL_VAR_NO_DEBUG_OVERRIDE );
-		}
-
-		SET_FLAGS2( MATERIAL_VAR2_LIGHTING_LIGHTMAP );
-		if( g_pConfig->UseBumpmapping() && params[BUMPMAP]->IsDefined() && (params[NODIFFUSEBUMPLIGHTING]->GetIntValue() == 0) )
-		{
-			SET_FLAGS2( MATERIAL_VAR2_LIGHTING_BUMPED_LIGHTMAP );
-		}
 	}
 
 	SHADER_INIT
 	{
-		if( g_pConfig->UseBumpmapping() && params[BUMPMAP]->IsDefined() )
-		{
-			LoadBumpMap( BUMPMAP );
-		}
-		
-		if (params[BASETEXTURE]->IsDefined())
-		{
-			LoadTexture( BASETEXTURE, TEXTUREFLAGS_SRGB );
-
-			if (!params[BASETEXTURE]->GetTextureValue()->IsTranslucent())
-			{
-				CLEAR_FLAGS( MATERIAL_VAR_SELFILLUM );
-				CLEAR_FLAGS( MATERIAL_VAR_BASEALPHAENVMAPMASK );
-			}
-		}
-
-		if (params[DETAIL]->IsDefined())
-		{
-			LoadTexture( DETAIL );
-		}
-
-		LoadTexture( FLASHLIGHTTEXTURE, TEXTUREFLAGS_SRGB );
-		
-		// Don't alpha test if the alpha channel is used for other purposes
-		if (IS_FLAG_SET(MATERIAL_VAR_SELFILLUM) || IS_FLAG_SET(MATERIAL_VAR_BASEALPHAENVMAPMASK) )
-		{
-			CLEAR_FLAGS( MATERIAL_VAR_ALPHATEST );
-		}
-			
-		// We always need this because of the flashlight.
-		SET_FLAGS2( MATERIAL_VAR2_NEEDS_TANGENT_SPACES );
 	}
 
 	void DrawPass( IMaterialVar** params, IShaderDynamicAPI *pShaderAPI,
@@ -484,16 +380,7 @@ END_SHADER_PARAMS
 
 	SHADER_DRAW
 	{
-		bool bHasFlashlight = UsingFlashlight( params );
-		if ( bHasFlashlight && ( IsX360() || r_flashlight_version2.GetInt() ) )
-		{
-			DrawPass( params, pShaderAPI, pShaderShadow, false, vertexCompression );
-			SHADOW_STATE
-			{
-				SetInitialShadowState( );
-			}
-		}
-		DrawPass( params, pShaderAPI, pShaderShadow, bHasFlashlight, vertexCompression );
+		Msg( "WorldTwoTextureBlend is not supported anymore" );
 	}
 
 END_SHADER

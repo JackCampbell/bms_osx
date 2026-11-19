@@ -12,6 +12,7 @@
 #endif
 
 #include "basecombatweapon_shared.h"
+#include "bm_params_weapons.h"
 
 #ifdef CLIENT_DLL
 #define CBlackMesaBaseWeapon C_BlackMesaBaseWeapon
@@ -104,6 +105,9 @@ public:
 	virtual int		GetShellCasingSound( void );
 
 	using CBaseCombatWeapon::AddViewKick;
+
+	// Black Mesa's CBaseCombatWeapon::GetWpnData() returns the weapon's params instance
+	const weaponParams_t &GetBlackMesaWpnData( void ) const	{ return reinterpret_cast< const weaponParams_t & >( GetWpnData() ); }
 
 	CBlackMesaPlayer	*GetBlackMesaPlayer( void ) const;
 	CBlackMesaViewModel	*GetBlackMesaViewModel( int iViewModel ) const;

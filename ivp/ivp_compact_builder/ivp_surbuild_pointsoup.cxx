@@ -268,13 +268,13 @@ IVP_DOUBLE IVP_SurMan_PS_Plane::get_area_size(){
   return sum;
 }
 
-IVP_DOUBLE IVP_SurMan_PS_Plane::get_qlen_of_all_edges(){
+IVP_DOUBLE IVP_SurMan_PS_Plane::get_len_of_all_edges(){
   IVP_DOUBLE sum = 0.0;
   for (int i = 0; i< points.len(); i++){
     int in = (i+1) % points.len();
     IVP_U_Point *a = points.element_at(i);
     IVP_U_Point *b = points.element_at(in);
-    sum += a->quad_distance_to(b);
+    sum += IVP_Inline_Math::ivp_sqrtf(a->quad_distance_to(b));
   }
   return sum;
 }
@@ -340,7 +340,7 @@ IVP_Compact_Ledge *IVP_SurfaceBuilder_Pointsoup::try_to_build_convex_ledge_from_
 	    }
 	    // check area size of facet
 	    IVP_DOUBLE area_sum = plane->get_area_size();
-	    IVP_DOUBLE qedge_sum = plane->get_qlen_of_all_edges();
+	    IVP_DOUBLE edge_sum = plane->get_len_of_all_edges();
 
 	    // swap area
 	    if (area_sum < 0){
@@ -350,7 +350,7 @@ IVP_Compact_Ledge *IVP_SurfaceBuilder_Pointsoup::try_to_build_convex_ledge_from_
 		//point_indizes.reverse();
 	    }
 	    
-	    if ( area_sum  <  0.5 * P_MIN_EDGE_LEN * IVP_Inline_Math::ivp_sqrtf(qedge_sum)){
+	    if ( area_sum  <  0.5 * P_MIN_EDGE_LEN * edge_sum){
 	      // degenarete area -> find and delete interior point
 	      // search point which is farest from point 0
 	      IVP_DOUBLE max_dist = -1.0;
@@ -659,28 +659,18 @@ IVP_Compact_Ledge *IVP_SurfaceBuilder_Pointsoup::convert_triangle_to_compace_led
 
 IVP_Compact_Ledge *IVP_SurfaceBuilder_Pointsoup::convert_pointsoup_to_compact_ledge(IVP_U_Vector<IVP_U_Point> *points)
 {
-  /************************************************
-  * FPU mode
-  ************************************************/
-  //doesnt work with threads !!
-#if defined WIN32 && defined(_M_IX86)
-  WORD tmpflag;
-  __asm FSTCW tmpflag;
-
-  WORD newFPUflag = tmpflag | 0x0300;
-  __asm FLDCW newFPUflag;
-#endif
-    int n_points = points->len();
-
-    if (n_points <3) return NULL;
-    if ( n_points == 3 ) { // special case: 2-dimensional triangles
-	return convert_triangle_to_compace_ledge( points->element_at(0), points->element_at(1), points->element_at(2));
-    } else { // use QHULL to convert pointsoup
-	return IVP_SurfaceBuilder_Pointsoup::convert_pointsoup_to_compact_ledge_internal(points);
-    }
-#if defined WIN32 && defined(_M_IX86)
-  __asm FLDCW tmpflag;
-#endif
+	IVP_ScopedExtendedPrecision extended_precision;
+	int n_points = points->len();
+	if (n_points <3) return NULL;
+	IVP_Compact_Ledge *pLedge = NULL;
+	if ( n_points == 3 ) 
+	{ // special case: 2-dimensional triangles
+		pLedge = convert_triangle_to_compace_ledge( points->element_at(0), points->element_at(1), points->element_at(2));
+	} else 
+	{ // use QHULL to convert pointsoup
+		pLedge = IVP_SurfaceBuilder_Pointsoup::convert_pointsoup_to_compact_ledge_internal(points);
+	}
+	return pLedge;
 }
 
 

@@ -31,3 +31,18 @@ public:
 	}
 };
 #define shaderDynamicTest_hsv_ps20 0
+static const ShaderComboSemantics_t hsv_ps20_combos =
+{
+	"hsv_ps20", NULL, 0, NULL, 0 
+};
+
+class ConstructMe_hsv_ps20
+{
+public:
+	ConstructMe_hsv_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &hsv_ps20_combos );
+	}
+};
+
+static ConstructMe_hsv_ps20 s_ConstructMe_hsv_ps20;

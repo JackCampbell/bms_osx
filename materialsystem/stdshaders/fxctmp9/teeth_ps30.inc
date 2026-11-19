@@ -110,3 +110,29 @@ public:
 	}
 };
 #define shaderDynamicTest_teeth_ps30 psh_forgot_to_set_dynamic_PIXELFOGTYPE + psh_forgot_to_set_dynamic_WRITE_DEPTH_TO_DESTALPHA + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_teeth_ps30[2] = 
+{
+	{ "PIXELFOGTYPE", 0, 1 },
+	{ "WRITE_DEPTH_TO_DESTALPHA", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_teeth_ps30[1] = 
+{
+	{ "CONVERT_TO_SRGB", 0, 1 },
+};
+static const ShaderComboSemantics_t teeth_ps30_combos =
+{
+	"teeth_ps30", s_DynamicComboArray_teeth_ps30, 2, s_StaticComboArray_teeth_ps30, 1 
+};
+
+class ConstructMe_teeth_ps30
+{
+public:
+	ConstructMe_teeth_ps30()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &teeth_ps30_combos );
+	}
+};
+
+static ConstructMe_teeth_ps30 s_ConstructMe_teeth_ps30;

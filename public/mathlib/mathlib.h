@@ -234,6 +234,8 @@ void GeneratePerspectiveFrustum( const Vector& origin, const Vector &forward, co
 // Cull the world-space bounding box to the specified frustum.
 bool R_CullBox( const Vector& mins, const Vector& maxs, const Frustum_t &frustum );
 bool R_CullBoxSkipNear( const Vector& mins, const Vector& maxs, const Frustum_t &frustum );
+class VPlane;
+void GenerateOrthoFrustum( const Vector &origin, const Vector &forward, const Vector &right, const Vector &up, float flLeft, float flRight, float flBottom, float flTop, float flZNear, float flZFar, VPlane *pPlanesOut );
 
 struct matrix3x4_t
 {
@@ -317,6 +319,7 @@ extern bool s_bMathlibInitialized;
 extern  const Vector vec3_origin;
 extern  const QAngle vec3_angle;
 extern	const Quaternion quat_identity;
+extern const AngularImpulse vec3_angularimpulse;
 extern const Vector vec3_invalid;
 extern	const int nanmask;
 
@@ -820,6 +823,7 @@ inline int ClampArrayBounds( int n, unsigned maxindex )
 void AngleVectors (const QAngle& angles, Vector *forward);
 void AngleVectors (const QAngle& angles, Vector *forward, Vector *right, Vector *up);
 void AngleVectorsTranspose (const QAngle& angles, Vector *forward, Vector *right, Vector *up);
+void AngleVectorsFLU( const QAngle& angles, Vector *pForward, Vector *pLeft, Vector *pUp );
 void AngleMatrix (const QAngle &angles, matrix3x4_t &mat );
 void AngleMatrix( const QAngle &angles, const Vector &position, matrix3x4_t &mat );
 void AngleMatrix (const RadianEuler &angles, matrix3x4_t &mat );
@@ -831,6 +835,7 @@ void VectorAngles( const Vector &forward, QAngle &angles );
 void VectorAngles( const Vector &forward, const Vector &pseudoup, QAngle &angles );
 void VectorMatrix( const Vector &forward, matrix3x4_t &mat );
 void VectorVectors( const Vector &forward, Vector &right, Vector &up );
+void VectorPerpendicularToVector( Vector const &in, Vector *pvecOut );
 void SetIdentityMatrix( matrix3x4_t &mat );
 void SetScaleMatrix( float x, float y, float z, matrix3x4_t &dst );
 void MatrixBuildRotationAboutAxis( const Vector &vAxisOfRot, float angleDegrees, matrix3x4_t &dst );
@@ -995,6 +1000,15 @@ inline int FASTCALL BoxOnPlaneSide2 (const Vector& emins, const Vector& emaxs, c
 
 void ClearBounds (Vector& mins, Vector& maxs);
 void AddPointToBounds (const Vector& v, Vector& mins, Vector& maxs);
+bool AreBoundsValid( const Vector &vMin, const Vector &vMax );
+bool IsPointInBounds( const Vector &vPoint, const Vector &vMin, const Vector &vMax );
+
+/// return surface area of an AABB
+FORCEINLINE float BoxSurfaceArea( Vector const &vecBoxMin, Vector const &vecBoxMax )
+{
+	Vector boxdim = vecBoxMax - vecBoxMin;
+	return 2.0 * ( ( boxdim[0] * boxdim[2] ) + ( boxdim[0] * boxdim[1] ) + ( boxdim[1] * boxdim[2] ) );
+}
 
 //
 // COLORSPACE/GAMMA CONVERSION STUFF

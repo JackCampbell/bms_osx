@@ -32,6 +32,7 @@ $Project "mathlib"
 		$File	"3dnow.cpp"					[$WINDOWS||$LINUX]
 		$File	"anorms.cpp"
 		$File	"bumpvects.cpp"
+		$File	"camera.cpp"
 		$File	"IceKey.cpp"
 		$File	"imagequant.cpp"
 		$File	"polyhedron.cpp"
@@ -41,6 +42,7 @@ $Project "mathlib"
 		$File	"simdvectormatrix.cpp"
 		$File	"vector.cpp"
 		$File	"vmatrix.cpp"
+		$File	"volumeculler.cpp"
 		$File	"almostequal.cpp"
 	}
 
@@ -49,8 +51,10 @@ $Project "mathlib"
 	$Folder	"Public Header Files"
 	{
 		$File	"$SRCDIR\public\mathlib\amd3dx.h"			[$WINDOWS||$LINUX]		
+		$File	"$SRCDIR\public\mathlib\aabb.h"
 		$File	"$SRCDIR\public\mathlib\anorms.h"
 		$File	"$SRCDIR\public\mathlib\bumpvects.h"		
+		$File	"$SRCDIR\public\mathlib\camera.h"
 		$File	"$SRCDIR\public\mathlib\compressed_3d_unitvec.h"
 		$File	"$SRCDIR\public\mathlib\compressed_light_cube.h"
 		$File	"$SRCDIR\public\mathlib\compressed_vector.h"
@@ -70,6 +74,7 @@ $Project "mathlib"
 		$File	"$SRCDIR\public\mathlib\vector2d.h"
 		$File	"$SRCDIR\public\mathlib\vector4d.h"
 		$File	"$SRCDIR\public\mathlib\vmatrix.h"
+		$File	"$SRCDIR\public\mathlib\volumeculler.h"
 		$File	"$SRCDIR\public\mathlib\vplane.h"
 	}
 

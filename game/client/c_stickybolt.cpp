@@ -36,6 +36,62 @@ IPhysicsObject *GetWorldPhysObject( void );
 
 extern ITempEnts* tempents;
 
+ConVar sk_detenator_bolt_client_lifetime( "sk_detenator_bolt_client_lifetime", "30", 0 );
+
+#define CROSSBOW_BOLT_MODEL		"models/weapons/crossbow_bolt.mdl"
+
+//-----------------------------------------------------------------------------
+// Purpose: A bolt stuck in a moving entity; follows the bone it hit.
+//-----------------------------------------------------------------------------
+class C_Grenade_Bolt : public C_BaseAnimating
+{
+public:
+	DECLARE_CLASS( C_Grenade_Bolt, C_BaseAnimating );
+
+	virtual void	ClientThink( void );
+	virtual void	NotifyBoneAttached( C_BaseAnimating* attachTarget );
+
+private:
+	float			m_flAttachTime;
+};
+
+void C_Grenade_Bolt::ClientThink( void )
+{
+	if ( m_pAttachedTo )
+	{
+		if ( sk_detenator_bolt_client_lifetime.GetFloat() < gpGlobals->curtime - m_flAttachTime )
+		{
+			ClientEntityList().AddToDeleteList( this );
+			return;
+		}
+
+		if ( m_pAttachedTo->IsEffectActive( EF_NODRAW ) && !IsEffectActive( EF_NODRAW ) )
+		{
+			AddEffects( EF_NODRAW );
+			UpdateVisibility();
+		}
+		else if ( !m_pAttachedTo->IsEffectActive( EF_NODRAW ) && IsEffectActive( EF_NODRAW ) && m_pAttachedTo != C_BasePlayer::GetLocalPlayer() )
+		{
+			RemoveEffects( EF_NODRAW );
+			UpdateVisibility();
+		}
+	}
+
+	if ( IsDormant() && !IsEffectActive( EF_NODRAW ) )
+	{
+		AddEffects( EF_NODRAW );
+		UpdateVisibility();
+	}
+}
+
+void C_Grenade_Bolt::NotifyBoneAttached( C_BaseAnimating* attachTarget )
+{
+	BaseClass::NotifyBoneAttached( attachTarget );
+
+	m_flAttachTime = gpGlobals->curtime;
+	SetNextClientThink( CLIENT_THINK_ALWAYS );
+}
+
 class CRagdollBoltEnumerator : public IPartitionEnumerator
 {
 public:
@@ -128,20 +184,14 @@ private:
 
 void CreateCrossbowBolt( const Vector &vecOrigin, const Vector &vecDirection )
 {
-	model_t *pModel = (model_t *)engine->LoadModel( "models/crossbow_bolt.mdl" );
+	model_t *pModel = (model_t *)engine->LoadModel( CROSSBOW_BOLT_MODEL );
 
 	QAngle vAngles;
 
 	VectorAngles( vecDirection, vAngles );
-	
-	if ( gpGlobals->maxClients > 1 )
-	{
-		tempents->SpawnTempModel( pModel, vecOrigin - vecDirection * 8, vAngles, Vector(0, 0, 0 ), 30.0f, FTENT_NONE );
-	}
-	else
-	{
-		tempents->SpawnTempModel( pModel, vecOrigin - vecDirection * 8, vAngles, Vector(0, 0, 0 ), 1, FTENT_NEVERDIE );
-	}
+
+	float flLifetime = sk_detenator_bolt_client_lifetime.GetFloat();
+	tempents->SpawnTempModel( pModel, vecOrigin - vecDirection, vAngles, Vector(0, 0, 0 ), flLifetime, FTENT_NONE );
 }
 
 void StickRagdollNow( const Vector &vecOrigin, const Vector &vecDirection )
@@ -165,12 +215,41 @@ void StickRagdollNow( const Vector &vecOrigin, const Vector &vecDirection )
 }
 
 //-----------------------------------------------------------------------------
+// Purpose: A bolt hit a moving entity; stick a client-side bolt to the bone it hit.
+// Input  : &data - 
+//-----------------------------------------------------------------------------
+void BoltDynamicImpactCallback( const CEffectData &data )
+{
+	if ( sk_detenator_bolt_client_lifetime.GetFloat() <= 0 )
+		return;
+
+	int iHitBox = data.m_nHitBox;
+	C_BaseEntity *pEnt = ClientEntityList().GetBaseEntity( data.m_nMaterial );
+	if ( !pEnt || !pEnt->GetBaseAnimating() )
+		return;
+
+	C_Grenade_Bolt *pBolt = new C_Grenade_Bolt;
+	if ( !pBolt->InitializeAsClientEntity( CROSSBOW_BOLT_MODEL, RENDER_GROUP_OPAQUE_ENTITY ) )
+	{
+		ClientEntityList().AddToDeleteList( pBolt );
+		return;
+	}
+
+	pBolt->AddEffects( EF_NODRAW );
+	pBolt->AttachEntityToBone( pEnt->GetBaseAnimating(), iHitBox, data.m_vOrigin, data.m_vAngles );
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: 
 // Input  : &data - 
 //-----------------------------------------------------------------------------
-void StickyBoltCallback( const CEffectData &data )
+void BoltStaticImpactCallback( const CEffectData &data )
 {
-	 StickRagdollNow( data.m_vOrigin, data.m_vNormal );
+	if ( sk_detenator_bolt_client_lifetime.GetFloat() <= 0 )
+		return;
+
+	StickRagdollNow( data.m_vOrigin, data.m_vNormal );
 }
 
-DECLARE_CLIENT_EFFECT( "BoltImpact", StickyBoltCallback );
+DECLARE_CLIENT_EFFECT( "BoltStaticImpact", BoltStaticImpactCallback );
+DECLARE_CLIENT_EFFECT( "BoltDynamicImpact", BoltDynamicImpactCallback );

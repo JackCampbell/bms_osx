@@ -83,3 +83,24 @@ public:
 	}
 };
 #define shaderDynamicTest_eyes_ps30 psh_forgot_to_set_dynamic_WRITE_DEPTH_TO_DESTALPHA + psh_forgot_to_set_dynamic_PIXELFOGTYPE + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_eyes_ps30[2] = 
+{
+	{ "WRITE_DEPTH_TO_DESTALPHA", 0, 1 },
+	{ "PIXELFOGTYPE", 0, 1 },
+};
+static const ShaderComboSemantics_t eyes_ps30_combos =
+{
+	"eyes_ps30", s_DynamicComboArray_eyes_ps30, 2, NULL, 0 
+};
+
+class ConstructMe_eyes_ps30
+{
+public:
+	ConstructMe_eyes_ps30()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &eyes_ps30_combos );
+	}
+};
+
+static ConstructMe_eyes_ps30 s_ConstructMe_eyes_ps30;

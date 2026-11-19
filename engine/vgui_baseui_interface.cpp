@@ -1276,7 +1276,7 @@ void CEngineVGui::OnLevelLoadingStarted()
 	}
 
 	// we've starting loading a level/connecting to a server
-	staticGameUIFuncs->OnLevelLoadingStarted( m_bShowProgressDialog );
+	staticGameUIFuncs->OnLevelLoadingStarted( "", sv.IsActive(), m_bShowProgressDialog );
 
 	// reset progress bar timers
 	m_flLoadingStartTime = Plat_FloatTime();
@@ -1493,7 +1493,7 @@ void CEngineVGui::StartCustomProgress()
 		return;
 
 	// we've starting loading a level/connecting to a server
-	staticGameUIFuncs->OnLevelLoadingStarted(true);
+	staticGameUIFuncs->OnLevelLoadingStarted( "", sv.IsActive(), true );
 	m_bSaveProgress = staticGameUIFuncs->SetShowProgressText( true );
 }
 

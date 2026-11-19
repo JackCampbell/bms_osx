@@ -171,27 +171,14 @@ void IVP_Time_Manager::event_loop(IVP_Environment *env, IVP_Time time) {
   * FPU mode
   ************************************************/
   //doesnt work with threads !!
-#if defined WIN32 && defined(_M_IX86)
-  WORD tmpflag;
-  __asm FSTCW tmpflag;
+  IVP_ScopedExtendedPrecision extended_precision;
 
-  WORD newFPUflag = tmpflag | 0x0300;
-  __asm FLDCW newFPUflag;
-#endif
-
-#ifdef IVP_ENABLE_PERFORMANCE_COUNTER
 	env->get_performancecounter()->start_pcount();
-#endif
 
   event_manager->simulate_time_events(this,env,time);
 
-#ifdef IVP_ENABLE_PERFORMANCE_COUNTER
 	env->get_performancecounter()->stop_pcount();
-#endif
 
-#if defined WIN32 && defined(_M_IX86)
-  __asm FLDCW tmpflag;
-#endif
 }
 
 void IVP_Time_Manager::simulate_variable_time_step(IVP_Environment *env, IVP_FLOAT delta_time) {
@@ -199,13 +186,7 @@ void IVP_Time_Manager::simulate_variable_time_step(IVP_Environment *env, IVP_FLO
   * FPU mode
   ************************************************/
   //doesnt work with threads !!
-#if defined WIN32 && defined(_M_IX86)
-  WORD tmpflag;
-  __asm FSTCW tmpflag;
-
-  WORD newFPUflag = tmpflag | 0x0300;
-  __asm FLDCW newFPUflag;
-#endif
+  IVP_ScopedExtendedPrecision extended_precision;
   if ( delta_time < IVP_MIN_DELTA_PSI_TIME ){
 	  delta_time = IVP_MIN_DELTA_PSI_TIME;
   }
@@ -214,18 +195,11 @@ void IVP_Time_Manager::simulate_variable_time_step(IVP_Environment *env, IVP_FLO
 	  delta_time = IVP_MAX_DELTA_PSI_TIME;
   }
 
-#ifdef IVP_ENABLE_PERFORMANCE_COUNTER
 	env->get_performancecounter()->start_pcount();
-#endif
 
   event_manager->simulate_variable_time_step(this,env,psi_event, delta_time);
-#ifdef IVP_ENABLE_PERFORMANCE_COUNTER
 	env->get_performancecounter()->stop_pcount();
-#endif
 
-#if defined WIN32 && defined(_M_IX86)
-  __asm FLDCW tmpflag;
-#endif
 }
 
 

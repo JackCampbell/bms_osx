@@ -58,3 +58,23 @@ public:
 	}
 };
 #define shaderDynamicTest_volume_clouds_ps20b 0
+
+static const ShaderComboInformation_t s_StaticComboArray_volume_clouds_ps20b[1] = 
+{
+	{ "CONVERT_TO_SRGB", 0, 1 },
+};
+static const ShaderComboSemantics_t volume_clouds_ps20b_combos =
+{
+	"volume_clouds_ps20b", NULL, 0, s_StaticComboArray_volume_clouds_ps20b, 1 
+};
+
+class ConstructMe_volume_clouds_ps20b
+{
+public:
+	ConstructMe_volume_clouds_ps20b()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &volume_clouds_ps20b_combos );
+	}
+};
+
+static ConstructMe_volume_clouds_ps20b s_ConstructMe_volume_clouds_ps20b;
