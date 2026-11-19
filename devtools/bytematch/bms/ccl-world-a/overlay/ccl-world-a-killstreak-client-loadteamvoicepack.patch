@@ -1,0 +1,12 @@
+diff --git a/game/shared/bms/bm_killstreak_announcer.h b/game/shared/bms/bm_killstreak_announcer.h
+index a787e74e1..118d5fb08 100644
+--- a/game/shared/bms/bm_killstreak_announcer.h
++++ b/game/shared/bms/bm_killstreak_announcer.h
+@@ -78,6 +78,7 @@ public:
+ 	const char		*IdToSoundname( StreakSounds sound );
+ 	StreakSounds	SoundnameToId( const char *pszSoundname, bool bStripPrefix );
+ 
++	bool			LoadTeamVoicePack( int iTeam );
+ 	bool			LoadVoicePack( const char *pszFile );
+ 
+ private:

@@ -2164,7 +2164,12 @@ void CBlackMesaPlayerAnimState::OnNewModel( void )
 {
 	m_bPoseParameterInit = false;
 	m_PoseParameterData.Init();
+#ifdef CLIENT_DLL
+	ClearAnimationState();
+#else
 	ClearAnimationStateInline();
+#endif
+#line 2064
 }
 
 //-----------------------------------------------------------------------------

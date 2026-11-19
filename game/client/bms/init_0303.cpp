@@ -215,7 +215,7 @@ void CHudLongJump::Paint()
 		m_bDenied = true;
 	}
 
-	float flScale = ( tall - m_iPadding ) * 0.03f;
+	float flScale = ( tall - m_iPadding ) / flThird;
 	float flHeight3 = flCharge3 * flScale;
 	float flHeight2 = flCharge2 * flScale;
 	float flHeight1 = flCharge1 * flScale;

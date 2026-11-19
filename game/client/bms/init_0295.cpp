@@ -61,12 +61,12 @@ static void __MsgFunc_CHudDamageType_TakeRadiationAmmo( bf_read &msg );
 
 class CHudDamageType : public CHudElement, public vgui::QueuePanel
 {
-	DECLARE_CLASS_SIMPLE( CHudDamageType, vgui::QueuePanel );
+	DECLARE_CLASS_SIMPLE( CHudDamageType, QueuePanel );
 public:
 	// Deletes its image with the panel.
 	class AutoCleanupImagePanel : public vgui::ImagePanel
 	{
-		DECLARE_CLASS_SIMPLE( AutoCleanupImagePanel, vgui::ImagePanel );
+		DECLARE_CLASS_SIMPLE( AutoCleanupImagePanel, ImagePanel );
 	public:
 		AutoCleanupImagePanel( Panel *parent, const char *name ) : BaseClass( parent, name )
 		{

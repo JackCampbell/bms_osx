@@ -1796,7 +1796,7 @@ void C_BlackMesaPlayer::PreThink( void )
 
 const QAngle &C_BlackMesaPlayer::EyeAngles( void )
 {
-	if ( IsLocalPlayer() && !g_nKillCamMode )
+	if ( IsLocalPlayer( this ) && !g_nKillCamMode )
 	{
 		return BaseClass::EyeAngles();
 	}
