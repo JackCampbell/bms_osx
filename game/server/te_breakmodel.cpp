@@ -111,12 +111,12 @@ void CTEBreakModel::Test( const Vector& current_origin, const QAngle& current_an
 }
 
 IMPLEMENT_SERVERCLASS_ST(CTEBreakModel, DT_TEBreakModel)
-	SendPropVector( SENDINFO(m_vecOrigin), -1, SPROP_COORD),
+	SendPropVector( SENDINFO(m_vecOrigin), -1, SPROP_COORD_MP),
 	SendPropAngle( SENDINFO_VECTORELEM(m_angRotation, 0), 13 ),
 	SendPropAngle( SENDINFO_VECTORELEM(m_angRotation, 1), 13 ),
 	SendPropAngle( SENDINFO_VECTORELEM(m_angRotation, 2), 13 ),
-	SendPropVector( SENDINFO(m_vecSize), -1, SPROP_COORD),
-	SendPropVector( SENDINFO(m_vecVelocity), -1, SPROP_COORD),
+	SendPropVector( SENDINFO(m_vecSize), -1, SPROP_COORD_MP),
+	SendPropVector( SENDINFO(m_vecVelocity), -1, SPROP_COORD_MP),
 	SendPropModelIndex( SENDINFO(m_nModelIndex) ),
 	SendPropInt( SENDINFO(m_nRandomization), 9, SPROP_UNSIGNED ),
 	SendPropInt( SENDINFO(m_nCount), 8, SPROP_UNSIGNED ),

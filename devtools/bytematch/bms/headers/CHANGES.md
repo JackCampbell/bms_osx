@@ -76,6 +76,7 @@ engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
 | render-headers-vertexfog (bms-render-r2 b45d22f4), ccl-world-b-cullmode (bms-ccl-world-b 735ec689), engine-matsysconfig-nowindowborder (bms-engine-r3 3dce25dd) | applied (37) | enum and flag additions, on the requesters' measurements |
 | bms-client-potterywheelpanel-layout (bms-client-r2 4e02d1a7) | applied (37) | CS:GO text; retail constructor stores fit |
 | ccl-hud-engineclient-windowedborderless (bms-ccl-hud c8bea60e) | applied (37) | engine half in `requests/headers-windowedborderless-engine.patch` |
+| server-r2-networkvar-flags (bms-server-r2 1983c07c, blob 0301f8f0) | applied (38), reconciled | `networkvar_vector.h` change offsets follow retail instead of CS:GO's text; CS:GO text kept in four comment/parameter spots |
 | cb-world-headers v2 (bms-cb-world-r2 c1a34c00: `CNetworkVectorBase::DetectChange( &out )`) | superseded by (38) | the per-component offsets come from retail's `CNetworkQAngleXYZ m_angEyeAngles` (flag 3); CS:GO's plain vector keeps one change offset |
 
 ### CSoundParameters is 176 bytes
@@ -513,6 +514,52 @@ for `mathlib/camera.h`, which `ccl-world-b-viewsetup` includes.
   Retail's body (engine.so vtable 0xa6f644 + 8 = 0x2d59e0) calls slot 18 of
   the video-mode global, CS:GO `IVideoMode::NoWindowBorder()` on Linux; engine
   half in `requests/headers-windowedborderless-engine.patch`.
+
+### 38. CS:GO network vars: flags in `SENDINFO` offsets, `networkvar_vector.h`
+
+Answers the open item in "Network vars" above. `public/networkvar.h` gets
+CS:GO's `CNetworkVarFlagsBase`, `FORCEINLINE` members, `NetworkVarType_`
+typedefs and the two-argument `NETWORK_VAR_END`; `public/networkvar_vector.h`
+is CS:GO's (`CNetworkVectorXYZ`, `CNetworkVectorXY_SeparateZ`,
+`CNetworkQAngleXYZ`, `...ForDerived`); `dt_send.h`'s `SENDINFO`,
+`SENDINFO_VECTORELEM` (positive offset now) and three-argument
+`SENDINFO_STRUCTELEM` OR in `NETWORKVAR_OFFSET_FLAGS` (bits 20+, which
+`SendProp::GetOffset()` has masked off since 40586d10). Text from Kisak-Strike
+9cec48ae; this is bms-server-r2's `server-r2-networkvar-flags.patch` and this
+lane's own draft reconciled into one version. The only code difference
+between them:
+
+- `DetectChange` follows retail, not CS:GO. CS:GO's XYZ variant also marks
+  component 0 when y or z changes, and its XY_SeparateZ variant marks both
+  `[0]` and `[2]` on any change. Retail server_srv makes exactly one change
+  call per changed component: `CBaseEntity::SetLocalOrigin` (0x551240, XY_SeparateZ
+  `m_vecOrigin` at 0x31c) reports 0x31c for x and for y and 0x324 for z;
+  `SetLocalAngles` (0x551910, XYZ `m_angRotation` at 0x328) reports 0x328,
+  0x32c and 0x330 for x, y and z alone.
+
+The game half is bms-server-r2 f4eeed6e (CBaseEntity and CTEParticleSystem
+vector types, CS:GO `SENDINFO_STRUCTELEM` call sites); its `cbase.h` fallback
+turns itself off with this header. The engine half,
+`requests/headers-networkvar-engine.patch` (bms-engine-r3), maps every
+change offset an XYZ / XY_SeparateZ vector reports back to its prop for the
+single-player local transfer. All three must reach the same integration:
+without this header the SDK's negative `SENDINFO_VECTORELEM` offsets read
+about 1 MB past the entity through the masked `GetOffset()`.
+
+| module | before | after |
+|---|---|---|
+| server_srv (bms-server-r2 434669e9 + its game half) | 21,941 / 24,628 exact, bytes 69.8 % | 22,502 / 24,658 (91.3 %), bytes 78.0 % (+582, -21) |
+| engine_srv (bms-engine-r3 875d50ba + engine half) | 6,503 / 6,698 | 6,503 / 6,698, 173/173 TUs compile |
+
+Out-of-line `NetworkVar_*::NetworkStateChanged` in server_srv: 24 -> 50
+(retail 61). The 21 server losses are small and scattered
+(`CRestore::ReadFloat`/`ReadVector`/`ReadQuaternion`,
+`CBaseEntity::UpdateTransmitState`, four `CBaseAnimating` helpers, the
+`CPointCamera` factory). engine_srv's `BuildPropOffsetToIndexMap` stays
+non-exact: retail's is CS:GO's `PropIndicesCollection_t` version (0x28d bytes,
+four-argument `AddPropOffsetToMap`), the engine lane's follow-up.
+bms-server-r2 measured its own version on its branch at +531 / -22
+(89.2 -> 91.2 %, bytes 70.3 -> 77.6 %).
 
 ## Not done
 

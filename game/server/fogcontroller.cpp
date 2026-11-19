@@ -77,7 +77,7 @@ IMPLEMENT_SERVERCLASS_ST_NOBASE( CFogController, DT_FogController )
 // fog data
 	SendPropInt( SENDINFO_STRUCTELEM( fogparams_t, m_fog, enable ), 1, SPROP_UNSIGNED ),
 	SendPropInt( SENDINFO_STRUCTELEM( fogparams_t, m_fog, blend ), 1, SPROP_UNSIGNED ),
-	SendPropVector( SENDINFO_STRUCTELEM(fogparams_t, m_fog, dirPrimary), -1, SPROP_COORD),
+	SendPropVector( SENDINFO_STRUCTELEM(fogparams_t, m_fog, dirPrimary), -1, SPROP_COORD_MP),
 	SendPropInt( SENDINFO_STRUCTELEM( fogparams_t, m_fog, colorPrimary ), 32, SPROP_UNSIGNED ),
 	SendPropInt( SENDINFO_STRUCTELEM( fogparams_t, m_fog, colorSecondary ), 32, SPROP_UNSIGNED ),
 	SendPropFloat( SENDINFO_STRUCTELEM( fogparams_t, m_fog, start ), 0, SPROP_NOSCALE ),
