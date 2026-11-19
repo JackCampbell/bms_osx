@@ -29,6 +29,7 @@
 #endif
 
 #include "commandbuilder.h"
+#include "gbprop_helper.h"
 #include "convar.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -457,17 +458,6 @@ void InitVertexLitGeneric_DX9( CBaseVSShader *pShader, IMaterialVar** params, bo
 		}
 	}
 }
-
-class CVertexLitGeneric_DX9_Context : public CBasePerMaterialContextData
-{
-public:
-	CCommandBufferBuilder< CFixedCommandStorageBuffer< 800 > > m_SemiStaticCmdsOut;
-	bool m_bState0, m_bState1, m_bState2, m_bState3, m_bState4, m_bState5, m_bState6, m_bState7, m_bState8, m_bState9;
-
-	CVertexLitGeneric_DX9_Context() : m_bState0( false ), m_bState1( false ), m_bState2( false ), m_bState3( false ), m_bState4( false ),
-		m_bState5( false ), m_bState6( false ), m_bState7( false ), m_bState8( false ), m_bState9( false ) {}
-};
-
 
 //-----------------------------------------------------------------------------
 // Draws the shader

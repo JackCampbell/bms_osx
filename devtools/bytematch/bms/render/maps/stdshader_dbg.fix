@@ -5,7 +5,7 @@
 0x7460 _ZN13CBaseVSShader27SetHWMorphVertexShaderStateEii22VertexTextureSampler_tf
 # relocation-masked pairs (pairbytes.py --reloc --max-size 400) within each object's span
 0x3f6f0 _ZN11CBaseShader29GetShaderAPITextureBindHandleEP8ITextureii	# was unnamed
-0x3fe10 _ZN11CBaseShader18OnInitShaderParamsEPP12IMaterialVarPKc	# was unnamed
+0x9950 _ZN11CBaseShader18OnInitShaderParamsEPP12IMaterialVarPKc	# vtpair.py CBaseVSShader t0 s17 (0x3fe10 is another byte-identical empty function)
 0x40850 _ZN11CBaseShader17FogToOOOverbrightEv	# was _ZN11CBaseShader24SetModulationShadowStateEi
 0x408b0 _ZN11CBaseShader10FogToWhiteEv	# was unnamed
 0x40970 _ZN11CBaseShader9FogToGreyEv	# was unnamed
