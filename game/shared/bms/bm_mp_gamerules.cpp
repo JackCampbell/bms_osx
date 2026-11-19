@@ -24,6 +24,7 @@
 #include "bm_mp_gamerules.h"
 #include "igameresources.h"
 #endif
+#line 23
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 #ifndef CLIENT_DLL
