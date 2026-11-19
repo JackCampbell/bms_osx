@@ -342,7 +342,7 @@ private:
 	int						m_nXortStateInitial;
 	CNetworkVar( int, m_nXortState );
 	int						m_nFearLevel;
-	int						m_nUnknown1318;
+	float					m_flDistToEnemy;
 	float					m_flUnknown131c;
 	float					m_flUnknown1320;
 	float					m_flNextDispelTime;
@@ -382,7 +382,7 @@ private:
 	float					m_DodgeMain_CheckTime;
 	int						m_DodgeMain_nLastRight;
 	int						m_DodgeMain_nPrevSchedule;
-	CUtlVectorFixed< int, 10 > m_DodgeMain_Slots;
+	CUtlVectorFixed< float, 10 > m_DodgeMain_Slots;
 	int						m_DodgeMain_nMaxSlots;
 
 	bool					m_DodgeGes_bCanDo;
@@ -390,7 +390,7 @@ private:
 	float					m_DodgeGes_TimeMovement;
 	float					m_DodgeGes_CheckTime;
 	int						m_DodgeGes_nLastRight;
-	CUtlVectorFixed< int, 10 > m_DodgeGes_Slots;
+	CUtlVectorFixed< float, 10 > m_DodgeGes_Slots;
 	int						m_DodgeGes_nMaxSlots;
 };
 
@@ -447,7 +447,7 @@ CNPC_XortEB::CNPC_XortEB()
 	m_nXortState = XORT_STATE_EVIL;
 	m_flNextPainSoundTime = 0;
 	m_nFearLevel = -1;
-	m_nUnknown1318 = 0;
+	m_flDistToEnemy = 0;
 	m_flUnknown131c = -999.0f;
 	m_flUnknown1320 = -999.0f;
 	m_flNextDispelTime = 0;
@@ -861,7 +861,7 @@ void CNPC_XortEB::AddFearPoints( int nPoints )
 {
 	if ( !strcmp( GetEntityName().ToCStr(), "v03" ) )
 	{
-		Msg( "Xort(%s) Fear Points Changed by %d (%d)->(%d)\n", GetEntityName().ToCStr(), nPoints, m_nFearPoints, m_nFearPoints + nPoints );
+		DevMsg( "Xort(%s) Fear Points Changed by %d (%d)->(%d)", GetEntityName().ToCStr(), nPoints, m_nFearPoints, m_nFearPoints + nPoints );
 	}
 
 	m_nFearPoints += nPoints;
@@ -1018,7 +1018,35 @@ int CNPC_XortEB::SelectCombatScheduleEvil_Brave( void )
 
 int CNPC_XortEB::SelectCombatSchedule( void )
 {
-	return SCHED_NONE;
+	if ( HasCondition( COND_XORTEB_CAN_DODGEMAIN ) )
+	{
+		if ( IsCurSchedule( SCHED_XORTEB_DOGE_MAIN ) )
+		{
+			m_DodgeMain_nPrevSchedule = 0;
+		}
+		else
+		{
+			m_DodgeMain_nPrevSchedule = GetCurSchedule() ? GetCurSchedule()->GetId() : 0;
+		}
+
+		ClearCondition( COND_XORTEB_CAN_DODGEMAIN );
+		m_DodgeMain_Slots.AddToTail( gpGlobals->curtime + ( g_pGameRules->IsSkillLevel( SKILL_HARD ) ? sk_xorteb_dodge_cd_hard.GetFloat() : sk_xorteb_dodge_cd.GetFloat() ) );
+		return SCHED_XORTEB_DOGE_MAIN;
+	}
+
+	if ( HasCondition( COND_XORTEB_FORCE_DISPEL ) )
+	{
+		ClearCondition( COND_XORTEB_FORCE_DISPEL );
+		return SCHED_MELEE_ATTACK2;
+	}
+
+	if ( m_nFearLevel < 0 )
+		return SelectCombatScheduleEvil_Brave();
+
+	if ( m_nFearLevel == 0 )
+		return SelectCombatScheduleEvil();
+
+	return SelectCombatScheduleEvil_Afraid();
 }
 
 CAI_Hint *CNPC_XortEB::FindFearNode( float flRadius )
@@ -1196,6 +1224,42 @@ void CNPC_XortEB::HandleAnimEvent( animevent_t *pEvent )
 
 int CNPC_XortEB::TranslateSchedule( int scheduleType )
 {
+	switch ( scheduleType )
+	{
+	case SCHED_MELEE_ATTACK1:
+		return SCHED_XORTEB_MELEE_ATTACK1;
+
+	case SCHED_MELEE_ATTACK2:
+		return SCHED_XORTEB_DISPEL_ATTACK_NOFACING;
+
+	case SCHED_RANGE_ATTACK1:
+		return SCHED_XORTEB_RANGE_ATTACK;
+
+	case SCHED_STANDOFF:
+		return TranslateSchedule( SCHED_CHASE_ENEMY );
+
+	case SCHED_CHASE_ENEMY:
+		if ( m_pSquad && GetEnemy() && FVisible( GetEnemy(), MASK_BLOCKLOS ) )
+		{
+			float flDist = ( GetEnemy()->GetAbsOrigin() - GetAbsOrigin() ).Length();
+			if ( flDist > 256 )
+			{
+				if ( !OccupyStrategySlotRange( SQUAD_SLOT_ATTACK1, ( m_pSquad->GetVisibleSquadMembers( this ) > 2 ) ) )
+					return SCHED_TAKE_COVER_FROM_ENEMY;
+			}
+		}
+		return SCHED_XORTEB_CHASE_ENEMY;
+
+	case SCHED_CHASE_ENEMY_FAILED:
+		return SCHED_ESTABLISH_LINE_OF_FIRE;
+
+	case SCHED_TAKE_COVER_FROM_ENEMY:
+		return SCHED_XORTEB_TAKE_COVER;
+
+	case SCHED_COWER:
+		return SCHED_TAKE_COVER_FROM_ENEMY;
+	}
+
 	return BaseClass::TranslateSchedule( scheduleType );
 }
 
@@ -1211,12 +1275,62 @@ void CNPC_XortEB::GatherConditions( void )
 
 void CNPC_XortEB::PrescheduleThink( void )
 {
+	if ( m_nFearPoints < 0 )
+	{
+		if ( m_nFearPoints < sk_xorteb_level_threshold_brave_2.GetInt() )
+		{
+			m_nFearLevel = -2;
+		}
+		else if ( m_nFearPoints < sk_xorteb_level_threshold_brave_1.GetInt() )
+		{
+			m_nFearLevel = -1;
+		}
+		else
+		{
+			m_nFearLevel = 0;
+		}
+	}
+	else
+	{
+		if ( !strcmp( GetEntityName().ToCStr(), "v03" ) )
+		{
+			m_nFearLevel = 2;
+		}
+
+		if ( m_nFearPoints > sk_xorteb_level_threshold_afraid_2.GetInt() )
+		{
+			m_nFearLevel = 2;
+		}
+		else if ( m_nFearPoints > sk_xorteb_level_threshold_afraid_1.GetInt() )
+		{
+			m_nFearLevel = 1;
+		}
+		else
+		{
+			m_nFearLevel = 0;
+		}
+	}
+
 	BaseClass::PrescheduleThink();
 }
 
 int CNPC_XortEB::SelectSchedule( void )
 {
-	return BaseClass::SelectSchedule();
+	if ( m_bPlayTeleportAnimOnSpawn )
+	{
+		m_bPlayTeleportAnimOnSpawn = false;
+		return SCHED_XORTEB_TELEPORT;
+	}
+
+	if ( m_NPCState != NPC_STATE_COMBAT )
+	{
+		if ( HasCondition( COND_XORTEB_CAN_SEARCH_FOR_HEAL ) )
+			return SCHED_XORTEB_RUN_TO_HEAL_NODE;
+
+		return BaseClass::SelectSchedule();
+	}
+
+	return SelectCombatSchedule();
 }
 
 void CNPC_XortEB::OnScheduleChange( void )
@@ -1228,7 +1342,54 @@ void CNPC_XortEB::OnScheduleChange( void )
 
 int CNPC_XortEB::SelectFailSchedule( int failedSchedule, int failedTask, AI_TaskFailureCode_t taskFailCode )
 {
-	return BaseClass::SelectFailSchedule( failedSchedule, failedTask, taskFailCode );
+	int nSchedule = BaseClass::SelectFailSchedule( failedSchedule, failedTask, taskFailCode );
+
+	if ( GetEnemy() && ( failedSchedule == SCHED_TAKE_COVER_FROM_ENEMY || failedSchedule == SCHED_XORTEB_TAKE_COVER || failedSchedule == SCHED_BACK_AWAY_FROM_ENEMY ) )
+	{
+		if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
+			return SCHED_MELEE_ATTACK1;
+
+		if ( ( m_nFearLevel == 1 && RandomInt( 0, 100 ) < 50 ) || ( m_nFearLevel > 1 && RandomInt( 0, 100 ) < 70 ) )
+		{
+			if ( m_bHasFearNodes )
+			{
+				m_failSchedule = SCHED_XORTEB_WET_MY_PANTS;
+				return SCHED_XORTEB_RUN_TO_FEAR_HINT_NODE;
+			}
+		}
+
+		float flBaseChance = sk_xorteb_cornered_force_dispel_chance.GetInt();
+		float flExtraChance = sk_xorteb_cornered_force_dispel_chance.GetInt();
+		float flFearScale;
+		if ( m_nFearLevel < -3 )
+		{
+			flFearScale = 3.0f;
+		}
+		else if ( m_nFearLevel < 0 )
+		{
+			flFearScale = -m_nFearLevel;
+		}
+		else
+		{
+			flFearScale = 1.0f;
+		}
+
+		if ( HasCondition( COND_CAN_MELEE_ATTACK2 ) )
+		{
+			if ( m_flDistToEnemy < sk_xorteb_dispel_range.GetFloat() && ( m_nFearLevel < -1 || RandomInt( 0, 100 ) < (int)( flFearScale * flExtraChance + flBaseChance ) ) )
+				return SCHED_MELEE_ATTACK2;
+		}
+
+		if ( m_nFearLevel > 0 )
+			return SCHED_RUN_FROM_ENEMY;
+	}
+
+	if ( nSchedule != SCHED_FAIL )
+	{
+		m_failSchedule = -1;
+	}
+
+	return nSchedule;
 }
 
 bool CNPC_XortEB::IsInterruptable( void )
