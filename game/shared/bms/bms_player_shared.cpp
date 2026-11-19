@@ -860,16 +860,13 @@ C_BlackMesaPlayer::C_BlackMesaPlayer() :
 	m_flExitSpeedMod( 0.0f ),
 	m_flSpeedModTime( 0.0f ),
 	m_iv_angEyeAngles( "CBlackMesaPlayer::m_iv_angEyeAngles" ),
-	m_iUnknown1754( 0 ),
-	m_iUnknown1758( 0 ),
+	m_iOldSpawnCounter( 0 ),
+	m_iOldHealth( 0 ),
 	m_bPlayUseDenySound( false ),
 	m_ArmorValue( 0 ),
 	m_iv_recoilPunchAngles( "CBlackMesaPlayer::m_iv_recoilPunchAngles" ),
 	m_iv_recoilPositionOffset( "CBlackMesaPlayer::m_iv_recoilPositionOffset" )
 {
-	memset( m_pUnknownLink17b4, 0, sizeof( m_pUnknownLink17b4 ) );
-	memset( m_pUnknownLink17c0, 0, sizeof( m_pUnknownLink17c0 ) );
-
 	m_bIsSprinting = false;
 	m_bSprintEnabled = true;
 	m_hLadder = NULL;
@@ -889,12 +886,14 @@ C_BlackMesaPlayer::C_BlackMesaPlayer() :
 	m_flUnknown1940 = 0.0f;
 	m_flSpawnTime = 0;
 	m_flLastTimeHitEnemyPlayer = 0.0f;
-	m_iUnknown19e8 = 0;
-	m_iUnknown19ec = 0;
-	m_iUnknown175c = 0;
-	m_flUnknown17b0 = 0.0f;
-	m_bUnknown1908 = false;
-	m_vecUnknown190c.Init();
+	m_pUnderwaterEffect = NULL;
+	m_flWaterSurfaceZ = 0;
+	m_iOldTeam = 0;
+	m_pFlashlightBeam = NULL;
+	m_bDuckJumping = false;
+	m_flDuckJumpStartTime = 0.0f;
+	m_flDuckJumpTime = 0.0f;
+	m_flDuckJumpFraction = 0.0f;
 
 	AddVar( &m_angEyeAngles, &m_iv_angEyeAngles, LATCH_SIMULATION_VAR );
 	AddVar( &m_recoilPunchAngles, &m_iv_recoilPunchAngles, LATCH_SIMULATION_VAR );

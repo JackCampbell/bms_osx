@@ -34,8 +34,8 @@ RENAMED = {}
 
 # Retail ranges the manifest's segmentation gave to a neighbouring TU: link -> [lo, hi).
 # 24: RestartMainSequence (0x27e0e0) to the anim state's first manifest function; the manifest
-# put them at the end of 22 (beam_shared).
-MOVED = {24: (0x27e0d0, 0x27f420)}
+# put them at the end of 22 (beam_shared). 42: BotAIAnimationLayer's three RecvProxies (end of 40).
+MOVED = {24: (0x27e0d0, 0x27f420), 42: (0x29da90, 0x29dc50)}
 
 
 def lane_tus():
