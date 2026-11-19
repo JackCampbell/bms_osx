@@ -17,17 +17,17 @@ CBM_GameRulesStateBase::~CBM_GameRulesStateBase()
 #endif
 }
 
+#ifndef CLIENT_DLL
 void CBM_GameRulesStateBase::Initialize( CGameRules *pGameRules )
 {
-#ifndef CLIENT_DLL
 	m_pGameRules = pGameRules;
-#endif
 }
 
 float CBM_GameRulesStateBase::GetIntermissionTime( void ) const
 {
 	return 0.0f;
 }
+#endif
 
 bool CBM_GameRulesStateBase::HasPostStateIntermission( void ) const
 {
@@ -44,6 +44,7 @@ bool CBM_GameRulesStateBase::IsInIntermission( void ) const
 	return m_bIsInIntermission;
 }
 
+#ifndef CLIENT_DLL
 void CBM_GameRulesStateBase::GoToIntermission( void )
 {
 	if ( HasPostStateIntermission() && !IsInIntermission() )
@@ -52,6 +53,7 @@ void CBM_GameRulesStateBase::GoToIntermission( void )
 		m_bIsInIntermission = true;
 	}
 }
+#endif
 
 void CBM_GameRulesStateBase::RemoveTime( int nSeconds )
 {
