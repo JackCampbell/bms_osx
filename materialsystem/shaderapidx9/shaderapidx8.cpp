@@ -13318,67 +13318,67 @@ ImageFormat CShaderAPIDx8::GetShadowDepthTextureFormat( void ) const
 
 ImageFormat CShaderAPIDx8::GetCSMDepthTextureFormat_Low( void ) const
 {
-	return g_pHardwareConfig->Caps().m_CSMDepthTextureFormat_Low;
+	return g_pHardwareConfig->Caps().m_TexFmt_CSM_Depth_Low;
 }
 
 ImageFormat CShaderAPIDx8::GetCSMDepthTextureFormat_High( void ) const
 {
-	return g_pHardwareConfig->Caps().m_CSMDepthTextureFormat_High;
+	return g_pHardwareConfig->Caps().m_TexFmt_CSM_Depth_High;
 }
 
 ImageFormat CShaderAPIDx8::GetDefShadow_DepthTextureFormat_Low( void ) const
 {
-	return g_pHardwareConfig->Caps().m_DefShadow_DepthTextureFormat_Low;
+	return g_pHardwareConfig->Caps().m_TexFmt_DefShadow_Depth_Low;
 }
 
 ImageFormat CShaderAPIDx8::GetDefShadow_DepthTextureFormat_High( void ) const
 {
-	return g_pHardwareConfig->Caps().m_DefShadow_DepthTextureFormat_High;
+	return g_pHardwareConfig->Caps().m_TexFmt_DefShadow_Depth_High;
 }
 
 ImageFormat CShaderAPIDx8::GetGbuffer_DepthRT_32( void ) const
 {
-	return g_pHardwareConfig->Caps().m_Gbuffer_DepthRT_32;
+	return g_pHardwareConfig->Caps().m_TexFmt_DepthRT_32;
 }
 
 ImageFormat CShaderAPIDx8::GetGbuffer_DepthRT_16( void ) const
 {
-	return g_pHardwareConfig->Caps().m_Gbuffer_DepthRT_16;
+	return g_pHardwareConfig->Caps().m_TexFmt_DepthRT_16;
 }
 
 ImageFormat CShaderAPIDx8::GetGbuffer_Normal_32( void ) const
 {
-	return g_pHardwareConfig->Caps().m_Gbuffer_Normal_32;
+	return g_pHardwareConfig->Caps().m_TexFmt_Gb_Normal_32;
 }
 
 ImageFormat CShaderAPIDx8::GetGbuffer_Normal_64( void ) const
 {
-	return g_pHardwareConfig->Caps().m_Gbuffer_Normal_64;
+	return g_pHardwareConfig->Caps().m_TexFmt_Gb_Normal_64;
 }
 
 ImageFormat CShaderAPIDx8::GetGbuffer_Warp_RGB( void ) const
 {
-	return g_pHardwareConfig->Caps().m_Gbuffer_Warp_RGB;
+	return g_pHardwareConfig->Caps().m_TexFmt_Gb_Warp_RGB;
 }
 
 ImageFormat CShaderAPIDx8::GetGbuffer_Warp_ARGB( void ) const
 {
-	return g_pHardwareConfig->Caps().m_Gbuffer_Warp_ARGB;
+	return g_pHardwareConfig->Caps().m_TexFmt_Gb_Warp_ARGB;
 }
 
 ImageFormat CShaderAPIDx8::GetGbuffer_Diff_RGB8( void ) const
 {
-	return g_pHardwareConfig->Caps().m_Gbuffer_Diff_RGB8;
+	return g_pHardwareConfig->Caps().m_TexFmt_Gb_Diff_RGB8;
 }
 
 ImageFormat CShaderAPIDx8::GetGbuffer_Diff_RGB10( void ) const
 {
-	return g_pHardwareConfig->Caps().m_Gbuffer_Diff_RGB10;
+	return g_pHardwareConfig->Caps().m_TexFmt_Gb_Diff_ARGB10;
 }
 
 ImageFormat CShaderAPIDx8::GetGbuffer_Diff_RGB16( void ) const
 {
-	return g_pHardwareConfig->Caps().m_Gbuffer_Diff_RGB16;
+	return g_pHardwareConfig->Caps().m_TexFmt_Gb_Diff_ARGB16;
 }
 
 ImageFormat CShaderAPIDx8::GetNullTextureFormat( void ) const

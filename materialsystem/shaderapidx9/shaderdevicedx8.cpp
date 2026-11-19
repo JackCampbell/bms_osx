@@ -375,19 +375,19 @@ void CShaderDeviceMgrDx8::CheckVendorDependentShadowMappingSupport( HardwareCaps
 {
 	pCaps->m_bSupportsCascadedShadowMapping = false;
 	pCaps->m_HighPrecisionShadowDepthTextureFormat = IMAGE_FORMAT_UNKNOWN;
-	pCaps->m_CSMDepthTextureFormat_Low = IMAGE_FORMAT_UNKNOWN;
-	pCaps->m_CSMDepthTextureFormat_High = IMAGE_FORMAT_UNKNOWN;
-	pCaps->m_DefShadow_DepthTextureFormat_Low = IMAGE_FORMAT_UNKNOWN;
-	pCaps->m_DefShadow_DepthTextureFormat_High = IMAGE_FORMAT_UNKNOWN;
-	pCaps->m_Gbuffer_DepthRT_32 = IMAGE_FORMAT_UNKNOWN;
-	pCaps->m_Gbuffer_DepthRT_16 = IMAGE_FORMAT_UNKNOWN;
-	pCaps->m_Gbuffer_Normal_32 = IMAGE_FORMAT_UNKNOWN;
-	pCaps->m_Gbuffer_Normal_64 = IMAGE_FORMAT_UNKNOWN;
-	pCaps->m_Gbuffer_Warp_RGB = IMAGE_FORMAT_UNKNOWN;
-	pCaps->m_Gbuffer_Warp_ARGB = IMAGE_FORMAT_UNKNOWN;
-	pCaps->m_Gbuffer_Diff_RGB8 = IMAGE_FORMAT_UNKNOWN;
-	pCaps->m_Gbuffer_Diff_RGB10 = IMAGE_FORMAT_UNKNOWN;
-	pCaps->m_Gbuffer_Diff_RGB16 = IMAGE_FORMAT_UNKNOWN;
+	pCaps->m_TexFmt_CSM_Depth_Low = IMAGE_FORMAT_UNKNOWN;
+	pCaps->m_TexFmt_CSM_Depth_High = IMAGE_FORMAT_UNKNOWN;
+	pCaps->m_TexFmt_DefShadow_Depth_Low = IMAGE_FORMAT_UNKNOWN;
+	pCaps->m_TexFmt_DefShadow_Depth_High = IMAGE_FORMAT_UNKNOWN;
+	pCaps->m_TexFmt_DepthRT_32 = IMAGE_FORMAT_UNKNOWN;
+	pCaps->m_TexFmt_DepthRT_16 = IMAGE_FORMAT_UNKNOWN;
+	pCaps->m_TexFmt_Gb_Normal_32 = IMAGE_FORMAT_UNKNOWN;
+	pCaps->m_TexFmt_Gb_Normal_64 = IMAGE_FORMAT_UNKNOWN;
+	pCaps->m_TexFmt_Gb_Warp_RGB = IMAGE_FORMAT_UNKNOWN;
+	pCaps->m_TexFmt_Gb_Warp_ARGB = IMAGE_FORMAT_UNKNOWN;
+	pCaps->m_TexFmt_Gb_Diff_RGB8 = IMAGE_FORMAT_UNKNOWN;
+	pCaps->m_TexFmt_Gb_Diff_ARGB10 = IMAGE_FORMAT_UNKNOWN;
+	pCaps->m_TexFmt_Gb_Diff_ARGB16 = IMAGE_FORMAT_UNKNOWN;
 
 	// Set a default null texture format...may be overridden below by IHV-specific surface type
 	pCaps->m_NullTextureFormat = IMAGE_FORMAT_ARGB8888;
@@ -413,80 +413,80 @@ void CShaderDeviceMgrDx8::CheckVendorDependentShadowMappingSupport( HardwareCaps
 	// Cascaded and deferred shadow depth formats
 	if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_TEXTURE, D3DFMT_D16 ) == S_OK )
 	{
-		pCaps->m_CSMDepthTextureFormat_Low = IMAGE_FORMAT_D16_SHADOW;
-		pCaps->m_DefShadow_DepthTextureFormat_Low = IMAGE_FORMAT_D16_SHADOW;
+		pCaps->m_TexFmt_CSM_Depth_Low = IMAGE_FORMAT_D16_SHADOW;
+		pCaps->m_TexFmt_DefShadow_Depth_Low = IMAGE_FORMAT_D16_SHADOW;
 	}
 
 	if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_TEXTURE, D3DFMT_D32 ) == S_OK )
 	{
-		pCaps->m_CSMDepthTextureFormat_High = IMAGE_FORMAT_D32_SHADOW;
-		pCaps->m_DefShadow_DepthTextureFormat_High = IMAGE_FORMAT_D32_SHADOW;
+		pCaps->m_TexFmt_CSM_Depth_High = IMAGE_FORMAT_D32_SHADOW;
+		pCaps->m_TexFmt_DefShadow_Depth_High = IMAGE_FORMAT_D32_SHADOW;
 	}
 	else if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_TEXTURE, D3DFMT_D24X8 ) == S_OK )
 	{
-		pCaps->m_CSMDepthTextureFormat_High = IMAGE_FORMAT_D24X8_SHADOW;
-		pCaps->m_DefShadow_DepthTextureFormat_High = IMAGE_FORMAT_D24X8_SHADOW;
+		pCaps->m_TexFmt_CSM_Depth_High = IMAGE_FORMAT_D24X8_SHADOW;
+		pCaps->m_TexFmt_DefShadow_Depth_High = IMAGE_FORMAT_D24X8_SHADOW;
 	}
 	else
 	{
-		pCaps->m_CSMDepthTextureFormat_High = pCaps->m_CSMDepthTextureFormat_Low;
-		pCaps->m_DefShadow_DepthTextureFormat_High = pCaps->m_DefShadow_DepthTextureFormat_Low;
+		pCaps->m_TexFmt_CSM_Depth_High = pCaps->m_TexFmt_CSM_Depth_Low;
+		pCaps->m_TexFmt_DefShadow_Depth_High = pCaps->m_TexFmt_DefShadow_Depth_Low;
 	}
 
 	// G-buffer render target formats
 	if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_RENDERTARGET, D3DRTYPE_TEXTURE, D3DFMT_R16F ) == S_OK )
 	{
-		pCaps->m_Gbuffer_DepthRT_16 = IMAGE_FORMAT_R16F;
+		pCaps->m_TexFmt_DepthRT_16 = IMAGE_FORMAT_R16F;
 	}
 
 	if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_RENDERTARGET, D3DRTYPE_TEXTURE, D3DFMT_R32F ) == S_OK )
 	{
-		pCaps->m_Gbuffer_DepthRT_32 = IMAGE_FORMAT_R32F;
+		pCaps->m_TexFmt_DepthRT_32 = IMAGE_FORMAT_R32F;
 	}
 	else
 	{
-		pCaps->m_Gbuffer_DepthRT_32 = IMAGE_FORMAT_R16F;
+		pCaps->m_TexFmt_DepthRT_32 = IMAGE_FORMAT_R16F;
 	}
 
-	pCaps->m_Gbuffer_Diff_RGB8 = IMAGE_FORMAT_RGB888;
+	pCaps->m_TexFmt_Gb_Diff_RGB8 = IMAGE_FORMAT_RGB888;
 	if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_RENDERTARGET, D3DRTYPE_TEXTURE, D3DFMT_A2R10G10B10 ) == S_OK )
 	{
-		pCaps->m_Gbuffer_Diff_RGB10 = IMAGE_FORMAT_A2R10G10B10;
+		pCaps->m_TexFmt_Gb_Diff_ARGB10 = IMAGE_FORMAT_A2R10G10B10;
 	}
 	else if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_RENDERTARGET, D3DRTYPE_TEXTURE, D3DFMT_A2B10G10R10 ) == S_OK )
 	{
-		pCaps->m_Gbuffer_Diff_RGB10 = IMAGE_FORMAT_A2B10G10R10;
+		pCaps->m_TexFmt_Gb_Diff_ARGB10 = IMAGE_FORMAT_A2B10G10R10;
 	}
 	else
 	{
-		pCaps->m_Gbuffer_Diff_RGB10 = pCaps->m_Gbuffer_Diff_RGB8;
+		pCaps->m_TexFmt_Gb_Diff_ARGB10 = pCaps->m_TexFmt_Gb_Diff_RGB8;
 	}
 
 	if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_RENDERTARGET, D3DRTYPE_TEXTURE, D3DFMT_A16B16G16R16F ) == S_OK )
 	{
-		pCaps->m_Gbuffer_Diff_RGB16 = IMAGE_FORMAT_RGBA16161616F;
+		pCaps->m_TexFmt_Gb_Diff_ARGB16 = IMAGE_FORMAT_RGBA16161616F;
 	}
 	else
 	{
-		pCaps->m_Gbuffer_Diff_RGB16 = pCaps->m_Gbuffer_Diff_RGB10;
+		pCaps->m_TexFmt_Gb_Diff_ARGB16 = pCaps->m_TexFmt_Gb_Diff_ARGB10;
 	}
 
 	if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_RENDERTARGET, D3DRTYPE_TEXTURE, D3DFMT_G16R16F ) == S_OK )
 	{
-		pCaps->m_Gbuffer_Normal_32 = IMAGE_FORMAT_G16R16F;
+		pCaps->m_TexFmt_Gb_Normal_32 = IMAGE_FORMAT_G16R16F;
 	}
 	else
 	{
-		pCaps->m_Gbuffer_Normal_32 = pCaps->m_Gbuffer_Diff_RGB10;
+		pCaps->m_TexFmt_Gb_Normal_32 = pCaps->m_TexFmt_Gb_Diff_ARGB10;
 	}
 
 	if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_RENDERTARGET, D3DRTYPE_TEXTURE, D3DFMT_A16B16G16R16F ) == S_OK )
 	{
-		pCaps->m_Gbuffer_Normal_64 = IMAGE_FORMAT_RGBA16161616F;
+		pCaps->m_TexFmt_Gb_Normal_64 = IMAGE_FORMAT_RGBA16161616F;
 	}
 
-	pCaps->m_Gbuffer_Warp_RGB = IMAGE_FORMAT_RGB888;
-	pCaps->m_Gbuffer_Warp_ARGB = IMAGE_FORMAT_RGBA8888;
+	pCaps->m_TexFmt_Gb_Warp_RGB = IMAGE_FORMAT_RGB888;
+	pCaps->m_TexFmt_Gb_Warp_ARGB = IMAGE_FORMAT_RGBA8888;
 
 	if ( IsPC() || !IsX360() )
 	{
