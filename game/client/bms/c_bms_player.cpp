@@ -199,7 +199,7 @@ END_RECV_TABLE()
 static Vector WALL_MIN( -WALL_OFFSET, -WALL_OFFSET, -WALL_OFFSET );
 static Vector WALL_MAX( WALL_OFFSET, WALL_OFFSET, WALL_OFFSET );
 
-C_BlackMesaPlayer *GetLocalBlackMesaPlayer( void )
+C_BlackMesaPlayer *C_BlackMesaPlayer::GetLocalBlackMesaPlayer( void )
 {
 	return ToBlackMesaPlayer( C_BasePlayer::GetLocalPlayer() );
 }
