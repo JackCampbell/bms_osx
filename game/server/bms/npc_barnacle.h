@@ -17,7 +17,7 @@
 class CNPC_Barnacle;
 
 
-#define BARNACLE_PULL_SPEED			80
+#define BARNACLE_PULL_SPEED			96
 #define BARNACLE_KILL_VICTIM_DELAY	5 // how many seconds after pulling prey in to gib them. 
 
 // Tongue
@@ -91,7 +91,6 @@ private:
 	void SetAltitude( float flAltitude );
 	void SpawnDeathGibs( void );
 
-	void InitTonguePosition( void );
 	CBaseEntity* TongueTouchEnt ( float *pflLength );
 	void BarnacleThink ( void );
 	void SwallowPrey( void );
@@ -108,7 +107,6 @@ private:
 	// Spit out the prey; add physics force!
 	void SpitPrey();
 
-	void SprayBlood();
 
 	// What type of enemy do we have?
 	bool IsEnemyAPlayer();
