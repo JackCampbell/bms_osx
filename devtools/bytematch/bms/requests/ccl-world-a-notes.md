@@ -231,3 +231,14 @@ slots. Please replace the placeholders with the real members.
 - TU 242 (decal trails) adds `game/client/bms/bms_decal_trail.h`: `CDecalTrail` (`Init(
   material, decal )`, `Break()`, `AddTrace( trace_t & )`) is used twice by TU 237 (gluon, bms-ccl-npc-weapons)
   and `DrawDecalTrails()` is called from `CBaseWorldView::DrawExecute` (bms-client-r2).
+- TU 256 (`MaterialCountdown` proxy) calls TU 51's out-of-line accessor at 0x2a2da0 (44 bytes:
+  `return list.Count() > 0 ? list[0] : NULL` over a global `CUtlVector<C_MaterialCountdown *>` at
+  .bss 0xc52058). `C_MaterialCountdown : C_BaseEntity` has `m_bActive` +0x68c, `m_bStarted` +0x68d,
+  `m_flEndTime` +0x690, `m_fLength` +0x694 (datatables `init_0051_DT_MaterialCountdown.cpp`). TU 256
+  declares the class and `C_MaterialCountdown *GetMaterialCountdown()` locally (bms-client-r2 owns TU 51).
+- TU 261 (`BMSPostProcessProxy`) reads five floats of the client mode returned by
+  `GetClientModeNormal()` (0x3a44d0, TU 200, bms-ccl-hud): noise strength +0x828, noise luminance
+  weight +0x85c, chromatic strength +0x890, lens distortion +0x8c4, cubic distortion +0x8f8 (0x34
+  apart, so probably the first float of five 0x34-byte members), next to the fade flag at +0x824
+  that TU 283 reads. Both TUs use layout stand-ins until `ClientModeBlackMesaNormal` exists.
+  The convars `mat_chromatic_damage_enable` and `mat_geiger_noise_enable` are TU 200's.
