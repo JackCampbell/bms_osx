@@ -14,6 +14,7 @@
 #include "tier1/utlvector.h"
 #include "materialsystem/imaterialsystem.h"
 #include "materialsystem/MaterialSystemUtil.h"
+#include "c_newxog.h"
 
 class IMaterial;
 class IMaterialSystem;
@@ -69,6 +70,7 @@ public:
 	void InitializeCustomRenderTargets( IMaterialSystem *pMaterialSystem );
 	void ShutdownCustomRenderTargets();
 	void RemoveXogVolume( C_NewXogVolume *pXog );
+	void DrawXog( NewXogParams_t *pParams, const bool *pFlags, bool bOutside, float flWidth, float flHeight );
 	void RenderXog( const CViewSetup &view, const bool *pFlags );
 	void Render( const CViewSetup &view, const bool *pFlags );
 
@@ -98,7 +100,7 @@ public:
 	CTextureReference m_Textures494[2];
 	IMesh		*m_pMeshes49c[4];
 	bool		m_bUnknown4ac;
-	int			m_nUnknown4b0[0x80];		// 0x4b0
+	NewXogParams_t m_XogParams;				// 0x4b0
 	IMaterial	*m_pMaterials6b0[2][5];		// 0x6b0
 	IMesh		*m_pMesh6d8;
 	CTextureReference m_Texture6dc;

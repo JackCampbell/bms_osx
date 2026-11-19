@@ -159,6 +159,15 @@ static void np_xog_debug_show_all( const CCommand &args )
 	Msg( "\n >>>>>>>>>>>>>>>>>>>>>>>> Select Desired XogEntity with np_xog_override for Editing <<<<<<<<<<<<<<<<<<<<<<<<<<<< \n\n" );
 }
 
+static int XogVolumeSortFunc( C_NewXogVolume * const *ppLeft, C_NewXogVolume * const *ppRight )
+{
+	Vector vecLeft = g_NewPostProcess.m_vecUnknown714 - ( *ppLeft )->GetAbsOrigin();
+	float flLeft = vecLeft.y * vecLeft.y + vecLeft.z * vecLeft.z + vecLeft.x * vecLeft.x;
+	Vector vecRight = g_NewPostProcess.m_vecUnknown714 - ( *ppRight )->GetAbsOrigin();
+	float flRight = DotProduct( vecRight, vecRight );
+	return ( flLeft > flRight ) ? 1 : -1;
+}
+
 CNewPostProcess::~CNewPostProcess()
 {
 }
@@ -646,6 +655,101 @@ void CNewPostProcess::AddGodRaysSpot( newGodRaysSpot_t *pRays )
 	m_GodRaysSpot.AddToTail( pRays );
 }
 
+void CNewPostProcess::DrawXog( NewXogParams_t *pParams, const bool *pFlags, bool bOutside, float flWidth, float flHeight )
+{
+	CMatRenderContextPtr pRenderContext( materials );
+	pRenderContext->SetXogState( *(GPU_XogState_t *)pParams );
+	ITexture *pDepthTexture = pFlags[0] ? g_NewRenderer.m_GBufDepth : g_NewRenderer.m_GBufDepth2;
+
+	switch ( pParams->m_nType )
+	{
+	case XOG_TYPE_GLOBAL:
+		if ( pFlags[14] )
+		{
+			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget(), pDepthTexture, 0, 0, (int)flWidth, (int)flHeight );
+			pRenderContext->CullMode( MATERIAL_CULLMODE_NONE );
+			pRenderContext->Bind( m_pMaterials6b0[pParams->m_nReserved][XOG_TYPE_GLOBAL] );
+			m_pMeshes49c[0]->Draw();
+			pRenderContext->PopRenderTargetAndViewport();
+		}
+		break;
+
+	case XOG_TYPE_GLOBAL_HEIGHT:
+		if ( pFlags[14] )
+		{
+			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget(), pDepthTexture, 0, 0, (int)flWidth, (int)flHeight );
+			pRenderContext->CullMode( MATERIAL_CULLMODE_NONE );
+			pRenderContext->Bind( m_pMaterials6b0[pParams->m_nReserved][XOG_TYPE_GLOBAL] );
+			m_pMeshes49c[0]->Draw();
+			pRenderContext->PopRenderTargetAndViewport();
+		}
+		if ( pFlags[13] )
+		{
+			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget(), pDepthTexture, 0, 0, (int)flWidth, (int)flHeight );
+			pRenderContext->CullMode( MATERIAL_CULLMODE_CW );
+			pRenderContext->Bind( m_pMaterials6b0[pParams->m_nReserved][XOG_TYPE_GLOBAL_HEIGHT] );
+			m_pMesh6d8->Draw();
+			pRenderContext->PopRenderTargetAndViewport();
+		}
+		break;
+
+	case XOG_TYPE_SKYONLY:
+		if ( pFlags[13] )
+		{
+			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget(), pDepthTexture, 0, 0, (int)flWidth, (int)flHeight );
+			pRenderContext->CullMode( MATERIAL_CULLMODE_CW );
+			pRenderContext->Bind( m_pMaterials6b0[pParams->m_nReserved][XOG_TYPE_SKYONLY] );
+			m_pMesh6d8->Draw();
+			pRenderContext->PopRenderTargetAndViewport();
+		}
+		break;
+
+	case XOG_TYPE_VOLUME:
+	case XOG_TYPE_VOLUME_HEIGHT:
+		pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget(), pDepthTexture, 0, 0, (int)flWidth, (int)flHeight );
+		pRenderContext->CullMode( bOutside ? MATERIAL_CULLMODE_CCW : MATERIAL_CULLMODE_CW );
+		pRenderContext->Bind( m_pMaterials6b0[pParams->m_nReserved][pParams->m_nType] );
+		m_pMesh6d8->Draw();
+		pRenderContext->PopRenderTargetAndViewport();
+		break;
+	}
+
+	if ( np_xog_debug_rt_on.GetBool() )
+	{
+		if ( pParams->m_nType < XOG_TYPE_SKYONLY )
+		{
+			pRenderContext->PushRenderTargetAndViewport( m_Texture6dc, g_NewRenderer.m_GBufDepth, 0, 0, (int)flWidth, (int)flHeight );
+			pRenderContext->ClearColor4ub( 0, 0, 0, 255 );
+			pRenderContext->CullMode( MATERIAL_CULLMODE_NONE );
+			pRenderContext->ClearBuffers( true, false );
+			pRenderContext->Bind( m_pMaterials6b0[pParams->m_nReserved][pParams->m_nType] );
+			m_pMeshes49c[0]->Draw();
+		}
+		else
+		{
+			if ( pParams->m_nType == XOG_TYPE_SKYONLY )
+			{
+				pRenderContext->PushRenderTargetAndViewport( m_Texture6dc, g_NewRenderer.m_GBufDepth, 0, 0, (int)flWidth, (int)flHeight );
+				pRenderContext->ClearColor4ub( 0, 0, 0, 255 );
+				pRenderContext->CullMode( pParams->m_nType == XOG_TYPE_SKYONLY ? MATERIAL_CULLMODE_CW : MATERIAL_CULLMODE_CCW );
+			}
+			else
+			{
+				pRenderContext->SetXogState( *(GPU_XogState_t *)pParams );
+				pRenderContext->PushRenderTargetAndViewport( m_Texture6dc, g_NewRenderer.m_GBufDepth, 0, 0, (int)flWidth, (int)flHeight );
+				pRenderContext->ClearColor4ub( 0, 0, 0, 255 );
+				pRenderContext->CullMode( bOutside ? MATERIAL_CULLMODE_CCW : MATERIAL_CULLMODE_CW );
+			}
+			pRenderContext->ClearBuffers( true, false );
+			pRenderContext->Bind( m_pMaterials6b0[pParams->m_nReserved][pParams->m_nType] );
+			m_pMesh6d8->Draw();
+		}
+		pRenderContext->PopRenderTargetAndViewport();
+	}
+
+	pRenderContext->CullMode( MATERIAL_CULLMODE_NONE );
+}
+
 CNewPostProcess::CNewPostProcess() : CAutoGameSystem( NULL )
 {
 	m_bUnknown32c = false;
@@ -670,7 +774,7 @@ CNewPostProcess::CNewPostProcess() : CAutoGameSystem( NULL )
 	m_pMeshes49c[3] = NULL;
 	m_flUnknown334 = 1.0f;
 	m_flUnknown338 = 1.0f;
-	memset( m_nUnknown4b0, 0, sizeof( m_nUnknown4b0 ) );
+	memset( &m_XogParams, 0, sizeof( m_XogParams ) );
 	for ( int i = 0; i < 2; i++ )
 	{
 		for ( int j = 0; j < 5; j++ )
@@ -967,6 +1071,114 @@ void CNewPostProcess::ShutdownCustomRenderTargets()
 	}
 	m_bUnknown32d = false;
 	m_bUnknown330 = false;
+}
+
+void CNewPostProcess::RenderXog( const CViewSetup &view, const bool *pFlags )
+{
+	static CUtlVector< C_NewXogVolume * > s_Volumes;
+	s_Volumes.RemoveAll();
+
+	if ( pFlags[15] )
+	{
+		for ( int i = 0; i < m_XogVolumes.Count(); i++ )
+		{
+			if ( m_XogVolumes[i]->m_bDrawnThisFrame )
+				s_Volumes.AddToTail( m_XogVolumes[i] );
+		}
+		s_Volumes.Sort( XogVolumeSortFunc );
+	}
+	int nVolumes = s_Volumes.Count();
+
+	CMatRenderContextPtr pRenderContext( materials );
+	pRenderContext->SetStencilEnable( false );
+	pRenderContext->SetStencilReferenceValue( 0 );
+	pRenderContext->SetStencilCompareFunction( STENCILCOMPARISONFUNCTION_EQUAL );
+	pRenderContext->SetStencilPassOperation( STENCILOPERATION_INCR );
+	pRenderContext->SetStencilZFailOperation( STENCILOPERATION_KEEP );
+	pRenderContext->SetStencilFailOperation( STENCILOPERATION_KEEP );
+	pRenderContext->SetStencilTestMask( 0xf );
+	pRenderContext->SetStencilWriteMask( 0xf );
+	pRenderContext->SetGBufferState( g_NewRenderer.m_GBufferState );
+
+	for ( int i = 0; i < nVolumes; i++ )
+	{
+		if ( s_Volumes[i]->GetXogParams( &m_XogParams ) <= 0 )
+			continue;
+
+		bool bOutside;
+		if ( !np_xog_debug_vol_force_inside.GetBool() )
+		{
+			float flThreshold = np_xog_vol_check_threshold.GetFloat();
+			Vector vecExtents = Vector( flThreshold, flThreshold, flThreshold ) + m_XogParams.m_vecExtents;
+			bOutside = !IsPointInBounds( view.origin, m_XogParams.m_vecCenter - vecExtents, m_XogParams.m_vecCenter + vecExtents );
+		}
+		else
+		{
+			bOutside = false;
+		}
+
+		Vector vecOrigin = view.origin;
+		Vector vecForward;
+		AngleVectors( view.angles, &vecForward );
+		m_XogParams.m_vVolumeParams.x = vecForward.x;
+		m_XogParams.m_vVolumeParams.y = vecForward.y;
+		m_XogParams.m_vecCenter = vecOrigin;
+		m_XogParams.m_vVolumeParams.z = vecForward.z;
+		m_XogParams.m_flPad0 = bOutside ? 1.0f : 0.0f;
+		if ( m_XogParams.m_nColorMode > 0 )
+			m_XogParams.m_nColorMode = 0;
+
+		DrawXog( &m_XogParams, pFlags, bOutside, view.width, view.height );
+	}
+
+	MaterialHeightClipMode_t nHeightClipMode = pRenderContext->GetHeightClipMode();
+	if ( pFlags[7] )
+		pRenderContext->SetHeightClipMode( MATERIAL_HEIGHTCLIPMODE_DISABLE );
+
+	if ( pFlags[13] && m_pXogSkyOnly )
+	{
+		int nResult = m_pXogSkyOnly->GetXogParams( &m_XogParams );
+		m_XogParams.m_vecCenter = view.origin;
+		float flExtent = ( view.zFar - 6000.0f - view.zNear ) * 0.70710677f;
+		m_XogParams.m_vecExtents.Init( flExtent, flExtent, flExtent );
+		if ( nResult > 0 )
+		{
+			if ( m_XogParams.m_nColorMode > 0 )
+			{
+				if ( !m_pXogSkyOnly->GetGradTexture().IsValid() )
+					m_XogParams.m_nColorMode = 0;
+				else
+					pRenderContext->SetXogGradientTex( m_pXogSkyOnly->GetGradTexture() );
+			}
+			DrawXog( &m_XogParams, pFlags, false, view.width, view.height );
+		}
+	}
+
+	if ( m_pXogGlobal )
+	{
+		int nResult = m_pXogGlobal->GetXogParams( &m_XogParams );
+		if ( m_XogParams.m_nType == XOG_TYPE_GLOBAL_HEIGHT )
+		{
+			m_XogParams.m_vecCenter = view.origin;
+			float flExtent = ( view.zFar - 1.0f ) * 0.70710677f;
+			m_XogParams.m_vecExtents.Init( flExtent, flExtent, flExtent );
+		}
+		if ( nResult > 0 )
+		{
+			if ( m_XogParams.m_nColorMode > 0 )
+			{
+				if ( !m_pXogGlobal->GetGradTexture().IsValid() )
+					m_XogParams.m_nColorMode = 0;
+				else
+					pRenderContext->SetXogGradientTex( m_pXogGlobal->GetGradTexture() );
+			}
+			DrawXog( &m_XogParams, pFlags, false, view.width, view.height );
+		}
+	}
+
+	pRenderContext->SetStencilEnable( false );
+	if ( pFlags[7] )
+		pRenderContext->SetHeightClipMode( nHeightClipMode );
 }
 
 // pFlags is the caller's per-view block: [0] main view gbuffer, [4] main view, [8] height clip off,
