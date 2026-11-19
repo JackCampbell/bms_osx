@@ -95,6 +95,7 @@ engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
 | render-headers-texture-bindhandle (bms-render-r2, blob 934a5e32) | applied (49) | declaration only |
 | ui-language-bms (bms-ui-r2, blob 1ab2fc0c) | applied (50) | server_srv `language.o` 7 -> 9 / 9 |
 | tier-dmxloader-unpack-retail (bms-tier-r3 852ba715, blob 831b5f9d), header half | applied (51) | needs bms-tier-r3 fe2a355b (dmxloader and particles halves) in the same merge |
+| ccl-hud-gametrace-tracelistdata-gamedlls (bms-ccl-hud, blob 8fcc59e0) | held (52) | server_srv sample -14 net (+10 -24, 10 of 30 TUs move); needs a whole-client measurement before a `CLIENT_DLL`-only version |
 | cb-world-headers v3 (bms-cb-world-r2 8fa8eebd, blob 2f77ca42: plain `CNetworkVectorBase::DetectChange` passes `&out`) | rejected, superseded by (38) | the evidence is `bms_player` `PostThink`'s `m_angEyeAngles.SetX/Y/Z`; retail sends `m_angEyeAngles` with flag 3, so the member is a `CNetworkQAngleXYZ` (whose `DetectChange` already reports each component). Declared that way in `bms_player.h` it gives the same code without touching plain vectors, whose component offsets the engine doesn't map (flag 0: one offset per vector) |
 
 ### CSoundParameters is 176 bytes
@@ -769,6 +770,29 @@ callers on `bms-*` branches: `AddAttributesFromStructure` callers compile
 unchanged; the only size-passing `UnpackIntoStructure` callers are
 `replay_ragdoll.cpp` (`$BUILD_REPLAY`, not in the BMS client) and TF's
 `tf_hud_statpanel.cpp`.
+
+### 52. SDK `CTraceListData` back in `gametrace.h` for the game DLLs: held
+
+bms-ccl-hud's request restores the class (unused by any game TU) under
+`#if !defined( ENGINE_DLL )`, so the engine keeps its CS:GO class and the
+engine losses from (37) don't recur. Its evidence is client.so only: rapidjson
+`ParseValue`, `ProxyUI_GetServerFilters` and a `CUtlVector::InsertBefore`
+become exact (lane 609 -> 612 / 1074), through GCC inlining differences
+caused by the class's `CUtlVector<int>` / `CUtlVector<IHandleEntity*>`
+members.
+
+server_srv, tree `x` (bms-server-r2 1983c07c + this branch's headers), 30
+TUs (the 8 that use those vector types plus the 22 largest), with and
+without the patch (`hr6g` / `hr6h`, the 10 that moved rebuilt without it):
+2606 -> 2592 / 2782, +10 -24. Gains `SetAbsVelocity`, `CFuncTank::NPC_Fire`,
+`CCollisionEvent::FlushQueuedOperations`, ...; losses `CBaseEntity::Teleport`,
+five `func_tank.o` functions, three `CBreakableProp` functions,
+`CRestore::ReadInt` / `ReadVMatrix`, ... So the server prefers the current
+header. The same broad inlining shift probably happens in other client TUs,
+which the requester didn't build, so a `CLIENT_DLL`-only version also needs
+a whole-client before/after (bms-client-r2's tree) before it lands. Lists:
+`/Volumes/Expansion/mac-ports/blackmesa-work/headers-r2/res_tld_{b10,a10}.json`,
+sample `runs/tld_sample.txt`.
 
 ## Not done
 
