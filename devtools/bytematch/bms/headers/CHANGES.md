@@ -919,6 +919,22 @@ in its `mdlpanel.cpp`). All bodies are in bms-ui-r2's `vgui2/matsys_controls/`,
 so the two land together. Client classes derived from `CMDLPanel` (bms-ccl-hud
 TU 276 `ProxyUICharacterPreview`) get the new slot from the header.
 
+### 59. Crowbar's `common/steamid.cpp`
+
+bms-ccl-hud (`ccl-hud-common-steamid-retail`, 08a927c7): `SetFromString` skips
+leading spaces, tests the account-type prefix through `toupper` (retail keeps
+the dead `'g'` / `'i'` compares; `'c'` stays raw), scans `"%d:%d"`, bounds the
+unprefixed 64-bit path with `UINT_MAX`; `BValidExternalSteamID` has no
+`k_EAccountTypeAnonUser` exception. The space skip shares a line with the `[`
+test so later `Assert` line numbers stay. engine_srv doesn't get `UINT_MAX`
+through its includes (the client does through `cbase.h`), so `<limits.h>` goes
+on the blank line after the header comment, again keeping line numbers.
+engine_srv in tree `m`, `steamid.o` against `hr4ep`: 4 / 8 -> 8 / 8 exact,
+6,629 / 6,629 bytes (`SetFromString`, both string constructors,
+`BValidExternalSteamID`); the requester has every `CSteamID` function in
+client.so exact with it. Only `engine` (and bms-ccl-hud's client TU 2, which
+includes the file) compiles it.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
@@ -940,6 +956,6 @@ TU 276 `ProxyUICharacterPreview`) get the new slot from the header.
   Candidates from CS:GO's interface: `DisableShadowDepthRendering`,
   `DisableCSMRendering`, `RenderInFastReflections` (same shape). No direct
   caller found in client.so or engine.so; not named yet.
-- `IClientEntityList` slot 9: see (61).
+- `IClientEntityList` slot 9: see (62).
 - `VEngineClient015` slot 152 stays unnamed (empty body; the others are
   named in 36, 37, 40 and 45).
