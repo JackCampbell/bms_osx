@@ -181,6 +181,29 @@ Any other code calling `g_pParticleSystemMgr->PrecacheParticleSystem( name )` mu
   `m_nLastCommandAcknowledged`, so slot 17 is `GetLastAcknowledgedCommandNumber` and slot 18 (+0x10)
   is `GetIncomingPacketNumber`. The whole class is CS:GO's (lane-client.md "CPrediction is CS:GO's").
 
+## Session 8: render groups, view ids, CClientEntityList layout
+
+- **bms-headers-r2:** `bms-client-rendergroup-deferred-lights.patch` adds `RENDER_GROUP_DEFERRED_LIGHTS`
+  after `RENDER_GROUP_OTHER` in `public/engine/IClientLeafSystem.h` (`RENDER_GROUP_COUNT` 14 -> 15).
+  Evidence: retail `CClientRenderablesList::m_RenderGroupCounts` starts at +0xb4008 (ours +0xa8008; one
+  more 4096 x 12-byte group), groups 0-12 sit at the same offsets in both, `CollateRenderablesInLeaf`
+  (0x46ee1e) skips group 14 unless a ConVar is set, and Crowbar's `CRendering3dView::DrawDeferredLights`
+  (0x7049b0, VPROF "CViewRender::DrawDeferredLights" / "DEFERRED_LIGHTS") draws group 14. Client-only
+  enum (nothing outside game/client uses it). Retail name of the group is unknown. Measured on this
+  lane's 1526dee8 sources (single TUs, PCH rebuilt, r3 map): viewrender.o 231 -> 232 named exact
+  (`CRendering3dView::Setup`), clientleafsystem.o 192 -> 193 (`_GLOBAL__sub_I_clientleafsystem.cpp`, exact
+  bytes 17,404 -> 17,969), studio_stats.o 102 unchanged; no losses. This lane's
+  `CRendering3dView::DrawDeferredLights` (byte-exact at 0x7049b0) uses the new value and goes in after you
+  merge it.
+- **bms-headers-r2:** `headers-viewrender-context-params-client.patch` (ba48fc4a) landed in this lane
+  (see the commit); drop the overlay after merging.
+- Name map (client r3): 0x704650 is `CRendering3dView::DrawWorld( IMatRenderContext *, float )`, 0x704b10
+  `DrawTranslucentWorldInLeaves( IMatRenderContext *, bool )`, 0x704cc0
+  `DrawTranslucentWorldAndDetailPropsInLeaves( IMatRenderContext *, int, int, int, int &, LeafIndex_t *, bool )`
+  (the map has the SDK signatures); 0x46b4b0 `CClientEntityList::SetDeferDeletion( bool )`, 0x46b550 its
+  out-of-line flush helper (no callers), 0x46bc70 `AddToDeleteList`, 0x706960 `DrawingShadowDepthView()`,
+  0x7049b0 `CRendering3dView::DrawDeferredLights()`.
+
 ## Session 7: CS:GO CPrediction bodies (client C_BaseEntity::PhysicsTouchTriggers request)
 
 - **bms-server-r2:** `bms-client-shared-physicstouchtriggers.patch` adds CS:GO's client
