@@ -129,7 +129,7 @@ void CNihiAnimeBeam::UpdateDirectionFromTarget( CBaseEntity *pTarget, bool bSmoo
 	}
 
 	QAngle angles = GetAbsAngles();
-	Vector vecForward, vecRight, vecUp;
+	Vector vecForward, vecUp, vecRight;
 	AngleVectors( angles, &vecForward, &vecRight, &vecUp );
 	VectorNormalize( vecForward );
 	VectorNormalize( vecRight );
@@ -163,7 +163,7 @@ void CNihiAnimeBeam::UpdateDirectionFromTarget( CBaseEntity *pTarget, bool bSmoo
 
 	if ( m_pBeamTracker )
 	{
-		m_pBeamTracker->SetEndPos( vecTarget - Vector( 0, 0, 20 ) );
+		m_pBeamTracker->SetEndPos( vecTarget + Vector( 0, 0, -20 ) );
 		m_pBeamTracker->RelinkBeam();
 	}
 }
