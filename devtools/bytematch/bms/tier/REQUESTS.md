@@ -228,3 +228,9 @@ No undecided patches. `reqscan.py` now also covers `particles/`.
 CValidatableThread question from bms-headers-r2 (studiobyteswap inline budget): ruled out, note `requests/tier-note-cvalidatablethread.md` (`5030fb7a`).
 
 Scan 12 (part 9): no undecided patches. `cb-weapons2-tier-utlbuffer-getuint64` (bms-cb-weapons2 617051a0) is the `CUtlBuffer::GetUint64()` request landed in `e37e8985` (part 7).
+
+## Part 10
+
+Both part 9 requests landed in bms-headers-r2 `912396b2` (CHANGES 77), merged in `882b098a` (and `3e080a4e` in `e711959b`). The `CGeneralSpin` half is committed (`0fc26fda`) and `tier/cgeneralspin-interpolating.patch` is gone.
+
+Scan 13 (part 10): no undecided patches.
