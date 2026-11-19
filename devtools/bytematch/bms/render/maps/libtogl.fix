@@ -1,0 +1,6 @@
+# libtogl.so name corrections (bms-render). ADDR NAME
+# relocation-masked pairs (pairbytes.py --reloc --max-size 400) within each object's span
+0x19a30 _Z8SortIntsPKiS0_	# was _ZN14CUtlSortVectorI17MorphVertexInfo_tN16CVertexMorphDict20CMorphVertexListLessE10CUtlVectorIS0_10CUtlMemoryIS0_iEEE13CompareHelperEPKS0_S9_
+0x40c10 _ZN5GLMgr8DelGLMgrEv	# was _Z30MaterialSystem_DestroySortinfov
+0x40d40 _ZN10GLMContext14ReleaseCurrentEb	# was unnamed
+0x4cd10 _ZN14CGLMFileMirror7HasDataEv	# was _ZN12CModelLoader15IsWorldModelSetEv

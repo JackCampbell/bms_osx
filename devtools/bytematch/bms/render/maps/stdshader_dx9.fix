@@ -121,3 +121,7 @@
 0xeab00 _Z15DrawSolidEnergyP13CBaseVSShaderPP12IMaterialVarP17IShaderDynamicAPIP13IShaderShadowR17SolidEnergyVars_t23VertexCompressionType_tPP27CBasePerMaterialContextData
 0xed5e0 _ZN24CSolidEnergy_DX9_ContextD2Ev
 0xed600 _ZN24CSolidEnergy_DX9_ContextD0Ev
+# relocation-masked pairs (pairbytes.py --reloc --max-size 400) within each object's span
+0x83a20 _ZN34CLightmapped_4WayBlend_DX9_ContextD0Ev	# was unnamed
+0x14e280 _ZN11CBaseShader18OnInitShaderParamsEPP12IMaterialVarPKc	# was unnamed
+0x14f160 _ZNK10CShaderDLL25ShaderComboSemanticsCountEv	# was unnamed

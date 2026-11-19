@@ -3,7 +3,9 @@
 range by identical bytes (functions without relocations only), keeping pairs that are unique on both
 sides. Prints `ADDR NAME` lines for maps/<lib>.fix plus the current map name each one replaces.
 
-usage: pairbytes.py -m <togl|shaderapidx9|dbg|dx9> <obj.o> <lo> <hi> [--max-size N]
+usage: pairbytes.py -m <togl|shaderapidx9|dbg|dx9> <obj.o> <lo> <hi> [--max-size N] [--reloc]
+--reloc also pairs functions with relocations: the 4 bytes at each of our relocation sites are ignored
+on both sides, and a pair needs equal remaining bytes, equal size and uniqueness both ways.
 """
 import sys, os, argparse, collections, subprocess
 from elftools.elf.elffile import ELFFile
@@ -17,6 +19,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument('-m', required=True); ap.add_argument('obj')
 ap.add_argument('lo', type=lambda x: int(x, 0)); ap.add_argument('hi', type=lambda x: int(x, 0))
 ap.add_argument('--max-size', type=int, default=64)
+ap.add_argument('--reloc', action='store_true')
 a = ap.parse_args()
 lib = LIB[a.m]
 
@@ -26,13 +29,18 @@ for s in elf.iter_sections():
     if isinstance(s, RelocationSection):
         relocated[s['sh_info']] += [r['r_offset'] for r in s.iter_relocations()]
 ours = collections.defaultdict(list)
+masked = []
 for sym in elf.get_section_by_name('.symtab').iter_symbols():
     if sym['st_info']['type'] != 'STT_FUNC' or not sym['st_size'] or sym['st_size'] > a.max_size:
         continue
     sec, lo = sym['st_shndx'], sym['st_value']
-    if any(lo <= o < lo + sym['st_size'] for o in relocated[sec]):
-        continue
-    ours[elf.get_section(sec).data()[lo:lo + sym['st_size']]].append(sym.name)
+    code = elf.get_section(sec).data()[lo:lo + sym['st_size']]
+    sites = [o - lo for o in relocated[sec] if lo <= o < lo + sym['st_size']]
+    if not sites:
+        ours[code].append(sym.name)
+    elif a.reloc:
+        keep = [i for i in range(len(code)) if not any(s <= i < s + 4 for s in sites)]
+        masked.append((sym.name, len(code), keep, bytes(code[i] for i in keep)))
 
 so = ELFFile(open(f'{BIN}/{lib}.so', 'rb'))
 text = so.get_section_by_name('.text')
@@ -49,8 +57,20 @@ for ad, sz in fde.items():
 
 m = subprocess.run([os.path.join(HERE, 'maps', 'merged.sh'), lib], capture_output=True, text=True).stdout.strip()
 names = {int(l.split('\t')[0], 16): l.split('\t')[1] for l in open(m) if not l.startswith('#')}
-for code, addrs in sorted(retail.items(), key=lambda kv: kv[1][0]):
+pairs = []
+for code, addrs in retail.items():
     if len(addrs) == 1 and len(ours.get(code, [])) == 1:
-        n = ours[code][0]
-        if names.get(addrs[0]) != n:
-            print(f'{addrs[0]:#x} {n}\t# was {names.get(addrs[0], "unnamed")}')
+        pairs.append((addrs[0], ours[code][0]))
+if masked:
+    rfun = [(ad, data[ad - base:ad - base + sz]) for code, ads in retail.items() for ad in ads
+            for sz in [len(code)]]
+    hits = collections.defaultdict(list)
+    for name, size, keep, key in masked:
+        for ad, code in rfun:
+            if len(code) == size and bytes(code[i] for i in keep) == key:
+                hits[name].append(ad)
+    back = collections.Counter(ad for v in hits.values() for ad in v)
+    pairs += [(v[0], n) for n, v in hits.items() if len(v) == 1 and back[v[0]] == 1]
+for ad, n in sorted(pairs):
+    if names.get(ad) != n:
+        print(f'{ad:#x} {n}\t# was {names.get(ad, "unnamed")}')
