@@ -169,8 +169,8 @@ public:
 	virtual void SetConsoleVariableAsString( const char *pName, const char *pValue ) = 0;
 	virtual void ListConsoleAutocompleteEntries( const char *pPartialCommand, char *pBuffer, int nBufferSize ) = 0;
 	virtual void ListConsoleSuggestions( const char *pCommand, const char *pPartialArgument, char *pBuffer, int nBufferSize ) = 0;
-	virtual bool LoadVTFImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData ) = 0;
-	virtual bool LoadTGAImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData ) = 0;
+	virtual void LoadVTFImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData ) = 0;
+	virtual void LoadTGAImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData ) = 0;
 	virtual void GrabInputForGameUI() = 0;
 	virtual void ReleaseInputFromGameUI() = 0;
 	virtual bool ShouldUpdateProgressBar() = 0;
