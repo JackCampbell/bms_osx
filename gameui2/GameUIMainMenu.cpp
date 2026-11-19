@@ -307,10 +307,10 @@ void CGameUIMainMenu::SetActiveSlot( int nSlot, bool bInstant )
 		}
 		else
 		{
-			GetAnimationController()->RunAnimationCommand( pSlot, "xpos", 0.0f, 0.0f, MAINMENU_ANIM_TIME, AnimationController::INTERPOLATOR_SIMPLESPLINE );
-			GetAnimationController()->RunAnimationCommand( pSlot, "ypos", y, 0.0f, MAINMENU_ANIM_TIME, AnimationController::INTERPOLATOR_SIMPLESPLINE );
-			GetAnimationController()->RunAnimationCommand( pSlot, "wide", wide, 0.0f, MAINMENU_ANIM_TIME, AnimationController::INTERPOLATOR_SIMPLESPLINE );
-			GetAnimationController()->RunAnimationCommand( pSlot, "tall", tall, 0.0f, MAINMENU_ANIM_TIME, AnimationController::INTERPOLATOR_SIMPLESPLINE );
+			GetAnimationController()->QueueAnimationCommand( pSlot, "xpos", 0.0f, 0.0f, MAINMENU_ANIM_TIME, AnimationController::INTERPOLATOR_SIMPLESPLINE );
+			GetAnimationController()->QueueAnimationCommand( pSlot, "ypos", y, 0.0f, MAINMENU_ANIM_TIME, AnimationController::INTERPOLATOR_SIMPLESPLINE );
+			GetAnimationController()->QueueAnimationCommand( pSlot, "wide", wide, 0.0f, MAINMENU_ANIM_TIME, AnimationController::INTERPOLATOR_SIMPLESPLINE );
+			GetAnimationController()->QueueAnimationCommand( pSlot, "tall", tall, 0.0f, MAINMENU_ANIM_TIME, AnimationController::INTERPOLATOR_SIMPLESPLINE );
 		}
 
 		if ( pSlot->m_pContent )
@@ -323,7 +323,7 @@ void CGameUIMainMenu::SetActiveSlot( int nSlot, bool bInstant )
 				}
 				else
 				{
-					GetAnimationController()->RunAnimationCommand( pSlot->m_pContent, "alpha", 255.0f, 0.0f, MAINMENU_ANIM_TIME, AnimationController::INTERPOLATOR_ACCEL );
+					GetAnimationController()->QueueAnimationCommand( pSlot->m_pContent, "alpha", 255.0f, 0.0f, MAINMENU_ANIM_TIME, AnimationController::INTERPOLATOR_ACCEL );
 				}
 			}
 			else
@@ -334,7 +334,7 @@ void CGameUIMainMenu::SetActiveSlot( int nSlot, bool bInstant )
 				}
 				else
 				{
-					GetAnimationController()->RunAnimationCommand( pSlot->m_pContent, "alpha", 0.0f, 0.0f, MAINMENU_ANIM_TIME, AnimationController::INTERPOLATOR_DEACCEL );
+					GetAnimationController()->QueueAnimationCommand( pSlot->m_pContent, "alpha", 0.0f, 0.0f, MAINMENU_ANIM_TIME, AnimationController::INTERPOLATOR_DEACCEL );
 				}
 			}
 		}
