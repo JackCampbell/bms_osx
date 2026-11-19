@@ -2349,10 +2349,7 @@ void CNPC_Nihilanth::GatherConditions( void )
 		myParams.playerCampingMeter += gpGlobals->frametime * 10.0f;
 	}
 
-	for ( int i = 0; i < NIHI_WT_COUNT; i++ )
-	{
-		myParams.arrAtks[i].RemoveExpiredTimes( gpGlobals->curtime );
-	}
+	myParams.RemoveExpiredTimes( gpGlobals->curtime );
 
 	CBaseEntity *pEnemy = GetEnemy();
 	int nOldZone = myParams.zone;

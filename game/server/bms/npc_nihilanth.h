@@ -158,6 +158,14 @@ struct NIHIParams_t
 		}
 	}
 
+	void RemoveExpiredTimes( float flTime )
+	{
+		for ( int i = 0; i < NIHI_WT_COUNT; i++ )
+		{
+			arrAtks[i].RemoveExpiredTimes( flTime );
+		}
+	}
+
 	void NotifyAttackInternal( NIHI_WT_TYPES_T type, bool bStarted )
 	{
 		float flDelta;
