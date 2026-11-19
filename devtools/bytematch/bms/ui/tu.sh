@@ -11,7 +11,7 @@ line=$(grep -E "^echo \"---- $TU ----\"" "$LOG" | head -1 | sed -E 's/^echo "[^"
 [ -n "$line" ] || { echo "no compile command for $TU in $LOG" >&2; exit 1; }
 pdir=$(echo "$line" | grep -oE 'PROJECTDIR=[^ ]+' | cut -d= -f2)
 obj=$(echo "$line" | grep -oE ' -o [^ ]+' | awk '{print $2}')
-docker run --rm --platform linux/amd64 -v "$SRC":/workspace/src -v "$HERE/../linux/fake_cpuinfo":/proc/cpuinfo:ro \
+docker run --rm --cpus 2 --name ui-r2-tu-$$ --platform linux/amd64 -v "$SRC":/workspace/src -v "$HERE/../linux/fake_cpuinfo":/proc/cpuinfo:ro \
   "$IMAGE" bash -c "cd $pdir && $line" 2>&1 | grep -E 'error' | head -5 || true
 o="${pdir#/workspace/src/}/$obj"
 for s in "$@"; do

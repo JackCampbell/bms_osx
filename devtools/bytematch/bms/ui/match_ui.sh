@@ -4,11 +4,13 @@
 # usage: match_ui.sh <var> [name ...]   -> $RES/<var>_<name>{,_hi}.json, then a summary table
 # Env: SRC (tree root, default this checkout), RES (default $SRC/obj_logs/res),
 #      PY (python with linux/requirements.txt), MAPS (symbols/out/<build>), SEARCH=0 (skip the
-#      name-independent search; faster).
+#      name-independent search; faster), MAPEXT (map suffix, default .r3 = bms-symbols-r3 round 3;
+#      MAPEXT= for the round-2 maps).
 HERE=$(cd "$(dirname "$0")" && pwd)
 V=$1; shift
 R=/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin
 MAPS=${MAPS:-/Volumes/Storage/sco/bms-survey/symbols/out/26713286}
+MAPEXT=${MAPEXT-.r3}
 L=${SRC:-$(cd "$HERE/../../../.." && pwd)}
 RES=${RES:-$L/obj_logs/res}
 PYBIN=${PY:-$HERE/../../.venv-bms/bin/python}
@@ -30,6 +32,7 @@ pairs=(
   "controls_in_ServerBrowser|ServerBrowser.so|ServerBrowser|$L/vgui2/vgui_controls/obj_$V"
   "GameUI2|GameUI2.so|GameUI2|$L/gameui2/obj_$V"
   "controls_in_GameUI2|GameUI2.so|GameUI2|$L/vgui2/vgui_controls/obj_$V"
+  "matsys_controls_in_GameUI2|GameUI2.so|GameUI2|$L/vgui2/matsys_controls/obj_$V"
   "BlackMesaUI|BlackMesaUI.so|BlackMesaUI|$L/blackmesaui/obj_$V"
 )
 for p in "${pairs[@]}"; do
@@ -38,7 +41,7 @@ for p in "${pairs[@]}"; do
   ls $objs/*.o >/dev/null 2>&1 || continue
   for hi in "" _hi; do
     conf=0; [ -n "$hi" ] && conf=0.9
-    "$PYBIN" "$HERE/fnmatch_named.py" --quiet $SEARCH_FLAG --retail-map "$MAPS/$map.lnx.map" \
+    "$PYBIN" "$HERE/fnmatch_named.py" --quiet $SEARCH_FLAG --retail-map "$MAPS/$map.lnx.map$MAPEXT" \
       --min-conf $conf --json "${V}_$name$hi.json" "$R/$so" $objs > /dev/null &
   done
 done
