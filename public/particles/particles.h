@@ -1279,6 +1279,11 @@ public:
 	int m_nPaddedActiveParticles;	// # of groups of 4 particles
 	float m_flCurTime;				// accumulated time
 
+	// support for simulating particles at < the frame rate and interpolating.
+	// for a system simulating at lower frame rate, flDrawTime will be < m_flCurTime and >=m_flPrevSimTime
+	float m_flPrevSimTime;									// the time of the previous sim
+	float m_flTargetDrawTime;										// the timestamp for drawing
+
 	int m_nActiveParticles;			// # of active particles
 	float m_flDt;
 	float m_flPreviousDt;
@@ -1327,17 +1332,23 @@ protected:
 private:
 
 
+	int m_nAttributeMemorySize;
 	unsigned char *m_pParticleMemory;						// fixed size at initialization. Must be aligned for SSE
 	unsigned char *m_pParticleInitialMemory;				// fixed size at initialization. Must be aligned for SSE
 	unsigned char *m_pConstantMemory;
+	uint8 *m_pPreviousAttributeMemory;						// for simulating at less than the display rate
 
 	int m_nPerParticleInitializedAttributeMask;
 	int m_nPerParticleUpdatedAttributeMask;
 	int m_nPerParticleReadInitialAttributeMask;				// What fields do operators want to see initial attribute values for?
+
+	// three attribute address tables (current, initial, previous frame), each pointers then strides
 	float *m_pParticleAttributes[MAX_PARTICLE_ATTRIBUTES];
-	float *m_pParticleInitialAttributes[MAX_PARTICLE_ATTRIBUTES];
 	size_t m_nParticleFloatStrides[MAX_PARTICLE_ATTRIBUTES];
+	float *m_pParticleInitialAttributes[MAX_PARTICLE_ATTRIBUTES];
 	size_t m_nParticleInitialFloatStrides[MAX_PARTICLE_ATTRIBUTES];
+	float *m_pPreviousFrameAttributes[MAX_PARTICLE_ATTRIBUTES];
+	size_t m_nPreviousFrameFloatStrides[MAX_PARTICLE_ATTRIBUTES];
 
 	float *m_pConstantAttributes;
 

@@ -56,8 +56,8 @@ enum
 enum
 {
 	INDEX_BUFFER_SIZE  = 65536,
-	DYNAMIC_VERTEX_BUFFER_MEMORY = ( 1024 + 512 ) * 1024,
-	DYNAMIC_VERTEX_BUFFER_MEMORY_SMALL = 384 * 1024, // Only allocate this much during map transitions
+	DYNAMIC_VERTEX_BUFFER_MEMORY = 2048 * 1024,
+	DYNAMIC_VERTEX_BUFFER_MEMORY_SMALL = 512 * 1024, // Only allocate this much during map transitions
 };
 
 // Vertex fields must be written in well-defined order to achieve write combining, 

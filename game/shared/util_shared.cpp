@@ -979,7 +979,7 @@ void UTIL_BloodImpact( const Vector &pos, const Vector &dir, int color, int amou
 	DispatchEffect( "bloodimpact", data );
 }
 
-bool UTIL_IsSpaceEmpty( CBaseEntity *pMainEnt, const Vector &vMin, const Vector &vMax )
+bool UTIL_IsSpaceEmpty( CBaseEntity *pMainEnt, const Vector &vMin, const Vector &vMax, trace_t *pTrace )
 {
 	Vector vHalfDims = ( vMax - vMin ) * 0.5f;
 	Vector vCenter = vMin + vHalfDims;
@@ -987,8 +987,130 @@ bool UTIL_IsSpaceEmpty( CBaseEntity *pMainEnt, const Vector &vMin, const Vector 
 	trace_t trace;
 	UTIL_TraceHull( vCenter, vCenter, -vHalfDims, vHalfDims, MASK_SOLID, pMainEnt, COLLISION_GROUP_NONE, &trace );
 
+	if ( pTrace )
+	{
+		memcpy( pTrace, &trace, sizeof( trace_t ) );
+	}
+
 	bool bClear = ( trace.fraction == 1 && trace.allsolid != 1 && (trace.startsolid != 1) );
 	return bClear;
+}
+
+bool UTIL_CanEntityFit( CBaseEntity *pEntity, const Vector &vOrigin, const Vector &vMins, const Vector &vMaxs )
+{
+	unsigned int mask = pEntity ? pEntity->PhysicsSolidMaskForEntity() : MASK_SOLID;
+
+	trace_t trace;
+	UTIL_TraceHull( vOrigin, vOrigin, vMins, vMaxs, mask, pEntity, COLLISION_GROUP_NONE, &trace );
+
+	return ( trace.fraction == 1 && trace.allsolid != 1 && (trace.startsolid != 1) );
+}
+
+bool UTIL_CanEntityFit( CBaseEntity *pEntity, const Vector &vOrigin, const Vector &vMins, const Vector &vMaxs, unsigned int mask, ITraceFilter *pFilter )
+{
+	trace_t trace;
+	UTIL_TraceHull( vOrigin, vOrigin, vMins, vMaxs, mask, pFilter, &trace );
+
+	return ( trace.fraction == 1 && trace.allsolid != 1 && (trace.startsolid != 1) );
+}
+
+Vector UTIL_DropToGround( CBaseEntity *pMainEnt, const Vector &vPos, const Vector &vMins, const Vector &vMaxs )
+{
+	trace_t trace;
+	UTIL_TraceHull( vPos, vPos + Vector( 0, 0, -500 ), vMins, vMaxs, MASK_SOLID, pMainEnt, COLLISION_GROUP_NONE, &trace );
+	return trace.endpos;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Find a spot near vOrigin where pMainEnt fits, sweeping out along each
+//			axis in steps of the entity's size, with a clear line from vOrigin.
+//-----------------------------------------------------------------------------
+bool UTIL_EntityPlacementTest( CBaseEntity *pMainEnt, const Vector &vOrigin, Vector &outPos, bool bDropToGround, unsigned int mask, ITraceFilter *pFilter, float flZTolerance )
+{
+	CTraceFilterSimple traceFilter( pMainEnt, COLLISION_GROUP_NONE );
+	if ( !pFilter )
+	{
+		pFilter = &traceFilter;
+	}
+
+	Vector mins, maxs;
+	if ( pMainEnt )
+	{
+		mins = pMainEnt->CollisionProp()->OBBMins();
+		maxs = pMainEnt->CollisionProp()->OBBMaxs();
+	}
+	else
+	{
+		mins = VEC_HULL_MIN;
+		maxs = VEC_HULL_MAX;
+	}
+
+	if ( flZTolerance > 0.0f )
+	{
+		mins -= Vector( flZTolerance, flZTolerance, flZTolerance );
+		maxs += Vector( flZTolerance, flZTolerance, flZTolerance );
+	}
+
+	// First test the starting origin.
+	if ( UTIL_CanEntityFit( pMainEnt, vOrigin, mins, maxs, mask, pFilter ) )
+	{
+		if ( bDropToGround )
+		{
+			outPos = UTIL_DropToGround( pMainEnt, vOrigin, mins, maxs );
+		}
+		else
+		{
+			outPos = vOrigin;
+		}
+		return true;
+	}
+
+	Vector vDims = maxs - mins;
+
+	// Keep branching out until we get too far.
+	int iCurIteration = 0;
+	int nMaxIterations = 15;
+
+	int offset = 0;
+	do
+	{
+		for ( int iDim=0; iDim < 3; iDim++ )
+		{
+			float flCurOffset = offset * vDims[iDim];
+
+			for ( int iSign=0; iSign < 2; iSign++ )
+			{
+				Vector vBase = vOrigin;
+				vBase[iDim] += (iSign*2-1) * flCurOffset;
+
+				if ( UTIL_CanEntityFit( pMainEnt, vBase, mins, maxs, mask, pFilter ) )
+				{
+					// Ensure that there is a clear line of sight from the spawnpoint entity to the actual spawn point.
+					trace_t tr;
+					UTIL_TraceLine( vOrigin, vBase, mask, pFilter, &tr );
+
+					if ( tr.fraction != 1.0 )
+					{
+						continue;
+					}
+
+					if ( bDropToGround )
+					{
+						outPos = UTIL_DropToGround( pMainEnt, vBase, mins, maxs );
+					}
+					else
+					{
+						outPos = vBase;
+					}
+					return true;
+				}
+			}
+		}
+
+		++offset;
+	} while ( iCurIteration++ < nMaxIterations );
+
+	return false;
 }
 
 void UTIL_StringToFloatArray( float *pVector, int count, const char *pString )

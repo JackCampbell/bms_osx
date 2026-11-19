@@ -107,3 +107,19 @@ plus `_GLOBAL__sub_I_bm_heatmap.cpp` (475 bytes).
   static init) and `cb-weapons3-breakmodelcreatesingle-bool.patch`, with the props_shared.cpp extern's trailing
   `bool bNoGibManager = false` under `GAME_DLL` only (retail client.so's BreakModelCreateSingle has no bool).
   The server body ignores the bool so far.
+
+## bms-ccl-shared, bms-ccl-world-a-r2 (client game-rules slots)
+
+- Retail's client slot 44 is `CGameRules::Status`, declared for both builds right after `IsCoOp`
+  (bms-ccl-shared's `ccl-shared-gamerules-status-shared.patch`, landed; it replaces this lane's
+  `UnknownClientVirtual44` placeholder from c7a0c0e7). `ShouldDrawHeadLabels` is then at retail's slot 55.
+  The server's slot order does not change.
+
+## Client lanes (weapon data, b0c040cc)
+
+- On the server (`GAME_DLL`), `CBaseCombatWeapon::GetWpnData()` now returns `const weaponParams_t &` from
+  Crowbar's params manager and weapon_parse.cpp compiles to nothing (retail has no weapon-script database).
+  The client still uses `FileWeaponInfo_t`. If retail client.so also reads the params manager in its
+  `C_BaseCombatWeapon` accessors, the same `GAME_DLL` blocks in weapon_parse.h and
+  basecombatweapon_shared.{h,cpp} can be widened to the client.
+- `npcevent.h`: `animevent_t` is CS:GO's 28-byte struct now (e115e212); no client code holds one by value.

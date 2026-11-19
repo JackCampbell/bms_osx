@@ -154,7 +154,7 @@ class SendTable;
 	public:																	\
 		C##localName##Foo( void )											\
 		{																	\
-			GetClassMap().Add( #localName, #className, sizeof( className ),	\
+			GetClassMap().Add( #localName, V_STRINGIFY( className ), sizeof( className ),	\
 				&C##className##Factory );									\
 			LINK_ENTITY_CLIENTCLASS( className ).m_pMapClassname = #localName;	\
 		}																	\

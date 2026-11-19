@@ -89,6 +89,32 @@ public:
 	void SetToFullHeight();
 	int GetNumLines();
 
+	// text stream queries
+	int GetTextStreamCount() { return m_TextStream.Count(); }
+	int GetMaxCharCount() { return _maxCharCount; }
+	bool GetTextStreamPosPixel( int textStreamPos, int &cx, int &cy )
+	{
+		RecalculateLineBreaks();
+		int lineBreakIndexIndex = 0;
+		int startIndex = GetStartDrawIndex( lineBreakIndexIndex );
+		if ( textStreamPos < startIndex || textStreamPos >= m_TextStream.Count() )
+			return false;
+		CursorToPixelSpace( textStreamPos, cx, cy );
+		return true;
+	}
+	float GetTextStreamPosFade( int textStreamPos, float flTime )
+	{
+		int i = FindFormatStreamIndexForTextStreamPos( textStreamPos );
+		if ( m_bResetFades || !m_FormatStream.IsValidIndex( i ) || m_FormatStream[i].fade.flFadeLength == -1.0f )
+			return 1.0f;
+		float frac = ( m_FormatStream[i].fade.flFadeStartTime - flTime ) / m_FormatStream[i].fade.flFadeLength;
+		if ( frac >= 1.0f )
+			frac = 1.0f;
+		if ( frac <= 0.0f )
+			frac = 0.0f;
+		return frac;
+	}
+
 	/* CUSTOM MESSAGE HANDLING
 		"SetText"
 			input:	"text"	- text is set to be this string
