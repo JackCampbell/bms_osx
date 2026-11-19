@@ -381,10 +381,12 @@ SHADER_DRAW
 		nOrientation = clamp( nOrientation, 0, 2 );
 
 		// We need these only when screen-orienting
-		if ( nOrientation == 0 )
+		switch ( nOrientation )
 		{
+		case 0:
 			LoadModelViewMatrixIntoVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_0 );
 			LoadProjectionMatrixIntoVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_3 );
+			break;
 		}
 
 		if ( bZoomSeq2 )
