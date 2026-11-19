@@ -14,7 +14,7 @@ usage: cb.py build [tu-substr ...]     compile TUs (default: all lane files) int
 
 The compile command is the server lane's logged one (recipe r3, server_bms.vpc defines); the
 lane file list is /Volumes/Storage/sco/bms-survey/briefs/crowbar-server-ai.txt (copied to files.txt).
-Env: JOBS (default 4).
+Env: JOBS (default 2; variants 3), CPUS (container CPU cap, default 2).
 """
 import collections
 import re
@@ -57,6 +57,7 @@ def ensure_container():
         return
     subprocess.run(['docker', 'rm', '-f', CONTAINER], capture_output=True)
     subprocess.check_call(['docker', 'run', '-d', '--name', CONTAINER, '--platform', 'linux/amd64',
+                           '--cpus', os.environ.get('CPUS', '2'),
                            '-v', f'{TREE}:/workspace/src',
                            '-v', f'{LINUX}/fake_cpuinfo:/proc/cpuinfo:ro',
                            IMAGE, 'sleep', 'infinity'], stdout=subprocess.DEVNULL)
@@ -65,7 +66,7 @@ def ensure_container():
 def build(files):
     ensure_container()
     os.makedirs(OBJ, exist_ok=True)
-    jobs = int(os.environ.get('JOBS', '4'))
+    jobs = int(os.environ.get('JOBS', '2'))
     lines = []
     for f in files:
         o = objname(f)
@@ -202,7 +203,7 @@ def variants(f, pattern, sources):
     os.makedirs(OBJ, exist_ok=True)
     with open(os.path.join(OBJ, 'variants.sh'), 'w') as fh:
         fh.write('\n'.join(lines) + '\n')
-    jobs = int(os.environ.get('JOBS', '6'))
+    jobs = int(os.environ.get('JOBS', '3'))
     r = subprocess.run(['docker', 'exec', '-w', '/workspace/src/game/server', CONTAINER, 'bash', '-c',
                         f'tr "\\n" "\\0" < obj_cbai/variants.sh | xargs -0 -P{jobs} -I{{}} bash -c "{{}}"'],
                        capture_output=True, text=True)
