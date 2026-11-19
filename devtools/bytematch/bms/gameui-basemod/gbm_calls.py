@@ -13,7 +13,11 @@ MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/GameUI.lnx.retail.ma
 obj, sym, addr = sys.argv[1], sys.argv[2], int(sys.argv[3], 16)
 show_all = '--all' in sys.argv
 
+INDEX = '/Volumes/Storage/sco/bms-survey/gameui-basemod-scratch/index.txt'  # every function in the range
 names, sizes = {}, {}
+for l in open(INDEX):
+    f = l.split()
+    sizes[int(f[0], 16)] = int(f[1])
 for l in open(MAP):
     if l.startswith('#'):
         continue
@@ -29,6 +33,8 @@ def norm_name(n):
 
 
 def vcall(t):
+    if '%ebp)' in t:
+        return 'vcall *stack'
     mm = re.search(r'(0x[0-9a-f]+)?\(%(\w+)\)', t)
     return 'vcall [%s]' % (mm.group(1) or '0x0') if mm else 'vcall ' + t
 
