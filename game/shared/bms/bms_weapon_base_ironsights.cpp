@@ -159,7 +159,9 @@ bool CBlackMesaBaseWeaponIronSights::ToggleIronSights( void )
 
 	if ( ( InIronsights() || IronSightsEnabled() ) && ( !pPlayer->IsZooming() || InIronsights() ) && !pPlayer->IsWeaponLowered() )
 	{
-		bool bMultiplayer = g_pGameRules && g_pGameRules->IsMultiplayer();
+		bool bMultiplayer = false;
+		if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+			bMultiplayer = true;
 
 		m_bIronSights = !m_bIronSights;
 		if ( bMultiplayer )
