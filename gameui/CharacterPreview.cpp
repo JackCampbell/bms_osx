@@ -84,7 +84,7 @@ public:
 		if ( Plat_FloatTime() >= m_flStartTime + m_flDuration )
 			return m_vecEndOffset;
 
-		float t = 1.0f - ( Plat_FloatTime() - m_flStartTime ) / m_flDuration;
+		float t = 1.0f - (float)( ( Plat_FloatTime() - m_flStartTime ) / m_flDuration );
 		t = 1.0f - t * t;
 		return ( m_vecEndOffset - m_vecStartOffset ) * t + m_vecStartOffset;
 	}
@@ -94,8 +94,8 @@ public:
 		if ( Plat_FloatTime() >= m_flStartTime + m_flDuration )
 			return m_angEnd;
 
-		float t = 1.0f - ( Plat_FloatTime() - m_flStartTime ) / m_flDuration;
-		if ( m_angEnd == m_angStart )
+		float t = 1.0f - (float)( ( Plat_FloatTime() - m_flStartTime ) / m_flDuration );
+		if ( m_angStart == m_angEnd )
 			return m_angStart;
 
 		Quaternion qStart, qEnd, q;
@@ -113,7 +113,7 @@ public:
 		if ( Plat_FloatTime() >= m_flStartTime + m_flDuration )
 			return m_flEndFOV;
 
-		float t = 1.0f - ( Plat_FloatTime() - m_flStartTime ) / m_flDuration;
+		float t = 1.0f - (float)( ( Plat_FloatTime() - m_flStartTime ) / m_flDuration );
 		return ( 1.0f - t * t ) * ( m_flEndFOV - m_flStartFOV ) + m_flStartFOV;
 	}
 
@@ -423,12 +423,13 @@ CCharacterPreview::~CCharacterPreview()
 
 void CCharacterPreview::RemoveMergeModel( const char *pszModel )
 {
-	unsigned short i = m_MergeModels.Find( CUtlString( pszModel ) );
-	if ( m_MergeModels.IsValidIndex( i ) )
-	{
-		RemoveMergeMDL( m_MergeModels[i] );
-		m_MergeModels.RemoveAt( i );
-	}
+	CUtlString strModel( pszModel );
+	unsigned short i = m_MergeModels.Find( strModel );
+	if ( !m_MergeModels.IsValidIndex( i ) )
+		return;
+
+	RemoveMergeMDL( m_MergeModels[i] );
+	m_MergeModels.RemoveAt( i );
 }
 
 void CCharacterPreview::AddMergeModel( const char *pszModel )

@@ -413,7 +413,7 @@ void CGameUI::PlayGameStartupSound()
 			pszHoliday = GameClientExports()->GetHolidayString();
 			if ( pszHoliday && pszHoliday[0] )
 			{
-				Q_snprintf( path, sizeof( path ), "sound/ui/holiday/gamestartup_%s*.mp3", pszHoliday );
+				Q_snprintf( path, sizeof( path ), "sound/ui/holiday/gamestartup_%s.wav", pszHoliday );
 				Q_FixSlashes( path );
 
 				char const *fn = g_pFullFileSystem->FindFirstEx( path, "MOD", &fh );
@@ -430,7 +430,7 @@ void CGameUI::PlayGameStartupSound()
 	// only want to do this if we haven't found a holiday file
 	if ( !bHolidayFound )
 	{
-		Q_snprintf( path, sizeof( path ), "sound/ui/gamestartup*.mp3" );
+		Q_snprintf( path, sizeof( path ), "sound/ui/gamestartup*.wav" );
 		Q_FixSlashes( path );
 	}
 
@@ -442,7 +442,7 @@ void CGameUI::PlayGameStartupSound()
 			char ext[ 10 ];
 			Q_ExtractFileExtension( fn, ext, sizeof( ext ) );
 
-			if ( !Q_stricmp( ext, "mp3" ) )
+			if ( !Q_stricmp( ext, "wav" ) )
 			{
 				char temp[ 512 ];
 				if ( bHolidayFound )
