@@ -33,6 +33,8 @@ public:
 	void	Spawn( void );
 	void	Precache( void );
 	void	Activate( void );
+	virtual void OnRestore( void );
+#line 36
 
 	void	StrikeThink( void );
 	void	UpdateThink( void );
@@ -276,6 +278,21 @@ void CEnvBeam::InputToggle( inputdata_t &inputdata )
 	else
 	{
 		TurnOn();
+	}
+}
+
+void CEnvBeam::OnRestore( void )
+{
+	BaseClass::OnRestore();
+
+	if ( m_active )
+	{
+		TurnOn();
+	}
+	else
+	{
+		TurnOff();
+#line 279
 	}
 }
 

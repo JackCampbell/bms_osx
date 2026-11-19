@@ -1137,6 +1137,33 @@ int CheckEntityVelocity( Vector &v )
 	return -1;
 }
 
+static inline Vector GetReasonablePosition( const Vector &vecPosition )
+{
+	Vector vecReasonable = vecPosition;
+	for ( int i = 0; i < 3; ++i )
+	{
+		if ( !IsFinite( vecReasonable[i] ) )
+			vecReasonable[i] = -( MAX_COORD_FLOAT - 0.0625f );
+		else
+			vecReasonable[i] = Max( Min( vecReasonable[i], MAX_COORD_FLOAT - 0.0625f ), -( MAX_COORD_FLOAT - 0.0625f ) );
+	}
+	return vecReasonable;
+}
+
+static inline QAngle GetReasonableAngles( const QAngle &angles )
+{
+	QAngle angReasonable = angles;
+	for ( int i = 0; i < 3; ++i )
+	{
+		if ( !IsFinite( angReasonable[i] ) )
+			angReasonable[i] = 0.0f;
+		else if ( fabs( angReasonable[i] ) > 345600.0f )
+			angReasonable[i] = fmodf( angReasonable[i], 360.0f ) + Clamp( (int)( angReasonable[i] / 360.0f ), -768, 768 ) * 360.0f;
+	}
+	return angReasonable;
+}
+#line 1139
+
 //-----------------------------------------------------------------------------
 // Purpose: My physics object has been updated, react or extract data
 //-----------------------------------------------------------------------------
@@ -1156,35 +1183,29 @@ void CBaseEntity::VPhysicsUpdate( IPhysicsObject *pPhysics )
 
 			pPhysics->GetPosition( &origin, &angles );
 
-			if ( !IsEntityQAngleReasonable( angles ) )
+			Vector vecPosition = origin;
+			origin = GetReasonablePosition( origin );
+			angles = GetReasonableAngles( angles );
+			if ( vecPosition != origin )
 			{
-				if ( CheckEmitReasonablePhysicsSpew() )
-				{
-					Warning( "Ignoring bogus angles (%f,%f,%f) from vphysics! (entity %s)\n", angles.x, angles.y, angles.z, GetDebugName() );
-				}
-				angles = vec3_angle;
+#ifdef CLIENT_DLL
+				DevWarning( "Client-side entity detected outside valid bounds. Removing. Original Position (%f, %f, %f) vs. Reasonable (%f, %f, %f).\n",
+#else
+				DevWarning( "Server-side entity detected outside valid bounds. Removing. Original Position (%f, %f, %f) vs. Reasonable (%f, %f, %f).\n",
+#endif
+					vecPosition.x, vecPosition.y, vecPosition.z, origin.x, origin.y, origin.z );
+#ifndef CLIENT_DLL
+				UTIL_Remove( this );
+#endif
 			}
+
 #ifndef CLIENT_DLL 
-			Vector prevOrigin = GetAbsOrigin();
+			Vector prevOrigin = GetReasonablePosition( GetAbsOrigin() );
 #endif
 
-			if ( IsEntityPositionReasonable( origin ) )
-			{
-				SetAbsOrigin( origin );
-			}
-			else
-			{
-				if ( CheckEmitReasonablePhysicsSpew() )
-				{
-					Warning( "Ignoring unreasonable position (%f,%f,%f) from vphysics! (entity %s)\n", origin.x, origin.y, origin.z, GetDebugName() );
-				}
-			}
-
-			for ( int i = 0; i < 3; ++i )
-			{
-				angles[ i ] = AngleNormalize( angles[ i ] );
-			}
+			SetAbsOrigin( origin );
 			SetAbsAngles( angles );
+#line 1188
 
 			// Interactive debris converts back to debris when it comes to rest
 			if ( pPhysics->IsAsleep() && GetCollisionGroup() == COLLISION_GROUP_INTERACTIVE_DEBRIS )

@@ -213,7 +213,7 @@ void VerifySequenceIndex( CStudioHdr *pstudiohdr )
 		return;
 	}
 
-	if( pstudiohdr->GetActivityListVersion( ) != g_nActivityListVersion )
+	if( pstudiohdr->GetActivityListVersion( ) < g_nActivityListVersion )
 	{
 		// this model's sequences have not yet been indexed by activity
 		IndexModelSequences( pstudiohdr );
@@ -229,6 +229,12 @@ bool IsInPrediction()
 int SelectWeightedSequence( CStudioHdr *pstudiohdr, int activity, int curSequence )
 {
 	VPROF( "SelectWeightedSequence" );
+#ifdef CLIENT_DLL
+	VPROF_INCREMENT_COUNTER( "Client SelectWeightedSequence", 1 );
+#else // ifdef GAME_DLL
+	VPROF_INCREMENT_COUNTER( "Server SelectWeightedSequence", 1 );
+#endif
+#line 232
 
 	if (! pstudiohdr)
 		return 0;
@@ -237,6 +243,13 @@ int SelectWeightedSequence( CStudioHdr *pstudiohdr, int activity, int curSequenc
 		return 0;
 
 	VerifySequenceIndex( pstudiohdr );
+
+	int numSeq = pstudiohdr->GetNumSeq();
+	if ( numSeq == 1 )
+	{
+		return ( GetSequenceActivity( pstudiohdr, 0, NULL ) == activity ) ? 0 : ACTIVITY_NOT_AVAILABLE;
+	}
+#line 240
 
 #if STUDIO_SEQUENCE_ACTIVITY_LOOKUPS_ARE_SLOW
 	int weighttotal = 0;
@@ -279,6 +292,27 @@ int SelectWeightedSequence( CStudioHdr *pstudiohdr, int activity, int curSequenc
 // sequence having a number of spaces corresponding to its weight.
 int CStudioHdr::CActivityToSequenceMapping::SelectWeightedSequence( CStudioHdr *pstudiohdr, int activity, int curSequence )
 {
+	// is the current sequence appropriate?
+	if (curSequence >= 0)
+	{
+		mstudioseqdesc_t &seqdesc = pstudiohdr->pSeqdesc( curSequence );
+
+		if (seqdesc.activity == activity && seqdesc.actweight < 0)
+			return curSequence;
+	}
+
+	if ( !pstudiohdr->SequencesAvailable() )
+	{
+		return ACTIVITY_NOT_AVAILABLE;
+	}
+
+	if ( pstudiohdr->GetNumSeq() == 1 )
+	{
+		AssertMsg( 0, "Expected single sequence case to be handled in ::SelectWeightedSequence()" );
+		return ACTIVITY_NOT_AVAILABLE;
+	}
+
+#line 282
 	if (!ValidateAgainst(pstudiohdr))
 	{
 		AssertMsg1(false, "CStudioHdr %s has changed its vmodel pointer without reinitializing its activity mapping! Now performing emergency reinitialization.", pstudiohdr->pszName());
@@ -290,15 +324,7 @@ int CStudioHdr::CActivityToSequenceMapping::SelectWeightedSequence( CStudioHdr *
 	if (!m_pSequenceTuples)
 		return ACTIVITY_NOT_AVAILABLE;
 
-	// is the current sequence appropriate?
-	if (curSequence >= 0)
-	{
-		mstudioseqdesc_t &seqdesc = pstudiohdr->pSeqdesc( curSequence );
-
-		if (seqdesc.activity == activity && seqdesc.actweight < 0)
-			return curSequence;
-	}
-
+#line 302
 	// get the data for the given activity
 	HashValueType dummy( activity, 0, 0, 0 );
 	UtlHashHandle_t handle = m_ActToSeqHash.Find(dummy);
@@ -308,17 +334,37 @@ int CStudioHdr::CActivityToSequenceMapping::SelectWeightedSequence( CStudioHdr *
 	}
 	const HashValueType * __restrict actData = &m_ActToSeqHash[handle];
 
+	AssertMsg2( actData->totalWeight > 0, "Activity %d has total weight of %d!",
+		activity, actData->totalWeight );
 	int weighttotal = actData->totalWeight;
-	// generate a random number from 0 to the total weight
-	int randomValue;
-	if ( IsInPrediction() )
+
+	// failsafe if the weight is 0: assume the artist screwed up and that the first sequence
+	// for this activity should be returned.
+	int randomValue = 0;
+	if ( actData->totalWeight <= 0 )
 	{
-		randomValue = SharedRandomInt( "SelectWeightedSequence", 0, weighttotal - 1 );
+		Warning( "Activity %s has %d sequences with a total weight of %d!", ActivityList_NameForIndex(activity), actData->count, actData->totalWeight );
+		return (m_pSequenceTuples + actData->startingIdx)->seqnum;
+	}
+	else if ( actData->totalWeight == 1 )
+	{
+		randomValue = 0;
+#line 317
 	}
 	else
 	{
-		randomValue = RandomInt( 0, weighttotal - 1 );
+		// generate a random number from 0 to the total weight
+		if ( IsInPrediction() )
+		{
+			randomValue = SharedRandomInt( "SelectWeightedSequence", 0, weighttotal - 1 );
+		}
+		else
+		{
+			randomValue = RandomInt( 0, weighttotal - 1 );
+		}
 	}
+
+#line 322
 
 	// chug through the entries in the list (they are sequential therefore cache-coherent)
 	// until we run out of random juice

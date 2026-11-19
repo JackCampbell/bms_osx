@@ -2468,6 +2468,14 @@ class CLogicAutosave : public CLogicalEntity
 {
 	DECLARE_CLASS( CLogicAutosave, CLogicalEntity );
 
+public:
+	virtual void Spawn( void )
+	{
+		BaseClass::Spawn();
+		PrecacheScriptSound( "Player.Dev.Savesound" );
+	}
+
+#line 2346
 protected:
 	// Inputs
 	void InputSave( inputdata_t &inputdata );
