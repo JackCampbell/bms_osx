@@ -41,8 +41,11 @@ struct NRPerfStats_t
 {
 	NRPerfStats_t( const char *pszName ) : m_flLast( 0.0f ), m_flAvg( 0.0f ), m_flAccum( 0.0f ), m_nCount( 0 )
 	{
-		m_flLast = m_flAvg = m_flAccum = 0.0f;
-		m_Timer.m_flStart = m_Timer.m_flEnd = 0.0f;
+		m_flLast = 0.0f;
+		m_flAvg = 0.0f;
+		m_flAccum = 0.0f;
+		m_Timer.m_flStart = 0.0f;
+		m_Timer.m_flEnd = 0.0f;
 		m_nCount = 0;
 		V_strcpy( m_szName, pszName );
 	}
@@ -529,13 +532,17 @@ public:
 	// Light editor: spheres around the selected lights and xog volumes
 	void	DrawEditorSelection( const CViewSetup &view, bool bDraw, int nPass );
 
+	// Per-frame light updates (0x689e80, called by the view render)
+	void	UpdatePerFrame( const CViewSetup &view );
+
 private:
 	friend class CNewPostProcess;
 
 	void	SetupRendererCaps();
 	void	UpdateDebugLights();
 	bool	SetupDeferredLighting();
-	void	UpdateSpotLights();
+	void	UpdatePointLights( const CViewSetup &view );
+	void	UpdateSpotLights( const CViewSetup &view );
 	void	SetupShadowAtlas();
 	void	ComputeShadowSlotRects();
 	void	InitCustomRenderTargets( IMaterialSystem *pMaterialSystem );

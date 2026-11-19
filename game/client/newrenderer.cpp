@@ -15,6 +15,7 @@
 #include "tier2/tier2.h"
 #include "filesystem.h"
 #include "mathlib/camera.h"
+#include "tier0/vprof.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -2353,7 +2354,7 @@ void CNewRenderer::ClearSecondaryGBufferTargets()
 	pRenderContext->PopRenderTargetAndViewport();
 }
 
-void CNewRenderer::UpdateSpotLights()
+void CNewRenderer::UpdateSpotLights( const CViewSetup &view )
 {
 	static ConVarRef nr_debug_force_lightstyle( "nr_debug_force_lightstyle" );
 	static Vector s_vecUnit( 1.0f, 1.0f, 1.0f );
@@ -2663,4 +2664,67 @@ void CNewRenderer::UpdateSpotLights()
 			}
 		}
 	}
+}
+
+void CNewRenderer::UpdatePerFrame( const CViewSetup &view )
+{
+	VPROF_BUDGET( "CNewRenderer::UpdatePerFrame", "DEFERRED_LIGHTS" );
+
+	static ConVarRef r_gbuffer_disable( "r_gbuffer_disable" );
+	if ( !m_bUnknown40c || r_gbuffer_disable.GetBool() )
+		return;
+
+	switch ( nr_allow_hammer_nerfs_4ways.GetInt() )
+	{
+	case 1:
+		m_bUnknown01c[0] = m_nNerf4Ways > 0;
+		break;
+	case 2:
+		m_bUnknown01c[0] = true;
+		break;
+	default:
+		m_bUnknown01c[0] = false;
+		break;
+	}
+
+	switch ( nr_allow_hammer_nerfs.GetInt() )
+	{
+	case 1:
+		m_bUnknown01c[1] = m_nGbufferOnSecondaryCams > 0;
+		m_bUnknown01c[2] = m_nGbufferOnRefractions != 0;
+		m_bUnknown01c[3] = m_nGbufferOnReflections != 0;
+		break;
+	case 2:
+		m_bUnknown01c[1] = true;
+		m_bUnknown01c[2] = true;
+		m_bUnknown01c[3] = true;
+		break;
+	default:
+		m_bUnknown01c[1] = false;
+		m_bUnknown01c[2] = false;
+		m_bUnknown01c[3] = false;
+		break;
+	}
+
+	if ( m_bUnknown424 )
+	{
+		m_bUnknown425 = !m_bUnknown01c[1];
+		m_bUnknown427 = !m_bUnknown01c[2] && nr_gbuffer_for_refraction_enabled.GetBool();
+		m_bUnknown426 = !m_bUnknown01c[3] && nr_gbuffer_for_reflection_enabled.GetBool();
+	}
+	else
+	{
+		m_bUnknown425 = false;
+		m_bUnknown426 = false;
+		m_bUnknown427 = false;
+	}
+
+	static ConVarRef nr_fps_spam( "nr_fps_spam" );
+	static NRPerfStats_t s_Stats( "DefLights UpdatePerFrame" );
+	s_Stats.Start();
+	UpdatePointLights( view );
+	UpdateSpotLights( view );
+	s_Stats.End();
+	if ( nr_fps_spam.GetInt() > 0 )
+		DevMsg( " %s - ms : %g  Avg: %g \n", s_Stats.m_szName, s_Stats.m_flLast, s_Stats.m_flAvg );
 }
