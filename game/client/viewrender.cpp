@@ -6692,7 +6692,11 @@ void CBaseWorldView::DrawExecute( float waterHeight, view_id_t viewID, float wat
 			if ( m_DelayedRefracts.Count() > 0 )
 			{
 				if ( m_bUnknownFlags[6] )
+				{
+					if ( m_bUnknownFlags[9] )
+						g_NewPostProcess.DrawLensflares( *this );
 					g_NewPostProcess.Render( *this, m_bUnknownFlags );
+				}
 				bPostProcessed = true;
 			}
 
@@ -6720,7 +6724,11 @@ void CBaseWorldView::DrawExecute( float waterHeight, view_id_t viewID, float wat
 		}
 
 		if ( m_bUnknownFlags[6] )
+		{
+			if ( m_bUnknownFlags[9] )
+				g_NewPostProcess.DrawLensflares( *this );
 			g_NewPostProcess.Render( *this, m_bUnknownFlags );
+		}
 	}
 
 	if ( nrdf_pp_debug.GetBool() )

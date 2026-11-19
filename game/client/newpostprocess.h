@@ -57,6 +57,7 @@ public:
 	void RemoveGodRaysSpot( newGodRaysSpot_t *pRays );
 	void AddLensflare( C_Lensflare *pFlare );
 	void RemoveLensflare( C_Lensflare *pFlare );
+	void DrawLensflares( const CViewSetup &view );
 
 	void SetXogGlobal( C_NewXogGlobal *pXog );
 	void SetXogSkyOnly( C_NewXogGlobal *pXog );
