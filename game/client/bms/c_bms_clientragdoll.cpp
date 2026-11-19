@@ -80,12 +80,12 @@ static inline bool IsReasonableVector( const Vector &vec )
 	return vec.IsValid() & ( vec != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) );
 }
 
-static inline float ClampCoord( float flValue )
+static inline void ClampCoord( float &flValue )
 {
 	if ( !IsFinite( flValue ) )
-		return -RAGDOLL_MAX_COORD;
-
-	return clamp( flValue, -RAGDOLL_MAX_COORD, RAGDOLL_MAX_COORD );
+		flValue = -RAGDOLL_MAX_COORD;
+	else
+		flValue = MAX( MIN( flValue, RAGDOLL_MAX_COORD ), -RAGDOLL_MAX_COORD );
 }
 
 static inline Vector ClampVectorLength( const Vector &vec, float flMaxLength )
@@ -128,7 +128,7 @@ void C_BlackMesaClientRagdoll::OnRestore( void )
 	Vector vecReasonable = vecPosition;
 	for ( int i = 0; i < 3; i++ )
 	{
-		vecReasonable[i] = ClampCoord( vecReasonable[i] );
+		ClampCoord( vecReasonable[i] );
 	}
 
 	if ( vecReasonable != vecPosition )
@@ -364,13 +364,13 @@ void C_BlackMesaClientRagdoll::ImpactTrace( trace_t *pTrace, float flDamage, int
 		Vector vecStart = pTrace->startpos;
 		for ( int i = 0; i < 3; i++ )
 		{
-			vecStart[i] = ClampCoord( vecStart[i] );
+			ClampCoord( vecStart[i] );
 		}
 
 		Vector vecEnd = pTrace->endpos;
 		for ( int i = 0; i < 3; i++ )
 		{
-			vecEnd[i] = ClampCoord( vecEnd[i] );
+			ClampCoord( vecEnd[i] );
 		}
 
 		dir = vecEnd - vecStart;
@@ -382,9 +382,9 @@ void C_BlackMesaClientRagdoll::ImpactTrace( trace_t *pTrace, float flDamage, int
 		else
 		{
 			VectorMA( vecStart, pTrace->fraction, dir, hitpos );
-			hitpos.x = ClampCoord( hitpos.x );
-			hitpos.y = ClampCoord( hitpos.y );
-			hitpos.z = ClampCoord( hitpos.z );
+			ClampCoord( hitpos.x );
+			ClampCoord( hitpos.y );
+			ClampCoord( hitpos.z );
 		}
 
 		float flMinForce = RandomFloat( 1024.0f, 2048.0f );
