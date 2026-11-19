@@ -725,7 +725,7 @@ CBlackMesaPlayer::CBlackMesaPlayer() : BaseClass(),
 {
 	m_bIsSprinting = false;
 	if ( !m_bSprintEnabled )
-		m_bSprintEnabled = true;
+		m_bSprintEnabled.GetForModify() = true;
 	m_hLadder = NULL;
 	m_iSpawnCounter = 0;
 	if ( !m_bFlashlightEnabled )
@@ -787,9 +787,10 @@ CBlackMesaPlayer::CBlackMesaPlayer() : BaseClass(),
 		m_flCharacterFlexData.Set( i, 0.0f );
 	}
 
+	PlayerPersistentData_t &persistentData = m_persistentData;
 	for ( int i = 0; i < MAX_WEAPONS; i++ )
 	{
-		m_persistentData.m_bPlayedWeaponPickup[i] = false;
+		persistentData.m_bPlayedWeaponPickup[i] = false;
 	}
 
 	m_hAutoAimTarget = NULL;
