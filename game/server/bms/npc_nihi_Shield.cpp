@@ -467,7 +467,7 @@ void CPropNihilanthShield::MahThink( void )
 	int nNewCount = 0;
 	for ( int i = 0; i < m_nImpactCount; i++ )
 	{
-		float flFactor = clamp( m_arrImpactFactor[i] - m_fHealingBoost * 0.1f * sk_nihi_shield_impact_recovery_rate.GetFloat(), 0.0f, 1.32f );
+		float flFactor = clamp( m_arrImpactFactor[i] - sk_nihi_shield_impact_recovery_rate.GetFloat() * ( m_fHealingBoost * 0.1f ), 0.0f, 1.32f );
 		if ( flFactor > 0.0f )
 		{
 			arrFactors[nNewCount] = flFactor;
@@ -694,7 +694,38 @@ void CNihilanth_Shield_Front::MahThink( void )
 	switch ( m_tMyState )
 	{
 	case 0:
-		if ( gpGlobals->curtime <= m_fTimeToDie[0] )
+		if ( gpGlobals->curtime > m_fTimeToDie[0] )
+		{
+			int nCount = m_nImpactCount;
+			for ( int i = 0; i < nCount; i++ )
+			{
+				CreateABall( m_arrImpactDmgType[i] == 1, m_arrImpactDmg[i], m_arrImpactPoints[i] );
+			}
+
+			m_tMyState = 1;
+			m_fTimeToPrepToFire = m_fTimeToDie[1];
+			m_fTimeToDie[1] += gpGlobals->curtime;
+
+			color32 colNormal;
+			UTIL_StringToColor32( &colNormal, sk_nihi_vs_col_normal.GetString() );
+			m_tShieldColor = colNormal;
+			color32 colPrepToFire;
+			UTIL_StringToColor32( &colPrepToFire, sk_nihi_vs_col_prep_to_fire.GetString() );
+			m_tShieldColorFire = colPrepToFire;
+
+			m_fColImpactDelta = 0.0f;
+			m_bPrepToFire = true;
+			m_fPrepToFireRadius = 0.0f;
+
+			for ( int i = 0; i < m_listBallz.Count(); i++ )
+			{
+				m_listBallz[i]->m_fSuckSpeed = m_listBallz[i]->m_fMYLocalPosDist / m_fTimeToPrepToFire * 0.25f;
+			}
+
+			ResetSequence( m_nSpinLoopSequence );
+			m_flPlaybackRate = 1.0f;
+		}
+		else
 		{
 			color32 colNormal, colImpact;
 			UTIL_StringToColor32( &colNormal, sk_nihi_vs_col_normal.GetString() );
@@ -754,35 +785,6 @@ void CNihilanth_Shield_Front::MahThink( void )
 				m_nImpactCount = nNewCount;
 			}
 		}
-		else
-		{
-			for ( int i = 0; i < m_nImpactCount; i++ )
-			{
-				CreateABall( m_arrImpactDmgType[i] == 1, m_arrImpactDmg[i], m_arrImpactPoints[i] );
-			}
-
-			m_tMyState = 1;
-			m_fTimeToPrepToFire = m_fTimeToDie[1];
-			m_fTimeToDie[1] += gpGlobals->curtime;
-
-			color32 color;
-			UTIL_StringToColor32( &color, sk_nihi_vs_col_normal.GetString() );
-			m_tShieldColor = color;
-			UTIL_StringToColor32( &color, sk_nihi_vs_col_prep_to_fire.GetString() );
-			m_tShieldColorFire = color;
-
-			m_fColImpactDelta = 0.0f;
-			m_bPrepToFire = true;
-			m_fPrepToFireRadius = 0.0f;
-
-			for ( int i = 0; i < m_listBallz.Count(); i++ )
-			{
-				m_listBallz[i]->m_fSuckSpeed = m_listBallz[i]->m_fMYLocalPosDist / m_fTimeToPrepToFire * 0.25f;
-			}
-
-			ResetSequence( m_nSpinLoopSequence );
-			m_flPlaybackRate = 1.0f;
-		}
 		break;
 
 	case 1:
@@ -810,20 +812,20 @@ void CNihilanth_Shield_Front::MahThink( void )
 		break;
 
 	case 2:
-		if ( gpGlobals->curtime <= m_fTimeToDie[2] )
-		{
-			ReleaseBallz( m_nBallzPerSec );
-		}
-		else
+		if ( gpGlobals->curtime > m_fTimeToDie[2] )
 		{
 			m_tMyState = 3;
 			m_fTimeToDie[3] += gpGlobals->curtime;
 			ReleaseBallz( 9000 );
 		}
+		else
+		{
+			ReleaseBallz( m_nBallzPerSec );
+		}
 		break;
 
 	case 3:
-		if ( gpGlobals->curtime > m_fTimeToDie[3] )
+		if ( gpGlobals->curtime > m_fTimeToDie[2] )
 		{
 			m_pGaurdedEntity->myParams.NotifyAttackInternal( NIHI_WT_VORTEXSHIELD, false );
 			m_pGaurdedEntity->m_bVortexSpawned = false;
