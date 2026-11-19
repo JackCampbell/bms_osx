@@ -21,6 +21,11 @@ public:
 	DECLARE_CLASS( CFuncTOWMP, CFuncTank );
 	DECLARE_DATADESC();
 
+	CFuncTOWMP()
+	{
+		m_bMissileLoaded = true;
+	}
+
 	virtual void OnStartControlled()
 	{
 		EmitSound( "func_tow.Deploy" );

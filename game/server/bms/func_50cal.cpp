@@ -38,6 +38,11 @@ public:
 	DECLARE_CLASS( CFunc50Cal, CFuncTank );
 	DECLARE_DATADESC();
 
+	CFunc50Cal()
+	{
+		m_spread = 2;
+	}
+
 	virtual void MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int iTracerType );
 	void InputStopFiring( inputdata_t &inputdata );
 	virtual void OnStartControlled();
