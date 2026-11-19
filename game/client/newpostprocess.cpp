@@ -11,6 +11,7 @@
 #include "c_newxog.h"
 #include "view_shared.h"
 #include "iviewrender.h"
+#include "viewrender.h"
 #include "gamerules.h"
 #include "bms_weapon_base.h"
 #include "materialsystem/imaterialsystem.h"
@@ -1192,8 +1193,7 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 	static NRPerfStats_t s_Stats( "postprocess" );
 	s_Stats.Start();
 
-	// CViewRender + 0x6cc: crossbow scope drawn this frame (not in viewrender.h yet)
-	IViewRender *pView = ::view;
+	CViewRender *pView = CViewRender::GetMainView();
 
 	if ( !m_bUnknown330 || np_quality.GetInt() <= 0 )
 	{
@@ -1209,7 +1209,7 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 			}
 		}
 		if ( pView )
-			*( (bool *)pView + 0x6cc ) = bScope;
+			pView->SetScopePostProcessActive( bScope );
 		return;
 	}
 
@@ -1627,7 +1627,7 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 		}
 
 		if ( pView )
-			*( (bool *)pView + 0x6cc ) = bScope;
+			pView->SetScopePostProcessActive( bScope );
 	}
 
 	pRenderContext->CullMode( MATERIAL_CULLMODE_CCW );
