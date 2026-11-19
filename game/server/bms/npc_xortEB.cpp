@@ -146,6 +146,8 @@ extern int AE_VORTIGAUNT_START_DISPEL;
 extern int AE_VORTIGAUNT_ACCEL_DISPEL;
 extern int AE_VORTIGAUNT_DISPEL;
 extern int ACT_VORTIGAUNT_DISPEL;
+extern ConVar sk_alien_slave_viewpunch_claw_left;
+extern ConVar sk_alien_slave_viewpunch_claw_right;
 
 // defined in npc_xort.cpp
 extern int AE_VORTIGAUNT_START_HEAL_GLOW;
@@ -1994,7 +1996,99 @@ void CNPC_XortEB::Event_Killed( const CTakeDamageInfo &info )
 
 void CNPC_XortEB::HandleAnimEvent( animevent_t *pEvent )
 {
-	BaseClass::HandleAnimEvent( pEvent );
+	int nEvent = pEvent->Event();
+
+	if ( nEvent == AE_VORTIGAUNT_CLAW_LEFT || nEvent == AE_VORTIGAUNT_CLAW_RIGHT )
+	{
+		CBaseEntity *pHurt = CheckTraceHullAttack( sk_xorteb_claw_range.GetFloat(), Vector( -20, -20, -20 ), Vector( 20, 20, 20 ), sk_xorteb_dmg_claw.GetFloat(), DMG_SLASH );
+		if ( pHurt )
+		{
+			CTakeDamageInfo info( this, this, sk_xorteb_dmg_claw.GetFloat(), DMG_SLASH );
+			CalculateMeleeDamageForce( &info, GetAbsVelocity(), pHurt->GetAbsOrigin() );
+			pHurt->TakeDamage( info );
+
+			if ( pHurt->IsPlayer() )
+			{
+				pHurt->ViewPunch( UTIL_QAngleFromConVar( ( nEvent == AE_VORTIGAUNT_CLAW_LEFT ) ? sk_alien_slave_viewpunch_claw_left : sk_alien_slave_viewpunch_claw_right ) );
+			}
+		}
+	}
+	else if ( nEvent == AE_VORTIGAUNT_ZAP_POWERUP )
+	{
+		m_flPlaybackRate = 1.0f;
+
+		EntityMessageBegin( this, true );
+			WRITE_BYTE( 0 );
+			WRITE_LONG( entindex() );
+		MessageEnd();
+
+		CSoundParameters params;
+		if ( GetParametersForSound( "NPC_Vortigaunt.ZapPowerup", params, NULL ) )
+		{
+			EmitSound_t ep( params );
+			ep.m_nPitch = 150;
+
+			CPASAttenuationFilter filter( this );
+			EmitSound( filter, entindex(), ep );
+		}
+	}
+	else if ( nEvent == AE_VORTIGAUNT_ZAP_SHOOT )
+	{
+		StopLoopingSounds();
+		ZapBeam();
+	}
+	else if ( nEvent == AE_VORTIGAUNT_ZAP_DONE )
+	{
+		StopLoopingSounds();
+	}
+	else if ( nEvent == AE_VORTIGAUNT_SWING_SOUND )
+	{
+		EmitSound( "NPC_Vortigaunt.Swing" );
+	}
+	else if ( nEvent == AE_VORTIGAUNT_SHOOT_SOUNDSTART )
+	{
+		CSoundParameters params;
+		if ( GetParametersForSound( "NPC_Vortigaunt.StartShootLoop", params, NULL ) )
+		{
+			EmitSound_t ep( params );
+			ep.m_nPitch = 150;
+
+			CPASAttenuationFilter filter( this );
+			EmitSound( filter, entindex(), ep );
+		}
+	}
+	else if ( nEvent == AE_NPC_LEFTFOOT )
+	{
+		EmitSound( "NPC_Vortigaunt.FootstepLeft", pEvent->eventtime );
+	}
+	else if ( nEvent == AE_NPC_RIGHTFOOT )
+	{
+		EmitSound( "NPC_Vortigaunt.FootstepRight", pEvent->eventtime );
+	}
+	else if ( nEvent == AE_VORTIGAUNT_START_DISPEL )
+	{
+		CSoundParameters params;
+		if ( GetParametersForSound( "NPC_Vortigaunt.DispelImpact", params, NULL ) )
+		{
+			CPASAttenuationFilter filter( this );
+
+			EmitSound_t ep( params );
+			ep.m_nChannel = CHAN_BODY;
+			EmitSound( filter, entindex(), ep );
+		}
+	}
+	else if ( nEvent == AE_VORTIGAUNT_ACCEL_DISPEL || nEvent == AE_VORTIGAUNT_START_HEAL_GLOW )
+	{
+	}
+	else if ( nEvent == AE_VORTIGAUNT_DISPEL )
+	{
+		DispelAttack();
+		StopLoopingSounds();
+	}
+	else
+	{
+		BaseClass::HandleAnimEvent( pEvent );
+	}
 }
 
 int CNPC_XortEB::TranslateSchedule( int scheduleType )
