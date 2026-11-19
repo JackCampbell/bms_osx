@@ -26,7 +26,7 @@ index 72fa4538..c8933a46 100644
  
  // Use this when you're not using a CNetworkVar to represent the data you're sending.
 diff --git a/public/networkvar.h b/public/networkvar.h
-index 1bebb9d0..d933e32c 100644
+index 1bebb9d0..7208da7b 100644
 --- a/public/networkvar.h
 +++ b/public/networkvar.h
 @@ -192,8 +192,16 @@ template<typename T>
@@ -47,12 +47,144 @@ index 1bebb9d0..d933e32c 100644
  {
  public:
  	inline CNetworkVarBase()
-@@ -319,9 +327,19 @@ protected:
+@@ -201,18 +209,18 @@ public:
+ 	}
+ 
+ 	template< class C >
+-	const Type& operator=( const C &val ) 
++	FORCEINLINE const Type& operator=( const C &val ) 
+ 	{ 
+ 		return Set( ( const Type )val ); 
+ 	}
+ 	
+ 	template< class C >
+-	const Type& operator=( const CNetworkVarBase< C, Changer > &val ) 
++	FORCEINLINE const Type& operator=( const CNetworkVarBase< C, Changer > &val ) 
+ 	{ 
+ 		return Set( ( const Type )val.m_Value ); 
+ 	}
+ 	
+-	const Type& Set( const Type &val )
++	FORCEINLINE const Type& Set( const Type &val )
+ 	{
+ 		if ( m_Value != val )
+ 		{
+@@ -222,66 +230,66 @@ public:
+ 		return m_Value;
+ 	}
+ 	
+-	Type& GetForModify()
++	FORCEINLINE Type& GetForModify()
+ 	{
+ 		NetworkStateChanged();
+ 		return m_Value;
+ 	}
+ 
+ 	template< class C >
+-	const Type& operator+=( const C &val ) 
++	FORCEINLINE const Type& operator+=( const C &val ) 
+ 	{
+ 		return Set( m_Value + ( const Type )val ); 
+ 	}
+ 
+ 	template< class C >
+-	const Type& operator-=( const C &val ) 
++	FORCEINLINE const Type& operator-=( const C &val ) 
+ 	{
+ 		return Set( m_Value - ( const Type )val ); 
+ 	}
+ 	
+ 	template< class C >
+-	const Type& operator/=( const C &val ) 
++	FORCEINLINE const Type& operator/=( const C &val ) 
+ 	{
+ 		return Set( m_Value / ( const Type )val ); 
+ 	}
+ 	
+ 	template< class C >
+-	const Type& operator*=( const C &val ) 
++	FORCEINLINE const Type& operator*=( const C &val ) 
+ 	{
+ 		return Set( m_Value * ( const Type )val ); 
+ 	}
+ 	
+ 	template< class C >
+-	const Type& operator^=( const C &val ) 
++	FORCEINLINE const Type& operator^=( const C &val ) 
+ 	{
+ 		return Set( m_Value ^ ( const Type )val ); 
+ 	}
+ 
+ 	template< class C >
+-	const Type& operator|=( const C &val ) 
++	FORCEINLINE const Type& operator|=( const C &val ) 
+ 	{
+ 		return Set( m_Value | ( const Type )val ); 
+ 	}
+ 
+-	const Type& operator++()
++	FORCEINLINE const Type& operator++()
+ 	{
+ 		return (*this += 1);
+ 	}
+ 
+-	Type operator--()
++	FORCEINLINE Type operator--()
+ 	{
+ 		return (*this -= 1);
+ 	}
+ 	
+-	Type operator++( int ) // postfix version..
++	FORCEINLINE Type operator++( int ) // postfix version..
+ 	{
+ 		Type val = m_Value;
+ 		(*this += 1);
+ 		return val;
+ 	}
+ 
+-	Type operator--( int ) // postfix version..
++	FORCEINLINE Type operator--( int ) // postfix version..
+ 	{
+ 		Type val = m_Value;
+ 		(*this -= 1);
+@@ -292,22 +300,22 @@ public:
+ 	// CNetworkVarBase<unsigned char> = 0x1
+ 	// (it warns about converting from an int to an unsigned char).
+ 	template< class C >
+-	const Type& operator&=( const C &val ) 
++	FORCEINLINE const Type& operator&=( const C &val ) 
+ 	{	
+ 		return Set( m_Value & ( const Type )val ); 
+ 	}
+ 
+-	operator const Type&() const 
++	FORCEINLINE operator const Type&() const 
+ 	{
+ 		return m_Value; 
+ 	}
+ 	
+-	const Type& Get() const 
++	FORCEINLINE const Type& Get() const 
+ 	{
+ 		return m_Value; 
+ 	}
+ 	
+-	const Type* operator->() const 
++	FORCEINLINE const Type* operator->() const 
+ 	{
+ 		return &m_Value; 
+ 	}
+@@ -315,13 +323,23 @@ public:
+ 	Type m_Value;
+ 
+ protected:
+-	inline void NetworkStateChanged()
++	FORCEINLINE void NetworkStateChanged()
  	{
  		Changer::NetworkStateChanged( this );
  	}
 +
-+	inline void NetworkStateChanged( void *pVar )
++	FORCEINLINE void NetworkStateChanged( void *pVar )
 +	{
 +		Changer::NetworkStateChanged( this, pVar );
 +	}
