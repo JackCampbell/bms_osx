@@ -1287,7 +1287,9 @@ compares or stores 0x766 at every use: GameUI.so's two
 save code and no 0x766. Engine host_saverestore.o (tree `m`, engine-r3
 0f008080): 165 / 177 named exact either way (`SaveReadHeader` 997 -> 1005 B,
 retail 1104, and `SaveGameSlot` still differ elsewhere); the immediates now
-match retail.
+match retail. No game code includes `savegame_version.h` (bms-server-r2,
+bms-cb-world-r2); server_srv's two `$0x766` are a string plus 1894 passed as
+assert line numbers (0x287663, 0x424662), not the save version.
 
 ### 74. ToGL `D3DFORMAT`: CS:GO's appended formats plus one at 0x27
 
@@ -1305,6 +1307,144 @@ No existing enumerator changes value and no Linux code uses the new names
 yet (shaderapidx9's `D3DFMT_D24FS8` uses are `_X360`-only), so nothing
 recompiles differently; bms-render-r2 measures libtogl `CreateTexture`
 (retail 0x2c430, 815 vs 927 B) when it writes the depth/stencil format lists.
+
+### 75. `common/studiobyteswap.cpp` against datacache_srv: no source change
+
+Coordinator task (bms-tier-r3 ranks datacache's unmatched bytes at 46 KB,
+mostly this file). Compiled from this branch (pristine leak file plus the
+`Vertex_t` datadesc of (39)) with the datacache_srv compile line, i386 image
+(variant `sbI`; the amd64 image gives the same functions):
+studiobyteswap.o 170 / 174 named exact, 32,801 / 71,546 retail bytes. The
+emitted function set is retail's exactly; the four misses hold 38.7 KB:
+
+| function | retail B | ours B | cause |
+|---|---|---|---|
+| `ByteswapMDLFile` | 31,055 | 31,055 | one forward `jmp` (+0x1c2a, target 0x21 ahead) is 2 bytes in ours and 5 in retail; the next block's alignment padding absorbs it (`nop` vs a 4-byte nop). Same in both scout images: assembler, not source (bms-render-r2 saw the same in `CommitUserClipPlanes`) |
+| `ProcessMDLFields` | 3,913 | 3,821 | same call structure; retail calls one more `SrcNative<int>` out of line in the anim-desc block and one fewer in each late flex/IK loop (per-site inline choice) |
+| `ByteswapIKRules` | 2,398 | 2,478 | one `SrcNative<int>` inlined in ours, called in retail |
+| `ByteswapVVD` | 1,336 | 1,391 | the tangent block's second `SET_INDEX_POINTERS` `SrcNative` inlined in ours (two sites hit the limit, retail three) |
+
+The last three are the unit inline budget: ours starts at 11,647 size units
+(cap about 15,141; ends at 14,965) and `-fdump-ipa-inline-details` rejects
+the `SrcNative` edges with "inline-unit-growth limit reached". With
+`--param inline-unit-growth=29` `ByteswapVVD` and `ByteswapIKRules` become
+exact with no losses (172 / 174, 36,535 B); at 28 `ByteswapANIFile` and
+`ByteswapAnimData` are lost. So retail's starting unit is about 1 % (some
+90 units) smaller. Not found yet: the emitted set matches, the file is the
+leak's, and the extra size must be in functions that disappear after
+inlining. GCC 4.8 keeps vtables of header classes with inline virtuals in
+the unit until after inlining (IPhysics* destructors from
+`vphysics_interface.h`, `CValidatableThread`, `CDefaultUniformRandomStream`,
+`IBaseInterface`), so their bodies count; removing
+`CDefaultUniformRandomStream` entirely (or the `bytematch` form without
+`VSTDLIB_CLASS`) changes nothing, and retail vphysics_srv has the same
+inline IPhysics* destructors (D0/D1 for all nine interfaces). tier0's
+`CValidatableThread` is ruled out too (bms-tier-r3 f36a55fa,
+`requests/tier-note-cvalidatablethread.md`): unreferenced, so it never enters
+the call graph, and retail tier0 has no trace of it. The missing ~1 % has to
+be in code the file references. `ByteswapMDLFile`'s jump is not a source
+difference: see (78).
+`headers/fnalign.py` is the aligned instruction diff used here.
+
+### 76. `vgui::ListViewPanel` single-selection mode, `CCvarSlider::SetupSlider` without the ConVar clamp
+
+bms-ui-r2 db809a81: `ui-listviewpanel-bms` (blob fdf6a8dd) adds Crowbar's
+`SetSingleSelectionMode( bool )` / `IsSingleSelectionMode()` right after
+`SetSingleSelectedItem` (retail GameUI slots 234/235), an `ApplySettings`
+override and `bool m_bSingleSelectionMode` (0x1d8, retail size 0x1dc); the
+bodies are in bms-ui-r2's `ListViewPanel.cpp`, so the two land together.
+`ui-cvarslider-bms` (blob eeb287c4): retail `CCvarSlider::SetupSlider`
+(GameUI 0x1add90, 295 B) has no `ConVarRef` min/max clamp. Measured in tree
+`u` (detached bms-ui-r2 db809a81, its `GameUI_linux32.mak`) against GameUI.so
+with the r3 map: `cvarslider.o` 36 -> 40 / 42 exact, +4 -0 (`SetupSlider`,
+`ApplySettings`, both constructors); `ListViewPanel.o` with the header
+67 / 73 named exact (only the "after" side compiles with bms-ui-r2's
+sources). The rebased `ui-matsys-controls-bms` (blob 37af2522) is already in
+from (66).
+
+### 77. Particles: bare asserts in `GetM128AttributePtrForWrite`, `IsUsingInterpolatedRendering`
+
+bms-tier-r3: `tier-particles-m128-write-no-hushasserts` (c8d0fe38, blob
+cbc14243) drops the leak/TF2 `if ( !HushAsserts() )` guard around the
+accessor's asserts (CS:GO text, Kisak-Strike 9cec48ae). `HushAsserts` is a
+real tier0 call in release, so 30 inlined sites called it; retail has 2, both
+written in `builtin_particle_render_ops.cpp`. Requester's client build of the
+10 particles TUs against client.so (r3 map): 1661 -> 1686 / 1691 named exact,
++25 -0. `tier-particles-interpolated-rendering` (60d01ea5, blob e4a5cf2b) adds
+CS:GO's `FORCEINLINE IsUsingInterpolatedRendering()` without the `m_bFrozen`
+test (retail `CGeneralSpin::Operate` computes it); codegen-neutral until
+tier-r3 commits its operator half. Only `particles/` uses either accessor.
+
+### 78. Forward jumps encoded rel32 where rel8 reaches: a gas relaxation bug, not source
+
+Coordinator cross-lane question (studiobyteswap, gonarch, grunt melee
+`ChargeDamage`, osprey `GetAngleLimits`, barnacle `Event_Killed`, shaderapidx9
+`ResetRenderState` / `CommitUserClipPlanes`). Tools: gas 2.22 rebuilt from the
+GNU tarball with `gas-2.22-relax-trace.patch` (a native macOS build reproduces
+the scout amd64 image's `.text` byte for byte on every file tried),
+`jumprelax.py`, `brsize.py`, `tu_asm.sh` (other lanes' TUs to `.s` from a
+read-only mount).
+
+Mechanism (`write.c` `relax_frag`, identical in 2.22, 2.24, 2.26 and 2.30):
+when relaxing a forward branch whose target lies past an alignment frag (a
+different "region"), gas uses the target's address from the previous pass
+without adding this pass's growth (`stretch`) of the earlier code; it only
+corrects when the stale target falls before the start of the branch's frag.
+If it falls inside the frag's fixed part before the branch, the branch looks
+backward, and below -128 it's promoted to rel32 for good (branches never
+shrink). So with `d` the final distance and `F` the branch's offset in its
+frag (bytes since the previous relaxable branch, alignment or obstack chunk
+break), the branch goes long iff some pass has earlier-code growth in
+`( d + 128, d + F ]`. `stretch` sums the growth of everything earlier in the
+same section, i.e. all earlier functions of the TU's `.text` (each COMDAT
+function has its own section). Retail's assembler had the same behaviour; our
+builds reproduce it, just with other earlier code.
+
+| case | branch | F | d | our worst aim (pass) | ours / retail | reading |
+|---|---|---:|---:|---|---|---|
+| studiobyteswap `ByteswapMDLFile` +0x27af | `jmp .L1962` | 239 | 33 | -145 (2) | rel32 / rel32 | promoted by the bug in both |
+| studiobyteswap `ByteswapMDLFile` +0x1c2a | `jmp .L1916` | 387 | 31 | -124 (2) | rel8 / rel32 | 5 bytes short of promotion; retail's earlier `ProcessMDLFields`, `ByteswapVVD`, `ByteswapIKRules` differ in size and retail emits `ByteswapVVD` first (moving it alone doesn't flip it) |
+| gonarch `CanMoveToPoint` (weapons2 d29b7103) | `jne .L2413` | 345 | 70 | -83 (3) | rel8 / rel32 | 46 bytes short |
+| gonarch `EnemyIsRightInFrontOfMe` | `ja .L2191` | 238 | 13 | -68 (3) | rel8 / rel32 | 61 bytes short |
+| grunt melee `ChargeDamage` (npc1-r2 405aa83f) | `je .L1605` | 313 | 62 | +1 (1) | rel8 / rel32 | pass-1 growth 388 is just above the window (189, 374]: exactly "was exact until earlier functions were written" |
+| osprey `GetAngleLimits` (npc2-r2 c1991e53) | `.L1703` | 314 | | -104 | rel8 / rel8 | now exact; 25-byte margin |
+| barnacle `Event_Killed` (npc1-r2) | `je` at +127, backward `jmp` between it and its target | 6 | | | rel8 pair / rel32 pair | a coupled pair: each one long makes the other long; both-short and both-long are stable and the pass history picks one |
+| shaderapidx9 `CommitUserClipPlanes` (render-r2 0ff68f37) | `jmp .L4223` | 240 | 12 | -179 (3) | amd64 `as` rel32 = retail, i386 `as` rel8 | host-dependent, see below |
+
+Host dependence: on render-r2's 0ff68f37 `shaderapidx8.cpp` the two scout
+images' `as` (same binutils 2.22-6ubuntu1.4+srt1, 64-bit vs 32-bit host)
+produce different `.text` from one `.s`; the native 64-bit trace build matches
+the amd64 image. gas keeps frag headers and code bytes in one obstack and
+starts a new frag when a chunk fills, and `struct frag`'s size depends on the
+host's pointer width, so the hosts break frags at different code offsets,
+which changes `F`. On the current render-r2 file, studiobyteswap and gonarch
+both images agree.
+
+No source or flag change in the function fixes these: the encoding is decided
+by the growth history of the code before it. `-Wa,-a...` listings make a frag
+per line and remove the effect entirely (a quick diagnostic, not a fix).
+What works: finish and match the earlier functions of the same file, in
+retail's order; the jump follows (render-r2's `ResetRenderState` fixed itself
+that way). Lanes can check whether a one-jump miss is this with
+`jumprelax.py --func <sym> file.s` (exposed branches and their margin) and
+`brsize.py retail.so file.o <sym>`.
+
+### 79. `RENDER_GROUP_DEFERRED_LIGHTS`
+
+bms-client-r2 424ad91d (`bms-client-rendergroup-deferred-lights`, blob
+7d10bef6): retail `RENDER_GROUP_COUNT` is 15; Crowbar's deferred-lights group
+follows `RENDER_GROUP_OTHER`. Only client code uses the count
+(`CClientRenderablesList`'s arrays in `clientleafsystem.h`, the
+`viewrender.cpp` loop). Requester's overlay measurement: viewrender.o +1,
+clientleafsystem.o +1, no losses; its `DrawDeferredLights` needs it.
+
+### 80. `GPU_GBCsmData_t` constructor
+
+bms-render-r2 933bd9c2 (`render-gpucsmdata-ctor`, blob 5ca06de0): the
+`CShaderAPIDx8` constructor (retail 0x47260, 3452 B; requester's 3406 without
+it) constructs its CSM GPU data member: two bools, four floats, an identity
+matrix, then eight floats. Elsewhere in our tree the struct only appears
+behind pointers (`SetGpuCsmData`, `GetGpuCsmData`), so no other code changes.
 
 ## Not done
 
