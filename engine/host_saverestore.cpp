@@ -79,7 +79,7 @@ extern IXboxSystem *g_pXboxSystem;
 extern IBaseClientDLL *g_ClientDLL;
 
 extern ConVar	deathmatch;
-extern ConVar	skill;
+extern ConVar	skill;	extern ConVar	skill_puzzle;
 extern ConVar	save_in_memory;
 extern CGlobalVars g_ServerGlobalVariables;
 
@@ -243,7 +243,7 @@ struct GAME_HEADER
 	char	comment[80];
 	int		mapCount;		// the number of map state files in the save file.  This is usually number of maps * 3 (.hl1, .hl2, .hl3 files)
 	char	originMapName[32];
-	char	landmark[256];
+	char	landmark[256];	int		skillLevel;		int		skillPuzzleLevel;
 };
 
 struct SAVE_HEADER 
@@ -252,13 +252,13 @@ struct SAVE_HEADER
 
 	int		saveId;
 	int		version;
-	int		skillLevel;
+	int		skillLevel;		int		skillPuzzleLevel;
 	int		connectionCount;
 	int		lightStyleCount;
 	int		mapVersion;
 	float	time__USE_VCR_MODE; // This is renamed to include the __USE_VCR_MODE prefix due to a #define on win32 from the VCR mode changes
 								// The actual save games have the string "time__USE_VCR_MODE" in them
-	char	mapName[32];
+	char	mapName[96];
 	char	skyName[32];
 };
 
@@ -439,7 +439,7 @@ BEGIN_SIMPLE_DATADESC( GAME_HEADER )
 	DEFINE_ARRAY( mapName, FIELD_CHARACTER, 32 ),
 	DEFINE_ARRAY( comment, FIELD_CHARACTER, 80 ),
 	DEFINE_ARRAY( originMapName, FIELD_CHARACTER, 32 ),
-	DEFINE_ARRAY( landmark, FIELD_CHARACTER, 256 ),
+	DEFINE_ARRAY( landmark, FIELD_CHARACTER, 256 ),	DEFINE_FIELD( skillLevel, FIELD_INTEGER ),	DEFINE_FIELD( skillPuzzleLevel, FIELD_INTEGER ),
 
 END_DATADESC()
 
@@ -454,12 +454,12 @@ BEGIN_SIMPLE_DATADESC( SAVE_HEADER )
 
 //	DEFINE_FIELD( saveId, FIELD_INTEGER ),
 //	DEFINE_FIELD( version, FIELD_INTEGER ),
-	DEFINE_FIELD( skillLevel, FIELD_INTEGER ),
+	DEFINE_FIELD( skillLevel, FIELD_INTEGER ),	DEFINE_FIELD( skillPuzzleLevel, FIELD_INTEGER ),
 	DEFINE_FIELD( connectionCount, FIELD_INTEGER ),
 	DEFINE_FIELD( lightStyleCount, FIELD_INTEGER ),
 	DEFINE_FIELD( mapVersion, FIELD_INTEGER ),
 	DEFINE_FIELD( time__USE_VCR_MODE, FIELD_TIME ),
-	DEFINE_ARRAY( mapName, FIELD_CHARACTER, 32 ),
+	DEFINE_ARRAY( mapName, FIELD_CHARACTER, 96 ),
 	DEFINE_ARRAY( skyName, FIELD_CHARACTER, 32 ),
 END_DATADESC()
 
@@ -765,7 +765,7 @@ int CSaveRestore::SaveGameSlot( const char *pSaveName, const char *pSaveComment,
 		gameHeader.landmark[0] = 0;
 	}
 
-	gameHeader.mapCount = 0; // No longer used. The map packer will place the map count at the head of the compound files (toml 7/18/2007)
+	gameHeader.skillLevel = skill.GetInt();	gameHeader.skillPuzzleLevel = skill_puzzle.GetInt();	gameHeader.mapCount = 0; // No longer used. The map packer will place the map count at the head of the compound files (toml 7/18/2007)
 	serverGameDLL->SaveWriteFields( pSaveData, "GameHeader", &gameHeader, NULL, GAME_HEADER::m_DataMap.dataDesc, GAME_HEADER::m_DataMap.dataNumFields );
 	serverGameDLL->SaveGlobalState( pSaveData );
 
@@ -1321,7 +1321,7 @@ void CSaveRestore::SaveGameStateGlobals( CSaveRestoreData *pSaveData )
 	
 	// Write global data
 	header.version 			= build_number( );
-	header.skillLevel 		= skill.GetInt();	// This is created from an int even though it's a float
+	header.skillLevel 		= skill.GetInt();	header.skillPuzzleLevel	= skill_puzzle.GetInt();	// This is created from an int even though it's a float
 	header.connectionCount 	= pSaveData->levelInfo.connectionCount;
 	header.time__USE_VCR_MODE	= sv.GetTime();
 	ConVarRef skyname( "sv_skyname" );
@@ -2477,7 +2477,7 @@ int CSaveRestore::LoadGameState( char const *level, bool createPlayers )
 	
 	if ( !IsX360() )
 	{
-		skill.SetValue( header.skillLevel );
+		skill.SetValue( header.skillLevel );	skill_puzzle.SetValue( header.skillPuzzleLevel );
 	}
 
 	Q_strncpy( sv.m_szMapname, header.mapName, sizeof( sv.m_szMapname ) );
