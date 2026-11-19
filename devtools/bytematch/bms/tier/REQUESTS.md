@@ -240,3 +240,12 @@ Scan 13 (part 10): no undecided patches.
 | `tier-nihi-shield-params-vector` | `public/materialsystem/imaterialsystem.h`, bms-headers-r2 | `GPU_NIHI_SHIELD_DATA_t` +0x24 as `Vector m_vecParams; float m_flParamsW;`. bms-headers-r2 `3b834820` (CHANGES 46) made it one `Vector4D` and saw no metric change, but the fresh `tfr1` build shows it costs `CShaderAPIEmpty::GetNihiShieldState` (integration 2 had it exact with `int[3]` + `float`). Retail shaderapiempty_srv 0x9e90 copies the static dummy state with movss for +0x4..+0x20 (two `Vector4D`s, user copy constructor), plain dword moves for +0x24/+0x28/+0x2c and movss for +0x30: a trivially copyable `Vector` then a `float`, which also fits their origin/colour reading. Same size and offsets; client code that wrote `.w` uses `m_flParamsW`. | shaderapiempty.o vs shaderapiempty_srv: 740/741 -> 741/741. |
 
 Note for bms-server-r2 (coordinator question): `requests/tier-note-callqueue.md` (`12af51e0`); `tslist.h`/`callqueue.h` need no change.
+
+Scan 14 (part 11): `reqscan.py` now also covers the paths this lane took over (`vpklib/`, `bitmap/`, `ivp/`, `vphysics/`, `datacache/`, `studiorender/`, `scenefilecache/`, `soundemittersystem/`, `materialsystem/shaderapiempty/`). Four patches had no entry:
+
+| Patch | Files, from | Decision |
+|---|---|---|
+| `small-vpklib-crypto` | `vpklib/vpklib.vpc`, bms-small-r2 (on bms-cb-weapons2) | **Landed.** `common/crypto.cpp` in vpklib's "Crypto" folder ahead of `simplebitstring.cpp` (retail dedicated_srv links crypto.o between packedstore.o and simplebitstring.o); the lane's generated makefile already had it and crypto.o is exact there. |
+| `matsys-bitmap` | `bitmap/imageformat.cpp`, bms-cb-ai-r3's copy | Same text as `04e08697`'s `D3DFormatToImageFormat` (the patch reverse-applies); nothing more to do. |
+| `headers-lightstate-staticlight-tier` | `materialsystem/shaderapiempty/shaderapiempty.cpp`, bms-ccl-npc-weapons | Already in the tree (`e59fae7c`, the `LightState_t::m_bStaticLight` rename). |
+| `render-shareable-lock-shaderapiempty` | `materialsystem/shaderapiempty/shaderapiempty.cpp`, bms-render-r2 | Landed as `f3f7ed3f` (`CompareExchangeShareableTextureLock` returns `uint32`); the patch no longer applies because the tree has it. |
