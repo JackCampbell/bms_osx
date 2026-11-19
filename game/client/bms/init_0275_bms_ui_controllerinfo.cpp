@@ -993,3 +993,122 @@ CON_COMMAND( bms_ui_controllerinfo, "Print the Steam Input state the UI picks bu
 	}
 	Msg( "ui controller type: '%s'\n", g_pProxyUIEngineClient->GetControllerType() );
 }
+
+struct SaveFileHeader_t
+{
+	char id[4];
+	int version;
+	int nBytesData;
+	int nSymbols;
+	int nBytesSymbols;
+};
+
+void ProxyUIEngineClient::ListSaveEntries( int *pCount, ProxyUISaveEntry *pEntries )
+{
+	if ( !pCount )
+		return;
+
+	IFileSystem *pFileSystem = BMSGameUI()->GetFileSystem();
+	CUtlVector< ProxyUISaveEntry > saves;
+	FileFindHandle_t hFind = FILESYSTEM_INVALID_FIND_HANDLE;
+	for ( const char *pFileName = pFileSystem->FindFirstEx( "save/*.sav", "MOD", &hFind );
+		pFileName && hFind != FILESYSTEM_INVALID_FIND_HANDLE;
+		pFileName = pFileSystem->FindNext( hFind ) )
+	{
+		if ( !V_strnicmp( pFileName, "__", 2 ) || !V_strnicmp( pFileName, "HLSave", 6 ) )
+			continue;
+
+		char szFileName[MAX_PATH];
+		V_snprintf( szFileName, sizeof( szFileName ), "save/%s", pFileName );
+		FileHandle_t hFile = pFileSystem->Open( szFileName, "rb", "MOD" );
+		if ( !hFile )
+			continue;
+
+		SaveFileHeader_t header;
+		pFileSystem->Read( &header, sizeof( header ), hFile );
+		if ( header.version == 0x766 && !V_strncmp( header.id, "JSAV", 4 ) )
+		{
+			CUtlBuffer symbols;
+			symbols.EnsureCapacity( header.nBytesSymbols );
+			symbols.SeekPut( CUtlBuffer::SEEK_HEAD, pFileSystem->Read( symbols.Base(), header.nBytesSymbols, hFile ) );
+
+			CUtlBuffer data;
+			data.EnsureCapacity( header.nBytesData );
+			data.SeekPut( CUtlBuffer::SEEK_HEAD, pFileSystem->Read( data.Base(), header.nBytesData, hFile ) );
+
+			CUtlVector< const char * > tokens;
+			tokens.AddMultipleToTail( header.nSymbols );
+			int nOffset = 0;
+			for ( int i = 0; i < tokens.Count(); i++ )
+			{
+				const char *pToken = (const char *)symbols.Base() + nOffset;
+				nOffset += strlen( pToken ) + 1;
+				tokens[i] = pToken;
+			}
+
+			data.GetShort();
+			if ( !V_stricmp( tokens[data.GetShort()], "GameHeader" ) )
+			{
+				ProxyUISaveEntry save;
+				memset( &save, 0, sizeof( save ) );
+				V_strncpy( save.fileName, pFileName, sizeof( save.fileName ) );
+				save.dateCreated = pFileSystem->GetFileTime( szFileName, "MOD" );
+				save.fileSize = pFileSystem->Size( hFile );
+
+				int nFields = data.GetInt();
+				for ( int i = 0; i < nFields; i++ )
+				{
+					short nFieldSize = data.GetShort();
+					const char *pFieldName = tokens[data.GetShort()];
+					if ( !V_stricmp( pFieldName, "comment" ) )
+					{
+						char szValue[4096];
+						data.GetStringManualCharCount( szValue, nFieldSize );
+						data.SeekGet( CUtlBuffer::SEEK_CURRENT, nFieldSize - V_strlen( szValue ) - 1 );
+						V_strncpy( save.comment, szValue, sizeof( save.comment ) );
+						int nMinutes, nSeconds;
+						sscanf( szValue, "%s %d:%d", save.chapter, &nMinutes, &nSeconds );
+						save.elapsedSeconds = nMinutes * 60 + nSeconds;
+					}
+					else if ( !V_stricmp( pFieldName, "mapName" ) )
+					{
+						char szValue[4096];
+						data.GetStringManualCharCount( szValue, nFieldSize );
+						data.SeekGet( CUtlBuffer::SEEK_CURRENT, nFieldSize - V_strlen( szValue ) - 1 );
+						V_strncpy( save.map, szValue, sizeof( save.map ) );
+					}
+					else if ( !V_stricmp( pFieldName, "skillLevel" ) && nFieldSize == 4 )
+					{
+						save.skillLevel = data.GetInt();
+					}
+					else if ( !V_stricmp( pFieldName, "skillPuzzleLevel" ) && nFieldSize == 4 )
+					{
+						save.skillPuzzleLevel = data.GetInt();
+					}
+					else
+					{
+						data.SeekGet( CUtlBuffer::SEEK_CURRENT, nFieldSize );
+					}
+				}
+				saves.AddToTail( save );
+			}
+		}
+		pFileSystem->Close( hFile );
+	}
+
+	if ( hFind != FILESYSTEM_INVALID_FIND_HANDLE )
+		pFileSystem->FindClose( hFind );
+
+	if ( pEntries )
+	{
+		memcpy( pEntries, saves.Base(), saves.Count() * sizeof( ProxyUISaveEntry ) );
+		int nCount = Min( saves.Count(), Max( 0, *pCount ) );
+		if ( nCount > 0 )
+			memcpy( pEntries, saves.Base(), nCount * sizeof( ProxyUISaveEntry ) );
+		*pCount = nCount;
+	}
+	else
+	{
+		*pCount = saves.Count();
+	}
+}
