@@ -387,6 +387,7 @@ enum MaterialVarFlags_t
 	MATERIAL_VAR_WIREFRAME                = (1 << 28),
 	MATERIAL_VAR_ALLOWALPHATOCOVERAGE     = (1 << 29),
 	MATERIAL_VAR_IGNORE_ALPHA_MODULATION  = (1 << 30),
+	MATERIAL_VAR_VERTEXFOG                = (1 << 31),
 
 	// NOTE: Only add flags here that either should be read from
 	// .vmts or can be set directly from client code. Other, internal
@@ -429,6 +430,7 @@ enum MaterialVarFlags2_t
 	MATERIAL_VAR2_USES_VERTEXID								= (1 << 17),
 	MATERIAL_VAR2_SUPPORTS_HW_SKINNING						= (1 << 18),
 	MATERIAL_VAR2_SUPPORTS_FLASHLIGHT						= (1 << 19),
+	MATERIAL_VAR2_USE_GBUFFER								= (1 << 20),
 };
 
 

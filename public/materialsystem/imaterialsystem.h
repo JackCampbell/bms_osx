@@ -167,7 +167,8 @@ enum MaterialBufferTypes_t
 enum MaterialCullMode_t
 {
 	MATERIAL_CULLMODE_CCW,	// this culls polygons with counterclockwise winding
-	MATERIAL_CULLMODE_CW	// this culls polygons with clockwise winding
+	MATERIAL_CULLMODE_CW,	// this culls polygons with clockwise winding
+	MATERIAL_CULLMODE_NONE	// cull nothing
 };
 
 enum MaterialIndexFormat_t
@@ -1158,6 +1159,7 @@ struct CascadedShadowMappingState_t
 enum GPU_GBUFFER_MODES_TYPE_T
 {
 	GPU_GBUFFER_MODE_OFF = 0,
+	GPU_GBUFFER_MODE_ON = 1,
 };
 
 // Retail copies it member by member (SetGpuCsmData): three bools, an int, four floats,
