@@ -306,7 +306,7 @@ void CReportPlayerDialog::Activate()
 
 	m_pReasonBox->RemoveAll();
 	KeyValues *kv = new KeyValues( "data" );
-	SetControlString( "combo_label", g_pVGuiLocalize->Find( "#GameUI_ReportPlayerReason" ) );
+	SetDialogVariable( "combo_label", g_pVGuiLocalize->Find( "#GameUI_ReportPlayerReason" ) );
 	kv->SetInt( "reason", 0 );
 	m_pReasonBox->AddItem( g_pVGuiLocalize->Find( "GameUI_ReportPlayer_Choose" ), kv );
 	kv->SetInt( "reason", 1 );

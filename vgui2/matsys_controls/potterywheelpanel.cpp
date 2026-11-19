@@ -141,6 +141,16 @@ public:
 
 			void	UpdateFromMatrix( void );
 
+	void Reset()
+	{
+		m_lastx = m_lasty = 0;
+		m_altitude = M_PI/6;
+		m_azimuth = -3*M_PI/4;
+		m_roll = 0.0f;
+		m_bDoRoll = false;
+		UpdateTransform();
+	}
+
 private:
 	int		m_lastx, m_lasty;
 	float	m_altitude, m_azimuth, m_roll;
@@ -703,6 +713,14 @@ void CPotteryWheelPanel::LookAt( const Vector &vecCenter, float flRadius )
 //-----------------------------------------------------------------------------
 // Sets up render state in the material system for rendering
 //-----------------------------------------------------------------------------
+void CPotteryWheelPanel::ResetView()
+{
+	SetIdentityMatrix( m_CameraPivot );
+	m_vecCameraOffset.Init( 100.0f, 0.0f, 0.0f );
+	static_cast< CRotationManipulator * >( m_pCameraRotate )->Reset();
+	UpdateCameraTransform();
+}
+
 void CPotteryWheelPanel::SetupRenderState( int nDisplayWidth, int nDisplayHeight )
 {
 	CMatRenderContextPtr pRenderContext( g_pMaterialSystem );

@@ -120,3 +120,9 @@ Two `public/matsys_controls` headers for Black Mesa's character dialog (GameUI):
 - **`CMDLPanel`**: `SetBodygroup( int, int )`, `ResetBodygroups()` and `FindBodygroupByName( const char * )`
   on the root model (non-virtual; retail GameUI.so 0x318730, 0x3187b0, 0x318860, all three exact with the
   bodies in `vgui2/matsys_controls/mdlpanel.cpp`). Names are ours.
+- **`CPotteryWheelPanel`**: one more virtual, `ResetView()`, declared before `OnPaint3D` (retail slot 240,
+  GameUI.so 0x31a0f0: identity pivot, camera offset (100, 0, 0), rotation manipulator back to its
+  constructor angles, `UpdateCameraTransform()`; exact). It moves `OnPaint3D`, `EnterManipulationMode`,
+  `SetupRenderState` and every `CMDLPanel` virtual down one slot, as in retail (`CMDLPanel` 254 slots,
+  `CCharacterPreview::PrePaint3D` at 249). The name is ours. Every module that compiles matsys_controls or
+  derives from `CMDLPanel` (client.so) gets the new slot.
