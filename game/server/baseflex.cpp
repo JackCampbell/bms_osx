@@ -60,14 +60,14 @@ IMPLEMENT_SERVERCLASS_ST(CBaseFlex, DT_BaseFlex)
 // Note we can't totally disabled flexweights transmission since some things like blink and eye tracking are still done by the server
 	SendPropArray3	(SENDINFO_ARRAY3(m_flexWeight), SendPropFloat(SENDINFO_ARRAY(m_flexWeight), 12, SPROP_ROUNDDOWN, 0.0f, 1.0f ) /*, SendProxy_FlexWeights*/ ),
 	SendPropInt		(SENDINFO(m_blinktoggle), 1, SPROP_UNSIGNED ),
-	SendPropVector	(SENDINFO(m_viewtarget), -1, SPROP_COORD),
+	SendPropVector	(SENDINFO(m_viewtarget), -1, SPROP_COORD_MP),
 #ifdef HL2_DLL
 	SendPropFloat	( SENDINFO_VECTORELEM(m_vecViewOffset, 0), 0, SPROP_NOSCALE ),
 	SendPropFloat	( SENDINFO_VECTORELEM(m_vecViewOffset, 1), 0, SPROP_NOSCALE ),
 	SendPropFloat	( SENDINFO_VECTORELEM(m_vecViewOffset, 2), 0, SPROP_NOSCALE ),
 
-	SendPropVector	( SENDINFO(m_vecLean), -1, SPROP_COORD ),
-	SendPropVector	( SENDINFO(m_vecShift), -1, SPROP_COORD ),
+	SendPropVector	( SENDINFO(m_vecLean), -1, SPROP_COORD_MP ),
+	SendPropVector	( SENDINFO(m_vecShift), -1, SPROP_COORD_MP ),
 #endif
 
 END_SEND_TABLE()

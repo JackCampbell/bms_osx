@@ -323,9 +323,9 @@ IMPLEMENT_SERVERCLASS_ST(CPropVehicleDriveable, DT_PropVehicleDriveable)
 	SendPropInt(SENDINFO(m_bEnterAnimOn), 1, SPROP_UNSIGNED ),
 	SendPropInt(SENDINFO(m_bExitAnimOn), 1, SPROP_UNSIGNED ),
 	SendPropInt(SENDINFO(m_bUnableToFire), 1, SPROP_UNSIGNED ),
-	SendPropVector(SENDINFO(m_vecEyeExitEndpoint), -1, SPROP_COORD),
+	SendPropVector(SENDINFO(m_vecEyeExitEndpoint), -1, SPROP_COORD_MP),
 	SendPropBool(SENDINFO(m_bHasGun)),
-	SendPropVector(SENDINFO(m_vecGunCrosshair), -1, SPROP_COORD),
+	SendPropVector(SENDINFO(m_vecGunCrosshair), -1, SPROP_COORD_MP),
 END_SEND_TABLE();
 
 BEGIN_DATADESC( CPropVehicleDriveable )
