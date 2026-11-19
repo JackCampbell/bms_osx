@@ -24,3 +24,19 @@ Link effect of the first batch (40 shared TUs): `CBlackMesaMoveData` and
 `CBlackMesaSharedGibManager` (+typeinfo) are now defined; no new undefined or duplicate symbols.
 Integration 2's other client duplicates (`RegisterUserMessages` from `hl2_usermessages.o`) are
 already gone from your VPC.
+
+## bms-cb-weapons-r3: client compile requests
+
+- `ccl-shared-teamplay-onforcewin-using.patch`: `bm_mp_teamplay_gamerules.h` has `using CBM_MP_GameRules::OnForceWin;`
+  outside `#ifndef CLIENT_DLL`, but the base declaration is server-only, so every client TU that includes the header
+  fails (seen in bms-ccl-world-a's slot 264, `init_0264_bm_sheen_framerate.cpp`). Guarding the `using` fixes it.
+- `ccl-shared-movedata-jumpdata-ctor.patch`: `m_flLastLongJumpBreakTime = 0.0f;` first in `CBlackMesaJumpData()`
+  (retail client stores it before the vtable pointer; makes the client ctor exact). Please check the server ctor.
+- `ccl-shared-player-shared-client-guards.patch`: the five replicated `sv_speed_*` cvars and `IsWeaponLowered`,
+  `GetActiveBlackMesaWeapon`, `IsSprinting` are in retail's client slot 30 too; the patch moves them out of
+  `#ifndef CLIENT_DLL` (lines after 440 shift by 4; check server `__LINE__` users). My `#ifdef CLIENT_DLL` block at the
+  end of the file holds the client class registration, tables, ctor/dtor; please leave it in place.
+  Evidence for the shared ctor's source order: the retail client ctor (0x28de00) sets, after the init list,
+  m_bIsSprinting, m_bSprintEnabled, m_hLadder, m_iSpawnCounter, m_bFlashlightEnabled, m_hDeathCamera, m_nPlayerState,
+  then `new CBlackMesaPlayerAnimState`, `UseClientSideAnimation()`, eye angles, recoil, ...; the interpolated vars'
+  debug names are the literals "CBlackMesaPlayer::m_iv_angEyeAngles" etc.
