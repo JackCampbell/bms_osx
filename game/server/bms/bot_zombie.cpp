@@ -97,7 +97,7 @@ float CBotZombie::GetMeleeAttackCone( void ) const
 
 void CBotZombie::OnFinishMeleeAttack( void )
 {
-	m_bUnknown96C = false;
+	m_bIsMeleeAttacking = false;
 	m_hMeleeTarget = NULL;
 }
 
@@ -183,7 +183,7 @@ void CBotZombie::Spawn( void )
 float CBotZombie::OnStartMeleeAttack( CBaseEntity *pTarget )
 {
 	m_hMeleeTarget = pTarget;
-	m_bUnknown96C = true;
+	m_bIsMeleeAttacking = true;
 
 	CBotAIBody *body = GetBodyInterface();
 	CGroundBotAILocomotion *mover = GetLocomotionInterface();

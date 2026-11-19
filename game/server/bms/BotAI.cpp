@@ -358,7 +358,7 @@ CBotAI::CBotAI() :
 	m_vision( NULL ),
 	m_iDifficulty( 1 ),
 	m_iUnknown968( 0 ),
-	m_bUnknown96C( false )
+	m_bIsMeleeAttacking( false )
 {
 	UseClientSideAnimation();
 
