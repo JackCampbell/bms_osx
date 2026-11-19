@@ -103,6 +103,9 @@ void CBlackMesaWorkshopClient::OnDownloadPreviewResult( RemoteStorageDownloadUGC
 
 bool CBlackMesaWorkshopClient::MountAddon( uint32 nItemState, const char *pszFolder, PublishedFileId_t nPublishedFileId )
 {
+	if ( m_MountedAddons.HasElement( nPublishedFileId ) )
+		return false;
+
 	m_MountedAddons.AddToTail( nPublishedFileId );
 
 	char szGameDir[MAX_PATH];
@@ -113,104 +116,104 @@ bool CBlackMesaWorkshopClient::MountAddon( uint32 nItemState, const char *pszFol
 
 	if ( !g_pFullFileSystem->IsDirectory( pszFolder ) )
 	{
-		bool bMounted = false;
-		if ( bIsBlackMesa && ( nItemState & k_EItemStateLegacyItem ) )
+		if ( bIsBlackMesa && ( nItemState & k_EItemStateLegacyItem ) && g_pFullFileSystem->FileExists( pszFolder ) )
 		{
-			bMounted = g_pFullFileSystem->FileExists( pszFolder );
-			if ( bMounted )
-			{
-				AddVPKSearchPath( pszFolder );
-			}
+			AddVPKSearchPath( pszFolder );
+			return true;
 		}
-		return bMounted;
-	}
-
-	char szGameFolder[MAX_PATH];
-	V_ComposeFileName( pszFolder, szGameName, szGameFolder, sizeof( szGameFolder ) );
-	char szAddonInfo[MAX_PATH];
-	V_ComposeFileName( pszFolder, "addoninfo.txt", szAddonInfo, sizeof( szAddonInfo ) );
-
-	if ( g_pFullFileSystem->FileExists( szAddonInfo ) )
-	{
-		bool bMounted = false;
-		KeyValues *pAddonInfo = new KeyValues( "AddonInfo" );
-		if ( pAddonInfo->LoadFromFile( g_pFullFileSystem, szAddonInfo ) )
-		{
-			for ( KeyValues *pKey = pAddonInfo->GetFirstSubKey(); pKey; pKey = pKey->GetNextKey() )
-			{
-				const char *pszVPK = pKey->GetString( szGameName, NULL );
-				if ( !pszVPK )
-					continue;
-
-				int nLen = V_strlen( pszVPK );
-				if ( nLen <= 0 || pszVPK[0] == '.' )
-					continue;
-
-				if ( V_strnchr( pszVPK, '\\', nLen ) || V_strnchr( pszVPK, '/', nLen ) || V_strnchr( pszVPK, ':', nLen ) )
-					continue;
-
-				if ( nLen + V_strlen( pszFolder ) >= MAX_PATH - 1 )
-					continue;
-
-				char szVPK[MAX_PATH];
-				V_ComposeFileName( pszFolder, pszVPK, szVPK, sizeof( szVPK ) );
-				AddVPKSearchPath( szVPK );
-				bMounted = true;
-			}
-		}
-		pAddonInfo->deleteThis();
-		return bMounted;
-	}
-
-	if ( !g_pFullFileSystem->IsDirectory( szGameFolder ) )
-	{
-		bool bMounted = false;
-		if ( bIsBlackMesa )
-		{
-			bMounted = MountVPKsInPath( pszFolder );
-			if ( !bMounted )
-			{
-				DebugMessage( BLACKMESA_WORKSHOP_MESSAGE_DEBUG, "\tWarning: Workshop Item %llu has no VPKs! Nothing Mounted.\n", nPublishedFileId );
-			}
-		}
-		return bMounted;
-	}
-
-	char szGameInfo[MAX_PATH];
-	V_ComposeFileName( szGameFolder, "gameinfo.txt", szGameInfo, sizeof( szGameInfo ) );
-	if ( g_pFullFileSystem->FileExists( szGameInfo ) )
-	{
-		DebugMessage( BLACKMESA_WORKSHOP_MESSAGE_DEBUG, "\tInfo: Workshop Item %llu has gameinfo.txt for \"%s\"! Nothing Mounted.\n", nPublishedFileId, szGameName );
 		return false;
 	}
 
-	bool bMounted = MountVPKsInPath( szGameFolder );
-	if ( !bMounted )
+	bool bMounted = false;
 	{
-		DebugMessage( BLACKMESA_WORKSHOP_MESSAGE_DEBUG, "\tWarning: Workshop Item %llu has no VPKs for \"%s\"! Nothing Mounted.\n", nPublishedFileId, szGameName );
+		char szGameFolder[MAX_PATH];
+		V_ComposeFileName( pszFolder, szGameName, szGameFolder, sizeof( szGameFolder ) );
+		char szAddonInfo[MAX_PATH];
+		V_ComposeFileName( pszFolder, "addoninfo.txt", szAddonInfo, sizeof( szAddonInfo ) );
+
+		if ( g_pFullFileSystem->FileExists( szAddonInfo ) )
+		{
+			KeyValues *pAddonInfo = new KeyValues( "AddonInfo" );
+			if ( pAddonInfo->LoadFromFile( g_pFullFileSystem, szAddonInfo ) )
+			{
+				for ( KeyValues *pKey = pAddonInfo->GetFirstSubKey(); pKey; pKey = pKey->GetNextKey() )
+				{
+					const char *pszSubFolder = pKey->GetString( szGameName, NULL );
+					if ( !pszSubFolder )
+						continue;
+
+					int nLen = V_strlen( pszSubFolder );
+					if ( nLen <= 0 || pszSubFolder[0] == '.' )
+						continue;
+
+					if ( V_strnchr( pszSubFolder, '\\', nLen ) || V_strnchr( pszSubFolder, '/', nLen ) || V_strnchr( pszSubFolder, ':', nLen ) )
+						continue;
+
+					if ( nLen + V_strlen( pszFolder ) >= MAX_PATH - 1 )
+						continue;
+
+					char szSubFolder[MAX_PATH];
+					V_ComposeFileName( pszFolder, pszSubFolder, szSubFolder, sizeof( szSubFolder ) );
+					if ( !g_pFullFileSystem->IsDirectory( szSubFolder ) )
+						continue;
+
+					bMounted |= MountVPKsInPath( szSubFolder );
+				}
+			}
+			pAddonInfo->deleteThis();
+		}
+		else if ( !g_pFullFileSystem->IsDirectory( szGameFolder ) )
+		{
+			if ( bIsBlackMesa )
+			{
+				bMounted = MountVPKsInPath( pszFolder );
+				if ( !bMounted )
+				{
+					DebugMessage( BLACKMESA_WORKSHOP_MESSAGE_DEBUG, "\tWarning: Workshop Item %llu has no VPKs! Nothing Mounted.\n", nPublishedFileId );
+				}
+			}
+		}
+		else
+		{
+			char szGameInfo[MAX_PATH];
+			V_ComposeFileName( szGameFolder, "gameinfo.txt", szGameInfo, sizeof( szGameInfo ) );
+			if ( g_pFullFileSystem->FileExists( szGameInfo ) )
+			{
+				DebugMessage( BLACKMESA_WORKSHOP_MESSAGE_DEBUG, "\tInfo: Workshop Item %llu has gameinfo.txt for \"%s\"! Nothing Mounted.\n", nPublishedFileId, szGameName );
+			}
+			else
+			{
+				bMounted = MountVPKsInPath( szGameFolder );
+				if ( !bMounted )
+				{
+					DebugMessage( BLACKMESA_WORKSHOP_MESSAGE_DEBUG, "\tWarning: Workshop Item %llu has no VPKs for \"%s\"! Nothing Mounted.\n", nPublishedFileId, szGameName );
+				}
+			}
+		}
 	}
+
 	return bMounted;
 }
 
-bool CBlackMesaWorkshopClient::MountSubscribedAddons()
+void CBlackMesaWorkshopClient::MountSubscribedAddons()
 {
 	if ( CommandLine()->ParmValue( "+workshop_disable", 0 ) )
 	{
 		DebugMessage( BLACKMESA_WORKSHOP_MESSAGE_WARNING, "Workshops are disabled by the '+workshop_disable' launch option.\n" );
-		return false;
+		return;
 	}
 
 	ISteamUGC *pUGC = GetSteamUGC();
 	if ( !pUGC )
-		return false;
+		return;
 
 	CUtlVector< PublishedFileId_t > items;
 	items.SetCount( pUGC->GetNumSubscribedItems() );
-	if ( items.Count() )
-	{
-		items.SetCount( pUGC->GetSubscribedItems( items.Base(), items.Count() ) );
-		items.Sort( SortPublishedFileIds );
-	}
+	if ( !items.Count() )
+		return;
+
+	items.SetCount( pUGC->GetSubscribedItems( items.Base(), items.Count() ) );
+	items.Sort( SortPublishedFileIds );
 
 	for ( int i = 0; i < items.Count(); i++ )
 	{
@@ -229,8 +232,6 @@ bool CBlackMesaWorkshopClient::MountSubscribedAddons()
 			DebugMessage( BLACKMESA_WORKSHOP_MESSAGE_DEBUG, "\tMounted Workshop Item %llu at startup\n", items[i] );
 		}
 	}
-
-	return false;
 }
 
 bool CBlackMesaWorkshopClient::OnSubscribedAddonQueried( uint32 nItemState, const char *pszInstallFolder, UGCQueryHandle_t hQuery, SteamUGCDetails_t *pDetails )

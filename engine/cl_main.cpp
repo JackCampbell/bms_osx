@@ -605,6 +605,7 @@ void CL_ClearState ( void )
 		}
 		audiosourcecache->LevelShutdown();
 		g_ClientDLL->LevelShutdown();
+		g_pOcclusionTracker->OnLevelShutdown();
 	}
 
 	R_LevelShutdown();

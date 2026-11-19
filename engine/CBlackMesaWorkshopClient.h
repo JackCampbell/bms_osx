@@ -35,7 +35,7 @@ private:
 	void OnPreviewImageDownloaded( RemoteStorageDownloadUGCResult_t *pResult, bool bIOFailure );
 	void OnDownloadPreviewResult( RemoteStorageDownloadUGCResult_t *pResult, bool bIOFailure );
 	bool MountAddon( uint32 nItemState, const char *pszFolder, PublishedFileId_t nPublishedFileId );
-	bool MountSubscribedAddons();
+	void MountSubscribedAddons();
 
 	CUtlVector< PublishedFileId_t > m_MountedAddons;
 	CCallResult< CBlackMesaWorkshopClient, RemoteStorageDownloadUGCResult_t > m_CallResultDownloadPreview;

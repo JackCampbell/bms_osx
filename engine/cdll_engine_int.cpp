@@ -1682,12 +1682,14 @@ IBaseClientDLL *g_ClientDLL = NULL;
 IClientVirtualReality *g_pClientVR = NULL;
 IPrediction	*g_pClientSidePrediction = NULL;
 IClientRenderTargets *g_pClientRenderTargets = NULL;
+IWorkshopImporter *g_pWorkshopImporter = NULL;
 IClientEntityList *entitylist = NULL;
 ICenterPrint *centerprint = NULL;
 IClientLeafSystemEngine *clientleafsystem = NULL;
 bool g_bClientLeafSystemV1;
 ClientClass *g_pClientClassHead = NULL;
 IClientReplay *g_pClientReplay = NULL;
+IOcclusionTracker *g_pOcclusionTracker = NULL;
 
 ClientClass *ClientDLL_GetAllClasses( void )
 {
@@ -1759,14 +1761,16 @@ bool ClientDLL_Load()
 				Sys_Error( "Could not get client.dll interface from library client" );
 			}
 
-			if( g_pSourceVR )
+			if( g_pSourceVR && g_pSourceVR->ShouldRunInVR() )
 			{
 				g_pClientVR = (IClientVirtualReality *)g_ClientFactory( CLIENTVIRTUALREALITY_INTERFACE_VERSION, NULL );
 				if( !g_pClientVR )
 				{
-					Msg( "client.dll is not VR-compatible.\n" );
+					Sys_Error( "client.dll is not VR-compatible." );
 				}
 			}
+
+			g_pOcclusionTracker = (IOcclusionTracker *)g_ClientFactory( OCCLUSIONTRACKER_INTERFACE_VERSION, NULL );
 		}
 		else
 		{
@@ -1775,17 +1779,14 @@ bool ClientDLL_Load()
 	}
 	else
 	{	
-		// tell Steam to do a quick verify of the install. Sys_Error doesn't return, so do this first.
-		if( Steam3Client().SteamApps() )
-			Steam3Client().SteamApps()->MarkContentCorrupt( true );
-
 		// library failed to load
-		Sys_Error( "Could not load library client. Try restarting. If that doesn't work, verify the cache." );
+		Sys_Error( "Could not load library client" );
 	}
 
 	// Load the client render targets interface from the client .dll
 	// NOTE: Its OK if this returns NULL, as some mods won't provide the interface and will just use the default behavior of the engine
 	g_pClientRenderTargets = (IClientRenderTargets *)g_ClientFactory( CLIENTRENDERTARGETS_INTERFACE_VERSION, NULL );
+	g_pWorkshopImporter = (IWorkshopImporter *)g_ClientFactory( WORKSHOPIMPORTER_INTERFACE_VERSION, NULL );
 
 	return true;
 }

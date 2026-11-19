@@ -11,6 +11,11 @@
 #include "filesystem.h"
 #include "SourceAppInfo.h"
 #include "mathlib/vector2d.h"
+#ifndef DEDICATED
+#include "cdll_engine_int.h"
+#include "snd_audio_source.h"
+#include "tmessage.h"
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -149,6 +154,9 @@ void CBlackMesaWorkshopBase::OnQuerySusbcribedAddons( SteamUGCQueryCompleted_t *
 
 	DebugMessage( BLACKMESA_WORKSHOP_MESSAGE_INFO, "\tYou are subscribed to %d addons.\n", pResult->m_unTotalMatchingResults );
 
+#ifndef DEDICATED
+	bool bAnyMounted = false;
+#endif
 	for ( uint32 i = 0; i < pResult->m_unNumResultsReturned; ++i )
 	{
 		SteamUGCDetails_t details;
@@ -167,7 +175,14 @@ void CBlackMesaWorkshopBase::OnQuerySusbcribedAddons( SteamUGCQueryCompleted_t *
 		uint32 nItemState = GetSteamUGC()->GetItemState( details.m_nPublishedFileId );
 		if ( nItemState & k_EItemStateInstalled )
 		{
+#ifndef DEDICATED
+			if ( OnSubscribedAddonQueried( nItemState, szFolder, pResult->m_handle, &details ) )
+			{
+				bAnyMounted = true;
+			}
+#else
 			OnSubscribedAddonQueried( nItemState, szFolder, pResult->m_handle, &details );
+#endif
 		}
 
 		m_SubscribedAddons.AddToTail( details );
@@ -180,4 +195,22 @@ void CBlackMesaWorkshopBase::OnQuerySusbcribedAddons( SteamUGCQueryCompleted_t *
 	}
 
 	GetSteamUGC()->ReleaseQueryUGCRequest( pResult->m_handle );
+
+#ifndef DEDICATED
+	if ( bAnyMounted )
+	{
+		if ( audiosourcecache )
+		{
+			audiosourcecache->UpdateSearchPaths();
+		}
+
+		if ( g_pWorkshopImporter )
+		{
+			g_pWorkshopImporter->OnAddonsMounted();
+		}
+
+		TextMessageShutdown();
+		TextMessageInit();
+	}
+#endif
 }
