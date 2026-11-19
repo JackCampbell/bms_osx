@@ -26,6 +26,7 @@ def main():
             continue
         funcs[int(r['address'], 16)] = (int(r['size']), r['name'], float(r['confidence'] or 0))
     covered = {}
+    ambiguous = {}
     for p in a.results:
         for r in json.load(open(p)):
             at = None
@@ -33,10 +34,21 @@ def main():
                 at = int(r['retail'], 16)
             elif r.get('found_at') and len(r['found_at']) == 1:
                 at = int(r['found_at'][0], 16)
+            elif r.get('found_at'):
+                ambiguous.setdefault(tuple(r['found_at']), set()).add((r['obj'], r['name'], r['size']))
             if at is None or at not in funcs:
                 continue
             if funcs[at][0] == r['size'] or (funcs[at][0] > r['size'] and funcs[at][0] - r['size'] < 16):
                 covered.setdefault(at, r['name'])
+    # N identical retail copies matched by N distinct compiled functions (e.g. C1/C2 constructor pairs)
+    for addrs, fns in ambiguous.items():
+        if len(fns) < len(addrs):
+            continue
+        size = next(iter(fns))[2]
+        for x in addrs:
+            x = int(x, 16)
+            if x in funcs and funcs[x][0] == size:
+                covered.setdefault(x, next(iter(fns))[1])
     tb = sum(s for s, _, _ in funcs.values())
     cb = sum(funcs[x][0] for x in covered)
     print(f"{a.module}: covered {len(covered)}/{len(funcs)} functions ({100*len(covered)/len(funcs):.1f}%), "

@@ -28,6 +28,19 @@ walk a 31-entry `ELanguage` table (English..Arabic, GameUI.so .rodata 0x488120) 
 reference and compare `GetLanguageShortName( eLang )`. Byte-exact in GameUI's language.o (9/9); GameUI's
 `COptionsSubAudio::OnResetData` calls the first one.
 
+After bms-headers-r2 a74677ba (merged in the tenth session): `ui-language-bms` and the
+AnimationController queue declarations are in. Outstanding:
+
+- `ui-matsys-controls-bms.patch` (updated): besides the `CMDLPanel` bodygroup helpers, the protected
+  colour-picker handlers and `CPotteryWheelPanel::ResetView`, it now declares CS:GO's
+  `CPotteryWheelPanel::OnMouseDoublePressed` (overrides Panel slot 107, no new slot; GameUI.so 0x3198c0),
+  `SetGridColor( int, int, int )` (0x31bf20) and `SetParentMouseNotify( bool )` (0x31e310). The header
+  already had the matching CS:GO bitfields (`m_bParentMouseNotify` is bit 1 of the byte at 0x4c4).
+- `ui-animationcontroller-visible.patch` (new, `public/vgui_controls/AnimationController.h`): Crowbar's
+  `UtlSymId_t m_sVisible` after `m_sModelPos` (retail constructor stores the "visible" symbol at +0x1b2,
+  which was padding, so no layout change). `GetValue`/`SetValue` read and write it through
+  `IsVisible`/`SetVisible`. vgui_controls is also linked into client.so, so client lanes see the same.
+
 Round 2 requests (details in the lane report, /Volumes/Storage/sco/bms-survey/lane-ui-r2.md):
 
 | Patch | Owner | Why (retail evidence, build 26713286) |
@@ -54,7 +67,8 @@ Round 1 requests:
 
 The overlay also applies bms-matsys' `matsys-bitmap.patch` and `matsys-headers.patch`: vguimatsurface
 and matsys_controls call `IMaterialSystem`/`IMatRenderContext`/`ITexture` throughout, and
-matsys_controls needs `BindLocalCubemap( tex, origin )` (bms-ui passes `vec3_origin`).
+matsys_controls needs `BindLocalCubemap( tex, origin )` (retail `CMDLPanel::OnPaint3D` passes
+`Vector( -32768, -32768, -32768 )`).
 
 ## ui-vgui-surface.patch
 
