@@ -9,7 +9,7 @@
 #include "bms_weapon_base.h"
 #include "bms_viewmodel.h"
 #include "bms_shareddefs.h"
-#include "multiplayer/multiplayer_animstate.h"
+#include "bm_playeranimstate.h"
 #include "ai_basenpc.h"
 #include "ai_speech.h"
 #include "AI_ResponseSystem.h"
@@ -154,7 +154,7 @@ public:
 LINK_ENTITY_TO_CLASS( player_ragdoll, CBlackMesaRagdoll );
 
 IMPLEMENT_SERVERCLASS_ST_NOBASE( CBlackMesaRagdoll, DT_BlackMesaRagdoll )
-	SendPropArray3( SENDINFO_ARRAY3( m_ModulationColors ), SendPropInt( SENDINFO_ARRAY( m_ModulationColors ), 32, SPROP_UNSIGNED ) ),
+	SendPropArray3( SENDINFO_ARRAY3( m_ModulationColors ), SendPropInt( SENDINFO_ARRAY( m_ModulationColors ), 32, SPROP_UNSIGNED, SendProxy_Color32ToInt ) ),
 	SendPropVector( SENDINFO( m_vecOrigin ), -1, SPROP_CHANGES_OFTEN | SPROP_COORD_MP, 0.0f, HIGH_DEFAULT, SendProxy_Origin ),
 	SendPropVector( SENDINFO( m_vecRagdollOrigin ), -1, SPROP_COORD_MP ),
 	SendPropEHandle( SENDINFO( m_hPlayer ) ),
@@ -1808,15 +1808,6 @@ void CBlackMesaPlayer::OnFinishDuck(  )
 }
 
 //-----------------------------------------------------------------------------
-// TODO(decomp) CBlackMesaPlayerAnimState is declared by bm_playeranimstate (weapons lane);
-// only the members this file needs are declared here until that header exists.
-class CBlackMesaPlayerAnimState
-{
-public:
-	const QAngle &GetRenderAngles();
-	void Update( float eyeYaw, float eyePitch );
-};
-
 void CBlackMesaPlayer::SetupBones( matrix3x4_t *pBoneToWorld, int boneMask )
 {
 	VPROF_BUDGET( "CBlackMesaPlayer::SetupBones", VPROF_BUDGETGROUP_SERVER_ANIM );
@@ -3723,10 +3714,10 @@ void CBlackMesaPlayer::ApplyCharacterBodyGroupOverrides( int nSkin, const SPlaye
 	const CCopyableUtlVector< SBodygroupOverride > &overrides = pData->m_BodygroupOverrides[nSkin];
 	for ( int i = 0; i < overrides.Count(); i++ )
 	{
-		int iBodygroup = FindBodygroupByName( STRING( overrides[i].m_iszBodygroup ) );
+		int iBodygroup = FindBodygroupByName( STRING( overrides[i].m_iszName ) );
 		if ( iBodygroup >= 0 )
 		{
-			SetBodygroup( iBodygroup, overrides[i].m_nValue );
+			SetBodygroup( iBodygroup, overrides[i].m_iValue );
 		}
 	}
 
@@ -3735,10 +3726,10 @@ void CBlackMesaPlayer::ApplyCharacterBodyGroupOverrides( int nSkin, const SPlaye
 		CCopyableUtlVector< SBodygroupOverride > teamOverrides = BlackMesaMPGameRules()->GetOverrideBodyGroups( STRING( pData->m_iszName ), GetTeamNumber() );
 		for ( int i = 0; i < teamOverrides.Count(); i++ )
 		{
-			int iBodygroup = FindBodygroupByName( STRING( teamOverrides[i].m_iszBodygroup ) );
+			int iBodygroup = FindBodygroupByName( STRING( teamOverrides[i].m_iszName ) );
 			if ( iBodygroup >= 0 )
 			{
-				SetBodygroup( iBodygroup, teamOverrides[i].m_nValue );
+				SetBodygroup( iBodygroup, teamOverrides[i].m_iValue );
 			}
 		}
 	}

@@ -49,8 +49,8 @@ CBlackMesaBaseWeapon *CBlackMesaViewModel::GetBlackMesaWeapon( void )
 void CBlackMesaViewModel::AddBodygroupOverride( string_t iszBodygroup, int iValue )
 {
 	SBodygroupOverride bodygroupOverride;
-	bodygroupOverride.m_iszName = AllocPooledString( STRING( iszBodygroup ) );
-	bodygroupOverride.m_iValue = iValue;
+	bodygroupOverride.m_iszBodygroup = AllocPooledString( STRING( iszBodygroup ) );
+	bodygroupOverride.m_nValue = iValue;
 	m_BodygroupOverrides.AddToTail( bodygroupOverride );
 
 	m_bBodygroupOverridesApplied = false;
@@ -70,10 +70,10 @@ void CBlackMesaViewModel::SetWeaponModel( const char *pszModelname, CBaseCombatW
 		{
 			for ( int i = 0; i < m_BodygroupOverrides.Count(); i++ )
 			{
-				int iBodygroup = FindBodygroupByName( STRING( m_BodygroupOverrides[i].m_iszName ) );
+				int iBodygroup = FindBodygroupByName( STRING( m_BodygroupOverrides[i].m_iszBodygroup ) );
 				if ( iBodygroup >= 0 )
 				{
-					SetBodygroup( iBodygroup, m_BodygroupOverrides[i].m_iValue );
+					SetBodygroup( iBodygroup, m_BodygroupOverrides[i].m_nValue );
 				}
 			}
 		}
