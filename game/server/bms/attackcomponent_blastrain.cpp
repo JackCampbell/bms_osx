@@ -6,6 +6,7 @@
 
 #include "cbase.h"
 #include "attackcomponent_blastrain.h"
+#include "npc_nihilanth.h"
 #include "particle_system.h"
 #include "particle_parse.h"
 #include "saverestore_utlvector.h"
@@ -245,8 +246,7 @@ void CAttackComponentBlastRain::Tick( float flFrameTime )
 
 	if ( m_BlastRainSingleAttackControllersList.Count() == 0 && m_pNihi )
 	{
-		// Retail also updates three CNPC_Nihilanth counters here (+0x1a6ac, +0x1a67c, +0x1a684);
-		// cb-npc2's npc_nihilanth.h does not declare them yet.
+		m_pNihi->myParams.NotifyAttackInternal( NIHI_WT_MORTAR, false );
 		m_pNihi = NULL;
 	}
 }

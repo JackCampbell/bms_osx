@@ -2648,7 +2648,7 @@ void CAI_BaseMarine::DeferSquadGrenades()
 
 void CAI_BaseMarine::DeferSquadAlternativeFire()
 {
-	float flNextAltFireTime = gpGlobals->curtime + RandomFloat( 2.0f, 5.0f ) - ( g_pGameRules->GetSkillLevel() - 1 ) * 0.75f;
+	float flNextAltFireTime = gpGlobals->curtime + RandomFloat( 3.0f, 7.5f ) - ( g_pGameRules->GetSkillLevel() - 1 ) * 0.75f;
 
 	ExecuteLambdaExpressionForEachMarine( [flNextAltFireTime, this]( CAI_BaseMarine *pMarine )
 	{
