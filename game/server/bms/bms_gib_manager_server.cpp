@@ -71,7 +71,7 @@ void CBlackMesaGibManager::RemoveGib( CBaseAnimating *pGib, int iGibType )
 
 bool CBlackMesaGibManager::ShouldGib( const SBlackMesaGibCriteria &criteria )
 {
-	if ( criteria.m_bitsDamageType & ( DMG_NEVERGIB | DMG_PHYSGUN | DMG_DISSOLVE ) )
+	if ( criteria.m_bitsDamageType & ( DMG_NEVERGIB | DMG_REMOVENORAGDOLL | DMG_DISSOLVE ) )
 		return false;
 
 	if ( criteria.m_bitsDamageType & ( DMG_ALWAYSGIB | DMG_ENERGYBEAM ) )

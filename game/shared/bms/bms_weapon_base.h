@@ -121,7 +121,7 @@ public:
 	void			UpdateButtons( void );
 	bool			IsActivityAvailable( Activity activity );
 	int				GetMuzzleAttachmentIndex( void ) const;
-	bool			SendWeaponAnimResetAttack( Activity activity, float flRate );
+	void			SendWeaponAnimResetAttack( Activity activity, float flRate );
 	void			ResetFidgetTime( void );
 
 protected:
