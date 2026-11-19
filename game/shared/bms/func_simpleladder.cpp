@@ -8,6 +8,7 @@
 
 #ifndef CLIENT_DLL
 #include "team.h"
+#include "func_simpleladder.h"
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -16,26 +17,6 @@
 #ifndef CLIENT_DLL
 
 extern ConVar sv_showladders;
-
-class CFuncSimpleLadder : public CBaseEntity
-{
-public:
-	DECLARE_CLASS( CFuncSimpleLadder, CBaseEntity );
-	DECLARE_SERVERCLASS();
-	DECLARE_DATADESC();
-
-	CFuncSimpleLadder();
-	virtual ~CFuncSimpleLadder();
-
-	virtual void	Spawn( void );
-	virtual void	Activate( void );
-	virtual bool	KeyValue( const char *szKeyName, const char *szValue );
-	virtual void	DrawDebugGeometryOverlays( void );
-	virtual int		DrawDebugTextOverlays( void );
-
-private:
-	CNetworkVector( m_climbableNormal );
-};
 
 IMPLEMENT_SERVERCLASS_ST( CFuncSimpleLadder, DT_FuncSimpleLadder )
 	SendPropVector( SENDINFO( m_climbableNormal ), 8192 ),
