@@ -2087,7 +2087,7 @@ FORCEINLINE void GLMContext::SetProgramParametersF( EGLMProgramType type, uint b
 				firstDirty = DXABSTRACT_VS_FIRST_BONE_SLOT;
 			}
 
-			int nNumActualBones = ( firstDirty + slotCount ) - DXABSTRACT_VS_FIRST_BONE_SLOT;
+			int nNumActualBones = highWater - DXABSTRACT_VS_FIRST_BONE_SLOT;
 			m_programParamsF[kGLMVertexProgram].m_dirtySlotHighWaterBone = MAX( m_programParamsF[kGLMVertexProgram].m_dirtySlotHighWaterBone, nNumActualBones );
 		}
 		else

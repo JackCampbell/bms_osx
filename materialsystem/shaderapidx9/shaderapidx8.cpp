@@ -433,6 +433,9 @@ struct Texture_t
 		m_pTextureGroupCounterFrame = NULL;
 		m_FinestMipmapLevel = 0;
 		m_LodBias = 0.0f;
+		m_pShareableHandle = NULL;
+		__atomic_store_n( &m_nShareableLock, 0, __ATOMIC_SEQ_CST );
+		m_pShareableQuery = NULL;
 	}
 
 	// FIXME: Compress this info
@@ -5980,12 +5983,16 @@ void CShaderAPIDx8::ApplySRGBReadState( int iTextureStage, bool bSRGBReadEnabled
 void CShaderAPIDx8::UpdatePixelFogColorConstant( void )
 {
 	Assert( HardwareConfig()->SupportsPixelShaders_2_b() );
+	float flDestAlphaDepthScale = GetFloatRenderingParameter( FLOAT_RENDERPARM_DEST_ALPHA_DEPTH_SCALE );
 	float fogColor[4];
 
 	switch( GetPixelFogMode() )
 	{
 	case MATERIAL_FOG_NONE:
 		{
+			if ( m_bAutoConstantsEnabled )
+				return;
+
 			for( int i = 0; i != 3; ++i )
 				fogColor[i] = 0.0f;
 		}
@@ -6038,7 +6045,7 @@ void CShaderAPIDx8::UpdatePixelFogColorConstant( void )
 		NO_DEFAULT;
 	};	
 
-	fogColor[3] = 1.0f / GetFloatRenderingParameter( FLOAT_RENDERPARM_DEST_ALPHA_DEPTH_SCALE );
+	fogColor[3] = 1.0f / flDestAlphaDepthScale;
 
 	SetPixelShaderConstant( LINEAR_FOG_COLOR, fogColor );
 }
@@ -14743,6 +14750,12 @@ void CShaderAPIDx8::SetCascadedShadowMappingState( const CascadedShadowMappingSt
 {
 	m_CascadedShadowMappingState = state;
 	m_CascadedShadowMappingStateStatic = state;
+
+	// save some PS instructions by pre-multiplying by (1/lightmapScale)
+	m_CascadedShadowMappingStateStatic.m_vLightColor.x *= m_CascadedShadowMappingStateStatic.m_vLightColor.w;
+	m_CascadedShadowMappingStateStatic.m_vLightColor.y *= m_CascadedShadowMappingStateStatic.m_vLightColor.w;
+	m_CascadedShadowMappingStateStatic.m_vLightColor.z *= m_CascadedShadowMappingStateStatic.m_vLightColor.w;
+
 	m_pCascadedShadowMappingDepthTexture = pDepthTextureAtlas;
 }
 
