@@ -18,7 +18,12 @@ if '::' in method:  # out-of-line definition at column 0, ends at the next '}' l
 else:
     hrx = re.compile(r'^\t(virtual )?[\w:*& ]+?\b%s\(' % re.escape(method))
     end = '\t}'
-i = next(k for k, l in enumerate(lines) if hrx.match(l))
+start = 0
+if '/' in method:  # Class/Method: in-class definition inside 'class Class'
+    cls, method = method.split('/')
+    hrx = re.compile(r'^\t(virtual )?[\w:*& ]+?\b%s\(' % re.escape(method))
+    start = next(k for k, l in enumerate(lines) if re.match(r'^class %s\b' % cls, l))
+i = next(k for k in range(start, len(lines)) if hrx.match(lines[k]) and not lines[k].rstrip().endswith(';'))
 head = lines[i]
 j = next(k for k in range(i + 1, len(lines)) if lines[k] == end)
 body = '\n'.join(lines[i:j + 1])
@@ -27,10 +32,17 @@ exec(open(vfile).read(), ns)
 copies = []
 for key, edits in ns['VARIANTS'].items():
     b = body
+    bad = False
     for old, new in edits:
+        if old.startswith('\t'):  # whole lines: anchor at a line start so a less-indented copy doesn't match inside
+            old, new = '\n' + old, '\n' + new
         if old not in b:
-            sys.exit('variant %s: %r not found' % (key, old))
+            print('variant %s: %r not found, skipped' % (key, old), file=sys.stderr)
+            bad = True
+            break
         b = b.replace(old, new)
+    if bad:
+        continue
     if replace:
         o = lines[:i] + b.split('\n') + lines[j + 1:]
         open('%s_%s.cpp' % (out[:-4], key), 'w').write('\n'.join(o))

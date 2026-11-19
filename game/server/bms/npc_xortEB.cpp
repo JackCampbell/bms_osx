@@ -1208,7 +1208,7 @@ int CNPC_XortEB::SelectCombatScheduleEvil_Afraid( void )
 			ClearCondition( COND_ENEMY_DEAD );
 		}
 
-		int nHealChance = ( m_nFearLevel > 1 ) ? m_nFearLevel * 10 + 40 : 50;
+		int nHealChance = ( m_nFearLevel > 1 ) ? 50 + ( m_nFearLevel - 1 ) * 10 : 50;
 		if ( HasCondition( COND_XORTEB_CAN_SEARCH_FOR_HEAL ) && RandomInt( 0, 100 ) < nHealChance )
 			return SCHED_XORTEB_RUN_TO_HEAL_NODE;
 
