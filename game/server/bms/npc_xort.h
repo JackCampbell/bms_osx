@@ -20,6 +20,9 @@
 //-----------------------------------------------------------------------------
 // sizeof 0x13cc
 //-----------------------------------------------------------------------------
+#define HINT_XORT_FEAR_NODE		1202
+#define HINT_XORT_HEAL_NODE		1204
+
 class CNPC_Xort : public CAI_BaseActor
 {
 	DECLARE_CLASS( CNPC_Xort, CAI_BaseActor );
@@ -80,7 +83,13 @@ public:
 	virtual int		MeleeAttack1Conditions( float flDot, float flDist );
 	virtual int		MeleeAttack2Conditions( float flDot, float flDist );
 	virtual float	InnateRange1MaxRange( void );
-	virtual bool	FValidateHintType( CAI_Hint *pHint );
+	virtual bool	FValidateHintType( CAI_Hint *pHint )
+	{
+		if ( pHint->HintType() == HINT_XORT_FEAR_NODE || pHint->HintType() == HINT_XORT_HEAL_NODE )
+			return true;
+
+		return BaseClass::FValidateHintType( pHint );
+	}
 	virtual bool	InnateWeaponLOSCondition( const Vector &ownerPos, const Vector &targetPos, bool bSetConditions );
 	virtual bool	CreateBehaviors( void );
 
@@ -103,7 +112,7 @@ public:
 	int		SelectCombatScheduleEvil_Brave( void );
 	int		SelectCombatScheduleEvil_Afraid( void );
 	int		SelectCombatScheduleEvilPossessed( void );
-	bool	TestAndSelectSideStepRandomly( void );
+	int		TestAndSelectSideStepRandomly( void );
 	bool	TestSideStepDodge( Vector vecStart, Vector vecEnd );
 	CAI_Hint *FindFearNode( float flRadius );
 	CAI_Hint *FindHealNode( float flRadius );
@@ -219,23 +228,23 @@ private:
 	float					m_flNextZapTime;
 	int						m_nDamageCall_IgnoreRadius;		// 0x1354
 	float					m_fDamageCallRadius;			// 0x1358
-	float					m_flUnknown135c;
-	bool					m_bUnknown1360;
+	float					m_flNextDamageCallTime;
+	bool					m_bAlertCallDone;
 	bool					m_bDeathCallDone;
 	int						m_nAlertCallEveryone;			// 0x1364
 	float					m_fAlertCallRadius;				// 0x1368
 	float					m_flUnknown136c;
-	float					m_flUnknown1370;
-	float					m_flUnknown1374;
+	float					m_flCooldownScale;
+	float					m_flDamageScale;
 	float					m_flAnimRateScale;
 	bool					m_bUnknown137c;
 	bool					m_bHealingEnabled;
 	float					m_flHealthRegenAccum;
 	int						m_nHealSearchThreshold;
 	int						m_nHealBreakThreshold;
-	bool					m_bUnknown138c;
+	bool					m_bAfraidOfControllers;
+	bool					m_bSquadCalled;
 	bool					m_bHasFearNodes;
-	bool					m_bUnknown138e;
 	int						m_nFearPoints;					// 0x1390
 	int						m_nUnknown1394;
 	float					m_fPossesBreakAttempTime;		// 0x1398
@@ -247,7 +256,7 @@ private:
 	bool					m_bCanFindFearNodes;			// 0x13a4
 	string_t				m_szFearNodeGrpName;			// 0x13a8
 	string_t				m_szHealNodeGrpName;			// 0x13ac
-	int						m_nUnknown13b0;
+	CAI_Hint				*m_pXortHint;					// 0x13b0
 	COutputEvent			m_OnKilledByPlayer;				// 0x13b4
 };
 
