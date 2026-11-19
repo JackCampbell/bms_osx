@@ -1,4 +1,4 @@
-exec(open('/Users/yashsingh/.t3/worktrees/source-engine/t3-40c2622c-f09b9714060df958/devtools/bytematch/bms/cb-weapons3/model/xb_think.py').read())
+exec(open(os.path.join(os.path.dirname(__file__), 'xb_think.py')).read())
 T0 = '''		if ( m_nIamDead == 0 && m_iHealth < sk_xen_barrel_hp_explosion_threshold.GetInt() )
 		{
 			if ( m_tMyState != XEN_BARREL_STATE_IDLE )

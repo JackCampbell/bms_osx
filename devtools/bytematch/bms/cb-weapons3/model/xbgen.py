@@ -6,7 +6,7 @@ the TU's inline budget, so the unchanged variant reproduces the real object).
 
 variants.py defines VARIANTS = { key: [(old, new), ...] }; each pair is a literal text replacement in the body
 (every pair must apply). Score with mcmp.py <out.o> <retail name> '<method>_'."""
-import sys
+import os, sys
 
 src, out, method, vfile = sys.argv[1:5]
 replace = '--replace' in sys.argv
@@ -22,7 +22,7 @@ i = next(k for k, l in enumerate(lines) if hrx.match(l))
 head = lines[i]
 j = next(k for k in range(i + 1, len(lines)) if lines[k] == end)
 body = '\n'.join(lines[i:j + 1])
-ns = {}
+ns = {"__file__": os.path.abspath(vfile), "os": os}
 exec(open(vfile).read(), ns)
 copies = []
 for key, edits in ns['VARIANTS'].items():

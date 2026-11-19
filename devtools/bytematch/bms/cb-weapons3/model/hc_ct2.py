@@ -1,4 +1,4 @@
-exec(open(__file__.rsplit("/", 1)[0] + "/hc_ct.py").read()) if "__file__" in dir() else exec(open("/Users/yashsingh/.t3/worktrees/source-engine/t3-40c2622c-f09b9714060df958/devtools/bytematch/bms/cb-weapons3/model/hc_ct.py").read())
+exec(open(os.path.join(os.path.dirname(__file__), 'hc_ct.py')).read())
 V = VARIANTS['V'][0]
 P0 = '\t\t\t\tm_bPlayerInRange = bInRange;\n\n\t\t\t\tCBlackMesaPlayer *pPlayer = ToBlackMesaPlayer( pLocalPlayer );\n'
 VARIANTS = {

@@ -1,5 +1,5 @@
-import re
-_src = open('/Users/yashsingh/.t3/worktrees/source-engine/t3-40c2622c-f09b9714060df958/game/server/bms/prop_xen_barrel.cpp').read()
+import os, re
+_src = open(os.path.join(os.path.dirname(__file__), '../../../../../game/server/bms/prop_xen_barrel.cpp')).read()
 _sites = re.findall(r'VectorCopy\( GetAbsOrigin\(\), (vecO\d) \); DispatchParticleEffect\( ("[^"]+"), vecO\d, GetAbsAngles\(\) \);', _src)
 DECL = ('\t\tVector vecO1, vecO2, vecO3, vecO4, vecO5;\n', '')
 
