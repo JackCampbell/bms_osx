@@ -3745,7 +3745,10 @@ void TextEntry::ApplySettings( KeyValues *inResourceData )
 	SetAllowNumericInputOnly(inResourceData->GetInt("NumericInputOnly", 0));
 	SetAllowNonAsciiCharacters(inResourceData->GetInt("unicode", 0));
 	SelectAllOnFirstFocus(inResourceData->GetInt("selectallonfirstfocus", 0));
+	SetWrap( inResourceData->GetBool( "wrapContents", false ) );
+	SetMultiline( _wrap || inResourceData->GetBool( "multiline", false ) );
 }
+#line 3749
 
 //-----------------------------------------------------------------------------
 // Purpose: 

@@ -85,12 +85,15 @@ void CAddonDialog::RemoveItemByFileID( const PublishedFileId_t &nFileID )
 			int nRow = m_pFileList->GetItemCurrentRow( i );
 			nRow = clamp( nRow, 0, m_pFileList->GetItemCount() - 2 );
 			m_pFileList->RemoveItem( i );
-			if ( !m_pFileList->GetItemCount() )
+			if ( m_pFileList->GetItemCount() )
+			{
+				int nNewItemID = m_pFileList->GetItemIDFromRow( nRow );
+				m_pFileList->AddSelectedItem( nNewItemID );
+			}
+			else
 			{
 				ClearItemInfo();
-				return;
 			}
-			m_pFileList->AddSelectedItem( m_pFileList->GetItemIDFromRow( nRow ) );
 			return;
 		}
 	}
@@ -137,7 +140,7 @@ void CAddonDialog::LoadPreviewImage( const char *pszFile )
 	unsigned char *pImage = ImgUtl_ReadPNGAsRGBA( szPath, nWide, nTall, nError );
 	if ( nError == CE_SUCCESS )
 	{
-		surface()->DrawSetTextureRGBA( m_nPreviewTextureID, pImage, nWide, nTall, false, false );
+		surface()->DrawSetTextureRGBAEx( m_nPreviewTextureID, pImage, nWide, nTall, IMAGE_FORMAT_RGBA8888 );
 		MemAlloc_Free( pImage );
 	}
 }
@@ -173,7 +176,7 @@ void CAddonDialog::OnItemSelected()
 //-----------------------------------------------------------------------------
 bool CAddonDialog::ViewInWorkshop( const PublishedFileId_t &nFileID )
 {
-	if ( BMS_IsSteamOverlayAvailable() )
+	if ( steamapicontext && steamapicontext->SteamUser() && steamapicontext->SteamUtils() && steamapicontext->SteamFriends() && steamapicontext->SteamUtils()->IsOverlayEnabled() )
 	{
 		EUniverse eUniverse = BMS_GetSteamUniverse();
 		if ( eUniverse != k_EUniverseInvalid )
@@ -221,7 +224,8 @@ void CAddonDialog::RefreshAddonList()
 
 	for ( const SteamUGCDetails_t &details : addons )
 	{
-		const char *pszAuthor = steamapicontext->SteamFriends()->GetFriendPersonaName( CSteamID( (uint32)details.m_ulSteamIDOwner, steamapicontext->SteamUtils()->GetConnectedUniverse(), k_EAccountTypeIndividual ) );
+		CSteamID steamIDOwner( (uint32)details.m_ulSteamIDOwner, steamapicontext->SteamUtils()->GetConnectedUniverse(), k_EAccountTypeIndividual );
+		const char *pszAuthor = steamapicontext->SteamFriends()->GetFriendPersonaName( steamIDOwner );
 
 		char szPreview[MAX_PATH];
 		V_snprintf( szPreview, sizeof( szPreview ), "addons/preview/previewfile_%llu.png", details.m_nPublishedFileId );

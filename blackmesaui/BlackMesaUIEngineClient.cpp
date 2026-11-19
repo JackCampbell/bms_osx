@@ -612,8 +612,8 @@ QVariantList BlackMesaUIEngineClient::listDlcEntries()
 
 		QString imagePath = QString( "ui/campaign/images/dlc/%1.png" ).arg( entry.appId );
 		QString cachedImagePath = QString( "cache/dlc/%1.jpg" ).arg( entry.appId );
-		map["imageSource"] = fileExists( cachedImagePath, "GAME" ) ? QString::fromUtf8( "image://game/" ).append( cachedImagePath ) :
-			fileExists( imagePath, "GAME" ) ? QString::fromUtf8( "image://game/" ).append( imagePath ) : QString();
+		map["imageSource"] = fileExists( imagePath, "GAME" ) ? "image://game/" + imagePath :
+			fileExists( cachedImagePath, "GAME" ) ? "image://game/" + cachedImagePath : QString();
 		list.append( QVariant::fromValue( map ) );
 	}
 	return list;
