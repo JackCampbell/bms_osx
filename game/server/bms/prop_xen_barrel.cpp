@@ -473,13 +473,15 @@ public:
 
 		if ( enginetrace->GetPointContents( vecTop, CONTENTS_WATER ) & CONTENTS_WATER )
 		{
-			if ( m_nVariantType == XEN_BARREL_INTERLOPER || m_nVariantType == XEN_BARREL_INTERLOPER_SMALL )
+			switch ( m_nVariantType )
 			{
-				{ const QAngle &angles = GetAbsAngles(); VectorCopy( GetAbsOrigin(), vecO1 ); DispatchParticleEffect( "int_cyst_explosion", vecO1, angles ); }
-			}
-			else
-			{
-				{ const QAngle &angles = GetAbsAngles(); VectorCopy( GetAbsOrigin(), vecO2 ); DispatchParticleEffect( "xen_barrel_cactus_explosion_underwater", vecO2, angles ); }
+			case XEN_BARREL_INTERLOPER:
+			case XEN_BARREL_INTERLOPER_SMALL:
+				{ const QAngle &angles = GetAbsAngles(); VectorCopy( GetAbsOrigin(), vecO5 ); DispatchParticleEffect( "int_cyst_explosion", vecO5, angles ); }
+				break;
+			default:
+				{ const QAngle &angles = GetAbsAngles(); VectorCopy( GetAbsOrigin(), vecO4 ); DispatchParticleEffect( "xen_barrel_cactus_explosion_underwater", vecO4, angles ); }
+				break;
 			}
 		}
 		else
@@ -489,14 +491,14 @@ public:
 			case XEN_BARREL_CACTUS_ADOLESCENT:
 			case XEN_BARREL_CACTUS_INFANT:
 			case XEN_BARREL_CACTUS_EXPLODER:
-				{ const QAngle &angles = GetAbsAngles(); VectorCopy( GetAbsOrigin(), vecO3 ); DispatchParticleEffect( "xen_barrel_cactus_explosion_small", vecO3, angles ); }
+				{ const QAngle &angles = GetAbsAngles(); VectorCopy( GetAbsOrigin(), vecO2 ); DispatchParticleEffect( "xen_barrel_cactus_explosion_small", vecO2, angles ); }
 				break;
 			case XEN_BARREL_INTERLOPER:
 			case XEN_BARREL_INTERLOPER_SMALL:
-				{ const QAngle &angles = GetAbsAngles(); VectorCopy( GetAbsOrigin(), vecO4 ); DispatchParticleEffect( "int_cyst_explosion", vecO4, angles ); }
+				{ const QAngle &angles = GetAbsAngles(); VectorCopy( GetAbsOrigin(), vecO3 ); DispatchParticleEffect( "int_cyst_explosion", vecO3, angles ); }
 				break;
 			default:
-				{ const QAngle &angles = GetAbsAngles(); VectorCopy( GetAbsOrigin(), vecO5 ); DispatchParticleEffect( "xen_barrel_cactus_explosion", vecO5, angles ); }
+				{ const QAngle &angles = GetAbsAngles(); VectorCopy( GetAbsOrigin(), vecO1 ); DispatchParticleEffect( "xen_barrel_cactus_explosion", vecO1, angles ); }
 				break;
 			}
 		}
