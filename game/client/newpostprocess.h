@@ -12,6 +12,7 @@
 
 #include "igamesystem.h"
 #include "tier1/utlvector.h"
+#include "materialsystem/imaterialsystem.h"
 #include "materialsystem/MaterialSystemUtil.h"
 
 class IMaterial;
@@ -23,6 +24,15 @@ class C_NewXogVolume;
 struct newGodRaysDir_t;
 struct newGodRaysPoint_t;
 struct newGodRaysSpot_t;
+class CViewSetup;
+
+struct CNewGodRayState : public GPU_GodRayState_t
+{
+	CNewGodRayState()
+	{
+		m_flData1 = -1.0f;
+	}
+};
 
 class CNewPostProcess : CAutoGameSystem
 {
@@ -59,6 +69,8 @@ public:
 	void InitializeCustomRenderTargets( IMaterialSystem *pMaterialSystem );
 	void ShutdownCustomRenderTargets();
 	void RemoveXogVolume( C_NewXogVolume *pXog );
+	void RenderXog( const CViewSetup &view, const bool *pFlags );
+	void Render( const CViewSetup &view, const bool *pFlags );
 
 	CUtlVectorFixedGrowable< newGodRaysDir_t *, 4 > m_GodRaysDir;		// 0xc
 	CUtlVectorFixedGrowable< newGodRaysPoint_t *, 64 > m_GodRaysPoint;	// 0x34
@@ -75,9 +87,7 @@ public:
 	bool		m_bUnknown331;
 	float		m_flUnknown334;
 	float		m_flUnknown338;
-	byte		m_Unknown33c[0xa4];
-	float		m_flUnknown3e0;				// 0x3e0
-	byte		m_Unknown3e4[0x80];
+	CNewGodRayState m_GodRayState;			// 0x33c
 	IMaterial	*m_pGRMaterials[6];			// 0x464 [0] grmask, [1] grblur, [2..5] grfinal with $LightType 0..3
 	IMaterial	*m_pGRDiskMaterial;			// 0x47c __grDisk0
 	IMaterial	*m_pMaterial480;

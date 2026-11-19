@@ -24,6 +24,56 @@ class IMesh;
 class C_BaseEntity;
 class CViewSetup;
 
+// Frame-time statistics of one render pass, printed when nr_fps_spam > 0.
+struct NRTimer_t
+{
+	NRTimer_t()
+	{
+		m_flStart = Plat_FloatTime();
+		m_flEnd = Plat_FloatTime();
+	}
+
+	double	m_flStart;
+	double	m_flEnd;
+};
+
+struct NRPerfStats_t
+{
+	NRPerfStats_t( const char *pszName ) : m_flLast( 0.0f ), m_flAvg( 0.0f ), m_flAccum( 0.0f ), m_nCount( 0 )
+	{
+		m_flLast = m_flAvg = m_flAccum = 0.0f;
+		m_Timer.m_flStart = m_Timer.m_flEnd = 0.0f;
+		m_nCount = 0;
+		V_strcpy( m_szName, pszName );
+	}
+
+	void Start()
+	{
+		m_Timer.m_flStart = Plat_FloatTime();
+	}
+
+	void End()
+	{
+		m_Timer.m_flEnd = Plat_FloatTime();
+		m_flLast = ( m_Timer.m_flEnd - m_Timer.m_flStart ) * 1000.0f;
+		m_nCount++;
+		m_flAccum += m_flLast;
+		if ( m_flAccum > 1.0 )
+		{
+			m_flAvg = m_flAccum / m_nCount;
+			m_nCount = 0;
+			m_flAccum = 0.0f;
+		}
+	}
+
+	double	m_flLast;
+	double	m_flAvg;
+	double	m_flAccum;
+	int		m_nCount;
+	NRTimer_t m_Timer;
+	char	m_szName[256];
+};
+
 enum
 {
 	NEWLIGHT_SHADOW_NONE = 0,
@@ -480,6 +530,8 @@ public:
 	void	DrawEditorSelection( const CViewSetup &view, bool bDraw, int nPass );
 
 private:
+	friend class CNewPostProcess;
+
 	void	SetupRendererCaps();
 	void	UpdateDebugLights();
 	bool	SetupDeferredLighting();
