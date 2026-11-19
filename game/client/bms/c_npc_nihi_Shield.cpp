@@ -277,7 +277,7 @@ int C_Nihilanth_Shield_Front::DrawModel( int flags )
 	GPU_NIHI_SHIELD_DATA_t state;
 	memset( &state, 0, sizeof( state ) );
 
-	state.m_bEnabled = m_bPrepToFire;
+	state.bSkipImpactPoints = m_bPrepToFire;
 	state.m_vecData0.Init( m_tShieldColor.r / 255.0f, m_tShieldColor.g / 255.0f, m_tShieldColor.b / 255.0f, m_tShieldColor.a / 255.0f );
 	state.m_vecData1.z = sk_nihi_vs_impact_max_rad.GetFloat();
 	state.m_vecData1.w = m_fPrepToFireRadius;
