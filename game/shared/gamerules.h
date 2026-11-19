@@ -189,11 +189,9 @@ public:
 	virtual float CalcMaxSafeFallSpeed( void ) { return PLAYER_MAX_SAFE_FALL_SPEED; }
 	virtual bool IsTeamplay( void ) { return FALSE; };// is this deathmatch game being played with team rules?
 	virtual bool IsCoOp( void ) { return FALSE; }// is this a coop game?
+	virtual void Status( void (*print) (const char *fmt, ...) ) {}
 
 #ifdef CLIENT_DLL
-
-	// retail client slot 44 (0x299f20), an empty void virtual; the name is unknown
-	virtual void UnknownClientVirtual44( void ) {}
 
 	virtual bool IsBonusChallengeTimeBased( void );
 
@@ -211,8 +209,6 @@ public:
 	virtual bool ShouldWarnOfAbandonOnQuit() { return false; }
 	
 #else
-
-	virtual void Status( void (*print) (const char *fmt, ...) ) {}
 
 	virtual void GetTaggedConVarList( KeyValues *pCvarTagList ) {}
 

@@ -108,15 +108,12 @@ plus `_GLOBAL__sub_I_bm_heatmap.cpp` (475 bytes).
   `bool bNoGibManager = false` under `GAME_DLL` only (retail client.so's BreakModelCreateSingle has no bool).
   The server body ignores the bool so far.
 
-## bms-ccl-shared, bms-ccl-world-a-r2 (client game-rules slots, c7a0c0e7)
+## bms-ccl-shared, bms-ccl-world-a-r2 (client game-rules slots)
 
-- `game/shared/gamerules.h` now has retail's client slot 44: an empty `void` virtual right after `IsCoOp`
-  (0x299f20), declared under `CLIENT_DLL` as `UnknownClientVirtual44()` because no reference tree names it.
-  With it `ShouldDrawHeadLabels` lands on retail's slot 55 without moving it, and every later client
-  `CGameRules`/`C_MultiplayRules` slot moves up by one. So the "slot 59 inherited from below
-  `C_BM_MP_GameRules`" in ccl-world-a's notes may already be our last `C_MultiplayRules` slot now; please
-  recount before adding a placeholder there. bms-ccl-shared: rename the placeholder if you find the real
-  member (send the rename as a request; the file is this lane's). The server table already matches retail.
+- Retail's client slot 44 is `CGameRules::Status`, declared for both builds right after `IsCoOp`
+  (bms-ccl-shared's `ccl-shared-gamerules-status-shared.patch`, landed; it replaces this lane's
+  `UnknownClientVirtual44` placeholder from c7a0c0e7). `ShouldDrawHeadLabels` is then at retail's slot 55.
+  The server's slot order does not change.
 
 ## Client lanes (weapon data, b0c040cc)
 
