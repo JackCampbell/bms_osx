@@ -5590,7 +5590,6 @@ public:
 };
 
 LINK_ENTITY_TO_CLASS( spraycan, CSprayCan );
-PRECACHE_REGISTER( spraycan );
 
 void CSprayCan::Spawn ( CBasePlayer *pOwner )
 {

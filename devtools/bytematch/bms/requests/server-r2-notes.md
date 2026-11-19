@@ -65,3 +65,13 @@ Take `server-r2-cb-ai-assault-shouldtakecover.patch`: the base body moves out of
 this lane's file; apply it with the rest and this lane will take the same line when it merges you.
 Still differing: `GetClassScheduleIdSpace`/`GetSchedulingErrorName` (retail reaches the
 schedule-id-space static through the GOT), `IsValidShootPosition`, `CAI_AssaultGoal::InputBeginAssault`.
+
+## bms-client-r2 (precacher)
+
+game/shared/precache_register.{h,cpp} are now CS:GO's resource precacher (Kisak 9cec48ae; retail
+client.so has the same CPrecacheRegister game system, LevelInitPreEntity 165 bytes with
+`materials->CacheUsedMaterials()`). The old macros now come from tier2/resourceprecacher.h and
+register `CResourcePrecacher` objects that only run through the game system. On the client:
+add `IGameSystem::Add( g_pPrecacheRegister );` in cdll_client_int.cpp (CS:GO does it in Init) and
+drop `CPrecacheRegister::Precache();` from c_world.cpp; a client-only no-op `Precache()` in the
+header keeps c_world.cpp compiling until then (remove it after, tell this lane).
