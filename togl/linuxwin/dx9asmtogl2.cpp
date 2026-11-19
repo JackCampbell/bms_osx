@@ -1227,7 +1227,7 @@ void D3DToGL::PrintParameterToString ( uint32 dwToken, uint32 dwSourceOrDest, ch
 								
 				if ( ( m_bGenerateBoneUniformBuffer ) && ( dwRegNum >= DXABSTRACT_VS_FIRST_BONE_SLOT ) )
 				{
-					if( dwRegNum < DXABSTRACT_VS_LAST_BONE_SLOT )
+					if( dwRegNum <= DXABSTRACT_VS_LAST_BONE_SLOT )
 					{
 						dwRegNum -= DXABSTRACT_VS_FIRST_BONE_SLOT;
 						V_strcpy( szConstantRegName, "vcbones" );
@@ -1273,7 +1273,7 @@ void D3DToGL::PrintParameterToString ( uint32 dwToken, uint32 dwSourceOrDest, ch
 
 				if ( ( m_bGenerateBoneUniformBuffer ) && ( dwRegNum >= DXABSTRACT_VS_FIRST_BONE_SLOT ) )
 				{
-					if( dwRegNum < DXABSTRACT_VS_LAST_BONE_SLOT )
+					if( dwRegNum <= DXABSTRACT_VS_LAST_BONE_SLOT )
 					{
 						dwRegNum -= DXABSTRACT_VS_FIRST_BONE_SLOT;
 						V_strcpy( szConstantRegName, "vcbones" );

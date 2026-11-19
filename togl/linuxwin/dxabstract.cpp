@@ -43,6 +43,10 @@
 	extern ILauncherMgr *g_pLauncherMgr;
 #endif
 
+#ifdef LINUX
+#include "SDL_syswm.h"
+#endif
+
 #include "tier0/icommandline.h"
 #include "tier0/memdbgon.h"
 
@@ -468,6 +472,21 @@ HRESULT IDirect3DDevice9::CreateTexture(UINT Width,UINT Height,UINT Levels,DWORD
 	dxtex->m_surfZero->m_tex	=	tex;
 	dxtex->m_surfZero->m_face	=	0;
 	dxtex->m_surfZero->m_mip	=	0;
+
+	memset( &dxtex->m_tex->m_sharedHandle, 0, sizeof( dxtex->m_tex->m_sharedHandle ) );
+#ifdef LINUX
+	if ( pSharedHandle )
+	{
+		SDL_SysWMinfo info;
+		SDL_VERSION( &info.version );
+		SDL_GetWindowWMInfo( (SDL_Window *)g_pLauncherMgr->GetWindowRef(), &info );
+		dxtex->m_tex->m_sharedHandle.m_pContext = g_pLauncherMgr->GetMainContext();
+		dxtex->m_tex->m_sharedHandle.m_pDisplay = info.info.x11.display;
+		dxtex->m_tex->m_sharedHandle.m_window = info.info.x11.window;
+		dxtex->m_tex->m_sharedHandle.m_texName = dxtex->m_tex->m_texName;
+		*pSharedHandle = &dxtex->m_tex->m_sharedHandle;
+	}
+#endif
 	
 	GLMPRINTF(("-A- IDirect3DDevice9::CreateTexture created '%s' @ %08x (GLM %08x) %s",tex->m_layout->m_layoutSummary, dxtex, tex, pDebugLabel ? pDebugLabel : "" ));
 	
