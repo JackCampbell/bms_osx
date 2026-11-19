@@ -274,13 +274,14 @@ void CDynamicXenGruntPod::Spawn()
 	if ( IsMarkedForDeletion() )
 		return;
 
-	RemoveFlag( FL_GRAPHED );
+	RemoveFlag( FL_STATICPROP );
 
+	IPhysicsObject *pPhysics = VPhysicsGetObject();
 	if ( m_fCustomMass > 1.0f )
 	{
-		if ( VPhysicsGetObject() )
+		if ( pPhysics )
 		{
-			VPhysicsGetObject()->SetMass( m_fCustomMass );
+			pPhysics->SetMass( m_fCustomMass );
 		}
 		else
 		{
@@ -475,13 +476,14 @@ void CXenGruntPod::Spawn()
 	if ( IsMarkedForDeletion() )
 		return;
 
-	RemoveFlag( FL_GRAPHED );
+	RemoveFlag( FL_STATICPROP );
 
+	IPhysicsObject *pPhysics = VPhysicsGetObject();
 	if ( m_fCustomMass > 1.0f )
 	{
-		if ( VPhysicsGetObject() )
+		if ( pPhysics )
 		{
-			VPhysicsGetObject()->SetMass( m_fCustomMass );
+			pPhysics->SetMass( m_fCustomMass );
 		}
 		else
 		{
