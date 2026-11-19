@@ -71,10 +71,10 @@ public:
 			float flY = GetTall() - ( flHalfHeight + flHalfHeight );
 
 			DamageQuad_t quad;
-			quad.verts[0] = Rotate( flX + flOuterHalfWidth, flY - flHalfHeight, flCenterX, flCenterY, c, s );
-			quad.verts[1] = Rotate( flX + flInnerHalfWidth, flY + flHalfHeight, flCenterX, flCenterY, c, s );
-			quad.verts[2] = Rotate( flX - flInnerHalfWidth, flY + flHalfHeight, flCenterX, flCenterY, c, s );
 			quad.verts[3] = Rotate( flX - flOuterHalfWidth, flY - flHalfHeight, flCenterX, flCenterY, c, s );
+			quad.verts[2] = Rotate( flX - flInnerHalfWidth, flY + flHalfHeight, flCenterX, flCenterY, c, s );
+			quad.verts[1] = Rotate( flX + flInnerHalfWidth, flY + flHalfHeight, flCenterX, flCenterY, c, s );
+			quad.verts[0] = Rotate( flX + flOuterHalfWidth, flY - flHalfHeight, flCenterX, flCenterY, c, s );
 			m_Quads.InsertOrReplace( index, quad );
 		}
 
@@ -139,8 +139,14 @@ public:
 		if ( pPanel )
 		{
 			if ( !bWorld )
+			{
 				pPanel->SetDirection( index, GetDamageAngle( vecOrigin ) );
-			Flash( pPanel );
+				Flash( pPanel );
+			}
+			else
+			{
+				Flash( pPanel );
+			}
 		}
 		else
 		{
