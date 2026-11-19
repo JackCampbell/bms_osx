@@ -12,6 +12,12 @@ if [ "${1:-}" = "-r" ]; then
   # everything the overlay touched: other lanes' files, including ones under bms/ that aren't this lane's TUs
   git diff --name-only HEAD -- $PATHS | { grep -vxF -f devtools/bytematch/bms/cb-ai/files.txt || true; } \
     | { grep -vE '^game/(server|shared)/bms/.*\.h$' || true; } | xargs -r git checkout HEAD --
+  # other lanes' headers under bms/ that the request patches modify
+  for p in devtools/bytematch/bms/requests/server-r2-*.patch devtools/bytematch/bms/requests/cb-ai-*.patch; do
+    awk '/^\+\+\+ b\//{sub(/^\+\+\+ b\//, ""); print}' "$p"
+  done | sort -u | { grep -vxF -f devtools/bytematch/bms/cb-ai/files.txt || true; } | while read -r f; do
+    if git ls-files --error-unmatch "$f" >/dev/null 2>&1 && ! git diff --quiet HEAD -- "$f"; then git checkout HEAD -- "$f"; fi
+  done
   # files the request patches create (untracked here)
   for p in devtools/bytematch/bms/requests/server-r2-*.patch devtools/bytematch/bms/requests/cb-ai-*.patch; do
     awk '/^--- \/dev\/null/{getline; sub(/^\+\+\+ b\//, ""); print}' "$p"

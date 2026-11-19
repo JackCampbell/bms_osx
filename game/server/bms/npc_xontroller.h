@@ -184,13 +184,7 @@ private:
 	void				UpdateMovementGestureWeights( void );
 	void				ShootEnergyBall( const char *pszAttachment, int bThunderball );
 
-	bool				CanTakeOwnershipOverSelectedPawn( CNPC_Xort *pPawn ) const
-	{
-		if ( !pPawn || !pPawn->IsAlive() || pPawn->GetXortState() == CNPC_Xort::XORT_STATE_POSSESSED )
-			return false;
-
-		return m_controlledPawnsList.Count() < m_iMindControlMaximumControlledPawns;
-	}
+	bool				CanTakeOwnershipOverSelectedPawn( CNPC_Xort *pPawn ) const;
 
 	bool				MindControlSelectPawns( int nCount, float flRadius );
 	bool				MindControlSelectPawnsByName( const string_t &strName, CUtlVector< CHandle<CNPC_Xort> > &pawns, CBaseEntity *pActivator, CBaseEntity *pCaller );

@@ -20,6 +20,9 @@
 //-----------------------------------------------------------------------------
 // sizeof 0x13cc
 //-----------------------------------------------------------------------------
+#define HINT_XORT_FEAR_NODE		1202
+#define HINT_XORT_HEAL_NODE		1204
+
 class CNPC_Xort : public CAI_BaseActor
 {
 	DECLARE_CLASS( CNPC_Xort, CAI_BaseActor );
@@ -80,7 +83,13 @@ public:
 	virtual int		MeleeAttack1Conditions( float flDot, float flDist );
 	virtual int		MeleeAttack2Conditions( float flDot, float flDist );
 	virtual float	InnateRange1MaxRange( void );
-	virtual bool	FValidateHintType( CAI_Hint *pHint );
+	virtual bool	FValidateHintType( CAI_Hint *pHint )
+	{
+		if ( pHint->HintType() == HINT_XORT_FEAR_NODE || pHint->HintType() == HINT_XORT_HEAL_NODE )
+			return true;
+
+		return BaseClass::FValidateHintType( pHint );
+	}
 	virtual bool	InnateWeaponLOSCondition( const Vector &ownerPos, const Vector &targetPos, bool bSetConditions );
 	virtual bool	CreateBehaviors( void );
 

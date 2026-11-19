@@ -4,7 +4,7 @@
 # usage: tu.sh [-v] <name> [<name> ...]     name: npc_leech or npc_leech.cpp
 #   -v   list every function (status, ours/retail size) instead of only the summary
 # Objects: game/server/obj_npc2/<name>.o; JSON per TU: obj_logs/npc2/<name>.json.
-# Env: JOBS (parallel compiles, default 4), RETAIL, PY.
+# Env: JOBS (parallel compiles, default 4), RETAIL, PY, EXTRA (extra compiler flags).
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../../.." && pwd)
@@ -17,6 +17,7 @@ VERBOSE=0
 OBJ=$TREE/game/server/obj_npc2; LOG=$TREE/obj_logs/npc2
 mkdir -p "$OBJ" "$LOG"
 CMD=$(cat "$HERE/compile_cmd.txt")
+[ -n "${EXTRA:-}" ] && CMD="$CMD $EXTRA"   # extra compiler flags, e.g. EXTRA=-fdump-ipa-inline
 script=$LOG/compile.sh
 echo 'cd /workspace/src/game/server' > "$script"
 names=()
