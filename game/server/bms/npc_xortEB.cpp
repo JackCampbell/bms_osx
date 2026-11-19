@@ -1188,7 +1188,7 @@ bool CNPC_XortEB::TestAndSelectSideStepRandomly_Gesture( void )
 	}
 
 	AddGesture( (Activity)nActivity, sk_xorteb_dodge_gesture_time.GetFloat(), true );
-	m_DodgeGes_Slots.AddToTail( gpGlobals->curtime + ( g_pGameRules->IsSkillLevel( SKILL_HARD ) ? sk_xorteb_dodge_gesture_cd_hard.GetFloat() : sk_xorteb_dodge_gesture_cd.GetFloat() ) );
+	m_DodgeGes_Slots.AddToTail( g_pGameRules->IsSkillLevel( SKILL_HARD ) ? gpGlobals->curtime + sk_xorteb_dodge_gesture_cd_hard.GetFloat() : gpGlobals->curtime + sk_xorteb_dodge_gesture_cd.GetFloat() );
 	m_DodgeGes_PlayTime = gpGlobals->curtime + sk_xorteb_dodge_gesture_time.GetFloat();
 	m_DodgeGes_TimeMovement = sk_xorteb_dodge_gesture_time_movement.GetFloat();
 	return true;
@@ -1575,7 +1575,7 @@ int CNPC_XortEB::SelectCombatSchedule( void )
 		}
 
 		ClearCondition( COND_XORTEB_CAN_DODGEMAIN );
-		m_DodgeMain_Slots.AddToTail( gpGlobals->curtime + ( g_pGameRules->IsSkillLevel( SKILL_HARD ) ? sk_xorteb_dodge_cd_hard.GetFloat() : sk_xorteb_dodge_cd.GetFloat() ) );
+		m_DodgeMain_Slots.AddToTail( g_pGameRules->IsSkillLevel( SKILL_HARD ) ? gpGlobals->curtime + sk_xorteb_dodge_cd_hard.GetFloat() : gpGlobals->curtime + sk_xorteb_dodge_cd.GetFloat() );
 		return SCHED_XORTEB_DOGE_MAIN;
 	}
 
