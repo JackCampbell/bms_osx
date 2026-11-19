@@ -90,7 +90,7 @@ private:
 		}
 	}
 
-	float m_flStartTime;
+	float m_flNextDecalTime;
 	CNewParticleEffect *m_pFlame;
 	newCodeLight_Spot_t *m_pSpotLight;
 	newCodeLight_Point_t *m_pPointLight;
@@ -105,12 +105,55 @@ END_RECV_TABLE()
 
 void C_EnvGargantuaFlame::ClientThink( void )
 {
-	// TODO: retail 0x3b9160 (2238 bytes): static ConVarRef sk_gargantua_flame_length; with an owner,
-	// AngleVectors( GetAbsAngles() ), moves the spot light (offset rotated by the forward axes, see
-	// Spawn) and the point light, creates "gargantua_flame" (PATTACH_ABSORIGIN_FOLLOW, 0) or sets
-	// SetNextClientThink( -1 ) when that fails, traces the flame length with CTraceFilterSimple
-	// (mask 0x400b, r_visualizetraces debug line), sets control point 0 and its orientation, and
-	// places Scorch decals.
+	static ConVarRef sk_gargantua_flame_length( "sk_gargantua_flame_length" );
+
+	if ( !GetBaseEntity() )
+	{
+		SetNextClientThink( CLIENT_THINK_NEVER );
+		return;
+	}
+
+	Vector vecForward, vecRight, vecUp;
+	AngleVectors( GetAbsAngles(), &vecForward, &vecRight, &vecUp );
+
+	if ( m_pSpotLight )
+	{
+		Vector vecOffset;
+		UTIL_StringToFloatArray( vecOffset.Base(), 3, cl_gargflame_spotL_offset.GetString() );
+		Vector vecSpotOffset = vecOffset;
+		CodeSpotLightSetOriginAngles( m_pSpotLight, GetAbsOrigin() + vecForward * vecSpotOffset, GetAbsAngles() );
+	}
+
+	if ( m_pPointLight )
+	{
+		Vector vecOffset;
+		UTIL_StringToFloatArray( vecOffset.Base(), 3, cl_gargflame_pointL_offset.GetString() );
+		CodeLightSetOrigin( m_pPointLight, GetAbsOrigin() + vecOffset * vecForward );
+	}
+
+	if ( !m_pFlame )
+	{
+		m_pFlame = ParticleProp()->Create( "gargantua_flame", PATTACH_ABSORIGIN_FOLLOW, 0 );
+		if ( !m_pFlame )
+		{
+			SetNextClientThink( CLIENT_THINK_NEVER );
+			return;
+		}
+	}
+
+	trace_t tr;
+	UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecForward * sk_gargantua_flame_length.GetFloat(), MASK_SOLID_BRUSHONLY, GetBaseEntity(), COLLISION_GROUP_NONE, &tr );
+
+	m_pFlame->SetControlPoint( 0, tr.startpos );
+	m_pFlame->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
+	m_pFlame->SetControlPoint( 1, tr.endpos );
+	m_pFlame->SetControlPointOrientation( 0, -vecForward, -vecRight, vecUp );
+
+	if ( ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid ) && m_flNextDecalTime < gpGlobals->curtime )
+	{
+		tr.m_pEnt->AddDecal( tr.startpos, tr.endpos, tr.endpos, tr.hitbox, s_nScorchDecal, true, tr );
+		m_flNextDecalTime = gpGlobals->curtime + 0.1f;
+	}
 }
 
 void C_EnvGargantuaFlame::Spawn( void )
@@ -175,7 +218,7 @@ void C_EnvGargantuaFlame::NotifyShouldTransmit( ShouldTransmitState_t state )
 	}
 	else if ( state == SHOULDTRANSMIT_START )
 	{
-		m_flStartTime = gpGlobals->curtime;
+		m_flNextDecalTime = gpGlobals->curtime;
 		s_nScorchDecal = decalsystem->GetDecalIndexForName( "Scorch" );
 		SetNextClientThink( CLIENT_THINK_ALWAYS );
 	}
