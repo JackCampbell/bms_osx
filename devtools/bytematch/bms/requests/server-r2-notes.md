@@ -75,3 +75,24 @@ register `CResourcePrecacher` objects that only run through the game system. On 
 add `IGameSystem::Add( g_pPrecacheRegister );` in cdll_client_int.cpp (CS:GO does it in Init) and
 drop `CPrecacheRegister::Precache();` from c_world.cpp; a client-only no-op `Precache()` in the
 header keeps c_world.cpp compiling until then (remove it after, tell this lane).
+
+## bms-cb-world-r2 (game/shared/sessionmanager.cpp)
+
+gameinterface.cpp now calls `CSessionManagerHandler::CreateSingleton()` in DLLInit (after the
+heat-map game system, before ModEvents.res), `DestorySingleton()` in DLLShutdown and
+`GetSingleton()->ClientCommandKeyValues()` in `CServerGameClients::ClientCommandKeyValues`, as
+retail. The class is declared in game/shared/sessionmanager.h (new, this branch). Take
+`server-r2-cb-world-sessionmanager.patch` for your sessionmanager.cpp: sessionmanager.o 10 / 10
+exact (140-byte `CMemZeroOnNew` object, `KeyValues *[MAX_PLAYERS + 1]` "ClientSession" each with
+a "ModelData" subkey, destructor frees only element 0, empty ClientCommandKeyValues). Without it
+server.so does not link (`--no-undefined`).
+
+## bms-cb-weapons-r3 / bms-cb-weapons2 / bms-cb-weapons3 (game/server/bms/bm_heatmap.cpp)
+
+DLLInit now adds `IGameSystem::Add( BlackMesaHeatMapSystem() )` after SoundEmitterSystem
+(declared in gameinterface.cpp next to `SoundEmitterSystem()`, like the SDK). bm_heatmap.cpp is
+still an empty stub on every branch, so `BlackMesaHeatMapSystem()` is undefined at link time.
+Retail: `CBlackMesaHeatMap` (a per-frame game system with IGameEventListener2 at +4; Init,
+LevelInitPostEntity, LevelShutdownPreEntity, FrameUpdatePostEntityThink, Serialize/Unserialize,
+LogDeath, FireGameEvent, the `bm_heatmap_serialize`/`bm_heatmap_unserialize` commands), 0x601b40-0x602870
+plus `_GLOBAL__sub_I_bm_heatmap.cpp` (475 bytes).

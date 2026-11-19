@@ -1358,44 +1358,45 @@ bool CNavMesh::Dump( void ) const
 	if ( len <= 4 )
 	{
 		Warning( "Nav file name too short." );
-		return bResult;
-	}
-
-	V_strcpy( dumpFilename, filename );
-	V_strcpy( dumpFilename + len - 4, "_nav.txt" );
-
-	CUtlBuffer fileBuffer( 0, 0, CUtlBuffer::TEXT_BUFFER );
-	fileBuffer.Printf( "----------------------------------------------\n" );
-	fileBuffer.Printf( "         Valve Nav Mesh Text Dump v1.0        \n" );
-	fileBuffer.Printf( "----------------------------------------------\n" );
-	fileBuffer.Printf( "\n" );
-
-	int count = TheNavAreas.Count();
-	fileBuffer.Printf( "Number of Nav Areas: %d\n", count );
-	fileBuffer.Printf( "\n" );
-
-	CUtlVector< int > sortedAreas;
-	sortedAreas.SetCount( count );
-	for ( int i=0; i<count; ++i )
-	{
-		sortedAreas[ i ] = i;
-	}
-	sortedAreas.Sort( NavAreaDumpSortFn );
-
-	FOR_EACH_VEC( sortedAreas, it )
-	{
-		TheNavAreas[ sortedAreas[ it ] ]->Dump( fileBuffer );
-	}
-
-	bResult = filesystem->WriteFile( dumpFilename, "MOD", fileBuffer );
-	if ( !bResult )
-	{
-		Warning( "Unable to save %d bytes to %s\n", fileBuffer.Size(), dumpFilename );
 	}
 	else
 	{
-		unsigned int dumpSize = filesystem->Size( dumpFilename );
-		DevMsg( "Size of nav dump file '%s' is %u bytes.\n", dumpFilename, dumpSize );
+		V_strcpy( dumpFilename, filename );
+		V_strcpy( dumpFilename + len - 4, "_nav.txt" );
+
+		CUtlBuffer fileBuffer( 0, 0, CUtlBuffer::TEXT_BUFFER );
+		fileBuffer.Printf( "----------------------------------------------\n" );
+		fileBuffer.Printf( "         Valve Nav Mesh Text Dump v1.0        \n" );
+		fileBuffer.Printf( "----------------------------------------------\n" );
+		fileBuffer.Printf( "\n" );
+
+		int count = TheNavAreas.Count();
+		fileBuffer.Printf( "Number of Nav Areas: %d\n", count );
+		fileBuffer.Printf( "\n" );
+
+		CUtlVector< int > sortedAreas;
+		sortedAreas.SetCount( count );
+		for ( int i=0; i<count; ++i )
+		{
+			sortedAreas[ i ] = i;
+		}
+		sortedAreas.Sort( NavAreaDumpSortFn );
+
+		FOR_EACH_VEC( sortedAreas, it )
+		{
+			TheNavAreas[ sortedAreas[ it ] ]->Dump( fileBuffer );
+		}
+
+		bResult = filesystem->WriteFile( dumpFilename, "MOD", fileBuffer );
+		if ( !bResult )
+		{
+			Warning( "Unable to save %d bytes to %s\n", fileBuffer.Size(), dumpFilename );
+		}
+		else
+		{
+			unsigned int dumpSize = filesystem->Size( dumpFilename );
+			DevMsg( "Size of nav dump file '%s' is %u bytes.\n", dumpFilename, dumpSize );
+		}
 	}
 
 	return bResult;
@@ -1620,6 +1621,9 @@ NavErrorType CNavMesh::Load( void )
 	GameRules()->OnNavMeshLoad();
 
 	CNavArea::m_nextID = 1;
+
+	char filename[256];	// path to the nav file
+	Q_snprintf( filename, sizeof( filename ), FORMAT_NAVFILE, STRING( gpGlobals->mapname ) );
 
 	bool navIsInBsp = false;
 	CUtlBuffer fileBuffer( 4096, 1024*1024, CUtlBuffer::READ_ONLY );

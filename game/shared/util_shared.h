@@ -333,6 +333,11 @@ inline int UTIL_PointContents( const Vector &vec )
 	return enginetrace->GetPointContents( vec );
 }
 
+inline int UTIL_PointContents( const Vector &vec, int contentsMask )
+{
+	return enginetrace->GetPointContents( vec, contentsMask );
+}
+
 // Sweeps against a particular model, using collision rules 
 void UTIL_TraceModel( const Vector &vecStart, const Vector &vecEnd, const Vector &hullMin, 
 					  const Vector &hullMax, CBaseEntity *pentModel, int collisionGroup, trace_t *ptr );
