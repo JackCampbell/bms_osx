@@ -25,9 +25,13 @@ BEGIN_VS_SHADER( GBXog, "Help for GBXog" )
 
 	SHADER_INIT_PARAMS()
 	{
-		if ( !( XOG_NOISE3D != -1 && params[XOG_NOISE3D]->IsDefined() ) )
+		if ( XOG_NOISE3D == -1 )
 			params[XOG_NOISE3D]->SetStringValue( "dev/xognoisecube" );
-		if ( !( XOG_NOISE2D != -1 && params[XOG_NOISE2D]->IsDefined() ) )
+		else if ( !params[XOG_NOISE3D]->IsDefined() )
+			params[XOG_NOISE3D]->SetStringValue( "dev/xognoisecube" );
+		if ( XOG_NOISE2D == -1 )
+			params[XOG_NOISE2D]->SetStringValue( "dev/xognoise" );
+		else if ( !params[XOG_NOISE2D]->IsDefined() )
 			params[XOG_NOISE2D]->SetStringValue( "dev/xognoise" );
 	}
 
