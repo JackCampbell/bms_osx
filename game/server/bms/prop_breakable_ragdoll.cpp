@@ -161,6 +161,7 @@ void CPropBreakableRagdoll::TraceAttack( const CTakeDamageInfo &info, const Vect
 //-----------------------------------------------------------------------------
 void CPropBreakableRagdoll::BloodPoolThink( void )
 {
+	trace_t tr;
 	SetNextThink( gpGlobals->curtime + 1.0f );
 
 	if ( GetAbsVelocity().LengthSqr() >= 1.0f )
@@ -168,7 +169,6 @@ void CPropBreakableRagdoll::BloodPoolThink( void )
 
 	if ( UTIL_IsGroundLevel( 32.0f, GetAbsOrigin(), 32.0f, MASK_SOLID_BRUSHONLY, this, false ) )
 	{
-		trace_t tr;
 		UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() - Vector( 0, 0, 32 ), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_DEBRIS, &tr );
 
 		if ( !tr.startsolid && tr.fraction != 1.0f && tr.DidHitWorld() )

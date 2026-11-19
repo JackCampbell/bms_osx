@@ -796,8 +796,13 @@ def x_hoist(lines, head, a, b):
 CTRL = re.compile(r'^(return|break|continue|goto|case|default|if|for|while|else|do|switch)\b')
 
 
+DECLISH = re.compile(r'^(const\s+)?[A-Za-z_][\w:]*\b(\s*<[^;]*>)?(\s+|\s*[*&]+\s*)[A-Za-z_]\w*\s*[\[;,=(]')
+
+
 def simple_stmt(line):
     c = code(line).strip()
+    if DECLISH.match(c) and c.split()[0] not in ('return', 'delete', 'throw', 'goto'):
+        return False
     return (c.endswith(';') and not CTRL.match(c) and '{' not in c and '}' not in c and not decl_at(line)
             and c.count('(') == c.count(')'))
 

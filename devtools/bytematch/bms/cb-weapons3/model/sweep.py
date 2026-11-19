@@ -88,11 +88,16 @@ class Scorer:
                 return c[0]
         return None
 
+    FF = bytes.maketrans(b'\x01', b'\xff')
+
     def exact(self, fn, rname):
         for addr, size in self.R['names'][rname]:
             if size == fn['size']:
                 rb = self.retail_bytes(self.R, addr, size)
-                if rb is not None and self.masked_eq(rb, fn['code'], fn['mask']):
+                if rb is None:
+                    continue
+                x = int.from_bytes(rb, 'little') ^ int.from_bytes(fn['code'], 'little')
+                if not x or not x & int.from_bytes(fn['mask'].translate(self.FF), 'little'):
                     return True
         return False
 
