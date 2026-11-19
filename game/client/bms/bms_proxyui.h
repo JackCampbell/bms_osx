@@ -219,6 +219,8 @@ public:
 	void RequestKeyCapture();
 	void ShowCharacterPreview( const char *pModel, int nSkin, float flYaw, int x, int y, int w, int h );
 	void HideCharacterPreview();
+	void SetBackgroundBlur( bool bEnabled );
+	void SetCharacterPreviewOpacity( float flOpacity );
 };
 
 ProxyUIRootPanel *GetProxyUIRootPanel();

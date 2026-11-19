@@ -1,5 +1,36 @@
+diff --git a/blackmesaui/BlackMesaUIEngineClient.cpp b/blackmesaui/BlackMesaUIEngineClient.cpp
+index 6b3ddca9..f7914333 100644
+--- a/blackmesaui/BlackMesaUIEngineClient.cpp
++++ b/blackmesaui/BlackMesaUIEngineClient.cpp
+@@ -675,7 +675,7 @@ QVariantList BlackMesaUIEngineClient::listWorkshopItems()
+ 		if ( isDirectory( campaignFile, "GAME" ) )
+ 			continue;
+ 
+-		quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( campaignFile.toLatin1().constData() );
++		quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( campaignFile.toLatin1().constData(), "GAME" );
+ 		if ( workshopItemId )
+ 			campaignItems.insert( workshopItemId );
+ 	}
+@@ -720,7 +720,7 @@ QVariantList BlackMesaUIEngineClient::listWorkshopMaps()
+ 		if ( mapNames.contains( mapName.toLower() ) )
+ 			continue;
+ 
+-		quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( mapFile.toLatin1().constData() );
++		quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( mapFile.toLatin1().constData(), "GAME" );
+ 		if ( !workshopItemId )
+ 			continue;
+ 
+@@ -781,7 +781,7 @@ QJsonArray BlackMesaUIEngineClient::listCampaignEntries()
+ 
+ 				if ( isImageMissing && !isOfficial )
+ 				{
+-					quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( campaignFile.toLatin1().constData() );
++					quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( campaignFile.toLatin1().constData(), "GAME" );
+ 					if ( workshopItemId )
+ 						workshopImageSource = workshopPreviewSource( workshopItemId );
+ 				}
 diff --git a/blackmesaui/IProxyUIEngineClient.h b/blackmesaui/IProxyUIEngineClient.h
-index 1305382a..c60ccf53 100644
+index 1305382a..1cc1aa1b 100644
 --- a/blackmesaui/IProxyUIEngineClient.h
 +++ b/blackmesaui/IProxyUIEngineClient.h
 @@ -169,8 +169,8 @@ public:
@@ -13,8 +44,17 @@ index 1305382a..c60ccf53 100644
  	virtual void GrabInputForGameUI() = 0;
  	virtual void ReleaseInputFromGameUI() = 0;
  	virtual bool ShouldUpdateProgressBar() = 0;
+@@ -195,7 +195,7 @@ public:
+ 	virtual void ShowCharacterPreview( const char *pModel, int nSkin, float flYaw, int x, int y, int w, int h ) = 0;
+ 	virtual void HideCharacterPreview() = 0;
+ 	virtual void SendMessage( const char *pMessage ) = 0;
+-	virtual ProxyUIUInt64 GetWorkshopItemIdForFile( const char *pFileName ) = 0;
++	virtual ProxyUIUInt64 GetWorkshopItemIdForFile( const char *pFileName, const char *pPathID ) = 0;
+ 	virtual void ListWorkshopItems( int *pCount, ProxyUIWorkshopItem *pItems ) = 0;
+ 	virtual void ListModEntries( int *pCount, ProxyUIModEntry *pEntries ) = 0;
+ };
 diff --git a/public/cdll_int.h b/public/cdll_int.h
-index 1d016866..634d1943 100644
+index 1d016866..4fe4c3b6 100644
 --- a/public/cdll_int.h
 +++ b/public/cdll_int.h
 @@ -62,6 +62,7 @@ class IConVar;
@@ -25,16 +65,18 @@ index 1d016866..634d1943 100644
  
  //-----------------------------------------------------------------------------
  // Purpose: This data structure is filled in by the engine when the client .dll requests information about
-@@ -598,8 +599,8 @@ public:
+@@ -598,9 +599,9 @@ public:
  	virtual void GetMainMenuBackgroundImage( char *pOutBuffer, int nOutBufferSize ) = 0;	// "console/%s%s" from CL_GetBackgroundLevelName
  	virtual int Unknown158() = 0;
  	virtual bool IsSecureServerAllowed() = 0;			// [Host_IsSecureServerAllowed]
 -	virtual int Unknown160() = 0;
 -	virtual int Unknown161() = 0;
+-	virtual void *Unknown162() = 0;
 +	virtual IWorkshop *GetWorkshop() = 0;			// CBlackMesaWorkshopBase; same object as IVEngineServer::GetWorkshop
 +	virtual bool IsWindowedBorderlessMode() = 0;
- 	virtual void *Unknown162() = 0;
++	virtual const char *GetBaseDirectory() = 0;			// com_basedir
  };
+ 
  
 diff --git a/public/engine/IEngineSound.h b/public/engine/IEngineSound.h
 index ce8ac15b..9c897ee3 100644
