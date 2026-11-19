@@ -18,6 +18,9 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+ConVar sv_debug_autosave_alarm( "sv_debug_autosave_alarm", "0" );
+#line 20
+
 
 extern CServerGameDLL g_ServerGameDLL;
 
@@ -2494,9 +2497,20 @@ END_DATADESC()
 //-----------------------------------------------------------------------------
 void CLogicAutosave::InputSave( inputdata_t &inputdata )
 {
+	if ( !g_pGameRules->IsSavingAllowed() )
+		return;
+
+#line 2375
 	if ( m_bForceNewLevelUnit )
 	{
 		engine->ClearSaveDir();
+	}
+
+	CBasePlayer *pPlayer = UTIL_PlayerByIndex( 1 );
+	if ( pPlayer && sv_debug_autosave_alarm.GetBool() )
+	{
+		pPlayer->EmitSound( "Player.Dev.Savesound" );
+#line 2378
 	}
 
 	engine->ServerCommand( "autosave\n" );
