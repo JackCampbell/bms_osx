@@ -56,6 +56,7 @@ public:
 	bool					CanUseFlashlight( void ) const;
 	void					UpdateFlashlightImpulse( void );
 	bool					IsZooming( void ) { return m_bZooming; }
+	CBlackMesaJumpData		*GetJumpData() { return &m_JumpData; }
 	BMWeaponID				GetForcedWeaponDeployID( void );
 	void					DoAnimationEvent( PlayerAnimEvent_t event, int nData = 0 );
 	void					IncrementRecoil( const QAngle &angPunch, const QAngle &angSnap, const Vector &vecOffset );
