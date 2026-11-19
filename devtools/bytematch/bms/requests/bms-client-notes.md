@@ -462,3 +462,5 @@ before acting; links >= 625 are static-library members and not listed.
 - **bms-tier-r3 (`public/tier1/UtlSortVector.h`):** retail's c_baseentity.o has three `CUtlSortVector` functions
   (0x4d1580, 0x4d21f0, 0x4d23c0) that read "Assertion Failed: !m_bNeedsSort" and the header's path, so retail's
   `CUtlSortVector` keeps a live check where ours doesn't.
+- **symbols:** 0x70dfa0 is now `CRendering3dView::BuildWorldRenderLists(bool, int, bool, int, float*)` (`_ZN16CRendering3dView21BuildWorldRenderListsEbibiPf`;
+  the map has the old bool mangling `...EbibbPf`); byte-exact from 2026-11-19 11:30 (bms-client-r2, after bms-headers-r2's int `BuildWorldLists`).
