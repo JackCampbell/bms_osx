@@ -18,7 +18,7 @@
 #include "vgui/ISurface.h"
 #include "vgui/ILocalize.h"
 #include "filesystem.h"
-#include "vgui_queuepanel.h"
+#include "vgui_controls/QueuePanel.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
