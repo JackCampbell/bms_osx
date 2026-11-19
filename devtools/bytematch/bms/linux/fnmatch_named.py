@@ -384,15 +384,24 @@ def obj_functions(path, refs=False):
 
 
 def _literal(sec, x):
-    """(bytes, is_string) a GOTOFF field addresses in a mergeable section: the string up to and including
-    its NUL, or one entsize-wide constant."""
+    """(bytes, is_string, alternatives) a GOTOFF field addresses in a mergeable section: the string up to and
+    including its NUL, or one entsize-wide constant. A field that doesn't address a string's start may be
+    `literal - k` (GCC writes "vp"[i] for i >= 1 as `"vp" - 1`, reading the byte before the string, which is
+    another string's tail and merges differently in retail): alternatives = [(k, the string k <= 8 bytes on)]."""
     data, flags, ent = sec
     if not 0 <= x < len(data):
         return None
     if flags & 0x20:                              # SHF_STRINGS
         end = data.find(b'\0', x)
-        return (bytes(data[x:end + 1]), True) if end >= 0 else None
-    return (bytes(data[x:x + ent]), False) if ent and x + ent <= len(data) else None
+        if end < 0:
+            return None
+        alt = []
+        if x and data[x - 1] != 0 and end - x < 8:
+            nxt = data.find(b'\0', end + 1)
+            if nxt >= 0:
+                alt.append((end + 1 - x, bytes(data[end + 1:nxt + 1])))
+        return bytes(data[x:end + 1]), True, alt
+    return (bytes(data[x:x + ent]), False, []) if ent and x + ent <= len(data) else None
 
 
 def _lit_text(b, is_str):
@@ -407,17 +416,22 @@ def _lit_text(b, is_str):
 
 def literal_misses(R, fn, rb):
     """GOTOFF fields into string/constant pools whose retail bytes differ from ours: (offset, 'literal',
-    ours, retail, 'bytes'), strings quoted, constants as float/double values."""
+    ours, retail, 'bytes'), strings quoted, constants as float/double values. A `literal - k` field passes
+    when the literal k bytes on agrees (see _literal)."""
     T = R['T']
     bad = []
     if T['got'] is None:
         return bad
-    for k, (c, is_str) in fn['literals']:
-        va = (T['got'] + struct.unpack_from('<i', rb, k)[0]) & 0xffffffff
+
+    def at(va, n):
         sec = next(((a, d) for a, d in T['alloc'] if a <= va < a + len(d)), None)
+        return (sec, sec[1][va - sec[0]:va - sec[0] + n]) if sec else (None, None)
+
+    for k, (c, is_str, alt) in fn['literals']:
+        va = (T['got'] + struct.unpack_from('<i', rb, k)[0]) & 0xffffffff
+        sec, r = at(va, len(c))
         o = va - sec[0] if sec else 0
-        r = sec[1][o:o + len(c)] if sec else None
-        if r != c:
+        if r != c and not any(at(va + j, len(s))[1] == s for j, s in alt):
             shown = (sec[1][o:o + 200] if is_str else r) if sec else None
             bad.append((k, 'literal', _lit_text(c, is_str), _lit_text(shown, is_str) if sec else hex(va), 'bytes'))
     return bad
