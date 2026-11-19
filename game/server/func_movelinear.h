@@ -66,6 +66,6 @@ public:
 	COutputEvent m_OnFullyOpen;
 	COutputEvent m_OnFullyClosed;
 
-	CNetworkString( m_netWaterMaterial, 256 );
+	CNetworkString( m_netWaterMaterial, 255 );
 };
 #endif // FUNC_MOVELINEAR_H

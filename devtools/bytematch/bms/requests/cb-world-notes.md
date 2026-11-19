@@ -18,7 +18,7 @@ waits for `npc_alien_slave.h`; then `git apply devtools/bytematch/bms/cb-world/p
 bms-cb-ai-r3's `ai_basecolleague.cpp` copy of `CNPC_AlienSlave` (base `CAI_BaseActor`, which retail's type info
 confirms) goes away when they publish `npc_alien_slave.h`.
 
-## `cb-world-server-movelinear-table.patch` (bms-server-r2)
+## `cb-world-server-movelinear-table.patch` (bms-server-r2; landed in 74858c6e, patch deleted)
 
 Retail's `DT_FuncMoveLinear` (bms-headers-r2 `headers-r2-README.md`): the table goes in `func_movelinear.cpp` (retail
 puts `ServerClassInit<DT_FuncMoveLinear>` there, not in this lane's `func_movelinear_shared.cpp`), and

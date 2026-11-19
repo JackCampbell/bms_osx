@@ -161,6 +161,14 @@ void CBaseCombatWeapon::GiveDefaultAmmo( void )
 	}
 }
 
+#ifdef GAME_DLL
+const weaponParams_t &CBaseCombatWeapon::GetWpnData( void ) const
+{
+	return *GetFileWeaponInfoFromHandle( m_hWeaponFileInfo );
+}
+#endif
+#line 163
+
 //-----------------------------------------------------------------------------
 // Purpose: Set mode to world model and start falling to the ground
 //-----------------------------------------------------------------------------
