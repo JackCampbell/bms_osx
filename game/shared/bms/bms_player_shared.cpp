@@ -765,10 +765,10 @@ void CBlackMesaPlayer::UpdateFlashlightImpulse( void )
 
 bool CBlackMesaPlayer::GetTeamColor( Color &color )
 {
-	if ( !BlackMesaMPTeamplayGameRules() )
-		return false;
+	if ( BlackMesaMPTeamplayGameRules() )
+		return BlackMesaMPTeamplayGameRules()->GetTeamColor( GetTeamNumber(), color );
 
-	return BlackMesaMPTeamplayGameRules()->GetTeamColor( GetTeamNumber(), color );
+	return false;
 }
 
 void CBlackMesaPlayer::IncrementRecoil( const QAngle &angPunch, const QAngle &angSnap, const Vector &vecOffset )
