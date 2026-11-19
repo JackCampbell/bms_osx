@@ -1276,6 +1276,19 @@ no longer compiles against it. Requester's numbers: server_srv particles.o
 240 / 243 named exact, client.so particle TUs 1077 / 1082 high-confidence
 names (client particle library unmatched bytes 87 KB -> 3.7 KB).
 
+### 73. `SAVEGAME_VERSION` 0x766
+
+bms-gameui-basemod `gbm-savegame-version.patch` (blob aacb2396). Retail
+compares or stores 0x766 at every use: GameUI.so's two
+`SaveReadNameAndComment` readers (0x1f1940, 0x207c78), and engine.so
+`CSaveRestore::SaveGameSlot` (0x40c77e, the tag write),
+`CSaveRestore::SaveReadHeader` (0x40ebbd compare, 0x40ebce the warning's
+"expecting %i" argument) and a third reader at 0x311660. engine_srv has no
+save code and no 0x766. Engine host_saverestore.o (tree `m`, engine-r3
+0f008080): 165 / 177 named exact either way (`SaveReadHeader` 997 -> 1005 B,
+retail 1104, and `SaveGameSlot` still differ elsewhere); the immediates now
+match retail.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
