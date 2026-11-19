@@ -195,8 +195,8 @@ slots. Please replace the placeholders with the real members.
 ## bms-client-r2 + bms-headers-r2: `IEngineMixerClient001` and `OcclusionTracker001` (session r2, after the drive outage)
 
 - `client.so` connects a Black Mesa engine interface `IEngineMixerClient001` right after
-  `IEngineSoundClient003` (retail 0x4615f0, stored 4 bytes before `enginesound`'s neighbour at
-  .bss 0xc745b4; `gameeventmanager` is 0xc745a0). Its global is used only by TU 240 (the music
+  `IEngineSoundClient003` (retail 0x4615f0; the pointer is .bss 0xc745b4, 4 bytes before
+  `enginesound` at 0xc745b8; `gameeventmanager` is 0xc745a0). Its global is used only by TU 240 (the music
   track manager), through the GOT, so it is a default-visibility global defined in
   `cdll_client_int.cpp`: `IEngineMixerClient *enginemixer = NULL;` plus
   `enginemixer = (IEngineMixerClient *)appSystemFactory( "IEngineMixerClient001", NULL )` with
