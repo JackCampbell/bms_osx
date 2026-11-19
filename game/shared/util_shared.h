@@ -358,8 +358,12 @@ void		UTIL_BloodImpact( const Vector &pos, const Vector &dir, int color, int amo
 void		UTIL_ArmorImpactEffect( const Vector &origin, const Vector &direction, int amount, CBaseEntity *pEntity = NULL );
 void		UTIL_BloodDecalTrace( trace_t *pTrace, int bloodColor );
 void		UTIL_DecalTrace( trace_t *pTrace, char const *decalName );
-bool		UTIL_IsSpaceEmpty( CBaseEntity *pMainEnt, const Vector &vMin, const Vector &vMax );
+bool		UTIL_IsSpaceEmpty( CBaseEntity *pMainEnt, const Vector &vMin, const Vector &vMax, trace_t *pTrace = NULL );
+bool		UTIL_CanEntityFit( CBaseEntity *pEntity, const Vector &vOrigin, const Vector &vMins, const Vector &vMaxs );
+bool		UTIL_CanEntityFit( CBaseEntity *pEntity, const Vector &vOrigin, const Vector &vMins, const Vector &vMaxs, unsigned int mask, ITraceFilter *pFilter );
+Vector		UTIL_DropToGround( CBaseEntity *pMainEnt, const Vector &vPos, const Vector &vMins, const Vector &vMaxs );
 bool		UTIL_IsGroundLevel( float flRadius, const Vector &vecPosition, float flMaxHeightDiff, int fMask, const CBaseEntity *pIgnore, bool bUnknown );
+bool		UTIL_EntityPlacementTest( CBaseEntity *pMainEnt, const Vector &vOrigin, Vector &outPos, bool bDropToGround, unsigned int mask, ITraceFilter *pFilter, float flZTolerance );
 
 void		UTIL_StringToVector( float *pVector, const char *pString );
 QAngle		UTIL_QAngleFromConVar( ConVar &conVar );
