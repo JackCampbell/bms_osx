@@ -1308,6 +1308,40 @@ yet (shaderapidx9's `D3DFMT_D24FS8` uses are `_X360`-only), so nothing
 recompiles differently; bms-render-r2 measures libtogl `CreateTexture`
 (retail 0x2c430, 815 vs 927 B) when it writes the depth/stencil format lists.
 
+### 75. `common/studiobyteswap.cpp` against datacache_srv: no source change
+
+Coordinator task (bms-tier-r3 ranks datacache's unmatched bytes at 46 KB,
+mostly this file). Compiled from this branch (pristine leak file plus the
+`Vertex_t` datadesc of (39)) with the datacache_srv compile line, i386 image
+(variant `sbI`; the amd64 image gives the same functions):
+studiobyteswap.o 170 / 174 named exact, 32,801 / 71,546 retail bytes. The
+emitted function set is retail's exactly; the four misses hold 38.7 KB:
+
+| function | retail B | ours B | cause |
+|---|---|---|---|
+| `ByteswapMDLFile` | 31,055 | 31,055 | one forward `jmp` (+0x1c2a, target 0x21 ahead) is 2 bytes in ours and 5 in retail; the next block's alignment padding absorbs it (`nop` vs a 4-byte nop). Same in both scout images: assembler, not source (bms-render-r2 saw the same in `CommitUserClipPlanes`) |
+| `ProcessMDLFields` | 3,913 | 3,821 | same call structure; retail calls one more `SrcNative<int>` out of line in the anim-desc block and one fewer in each late flex/IK loop (per-site inline choice) |
+| `ByteswapIKRules` | 2,398 | 2,478 | one `SrcNative<int>` inlined in ours, called in retail |
+| `ByteswapVVD` | 1,336 | 1,391 | the tangent block's second `SET_INDEX_POINTERS` `SrcNative` inlined in ours (two sites hit the limit, retail three) |
+
+The last three are the unit inline budget: ours starts at 11,647 size units
+(cap about 15,141; ends at 14,965) and `-fdump-ipa-inline-details` rejects
+the `SrcNative` edges with "inline-unit-growth limit reached". With
+`--param inline-unit-growth=29` `ByteswapVVD` and `ByteswapIKRules` become
+exact with no losses (172 / 174, 36,535 B); at 28 `ByteswapANIFile` and
+`ByteswapAnimData` are lost. So retail's starting unit is about 1 % (some
+90 units) smaller. Not found yet: the emitted set matches, the file is the
+leak's, and the extra size must be in functions that disappear after
+inlining. GCC 4.8 keeps vtables of header classes with inline virtuals in
+the unit until after inlining (IPhysics* destructors from
+`vphysics_interface.h`, `CValidatableThread`, `CDefaultUniformRandomStream`,
+`IBaseInterface`), so their bodies count; removing
+`CDefaultUniformRandomStream` entirely (or the `bytematch` form without
+`VSTDLIB_CLASS`) changes nothing, and retail vphysics_srv has the same
+inline IPhysics* destructors (D0/D1 for all nine interfaces). Remaining
+candidate: tier0 `threadtools.h`'s `CValidatableThread` (tier-r3's file).
+`headers/fnalign.py` is the aligned instruction diff used here.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
