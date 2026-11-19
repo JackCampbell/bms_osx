@@ -6,6 +6,8 @@
 
 #include "cbase.h"
 #include "ai_bot_seek_and_destroy.h"
+#include "ai_bot_attack.h"
+#include "bm_nav_mesh.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -13,6 +15,16 @@
 //-----------------------------------------------------------------------------
 CBlackMesaNavArea *CBotSeekAndDestroy::ChooseGoalArea( CBotAI *me )
 {
+	CUtlVector< CBlackMesaNavArea * > goalVector;
+
+	BlackMesaNavMesh()->CollectPlayerBaseAreas( goalVector );
+
+	// pick a new goal
+	if ( goalVector.Count() > 0 )
+	{
+		return goalVector[ RandomInt( 0, goalVector.Count()-1 ) ];
+	}
+
 	return NULL;
 }
 
@@ -20,6 +32,15 @@ CBlackMesaNavArea *CBotSeekAndDestroy::ChooseGoalArea( CBotAI *me )
 void CBotSeekAndDestroy::RecomputeSeekPath( CBotAI *me )
 {
 	m_goalArea = ChooseGoalArea( me );
+	if ( m_goalArea )
+	{
+		CDefaultBotPathCost cost( me, SAFEST_ROUTE );
+		m_path.Compute( me, m_goalArea->GetCenter(), cost );
+	}
+	else
+	{
+		m_path.Invalidate();
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -80,7 +101,7 @@ EventDesiredResult< CBotAI > CBotSeekAndDestroy::OnMoveToFailure( CBotAI *me, co
 //-----------------------------------------------------------------------------
 CBotSeekAndDestroy::CBotSeekAndDestroy( float duration )
 {
-	if ( duration > 0.0f )
+	if ( duration > FLT_EPSILON )
 	{
 		m_giveUpTimer.Start( duration );
 	}
@@ -89,6 +110,32 @@ CBotSeekAndDestroy::CBotSeekAndDestroy( float duration )
 //-----------------------------------------------------------------------------
 ActionResult< CBotAI > CBotSeekAndDestroy::Update( CBotAI *me, float interval )
 {
+	if ( m_giveUpTimer.HasStarted() && m_giveUpTimer.IsElapsed() )
+	{
+		return Done( "Behavior duration elapsed" );
+	}
+
+	if ( CBotAttack::IsPossible( me ) )
+	{
+		return SuspendFor( new CBotAttack, "Going after an enemy" );
+	}
+
+	// move towards our seek goal
+	m_path.Update( me );
+
+	CBotAIBody *body = me->GetBodyInterface();
+	if ( !body->IsActivity( ACT_WALK ) )
+	{
+		body->StartActivity( ACT_WALK, IBody::MOTION_CONTROLLED_XY );
+	}
+
+	if ( !m_path.IsValid() && m_repathTimer.IsElapsed() )
+	{
+		m_repathTimer.Start( 1.0f );
+
+		RecomputeSeekPath( me );
+	}
+
 	return Continue();
 }
 
