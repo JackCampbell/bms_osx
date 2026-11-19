@@ -85,3 +85,28 @@ public:
 	}
 };
 #define shaderDynamicTest_colorcorrection_ps20b psh_forgot_to_set_dynamic_NUM_LOOKUPS + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_colorcorrection_ps20b[1] = 
+{
+	{ "NUM_LOOKUPS", 0, 4 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_colorcorrection_ps20b[1] = 
+{
+	{ "CONVERT_TO_SRGB", 0, 1 },
+};
+static const ShaderComboSemantics_t colorcorrection_ps20b_combos =
+{
+	"colorcorrection_ps20b", s_DynamicComboArray_colorcorrection_ps20b, 1, s_StaticComboArray_colorcorrection_ps20b, 1 
+};
+
+class ConstructMe_colorcorrection_ps20b
+{
+public:
+	ConstructMe_colorcorrection_ps20b()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &colorcorrection_ps20b_combos );
+	}
+};
+
+static ConstructMe_colorcorrection_ps20b s_ConstructMe_colorcorrection_ps20b;

@@ -539,7 +539,7 @@ CON_COMMAND( lightprobe,
 	// Get the lighting at the point
 	LightingState_t lightingState;
 	LightcacheGetDynamic_Stats stats;
-	LightcacheGetDynamic( MainViewOrigin(), lightingState, stats );
+	LightcacheGetDynamic( MainViewOrigin(), lightingState, NULL, stats );
 
 	Q_snprintf( pBasePath, sizeof(pBasePath), "materials/lightprobes/%s", args[1] );
 	WriteLightProbe( pBasePath, lightingState, bHDR );

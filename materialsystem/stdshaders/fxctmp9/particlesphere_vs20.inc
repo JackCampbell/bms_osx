@@ -58,3 +58,23 @@ public:
 	}
 };
 #define shaderDynamicTest_particlesphere_vs20 vsh_forgot_to_set_dynamic_FOGTYPE + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_particlesphere_vs20[1] = 
+{
+	{ "FOGTYPE", 0, 1 },
+};
+static const ShaderComboSemantics_t particlesphere_vs20_combos =
+{
+	"particlesphere_vs20", s_DynamicComboArray_particlesphere_vs20, 1, NULL, 0 
+};
+
+class ConstructMe_particlesphere_vs20
+{
+public:
+	ConstructMe_particlesphere_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &particlesphere_vs20_combos );
+	}
+};
+
+static ConstructMe_particlesphere_vs20 s_ConstructMe_particlesphere_vs20;

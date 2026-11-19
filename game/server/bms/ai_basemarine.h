@@ -17,6 +17,7 @@
 #include "ai_behavior_functank.h"
 #include "ai_behavior_rappel.h"
 #include "ai_behavior_actbusy.h"
+#include <functional>
 
 class CAI_BaseMarine : public CAI_PlayerAlly
 {
@@ -34,7 +35,7 @@ public:
 	virtual void ModifyOrAppendCriteria( AI_CriteriaSet& a0 );
 	virtual Vector EyePosition();
 	virtual Vector BodyTarget( Vector const& a0, bool a1 );
-	virtual bool FVisible( CBaseEntity* a0, int a1, CBaseEntity** a2 );
+	virtual bool FVisible( CBaseEntity *pEntity, int traceMask = MASK_BLOCKLOS, CBaseEntity **ppBlocker = NULL );
 	virtual float GetIdealSpeed() const;
 	virtual float GetIdealAccel() const;
 	virtual void StudioFrameAdvance();
@@ -67,9 +68,9 @@ public:
 	virtual void SetActivity( Activity a0 );
 	virtual bool QueryHearSound( CSound* a0 );
 	virtual int GetSoundInterests();
-	virtual float HearingSensitivity();
+	virtual float HearingSensitivity() { return 1.0; }
 	virtual bool ShouldPickADeathPose();
-	virtual bool IsMedic();
+	virtual bool IsMedic() { return false; }
 	virtual void DeathSound( CTakeDamageInfo const& a0 );
 	virtual void AlertSound();
 	virtual void IdleSound();
@@ -79,19 +80,19 @@ public:
 	virtual void SpeakSentence( int a0 );
 	virtual bool MovementCost( int a0, Vector const& a1, Vector const& a2, int a3, int a4, float* a5 );
 	virtual float MaxYawSpeed();
-	virtual float GetJumpGravity() const;
+	virtual float GetJumpGravity() const { return 1.8f; }
 	virtual bool OverrideMoveFacing( AILocalMoveGoal_t const& a0, float a1 );
 	virtual bool IsCurTaskContinuousMove();
 	virtual Vector EyeOffset( Activity a0 );
-	virtual bool UpdateEnemyMemory( CBaseEntity* a0, Vector const& a1, CBaseEntity* a2 );
+	virtual bool UpdateEnemyMemory( CBaseEntity *pEnemy, const Vector &position, CBaseEntity *pInformer = NULL );
 	virtual float GetReactionDelay( CBaseEntity* a0 );
 	virtual int RangeAttack2Conditions( float a0, float a1 );
 	virtual int MeleeAttack1Conditions( float a0, float a1 );
 	virtual bool OnBeginMoveAndShoot();
 	virtual void OnEndMoveAndShoot();
 	virtual bool WeaponLOSCondition( Vector const& a0, Vector const& a1, bool a2 );
-	virtual bool IsWaitingToRappel();
-	virtual void BeginRappel();
+	virtual bool IsWaitingToRappel() { return m_RappelBehavior.IsWaitingToRappel(); }
+	virtual void BeginRappel() { m_RappelBehavior.BeginRappel(); }
 	virtual bool IsSquadmateInSpread( Vector const& a0, Vector const& a1, float a2, float a3 );
 	virtual Vector GetActualShootPosition( Vector const& a0 );
 	virtual bool ShouldMoveAndShoot();
@@ -101,8 +102,8 @@ public:
 	virtual bool CreateBehaviors();
 	virtual bool PickTacticalLookTarget( AILookTargetArgs_t* a0 );
 	virtual const char * SelectRandomExpressionForState( NPC_STATE a0 );
-	virtual bool IsCommander();
-	virtual bool IsGrenadier();
+	virtual bool IsCommander() { return false; }
+	virtual bool IsGrenadier() { return false; }
 	virtual bool CanThrowGrenade( Vector const& a0 );
 	virtual void ChooseWeapon();
 	virtual void SelectModel();
@@ -117,14 +118,154 @@ public:
 	void InputRopeLength( inputdata_t &inputdata );
 	void InputRappelAttachment( inputdata_t &inputdata );
 
+	CAI_BaseMarine();
+
+	void			SetupSpeechConcepts();
+	bool			IsPlayingReloadingGesture();
+
+	int				SelectScheduleAttack();
+	bool			CheckCanThrowGrenade( const Vector &vecTarget );
+	bool			CheckCanAltFireTarget( const Vector &vecTarget );
+	bool			CanAltFireEnemy( bool bUseFreeKnowledge );
+	bool			CanGrenadeEnemy( bool bUseFreeKnowledge = true );
+	Vector			GetAltFireTarget();
+	float			GetMovementSpeedScale() const;
+
+	bool			HasShotgun();
+	bool			ActiveWeaponIsFullyLoaded();
+	bool			IsUsingTacticalVariant( int variant );
+	bool			IsUsingPathfindingVariant( int variant ) { return m_iPathfindingVariant == variant; }
+
+	void			AnnounceAssault();
+	void			AnnounceEnemyType( CBaseEntity *pEnemy );
+	void			AnnounceEnemyKill( CBaseEntity *pEnemy );
+
+	Vector			GetReasonableSuppressionPoint();
+	bool			ShouldIgnoreCurrentFailedTask();
+
+	void			ExecuteLambdaExpressionForEachMarine( std::function<void( CAI_BaseMarine * )> expression, float flRadius );
+	void			AlertNearbyBuddies();
+	void			DeferSquadGrenades();
+	void			DeferSquadAlternativeFire();
+
+	//=========================================================
+	// Marine schedules
+	//=========================================================
+	enum
+	{
+		SCHED_MARINE_SUPPRESS = BaseClass::NEXT_SCHEDULE,
+		SCHED_MARINE_COMBAT_FAIL,
+		SCHED_MARINE_VICTORY_DANCE,
+		SCHED_MARINE_COMBAT_FACE,
+		SCHED_MARINE_HIDE_AND_RELOAD,
+		SCHED_MARINE_BACK_AWAY_AND_RELOAD,
+		SCHED_MARINE_MOVE_AWAY_AND_RELOAD,
+		SCHED_MARINE_SIGNAL_SUPPRESS,
+		SCHED_MARINE_ASSAULT,
+		SCHED_MARINE_ESTABLISH_LINE_OF_FIRE_FLANK_ARC_TO_ENEMY_LOS,
+		SCHED_MARINE_ESTABLISH_LINE_OF_FIRE_FLANK_RADIUS_TO_ENEMY_LOS,
+		SCHED_MARINE_ESTABLISH_LINE_OF_FIRE_ENEMY_LKP_LOS,
+		SCHED_MARINE_ESTABLISH_LINE_OF_FIRE_ENEMY_LOS,
+		SCHED_MARINE_ESTABLISH_LINE_OF_FIRE_ENEMY,
+		SCHED_MARINE_ESTABLISH_LINE_OF_FIRE_ENEMY_IGNORE_LIGHT_PAIN,
+		SCHED_MARINE_SUPPRESSION_PROTOCOL_ELOF_FLANK_ARC_TO_ENEMY_LOS,
+		SCHED_MARINE_SUPPRESSION_PROTOCOL_ELOF_FLANK_RADIUS_TO_ENEMY_LOS,
+		SCHED_MARINE_SUPPRESSION_PROTOCOL_ELOF_ENEMY_LKP_LOS,
+		SCHED_MARINE_SUPPRESSION_PROTOCOL_ELOF_ENEMY_LOS,
+		SCHED_MARINE_SUPPRESSION_PROTOCOL_ELOF_ENEMY,
+		SCHED_MARINE_SUPPRESSION_PROTOCOL_LAST_RESORT,
+		SCHED_MARINE_RANGE_ATTACK1_MOVE_RANDOM_NODE,
+		SCHED_MARINE_RANGE_ATTACK1_MOVE_COVER_FROM_ORIGIN,
+		SCHED_MARINE_RANGE_ATTACK1_MOVE_AWAY,
+		SCHED_MARINE_RANGE_ATTACK2,
+		SCHED_MARINE_TAKE_COVER_FROM_BEST_SOUND,
+		SCHED_MARINE_RUN_AWAY_FROM_BEST_SOUND,
+		SCHED_MARINE_GRENADE_AND_RELOAD,
+		SCHED_MARINE_PATROL,
+		SCHED_MARINE_BUGBAIT_DISTRACTION,
+		SCHED_MARINE_CHARGE_TURRET,
+		SCHED_MARINE_PATROL_ENEMY,
+		SCHED_MARINE_BURNING_STAND,
+		SCHED_MARINE_AR2_ALTFIRE,
+		SCHED_MARINE_FORCED_GRENADE_THROW,
+		SCHED_MARINE_MOVE_TO_FORCED_GREN_LOS,
+		SCHED_MARINE_FACE_IDEAL_YAW,
+		SCHED_MARINE_PLAY_CAT_AND_MOUSE,
+		NEXT_SCHEDULE,
+	};
+
+	//=========================================================
+	// Marine tasks
+	//=========================================================
+	enum
+	{
+		TASK_MARINE_FACE_TOSS_DIR = BaseClass::NEXT_TASK,
+		TASK_MARINE_IGNORE_ATTACKS,
+		TASK_MARINE_SIGNAL_BEST_SOUND,
+		TASK_MARINE_DEFER_SQUAD_GRENADES,
+		TASK_MARINE_CHASE_ENEMY_CONTINUOUSLY,
+		TASK_MARINE_DIE_INSTANTLY,
+		TASK_MARINE_PLAY_SEQUENCE_FACE_ALTFIRE_TARGET,
+		TASK_MARINE_GET_PATH_TO_FORCED_GREN_LOS,
+		TASK_MARINE_SET_STANDING,
+		TASK_MARINE_SPEAK_GREN_SENTENCE,
+		TASK_MARINE_SPEAK_ALERT_SENTENCE,
+		TASK_MARINE_SPEAK_THROW_SENTENCE,
+		TASK_MARINE_SPEAK_TAUNT_SENTENCE,
+		TASK_MARINE_SPEAK_IDLE_SENTENCE,
+		TASK_MARINE_SPEAK_ANSWER_SENTENCE,
+		TASK_MARINE_SPEAK_HURTARM_SENTENCE,
+		TASK_MARINE_SPEAK_HURTLEG_SENTENCE,
+		TASK_MARINE_SPEAK_MEDIC_SENTENCE,
+		TASK_MARINE_SPEAK_CHARGE_SENTENCE,
+		TASK_MARINE_SPEAK_QUEST_SENTENCE,
+		TASK_MARINE_SPEAK_COVER_SENTENCE,
+		TASK_MARINE_SPEAK_HEAR_COMBAT_SENTENCE,
+		TASK_MARINE_SUPPRESSION_PROTOCOL,
+		TASK_MARINE_STORE_REASONABLE_SUPPRESSION_POINT_IN_SAVEPOSITION,
+		TASK_MARINE_TRY_COURAGEOUS_FAILURE,
+		TASK_MARINE_RESTRAINED_ADVANCE,
+		TASK_MARINE_PLAY_CAT_AND_MOUSE,
+		NEXT_TASK
+	};
+
+	//=========================================================
+	// Marine conditions
+	//=========================================================
+	enum Marine_Conds
+	{
+		COND_MARINE_NO_FIRE = BaseClass::NEXT_CONDITION,
+		COND_MARINE_DEAD_FRIEND,
+		COND_MARINE_SHOULD_PATROL,
+		COND_MARINE_HIT_BY_BUGBAIT,
+		COND_MARINE_ON_FIRE,
+		COND_MARINE_ATTACK_SLOT_AVAILABLE,
+		NEXT_CONDITION
+	};
+
+private:
+	// Select the combat schedule
+	int SelectCombatSchedule();
+
+	// Chase the enemy, updating the target position as the player moves
+	void StartTaskChaseEnemyContinuously( const Task_t *pTask );
+	void RunTaskChaseEnemyContinuously( const Task_t *pTask );
 
 public:
 	class CMarineStandoffBehavior : public CAI_ComponentWithOuter<CAI_BaseMarine, CAI_StandoffBehavior>
 	{
 		typedef CAI_ComponentWithOuter<CAI_BaseMarine, CAI_StandoffBehavior> BaseClass;
 
-		virtual int SelectScheduleAttack();
+		virtual int SelectScheduleAttack()
+		{
+			int result = GetOuter()->SelectScheduleAttack();
+			if ( result == SCHED_NONE )
+				result = BaseClass::SelectScheduleAttack();
+			return result;
+		}
 	};
+
+	DEFINE_CUSTOM_AI;	// schedule loader at 0x1145, in CAI_PlayerAlly's tail padding
 
 protected:
 	Vector	m_vecTossVelocity;	// 0x1148
@@ -152,7 +293,8 @@ public:
 	CAI_ActBusyBehavior			m_ActBusyBehavior;	// 0x13c8
 
 protected:
-	int		m_iUnknown1440;	// 0x1440
+	bool	m_bInC2A2C;	// 0x1440: map is bm_c2a2c
+	bool	m_bInC2A2CChaseSquad;	// 0x1441: squad is c2a2c_chase_squad
 	Vector	m_vecSuppressionPoint;	// 0x1444
 	Vector	m_vecLastReasonableSuppressionPoint;	// 0x1450
 	float	m_flNextSuppressionPointUpdate;	// 0x145c
@@ -164,15 +306,18 @@ protected:
 	float	m_flRestrainedAdvancePeriod;	// 0x1470
 	bool	m_bSavedIsVisibleByEnemyWhileHiding;	// 0x1474
 	float	m_flLastTimeVisibleByEnemyWhileHiding;	// 0x1478
-	int		m_iUnknown147c;	// 0x147c
-	int		m_iUnknown1480;	// 0x1480
+	bool	m_bForceHidingUpdate;	// 0x147c
+	float	m_flLastBuddyAlertTime;	// 0x1480
 	float	m_flLastMovementTagTime;	// 0x1484
+
+public:
 	int		m_iLastAnimEventHandled;	// 0x1488
 	Vector	m_vecAlternativeFireTarget;	// 0x148c
 	int		m_iTacticalVariant;	// 0x1498
 	int		m_iPathfindingVariant;	// 0x149c
 
-	DEFINE_CUSTOM_AI;	// schedule loader at 0x14a0, sizeof 0x14a4
+protected:
+	string_t	m_iszWeaponChoice;	// 0x14a0 (name unknown): set by ChooseWeapon, read by SelectModel/SelectWeapon; sizeof 0x14a4
 };
 
 #endif // AI_BASEMARINE_H

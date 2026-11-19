@@ -58,3 +58,23 @@ public:
 	}
 };
 #define shaderDynamicTest_watercheap_vs20 0
+
+static const ShaderComboInformation_t s_StaticComboArray_WaterCheap_vs20[1] = 
+{
+	{ "BLEND", 0, 1 },
+};
+static const ShaderComboSemantics_t WaterCheap_vs20_combos =
+{
+	"WaterCheap_vs20", NULL, 0, s_StaticComboArray_WaterCheap_vs20, 1 
+};
+
+class ConstructMe_WaterCheap_vs20
+{
+public:
+	ConstructMe_WaterCheap_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &WaterCheap_vs20_combos );
+	}
+};
+
+static ConstructMe_WaterCheap_vs20 s_ConstructMe_WaterCheap_vs20;

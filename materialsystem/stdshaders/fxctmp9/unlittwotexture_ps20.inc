@@ -46,7 +46,7 @@ private:
 public:
 	void SetLIGHTING_PREVIEW( int i )
 	{
-		Assert( i >= 0 && i <= 2 );
+		Assert( i >= 0 && i <= 1 );
 		m_nLIGHTING_PREVIEW = i;
 #ifdef _DEBUG
 		m_bLIGHTING_PREVIEW = true;
@@ -83,3 +83,24 @@ public:
 	}
 };
 #define shaderDynamicTest_unlittwotexture_ps20 psh_forgot_to_set_dynamic_PIXELFOGTYPE + psh_forgot_to_set_dynamic_LIGHTING_PREVIEW + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_unlittwotexture_ps20[2] = 
+{
+	{ "PIXELFOGTYPE", 0, 1 },
+	{ "LIGHTING_PREVIEW", 0, 1 },
+};
+static const ShaderComboSemantics_t unlittwotexture_ps20_combos =
+{
+	"unlittwotexture_ps20", s_DynamicComboArray_unlittwotexture_ps20, 2, NULL, 0 
+};
+
+class ConstructMe_unlittwotexture_ps20
+{
+public:
+	ConstructMe_unlittwotexture_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &unlittwotexture_ps20_combos );
+	}
+};
+
+static ConstructMe_unlittwotexture_ps20 s_ConstructMe_unlittwotexture_ps20;

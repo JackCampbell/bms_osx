@@ -49,8 +49,8 @@ BEGIN_VS_SHADER( UnlitGeneric, "Help for UnlitGeneric" )
 
 		SHADER_PARAM( SOFTEDGES, SHADER_PARAM_TYPE_BOOL, "0", "Enable soft edges to distance coded textures.")
 		SHADER_PARAM( SCALEEDGESOFTNESSBASEDONSCREENRES, SHADER_PARAM_TYPE_BOOL, "0", "Scale the size of the soft edges based upon resolution. 1024x768 = nominal.")
-	    SHADER_PARAM( EDGESOFTNESSSTART, SHADER_PARAM_TYPE_FLOAT, "0.6", "Start value for soft edges for distancealpha.");
-		SHADER_PARAM( EDGESOFTNESSEND, SHADER_PARAM_TYPE_FLOAT, "0.5", "End value for soft edges for distancealpha.");
+		SHADER_PARAM( EDGESOFTNESSSTART, SHADER_PARAM_TYPE_FLOAT, "0.6", "Start value for soft edges for distancealpha." )
+		SHADER_PARAM( EDGESOFTNESSEND, SHADER_PARAM_TYPE_FLOAT, "0.5", "End value for soft edges for distancealpha." )
 
 		SHADER_PARAM( GLOW, SHADER_PARAM_TYPE_BOOL, "0", "Enable glow/shadow for distance coded textures.")
 		SHADER_PARAM( GLOWCOLOR, SHADER_PARAM_TYPE_COLOR, "[1 1 1]", "color of outter glow for distance coded line art." )
@@ -75,9 +75,12 @@ BEGIN_VS_SHADER( UnlitGeneric, "Help for UnlitGeneric" )
 		SHADER_PARAM( LINEARWRITE, SHADER_PARAM_TYPE_INTEGER, "0", "Disables SRGB conversion of shader results." )
 
 		SHADER_PARAM( DEPTHBLEND, SHADER_PARAM_TYPE_INTEGER, "0", "fade at intersection boundaries" )
-		SHADER_PARAM( DEPTHBLENDSCALE, SHADER_PARAM_TYPE_FLOAT, "50.0", "Amplify or reduce DEPTHBLEND fading. Lower values make harder edges." )
+		SHADER_PARAM( DEPTHBLENDSCALE, SHADER_PARAM_TYPE_FLOAT, "500.0", "Amplify or reduce DEPTHBLEND fading. Lower values make harder edges." )
 		SHADER_PARAM( RECEIVEFLASHLIGHT, SHADER_PARAM_TYPE_INTEGER, "0", "Forces this material to receive flashlights." )
 
+		SHADER_PARAM( ENVMAPPARALLAXORIGIN, SHADER_PARAM_TYPE_VEC3, "[0 0 0]", "Center of the parallax box (the cubemap capture origin)" )
+		SHADER_PARAM( ENVMAPPARALLAXBOXMIN, SHADER_PARAM_TYPE_VEC3, "[-16777216 -16777216 -16777216]", "World-space AABB minimum of the correction box" )
+		SHADER_PARAM( ENVMAPPARALLAXBOXMAX, SHADER_PARAM_TYPE_VEC3, "[16777216 16777216 16777216]", "World-space AABB maximum of the correction box" )
 	END_SHADER_PARAMS
 
 	void SetupVars( VertexLitGeneric_DX9_Vars_t& info )
@@ -157,6 +160,10 @@ BEGIN_VS_SHADER( UnlitGeneric, "Help for UnlitGeneric" )
 		info.m_nDepthBlend = DEPTHBLEND;
 		info.m_nDepthBlendScale = DEPTHBLENDSCALE;
 		info.m_nReceiveFlashlight = RECEIVEFLASHLIGHT;
+
+		info.m_nEnvmapParallaxOrigin = ENVMAPPARALLAXORIGIN;
+		info.m_nEnvmapParallaxBoxMin = ENVMAPPARALLAXBOXMIN;
+		info.m_nEnvmapParallaxBoxMax = ENVMAPPARALLAXBOXMAX;
 	}
 
 	SHADER_INIT_PARAMS()
@@ -168,10 +175,6 @@ BEGIN_VS_SHADER( UnlitGeneric, "Help for UnlitGeneric" )
 
 	SHADER_FALLBACK
 	{
-		if( g_pHardwareConfig->GetDXSupportLevel() < 90 )
-		{
-			return "UnlitGeneric_DX8";
-		}
 		return 0;
 	}
 
@@ -186,6 +189,9 @@ BEGIN_VS_SHADER( UnlitGeneric, "Help for UnlitGeneric" )
 	{
 		VertexLitGeneric_DX9_Vars_t vars;
 		SetupVars( vars );
+
+		if ( UsingGBuffer( params ) && !IS_FLAG_SET( MATERIAL_VAR_MODEL ) )
+			return;
 
 		bool bNewFlashlightPath = IsX360() || ( r_flashlight_version2.GetInt() != 0 );
 		if ( ( pShaderShadow == NULL ) && ( pShaderAPI != NULL ) && !bNewFlashlightPath && pShaderAPI->InFlashlightMode() ) // Not snapshotting && flashlight pass

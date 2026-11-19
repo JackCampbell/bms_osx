@@ -133,3 +133,26 @@ public:
 	}
 };
 #define shaderDynamicTest_eyes_flashlight_vs30 vsh_forgot_to_set_dynamic_COMPRESSED_VERTS + vsh_forgot_to_set_dynamic_SKINNING + vsh_forgot_to_set_dynamic_DOWATERFOG + vsh_forgot_to_set_dynamic_MORPHING + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_eyes_flashlight_vs30[4] = 
+{
+	{ "COMPRESSED_VERTS", 0, 1 },
+	{ "SKINNING", 0, 1 },
+	{ "DOWATERFOG", 0, 1 },
+	{ "MORPHING", 0, 1 },
+};
+static const ShaderComboSemantics_t eyes_flashlight_vs30_combos =
+{
+	"eyes_flashlight_vs30", s_DynamicComboArray_eyes_flashlight_vs30, 4, NULL, 0 
+};
+
+class ConstructMe_eyes_flashlight_vs30
+{
+public:
+	ConstructMe_eyes_flashlight_vs30()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &eyes_flashlight_vs30_combos );
+	}
+};
+
+static ConstructMe_eyes_flashlight_vs30 s_ConstructMe_eyes_flashlight_vs30;

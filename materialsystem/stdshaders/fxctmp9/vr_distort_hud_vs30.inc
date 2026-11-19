@@ -31,3 +31,18 @@ public:
 	}
 };
 #define shaderDynamicTest_vr_distort_hud_vs30 0
+static const ShaderComboSemantics_t vr_distort_hud_vs30_combos =
+{
+	"vr_distort_hud_vs30", NULL, 0, NULL, 0 
+};
+
+class ConstructMe_vr_distort_hud_vs30
+{
+public:
+	ConstructMe_vr_distort_hud_vs30()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &vr_distort_hud_vs30_combos );
+	}
+};
+
+static ConstructMe_vr_distort_hud_vs30 s_ConstructMe_vr_distort_hud_vs30;

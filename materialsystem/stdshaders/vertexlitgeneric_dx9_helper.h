@@ -9,6 +9,17 @@
 #define VERTEXLITGENERIC_DX9_HELPER_H
 
 #include <string.h>
+#include "convar.h"
+
+static ConVar mat_fullbright( "mat_fullbright", "0", FCVAR_CHEAT );
+static ConVar r_lightwarpidentity( "r_lightwarpidentity", "0", FCVAR_CHEAT );
+static ConVar mat_luxels( "mat_luxels", "0", FCVAR_CHEAT );
+static ConVar r_vertexlit_disable_csm_ifnodirlight( "r_vertexlit_disable_csm_ifnodirlight", "0" );
+static ConVar r_vertexlit_disable_redirect_to_New( "r_vertexlit_disable_redirect_to_New", "0" );
+static ConVar dev_web_burn_test_factor( "dev_web_burn_test_factor", "-1", FCVAR_CHEAT );
+static ConVar dev_web_glow_threshold( "dev_web_glow_threshold", "-1", FCVAR_CHEAT );
+static ConVar r_treesway_force_off( "r_treesway_force_off", "0", FCVAR_CHEAT );
+static ConVar r_emissiveblend_force_off( "r_emissiveblend_force_off", "0", FCVAR_CHEAT );
 
 
 //-----------------------------------------------------------------------------
@@ -132,6 +143,66 @@ struct VertexLitGeneric_DX9_Vars_t
 	int m_nBlendTintByBaseAlpha;
 
 	int m_nTintReplacesBaseColor;
+
+	int m_nDisableCSMLookup;
+
+	int m_nHeightMap;
+	int m_nPOMMinSamples;
+	int m_nPOMMaxSamples;
+	int m_nPOMScale;
+	int m_nPOMSilhouettes;
+	int m_nPOMMinU;
+	int m_nPOMMaxU;
+	int m_nPOMMinV;
+	int m_nPOMMaxV;
+
+	int m_nTreeSway;
+	int m_nTreeSwayHeight;
+	int m_nTreeSwayStartHeight;
+	int m_nTreeSwayRadius;
+	int m_nTreeSwayStartRadius;
+	int m_nTreeSwaySpeed;
+	int m_nTreeSwaySpeedHighWindMultiplier;
+	int m_nTreeSwayStrength;
+	int m_nTreeSwayScrumbleSpeed;
+	int m_nTreeSwayScrumbleStrength;
+	int m_nTreeSwayScrumbleFrequency;
+	int m_nTreeSwayFalloffExp;
+	int m_nTreeSwayScrumbleFalloffExp;
+	int m_nTreeSwaySpeedLerpStart;
+	int m_nTreeSwaySpeedLerpEnd;
+
+	int m_nSpecularColor;
+	int m_nSpecularGloss;
+	int m_nSpecMapMode;
+	int m_nSpecMapTexture;
+
+	int m_nMossEnable;
+	int m_nMossTexture;
+	int m_nMossRefDirection;
+	int m_nMossAngleTheta;
+	int m_nMossAnglePhi;
+	int m_nMossAngleFalloff;
+	int m_nMossBlendFactor;
+	int m_nMossScale;
+
+	int m_nAlphaTest2;
+	int m_nAlphaTest2Texture;
+
+	int m_nWarpIndexDiff;
+	int m_nWarpIndexSpec;
+
+	int m_nWebShader;
+	int m_nWebMaskTexture;
+	int m_nWebBurnFactor;
+	int m_nWebGlowThreshold;
+	int m_nWebGlowColor;
+
+	int m_nHalfLambertGBufferOff;
+
+	int m_nEnvmapParallaxOrigin;
+	int m_nEnvmapParallaxBoxMin;
+	int m_nEnvmapParallaxBoxMax;
 };
 
 void InitParamsVertexLitGeneric_DX9( CBaseVSShader *pShader, IMaterialVar** params, const char *pMaterialName, bool bVertexLitGeneric, VertexLitGeneric_DX9_Vars_t &info );
@@ -140,6 +211,12 @@ void DrawVertexLitGeneric_DX9( CBaseVSShader *pShader, IMaterialVar** params, IS
 							   bool bVertexLitGeneric, VertexLitGeneric_DX9_Vars_t &info, VertexCompressionType_t vertexCompression,
 							   CBasePerMaterialContextData **pContextDataPtr
 	);
+void DrawGBProp_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAPI *pShaderAPI, IShaderShadow* pShaderShadow,
+							 bool bVertexLitGeneric, VertexLitGeneric_DX9_Vars_t &info, VertexCompressionType_t vertexCompression,
+							 CBasePerMaterialContextData **pContextDataPtr );
+void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAPI *pShaderAPI, IShaderShadow* pShaderShadow,
+					 bool bVertexLitGeneric, bool bHasFlashlight, VertexLitGeneric_DX9_Vars_t &info, VertexCompressionType_t vertexCompression,
+					 int nGBufferMode, CBasePerMaterialContextData **pContextDataPtr );
 
 
 #endif // VERTEXLITGENERIC_DX9_HELPER_H

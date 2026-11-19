@@ -570,6 +570,8 @@ void CHardwareConfig::ForceCapsToDXLevel( HardwareCaps_t *pCaps, int nDxLevel, c
 		pCaps->m_MaxVertexShader30InstructionSlots = 0;
 		pCaps->m_MaxPixelShader30InstructionSlots  = 0;
 		pCaps->m_bCanStretchRectFromTextures = false;
+		pCaps->m_nCSMQuality = 0;
+		pCaps->m_bSupportsCascadedShadowMapping = false;
 		break;
 
 	case 92:
@@ -608,6 +610,8 @@ void CHardwareConfig::ForceCapsToDXLevel( HardwareCaps_t *pCaps, int nDxLevel, c
 		pCaps->m_MaxVertexShader30InstructionSlots = 0;
 		pCaps->m_MaxPixelShader30InstructionSlots  = 0;
 		pCaps->m_bCanStretchRectFromTextures = false;
+		pCaps->m_nCSMQuality = 0;
+		pCaps->m_bSupportsCascadedShadowMapping = false;
 		break;
 
 	case 95:
@@ -619,6 +623,10 @@ void CHardwareConfig::ForceCapsToDXLevel( HardwareCaps_t *pCaps, int nDxLevel, c
 		pCaps->m_nMaxViewports = 1;
 		pCaps->m_bSupportsBorderColor = false;
 		pCaps->m_bCanStretchRectFromTextures = false;
+		pCaps->m_NumPixelShaderConstants = 224;
+		pCaps->m_bSupportsShadowDepthTextures = true;
+		pCaps->m_nCSMQuality = 3;
+		pCaps->m_bSupportsCascadedShadowMapping = false;
 		break;
 
 	case 100:
@@ -870,6 +878,21 @@ int CHardwareConfig::GetShadowFilterMode() const
 				return ATI_NO_PCF_FETCH4;						// ATI fetch4 depth texture sampling
 
 			return ATI_NOPCF;									// ATI vanilla depth texture sampling
+
+		case IMAGE_FORMAT_D16_SHADOW:
+		case IMAGE_FORMAT_D24X8_SHADOW:
+		case IMAGE_FORMAT_D24S8_SHADOW:
+		case IMAGE_FORMAT_D32_SHADOW:
+
+			if ( m_Caps.m_VendorID == VENDORID_ATI )
+			{
+				if ( m_Caps.m_bSupportsFetch4 )
+					return ATI_NO_PCF_FETCH4;
+
+				return ATI_NOPCF;
+			}
+
+			return NVIDIA_PCF_POISSON;
 
 #if defined( _X360 )
 		case IMAGE_FORMAT_X360_DST16:
@@ -1308,4 +1331,178 @@ bool CHardwareConfig::SupportsMipmapping() const
 bool CHardwareConfig::ActuallySupportsPixelShaders_2_b() const
 {
 	return m_ActualCaps.m_SupportsPixelShaders_2_b;
+}
+
+extern ConVar mat_slopescaledepthbias_shadowmap;
+extern ConVar mat_depthbias_shadowmap;
+
+int CHardwareConfig::GetShadowFilterMode( bool bForceLowQualityShadows, bool bPS30 ) const
+{
+	return 0;
+}
+
+float CHardwareConfig::GetShadowDepthBias() const
+{
+	return mat_depthbias_shadowmap.GetFloat();
+}
+
+float CHardwareConfig::GetShadowSlopeScaleDepthBias() const
+{
+	return mat_slopescaledepthbias_shadowmap.GetFloat();
+}
+
+bool CHardwareConfig::SupportsShadowDepthTextures( void ) const
+{
+	return m_Caps.m_bSupportsShadowDepthTextures;
+}
+
+ImageFormat CHardwareConfig::GetShadowDepthTextureFormat( void ) const
+{
+	return m_Caps.m_ShadowDepthTextureFormat;
+}
+
+ImageFormat CHardwareConfig::GetHighPrecisionShadowDepthTextureFormat( void ) const
+{
+	return m_Caps.m_HighPrecisionShadowDepthTextureFormat;
+}
+
+ImageFormat CHardwareConfig::GetNullTextureFormat( void ) const
+{
+	return m_Caps.m_NullTextureFormat;
+}
+
+ImageFormat CHardwareConfig::GetCSMDepthTextureFormat_Low( void ) const
+{
+	return m_Caps.m_CSMDepthTextureFormat_Low;
+}
+
+ImageFormat CHardwareConfig::GetCSMDepthTextureFormat_High( void ) const
+{
+	return m_Caps.m_CSMDepthTextureFormat_High;
+}
+
+ImageFormat CHardwareConfig::GetDefShadow_DepthTextureFormat_Low( void ) const
+{
+	return m_Caps.m_DefShadow_DepthTextureFormat_Low;
+}
+
+ImageFormat CHardwareConfig::GetDefShadow_DepthTextureFormat_High( void ) const
+{
+	return m_Caps.m_DefShadow_DepthTextureFormat_High;
+}
+
+ImageFormat CHardwareConfig::GetGbuffer_DepthRT_32( void ) const
+{
+	return m_Caps.m_Gbuffer_DepthRT_32;
+}
+
+ImageFormat CHardwareConfig::GetGbuffer_DepthRT_16( void ) const
+{
+	return m_Caps.m_Gbuffer_DepthRT_16;
+}
+
+ImageFormat CHardwareConfig::GetGbuffer_Normal_32( void ) const
+{
+	return m_Caps.m_Gbuffer_Normal_32;
+}
+
+ImageFormat CHardwareConfig::GetGbuffer_Normal_64( void ) const
+{
+	return m_Caps.m_Gbuffer_Normal_64;
+}
+
+ImageFormat CHardwareConfig::GetGbuffer_Warp_RGB( void ) const
+{
+	return m_Caps.m_Gbuffer_Warp_RGB;
+}
+
+ImageFormat CHardwareConfig::GetGbuffer_Warp_ARGB( void ) const
+{
+	return m_Caps.m_Gbuffer_Warp_ARGB;
+}
+
+ImageFormat CHardwareConfig::GetGbuffer_Diff_RGB8( void ) const
+{
+	return m_Caps.m_Gbuffer_Diff_RGB8;
+}
+
+ImageFormat CHardwareConfig::GetGbuffer_Diff_RGB10( void ) const
+{
+	return m_Caps.m_Gbuffer_Diff_RGB10;
+}
+
+ImageFormat CHardwareConfig::GetGbuffer_Diff_RGB16( void ) const
+{
+	return m_Caps.m_Gbuffer_Diff_RGB16;
+}
+
+float CHardwareConfig::GetLightMapScaleFactor( void ) const
+{
+	switch ( GetHDRType() )
+	{
+	case HDR_TYPE_FLOAT:
+		return 1.0;
+
+	case HDR_TYPE_INTEGER:
+		return 16.0;
+
+	case HDR_TYPE_NONE:
+	default:
+		return GammaToLinearFullRange( 2.0 );	// light map scale
+	}
+}
+
+bool CHardwareConfig::SupportsCascadedShadowMapping() const
+{
+	return m_Caps.m_bSupportsCascadedShadowMapping;
+}
+
+CSMQualityMode_t CHardwareConfig::GetCSMQuality() const
+{
+	return (CSMQualityMode_t)m_Caps.m_nCSMQuality;
+}
+
+bool CHardwareConfig::SupportsBilinearPCFSampling() const
+{
+	if ( ( m_Caps.m_VendorID == VENDORID_NVIDIA ) || ( m_Caps.m_VendorID == VENDORID_INTEL ) )
+		return true;
+
+	static bool bForceATIFetch4 = CommandLine()->CheckParm( "-forceatifetch4" ) ? true : false;
+	if ( bForceATIFetch4 )
+		return false;
+
+	// Non-DX10 class ATI cards (pre-X2000) don't support bilinear PCF in hardware.
+	if ( ( m_Caps.m_VendorID == VENDORID_ATI ) && ( m_Caps.m_bDX10Card ) )
+		return true;
+
+	return false;
+}
+
+CSMShaderMode_t CHardwareConfig::GetCSMShaderMode( CSMQualityMode_t nQualityLevel ) const
+{
+	// Special case for ATI DX9-class (pre ATI HD 2xxx) cards that don't support NVidia-style PCF filtering - always set to CSMSHADERMODE_ATIFETCH4.
+	if ( !SupportsBilinearPCFSampling() )
+		return CSMSHADERMODE_ATIFETCH4;
+
+	int nMode = nQualityLevel - 1;
+	if ( nMode < CSMSHADERMODE_LOW_OR_VERY_LOW )
+		nMode = CSMSHADERMODE_LOW_OR_VERY_LOW;
+	else if ( nMode > CSMSHADERMODE_HIGH )
+		nMode = CSMSHADERMODE_HIGH;
+
+	return static_cast< CSMShaderMode_t >( nMode );
+}
+
+bool CHardwareConfig::GetCSMAccurateBlending( void ) const
+{
+	return true;
+}
+
+void CHardwareConfig::SetCSMAccurateBlending( bool bEnable )
+{
+}
+
+bool CHardwareConfig::PlatformRequiresNonNullPixelShaders() const
+{
+	return true;
 }

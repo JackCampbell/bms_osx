@@ -15,10 +15,35 @@
 #include "hl_movedata.h"
 #include "bms_movedata.h"
 #include "utldict.h"
+#include "Multiplayer/multiplayer_animstate.h"
 
 class CBlackMesaPlayerAnimState;
+class CBlackMesaBaseWeapon;
 class CMultiplayer_Expresser;
 class CSoundPatch;
+class CBlackMesaPlayer;
+class CLogicPlayerProxy;
+struct SPlayerModelData;
+struct SDroppedAmmo;
+enum BMWeaponID : unsigned int;
+
+enum BlackMesaPlayerState
+{
+	STATE_ACTIVE = 0,
+	STATE_INTRO,
+	STATE_OBSERVER,
+	STATE_DYING,
+	NUM_PLAYER_STATES
+};
+
+struct CBlackMesaPlayerStateInfo
+{
+	BlackMesaPlayerState m_nPlayerState;
+	const char *m_pStateName;
+
+	void (CBlackMesaPlayer::*pfnEnterState)();
+	void (CBlackMesaPlayer::*pfnThink)();
+};
 
 enum SpeechPriorityType
 {
@@ -159,6 +184,16 @@ public:
 	virtual float			GetSpawnTime() const;
 	virtual void			TryToPutPlayerInGame( void );
 	virtual bool			IsPlayerAbleToSpawn() const;
+	void					GiveDefaultItems( void );
+	void					ClearAllDominations( void );
+	void					RemoveDominationIndex( CBlackMesaPlayer *pPlayer );
+	void					RemoveLongJump( void );
+	void					OnClientSettingsChanged( void );
+	void					NoteWeaponFired( void );
+	void					DoAnimationEvent( PlayerAnimEvent_t event, int nData = 0 );
+	CBlackMesaBaseWeapon	*GetActiveBlackMesaWeapon( void ) const;
+	bool					IsWeaponLowered( void ) const;
+
 	virtual bool			UsesSpawnpointWeapons() const;
 	virtual void			SetUsesSpawnpointWeapons( bool bUses );
 	virtual float			GetHitgroupDamageScale( int iHitGroup, const CTakeDamageInfo &info );
@@ -195,6 +230,73 @@ public:
 	CBlackMesaJumpData		*GetJumpData() { return &m_JumpData; }
 	bool					IsSprinting( void ) const;
 	bool					IsWalking( void ) const { return m_bIsWalking; }
+	void					OnFullyConnected( void );
+
+	void					StateEnter( int nState );
+	void					StateLeave( void );
+	void					StateTransition( int nState );
+	CBlackMesaPlayerStateInfo *StateLookupInfo( int nState );
+	void					StateEnter_ACTIVE( void );
+	void					StateThink_ACTIVE( void );
+	void					StateEnter_INTRO( void );
+	void					StateThink_INTRO( void );
+	void					StateEnter_OBSERVER( void );
+	void					StateThink_OBSERVER( void );
+	void					StateEnter_DYING( void );
+	void					StateThink_DYING( void );
+
+	CAI_Expresser			*CreateExpresser( void );
+	bool					GetResponseSceneFromConcept( AIConcept_t concept, char *pszScene, int nBufSize );
+	void					UpdateExpression( void );
+	void					ClearExpression( void );
+
+	void					SetRadiationChargeState( bool bState );
+	bool					GetRadiationChargeState( void );
+	void					PerformForcedWeaponDeployByID( BMWeaponID iWeaponID );
+	BMWeaponID				GetForcedWeaponDeployID( void );
+
+	bool					GetCharacterModelData( const char *pszCharacter, const char **ppszModel, const SPlayerModelData **ppData );
+	int						ValidatePlayerSkin( int nSkin );
+	void					SetCharacterSkin( int nSkin );
+	void					SetCharacterType( const char *pszCharacter );
+	void					SetCharacterColors( color32 (&colors)[3] );
+	void					ApplyCharacterBodyGroupOverrides( int nSkin, const SPlayerModelData *pData );
+	void					SetPlayerModel( void );
+
+	void					SwitchToDefaultWeapon( void );
+	void					GiveAllItems( void );
+	void					TraceBloodEffect( float flDamage, const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr );
+	void					TraceArmorEffect( int iArmor, const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr );
+	void					CmdJoinTeam( int iTeam );
+	void					DoLongJumpBreak( void );
+	void					OnFinishDuck( void );
+	static bool				CanPickupObject( CBaseEntity *pObject, float massLimit, float sizeLimit );
+	void					SetSprintingEnabled( bool bEnabled );
+	void					OnAutoRunChanged( bool bAutoRun );
+	void					CheckNPCFlashlightIlluminance( void );
+	void					CreateRagdollEntity( int nDeathFlags );
+	CBaseEntity				*DeathCamEntity( void );
+	bool					IsReadyToSpawn( void ) const;
+	void					HandleFadeToBlack( void );
+	CBaseEntity				*FindNearestObservableTarget( Vector vecOrigin, float flMaxDist );
+	CBaseEntity				*FindInitialObserverTarget( void );
+	void					BuildObservableEntityList( void );
+	Activity				GetFlinchActivity( void );
+	void					OnAutoBalance( void );
+	bool					IsDominating( CBlackMesaPlayer *pPlayer );
+	void					UpdateDomination( CBaseEntity *pVictim );
+	void					ResetDomination( CBaseEntity *pKiller );
+	void					AddTripmine( CBaseEntity *pTripmine );
+	void					RemoveTripmine( CBaseEntity *pTripmine );
+	void					RemoveAllTripmines( void );
+	void					NotifyScriptsOfDeath( void );
+	void					DropAmmoBox( const CUtlVector< SDroppedAmmo > &ammo );
+	void					ClearPlayUseDenySound( void );
+	CLogicPlayerProxy		*GetPlayerProxy( void );
+	void					FirePlayerProxyOutput( const char *pszOutputName, variant_t variant, CBaseEntity *pActivator, CBaseEntity *pCaller );
+	void					UpdateFXVolume( void );
+	void					UpdateWeaponPosture( void );
+	bool					ShouldRunRateLimitedCommand( const CCommand &args );
 
 public:
 	CNetworkVarEmbedded( CBlackMesaJumpData, m_JumpData );
@@ -211,30 +313,30 @@ public:
 	bool					m_bIsWalking;
 	float					m_flAdmireGlovesAnimTime;
 	CSoundPatch				*m_sndLJBreak;
-	void					*m_pSpeechHandle;
-	CUtlDict< float, int >	m_ConceptTimers;
+	int						m_iLastWeaponFireUsercmd;
+	CUtlDict< float, int >	m_RateLimitLastCommandTimes;
 	CNetworkHandle( CBaseEntity, m_hLadder );
 	LadderMove_t			m_LadderMove;
-	int						m_nLadderSurfaceProps;
+	bool					m_bPlayUseDenySound;
 	CBlackMesaPlayerAnimState *m_PlayerAnimState;
-	int						m_nAnimStateFlags;
+	float					m_flNextFlinchTime;
 	CNetworkVar( bool, m_bZooming );
 	CNetworkVar( bool, m_bFlashlightEnabled );
 	float					m_flNextFlashlightCheckTime;
-	int						m_nFlashlightHits;
+	CBlackMesaPlayerStateInfo *m_pCurStateInfo;
 	CNetworkVar( int, m_nPlayerState );
-	bool					m_bEnterObserver;
-	bool					m_bUsesSpawnpointWeapons;
-	CUtlVector< EHANDLE >	m_hTouchedTriggers;
+	bool					m_bAbortFreezeCam;
+	bool					m_bPlayedFreezeCamSound;
+	CUtlVector< EHANDLE >	m_hObservableEntities;
 	CNetworkHandle( CBaseEntity, m_hRagdoll );
-	EHANDLE					m_hLastAttacker;
+	EHANDLE					m_hPlayerProxy;
 	float					m_flTimeUseSuspended;
 	float					m_flTargetFindTime;
 	bool					m_bUseCappedPhysicsDamageTable;
 	CNetworkHandle( CBaseEntity, m_hDeathCamera );
 	int						m_iAutoBalanceScore;
-	float					m_flSpawnTime;
-	float					m_flNextPainSoundTime;
+	float					m_flLastAutoBalanceTime;
+	float					m_flConnectTime;
 	CNetworkVar( float, m_flViewRoll );
 	CNetworkVar( bool, m_bIronSightsClassicZoom );
 	CNetworkVar( bool, m_bIronSightsSticky );
@@ -243,23 +345,23 @@ public:
 	char					m_szCharacterName[32];
 	color32					m_CharacterColors[3];
 	bool					m_bSeizeDrowning;
-	float					m_flNextDrownSpeak;
-	int						m_iRespawnLives;
-	int						m_iRespawnLivesMax;
+	CMultiplayer_Expresser	*m_pExpresser;
+	int						m_iCurrentSpeechPriority;
+	int						m_iPendingSpeechPriority;
 	CountdownTimer			m_RespawnTimer;
-	int						m_iLastHitGroup;
-	EHANDLE					m_hLastDamageInflictor;
-	float					m_flLastDamageTime;
+	string_t				m_iszExpressionScene;
+	EHANDLE					m_hExpressionSceneEnt;
+	float					m_flNextRandomExpressionTime;
 	int						m_iLastDamageType;
 	CountdownTimer			m_PainSoundTimer;
 	CNetworkQAngle( m_recoilPunchAngles );
 	CNetworkVector( m_recoilPositionOffset );
 	CNetworkVar( float, m_recoilStartTime );
-	CUtlVector< EHANDLE >	m_hRecentlyHeldObjects;
+	CUtlVector< EHANDLE >	m_hTripmines;
 	bool					m_bHoldingUse;
 	CNetworkVarEmbedded( PlayerPersistentData_t, m_persistentData );
-	bool					m_bAutoAimLocked;
-	EHANDLE					m_hAutoAimLockedTarget;
+	bool					m_bRadiationChargeState;
+	int						m_iForcedWeaponDeployID;
 	float					m_flAutoAimLockTime;
 	CNetworkHandle( CBaseEntity, m_hAutoAimTarget );
 	CNetworkVector( m_vecAutoAimPoint );

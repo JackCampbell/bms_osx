@@ -14,7 +14,9 @@
 #include "ai_basenpc.h"
 #include "ai_task.h"
 #include "utlvector.h"
+#include "saverestore_utlvector.h"
 #include "behaviortreenode_base.h"
+#include "behaviortreenode_decorator_base.h"
 #include "behaviortreenode_saverestoreoperations.h"
 
 //-----------------------------------------------------------------------------
@@ -77,6 +79,111 @@ protected:
 };
 
 //-----------------------------------------------------------------------------
+// A behavior tree file's node types, looked up by name while parsing
+//-----------------------------------------------------------------------------
+struct BehaviorTreeParserCapabilityEntry
+{
+	const char	*pszName;
+	int			nCapability;
+};
+
+//-----------------------------------------------------------------------------
+// Root of an NPC's behavior tree: loads the tree file and builds the nodes.
+// sizeof 0x18
+//-----------------------------------------------------------------------------
+template < class HOST >
+class CBehaviorTreeNodeNPCRootBase : public CBehaviorTreeNodeDecoratorBase
+{
+public:
+	typedef CBehaviorTreeNodeDecoratorBase BaseClass;
+	typedef CBehaviorTreeNodeNPCRootBase< HOST > CBehaviorTreeNodeNPCRoot;
+
+	DECLARE_DATADESC();
+	DECLARE_BEHAVIORTREENODE( CBehaviorTreeNodeNPCRoot );
+
+	CBehaviorTreeNodeNPCRootBase() : m_pOuter( NULL ) {}
+
+	void			SetOuter( HOST *pOuter )	{ m_pOuter = pOuter; }
+
+	CBehaviorTreeNodeBase *TraverseKeyValuesNode( KeyValues *pKeyValues );
+
+protected:
+	HOST			*m_pOuter;					// +0x14
+};
+
+template < class HOST >
+BehaviorTreeNodeFactory_t CBehaviorTreeNodeNPCRootBase< HOST >::GetFactory()
+{
+	return &CBehaviorTreeNodeNPCRootCreate;
+}
+
+// TODO: retail parses "Tree" (loads Path), "Sequence", "Selector", "Interrupter"
+// (CheckAgainst, ClearOnInterrupted), the decorators and "Task" nodes (4470 bytes)
+template < class HOST >
+CBehaviorTreeNodeBase *CBehaviorTreeNodeNPCRootBase< HOST >::TraverseKeyValuesNode( KeyValues *pKeyValues )
+{
+	return NULL;
+}
+
+//-----------------------------------------------------------------------------
+// Leaf node: runs one of the host's tasks through BehaviorTreeNode*().
+// sizeof 0x20
+//-----------------------------------------------------------------------------
+template < class HOST >
+class CBehaviorTreeNodeNPCTaskBase : public CBehaviorTreeNodeBase
+{
+public:
+	typedef CBehaviorTreeNodeBase BaseClass;
+	typedef CBehaviorTreeNodeNPCTaskBase< HOST > CBehaviorTreeNodeNPCTask;
+
+	DECLARE_DATADESC();
+	DECLARE_BEHAVIORTREENODE( CBehaviorTreeNodeNPCTask );
+
+protected:
+	virtual void Initialize()
+	{
+		if ( m_pOuter )
+		{
+			m_pOuter->BehaviorTreeNodeInitialize( m_iTaskId, m_flTaskData, m_strTaskData );
+		}
+	}
+
+	virtual BehaviorResult_e Update()
+	{
+		if ( m_bFrozen )
+		{
+			Terminate();
+			return BEHAVIOR_ABORTED;
+		}
+
+		if ( m_pOuter )
+			return m_pOuter->BehaviorTreeNodeUpdate( m_iTaskId, m_flTaskData, m_strTaskData );
+
+		return BEHAVIOR_INVALID;
+	}
+
+	virtual void Shutdown( BehaviorResult_e result )
+	{
+		if ( m_pOuter )
+		{
+			m_pOuter->BehaviorTreeNodeShutdown( m_iTaskId, m_flTaskData, m_strTaskData, result );
+		}
+	}
+
+public:
+	HOST			*m_pOuter = NULL;			// +0x10
+	int				m_iTaskId = -1;				// +0x14
+	float			m_flTaskData = 0.0f;		// +0x18
+	string_t		m_strTaskData = NULL_STRING;	// +0x1c
+};
+
+template < class HOST >
+BehaviorTreeNodeFactory_t CBehaviorTreeNodeNPCTaskBase< HOST >::GetFactory()
+{
+	return &CBehaviorTreeNodeNPCTaskCreate;
+}
+
+//-----------------------------------------------------------------------------
 // Retail names each instantiation's datamap after a typedef, e.g.
 //	typedef CAI_BehaviorTreeHost<CAI_HazardousEnvironmentCombatUnitBase> CNPC_HazardousEnvironmentCombatUnit_BehaviorTreeHost;
 //	BEGIN_BEHAVIORTREEHOST_DATADESC( CNPC_HazardousEnvironmentCombatUnit_BehaviorTreeHost )
@@ -109,5 +216,21 @@ protected:
 	DEFINE_CUSTOM_FIELD( m_pRootBehaviorTreeNode, BehaviorTreeNodeSafePointerSaveRestoreOperations() ), \
 	DEFINE_CUSTOM_FIELD( m_pScriptBehaviorTreeNode, BehaviorTreeNodeSafePointerSaveRestoreOperations() ), \
 	DEFINE_UTLVECTOR( m_controlPointsList, FIELD_EHANDLE ),
+
+//-----------------------------------------------------------------------------
+// The node templates' datamaps are named the same way, e.g.
+//	typedef CBehaviorTreeNodeNPCRootBase<CNPC_HazardousEnvironmentCombatUnit_BehaviorTreeHost> CNPC_HazardousEnvironmentCombatUnit_BehaviorTreeRoot;
+//	BEGIN_BEHAVIORTREEHOST_DATADESC( CNPC_HazardousEnvironmentCombatUnit_BehaviorTreeRoot )
+//		DEFINE_BEHAVIORTREEROOT_FIELDS()
+//	END_DATADESC()
+//-----------------------------------------------------------------------------
+#define DEFINE_BEHAVIORTREEROOT_FIELDS() \
+	DEFINE_FIELD( m_pOuter, FIELD_CLASSPTR ),
+
+#define DEFINE_BEHAVIORTREETASK_FIELDS() \
+	DEFINE_FIELD( m_pOuter, FIELD_CLASSPTR ), \
+	DEFINE_FIELD( m_iTaskId, FIELD_INTEGER ), \
+	DEFINE_FIELD( m_flTaskData, FIELD_FLOAT ), \
+	DEFINE_FIELD( m_strTaskData, FIELD_STRING ),
 
 #endif // AI_BEHAVIORTREEHOST_H

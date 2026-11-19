@@ -463,17 +463,17 @@ void IVP_Impact_Solver::undo_push()
 void IVP_Impact_Solver::do_rescue_push(IVP_U_Float_Point *push_dir_norm,IVP_BOOL panic_mode)
 {
     //printf("rescuepush\n\n");
-        IVP_U_Point world_point_obj0,world_point_obj1;
+	IVP_U_Point world_point_obj0,world_point_obj1;
 	m_world_f_core[0]->vmult4(obj_point[0],&world_point_obj0);
 	m_world_f_core[1]->vmult4(obj_point[1],&world_point_obj1);
 	
 	IVP_U_Float_Point diff_vec_world; //vector of position difference. points from first synapse to second
 	//diff_vec_world.subtract(&world_point_obj1,&world_point_obj0);
-//	IVP_DOUBLE dist_len_now=diff_vec_world.fast_real_length();
+	//	IVP_DOUBLE dist_len_now=diff_vec_world.fast_real_length();
 	
 	//diff_vec_world.normize();
 	diff_vec_world.set_multiple(push_dir_norm,-1.0f); //diff_vec_world must point from first to second
-
+	
 	IVP_U_Float_Point translation,rotation,world_speed0,world_speed1;
 	
 	//rotation.set(&core0->rot_speed);
@@ -481,59 +481,66 @@ void IVP_Impact_Solver::do_rescue_push(IVP_U_Float_Point *push_dir_norm,IVP_BOOL
 	//translation.set(&core0->speed);
 	translation.set(&trans_speed[0]);
 	core[0]->get_surface_speed_on_test(obj_point[0],&translation,&rotation,&world_speed0);
-
+	
 	//rotation.set(&core1->rot_speed);
 	rotation.set(&rot_speed[1]);
 	//translation.set(&core1->speed);
 	translation.set(&trans_speed[1]);
 	core[1]->get_surface_speed_on_test(obj_point[1],&translation,&rotation,&world_speed1);
-
+	
 	IVP_U_Float_Point rel_speed_world; //speed of second synapse against first, in world coords
 	rel_speed_world.subtract(&world_speed1,&world_speed0);
-
+	
 	IVP_DOUBLE dist_velocity=rel_speed_world.dot_product(&diff_vec_world); //velocity of distance change. negative means getting closer.
-	if((panic_mode==IVP_TRUE)) {
-	    if(dist_velocity>0.0f) {
-		dist_velocity=0.0f; //assure that a positive push is really done
-	    }
+	if((panic_mode==IVP_TRUE)) 
+	{
+		if(dist_velocity>0.0f) 
+		{
+			dist_velocity=0.0f; //assure that a positive push is really done
+		}
 	}
 	
-//	IVP_Environment *env = core0->environment;
+	//	IVP_Environment *env = core0->environment;
 	//if (dist_velocity > 0) dist_velocity = 0;	// 
 	IVP_DOUBLE desired_velo_change= //(ivp_mindist_settings.coll_dist + 2 * ivp_mindist_settings.mindist_change_force_dist - dist_len_now) / env->get_delta_PSI_time() +
-	    this->rescue_speed_impact_solver - dist_velocity; 
-
-	if(desired_velo_change<0.0f) {
-	    return;
+		this->rescue_speed_impact_solver - dist_velocity; 
+	
+	if(desired_velo_change<0.0f) 
+	{
+		return;
 	}
 #if 0
 	//new version with translation only -> seems to be no good
 	IVP_IF(1) {
-	    if(panic_mode) {
-		core[0]->environment->impact_hard_rescue_counter++;
-	    } else {
-		core[0]->environment->impact_rescue_after_counter++;
-	    }
+		if(panic_mode) {
+			core[0]->environment->impact_hard_rescue_counter++;
+		} else {
+			core[0]->environment->impact_rescue_after_counter++;
+		}
 	}
 	
 	IVP_DOUBLE speed_change_scalar=0.0f;
-	if(!core[0]->physical_unmoveable) {
-	    speed_change_scalar+=core[0]->inv_mass;
+	if(!core[0]->physical_unmoveable) 
+	{
+		speed_change_scalar+=core[0]->inv_mass;
 	}
-	if(!core[1]->physical_unmoveable) {
-	    speed_change_scalar+=core[1]->inv_mass;
+	if(!core[1]->physical_unmoveable) 
+	{
+		speed_change_scalar+=core[1]->inv_mass;
 	}
 	
 	IVP_DOUBLE resulting_push=desired_velo_change/speed_change_scalar;
 	
-	if(!core[0]->physical_unmoveable) {
-	    trans_speed_change[0].set_multiple(push_dir_norm,resulting_push*core[0]->inv_mass);
-	    trans_speed[0].add(&trans_speed_change[0]); // if push has to be undone, values are subtracted later
+	if(!core[0]->physical_unmoveable) 
+	{
+		trans_speed_change[0].set_multiple(push_dir_norm,resulting_push*core[0]->inv_mass);
+		trans_speed[0].add(&trans_speed_change[0]); // if push has to be undone, values are subtracted later
 	}	    
-
-	if(!core[1]->physical_unmoveable) {
-	    trans_speed_change[1].set_multiple(push_dir_norm,-resulting_push*core[1]->inv_mass);
-	    trans_speed[1].add(&trans_speed_change[1]); // if push has to be undone, values are subtracted later
+	
+	if(!core[1]->physical_unmoveable) 
+	{
+		trans_speed_change[1].set_multiple(push_dir_norm,-resulting_push*core[1]->inv_mass);
+		trans_speed[1].add(&trans_speed_change[1]); // if push has to be undone, values are subtracted later
 	}	    
 	
 	
@@ -551,70 +558,76 @@ void IVP_Impact_Solver::do_rescue_push(IVP_U_Float_Point *push_dir_norm,IVP_BOOL
 	
 	if(!core[1]->physical_unmoveable)
 	{
-	    //give second obj a test push and look how distance reacts
-	    mat=m_world_f_core[1];
-	    mat->vimult3(&push_vec_world,&push_vec_obj);
-
-      	    core[1]->test_push_core(obj_point[1],&push_vec_obj,&push_vec_world,&translation_vec,&rotation_vec);	    
-	    core[1]->get_surface_speed_on_test(obj_point[1],&translation_vec,&rotation_vec,&speed_change_vec);
-	    speed_change_scalar+=push_vec_world.dot_product(&speed_change_vec);
+		//give second obj a test push and look how distance reacts
+		mat=m_world_f_core[1];
+		mat->vimult3(&push_vec_world,&push_vec_obj);
+		
+		core[1]->test_push_core(obj_point[1],&push_vec_obj,&push_vec_world,&translation_vec,&rotation_vec);	    
+		core[1]->get_surface_speed_on_test(obj_point[1],&translation_vec,&rotation_vec,&speed_change_vec);
+		speed_change_scalar+=push_vec_world.dot_product(&speed_change_vec);
 	}
-
+	
 	if(!core[0]->physical_unmoveable)
 	{
-	    //give first obj a test push and look how distance reacts
-	    mat=m_world_f_core[0];
-	    push_vec_world.mult(-1.0f);
-	    mat->vimult3(&push_vec_world,&push_vec_obj);
-
-	    core[0]->test_push_core(obj_point[0],&push_vec_obj,&push_vec_world,&translation_vec,&rotation_vec);
-	    core[0]->get_surface_speed_on_test(obj_point[0],&translation_vec,&rotation_vec,&speed_change_vec);
-	    speed_change_scalar+=push_vec_world.dot_product(&speed_change_vec);
+		push_vec_world.mult(-1.0f);
+		
+		//give first obj a test push and look how distance reacts
+		mat=m_world_f_core[0];
+		mat->vimult3(&push_vec_world,&push_vec_obj);
+		
+		core[0]->test_push_core(obj_point[0],&push_vec_obj,&push_vec_world,&translation_vec,&rotation_vec);
+		core[0]->get_surface_speed_on_test(obj_point[0],&translation_vec,&rotation_vec,&speed_change_vec);
+		speed_change_scalar+=push_vec_world.dot_product(&speed_change_vec);
 	}
-
+	
 	IVP_DOUBLE resulting_push=desired_velo_change/(speed_change_scalar + 1e-15f);
-	if(resulting_push<0.0f) {
-	    return;
+	if(resulting_push<0.0f) 
+	{
+		return;
 	}
-
-	IVP_IF(1) {
-	    if(panic_mode) {
-		core[0]->environment->get_statistic_manager()->impact_hard_rescue_counter++;
-	    } else {
-		core[0]->environment->get_statistic_manager()->impact_rescue_after_counter++;
-	    }
+	
+	IVP_IF(1) 
+	{
+		if(panic_mode) 
+		{
+			core[0]->environment->get_statistic_manager()->impact_hard_rescue_counter++;
+		} 
+		else 
+		{
+			core[0]->environment->get_statistic_manager()->impact_rescue_after_counter++;
+		}
 	}
 	
 	IVP_IF(core[0]->environment->debug_information->debug_impact||0)
-	    {
+	{
 		printf("doing_res_push %f dvc %f\n",resulting_push,desired_velo_change);
-	    }
-		
+	}
+	
 	IVP_U_Float_Point obj_push, world_push;
 	
 	if(!core[0]->physical_unmoveable)
 	{
-	    mat=m_world_f_core[0];
-	    world_push.set_multiple(&diff_vec_world, -resulting_push); //negativ: dist_vector_world points to second core
-	    mat->vimult3(&world_push,&obj_push);
-	    //core0->push_core(obj_point0,&obj_push,&world_push);
-	    //optimization, but debugging impossible, instead:
-	    core[0]->test_push_core(obj_point[0],&obj_push,&world_push,&trans_speed_change[0],&rot_speed_change[0]);
-	    rot_speed[0].add(&rot_speed_change[0]); // ...speed0 has sum of pushes and beginning speed before impact
-	    trans_speed[0].add(&trans_speed_change[0]); // if push has to be undone, values are subtracted later
-	    
+		mat=m_world_f_core[0];
+		world_push.set_multiple(&diff_vec_world, -resulting_push); //negativ: dist_vector_world points to second core
+		mat->vimult3(&world_push,&obj_push);
+		//core0->push_core(obj_point0,&obj_push,&world_push);
+		//optimization, but debugging impossible, instead:
+		core[0]->test_push_core(obj_point[0],&obj_push,&world_push,&trans_speed_change[0],&rot_speed_change[0]);
+		rot_speed[0].add(&rot_speed_change[0]); // ...speed0 has sum of pushes and beginning speed before impact
+		trans_speed[0].add(&trans_speed_change[0]); // if push has to be undone, values are subtracted later
+		
 	}
 	
 	if(!core[1]->physical_unmoveable)
 	{
-	    mat=m_world_f_core[1];
-	    world_push.set_multiple(&diff_vec_world, resulting_push); //negativ: dist_vector_world points to second core
-	    mat->vimult3(&world_push,&obj_push);
-	    //core1->push_core(obj_point1,&obj_push,&world_push); 
-	    //optimization, but debugging impossible, instead:
-	    core[1]->test_push_core(obj_point[1],&obj_push,&world_push,&trans_speed_change[1],&rot_speed_change[1]);
-	    rot_speed[1].add(&rot_speed_change[1]); // ...speed0 has sum of pushes and beginning speed before impact
-	    trans_speed[1].add(&trans_speed_change[1]); // if push has to be undone, values are subtracted later
+		mat=m_world_f_core[1];
+		world_push.set_multiple(&diff_vec_world, resulting_push); //negativ: dist_vector_world points to second core
+		mat->vimult3(&world_push,&obj_push);
+		//core1->push_core(obj_point1,&obj_push,&world_push); 
+		//optimization, but debugging impossible, instead:
+		core[1]->test_push_core(obj_point[1],&obj_push,&world_push,&trans_speed_change[1],&rot_speed_change[1]);
+		rot_speed[1].add(&rot_speed_change[1]); // ...speed0 has sum of pushes and beginning speed before impact
+		trans_speed[1].add(&trans_speed_change[1]); // if push has to be undone, values are subtracted later
 	}
 #endif	
 }
@@ -1044,39 +1057,37 @@ void IVP_Impact_Solver_Long_Term::do_impact_of_two_objects(IVP_Mindist *mindist,
 {
 	// coll_point in object_coordinates
 	// surface_normal in world_coords
-
+	
 	// environment->debug_information->psi_synchrone=1;
-
+	
 	// mindist->synapse[0]->l_obj->to_real()->revive_object_for_simulation();
 	// mindist->synapse[1]->l_obj->to_real()->revive_object_for_simulation();
-
+	
 	IVP_Friction_System* affected_friction_system;
 	IVP_BOOL having_new_dist;
-
+	
 	IVP_Core *core0 = obj0->get_core();
 	IVP_Core *core1 = obj1->get_core();
 	IVP_Simulation_Unit *sim_u;
-	if( obj0->get_movement_state() >= IVP_MT_NOT_SIM ) {
+	if( obj0->get_movement_state() >= IVP_MT_NOT_SIM ) 
+	{
 		sim_u = core0->sim_unit_of_core;
-	} else {
+	}
+	else 
+	{
 		sim_u = core1->sim_unit_of_core;
 	}
-
+	
 	IVP_Contact_Point* my_fr_dist = mindist->try_to_generate_managed_friction(&affected_friction_system,&having_new_dist,sim_u,IVP_TRUE); //with recalc_friction_s_vals
 	IVP_Impact_Solver_Long_Term* imp_solve = my_fr_dist->tmp_contact_info;
-
+	
 	IVP_Time now_time, last_time;
 	IVP_Friction_Core_Pair* pair = affected_friction_system->find_pair_of_cores(core0,core1);
 	now_time = mindist->get_environment()->get_current_time();
 	last_time = pair->last_impact_time_pair;
 	pair->last_impact_time_pair = now_time;
 	IVP_Environment* env = mindist->get_environment();
-
-	// printf("impactt\n");
-	IVP_Core *impacteers[2];
-
-	IVP_FLOAT rescue_val_addon = my_fr_dist->get_rescue_speed_impact(obj0->get_environment());
-
+	
 	///////////////////////////////////////////////////////////////////////////
 	//@@VALVE
 	///////////////////////////////////////////////////////////////////////////
@@ -1091,40 +1102,45 @@ void IVP_Impact_Solver_Long_Term::do_impact_of_two_objects(IVP_Mindist *mindist,
 			IVP_Cluster_Manager *clus_man = env->get_cluster_manager();
 			clus_man->fire_event_pre_collision(obj0, &event_collision);
 		}
-
+		
 		if (obj1->flags.collision_listener_exists) 
 		{
 			IVP_Cluster_Manager *clus_man = env->get_cluster_manager();
 			clus_man->fire_event_pre_collision(obj1, &event_collision);
 		}
 	}
-
+	
+	// printf("impactt\n");
+	IVP_Core *impacteers[2];
+	
+	IVP_FLOAT rescue_val_addon = my_fr_dist->get_rescue_speed_impact(obj0->get_environment());
 	imp_solve->do_impact_long_term(impacteers,rescue_val_addon,my_fr_dist);
-
+	
 	IVP_U_Float_Point speed_for_callback;
 	speed_for_callback.set(&imp_solve->speed);
-	if( core1->physical_unmoveable ) {
+	if( core1->physical_unmoveable ) 
+	{
 		speed_for_callback.mult(-1.0f); //IVP_Impact_Solver_Long_Term changes order when core1 is unmovable @@CB fptodp
 	}
-
-//	if((having_new_dist==IVP_FALSE)||1) 
+	
+	//	if((having_new_dist==IVP_FALSE)||1) 
 	{
 		IVP_Impact_System imp_sys;
 		imp_sys.init_and_solve_impact_system(mindist, affected_friction_system, pair, my_fr_dist);
 	}
-
+	
 	// copy changed values
 	event_collision.contact_situation = imp_solve; //is inherited
 	imp_solve->speed.set(&speed_for_callback);
 	env->fire_event_post_collision(&event_collision);
-
+	
 	{
 		if (obj0->flags.collision_listener_exists) 
 		{
 			IVP_Cluster_Manager *clus_man = env->get_cluster_manager();
 			clus_man->fire_event_post_collision(obj0, &event_collision);
 		}
-
+		
 		if (obj1->flags.collision_listener_exists) 
 		{
 			IVP_Cluster_Manager *clus_man = env->get_cluster_manager();

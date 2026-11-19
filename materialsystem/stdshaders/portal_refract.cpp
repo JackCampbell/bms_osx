@@ -58,11 +58,6 @@ BEGIN_VS_SHADER( PortalRefract_dx9, "PortalRefract" )
 
 	SHADER_FALLBACK
 	{
-		if ( g_pHardwareConfig->GetDXSupportLevel() < 90 )
-		{
-			return "PortalRefract_dx8";
-		}
-
 		return 0;
 	}
 

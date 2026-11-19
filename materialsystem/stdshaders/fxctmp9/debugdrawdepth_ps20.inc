@@ -31,3 +31,18 @@ public:
 	}
 };
 #define shaderDynamicTest_debugdrawdepth_ps20 0
+static const ShaderComboSemantics_t DebugDrawDepth_ps20_combos =
+{
+	"DebugDrawDepth_ps20", NULL, 0, NULL, 0 
+};
+
+class ConstructMe_DebugDrawDepth_ps20
+{
+public:
+	ConstructMe_DebugDrawDepth_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &DebugDrawDepth_ps20_combos );
+	}
+};
+
+static ConstructMe_DebugDrawDepth_ps20 s_ConstructMe_DebugDrawDepth_ps20;

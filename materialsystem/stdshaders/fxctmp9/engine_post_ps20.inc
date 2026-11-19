@@ -133,3 +133,26 @@ public:
 	}
 };
 #define shaderDynamicTest_engine_post_ps20 psh_forgot_to_set_dynamic_AA_ENABLE + psh_forgot_to_set_dynamic_AA_QUALITY_MODE + psh_forgot_to_set_dynamic_AA_REDUCE_ONE_PIXEL_LINE_BLUR + psh_forgot_to_set_dynamic_COL_CORRECT_NUM_LOOKUPS + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_Engine_Post_ps20[4] = 
+{
+	{ "AA_ENABLE", 0, 1 },
+	{ "AA_QUALITY_MODE", 0, 0 },
+	{ "AA_REDUCE_ONE_PIXEL_LINE_BLUR", 0, 0 },
+	{ "COL_CORRECT_NUM_LOOKUPS", 0, 4 },
+};
+static const ShaderComboSemantics_t Engine_Post_ps20_combos =
+{
+	"Engine_Post_ps20", s_DynamicComboArray_Engine_Post_ps20, 4, NULL, 0 
+};
+
+class ConstructMe_Engine_Post_ps20
+{
+public:
+	ConstructMe_Engine_Post_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &Engine_Post_ps20_combos );
+	}
+};
+
+static ConstructMe_Engine_Post_ps20 s_ConstructMe_Engine_Post_ps20;

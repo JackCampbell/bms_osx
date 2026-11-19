@@ -9,6 +9,8 @@ the gbe_fork repo's sdk_includes at its "SDK 1.52" commit, with the emulator's o
   linkage block, steam_bool, a C-linkage SteamGameServer_Init declaration, un-deprecated
   ISteamGameServer::SendUser* names, and m_pSteamApps in CSteamGameServerAPIContext (retail
   CSteam3Server zeroes an 8-pointer context and initialises exactly those 8 accessors).
+CSteamAPIContext also drops m_pSteamTV: retail's is 23 pointers (0x5c bytes) in GameUI.so and
+GameUI2.so (bms-ui-r2).
 Unversioned headers only; files 1.52 lacks are kept.
 
 usage: steamworks152.py [--gbe /Volumes/Storage/sco/gbe_fork] [--out public/steam]
@@ -35,6 +37,11 @@ def fix(name, s):
         s = s.replace('\tm_pSteamApps = ::SteamGameServerApps();\n', '')
         s = s.replace(' || !m_pSteamUGC || !m_pSteamApps )', ' || !m_pSteamUGC )')
     if name == 'steam_api_internal.h':
+        i = s.index('class CSteamGameServerAPIContext')
+        h = s[:i]
+        h = re.sub(r'\tISteamTV\*\t+SteamTV\(\) const\t+\{ return m_pSteamTV; \}\n', '', h, count=1)
+        h = re.sub(r'\tISteamTV\t+\*m_pSteamTV;\n', '', h, count=1)
+        s = h + s[i:]
         i = s.index('class CSteamGameServerAPIContext')
         t = s[i:]
         t = re.sub(r'\tISteamApps \*SteamApps\(\) const\t+\{ return m_pSteamApps; \}\n', '', t, count=1)

@@ -384,6 +384,7 @@ public:
 	virtual bool					IsActivityFinished( void ) { return m_bSequenceFinished; }
 	inline bool						IsSequenceFinished( void );
 	inline bool						SequenceLoops( void ) { return m_bSequenceLoops; }
+	float							GetGroundSpeed( void ) const { return m_flGroundSpeed; }
 
 	// All view model attachments origins are stretched so you can place entities at them and
 	// they will match up with where the attachment winds up being drawn on the view model, since
@@ -666,11 +667,22 @@ enum
 	RAGDOLL_FRICTION_OUT,
 };
 
+struct SClientRagdollParams
+{
+	DECLARE_SIMPLE_DATADESC();
+
+	int ragdollType;
+	int gibType;
+	float health;
+	int deathFlags;
+	unsigned char unknown10[3][4];
+};
+
 class C_ClientRagdoll : public C_BaseAnimating, public IPVSNotify
 {
 	
 public:
-	C_ClientRagdoll( bool bRestoring = true );
+	C_ClientRagdoll( bool bRestoring = true, bool fullInit = true );
 	DECLARE_CLASS( C_ClientRagdoll, C_BaseAnimating );
 	DECLARE_DATADESC();
 
@@ -694,13 +706,14 @@ public:
 	void	FadeOut( void );
 	virtual float LastBoneChangedTime();
 
+	virtual bool SetClientRagdollParams( const SClientRagdollParams &params );
+
 	bool m_bFadeOut;
 	bool m_bImportant;
 	float m_flEffectTime;
+	SClientRagdollParams m_gibParams;
 
-private:
-	int m_nUnknownA10[4];
-	unsigned char m_nUnknownA20[3][4];
+protected:
 	int m_iCurrentFriction;
 	int m_iMinFriction;
 	int m_iMaxFriction;

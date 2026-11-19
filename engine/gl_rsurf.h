@@ -71,8 +71,12 @@ void Shader_DrawLightmapPageChains( IWorldRenderList *pRenderList, int pageId );
 void Shader_DrawLightmapPageSurface( SurfaceHandle_t surfID, float red, float green, float blue );
 void Shader_DrawTranslucentSurfaces( IWorldRenderList *pRenderList, int sortIndex, unsigned long flags, bool bShadowDepth );
 bool Shader_LeafContainsTranslucentSurfaces( IWorldRenderList *pRenderList, int sortIndex, unsigned long flags );
+class CVolumeCuller;
 void R_DrawTopView( bool enable );
+void R_TopViewNoBackfaceCulling( bool bDisable );
+void R_TopViewNoVisCheck( bool bDisable );
 void R_TopViewBounds( const Vector2D & mins, const Vector2D & maxs );
+void R_SetTopViewVolumeCuller( const CVolumeCuller *pTopViewVolumeCuller );
 
 // Resets a world render list
 void ResetWorldRenderList( IWorldRenderList *pRenderList );

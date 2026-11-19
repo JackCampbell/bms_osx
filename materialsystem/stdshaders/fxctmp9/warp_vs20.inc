@@ -31,3 +31,18 @@ public:
 	}
 };
 #define shaderDynamicTest_warp_vs20 0
+static const ShaderComboSemantics_t warp_vs20_combos =
+{
+	"warp_vs20", NULL, 0, NULL, 0 
+};
+
+class ConstructMe_warp_vs20
+{
+public:
+	ConstructMe_warp_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &warp_vs20_combos );
+	}
+};
+
+static ConstructMe_warp_vs20 s_ConstructMe_warp_vs20;

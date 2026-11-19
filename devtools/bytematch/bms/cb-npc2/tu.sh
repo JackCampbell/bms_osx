@@ -38,7 +38,8 @@ if [ "${NO_OVERLAY:-0}" != 1 ]; then
     git -C "$TREE" apply --reverse --check "$p" 2>/dev/null && continue
     for f in $(grep -E '^\+\+\+ b/' "$p" | sed -E 's#^\+\+\+ b/##; s#	.*##'); do
       src=$TREE/$f; [ -e "$LOG/overlay-lanes/$f" ] && [ ! -e "$src" ] && src=$LOG/overlay-lanes/$f
-      [ -e "$PATCHED/$f" ] || { mkdir -p "$PATCHED/$(dirname "$f")"; cp "$src" "$PATCHED/$f"; }
+      mkdir -p "$PATCHED/$(dirname "$f")"
+      [ -e "$PATCHED/$f" ] || [ ! -e "$src" ] || cp "$src" "$PATCHED/$f"
     done
     patch -s -N -f -p1 -d "$PATCHED" -i "$p" </dev/null || echo "overlay patch failed: $p" >&2
   done

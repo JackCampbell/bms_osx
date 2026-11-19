@@ -573,6 +573,8 @@ public:
 	virtual void				SetPixelShader( PixelShader_t shader );
 	virtual void				BindVertexShader( VertexShaderHandle_t shader );
 	virtual void				BindPixelShader( PixelShaderHandle_t shader );
+
+	virtual void				AddShaderComboInformation( const ShaderComboSemantics_t *pSemantics );
 	virtual void				*GetCurrentVertexShader();
 	virtual void				*GetCurrentPixelShader();
 	virtual void				ResetShaderState();
@@ -3781,3 +3783,12 @@ void	CShaderManager::DoStartupShaderPreloading()
 }
 #endif
 
+static CUtlStringMap<const ShaderComboSemantics_t *> s_ShaderComboInfoByName;
+
+void CShaderManager::AddShaderComboInformation( const ShaderComboSemantics_t *pSemantics )
+{
+	if ( !s_ShaderComboInfoByName.Defined( pSemantics->pShaderName ) )
+	{
+		s_ShaderComboInfoByName[pSemantics->pShaderName] = pSemantics;
+	}
+}

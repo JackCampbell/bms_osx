@@ -2490,7 +2490,7 @@ int CBabyCrab::CalcDamageInfo( CTakeDamageInfo *pInfo )
 
 bool CBabyCrab::ShouldProbeCollideAgainstEntity( CBaseEntity *pEntity )
 {
-	if ( pEntity->Classify() == CLASS_UNKNOWN_23 )
+	if ( pEntity->Classify() == CLASS_BABYCRAB )
 		return false;
 
 	return BaseClass::ShouldProbeCollideAgainstEntity( pEntity );

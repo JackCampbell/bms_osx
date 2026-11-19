@@ -11,6 +11,9 @@
 #endif
 
 #include "npc_playercompanion.h"
+#include "ai_behavior_burn.h"
+#include "ai_behavior_moveaway.h"
+#include "ai_behavior_fragevade.h"
 
 class CAI_BaseColleague : public CNPC_PlayerCompanion
 {
@@ -68,12 +71,15 @@ public:
 	DEFINE_CUSTOM_AI;
 
 protected:
-	char	m_pad_lead[5352 - sizeof( CNPC_PlayerCompanion ) - 1];
-	COutputEvent	m_OnPlayerUse;	// 0x14e8
-	char	m_pad_1500[60];
-	int		m_ExpressionType;	// 0x153c
-	char	m_pad_1540[16];
-	// sizeof 0x1550
+	float					m_flProvokedDuration;	// 0x14e4: <0 means provoked until death
+	COutputEvent			m_OnPlayerUse;			// 0x14e8
+	CAI_BurningBehavior		m_BurningBehavior;		// 0x1500
+	CAI_MoveAwayBehavior	m_MoveAwayBehavior;		// 0x1514
+	CAI_FragEvadeBehavior	m_FragEvadeBehavior;	// 0x1524
+
+public:
+	int						m_ExpressionType;		// 0x153c
+	// sizeof 0x1540: derived classes' schedule loaders sit at 0x1540, their members start at 0x1544
 };
 
 #endif // AI_BASECOLLEAGUE_H
