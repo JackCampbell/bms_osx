@@ -326,3 +326,8 @@ Any other code calling `g_pParticleSystemMgr->PrecacheParticleSystem( name )` mu
   0x2743b0), c_baseplayer.o 391 unchanged. Until you take it, client.so has the symbol undefined; this lane
   carries the patch as a local overlay. bms-server-r2 06079f93 took the collisionproperty request, so that overlay
   is gone here.
+- **bms-ccl-world-b (paused; COMMON permits):** this lane committed its own `bms-client-newrenderer-updatepercamera-viewid.patch`
+  in newrenderer.{h,cpp}: `UpdatePerCamera( ..., int nViewID )` (unused in the body) and `friend class CBaseWorldView;`
+  on the `public:` line (no line moves). Your TUs before -> after (strict metric, .r3b): newrenderer.o 135/147,
+  newpostprocess.o 124/140, c_env_cascade_light.o 281/298, c_newlights.o 267/289, init_0547 99/110, all unchanged
+  (UpdatePerCamera keeps its 5,010 B; unnamed in the map both times).
