@@ -12,6 +12,7 @@
 #else
 #include "bms_player.h"
 #include "bms_viewmodel.h"
+#include "bm_playeranimstate.h"
 #include "basetempentity.h"
 #include "ilagcompensationmanager.h"
 #include "func_ladder.h"
@@ -357,9 +358,27 @@ void CBlackMesaPlayer::FlashlightTurnOff( bool playSound )
 	FirePlayerProxyOutput( "OnFlashlightOff", emptyVariant, this, this );
 }
 
+#ifdef GAME_DLL
+class CUserMessageThrottleScope
+{
+public:
+	CUserMessageThrottleScope( CBasePlayer *pPlayer, const char **ppszMessages, int nMessageCount ) : m_pPlayer( pPlayer )
+	{
+		m_pPlayer->StartUserMessageThrottling( ppszMessages, nMessageCount );
+	}
+	~CUserMessageThrottleScope()
+	{
+		m_pPlayer->FinishUserMessageThrottling();
+	}
+
+private:
+	CBasePlayer *m_pPlayer;
+};
+#endif
+
 void CBlackMesaPlayer::ItemPostFrame( void )
 {
-	if ( BlackMesaPlayerCanUseFlashlight( this ) )
+	if ( m_bFlashlightEnabled && m_lifeState == LIFE_ALIVE && IsSuitEquipped() && g_pGameRules->FAllowFlashlight() )
 	{
 		if ( GetImpulse() == 100 )
 		{
@@ -374,6 +393,11 @@ void CBlackMesaPlayer::ItemPostFrame( void )
 		FlashlightTurnOff( true );
 	}
 
+#ifdef GAME_DLL
+	const char *pszMessages[] = { "Fade", "Damage" };
+	CUserMessageThrottleScope throttle( this, pszMessages, ARRAYSIZE( pszMessages ) );
+#endif
+
 	if ( m_bPlayUseDenySound )
 	{
 		m_bPlayUseDenySound = false;
@@ -386,6 +410,7 @@ void CBlackMesaPlayer::ItemPostFrame( void )
 void CBlackMesaPlayer::SharedSpawn()
 {
 	m_angEyeAngles = EyeAngles();
+	m_PlayerAnimState->Update( m_angEyeAngles[YAW], m_angEyeAngles[PITCH] );
 
 	BaseClass::SharedSpawn();
 
@@ -489,6 +514,7 @@ void CBlackMesaPlayer::SimulateSprint( void )
 
 void CBlackMesaPlayer::DoAnimationEvent( PlayerAnimEvent_t event, int nData )
 {
+	m_PlayerAnimState->DoAnimationEvent( event, nData );
 	TE_PlayerAnimEvent( this, event, nData );
 }
 
@@ -540,7 +566,8 @@ void CBlackMesaPlayer::ClearRecoil( bool bClearPunch )
 
 CBlackMesaPlayer::CBlackMesaPlayer()
 {
-	m_PlayerAnimState = NULL;
+	m_PlayerAnimState = new CBlackMesaPlayerAnimState( this );
+	UseClientSideAnimation();
 	m_pExpresser = NULL;
 	m_pCurStateInfo = NULL;
 	m_sndLJBreak = NULL;
@@ -601,6 +628,11 @@ CBlackMesaPlayer::CBlackMesaPlayer()
 CBlackMesaPlayer::~CBlackMesaPlayer()
 {
 	DestroyRagdoll();
+	if ( m_PlayerAnimState )
+	{
+		m_PlayerAnimState->Release();
+		m_PlayerAnimState = NULL;
+	}
 }
 
 CAI_Expresser *CBlackMesaPlayer::GetExpresser()

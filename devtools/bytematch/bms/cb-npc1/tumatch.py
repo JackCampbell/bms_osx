@@ -18,7 +18,9 @@ import mf  # noqa: E402
 
 TREE = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
 RETAIL = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/server_srv.so'
-LIST = '/Volumes/Storage/sco/bms-survey/briefs/crowbar-server-npc1.txt'
+LIST = os.environ.get('TULIST', '/Volumes/Storage/sco/bms-survey/briefs/crowbar-server-npc1.txt')
+# Moved to bms-cb-weapons2 at 2026-11-19 03:10 (COMMON.md Lanes); still in the brief's list.
+EXCLUDE = {'game/server/bms/npc_gonarch.cpp'}
 # GCC's clone suffix numbers (.part.N, .isra.N, .constprop.N) are a per-TU counter, not part of the name.
 CLONE = re.compile(r'\.(part|isra|constprop)\.\d+')
 
@@ -31,7 +33,7 @@ def main():
     ap.add_argument('--tu', default='')
     ap.add_argument('--objdir', default=os.path.join(TREE, 'game', 'server', 'obj_npc1'))
     a = ap.parse_args()
-    files = [l.strip() for l in open(LIST) if l.strip()]
+    files = [l.strip() for l in open(LIST) if l.strip() and l.strip() not in EXCLUDE]
     R = load_retail(RETAIL)
     ours = {}
     for fn in sorted(os.listdir(a.objdir)):

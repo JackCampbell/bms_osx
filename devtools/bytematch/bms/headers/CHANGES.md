@@ -1006,6 +1006,54 @@ client lane). Client tree `c`: `cliententitylist.o` +7 -0 (the
 `...FromHandle` family and `HandleToEntIndex`). The engine can use the array
 (CS:GO's engine does); nothing in this tree needs it yet.
 
+### 63. `CascadedShadowMappingState_t` with CS:GO's member names
+
+bms-ccl-world-a-r2 (c4ee2d1e, `ccl-world-a-csmstate-csgo-fields`): Kisak-Strike
+9cec48ae's `m_vLightColor` (`Vector4D`), `m_vLightDir` + padding, and the
+three `m_TexParams*` blocks in place of `m_flData2..6`, `m_nData1[3]` and
+`m_matData0`; Crowbar's extra arrays named `m_vecCascadeNearFarRadius` and
+`m_matCascadeWorldToView`. Same offsets (light colour +0xc, direction +0x1c,
+tex params +0x2c..+0x5c). Since typed members changed copy shapes in (55),
+measured at both copy sites with this branch's header and with the request:
+shaderapiempty_srv (tree `m`) 740 / 741 both, `GetCascadedShadowMappingState`'s
+static dummy exact both; shaderapidx9 `shaderapidx8.o` (tree `r`, bms-render-r2
+78ea3ea8) 593 / 624 both, found 847 / 894 both. Its
+`SetCascadedShadowMappingState` (retail 0x31d20, two struct assignments) isn't
+exact either way, but its instruction sequence is closer with the request
+(similarity to retail 0.935 -> 0.979; what's left is a few `mulss` stores
+retail has in the body). Landed as filed.
+
+### 64. Dynamic vertex buffer sizes (`imesh.h`)
+
+bms-render-r2 (b354d1ac, `render-imesh-dynvb`): `DYNAMIC_VERTEX_BUFFER_MEMORY`
+2048 KB and `_SMALL` 512 KB, retail's constants. Only shaderapidx9
+(`meshdx8.cpp`, `shaderapidx8.cpp`) uses them; requester's shaderapidx9
+measurement with it and its own `VERTEX_BUFFER_SIZE` change: named exact
+1651 -> 1657, `shaderdevicebase` full, no regressions. Landed as filed.
+
+### 65. bms-gameui-basemod: `Panel` navigation members protected, `CCvarSlider::GetCVarName`
+
+New lane bms-gameui-basemod (Portal 2 BaseModUI-style menus in GameUI):
+`gbm-panel-nav-protected` makes `m_sNavUpName` .. `m_NavToRelay` protected
+(access only; GCC keeps the member order, so no layout change), and
+`gbm-cvarslider-getcvarname` adds an inline `GetCVarName()` to
+`common/GameUI/cvarslider.h`. Neither changes code in TUs that don't use them.
+Landed as filed.
+
+### 66. `CPotteryWheelPanel` CS:GO methods, `AnimationController::m_sVisible`
+
+bms-ui-r2 (0cea42d6): the updated `ui-matsys-controls-bms` adds, on top of
+(58), CS:GO's `CPotteryWheelPanel::OnMouseDoublePressed` (overrides Panel
+slot 107, no new slot), `SetGridColor( int, int, int )` and
+`SetParentMouseNotify( bool )` (the bitfield was already there from 37);
+`ui-animationcontroller-visible` adds Crowbar's `UtlSymId_t m_sVisible` after
+`m_sModelPos` (retail ctor stores it at +0x1b2, which was padding; no layout
+change). Its current `vgui2/` sources use all of them, so only the "after"
+side compiles there: detached bms-ui-r2 0cea42d6 (tree `u`, int-3's
+makefiles) with this branch's headers, matched against GameUI.so:
+`potterywheelpanel.o` 102 / 102 found exact (the four new methods included),
+`mdlpanel.o` 71 / 72, `AnimationController.o` 103 / 105. Landed as filed.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend

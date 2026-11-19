@@ -21,7 +21,7 @@ ActionResult< CBotAI > CBotAttack::OnStart( CBotAI *me, Action< CBotAI > *priorA
 //-----------------------------------------------------------------------------
 bool CBotAttack::IsPossible( CBotAI *me )
 {
-	if ( me->GetUnknown96C() )
+	if ( me->IsMeleeAttacking() )
 		return false;
 
 	const CKnownEntity *threat = me->GetVisionInterface()->GetPrimaryKnownThreat();

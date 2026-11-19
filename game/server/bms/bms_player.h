@@ -307,6 +307,9 @@ public:
 	void					SimulateSprint( void );
 	void					SimulateRecoil( void );
 	void					ClearPlayUseDenySound( void );
+	LadderMove_t			*GetLadderMove( void );
+	CBaseEntity				*GetLadderEntity( void );
+	void					SetLadderEntity( CBaseEntity *pLadder );
 	CLogicPlayerProxy		*GetPlayerProxy( void );
 	void					FirePlayerProxyOutput( const char *pszOutputName, variant_t variant, CBaseEntity *pActivator, CBaseEntity *pCaller );
 	void					UpdateFXVolume( void );
@@ -321,9 +324,9 @@ public:
 	int						m_iDeathsByPlayer[MAX_PLAYERS+1];
 	CNetworkArray( bool, m_bPlayerDominated, MAX_PLAYERS+1 );
 	CNetworkArray( bool, m_bPlayerDominatingMe, MAX_PLAYERS+1 );
-	CNetworkQAngle( m_angEyeAngles );
+	CNetworkQAngleXYZ( m_angEyeAngles );
 	CNetworkVar( unsigned char, m_iSpawnCounter );
-	int						m_iLastKillStreak;
+	float					m_flSpawnTime;
 	CNetworkVar( float, m_flLastTimeHitEnemyPlayer );
 	CNetworkVar( bool, m_bIsSprinting );
 	CNetworkVar( bool, m_bSprintEnabled );
@@ -376,6 +379,7 @@ public:
 	CNetworkVar( float, m_recoilStartTime );
 	CUtlVector< EHANDLE >	m_hTripmines;
 	bool					m_bHoldingUse;
+	bool					m_bUsesSpawnpointWeapons;
 	CNetworkVarEmbedded( PlayerPersistentData_t, m_persistentData );
 	bool					m_bRadiationChargeState;
 	int						m_iForcedWeaponDeployID;

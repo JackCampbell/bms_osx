@@ -9,7 +9,7 @@
 #include "bms_weapon_base.h"
 #include "bms_viewmodel.h"
 #include "bms_shareddefs.h"
-#include "multiplayer/multiplayer_animstate.h"
+#include "bm_playeranimstate.h"
 #include "ai_basenpc.h"
 #include "ai_speech.h"
 #include "AI_ResponseSystem.h"
@@ -43,6 +43,7 @@
 #include "point_camera.h"
 #include "script_intro.h"
 #include "ammodef.h"
+#include "bms_ragdoll_manager.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -154,7 +155,7 @@ public:
 LINK_ENTITY_TO_CLASS( player_ragdoll, CBlackMesaRagdoll );
 
 IMPLEMENT_SERVERCLASS_ST_NOBASE( CBlackMesaRagdoll, DT_BlackMesaRagdoll )
-	SendPropArray3( SENDINFO_ARRAY3( m_ModulationColors ), SendPropInt( SENDINFO_ARRAY( m_ModulationColors ), 32, SPROP_UNSIGNED ) ),
+	SendPropArray3( SENDINFO_ARRAY3( m_ModulationColors ), SendPropInt( SENDINFO_ARRAY( m_ModulationColors ), 32, SPROP_UNSIGNED, SendProxy_Color32ToInt ) ),
 	SendPropVector( SENDINFO( m_vecOrigin ), -1, SPROP_CHANGES_OFTEN | SPROP_COORD_MP, 0.0f, HIGH_DEFAULT, SendProxy_Origin ),
 	SendPropVector( SENDINFO( m_vecRagdollOrigin ), -1, SPROP_COORD_MP ),
 	SendPropEHandle( SENDINFO( m_hPlayer ) ),
@@ -1808,15 +1809,6 @@ void CBlackMesaPlayer::OnFinishDuck(  )
 }
 
 //-----------------------------------------------------------------------------
-// TODO(decomp) CBlackMesaPlayerAnimState is declared by bm_playeranimstate (weapons lane);
-// only the members this file needs are declared here until that header exists.
-class CBlackMesaPlayerAnimState
-{
-public:
-	const QAngle &GetRenderAngles();
-	void Update( float eyeYaw, float eyePitch );
-};
-
 void CBlackMesaPlayer::SetupBones( matrix3x4_t *pBoneToWorld, int boneMask )
 {
 	VPROF_BUDGET( "CBlackMesaPlayer::SetupBones", VPROF_BUDGETGROUP_SERVER_ANIM );
@@ -2200,31 +2192,6 @@ bool CBlackMesaPlayer::IsIlluminatedByFlashlight( CBaseEntity *pEntity, float *f
 
 	return true;
 }
-
-//-----------------------------------------------------------------------------
-// TODO(decomp) move to the header of bms_ragdoll_manager.cpp once that lane exists.
-//-----------------------------------------------------------------------------
-enum eBlackMesaRagdollType
-{
-	BLACKMESA_RAGDOLL_NPC = 0,
-	BLACKMESA_RAGDOLL_PROP,
-	BLACKMESA_RAGDOLL_PLAYER,
-};
-
-class IBlackMesaRagdollManager
-{
-public:
-	virtual ~IBlackMesaRagdollManager() {}
-
-	virtual int		GetRagdollCount() const = 0;
-	virtual int		GetSimulatedRagdollCount() const = 0;
-	virtual bool	ShouldSuppressRagdollCreation( CBaseAnimating *pRagdoll, eBlackMesaRagdollType type ) = 0;
-	virtual void	AddRagdoll( CBaseAnimating *pRagdoll, eBlackMesaRagdollType type ) = 0;
-	virtual void	RemoveRagdoll( CBaseAnimating *pRagdoll, eBlackMesaRagdollType type ) = 0;
-	virtual void	SetMaxRagdollCount( int nCount ) = 0;
-};
-
-extern IBlackMesaRagdollManager *s_pBlackMesaRagdollManager;
 
 void CBlackMesaPlayer::CreateRagdollEntity( int nDeathFlags )
 {

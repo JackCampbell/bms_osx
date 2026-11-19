@@ -51,6 +51,7 @@ public:
 
 	void			DeleteSquad( CAI_Squad *pSquad );
 	void			DeleteAllSquads(void);
+	void			OnSquadsInitialized( void );
 
 private:
 
