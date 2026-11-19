@@ -75,6 +75,7 @@ public:
 	void SetTextureRGBA( const char* rgba, int wide, int tall, ImageFormat format, bool bFixupTextCoordsForDimensions );
 	void SetSubTextureRGBA( int drawX, int drawY, unsigned const char *rgba, int subTextureWide, int subTextureTall );
 	void SetSubTextureRGBAEx( int drawX, int drawY, unsigned const char *rgba, int subTextureWide, int subTextureTall, ImageFormat imageFormat );
+	void SetSubTextureRGBAExInline( int drawX, int drawY, unsigned const char *rgba, int subTextureWide, int subTextureTall, ImageFormat imageFormat );
 	void UpdateSubTextureRGBA( int drawX, int drawY, unsigned const char *rgba, int subTextureWide, int subTextureTall, ImageFormat imageFormat );
 
 	float	m_s0, m_t0, m_s1, m_t1;
@@ -487,8 +488,8 @@ void CMatSystemTexture::SetTextureRGBA( const char *rgba, int wide, int tall, Im
 		m_iInputWide = wide;
 		if ( bFixupTextCoords && ( wide != width || tall != height ) )
 		{
-			m_s1 = (float)wide / (float)width;
-			m_t1 = (float)tall / (float)height;
+			m_s1 = (double)wide / (double)width;
+			m_t1 = (double)tall / (double)height;
 		}
 
 		// undo the extra +1 refCount
@@ -499,27 +500,7 @@ void CMatSystemTexture::SetTextureRGBA( const char *rgba, int wide, int tall, Im
 	Assert( tall <= m_iTall );
 
 	// Just replace the whole thing
-	ITexture *pTexture = GetTextureValue();
-	if ( !pTexture )
-		return;
-
-	if ( !IsProcedural() )
-		return;
-
-	Rect_t subRect;
-	subRect.x = 0;
-	subRect.y = 0;
-	subRect.width = wide;
-	subRect.height = tall;
-
-	Rect_t textureSize;
-	textureSize.x = 0;
-	textureSize.y = 0;
-	textureSize.width = wide;
-	textureSize.height = tall;
-
-	m_pRegen->UpdateBackingBits( subRect, (const unsigned char *)rgba, textureSize, format );
-	pTexture->Download( &subRect );
+	SetSubTextureRGBAExInline( 0, 0, (const unsigned char *)rgba, wide, tall, format );
 }
 #line 504
 
@@ -543,7 +524,7 @@ void CMatSystemTexture::SetSubTextureRGBA( int drawX, int drawY, unsigned const 
 	SetSubTextureRGBAEx( drawX, drawY, rgba, subTextureWide, subTextureTall, IMAGE_FORMAT_RGBA8888 );
 }
 
-void CMatSystemTexture::SetSubTextureRGBAEx( int drawX, int drawY, unsigned const char *rgba, int subTextureWide, int subTextureTall, ImageFormat format )
+inline void CMatSystemTexture::SetSubTextureRGBAExInline( int drawX, int drawY, unsigned const char *rgba, int subTextureWide, int subTextureTall, ImageFormat format )
 {
 		ITexture *pTexture = GetTextureValue();
 	if ( !pTexture )
@@ -587,6 +568,11 @@ void CMatSystemTexture::SetSubTextureRGBAEx( int drawX, int drawY, unsigned cons
 		// the "backing bits" are then no longer required
 		m_pRegen->DeleteTextureBits();
 	}
+}
+
+void CMatSystemTexture::SetSubTextureRGBAEx( int drawX, int drawY, unsigned const char *rgba, int subTextureWide, int subTextureTall, ImageFormat format )
+{
+	SetSubTextureRGBAExInline( drawX, drawY, rgba, subTextureWide, subTextureTall, format );
 }
 
 void CMatSystemTexture::UpdateSubTextureRGBA( int drawX, int drawY, unsigned const char *rgba, int subTextureWide, int subTextureTall, ImageFormat imageFormat )

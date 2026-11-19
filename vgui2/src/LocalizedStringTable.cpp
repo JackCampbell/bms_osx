@@ -177,7 +177,7 @@ private:
 CLocalizedStringTable g_StringTable;
 
 // expose the interface
-EXPOSE_SINGLE_INTERFACE_GLOBALVAR_WITH_NAMESPACE(CLocalizedStringTable, vgui::, ILocalize, VGUI_LOCALIZE_INTERFACE_VERSION, g_StringTable);
+EXPOSE_SINGLE_INTERFACE_GLOBALVAR_WITH_NAMESPACE(CLocalizedStringTable, vgui::, ILocalize, LOCALIZE_INTERFACE_VERSION, g_StringTable);
 
 
 //-----------------------------------------------------------------------------

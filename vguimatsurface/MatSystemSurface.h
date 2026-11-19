@@ -66,6 +66,9 @@ public:
 	virtual void *QueryInterface( const char *pInterfaceName );
 	virtual InitReturnVal_t Init();
 	virtual void Shutdown();
+	virtual const AppSystemInfo_t* GetDependencies();
+	virtual AppSystemTier_t GetTier() { return BaseClass::GetTier(); }
+	virtual void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName ) { BaseClass::Reconnect( factory, pInterfaceName ); }
 
 	// initialization
 	virtual void SetEmbeddedPanel(vgui::VPANEL pEmbeddedPanel);
