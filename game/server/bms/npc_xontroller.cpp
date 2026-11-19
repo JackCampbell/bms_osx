@@ -441,7 +441,9 @@ IMotionEvent::simresult_e CNPC_Xontroller::Simulate( IPhysicsMotionController *p
 	linear.Init();
 	angular.Init();
 
-	linear.z += 600.0f + ( m_bIsTelekinesisActionDelayed ? 0.0f : m_flTelekinesisLiftForce );
+	linear.z += 600.0f;
+	if ( !m_bIsTelekinesisActionDelayed )
+		linear.z += m_flTelekinesisLiftForce;
 
 	Vector vecVelocity;
 	pObject->GetVelocity( &vecVelocity, NULL );
@@ -610,11 +612,14 @@ void CNPC_Xontroller::BehaviorTreeNodeInitialize( int iTaskId, float flTaskData,
 //-----------------------------------------------------------------------------
 BehaviorResult_e CNPC_Xontroller::BehaviorTreeNodeUpdate( int iTaskId, float flTaskData, const string_t &strTaskData )
 {
-	if ( iTaskId == TASK_XEN_CONTROLLER_TELEKINESIS_SELECT_OBJECTS_BY_NAME )
+	switch ( iTaskId )
+	{
+	case TASK_XEN_CONTROLLER_TELEKINESIS_SELECT_OBJECTS_BY_NAME:
 		return TelekinesisSelectObjectsByName( strTaskData, m_selectedTelekinesisObjectsList, NULL, NULL ) ? BEHAVIOR_SUCCESS : BEHAVIOR_FAILURE;
 
-	if ( iTaskId == TASK_XEN_CONTROLLER_MIND_CONTROL_SELECT_PAWNS_BY_NAME )
+	case TASK_XEN_CONTROLLER_MIND_CONTROL_SELECT_PAWNS_BY_NAME:
 		return MindControlSelectPawnsByName( strTaskData, m_selectedPawnsList, NULL, NULL ) ? BEHAVIOR_SUCCESS : BEHAVIOR_FAILURE;
+	}
 
 	return BaseClass::BehaviorTreeNodeUpdate( iTaskId, flTaskData, strTaskData );
 }
@@ -622,30 +627,33 @@ BehaviorResult_e CNPC_Xontroller::BehaviorTreeNodeUpdate( int iTaskId, float flT
 //-----------------------------------------------------------------------------
 void CNPC_Xontroller::BehaviorTreeNodeShutdown( int iTaskId, float flTaskData, const string_t &strTaskData, BehaviorResult_e result )
 {
+	Activity activity;
 	switch ( iTaskId )
 	{
 	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_HANDS:
-		RemoveGesture( (Activity)ACT_XONTROLLER_ATTACK_HANDS );
+		activity = (Activity)ACT_XONTROLLER_ATTACK_HANDS;
 		break;
 
 	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_HEAD:
-		RemoveGesture( (Activity)ACT_XONTROLLER_ATTACK_HEAD );
+		activity = (Activity)ACT_XONTROLLER_ATTACK_HEAD;
 		break;
 
 	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_THROW_SELECTED_OBJECTS:
 		TelekinesisDelayTerminate();
 		RemoveGesture( (Activity)ACT_XONTROLLER_TELEKINESIS_THROW );
 		TelekinesisEndWithSelectedObjects();
-		break;
+		StopParticleEffects( this );
+		return;
 
 	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_SMASH_SELECTED_OBJECTS:
 		TelekinesisDelayTerminate();
 		RemoveGesture( (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH );
 		TelekinesisEndWithSelectedObjects();
-		break;
+		StopParticleEffects( this );
+		return;
 
 	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_MIND_CONTROL_WAVE:
-		RemoveGesture( (Activity)ACT_XONTROLLER_MIND_CONTROL );
+		activity = (Activity)ACT_XONTROLLER_MIND_CONTROL;
 		break;
 
 	default:
@@ -653,6 +661,7 @@ void CNPC_Xontroller::BehaviorTreeNodeShutdown( int iTaskId, float flTaskData, c
 		return;
 	}
 
+	RemoveGesture( activity );
 	StopParticleEffects( this );
 }
 
@@ -695,10 +704,7 @@ bool CNPC_Xontroller::ReleasePawn( CNPC_Xort *pPawn )
 //-----------------------------------------------------------------------------
 bool CNPC_Xontroller::IsKillerPacifistic()
 {
-	if ( IsAlive() )
-		return false;
-
-	return m_bPacifisticKiller && m_bHadSomeoneInPossession;
+	return !IsAlive() && m_bPacifisticKiller && m_bHadSomeoneInPossession;
 }
 
 //-----------------------------------------------------------------------------
@@ -730,7 +736,7 @@ void CNPC_Xontroller::UpdateMovementGestureWeights( void )
 		return;
 
 	m_flFlightWeightStartingTimeUpdate = gpGlobals->curtime;
-	m_flFlightWeightNextTimeUpdate = gpGlobals->curtime + m_flFlightWeightInterpolationDurationTime;
+	m_flFlightWeightNextTimeUpdate = m_flFlightWeightInterpolationDurationTime + gpGlobals->curtime;
 	m_flFlightForwardWeightPrevious = m_flFlightForwardWeightTarget;
 	m_flFlightUpWeightPrevious = m_flFlightUpWeightTarget;
 
@@ -756,7 +762,7 @@ void CNPC_Xontroller::UpdateMovementGestureWeights( void )
 	}
 
 	Vector vecVelocity = GetAbsVelocity();
-	VectorNormalize( vecVelocity );
+	vecVelocity.NormalizeInPlace();
 
 	Vector vecForward, vecRight, vecUp;
 	GetVectors( &vecForward, &vecRight, &vecUp );
@@ -776,8 +782,10 @@ void CNPC_Xontroller::UpdateAnimations( void )
 	UpdateMovementGestureWeights();
 
 	float flLerp = ( gpGlobals->curtime - m_flFlightWeightStartingTimeUpdate ) / m_flFlightWeightInterpolationDurationTime;
-	UpdateMovementGesture( ACT_RUN, Lerp( flLerp, m_flFlightForwardWeightPrevious, m_flFlightForwardWeightTarget ) );
-	UpdateMovementGesture( (Activity)ACT_XONTROLLER_FLY_Z, Lerp( flLerp, m_flFlightUpWeightPrevious, m_flFlightUpWeightTarget ) );
+	float flForwardWeight = Lerp( flLerp, m_flFlightForwardWeightPrevious, m_flFlightForwardWeightTarget );
+	float flUpWeight = Lerp( flLerp, m_flFlightUpWeightPrevious, m_flFlightUpWeightTarget );
+	UpdateMovementGesture( ACT_RUN, flForwardWeight );
+	UpdateMovementGesture( (Activity)ACT_XONTROLLER_FLY_Z, flUpWeight );
 }
 
 //-----------------------------------------------------------------------------
@@ -836,7 +844,7 @@ bool CNPC_Xontroller::IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEnt
 	if ( !pPhysics )
 		return false;
 
-	Vector vecEye = pViewer->GetViewOffset() + pViewer->GetAbsOrigin();
+	Vector vecEye = pViewer->GetAbsOrigin() + pViewer->GetViewOffset();
 
 	Vector vecMassCenter;
 	pPhysics->LocalToWorld( &vecMassCenter, pPhysics->GetMassCenterLocalSpace() );
@@ -846,12 +854,14 @@ bool CNPC_Xontroller::IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEnt
 
 	trace_t tr;
 	UTIL_TraceLine( vecEye, vecEye + vecDir * 65536.0f, MASK_VISIBLE_AND_NPCS, pViewer, COLLISION_GROUP_NONE, &tr );
-	if ( tr.m_pEnt != pObject )
-		return false;
+	if ( tr.m_pEnt == pObject )
+	{
+		trace_t trBack;
+		UTIL_TraceLine( tr.endpos + vecOffset, tr.startpos, MASK_VISIBLE_AND_NPCS, pObject, COLLISION_GROUP_NONE, &trBack );
+		return trBack.m_pEnt == pViewer;
+	}
 
-	trace_t trBack;
-	UTIL_TraceLine( tr.endpos + vecOffset, tr.startpos, MASK_VISIBLE_AND_NPCS, pObject, COLLISION_GROUP_NONE, &trBack );
-	return trBack.m_pEnt == pViewer;
+	return false;
 }
 
 //-----------------------------------------------------------------------------
@@ -906,10 +916,9 @@ void CNPC_Xontroller::TelekinesisDelayRequest( void )
 	if ( m_bIsTelekinesisActionDelayed )
 		return;
 
-	int iLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_THROW );
+	int iThrowLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_THROW );
 	int iSmashLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH );
-	if ( !IsValidLayer( iLayer ) )
-		iLayer = iSmashLayer;
+	int iLayer = IsValidLayer( iThrowLayer ) ? iThrowLayer : iSmashLayer;
 
 	if ( IsValidLayer( iLayer ) )
 	{
@@ -936,10 +945,9 @@ void CNPC_Xontroller::TelekinesisDelayTerminate( void )
 	if ( !m_bIsTelekinesisActionDelayed )
 		return;
 
-	int iLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_THROW );
+	int iThrowLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_THROW );
 	int iSmashLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH );
-	if ( !IsValidLayer( iLayer ) )
-		iLayer = iSmashLayer;
+	int iLayer = IsValidLayer( iThrowLayer ) ? iThrowLayer : iSmashLayer;
 
 	if ( IsValidLayer( iLayer ) )
 	{
@@ -974,18 +982,18 @@ void CNPC_Xontroller::TelekinesisEndWithSelectedObjects( void )
 //-----------------------------------------------------------------------------
 Vector CNPC_Xontroller::GetTelekinesisTargetPosition( void )
 {
-	Vector vecEye = GetViewOffset() + GetAbsOrigin();
+	Vector vecEye = GetAbsOrigin() + GetViewOffset();
 	CBaseEntity *pEnemy = GetEnemy();
 
 	CBaseEntity *pTarget = gEntList.FindEntityByName( NULL, STRING( m_strOverriddenTargetName ) );
 	Vector vecTarget;
 	if ( pTarget )
 	{
-		vecTarget = pTarget->GetViewOffset() + pTarget->GetAbsOrigin();
+		vecTarget = pTarget->GetAbsOrigin() + pTarget->GetViewOffset();
 	}
 	else if ( pEnemy )
 	{
-		vecTarget = pEnemy->GetViewOffset() + pEnemy->GetAbsOrigin();
+		vecTarget = pEnemy->GetAbsOrigin() + pEnemy->GetViewOffset();
 	}
 	else
 	{
@@ -999,7 +1007,7 @@ Vector CNPC_Xontroller::GetTelekinesisTargetPosition( void )
 //-----------------------------------------------------------------------------
 void CNPC_Xontroller::TelekinesisThrowSelectedObjects( bool bSmash )
 {
-	Vector vecEye = GetViewOffset() + GetAbsOrigin();
+	Vector vecEye = GetAbsOrigin() + GetViewOffset();
 	Vector vecTarget = GetTelekinesisTargetPosition();
 	m_strOverriddenTargetName = NULL_STRING;
 
@@ -1011,13 +1019,14 @@ void CNPC_Xontroller::TelekinesisThrowSelectedObjects( bool bSmash )
 
 		if ( bSmash )
 		{
-			vecTarget = pObject->WorldSpaceCenter();
+			vecTarget = pObject->CollisionProp()->WorldSpaceCenter();
 			vecTarget.z -= 65536.0f;
 		}
 
-		Vector vecVelocity = vecTarget - pObject->WorldSpaceCenter();
-		VectorNormalize( vecVelocity );
-		vecVelocity *= m_flTelekinesisThrowOrSmashImpulse;
+		float flImpulse = m_flTelekinesisThrowOrSmashImpulse;
+		Vector vecVelocity = vecTarget - pObject->CollisionProp()->WorldSpaceCenter();
+		vecVelocity.NormalizeInPlace();
+		vecVelocity *= flImpulse;
 
 		CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pObject );
 		if ( pProp )
@@ -1031,8 +1040,7 @@ void CNPC_Xontroller::TelekinesisThrowSelectedObjects( bool bSmash )
 		{
 			pPhysics->EnableDrag( false );
 			pPhysics->SetVelocityInstantaneous( &vecVelocity, NULL );
-			AngularImpulse angImpulse = vecVelocity * ( 500.0f / ( pPhysics->GetMass() + 0.00012207031f ) );
-			pPhysics->ApplyTorqueCenter( angImpulse );
+			pPhysics->ApplyTorqueCenter( vecVelocity * ( 500.0f / ( pPhysics->GetMass() + 0.00012207031f ) ) );
 		}
 	}
 }
@@ -1156,10 +1164,9 @@ void CNPC_Xontroller::UpdateTelekinesisAvoidanceBroadcast( void )
 	if ( m_flNextTelekinesisAvoidanceCheckTime > gpGlobals->curtime + m_flTelekinesisAvoidanceCheckSpan )
 		return;
 
-	int iLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_THROW );
+	int iThrowLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_THROW );
 	int iSmashLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH );
-	if ( !IsValidLayer( iLayer ) )
-		iLayer = iSmashLayer;
+	int iLayer = IsValidLayer( iThrowLayer ) ? iThrowLayer : iSmashLayer;
 
 	if ( !IsValidLayer( iLayer ) )
 		return;
@@ -1805,7 +1812,7 @@ void CNPC_Xontroller::Spawn( void )
 
 	SetSolid( SOLID_BBOX );
 	AddSolidFlags( FSOLID_NOT_STANDABLE );
-	SetHullType( HULL_LARGE_CENTERED );
+	SetHullType( HULL_WIDE_HUMAN );
 	SetHullSizeNormal();
 	SetDefaultEyeOffset();
 	m_flFieldOfView = -0.7f;
@@ -1815,7 +1822,7 @@ void CNPC_Xontroller::Spawn( void )
 	SetSpeed( 450.0f );
 	AddSpawnFlags( SF_NPC_LONG_RANGE );
 	CapabilitiesAdd( bits_CAP_INNATE_RANGE_ATTACK1 | bits_CAP_FRIENDLY_DMG_IMMUNE | bits_CAP_SQUAD | bits_CAP_NO_HIT_SQUADMATES );
-	CollisionProp()->SetSurroundingBoundsType( USE_COLLISION_BOUNDS_NEVER_VPHYSICS );
+	CollisionProp()->SetSurroundingBoundsType( USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS );
 
 	NPCInit();
 

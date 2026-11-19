@@ -1,5 +1,5 @@
 diff --git a/game/server/bms/ai_behaviortreehost.h b/game/server/bms/ai_behaviortreehost.h
-index 3e86ab46..38e4d6ff 100644
+index 3e86ab46..d657588f 100644
 --- a/game/server/bms/ai_behaviortreehost.h
 +++ b/game/server/bms/ai_behaviortreehost.h
 @@ -18,6 +18,20 @@
@@ -23,7 +23,7 @@ index 3e86ab46..38e4d6ff 100644
  
  //-----------------------------------------------------------------------------
  // Retail layout: 0x44 bytes after BASE_NPC (0x1060-0x10a4 on
-@@ -33,32 +47,167 @@ public:
+@@ -33,32 +47,166 @@ public:
  
  	DECLARE_DATADESC();
  
@@ -168,14 +168,13 @@ index 3e86ab46..38e4d6ff 100644
 +
 +	virtual void	BehaviorTreeNodeInitialize( int iTaskId, float flTaskData, const string_t &strTaskData )
 +	{
++		Task_t task = { iTaskId, flTaskData };
 +		m_iSavedTaskStatus = BEHAVIOR_RUNNING;
-+		m_savedWrappedTask.iTask = iTaskId;
-+		m_savedWrappedTask.flTaskData = flTaskData;
++		m_savedWrappedTask = task;
 +		m_flTimeTaskStarted = gpGlobals->curtime;
 +		ClearCondition( COND_TASK_FAILED );
 +		this->SetTaskStatus( TASKSTATUS_RUN_MOVE_AND_TASK );
 +
-+		Task_t task = { iTaskId, flTaskData };
 +		StartTask( &task );
 +
 +		if ( m_iSavedTaskStatus == BEHAVIOR_RUNNING )
@@ -213,7 +212,7 @@ index 3e86ab46..38e4d6ff 100644
  
  protected:
  	Task_t							m_savedWrappedTask;				// +0x00
-@@ -71,20 +220,267 @@ protected:
+@@ -71,20 +219,271 @@ protected:
  	int								m_iSecondaryMemory;				// +0x14
  	CBehaviorTreeNodeSafePointer	m_pScriptBehaviorTreeNode;		// +0x18
  	CBehaviorTreeNodeSafePointer	m_pRootBehaviorTreeNode;		// +0x1c
@@ -228,20 +227,24 @@ index 3e86ab46..38e4d6ff 100644
  
 +//-----------------------------------------------------------------------------
 +template < class BASE_NPC >
-+inline void CAI_BehaviorTreeHost<BASE_NPC>::RunTask( const Task_t *pTask )
++void CAI_BehaviorTreeHost<BASE_NPC>::RunTask( const Task_t *pTask )
 +{
 +	switch ( pTask->iTask )
 +	{
 +	case TASK_WAIT_FOR_RALLY_POINT_DELAY:
 +		{
-+			Task_t task = { TASK_WAIT, m_hRallyPoint->m_flAssaultDelay };
++			Task_t task;
++			task.iTask = TASK_WAIT;
++			task.flTaskData = m_hRallyPoint->m_flAssaultDelay;
 +			RunTask( &task );
 +		}
 +		break;
 +
 +	case TASK_WAIT_FOR_ASSAULT_POINT_TIMEOUT:
 +		{
-+			Task_t task = { TASK_WAIT, m_hAssaultPoint->m_flAssaultTimeout };
++			Task_t task;
++			task.iTask = TASK_WAIT;
++			task.flTaskData = m_hAssaultPoint->m_flAssaultTimeout;
 +			RunTask( &task );
 +		}
 +		break;
@@ -485,7 +488,7 @@ index 3e86ab46..38e4d6ff 100644
  };
  
  //-----------------------------------------------------------------------------
-@@ -101,7 +497,8 @@ public:
+@@ -101,7 +500,8 @@ public:
  	DECLARE_DATADESC();
  	DECLARE_BEHAVIORTREENODE( CBehaviorTreeNodeNPCRoot );
  
@@ -495,7 +498,7 @@ index 3e86ab46..38e4d6ff 100644
  
  	void			SetOuter( HOST *pOuter )	{ m_pOuter = pOuter; }
  
-@@ -117,14 +514,6 @@ BehaviorTreeNodeFactory_t CBehaviorTreeNodeNPCRootBase< HOST >::GetFactory()
+@@ -117,14 +517,6 @@ BehaviorTreeNodeFactory_t CBehaviorTreeNodeNPCRootBase< HOST >::GetFactory()
  	return &CBehaviorTreeNodeNPCRootCreate;
  }
  
@@ -510,7 +513,7 @@ index 3e86ab46..38e4d6ff 100644
  //-----------------------------------------------------------------------------
  // Leaf node: runs one of the host's tasks through BehaviorTreeNode*().
  // sizeof 0x20
-@@ -139,6 +528,10 @@ public:
+@@ -139,6 +531,10 @@ public:
  	DECLARE_DATADESC();
  	DECLARE_BEHAVIORTREENODE( CBehaviorTreeNodeNPCTask );
  
@@ -521,7 +524,7 @@ index 3e86ab46..38e4d6ff 100644
  protected:
  	virtual void Initialize()
  	{
-@@ -183,6 +576,246 @@ BehaviorTreeNodeFactory_t CBehaviorTreeNodeNPCTaskBase< HOST >::GetFactory()
+@@ -183,6 +579,246 @@ BehaviorTreeNodeFactory_t CBehaviorTreeNodeNPCTaskBase< HOST >::GetFactory()
  	return &CBehaviorTreeNodeNPCTaskCreate;
  }
  
@@ -768,7 +771,7 @@ index 3e86ab46..38e4d6ff 100644
  //-----------------------------------------------------------------------------
  // Retail names each instantiation's datamap after a typedef, e.g.
  //	typedef CAI_BehaviorTreeHost<CAI_HazardousEnvironmentCombatUnitBase> CNPC_HazardousEnvironmentCombatUnit_BehaviorTreeHost;
-@@ -233,4 +866,276 @@ BehaviorTreeNodeFactory_t CBehaviorTreeNodeNPCTaskBase< HOST >::GetFactory()
+@@ -233,4 +869,276 @@ BehaviorTreeNodeFactory_t CBehaviorTreeNodeNPCTaskBase< HOST >::GetFactory()
  	DEFINE_FIELD( m_flTaskData, FIELD_FLOAT ), \
  	DEFINE_FIELD( m_strTaskData, FIELD_STRING ),
  
