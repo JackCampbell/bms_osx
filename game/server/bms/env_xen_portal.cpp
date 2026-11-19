@@ -100,28 +100,28 @@ public:
 		Vector vecDir = pPlayer->GetAbsOrigin() - GetAbsOrigin();
 		float flRadius = m_flSize + m_flSize;
 		float flDist = vecDir.NormalizeInPlace();
-		if ( flDist >= flRadius || flDist < 0.0f )
-			return;
-
-		if ( flDist <= 0.01f )
+		if ( flDist < flRadius && flDist >= 0.0f )
 		{
-			vecDir.z = 0.0f;
-			vecDir.x = random->RandomFloat( 0.1f, 1.0f );
-			vecDir.y = random->RandomFloat( 0.1f, 1.0f );
-			flDist = vecDir.NormalizeInPlace();
+			if ( flDist <= 0.01f )
+			{
+				vecDir.z = 0.0f;
+				vecDir.x = random->RandomFloat( 0.1f, 1.0f );
+				vecDir.y = random->RandomFloat( 0.1f, 1.0f );
+				flDist = vecDir.NormalizeInPlace();
+			}
+
+			float flForce = RemapValClamped( flDist, flRadius, 0.0f, 0.0f, 2048.0f );
+			if ( flForce <= 0.0f )
+				return;
+
+			float flDot = DotProduct( pPlayer->GetAbsVelocity(), vecDir );
+			if ( flDot <= 0.0f )
+			{
+				flForce -= flDot;
+			}
+
+			pPlayer->ApplyAbsVelocityImpulse( vecDir * flForce );
 		}
-
-		float flForce = RemapValClamped( flDist, flRadius, 0.0f, 0.0f, 2048.0f );
-		if ( flForce <= 0.0f )
-			return;
-
-		float flDot = DotProduct( pPlayer->GetAbsVelocity(), vecDir );
-		if ( flDot <= 0.0f )
-		{
-			flForce -= flDot;
-		}
-
-		pPlayer->ApplyAbsVelocityImpulse( vecDir * flForce );
 	}
 
 	float			m_flSize;
@@ -354,9 +354,6 @@ public:
 		CAI_BehaviorBase **ppBehaviors = pChild->AccessBehaviors();
 		for ( int i = 0; i < pChild->NumBehaviors(); i++ )
 		{
-			if ( !ppBehaviors[i] )
-				continue;
-
 			CAI_ForceLeapBehavior *pLeapBehavior = dynamic_cast< CAI_ForceLeapBehavior * >( ppBehaviors[i] );
 			if ( !pLeapBehavior )
 				continue;
@@ -370,7 +367,8 @@ public:
 			{
 				Vector vecForward;
 				AngleVectors( pChild->GetAbsAngles(), &vecForward );
-				vecTarget = this->GetAbsOrigin() + vecForward * m_flJumpDistance;
+				const Vector &vecOrigin = this->GetAbsOrigin();
+				vecTarget = vecOrigin + vecForward * m_flJumpDistance;
 			}
 
 			Vector vecVelocity( 0, 0, 0 );
