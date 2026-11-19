@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Lane total over the file list: exact functions/bytes per retail TU from the tu.sh JSONs.
 
-usage: metric.py [--list FILE]      (default list: briefs/crowbar-server-npc2.txt)
+usage: metric.py [--list FILE]      (default list: files.txt, the lane's current TUs: the brief minus the
+                                     SPLIT.md releases, plus the three TUs taken from cb-npc1-r2 at 03:40)
 Reads obj_logs/npc2/<tu>.json (written by tu.sh); TUs without a JSON count as unmatched.
 Startup functions (_GLOBAL__sub_I_*) are excluded, as in fnlist.py.
 """
@@ -12,7 +13,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 TREE = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
 MANIFEST = os.path.join(HERE, '..', 'manifest-server', 'server.manifest.json')
-LIST = '/Volumes/Storage/sco/bms-survey/briefs/crowbar-server-npc2.txt'
+LIST = os.path.join(HERE, 'files.txt')
 
 
 def main():

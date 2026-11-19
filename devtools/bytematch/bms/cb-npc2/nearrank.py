@@ -12,7 +12,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TREE = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
-LIST = '/Volumes/Storage/sco/bms-survey/briefs/crowbar-server-npc2.txt'
+LIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'files.txt')
 
 
 def main():
