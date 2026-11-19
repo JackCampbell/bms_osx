@@ -376,7 +376,7 @@ private:
 	float					m_fNoInterruptTimer;
 	string_t				m_szFearNodeGrpName;
 	string_t				m_szHealNodeGrpName;
-	int						m_nUnknown1388;
+	CAI_Hint				*m_pFoundHint;
 
 	bool					m_DodgeMain_bCanDo;
 	float					m_DodgeMain_CheckTime;
@@ -478,7 +478,7 @@ CNPC_XortEB::CNPC_XortEB()
 	m_bDisableSpells = false;
 	m_szFearNodeGrpName = NULL_STRING;
 	m_szHealNodeGrpName = NULL_STRING;
-	m_nUnknown1388 = 0;
+	m_pFoundHint = NULL;
 	m_DodgeMain_bCanDo = true;
 	m_DodgeMain_CheckTime = 0;
 	m_DodgeMain_nLastRight = -1;
@@ -1689,7 +1689,125 @@ void CNPC_XortEB::Activate( void )
 
 void CNPC_XortEB::StartTask( const Task_t *pTask )
 {
-	BaseClass::StartTask( pTask );
+	switch ( pTask->iTask )
+	{
+	case TASK_ANNOUNCE_ATTACK:
+		{
+			Vector vecForward, vecRight, vecUp;
+			GetVectors( &vecForward, &vecRight, &vecUp );
+
+			Vector vecSrc = GetAbsOrigin() + GetViewOffset();
+			float flCone = sk_xorteb_zap_cone.GetFloat();
+
+			if ( !GetEnemy() )
+			{
+				m_vShotDirection = GetActualShootTrajectory( vecSrc );
+			}
+			else
+			{
+				if ( FVisible( GetEnemy(), MASK_BLOCKLOS ) )
+				{
+					m_vShotDirection = GetShootEnemyDir( vecSrc, GetEnemy()->IsPlayer() );
+				}
+				else
+				{
+					m_vShotDirection = GetActualShootTrajectory( vecSrc );
+				}
+
+				if ( !GetEnemy()->IsPlayer() )
+				{
+					flCone = sk_xorteb_zap_cone_non_player.GetFloat();
+				}
+			}
+
+			Vector2D vecShot2D( m_vShotDirection.x, m_vShotDirection.y );
+			Vector2DNormalize( vecShot2D );
+
+			if ( DotProduct2D( vecShot2D, BodyDirection2D().AsVector2D() ) < flCone )
+			{
+				m_vShotDirection = vecForward;
+			}
+
+			TaskComplete();
+		}
+		break;
+
+	case TASK_XORTEB_FIND_FEAR_NODE:
+	case TASK_XORTEB_FIND_HEAL_NODE:
+		{
+			if ( pTask->iTask == TASK_XORTEB_FIND_FEAR_NODE )
+			{
+				m_pFoundHint = FindFearNode( sk_xorteb_fear_node_search_rad.GetFloat() );
+			}
+			else
+			{
+				m_pFoundHint = FindHealNode( sk_xorteb_fear_node_search_rad.GetFloat() );
+			}
+
+			if ( !m_pFoundHint )
+			{
+				TaskFail( FAIL_NO_HINT_NODE );
+				return;
+			}
+
+			AI_NavGoal_t goal( GOALTYPE_LOCATION, m_pFoundHint->GetAbsOrigin(), ACT_RUN );
+			if ( !GetNavigator()->SetGoal( goal ) )
+			{
+				TaskFail( FAIL_NO_ROUTE );
+				return;
+			}
+
+			TaskComplete();
+		}
+		break;
+
+	case TASK_XORTEB_DODGE_GESTURE_CHECK_ENABLE:
+		ResetDodges_Gesture();
+		m_DodgeGes_bCanDo = true;
+		TaskComplete();
+		break;
+
+	case TASK_XORTEB_DODGE_GESTURE_CHECK_DISABLE:
+		ResetDodges_Gesture();
+		m_DodgeGes_bCanDo = false;
+		TaskComplete();
+		break;
+
+	case TASK_XORTEB_DODGEMAIN_EXECUTE:
+		SetIdealActivity( (Activity)m_DodgeMain_nLastRight );
+		ResetActivity();
+		break;
+
+	case TASK_XORTEB_DISABLE_DODGE_MAIN:
+		ResetDodges_Main();
+		m_DodgeMain_bCanDo = false;
+		TaskComplete();
+		break;
+
+	case TASK_XORTEB_ENABLE_DODGE_MAIN:
+		ResetDodges_Main();
+		m_DodgeMain_bCanDo = true;
+		TaskComplete();
+		break;
+
+	case TASK_XORTEB_DODGE_MAIN_RESTORE_PREV_SCHEDULE:
+		TaskComplete();
+		break;
+
+	case TASK_XORTEB_DISABLE_RUNAWAY_INTERRUPTS:
+		m_fNoInterruptTimer = gpGlobals->curtime + sk_xorteb_interrupt_disable_time.GetFloat();
+		TaskComplete();
+		break;
+
+	case TASK_XORTEB_ENABLE_RUNAWAY_INTERRUPTS:
+		m_fNoInterruptTimer = -1.0f;
+		TaskComplete();
+		break;
+
+	default:
+		BaseClass::StartTask( pTask );
+		break;
+	}
 }
 
 void CNPC_XortEB::IamInDangerCall( CBaseEntity *pAttacker, bool bDamage, bool bEveryone, float flRadius )
@@ -1927,7 +2045,102 @@ Activity CNPC_XortEB::NPC_TranslateActivity( Activity eNewActivity )
 
 void CNPC_XortEB::GatherConditions( void )
 {
+	ClearCondition( COND_XORTEB_INTERRUPT_RUN_TO_HEAL );
+	ClearCondition( COND_XORTEB_INTERRUPT_HEALING );
+	ClearCondition( COND_XORTEB_INTERRUPT_FEAR );
+	ClearCondition( COND_XORTEB_CAN_SEARCH_FOR_HEAL );
+	ClearCondition( COND_XORTEB_CAN_DODGEMAIN );
+
 	BaseClass::GatherConditions();
+
+	if ( gpGlobals->curtime < m_fNoInterruptTimer )
+	{
+		ClearCondition( COND_SEE_PLAYER );
+		ClearCondition( COND_SEE_ENEMY );
+		ClearCondition( COND_XORTEB_FORCE_DISPEL );
+		ClearCondition( COND_CAN_RANGE_ATTACK1 );
+		ClearCondition( COND_CAN_RANGE_ATTACK2 );
+		ClearCondition( COND_CAN_MELEE_ATTACK1 );
+		ClearCondition( COND_CAN_MELEE_ATTACK2 );
+	}
+
+	if ( m_bCanFindHealingNodes && ( m_iHealth > m_nHealBreakThreshold || !m_bHealingEnabled ) )
+	{
+		SetCondition( COND_XORTEB_INTERRUPT_HEALING );
+		ClearCondition( COND_XORTEB_SEARCH_FEAR_NODE );
+	}
+
+	if ( m_bCanFindHealingNodes && !m_bHealingEnabled && m_iHealth < m_nHealSearchThreshold && !IsCurSchedule( SCHED_XORTEB_RUN_TO_HEAL_NODE ) && !IsCurSchedule( SCHED_XORTEB_STAY_FOR_HEAL ) && m_nFearLevel > -2 )
+	{
+		SetCondition( COND_XORTEB_CAN_SEARCH_FOR_HEAL );
+	}
+
+	if ( GetEnemy() )
+	{
+		m_flDistToEnemy = EnemyDistance( GetEnemy() );
+
+		if ( m_DodgeMain_bCanDo && sk_xorteb_dodge_main_enabled.GetBool() )
+		{
+			if ( GetEnemy()->IsPlayer() || sk_xorteb_dodge_main_enabled_npc.GetBool() )
+			{
+				float flCurTime = gpGlobals->curtime;
+
+				int nExpired = 0;
+				while ( nExpired < m_DodgeMain_Slots.Count() && m_DodgeMain_Slots[nExpired] <= flCurTime )
+				{
+					nExpired++;
+				}
+				m_DodgeMain_Slots.RemoveMultipleFromHead( nExpired );
+
+				if ( m_DodgeMain_Slots.Count() < m_DodgeMain_nMaxSlots && flCurTime > m_DodgeMain_CheckTime )
+				{
+					if ( UpdateEnemyGunDirectionAvoidance( false, flCurTime, sk_xorteb_dodge_chance_main.GetInt() ) )
+					{
+						m_DodgeMain_nLastRight = 0;
+
+						int nActivity = TestAndSelectSideStepRandomly();
+						if ( nActivity > 0 && ( nActivity == ACT_VORT_DODGE_RIGHT || nActivity == ACT_VORT_DODGE_LEFT ) )
+						{
+							m_DodgeMain_nLastRight = nActivity;
+							SetCondition( COND_XORTEB_CAN_DODGEMAIN );
+						}
+					}
+				}
+			}
+		}
+
+		if ( !HasCondition( COND_CAN_MELEE_ATTACK2 ) )
+		{
+			int nEnemies = 0;
+
+			CBaseEntity *pEntity;
+			for ( CEntitySphereQuery sphere( GetAbsOrigin(), sk_xorteb_dispel_range.GetFloat(), FL_CLIENT | FL_FAKECLIENT | FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+			{
+				Disposition_t disposition = FindEntityRelationship( pEntity )->disposition;
+				if ( disposition == D_HT || disposition == D_FR )
+				{
+					nEnemies++;
+				}
+			}
+
+			if ( nEnemies >= sk_xorteb_dispel_evil_forced_num_enemy_threshold.GetInt() )
+			{
+				bool bDispelling = IsCurSchedule( SCHED_MELEE_ATTACK2 ) || IsCurSchedule( SCHED_XORTEB_DISPEL_ATTACK ) || IsCurSchedule( SCHED_XORTEB_DISPEL_ATTACK_NOFACING );
+				if ( !bDispelling || nEnemies / 2 >= sk_xorteb_dispel_evil_forced_num_enemy_threshold.GetInt() )
+				{
+					SetCondition( COND_XORTEB_FORCE_DISPEL );
+				}
+			}
+		}
+	}
+
+	if ( m_bDisableSpells )
+	{
+		ClearCondition( COND_XORTEB_FORCE_DISPEL );
+		ClearCondition( COND_CAN_RANGE_ATTACK1 );
+		ClearCondition( COND_CAN_RANGE_ATTACK2 );
+		ClearCondition( COND_CAN_MELEE_ATTACK2 );
+	}
 }
 
 void CNPC_XortEB::PrescheduleThink( void )
