@@ -7,6 +7,7 @@
 //===========================================================================//
 #include "BaseVSShader.h"
 #include "skin_dx9_helper.h"
+#include "gbskin_helper.h"
 #include "bms_shader_convars.h"
 #include "convar.h"
 #include "cpp_shader_constant_register_map.h"
@@ -217,19 +218,6 @@ void InitSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, VertexLitGener
 	}
 }
 
-class CSkin_DX9_Context : public CBasePerMaterialContextData
-{
-public:
-	CCommandBufferBuilder< CFixedCommandStorageBuffer< 800 > > m_SemiStaticCmdsOut;
-	bool m_bFastPath;
-	bool m_bState0, m_bState1, m_bState2, m_bState3, m_bState4;
-	int m_nState0;
-	bool m_bState5;
-	int m_nState1;
-
-	CSkin_DX9_Context() : m_bFastPath( false ), m_bState0( false ), m_bState1( false ), m_bState2( false ), m_bState3( false ),
-		m_bState4( false ), m_nState0( 0 ), m_bState5( false ), m_nState1( 0 ) {}
-};
 
 //-----------------------------------------------------------------------------
 // Draws the shader

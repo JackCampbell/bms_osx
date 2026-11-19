@@ -7,6 +7,7 @@
 //=============================================================================
 
 #include "lightmappedgeneric_dx9_helper.h"
+#include "gbbrush_helper.h"
 #include "BaseVSShader.h"
 #include "bms_shader_convars.h"
 #include "commandbuilder.h"
@@ -27,44 +28,6 @@ ConVar mat_fullbright( "mat_fullbright","0", FCVAR_CHEAT );
 ConVar my_mat_fullbright( "my_mat_fullbright","0", FCVAR_CHEAT );
 extern ConVar r_flashlight_version2;
 
-class CLightmappedGeneric_DX9_Context : public CBasePerMaterialContextData
-{
-public:
-	uint8 *m_pStaticCmds;
-	CCommandBufferBuilder< CFixedCommandStorageBuffer< 1000 > > m_SemiStaticCmdsOut;
-
-	bool m_bVertexShaderFastPath;
-	bool m_bPixelShaderFastPath;
-	bool m_bPixelShaderForceFastPathBecauseOutline;
-	bool m_bFullyOpaque;
-	bool m_bFullyOpaqueWithoutAlphaTest;
-	bool m_bUnused0;
-	bool m_bUnused1;
-	bool m_bUnused2;
-
-	void ResetStaticCmds( void )
-	{
-		if ( m_pStaticCmds )
-		{
-			delete[] m_pStaticCmds;
-			m_pStaticCmds = NULL;
-		}
-	}
-
-	CLightmappedGeneric_DX9_Context( void )
-	{
-		m_pStaticCmds = NULL;
-		m_bUnused0 = false;
-		m_bUnused1 = false;
-		m_bUnused2 = false;
-	}
-
-	~CLightmappedGeneric_DX9_Context( void )
-	{
-		ResetStaticCmds();
-	}
-
-};
 
 
 void InitParamsLightmappedGeneric_DX9( CBaseVSShader *pShader, IMaterialVar** params, const char *pMaterialName, LightmappedGeneric_DX9_Vars_t &info )

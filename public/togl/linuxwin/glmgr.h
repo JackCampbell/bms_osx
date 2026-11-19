@@ -2208,6 +2208,21 @@ FORCEINLINE void GLMContext::SetSamplerTex( int sampler, CGLMTex *tex )
 			{
 				gGL->glBindMultiTextureEXT( GL_TEXTURE0 + sampler, tex->m_texGLTarget, tex->m_texName );
 			}
+
+			GLenum dataFormat = tex->m_layout->m_format->m_glDataFormat;
+			if ( dataFormat == GL_DEPTH_STENCIL_EXT || dataFormat == GL_DEPTH_COMPONENT )
+			{
+				if ( !m_samplers[sampler].m_samp.m_packed.m_compareMode )
+				{
+					m_samplers[sampler].m_samp.m_packed.m_compareMode = 1;
+					SetSamplerDirty( sampler );
+				}
+			}
+			else if ( m_samplers[sampler].m_samp.m_packed.m_compareMode )
+			{
+				m_samplers[sampler].m_samp.m_packed.m_compareMode = 0;
+				SetSamplerDirty( sampler );
+			}
 		}
 	
 	if ( !m_bUseSamplerObjects )

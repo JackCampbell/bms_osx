@@ -6888,17 +6888,11 @@ static FORCEINLINE void ShareableTextureLockBackoff( uint32 &nSpin )
 	uint32 nRemainder = 0;
 	if ( nSpin < 0xffff )
 	{
-		uint32 nLeft = 0x10000 - nSpin;
-		int nBit = 31;
-		if ( nLeft )
-		{
-			while ( !( nLeft >> nBit ) )
-				--nBit;
-		}
-		uint32 nPeriod = ( 1u << nBit ) >> 1;
+		uint32 nPeriod = ( 1u << ( 31 ^ __builtin_clz( 0x10000 - nSpin ) ) ) >> 1;
 		if ( nPeriod > 1 )
 			nRemainder = nSpin % nPeriod;
 	}
+	ThreadPause();
 	if ( !nRemainder )
 		ThreadSleep( 0 );
 	++nSpin;
@@ -6936,23 +6930,23 @@ void CShaderAPIDx8::SetTextureState( Sampler_t sampler, ShaderAPITextureHandle_t
 
 	IDirect3DBaseTexture *pTexture = CShaderAPIDx8::GetD3DTexture( hTexture );
 
-	if ( GetShareableTextureHandle( hTexture ) )
+	if ( (uintp)GetShareableTextureHandle( hTexture ) != 0 )
 	{
 		for ( ;; )
 		{
 			int nStartTime = Plat_MSTime();
 			uint32 nLock = CompareExchangeShareableTextureLock( hTexture, SHAREABLE_TEXTURE_LOCK_INTERNAL, 0 );
-			if ( nLock == SHAREABLE_TEXTURE_LOCK_INTERNAL || nLock == 0 )
+			if ( nLock == 0 || nLock == SHAREABLE_TEXTURE_LOCK_INTERNAL )
 				break;
 
 			uint32 nSpin = 0;
-			int nTime;
+			uint32 nElapsed;
 			do
 			{
-				nTime = Plat_MSTime();
+				nElapsed = Plat_MSTime() - nStartTime;
 				ShareableTextureLockBackoff( nSpin );
 				nLock = LoadShareableTextureLock( hTexture );
-			} while ( nLock != 0 && nLock != SHAREABLE_TEXTURE_LOCK_INTERNAL && (uint32)( nTime - nStartTime ) < 8 );
+			} while ( nLock != 0 && nLock != SHAREABLE_TEXTURE_LOCK_INTERNAL && nElapsed < 8 );
 		}
 		m_InternalShareableTextureLocks.FindAndRemove( hTexture );
 		m_InternalShareableTextureLocks.AddToTail( hTexture );
