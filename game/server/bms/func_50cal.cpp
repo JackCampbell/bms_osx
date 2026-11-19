@@ -206,13 +206,13 @@ void CFunc50Cal::Think()
 		float flFraction = clamp( ( gpGlobals->curtime - m_flReturnStartTime ) * FUNC50CAL_RETURN_SPEED, 0.0f, 1.0f );
 		SetLocalAngles( Lerp( flFraction, GetLocalAngles(), m_angStartAngles ) );
 
-		if ( flFraction == 1.0f )
+		if ( flFraction != 1.0f )
 		{
-			m_bReturning = false;
+			SetNextThink( gpGlobals->curtime + gpGlobals->frametime );
 		}
 		else
 		{
-			SetNextThink( gpGlobals->curtime + gpGlobals->frametime );
+			m_bReturning = false;
 		}
 	}
 }

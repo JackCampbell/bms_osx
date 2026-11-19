@@ -124,14 +124,17 @@ void CFuncTOWMP::Think()
 		m_hDynamicProp->NotifyPositionChanged( GetParent() );
 	}
 
-	if ( gpGlobals->curtime > GetNextAttack() && !m_bMissileLoaded && m_hDynamicProp )
+	if ( gpGlobals->curtime <= GetNextAttack() || m_bMissileLoaded || !m_hDynamicProp )
 	{
-		int iBodygroup = m_hDynamicProp->FindBodygroupByName( "missile" );
-		if ( iBodygroup != -1 )
-		{
-			m_hDynamicProp->SetBodygroup( iBodygroup, 0 );
-			m_bMissileLoaded = true;
-		}
+		BaseClass::Think();
+		return;
+	}
+
+	int iBodygroup = m_hDynamicProp->FindBodygroupByName( "missile" );
+	if ( iBodygroup != -1 )
+	{
+		m_hDynamicProp->SetBodygroup( iBodygroup, 0 );
+		m_bMissileLoaded = true;
 	}
 
 	BaseClass::Think();
