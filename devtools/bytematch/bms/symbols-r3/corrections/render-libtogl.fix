@@ -22,3 +22,5 @@
 0x60c80 _ZN10CUtlVectorI14GLMTextSection10CUtlMemoryIS0_iEED2Ev
 0x2bf20 _ZL20CentroidMaskFromNamePKc	# was unnamed in r3 (regparm local, only caller pair CreatePixelShader/CreateVertexShader)
 0x1d480 _ZN7D3DToGL18GetParameterStringEjjbPi	# was unnamed in r3; ours inlines PrintParameterToString into it (inline order, see report)
+0x22490 _ZN7D3DToGL13Handle_BREAKCEj	# r3 label was right: retail inlines PrintParameterToString twice into it (5642 B); ours inlines it into GetParameterString instead
+0x12a00 _ZN14CGLMShaderPair14SetProgramPairEP11CGLMProgramS1_	# was unnamed in r3b; Crowbar rewrote it (LZSS shader text, compile at link time, program binary cache), identified from the decompile and its strings

@@ -390,3 +390,6 @@
 0x62240 _ZN10CUtlVectorI19StaticComboRecord_t10CUtlMemoryIS0_iEED2Ev	# COMDAT order in vertexshaderdx8.o; was unnamed
 0x622b0 _ZN10CUtlVectorIPK22ShaderComboSemantics_t10CUtlMemoryIS2_iEED2Ev	# COMDAT order in vertexshaderdx8.o; was StaticComboRecord_t
 0x3e680 _ZN13CShaderAPIDx814SpewBoardStateEv	# empty, after SetLightState in shaderapidx8.o order; was unnamed
+0x5e7d0 _ZN14CShaderManager15LoadShaderCacheEPcb	# extra bool (base cache): callers pass 1 then 0; was ...EPc
+# CreateD3DTexture takes an 8th argument (void **ppSharedHandle, stored on success for TEXTURE_CREATE_SHAREABLE); CreateTextures passes &pTexture->m_pShareableHandle
+0x52de0 _Z16CreateD3DTextureiii11ImageFormatiiPcPPv	# was _Z16CreateD3DTextureiii11ImageFormatiiPc

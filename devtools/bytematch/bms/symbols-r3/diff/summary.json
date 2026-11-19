@@ -4,51 +4,53 @@
   "own_funcs": 26829,
   "own_bytes": 7467601,
   "old_named": 19486,
-  "new_named": 24385,
+  "new_named": 24401,
   "old_pct_bytes": 74.3,
-  "new_pct_bytes": 88.8,
+  "new_pct_bytes": 88.9,
   "old_pct_bytes_high": 39.9,
-  "new_pct_bytes_high": 67.3,
-  "changed": 1063,
-  "wrong_proven": 659,
+  "new_pct_bytes_high": 67.4,
+  "changed": 1066,
+  "wrong_proven": 666,
   "classes": {
-   "added-proven": 2221,
+   "added-proven": 2238,
    "same-clone-number": 717,
-   "same": 17706,
-   "added": 2815,
-   "renamed-proven": 625,
-   "renamed": 301,
-   "dropped": 103,
+   "same": 17703,
+   "added": 2812,
+   "renamed-proven": 631,
+   "renamed": 300,
+   "dropped": 100,
    "dropped-name-moved": 31,
-   "dropped-by-correction": 3
+   "dropped-by-correction": 4
   },
   "class_bytes": {
-   "added-proven": 542265,
+   "added-proven": 546542,
    "same-clone-number": 174207,
-   "same": 5149545,
-   "added": 608062,
-   "renamed-proven": 91825,
-   "renamed": 68302,
-   "dropped": 52674,
+   "same": 5148888,
+   "added": 607290,
+   "renamed-proven": 93863,
+   "renamed": 68234,
+   "dropped": 50944,
    "dropped-name-moved": 9791,
-   "dropped-by-correction": 2540
+   "dropped-by-correction": 2957
   },
   "old_label_check_vs_proven": {
-   "high:agree": 9449,
+   "high:agree": 9448,
    "medium:agree": 2185,
-   "medium:wrong": 203,
-   "high:wrong": 237,
-   "low:wrong": 185,
-   "low:agree": 446
+   "medium:wrong": 205,
+   "high:wrong": 239,
+   "low:wrong": 187,
+   "low:agree": 449
   },
   "post": {
-   "corr-removed": 8,
-   "corr-applied": 41,
-   "corr-moved-away": 11,
+   "corr-removed": 9,
+   "corr-applied": 69,
+   "corr-moved-away": 13,
+   "corr-agrees": 3,
    "thunk-same": 1620,
    "thunk-renamed": 67,
    "thunk-target-unnamed": 78,
-   "thunk-added": 103
+   "thunk-added": 103,
+   "alias-skipped": 434
   },
   "conflicts": [
    {
@@ -66,6 +68,22 @@
     "round3": "_Z15ClientClassInitIN21DT_NPC_Human_Assassin7ignoredEEiPT_",
     "round3_method": "cref-exact",
     "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x28be00",
+    "correction": "_ZNK17C_BlackMesaPlayer15IsWeaponLoweredEv",
+    "source": "hand.tsv: symbols-corrections.md (bms-ccl-npc-weapons 174ab957): client function, not the server's CBlackMesaPlayer; ours is 71 vs 84 B, proven by its callers CalcGunLowering and ToggleIronSights passing with this name",
+    "round3": "_ZNK16CBlackMesaPlayer15IsWeaponLoweredEv",
+    "round3_method": "srv-pool",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x2c8450",
+    "correction": "_ZN21C_BlackMesaBaseWeapon6ReloadEv",
+    "source": "hand.tsv: symbols-corrections.md (bms-ccl-npc-weapons 174ab957): ours (obj_ccl/bms_weapon_base.o) passes here; the old label at 0x2cf1d0 (0.67) is something else",
+    "round3": "_ZN20CBlackMesaBaseWeapon6ReloadEv",
+    "round3_method": "srv-pool",
+    "why": "byte-proven round-3 name differs"
    }
   ]
  },
@@ -74,80 +92,95 @@
   "own_funcs": 18012,
   "own_bytes": 5657157,
   "old_named": 16409,
-  "new_named": 17112,
+  "new_named": 17117,
   "old_pct_bytes": 90.8,
-  "new_pct_bytes": 93.2,
+  "new_pct_bytes": 93.4,
   "old_pct_bytes_high": 51.9,
-  "new_pct_bytes_high": 67.6,
-  "changed": 202,
-  "wrong_proven": 146,
+  "new_pct_bytes_high": 67.9,
+  "changed": 214,
+  "wrong_proven": 159,
   "classes": {
    "same-clone-number": 547,
-   "same": 15660,
-   "added-proven": 396,
-   "added": 322,
-   "renamed-proven": 141,
-   "renamed": 46,
+   "same": 15648,
+   "added-proven": 406,
+   "added": 321,
+   "renamed-proven": 150,
+   "renamed": 45,
    "dropped": 10,
-   "dropped-name-moved": 5
+   "dropped-name-moved": 4,
+   "dropped-by-correction": 5
   },
   "class_bytes": {
    "same-clone-number": 106407,
-   "same": 4976582,
-   "added-proven": 95251,
-   "added": 45523,
-   "renamed-proven": 25023,
-   "renamed": 23707,
+   "same": 4969332,
+   "added-proven": 104060,
+   "added": 44534,
+   "renamed-proven": 33764,
+   "renamed": 23446,
    "dropped": 3498,
-   "dropped-name-moved": 2273
+   "dropped-name-moved": 1012,
+   "dropped-by-correction": 31
   },
   "old_label_check_vs_proven": {
-   "high:agree": 10728,
+   "high:agree": 10722,
    "medium:agree": 1210,
    "low:agree": 259,
-   "low:wrong": 54,
-   "high:wrong": 68,
-   "medium:wrong": 19
+   "low:wrong": 59,
+   "high:wrong": 69,
+   "medium:wrong": 22
   },
   "post": {
    "corr-agrees": 3,
+   "corr-removed": 5,
+   "corr-applied": 19,
+   "corr-moved-away": 1,
    "thunk-same": 483,
    "thunk-renamed": 45,
    "thunk-added": 6,
-   "thunk-target-unnamed": 3
+   "thunk-target-unnamed": 3,
+   "alias-skipped": 460
   },
-  "conflicts": []
+  "conflicts": [
+   {
+    "addr": "0x4098c0",
+    "correction": "_Z11DataMapInitI11GAME_HEADEREP9datamap_tPT_",
+    "source": "hand.tsv: symbols-corrections.md (bms-engine-r3 2a54eb41): reads \"GAME_HEADER\" (swapped with SAVE_HEADER's)",
+    "round3": "_Z11DataMapInitI11SAVE_HEADEREP9datamap_tPT_",
+    "round3_method": "cref-exact",
+    "why": "byte-proven round-3 name differs"
+   }
+  ]
  },
  "GameUI": {
   "module": "GameUI",
   "own_funcs": 9092,
   "own_bytes": 2781909,
   "old_named": 7013,
-  "new_named": 8561,
+  "new_named": 8573,
   "old_pct_bytes": 79.5,
-  "new_pct_bytes": 94.9,
+  "new_pct_bytes": 95.1,
   "old_pct_bytes_high": 59.3,
-  "new_pct_bytes_high": 85.3,
-  "changed": 173,
-  "wrong_proven": 119,
+  "new_pct_bytes_high": 85.5,
+  "changed": 174,
+  "wrong_proven": 120,
   "classes": {
-   "same": 6715,
-   "added": 550,
-   "added-proven": 1021,
+   "same": 6714,
+   "added": 547,
+   "added-proven": 1036,
    "dropped": 18,
    "renamed": 36,
    "dropped-name-moved": 5,
-   "renamed-proven": 114,
+   "renamed-proven": 115,
    "same-clone-number": 125
   },
   "class_bytes": {
-   "same": 2113662,
-   "added": 125792,
-   "added-proven": 308399,
+   "same": 2113216,
+   "added": 124624,
+   "added-proven": 312761,
    "dropped": 2379,
    "renamed": 11897,
    "dropped-name-moved": 3117,
-   "renamed-proven": 48867,
+   "renamed-proven": 49313,
    "same-clone-number": 32414
   },
   "old_label_check_vs_proven": {
@@ -155,14 +188,15 @@
    "medium:agree": 950,
    "high:wrong": 63,
    "low:agree": 164,
-   "low:wrong": 35,
+   "low:wrong": 36,
    "medium:wrong": 16
   },
   "post": {
-   "corr-applied": 2,
-   "corr-moved-away": 1,
+   "corr-applied": 18,
+   "corr-moved-away": 3,
    "thunk-same": 24,
-   "thunk-target-unnamed": 1
+   "thunk-target-unnamed": 1,
+   "alias-skipped": 624
   },
   "conflicts": []
  },
@@ -209,7 +243,8 @@
   "post": {
    "corr-applied": 3,
    "corr-moved-away": 1,
-   "thunk-same": 17
+   "thunk-same": 17,
+   "alias-skipped": 200
   },
   "conflicts": [
    {
@@ -236,8 +271,8 @@
   "wrong_proven": 104,
   "classes": {
    "same": 4141,
-   "added": 117,
-   "added-proven": 234,
+   "added": 116,
+   "added-proven": 235,
    "renamed-proven": 104,
    "same-clone-number": 87,
    "renamed": 43,
@@ -245,8 +280,8 @@
   },
   "class_bytes": {
    "same": 1182607,
-   "added": 18134,
-   "added-proven": 46178,
+   "added": 18008,
+   "added-proven": 46304,
    "renamed-proven": 8008,
    "same-clone-number": 17294,
    "renamed": 7894,
@@ -261,8 +296,10 @@
    "high:wrong": 47
   },
   "post": {
+   "corr-applied": 1,
    "thunk-same": 57,
-   "thunk-renamed": 1
+   "thunk-renamed": 1,
+   "alias-skipped": 272
   },
   "conflicts": []
  },
@@ -275,36 +312,38 @@
   "old_pct_bytes": 91.7,
   "new_pct_bytes": 96.8,
   "old_pct_bytes_high": 75.7,
-  "new_pct_bytes_high": 91.6,
+  "new_pct_bytes_high": 91.7,
   "changed": 27,
-  "wrong_proven": 20,
+  "wrong_proven": 22,
   "classes": {
    "same": 1154,
    "dropped": 4,
    "same-clone-number": 40,
-   "renamed-proven": 20,
+   "renamed-proven": 22,
    "added": 17,
    "added-proven": 57,
-   "renamed": 3
+   "renamed": 1
   },
   "class_bytes": {
    "same": 280894,
    "dropped": 709,
    "same-clone-number": 6324,
-   "renamed-proven": 3308,
+   "renamed-proven": 3684,
    "added": 508,
    "added-proven": 16408,
-   "renamed": 383
+   "renamed": 7
   },
   "old_label_check_vs_proven": {
    "high:agree": 582,
    "medium:agree": 57,
-   "high:wrong": 9,
+   "high:wrong": 11,
    "low:agree": 18,
    "low:wrong": 9,
    "medium:wrong": 2
   },
   "post": {
+   "corr-applied": 2,
+   "corr-moved-away": 1,
    "thunk-same": 11
   },
   "conflicts": []
@@ -367,16 +406,16 @@
   "classes": {
    "renamed": 3,
    "same": 480,
-   "added": 30,
-   "added-proven": 52,
+   "added": 28,
+   "added-proven": 54,
    "same-clone-number": 12,
    "renamed-proven": 5
   },
   "class_bytes": {
    "renamed": 484,
    "same": 115463,
-   "added": 4946,
-   "added-proven": 13196,
+   "added": 4931,
+   "added-proven": 13211,
    "same-clone-number": 1702,
    "renamed-proven": 614
   },
@@ -388,6 +427,8 @@
    "high:wrong": 3
   },
   "post": {
+   "corr-applied": 2,
+   "corr-moved-away": 1,
    "thunk-same": 11
   },
   "conflicts": []
@@ -500,22 +541,22 @@
   "old_pct_bytes": 92.2,
   "new_pct_bytes": 98.4,
   "old_pct_bytes_high": 68.1,
-  "new_pct_bytes_high": 86.2,
-  "changed": 58,
-  "wrong_proven": 52,
+  "new_pct_bytes_high": 86.5,
+  "changed": 60,
+  "wrong_proven": 54,
   "classes": {
-   "same": 2358,
+   "same": 2356,
    "added": 163,
    "added-proven": 219,
-   "renamed-proven": 52,
+   "renamed-proven": 54,
    "same-clone-number": 76,
    "renamed": 6
   },
   "class_bytes": {
-   "same": 639543,
+   "same": 636988,
    "added": 15557,
    "added-proven": 29080,
-   "renamed-proven": 5159,
+   "renamed-proven": 7714,
    "same-clone-number": 19416,
    "renamed": 443
   },
@@ -524,12 +565,12 @@
    "medium:agree": 198,
    "high:wrong": 19,
    "low:wrong": 18,
-   "medium:wrong": 15,
+   "medium:wrong": 17,
    "low:agree": 72
   },
   "post": {
    "corr-agrees": 374,
-   "corr-applied": 8,
+   "corr-applied": 10,
    "corr-moved-away": 1,
    "thunk-renamed": 8,
    "thunk-same": 415
@@ -583,7 +624,8 @@
    "corr-applied": 16,
    "corr-moved-away": 3,
    "corr-removed": 3,
-   "thunk-same": 13
+   "thunk-same": 13,
+   "alias-skipped": 2
   },
   "conflicts": [
    {
@@ -678,28 +720,26 @@
   "own_funcs": 1516,
   "own_bytes": 547930,
   "old_named": 1400,
-  "new_named": 1441,
+  "new_named": 1443,
   "old_pct_bytes": 95.1,
-  "new_pct_bytes": 96.1,
+  "new_pct_bytes": 97.9,
   "old_pct_bytes_high": 63.7,
   "new_pct_bytes_high": 76.3,
-  "changed": 17,
-  "wrong_proven": 16,
+  "changed": 15,
+  "wrong_proven": 14,
   "classes": {
-   "same": 1337,
+   "same": 1339,
    "added": 6,
    "same-clone-number": 46,
-   "dropped-by-correction": 2,
    "renamed-proven": 13,
    "added-proven": 38,
    "dropped-name-moved": 1,
    "renamed": 1
   },
   "class_bytes": {
-   "same": 494415,
+   "same": 504111,
    "added": 380,
    "same-clone-number": 14085,
-   "dropped-by-correction": 9696,
    "renamed-proven": 2573,
    "added-proven": 15156,
    "dropped-name-moved": 108,
@@ -713,11 +753,11 @@
    "low:wrong": 3
   },
   "post": {
-   "corr-agrees": 15,
+   "corr-agrees": 17,
    "corr-applied": 6,
    "corr-moved-away": 1,
-   "corr-removed": 2,
-   "thunk-same": 11
+   "thunk-same": 11,
+   "alias-skipped": 6
   },
   "conflicts": [
    {
