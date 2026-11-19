@@ -1237,6 +1237,14 @@ public:
 		return m_pParticleMemory;
 	}
 
+	FORCEINLINE bool IsUsingInterpolatedRendering( void ) const
+	{
+		return (
+			( m_flTargetDrawTime < m_flCurTime ) &&
+			( m_flTargetDrawTime >= m_flPrevSimTime ) &&
+			( GetPrevAttributeMemory() ) );
+	}
+
 	CParticleCollection *GetNextCollectionUsingSameDef() { return m_pNextDef; }
 
 	CUtlReference< CSheet > m_Sheet;
@@ -1865,12 +1873,9 @@ inline fltx4 *CParticleCollection::GetM128AttributePtrForWrite( int nAttribute, 
 {
 	// NOTE: If you hit this assertion, it means your particle operator isn't returning
 	// the appropriate fields in the RequiredAttributesMask call
-	if ( !HushAsserts() )
-	{
-		Assert( !m_bIsRunningInitializers || ( m_nPerParticleInitializedAttributeMask & (1 << nAttribute) ) );
-		Assert( !m_bIsRunningOperators || ( m_nPerParticleUpdatedAttributeMask & (1 << nAttribute) ) );
-		Assert( m_ParticleAttributes.Stride( nAttribute ) != 0 );
-	}
+	Assert( !m_bIsRunningInitializers || ( m_nPerParticleInitializedAttributeMask & (1 << nAttribute) ) );
+	Assert( !m_bIsRunningOperators || ( m_nPerParticleUpdatedAttributeMask & (1 << nAttribute) ) );
+	Assert( m_ParticleAttributes.Stride( nAttribute ) != 0 );
 
 	*( pStrideOut ) = m_ParticleAttributes.Stride( nAttribute ) / 4;
 	return reinterpret_cast<fltx4 *>( m_ParticleAttributes.Address( nAttribute ) );

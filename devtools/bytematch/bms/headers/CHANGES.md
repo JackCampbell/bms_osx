@@ -1358,6 +1358,19 @@ with the r3 map: `cvarslider.o` 36 -> 40 / 42 exact, +4 -0 (`SetupSlider`,
 sources). The rebased `ui-matsys-controls-bms` (blob 37af2522) is already in
 from (66).
 
+### 77. Particles: bare asserts in `GetM128AttributePtrForWrite`, `IsUsingInterpolatedRendering`
+
+bms-tier-r3: `tier-particles-m128-write-no-hushasserts` (c8d0fe38, blob
+cbc14243) drops the leak/TF2 `if ( !HushAsserts() )` guard around the
+accessor's asserts (CS:GO text, Kisak-Strike 9cec48ae). `HushAsserts` is a
+real tier0 call in release, so 30 inlined sites called it; retail has 2, both
+written in `builtin_particle_render_ops.cpp`. Requester's client build of the
+10 particles TUs against client.so (r3 map): 1661 -> 1686 / 1691 named exact,
++25 -0. `tier-particles-interpolated-rendering` (60d01ea5, blob e4a5cf2b) adds
+CS:GO's `FORCEINLINE IsUsingInterpolatedRendering()` without the `m_bFrozen`
+test (retail `CGeneralSpin::Operate` computes it); codegen-neutral until
+tier-r3 commits its operator half. Only `particles/` uses either accessor.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
