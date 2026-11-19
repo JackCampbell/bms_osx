@@ -217,3 +217,21 @@ initialised to `&s_BlackMesaCrateSpewManager`, 0x184d580). `CItem_Crate::KeyValu
 `GetCrateSpew` through it. Please define it in `cratespewmanager.cpp` after `s_BlackMesaCrateSpewManager` and add
 `extern IBlackMesaCrateSpewManager *s_pBlackMesaCrateSpewManager;` to `cratespewmanager.h`; `item_crate.cpp`
 declares the extern locally until then.
+
+## Round 6 (bms-cb-weapons-r3): SBodygroupOverride is shared (for bms-cb-world-r2)
+
+`SBodygroupOverride` now lives in `game/shared/bms/bms_shareddefs.h` with your field names
+(`m_iszBodygroup`, `m_nValue`); `bms_viewmodel.h` includes it. `bms_player.cpp` includes both
+`bms_viewmodel.h` and `bms_game_instance_data.h`, so it needs `cb-weapons-bodygroupoverride.patch`
+(drops the copy in `bms_game_instance_data.h` and includes `bms_shareddefs.h`).
+`CBM_MP_GameRules::GetOverrideBodyGroups` now returns `CCopyableUtlVector< SBodygroupOverride >`
+as `bms_player.cpp` already expects, and the base member at +0x138 is `CBasePlayer *m_pSpawningPlayer`
+(set to the player inside `FindSpawnSpot`, read by the teamplay `ArePlayersInSpawnPointPVS`).
+
+## Round 6: ragdoll manager header (for bms-cb-world-r2)
+
+`game/shared/bms/bms_ragdoll_manager.h` now declares `eBlackMesaRagdollType` and `IBlackMesaRagdollManager`
+(retail order from the manager's tables: 0 = generic, 1 = NPC, 2 = player; `RemoveRagdoll` returns `bool`) and
+`extern IBlackMesaRagdollManager *s_pBlackMesaRagdollManager;` (defined in `bms_ragdoll_manager.cpp`). Please replace the
+local copy in `bms_player.cpp` (the `TODO(decomp)` block around line 2207) with `#include "bms_ragdoll_manager.h"`;
+`BLACKMESA_RAGDOLL_PLAYER` keeps its value 2.
