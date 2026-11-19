@@ -5266,6 +5266,24 @@ void CBasePlayer::OnRestore( void )
 {
 	BaseClass::OnRestore();
 
+	SetViewEntity( m_hViewEntity, m_bShouldDrawPlayerWhileUsingViewEntity );
+	SetDefaultFOV(m_iDefaultFOV);		// force this to reset if zero
+
+	int nFlags = GetFlags();
+	if ( nFlags & FL_ATCONTROLS )
+	{
+		int nDucking = nFlags & FL_DUCKING;
+		RemoveFlag( FL_DUCKING );
+		RemoveFlag( FL_ONGROUND );
+		RemoveFlag( FL_ANIMDUCKING );
+		int nShiftedFlags = GetFlags() << 1;
+		ClearFlags();
+		AddFlag( nShiftedFlags );
+		if ( nFlags & FL_ONGROUND )
+			AddFlag( FL_ONGROUND );
+		if ( nDucking )
+			AddFlag( FL_DUCKING );
+	}
 
 	SetViewEntity( m_hViewEntity );
 	SetDefaultFOV(m_iDefaultFOV);		// force this to reset if zero
@@ -5274,6 +5292,12 @@ void CBasePlayer::OnRestore( void )
 	m_nVehicleViewSavedFrame = 0;
 
 	m_nBodyPitchPoseParam = LookupPoseParameter( "body_pitch" );
+	m_iTrain |= TRAIN_NEW;
+
+	if ( gpGlobals->eLoadType == MapLoad_Transition )
+	{
+		m_bDuckEnabled = true;
+	}
 }
 
 /* void CBasePlayer::SetTeamName( const char *pTeamName )
@@ -7201,6 +7225,12 @@ void CBasePlayer::ChangeTeam( int iTeamNum, bool bAutoTeam, bool bSilent)
 	{
 		return;
 	}
+
+	CSingleUserRecipientFilter user( this );
+	user.MakeReliable();
+	UserMessageBegin( user, "ResetHUD" );
+		WRITE_BYTE( 0 );
+	MessageEnd();
 
 	// Immediately tell all clients that he's changing team. This has to be done
 	// first, so that all user messages that follow as a result of the team change
