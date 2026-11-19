@@ -23,7 +23,7 @@ D=$SRC/obj_logs/tu; mkdir -p "$D"
 line=$(echo "$line" | sed -E "s# -MMD -MP -MF [^ ]+ -MT [^ ]+ -o [^ ]+ # -o /out/$T.o #")
 MNT=(-v "$SRC":/workspace/src -v "$D":/out)
 [ -n "$ALT" ] && MNT+=(-v "$(cd "$(dirname "$ALT")" && pwd)/$(basename "$ALT")":/workspace/src/$REL:ro)
-docker run --rm --platform linux/amd64 --name "tier-tu-$T-$$" "${MNT[@]}" -w "/workspace/src/$proj" "$IMAGE" \
+docker run --rm --platform linux/amd64 --cpus "${CPUS:-2}" --name "tier-tu-$T-$$" "${MNT[@]}" -w "/workspace/src/$proj" "$IMAGE" \
   bash -c "cd /out && $line $XF" 2>&1 | grep -E "error|Error" | head -20 || true
 [ -f "$D/$T.o" ] || exit 1
 mods=$(ls $B/bin/*_srv.so $B/bms/bin/server_srv.so | grep -E "${MODS:-.}")

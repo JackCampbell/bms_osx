@@ -376,15 +376,29 @@ ImageFormat D3DFormatToImageFormat( D3DFORMAT format )
 		return IMAGE_FORMAT_NV_NULL;
 	case D3DFMT_D16:
 #if !defined( _X360 )
-		return IMAGE_FORMAT_NV_DST16;
+		return IMAGE_FORMAT_D16;
 #else
 		return IMAGE_FORMAT_X360_DST16;
 #endif
 	case D3DFMT_D24S8:
 #if !defined( _X360 )
-		return IMAGE_FORMAT_NV_DST24;
+		return IMAGE_FORMAT_D24S8;
 #else
 		return IMAGE_FORMAT_X360_DST24;
+#endif
+#if !defined( _X360 )
+	case D3DFMT_D24X8:
+		return IMAGE_FORMAT_D24X8;
+	case D3DFMT_D32:
+		return IMAGE_FORMAT_D32;
+	case D3DFMT_R16F:
+		return IMAGE_FORMAT_R16F;
+	case D3DFMT_G16R16F:
+		return IMAGE_FORMAT_G16R16F;
+	case D3DFMT_A2B10G10R10:
+		return IMAGE_FORMAT_A2B10G10R10;
+	case D3DFMT_A2R10G10B10:
+		return IMAGE_FORMAT_A2R10G10B10;
 #endif
 	case (D3DFORMAT)(MAKEFOURCC('D','F','1','6')):
 		return IMAGE_FORMAT_ATI_DST16;
