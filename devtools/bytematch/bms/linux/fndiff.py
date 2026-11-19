@@ -11,7 +11,7 @@ cs = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
 
 
 def dis(code):
-    return [f"{i.mnemonic} {i.op_str}" for i in cs.disasm(code, 0)]
+    return [(i.address, i.size, f"{i.mnemonic} {i.op_str}") for i in cs.disasm(code, 0)]
 
 
 def main():
@@ -21,12 +21,24 @@ def main():
     for fn in obj_functions(sys.argv[2]):
         if not pat.search(fn['name']):
             continue
+        code, mask = fn['code'], fn['mask']
         for addr, size in R['names'].get(fn['name'], []):
             rb = retail_bytes(R, addr, size)
-            a, b = dis(fn['code']), dis(rb)
-            print(f"== {fn['name']} ours={fn['size']} retail={size} @{addr:#x}")
-            for x, y in itertools.islice(itertools.zip_longest(a, b, fillvalue=''), lim):
-                print(f"{'  ' if x == y else '* '}{x:48.48} | {y}")
+            a, b = dis(code), dis(rb)
+            same = size == fn['size']
+            ndiff = sum(1 for k in range(len(code)) if mask[k] and code[k] != rb[k]) if same else None
+            print(f"== {fn['name']} ours={fn['size']} retail={size} @{addr:#x}"
+                  + (f" unmasked differing bytes={ndiff}" if same else ''))
+            # '*' marks a real difference; '~' an instruction that differs only in relocated fields
+            for x, y in itertools.islice(itertools.zip_longest(a, b, fillvalue=(0, 0, '')), lim):
+                if x[2] == y[2]:
+                    tag = '  '
+                elif same and x[1] and x[0] == y[0] and x[1] == y[1] and not any(
+                        mask[k] and code[k] != rb[k] for k in range(x[0], x[0] + x[1])):
+                    tag = '~ '
+                else:
+                    tag = '* '
+                print(f"{tag}{x[2]:48.48} | {y[2]}")
         break
 
 
