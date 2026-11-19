@@ -141,6 +141,8 @@ public:
 
 	// Deletes the entity now, or at the end of the frame while deletion is deferred.
 	void					AddToDeleteList( C_BaseEntity *pEnt );
+	// Nested; while any caller defers, AddToDeleteList queues and the last release deletes the queue.
+	void					SetDeferDeletion( bool bDefer );
 	ICollideable*			GetCollideable( int entnum );
 
 	IClientRenderable*		GetClientRenderableFromHandle( ClientEntityHandle_t hEnt );
@@ -215,6 +217,9 @@ private:
 	// entities have to get it this way).
 	CUtlLinkedList<CPVSNotifyInfo,unsigned short> m_PVSNotifyInfos;
 	CUtlMap<IClientUnknown*,unsigned short,unsigned short> m_PVSNotifierMap;	// Maps IClientUnknowns to indices into m_PVSNotifyInfos.
+
+	CUtlVector< C_BaseEntity * > m_DeleteList;
+	int					m_nDeferDeletion;
 };
 
 
