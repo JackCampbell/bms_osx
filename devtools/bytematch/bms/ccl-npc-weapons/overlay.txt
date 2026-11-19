@@ -6,3 +6,4 @@ ccl-npc-weapons-ironsights-toggle-multiplayer-flag.patch
 ccl-npc-weapons-baseviewport-getpanels.patch
 ccl-npc-weapons-weapon-selection-getprevactivepos.patch
 ccl-npc-weapons-tau-firechargedbeam-double-literal.patch
+ccl-npc-weapons-weaponbase-firebullet-owner-check.patch
