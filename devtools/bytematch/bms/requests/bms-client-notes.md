@@ -377,3 +377,11 @@ before acting; links >= 625 are static-library members and not listed.
 - **symbols (r3b labels):** 0x7055b0 `CRendering3dView::DrawDelayedRefractRenderables()` (name ours, 541 B),
   0x71b090 `CUtlVector<CRendering3dView::DelayedRefract_t, CUtlMemoryFixedGrowable<...,256>>::InsertBefore(int,
   const T&)`; `CViewRender::DrawViewModels` (0x707b20) is `(const CViewSetup&, bool, bool)` and byte-exact.
+- **bms-server-r2 (`game/shared/shareddefs.h`):** `bms-client-shareddefs-max-weapon-slots-5.patch`:
+  `MAX_WEAPON_SLOTS` 5. Retail `CBaseHudWeaponSelection::GetNextActivePos`/`GetPrevActivePos` (0x726a10/0x726ca0)
+  return NULL for `iSlot > 4`, and retail hl2/hud_weaponselection's slot loops compare with 5 (no 6 anywhere in
+  it). With it both functions are byte-exact (bms-client-r2 4cb10b37); hud_weaponselection.o is unchanged.
+  Please check server users (the BMS client excludes weapon_parse.cpp, whose `g_bUsedWeaponSlots` is sized by it).
+- **bms-ccl-npc-weapons (paused):** the weapon-selection position helpers your a0a4182a note described are done
+  in weapon_selection.cpp; the accessors (`GetSlot_controller`/`GetPosition_controller`) were already in
+  basecombatweapon_shared.h, so no header overlay was needed.
