@@ -1,0 +1,27 @@
+diff -ru a/public/matsys_controls/mdlpanel.h b/public/matsys_controls/mdlpanel.h
+--- a/public/matsys_controls/mdlpanel.h	2026-11-18 23:37:17
++++ b/public/matsys_controls/mdlpanel.h	2026-11-18 23:37:17
+@@ -96,6 +96,11 @@
+ 	CMDL	*GetMergeMDL(MDLHandle_t handle );
+ 	void	ClearMergeMDLs( void );
+ 
++	// Body groups of the root model
++	void	SetBodygroup( int iGroup, int iValue );
++	void	ResetBodygroups();
++	int		FindBodygroupByName( const char *pName );
++
+ 	virtual void	SetupFlexWeights( void ) { return; }
+ 
+ 	// Events
+diff -ru a/public/matsys_controls/potterywheelpanel.h b/public/matsys_controls/potterywheelpanel.h
+--- a/public/matsys_controls/potterywheelpanel.h	2026-11-18 23:37:17
++++ b/public/matsys_controls/potterywheelpanel.h	2026-11-18 23:37:17
+@@ -83,6 +83,8 @@
+ 	void ComputeCameraTransform( matrix3x4_t *pWorldToCamera );
+ 	void UpdateCameraTransform();
+ 
++	virtual void ResetView();
++
+ private:
+ 	// Inherited classes must implement this
+ 	virtual void OnPaint3D() = 0;

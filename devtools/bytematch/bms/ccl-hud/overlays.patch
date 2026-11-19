@@ -340,11 +340,36 @@ index 1b5a3809..74712756 100644
  
  	// Sets the main view
  	virtual void			SetMainView( const Vector &vecOrigin, const QAngle &angles ) = 0;
+diff --git a/public/matsys_controls/mdlpanel.h b/public/matsys_controls/mdlpanel.h
+index b79979e4..ea8bc063 100644
+--- a/public/matsys_controls/mdlpanel.h
++++ b/public/matsys_controls/mdlpanel.h
+@@ -96,6 +96,11 @@ public:
+ 	CMDL	*GetMergeMDL(MDLHandle_t handle );
+ 	void	ClearMergeMDLs( void );
+ 
++	// Body groups of the root model
++	void	SetBodygroup( int iGroup, int iValue );
++	void	ResetBodygroups();
++	int		FindBodygroupByName( const char *pName );
++
+ 	virtual void	SetupFlexWeights( void ) { return; }
+ 
+ 	// Events
 diff --git a/public/matsys_controls/potterywheelpanel.h b/public/matsys_controls/potterywheelpanel.h
-index 5da55e48..b8454cae 100644
+index 5da55e48..89a72638 100644
 --- a/public/matsys_controls/potterywheelpanel.h
 +++ b/public/matsys_controls/potterywheelpanel.h
-@@ -152,6 +152,7 @@ private:
+@@ -83,6 +83,8 @@ public:
+ 	void ComputeCameraTransform( matrix3x4_t *pWorldToCamera );
+ 	void UpdateCameraTransform();
+ 
++	virtual void ResetView();
++
+ private:
+ 	// Inherited classes must implement this
+ 	virtual void OnPaint3D() = 0;
+@@ -152,6 +154,7 @@ private:
  	Vector4D m_vecAmbientCube[6];
  
  	Color m_ClearColor;
@@ -352,7 +377,7 @@ index 5da55e48..b8454cae 100644
  	Vector					m_vecCameraOffset;
  	CTransformManipulator	*m_pCameraRotate;
  	CTransformManipulator	*m_pCameraTranslate;
-@@ -162,6 +163,13 @@ private:
+@@ -162,6 +165,13 @@ private:
  	int m_xoffset, m_yoffset;
  
  	bool	m_bHasLightProbe : 1;

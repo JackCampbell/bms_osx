@@ -101,3 +101,21 @@ CBlackMesaViewRender::ResetCrossbowScope() 0x3aa630
 # link 218 C_LoadingScreenGenerator
 C_LoadingScreenGenerator::GenerateImage(int) 0x3bf310
 VTexFileSystemFactory(char const*, int*) 0x3bf2c0
+# link 276 ProxyUICharacterPreview
+ProxyUICharacterPreview::PostPaint3D(IMatRenderContext*) 0x4098f0
+ProxyUICharacterPreview::ApplySchemeSettings(vgui::IScheme*) 0x4099e0
+ProxyUICharacterPreview::Paint() 0x409a30
+ProxyUI_GetCharacterManifest() 0x409bd0
+ProxyUI_ReleaseCharacterPreviewData() 0x409c90
+ProxyUI_FindCharacter(char const*) 0x409cd0
+ProxyUI_GetCharacterSkinCount(KeyValues*) 0x409df0
+ProxyUICharacterPreview::Hide() 0x40a3b0
+ProxyUICharacterPreview::SetOpacity(float) 0x40a3d0
+ProxyUICharacterPreview::SetupLights(IMatRenderContext*) 0x40a400
+ProxyUICharacterPreview::PrePaint3D(IMatRenderContext*) 0x40a780
+ProxyUICharacterPreview::UpdateCamera() 0x40a8e0
+ProxyUICharacterPreview::LookupSequence(char const*) 0x40aa60
+ProxyUICharacterPreview::SetModel(char const*, int) 0x40adf0
+ProxyUICharacterPreview::Show(char const*, int, float, int, int, int, int) 0x40b310
+_ZN23ProxyUICharacterPreviewC2EPN4vgui5PanelE 0x409ec0
+_ZN23ProxyUICharacterPreviewC1EPN4vgui5PanelE 0x40a140
