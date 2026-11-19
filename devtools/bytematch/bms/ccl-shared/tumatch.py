@@ -57,9 +57,10 @@ RENAMED = {}
 # put them at the end of 22 (beam_shared). 42: BotAIAnimationLayer's three RecvProxies (end of 40).
 # 31: IBlackMesaRagdollManager's dtors and CBlackMesaRagdollManager's in-class getters (end of 30).
 # 55: C_FuncSimpleLadder's Spawn, two debug-overlay virtuals and YouForgot... (end of 54).
+# 36: CBlackMesaKillStreaks' Name/Init/LevelInitPreEntity/LevelShutdownPreEntity (the manifest gave them to 32).
 # 71: init_0071's code (grab controller, CInterpolatedVarArray<Vector> instances; not this lane's), which
 # the manifest appended to 70 because 71 only had its static initializer.
-MOVED = {71: (0x2b79f0, 0x2bb810), 24: (0x27e0d0, 0x27f420), 42: (0x29da90, 0x29dc50), 31: (0x2951f0, 0x295270),
+MOVED = {71: (0x2b79f0, 0x2bb810), 36: (0x2988b0, 0x2989d0), 24: (0x27e0d0, 0x27f420), 42: (0x29da90, 0x29dc50), 31: (0x2951f0, 0x295270),
          55: (0x2a4770, 0x2a47b0)}
 
 
