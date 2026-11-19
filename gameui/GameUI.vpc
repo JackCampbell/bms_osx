@@ -169,6 +169,8 @@ $Project "GameUI"
 		$File	"BlackMesa\HybridButton.h"
 		$File	"BlackMesa\MainMenu.cpp"
 		$File	"BlackMesa\MainMenu.h"
+		$File	"BlackMesa\Options.cpp"
+		$File	"BlackMesa\Options.h"
 	}
 
 	$Folder	"Dialogs"
