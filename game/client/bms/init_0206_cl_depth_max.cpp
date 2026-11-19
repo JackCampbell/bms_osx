@@ -261,7 +261,7 @@ void CBlackMesaViewRender::LevelInit( void *pContext )
 	g_BlackMesaNPSystem.LevelInit( pContext );
 }
 
-void CBlackMesaViewRender::LevelShutdown()
+void CBlackMesaViewRender::ShutdownPostProcessRenderTargets()
 {
 	ShutdownRenderTargets();
 	g_BlackMesaGBufferSystem.LevelShutdown();

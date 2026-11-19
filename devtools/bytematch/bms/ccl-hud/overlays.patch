@@ -62,19 +62,6 @@ index 1305382aa..c1ba26085 100644
  	virtual void ListWorkshopItems( int *pCount, ProxyUIWorkshopItem *pItems ) = 0;
  	virtual void ListModEntries( int *pCount, ProxyUIModEntry *pEntries ) = 0;
  };
-diff --git a/game/client/bms/bms_viewrender.h b/game/client/bms/bms_viewrender.h
-index 57616498a..13ce31d30 100644
---- a/game/client/bms/bms_viewrender.h
-+++ b/game/client/bms/bms_viewrender.h
-@@ -20,7 +20,7 @@ class CBlackMesaViewRender : public CViewRender
- public:
- 	CBlackMesaViewRender();
- 
--	virtual void ResetCrossbowScope();
-+	virtual void ResetCrossbowScope( const CViewSetup &view );
- 	virtual void RenderHudPostProcessing( const CViewSetup &view );
- 	virtual void UpdateCascadedShadows( const CViewSetup &view );
- 	virtual void PerformScreenSpaceEffects( const CViewSetup &view );
 diff --git a/public/gametrace.h b/public/gametrace.h
 index 667c7107c..9c99cedfd 100644
 --- a/public/gametrace.h
