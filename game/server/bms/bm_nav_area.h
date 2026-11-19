@@ -49,6 +49,9 @@ public:
 
 	void ClearAllPotentiallyVisibleActors( void );
 
+	bool IsGameVisited( void ) const { return m_nGameVisitedIndex == m_nNextGameVistedIndex; }
+	void MarkGameVisited( void ) { m_nGameVisitedIndex = m_nNextGameVistedIndex; }
+
 	static unsigned int m_nNextGameVistedIndex;
 
 private:
