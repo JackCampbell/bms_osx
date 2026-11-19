@@ -410,7 +410,7 @@ public:
 	  {
 	  }
 
-	bool			Setup( const CViewSetup &view, int *pClearFlags, SkyboxVisibility_t *pSkyboxVisible );
+	bool			Setup( const CViewSetup &view, int *pClearFlags, SkyboxVisibility_t *pSkyboxVisible, ITexture *pRenderTarget = NULL );
 	void			Draw();
 
 protected:
@@ -429,7 +429,9 @@ protected:
 	sky3dparams_t *	PreRender3dSkyboxWorld( SkyboxVisibility_t nSkyboxVisible );
 
 	sky3dparams_t *m_pSky3dParams;
+	ITexture *m_pRenderTarget;
 };
+#line 403
 
 //-----------------------------------------------------------------------------
 // 3d skybox view when drawing portals
@@ -3384,7 +3386,26 @@ bool CViewRender::DrawOneMonitor( ITexture *pRenderTarget, int cameraNum, C_Poin
 	Frustum frustum;
 	CMatRenderContextPtr pRenderContext( materials );
  	render->Push3DView( pRenderContext, monitorView, VIEW_CLEAR_DEPTH | VIEW_CLEAR_COLOR, pRenderTarget, (VPlane *)frustum );
-	ViewDrawScene( false, SKYBOX_2DSKYBOX_VISIBLE, monitorView, 0, VIEW_MONITOR );
+	pCameraEnt->PreRender( monitorView, frustum );
+	if ( pCameraEnt->ShouldRenderScene() )
+	{
+		static int nClearFlags;
+		bool bDrew3dSkybox = false;
+		SkyboxVisibility_t nSkyboxVisible = SKYBOX_NOT_VISIBLE;
+
+		if ( pCameraEnt->ShouldRenderSkybox() )
+		{
+			CSkyboxView *pSkyView = new CSkyboxView( this );
+			if ( ( bDrew3dSkybox = pSkyView->Setup( monitorView, &nClearFlags, &nSkyboxVisible, pRenderTarget ) ) != false )
+			{
+				AddViewToScene( pSkyView );
+			}
+			SafeRelease( pSkyView );
+		}
+
+		ViewDrawScene( bDrew3dSkybox, nSkyboxVisible, monitorView, VIEW_CLEAR_DEPTH, VIEW_MONITOR );
+	}
+	pCameraEnt->PostRender( monitorView, frustum );
  	render->PopView( pRenderContext, frustum );
 
 	// Reset the world fog parameters.
@@ -3399,6 +3420,7 @@ bool CViewRender::DrawOneMonitor( ITexture *pRenderTarget, int cameraNum, C_Poin
 #endif // USE_MONITORS
 	return true;
 }
+#line 3125
 
 bool CViewRender::DrawMonitors( const CViewSetup &cameraView )
 {
@@ -5266,8 +5288,9 @@ void CSkyboxView::DrawInternal( view_id_t iSkyBoxViewID, bool bInvokePreAndPostR
 //-----------------------------------------------------------------------------
 // 
 //-----------------------------------------------------------------------------
-bool CSkyboxView::Setup( const CViewSetup &view, int *pClearFlags, SkyboxVisibility_t *pSkyboxVisible )
+bool CSkyboxView::Setup( const CViewSetup &view, int *pClearFlags, SkyboxVisibility_t *pSkyboxVisible, ITexture *pRenderTarget )
 {
+	m_pRenderTarget = pRenderTarget;
 	BaseClass::Setup( view );
 
 	// The skybox might not be visible from here
@@ -5293,6 +5316,7 @@ bool CSkyboxView::Setup( const CViewSetup &view, int *pClearFlags, SkyboxVisibil
 
 	return true;
 }
+#line 4861
 
 
 //-----------------------------------------------------------------------------
@@ -5302,9 +5326,9 @@ void CSkyboxView::Draw()
 {
 	VPROF_BUDGET( "CViewRender::Draw3dSkyboxworld", "3D Skybox" );
 
-	ITexture *pRTColor = NULL;
+	ITexture *pRTColor = m_pRenderTarget;
 	ITexture *pRTDepth = NULL;
-	if( m_eStereoEye != STEREO_EYE_MONO )
+	if( !pRTColor && m_eStereoEye != STEREO_EYE_MONO )
 	{
 		pRTColor = g_pSourceVR->GetRenderTarget( (ISourceVirtualReality::VREye)(m_eStereoEye-1), ISourceVirtualReality::RT_Color );
 		pRTDepth = g_pSourceVR->GetRenderTarget( (ISourceVirtualReality::VREye)(m_eStereoEye-1), ISourceVirtualReality::RT_Depth );
