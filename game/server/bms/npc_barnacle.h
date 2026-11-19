@@ -32,7 +32,7 @@ class CNPC_Barnacle;
 
 // when true, causes the barnacle's visible tongue to offset
 // from the physical one when pulling the player.
-#define BARNACLE_USE_TONGUE_OFFSET 1
+#define BARNACLE_USE_TONGUE_OFFSET 0
 
 
 //-----------------------------------------------------------------------------

@@ -39,6 +39,15 @@ static ConVar sk_barnacle_357_dmg_scale( "sk_barnacle_357_dmg_scale", "0", 0 );
 static ConVar sk_barnacle_buckshot_dmg_scale( "sk_barnacle_buckshot_dmg_scale", "0", 0 );
 static ConVar sk_barnacle_blunt_dmg_scale( "sk_barnacle_blunt_dmg_scale", "0", 0 );
 
+BEGIN_DATADESC( CBarnacleTongueTip )
+
+	DEFINE_FIELD( m_hBarnacle, FIELD_EHANDLE ),
+	DEFINE_PHYSPTR( m_pSpring ),
+
+END_DATADESC()
+
+LINK_ENTITY_TO_CLASS( npc_barnacle_tongue_tip, CBarnacleTongueTip );
+
 const char *CNPC_Barnacle::m_szGibNames[NUM_BARNACLE_GIBS] =
 {
 	"models/gibs/hgibs.mdl",
@@ -69,7 +78,6 @@ int	g_interactionBarnacleVictimReleased	= 0;
 int	g_interactionBarnacleVictimGrab		= 0;
 int g_interactionBarnacleVictimBite     = 0;
 
-LINK_ENTITY_TO_CLASS( npc_barnacle, CNPC_Barnacle );
 
 // Tongue Spring constants
 #define BARNACLE_TONGUE_SPRING_CONSTANT_HANGING			10000
@@ -139,6 +147,37 @@ CNPC_Barnacle::~CNPC_Barnacle( void )
 	output OnRelease(string) : "When I let go of something" 
 */
 
+AI_BEGIN_CUSTOM_NPC( npc_barnacle, CNPC_Barnacle )
+
+	// Register our interactions
+	DECLARE_INTERACTION( g_interactionBarnacleVictimDangle )
+	DECLARE_INTERACTION( g_interactionBarnacleVictimReleased )
+	DECLARE_INTERACTION( g_interactionBarnacleVictimGrab )
+	DECLARE_INTERACTION( g_interactionBarnacleVictimBite )
+
+	// Conditions
+		
+	// Tasks
+
+	// Activities
+	DECLARE_ACTIVITY( ACT_BARNACLE_SLURP )			// Pulling the tongue up with prey on the end
+	DECLARE_ACTIVITY( ACT_BARNACLE_BITE_HUMAN )		// Biting the head of a humanoid
+	DECLARE_ACTIVITY( ACT_BARNACLE_BITE_PLAYER )	// Biting the head of a humanoid
+	DECLARE_ACTIVITY( ACT_BARNACLE_CHEW_HUMAN )		// Slowly swallowing the humanoid
+	DECLARE_ACTIVITY( ACT_BARNACLE_BARF_HUMAN )		// Spitting out human legs & gibs
+	DECLARE_ACTIVITY( ACT_BARNACLE_TONGUE_WRAP )	// Wrapping the tongue around a target
+	DECLARE_ACTIVITY( ACT_BARNACLE_TASTE_SPIT )		// Yuck! Me no like that!
+	DECLARE_ACTIVITY( ACT_BARNACLE_BITE_SMALL_THINGS )	// Biting small things, like a headcrab
+	DECLARE_ACTIVITY( ACT_BARNACLE_CHEW_SMALL_THINGS )	// Chewing small things, like a headcrab
+
+	//Adrian: events go here
+	DECLARE_ANIMEVENT( AE_BARNACLE_PUKEGIB )
+	DECLARE_ANIMEVENT( AE_BARNACLE_BITE )
+	DECLARE_ANIMEVENT( AE_BARNACLE_SPIT )
+	// Schedules
+
+AI_END_CUSTOM_NPC()
+
 BEGIN_DATADESC( CNPC_Barnacle )
 
 	DEFINE_FIELD( m_flAltitude, FIELD_FLOAT ),
@@ -191,6 +230,8 @@ IMPLEMENT_SERVERCLASS_ST( CNPC_Barnacle, DT_Barnacle )
 	SendPropVector( SENDINFO( m_vecTip ), 0, SPROP_COORD_MP ), 
 	SendPropVector( SENDINFO( m_vecTipDrawOffset ), 0 ), 
 END_SEND_TABLE()
+
+LINK_ENTITY_TO_CLASS( npc_barnacle, CNPC_Barnacle );
 
 
 //=========================================================
@@ -2279,14 +2320,6 @@ CBaseEntity *CNPC_Barnacle::TongueTouchEnt ( float *pflLength )
 // BARNACLE TONGUE TIP
 //===============================================================================================================================
 // Crane tip
-LINK_ENTITY_TO_CLASS( npc_barnacle_tongue_tip, CBarnacleTongueTip );
-
-BEGIN_DATADESC( CBarnacleTongueTip )
-
-	DEFINE_FIELD( m_hBarnacle, FIELD_EHANDLE ),
-	DEFINE_PHYSPTR( m_pSpring ),
-
-END_DATADESC()
 
 //-----------------------------------------------------------------------------
 // Purpose: To by usable by vphysics, this needs to have a phys model.
@@ -2426,33 +2459,3 @@ inline CBarnacleTongueTip *CBarnacleTongueTip::CreateTongueRoot( const Vector &v
 //
 //-----------------------------------------------------------------------------
 
-AI_BEGIN_CUSTOM_NPC( npc_barnacle, CNPC_Barnacle )
-
-	// Register our interactions
-	DECLARE_INTERACTION( g_interactionBarnacleVictimDangle )
-	DECLARE_INTERACTION( g_interactionBarnacleVictimReleased )
-	DECLARE_INTERACTION( g_interactionBarnacleVictimGrab )
-	DECLARE_INTERACTION( g_interactionBarnacleVictimBite )
-
-	// Conditions
-		
-	// Tasks
-
-	// Activities
-	DECLARE_ACTIVITY( ACT_BARNACLE_SLURP )			// Pulling the tongue up with prey on the end
-	DECLARE_ACTIVITY( ACT_BARNACLE_BITE_HUMAN )		// Biting the head of a humanoid
-	DECLARE_ACTIVITY( ACT_BARNACLE_BITE_PLAYER )	// Biting the head of a humanoid
-	DECLARE_ACTIVITY( ACT_BARNACLE_CHEW_HUMAN )		// Slowly swallowing the humanoid
-	DECLARE_ACTIVITY( ACT_BARNACLE_BARF_HUMAN )		// Spitting out human legs & gibs
-	DECLARE_ACTIVITY( ACT_BARNACLE_TONGUE_WRAP )	// Wrapping the tongue around a target
-	DECLARE_ACTIVITY( ACT_BARNACLE_TASTE_SPIT )		// Yuck! Me no like that!
-	DECLARE_ACTIVITY( ACT_BARNACLE_BITE_SMALL_THINGS )	// Biting small things, like a headcrab
-	DECLARE_ACTIVITY( ACT_BARNACLE_CHEW_SMALL_THINGS )	// Chewing small things, like a headcrab
-
-	//Adrian: events go here
-	DECLARE_ANIMEVENT( AE_BARNACLE_PUKEGIB )
-	DECLARE_ANIMEVENT( AE_BARNACLE_BITE )
-	DECLARE_ANIMEVENT( AE_BARNACLE_SPIT )
-	// Schedules
-
-AI_END_CUSTOM_NPC()
