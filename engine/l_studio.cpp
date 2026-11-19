@@ -59,6 +59,12 @@
 
 // #define VISUALIZE_TIME_AVERAGE 1
 
+// Black Mesa's G-buffer passes (ModelRenderInfo_t::flags); names provisional until model_types.h has them
+#ifndef STUDIO_GBUFFERTEXTURE
+#define STUDIO_GBUFFERTEXTURE			0x02000000
+#define STUDIO_GBUFFERTEXTURE2			0x04000000
+#endif
+
 extern ConVar r_flashlight_version2;
 
 //-----------------------------------------------------------------------------
@@ -1415,7 +1421,7 @@ void CModelRender::StudioSetupLighting( const DrawModelState_t &state, const Vec
 	// Cache off lighting data for rendering decals - only on dx8/dx9.
 	LightingState_t lightingDecalState;
 
-	drawInfo.m_bStaticLighting = bStaticLighting && g_pMaterialSystemHardwareConfig->SupportsStaticPlusDynamicLighting();
+	drawInfo.m_bStaticLighting = bStaticLighting && g_pMaterialSystemHardwareConfig->SupportsStaticPlusDynamicLighting() && r_bakedvertexlit.GetBool();
 	drawInfo.m_nLocalLightCount = 0;
 
 	// Compute lighting origin from input
@@ -1508,6 +1514,7 @@ void CModelRender::StudioSetupLighting( const DrawModelState_t &state, const Vec
 	}
 	else	// !pLightcache
 	{
+		VPROF_TEMPORARY_OVERRIDE_BECAUSE_SPECIFYING_LEVEL_2_FROM_THE_COMMANDLINE_DOESNT_WORK( "StudioSetupLighting (!pLightcache)");
 		vecDebugLightingOrigin = vLightingOrigin;
 		pDebugLightingOrigin = &vecDebugLightingOrigin;
 
@@ -2101,6 +2108,7 @@ void CModelRender::DrawModelExecute( const DrawModelState_t &state, const ModelR
 #ifndef SWDS
 	bool bShadowDepth = (pInfo.flags & STUDIO_SHADOWDEPTHTEXTURE) != 0;
 	bool bSSAODepth = ( pInfo.flags & STUDIO_SSAODEPTHTEXTURE ) != 0;
+	bool bGBuffer = ( pInfo.flags & ( STUDIO_GBUFFERTEXTURE | STUDIO_GBUFFERTEXTURE2 ) ) != 0;
 
 	// Bail if we're rendering into shadow depth map and this model doesn't cast shadows
 	if ( bShadowDepth && ( ( pInfo.pModel->flags & MODELFLAG_STUDIOHDR_DO_NOT_CAST_SHADOWS ) != 0 ) )
@@ -2142,7 +2150,7 @@ void CModelRender::DrawModelExecute( const DrawModelState_t &state, const ModelR
 
 	bool bNeedsEnvCubemap = r_showenvcubemap.GetInt() || ( pInfo.pModel->flags & MODELFLAG_STUDIOHDR_USES_ENV_CUBEMAP );
 	
-	if ( r_drawmodellightorigin.GetBool() && !bShadowDepth && !bSSAODepth )
+	if ( r_drawmodellightorigin.GetBool() && !bShadowDepth && !bSSAODepth && !bGBuffer )
 	{
 		DebugDrawLightingOrigin( state, pInfo );
 	}
@@ -2226,7 +2234,7 @@ void CModelRender::DrawModelExecute( const DrawModelState_t &state, const ModelR
 	info.m_pColorMeshes = pColorMeshes;
 
 	// Don't do decals if shadow depth mapping...
-	info.m_Decals = ( bShadowDepth || bSSAODepth ) ? STUDIORENDER_DECAL_INVALID : state.m_decals;
+	info.m_Decals = ( bShadowDepth || bSSAODepth || bGBuffer ) ? STUDIORENDER_DECAL_INVALID : state.m_decals;
 
 	// Get perf stats if we are going to use them.
 	int overlayVal = r_drawmodelstatsoverlay.GetInt();
@@ -2244,6 +2252,12 @@ void CModelRender::DrawModelExecute( const DrawModelState_t &state, const ModelR
 		drawFlags |= STUDIORENDER_SSAODEPTHTEXTURE;
 	}
 
+	if ( bGBuffer )
+	{
+		drawFlags |= STUDIORENDER_DRAW_OPAQUE_ONLY;
+		drawFlags |= STUDIORENDER_GBUFFERTEXTURE;
+	}
+
 	if ( overlayVal && !bShadowDepth && !bSSAODepth )
 	{
 		drawFlags |= STUDIORENDER_DRAW_GET_PERF_STATS;
@@ -2259,7 +2273,7 @@ void CModelRender::DrawModelExecute( const DrawModelState_t &state, const ModelR
 		pFlexDelayedWeights, pInfo.origin, drawFlags );
 	info.m_Lod = results.m_nLODUsed;
 
-	if ( overlayVal && !bShadowDepth && !bSSAODepth )
+	if ( overlayVal && !bShadowDepth && !bGBuffer && !bSSAODepth )
 	{
 		if ( overlayVal != 2 )
 		{

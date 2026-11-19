@@ -1,0 +1,25 @@
+--- a/engine/disp_interface.cpp
++++ b/engine/disp_interface.cpp
+@@ -933,6 +933,7 @@
+ 	}
+ }
+ 
++void R_DecalAddToDestroyList( decal_t *pDecal );
+ void DispInfo_DrawDecalsGroup( IMatRenderContext *pRenderContext, int iGroup, int iTreeType )
+ {
+ #ifndef SWDS
+@@ -970,7 +971,14 @@
+ 			decal_t *pDecalHead = g_aDispDecalSortPool.Element( iHead );
+ 			Assert( pDecalHead->material );
+ 			if ( !pDecalHead->material )
++				continue;
++
++			// Retire the decal if its time has come.
++			if ( DispInfo_ShouldRetireDecal( pDecalHead ) )
++			{
++				R_DecalAddToDestroyList( pDecalHead );
+ 				continue;
++			}
+ 
+ 			// Vertex format.
+ 			VertexFormat_t vertexFormat = pDecalHead->material->GetVertexFormat();
