@@ -306,8 +306,36 @@ slots. Please replace the placeholders with the real members.
 - bms-client-r2: `ccl-world-a-cliententitylist-cacheinfo-dup.patch`. bms-headers-r2 de1b599b put
   CS:GO's `EntityCacheInfo_t` (with `m_bDormant`) into `public/icliententitylist.h`, and
   `game/client/cliententitylist.h` still defines the SDK struct, so every client TU fails with
-  "redefinition of 'struct EntityCacheInfo_t'" on bms-client-r2's head. The patch deletes the
-  client copy (CS:GO has it only in the public header; same 8-byte size). This lane keeps it as
-  an overlay.
+  "redefinition of 'struct EntityCacheInfo_t'" on bms-client-r2's head. Done in bms-client-r2
+  ffb64786; request and overlay dropped.
 - bms-ccl-shared (done): `C_BotAI` is declared in `game/client/bms/c_BotAI.h` (efc92372),
   c_BotAI.o unchanged.
+
+## C_BlackMesaPlayer (client link 210, owned by this lane from 03:05)
+
+- bms-client-r2, `ccl-world-a-player-client-r2.patch`: `C_World::m_iszUnderWaterParticle[256]` at
+  0x7bd (retail DT_World's first prop) with `GetUnderWaterParticle()`; `C_BaseAnimating`
+  `color32 m_ModulationColors[3]` at 0x98d (replaces `m_nUnknown990[3]`, same layout; the
+  player ragdoll's RecvTable reads it), the non-virtual overload
+  `BecomeRagdollOnClient( const SClientRagdollParams & )` (retail 0x4b3c10, passes the params to
+  `CreateRagdollCopy`) and `CopyRagdollAnimationLayers( C_BaseAnimating *pSource )` (retail
+  0x4b3640, name is a guess: it rebuilds the ragdoll's C_AnimationLayer vector from the source);
+  `C_BasePlayer::TurnOffFlashlight()` (retail 0x4e26b0: clears `m_bFlashlightOn` and the global
+  flashlight's on flag).
+- bms-server-r2, `ccl-world-a-particle-attach-csgo.patch`: CS:GO's trailing
+  `matrix3x4_t *vecOffsetMatrix = NULL` on `CParticleProperty::AddControlPoint( CNewParticleEffect *, ...)`
+  (retail passes 10 words), and Black Mesa's `ParticleAttachment_t` additions after
+  `PATTACH_ROOTBONE_FOLLOW` (retail strings: follow_customorigin, follow_eyes, follow_overhead;
+  the player's third-person flashlight passes 8 for the local player's eyes). Also needed from the
+  owner of `util_shared.cpp` (client TU 160): `UTIL_ArmorImpact( const Vector &pos, const Vector &dir,
+  int amount, C_BaseEntity *pEntity = NULL )` (retail 0x3551d0: "bloodimpact" effect, amount x5 in
+  multiplayer clamped to 255, colour 3); declared locally in c_bms_player.cpp until it exists.
+- bms-ccl-shared, `ccl-world-a-player-ctor-voicepack.patch`: the C_BlackMesaPlayer constructor in
+  bms_player_shared.cpp with this lane's member names (the two intrusive links are
+  `CUtlReference< CNewParticleEffect >` now, so their memsets go), and
+  `CBlackMesaKillStreaks::LoadTeamVoicePack( int )` / `LoadVoicePack( const char * )` declarations
+  (retail 0x33c430 / 0x33bfe0, defined in the client's SoundEmitterSystem TU 149; the player's
+  OnDataChanged loads the team's announcer pack, falling back to bm_killstreaks_voice_pack_file).
+- bms-ccl-npc-weapons, `ccl-world-a-weapon-world-muzzle.patch`: inline
+  `GetWorldMuzzleAttachment()` returning `m_iMuzzleAttachment` (retail reads weapon+0xabc directly
+  for the third-person flashlight).

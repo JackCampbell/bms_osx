@@ -10,6 +10,7 @@
 207	game/client/bms/c_BotAI.cpp
 208	game/client/bms/coop/c_director_resource.cpp
 209	game/client/bms/c_animated_follower.cpp
+210	game/client/bms/c_bms_player.cpp
 211	game/client/bms/c_bm_ambient_generic.cpp
 213	game/client/bms/c_env_particle_beam.cpp
 214	game/client/bms/c_env_particle_tesla.cpp
