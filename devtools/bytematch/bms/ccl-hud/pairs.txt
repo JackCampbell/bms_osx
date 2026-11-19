@@ -123,3 +123,9 @@ ProxyUICharacterPreview::Show(char const*, int, float, int, int, int, int) 0x40b
 _ZN23ProxyUICharacterPreviewC2EPN4vgui5PanelE 0x409ec0
 _ZN23ProxyUICharacterPreviewC1EPN4vgui5PanelE 0x40a140
 ProxyUIEngineClient::GetAvailableMultiplayerModels(int*, ProxyUIMultiplayerModel*) 0x406870
+# link 297 CHudFreezePanel
+CHudFreezePanel::DrawWeaponIcon(int, int, int) 0x43d590
+CHudFreezePanel::GetWeaponClassname(char const*) 0x43d6e0
+CHudFreezePanel::GetWeaponIconTexture(char const*) 0x43d850
+CHudFreezePanel::IsWorldDeath(char const*) 0x43dbb0
+Create_CHudFreezePanel() 0x43d4c0
