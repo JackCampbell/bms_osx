@@ -1462,6 +1462,41 @@ behind pointers (`SetGpuCsmData`, `GetGpuCsmData`), so no other code changes.
 The two defines change no code by themselves; engine-r3 defines them under `#ifndef` until this
 lands and can drop those fallbacks after merging.
 
+### 82. `GPU_NIHI_SHIELD_DATA_t::m_vecParams` split, `IBaseClientDLL::MarkEntitiesAsTouching`
+
+- bms-tier-r3 63e1d548 (`tier-nihi-shield-params-vector`, blob 5c236ed6): +0x24 of
+  `GPU_NIHI_SHIELD_DATA_t` is a `Vector` plus a `float` (retail `GetNihiShieldState` copies three
+  dwords and one `movss` there). Requester: `shaderapiempty.o` 740 -> 741 / 741. No code in any lane
+  tree reads the member by name; the struct is only passed whole.
+- bms-engine-r3 331f4c9c (`engine-cdll-markentitiesastouching`, blob a9cbabd9), header hunk only:
+  `VClient018` slot 79 is CS:GO's `MarkEntitiesAsTouching( IClientEntity *, IClientEntity * )`
+  (retail engine.so `CL_TriggerMoved` calls `g_ClientDLL` +0x13c with the touched and trigger
+  entities). Lands together with engine-r3's `engine/world.cpp` hunk (same patch) and bms-client-r2's
+  `engine-client-markentitiesastouching.patch` (`CHLClient` body, 197 B like retail's); until both
+  owners merge, their trees keep compiling against the old `Unknown079` name.
+
+### 83. `FlashlightState_t::operator=` as `memcpy`
+
+bms-render-r2 a908e9a6 (`render-flashlightstate-memcpy-assign`, blob 4e77e77f): retail assigns
+`FlashlightState_t` as one block (`rep movsd` into a stack local in stdshader's
+`Draw_Eyes_Refract_Internal`; GCC's unknown-alignment memcpy expansion into `m_FlashlightState` in
+`CShaderAPIDx8::SetFlashlightStateEx`). Ours copied member by member because `Vector`'s user-declared
+`operator=` makes the implicit assignment non-trivial; a user-defined `operator=` calling `memcpy`
+gives both of retail's forms. The copy constructor stays implicit.
+
+Measured on the owners' trees with the header mounted over them (`hostas.sh` `OVERLAY`, i386 `as`):
+
+| TU | before | after |
+|---|---|---|
+| engine.so `shadowmgr.o` (engine-r3 25c4283e) | 150 / 161 | 149 / 161: `UpdateFlashlightState` 395 -> 154 B = retail and `SetNumWorldMaterialBuckets` exact; lost the `CShadowMgr` constructor (C1/C2 aliases: one 8-byte loop pad) and `CUtlLinkedList<FlashlightInfo_t>::RemoveAll` (now calls a helper instead of inlining it) |
+| client `clientshadowmgr.o`, `flashlighteffect.o`, `entity_client_tools.o` (client-r2) | 303 / 333, 99 / 130, 177 / 188 | unchanged |
+
+Requester: shaderapidx9 1761 -> 1762 named exact from the header alone, stdshader
+`eye_refract_helper.o` 5 / 5. The two shadowmgr losses are knock-on effects of a 241-byte smaller
+function on the TU's layout and inline budget (shadowmgr still has 11 unmatched functions); retail's
+154-byte `UpdateFlashlightState` shows the original file had the `memcpy` assignment.
+`c_env_projectedtexture.cpp` doesn't compile in client-r2's current tree, so it isn't measured.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
