@@ -28,7 +28,9 @@ def norm(n):
     n = n.split('+0x')[0]
     if n.endswith('@plt'):
         n = n[:-4]
-    return clone.sub('', n)
+    n = clone.sub('', n)
+    # complete/base object ctor and dtor aliases share an address; retail reports either name
+    return re.sub(r'([CD])2(E)', r'\g<1>1\2', n)
 
 
 def retail_calls(R, addr, size):

@@ -5,12 +5,14 @@
 #   <objlist>: object paths relative to <tree> (e.g. ./game/server/obj_<variant>_srv_server_bms/x.o)
 # The tree is mounted read-only at /workspace/src with <alt header> bound over <header>; compile
 # lines come from <tree>/obj_bms/<variant>/logs/*.log. Objects go to obj_logs/hdr/<tag>/<same
-# relative path>. Env: JOBS (default 3), IMAGE.
+# relative path>. Env: JOBS (default 3), IMAGE, XFLAGS (extra gcc flags; dumps go to the object's
+# output dir). <header> may be '-' to compile without a replacement.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=$(cd "$HERE/../../../.." && pwd)
 IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0}
-T=$1; TREE=$(cd "$2" && pwd); V=$3; LIST=$4; HDR=$5; ALT=$(cd "$(dirname "$6")" && pwd)/$(basename "$6")
+T=$1; TREE=$(cd "$2" && pwd); V=$3; LIST=$4; HDR=$5
+ALT=; [ "$HDR" = - ] || ALT=$(cd "$(dirname "$6")" && pwd)/$(basename "$6")
 OUT=$SRC/obj_logs/hdr/$T; mkdir -p "$OUT"
 JOB=$OUT/jobs.sh; : > "$JOB"
 while read -r o; do
@@ -29,9 +31,11 @@ while read -r o; do
   case "$line" in *" -include "*) echo "skipped (PCH) $o" >&2; continue;; esac
   mkdir -p "$OUT/$od"
   line=$(echo "$line" | sed -E "s# -MMD -MP -MF [^ ]+ -MT [^ ]+ -o [^ ]+ # -o /out/$o #")
+  [ -z "${XFLAGS:-}" ] || line="$line $XFLAGS -dumpdir /out/$od/"
   printf 'cd /workspace/src/%s && %s > /out/%s.log 2>&1 || echo "FAIL %s"\n' "$proj" "$line" "$o" "$o" >> "$JOB"
 done < "$LIST"
 echo "$(wc -l < "$JOB") compiles"
-docker run --rm --platform linux/amd64 --name "tier-hdr-$T-$$" -v "$TREE":/workspace/src:ro \
-  -v "$ALT":/workspace/src/"$HDR":ro -v "$OUT":/out "$IMAGE" \
+MNT=(-v "$TREE":/workspace/src:ro -v "$OUT":/out)
+[ -z "$ALT" ] || MNT+=(-v "$ALT":/workspace/src/"$HDR":ro)
+docker run --rm --platform linux/amd64 --name "tier-hdr-$T-$$" "${MNT[@]}" "$IMAGE" \
   bash -c "tr '\n' '\0' < /out/jobs.sh | xargs -0 -P ${JOBS:-3} -I{} bash -c '{}'"
