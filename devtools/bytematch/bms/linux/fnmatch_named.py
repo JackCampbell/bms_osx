@@ -13,16 +13,34 @@ the objects is masked like linux-scratch/fnmatch_elf.py of the HL2 survey (reloc
   found   - masked pattern found somewhere in retail .text (name-independent, as HL2)
 
 Misses with a named partner are classified:
-  same_ops   - same instruction count and mnemonic sequence (operand/displacement drift)
-  near       - mnemonic sequences differ by <= 10% (difflib ratio >= 0.9)
-  different  - everything else
+  same_ops     - same instruction count and mnemonic sequence (operand/displacement drift)
+  near         - mnemonic sequences differ by <= 10% (difflib ratio >= 0.9)
+  different    - everything else
+  wrong_target - masked bytes identical, but a masked field points at a different symbol in retail
+  wrong_literal - masked bytes and targets identical, but a string or constant it reads differs
+
+Target check (on by default; --no-check-targets only for diagnostics): every masked call/jump,
+GOTOFF and GOT-slot field of a masked-exact function is resolved on both sides, ours from the
+object's relocation symbol (or the function a same-section branch lands on), retail from the field's
+value (branch target, GOT + offset, GOT slot's dynamic relocation, PLT stub). It's a miss when retail
+names the target and ours isn't among those names, or the same symbol at a different offset. Names
+compare with clone numbers, `_ZL` and CSWTCH/__tcf numbering ignored, plus ctor/dtor aliases at one
+address. Unnamed retail targets aren't counted (only from a full .symtab). In stripped modules a
+map-named target counts only at the high tier (--high) and when its code doesn't also match our symbol's. Section-relative fields
+without a symbol aren't target-checked.
+
+Literal check (on by default; --no-check-literals only for diagnostics): every GOTOFF field into one of
+the object's mergeable string/constant sections (.LC labels: string literals, float and SSE constants)
+must address the same bytes in retail (a string up to its NUL, a constant over its entry size).
+With both checks a function is exact only if code, targets and literals all agree.
 """
-import sys, os, json, re, collections, difflib, argparse
+import sys, os, json, re, collections, difflib, argparse, bisect, struct
 from elftools.elf.elffile import ELFFile
 from elftools.elf.relocation import RelocationSection
 import capstone
 
-R_386_GOT32, R_386_GOT32X = 3, 43
+R_386_PC32, R_386_GOT32, R_386_PLT32, R_386_GOTOFF, R_386_GOT32X = 2, 3, 4, 9, 43
+R_386_32, R_386_GLOB_DAT, R_386_RELATIVE = 1, 6, 8
 _cs = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
 _cs.detail = True
 _cs_plain = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
@@ -53,7 +71,7 @@ def load_map(path, names, conf, min_conf=0.0):
     return n
 
 
-def load_retail(path, maps=(), min_conf=0.0):
+def load_retail(path, maps=(), min_conf=0.0, targets=False):
     with open(path, 'rb') as f:
         e = ELFFile(f)
         segs = []
@@ -75,7 +93,136 @@ def load_retail(path, maps=(), min_conf=0.0):
                     conf[v] = 1.0
         for m in maps:
             load_map(m, names, conf, min_conf)
-        return dict(text=text.data(), base=text['sh_addr'], segs=segs, names=names, conf=conf)
+        R = dict(text=text.data(), base=text['sh_addr'], segs=segs, names=names, conf=conf)
+        if targets:
+            R['T'] = retail_targets(e, names, conf)
+        return R
+
+
+_CLONE = re.compile(r'\.(part|isra|constprop|clone)\.\d+')
+_ZL = re.compile(r'^_ZL(\d+)')
+_GCC_NUM = re.compile(r'^(CSWTCH\.|__tcf_)\d+$')
+
+
+_VEC = re.compile(r'U8__vector(\w)|Dv\d+_(\w)')
+_WRAP = re.compile(r'^__(wrap|real)_')
+
+
+def norm(name):
+    """Name for target comparison: clone numbers dropped, a file-static `_ZL` name equal to the global
+    of the same name, GCC's per-unit CSWTCH/__tcf numbering ignored (as bytematch's check_targets).
+    Also equal: the two vector manglings GCC emits as aliases (`U8__vectorf`, `Dv4_f`), and `--wrap`
+    names (the link turns an object's `mkdir` into `__wrap_mkdir`, `__real_freopen` into `freopen`)."""
+    name = _WRAP.sub('', _CLONE.sub(r'.\1', name))
+    name = _VEC.sub(lambda m: 'Dv_' + (m.group(1) or m.group(2)), name)
+    m = _GCC_NUM.match(name)
+    if m:
+        return m.group(1)
+    m = _ZL.match(name)
+    if m and len(name) == m.end() + int(m.group(1)):
+        return name[m.end():]
+    return name
+
+
+def retail_targets(e, names, conf):
+    """Name lookups for the target check: every defined symbol of .symtab/.dynsym plus the map rows,
+    PLT stubs by their jump slot's symbol, GOT slots by their dynamic relocation."""
+    at = collections.defaultdict(set)          # address -> normalized names
+    raw = collections.defaultdict(set)         # address -> names as written, for the listing
+    defs = collections.defaultdict(set)        # normalized name -> addresses
+    from_elf = set()                           # addresses named by an ELF symbol table (not a map)
+    objs = []                                  # (addr, size, name) for containing-symbol lookups
+    full = False                               # a .symtab with local functions (the _srv modules)
+    for tn in ('.symtab', '.dynsym'):
+        t = e.get_section_by_name(tn)
+        if t is None:
+            continue
+        for s in t.iter_symbols():
+            if (not s.name or not isinstance(s['st_shndx'], int)
+                    or s['st_info']['type'] in ('STT_SECTION', 'STT_FILE', 'STT_TLS')):
+                continue
+            if tn == '.symtab' and s['st_info']['type'] == 'STT_FUNC' and s['st_info']['bind'] == 'STB_LOCAL':
+                full = True
+            n, a = norm(s.name), s['st_value']
+            at[a].add(n); defs[n].add(a); from_elf.add(a); raw[a].add(s.name)
+            if s['st_size']:
+                objs.append((a, s['st_size'], s.name))
+    for raw_name, lst in names.items():
+        n = norm(raw_name)
+        for a, size in lst:
+            at[a].add(n); defs[n].add(a); raw[a].add(raw_name)
+    objs.sort()
+    gp = e.get_section_by_name('.got.plt')
+    got = gp['sh_addr'] if gp is not None else None
+    dynsym = e.get_section_by_name('.dynsym')
+    slot = {}                                  # GOT slot address -> symbol name, or ('addr', value)
+    data = {}
+    alloc = []
+    for s in e.iter_sections():
+        if s['sh_type'] == 'SHT_PROGBITS' and s['sh_addr'] and s.name in ('.got', '.got.plt'):
+            data[s['sh_addr']] = s.data()
+        if s['sh_type'] == 'SHT_PROGBITS' and s['sh_addr'] and s['sh_flags'] & 0x2 and not s['sh_flags'] & 0x4:
+            alloc.append((s['sh_addr'], s.data()))
+    for s in e.iter_sections():
+        if not isinstance(s, RelocationSection) or dynsym is None:
+            continue
+        for r in s.iter_relocations():
+            typ, off = r['r_info_type'], r['r_offset']
+            if typ in (R_386_GLOB_DAT, R_386_32, 7) and r['r_info_sym']:      # 7 = JUMP_SLOT
+                slot[off] = dynsym.get_symbol(r['r_info_sym']).name
+            elif typ == R_386_RELATIVE:
+                for a, d in data.items():
+                    if a <= off < a + len(d) - 3:
+                        slot[off] = ('addr', struct.unpack_from('<I', d, off - a)[0])
+    plt = {}
+    ps = e.get_section_by_name('.plt')
+    if ps is not None and got is not None:
+        d, base = ps.data(), ps['sh_addr']
+        for k in range(16, len(d) - 5, 16):
+            if d[k] == 0xff and d[k + 1] == 0xa3:                             # jmp *disp(%ebx)
+                n = slot.get(got + struct.unpack_from('<i', d, k + 2)[0])
+                if isinstance(n, str):
+                    plt[base + k] = n
+    sizes = {a: s for lst in names.values() for a, s in lst}
+    fnorm = collections.defaultdict(list)      # normalized function name -> retail (addr, size)
+    for raw_name, lst in names.items():
+        fnorm[norm(raw_name)].extend(v for v in lst if v not in fnorm[norm(raw_name)])
+    return dict(at=at, raw=raw, defs=defs, from_elf=from_elf, objs=objs, starts=[o[0] for o in objs], got=got,
+                slot=slot, plt=plt, full=full, conf=conf, sizes=sizes, ours={}, min_conf=0.9,
+                fnorm=fnorm, alloc=alloc, literals=False)
+
+
+def _containing(T, va):
+    """[(name, offset)] of the sized retail symbols that contain va."""
+    out = []
+    i = bisect.bisect_right(T['starts'], va) - 1
+    while i >= 0 and va - T['objs'][i][0] < 1 << 20:
+        a, size, n = T['objs'][i]
+        if a <= va < a + size:
+            out.append((n, va - a))
+        i -= 1
+    return out
+
+
+def _desc(T, va):
+    if va in T['plt']:
+        return T['plt'][va] + '@plt'
+    c = _containing(T, va)
+    if c:
+        n, off = min(c, key=lambda x: x[1])
+        return n if not off else f'{n}+{off:#x}'
+    if T['raw'].get(va):
+        return ' = '.join(sorted(T['raw'][va]))
+    return hex(va)
+
+
+def _basis(T, va):
+    if va in T['plt']:
+        return 'plt'
+    if va in T['from_elf']:
+        return 'symtab'
+    c = T['conf'].get((va, T['sizes'].get(va)))
+    return f'map:{c:.2f}' if c is not None else 'map'
 
 
 def retail_bytes(R, addr, size):
@@ -85,7 +232,8 @@ def retail_bytes(R, addr, size):
     return None
 
 
-def mask_external_branches(code, mask, start):
+def mask_external_branches(code, mask, start, out=None):
+    """Mask rel8/rel32 of branches leaving the function; out collects (field offset, width, target)."""
     n = 0
     for ins in _cs.disasm(code, start):
         if not (ins.group(capstone.CS_GRP_JUMP) or ins.group(capstone.CS_GRP_CALL)):
@@ -100,25 +248,48 @@ def mask_external_branches(code, mask, start):
         width = 1 if ins.size == 2 else 4
         for k in range(rel + ins.size - width, rel + ins.size):
             mask[k] = 0
+        if out is not None:
+            out.append((rel + ins.size - width, width, tgt))
         n += 1
     return n
 
 
-def obj_functions(path):
+def _sym_at(syms, x, exact):
+    """(name, offset) of a named symbol in one section at offset x (exact) or containing it."""
+    for v, size, name in syms:
+        if v == x or (not exact and v <= x < v + size):
+            return name, x - v
+    return None
+
+
+def obj_functions(path, refs=False):
+    """STT_FUNCs with relocation-masked code. refs=True adds the masked fields the target check
+    resolves: (offset, width, kind, symbol, offset into symbol), kind 'branch', 'gotoff' or 'got'."""
     with open(path, 'rb') as f:
         e = ELFFile(f)
         secs = {}
         for i, s in enumerate(e.iter_sections()):
             if s['sh_type'] == 'SHT_PROGBITS' and s['sh_flags'] & 0x4:
                 secs[i] = (s.name, s.data())
+        symtab = e.get_section_by_name('.symtab')
         relocs = collections.defaultdict(list)
         for s in e.iter_sections():
             if isinstance(s, RelocationSection) and s['sh_info'] in secs:
                 for r in s.iter_relocations():
-                    relocs[s['sh_info']].append((r['r_offset'], r['r_info_type']))
-        symtab = e.get_section_by_name('.symtab')
-        out = []
+                    relocs[s['sh_info']].append((r['r_offset'], r['r_info_type'], r['r_info_sym']))
+        syms = []
+        bysec = collections.defaultdict(list)
+        lits = {}                                 # mergeable constant/string sections: (data, flags, entsize)
+        for i, s in enumerate(e.iter_sections()):
+            if refs and s['sh_type'] == 'SHT_PROGBITS' and s['sh_flags'] & 0x10:      # SHF_MERGE
+                lits[i] = (s.data(), s['sh_flags'], s['sh_entsize'])
         for sym in symtab.iter_symbols():
+            syms.append(sym)
+            if (refs and sym.name and isinstance(sym['st_shndx'], int)
+                    and sym['st_info']['type'] in ('STT_FUNC', 'STT_OBJECT')):
+                bysec[sym['st_shndx']].append((sym['st_value'], sym['st_size'], sym.name))
+        out = []
+        for sym in syms:
             if sym['st_info']['type'] != 'STT_FUNC' or sym['st_size'] == 0:
                 continue
             idx = sym['st_shndx']
@@ -128,15 +299,182 @@ def obj_functions(path):
             secname, data = secs[idx]
             code = bytes(data[start:start + size])
             mask = bytearray(b'\x01' * size)
-            for off, typ in relocs[idx]:
+            fields = [] if refs else None
+            consts = [] if refs else None
+            for off, typ, si in relocs[idx]:
                 if start <= off < start + size:
                     lo = off - start - (2 if typ in (R_386_GOT32, R_386_GOT32X) else 0)
                     for k in range(max(lo, 0), min(off - start + 4, size)):
                         mask[k] = 0
-            mask_external_branches(code, mask, start)
-            out.append(dict(name=sym.name, section=secname, size=size, code=code, mask=bytes(mask),
-                            bind=sym['st_info']['bind']))
+                    if refs and off - start + 4 <= size:
+                        addend = struct.unpack_from('<i', data, off)[0]
+                        s = syms[si]
+                        if typ == R_386_GOTOFF and s['st_shndx'] in lits:
+                            c = _literal(lits[s['st_shndx']], s['st_value'] + addend)
+                            if c is not None:
+                                consts.append((off - start, c))
+                            continue
+                        fields.append(_ref(s, typ, addend, off - start, bysec))
+            br = [] if refs else None
+            mask_external_branches(code, mask, start, br)
+            f = dict(name=sym.name, section=secname, size=size, code=code, mask=bytes(mask),
+                     bind=sym['st_info']['bind'])
+            if refs:
+                have = {r[0] for r in fields if r}
+                for k, w, tgt in br:
+                    if k not in have:                     # assembler-resolved call/jump within the section
+                        t = _sym_at(bysec[idx], tgt, True)
+                        if t:
+                            fields.append((k, w, 'branch', t[0], 0))
+                f['refs'] = [r for r in fields if r]
+                f['literals'] = consts
+            out.append(f)
         return out
+
+
+def _literal(sec, x):
+    """(bytes, is_string) a GOTOFF field addresses in a mergeable section: the string up to and including
+    its NUL, or one entsize-wide constant."""
+    data, flags, ent = sec
+    if not 0 <= x < len(data):
+        return None
+    if flags & 0x20:                              # SHF_STRINGS
+        end = data.find(b'\0', x)
+        return (bytes(data[x:end + 1]), True) if end >= 0 else None
+    return (bytes(data[x:x + ent]), False) if ent and x + ent <= len(data) else None
+
+
+def _lit_text(b, is_str):
+    if is_str:
+        return json.dumps(b.split(b'\0')[0].decode('latin-1'))[:80]
+    if len(b) == 8:
+        return '%.17g' % struct.unpack('<d', b)
+    if len(b) in (4, 16):
+        return '/'.join('%.9g' % v for v in struct.unpack('<%df' % (len(b) // 4), b))
+    return b.hex()
+
+
+def literal_misses(R, fn, rb):
+    """GOTOFF fields into string/constant pools whose retail bytes differ from ours: (offset, 'literal',
+    ours, retail, 'bytes'), strings quoted, constants as float/double values."""
+    T = R['T']
+    bad = []
+    if T['got'] is None:
+        return bad
+    for k, (c, is_str) in fn['literals']:
+        va = (T['got'] + struct.unpack_from('<i', rb, k)[0]) & 0xffffffff
+        sec = next(((a, d) for a, d in T['alloc'] if a <= va < a + len(d)), None)
+        o = va - sec[0] if sec else 0
+        r = sec[1][o:o + len(c)] if sec else None
+        if r != c:
+            shown = (sec[1][o:o + 200] if is_str else r) if sec else None
+            bad.append((k, 'literal', _lit_text(c, is_str), _lit_text(shown, is_str) if sec else hex(va), 'bytes'))
+    return bad
+
+
+def _ref(sym, typ, addend, k, bysec):
+    """One relocated field as (offset, 4, kind, symbol, offset into symbol), or None when it can't be
+    named (other relocation types, section-relative data without a covering symbol)."""
+    kind = {R_386_PC32: 'branch', R_386_PLT32: 'branch', R_386_GOTOFF: 'gotoff',
+            R_386_GOT32: 'got', R_386_GOT32X: 'got'}.get(typ)
+    if kind is None:
+        return None
+    sect = sym['st_info']['type'] == 'STT_SECTION'
+    if kind == 'branch':
+        x = addend + 4
+        if sect:
+            t = _sym_at(bysec[sym['st_shndx']], sym['st_value'] + x, True)
+            return (k, 4, kind, t[0], 0) if t else None
+        return (k, 4, kind, sym.name, x) if sym.name else None
+    if kind == 'got':
+        return (k, 4, kind, sym.name, 0) if sym.name and not sect else None
+    if sect:
+        t = _sym_at(bysec[sym['st_shndx']], sym['st_value'] + addend, False)
+        return (k, 4, kind, t[0], t[1]) if t else None
+    return (k, 4, kind, sym.name, addend) if sym.name else None
+
+
+def target_misses(R, fn, addr, rb):
+    """Masked fields of fn (from obj_functions(refs=True)) that retail at addr (bytes rb) points
+    elsewhere: [(offset, kind, ours, retail, basis)], plus [(kind, reason)] for fields that couldn't
+    be decided either way."""
+    T = R['T']
+    bad, unk = [], []
+    for k, w, kind, name, inner in fn['refs']:
+        ours = norm(name)
+        mine = T['defs'].get(ours, set())
+        if kind == 'branch':
+            va = (addr + k + w + struct.unpack_from('<i' if w == 4 else '<b', rb, k)[0]) & 0xffffffff
+            if inner:
+                unk.append((kind, 'symbol+offset'))
+                continue
+            rn = {norm(T['plt'][va])} if va in T['plt'] else T['at'].get(va, set())
+            if ours in rn or va in mine or any(mine & T['defs'].get(n, set()) for n in rn):
+                continue
+            if rn:
+                if va not in T['from_elf'] and va not in T['plt'] and _ambiguous(R, name, mine, va):
+                    unk.append((kind, 'map can\'t tell the copies apart'))
+                    continue
+                bad.append((k, kind, name, _desc(T, va), _basis(T, va)))
+            elif T['full'] and mine:
+                bad.append((k, kind, name, hex(va), 'unnamed'))
+            else:
+                unk.append((kind, 'retail target unnamed'))
+            continue
+        if T['got'] is None:
+            unk.append((kind, 'no GOT'))
+            continue
+        field = struct.unpack_from('<i', rb, k)[0]
+        if kind == 'gotoff':
+            va = (T['got'] + field) & 0xffffffff
+            base = (va - inner) & 0xffffffff
+            if ours in T['at'].get(base, ()) or base in mine:
+                continue
+            c = _containing(T, va)                # ELF symbols only, so a hit is authoritative
+            if any(norm(n) == ours for n, off in c):
+                bad.append((k, kind, f'{name}+{inner:#x}', _desc(T, va), 'offset'))
+            elif c:
+                bad.append((k, kind, f'{name}+{inner:#x}' if inner else name, _desc(T, va), 'symtab'))
+            elif T['full'] and mine:
+                bad.append((k, kind, f'{name}+{inner:#x}', hex(va), 'unnamed'))
+            else:
+                unk.append((kind, 'retail target unnamed'))
+            continue
+        s = T['slot'].get((T['got'] + field) & 0xffffffff)
+        if isinstance(s, str):
+            if norm(s) == ours or mine & T['defs'].get(norm(s), set()):
+                continue
+            bad.append((k, kind, name, s + '@got', 'got'))
+        elif s is not None:
+            rn = T['at'].get(s[1], set())
+            if ours in rn or s[1] in mine:
+                continue
+            if rn and not (s[1] not in T['from_elf'] and _ambiguous(R, name, mine, s[1])):
+                bad.append((k, kind, name, _desc(T, s[1]) + '@got', _basis(T, s[1])))
+            else:
+                unk.append((kind, 'map can\'t tell the copies apart' if rn else 'retail target unnamed'))
+        else:
+            unk.append((kind, 'no GOT slot relocation'))
+    return bad, unk
+
+
+def _ambiguous(R, name, mine, va):
+    """A map-named retail target that doesn't prove a different callee: its code is byte-identical to the
+    code at one of our symbol's retail addresses, our own copy of the symbol matches it under the relocation
+    mask (same-size twins the map placed by order), or its name is below the high tier (--high)."""
+    n = R['T']['sizes'].get(va)
+    if not n:
+        return False
+    b = retail_bytes(R, va, n)
+    if b is None:
+        return False
+    if any(R['T']['sizes'].get(a) == n and retail_bytes(R, a, n) == b for a in mine):
+        return True
+    o = R['T']['ours'].get(name)
+    if o is not None and len(o[0]) == n and masked_eq(b, o[0], o[1]):
+        return True
+    c = R['T']['conf'].get((va, n))
+    return c is not None and c < R['T']['min_conf']
 
 
 def literal_runs(code, mask):
@@ -185,6 +523,79 @@ def classify(a, b):
     return 'near' if r >= 0.9 else 'different'
 
 
+def linked_functions(path):
+    """{function name: code} from our own linked module (unstripped, or its .dbg if that keeps .text). The
+    version script makes most symbols local, so local ones count too; names defined at several addresses
+    (file statics) are left out."""
+    out, where = {}, collections.defaultdict(set)
+    with open(path, 'rb') as f:
+        e = ELFFile(f)
+        segs = [(s['sh_addr'], s.data()) for s in e.iter_sections()
+                if s['sh_type'] == 'SHT_PROGBITS' and s['sh_flags'] & 0x4 and s['sh_addr']]
+        st = e.get_section_by_name('.symtab')
+        for s in (st.iter_symbols() if st is not None else ()):
+            if s['st_info']['type'] == 'STT_FUNC' and s['st_size'] and isinstance(s['st_shndx'], int):
+                a, n = s['st_value'], s['st_size']
+                where[s.name].add(a)
+                for b, d in segs:
+                    if b <= a and a + n <= b + len(d):
+                        out[s.name] = d[a - b:a - b + n]
+                        break
+    return {k: v for k, v in out.items() if len(where[k]) == 1}
+
+
+def resolve_copies(fns, linked):
+    """Global functions defined with different code in several objects (COMDAT copies compiled in different
+    units): {name: index into fns of the copy to match}. With our linked module, the copy whose masked bytes
+    equal the one the link kept; otherwise the first copy, as before. Also returns counts."""
+    groups = collections.defaultdict(list)
+    for i, (o, fn) in enumerate(fns):
+        if fn['bind'] != 'STB_LOCAL':
+            groups[fn['name']].append(i)
+    pick, c = {}, collections.Counter()
+    for name, idx in groups.items():
+        if len({(fns[i][1]['code'], fns[i][1]['mask']) for i in idx}) < 2:
+            continue
+        c['differing'] += 1
+        lb = linked.get(name)
+        hit = [i for i in idx if lb is not None and len(lb) == fns[i][1]['size']
+               and masked_eq(lb, fns[i][1]['code'], fns[i][1]['mask'])]
+        pick[name] = hit[0] if hit else idx[0]
+        if hit:
+            c['linked'] += 1
+            c['changed'] += hit[0] != idx[0]
+    return pick, c
+
+
+def find_linked(args):
+    """(path or None, note) for --linked auto: the single *.so the build left in an object directory
+    argument, when it keeps a .symtab and is no older than the objects next to it."""
+    sos = [os.path.join(a, f) for a in args if os.path.isdir(a) for f in sorted(os.listdir(a)) if f.endswith('.so')]
+    if len(sos) != 1:
+        return None, 'no linked module in the object dirs' if not sos else f'{len(sos)} .so files in the object dirs'
+    so = sos[0]
+    d = os.path.dirname(so)
+    newest = max((os.path.getmtime(os.path.join(d, f)) for f in os.listdir(d) if f.endswith('.o')), default=0)
+    if os.path.getmtime(so) < newest:
+        return None, f'{so} is older than its objects (relink, or pass --linked)'
+    with open(so, 'rb') as f:
+        if ELFFile(f).get_section_by_name('.symtab') is None:
+            return None, f'{so} has no .symtab'
+    return so, so
+
+
+def strict_exact(R, fn, addr, rb, literals=True):
+    """The metric's exact test for lane tools that pair functions themselves: masked bytes equal, and
+    (when R was loaded with targets=True and fn with obj_functions(refs=True)) no call/data target or
+    literal differs. Drop-in for masked_eq(rb, fn['code'], fn['mask']) at a known retail address."""
+    if len(rb) != fn['size'] or not masked_eq(rb, fn['code'], fn['mask']):
+        return False
+    if 'T' not in R or 'refs' not in fn:
+        return True
+    bad, _ = target_misses(R, fn, addr, rb)
+    return not bad and not (literals and literal_misses(R, fn, rb))
+
+
 def iter_objs(args):
     for a in args:
         if os.path.isdir(a):
@@ -207,42 +618,98 @@ def main():
     ap.add_argument('--min-confidence', type=float, default=0.0,
                     help='ignore map names below this confidence (survey tiers: high >= 0.9)')
     ap.add_argument('--high', type=float, default=0.9, help='confidence of the high tier for the summary')
+    ap.add_argument('--no-check-targets', dest='check_targets', action='store_false',
+                    help='diagnostics only: count masked-exact functions as exact even when a call, jump or '
+                         'GOT-relative field points at a different symbol in retail')
+    ap.add_argument('--no-check-literals', dest='check_literals', action='store_false',
+                    help='diagnostics only: count a function exact even when a string literal or constant '
+                         '(.LC pools) it reads differs from retail\'s')
+    ap.add_argument('--check-literals', dest='check_literals', action='store_true', help=argparse.SUPPRESS)
+    ap.add_argument('--linked', default='auto',
+                    help='our linked module (unstripped): where objects carry different copies of a global function '
+                         '(COMDAT), match the copy this link kept instead of the first. Default auto: the one .so '
+                         'the build left in the object dirs, if it is no older than their objects; none: first copy')
     ap.add_argument('retail')
     ap.add_argument('objs', nargs='+')
     a = ap.parse_args()
-    R = load_retail(a.retail, a.retail_map, a.min_confidence)
+    refs = a.check_targets or a.check_literals
+    R = load_retail(a.retail, a.retail_map, a.min_confidence, targets=refs)
     seen = {}
     rows = []
-    for o in iter_objs(a.objs):
-        for fn in obj_functions(o):
-            key = fn['name'] if fn['bind'] != 'STB_LOCAL' else (fn['name'], fn['code'], fn['mask'])
-            if key in seen:
-                continue
-            seen[key] = True
-            cands = R['names'].get(fn['name'], [])
-            st, cls, at, key_at = 'unnamed', None, None, None
-            if cands:
-                st = 'named_diff'
-                best = None
-                for addr, size in cands:
-                    rb = retail_bytes(R, addr, size)
-                    if rb is None:
-                        continue
-                    if size == fn['size'] and masked_eq(rb, fn['code'], fn['mask']):
-                        st, at, key_at = 'exact', addr, (addr, size)
+    unchecked = collections.Counter()
+
+    def check(fn, addr, rb):
+        bad, unk = target_misses(R, fn, addr, rb) if a.check_targets else ([], [])
+        return bad + (literal_misses(R, fn, rb) if a.check_literals else []), unk
+    fns = [(o, fn) for o in iter_objs(a.objs) for fn in obj_functions(o, refs=refs)]
+    if a.linked == 'auto':
+        linked, linked_note = find_linked(a.objs)
+    elif a.linked == 'none':
+        linked, linked_note = None, '--linked none'
+    else:
+        linked, linked_note = a.linked, a.linked
+    pick, copies = resolve_copies(fns, linked_functions(linked) if linked else {})
+    if a.check_targets:
+        R['T']['min_conf'] = a.high
+        for i, (o, fn) in enumerate(fns):
+            if fn['bind'] != 'STB_LOCAL' and pick.get(fn['name'], i) == i:
+                R['T']['ours'].setdefault(fn['name'], (fn['code'], fn['mask']))
+    for i, (o, fn) in enumerate(fns):
+        key = fn['name'] if fn['bind'] != 'STB_LOCAL' else (fn['name'], fn['code'], fn['mask'])
+        if key in seen or pick.get(key, i) != i:
+            continue
+        seen[key] = True
+        cands = R['names'].get(fn['name'], [])
+        st, cls, at, key_at, wrong = 'unnamed', None, None, None, None
+        if cands:
+            st = 'named_diff'
+            best = None
+            for addr, size in cands:
+                rb = retail_bytes(R, addr, size)
+                if rb is None:
+                    continue
+                if size == fn['size'] and masked_eq(rb, fn['code'], fn['mask']):
+                    bad, unk = check(fn, addr, rb)
+                    if not bad:
+                        st, at, key_at, wrong = 'exact', addr, (addr, size), None
+                        unchecked.update(unk)
                         break
-                    if best is None or abs(size - fn['size']) < abs(best[1] - fn['size']):
-                        best = (addr, size, rb)
-                if st != 'exact' and best is not None:
-                    at, key_at = best[0], best[:2]
-                    cls = ('sizediff_' if best[1] != fn['size'] else '') + classify(fn['code'], best[2])
-            found = None
-            if st != 'exact' and not a.no_search:
-                found = bool(find_all(R['text'], fn['code'], fn['mask'], limit=1))
-            rows.append(dict(obj=os.path.basename(o), name=fn['name'], size=fn['size'], section=fn['section'],
-                             status=st, cls=cls, retail=hex(at) if at else None,
-                             conf=R['conf'].get(key_at) if key_at else None,
-                             found=True if st == 'exact' else found))
+                    if wrong is None:
+                        wrong = (addr, size, bad)
+                    continue
+                if best is None or abs(size - fn['size']) < abs(best[1] - fn['size']):
+                    best = (addr, size, rb)
+            if wrong is not None and norm(fn['name']) != fn['name']:
+                # GCC numbers __tcf_N and clones per unit: the same-named retail copy can belong to
+                # another unit, so try the copies whose names differ only in that number
+                for addr, size in R['T']['fnorm'].get(norm(fn['name']), []):
+                    rb = retail_bytes(R, addr, size)
+                    if (rb is not None and (addr, size) not in cands and size == fn['size']
+                            and masked_eq(rb, fn['code'], fn['mask'])):
+                        bad, unk = check(fn, addr, rb)
+                        if not bad:
+                            st, at, key_at, wrong = 'exact', addr, (addr, size), None
+                            unchecked.update(unk)
+                            break
+            if wrong is not None:
+                at, key_at = wrong[0], wrong[:2]
+                cls = 'wrong_literal' if all(b[1] == 'literal' for b in wrong[2]) else 'wrong_target'
+            elif st != 'exact' and best is not None:
+                at, key_at = best[0], best[:2]
+                cls = ('sizediff_' if best[1] != fn['size'] else '') + classify(fn['code'], best[2])
+        found = None
+        if wrong is not None:
+            found = True
+        elif st != 'exact' and not a.no_search:
+            found = bool(find_all(R['text'], fn['code'], fn['mask'], limit=1))
+        row = dict(obj=os.path.basename(o), name=fn['name'], size=fn['size'], section=fn['section'],
+                   status=st, cls=cls, retail=hex(at) if at else None,
+                   conf=R['conf'].get(key_at) if key_at else None,
+                   found=True if st == 'exact' else found)
+        if wrong is not None:
+            row['targets'] = [dict(off=hex(k), kind=kind, ours=ours, retail=ret, basis=basis)
+                              for k, kind, ours, ret, basis in wrong[2]]
+        rows.append(row)
     if a.json:
         json.dump(rows, open(a.json, 'w'), indent=0)
 
@@ -255,6 +722,24 @@ def main():
     print(f"objects funcs={len(rows)} named_in_retail={len(named)} "
           f"exact={len(ex)} ({pct(len(ex), len(named)):.1f}%) bytes {eb}/{nb} ({pct(eb, nb):.1f}%) | "
           f"found_anywhere={len(anyf)}/{len(rows)} ({pct(len(anyf), len(rows)):.1f}%)")
+    if copies['differing']:
+        print(f"COMDAT copies: {copies['differing']} global functions differ between objects; "
+              + (f"{copies['linked']} resolved to the copy {linked} kept ({copies['changed']} not the first copy)"
+                 if linked else f'first copy matched ({linked_note}; pass --linked <our .so> to use the copy '
+                                f'our link kept)'))
+    if a.check_targets:
+        wt = [r for r in named if r['cls'] == 'wrong_target']
+        print(f"target check: wrong_target={len(wt)} (masked bytes exact, a call/data target differs; "
+              f"listed in --json 'targets'); undecided fields in exact functions: "
+              + (', '.join(f'{k} {r} {n}' for (k, r), n in unchecked.most_common()) or 'none'))
+    else:
+        print('target check: off (--no-check-targets; masked-exact counts as exact)')
+    if a.check_literals:
+        wl = [r for r in named if r['cls'] == 'wrong_literal']
+        print(f"literal check: wrong_literal={len(wl)} (code and targets exact, a string or constant differs; "
+              f"listed in --json 'targets')")
+    else:
+        print('literal check: off (--no-check-literals; strings and constants not compared)')
     retail_funcs = {v for lst in R['names'].values() for v in lst}
     rb = sum(s for _, s in retail_funcs)
     print(f"retail funcs={len(retail_funcs)} bytes={rb}; exact-matched retail bytes={eb} ({pct(eb, rb):.1f}%)")
