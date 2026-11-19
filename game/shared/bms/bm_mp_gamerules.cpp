@@ -41,6 +41,7 @@ extern void BlackMesa_Relationship_Init( void );
 extern ConVar fraglimit;
 extern ConVar mp_timelimit;
 extern ConVar tv_delaymapchange;
+extern ConVar sv_gravity;
 
 ConVar bm_multiplayer_fall_protection( "bm_multiplayer_fall_protection", "1.5", FCVAR_GAMEDLL|FCVAR_REPLICATED );
 ConVar bm_multiplayer_persistent_scores( "bm_multiplayer_persistent_scores", "1", FCVAR_GAMEDLL );
@@ -321,7 +322,45 @@ void CBM_MP_GameRules::SaveTeamComposition( void )
 
 const char *CBM_MP_GameRules::SetDefaultPlayerTeam( CBasePlayer *pPlayer )
 {
-	return BaseClass::SetDefaultPlayerTeam( pPlayer );
+	int iTeam = TEAM_UNASSIGNED;
+
+	if ( !pPlayer->IsBot() )
+	{
+		CBlackMesaPlayer *pBMPlayer = ToBlackMesaPlayer( pPlayer );
+		if ( pBMPlayer )
+		{
+			pBMPlayer->m_bHoldingUse = true;
+		}
+
+		if ( sv_preserve_teams.GetBool() )
+		{
+			for ( int i = 0; i < ARRAYSIZE( g_sPreviousTeams ); i++ )
+			{
+				if ( g_sPreviousTeams[i].m_nSteamID == pPlayer->GetSteamIDAsUInt64() )
+				{
+					iTeam = g_sPreviousTeams[i].m_iTeam;
+					DevMsg( "RESTORING team %i for player %i !\n", iTeam, g_sPreviousTeams[i].m_nSteamID );
+					break;
+				}
+			}
+		}
+
+		if ( iTeam == TEAM_UNASSIGNED )
+		{
+			iTeam = TEAM_SPECTATOR;
+			engine->ClientCommand( pPlayer->edict(), "spawnchooseteam" );
+		}
+	}
+
+	pPlayer->ChangeTeam( iTeam, false, true );
+
+	CTeam *pTeam = GetGlobalTeam( iTeam );
+	if ( pTeam )
+	{
+		Msg( "Player \"%s\" joined team %s\n", pPlayer->GetPlayerName(), pTeam->GetName() );
+	}
+
+	return GetIndexedTeamName( iTeam );
 }
 
 void CBM_MP_GameRules::ClientSettingsChanged( CBasePlayer *pPlayer )
@@ -573,6 +612,7 @@ void CBM_MP_GameRules::State_Transition( EBM_MP_GameRulesStates newState )
 
 void CBM_MP_GameRules::OnFragLimitChanged( void )
 {
+	m_nFragLimit = Max( 0, fraglimit.GetInt() );
 }
 
 void CBM_MP_GameRules::SetTeamSwapOnNewRound( bool bSwap )
@@ -711,19 +751,94 @@ bool CBM_MP_GameRules::ShouldIgnoreEntityOnCleanup( CBaseEntity *pEnt ) const
 
 bool CBM_MP_GameRules::FPlayerCanRespawn( CBasePlayer *pPlayer )
 {
+	if ( g_fGameOver )
+		return false;
+
+	CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
+	if ( !pState )
+		return false;
+
+	if ( pState->IsInIntermission() )
+		return false;
+
+	if ( pPlayer->GetTeamNumber() == TEAM_INVALID || pPlayer->GetTeamNumber() == TEAM_SPECTATOR )
+		return false;
+
 	return BaseClass::FPlayerCanRespawn( pPlayer );
 }
 
 void CBM_MP_GameRules::OnFragLimitReached( void )
 {
-	if ( m_nCurrentStateId == BM_MP_STATE_ROUND )
+	if ( GetCurrentState() == BM_MP_STATE_ROUND )
 	{
-		State_Transition( BM_MP_STATE_INTERMISSION );
+		CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
+		if ( !pState->IsInIntermission() )
+		{
+			State_Transition( (EBM_MP_GameRulesStates)m_pCurrentState->GetNextState() );
+		}
 	}
 }
 
 void CBM_MP_GameRules::UpdateTimeAnnouncements( void )
 {
+	if ( !m_pCurrentState )
+		return;
+
+	if ( m_nCurrentStateId == BM_MP_STATE_ROUND && !IsGameUnderTimeLimit() )
+		return;
+
+	int nTimeLeft = 0;
+	CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
+	if ( pState )
+	{
+		nTimeLeft = (int)pState->GetRemainingTime();
+	}
+
+	if ( m_nLastTimeAnnouncement == nTimeLeft )
+		return;
+
+	CBlackMesaKillStreaks::StreakSounds sound;
+	switch ( nTimeLeft )
+	{
+	case 900:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_15MINUTES;
+		break;
+	case 600:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_10MINUTES;
+		break;
+	case 300:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_5MINUTES;
+		break;
+	case 60:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_1MINUTE;
+		break;
+	case 30:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_30SECONDS;
+		break;
+	case 10:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_10SECONDS;
+		break;
+	case 5:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_5SECONDS;
+		break;
+	case 4:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_4SECONDS;
+		break;
+	case 3:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_3SECONDS;
+		break;
+	case 2:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_2SECONDS;
+		break;
+	case 1:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_1SECOND;
+		break;
+	default:
+		return;
+	}
+
+	BlackMesaKillStreaksSystem()->FireTeamSound( TEAM_ANY, sound );
+	m_nLastTimeAnnouncement = nTimeLeft;
 }
 
 void CBM_MP_GameRules::ClearReconnectionInformation( void )
@@ -817,6 +932,36 @@ bool CBM_MP_GameRules::ExecuteCfgFile( const char *pszFile )
 
 void CBM_MP_GameRules::TriggerEndOfTheRoundAnnouncements( void )
 {
+	PlayerPlacements_t placements;
+	GetPlayerPlacements( placements );
+
+	for ( int i = 0; i < placements.Count(); i++ )
+	{
+		const playerPlacementScore_t &score = placements[i];
+		if ( score.m_iPlacement >= 3 )
+		{
+			BlackMesaKillStreaksSystem()->FireSoundForSinglePlayer( score.m_iPlayerIndex, CBlackMesaKillStreaks::STREAK_GAME_LOSE );
+		}
+		else if ( score.m_bTied )
+		{
+			BlackMesaKillStreaksSystem()->FireSoundForSinglePlayer( score.m_iPlayerIndex, CBlackMesaKillStreaks::STREAK_GAME_DRAW );
+		}
+		else
+		{
+			switch ( score.m_iPlacement )
+			{
+			case 0:
+				BlackMesaKillStreaksSystem()->FireSoundForSinglePlayer( score.m_iPlayerIndex, CBlackMesaKillStreaks::STREAK_PLACEMENT_FIRST );
+				break;
+			case 1:
+				BlackMesaKillStreaksSystem()->FireSoundForSinglePlayer( score.m_iPlayerIndex, CBlackMesaKillStreaks::STREAK_PLACEMENT_SECOND );
+				break;
+			case 2:
+				BlackMesaKillStreaksSystem()->FireSoundForSinglePlayer( score.m_iPlayerIndex, CBlackMesaKillStreaks::STREAK_PLACEMENT_THIRD );
+				break;
+			}
+		}
+	}
 }
 
 void CBM_MP_GameRules::GetPlayerPlacements( PlayerPlacements_t &placements )
@@ -1046,6 +1191,25 @@ SSpawnPointProperties *CBM_MP_GameRules::FindSpawnSpot( const SpawnPointList_t &
 
 void CBM_MP_GameRules::InitHUD( CBasePlayer *pPlayer )
 {
+	CBlackMesaPlayer *pBMPlayer = ToBlackMesaPlayer( pPlayer );
+	uint64 nSteamID = pBMPlayer->GetSteamIDAsUInt64();
+	if ( nSteamID )
+	{
+		unsigned short i = m_ReconnectionInfo.Find( nSteamID );
+		if ( i != m_ReconnectionInfo.InvalidIndex() )
+		{
+			PlayerReconnectionInfo info = m_ReconnectionInfo[i];
+			if ( bm_multiplayer_persistent_scores.GetBool() )
+			{
+				pBMPlayer->ResetScores();
+				pBMPlayer->IncrementFragCount( (int)info.m_flFrags );
+				pBMPlayer->IncrementDeathCount( (int)info.m_flDeaths );
+			}
+
+			m_ReconnectionInfo.Remove( nSteamID );
+		}
+	}
+
 	BaseClass::InitHUD( pPlayer );
 }
 
@@ -1064,6 +1228,15 @@ void CBM_MP_GameRules::ClientDisconnected( edict_t *pClient )
 				info.m_flDeaths = pPlayer->DeathCount();
 				m_ReconnectionInfo.Insert( nSteamID, info );
 			}
+
+			for ( int i = 1; i < gpGlobals->maxClients; i++ )
+			{
+				CBlackMesaPlayer *pOther = ToBlackMesaPlayer( UTIL_PlayerByIndex( i ) );
+				if ( pOther && pOther != pPlayer && pOther->IsConnected() )
+				{
+					pOther->RemoveDominationIndex( static_cast< CBlackMesaPlayer * >( pPlayer ) );
+				}
+			}
 		}
 	}
 
@@ -1072,6 +1245,23 @@ void CBM_MP_GameRules::ClientDisconnected( edict_t *pClient )
 
 void CBM_MP_GameRules::Activate( void )
 {
+	if ( sv_gravity.GetFloat() != 800.0f )
+	{
+		sv_gravity.SetValue( 800 );
+	}
+
+	char szCfgFile[2048];
+	V_sprintf_safe( szCfgFile, "%s.cfg\n", STRING( gpGlobals->mapname ) );
+
+	CreateDefaultTeams();
+
+	CBaseEntity *pEnt = NULL;
+	while ( ( pEnt = gEntList.FindEntityByClassname( pEnt, "info_observer_menu" ) ) != NULL )
+	{
+		DispatchSpawn( pEnt );
+	}
+
+	State_Transition( BM_MP_STATE_WARMUP );
 }
 
 void CBM_MP_GameRules::OnStateEnter( EBM_MP_GameRulesStates state )
