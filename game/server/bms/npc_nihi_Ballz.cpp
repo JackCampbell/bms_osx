@@ -736,7 +736,9 @@ void CNihiBallz::MyThink( void )
 		{
 			float flInterval = 0.01f;
 			SetNextThink( gpGlobals->curtime + flInterval );
-			SetAbsOrigin( GetAbsOrigin() + myParams.m_vecVelocity * myParams.m_fVelocityTime * flInterval );
+			Vector vecOrigin = GetAbsOrigin();
+			vecOrigin += myParams.m_vecVelocity * myParams.m_fVelocityTime * flInterval;
+			SetAbsOrigin( vecOrigin );
 			m_fMyRadius += 0.0028f;
 			return;
 		}
