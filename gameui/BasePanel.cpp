@@ -60,6 +60,9 @@ using namespace vgui;
 #include "BenchmarkDialog.h"
 #include "LoadCommentaryDialog.h"
 #include "ControllerDialog.h"
+#include "AddonDialog.h"
+#include "CharacterDialog.h"
+#include "bms_steamoverlay.h"
 #include "BonusMapsDatabase.h"
 #include "engine/IEngineSound.h"
 #include "bitbuf.h"
@@ -1899,6 +1902,18 @@ void CBasePanel::RunMenuCommand(const char *command)
 	{
 		OnOpenNewGameDialog();
 	}
+	else if ( !Q_stricmp( command, "OpenCharacterDialog" ) )
+	{
+		OnOpenCharacterDialog();
+	}
+	else if ( !Q_stricmp( command, "OpenWorkshopDialog" ) )
+	{
+		OnOpenWorkshopDialog();
+	}
+	else if ( !Q_stricmp( command, "OpenAddonDialog" ) )
+	{
+		OnOpenAddonDialog();
+	}
 	else if ( !Q_stricmp( command, "OpenLoadGameDialog" ) )
 	{
 		if ( !GameUI().IsConsoleUI() )
@@ -2200,6 +2215,10 @@ void CBasePanel::RunMenuCommand(const char *command)
 #error
 #endif
 		}
+	}
+	else if ( !Q_stricmp( command, "OpenReportPlayerDialog" ) )
+	{
+		OnOpenReportPlayerDialog();
 	}
 	else
 	{
@@ -2976,6 +2995,48 @@ void CBasePanel::OnOpenDisconnectConfirmationDialog()
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+void CBasePanel::OnOpenCharacterDialog()
+{
+	if ( !m_hCharacterDialog.Get() )
+	{
+		m_hCharacterDialog = new CCharacterDialog( this );
+		PositionDialog( m_hCharacterDialog );
+	}
+	m_hCharacterDialog->Activate();
+}
+
+void CBasePanel::OnOpenWorkshopDialog()
+{
+	if ( !BMS_IsSteamOverlayAvailable() )
+		return;
+
+	EUniverse eUniverse = BMS_GetSteamUniverse();
+	if ( eUniverse == k_EUniverseInvalid )
+		return;
+
+	const char *pszPrefix = ( eUniverse == k_EUniverseBeta ) ? "beta" : "www";
+	char szURL[MAX_PATH];
+	V_snprintf( szURL, sizeof( szURL ), "http://%s.steamcommunity.com/workshop/browse?appid=%d", pszPrefix, steamapicontext->SteamUtils()->GetAppID() );
+	steamapicontext->SteamFriends()->ActivateGameOverlayToWebPage( szURL );
+}
+
+void CBasePanel::OnOpenAddonDialog()
+{
+	if ( !m_hAddonDialog.Get() )
+	{
+		m_hAddonDialog = new CAddonDialog( this );
+		PositionDialog( m_hAddonDialog );
+	}
+	m_hAddonDialog->Activate();
+}
+
+void CBasePanel::OnOpenModsDialog()
+{
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
 void CBasePanel::OnOpenNewGameDialog(const char *chapter )
 {
 	if ( !m_hNewGameDialog.Get() )
@@ -3238,6 +3299,16 @@ void CBasePanel::OnOpenAchievementsDialog()
 		PositionDialog(m_hAchievementsDialog);
 	}
 	m_hAchievementsDialog->Activate();
+}
+
+void CBasePanel::OnOpenReportPlayerDialog()
+{
+	if ( !m_hReportPlayerDialog.Get() )
+	{
+		m_hReportPlayerDialog = new CReportPlayerDialog( this );
+		PositionDialog( m_hReportPlayerDialog );
+	}
+	m_hReportPlayerDialog->Activate();
 }
 
 //=============================================================================
