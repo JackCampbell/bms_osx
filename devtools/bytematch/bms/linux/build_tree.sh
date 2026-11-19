@@ -52,6 +52,7 @@ docker run --rm --platform linux/amd64 --cpus "${CPUS:-4}" --name "${CNAME:-${CO
   "${MOUNTS[@]}" \
   -v "$HERE/build_in_image.sh":/build_in_image.sh:ro \
   -v "$HERE/image_env.sh":/image_env.sh:ro \
+  -v "$HERE/tu_flags.mk":/tu_flags.mk:ro \
   -e VAR="$VAR" -e JOBS="$JOBS" -e TARGET="$TARGET" -e ARCH="$ARCH" -e EXTRA="$EXTRA" -e STD="$STD" \
   "$IMAGE" bash /build_in_image.sh > "$V/logs/build.log" 2>&1 || true
 awk -F'\t' 'BEGIN{printf "%-34s %-6s %3s %5s %5s %-7s %5s\n","project","config","rc","objs","fail","output","secs"}
