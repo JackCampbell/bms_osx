@@ -791,25 +791,25 @@ public:
 
 	void AwardPitfallAchievement()
 	{
-		if ( m_fShoveAttackPitFallTimeLimit <= gpGlobals->curtime )
-			return;
-
-		IAchievementMgr *pMgr = engine->GetAchievementMgr();
-		if ( pMgr )
+		if ( m_fShoveAttackPitFallTimeLimit > gpGlobals->curtime )
 		{
-			CAchievementMgr *pAchievementMgr = dynamic_cast<CAchievementMgr *>( pMgr );
-			if ( pAchievementMgr )
+			IAchievementMgr *pMgr = engine->GetAchievementMgr();
+			if ( pMgr )
 			{
-				CBaseAchievement *pAchievement = pAchievementMgr->GetAchievementByID( 38 );
-				const char *pszMapName = STRING( gpGlobals->mapname );
-				if ( !V_strncmp( pAchievement->GetMapNameFilter(), pszMapName, strlen( pszMapName ) ) )
+				CAchievementMgr *pAchievementMgr = dynamic_cast<CAchievementMgr *>( pMgr );
+				if ( pAchievementMgr )
 				{
-					pAchievementMgr->OnAchievementEvent( 38, 1 );
+					CBaseAchievement *pAchievement = pAchievementMgr->GetAchievementByID( 38 );
+					const char *pszMapName = STRING( gpGlobals->mapname );
+					if ( !V_strncmp( pAchievement->GetMapNameFilter(), pszMapName, strlen( pszMapName ) ) )
+					{
+						pAchievementMgr->OnAchievementEvent( 38, 1 );
+					}
 				}
 			}
-		}
 
-		m_fShoveAttackPitFallTimeLimit = 0;
+			m_fShoveAttackPitFallTimeLimit = 0;
+		}
 	}
 
 private:
@@ -4712,7 +4712,49 @@ int CNPC_Gonarch::SelectScheduleFinalArena3()
 
 int CNPC_Gonarch::SelectScheduleMapBCliff()
 {
-	return 0;
+	myParams.bDisableTheDisablingOfHeavyDmgInterruptDisable = true;
+
+	if ( m_iDeathTaunt != 1 )
+	{
+		if ( HasCondition( COND_ENEMY_DEAD ) || UTIL_GetLocalPlayer()->IsDead() )
+		{
+			if ( IsCurSchedule( SCHED_GONARCH_ROAR ) )
+				return SCHED_GONARCH_TAUNT;
+			return SCHED_GONARCH_ROAR;
+		}
+	}
+
+	if ( !HasCondition( COND_SEE_PLAYER ) )
+		return SCHED_GONARCH_IDLE_NOLOOP;
+
+	if ( HasCondition( COND_GONARCH_ROAR_QUICK ) )
+		return SCHED_GONARCH_ROAR_QUICK;
+
+	if ( HasCondition( COND_GONARCH_FLINCH ) )
+	{
+		if ( gpGlobals->curtime > m_flNextHeavyFlinchTime || RandomInt( 1, 100 ) < 50 )
+		{
+			m_flNextHeavyFlinchTime = gpGlobals->curtime + sk_gonarch_flinch_cooldown.GetFloat();
+			return SCHED_GONARCH_PHYSICS_DAMAGE_HEAVY;
+		}
+
+		if ( gpGlobals->curtime > m_flNextRoarTime || RandomInt( 1, 100 ) < 40 )
+		{
+			m_flNextRoarTime = gpGlobals->curtime + sk_gonarch_flinch_quick_cooldown.GetFloat();
+			return SCHED_GONARCH_PHYSICS_DAMAGE_HEAVY_QUICK;
+		}
+	}
+
+	if ( HasCondition( COND_GONARCH_TAUNT ) )
+	{
+		ClearCondition( COND_GONARCH_TAUNT );
+		return SCHED_GONARCH_TAUNT;
+	}
+
+	if ( HasCondition( COND_GONARCH_SPIT ) )
+		return SCHED_GONARCH_SPIT_MORTAR_QUICK;
+
+	return SCHED_ESTABLISH_LINE_OF_FIRE;
 }
 
 int CNPC_Gonarch::SelectScheduleHealingIsland( bool bForceCover )
@@ -5285,7 +5327,89 @@ int CNPC_Gonarch::SelectScheduleMapCChase()
 
 int CNPC_Gonarch::SelectScheduleMapACaveRun()
 {
-	return 0;
+	ClearCondition( COND_GONARCH_SHOULD_ATTACK_MAPA_CAVES );
+
+	if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
+		return SCHED_GONARCH_MELEE_ATTACK1;
+
+	if ( m_hChaseTargetGonACave && !IsCurSchedule( SCHED_GONARCH_CHASE_MAPA_CAVES ) )
+		return SCHED_GONARCH_CHASE_MAPA_CAVES;
+
+	if ( IsCurSchedule( SCHED_GONARCH_CHASE_ENEMY ) || IsCurSchedule( SCHED_GONARCH_CHASE_ENEMY_TOLERANCE ) || IsCurSchedule( SCHED_GONARCH_CHASE_ENEMY_AFTER_QUICK_ROAR ) )
+		myParams.bDisableTheDisablingOfHeavyDmgInterruptDisable = true;
+	else
+		myParams.bDisableTheDisablingOfHeavyDmgInterruptDisable = false;
+
+	if ( m_iDeathTaunt != 1 )
+	{
+		if ( HasCondition( COND_ENEMY_DEAD ) || UTIL_GetLocalPlayer()->IsDead() )
+		{
+			m_iDeathTaunt = 2;
+			return SCHED_GONARCH_TAUNT;
+		}
+	}
+
+	int iWeights[GON_ATK_COUNT];
+	for ( int i = 0; i < GON_ATK_COUNT; i++ )
+	{
+		iWeights[i] = 0;
+	}
+
+	if ( m_NPCState == NPC_STATE_COMBAT && GetEnemy() )
+	{
+		if ( HasCondition( COND_GONARCH_CAN_SUMMON ) && myParams.m_iUnknown08 != GON_ATK_SUMMON )
+		{
+			iWeights[GON_ATK_SUMMON] += 100;
+		}
+
+		iWeights[GON_ATK_BALLSPIT] += 350;
+		iWeights[GON_ATK_SPIT] += 200;
+	}
+
+	int iCumulative[GON_ATK_COUNT];
+	int nTotal = 0;
+	for ( int i = 0; i < GON_ATK_COUNT; i++ )
+	{
+		nTotal += iWeights[i];
+		iCumulative[i] = nTotal;
+	}
+
+	int nRandom = RandomInt( 0, nTotal );
+	for ( int i = 0; i < GON_ATK_COUNT; i++ )
+	{
+		if ( nRandom < iCumulative[i] )
+		{
+			myParams.m_iUnknown08 = i;
+
+			switch ( i )
+			{
+			case GON_ATK_SUMMON:
+				return SCHED_GONARCH_SUMMON;
+
+			case GON_ATK_SPIT:
+				{
+					static int staticTEmp = 0;
+					staticTEmp++;
+				}
+				return SCHED_GONARCH_SPIT_MORTAR_QUICK;
+
+			case GON_ATK_4:
+				return SCHED_GONARCH_MELEE_ATTACK1;
+
+			case GON_ATK_BALLSPIT:
+				return SCHED_GONARCH_SPIT_BALLSACK;
+
+			case GON_ATK_SHOCKWAVE:
+				return SCHED_GONARCH_SHOCK_WAVE;
+
+			default:
+				return SCHED_GONARCH_CHASE_MAPA_CAVES;
+			}
+		}
+	}
+
+	myParams.m_iUnknown08 = -1;
+	return SCHED_GONARCH_CHASE_MAPA_CAVES;
 }
 
 bool CNPC_Gonarch::CNavigator::GetStoppingPath( CAI_WaypointList *pClippedWaypoints )
@@ -5485,6 +5609,92 @@ bool CNPC_Gonarch::CalculateBallSpitLocation2( int iAttachment, CBaseEntity *pTa
 	vecSpitStart = vecStart;
 	vecSpitTarget = vecTarget;
 	vecSpitVelocity = VecCheckThrow( this, vecSpitStart + Vector( 0, 0, 10 ), vecSpitTarget, 1000.0f, UTIL_ScaleForGravity( 800 ), &mins, &maxs );
+
+	if ( vecSpitVelocity == vec3_origin )
+		return false;
+
+	return true;
+}
+
+bool CNPC_Gonarch::CalculateBallWaveLocation( int iAttachment, CBaseEntity *pTarget, Vector &vecSpitStart, Vector &vecSpitTarget, Vector &vecSpitVelocity )
+{
+	Vector vecStart = GetAbsOrigin();
+	Vector vecAttachment;
+	QAngle angAttachment;
+	if ( GetAttachment( iAttachment, vecAttachment, angAttachment ) )
+	{
+		vecStart = vecAttachment;
+	}
+	else
+	{
+		vecStart.z += 180.0f;
+	}
+
+	static Vector mins( -1, -1, -1 );
+	static Vector maxs( 1, 1, 1 );
+
+	float flSpeed = sk_gonarch_ballspitwave_speed.GetFloat();
+
+	float flHeight;
+	if ( myParams.m_flEnemyDist >= 3000 )
+	{
+		flHeight = clamp( myParams.m_flEnemyDist - 2200.0f, 0.0f, 2200.0f ) * 0.2f + 300.0f;
+	}
+	else
+	{
+		float flExtra = clamp( myParams.m_flEnemyDist - 1000.0f, 0.0f, 2100.0f );
+		flHeight = ( myParams.m_flEnemyDist >= sk_gonarch_ballspit_cone_change_dist.GetFloat() ? 35.0f : 50.0f ) + flExtra * 0.15f;
+	}
+
+	Vector vecTarget = pTarget->GetAbsOrigin();
+	if ( sk_gonarch_ballspit_prediction.GetBool() && RandomInt( 0, 100 ) < sk_gonarch_ballspit_prediction_chance.GetInt() )
+	{
+		float flPredictionTime = sk_gonarch_ballspit_prediction_time.GetFloat();
+		Vector vecVelocity = pTarget->GetAbsVelocity();
+		vecVelocity.z = 0;
+		vecTarget += vecVelocity * sk_gonarch_ballspit_prediction_time.GetFloat();
+	}
+
+	vecSpitStart = vecStart;
+	vecSpitTarget = vecTarget;
+	vecSpitTarget.z += flHeight;
+	vecSpitVelocity = VecCheckThrow( this, vecSpitStart, vecSpitTarget, flSpeed, UTIL_ScaleForGravity( 10 ), &mins, &maxs );
+
+	if ( vecSpitVelocity == vec3_origin )
+		return false;
+
+	return true;
+}
+
+bool CNPC_Gonarch::CalculateBallWaveLocation2( int iAttachment, CBaseEntity *pTarget, Vector &vecSpitStart, Vector &vecSpitTarget, Vector &vecSpitVelocity )
+{
+	Vector vecStart = GetAbsOrigin();
+	Vector vecAttachment;
+	QAngle angAttachment;
+	if ( GetAttachment( iAttachment, vecAttachment, angAttachment ) )
+	{
+		vecStart = vecAttachment;
+	}
+	else
+	{
+		vecStart.z += 180.0f;
+	}
+
+	static Vector mins( -1, -1, -1 );
+	static Vector maxs( 1, 1, 1 );
+
+	Vector vecTarget = pTarget->GetAbsOrigin();
+	if ( sk_gonarch_ballspit_prediction.GetBool() && RandomInt( 0, 100 ) < sk_gonarch_ballspit_prediction_chance.GetInt() )
+	{
+		float flPredictionTime = sk_gonarch_ballspit_prediction_time.GetFloat();
+		Vector vecVelocity = pTarget->GetAbsVelocity();
+		vecVelocity.z = 0;
+		vecTarget += vecVelocity * sk_gonarch_ballspit_prediction_time.GetFloat();
+	}
+
+	vecSpitStart = vecStart;
+	vecSpitTarget = vecTarget;
+	vecSpitVelocity = VecCheckThrow( this, vecSpitStart + Vector( 0, 0, 10 ), vecSpitTarget, 1000.0f, UTIL_ScaleForGravity( 400 ), &mins, &maxs );
 
 	if ( vecSpitVelocity == vec3_origin )
 		return false;
@@ -5985,7 +6195,20 @@ void CNPC_Gonarch::Shove( void )
 		return;
 	}
 
-	float damage = ( pTarget->IsPlayer() ) ? sk_gonarch_dmg_shove.GetFloat() : 250;
+	float damage = sk_gonarch_dmg_shove.GetFloat();
+	bool bPlayerDamage = ( damage != 250 && pTarget->IsPlayer() );
+
+	if ( m_tGSState == GONARCHSTATE_CHASE_MAPC && pTarget->IsPlayer() )
+		damage = sk_gonarch_dmg_shove_mapC_chase.GetFloat();
+
+	if ( m_tGSState == GONARCHSTATE_PHASE2_CHASEMAP && pTarget->IsPlayer() )
+		damage = sk_gonarch_dmg_shove_mapB_chase.GetFloat();
+
+	if ( m_tGSState == GONARCHSTATE_GONA_RUN_TO_CAVE && pTarget->IsPlayer() )
+		damage = sk_gonarch_dmg_shove_mapa_caves_chase.GetFloat();
+
+	if ( pTarget->IsPlayer() && RandomInt( 0, 100 ) < 60 )
+		SetCondition( COND_GONARCH_TAUNT );
 
 	// If the target's still inside the shove cone, ensure we hit him	
 	Vector vecForward, vecEnd;
@@ -5994,7 +6217,7 @@ void CNPC_Gonarch::Shove( void )
   	Vector2D v2LOS = ( pTarget->WorldSpaceCenter() - WorldSpaceCenter() ).AsVector2D();
   	Vector2DNormalize(v2LOS);
   	float flDot	= DotProduct2D (v2LOS, vecForward.AsVector2D() );
-	if ( flDistSqr < (GONARCH_MELEE1_RANGE*GONARCH_MELEE1_RANGE) && flDot >= GONARCH_MELEE1_CONE )
+	if ( flDot >= GONARCH_MELEE1_CONE && flDistSqr < (GONARCH_MELEE1_RANGE*GONARCH_MELEE1_RANGE) )
 	{
 		vecEnd = pTarget->WorldSpaceCenter();
 	}
@@ -6013,7 +6236,7 @@ void CNPC_Gonarch::Shove( void )
 	pHurt = tr.m_pEnt;
 
 	// Knock things around
-	ImpactShock( tr.endpos, 100.0f, 250.0f );
+	ImpactShock( tr.endpos, 150.0f, 250.0f );
 
 	if ( pHurt )
 	{
@@ -6023,41 +6246,47 @@ void CNPC_Gonarch::Shove( void )
 		// Generate enough force to make a 75kg guy move away at 600 in/sec
 		Vector vecForce = traceDir * ImpulseScale( 75, 600 );
 		CTakeDamageInfo info( this, this, vecForce, tr.endpos, damage, DMG_CLUB );
-		pHurt->TakeDamage( info );
 
 		m_hShoveTarget = NULL;
 
-		EmitSound( "NPC_Gonarch.Shove" );
+		EmitSound( "NPC_Gonarch.HitHard" );
 
 		// If the player, throw him around
 		if ( pHurt->IsPlayer() )
 		{
-			//Punch the view
-			pHurt->ViewPunch( QAngle(20,0,-20) );
-			
-			//Shake the screen
-			UTIL_ScreenShake( pHurt->GetAbsOrigin(), 100.0, 1.5, 1.0, 2, SHAKE_START );
+			SetNextAttack( gpGlobals->curtime + 0.1f );
+
+			Vector forward, up;
+			if ( ( m_tGSState == GONARCHSTATE_PHASE1_MAPA || m_tGSState == GONARCHSTATE_CUSTOM_AI ) || m_tGSState == GONARCHSTATE_FINAL_ARENA )
+			{
+				//Punch the view
+				pHurt->ViewPunch( UTIL_QAngleFromConVar( sk_gonarch_viewpunch_shove ) );
+
+				//Shake the screen
+				UTIL_ScreenShake( pHurt->GetAbsOrigin(), 100.0, 1.5, 1.0, 2, SHAKE_START );
+
+				AngleVectors( GetLocalAngles(), &forward, NULL, &up );
+				pHurt->ApplyAbsVelocityImpulse( forward * 440 + up * 360 );
+			}
+			else
+			{
+				//Punch the view
+				pHurt->ViewPunch( UTIL_QAngleFromConVar( sk_gonarch_viewpunch_shove_nerfed ) );
+
+				//Shake the screen
+				UTIL_ScreenShake( pHurt->GetAbsOrigin(), 75.0, 1.5, 1.0, 2, SHAKE_START );
+
+				AngleVectors( GetLocalAngles(), &forward, NULL, &up );
+				pHurt->ApplyAbsVelocityImpulse( forward * 220 + up * 180 );
+			}
 
 			//Red damage indicator
 			color32 red = {128,0,0,128};
 			UTIL_ScreenFade( pHurt, red, 1.0f, 0.1f, FFADE_IN );
-
-			Vector forward, up;
-			AngleVectors( GetLocalAngles(), &forward, NULL, &up );
-			pHurt->ApplyAbsVelocityImpulse( forward * 400 + up * 150 );
-
-
 		}	
 		else
 		{
-			CBaseCombatCharacter *pVictim = ToBaseCombatCharacter( pHurt );
-			
-			if ( pVictim )
-			{
-
-				// FIXME: This causes NPCs that are not physically motivated to hop into the air strangely -- jdw
-				// pVictim->ApplyAbsVelocityImpulse( BodyDirection2D() * 400 + Vector( 0, 0, 250 ) );
-			}
+			SetNextAttack( gpGlobals->curtime + 0.1f );
 
 			m_hShoveTarget = NULL;
 		}
