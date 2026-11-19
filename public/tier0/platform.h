@@ -159,6 +159,8 @@
 	#error
 #endif
 
+#define IsPlatformOSX() IsOSX()
+
 typedef unsigned char uint8;
 typedef signed char int8;
 

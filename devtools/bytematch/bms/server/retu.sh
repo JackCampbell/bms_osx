@@ -22,7 +22,7 @@ for tu in "$@"; do
   tu=$(basename "$tu")
   line=$(grep -E "^echo \"---- $tu ----\"" "$LOG" | head -1 | sed -E 's/^echo "[^"]*"; //')
   [ -z "$line" ] && { echo "no command for $tu" >&2; exit 1; }
-  line=$(echo "$line" | sed -E "s#\./obj_[A-Za-z0-9_]+#./obj_$NEW#; s#obj_[A-Za-z0-9_]+/#obj_$NEW/#g")
+  line=$(echo "$line" | sed -E "s#\./obj_[A-Za-z0-9_-]+#./obj_$NEW#; s#obj_[A-Za-z0-9_-]+/#obj_$NEW/#g")
   echo "cd /workspace/src/game/server && $line" >> "$cmds"
   objs+=("$SRC/game/server/obj_$NEW/${tu%.*}.o"); bobjs+=("$SRC/game/server/obj_$BASE/${tu%.*}.o")
 done

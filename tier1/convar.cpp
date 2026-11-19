@@ -648,21 +648,6 @@ ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags /* = 0 *
 	Create( pName, pDefaultValue, flags );
 }
 
-ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags, const char *pHelpString )
-{
-	Create( pName, pDefaultValue, flags, pHelpString );
-}
-
-ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags, const char *pHelpString, bool bMin, float fMin, bool bMax, float fMax )
-{
-	Create( pName, pDefaultValue, flags, pHelpString, bMin, fMin, bMax, fMax );
-}
-
-ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags, const char *pHelpString, FnChangeCallback_t callback )
-{
-	Create( pName, pDefaultValue, flags, pHelpString, false, 0.0, false, 0.0, false, 0.0, false, 0.0, callback );
-}
-
 ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags, const char *pHelpString, bool bMin, float fMin, bool bMax, float fMax, FnChangeCallback_t callback )
 {
 	Create( pName, pDefaultValue, flags, pHelpString, bMin, fMin, bMax, fMax, false, 0.0, false, 0.0, callback );
@@ -677,6 +662,21 @@ ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags, const c
 //-----------------------------------------------------------------------------
 // Destructor
 //-----------------------------------------------------------------------------
+ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags, const char *pHelpString, FnChangeCallback_t callback )
+{
+	Create( pName, pDefaultValue, flags, pHelpString, false, 0.0, false, 0.0, false, 0.0, false, 0.0, callback );
+}
+
+ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags, const char *pHelpString )
+{
+	Create( pName, pDefaultValue, flags, pHelpString );
+}
+
+ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags, const char *pHelpString, bool bMin, float fMin, bool bMax, float fMax )
+{
+	Create( pName, pDefaultValue, flags, pHelpString, bMin, fMin, bMax, fMax );
+}
+
 ConVar::~ConVar( void )
 {
 	if ( m_Value.m_pszString )
@@ -692,7 +692,7 @@ ConVar::~ConVar( void )
 //-----------------------------------------------------------------------------
 static inline float XorFloat( float flValue, const ConVar *pVar )
 {
-	uint32 nValue = *(uint32 *)&flValue ^ (uint32)pVar;
+	int nValue = *(int *)&flValue ^ (int)pVar;
 	return *(float *)&nValue;
 }
 
@@ -791,7 +791,7 @@ bool ConVar::InternalSetVectorFromString( const char *value )
 	bool bVector = false;
 	if ( IsFlagSet( FCVAR_VECTOR | FCVAR_VECTOR_ANGLES ) )
 	{
-		Vector vecValue;
+		float vecValue[3];
 		int nCount = sscanf( value, "%f %f %f", &vecValue[0], &vecValue[1], &vecValue[2] );
 		if ( nCount == 1 )
 		{
@@ -800,10 +800,14 @@ bool ConVar::InternalSetVectorFromString( const char *value )
 		else
 		{
 			vecValue[2] = 0.0f;
-			if ( nCount != 2 )
+			switch ( nCount )
 			{
+			case 2:
+				break;
+			default:
 				vecValue[1] = 0.0f;
 				vecValue[0] = 0.0f;
+				break;
 			}
 		}
 
@@ -825,62 +829,6 @@ bool ConVar::InternalSetVectorFromString( const char *value )
 	}
 
 	return bVector;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-// Input  : *value - 
-//-----------------------------------------------------------------------------
-void ConVar::InternalSetValue( const char *value )
-{
-	if ( IsFlagSet( FCVAR_MATERIAL_THREAD_MASK ) )
-	{
-		if ( g_pCVar && !g_pCVar->IsMaterialThreadSetAllowed() )
-		{
-			g_pCVar->QueueMaterialThreadSetValue( this, value );
-			return;
-		}
-	}
-
-	char  tempVal[ 32 ];
-	char  *val;
-
-	Assert(m_pParent == this); // Only valid for root convars.
-
-	CVValue_t oldValue = CVValue_t();
-	oldValue.m_fValue = XorFloat( m_Value.m_fValue, this );
-	oldValue.m_nValue = XorInt( m_Value.m_nValue, this );
-
-	val = (char *)value;
-	if ( !val )
-		val = "";
-
-	if ( !InternalSetVectorFromString( value ) )
-	{
-		double dNewValue = V_atod( value );
-		float fNewValue = dNewValue;
-		if ( !IsFinite( fNewValue ) )
-		{
-			Warning( "Warning:  %s = '%s' is infinite, clamping value.\n", GetName(), value );
-			dNewValue = fNewValue = FLT_MAX;
-		}
-
-		if ( ClampValue( fNewValue ) )
-		{
-			dNewValue = fNewValue;
-			V_snprintf( tempVal,sizeof(tempVal), "%f", dNewValue );
-			val = tempVal;
-		}
-
-		// Redetermine value
-		m_Value.m_fValue = XorFloat( fNewValue, this );
-		m_Value.m_nValue = XorInt( ( int )( dNewValue ), this );
-	}
-
-	if ( !( m_nFlags & FCVAR_NEVER_AS_STRING ) )
-	{
-		ChangeStringValue( val, oldValue );
-	}
 }
 
 //-----------------------------------------------------------------------------
@@ -984,6 +932,58 @@ bool ConVar::ClampValue( float& value )
 
 //-----------------------------------------------------------------------------
 // Purpose: 
+// Input  : &value - 
+//-----------------------------------------------------------------------------
+void ConVar::InternalSetVectorValue( const Vector &value )
+{
+	if ( XorFloat( m_Value.m_vecValue.x, this ) == value.x &&
+		 XorFloat( m_Value.m_vecValue.y, this ) == value.y &&
+		 XorFloat( m_Value.m_vecValue.z, this ) == value.z )
+		return;
+
+	if ( IsFlagSet( FCVAR_MATERIAL_THREAD_MASK ) )
+	{
+		if ( g_pCVar && !g_pCVar->IsMaterialThreadSetAllowed() )
+		{
+			g_pCVar->QueueMaterialThreadSetValue( this, value );
+			return;
+		}
+	}
+
+	Assert( m_pParent == this ); // Only valid for root convars.
+
+	// Check bounds
+	Vector vecNewValue = value;
+	ClampValue( vecNewValue.x );
+	ClampValue( vecNewValue.y );
+	ClampValue( vecNewValue.z );
+
+	// Redetermine value
+	CVValue_t oldValue = CVValue_t();
+	oldValue.m_vecValue.x = XorFloat( m_Value.m_vecValue.x, this );
+	oldValue.m_vecValue.y = XorFloat( m_Value.m_vecValue.y, this );
+	oldValue.m_vecValue.z = XorFloat( m_Value.m_vecValue.z, this );
+	m_Value.m_vecValue.x = XorFloat( vecNewValue.x, this );
+	m_Value.m_vecValue.y = XorFloat( vecNewValue.y, this );
+	m_Value.m_vecValue.z = XorFloat( vecNewValue.z, this );
+
+	if ( !( m_nFlags & FCVAR_NEVER_AS_STRING ) )
+	{
+		if ( IsFlagSet( FCVAR_VECTOR_ANGLES ) )
+		{
+			vecNewValue.x = RAD2DEG( asin( vecNewValue.x ) ) * 2.0f;
+			vecNewValue.y = RAD2DEG( asin( vecNewValue.y ) ) * 2.0f;
+			vecNewValue.z = RAD2DEG( asin( vecNewValue.z ) ) * 2.0f;
+		}
+
+		char tempVal[ 32 ];
+		Q_snprintf( tempVal, sizeof( tempVal ), "%f %f %f", vecNewValue.x, vecNewValue.y, vecNewValue.z );
+		ChangeStringValue( tempVal, oldValue );
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
 // Input  : *value - 
 //-----------------------------------------------------------------------------
 void ConVar::InternalSetFloatValue( float fNewValue, bool bForce /*= false */ )
@@ -1071,15 +1071,10 @@ void ConVar::InternalSetIntValue( int nValue )
 
 //-----------------------------------------------------------------------------
 // Purpose: 
-// Input  : &value - 
+// Input  : *value - 
 //-----------------------------------------------------------------------------
-void ConVar::InternalSetVectorValue( const Vector &value )
+void ConVar::InternalSetValue( const char *value )
 {
-	if ( XorFloat( m_Value.m_vecValue.x, this ) == value.x &&
-		 XorFloat( m_Value.m_vecValue.y, this ) == value.y &&
-		 XorFloat( m_Value.m_vecValue.z, this ) == value.z )
-		return;
-
 	if ( IsFlagSet( FCVAR_MATERIAL_THREAD_MASK ) )
 	{
 		if ( g_pCVar && !g_pCVar->IsMaterialThreadSetAllowed() )
@@ -1089,35 +1084,44 @@ void ConVar::InternalSetVectorValue( const Vector &value )
 		}
 	}
 
-	Assert( m_pParent == this ); // Only valid for root convars.
+	char  tempVal[ 32 ];
+	char  *val;
 
-	// Check bounds
-	Vector vecNewValue = value;
-	ClampValue( vecNewValue.x );
-	ClampValue( vecNewValue.y );
-	ClampValue( vecNewValue.z );
+	Assert(m_pParent == this); // Only valid for root convars.
 
-	// Redetermine value
 	CVValue_t oldValue = CVValue_t();
-	oldValue.m_vecValue.x = XorFloat( m_Value.m_vecValue.x, this );
-	oldValue.m_vecValue.y = XorFloat( m_Value.m_vecValue.y, this );
-	oldValue.m_vecValue.z = XorFloat( m_Value.m_vecValue.z, this );
-	m_Value.m_vecValue.x = XorFloat( vecNewValue.x, this );
-	m_Value.m_vecValue.y = XorFloat( vecNewValue.y, this );
-	m_Value.m_vecValue.z = XorFloat( vecNewValue.z, this );
+	oldValue.m_fValue = XorFloat( m_Value.m_fValue, this );
+	oldValue.m_nValue = XorInt( m_Value.m_nValue, this );
+
+	val = (char *)value;
+	if ( !val )
+		val = "";
+
+	if ( !InternalSetVectorFromString( value ) )
+	{
+		double dNewValue = V_atod( value );
+		float fNewValue = dNewValue;
+		if ( !IsFinite( fNewValue ) )
+		{
+			Warning( "Warning:  %s = '%s' is infinite, clamping value.\n", GetName(), value );
+			dNewValue = fNewValue = FLT_MAX;
+		}
+
+		if ( ClampValue( fNewValue ) )
+		{
+			dNewValue = fNewValue;
+			V_snprintf( tempVal,sizeof(tempVal), "%f", dNewValue );
+			val = tempVal;
+		}
+
+		// Redetermine value
+		m_Value.m_fValue = XorFloat( fNewValue, this );
+		m_Value.m_nValue = XorInt( ( int )( dNewValue ), this );
+	}
 
 	if ( !( m_nFlags & FCVAR_NEVER_AS_STRING ) )
 	{
-		if ( IsFlagSet( FCVAR_VECTOR_ANGLES ) )
-		{
-			vecNewValue.x = RAD2DEG( asin( vecNewValue.x ) ) * 2.0f;
-			vecNewValue.y = RAD2DEG( asin( vecNewValue.y ) ) * 2.0f;
-			vecNewValue.z = RAD2DEG( asin( vecNewValue.z ) ) * 2.0f;
-		}
-
-		char tempVal[ 32 ];
-		Q_snprintf( tempVal, sizeof( tempVal ), "%f %f %f", vecNewValue.x, vecNewValue.y, vecNewValue.z );
-		ChangeStringValue( tempVal, oldValue );
+		ChangeStringValue( val, oldValue );
 	}
 }
 
@@ -1158,7 +1162,7 @@ void ConVar::Create( const char *pName, const char *pDefaultValue, int flags /*=
 
 	double dValue = V_atod( m_Value.m_pszString );
 	float fValue = dValue;
-	if ( !IsFinite( dValue ) )
+	if ( !IsFinite( fValue ) )
 	{
 		Warning( "ConVar(%s) defined with infinite float value (%s)\n", pName, m_Value.m_pszString );
 		fValue = FLT_MAX;
