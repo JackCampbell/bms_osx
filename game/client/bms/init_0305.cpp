@@ -188,7 +188,7 @@ void CHudMultiplayer::DrawText( const wchar_t *pText, int nLength, HFont font, c
 
 bool CHudMultiplayer::GetTimerText( wchar_t *pszOut, int &nSeconds )
 {
-	C_BlackMesaPlayer *pPlayer = GetLocalBlackMesaPlayer();
+	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
 	CBM_MP_GameRules *pRules = BlackMesaMPGameRules();
 	pszOut[0] = 0;
 	nSeconds = 0;
