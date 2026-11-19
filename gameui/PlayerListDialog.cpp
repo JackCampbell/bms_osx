@@ -288,7 +288,7 @@ void CReportPlayerDialog::Activate()
 			continue;
 
 		CSteamID steamID( pi.friendsID, 1, steamapicontext->SteamUtils()->GetConnectedUniverse(), k_EAccountTypeIndividual );
-		if ( m_ReportedPlayers.HasElement( steamID ) )
+		if ( m_ReportedPlayers.Find( steamID ) != -1 )
 			continue;
 
 		char szPlayerIndex[32];
@@ -400,7 +400,8 @@ void CReportPlayerDialog::OnItemSelected()
 	}
 
 	KeyValues *pReason = m_pReasonBox->GetActiveItemUserData();
-	m_pReportButton->SetEnabled( bReportable && pReason && pReason->GetInt( "reason" ) > 0 );
+	bool bEnabled = bReportable && pReason && pReason->GetInt( "reason" ) > 0;
+	m_pReportButton->SetEnabled( bEnabled );
 }
 
 //-----------------------------------------------------------------------------
@@ -414,7 +415,8 @@ void CReportPlayerDialog::OnTextChanged( KeyValues *data )
 	{
 		bool bReportable = IsSelectedPlayerReportable();
 		KeyValues *pReason = m_pReasonBox->GetActiveItemUserData();
-		m_pReportButton->SetEnabled( bReportable && pReason && pReason->GetInt( "reason" ) > 0 );
+		bool bEnabled = bReportable && pReason && pReason->GetInt( "reason" ) > 0;
+		m_pReportButton->SetEnabled( bEnabled );
 	}
 }
 
@@ -434,7 +436,7 @@ void CReportPlayerDialog::ReportSelectedPlayer()
 			return;
 
 		CSteamID steamID( pi.friendsID, 1, steamapicontext->SteamUtils()->GetConnectedUniverse(), k_EAccountTypeIndividual );
-		if ( m_ReportedPlayers.HasElement( steamID ) )
+		if ( m_ReportedPlayers.Find( steamID ) != -1 )
 			return;
 
 		m_ReportedPlayers.AddToTail( steamID );

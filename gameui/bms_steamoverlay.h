@@ -12,12 +12,6 @@
 
 #include "steam/steam_api.h"
 
-inline bool BMS_IsSteamOverlayAvailable()
-{
-	return steamapicontext && steamapicontext->SteamUser() && steamapicontext->SteamUtils() && steamapicontext->SteamFriends() &&
-		steamapicontext->SteamUtils()->IsOverlayEnabled();
-}
-
 inline EUniverse BMS_GetSteamUniverse()
 {
 	if ( !steamapicontext || !steamapicontext->SteamUtils() )

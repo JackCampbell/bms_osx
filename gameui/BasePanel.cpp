@@ -3007,7 +3007,7 @@ void CBasePanel::OnOpenCharacterDialog()
 
 void CBasePanel::OnOpenWorkshopDialog()
 {
-	if ( !BMS_IsSteamOverlayAvailable() )
+	if ( !( steamapicontext && steamapicontext->SteamUser() && steamapicontext->SteamUtils() && steamapicontext->SteamFriends() && steamapicontext->SteamUtils()->IsOverlayEnabled() ) )
 		return;
 
 	EUniverse eUniverse = BMS_GetSteamUniverse();
