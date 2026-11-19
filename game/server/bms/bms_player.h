@@ -202,6 +202,7 @@ public:
 	void					NoteWeaponFired( void );
 	void					DoAnimationEvent( PlayerAnimEvent_t event, int nData = 0 );
 	CBlackMesaBaseWeapon	*GetActiveBlackMesaWeapon( void ) const;
+	bool					IsWeaponLowered( void ) const;
 	CBlackMesaViewModel		*GetBlackMesaViewModel( int iViewModel );
 
 	virtual bool			UsesSpawnpointWeapons() const;
