@@ -411,6 +411,7 @@ public:
 
 private:
 	void	SetupRendererCaps();
+	void	UpdateDebugLights();
 	void	SetupDeferredLighting();
 	void	SetupShadowAtlas();
 	void	ComputeShadowSlotRects();

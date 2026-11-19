@@ -350,6 +350,210 @@ static QAngle GetCubeFaceAngles( int nFace )
 	}
 }
 
+void CNewRenderer::SetupRendererCaps()
+{
+	m_Throttled8c6c = Throttle_t( 0.0625f );
+	m_nUnknownd8c74 = 0;
+	m_nUnknownd8c78 = 0;
+	m_Throttled8c7c = Throttle_t( 0.25f );
+	m_pLightPresets = NULL;
+	m_bUnknownd8bc4 = true;
+	memset( &m_GBufferState, 0, sizeof( m_GBufferState ) );
+	m_bUnknown408 = false;
+	m_bUnknown409 = false;
+	m_bUnknown40a = false;
+	m_bLightMeshesReady = false;
+	m_bUnknown40c = ( nr_lights_active.GetInt() == 847 );
+	m_bShadowRenderTargetsReady = false;
+	m_bShadowsEnabled = m_bUnknown40c && ( nr_shadow_active.GetInt() == 666 );
+	m_bUnknown416 = false;
+
+	int nQuality = clamp( nr_lights_quality.GetInt(), 2, 5 );
+	if ( !nr_dev_lights_quality_override.GetBool() )
+	{
+		switch ( nQuality )
+		{
+		case 2:
+			nr_dev_gb_debug_type.SetValue( 3 );
+			nr_dev_gb_quality.SetValue( 0 );
+			nr_dev_lb_quality.SetValue( 0 );
+			break;
+		case 3:
+			nr_dev_gb_debug_type.SetValue( 4 );
+			nr_dev_gb_quality.SetValue( 1 );
+			nr_dev_lb_quality.SetValue( 1 );
+			break;
+		case 4:
+			nr_dev_gb_debug_type.SetValue( 4 );
+			nr_dev_gb_quality.SetValue( 1 );
+			nr_dev_lb_quality.SetValue( 1 );
+			break;
+		case 5:
+			nr_dev_gb_debug_type.SetValue( 4 );
+			nr_dev_gb_quality.SetValue( 1 );
+			nr_dev_lb_quality.SetValue( 1 );
+			break;
+		}
+	}
+
+	int nDebugType = nr_dev_gb_debug_type.GetInt();
+	m_nGBufferQuality = MAX( 0, MIN( nDebugType, 4 ) );
+	int nGBQuality = nr_dev_gb_quality.GetInt();
+	m_nUnknown41c = MAX( 0, MIN( nGBQuality, 2 ) );
+	int nLBQuality = nr_dev_lb_quality.GetInt();
+	m_nUnknown420 = MAX( 0, MIN( nLBQuality, 2 ) );
+
+	int nSecondary = 0;
+	m_bUnknown424 = nr_gbuffer_for_secondary_cams_enabled.GetBool();
+	if ( m_bUnknown424 )
+		nSecondary = nQuality;
+	if ( nQuality == 2 )
+		nSecondary--;
+	if ( nr_gbuffer_for_secondary_cams_quality.GetInt() >= 0 )
+		nSecondary = nr_gbuffer_for_secondary_cams_quality.GetInt();
+
+	switch ( nSecondary )
+	{
+	case 3:
+		m_bUnknown424 = true;
+		m_nSecondaryGBufferQuality = 2;
+		m_nUnknown42c = 0;
+		m_nUnknown430 = 0;
+		break;
+	case 4:
+		m_bUnknown424 = true;
+		m_nSecondaryGBufferQuality = 3;
+		m_nUnknown42c = 1;
+		m_nUnknown430 = 1;
+		break;
+	case 5:
+	case 6:
+		m_bUnknown424 = true;
+		m_nSecondaryGBufferQuality = m_nGBufferQuality;
+		m_nUnknown42c = m_nUnknown41c;
+		m_nUnknown430 = m_nUnknown420;
+		break;
+	default:
+		m_bUnknown424 = true;
+		m_nSecondaryGBufferQuality = 1;
+		m_nUnknown42c = 0;
+		m_nUnknown430 = 0;
+		break;
+	}
+
+	m_bProceduralLights = !nr_lights_procedural_disable_all_lights.GetBool();
+	m_nProceduralLightQuality = nr_lights_procedural_enable_lights_priority_check.GetBool() ? nQuality : INT_MAX;
+
+	m_pLightEnvProxy = NULL;
+	m_pDirLight = NULL;
+
+	newLightPoint_t &point = m_PointLight47c;
+	point.m_vecOrigin.Init( 0.0f, 100.0f, 0.0f );
+	point.m_flRange = 1000.0f;
+	point.m_vecColor.Init( 1.0f, 1.0f, 0.0f );
+	point.m_flMaxDist = 5000.0f;
+	point.m_nUnknown34[1] = 2;
+	point.m_bHasCookie = false;
+	for ( int i = 0; i < 6; i++ )
+	{
+		point.m_bFaceEnabled[i] = true;
+		newLightShadowFace_t &face = point.m_Faces[i];
+		face.m_flParams[1] = nr_shadow_biasdepth.GetFloat();
+		face.m_flParams[2] = nr_shadow_biasslope.GetFloat();
+		face.m_flParams[4] = 1.0f;
+		face.m_flParams[5] = point.m_flRange;
+		face.m_flParams[6] = 90.0f;
+		face.m_vecOrigin = point.m_vecOrigin;
+		face.m_angAngles = GetCubeFaceAngles( i );
+		face.m_nIndex = i;
+		face.m_nShadowType = NEWLIGHT_SHADOW_DYNAMIC;
+		face.m_nShadowRes = NEWLIGHT_SHADOWRES_HIGH;
+		face.m_flShadowRadius = m_flShadowRadiusHigh;
+	}
+
+	newLightSpot_t &spot = m_SpotLightbf8;
+	spot.m_vecOrigin.Init( 0.0f, 100.0f, 0.0f );
+	spot.m_flRange = 1000.0f;
+	spot.m_vecColor.Init( 1.0f, 1.0f, 0.0f );
+	spot.m_flMaxDist = 5000.0f;
+	spot.m_vecDirection.Init( 1.0f, 1.0f, -1.0f );
+	spot.m_flOuterAngle = DEG2RAD( 60.0f );
+	spot.m_flInnerAngle = DEG2RAD( 30.0f );
+	spot.m_flUnknown4c = 2.0f;
+	spot.m_nUnknown60 = 2;
+	spot.m_bHasCookie = false;
+	spot.m_Face.m_flParams[1] = nr_shadow_biasdepth.GetFloat();
+	spot.m_Face.m_flParams[2] = nr_shadow_biasslope.GetFloat();
+	spot.m_Face.m_flParams[4] = 1.0f;
+	spot.m_Face.m_flParams[5] = spot.m_flRange;
+	spot.m_Face.m_nShadowType = NEWLIGHT_SHADOW_DYNAMIC;
+	spot.m_Face.m_nShadowRes = NEWLIGHT_SHADOWRES_HIGH;
+	spot.m_Face.m_nIndex = 6;
+	spot.m_Face.m_flParams[6] = RAD2DEG( spot.m_flOuterAngle );
+	spot.m_Face.m_vecOrigin = spot.m_vecOrigin;
+	spot.m_Face.m_angAngles = vec3_angle;
+	spot.m_Face.m_flShadowRadius = m_flShadowRadiusHigh;
+
+	UpdateDebugLights();
+
+	for ( int i = 0; i < 3; i++ )
+	{
+		m_ShadowSlotRects[i][0].Init( 0.0f, 0.0f, 0.0f, 0.0f );
+	}
+	m_nShadowAtlasWidth = 0;
+	m_nShadowAtlasHeight = 0;
+	memset( m_vecShadowTexelOffset, 0, sizeof( m_vecShadowTexelOffset ) );
+	m_flShadowSlotSize[0] = 0.0f;
+	m_flShadowSlotSize[1] = 0.0f;
+	m_flShadowSlotSize[2] = 0.0f;
+	m_flShadowSlotUV[0] = 0.0f;
+	m_flShadowSlotUV[1] = 0.0f;
+	m_flShadowSlotUV[2] = 0.0f;
+	m_pLightMesh0 = NULL;
+	m_pLightMesh1 = NULL;
+	for ( int i = 0; i < 4; i++ )
+	{
+		m_pPointLightMaterials[i] = NULL;
+		m_pSpotLightMaterials[i] = NULL;
+	}
+	m_pFlashlightMaterial = NULL;
+	m_pLightMesh2 = NULL;
+	m_pDepthCopyMaterial = NULL;
+	m_flShadowRadiusLow = 0.0f;
+	m_flShadowRadiusMedium = 0.0f;
+	m_flShadowRadiusHigh = 0.0f;
+
+	for ( int i = 0; i < NEWRENDERER_MAX_CODE_LIGHTS; i++ )
+	{
+		newCodeLight_Point_t *pLight = &m_CodePointLights[i];
+		pLight->Reset();
+	}
+	for ( int i = 0; i < NEWRENDERER_MAX_CODE_LIGHTS; i++ )
+	{
+		newCodeLight_Spot_t *pLight = &m_CodeSpotLights[i];
+		pLight->Reset();
+	}
+
+	m_bUnknownd8b64 = false;
+	m_bUnknownd8b65 = false;
+	switch ( nr_shadow_quality.GetInt() )
+	{
+	case 2:
+	case 3:
+		m_bUnknownd8b64 = true;
+		m_bUnknownd8b65 = false;
+		break;
+	case 4:
+		m_bUnknownd8b64 = true;
+		m_bUnknownd8b65 = true;
+		break;
+	default:
+		m_bUnknownd8b64 = false;
+		m_bUnknownd8b65 = false;
+		break;
+	}
+}
+
 CNewRenderer::CNewRenderer() : CAutoGameSystem( NULL ),
 	m_bUnknown424( false ), m_bUnknown425( false ), m_bUnknown426( false ), m_bUnknown427( false ),
 	m_Throttled8c6c( 0.0625f ), m_nUnknownd8c74( 0 ), m_nUnknownd8c78( 0 ), m_Throttled8c7c( 0.25f )
