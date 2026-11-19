@@ -20,7 +20,7 @@ CNavArea *CBlackMesaNavMesh::CreateArea( void ) const
 
 CBlackMesaNavMesh::CBlackMesaNavMesh()
 {
-	m_nUpdateIndex = 0;
+	m_attributeArea = NULL;
 }
 
 void CBlackMesaNavMesh::CollectPlayerBaseAreas( CUtlVector< CBlackMesaNavArea * > &areas ) const
