@@ -215,3 +215,11 @@ No undecided patches. `reqscan.py` now also covers `particles/`.
 |---|---|---|---|
 | `tier-particles-attribute-table-struct` | `public/particles/particles.h`, bms-headers-r2 | Their `a74677ba` has retail's layout as six flat arrays. Retail has `CParticleAttributeAddressTable::CopyParticleAttributes(int,int) const` (server_srv 0xbf2260; `MoveParticle` calls it on the three tables), so the tables are CS:GO's struct with its `FORCEINLINE` accessors; the collection accessors become CS:GO's text, plus `GetAttributeMemory`/`GetPrevAttributeMemory` and the `CopyParticleAttributesToPreviousAttributes` declaration. Same layout and same inline code as theirs. | Needed by this lane's `particles.cpp` (`1d6ca55b`). server_srv particles.o 240/243; client.so particle TUs 1077/1082 high-confidence names. |
 | `tier-particle-parse-manifest` | `game/shared/particle_parse.cpp`, bms-server-r2 | Retail defines both `GetParticleManifest` overloads in particles.o (0xbfd690, 0xbfd8b0) and none in particle_parse.o; `particles.cpp` now has them, so the game copy has to go (duplicate definition when server.so/client.so link). `#line 82` keeps the later lines. | particles.o +2 (both exact). |
+
+## Part 9: particles (outgoing request)
+
+`tier-particles-attribute-table-struct` landed (bms-headers-r2 `872f4a76`, merged in `95ff50d4`; identical to this lane's overlay apart from one trailing space).
+
+| Patch (this lane) | Files, owner | Why | Effect (measured with it applied) |
+|---|---|---|---|
+| `tier-particles-m128-write-no-hushasserts` | `public/particles/particles.h`, bms-headers-r2 | `CParticleCollection::GetM128AttributePtrForWrite` wraps its three `Assert`s in `if ( !HushAsserts() )` (TF2/leak text). `HushAsserts` is a real tier0 call in release builds, so every inlined use calls it. CS:GO's accessor has the bare `Assert`s. Ours had 30 `HushAsserts` call sites in the particle objects; retail client.so has 2 in the particle range, both the source-level ones in `builtin_particle_render_ops.cpp` (`C_OP_RenderSpritesTrail::Render` 0x804050, `C_OP_RenderSprites::RenderSpriteCard` 0x80a1c3). | See part 9 in lane-tier.md. |
