@@ -73,7 +73,7 @@ void Shader_BrushEnd( IMatRenderContext *pRenderContext, VMatrix const* brushToW
 #ifdef NEWMESH
 void BuildMSurfaceVertexArrays( worldbrushdata_t *pBrushData, SurfaceHandle_t surfID, float overbright, CVertexBufferBuilder &builder );
 #else
-void BuildMSurfaceVertexArrays( worldbrushdata_t *pBrushData, SurfaceHandle_t surfID, float overbright, CMeshBuilder &builder );
+void BuildMSurfaceVertexArrays( worldbrushdata_t *pBrushData, SurfaceHandle_t surfID, float overbright, CMeshBuilder &builder ); void BuildMSurfaceVertexArraysGBuffer( worldbrushdata_t *pBrushData, SurfaceHandle_t surfID, float overbright, CMeshBuilder &builder );
 #endif
 
 //-----------------------------------------------------------------------------
@@ -577,7 +577,7 @@ void Shader_DisplacementSurface( CWorldRenderList *pRenderList, SurfaceHandle_t 
 //-----------------------------------------------------------------------------
 // Purpose: This draws a single surface using the dynamic mesh
 //-----------------------------------------------------------------------------
-void Shader_DrawSurfaceDynamic( IMatRenderContext *pRenderContext, SurfaceHandle_t surfID, bool bShadowDepth )
+void Shader_DrawSurfaceDynamic( IMatRenderContext *pRenderContext, SurfaceHandle_t surfID )
 {
 	tmZoneFiltered( TELEMETRY_LEVEL0, 50, TMZF_NONE, "%s %d", __FUNCTION__, surfID );
 
@@ -688,6 +688,7 @@ void Shader_DrawSurfaceStatic( SurfaceHandle_t surfID )
 //-----------------------------------------------------------------------------
 static inline void Shader_SetChainLightmapState( IMatRenderContext *pRenderContext, SurfaceHandle_t surfID )
 {
+	VPROF( "Shader_SetChainLightmapState" );
 	if ( g_pMaterialSystemConfig->nFullbright == 1 )
 	{
 		if( MSurf_Flags( surfID ) & SURFDRAW_BUMPLIGHT )
@@ -710,26 +711,42 @@ static inline void Shader_SetChainLightmapState( IMatRenderContext *pRenderConte
 //-----------------------------------------------------------------------------
 // Sets the lightmap + texture to render with
 //-----------------------------------------------------------------------------
-void Shader_SetChainTextureState( IMatRenderContext *pRenderContext, SurfaceHandle_t surfID, IClientEntity* pBaseEntity, bool bShadowDepth )
+IMaterial *Shader_SetChainTextureState( IMatRenderContext *pRenderContext, SurfaceHandle_t surfID, IClientEntity* pBaseEntity, ERenderDepthMode DepthMode )
 {
-	tmZoneFiltered( TELEMETRY_LEVEL0, 50, TMZF_NONE, "%s", __FUNCTION__ );
-
-	if ( bShadowDepth )
+	VPROF( "Shader_SetChainTextureState" );
+	IMaterial *pSurfaceMaterial = MSurf_TexInfo( surfID )->material;
+	if ( DepthMode != DEPTH_MODE_NORMAL && DepthMode != DEPTH_MODE_GBUFFER )
 	{
-		IMaterial *pDrawMaterial = MSurf_TexInfo( surfID )->material;
 		// Select proper override material
-		int nAlphaTest = (int) pDrawMaterial->IsAlphaTested();
-		int nNoCull = (int) pDrawMaterial->IsTwoSided();
-		IMaterial *pDepthWriteMaterial = g_pMaterialDepthWrite[nAlphaTest][nNoCull];
+		int nAlphaTest = (int) pSurfaceMaterial->IsAlphaTested();
+		int nNoCull = (int) pSurfaceMaterial->IsTwoSided();
+
+		IMaterial *pDepthWriteMaterial;
+		if ( DepthMode == DEPTH_MODE_GBUFFER_FAST )
+		{
+			pDepthWriteMaterial = g_pMaterialGBufferFast[ nAlphaTest ][ nNoCull ];
+		}
+		else if ( DepthMode == DEPTH_MODE_GBUFFER_FAST2 )
+		{
+			pDepthWriteMaterial = g_pMaterialGBufferFast2[ nAlphaTest ][ nNoCull ];
+		}
+		else if ( DepthMode == DEPTH_MODE_SSA0 )
+		{
+			pDepthWriteMaterial = g_pMaterialSSAODepthWrite[ nAlphaTest ][ nNoCull ];
+		}
+		else
+		{
+			pDepthWriteMaterial = g_pMaterialDepthWrite[ nAlphaTest ][ nNoCull ];
+		}
 
 		if ( nAlphaTest == 1 )
 		{
 			static unsigned int originalTextureVarCache = 0;
-			IMaterialVar *pOriginalTextureVar = pDrawMaterial->FindVarFast( "$basetexture", &originalTextureVarCache );
+			IMaterialVar *pOriginalTextureVar = pSurfaceMaterial->FindVarFast( "$basetexture", &originalTextureVarCache );
 			static unsigned int originalTextureFrameVarCache = 0;
-			IMaterialVar *pOriginalTextureFrameVar = pDrawMaterial->FindVarFast( "$frame", &originalTextureFrameVarCache );
+			IMaterialVar *pOriginalTextureFrameVar = pSurfaceMaterial->FindVarFast( "$frame", &originalTextureFrameVarCache );
 			static unsigned int originalAlphaRefCache = 0;
-			IMaterialVar *pOriginalAlphaRefVar = pDrawMaterial->FindVarFast( "$AlphaTestReference", &originalAlphaRefCache );
+			IMaterialVar *pOriginalAlphaRefVar = pSurfaceMaterial->FindVarFast( "$AlphaTestReference", &originalAlphaRefCache );
 
 			static unsigned int textureVarCache = 0;
 			IMaterialVar *pTextureVar = pDepthWriteMaterial->FindVarFast( "$basetexture", &textureVarCache );
@@ -737,6 +754,11 @@ void Shader_SetChainTextureState( IMatRenderContext *pRenderContext, SurfaceHand
 			IMaterialVar *pTextureFrameVar = pDepthWriteMaterial->FindVarFast( "$frame", &textureFrameVarCache );
 			static unsigned int alphaRefCache = 0;
 			IMaterialVar *pAlphaRefVar = pDepthWriteMaterial->FindVarFast( "$AlphaTestReference", &alphaRefCache );
+
+			static unsigned int originalTextureTransformCache = 0;
+			IMaterialVar *pOriginalTextureTransformVar = pSurfaceMaterial->FindVarFast( "$basetexturetransform", &originalTextureTransformCache );
+			static unsigned int textureTransformCache = 0;
+			IMaterialVar *pTextureTransformVar = pDepthWriteMaterial->FindVarFast( "$basetexturetransform", &textureTransformCache );
 
 			if( pTextureVar && pOriginalTextureVar )
 			{
@@ -752,45 +774,219 @@ void Shader_SetChainTextureState( IMatRenderContext *pRenderContext, SurfaceHand
 			{
 				pAlphaRefVar->SetFloatValue( pOriginalAlphaRefVar->GetFloatValue() );
 			}
+
+			if( pTextureTransformVar && pOriginalTextureTransformVar )
+			{
+				pTextureTransformVar->SetMatrixValue( pOriginalTextureTransformVar->GetMatrixValue() );
+			}
 		}
 
 		pRenderContext->Bind( pDepthWriteMaterial );
 	}
 	else
 	{
-		pRenderContext->Bind( MSurf_TexInfo( surfID )->material, pBaseEntity ? pBaseEntity->GetClientRenderable() : NULL );
+		pRenderContext->Bind( pSurfaceMaterial, pBaseEntity ? pBaseEntity->GetClientRenderable() : NULL );
 		Shader_SetChainLightmapState( pRenderContext, surfID );
 	}
+	return pSurfaceMaterial;
 }
 
-void Shader_DrawDynamicChain( const CMSurfaceSortList &sortList, const surfacesortgroup_t &group, bool bShadowDepth )
+static byte flatColor[4] = { 255, 255, 255, 255 };
+
+void BuildMSurfaceVertexArraysTextureOnly( worldbrushdata_t *pBrushData, SurfaceHandle_t surfID, CMeshBuilder &builder )
 {
-	tmZoneFiltered( TELEMETRY_LEVEL0, 50, TMZF_NONE, "%s", __FUNCTION__ );
-
-	CMatRenderContextPtr pRenderContext( materials );
-
-	SurfaceHandle_t hSurfID = sortList.GetSurfaceAtHead(group);
-	if ( !IS_SURF_VALID( hSurfID ))
-		return;
-	Shader_SetChainTextureState( pRenderContext, hSurfID, 0, bShadowDepth );
-
-	MSL_FOREACH_SURFACE_IN_GROUP_BEGIN(sortList, group, surfID)
+	int vertCount = MSurf_VertCount(surfID);
+	unsigned short *pVertIndex = &pBrushData->vertindices[MSurf_FirstVertIndex( surfID )];
+	for ( int i = 0; i < vertCount; i++ )
 	{
-		Shader_DrawSurfaceDynamic( pRenderContext, surfID, bShadowDepth );
+		// world-space vertex
+		// output to mesh
+		Vector &vec = pBrushData->vertexes[pVertIndex[i]].position;
+		builder.Position3fv( vec.Base() );
+
+		Vector2D uv;
+		SurfComputeTextureCoordinate( surfID, vec, uv.Base() );
+		builder.TexCoord2fv( 0, uv.Base() );
+
+		builder.Color4ubv( flatColor );
+		builder.AdvanceVertexF<VTX_HAVEPOS | VTX_HAVECOLOR, 1>();
 	}
-	MSL_FOREACH_SURFACE_IN_GROUP_END()
 }
 
-void Shader_DrawChainsDynamic( const CMSurfaceSortList &sortList, int nSortGroup, bool bShadowDepth )
-{
-	tmZoneFiltered( TELEMETRY_LEVEL0, 50, TMZF_NONE, "%s", __FUNCTION__ );
 
+void Shader_AddSurfaceDynamicTextureOnly( CMeshBuilder &meshBuilder, SurfaceHandle_t surfID )
+{
+	int startVert = meshBuilder.VertexCount();
+	worldbrushdata_t *pData = host_state.worldbrush;
+	BuildMSurfaceVertexArraysTextureOnly( pData, surfID, meshBuilder );
+	CIndexBuilder &indexBuilder = meshBuilder;
+	if ( SurfaceHasPrims(surfID) )
+	{
+		mprimitive_t *pPrim = &pData->primitives[MSurf_FirstPrimID( surfID, pData )];
+		Assert(pPrim->vertCount==0);
+		Assert( pPrim->indexCount == ((MSurf_VertCount( surfID ) - 2)*3));
+
+		indexBuilder.FastIndexList( &pData->primindices[pPrim->firstIndex], startVert, pPrim->indexCount );
+	}
+	else
+	{
+		int triangleCount = MSurf_VertCount(surfID)-2;
+		indexBuilder.FastPolygon( startVert, triangleCount );
+	}
+}
+
+void BuildMSurfaceVertexArraysTextureOnlyNormal( worldbrushdata_t *pBrushData, SurfaceHandle_t surfID, CMeshBuilder &builder )
+{
+	int vertCount = MSurf_VertCount(surfID);
+	unsigned short *pVertIndex = &pBrushData->vertindices[MSurf_FirstVertIndex( surfID )];
+	for ( int i = 0; i < vertCount; i++ )
+	{
+		Vector &vec = pBrushData->vertexes[pVertIndex[i]].position;
+		builder.Position3fv( vec.Base() );
+
+		Vector2D uv;
+		SurfComputeTextureCoordinate( surfID, vec, uv.Base() );
+		builder.TexCoord2fv( 0, uv.Base() );
+
+		Vector& normal = pBrushData->vertnormals[ pBrushData->vertnormalindices[MSurf_FirstVertNormal( surfID ) + i] ];
+		builder.Normal3fv( normal.Base() );
+		builder.AdvanceVertexF<VTX_HAVEPOS | VTX_HAVENORMAL, 1>();
+	}
+}
+
+void Shader_AddSurfaceDynamicTextureOnlyNormal( CMeshBuilder &meshBuilder, SurfaceHandle_t surfID )
+{
+	int startVert = meshBuilder.VertexCount();
+	worldbrushdata_t *pData = host_state.worldbrush;
+	BuildMSurfaceVertexArraysTextureOnlyNormal( pData, surfID, meshBuilder );
+	CIndexBuilder &indexBuilder = meshBuilder;
+	if ( SurfaceHasPrims(surfID) )
+	{
+		mprimitive_t *pPrim = &pData->primitives[MSurf_FirstPrimID( surfID, pData )];
+		indexBuilder.FastIndexList( &pData->primindices[pPrim->firstIndex], startVert, pPrim->indexCount );
+	}
+	else
+	{
+		int triangleCount = MSurf_VertCount(surfID)-2;
+		indexBuilder.FastPolygon( startVert, triangleCount );
+	}
+}
+
+void Shader_AddSurfaceDynamicGBuffer( CMeshBuilder &meshBuilder, SurfaceHandle_t surfID )
+{
+	int startVert = meshBuilder.VertexCount();
+	worldbrushdata_t *pData = host_state.worldbrush;
+	BuildMSurfaceVertexArraysGBuffer( pData, surfID, OVERBRIGHT, meshBuilder );
+	CIndexBuilder &indexBuilder = meshBuilder;
+	if ( SurfaceHasPrims(surfID) )
+	{
+		mprimitive_t *pPrim = &pData->primitives[MSurf_FirstPrimID( surfID, pData )];
+		indexBuilder.FastIndexList( &pData->primindices[pPrim->firstIndex], startVert, pPrim->indexCount );
+	}
+	else
+	{
+		int triangleCount = MSurf_VertCount(surfID)-2;
+		indexBuilder.FastPolygon( startVert, triangleCount );
+	}
+}
+
+void Shader_AddSurfaceDynamic( CMeshBuilder &meshBuilder, SurfaceHandle_t surfID )
+{
+	int startVert = meshBuilder.VertexCount();
+	worldbrushdata_t *pData = host_state.worldbrush;
+	BuildMSurfaceVertexArrays( pData, surfID, OVERBRIGHT, meshBuilder );
+	CIndexBuilder &indexBuilder = meshBuilder;
+	if ( SurfaceHasPrims(surfID) )
+	{
+		mprimitive_t *pPrim = &pData->primitives[MSurf_FirstPrimID( surfID, pData )];
+		Assert(pPrim->vertCount==0);
+		Assert( pPrim->indexCount == ((MSurf_VertCount( surfID ) - 2)*3));
+
+		indexBuilder.FastIndexList( &pData->primindices[pPrim->firstIndex], startVert, pPrim->indexCount );
+	}
+	else
+	{
+		int triangleCount = MSurf_VertCount(surfID)-2;
+		indexBuilder.FastPolygon( startVert, triangleCount );
+	}
+}
+
+void Shader_DrawDynamicChain( IMatRenderContext *pRenderContext, const CMSurfaceSortList &sortList, const surfacesortgroup_t &group, ERenderDepthMode DepthMode )
+{
+	VPROF( "Shader_DrawDynamicChain" );
+	SurfaceHandle_t surfID = sortList.GetSurfaceAtHead(group);
+	if ( !IS_SURF_VALID(surfID))
+		return;
+	IMaterial *pDrawMaterial = Shader_SetChainTextureState( pRenderContext, surfID, 0, DepthMode );
+
+	int nMaxIndices  = pRenderContext->GetMaxIndicesToRender();
+	int nMaxVertices = pRenderContext->GetMaxVerticesToRender( pDrawMaterial );
+	int nCurrIndexCount = group.triangleCount*3;
+	int nCurrVertexCount = group.vertexCount;
+	if ( nCurrIndexCount < nMaxIndices && nCurrVertexCount < nMaxVertices )
+	{
+		IMesh *pMesh = pRenderContext->GetDynamicMesh( false );
+		CMeshBuilder meshBuilder;
+		meshBuilder.Begin( pMesh, MATERIAL_TRIANGLES, nCurrVertexCount, nCurrIndexCount );
+		switch ( DepthMode )
+		{
+		case DEPTH_MODE_SHADOW:
+		case DEPTH_MODE_SSA0:
+			MSL_FOREACH_SURFACE_IN_GROUP_BEGIN(sortList, group, surfID)
+			{
+				Shader_AddSurfaceDynamicTextureOnly( meshBuilder, surfID );
+			}
+			MSL_FOREACH_SURFACE_IN_GROUP_END()
+			break;
+
+		case DEPTH_MODE_GBUFFER:
+			MSL_FOREACH_SURFACE_IN_GROUP_BEGIN(sortList, group, surfID)
+			{
+				Shader_AddSurfaceDynamicGBuffer( meshBuilder, surfID );
+			}
+			MSL_FOREACH_SURFACE_IN_GROUP_END()
+			break;
+
+		case DEPTH_MODE_GBUFFER_FAST:
+		case DEPTH_MODE_GBUFFER_FAST2:
+			MSL_FOREACH_SURFACE_IN_GROUP_BEGIN(sortList, group, surfID)
+			{
+				Shader_AddSurfaceDynamicTextureOnlyNormal( meshBuilder, surfID );
+			}
+			MSL_FOREACH_SURFACE_IN_GROUP_END()
+			break;
+
+		default:
+			MSL_FOREACH_SURFACE_IN_GROUP_BEGIN(sortList, group, surfID)
+			{
+				Shader_AddSurfaceDynamic( meshBuilder, surfID );
+			}
+			MSL_FOREACH_SURFACE_IN_GROUP_END()
+			break;
+		}
+		meshBuilder.End();
+		pMesh->Draw();
+	}
+	else
+	{
+		MSL_FOREACH_SURFACE_IN_GROUP_BEGIN(sortList, group, surfID)
+		{
+			Shader_DrawSurfaceDynamic( pRenderContext, surfID );
+		}
+		MSL_FOREACH_SURFACE_IN_GROUP_END()
+	}
+}
+
+void Shader_DrawChainsDynamic( IMatRenderContext *pRenderContext, const CMSurfaceSortList &sortList, int nSortGroup, ERenderDepthMode DepthMode )
+{
+	VPROF( "Shader_DrawChainsDynamic" );
 	MSL_FOREACH_GROUP_BEGIN(sortList, nSortGroup, group )
 	{
-		Shader_DrawDynamicChain( sortList, group, bShadowDepth );
+		Shader_DrawDynamicChain( pRenderContext, sortList, group, DepthMode );
 	}
 	MSL_FOREACH_GROUP_END()
 }
+#line 794
 
 struct vertexformatlist_t
 {
@@ -810,9 +1006,9 @@ struct batchlist_t
 	unsigned short numIndex;
 };
 
-void Shader_DrawChainsStatic( const CMSurfaceSortList &sortList, int nSortGroup, bool bShadowDepth )
+void Shader_DrawChainsStatic( IMatRenderContext *pRenderContext, const CMSurfaceSortList &sortList, int nSortGroup, ERenderDepthMode DepthMode )
 {
-	tmZoneFiltered( TELEMETRY_LEVEL0, 50, TMZF_NONE, "%s", __FUNCTION__ );
+	VPROF( "Shader_DrawChainsStatic" );
 
 	//VPROF("DrawChainsStatic");
 	CUtlVectorFixed<vertexformatlist_t, MAX_VERTEX_FORMAT_CHANGES> meshList;
@@ -831,13 +1027,13 @@ void Shader_DrawChainsStatic( const CMSurfaceSortList &sortList, int nSortGroup,
 	{
 		skipBind = true;
 	}
-
+	bool bDepthOverride = DepthMode == DEPTH_MODE_SHADOW || DepthMode == DEPTH_MODE_SSA0 || DepthMode == DEPTH_MODE_GBUFFER_FAST || DepthMode == DEPTH_MODE_GBUFFER_FAST2;
 	const CUtlVector<surfacesortgroup_t *> &groupList = sortList.GetSortList(nSortGroup);
 	int count = groupList.Count();
 	
 	int i, listIndex = 0;
 
-	CMatRenderContextPtr pRenderContext( materials );
+	bool bBindLightmap = DepthMode == DEPTH_MODE_NORMAL || skipBind;
 
 	//PIXEVENT( pRenderContext, "Shader_DrawChainsStatic" );
 
@@ -934,7 +1130,7 @@ void Shader_DrawChainsStatic( const CMSurfaceSortList &sortList, int nSortGroup,
 
 			MSL_FOREACH_SURFACE_IN_GROUP_BEGIN(sortList, group, surfIDList)
 			{
-				tmZoneFiltered( TELEMETRY_LEVEL0, 50, TMZF_NONE, "BuildIndicesForWorldSurface" );
+				VPROF( "BuildIndicesForWorldSurface" );
 #ifdef NEWMESH
 				BuildIndicesForWorldSurface( indexBufferBuilder, surfIDList, host_state.worldbrush );
 #else
@@ -1007,12 +1203,12 @@ void Shader_DrawChainsStatic( const CMSurfaceSortList &sortList, int nSortGroup,
 				batchlist_t &batch = batchList[b+mesh.firstbatch];
 				IMaterial *pDrawMaterial = materialSortInfoArray[MSurf_MaterialSortID( batch.surfID )].material;
 
-				if ( bShadowDepth )
+				if ( bDepthOverride )
 				{
 					// Select proper override material
 					int nAlphaTest = (int) pDrawMaterial->IsAlphaTested();
 					int nNoCull = (int) pDrawMaterial->IsTwoSided();
-					IMaterial *pDepthWriteMaterial = g_pMaterialDepthWrite[nAlphaTest][nNoCull];
+					IMaterial *pDepthWriteMaterial; switch ( DepthMode ) { case DEPTH_MODE_SSA0: pDepthWriteMaterial = g_pMaterialSSAODepthWrite[nAlphaTest][nNoCull]; break; case DEPTH_MODE_GBUFFER_FAST: case DEPTH_MODE_GBUFFER_FAST2: pDepthWriteMaterial = g_pMaterialGBufferFast[nAlphaTest][nNoCull]; break; default: pDepthWriteMaterial = g_pMaterialDepthWrite[nAlphaTest][nNoCull]; break; }
 
 					if ( nAlphaTest == 1 )
 					{
@@ -1051,7 +1247,7 @@ void Shader_DrawChainsStatic( const CMSurfaceSortList &sortList, int nSortGroup,
 				else
 				{
 					pRenderContext->Bind( pDrawMaterial, NULL );
-						
+					if ( bBindLightmap )
 					if ( skipBind )
 					{
 						if( MSurf_Flags( batch.surfID ) & SURFDRAW_BUMPLIGHT )
@@ -1100,7 +1296,7 @@ void Shader_DrawChainsStatic( const CMSurfaceSortList &sortList, int nSortGroup,
 	}
 	for ( i = 0; i < dynamicGroups.Count(); i++ )
 	{
-		Shader_DrawDynamicChain( sortList, *dynamicGroups[i], bShadowDepth );
+		Shader_DrawDynamicChain( pRenderContext, sortList, *dynamicGroups[i], DepthMode );
 	}
 }
 
@@ -1253,7 +1449,7 @@ static void Shader_DrawChainsWireframe(	const CUtlVector<msurface2_t *> &surface
 			{
 				SurfaceHandle_t surfID = surfaceList[i];
 				Assert( !SurfaceHasDispInfo( surfID ) );
-				Shader_DrawSurfaceDynamic( pRenderContext, surfID, false );
+				Shader_DrawSurfaceDynamic( pRenderContext, surfID );
 			}
 		}
 	}
@@ -1418,7 +1614,7 @@ static void Shader_DrawLuxels( const CUtlVector<msurface2_t *> &surfaceList )
 
 		// Gotta bind the lightmap page so the rendering knows the lightmap scale
 		pRenderContext->BindLightmapPage( materialSortInfoArray[MSurf_MaterialSortID( surfID )].lightmapPageID );
-		Shader_DrawSurfaceDynamic( pRenderContext, surfID, false );
+		Shader_DrawSurfaceDynamic( pRenderContext, surfID );
 	}
 }
 
@@ -1547,13 +1743,13 @@ void Shader_DrawChains( const CWorldRenderList *pRenderList, int nSortGroup, boo
 	{
 		if ( g_VBAllocTracker )
 			g_VBAllocTracker->TrackMeshAllocations( "Shader_DrawChainsStatic" );
-		Shader_DrawChainsStatic( pRenderList->m_SortList, nSortGroup, bShadowDepth );
+		Shader_DrawChainsStatic( pRenderContext, pRenderList->m_SortList, nSortGroup, bShadowDepth ? DEPTH_MODE_SHADOW : DEPTH_MODE_NORMAL );
 	}
 	else
 	{
 		if ( g_VBAllocTracker )
 			g_VBAllocTracker->TrackMeshAllocations( "Shader_DrawChainsDynamic" );
-		Shader_DrawChainsDynamic( pRenderList->m_SortList, nSortGroup, bShadowDepth );
+		Shader_DrawChainsDynamic( pRenderContext, pRenderList->m_SortList, nSortGroup, bShadowDepth ? DEPTH_MODE_SHADOW : DEPTH_MODE_NORMAL );
 	}
 	if ( g_VBAllocTracker )
 		g_VBAllocTracker->TrackMeshAllocations( NULL );
@@ -1566,7 +1762,7 @@ void Shader_DrawChains( const CWorldRenderList *pRenderList, int nSortGroup, boo
 		{
 			pRenderContext->Bind( MSurf_TexInfo( surfID )->material, NULL );
 			Shader_SetChainLightmapState( pRenderContext, surfID );
-			Shader_DrawSurfaceDynamic( pRenderContext, surfID, bShadowDepth );
+			Shader_DrawSurfaceDynamic( pRenderContext, surfID );
 		}
 	}
 #endif
@@ -2008,7 +2204,7 @@ static void Shader_WorldShadowDepthFill( CWorldRenderList *pRenderList, unsigned
 	// Now draw the alpha-tested groups we stored away earlier
 	for ( int i = 0; i < alphatestedGroups.Count(); i++ )
 	{
-		Shader_DrawDynamicChain( sortList, *alphatestedGroups[i], true );
+		Shader_DrawDynamicChain( pRenderContext, sortList, *alphatestedGroups[i], DEPTH_MODE_SHADOW );
 	}
 }
 
@@ -2341,7 +2537,7 @@ void Shader_DrawTranslucentSurfaces( IMatRenderContext *pRenderContext, IWorldRe
 //			NOTE: Since a static vb/dynamic ib IMesh doesn't buffer, we shouldn't use this
 //			since it causes a lock and drawindexedprimitive per surface! (gary)
 //			Shader_DrawSurfaceStatic( surfID );
-			Shader_DrawSurfaceDynamic( pRenderContext, surfID, false );
+			Shader_DrawSurfaceDynamic( pRenderContext, surfID );
 
 //			g_pShadowMgr->ClearShadowRenderList();
 
@@ -3292,7 +3488,7 @@ void R_DrawWorldLists( IMatRenderContext *pRenderContext, IWorldRenderList *pRen
 		{
 			CMatRenderContextPtr pRenderContext( materials );
 			pRenderContext->Bind( g_materialWorldWireframe );
-			Shader_DrawSurfaceDynamic( pRenderContext, g_pDebugSurf, false );
+			Shader_DrawSurfaceDynamic( pRenderContext, g_pDebugSurf );
 		}
 	}
 #endif
@@ -3579,12 +3775,12 @@ void Shader_BrushSurface( SurfaceHandle_t surfID, model_t *model, IClientEntity 
 		IMaterial *pMaterial = MSurf_TexInfo( surfID )->material;
 
 		ModulateMaterial( pMaterial, pOldColor );
-		Shader_SetChainTextureState( pRenderContext, surfID, baseentity, false );
+		Shader_SetChainTextureState( pRenderContext, surfID, baseentity, DEPTH_MODE_NORMAL );
 
 //		NOTE: Since a static vb/dynamic ib IMesh doesn't buffer, we shouldn't use this
 //		since it causes a lock and drawindexedprimitive per surface! (gary)
 //		Shader_DrawSurfaceStatic( surfID );
-		Shader_DrawSurfaceDynamic( pRenderContext, surfID, false );
+		Shader_DrawSurfaceDynamic( pRenderContext, surfID );
 
 		// FIXME: This may cause an unnecessary flush to occur!
 		// Thankfully, this is a rare codepath. I don't think anything uses it now.
