@@ -389,3 +389,4 @@
 0x4c140 _ZN10CUtlVectorIN20CShaderDeviceMgrBase13AdapterInfo_tE10CUtlMemoryIS1_iEED2Ev	# COMDAT order in shaderdevicebase.o (after Reconnect); was unnamed
 0x62240 _ZN10CUtlVectorI19StaticComboRecord_t10CUtlMemoryIS0_iEED2Ev	# COMDAT order in vertexshaderdx8.o; was unnamed
 0x622b0 _ZN10CUtlVectorIPK22ShaderComboSemantics_t10CUtlMemoryIS2_iEED2Ev	# COMDAT order in vertexshaderdx8.o; was StaticComboRecord_t
+0x3e680 _ZN13CShaderAPIDx814SpewBoardStateEv	# empty, after SetLightState in shaderapidx8.o order; was unnamed
