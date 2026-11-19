@@ -603,7 +603,7 @@ bool CBlackMesaPlayer::GetResponseSceneFromConcept( AIConcept_t concept, char *p
 			AddContext( response.GetContext() );
 		}
 
-		V_strncpy( pszScene, response.GetResponsePtr(), nBufSize );
+		V_memcpy( pszScene, response.GetResponsePtr(), nBufSize );
 	}
 
 	return bResult;
