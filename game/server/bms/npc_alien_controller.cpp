@@ -13,6 +13,7 @@
 #include "particle_parse.h"
 #include "movevars_shared.h"
 #include "npc_xort.h"
+#include "bms_basedetenator.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -32,6 +33,10 @@ ConVar sk_controller_random_object_lift_chance( "sk_controller_random_object_lif
 ConVar sk_controller_take_ownership_over_slaves_chance( "sk_controller_take_ownership_over_slaves_chance", "0.25", 0 );
 ConVar sk_controller_maximum_controlled_slaves_count( "sk_controller_maximum_controlled_slaves_count", "4", 0 );
 ConVar sk_controller_wait_for_movement_timeout( "sk_controller_wait_for_movement_timeout", "5.0", 0 );
+
+extern ConVar sk_detenator_energy_max_speed;
+
+#define CONTROLLER_RANDOM( flMin, flMax )	( ( flMin ) + ( ( flMax ) - ( flMin ) ) * rand() / (float)RAND_MAX )
 
 static int ACT_CONTROLLER_ATTACK_HANDS;
 static int ACT_CONTROLLER_ATTACK_HEAD;
@@ -128,6 +133,8 @@ public:
 	void TaskComplete();
 	bool CanTakeOwnershipOverSelectedSlave();
 	void TakeOwnershipOverSelectedSlave();
+	void ShootEnergyBall( const char *pszAttachment, int iBall );
+	void OnBallAttack( int iBall );
 
 	DEFINE_CUSTOM_AI;
 
@@ -152,7 +159,37 @@ private:
 
 void CNPC_AlienController::Spawn()
 {
+	Precache();
+
 	BaseClass::Spawn();
+
+	SetModel( "models/xenians/controller.mdl" );
+	SetSolid( SOLID_BBOX );
+	SetHullType( HULL_WIDE_HUMAN );
+	SetHullSizeNormal();
+	SetDefaultEyeOffset();
+	AddSolidFlags( FSOLID_NOT_STANDABLE );
+	SetBloodColor( BLOOD_COLOR_GREEN );
+	m_iHealth = sk_controller_health.GetFloat();
+	m_flFieldOfView = -0.7f;
+	SetNextAttack( 0 );
+	SetSpeed( 450 );
+	CapabilitiesAdd( bits_CAP_INNATE_RANGE_ATTACK1 | bits_CAP_FRIENDLY_DMG_IMMUNE | bits_CAP_SQUAD | bits_CAP_NO_HIT_SQUADMATES );
+
+	m_HoverSound.AttachTo( this );
+	m_HoverSound.TurnOn();
+
+	m_flFlightWeight[0] = 0;
+	m_flFlightWeight[1] = 0;
+
+	m_BallRegulator[0].SetRestInterval( 2, 2 );
+	m_BallRegulator[1].SetRestInterval( 2, 2 );
+	m_bShootLeftHand = true;
+
+	m_vSavePosition = GetAbsOrigin();
+	CollisionProp()->SetSurroundingBoundsType( USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS );
+
+	NPCInit();
 }
 
 void CNPC_AlienController::Precache()
@@ -462,9 +499,24 @@ void CNPC_AlienController::UpdateAnimations()
 	UpdateMovementGesture( (Activity)ACT_FLYZ, m_flFlightWeight[1] );
 }
 
-void CNPC_AlienController::SetPoses( float const& a0 )
+void CNPC_AlienController::SetPoses( const float &flInterval )
 {
-	BaseClass::SetPoses( a0 );
+	Vector vecVelocity = GetAbsVelocity();
+	VectorNormalize( vecVelocity );
+
+	if ( m_poseMove[0] != -1 )
+	{
+		float flCurrent = GetPoseParameter( m_poseMove[0] );
+		float flDiff = AngleNormalize( AngleDiff( UTIL_VecToPitch( -vecVelocity ), flCurrent - 180.0f ) );
+		SetPoseParameter( m_poseMove[0], clamp( Approach( flCurrent + flDiff, flCurrent, 16.0f ), -180.0f, 180.0f ) );
+	}
+
+	if ( m_poseMove[1] != -1 )
+	{
+		float flCurrent = GetPoseParameter( m_poseMove[1] );
+		float flDiff = AngleNormalize( AngleDiff( UTIL_VecToYaw( vecVelocity ), UTIL_VecToYaw( BodyDirection3D() ) + flCurrent ) );
+		SetPoseParameter( m_poseMove[1], clamp( Approach( flCurrent + flDiff, flCurrent, 16.0f ), -180.0f, 180.0f ) );
+	}
 }
 
 float CNPC_AlienController::GetMaxSpeed()
@@ -576,6 +628,77 @@ void CNPC_AlienController::DestoryMotionController()
 	}
 }
 
+void CNPC_AlienController::ShootEnergyBall( const char *pszAttachment, int iBall )
+{
+	Vector vecSrc;
+	if ( !GetAttachment( pszAttachment, vecSrc ) )
+		return;
+
+	BMDetenatorID iDetenatorID;
+	float flSpin;
+	if ( iBall == 1 )
+	{
+		iDetenatorID = FClassnameIs( this, "npc_alien_controller" ) ? DETENATOR_ELECTRIC_BALL_LARGE : DETENATOR_THUNDERBALL;
+		flSpin = 550.0f;
+	}
+	else
+	{
+		iDetenatorID = DETENATOR_ELECTRIC_BALL;
+		flSpin = 720.0f;
+	}
+
+	Vector vecPredicted, vecEnemyPredicted;
+	UTIL_PredictedPosition( this, 0.35f, &vecPredicted );
+	UTIL_PredictedPosition( GetEnemy(), 0.35f, &vecEnemyPredicted );
+	Vector vecOffset = vecEnemyPredicted - GetEnemy()->GetAbsOrigin();
+	Vector vecTarget = GetEnemy()->BodyTarget( vecPredicted ) + vecOffset;
+
+	Vector vecDir = vecTarget - vecSrc;
+	VectorNormalize( vecDir );
+	vecDir.x += CONTROLLER_RANDOM( -0.0625f, 0.0625f );
+	vecDir.y += CONTROLLER_RANDOM( -0.0625f, 0.0625f );
+	vecDir.z += CONTROLLER_RANDOM( -0.0625f, 0.0625f );
+
+	QAngle angAngles;
+	VectorAngles( vecDir, angAngles );
+
+	Vector vecAngVelocity;
+	vecAngVelocity.x = CONTROLLER_RANDOM( -flSpin, flSpin );
+	vecAngVelocity.y = CONTROLLER_RANDOM( -flSpin, flSpin );
+	vecAngVelocity.z = CONTROLLER_RANDOM( -flSpin, flSpin );
+
+	float flSpeed = MAX( 50.0f, sk_detenator_energy_max_speed.GetFloat() / 16.0f );
+	flSpeed /= ( iBall == 1 ) ? 2.0f : 1.0f;
+	Vector vecVelocity = vecDir * flSpeed;
+
+	CBlackMesaBaseDetonator *pDetonator = CBlackMesaBaseDetonator::Create( iDetenatorID, vecSrc, angAngles, vecVelocity, vecAngVelocity, this );
+	if ( pDetonator )
+	{
+		variant_t value;
+		value.SetEntity( GetEnemy() );
+		pDetonator->AcceptInput( "SetTarget", this, this, value, 0 );
+	}
+}
+
+void CNPC_AlienController::OnBallAttack( int iBall )
+{
+	SetLastAttackTime( gpGlobals->curtime );
+
+	CAI_ShotRegulator &regulator = m_BallRegulator[iBall];
+	regulator.OnFiredWeapon();
+
+	if ( iBall != 1 )
+	{
+		ShootEnergyBall( m_bShootLeftHand ? "handLeft" : "handRight", iBall );
+		m_bShootLeftHand = !m_bShootLeftHand;
+	}
+	else
+	{
+		ShootEnergyBall( "brain", 1 );
+	}
+
+	SetNextAttack( regulator.NextShotTime() );
+}
 bool CNPC_AlienController::ShouldIgnoreCurrentFailedTask()
 {
 	bool bIgnore = false;
