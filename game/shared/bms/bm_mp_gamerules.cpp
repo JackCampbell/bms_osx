@@ -314,7 +314,7 @@ void CBM_MP_GameRules::PlayerKilled( CBasePlayer *pVictim, const CTakeDamageInfo
 	if ( !GetFragLimit() )
 		return;
 
-	if ( CheckFragLimitReached( ToBlackMesaPlayer( pAttacker ) ) )
+	if ( CheckFragLimitReached( static_cast< CBlackMesaPlayer * >( pAttacker ) ) )
 	{
 		OnFragLimitReached();
 	}
@@ -788,11 +788,11 @@ void CBM_MP_GameRules::LevelShutdownPostEntity( void )
 
 CBM_MP_GameRules::~CBM_MP_GameRules()
 {
-	for ( int i = 0; i < BM_MP_SPAWNPOINT_LISTS; i++ )
-	{
-		m_SpawnPoints[i].PurgeAndDeleteElements();
-	}
 }
+
+
+
+
 
 EBM_MP_GameRulesStates CBM_MP_GameRules::GetCurrentState( void ) const
 {
@@ -1187,8 +1187,8 @@ void CBM_MP_GameRules::Activate( void )
 
 	CreateDefaultTeams();
 
-	CBaseEntity *pEnt = NULL;
-	while ( ( pEnt = gEntList.FindEntityByClassname( pEnt, "info_observer_menu" ) ) != NULL )
+
+	for ( CBaseEntity *pEnt = gEntList.FindEntityByClassname( NULL, "info_observer_menu" ); pEnt; pEnt = gEntList.FindEntityByClassname( pEnt, "info_observer_menu" ) )
 	{
 		DispatchSpawn( pEnt );
 	}

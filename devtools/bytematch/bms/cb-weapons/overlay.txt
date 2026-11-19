@@ -1,3 +1,0 @@
-game/server/bms/bms_player.h	cb-weapons request player-ladder (bms-cb-world-r2): GetLadderMove/GetLadderEntity/SetLadderEntity declarations (defined in bms_player_shared.cpp; CHL2GameMovement calls them)
-game/server/bms/bms_player.h	cb-weapons request player-sprint-flashlight (bms-cb-world-r2): CanSprint/StartWalking/StopWalking/GetAnimEyeAngles/CanUseFlashlight/UpdateFlashlightImpulse/GetTeamColor declarations (non-virtual; defined in bms_player_shared.cpp), applied on top of player-ladder
-game/server/bms/bms_player.h	cb-weapons request player-recoil-xyz (bms-cb-world-r2): m_recoilPunchAngles / m_recoilPositionOffset are CNetworkQAngleXYZ / CNetworkVectorXYZ (retail send-prop flag 0x3), applied on top of player-sprint-flashlight

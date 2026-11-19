@@ -622,7 +622,7 @@ CBaseEntity *CBlackMesaPlayer::GetLadderEntity( void )
 
 void CBlackMesaPlayer::SetLadderEntity( CBaseEntity *pLadder )
 {
-	m_hLadder.Set( pLadder );
+	EHANDLE hLadder = pLadder;	if ( hLadder.Get() != m_hLadder.Get() ) m_hLadder.GetForModify() = hLadder;
 }
 
 void CBlackMesaPlayer::DoAnimationEvent( PlayerAnimEvent_t event, int nData )

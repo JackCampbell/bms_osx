@@ -112,18 +112,23 @@ static inline int GetPrimaryAmmoForWeaponID( int iWeaponID )
 	{
 	case WEAPON_357:		return BM_AMMO_357;
 	case WEAPON_CROSSBOW:	return BM_AMMO_BOLT;
-	case WEAPON_FRAG:		return BM_AMMO_GRENADE_FRAG;
 	case WEAPON_GLOCK:		return BM_AMMO_9MM;
 	case WEAPON_GLUON:		return BM_AMMO_ENERGY;
 	case WEAPON_HIVEHAND:	return BM_AMMO_HORNET;
 	case WEAPON_MP5:		return BM_AMMO_9MM;
 	case WEAPON_RPG:		return BM_AMMO_GRENADE_RPG;
-	case WEAPON_SATCHEL:	return BM_AMMO_GRENADE_SATCHEL;
 	case WEAPON_SHOTGUN:	return BM_AMMO_BUCKSHOT;
-	case WEAPON_SNARK:		return BM_AMMO_SNARK;
 	case WEAPON_TAU:		return BM_AMMO_ENERGY;
-	case WEAPON_TRIPMINE:	return BM_AMMO_GRENADE_TRIPMINE;
 	}
+
+	if ( iWeaponID == WEAPON_FRAG )
+		return BM_AMMO_GRENADE_FRAG;
+	if ( iWeaponID == WEAPON_SATCHEL )
+		return BM_AMMO_GRENADE_SATCHEL;
+	if ( iWeaponID == WEAPON_TRIPMINE )
+		return BM_AMMO_GRENADE_TRIPMINE;
+	if ( iWeaponID == WEAPON_SNARK )
+		return BM_AMMO_SNARK;
 
 	return -1;
 }
@@ -138,13 +143,14 @@ static inline int GetSecondaryAmmoForWeaponID( int iWeaponID )
 
 static inline int GetWeaponIDForAmmo( int iAmmo )
 {
-	switch ( iAmmo )
-	{
-	case BM_AMMO_GRENADE_FRAG:		return WEAPON_FRAG;
-	case BM_AMMO_GRENADE_SATCHEL:	return WEAPON_SATCHEL;
-	case BM_AMMO_GRENADE_TRIPMINE:	return WEAPON_TRIPMINE;
-	case BM_AMMO_SNARK:				return WEAPON_SNARK;
-	}
+	if ( iAmmo == BM_AMMO_GRENADE_FRAG )
+		return WEAPON_FRAG;
+	if ( iAmmo == BM_AMMO_GRENADE_SATCHEL )
+		return WEAPON_SATCHEL;
+	if ( iAmmo == BM_AMMO_GRENADE_TRIPMINE )
+		return WEAPON_TRIPMINE;
+	if ( iAmmo == BM_AMMO_SNARK )
+		return WEAPON_SNARK;
 
 	return -1;
 }

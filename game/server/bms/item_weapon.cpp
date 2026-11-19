@@ -276,8 +276,12 @@ public:
 
 	virtual void DoRespawn( void )
 	{
+		m_takedamage = DAMAGE_YES;
+		int iHealth = sk_item_weapon_snark_hive_health.GetInt();
+		m_iMaxHealth = iHealth;
+		m_iHealth = iHealth;
+
 		BaseClass::DoRespawn();
-		Spawn();
 	}
 
 	virtual int		GetItemID( void ) const;
