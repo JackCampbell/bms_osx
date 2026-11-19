@@ -324,11 +324,13 @@ bool CDynamicXenGruntPod::KeyValue( const char *szKeyName, const char *szValue )
 	{
 		NetworkStateChanged( &m_bEnablePodLight );
 	}
-	else if ( FStrEq( szKeyName, "EnablePodShadows" ) )
+
+	if ( FStrEq( szKeyName, "EnablePodShadows" ) )
 	{
 		NetworkStateChanged( &m_bEnableShadows );
 	}
-	else if ( FStrEq( szKeyName, "PodLightColor" ) )
+
+	if ( FStrEq( szKeyName, "PodLightColor" ) )
 	{
 		NetworkStateChanged( &m_PodLightColor32 );
 	}
@@ -347,11 +349,13 @@ bool CXenGruntPod::KeyValue( const char *szKeyName, const char *szValue )
 	{
 		NetworkStateChanged( &m_bEnablePodLight );
 	}
-	else if ( FStrEq( szKeyName, "EnablePodShadows" ) )
+
+	if ( FStrEq( szKeyName, "EnablePodShadows" ) )
 	{
 		NetworkStateChanged( &m_bEnableShadows );
 	}
-	else if ( FStrEq( szKeyName, "PodLightColor" ) )
+
+	if ( FStrEq( szKeyName, "PodLightColor" ) )
 	{
 		NetworkStateChanged( &m_PodLightColor32 );
 	}
