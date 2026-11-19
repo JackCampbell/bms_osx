@@ -65,15 +65,15 @@ private:
 	{
 		C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
 		Color clr;
-		if ( pPlayer )
-		{
-			pPlayer->GetTeamColor( clr );
-			m_cTextFGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cTextFGColor.a() );
-			m_cTextBGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cTextBGColor.a() );
-			m_cNormalTextFGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cNormalTextFGColor.a() );
-			m_cNormalBrightTextFGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cNormalBrightTextFGColor.a() );
-			m_cNormalTextBGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cNormalTextBGColor.a() );
-		}
+		if ( !pPlayer )
+			return;
+
+		pPlayer->GetTeamColor( clr );
+		m_cTextFGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cTextFGColor.a() );
+		m_cTextBGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cTextBGColor.a() );
+		m_cNormalTextFGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cNormalTextFGColor.a() );
+		m_cNormalBrightTextFGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cNormalBrightTextFGColor.a() );
+		m_cNormalTextBGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cNormalTextBGColor.a() );
 	}
 
 	void UpdateArmor( int nArmor )
@@ -176,15 +176,8 @@ void CHudArmor::OnThink()
 {
 	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
 
-	int nArmor = 0;
-	if ( pPlayer )
-	{
-		int nValue = pPlayer->GetArmorValue();
-		if ( nValue >= 0 )
-		{
-			nArmor = nValue;
-		}
-	}
+	int nArmor = pPlayer ? pPlayer->GetArmorValue() : 0;
+	nArmor = Max( nArmor, 0 );
 
 	if ( m_iArmor == nArmor )
 		return;
