@@ -1008,7 +1008,7 @@ void UTIL_ScreenFadeWrite( const ScreenFade_t &fade, CBaseEntity *pEntity )
 {
 	if ( !pEntity || !pEntity->IsNetClient() )
 		return;
-
+	if ( ((CBasePlayer *)pEntity)->ShouldThrottleUserMessage( "Fade" ) ) return;
 	CSingleUserRecipientFilter user( (CBasePlayer *)pEntity );
 	user.MakeReliable();
 

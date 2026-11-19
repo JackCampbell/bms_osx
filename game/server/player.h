@@ -785,6 +785,10 @@ public:
 	//----------------------------
 	// Steam handling
 	bool		GetSteamID( CSteamID *pID );
+
+	void		StartUserMessageThrottling( const char **ppszMessages, int nMessageCount );
+	void		FinishUserMessageThrottling();
+	bool		ShouldThrottleUserMessage( const char *pszMessage );
 	uint64		GetSteamIDAsUInt64( void );
 #endif
 

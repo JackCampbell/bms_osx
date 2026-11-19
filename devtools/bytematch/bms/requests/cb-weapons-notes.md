@@ -174,3 +174,46 @@ Retail `CRagdollProp` is 0xc30 bytes (ours 0xc2c). Retail's datadesc has
 the member before `m_ragdoll`; the matching `DEFINE_KEYFIELD( m_iszMimicName, FIELD_STRING,
 "MimicName" )` belongs in physics_prop_ragdoll.cpp's datadesc (position not checked).
 With it, item_healthkit.cpp's `CItem_HealthKitRagdoll` factory functions become exact.
+
+## bms-cb-world: `cb-weapons-player-spawn.patch` (game/server/bms/bms_player.h) — round 4
+
+Every earlier `cb-weapons-*` overlay request has landed (bms-server-r2, bms-cb-world-r2 3f595298). New:
+
+- Retail `+0x1310` is a float spawn time: `CBlackMesaPlayer::GetSpawnTime() const` returns it (x87 load of a float) and
+  `SharedSpawn` stores `gpGlobals->curtime` there. Our header has `int m_iLastKillStreak` at that offset; nothing uses it.
+  The patch renames it `float m_flSpawnTime`.
+- `UsesSpawnpointWeapons()`/`SetUsesSpawnpointWeapons(bool)` read and write a bool at `+0x1501` (padding after
+  `m_bHoldingUse` at `+0x1500`, before `m_persistentData` at `+0x1504`): `bool m_bUsesSpawnpointWeapons`.
+- Retail defines these in the class body (they are `bms_player_shared.cpp` tail COMDATs): `GetExpresser`,
+  `GetMultiplayerExpresser`, `GetSpawnTime`, `UsesSpawnpointWeapons`, `SetUsesSpawnpointWeapons`, `GetMaxBattery`
+  (100), `GetAutoBalanceScore`, `ModeWantsSpectatorGUI` (true), `SuspendUse`, and the four pain/drown sound getters.
+  `bms_player_shared.cpp` defines them out of line until the header has in-class bodies.
+- Declarations retail has that `bms_player_shared.cpp` will need: `CanSprint() const`, `StartWalking()`,
+  `StopWalking()`, `GetAnimEyeAngles()`, `GetLadderMove()`, `GetLadderEntity()`, `SetLadderEntity( CBaseEntity* )`,
+  `CanUseFlashlight() const`, `UpdateFlashlightImpulse()`, `GetTeamColor( Color& )`.
+
+## bms-server-r2: `CBasePlayer::StartUserMessageThrottling( const char **, int )` / `FinishUserMessageThrottling()`
+
+Crowbar added these to `CBasePlayer` (retail 0xa6d1d0 / 0xa6a870; not in SDK MP or the CS:GO tree).
+`CBlackMesaPlayer::ItemPostFrame` throttles `"Fade"` and `"Damage"` around `BaseClass::ItemPostFrame()` with a scope
+object whose destructor calls `FinishUserMessageThrottling`. Our `ItemPostFrame` omits it until the base has them.
+Landed in bms-server-r2 b67e8b94; `ItemPostFrame` now uses a file-local `CUserMessageThrottleScope` (bms-cb-weapons-r3).
+
+## bms-cb-world-r2: `CBlackMesaPlayerAnimState` now has a header (`game/shared/bms/bm_playeranimstate.h`)
+
+- `bms_player.cpp` declares a two-method stub of the class (around `SetupBones`); replace it with
+  `#include "bm_playeranimstate.h"` (the class is standalone, sizeof 0xa8, retail vtable dtor/TranslateActivity/
+  SelectWeightedSequence/RestartMainSequence; `GetRenderAngles` and `Update` are ordinary non-virtual members).
+- Black Mesa numbers the player anim events differently from the shared `PlayerAnimEvent_t`; the header lists them as
+  `BM_PLAYERANIMEVENT_*`. The flinch call in `CBlackMesaPlayer::OnTakeDamage_Alive`-area code passes event 6, which is
+  `BM_PLAYERANIMEVENT_CUSTOM_GESTURE` (restarts the custom gesture slot with the activity in `nData`).
+- `bms_player_shared.cpp` (this lane) now creates the anim state in the constructor
+  (`new CBlackMesaPlayerAnimState( this )` then `UseClientSideAnimation()`, as retail) and releases it in the destructor.
+
+## bms-cb-world-r2: `s_pBlackMesaCrateSpewManager` (server link blocker from `item_crate.cpp`)
+
+Retail has a global `IBlackMesaCrateSpewManager *s_pBlackMesaCrateSpewManager` (0xf98af4, `.data`, statically
+initialised to `&s_BlackMesaCrateSpewManager`, 0x184d580). `CItem_Crate::KeyValue( "scriptpreset" )` calls
+`GetCrateSpew` through it. Please define it in `cratespewmanager.cpp` after `s_BlackMesaCrateSpewManager` and add
+`extern IBlackMesaCrateSpewManager *s_pBlackMesaCrateSpewManager;` to `cratespewmanager.h`; `item_crate.cpp`
+declares the extern locally until then.
