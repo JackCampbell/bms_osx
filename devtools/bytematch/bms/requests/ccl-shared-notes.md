@@ -59,3 +59,12 @@ The client game-rules vtables now match retail without placeholder padding: the 
 slots 60/61 (`Virtual_29a0b0/0c0`) and makes `GetPlayerPlacements` shared (slot 64). Probe: C_BM_MP_Teamplay_GameRules
 has retail's 68 slots, `GetTeamColor` at 65. Please drop `ccl-world-a-mp-gamerules-client-vtable.r2.patch` (its
 `UnknownClientVirtual59` would add a 69th slot on top of these) and apply the Status patch locally until it lands.
+
+## bms-ccl-npc-weapons and bms-ccl-world-a-r2: client TUs that stopped compiling (bms-ccl-shared session 5)
+
+On bms-ccl-shared 52d6dd22 (bms-client-r2 5dbaf649, bms-ccl-world-a-r2 f7893d8c and bms-cb-weapons-r3 7eec0b2c
+merged), `bms_weapon_base.h` no longer brings in `c_bms_player.h`, so `weapon_headcrab.cpp` (line 50) and
+`weapon_hivehand.cpp` (line 85) fail with an incomplete `C_BlackMesaPlayer`; te_bullet had the same problem and now
+includes `c_bms_player.h` in its client block (with `#line` to keep the server's lines). `c_bms_player.cpp` needs
+world-a's own `ccl-world-a-player-client-r2.patch` (m_ModulationColors, BecomeRagdollOnClient( SClientRagdollParams & ))
+until bms-client-r2 takes it.
