@@ -89,6 +89,7 @@ engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
 | cb-npc3-headers-networkarray-noconstruct (bms-cb-npc3 2881cc90, blob e5652e0e) | applied (44) | server_srv +6 -0 on the five affected TUs, plus the requester's +2; retail client has no loop either |
 | engine-netmessages-signonstate-mapname (bms-engine-r3 worktree, uncommitted) | applied (45) | engine_srv +11 -0 on its seven TUs, header alone |
 | engine-cdll-int-slots-154-158 (bms-engine-r3 worktree, uncommitted) | applied with CS:GO names (45) | engine half in `requests/headers-cdll-slots-154-158-engine.patch` |
+| ccl-npc-weapons-notes.md session 7: nihi shield +0x24 (bms-ccl-npc-weapons 69bcc1c6) | applied (46) | `Vector4D m_vecParams`; layout unchanged |
 
 ### CSoundParameters is 176 bytes
 
@@ -681,6 +682,19 @@ const` (`host_state.worldbrush->numleafwaterdata != 0`), 158 `const char
 `requests/headers-cdll-slots-154-158-engine.patch`; with it
 `cdll_engine_int.o` (engine.so) compiles and both bodies are
 instruction-identical to retail (0x2d9aa0, 0x2d9ad0).
+
+### 46. `GPU_NIHI_SHIELD_DATA_t::m_vecParams`
+
+bms-ccl-npc-weapons (69bcc1c6, requests/ccl-npc-weapons-notes.md session 7):
+the field at +0x24 (`int m_nData0[3]; float m_flData1;`) is a float4 like its
+neighbours. The prop shield writes its absolute origin there and the front
+shield its fire colour, and both shaders (`nihishield`,
+`nihi_vortex_shield`) upload the block from `m_vecData0` as 23 float4
+constants. Now one `Vector4D m_vecParams` (name ours). Same size and offset;
+the later arrays keep their names because bms-render-r2 reads
+`m_vecData3[0]`. The only code that used the old members is the requester's
+`reinterpret_cast< Vector4D & >( state.m_nData0 )` in `c_npc_nihi_Shield.cpp`,
+which becomes `state.m_vecParams`.
 
 ## Not done
 

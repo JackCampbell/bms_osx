@@ -1258,8 +1258,7 @@ struct GPU_NIHI_SHIELD_DATA_t
 	bool bSkipImpactPoints;
 	Vector4D m_vecData0;
 	Vector4D m_vecData1;
-	int m_nData0[3];
-	float m_flData1;
+	Vector4D m_vecParams;
 	Vector4D m_vecData2[20];
 	Vector4D m_vecData3[20];
 };
