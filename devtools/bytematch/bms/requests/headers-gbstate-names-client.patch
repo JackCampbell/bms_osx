@@ -1,0 +1,159 @@
+diff -ru a/game/client/newpostprocess.cpp b/game/client/newpostprocess.cpp
+--- a/game/client/newpostprocess.cpp	2026-11-19 02:29:17
++++ b/game/client/newpostprocess.cpp	2026-11-19 02:29:17
+@@ -1316,7 +1316,7 @@
+ 				m_GodRayState.m_flOuterWidth = m_GodRayState.m_flRadius - pRays->m_flDiskInnerSizePercent * m_GodRayState.m_flRadius;
+ 			}
+ 
+-			m_GodRayState.m_nSampleCount = np_gr_quality_sample_count.GetInt();
++			m_GodRayState._nBlurSampleCombo = np_gr_quality_sample_count.GetInt();
+ 			pRenderContext->SetGodRayState( m_GodRayState );
+ 
+ 			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget() );
+@@ -1436,13 +1436,13 @@
+ 			m_GodRayState.m_vecEllipse1.y = pRays->m_flEll_RRF_ConstB;
+ 			m_GodRayState.m_vecEllipse1.z = pRays->m_flRotSpeed;
+ 			m_GodRayState.m_vecEllipse1.w = pRays->m_flRotPatternFreq;
+-			m_GodRayState.m_bWorldSpace = pRays->m_bEnableWorldSpace;
++			m_GodRayState.bWorldSpace = pRays->m_bEnableWorldSpace;
+ 			m_GodRayState.m_vecDiskParams.x = pRays->m_flAlphaDiskInner;
+ 			m_GodRayState.m_vecDiskParams.y = pRays->m_flAlphaDiskOuter;
+ 			m_GodRayState.m_vecDiskParams.z = (float)(unsigned int)pRays->m_bUseToneMapRays;
+ 			m_GodRayState.m_vecDiskParams.w = (float)(unsigned int)pRays->m_bUseToneMapDisk;
+ 
+-			m_GodRayState.m_nSampleCount = np_gr_quality_sample_count.GetInt();
++			m_GodRayState._nBlurSampleCombo = np_gr_quality_sample_count.GetInt();
+ 			pRenderContext->SetGodRayState( m_GodRayState );
+ 
+ 			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget() );
+@@ -1597,7 +1597,7 @@
+ 				0, 0, m_nUnknown6e0[1] - 1, m_nUnknown6e0[2] - 1, m_nUnknown6e0[1], m_nUnknown6e0[2] );
+ 			pRenderContext->PopRenderTargetAndViewport();
+ 
+-			g_NewRenderer.m_GBufferState.m_vecData2[0].Init( 0.0f, 0.0f, 0.0f, 0.0f );
++			g_NewRenderer.m_GBufferState.m_vecLightShadowRect[0].Init( 0.0f, 0.0f, 0.0f, 0.0f );
+ 			pRenderContext->SetGBufferState( g_NewRenderer.m_GBufferState );
+ 			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget() );
+ 			pRenderContext->SetGBufferTexDepth( m_Texture700 );
+@@ -1609,7 +1609,7 @@
+ 			pRenderContext->PopRenderTargetAndViewport();
+ 
+ 			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget() );
+-			g_NewRenderer.m_GBufferState.m_vecData2[0].Init( x / flWidth, y / flHeight, flSize / flWidth, flSize / flHeight );
++			g_NewRenderer.m_GBufferState.m_vecLightShadowRect[0].Init( x / flWidth, y / flHeight, flSize / flWidth, flSize / flHeight );
+ 			pRenderContext->SetGBufferState( g_NewRenderer.m_GBufferState );
+ 			pRenderContext->SetGodRayBackBuffer( m_Texture48c );
+ 			pRenderContext->SetGodRayMask( m_Texture6f4 );
+diff -ru a/game/client/newrenderer.cpp b/game/client/newrenderer.cpp
+--- a/game/client/newrenderer.cpp	2026-11-19 02:29:17
++++ b/game/client/newrenderer.cpp	2026-11-19 02:29:17
+@@ -358,14 +358,14 @@
+ 
+ void CNewRenderer::EnableGBuffer()
+ {
+-	m_GBufferState.m_bData0 = true;
++	m_GBufferState.m_bEnabled = true;
+ 	CMatRenderContextPtr pRenderContext( materials );
+ 	pRenderContext->SetGBufferState( m_GBufferState );
+ }
+ 
+ void CNewRenderer::DisableGBuffer()
+ {
+-	m_GBufferState.m_bData0 = false;
++	m_GBufferState.m_bEnabled = false;
+ 	CMatRenderContextPtr pRenderContext( materials );
+ 	pRenderContext->SetGBufferState( m_GBufferState );
+ }
+@@ -2435,13 +2435,13 @@
+ 
+ 	VMatrix matView, matProj, matViewProj;
+ 	view.ComputeViewMatrices( &matView, &matProj, &matViewProj );
+-	MatrixInverseGeneral( matViewProj, *(VMatrix *)m_GBufferState.m_nData4 );
+-	*(VMatrix *)m_GBufferState.m_nData1 = matViewProj;
+-	*(Vector *)m_GBufferState.m_nData3 = view.origin;
+-	m_GBufferState.m_flData2 = 1.0f / view.width;
+-	m_GBufferState.m_flData3 = 1.0f / view.height;
+-	m_GBufferState.m_nData6 = nr_shadow_filter_quality.GetInt();
+-	m_GBufferState.m_flData6 = 1.0f / m_nShadowAtlasWidth;
++	MatrixInverseGeneral( matViewProj, m_GBufferState.m_matProjectionToWorld );
++	m_GBufferState.m_matWorldToProjection = matViewProj;
++	m_GBufferState.m_vecCameraOrigin = view.origin;
++	m_GBufferState.m_flInvViewWidth = 1.0f / view.width;
++	m_GBufferState.m_flInvViewHeight = 1.0f / view.height;
++	m_GBufferState.m_nShadowFilterQuality = nr_shadow_filter_quality.GetInt();
++	m_GBufferState.m_flInvShadowAtlasSize = 1.0f / m_nShadowAtlasWidth;
+ 
+ 	float flZNear = view.zNear;
+ 	float flThreshold = nr_lights_vol_check_threshold.GetFloat();
+@@ -3533,7 +3533,7 @@
+ 		{
+ 			if ( i == 2 || i == 3 )
+ 				pRenderContext->SetGBufferTexLightSpec( lights[j]->m_CookieTexture );
+-			memcpy( m_GBufferState.m_nLight0, &lights[j]->m_ShaderData, sizeof( newLightShaderData_t ) );
++			memcpy( &m_GBufferState.m_vecLightCenter, &lights[j]->m_ShaderData, sizeof( newLightShaderData_t ) );
+ 			pRenderContext->SetGBufferState( m_GBufferState );
+ 			m_pLightMesh0->Draw();
+ 			lights[j]->m_bDrawnThisFrame = false;
+@@ -3570,7 +3570,7 @@
+ 		{
+ 			if ( i == 2 || i == 3 )
+ 				pRenderContext->SetGBufferTexLightSpec( lights[j]->m_CookieTexture );
+-			memcpy( m_GBufferState.m_nLight0, &lights[j]->m_ShaderData, sizeof( newLightShaderData_t ) );
++			memcpy( &m_GBufferState.m_vecLightCenter, &lights[j]->m_ShaderData, sizeof( newLightShaderData_t ) );
+ 			pRenderContext->SetGBufferState( m_GBufferState );
+ 			m_pLightMesh2->Draw();
+ 			lights[j]->m_bDrawnThisFrame = false;
+@@ -3590,7 +3590,7 @@
+ 		pRenderContext->Bind( m_pFlashlightMaterial );
+ 		pRenderContext->SetGBufferShadowMap( m_ShadowMapFlashlight );
+ 		pRenderContext->SetGBufferTexLightSpec( m_FlashlightTexture );
+-		memcpy( m_GBufferState.m_nLight0, &m_SpotLight1068.m_ShaderData, sizeof( newLightShaderData_t ) );
++		memcpy( &m_GBufferState.m_vecLightCenter, &m_SpotLight1068.m_ShaderData, sizeof( newLightShaderData_t ) );
+ 		pRenderContext->SetGBufferState( m_GBufferState );
+ 		m_pLightMesh2->Draw();
+ 		pRenderContext->SetGBufferShadowMap( m_ShadowMap );
+@@ -3602,7 +3602,7 @@
+ 			pRenderContext->Bind( m_pSpotLightInsideMaterials[1] );
+ 		else
+ 			pRenderContext->Bind( m_pSpotLightInsideMaterials[0] );
+-		memcpy( m_GBufferState.m_nLight0, &m_SpotLightbf8.m_ShaderData, sizeof( newLightShaderData_t ) );
++		memcpy( &m_GBufferState.m_vecLightCenter, &m_SpotLightbf8.m_ShaderData, sizeof( newLightShaderData_t ) );
+ 		pRenderContext->SetGBufferState( m_GBufferState );
+ 		m_pLightMesh2->Draw();
+ 	}
+@@ -3641,7 +3641,7 @@
+ 		{
+ 			if ( i == 2 || i == 3 )
+ 				pRenderContext->SetGBufferTexLightSpec( lights[j]->m_CookieTexture );
+-			memcpy( m_GBufferState.m_nLight0, &lights[j]->m_ShaderData, sizeof( newLightShaderData_t ) );
++			memcpy( &m_GBufferState.m_vecLightCenter, &lights[j]->m_ShaderData, sizeof( newLightShaderData_t ) );
+ 			pRenderContext->SetGBufferState( m_GBufferState );
+ 			m_pLightMesh1->Draw();
+ 			lights[j]->m_bDrawnThisFrame = false;
+@@ -3678,7 +3678,7 @@
+ 		{
+ 			if ( i == 2 || i == 3 )
+ 				pRenderContext->SetGBufferTexLightSpec( lights[j]->m_CookieTexture );
+-			memcpy( m_GBufferState.m_nLight0, &lights[j]->m_ShaderData, sizeof( newLightShaderData_t ) );
++			memcpy( &m_GBufferState.m_vecLightCenter, &lights[j]->m_ShaderData, sizeof( newLightShaderData_t ) );
+ 			pRenderContext->SetGBufferState( m_GBufferState );
+ 			m_pLightMesh2->Draw();
+ 			lights[j]->m_bDrawnThisFrame = false;
+@@ -3690,7 +3690,7 @@
+ {
+ 	VPROF_BUDGET( "CNewRenderer::RenderLightBuffer", "DEFERRED_LIGHTS" );
+ 	UpdateWholeSceneStats();
+-	m_GBufferState.m_bData0 = false;
++	m_GBufferState.m_bEnabled = false;
+ 	DrawEditorSelection( view, bMainView, nPass );
+ 
+ 	CMatRenderContextPtr pRenderContext( materials );
+@@ -3860,7 +3860,7 @@
+ 
+ 	if ( bClear )
+ 	{
+-		m_GBufferState.m_vecData2[0] = vecRect;
++		m_GBufferState.m_vecLightShadowRect[0] = vecRect;
+ 		pRenderContext->SetGBufferState( m_GBufferState );
+ 		pRenderContext->SetGBufferTexDepth( m_ShadowMapStaticRT );
+ 		pRenderContext->PushRenderTargetAndViewport( m_ShadowMapRT, m_ShadowMap, shadowView.x, shadowView.y, shadowView.width, shadowView.height );

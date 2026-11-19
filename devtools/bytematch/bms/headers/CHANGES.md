@@ -1073,6 +1073,72 @@ Landed as filed.
 `render-imesh-dynvb.patch` (blob aed12c40) is the same text as (64);
 nothing more to land.
 
+### 68. `GPU_GBufferState_t` typed and named, two retail god-ray names
+
+Coordinator task: bms-render-gb and bms-render-r2 read the G-buffer and
+god-ray states through placeholders.
+
+God ray: retail stdshader_dx9 (Linux and Windows) keeps the stringified
+combo expressions `state._nBlurSampleCombo` and `state.bWorldSpace ? 1 : 0`
+(grblur's sample-count combo and grfinal's WORLDSPACE), so `m_nSampleCount`
+is `_nBlurSampleCombo` and `m_bWorldSpace` is `bWorldSpace` (Xog's style,
+`xogState._nColorMode`). With the old names those `.rodata` strings differ.
+`m_flData1` (-1 by default, 1 while rays draw, grblur's first parameter) and
+`m_nData0[6]` have no evidence and stay.
+
+G-buffer state: no member names survive in any retail string, so the names
+come from what bms-ccl-world-b's `CNewRenderer` (from retail) writes and the
+shaders upload: +0x40 world-to-projection, +0x80..+0x33f the current light
+(the client copies its 0x2c0-byte `newLightShaderData_t` there: centre,
+extents, origin/range, colour/spec, ambient/cos inner, direction/cos outer,
+cookie frame and matrix, six shadow matrices, rects and radii, angular
+falloff, normal bias), 1/width, 1/height, camera origin, 1/shadow-atlas
+size, projection-to-world, `m_bEnabled` (`EnableGBuffer`) and
+`nr_shadow_filter_quality`. Unknowns: +0x00 and +0x3a0 matrices, +0x348/+0x34c
+floats, the two light floats at +0x8c/+0x9c, the `Vector4D` at +0xe0.
+
+The types come from retail's two copies. Copy construction
+(`CShaderAPIEmpty::GetGBufferState`, retail 1909 B) moves the triples and the
+64-byte blocks as dwords and the scalar floats / `Vector4D`s as floats; the
+assignment `CShaderAPIDx8::SetGBufferState` (shaderapidx9 0x2d360, 0x412 B)
+calls `VMatrix::operator=` for +0x00, +0x40, +0x100, each of +0x140[6], +0x360
+and +0x3a0, and moves the triples as floats. That's `Vector` (trivial copy
+constructor in this tree, user `operator=`) and `VMatrix`; `int[3]`/`int[16]`
+(the old header) inline both as dwords, so our `SetGBufferState` was 0x606 B.
+`float[3]` was tried too (dword moves in the assignment, wrong). The six
+radii at +0x320 are dwords in both copies (`float[6]`). Layout probe: every
+offset above and sizeof 0x3e8 / 0x128 unchanged.
+
+| object (tree) | old header | this header |
+|---|---|---|
+| shaderapiempty_srv `shaderapiempty.o` (`m`) | | `.text`/`.rodata` identical |
+| materialsystem `cmatqueuedrendercontext.o` (`r`) | | identical |
+| shaderapidx9 `shaderapidx8.o`, bms-render-r2 6b494930 (`r`, amd64 image) | 590 / 618 named, 70.0 % B, found 850 / 887 | 590 / 618, 77.0 % B, found 851 |
+| same, bms-render-r2 78ea3ea8 | 593 / 624, found 847 | 590 / 624, found 845 |
+
+On 6b494930: `SetGBufferState` (not in the name map) is instruction-identical
+to retail and retail's size; `ResetRenderState` gains;
+`CommitUserClipPlanes` loses only through the assembler shortening one
+forward `jmp` (`eb 0c`, retail `e9`), the known image artifact. The older
+tree's three losses (`ResetRenderState`, `CreateDepthTexture`,
+`SetVertexShaderStateSkinningMatrices`, the same three as render-r2's
+all-plain arrays in (55)) are instruction-identical; they moved with the
+size of `SetGBufferState` placed before them.
+
+Requests (renames only, same codegen; `headers/gbstate_rename.pl` does them,
+including (63)'s CSM names the render lanes haven't merged yet):
+`headers-gbstate-names-render-gb.patch` (8 gb* shaders),
+`headers-gbstate-names-render-r2.patch` (12 shaders),
+`headers-gbstate-names-client.patch` (bms-ccl-world-b `newrenderer.cpp`,
+`newpostprocess.cpp`). The renamed grfinal, grblur, gblight, gbxog,
+Downsample, csmshadowbuffer, vertexlitgeneric_dx9_helper and gbprop pass a
+syntax-only compile against this header (the last two only stop on an
+unrelated missing `SetHWMorphVertexShaderState` define); the client patch
+isn't compile-tested.
+
+`GPU_GBCsmData_t`: nothing in our tree reads or writes a member, so nothing
+to name it from.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
