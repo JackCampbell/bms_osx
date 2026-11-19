@@ -164,7 +164,7 @@ public:
 	virtual void		StartTask( const Task_t *pTask );
 	virtual void		RunTask( const Task_t *pTask );
 	virtual void		ClearCondition( int iCondition );
-	virtual int			GetSoundInterests()				{ return SOUND_WORLD | SOUND_COMBAT | SOUND_PLAYER | SOUND_DANGER | SOUND_PHYSICS_DANGER | SOUND_BULLET_IMPACT | SOUND_MOVE_AWAY | SOUND_CARCASS | SOUND_MEAT; }
+	virtual int			GetSoundInterests()				{ return SOUND_WORLD | SOUND_COMBAT | SOUND_PLAYER | SOUND_DANGER | SOUND_PHYSICS_DANGER | SOUND_BULLET_IMPACT | SOUND_MOVE_AWAY | SOUND_CARCASS; }
 	virtual void		DeathSound( const CTakeDamageInfo &info );
 	virtual void		IdleSound( void );
 	virtual void		PainSound( const CTakeDamageInfo &info );
@@ -795,6 +795,7 @@ void CNPC_Xontroller::ShootEnergyBall( const char *pszAttachment, int bThunderba
 	if ( !GetAttachment( pszAttachment, vecSrc ) )
 		return;
 
+	BMDetenatorID iDetenatorID = bThunderball ? DETENATOR_ELECTROCLUSTER_PARENT : DETENATOR_ELECTRIC_BALL;
 	CBaseEntity *pEnemy = GetEnemy();
 	Vector vecTarget;
 	if ( !pEnemy )
@@ -806,7 +807,8 @@ void CNPC_Xontroller::ShootEnergyBall( const char *pszAttachment, int bThunderba
 		Vector vecPredicted, vecEnemyPredicted;
 		UTIL_PredictedPosition( this, 0.5f, &vecPredicted );
 		UTIL_PredictedPosition( pEnemy, 0.5f, &vecEnemyPredicted );
-		vecTarget = vecEnemyPredicted + ( pEnemy->BodyTarget( vecPredicted ) - pEnemy->GetAbsOrigin() );
+		Vector vecOffset = vecEnemyPredicted - pEnemy->GetAbsOrigin();
+		vecTarget = pEnemy->BodyTarget( vecPredicted ) + vecOffset;
 	}
 
 	Vector vecDir = vecTarget - vecSrc;
@@ -825,7 +827,7 @@ void CNPC_Xontroller::ShootEnergyBall( const char *pszAttachment, int bThunderba
 
 	Vector vecVelocity = vecDir * 48.0f;
 
-	CBlackMesaBaseDetonator *pDetonator = CBlackMesaBaseDetonator::Create( bThunderball ? DETENATOR_ELECTROCLUSTER_PARENT : DETENATOR_ELECTRIC_BALL, vecSrc, angAngles, vecVelocity, vecAngVelocity, this );
+	CBlackMesaBaseDetonator *pDetonator = CBlackMesaBaseDetonator::Create( iDetenatorID, vecSrc, angAngles, vecVelocity, vecAngVelocity, this );
 	if ( pDetonator )
 	{
 		variant_t value;
@@ -1724,7 +1726,8 @@ void CNPC_Xontroller::InputTelekinesisThrowObjects( inputdata_t &inputdata )
 
 	m_selectedTelekinesisObjectsList = objects;
 
-	char szScript[8192] = "";
+	char szScript[8192];
+	V_memset( szScript, 0, sizeof( szScript ) );
 	V_snprintf( szScript, sizeof( szScript ), s_pszTelekinesisThrowScript, m_flPreparedLiftForce, m_flPreparedThrowOrSmashImpulse, m_flPreparedDelayDuration );
 
 	KeyValues *pKeyValues = new KeyValues( "InputScript" );
@@ -1742,7 +1745,8 @@ void CNPC_Xontroller::InputTelekinesisSmashObjects( inputdata_t &inputdata )
 
 	m_selectedTelekinesisObjectsList = objects;
 
-	char szScript[8192] = "";
+	char szScript[8192];
+	V_memset( szScript, 0, sizeof( szScript ) );
 	V_snprintf( szScript, sizeof( szScript ), s_pszTelekinesisSmashScript, m_flPreparedLiftForce, m_flPreparedThrowOrSmashImpulse, m_flPreparedDelayDuration );
 
 	KeyValues *pKeyValues = new KeyValues( "InputScript" );
@@ -1759,7 +1763,8 @@ void CNPC_Xontroller::InputTelekinesisDeferredObjectsThrow( inputdata_t &inputda
 
 	m_selectedTelekinesisObjectsList = m_deferredTelekinesisObjectsList;
 
-	char szScript[8192] = "";
+	char szScript[8192];
+	V_memset( szScript, 0, sizeof( szScript ) );
 	m_deferredTelekinesisObjectsList.RemoveAll();
 	V_snprintf( szScript, sizeof( szScript ), s_pszTelekinesisThrowScript, m_flPreparedLiftForce, m_flPreparedThrowOrSmashImpulse, m_flPreparedDelayDuration );
 
@@ -1777,7 +1782,8 @@ void CNPC_Xontroller::InputTelekinesisDeferredObjectsSmash( inputdata_t &inputda
 
 	m_selectedTelekinesisObjectsList = m_deferredTelekinesisObjectsList;
 
-	char szScript[8192] = "";
+	char szScript[8192];
+	V_memset( szScript, 0, sizeof( szScript ) );
 	m_deferredTelekinesisObjectsList.RemoveAll();
 	V_snprintf( szScript, sizeof( szScript ), s_pszTelekinesisSmashScript, m_flPreparedLiftForce, m_flPreparedThrowOrSmashImpulse, m_flPreparedDelayDuration );
 
