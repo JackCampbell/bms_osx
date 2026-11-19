@@ -275,5 +275,5 @@ const char *DamageIDToClassname( unsigned int iDamageID )
 
 unsigned int ClassnameToDamageID( const char *pszClassname )
 {
-	return s_damageClassNames->GetToken( pszClassname );
+	return s_damageClassNames->GetTokenI( pszClassname );
 }

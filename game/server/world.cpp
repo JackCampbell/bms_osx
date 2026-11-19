@@ -475,6 +475,8 @@ CWorld* GetWorldEntity()
 
 CWorld::CWorld( )
 {
+	m_iszUnderWaterParticle = AllocPooledString( "underwater_default" );
+#line 463
 	AddEFlags( EFL_NO_AUTO_EDICT_ATTACH | EFL_KEEP_ON_RECREATE_ENTITIES );
 	NetworkProp()->AttachEdict( INDEXENT(RequiredEdictIndex()) );
 	ActivityList_Init();
@@ -593,6 +595,8 @@ const char *GetDefaultLightstyleString( int styleIndex )
 
 void CWorld::Precache( void )
 {
+	PrecacheParticleSystem( STRING( m_iszUnderWaterParticle.Get() ) );
+#line 581
 	g_WorldEntity = this;
 	g_fGameOver = false;
 	g_pLastSpawn = NULL;
@@ -616,13 +620,7 @@ void CWorld::Precache( void )
 
 	CSoundEnt::InitSoundEnt();
 
-	// Only allow precaching between LevelInitPreEntity and PostEntity
-	CBaseEntity::SetAllowPrecache( true );
-	IGameSystem::LevelInitPreEntityAllSystems( STRING( GetModelName() ) );
-
-	// Create the player resource
-	g_pGameRules->CreateStandardEntities();
-
+#line 611
 	// UNDONE: Make most of these things server systems or precache_registers
 	// =================================================
 	//	Activities
@@ -632,6 +630,14 @@ void CWorld::Precache( void )
 
 	EventList_Free();
 	RegisterSharedEvents();
+
+	// Only allow precaching between LevelInitPreEntity and PostEntity
+	CBaseEntity::SetAllowPrecache( true );
+	IGameSystem::LevelInitPreEntityAllSystems( STRING( GetModelName() ) );
+
+	// Create the player resource
+	g_pGameRules->CreateStandardEntities();
+#line 620
 
 	InitBodyQue();
 // init sentence group playback stuff from sentences.txt.
@@ -662,8 +668,13 @@ void CWorld::Precache( void )
 		PrecacheModel( "models/gibs/hgibs.mdl" );
 	}
 
-	PrecacheScriptSound( "BaseEntity.EnterWater" );
-	PrecacheScriptSound( "BaseEntity.ExitWater" );
+	PrecacheScriptSound( "BaseEntity.EnterWater_3" );
+	PrecacheScriptSound( "BaseEntity.EnterWater_2" );
+	PrecacheScriptSound( "BaseEntity.EnterWater_1" );
+	PrecacheScriptSound( "BaseEntity.ExitWater_3" );
+	PrecacheScriptSound( "BaseEntity.ExitWater_2" );
+	PrecacheScriptSound( "BaseEntity.ExitWater_1" );
+#line 652
 
 //
 // Setup light animation tables. 'a' is total darkness, 'z' is maxbright.

@@ -7403,37 +7403,27 @@ void CBaseEntity::SetCollisionBoundsFromModel()
 //------------------------------------------------------------------------------
 void CC_Ent_Create( const CCommand& args )
 {
-	MDLCACHE_CRITICAL_SECTION();
-
 	CBasePlayer *pPlayer = UTIL_GetCommandClient();
-	if (!pPlayer)
+	if ( !pPlayer || !pPlayer->IsPlayer() )
+#line 7310
 	{
 		return;
 	}
 
-	// Don't allow regular users to create point_servercommand entities for the same reason as blocking ent_fire
-	if ( !Q_stricmp( args[1], "point_servercommand" ) )
+	if ( !sv_cheats->GetBool() )
 	{
-		if ( engine->IsDedicatedServer() )
-		{
-			// We allow people with disabled autokick to do it, because they already have rcon.
-			if ( pPlayer->IsAutoKickDisabled() == false )
-				return;
-		}
-		else if ( gpGlobals->maxClients > 1 )
-		{
-			// On listen servers with more than 1 player, only allow the host to create point_servercommand.
-			CBasePlayer *pHostPlayer = UTIL_GetListenServerHost();
-			if ( pPlayer != pHostPlayer )
-				return;
-		}
+		ClientPrint( pPlayer, HUD_PRINTCONSOLE, "ent_create is cheat protected\n" );
+		return;
 	}
+
+	MDLCACHE_CRITICAL_SECTION();
+#line 7331
 
 	bool allowPrecache = CBaseEntity::IsPrecacheAllowed();
 	CBaseEntity::SetAllowPrecache( true );
 
 	// Try to create entity
-	CBaseEntity *entity = dynamic_cast< CBaseEntity * >( CreateEntityByName(args[1]) );
+	CBaseEntity *entity = CreateEntityByName(args[1]);
 	if (entity)
 	{
 		entity->Precache();
@@ -7453,14 +7443,14 @@ void CC_Ent_Create( const CCommand& args )
 		Vector forward;
 		pPlayer->EyeVectors( &forward );
 		UTIL_TraceLine(pPlayer->EyePosition(),
-			pPlayer->EyePosition() + forward * MAX_TRACE_LENGTH,MASK_SOLID, 
+			pPlayer->EyePosition() + forward * MAX_TRACE_LENGTH,MASK_NPCSOLID, 
 			pPlayer, COLLISION_GROUP_NONE, &tr );
 		if ( tr.fraction != 1.0 )
 		{
 			// Raise the end position a little up off the floor, place the npc and drop him down
 			tr.endpos.z += 12;
 			entity->Teleport( &tr.endpos, NULL, NULL );
-			UTIL_DropToFloor( entity, MASK_SOLID );
+			UTIL_DropToFloor( entity, MASK_NPCSOLID );
 		}
 
 		entity->Activate();

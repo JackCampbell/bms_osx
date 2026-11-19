@@ -176,6 +176,9 @@ void CEnvExplosion::Precache( void )
 	{
 		m_sFireballSprite = PrecacheModel( STRING( m_iszFireballSprite ) );
 	}
+
+	PrecacheScriptSound( "EnvExplosionEffect.Sound" );
+#line 179
 }
 
 void CEnvExplosion::Spawn( void )
@@ -276,6 +279,21 @@ void CEnvExplosion::InputExplode( inputdata_t &inputdata )
 	
 	if( m_spawnflags & SF_ENVEXPLOSION_NOSOUND )
 	{
+		nFlags |= TE_EXPLFLAG_NOSOUND;
+	}
+	else
+	{
+		PrecacheScriptSound( "EnvExplosionEffect.Sound" );
+		PrecacheScriptSound( "xen.cactus_explode" );
+		PrecacheScriptSound( "EnvExplosionEffect.Sound" );
+		PrecacheScriptSound( "xen.cactus_explode" );
+
+		enginetrace->GetPointContents( vecExplodeOrigin, CONTENTS_WATER );
+		const char *pszSound = HasSpawnFlags( SF_ENVEXPLOSION_XEN_SOUND ) ? "xen.cactus_explode" : "EnvExplosionEffect.Sound";
+		CPASFilter filter( vecExplodeOrigin );
+		EmitSound( filter, entindex(), pszSound, &vecExplodeOrigin );
+
+#line 279
 		nFlags |= TE_EXPLFLAG_NOSOUND;
 	}
 	

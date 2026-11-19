@@ -73,7 +73,7 @@ void MPTimeLimitCallback( IConVar *var, const char *pOldString, float flOldValue
 }
 #endif 
 
-ConVar mp_timelimit( "mp_timelimit", "0", FCVAR_NOTIFY|FCVAR_REPLICATED, "game time per map in minutes"
+ConVar mp_timelimit( "mp_timelimit", "0", FCVAR_NOTIFY|FCVAR_REPLICATED, "game time per map in seconds"
 #ifdef GAME_DLL
 					, MPTimeLimitCallback 
 #endif
@@ -497,6 +497,10 @@ ConVarRef suitcharger( "sk_suitcharger" );
 			// The active weapon does not allow autoswitching away from it.
 			return false;
 		}
+
+		if ( !V_atoi( engine->GetClientConVarValue( pPlayer->entindex(), "cl_weapon_autoswitch" ) ) )
+			return false;
+#line 489
 
 		if ( pWeapon->GetWeight() > pPlayer->GetActiveWeapon()->GetWeight() )
 		{
