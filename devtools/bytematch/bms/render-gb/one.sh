@@ -4,7 +4,7 @@
 # bbtrace.sh), N=<lines> to print that many differing lines. Output: obj_logs/one/<tu>.{o,diff}.
 cd "$(dirname "$0")/../../../.."
 F=$1; S=$2; L=devtools/bytematch/bms/linux; mkdir -p obj_logs/one
-docker run --rm --name bms-rgb-one-$F-$$ --platform linux/amd64 -e F=$F -e DUMP="$DUMP" -v "$PWD":/workspace/src -v "$PWD/$L/fake_cpuinfo":/proc/cpuinfo:ro \
+docker run --rm --cpus 2 --name bms-rgb-one-$F-$$ --platform linux/amd64 -e F=$F -e DUMP="$DUMP" -v "$PWD":/workspace/src -v "$PWD/$L/fake_cpuinfo":/proc/cpuinfo:ro \
   -v "$PWD/$L/image_env.sh":/image_env.sh:ro ${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0} \
   bash /workspace/src/devtools/bytematch/bms/render/one_cc.sh 2>&1 | grep -E 'error' | head
 devtools/bytematch/.venv-bms/bin/python devtools/bytematch/bms/render-gb/fdiff.py -m dx9 --mask obj_logs/one/$F.o "$S" > obj_logs/one/$F.diff 2>&1
