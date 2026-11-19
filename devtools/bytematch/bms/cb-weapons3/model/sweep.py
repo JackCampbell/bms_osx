@@ -114,9 +114,11 @@ class Scorer:
                 return sum(max(i2 - i1, j2 - j1) for t, i1, i2, j1, j2 in sm.get_opcodes() if t != 'equal'), size
         return 99999, 0
 
-    def score(self, objpath, targets):
+    def score(self, objpath, targets, srcname=None):
         fns = {}
         for f in self.obj_functions(objpath):
+            if srcname and f['name'].startswith('_GLOBAL__sub_I_'):
+                f['name'] = '_GLOBAL__sub_I_' + srcname     # GCC names it after the compiled copy
             fns.setdefault(f['name'], f)
         exact = set()
         for name, f in fns.items():
@@ -239,19 +241,20 @@ def compile_all(files, tree, cmdfile, a):
     os.remove(driver)
 
 
-def run_round(variants, lines, src, tree, jobdir, targets, scorer, a, base=None):
-    """variants: [(key, items)]; returns {key: score or None}"""
+def run_round(variants, tagged, src, tree, jobdir, targets, scorer, a):
+    """variants: [(key, items)] against the tagged current text; returns {key: score or failure}"""
     rel = os.path.relpath(src, tree)
     files = []
     for key, items in variants:
-        path = os.path.join(jobdir, 'v_%s.cpp' % re.sub(r'[^\w.+-]', '_', key))
-        open(path, 'w').write('\n'.join(srcxf.apply(lines, items, '%s/%s' % (MOUNT, rel))))
+        path = os.path.join(jobdir, 'v_%s.cpp' % re.sub(r'[^\w.+-]', '_', key)[:120])
+        text = srcxf.render(srcxf.apply_tagged(tagged, items), '%s/%s' % (MOUNT, rel))
+        open(path, 'w').write('\n'.join(text))
         files.append((path, src))
     compile_all(files, tree, a.cmd, a)
     res = {}
     for (key, items), (path, _) in zip(variants, files):
         o = path[:-4] + '.o'
-        res[key] = scorer.score(o, targets) if os.path.exists(o) and os.path.getsize(o) else None
+        res[key] = scorer.score(o, targets, os.path.basename(src)) if os.path.exists(o) and os.path.getsize(o) else None
         if res[key] is None:
             err = open(path[:-4] + '.err').read()
             res[key] = dict(fail=next((l for l in err.split('\n') if 'error' in l), 'no object')[:160])
@@ -282,11 +285,12 @@ def improving(res, base):
     return [k for _, k in sorted(out)]
 
 
-def run_job(src, targets, spec, scorer, tree, a, log):
-    lines = open(src).read().split('\n')
+def one_round(tagged, src, targets, spec, scorer, tree, a, log, jobdir, base=None):
+    """one sweep over the current text; returns (results, base score, {key: items})"""
+    lines = srcxf.render(tagged)
     (head, ob, cb), items = srcxf.sites(lines, spec, a.families)
     singles = pick(items, a.max)
-    if a.variants:
+    if a.variants and base is None:
         singles = hand_variants(lines, head, cb, a.variants) + singles
     byfam = collections.OrderedDict()
     for it in singles:
@@ -296,25 +300,22 @@ def run_job(src, targets, spec, scorer, tree, a, log):
         u = union(its)
         if len(u) > 1:
             variants.append(('ALL.' + fam, u))
-    jobdir = os.path.join(a.out, '%s__%s' % (os.path.basename(src)[:-4], re.sub(r'\W', '_', spec)[-60:]))
-    os.makedirs(jobdir, exist_ok=True)
     for f in os.listdir(jobdir):
         if f.startswith('v_'):
             os.remove(os.path.join(jobdir, f))
-    t0 = time.time()
     log('== %s %s (%s): lines %d-%d, %d sites, %d variants' % (os.path.basename(src), spec, ','.join(targets),
                                                                head + 1, cb + 1, len(items), len(variants)))
-    res = run_round(variants, lines, src, tree, jobdir, targets, scorer, a)
+    res = run_round(variants, tagged, src, tree, jobdir, targets, scorer, a)
     base = res['0']
     if 'fail' in base:
         log('   baseline does not compile: %s' % base['fail'])
-        return
+        return None, None, None
     log('   (unmodified copy: %d functions of the TU exact)' % len(base['exact']))
     order = sorted(res, key=lambda k: (('fail' in res[k]), res[k].get('total', 0), k != '0'))
     for k in order:
         log('   ' + fmt(k, res[k], base))
-    imp = improving(res, base)
     lookup = dict(variants)
+    imp = improving(res, base)
     if imp and not a.no_combine:
         stacked, cur, combos = [], [], []
         for k in imp:
@@ -328,18 +329,49 @@ def run_job(src, targets, spec, scorer, tree, a, log):
             if len(combos) >= 6:
                 break
         if combos:
-            res2 = run_round(combos, lines, src, tree, jobdir, targets, scorer, a)
+            res2 = run_round(combos, tagged, src, tree, jobdir, targets, scorer, a)
             log('   -- combined')
             for k in sorted(res2, key=lambda k: res2[k].get('total', 1e9)):
                 log('   ' + fmt(k, res2[k], base))
             res.update(res2)
-    best = min((k for k in res if 'fail' not in res[k]), key=lambda k: (res[k]['total'], -len(res[k]['exact'])))
-    b = res[best]
-    gained = len(b['exact'] - base['exact'])
-    log('   best %s: %d -> %d diff lines%s (%.0f s)' % (best, base['total'], b['total'],
-                                                       ', TU exact +%d' % gained if gained else '', time.time() - t0))
-    if all(e for _, _, e in b['targets']) and not (base['exact'] - b['exact']):
-        log('   WINNER %s' % best)
+            lookup.update(dict(combos))
+    return res, base, lookup
+
+
+def run_job(src, targets, spec, scorer, tree, a, log):
+    jobdir = os.path.join(a.out, '%s__%s' % (os.path.basename(src)[:-4], re.sub(r'\W', '_', spec)[-60:]))
+    os.makedirs(jobdir, exist_ok=True)
+    t0 = time.time()
+    orig = open(src).read().split('\n')
+    tagged = srcxf.tag(orig)
+    first, path = None, []
+    for rnd in range(a.iterate + 1):
+        res, base, lookup = one_round(tagged, src, targets, spec, scorer, tree, a, log, jobdir, first)
+        if res is None:
+            return
+        first = first or base
+        best = min((k for k in res if 'fail' not in res[k]), key=lambda k: (res[k]['total'], -len(res[k]['exact'])))
+        b = res[best]
+        gained = len(b['exact'] - first['exact'])
+        log('   best %s: %d -> %d diff lines%s (%.0f s)' % (best, first['total'], b['total'],
+                                                           ', TU exact +%d' % gained if gained else '', time.time() - t0))
+        better = best != '0' and b['total'] < base['total'] and not (first['exact'] - b['exact'])
+        if not better:
+            break
+        tagged = srcxf.apply_tagged(tagged, lookup[best])
+        path.append(best)
+        if all(e for _, _, e in b['targets']):
+            log('   WINNER %s' % ' / '.join(path))
+            break
+        if rnd < a.iterate:
+            log('   -- round %d on top of %s' % (rnd + 2, ' / '.join(path)))
+    if path:
+        text = srcxf.render(tagged)
+        open(os.path.join(jobdir, 'best.cpp'), 'w').write('\n'.join(text))
+        rel = os.path.relpath(src, tree)
+        diff = difflib.unified_diff([l + '\n' for l in orig], [l + '\n' for l in text], 'a/' + rel, 'b/' + rel)
+        open(os.path.join(jobdir, 'best.diff'), 'w').writelines(diff)
+        log('   best source: %s/best.diff (%s; line count %+d)' % (jobdir, ' / '.join(path), len(text) - len(orig)))
 
 
 def main():
@@ -361,6 +393,7 @@ def main():
     ap.add_argument('--variants', help="hand-written VARIANTS file (xbgen format); '-t none' skips the transforms")
     ap.add_argument('--apply')
     ap.add_argument('--log')
+    ap.add_argument('--iterate', type=int, default=0, help='apply the best improving variant and sweep again, N times')
     a = ap.parse_args()
     a.families = set(a.t.split(',')) - {''} or None
     jobs = []

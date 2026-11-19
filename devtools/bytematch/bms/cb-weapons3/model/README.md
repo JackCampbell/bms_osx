@@ -78,6 +78,11 @@ $PY $SW --map /Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.re
 - `-- combined`: the improving single edits stacked best first (one extra compile round, up to six stacks).
 - `WINNER`: every target exact and nothing lost. Apply it, rebuild the real TU and re-measure before
   committing; the model can't see effects on other TUs (headers are never edited).
+- `--iterate N`: hill climbing. The best improving variant (no TU function lost) is applied and the sweep runs
+  again on the edited text, up to N more rounds, until nothing improves or the targets are exact. Sites are
+  regenerated each round; `#line` numbering stays that of the original file throughout. Every job that
+  accepted an edit writes `best.cpp` and `best.diff` (unified diff against the real source, `patch -p1`)
+  to its job directory.
 
 ## Transform families (`-t`)
 

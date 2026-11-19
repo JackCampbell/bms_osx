@@ -857,18 +857,50 @@ def overlaps(e1, e2):
     return False
 
 
+LINEDIR = re.compile(r'^\s*#\s*line\s+(\d+)')
+
+
+def tag(lines):
+    """[(text, logical line number)] for apply_tagged/render; the file's own '#line N' lines set the numbering"""
+    out, cur = [], 1
+    for l in lines:
+        m = LINEDIR.match(l)
+        if m:
+            out.append((l, None))
+            cur = int(m.group(1))
+            continue
+        out.append((l, cur))
+        cur += 1
+    return out
+
+
+def apply_tagged(tagged, items):
+    """apply edits (non-overlapping) to tagged lines; new lines carry no original number"""
+    es = sorted((e for it in items for e in flatten(it)), key=lambda e: (e.a, e.b), reverse=True)
+    out = list(tagged)
+    for e in es:
+        out[e.a:e.b] = [(l, None) for l in e.lines]
+    return out
+
+
+def render(tagged, path=None):
+    """text lines; with path, '#line' directives give every original line its original number and file"""
+    if not path:
+        return [t for t, _ in tagged]
+    out, cur = ['#line 1 "%s"' % path], 1
+    for t, o in tagged:
+        if o is not None and o != cur:
+            out.append('#line %d "%s"' % (o, path))
+            cur = o
+        out.append(t)
+        m = LINEDIR.match(t)
+        cur = int(m.group(1)) if m else cur + 1
+    return out
+
+
 def apply(lines, items, path=None):
     """apply edits (non-overlapping) to the file; with path, '#line' directives keep later line numbers"""
-    es = sorted((e for it in items for e in flatten(it)), key=lambda e: (e.a, e.b), reverse=True)
-    out = list(lines)
-    for e in es:
-        new = list(e.lines)
-        if path and len(new) != e.b - e.a:
-            new.append('#line %d "%s"' % (e.b + 1, path))
-        out[e.a:e.b] = new
-    if path:
-        out.insert(0, '#line 1 "%s"' % path)
-    return out
+    return render(apply_tagged(tag(lines), items), path)
 
 
 def main():
