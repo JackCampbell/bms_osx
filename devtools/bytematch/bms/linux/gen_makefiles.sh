@@ -8,6 +8,7 @@
 #        check says a makefile is current; needed after switching VPC binaries),
 #        VPC (default: the leak's external/vpc built by build_vpc.sh, built on demand;
 #        VPC=sdk uses the tree's SDK 2013 devtools/bin/vpc_linux, which ignores PCH settings),
+#        CNAME (container name prefix),
 #        GAME (game VPC flag, default hl2mp; set GAME=bms once game/server/server_bms.vpc exists
 #        and vpc_scripts/projects.vgc + default.vgc list it).
 #
@@ -62,7 +63,7 @@ mkdir -p "$SRC/obj_logs"
 # gperftools tcmalloc of the launchers; mount the stand-ins as build_tree.sh does.
 STANDINS=${STANDINS:-/Volumes/Expansion/mac-ports/blackmesa-work/build/standins}
 . "$HERE/standin_mounts.sh"
-docker run --rm --platform linux/amd64 -v "$SRC":/workspace/src "${MOUNTS[@]}" \
+docker run --rm --platform linux/amd64 ${CNAME:+--name "$CNAME-vpc-$$"} -v "$SRC":/workspace/src "${MOUNTS[@]}" \
   -v "$VPCBIN":/vpc_linux:ro -v "$HERE/fake_cpuinfo":/proc/cpuinfo:ro "$IMAGE" bash -c "
     set -e
     $(echo "$CMDS" | sed 's/$/ >> \/workspace\/src\/obj_logs\/vpc.log 2>\&1 || echo VPC_FAILED: \$?/')
