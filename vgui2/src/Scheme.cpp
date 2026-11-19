@@ -1266,11 +1266,11 @@ IImage *CSchemeManager::GetImage(const char *imageName, bool hardwareFiltered)
 	// filename with 'vgui/' already added.
 	char szFileName[MAX_PATH];
 
-	//if ( Q_IsAbsolutePath(imageName) )
-	//{
-	//	Q_strncpy( szFileName, imageName, sizeof(szFileName) );
-	//}
-	//else
+	if ( Q_IsAbsolutePath(imageName) )
+	{
+		Q_strncpy( szFileName, imageName, sizeof(szFileName) );
+	}
+	else
 	{
 		if ( Q_stristr( imageName, ".pic" ) )
 		{
