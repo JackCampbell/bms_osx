@@ -22,6 +22,9 @@ struct newGodRaysSpot_t;
 class CNewPostProcess : CAutoGameSystem
 {
 public:
+	CNewPostProcess();
+	virtual ~CNewPostProcess();
+
 	void AddGodRaysDir( newGodRaysDir_t *pRays );
 	void RemoveGodRaysDir( newGodRaysDir_t *pRays );
 	void AddGodRaysPoint( newGodRaysPoint_t *pRays );
