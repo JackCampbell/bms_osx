@@ -516,8 +516,8 @@ public:
 	virtual void			QuickSwitchFire_Step1( void );
 	virtual void			QuickSwitchFire_Step2( void );
 	virtual CBaseEntity		*GiveNamedItem( const char *szName, int iSubType = 0, int iPrimaryAmmo = -1, int iSecondaryAmmo = -1, bool bForce = false );
-	virtual void			GiveNamedItemPreSpawn( CBaseEntity *pItem, bool bForce ) {}
-	virtual void			GiveNamedItemPostSpawn( CBaseEntity *pItem, bool bForce ) {}
+	virtual void			GiveNamedItemPreSpawn( CBaseEntity *pItem, bool bForce );
+	virtual void			GiveNamedItemPostSpawn( CBaseEntity *pItem, bool bForce );
 	void					EnableControl(bool fControl);
 	virtual void			CheckTrainUpdate( void );
 	void					AbortReload( void );
@@ -1057,8 +1057,10 @@ private:
 	// from edict_t
 	// CBasePlayer doesn't send this but CCSPlayer does.
 	CNetworkVarForDerived( int, m_ArmorValue );
+protected:
 	float					m_AirFinished;
 	float					m_PainFinished;
+private:
 
 	// player locking
 	int						m_iPlayerLocked;

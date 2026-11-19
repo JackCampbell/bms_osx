@@ -14,7 +14,7 @@
 
 
 IMPLEMENT_SERVERCLASS_ST_NOBASE(CParticleFire, DT_ParticleFire)
-	SendPropVector(SENDINFO(m_vOrigin),    0, SPROP_COORD),
+	SendPropVector(SENDINFO(m_vOrigin),    0, SPROP_COORD_MP),
 	SendPropVector(SENDINFO(m_vDirection), 0, SPROP_NOSCALE)
 END_SEND_TABLE()
 

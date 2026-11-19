@@ -222,6 +222,7 @@ float		UTIL_GetSimulationInterval();
 // NOTENOTE: Use UTIL_GetLocalPlayer instead of UTIL_PlayerByIndex IF you're in single player
 // and you want the player.
 CBasePlayer	*UTIL_PlayerByIndex( int playerIndex );
+CBasePlayer *UTIL_GetClosestPlayer( const Vector &pos, float *distance = NULL );
 CBasePlayer *UTIL_PlayerBySteamID( const CSteamID &steamID );
 
 // NOTENOTE: Use this instead of UTIL_PlayerByIndex IF you're in single player
@@ -632,5 +633,9 @@ bool UTIL_LoadAndSpawnEntitiesFromScript( CUtlVector <CBaseEntity*> &entities, c
 
 // Given a vector, clamps the scalar axes to MAX_COORD_FLOAT ranges from worldsize.h
 void UTIL_BoundToWorldSize( Vector *pVecPos );
+
+SendProp *UTIL_FindSendProp( SendTable *pTable, const char *pszPropName );
+bool UTIL_ToggleSendProp( const char *pszExcludeDTName, SendProp *pProp, bool bEnable );
+bool UTIL_ToggleSendProp( SendTable *pTable, const char *pszExcludeDTName, const char *pszPropName, bool bEnable );
 
 #endif // UTIL_H
