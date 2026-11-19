@@ -43,7 +43,7 @@ python3 "$HERE/plan.py" --src "$SRC" "$@" > "$V/plan.tsv"
 . "$HERE/standin_mounts.sh"
 echo "build $VAR: $(grep -c . "$V/plan.tsv") projects, JOBS=$JOBS TARGET=$TARGET STD=$STD; logs in $V/logs"
 start=$(date +%s)
-docker run --rm --platform linux/amd64 \
+docker run --rm --platform linux/amd64 --cpus "${CPUS:-4}" --name "${CONTAINER_PREFIX:-bms-tree}-$VAR-$$" \
   -v "$SRC":/workspace/src \
   -v "$V/lib":/workspace/src/lib \
   -v "$V/game":/workspace/game \
