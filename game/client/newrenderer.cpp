@@ -3959,8 +3959,6 @@ void CNewRenderer::RenderShadows()
 					DevMsg( " %s - ms : %g  Avg: %g \n", s_Stats.m_szName, s_Stats.m_flLast, s_Stats.m_flAvg );
 				return;
 			}
-			m_ShadowUpdateQueue.RemoveAll();
-			return;
 		}
 	}
 	else
