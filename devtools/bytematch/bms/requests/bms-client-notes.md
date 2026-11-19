@@ -339,3 +339,41 @@ Any other code calling `g_pParticleSystemMgr->PrecacheParticleSystem( name )` mu
   itself (ours 370 B; retail's copy follows GetNextActivePos, 0x726ca0) differs the same way GetNextActivePos
   (650 B in retail) does: retail calls the weapon's slot/position through virtuals +0x650/+0x654, has extra
   `== 2` tests, and bounds iSlotPos against 4 (ours MAX_WEAPON_POSITIONS 5 compiles to `cmp 5`).
+
+## 2026-11-19 session 11: string-constant diff over the client (by owner)
+
+Tool: `client/strdiff_client.py --elsewhere --extra <int3 client objs> <obj dirs>` (retail strings a TU's
+functions read that its object lacks; `--elsewhere` drops strings any other object carries, which removes most
+manifest-boundary noise). Outputs: `/Volumes/Storage/sco/bms-survey/client-scratch/s11/strdiff-*.txt|json`.
+Objects for other owners' TUs are integration 3's (merged 22:30 yesterday), so re-run it on your own objects
+before acting; links >= 625 are static-library members and not listed.
+
+- **bms-ccl-world-b (`newpostprocess.cpp`):** retail `CBaseWorldView::DrawExecute` (0x70d660, written here at
+  42458fdc) calls the unwritten lens-flare loop 0x671630 (84 B: walks `m_Lensflares`, calls `C_Lensflare` method
+  0x2bfbb0 with 0) right before each of its two `g_NewPostProcess.Render( *this, m_bUnknownFlags )` calls,
+  guarded by `m_bUnknownFlags[9]`. It needs `C_Lensflare` (bms-ccl-shared's unwritten lensflare TU). When a public
+  method exists (e.g. `void CNewPostProcess::RenderLensflares( const CViewSetup & )`), tell this lane and it adds
+  the two calls; DrawExecute is 2,292 vs 2,356 B without them.
+- **bms-ccl-shared:** `C_Lensflare` (above).
+- **bms-ccl-npc-weapons (`hl2/hud_weaponselection.cpp`):** 68 strings: `CHudWeaponSelection`'s constructor
+  `CPanelAnimationVar`s (BootingUp, BootUpSlot, Box*/Ammo* colours, Primary/SecondaryAmmo offsets and sizes,
+  ImageWidth/Height/Gap, slotfont), and 0x4558d0 with `CHudWeaponPrimaryAmmo`/`CHudSecondaryPrimaryAmmo`,
+  clipammo/reserveammo/bootingup and Clip/Reserve FG/BG colours.
+- **bms-server-r2 (`game/shared`, client builds):** achievementmgr (achievement_reset/_reset_all commands),
+  animation (`SelectWeightedSequence` weight warning, "Client SelectWeightedSequence" VPROF), baseentity_shared
+  (VPhysicsUpdate out-of-bounds message, "Inserted %s with no model"), baseviewmodel_shared (cl_viewmodel_lag,
+  `m_ModulationColors` recv props), collisionproperty (cl_show_bounds_errors + ComputeSurroundingBox bounds
+  report), env_wind_shared (cl_tree_sway_dir), eventlist (22 AE_CL_*/AE_ZOMBIE_* registrations),
+  func_ladder (sv_showladders), gamemovement (sv_slide_momentum_factor in Friction), GameStats (RAM fields,
+  SteamControllerActive), movevars_shared (sv_falldamagescale, sv_accelerate_cap), multiplay_gamerules
+  (mp_timelimit help text), physics_main_shared (BaseEntity.EnterWater_2/ExitWater_2), SoundEmitterSystem
+  (killstreak announcer packs, ".ogg"), soundenvelope (".ogg"), teamplayroundbased_gamerules
+  (mp_tournament_post_match_period, m_nRoundsPlayed/m_flCountdownTime), util_shared (DT_CountdownTimerCSGO,
+  CTimeline/DT_Timeline). Some of these are in neighbouring TUs the manifest folded in (precache_register,
+  ragdoll_shared helpers): check against your objects.
+- **bms-build:** retail client.so has `common/imageutils.cpp` (`ImgUtl_*`, 0x23a980-0x23e1a0, ~14 KB after
+  compiledcaptionswap) linked against libpng 1.5.2 and libjpeg. This lane can add the `$File` (no PCH) to
+  client_bms.vpc once there's a libjpeg link stand-in next to libpng's in standins.sh; tell this lane.
+- **symbols (r3b labels):** 0x7055b0 `CRendering3dView::DrawDelayedRefractRenderables()` (name ours, 541 B),
+  0x71b090 `CUtlVector<CRendering3dView::DelayedRefract_t, CUtlMemoryFixedGrowable<...,256>>::InsertBefore(int,
+  const T&)`; `CViewRender::DrawViewModels` (0x707b20) is `(const CViewSetup&, bool, bool)` and byte-exact.
