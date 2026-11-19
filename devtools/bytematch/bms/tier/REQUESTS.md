@@ -234,3 +234,9 @@ Scan 12 (part 9): no undecided patches. `cb-weapons2-tier-utlbuffer-getuint64` (
 Both part 9 requests landed in bms-headers-r2 `912396b2` (CHANGES 77), merged in `882b098a` (and `3e080a4e` in `e711959b`). The `CGeneralSpin` half is committed (`0fc26fda`) and `tier/cgeneralspin-interpolating.patch` is gone.
 
 Scan 13 (part 10): no undecided patches.
+
+| Patch (this lane) | Files, owner | Why | Effect (measured with it applied) |
+|---|---|---|---|
+| `tier-nihi-shield-params-vector` | `public/materialsystem/imaterialsystem.h`, bms-headers-r2 | `GPU_NIHI_SHIELD_DATA_t` +0x24 as `Vector m_vecParams; float m_flParamsW;`. bms-headers-r2 `3b834820` (CHANGES 46) made it one `Vector4D` and saw no metric change, but the fresh `tfr1` build shows it costs `CShaderAPIEmpty::GetNihiShieldState` (integration 2 had it exact with `int[3]` + `float`). Retail shaderapiempty_srv 0x9e90 copies the static dummy state with movss for +0x4..+0x20 (two `Vector4D`s, user copy constructor), plain dword moves for +0x24/+0x28/+0x2c and movss for +0x30: a trivially copyable `Vector` then a `float`, which also fits their origin/colour reading. Same size and offsets; client code that wrote `.w` uses `m_flParamsW`. | shaderapiempty.o vs shaderapiempty_srv: 740/741 -> 741/741. |
+
+Note for bms-server-r2 (coordinator question): `requests/tier-note-callqueue.md` (`12af51e0`); `tslist.h`/`callqueue.h` need no change.
