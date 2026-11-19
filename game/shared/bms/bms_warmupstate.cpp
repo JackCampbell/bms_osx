@@ -9,6 +9,9 @@
 #include "bms_warmupstate.h"
 #include "bm_mp_gamerules.h"
 #endif
+#ifdef CLIENT_DLL
+#include "bms_warmupstate.h"
+#endif
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 #ifndef CLIENT_DLL
@@ -68,3 +71,21 @@ void CBM_GameRulesStateWarmup::GoToIntermission( void )
 	}
 }
 #endif // !CLIENT_DLL
+
+#ifdef CLIENT_DLL
+bool CBM_GameRulesStateWarmup::HasPostStateIntermission( void ) const
+{
+	return true;
+}
+
+BEGIN_RECV_TABLE_NOBASE( CBM_GameRulesStateWarmup, DT_BM_GameRulesStateWarmup )
+	RecvPropFloat( RECVINFO( m_flStateDoneTime ) ),
+	RecvPropInt( RECVINFO( m_nNextState ) ),
+	RecvPropBool( RECVINFO( m_bIsInIntermission ) ),
+END_RECV_TABLE()
+
+bool CBM_GameRulesStateWarmup::IsStateDone( void )
+{
+	return IsInIntermission() && GetRemainingTime() <= 0.0f;
+}
+#endif // CLIENT_DLL
