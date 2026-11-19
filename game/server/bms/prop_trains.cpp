@@ -15,8 +15,8 @@
 #include "tier0/memdbgon.h"
 
 ConVar bm_sv_train_stop_owner_falloff( "sv_train_stop_owner_falloff", "1", FCVAR_DEVELOPMENTONLY, "Stops the train if the player jumps off" );
-ConVar bm_sv_train_light_intensity( "bm_sv_train_light_intensity", "2000", 0 );
-ConVar bm_sv_train_light_radius( "bm_sv_train_light_radius", "128", 0 );
+ConVar bm_sv_train_light_intensity( "bm_sv_train_light_intensity", "2000", 0, "" );
+ConVar bm_sv_train_light_radius( "bm_sv_train_light_radius", "128", 0, "" );
 
 //-----------------------------------------------------------------------------
 // Purpose: Base train prop
@@ -78,7 +78,8 @@ public:
 
 	virtual int ObjectCaps()
 	{
-		return ( BaseClass::ObjectCaps() | FCAP_IMPULSE_USE ) & ~FCAP_ACROSS_TRANSITION;
+		int caps = BaseClass::ObjectCaps() & ~FCAP_DIRECTIONAL_USE;
+		return caps | FCAP_IMPULSE_USE;
 	}
 
 	virtual void UpdateOnRemove()
@@ -238,7 +239,8 @@ public:
 			m_pPointL->m_tColor.SetR( color.r() );
 			m_pPointL->m_tColor.SetG( color.g() );
 			m_pPointL->m_tColor.SetB( color.b() );
-			m_pPointL->m_bEnabled = true;
+			if ( !m_pPointL->m_bEnabled )
+				m_pPointL->m_bEnabled = true;
 		}
 	}
 
@@ -297,7 +299,8 @@ public:
 				m_pPointL->m_tColor.SetR( color.r() );
 				m_pPointL->m_tColor.SetG( color.g() );
 				m_pPointL->m_tColor.SetB( color.b() );
-				m_pPointL->m_bEnabled = true;
+				if ( !m_pPointL->m_bEnabled )
+					m_pPointL->m_bEnabled = true;
 			}
 		}
 		else if ( !g_pGameRules->IsMultiplayer() )
