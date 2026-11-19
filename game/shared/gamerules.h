@@ -192,6 +192,9 @@ public:
 
 #ifdef CLIENT_DLL
 
+	// retail client slot 44 (0x299f20), an empty void virtual; the name is unknown
+	virtual void UnknownClientVirtual44( void ) {}
+
 	virtual bool IsBonusChallengeTimeBased( void );
 
 	virtual bool AllowMapParticleEffect( const char *pszParticleEffect ) { return true; }
