@@ -1155,21 +1155,71 @@ void CBaseAnimating::DispatchAnimEvents ( CBaseAnimating *eventHandler )
 //-----------------------------------------------------------------------------
 void CBaseAnimating::HandleAnimEvent( animevent_t *pEvent )
 {
+	int nEvent = pEvent->Event();
+	
 	if ((pEvent->type & AE_TYPE_NEWEVENTSYSTEM) && (pEvent->type & AE_TYPE_SERVER))
 	{
-		if ( pEvent->event == AE_SV_PLAYSOUND )
+		if ( nEvent == AE_SV_PLAYSOUND )
 		{
 			EmitSound( pEvent->options );
 			return;
 		}
-		else if ( pEvent->event == AE_RAGDOLL )
+		else if ( nEvent == AE_RAGDOLL )
 		{
 			// Convert to ragdoll immediately
 			BecomeRagdollOnClient( vec3_origin );
 			return;
 		}
+		else if ( nEvent == AE_CL_ENABLE_BODYGROUP )
+		{
+			int index = FindBodygroupByName( pEvent->options );
+			if ( index >= 0 )
+			{
+				SetBodygroup( index, 1 );
+			}
+			return;
+		}
+		else if ( nEvent == AE_CL_DISABLE_BODYGROUP )
+		{
+			int index = FindBodygroupByName( pEvent->options );
+			if ( index >= 0 )
+			{
+				SetBodygroup( index, 0 );
+			}
+			return;
+		}
+		else if ( nEvent == AE_CL_BODYGROUP_SET_VALUE )
+		{
+			char szBodygroupName[256];
+			int value = 0;
+
+			char token[256];
+
+			const char *p = pEvent->options;
+
+			// Bodygroup Name
+			p = nexttoken( token, p, ' ' );
+			if ( token[0] )
+			{
+				Q_strncpy( szBodygroupName, token, sizeof( szBodygroupName ) );
+			}
+
+			// Get the desired value
+			p = nexttoken( token, p, ' ' );
+			if ( token[0] )
+			{
+				value = atoi( token );
+			}
+
+			int index = FindBodygroupByName( szBodygroupName );
+			if ( index >= 0 )
+			{
+				SetBodygroup( index, value );
+			}
+			return;
+		}
 #ifdef HL2_EPISODIC
-		else if ( pEvent->event == AE_SV_DUSTTRAIL )
+		else if ( nEvent == AE_SV_DUSTTRAIL )
 		{
 			char szAttachment[128];
 			float flDuration;
@@ -1208,14 +1258,14 @@ void CBaseAnimating::HandleAnimEvent( animevent_t *pEvent )
 	}
 
 	// Failed to find a handler
-	const char *pName = EventList_NameForIndex( pEvent->event );
+	const char *pName = EventList_NameForIndex( nEvent );
 	if ( pName)
 	{
 		DevWarning( 1, "Unhandled animation event %s for %s\n", pName, GetClassname() );
 	}
 	else
 	{
-		DevWarning( 1, "Unhandled animation event %d for %s\n", pEvent->event, GetClassname() );
+		DevWarning( 1, "Unhandled animation event %d for %s\n", nEvent, GetClassname() );
 	}
 }
 
