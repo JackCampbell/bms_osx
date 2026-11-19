@@ -1141,19 +1141,42 @@ struct CascadedShadowMappingState_t
 	float m_flData0;
 	float m_flData1;
 	bool m_bData1;
-	float m_flData2;
-	float m_flData3;
-	float m_flData4;
-	float m_flData5;
-	int m_nData1[3];
-	float m_flData6;
-	matrix3x4_t m_matData0;
+
+	Vector4D m_vLightColor;
+
+	Vector m_vLightDir;
+	float m_flPadding1;
+
+	struct
+	{
+		float m_flInvShadowTextureWidth;
+		float m_flInvShadowTextureHeight;
+		float m_flHalfInvShadowTextureWidth;
+		float m_flHalfInvShadowTextureHeight;
+	} m_TexParams;
+
+	struct
+	{
+		float m_flShadowTextureWidth;
+		float m_flShadowTextureHeight;
+		float m_flSplitLerpFactorBase;
+		float m_flSplitLerpFactorInvRange;
+	} m_TexParams2;
+
+	struct
+	{
+		float m_flDistLerpFactorBase;
+		float m_flDistLerpFactorInvRange;
+		float m_flUnused0;
+		float m_flUnused1;
+	} m_TexParams3;
+
 	VMatrix m_matWorldToShadowTexMatrices[4];
 	Vector4D m_vecCascadeAtlasUVOffsets[4];
 	Vector4D m_vecCamPosition;
-	Vector4D m_vecData0[4];
+	Vector4D m_vecCascadeNearFarRadius[4];	// zNear, zFar, light radius, light radius
 	VMatrix m_matData1;
-	VMatrix m_matData2[4];
+	VMatrix m_matCascadeWorldToView[4];
 };
 
 enum GPU_GBUFFER_MODES_TYPE_T
@@ -1223,50 +1246,80 @@ struct GPU_GBufferState_t
 
 struct GPU_GodRayState_t
 {
-	float m_flData0;
-	int m_nData0[7];
-	bool m_bData0;
-	int m_nData1[16];
-	int m_nData2[16];
+	GPU_GodRayState_t() : m_flData1( -1.0f ) {}
+
+	float m_flDepth;				// projected depth of the light, 1 for directional rays
+	int m_nData0[6];
+	int m_nSampleCount;				// np_gr_quality_sample_count
+	bool m_bWorldSpace;
+	VMatrix m_matWorldSpace;		// disk placement of world-space point rays
+	VMatrix m_matWorldToProjection;
 	float m_flData1;
-	float m_flData2;
-	float m_flData3;
-	float m_flData4;
-	float m_flData5;
-	float m_flData6;
-	float m_flData7;
-	float m_flData8;
-	float m_flData9;
-	int m_nData3[3];
-	float m_flData10;
-	int m_nData4[3];
-	float m_flData11;
-	int m_nData5[3];
-	float m_flData12;
-	Vector4D m_vecData0;
-	Vector4D m_vecData1;
-	Vector4D m_vecData2;
+	float m_flDensity;
+	float m_flWeight;
+	float m_flDecay;
+	float m_flExposure;
+	float m_flScreenX;
+	float m_flScreenY;
+	float m_flRadius;
+	float m_flAspect;
+	Vector m_vecColorRays;
+	float m_flDistFactor;
+	Vector m_vecColorInner;
+	float m_flInnerRadius;
+	Vector m_vecColorOuter;
+	float m_flOuterWidth;			// radius - inner radius
+	Vector4D m_vecEllipse0;			// point rays: ellipse, rotation speed and pattern frequency (8 floats)
+	Vector4D m_vecEllipse1;
+	Vector4D m_vecDiskParams;		// alpha disk inner, alpha disk outer, tone map rays, tone map disk
 };
 
 struct GPU_XogState_t
 {
-	uint8 m_Data[0x200];
+	int _nType;
+	int _nColorMode;
+	int _nReserved;
+	int _nVolHeightEnabled;
+	float _vCenter[4];
+	float _vExtents[4];
+	VMatrix _matVolume;
+	VMatrix _matVolumeInv;
+	VMatrix _matView;
+	VMatrix _matProj;
+	float _vColorTop[4];
+	float _vColorBottom[4];
+	float _vSkyColor[4];
+	float _vSkyParams[4];
+	float _vDistParams[4];
+	float _vHeightParams[4];
+	float _vNoise1Speed[4];
+	float _vNoise1Tiling[4];
+	float _vNoise2Speed[4];
+	float _vNoise2Tiling[4];
+	float _vVolumeCenter[4];
+	float _vVolumeParams[4];
+	float _vVolumeExtents[4];
 };
 
 struct GPU_NIHI_SHIELD_DATA_t
 {
-	bool m_bEnabled;
+	bool bSkipImpactPoints;
 	Vector4D m_vecData0;
 	Vector4D m_vecData1;
-	int m_nData0[3];
-	float m_flData1;
+	Vector4D m_vecParams;
 	Vector4D m_vecData2[20];
 	Vector4D m_vecData3[20];
 };
 
 struct GPU_NEXTGEN_BLOOM_t
 {
-	int m_nData[7];
+	bool m_bUseCustomBloomNextGen_Threshold;
+	float m_fCustomBloomNextGen_Threshold;
+	bool m_bUseCustomBloomNextGen_tintExponent;
+	float m_fCustomBloomNextGen_r;
+	float m_fCustomBloomNextGen_g;
+	float m_fCustomBloomNextGen_b;
+	float m_fCustomBloomNextGen_exponent;
 };
 
 
