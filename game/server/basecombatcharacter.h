@@ -119,7 +119,7 @@ public:
 	DECLARE_SERVERCLASS();
 	DECLARE_DATADESC();
 	DECLARE_PREDICTABLE();
-
+	IMPLEMENT_NETWORK_VAR_FOR_DERIVED( m_iMaxHealth );
 public:
 
 	virtual void		Spawn( void );
@@ -201,6 +201,8 @@ public:
 	};
 	virtual bool IsLineOfSightClear( CBaseEntity *entity, LineOfSightCheckType checkType = IGNORE_NOTHING ) const;// strictly LOS check with no other considerations
 	virtual bool IsLineOfSightClear( const Vector &pos, LineOfSightCheckType checkType = IGNORE_NOTHING, CBaseEntity *entityToIgnore = NULL ) const;
+	virtual void MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int iTracerType );
+#line 204
 
 	// -----------------------
 	// Ammo
