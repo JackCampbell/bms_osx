@@ -18,7 +18,7 @@ import mf  # noqa: E402
 
 TREE = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
 RETAIL = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/server_srv.so'
-LIST = '/Volumes/Storage/sco/bms-survey/briefs/crowbar-server-npc1.txt'
+LIST = os.environ.get('TULIST', '/Volumes/Storage/sco/bms-survey/briefs/crowbar-server-npc1.txt')
 # GCC's clone suffix numbers (.part.N, .isra.N, .constprop.N) are a per-TU counter, not part of the name.
 CLONE = re.compile(r'\.(part|isra|constprop)\.\d+')
 

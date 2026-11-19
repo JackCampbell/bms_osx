@@ -277,20 +277,20 @@ void CNPC_Sentry_Ceiling::CreateBeam()
 	m_hBeam = CBeam::BeamCreate( SENTRY_LASER_SPRITE, 1.0f );
 	m_hBeamEnd = CSprite::SpriteCreate( SENTRY_GLOW_SPRITE, vec3_origin, false );
 
-	if ( !m_hBeam || !m_hBeamEnd )
+	if ( m_hBeam && m_hBeamEnd )
 	{
-		UTIL_Remove( m_hBeam );
-		UTIL_Remove( m_hBeamEnd );
+		m_hBeamEnd->SetBrightness( 0 );
+		m_hBeamEnd->SetScale( 0.25f );
+		m_hBeamEnd->SetTransparency( kRenderWorldGlow, 255, 32, 0, 255, kRenderFxNoDissipation );
+
+		m_hBeam->SetBrightness( 0 );
+		m_hBeam->EntsInit( this, m_hBeamEnd );
+		m_hBeam->SetStartAttachment( m_iTargetingLaser );
 		return;
 	}
 
-	m_hBeamEnd->SetBrightness( 0 );
-	m_hBeamEnd->SetScale( 0.25f );
-	m_hBeamEnd->SetTransparency( kRenderWorldGlow, 255, 32, 0, 255, kRenderFxNoDissipation );
-
-	m_hBeam->SetBrightness( 0 );
-	m_hBeam->EntsInit( this, m_hBeamEnd );
-	m_hBeam->SetStartAttachment( m_iTargetingLaser );
+	UTIL_Remove( m_hBeam );
+	UTIL_Remove( m_hBeamEnd );
 }
 
 //-----------------------------------------------------------------------------
