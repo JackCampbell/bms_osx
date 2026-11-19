@@ -32,6 +32,11 @@ def masked_eq(rb, code, mask):
 
 RENAMED = {}
 
+# Retail ranges the manifest's segmentation gave to a neighbouring TU: link -> [lo, hi).
+# 24: RestartMainSequence (0x27e0e0) to the anim state's first manifest function; the manifest
+# put them at the end of 22 (beam_shared).
+MOVED = {24: (0x27e0d0, 0x27f420)}
+
 
 def lane_tus():
     out = []
@@ -93,6 +98,11 @@ def main():
                 byname[f['name']].append(f)
                 byname[CLONE.sub(r'.\1', f['name'])].append(f)
     man = {t['link_index']: t for t in json.load(open(MANIFEST))['tus']}
+    for link, (lo, hi) in MOVED.items():
+        moved = [f for t in man.values() for f in t['functions'] if lo <= int(f[0], 16) < hi]
+        for t in man.values():
+            t['functions'] = [f for f in t['functions'] if not lo <= int(f[0], 16) < hi]
+        man[link]['functions'] = sorted(moved + man[link]['functions'], key=lambda f: int(f[0], 16))
     tot = collections.Counter()
     out = []
     for link, path in lane_tus():
