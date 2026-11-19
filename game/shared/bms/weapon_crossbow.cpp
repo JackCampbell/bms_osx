@@ -512,7 +512,7 @@ void CWeapon_Crossbow::PrimaryAttack( void )
 		WeaponSound( sound, 0.0f );
 		SendWeaponAnim( activity );
 
-		float flNextAttack = gpGlobals->curtime + MAX( GetFireRate( mode ), SequenceDuration() );
+		float flNextAttack = MAX( GetFireRate( mode ), SequenceDuration() ) + gpGlobals->curtime;
 		if ( mode == WEAPON_ATTACK_PRIMARY )
 		{
 			SetNextPrimaryAttack( flNextAttack, false );
@@ -527,7 +527,7 @@ void CWeapon_Crossbow::PrimaryAttack( void )
 		DoMuzzleFlash();
 	}
 
-	if ( g_pGameRules->IsMultiplayer() && InIronsights() && Clip1() <= 0 )
+	if ( g_pGameRules->IsMultiplayer() && InIronsights() && Clip1() > 0 )
 	{
 		ToggleIronSights();
 	}

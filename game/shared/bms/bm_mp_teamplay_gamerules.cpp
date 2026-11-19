@@ -20,6 +20,7 @@
 #include "filesystem.h"
 #include "KeyValues.h"
 #endif
+#line 17
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 #ifndef CLIENT_DLL

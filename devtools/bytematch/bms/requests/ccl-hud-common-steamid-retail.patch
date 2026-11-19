@@ -1,0 +1,115 @@
+diff --git a/common/steamid.cpp b/common/steamid.cpp
+index d90eda1f..d24ec8d6 100644
+--- a/common/steamid.cpp
++++ b/common/steamid.cpp
+@@ -89,11 +89,11 @@ void CSteamID::SetFromString( const char *pchSteamID, EUniverse eDefaultUniverse
+ 
+     StrictID.SetFromStringStrict( pchSteamID, eDefaultUniverse );
+ 
+-	if ( *pchSteamID == '[' )
++	while ( *pchSteamID == ' ' ) pchSteamID++;	if ( *pchSteamID == '[' )
+ 		pchSteamID++;
+ 
+ 	// BUGBUG Rich use the Q_ functions
+-	if (*pchSteamID == 'A')
++	if (toupper(*pchSteamID) == 'A')
+ 	{
+ 		// This is test only
+ 		pchSteamID++; // skip the A
+@@ -110,7 +110,7 @@ void CSteamID::SetFromString( const char *pchSteamID, EUniverse eDefaultUniverse
+ 		}
+ 		else if ( pchColon )
+ 		{
+-			sscanf( pchSteamID, "%u:%u", (uint*)&eUniverse, &nAccountID );
++			sscanf( pchSteamID, "%d:%d", (uint*)&eUniverse, &nAccountID );
+ 		}
+ 		else
+ 		{
+@@ -131,21 +131,21 @@ void CSteamID::SetFromString( const char *pchSteamID, EUniverse eDefaultUniverse
+         AssertMsg1( this->operator==( StrictID ), "Steam ID does not pass strict parsing: '%s'", pchSteamIDString );
+ 		return;
+ 	}
+-	else if (*pchSteamID == 'G')
++	else if (toupper(*pchSteamID) == 'G')
+ 	{
+ 		pchSteamID++; // skip the G
+ 		eAccountType = k_EAccountTypeGameServer;
+ 		if (*pchSteamID == '-' || *pchSteamID == ':')
+ 			pchSteamID++; // skip the optional - or :
+ 	}
+-	else if (*pchSteamID == 'C')
++	else if (toupper(*pchSteamID) == 'C')
+ 	{
+ 		pchSteamID++; // skip the C
+ 		eAccountType = k_EAccountTypeContentServer;
+ 		if (*pchSteamID == '-' || *pchSteamID == ':')
+ 			pchSteamID++; // skip the optional - or :
+ 	}
+-	else if (*pchSteamID == 'g')
++	else if (toupper(*pchSteamID) == 'g')
+ 	{
+ 		pchSteamID++; // skip the g
+ 		eAccountType = k_EAccountTypeClan;
+@@ -161,7 +161,7 @@ void CSteamID::SetFromString( const char *pchSteamID, EUniverse eDefaultUniverse
+ 		if (*pchSteamID == '-' || *pchSteamID == ':')
+ 			pchSteamID++; // skip the optional - or :
+ 	}
+-	else if (*pchSteamID == 'L')
++	else if (toupper(*pchSteamID) == 'L')
+ 	{
+ 		pchSteamID++; // skip the c
+ 		eAccountType = k_EAccountTypeChat;
+@@ -169,7 +169,7 @@ void CSteamID::SetFromString( const char *pchSteamID, EUniverse eDefaultUniverse
+ 		if (*pchSteamID == '-' || *pchSteamID == ':')
+ 			pchSteamID++; // skip the optional - or :
+ 	}
+-	else if (*pchSteamID == 'T')
++	else if (toupper(*pchSteamID) == 'T')
+ 	{
+ 		pchSteamID++; // skip the T
+ 		eAccountType = k_EAccountTypeChat;
+@@ -177,7 +177,7 @@ void CSteamID::SetFromString( const char *pchSteamID, EUniverse eDefaultUniverse
+ 		if (*pchSteamID == '-' || *pchSteamID == ':')
+ 			pchSteamID++; // skip the optional - or :
+ 	}
+-	else if (*pchSteamID == 'U')
++	else if (toupper(*pchSteamID) == 'U')
+ 	{
+ 		pchSteamID++; // skip the U
+ 		eAccountType = k_EAccountTypeIndividual;
+@@ -185,7 +185,7 @@ void CSteamID::SetFromString( const char *pchSteamID, EUniverse eDefaultUniverse
+ 		if (*pchSteamID == '-' || *pchSteamID == ':')
+ 			pchSteamID++; // skip the optional - or :
+ 	}
+-	else if (*pchSteamID == 'i')
++	else if (toupper(*pchSteamID) == 'i')
+ 	{
+ 		pchSteamID++; // skip the i
+ 		eAccountType = k_EAccountTypeInvalid;
+@@ -198,7 +198,7 @@ void CSteamID::SetFromString( const char *pchSteamID, EUniverse eDefaultUniverse
+ 	{
+ 		if (*pchSteamID == '[')
+ 			pchSteamID++; // skip the optional [
+-		sscanf( pchSteamID, "%u:%u", (uint*)&eUniverse, &nAccountID );
++		sscanf( pchSteamID, "%d:%d", (uint*)&eUniverse, &nAccountID );
+ 		if ( eUniverse == k_EUniverseInvalid )
+ 			eUniverse = eDefaultUniverse; 
+ 	}
+@@ -207,7 +207,7 @@ void CSteamID::SetFromString( const char *pchSteamID, EUniverse eDefaultUniverse
+         uint64 unVal64 = 0;
+         
+ 		sscanf( pchSteamID, "%llu", &unVal64 );
+-        if ( unVal64 > UINT64_MAX )
++        if ( unVal64 > UINT_MAX )
+         {
+             // Assume a full 64-bit Steam ID.
+             SetFromUint64( unVal64 );
+@@ -621,7 +621,7 @@ bool CSteamID::BValidExternalSteamID() const
+ {
+ 	if ( m_steamid.m_comp.m_EAccountType == k_EAccountTypePending )
+ 		return false;
+-	if ( m_steamid.m_comp.m_EAccountType != k_EAccountTypeAnonGameServer && m_steamid.m_comp.m_EAccountType != k_EAccountTypeContentServer && m_steamid.m_comp.m_EAccountType != k_EAccountTypeAnonUser )
++	if ( m_steamid.m_comp.m_EAccountType != k_EAccountTypeAnonGameServer && m_steamid.m_comp.m_EAccountType != k_EAccountTypeContentServer )
+ 	{
+ 		if ( m_steamid.m_comp.m_unAccountID == 0 && m_steamid.m_comp.m_unAccountInstance == 0 )
+ 			return false;

@@ -25,7 +25,7 @@ static ConVar sv_ladder_autocenter( "sv_ladder_autocenter", "1", FCVAR_REPLICATE
 static ConVar sv_ladder_horizon( "sv_ladder_horizon", "-0.3", FCVAR_REPLICATED );
 
 #define USE_DISMOUNT_SPEED 100
-#ifndef CLIENT_DLL
+
 bool CHL2GameMovement::LadderMove( void )
 {
 	return LadderMove_HL2_Ladder() || LadderMove_HL1_Ladder();
@@ -48,7 +48,7 @@ bool CHL2GameMovement::LadderMove_HL1_Ladder( void )
 	// If I'm already moving on a ladder, use the previous ladder direction
 	if ( player->GetMoveType() == MOVETYPE_LADDER )
 	{
-		wishdir = -player->m_vecLadderNormal.Get();
+		wishdir = -static_cast< const Vector & >( player->m_vecLadderNormal );
 	}
 	else
 	{
@@ -448,7 +448,7 @@ bool CHL2GameMovement::OnLadder( trace_t &trace )
 
 	if ( trace.fraction >= 1.0f || !BaseClass::OnLadder( trace ) )
 		return false;
-
+#ifndef CLIENT_DLL
 	CFuncSimpleLadder *pSimpleLadder = dynamic_cast< CFuncSimpleLadder * >( trace.m_pEnt );
 	if ( pSimpleLadder )
 	{
@@ -464,7 +464,7 @@ bool CHL2GameMovement::OnLadder( trace_t &trace )
 				return false;
 		}
 	}
-
+#endif
 	if ( player->GetMoveType() != MOVETYPE_LADDER && player->GetGroundEntity() )
 	{
 		Vector vecForward;
@@ -1329,4 +1329,3 @@ bool CHL2GameMovement::CanAccelerate()
 
 	return true;
 }
-#endif // !CLIENT_DLL

@@ -139,8 +139,7 @@ void CWeapon_Gluon::PrimaryAttack( void )
 			AngleVectors( angAim, &vecForward, NULL, NULL );
 
 			RandomSeed( GetPredictionRandomSeed( true ) & 255 );
-			QAngle angPunch( SharedRandomFloat( "gluonrecoil", 1.0f, 1.5f ), RandomFloat( -1.5f, -1.0f ), 0.0f );
-			pPlayer->ViewPunch( angPunch );
+			pPlayer->ViewPunch( QAngle( SharedRandomFloat( "gluonrecoil", 1.0f, 1.5f ), RandomFloat( -1.5f, -1.0f ), 0.0f ) );
 
 			UTIL_ScreenShake( vecSrc, 10.0f, 25.0f, 0.5f, 128.0f, SHAKE_START );
 

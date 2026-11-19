@@ -5,13 +5,13 @@
 //=============================================================================//
 
 #include "cbase.h"
-#ifndef CLIENT_DLL
 #include "BotAIActivityFlags.h"
+#ifndef CLIENT_DLL
 #include "NextBot/NextBotEventResponderInterface.h"
 #endif
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-#ifndef CLIENT_DLL
+
 int GetActivityFlags( Activity activity )
 {
 	switch ( activity )
@@ -24,4 +24,3 @@ int GetActivityFlags( Activity activity )
 		return BOTAI_ACTIVITY_FLAG_NONE;
 	}
 }
-#endif // !CLIENT_DLL

@@ -58,12 +58,12 @@ public:
 		virtual void Paint();
 
 		// The arrow at the bottom of the panel, rotated about the panel's centre.
-		void SetDirection( int index, double flAngle )
+		void SetDirection( int index, float flAngle )
 		{
 			float flCenterY = GetTall() * 0.5f;
 			float flCenterX = GetWide() * 0.5f;
-			float c = cos( flAngle );
-			float s = sin( flAngle );
+			float s, c;
+			SinCos( flAngle, &s, &c );
 			float flHalfHeight = GetTall() * 0.025f;
 			float flOuterHalfWidth = GetWide() * 0.1f;
 			float flInnerHalfWidth = GetWide() * 0.05f;
@@ -115,8 +115,8 @@ public:
 		if ( !IsActive() )
 			return;
 
-		msg.ReadByte();
-		int index = msg.ReadShort();
+		msg.ReadLong();
+		short index = msg.ReadWord();
 		Vector vecOrigin;
 		msg.ReadBitVec3Coord( vecOrigin );
 
@@ -124,30 +124,25 @@ public:
 
 		bool bWorld;
 		const char *pszName;
-		CDamagePanel *pPanel;
 		if ( !pEntity || pEntity->IsBSPModel() || pEntity->IsBrushModel() )
 		{
 			pszName = "World";
-			pPanel = static_cast< CDamagePanel * >( FindChildByName( pszName ) );
 			bWorld = true;
-			if ( pPanel )
-			{
-				Flash( pPanel );
-			}
 		}
 		else
 		{
 			pszName = VarArgs( "%i", index );
-			pPanel = static_cast< CDamagePanel * >( FindChildByName( pszName ) );
 			bWorld = false;
-			if ( pPanel )
-			{
-				pPanel->SetDirection( index, GetDamageAngle( vecOrigin ) );
-				Flash( pPanel );
-			}
 		}
 
-		if ( !pPanel )
+		CDamagePanel *pPanel = static_cast< CDamagePanel * >( FindChildByName( pszName ) );
+		if ( pPanel )
+		{
+			if ( !bWorld )
+				pPanel->SetDirection( index, GetDamageAngle( vecOrigin ) );
+			Flash( pPanel );
+		}
+		else
 		{
 			pPanel = new CDamagePanel( this, pszName );
 			pPanel->SetSize( GetWide(), GetTall() );
@@ -159,7 +154,13 @@ public:
 			}
 			else
 			{
-				pPanel->SetDirection( index, 0.0 );
+				pPanel->SetDirection( 0, 0.0f );
+				Flash( pPanel );
+				pPanel->SetDirection( -1, M_PI_F * 0.5f );
+				Flash( pPanel );
+				pPanel->SetDirection( -2, M_PI_F );
+				Flash( pPanel );
+				pPanel->SetDirection( -3, M_PI_F * 1.5f );
 				Flash( pPanel );
 			}
 		}
@@ -173,7 +174,8 @@ private:
 	{
 		for ( int i = 0; i < ipanel()->GetChildCount( pPanel->GetVParent() ); i++ )
 		{
-			vgui::Panel *pChild = ipanel()->GetPanel( ipanel()->GetChild( pPanel->GetVParent(), i ), GetControlsModuleName() );
+			VPANEL child = ipanel()->GetChild( pPanel->GetVParent(), i );
+			vgui::Panel *pChild = ipanel()->GetPanel( child, GetControlsModuleName() );
 			if ( !stricmp( pChild->GetName(), pPanel->GetName() ) )
 			{
 				pChild->SetAlpha( 255 );
