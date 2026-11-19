@@ -418,10 +418,10 @@ void GetNewStyleAttenuation( float fFiftyPercentDistance, float fZeroPercentDist
 
 void CNewRenderer::SetupRendererCaps()
 {
-	m_Throttled8c6c = Throttle_t( 0.0625f );
-	m_nUnknownd8c74 = 0;
-	m_nUnknownd8c78 = 0;
-	m_Throttled8c7c = Throttle_t( 0.25f );
+	m_FlashlightAxesUpdate = Throttle_t( 0.0625f );
+	m_flFlashlightSpeedPrev = 0;
+	m_flFlashlightSpeedTarget = 0;
+	m_FlashlightSpeedUpdate = Throttle_t( 0.25f );
 	m_pLightPresets = NULL;
 	m_bUnknownd8bc4 = true;
 	memset( &m_GBufferState, 0, sizeof( m_GBufferState ) );
@@ -622,7 +622,7 @@ void CNewRenderer::SetupRendererCaps()
 
 CNewRenderer::CNewRenderer() : CAutoGameSystem( NULL ),
 	m_bUnknown424( false ), m_bUnknown425( false ), m_bUnknown426( false ), m_bUnknown427( false ),
-	m_Throttled8c6c( 0.0625f ), m_nUnknownd8c74( 0 ), m_nUnknownd8c78( 0 ), m_Throttled8c7c( 0.25f )
+	m_FlashlightAxesUpdate( 0.0625f ), m_flFlashlightSpeedPrev( 0 ), m_flFlashlightSpeedTarget( 0 ), m_FlashlightSpeedUpdate( 0.25f )
 {
 	m_pLightPresets = NULL;
 	m_bUnknown409 = false;
@@ -3342,7 +3342,26 @@ public:
 		}
 	}
 
-	virtual bool ShouldHitEntity( IHandleEntity *pServerEntity, int contentsMask );
+	virtual bool ShouldHitEntity( IHandleEntity *pServerEntity, int contentsMask )
+	{
+		// Test against the vehicle too?
+		// FLASHLIGHTFIXME: how do you know that you are actually inside of the vehicle?
+		C_BaseEntity *pEntity = EntityFromEntityHandle( pServerEntity );
+		if ( !pEntity )
+			return true;
+
+		if ( ( ToBaseViewModel( pEntity ) != NULL ) ||
+			 pEntity == m_pPlayer ||
+			 pEntity == m_pLowerBody ||
+			 ( m_bSkipPlayers && pEntity->IsPlayer() ) ||
+			 pEntity->GetCollisionGroup() == COLLISION_GROUP_DEBRIS ||
+			 pEntity->GetCollisionGroup() == COLLISION_GROUP_INTERACTIVE_DEBRIS )
+		{
+			return false;
+		}
+
+		return true;
+	}
 
 private:
 	C_BaseEntity *m_pPlayer;
@@ -3350,23 +3369,120 @@ private:
 	bool m_bSkipPlayers;
 };
 
-bool CTraceFilterSkipPlayerAndViewModelNew::ShouldHitEntity( IHandleEntity *pServerEntity, int contentsMask )
-{
-	// Test against the vehicle too?
-	// FLASHLIGHTFIXME: how do you know that you are actually inside of the vehicle?
-	C_BaseEntity *pEntity = EntityFromEntityHandle( pServerEntity );
-	if ( !pEntity )
-		return true;
 
-	if ( ( ToBaseViewModel( pEntity ) != NULL ) ||
-		 pEntity == m_pPlayer ||
-		 pEntity == m_pLowerBody ||
-		 ( m_bSkipPlayers && pEntity->IsPlayer() ) ||
-		 pEntity->GetCollisionGroup() == COLLISION_GROUP_DEBRIS ||
-		 pEntity->GetCollisionGroup() == COLLISION_GROUP_INTERACTIVE_DEBRIS )
+void CNewRenderer::UpdateFlashlight( const Vector &vecPos, C_BasePlayer *pPlayer, const Vector &vecForward, const Vector &vecRight, const Vector &vecUp )
+{
+	float flCurTime = gpGlobals->curtime;
+
+	float flAxesDelta = flCurTime - m_FlashlightAxesUpdate.m_flLastTime;
+	if ( flAxesDelta >= m_FlashlightAxesUpdate.m_flInterval )
 	{
-		return false;
+		m_FlashlightAxesPrev = m_FlashlightAxesTarget;
+		Vector vecDir;
+		vecDir.x = vecForward.x + ( rand() * ( 2.0f / VALVE_RAND_MAX ) - 1.0f ) * ( 3.0f / 2048.0f );
+		vecDir.y = vecForward.y + ( rand() * ( 2.0f / VALVE_RAND_MAX ) - 1.0f ) * ( 3.0f / 2048.0f );
+		vecDir.z = vecForward.z + ( rand() * ( 2.0f / VALVE_RAND_MAX ) - 1.0f ) * ( 3.0f / 2048.0f );
+		VectorNormalize( vecDir );
+		m_FlashlightAxesTarget.m_vecForward = vecDir;
+		m_FlashlightAxesTarget.m_vecRight = vecRight;
+		m_FlashlightAxesTarget.m_vecUp = vecUp;
+		m_FlashlightAxesUpdate.m_flLastTime = flCurTime;
 	}
 
-	return true;
+	if ( flAxesDelta >= m_FlashlightAxesUpdate.m_flInterval * 2.0f )
+	{
+		m_FlashlightAxesPrev = m_FlashlightAxesTarget;
+		flAxesDelta = 0.0f;
+	}
+	float flAxesFrac = flAxesDelta / m_FlashlightAxesUpdate.m_flInterval;
+	flAxesFrac -= floor( flAxesFrac );
+	Vector vecFwd = Lerp( flAxesFrac, m_FlashlightAxesPrev.m_vecForward, m_FlashlightAxesTarget.m_vecForward );
+	Vector vecRt = Lerp( flAxesFrac, m_FlashlightAxesPrev.m_vecRight, m_FlashlightAxesTarget.m_vecRight );
+	Vector vecUpAxis = Lerp( flAxesFrac, m_FlashlightAxesPrev.m_vecUp, m_FlashlightAxesTarget.m_vecUp );
+
+	float flSpeedDelta = flCurTime - m_FlashlightSpeedUpdate.m_flLastTime;
+	if ( flSpeedDelta >= m_FlashlightSpeedUpdate.m_flInterval )
+	{
+		m_flFlashlightSpeedPrev = m_flFlashlightSpeedTarget;
+		m_flFlashlightSpeedTarget = Min( pPlayer->GetAbsVelocity().Length2D(), 320.0f );
+		if ( !( pPlayer->GetFlags() & FL_ONGROUND ) )
+			m_flFlashlightSpeedTarget = 0.0f;
+		m_FlashlightSpeedUpdate.m_flLastTime = flCurTime;
+	}
+
+	if ( flSpeedDelta >= m_FlashlightSpeedUpdate.m_flInterval * 2.0f )
+	{
+		m_flFlashlightSpeedPrev = m_flFlashlightSpeedTarget;
+		flSpeedDelta = 0.0f;
+	}
+	float flSpeedFrac = flSpeedDelta / m_FlashlightSpeedUpdate.m_flInterval;
+	flSpeedFrac -= floor( flSpeedFrac );
+	float flSpeed = Lerp( flSpeedFrac, m_flFlashlightSpeedPrev, m_flFlashlightSpeedTarget );
+
+	Vector vecOffset;
+	if ( pPlayer->IsDucked() )
+		vecOffset = vecFwd * gb_flashlight_PosZ_Crouch.GetFloat() + vecRt * gb_flashlight_PosX_Crouch.GetFloat() + vecUpAxis * gb_flashlight_PosY_Crouch.GetFloat();
+	else
+		vecOffset = vecFwd * gb_flashlight_PosZ.GetFloat() + vecRt * gb_flashlight_PosX.GetFloat() + vecUpAxis * gb_flashlight_PosY.GetFloat();
+
+	CTraceFilterSkipPlayerAndViewModelNew traceFilter( pPlayer, true );
+	Vector vecOrigin = vecPos;
+	if ( pPlayer->GetMoveType() != MOVETYPE_LADDER )
+	{
+		vecOrigin = vecPos + vecOffset;
+		trace_t tr;
+		UTIL_TraceHull( pPlayer->GetRenderOrigin() + pPlayer->GetViewOffset(), vecOrigin, Vector( -2, -2, -2 ), Vector( 2, 2, 2 ), MASK_SOLID, &traceFilter, &tr );
+		if ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid )
+			vecOrigin = tr.endpos;
+	}
+
+	float flSpeedScale = Min( flSpeed * ( 1.0f / 320.0f ), 1.0f );
+	float flSpeedScaleSq = flSpeedScale * flSpeedScale;
+	float flBobScale = FastSqrt( flSpeedScale * 0.31640625f );
+	float flBobRight = Lerp( flSpeedScaleSq, sin( flCurTime * 0.25f ), sin( flCurTime * 8.75f ) ) * flBobScale + 0.5f;
+	float flBobUp = sin( flCurTime * 2.0f ) * 0.09375f + 2.0f + Lerp( flSpeedScaleSq, abs( cos( flCurTime * 0.25f ) ) - 0.5f, abs( cos( flCurTime * 8.75f ) ) - 0.5f ) * flBobScale;
+
+	newLightSpot_t &light = m_SpotLight1068;
+	newLightShadowFace_t &face = light.m_Face;
+	light.m_vecOrigin = vecOrigin;
+	face.m_vecOrigin = vecOrigin;
+
+	Vector vecDir = vecRt * flBobRight + vecFwd * 8.0f + vecUpAxis * flBobUp;
+	VectorNormalize( vecDir );
+	light.m_vecDirection = vecDir;
+	QAngle angles;
+	VectorAngles( vecDir, angles );
+	face.m_angAngles = angles;
+
+	if ( gb_flashlight_debug_mode.GetInt() > 1 )
+	{
+		Vector vecDebugPos;
+		UTIL_StringToFloatArray( vecDebugPos.Base(), 3, gb_flashlight_pos.GetString() );
+		light.m_vecOrigin = vecDebugPos;
+		face.m_vecOrigin = vecDebugPos;
+	}
+
+	if ( gb_flashlight_angles_override.GetInt() == 1 )
+	{
+		Vector vecAngles;
+		UTIL_StringToFloatArray( vecAngles.Base(), 3, gb_flashlight_angles.GetString() );
+		VectorNormalize( vecAngles );
+		light.m_vecDirection = vecAngles;
+		VectorAngles( vecAngles, angles );
+		face.m_angAngles = angles;
+	}
+	else if ( gb_flashlight_angles_override.GetInt() == 2 )
+	{
+		Vector vecAngles;
+		UTIL_StringToFloatArray( vecAngles.Base(), 3, gb_flashlight_angles.GetString() );
+		face.m_angAngles.Init( vecAngles.x, vecAngles.y, vecAngles.z );
+		angles = face.m_angAngles;
+		Vector vecDebugDir;
+		AngleVectors( angles, &vecDebugDir );
+		VectorNormalize( vecDebugDir );
+		light.m_vecDirection = vecDebugDir;
+		VectorNormalize( light.m_vecDirection );
+	}
+
+	face.m_flParams[4] = gb_flashlight_shadow_nearZ.GetFloat();
 }

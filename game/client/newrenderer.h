@@ -22,6 +22,7 @@ class KeyValues;
 class IMaterialSystem;
 class IMesh;
 class C_BaseEntity;
+class C_BasePlayer;
 class CViewSetup;
 class CBase3dView;
 
@@ -542,6 +543,9 @@ public:
 	// Flashlight shadow map (IViewRender::UpdateDeferredShadowDepthTexture)
 	void	RenderFlashlightShadowMap();
 
+	// Flashlight position and direction (C_BasePlayer::UpdateFlashlight)
+	void	UpdateFlashlight( const Vector &vecPos, C_BasePlayer *pPlayer, const Vector &vecForward, const Vector &vecRight, const Vector &vecUp );
+
 private:
 	friend class CNewPostProcess;
 
@@ -669,18 +673,27 @@ public:
 	IMesh		*m_pLightMesh2;					// 0xd8c18
 	IMaterial	*m_pDepthCopyMaterial;			// 0xd8c1c __depthCopy0
 	KeyValues	*m_pLightPresets;				// 0xd8c20
-	byte		m_Unknownd8c24[0x48];
 
+	// The flashlight follows a jittered copy of the view axes and the player's speed, both
+	// sampled every m_flInterval seconds and interpolated in between.
+	struct FlashlightAxes_t
+	{
+		Vector	m_vecForward;
+		Vector	m_vecRight;
+		Vector	m_vecUp;
+	};
 	struct Throttle_t
 	{
 		Throttle_t( float flInterval ) : m_flLastTime( -86400.0f ), m_flInterval( flInterval ) {}
 		float	m_flLastTime;
 		float	m_flInterval;
 	};
-	Throttle_t	m_Throttled8c6c;				// 0xd8c6c
-	int			m_nUnknownd8c74;
-	int			m_nUnknownd8c78;
-	Throttle_t	m_Throttled8c7c;				// 0xd8c7c
+	FlashlightAxes_t m_FlashlightAxesPrev;		// 0xd8c24
+	FlashlightAxes_t m_FlashlightAxesTarget;	// 0xd8c48
+	Throttle_t	m_FlashlightAxesUpdate;			// 0xd8c6c
+	float		m_flFlashlightSpeedPrev;		// 0xd8c74
+	float		m_flFlashlightSpeedTarget;		// 0xd8c78
+	Throttle_t	m_FlashlightSpeedUpdate;		// 0xd8c7c
 };
 
 extern CNewRenderer g_NewRenderer;
