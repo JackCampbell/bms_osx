@@ -45,6 +45,8 @@ enum RenderGroup_t
 
 	RENDER_GROUP_OTHER,							// Unclassfied. Won't get drawn.
 
+	RENDER_GROUP_DEFERRED_LIGHTS,
+
 	// This one's always gotta be last
 	RENDER_GROUP_COUNT
 };

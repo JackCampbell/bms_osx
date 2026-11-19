@@ -1,0 +1,42 @@
+--- a/gas/write.c
++++ b/gas/write.c
+@@ -2274,6 +2274,30 @@
+   growth = this_type->rlx_length - start_type->rlx_length;
+   if (growth != 0)
+     fragP->fr_subtype = this_state;
++  if (symbolP && aim < 0 && getenv ("GAS_RELAX_NEG")
++      && symbol_get_frag (symbolP)->relax_marker != fragP->relax_marker
++      && S_GET_SEGMENT (symbolP) == segment)
++    fprintf (stderr, "NEG seg=%s line=%u sym=%s fix=%ld stretch=%ld aim=%ld state=%s\n",
++	     segment_name (segment), fragP->fr_line, S_GET_NAME (symbolP),
++	     (long) fragP->fr_fix, (long) stretch, (long) aim,
++	     growth != 0 ? "PROMOTED" : (this_state & 3) ? "big" : "short");
++  if ((growth != 0 && getenv ("GAS_RELAX_DEBUG"))
++      || (symbolP && getenv ("GAS_RELAX_SYM")
++	  && strcmp (S_GET_NAME (symbolP), getenv ("GAS_RELAX_SYM")) == 0))
++    {
++      fragS *sf = symbolP ? symbol_get_frag (symbolP) : NULL;
++      fprintf (stderr, "RELAX seg=%s frag=%p line=%u addr=0x%lx fix=%ld stretch=%ld "
++	       "sym=%s symval=0x%lx symfrag=%p symfrag_addr=0x%lx symfrag_line=%u "
++	       "symreg=%d myreg=%d marker=%d/%d target=0x%lx aim=%ld growth=%ld\n",
++	       segment_name (segment), (void *) fragP, fragP->fr_line,
++	       (unsigned long) address, (long) fragP->fr_fix, (long) stretch,
++	       symbolP ? S_GET_NAME (symbolP) : "-",
++	       symbolP ? (unsigned long) S_GET_VALUE (symbolP) : 0UL,
++	       (void *) sf, sf ? (unsigned long) sf->fr_address : 0UL,
++	       sf ? sf->fr_line : 0, sf ? sf->region : -1, fragP->region,
++	       sf ? sf->relax_marker : -1, fragP->relax_marker,
++	       (unsigned long) target, (long) aim, (long) growth);
++    }
+   return growth;
+ }
+ 
+@@ -2461,6 +2485,8 @@
+       {
+ 	stretch = 0;
+ 	stretched = 0;
++	if (getenv ("GAS_RELAX_DEBUG"))
++	  fprintf (stderr, "ITER seg=%s pass=%d frags=%lu\n", segment_name (segment), pass, frag_count);
+ 
+ 	for (fragP = segment_frag_root; fragP; fragP = fragP->fr_next)
+ 	  {
