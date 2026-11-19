@@ -5,7 +5,7 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../../.." && pwd)
-IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0}
+IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0}
 mkdir -p "$TREE/game/client/obj_cbwc"
 cmds=""
 for f in "$@"; do cmds+="bash /workspace/src/devtools/bytematch/bms/cb-weapons/ccc1.sh $f; "; done

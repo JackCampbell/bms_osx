@@ -1206,12 +1206,7 @@ void CBlackMesaBaseWeapon::FireBullet( WeaponAttackMode_t mode )
 
 	int nShots;
 	float flFireRate = GetFireRate( mode );
-	if ( flFireRate <= 0.0f )
-	{
-		FireWeaponBullets( pPlayer, vecSrc, angAim, GetWeaponID(), mode, CBaseEntity::GetPredictionRandomSeed( true ) );
-		nShots = 1;
-	}
-	else
+	if ( flFireRate > 0.0f )
 	{
 		if ( gpGlobals->curtime - m_flNextPrimaryAttack > gpGlobals->frametime )
 			m_flNextPrimaryAttack = gpGlobals->curtime - gpGlobals->frametime;
@@ -1224,6 +1219,11 @@ void CBlackMesaBaseWeapon::FireBullet( WeaponAttackMode_t mode )
 			nShots++;
 			FireWeaponBullets( pPlayer, vecSrc, angAim, GetWeaponID(), mode, CBaseEntity::GetPredictionRandomSeed( true ) );
 		}
+	}
+	else
+	{
+		FireWeaponBullets( pPlayer, vecSrc, angAim, GetWeaponID(), mode, CBaseEntity::GetPredictionRandomSeed( true ) );
+		nShots = 1;
 	}
 
 	if ( UsesClipsForAmmo1() )
