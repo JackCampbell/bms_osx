@@ -1931,14 +1931,91 @@ bool CNPC_Nihilanth::OnShieldDead( void )
 	return CEntityWithNihiShield::OnShieldDead();
 }
 
+void CNPC_Nihilanth::NPCThink( void )
+{
+	if ( m_nZapType > 0 && gpGlobals->curtime > m_nextZapAttackTime )
+	{
+		if ( m_nZapType == 1 )
+		{
+			m_ZapAccuracy += sk_nihi_zapstorm_accuracy_gain_per_attack.GetFloat();
+			m_nextZapAttackTime = gpGlobals->curtime + sk_nihi_zapstorm_wait_per_strike.GetFloat();
+			LaunchZapBeamStorm( m_ZapAccuracy );
+		}
+		else if ( m_nZapType == 2 )
+		{
+			m_ZapAccuracy += sk_nihi_zapstorm2_accuracy_gain_per_attack.GetFloat();
+			m_nextZapAttackTime = gpGlobals->curtime + sk_nihi_zapstorm2_wait_per_strike.GetFloat();
+			LaunchZapBeamStorm( m_ZapAccuracy );
+		}
+		else
+		{
+			m_ZapAccuracy = 0;
+			m_nextZapAttackTime = -1.0f;
+			LaunchZapBeamStorm( 0 );
+		}
+	}
+
+	BaseClass::NPCThink();
+
+	if ( !m_bForceIdle && m_tNHState == NH_STATE_PHASE4 && gpGlobals->curtime > myParams.nextAttackTime )
+	{
+		SelectCombatSchedule_Phase4_Think();
+		myParams.nextAttackTime = gpGlobals->curtime + 2.0;
+
+		NIHI_ATTACK_WT_t &shockwave = myParams.arrAtks[NIHI_WT_SHOCKWAVE];
+		if ( gpGlobals->curtime > shockwave.fNextTime && ( shockwave.listTimes.Count() < shockwave.nCount || shockwave.nCount == 0 ) )
+		{
+			LaunchShockwave();
+		}
+	}
+
+	if ( m_bHealing )
+	{
+		for ( int i = 0; i < m_listPylons.Count(); i++ )
+		{
+			CNPC_NihilanthPylon *pPylon = m_listPylons[i];
+			if ( pPylon )
+			{
+				Vector vecCrystal = pPylon->GetAbsOrigin();
+				pPylon->GetAttachment( "crystal", vecCrystal );
+
+				EntityMessageBegin( this, true );
+					WRITE_BYTE( 2 );
+					WRITE_VEC3COORD( vecCrystal );
+				MessageEnd();
+			}
+		}
+	}
+}
+
+void CNPC_Nihilanth::PrescheduleThink( void )
+{
+	if ( dev_nihi_State.GetInt() >= 0 )
+	{
+		m_tNHState = dev_nihi_State.GetInt();
+		dev_nihi_State.SetValue( -1 );
+		m_flNextAttack = 0;
+		SetEnemy( UTIL_GetLocalPlayer() );
+
+		if ( m_tNHState == NH_STATE_PHASE4 )
+		{
+			myParams.nextAttackTime = gpGlobals->curtime + 4.0;
+			m_iMaxHealth = sk_nihi_hp_max_phase4.GetFloat();
+			m_iHealth = sk_nihi_hp_max_phase4.GetFloat();
+		}
+
+		SetupStateData();
+	}
+
+	BaseClass::PrescheduleThink();
+}
+
 //-----------------------------------------------------------------------------
 // Not yet written
 //-----------------------------------------------------------------------------
 void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent ) { BaseClass::HandleAnimEvent( pEvent ); }
 int CNPC_Nihilanth::OnTakeDamage_Alive( const CTakeDamageInfo &info ) { return BaseClass::OnTakeDamage_Alive( info ); }
-void CNPC_Nihilanth::NPCThink( void ) { BaseClass::NPCThink(); }
 void CNPC_Nihilanth::GatherConditions( void ) { BaseClass::GatherConditions(); }
-void CNPC_Nihilanth::PrescheduleThink( void ) { BaseClass::PrescheduleThink(); }
 void CNPC_Nihilanth::StartTask( const Task_t *pTask ) { BaseClass::StartTask( pTask ); }
 int CNPC_Nihilanth::SelectCombatSchedule( void ) { return SCHED_NONE; }
 int CNPC_Nihilanth::SelectCombatSchedule_Default( void ) { return SCHED_NONE; }
