@@ -88,3 +88,6 @@ e646c87cfc613a35ca403c3e56b451e6f2f79fff ui-enginesound.patch applied
 592de6f8d2aebe0c22b0a4e6f51d11bc17064073 ccl-hud-engineclient-basedirectory.patch applied
 e5652e0e3d8656e4d803829d64b75c2d1a5f1cbc cb-npc3-headers-networkarray-noconstruct.patch applied
 c4ac7366699457b84a84db03725a2ddaf8f928a2 ccl-npc-weapons-particlecollection-simtime.patch applied
+3b8bf46809c28fdd3519774be7c3977e63bcf84e render-headers-nextgenbloom.patch applied
+d3e1aa416d543d8e91201c1708712c8debcbfbef small-gpu-xog-godray.patch applied
+934a5e32ea9199a7d8708fb1a1229c33ec06eaa5 render-headers-texture-bindhandle.patch applied

@@ -1223,6 +1223,8 @@ struct GPU_GBufferState_t
 
 struct GPU_GodRayState_t
 {
+	GPU_GodRayState_t() : m_flData1( -1.0f ) {}
+
 	float m_flData0;
 	int m_nData0[7];
 	bool m_bData0;
@@ -1250,7 +1252,8 @@ struct GPU_GodRayState_t
 
 struct GPU_XogState_t
 {
-	uint8 m_Data[0x200];
+	Vector m_vecData0;
+	int m_nData[125];
 };
 
 struct GPU_NIHI_SHIELD_DATA_t
@@ -1265,7 +1268,13 @@ struct GPU_NIHI_SHIELD_DATA_t
 
 struct GPU_NEXTGEN_BLOOM_t
 {
-	int m_nData[7];
+	bool m_bUseCustomBloomNextGen_Threshold;
+	float m_fCustomBloomNextGen_Threshold;
+	bool m_bUseCustomBloomNextGen_tintExponent;
+	float m_fCustomBloomNextGen_r;
+	float m_fCustomBloomNextGen_g;
+	float m_fCustomBloomNextGen_b;
+	float m_fCustomBloomNextGen_exponent;
 };
 
 

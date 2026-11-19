@@ -91,6 +91,8 @@ engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
 | engine-cdll-int-slots-154-158 (bms-engine-r3 worktree, uncommitted) | applied with CS:GO names (45) | engine half in `requests/headers-cdll-slots-154-158-engine.patch` |
 | ccl-npc-weapons-notes.md session 7: nihi shield +0x24 (bms-ccl-npc-weapons 69bcc1c6) | applied (46) | `Vector4D m_vecParams`; layout unchanged |
 | ccl-npc-weapons-particlecollection-simtime (bms-ccl-npc-weapons 5f210fe3, blob c4ac7366) | applied (47) | server_srv particles 163 -> 191 / 246, +28 -0 |
+| render-headers-nextgenbloom (bms-render-r2, blob 3b8bf468), small-gpu-xog-godray (bms-small-r2, blob d3e1aa41) | applied (48) | shaderapiempty_srv byte-identical (requester); godray constructor store confirmed in retail shaderapidx9 |
+| render-headers-texture-bindhandle (bms-render-r2, blob 934a5e32) | applied (49) | declaration only |
 
 ### CSoundParameters is 176 bytes
 
@@ -708,6 +710,38 @@ there in tree `x` (bms-server-r2 1983c07c + this branch's headers), all ten
 `particles.o`, mostly `CParticleCollection` members, and
 `CParticleSystemQuery::GetRandomPointsOnControllingObjectHitBox`). Nothing
 reads the new members yet.
+
+### 48. Material-system state structs: next-gen bloom fields, godray constructor, Xog layout
+
+- `GPU_NEXTGEN_BLOOM_t` (bms-render-r2 `render-headers-nextgenbloom`): retail
+  stdshader_dx9 `BlurFilterY::OnDrawElements` (0x56960) and
+  `Downsample_nohdr::OnDrawElements` (0x6e250) read a bool at +0, a float at
+  +4, a bool at +8 and four floats at +0xc..+0x18. Names from
+  `C_EnvTonemapController`'s next-gen bloom members. Still 28 bytes.
+- `GPU_GodRayState_t` and `GPU_XogState_t` (bms-small-r2
+  `small-gpu-xog-godray`): with them shaderapiempty_srv.so is byte-identical
+  to retail after the build-id/debuglink patch (756 / 756 functions,
+  requester's measurement). Xog: retail copies 0x80 dwords (`rep movsd`) and
+  guards the static with an empty constructor, which `Vector` + 125 ints
+  reproduces (real members unknown). Godray: the default constructor sets
+  `m_flData1` (+0xa4) to -1.0f. Checked in retail shaderapidx9 as well:
+  `CShaderAPIDx8::CShaderAPIDx8` (0x47260) stores 0xbf800000 to +0xeec
+  among its member initialisers, and +0xe48 is `m_GodRayState` (its first
+  float is written at 0x2dd1e and read at 0x30489; the constructor body
+  clears 0x128 bytes from it). bms-ccl-world-b's `CNewGodRayState` wrapper
+  does the same store by hand and can go.
+
+Layouts unchanged (sizes 28, 0x200, unchanged godray). Nothing on any
+`bms-*` branch aggregate-initialises the godray struct.
+
+### 49. CS:GO `CBaseShader::GetShaderAPITextureBindHandle( ITexture *, ... )`
+
+bms-render-r2 `render-headers-texture-bindhandle`: retail stdshader_dx9.so
+has the overload at 0x14db60 (after the int-var version, before
+`BindTexture`, as in CS:GO's `BaseShader.cpp`); Crowbar's CSM passes call it
+about 20 times. Declaration only (the body is bms-render-r2's), non-virtual;
+the requester rebuilt stdshader_dbg / stdshader_dx9 with no other function
+change.
 
 ## Not done
 
