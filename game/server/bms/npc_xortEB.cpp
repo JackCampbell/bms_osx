@@ -359,8 +359,8 @@ private:
 	int						m_nAlertCallEveryone;
 	float					m_fAlertCallRadius;
 	float					m_flUnknown134c;
-	float					m_flUnknown1350;
-	float					m_flUnknown1354;
+	float					m_flDispelTimeScale;
+	float					m_flDispelDamageScale;
 	float					m_flAnimRateScale;
 	bool					m_bUnknown135c;
 	bool					m_bHealingEnabled;
@@ -464,8 +464,8 @@ CNPC_XortEB::CNPC_XortEB()
 	m_nAlertCallEveryone = -1;
 	m_fAlertCallRadius = -1.0f;
 	m_flUnknown134c = 0;
-	m_flUnknown1350 = 1.0f;
-	m_flUnknown1354 = 1.0f;
+	m_flDispelTimeScale = 1.0f;
+	m_flDispelDamageScale = 1.0f;
 	m_flAnimRateScale = 1.0f;
 	m_bUnknown135c = false;
 	m_bHealingEnabled = false;
@@ -1614,6 +1614,142 @@ void CNPC_XortEB::ZapBeam( void )
 
 void CNPC_XortEB::DispelAttack( void )
 {
+	EntityMessageBegin( this, true );
+		WRITE_BYTE( 2 );
+		WRITE_LONG( entindex() );
+	MessageEnd();
+
+	m_flNextDispelTime = gpGlobals->curtime + sk_xorteb_dispel_time.GetFloat() * m_flDispelTimeScale;
+
+	UTIL_ScreenShake( GetAbsOrigin(), 20.0f, 150.0, 1.0, 1250.0f, SHAKE_START );
+
+	CBroadcastRecipientFilter filter2;
+	te->BeamRingPoint( filter2, 0, GetAbsOrigin(),	//origin
+		64,			//start radius
+		800,		//end radius
+		m_nLightningSprite, //texture
+		0,			//halo index
+		0,			//start frame
+		2,			//framerate
+		0.1f,		//life
+		128,			//width
+		0,			//spread
+		0,			//amplitude
+		255,	//r
+		255,	//g
+		225,	//b
+		32,		//a
+		0,		//speed
+		FBEAM_FADEOUT
+		);
+
+	//Shockring
+	te->BeamRingPoint( filter2, 0, GetAbsOrigin() + Vector( 0, 0, 16 ),	//origin
+		64,			//start radius
+		800,		//end radius
+		m_nLightningSprite, //texture
+		0,			//halo index
+		0,			//start frame
+		2,			//framerate
+		0.2f,		//life
+		64,			//width
+		0,			//spread
+		0,			//amplitude
+		255,	//r
+		255,	//g
+		225,	//b
+		200,		//a
+		0,		//speed
+		FBEAM_FADEOUT
+		);
+
+	// Ground effects
+	CEffectData	data;
+	data.m_vOrigin = GetAbsOrigin();
+
+	DispatchEffect( "VortDispel", data );
+
+	CTakeDamageInfo info;
+	info.SetAttacker( this );
+	info.SetInflictor( this );
+	info.SetDamageType( DMG_SONIC );
+
+	CBaseEntity *pEntity;
+	for ( CEntitySphereQuery sphere( GetAbsOrigin(), sk_xorteb_dispel_range.GetFloat() * 1.5f, FL_CLIENT | FL_FAKECLIENT | FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+	{
+		CBaseCombatCharacter *pBCC = NULL;
+		if ( pEntity->IsPlayer() || pEntity->IsNPC() )
+		{
+			pBCC = dynamic_cast< CBaseCombatCharacter * >( pEntity );
+			if ( IRelationType( pBCC ) != D_HT )
+				continue;
+		}
+
+		Vector vecDir = pEntity->GetAbsOrigin() - GetAbsOrigin();
+		float flDist = VectorNormalize( vecDir );
+		bool bMachine = ( pEntity->Classify() == CLASS_MACHINE );
+
+		if ( pEntity->IsPlayer() )
+		{
+			AddFearPoints( sk_xorteb_fp_damage_enemy.GetFloat() );
+
+			trace_t tr;
+			UTIL_TraceLine( GetAbsOrigin(), pEntity->GetAbsOrigin(), CONTENTS_SOLID | CONTENTS_MOVEABLE, this, COLLISION_GROUP_NONE, &tr );
+			if ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid )
+			{
+				info.SetDamage( 0 );
+			}
+			else
+			{
+				info.SetDamage( sk_xorteb_dispel_damage.GetFloat() * m_flDispelDamageScale );
+				CalculateExplosiveDamageForce( &info, vecDir, GetAbsOrigin(), 2.5f );
+			}
+		}
+		else
+		{
+			info.SetDamage( sk_xorteb_dispel_damage_npc.GetFloat() * m_flDispelDamageScale );
+			if ( !bMachine )
+			{
+				CalculateExplosiveDamageForce( &info, vecDir, GetAbsOrigin(), 2.5f );
+			}
+		}
+
+		if ( !bMachine && pBCC )
+		{
+			Vector vecForward;
+			AngleVectors( GetAbsAngles(), &vecForward );
+
+			float flFalloff = 1.0f - flDist / ( sk_xorteb_dispel_range.GetFloat() * 2 );
+			float flForce = sk_xorteb_dispel_force.GetFloat() * flFalloff * fabs( DotProduct( vecDir, vecForward ) );
+
+			pBCC->RemoveFlag( FL_ONGROUND );
+			pBCC->SetGroundEntity( NULL );
+
+			if ( flForce > 0 && flFalloff > 0 )
+			{
+				if ( pBCC->IsPlayer() && sk_xorteb_dispel_punch_angle.GetFloat() > 0 )
+				{
+					QAngle angles;
+					VectorAngles( -vecDir, angles );
+
+					float flPunch = sk_xorteb_dispel_punch_angle.GetFloat() * flFalloff;
+					QAngle angPunch = TransformAnglesToLocalSpace( angles, pEntity->EntityToWorldTransform() );
+					angPunch.z = angPunch.y;
+					angPunch.x = -flPunch;
+					angPunch.y = 0;
+					angPunch.z = clamp( angPunch.z, -flPunch, flPunch );
+					pBCC->ViewPunch( angPunch );
+				}
+
+				vecDir.x *= flForce;
+				vecDir.y *= flForce;
+				vecDir.z = flFalloff * sk_xorteb_dispel_forcez.GetFloat();
+				pBCC->ApplyAbsVelocityImpulse( vecDir );
+			}
+		}
+
+		pEntity->TakeDamage( info );
+	}
 }
 
 CNPC_XortEB::CBreakGlassFilter::CBreakGlassFilter( Ray_t &ray, CBaseEntity *pOwner, bool bDamageGlass )
