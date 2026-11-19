@@ -81,7 +81,7 @@ public:
 
 private:
 	bool ParseFlareParams( LensflareData_t *pFlare );
-	void DrawFlareQuad( IMaterial *pMaterial, int x, int y, int w, int h, const color32 &color, float flAngle );
+	void DrawFlareQuad( IMaterial *pMaterial, int x, int y, int w, int h, const unsigned char *color, float flAngle );
 	void DrawFlare( float flBrightness, Vector vecOrigin, LensflareData_t *pFlare, const Vector2D &vecScreen );
 	float GetFlareVisibility( CEngineSprite *pSprite, const Vector &vecOrigin );
 	void DrawLensflareSprite( IMatRenderContext *pRenderContext, const model_t *model, const Vector &origin, const Vector &vecCamera, C_BaseEntity *attachedto, int attachmentindex );
