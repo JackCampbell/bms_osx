@@ -92,7 +92,24 @@ static ConCommand physswap( "swap_frag", CC_Player_FragSwap, "Automatically swap
 #ifndef CLIENT_DLL
 void CWeapon_Frag::Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
 {
-	BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
+	switch ( pEvent->Event() )
+	{
+	case EVENT_WEAPON_THROW:
+		ThrowGrenade( pOperator, sk_detenator_frag_throw_forward_speed_primary.GetFloat(), sk_detenator_frag_throw_up_speed_primary.GetFloat() );
+		break;
+
+	case EVENT_WEAPON_THROW2:
+		ThrowGrenade( pOperator, sk_detenator_frag_throw_forward_speed_secondary.GetFloat(), sk_detenator_frag_throw_up_speed_secondary.GetFloat() );
+		break;
+
+	case EVENT_WEAPON_SEQUENCE_FINISHED:
+		m_flPrimeTime = gpGlobals->curtime;
+		break;
+
+	default:
+		BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
+		break;
+	}
 }
 #endif
 

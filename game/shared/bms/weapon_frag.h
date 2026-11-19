@@ -13,6 +13,15 @@
 #include "bms_weapon_base_thrown.h"
 #include "bms_shareddefs.h"
 #include "npcevent.h"
+#include "in_buttons.h"
+#ifndef CLIENT_DLL
+#include "bms_player.h"
+#include "bms_basedetenator.h"
+#include "soundent.h"
+#include "achievementmgr.h"
+#else
+#include "c_bms_player.h"
+#endif
 
 #ifdef CLIENT_DLL
 #define CWeapon_Frag C_Weapon_Frag
@@ -76,36 +85,175 @@ public:
 
 	virtual bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL )
 	{
+		m_flPrimeTime = FLT_MAX;
 		return BaseClass::Holster( pSwitchingTo );
 	}
 
 	virtual bool	Deploy( void )
 	{
-		return BaseClass::Deploy();
+		m_bIsThrowing = false;
+
+		bool bRet = BaseClass::Deploy();
+		if ( bRet )
+		{
+			m_flFuseTime = FLT_MAX;
+			m_flPrimeTime = FLT_MAX;
+		}
+
+		return bRet;
 	}
 
 	virtual void	PrimaryAttack( void )
 	{
-		BaseClass::PrimaryAttack();
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( !pPlayer )
+			return;
+
+#ifndef CLIENT_DLL
+		pPlayer->m_PainSoundTimer.Invalidate();
+#endif
+		m_flPrimeTime = gpGlobals->curtime + 5.0f;
+		m_bIsThrowing = true;
+
+		SendWeaponAnim( ACT_VM_PULLBACK_HIGH );
+		WeaponSound( SPECIAL1 );
+
+		SetNextPrimaryAttack( FLT_MAX, false );
+		SetNextSecondaryAttack( FLT_MAX, false );
+		SetWeaponIdleTime( FLT_MAX );
+
+#ifndef CLIENT_DLL
+		pPlayer->OnMyWeaponFired( this );
+#endif
 	}
 
 	virtual void	SecondaryAttack( void )
 	{
-		BaseClass::SecondaryAttack();
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( !pPlayer )
+			return;
+
+		pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_PRIMARY );
+#ifndef CLIENT_DLL
+		pPlayer->m_PainSoundTimer.Invalidate();
+#endif
+		m_flPrimeTime = gpGlobals->curtime + 5.0f;
+		m_bIsThrowing = true;
+
+		SendWeaponAnim( ACT_VM_PULLBACK_LOW );
+		WeaponSound( SPECIAL1 );
+
+		SetNextPrimaryAttack( FLT_MAX, false );
+		SetNextSecondaryAttack( FLT_MAX, false );
+		SetWeaponIdleTime( FLT_MAX );
+
+#ifndef CLIENT_DLL
+		pPlayer->OnMyWeaponFired( this );
+#endif
 	}
 
 	virtual void	ItemPostFrame( void )
 	{
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		bool bThrow = false;
+		if ( pPlayer && gpGlobals->curtime >= m_flPrimeTime )
+		{
+			bThrow = true;
+			if ( gpGlobals->curtime - m_flPrimeTime >= GetFuseTime() )
+			{
+#ifndef CLIENT_DLL
+				if ( pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) )
+				{
+					IAchievementMgr *pAchievementMgr = engine->GetAchievementMgr();
+					if ( pAchievementMgr )
+					{
+						CAchievementMgr *pMgr = dynamic_cast< CAchievementMgr * >( pAchievementMgr );
+						if ( pMgr )
+						{
+							pMgr->OnAchievementEvent( 51, 1 );
+						}
+					}
+				}
+#endif
+			}
+			else if ( pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) )
+			{
+				bThrow = false;
+			}
+		}
+
+		if ( bThrow )
+		{
+			m_bIsThrowing = false;
+			if ( GetActivity() == ACT_VM_PULLBACK_LOW )
+				SendWeaponAnim( ACT_VM_SECONDARYATTACK );
+			else
+				SendWeaponAnim( ACT_VM_THROW );
+			WeaponSound( SINGLE, 0.0f, true );
+
+			m_flFuseTime = MAX( 0.0f, GetFuseTime() + ( m_flPrimeTime - gpGlobals->curtime ) );
+			m_flPrimeTime = FLT_MAX;
+
+			SetNextReload( gpGlobals->curtime + SequenceDuration() );
+		}
+
 		BaseClass::ItemPostFrame();
 	}
 
 	virtual void	UpdateOnRemove( void )
 	{
+#ifndef CLIENT_DLL
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( pPlayer && gpGlobals->curtime >= m_flPrimeTime )
+		{
+			m_flFuseTime = MAX( 0.0f, GetFuseTime() + ( m_flPrimeTime - gpGlobals->curtime ) );
+			ThrowGrenade( pPlayer, 75.0f, 225.0f );
+		}
+#endif
+
+		m_flFuseTime = FLT_MAX;
+		m_flPrimeTime = FLT_MAX;
+
 		BaseClass::UpdateOnRemove();
 	}
 
 #ifndef CLIENT_DLL
 	virtual void	Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator );
+
+	void			ThrowGrenade( CBaseCombatCharacter *pOwner, float flForwardSpeed, float flUpSpeed )
+	{
+		Vector vecVelocity( 0.0f, 0.0f, 0.0f );
+		AngularImpulse angImpulse( 0.0f, 0.0f, 0.0f );
+
+		if ( pOwner )
+		{
+			QAngle angAim;
+			pOwner->GetAimAngles( angAim );
+
+			Vector vecForward, vecUp;
+			AngleVectors( angAim, &vecForward, NULL, &vecUp );
+
+			vecVelocity = vecForward * flForwardSpeed + vecUp * flUpSpeed;
+			vecVelocity += pOwner->GetAbsVelocity() * 1.2;
+			angImpulse = AngularImpulse( 750.0f, RandomFloat( -750.0f, 750.0f ), 0.0f );
+
+			pOwner->RemoveAmmo( 1, GetPrimaryAmmoType() );
+		}
+
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( pPlayer )
+		{
+			pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_PRIMARY );
+		}
+
+		CBlackMesaBaseDetonator *pGrenade = CBlackMesaBaseDetonator::Create( DETENATOR_FRAG, vecVelocity, angImpulse, pOwner, NULL, CBlackMesaBaseDetonator::DETONATOR_THROW_ORIGIN_DEFAULT );
+		if ( pGrenade )
+		{
+			pGrenade->SetDetonateTimer( m_flFuseTime );
+		}
+
+		CSoundEnt::InsertSound( SOUND_DANGER | SOUND_CONTEXT_GUNFIRE | SOUND_CONTEXT_PLAYER_VEHICLE | 0x40000000, pGrenade->GetAbsOrigin() + pGrenade->GetAbsVelocity() * 0.5f, 512, 0.0625f, pGrenade );
+	}
 #endif
 
 	float			GetFuseTime( void ) const;

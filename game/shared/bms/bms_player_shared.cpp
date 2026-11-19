@@ -705,7 +705,7 @@ void CBlackMesaPlayer::ClearRecoil( bool bClearPunch )
 	m_recoilStartTime = 0.0f;
 }
 
-CBlackMesaPlayer::CBlackMesaPlayer()
+CBlackMesaPlayer::CBlackMesaPlayer() : BaseClass()
 {
 	m_PlayerAnimState = new CBlackMesaPlayerAnimState( this );
 	UseClientSideAnimation();
