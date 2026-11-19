@@ -7400,7 +7400,7 @@ void CShaderAPIDx8::CreateTextures(
 	{
 		depth = 1;
 	}
-
+	if ( creationFlags & TEXTURE_CREATE_SHAREABLE ) creationFlags |= TEXTURE_CREATE_RENDERTARGET;
 	bool isCubeMap = (creationFlags & TEXTURE_CREATE_CUBEMAP) != 0;
 	bool isRenderTarget = (creationFlags & TEXTURE_CREATE_RENDERTARGET) != 0;
 	bool managed = (creationFlags & TEXTURE_CREATE_MANAGED) != 0;
@@ -7484,7 +7484,12 @@ void CShaderAPIDx8::CreateTextures(
 			tmZone( TELEMETRY_LEVEL0, TMZF_NONE, "%s - CreateD3DTexture", __FUNCTION__ );
 
 			pTexture->m_NumCopies = 1;
-			pD3DTex = CreateD3DTexture( width, height, depth, dstImageFormat, numMipLevels, creationFlags, (char*)pDebugName );
+			pD3DTex = CreateD3DTexture( width, height, depth, dstImageFormat, numMipLevels, creationFlags, (char*)pDebugName, &pTexture->m_pShareableHandle );
+			if ( creationFlags & TEXTURE_CREATE_SHAREABLE )
+			{
+				Dx9Device()->CreateQuery( D3DQUERYTYPE_EVENT, &pTexture->m_pShareableQuery );
+				pTexture->m_pShareableQuery->Issue( D3DISSUE_END );
+			}
 			pTexture->SetTexture( pD3DTex );
 		}
 		else
@@ -7499,7 +7504,12 @@ void CShaderAPIDx8::CreateTextures(
 			}
 			for (int k = 0; k < numCopies; ++k)
 			{
-				pD3DTex = CreateD3DTexture( width, height, depth, dstImageFormat, numMipLevels, creationFlags, (char*)pDebugName );
+				pD3DTex = CreateD3DTexture( width, height, depth, dstImageFormat, numMipLevels, creationFlags, (char*)pDebugName, &pTexture->m_pShareableHandle );
+				if ( creationFlags & TEXTURE_CREATE_SHAREABLE )
+				{
+					Dx9Device()->CreateQuery( D3DQUERYTYPE_EVENT, &pTexture->m_pShareableQuery );
+					pTexture->m_pShareableQuery->Issue( D3DISSUE_END );
+				}
 				pTexture->SetTexture( k, pD3DTex );
 			}
 		}
@@ -7543,7 +7553,10 @@ void CShaderAPIDx8::CreateTextures(
 		{
 #if !defined( _X360 )
 			if ( ( dstImageFormat == IMAGE_FORMAT_NV_INTZ   ) || ( dstImageFormat == IMAGE_FORMAT_NV_RAWZ   ) || 
-				 ( dstImageFormat == IMAGE_FORMAT_ATI_DST16 ) || ( dstImageFormat == IMAGE_FORMAT_ATI_DST24 ) )
+				 ( dstImageFormat == IMAGE_FORMAT_ATI_DST16 ) || ( dstImageFormat == IMAGE_FORMAT_ATI_DST24 ) ||
+				 ( dstImageFormat == IMAGE_FORMAT_D16 ) || ( dstImageFormat == IMAGE_FORMAT_D32 ) || ( dstImageFormat == IMAGE_FORMAT_D24S8 ) || ( dstImageFormat == IMAGE_FORMAT_D24X8 ) ||
+				 ( ( g_pHardwareConfig->Caps().m_VendorID == VENDORID_ATI ) &&
+				   ( ( dstImageFormat == IMAGE_FORMAT_D16_SHADOW ) || ( dstImageFormat == IMAGE_FORMAT_D24X8_SHADOW ) || ( dstImageFormat == IMAGE_FORMAT_D24S8_SHADOW ) || ( dstImageFormat == IMAGE_FORMAT_D32_SHADOW ) ) ) )
 			{
 				pTexture->m_MinFilter = pTexture->m_MagFilter = D3DTEXF_POINT;
 			}
