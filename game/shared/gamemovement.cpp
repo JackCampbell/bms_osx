@@ -5054,27 +5054,6 @@ bool CGameMovement::GameHasLadders() const
 	return true;
 }
 
-//-----------------------------------------------------------------------------
-// Purpose: Traces player movement + position
-//-----------------------------------------------------------------------------
-void CGameMovement::TracePlayerBBox( const Vector& start, const Vector& end, unsigned int fMask, int collisionGroup, trace_t& pm )
-{
-	m_nTraceCount++;
-	VPROF( "CGameMovement::TracePlayerBBox" );
-
-	Ray_t ray;
-	ray.Init( start, end, GetPlayerMins(), GetPlayerMaxs() );
-	ITraceFilter *pFilter = LockTraceFilter( collisionGroup );
-	if ( m_pTraceListData && m_pTraceListData->CanTraceRay( ray ) )
-	{
-		enginetrace->TraceRayAgainstLeafAndEntityList( ray, m_pTraceListData, fMask, pFilter, &pm );
-	}
-	else
-	{
-		enginetrace->TraceRay( ray, fMask, pFilter, &pm );
-	}
-	UnlockTraceFilter( pFilter );
-}
 
 
 
