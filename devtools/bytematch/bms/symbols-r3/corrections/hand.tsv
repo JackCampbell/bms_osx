@@ -9,3 +9,26 @@ engine	0x2d3bd0	_ZN24CBlackMesaWorkshopClient10MountAddonEjPKcy	lane-engine-r3.m
 stdshader_dx9	0x2b3b0	-	symbols-corrections.md (bms-render-r2 143f36f5): out-of-line __static_initialization_and_destruction_0 body, not _GLOBAL__sub_I_lightmappedgeneric_dx9.cpp (named in render-stdshader_dx9.fix)
 stdshader_dx9	0x2e150	-	symbols-corrections.md (bms-render-r2 143f36f5): same for lightmapped_4wayblend (named in render-stdshader_dx9.fix)
 stdshader_dx9	0x8b7c0	-	symbols-corrections.md (bms-render-r2 round 2b): a gbeyes G-buffer function, not DrawVertexLitGeneric_DX9_Internal
+# Added after the 02:09 snapshot (symbols-corrections.md "(r3)" rows; render's entries come with its fix files at 64706743)
+client	0x28bda0	_ZN17C_BlackMesaPlayer21GetBlackMesaViewModelEi	symbols-corrections.md (bms-ccl-world-a-r2 72edac62): client name, not the server's CBlackMesaPlayer
+client	0x3b0150	_ZN17C_BlackMesaPlayer8TestMoveERK6VectorffS2_S2_	symbols-corrections.md (bms-ccl-world-a-r2 72edac62): vtable slot 420
+GameUI	0x21a770	_ZN20MouseKeyboardOptions12ResetOptionsEv	symbols-corrections.md (bms-gameui-basemod 5f60c5b0): r3 had Reset/DefaultOptions swapped
+GameUI	0x21ab30	_ZN20MouseKeyboardOptions14DefaultOptionsEv	symbols-corrections.md (bms-gameui-basemod 5f60c5b0): r3 had Reset/DefaultOptions swapped
+client	0x818e70	_Z19GetParticleManifestR10CUtlVectorI10CUtlString10CUtlMemoryIS0_iEEPKc	symbols-corrections.md (bms-tier-r3 f36a55fa): two-argument GetParticleManifest
+client	0x704650	_ZN16CRendering3dView9DrawWorldEP17IMatRenderContextf	symbols-corrections.md (bms-client-r2 f8abc8ca): CS:GO render-context signature
+client	0x704b10	_ZN16CRendering3dView28DrawTranslucentWorldInLeavesEP17IMatRenderContextb	symbols-corrections.md (bms-client-r2 f8abc8ca): CS:GO render-context signature
+client	0x704cc0	_ZN16CRendering3dView42DrawTranslucentWorldAndDetailPropsInLeavesEP17IMatRenderContextiiiRiPtb	symbols-corrections.md (bms-client-r2 f8abc8ca): CS:GO render-context signature
+client	0x46b4b0	_ZN17CClientEntityList16SetDeferDeletionEb	symbols-corrections.md (bms-client-r2 f8abc8ca, 1526dee8)
+client	0x46b550	_ZN17CClientEntityList17ProcessDeleteListEv	symbols-corrections.md (bms-client-r2 1526dee8): SetDeferDeletion's flush helper (name provisional per lane-client.md)
+client	0x706960	_Z22DrawingShadowDepthViewv	symbols-corrections.md (bms-client-r2 f8abc8ca)
+client	0x7049b0	_ZN16CRendering3dView18DrawDeferredLightsEv	symbols-corrections.md (bms-client-r2 f8abc8ca)
+client	0x26bd90	_ZN12C_BaseEntity20PhysicsTouchTriggersEPK6Vector	symbols-corrections.md (bms-client-r2 fb3265a6)
+client	0x2ce060	_ZN17C_Weapon_Crossbow26UpdateBoltAdvancePoseParamEv	symbols-corrections.md (bms-ccl-npc-weapons 8bdb320b)
+client	0x280c00	_ZN25CBlackMesaPlayerAnimState18DebugShowAnimStateEi	symbols-corrections.md (bms-ccl-world-a-r2 0efde0ef)
+client	0x282480	_ZN25CBlackMesaPlayerAnimState19ComputeMainSequenceEv	symbols-corrections.md (bms-ccl-world-a-r2 0efde0ef)
+client	0x280be0	_ZN25CBlackMesaPlayerAnimState17DebugShowActivityE8Activity	symbols-corrections.md (bms-ccl-world-a-r2 0efde0ef): empty
+client	0x280bf0	_ZN25CBlackMesaPlayerAnimState15DebugShowEyeYawEv	symbols-corrections.md (bms-ccl-world-a-r2 0efde0ef): empty
+client	0x3b6bd0	_Z22GetCharacterFlexConVari	symbols-corrections.md (bms-ccl-world-a-r2 0efde0ef)
+client	0x3b3c60	_ZN17C_BlackMesaPlayer34PerformClientSideObstacleAvoidanceEP8CUserCmd	symbols-corrections.md (bms-ccl-world-a-r2 0efde0ef)
+libtogl	0x22490	-	symbols-corrections.md (bms-render-r2 4e855275): Handle_BREAKC label (cref-unique-string 0.82) is 5642 B vs our 443 B; probably a caller that inlines it
+libtogl	0x12a00	-	symbols-corrections.md (bms-render-r2 4e855275): SetProgramPair label (cref-unique-string 0.82) is 4054 B vs our 547 B; probably a caller that inlines it

@@ -8,7 +8,7 @@ Input: the staged round-3 rows ($WORK/out/<mod>.lnx.json from `r3run.py lnx`). S
     Disagreements with byte-proven round-3 names are listed (conflicts) and the correction still wins.
  2. this-adjusting thunks (`sub/add $N,4(%esp); jmp target`, bms-render's thunknames.py) get
     _ZThn<N>_<target> from their jump target's name (method r3-thunk, confidence min(target, 0.97)).
- 3. <mod>.lnx.map.r3 / <mod>.lnx.retail.map.r3 next to the published maps; $WORK/out-r3/<mod>.lnx.json;
+ 3. <mod>.lnx.map.r3 / <mod>.lnx.retail.map.r3 next to the published maps (suffix from $R3_TAG, default r3); $WORK/out-r3/<mod>.lnx.json;
     diff/<mod>.tsv.gz (every address whose label changed) and diff/summary.json in this directory."""
 import collections, glob, gzip, json, os, re, struct, sys
 import r3env
@@ -27,6 +27,7 @@ CORR_MOD = {'render-shaderapidx9.fix': 'shaderapidx9', 'render-libtogl.fix': 'li
 # Bulk byte-proven exports from older objects (bms-dedicated f126ca86): they fill gaps but don't override
 # a byte-proven round-3 name (e.g. their `_GLOBAL__I_a` initializers predate the current build flags).
 BULK = '.bytes.map'
+TAG = os.environ.get('R3_TAG', 'r3')          # map suffix: .lnx.map.<TAG> / .lnx.retail.map.<TAG>
 TIER = lambda c: 'high' if c >= 0.9 else 'medium' if c >= 0.7 else 'low'
 
 
@@ -184,10 +185,10 @@ def post(mod):
     json.dump(rows, open(os.path.join(OUT3, f'{mod}.lnx.json'), 'w'), indent=0)
     target = bmscfg.lnx(mod)
     if '--no-publish' not in sys.argv:
-        with open(os.path.join(PUB, f'{mod}.lnx.map.r3'), 'w') as fp, \
-                open(os.path.join(PUB, f'{mod}.lnx.retail.map.r3'), 'w') as fr:
-            fp.write(f'# {target}\n# round 3 (bms-symbols-r3): ADDR NAME SIZE CONFIDENCE METHOD EVIDENCE (tab separated)\n')
-            fr.write(f'# {target}\n# round 3 (bms-symbols-r3): ADDR NAME SIZE  (bytematch --retail-map)\n')
+        with open(os.path.join(PUB, f'{mod}.lnx.map.{TAG}'), 'w') as fp, \
+                open(os.path.join(PUB, f'{mod}.lnx.retail.map.{TAG}'), 'w') as fr:
+            fp.write(f'# {target}\n# round 3 (bms-symbols-r3, {TAG}): ADDR NAME SIZE CONFIDENCE METHOD EVIDENCE (tab separated)\n')
+            fr.write(f'# {target}\n# round 3 (bms-symbols-r3, {TAG}): ADDR NAME SIZE  (bytematch --retail-map)\n')
             for r in rows:
                 if r.get('name'):
                     nm = r['name'].replace('#', '_')
