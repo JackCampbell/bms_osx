@@ -20,6 +20,7 @@ class CNihiPortalsBase : public CBaseAnimating
 
 public:
 	CNihiPortalsBase();
+	~CNihiPortalsBase();
 
 	virtual void	Spawn( void );
 	virtual void	Precache( void );
