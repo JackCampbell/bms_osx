@@ -101,6 +101,7 @@ private:
 
 	void UpdateClip( int nClip )
 	{
+		nClip = MAX( nClip, 0 );
 		if ( nClip == m_nClipAmmo )
 			return;
 		FlashColors( "ClipFGColor", "ClipBGColor" );
@@ -109,6 +110,7 @@ private:
 
 	void UpdateReserve( int nReserve )
 	{
+		nReserve = MAX( nReserve, 0 );
 		if ( nReserve == m_nReserveAmmo )
 			return;
 		FlashColors( "ReserveFGColor", "ReserveBGColor" );
@@ -309,10 +311,14 @@ void CHudBaseAmmo::OnThink()
 		return;
 
 	C_BaseCombatWeapon *pWeapon = pPlayer->GetActiveBlackMesaWeapon();
-	if ( pWeapon != m_hWeapon.Get() && m_bBootingUp == 0.0f )
+	if ( pWeapon != m_hWeapon.Get() )
 	{
-		ResetValues();
-		m_hWeapon = pWeapon;
+		if ( m_bBootingUp == 0.0f )
+		{
+			ResetValues();
+			m_hWeapon = pWeapon;
+		}
+
 		if ( !m_hWeapon )
 			return;
 
@@ -368,12 +374,12 @@ void CHudBaseAmmo::OnThink()
 		int nAmmoType = m_hWeapon->GetPrimaryAmmoType();
 		if ( m_hWeapon->UsesClipsForAmmo1() )
 		{
-			UpdateClip( Max( 0, m_hWeapon->Clip1() ) );
-			UpdateReserve( Max( 0, pPlayer->GetAmmoCount( nAmmoType ) ) );
+			UpdateClip( m_hWeapon->Clip1() );
+			UpdateReserve( pPlayer->GetAmmoCount( nAmmoType ) );
 		}
 		else
 		{
-			UpdateClip( Max( 0, pPlayer->GetAmmoCount( nAmmoType ) ) );
+			UpdateClip( pPlayer->GetAmmoCount( nAmmoType ) );
 		}
 	}
 	else
@@ -384,12 +390,12 @@ void CHudBaseAmmo::OnThink()
 		int nAmmoType = m_hWeapon->GetSecondaryAmmoType();
 		if ( m_hWeapon->UsesClipsForAmmo2() )
 		{
-			UpdateClip( Max( 0, m_hWeapon->Clip2() ) );
-			UpdateReserve( Max( 0, pPlayer->GetAmmoCount( nAmmoType ) ) );
+			UpdateClip( m_hWeapon->Clip2() );
+			UpdateReserve( pPlayer->GetAmmoCount( nAmmoType ) );
 		}
 		else
 		{
-			UpdateClip( Max( 0, pPlayer->GetAmmoCount( nAmmoType ) ) );
+			UpdateClip( pPlayer->GetAmmoCount( nAmmoType ) );
 		}
 	}
 }
