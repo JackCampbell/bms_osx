@@ -6,5 +6,4 @@ ccl-shared-baseentity-teleport-slot215.patch
 ccl-shared-world-a-material-countdown-header.patch
 ccl-world-a-weapon-world-muzzle.patch
 ccl-shared-baseentity-isdetonator-slot208.patch
-ccl-shared-world-a-player-firebullets-decl.patch
 ../ccl-shared/pending-tu30-client-firebullets.patch
