@@ -94,7 +94,13 @@ public:
 	int		GetMergeMDLIndex( void *pProxyData );
 	int		GetMergeMDLIndex( MDLHandle_t handle );
 	CMDL	*GetMergeMDL(MDLHandle_t handle );
+	void	RemoveMergeMDL( MDLHandle_t handle );
 	void	ClearMergeMDLs( void );
+
+	// Body groups of the root model
+	void	SetBodygroup( int iGroup, int iValue );
+	void	ResetBodygroups();
+	int		FindBodygroupByName( const char *pszName );
 
 	virtual void	SetupFlexWeights( void ) { return; }
 

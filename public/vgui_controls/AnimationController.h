@@ -82,6 +82,10 @@ public:
 	void RunAnimationCommand(vgui::Panel *panel, const char *variable, float targetValue, float startDelaySeconds, float durationSeconds, Interpolators_e interpolator, float animParameter = 0 );
 	void RunAnimationCommand(vgui::Panel *panel, const char *variable, Color targetValue, float startDelaySeconds, float durationSeconds, Interpolators_e interpolator, float animParameter = 0 );
 
+	// Black Mesa: adds an animation without cancelling the ones already running on the variable
+	void QueueAnimationCommand(vgui::Panel *panel, const char *variable, float targetValue, float startDelaySeconds, float durationSeconds, Interpolators_e interpolator, float animParameter = 0 );
+	void QueueAnimationCommand(vgui::Panel *panel, const char *variable, Color targetValue, float startDelaySeconds, float durationSeconds, Interpolators_e interpolator, float animParameter = 0 );
+
 private:
 	bool UpdateScreenSize();
 	
@@ -239,6 +243,7 @@ private:
 	UtlSymId_t m_sPosition, m_sSize, m_sFgColor, m_sBgColor;
 	UtlSymId_t m_sXPos, m_sYPos, m_sWide, m_sTall;
 	UtlSymId_t m_sModelPos;
+	UtlSymId_t m_sVisible;
 
 	// file name
 	CUtlVector<UtlSymId_t>	m_ScriptFileNames;
