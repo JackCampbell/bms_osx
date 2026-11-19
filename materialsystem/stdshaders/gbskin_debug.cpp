@@ -300,7 +300,7 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 		{
 			GPU_GBufferState_t state = pShaderAPI->GetGBufferState();
 			float flHalfLambert = 0.0f;
-			if ( state.m_bData0 )
+			if ( state.m_bEnabled )
 				flHalfLambert = 64.0f;
 			float vGBufferParams[4];
 			vGBufferParams[0] = 0.694f;
@@ -1005,7 +1005,7 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			if ( pDepthTextureAtlas )
 			{
 				DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER15, pDepthTextureAtlas, 0 );
-				DynamicCmdsOut.SetPixelShaderConstant( 64, &cascadeState.m_flData2, 2 );
+				DynamicCmdsOut.SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 2 );
 			}
 			else
 			{

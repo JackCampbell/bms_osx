@@ -389,7 +389,7 @@ void DrawGBProp_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 
 		GPU_GBufferState_t state = pShaderAPI->GetGBufferState();
 		float flHalfLambert = 0.0f;
-		if ( state.m_bData0 )
+		if ( state.m_bEnabled )
 			flHalfLambert = 64.0f;
 		float vGBufferParams[4];
 		vGBufferParams[0] = 0.694f;
@@ -1029,7 +1029,7 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			lightState.m_bAmbientLight = true;
 			bCSMEnabled = false;
 			lightState.m_bStaticLightVertex = false;
-			lightState.m_bCascadedShadowMapping = false;
+			lightState.m_bStaticLight = false;
 			lightState.m_nNumLights = 0;
 		}
 
@@ -1056,10 +1056,10 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 				if ( r_bakedvertexlit_version.GetInt() == 1 )
 					flLightScale = 0.33333334f;
 				float vLightColor[4];
-				vLightColor[1] = cascadeState.m_flData3 * flLightScale;
-				vLightColor[0] = cascadeState.m_flData2 * flLightScale;
-				vLightColor[2] = cascadeState.m_flData4 * flLightScale;
-				vLightColor[3] = cascadeState.m_flData5;
+				vLightColor[1] = cascadeState.m_vLightColor.y * flLightScale;
+				vLightColor[0] = cascadeState.m_vLightColor.x * flLightScale;
+				vLightColor[2] = cascadeState.m_vLightColor.z * flLightScale;
+				vLightColor[3] = cascadeState.m_vLightColor.w;
 				float flMax = Max( Max( vLightColor[0], vLightColor[1] ), vLightColor[2] );
 				if ( flMax > 4.0f && nVertexShaderStaticLightingVariant != 2 )
 				{

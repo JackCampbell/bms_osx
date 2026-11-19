@@ -145,7 +145,7 @@ BEGIN_VS_SHADER( GBXog, "Help for GBXog" )
 			SET_DYNAMIC_PIXEL_SHADER_COMBO( GBUFFER_QUALITY, nGbufferQuality );
 			SET_DYNAMIC_PIXEL_SHADER( gbxog_ps30 );
 
-			pShaderAPI->SetVertexShaderConstant( 14, ( float * )state.m_nData1, 4 );
+			pShaderAPI->SetVertexShaderConstant( 14, state.m_matWorldToProjection.Base(), 4 );
 			pShaderAPI->SetVertexShaderConstant( 18, xogState._vCenter, 10 );
 			pShaderAPI->SetPixelShaderConstant( 8, xogState._vColorTop, 13, true );
 
@@ -153,8 +153,8 @@ BEGIN_VS_SHADER( GBXog, "Help for GBXog" )
 			vTime[0] = pShaderAPI->CurrentTime();
 			pShaderAPI->SetPixelShaderConstant( 49, vTime, 1, true );
 
-			pShaderAPI->GetWorldSpaceCameraPosition( ( float * )state.m_nData3 );
-			pShaderAPI->SetPixelShaderConstant( 50, &state.m_flData2, 11, true );
+			pShaderAPI->GetWorldSpaceCameraPosition( state.m_vecCameraOrigin.Base() );
+			pShaderAPI->SetPixelShaderConstant( 50, &state.m_flInvViewWidth, 11, true );
 
 			BindTexture( SHADER_SAMPLER0, pShaderAPI->GetGBufferTexDepth(), 0 );
 			BindTexture( SHADER_SAMPLER1, pShaderAPI->GetGBufferTexNormal(), 0 );
