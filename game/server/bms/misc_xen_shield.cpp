@@ -1087,9 +1087,7 @@ bool CXenShieldController::ShouldSupressImpactEffects( void ) const
 void CXenShieldController::InputForceDegrade( inputdata_t &inputdata )
 {
 	CTakeDamageInfo info( GetWorldEntity(), GetWorldEntity(), 1449616.0f, DMG_BLAST );
-	Vector vecForce( 0.0f, 0.0f, 16.0f );
-	VectorNormalize( vecForce );
-	info.SetDamageForce( vecForce * 16.0f );
+	info.SetDamageForce( Vector( 0.0f, 0.0f, 16.0f ) );
 	info.SetDamagePosition( GetAbsOrigin() );
 
 	SetHealth( 0 );
@@ -1102,9 +1100,7 @@ void CXenShieldController::InputDestoyShieldCompletely( inputdata_t &inputdata )
 	m_HealingPylonsList.RemoveAll();
 
 	CTakeDamageInfo info( GetWorldEntity(), GetWorldEntity(), 1449616.0f, DMG_BLAST );
-	Vector vecForce( 0.0f, 0.0f, 16.0f );
-	VectorNormalize( vecForce );
-	info.SetDamageForce( vecForce * 16.0f );
+	info.SetDamageForce( Vector( 0.0f, 0.0f, 16.0f ) );
 	info.SetDamagePosition( GetAbsOrigin() );
 
 	SetHealth( 0 );
