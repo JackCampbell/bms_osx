@@ -110,8 +110,17 @@ public:
 		m_bHoldingAttack2Button = true;
 		SendWeaponAnimResetAttack( ACT_VM_SECONDARYATTACK, GetFireRate( WEAPON_ATTACK_SECONDARY ) );
 		WeaponSound( WPN_DOUBLE );
+#ifndef CLIENT_DLL
 		AddViewKick( WEAPON_ATTACK_SECONDARY, 1.0f );
+#endif
 	}
+
+#ifdef CLIENT_DLL
+	virtual bool	OnFireEvent( C_BaseViewModel *pViewModel, const Vector &origin, const QAngle &angles, int event, const char *options )
+	{
+		return BaseClass::OnFireEvent( pViewModel, origin, angles, event, options );
+	}
+#endif
 
 #ifndef CLIENT_DLL
 	virtual void	Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
