@@ -280,7 +280,7 @@ private:
 
 // Pass in an array of pointers and an array size, it fills the array and returns the number inserted
 int			UTIL_EntitiesInBox( const Vector &mins, const Vector &maxs, CFlaggedEntitiesEnum *pEnum, int nPartitionMask = PARTITION_ENGINE_NON_STATIC_EDICTS );
-int			UTIL_EntitiesAlongRay( const Ray_t &ray, CFlaggedEntitiesEnum *pEnum  );
+int			UTIL_EntitiesAlongRay( const Ray_t &ray, CFlaggedEntitiesEnum *pEnum, int nPartitionMask = PARTITION_ENGINE_NON_STATIC_EDICTS );
 int			UTIL_EntitiesInSphere( const Vector &center, float radius, CFlaggedEntitiesEnum *pEnum, int nPartitionMask = PARTITION_ENGINE_NON_STATIC_EDICTS );
 
 inline int UTIL_EntitiesInBox( CBaseEntity **pList, int listMax, const Vector &mins, const Vector &maxs, int flagMask )
