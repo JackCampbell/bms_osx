@@ -24,6 +24,7 @@
 ConVar hud_playerinfo_distance( "hud_playerinfo_distance", "4096", FCVAR_ARCHIVE );
 
 extern ConVar r_visualizetraces;
+extern ConVar sv_show_enemy_hp;
 
 using namespace vgui;
 
@@ -99,6 +100,9 @@ void CHudPlayerInformation::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 void CHudPlayerInformation::OnThink()
 {
+	if ( g_pGameRules && !g_pGameRules->IsMultiplayer() )
+		return;
+
 	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
 	if ( !pPlayer || pPlayer->GetObserverMode() != OBS_MODE_NONE )
 		return;
@@ -110,24 +114,27 @@ void CHudPlayerInformation::OnThink()
 	Vector vecEnd = vecStart + vecForward * hud_playerinfo_distance.GetFloat();
 
 	trace_t tr;
-	UTIL_TraceLine( vecStart, vecEnd, MASK_SOLID, (IHandleEntity *)this, COLLISION_GROUP_NONE, &tr );
-
-	if ( r_visualizetraces.GetInt() )
-	{
-		DebugDrawLine( tr.startpos, tr.endpos, 255, 255, 0, true, -1.0f );
-	}
+	UTIL_TraceHull( vecStart, vecEnd, Vector( -1, -1, -1 ), Vector( 1, 1, 1 ), MASK_SOLID, (IHandleEntity *)this, COLLISION_GROUP_NONE, &tr );
 
 	if ( ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid ) && tr.m_pEnt && tr.m_pEnt->IsPlayer() && tr.m_pEnt != pPlayer )
 	{
+		C_BasePlayer *pTarget = static_cast< C_BasePlayer * >( tr.m_pEnt );
+
 		char szRelation[32] = "ENEMY";
-		if ( g_pGameRules->IsTeamplay() && tr.m_pEnt->GetTeamNumber() == pPlayer->GetTeamNumber() )
+		char szText[256];
+		szText[sizeof( szText ) - 1] = '\0';
+		if ( g_pGameRules->IsTeamplay() && pTarget->GetTeamNumber() == pPlayer->GetTeamNumber() )
 		{
-			V_strncpy( szRelation, "FRIEND", sizeof( szRelation ) );
+			V_strcpy( szRelation, "FRIEND" );
 		}
 
-		char szText[256];
-		V_snprintf( szText, sizeof( szText ), "%s: %s", szRelation, g_PR ? g_PR->GetPlayerName( tr.m_pEnt->entindex() ) : "" );
+		if ( sv_show_enemy_hp.GetBool() )
+			V_snprintf( szText, sizeof( szText ) - 1, "%s: %s\nHEALTH: %d", szRelation, pTarget->GetPlayerName(), pTarget->GetHealth() );
+		else
+			V_snprintf( szText, sizeof( szText ) - 1, "%s: %s\n", szRelation, pTarget->GetPlayerName() );
+
 		SetText( szText );
+		SetContentAlignment( vgui::Label::a_center );
 		SetAlpha( 255 );
 	}
 	else

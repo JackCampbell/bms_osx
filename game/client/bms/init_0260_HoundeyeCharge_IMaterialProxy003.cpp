@@ -25,7 +25,7 @@ void CProxyHoundeyeCharge::OnBind( void *pC_BaseEntity )
 		return;
 	}
 
-	SetFloatResult( sin( M_PI * ( ( pAnimating->GetCycle() - 0.2f ) / 0.65f ) ) );
+	SetFloatResult( sin( M_PI * ( ( pAnimating->GetCycle() - 0.2f ) / ( 0.85f - 0.2f ) ) ) );
 }
 
 EXPOSE_INTERFACE( CProxyHoundeyeCharge, IMaterialProxy, "HoundeyeCharge" IMATERIAL_PROXY_INTERFACE_VERSION );

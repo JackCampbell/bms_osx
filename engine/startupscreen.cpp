@@ -1,0 +1,438 @@
+//========= Copyright Valve Corporation, All rights reserved. ============//
+//
+// Purpose: Crowbar's startup screen (resource/startup_screen.res), drawn by
+//          CVideoMode_Common::DrawStartupGraphic before the classic startup image.
+//
+//=============================================================================//
+
+#include "tier0/basetypes.h"
+#include "mathlib/mathlib.h"
+#include "KeyValues.h"
+#include "filesystem.h"
+#include "common.h"
+#include "tier1/strtools.h"
+#include "tier1/utlvector.h"
+#include "tier1/utldict.h"
+#include "tier2/tier2.h"
+#include "tier3/tier3.h"
+#include "materialsystem/imaterialsystem.h"
+#include "VGuiMatSurface/IMatSystemSurface.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+#define STARTUP_SCREEN_FILE			"resource/startup_screen.res"
+#define STARTUP_SCREEN_BASE_TALL	1080.0f
+#define STARTUP_SCREEN_MAX_LINES	64
+
+static CUtlDict< int, int > s_StartupScreenTextures;
+
+struct StartupScreenLine_t
+{
+	int m_nStart;
+	int m_nLength;
+	int m_nWide;
+};
+
+//-----------------------------------------------------------------------------
+// Purpose: Position of a layer from its anchor and its x/y offsets
+//-----------------------------------------------------------------------------
+static void GetLayerPosition( KeyValues *pLayer, int nScreenWide, float flScale, int nScreenTall, int nWide, int nTall, int *pX, int *pY )
+{
+	const char *pszAnchor = pLayer->GetString( "anchor", "topleft" );
+
+	float flX = 0.0f;
+	if ( !V_stristr( pszAnchor, "left" ) )
+	{
+		if ( V_stristr( pszAnchor, "right" ) )
+			flX = nScreenWide - nWide;
+		else
+			flX = ( nScreenWide - nWide ) * 0.5f;
+	}
+
+	float flY = 0.0f;
+	if ( !V_stristr( pszAnchor, "top" ) )
+	{
+		if ( V_stristr( pszAnchor, "bottom" ) )
+			flY = nScreenTall - nTall;
+		else
+			flY = ( nScreenTall - nTall ) * 0.5f;
+	}
+
+	*pX = RoundFloatToInt( pLayer->GetFloat( "x" ) * flScale + flX );
+	*pY = RoundFloatToInt( pLayer->GetFloat( "y" ) * flScale + flY );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Is the file a loose file in the game directory?
+//-----------------------------------------------------------------------------
+static bool IsFileInGameDirectory( const char *pszFile )
+{
+	char szFullPath[MAX_PATH];
+	if ( !g_pFullFileSystem->RelativePathToFullPath( pszFile, "GAME", szFullPath, sizeof( szFullPath ) ) )
+		return false;
+
+	char szGameDir[MAX_PATH];
+	V_strncpy( szGameDir, com_gamedir, sizeof( szGameDir ) );
+	V_FixSlashes( szGameDir, '/' );
+	V_StripTrailingSlash( szGameDir );
+	V_FixSlashes( szFullPath, '/' );
+
+	int nLen = V_strlen( szGameDir );
+	return nLen > 0 && !V_strnicmp( szFullPath, szGameDir, nLen ) && ( szFullPath[nLen] == '\\' || szFullPath[nLen] == '/' );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Color of a layer
+//-----------------------------------------------------------------------------
+static Color GetLayerColor( KeyValues *pLayer )
+{
+	int r = 255, g = 255, b = 255, a = 255;
+	sscanf( pLayer->GetString( "color", "255 255 255 255" ), "%d %d %d %d", &r, &g, &b, &a );
+	return Color( r, g, b, a );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Draws a filled rectangle layer
+//-----------------------------------------------------------------------------
+static void DrawRectLayer( KeyValues *pLayer, float flScale, int nScreenWide, int nScreenTall )
+{
+	int x = 0, y = 0;
+	int nWide = nScreenWide;
+	int nTall = nScreenTall;
+	if ( !pLayer->GetBool( "fill" ) )
+	{
+		nWide = RoundFloatToInt( pLayer->GetFloat( "wide" ) * flScale );
+		nTall = RoundFloatToInt( pLayer->GetFloat( "tall" ) * flScale );
+		GetLayerPosition( pLayer, nScreenWide, flScale, nScreenTall, nWide, nTall, &x, &y );
+	}
+	g_pMatSystemSurface->DrawSetColor( GetLayerColor( pLayer ) );
+	g_pMatSystemSurface->DrawFilledRect( x, y, x + nWide, y + nTall );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Draws an image layer
+//-----------------------------------------------------------------------------
+static void DrawImageLayer( KeyValues *pLayer, float flScale, int nScreenWide, int nScreenTall )
+{
+	const char *pszImage = pLayer->GetString( "image", "" );
+
+	int nTextureID;
+	int nIndex = s_StartupScreenTextures.Find( pszImage );
+	if ( s_StartupScreenTextures.IsValidIndex( nIndex ) )
+	{
+		nTextureID = s_StartupScreenTextures[nIndex];
+	}
+	else
+	{
+		char szMaterial[MAX_PATH];
+		V_snprintf( szMaterial, sizeof( szMaterial ), "materials/%s.vmt", pszImage );
+		if ( !g_pFullFileSystem->FileExists( szMaterial, "GAME" ) )
+		{
+			Warning( "%s: no material %s for layer \"%s\"\n", STARTUP_SCREEN_FILE, szMaterial, pLayer->GetName() );
+			nTextureID = -1;
+		}
+		else
+		{
+			nTextureID = g_pMatSystemSurface->CreateNewTextureID();
+			g_pMatSystemSurface->DrawSetTextureFile( nTextureID, pszImage, true, false );
+		}
+		s_StartupScreenTextures.Insert( pszImage, nTextureID );
+	}
+
+	if ( nTextureID == -1 )
+		return;
+
+	int nTextureWide, nTextureTall;
+	g_pMatSystemSurface->DrawGetTextureSize( nTextureID, nTextureWide, nTextureTall );
+	if ( nTextureWide <= 0 || nTextureTall <= 0 )
+		return;
+
+	float flWide = pLayer->GetFloat( "wide", -1.0f );
+	float flTall = pLayer->GetFloat( "tall", -1.0f );
+	if ( flWide < 0.0f && flTall < 0.0f )
+	{
+		flWide = nTextureWide;
+		flTall = nTextureTall;
+	}
+	else if ( flWide < 0.0f )
+	{
+		flWide = nTextureWide * flTall / nTextureTall;
+	}
+	else if ( flTall < 0.0f )
+	{
+		flTall = nTextureTall * flWide / nTextureWide;
+	}
+
+	int nWide = RoundFloatToInt( flWide * flScale );
+	int nTall = RoundFloatToInt( flTall * flScale );
+	int x, y;
+	GetLayerPosition( pLayer, nScreenWide, flScale, nScreenTall, nWide, nTall, &x, &y );
+	g_pMatSystemSurface->DrawSetColor( GetLayerColor( pLayer ) );
+	g_pMatSystemSurface->DrawSetTexture( nTextureID );
+	g_pMatSystemSurface->DrawTexturedRect( x, y, x + nWide, y + nTall );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Draws a word-wrapped text layer
+//-----------------------------------------------------------------------------
+static void DrawTextLayer( KeyValues *pLayer, vgui::HFont hFont, float flScale, int nScreenWide, int nScreenTall )
+{
+	wchar_t szText[4096];
+	V_UTF8ToUnicode( pLayer->GetString( "text", "" ), szText, sizeof( szText ) );
+
+	int nWrap = RoundFloatToInt( pLayer->GetFloat( "wrap" ) * flScale );
+	if ( nWrap > 0 )
+	{
+		nWrap = Min( nWrap, nScreenWide - 2 * RoundFloatToInt( 32.0f * flScale ) );
+	}
+
+	StartupScreenLine_t lines[STARTUP_SCREEN_MAX_LINES];
+	int nLines = 0;
+	int nLineStart = 0;
+	int nLastSpace = -1;
+	for ( int i = 0; nLines < STARTUP_SCREEN_MAX_LINES; i++ )
+	{
+		wchar_t ch = szText[i];
+		if ( ch != L'\n' && ch != L' ' && ch != 0 )
+			continue;
+
+		if ( nLastSpace >= 0 && nWrap > 0 )
+		{
+			wchar_t szLine[4096];
+			V_wcsncpy( szLine, &szText[nLineStart], ( i - nLineStart + 1 ) * sizeof( wchar_t ) );
+			int nLineWide, nLineTall;
+			g_pMatSystemSurface->GetTextSize( hFont, szLine, nLineWide, nLineTall );
+			if ( nLineWide > nWrap )
+			{
+				lines[nLines].m_nStart = nLineStart;
+				lines[nLines].m_nLength = nLastSpace - nLineStart;
+				nLines++;
+				nLineStart = nLastSpace + 1;
+				if ( nLines == STARTUP_SCREEN_MAX_LINES )
+					break;
+			}
+		}
+
+		if ( ch == L' ' )
+		{
+			nLastSpace = i;
+			continue;
+		}
+
+		lines[nLines].m_nStart = nLineStart;
+		lines[nLines].m_nLength = i - nLineStart;
+		nLines++;
+		if ( ch == 0 )
+			break;
+
+		nLineStart = i + 1;
+		nLastSpace = -1;
+	}
+
+	for ( int i = 0; i < nLines; i++ )
+	{
+		wchar_t szLine[4096];
+		V_wcsncpy( szLine, &szText[lines[i].m_nStart], ( lines[i].m_nLength + 1 ) * sizeof( wchar_t ) );
+		int nLineWide, nLineTall;
+		g_pMatSystemSurface->GetTextSize( hFont, szLine, nLineWide, nLineTall );
+		lines[i].m_nWide = nLineWide;
+	}
+
+	int nFontTall = g_pMatSystemSurface->GetFontTall( hFont );
+	float flLineHeight;
+	if ( pLayer->GetFloat( "lineheight" ) > 0.0f )
+	{
+		flLineHeight = pLayer->GetFloat( "lineheight" ) * flScale;
+	}
+	else
+	{
+		flLineHeight = nFontTall;
+	}
+
+	int nMaxWide = 0;
+	for ( int i = 0; i < nLines; i++ )
+	{
+		nMaxWide = Max( nMaxWide, lines[i].m_nWide );
+	}
+
+	int x, y;
+	GetLayerPosition( pLayer, nScreenWide, flScale, nScreenTall, nMaxWide, RoundFloatToInt( ( nLines - 1 ) * flLineHeight ) + nFontTall, &x, &y );
+
+	const char *pszAlign = pLayer->GetString( "align", "left" );
+	float flAlign = 0.5f;
+	if ( V_stricmp( pszAlign, "center" ) )
+	{
+		flAlign = 0.0f;
+		if ( !V_stricmp( pszAlign, "right" ) )
+		{
+			flAlign = 1.0f;
+		}
+	}
+
+	g_pMatSystemSurface->DrawSetTextFont( hFont );
+	g_pMatSystemSurface->DrawSetTextColor( GetLayerColor( pLayer ) );
+	for ( int i = 0; i < nLines; i++ )
+	{
+		g_pMatSystemSurface->DrawSetTextPos( x + RoundFloatToInt( ( nMaxWide - lines[i].m_nWide ) * flAlign ), y + RoundFloatToInt( i * flLineHeight ) );
+		g_pMatSystemSurface->DrawPrintText( &szText[lines[i].m_nStart], lines[i].m_nLength );
+	}
+	g_pMatSystemSurface->DrawFlushText();
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Was the startup screen or one of its images replaced by loose files?
+//          Then the classic startup image is used.
+//-----------------------------------------------------------------------------
+static bool StartupScreen_HasLooseFiles( KeyValues *pKV )
+{
+	if ( g_pFullFileSystem->FileExists( STARTUP_SCREEN_FILE, "GAME" ) && IsFileInGameDirectory( STARTUP_SCREEN_FILE ) )
+		return true;
+
+	for ( KeyValues *pLayer = pKV->GetFirstTrueSubKey(); pLayer; pLayer = pLayer->GetNextTrueSubKey() )
+	{
+		if ( !V_stricmp( pLayer->GetString( "type", "" ), "image" ) )
+		{
+			char szMaterial[MAX_PATH];
+			V_snprintf( szMaterial, sizeof( szMaterial ), "materials/%s.vmt", pLayer->GetString( "image", "" ) );
+			char szTexture[MAX_PATH];
+			V_snprintf( szTexture, sizeof( szTexture ), "materials/%s.vtf", pLayer->GetString( "image", "" ) );
+
+			if ( g_pFullFileSystem->FileExists( szMaterial, "GAME" ) && IsFileInGameDirectory( szMaterial ) )
+				return true;
+			if ( g_pFullFileSystem->FileExists( szTexture, "GAME" ) && IsFileInGameDirectory( szTexture ) )
+				return true;
+		}
+	}
+
+	if ( g_pFullFileSystem->FileExists( "materials/console/startup.vtf", "GAME" ) && IsFileInGameDirectory( "materials/console/startup.vtf" ) )
+		return true;
+	if ( g_pFullFileSystem->FileExists( "materials/console/startup_widescreen.vtf", "GAME" ) && IsFileInGameDirectory( "materials/console/startup_widescreen.vtf" ) )
+		return true;
+	return g_pFullFileSystem->FileExists( "materials/console/startup_widescreen_16_10.vtf", "GAME" ) && IsFileInGameDirectory( "materials/console/startup_widescreen_16_10.vtf" );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Draws the startup screen; returns false to use the classic startup image
+//-----------------------------------------------------------------------------
+bool StartupScreen_Draw( int nWidth, int nHeight )
+{
+	if ( !g_pMatSystemSurface )
+		return false;
+
+	KeyValues *pKV = new KeyValues( "StartupScreen" );
+	pKV->UsesEscapeSequences( true );
+	if ( !pKV->LoadFromFile( g_pFullFileSystem, STARTUP_SCREEN_FILE, "GAME" ) || pKV->GetBool( "startupimage" ) || StartupScreen_HasLooseFiles( pKV ) )
+	{
+		pKV->deleteThis();
+		return false;
+	}
+
+	float flScale = nHeight / STARTUP_SCREEN_BASE_TALL;
+
+	if ( nHeight <= pKV->GetInt( "smallscreen_tall", 900 ) )
+	{
+		for ( KeyValues *pLayer = pKV->GetFirstTrueSubKey(); pLayer; pLayer = pLayer->GetNextTrueSubKey() )
+		{
+			KeyValues *pSmallScreen = pLayer->FindKey( "smallscreen" );
+			if ( !pSmallScreen )
+				continue;
+
+			for ( KeyValues *pValue = pSmallScreen->GetFirstValue(); pValue; pValue = pValue->GetNextValue() )
+			{
+				pLayer->SetString( pValue->GetName(), pValue->GetString() );
+			}
+		}
+	}
+
+	CUtlVector< vgui::HFont > fonts;
+	for ( KeyValues *pLayer = pKV->GetFirstTrueSubKey(); pLayer; pLayer = pLayer->GetNextTrueSubKey() )
+	{
+		vgui::HFont hFont = 0;
+		if ( !V_stricmp( pLayer->GetString( "type", "" ), "text" ) )
+		{
+			const char *pszFont = pLayer->GetString( "font", "" );
+			const char *pszFontFile = pLayer->GetString( "fontfile", "" );
+			if ( pszFontFile[0] && !g_pMatSystemSurface->AddCustomFontFile( pszFont, pszFontFile ) )
+			{
+				Warning( "%s: could not add font file %s\n", STARTUP_SCREEN_FILE, pszFontFile );
+			}
+
+			int nTall = Max( 1, RoundFloatToInt( pLayer->GetFloat( "tall", 18.0f ) * flScale ) );
+			hFont = g_pMatSystemSurface->CreateFont();
+			g_pMatSystemSurface->SetFontGlyphSet( hFont, pszFont, nTall, pLayer->GetInt( "weight", 0 ), 0, 0, vgui::ISurface::FONTFLAG_ANTIALIAS );
+		}
+		fonts.AddToTail( hFont );
+	}
+
+	CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
+	pRenderContext->Viewport( 0, 0, nWidth, nHeight );
+	pRenderContext->DepthRange( 0, 1 );
+	pRenderContext->SetToneMappingScaleLinear( Vector( 1, 1, 1 ) );
+
+	// Make sure we clear both front & back buffer.
+	for ( int nBuffer = 0; nBuffer < 2; nBuffer++ )
+	{
+		pRenderContext->ClearColor3ub( 0, 0, 0 );
+		pRenderContext->ClearBuffers( true, true, true );
+
+		{
+			CMatRenderContextPtr pDrawContext( g_pMaterialSystem );
+			pDrawContext->MatrixMode( MATERIAL_PROJECTION );
+			pDrawContext->PushMatrix();
+			pDrawContext->LoadIdentity();
+			pDrawContext->Scale( 1, -1, 1 );
+			pDrawContext->Ortho( 0.5f, 0.5f, nWidth + 0.5f, nHeight + 0.5f, -1.0f, 1.0f );
+			pDrawContext->MatrixMode( MATERIAL_MODEL );
+			pDrawContext->PushMatrix();
+			pDrawContext->LoadIdentity();
+			pDrawContext->MatrixMode( MATERIAL_VIEW );
+			pDrawContext->PushMatrix();
+			pDrawContext->LoadIdentity();
+
+			g_pMatSystemSurface->DisableClipping( true );
+			g_pMatSystemSurface->DrawSetAlphaMultiplier( 1.0f );
+
+			int nLayer = 0;
+			for ( KeyValues *pLayer = pKV->GetFirstTrueSubKey(); pLayer; pLayer = pLayer->GetNextTrueSubKey(), nLayer++ )
+			{
+				const char *pszType = pLayer->GetString( "type", "" );
+				if ( !V_stricmp( pszType, "rect" ) )
+				{
+					DrawRectLayer( pLayer, flScale, nWidth, nHeight );
+				}
+				else if ( !V_stricmp( pszType, "image" ) )
+				{
+					DrawImageLayer( pLayer, flScale, nWidth, nHeight );
+				}
+				else if ( !V_stricmp( pszType, "text" ) )
+				{
+					DrawTextLayer( pLayer, fonts[nLayer], flScale, nWidth, nHeight );
+				}
+			}
+
+			g_pMatSystemSurface->DrawFlushText();
+
+			pDrawContext->MatrixMode( MATERIAL_PROJECTION );
+			pDrawContext->PopMatrix();
+			pDrawContext->MatrixMode( MATERIAL_MODEL );
+			pDrawContext->PopMatrix();
+			pDrawContext->MatrixMode( MATERIAL_VIEW );
+			pDrawContext->PopMatrix();
+		}
+
+		g_pMaterialSystem->SwapBuffers();
+	}
+
+	for ( int i = 0; i < s_StartupScreenTextures.MaxElement(); i++ )
+	{
+		if ( s_StartupScreenTextures.IsValidIndex( i ) && s_StartupScreenTextures[i] != -1 )
+		{
+			g_pMatSystemSurface->DestroyTextureID( s_StartupScreenTextures[i] );
+		}
+	}
+	s_StartupScreenTextures.RemoveAll();
+
+	pKV->deleteThis();
+	return true;
+}

@@ -34,7 +34,7 @@ public:
 
 	static CNihiAnimeBeam *Shoot( CBaseEntity *pOwner, Vector vecOrigin, CBaseEntity *pTarget );
 
-	void			UpdateDirectionFromTarget( CBaseEntity *pTarget, bool bInstant );
+	void			UpdateDirectionFromTarget( CBaseEntity *pTarget, bool bSmooth );
 	void			MyThink( void );
 
 	CNewLightPoint	*m_pLight;

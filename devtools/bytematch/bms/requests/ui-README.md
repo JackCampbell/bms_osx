@@ -18,7 +18,8 @@ Still outstanding: that delta, `ui-animationcontroller`, `ui-enginesound`, the `
 
 After bms-headers-r2 1f8ac8d2: slots 156/157, `ui-animationcontroller` and the `DrawPrintText` bool are in.
 headers-r2 keeps `IsInCommentaryMode` out of `IVEngineClient` (no retail slot-163 caller; no UI caller
-either), so `ui-engineclient015.patch` is retired. Only `ui-enginesound` is still outstanding.
+either), so `ui-engineclient015.patch` is retired. `ui-enginesound` landed in bms-headers-r2 5b0aa186
+(merged at 1df7bf14); only `ui-language-bms` (below) is still outstanding.
 
 New: `ui-language-bms.patch` (bms-headers-r2, `common/language.cpp`/`.h`) adds Crowbar's
 `GetBMSLanguageForVGUILocalizationName( const char * )` and `IsLanguageSupportedBMS( const char * )` after
@@ -26,6 +27,40 @@ New: `ui-language-bms.patch` (bms-headers-r2, `common/language.cpp`/`.h`) adds C
 walk a 31-entry `ELanguage` table (English..Arabic, GameUI.so .rodata 0x488120) with a range-for by
 reference and compare `GetLanguageShortName( eLang )`. Byte-exact in GameUI's language.o (9/9); GameUI's
 `COptionsSubAudio::OnResetData` calls the first one.
+
+After bms-headers-r2 a74677ba (merged in the tenth session): `ui-language-bms` and the
+AnimationController queue declarations are in. Outstanding:
+
+- `ui-matsys-controls-bms.patch` (updated): besides the `CMDLPanel` bodygroup helpers, the protected
+  colour-picker handlers and `CPotteryWheelPanel::ResetView`, it now declares CS:GO's
+  `CPotteryWheelPanel::OnMouseDoublePressed` (overrides Panel slot 107, no new slot; GameUI.so 0x3198c0),
+  `SetGridColor( int, int, int )` (0x31bf20) and `SetParentMouseNotify( bool )` (0x31e310). The header
+  already had the matching CS:GO bitfields (`m_bParentMouseNotify` is bit 1 of the byte at 0x4c4).
+- `ui-animationcontroller-visible.patch` (new, `public/vgui_controls/AnimationController.h`): Crowbar's
+  `UtlSymId_t m_sVisible` after `m_sModelPos` (retail constructor stores the "visible" symbol at +0x1b2,
+  which was padding, so no layout change). `GetValue`/`SetValue` read and write it through
+  `IsVisible`/`SetVisible`. vgui_controls is also linked into client.so, so client lanes see the same.
+
+After bms-headers-r2 34b5eb93 (merged in the eleventh session): the `CMDLPanel` bodygroup helpers, colour-picker
+handlers, `ResetView` and the pottery-wheel members are in. Outstanding:
+
+- `ui-matsys-controls-bms.patch` (rebased): only CS:GO's `CPotteryWheelPanel::OnMouseDoublePressed` (overrides
+  Panel slot 107), `SetGridColor( int, int, int )` and `SetParentMouseNotify( bool )` declarations are left.
+- `ui-animationcontroller-visible.patch` (unchanged).
+- `ui-listviewpanel-bms.patch` (new, `public/vgui_controls/ListViewPanel.h`): Crowbar's single-selection mode.
+  `SetSingleSelectionMode( bool )` / `IsSingleSelectionMode()` are new virtuals right after
+  `SetSingleSelectedItem` (retail GameUI slots 234/235 at 0x395cb0/0x395cd0, so `OnSliderMoved` and
+  `GetItemsPerColumn` move to 236/237; the `OnSliderMoved` message-map entry stores vtable offset 0x3b0 + 1),
+  an `ApplySettings` override reading `"singleSelectionMode"` (0x396100), and `bool m_bSingleSelectionMode` at
+  0x1d8 (retail size 0x1dc, the constructor clears it). Bodies are in bms-ui-r2's `ListViewPanel.cpp`; client.so
+  links the same vgui_controls.
+- `ui-cvarslider-bms.patch` (new, `common/GameUI/cvarslider.cpp`): retail `CCvarSlider::SetupSlider` (GameUI
+  0x1add90, 295 bytes) has no `ConVarRef` min/max clamp; without it `ApplySettings` and both constructors inline
+  `SetupSlider` as retail does. The `use_convar_minmax` animation variable stays (retail has the string).
+
+After bms-headers-r2 3e080a4e (merged in the twelfth session): `ui-matsys-controls-bms`,
+`ui-animationcontroller-visible`, `ui-listviewpanel-bms` and `ui-cvarslider-bms` are in; their patch files are
+removed. No request to bms-headers-r2 is outstanding.
 
 Round 2 requests (details in the lane report, /Volumes/Storage/sco/bms-survey/lane-ui-r2.md):
 
@@ -53,7 +88,8 @@ Round 1 requests:
 
 The overlay also applies bms-matsys' `matsys-bitmap.patch` and `matsys-headers.patch`: vguimatsurface
 and matsys_controls call `IMaterialSystem`/`IMatRenderContext`/`ITexture` throughout, and
-matsys_controls needs `BindLocalCubemap( tex, origin )` (bms-ui passes `vec3_origin`).
+matsys_controls needs `BindLocalCubemap( tex, origin )` (retail `CMDLPanel::OnPaint3D` passes
+`Vector( -32768, -32768, -32768 )`).
 
 ## ui-vgui-surface.patch
 
@@ -102,3 +138,37 @@ Retail `CMatSystemSurface` has 186 vtable slots, ours 184 (vguimatsurface.so, la
   insertion helpers (`InsertPanel`/`AddSizer`/...) are not emitted in GameUI.so and are not declared yet.
 
 Names chosen here (`GetProportionalMode`, `m_nProportionalMode`) are ours; retail has no symbols for them.
+
+## ui-characterfile-gameui (to bms-cb-world-r2)
+
+Retail GameUI compiles `public/CharacterFile.cpp` too, without the `cl_flex_*` ConVars. bms-ui-r2 carries
+bms-cb-world-r2's file with the ConVar block wrapped in `#if defined( CLIENT_DLL ) || defined( GAME_DLL )`.
+Details in `ui-characterfile-gameui.md`.
+
+## ui-matsys-controls-bms.patch (to bms-headers-r2)
+
+Two `public/matsys_controls` headers for Black Mesa's character dialog (GameUI):
+
+- **`CColorPickerButton`**: `OnPicked`, `OnPreview` and `OnCancelled` are protected, not private. GameUI's
+  `CCharacterColorPickerButton` overrides all three (its vtable slots 289-291) and calls
+  `BaseClass::OnPicked` / `BaseClass::OnPreview` (retail GameUI.so 0x231ac0, 0x231bf0). Layout unchanged.
+- **`CMDLPanel`**: `SetBodygroup( int, int )`, `ResetBodygroups()` and `FindBodygroupByName( const char * )`
+  on the root model (non-virtual; retail GameUI.so 0x318730, 0x3187b0, 0x318860, all three exact with the
+  bodies in `vgui2/matsys_controls/mdlpanel.cpp`). Names are ours.
+- **`CPotteryWheelPanel`**: one more virtual, `ResetView()`, declared before `OnPaint3D` (retail slot 240,
+  GameUI.so 0x31a0f0: identity pivot, camera offset (100, 0, 0), rotation manipulator back to its
+  constructor angles, `UpdateCameraTransform()`; exact). It moves `OnPaint3D`, `EnterManipulationMode`,
+  `SetupRenderState` and every `CMDLPanel` virtual down one slot, as in retail (`CMDLPanel` 254 slots,
+  `CCharacterPreview::PrePaint3D` at 249). The name is ours. Every module that compiles matsys_controls or
+  derives from `CMDLPanel` (client.so) gets the new slot.
+
+## ui-ilocalize-version.patch (to bms-headers-r2)
+
+`public/vgui/ILocalize.h`: `VGUI_LOCALIZE_INTERFACE_VERSION` is CS:GO's `"Localize_001"` in Black Mesa. No
+retail module carries `"VGUI_Localize005"`; vgui2.so, GameUI.so, vguimatsurface.so, engine.so, client.so and
+replay.so all carry `"Localize_001"`. vgui2's `LocalizedStringTable.cpp` static initialiser (which exposes
+the table) only became strict-exact with that name; bms-ui-r2 uses `LOCALIZE_INTERFACE_VERSION` in its own
+file meanwhile. Other users in the tree: `replay/replaysystem.cpp`, `utils/hlfaceposer/mdlviewer.cpp`.
+
+Lead (not filed): `public/bone_setup.cpp` `CBoneSetup::AccumulatePose` in retail GameUI.so (0x1cb5f0) warns
+`"%s: Non-finite cycle detected in pose: %f!"`, which our copy lacks (CS:GO-era check).

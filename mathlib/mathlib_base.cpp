@@ -4785,10 +4785,10 @@ void CalcTriangleTangentSpace( const Vector &p0, const Vector &p1, const Vector 
 //-----------------------------------------------------------------------------
 void RGBtoHSV( const Vector &rgb, Vector &hsv )
 {
-	float flMax = max( rgb.x, rgb.y );
-	flMax = max( flMax, rgb.z );
-	float flMin = min( rgb.x, rgb.y );
-	flMin = min( flMin, rgb.z );
+	float flMax = MAX( rgb.x, rgb.y );
+	flMax = MAX( flMax, rgb.z );
+	float flMin = MIN( rgb.x, rgb.y );
+	flMin = MIN( flMin, rgb.z );
 
 	// hsv.z is the value
 	hsv.z = flMax;

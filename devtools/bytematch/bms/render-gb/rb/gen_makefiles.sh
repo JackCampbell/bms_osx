@@ -1,0 +1,1 @@
+../../linux/gen_makefiles.sh

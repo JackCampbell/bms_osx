@@ -358,9 +358,10 @@ void CNPC_Tentacle::BuildScheduleTestBits( void )
 {
 	BaseClass::BuildScheduleTestBits();
 
-	if ( IsCurSchedule( SCHED_TENTACLE_REACT_TO_SOUND ) && gpGlobals->curtime > m_flNextGrenadeInteruptCheck )
+	if ( IsCurSchedule( SCHED_TENTACLE_REACT_TO_SOUND ) )
 	{
-		SetCustomInterruptCondition( COND_NO_HEAR_DANGER );
+		if ( gpGlobals->curtime > m_flNextGrenadeInteruptCheck )
+			SetCustomInterruptCondition( COND_HEAR_GRENADE );
 	}
 }
 

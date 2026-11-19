@@ -13,7 +13,7 @@
 class CEnv_Dispenser : public CPointEntity
 {
 public:
-	DECLARE_CLASS( CEnv_Dispenser, CPointEntity );
+	DECLARE_CLASS( CEnv_Dispenser, CBaseEntity );
 	DECLARE_DATADESC();
 
 	CEnv_Dispenser() :

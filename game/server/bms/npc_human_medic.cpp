@@ -13,6 +13,8 @@ ConVar sk_human_medic_heal_recharge_time( "sk_human_medic_heal_recharge_time", "
 ConVar sk_human_medic_min_target_health( "sk_human_medic_min_target_health", "0", 0 );
 ConVar sk_human_medic_heal_distance( "sk_human_medic_heal_distance", "0", 0 );
 
+extern Activity ACT_HEAL;
+
 static int ACT_CIT_HEAL;
 
 class CNPC_Human_Medic : public CAI_BaseMarine
@@ -20,15 +22,78 @@ class CNPC_Human_Medic : public CAI_BaseMarine
 public:
 	DECLARE_CLASS( CNPC_Human_Medic, CAI_BaseMarine );
 
-	virtual void Spawn();
-	virtual void Event_Killed( CTakeDamageInfo const& a0 );
-	virtual Activity NPC_TranslateActivity( Activity a0 );
-	virtual WeaponProficiency_t CalcWeaponProficiency( CBaseCombatWeapon* a0 );
+	virtual void Spawn()
+	{
+		BaseClass::Spawn();
+
+		SetHealth( sk_human_medic_health.GetInt() );
+		SetMaxHealth( sk_human_medic_health.GetInt() );
+
+		m_HealBehavior.SetHealAmount( sk_human_medic_health.GetInt() );
+		m_HealBehavior.SetHealthThreshold( sk_human_medic_min_target_health.GetFloat() );
+		m_HealBehavior.SetHealRearmTime( sk_human_medic_heal_recharge_time.GetFloat() );
+		m_HealBehavior.SetMaxHealDistance( sk_human_medic_heal_distance.GetFloat() );
+	}
+
+	virtual void Event_Killed( const CTakeDamageInfo &info )
+	{
+		if ( gpGlobals->maxClients < 2 )
+		{
+			CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+			if ( pPlayer && pPlayer->m_iHealth < 50.0f )
+			{
+				CBaseEntity::Create( "item_healthkit", GetAbsOrigin(), GetAbsAngles() );
+			}
+		}
+
+		BaseClass::Event_Killed( info );
+	}
+
+	virtual Activity NPC_TranslateActivity( Activity eNewActivity )
+	{
+		if ( eNewActivity == ACT_HEAL )
+			return (Activity)ACT_CIT_HEAL;
+
+		return BaseClass::NPC_TranslateActivity( eNewActivity );
+	}
+
+	virtual WeaponProficiency_t CalcWeaponProficiency( CBaseCombatWeapon *pWeapon );
 	virtual bool IsMedic();
-	virtual void SpeakSentence( int a0 );
-	virtual bool ShouldMoveAndShoot();
+
+	virtual void SpeakSentence( int sentenceType )
+	{
+		if ( sentenceType == 2 )
+		{
+			Speak( "TLK_HEAL" );
+			return;
+		}
+
+		BaseClass::SpeakSentence( sentenceType );
+	}
+
+	virtual bool ShouldMoveAndShoot()
+	{
+		if ( m_HealBehavior.IsHealing() )
+			return false;
+
+		return BaseClass::ShouldMoveAndShoot();
+	}
+
 	virtual bool CreateBehaviors();
-	virtual bool ShouldBehaviorSelectSchedule( CAI_BehaviorBase* a0 );
+
+	virtual bool ShouldBehaviorSelectSchedule( CAI_BehaviorBase *pBehavior )
+	{
+		if ( pBehavior == &m_HealBehavior )
+		{
+			CBaseEntity *pTarget;
+			if ( m_HealBehavior.IsAvailableToHeal() && ( pTarget = m_HealBehavior.FindHealTarget() ) != NULL )
+				return m_HealBehavior.ShouldHealTarget( pTarget );
+
+			return false;
+		}
+
+		return BaseClass::ShouldBehaviorSelectSchedule( pBehavior );
+	}
 
 	DEFINE_CUSTOM_AI;
 
@@ -37,39 +102,14 @@ private:
 	// sizeof 5328 (0x14d0)
 };
 
-void CNPC_Human_Medic::Spawn()
+WeaponProficiency_t CNPC_Human_Medic::CalcWeaponProficiency( CBaseCombatWeapon *pWeapon )
 {
-	BaseClass::Spawn();
-}
-
-void CNPC_Human_Medic::Event_Killed( CTakeDamageInfo const& a0 )
-{
-	BaseClass::Event_Killed( a0 );
-}
-
-Activity CNPC_Human_Medic::NPC_TranslateActivity( Activity a0 )
-{
-	return BaseClass::NPC_TranslateActivity( a0 );
-}
-
-WeaponProficiency_t CNPC_Human_Medic::CalcWeaponProficiency( CBaseCombatWeapon* a0 )
-{
-	return BaseClass::CalcWeaponProficiency( a0 );
+	return WEAPON_PROFICIENCY_POOR;
 }
 
 bool CNPC_Human_Medic::IsMedic()
 {
-	return BaseClass::IsMedic();
-}
-
-void CNPC_Human_Medic::SpeakSentence( int a0 )
-{
-	BaseClass::SpeakSentence( a0 );
-}
-
-bool CNPC_Human_Medic::ShouldMoveAndShoot()
-{
-	return BaseClass::ShouldMoveAndShoot();
+	return true;
 }
 
 bool CNPC_Human_Medic::CreateBehaviors()
@@ -77,11 +117,6 @@ bool CNPC_Human_Medic::CreateBehaviors()
 	AddBehavior( &m_HealBehavior );
 
 	return BaseClass::CreateBehaviors();
-}
-
-bool CNPC_Human_Medic::ShouldBehaviorSelectSchedule( CAI_BehaviorBase* a0 )
-{
-	return BaseClass::ShouldBehaviorSelectSchedule( a0 );
 }
 
 AI_BEGIN_CUSTOM_NPC( npc_cnpc_human_medic, CNPC_Human_Medic )

@@ -255,7 +255,7 @@ void CAI_ChargeBehavior::RunTask( const Task_t *pTask )
 								static color32 red = { 128, 0, 0, 128 };
 								UTIL_ScreenFade( pTarget, red, 1.0f, 0.1f, FFADE_IN );
 
-								CBasePlayer *pPlayer = ToBasePlayer( pTarget );
+								CBasePlayer *pPlayer = static_cast< CBasePlayer * >( pTarget );
 								pPlayer->ViewPunch( QAngle( 20, 20, -30 ) );
 
 								Vector vecForward = GetOuter()->BodyDirection2D();

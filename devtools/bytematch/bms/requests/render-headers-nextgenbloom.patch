@@ -1,0 +1,25 @@
+bms-render-r2 request for bms-headers-r2: GPU_NEXTGEN_BLOOM_t's fields (still int m_nData[7] in
+public/). Layout from retail stdshader_dx9: BlurFilterY::OnDrawElements (0x56960) and
+Downsample_nohdr::OnDrawElements (0x6e250) read +0 bool / +4 float (custom threshold) and +8 bool /
++0xc..+0x18 four floats (custom tint r, g, b, exponent) from IShaderDynamicAPI::GetNextGenBloomState();
+names follow C_EnvTonemapController's m_bUseCustomBloomNextGen_Threshold .. m_fCustomBloomNextGen_exponent
+(client +0x6a1..+0x6b8). Same size (28 bytes), so no layout change elsewhere. The render lane reads it
+through a lane-local NextGenBloomState_t in materialsystem/stdshaders/BaseVSShader.h until this lands.
+
+--- a/public/materialsystem/imaterialsystem.h	2026-11-18 16:06:48
++++ b/public/materialsystem/imaterialsystem.h	2026-11-18 16:06:48
+@@ -1265,7 +1265,13 @@
+ 
+ struct GPU_NEXTGEN_BLOOM_t
+ {
+-	int m_nData[7];
++	bool m_bUseCustomBloomNextGen_Threshold;
++	float m_fCustomBloomNextGen_Threshold;
++	bool m_bUseCustomBloomNextGen_tintExponent;
++	float m_fCustomBloomNextGen_r;
++	float m_fCustomBloomNextGen_g;
++	float m_fCustomBloomNextGen_b;
++	float m_fCustomBloomNextGen_exponent;
+ };
+ 
+ 

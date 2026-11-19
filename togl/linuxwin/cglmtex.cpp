@@ -45,10 +45,6 @@ extern ILauncherMgr *g_pLauncherMgr;
 CGLMTex *g_pFirstCGMLTex;
 #endif
 
-ConVar gl_pow2_tempmem( "gl_pow2_tempmem", "0", FCVAR_INTERNAL_USE,
-                        "If set, use power-of-two allocations for temporary texture memory during uploads. "
-                        "May help with fragmentation on certain systems caused by heavy churn of large allocations." );
-
 #define TEXSPACE_LOGGING 0
 
 // encoding layout to an index where the bits read
@@ -1529,24 +1525,9 @@ void CGLMTex::Lock( GLMTexLockParams *params, char** addressOut, int* yStrideOut
 	// so step 1 is unambiguous.  If there's no backing storage, make some.
 	if (!m_backing)
 	{
-		if ( gl_pow2_tempmem.GetBool() )
-		{
-			uint32_t unStoragePow2 = m_layout->m_storageTotalSize;
-			// Round up to next power of 2
-			unStoragePow2--;
-			unStoragePow2 |= unStoragePow2 >> 1;
-			unStoragePow2 |= unStoragePow2 >> 2;
-			unStoragePow2 |= unStoragePow2 >> 4;
-			unStoragePow2 |= unStoragePow2 >> 8;
-			unStoragePow2 |= unStoragePow2 >> 16;
-			unStoragePow2++;
-			m_backing = (char *)calloc( unStoragePow2, 1 );
-		}
-		else
-		{
-			m_backing = (char *)calloc( m_layout->m_storageTotalSize, 1 );
-		}
-
+		m_backing = (char *)malloc( m_layout->m_storageTotalSize );
+		memset( m_backing, 0, m_layout->m_storageTotalSize );
+		
 		// clear the kSliceStorageValid bit on all slices
 		for( int i=0; i<m_layout->m_sliceCount; i++)
 		{

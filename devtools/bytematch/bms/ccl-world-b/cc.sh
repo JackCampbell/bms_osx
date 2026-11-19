@@ -10,7 +10,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../../.." && pwd)
 CTR=${CTR:-bms-ccl-world-b-cc-$$}
 OBJ=${OBJ:-game/client/obj_cclb}
-IMAGE=registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0
+IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0}
 FLAGS=$(cat "$HERE/client_cflags.txt")
 mkdir -p "$TREE/$OBJ"
 dir=$(mktemp -d "$TREE/$OBJ/.cc.XXXX")

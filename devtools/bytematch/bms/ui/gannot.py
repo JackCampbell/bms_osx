@@ -8,6 +8,8 @@ usage: gannot.py <module> in.c > out.c       (module: GameUI, GameUI2, vguimatsu
 import csv, os, re, struct, sys
 
 from elftools.elf.elffile import ELFFile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import r3names
 
 BIN = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin'
 MAPS = os.environ.get('MAPS', '/Volumes/Storage/sco/bms-survey/symbols/out/26713286')
@@ -26,6 +28,8 @@ def main():
         n = r['demangled'] or r['hint_name']
         if n:
             syms[int(r['address'], 16)] = n.split('(')[0]
+    for a, (n, _, _) in r3names.load(mod).items():
+        syms[a] = n.split('(')[0]
     relplt, pltsec = e.get_section_by_name('.rel.plt'), e.get_section_by_name('.plt')
     ds = e.get_section(relplt['sh_link'])
     for i, r in enumerate(relplt.iter_relocations()):

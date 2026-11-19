@@ -216,8 +216,7 @@ struct SurfaceCtx_t
 void SurfSetupSurfaceContext( SurfaceCtx_t& ctx, SurfaceHandle_t surfID );
 
 // Compute texture and lightmap coordinates
-void SurfComputeTextureCoordinate( SurfaceCtx_t const& ctx, SurfaceHandle_t surfID, 
-									    Vector const& vec, Vector2D& uv );
+void SurfComputeTextureCoordinate( SurfaceHandle_t surfID, Vector const& vec, float * RESTRICT uv );
 void SurfComputeLightmapCoordinate( SurfaceCtx_t const& ctx, SurfaceHandle_t surfID, 
 										 Vector const& vec, Vector2D& uv );
 

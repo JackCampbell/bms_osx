@@ -12,12 +12,12 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-IMPLEMENT_CLIENTCLASS_DT( C_FuncMoveLinear, DT_FuncMoveLinear, CFuncMoveLinear )
+IMPLEMENT_CLIENTCLASS( C_FuncMoveLinear, DT_FuncMoveLinear, CFuncMoveLinear )
+BEGIN_RECV_TABLE( C_FuncMoveLinear, DT_FuncMoveLinear )
 	RecvPropVector( RECVINFO(m_vecVelocity), 0, RecvProxy_LocalVelocity ),
 	RecvPropInt( RECVINFO( m_fFlags ) ),
 	RecvPropString( RECVINFO( m_netWaterMaterial ) ),
 END_RECV_TABLE()
-
 
 C_FuncMoveLinear::C_FuncMoveLinear()
 {

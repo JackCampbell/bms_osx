@@ -79,12 +79,12 @@ bool CBM_MP_GameRules::IsConnectedUserInfoChangeAllowed( CBasePlayer *pPlayer )
 
 void CBM_MP_GameRules::Precache( void )
 {
-	CBaseEntity::m_bAllowPrecache = true;
+	CBlackMesaPlayer::m_bBlackMesaPlayerNeedsPrecache = true;
 }
 
 const char *CBM_MP_GameRules::GetGameDescription( void )
 {
-	return "Deathmatch";
+	return "Black Mesa: Deathmatch";
 }
 
 bool CBM_MP_GameRules::CheckFragLimitReached( CBlackMesaPlayer *pPlayer )

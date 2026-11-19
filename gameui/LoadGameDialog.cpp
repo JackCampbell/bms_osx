@@ -63,6 +63,10 @@ void CLoadGameDialog::OnCommand( const char *command )
 			const char *shortName = m_SaveGames[saveIndex].szShortName;
 			if ( shortName && shortName[ 0 ] )
 			{
+				engine->ExecuteClientCmd( "disconnect" );
+				engine->ClientCmd_Unrestricted( "maxplayers 1\nsv_cheats 1\nexec config.cfg\nsv_cheats 0\n" );
+				engine->ClientCmd_Unrestricted( "sv_lan 0\nmp_teamplay 0\ndeathmatch 0" );
+
 				// Load the game, return to top and switch to engine
 				char sz[ 256 ];
 				Q_snprintf(sz, sizeof( sz ), "progress_enable\nload %s\n", shortName );
@@ -104,4 +108,5 @@ void CLoadGameDialog::OnCommand( const char *command )
 		BaseClass::OnCommand( command );
 	}
 }
+#line 107
 

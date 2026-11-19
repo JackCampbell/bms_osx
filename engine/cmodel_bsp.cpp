@@ -1292,9 +1292,24 @@ void CollisionBSPData_LoadDispInfo( CCollisionBSPData *pBSPData )
 					const char *pProps = pVar->GetStringValue();
 					pDispTree->SetSurfaceProps( 1, physprop->GetSurfaceIndex( pProps ) );
 				}
+
+				pVar = pMaterial->FindVar( "$surfaceprop3", &bVarFound, false );
+				if ( bVarFound )
+				{
+					const char *pProps = pVar->GetStringValue();
+					pDispTree->SetSurfaceProps( 2, physprop->GetSurfaceIndex( pProps ) );
+				}
+
+				pVar = pMaterial->FindVar( "$surfaceprop4", &bVarFound, false );
+				if ( bVarFound )
+				{
+					const char *pProps = pVar->GetStringValue();
+					pDispTree->SetSurfaceProps( 3, physprop->GetSurfaceIndex( pProps ) );
+				}
 			}
 		}
 	}
+#line 1298
 
 	CMapLoadHelper lhDispPhys( LUMP_PHYSDISP );
 	dphysdisp_t *pDispPhys = (dphysdisp_t *)lhDispPhys.LumpBase();

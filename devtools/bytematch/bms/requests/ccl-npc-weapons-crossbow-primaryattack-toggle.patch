@@ -1,0 +1,22 @@
+diff --git a/game/shared/bms/weapon_crossbow.cpp b/game/shared/bms/weapon_crossbow.cpp
+index df78fff39..b144edb14 100644
+--- a/game/shared/bms/weapon_crossbow.cpp
++++ b/game/shared/bms/weapon_crossbow.cpp
+@@ -506,7 +506,7 @@ void CWeapon_Crossbow::PrimaryAttack( void )
+ 		WeaponSound( sound, 0.0f );
+ 		SendWeaponAnim( activity );
+ 
+-		float flNextAttack = gpGlobals->curtime + MAX( GetFireRate( mode ), SequenceDuration() );
++		float flNextAttack = MAX( GetFireRate( mode ), SequenceDuration() ) + gpGlobals->curtime;
+ 		if ( mode == WEAPON_ATTACK_PRIMARY )
+ 		{
+ 			SetNextPrimaryAttack( flNextAttack, false );
+@@ -521,7 +521,7 @@ void CWeapon_Crossbow::PrimaryAttack( void )
+ 		DoMuzzleFlash();
+ 	}
+ 
+-	if ( g_pGameRules->IsMultiplayer() && InIronsights() && Clip1() <= 0 )
++	if ( g_pGameRules->IsMultiplayer() && InIronsights() && Clip1() > 0 )
+ 	{
+ 		ToggleIronSights();
+ 	}

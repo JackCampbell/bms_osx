@@ -29,7 +29,7 @@ extern IXboxSystem *g_pXboxSystem;
 void SaveInMemoryCallback( IConVar *var, const char *pOldString, float flOldValue );
 
 #ifdef _X360
-ConVar save_in_memory( "save_in_memory", "1", 1, "Set to 1 to save to memory instead of disk (Xbox 360)", SaveInMemoryCallback );
+ConVar save_in_memory( "save_in_memory", "0", 1, "Set to 1 to save to memory instead of disk (Xbox 360)", SaveInMemoryCallback );
 #else
 ConVar save_in_memory( "save_in_memory", "0", 0, "Set to 1 to save to memory instead of disk (Xbox 360)", SaveInMemoryCallback );
 #endif // _X360

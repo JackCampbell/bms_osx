@@ -69,6 +69,7 @@ AnimationController::AnimationController(Panel *parent) : BaseClass(parent, NULL
 	m_sTall = g_ScriptSymbols.AddString("tall");
 
 	m_sModelPos = g_ScriptSymbols.AddString( "model_pos" );
+	m_sVisible = g_ScriptSymbols.AddString( "visible" );
 
 	m_flCurrentTime = 0.0f;
 }
@@ -1206,6 +1207,55 @@ void AnimationController::RunAnimationCommand(vgui::Panel *panel, const char *va
 }
 
 //-----------------------------------------------------------------------------
+// Purpose: Black Mesa: adds an animation from code without cancelling the ones
+//			already running on the variable
+//-----------------------------------------------------------------------------
+void AnimationController::QueueAnimationCommand(vgui::Panel *panel, const char *variable, float targetValue, float startDelaySeconds, float duration, Interpolators_e interpolator, float animParameter /* = 0 */ )
+{
+	UtlSymId_t var = g_ScriptSymbols.AddString(variable);
+
+	// build a new animation
+	AnimCmdAnimate_t animateCmd;
+	memset(&animateCmd, 0, sizeof(animateCmd));
+	animateCmd.panel = 0;
+	animateCmd.variable = var;
+	animateCmd.target.a = targetValue;
+	animateCmd.interpolationFunction = interpolator;
+	animateCmd.interpolationParameter = animParameter;
+	animateCmd.startTime = startDelaySeconds;
+	animateCmd.duration = duration;
+
+	// start immediately
+	StartCmd_Animate(panel, 0, animateCmd, true);
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Black Mesa: adds an animation from code without cancelling the ones
+//			already running on the variable
+//-----------------------------------------------------------------------------
+void AnimationController::QueueAnimationCommand(vgui::Panel *panel, const char *variable, Color targetValue, float startDelaySeconds, float duration, Interpolators_e interpolator, float animParameter /* = 0 */ )
+{
+	UtlSymId_t var = g_ScriptSymbols.AddString(variable);
+
+	// build a new animation
+	AnimCmdAnimate_t animateCmd;
+	memset(&animateCmd, 0, sizeof(animateCmd));
+	animateCmd.panel = 0;
+	animateCmd.variable = var;
+	animateCmd.target.a = targetValue[0];
+	animateCmd.target.b = targetValue[1];
+	animateCmd.target.c = targetValue[2];
+	animateCmd.target.d = targetValue[3];
+	animateCmd.interpolationFunction = interpolator;
+	animateCmd.interpolationParameter = animParameter;
+	animateCmd.startTime = startDelaySeconds;
+	animateCmd.duration = duration;
+
+	// start immediately
+	StartCmd_Animate(panel, 0, animateCmd, true);
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: gets the length of an animation sequence, in seconds
 //-----------------------------------------------------------------------------
 float AnimationController::GetAnimationSequenceLength(const char *sequenceName)
@@ -1590,6 +1640,10 @@ AnimationController::Value_t AnimationController::GetValue(ActiveAnimation_t& an
 		panel->GetSize(w, h);
 		val.a = (float)h;
 	}
+	else if ( var == m_sVisible )
+	{
+		val.a = panel->IsVisible() ? 1.0f : 0.0f;
+	}
 	else
 	{
 		KeyValues *outputData = new KeyValues(g_ScriptSymbols.String(var));
@@ -1686,6 +1740,10 @@ void AnimationController::SetValue(ActiveAnimation_t& anim, Panel *panel, UtlSym
 		panel->GetSize( w, h );
 		h = newh;
 		panel->SetSize(w, h);
+	}
+	else if (var == m_sVisible)
+	{
+		panel->SetVisible( value.a != 0.0f );
 	}
 	else
 	{

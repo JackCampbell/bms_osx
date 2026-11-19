@@ -29,7 +29,7 @@ END_DATADESC();
 
 ConVar ai_enable_fear_behavior( "ai_enable_fear_behavior", "1" );
 
-ConVar ai_fear_player_dist("ai_fear_player_dist", "720" );
+ConVar ai_fear_player_dist("ai_fear_player_dist", "128" );
 
 //-----------------------------------------------------------------------------
 // Purpose: 

@@ -1,0 +1,13 @@
+diff --git a/game/client/bms/bms_viewrender.h b/game/client/bms/bms_viewrender.h
+index 57616498a..13ce31d30 100644
+--- a/game/client/bms/bms_viewrender.h
++++ b/game/client/bms/bms_viewrender.h
+@@ -20,7 +20,7 @@ class CBlackMesaViewRender : public CViewRender
+ public:
+ 	CBlackMesaViewRender();
+ 
+-	virtual void ResetCrossbowScope();
++	virtual void ResetCrossbowScope( const CViewSetup &view );
+ 	virtual void RenderHudPostProcessing( const CViewSetup &view );
+ 	virtual void UpdateCascadedShadows( const CViewSetup &view );
+ 	virtual void PerformScreenSpaceEffects( const CViewSetup &view );

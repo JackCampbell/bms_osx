@@ -248,3 +248,223 @@ void CPlayerListDialog::OnItemSelected()
 
 	m_pMuteButton->SetEnabled( bMuteButtonEnabled );
 }
+
+//-----------------------------------------------------------------------------
+// Purpose: Constructor
+//-----------------------------------------------------------------------------
+CReportPlayerDialog::CReportPlayerDialog(vgui::Panel *parent) : BaseClass(parent, "ReportPlayerDialog")
+{
+	SetSize(320, 270);
+	SetTitle("#GameUI_ReportPlayerCaps", true);
+
+	m_pReportButton = new Button(this, "ReportButton", "");
+
+	m_pPlayerList = new ListPanel(this, "PlayerList");
+	m_pPlayerList->AddColumnHeader(0, "Name", "#GameUI_PlayerName", 180);
+	m_pPlayerList->AddColumnHeader(1, "Properties", "#GameUI_Properties", 80);
+
+	m_pPlayerList->SetEmptyListText("#GameUI_NoOtherPlayersInGame");
+
+	m_pReasonBox = new ComboBox(this, "ReasonBox", 5, false);
+
+	LoadControlSettings("Resource/ReportPlayerDialog.res");
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void CReportPlayerDialog::Activate()
+{
+	BaseClass::Activate();
+
+	// refresh player list
+	m_pPlayerList->DeleteAllItems();
+	for (int i = 1; i <= engine->GetMaxClients(); i++)
+	{
+		// get the player info from the engine	
+		player_info_t pi;
+
+		if ( !engine->GetPlayerInfo(i, &pi) )
+			continue;
+
+		CSteamID steamID( pi.friendsID, 1, steamapicontext->SteamUtils()->GetConnectedUniverse(), k_EAccountTypeIndividual );
+		if ( m_ReportedPlayers.Find( steamID ) != -1 )
+			continue;
+
+		char szPlayerIndex[32];
+		Q_snprintf(szPlayerIndex, sizeof( szPlayerIndex ), "%d", i);
+
+		// collate user data then add it to the table
+		KeyValues *data = new KeyValues(szPlayerIndex);
+		
+		data->SetString("Name", pi.name );
+		data->SetInt("index", i);
+
+		// add to the list
+		m_pPlayerList->AddItem(data, 0, false, false);
+	}
+
+	m_pReasonBox->RemoveAll();
+	KeyValues *kv = new KeyValues( "data" );
+	SetDialogVariable( "combo_label", g_pVGuiLocalize->Find( "#GameUI_ReportPlayerReason" ) );
+	kv->SetInt( "reason", 0 );
+	m_pReasonBox->AddItem( g_pVGuiLocalize->Find( "GameUI_ReportPlayer_Choose" ), kv );
+	kv->SetInt( "reason", 1 );
+	m_pReasonBox->AddItem( g_pVGuiLocalize->Find( "GameUI_ReportPlayer_Cheating" ), kv );
+	kv->SetInt( "reason", 2 );
+	m_pReasonBox->AddItem( g_pVGuiLocalize->Find( "GameUI_ReportPlayer_Idle" ), kv );
+	kv->SetInt( "reason", 3 );
+	m_pReasonBox->AddItem( g_pVGuiLocalize->Find( "GameUI_ReportPlayer_Harassment" ), kv );
+	kv->SetInt( "reason", 4 );
+	m_pReasonBox->AddItem( g_pVGuiLocalize->Find( "GameUI_ReportPlayer_Griefing" ), kv );
+	m_pReasonBox->SilentActivateItemByRow( 0 );
+	kv->deleteThis();
+
+	// refresh player properties info
+	RefreshPlayerProperties();
+
+	// select the first item by default
+	m_pPlayerList->SetSingleSelectedItem( m_pPlayerList->GetItemIDFromRow(0) );
+
+	// toggle button states
+	OnItemSelected();
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: walks the players and sets their info display in the list
+//-----------------------------------------------------------------------------
+void CReportPlayerDialog::RefreshPlayerProperties()
+{
+	for (int i = 0; i <= m_pPlayerList->GetItemCount(); i++)
+	{
+		KeyValues *data = m_pPlayerList->GetItem(i);
+		if (!data)
+			continue;
+
+		// assemble properties
+		int playerIndex = data->GetInt("index");
+		player_info_t pi;
+
+		if ( !engine->GetPlayerInfo( playerIndex, &pi) )
+		{
+			// disconnected
+			data->SetString("properties", "Disconnected");
+			continue;
+		}
+
+		data->SetString( "name", pi.name );
+
+		if ( pi.fakeplayer )
+		{
+			data->SetString("properties", "CPU Player");
+		}
+		else
+		{
+			data->SetString("properties", "");
+		}
+	}
+	m_pPlayerList->RereadAllItems();
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: the selected player is a connected human other than the local player
+//-----------------------------------------------------------------------------
+bool CReportPlayerDialog::IsSelectedPlayerReportable()
+{
+	bool bReportable = false;
+	if (m_pPlayerList->GetSelectedItemsCount() > 0)
+	{
+		KeyValues *data = m_pPlayerList->GetItem(m_pPlayerList->GetSelectedItem(0));
+
+		player_info_t pi;
+		if ( engine->GetPlayerInfo( data->GetInt("index"), &pi ) && !pi.fakeplayer )
+		{
+			bReportable = data->GetInt("index") != engine->GetLocalPlayer();
+		}
+	}
+	return bReportable;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void CReportPlayerDialog::OnItemSelected()
+{
+	// make sure the data is up-to-date
+	RefreshPlayerProperties();
+
+	bool bReportable = IsSelectedPlayerReportable();
+	if ( !bReportable )
+	{
+		m_pReportButton->SetText("#GameUI_ReportPlayer");
+	}
+
+	KeyValues *pReason = m_pReasonBox->GetActiveItemUserData();
+	bool bEnabled = bReportable && pReason && pReason->GetInt( "reason" ) > 0;
+	m_pReportButton->SetEnabled( bEnabled );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void CReportPlayerDialog::OnTextChanged( KeyValues *data )
+{
+	Panel *pPanel = reinterpret_cast<vgui::Panel *>( data->GetPtr("panel") );
+	ComboBox *pComboBox = dynamic_cast<ComboBox *>( pPanel );
+	if ( pComboBox && pComboBox == m_pReasonBox )
+	{
+		bool bReportable = IsSelectedPlayerReportable();
+		KeyValues *pReason = m_pReasonBox->GetActiveItemUserData();
+		bool bEnabled = bReportable && pReason && pReason->GetInt( "reason" ) > 0;
+		m_pReportButton->SetEnabled( bEnabled );
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: sends the report for the selected player
+//-----------------------------------------------------------------------------
+void CReportPlayerDialog::ReportSelectedPlayer()
+{
+	if ( m_pPlayerList->GetSelectedItemsCount() > 0 )
+	{
+		KeyValues *data = m_pPlayerList->GetItem( m_pPlayerList->GetSelectedItem( 0 ) );
+		if ( !data )
+			return;
+
+		player_info_t pi;
+		if ( !engine->GetPlayerInfo( data->GetInt("index"), &pi ) )
+			return;
+
+		CSteamID steamID( pi.friendsID, 1, steamapicontext->SteamUtils()->GetConnectedUniverse(), k_EAccountTypeIndividual );
+		if ( m_ReportedPlayers.Find( steamID ) != -1 )
+			return;
+
+		m_ReportedPlayers.AddToTail( steamID );
+
+		KeyValues *pReason = m_pReasonBox->GetActiveItemUserData();
+		int nReason = pReason ? pReason->GetInt( "reason" ) : 0;
+		engine->ClientCmd( CFmtStr( "report_player %d %d", data->GetInt( "index" ), nReason ) );
+		ConMsg( "Report sent. Thank you.\n" );
+		Close();
+	}
+	else
+	{
+		RefreshPlayerProperties();
+		OnItemSelected();
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void CReportPlayerDialog::OnCommand(const char *command)
+{
+	if (!stricmp(command, "Report"))
+	{
+		ReportSelectedPlayer();
+	}
+	else
+	{
+		BaseClass::OnCommand(command);
+	}
+}

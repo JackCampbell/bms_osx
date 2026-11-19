@@ -44,32 +44,33 @@ public:
 
 	virtual bool OnTryPickUp( CBaseEntity *pOther )
 	{
-		if ( !pOther )
-			return false;
-
-		bool bIsPlayer = pOther->IsPlayer();
-		if ( !bIsPlayer )
-			return false;
-
-		float flHealth = MAX( prop_soda_health.GetFloat(), 0.0f );
-		if ( pOther->TakeHealth( flHealth, DMG_GENERIC ) <= 0 )
-			return false;
-
-		EmitSound( "item.Soda" );
-
-		IGameEvent *event = gameeventmanager->CreateEvent( "item_pickup" );
-		if ( event )
+		bool bIsPlayer = pOther ? pOther->IsPlayer() : false;
+		if ( bIsPlayer )
 		{
-			CBasePlayer *pBasePlayer = ToBasePlayer( pOther );
-			event->SetInt( "userid", pBasePlayer ? pBasePlayer->GetUserID() : 0 );
-			event->SetInt( "itemid", 28 );
-			event->SetInt( "ammoid", -1 );
-			event->SetInt( "weaponid", -1 );
-			event->SetInt( "count", 0 );
-			gameeventmanager->FireEvent( event );
-		}
+			float flHealth = MAX( prop_soda_health.GetFloat(), 0.0f );
+			if ( pOther->TakeHealth( flHealth, DMG_GENERIC ) <= 0 )
+			{
+				bIsPlayer = false;
+			}
+			else
+			{
+				EmitSound( "item.Soda" );
 
-		UTIL_Remove( this );
+				IGameEvent *event = gameeventmanager->CreateEvent( "item_pickup" );
+				if ( event )
+				{
+					CBasePlayer *pBasePlayer = ToBasePlayer( pOther );
+					event->SetInt( "userid", pBasePlayer ? pBasePlayer->GetUserID() : 0 );
+					event->SetInt( "itemid", 28 );
+					event->SetInt( "ammoid", -1 );
+					event->SetInt( "weaponid", -1 );
+					event->SetInt( "count", 0 );
+					gameeventmanager->FireEvent( event );
+				}
+
+				UTIL_Remove( this );
+			}
+		}
 		return bIsPlayer;
 	}
 };

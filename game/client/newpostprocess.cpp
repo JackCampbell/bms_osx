@@ -60,13 +60,13 @@ static ConCommand np_xog_debug_show_all_command( "np_xog_debug_show_all", np_xog
 
 bool CNewPostProcess::Init()
 {
-	DevMsg( "CNewPostProcess::Init\n" );
+	Msg( "CNewPostProcess::Init\n" );
 	return true;
 }
 
 void CNewPostProcess::PostInit()
 {
-	DevMsg( "CNewPostProcess::PostInit\n" );
+	Msg( "CNewPostProcess::PostInit\n" );
 }
 
 void CNewPostProcess::LevelInitPreEntity()
@@ -94,12 +94,12 @@ void CNewPostProcess::LevelInitPreEntity()
 
 void CNewPostProcess::LevelInitPostEntity()
 {
-	DevMsg( "CNewPostProcess::LevelInitPostEntity\n" );
+	Msg( "CNewPostProcess::LevelInitPostEntity\n" );
 }
 
 void CNewPostProcess::LevelShutdownPreEntity()
 {
-	DevMsg( "CNewPostProcess::LevelShutdownPreEntity\n" );
+	Msg( "CNewPostProcess::LevelShutdownPreEntity\n" );
 }
 
 void CNewPostProcess::LevelShutdownPostEntity()
@@ -143,7 +143,7 @@ void CNewPostProcess::DrawLensflares( const CViewSetup &view )
 
 void CNewPostProcess::Shutdown()
 {
-	DevMsg( "CNewPostProcess::Shutdown\n" );
+	Msg( "CNewPostProcess::Shutdown\n" );
 }
 
 static void np_xog_debug_show_all( const CCommand &args )

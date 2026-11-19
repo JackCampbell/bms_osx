@@ -573,7 +573,7 @@ const char *MapEntity_ParseEntity(CBaseEntity *&pEntity, const char *pEntData, I
 		{
 			pEntity->ParseMapData(&entData);
 		}
-		else
+		else if ( !UTIL_IsEngineOnlyEntity( className ) )
 		{
 			Warning("Can't init %s\n", className);
 		}

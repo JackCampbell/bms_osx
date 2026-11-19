@@ -247,7 +247,7 @@ void CMDLPanel::LookAtMDL()
 // FIXME: This should be moved into studiorender
 //-----------------------------------------------------------------------------
 static ConVar	r_showenvcubemap( "r_showenvcubemap", "0", FCVAR_CHEAT );
-static ConVar	r_eyegloss		( "r_eyegloss", "1", FCVAR_ARCHIVE ); // wet eyes
+
 static ConVar	r_eyemove		( "r_eyemove", "1", FCVAR_ARCHIVE ); // look around
 static ConVar	r_eyeshift_x	( "r_eyeshift_x", "0", FCVAR_ARCHIVE ); // eye X position
 static ConVar	r_eyeshift_y	( "r_eyeshift_y", "0", FCVAR_ARCHIVE ); // eye Y position
@@ -410,12 +410,12 @@ void CMDLPanel::OnPaint3D()
 	if ( vgui::MaterialSystemHardwareConfig()->GetHDRType() == HDR_TYPE_NONE )
 	{
 		ITexture *pMyCube = HasLightProbe() ? GetLightProbeCubemap( false ) : m_DefaultEnvCubemap;
-		pRenderContext->BindLocalCubemap( pMyCube, vec3_origin );
+		pRenderContext->BindLocalCubemap( pMyCube, Vector( -32768.0f, -32768.0f, -32768.0f ) );
 	}
 	else
 	{
 		ITexture *pMyCube = HasLightProbe() ? GetLightProbeCubemap( true ) : m_DefaultHDREnvCubemap;
-		pRenderContext->BindLocalCubemap( pMyCube, vec3_origin );
+		pRenderContext->BindLocalCubemap( pMyCube, Vector( -32768.0f, -32768.0f, -32768.0f ) );
 	}
 
 	PrePaint3D( pRenderContext );
@@ -896,7 +896,70 @@ CMDL *CMDLPanel::GetMergeMDL( MDLHandle_t handle )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+void CMDLPanel::RemoveMergeMDL( MDLHandle_t handle )
+{
+	int nMergeCount = m_aMergeMDLs.Count();
+	for ( int iMerge = 0; iMerge < nMergeCount; ++iMerge )
+	{
+		if ( m_aMergeMDLs[iMerge].m_MDL.GetMDL() == handle )
+		{
+			m_aMergeMDLs.Remove( iMerge );
+			return;
+		}
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
 void CMDLPanel::ClearMergeMDLs( void )
 {
 	m_aMergeMDLs.Purge();
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Body groups of the root model
+//-----------------------------------------------------------------------------
+void CMDLPanel::SetBodygroup( int iGroup, int iValue )
+{
+	studiohdr_t *pStudioHdr = m_RootMDL.m_MDL.GetStudioHdr();
+	if ( !pStudioHdr )
+		return;
+
+	if ( iGroup >= pStudioHdr->numbodyparts )
+		return;
+
+	mstudiobodyparts_t *pbodypart = pStudioHdr->pBodypart( iGroup );
+	if ( iValue >= pbodypart->nummodels )
+		return;
+
+	int iCurrent = ( m_RootMDL.m_MDL.m_nBody / pbodypart->base ) % pbodypart->nummodels;
+	m_RootMDL.m_MDL.m_nBody = ( m_RootMDL.m_MDL.m_nBody - ( iCurrent * pbodypart->base ) + ( iValue * pbodypart->base ) );
+}
+
+void CMDLPanel::ResetBodygroups()
+{
+	studiohdr_t *pStudioHdr = m_RootMDL.m_MDL.GetStudioHdr();
+	if ( !pStudioHdr )
+		return;
+
+	for ( int i = 0; i < pStudioHdr->numbodyparts; i++ )
+	{
+		SetBodygroup( i, 0 );
+	}
+}
+
+int CMDLPanel::FindBodygroupByName( const char *pszName )
+{
+	studiohdr_t *pStudioHdr = m_RootMDL.m_MDL.GetStudioHdr();
+	if ( !pStudioHdr )
+		return -1;
+
+	for ( int i = 0; i < pStudioHdr->numbodyparts; i++ )
+	{
+		if ( !V_stricmp( pszName, pStudioHdr->pBodypart( i )->pszName() ) )
+			return i;
+	}
+
+	return -1;
 }

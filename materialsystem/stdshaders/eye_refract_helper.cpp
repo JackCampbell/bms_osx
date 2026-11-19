@@ -3,6 +3,7 @@
 #include "BaseVSShader.h"
 #include "mathlib/vmatrix.h"
 #include "eye_refract_helper.h"
+#include "bms_shader_convars.h"
 
 #include "cpp_shader_constant_register_map.h"
 
@@ -85,6 +86,11 @@ void InitParams_Eyes_Refract( CBaseVSShader *pShader, IMaterialVar** params, con
 	if ( ( info.m_nCorneaBumpStrength >= 0 ) && ( !params[info.m_nCorneaBumpStrength]->IsDefined() ) )
 	{
 		params[info.m_nCorneaBumpStrength]->SetFloatValue( kDefaultCorneaBumpStrength );
+	}
+
+	if ( ( info.m_nWarpIndexDiff != -1 ) && !params[info.m_nWarpIndexDiff]->IsDefined() )
+	{
+		params[info.m_nWarpIndexDiff]->SetIntValue( -2 );
 	}
 }
 
@@ -169,7 +175,6 @@ void Draw_Eyes_Refract_Internal( CBaseVSShader *pShader, IMaterialVar** params, 
 				if ( bDrawFlashlightAdditivePass == true )
 				{
 					pShaderShadow->EnableTexture( SHADER_SAMPLER6, true );	// Shadow depth map
-					pShaderShadow->SetShadowDepthFiltering( SHADER_SAMPLER6 );
 					pShaderShadow->EnableTexture( SHADER_SAMPLER7, true );	// Noise map
 				}
 			}

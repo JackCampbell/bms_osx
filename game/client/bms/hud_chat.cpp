@@ -750,7 +750,7 @@ void CHudChat::PaintBackground( void )
 		return;
 
 	Color clrBg = GetBgColor();
-	float flAlpha = clamp( clrBg.a() * ( 1.0f / 255.0f ), 0.0f, 1.0f );
+	float flAlpha = clamp( clrBg.a() * ( 1.0f / 127.0f ), 0.0f, 1.0f );
 	if ( flAlpha > 0.0f )
 	{
 		Color clrTeam = GetLocalTeamColor();
