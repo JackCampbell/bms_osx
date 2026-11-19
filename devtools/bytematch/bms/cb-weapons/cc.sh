@@ -2,7 +2,8 @@
 # Compile single server TUs with game/server/server_linux32_bms.mak (recipe r3) in a one-shot scout
 # container (docker run --rm --cpus $CPUS, default 2; don't raise it).
 # usage: cc.sh <file.cpp|basename> [...]     objects go to game/server/obj_$VAR/<basename>.o
-# Env: VAR (default cbw), JOBS (default 2), NAME (container name prefix, default bms-cbw).
+# Env: VAR (default cbw), JOBS (default 2), NAME (container name prefix, default bms-cbw),
+#      XFLAGS (appended to the compiler flags, e.g. --param inline-unit-growth=200).
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../../.." && pwd)
@@ -34,5 +35,5 @@ run "make -f /tmp/objs.mak MAKEFILE_ARG=server_linux32_bms.mak -B -k -j${JOBS:-2
   CFG=release VALVE_NO_AUTO_P4=1 MAKE_VERBOSE=1 CC=gcc-4.8 CXX=g++-4.8 AR='ar crs' CCACHE= \
   STEAM_RUNTIME_PATH=/usr OBJ_DIR=./obj_$VAR \
   ARCH_FLAGS='-m32 -march=i686 -msse -mfpmath=sse' \
-  GCC_ExtraCompilerFlags='-fPIC -finline-functions -fno-tree-vectorize' BASE_CXXFLAGS='${STD:--std=gnu++11}' ${targets[*]} 2>&1" \
+  GCC_ExtraCompilerFlags='-fPIC -finline-functions -fno-tree-vectorize ${XFLAGS:-}' BASE_CXXFLAGS='${STD:--std=gnu++11}' ${targets[*]} 2>&1" \
   | grep -vE '^(echo|mkdir|g\+\+-4\.8|---- )' | grep -E 'error|Error|warning: (control|no return)|\*\*\*' || true
