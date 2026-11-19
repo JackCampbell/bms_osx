@@ -1597,6 +1597,23 @@ retail `CHardwareConfig::GetCSMShaderMode`, which render-r2 writes with a cast t
 `ishaderapi.h` include, so both compile until it's dropped. render-r2's tree (live, c2a244ec+): shaderapidx8.o,
 hardwareconfig.o and texturedx8.o code identical (870 / 888, 123 / 124, 34 / 35).
 
+### 93. bone_setup: CS:GO `InitPose`, `AccumulatePose`'s non-finite cycle guard (server bone_setup.o whole-TU exact)
+
+bms-server-r2's stub list named `IBoneSetup::InitPose` (it existed, but with the SDK body). Retail inlines
+CS:GO's `InitPose` (Kisak-Strike 9cec48ae `bonesetup/bone_setup.cpp`): with linear bones it `memcpy`s all
+quaternions, then all positions, without the bone-mask test; otherwise the mask loop. The server
+string-constant diff over `public/` and `common/` TUs (bms-server-r2's `strdiff_srv.py` with the TU filter
+widened, below) found one more: retail `CBoneSetup::AccumulatePose` (server_srv 0x3f8080) starts with
+`if ( !IsFinite( cycle ) ) { DevWarning( 2, "%s: Non-finite cycle detected in pose: %f!\n", __FUNCTION__, cycle ); cycle = 0.0f; }`
+(not in the CS:GO leak; `__FUNCTION__` is "AccumulatePose"). Measured: server bone_setup.o 150 -> 160 / 160
+(whole TU); client bone_setup.o 149 -> 154 / 160 by raw names, +7 -0 after clone numbering (both
+`InitPose`s, `AccumulatePose`, `DoAimAtBone`, `Studio_SeqMovement`, `CalcAnimation`, `CBoneSetupMemoryPool::Alloc`;
+the two "losses" are `.isra.25/.26` renumbered to `.26/.27`).
+
+String diff, server, `public/` + `common/` TUs (objects: server-r2 obj_s19b1, then obj_sr2-p2): two retail-only
+strings. The other, `language.o`, is from an object older than CHANGES 50 (those two functions are exact).
+Output: `/Volumes/Storage/sco/bms-survey/headers-r2-scratch/strdiff/server_public_common.txt`.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
