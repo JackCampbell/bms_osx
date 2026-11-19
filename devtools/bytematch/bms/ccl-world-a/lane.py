@@ -33,6 +33,9 @@ MOVED = [
     # registers that client effect, bms-ccl-hud); TU 204's own code ends with the render-targets
     # constructor.
     (204, 0x3a9e90, 0x3aa640, None),
+    # CMusicTrackOperator::IsDone, the pitch-up operator's empty OnDone and the music manager's
+    # Name() precede its Init: they open TU 240, not C_MusicTrack's TU.
+    (239, 0x3d8a50, 0x3d8ab0, 240),
     # PrecacheHitSounds' PrecacheResources and CBlackMesaHitSounds::Init open TU 241.
     (240, 0x3dd730, 0x3dd8b0, 241),
     # The $dtrail_* material reader and its neighbours follow TU 241's implicit destructors and
@@ -233,7 +236,7 @@ def cmd_diff(a):
     eq = size == fn['size'] and fm.masked_eq(rb, fn['code'], fn['mask'])
     print(f"== {fn['name']} ours={fn['size']} retail={size} @{addr:#x} {'EXACT' if eq else ''}")
     x, y = dis(fn['code']), dis(rb, addr)
-    sm = difflib.SequenceMatcher(None, [norm(s) for s in x], [norm(s) for s in y])
+    sm = difflib.SequenceMatcher(None, [norm(s) for s in x], [norm(s) for s in y], autojunk=False)
     n = 0
     nd = 0
     for op, i1, i2, j1, j2 in sm.get_opcodes():

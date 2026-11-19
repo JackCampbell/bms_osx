@@ -191,3 +191,54 @@ slots. Please replace the placeholders with the real members.
 `CBlackMesaSpectatorGUI`) have `GetPreferredActionSet` at primary slot 251 after `GetResFile`
 (250); 246/247 are `GetTopBarHeight`/`GetBottomBarHeight`. Ours puts it at 246 after
 `ShowPanel`.
+
+## bms-client-r2 + bms-headers-r2: `IEngineMixerClient001` and `OcclusionTracker001` (session r2, after the drive outage)
+
+- `client.so` connects a Black Mesa engine interface `IEngineMixerClient001` right after
+  `IEngineSoundClient003` (retail 0x4615f0; the pointer is .bss 0xc745b4, 4 bytes before
+  `enginesound` at 0xc745b8; `gameeventmanager` is 0xc745a0). Its global is used only by TU 240 (the music
+  track manager), through the GOT, so it is a default-visibility global defined in
+  `cdll_client_int.cpp`: `IEngineMixerClient *enginemixer = NULL;` plus
+  `enginemixer = (IEngineMixerClient *)appSystemFactory( "IEngineMixerClient001", NULL )` with
+  the same failure handling as `enginesound`. Engine RTTI: `IEngineMixerClient`/`CEngineMixerClient`
+  (engine.so vtable at 0x3a7f00..: D1, D0, `GetChannel( int )` returns a new channel for indices
+  < 128, `FindChannel( const char *pszSound, int )`, `ReleaseChannel( IEngineMixerChannel * )`
+  deletes it) and `IEngineMixerChannel` (D1, D0, sample position, sample rate, a float rate,
+  sample count, `IsValid`). TU 240 declares both locally; a `public/engine/IEngineMixer.h`
+  with those declarations would let the engine lane implement them.
+- TU 265 exposes `OcclusionTracker001` (`IOcclusionTracker : IAppSystem`, virtual destructor,
+  then `LevelInit`, `LevelShutdown`, `BeginView( short, int, const VPlane &, bool )`, `EndView`,
+  `IsBoxVisible( short, int, const Vector &, const Vector & )`). The interface is declared in the
+  TU for now; whoever owns its callers (view/CSM code) should move it into a shared header.
+
+## Session r2, after integration 2 (bms-xengine 2f2fc03f)
+
+- Integration dropped `ccl-world-a-link-entity-mapclassname` and
+  `ccl-world-a-particleprop-create-matoffset` because only their header halves were present
+  (15 client TUs failed). Both are still needed: without them this lane loses five exact
+  functions (static initializers of TUs 211 and 267/268 that store `m_pMapClassname`, and the
+  `ClientThink`s of TUs 213/214 that pass a fifth `ParticleProp()->Create` argument). The lane
+  measures with its pre-merge versions of both headers as a local overlay
+  (`ccl-world-a/overlay/ccl-world-a-mapclassname-matoffset.patch`). What the complete fixes need:
+  - bms-server-r2 (`game/shared/particle_property.cpp`): the `int iAttachmentPoint` `Create`
+    takes `matrix3x4_t *vecOffsetMatrix = NULL` as its last parameter (retail callers push it;
+    the body can ignore it until the matrix use is decoded).
+  - bms-server-r2 / bms-client-r2 (`predictable_entity.h`): the client `LINK_ENTITY_TO_CLASS`
+    stores `#localName` into the class's `ClientClass::m_pMapClassname`, which requires a
+    `ClientClass` for every client `LINK_ENTITY_TO_CLASS` user. Classes without a network table
+    (client-only entities) need `LINK_ENTITY_TO_CLASS_CLIENTONLY` (no store), which retail's
+    static initializers also show.
+- TU 242 (decal trails) adds `game/client/bms/bms_decal_trail.h`: `CDecalTrail` (`Init(
+  material, decal )`, `Break()`, `AddTrace( trace_t & )`) is used twice by TU 237 (gluon, bms-ccl-npc-weapons)
+  and `DrawDecalTrails()` is called from `CBaseWorldView::DrawExecute` (bms-client-r2).
+- TU 256 (`MaterialCountdown` proxy) calls TU 51's out-of-line accessor at 0x2a2da0 (44 bytes:
+  `return list.Count() > 0 ? list[0] : NULL` over a global `CUtlVector<C_MaterialCountdown *>` at
+  .bss 0xc52058). `C_MaterialCountdown : C_BaseEntity` has `m_bActive` +0x68c, `m_bStarted` +0x68d,
+  `m_flEndTime` +0x690, `m_fLength` +0x694 (datatables `init_0051_DT_MaterialCountdown.cpp`). TU 256
+  declares the class and `C_MaterialCountdown *GetMaterialCountdown()` locally (bms-client-r2 owns TU 51).
+- TU 261 (`BMSPostProcessProxy`) reads five floats of the client mode returned by
+  `GetClientModeNormal()` (0x3a44d0, TU 200, bms-ccl-hud): noise strength +0x828, noise luminance
+  weight +0x85c, chromatic strength +0x890, lens distortion +0x8c4, cubic distortion +0x8f8 (0x34
+  apart, so probably the first float of five 0x34-byte members), next to the fade flag at +0x824
+  that TU 283 reads. Both TUs use layout stand-ins until `ClientModeBlackMesaNormal` exists.
+  The convars `mat_chromatic_damage_enable` and `mat_geiger_noise_enable` are TU 200's.
