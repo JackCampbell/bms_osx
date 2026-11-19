@@ -205,6 +205,11 @@ static int ShadowFaceUpdateCountCompare( newLightShadowFace_t * const *ppA, newL
 	return ( (*ppA)->m_nUpdateCount > (*ppB)->m_nUpdateCount ) ? -1 : 1;
 }
 
+CNewRenderer::~CNewRenderer()
+{
+	m_bUnknown416 = false;
+}
+
 bool CNewRenderer::Init()
 {
 	DevMsg( "CNewRenderer::Init\n" );
@@ -287,19 +292,19 @@ void CNewRenderer::ResetLightLists()
 	m_ShadowUpdateQueue.RemoveAll();
 	for ( int i = 0; i < 4; i++ )
 	{
-		m_VisiblePointLights[0][i].RemoveAll();
-		m_VisibleSpotLights[0][i].RemoveAll();
-		m_VisiblePointLights[1][i].RemoveAll();
-		m_VisibleSpotLights[1][i].RemoveAll();
+		m_VisiblePointLights0[i].RemoveAll();
+		m_VisibleSpotLights0[i].RemoveAll();
+		m_VisiblePointLights1[i].RemoveAll();
+		m_VisibleSpotLights1[i].RemoveAll();
 	}
 	m_PointLights.RemoveAll();
 	m_SpotLights.RemoveAll();
-	m_PointLightLists[0].RemoveAll();
-	m_SpotLightLists[0].RemoveAll();
-	m_PointLightLists[1].RemoveAll();
-	m_SpotLightLists[1].RemoveAll();
-	m_PointLightLists[2].RemoveAll();
-	m_SpotLightLists[2].RemoveAll();
+	m_PointLightList0.RemoveAll();
+	m_SpotLightList0.RemoveAll();
+	m_PointLightList1.RemoveAll();
+	m_SpotLightList1.RemoveAll();
+	m_PointLightList2.RemoveAll();
+	m_SpotLightList2.RemoveAll();
 	m_FreeCodePointLights.RemoveAll();
 	m_FreeCodeSpotLights.RemoveAll();
 	m_FreeShadowSlotsHigh.RemoveAll();
@@ -338,6 +343,50 @@ static QAngle GetCubeFaceAngles( int nFace )
 	case 5:
 		return QAngle( 90.0f, 0.0f, 0.0f );
 	}
+}
+
+CNewRenderer::CNewRenderer() : CAutoGameSystem( NULL ),
+	m_bUnknown424( false ), m_bUnknown425( false ), m_bUnknown426( false ), m_bUnknown427( false ),
+	m_Throttled8c6c( 0.0625f ), m_nUnknownd8c74( 0 ), m_nUnknownd8c78( 0 ), m_Throttled8c7c( 0.25f )
+{
+	m_pLightPresets = NULL;
+	m_bUnknown409 = false;
+	m_bUnknown408 = false;
+	m_bUnknown40a = false;
+	m_bLightMeshesReady = false;
+	m_bUnknown40c = false;
+	m_bShadowRenderTargetsReady = false;
+	m_bShadowsEnabled = false;
+	m_bUnknown416 = false;
+	m_nGBufferQuality = 0;
+	m_nUnknown41c = 0;
+	m_nUnknown420 = 0;
+	m_bProceduralLights = false;
+	m_nProceduralLightQuality = INT_MAX;
+	m_bUnknown424 = false;
+	m_nSecondaryGBufferQuality = 0;
+	m_nUnknown42c = 0;
+	m_nUnknown430 = 0;
+	memset( &m_GBufferState, 0, sizeof( m_GBufferState ) );
+	for ( int i = 0; i < 3; i++ )
+	{
+		m_Unknownd8264[i].m_nData[0] = 0;
+		m_Unknownd8264[i].m_nData[1] = 0;
+		m_Unknownd8264[i].m_nData[2] = 0;
+		m_Unknownd8264[i].m_nData[3] = 0;
+	}
+	m_pLightMesh0 = NULL;
+	m_pLightMesh1 = NULL;
+	for ( int i = 0; i < 4; i++ )
+	{
+		m_nLightMesh0Data[i] = 0;
+		m_nLightMesh1Data[i] = 0;
+	}
+	m_pLightMesh2 = NULL;
+	m_nUnknownd8c1c = 0;
+	m_bUnknownd8bc4 = true;
+	m_bUnknownd8b64 = false;
+	m_bUnknownd8b65 = false;
 }
 
 Vector4D CNewRenderer::GetShadowSlotRect( int nSlot, int nShadowRes )
@@ -932,11 +981,11 @@ void CNewRenderer::AddCodeLight( newCodeLight_Point_t *pLight )
 		}
 	}
 
-	m_PointLightLists[0].AddToTail( pLight );
+	m_PointLightList0.AddToTail( pLight );
 	if ( pLight->m_flDieTime > 0.001f )
-		m_PointLightLists[1].AddToTail( pLight );
+		m_PointLightList1.AddToTail( pLight );
 	if ( pLight->m_pUnknown7b8 )
-		m_PointLightLists[2].AddToTail( pLight );
+		m_PointLightList2.AddToTail( pLight );
 	pLight->m_bRegistered = true;
 }
 
@@ -952,9 +1001,9 @@ void CNewRenderer::RemoveCodeLight( newCodeLight_Point_t *pLight )
 	if ( pLight->m_Faces[0].m_nShadowType != NEWLIGHT_SHADOW_NONE )
 		FreePointShadowSlots( pLight );
 
-	m_PointLightLists[0].FindAndFastRemove( pLight );
-	m_PointLightLists[1].FindAndFastRemove( pLight );
-	m_PointLightLists[2].FindAndFastRemove( pLight );
+	m_PointLightList0.FindAndFastRemove( pLight );
+	m_PointLightList1.FindAndFastRemove( pLight );
+	m_PointLightList2.FindAndFastRemove( pLight );
 
 	for ( int i = 0; i < 6; i++ )
 	{
@@ -1132,11 +1181,11 @@ void CNewRenderer::AddCodeSpotLight( newCodeLight_Spot_t *pLight )
 		}
 	}
 
-	m_SpotLightLists[0].AddToTail( pLight );
+	m_SpotLightList0.AddToTail( pLight );
 	if ( pLight->m_flDieTime > 0.001f )
-		m_SpotLightLists[1].AddToTail( pLight );
+		m_SpotLightList1.AddToTail( pLight );
 	if ( pLight->m_pUnknown4ac )
-		m_SpotLightLists[2].AddToTail( pLight );
+		m_SpotLightList2.AddToTail( pLight );
 	pLight->m_bRegistered = true;
 }
 
@@ -1145,9 +1194,9 @@ void CNewRenderer::RemoveCodeSpotLight( newCodeLight_Spot_t *pLight )
 	if ( pLight->m_Face.m_nShadowType != NEWLIGHT_SHADOW_NONE )
 		FreeSpotShadowSlot( &pLight->m_Face );
 
-	m_SpotLightLists[0].FindAndFastRemove( pLight );
-	m_SpotLightLists[1].FindAndFastRemove( pLight );
-	m_SpotLightLists[2].FindAndFastRemove( pLight );
+	m_SpotLightList0.FindAndFastRemove( pLight );
+	m_SpotLightList1.FindAndFastRemove( pLight );
+	m_SpotLightList2.FindAndFastRemove( pLight );
 	pLight->m_bRegistered = false;
 	pLight->m_Face.m_nIndex = -1;
 }
@@ -1231,10 +1280,10 @@ void CNewRenderer::ShutdownShadowRenderTargets()
 void CNewRenderer::ClearGBufferTargets()
 {
 	CMatRenderContextPtr pRenderContext( materials );
-	pRenderContext->PushRenderTargetAndViewport( m_GBufferTextures[1] );
+	pRenderContext->PushRenderTargetAndViewport( m_GBufLightDiff );
 	pRenderContext->ClearColor4ub( 0, 0, 0, 0 );
-	pRenderContext->SetRenderTargetEx( 1, m_GBufferTextures[3] );
-	pRenderContext->SetRenderTargetEx( 2, m_GBufferTextures[4] );
+	pRenderContext->SetRenderTargetEx( 1, m_GBufLightSpec );
+	pRenderContext->SetRenderTargetEx( 2, m_GBufLightRim );
 	pRenderContext->CullMode( MATERIAL_CULLMODE_NONE );
 	pRenderContext->ClearBuffers( true, true, true );
 	pRenderContext->SetRenderTargetEx( 1, NULL );
@@ -1245,10 +1294,10 @@ void CNewRenderer::ClearGBufferTargets()
 void CNewRenderer::ClearSecondaryGBufferTargets()
 {
 	CMatRenderContextPtr pRenderContext( materials );
-	pRenderContext->PushRenderTargetAndViewport( m_GBufferTextures[9] );
+	pRenderContext->PushRenderTargetAndViewport( m_GBufLightDiff2 );
 	pRenderContext->ClearColor4ub( 0, 0, 0, 0 );
-	pRenderContext->SetRenderTargetEx( 1, m_GBufferTextures[11] );
-	pRenderContext->SetRenderTargetEx( 2, m_GBufferTextures[12] );
+	pRenderContext->SetRenderTargetEx( 1, m_GBufLightSpec2 );
+	pRenderContext->SetRenderTargetEx( 2, m_GBufLightRim2 );
 	pRenderContext->CullMode( MATERIAL_CULLMODE_NONE );
 	pRenderContext->ClearBuffers( true, true, true );
 	pRenderContext->SetRenderTargetEx( 1, NULL );
