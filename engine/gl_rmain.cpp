@@ -544,45 +544,45 @@ void CRender::Push3DView( IMatRenderContext *pRenderContext, const CViewSetup &v
 
 
 
-//-----------------------------------------------------------------------------
-// Computes view matrices
-//-----------------------------------------------------------------------------
-float ComputeViewMatrices( VMatrix *pWorldToView, VMatrix *pViewToProjection, VMatrix *pWorldToProjection, const CViewSetup &viewSetup )
-{
-	float flAspectRatio = viewSetup.m_flAspectRatio;
-	if ( flAspectRatio == 0.0f )
-	{
-		flAspectRatio = (viewSetup.height != 0) ? ( (float)viewSetup.width / (float)viewSetup.height ) : 1.0f;
-	}
 
-	ComputeViewMatrix( pWorldToView, viewSetup.origin, viewSetup.angles );
 
-	if ( viewSetup.m_bOrtho )
-	{
-		MatrixBuildOrtho( *pViewToProjection, viewSetup.m_OrthoLeft, viewSetup.m_OrthoTop, 
-			viewSetup.m_OrthoRight, viewSetup.m_OrthoBottom, viewSetup.zNear, viewSetup.zFar );
-	}
-	else if ( viewSetup.m_bOffCenter ) // Off-center projection, useful for AA jitter and tiled output of posters
-	{
-		MatrixBuildPerspectiveOffCenterX( *pViewToProjection, viewSetup.fov, flAspectRatio, 
-			viewSetup.zNear, viewSetup.zFar, viewSetup.m_flOffCenterBottom, viewSetup.m_flOffCenterTop,
-			viewSetup.m_flOffCenterLeft, viewSetup.m_flOffCenterRight );
-	}
-    else if ( viewSetup.m_bViewToProjectionOverride )
-    {
-        *pViewToProjection = viewSetup.m_ViewToProjection;
-		// ...but then override the Z range (needed for correct skybox rendering, etc).
-		MatrixBuildPerspectiveZRange ( *pViewToProjection, viewSetup.zNear, viewSetup.zFar );
-    }
-	else
-	{
-		MatrixBuildPerspectiveX( *pViewToProjection, viewSetup.fov, flAspectRatio, viewSetup.zNear, viewSetup.zFar );
-	}
 
-	MatrixMultiply( *pViewToProjection, *pWorldToView, *pWorldToProjection );
 
-	return flAspectRatio;
-}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -629,8 +629,8 @@ void CRender::Push3DView( IMatRenderContext *pRenderContext, const CViewSetup &v
 	}
 
 	ViewStack_t &viewStack = m_ViewStack.Top();
-	topView.m_flAspectRatio = ComputeViewMatrices( &viewStack.m_matrixView, 
-		&viewStack.m_matrixProjection, &viewStack.m_matrixWorldToScreen, topView );
+	topView.m_flAspectRatio = topView.ComputeViewMatrices( &viewStack.m_matrixView, 
+		&viewStack.m_matrixProjection, &viewStack.m_matrixWorldToScreen );
 
 	m_zNear = topView.zNear;
 	m_zFar = topView.zFar;	// cache this for queries

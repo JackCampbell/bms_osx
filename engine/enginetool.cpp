@@ -1025,7 +1025,7 @@ float CEngineTool::GetMono16Samples( const char *pszName, CUtlVector< short >& s
 void CEngineTool::GetWorldToScreenMatrixForView( const CViewSetup &view, VMatrix *pVMatrix )
 {
 	VMatrix worldToView, viewToProjection;
-	ComputeViewMatrices( &worldToView, &viewToProjection, pVMatrix, view );
+	view.ComputeViewMatrices( &worldToView, &viewToProjection, pVMatrix );
 }
 
 SpatialPartitionHandle_t CEngineTool::CreatePartitionHandle( IHandleEntity *pEntity,

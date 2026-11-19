@@ -618,7 +618,7 @@ public:
 
 	void GetMatricesForView( const CViewSetup &view, VMatrix *pWorldToView, VMatrix *pViewToProjection, VMatrix *pWorldToProjection, VMatrix *pWorldToPixels )
 	{
-		ComputeViewMatrices( pWorldToView, pViewToProjection, pWorldToProjection, view );
+		view.ComputeViewMatrices( pWorldToView, pViewToProjection, pWorldToProjection );
 		ComputeWorldToScreenMatrix( pWorldToPixels, *pWorldToProjection, view );
 	}
 };
