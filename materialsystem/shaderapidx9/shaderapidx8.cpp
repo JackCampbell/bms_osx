@@ -2042,7 +2042,8 @@ CShaderAPIDx8::CShaderAPIDx8() :
 	m_fShadowSlopeScaleDepthBias( 16.0f ),
 	m_fShadowDepthBias( 0.00008f ),
 	m_hCachedRenderTarget( INVALID_SHADERAPI_TEXTURE_HANDLE ),
-	m_bUsingSRGBRenderTarget( false )
+	m_bUsingSRGBRenderTarget( false ),
+	m_InternalShareableTextureLocks( 64, 256 )
 {
 	// FIXME: Remove! Backward compat
 	m_bAdapterSet = false;
@@ -2085,6 +2086,39 @@ CShaderAPIDx8::CShaderAPIDx8() :
 	m_MaxIntegerPixelShaderConstant = 0;
 
 	ClearStdTextureHandles();
+
+	memset( &m_CascadedShadowMappingState, 0, sizeof( m_CascadedShadowMappingState ) );
+	memset( &m_CascadedShadowMappingStateStatic, 0, sizeof( m_CascadedShadowMappingStateStatic ) );
+	m_pCascadedShadowMappingDepthTexture = NULL;
+
+	m_nGBufferViewModelMode = 0;
+	m_nGBufferEnableNoise = 0;
+	m_nGBufferMode = (GPU_GBUFFER_MODES_TYPE_T)2;
+	m_nGBufferQualityLevel = 0;
+	m_nGLightBufferQualityLevel = 0;
+	m_nGBNormalCompressMode = 0;
+	memset( &m_GBufferState, 0, sizeof( m_GBufferState ) );
+	m_pGBufferTexDepth = NULL;
+	m_pGBufferTexNormal = NULL;
+	m_pGBufferTexData = NULL;
+	m_pGBufferTexLightDiff = NULL;
+	m_pGBufferTexLightSpec = NULL;
+	m_pGBufferTexLightRim = NULL;
+	m_pGBufferShadowMap = NULL;
+	m_pGBufferShadowMapStatic = NULL;
+	m_pGBufferNoise = NULL;
+	memset( &m_GpuCsmData, 0, sizeof( m_GpuCsmData ) );
+
+	memset( &m_GodRayState, 0, sizeof( m_GodRayState ) );
+	m_pGodRayBackBuffer = NULL;
+	m_pGodRayBlur = NULL;
+	m_pGodRayMask = NULL;
+
+	memset( &m_XogState, 0, sizeof( m_XogState ) );
+	m_pXogGradientTex = NULL;
+	memset( &m_NihiShieldState, 0, sizeof( m_NihiShieldState ) );
+	memset( &m_NextGenBloomState, 0, sizeof( m_NextGenBloomState ) );
+	m_bAutoConstantsEnabled = false;
 	
 	//Debugger();
 #ifdef ENABLE_NULLREF_DEVICE_SUPPORT
