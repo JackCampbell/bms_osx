@@ -878,6 +878,14 @@ int CBasePlayer::TakeHealth( float flHealth, int bitsDamageType )
 		m_bitsDamageType &= ~( bitsDamageType & ~bitsDmgTimeBased );
 	}
 
+	if ( GetMaxHealth() > m_iHealth )
+	{
+		CSingleUserRecipientFilter user( this );
+		user.MakeReliable();
+		UserMessageBegin( user, "TakeHealth" );
+		MessageEnd();
+	}
+
 	// I disabled reporting history into the dbghist because it was super spammy.
 	// But, if you need to reenable it, the code is below in the "else" clause.
 #if 1 // #ifdef DISABLE_DEBUG_HISTORY
@@ -5085,7 +5093,6 @@ void CBasePlayer::Precache( void )
 	PrecacheScriptSound( "Player.SonicDamage" );
 	PrecacheScriptSound( "Player.DrownStart" );
 	PrecacheScriptSound( "Player.DrownContinue" );
-	PrecacheScriptSound( "Player.Wade" );
 	PrecacheScriptSound( "Player.AmbientUnderWater" );
 	enginesound->PrecacheSentenceGroup( "HEV" );
 
@@ -5269,6 +5276,11 @@ void CBasePlayer::IncrementArmorValue( int nCount, int nMaxValue )
 		if (m_ArmorValue > nMaxValue)
 			m_ArmorValue = nMaxValue;
 	}
+
+	CSingleUserRecipientFilter user( this );
+	user.MakeReliable();
+	UserMessageBegin( user, "TakeArmor" );
+	MessageEnd();
 }
 
 // used by the physics gun and game physics... is there a better interface?
@@ -6890,14 +6902,6 @@ void CBasePlayer::CheckTrainUpdate( void )
 {
 	if ( ( m_iTrain & TRAIN_NEW ) )
 	{
-		CSingleUserRecipientFilter user( this );
-		user.MakeReliable();
-
-		// send "Train" update message
-		UserMessageBegin( user, "Train" );
-			WRITE_BYTE(m_iTrain & 0xF);
-		MessageEnd();
-
 		m_iTrain &= ~TRAIN_NEW;
 	}
 }
