@@ -97,7 +97,7 @@
 #endif
 
 #include "CBlackMesaWorkshopBase.h"
-
+#include "world.h"
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -2155,10 +2155,12 @@ bool CEngineClient::MapHasLightMapAlphaData( void )
 
 void CEngineClient::SolidMoved( IClientEntity *pSolidEnt, ICollideable *pSolidCollide, const Vector *pPrevAbsOrigin, bool accurateBboxTriggerChecks )
 {
+	CL_SolidMoved( pSolidEnt, pSolidCollide, pPrevAbsOrigin, accurateBboxTriggerChecks );
 }
 
 void CEngineClient::TriggerMoved( IClientEntity *pTriggerEnt, bool accurateBboxTriggerChecks )
 {
+	CL_TriggerMoved( pTriggerEnt, accurateBboxTriggerChecks );
 }
 
 bool CEngineClient::IsConnectedToVACSecureServer()

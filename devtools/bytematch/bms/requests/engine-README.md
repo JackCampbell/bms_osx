@@ -11,6 +11,13 @@ requests committed here: `headers-enginesound-engine.patch` (616c5284), `headers
 (9ee082b2), `headers-networkvar-engine.patch` (0f008080, together with the rest of CS:GO's local-transfer change
 tracking). The patch files below stay for reference only.
 
+**Session 8 (open; land both together, not in `overlay.sh` because the engine code is the same either way):**
+
+| Patch | Owner | Change | Evidence |
+|---|---|---|---|
+| `engine-cdll-markentitiesastouching.patch` | bms-headers-r2 (engine half included) | `IBaseClientDLL` slot 79 `Unknown079( void *, void * )` is CS:GO's `MarkEntitiesAsTouching( IClientEntity *e1, IClientEntity *e2 )`; the `engine/world.cpp` hunk renames the two calls | Retail engine.so `CL_TriggerMoved` (0x55d2f0) calls `g_ClientDLL` vtable +0x13c with (touched entity, trigger entity); `engine/world.cpp` commits CS:GO's client trigger code calling it as `Unknown079` so the tree compiles before the header lands. `ICollideable::GetRequiredTriggerFlags`/`GetVPhysicsObject` and their `CCollisionProperty` bodies are already in (bms-headers-r2 5092d26f), so neither the headers nor the server lane needs to add anything for the trigger code |
+| `engine-client-markentitiesastouching.patch` | bms-client-r2 | `CHLClient::MarkEntitiesAsTouching` with CS:GO's body (Kisak-Strike 9cec48ae `game/client/cdll_client_int.cpp`), placed after `ReloadFilesInList` as in retail | Retail client.so 0x462500 (197 B, labelled `CHLClient::Unknown079`): ours compiles to the same 197 bytes (relocations only differ), checked with bms-ccl-shared's client command line. Without it the client stops compiling once the header lands. Slot 80 (0x465830, 44 B) calls `ParseParticleEffects( true, true )`; no CS:GO name found |
+
 **Session 7 (open; `overlay.sh` applies the first one):**
 
 | Patch | Owner | Change | Evidence |
