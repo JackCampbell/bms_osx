@@ -42,20 +42,25 @@ public:
 	DECLARE_DATADESC();
 
 	C_BlackMesaBaseDetonator();
-	virtual ~C_BlackMesaBaseDetonator();
 
 	virtual void	ClientThink( void );
 	virtual int		ObjectCaps( void );
 	virtual void	OnDataChanged( DataUpdateType_t updateType );
-	// Retail also overrides C_BaseEntity slot 208, IsDetonator() (returns true), which c_baseentity.h lacks.
+	virtual bool	IsDetonator( void ) const;
 
 	virtual bool	CanBePickedUp( void ) const;
+
+	CBaseCombatCharacter *GetThrower( void ) const;
+	void			SetThrower( CBaseCombatCharacter *pThrower );
+
+	void			CheckNearMiss( void );
 
 protected:
 	CNetworkHandle( CBaseEntity, m_hThrower );
 	CNetworkHandle( CBaseEntity, m_hOriginalThrower );
 	CNetworkVar( bool, m_bShouldAttempNearMiss );
-	int				m_nUnknown[2];	// retail +0xa10..+0xa17, unidentified
+	float			m_flNextNearMissCheck;
+	bool			m_bNearMissPlayed;
 };
 
 class C_BlackMesaBaseProjectile : public C_BlackMesaBaseDetonator
