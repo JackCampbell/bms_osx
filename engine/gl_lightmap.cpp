@@ -44,6 +44,9 @@ ConVar r_avglightmap( "r_avglightmap", "0", FCVAR_CHEAT | FCVAR_MATERIAL_SYSTEM_
 ConVar r_maxdlights( "r_maxdlights", "32" );
 extern ConVar r_unloadlightmaps;
 extern bool g_bHunkAllocLightmaps;
+extern bool g_bHasLightmapAlphaData;
+extern bool g_bHasLightmapAlphaData3;
+extern bool g_bCascadeShadowDataHasAlternateLayout;
 extern void DeallocateLightingData( worldbrushdata_t *pBrushData );
 
 static int r_dlightvisible;
@@ -511,7 +514,7 @@ static void InitLMSamples( Vector4D *pSamples, int nSamples, float value )
 	for( int i=0; i < nSamples; i++ )
 	{
 		pSamples[i][0] = pSamples[i][1] = pSamples[i][2] = value;
-		pSamples[i][3] = 1.0f;
+		pSamples[i][3] = 0.0f; // Init the alpha to 0.0
 	}
 }
 
@@ -541,66 +544,174 @@ static int ComputeLightmapSize( SurfaceHandle_t surfID )
 //-----------------------------------------------------------------------------
 // Compute the portion of the lightmap generated from lightstyles
 //-----------------------------------------------------------------------------
-static void AccumulateLightstyles( ColorRGBExp32* pLightmap, int lightmapSize, float scalar ) 
+static void AccumulateLightstyles( ColorRGBExp32* pLightmap, unsigned char *pLightmapExtraData, int lightmapSize, float scalar, bool bOtherStyle ) 
 {
 	Assert( pLightmap );
 	for (int i=0; i<lightmapSize ; ++i)
 	{
-		blocklights[0][i][0] += scalar * TexLightToLinear( pLightmap[i].r, pLightmap[i].exponent );
-		blocklights[0][i][1] += scalar * TexLightToLinear( pLightmap[i].g, pLightmap[i].exponent );
-		blocklights[0][i][2] += scalar * TexLightToLinear( pLightmap[i].b, pLightmap[i].exponent );
+		float flR = scalar * TexLightToLinear( pLightmap[i].r, pLightmap[i].exponent );
+		float flG = scalar * TexLightToLinear( pLightmap[i].g, pLightmap[i].exponent );
+		float flB = scalar * TexLightToLinear( pLightmap[i].b, pLightmap[i].exponent );
+
+		blocklights[0][i][0] += flR;
+		blocklights[0][i][1] += flG;
+		blocklights[0][i][2] += flB;
+
+		// don't accumulate alpha for other lightstyles
+		if ( !bOtherStyle )
+		{
+			// this won't work on platforms that have fp lightmaps
+			// lightmapAlphaData3 implies new data in alpha for fixed CSM blending, old path for compatibility
+			if ( g_bHasLightmapAlphaData3 )
+			{
+				Assert( pLightmapExtraData );
+				blocklights[ 0 ][ i ][ 3 ] += ( (float)( pLightmapExtraData[ i * 4 ] ) ) * ( 1.0f / 255.0f );
+			}
+			else
+			{
+				blocklights[0][i][3] += pLightmapExtraData ? ( ( float )pLightmapExtraData[i] ) * ( 1.0f / 255.0f ) * ( flR * 0.2125 + flG * 0.7154 + flB * 0.0721 ) / 16.0f : 0.0f;
+			}
+		}
 	}
 }
 
-static void AccumulateLightstylesFlat( ColorRGBExp32* pLightmap, int lightmapSize, float scalar ) 
+static void AccumulateLightstylesFlat( ColorRGBExp32* pLightmap, unsigned char *pLightmapExtraData, int lightmapSize, float scalar, bool bOtherStyle ) 
 {
 	Assert( pLightmap );
 	for (int i=0; i<lightmapSize ; ++i)
 	{
-		blocklights[0][i][0] += scalar * TexLightToLinear( pLightmap->r, pLightmap->exponent );
-		blocklights[0][i][1] += scalar * TexLightToLinear( pLightmap->g, pLightmap->exponent );
-		blocklights[0][i][2] += scalar * TexLightToLinear( pLightmap->b, pLightmap->exponent );
+ 		float flR =	scalar * TexLightToLinear( pLightmap->r, pLightmap->exponent );
+ 		float flG =	scalar * TexLightToLinear( pLightmap->g, pLightmap->exponent );
+ 		float flB =	scalar * TexLightToLinear( pLightmap->b, pLightmap->exponent );
+
+		blocklights[0][i][0] += flR;
+		blocklights[0][i][1] += flG;
+		blocklights[0][i][2] += flB;
+
+		// don't accumulate alpha for other lightstyles
+		if ( !bOtherStyle )
+		{
+			// this won't work on platforms that have fp lightmaps
+			if ( g_bHasLightmapAlphaData3 )
+			{
+				Assert( pLightmapExtraData );
+				blocklights[0][i][3] += ((float)(pLightmapExtraData[i*4])) * (1.0f / 255.0f);
+			}
+			else
+			{
+				blocklights[0][i][3] += pLightmapExtraData ? ( ( float )pLightmapExtraData[i] ) * ( 1.0f / 255.0f ) * ( flR * 0.2125 + flG * 0.7154 + flB * 0.0721 ) / 16.0f : 0.0f;
+			}
+		}
 	}
 }
 
 
-static void AccumulateBumpedLightstyles( ColorRGBExp32* pLightmap, int lightmapSize, float scalar ) 
+static void AccumulateBumpedLightstyles( ColorRGBExp32* pLightmap, unsigned char *pLightmapExtraData, int lightmapSize, float scalar, bool bOtherStyle ) 
 {
 	ColorRGBExp32 *pBumpedLightmaps[3];
 	pBumpedLightmaps[0] = pLightmap + lightmapSize;
 	pBumpedLightmaps[1] = pLightmap + 2 * lightmapSize;
 	pBumpedLightmaps[2] = pLightmap + 3 * lightmapSize;
 
+	float flR;
+	float flG;
+	float flB;
+
+	if ( g_bHasLightmapAlphaData3 )
+	{
+		Assert( pLightmapExtraData );
+	}
+
 	// I chose to split up the loops this way because it was the best tradeoff
 	// based on profiles between cache miss + loop overhead
-	for (int i=0 ; i<lightmapSize ; ++i)
+	for (int i=0, j=0; i<lightmapSize ; ++i, j+=4 )
 	{
-		blocklights[0][i][0] += scalar * TexLightToLinear( pLightmap[i].r, pLightmap[i].exponent );
-		blocklights[0][i][1] += scalar * TexLightToLinear( pLightmap[i].g, pLightmap[i].exponent );
-		blocklights[0][i][2] += scalar * TexLightToLinear( pLightmap[i].b, pLightmap[i].exponent );
+		flR = scalar * TexLightToLinear( pLightmap[i].r, pLightmap[i].exponent );
+		flG = scalar * TexLightToLinear( pLightmap[i].g, pLightmap[i].exponent );
+		flB = scalar * TexLightToLinear( pLightmap[i].b, pLightmap[i].exponent );
+		blocklights[0][i][0] += flR;
+		blocklights[0][i][1] += flG;
+		blocklights[0][i][2] += flB;
+		if ( !bOtherStyle )
+		{
+			// this won't work on platforms that have fp lightmaps
+			if ( g_bHasLightmapAlphaData3 )
+			{
+				blocklights[0][i][3] += ((float)(pLightmapExtraData[j])) * (1.0f / 255.0f);
+			}
+			else
+			{
+				blocklights[0][i][3] += pLightmapExtraData ? ( ( float )pLightmapExtraData[i] ) * ( 1.0f / 255.0f ) * ( flR * 0.2125 + flG * 0.7154 + flB * 0.0721 ) / 16.0f : 0.0f;
+			}
+		}
 		Assert( blocklights[0][i][0] >= 0.0f );
 		Assert( blocklights[0][i][1] >= 0.0f );
 		Assert( blocklights[0][i][2] >= 0.0f );
 
-		blocklights[1][i][0] += scalar * TexLightToLinear( pBumpedLightmaps[0][i].r, pBumpedLightmaps[0][i].exponent );
-		blocklights[1][i][1] += scalar * TexLightToLinear( pBumpedLightmaps[0][i].g, pBumpedLightmaps[0][i].exponent );
-		blocklights[1][i][2] += scalar * TexLightToLinear( pBumpedLightmaps[0][i].b, pBumpedLightmaps[0][i].exponent );
+		flR = scalar * TexLightToLinear( pBumpedLightmaps[0][i].r, pBumpedLightmaps[0][i].exponent );
+		flG = scalar * TexLightToLinear( pBumpedLightmaps[0][i].g, pBumpedLightmaps[0][i].exponent );
+		flB = scalar * TexLightToLinear( pBumpedLightmaps[0][i].b, pBumpedLightmaps[0][i].exponent );
+		blocklights[1][i][0] += flR;
+		blocklights[1][i][1] += flG;
+		blocklights[1][i][2] += flB;
+		if ( !bOtherStyle )
+		{
+			// this won't work on platforms that have fp lightmaps
+			if ( g_bHasLightmapAlphaData3 )
+			{
+				blocklights[1][i][3] += ((float)pLightmapExtraData[j + 1]) * (1.0f / 255.0f);
+			}
+			else
+			{
+				blocklights[1][i][3] += pLightmapExtraData ? ( ( float )pLightmapExtraData[i] ) * ( 1.0f / 255.0f ) * ( flR * 0.2125 + flG * 0.7154 + flB * 0.0721 ) / 16.0f : 0.0f;
+			}
+		}
 		Assert( blocklights[1][i][0] >= 0.0f );
 		Assert( blocklights[1][i][1] >= 0.0f );
 		Assert( blocklights[1][i][2] >= 0.0f );
 	}
-	for ( int i=0 ; i<lightmapSize ; ++i)
+	for ( int i=0, j=0 ; i<lightmapSize ; ++i, j+=4 )
 	{
-		blocklights[2][i][0] += scalar * TexLightToLinear( pBumpedLightmaps[1][i].r, pBumpedLightmaps[1][i].exponent );
-		blocklights[2][i][1] += scalar * TexLightToLinear( pBumpedLightmaps[1][i].g, pBumpedLightmaps[1][i].exponent );
-		blocklights[2][i][2] += scalar * TexLightToLinear( pBumpedLightmaps[1][i].b, pBumpedLightmaps[1][i].exponent );
+		flR = scalar * TexLightToLinear( pBumpedLightmaps[1][i].r, pBumpedLightmaps[1][i].exponent );
+		flG = scalar * TexLightToLinear( pBumpedLightmaps[1][i].g, pBumpedLightmaps[1][i].exponent );
+		flB = scalar * TexLightToLinear( pBumpedLightmaps[1][i].b, pBumpedLightmaps[1][i].exponent );
+		blocklights[2][i][0] += flR;
+		blocklights[2][i][1] += flG;
+		blocklights[2][i][2] += flB;
+		if ( !bOtherStyle )
+		{
+			// this won't work on platforms that have fp lightmaps
+			if ( g_bHasLightmapAlphaData3 )
+			{
+				blocklights[2][i][3] += ((float)pLightmapExtraData[j + 2]) * (1.0f / 255.0f);
+			}
+			else
+			{
+				blocklights[2][i][3] += pLightmapExtraData ? ( ( float )pLightmapExtraData[i] ) * ( 1.0f / 255.0f ) * ( flR * 0.2125 + flG * 0.7154 + flB * 0.0721 ) / 16.0f : 0.0f;
+			}
+		}
 		Assert( blocklights[2][i][0] >= 0.0f );
 		Assert( blocklights[2][i][1] >= 0.0f );
 		Assert( blocklights[2][i][2] >= 0.0f );
 
-		blocklights[3][i][0] += scalar * TexLightToLinear( pBumpedLightmaps[2][i].r, pBumpedLightmaps[2][i].exponent );
-		blocklights[3][i][1] += scalar * TexLightToLinear( pBumpedLightmaps[2][i].g, pBumpedLightmaps[2][i].exponent );
-		blocklights[3][i][2] += scalar * TexLightToLinear( pBumpedLightmaps[2][i].b, pBumpedLightmaps[2][i].exponent );
+		flR = scalar * TexLightToLinear( pBumpedLightmaps[2][i].r, pBumpedLightmaps[2][i].exponent );
+		flG = scalar * TexLightToLinear( pBumpedLightmaps[2][i].g, pBumpedLightmaps[2][i].exponent );
+		flB = scalar * TexLightToLinear( pBumpedLightmaps[2][i].b, pBumpedLightmaps[2][i].exponent );
+		blocklights[3][i][0] += flR;
+		blocklights[3][i][1] += flG;
+		blocklights[3][i][2] += flB;
+		if ( !bOtherStyle )
+		{
+			// this won't work on platforms that have fp lightmaps
+			if ( g_bHasLightmapAlphaData3 )
+			{
+				blocklights[3][i][3] += ((float)pLightmapExtraData[j + 3]) * (1.0f / 255.0f);
+			}
+			else
+			{
+				blocklights[3][i][3] += pLightmapExtraData ? ( ( float )pLightmapExtraData[i] ) * ( 1.0f / 255.0f ) * ( flR * 0.2125 + flG * 0.7154 + flB * 0.0721 ) / 16.0f : 0.0f;
+			}
+		}
 		Assert( blocklights[3][i][0] >= 0.0f );
 		Assert( blocklights[3][i][1] >= 0.0f );
 		Assert( blocklights[3][i][2] >= 0.0f );
@@ -1005,6 +1116,28 @@ static void ComputeLightmapFromLightstyle( msurfacelighting_t *pLighting, bool c
 
 	ColorRGBExp32 *pLightmap = pLighting->m_pSamples;
 
+	int nLightmaps;
+	for ( nLightmaps = 0; nLightmaps < MAXLIGHTMAPS; ++nLightmaps )
+	{
+		if ( pLighting->m_nStyles[nLightmaps] == 255 )
+			break;
+	}
+	if ( nLightmaps == 0 )
+		return;
+
+	unsigned char *pLightmapExtraData = NULL;
+	if ( g_bHasLightmapAlphaData )
+	{
+		if ( g_bCascadeShadowDataHasAlternateLayout )
+		{
+			pLightmapExtraData = ( unsigned char * )pLighting->m_pSamples - sizeof( ColorRGBExp32 ) * ( lightmapSize + MAXLIGHTMAPS );
+		}
+		else
+		{
+			pLightmapExtraData = ( unsigned char * )pLighting->m_pSamples + ( hasBumpmapLightmapData ? lightmapSize * ( NUM_BUMP_VECTS + 1 ) : lightmapSize ) * sizeof( ColorRGBExp32 ) * nLightmaps;
+		}
+	}
+
 	// Compute iteration range
 	int minmap, maxmap;
 #ifdef USE_CONVARS
@@ -1040,18 +1173,18 @@ static void ComputeLightmapFromLightstyle( msurfacelighting_t *pLighting, bool c
 
 			if( computeBumpmap )
 			{
-				AccumulateBumpedLightstyles( pLightmap, lightmapSize, scalar );
+				AccumulateBumpedLightstyles( pLightmap, pLightmapExtraData, lightmapSize, scalar, pLighting->m_nStyles[maps] );
 			}
 			else if( computeLightmap )
 			{
 				if (r_avglightmap.GetInt())
 				{
 					pLightmap = pLighting->AvgLightColor(maps);
-					AccumulateLightstylesFlat( pLightmap, lightmapSize, scalar );
+					AccumulateLightstylesFlat( pLightmap, pLightmapExtraData, lightmapSize, scalar, pLighting->m_nStyles[maps] );
 				}
 				else
 				{
-					AccumulateLightstyles( pLightmap, lightmapSize, scalar );
+					AccumulateLightstyles( pLightmap, pLightmapExtraData, lightmapSize, scalar, pLighting->m_nStyles[maps] );
 				}
 			}
 		}
