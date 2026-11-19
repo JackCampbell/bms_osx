@@ -195,7 +195,7 @@ void CHudBaseAmmo::Paint()
 	if ( m_nReserveAmmo >= 0 && m_nReserveMaxAmmo > 0 )
 	{
 		int nMinDigits = m_nDigits > 0 ? m_nDigits : 1;
-		int nDigits = Max( (int)( log10( (double)m_nReserveAmmo ) + 1 ), nMinDigits );
+		int nDigits = MAX( (int)( log10( (double)m_nReserveAmmo ) + 1 ), nMinDigits );
 		int nCharWide = surface()->GetCharacterWidth( m_hReserveFont, '0' );
 		int nTotalWide = nDigits * nCharWide;
 		surface()->DrawSetTextFont( m_hReserveFont );
@@ -204,7 +204,8 @@ void CHudBaseAmmo::Paint()
 		if ( HudDrawsDigitBackground() )
 		{
 			surface()->DrawSetTextColor( m_cReserveBGColor );
-			int y = ( GetTall() - surface()->GetFontTall( m_hReserveFont ) ) / 2;
+			int nFontTall = surface()->GetFontTall( m_hReserveFont );
+			int y = ( GetTall() - nFontTall ) / 2;
 			int xDigit = xStart;
 			for ( int i = 0; i < nDigits; i++ )
 			{
@@ -231,7 +232,7 @@ void CHudBaseAmmo::Paint()
 	if ( m_nClipAmmo >= 0 && m_nClipMaxAmmo > 0 )
 	{
 		int nMinDigits = m_nDigits > 0 ? m_nDigits : 1;
-		int nDigits = Max( (int)( log10( (double)m_nClipAmmo ) + 1 ), nMinDigits );
+		int nDigits = MAX( (int)( log10( (double)m_nClipAmmo ) + 1 ), nMinDigits );
 		int nCharWide = surface()->GetCharacterWidth( m_hClipFont, '0' );
 		int nTotalWide = nDigits * nCharWide;
 		surface()->DrawSetTextFont( m_hClipFont );
@@ -240,7 +241,8 @@ void CHudBaseAmmo::Paint()
 		if ( HudDrawsDigitBackground() )
 		{
 			surface()->DrawSetTextColor( m_cClipBGColor );
-			int y = ( GetTall() - surface()->GetFontTall( m_hClipFont ) ) / 2;
+			int nFontTall = surface()->GetFontTall( m_hClipFont );
+			int y = ( GetTall() - nFontTall ) / 2;
 			int xDigit = xStart;
 			for ( int i = 0; i < nDigits; i++ )
 			{
