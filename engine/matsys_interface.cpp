@@ -85,9 +85,20 @@ static CTextureReference g_PowerOfTwoFBTexture;
 static CTextureReference g_WaterReflectionTexture;
 static CTextureReference g_WaterRefractionTexture;
 static CTextureReference g_CameraTexture;
+static CTextureReference g_CameraTexture2;
 static CTextureReference g_BuildCubemaps16BitTexture;
 static CTextureReference g_QuarterSizedFBTexture0;
 static CTextureReference g_QuarterSizedFBTexture1;
+static CTextureReference g_QuarterSizedFBTexture2;
+static CTextureReference g_QuarterSizedFBTexture3;
+static CTextureReference g_HalfSizedFBTexture0;
+static CTextureReference g_HalfSizedFBTexture1;
+static CTextureReference g_EighthSizedFBTexture0;
+static CTextureReference g_EighthSizedFBTexture1;
+static CTextureReference g_SixteenthSizedFBTexture0;
+static CTextureReference g_SixteenthSizedFBTexture1;
+static CTextureReference g_ThirtySecondSizedFBTexture0;
+static CTextureReference g_ThirtySecondSizedFBTexture1;
 static CTextureReference g_TeenyFBTexture0;
 static CTextureReference g_TeenyFBTexture1;
 static CTextureReference g_TeenyFBTexture2;
@@ -95,13 +106,12 @@ static CTextureReference g_FullFrameFBTexture0;
 static CTextureReference g_FullFrameFBTexture1;
 static CTextureReference g_FullFrameFBTexture2;
 static CTextureReference g_FullFrameDepth;
-static CTextureReference g_ResolvedFullFrameDepth;
 
 void WorldStaticMeshCreate( void );
 void WorldStaticMeshDestroy( void );
 
 ConVar	r_norefresh( "r_norefresh","0");
-ConVar	r_decals( "r_decals", "2048" );
+ConVar	r_decals( "r_decals", "4096" );
 ConVar	mp_decals( "mp_decals","200", FCVAR_ARCHIVE);
 ConVar	r_lightmap( "r_lightmap", "-1", FCVAR_CHEAT | FCVAR_MATERIAL_SYSTEM_THREAD );
 ConVar	r_lightstyle( "r_lightstyle","-1", FCVAR_CHEAT | FCVAR_MATERIAL_SYSTEM_THREAD );
@@ -118,7 +128,7 @@ ConVar  mat_levelflush( "mat_levelflush", "1" );
 ConVar  mat_fastspecular( "mat_fastspecular", "1", 0, "Enable/Disable specularity for visual testing.  Will not reload materials and will not affect perf." );
 ConVar  mat_fullbright( "mat_fullbright","0", FCVAR_CHEAT );
 
-static ConVar mat_monitorgamma( "mat_monitorgamma", "2.2", FCVAR_ARCHIVE, "monitor gamma (typically 2.2 for CRT and 1.7 for LCD)", true, 1.6f, true, 2.6f  );
+static ConVar mat_monitorgamma( "mat_monitorgamma", "2.0", FCVAR_ARCHIVE, "monitor gamma (typically 2.2 for CRT and 1.7 for LCD)", true, 1.6f, true, 2.6f  );
 static ConVar mat_monitorgamma_tv_range_min( "mat_monitorgamma_tv_range_min", "16" );
 static ConVar mat_monitorgamma_tv_range_max( "mat_monitorgamma_tv_range_max", "255" );
 // TV's generally have a 2.5 gamma, so we need to convert our 2.2 frame buffer into a 2.5 frame buffer for display on a TV
@@ -131,7 +141,7 @@ static ConVar mat_monitorgamma_tv_enabled( "mat_monitorgamma_tv_enabled", "0", F
 				  
 ConVar r_drawbrushmodels( "r_drawbrushmodels", "1", FCVAR_CHEAT, "Render brush models. 0=Off, 1=Normal, 2=Wireframe" );
 
-ConVar r_shadowrendertotexture( "r_shadowrendertotexture", "0" );
+ConVar r_shadowrendertotexture( "r_shadowrendertotexture", "1" );
 ConVar r_flashlightdepthtexture( "r_flashlightdepthtexture", "1" );
 #ifndef _X360
 ConVar r_waterforceexpensive( "r_waterforceexpensive", "0", FCVAR_ARCHIVE );
@@ -195,7 +205,7 @@ ConVar mat_hdr_level( "mat_hdr_level", "0", 0,
 #else
 ConVar mat_hdr_level( "mat_hdr_level", "2", FCVAR_ARCHIVE, 
 					  "Set to 0 for no HDR, 1 for LDR+bloom on HDR maps, and 2 for full HDR on HDR maps.",
-					  mat_hdr_level_Callback );
+					  true, 2.0f, true, 3.0f, mat_hdr_level_Callback );
 #endif
 
 MaterialSystem_SortInfo_t *materialSortInfoArray = 0;
@@ -1049,13 +1059,7 @@ static ITexture *CreateWaterRefractionTexture( void )
 
 static ITexture *CreateCameraTexture( void )
 {
-	return materials->CreateNamedRenderTargetTextureEx2(
-		"_rt_Camera",
-		256, 256, RT_SIZE_DEFAULT,
-		materials->GetBackBufferFormat(),
-		MATERIAL_RT_DEPTH_SHARED, 
-		0,
-		CREATERENDERTARGETFLAGS_HDR );
+	return NULL;
 }
 
 static ITexture *CreateBuildCubemaps16BitTexture( void )
@@ -1082,6 +1086,30 @@ static ITexture *CreateQuarterSizedFBTexture( int n, unsigned int iRenderTargetF
 		fmt, MATERIAL_RT_DEPTH_SHARED, 
 		TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT, 
 		iRenderTargetFlags );
+}
+
+// Black Mesa's render-target size modes past RT_SIZE_LITERAL_PICMIP (frame buffer / 2, / 8, / 16, / 32;
+// 14 is used for the extra quarter-size targets)
+#define RT_SIZE_HALF_FRAME_BUFFER			((RenderTargetSizeMode_t)10)
+#define RT_SIZE_EIGHTH_FRAME_BUFFER			((RenderTargetSizeMode_t)11)
+#define RT_SIZE_SIXTEENTH_FRAME_BUFFER		((RenderTargetSizeMode_t)12)
+#define RT_SIZE_THIRTYSECOND_FRAME_BUFFER	((RenderTargetSizeMode_t)13)
+#define RT_SIZE_QUARTER_FRAME_BUFFER		((RenderTargetSizeMode_t)14)
+
+static ITexture *CreateSmallFBTexture( const char *pFormat, int n, RenderTargetSizeMode_t sizeMode )
+{
+	char nbuf[20];
+	sprintf( nbuf, pFormat, n );
+
+	ImageFormat fmt = IMAGE_FORMAT_RGBA16161616F;
+	if ( g_pMaterialSystemHardwareConfig->GetHDRType() == HDR_TYPE_FLOAT )
+		fmt = IMAGE_FORMAT_RGBA16161616F;
+
+	return materials->CreateNamedRenderTargetTextureEx2(
+		nbuf, 0, 0, sizeMode,
+		fmt, MATERIAL_RT_DEPTH_SHARED, 
+		TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT, 
+		0 );
 }
 
 static ITexture *CreateTeenyFBTexture( int n )
@@ -1142,17 +1170,17 @@ static ITexture *CreateFullFrameDepthTexture( void )
 }
 
 
-static ITexture *CreateResolvedFullFrameDepthTexture( void )
+static ITexture *CreateFullFrameFB10BitTexture( void )
 {
-	if ( IsPC() )
-	{
-		return materials->CreateNamedRenderTargetTextureEx2( "_rt_ResolvedFullFrameDepth", 1, 1, 
-			RT_SIZE_FULL_FRAME_BUFFER, IMAGE_FORMAT_RGBA8888, MATERIAL_RT_DEPTH_SEPARATE,
-			TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT | TEXTUREFLAGS_POINTSAMPLE,
-			CREATERENDERTARGETFLAGS_NOEDRAM );
-	}
+	char textureName[256];
+	sprintf( textureName, "_rt_FullFrameFB%d", 2 );
 
-	return NULL;
+	return materials->CreateNamedRenderTargetTextureEx2(
+		textureName,
+		1, 1, RT_SIZE_FULL_FRAME_BUFFER, IMAGE_FORMAT_A2R10G10B10, 
+		MATERIAL_RT_DEPTH_SHARED, 
+		TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT,
+		CREATERENDERTARGETFLAGS_HDR );
 }
 
 
@@ -1206,10 +1234,18 @@ void InitWellKnownRenderTargets( void )
 
 		// Used in Bloom effects
 		g_QuarterSizedFBTexture0.Init( CreateQuarterSizedFBTexture( 0, 0 ) );
-		if( IsX360() )
-			materials->AddTextureAlias( "_rt_SmallFB1", "_rt_SmallFB0" ); //an alias is good enough on the 360 since we don't have a texture lock problem during post processing
-		else
-			g_QuarterSizedFBTexture1.Init( CreateQuarterSizedFBTexture( 1, 0 ) );			
+		g_HalfSizedFBTexture0.Init( CreateSmallFBTexture( "_rt_Small2FB%d", 0, RT_SIZE_HALF_FRAME_BUFFER ) );
+		g_QuarterSizedFBTexture2.Init( CreateSmallFBTexture( "_rt_SmallFB%d", 2, RT_SIZE_QUARTER_FRAME_BUFFER ) );
+		g_EighthSizedFBTexture0.Init( CreateSmallFBTexture( "_rt_Small8FB%d", 0, RT_SIZE_EIGHTH_FRAME_BUFFER ) );
+		g_SixteenthSizedFBTexture0.Init( CreateSmallFBTexture( "_rt_Small16FB%d", 0, RT_SIZE_SIXTEENTH_FRAME_BUFFER ) );
+		g_ThirtySecondSizedFBTexture0.Init( CreateSmallFBTexture( "_rt_Small32FB%d", 0, RT_SIZE_THIRTYSECOND_FRAME_BUFFER ) );
+
+		g_QuarterSizedFBTexture1.Init( CreateQuarterSizedFBTexture( 1, 0 ) );
+		g_HalfSizedFBTexture1.Init( CreateSmallFBTexture( "_rt_Small2FB%d", 1, RT_SIZE_HALF_FRAME_BUFFER ) );
+		g_QuarterSizedFBTexture3.Init( CreateSmallFBTexture( "_rt_SmallFB%d", 3, RT_SIZE_QUARTER_FRAME_BUFFER ) );
+		g_EighthSizedFBTexture1.Init( CreateSmallFBTexture( "_rt_Small8FB%d", 1, RT_SIZE_EIGHTH_FRAME_BUFFER ) );
+		g_SixteenthSizedFBTexture1.Init( CreateSmallFBTexture( "_rt_Small16FB%d", 1, RT_SIZE_SIXTEENTH_FRAME_BUFFER ) );
+		g_ThirtySecondSizedFBTexture1.Init( CreateSmallFBTexture( "_rt_Small32FB%d", 1, RT_SIZE_THIRTYSECOND_FRAME_BUFFER ) );
 	}
 
 	if ( IsPC() )
@@ -1221,14 +1257,9 @@ void InitWellKnownRenderTargets( void )
 
 	g_FullFrameFBTexture0.Init( CreateFullFrameFBTexture( 0 ) );
 	g_FullFrameFBTexture1.Init( CreateFullFrameFBTexture( 1 ) );
-
-	if ( IsX360() )
-	{
-		g_FullFrameFBTexture2.Init( CreateFullFrameFBTexture( 2, CREATERENDERTARGETFLAGS_TEMP ) );
-	}
+	g_FullFrameFBTexture2.Init( CreateFullFrameFB10BitTexture() );
 
 	g_FullFrameDepth.Init( CreateFullFrameDepthTexture() );
-	g_ResolvedFullFrameDepth.Init( CreateResolvedFullFrameDepthTexture() );
 
 	// if we're in stereo mode init a render target for VGUI
 	if( UseVR() )
@@ -1248,6 +1279,7 @@ void InitWellKnownRenderTargets( void )
 		g_WaterReflectionTexture.Init( CreateWaterReflectionTexture() );
 		g_WaterRefractionTexture.Init( CreateWaterRefractionTexture() );
 		g_CameraTexture.Init( CreateCameraTexture() );
+		g_CameraTexture2.Init( CreateCameraTexture() );
 	}
 
 	// End block in which all render targets should be allocated (kicking off an Alt-Tab type behavior)
@@ -1281,22 +1313,23 @@ void ShutdownWellKnownRenderTargets( void )
 	g_PowerOfTwoFBTexture.Shutdown();
 	g_BuildCubemaps16BitTexture.Shutdown();
 		
+	g_HalfSizedFBTexture0.Shutdown();
 	g_QuarterSizedFBTexture0.Shutdown();
-	
-	if( IsX360() )
-		materials->RemoveTextureAlias( "_rt_SmallFB1" );
-	else
-		g_QuarterSizedFBTexture1.Shutdown();
+	g_QuarterSizedFBTexture2.Shutdown();
+	g_EighthSizedFBTexture0.Shutdown();
+	g_SixteenthSizedFBTexture0.Shutdown();
+
+	g_HalfSizedFBTexture1.Shutdown();
+	g_QuarterSizedFBTexture1.Shutdown();
+	g_QuarterSizedFBTexture3.Shutdown();
+	g_EighthSizedFBTexture1.Shutdown();
+	g_SixteenthSizedFBTexture1.Shutdown();
 	
 	g_TeenyFBTexture0.Shutdown();
 	g_TeenyFBTexture1.Shutdown();
 	g_TeenyFBTexture2.Shutdown();
 	g_FullFrameFBTexture0.Shutdown();
 	g_FullFrameFBTexture1.Shutdown();
-	if ( IsX360() )
-	{
-		g_FullFrameFBTexture2.Shutdown();
-	}
 	CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
 	pRenderContext->SetNonInteractiveTempFullscreenBuffer( NULL, MATERIAL_NON_INTERACTIVE_MODE_LEVEL_LOAD );
 
@@ -1320,6 +1353,7 @@ void ShutdownWellKnownRenderTargets( void )
 		g_WaterReflectionTexture.Shutdown();
 		g_WaterRefractionTexture.Shutdown();
 		g_CameraTexture.Shutdown();
+		g_CameraTexture2.Shutdown();
 	}
 #endif
 }
@@ -1378,6 +1412,9 @@ static void InitDebugMaterials( void )
 		pVMTKeyValues->SetInt( "$no_fullbright", 1 );
 		pVMTKeyValues->SetInt( "$alphatest", 0 );
 		pVMTKeyValues->SetInt( "$nocull", 0 );
+		pVMTKeyValues->SetInt( "$WRITE_PIXEL", 0 );
+		pVMTKeyValues->SetInt( "$SHADOW_MODE", 1 );
+		pVMTKeyValues->SetInt( "$PROP_MODE", 0 );
 		g_pMaterialDepthWrite[0][0] = g_pMaterialSystem->FindProceduralMaterial( "__DepthWrite00", TEXTURE_GROUP_OTHER, pVMTKeyValues );
 		g_pMaterialDepthWrite[0][0]->IncrementReferenceCount();
 
@@ -1385,6 +1422,9 @@ static void InitDebugMaterials( void )
 		pVMTKeyValues->SetInt( "$no_fullbright", 1 );
 		pVMTKeyValues->SetInt( "$alphatest", 0 );
 		pVMTKeyValues->SetInt( "$nocull", 1 );
+		pVMTKeyValues->SetInt( "$WRITE_PIXEL", 0 );
+		pVMTKeyValues->SetInt( "$SHADOW_MODE", 1 );
+		pVMTKeyValues->SetInt( "$PROP_MODE", 0 );
 		g_pMaterialDepthWrite[0][1] = g_pMaterialSystem->FindProceduralMaterial( "__DepthWrite01", TEXTURE_GROUP_OTHER, pVMTKeyValues );
 		g_pMaterialDepthWrite[0][1]->IncrementReferenceCount();
 
@@ -1392,6 +1432,9 @@ static void InitDebugMaterials( void )
 		pVMTKeyValues->SetInt( "$no_fullbright", 1 );
 		pVMTKeyValues->SetInt( "$alphatest", 1 );
 		pVMTKeyValues->SetInt( "$nocull", 0 );
+		pVMTKeyValues->SetInt( "$WRITE_PIXEL", 0 );
+		pVMTKeyValues->SetInt( "$SHADOW_MODE", 1 );
+		pVMTKeyValues->SetInt( "$PROP_MODE", 0 );
 		g_pMaterialDepthWrite[1][0] = g_pMaterialSystem->FindProceduralMaterial( "__DepthWrite10", TEXTURE_GROUP_OTHER, pVMTKeyValues );
 		g_pMaterialDepthWrite[1][0]->IncrementReferenceCount();
 
@@ -1399,6 +1442,9 @@ static void InitDebugMaterials( void )
 		pVMTKeyValues->SetInt( "$no_fullbright", 1 );
 		pVMTKeyValues->SetInt( "$alphatest", 1 );
 		pVMTKeyValues->SetInt( "$nocull", 1 );
+		pVMTKeyValues->SetInt( "$WRITE_PIXEL", 0 );
+		pVMTKeyValues->SetInt( "$SHADOW_MODE", 1 );
+		pVMTKeyValues->SetInt( "$PROP_MODE", 0 );
 		g_pMaterialDepthWrite[1][1] = g_pMaterialSystem->FindProceduralMaterial( "__DepthWrite11", TEXTURE_GROUP_OTHER, pVMTKeyValues );
 		g_pMaterialDepthWrite[1][1]->IncrementReferenceCount();
 
@@ -1406,15 +1452,19 @@ static void InitDebugMaterials( void )
 		pVMTKeyValues->SetInt( "$no_fullbright", 1 );
 		pVMTKeyValues->SetInt( "$alphatest", 0 );
 		pVMTKeyValues->SetInt( "$nocull", 0 );
-		pVMTKeyValues->SetInt( "$color_depth", 1 );
-		g_pMaterialSSAODepthWrite[0][0] = g_pMaterialSystem->FindProceduralMaterial( "__ColorDepthWrite00", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+		pVMTKeyValues->SetInt( "$WRITE_PIXEL", 1 );
+		pVMTKeyValues->SetInt( "$SHADOW_MODE", 1 );
+		pVMTKeyValues->SetInt( "$PROP_MODE", 0 );
+		g_pMaterialSSAODepthWrite[0][0] = g_pMaterialSystem->FindProceduralMaterial( "_ColorDepthWrite00", TEXTURE_GROUP_OTHER, pVMTKeyValues );
 		g_pMaterialSSAODepthWrite[0][0]->IncrementReferenceCount();
 
 		pVMTKeyValues = new KeyValues( "DepthWrite" );
 		pVMTKeyValues->SetInt( "$no_fullbright", 1 );
 		pVMTKeyValues->SetInt( "$alphatest", 0 );
 		pVMTKeyValues->SetInt( "$nocull", 1 );
-		pVMTKeyValues->SetInt( "$color_depth", 1 );
+		pVMTKeyValues->SetInt( "$WRITE_PIXEL", 1 );
+		pVMTKeyValues->SetInt( "$SHADOW_MODE", 1 );
+		pVMTKeyValues->SetInt( "$PROP_MODE", 0 );
 		g_pMaterialSSAODepthWrite[0][1] = g_pMaterialSystem->FindProceduralMaterial( "__ColorDepthWrite01", TEXTURE_GROUP_OTHER, pVMTKeyValues );
 		g_pMaterialSSAODepthWrite[0][1]->IncrementReferenceCount();
 
@@ -1422,7 +1472,9 @@ static void InitDebugMaterials( void )
 		pVMTKeyValues->SetInt( "$no_fullbright", 1 );
 		pVMTKeyValues->SetInt( "$alphatest", 1 );
 		pVMTKeyValues->SetInt( "$nocull", 0 );
-		pVMTKeyValues->SetInt( "$color_depth", 1 );
+		pVMTKeyValues->SetInt( "$WRITE_PIXEL", 1 );
+		pVMTKeyValues->SetInt( "$SHADOW_MODE", 1 );
+		pVMTKeyValues->SetInt( "$PROP_MODE", 0 );
 		g_pMaterialSSAODepthWrite[1][0] = g_pMaterialSystem->FindProceduralMaterial( "__ColorDepthWrite10", TEXTURE_GROUP_OTHER, pVMTKeyValues );
 		g_pMaterialSSAODepthWrite[1][0]->IncrementReferenceCount();
 
@@ -1430,14 +1482,102 @@ static void InitDebugMaterials( void )
 		pVMTKeyValues->SetInt( "$no_fullbright", 1 );
 		pVMTKeyValues->SetInt( "$alphatest", 1 );
 		pVMTKeyValues->SetInt( "$nocull", 1 );
-		pVMTKeyValues->SetInt( "$color_depth", 1 );
+		pVMTKeyValues->SetInt( "$WRITE_PIXEL", 1 );
+		pVMTKeyValues->SetInt( "$SHADOW_MODE", 1 );
+		pVMTKeyValues->SetInt( "$PROP_MODE", 0 );
 		g_pMaterialSSAODepthWrite[1][1] = g_pMaterialSystem->FindProceduralMaterial( "__ColorDepthWrite11", TEXTURE_GROUP_OTHER, pVMTKeyValues );
 		g_pMaterialSSAODepthWrite[1][1]->IncrementReferenceCount();
+
+		pVMTKeyValues = new KeyValues( "GBFast" );
+		pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+		pVMTKeyValues->SetInt( "$alphatest", 0 );
+		pVMTKeyValues->SetInt( "$nocull", 0 );
+		pVMTKeyValues->SetInt( "$GBUFFER_MODE", 0 );
+		pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+		pVMTKeyValues->SetInt( "$PROP_MODE", 0 );
+		g_pMaterialGBufferFast[0][0] = g_pMaterialSystem->FindProceduralMaterial( "__GBufferFast_Brush00", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+		g_pMaterialGBufferFast[0][0]->IncrementReferenceCount();
+
+		pVMTKeyValues = new KeyValues( "GBFast" );
+		pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+		pVMTKeyValues->SetInt( "$alphatest", 0 );
+		pVMTKeyValues->SetInt( "$nocull", 1 );
+		pVMTKeyValues->SetInt( "$GBUFFER_MODE", 0 );
+		pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+		pVMTKeyValues->SetInt( "$PROP_MODE", 0 );
+		g_pMaterialGBufferFast[0][1] = g_pMaterialSystem->FindProceduralMaterial( "__GBufferFast_Brush01", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+		g_pMaterialGBufferFast[0][1]->IncrementReferenceCount();
+
+		pVMTKeyValues = new KeyValues( "GBFast" );
+		pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+		pVMTKeyValues->SetInt( "$alphatest", 1 );
+		pVMTKeyValues->SetInt( "$nocull", 0 );
+		pVMTKeyValues->SetInt( "$GBUFFER_MODE", 0 );
+		pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+		pVMTKeyValues->SetInt( "$PROP_MODE", 0 );
+		g_pMaterialGBufferFast[1][0] = g_pMaterialSystem->FindProceduralMaterial( "__GBufferFast_Brush10", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+		g_pMaterialGBufferFast[1][0]->IncrementReferenceCount();
+
+		pVMTKeyValues = new KeyValues( "GBFast" );
+		pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+		pVMTKeyValues->SetInt( "$alphatest", 1 );
+		pVMTKeyValues->SetInt( "$nocull", 1 );
+		pVMTKeyValues->SetInt( "$GBUFFER_MODE", 0 );
+		pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+		pVMTKeyValues->SetInt( "$PROP_MODE", 0 );
+		g_pMaterialGBufferFast[1][1] = g_pMaterialSystem->FindProceduralMaterial( "__GBufferFast_Brush11", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+		g_pMaterialGBufferFast[1][1]->IncrementReferenceCount();
+
+		pVMTKeyValues = new KeyValues( "GBFast" );
+		pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+		pVMTKeyValues->SetInt( "$alphatest", 0 );
+		pVMTKeyValues->SetInt( "$nocull", 0 );
+		pVMTKeyValues->SetInt( "$GBUFFER_MODE", 1 );
+		pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+		pVMTKeyValues->SetInt( "$PROP_MODE", 0 );
+		pVMTKeyValues->SetString( "$BUMPMAP_DEFAULT", "dev/devNormalMap" );
+		g_pMaterialGBufferFast2[0][0] = g_pMaterialSystem->FindProceduralMaterial( "__GBufferFast2_Brush00", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+		g_pMaterialGBufferFast2[0][0]->IncrementReferenceCount();
+
+		pVMTKeyValues = new KeyValues( "GBFast" );
+		pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+		pVMTKeyValues->SetInt( "$alphatest", 0 );
+		pVMTKeyValues->SetInt( "$nocull", 1 );
+		pVMTKeyValues->SetInt( "$GBUFFER_MODE", 1 );
+		pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+		pVMTKeyValues->SetInt( "$PROP_MODE", 0 );
+		pVMTKeyValues->SetString( "$BUMPMAP_DEFAULT", "dev/devNormalMap" );
+		g_pMaterialGBufferFast2[0][1] = g_pMaterialSystem->FindProceduralMaterial( "__GBufferFast2_Brush01", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+		g_pMaterialGBufferFast2[0][1]->IncrementReferenceCount();
+
+		pVMTKeyValues = new KeyValues( "GBFast" );
+		pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+		pVMTKeyValues->SetInt( "$alphatest", 1 );
+		pVMTKeyValues->SetInt( "$nocull", 0 );
+		pVMTKeyValues->SetInt( "$GBUFFER_MODE", 1 );
+		pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+		pVMTKeyValues->SetInt( "$PROP_MODE", 0 );
+		pVMTKeyValues->SetString( "$BUMPMAP_DEFAULT", "dev/devNormalMap" );
+		g_pMaterialGBufferFast2[1][0] = g_pMaterialSystem->FindProceduralMaterial( "__GBufferFast2_Brush10", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+		g_pMaterialGBufferFast2[1][0]->IncrementReferenceCount();
+
+		pVMTKeyValues = new KeyValues( "GBFast" );
+		pVMTKeyValues->SetInt( "$no_fullbright", 1 );
+		pVMTKeyValues->SetInt( "$alphatest", 1 );
+		pVMTKeyValues->SetInt( "$nocull", 1 );
+		pVMTKeyValues->SetInt( "$GBUFFER_MODE", 1 );
+		pVMTKeyValues->SetInt( "$SHADOW_MODE", 0 );
+		pVMTKeyValues->SetInt( "$PROP_MODE", 0 );
+		pVMTKeyValues->SetString( "$BUMPMAP_DEFAULT", "dev/devNormalMap" );
+		g_pMaterialGBufferFast2[1][1] = g_pMaterialSystem->FindProceduralMaterial( "__GBufferFast2_Brush11", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+		g_pMaterialGBufferFast2[1][1]->IncrementReferenceCount();
 	}
 	else
 	{
 		g_pMaterialDepthWrite[0][0] = g_pMaterialDepthWrite[0][1] = g_pMaterialDepthWrite[1][0] = g_pMaterialDepthWrite[1][1] = NULL;
 		g_pMaterialSSAODepthWrite[0][0] = g_pMaterialSSAODepthWrite[0][1] = g_pMaterialSSAODepthWrite[1][0] = g_pMaterialSSAODepthWrite[1][1] = NULL;
+		g_pMaterialGBufferFast[0][0] = g_pMaterialGBufferFast[0][1] = g_pMaterialGBufferFast[1][0] = g_pMaterialGBufferFast[1][1] = NULL;
+		g_pMaterialGBufferFast2[0][0] = g_pMaterialGBufferFast2[0][1] = g_pMaterialGBufferFast2[1][0] = g_pMaterialGBufferFast2[1][1] = NULL;
 	}
 #endif
 }
@@ -1495,6 +1635,18 @@ static void ShutdownDebugMaterials( void )
 					g_pMaterialSSAODepthWrite[i][j]->DecrementReferenceCount();
 				}
 				g_pMaterialSSAODepthWrite[i][j] = NULL;
+
+				if( g_pMaterialGBufferFast[i][j] )
+				{
+					g_pMaterialGBufferFast[i][j]->DecrementReferenceCount();
+				}
+				g_pMaterialGBufferFast[i][j] = NULL;
+
+				if( g_pMaterialGBufferFast2[i][j] )
+				{
+					g_pMaterialGBufferFast2[i][j]->DecrementReferenceCount();
+				}
+				g_pMaterialGBufferFast2[i][j] = NULL;
 			}
 		}
 	}

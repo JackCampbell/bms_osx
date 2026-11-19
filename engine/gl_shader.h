@@ -58,6 +58,8 @@ extern	IMaterial*	g_pMaterialAmbientCube;
 extern	IMaterial*	g_pMaterialDebugFlat;
 extern	IMaterial*	g_pMaterialDepthWrite[2][2];
 extern	IMaterial*	g_pMaterialSSAODepthWrite[2][2];
+extern	IMaterial*	g_pMaterialGBufferFast[2][2];
+extern	IMaterial*	g_pMaterialGBufferFast2[2][2];
 
 extern	ConVar	r_norefresh;
 extern  ConVar	r_lightmapcolorscale;

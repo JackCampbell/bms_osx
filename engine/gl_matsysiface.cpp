@@ -70,6 +70,8 @@ IMaterial*	g_pMaterialAmbientCube;
 IMaterial*	g_pMaterialDebugFlat;
 IMaterial*	g_pMaterialDepthWrite[2][2];
 IMaterial*	g_pMaterialSSAODepthWrite[2][2];
+IMaterial*	g_pMaterialGBufferFast[2][2];
+IMaterial*	g_pMaterialGBufferFast2[2][2];
 
 #ifdef NEWMESH
 CUtlVector<IVertexBuffer *> g_WorldStaticMeshes;  // fixme - rename to g_WorldStaticVertexBuffers
