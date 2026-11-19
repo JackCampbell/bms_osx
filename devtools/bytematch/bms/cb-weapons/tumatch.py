@@ -54,6 +54,8 @@ MOVE = {
         'game/shared/bms/bms_gib_manager_shared.cpp',
     'CBMS_AmbientGeneric::': 'game/server/bms/bm_ambient_generic.cpp',
     'CEntityFactory<CBMS_AmbientGeneric>::': 'game/server/bms/bm_ambient_generic.cpp',
+    'CVoiceGameMgrHelper::': 'game/server/bms/bm_voicemanager.cpp',
+    'IVoiceGameMgrHelper::': 'game/server/bms/bm_voicemanager.cpp',
 }
 
 
