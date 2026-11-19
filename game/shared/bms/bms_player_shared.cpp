@@ -16,9 +16,14 @@
 #include "prediction.h"
 #include "datacache/imdlcache.h"
 #include "bm_mp_teamplay_gamerules.h"
+#include "iviewrender.h"
+#include "ivieweffects.h"
 
 extern ConVar sv_always_run;
+extern ConVar bm_avoidteammates;
+extern ConVar sv_rollspeed;
 #else
+#line 22
 #include "bms_player.h"
 #include "bms_viewmodel.h"
 #include "bm_playeranimstate.h"
@@ -197,6 +202,8 @@ int CBlackMesaPlayer::FlashlightIsOn( void )
 	return IsEffectActive( EF_DIMLIGHT );
 }
 
+#endif // !CLIENT_DLL
+#line 190
 void CBlackMesaPlayer::GetAimAngles( QAngle &angles )
 {
 	angles = EyeAngles();
@@ -212,6 +219,8 @@ void CBlackMesaPlayer::UpdateStepSound( surfacedata_t *psurface, const Vector &v
 	BaseClass::UpdateStepSound( psurface, vecOrigin, vecVelocity );
 }
 
+#ifndef CLIENT_DLL
+#line 205
 surfacedata_t *CBlackMesaPlayer::GetLadderSurface( const Vector &origin )
 {
 	CBaseEntity *pLadder = m_hLadder.Get();
@@ -233,15 +242,70 @@ void CBlackMesaPlayer::FireBullets( const FireBulletsInfo_t &info )
 	lagcompensation->FinishLagCompensation( this );
 }
 
+#endif // !CLIENT_DLL
+#line 226
 void CBlackMesaPlayer::CalcViewRoll( QAngle& eyeAngles )
 {
 	if ( GetMoveType() == MOVETYPE_NOCLIP )
 		return;
 
-	float side = CalcRoll( eyeAngles, GetAbsVelocity(), m_flViewRoll, sv_rollspeed.GetFloat() );
+	float flViewRoll = m_flViewRoll;
+	float side = CalcRoll( eyeAngles, GetAbsVelocity(), flViewRoll, sv_rollspeed.GetFloat() );
 	eyeAngles[ROLL] += side;
 }
 
+#ifdef CLIENT_DLL
+void CBlackMesaPlayer::CalcPlayerView( Vector& eyeOrigin, QAngle& eyeAngles, float& fov )
+{
+	if ( !IsAlive() && m_hDeathCamera.Get() )
+	{
+		eyeOrigin = m_hDeathCamera->WorldSpaceCenter();
+		eyeAngles = m_hDeathCamera->GetAbsAngles();
+		return;
+	}
+
+	if ( !prediction->InPrediction() )
+	{
+		view->DriftPitch();
+	}
+
+	VectorCopy( EyePosition(), eyeOrigin );
+	VectorCopy( EyeAngles(), eyeAngles );
+
+	if ( !prediction->InPrediction() )
+	{
+		SmoothViewOnStairs( eyeOrigin );
+	}
+
+	QAngle angRecoil = eyeAngles;
+
+	CalcViewRoll( eyeAngles );
+
+	eyeAngles += m_Local.m_vecPunchAngle;
+	eyeAngles += m_recoilPunchAngles;
+
+	if ( fabs( m_recoilPositionOffset->LengthSqr() ) > 0.001f )
+	{
+		Vector vecForward, vecRight, vecUp;
+		AngleVectors( angRecoil, &vecForward, &vecRight, &vecUp );
+		eyeOrigin += vecForward * m_recoilPositionOffset.GetX() + vecRight * m_recoilPositionOffset.GetY() + vecUp * m_recoilPositionOffset.GetZ();
+	}
+
+	if ( !prediction->InPrediction() )
+	{
+		vieweffects->CalcShake();
+		vieweffects->ApplyShake( eyeOrigin, eyeAngles, 1.0 );
+	}
+
+	Vector vSmoothOffset;
+	GetPredictionErrorSmoothingVector( vSmoothOffset );
+	eyeOrigin += vSmoothOffset;
+	m_flObserverChaseDistance = 0.0;
+
+	fov = GetFOV();
+}
+#else
+#line 235
 void CBlackMesaPlayer::CalcPlayerView( Vector& eyeOrigin, QAngle& eyeAngles, float& fov )
 {
 	CBaseEntity *pDeathCamera = m_hDeathCamera.Get();
@@ -274,6 +338,8 @@ void CBlackMesaPlayer::UpdateCollisionBounds( void )
 	SetCollisionBounds( GetPlayerMins(), GetPlayerMaxs() );
 }
 
+#endif // !CLIENT_DLL
+#line 267
 bool CBlackMesaPlayer::ShouldCollide( int collisionGroup, int contentsMask ) const
 {
 	if ( collisionGroup == COLLISION_GROUP_PLAYER_MOVEMENT && bm_avoidteammates.GetBool() )
@@ -294,6 +360,8 @@ bool CBlackMesaPlayer::ShouldCollide( int collisionGroup, int contentsMask ) con
 	return BaseClass::ShouldCollide( collisionGroup, contentsMask );
 }
 
+#ifndef CLIENT_DLL
+#line 287
 Activity CBlackMesaPlayer::TranslateActivity( Activity baseAct, bool *pRequired )
 {
 	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
@@ -346,6 +414,8 @@ bool CBlackMesaPlayer::FlashlightTurnOn( bool playSound )
 	return true;
 }
 
+#endif // !CLIENT_DLL
+#line 339
 void CBlackMesaPlayer::ExitLadder()
 {
 	if ( GetMoveType() == MOVETYPE_LADDER )
@@ -358,6 +428,8 @@ void CBlackMesaPlayer::ExitLadder()
 	}
 }
 
+#ifndef CLIENT_DLL
+#line 351
 void CBlackMesaPlayer::FlashlightTurnOff( bool playSound )
 {
 	if ( !IsEffectActive( EF_DIMLIGHT ) )
@@ -424,6 +496,8 @@ void CBlackMesaPlayer::ItemPostFrame( void )
 	BaseClass::ItemPostFrame();
 }
 
+#endif // !CLIENT_DLL
+#line 417
 void CBlackMesaPlayer::SharedSpawn()
 {
 	m_angEyeAngles = EyeAngles();
@@ -435,6 +509,8 @@ void CBlackMesaPlayer::SharedSpawn()
 	m_flSpawnTime = gpGlobals->curtime;
 }
 
+#ifndef CLIENT_DLL
+#line 428
 void TE_PlayerAnimEvent( CBasePlayer *pPlayer, PlayerAnimEvent_t event, int nData )
 {
 	CPVSFilter filter( (const Vector&)pPlayer->EyePosition() );
@@ -740,14 +816,26 @@ void CBlackMesaPlayer::SimulateRecoil( void )
 			m_recoilPositionOffset.Set( i, 0.0f );
 	}
 }
-#ifndef CLIENT_DLL
+#line 703
 void CBlackMesaPlayer::ClearRecoil( bool bClearPunch )
 {
 	m_recoilPunchAngles.Init();
 	m_recoilPositionOffset.Init();
 	m_recoilStartTime = 0.0f;
+#ifdef CLIENT_DLL
+	m_flRecoilSnapTime = 0.0f;
+	m_angRecoilSnap.Init();
+	if ( bClearPunch )
+	{
+		m_iv_recoilPunchAngles.Reset();
+		m_iv_recoilPositionOffset.Reset();
+	}
+#endif
+#line 708
 }
 
+#ifndef CLIENT_DLL
+#line 710
 CBlackMesaPlayer::CBlackMesaPlayer() : BaseClass(),
 	m_bIsWalking( false ),
 	m_flAdmireGlovesAnimTime( 0.0f ),
@@ -981,6 +1069,7 @@ static void RecvProxy_BlackMesaPlayer_OriginZ( const CRecvProxyData *pData, void
 IMPLEMENT_CLIENTCLASS( C_BlackMesaPlayer, DT_BlackMesaPlayer, CBlackMesaPlayer )
 
 LINK_ENTITY_TO_CLASS( player, C_BlackMesaPlayer );
+PRECACHE_REGISTER( player );
 
 BEGIN_RECV_TABLE_NOBASE( C_BlackMesaPlayer, DT_BlackMesaLocalPlayerExclusive )
 	RecvPropVectorXY( RECVINFO_NAME( m_vecNetworkOrigin, m_vecOrigin ), 0, RecvProxy_BlackMesaPlayer_OriginXY ),
@@ -1051,6 +1140,9 @@ BEGIN_PREDICTION_DATA( C_BlackMesaPlayer )
 	DEFINE_PRED_FIELD_TOL( m_recoilStartTime, FIELD_FLOAT, FTYPEDESC_INSENDTABLE, 0.001f ),
 END_PREDICTION_DATA()
 
+BEGIN_DATADESC( C_BlackMesaPlayer )
+END_DATADESC()
+
 C_BlackMesaPlayer::C_BlackMesaPlayer() :
 	m_flSpeedMod( cl_forwardspeed.GetFloat() ),
 	m_flExitSpeedMod( 0.0f ),
@@ -1075,17 +1167,14 @@ C_BlackMesaPlayer::C_BlackMesaPlayer() :
 	UseClientSideAnimation();
 
 	m_angEyeAngles.Init();
-	m_recoilPunchAngles = vec3_angle;
-	m_recoilPositionOffset = vec3_origin;
-	m_recoilStartTime = 0.0f;
-	m_flRecoilSnapTime = 0.0f;
-	m_angRecoilSnap.Init();
+	ClearRecoil( false );
 	m_flSpawnTime = 0;
 	m_flLastTimeHitEnemyPlayer = 0.0f;
 	m_pUnderwaterEffect = NULL;
 	m_flWaterSurfaceZ = 0;
 	m_iOldTeam = 0;
 	m_pFlashlightBeam = NULL;
+	m_hFlashlightEffect = NULL;
 	m_bDuckJumping = false;
 	m_flDuckJumpStartTime = 0.0f;
 	m_flDuckJumpTime = 0.0f;

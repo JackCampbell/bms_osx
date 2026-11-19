@@ -38,6 +38,7 @@ public:
 	DECLARE_CLASS( C_BlackMesaPlayer, C_BasePlayer );
 	DECLARE_CLIENTCLASS();
 	DECLARE_PREDICTABLE();
+	DECLARE_DATADESC();
 
 	C_BlackMesaPlayer();
 	virtual ~C_BlackMesaPlayer();
@@ -62,6 +63,16 @@ public:
 	bool					GetTeamColor( Color &color );
 	void					SimulateSprint( void );
 	void					SimulateRecoil( void );
+	void					ClearRecoil( bool bClearPunch );
+
+	// Shared with CBlackMesaPlayer (bms_player_shared.cpp)
+	virtual void			GetAimAngles( QAngle &angles );
+	virtual bool			ShouldCollide( int collisionGroup, int contentsMask ) const;
+	virtual void			SharedSpawn();
+	virtual void			UpdateStepSound( surfacedata_t *psurface, const Vector &vecOrigin, const Vector &vecVelocity );
+	virtual void			CalcViewRoll( QAngle& eyeAngles );
+	virtual void			ExitLadder();
+	virtual void			CalcPlayerView( Vector& eyeOrigin, QAngle& eyeAngles, float& fov );
 
 	// C_BasePlayer overrides
 	virtual void			TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator );
