@@ -208,7 +208,7 @@ void CNPC_Xontroller::InputTelekinesisTerminateAction( inputdata_t &inputdata )
 {
 	const Task_t *pTask = GetTask();
 	m_bTelekinesisHasRequestedDeferredDrop = false;
-	m_bTelekinesisHasRequestedDeferredDrop = ( pTask->iTask == TASK_XEN_CONTROLLER_ATTACK_OVERLAY_THROW_SELECTED_OBJECTS || pTask->iTask == TASK_XEN_CONTROLLER_ATTACK_OVERLAY_SMASH_SELECTED_OBJECTS );
+	m_bTelekinesisHasRequestedDeferredDrop = ( pTask->iTask == TASK_XEN_CONTROLLER_ATTACK_OVERLAY_THROW_SELECTED_OBJECTS ) ? true : ( pTask->iTask == TASK_XEN_CONTROLLER_ATTACK_OVERLAY_SMASH_SELECTED_OBJECTS );
 }
 
 //-----------------------------------------------------------------------------
@@ -585,6 +585,18 @@ void CNPC_Xontroller::ShootEnergyBall( const char *pszAttachment, int bThunderba
 		value.SetEntity( pEnemy );
 		pDetonator->AcceptInput( "SetTarget", this, this, value, 0 );
 	}
+}
+
+//-----------------------------------------------------------------------------
+bool CNPC_Xontroller::CanTakeOwnershipOverSelectedPawn( CNPC_Xort *pPawn ) const
+{
+	if ( pPawn )
+	{
+		if ( pPawn->IsAlive() && pPawn->GetXortState() != CNPC_Xort::XORT_STATE_POSSESSED )
+			return m_controlledPawnsList.Count() < m_iMindControlMaximumControlledPawns;
+	}
+
+	return false;
 }
 
 //-----------------------------------------------------------------------------
@@ -1375,7 +1387,8 @@ bool CNPC_Xontroller::MindControlSelectPawnsByName( const string_t &strName, CUt
 	if ( strName == NULL_STRING )
 		return false;
 
-	for ( CBaseEntity *pEntity = gEntList.FindEntityByName( NULL, strName, this, pActivator, pCaller ); pEntity; pEntity = gEntList.FindEntityByName( pEntity, strName, this, pActivator, pCaller ) )
+	CBaseEntity *pEntity = NULL;
+	while ( ( pEntity = gEntList.FindEntityByName( pEntity, strName, this, pActivator, pCaller ) ) != NULL )
 	{
 		CNPC_Xort *pPawn = dynamic_cast<CNPC_Xort *>( pEntity );
 		if ( pPawn )
@@ -1407,7 +1420,8 @@ bool CNPC_Xontroller::TelekinesisSelectObjectsByName( const string_t &strName, C
 	if ( strName == NULL_STRING )
 		return false;
 
-	for ( CBaseEntity *pEntity = gEntList.FindEntityByName( NULL, strName, this, pActivator, pCaller ); pEntity; pEntity = gEntList.FindEntityByName( pEntity, strName, this, pActivator, pCaller ) )
+	CBaseEntity *pEntity = NULL;
+	while ( ( pEntity = gEntList.FindEntityByName( pEntity, strName, this, pActivator, pCaller ) ) != NULL )
 	{
 		if ( pEntity->GetMoveType() == MOVETYPE_VPHYSICS && pEntity->VPhysicsGetObject() )
 		{
