@@ -1125,13 +1125,12 @@ static inline double GetProportionalScale( int nProportionalMode, int rootTall )
 {
 	double flTall = rootTall;
 	double scale = 0.0;
-	if ( nProportionalMode == 0 )
+	switch ( nProportionalMode )
 	{
-		scale = flTall * 0.00208333333;
-	}
-	else if ( nProportionalMode == 1 )
-	{
-		scale = flTall * 0.00092592592;
+	case 0:
+		scale = flTall * 0.00208333333; break;
+	case 1:
+		scale = flTall * 0.00092592592; break;
 	}
 	return scale;
 }
