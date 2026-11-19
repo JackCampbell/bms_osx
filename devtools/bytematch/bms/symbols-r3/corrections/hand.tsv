@@ -1,0 +1,66 @@
+# Hand-reported name-map corrections (briefs/symbols-corrections.md and lane reports).
+# module	address	name ('-' = the published label is wrong and the right name is not a symbol of ours)	source
+client	0x708930	-	symbols-corrections.md (bms-ccl-world-b 40c70072, bms-client-r2): Black Mesa depth-texture call at IViewRender slot 34, not GetReplayScreenshotSystem
+client	0x689e80	-	symbols-corrections.md (bms-ccl-world-b): "DefLights UpdatePerFrame" timer, not CViewRender::PerformScreenSpaceEffects
+client	0x5306c0	-	lane-ccl-world-b.md: 341 B new-lights helper, not the C_BaseCombatCharacter ctor
+engine	0x5341f0	_ZL18gameui_allowescapeRK8CCommand	symbols-corrections.md (bms-engine-r3 25482a1a)
+engine	0x534130	_ZL20gameui_preventescapeRK8CCommand	symbols-corrections.md (bms-engine-r3 25482a1a)
+engine	0x2d3bd0	_ZN24CBlackMesaWorkshopClient10MountAddonEjPKcy	lane-engine-r3.md: CBlackMesaWorkshopClient MountAddon, not Sys_TryInitSteamInfo.constprop.75
+stdshader_dx9	0x2b3b0	-	symbols-corrections.md (bms-render-r2 143f36f5): out-of-line __static_initialization_and_destruction_0 body, not _GLOBAL__sub_I_lightmappedgeneric_dx9.cpp (named in render-stdshader_dx9.fix)
+stdshader_dx9	0x2e150	-	symbols-corrections.md (bms-render-r2 143f36f5): same for lightmapped_4wayblend (named in render-stdshader_dx9.fix)
+stdshader_dx9	0x8b7c0	-	symbols-corrections.md (bms-render-r2 round 2b): a gbeyes G-buffer function, not DrawVertexLitGeneric_DX9_Internal
+# Added after the 02:09 snapshot (symbols-corrections.md "(r3)" rows; render's entries come with its fix files at 64706743)
+client	0x28bda0	_ZN17C_BlackMesaPlayer21GetBlackMesaViewModelEi	symbols-corrections.md (bms-ccl-world-a-r2 72edac62): client name, not the server's CBlackMesaPlayer
+client	0x3b0150	_ZN17C_BlackMesaPlayer8TestMoveERK6VectorffS2_S2_	symbols-corrections.md (bms-ccl-world-a-r2 72edac62): vtable slot 420
+GameUI	0x21a770	_ZN20MouseKeyboardOptions12ResetOptionsEv	symbols-corrections.md (bms-gameui-basemod 5f60c5b0): r3 had Reset/DefaultOptions swapped
+GameUI	0x21ab30	_ZN20MouseKeyboardOptions14DefaultOptionsEv	symbols-corrections.md (bms-gameui-basemod 5f60c5b0): r3 had Reset/DefaultOptions swapped
+client	0x818e70	_Z19GetParticleManifestR10CUtlVectorI10CUtlString10CUtlMemoryIS0_iEEPKc	symbols-corrections.md (bms-tier-r3 f36a55fa): two-argument GetParticleManifest
+client	0x704650	_ZN16CRendering3dView9DrawWorldEP17IMatRenderContextf	symbols-corrections.md (bms-client-r2 f8abc8ca): CS:GO render-context signature
+client	0x704b10	_ZN16CRendering3dView28DrawTranslucentWorldInLeavesEP17IMatRenderContextb	symbols-corrections.md (bms-client-r2 f8abc8ca): CS:GO render-context signature
+client	0x704cc0	_ZN16CRendering3dView42DrawTranslucentWorldAndDetailPropsInLeavesEP17IMatRenderContextiiiRiPtb	symbols-corrections.md (bms-client-r2 f8abc8ca): CS:GO render-context signature
+client	0x46b4b0	_ZN17CClientEntityList16SetDeferDeletionEb	symbols-corrections.md (bms-client-r2 f8abc8ca, 1526dee8)
+client	0x46b550	_ZN17CClientEntityList17ProcessDeleteListEv	symbols-corrections.md (bms-client-r2 1526dee8): SetDeferDeletion's flush helper (name provisional per lane-client.md)
+client	0x706960	_Z22DrawingShadowDepthViewv	symbols-corrections.md (bms-client-r2 f8abc8ca)
+client	0x7049b0	_ZN16CRendering3dView18DrawDeferredLightsEv	symbols-corrections.md (bms-client-r2 f8abc8ca)
+client	0x26bd90	_ZN12C_BaseEntity20PhysicsTouchTriggersEPK6Vector	symbols-corrections.md (bms-client-r2 fb3265a6)
+client	0x2ce060	_ZN17C_Weapon_Crossbow26UpdateBoltAdvancePoseParamEv	symbols-corrections.md (bms-ccl-npc-weapons 8bdb320b)
+client	0x280c00	_ZN25CBlackMesaPlayerAnimState18DebugShowAnimStateEi	symbols-corrections.md (bms-ccl-world-a-r2 0efde0ef)
+client	0x282480	_ZN25CBlackMesaPlayerAnimState19ComputeMainSequenceEv	symbols-corrections.md (bms-ccl-world-a-r2 0efde0ef)
+client	0x280be0	_ZN25CBlackMesaPlayerAnimState17DebugShowActivityE8Activity	symbols-corrections.md (bms-ccl-world-a-r2 0efde0ef): empty
+client	0x280bf0	_ZN25CBlackMesaPlayerAnimState15DebugShowEyeYawEv	symbols-corrections.md (bms-ccl-world-a-r2 0efde0ef): empty
+client	0x3b6bd0	_Z22GetCharacterFlexConVari	symbols-corrections.md (bms-ccl-world-a-r2 0efde0ef)
+client	0x3b3c60	_ZN17C_BlackMesaPlayer34PerformClientSideObstacleAvoidanceEP8CUserCmd	symbols-corrections.md (bms-ccl-world-a-r2 0efde0ef)
+libtogl	0x22490	-	symbols-corrections.md (bms-render-r2 4e855275): Handle_BREAKC label (cref-unique-string 0.82) is 5642 B vs our 443 B; probably a caller that inlines it
+libtogl	0x12a00	-	symbols-corrections.md (bms-render-r2 4e855275): SetProgramPair label (cref-unique-string 0.82) is 4054 B vs our 547 B; probably a caller that inlines it
+# Found by the literal and target checks (strict.py mapcheck): our function passes every check (masked bytes, call/data targets, strings and constants) at the address below and not at its old label
+client	0x5b9ec0	_ZN12CClientTools12GetClassnameEj	strict.py mapcheck (session 4): swapped with GetModelName (call target C_BaseEntity::GetClassname)
+client	0x5b9fb0	_ZN12CClientTools12GetModelNameEj	strict.py mapcheck (session 4): swapped with GetClassname (call target C_BaseEntity::GetModelName)
+client	0x5d2280	_ZN18CExplosionParticle14UpdateVelocityEP14SimpleParticlef	strict.py mapcheck (session 4): swapped with CWaterExplosionParticle (float constants 1024/32 vs 64/8)
+client	0x5d2120	_ZN23CWaterExplosionParticle14UpdateVelocityEP14SimpleParticlef	strict.py mapcheck (session 4): swapped with CExplosionParticle (float constants 64/8 vs 1024/32)
+client	0x41d5c0	_ZN24CBlackMesaScoreboardList13GetMessageMapEv	strict.py mapcheck (session 4): reads "CBlackMesaScoreboardList"; swapped with the Dialog's
+client	0x41d540	_ZN26CBlackMesaScoreboardDialog13GetMessageMapEv	strict.py mapcheck (session 4): reads "CBlackMesaScoreboardDialog"; swapped with the List's
+client	0x41d670	_ZN24CBlackMesaScoreboardList10GetAnimMapEv	strict.py mapcheck (session 4): reads "CBlackMesaScoreboardList"; swapped with the Dialog's
+client	0x41d640	_ZN26CBlackMesaScoreboardDialog10GetAnimMapEv	strict.py mapcheck (session 4): reads "CBlackMesaScoreboardDialog"; swapped with the List's
+client	0x41d720	_ZN24CBlackMesaScoreboardList8GetKBMapEv	strict.py mapcheck (session 4): reads "CBlackMesaScoreboardList"; swapped with the Dialog's
+client	0x41d6a0	_ZN26CBlackMesaScoreboardDialog8GetKBMapEv	strict.py mapcheck (session 4): reads "CBlackMesaScoreboardDialog"; swapped with the List's
+client	0x3d88a0	_Z15ClientClassInitIN13DT_MusicTrack7ignoredEEiPT_	strict.py mapcheck (session 4): reads "DT_MusicTrack" (was labelled DT_NPC_Nihilanth's)
+client	0x3c5af0	_Z15ClientClassInitIN16DT_NPC_Nihilanth7ignoredEEiPT_	strict.py mapcheck (session 4): reads "DT_NPC_Nihilanth" (was labelled DT_NPC_Human_Assassin's)
+client	0x3c24f0	_Z15ClientClassInitIN21DT_NPC_Human_Assassin7ignoredEEiPT_	strict.py mapcheck (session 4): reads "DT_NPC_Human_Assassin" (was unnamed)
+client	0x3bec40	-	strict.py mapcheck (session 4): reads "DT_InfoObserverMenu", not DT_MusicTrack's ClientClassInit (no such table of ours)
+client	0x3a62c0	_ZN13CBaseViewport13GetMessageMapEv	strict.py mapcheck (session 4): reads "CBaseViewport" (was unnamed)
+client	0x3a6420	_ZN13CBaseViewport8GetKBMapEv	strict.py mapcheck (session 4): reads "CBaseViewport" (was labelled CHudWeaponSelection::GetKBMap)
+client	0x3a6240	-	strict.py mapcheck (session 4): CHudViewport's GetMessageMap (reads "CHudViewport"), not CBaseViewport's; no such class of ours
+client	0x3a63a0	-	strict.py mapcheck (session 4): CHudViewport's GetKBMap (reads "CHudViewport"), not CBaseViewport's; no such class of ours
+client	0x450390	_ZN21CHudPlayerInformation10GetAnimMapEv	strict.py mapcheck (session 4): reads "CHudPlayerInformation" (was unnamed)
+client	0x452b00	_ZN19CHudWeaponSelection13GetMessageMapEv	strict.py mapcheck (session 4): reads "CHudWeaponSelection", next to GetWeaponInSlot (was labelled CHudPlayerInformation's)
+client	0x452b90	_ZN19CHudWeaponSelection10GetAnimMapEv	strict.py mapcheck (session 4): reads "CHudWeaponSelection"; ours passes here (was labelled CHudPlayerInformation's)
+client	0x452bd0	_ZN19CHudWeaponSelection8GetKBMapEv	strict.py mapcheck (session 4): reads "CHudWeaponSelection" (was labelled CHudPlayerInformation's)
+GameUI2	0x100ef0	_ZN4vgui10MessageBox13GetMessageMapEv	strict.py mapcheck (session 4): reads "MessageBox" and ours passes here; retail GameUI2 has no "CMessageDialog" string
+GameUI2	0x100f70	_ZN4vgui10MessageBox10GetAnimMapEv	strict.py mapcheck (session 4): reads "MessageBox" and ours passes here (the old label at 0x6c660 is a 101 B function)
+GameUI2	0x100fa0	_ZN4vgui10MessageBox8GetKBMapEv	strict.py mapcheck (session 4): reads "MessageBox" and ours passes here
+client	0x450300	_ZN21CHudPlayerInformation13GetMessageMapEv	strict.py mapcheck (session 4): reads "CHudPlayerInformation" and ours passes here (was unnamed)
+client	0x4503d0	_ZN21CHudPlayerInformation8GetKBMapEv	strict.py mapcheck (session 4): reads "CHudPlayerInformation" and ours passes here (was unnamed)
+client	0x438380	_ZN15CHudDeathNotice13GetMessageMapEv	strict.py mapcheck (session 4): reads "CHudDeathNotice" and ours passes here (was unnamed)
+client	0x438660	_ZN15CHudDeathNotice8GetKBMapEv	strict.py mapcheck (session 4): reads "CHudDeathNotice" and ours passes here (was unnamed)
+client	0x438200	-	strict.py mapcheck (session 4): CBaseDeathNoticeLabel's GetMessageMap (reads "CBaseDeathNoticeLabel"); no such class of ours
+client	0x4384e0	-	strict.py mapcheck (session 4): CBaseDeathNoticeLabel's GetKBMap (reads "CBaseDeathNoticeLabel"); no such class of ours
