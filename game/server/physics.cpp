@@ -2799,6 +2799,16 @@ void PhysSetEntityGameFlags( CBaseEntity *pEntity, unsigned short flags )
 	}
 }
 
+void PhysClearEntityGameFlags( CBaseEntity *pEntity, unsigned short flags )
+{
+	IPhysicsObject *pList[VPHYSICS_MAX_OBJECT_LIST_COUNT];
+	int count = pEntity->VPhysicsGetObjectList( pList, ARRAYSIZE(pList) );
+	for ( int i = 0; i < count; i++ )
+	{
+		PhysClearGameFlags( pList[i], flags );
+	}
+}
+
 bool PhysFindOrAddVehicleScript( const char *pScriptName, vehicleparams_t *pParams, vehiclesounds_t *pSounds )
 {
 	return g_PhysicsHook.FindOrAddVehicleScript(pScriptName, pParams, pSounds);
