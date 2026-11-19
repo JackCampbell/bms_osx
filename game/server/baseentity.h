@@ -360,11 +360,11 @@ public:
 
 	static bool				m_bInDebugSelect;
 	static int				m_nDebugPlayer;
+	static int				m_nNewLightEditorPlayer;
 	static bool				m_bNewLightEditorSelect;
 	static bool				m_bNewLightEditorSelect_Lock;
 	static bool				m_bNewXogEditorSelect;
 	static bool				m_bNewXogEditorSelect_Lock;
-
 protected:
 
 	static bool				m_bDebugPause;		// Whether entity i/o is paused for debugging.

@@ -966,6 +966,23 @@ void CFuncTank::PhysicsSimulate( void )
 	}
 }
 
+int CFuncTank::UpdateTransmitState()
+{
+	return SetTransmitState( FL_EDICT_FULLCHECK );
+}
+
+int CFuncTank::ShouldTransmit( const CCheckTransmitInfo *pInfo )
+{
+	if ( m_hController && m_hController->IsPlayer() && HasSpawnFlags( SF_TANK_PLAYER ) )
+		return FL_EDICT_ALWAYS;
+
+	if ( m_hController && m_hController->MyNPCPointer() && HasSpawnFlags( SF_TANK_NPC ) )
+		return FL_EDICT_ALWAYS;
+
+	return FL_EDICT_PVSCHECK;
+#line 967
+}
+
 //=============================================================================
 //
 // TANK CONTROLLING
