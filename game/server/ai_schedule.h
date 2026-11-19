@@ -97,6 +97,7 @@ private:
 	//											int schedIDOffset,  int schedENOffset,
 	//											int condIDOffset,	int condENOffset);
 
+public:
 	// parsing helpers
 	int	GetStateID(const char *state_name);
 	int	GetMemoryID(const char *memory_name);

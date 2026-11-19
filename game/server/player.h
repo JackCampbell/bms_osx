@@ -785,6 +785,10 @@ public:
 	//----------------------------
 	// Steam handling
 	bool		GetSteamID( CSteamID *pID );
+
+	void		StartUserMessageThrottling( const char **ppszMessages, int nMessageCount );
+	void		FinishUserMessageThrottling();
+	bool		ShouldThrottleUserMessage( const char *pszMessage );
 	uint64		GetSteamIDAsUInt64( void );
 #endif
 
@@ -1058,7 +1062,7 @@ private:
 	// CBasePlayer doesn't send this but CCSPlayer does.
 	CNetworkVarForDerived( int, m_ArmorValue );
 protected:
-	float					m_AirFinished;
+	CNetworkVar( float, m_AirFinished );
 	float					m_PainFinished;
 private:
 
@@ -1094,10 +1098,10 @@ private:
 	float					m_flWaterJumpTime;  // used to be called teleport_time
 	Vector					m_vecWaterJumpVel;
 	int						m_nImpulse;
-	int						m_ladderSurfaceProps;
+	CNetworkVar( int, m_ladderSurfaceProps );
 	float					m_flSwimSoundTime;
 	bool					m_bHasWalkMovedSinceLastJump;
-	Vector					m_vecLadderNormal;
+	CNetworkVector( m_vecLadderNormal );
 
 	float					m_flFlashTime;
 	int						m_nDrownDmgRate;		// Drowning damage in points per second without air.
@@ -1137,8 +1141,8 @@ private:
 
 	bool					m_bPlayerUnderwater;
 
-	EHANDLE					m_hViewEntity;
-	bool					m_bShouldDrawPlayerWhileUsingViewEntity;
+	CNetworkHandle( CBaseEntity, m_hViewEntity );
+	CNetworkVar( bool, m_bShouldDrawPlayerWhileUsingViewEntity );
 
 	// Movement constraints
 	CNetworkHandle( CBaseEntity, m_hConstraintEntity );

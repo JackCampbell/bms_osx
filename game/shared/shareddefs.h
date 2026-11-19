@@ -204,7 +204,7 @@ enum CastVote
 #define HIDEHUD_INVEHICLE			( 1<<10 )
 #define HIDEHUD_BONUS_PROGRESS		( 1<<11 )	// Hide bonus progress display (for bonus map challenges)
 
-#define HIDEHUD_BITCOUNT			12
+#define HIDEHUD_BITCOUNT			15
 
 //===================================================================================================================
 // suit usage bits

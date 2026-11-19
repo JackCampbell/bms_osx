@@ -79,8 +79,8 @@ void CTEClientProjectile::Test( const Vector& current_origin, const QAngle& curr
 }
 
 IMPLEMENT_SERVERCLASS_ST(CTEClientProjectile, DT_TEClientProjectile)
-	SendPropVector( SENDINFO(m_vecOrigin), -1, SPROP_COORD),
-	SendPropVector( SENDINFO(m_vecVelocity), -1, SPROP_COORD),
+	SendPropVector( SENDINFO(m_vecOrigin), -1, SPROP_COORD_MP),
+	SendPropVector( SENDINFO(m_vecVelocity), -1, SPROP_COORD_MP),
 	SendPropModelIndex( SENDINFO(m_nModelIndex) ),
 	SendPropInt( SENDINFO(m_nLifeTime),	6, SPROP_UNSIGNED ),
 	SendPropEHandle(SENDINFO(m_hOwner)),

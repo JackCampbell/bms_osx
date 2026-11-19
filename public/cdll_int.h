@@ -62,6 +62,7 @@ class IConVar;
 class IClientEntity;
 class ICollideable;
 class IClientNetworkable;
+class IWorkshop;
 
 //-----------------------------------------------------------------------------
 // Purpose: This data structure is filled in by the engine when the client .dll requests information about
@@ -598,8 +599,8 @@ public:
 	virtual void GetMainMenuBackgroundImage( char *pOutBuffer, int nOutBufferSize ) = 0;	// "console/%s%s" from CL_GetBackgroundLevelName
 	virtual int Unknown158() = 0;
 	virtual bool IsSecureServerAllowed() = 0;			// [Host_IsSecureServerAllowed]
-	virtual int Unknown160() = 0;
-	virtual int Unknown161() = 0;
+	virtual IWorkshop *GetWorkshop() = 0;			// CBlackMesaWorkshopBase; same object as IVEngineServer::GetWorkshop
+	virtual bool IsWindowedBorderlessMode() = 0;
 	virtual void *Unknown162() = 0;
 };
 

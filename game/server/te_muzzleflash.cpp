@@ -66,8 +66,8 @@ void CTEMuzzleFlash::Test( const Vector& current_origin, const QAngle& current_a
 
 
 IMPLEMENT_SERVERCLASS_ST( CTEMuzzleFlash, DT_TEMuzzleFlash )
-	SendPropVector( SENDINFO(m_vecOrigin), -1, SPROP_COORD ),
-	SendPropVector( SENDINFO(m_vecAngles), -1, SPROP_COORD ),
+	SendPropVector( SENDINFO(m_vecOrigin), -1, SPROP_COORD_MP ),
+	SendPropVector( SENDINFO(m_vecAngles), -1, SPROP_COORD_MP ),
 	SendPropFloat( SENDINFO(m_flScale), -1, SPROP_NOSCALE ),
 	SendPropInt( SENDINFO(m_nType), 32, SPROP_UNSIGNED ),
 END_SEND_TABLE()
