@@ -103,3 +103,5 @@ f029e1fa41783c6855e035b883566412dabba781 ccl-world-b-godraystate.patch applied-m
 1df2cb38203b12821cd179e9d8d9b03a28665ae2 ccl-world-a-particlecollection-attribute-tables.patch applied
 74edbe4f1d249958590970418dbfbc6cf9297ea7 ui-matsys-controls-bms.patch applied
 af5a0c51d884975f1cbd5794f91672fd18c2c6d0 ccl-hud-common-steamid-retail.patch applied-modified
+4e347df00d5bebe1a271faaa9676088a8194a060 ccl-hud-ivrenderview-push2dview-context.patch applied-modified
+03272dd0b990b1a95c15f784f4f622582333766a ccl-npc-weapons-richtext-textstream-accessors.patch applied

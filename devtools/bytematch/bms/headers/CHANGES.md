@@ -935,6 +935,70 @@ engine_srv in tree `m`, `steamid.o` against `hr4ep`: 4 / 8 -> 8 / 8 exact,
 client.so exact with it. Only `engine` (and bms-ccl-hud's client TU 2, which
 includes the file) compiles it.
 
+### 60. `IVRenderView`: render context on the six view/world-list entries
+
+bms-ccl-hud's request (`ccl-hud-ivrenderview-push2dview-context`, 4e347df0)
+changed `Push2DView` and `PopView`. Retail's `CVRenderView` table (engine.so
+0xac4968 region, 55 `IVRenderView` slots, same order as ours) shows more:
+slot 13 `DrawWorldLists` reads four arguments (0x54ac20), slot 21
+`DrawTranslucentSurfaces` forwards four plus a bool to
+`Shader_DrawTranslucentSurfaces` (0x54b420), slots 40/41 forward five to
+`CRender` slots 24/25 (0x54ae40 passes an extra NULL depth texture), slot 42
+`PopView` forwards two (0x54aef0), slot 52 forwards six (0x54b040); retail's
+own `CRender::Push3DView` (0x3c8ae0) also takes the context. So all six take a
+leading `IMatRenderContext *pRenderContext`: CS:GO's text (Kisak-Strike
+9cec48ae `public/ivrenderview.h`) for `DrawWorldLists`, both `Push3DView`s,
+`Push2DView`, `PopView`; `DrawTranslucentSurfaces` keeps our sort-index
+parameters (CS:GO's takes a sort list instead; retail's body shows ours plus
+the context).
+
+Three halves, all needed in the same merge:
+`requests/headers-ivrenderview-context-engine.patch` (minimal, compile-safe
+`CVRenderView`), `requests/headers-ivrenderview-context-engine-full.patch`
+(`IRender` and `Shader_DrawTranslucentSurfaces` take the context too; needs the
+`gl_rmain.cpp` / `gl_rsurf.cpp` definitions changed), and
+`requests/headers-ivrenderview-context-client.patch` (39 call sites in five
+client files; a `CMatRenderContextPtr` declared where none was in scope).
+
+| measurement | before | after |
+|---|---:|---:|
+| engine.so `view.o` (tree `m`, bms-engine-r3), minimal engine half, found exact | 61 / 69 | 60 / 69 |
+| same, full engine half | 61 / 69 | 66 / 69 (both `Push3DView`, `Push2DView`, `PopView`, `DrawWorldLists` exact) |
+| client.so, tree `c` (bms-int-3 + this branch 90739448), `viewrender`, `view`, `viewdebug`, `basemodelpanel`, `client_virtualreality` named exact | | +5 -0 (`CleanupMain3DView`, `CBaseWorldView` / `CReflectiveGlassView` / `CRefractiveGlassView::PopView`, `CClientVirtualReality::DrawMainMenu`) |
+
+The engine name map labels the wrappers with our old mangled names, so named
+counts there drop; the found counts are the comparable ones.
+
+### 61. `RichText` text-stream accessors
+
+bms-ccl-npc-weapons (`ccl-npc-weapons-richtext-textstream-accessors`,
+03272dd0): inline `GetTextStreamCount`, `GetMaxCharCount`,
+`GetTextStreamPosPixel`, `GetTextStreamPosFade` for Crowbar's chat history
+(retail has no out-of-line copies, so they're inlined at their callers).
+Requester: TU 517 `hud_chat.cpp` 37 -> 43 / 49. Its note said retail's
+`m_bResetFades` is at +0x16a and ours at +0x168; ours is already +0x16a
+(scout g++ probe: `_vertScrollBar` +0x164, `m_bRecalcLineBreaks` +0x1ac,
+sizeof 564; retail's constructor stores the four bools at 0x16a..0x16d), so no
+layout change. Client tree `c`: `hud_basechat.o` (includes `RichText.h`)
+unchanged. Comment shortened.
+
+### 62. `IClientEntityList::GetClientNetworkableArray`, `EntityCacheInfo_t` in the interface header
+
+The "one extra unnamed slot" from the old Not-done list. Retail client.so's
+`IClientEntityList` table (in `CClientEntityList`, offset 0x20014) has 10
+slots in CS:GO's order; slot 9 (0x46a9b0) takes no arguments and returns
+`&m_EntityCacheInfo[0]`, CS:GO's `GetClientNetworkableArray()`. Retail
+0x46b120 writes a `short` at +6 of each 8-byte cache entry (CS:GO's
+`CClientEntityList::SetDormant`), so the struct is CS:GO's three-field
+`EntityCacheInfo_t`, which CS:GO declares in `public/icliententitylist.h`
+(Kisak-Strike 9cec48ae text). Client half
+`requests/headers-cliententitylist-array-client.patch` (bms-client-r2: drop
+the nested struct, declare the override after `GetClientNetworkable` as in
+CS:GO and retail's table order, body in the .cpp; `SetDormant` is left to the
+client lane). Client tree `c`: `cliententitylist.o` +7 -0 (the
+`...FromHandle` family and `HandleToEntIndex`). The engine can use the array
+(CS:GO's engine does); nothing in this tree needs it yet.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
