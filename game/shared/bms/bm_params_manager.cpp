@@ -213,7 +213,13 @@ static void ParamsReload_f( void )
 	GetParamsManager()->Reload();
 }
 
+#ifdef CLIENT_DLL
+static ConCommand params_reload( "params_reload", ParamsReload_f, "Reload all params", FCVAR_CHEAT );
+#else
+#line 216
 static ConCommand params_reload_server( "params_reload_server", ParamsReload_f, "Reload all params", FCVAR_CHEAT );
+#endif
+#line 217
 
 CParamsManager::~CParamsManager()
 {

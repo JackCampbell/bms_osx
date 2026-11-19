@@ -117,7 +117,8 @@ CFuncSimpleLadder::CFuncSimpleLadder()
 
 extern ConVar sv_showladders;
 
-IMPLEMENT_CLIENTCLASS_DT( C_FuncSimpleLadder, DT_FuncSimpleLadder, CFuncSimpleLadder )
+IMPLEMENT_CLIENTCLASS( C_FuncSimpleLadder, DT_FuncSimpleLadder, CFuncSimpleLadder )
+BEGIN_RECV_TABLE( C_FuncSimpleLadder, DT_FuncSimpleLadder )
 	RecvPropVector( RECVINFO( m_climbableNormal ) ),
 END_RECV_TABLE()
 
