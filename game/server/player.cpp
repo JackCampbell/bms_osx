@@ -8705,7 +8705,7 @@ void CBasePlayer::HandleAnimEvent( animevent_t *pEvent )
 {
 	if ((pEvent->type & AE_TYPE_NEWEVENTSYSTEM) && (pEvent->type & AE_TYPE_SERVER))
 	{
-		if ( pEvent->event == AE_RAGDOLL )
+		if ( pEvent->Event() == AE_RAGDOLL )
 		{
 			// Convert to ragdoll immediately
 			CreateRagdollEntity();

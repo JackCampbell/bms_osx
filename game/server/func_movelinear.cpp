@@ -56,6 +56,12 @@ BEGIN_DATADESC( CFuncMoveLinear )
 
 END_DATADESC()
 
+IMPLEMENT_SERVERCLASS_ST( CFuncMoveLinear, DT_FuncMoveLinear )
+	SendPropVector( SENDINFO( m_vecVelocity ), 0, SPROP_NOSCALE ),
+	SendPropInt( SENDINFO( m_fFlags ), 0, SPROP_UNSIGNED ),
+	SendPropString( SENDINFO( m_netWaterMaterial ) ),
+END_SEND_TABLE()
+
 
 //------------------------------------------------------------------------------
 // Purpose: Called before spawning, after keyvalues have been parsed.

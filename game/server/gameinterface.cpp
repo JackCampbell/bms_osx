@@ -2813,6 +2813,13 @@ void CServerGameClients::ClientDisconnect( edict_t *pEdict )
 	}
 }
 
+void ClientFullyConnect( edict_t *pEntity );
+
+void CServerGameClients::ClientFullyConnect( edict_t *pEntity )
+{
+	::ClientFullyConnect( pEntity );
+}
+
 void CServerGameClients::ClientPutInServer( edict_t *pEntity, const char *playername )
 {
 	if ( g_pClientPutInServerOverride )
