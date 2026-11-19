@@ -4675,28 +4675,30 @@ void CNPC_Nihilanth::LaunchMortars( void )
 				UTIL_PredictedPosition( GetEnemy(), sk_nihi_mortar_spawn_pos_prediction.GetFloat(), &vecPredicted );
 				config.m_vecOrigin = vecPredicted;
 				vecDir = config.m_vecOrigin - GetAbsOrigin();
-				VectorNormalize( vecDir );
+				vecDir = vecDir.Normalized();
 			}
 			else if ( nMode == 2 )
 			{
 				Vector vecEnemy = GetEnemy() ? GetEnemy()->GetAbsOrigin() : GetAbsOrigin();
-				vecDir = vecEnemy - GetAbsOrigin();
-				VectorNormalize( vecDir );
+				vecDir = vecEnemy;
+				vecDir -= GetAbsOrigin();
+				vecDir.NormalizeInPlace();
 				config.m_vecOrigin = GetAbsOrigin() + vecDir * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
 				float flPushDist = sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
 			}
 			else if ( nMode == 0 )
 			{
 				config.m_vecOrigin = GetEnemy() ? GetEnemy()->GetAbsOrigin() : GetAbsOrigin();
-				vecDir = config.m_vecOrigin - GetAbsOrigin();
-				VectorNormalize( vecDir );
+				vecDir = config.m_vecOrigin;
+				vecDir -= GetAbsOrigin();
+				vecDir.NormalizeInPlace();
 			}
 			else
 			{
 				Vector vecPredicted = GetAbsOrigin();
 				UTIL_PredictedPosition( GetEnemy(), sk_nihi_mortar_spawn_pos_prediction.GetFloat(), &vecPredicted );
 				vecDir = vecPredicted - GetAbsOrigin();
-				VectorNormalize( vecDir );
+				vecDir = vecDir.Normalized();
 				float flPushDist = sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
 				config.m_vecOrigin = GetAbsOrigin() + vecDir * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
 			}
