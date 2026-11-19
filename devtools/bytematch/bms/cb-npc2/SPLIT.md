@@ -45,6 +45,8 @@ put a request patch in `devtools/bytematch/bms/requests/` and cb-npc2-r2 applies
   /Volumes/Expansion/mac-ports/blackmesa-work/cb-npc2, copy it rather than opening it concurrently), `nsc.py`
   (collapses network-var change blocks), `clonefix.py` (normalises `.isra`/`.part` clone numbers), `metric.py
   --list`, `variants.py`.
+- Open request for `CNPC_Nihilanth` members: bms-cb-ai-r3 832ed3b7, `requests/cb-ai-notes.md` (members its
+  blast-rain component's `Tick` updates); it was addressed to cb-npc2 and passes to the new lane with the header.
 - Field lists: `datatables/diff/crowbar_new_classes.md` sections CNPC_Nihilanth, CNihiBallz, CNihiAnimeBeam,
   CNihiPortalsTeleProp, CNihilanth_Shield_Front, CPropNihilanthShield, CNPC_XortEB.
 - Lane findings that apply (activity switches with `case 0`, ConVar accessor shapes, `DotProduct` vs `LengthSqr`
