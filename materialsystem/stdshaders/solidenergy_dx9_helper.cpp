@@ -20,9 +20,6 @@
 
 void InitParamsSolidEnergy( CBaseVSShader *pShader, IMaterialVar** params, const char *pMaterialName, SolidEnergyVars_t &info )
 {
-	static ConVarRef gpu_level( "gpu_level" );
-	int nGPULevel = gpu_level.GetInt();
-
 	// Set material parameter default values
 	SET_PARAM_FLOAT_IF_NOT_DEFINED( info.m_nDetail1Scale, kDefaultDetailScale );
 	SET_PARAM_INT_IF_NOT_DEFINED( info.m_nDetail1Frame, kDefaultDetailFrame );
@@ -31,9 +28,9 @@ void InitParamsSolidEnergy( CBaseVSShader *pShader, IMaterialVar** params, const
 	SET_PARAM_INT_IF_NOT_DEFINED( info.m_nDetail2Frame, kDefaultDetailFrame );
 	SET_PARAM_INT_IF_NOT_DEFINED( info.m_nDetail2BlendMode, kDefaultDetailBlendMode );
 	SET_PARAM_FLOAT_IF_NOT_DEFINED( info.m_nDepthBlendScale, kDefaultDepthBlendScale );
-	SET_PARAM_INT_IF_NOT_DEFINED( info.m_nNeedsTangentT, IS_PARAM_DEFINED( info.m_nTangentTOpacityRanges ) && ( nGPULevel > 1 ) );
-	SET_PARAM_INT_IF_NOT_DEFINED( info.m_nNeedsTangentS, IS_PARAM_DEFINED( info.m_nTangentSOpacityRanges )&& ( nGPULevel > 1 ) );
-	SET_PARAM_INT_IF_NOT_DEFINED( info.m_nNeedsNormals, IS_PARAM_DEFINED( info.m_nFresnelOpacityRanges )&& ( nGPULevel > 1 ) );
+	SET_PARAM_INT_IF_NOT_DEFINED( info.m_nNeedsTangentT, IS_PARAM_DEFINED( info.m_nTangentTOpacityRanges ) );
+	SET_PARAM_INT_IF_NOT_DEFINED( info.m_nNeedsTangentS, IS_PARAM_DEFINED( info.m_nTangentSOpacityRanges ) );
+	SET_PARAM_INT_IF_NOT_DEFINED( info.m_nNeedsNormals, IS_PARAM_DEFINED( info.m_nFresnelOpacityRanges ) );
 	SET_PARAM_FLOAT_IF_NOT_DEFINED( info.m_nFlowWorldUVScale, kDefaultDetailScale );
 	SET_PARAM_FLOAT_IF_NOT_DEFINED( info.m_nFlowNormalUVScale, kDefaultDetailScale );
 	SET_PARAM_FLOAT_IF_NOT_DEFINED( info.m_nFlowTimeIntervalInSeconds, kDefaultTimescale );
@@ -44,14 +41,9 @@ void InitParamsSolidEnergy( CBaseVSShader *pShader, IMaterialVar** params, const
 	SET_PARAM_FLOAT_IF_NOT_DEFINED( info.m_nFlowVortexSize, kDefaultVortexSize );
 	SET_PARAM_VEC_IF_NOT_DEFINED( info.m_nFlowColor, kDefaultFieldColor, 3 );
 	SET_PARAM_VEC_IF_NOT_DEFINED( info.m_nFlowVortexColor, kDefaultVortexColor, 3 );
-	SET_PARAM_INT_IF_NOT_DEFINED( info.m_nFlowCheap, nGPULevel < 2 );
+	SET_PARAM_INT_IF_NOT_DEFINED( info.m_nFlowCheap, 0 );
 	SET_PARAM_INT_IF_NOT_DEFINED( info.m_nModel, 0 );
 	SET_PARAM_FLOAT_IF_NOT_DEFINED( info.m_nOutputIntensity, 1.0f );
-
-	if ( nGPULevel < 2 )
-	{
-		params[info.m_nDetail2Texture]->SetUndefined();
-	}
 }
 
 void InitSolidEnergy( CBaseVSShader *pShader, IMaterialVar** params, SolidEnergyVars_t &info )
@@ -396,13 +388,12 @@ void DrawSolidEnergy(  CBaseVSShader *pShader, IMaterialVar** params, IShaderDyn
 		float flConsts[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 
 		// Get viewport and render target dimensions and set shader constant to do a 2D mad
-		ShaderViewport_t viewport;
-		pShaderAPI->GetViewports( &viewport, 1 );
-		int nViewportX = viewport.m_nTopLeftX, nViewportY = viewport.m_nTopLeftY;
-		int nViewportWidth = viewport.m_nWidth, nViewportHeight = viewport.m_nHeight;
+		CMatRenderContextPtr pRenderContext( materials );
+		int nViewportX, nViewportY, nViewportWidth, nViewportHeight;
+		pRenderContext->GetViewport( nViewportX, nViewportY, nViewportWidth, nViewportHeight );
 
 		int nRtWidth, nRtHeight;
-		pShaderAPI->GetBackBufferDimensions( nRtWidth, nRtHeight );
+		pRenderContext->GetRenderTargetDimensions( nRtWidth, nRtHeight );
 
 		pShaderAPI->GetWorldSpaceCameraPosition( flConsts );
 		flConsts[3] = 0.0f;
@@ -413,7 +404,6 @@ void DrawSolidEnergy(  CBaseVSShader *pShader, IMaterialVar** params, IShaderDyn
 		flConsts[1] = -.5f * ( ( float )nViewportHeight / ( float )nRtHeight );
 		flConsts[2] =  flConsts[0] + ( ( float )nViewportX / ( float )nRtWidth );
 		flConsts[3] = -flConsts[1] + ( ( float )nViewportY / ( float )nRtHeight );
-		DynamicCmdsOut.SetPixelShaderConstant( DEPTH_FEATHER_VIEWPORT_MAD, flConsts, 1 );
 
 		if( bHasFlowmap )
 		{
