@@ -115,7 +115,7 @@ public:
 		if ( !IsActive() )
 			return;
 
-		msg.ReadByte();
+		msg.ReadLong();
 		int index = msg.ReadShort();
 		Vector vecOrigin;
 		msg.ReadBitVec3Coord( vecOrigin );
