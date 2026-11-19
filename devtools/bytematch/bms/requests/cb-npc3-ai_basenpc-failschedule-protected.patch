@@ -1,0 +1,14 @@
+diff --git a/game/server/ai_basenpc.h b/game/server/ai_basenpc.h
+index da23b7e6..b010be2b 100644
+--- a/game/server/ai_basenpc.h
++++ b/game/server/ai_basenpc.h
+@@ -764,7 +764,9 @@ private:
+ 	CAI_Schedule *		m_pSchedule;
+ 	int					m_IdealSchedule;
+ 	AIScheduleState_t	m_ScheduleState;
++protected:
+ 	int					m_failSchedule;				// Schedule type to choose if current schedule fails
++private:
+ 	bool				m_bDoPostRestoreRefindPath;
+ 
+ 	bool				m_bUsingStandardThinkTime;

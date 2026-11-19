@@ -1,0 +1,12 @@
+diff --git a/game/server/physics_prop_ragdoll.h b/game/server/physics_prop_ragdoll.h
+index a2c42448..108d0901 100644
+--- a/game/server/physics_prop_ragdoll.h
++++ b/game/server/physics_prop_ragdoll.h
+@@ -109,6 +109,7 @@ public:
+ 
+ protected:
+ 	void CalcRagdollSize( void );
++	string_t			m_iszMimicName;
+ 	ragdoll_t			m_ragdoll;
+ 
+ private:

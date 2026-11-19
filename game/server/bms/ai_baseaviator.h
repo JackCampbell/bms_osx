@@ -168,7 +168,7 @@ void CAI_BaseAviator<BASE_NPC>::ValidateGoalPosition( Vector &vecGoal )
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 template < class BASE_NPC >
-void CAI_BaseAviator<BASE_NPC>::ComputeIdealPosition( Vector &vecIdeal )
+inline void CAI_BaseAviator<BASE_NPC>::ComputeIdealPosition( Vector &vecIdeal )
 {
 	if ( this->GetNavigator() && this->GetNavigator()->IsGoalActive() )
 	{
