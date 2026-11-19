@@ -135,9 +135,13 @@ public:
 
 	void RequestAppDetails()
 	{
-		CFmtStr url( "https://store.steampowered.com/api/appdetails?appids=%u&filters=basic", m_nAppId );
+		SendRequest( CFmtStr( "https://store.steampowered.com/api/appdetails?appids=%u&filters=basic", m_nAppId ), &CDlcImageDownload::OnHTTPRequestCompleted );
+	}
+
+	void SendRequest( const char *pszURL, void ( CDlcImageDownload::*pfnCallback )( HTTPRequestCompleted_t *, bool ) )
+	{
 		ISteamHTTP *pHTTP = steamapicontext ? steamapicontext->SteamHTTP() : NULL;
-		HTTPRequestHandle hRequest = pHTTP ? pHTTP->CreateHTTPRequest( k_EHTTPMethodGET, url ) : INVALID_HTTPREQUEST_HANDLE;
+		HTTPRequestHandle hRequest = pHTTP ? pHTTP->CreateHTTPRequest( k_EHTTPMethodGET, pszURL ) : INVALID_HTTPREQUEST_HANDLE;
 		if ( hRequest == INVALID_HTTPREQUEST_HANDLE )
 		{
 			m_bFinished = true;
@@ -152,10 +156,11 @@ public:
 			return;
 		}
 
-		m_CallResult.Set( hCall, this, &CDlcImageDownload::OnHTTPRequestCompleted );
+		m_CallResult.Set( hCall, this, pfnCallback );
 	}
 
 	void OnHTTPRequestCompleted( HTTPRequestCompleted_t *pResult, bool bIOFailure );
+	void OnImageDownloaded( HTTPRequestCompleted_t *pResult, bool bIOFailure );
 
 	AppId_t m_nAppId;
 	bool m_bFinished;
@@ -772,6 +777,92 @@ void ProxyUIEngineClient::ListAchievementEntries( int *pCount, ProxyUIAchievemen
 		pEntry->count = pEntry->isAchieved ? pEntry->goal : pAchievement->GetCount();
 		pEntry->shouldHideUntilAchieved = pAchievement->ShouldHideUntilAchieved();
 	}
+}
+
+static bool GetHTTPResponseBody( HTTPRequestCompleted_t *pResult, bool bIOFailure, CUtlBuffer &buf )
+{
+	ISteamHTTP *pHTTP = steamapicontext->SteamHTTP();
+	bool bSuccess = !bIOFailure && pResult->m_bRequestSuccessful && pResult->m_eStatusCode == k_EHTTPStatusCode200OK &&
+		pResult->m_unBodySize > 0 && pResult->m_unBodySize <= 8 * 1024 * 1024;
+	if ( bSuccess )
+	{
+		buf.EnsureCapacity( pResult->m_unBodySize + 1 );
+		bSuccess = pHTTP->GetHTTPResponseBodyData( pResult->m_hRequest, (uint8 *)buf.Base(), pResult->m_unBodySize );
+		if ( bSuccess )
+			buf.SeekPut( CUtlBuffer::SEEK_HEAD, pResult->m_unBodySize );
+	}
+	pHTTP->ReleaseHTTPRequest( pResult->m_hRequest );
+	return bSuccess;
+}
+
+static bool GetHeaderImageURL( const char *pszJSON, CUtlString &url )
+{
+	const char *pKey = strstr( pszJSON, "\"header_image\"" );
+	if ( !pKey )
+		return false;
+
+	const char *pch = strchr( pKey + 14, '"' );
+	if ( !pch )
+		return false;
+
+	CUtlBuffer buf;
+	for ( ++pch; *pch != '"' && *pch; ++pch )
+	{
+		if ( *pch == '\\' )
+		{
+			if ( pch[1] != '/' )
+				return false;
+			++pch;
+		}
+		buf.PutChar( *pch );
+	}
+	buf.PutChar( 0 );
+	url = (const char *)buf.Base();
+
+	const char *pszURL = url.Get();
+	if ( V_strnicmp( pszURL, "https://", 8 ) )
+		return false;
+
+	pszURL += 8;
+	const char *pSlash = strchr( pszURL, '/' );
+	if ( !pSlash || pSlash - pszURL >= 256 )
+		return false;
+
+	char szHost[256];
+	V_strncpy( szHost, pszURL, pSlash - pszURL + 1 );
+	int nLen = strlen( szHost );
+	return ( nLen > 16 && !V_stricmp( szHost + nLen - 16, ".steamstatic.com" ) ) || !V_stricmp( szHost, "steamcdn-a.akamaihd.net" );
+}
+
+void CDlcImageDownload::OnImageDownloaded( HTTPRequestCompleted_t *pResult, bool bIOFailure )
+{
+	CUtlBuffer buf;
+	if ( GetHTTPResponseBody( pResult, bIOFailure, buf ) && buf.TellPut() > 3 )
+	{
+		const unsigned char *pData = (const unsigned char *)buf.Base();
+		if ( pData[0] == 0xFF && pData[1] == 0xD8 && pData[2] == 0xFF )
+		{
+			g_pFullFileSystem->CreateDirHierarchy( "cache/dlc", "MOD" );
+			g_pFullFileSystem->WriteFile( CFmtStr( "%s/%u.jpg", "cache/dlc", m_nAppId ), "MOD", buf );
+		}
+	}
+	m_bFinished = true;
+}
+
+void CDlcImageDownload::OnHTTPRequestCompleted( HTTPRequestCompleted_t *pResult, bool bIOFailure )
+{
+	CUtlBuffer buf;
+	CUtlString url;
+	if ( GetHTTPResponseBody( pResult, bIOFailure, buf ) )
+	{
+		buf.PutChar( 0 );
+		GetHeaderImageURL( (const char *)buf.Base(), url );
+	}
+
+	if ( url.IsEmpty() )
+		url = CFmtStr( "https://cdn.cloudflare.steamstatic.com/steam/apps/%u/header.jpg", m_nAppId );
+
+	SendRequest( url.Get(), &CDlcImageDownload::OnImageDownloaded );
 }
 
 static void RequestDlcImage( AppId_t nAppId )
