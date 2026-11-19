@@ -1705,7 +1705,9 @@ imageutils.o `.text` byte-identical.
 `m_flFadeDelay`, `m_flFadeTime`, `m_flShiftTime` get `protected:` so ccl-hud's and world-a's subclasses
 (TUs 251/295) can drop the `vgui_queuepanel.h` shim (`ccl-hud-world-a-queuepanel-header.patch`, optional,
 byte-neutral per ccl-hud). Layout-neutral: GCC keeps declaration order across access specifiers, and the class
-is already non-POD. The int-4 snapshot predates `public/vgui_controls/QueuePanel.h`, so no overlay compile.
+is already non-POD. Measured on an export of this branch at ca213bbc^ (int-4 vgui_controls makefile):
+bms-ui-r2's QueuePanel.o is identical with and without it (`.text`, `.rodata`, `.data.rel.ro`, `.eh_frame`,
+disassembly and relocations). world-a's exact TU 251 (`CHudIntroCredits`) writes these fields from its subclass.
 Also marks `engine-iprediction-version.patch` (91) and `engine-ivrenderview-buildworldlists-mode.patch` (90)
 blobs as seen.
 
