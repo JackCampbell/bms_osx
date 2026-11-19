@@ -33,31 +33,31 @@
 #include "ai_node.h"
 #include "ai_hint.h"
 #include "bms_basedetenator.h"
+#include "bms_basegrenade.h"
+#include "gamesystem_tacticalawareness.h"
 #include "fmtstr.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 FORCEINLINE bool IsValidPoint( const Vector &v ) { bool bValid = v.IsValid(); return v != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) && bValid; }
-// Declared by cb-world's gamesystem_tacticalawareness.cpp, which has no header yet.
-struct TacticalAwarenessEntry_t
-{
-	float m_flDistance;
-	float m_flDot;
-};
 
-class CGameSystemTacticalAwareness
-{
-public:
-	int FindTacticalAwarenessEntryIndex( const CBaseEntity *pEntity ) const;
-	const TacticalAwarenessEntry_t *GetTacticalAwarenessEntryByIndex( int iNode, int iEntry ) const;
-};
 
-CGameSystemTacticalAwareness *GameSystemTacticalAwareness();
 
-// Declared nowhere yet; the grenades derive from cb-weapons' CBlackMesaBaseDetonator.
-class CBlackMesaBaseGrenade : public CBlackMesaBaseDetonator
-{
-};
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 ConVar npc_marines_melee_dmg( "npc_marines_melee_dmg", "0", 0 );
 ConVar npc_marines_melee_viewpunch( "npc_marines_melee_viewpunch", "0", 0 );

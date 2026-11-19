@@ -94,6 +94,17 @@ Patches in this directory are applied as an uncommitted overlay by
   104/105). Please take it over (and split the component classes into their own headers).
 - `CBlackMesaNavMesh` (`CollectPlayerBaseAreas`) is needed for `CBotSeekAndDestroy::ChooseGoalArea`.
 
+## bms-cb-npc1-r2 (npc_alien_slave.h, pending)
+
+- `ai_basecolleague.cpp` keeps a three-line `CNPC_AlienSlave` stand-in (`Spawn`, `IsPossessed() const`) until
+  bms-cb-npc1-r2's header lands: `CAI_BaseColleague::IRelationType` (exact) does
+  `dynamic_cast< CNPC_AlienSlave * >( pTarget )`, which needs the complete type, so a forward declaration doesn't
+  compile. Its base `CAI_BaseActor` is retail's: `_ZTI15CNPC_AlienSlave` (0xedd170) is a `__si_class_type_info` whose
+  base is `_ZTI13CAI_BaseActor`, and npc1's class uses the same base. This lane switches to `npc_alien_slave.h` as soon
+  as it exists.
+- The marine's tactical-awareness and `CBlackMesaBaseGrenade` stand-ins are gone: it includes bms-cb-world-r2's
+  `gamesystem_tacticalawareness.h` and `bms_basegrenade.h` (merged f3c0a4d8).
+
 ## bms-cb-npc1 / bms-cb-npc2 (base classes now on bms-cb-ai-r2, commit 3e0fc426)
 
 Declarations with retail offsets and sizeof (checked with offsetof probes against the datatables and

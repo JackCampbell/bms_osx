@@ -24,7 +24,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-// Declared by cb-npc1's npc_alien_slave.cpp, which has no header yet.
+// Stand-in until bms-cb-npc1-r2's npc_alien_slave.h lands (dynamic_cast needs the complete type).
 class CNPC_AlienSlave : public CAI_BaseActor
 {
 public:
