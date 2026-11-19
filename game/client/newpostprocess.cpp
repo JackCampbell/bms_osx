@@ -42,3 +42,29 @@ CNewPostProcess g_NewPostProcess;
 
 static void np_xog_debug_show_all( const CCommand &args );
 static ConCommand np_xog_debug_show_all_command( "np_xog_debug_show_all", np_xog_debug_show_all, "", FCVAR_CHEAT );
+
+bool CNewPostProcess::Init()
+{
+	DevMsg( "CNewPostProcess::Init\n" );
+	return true;
+}
+
+void CNewPostProcess::PostInit()
+{
+	DevMsg( "CNewPostProcess::PostInit\n" );
+}
+
+void CNewPostProcess::LevelInitPostEntity()
+{
+	DevMsg( "CNewPostProcess::LevelInitPostEntity\n" );
+}
+
+void CNewPostProcess::LevelShutdownPreEntity()
+{
+	DevMsg( "CNewPostProcess::LevelShutdownPreEntity\n" );
+}
+
+void CNewPostProcess::Shutdown()
+{
+	DevMsg( "CNewPostProcess::Shutdown\n" );
+}

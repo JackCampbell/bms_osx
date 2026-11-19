@@ -12,6 +12,7 @@
 #endif
 
 #include "igamesystem.h"
+#include "materialsystem/imaterialsystem.h"
 #include "materialsystem/MaterialSystemUtil.h"
 #include "mathlib/vmatrix.h"
 #include "mathlib/vector4d.h"
@@ -19,6 +20,7 @@
 
 class KeyValues;
 class IMaterialSystem;
+class IMesh;
 class C_BaseEntity;
 class CViewSetup;
 
@@ -343,6 +345,7 @@ inline void newCodeLight_Spot_t::Reset()
 #define NEWRENDERER_MAX_LIGHTS		512
 #define NEWRENDERER_MAX_CODE_LIGHTS	256
 #define NEWRENDERER_MAX_SHADOW_SLOTS	48
+#define NEWRENDERER_MAX_VISIBLE_LIGHTS	768
 
 class CNewRenderer : CAutoGameSystem
 {
@@ -406,6 +409,11 @@ private:
 	// Shadow atlas: render targets and the free slot lists of each slot size
 	bool	InitShadowRenderTargets( IMaterialSystem *pMaterialSystem );
 	void	ShutdownShadowRenderTargets();
+	void	ResetLightLists();
+	void	EnableGBuffer();
+	void	DisableGBuffer();
+	void	ShutdownLightMeshes();
+	void	SortShadowUpdateQueue();
 	void	ClearGBufferTargets();
 	void	ClearSecondaryGBufferTargets();
 	Vector4D GetShadowSlotRect( int nSlot, int nShadowRes );
@@ -420,23 +428,27 @@ private:
 	int			m_nGbufferOnSecondaryCams;		// 0x10
 	int			m_nGbufferOnRefractions;		// 0x14
 	int			m_nGbufferOnReflections;		// 0x18
-	byte		m_Unknown01c[0x3ed];
+	byte		m_Unknown01c[4];
+	GPU_GBufferState_t m_GBufferState;			// 0x20
+	bool		m_bUnknown408;					// 0x408
 	bool		m_bUnknown409;					// 0x409
-	byte		m_Unknown40a[2];
+	byte		m_Unknown40a;
+	bool		m_bLightMeshesReady;			// 0x40b
 	bool		m_bUnknown40c;					// 0x40c
 	bool		m_bProceduralLights;			// 0x40d
 	int			m_nProceduralLightQuality;		// 0x410
 	bool		m_bShadowRenderTargetsReady;	// 0x414
 	bool		m_bShadowsEnabled;				// 0x415
-	byte		m_Unknown416[0x2a];
+	bool		m_bUnknown416;					// 0x416
+	byte		m_Unknown417[0x29];
 	CTextureReference m_GBufferTextures[13];	// 0x440
 	C_BaseEntity *m_pLightEnvProxy;				// 0x474
 	C_BaseEntity *m_pDirLight;					// 0x478
 	byte		m_Unknown47c[0x105c];
 	CUtlVectorFixed< newLightPoint_t *, NEWRENDERER_MAX_LIGHTS > m_PointLights;			// 0x14d8, map lights
-	byte		m_Unknown1ce0[0x6040];
+	CUtlVectorFixed< newLightPoint_t *, NEWRENDERER_MAX_VISIBLE_LIGHTS > m_VisiblePointLights[2][4];	// 0x1ce0
 	CUtlVectorFixed< newLightSpot_t *, NEWRENDERER_MAX_CODE_LIGHTS > m_SpotLights;		// 0x7d20
-	byte		m_Unknown8128[0x6040];
+	CUtlVectorFixed< newLightSpot_t *, NEWRENDERER_MAX_VISIBLE_LIGHTS > m_VisibleSpotLights[2][4];	// 0x8128
 	CUtlVectorFixed< newCodeLight_Point_t *, NEWRENDERER_MAX_CODE_LIGHTS > m_PointLightLists[3];	// 0xe168
 	CUtlVectorFixed< int, NEWRENDERER_MAX_CODE_LIGHTS > m_FreeCodePointLights;			// 0xed80
 	newCodeLight_Point_t m_CodePointLights[NEWRENDERER_MAX_CODE_LIGHTS];					// 0xf188
@@ -452,14 +464,21 @@ private:
 	CUtlVectorFixed< int, NEWRENDERER_MAX_SHADOW_SLOTS > m_FreeShadowSlotsHigh;		// 0xd7dc0
 	CUtlVectorFixed< int, NEWRENDERER_MAX_SHADOW_SLOTS > m_FreeShadowSlotsMedium;	// 0xd7e88
 	CUtlVectorFixed< int, NEWRENDERER_MAX_SHADOW_SLOTS > m_FreeShadowSlotsLow;		// 0xd7f50
-	byte		m_Unknownd8018[0xb50];
+	CUtlVectorFixed< newLightShadowFace_t *, NEWRENDERER_MAX_SHADOW_SLOTS * 3 + 1 > m_ShadowUpdateQueue;	// 0xd8018
+	byte		m_Unknownd8264[0x904];
 	int			m_nShadowAtlasWidth;			// 0xd8b68
 	int			m_nShadowAtlasHeight;			// 0xd8b6c
 	byte		m_Unknownd8b70[0x48];
 	float		m_flShadowRadiusLow;			// 0xd8bb8
 	float		m_flShadowRadiusMedium;			// 0xd8bbc
 	float		m_flShadowRadiusHigh;			// 0xd8bc0
-	byte		m_Unknownd8bc4[0x5c];
+	byte		m_Unknownd8bc4[4];
+	IMesh		*m_pLightMesh0;					// 0xd8bc8
+	byte		m_Unknownd8bcc[0x20];
+	IMesh		*m_pLightMesh1;					// 0xd8bec
+	byte		m_Unknownd8bf0[0x28];
+	IMesh		*m_pLightMesh2;					// 0xd8c18
+	byte		m_Unknownd8c1c[4];
 	KeyValues	*m_pLightPresets;				// 0xd8c20
 	byte		m_Unknownd8c24[0x60];
 };

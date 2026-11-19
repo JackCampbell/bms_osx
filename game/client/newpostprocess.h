@@ -25,6 +25,14 @@ public:
 	CNewPostProcess();
 	virtual ~CNewPostProcess();
 
+	virtual bool Init();
+	virtual void PostInit();
+	virtual void Shutdown();
+	virtual void LevelInitPreEntity();
+	virtual void LevelInitPostEntity();
+	virtual void LevelShutdownPreEntity();
+	virtual void LevelShutdownPostEntity();
+
 	void AddGodRaysDir( newGodRaysDir_t *pRays );
 	void RemoveGodRaysDir( newGodRaysDir_t *pRays );
 	void AddGodRaysPoint( newGodRaysPoint_t *pRays );

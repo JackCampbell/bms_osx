@@ -200,6 +200,11 @@ static const char *s_pszLightStyles[] =
 	"mmnnmmnnnmmnn",
 };
 
+static int ShadowFaceUpdateCountCompare( newLightShadowFace_t * const *ppA, newLightShadowFace_t * const *ppB )
+{
+	return ( (*ppA)->m_nUpdateCount > (*ppB)->m_nUpdateCount ) ? -1 : 1;
+}
+
 bool CNewRenderer::Init()
 {
 	DevMsg( "CNewRenderer::Init\n" );
@@ -243,6 +248,50 @@ float CNewRenderer::GetDebugLightStyleValue( int nStyle )
 	}
 	int nLength = strlen( pszStyle );
 	return ( pszStyle[(int)( gpGlobals->curtime * 10.0f ) % nLength] - 'a' ) * ( 1.0f / 12.0f );
+}
+
+void CNewRenderer::ResetLightLists()
+{
+	memset( &m_GBufferState, 0, sizeof( m_GBufferState ) );
+	m_bUnknown408 = false;
+	m_bUnknown416 = false;
+	m_bUnknown40c = false;
+	m_bShadowsEnabled = false;
+	m_ShadowUpdateQueue.RemoveAll();
+	for ( int i = 0; i < 4; i++ )
+	{
+		m_VisiblePointLights[0][i].RemoveAll();
+		m_VisibleSpotLights[0][i].RemoveAll();
+		m_VisiblePointLights[1][i].RemoveAll();
+		m_VisibleSpotLights[1][i].RemoveAll();
+	}
+	m_PointLights.RemoveAll();
+	m_SpotLights.RemoveAll();
+	m_PointLightLists[0].RemoveAll();
+	m_SpotLightLists[0].RemoveAll();
+	m_PointLightLists[1].RemoveAll();
+	m_SpotLightLists[1].RemoveAll();
+	m_PointLightLists[2].RemoveAll();
+	m_SpotLightLists[2].RemoveAll();
+	m_FreeCodePointLights.RemoveAll();
+	m_FreeCodeSpotLights.RemoveAll();
+	m_FreeShadowSlotsHigh.RemoveAll();
+	m_FreeShadowSlotsMedium.RemoveAll();
+	m_FreeShadowSlotsLow.RemoveAll();
+}
+
+void CNewRenderer::EnableGBuffer()
+{
+	m_GBufferState.m_bData0 = true;
+	CMatRenderContextPtr pRenderContext( materials );
+	pRenderContext->SetGBufferState( m_GBufferState );
+}
+
+void CNewRenderer::DisableGBuffer()
+{
+	m_GBufferState.m_bData0 = false;
+	CMatRenderContextPtr pRenderContext( materials );
+	pRenderContext->SetGBufferState( m_GBufferState );
 }
 
 static QAngle GetCubeFaceAngles( int nFace )
@@ -297,6 +346,31 @@ Vector4D CNewRenderer::GetAtlasRect( int nIndex, int nGrid )
 	int x = MAX( 0, nIndex % nGrid );
 	int y = nIndex / nGrid;
 	return Vector4D( x * flSize, y * flSize, ( x + 1 ) * flSize, ( y + 1 ) * flSize );
+}
+
+void CNewRenderer::ShutdownLightMeshes()
+{
+	{
+		CMatRenderContextPtr pRenderContext( materials );
+		pRenderContext->DestroyStaticMesh( m_pLightMesh0 );
+		pRenderContext->DestroyStaticMesh( m_pLightMesh1 );
+		pRenderContext->DestroyStaticMesh( m_pLightMesh2 );
+	}
+
+	if ( m_pLightPresets )
+	{
+		m_pLightPresets->deleteThis();
+		m_pLightPresets = NULL;
+	}
+	m_bLightMeshesReady = false;
+}
+
+void CNewRenderer::SortShadowUpdateQueue()
+{
+	if ( m_ShadowUpdateQueue.Count() > 1 )
+	{
+		qsort( m_ShadowUpdateQueue.Base(), m_ShadowUpdateQueue.Count(), sizeof( newLightShadowFace_t * ), ( int (*)( const void *, const void * ) )ShadowFaceUpdateCountCompare );
+	}
 }
 
 void CNewRenderer::SetNerf4Ways( bool bEnable )
