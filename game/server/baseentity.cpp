@@ -77,6 +77,8 @@ extern ConVar sv_vehicle_autoaim_scale;
 // Init static class variables
 bool CBaseEntity::m_bInDebugSelect = false;	// Used for selection in debug overlays
 int CBaseEntity::m_nDebugPlayer = -1;		// Player doing the selection
+int CBaseEntity::m_nNewLightEditorPlayer = -1;
+#line 80
 bool CBaseEntity::m_bNewLightEditorSelect = false;
 bool CBaseEntity::m_bNewLightEditorSelect_Lock = false;
 bool CBaseEntity::m_bNewXogEditorSelect = false;
@@ -245,6 +247,24 @@ void SendProxy_OriginZ( const SendProp *pProp, const void *pStruct, const void *
 }
 
 
+void SendProxy_BreakAngle( const SendProp *pProp, const void *pStruct, const void *pData, DVariant *pOut, int iElement, int objectID )
+{
+	CBaseEntity *entity = (CBaseEntity*)pStruct;
+	Assert( entity );
+
+	const QAngle *a;
+
+	if ( entity->UseStepSimulationNetworkAngles( &a ) )
+	{
+		pOut->m_Float = anglemod( (*a)[ (const float *)pData - &entity->GetLocalAngles().x ] );
+	}
+	else
+	{
+		pOut->m_Float = anglemod( *(const float *)pData );
+	}
+}
+
+#line 248
 void SendProxy_Angles( const SendProp *pProp, const void *pStruct, const void *pData, DVariant *pOut, int iElement, int objectID )
 {
 	CBaseEntity *entity = (CBaseEntity*)pStruct;
@@ -314,6 +334,8 @@ IMPLEMENT_SERVERCLASS_ST_NOBASE( CBaseEntity, DT_BaseEntity )
 
 END_SEND_TABLE()
 
+static ConVar le_config_selection_box_size( "le_config_selection_box_size", "10", 0, "Size of box that appears during selection mode" );
+#line 317
 
 // dynamic models
 class CBaseEntityModelLoadProxy
@@ -737,6 +759,20 @@ void CBaseEntity::DrawBBoxOverlay( float flDuration )
 			Vector center = 0.5f * (vecTriggerMins + vecTriggerMaxs);
 			Vector extents = vecTriggerMaxs - center;
 			NDebugOverlay::Box(center, -extents, extents, 0, 255, 255, 0, flDuration );
+		}
+		else if ( FClassnameIs( this, "newlight_point" ) || FClassnameIs( this, "newlight_spot" ) )
+		{
+			Vector vecMins, vecMaxs;
+			CollisionProp()->WorldSpaceSurroundingBounds( &vecMins, &vecMaxs );
+			Vector center = 0.5f * (vecMins + vecMaxs);
+			Vector extents = vecMaxs - center;
+			NDebugOverlay::Box(center, -extents, extents, 0, 255, 255, 0, flDuration );
+
+			Vector vecOrigin = GetAbsOrigin();
+			Vector vecSize;
+			vecSize.x = vecSize.y = vecSize.z = le_config_selection_box_size.GetFloat() * 0.5f;
+			NDebugOverlay::Box( vecOrigin, -vecSize, vecSize, 255, 255, 255, 0, flDuration );
+#line 740
 		}
 	}
 }
@@ -3253,6 +3289,37 @@ void CBaseEntity::OnSave( IEntitySaveUtils *pUtils )
 	// We can't leave the dirty bits set because the loader can't cope with it.
 	CalcAbsolutePosition();
 	CalcAbsoluteVelocity();
+
+	{
+		Vector vecOrigin = GetAbsOrigin();
+		for ( int i = 0; i < 3; ++i )
+		{
+			if ( !IsFinite( vecOrigin[i] ) )
+				vecOrigin[i] = -( MAX_COORD_FLOAT - 0.0625f );
+			else
+				vecOrigin[i] = Max( Min( vecOrigin[i], MAX_COORD_FLOAT - 0.0625f ), -( MAX_COORD_FLOAT - 0.0625f ) );
+		}
+		SetAbsOrigin( vecOrigin );
+	}
+
+	{
+		QAngle angAbs = GetAbsAngles();
+		for ( int i = 0; i < 3; ++i )
+		{
+			if ( !IsFinite( angAbs[i] ) )
+			{
+				angAbs[i] = 0.0f;
+			}
+			else if ( fabs( angAbs[i] ) > 345600.0f )
+			{
+				float flRemainder = fmodf( angAbs[i], 360.0f );
+				int nTurns = Max( Min( (int)( angAbs[i] / 360.0f ), 768 ), -768 );
+				angAbs[i] = flRemainder + nTurns * 360.0f;
+			}
+		}
+		SetAbsAngles( angAbs );
+	}
+#line 3227
 }
 
 //-----------------------------------------------------------------------------
@@ -5690,6 +5757,43 @@ void CC_Ent_Picker( void )
 }
 static ConCommand picker("picker", CC_Ent_Picker, "Toggles 'picker' mode.  When picker is on, the bounding box, pivot and debugging text is displayed for whatever entity the player is looking at.\n\tArguments:	full - enables all debug information", FCVAR_CHEAT);
 
+void CC_NewLight_Picker( void )
+{
+	CBaseEntity::m_bNewLightEditorSelect = CBaseEntity::m_bNewLightEditorSelect ? false : true;
+	CBaseEntity::m_nNewLightEditorPlayer = UTIL_GetCommandClientIndex();
+}
+static ConCommand le_editor_selection_mode_enabled("le_editor_selection_mode_enabled", CC_NewLight_Picker, "Toggles New Light selection mode.  When it is on, the bounding box, pivot and debugging text is displayed for whatever LIGHT the player is looking at.", FCVAR_CHEAT);
+
+void CC_NewLight_Picker_selection_Lock( void )
+{
+	if ( !CBaseEntity::m_bNewLightEditorSelect )
+	{
+		Msg( "LIGHT_EDITOR>> ERROR - Locking Selection only works when Light picker is active \n" );
+		return;
+	}
+	CBaseEntity::m_bNewLightEditorSelect_Lock = true;
+}
+static ConCommand le_editor_selection_lock("le_editor_selection_lock", CC_NewLight_Picker_selection_Lock, "Locks the selected light and exits selection mode", FCVAR_CHEAT);
+
+void CC_NewXog_Picker( void )
+{
+	CBaseEntity::m_bNewXogEditorSelect = CBaseEntity::m_bNewXogEditorSelect ? false : true;
+	CBaseEntity::m_nNewLightEditorPlayer = UTIL_GetCommandClientIndex();
+}
+static ConCommand xe_editor_selection_mode_enabled("xe_editor_selection_mode_enabled", CC_NewXog_Picker, "Toggles New XOG selection mode.  When it is on, the bounding box, pivot and debugging text is displayed for whatever LIGHT the player is looking at.", FCVAR_CHEAT);
+
+void CC_NewXog_Picker_selection_Lock( void )
+{
+	if ( !CBaseEntity::m_bNewXogEditorSelect )
+	{
+		Msg( "XOG_EDITOR>> ERROR - Locking Selection only works when XOG picker is active \n" );
+		return;
+	}
+	CBaseEntity::m_bNewXogEditorSelect_Lock = true;
+}
+static ConCommand xe_editor_selection_lock("xe_editor_selection_lock", CC_NewXog_Picker_selection_Lock, "Locks the selected XOG and exits selection mode", FCVAR_CHEAT);
+
+#line 5664
 //------------------------------------------------------------------------------
 // Purpose : 
 // Input   :
