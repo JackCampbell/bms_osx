@@ -460,7 +460,7 @@ bool CNPC_Xontroller::IsKillerPacifistic()
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Xontroller::UpdateMovementGesture( Activity activity, float flWeight )
+FORCEINLINE void CNPC_Xontroller::UpdateMovementGestureInline( Activity activity, float flWeight )
 {
 	if ( !IsPlayingGesture( activity ) )
 	{
@@ -479,6 +479,11 @@ void CNPC_Xontroller::UpdateMovementGesture( Activity activity, float flWeight )
 		SetLayerCycle( iLayer, 0.0f );
 		SetLayerWeight( iLayer, flWeight );
 	}
+}
+
+void CNPC_Xontroller::UpdateMovementGesture( Activity activity, float flWeight )
+{
+	UpdateMovementGestureInline( activity, flWeight );
 }
 
 //-----------------------------------------------------------------------------
@@ -536,7 +541,7 @@ void CNPC_Xontroller::UpdateAnimations( void )
 	float flLerp = ( gpGlobals->curtime - m_flFlightWeightStartingTimeUpdate ) / m_flFlightWeightInterpolationDurationTime;
 	float flForwardWeight = Lerp( flLerp, m_flFlightForwardWeightPrevious, m_flFlightForwardWeightTarget );
 	float flUpWeight = Lerp( flLerp, m_flFlightUpWeightPrevious, m_flFlightUpWeightTarget );
-	UpdateMovementGesture( ACT_RUN, flForwardWeight );
+	UpdateMovementGestureInline( ACT_RUN, flForwardWeight );
 	UpdateMovementGesture( (Activity)ACT_XONTROLLER_FLY_Z, flUpWeight );
 }
 
@@ -1102,10 +1107,10 @@ bool CNPC_Xontroller::TelekinesisSelectObjects( int nCount, float flMinimumWeigh
 			continue;
 
 		float flMass = pPhysics->GetMass();
-		if ( flMass > flMaximumWeight || flMass < flMinimumWeight )
+		if ( flMass < flMinimumWeight || flMaximumWeight < flMass )
 			continue;
 
-		if ( !IsMassCenterOfPhysicsObjectVisibleAtOffset( this, pObject, vec3_origin ) )
+		if ( !IsMassCenterOfPhysicsObjectVisibleAtOffset( this, pObject, Vector( 0.0f, 0.0f, 0.0f ) ) )
 			continue;
 
 		if ( bVisibleToEnemy && !IsMassCenterOfPhysicsObjectVisibleAtOffset( GetEnemy(), pObject, Vector( 0.0f, 0.0f, 256.0f ) ) )
@@ -1317,7 +1322,8 @@ void CNPC_Xontroller::StartTask( const Task_t *pTask )
 		break;
 
 	case TASK_XEN_CONTROLLER_MATERIAL_GLOWING_ENABLE:
-		m_bIsGlowing = true;
+		if ( !m_bIsGlowing )
+			m_bIsGlowing.GetForModify() = true;
 		TaskComplete();
 		break;
 
