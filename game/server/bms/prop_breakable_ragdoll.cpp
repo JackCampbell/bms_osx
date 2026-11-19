@@ -339,7 +339,7 @@ void CPropBreakableRagdoll::RagdollBreakNormal( const CTakeDamageInfo &info, con
 		IPhysicsObject *pPhys = pBreakable->VPhysicsGetObject();
 		if ( pPhys )
 		{
-			Vector vecDamagePos( ClampRagdollCoord( info.GetDamagePosition().x ), ClampRagdollCoord( info.GetDamagePosition().y ), ClampRagdollCoord( info.GetDamagePosition().z ) );
+			Vector vecDamagePos = ClampRagdollCoord( info.GetDamagePosition() );
 
 			Vector vecPos;
 			pPhys->GetPosition( &vecPos, NULL );
