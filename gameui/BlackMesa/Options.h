@@ -857,7 +857,7 @@ public:
 		}
 
 		engine->ClientCmd_Unrestricted( "exec userconfig.cfg\nhost_writeconfig\n" );
-		engine->ClientCmd( "\n" );
+		engine->ExecuteClientCmd( "\n" );
 	}
 
 	virtual void DefaultOptions()
