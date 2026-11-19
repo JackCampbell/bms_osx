@@ -361,6 +361,10 @@ public:
 
 	static bool				m_bInDebugSelect;
 	static int				m_nDebugPlayer;
+	static bool				m_bNewLightEditorSelect;
+	static bool				m_bNewLightEditorSelect_Lock;
+	static bool				m_bNewXogEditorSelect;
+	static bool				m_bNewXogEditorSelect_Lock;
 
 protected:
 
