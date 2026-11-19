@@ -6,7 +6,7 @@
 # Env: OBJ (default obj_ccl), EXTRA (more flags), JOBS (default 2), IMAGE
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../../.." && pwd)
-IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0}
+IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0}
 export OBJ=${OBJ:-obj_ccl}
 mkdir -p "$TREE/game/client/$OBJ"
 printf '%s\n' "$@" | docker run --rm -i --cpus 2 --name "bms-ccl-npcw-$$" --platform linux/amd64 \

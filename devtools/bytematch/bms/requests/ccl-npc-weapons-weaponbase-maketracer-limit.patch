@@ -1,0 +1,38 @@
+diff --git a/game/shared/bms/bms_weapon_base.cpp b/game/shared/bms/bms_weapon_base.cpp
+index 60bf4a045..b7ac8ba7e 100644
+--- a/game/shared/bms/bms_weapon_base.cpp
++++ b/game/shared/bms/bms_weapon_base.cpp
+@@ -1114,18 +1114,20 @@ void CBlackMesaBaseWeapon::MakeTracer( const Vector &vecTracerSrc, const trace_t
+ 		return;
+ 	}
+ 
+-	if ( fabs( gpGlobals->curtime - s_flEffectsFrameTime ) > 0.07f )
++	int nEffects;
++	if ( fabs( gpGlobals->curtime - s_flEffectsFrameTime ) > 0.07 )
+ 	{
+ 		s_flEffectsFrameTime = gpGlobals->curtime;
+-		s_numEffectsThisFrame = 1;
++		nEffects = 1;
+ 	}
+ 	else
+ 	{
+-		s_numEffectsThisFrame++;
++		nEffects = s_numEffectsThisFrame + 1;
+ 	}
++	s_numEffectsThisFrame = nEffects;
+ 
+ #ifdef CLIENT_DLL
+-	if ( s_numEffectsThisFrame > sv_tracereffects_limit_general.GetInt() )
++	if ( nEffects > sv_tracereffects_limit_general.GetInt() )
+ 		return;
+ 
+ 	Vector vecStart = vecTracerSrc;
+@@ -1142,7 +1144,7 @@ void CBlackMesaBaseWeapon::MakeTracer( const Vector &vecTracerSrc, const trace_t
+ 
+ 	UTIL_ParticleTracer( GetBlackMesaWpnData().m_szTracer, vecStart, tr.endpos, iEntIndex, GetMuzzleAttachmentIndex(), true );
+ #else
+-	if ( s_numEffectsThisFrame <= sv_tracereffects_limit_general.GetInt() )
++	if ( nEffects <= sv_tracereffects_limit_general.GetInt() )
+ 	{
+ 		Vector vecStart = vecTracerSrc;
+ 		UTIL_ParticleTracer( GetBlackMesaWpnData().m_szTracer, vecStart, tr.endpos, entindex(), m_iMuzzleAttachment, true );
