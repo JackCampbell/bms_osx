@@ -601,7 +601,7 @@ public:
 	virtual bool IsSecureServerAllowed() = 0;			// [Host_IsSecureServerAllowed]
 	virtual IWorkshop *GetWorkshop() = 0;			// CBlackMesaWorkshopBase; same object as IVEngineServer::GetWorkshop
 	virtual bool IsWindowedBorderlessMode() = 0;
-	virtual void *Unknown162() = 0;
+	virtual const char *GetBaseDirectory() = 0;			// com_basedir
 };
 
 

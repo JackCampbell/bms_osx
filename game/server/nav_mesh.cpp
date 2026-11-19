@@ -67,6 +67,7 @@ CNavMesh::CNavMesh( void )
 	m_hostThreadModeRestoreValue = 0;
 	m_placeCount = 0;
 	m_placeName = NULL;
+	m_isWritable = false;
 
 	LoadPlaceDatabase();
 
@@ -236,6 +237,7 @@ void CNavMesh::DestroyNavigationMesh( bool incremental )
 	m_climbableSurface = false;
 	m_markedLadder = NULL;
 	m_selectedLadder = NULL;
+	m_isWritable = false;
 
 	if ( !incremental )
 	{
