@@ -89,6 +89,10 @@ bool g_bMovementOptimizations = true;
 
 #define	NUM_CROUCH_HINTS	3
 
+#define MINIMUM_MOVE_FRACTION			0.0001f
+#define EFFECTIVELY_HORIZONTAL_NORMAL_Z	0.0001f
+#line 82
+
 extern IGameMovement *g_pGameMovement;
 
 #if defined( PLAYER_GETTING_STUCK_TESTING )
@@ -2775,6 +2779,13 @@ int CGameMovement::TryPlayerMove( Vector *pFirstDest, trace_t *pFirstTrace )
 			TracePlayerBBox( mv->GetAbsOrigin(), end, PlayerSolidMask(), COLLISION_GROUP_PLAYER_MOVEMENT, pm );
 		}
 
+		if ( pm.fraction > 0 && pm.fraction < MINIMUM_MOVE_FRACTION )
+		{
+			//HACK: extremely tiny move fractions cause problems in later computations that determine values using portions of distance moved.
+			pm.fraction = 0;
+		}
+
+#line 2747
 		allFraction += pm.fraction;
 
 		// If we started in a solid object, or we were in solid space
@@ -2842,8 +2853,10 @@ int CGameMovement::TryPlayerMove( Vector *pFirstDest, trace_t *pFirstTrace )
 		}
 		// If the plane has a zero z component in the normal, then it's a 
 		//  step or wall
-		if (!pm.plane.normal[2])
+		if ( fabs(pm.plane.normal[2]) < EFFECTIVELY_HORIZONTAL_NORMAL_Z )
 		{
+			pm.plane.normal[2] = 0;
+#line 2816
 			blocked |= 2;		// step / wall
 		}
 
@@ -2965,7 +2978,11 @@ int CGameMovement::TryPlayerMove( Vector *pFirstDest, trace_t *pFirstTrace )
 		fSlamVol = 0.85f;
 	}
 
-	PlayerRoughLandingEffects( fSlamVol );
+	if ( fSlamVol > 0.0f )
+	{
+		PlayerRoughLandingEffects( fSlamVol );
+	}
+#line 2938
 
 	return blocked;
 }
@@ -4167,7 +4184,7 @@ void CGameMovement::CheckFalling( void )
 	//
 	// Clear the fall velocity so the impact doesn't happen again.
 	//
-	player->m_Local.m_flFallVelocity = 0;
+	if ( player->GetGroundEntity() ) player->m_Local.m_flFallVelocity = 0;
 }
 
 void CGameMovement::PlayerRoughLandingEffects( float fvol )
