@@ -15,6 +15,7 @@
 #include "npc_nihi_Shield.h"
 #include "attackcomponent_psychokinesis.h"
 #include "attackcomponent_blastrain.h"
+#include "bms_shareddefs.h"
 
 class CNPC_NihilanthPylon;
 
@@ -258,7 +259,173 @@ public:
 	void	RegisterPylon( CNPC_NihilanthPylon *pPylon );
 	void	UnRegisterPylon( CNPC_NihilanthPylon *pPylon );
 
+	void	InputSetDamageThreshold( inputdata_t &inputdata );
+	void	InputSetDamageThresholdPercent( inputdata_t &inputdata );
+	void	InputChangeInternalState( inputdata_t &inputdata );
+	void	InputOnPhaseEnd( inputdata_t &inputdata );
+	void	InputOnSpawnedMinionDead( inputdata_t &inputdata );
+	void	InputRegisterPylon( inputdata_t &inputdata );
+	void	InputUnRegisterPylon( inputdata_t &inputdata );
+	void	InputSetGodMode( inputdata_t &inputdata );
+	void	InputEnableForcedIDLE( inputdata_t &inputdata );
+	void	InputDisableForcedIDLE( inputdata_t &inputdata );
+	void	InputSetRockBarrier1( inputdata_t &inputdata );
+	void	InputSetRockBarrier2( inputdata_t &inputdata );
+	void	InputPlayerHealingPoolEnter( inputdata_t &inputdata );
+	void	InputPlayerHealingPoolExit( inputdata_t &inputdata );
+	void	InputNotifyXenShieldIsDestroyed( inputdata_t &inputdata );
+
+	void	SetupStateData( void );
+	void	SetupSummonData( NIHILANT_STATE_T state );
+	void	OnPhaseEnd( NIHILANT_STATE_T state );
+
+	int		SelectCombatSchedule( void );
+	int		SelectCombatSchedule_Default( void );
+	int		SelectCombatSchedule_Phase1( void );
+	int		SelectCombatSchedule_Phase2( void );
+	int		SelectCombatSchedule_Phase3( void );
+	int		SelectCombatSchedule_Phase4( void );
+	int		SelectCombatSchedule_Phase4_Think( void );
+
+	bool	CanHeal( void );
+	bool	IsThereAPylonWithOkCrystals( void );
+	void	HealingEnter( void );
+	void	HealingEnd( void );
+	void	ExecuteHealingFromPylons( void );
+
+	void	LaunchRockBarrier1( void );
+	void	LaunchRockBarrier2( void );
+	void	LaunchBarriers( void );
+	void	LaunchEnergyBall( int iAttachment, BMDetenatorID iID );
+	void	LaunchEnergyBallzPhase3( int iAttachment, int iIndex );
+	void	LaunchBallzOut( void );
+	void	DispelAttack( void );
+	void	Zap1Start( void );
+	void	Zap1End( void );
+	void	Zap2Start( void );
+	void	Zap2End( void );
+	void	Zap4Start( void );
+	void	Zap4End( void );
+	void	LaunchZapBeam( void );
+	void	LaunchZapBeamStorm( float flAccuracy );
+	void	LaunchBeamSwipe( void );
+	void	LaunchFinalFlash( void );
+	void	LaunchShockwave( void );
+	bool	LaunchVortexSheild( void );
+
+	bool	TelePropGatherNodes( void );
+	bool	TelePropGetNodesForCurrentAttack( Vector vecCenter, float flRadius, int nCount, CUtlVector<Vector> &list );
+	bool	TelePropGetNodesForCurrentAttackOnFace( Vector vecCenter, float flRadius, int nCount, CUtlVector<Vector> &list );
+	void	TelePropWave( int nMin, int nMax, float flRadius, NIHI_TELEPROP_DATA_t &data );
+	void	LaunchTelePropAttack( void );
+	bool	TelePropProcessSpawnQueue( bool bForce );
+	bool	SpawnAPortalEffect( Vector vecOrigin );
+
+	void	SummonGatherNodes( int nMax, float flMinDist );
+	void	SummonGatherNodesAir( int nMax, float flMinDist );
+	bool	SummonGetNodesForCurrentAttack( Vector vecCenter, float flRadMin, float flRadMax, int nCount, CUtlVector<Vector> &list );
+	bool	SummonGetNodesForCurrentAttackAir( Vector vecCenter, float flRadMin, float flRadMax, int nCount, CUtlVector<Vector> &list );
+	void	SummonWaveNPC( int nMin, int nMax, int nPerNode, const NIHI_SUMMON_NPC_TYPE_t &type );
+	void	LaunchSummon( void );
+	bool	SummonProcessSpawnQueue( void );
+	bool	SummonCanDoNextAttack( float flDelay );
+
+	void	LaunchMortars( void );
+	void	LaunchMortarsInternal( Vector vecCenter, float flRadius, float flInnerVariance, float flOuterVariance, float flDamageRadius, int nCount, CUtlVector<Vector> &list );
+	void	MortarsInternalSpawnSimple( Vector vecOrigin );
+
+	void	LaunchTelekinesis( void );
+	bool	IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEntity *pObject, const CBaseEntity *pTarget, Vector vecOffset ) const;
+	bool	IsPhysicsObjectAvailableToBeSelected( const CBaseEntity *pObject, float flMaxDist ) const;
+	bool	IsThereTelekinesisPropsInMap( const string_t &strName );
+	bool	TelekinesisGatherPropsByName( const string_t &strName, int nMax, CUtlVector<EHANDLE> &list, bool bCheckVisible );
+	bool	TelekinesisSelectObjects( int nMax, float flMinMass, float flMaxMass, float flMaxDist, bool bCheckVisible );
+	Vector	GetTelekinesisTargetPosition( void );
+	void	TelekinesisBeginWithSelectedObjects( void );
+	void	TelekinesisThrowSelectedObjects( bool bForce );
+	void	TelekinesisEndWithSelectedObjects( void );
+
 	DEFINE_CUSTOM_AI;
+
+	enum
+	{
+		SCHED_NIHILANTH_ENERGY_BALL_ATTACK = BaseClass::NEXT_SCHEDULE,
+		SCHED_NIHILANTH_ENERGY_BALL_ATTACK_P2,
+		SCHED_NIHILANTH_ENERGY_BALL_ATTACK_P3,
+		SCHED_NIHILANTH_BALLZ_OUT,
+		SCHED_NIHILANTH_ZAP,
+		SCHED_NIHILANTH_ZAP_P2,
+		SCHED_NIHILANTH_FINAL_FLASH,
+		SCHED_NIHILANTH_FINAL_FLASH_WAIT,
+		SCHED_NIHILANTH_BEAM_SWIPE,
+		SCHED_NIHILANTH_BEAM_SWIPE_WAIT,
+		SCHED_NIHILANTH_SHOCKWAVE_ATTACK,
+		SCHED_NIHILANTH_SHOCKWAVE_ATTACK_WAIT,
+		SCHED_NIHILANTH_MORTAR_SIMPLE,
+		SCHED_NIHILANTH_MORTAR_SIMPLE_NOWAIT,
+		SCHED_NIHILANTH_MORTAR_SIMPLE_WAIT,
+		SCHED_NIHILANTH_MORTAR_SIMPLE_2,
+		SCHED_NIHILANTH_SUMMON,
+		SCHED_NIHILANTH_VORTEX_SHIELD,
+		SCHED_NIHILANTH_TELE_PROP,
+		SCHED_NIHILANTH_TELE_PROP_QUICK,
+		SCHED_NIHILANTH_DROP_MOON,
+		SCHED_NIHILANTH_TELEKINESIS,
+		SCHED_NIHILANTH_SUMMON_AND_HEAL,
+		SCHED_NIHILANTH_DRAW_HEALTH,
+		SCHED_NIHILANTH_DRAW_HEALTH_INTERRUPT,
+		SCHED_NIHILANTH_RELIEF_ANGER,
+		SCHED_NIHILANTH_RELIEF_FLINCH,
+		SCHED_NIHILANTH_RELIEF_SCARED,
+		SCHED_NIHILANTH_AGONY,
+		SCHED_NIHILANTH_RELIEF_FLINCH_LIGHT,	// not defined in retail
+		SCHED_NIHILANTH_RELIEF_TAUNT,
+		SCHED_NIHILANTH_RELIEF_LAUGH,
+		SCHED_NIHILANTH_RELIEF_QUICK_BREAK1,
+		SCHED_NIHILANTH_RELIEF_QUICK_BREAK2,
+		SCHED_NIHILANTH_FORCED_IDLE,
+
+		TASK_NIHILANTH_ZAP_P1_START = LAST_SHARED_TASK,
+		TASK_NIHILANTH_ZAP_P1_END,
+		TASK_NIHILANTH_ZAP_P2_START,
+		TASK_NIHILANTH_ZAP_P2_END,
+		TASK_NIHILANTH_ZAP_FF_START,
+		TASK_NIHILANTH_ZAP_FF_END,
+		TASK_NIHILANTH_BEAM_SWIPE_START,
+		TASK_NIHILANTH_BEAM_SWIPE_END,
+		TASK_NIHILANTH_HEALING_FIND_DICKS,
+		TASK_NIHILANTH_HEALING_EXECUTE,
+		TASK_NIHILANTH_HEALING_END,
+		TASK_NIHILANTH_VORTEX_SHIELD_CREATE,
+		TASK_NIHILANTH_SUMMON,
+		TASK_NIHILANTH_SUMMON_ONLY_GATHER,
+		TASK_NIHILANTH_TELE_PROP,
+		TASK_NIHILANTH_WAIT_TILL_DEATHS_EMBRACE,
+
+		COND_NIHILANTH_PYLON_KILLED = BaseClass::NEXT_CONDITION,
+		COND_NIHI_ZONE_CHANGED,
+		COND_ATK_AVAILABLE,
+		COND_ATK_BALLZ,
+		COND_ATK_ZAP,
+		COND_ATK_MORTAR,
+		COND_ATK_SUMMON,
+		COND_ATK_SHOCKWAVE,
+		COND_ATK_HEALING,
+		COND_ATK_VORTEX_SHIELD,
+		COND_ATK_VORTEX_SHIELD_URGENT,
+		COND_ATK_TELEKENESIS,
+		COND_ATK_TELEPORT_PROPS,
+		COND_ATK_CAMPING_COUNTER,
+		COND_ATK_BEAMSWIPE,
+		COND_SHIELD_DAMAGED_LIGHT,
+		COND_SHIELD_DAMAGED_HEAVY,
+		COND_NIHI_INTERRUPT_NEED_HEAL_URGENT,
+		COND_NIHI_INTERRUPT_STATE_CHANGED,
+		COND_NIHI_INTERRUPT_HEAVY_DAMAGE,
+		COND_NIHI_P3_READY_FOR_NEXT_ATTACK,
+		COND_NIHI_TAUNT,
+		COND_NIHI_BREAK_FORCED_IDLE,
+	};
 
 public:
 	NIHI_TELEPROP_DATA_t m_TelePropData;

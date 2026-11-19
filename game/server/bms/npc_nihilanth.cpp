@@ -1,0 +1,1705 @@
+//========= Copyright Crowbar Collective, All rights reserved. ============//
+//
+// Purpose: The Nihilanth.
+//
+//=============================================================================//
+
+#include "cbase.h"
+#include "npc_nihilanth.h"
+#include "npc_nihilanth_pylon.h"
+#include "npc_nihi_Ballz.h"
+#include "ai_default.h"
+#include "ai_schedule.h"
+#include "ai_hint.h"
+#include "ai_squad.h"
+#include "props.h"
+#include "particle_parse.h"
+#include "saverestore_utlvector.h"
+#include "physics_saverestore.h"
+#include "eventlist.h"
+#include "activitylist.h"
+#include "IEffects.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+// Declared in misc_psychokinesis_projectile.cpp.
+class CPsychokinesisProjectile : public CBaseAnimating
+{
+public:
+	DECLARE_CLASS( CPsychokinesisProjectile, CBaseAnimating );
+	DECLARE_DATADESC();
+
+	virtual void Spawn();
+	virtual void Precache();
+	virtual void OnRestore();
+
+	void HomingThink();
+	void SetTargetEntity( CBaseEntity *pTarget );
+
+private:
+	void InitAssociatedEffects();
+	void PrepareToVanish();
+
+	float m_flSpawnTime;
+	EHANDLE m_hTargetEntity;
+};
+
+class CInfoNihilanthSummon : public CPointEntity
+{
+	DECLARE_CLASS( CInfoNihilanthSummon, CPointEntity );
+	DECLARE_DATADESC();
+};
+
+int ACT_NIHILANTH_ATTACK_SHOCKWAVE;
+int ACT_NIHILANTH_ATTACK_SHOCKWAVE_DUMMY;
+int ACT_NIHILANTH_ATTACK_MORTAR_SIMPLE_DUMMY;
+int ACT_NIHILANTH_ATTACK_MORTAR_SIMPLE;
+int ACT_NIHILANTH_ATTACK_MORTAR_SIMPLE_2;
+int ACT_NIHILANTH_ATTACK_SUMMON_ENTER;
+int ACT_NIHILANTH_ATTACK_SUMMON_LOOP;
+int ACT_NIHILANTH_ATTACK_SUMMON_END;
+int ACT_NIHILANTH_ATTACK_VORTEX_SHIELD;
+int ACT_NIHILANTH_ATTACK_TELE_PROP_ENTER;
+int ACT_NIHILANTH_ATTACK_TELE_PROP_LOOP;
+int ACT_NIHILANTH_ATTACK_TELE_PROP_END;
+int ACT_NIHILANTH_ATTACK_DROP_MOON;
+int ACT_NIHILANTH_ATTACK_TELEKENESIS;
+int ACT_NIHILANTH_ATTACK_PSYCHOKINESIS;
+int ACT_NIHILANTH_ATTACK_BALLZ;
+int ACT_NIHILANTH_ATTACK_BALLZ_P2;
+int ACT_NIHILANTH_ATTACK_BALLZ_P3;
+int ACT_NIHILANTH_ATTACK_BALLZ_OUT;
+int ACT_NIHILANTH_ATTACK_ZAP;
+int ACT_NIHILANTH_ATTACK_ZAP_P2;
+int ACT_NIHILANTH_ATTACK_FINAL_FLASH;
+int ACT_NIHILANTH_ATTACK_BEAM_SWIPE;
+int ACT_NIHILANTH_HEAL;
+int ACT_NIHILANTH_HEAL_ENTER;
+int ACT_NIHILANTH_HEAL_END;
+int ACT_NIHILANTH_HEAL_INTERRUPT;
+int ACT_IDLE_SWITCH;
+int ACT_NIHILANTH_ANGER;
+int ACT_NIHILANTH_FLINCH_BIG;
+int ACT_NIHILANTH_SCARED;
+int ACT_NIHILANTH_FLINCH_LIGHT;
+int ACT_AGONY_START;
+int ACT_AGONY;
+int ACT_NIHILANTH_TAUNT;
+int ACT_NIHILANTH_LAUGH;
+int ACT_NIHILANTH_SCARED_FAST1;
+int ACT_NIHILANTH_SCARED_FAST2;
+
+int AE_NIHILANTH_ATTACK_SHOCKWAVE_A;
+int AE_NIHILANTH_ATTACK_SHOCKWAVE_B;
+int AE_NIHILANTH_ATTACK_SHOCKWAVE_C;
+int AE_NIHILANTH_ATTACK_SHOCKWAVE_P3_A;
+int AE_NIHILANTH_ATTACK_SHOCKWAVE_P3_B;
+int AE_NIHILANTH_ATTACK_SHOCKWAVE_P3_C;
+int AE_NIHILANTH_ATTACK_MORTAR_SIMPLE;
+int AE_NIHILANTH_ATTACK_MORTAR_SIMPLE_2;
+int AE_NIHILANTH_ATTACK_SUMMON;
+int AE_NIHILANTH_ATTACK_VORTEX_SHIELD;
+int AE_NIHILANTH_ATTACK_TELE_PROP;
+int AE_NIHILANTH_ATTACK_DROP_MOON;
+int AE_NIHILANTH_ATTACK_TELEKENESIS_BEGIN;
+int AE_NIHILANTH_ATTACK_TELEKENESIS_END;
+int AE_NIHILANTH_ATTACK_BALLZ;
+int AE_NIHILANTH_ATTACK_BALLZ_P2_0;
+int AE_NIHILANTH_ATTACK_BALLZ_P2_1;
+int AE_NIHILANTH_ATTACK_BALLZ_P2_2;
+int AE_NIHILANTH_ATTACK_BALLZ_P2_3;
+int AE_NIHILANTH_ATTACK_BALLZ_P2_4;
+int AE_NIHILANTH_ATTACK_BALLZ_P3;
+int AE_NIHILANTH_ATTACK_BALLZ_OUT;
+int AE_NIHILANTH_ATTACK_ZAP_START;
+int AE_NIHILANTH_ATTACK_ZAP_END;
+int AE_NIHILANTH_ATTACK_ZAP_P2_START;
+int AE_NIHILANTH_ATTACK_ZAP_P2_END;
+int AE_NIHILANTH_ATTACK_ZAP_P3_START;
+int AE_NIHILANTH_ATTACK_ZAP_P3_END;
+int AE_NIHILANTH_ATTACK_BEAM_SWIPE_START;
+int AE_NIHILANTH_ATTACK_BEAM_SWIPE_END;
+int AE_NIHILANTH_DRAW_HEALTH;
+int AE_NIHILANTH_BARRIER_REQUEST;
+int AE_NIHILANTH_LIGHT_ON;
+int AE_NIHILANTH_LIGHT_OFF;
+
+ConVar sk_nihi_collision_scale( "sk_nihi_collision_scale", "25.0f", FCVAR_GAMEDLL );
+ConVar sk_nihi_zone1( "sk_nihi_zone1", "1100", FCVAR_GAMEDLL|FCVAR_CHEAT );
+ConVar sk_nihi_zone2( "sk_nihi_zone2", "2300", FCVAR_GAMEDLL|FCVAR_CHEAT );
+ConVar sk_nihi_zone3( "sk_nihi_zone3", "3300", FCVAR_GAMEDLL|FCVAR_CHEAT );
+ConVar dev_nihi_State( "dev_nihi_State", "-1", FCVAR_GAMEDLL|FCVAR_CHEAT, " 0.Idle 1.Phase1 2.Phase2 3.Phase3 4.Phase4 5.Heal 6.Zap1 7.Zap2 8.FinalFlash 9.Ballz1 10.Ballz2 11.Ballz3 12.Shockwave 13.Mortar 14.Mortar_2 15.Mortar_3 16.Summon 17.VortexShield 18.Tele_Props 19.BallzOut 20.DropMoon 21.BeamSwipe 22.Telekenesis 23.Summon_2 24.Summon_3 25.Teleprops_2 26.Teleprops_3 27.RockBarrier1 28.RockBarrier2\t\t- More states will be added as needed " );
+ConVar sk_nihi_hp_tracker_time( "sk_nihi_hp_tracker_time", "2", FCVAR_GAMEDLL );
+ConVar sk_nihi_hp_tracker_threshold( "sk_nihi_hp_tracker_threshold", "60", FCVAR_GAMEDLL );
+ConVar sk_nihi_hp_tracker_threshold_vortex( "sk_nihi_hp_tracker_threshold_vortex", "30", FCVAR_GAMEDLL );
+ConVar sk_nihi_hp_tracker_threshold_vortex_urgent( "sk_nihi_hp_tracker_threshold_vortex_urgent", "60", FCVAR_GAMEDLL );
+ConVar sk_nihi_hp_tracker_interrupt_chance( "sk_nihi_hp_tracker_interrupt_chance", "60", FCVAR_GAMEDLL );
+ConVar sk_nihi_hp_threshold_mini_flinch( "sk_nihi_hp_threshold_mini_flinch", "10", FCVAR_GAMEDLL );
+ConVar sk_nihi_shielddmg_tracker_time( "sk_nihi_shielddmg_tracker_time", "2", FCVAR_GAMEDLL );
+ConVar sk_nihi_shielddmg_threshold( "sk_nihi_shielddmg_threshold", "50", FCVAR_GAMEDLL );
+ConVar sk_nihi_single_pylon_healing_nihi( "sk_nihi_single_pylon_healing_nihi", "333", FCVAR_GAMEDLL );
+ConVar sk_nihi_single_pylon_healing_shield( "sk_nihi_single_pylon_healing_shield", "333", FCVAR_GAMEDLL );
+ConVar sk_nihi_single_pylon_min_heal_time( "sk_nihi_single_pylon_min_heal_time", "10", FCVAR_GAMEDLL );
+ConVar sk_nihi_hp_max_phase2( "sk_nihi_hp_max_phase2", "800", FCVAR_GAMEDLL );
+ConVar sk_nihi_hp_max( "sk_nihi_hp_max", "3000", FCVAR_GAMEDLL );
+ConVar sk_nihi_hp_max_phase4( "sk_nihi_hp_max_phase4", "75", FCVAR_GAMEDLL );
+ConVar sk_nihi_hp_shield( "sk_nihi_hp_shield", "4000", FCVAR_GAMEDLL|FCVAR_HIDDEN );
+ConVar sk_nihi_hp_shield_phase2( "sk_nihi_hp_shield_phase2", "1000", FCVAR_GAMEDLL|FCVAR_HIDDEN );
+ConVar sk_nihi_hp_shield_phase3( "sk_nihi_hp_shield_phase3", "1500", FCVAR_GAMEDLL|FCVAR_HIDDEN );
+ConVar sk_nihi_hp_heal_chance( "sk_nihi_hp_heal_chance", "30", 0 );
+ConVar sk_nihi_hp_before_trying_to_heal( "sk_nihi_hp_before_trying_to_heal", "0.8", 0 );
+ConVar sk_nihi_hp_before_trying_to_heal_2( "sk_nihi_hp_before_trying_to_heal_2", "0.4", 0 );
+ConVar sk_nihi_shield_impact_solid_angle_threshold( "sk_nihi_shield_impact_solid_angle_threshold", "7", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_shield_impact_factor_per_dmg( "sk_nihi_shield_impact_factor_per_dmg", "0.01", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_shield_impact_weakspot_dmg_scale( "sk_nihi_shield_impact_weakspot_dmg_scale", "0.4", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_shield_impact_recovery_rate( "sk_nihi_shield_impact_recovery_rate", "0.18", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_shield_impact_recovery_rate_healing( "sk_nihi_shield_impact_recovery_rate_healing", "10", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_flinch_time_p1( "sk_nihi_flinch_time_p1", "10", FCVAR_GAMEDLL );
+ConVar sk_nihi_flinch_time_p2( "sk_nihi_flinch_time_p2", "15", FCVAR_GAMEDLL );
+ConVar sk_nihi_flinch_time_p3( "sk_nihi_flinch_time_p3", "15", FCVAR_GAMEDLL );
+ConVar sk_nihi_player_dmg_time_threshold( "sk_nihi_player_dmg_time_threshold", "2", FCVAR_GAMEDLL );
+ConVar sk_nihi_player_dmg_threshold( "sk_nihi_player_dmg_threshold", "50", FCVAR_GAMEDLL );
+ConVar sk_nihi_camp_player_heal_threshold( "sk_nihi_camp_player_heal_threshold", "5", FCVAR_GAMEDLL );
+ConVar sk_nihi_camp_hiding_threshold( "sk_nihi_camp_hiding_threshold", "5", FCVAR_GAMEDLL );
+ConVar sk_nihi_zapstorm_initial_inaccuracy( "sk_nihi_zapstorm_initial_inaccuracy", "1000", FCVAR_GAMEDLL );
+ConVar sk_nihi_zapstorm_blast_radius( "sk_nihi_zapstorm_blast_radius", "50", FCVAR_GAMEDLL );
+ConVar sk_nihi_zapstorm_blast_damage( "sk_nihi_zapstorm_blast_damage", "10", FCVAR_GAMEDLL );
+ConVar sk_nihi_zapstorm_accuracy_gain_per_attack( "sk_nihi_zapstorm_accuracy_gain_per_attack", "30", FCVAR_GAMEDLL );
+ConVar sk_nihi_zapstorm_wait_per_strike( "sk_nihi_zapstorm_wait_per_strike", "0.4", FCVAR_GAMEDLL );
+ConVar sk_nihi_zapstorm2_accuracy_gain_per_attack( "sk_nihi_zapstorm2_accuracy_gain_per_attack", "60", FCVAR_GAMEDLL );
+ConVar sk_nihi_zapstorm2_wait_per_strike( "sk_nihi_zapstorm2_wait_per_strike", "0.2", FCVAR_GAMEDLL );
+ConVar sk_nihi_bs_damage_over_time( "sk_nihi_bs_damage_over_time", "2000", FCVAR_GAMEDLL );
+ConVar sk_nihi_bs_time_to_activate( "sk_nihi_bs_time_to_activate", "1", FCVAR_GAMEDLL );
+ConVar sk_nihi_bs_time_to_activate_diff( "sk_nihi_bs_time_to_activate_diff", "1.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_bs_time_to_live( "sk_nihi_bs_time_to_live", "3", FCVAR_GAMEDLL );
+ConVar sk_nihi_bs_move_offset_pitch( "sk_nihi_bs_move_offset_pitch", "10", FCVAR_GAMEDLL );
+ConVar sk_nihi_bs_move_offset_pitch_p3( "sk_nihi_bs_move_offset_pitch_p3", "13", FCVAR_GAMEDLL );
+ConVar sk_nihi_bs_move_offset_yaw( "sk_nihi_bs_move_offset_yaw", "100", FCVAR_GAMEDLL );
+ConVar sk_nihi_bs_move_beam_count( "sk_nihi_bs_move_beam_count", "7", FCVAR_GAMEDLL );
+ConVar sk_nihi_bs_move_beam_count_max_bottom( "sk_nihi_bs_move_beam_count_max_bottom", "3", FCVAR_GAMEDLL );
+ConVar sk_nihi_bs_beam_width( "sk_nihi_bs_beam_width", "20", FCVAR_GAMEDLL );
+ConVar sk_nihi_bs_beam_noise_amplitude_1( "sk_nihi_bs_beam_noise_amplitude_1", "5", FCVAR_GAMEDLL );
+ConVar sk_nihi_bs_beam_noise_amplitude_2( "sk_nihi_bs_beam_noise_amplitude_2", "8", FCVAR_GAMEDLL );
+ConVar sk_nihi_bs_beam_scrollrate( "sk_nihi_bs_beam_scrollrate", "15", FCVAR_GAMEDLL );
+ConVar sk_nihi_mortar_spawn_pos_mode( "sk_nihi_mortar_spawn_pos_mode", "3", FCVAR_GAMEDLL, "0-3" );
+ConVar sk_nihi_mortar_spawn_pos_prediction( "sk_nihi_mortar_spawn_pos_prediction", "0.5", FCVAR_GAMEDLL );
+ConVar sk_nihi_mortar_spawn_pos_push_dist( "sk_nihi_mortar_spawn_pos_push_dist", "2000", FCVAR_GAMEDLL );
+ConVar sk_nihi_mortar_time_sleep_min( "sk_nihi_mortar_time_sleep_min", "1.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_mortar_time_sleep_max( "sk_nihi_mortar_time_sleep_max", "1.5", FCVAR_GAMEDLL );
+ConVar sk_nihi_mortar_time_sleep_min_p3( "sk_nihi_mortar_time_sleep_min_p3", "0.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_mortar_time_sleep_max_p3( "sk_nihi_mortar_time_sleep_max_p3", "0.5", FCVAR_GAMEDLL );
+ConVar sk_nihi_mortar_time_warning_min( "sk_nihi_mortar_time_warning_min", "3.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_mortar_time_warning_max( "sk_nihi_mortar_time_warning_max", "3.5", FCVAR_GAMEDLL );
+ConVar sk_nihi_mortar_dmg_explode( "sk_nihi_mortar_dmg_explode", "175.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_mortar_dmg_radius( "sk_nihi_mortar_dmg_radius", "140.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_mortar_dmg_radius_p3( "sk_nihi_mortar_dmg_radius_p3", "150.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_mortar_dmg_radius_dmg_mult( "sk_nihi_mortar_dmg_radius_dmg_mult", "0.9", FCVAR_GAMEDLL );
+ConVar sk_nihi_mortar_p1_spawn_radius( "sk_nihi_mortar_p1_spawn_radius", "310.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_mortar_p1_spawn_radius_outer_variance( "sk_nihi_p1_mortar_spawn_radius_outer_variance", "0.1", FCVAR_GAMEDLL );
+ConVar sk_nihi_mortar_p1_spawn_radius_inner_variance( "sk_nihi_p1_mortar_spawn_radius_inner_variance", "0.1", FCVAR_GAMEDLL );
+ConVar sk_nihi_mortar_p2_spawn_radius( "sk_nihi_mortar_p2_spawn_radius", "240.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_mortar_p2_spawn_radius_outer_variance( "sk_nihi_mortar_p2_spawn_radius_outer_variance", "0.05", FCVAR_GAMEDLL );
+ConVar sk_nihi_mortar_p2_spawn_radius_inner_variance( "sk_nihi_mortar_p2_spawn_radius_inner_variance", "0.1", FCVAR_GAMEDLL );
+ConVar sk_nihi_mortar_p2_spawn_radius_outer2( "sk_nihi_mortar_p2_spawn_radius_outer2", "900.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_mortar_p2_spawn_radius_outer2_variance( "sk_nihi_mortar_p2_spawn_radius_outer2_variance", "0.075", FCVAR_GAMEDLL );
+ConVar sk_nihi_mortar_p3_spawn_radius( "sk_nihi_mortar_p3_spawn_radius", "200.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_mortar_p3_spawn_radius_inner_variance( "sk_nihi_mortar_p3_spawn_radius_inner_variance", "0.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_mortar_p3_spawn_radius_outer( "sk_nihi_mortar_p3_spawn_radius_outer", "420.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_mortar_p3_spawn_radius_outer_variance( "sk_nihi_mortar_p3_spawn_radius_outer_variance", "0.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_mortar_p3_spawn_radius_outer2( "sk_nihi_mortar_p3_spawn_radius_outer2", "1100.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_mortar_p3_spawn_radius_outer2_variance( "sk_nihi_mortar_p3_spawn_radius_outer2_variance", "0.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_mortar_p3_spawn_3x( "sk_nihi_mortar_p3_spawn_3x", "0", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_heal_defenders_delay( "sk_nihi_summon_heal_defenders_delay", "1.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_heal_defenders_distthreshold( "sk_nihi_summon_heal_defenders_distthreshold", "2200.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_time_total( "sk_nihi_summon_time_total", "2", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_time_between_spawns( "sk_nihi_summon_time_between_spawns", "0.25", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_max_before_next_attack_p1( "sk_nihi_summon_max_before_next_attack_p1", "1", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_max_before_next_attack_p2( "sk_nihi_summon_max_before_next_attack_p2", "2", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_max_before_next_attack_p3( "sk_nihi_summon_max_before_next_attack_p3", "2", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_mix_type( "sk_nihi_summon_mix_type", "1", FCVAR_GAMEDLL|FCVAR_CHEAT, "0:OrignalMix 1:MixNerfed" );
+ConVar sk_nihi_summon_time_delay_to_ignore_npc_count_1( "sk_nihi_summon_time_delay_to_ignore_npc_count_1", "1", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_time_delay_to_ignore_npc_count_2( "sk_nihi_summon_time_delay_to_ignore_npc_count_2", "1", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_time_delay_to_ignore_npc_count_3( "sk_nihi_summon_time_delay_to_ignore_npc_count_3", "1", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_crab1_rad_min( "sk_nihi_summon_wave_crab1_rad_min", "50", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_crab1_rad_max( "sk_nihi_summon_wave_crab1_rad_max", "500", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_crab1_min( "sk_nihi_summon_wave_crab1_min", "1", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_crab1_max( "sk_nihi_summon_wave_crab1_max", "4", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_crab1_per_node( "sk_nihi_summon_wave_crab1_per_node", "5", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_crab1_multi_push_dist( "sk_nihi_summon_wave_crab1_multi_push_dist", "75.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_zmb1_rad_min( "sk_nihi_summon_wave_zmb1_rad_min", "50", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_zmb1_rad_max( "sk_nihi_summon_wave_zmb1_rad_max", "700", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_zmb1_min( "sk_nihi_summon_wave_zmb1_min", "1", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_zmb1_max( "sk_nihi_summon_wave_zmb1_max", "3", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_zmb1_per_node( "sk_nihi_summon_wave_zmb1_per_node", "1", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_zmb1_multi_push_dist( "sk_nihi_summon_wave_zmb1_multi_push_dist", "75.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_he1_rad_min( "sk_nihi_summon_wave_he1_rad_min", "0", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_he1_rad_max( "sk_nihi_summon_wave_he1_rad_max", "15000", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_he1_min( "sk_nihi_summon_wave_he1_min", "6", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_he1_max( "sk_nihi_summon_wave_he1_max", "11", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_he1_per_node( "sk_nihi_summon_wave_he1_per_node", "1", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_he1_multi_push_dist( "sk_nihi_summon_wave_he1_multi_push_dist", "75.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_she1_rad_min( "sk_nihi_summon_wave_she1_rad_min", "250", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_she1_rad_max( "sk_nihi_summon_wave_she1_rad_max", "2500", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_she1_min( "sk_nihi_summon_wave_she1_min", "5", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_she1_max( "sk_nihi_summon_wave_she1_max", "10", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_she1_per_node( "sk_nihi_summon_wave_she1_per_node", "1", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_she1_multi_push_dist( "sk_nihi_summon_wave_she1_multi_push_dist", "75.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_mbq1_rad_min( "sk_nihi_summon_wave_mbq1_rad_min", "100", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_mbq1_rad_max( "sk_nihi_summon_wave_mbq1_rad_max", "500", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_mbq1_min( "sk_nihi_summon_wave_mbq1_min", "1", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_mbq1_max( "sk_nihi_summon_wave_mbq1_max", "2", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_mbq1_per_node( "sk_nihi_summon_wave_mbq1_per_node", "1", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_mbq1_multi_push_dist( "sk_nihi_summon_wave_mbq1_multi_push_dist", "75.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_he2_rad_min( "sk_nihi_summon_wave_he2_rad_min", "50", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_he2_rad_max( "sk_nihi_summon_wave_he2_rad_max", "500", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_he2_min( "sk_nihi_summon_wave_he2_min", "1", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_he2_max( "sk_nihi_summon_wave_he2_max", "4", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_he2_per_node( "sk_nihi_summon_wave_he2_per_node", "1", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_he2_multi_push_dist( "sk_nihi_summon_wave_he2_multi_push_dist", "75.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_khe2_rad_min( "sk_nihi_summon_wave_khe2_rad_min", "450", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_khe2_rad_max( "sk_nihi_summon_wave_khe2_rad_max", "2700", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_khe2_min( "sk_nihi_summon_wave_khe2_min", "1", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_khe2_max( "sk_nihi_summon_wave_khe2_max", "2", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_khe2_per_node( "sk_nihi_summon_wave_khe2_per_node", "1", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_khe2_multi_push_dist( "sk_nihi_summon_wave_khe2_multi_push_dist", "75.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_bq2_rad_min( "sk_nihi_summon_wave_bq2_rad_min", "500", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_bq2_rad_max( "sk_nihi_summon_wave_bq2_rad_max", "3000", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_bq2_min( "sk_nihi_summon_wave_bq2_min", "2", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_bq2_max( "sk_nihi_summon_wave_bq2_max", "3", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_bq2_per_node( "sk_nihi_summon_wave_bq2_per_node", "1", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_bq2_multi_push_dist( "sk_nihi_summon_wave_bq2_multi_push_dist", "75.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_xc2_rad_min( "sk_nihi_summon_wave_xc2_rad_min", "500", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_xc2_rad_max( "sk_nihi_summon_wave_xc2_rad_max", "3000", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_xc2_min( "sk_nihi_summon_wave_xc2_min", "1", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_xc2_max( "sk_nihi_summon_wave_xc2_max", "2", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_xc2_per_node( "sk_nihi_summon_wave_xc2_per_node", "1", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_xc2_multi_push_dist( "sk_nihi_summon_wave_xc2_multi_push_dist", "75.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_mgr2_rad_min( "sk_nihi_summon_wave_mgr2_rad_min", "700", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_mgr2_rad_max( "sk_nihi_summon_wave_mgr2_rad_max", "3000", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_mgr2_min( "sk_nihi_summon_wave_mgr2_min", "1", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_mgr2_max( "sk_nihi_summon_wave_mgr2_max", "3", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_mgr2_per_node( "sk_nihi_summon_wave_mgr2_per_node", "1", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_mgr2_multi_push_dist( "sk_nihi_summon_wave_mgr2_multi_push_dist", "75.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_podmgr2_rad_min( "sk_nihi_summon_wave_podmgr2_rad_min", "100", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_podmgr2_rad_max( "sk_nihi_summon_wave_podmgr2_rad_max", "800", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_podmgr2_min( "sk_nihi_summon_wave_podmgr2_min", "1", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_podmgr2_max( "sk_nihi_summon_wave_podmgr2_max", "2", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_podmgr2_per_node( "sk_nihi_summon_wave_podmgr2_per_node", "1", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_podmgr2_multi_push_dist( "sk_nihi_summon_wave_podmgr2_multi_push_dist", "75.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_bq3_rad_min( "sk_nihi_summon_wave_bq3_rad_min", "250", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_bq3_rad_max( "sk_nihi_summon_wave_bq3_rad_max", "2000", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_bq3_min( "sk_nihi_summon_wave_bq3_min", "1", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_bq3_max( "sk_nihi_summon_wave_bq3_max", "3", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_bq3_per_node( "sk_nihi_summon_wave_bq3_per_node", "1", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_bq3_multi_push_dist( "sk_nihi_summon_wave_bq3_multi_push_dist", "75.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_xc3_rad_min( "sk_nihi_summon_wave_xc3_rad_min", "500", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_xc3_rad_max( "sk_nihi_summon_wave_xc3_rad_max", "2500", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_xc3_min( "sk_nihi_summon_wave_xc3_min", "2", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_xc3_max( "sk_nihi_summon_wave_xc3_max", "4", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_xc3_per_node( "sk_nihi_summon_wave_xc3_per_node", "1", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_xc3_multi_push_dist( "sk_nihi_summon_wave_xc3_multi_push_dist", "75.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_gr3_rad_min( "sk_nihi_summon_wave_gr3_rad_min", "400", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_gr3_rad_max( "sk_nihi_summon_wave_gr3_rad_max", "2500", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_gr3_min( "sk_nihi_summon_wave_gr3_min", "2", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_gr3_max( "sk_nihi_summon_wave_gr3_max", "4", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_gr3_per_node( "sk_nihi_summon_wave_gr3_per_node", "1", FCVAR_GAMEDLL );
+ConVar sk_nihi_summon_wave_gr3_multi_push_dist( "sk_nihi_summon_wave_gr3_multi_push_dist", "75.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_teloported_junk_float_duration( "sk_nihi_teloported_junk_float_duration", "2.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_teloported_junk_launch_duration( "sk_nihi_teloported_junk_launch_duration", "8.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_teloported_junk_launch_force_starting_p1( "sk_nihi_teloported_junk_launch_force_starting_p1", "1024.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_teloported_junk_launch_force_ending_p1( "sk_nihi_teloported_junk_launch_force_ending_p1", "8192.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_teloported_junk_launch_force_starting_p2( "sk_nihi_teloported_junk_launch_force_starting_p2", "4024.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_teloported_junk_launch_force_ending_p2( "sk_nihi_teloported_junk_launch_force_ending_p2", "8192.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_teloported_junk_launch_force_starting_p3( "sk_nihi_teloported_junk_launch_force_starting_p3", "4024.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_teloported_junk_launch_force_ending_p3( "sk_nihi_teloported_junk_launch_force_ending_p3", "16192.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_teloported_junk_launch_force_starting_p4( "sk_nihi_teloported_junk_launch_force_starting_p4", "2048.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_teloported_junk_launch_force_ending_p4( "sk_nihi_teloported_junk_launch_force_ending_p4", "12192.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_teleprop_time_to_live( "sk_nihi_teleprop_time_to_live", "1.5", FCVAR_GAMEDLL );
+ConVar sk_nihi_teleprop_fov_Check_for_easynodes( "sk_nihi_teleprop_fov_Check_for_easynodes", "0", FCVAR_GAMEDLL );
+ConVar sk_nihi_teleprop_p1_rad( "sk_nihi_teleprop_p1_rad", "9999", FCVAR_GAMEDLL );
+ConVar sk_nihi_teleprop_p1_min( "sk_nihi_teleprop_p1_min", "1", FCVAR_GAMEDLL );
+ConVar sk_nihi_teleprop_p1_max( "sk_nihi_teleprop_p1_max", "3", FCVAR_GAMEDLL );
+ConVar sk_nihi_teleprop_p1_time_to_activate( "sk_nihi_teleprop_p1_time_to_activate", "2.5", FCVAR_GAMEDLL );
+ConVar sk_nihi_teleprop_p2_rad( "sk_nihi_teleprop_p2_rad", "9999", FCVAR_GAMEDLL );
+ConVar sk_nihi_teleprop_p2_min( "sk_nihi_teleprop_p2_min", "2", FCVAR_GAMEDLL );
+ConVar sk_nihi_teleprop_p2_max( "sk_nihi_teleprop_p2_max", "4", FCVAR_GAMEDLL );
+ConVar sk_nihi_teleprop_p2_time_to_activate( "sk_nihi_teleprop_p2_time_to_activate", "2", FCVAR_GAMEDLL );
+ConVar sk_nihi_teleprop_p3_rad( "sk_nihi_teleprop_p3_rad", "9999", FCVAR_GAMEDLL );
+ConVar sk_nihi_teleprop_p3_min( "sk_nihi_teleprop_p3_min", "3", FCVAR_GAMEDLL );
+ConVar sk_nihi_teleprop_p3_max( "sk_nihi_teleprop_p3_max", "5", FCVAR_GAMEDLL );
+ConVar sk_nihi_teleprop_p3_count_on_face( "sk_nihi_teleprop_p3_count_on_face", "0.5", FCVAR_GAMEDLL );
+ConVar sk_nihi_teleprop_p3_time_to_activate( "sk_nihi_teleprop_p3_time_to_activate", "2", FCVAR_GAMEDLL );
+ConVar sk_nihi_teleprop_p4_rad( "sk_nihi_teleprop_p4_rad", "9999", FCVAR_GAMEDLL );
+ConVar sk_nihi_teleprop_p4_min( "sk_nihi_teleprop_p4_min", "1", FCVAR_GAMEDLL );
+ConVar sk_nihi_teleprop_p4_max( "sk_nihi_teleprop_p4_max", "3", FCVAR_GAMEDLL );
+ConVar sk_nihi_teleprop_p4_count_on_face( "sk_nihi_teleprop_p4_count_on_face", "0.5", FCVAR_GAMEDLL );
+ConVar sk_nihi_teleprop_p4_time_to_activate( "sk_nihi_teleprop_p4_time_to_activate", "2", FCVAR_GAMEDLL );
+ConVar sk_nihi_tk_max_objects( "sk_nihi_tk_max_objects", "4", FCVAR_GAMEDLL );
+ConVar sk_nihi_ballz2_activation_delay( "sk_nihi_ballz2_activation_delay", "1.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_ballz3_activation_delay( "sk_nihi_ballz3_activation_delay", "0.5", FCVAR_GAMEDLL );
+ConVar sk_nihi_ballz3_explosion_dmg( "sk_nihi_ballz3_explosion_dmg", "12.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_ballz3_explosion_dmg_p1( "sk_nihi_ballz3_explosion_dmg_p1", "16.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_ballz3_explosion_dmg_p2( "sk_nihi_ballz3_explosion_dmg_p2", "16.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_ballz3_velocity_time( "sk_nihi_ballz3_velocity_time", "0.25", FCVAR_GAMEDLL );
+ConVar sk_nihi_ballz3_velocity_time_p1( "sk_nihi_ballz3_velocity_time_p1", "1.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_ballz3_velocity_time_p2( "sk_nihi_ballz3_velocity_time_p2", "0.5", FCVAR_GAMEDLL );
+ConVar sk_nihi_ballz3_prediction_time( "sk_nihi_ballz3_prediction_time", "0.1", FCVAR_GAMEDLL );
+ConVar sk_nihi_ballz3_prediction_time_p1( "sk_nihi_ballz3_prediction_time_p1", "0.05", FCVAR_GAMEDLL );
+ConVar sk_nihi_ballz3_prediction_time_p2( "sk_nihi_ballz3_prediction_time_p2", "0.1", FCVAR_GAMEDLL );
+ConVar sk_nihi_ballz3_extraballz_pushout_dist_side( "sk_nihi_ballz3_extraballz_pushout_dist_side", "400", FCVAR_GAMEDLL );
+ConVar sk_nihi_ballz3_extraballz_pushout_dist_vert( "sk_nihi_ballz3_extraballz_pushout_dist_vert", "320", FCVAR_GAMEDLL );
+ConVar sk_nihi_ballzout_activation_delay( "sk_nihi_ballzout_activation_delay", "0.5", FCVAR_GAMEDLL );
+ConVar sk_nihi_ballzout_drop_delay( "sk_nihi_ballzout_drop_delay", "0.1", FCVAR_GAMEDLL );
+ConVar sk_nihi_ballzout_velocity_time( "sk_nihi_ballzout_velocity_time", "0.5", FCVAR_GAMEDLL );
+ConVar sk_nihi_ballzout_prediction_time( "sk_nihi_ballzout_prediction_time", "1.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_ballzout_dmg_over_time( "sk_nihi_ballzout_dmg_over_time", "2.5", FCVAR_GAMEDLL, "Damage done every 0.1s" );
+ConVar sk_nihi_ballzout_dmg_radius( "sk_nihi_ballzout_dmg_radius", "250.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_ballzout_aoe_ttl( "sk_nihi_ballzout_aoe_ttl", "5", FCVAR_GAMEDLL );
+ConVar sk_nihi_ballzout_dmg_over_time_p4( "sk_nihi_ballzout_dmg_over_time_p4", "1.5", FCVAR_GAMEDLL, "Damage done every 0.1s" );
+ConVar sk_nihi_ballzout_dmg_radius_p4( "sk_nihi_ballzout_dmg_radius_p4", "150.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_ballzout_aoe_ttl_p4( "sk_nihi_ballzout_aoe_ttl_p4", "5", FCVAR_GAMEDLL );
+ConVar sk_nihi_ballzout_z_offset( "sk_nihi_ballzout_z_offset", "350", FCVAR_GAMEDLL );
+ConVar sk_nihi_ballzout_z_offset_healingpool( "sk_nihi_ballzout_z_offset_healingpool", "500", FCVAR_GAMEDLL );
+ConVar sk_nihi_shockwave_dmg( "sk_nihi_shockwave_dmg", "25", FCVAR_GAMEDLL );
+ConVar sk_nihi_shockwave_speed( "sk_nihi_shockwave_speed", "750", FCVAR_GAMEDLL );
+ConVar sk_nihi_shockwave_dmg_rad_width( "sk_nihi_shockwave_dmg_rad_width", "500", FCVAR_GAMEDLL );
+ConVar sk_nihi_shockwave_dmg_rad_height( "sk_nihi_shockwave_dmg_rad_height", "20", FCVAR_GAMEDLL );
+ConVar sk_nihi_shockwave_offset( "sk_nihi_shockwave_offset", "-1200", FCVAR_GAMEDLL );
+ConVar sk_nihi_shockwave_offset_p4( "sk_nihi_shockwave_offset_p4", "-1200", FCVAR_GAMEDLL );
+ConVar sk_nihi_shockwave_die_delay( "sk_nihi_shockwave_die_delay", "20", FCVAR_GAMEDLL );
+ConVar sk_nihi_shockwave_wave_delay( "sk_nihi_shockwave_wave_delay", "1.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_shockwave_wave_force_depreciated( "sk_nihi_shockwave_wave_force_depreciated", "100", FCVAR_GAMEDLL );
+ConVar sk_nihi_shockwave_wave_count( "sk_nihi_shockwave_wave_count", "3", FCVAR_GAMEDLL );
+ConVar sk_nihi_shockwave_light_R( "sk_nihi_shockwave_light_R", "255", FCVAR_GAMEDLL );
+ConVar sk_nihi_shockwave_light_G( "sk_nihi_shockwave_light_G", "160", FCVAR_GAMEDLL );
+ConVar sk_nihi_shockwave_light_B( "sk_nihi_shockwave_light_B", "160", FCVAR_GAMEDLL );
+ConVar sk_nihi_shockwave_light_A( "sk_nihi_shockwave_light_A", "255", FCVAR_GAMEDLL );
+ConVar sk_nihi_shockwave_light_intensity( "sk_nihi_shockwave_light_intensity", "8000", FCVAR_GAMEDLL );
+ConVar sk_nihi_shockwave_light_rad( "sk_nihi_shockwave_light_rad", "512", FCVAR_GAMEDLL );
+ConVar sk_nihi_shockwave_light_offset( "sk_nihi_shockwave_light_offset", "-100", FCVAR_GAMEDLL );
+ConVar sk_nihi_vs_time_gather( "sk_nihi_vs_time_gather", "5", 0 );
+ConVar sk_nihi_vs_time_prep_to_fire( "sk_nihi_vs_time_prep_to_fire", "1.0", 0 );
+ConVar sk_nihi_vs_time_fire( "sk_nihi_vs_time_fire", "2", 0 );
+ConVar sk_nihi_vs_time_die( "sk_nihi_vs_time_die", "1", 0 );
+ConVar sk_nihi_vs_attach_offset_x( "sk_nihi_vs_attach_offset_x", "800", FCVAR_GAMEDLL );
+ConVar sk_nihi_vs_attach_offset_z( "sk_nihi_vs_attach_offset_z", "200", FCVAR_GAMEDLL );
+ConVar sk_nihi_vs_move_speed_x( "sk_nihi_vs_move_speed_x", "0.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_vs_move_speed_y( "sk_nihi_vs_move_speed_y", "0.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_vs_col_normal( "sk_nihi_vs_col_normal", "255 255 255 255", 0 );
+ConVar sk_nihi_vs_col_impact( "sk_nihi_vs_col_impact", "255 255 255 255", 0 );
+ConVar sk_nihi_vs_col_prep_to_fire( "sk_nihi_vs_col_prep_to_fire", "255 0 0 255", 0 );
+ConVar sk_nihi_vs_col_shift_impact_per_dmg( "sk_nihi_vs_col_shift_impact_per_dmg", "50", 0 );
+ConVar sk_nihi_vs_col_shift_delta_max( "sk_nihi_vs_col_shift_delta_max", "4", 0 );
+ConVar sk_nihi_vs_col_shift_speed( "sk_nihi_vs_col_shift_speed", "0.5", 0 );
+ConVar sk_nihi_vs_col_prep_to_fire_speed( "sk_nihi_vs_col_prep_to_fire_speed", "0.5", 0 );
+ConVar sk_nihi_vs_dmgball_fire_dmg_scale( "sk_nihi_vs_dmgball_fire_dmg_scale", "50", FCVAR_GAMEDLL );
+ConVar sk_nihi_vs_dmgball_shock_dmg_scale( "sk_nihi_vs_dmgball_shock_dmg_scale", "50", FCVAR_GAMEDLL );
+ConVar sk_nihi_vs_dmgball_dmg_Scale_min( "sk_nihi_vs_dmgball_dmg_Scale_min", "1.0", FCVAR_GAMEDLL );
+ConVar sk_nihi_vs_dmgball_dmg_Scale_max( "sk_nihi_vs_dmgball_dmg_Scale_max", "1.5", FCVAR_GAMEDLL );
+ConVar sk_nihi_vs_ballz_pushforward_dist( "sk_nihi_vs_ballz_pushforward_dist", "15", 0 );
+ConVar sk_nihi_vs_impact_max_rad( "sk_nihi_vs_impact_max_rad", "100.0", 0 );
+ConVar sk_nihi_vs_impact_factor_per_dmg( "sk_nihi_vs_impact_factor_per_dmg", "0.1", 0 );
+ConVar sk_nihi_vs_impact_factor_max_single( "sk_nihi_vs_impact_factor_max_single", "1.32", 0 );
+ConVar sk_nihi_vs_impact_factor_gluon_mul( "sk_nihi_vs_impact_factor_gluon_mul", "1.0", 0 );
+ConVar sk_nihi_vs_impact_recovery_rate( "sk_nihi_vs_impact_recovery_rate", "1.0", 0 );
+ConVar sk_nihi_vs_dmgball_release_delay( "sk_nihi_vs_dmgball_release_delay", "0.05", FCVAR_GAMEDLL );
+ConVar sk_nihi_vs_dmgball_prediction_time( "sk_nihi_vs_dmgball_prediction_time", "0.5", FCVAR_GAMEDLL );
+ConVar sk_nihi_vs_dmgball_spawn_spread_rad( "sk_nihi_vs_dmgball_spawn_spread_rad", "100", FCVAR_GAMEDLL );
+ConVar sk_nihi_vs_dmgball_velocity_time( "sk_nihi_vs_dmgball_velocity_time", "0.1", FCVAR_GAMEDLL );
+ConVar sk_nihi_ff_tracking_rad( "sk_nihi_ff_tracking_rad", "50", FCVAR_GAMEDLL );
+ConVar sk_nihi_ff_tracking_speed( "sk_nihi_ff_tracking_speed", "0.1", FCVAR_GAMEDLL );
+ConVar sk_nihi_ff_tracking_time( "sk_nihi_ff_tracking_time", "6.2", FCVAR_GAMEDLL );
+ConVar sk_nihi_ff_chargeup_delay( "sk_nihi_ff_chargeup_delay", "2", FCVAR_GAMEDLL );
+ConVar sk_nihi_ff_chargeup_delay_2( "sk_nihi_ff_chargeup_delay_2", "0.9", FCVAR_GAMEDLL );
+ConVar sk_nihi_ff_damagebeam_delay( "sk_nihi_ff_damagebeam_delay", "6", FCVAR_GAMEDLL );
+ConVar sk_nihi_ff_damagebeam_ttl( "sk_nihi_ff_damagebeam_ttl", "2", FCVAR_GAMEDLL );
+ConVar sk_nihi_ff_damagebeam_speed( "sk_nihi_ff_damagebeam_speed", "5000", FCVAR_GAMEDLL );
+ConVar sk_nihi_ff_damagebeam_rad( "sk_nihi_ff_damagebeam_rad", "128", FCVAR_GAMEDLL );
+ConVar sk_nihi_ff_damagebeam_dmg( "sk_nihi_ff_damagebeam_dmg", "0.5", FCVAR_GAMEDLL );
+ConVar sk_nihi_p1_ballz_wt( "dev_nihi_wtp1_ballz", "300", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p1_ballz_cd( "sk_nihi_p1_ballz_cd", "15", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p1_ballz_cnt( "sk_nihi_p1_ballz_cnt", "3", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p1_zap_wt( "sk_nihi_p1_zap_wt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p1_zap_cd( "sk_nihi_p1_zap_cd", "40", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p1_zap_cnt( "sk_nihi_p1_zap_cnt", "1", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p1_mortar_wt( "sk_nihi_p1_mortar_wt", "400", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p1_mortar_cd( "sk_nihi_p1_mortar_cd", "20", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p1_mortar_cnt( "sk_nihi_p1_mortar_cnt", "3", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p1_summon_wt( "sk_nihi_p1_summon_wt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, "500 " );
+ConVar sk_nihi_p1_summon_wt2( "sk_nihi_p1_summon_wt2", "50", FCVAR_GAMEDLL|FCVAR_CHEAT, "500 " );
+ConVar sk_nihi_p1_summon_cd_min( "sk_nihi_p1_summon_cd_min", "20", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p1_summon_cd( "sk_nihi_p1_summon_cd", "25", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p1_summon_cnt( "sk_nihi_p1_summon_cnt", "2", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p1_shockwave_wt( "sk_nihi_p1_shockwave_wt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p1_shockwave_cd( "sk_nihi_p1_shockwave_cd", "10", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p1_shockwave_cnt( "sk_nihi_p1_shockwave_cnt", "2", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p1_healing_wt( "sk_nihi_p1_healing_wt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p1_healing_cd_min( "sk_nihi_p1_healing_cd_min", "10", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p1_vs_wt( "sk_nihi_p1_vs_wt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p1_vs_cd_min( "sk_nihi_p1_vs_cd_min", "30", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p1_vs_cd( "sk_nihi_p1_vs_cd", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p1_vs_cnt( "sk_nihi_p1_vs_cnt", "1", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p1_tk_wt( "sk_nihi_p1_tk_wt", "250", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p1_tk_cd( "sk_nihi_p1_tk_cd", "30", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p1_tk_cnt( "sk_nihi_p1_tk_cnt", "2", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p1_tp_wt( "sk_nihi_p1_tp_wt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p1_tp_cd( "sk_nihi_p1_tp_cd", "30", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p1_tp_cnt( "sk_nihi_p1_tp_cnt", "3", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p1_camp_wt( "sk_nihi_p1_camp_wt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p1_camp_cd_min( "sk_nihi_p1_camp_cd_min", "5", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p1_camp_cd( "sk_nihi_p1_camp_cd", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p1_camp_cnt( "sk_nihi_p1_camp_cnt", "1", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_ballz_wt( "dev_nihi_wtp2_ballz", "400", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_ballz_cd( "sk_nihi_p2_ballz_cd", "30", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_ballz_cnt( "sk_nihi_p2_ballz_cnt", "4", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_zap_wt( "sk_nihi_p2_zap_wt", "300", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_zap_cd( "sk_nihi_p2_zap_cd", "20", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_zap_cnt( "sk_nihi_p2_zap_cnt", "2", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_mortar_wt( "sk_nihi_p2_mortar_wt", "500", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_mortar_cd( "sk_nihi_p2_mortar_cd", "40", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_mortar_cd_min( "sk_nihi_p2_mortar_cd_min", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_mortar_cnt( "sk_nihi_p2_mortar_cnt", "3", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_summon_wt( "sk_nihi_p2_summon_wt", "400", FCVAR_GAMEDLL|FCVAR_CHEAT, "400 " );
+ConVar sk_nihi_p2_summon_cd( "sk_nihi_p2_summon_cd", "25", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_summon_cd_min( "sk_nihi_p2_summon_cd_min", "20", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_summon_cnt( "sk_nihi_p2_summon_cnt", "1", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_shockwave_wt( "sk_nihi_p2_shockwave_wt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_shockwave_cd( "sk_nihi_p2_shockwave_cd", "30", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_shockwave_cnt( "sk_nihi_p2_shockwave_cnt", "2", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_healing_wt( "sk_nihi_p2_healing_wt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_healing_cd_min( "sk_nihi_p2_healing_cd_min", "5", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_healing_cd( "sk_nihi_p2_healing_cd", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_healing_cnt( "sk_nihi_p2_healing_cnt", "1", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_vs_wt( "sk_nihi_p2_vs_wt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_vs_cd_min( "sk_nihi_p2_vs_cd_min", "20", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_vs_cd( "sk_nihi_p2_vs_cd", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_vs_cnt( "sk_nihi_p2_vs_cnt", "1", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_tk_wt( "sk_nihi_p2_tk_wt", "400", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_tk_cd( "sk_nihi_p2_tk_cd", "30", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_tk_cnt( "sk_nihi_p2_tk_cnt", "1", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_tp_wt( "sk_nihi_p2_tp_wt", "300", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_tp_cd( "sk_nihi_p2_tp_cd", "25", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_tp_cnt( "sk_nihi_p2_tp_cnt", "2", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_camp_wt( "sk_nihi_p2_camp_wt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_camp_cd_min( "sk_nihi_p2_camp_cd_min", "5", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_camp_cd( "sk_nihi_p2_camp_cd", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_camp_cnt( "sk_nihi_p2_camp_cnt", "1", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_bswipe_wt( "sk_nihi_p2_bswipe_wt", "300", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_bswipe_cd_min( "sk_nihi_p2_bswipe_cd_min", "5", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_bswipe_cd( "sk_nihi_p2_bswipe_cd", "20", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p2_bswipe_cnt( "sk_nihi_p2_bswipe_cnt", "2", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_ballz_wt( "sk_nihi_p3_ballz_wt", "400", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_ballz_cd( "sk_nihi_p3_ballz_cd", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_ballz_cd_min( "sk_nihi_p3_ballz_cd_min", "5", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_ballz_cnt( "sk_nihi_p3_ballz_cnt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_zap_wt( "sk_nihi_p3_zap_wt", "400", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_zap_cd( "sk_nihi_p3_zap_cd", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_zap_cd_min( "sk_nihi_p3_zap_cd_min", "5", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_zap_cnt( "sk_nihi_p3_zap_cnt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_mortar_wt( "sk_nihi_p3_mortar_wt", "2000", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_mortar_cd( "sk_nihi_p3_mortar_cd", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_mortar_cd_min( "sk_nihi_p3_mortar_cd_min", "5", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_mortar_cnt( "sk_nihi_p3_mortar_cnt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_summon_wt( "sk_nihi_p3_summon_wt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, "400 " );
+ConVar sk_nihi_p3_summon_cd( "sk_nihi_p3_summon_cd", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_summon_cnt( "sk_nihi_p3_summon_cnt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_shockwave_wt( "sk_nihi_p3_shockwave_wt", "2000", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_shockwave_cd_min( "sk_nihi_p3_shockwave_cd_min", "5", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_shockwave_cd( "sk_nihi_p3_shockwave_cd", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_shockwave_cnt( "sk_nihi_p3_shockwave_cnt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_healing_wt( "sk_nihi_p3_healing_wt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_vs_wt( "sk_nihi_p3_vs_wt", "320", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_vs_cd_min( "sk_nihi_p3_vs_cd_min", "5", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_vs_cd( "sk_nihi_p3_vs_cd", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_vs_cnt( "sk_nihi_p3_vs_cnt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_tk_wt( "sk_nihi_p3_tk_wt", "1000", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_tk_cd_min( "sk_nihi_p3_tk_cd_min", "5", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_tk_cd( "sk_nihi_p3_tk_cd", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_tk_cnt( "sk_nihi_p3_tk_cnt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_tp_wt( "sk_nihi_p3_tp_wt", "1400", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_tp_cd_min( "sk_nihi_p3_tp_cd_min", "5", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_tp_cd( "sk_nihi_p3_tp_cd", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_tp_cnt( "sk_nihi_p3_tp_cnt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_camp_wt( "sk_nihi_p3_camp_wt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_camp_cd_min( "sk_nihi_p3_camp_cd_min", "5", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_camp_cd( "sk_nihi_p3_camp_cd", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_camp_cnt( "sk_nihi_p3_camp_cnt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_barriers_min_cd( "sk_nihi_p3_barriers_min_cd", "5", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_bswipe_wt( "sk_nihi_p3_bswipe_wt", "300", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_bswipe_cd_min( "sk_nihi_p3_bswipe_cd_min", "5", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_bswipe_cd( "sk_nihi_p3_bswipe_cd", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p3_bswipe_cnt( "sk_nihi_p3_bswipe_cnt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_ballz_wt( "dev_nihi_wtp3_ballz", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_ballz_cd_min( "sk_nihi_p4_ballz_cd_min", "5", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_ballz_cd( "sk_nihi_p4_ballz_cd", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_ballz_cnt( "sk_nihi_p4_ballz_cnt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_zap_wt( "sk_nihi_p4_zap_wt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_zap_cd_min( "sk_nihi_p4_zap_cd_min", "5", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_zap_cd( "sk_nihi_p4_zap_cd", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_zap_cnt( "sk_nihi_p4_zap_cnt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_mortar_wt( "sk_nihi_p4_mortar_wt", "00", FCVAR_GAMEDLL|FCVAR_CHEAT, "700 " );
+ConVar sk_nihi_p4_mortar_cd_min( "sk_nihi_p4_mortar_cd_min", "5", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_mortar_cd( "sk_nihi_p4_mortar_cd", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_mortar_cnt( "sk_nihi_p4_mortar_cnt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_summon_wt( "sk_nihi_p4_summon_wt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, "400 " );
+ConVar sk_nihi_p4_summon_cd( "sk_nihi_p4_summon_cd", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_summon_cnt( "sk_nihi_p4_summon_cnt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_shockwave_wt( "sk_nihi_p4_shockwave_wt", "400", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_shockwave_cd_min( "sk_nihi_p4_shockwave_cd_min", "5", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_shockwave_cd( "sk_nihi_p4_shockwave_cd", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_shockwave_cnt( "sk_nihi_p4_shockwave_cnt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_healing_wt( "sk_nihi_p4_healing_wt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_vs_wt( "sk_nihi_p4_vs_wt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_vs_cd_min( "sk_nihi_p4_vs_cd_min", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_vs_cd( "sk_nihi_p4_vs_cd", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_vs_cnt( "sk_nihi_p4_vs_cnt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_tk_wt( "sk_nihi_p4_tk_wt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_tk_cd_min( "sk_nihi_p4_tk_cd_min", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_tk_cd( "sk_nihi_p4_tk_cd", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_tk_cnt( "sk_nihi_p4_tk_cnt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_tp_wt( "sk_nihi_p4_tp_wt", "600", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_tp_cd_min( "sk_nihi_p4_tp_cd_min", "8", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_tp_cd( "sk_nihi_p4_tp_cd", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_tp_cnt( "sk_nihi_p4_tp_cnt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_camp_wt( "sk_nihi_p4_camp_wt", "1000", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_camp_cd_min( "sk_nihi_p4_camp_cd_min", "7", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_camp_cd( "sk_nihi_p4_camp_cd", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_camp_cnt( "sk_nihi_p4_camp_cnt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_barriers_min_cd( "sk_nihi_p4_barriers_min_cd", "5", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_bswipe_wt( "sk_nihi_p4_bswipe_wt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_bswipe_cd_min( "sk_nihi_p4_bswipe_cd_min", "8", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_bswipe_cd( "sk_nihi_p4_bswipe_cd", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+
+Vector g_tempVectorRef;
+
+BEGIN_DATADESC( CNPC_Nihilanth )
+	DEFINE_EMBEDDED( m_AttackPsychokinesis ),
+	DEFINE_EMBEDDED( m_AttackBlastRain ),
+	DEFINE_FIELD( m_flNextPossibleHealingRequestTime, FIELD_TIME ),
+	DEFINE_FIELD( m_bIsXenShieldDestoyed, FIELD_BOOLEAN ),
+	DEFINE_PHYSPTR( m_pPhysicsMotionController ),
+	DEFINE_UTLVECTOR( m_selectedTelekinesisObjectsList, FIELD_EHANDLE ),
+	DEFINE_FIELD( m_nLightningSprite, FIELD_INTEGER ),
+	DEFINE_FIELD( m_nextZapAttackTime, FIELD_FLOAT ),
+	DEFINE_FIELD( m_ZapAccuracy, FIELD_FLOAT ),
+	DEFINE_FIELD( m_nZapType, FIELD_INTEGER ),
+	DEFINE_FIELD( m_vecBeamSwipe_EndOffset, FIELD_VECTOR ),
+	DEFINE_FIELD( m_vecBeamSwipe_Velocity, FIELD_VECTOR ),
+	DEFINE_FIELD( m_bCanUseVortexShield, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_bVortexSpawned, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_bFirstShockwave, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_bHealing, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_fHealTime, FIELD_FLOAT ),
+	DEFINE_FIELD( m_fHealDefendersTime, FIELD_FLOAT ),
+	DEFINE_FIELD( m_bFirstHealInPhase2, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_bNeedDamageThresholdEvent, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_fDamageThreshold, FIELD_FLOAT ),
+	DEFINE_FIELD( m_pShield, FIELD_CLASSPTR ),
+	DEFINE_FIELD( m_bGodMode, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_bForceIdle, FIELD_BOOLEAN ),
+	DEFINE_KEYFIELD( m_tNHState, FIELD_INTEGER, "m_tNHState" ),
+	DEFINE_FIELD( myParams.distToEnemy, FIELD_FLOAT ),
+	DEFINE_FIELD( myParams.zone, FIELD_INTEGER ),
+	DEFINE_FIELD( myParams.lastsched, FIELD_INTEGER ),
+	DEFINE_FIELD( myParams.bLatScheduleWasRelief, FIELD_BOOLEAN ),
+	DEFINE_FIELD( myParams.hpLostTracker, FIELD_FLOAT ),
+	DEFINE_FIELD( myParams.lastHpLostTime, FIELD_FLOAT ),
+	DEFINE_FIELD( myParams.shieldDmgTracker, FIELD_FLOAT ),
+	DEFINE_FIELD( myParams.lastShieldDmgTime, FIELD_FLOAT ),
+	DEFINE_FIELD( myParams.playerCampingMeter, FIELD_FLOAT ),
+	DEFINE_FIELD( myParams.bPlayerInHealingPool, FIELD_BOOLEAN ),
+	DEFINE_FIELD( myParams.playerHealingTime, FIELD_FLOAT ),
+	DEFINE_FIELD( myParams.bPlayerDamaged, FIELD_BOOLEAN ),
+	DEFINE_FIELD( myParams.lastPlayerDmgTime, FIELD_FLOAT ),
+	DEFINE_FIELD( myParams.lastPlayerHP, FIELD_FLOAT ),
+	DEFINE_FIELD( myParams.nextFlinchTime, FIELD_FLOAT ),
+	DEFINE_ARRAY( myParams.arrAtksBlocked, FIELD_INTEGER, NIHI_WT_COUNT ),
+	DEFINE_ARRAY( myParams._debug_AIP, FIELD_INTEGER, NIHI_WT_COUNT ),
+	DEFINE_ARRAY( myParams.arrAtksPRobBuff, FIELD_INTEGER, NIHI_WT_COUNT ),
+	DEFINE_FIELD( m_pLightL, FIELD_CLASSPTR ),
+	DEFINE_FIELD( m_pLightR, FIELD_CLASSPTR ),
+	DEFINE_INPUTFUNC( FIELD_FLOAT, "InputSetDamageThreshold", InputSetDamageThreshold ),
+	DEFINE_INPUTFUNC( FIELD_FLOAT, "InputSetDamageThresholdPercent", InputSetDamageThresholdPercent ),
+	DEFINE_OUTPUT( m_OnDamageThreshold, "OnDamageThreshold" ),
+	DEFINE_INPUTFUNC( FIELD_INTEGER, "InputChangeInternalState", InputChangeInternalState ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "InputOnPhaseEnd", InputOnPhaseEnd ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "InputOnSpawnedMinionDead", InputOnSpawnedMinionDead ),
+	DEFINE_INPUTFUNC( FIELD_STRING, "InputRegisterPylon", InputRegisterPylon ),
+	DEFINE_INPUTFUNC( FIELD_INTEGER, "SetGodMode", InputSetGodMode ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "InputEnableForcedIDLE", InputEnableForcedIDLE ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "InputDisableForcedIDLE", InputDisableForcedIDLE ),
+	DEFINE_INPUTFUNC( FIELD_STRING, "InputSetRockBarrier1", InputSetRockBarrier1 ),
+	DEFINE_INPUTFUNC( FIELD_STRING, "InputSetRockBarrier2", InputSetRockBarrier2 ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "InputPlayerHealingPoolEnter", InputPlayerHealingPoolEnter ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "InputPlayerHealingPoolExit", InputPlayerHealingPoolExit ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "NotifyXenShieldIsDestroyed", InputNotifyXenShieldIsDestroyed ),
+	DEFINE_OUTPUT( m_OnFirstShockWave, "OnFirstShockWave" ),
+	DEFINE_OUTPUT( m_OnMortarPhasee3, "OnMortarPhasee3" ),
+	DEFINE_OUTPUT( m_OnPhase2Enter, "OnPhase2Enter" ),
+	DEFINE_OUTPUT( m_OnPhase3Enter, "OnPhase3Enter" ),
+	DEFINE_OUTPUT( m_OnPhase4Enter, "OnPhase4Enter" ),
+	DEFINE_OUTPUT( m_OnBarrierRequest, "OnBarrierRequest" ),
+	DEFINE_OUTPUT( m_OnEverythingMustPerish, "OnEverythingMustPerish" ),
+END_DATADESC()
+
+IMPLEMENT_SERVERCLASS_ST( CNPC_Nihilanth, DT_NPC_Nihilanth )
+END_SEND_TABLE()
+
+BEGIN_DATADESC( CInfoNihilanthSummon )
+END_DATADESC()
+
+LINK_ENTITY_TO_CLASS( npc_nihilanth, CNPC_Nihilanth );
+LINK_ENTITY_TO_CLASS( info_nihilanth_summon, CInfoNihilanthSummon );
+
+//-----------------------------------------------------------------------------
+CNPC_Nihilanth::CNPC_Nihilanth()
+{
+	m_bHealing = false;
+	m_fHealTime = 0.0f;
+	m_fHealDefendersTime = 0.0f;
+	m_bFirstHealInPhase2 = false;
+	m_nLightningSprite = -1;
+	m_nextZapAttackTime = 0.0f;
+	m_ZapAccuracy = 0.0f;
+	m_nZapType = -1;
+	m_bNeedDamageThresholdEvent = false;
+	m_fDamageThreshold = 0.0f;
+	m_bGodMode = false;
+
+	myParams.zone = 0;
+	myParams.lastsched = 0;
+	myParams.hpLostTracker = 0.0f;
+	myParams.lastHpLostTime = 0.0f;
+	m_tNHState = NH_STATE_IDLE;
+	myParams.distToEnemy = 0.0f;
+	myParams.bLatScheduleWasRelief = false;
+	myParams.shieldDmgTracker = 0.0f;
+	myParams.lastShieldDmgTime = 0.0f;
+	myParams.playerCampingMeter = 0.0f;
+	myParams.bPlayerInHealingPool = false;
+	myParams.playerHealingTime = 0.0f;
+	myParams.bPlayerDamaged = false;
+	myParams.lastPlayerDmgTime = -10.0f;
+	myParams.lastPlayerHP = -1.0f;
+	myParams.lastPlayerHPTime = 0.0f;
+	myParams.nextFlinchTime = -10.0f;
+	myParams.bCanFlinch = true;
+	myParams.nextAttackTime = 0.0f;
+
+	for ( int i = 0; i < NIHI_WT_COUNT; i++ )
+	{
+		myParams.arrAtks[i].nWeight = 0;
+		myParams.arrAtks[i].listTimes.RemoveAll();
+		myParams.arrAtks[i].fLastTime = -1.0f;
+		myParams.arrAtksBlocked[i] = 0;
+		myParams._debug_AIP[i] = 0;
+		myParams.arrAtksPRobBuff[i] = 0;
+	}
+
+	m_pLightL = NULL;
+	m_pLightR = NULL;
+	for ( int i = 0; i < 9; i++ )
+	{
+		m_arrBeamIndex[i] = -1;
+	}
+
+	m_bCanUseVortexShield = true;
+	m_bVortexSpawned = false;
+	m_bFirstShockwave = true;
+	m_bCanMortar2 = true;
+	m_bCanMortar3 = true;
+	m_bCanMortar = true;
+	m_pRockBarrier1 = NULL;
+	m_pRockBarrier2 = NULL;
+	m_flNextPossibleHealingRequestTime = 0.0f;
+	m_bIsXenShieldDestoyed = false;
+	m_bForceIdle = false;
+}
+
+//-----------------------------------------------------------------------------
+float CNPC_Nihilanth::MaxYawSpeed( void )
+{
+	return 15.0f;
+}
+
+int CNPC_Nihilanth::RangeAttack1Conditions( float flDot, float flDist )
+{
+	return COND_CAN_RANGE_ATTACK1;
+}
+
+void CNPC_Nihilanth::InputOnSpawnedMinionDead( inputdata_t &inputdata )
+{
+	m_nSummonQueued--;
+}
+
+void CNPC_Nihilanth::OnPsychokinesisObjectLaunched( CBaseEntity *pObject, bool bSummoned )
+{
+}
+
+IMotionEvent::simresult_e CNPC_Nihilanth::Simulate( IPhysicsMotionController *pController, IPhysicsObject *pObject, float deltaTime, Vector &linear, AngularImpulse &angular )
+{
+	if ( !pObject )
+		return SIM_NOTHING;
+
+	linear.Init();
+	angular.Init();
+
+	linear.z += 600.0f;
+	linear.z += m_bTelekinesisActive ? 0.0f : m_fTelekinesisMinMass;
+
+	Vector vecVelocity;
+	pObject->GetVelocity( &vecVelocity, NULL );
+	linear.z -= vecVelocity.z;
+
+	return SIM_GLOBAL_ACCELERATION;
+}
+
+void CNPC_Nihilanth::InputNotifyXenShieldIsDestroyed( inputdata_t &inputdata )
+{
+	m_bIsXenShieldDestoyed = true;
+}
+
+void CNPC_Nihilanth::InputSetGodMode( inputdata_t &inputdata )
+{
+	m_bGodMode = inputdata.value.Int() > 0;
+}
+
+void CNPC_Nihilanth::InputEnableForcedIDLE( inputdata_t &inputdata )
+{
+	ClearCondition( COND_NIHI_BREAK_FORCED_IDLE );
+	m_bForceIdle = true;
+}
+
+void CNPC_Nihilanth::InputDisableForcedIDLE( inputdata_t &inputdata )
+{
+	SetCondition( COND_NIHI_BREAK_FORCED_IDLE );
+	m_bForceIdle = false;
+}
+
+void CNPC_Nihilanth::InputSetDamageThresholdPercent( inputdata_t &inputdata )
+{
+	m_fDamageThreshold = GetMaxHealth() * inputdata.value.Float();
+	m_bNeedDamageThresholdEvent = true;
+}
+
+void CNPC_Nihilanth::InputSetDamageThreshold( inputdata_t &inputdata )
+{
+	m_fDamageThreshold = inputdata.value.Float();
+	m_bNeedDamageThresholdEvent = true;
+}
+
+void CNPC_Nihilanth::InputPlayerHealingPoolExit( inputdata_t &inputdata )
+{
+	DevMsg( "CNPC_Nihilanth::InputPlayerHealingPoolExit Called \n" );
+	myParams.bPlayerInHealingPool = false;
+	myParams.playerHealingTime = gpGlobals->curtime;
+}
+
+void CNPC_Nihilanth::InputPlayerHealingPoolEnter( inputdata_t &inputdata )
+{
+	DevMsg( "CNPC_Nihilanth::InputPlayerHealingPoolEnter Called \n" );
+	myParams.bPlayerInHealingPool = true;
+	myParams.playerHealingTime = gpGlobals->curtime + sk_nihi_camp_player_heal_threshold.GetFloat();
+}
+
+bool CNPC_Nihilanth::FVisible( CBaseEntity *pEntity, int traceMask, CBaseEntity **ppBlocker )
+{
+	return BaseClass::FVisible( pEntity, traceMask, ppBlocker );
+}
+
+int CNPC_Nihilanth::OnTakeDamage_Dead( const CTakeDamageInfo &info )
+{
+	return BaseClass::OnTakeDamage_Dead( info );
+}
+
+void CNPC_Nihilanth::OnChangeActivity( Activity eNewActivity )
+{
+	BaseClass::OnChangeActivity( eNewActivity );
+}
+
+void CNPC_Nihilanth::BuildScheduleTestBits( void )
+{
+	BaseClass::BuildScheduleTestBits();
+}
+
+//-----------------------------------------------------------------------------
+void CNPC_Nihilanth::Precache( void )
+{
+	PrecacheModel( "models/xenians/nihilanth.mdl" );
+	PrecacheModel( "sprites/vortring1.vmt" );
+	PrecacheScriptSound( "Nihilanth.PainLaugh" );
+	PrecacheScriptSound( "Nihilanth.Pain" );
+	PrecacheScriptSound( "Nihilanth.Die" );
+	PrecacheScriptSound( "Nihilanth.FriendBeam" );
+	PrecacheScriptSound( "Nihilanth.Attack" );
+	PrecacheScriptSound( "Nihilanth.BallAttack" );
+	PrecacheScriptSound( "Nihilanth.Recharge" );
+	PrecacheParticleSystem( "nihilanth_beam" );
+	PrecacheParticleSystem( "nihilanth_head_glow" );
+	PrecacheParticleSystem( "nihilanth_hands_glow" );
+	PrecacheParticleSystem( "nihilanth_shockwave" );
+	PrecacheParticleSystem( "nihilanth_summon" );
+	PrecacheParticleSystem( "nihilanth_headcrystal_hurt" );
+	PrecacheParticleSystem( "blood_impact_nihilanth" );
+	PrecacheModel( "models/props_xen/c4a4/nihilanth_shockwave_disc.mdl" );
+	PrecacheParticleSystem( "nihilanth_attack_bullethell_zap" );
+	m_nLightningSprite = PrecacheModel( "sprites/lgtning.vmt" );
+	PrecacheParticleSystem( "vortigaunt_zap" );
+	PrecacheParticleSystem( "vortigaunt_beam_charge" );
+	PrecacheParticleSystem( "xen_portal" );
+	PrecacheParticleSystem( "xen_portal_lines" );
+	PrecacheScriptSound( "XenPortal.Sound" );
+	UTIL_PrecacheOther( "nihilanth_energy_ball" );
+	UTIL_PrecacheOther( "npc_headcrab" );
+	UTIL_PrecacheOther( "npc_headcrab_baby" );
+	UTIL_PrecacheOther( "npc_headcrab_fast" );
+	UTIL_PrecacheOther( "npc_headcrab_poison" );
+	UTIL_PrecacheOther( "npc_houndeye_suicide" );
+	UTIL_PrecacheOther( "npc_houndeye_knockback" );
+	UTIL_PrecacheOther( "npc_houndeye" );
+	UTIL_PrecacheOther( "npc_zombie_hev" );
+	UTIL_PrecacheOther( "npc_zombie_grunt" );
+	UTIL_PrecacheOther( "npc_zombie_security" );
+	UTIL_PrecacheOther( "npc_zombie_scientist" );
+	UTIL_PrecacheOther( "npc_bullsquid" );
+	UTIL_PrecacheOther( "npc_bullsquid_melee" );
+	UTIL_PrecacheOther( "npc_xontroller" );
+	UTIL_PrecacheOther( "npc_xen_grunt" );
+	UTIL_PrecacheOther( "npc_alien_grunt_melee" );
+	PrecacheModel( "models/props_office/office_chair.mdl" );
+	PrecacheModel( "models/props_industrial/nitrogentank_xl.mdl" );
+	PrecacheModel( "models/props_canteen/canteenbin.mdl" );
+	PrecacheModel( "models/props_vehicles/jeep03.mdl" );
+	PrecacheModel( "models/props_vehicles/forklift01_phys.mdl" );
+	PrecacheModel( "models/props_vehicles/jeep01_phys.mdl" );
+	PrecacheModel( "models/props_vehicles/hummer_phys.mdl" );
+	PrecacheModel( "models/props_vehicles/abrams_phys.mdl" );
+	PrecacheModel( "models/props_vehicles/lav_phys.mdl" );
+	PrecacheModel( "models/props_industrial/shipping_crate_phys.mdl" );
+	PrecacheModel( "models/props_xen/c4a4/nihilanth_teleprop_portal.mdl" );
+	PrecacheParticleSystem( "controller_obj_lift" );
+	PrecacheParticleSystem( "nihilanth_heal_beam" );
+	PrecacheModel( "models/props_xen/c4a4/nihilanth_groundrocks_alley.mdl" );
+	PrecacheModel( "models/props_xen/c4a4/nihilanth_groundrocks_circle.mdl" );
+
+	BaseClass::Precache();
+}
+
+void CNPC_Nihilanth::PopulatePoseParameters( void )
+{
+	m_arrBeamIndex[0] = LookupAttachment( "Hand_L" );
+	m_arrBeamIndex[1] = LookupAttachment( "Hand_R" );
+	m_arrBeamIndex[2] = LookupAttachment( "Ball1" );
+	m_arrBeamIndex[3] = LookupAttachment( "Ball1" );
+	m_arrBeamIndex[4] = LookupAttachment( "Ball2" );
+	m_arrBeamIndex[5] = LookupAttachment( "Ball3" );
+	m_arrBeamIndex[6] = LookupAttachment( "Ball4" );
+	m_arrBeamIndex[7] = LookupAttachment( "Ball5" );
+	m_arrBeamIndex[8] = LookupAttachment( "attack1" );
+
+	BaseClass::PopulatePoseParameters();
+}
+
+void CNPC_Nihilanth::Event_Dying( const CTakeDamageInfo &info )
+{
+	m_OnEverythingMustPerish.FireOutput( this, this );
+	BaseClass::Event_Dying( info );
+}
+
+int CNPC_Nihilanth::TranslateSchedule( int scheduleType )
+{
+	return BaseClass::TranslateSchedule( scheduleType );
+}
+
+void CNPC_Nihilanth::InputSetRockBarrier1( inputdata_t &inputdata )
+{
+	if ( inputdata.value.String() && m_pRockBarrier1 )
+	{
+		UTIL_Remove( m_pRockBarrier1 );
+		m_pRockBarrier1 = NULL;
+		m_pRockBarrier1 = dynamic_cast<CDynamicProp *>( gEntList.FindEntityByName( NULL, inputdata.value.String() ) );
+	}
+}
+
+void CNPC_Nihilanth::InputSetRockBarrier2( inputdata_t &inputdata )
+{
+	if ( inputdata.value.String() && m_pRockBarrier1 )
+	{
+		UTIL_Remove( m_pRockBarrier1 );
+		m_pRockBarrier1 = NULL;
+		m_pRockBarrier1 = dynamic_cast<CDynamicProp *>( gEntList.FindEntityByName( NULL, inputdata.value.String() ) );
+	}
+}
+
+void CNPC_Nihilanth::InputRegisterPylon( inputdata_t &inputdata )
+{
+	CBaseEntity *pEntity = NULL;
+	bool bFound = false;
+	while ( ( pEntity = gEntList.FindEntityByName( pEntity, inputdata.value.String() ) ) != NULL )
+	{
+		CNPC_NihilanthPylon *pPylon = dynamic_cast<CNPC_NihilanthPylon *>( pEntity );
+		if ( pPylon )
+		{
+			RegisterPylon( pPylon );
+			pPylon->RegisterNihi( this );
+			bFound = true;
+		}
+	}
+
+	if ( !bFound )
+	{
+		Warning( "NIHI - I/O RegisterPylon Called with wrong param" );
+	}
+}
+
+void CNPC_Nihilanth::OnPsychokinesisObjectLifted( CBaseEntity *pObject, bool bSummoned )
+{
+	if ( bSummoned )
+		return;
+
+	CPsychokinesisProjectile *pProjectile = dynamic_cast<CPsychokinesisProjectile *>( CreateEntityByName( "misc_psychokinesis_projectile" ) );
+	if ( pProjectile )
+	{
+		pProjectile->SetAbsOrigin( GetAbsOrigin() );
+		pProjectile->SetAbsAngles( GetAbsAngles() );
+		pProjectile->Precache();
+		DispatchSpawn( pProjectile );
+		pProjectile->Activate();
+		pProjectile->SetTargetEntity( pObject );
+	}
+}
+
+void CNPC_Nihilanth::OnHoleDamage( const CTakeDamageInfo &info )
+{
+	Msg( "CNPC_Nihilanth::OnHoleDamage - DMG = %f \n", info.GetDamage() );
+	TakeDamage( info );
+}
+
+int FunCompareVectors( const Vector *a, const Vector *b )
+{
+	return ( *b - g_tempVectorRef ).Length() < ( *a - g_tempVectorRef ).Length();
+}
+
+void CNPC_Nihilanth::TraceAttack( const CTakeDamageInfo &inputInfo, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator )
+{
+	CTakeDamageInfo info = inputInfo;
+
+	if ( ptr->hitgroup & 0x1000 )
+	{
+		if ( info.GetDamageType() & ( DMG_BULLET | DMG_CLUB | DMG_BUCKSHOT ) )
+		{
+			g_pEffects->Sparks( ptr->endpos, 1, 64, &ptr->plane.normal );
+		}
+
+		info = CTakeDamageInfo( this, this, 0, 0 );
+		ptr->hitgroup &= ~0x1000;
+	}
+
+	if ( m_tNHState == NH_STATE_PHASE4 )
+	{
+		if ( ptr->hitgroup == 10 )
+		{
+			info = inputInfo;
+			ptr->hitgroup = HITGROUP_GENERIC;
+			DispatchParticleEffect( "nihilanth_headcrystal_hurt", info.GetDamagePosition(), vec3_angle );
+		}
+		else
+		{
+			info = CTakeDamageInfo( this, this, 0, 0 );
+		}
+	}
+
+	BaseClass::TraceAttack( info, vecDir, ptr, pAccumulator );
+}
+
+int CNPC_Nihilanth::OnTakeDamage_Dying( const CTakeDamageInfo &info )
+{
+	if ( m_tNHState == NH_STATE_PHASE1 || m_tNHState == NH_STATE_PHASE2 || m_tNHState == NH_STATE_PHASE3 )
+	{
+		m_iHealth = 200;
+		return 0;
+	}
+
+	return BaseClass::OnTakeDamage_Dying( info );
+}
+
+void CNPC_Nihilanth::RegisterPylon( CNPC_NihilanthPylon *pPylon )
+{
+	m_listPylons.AddToTail( pPylon );
+}
+
+bool CNPC_Nihilanth::IsThereAPylonWithOkCrystals( void )
+{
+	return false;
+}
+
+void CNPC_Nihilanth::OnRestore( void )
+{
+	SetupStateData();
+	BaseClass::OnRestore();
+}
+
+Class_T CNPC_Nihilanth::Classify( void )
+{
+	return CLASS_ALIEN_MONSTER;
+}
+
+bool CNPC_Nihilanth::FValidateHintType( CAI_Hint *pHint )
+{
+	switch ( pHint->HintType() )
+	{
+	case 1203:
+	case 1207:
+	case 1208:
+		return true;
+	}
+
+	return BaseClass::FValidateHintType( pHint );
+}
+
+//-----------------------------------------------------------------------------
+// Not yet written
+//-----------------------------------------------------------------------------
+void CNPC_Nihilanth::Spawn( void ) { BaseClass::Spawn(); }
+void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent ) { BaseClass::HandleAnimEvent( pEvent ); }
+int CNPC_Nihilanth::OnTakeDamage_Alive( const CTakeDamageInfo &info ) { return BaseClass::OnTakeDamage_Alive( info ); }
+void CNPC_Nihilanth::NPCThink( void ) { BaseClass::NPCThink(); }
+void CNPC_Nihilanth::GatherConditions( void ) { BaseClass::GatherConditions(); }
+void CNPC_Nihilanth::PrescheduleThink( void ) { BaseClass::PrescheduleThink(); }
+int CNPC_Nihilanth::SelectSchedule( void ) { return BaseClass::SelectSchedule(); }
+void CNPC_Nihilanth::StartTask( const Task_t *pTask ) { BaseClass::StartTask( pTask ); }
+void CNPC_Nihilanth::RunTask( const Task_t *pTask ) { BaseClass::RunTask( pTask ); }
+bool CNPC_Nihilanth::OnShieldDead( void ) { return CEntityWithNihiShield::OnShieldDead(); }
+int CNPC_Nihilanth::OnShieldDamage( const CTakeDamageInfo &info ) { return CEntityWithNihiShield::OnShieldDamage( info ); }
+void CNPC_Nihilanth::UnRegisterPylon( CNPC_NihilanthPylon *pPylon ) {}
+void CNPC_Nihilanth::InputChangeInternalState( inputdata_t &inputdata ) {}
+void CNPC_Nihilanth::InputOnPhaseEnd( inputdata_t &inputdata ) {}
+void CNPC_Nihilanth::InputUnRegisterPylon( inputdata_t &inputdata ) {}
+void CNPC_Nihilanth::SetupStateData( void ) {}
+void CNPC_Nihilanth::SetupSummonData( NIHILANT_STATE_T state ) {}
+void CNPC_Nihilanth::OnPhaseEnd( NIHILANT_STATE_T state ) {}
+int CNPC_Nihilanth::SelectCombatSchedule( void ) { return SCHED_NONE; }
+int CNPC_Nihilanth::SelectCombatSchedule_Default( void ) { return SCHED_NONE; }
+int CNPC_Nihilanth::SelectCombatSchedule_Phase1( void ) { return SCHED_NONE; }
+int CNPC_Nihilanth::SelectCombatSchedule_Phase2( void ) { return SCHED_NONE; }
+int CNPC_Nihilanth::SelectCombatSchedule_Phase3( void ) { return SCHED_NONE; }
+int CNPC_Nihilanth::SelectCombatSchedule_Phase4( void ) { return SCHED_NONE; }
+int CNPC_Nihilanth::SelectCombatSchedule_Phase4_Think( void ) { return SCHED_NONE; }
+bool CNPC_Nihilanth::CanHeal( void ) { return false; }
+void CNPC_Nihilanth::HealingEnter( void ) {}
+void CNPC_Nihilanth::HealingEnd( void ) {}
+void CNPC_Nihilanth::ExecuteHealingFromPylons( void ) {}
+void CNPC_Nihilanth::LaunchRockBarrier1( void ) {}
+void CNPC_Nihilanth::LaunchRockBarrier2( void ) {}
+void CNPC_Nihilanth::LaunchBarriers( void ) {}
+void CNPC_Nihilanth::LaunchEnergyBall( int iAttachment, BMDetenatorID iID ) {}
+void CNPC_Nihilanth::LaunchEnergyBallzPhase3( int iAttachment, int iIndex ) {}
+void CNPC_Nihilanth::LaunchBallzOut( void ) {}
+void CNPC_Nihilanth::DispelAttack( void ) {}
+void CNPC_Nihilanth::Zap1Start( void ) {}
+void CNPC_Nihilanth::Zap1End( void ) {}
+void CNPC_Nihilanth::Zap2Start( void ) {}
+void CNPC_Nihilanth::Zap2End( void ) {}
+void CNPC_Nihilanth::Zap4Start( void ) {}
+void CNPC_Nihilanth::Zap4End( void ) {}
+void CNPC_Nihilanth::LaunchZapBeam( void ) {}
+void CNPC_Nihilanth::LaunchZapBeamStorm( float flAccuracy ) {}
+void CNPC_Nihilanth::LaunchBeamSwipe( void ) {}
+void CNPC_Nihilanth::LaunchFinalFlash( void ) {}
+void CNPC_Nihilanth::LaunchShockwave( void ) {}
+bool CNPC_Nihilanth::LaunchVortexSheild( void ) { return false; }
+bool CNPC_Nihilanth::TelePropGatherNodes( void ) { return false; }
+bool CNPC_Nihilanth::TelePropGetNodesForCurrentAttack( Vector vecCenter, float flRadius, int nCount, CUtlVector<Vector> &list ) { return false; }
+bool CNPC_Nihilanth::TelePropGetNodesForCurrentAttackOnFace( Vector vecCenter, float flRadius, int nCount, CUtlVector<Vector> &list ) { return false; }
+void CNPC_Nihilanth::TelePropWave( int nMin, int nMax, float flRadius, NIHI_TELEPROP_DATA_t &data ) {}
+void CNPC_Nihilanth::LaunchTelePropAttack( void ) {}
+bool CNPC_Nihilanth::TelePropProcessSpawnQueue( bool bForce ) { return false; }
+bool CNPC_Nihilanth::SpawnAPortalEffect( Vector vecOrigin ) { return false; }
+void CNPC_Nihilanth::SummonGatherNodes( int nMax, float flMinDist ) {}
+void CNPC_Nihilanth::SummonGatherNodesAir( int nMax, float flMinDist ) {}
+bool CNPC_Nihilanth::SummonGetNodesForCurrentAttack( Vector vecCenter, float flRadMin, float flRadMax, int nCount, CUtlVector<Vector> &list ) { return false; }
+bool CNPC_Nihilanth::SummonGetNodesForCurrentAttackAir( Vector vecCenter, float flRadMin, float flRadMax, int nCount, CUtlVector<Vector> &list ) { return false; }
+void CNPC_Nihilanth::SummonWaveNPC( int nMin, int nMax, int nPerNode, const NIHI_SUMMON_NPC_TYPE_t &type ) {}
+void CNPC_Nihilanth::LaunchSummon( void ) {}
+bool CNPC_Nihilanth::SummonProcessSpawnQueue( void ) { return false; }
+bool CNPC_Nihilanth::SummonCanDoNextAttack( float flDelay ) { return false; }
+void CNPC_Nihilanth::LaunchMortars( void ) {}
+void CNPC_Nihilanth::LaunchMortarsInternal( Vector vecCenter, float flRadius, float flInnerVariance, float flOuterVariance, float flDamageRadius, int nCount, CUtlVector<Vector> &list ) {}
+void CNPC_Nihilanth::MortarsInternalSpawnSimple( Vector vecOrigin ) {}
+void CNPC_Nihilanth::LaunchTelekinesis( void ) {}
+bool CNPC_Nihilanth::IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEntity *pObject, const CBaseEntity *pTarget, Vector vecOffset ) const { return false; }
+bool CNPC_Nihilanth::IsPhysicsObjectAvailableToBeSelected( const CBaseEntity *pObject, float flMaxDist ) const { return false; }
+bool CNPC_Nihilanth::IsThereTelekinesisPropsInMap( const string_t &strName ) { return false; }
+bool CNPC_Nihilanth::TelekinesisGatherPropsByName( const string_t &strName, int nMax, CUtlVector<EHANDLE> &list, bool bCheckVisible ) { return false; }
+bool CNPC_Nihilanth::TelekinesisSelectObjects( int nMax, float flMinMass, float flMaxMass, float flMaxDist, bool bCheckVisible ) { return false; }
+Vector CNPC_Nihilanth::GetTelekinesisTargetPosition( void ) { return vec3_origin; }
+void CNPC_Nihilanth::TelekinesisBeginWithSelectedObjects( void ) {}
+void CNPC_Nihilanth::TelekinesisThrowSelectedObjects( bool bForce ) {}
+void CNPC_Nihilanth::TelekinesisEndWithSelectedObjects( void ) {}
+
+//-----------------------------------------------------------------------------
+// Schedules
+//-----------------------------------------------------------------------------
+AI_BEGIN_CUSTOM_NPC( npc_nihilanth, CNPC_Nihilanth )
+
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_SHOCKWAVE )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_SHOCKWAVE_DUMMY )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_MORTAR_SIMPLE_DUMMY )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_MORTAR_SIMPLE )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_MORTAR_SIMPLE_2 )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_SUMMON_ENTER )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_SUMMON_LOOP )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_SUMMON_END )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_VORTEX_SHIELD )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_TELE_PROP_ENTER )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_TELE_PROP_LOOP )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_TELE_PROP_END )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_DROP_MOON )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_TELEKENESIS )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_PSYCHOKINESIS )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_BALLZ )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_BALLZ_P2 )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_BALLZ_P3 )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_BALLZ_OUT )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_ZAP )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_ZAP_P2 )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_FINAL_FLASH )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_BEAM_SWIPE )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_HEAL )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_HEAL_ENTER )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_HEAL_END )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_HEAL_INTERRUPT )
+	DECLARE_ACTIVITY( ACT_IDLE_SWITCH )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ANGER )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_FLINCH_BIG )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_SCARED )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_FLINCH_LIGHT )
+	DECLARE_ACTIVITY( ACT_AGONY_START )
+	DECLARE_ACTIVITY( ACT_AGONY )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_TAUNT )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_LAUGH )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_SCARED_FAST1 )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_SCARED_FAST2 )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_SHOCKWAVE_A )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_SHOCKWAVE_B )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_SHOCKWAVE_C )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_SHOCKWAVE_P3_A )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_SHOCKWAVE_P3_B )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_SHOCKWAVE_P3_C )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_MORTAR_SIMPLE )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_MORTAR_SIMPLE_2 )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_SUMMON )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_VORTEX_SHIELD )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_TELE_PROP )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_DROP_MOON )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_TELEKENESIS_BEGIN )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_TELEKENESIS_END )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_BALLZ )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_BALLZ_P2_0 )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_BALLZ_P2_1 )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_BALLZ_P2_2 )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_BALLZ_P2_3 )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_BALLZ_P2_4 )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_BALLZ_P3 )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_BALLZ_OUT )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_ZAP_START )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_ZAP_END )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_ZAP_P2_START )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_ZAP_P2_END )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_ZAP_P3_START )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_ZAP_P3_END )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_BEAM_SWIPE_START )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_BEAM_SWIPE_END )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_DRAW_HEALTH )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_BARRIER_REQUEST )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_LIGHT_ON )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_LIGHT_OFF )
+
+	DECLARE_CONDITION( COND_NIHILANTH_PYLON_KILLED )
+	DECLARE_CONDITION( COND_NIHI_ZONE_CHANGED )
+	DECLARE_CONDITION( COND_ATK_AVAILABLE )
+	DECLARE_CONDITION( COND_ATK_BALLZ )
+	DECLARE_CONDITION( COND_ATK_ZAP )
+	DECLARE_CONDITION( COND_ATK_MORTAR )
+	DECLARE_CONDITION( COND_ATK_SUMMON )
+	DECLARE_CONDITION( COND_ATK_SHOCKWAVE )
+	DECLARE_CONDITION( COND_ATK_HEALING )
+	DECLARE_CONDITION( COND_ATK_VORTEX_SHIELD )
+	DECLARE_CONDITION( COND_ATK_VORTEX_SHIELD_URGENT )
+	DECLARE_CONDITION( COND_ATK_TELEKENESIS )
+	DECLARE_CONDITION( COND_ATK_TELEPORT_PROPS )
+	DECLARE_CONDITION( COND_ATK_CAMPING_COUNTER )
+	DECLARE_CONDITION( COND_ATK_BEAMSWIPE )
+	DECLARE_CONDITION( COND_SHIELD_DAMAGED_LIGHT )
+	DECLARE_CONDITION( COND_SHIELD_DAMAGED_HEAVY )
+	DECLARE_CONDITION( COND_NIHI_INTERRUPT_NEED_HEAL_URGENT )
+	DECLARE_CONDITION( COND_NIHI_INTERRUPT_STATE_CHANGED )
+	DECLARE_CONDITION( COND_NIHI_INTERRUPT_HEAVY_DAMAGE )
+	DECLARE_CONDITION( COND_NIHI_P3_READY_FOR_NEXT_ATTACK )
+	DECLARE_CONDITION( COND_NIHI_TAUNT )
+	DECLARE_CONDITION( COND_NIHI_BREAK_FORCED_IDLE )
+	DECLARE_TASK( TASK_NIHILANTH_ZAP_P1_START )
+	DECLARE_TASK( TASK_NIHILANTH_ZAP_P1_END )
+	DECLARE_TASK( TASK_NIHILANTH_ZAP_P2_START )
+	DECLARE_TASK( TASK_NIHILANTH_ZAP_P2_END )
+	DECLARE_TASK( TASK_NIHILANTH_ZAP_FF_START )
+	DECLARE_TASK( TASK_NIHILANTH_ZAP_FF_END )
+	DECLARE_TASK( TASK_NIHILANTH_BEAM_SWIPE_START )
+	DECLARE_TASK( TASK_NIHILANTH_BEAM_SWIPE_END )
+	DECLARE_TASK( TASK_NIHILANTH_HEALING_FIND_DICKS )
+	DECLARE_TASK( TASK_NIHILANTH_HEALING_EXECUTE )
+	DECLARE_TASK( TASK_NIHILANTH_HEALING_END )
+	DECLARE_TASK( TASK_NIHILANTH_VORTEX_SHIELD_CREATE )
+	DECLARE_TASK( TASK_NIHILANTH_SUMMON )
+	DECLARE_TASK( TASK_NIHILANTH_SUMMON_ONLY_GATHER )
+	DECLARE_TASK( TASK_NIHILANTH_TELE_PROP )
+	DECLARE_TASK( TASK_NIHILANTH_WAIT_TILL_DEATHS_EMBRACE )
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_RELIEF_ANGER,
+
+		"   Tasks"
+		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_ANGER"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_RELIEF_FLINCH,
+
+		"   Tasks"
+		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_FLINCH_BIG"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_RELIEF_SCARED,
+
+		"   Tasks"
+		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_SCARED"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_RELIEF_QUICK_BREAK1,
+
+		"   Tasks"
+		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_SCARED_FAST1"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_P3_READY_FOR_NEXT_ATTACK"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_RELIEF_QUICK_BREAK2,
+
+		"   Tasks"
+		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_SCARED_FAST2"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_P3_READY_FOR_NEXT_ATTACK"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_RELIEF_TAUNT,
+
+		"   Tasks"
+		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_TAUNT"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_RELIEF_LAUGH,
+
+		"   Tasks"
+		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_LAUGH"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_ENERGY_BALL_ATTACK,
+
+		"   Tasks"
+		"       TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
+		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_BALLZ"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_ENERGY_BALL_ATTACK_P2,
+
+		"   Tasks"
+		"       TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
+		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_BALLZ_P2"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_ENERGY_BALL_ATTACK_P3,
+
+		"   Tasks"
+		"       TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
+		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_BALLZ_P3"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_BALLZ_OUT,
+
+		"   Tasks"
+		"       TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
+		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_BALLZ_OUT"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_ZAP,
+
+		"   Tasks"
+		"       TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
+		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_ZAP"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_ZAP_P2,
+
+		"   Tasks"
+		"       TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
+		"       TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_ZAP_P2"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_FINAL_FLASH,
+
+		"   Tasks"
+		"       TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
+		"       TASK_NIHILANTH_ZAP_FF_START\t\t\t\t\t0"
+		"       TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_FINAL_FLASH"
+		"       TASK_NIHILANTH_ZAP_FF_END\t\t\t\t\t0"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_FINAL_FLASH_WAIT,
+
+		"   Tasks"
+		"       TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
+		"       TASK_NIHILANTH_ZAP_FF_START\t\t\t\t\t0"
+		"       TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_FINAL_FLASH"
+		"       TASK_NIHILANTH_ZAP_FF_END\t\t\t\t\t0"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_BEAM_SWIPE,
+
+		"   Tasks"
+		"       TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
+		"       TASK_NIHILANTH_BEAM_SWIPE_START\t\t\t\t\t0"
+		"       TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_BEAM_SWIPE"
+		"       TASK_NIHILANTH_BEAM_SWIPE_END\t\t\t\t\t0"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_BEAM_SWIPE_WAIT,
+
+		"   Tasks"
+		"       TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
+		"       TASK_NIHILANTH_BEAM_SWIPE_START\t\t\t\t\t0"
+		"       TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_BEAM_SWIPE"
+		"       TASK_NIHILANTH_BEAM_SWIPE_END\t\t\t\t\t0"
+		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
+		"       TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ANGER"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_SHOCKWAVE_ATTACK,
+
+		"    Tasks"
+		"\t\tTASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"\t\tTASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_SHOCKWAVE_DUMMY"
+		"    Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_SHOCKWAVE_ATTACK_WAIT,
+
+		"    Tasks"
+		"\t\tTASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"\t\tTASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_SHOCKWAVE"
+		"    Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_MORTAR_SIMPLE,
+
+		"    Tasks"
+		"        TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_MORTAR_SIMPLE"
+		"    Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_MORTAR_SIMPLE_NOWAIT,
+
+		"    Tasks"
+		"        TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_MORTAR_SIMPLE_DUMMY"
+		"\t\tTASK_WAIT\t\t\t\t\t\t\t\t\t1"
+		"    Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_MORTAR_SIMPLE_WAIT,
+
+		"    Tasks"
+		"        TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_MORTAR_SIMPLE_DUMMY"
+		"    Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_MORTAR_SIMPLE_2,
+
+		"    Tasks"
+		"        TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_MORTAR_SIMPLE_2"
+		"    Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_TELE_PROP,
+
+		"    Tasks"
+		"        TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_TELE_PROP_ENTER"
+		"        TASK_NIHILANTH_TELE_PROP\t\t\t\t\t0"
+		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_TELE_PROP_END"
+		"    Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_TELE_PROP_QUICK,
+
+		"    Tasks"
+		"        TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"        TASK_NIHILANTH_TELE_PROP\t\t\t\t\t0"
+		"    Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_TELEKINESIS,
+
+		"    Tasks"
+		"        TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_TELEKENESIS"
+		"    Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_VORTEX_SHIELD,
+
+		"    Tasks"
+		"        TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"        TASK_NIHILANTH_VORTEX_SHIELD_CREATE\t\t0"
+		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_VORTEX_SHIELD"
+		"    Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_DROP_MOON,
+
+		"    Tasks"
+		"        TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_DROP_MOON"
+		"    Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_DRAW_HEALTH,
+
+		"    Tasks"
+		"        TASK_SET_FAIL_SCHEDULE\t\t\t\t\t\tSCHEDULE:SCHED_NIHILANTH_DRAW_HEALTH_INTERRUPT"
+		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_HEAL_ENTER"
+		"        TASK_NIHILANTH_HEALING_EXECUTE\t\t\t\t0"
+		"        TASK_NIHILANTH_HEALING_END\t\t\t\t\t0"
+		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_HEAL_END"
+		"    Interrupts"
+		"       COND_NIHILANTH_PYLON_KILLED"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_DRAW_HEALTH_INTERRUPT,
+
+		"    Tasks"
+		"        TASK_NIHILANTH_HEALING_END\t\t\t\t\t0"
+		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_HEAL_INTERRUPT"
+		"    Interrupts"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_SUMMON,
+
+		"    Tasks"
+		"        TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_SUMMON_ENTER"
+		"        TASK_NIHILANTH_SUMMON\t\t\t\t\t\t0"
+		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_SUMMON_END"
+		"    Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_SUMMON_AND_HEAL,
+
+		"    Tasks"
+		"        TASK_NIHILANTH_SUMMON_ONLY_GATHER\t\t\t0"
+		"\t\tTASK_SET_SCHEDULE\t\t\t\t\t\t\tSCHEDULE:SCHED_NIHILANTH_DRAW_HEALTH"
+		"       TASK_SET_FAIL_SCHEDULE\t\t\t\t\t\tSCHEDULE:SCHED_NIHILANTH_DRAW_HEALTH"
+		"    Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_AGONY,
+
+		"\tTasks"
+		"\t\tTASK_STOP_MOVING\t\t\t\t\t\t\t\t0.25"
+		"\t\tTASK_PLAY_SEQUENCE\t\t\t\t\t\t\t\tACTIVITY:ACT_AGONY_START"
+		"\t\tTASK_PLAY_SEQUENCE\t\t\t\t\t\t\t\tACTIVITY:ACT_AGONY"
+		"\t\tTASK_WAIT_INDEFINITE\t\t\t\t\t\t\t0"
+		"\tInterrupts"
+		"\t\tCOND_NO_CUSTOM_INTERRUPTS"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_FORCED_IDLE,
+
+		"\tTasks"
+		"        TASK_NIHILANTH_HEALING_END\t\t\t\t\t0"
+		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_IDLE"
+		"\t\t TASK_WAIT_INDEFINITE\t\t\t\t\t\t0"
+		"\tInterrupts"
+		"\t\tCOND_NIHI_BREAK_FORCED_IDLE"
+	)
+
+AI_END_CUSTOM_NPC()
