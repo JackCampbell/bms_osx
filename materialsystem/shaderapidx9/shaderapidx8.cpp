@@ -848,7 +848,7 @@ public:
 
 	// Shareable (cross-process) textures
 	void *GetShareableTextureHandle( ShaderAPITextureHandle_t textureHandle );
-	bool CompareExchangeShareableTextureLock( ShaderAPITextureHandle_t textureHandle, uint32 nValue, uint32 nComperand );
+	uint32 CompareExchangeShareableTextureLock( ShaderAPITextureHandle_t textureHandle, uint32 nValue, uint32 nComperand );
 	uint32 LoadShareableTextureLock( ShaderAPITextureHandle_t textureHandle );
 	void ReleaseInternalShareableTextureLocks();
 
@@ -1562,6 +1562,7 @@ private:
 	// Returns copies of the front and back buffers
 	IDirect3DSurface* GetFrontBufferImage( ImageFormat& format );
 	IDirect3DSurface* GetBackBufferImage( Rect_t *pSrcRect, Rect_t *pDstRect, ImageFormat& format );
+	IDirect3DSurface* GetBackBufferImageInline( Rect_t *pSrcRect, Rect_t *pDstRect, ImageFormat& format );
 	IDirect3DSurface* GetBackBufferImageHDR( Rect_t *pSrcRect, Rect_t *pDstRect, ImageFormat& format );
 
 	// Copy bits from a host-memory surface
@@ -6880,6 +6881,29 @@ inline bool CShaderAPIDx8::WouldBeOverTextureLimit( ShaderAPITextureHandle_t hTe
 		}
 
 
+#define SHAREABLE_TEXTURE_LOCK_INTERNAL 0x4c7
+
+static FORCEINLINE void ShareableTextureLockBackoff( uint32 &nSpin )
+{
+	uint32 nRemainder = 0;
+	if ( nSpin < 0xffff )
+	{
+		uint32 nLeft = 0x10000 - nSpin;
+		int nBit = 31;
+		if ( nLeft )
+		{
+			while ( !( nLeft >> nBit ) )
+				--nBit;
+		}
+		uint32 nPeriod = ( 1u << nBit ) >> 1;
+		if ( nPeriod > 1 )
+			nRemainder = nSpin % nPeriod;
+	}
+	if ( !nRemainder )
+		ThreadSleep( 0 );
+	++nSpin;
+}
+
 //-----------------------------------------------------------------------------
 // Sets state on the board related to the texture state
 //-----------------------------------------------------------------------------
@@ -6889,7 +6913,7 @@ void CShaderAPIDx8::SetTextureState( Sampler_t sampler, ShaderAPITextureHandle_t
 	SamplerState_t &samplerState = SamplerState( sampler );
 
 	// Set the texture state, but only if it changes
-	if ( ( samplerState.m_BoundTexture == hTexture ) && !force )
+	if ( ( samplerState.m_BoundTexture == hTexture ) && !force && !GetShareableTextureHandle( hTexture ) )
 		return;
 
 	// Disabling texturing
@@ -6911,6 +6935,28 @@ void CShaderAPIDx8::SetTextureState( Sampler_t sampler, ShaderAPITextureHandle_t
 	RECORD_INT( GetTexture( hTexture).m_CurrentCopy );
 
 	IDirect3DBaseTexture *pTexture = CShaderAPIDx8::GetD3DTexture( hTexture );
+
+	if ( GetShareableTextureHandle( hTexture ) )
+	{
+		for ( ;; )
+		{
+			int nStartTime = Plat_MSTime();
+			uint32 nLock = CompareExchangeShareableTextureLock( hTexture, SHAREABLE_TEXTURE_LOCK_INTERNAL, 0 );
+			if ( nLock == SHAREABLE_TEXTURE_LOCK_INTERNAL || nLock == 0 )
+				break;
+
+			uint32 nSpin = 0;
+			int nTime;
+			do
+			{
+				nTime = Plat_MSTime();
+				ShareableTextureLockBackoff( nSpin );
+				nLock = LoadShareableTextureLock( hTexture );
+			} while ( nLock != 0 && nLock != SHAREABLE_TEXTURE_LOCK_INTERNAL && (uint32)( nTime - nStartTime ) < 8 );
+		}
+		m_InternalShareableTextureLocks.FindAndRemove( hTexture );
+		m_InternalShareableTextureLocks.AddToTail( hTexture );
+	}
 
 #if defined( _X360 )
 	DWORD linearFormatBackup = pTexture->Format.dword[0]; 
@@ -12151,9 +12197,81 @@ CleanUp:
 
 
 //-----------------------------------------------------------------------------
+// Reads from the current read buffer
+//-----------------------------------------------------------------------------
+void CShaderAPIDx8::ReadPixels( int x, int y, int width, int height, unsigned char *pData, ImageFormat dstFormat )
+{
+	Rect_t rect;
+	rect.x = x;
+	rect.y = y;
+	rect.width = width;
+	rect.height = height;
+
+	if ( IsPC() || !IsX360() )
+	{
+		ImageFormat format;
+		IDirect3DSurface* pSurfaceBits = GetBackBufferImageInline( &rect, &rect, format );
+		if (pSurfaceBits)
+		{
+			CopyBitsFromHostSurface( pSurfaceBits, rect, pData, format, dstFormat, 0 );
+		
+			// Release the temporary surface
+			pSurfaceBits->Release();
+		}
+	}
+	else
+	{
+#if defined( _X360 )
+		// 360 requires material system to handle due to RT complexities
+		ShaderUtil()->ReadBackBuffer( &rect, &rect, pData, dstFormat, 0 );
+#endif
+	}
+}
+
+
+//-----------------------------------------------------------------------------
+// Reads from the current read buffer  + stretches
+//-----------------------------------------------------------------------------
+void CShaderAPIDx8::ReadPixels( Rect_t *pSrcRect, Rect_t *pDstRect, unsigned char *pData, ImageFormat dstFormat, int nDstStride )
+{
+	LOCK_SHADERAPI();
+	Assert( pDstRect );
+	
+	if ( IsPC() || !IsX360() )
+	{
+		Rect_t srcRect;
+		if ( !pSrcRect )
+		{
+			srcRect.x = srcRect.y = 0;
+			srcRect.width = m_nWindowWidth;
+			srcRect.height = m_nWindowHeight;
+			pSrcRect = &srcRect;
+		}
+
+		ImageFormat format;
+		IDirect3DSurface* pSurfaceBits = GetBackBufferImageInline( pSrcRect, pDstRect, format );
+		if ( pSurfaceBits )
+		{
+			CopyBitsFromHostSurface( pSurfaceBits, *pDstRect, pData, format, dstFormat, nDstStride );
+		
+			// Release the temporary surface
+			pSurfaceBits->Release();
+		}
+	}
+	else
+	{
+#if defined( _X360 )
+		// 360 requires material system to handle due to RT complexities
+		ShaderUtil()->ReadBackBuffer( pSrcRect, pDstRect, pData, dstFormat, nDstStride );
+#endif
+	}
+}
+
+
+//-----------------------------------------------------------------------------
 // Returns a copy of the back buffer
 //-----------------------------------------------------------------------------
-IDirect3DSurface* CShaderAPIDx8::GetBackBufferImage( Rect_t *pSrcRect, Rect_t *pDstRect, ImageFormat& format )
+inline IDirect3DSurface* CShaderAPIDx8::GetBackBufferImageInline( Rect_t *pSrcRect, Rect_t *pDstRect, ImageFormat& format )
 {
 #if !defined( _X360 )
 	if ( !m_pBackBufferSurface || ( m_hFullScreenTexture == INVALID_SHADERAPI_TEXTURE_HANDLE ) )
@@ -12281,6 +12399,11 @@ CleanUp:
 	return 0;
 }
 
+IDirect3DSurface* CShaderAPIDx8::GetBackBufferImage( Rect_t *pSrcRect, Rect_t *pDstRect, ImageFormat& format )
+{
+	return GetBackBufferImageInline( pSrcRect, pDstRect, format );
+}
+
 
 //-----------------------------------------------------------------------------
 // Copy bits from a host-memory surface
@@ -12309,78 +12432,6 @@ void CShaderAPIDx8::CopyBitsFromHostSurface( IDirect3DSurface* pSurfaceBits,
 			pData, dstFormat, dstRect.width, dstRect.height, lockedRect.Pitch, nDstStride );
 
 		hr = pSurfaceBits->UnlockRect( );
-	}
-}
-
-
-//-----------------------------------------------------------------------------
-// Reads from the current read buffer  + stretches
-//-----------------------------------------------------------------------------
-void CShaderAPIDx8::ReadPixels( Rect_t *pSrcRect, Rect_t *pDstRect, unsigned char *pData, ImageFormat dstFormat, int nDstStride )
-{
-	LOCK_SHADERAPI();
-	Assert( pDstRect );
-	
-	if ( IsPC() || !IsX360() )
-	{
-		Rect_t srcRect;
-		if ( !pSrcRect )
-		{
-			srcRect.x = srcRect.y = 0;
-			srcRect.width = m_nWindowWidth;
-			srcRect.height = m_nWindowHeight;
-			pSrcRect = &srcRect;
-		}
-
-		ImageFormat format;
-		IDirect3DSurface* pSurfaceBits = GetBackBufferImage( pSrcRect, pDstRect, format );
-		if ( pSurfaceBits )
-		{
-			CopyBitsFromHostSurface( pSurfaceBits, *pDstRect, pData, format, dstFormat, nDstStride );
-		
-			// Release the temporary surface
-			pSurfaceBits->Release();
-		}
-	}
-	else
-	{
-#if defined( _X360 )
-		// 360 requires material system to handle due to RT complexities
-		ShaderUtil()->ReadBackBuffer( pSrcRect, pDstRect, pData, dstFormat, nDstStride );
-#endif
-	}
-}
-
-
-//-----------------------------------------------------------------------------
-// Reads from the current read buffer
-//-----------------------------------------------------------------------------
-void CShaderAPIDx8::ReadPixels( int x, int y, int width, int height, unsigned char *pData, ImageFormat dstFormat )
-{
-	Rect_t rect;
-	rect.x = x;
-	rect.y = y;
-	rect.width = width;
-	rect.height = height;
-
-	if ( IsPC() || !IsX360() )
-	{
-		ImageFormat format;
-		IDirect3DSurface* pSurfaceBits = GetBackBufferImage( &rect, &rect, format );
-		if (pSurfaceBits)
-		{
-			CopyBitsFromHostSurface( pSurfaceBits, rect, pData, format, dstFormat, 0 );
-		
-			// Release the temporary surface
-			pSurfaceBits->Release();
-		}
-	}
-	else
-	{
-#if defined( _X360 )
-		// 360 requires material system to handle due to RT complexities
-		ShaderUtil()->ReadBackBuffer( &rect, &rect, pData, dstFormat, 0 );
-#endif
 	}
 }
 
@@ -14454,68 +14505,64 @@ ConVar r_blocking_spew_threshold( "r_blocking_spew_threshold", "-1", 0, "Enable 
 //-----------------------------------------------------------------------------
 // Shareable (cross-process) textures
 //-----------------------------------------------------------------------------
-#define SHAREABLE_TEXTURE_LOCK_INTERNAL 0x4c7
-
 static ConVar r_release_internal_shareable_texture_locks_strategy( "r_release_internal_shareable_texture_locks_strategy", "1" );
 
 void *CShaderAPIDx8::GetShareableTextureHandle( ShaderAPITextureHandle_t textureHandle )
 {
-	if ( textureHandle == INVALID_SHADERAPI_TEXTURE_HANDLE )
-		return NULL;
-
-	Texture_t &tex = GetTexture( textureHandle );
-	if ( !( tex.m_Flags & Texture_t::IS_ALLOCATED ) )
-		return NULL;
-
-	return tex.m_pShareableHandle;
+	void *pHandle = NULL;
+	if ( textureHandle != INVALID_SHADERAPI_TEXTURE_HANDLE )
+	{
+		Texture_t &tex = GetTexture( textureHandle );
+		if ( tex.m_Flags & Texture_t::IS_ALLOCATED )
+			pHandle = tex.m_pShareableHandle;
+	}
+	return pHandle;
 }
 
-bool CShaderAPIDx8::CompareExchangeShareableTextureLock( ShaderAPITextureHandle_t textureHandle, uint32 nValue, uint32 nComperand )
+uint32 CShaderAPIDx8::CompareExchangeShareableTextureLock( ShaderAPITextureHandle_t textureHandle, uint32 nValue, uint32 nComperand )
 {
-	if ( textureHandle == INVALID_SHADERAPI_TEXTURE_HANDLE )
-		return false;
-
-	Texture_t &tex = GetTexture( textureHandle );
-	if ( !( tex.m_Flags & Texture_t::IS_ALLOCATED ) )
-		return false;
-
-	return ThreadInterlockedAssignIf( (long volatile *)&tex.m_nShareableLock, nValue, nComperand );
+	uint32 nPrevious = 0;
+	if ( textureHandle != INVALID_SHADERAPI_TEXTURE_HANDLE )
+	{
+		Texture_t &tex = GetTexture( textureHandle );
+		if ( tex.m_Flags & Texture_t::IS_ALLOCATED )
+		{
+			nPrevious = nComperand;
+			__atomic_compare_exchange_n( &tex.m_nShareableLock, &nPrevious, nValue, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST );
+		}
+	}
+	return nPrevious;
 }
 
 uint32 CShaderAPIDx8::LoadShareableTextureLock( ShaderAPITextureHandle_t textureHandle )
 {
-	if ( textureHandle == INVALID_SHADERAPI_TEXTURE_HANDLE )
-		return 0;
-
-	Texture_t &tex = GetTexture( textureHandle );
-	if ( !( tex.m_Flags & Texture_t::IS_ALLOCATED ) )
-		return 0;
-
-	return tex.m_nShareableLock;
+	if ( textureHandle != INVALID_SHADERAPI_TEXTURE_HANDLE )
+	{
+		Texture_t &tex = GetTexture( textureHandle );
+		if ( tex.m_Flags & Texture_t::IS_ALLOCATED )
+			return __atomic_load_n( &tex.m_nShareableLock, __ATOMIC_SEQ_CST );
+	}
+	return 0;
 }
 
 void CShaderAPIDx8::ReleaseInternalShareableTextureLocks()
 {
-	FOR_EACH_VEC( m_InternalShareableTextureLocks, i )
+	for ( ShaderAPITextureHandle_t textureHandle : m_InternalShareableTextureLocks )
 	{
-		ShaderAPITextureHandle_t textureHandle = m_InternalShareableTextureLocks[i];
 		if ( LoadShareableTextureLock( textureHandle ) != SHAREABLE_TEXTURE_LOCK_INTERNAL )
 			continue;
 
 		Texture_t &tex = GetTexture( textureHandle );
-		if ( !r_release_internal_shareable_texture_locks_strategy.GetInt() )
+		if ( !r_release_internal_shareable_texture_locks_strategy.GetBool() )
 		{
 			tex.m_pShareableQuery->Issue( D3DISSUE_END );
 		}
 
 		// Wait for the GPU to finish with the texture before handing it back
-		for ( int nSpin = 0; tex.m_pShareableQuery->GetData( NULL, 0, D3DGETDATA_FLUSH ) != S_OK; ++nSpin )
+		uint32 nSpin = 0;
+		while ( tex.m_pShareableQuery->GetData( NULL, 0, D3DGETDATA_FLUSH ) != S_OK )
 		{
-			ThreadPause();
-			if ( nSpin && !( nSpin % 64 ) )
-			{
-				ThreadSleep( 0 );
-			}
+			ShareableTextureLockBackoff( nSpin );
 		}
 
 		CompareExchangeShareableTextureLock( textureHandle, 0, SHAREABLE_TEXTURE_LOCK_INTERNAL );
