@@ -2663,17 +2663,17 @@ static void Shader_WorldEnd( IMatRenderContext *pRenderContext, CWorldRenderList
 			// We need to split out the disp decal rendering from DrawDispChain
 			// and do it after overlays are rendered....
 			OverlayMgr()->RenderOverlays( pRenderContext, nSortGroup );
-			g_pShadowMgr->DrawFlashlightOverlays( nSortGroup, bFlashlightMask );
+			g_pShadowMgr->DrawFlashlightOverlays( pRenderContext, nSortGroup, bFlashlightMask );
 			OverlayMgr()->ClearRenderLists( nSortGroup );
 
 			// Draws decals lying on opaque non-displacement surfaces
 			DecalSurfaceDraw( pRenderContext, nSortGroup );
 
 			// Draw the flashlight lighting for the decals.
-			g_pShadowMgr->DrawFlashlightDecals( nSortGroup, bFlashlightMask );
+			g_pShadowMgr->DrawFlashlightDecals( pRenderContext, nSortGroup, bFlashlightMask );
 
 			// Draw RTT shadows
-			g_pShadowMgr->RenderShadows( );
+			g_pShadowMgr->RenderShadows( pRenderContext );
 			g_pShadowMgr->ClearShadowRenderList();
 		}
 
@@ -2797,17 +2797,17 @@ void Shader_DrawTranslucentSurfaces( IMatRenderContext *pRenderContext, IWorldRe
 			OverlayMgr()->RenderOverlays( pRenderContext, i );
 
 			// Draw flashlight overlays
-			g_pShadowMgr->DrawFlashlightOverlays( i, bFlashlightMask );
+			g_pShadowMgr->DrawFlashlightOverlays( pRenderContext, i, bFlashlightMask );
 			OverlayMgr()->ClearRenderLists( i );
 
 		    // Draw decals on the surface
 			DrawDecalsOnSingleSurface( pRenderContext, surfID );
 
 			// Draw flashlight decals
-			g_pShadowMgr->DrawFlashlightDecalsOnSingleSurface( surfID, bFlashlightMask );
+			g_pShadowMgr->DrawFlashlightDecalsOnSingleSurface( pRenderContext, surfID, bFlashlightMask );
 
 			// draw shadows
-			g_pShadowMgr->RenderShadows();
+			g_pShadowMgr->RenderShadows( pRenderContext );
 			g_pShadowMgr->ClearShadowRenderList();
 		}
 		// Draw wireframe, etc information
@@ -4423,7 +4423,7 @@ public:
 				DecalSurfacesInit( true );
 
 				// Draw all shadows on the brush
-				g_pShadowMgr->RenderProjectedTextures( );
+				g_pShadowMgr->RenderProjectedTextures( pRenderContext );
 			}
 			if ( g_ShaderDebug.anydebug )
 			{
@@ -5000,10 +5000,10 @@ void Shader_BrushEnd( IMatRenderContext *pRenderContext, VMatrix const* pBrushTo
 	DecalSurfaceDraw(pRenderContext, BRUSHMODEL_DECAL_SORT_GROUP);
 
 	// draw the flashlight lighting for the decals on the brush.
-	g_pShadowMgr->DrawFlashlightDecals( BRUSHMODEL_DECAL_SORT_GROUP, false );
+	g_pShadowMgr->DrawFlashlightDecals( pRenderContext, BRUSHMODEL_DECAL_SORT_GROUP, false );
 
 	// Draw all shadows on the brush
-	g_pShadowMgr->RenderProjectedTextures( pBrushToWorld );
+	g_pShadowMgr->RenderProjectedTextures( pRenderContext, pBrushToWorld );
 }
 
 class CBrushModelTransform

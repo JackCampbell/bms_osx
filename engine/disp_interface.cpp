@@ -1463,7 +1463,7 @@ void DispInfo_RenderList( IMatRenderContext *pRenderContext, int nSortGroup, Sur
 	OverlayMgr()->RenderOverlays( pRenderContext, nSortGroup );
 
 	// Draw flashlight overlays	
-	g_pShadowMgr->DrawFlashlightOverlays( nSortGroup, bFlashlightMask );
+	g_pShadowMgr->DrawFlashlightOverlays( pRenderContext, nSortGroup, bFlashlightMask );
 	OverlayMgr()->ClearRenderLists( nSortGroup );
 	  
 	// Draw decals
@@ -1471,10 +1471,10 @@ void DispInfo_RenderList( IMatRenderContext *pRenderContext, int nSortGroup, Sur
 	DispInfo_DrawDecals( pRenderContext, visibleDisps, nVisibleDisps );
 
 	// Draw flashlight decals
-	g_pShadowMgr->DrawFlashlightDecalsOnDisplacements( nSortGroup, visibleDisps, nVisibleDisps, bFlashlightMask );
+	g_pShadowMgr->DrawFlashlightDecalsOnDisplacements( pRenderContext, nSortGroup, visibleDisps, nVisibleDisps, bFlashlightMask );
 
 	// draw shadows
-	g_pShadowMgr->RenderShadows();
+	g_pShadowMgr->RenderShadows( pRenderContext );
 	g_pShadowMgr->ClearShadowRenderList();
 
 	// Debugging rendering..

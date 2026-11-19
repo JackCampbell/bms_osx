@@ -188,16 +188,16 @@ public:
 	// Update the state for a flashlight.
 	virtual void UpdateFlashlightState( ShadowHandle_t shadowHandle, const FlashlightState_t &lightState );
 
-	virtual void DrawFlashlightDecals( int sortGroup, bool bDoMasking );
-	virtual void DrawFlashlightDecalsOnSingleSurface( SurfaceHandle_t surfID, bool bDoMasking );
+	virtual void DrawFlashlightDecals( IMatRenderContext *pRenderContext, int sortGroup, bool bDoMasking );
+	virtual void DrawFlashlightDecalsOnSingleSurface( IMatRenderContext *pRenderContext, SurfaceHandle_t surfID, bool bDoMasking );
 
-	virtual void DrawFlashlightOverlays( int sortGroup, bool bDoMasking );
+	virtual void DrawFlashlightOverlays( IMatRenderContext *pRenderContext, int sortGroup, bool bDoMasking );
 
 	virtual void DrawFlashlightDepthTexture( );
 	virtual void SetFlashlightDepthTexture( ShadowHandle_t shadowHandle, ITexture *pFlashlightDepthTexture, unsigned char ucShadowStencilBit );
 
 	virtual void AddFlashlightRenderable( ShadowHandle_t shadow, IClientRenderable *pRenderable );
-	virtual void DrawFlashlightDecalsOnDisplacements( int sortGroup, CDispInfo **visibleDisps, int nVisibleDisps, bool bDoMasking );
+	virtual void DrawFlashlightDecalsOnDisplacements( IMatRenderContext *pRenderContext, int sortGroup, CDispInfo **visibleDisps, int nVisibleDisps, bool bDoMasking );
 	virtual bool ModelHasShadows( ModelInstanceHandle_t instance );
 
 private:
@@ -420,7 +420,7 @@ private:
 	void AllocFlashlightMaterialBuckets( FlashlightHandle_t flashlightID );
 
 	// Render all projected textures (including shadows and flashlights)
-	void RenderProjectedTextures( const VMatrix* pModelToWorld );
+	void RenderProjectedTextures( IMatRenderContext *pRenderContext, const VMatrix* pModelToWorld );
 
 	void RenderFlashlights( bool bDoMasking, const VMatrix* pModelToWorld );
 
@@ -432,7 +432,7 @@ private:
 
 	void DisableStencilAndScissorMasking( IMatRenderContext *pRenderContext );
 
-	void RenderShadows( const VMatrix* pModelToWorld );
+	void RenderShadows( IMatRenderContext *pRenderContext, const VMatrix* pModelToWorld );
 
 	// Generates a list shadow vertices to render
 	void GenerateShadowRenderInfo( IMatRenderContext *pRenderContext, ShadowDecalHandle_t decalHandle, ShadowRenderInfo_t& info );
@@ -1970,11 +1970,11 @@ void CShadowMgr::ClearShadowRenderList()
 	ClearAllFlashlightMaterialBuckets();
 }
 
-void CShadowMgr::RenderShadows( const VMatrix* pModelToWorld )
+void CShadowMgr::RenderShadows( IMatRenderContext *pRenderContext, const VMatrix* pModelToWorld )
 {
 	VPROF_BUDGET( "CShadowMgr::RenderShadows", VPROF_BUDGETGROUP_SHADOW_RENDERING );
 	// Iterate through all sort ids and render for regular shadows, which get their materials from the shadow material.
-	CMatRenderContextPtr pRenderContext( materials );
+
 	int i;
 	for( i = 0; i < m_RenderQueue.Count(); ++i )
 	{
@@ -1985,12 +1985,12 @@ void CShadowMgr::RenderShadows( const VMatrix* pModelToWorld )
 	}
 }
 
-void CShadowMgr::RenderProjectedTextures( const VMatrix* pModelToWorld )
+void CShadowMgr::RenderProjectedTextures( IMatRenderContext *pRenderContext, const VMatrix* pModelToWorld )
 {
 	VPROF_BUDGET( "CShadowMgr::RenderProjectedTextures", VPROF_BUDGETGROUP_SHADOW_RENDERING );
 
 	RenderFlashlights( true, pModelToWorld );
-	RenderShadows( pModelToWorld );
+	RenderShadows( pRenderContext, pModelToWorld );
 
 	// Clear out the render list, we've rendered it now
 	ClearShadowRenderList();
@@ -3545,7 +3545,7 @@ const FlashlightState_t &CShadowMgr::GetFlashlightState( ShadowHandle_t handle )
 	return m_FlashlightStates[m_Shadows[handle].m_FlashlightHandle].m_FlashlightState;
 }
 
-void CShadowMgr::DrawFlashlightDecals( int sortGroup, bool bDoMasking )
+void CShadowMgr::DrawFlashlightDecals( IMatRenderContext *pRenderContext, int sortGroup, bool bDoMasking )
 {
 	VPROF_BUDGET( "CShadowMgr::DrawFlashlightDecals", VPROF_BUDGETGROUP_SHADOW_RENDERING );
 
@@ -3556,7 +3556,7 @@ void CShadowMgr::DrawFlashlightDecals( int sortGroup, bool bDoMasking )
 	if ( flashlightID == m_FlashlightStates.InvalidIndex() )
 		return;
 
-	CMatRenderContextPtr pRenderContext( materials );
+
 
 	pRenderContext->SetFlashlightMode( true );
 
@@ -3579,7 +3579,7 @@ void CShadowMgr::DrawFlashlightDecals( int sortGroup, bool bDoMasking )
 	DisableStencilAndScissorMasking( pRenderContext );
 }
 
-void CShadowMgr::DrawFlashlightDecalsOnDisplacements( int sortGroup, CDispInfo *visibleDisps[MAX_MAP_DISPINFO], int nVisibleDisps, bool bDoMasking )
+void CShadowMgr::DrawFlashlightDecalsOnDisplacements( IMatRenderContext *pRenderContext, int sortGroup, CDispInfo *visibleDisps[MAX_MAP_DISPINFO], int nVisibleDisps, bool bDoMasking )
 {
 	VPROF_BUDGET( "CShadowMgr::DrawFlashlightDecalsOnDisplacements", VPROF_BUDGETGROUP_SHADOW_RENDERING );
 
@@ -3590,7 +3590,7 @@ void CShadowMgr::DrawFlashlightDecalsOnDisplacements( int sortGroup, CDispInfo *
 	if ( flashlightID == m_FlashlightStates.InvalidIndex() )
 		return;
 
-	CMatRenderContextPtr pRenderContext( materials );
+
 
 	pRenderContext->SetFlashlightMode( true );
 
@@ -3615,7 +3615,7 @@ void CShadowMgr::DrawFlashlightDecalsOnDisplacements( int sortGroup, CDispInfo *
 	DisableStencilAndScissorMasking( pRenderContext );
 }
 
-void CShadowMgr::DrawFlashlightDecalsOnSingleSurface( SurfaceHandle_t surfID, bool bDoMasking )
+void CShadowMgr::DrawFlashlightDecalsOnSingleSurface( IMatRenderContext *pRenderContext, SurfaceHandle_t surfID, bool bDoMasking )
 {
 	VPROF_BUDGET( "CShadowMgr::DrawFlashlightDecalsOnSingleSurface", VPROF_BUDGETGROUP_SHADOW_RENDERING );
 
@@ -3626,7 +3626,7 @@ void CShadowMgr::DrawFlashlightDecalsOnSingleSurface( SurfaceHandle_t surfID, bo
 	if ( flashlightID == m_FlashlightStates.InvalidIndex() )
 		return;
 
-	CMatRenderContextPtr pRenderContext( materials );
+
 
 	pRenderContext->SetFlashlightMode( true );
 
@@ -3649,7 +3649,7 @@ void CShadowMgr::DrawFlashlightDecalsOnSingleSurface( SurfaceHandle_t surfID, bo
 	DisableStencilAndScissorMasking( pRenderContext );
 }
 
-void CShadowMgr::DrawFlashlightOverlays( int nSortGroup, bool bDoMasking )
+void CShadowMgr::DrawFlashlightOverlays( IMatRenderContext *pRenderContext, int nSortGroup, bool bDoMasking )
 {
 	VPROF_BUDGET( "CShadowMgr::DrawFlashlightOverlays", VPROF_BUDGETGROUP_SHADOW_RENDERING );
 
@@ -3663,7 +3663,7 @@ void CShadowMgr::DrawFlashlightOverlays( int nSortGroup, bool bDoMasking )
 	if ( r_flashlightrender.GetBool()==false )
 		return;
 
-	CMatRenderContextPtr pRenderContext( materials );
+
 
 	pRenderContext->SetFlashlightMode( true );
 
