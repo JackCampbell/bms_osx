@@ -440,3 +440,25 @@ before acting; links >= 625 are static-library members and not listed.
 - bms-server-r2 (game/shared/shareddefs.h): retail's client tests dissolve types 5 and 6 where the SDK tests
   ENTITY_DISSOLVE_CORE (3), and type 6 is the gluon dissolve. If the server's retail values agree, the shared enum could gain them;
   c_entitydissolve.cpp uses local constants until then.
+
+## Session 15
+
+- **symbols (client map, .r3c):** 0x544f00 `C_PlayerResource::GetAccountID(int)`, 0x544f50 `C_PlayerResource::IsValid(int)`;
+  0x707f50 `CViewRender::DrawViewModels(CViewSetup const&, bool)` (the VPROF'd outer pass that RenderView calls) and 0x707b20
+  `CViewRender::DrawViewModels(CViewSetup const&, bool, bool)` (map gives 0x707b20 the 2-argument name);
+  0x6feab0 is the static regparm `GetFogColor(fogparams_t*, float*)` (map: `CRendering3dView::EnableWorldFog`), 0x6fe3d0
+  `GetFogEnable`, 0x6fd970 `GetFogStart`, 0x6fdaa0 `GetFogEnd`, 0x6fe4a0 `GetFogMaxDensity` (all static in viewrender.cpp);
+  CCascadeLightManager 0x505790/0x505830 `Begin/EndReflectionView`, 0x5058d0/0x505970 `Begin/EndRefractionView`,
+  0x500d40/0x500de0 `Begin/EndViewModelRendering`; C_PointCamera's eight new virtuals (slots 241-248) 0x545df0
+  `ShouldRenderSkybox`, 0x545280 `GetRenderTarget`, 0x5454c0 `PreRender`, 0x5451c0 `PostRender`, 0x5451d0 `ShouldRenderScene`,
+  0x545e00 `GetViewProjectionMatrix`, 0x5452d0 `ShouldRenderThisFrame`, 0x5452a0 `MarkRendered`, and 0x545ab0
+  `PointCameraScreenToWorldDir(vrect_t const&, C_PointCamera*)` (names are this lane's; retail has no callers of the last).
+- **bms-ccl-hud (`init_0309_cl_debug_mortar_screen.cpp`):** `C_PointCamera` now declares the eight virtuals itself
+  (`c_point_camera.h`), so the file's `C_BMS_PointCamera` stand-in can go; `GetViewProjectionMatrix()` keeps its name and
+  slot. Measured with the new header: the object's code and section sizes are identical (136 / 146 found, strict .r3c).
+- **bms-ccl-world-b (`newrenderer.h`):** retail viewrender keeps `NRPerfStats_t`'s constructor out of line (COMDAT at
+  0x719ec0, called from DrawSetup's static `s_Stats( "MainSetup" )` guard), so the "MainSetup" literal is referenced there;
+  the `FORCEINLINE` from 8c05bcba inlines it in viewrender too. Not changed here.
+- **bms-tier-r3 (`public/tier1/UtlSortVector.h`):** retail's c_baseentity.o has three `CUtlSortVector` functions
+  (0x4d1580, 0x4d21f0, 0x4d23c0) that read "Assertion Failed: !m_bNeedsSort" and the header's path, so retail's
+  `CUtlSortVector` keeps a live check where ours doesn't.
