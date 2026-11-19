@@ -121,7 +121,6 @@ public:
 		return BaseClass::ShouldPlaySprintAnim();
 	}
 
-#ifndef CLIENT_DLL
 	bool	IsCharging( void ) const
 	{
 		return GetActivity() == ACT_GAUSS_SPINCYCLE || GetActivity() == ACT_GAUSS_SPINCYCLE_NOAMMO;
@@ -226,7 +225,9 @@ public:
 
 				WeaponSound( SPECIAL1 );
 				m_flChargeStartTime = gpGlobals->curtime;
+#ifndef CLIENT_DLL
 				pPlayer->m_PainSoundTimer.Invalidate();
+#endif
 				return;
 			}
 
@@ -419,9 +420,9 @@ public:
 
 		StopCharge();
 
+#ifndef CLIENT_DLL
 		pPlayer->OnMyWeaponFired( this );
 
-#ifndef CLIENT_DLL
 		if ( GetOwner() )
 		{
 			CSoundEnt::InsertSound( SOUND_COMBAT, GetOwner()->GetAbsOrigin(), 500, 0.2f, GetOwner() );
@@ -464,27 +465,6 @@ public:
 
 		BaseClass::ItemPostFrame();
 	}
-#else
-	virtual bool	Deploy( void )
-	{
-		return BaseClass::Deploy();
-	}
-
-	virtual bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL )
-	{
-		return BaseClass::Holster( pSwitchingTo );
-	}
-
-	virtual void	PrimaryAttack( void )
-	{
-		BaseClass::PrimaryAttack();
-	}
-
-	virtual void	ItemPostFrame( void )
-	{
-		BaseClass::ItemPostFrame();
-	}
-#endif
 
 #ifdef CLIENT_DLL
 	virtual bool	ShouldDrawCrosshair( void ) { return true; }

@@ -93,7 +93,9 @@ public:
 	virtual bool	ShouldBlockTeamChange( int iOldTeam, int iNewTeam ) const;
 	virtual int		GetTeamWithFewestPlayers( void ) const;
 	virtual int		GetHighestScoringTeam( void ) const;
+#ifndef CLIENT_DLL
 	using CBM_MP_GameRules::OnForceWin;
+#endif
 	virtual void	OnForceWin( int iWinningTeam );
 	virtual void	CreateTeams( void );
 

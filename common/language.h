@@ -57,5 +57,7 @@ const char *GetLanguageShortName( ELanguage eLang );
 const char *GetLanguageICUName( ELanguage eLang );
 const char *GetLanguageVGUILocalization( ELanguage eLang );
 const char *GetLanguageName( ELanguage eLang );
+ELanguage GetBMSLanguageForVGUILocalizationName( const char *pchName );
+bool IsLanguageSupportedBMS( const char *pchName );
 
 #endif /* LANG_H */

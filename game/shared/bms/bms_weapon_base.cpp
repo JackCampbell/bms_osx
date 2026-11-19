@@ -639,17 +639,17 @@ void C_BlackMesaBaseWeapon::DrawCrosshair( void )
 	int iSpreadX = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.x ) ) / pPlayer->GetDefaultFOV() + 0.5f );
 	int iSpreadY = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.y ) ) / pPlayer->GetDefaultFOV() + 0.5f );
 	int iLength = MIN( XRES( 3 ), YRES( 3 ) );
-	float flCenterX = ScreenWidth() / 2 + 0.5f;
-	float flCenterY = ScreenHeight() / 2 + 0.5f;
+	int iCenterX = ScreenWidth() / 2;
+	int iCenterY = ScreenHeight() / 2;
 
 	for ( int i = 0; i < 360; i += 90 )
 	{
 		float flSin = sin( DEG2RAD( i ) );
 		float flCos = cos( DEG2RAD( i ) );
-		int x0 = std::floor( iSpreadX * flCos + flCenterX );
-		int y0 = std::floor( iSpreadY * flSin + flCenterY );
-		int x1 = std::floor( ( iSpreadX + iLength ) * flCos + flCenterX );
-		int y1 = std::floor( ( iSpreadY + iLength ) * flSin + flCenterY );
+		int x0 = std::floor( iSpreadX * flCos + ( iCenterX + 0.5f ) );
+		int y0 = std::floor( iSpreadY * flSin + ( iCenterY + 0.5f ) );
+		int x1 = std::floor( ( iSpreadX + iLength ) * flCos + ( iCenterX + 0.5f ) );
+		int y1 = std::floor( ( iSpreadY + iLength ) * flSin + ( iCenterY + 0.5f ) );
 		vgui::surface()->DrawLine( x0, y0, x1, y1 );
 	}
 }

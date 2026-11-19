@@ -1,0 +1,6 @@
+cb-ai-namesmatch-inline.patch
+cb-ai-nextbot-mybotaipointer.patch
+cb-ai-util-shared-blood-qangle.patch
+cb-npc2-cb-ai-basesentry.patch
+cb-npc2-cb-world-newlights.patch
+cb-npc2-networkvar-noconstruct.patch
