@@ -21,7 +21,7 @@ struct NihiBallzParams_t
 	NihiBallzParams_t()
 	{
 		m_bNotifyNihi = false;
-		m_bUnknown50 = false;
+		m_bBeamSounds = false;
 	}
 
 	int				ballType;
@@ -38,11 +38,11 @@ struct NihiBallzParams_t
 	float			m_fPredictionTime;
 	float			m_fVelocityTime;
 	Vector			m_vecVelocity;
-	int				m_nUnknown40;
+	bool			m_bRightHand;
 	int				numShockwaves;
 	bool			m_bNotifyNihi;
 	int				m_nAttackType;
-	bool			m_bUnknown50;
+	bool			m_bBeamSounds;
 };
 
 class CNihiBallz : public CDynamicProp
@@ -77,7 +77,7 @@ public:
 	float			m_fTimeToActivate;
 	float			m_fTimeToExplode;
 	int				m_nBallzOutState;
-	EHANDLE			m_hUnknown6E8;
+	CHandle<CParticleSystem> m_hBallzOutParticle;
 	bool			m_bBallActive;
 	bool			m_bTouched;
 	bool			m_bSupposeToBeDEAD;
