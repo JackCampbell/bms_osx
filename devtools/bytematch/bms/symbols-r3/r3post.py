@@ -36,6 +36,19 @@ def norm(n):
     return re.sub(r'\.(part|isra|constprop|cold|clone)\.\d+', r'.\1', n)
 
 
+CDTOR = re.compile(r'([CD])([12])(E|I)')
+
+
+def aliases(n):
+    """The name plus its complete/base ctor or dtor twin (C1/C2, D1/D2): objects carry both symbols at
+    one address, so a map row with only one leaves the other unnamed for the matcher."""
+    m = list(CDTOR.finditer(n))
+    if len(m) != 1 or not n.startswith('_ZN'):
+        return [n]
+    x = m[0]
+    return [n, n[:x.start(2)] + ('1' if x.group(2) == '2' else '2') + n[x.end(2):]]
+
+
 def proven(r):
     return bool(r.get('name')) and r.get('method', '').startswith(PROVEN) and r.get('confidence', 0) >= 0.95
 
@@ -132,7 +145,7 @@ def post(mod):
             if r['name'] != n:
                 set_name(r, n, max(r.get('confidence', 0), 0.99), 'lane-fix:' + src.split(':')[0], [f'name from {src}'])
             continue
-        if proven(r) and src.endswith(BULK):
+        if src.endswith(BULK) and (proven(r) or any(r2.get('name') == n and proven(r2) for r2 in by.values())):
             st['corr-bulk-skipped'] += 1
             continue
         if proven(r):
@@ -179,8 +192,10 @@ def post(mod):
                 if r.get('name'):
                     nm = r['name'].replace('#', '_')
                     ev = '; '.join(r.get('evidence', [])).replace('\t', ' ').replace('\n', ' ')
-                    fp.write(f"{r['address']}\t{nm}\t{r['size']}\t{r['confidence']}\t{r['method']}\t{ev}\n")
-                    fr.write(f"{r['address']} {nm} {r['size']}\n")
+                    for k, a in enumerate(aliases(nm)):
+                        e = ev if not k else f'{nm} alias (GCC emits both at one address)'
+                        fp.write(f"{r['address']}\t{a}\t{r['size']}\t{r['confidence']}\t{r['method']}\t{e}\n")
+                        fr.write(f"{r['address']} {a} {r['size']}\n")
     return diff(mod, rows, st, conflicts)
 
 
@@ -201,6 +216,8 @@ def diff(mod, rows, st, conflicts):
         n = r.get('name')
         if o and n and norm(o[0]) == norm(n):
             k = 'same' if o[0] == n else 'same-clone-number'
+        elif o and n and o[2] == 'symbol' and r.get('method') == 'symbol':
+            k = 'same-symbol-alias'
         elif o and n:
             k = 'renamed-proven' if proven(r) else 'renamed'
         elif n:

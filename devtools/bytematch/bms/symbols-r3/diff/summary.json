@@ -1,4 +1,55 @@
 {
+ "client": {
+  "module": "client",
+  "own_funcs": 26829,
+  "own_bytes": 7467601,
+  "old_named": 19486,
+  "new_named": 24372,
+  "old_pct_bytes": 74.3,
+  "new_pct_bytes": 88.7,
+  "old_pct_bytes_high": 39.9,
+  "new_pct_bytes_high": 67.1,
+  "changed": 1058,
+  "wrong_proven": 650,
+  "classes": {
+   "added-proven": 2190,
+   "same-clone-number": 717,
+   "same": 17711,
+   "added": 2834,
+   "renamed-proven": 616,
+   "renamed": 304,
+   "dropped": 104,
+   "dropped-name-moved": 31,
+   "dropped-by-correction": 3
+  },
+  "class_bytes": {
+   "added-proven": 535644,
+   "same-clone-number": 174207,
+   "same": 5152239,
+   "added": 612516,
+   "renamed-proven": 81056,
+   "renamed": 71409,
+   "dropped": 57642,
+   "dropped-name-moved": 9791,
+   "dropped-by-correction": 2540
+  },
+  "old_label_check_vs_proven": {
+   "high:agree": 9448,
+   "medium:agree": 2185,
+   "medium:wrong": 201,
+   "high:wrong": 236,
+   "low:wrong": 179,
+   "low:agree": 446
+  },
+  "post": {
+   "corr-removed": 3,
+   "thunk-same": 1617,
+   "thunk-renamed": 67,
+   "thunk-target-unnamed": 83,
+   "thunk-added": 101
+  },
+  "conflicts": []
+ },
  "engine": {
   "module": "engine",
   "own_funcs": 18012,
@@ -314,46 +365,44 @@
   "own_funcs": 969,
   "own_bytes": 270813,
   "old_named": 833,
-  "new_named": 914,
+  "new_named": 919,
   "old_pct_bytes": 88.4,
-  "new_pct_bytes": 97.7,
+  "new_pct_bytes": 98.0,
   "old_pct_bytes_high": 75.7,
   "new_pct_bytes_high": 93.6,
-  "changed": 42,
-  "wrong_proven": 37,
+  "changed": 36,
+  "wrong_proven": 35,
   "classes": {
-   "same": 761,
+   "same": 767,
    "added": 28,
    "added-proven": 66,
    "same-clone-number": 30,
-   "renamed-proven": 28,
+   "renamed-proven": 27,
    "renamed": 1,
-   "dropped-name-moved": 9,
-   "dropped": 4
+   "dropped-name-moved": 8
   },
   "class_bytes": {
-   "same": 228884,
+   "same": 229822,
    "added": 4090,
    "added-proven": 22447,
    "same-clone-number": 5035,
-   "renamed-proven": 4253,
+   "renamed-proven": 3992,
    "renamed": 7,
-   "dropped-name-moved": 763,
-   "dropped": 416
+   "dropped-name-moved": 502
   },
   "old_label_check_vs_proven": {
-   "high:agree": 294,
+   "high:agree": 295,
    "medium:agree": 33,
    "high:wrong": 9,
    "low:agree": 9,
    "low:wrong": 4,
-   "medium:wrong": 15
+   "medium:wrong": 14
   },
   "post": {
    "corr-agrees": 90,
-   "corr-bulk-skipped": 25,
-   "corr-applied": 45,
-   "corr-moved-away": 29,
+   "corr-bulk-skipped": 45,
+   "corr-applied": 25,
+   "corr-moved-away": 9,
    "thunk-same": 11
   },
   "conflicts": []
@@ -363,50 +412,50 @@
   "own_funcs": 2321,
   "own_bytes": 652175,
   "old_named": 1704,
-  "new_named": 1850,
+  "new_named": 1861,
   "old_pct_bytes": 82.6,
-  "new_pct_bytes": 87.6,
+  "new_pct_bytes": 87.9,
   "old_pct_bytes_high": 54.7,
   "new_pct_bytes_high": 81.1,
-  "changed": 74,
-  "wrong_proven": 63,
+  "changed": 61,
+  "wrong_proven": 55,
   "classes": {
-   "same": 1536,
-   "added": 70,
-   "added-proven": 104,
-   "same-clone-number": 94,
-   "renamed-proven": 44,
-   "dropped-name-moved": 19,
-   "dropped": 9,
+   "same": 1547,
+   "added": 73,
+   "added-proven": 101,
+   "same-clone-number": 96,
+   "renamed-proven": 42,
+   "dropped-name-moved": 13,
+   "dropped": 4,
    "renamed": 2
   },
   "class_bytes": {
-   "same": 493422,
-   "added": 1115,
-   "added-proven": 35868,
-   "same-clone-number": 29910,
-   "renamed-proven": 11077,
-   "dropped-name-moved": 2970,
-   "dropped": 1247,
+   "same": 495193,
+   "added": 1278,
+   "added-proven": 35487,
+   "same-clone-number": 30152,
+   "renamed-proven": 10669,
+   "dropped-name-moved": 1902,
+   "dropped": 710,
    "renamed": 177
   },
   "old_label_check_vs_proven": {
-   "high:agree": 805,
-   "medium:agree": 101,
-   "low:agree": 75,
+   "high:agree": 808,
+   "medium:agree": 102,
+   "low:agree": 77,
    "high:wrong": 10,
-   "medium:wrong": 15,
+   "medium:wrong": 13,
    "low:wrong": 19
   },
   "post": {
    "corr-agrees": 381,
-   "corr-bulk-skipped": 94,
-   "corr-applied": 259,
-   "corr-moved-away": 229,
-   "thunk-same": 85,
-   "thunk-renamed": 49,
-   "thunk-target-unnamed": 434,
-   "thunk-added": 416
+   "corr-bulk-skipped": 255,
+   "corr-applied": 98,
+   "corr-moved-away": 68,
+   "thunk-same": 153,
+   "thunk-renamed": 79,
+   "thunk-target-unnamed": 334,
+   "thunk-added": 418
   },
   "conflicts": []
  },
@@ -735,76 +784,24 @@
   "new_pct_bytes": 99.9,
   "old_pct_bytes_high": 99.9,
   "new_pct_bytes_high": 99.9,
-  "changed": 2,
-  "wrong_proven": 2,
+  "changed": 0,
+  "wrong_proven": 0,
   "classes": {
    "same": 332,
    "same-clone-number": 23,
-   "renamed-proven": 2
+   "same-symbol-alias": 2
   },
   "class_bytes": {
    "same": 131051,
    "same-clone-number": 4175,
-   "renamed-proven": 320
+   "same-symbol-alias": 320
   },
   "old_label_check_vs_proven": {
-   "high:agree": 355,
-   "high:wrong": 2
+   "high:agree": 357
   },
   "post": {
    "thunk-same": 33,
    "thunk-renamed": 1
-  },
-  "conflicts": []
- },
- "client": {
-  "module": "client",
-  "own_funcs": 26829,
-  "own_bytes": 7467601,
-  "old_named": 19486,
-  "new_named": 24372,
-  "old_pct_bytes": 74.3,
-  "new_pct_bytes": 88.7,
-  "old_pct_bytes_high": 39.9,
-  "new_pct_bytes_high": 67.1,
-  "changed": 1058,
-  "wrong_proven": 650,
-  "classes": {
-   "added-proven": 2190,
-   "same-clone-number": 717,
-   "same": 17711,
-   "added": 2834,
-   "renamed-proven": 616,
-   "renamed": 304,
-   "dropped": 104,
-   "dropped-name-moved": 31,
-   "dropped-by-correction": 3
-  },
-  "class_bytes": {
-   "added-proven": 535644,
-   "same-clone-number": 174207,
-   "same": 5152239,
-   "added": 612516,
-   "renamed-proven": 81056,
-   "renamed": 71409,
-   "dropped": 57642,
-   "dropped-name-moved": 9791,
-   "dropped-by-correction": 2540
-  },
-  "old_label_check_vs_proven": {
-   "high:agree": 9448,
-   "medium:agree": 2185,
-   "medium:wrong": 201,
-   "high:wrong": 236,
-   "low:wrong": 179,
-   "low:agree": 446
-  },
-  "post": {
-   "corr-removed": 3,
-   "thunk-same": 1617,
-   "thunk-renamed": 67,
-   "thunk-target-unnamed": 83,
-   "thunk-added": 101
   },
   "conflicts": []
  }
