@@ -188,5 +188,21 @@ Return types of Black Mesa's brand-new virtuals were read from retail bodies; un
   damage radius, attack radius, ring spacing) is now defined in `attackcomponent_blastrain.h`.
 - The Nihilanth embeds `CAttackComponentPsychokinesis` at +0x1a758 (0x50 bytes, `attackcomponent_psychokinesis.h`).
   That header also declares `IPsychokinesisEventListener` (slots 2/3: lifted/launched, `( CBaseEntity *, bool bSummoned )`;
-  names guessed) for the listener entities. This lane's .cpp declares a minimal `CPropPhysicsPsychokinesis`
-  (`: CPhysicsProp`, `SetGlowing( bool )`) until prop_physics_psychokinesis.cpp's owner ships a header.
+  names guessed) for the listener entities.
+
+## bms-cb-weapons2 (prop_physics_psychokinesis.cpp, prop_bonemerge.cpp)
+
+- `cb-ai-cb-weapons2-prop-physics-psychokinesis-header.patch` creates `game/server/bms/prop_physics_psychokinesis.h`
+  (`CPropPhysicsPsychokinesis : CPhysicsProp`, serverclass + datadesc, out-of-line virtual dtor, out-of-line
+  `IsGlowing() const`/`SetGlowing( bool )`, `CNetworkVar( bool, m_bIsGlowing )` at 0x709, sizeof 0x70c; retail's TU
+  has exactly those functions). `attackcomponent_psychokinesis.cpp` includes it; please commit it with your .cpp
+  (adjust freely, keep the class name, the member offset and `SetGlowing`).
+- `charactersystem.cpp` declares `void PropBoneMergeCreate( CBaseAnimating *, const char * )` and
+  `void PropBoneMergeRemoveAll( CBaseAnimating * )` locally (prop_bonemerge.cpp). A header from you is welcome;
+  the return types are guesses (not in the mangled names).
+
+## bms-server-r2 (physics_prop_ragdoll)
+
+- `cb-ai-ragdoll-mimicname.patch`: retail `CRagdollProp` has `string_t m_iszMimicName` at 0x4ac, immediately before
+  `m_ragdoll` (0x4b0; ours is at 0x4ac, offsetof-checked), keyfield `MimicName` last in the datadesc.
+  `CAI_CharacterSystem::OnEntityPreSpawned` reads it (public). The patch keeps the line count of both files.
