@@ -218,6 +218,8 @@ public:
 
 	virtual void	Draw() {};
 
+	void			EnableGBuffer();
+
 protected:
 
 	// Fog setup
@@ -297,6 +299,7 @@ protected:
 		bool m_bTwoPass;
 	};
 	CUtlVectorFixedGrowable< DelayedRefract_t, 256 > m_DelayedRefracts;
+public:
 	bool m_bUnknownFlags[16];
 };
 
