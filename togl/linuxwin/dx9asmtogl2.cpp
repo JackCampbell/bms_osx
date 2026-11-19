@@ -1787,7 +1787,7 @@ void D3DToGL::Handle_DCL()
 		else if ( GetRegType( dwRegToken ) == D3DSPR_SAMPLER )
 		{
 			// We can support vertex texturing if necessary, but I can't find a use case in any branch. (HW morphing in L4D2 isn't enabled, and the comments indicate that r_hwmorph isn't compatible with mat_queue_mode anyway, and CS:GO/DoTA don't use vertex shader texturing.)
-			TranslationError();
+
 
 			int nRegNum = dwRegToken & D3DSP_REGNUM_MASK;
 			switch ( TextureType( dwToken ) )
