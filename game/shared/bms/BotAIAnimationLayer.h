@@ -30,6 +30,9 @@ public:
 	CBotAIAnimationLayer();
 
 	void Bind( CBotAI *pOwner, int iLayer );
+#ifdef GAME_DLL
+	void Reset();
+#endif
 	void Update( CAnimationLayer *pLayer );
 #ifdef CLIENT_DLL
 	int DrawDebugInfo( CAnimationLayer *pLayer, int nLine );
@@ -37,13 +40,8 @@ public:
 
 private:
 	CBotAI *m_pOwner;
-#ifdef CLIENT_DLL
 	float m_flLastUpdate;
 	int m_iLayer;
-#else
-	int m_iLayer;
-	float m_flLastUpdate;
-#endif
 
 	CNetworkVar( int, m_nSequence );
 	CNetworkVar( float, m_flStartTime );

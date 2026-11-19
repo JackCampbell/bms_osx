@@ -30,13 +30,23 @@ public:
 	virtual int  UpdateTransmitState(void);
 
 	void		StartParticleSystem( void );
-	void		StopParticleSystem( void );
+	void		StopParticleSystem( int nStopType = STOP_NORMAL );
 
 	void		InputStart( inputdata_t &inputdata );
 	void		InputStop( inputdata_t &inputdata );
+	void		InputDestroy( inputdata_t &inputdata );
+	void		InputReset( inputdata_t &inputdata );
 	void		StartParticleSystemThink( void );
 
 	enum { kMAXCONTROLPOINTS = 63 }; ///< actually one less than the total number of cpoints since 0 is assumed to be me
+
+	// stop types
+	enum 
+	{
+		STOP_NORMAL = 0,
+		STOP_DESTROY_IMMEDIATELY,
+		NUM_STOP_TYPES
+	};
 
 protected:
 
@@ -47,6 +57,7 @@ protected:
 	string_t			m_iszEffectName;
 	
 	CNetworkVar( bool,	m_bActive );
+	CNetworkVar( int,	m_nStopType );
 	CNetworkVar( int,	m_iEffectIndex )
 	CNetworkVar( float,	m_flStartTime );	// Time at which this effect was started.  This is used after restoring an active effect.
 
@@ -54,6 +65,7 @@ protected:
 	CNetworkArray( EHANDLE, m_hControlPointEnts, kMAXCONTROLPOINTS );
 	CNetworkArray( unsigned char, m_iControlPointParents, kMAXCONTROLPOINTS );
 	CNetworkVar( bool,	m_bWeatherEffect );
+	CNetworkVar( bool,	m_bOrientationFollowsViewer );
 };
 
 #endif // PARTICLE_SYSTEM_H

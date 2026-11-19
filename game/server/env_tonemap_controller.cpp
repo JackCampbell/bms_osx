@@ -41,6 +41,11 @@ public:
 	void	InputSetBloomScale( inputdata_t &inputdata );
 	void	InputUseDefaultBloomScale( inputdata_t &inputdata );
 	void	InputSetBloomScaleRange( inputdata_t &inputdata );
+	void	InputSetBloomNxtGen_Threshold( inputdata_t &inputdata );
+	void	InputSetBloomNxtGen_TintR( inputdata_t &inputdata );
+	void	InputSetBloomNxtGen_TintG( inputdata_t &inputdata );
+	void	InputSetBloomNxtGen_TintB( inputdata_t &inputdata );
+	void	InputSetBloomNxtGen_Exponent( inputdata_t &inputdata );
 
 private:
 	float	m_flBlendTonemapStart;		// HDR Tonemap at the start of the blend
@@ -55,6 +60,14 @@ private:
 	CNetworkVar( float, m_flCustomAutoExposureMax );
 	CNetworkVar( float, m_flCustomBloomScale);
 	CNetworkVar( float, m_flCustomBloomScaleMinimum);
+	CNetworkVar( bool, m_bUseNextGenBloom );
+	CNetworkVar( bool, m_bUseCustomBloomNextGen_Threshold );
+	CNetworkVar( float, m_fCustomBloomNextGen_Threshold );
+	CNetworkVar( bool, m_bUseCustomBloomNextGen_tintExponent );
+	CNetworkVar( float, m_fCustomBloomNextGen_r );
+	CNetworkVar( float, m_fCustomBloomNextGen_g );
+	CNetworkVar( float, m_fCustomBloomNextGen_b );
+	CNetworkVar( float, m_fCustomBloomNextGen_exponent );
 };
 
 LINK_ENTITY_TO_CLASS( env_tonemap_controller, CEnvTonemapController );
@@ -71,6 +84,14 @@ BEGIN_DATADESC( CEnvTonemapController )
 	DEFINE_FIELD( m_flCustomBloomScale, FIELD_FLOAT ),
 	DEFINE_FIELD( m_flCustomBloomScaleMinimum, FIELD_FLOAT ),
 	DEFINE_FIELD( m_bUseCustomBloomScale, FIELD_BOOLEAN ),
+	DEFINE_KEYFIELD( m_bUseNextGenBloom, FIELD_BOOLEAN, "bUseNextGenBloom" ),
+	DEFINE_KEYFIELD( m_bUseCustomBloomNextGen_Threshold, FIELD_BOOLEAN, "bUseCusBloomNG_Threshold" ),
+	DEFINE_KEYFIELD( m_fCustomBloomNextGen_Threshold, FIELD_FLOAT, "fCusBloomNG_Threshold" ),
+	DEFINE_KEYFIELD( m_bUseCustomBloomNextGen_tintExponent, FIELD_BOOLEAN, "bUseCusBloomNG_tintExponent" ),
+	DEFINE_KEYFIELD( m_fCustomBloomNextGen_r, FIELD_FLOAT, "m_fCustomBloomNextGen_r" ),
+	DEFINE_KEYFIELD( m_fCustomBloomNextGen_g, FIELD_FLOAT, "m_fCustomBloomNextGen_g" ),
+	DEFINE_KEYFIELD( m_fCustomBloomNextGen_b, FIELD_FLOAT, "m_fCustomBloomNextGen_b" ),
+	DEFINE_KEYFIELD( m_fCustomBloomNextGen_exponent, FIELD_FLOAT, "m_fCusBloomNG_exponent" ),
 
 	DEFINE_THINKFUNC( UpdateTonemapScaleBlend ),
 
@@ -84,6 +105,11 @@ BEGIN_DATADESC( CEnvTonemapController )
 	DEFINE_INPUTFUNC( FIELD_VOID, "UseDefaultBloomScale", InputUseDefaultBloomScale ),
 	DEFINE_INPUTFUNC( FIELD_FLOAT, "SetBloomScale", InputSetBloomScale ),
 	DEFINE_INPUTFUNC( FIELD_FLOAT, "SetBloomScaleRange", InputSetBloomScaleRange ),
+	DEFINE_INPUTFUNC( FIELD_FLOAT, "InputSetBloomNxtGen_Threshold", InputSetBloomNxtGen_Threshold ),
+	DEFINE_INPUTFUNC( FIELD_FLOAT, "InputSetBloomNxtGen_TintR", InputSetBloomNxtGen_TintR ),
+	DEFINE_INPUTFUNC( FIELD_FLOAT, "InputSetBloomNxtGen_TintG", InputSetBloomNxtGen_TintG ),
+	DEFINE_INPUTFUNC( FIELD_FLOAT, "InputSetBloomNxtGen_TintB", InputSetBloomNxtGen_TintB ),
+	DEFINE_INPUTFUNC( FIELD_FLOAT, "InputSetBloomNxtGen_Exponent", InputSetBloomNxtGen_Exponent ),
 END_DATADESC()
 
 IMPLEMENT_SERVERCLASS_ST( CEnvTonemapController, DT_EnvTonemapController )
@@ -94,6 +120,14 @@ IMPLEMENT_SERVERCLASS_ST( CEnvTonemapController, DT_EnvTonemapController )
 	SendPropFloat( SENDINFO(m_flCustomAutoExposureMax), 0, SPROP_NOSCALE),
 	SendPropFloat( SENDINFO(m_flCustomBloomScale), 0, SPROP_NOSCALE),
 	SendPropFloat( SENDINFO(m_flCustomBloomScaleMinimum), 0, SPROP_NOSCALE),
+	SendPropInt( SENDINFO(m_bUseNextGenBloom), 1, SPROP_UNSIGNED ),
+	SendPropInt( SENDINFO(m_bUseCustomBloomNextGen_Threshold), 1, SPROP_UNSIGNED ),
+	SendPropFloat( SENDINFO(m_fCustomBloomNextGen_Threshold), 0, SPROP_NOSCALE),
+	SendPropInt( SENDINFO(m_bUseCustomBloomNextGen_tintExponent), 1, SPROP_UNSIGNED ),
+	SendPropFloat( SENDINFO(m_fCustomBloomNextGen_r), 0, SPROP_NOSCALE),
+	SendPropFloat( SENDINFO(m_fCustomBloomNextGen_g), 0, SPROP_NOSCALE),
+	SendPropFloat( SENDINFO(m_fCustomBloomNextGen_b), 0, SPROP_NOSCALE),
+	SendPropFloat( SENDINFO(m_fCustomBloomNextGen_exponent), 0, SPROP_NOSCALE),
 END_SEND_TABLE()
 
 //-----------------------------------------------------------------------------
@@ -246,4 +280,44 @@ void CEnvTonemapController::InputSetBloomScale( inputdata_t &inputdata )
 void CEnvTonemapController::InputUseDefaultBloomScale( inputdata_t &inputdata )
 {
 	m_bUseCustomBloomScale = false;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void CEnvTonemapController::InputSetBloomNxtGen_Threshold( inputdata_t &inputdata )
+{
+	m_fCustomBloomNextGen_Threshold = inputdata.value.Float();
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void CEnvTonemapController::InputSetBloomNxtGen_TintR( inputdata_t &inputdata )
+{
+	m_fCustomBloomNextGen_r = inputdata.value.Float();
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void CEnvTonemapController::InputSetBloomNxtGen_TintG( inputdata_t &inputdata )
+{
+	m_fCustomBloomNextGen_g = inputdata.value.Float();
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void CEnvTonemapController::InputSetBloomNxtGen_TintB( inputdata_t &inputdata )
+{
+	m_fCustomBloomNextGen_b = inputdata.value.Float();
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void CEnvTonemapController::InputSetBloomNxtGen_Exponent( inputdata_t &inputdata )
+{
+	m_fCustomBloomNextGen_exponent = inputdata.value.Float();
 }

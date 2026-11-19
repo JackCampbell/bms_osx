@@ -167,7 +167,8 @@ enum MaterialBufferTypes_t
 enum MaterialCullMode_t
 {
 	MATERIAL_CULLMODE_CCW,	// this culls polygons with counterclockwise winding
-	MATERIAL_CULLMODE_CW	// this culls polygons with clockwise winding
+	MATERIAL_CULLMODE_CW,	// this culls polygons with clockwise winding
+	MATERIAL_CULLMODE_NONE	// cull nothing
 };
 
 enum MaterialIndexFormat_t
@@ -1254,7 +1255,7 @@ struct GPU_XogState_t
 
 struct GPU_NIHI_SHIELD_DATA_t
 {
-	bool m_bEnabled;
+	bool bSkipImpactPoints;
 	Vector4D m_vecData0;
 	Vector4D m_vecData1;
 	int m_nData0[3];

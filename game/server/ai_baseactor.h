@@ -227,7 +227,9 @@ private:
 
 	string_t				m_iszExpressionScene;
 	EHANDLE					m_hExpressionSceneEnt;
+protected:
 	float					m_flNextRandomExpressionTime;
+private:
 
 	string_t				m_iszExpressionOverride;
 

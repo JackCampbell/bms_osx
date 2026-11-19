@@ -18,6 +18,20 @@
 #include "behaviortreenode_base.h"
 #include "behaviortreenode_decorator_base.h"
 #include "behaviortreenode_saverestoreoperations.h"
+#include "behaviortreenode_sequence.h"
+#include "behaviortreenode_selector.h"
+#include "behaviortreenode_npc_interrupter.h"
+#include "behaviortreenode_cooldown.h"
+#include "behaviortreenode_succeeder.h"
+#include "behaviortreenode_inverter.h"
+#include "behaviortreenode_repeater.h"
+#include "behaviortreenode_repeatuntilfail.h"
+#include "behaviortreenode_timelimit.h"
+#include "ai_behavior_assault.h"
+#include "ai_hint.h"
+#include "ai_navigator.h"
+#include "KeyValues.h"
+#include "filesystem.h"
 
 //-----------------------------------------------------------------------------
 // Retail layout: 0x44 bytes after BASE_NPC (0x1060-0x10a4 on
@@ -33,32 +47,166 @@ public:
 
 	DECLARE_DATADESC();
 
-	virtual void	Spawn( void )									{ BaseClass::Spawn(); }
-	virtual void	Event_Killed( const CTakeDamageInfo &info )		{ BaseClass::Event_Killed( info ); }
-	virtual void	RunAI( void )									{ BaseClass::RunAI(); }
-	virtual void	StartTask( const Task_t *pTask )				{ BaseClass::StartTask( pTask ); }
-	virtual void	RunTask( const Task_t *pTask )					{ BaseClass::RunTask( pTask ); }
-	virtual const Task_t *GetTask( void )							{ return BaseClass::GetTask(); }
-	virtual void	TaskFail( AI_TaskFailureCode_t code )			{ BaseClass::TaskFail( code ); }
-	virtual void	TaskComplete( bool fIgnoreSetFailedCondition = false ) { BaseClass::TaskComplete( fIgnoreSetFailedCondition ); }
+	// Tasks a behavior tree "Task" node can run on any host (names from GetTaskID)
+	enum
+	{
+		TASK_CHECK_HAS_CONDITION = BaseClass::NEXT_TASK,
+		TASK_SET_CONDITION,
+		TASK_CLEAR_CONDITION,
+		TASK_CHECK_HAS_MEMORY,
+		TASK_CHECK_HAS_SECONDARY_MEMORY,
+		TASK_REMEMBER_SECONDARY,
+		TASK_FORGET_SECONDARY,
+		TASK_RANDOM_CHANCE,
+		TASK_RESET_TO_MAIN_BEHAVIOR_TREE,
+		TASK_CHECK_IS_ASSAULTING,
+		TASK_GET_PATH_TO_RALLY_POINT,
+		TASK_HIT_RALLY_POINT,
+		TASK_WAIT_FOR_RALLY_POINT_DELAY,
+		TASK_TRAVERSE_RALLY_POINT,
+		TASK_GET_PATH_TO_ASSAULT_POINT,
+		TASK_HIT_ASSAULT_POINT,
+		TASK_WAIT_FOR_ASSAULT_POINT_TIMEOUT,
+		TASK_TRAVERSE_ASSAULT_POINT,
+		TASK_GET_PATH_TO_CONTROL_POINT,
+		TASK_CAPABILITIES_ADD,
+		TASK_CAPABILITIES_REMOVE,
+		TASK_CAPABILITIES_CHECK_HAVE,
+
+		NEXT_TASK,
+	};
+
+	CAI_BehaviorTreeHost();
+
+	virtual void	Spawn( void );
+	virtual void	Event_Killed( const CTakeDamageInfo &info );
+	virtual void	RunAI( void );
+	string_t		GetMainBehaviorTreeName() const;
+	string_t		GetAssaultBehaviorTreeName() const;
+	void			SwitchToSecondaryBehaviorTreeScript( KeyValues *pKeyValues );
+	static int		GetTaskID( const char *pszTaskName );
+	virtual void	StartTask( const Task_t *pTask );
+
+	virtual void	RunTask( const Task_t *pTask );
+
+	virtual const Task_t *GetTask( void )
+	{
+		if ( !m_bScriptedScheduleOverride )
+			return &m_savedWrappedTask;
+
+		return BaseClass::GetTask();
+	}
+
+	virtual void	TaskFail( AI_TaskFailureCode_t code )
+	{
+		this->EndTaskOverlay();
+		SetCondition( COND_TASK_FAILED );
+		this->Forget( bits_MEMORY_TURNING );
+		m_iSavedTaskStatus = BEHAVIOR_FAILURE;
+	}
+
+	virtual void	TaskComplete( bool fIgnoreSetFailedCondition = false )
+	{
+		this->EndTaskOverlay();
+		m_iSavedTaskStatus = BEHAVIOR_FAILURE;
+		if ( fIgnoreSetFailedCondition || !HasCondition( COND_TASK_FAILED ) )
+		{
+			m_iSavedTaskStatus = BEHAVIOR_SUCCESS;
+			this->SetTaskStatus( TASKSTATUS_COMPLETE );
+		}
+	}
+
 	virtual float	GetTimeTaskStarted() const						{ return m_flTimeTaskStarted; }
 	virtual void	SetCondition( int iCondition )					{ BaseClass::SetCondition( iCondition ); }
 	virtual bool	HasCondition( int iCondition )					{ return BaseClass::HasCondition( iCondition ); }
-	virtual bool	HasCondition( int iCondition, bool bUseIgnoreConditions ) { return BaseClass::HasCondition( iCondition, bUseIgnoreConditions ); }
-	virtual void	ClearCondition( int iCondition )				{ BaseClass::ClearCondition( iCondition ); }
-	virtual void	ClearConditions( int *pConditions, int nConditions ) { BaseClass::ClearConditions( pConditions, nConditions ); }
-	virtual void	Wake( bool bFireOutput = true )					{ BaseClass::Wake( bFireOutput ); }
-	virtual void	SetScriptedScheduleIgnoreConditions( Interruptability_t interrupt ) { BaseClass::SetScriptedScheduleIgnoreConditions( interrupt ); }
-	virtual bool	ScheduledMoveToGoalEntity( int scheduleType, CBaseEntity *pGoalEntity, Activity movementActivity ) { return BaseClass::ScheduledMoveToGoalEntity( scheduleType, pGoalEntity, movementActivity ); }
-	virtual bool	ScheduledFollowPath( int scheduleType, CBaseEntity *pPathStart, Activity movementActivity ) { return BaseClass::ScheduledFollowPath( scheduleType, pPathStart, movementActivity ); }
-	virtual bool	UpdateEnemyMemory( CBaseEntity *pEnemy, const Vector &position, CBaseEntity *pInformer = NULL ) { return BaseClass::UpdateEnemyMemory( pEnemy, position, pInformer ); }
 
-	virtual BehaviorResult_e BehaviorTreeNodeInitialize( int iTaskId, float flTaskData, const string_t &strTaskData ) { return BEHAVIOR_INVALID; }
-	virtual BehaviorResult_e BehaviorTreeNodeUpdate( int iTaskId, float flTaskData, const string_t &strTaskData ) { return BEHAVIOR_INVALID; }
-	virtual void	BehaviorTreeNodeShutdown( int iTaskId, float flTaskData, const string_t &strTaskData, BehaviorResult_e result ) { }
-	virtual void	InputAssault( inputdata_t &inputdata )			{ }
-	virtual void	InputControlPointClear( inputdata_t &inputdata ) { }
-	virtual void	InputControlPointSet( inputdata_t &inputdata )	{ }
+	virtual bool	HasCondition( int iCondition, bool bUseIgnoreConditions )
+	{
+		return BaseClass::HasCondition( iCondition, bUseIgnoreConditions ) || HasCondition( iCondition );
+	}
+
+	virtual void	ClearCondition( int iCondition )				{ BaseClass::ClearCondition( iCondition ); }
+
+	virtual void	ClearConditions( int *pConditions, int nConditions )
+	{
+		for ( int i = 0; i < nConditions; i++ )
+		{
+			ClearCondition( pConditions[i] );
+		}
+	}
+
+	virtual void	Wake( bool bFireOutput = true )
+	{
+		if ( this->GetSleepState() != AISS_AWAKE )
+		{
+			this->SetSchedule( SCHED_IDLE_STAND );
+		}
+
+		BaseClass::Wake( bFireOutput );
+	}
+	virtual void	SetScriptedScheduleIgnoreConditions( Interruptability_t interrupt );
+
+	virtual bool	ScheduledMoveToGoalEntity( int scheduleType, CBaseEntity *pGoalEntity, Activity movementActivity )
+	{
+		m_bScheduledMoveToGoalEntity = BaseClass::ScheduledMoveToGoalEntity( scheduleType, pGoalEntity, movementActivity );
+		return m_bScheduledMoveToGoalEntity;
+	}
+
+	virtual bool	ScheduledFollowPath( int scheduleType, CBaseEntity *pPathStart, Activity movementActivity )
+	{
+		m_bScheduledFollowPath = BaseClass::ScheduledFollowPath( scheduleType, pPathStart, movementActivity );
+		return m_bScheduledFollowPath;
+	}
+
+	virtual bool	UpdateEnemyMemory( CBaseEntity *pEnemy, const Vector &position, CBaseEntity *pInformer = NULL )
+	{
+		SetCondition( COND_SEE_ENEMY );
+		return BaseClass::UpdateEnemyMemory( pEnemy, position, pInformer );
+	}
+
+	virtual void	BehaviorTreeNodeInitialize( int iTaskId, float flTaskData, const string_t &strTaskData )
+	{
+		Task_t task = { iTaskId, flTaskData };
+		m_iSavedTaskStatus = BEHAVIOR_RUNNING;
+		m_savedWrappedTask = task;
+		m_flTimeTaskStarted = gpGlobals->curtime;
+		ClearCondition( COND_TASK_FAILED );
+		this->SetTaskStatus( TASKSTATUS_RUN_MOVE_AND_TASK );
+
+		StartTask( &task );
+
+		if ( m_iSavedTaskStatus == BEHAVIOR_RUNNING )
+		{
+			this->StartTaskOverlay();
+		}
+	}
+
+	virtual BehaviorResult_e BehaviorTreeNodeUpdate( int iTaskId, float flTaskData, const string_t &strTaskData )
+	{
+		if ( m_iSavedTaskStatus == BEHAVIOR_RUNNING )
+		{
+			Task_t task = { iTaskId, flTaskData };
+			RunTask( &task );
+
+			if ( m_iSavedTaskStatus == BEHAVIOR_RUNNING )
+			{
+				this->RunTaskOverlay();
+			}
+		}
+
+		return (BehaviorResult_e)m_iSavedTaskStatus;
+	}
+
+	virtual void	BehaviorTreeNodeShutdown( int iTaskId, float flTaskData, const string_t &strTaskData, BehaviorResult_e result )
+	{
+		this->EndTaskOverlay();
+	}
+
+	virtual void	InputAssault( inputdata_t &inputdata );
+	virtual void	InputControlPointClear( inputdata_t &inputdata ) { m_controlPointsList.RemoveAll(); }
+
+	bool			GetPathToCustomGoalEntity( CBaseEntity *pGoalEntity );
+	virtual void	InputControlPointSet( inputdata_t &inputdata );
 
 protected:
 	Task_t							m_savedWrappedTask;				// +0x00
@@ -71,20 +219,271 @@ protected:
 	int								m_iSecondaryMemory;				// +0x14
 	CBehaviorTreeNodeSafePointer	m_pScriptBehaviorTreeNode;		// +0x18
 	CBehaviorTreeNodeSafePointer	m_pRootBehaviorTreeNode;		// +0x1c
-	EHANDLE							m_hRallyPoint;					// +0x20
-	EHANDLE							m_hAssaultPoint;				// +0x24
+	CHandle<CRallyPoint>			m_hRallyPoint;					// +0x20
+	CHandle<CAssaultPoint>			m_hAssaultPoint;				// +0x24
 	CUtlVector< EHANDLE >			m_controlPointsList;			// +0x28
 	string_t						m_behaviorTreeNameMain;			// +0x3c
 	string_t						m_behaviorTreeNameAssault;		// +0x40
 };
 
 //-----------------------------------------------------------------------------
+template < class BASE_NPC >
+void CAI_BehaviorTreeHost<BASE_NPC>::RunTask( const Task_t *pTask )
+{
+	switch ( pTask->iTask )
+	{
+	case TASK_WAIT_FOR_RALLY_POINT_DELAY:
+		{
+			Task_t task;
+			task.iTask = TASK_WAIT;
+			task.flTaskData = m_hRallyPoint->m_flAssaultDelay;
+			RunTask( &task );
+		}
+		break;
+
+	case TASK_WAIT_FOR_ASSAULT_POINT_TIMEOUT:
+		{
+			Task_t task;
+			task.iTask = TASK_WAIT;
+			task.flTaskData = m_hAssaultPoint->m_flAssaultTimeout;
+			RunTask( &task );
+		}
+		break;
+
+	default:
+		BaseClass::RunTask( pTask );
+		break;
+	}
+}
+
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+bool CAI_BehaviorTreeHost<BASE_NPC>::GetPathToCustomGoalEntity( CBaseEntity *pGoalEntity )
+{
+	if ( !pGoalEntity )
+		return false;
+
+	AI_NavGoal_t goal( pGoalEntity->GetAbsOrigin() );
+	goal.pTarget = pGoalEntity;
+	bool bResult = this->GetNavigator()->SetGoal( goal, AIN_CLEAR_PREVIOUS_STATE );
+	if ( !bResult )
+	{
+		AI_NavGoal_t nearGoal( GOALTYPE_LOCATION_NEAREST_NODE, pGoalEntity->GetAbsOrigin(), AIN_DEF_ACTIVITY, 256 );
+		bResult = this->GetNavigator()->SetGoal( nearGoal, AIN_CLEAR_PREVIOUS_STATE );
+		if ( !bResult )
+			return false;
+
+		ClearCondition( COND_TASK_FAILED );
+	}
+
+	this->GetNavigator()->SetArrivalDirection( pGoalEntity->GetAbsAngles() );
+	return bResult;
+}
+
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+void CAI_BehaviorTreeHost<BASE_NPC>::StartTask( const Task_t *pTask )
+{
+	bool bResult = false;
+
+	switch ( pTask->iTask )
+	{
+	case TASK_CHECK_HAS_CONDITION:
+		bResult = HasCondition( (int)pTask->flTaskData, true ) || HasCondition( (int)pTask->flTaskData, false );
+		break;
+
+	case TASK_SET_CONDITION:
+		SetCondition( (int)pTask->flTaskData );
+		TaskComplete();
+		return;
+
+	case TASK_CLEAR_CONDITION:
+		ClearCondition( (int)pTask->flTaskData );
+		TaskComplete();
+		return;
+
+	case TASK_CHECK_HAS_MEMORY:
+		bResult = this->HasMemory( (int)pTask->flTaskData );
+		break;
+
+	case TASK_CHECK_HAS_SECONDARY_MEMORY:
+		bResult = ( m_iSecondaryMemory & ( 1 << (int)pTask->flTaskData ) ) != 0;
+		break;
+
+	case TASK_REMEMBER_SECONDARY:
+		m_iSecondaryMemory |= ( 1 << (int)pTask->flTaskData );
+		TaskComplete();
+		return;
+
+	case TASK_FORGET_SECONDARY:
+		m_iSecondaryMemory &= ~( 1 << (int)pTask->flTaskData );
+		TaskComplete();
+		return;
+
+	case TASK_RANDOM_CHANCE:
+		bResult = RandomFloat( 0.0f, 1.0f ) <= pTask->flTaskData;
+		break;
+
+	case TASK_RESET_TO_MAIN_BEHAVIOR_TREE:
+		m_bScriptedOverride = false;
+		TaskComplete();
+		return;
+
+	case TASK_CHECK_IS_ASSAULTING:
+		bResult = m_hRallyPoint || m_hAssaultPoint;
+		break;
+
+	case TASK_GET_PATH_TO_RALLY_POINT:
+		bResult = GetPathToCustomGoalEntity( m_hRallyPoint );
+		break;
+
+	case TASK_HIT_RALLY_POINT:
+		if ( m_hRallyPoint )
+		{
+			this->SpeakSentence( ASSAULT_SENTENCE_HIT_RALLY_POINT );
+			m_hRallyPoint->m_OnArrival.FireOutput( this, m_hRallyPoint );
+			TaskComplete();
+			return;
+		}
+		break;
+
+	case TASK_WAIT_FOR_RALLY_POINT_DELAY:
+		if ( m_hRallyPoint )
+		{
+			Task_t task = { TASK_WAIT, m_hRallyPoint->m_flAssaultDelay };
+			StartTask( &task );
+			return;
+		}
+		break;
+
+	case TASK_TRAVERSE_RALLY_POINT:
+		if ( m_hRallyPoint )
+		{
+			CBaseEntity *pAssaultEnt = gEntList.FindEntityByName( NULL, m_hRallyPoint->m_AssaultPointName );
+			m_hAssaultPoint = dynamic_cast<CAssaultPoint *>( pAssaultEnt );
+			m_hRallyPoint = NULL;
+			TaskComplete();
+			return;
+		}
+		break;
+
+	case TASK_GET_PATH_TO_ASSAULT_POINT:
+		bResult = GetPathToCustomGoalEntity( m_hAssaultPoint );
+		break;
+
+	case TASK_HIT_ASSAULT_POINT:
+		if ( m_hAssaultPoint )
+		{
+			this->SpeakSentence( ASSAULT_SENTENCE_HIT_ASSAULT_POINT );
+			m_hAssaultPoint->m_OnArrival.FireOutput( this, m_hAssaultPoint );
+			TaskComplete();
+			return;
+		}
+		break;
+
+	case TASK_WAIT_FOR_ASSAULT_POINT_TIMEOUT:
+		if ( m_hAssaultPoint )
+		{
+			Task_t task = { TASK_WAIT, m_hAssaultPoint->m_flAssaultTimeout };
+			StartTask( &task );
+			return;
+		}
+		break;
+
+	case TASK_TRAVERSE_ASSAULT_POINT:
+		if ( m_hAssaultPoint )
+		{
+			if ( !m_hAssaultPoint->m_bNeverTimeout )
+			{
+				CBaseEntity *pNextEnt = gEntList.FindEntityByName( NULL, m_hAssaultPoint->m_NextAssaultPointName );
+				m_hAssaultPoint = dynamic_cast<CAssaultPoint *>( pNextEnt );
+			}
+			TaskComplete();
+			return;
+		}
+		break;
+
+	case TASK_GET_PATH_TO_CONTROL_POINT:
+		if ( m_controlPointsList.Count() )
+		{
+			CBaseEntity *pControlPoint = m_controlPointsList[ RandomInt( 0, m_controlPointsList.Count() - 1 ) ];
+			if ( pControlPoint )
+			{
+				bResult = GetPathToCustomGoalEntity( pControlPoint );
+			}
+		}
+		break;
+
+	case TASK_CAPABILITIES_ADD:
+		this->CapabilitiesAdd( (int)pTask->flTaskData );
+		TaskComplete();
+		return;
+
+	case TASK_CAPABILITIES_REMOVE:
+		this->CapabilitiesRemove( (int)pTask->flTaskData );
+		TaskComplete();
+		return;
+
+	case TASK_CAPABILITIES_CHECK_HAVE:
+		bResult = ( this->CapabilitiesGet() & (int)pTask->flTaskData ) != 0;
+		break;
+
+	default:
+		BaseClass::StartTask( pTask );
+		return;
+	}
+
+	if ( bResult )
+	{
+		TaskComplete();
+	}
+	else
+	{
+		TaskFail( NO_TASK_FAILURE );
+	}
+}
+
+//-----------------------------------------------------------------------------
 // A behavior tree file's node types, looked up by name while parsing
 //-----------------------------------------------------------------------------
 struct BehaviorTreeParserCapabilityEntry
 {
-	const char	*pszName;
-	int			nCapability;
+	const char		*pszName;
+	Capability_t	capability;
+};
+
+static const BehaviorTreeParserCapabilityEntry g_BehaviorTreeParserCapabilityEntries[] =
+{
+	{ "MOVE_GROUND",			bits_CAP_MOVE_GROUND },
+	{ "MOVE_JUMP",				bits_CAP_MOVE_JUMP },
+	{ "MOVE_FLY",				bits_CAP_MOVE_FLY },
+	{ "MOVE_CLIMB",				bits_CAP_MOVE_CLIMB },
+	{ "MOVE_SWIM",				bits_CAP_MOVE_SWIM },
+	{ "MOVE_CRAWL",				bits_CAP_MOVE_CRAWL },
+	{ "MOVE_SHOOT",				bits_CAP_MOVE_SHOOT },
+	{ "SKIP_NAV_GROUND_CHECK",	bits_CAP_SKIP_NAV_GROUND_CHECK },
+	{ "USE",					bits_CAP_USE },
+	{ "AUTO_DOORS",				bits_CAP_AUTO_DOORS },
+	{ "OPEN_DOORS",				bits_CAP_OPEN_DOORS },
+	{ "TURN_HEAD",				bits_CAP_TURN_HEAD },
+	{ "WEAPON_RANGE_ATTACK1",	bits_CAP_WEAPON_RANGE_ATTACK1 },
+	{ "WEAPON_RANGE_ATTACK2",	bits_CAP_WEAPON_RANGE_ATTACK2 },
+	{ "WEAPON_MELEE_ATTACK1",	bits_CAP_WEAPON_MELEE_ATTACK1 },
+	{ "WEAPON_MELEE_ATTACK2",	bits_CAP_WEAPON_MELEE_ATTACK2 },
+	{ "INNATE_RANGE_ATTACK1",	bits_CAP_INNATE_RANGE_ATTACK1 },
+	{ "INNATE_RANGE_ATTACK2",	bits_CAP_INNATE_RANGE_ATTACK2 },
+	{ "INNATE_MELEE_ATTACK1",	bits_CAP_INNATE_MELEE_ATTACK1 },
+	{ "INNATE_MELEE_ATTACK2",	bits_CAP_INNATE_MELEE_ATTACK2 },
+	{ "USE_WEAPONS",			bits_CAP_USE_WEAPONS },
+	{ "ANIMATEDFACE",			bits_CAP_ANIMATEDFACE },
+	{ "USE_SHOT_REGULATOR",		bits_CAP_USE_SHOT_REGULATOR },
+	{ "FRIENDLY_DMG_IMMUNE",	bits_CAP_FRIENDLY_DMG_IMMUNE },
+	{ "SQUAD",					bits_CAP_SQUAD },
+	{ "DUCK",					bits_CAP_DUCK },
+	{ "NO_HIT_PLAYER",			bits_CAP_NO_HIT_PLAYER },
+	{ "AIM_GUN",				bits_CAP_AIM_GUN },
+	{ "NO_HIT_SQUADMATES",		bits_CAP_NO_HIT_SQUADMATES },
+	{ "SIMPLE_RADIUS_DAMAGE",	bits_CAP_SIMPLE_RADIUS_DAMAGE },
 };
 
 //-----------------------------------------------------------------------------
@@ -101,7 +500,8 @@ public:
 	DECLARE_DATADESC();
 	DECLARE_BEHAVIORTREENODE( CBehaviorTreeNodeNPCRoot );
 
-	CBehaviorTreeNodeNPCRootBase() : m_pOuter( NULL ) {}
+	CBehaviorTreeNodeNPCRootBase() = default;
+	explicit CBehaviorTreeNodeNPCRootBase( HOST *pOuter ) : m_pOuter( pOuter ) {}
 
 	void			SetOuter( HOST *pOuter )	{ m_pOuter = pOuter; }
 
@@ -117,14 +517,6 @@ BehaviorTreeNodeFactory_t CBehaviorTreeNodeNPCRootBase< HOST >::GetFactory()
 	return &CBehaviorTreeNodeNPCRootCreate;
 }
 
-// TODO: retail parses "Tree" (loads Path), "Sequence", "Selector", "Interrupter"
-// (CheckAgainst, ClearOnInterrupted), the decorators and "Task" nodes (4470 bytes)
-template < class HOST >
-CBehaviorTreeNodeBase *CBehaviorTreeNodeNPCRootBase< HOST >::TraverseKeyValuesNode( KeyValues *pKeyValues )
-{
-	return NULL;
-}
-
 //-----------------------------------------------------------------------------
 // Leaf node: runs one of the host's tasks through BehaviorTreeNode*().
 // sizeof 0x20
@@ -138,6 +530,10 @@ public:
 
 	DECLARE_DATADESC();
 	DECLARE_BEHAVIORTREENODE( CBehaviorTreeNodeNPCTask );
+
+	CBehaviorTreeNodeNPCTaskBase() = default;
+	CBehaviorTreeNodeNPCTaskBase( HOST *pOuter, int iTaskId, float flTaskData, string_t strTaskData )
+		: m_pOuter( pOuter ), m_iTaskId( iTaskId ), m_flTaskData( flTaskData ), m_strTaskData( strTaskData ) {}
 
 protected:
 	virtual void Initialize()
@@ -181,6 +577,246 @@ template < class HOST >
 BehaviorTreeNodeFactory_t CBehaviorTreeNodeNPCTaskBase< HOST >::GetFactory()
 {
 	return &CBehaviorTreeNodeNPCTaskCreate;
+}
+
+//-----------------------------------------------------------------------------
+template < class HOST >
+CBehaviorTreeNodeBase *CBehaviorTreeNodeNPCRootBase< HOST >::TraverseKeyValuesNode( KeyValues *pKeyValues )
+{
+	if ( !pKeyValues )
+		return NULL;
+
+	const char *pszNodeType = pKeyValues->GetName();
+
+	if ( !V_stricmp( pszNodeType, "Tree" ) )
+	{
+		const char *pszPath = pKeyValues->GetString( "Path" );
+
+		CBehaviorTreeNodeNPCRoot *pRoot = new CBehaviorTreeNodeNPCRoot( m_pOuter );
+
+		KeyValues *pTreeKeyValues = new KeyValues( pszPath );
+		if ( pTreeKeyValues->LoadFromFile( filesystem, pszPath, "GAME" ) )
+		{
+			pRoot->SetChildNode( pRoot->TraverseKeyValuesNode( pTreeKeyValues->GetFirstTrueSubKey() ) );
+		}
+		pTreeKeyValues->deleteThis();
+
+		return pRoot;
+	}
+
+	if ( !V_stricmp( pszNodeType, "Sequence" ) )
+	{
+		CBehaviorTreeNodeSequence *pSequence = new CBehaviorTreeNodeSequence();
+		for ( KeyValues *pSub = pKeyValues->GetFirstTrueSubKey(); pSub; pSub = pSub->GetNextTrueSubKey() )
+		{
+			pSequence->AppendChildNode( TraverseKeyValuesNode( pSub ) );
+		}
+		return pSequence;
+	}
+
+	if ( !V_stricmp( pszNodeType, "Selector" ) )
+	{
+		CBehaviorTreeNodeSelector *pSelector = new CBehaviorTreeNodeSelector();
+		for ( KeyValues *pSub = pKeyValues->GetFirstTrueSubKey(); pSub; pSub = pSub->GetNextTrueSubKey() )
+		{
+			pSelector->AppendChildNode( TraverseKeyValuesNode( pSub ) );
+		}
+		return pSelector;
+	}
+
+	if ( !V_stricmp( pszNodeType, "Interrupter" ) )
+	{
+		const char *pszCheckAgainst = pKeyValues->GetString( "CheckAgainst" );
+		const char *pszClearOnInterrupted = pKeyValues->GetString( "ClearOnInterrupted" );
+		CAI_ClassScheduleIdSpace *pIdSpace = m_pOuter->GetClassScheduleIdSpace();
+
+		CBehaviorTreeNodeNPCInterrupter *pInterrupter = new CBehaviorTreeNodeNPCInterrupter( m_pOuter );
+
+		char token[1024];
+		pszCheckAgainst = engine->ParseFile( pszCheckAgainst, token, sizeof( token ) );
+		while ( token[0] )
+		{
+			int iCondition = CAI_BaseNPC::GetConditionID( token );
+			if ( iCondition >= GLOBAL_IDS_BASE )
+				iCondition = pIdSpace ? pIdSpace->ConditionGlobalToLocal( iCondition ) : iCondition - GLOBAL_IDS_BASE;
+			if ( iCondition == -1 )
+				DevMsg( "CBehaviorTreeNodeNPCRoot::TraverseKeyValuesNode - Interrupter (Check Against, Condition Not Found): %s\n", token );
+
+			pInterrupter->AppendConditionToCheck( iCondition );
+			pszCheckAgainst = engine->ParseFile( pszCheckAgainst, token, sizeof( token ) );
+		}
+
+		pszClearOnInterrupted = engine->ParseFile( pszClearOnInterrupted, token, sizeof( token ) );
+		while ( token[0] )
+		{
+			int iCondition = CAI_BaseNPC::GetConditionID( token );
+			if ( iCondition >= GLOBAL_IDS_BASE )
+				iCondition = pIdSpace ? pIdSpace->ConditionGlobalToLocal( iCondition ) : iCondition - GLOBAL_IDS_BASE;
+			if ( iCondition == -1 )
+				DevMsg( "CBehaviorTreeNodeNPCRoot::TraverseKeyValuesNode - Interrupter (Clear On Interrupted, Condition Not Found): %s\n", token );
+
+			pInterrupter->AppendConditionToClear( iCondition );
+			pszClearOnInterrupted = engine->ParseFile( pszClearOnInterrupted, token, sizeof( token ) );
+		}
+
+		pInterrupter->SetChildNode( TraverseKeyValuesNode( pKeyValues->GetFirstTrueSubKey() ) );
+		return pInterrupter;
+	}
+
+	CBehaviorTreeNodeDecoratorBase *pDecorator;
+
+	if ( !V_stricmp( pszNodeType, "Cooldown" ) )
+	{
+		pDecorator = new CBehaviorTreeNodeCooldown( pKeyValues->GetFloat( "TimeValue" ) );
+	}
+	else if ( !V_stricmp( pszNodeType, "Succeeder" ) )
+	{
+		pDecorator = new CBehaviorTreeNodeSucceeder;
+	}
+	else if ( !V_stricmp( pszNodeType, "Inverter" ) )
+	{
+		pDecorator = new CBehaviorTreeNodeInverter;
+	}
+	else if ( !V_stricmp( pszNodeType, "Repeater" ) )
+	{
+		pDecorator = new CBehaviorTreeNodeRepeater( pKeyValues->GetInt( "RepeatValue" ) );
+	}
+	else if ( !V_stricmp( pszNodeType, "RepeatUntilFail" ) )
+	{
+		pDecorator = new CBehaviorTreeNodeRepeatUntilFail;
+	}
+	else if ( !V_stricmp( pszNodeType, "TimeLimit" ) )
+	{
+		pDecorator = new CBehaviorTreeNodeTimeLimit( pKeyValues->GetFloat( "TimeValue" ) );
+	}
+	else if ( !V_stricmp( pszNodeType, "Task" ) )
+	{
+		const char *pszTaskName = pKeyValues->GetString( "ID" );
+		const char *pszTaskData = pKeyValues->GetString( "Data" );
+		CAI_ClassScheduleIdSpace *pIdSpace = m_pOuter->GetClassScheduleIdSpace();
+
+		int iTaskId = HOST::GetTaskID( pszTaskName );
+		if ( !AI_IdIsLocal( iTaskId ) )
+			iTaskId = pIdSpace ? pIdSpace->TaskGlobalToLocal( iTaskId ) : AI_RemapFromGlobal( iTaskId );
+		if ( iTaskId == -1 )
+			DevMsg( "CBehaviorTreeNodeNPCRoot::TraverseKeyValuesNode - Task (Not Found): %s\n", pszTaskName );
+
+		float flTaskData;
+		string_t strTaskData = NULL_STRING;
+
+		char token[1024];
+		pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+		if ( !V_stricmp( "Activity", token ) )
+		{
+			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+			V_stricmp( token, ":" );
+			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+			int iActivity = CAI_BaseNPC::GetActivityID( token );
+			if ( iActivity == ACT_INVALID )
+				DevMsg( "CBehaviorTreeNodeNPCRoot::TraverseKeyValuesNode - Activity (Not Found): %s\n", token );
+			flTaskData = iActivity;
+		}
+		else if ( !V_stricmp( "Memory", token ) )
+		{
+			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+			V_stricmp( token, ":" );
+			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+			flTaskData = g_AI_SchedulesManager.GetMemoryID( token );
+		}
+		else if ( !V_stricmp( "Secondary", token ) )
+		{
+			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+			V_stricmp( token, ":" );
+			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+			flTaskData = atof( token );
+		}
+		else if ( !V_stricmp( "Path", token ) )
+		{
+			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+			V_stricmp( token, ":" );
+			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+			flTaskData = g_AI_SchedulesManager.GetPathID( token );
+		}
+		else if ( !V_stricmp( "Goal", token ) )
+		{
+			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+			V_stricmp( token, ":" );
+			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+			flTaskData = g_AI_SchedulesManager.GetGoalID( token );
+		}
+		else if ( !V_stricmp( "HintFlags", token ) )
+		{
+			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+			V_stricmp( token, ":" );
+			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+			flTaskData = CAI_HintManager::GetFlags( token );
+		}
+		else if ( !V_stricmp( "Condition", token ) )
+		{
+			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+			V_stricmp( token, ":" );
+			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+			int iCondition = CAI_BaseNPC::GetConditionID( token );
+			if ( iCondition >= GLOBAL_IDS_BASE )
+				iCondition = pIdSpace ? pIdSpace->ConditionGlobalToLocal( iCondition ) : iCondition - GLOBAL_IDS_BASE;
+			flTaskData = iCondition;
+		}
+		else if ( !V_stricmp( "Capability", token ) )
+		{
+			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+			V_stricmp( token, ":" );
+			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+
+			static const BehaviorTreeParserCapabilityEntry *entryBegin = std::begin( g_BehaviorTreeParserCapabilityEntries );
+			static const BehaviorTreeParserCapabilityEntry *entryEnd = std::end( g_BehaviorTreeParserCapabilityEntries );
+			auto entry = std::find_if( entryBegin, entryEnd, [&]( const BehaviorTreeParserCapabilityEntry &e ) { return !V_stricmp( e.pszName, token ); } );
+			if ( entry == entryEnd )
+			{
+				DevMsg( "CBehaviorTreeNodeNPCRoot::TraverseKeyValuesNode - Capability (Not Found): %s\n", token );
+				flTaskData = 0.0f;
+			}
+			else
+			{
+				flTaskData = entry->capability;
+			}
+		}
+		else if ( !V_stricmp( "String", token ) )
+		{
+			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+			V_stricmp( token, ":" );
+			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+			strTaskData = AllocPooledString( token );
+			flTaskData = -1.0f;
+		}
+		else
+		{
+			flTaskData = atof( token );
+		}
+
+		return new CBehaviorTreeNodeNPCTaskBase< HOST >( m_pOuter, iTaskId, flTaskData, strTaskData );
+	}
+	else
+	{
+		return NULL;
+	}
+
+	pDecorator->SetChildNode( TraverseKeyValuesNode( pKeyValues->GetFirstTrueSubKey() ) );
+	return pDecorator;
+}
+
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+CAI_BehaviorTreeHost<BASE_NPC>::CAI_BehaviorTreeHost()
+	: m_iSavedTaskStatus( 0 ),
+	m_flTimeTaskStarted( 0 ),
+	m_bScriptedOverride( false ),
+	m_bScheduledFollowPath( false ),
+	m_bScheduledMoveToGoalEntity( false ),
+	m_bScriptedScheduleOverride( false ),
+	m_iSecondaryMemory( 0 ),
+	m_pScriptBehaviorTreeNode( NULL ),
+	m_pRootBehaviorTreeNode( new CBehaviorTreeNodeNPCRootBase<ThisClass>( this ) )
+{
 }
 
 //-----------------------------------------------------------------------------
@@ -232,5 +868,277 @@ BehaviorTreeNodeFactory_t CBehaviorTreeNodeNPCTaskBase< HOST >::GetFactory()
 	DEFINE_FIELD( m_iTaskId, FIELD_INTEGER ), \
 	DEFINE_FIELD( m_flTaskData, FIELD_FLOAT ), \
 	DEFINE_FIELD( m_strTaskData, FIELD_STRING ),
+
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+string_t CAI_BehaviorTreeHost<BASE_NPC>::GetAssaultBehaviorTreeName() const
+{
+	if ( m_behaviorTreeNameAssault == NULL_STRING )
+	{
+		char szName[1024];
+		V_snprintf( szName, sizeof( szName ), "ai/%s_assault.txt", STRING( this->m_iClassname ) );
+		return AllocPooledString( szName );
+	}
+
+	return m_behaviorTreeNameAssault;
+}
+
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+string_t CAI_BehaviorTreeHost<BASE_NPC>::GetMainBehaviorTreeName() const
+{
+	if ( m_behaviorTreeNameMain == NULL_STRING )
+	{
+		char szName[1024];
+		V_snprintf( szName, sizeof( szName ), "ai/%s.txt", STRING( this->m_iClassname ) );
+		return AllocPooledString( szName );
+	}
+
+	return m_behaviorTreeNameMain;
+}
+
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+void CAI_BehaviorTreeHost<BASE_NPC>::InputControlPointSet( inputdata_t &inputdata )
+{
+	m_controlPointsList.RemoveAll();
+
+	if ( inputdata.value.StringID() == NULL_STRING )
+		return;
+
+	CBaseEntity *pControlPoint = NULL;
+	while ( ( pControlPoint = gEntList.FindEntityByName( pControlPoint, STRING( inputdata.value.StringID() ), this, inputdata.pActivator, inputdata.pCaller ) ) != NULL )
+	{
+		m_controlPointsList.AddToTail( pControlPoint );
+	}
+
+	if ( m_controlPointsList.Count() )
+	{
+		this->GetNavigator()->StopMoving();
+	}
+}
+
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+int CAI_BehaviorTreeHost<BASE_NPC>::GetTaskID( const char *pszTaskName )
+{
+	if ( !V_stricmp( "TASK_CHECK_HAS_CONDITION", pszTaskName ) )			return TASK_CHECK_HAS_CONDITION;
+	if ( !V_stricmp( "TASK_SET_CONDITION", pszTaskName ) )					return TASK_SET_CONDITION;
+	if ( !V_stricmp( "TASK_CLEAR_CONDITION", pszTaskName ) )				return TASK_CLEAR_CONDITION;
+	if ( !V_stricmp( "TASK_CHECK_HAS_MEMORY", pszTaskName ) )				return TASK_CHECK_HAS_MEMORY;
+	if ( !V_stricmp( "TASK_CHECK_HAS_SECONDARY_MEMORY", pszTaskName ) )		return TASK_CHECK_HAS_SECONDARY_MEMORY;
+	if ( !V_stricmp( "TASK_REMEMBER_SECONDARY", pszTaskName ) )				return TASK_REMEMBER_SECONDARY;
+	if ( !V_stricmp( "TASK_FORGET_SECONDARY", pszTaskName ) )				return TASK_FORGET_SECONDARY;
+	if ( !V_stricmp( "TASK_RANDOM_CHANCE", pszTaskName ) )					return TASK_RANDOM_CHANCE;
+	if ( !V_stricmp( "TASK_RESET_TO_MAIN_BEHAVIOR_TREE", pszTaskName ) )	return TASK_RESET_TO_MAIN_BEHAVIOR_TREE;
+	if ( !V_stricmp( "TASK_CHECK_IS_ASSAULTING", pszTaskName ) )			return TASK_CHECK_IS_ASSAULTING;
+	if ( !V_stricmp( "TASK_GET_PATH_TO_RALLY_POINT", pszTaskName ) )		return TASK_GET_PATH_TO_RALLY_POINT;
+	if ( !V_stricmp( "TASK_HIT_RALLY_POINT", pszTaskName ) )				return TASK_HIT_RALLY_POINT;
+	if ( !V_stricmp( "TASK_WAIT_FOR_RALLY_POINT_DELAY", pszTaskName ) )		return TASK_WAIT_FOR_RALLY_POINT_DELAY;
+	if ( !V_stricmp( "TASK_TRAVERSE_RALLY_POINT", pszTaskName ) )			return TASK_TRAVERSE_RALLY_POINT;
+	if ( !V_stricmp( "TASK_GET_PATH_TO_ASSAULT_POINT", pszTaskName ) )		return TASK_GET_PATH_TO_ASSAULT_POINT;
+	if ( !V_stricmp( "TASK_HIT_ASSAULT_POINT", pszTaskName ) )				return TASK_HIT_ASSAULT_POINT;
+	if ( !V_stricmp( "TASK_WAIT_FOR_ASSAULT_POINT_TIMEOUT", pszTaskName ) )	return TASK_WAIT_FOR_ASSAULT_POINT_TIMEOUT;
+	if ( !V_stricmp( "TASK_TRAVERSE_ASSAULT_POINT", pszTaskName ) )			return TASK_TRAVERSE_ASSAULT_POINT;
+	if ( !V_stricmp( "TASK_GET_PATH_TO_CONTROL_POINT", pszTaskName ) )		return TASK_GET_PATH_TO_CONTROL_POINT;
+	if ( !V_stricmp( "TASK_CAPABILITIES_ADD", pszTaskName ) )				return TASK_CAPABILITIES_ADD;
+	if ( !V_stricmp( "TASK_CAPABILITIES_REMOVE", pszTaskName ) )			return TASK_CAPABILITIES_REMOVE;
+	if ( !V_stricmp( "TASK_CAPABILITIES_CHECK_HAVE", pszTaskName ) )		return TASK_CAPABILITIES_CHECK_HAVE;
+
+	return CAI_BaseNPC::GetTaskID( pszTaskName );
+}
+
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+void CAI_BehaviorTreeHost<BASE_NPC>::SwitchToSecondaryBehaviorTreeScript( KeyValues *pKeyValues )
+{
+	if ( m_pScriptBehaviorTreeNode )
+	{
+		m_pScriptBehaviorTreeNode->Terminate();
+		m_pScriptBehaviorTreeNode->Release();
+		m_pScriptBehaviorTreeNode = NULL;
+	}
+
+	CBehaviorTreeNodeNPCRootBase<ThisClass> *pRoot = new CBehaviorTreeNodeNPCRootBase<ThisClass>;
+	pRoot->SetOuter( this );
+	m_pScriptBehaviorTreeNode = pRoot;
+	pRoot->SetChildNode( pRoot->TraverseKeyValuesNode( pKeyValues->GetFirstTrueSubKey() ) );
+
+	m_bScriptedOverride = true;
+	m_pRootBehaviorTreeNode->Terminate();
+
+	CAI_Schedule *pSchedule = this->GetCurSchedule();
+	if ( pSchedule )
+	{
+		CAI_ClassScheduleIdSpace *pIdSpace = this->GetClassScheduleIdSpace();
+		int iSchedule = pSchedule->GetId();
+		if ( !AI_IdIsLocal( iSchedule ) )
+			iSchedule = pIdSpace ? pIdSpace->ScheduleGlobalToLocal( iSchedule ) : AI_RemapFromGlobal( iSchedule );
+
+		if ( iSchedule != SCHED_IDLE_WALK )
+			this->SetSchedule( SCHED_IDLE_STAND );
+	}
+	else
+	{
+		this->SetSchedule( SCHED_IDLE_STAND );
+	}
+}
+
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+void CAI_BehaviorTreeHost<BASE_NPC>::InputAssault( inputdata_t &inputdata )
+{
+	CBaseEntity *pRallyEnt = gEntList.FindEntityByName( NULL, inputdata.value.String() );
+	m_hRallyPoint = dynamic_cast<CRallyPoint *>( pRallyEnt );
+
+	const char *pszTreeName = STRING( GetAssaultBehaviorTreeName() );
+	KeyValues *pKeyValues = new KeyValues( pszTreeName );
+	if ( pKeyValues->LoadFromFile( filesystem, pszTreeName, "GAME" ) )
+	{
+		SwitchToSecondaryBehaviorTreeScript( pKeyValues );
+	}
+	pKeyValues->deleteThis();
+}
+
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+void CAI_BehaviorTreeHost<BASE_NPC>::SetScriptedScheduleIgnoreConditions( Interruptability_t interrupt )
+{
+	if ( !m_bScheduledFollowPath && !m_bScheduledMoveToGoalEntity )
+		return;
+
+	KeyValues *pKeyValues;
+	const char *pszFile;
+
+	switch ( interrupt )
+	{
+	case GENERAL_INTERRUPTABILITY:
+		pszFile = "ai/shared/scripted_walk_general.txt";
+		pKeyValues = new KeyValues( pszFile );
+		break;
+
+	case DAMAGEORDEATH_INTERRUPTABILITY:
+		pszFile = "ai/shared/scripted_walk_damage.txt";
+		pKeyValues = new KeyValues( pszFile );
+		break;
+
+	case DEATH_INTERRUPTABILITY:
+		pszFile = "ai/shared/scripted_walk_death.txt";
+		pKeyValues = new KeyValues( pszFile );
+		break;
+
+	default:
+		m_bScheduledFollowPath = false;
+		m_bScheduledMoveToGoalEntity = false;
+		return;
+	}
+
+	if ( pKeyValues->LoadFromFile( filesystem, pszFile, "GAME" ) )
+	{
+		SwitchToSecondaryBehaviorTreeScript( pKeyValues );
+	}
+	pKeyValues->deleteThis();
+
+	m_bScheduledFollowPath = false;
+	m_bScheduledMoveToGoalEntity = false;
+}
+
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+void CAI_BehaviorTreeHost<BASE_NPC>::Spawn( void )
+{
+	this->SetState( NPC_STATE_IDLE );
+	BaseClass::Spawn();
+
+	const char *pszTreeName = STRING( GetMainBehaviorTreeName() );
+	KeyValues *pKeyValues = new KeyValues( pszTreeName );
+	if ( pKeyValues->LoadFromFile( filesystem, pszTreeName, "GAME" ) )
+	{
+		CBehaviorTreeNodeNPCRootBase<ThisClass> *pRoot = static_cast< CBehaviorTreeNodeNPCRootBase<ThisClass> * >( (CBehaviorTreeNodeBase *)m_pRootBehaviorTreeNode );
+		pRoot->SetChildNode( pRoot->TraverseKeyValuesNode( pKeyValues->GetFirstTrueSubKey() ) );
+		this->SetSchedule( SCHED_IDLE_STAND );
+	}
+	pKeyValues->deleteThis();
+
+	this->Remember( 0x00040000 );
+}
+
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+void CAI_BehaviorTreeHost<BASE_NPC>::Event_Killed( const CTakeDamageInfo &info )
+{
+	if ( m_bScriptedOverride )
+		m_pScriptBehaviorTreeNode->Terminate();
+	else
+		m_pRootBehaviorTreeNode->Terminate();
+
+	BaseClass::Event_Killed( info );
+}
+
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+void CAI_BehaviorTreeHost<BASE_NPC>::RunAI( void )
+{
+	if ( !this->IsAlive() )
+		return;
+
+	CAI_Schedule *pSchedule = this->GetCurSchedule();
+	if ( pSchedule )
+	{
+		CAI_ClassScheduleIdSpace *pIdSpace = this->GetClassScheduleIdSpace();
+		int iSchedule = pSchedule->GetId();
+		if ( !AI_IdIsLocal( iSchedule ) )
+			iSchedule = pIdSpace ? pIdSpace->ScheduleGlobalToLocal( iSchedule ) : AI_RemapFromGlobal( iSchedule );
+
+		switch ( iSchedule )
+		{
+		case SCHED_WAIT_FOR_SCRIPT:
+		case SCHED_SCRIPTED_WALK:
+		case SCHED_SCRIPTED_RUN:
+		case SCHED_SCRIPTED_CUSTOM_MOVE:
+		case SCHED_SCRIPTED_WAIT:
+		case SCHED_SCRIPTED_FACE:
+		case SCHED_SLEEP:
+			if ( !m_bScriptedScheduleOverride )
+			{
+				if ( m_bScriptedOverride )
+					m_pScriptBehaviorTreeNode->Terminate();
+				else
+					m_pRootBehaviorTreeNode->Terminate();
+			}
+			m_bScriptedScheduleOverride = true;
+			BaseClass::RunAI();
+			return;
+		}
+	}
+
+	if ( m_bScriptedScheduleOverride )
+	{
+		m_bScriptedScheduleOverride = false;
+		this->SetSchedule( SCHED_IDLE_STAND );
+	}
+
+	this->GatherConditions();
+	this->MaintainActivity();
+
+	if ( !m_bScriptedOverride )
+	{
+		if ( m_pScriptBehaviorTreeNode )
+		{
+			m_pScriptBehaviorTreeNode->Terminate();
+			m_pScriptBehaviorTreeNode->Release();
+			m_pScriptBehaviorTreeNode = NULL;
+		}
+
+		m_pRootBehaviorTreeNode->Tick();
+	}
+	else
+	{
+		m_pScriptBehaviorTreeNode->Tick();
+	}
+
+	this->MaintainActivity();
+	this->ForceDecisionThink();
+}
 
 #endif // AI_BEHAVIORTREEHOST_H

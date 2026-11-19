@@ -1,0 +1,12 @@
+diff --git a/game/server/soundent.h b/game/server/soundent.h
+index 4de733f4..d0b33b71 100644
+--- a/game/server/soundent.h
++++ b/game/server/soundent.h
+@@ -70,6 +70,7 @@ enum
+ {
+ 	SOUNDENT_CHANNEL_UNSPECIFIED = 0,
+ 	SOUNDENT_CHANNEL_REPEATING,
++	SOUNDENT_CHANNEL_BM_UNKNOWN2,		// Black Mesa: retail REPEATED_DANGER is 3, INJURY 6
+ 	SOUNDENT_CHANNEL_REPEATED_DANGER,	// for things that make danger sounds frequently.
+ 	SOUNDENT_CHANNEL_REPEATED_PHYSICS_DANGER,
+ 	SOUNDENT_CHANNEL_WEAPON,

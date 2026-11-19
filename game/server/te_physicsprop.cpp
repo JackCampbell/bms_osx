@@ -103,11 +103,11 @@ void CTEPhysicsProp::Test( const Vector& current_origin, const QAngle& current_a
 }
 
 IMPLEMENT_SERVERCLASS_ST(CTEPhysicsProp, DT_TEPhysicsProp)
-	SendPropVector( SENDINFO(m_vecOrigin), -1, SPROP_COORD),
+	SendPropVector( SENDINFO(m_vecOrigin), -1, SPROP_COORD_MP),
 	SendPropAngle( SENDINFO_VECTORELEM(m_angRotation, 0), 13 ),
 	SendPropAngle( SENDINFO_VECTORELEM(m_angRotation, 1), 13 ),
 	SendPropAngle( SENDINFO_VECTORELEM(m_angRotation, 2), 13 ),
-	SendPropVector( SENDINFO(m_vecVelocity), -1, SPROP_COORD),
+	SendPropVector( SENDINFO(m_vecVelocity), -1, SPROP_COORD_MP),
 	SendPropModelIndex( SENDINFO(m_nModelIndex) ),
 	SendPropInt( SENDINFO(m_nSkin), ANIMATION_SKIN_BITS),
 	SendPropInt( SENDINFO(m_nFlags), 2, SPROP_UNSIGNED ),

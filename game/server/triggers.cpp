@@ -135,6 +135,7 @@ LINK_ENTITY_TO_CLASS( trigger, CBaseTrigger );
 CBaseTrigger::CBaseTrigger()
 {
 	AddEFlags( EFL_USE_PARTITION_WHEN_NOT_SOLID );
+	m_bClientSidePredicted = false;
 }
 
 //------------------------------------------------------------------------------
@@ -717,6 +718,14 @@ void CTriggerHurt::Spawn( void )
 
 
 //-----------------------------------------------------------------------------
+// Purpose: Marks nav areas as damaging.
+//-----------------------------------------------------------------------------
+void CTriggerHurt::NavThink( void )
+{
+}
+
+
+//-----------------------------------------------------------------------------
 // Purpose: Trigger hurt that causes radiation will do a radius check and set
 //			the player's geiger counter level according to distance from center
 //			of trigger.
@@ -1055,12 +1064,15 @@ public:
 	float m_flFieldOfView;
 	float m_flLookTime;			// How long must I look for
 	float m_flLookTimeTotal;	// How long have I looked
+	float m_flLastTime_OnNotLooking_Triggered;	// When did OnNotLooking last fire
 	float m_flLookTimeLast;		// When did I last look
 	float m_flTimeoutDuration;	// Number of seconds after start touch to fire anyway
+	float m_flNotLookingFrequency;	// Seconds between OnNotLooking outputs
 	bool m_bTimeoutFired;		// True if the OnTimeout output fired since the last StartTouch.
 	EHANDLE m_hActivator;		// The entity that triggered us.
 
 	void Spawn( void );
+	void Activate( void );
 	void Touch( CBaseEntity *pOther );
 	void StartTouch(CBaseEntity *pOther);
 	void EndTouch( CBaseEntity *pOther );
@@ -1070,10 +1082,20 @@ public:
 
 private:
 
-	void Trigger(CBaseEntity *pActivator, bool bTimeout);
+	enum TriggerLook_TriggerType
+	{
+		TRIGGER_LOOK_LOOKED = 1,
+		TRIGGER_LOOK_TIMEOUT,
+		TRIGGER_LOOK_STOPPED_LOOKING,
+		TRIGGER_LOOK_NOT_LOOKING,
+	};
+
+	void Trigger(CBaseEntity *pActivator, TriggerLook_TriggerType eType);
 	void TimeoutThink();
 
 	COutputEvent m_OnTimeout;
+	COutputEvent m_OnStopLooking;
+	COutputEvent m_OnNotLooking;
 };
 
 LINK_ENTITY_TO_CLASS( trigger_look, CTriggerLook );
@@ -1081,12 +1103,16 @@ BEGIN_DATADESC( CTriggerLook )
 
 	DEFINE_FIELD( m_hLookTarget, FIELD_EHANDLE ),
 	DEFINE_FIELD( m_flLookTimeTotal, FIELD_FLOAT ),
+	DEFINE_FIELD( m_flLastTime_OnNotLooking_Triggered, FIELD_FLOAT ),
 	DEFINE_FIELD( m_flLookTimeLast, FIELD_TIME ),
 	DEFINE_KEYFIELD( m_flTimeoutDuration, FIELD_FLOAT, "timeout" ),
+	DEFINE_KEYFIELD( m_flNotLookingFrequency, FIELD_FLOAT, "NotLookingFrequency" ),
 	DEFINE_FIELD( m_bTimeoutFired, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_hActivator, FIELD_EHANDLE ),
 
 	DEFINE_OUTPUT( m_OnTimeout, "OnTimeout" ),
+	DEFINE_OUTPUT( m_OnStopLooking, "OnStopLooking" ),
+	DEFINE_OUTPUT( m_OnNotLooking, "OnNotLooking" ),
 
 	DEFINE_FUNCTION( TimeoutThink ),
 
@@ -1104,9 +1130,25 @@ void CTriggerLook::Spawn( void )
 {
 	m_hLookTarget = NULL;
 	m_flLookTimeTotal = -1;
+	m_flLastTime_OnNotLooking_Triggered = -1;
 	m_bTimeoutFired = false;
 
 	BaseClass::Spawn();
+}
+
+
+//------------------------------------------------------------------------------
+// Purpose:
+//------------------------------------------------------------------------------
+void CTriggerLook::Activate( void )
+{
+	BaseClass::Activate();
+
+	m_hLookTarget = gEntList.FindEntityByName( NULL, STRING( m_target ) );
+	if ( m_hLookTarget == NULL )
+	{
+		Warning( "CTriggerLook '%s' has a bad look target (%s)\n", GetDebugName(), STRING( m_target ) );
+	}
 }
 
 
@@ -1116,6 +1158,8 @@ void CTriggerLook::Spawn( void )
 //-----------------------------------------------------------------------------
 void CTriggerLook::StartTouch(CBaseEntity *pOther)
 {
+	m_flLookTimeLast = -1;
+
 	BaseClass::StartTouch(pOther);
 
 	if (pOther->IsPlayer() && m_flTimeoutDuration)
@@ -1133,7 +1177,7 @@ void CTriggerLook::StartTouch(CBaseEntity *pOther)
 //-----------------------------------------------------------------------------
 void CTriggerLook::TimeoutThink(void)
 {
-	Trigger(m_hActivator, true);
+	Trigger(m_hActivator, TRIGGER_LOOK_TIMEOUT);
 }
 
 
@@ -1150,6 +1194,7 @@ void CTriggerLook::EndTouch(CBaseEntity *pOther)
 		SetNextThink( TICK_NEVER_THINK );
 
 		m_flLookTimeTotal = -1;
+		m_flLastTime_OnNotLooking_Triggered = -1;
 	}
 }
 
@@ -1168,13 +1213,7 @@ void CTriggerLook::Touch(CBaseEntity *pOther)
 	// Make sure we have a look target
 	// --------------------------------
 	if (m_hLookTarget == NULL)
-	{
-		m_hLookTarget = GetNextTarget();
-		if (m_hLookTarget == NULL)
-		{
-			return;
-		}
-	}
+		return;
 
 	// This is designed for single player only
 	// so we'll always have the same player
@@ -1212,6 +1251,7 @@ void CTriggerLook::Touch(CBaseEntity *pOther)
 			// Is it the first time I'm looking?
 			if (m_flLookTimeTotal == -1)
 			{
+				m_flLastTime_OnNotLooking_Triggered = -1;
 				m_flLookTimeLast	= gpGlobals->curtime;
 				m_flLookTimeTotal	= 0;
 			}
@@ -1223,11 +1263,26 @@ void CTriggerLook::Touch(CBaseEntity *pOther)
 
 			if (m_flLookTimeTotal >= m_flLookTime)
 			{
-				Trigger(pOther, false);
+				Trigger(pOther, TRIGGER_LOOK_LOOKED);
 			}
 		}
 		else
 		{
+			if ( m_flLastTime_OnNotLooking_Triggered == -1 )
+			{
+				if ( m_flLookTimeLast != -1 )
+				{
+					Trigger( pOther, TRIGGER_LOOK_STOPPED_LOOKING );
+					m_flLookTimeLast = -1;
+				}
+				m_flLastTime_OnNotLooking_Triggered = gpGlobals->curtime;
+			}
+			else if ( gpGlobals->curtime - m_flLastTime_OnNotLooking_Triggered > m_flNotLookingFrequency )
+			{
+				Trigger( pOther, TRIGGER_LOOK_NOT_LOOKING );
+				m_flLastTime_OnNotLooking_Triggered = gpGlobals->curtime;
+			}
+
 			m_flLookTimeTotal	= -1;
 		}
 	}
@@ -1237,9 +1292,9 @@ void CTriggerLook::Touch(CBaseEntity *pOther)
 //-----------------------------------------------------------------------------
 // Purpose: Called when the trigger is fired by look logic or timeout.
 //-----------------------------------------------------------------------------
-void CTriggerLook::Trigger(CBaseEntity *pActivator, bool bTimeout)
+void CTriggerLook::Trigger(CBaseEntity *pActivator, TriggerLook_TriggerType eType)
 {
-	if (bTimeout)
+	if (eType == TRIGGER_LOOK_TIMEOUT)
 	{
 		// Fired due to timeout (player never looked at the target).
 		m_OnTimeout.FireOutput(pActivator, this);
@@ -1247,7 +1302,7 @@ void CTriggerLook::Trigger(CBaseEntity *pActivator, bool bTimeout)
 		// Don't fire the OnTrigger for this toucher.
 		m_bTimeoutFired = true;
 	}
-	else
+	else if (eType == TRIGGER_LOOK_LOOKED)
 	{
 		// Fire because the player looked at the target.
 		m_OnTrigger.FireOutput(pActivator, this);
@@ -1256,6 +1311,14 @@ void CTriggerLook::Trigger(CBaseEntity *pActivator, bool bTimeout)
 		// Cancel the timeout think.
 		SetThink(NULL);
 		SetNextThink( TICK_NEVER_THINK );
+	}
+	else if (eType == TRIGGER_LOOK_STOPPED_LOOKING)
+	{
+		m_OnStopLooking.FireOutput(pActivator, this);
+	}
+	else if (eType == TRIGGER_LOOK_NOT_LOOKING)
+	{
+		m_OnNotLooking.FireOutput(pActivator, this);
 	}
 
 	if (HasSpawnFlags(SF_TRIGGERLOOK_FIREONCE))
@@ -1296,7 +1359,8 @@ class CTriggerVolume : public CPointEntity	// Derive from point entity so this d
 public:
 	DECLARE_CLASS( CTriggerVolume, CPointEntity );
 
-	void		Spawn( void );
+	virtual void	Spawn( void );
+	virtual void	Activate( void );
 };
 
 LINK_ENTITY_TO_CLASS( trigger_transition, CTriggerVolume );
@@ -1312,6 +1376,12 @@ void CTriggerVolume::Spawn( void )
 	{
 		AddEffects( EF_NODRAW );
 	}
+}
+
+// Make a special naming exception for Portal
+void CTriggerVolume::Activate( void )
+{
+	BaseClass::Activate();
 }
 
 #define SF_CHANGELEVEL_NOTOUCH		0x0002
@@ -2200,6 +2270,9 @@ public:
 	void Activate( void );
 	void Touch( CBaseEntity *pOther );
 	void Untouch( CBaseEntity *pOther );
+	void DrawDebugGeometryOverlays();
+
+	void InputSetPushDirection( inputdata_t &inputdata );
 
 	Vector m_vecPushDir;
 
@@ -2213,6 +2286,8 @@ BEGIN_DATADESC( CTriggerPush )
 	DEFINE_KEYFIELD( m_vecPushDir, FIELD_VECTOR, "pushdir" ),
 	DEFINE_KEYFIELD( m_flAlternateTicksFix, FIELD_FLOAT, "alternateticksfix" ),
 	//DEFINE_FIELD( m_flPushSpeed, FIELD_FLOAT ),
+
+	DEFINE_INPUTFUNC( FIELD_VECTOR, "SetPushDirection", InputSetPushDirection ),
 END_DATADESC()
 
 LINK_ENTITY_TO_CLASS( trigger_push, CTriggerPush );
@@ -2248,8 +2323,7 @@ void CTriggerPush::Activate()
 {
 	// Fix problems with triggers pushing too hard under sv_alternateticks.
 	// This is somewhat hacky, but it's simple and we're really close to shipping.
-	ConVarRef sv_alternateticks( "sv_alternateticks" );
-	if ( ( m_flAlternateTicksFix != 0 ) && sv_alternateticks.GetBool() )
+	if ( ( m_flAlternateTicksFix != 0 ) && IsSimulatingOnAlternateTicks() )
 	{
 		m_flPushSpeed = m_flSpeed * m_flAlternateTicksFix;
 	}
@@ -2359,113 +2433,32 @@ void CTriggerPush::Touch( CBaseEntity *pOther )
 	}
 }
 
-
-//-----------------------------------------------------------------------------
-// Teleport trigger
-//-----------------------------------------------------------------------------
-const int SF_TELEPORT_PRESERVE_ANGLES = 0x20;	// Preserve angles even when a local landmark is not specified
-
-class CTriggerTeleport : public CBaseTrigger
+void CTriggerPush::InputSetPushDirection( inputdata_t &inputdata )
 {
-public:
-	DECLARE_CLASS( CTriggerTeleport, CBaseTrigger );
+	inputdata.value.Vector3D( m_vecPushDir );
 
-	virtual void Spawn( void ) OVERRIDE;
-	virtual void Touch( CBaseEntity *pOther ) OVERRIDE;
+	// Convert pushdir from angles to a vector
+	Vector vecAbsDir;
+	QAngle angPushDir = QAngle(m_vecPushDir.x, m_vecPushDir.y, m_vecPushDir.z);
+	AngleVectors(angPushDir, &vecAbsDir);
 
-	string_t m_iLandmark;
-
-	DECLARE_DATADESC();
-};
-
-LINK_ENTITY_TO_CLASS( trigger_teleport, CTriggerTeleport );
-
-BEGIN_DATADESC( CTriggerTeleport )
-
-	DEFINE_KEYFIELD( m_iLandmark, FIELD_STRING, "landmark" ),
-
-END_DATADESC()
-
-void CTriggerTeleport::Spawn( void )
-{
-	InitTrigger();
+	// Transform the vector into entity space
+	VectorIRotate( vecAbsDir, EntityToWorldTransform(), m_vecPushDir );
 }
 
 //-----------------------------------------------------------------------------
-// Purpose: Teleports the entity that touched us to the location of our target,
-//			setting the toucher's angles to our target's angles if they are a
-//			player.
-//
-//			If a landmark was specified, the toucher is offset from the target
-//			by their initial offset from the landmark and their angles are
-//			left alone.
-//
-// Input  : pOther - The entity that touched us.
 //-----------------------------------------------------------------------------
-void CTriggerTeleport::Touch( CBaseEntity *pOther )
+void CTriggerPush::DrawDebugGeometryOverlays()
 {
-	CBaseEntity	*pentTarget = NULL;
-
-	if (!PassesTriggerFilters(pOther))
-	{
-		return;
-	}
-
-	// The activator and caller are the same
-	pentTarget = gEntList.FindEntityByName( pentTarget, m_target, NULL, pOther, pOther );
-	if (!pentTarget)
-	{
-	   return;
-	}
+	BaseClass::DrawDebugGeometryOverlays();
 	
-	//
-	// If a landmark was specified, offset the player relative to the landmark.
-	//
-	CBaseEntity	*pentLandmark = NULL;
-	Vector vecLandmarkOffset(0, 0, 0);
-	if (m_iLandmark != NULL_STRING)
+	if (m_debugOverlays & OVERLAY_BBOX_BIT) 
 	{
-		// The activator and caller are the same
-		pentLandmark = gEntList.FindEntityByName(pentLandmark, m_iLandmark, NULL, pOther, pOther );
-		if (pentLandmark)
-		{
-			vecLandmarkOffset = pOther->GetAbsOrigin() - pentLandmark->GetAbsOrigin();
-		}
-	}
-
-	pOther->SetGroundEntity( NULL );
-	
-	Vector tmp = pentTarget->GetAbsOrigin();
-
-	if (!pentLandmark && pOther->IsPlayer())
-	{
-		// make origin adjustments in case the teleportee is a player. (origin in center, not at feet)
-		tmp.z -= pOther->WorldAlignMins().z;
-	}
-
-	//
-	// Only modify the toucher's angles and zero their velocity if no landmark was specified.
-	//
-	const QAngle *pAngles = NULL;
-	Vector *pVelocity = NULL;
-
-#ifdef HL1_DLL
-	Vector vecZero(0,0,0);		
-#endif
-
-	if (!pentLandmark && !HasSpawnFlags(SF_TELEPORT_PRESERVE_ANGLES) )
-	{
-		pAngles = &pentTarget->GetAbsAngles();
-
-#ifdef HL1_DLL
-		pVelocity = &vecZero;
-#else
-		pVelocity = NULL;	//BUGBUG - This does not set the player's velocity to zero!!!
-#endif
-	}
-
-	tmp += vecLandmarkOffset;
-	pOther->Teleport( &tmp, pAngles, pVelocity );
+		// Transform the push dir into global space
+		Vector vecAbsDir;
+		VectorRotate( m_vecPushDir, EntityToWorldTransform(), vecAbsDir );
+		NDebugOverlay::VertArrow( WorldSpaceCenter(), WorldSpaceCenter() + vecAbsDir * 100, 10, 255, 0, 255, 0, true, 0.1 );
+	}	
 }
 
 
@@ -2861,6 +2854,7 @@ void CAI_ChangeHintGroup::InputActivate( inputdata_t &inputdata )
 #define SF_CAMERA_PLAYER_SNAP_TO		16
 #define SF_CAMERA_PLAYER_NOT_SOLID		32
 #define SF_CAMERA_PLAYER_INTERRUPT		64
+#define SF_CAMERA_PLAYER_SETFOV			128
 
 
 //-----------------------------------------------------------------------------
@@ -2871,22 +2865,40 @@ class CTriggerCamera : public CBaseEntity
 public:
 	DECLARE_CLASS( CTriggerCamera, CBaseEntity );
 
+	CTriggerCamera();
 	void Spawn( void );
 	bool KeyValue( const char *szKeyName, const char *szValue );
 	void Enable( void );
 	void Disable( void );
+	void SetPlayer( CBaseEntity *pPlayer );
 	void Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
+	void FindAttachment( void );
 	void FollowTarget( void );
-	void Move(void);
+	void ReturnToEyes( void );
+	void MoveViewTo( QAngle vecGoalView );
+	void Move( void );
+	int ScriptGetFov( void );
+	void ScriptSetFov( int iFOV, float rate );
 
 	// Always transmit to clients so they know where to move the view to
 	virtual int UpdateTransmitState();
-	
+
 	DECLARE_DATADESC();
 
 	// Input handlers
 	void InputEnable( inputdata_t &inputdata );
 	void InputDisable( inputdata_t &inputdata );
+
+	void InputSetTarget( inputdata_t &inputdata );
+	void InputSetTargetAttachment( inputdata_t &inputdata );
+
+	void InputReturnToEyes( inputdata_t &inputdata );
+	void InputTeleportToView( inputdata_t &inputdata );
+	
+
+	void InputSetTrackSpeed( inputdata_t &inputdata );
+
+	void InputSetPath( inputdata_t &inputdata );
 
 private:
 	EHANDLE m_hPlayer;
@@ -2906,6 +2918,9 @@ private:
 	int	  m_state;
 	Vector m_vecMoveDir;
 
+	float m_fov;
+	float m_fovSpeed;
+	float m_trackSpeed;
 
 	string_t m_iszTargetAttachment;
 	int	  m_iAttachmentIndex;
@@ -2926,6 +2941,64 @@ private:
 
 private:
 	COutputEvent m_OnEndFollow;
+};
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+class CTriggerViewProxy : public CBaseEntity
+{
+public:
+	DECLARE_CLASS( CTriggerViewProxy, CBaseEntity );
+
+	CTriggerViewProxy();
+	void Spawn( void );
+	bool KeyValue( const char *szKeyName, const char *szValue );
+	void Enable( void );
+	void Disable( void );
+	void SetPlayer( CBaseEntity *pPlayer );
+	void TranslateViewToProxy( void );
+	void Move( void );
+
+	Vector GetPlayerOffset();
+
+	// Always transmit to clients so they know where to move the view to
+	virtual int UpdateTransmitState();
+
+	DECLARE_DATADESC();
+
+	// Input handlers
+	void InputEnable( inputdata_t &inputdata );
+	void InputDisable( inputdata_t &inputdata );
+
+	void InputTeleportPlayerToProxy( inputdata_t &inputdata );
+
+
+private:
+	EHANDLE m_hPlayer;
+
+	CBaseEntity *m_pProxy;
+	string_t m_sProxy;
+	string_t m_sProxyAttachment;
+	int m_nParentAttachment;
+	int	m_state;
+	int	m_nOffsetType;
+	Vector m_vecInitialPosition;
+	Vector m_vecLastPosition;
+	Vector m_vecLastVelocity;
+	Vector m_vecInitialOffset;
+
+	float m_flTiltFraction;
+	float m_flStartTime;
+
+	bool m_bUseFakeAcceleration;
+	bool m_bSkewAccelerationForward;
+	float m_flAccelerationScalar;
+
+	bool m_bEaseAnglesToCamera;
+
+	int m_nPlayerButtons;
+	int m_nOldTakeDamage;
 };
 
 #if HL2_EPISODIC
@@ -2962,15 +3035,40 @@ BEGIN_DATADESC( CTriggerCamera )
 	DEFINE_FIELD( m_nPlayerButtons, FIELD_INTEGER ),
 	DEFINE_FIELD( m_nOldTakeDamage, FIELD_INTEGER ),
 
+	DEFINE_KEYFIELD( m_trackSpeed, FIELD_FLOAT, "trackspeed" ),
+
+	DEFINE_KEYFIELD( m_fov, FIELD_FLOAT, "fov" ),
+	DEFINE_KEYFIELD( m_fovSpeed, FIELD_FLOAT, "fov_rate" ),
+
 	// Inputs
 	DEFINE_INPUTFUNC( FIELD_VOID, "Enable", InputEnable ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "Disable", InputDisable ),
+	DEFINE_INPUTFUNC( FIELD_STRING, "SetTarget", InputSetTarget ),
+	DEFINE_INPUTFUNC( FIELD_STRING, "SetTargetAttachment", InputSetTargetAttachment ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "ReturnToEyes", InputReturnToEyes ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "TeleportToView", InputTeleportToView ),
 
+	DEFINE_INPUTFUNC( FIELD_STRING, "SetPath", InputSetPath ),
+
+	DEFINE_INPUTFUNC( FIELD_FLOAT, "SetTrackSpeed", InputSetTrackSpeed ),
+	
 	// Function Pointers
 	DEFINE_FUNCTION( FollowTarget ),
+	DEFINE_FUNCTION( ReturnToEyes ),
+	
 	DEFINE_OUTPUT( m_OnEndFollow, "OnEndFollow" ),
 
 END_DATADESC()
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+CTriggerCamera::CTriggerCamera()
+{
+	m_fov = 90;
+	m_fovSpeed = 1;
+	m_trackSpeed = 40;
+}
 
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -3056,6 +3154,103 @@ void CTriggerCamera::InputDisable( inputdata_t &inputdata )
 	Disable();
 }
 
+//------------------------------------------------------------------------------
+// Purpose: Input handler to return the view to the player eyes
+//------------------------------------------------------------------------------
+void CTriggerCamera::InputReturnToEyes( inputdata_t &inputdata )
+{
+	if ( m_hPlayer && HasSpawnFlags( SF_CAMERA_PLAYER_SETFOV ) )
+	{
+		CBasePlayer *pBasePlayer = (CBasePlayer*)m_hPlayer.Get();
+		pBasePlayer->SetFOV( this, 0, m_fovSpeed );
+	}
+
+	SetThink( &CTriggerCamera::ReturnToEyes );
+	SetNextThink( gpGlobals->curtime );
+}
+
+//------------------------------------------------------------------------------
+// Purpose: Input handler to return the view to the player eyes
+//------------------------------------------------------------------------------
+void CTriggerCamera::InputSetTrackSpeed( inputdata_t &inputdata )
+{ 
+	m_trackSpeed = inputdata.value.Float();
+}
+
+//------------------------------------------------------------------------------
+// Purpose: Input handler to set a new target
+//------------------------------------------------------------------------------
+void CTriggerCamera::InputSetTarget( inputdata_t &inputdata )
+{ 
+	m_target = MAKE_STRING( inputdata.value.String() );
+	m_hTarget = gEntList.FindEntityByName( NULL, inputdata.value.String() );
+	m_iAttachmentIndex = 0;
+
+	// Only track if we have a target
+	if ( m_hTarget )
+	{
+		// follow the player down
+		SetThink( &CTriggerCamera::FollowTarget );
+		SetNextThink( gpGlobals->curtime );
+	}
+}
+
+//------------------------------------------------------------------------------
+// Purpose: Input handler to look at a new attachment
+//------------------------------------------------------------------------------
+void CTriggerCamera::InputSetTargetAttachment( inputdata_t &inputdata )
+{ 
+	m_iszTargetAttachment = MAKE_STRING( inputdata.value.String() );
+	FindAttachment();
+}
+
+//------------------------------------------------------------------------------
+// Purpose: Input handler to set a new target
+//------------------------------------------------------------------------------
+void CTriggerCamera::InputSetPath( inputdata_t &inputdata )
+{ 
+	m_pPath = gEntList.FindEntityByName( NULL, inputdata.value.String() );
+
+	m_flStopTime = gpGlobals->curtime;
+	if ( m_pPath )
+	{
+		if ( m_pPath->m_flSpeed != 0 )
+			m_targetSpeed = m_pPath->m_flSpeed;
+		
+		m_vecMoveDir = m_pPath->GetLocalOrigin() - GetLocalOrigin();
+		m_moveDistance = VectorNormalize( m_vecMoveDir );
+		m_flStopTime = gpGlobals->curtime + m_pPath->GetDelay();
+	}
+}
+
+
+//------------------------------------------------------------------------------
+// Purpose: Input handler to turn off this trigger.
+//------------------------------------------------------------------------------
+void CTriggerCamera::FindAttachment()
+{
+	// If we don't have a target, ignore the attachment / etc
+	if ( m_hTarget )
+	{
+		m_iAttachmentIndex = 0;
+		if ( m_iszTargetAttachment != NULL_STRING )
+		{
+			if ( !m_hTarget->GetBaseAnimating() )
+			{
+				Warning("%s tried to target an attachment (%s) on target %s, which has no model.\n", GetClassname(), STRING(m_iszTargetAttachment), STRING(m_hTarget->GetEntityName()) );
+			}
+			else
+			{
+				m_iAttachmentIndex = m_hTarget->GetBaseAnimating()->LookupAttachment( STRING(m_iszTargetAttachment) );
+				if ( !m_iAttachmentIndex )
+				{
+					Warning("%s could not find attachment %s on target %s.\n", GetClassname(), STRING(m_iszTargetAttachment), STRING(m_hTarget->GetEntityName()) );
+				}
+			}
+		}
+	}
+}
+
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
@@ -3109,7 +3304,6 @@ void CTriggerCamera::Enable( void )
 		}
 	}
 
-
 	m_nPlayerButtons = pPlayer->m_nButtons;
 
 	
@@ -3132,6 +3326,18 @@ void CTriggerCamera::Enable( void )
 		m_bSnapToGoal = true;
 	}
 
+	if ( HasSpawnFlags( SF_CAMERA_PLAYER_SETFOV ) )
+	{
+		if ( pPlayer )
+		{
+			if ( pPlayer->GetFOVOwner() && (FClassnameIs( pPlayer->GetFOVOwner(), "point_viewcontrol_multiplayer" ) || FClassnameIs( pPlayer->GetFOVOwner(), "point_viewcontrol" )) )
+			{
+				pPlayer->ClearZoomOwner();
+			}
+			pPlayer->SetFOV( this, m_fov, m_fovSpeed );
+		}
+	}
+
 	if ( HasSpawnFlags(SF_CAMERA_PLAYER_TARGET ) )
 	{
 		m_hTarget = m_hPlayer;
@@ -3141,26 +3347,7 @@ void CTriggerCamera::Enable( void )
 		m_hTarget = GetNextTarget();
 	}
 
-	// If we don't have a target, ignore the attachment / etc
-	if ( m_hTarget )
-	{
-		m_iAttachmentIndex = 0;
-		if ( m_iszTargetAttachment != NULL_STRING )
-		{
-			if ( !m_hTarget->GetBaseAnimating() )
-			{
-				Warning("%s tried to target an attachment (%s) on target %s, which has no model.\n", GetClassname(), STRING(m_iszTargetAttachment), STRING(m_hTarget->GetEntityName()) );
-			}
-			else
-			{
-				m_iAttachmentIndex = m_hTarget->GetBaseAnimating()->LookupAttachment( STRING(m_iszTargetAttachment) );
-				if ( m_iAttachmentIndex <= 0 )
-				{
-					Warning("%s could not find attachment %s on target %s.\n", GetClassname(), STRING(m_iszTargetAttachment), STRING(m_hTarget->GetEntityName()) );
-				}
-			}
-		}
-	}
+	FindAttachment();
 
 	if (HasSpawnFlags(SF_CAMERA_PLAYER_TAKECONTROL ) )
 	{
@@ -3205,7 +3392,7 @@ void CTriggerCamera::Enable( void )
 	if (HasSpawnFlags(SF_CAMERA_PLAYER_POSITION ) )
 	{
 		UTIL_SetOrigin( this, m_hPlayer->EyePosition() );
-		SetLocalAngles( QAngle( m_hPlayer->GetLocalAngles().x, m_hPlayer->GetLocalAngles().y, 0 ) );
+		SetLocalAngles( QAngle( m_hPlayer->LocalEyeAngles().x, m_hPlayer->LocalEyeAngles().y, 0 ) );
 		SetAbsVelocity( m_hPlayer->GetAbsVelocity() );
 	}
 	else
@@ -3214,7 +3401,7 @@ void CTriggerCamera::Enable( void )
 	}
 
 
-	pPlayer->SetViewEntity( this );
+	pPlayer->SetViewEntity( this, false ); //HACK: drawing the local player should probably be an entity option.
 
 	// Hide the player's viewmodel
 	if ( pPlayer->GetActiveWeapon() )
@@ -3237,25 +3424,60 @@ void CTriggerCamera::Enable( void )
 }
 
 //-----------------------------------------------------------------------------
+// Purpose: vscript callback to get the player's fov
+//-----------------------------------------------------------------------------
+int CTriggerCamera::ScriptGetFov( void )
+{
+	if ( m_hPlayer)
+	{
+		CBasePlayer *pBasePlayer = (CBasePlayer*)m_hPlayer.Get();
+		int iFOV = pBasePlayer->GetFOV( );
+		return iFOV;
+	}
+	return 0;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: vscript callback to slam the player's fov
+//-----------------------------------------------------------------------------
+void CTriggerCamera::ScriptSetFov( int iFOV, float fovSpeed )
+{
+	if ( m_hPlayer)
+	{
+		m_fov = iFOV;
+		m_fovSpeed = fovSpeed;
+
+		CBasePlayer *pBasePlayer = (CBasePlayer*)m_hPlayer.Get();
+		pBasePlayer->SetFOV( this, iFOV, fovSpeed );
+	}
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
 void CTriggerCamera::Disable( void )
 {
-	if ( m_hPlayer && m_hPlayer->IsAlive() )
+	if ( m_hPlayer )
 	{
-		if ( HasSpawnFlags( SF_CAMERA_PLAYER_NOT_SOLID ) )
+		CBasePlayer *pBasePlayer = (CBasePlayer*)m_hPlayer.Get();
+
+		if ( pBasePlayer->IsAlive() )
 		{
-			m_hPlayer->RemoveSolidFlags( FSOLID_NOT_SOLID );
+			if ( HasSpawnFlags( SF_CAMERA_PLAYER_NOT_SOLID ) )
+			{
+				pBasePlayer->RemoveSolidFlags( FSOLID_NOT_SOLID );
+			}
+
+			pBasePlayer->SetViewEntity( NULL );
+			pBasePlayer->EnableControl(TRUE);
+			pBasePlayer->m_Local.m_bDrawViewmodel = true;
 		}
 
-		((CBasePlayer*)m_hPlayer.Get())->SetViewEntity( m_hPlayer );
-		((CBasePlayer*)m_hPlayer.Get())->EnableControl(TRUE);
-
-		// Restore the player's viewmodel
-		if ( ((CBasePlayer*)m_hPlayer.Get())->GetActiveWeapon() )
+		if ( HasSpawnFlags( SF_CAMERA_PLAYER_SETFOV ) )
 		{
-			((CBasePlayer*)m_hPlayer.Get())->GetActiveWeapon()->RemoveEffects( EF_NODRAW );
+			pBasePlayer->SetFOV( this, 0, m_fovSpeed );
 		}
+
 		//return the player to previous takedamage state
 		m_hPlayer->m_takedamage = m_nOldTakeDamage;
 	}
@@ -3287,6 +3509,103 @@ void CTriggerCamera::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYP
 	{
 		m_hPlayer = pActivator;
 		Enable();
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void CTriggerCamera::MoveViewTo( QAngle vecGoalView )
+{
+	if (m_hPlayer == NULL)
+		return;
+
+	QAngle angles = GetLocalAngles();
+
+	if (angles.y > 360)
+		angles.y -= 360;
+
+	if (angles.y < 0)
+		angles.y += 360;
+
+	SetLocalAngles( angles );
+
+	float dx = vecGoalView.x - GetLocalAngles().x;
+	float dy = vecGoalView.y - GetLocalAngles().y;
+
+	if (dx < -180) 
+		dx += 360;
+	if (dx > 180) 
+		dx = dx - 360;
+	
+	if (dy < -180) 
+		dy += 360;
+	if (dy > 180) 
+		dy = dy - 360;
+
+	QAngle vecAngVel;
+	vecAngVel.Init( dx * m_trackSpeed * gpGlobals->frametime, dy * m_trackSpeed * gpGlobals->frametime, GetLocalAngularVelocity().z );
+	SetLocalAngularVelocity(vecAngVel);
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void CTriggerCamera::InputTeleportToView( inputdata_t &inputdata )
+{
+	if( m_hPlayer )
+	{
+		CBasePlayer *pBasePlayer = (CBasePlayer*)m_hPlayer.Get();
+		
+		QAngle vecPlayerView = GetAbsAngles();
+		Vector vecEyeOffset = pBasePlayer->EyePosition() - pBasePlayer->GetAbsOrigin(); // is there better way to get this? - just want standing eye height
+		Vector vecTeleportPosition = GetAbsOrigin() - vecEyeOffset;
+		
+		// try to find a position on the ground - this will prevent a pop
+		trace_t tr;
+		UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() - 1.02f*vecEyeOffset, MASK_SOLID, pBasePlayer, COLLISION_GROUP_NONE, &tr );
+		if( tr.fraction != 1.0 )
+		{
+			vecTeleportPosition = tr.endpos;
+		}
+
+		pBasePlayer->SetGroundEntity( NULL );		
+		pBasePlayer->Teleport( &vecTeleportPosition, &vecPlayerView, NULL );
+	}
+	Disable();
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void CTriggerCamera::ReturnToEyes( void )
+{
+	if (m_hPlayer == NULL)
+		return;
+
+	// get back to our original position
+	Vector vecPositionDiff = m_hPlayer->EyePosition() - GetAbsOrigin();
+	UTIL_SetOrigin( this, GetAbsOrigin() + 0.1f * vecPositionDiff );
+	
+	// and our eye angles
+	QAngle vecPlayerView = QAngle( m_hPlayer->LocalEyeAngles().x, m_hPlayer->LocalEyeAngles().y, 0 );
+	MoveViewTo( vecPlayerView );
+
+	const float epsilon = 1.0f;
+	float distance = fabs((vecPlayerView - QAngle( GetLocalAngles().x, GetLocalAngles().y, 0 )).Length());
+	
+	if( distance > 180.f )
+	{
+		distance -= 360.f;
+	}
+
+	if( fabs(distance) < epsilon )
+	{
+		Disable();
+	}
+	else
+	{
+		SetNextThink( gpGlobals->curtime );
 	}
 }
 
@@ -3338,33 +3657,7 @@ void CTriggerCamera::FollowTarget( )
 	}
 	else
 	{
-		// UNDONE: Can't we just use UTIL_AngleDiff here?
-		QAngle angles = GetLocalAngles();
-
-		if (angles.y > 360)
-			angles.y -= 360;
-
-		if (angles.y < 0)
-			angles.y += 360;
-
-		SetLocalAngles( angles );
-
-		float dx = vecGoal.x - GetLocalAngles().x;
-		float dy = vecGoal.y - GetLocalAngles().y;
-
-		if (dx < -180) 
-			dx += 360;
-		if (dx > 180) 
-			dx = dx - 360;
-		
-		if (dy < -180) 
-			dy += 360;
-		if (dy > 180) 
-			dy = dy - 360;
-
-		QAngle vecAngVel;
-		vecAngVel.Init( dx * 40 * gpGlobals->frametime, dy * 40 * gpGlobals->frametime, GetLocalAngularVelocity().z );
-		SetLocalAngularVelocity(vecAngVel);
+		MoveViewTo( vecGoal );
 	}
 
 	if (!HasSpawnFlags(SF_CAMERA_PLAYER_TAKECONTROL))	
@@ -3411,7 +3704,10 @@ void CTriggerCamera::Move()
 #else
 	// Not moving on a path, return
 	if (!m_pPath)
+	{
+		SetAbsVelocity( vec3_origin );
 		return;
+	}
 #endif
 	{
 		// Subtract movement from the previous frame
@@ -3473,6 +3769,867 @@ void CTriggerCamera::Move()
 		}
 	}
 #endif
+}
+
+
+#define SF_CAMERA_MULTIPLAYER_DISABLE_ON_MOVEEND	1
+#define SF_CAMERA_MULTIPLAYER_PLAYER_SETFOV			2
+
+
+//-----------------------------------------------------------------------------
+class CMoveableCamera : public CBaseEntity
+{
+public:
+	DECLARE_CLASS( CMoveableCamera, CBaseEntity );
+
+	CMoveableCamera();
+
+	virtual void Spawn( void );
+
+	virtual void Enable( void );
+	virtual void Disable( void );
+	virtual Vector GetEndPos( EHANDLE hTarget );
+	virtual float MoveTime( float flTime );
+	void SetTarget( EHANDLE hTarget );
+
+	void StartMovement( void );
+	void FollowTarget( void );
+	void Move( void );
+
+	bool  m_bEnabled;
+	bool  m_bDisableOnMoveEnd;
+	bool  m_bMovementStarted;
+
+	// these are interpolation vars used for interpolating the camera over time
+	Vector m_vStartPos;
+	QAngle m_vStartAngles;
+	float m_flInterpStartTime;
+	float m_flInterpTime;
+
+	EHANDLE m_hTargetEnt;
+};
+
+//-----------------------------------------------------------------------------
+CMoveableCamera::CMoveableCamera()
+{
+	m_flInterpTime = 1.f;
+}
+
+//-----------------------------------------------------------------------------
+void CMoveableCamera::Spawn( void )
+{
+	BaseClass::Spawn();
+
+	SetMoveType( MOVETYPE_NOCLIP );
+	SetSolid( SOLID_NONE );								// Remove model & collisions
+	SetRenderColorA( 0 );								// The engine won't draw this model if this is set to 0 and blending is on
+	m_nRenderMode = kRenderTransTexture;
+
+	m_bEnabled = false;
+	m_bMovementStarted = false;
+
+	m_bDisableOnMoveEnd = HasSpawnFlags( SF_CAMERA_MULTIPLAYER_DISABLE_ON_MOVEEND );
+
+	DispatchUpdateTransmitState();
+}
+
+//------------------------------------------------------------------------------
+void CMoveableCamera::SetTarget( EHANDLE hTarget )
+{
+	m_hTargetEnt = hTarget;
+}
+
+//------------------------------------------------------------------------------
+Vector CMoveableCamera::GetEndPos( EHANDLE hTarget )
+{
+	return m_hTargetEnt->GetAbsOrigin();
+}
+
+//------------------------------------------------------------------------------
+void CMoveableCamera::StartMovement( void )
+{
+	if ( m_hTargetEnt == NULL )
+	{
+		Disable();
+		return;
+	}
+
+	// Detach us before moving
+	SetParent( NULL );
+	SetMoveType( MOVETYPE_NOCLIP );
+
+	// initialize the values we'll spline between
+	m_vStartPos = GetAbsOrigin();
+	m_vStartAngles = GetLocalAngles();
+
+	m_bMovementStarted = true;
+	SetThink( &CMoveableCamera::FollowTarget );
+	m_flInterpStartTime = gpGlobals->curtime;
+	FollowTarget();
+}
+
+//-----------------------------------------------------------------------------
+void CMoveableCamera::Enable( void )
+{
+	m_bEnabled = true;
+
+	SetAbsVelocity( vec3_origin );
+
+	if ( m_bMovementStarted )
+	{
+		SetThink( &CMoveableCamera::FollowTarget );
+	}
+}
+
+//-----------------------------------------------------------------------------
+void CMoveableCamera::Disable( void )
+{
+	m_bEnabled = false;
+
+	SetThink( NULL );
+
+	SetLocalAngularVelocity( vec3_angle );
+}
+
+//-----------------------------------------------------------------------------
+float CMoveableCamera::MoveTime( float flTime )
+{
+	// default is no change
+	return flTime;
+}
+
+//-----------------------------------------------------------------------------
+void CMoveableCamera::FollowTarget( void )
+{
+	QAngle vecGoal = m_hTargetEnt->GetAbsAngles();
+	QAngle angles = m_vStartAngles;
+
+	float dx = vecGoal.x - angles.x;
+	float dy = vecGoal.y - angles.y;
+	float dz = vecGoal.z - angles.z;
+
+	if (dx < -180) 
+		dx += 360;
+	if (dx > 180) 
+		dx = dx - 360;
+
+	if (dy < -180) 
+		dy += 360;
+	if (dy > 180) 
+		dy = dy - 360;
+
+	if (dz < -180) 
+		dz += 360;
+	if (dz > 180) 
+		dz = dz - 360;
+
+	float tt = (gpGlobals->curtime - m_flInterpStartTime) / m_flInterpTime;
+
+	QAngle nextAngle = Lerp( tt, angles, vecGoal );
+	SetAbsAngles( nextAngle );
+
+	SetNextThink( gpGlobals->curtime );
+
+	Move();
+}
+
+//-----------------------------------------------------------------------------
+void CMoveableCamera::Move( void )
+{
+	Vector vEndPos = GetEndPos( m_hTargetEnt );
+
+	// get the interpolation parameter [0..1]
+	float tt = (gpGlobals->curtime - m_flInterpStartTime) / m_flInterpTime;
+	if ( tt >= 1.0f )
+	{
+		// we're there, we're done
+		UTIL_SetOrigin( this, vEndPos );
+		SetAbsAngles( m_hTargetEnt->GetLocalAngles() );
+		SetAbsVelocity( vec3_origin );
+
+		if ( m_bDisableOnMoveEnd )
+		{
+			Disable();
+		}
+
+		m_bMovementStarted = false;
+	}
+	else
+	{
+		Assert( tt >= 0 );
+
+		Vector nextPos = ( (vEndPos - m_vStartPos) * MoveTime(tt) ) + m_vStartPos;
+
+		// rather than stomping origin, set the velocity so that we get there in the proper time
+		Vector desiredVel = (nextPos - GetAbsOrigin()) * (1.0f / gpGlobals->frametime);
+		SetAbsVelocity( desiredVel );
+	}
+}
+
+
+//--------------------------------------------------------------------------------------------------------
+class CTriggerCameraMultiplayer : public CMoveableCamera
+{
+public:
+	DECLARE_CLASS( CTriggerCameraMultiplayer, CMoveableCamera );
+
+	CTriggerCameraMultiplayer()
+	{
+		m_fov = 90;
+		m_fovSpeed = 1;
+		m_nTeamNum = -1;
+	}
+
+	void Spawn( void );
+	void Enable( void );
+	void Disable( void );
+	void AddPlayer( CBasePlayer *player );
+	void RemovePlayer( CBasePlayer *player );
+	float MoveTime( float flTime );
+
+	// Always transmit to clients so they know where to move the view to
+	virtual int UpdateTransmitState();
+
+	DECLARE_DATADESC();
+
+	// Input handlers
+	void InputEnable( inputdata_t &inputdata );
+	void InputDisable( inputdata_t &inputdata );
+	void InputAddPlayer( inputdata_t &inputdata );
+	void InputRemovePlayer( inputdata_t &inputdata );
+	void InputStartMovement( inputdata_t &inputdata );
+
+private:
+	CUtlVector< EHANDLE > m_players;
+	float m_fov;
+	float m_fovSpeed;
+	float m_fMoveTime;
+	string_t m_targetEntName;
+	int m_nTeamNum;
+};
+
+
+//--------------------------------------------------------------------------------------------------------
+LINK_ENTITY_TO_CLASS( point_viewcontrol_multiplayer, CTriggerCameraMultiplayer );
+
+
+//--------------------------------------------------------------------------------------------------------
+BEGIN_DATADESC( CTriggerCameraMultiplayer )
+
+// Inputs
+DEFINE_INPUTFUNC( FIELD_VOID, "Enable", InputEnable ),
+DEFINE_INPUTFUNC( FIELD_VOID, "Disable", InputDisable ),
+DEFINE_INPUTFUNC( FIELD_VOID, "AddPlayer", InputAddPlayer ),
+DEFINE_INPUTFUNC( FIELD_VOID, "RemovePlayer", InputRemovePlayer ),
+DEFINE_INPUTFUNC( FIELD_VOID, "StartMovement", InputStartMovement ),
+
+DEFINE_KEYFIELD( m_fov, FIELD_FLOAT, "fov" ),
+DEFINE_KEYFIELD( m_fovSpeed, FIELD_FLOAT, "fov_rate" ),
+DEFINE_KEYFIELD( m_targetEntName, FIELD_STRING, "target_entity"),
+DEFINE_KEYFIELD( m_flInterpTime, FIELD_FLOAT, "interp_time"),
+DEFINE_KEYFIELD( m_nTeamNum, FIELD_INTEGER, "target_team"),
+END_DATADESC()
+
+
+//--------------------------------------------------------------------------------------------------------
+void CTriggerCameraMultiplayer::Spawn( void )
+{
+	BaseClass::Spawn();
+
+	DispatchUpdateTransmitState();
+}
+
+
+//--------------------------------------------------------------------------------------------------------
+int CTriggerCameraMultiplayer::UpdateTransmitState( void )
+{
+	// always transmit if currently used by a monitor
+	if ( m_bEnabled )
+	{
+		return SetTransmitState( FL_EDICT_ALWAYS );
+	}
+	else
+	{
+		return SetTransmitState( FL_EDICT_DONTSEND );
+	}
+}
+
+
+//--------------------------------------------------------------------------------------------------------
+void CTriggerCameraMultiplayer::InputEnable( inputdata_t &inputdata )
+{ 
+	CBaseEntity *pTargetEnt = gEntList.FindEntityByName( NULL, m_targetEntName );
+	SetTarget( pTargetEnt );
+
+	Enable();
+}
+
+
+//--------------------------------------------------------------------------------------------------------
+void CTriggerCameraMultiplayer::InputDisable( inputdata_t &inputdata )
+{ 
+	Disable();
+}
+
+
+//------------------------------------------------------------------------------
+// Purpose: Input handler to starting camera movement.
+//------------------------------------------------------------------------------
+void CTriggerCameraMultiplayer::InputStartMovement( inputdata_t &inputdata )
+{ 
+	StartMovement();
+}
+
+
+//--------------------------------------------------------------------------------------------------------
+void CTriggerCameraMultiplayer::InputAddPlayer( inputdata_t &inputdata )
+{ 
+	CBasePlayer *pPlayer = ToBasePlayer( inputdata.pActivator );
+	if ( pPlayer )
+	{
+		AddPlayer( pPlayer );
+	}
+}
+
+
+//--------------------------------------------------------------------------------------------------------
+void CTriggerCameraMultiplayer::InputRemovePlayer( inputdata_t &inputdata )
+{ 
+	CBasePlayer *pPlayer = ToBasePlayer( inputdata.pActivator );
+	if ( pPlayer )
+	{
+		RemovePlayer( pPlayer );
+		m_players.FindAndFastRemove( pPlayer );
+	}	
+}
+
+
+//--------------------------------------------------------------------------------------------------------
+void CTriggerCameraMultiplayer::AddPlayer( CBasePlayer *player )
+{
+	if ( m_players.HasElement( player ) )
+		return;
+
+	m_players.AddToTail( player );
+
+	player->EnableControl( false );
+	player->m_Local.m_bDrawViewmodel = false;
+	player->SetViewEntity( this );
+
+	CBaseEntity *pFOVOwner = player->GetFOVOwner();
+
+	if ( pFOVOwner && ( ( pFOVOwner == player ) ||
+		FClassnameIs( pFOVOwner, "point_viewcontrol_multiplayer" ) ||
+		FClassnameIs( pFOVOwner, "point_viewcontrol_survivor" ) ) )
+	{
+		player->ClearZoomOwner();
+	}
+	player->SetFOV( this, m_fov, m_fovSpeed );
+}
+
+
+//--------------------------------------------------------------------------------------------------------
+void CTriggerCameraMultiplayer::RemovePlayer( CBasePlayer *player )
+{
+	player->EnableControl( true );
+	player->m_Local.m_bDrawViewmodel = true;
+	player->SetViewEntity( NULL );
+
+	player->SetFOV( this, 0, m_fovSpeed );
+	player->ClearZoomOwner();
+}
+
+
+//--------------------------------------------------------------------------------------------------------
+void CTriggerCameraMultiplayer::Enable( void )
+{
+	BaseClass::Enable();
+
+	for( int i = 1; i <= gpGlobals->maxClients; ++i )
+	{
+		CBasePlayer *pPlayer = ToBasePlayer( UTIL_PlayerByIndex( i ) );
+
+		if( pPlayer == NULL )
+			continue;
+
+		if( !pPlayer->IsConnected() )
+			continue;
+
+		if ( m_nTeamNum == -1 || m_nTeamNum == pPlayer->GetTeamNumber() )
+			AddPlayer( pPlayer );
+	}
+
+	DispatchUpdateTransmitState();
+}
+
+
+//--------------------------------------------------------------------------------------------------------
+void CTriggerCameraMultiplayer::Disable( void )
+{
+	BaseClass::Disable();
+
+	for ( int i = 0; i < m_players.Count(); ++i )
+	{
+		CBasePlayer *player = ToBasePlayer( m_players[i] );
+		if ( !player )
+			continue;
+
+		RemovePlayer( player );
+	}
+
+	m_players.RemoveAll();
+
+	DispatchUpdateTransmitState();
+}
+
+//-----------------------------------------------------------------------------
+float CTriggerCameraMultiplayer::MoveTime( float flTime )
+{
+	return SmoothCurve( flTime );
+}
+
+
+enum ViewProxyOffsetType_e
+{
+	VIEW_PROXY_SNAP_TO_CAMERA = 0,
+	VIEW_PROXY_EASE_TO_CAMERA,
+	VIEW_PROXY_KEEP_OFFSET,
+};
+
+LINK_ENTITY_TO_CLASS( point_viewproxy, CTriggerViewProxy );
+
+BEGIN_DATADESC( CTriggerViewProxy )
+
+	DEFINE_FIELD( m_hPlayer, FIELD_EHANDLE ),
+	DEFINE_FIELD( m_pProxy, FIELD_CLASSPTR ),
+	
+	DEFINE_KEYFIELD(m_nOffsetType, FIELD_INTEGER, "offsettype"),	
+	DEFINE_FIELD( m_vecInitialOffset, FIELD_VECTOR ),
+	DEFINE_FIELD( m_flStartTime, FIELD_FLOAT ),
+
+	DEFINE_KEYFIELD( m_sProxy, FIELD_STRING, "proxy" ),
+	DEFINE_KEYFIELD( m_sProxyAttachment, FIELD_STRING, "proxyattachment" ),
+	DEFINE_KEYFIELD( m_flTiltFraction, FIELD_FLOAT, "tiltfraction" ),	
+
+	DEFINE_KEYFIELD( m_bUseFakeAcceleration, FIELD_BOOLEAN, "usefakeacceleration" ),	
+	DEFINE_KEYFIELD( m_bSkewAccelerationForward, FIELD_BOOLEAN, "skewaccelerationforward" ),	
+	DEFINE_KEYFIELD( m_flAccelerationScalar, FIELD_FLOAT, "accelerationscalar" ),	
+
+	DEFINE_KEYFIELD( m_bEaseAnglesToCamera, FIELD_BOOLEAN, "easeanglestocamera" ),	
+
+	DEFINE_FIELD( m_nParentAttachment, FIELD_INTEGER ),
+
+	DEFINE_FIELD( m_state, FIELD_INTEGER ),
+	DEFINE_FIELD( m_vecInitialPosition, FIELD_VECTOR ),
+
+	DEFINE_FIELD( m_nPlayerButtons, FIELD_INTEGER ),
+	DEFINE_FIELD( m_nOldTakeDamage, FIELD_INTEGER ),
+
+	// Inputs
+	DEFINE_INPUTFUNC( FIELD_VOID, "Enable", InputEnable ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "Disable", InputDisable ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "TeleportPlayerToProxy", InputTeleportPlayerToProxy ),
+
+	DEFINE_FUNCTION( TranslateViewToProxy ),
+
+END_DATADESC()
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+CTriggerViewProxy::CTriggerViewProxy()
+{
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void CTriggerViewProxy::Spawn( void )
+{
+	BaseClass::Spawn();
+
+	SetMoveType( MOVETYPE_NOCLIP );
+	SetSolid( SOLID_NONE );								// Remove model & collisions
+	SetRenderColorA( 0 );								// The engine won't draw this model if this is set to 0 and blending is on
+	m_nRenderMode = kRenderTransTexture;
+
+	m_vecInitialPosition = GetAbsOrigin();
+	m_pProxy = gEntList.FindEntityByName( NULL, m_sProxy );
+
+	m_state = USE_OFF;
+	m_flTiltFraction = clamp( m_flTiltFraction, 0.f, 1.f );
+
+	DispatchUpdateTransmitState();
+
+	m_vecInitialOffset = vec3_origin;
+
+	if( m_pProxy )
+	{
+		m_vecLastPosition = m_pProxy->GetAbsOrigin();
+	}
+}
+
+int CTriggerViewProxy::UpdateTransmitState()
+{
+	// always tranmit if currently used by a monitor
+	if ( m_state == USE_ON )
+	{
+		return SetTransmitState( FL_EDICT_ALWAYS );
+	}
+	else
+	{
+		return SetTransmitState( FL_EDICT_DONTSEND );
+	}
+}
+
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+bool CTriggerViewProxy::KeyValue( const char *szKeyName, const char *szValue )
+{
+	return BaseClass::KeyValue( szKeyName, szValue );
+}
+
+//------------------------------------------------------------------------------
+// Purpose: Input handler to turn on this trigger.
+//------------------------------------------------------------------------------
+void CTriggerViewProxy::InputEnable( inputdata_t &inputdata )
+{ 
+	m_hPlayer = UTIL_GetLocalPlayer();
+	m_flStartTime = gpGlobals->curtime;
+	if ( m_pProxy &&
+		m_hPlayer &&
+		m_nOffsetType != VIEW_PROXY_KEEP_OFFSET )
+	{
+		m_vecInitialOffset = m_hPlayer->EyePosition() - m_pProxy->GetAbsOrigin();
+	}
+	Enable();
+}
+
+
+//------------------------------------------------------------------------------
+// Purpose: Input handler to turn off this trigger.
+//------------------------------------------------------------------------------
+void CTriggerViewProxy::InputDisable( inputdata_t &inputdata )
+{ 
+	Disable();
+}
+
+//------------------------------------------------------------------------------
+// Purpose: Input handler to turn off the proxy and teleport the player to the end position
+//------------------------------------------------------------------------------
+void CTriggerViewProxy::InputTeleportPlayerToProxy( inputdata_t &inputdata )
+{ 
+	if( m_hPlayer )
+	{
+		CBasePlayer *pBasePlayer = (CBasePlayer *)m_hPlayer.Get();
+		
+		QAngle vecPlayerView = GetAbsAngles();
+		Vector vecEyeOffset = pBasePlayer->EyePosition() - pBasePlayer->GetAbsOrigin();
+		Vector vecTeleportPosition = GetAbsOrigin() - vecEyeOffset;
+		
+		// try to find a position on the ground - this will prevent a pop
+		trace_t tr;
+		UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() - 1.02f*vecEyeOffset, MASK_SOLID, pBasePlayer, COLLISION_GROUP_NONE, &tr );
+		if( tr.fraction != 1.0 )
+		{
+			vecTeleportPosition = tr.endpos;
+		}
+
+		pBasePlayer->SetGroundEntity( NULL );		
+		pBasePlayer->Teleport( &vecTeleportPosition, &vecPlayerView, NULL );
+	}
+	Disable();
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void CTriggerViewProxy::Enable( void )
+{
+	if( m_pProxy )
+	{
+		m_nParentAttachment = -1;
+		if( m_sProxyAttachment != NULL_STRING && m_pProxy->GetParent() )
+		{
+			CBaseAnimating *pAnimating = (CBaseAnimating *) m_pProxy->GetParent();
+			if( pAnimating )
+			{
+				m_nParentAttachment = pAnimating->LookupAttachment( STRING( m_sProxyAttachment ) );
+			}
+		}
+	}
+	
+	m_state = USE_ON;
+
+	if ( !m_hPlayer || !m_hPlayer->IsPlayer() )
+	{
+		m_hPlayer = UTIL_GetLocalPlayer();
+	}
+
+	if ( !m_hPlayer )
+	{
+		DispatchUpdateTransmitState();
+		return;
+	}
+
+	Assert( m_hPlayer->IsPlayer() );
+	CBasePlayer *pPlayer = NULL;
+
+	if ( m_hPlayer->IsPlayer() )
+	{
+		pPlayer = ((CBasePlayer*)m_hPlayer.Get());
+	}
+	else
+	{
+		Warning("CTriggerViewProxy could not find a player!\n");
+		return;
+	}
+
+	m_nPlayerButtons = pPlayer->m_nButtons;
+	pPlayer->SetDuckEnabled( false );
+
+	// Make the player invulnerable while under control of the camera.  This will prevent situations where the player dies while under camera control but cannot restart their game due to disabled player inputs.
+	m_nOldTakeDamage = m_hPlayer->m_takedamage;
+	m_hPlayer->m_takedamage = DAMAGE_NO;
+	
+	if ( HasSpawnFlags( SF_CAMERA_PLAYER_NOT_SOLID ) )
+	{
+		m_hPlayer->AddSolidFlags( FSOLID_NOT_SOLID );
+	}
+	
+	if (HasSpawnFlags(SF_CAMERA_PLAYER_TAKECONTROL ) )
+	{
+		((CBasePlayer*)m_hPlayer.Get())->AddFlag( FL_ATCONTROLS );//EnableControl(FALSE);
+	}
+	
+	SetAbsVelocity( vec3_origin );
+	pPlayer->SetViewEntity( this, false ); //HACK: drawing the local player should probably be an entity option.
+
+	// Hide the player's viewmodel
+	if ( pPlayer->GetActiveWeapon() )
+	{
+		pPlayer->GetActiveWeapon()->AddEffects( EF_NODRAW );
+	}
+
+	// follow the player down
+	SetThink( &CTriggerViewProxy::TranslateViewToProxy );
+	SetNextThink( gpGlobals->curtime );
+
+	// do this once to get things set up correctly.
+	Move();
+	TranslateViewToProxy();
+
+	m_hPlayer->SetBaseVelocity( vec3_origin );
+
+	DispatchUpdateTransmitState();
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void CTriggerViewProxy::Disable( void )
+{
+	if ( m_hPlayer )
+	{
+		CBasePlayer *pBasePlayer = (CBasePlayer*)m_hPlayer.Get();
+
+		if ( pBasePlayer->IsAlive() )
+		{
+			if ( HasSpawnFlags( SF_CAMERA_PLAYER_NOT_SOLID ) )
+			{
+				pBasePlayer->RemoveSolidFlags( FSOLID_NOT_SOLID );
+			}
+
+			pBasePlayer->SetViewEntity( NULL );
+			pBasePlayer->EnableControl(TRUE);
+			((CBasePlayer*)m_hPlayer.Get())->RemoveFlag( FL_ATCONTROLS );
+			pBasePlayer->m_Local.m_bDrawViewmodel = true;
+		}
+
+		//return the player to previous takedamage state
+		m_hPlayer->m_takedamage = m_nOldTakeDamage;
+		pBasePlayer->SetDuckEnabled( true );
+	}
+
+	m_state = USE_OFF;
+	SetThink( NULL );
+
+	SetLocalAngularVelocity( vec3_angle );
+
+	DispatchUpdateTransmitState();
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void CTriggerViewProxy::TranslateViewToProxy( )
+{
+	if (m_hPlayer == NULL || m_pProxy == NULL )
+		return;
+
+	QAngle qGoal, qProxyAngles;
+
+	qProxyAngles = m_pProxy->GetAbsAngles();
+	
+	if( m_nParentAttachment != -1 )
+	{
+		CBaseAnimating *pAnimating = (CBaseAnimating *) m_pProxy->GetParent();
+
+		if( pAnimating )
+		{
+			Vector vOrigin;
+
+			pAnimating->StudioFrameAdvance();
+			pAnimating->InvalidateBoneCache();
+			pAnimating->GetAttachment( m_nParentAttachment, vOrigin, qProxyAngles );
+		}
+	}
+	
+	CBasePlayer *pOtherAsPlayer = (CBasePlayer *)(m_hPlayer.Get());
+	if ( m_bEaseAnglesToCamera )
+	{
+		QAngle playerAngles = pOtherAsPlayer->pl.v_angle;
+
+		float dx = qProxyAngles.x - playerAngles.x;
+		float dy = qProxyAngles.y - playerAngles.y;
+
+		if (dx < -180) 
+			dx += 360;
+		if (dx > 180) 
+			dx = dx - 360;
+		
+		if (dy < -180) 
+			dy += 360;
+		if (dy > 180) 
+			dy = dy - 360;
+
+		dx *= 0.15f;
+		dy *= 0.15f;
+
+		playerAngles.x += dx;
+		playerAngles.y += dy;
+
+		pOtherAsPlayer->Teleport( NULL, &playerAngles, NULL );
+
+		qProxyAngles = QAngle(0, 0, 0);
+	}
+
+	qProxyAngles[PITCH] *= m_flTiltFraction;
+	qProxyAngles[ROLL] *= m_flTiltFraction;
+	
+	VMatrix matRotate;
+	matRotate.SetupMatrixOrgAngles( vec3_origin, qProxyAngles );
+	
+	QAngle qTransformedEyeAngles = TransformAnglesToWorldSpace( pOtherAsPlayer->pl.v_angle, matRotate.As3x4() );
+
+	qGoal = qTransformedEyeAngles;
+	SetAbsAngles( qGoal );
+
+	SetNextThink( gpGlobals->curtime );
+
+	Move();
+}
+
+Vector CTriggerViewProxy::GetPlayerOffset()
+{
+	Vector vecOffset = vec3_origin;
+	if ( m_hPlayer && m_pProxy )
+	{
+		vecOffset = m_hPlayer->GetAbsOrigin() + Vector( 0,0,64.f) - m_vecInitialPosition;
+	
+		QAngle qProxyAngles = m_pProxy->GetAbsAngles();
+
+		if( m_nParentAttachment != -1 )
+		{
+			CBaseAnimating *pAnimating = (CBaseAnimating *) m_pProxy->GetParent();
+			Vector vOrigin;
+			pAnimating->GetAttachment( m_nParentAttachment, vOrigin, qProxyAngles );
+		}
+
+		VMatrix matRotate;
+		matRotate.SetupMatrixOrgAngles( vec3_origin, qProxyAngles );
+
+		// move out player's offset into the space of the proxy
+		vecOffset = matRotate * vecOffset;
+	}
+	return vecOffset;
+}
+
+void CTriggerViewProxy::Move()
+{
+	if ( m_hPlayer && m_pProxy )
+	{
+		Vector vecPlayerAdd = vec3_origin;
+		
+		if ( m_nOffsetType == VIEW_PROXY_EASE_TO_CAMERA )
+		{
+			float flRatio = clamp( gpGlobals->curtime - m_flStartTime, 0.0f, 1.0f );
+			flRatio = SimpleSpline( flRatio );
+			vecPlayerAdd = (1.0f - flRatio)*m_vecInitialOffset;
+		}
+		else if ( m_nOffsetType == VIEW_PROXY_KEEP_OFFSET )
+		{
+			vecPlayerAdd = GetPlayerOffset();
+		}
+		
+		Vector vOrigin = m_pProxy->GetAbsOrigin();//vec3_origin;
+
+		UTIL_SetOrigin( this, vOrigin + vecPlayerAdd );
+	
+		if( m_bUseFakeAcceleration && gpGlobals->frametime > 0.0f )
+		{
+			Vector vecNewVelocity = (vOrigin - m_vecLastPosition)/gpGlobals->frametime;
+
+			Vector vecAccel = vecNewVelocity - m_vecLastVelocity;
+			m_vecLastVelocity = vecNewVelocity;	
+			m_vecLastPosition = vOrigin;
+
+			SetAbsVelocity( vecNewVelocity );
+
+			// decay our movement based on our time - this is a slow decay - most is taken off linearly
+			float decay = 1.0f - 0.25f*gpGlobals->frametime;
+			if( decay < 0.f )
+			{
+				decay = 0.f;
+			}
+
+			if( vecAccel.LengthSqr() < 20.0f || vecAccel.LengthSqr() > 10000.f )
+			{
+				vecAccel = vec3_origin;
+			}
+					
+			if( m_bSkewAccelerationForward )
+			{
+				Vector vecForward, vecNormalizedAccel;
+				AngleVectors( m_pProxy->GetAbsAngles(), &vecForward );
+				vecNormalizedAccel = vecAccel.Normalized();
+				vecAccel *= (0.75f - 0.35f*vecForward.Dot( vecNormalizedAccel ) );
+			}
+
+			if( gpGlobals->frametime > 0.0f )
+			{
+				Vector vecBase = m_hPlayer->GetBaseVelocity();
+				float flLength = vecBase.Length();
+				
+				// this is going to be the bulk of our decay - we want small scale movement to get 
+				float flLinearDecrease = 100.0f*gpGlobals->frametime;
+				if( flLength < flLinearDecrease )
+				{
+					vecBase = vec3_origin;
+				}
+				else
+				{
+					vecBase = vecBase*((flLength - flLinearDecrease)/flLength);
+				}
+
+				m_hPlayer->SetBaseVelocity( decay*vecBase - 3.0f*vecAccel*m_flAccelerationScalar );
+				m_hPlayer->AddFlag( FL_BASEVELOCITY );
+			}
+		}
+	}
+	return;
 }
 
 
@@ -4100,6 +5257,81 @@ int CTriggerWind::DrawDebugTextOverlays(void)
 
 
 // ##################################################################################
+//	>> TriggerHierarchy 
+//
+//  Triggers when touching entities children that match a given filter
+//
+// ##################################################################################
+class CTriggerHierarchy : public CTriggerMultiple
+{
+	DECLARE_CLASS( CTriggerHierarchy, CTriggerMultiple );
+public:
+	DECLARE_DATADESC();
+
+	string_t					m_iChildFilterName;
+	CHandle<class CBaseFilter>	m_hChildFilter;
+
+	virtual void Activate( void );
+	virtual bool PassesTriggerFilters( CBaseEntity *pOther );
+
+	bool HasChildThatPassesChildFilter( CBaseEntity *pEnt );
+};
+
+
+LINK_ENTITY_TO_CLASS( trigger_hierarchy, CTriggerHierarchy );
+
+BEGIN_DATADESC( CTriggerHierarchy )
+	DEFINE_KEYFIELD( m_iChildFilterName,	FIELD_STRING,	"childfiltername" ),
+END_DATADESC()
+
+
+void CTriggerHierarchy::Activate( void )
+{	
+	BaseClass::Activate();
+
+	if ( m_iChildFilterName != NULL_STRING )
+	{
+		m_hChildFilter = dynamic_cast<CBaseFilter *>( gEntList.FindEntityByName( NULL, m_iChildFilterName ) );
+	}
+}
+
+bool CTriggerHierarchy::PassesTriggerFilters( CBaseEntity *pOther )
+{
+	bool bPass = BaseClass::PassesTriggerFilters( pOther );
+
+	if ( !bPass )
+		return false;
+
+	bPass = HasChildThatPassesChildFilter( pOther );
+
+	return bPass;
+}
+
+bool CTriggerHierarchy::HasChildThatPassesChildFilter( CBaseEntity *pEnt )
+{
+	CBaseFilter *pChildFilter = m_hChildFilter.Get();
+
+	// Loop through all children of this ent and check them for passing
+	for ( CBaseEntity *pChild = pEnt->FirstMoveChild(); pChild; pChild = pChild->NextMovePeer() )
+	{
+		if ( !pChildFilter || pChildFilter->PassesFilter( this, pChild ) )
+		{
+			// Found one!
+			return true;
+		}
+
+		// This didn't pass, maybe its children will... recurse!
+		if ( HasChildThatPassesChildFilter( pChild ) )
+		{
+			return true;
+		}
+	}
+
+	// None of these children or their children pass
+	return false;
+}
+
+// ##################################################################################
 //	>> TriggerImpact
 //
 //  Blows physics objects in the trigger
@@ -4244,10 +5476,14 @@ int CTriggerImpact::DrawDebugTextOverlays(void)
 
 const int SF_TRIGGER_MOVE_AUTODISABLE				= 0x80;		// disable auto movement
 const int SF_TRIGGER_AUTO_DUCK						= 0x800;	// Duck automatically
+const int SF_TRIGGER_AUTO_WALK						= 0x1000;	// Walk automatically
+const int SF_TRIGGER_DISABLE_JUMP					= 0x2000;
+const int SF_TRIGGER_DISABLE_MOVEMENT				= 0x4000;
 
 class CTriggerPlayerMovement : public CBaseTrigger
 {
 	DECLARE_CLASS( CTriggerPlayerMovement, CBaseTrigger );
+	DECLARE_SERVERCLASS();
 public:
 
 	void Spawn( void );
@@ -4257,6 +5493,9 @@ public:
 	DECLARE_DATADESC();
 
 };
+
+IMPLEMENT_SERVERCLASS_ST( CTriggerPlayerMovement, DT_TriggerPlayerMovement )
+END_SEND_TABLE()
 
 BEGIN_DATADESC( CTriggerPlayerMovement )
 
@@ -4281,6 +5520,17 @@ void CTriggerPlayerMovement::Spawn( void )
 	BaseClass::Spawn();
 
 	InitTrigger();
+
+
+	// Bugbait 19571:  Make CTriggerPlayerMovement for AutoDuck available on client for client side prediction
+	if ( HasSpawnFlags( SF_TRIGGER_AUTO_DUCK ) ||
+		 HasSpawnFlags( SF_TRIGGER_AUTO_WALK ) ||
+		 HasSpawnFlags( SF_TRIGGER_DISABLE_JUMP ) ||
+		 HasSpawnFlags( SF_TRIGGER_DISABLE_MOVEMENT ) )
+	{
+		m_bClientSidePredicted = true;
+		SetTransmitState( FL_EDICT_PVSCHECK );
+	}
 }
 
 
@@ -4299,6 +5549,21 @@ void CTriggerPlayerMovement::StartTouch( CBaseEntity *pOther )
 	if ( HasSpawnFlags( SF_TRIGGER_AUTO_DUCK ) )
 	{
 		pPlayer->ForceButtons( IN_DUCK );
+	}
+
+	if ( HasSpawnFlags( SF_TRIGGER_AUTO_WALK ) )
+	{
+		pPlayer->ForceButtons( IN_SPEED );
+	}
+
+	if ( HasSpawnFlags( SF_TRIGGER_DISABLE_JUMP ) )
+	{
+		pPlayer->DisableButtons( IN_JUMP );
+	}
+
+	if ( HasSpawnFlags( SF_TRIGGER_DISABLE_MOVEMENT ) )
+	{
+		pPlayer->DisableButtons( IN_FORWARD | IN_BACK | IN_LEFT | IN_RIGHT );
 	}
 
 	// UNDONE: Currently this is the only operation this trigger can do
@@ -4321,6 +5586,21 @@ void CTriggerPlayerMovement::EndTouch( CBaseEntity *pOther )
 	if ( HasSpawnFlags( SF_TRIGGER_AUTO_DUCK ) )
 	{
 		pPlayer->UnforceButtons( IN_DUCK );
+	}
+
+	if ( HasSpawnFlags( SF_TRIGGER_AUTO_WALK ) )
+	{
+		pPlayer->UnforceButtons( IN_SPEED );
+	}
+
+	if ( HasSpawnFlags( SF_TRIGGER_DISABLE_JUMP ) )
+	{
+		pPlayer->EnableButtons( IN_JUMP );
+	}
+
+	if ( HasSpawnFlags( SF_TRIGGER_DISABLE_MOVEMENT ) )
+	{
+		pPlayer->EnableButtons( IN_FORWARD | IN_BACK | IN_LEFT | IN_RIGHT );
 	}
 
 	if ( HasSpawnFlags(SF_TRIGGER_MOVE_AUTODISABLE) )
@@ -5061,6 +6341,111 @@ void CFrictionModifier::EndTouch( CBaseEntity *pOther )
 }
 
 #endif //HL1_DLL
+
+//--------------------------------------------------------------------------------------------------------
+// Allows players touching it to auto-crouch.
+class CTriggerAutoCrouch : public CBaseTrigger
+{
+public:
+	DECLARE_CLASS( CTriggerAutoCrouch, CBaseTrigger );
+
+	void Spawn( void );
+
+	virtual bool PassesTriggerFilters( CBaseEntity *pOther )
+	{
+		return pOther && pOther->IsPlayer();
+	}
+
+	virtual void StartTouch( CBaseEntity *pOther );
+	virtual void EndTouch( CBaseEntity *pOther );
+
+	DECLARE_DATADESC();
+};
+
+BEGIN_DATADESC( CTriggerAutoCrouch )
+END_DATADESC()
+
+
+LINK_ENTITY_TO_CLASS( trigger_auto_crouch, CTriggerAutoCrouch );
+
+
+//--------------------------------------------------------------------------------------------------------
+void CTriggerAutoCrouch::Spawn( void )
+{
+	BaseClass::Spawn();
+	InitTrigger();
+}
+
+
+//--------------------------------------------------------------------------------------------------------
+void CTriggerAutoCrouch::StartTouch( CBaseEntity *pOther )
+{
+	BaseClass::StartTouch( pOther );
+
+	if ( IsTouching( pOther ) )
+	{
+		CBasePlayer *player = ToBasePlayer( pOther );
+		if ( player )
+		{
+			// FIXMEL4DTOMAINMERGE
+//			player->SetAutoCrouchEnabled( true );
+		}
+	}
+}
+
+
+//--------------------------------------------------------------------------------------------------------
+void CTriggerAutoCrouch::EndTouch( CBaseEntity *pOther )
+{
+	BaseClass::EndTouch( pOther );
+
+	CBasePlayer *player = ToBasePlayer( pOther );
+	if ( player )
+	{
+		// FIXMEL4DTOMAINMERGE
+//		player->SetAutoCrouchEnabled( false );
+	}
+}
+
+
+//----------------------------------------------------------------------------------
+// Purpose:
+//----------------------------------------------------------------------------------
+void CTriggerCallback::Spawn( void )
+{
+	// Setup our basic attributes
+	SetMoveType( MOVETYPE_NONE );
+	SetSolid( SOLID_OBB );
+	SetSolidFlags( FSOLID_NOT_SOLID|FSOLID_TRIGGER );
+
+	AddSpawnFlags( SF_TRIGGER_ALLOW_CLIENTS|SF_TRIGGER_ALLOW_NPCS|SF_TRIGGER_ALLOW_PHYSICS );
+}
+
+//----------------------------------------------------------------------------------
+// Purpose:
+//----------------------------------------------------------------------------------
+void CTriggerCallback::StartTouch( CBaseEntity *pOther )
+{
+	// Don't touch things under certain circumstances
+	if( pOther->VPhysicsGetObject() )
+	{
+		if( pOther->VPhysicsGetObject()->GetGameFlags() & FVPHYSICS_PLAYER_HELD )
+			return;
+	}
+
+	if ( PassesTriggerFilters( pOther ) == false )
+		return;
+
+	Assert( m_pfnCallback );
+
+	if ( GetParent() && m_pfnCallback )
+	{
+		(GetParent()->*m_pfnCallback)( pOther );
+	}
+
+	BaseClass::StartTouch( pOther );
+}
+
 
 bool IsTriggerClass( CBaseEntity *pEntity )
 {

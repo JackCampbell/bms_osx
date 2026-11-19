@@ -57,7 +57,7 @@ void CHL2MP_Player::PrecacheFootStepSounds( void )
 Vector CHL2MP_Player::GetAttackSpread( CBaseCombatWeapon *pWeapon, CBaseEntity *pTarget )
 {
 	if ( pWeapon )
-		return pWeapon->GetBulletSpread( WEAPON_PROFICIENCY_PERFECT );
+		return pWeapon->GetBulletSpread( WEAPON_ATTACK_PRIMARY, WEAPON_PROFICIENCY_PERFECT );
 	
 	return VECTOR_CONE_15DEGREES;
 }

@@ -83,7 +83,7 @@ float CWeaponCrowbar::GetDamageForActivity( Activity hitActivity )
 //-----------------------------------------------------------------------------
 // Purpose: Add in a view kick for this weapon
 //-----------------------------------------------------------------------------
-void CWeaponCrowbar::AddViewKick( void )
+void CWeaponCrowbar::AddViewKick( float flScale )
 {
 	CBasePlayer *pPlayer  = ToBasePlayer( GetOwner() );
 	
@@ -220,7 +220,7 @@ float CWeaponCrowbar::GetRange( void )
 	return	CROWBAR_RANGE;	
 }
 
-float CWeaponCrowbar::GetFireRate( void )
+float CWeaponCrowbar::GetFireRate( WeaponAttackMode_t mode ) const
 {
 	return	CROWBAR_REFIRE;	
 }

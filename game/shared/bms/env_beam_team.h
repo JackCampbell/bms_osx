@@ -1,0 +1,33 @@
+//========= Copyright Crowbar Collective, All rights reserved. ============//
+//
+// Purpose: Beam that is only drawn for one team
+//
+//=============================================================================//
+
+#ifndef ENV_BEAM_TEAM_H
+#define ENV_BEAM_TEAM_H
+#ifdef _WIN32
+#pragma once
+#endif
+
+#include "beam_shared.h"
+
+#ifdef CLIENT_DLL
+#define CEnvBeamTeam C_EnvBeamTeam
+#endif
+
+class CEnvBeamTeam : public CBeam
+{
+public:
+	DECLARE_CLASS( CEnvBeamTeam, CBeam );
+	DECLARE_NETWORKCLASS();
+#ifndef CLIENT_DLL
+	DECLARE_DATADESC();
+
+	static CEnvBeamTeam *BeamCreate( int iTeam, int iOwnerEntIdx, const char *pSpriteName, float width );
+#endif
+
+	CNetworkVar( int, m_iOwnerEntIdx );
+};
+
+#endif // ENV_BEAM_TEAM_H
