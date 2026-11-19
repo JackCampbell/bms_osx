@@ -72,6 +72,20 @@ engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
 | ccl-world-a-iefx-bms-order (bms-ccl-world-a 41031430) | applied (36) | retail `CVEfx` has 7 interface slots |
 | bms-render-r2 dee70567, 0ded2637 (`public/togl`, committed on its branch) | taken (36) | integration 2 took them; libtogl 419 -> 492 / 551 |
 | server lane: `CSoundParameters` 172 bytes | no change needed | already 176 since (14); see below |
+| ui-enginesound / ccl-hud-enginesound-emitambient-guid (same blob) | applied (37) | bms-engine-r3 committed the engine half (616c5284) |
+| render-headers-vertexfog (bms-render-r2 b45d22f4), ccl-world-b-cullmode (bms-ccl-world-b 735ec689), engine-matsysconfig-nowindowborder (bms-engine-r3 3dce25dd) | applied (37) | enum and flag additions, on the requesters' measurements |
+| bms-client-potterywheelpanel-layout (bms-client-r2 4e02d1a7) | applied (37) | CS:GO text; retail constructor stores fit |
+| ccl-hud-engineclient-windowedborderless (bms-ccl-hud c8bea60e) | applied (37) | engine half in `requests/headers-windowedborderless-engine.patch` |
+| server-r2-networkvar-flags (bms-server-r2 1983c07c, blob 0301f8f0) | applied (38), reconciled | `networkvar_vector.h` change offsets follow retail instead of CS:GO's text; CS:GO text kept in four comment/parameter spots |
+| cb-world-headers v2 (bms-cb-world-r2 c1a34c00: `CNetworkVectorBase::DetectChange( &out )`) | superseded by (38) |
+| small-vtx-two-vertex-formats (bms-small-r2 016a18b8, blob 1b25656e) | applied (39) | studiorender_srv smoke crash fix; requester's numbers |
+| ccl-hud-engineclient-getworkshop (bms-ccl-hud ba29d028) | applied (40) | engine half in `requests/headers-getworkshop-engine.patch` |
+| ccl-hud-engineclient-basedirectory (bms-ccl-hud, blob 592de6f8) | applied (40) | same engine patch |
+| ccl-world-a-notes: `IEngineMixerClient001`, `OcclusionTracker001` (bms-ccl-world-a-r2 96bbf45b) | applied (41) | declarations moved to public headers unchanged |
+| ccl-world-a-clientclass-mapclassname (bms-ccl-world-a-r2) | already applied | `ClientClass::m_pMapClassname` landed with the integration-1 backlog |
+| render: nihi vortex shield field name (bms-render-r2 1f2091d0, report note) | applied (42) | rename only |
+| cb-world: `SendProxy_Color32ToInt32` link blocker (bms-cb-world-r2 78c358e9, coordinator note) | applied (43) | dt_send.o +1 exact |
+| small-studiobyteswap-order.md (bms-small-r2 016a18b8) | open | findings only: retail emits `ByteswapVVD` first; not investigated yet | the per-component offsets come from retail's `CNetworkQAngleXYZ m_angEyeAngles` (flag 3); CS:GO's plain vector keeps one change offset |
 
 ### CSoundParameters is 176 bytes
 
@@ -483,6 +497,146 @@ blobs already decided are listed in `seen.txt`).
   must change in the same merge; `requests/headers-enginesound-engine.patch`
   carries both sides (CS:GO text: client returns `S_StartSound`, server
   asserts and returns 0).
+
+### 37. Intake after the restart (d41beb58 .. 5b0aa186)
+
+The session restarted on the same branch after the 13:49 tool outage; its
+uncommitted `networkvar.h` work was a subset of the port in (38). Merged
+bms-tier-r3 (d4aafba5; tier paths only, no change under this lane's paths)
+for `mathlib/camera.h`, which `ccl-world-b-viewsetup` includes.
+
+- `gametrace.h` (e3234fc6) stays as landed. bms-engine-r3 ran the test the
+  coordinator asked for: the SDK `CTraceListData` back in the header restores
+  five of the six changed functions but costs engine_srv 22 and engine.so 27.
+  No retail module has the SDK class (no `CTraceListData` strings or symbols
+  outside engine/engine_srv, whose class is CS:GO's engine-internal one).
+- `int EmitAmbientSound` (5b0aa186): bms-engine-r3 616c5284 has the engine
+  half.
+- CS:GO `MATERIAL_VAR_VERTEXFOG`, `MATERIAL_CULLMODE_NONE`,
+  `MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER` / `NoWindowBorder()` (d41beb58):
+  enum and flag additions; the requesters measured their users (4WayBlend
+  `InitParams` exact, CSM `RenderViews`' `CullMode( 2 )`, engine.so +59
+  found).
+- `CPotteryWheelPanel` 0x4d8 bytes (2c998a2a), CS:GO text.
+- `VEngineClient015` slot 161 `bool IsWindowedBorderlessMode()` (87bfb43e).
+  Retail's body (engine.so vtable 0xa6f644 + 8 = 0x2d59e0) calls slot 18 of
+  the video-mode global, CS:GO `IVideoMode::NoWindowBorder()` on Linux; engine
+  half in `requests/headers-windowedborderless-engine.patch`.
+
+### 38. CS:GO network vars: flags in `SENDINFO` offsets, `networkvar_vector.h`
+
+Answers the open item in "Network vars" above. `public/networkvar.h` gets
+CS:GO's `CNetworkVarFlagsBase`, `FORCEINLINE` members, `NetworkVarType_`
+typedefs and the two-argument `NETWORK_VAR_END`; `public/networkvar_vector.h`
+is CS:GO's (`CNetworkVectorXYZ`, `CNetworkVectorXY_SeparateZ`,
+`CNetworkQAngleXYZ`, `...ForDerived`); `dt_send.h`'s `SENDINFO`,
+`SENDINFO_VECTORELEM` (positive offset now) and three-argument
+`SENDINFO_STRUCTELEM` OR in `NETWORKVAR_OFFSET_FLAGS` (bits 20+, which
+`SendProp::GetOffset()` has masked off since 40586d10). Text from Kisak-Strike
+9cec48ae; this is bms-server-r2's `server-r2-networkvar-flags.patch` and this
+lane's own draft reconciled into one version. The only code difference
+between them:
+
+- `DetectChange` follows retail, not CS:GO. CS:GO's XYZ variant also marks
+  component 0 when y or z changes, and its XY_SeparateZ variant marks both
+  `[0]` and `[2]` on any change. Retail server_srv makes exactly one change
+  call per changed component: `CBaseEntity::SetLocalOrigin` (0x551240, XY_SeparateZ
+  `m_vecOrigin` at 0x31c) reports 0x31c for x and for y and 0x324 for z;
+  `SetLocalAngles` (0x551910, XYZ `m_angRotation` at 0x328) reports 0x328,
+  0x32c and 0x330 for x, y and z alone.
+
+The game half is bms-server-r2 f4eeed6e (CBaseEntity and CTEParticleSystem
+vector types, CS:GO `SENDINFO_STRUCTELEM` call sites); its `cbase.h` fallback
+turns itself off with this header. The engine half,
+`requests/headers-networkvar-engine.patch` (bms-engine-r3), maps every
+change offset an XYZ / XY_SeparateZ vector reports back to its prop for the
+single-player local transfer. All three must reach the same integration:
+without this header the SDK's negative `SENDINFO_VECTORELEM` offsets read
+about 1 MB past the entity through the masked `GetOffset()`.
+
+| module | before | after |
+|---|---|---|
+| server_srv (bms-server-r2 434669e9 + its game half) | 21,941 / 24,628 exact, bytes 69.8 % | 22,502 / 24,658 (91.3 %), bytes 78.0 % (+582, -21) |
+| engine_srv (bms-engine-r3 875d50ba + engine half) | 6,503 / 6,698 | 6,503 / 6,698, 173/173 TUs compile |
+
+Out-of-line `NetworkVar_*::NetworkStateChanged` in server_srv: 24 -> 50
+(retail 61). The 21 server losses are small and scattered
+(`CRestore::ReadFloat`/`ReadVector`/`ReadQuaternion`,
+`CBaseEntity::UpdateTransmitState`, four `CBaseAnimating` helpers, the
+`CPointCamera` factory). engine_srv's `BuildPropOffsetToIndexMap` stays
+non-exact: retail's is CS:GO's `PropIndicesCollection_t` version (0x28d bytes,
+four-argument `AddPropOffsetToMap`), the engine lane's follow-up.
+bms-server-r2 measured its own version on its branch at +531 / -22
+(89.2 -> 91.2 %, bytes 70.3 -> 77.6 %).
+
+A/B on bms-server-r2 1983c07c (full server_srv builds, 785/785 TUs each):
+its request header as filed (CS:GO `DetectChange`) 22,496 / 24,666; the
+landed header 22,509 / 24,666 (91.3 %, bytes 78.0 %), +13 and nothing lost:
+`CBaseEntity::SetLocalOrigin`, `SetLocalVelocity`, `SetViewOffset`,
+`ApplyLocalVelocityImpulse`, `Teleport`, `SetModelIndex`, `Restore`, both
+constructors and destructors, `CC_Ent_Dump` and a `CModelSoundsCache`
+function.
+
+### 39. VTX strip groups with either vertex layout (`optimize.h`)
+
+Black Mesa's VTX files mix the 11-byte `Vertex_t` (int `origMeshVertID`)
+and the classic 9-byte `OriginalVertex_t` per strip group, selected by bit
+0x10 of `StripGroupHeader_t::flags`. Retail studiorender_srv tests that bit at
+every strip-group vertex read (`CountFlexedVertices` 0x851b8,
+`R_StudioBuildMorph` 0x85756, `BuildDecalBoneMap` 0x86338,
+`R_StudioCreateSingleMesh` 0x89910, `R_StudioBuildMeshGroup` 0x88003). Adds
+`STRIPGROUP_USES_INT_VERTEX_ID` (bms-small-r2's name; CS:GO has no 0x10),
+`pOriginalVertex`, `GetOrigMeshVertID` and `GetVertex`. Only an enum value and
+inline accessors, so nothing changes until callers use them. bms-small-r2's
+numbers with its studiorender callers: studiorender_srv objects 927 / 935
+exact (three of the five functions above exact), and integration 2's smoke
+subsets pass with our studiorender_srv. Engine, server and client code that
+reads `pStripGroup->pVertex( i )` should move to the accessors.
+
+### 40. `VEngineClient015` slots 160 and 162: `GetWorkshop()`, `GetBaseDirectory()`
+
+Slot 162 (0x2d5100) returns the address of a 0x104-byte `.bss` array whose
+GOT entry sits 0x120 after the `com_gamedir` one and 0x120 before the
+`com_token` one, the same spacing as engine_srv's symbols, so it is
+`const char *GetBaseDirectory() { return com_basedir; }` (bms-ccl-hud's name;
+its controller-info TU passes it to `V_MakeAbsolutePath`). Compiles to
+retail's instructions.
+
+Slot 160:
+
+bms-ccl-hud's name, checked in retail engine.so: the slot-160 body (vtable
+entry 0xa6f648 -> 0x2d9b00) and `CVEngineServer::GetWorkshop` (0x52f2f0) are
+the same 24 bytes loading the same GOT slot (0xafdff4 - 0x884), so the client
+gets the engine's `CBlackMesaWorkshopBase`. Engine half:
+`requests/headers-getworkshop-engine.patch` (bms-engine-r3 0f008080);
+`CEngineClient::GetWorkshop` compiles to retail's instructions. Client callers
+can use it in place of the `Unknown160` placeholder.
+
+### 41. `public/engine/IEngineMixer.h`, `public/IOcclusionTracker.h`
+
+bms-ccl-world-a-r2's declarations from its TUs 240 and 265, unchanged:
+`IEngineMixerClient` / `IEngineMixerChannel` (engine.so RTTI
+`CEngineMixerClient`; client.so connects `IEngineMixerClient001` right after
+`IEngineSoundClient003`) and `IOcclusionTracker : IAppSystem`
+(`OcclusionTracker001`, exposed by client.so TU 265). The file names are
+guesses (no retail paths). New files only; nothing includes them yet.
+
+### 42. `GPU_NIHI_SHIELD_DATA_t::bSkipImpactPoints`
+
+bms-render-r2 (1f2091d0, lane-render.md Handoff): retail's
+nihi_vortex_Shield combo text reads `shieldState.bSkipImpactPoints`, so the
+first field (ours `m_bEnabled`) takes that name. No code on any `bms-*`
+branch reads the field; layout unchanged.
+
+### 43. CS:GO `SendProxy_Color32ToInt32` in `dt_send.cpp` / `dt_send.h`
+
+bms-cb-world-r2's `newlights.cpp` sends a `color32` through it, and retail
+server_srv has it in `dt_send.o` (0x403470, between
+`SendProxy_VectorXYToVectorXY` and `SendProxy_StringToString`, which is where
+CS:GO's source position after `SendProxy_Int32ToInt32` puts it). Kisak-Strike
+9cec48ae text. server_srv `dt_send.o`: 46 / 48 -> 47 / 49 exact, the new
+function exact, nothing else changed. bms-cb-world-r2 can drop its local
+declaration; server.so needs this for the link.
 
 ## Not done
 
