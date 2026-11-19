@@ -135,3 +135,30 @@ public:
 	}
 };
 #define shaderDynamicTest_teeth_flashlight_vs20 vsh_forgot_to_set_dynamic_COMPRESSED_VERTS + vsh_forgot_to_set_dynamic_DOWATERFOG + vsh_forgot_to_set_dynamic_SKINNING + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_teeth_flashlight_vs20[3] = 
+{
+	{ "COMPRESSED_VERTS", 0, 1 },
+	{ "DOWATERFOG", 0, 1 },
+	{ "SKINNING", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_teeth_flashlight_vs20[1] = 
+{
+	{ "INTRO", 0, 1 },
+};
+static const ShaderComboSemantics_t teeth_flashlight_vs20_combos =
+{
+	"teeth_flashlight_vs20", s_DynamicComboArray_teeth_flashlight_vs20, 3, s_StaticComboArray_teeth_flashlight_vs20, 1 
+};
+
+class ConstructMe_teeth_flashlight_vs20
+{
+public:
+	ConstructMe_teeth_flashlight_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &teeth_flashlight_vs20_combos );
+	}
+};
+
+static ConstructMe_teeth_flashlight_vs20 s_ConstructMe_teeth_flashlight_vs20;

@@ -260,3 +260,35 @@ public:
 	}
 };
 #define shaderDynamicTest_eyes_vs20 vsh_forgot_to_set_dynamic_COMPRESSED_VERTS + vsh_forgot_to_set_dynamic_SKINNING + vsh_forgot_to_set_dynamic_DOWATERFOG + vsh_forgot_to_set_dynamic_DYNAMIC_LIGHT + vsh_forgot_to_set_dynamic_STATIC_LIGHT + vsh_forgot_to_set_dynamic_NUM_LIGHTS + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_eyes_vs20[6] = 
+{
+	{ "COMPRESSED_VERTS", 0, 1 },
+	{ "SKINNING", 0, 1 },
+	{ "DOWATERFOG", 0, 1 },
+	{ "DYNAMIC_LIGHT", 0, 1 },
+	{ "STATIC_LIGHT", 0, 1 },
+	{ "NUM_LIGHTS", 0, 2 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_eyes_vs20[3] = 
+{
+	{ "INTRO", 0, 1 },
+	{ "HALFLAMBERT", 0, 1 },
+	{ "USE_STATIC_CONTROL_FLOW", 0, 1 },
+};
+static const ShaderComboSemantics_t eyes_vs20_combos =
+{
+	"eyes_vs20", s_DynamicComboArray_eyes_vs20, 6, s_StaticComboArray_eyes_vs20, 3 
+};
+
+class ConstructMe_eyes_vs20
+{
+public:
+	ConstructMe_eyes_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &eyes_vs20_combos );
+	}
+};
+
+static ConstructMe_eyes_vs20 s_ConstructMe_eyes_vs20;

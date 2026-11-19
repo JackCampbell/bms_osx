@@ -1,7 +1,31 @@
 # bms-ui request patches
 
-Measured on bms-ui with `devtools/bytematch/bms/ui/overlay.sh` (bms-tier + bms-headers heads,
-`headers-appsystem-tier1.patch`, `tier-icvar-cvar-linkage.patch`, then the `ui-*.patch` files here).
+Round 2 (bms-ui-r2) measures with `devtools/bytematch/bms/ui/overlay_r2.sh` on top of the merged
+bms-headers and bms-tier-r2: bms-engine-r2's Steamworks 1.52 headers (`steamworks152.py`),
+`headers-appsystem-tier1.patch`, bms-matsys' `matsys-bitmap.patch`, then every `ui-*.patch` here.
+Round 1 used `overlay.sh` (bms-tier + bms-headers heads plus their request patches).
+
+After integration 1 (bms-xengine 79fb2cc9) only `ui-animationcontroller`, `ui-engineclient015`, `ui-enginesound`,
+`ui-igameui`, `ui-inputsystem` and the `DrawPrintText` bool of `ui-vgui-surface` are still outstanding;
+`ui-vgui-surface.patch` now carries only that bool, the rest of it is in bms-xengine.
+
+Round 2 requests (details in the lane report, /Volumes/Storage/sco/bms-survey/lane-ui-r2.md):
+
+| Patch | Owner | Why (retail evidence, build 26713286) |
+|---|---|---|
+| `ui-inputsystem.patch` | bms-headers (`public/inputsystem/iinputsystem.h`) | Retail `CInputSystem` vtable (65 slots) and its callers: no joystick/Novint/primary-user slots, Steam Input 005 block (slots 37-61), `ActivateSteamControllerActionSetForSlot( int, GameActionSet_t )`. Needs Steamworks 1.52 (`isteaminput.h`). vgui2 `KeyCode_VirtualKeyToVGUI` and vguimatsurface now call the right slots. |
+| `ui-engineclient015.patch` | bms-headers (`public/cdll_int.h`) | engine.so's `CEngineClient` has 164 slots: `Key_LookupBindingList` (23), `GetLevelNameShort` (53), `MapHasLightMapAlphaData` (106), `Key_LookupBindingListExact` (136) inserted, 15 appended (`SolidMoved`, `TriggerMoved`, ..., `IsInCommentaryMode`); names from the engine functions each slot wraps, `UnknownNNN` where not recovered. GameUI +58 functions, GameUI2 `CRunGameEngine`. |
+| `ui-igameui.patch` | bms-headers (`common/GameUI/IGameUI.h`) | `IGameUI : IBaseInterface` (retail `CGameUI` in GameUI.so and GameUI2.so starts with the destructor pair, 47 slots) and `OnLevelLoadingStarted( const char *levelName, bool bLocalServer, bool bShowProgressDialog )` (both modules read three arguments). Engine/client callers need the same. |
+| `ui-igametypes.patch` | bms-headers (new `public/engine/igametypes.h`) | Both GameUI modules fetch `VENGINE_GAMETYPES_VERSION001` and call slot 2 (`Initialize( false )`) after the destructor pair. Minimal declaration. |
+| `ui-steamworks152-context.patch` | bms-headers / bms-engine-r2 (`steamworks152.py` output, `public/steam/steam_api_internal.h`) | Retail `CSteamAPIContext` is 23 pointers (0x5c: GameUI `Shutdown` clears 0x5c bytes, GameUI2 `Initialize` stores offsets 0..0x58); the generated 1.52 header still has `m_pSteamTV`, which `Init()` never sets. |
+| `ui-language.patch` | bms-headers (`common/language.h`, `language.cpp`) | Retail `s_LanguageNames` (GameUI.so .data.rel.ro 0x531060, 24-byte entries) is None + 31 languages: Mexican Spanish, Indonesian, Lithuanian, Vietnamese, Arabic after Ukrainian (ICU codes copied, including `"vi - VN"` / `"ar - SA"`). |
+| `ui-enginesound.patch` | bms-headers (`public/engine/IEngineSound.h`) | `EmitAmbientSound` returns the sound guid (`int`): GameUI2's `CMainMenuMusic::Play` (0x7f3b0) stores slot 11's result and later passes it to `IsSoundStillPlaying` (14), `StopSoundByGuid` (15) and `SetVolumeByGuid` (16). |
+| `ui-animationcontroller.patch` | bms-headers (`public/vgui_controls/AnimationController.h`) | `AnimationController::CancelAnimation( Panel *, const char *variable )`: GameUI2.so 0xabb80 (between `CancelAnimationsForPanel` and `RemoveQueuedAnimationCommands`) removes the running animation of one variable; GameUI2's main menu calls it five times per slot. Implemented in bms-ui's `vgui2/vgui_controls/AnimationController.cpp`. |
+| `ui-vgui-surface.patch` (updated) | bms-headers (`public/vgui/ISurface.h`) | `DrawPrintText( text, len, drawType, bool bUnknown = false )`: retail callers push a fifth argument (`vgui::Image::DrawPrintText` is 8 bytes longer than ours, GameUI2 `HybridButton::Paint`) and `CMatSystemSurface::DrawPrintText` (vguimatsurface 0x69970) reads it as a byte. |
+| `ui-engineclient015.patch` (updated) | bms-headers (`public/cdll_int.h`) | Slots 156/157 named `GetStartupImage` ("console/startup%s" + widescreen suffix) and `GetMainMenuBackgroundImage` ("console/%s%s" from `CL_GetBackgroundLevelName`), both `( char *, int )`; IVEngineClient slot 28 is `IsConnected` (GameUI2 main menu). |
+| `ui-vgui-controls.patch` (updated) | bms-headers | Adds `SectionedListPanel::SetProportional( bool, int nProportionalMode = 0 )`: the one-argument override had become an extra virtual (retail 269 slots, ours 270). |
+
+Round 1 requests:
 
 | Patch | Owner | Why (retail evidence, build 26713286) |
 |---|---|---|

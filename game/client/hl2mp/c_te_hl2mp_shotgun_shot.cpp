@@ -121,7 +121,7 @@ void C_TEHL2MPFireBullets::CreateEffects( void )
 					
 					if ( m_bDoImpacts )
 					{
-						pWpn->DoImpactEffect( tr, pAmmoDef->DamageType( m_iAmmoID ) );
+						pWpn->DoImpactEffect( tr, 0, pAmmoDef->DamageType( m_iAmmoID ) );
 					}
 
 					iSeed++;

@@ -302,45 +302,63 @@ IVP_DOUBLE IVP_Core::calc_correct_virt_mass(const IVP_U_Float_Point *core_point,
     }
 }
 
-void IVP_Core::apply_velocity_limit() {
-    float unk;
-
-    IVP_Anomaly_Limits* al = environment->get_anomaly_limits();
-    IVP_DOUBLE max_speed = al->get_max_velocity();
-    if (max_speed > 0.0)
-    {
-        IVP_DOUBLE trans_len = speed.real_length();
-        if (trans_len > max_speed)
-        {
-            unk = max_speed / trans_len;
-            speed.mult(unk);
-        }
-
-        IVP_DOUBLE rot_change_len = speed_change.real_length();
-        if (rot_change_len > max_speed)
-        {
-            unk = max_speed / rot_change_len;
-            speed_change.mult(unk);
-        }
-    }
-    IVP_FLOAT max_angular_velocity_per_psi = al->get_max_angular_velocity_per_psi();
-    if (max_angular_velocity_per_psi > 0.0)
-    {
-        IVP_DOUBLE max_rot_speed = environment->get_inv_delta_PSI_time() * max_angular_velocity_per_psi;
-        IVP_DOUBLE rot_len = rot_speed.real_length();
-        if (rot_len > max_rot_speed)
-        {
-            unk = max_rot_speed / rot_len;
-            rot_speed.mult(unk);
-        }
-
-        IVP_DOUBLE rot_change_len = speed_change.real_length();
-        if (rot_change_len > max_rot_speed)
-        {
-            unk = max_rot_speed / rot_change_len;
-            rot_speed_change.mult(unk);
-        }
-    }
+void IVP_Core::apply_velocity_limit()
+{
+	IVP_Environment *env = environment;
+	IVP_Anomaly_Limits *limits = env->get_anomaly_limits();
+	bool bCheckFinite = false;
+	if ( limits->get_max_velocity() > 0 )
+	{
+		float corev = this->speed.real_length();
+		if ( corev > limits->get_max_velocity() )
+		{
+			this->speed.mult( limits->get_max_velocity() / corev );
+			bCheckFinite = true;
+		}
+		corev = speed_change.real_length();
+		if ( corev > limits->get_max_velocity() )
+		{
+			speed_change.mult( limits->get_max_velocity() / corev );
+			bCheckFinite = true;
+		}
+	}
+	if ( limits->get_max_angular_velocity_per_psi() > 0 )
+	{
+		float rotSpeed = rot_speed.real_length();
+		float maxSpeed = limits->get_max_angular_velocity_per_psi() * env->get_inv_delta_PSI_time();
+		if ( rotSpeed > maxSpeed )
+		{
+			rot_speed.mult( maxSpeed / rotSpeed );
+			bCheckFinite = true;
+		}
+		rotSpeed = speed_change.real_length();
+		if ( rotSpeed > maxSpeed )
+		{
+			rot_speed_change.mult( maxSpeed / rotSpeed );
+			bCheckFinite = true;
+		}
+	}
+#if CHECK_FINITE
+	if ( bCheckFinite )
+	{
+		if ( !IsFinite(this->speed.k[0]) || !IsFinite(this->speed.k[1]) || !IsFinite(this->speed.k[2]) ||
+			!IsFinite(this->speed_change.k[0]) || !IsFinite(this->speed_change.k[1]) || !IsFinite(this->speed_change.k[2]) )
+		{
+			DebuggerBreakIfDebugging();
+			this->speed.set_to_zero();
+			this->speed_change.set_to_zero();
+			Warning("Infinite velocity on %s\n", this->objects.element_at(0)->name );
+		}
+		if ( !IsFinite(this->rot_speed.k[0]) || !IsFinite(this->rot_speed.k[1]) || !IsFinite(this->rot_speed.k[2]) ||
+			!IsFinite(this->rot_speed_change.k[0]) || !IsFinite(this->rot_speed_change.k[1]) || !IsFinite(this->rot_speed_change.k[2]) )
+		{
+			DebuggerBreakIfDebugging();
+			this->rot_speed.set_to_zero();
+			this->rot_speed_change.set_to_zero();
+			Warning("Infinite angular velocity on %s\n", this->objects.element_at(0)->name );
+		}
+	}
+#endif
 }
 
 void p_calc_2d_distances_to_axis(const IVP_U_Float_Point *point,const IVP_U_Float_Point *direction, IVP_U_Float_Point *distances){
@@ -941,44 +959,64 @@ IVP_Core_Merged::IVP_Core_Merged(IVP_Core *core0, IVP_Core *core1):
 }
 
 // @@@ maybe not necessary each PSI !!!!
-IVP_Movement_Type IVP_Core::calc_movement_state(IVP_Time psi_time) {
-
+IVP_Movement_Type IVP_Core::calc_movement_state(IVP_Time psi_time) 
+{
+	
     // check short time movements
-    while(1){	// break if object has moved
-	IVP_DOUBLE qdist = pos_world_f_core_last_psi.quad_distance_to(&position_world_f_core_calm_reference[0]);
-	if(qdist > IVP_MINIMAL_TRANS_SPEED_PER_PSI_SHORT * IVP_MINIMAL_TRANS_SPEED_PER_PSI_SHORT) break;
+    while(1) // break if object has moved
+	{	
+		IVP_DOUBLE qdist = pos_world_f_core_last_psi.quad_distance_to(&position_world_f_core_calm_reference[0]);
+		if(qdist > IVP_MINIMAL_TRANS_SPEED_PER_PSI_SHORT * IVP_MINIMAL_TRANS_SPEED_PER_PSI_SHORT) 
+			break;
+		
+		IVP_DOUBLE qrot_sum = q_world_f_core_next_psi.inline_estimate_q_diff_to( &q_world_f_core_calm_reference[0] );
+		if (qrot_sum * upper_limit_radius * upper_limit_radius > IVP_MINIMAL_ROT_SPEED_PER_PSI_SHORT * IVP_MINIMAL_ROT_SPEED_PER_PSI_SHORT) 
+			break;
+		
+		// don't check long term for slow objects
+		if (psi_time - time_of_calm_reference[0] > environment->get_freeze_manager()->freeze_check_dtime)
+		{
+			// double check this because a rotation of exactly PI / freeze_check_dtime can alias as a zero rotation
+			float speedCheck = (IVP_PI / environment->get_freeze_manager()->freeze_check_dtime) * 0.75f;
+			if ( rot_speed.quad_length() > (speedCheck * speedCheck) )
+			{
+				IVP_U_Float_Quat tmp;
+				tmp.set( &q_world_f_core_last_psi );
+				IVP_DOUBLE deltaQThisPSI = q_world_f_core_next_psi.inline_estimate_q_diff_to( &tmp );
+				if ( deltaQThisPSI * upper_limit_radius * upper_limit_radius > IVP_MINIMAL_ROT_SPEED_PER_PSI_SHORT * IVP_MINIMAL_ROT_SPEED_PER_PSI_SHORT )
+					break;
+			}
 
-	IVP_DOUBLE qrot_sum = q_world_f_core_next_psi.inline_estimate_q_diff_to( &q_world_f_core_calm_reference[0] );
-	if (qrot_sum * upper_limit_radius * upper_limit_radius > IVP_MINIMAL_ROT_SPEED_PER_PSI_SHORT * IVP_MINIMAL_ROT_SPEED_PER_PSI_SHORT) break;
-
-	// don't check long term for slow objects
-	if (psi_time - time_of_calm_reference[0] > environment->get_freeze_manager()->freeze_check_dtime){
-	    return  IVP_MT_CALM;
-	}
-	return  IVP_MT_SLOW;
+			return  IVP_MT_CALM;
+		}
+		return  IVP_MT_SLOW;
     }
     q_world_f_core_calm_reference[0].set(&q_world_f_core_next_psi);
     position_world_f_core_calm_reference[0].set( & pos_world_f_core_last_psi );
     this->time_of_calm_reference[0] = psi_time.get_time();
     
     
-    while(1){	// break if object has moved
-	IVP_DOUBLE q_dist = pos_world_f_core_last_psi.quad_distance_to(&position_world_f_core_calm_reference[1]);
-	if(q_dist > IVP_MINIMAL_TRANS_SPEED_PER_PSI_LONG*IVP_MINIMAL_TRANS_SPEED_PER_PSI_LONG) break;
-
-	IVP_DOUBLE qrot_sum = q_world_f_core_last_psi.inline_estimate_q_diff_to( &q_world_f_core_calm_reference[1] );
-	if (qrot_sum * upper_limit_radius * upper_limit_radius > IVP_MINIMAL_ROT_SPEED_PER_PSI_LONG*IVP_MINIMAL_ROT_SPEED_PER_PSI_LONG) break;
-
-	if (psi_time - time_of_calm_reference[1] > IVP_HAS_MOVED_LONG_TIME){
-	    return  IVP_MT_CALM;	// enforce calm down after some seconds
-	}
-	return  IVP_MT_MOVING;
+    while(1)	// break if object has moved
+	{
+		IVP_DOUBLE q_dist = pos_world_f_core_last_psi.quad_distance_to(&position_world_f_core_calm_reference[1]);
+		if(q_dist > IVP_MINIMAL_TRANS_SPEED_PER_PSI_LONG*IVP_MINIMAL_TRANS_SPEED_PER_PSI_LONG) 
+			break;
+		
+		IVP_DOUBLE qrot_sum = q_world_f_core_last_psi.inline_estimate_q_diff_to( &q_world_f_core_calm_reference[1] );
+		if (qrot_sum * upper_limit_radius * upper_limit_radius > IVP_MINIMAL_ROT_SPEED_PER_PSI_LONG*IVP_MINIMAL_ROT_SPEED_PER_PSI_LONG) 
+			break;
+		
+		if (psi_time - time_of_calm_reference[1] > IVP_HAS_MOVED_LONG_TIME)
+		{
+			return  IVP_MT_CALM;	// enforce calm down after some seconds
+		}
+		return  IVP_MT_MOVING;
     }
     
     q_world_f_core_calm_reference[1].set(&q_world_f_core_last_psi);
     position_world_f_core_calm_reference[1].set( & pos_world_f_core_last_psi );
     this->time_of_calm_reference[1]= psi_time.get_time();
-
+	
     return IVP_MT_MOVING; 
 }
 

@@ -283,7 +283,7 @@ BEGIN_DATADESC( C_ClientRagdoll )
 
 END_DATADESC()
 
-C_ClientRagdoll::C_ClientRagdoll( bool bRestoring )
+C_ClientRagdoll::C_ClientRagdoll( bool bRestoring, bool fullInit )
 {
 	m_iCurrentFriction = 0;
 	m_iFrictionAnimState = RAGDOLL_FRICTION_NONE;
@@ -381,7 +381,7 @@ void C_ClientRagdoll::OnRestore( void )
 	RagdollMoved();
 }
 
-void C_ClientRagdoll::ImpactTrace( trace_t *pTrace, int iDamageType, const char *pCustomImpactName )
+void C_ClientRagdoll::ImpactTrace( trace_t *pTrace, float flDamage, int iDamageType, const char *pCustomImpactName )
 {
 	VPROF( "C_ClientRagdoll::ImpactTrace" );
 
@@ -682,7 +682,7 @@ C_BaseAnimating::C_BaseAnimating() :
 
 	m_nPrevSequence = -1;
 	m_nRestoreSequence = -1;
-	m_pRagdoll		= NULL;
+	m_pRagdoll		= NULL; Q_memset( &m_mdlDetailFx, 0, sizeof( m_mdlDetailFx ) );
 	m_builtRagdoll = false;
 	m_hitboxBoneCacheHandle = 0;
 	int i;
@@ -737,7 +737,7 @@ C_BaseAnimating::C_BaseAnimating() :
 
 	m_bDynamicModelAllowed = false;
 	m_bDynamicModelPending = false;
-	m_bResetSequenceInfoOnLoad = false;
+	m_bResetSequenceInfoOnLoad = false; m_bModelEffectsInitialized = false;
 
 	Q_memset(&m_mouth, 0, sizeof(m_mouth));
 	m_flCycle = 0;
@@ -1253,8 +1253,33 @@ int C_BaseAnimating::GetHitboxBone( int hitboxIndex )
 //-----------------------------------------------------------------------------
 void C_BaseAnimating::InitModelEffects( void )
 {
+	m_bModelEffectsInitialized = true;
 	m_bInitModelEffects = true;
 	TermRopes();
+	ParticleProp()->StopParticlesInvolving( this );
+	m_bUnknownA00 = false;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Model effects only run while the entity draws
+//-----------------------------------------------------------------------------
+void C_BaseAnimating::UpdateVisibility()
+{
+	BaseClass::UpdateVisibility();
+
+	if ( ShouldDraw() )
+	{
+		if ( !m_bModelEffectsInitialized )
+		{
+			InitModelEffects();
+		}
+	}
+	else if ( m_bUnknownA00 )
+	{
+		ParticleProp()->StopParticlesInvolving( this );
+		m_bUnknownA00 = false;
+		m_bModelEffectsInitialized = false;
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -6523,4 +6548,19 @@ void C_BaseAnimating::MoveBoneAttachments( C_BaseAnimating* attachTarget )
 			m_BoneAttachments.Remove(0);
 		}
 	}
+}
+
+C_ClientRagdoll *C_BaseAnimating::UnknownVirtual264( void )
+{
+	return NULL;
+}
+
+void C_BaseAnimating::UnknownVirtual271( int nOldSequence, int nNewSequence )
+{
+}
+
+bool C_ClientRagdoll::SetClientRagdollParams( const SClientRagdollParams &params )
+{
+	m_gibParams = params;
+	return true;
 }

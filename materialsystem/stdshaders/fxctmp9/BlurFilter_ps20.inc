@@ -31,3 +31,18 @@ public:
 	}
 };
 #define shaderDynamicTest_blurfilter_ps20 0
+static const ShaderComboSemantics_t BlurFilter_ps20_combos =
+{
+	"BlurFilter_ps20", NULL, 0, NULL, 0 
+};
+
+class ConstructMe_BlurFilter_ps20
+{
+public:
+	ConstructMe_BlurFilter_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &BlurFilter_ps20_combos );
+	}
+};
+
+static ConstructMe_BlurFilter_ps20 s_ConstructMe_BlurFilter_ps20;

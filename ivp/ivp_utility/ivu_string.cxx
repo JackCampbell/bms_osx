@@ -157,7 +157,7 @@ int P_String::string_cmp(const char *str,const char *search,IVP_BOOL upper_case)
 				if (i > 250) break;
 			}
 			if (*p2 != '*' ) {
-				p1 += strlen((char *)p1)-i;	/* check the end of the string */
+				p1 += p_strlen((char *)p1)-i;	/* check the end of the string */
 				if (p1 < str) return -1;	/* neither less or greater */
 				p2 -= i;
 			}else{

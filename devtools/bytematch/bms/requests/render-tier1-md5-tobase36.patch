@@ -1,0 +1,14 @@
+diff --git a/public/tier1/checksum_md5.h b/public/tier1/checksum_md5.h
+index e7cf7ec9..0a79c75d 100644
+--- a/public/tier1/checksum_md5.h
++++ b/public/tier1/checksum_md5.h
+@@ -38,6 +38,9 @@ void MD5Init( MD5Context_t *context );
+ void MD5Update( MD5Context_t *context, unsigned char const *buf, unsigned int len );
+ void MD5Final( unsigned char digest[ MD5_DIGEST_LENGTH ], MD5Context_t *context );
+ 
++// Black Mesa: digest as a base-36 string (libtogl shader cache key; every module links it)
++void MD5_ToBase36( const unsigned char *pDigest, char *pszOut );
++
+ char *MD5_Print(unsigned char *digest, int hashlen );
+ 
+ /// Convenience wrapper to calculate the MD5 for a buffer, all in one step, without

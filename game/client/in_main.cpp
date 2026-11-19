@@ -110,6 +110,8 @@ state bit 2 is edge triggered on the down to up transition
 */
 
 kbutton_t	in_speed;
+kbutton_t	in_quickfrag;
+kbutton_t	in_quicktripmine;
 kbutton_t	in_walk;
 kbutton_t	in_jlook;
 kbutton_t	in_strafe;
@@ -463,6 +465,10 @@ void IN_WalkDown( const CCommand &args ) {KeyDown(&in_walk, args[1] );}
 void IN_WalkUp( const CCommand &args ) {KeyUp(&in_walk, args[1] );}
 void IN_SpeedDown( const CCommand &args ) {KeyDown(&in_speed, args[1] );}
 void IN_SpeedUp( const CCommand &args ) {KeyUp(&in_speed, args[1] );}
+void IN_QuickFragDown( const CCommand &args ) {KeyDown(&in_quickfrag, args[1] );}
+void IN_QuickFragUp( const CCommand &args ) {KeyUp(&in_quickfrag, args[1] );}
+void IN_QuickTripmineDown( const CCommand &args ) {KeyDown(&in_quicktripmine, args[1] );}
+void IN_QuickTripmineUp( const CCommand &args ) {KeyUp(&in_quicktripmine, args[1] );}
 void IN_StrafeDown( const CCommand &args ) {KeyDown(&in_strafe, args[1] );}
 void IN_StrafeUp( const CCommand &args ) {KeyUp(&in_strafe, args[1] );}
 void IN_Attack2Down( const CCommand &args ) { KeyDown(&in_attack2, args[1] );}
@@ -1449,6 +1455,8 @@ int CInput::GetButtonBits( int bResetState )
 	int bits = 0;
 
 	CalcButtonBits( bits, IN_SPEED, s_ClearInputState, &in_speed, bResetState );
+	CalcButtonBits( bits, IN_QUICKFRAG, s_ClearInputState, &in_quickfrag, bResetState );
+	CalcButtonBits( bits, IN_QUICKTRIPMINE, s_ClearInputState, &in_quicktripmine, bResetState );
 	CalcButtonBits( bits, IN_WALK, s_ClearInputState, &in_walk, bResetState );
 	CalcButtonBits( bits, IN_ATTACK, s_ClearInputState, &in_attack, bResetState );
 	CalcButtonBits( bits, IN_DUCK, s_ClearInputState, &in_duck, bResetState );
@@ -1585,6 +1593,10 @@ static ConCommand startmoveright("+moveright", IN_MoverightDown);
 static ConCommand endmoveright("-moveright", IN_MoverightUp);
 static ConCommand startspeed("+speed", IN_SpeedDown);
 static ConCommand endspeed("-speed", IN_SpeedUp);
+static ConCommand startquickfrag("+quickfrag", IN_QuickFragDown);
+static ConCommand endquickfrag("-quickfrag", IN_QuickFragUp);
+static ConCommand startquicktripmine("+quicktripmine", IN_QuickTripmineDown);
+static ConCommand endquicktripmine("-quicktripmine", IN_QuickTripmineUp);
 static ConCommand startwalk("+walk", IN_WalkDown);
 static ConCommand endwalk("-walk", IN_WalkUp);
 static ConCommand startattack("+attack", IN_AttackDown);

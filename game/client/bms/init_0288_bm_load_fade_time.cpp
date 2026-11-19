@@ -1,0 +1,201 @@
+//========= Copyright Valve Corporation, All rights reserved. ============//
+//
+// Purpose: Black Mesa map loading panel
+//
+//=============================================================================//
+
+#include "cbase.h"
+#include "bms_loadfadepanel.h"
+#include "filesystem.h"
+#include "utlstring.h"
+#include "vgui/ISurface.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+using namespace vgui;
+
+ConVar bm_load_fade_time( "bm_load_fade_time", "1.25" );
+ConVar bm_loading_screen_index( "bm_loading_screen_index", "0", FCVAR_HIDDEN | FCVAR_USERINFO );
+ConVar bm_loading_screen_hint_title( "bm_loading_screen_hint_title", "", FCVAR_HIDDEN );
+ConVar bm_loading_screen_hint_body( "bm_loading_screen_hint_body", "", FCVAR_HIDDEN );
+
+float GetLoadFadeTime()
+{
+	return bm_load_fade_time.GetFloat();
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+CBlackMesaLoadFadePanel::CBlackMesaLoadFadePanel( vgui::Panel *pParent, const char *pName, const char *pResFile ) : Frame( pParent, pName )
+{
+	SetScheme( "ClientScheme" );
+	SetDeleteSelfOnClose( true );
+
+	int wide, tall;
+	surface()->GetScreenSize( wide, tall );
+	SetSize( wide, tall );
+	SetTitle( "", true );
+
+	m_pHeaderPanel = new Panel( this, "BlackMesaHeaderPanel" );
+	m_pFooterPanel = new Panel( this, "BlackMesaFooterPanel" );
+	m_pLogo = new ImagePanel( this, "BlackMesaLogo" );
+	m_pMapImage = new ImagePanel( this, "BlackMesaLoadingDialogMapImage" );
+	m_pMapNameLabel = new Label( this, "BlackMesaFooterMapNameLabel", "N/A" );
+	m_pPlayerCountLabel = new Label( this, "BlackMesaFooterMapPlayerCountLabel", "N/A" );
+	m_pMapDescriptionLabel = new Label( this, "BlackMesaFooterMapDescriptionLabel", "N/A" );
+	m_pTipHeaderLabel = new Label( this, "BlackMesaFooterTipHeaderLabel", "N/A" );
+	m_pTipDescriptionLabel = new Label( this, "BlackMesaFooterTipDescriptionLabel", "N/A" );
+	m_pProgress = new ProgressBar( this, "Progress" );
+	m_pInfoLabel = new Label( this, "InfoLabel", "#LoadingProgress_SignonData" );
+	m_pCancelButton = new Button( this, "CancelButton", "#GameUI_Cancel" );
+	m_pGametypeLabel = new Label( this, "BlackMesaGametypeLabel", "" );
+
+	SetMinimizeButtonVisible( false );
+	SetMaximizeButtonVisible( false );
+	SetCloseButtonVisible( false );
+	SetSizeable( false );
+	SetMoveable( false );
+	SetProportional( true );
+	SetTitleBarVisible( false );
+	SetPaintBackgroundEnabled( false );
+
+	m_pInfoLabel->SetBounds( 20, 32, 392, 24 );
+	m_pProgress->SetBounds( 20, 64, 300, 24 );
+	m_pCancelButton->SetBounds( 330, 64, 72, 24 );
+
+	LoadControlSettings( pResFile );
+
+	m_pProgress->SetProgress( 1.0f );
+
+	m_bHasMapInfo = false;
+	m_bFirstUpdate = true;
+}
+
+const char *CBlackMesaLoadFadePanel::GetRandomKeyName( KeyValues *pKV )
+{
+	if ( !pKV )
+		return NULL;
+
+	CUtlVector< const char * > names;
+	for ( KeyValues *pSub = pKV->GetFirstSubKey(); pSub; pSub = pSub->GetNextKey() )
+		names.AddToTail( pSub->GetName() );
+
+	return names[ RandomInt( 0, names.Count() - 1 ) ];
+}
+
+void CBlackMesaLoadFadePanel::LoadMapInfo( const char *pszMapName )
+{
+	m_bHasMapInfo = false;
+	if ( !pszMapName )
+		return;
+
+	KeyValues *pKV = new KeyValues( "LoadingScreenData" );
+	InvalidateLayout( true, true );
+
+	CUtlString strFile = CUtlString( "" ) + "maps/" + pszMapName + ".txt";
+	if ( pKV && pKV->LoadFromFile( g_pFullFileSystem, strFile.Get(), NULL, true ) )
+	{
+		DevMsg( 1, "[GAMEUI]: Loading map information for %s\n", pszMapName );
+		m_bHasMapInfo = true;
+
+		m_pMapNameLabel->SetText( pKV->GetString( "name", pszMapName ) );
+		m_pMapNameLabel->SetAllCaps( true );
+		m_pMapNameLabel->SetVisible( true );
+
+		m_pPlayerCountLabel->SetText( pKV->GetString( "players", "32" ) );
+		m_pPlayerCountLabel->SetVisible( true );
+
+		KeyValues *pImages = pKV->FindKey( "Images" );
+		if ( pImages )
+		{
+			KeyValues *pImage = pImages->FindKey( bm_loading_screen_index.GetString() );
+			if ( pImage )
+			{
+				const char *pszImage = pImage->GetString( NULL, "" );
+				if ( pszImage )
+				{
+					int wide, tall;
+					surface()->GetScreenSize( wide, tall );
+					float flAspect = (float)wide / (float)tall;
+					const char *pszSuffix;
+					if ( flAspect <= 1.9f && flAspect >= 1.7f )
+						pszSuffix = "_widescreen";
+					else if ( flAspect < 1.7f && flAspect >= 1.5f )
+						pszSuffix = "_widescreen_16_10";
+					else
+						pszSuffix = "";
+
+					CUtlString strImage = CUtlString( "" ) + pszImage + pszSuffix;
+					m_pMapImage->SetImage( strImage.Get() );
+					m_pMapImage->SetVisible( true );
+				}
+			}
+
+			KeyValues *pDescriptions = pKV->FindKey( "Descriptions" );
+			if ( pDescriptions )
+			{
+				KeyValues *pDescription = pDescriptions->FindKey( GetRandomKeyName( pDescriptions ) );
+				if ( pDescription )
+				{
+					const char *pszDescription = pDescription->GetString( NULL, "" );
+					if ( pszDescription )
+					{
+						m_pMapDescriptionLabel->SetText( pszDescription );
+						m_pMapDescriptionLabel->SetWrap( true );
+						m_pMapDescriptionLabel->SetVisible( true );
+					}
+				}
+			}
+		}
+
+		m_pTipHeaderLabel->SetText( bm_loading_screen_hint_title.GetString() );
+		m_pTipDescriptionLabel->SetWrap( true );
+		m_pTipHeaderLabel->SetVisible( true );
+
+		m_pTipDescriptionLabel->SetText( bm_loading_screen_hint_body.GetString() );
+		m_pTipDescriptionLabel->SetWrap( true );
+		m_pTipDescriptionLabel->SetVisible( true );
+
+		pKV->deleteThis();
+	}
+}
+
+void CBlackMesaLoadFadePanel::Update()
+{
+	if ( !m_bFirstUpdate )
+		return;
+
+	char szMapName[96];
+	V_FileBase( engine->GetLevelName(), szMapName, sizeof( szMapName ) );
+	m_flStartTime = gpGlobals->curtime;
+	LoadMapInfo( szMapName );
+
+	m_pMapImage->SetAlpha( 255 );
+	m_pProgress->SetAlpha( 255 );
+	m_pInfoLabel->SetAlpha( 255 );
+	m_pCancelButton->SetAlpha( 255 );
+	m_pTipHeaderLabel->SetAlpha( 255 );
+	m_pTipDescriptionLabel->SetAlpha( 255 );
+	m_pFooterPanel->SetAlpha( 255 );
+	m_pMapNameLabel->SetAlpha( 255 );
+	m_pPlayerCountLabel->SetAlpha( 255 );
+	m_pMapDescriptionLabel->SetAlpha( 255 );
+
+	m_pMapImage->SetVisible( m_bHasMapInfo );
+	m_pTipHeaderLabel->SetVisible( m_bHasMapInfo );
+	m_pTipDescriptionLabel->SetVisible( m_bHasMapInfo );
+	m_pMapNameLabel->SetVisible( m_bHasMapInfo );
+	m_pPlayerCountLabel->SetVisible( m_bHasMapInfo );
+	m_pMapDescriptionLabel->SetVisible( m_bHasMapInfo );
+	m_pProgress->SetVisible( true );
+	m_pInfoLabel->SetVisible( true );
+	m_pCancelButton->SetVisible( true );
+	m_pFooterPanel->SetVisible( true );
+
+	m_pGametypeLabel->SetAlpha( 0 );
+	m_pGametypeLabel->SetVisible( false );
+}
+
+static_assert( sizeof( vgui::Frame ) == 0x220, "IViewPortPanel is at +0x220 in retail" );

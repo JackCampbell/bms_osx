@@ -185,3 +185,32 @@ public:
 	}
 };
 #define shaderDynamicTest_portal_ps20b psh_forgot_to_set_dynamic_ADDSTATIC + psh_forgot_to_set_dynamic_HDRENABLED + psh_forgot_to_set_dynamic_PIXELFOGTYPE + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_portal_ps20b[3] = 
+{
+	{ "ADDSTATIC", 0, 1 },
+	{ "HDRENABLED", 0, 1 },
+	{ "PIXELFOGTYPE", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_portal_ps20b[3] = 
+{
+	{ "CONVERT_TO_SRGB", 0, 1 },
+	{ "HASALPHAMASK", 0, 1 },
+	{ "HASSTATICTEXTURE", 0, 1 },
+};
+static const ShaderComboSemantics_t portal_ps20b_combos =
+{
+	"portal_ps20b", s_DynamicComboArray_portal_ps20b, 3, s_StaticComboArray_portal_ps20b, 3 
+};
+
+class ConstructMe_portal_ps20b
+{
+public:
+	ConstructMe_portal_ps20b()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &portal_ps20b_combos );
+	}
+};
+
+static ConstructMe_portal_ps20b s_ConstructMe_portal_ps20b;

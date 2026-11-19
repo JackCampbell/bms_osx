@@ -1,0 +1,24 @@
+Request from bms-small-r2 to bms-headers: CGameTrace::worldSurfaceIndex (CS:GO).
+
+Retail vphysics_srv.so copies a CGameTrace with an extra unsigned short after physicsbone
+(CTraceSolver::DoSweep stores word [+0x4e] -> [+0x4a]), as in CS:GO's public/gametrace.h
+(9cec48a: "unsigned short worldSurfaceIndex; // Index of the msurface2_t, if applicable").
+The member takes the existing padding before m_pEnt, so sizeof and later offsets do not change.
+It replaces a blank line, so gametrace.h line numbers stay.
+Effect on vphysics_srv: +4 exact (DoSweep, SweepIVP, IsBoxIntersectingCone and one more), -1
+(simplex_t::SolveVoronoiRegion4, an inline-budget side effect in trace.o; see the lane report).
+Server, client and engine copy trace_t too and should re-measure.
+
+diff --git a/public/gametrace.h b/public/gametrace.h
+index 63ab6be5..3b5098d0 100644
+--- a/public/gametrace.h
++++ b/public/gametrace.h
+@@ -61,7 +61,7 @@ public:
+ 
+ 	int			hitgroup;				// 0 == generic, non-zero is specific body part
+ 	short		physicsbone;			// physics bone hit by trace in studio
+-
++	unsigned short	worldSurfaceIndex;	// Index of the msurface2_t, if applicable
+ #if defined( CLIENT_DLL )
+ 		C_BaseEntity *m_pEnt;
+ #else

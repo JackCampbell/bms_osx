@@ -453,10 +453,6 @@ void ApplyShadowFilterEnable( const ShadowState_t& shaderState, int stage )
 //APPLY_RENDER_STATE_FUNC( D3DRS_ZWRITEENABLE,			ZWriteEnable )
 //APPLY_RENDER_STATE_FUNC( D3DRS_COLORWRITEENABLE,		ColorWriteEnable )
 APPLY_RENDER_STATE_FUNC( D3DRS_FILLMODE,				FillMode )
-APPLY_RENDER_STATE_FUNC( D3DRS_LIGHTING,				Lighting )
-APPLY_RENDER_STATE_FUNC( D3DRS_SPECULARENABLE,			SpecularEnable )
-APPLY_RENDER_STATE_FUNC( D3DRS_DIFFUSEMATERIALSOURCE,	DiffuseMaterialSource )
-APPLY_TEXTURE_STAGE_STATE_FUNC( D3DTSS_TEXCOORDINDEX,	TexCoordIndex )
 
 
 void ApplyZWriteEnable( const ShadowState_t& shaderState, int arg )
@@ -742,99 +738,6 @@ void CTransitionTable::ApplySeparateAlphaBlend( const ShadowState_t& state )
 //-----------------------------------------------------------------------------
 // Applies alpha texture op
 //-----------------------------------------------------------------------------
-void ApplyColorTextureStage( const ShadowState_t& state, int stage )
-{
-	g_pTransitionTable->ApplyColorTextureStage( state, stage );
-}
-
-void ApplyAlphaTextureStage( const ShadowState_t& state, int stage )
-{
-	g_pTransitionTable->ApplyAlphaTextureStage( state, stage );
-}
-
-void CTransitionTable::ApplyColorTextureStage( const ShadowState_t& state, int stage )
-{
-	D3DTEXTUREOP op = state.m_TextureStage[stage].m_ColorOp;
-	int arg1 = state.m_TextureStage[stage].m_ColorArg1;
-	int arg2 = state.m_TextureStage[stage].m_ColorArg2;
-
-	if (m_CurrentState.m_TextureStage[stage].m_ColorOp != op)
-	{
-		SetTextureStageState( stage, D3DTSS_COLOROP, op );
-		m_CurrentState.m_TextureStage[stage].m_ColorOp = op;
-	}
-
-	if (op != D3DTOP_DISABLE)
-	{
-		if (m_CurrentState.m_TextureStage[stage].m_ColorArg1 != arg1)
-		{
-			SetTextureStageState( stage, D3DTSS_COLORARG1, arg1 );
-			m_CurrentState.m_TextureStage[stage].m_ColorArg1 = arg1;
-		}
-		if (m_CurrentState.m_TextureStage[stage].m_ColorArg2 != arg2)
-		{
-			SetTextureStageState( stage, D3DTSS_COLORARG2, arg2 );
-			m_CurrentState.m_TextureStage[stage].m_ColorArg2 = arg2;
-		}
-	}
-
-#ifdef DEBUG_BOARD_STATE
-	// This isn't quite true, but it's necessary for other error checking to work
-	BoardState().m_TextureStage[stage].m_ColorOp = op;
-	BoardState().m_TextureStage[stage].m_ColorArg1 = arg1;
-	BoardState().m_TextureStage[stage].m_ColorArg2 = arg2;
-#endif
-}
-
-void CTransitionTable::ApplyAlphaTextureStage( const ShadowState_t& state, int stage )
-{
-	D3DTEXTUREOP op = state.m_TextureStage[stage].m_AlphaOp;
-	int arg1 = state.m_TextureStage[stage].m_AlphaArg1;
-	int arg2 = state.m_TextureStage[stage].m_AlphaArg2;
-
-	if (m_CurrentState.m_TextureStage[stage].m_AlphaOp != op)
-	{
-		SetTextureStageState( stage, D3DTSS_ALPHAOP, op );
-		m_CurrentState.m_TextureStage[stage].m_AlphaOp = op;
-	}
-
-	if (op != D3DTOP_DISABLE)
-	{
-		if (m_CurrentState.m_TextureStage[stage].m_AlphaArg1 != arg1)
-		{
-			SetTextureStageState( stage, D3DTSS_ALPHAARG1, arg1 );
-			m_CurrentState.m_TextureStage[stage].m_AlphaArg1 = arg1;
-		}
-		if (m_CurrentState.m_TextureStage[stage].m_AlphaArg2 != arg2)
-		{
-			SetTextureStageState( stage, D3DTSS_ALPHAARG2, arg2 );
-			m_CurrentState.m_TextureStage[stage].m_AlphaArg2 = arg2;
-		}
-	}
-
-#ifdef DEBUG_BOARD_STATE
-	// This isn't quite true, but it's necessary for other error checking to work
-	BoardState().m_TextureStage[stage].m_AlphaOp = op;
-	BoardState().m_TextureStage[stage].m_AlphaArg1 = arg1;
-	BoardState().m_TextureStage[stage].m_AlphaArg2 = arg2;
-#endif
-}
-
-
-void ApplyActivateFixedFunction( const ShadowState_t& state, int stage )
-{
-	int nStageCount = HardwareConfig()->GetTextureStageCount();
-	for ( int i = 0; i < nStageCount; ++i )
-	{
-		g_pTransitionTable->ApplyColorTextureStage( state, i );
-		g_pTransitionTable->ApplyAlphaTextureStage( state, i );
-	}
-}
-
-
-//-----------------------------------------------------------------------------
-// Enables textures
-//-----------------------------------------------------------------------------
 void ApplyTextureEnable( const ShadowState_t& state, int stage )
 {
 	// This may well enable/disable textures that are already enabled/disabled
@@ -950,32 +853,24 @@ ApplyStateFunc_t s_pRenderFunctionTable[] =
 	ApplyColorWriteEnable,
 	ApplyAlphaTest,
 	ApplyFillMode,
-	ApplyLighting,
-	ApplySpecularEnable,
 	ApplySRGBWriteEnable,
 	ApplyAlphaBlend,
 	ApplySeparateAlphaBlend,
 	ApplyCullEnable,
 	ApplyVertexBlendEnable,
 	ApplyFogMode,
-	ApplyActivateFixedFunction,
 	ApplyTextureEnable,			// Enables textures on *all* stages
-	ApplyDiffuseMaterialSource,
 	ApplyDisableFogGammaCorrection,
 	ApplyAlphaToCoverage,
 };
 
 ApplyStateFunc_t s_pTextureFunctionTable[] =
 {
-	ApplyTexCoordIndex,
 	ApplySRGBReadEnable,
 	ApplyFetch4Enable,
 #ifdef DX_TO_GL_ABSTRACTION
 	ApplyShadowFilterEnable,
 #endif
-	// Fixed function states
-	ApplyColorTextureStage,
-	ApplyAlphaTextureStage,
 };
 
 
@@ -1072,59 +967,10 @@ int CTransitionTable::CreateNormalTransitions( const ShadowState_t& fromState, c
 		++numOps;
 	}
 
-	if ( bForce || (toState.m_UsingFixedFunction && !fromState.m_UsingFixedFunction) )
-	{
-		AddTransition( RENDER_STATE_ActivateFixedFunction );
-		++numOps;
-	}
-
 	if ( bForce || (toState.m_bDisableFogGammaCorrection != fromState.m_bDisableFogGammaCorrection) )
 	{
 		AddTransition( RENDER_STATE_DisableFogGammaCorrection );
 		++numOps;
-	}
-
-	int nStageCount = HardwareConfig()->GetTextureStageCount();
-	int i;
-	for ( i = 0; i < nStageCount; ++i )
-	{
-		// Special case for texture stage ops to eliminate extra transitions
-		// NOTE: If we're forcing transitions, then ActivateFixedFunction above will take care of all these transitions
-		if ( !bForce && toState.m_UsingFixedFunction && fromState.m_UsingFixedFunction )
-		{
-			const TextureStageShadowState_t& fromTexture = fromState.m_TextureStage[i];
-			const TextureStageShadowState_t& toTexture = toState.m_TextureStage[i];
-
-			bool fromEnabled = (fromTexture.m_ColorOp != D3DTOP_DISABLE);
-			bool toEnabled = (toTexture.m_ColorOp != D3DTOP_DISABLE);
-			if ( fromEnabled || toEnabled )
-			{
-				bool opDifferent = (toTexture.m_ColorOp != fromTexture.m_ColorOp);
-				bool arg1Different = (toTexture.m_ColorArg1 != fromTexture.m_ColorArg1);
-				bool arg2Different = (toTexture.m_ColorArg2 != fromTexture.m_ColorArg2);
-				if (opDifferent || arg1Different || arg2Different )
-				{
-					AddTextureTransition( TEXTURE_STATE_ColorTextureStage, i );
-					++numOps;
-				}
-			}
-
-			fromEnabled = (fromTexture.m_AlphaOp != D3DTOP_DISABLE);
-			toEnabled = (toTexture.m_AlphaOp != D3DTOP_DISABLE);
-			if ( fromEnabled || toEnabled )
-			{
-				bool opDifferent = (toTexture.m_AlphaOp != fromTexture.m_AlphaOp);
-				bool arg1Different = (toTexture.m_AlphaArg1 != fromTexture.m_AlphaArg1);
-				bool arg2Different = (toTexture.m_AlphaArg2 != fromTexture.m_AlphaArg2);
-				if (opDifferent || arg1Different || arg2Different )
-				{
-					AddTextureTransition( TEXTURE_STATE_AlphaTextureStage, i );
-					++numOps;
-				}
-			}
-		}
-
-		ADD_TEXTURE_STAGE_STATE_TRANSITION( i, TexCoordIndex );
 	}
 
 	int nSamplerCount = HardwareConfig()->GetSamplerCount();
@@ -1157,10 +1003,7 @@ void CTransitionTable::CreateTransitionTableEntry( int to, int from )
 	ADD_RENDER_STATE_TRANSITION( ZWriteEnable )
 	ADD_RENDER_STATE_TRANSITION( ColorWriteEnable )
 	ADD_RENDER_STATE_TRANSITION( FillMode )
-	ADD_RENDER_STATE_TRANSITION( Lighting )
-	ADD_RENDER_STATE_TRANSITION( SpecularEnable )
 	ADD_RENDER_STATE_TRANSITION( SRGBWriteEnable )
-	ADD_RENDER_STATE_TRANSITION( DiffuseMaterialSource )
 
 	// Some code for the non-trivial transitions
 	numOps += CreateNormalTransitions( fromState, toState, bForce );
@@ -1177,8 +1020,7 @@ void CTransitionTable::CreateTransitionTableEntry( int to, int from )
 	// This code is derived from: ADD_RENDER_STATE_TRANSITION( FogMode )
 	// If ADD_RENDER_STATE_TRANSITION ever changes, this needs to be updated!
 	// This is another reason to try to have very little fixed function in the dx8/dx9 path.
-	if( bForce || (toState.m_FogMode != fromState.m_FogMode ) || 
-	    ( toState.m_UsingFixedFunction != fromState.m_UsingFixedFunction ) )
+	if( bForce || (toState.m_FogMode != fromState.m_FogMode ) )
 	{
 		AddTransition( RENDER_STATE_FogMode );
 		++numOps;
@@ -1266,8 +1108,6 @@ bool CTransitionTable::TestShadowState( const ShadowState_t& state, const Shadow
 	PERFORM_RENDER_STATE_TRANSITION( state, ColorWriteEnable )
 	PERFORM_RENDER_STATE_TRANSITION( state, AlphaTest )
 	PERFORM_RENDER_STATE_TRANSITION( state, FillMode )
-	PERFORM_RENDER_STATE_TRANSITION( state, Lighting )
-	PERFORM_RENDER_STATE_TRANSITION( state, SpecularEnable )
 	PERFORM_RENDER_STATE_TRANSITION( state, SRGBWriteEnable )
 	PERFORM_RENDER_STATE_TRANSITION( state, AlphaBlend )
 	PERFORM_RENDER_STATE_TRANSITION( state, SeparateAlphaBlend )
@@ -1275,18 +1115,9 @@ bool CTransitionTable::TestShadowState( const ShadowState_t& state, const Shadow
 	PERFORM_RENDER_STATE_TRANSITION( state, AlphaToCoverage )
 	PERFORM_RENDER_STATE_TRANSITION( state, VertexBlendEnable )
 	PERFORM_RENDER_STATE_TRANSITION( state, FogMode )
-	PERFORM_RENDER_STATE_TRANSITION( state, ActivateFixedFunction )
 	PERFORM_RENDER_STATE_TRANSITION( state, TextureEnable )
-	PERFORM_RENDER_STATE_TRANSITION( state, DiffuseMaterialSource )
 
 	int i;
-	int nStageCount = HardwareConfig()->GetTextureStageCount();
-	for ( i = 0; i < nStageCount; ++i )
-	{
-		PERFORM_TEXTURE_STAGE_STATE_TRANSITION( state, i, ColorTextureStage );
-		PERFORM_TEXTURE_STAGE_STATE_TRANSITION( state, i, AlphaTextureStage );
-		PERFORM_TEXTURE_STAGE_STATE_TRANSITION( state, i, TexCoordIndex );
-	}
 
 	int nSamplerCount = HardwareConfig()->GetSamplerCount();
 	for ( i = 0; i < nSamplerCount; ++i )
@@ -1572,35 +1403,17 @@ void CTransitionTable::ApplyShaderState( const ShadowState_t &shadowState, const
 	VPROF("CTransitionTable::ApplyShaderState");
 	// Don't bother testing against the current state because there
 	// could well be dynamic state modifiers affecting this too....
-	if ( !shadowState.m_UsingFixedFunction )
-	{
-		// FIXME: Improve early-binding of vertex shader index
-		ShaderManager()->SetVertexShader( shaderState.m_VertexShader );
-		ShaderManager()->SetPixelShader( shaderState.m_PixelShader );
+	// FIXME: Improve early-binding of vertex shader index
+	ShaderManager()->SetVertexShader( shaderState.m_VertexShader );
+	ShaderManager()->SetPixelShader( shaderState.m_PixelShader );
 
 #ifdef DEBUG_BOARD_STATE
-		BoardShaderState().m_VertexShader = shaderState.m_VertexShader;
-		BoardShaderState().m_PixelShader = shaderState.m_PixelShader;
-		BoardShaderState().m_nStaticVshIndex = shaderState.m_nStaticVshIndex;
-		BoardShaderState().m_nStaticPshIndex = shaderState.m_nStaticPshIndex;
-#endif
-	}
-	else
-	{
-		ShaderManager()->SetVertexShader( INVALID_SHADER );
-		ShaderManager()->SetPixelShader( INVALID_SHADER );
-#if defined( _X360 )
-		// no fixed function support
-		Assert( 0 );
+	BoardShaderState().m_VertexShader = shaderState.m_VertexShader;
+	BoardShaderState().m_PixelShader = shaderState.m_PixelShader;
+	BoardShaderState().m_nStaticVshIndex = shaderState.m_nStaticVshIndex;
+	BoardShaderState().m_nStaticPshIndex = shaderState.m_nStaticPshIndex;
 #endif
 
-#ifdef DEBUG_BOARD_STATE
-		BoardShaderState().m_VertexShader = INVALID_SHADER;
-		BoardShaderState().m_PixelShader = INVALID_SHADER;
-		BoardShaderState().m_nStaticVshIndex = 0;
-		BoardShaderState().m_nStaticPshIndex = 0;
-#endif
-	}
 }
 
 //-----------------------------------------------------------------------------
@@ -1682,24 +1495,6 @@ void CTransitionTable::UseDefaultState( )
 	SetRenderStateConstMacro( D3DRS_ALPHATESTENABLE, m_CurrentState.m_AlphaTestEnable );
 	SetRenderStateConstMacro( D3DRS_ALPHAFUNC, m_CurrentState.m_AlphaFunc );
 	SetRenderStateConstMacro( D3DRS_ALPHAREF, m_CurrentState.m_AlphaRef );
-
-	int nTextureStages = ShaderAPI()->GetActualTextureStageCount();
-	for ( int i = 0; i < nTextureStages; ++i)
-	{
-		TextureStage(i).m_ColorOp = D3DTOP_DISABLE;
-		TextureStage(i).m_ColorArg1 = D3DTA_TEXTURE;
-		TextureStage(i).m_ColorArg2 = (i == 0) ? D3DTA_DIFFUSE : D3DTA_CURRENT;
-		TextureStage(i).m_AlphaOp = D3DTOP_DISABLE;
-		TextureStage(i).m_AlphaArg1 = D3DTA_TEXTURE;
-		TextureStage(i).m_AlphaArg2 = (i == 0) ? D3DTA_DIFFUSE : D3DTA_CURRENT;
-
-		SetTextureStageState( i, D3DTSS_COLOROP,	TextureStage(i).m_ColorOp );
-		SetTextureStageState( i, D3DTSS_COLORARG1,	TextureStage(i).m_ColorArg1 );
-		SetTextureStageState( i, D3DTSS_COLORARG2,	TextureStage(i).m_ColorArg2 );
-		SetTextureStageState( i, D3DTSS_ALPHAOP,	TextureStage(i).m_AlphaOp );
-		SetTextureStageState( i, D3DTSS_ALPHAARG1,	TextureStage(i).m_AlphaArg1 );
-		SetTextureStageState( i, D3DTSS_ALPHAARG2,	TextureStage(i).m_AlphaArg2 );
-	}
 
 	int nSamplerCount = ShaderAPI()->GetActualSamplerCount();
 	for ( int i = 0; i < nSamplerCount; ++i)

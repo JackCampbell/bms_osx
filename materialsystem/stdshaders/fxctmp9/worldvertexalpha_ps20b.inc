@@ -83,3 +83,24 @@ public:
 	}
 };
 #define shaderDynamicTest_worldvertexalpha_ps20b 0
+
+static const ShaderComboInformation_t s_StaticComboArray_WorldVertexAlpha_ps20b[2] = 
+{
+	{ "CONVERT_TO_SRGB", 0, 1 },
+	{ "PASS", 0, 1 },
+};
+static const ShaderComboSemantics_t WorldVertexAlpha_ps20b_combos =
+{
+	"WorldVertexAlpha_ps20b", NULL, 0, s_StaticComboArray_WorldVertexAlpha_ps20b, 2 
+};
+
+class ConstructMe_WorldVertexAlpha_ps20b
+{
+public:
+	ConstructMe_WorldVertexAlpha_ps20b()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &WorldVertexAlpha_ps20b_combos );
+	}
+};
+
+static ConstructMe_WorldVertexAlpha_ps20b s_ConstructMe_WorldVertexAlpha_ps20b;

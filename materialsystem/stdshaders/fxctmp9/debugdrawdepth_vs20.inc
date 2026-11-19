@@ -83,3 +83,24 @@ public:
 	}
 };
 #define shaderDynamicTest_debugdrawdepth_vs20 vsh_forgot_to_set_dynamic_COMPRESSED_VERTS + vsh_forgot_to_set_dynamic_SKINNING + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_DebugDrawDepth_vs20[2] = 
+{
+	{ "COMPRESSED_VERTS", 0, 1 },
+	{ "SKINNING", 0, 1 },
+};
+static const ShaderComboSemantics_t DebugDrawDepth_vs20_combos =
+{
+	"DebugDrawDepth_vs20", s_DynamicComboArray_DebugDrawDepth_vs20, 2, NULL, 0 
+};
+
+class ConstructMe_DebugDrawDepth_vs20
+{
+public:
+	ConstructMe_DebugDrawDepth_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &DebugDrawDepth_vs20_combos );
+	}
+};
+
+static ConstructMe_DebugDrawDepth_vs20 s_ConstructMe_DebugDrawDepth_vs20;
