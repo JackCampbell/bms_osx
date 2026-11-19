@@ -31,8 +31,8 @@ public:
 	virtual void Paint();
 	virtual void OnTick();
 
-	void LookAtBody( float flYaw );
-	void LookAtFace();
+	void LookAtBody( float flYaw, bool bAnimate );
+	void LookAtFace( bool bAnimate );
 	void SetCamera( const Vector &vecOffset, const QAngle &angles, float flFOV, bool bAnimate );
 
 	void SetModel( const char *pszModel, const char *pszIdleSequence, const char *pszLayerSequence );
@@ -48,6 +48,7 @@ public:
 	int FindSequence( const char *pszName );
 
 	MDLHandle_t GetMDLHandle() const { return m_RootMDL.m_MDL.GetMDL(); }
+	void SetFlexControl( int nIndex, float flValue ) { m_RootMDL.m_MDL.m_pFlexControls[nIndex] = flValue; }
 
 private:
 	virtual void PrePaint3D( IMatRenderContext *pRenderContext );

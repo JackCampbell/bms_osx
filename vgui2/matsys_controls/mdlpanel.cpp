@@ -916,3 +916,50 @@ void CMDLPanel::ClearMergeMDLs( void )
 {
 	m_aMergeMDLs.Purge();
 }
+
+//-----------------------------------------------------------------------------
+// Purpose: Body groups of the root model
+//-----------------------------------------------------------------------------
+void CMDLPanel::SetBodygroup( int iGroup, int iValue )
+{
+	studiohdr_t *pStudioHdr = m_RootMDL.m_MDL.GetStudioHdr();
+	if ( !pStudioHdr )
+		return;
+
+	if ( iGroup >= pStudioHdr->numbodyparts )
+		return;
+
+	mstudiobodyparts_t *pbodypart = pStudioHdr->pBodypart( iGroup );
+	if ( iValue >= pbodypart->nummodels )
+		return;
+
+	int iCurrent = ( m_RootMDL.m_MDL.m_nBody / pbodypart->base ) % pbodypart->nummodels;
+	m_RootMDL.m_MDL.m_nBody = ( m_RootMDL.m_MDL.m_nBody - ( iCurrent * pbodypart->base ) + ( iValue * pbodypart->base ) );
+}
+
+void CMDLPanel::ResetBodygroups()
+{
+	studiohdr_t *pStudioHdr = m_RootMDL.m_MDL.GetStudioHdr();
+	if ( !pStudioHdr )
+		return;
+
+	for ( int i = 0; i < pStudioHdr->numbodyparts; i++ )
+	{
+		SetBodygroup( i, 0 );
+	}
+}
+
+int CMDLPanel::FindBodygroupByName( const char *pszName )
+{
+	studiohdr_t *pStudioHdr = m_RootMDL.m_MDL.GetStudioHdr();
+	if ( !pStudioHdr )
+		return -1;
+
+	for ( int i = 0; i < pStudioHdr->numbodyparts; i++ )
+	{
+		if ( !V_stricmp( pszName, pStudioHdr->pBodypart( i )->pszName() ) )
+			return i;
+	}
+
+	return -1;
+}

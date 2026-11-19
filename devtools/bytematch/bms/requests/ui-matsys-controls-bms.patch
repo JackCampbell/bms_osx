@@ -1,0 +1,34 @@
+diff --git a/public/matsys_controls/colorpickerpanel.h b/public/matsys_controls/colorpickerpanel.h
+index 6b79b17b..05b72a5c 100644
+--- a/public/matsys_controls/colorpickerpanel.h
++++ b/public/matsys_controls/colorpickerpanel.h
+@@ -151,11 +151,12 @@ public:
+ 	void	SetColor( int r, int g, int b, int a );
+ 	Color	GetColor( void ) { return m_CurrentColor; }
+ 
+-private:
++protected:
+ 	MESSAGE_FUNC_PARAMS( OnPicked, "ColorPickerPicked", data );
+ 	MESSAGE_FUNC_PARAMS( OnPreview, "ColorPickerPreview", data );
+ 	MESSAGE_FUNC( OnCancelled, "ColorPickerCancel" );
+ 
++private:
+ 	void UpdateButtonColor();
+ 	Color m_CurrentColor;
+ };
+diff --git a/public/matsys_controls/mdlpanel.h b/public/matsys_controls/mdlpanel.h
+index ee1d4dbb..4333ff73 100644
+--- a/public/matsys_controls/mdlpanel.h
++++ b/public/matsys_controls/mdlpanel.h
+@@ -97,6 +97,11 @@ public:
+ 	void	RemoveMergeMDL( MDLHandle_t handle );
+ 	void	ClearMergeMDLs( void );
+ 
++	// Body groups of the root model
++	void	SetBodygroup( int iGroup, int iValue );
++	void	ResetBodygroups();
++	int		FindBodygroupByName( const char *pszName );
++
+ 	virtual void	SetupFlexWeights( void ) { return; }
+ 
+ 	// Events

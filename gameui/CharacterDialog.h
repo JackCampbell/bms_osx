@@ -71,4 +71,41 @@ private:
 	int m_nUnknown;
 };
 
+#include <vgui_controls/PropertySheet.h>
+#include "CharacterPreview.h"
+#include "datacache/imdlcache.h"
+
+inline CCharacterDialog *CCharacterSubTab::GetCharacterDialog()
+{
+	vgui::PropertySheet *pSheet = dynamic_cast< vgui::PropertySheet * >( GetParent() );
+	if ( !pSheet )
+		return NULL;
+
+	return dynamic_cast< CCharacterDialog * >( pSheet->GetParent() );
+}
+
+inline CCharacterPreview *CCharacterSubTab::GetModelPreview()
+{
+	CCharacterDialog *pDialog = GetCharacterDialog();
+	if ( !pDialog )
+		return NULL;
+
+	return pDialog->GetModelPreview();
+}
+
+inline CCharacter CCharacterSubTab::GetActiveCharacter()
+{
+	CCharacterDialog *pDialog = GetCharacterDialog();
+	return pDialog ? pDialog->GetActiveCharacter() : CCharacter();
+}
+
+inline studiohdr_t *CCharacterSubTab::GetStudioHdr()
+{
+	CCharacterPreview *pPreview = GetModelPreview();
+	if ( !pPreview )
+		return NULL;
+
+	return g_pMDLCache->GetStudioHdr( pPreview->GetMDLHandle() );
+}
+
 #endif // CHARACTERDIALOG_H

@@ -109,3 +109,14 @@ Names chosen here (`GetProportionalMode`, `m_nProportionalMode`) are ours; retai
 Retail GameUI compiles `public/CharacterFile.cpp` too, without the `cl_flex_*` ConVars. bms-ui-r2 carries
 bms-cb-world-r2's file with the ConVar block wrapped in `#if defined( CLIENT_DLL ) || defined( GAME_DLL )`.
 Details in `ui-characterfile-gameui.md`.
+
+## ui-matsys-controls-bms.patch (to bms-headers-r2)
+
+Two `public/matsys_controls` headers for Black Mesa's character dialog (GameUI):
+
+- **`CColorPickerButton`**: `OnPicked`, `OnPreview` and `OnCancelled` are protected, not private. GameUI's
+  `CCharacterColorPickerButton` overrides all three (its vtable slots 289-291) and calls
+  `BaseClass::OnPicked` / `BaseClass::OnPreview` (retail GameUI.so 0x231ac0, 0x231bf0). Layout unchanged.
+- **`CMDLPanel`**: `SetBodygroup( int, int )`, `ResetBodygroups()` and `FindBodygroupByName( const char * )`
+  on the root model (non-virtual; retail GameUI.so 0x318730, 0x3187b0, 0x318860, all three exact with the
+  bodies in `vgui2/matsys_controls/mdlpanel.cpp`). Names are ours.

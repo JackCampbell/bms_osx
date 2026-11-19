@@ -11,6 +11,11 @@
 #endif
 
 #include <vgui_controls/PropertyPage.h>
+#include "CharacterFile.h"
+
+class CCharacterDialog;
+class CCharacterPreview;
+struct studiohdr_t;
 
 class CCharacterSubTab : public vgui::PropertyPage
 {
@@ -19,8 +24,15 @@ class CCharacterSubTab : public vgui::PropertyPage
 public:
 	CCharacterSubTab( vgui::Panel *parent ) : BaseClass( parent, NULL ) {}
 
+	virtual bool HasUserConfigSettings() { return true; }
+
 	// Re-reads the controls from the active character
 	virtual void UpdateFromCharacter() = 0;
+
+	CCharacterDialog *GetCharacterDialog();
+	CCharacterPreview *GetModelPreview();
+	CCharacter GetActiveCharacter();
+	studiohdr_t *GetStudioHdr();
 };
 
 #endif // CHARACTERSUBTAB_H

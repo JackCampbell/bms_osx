@@ -28,10 +28,17 @@ using namespace vgui;
 class CCameraTween
 {
 public:
-	CCameraTween( CPotteryWheelPanel *pPanel ) :
-		m_vecStartOffset( 0, 0, 0 ), m_vecEndOffset( 0, 0, 0 ), m_angStart( 0, 0, 0 ), m_angEnd( 0, 0, 0 ),
-		m_flStartFOV( 0 ), m_flEndFOV( 0 ), m_flStartTime( 0 ), m_flDuration( 0 ), m_bDone( false ), m_pPanel( pPanel )
+	CCameraTween( CPotteryWheelPanel *pPanel ) : m_pPanel( pPanel )
 	{
+		m_vecStartOffset.Init();
+		m_vecEndOffset.Init();
+		m_angStart.Init();
+		m_angEnd.Init();
+		m_flEndFOV = 0;
+		m_flStartFOV = 0;
+		m_flStartTime = 0;
+		m_flDuration = 0;
+		m_bDone = false;
 	}
 
 	void Start( const Vector &vecOffset, const QAngle &angles, int nFOV )
@@ -134,7 +141,14 @@ public:
 class CLayerFade
 {
 public:
-	CLayerFade() : m_flStartTime( 0 ), m_flDuration( 0 ), m_nSequence( 0 ), m_flWeight( 0 ), m_flTarget( 0 ) {}
+	CLayerFade()
+	{
+		m_nSequence = 0;
+		m_flTarget = 0;
+		m_flWeight = 0;
+		m_flDuration = 0;
+		m_flStartTime = 0;
+	}
 
 	void FadeTo( float flTarget, int nSequence )
 	{
@@ -179,7 +193,7 @@ void CCharacterPreview::Paint()
 //-----------------------------------------------------------------------------
 // Purpose: Frames the whole body, turned to flYaw
 //-----------------------------------------------------------------------------
-void CCharacterPreview::LookAtBody( float flYaw )
+void CCharacterPreview::LookAtBody( float flYaw, bool bAnimate )
 {
 	CStudioHdr studioHdr( g_pMDLCache->GetStudioHdr( GetMDLHandle() ), NULL );
 	if ( !studioHdr.IsValid() )
@@ -334,7 +348,7 @@ Vector CCharacterPreview::GetEyePosition()
 //-----------------------------------------------------------------------------
 // Purpose: Zooms onto the face
 //-----------------------------------------------------------------------------
-void CCharacterPreview::LookAtFace()
+void CCharacterPreview::LookAtFace( bool bAnimate )
 {
 	CStudioHdr studioHdr( g_pMDLCache->GetStudioHdr( GetMDLHandle() ), NULL );
 	if ( !studioHdr.IsValid() )
@@ -352,7 +366,7 @@ int CCharacterPreview::FindSequence( const char *pszName )
 	int nCount = studioHdr.GetNumSeq();
 	for ( int i = 0; i < nCount; i++ )
 	{
-		if ( !V_strcmp( pszName, studioHdr.pSeqdesc( i ).pszLabel() ) )
+		if ( !V_strcmp( pszName, studioHdr.pSeqdesc( i ).pszActivityName() ) )
 			return i;
 	}
 

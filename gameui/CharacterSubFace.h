@@ -12,6 +12,12 @@
 
 #include "CharacterSubTab.h"
 #include "tier1/utlmap.h"
+#include "tier1/utlstring.h"
+
+namespace vgui
+{
+	class PanelListPanel;
+}
 
 class CCharacterSubFace : public CCharacterSubTab
 {
@@ -21,12 +27,20 @@ public:
 	CCharacterSubFace( vgui::Panel *parent );
 
 	virtual void UpdateFromCharacter();
+	virtual void OnPageShow();
+	virtual void OnApplyChanges();
+	virtual void OnCommand( const char *command );
+	virtual void ApplySchemeSettings( vgui::IScheme *pScheme );
 
-	MESSAGE_FUNC_PTR( OnSliderMoved, "SliderMoved", panel );
+	MESSAGE_FUNC_PARAMS( OnSliderMoved, "SliderMoved", data );
 
 private:
-	int m_nUnknown;
-	CUtlMap< vgui::Panel *, int, unsigned short > m_Sliders;
+	void SetFlexValue( int nIndex, float flValue );
+	void UpdateSliders();
+	void CreateSliders();
+
+	vgui::PanelListPanel *m_pFlexList;
+	CUtlMap< CUtlString, int, unsigned short > m_Sliders;
 };
 
 #endif // CHARACTERSUBFACE_H
