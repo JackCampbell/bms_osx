@@ -11,8 +11,10 @@ import sys
 src, out, method, vfile = sys.argv[1:5]
 replace = '--replace' in sys.argv
 lines = open(src).read().split('\n')
-head = '\tvirtual void %s()' % method
-i = next(k for k, l in enumerate(lines) if l.startswith(head))
+import re
+hrx = re.compile(r'^\t(virtual )?[\w:*& ]+?\b%s\(' % re.escape(method))
+i = next(k for k, l in enumerate(lines) if hrx.match(l))
+head = lines[i]
 j = next(k for k in range(i + 1, len(lines)) if lines[k] == '\t}')
 body = '\n'.join(lines[i:j + 1])
 ns = {}
@@ -29,7 +31,7 @@ for key, edits in ns['VARIANTS'].items():
         open('%s_%s.cpp' % (out[:-4], key), 'w').write('\n'.join(o))
         print('%s_%s.cpp' % (out[:-4], key))
         continue
-    copies.append(b.replace(head, '\tvirtual void %s_%s()' % (method, key), 1))
+    copies.append(b.replace(head, head.replace(method + '(', '%s_%s(' % (method, key), 1), 1))
 if replace:
     sys.exit(0)
 lines[j + 1:j + 1] = ['', *'\n\n'.join(copies).split('\n')]
