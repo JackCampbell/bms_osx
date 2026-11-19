@@ -53,3 +53,12 @@ Patches in this directory named `cb-npc1-*.patch` (shared headers; npc1 measured
 - Also for bms-cb-ai-r3: retail's `CAI_BaseFlyer::StartTask` (TASK_GET_PATH_TO_RANDOM_NODE) stores tolerance -2.0
   (`AIN_HULL_TOLERANCE`) in its `AI_NavGoal_t`, and the goal is a temporary passed straight to `SetGoal()` (the
   navigator pointer is loaded before the goal fields are filled); ours uses the 3-argument named local (tolerance -1).
+
+## For bms-server-r2: `PhysClearEntityGameFlags` (`cb-npc1-server-physclearentitygameflags.patch`)
+
+- Retail `server_srv.so` has `_Z24PhysClearEntityGameFlagsP11CBaseEntityt` (0xa1ce70, 140 bytes) right after
+  `PhysSetEntityGameFlags` (0xa1cde0, 132 bytes) in physics.cpp: the same `VPhysicsGetObjectList` loop, calling
+  `PhysClearGameFlags` (GetGameFlags, `& ~flags`, SetGameFlags). The barnacle's `LostPrey` calls it to undo the
+  `FVPHYSICS_NO_SELF_COLLISIONS` it sets on a grabbed ragdoll. The patch adds the declaration to physics.h and the
+  function after its twin; `npc_barnacle.cpp` declares it locally until then (so server.so needs the definition
+  to link). Not compiled here (physics.cpp is yours).
