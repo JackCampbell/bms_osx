@@ -12,29 +12,63 @@
 
 #include <vgui_controls/PropertyDialog.h>
 #include "studio.h"
+#include "CharacterFile.h"
+#include "CharacterSubModel.h"
 
 class CCharacterPreview;
 class CCharacterComboBox;
-class CCharacterFile;
-class CCharacterSubTab;
+class CCharacterSubFace;
 
 class CCharacterDialog : public vgui::PropertyDialog
 {
 	DECLARE_CLASS_SIMPLE( CCharacterDialog, vgui::PropertyDialog );
 
 public:
+	enum
+	{
+		UPDATE_ALL = 0,
+		UPDATE_FACE,
+		UPDATE_MODEL,
+	};
+
 	CCharacterDialog( vgui::Panel *parent );
+	~CCharacterDialog();
+
+	virtual void PerformLayout();
+	virtual void ApplySchemeSettings( vgui::IScheme *pScheme );
+	virtual void OnCancel();
+
+	void UpdateSubTabs( int nUpdate = UPDATE_ALL );
+	void OnPresetNameChanged();
+
+	CCharacterPreview *GetModelPreview();
+	CCharacterFile *GetCharacterFile();
+	CCharacter GetActiveCharacter();
+	CCharacterModel GetActiveModel();
+	CStudioHdr *GetStudioHdr();
+
+	void SaveCharacters();
+	void NewCharacter( bool bActivate );
+	void OnNewCharacter();
+	void OnDeleteCharacter();
+	void ClearPresets();
+	int GetRowForItemID( int itemID );
 
 private:
-	CCharacterPreview *m_pModelPreview;		// +0x240
-	CStudioHdr m_StudioHdr;					// +0x244
-	CCharacterComboBox *m_pPresetList;		// +0x2d4
+	void CreateModelPreview();
+	void CreateSubTabs();
+	void LoadPresets();
+	void CreateButtons();
+
+	CCharacterPreview *m_pModelPreview;
+	CStudioHdr m_StudioHdr;
+	CCharacterComboBox *m_pPresetList;
 	vgui::Button *m_pNewPresetButton;
 	vgui::Button *m_pDeletePresetButton;
-	CCharacterFile *m_pCharacterFile;		// +0x2e0
-	CCharacterSubTab *m_pSubModel;
-	CCharacterSubTab *m_pSubFace;
-	int m_nUnknown;							// +0x2ec
+	CCharacterFile *m_pCharacterFile;
+	CCharacterSubModel *m_pSubModel;
+	CCharacterSubFace *m_pSubFace;
+	int m_nUnknown;
 };
 
 #endif // CHARACTERDIALOG_H

@@ -94,6 +94,7 @@ public:
 	int		GetMergeMDLIndex( void *pProxyData );
 	int		GetMergeMDLIndex( MDLHandle_t handle );
 	CMDL	*GetMergeMDL(MDLHandle_t handle );
+	void	RemoveMergeMDL( MDLHandle_t handle );
 	void	ClearMergeMDLs( void );
 
 	virtual void	SetupFlexWeights( void ) { return; }

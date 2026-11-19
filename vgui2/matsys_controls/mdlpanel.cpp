@@ -896,6 +896,22 @@ CMDL *CMDLPanel::GetMergeMDL( MDLHandle_t handle )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+void CMDLPanel::RemoveMergeMDL( MDLHandle_t handle )
+{
+	int nMergeCount = m_aMergeMDLs.Count();
+	for ( int iMerge = 0; iMerge < nMergeCount; ++iMerge )
+	{
+		if ( m_aMergeMDLs[iMerge].m_MDL.GetMDL() == handle )
+		{
+			m_aMergeMDLs.Remove( iMerge );
+			return;
+		}
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
 void CMDLPanel::ClearMergeMDLs( void )
 {
 	m_aMergeMDLs.Purge();
