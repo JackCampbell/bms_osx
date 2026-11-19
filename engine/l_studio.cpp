@@ -1501,7 +1501,7 @@ void CModelRender::StudioSetupLighting( const DrawModelState_t &state, const Vec
 			}
 
 			lightingDecalState.CopyLocalLights( pModelInst->m_AmbientLightingState );
-			lightingDecalState.AddAllLocalLights( lightingState );
+			lightingDecalState.AddAllLocalLights( lightingState, vLightingOrigin );
 
 			Assert( lightingDecalState.numlights >= 0 && lightingDecalState.numlights <= MAXLOCALLIGHTS );
 		}
@@ -2876,8 +2876,7 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
 		modelList[i].maxArea = 1.0f;
 		modelList[i].lodStart = lodStart;
 		modelList[i].lodCount = modelList[i].pStudioHWData ? modelList[i].pStudioHWData->m_NumLODs : 0;
-		bool bBumpMapped = (flags & MODELFLAG_STUDIOHDR_USES_BUMPMAPPING) != 0;
-		modelList[i].bStaticLighting = (( modelList[i].pStudioHdr->flags & STUDIOHDR_FLAGS_STATIC_PROP ) != 0) && !bBumpMapped;
+		modelList[i].bStaticLighting = (( modelList[i].pStudioHdr->flags & STUDIOHDR_FLAGS_STATIC_PROP ) != 0) && r_bakedvertexlit.GetBool();
 		modelList[i].bVertexLit = ( flags & MODELFLAG_VERTEXLIT ) != 0;
 		modelList[i].bNeedsCubemap = ( flags & MODELFLAG_STUDIOHDR_USES_ENV_CUBEMAP ) != 0;
 
@@ -2887,6 +2886,7 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
 	// -1 is automatic lod
 	if ( forcedLodSetting < 0 )
 	{
+		VPROF( "DrawStaticPropArrayFast (Compute LOD)" );
 		// compute the lod of each object
 		for ( int i = 0; i < objectList.Count(); i++ )
 		{
@@ -2922,14 +2922,23 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
 	// now build out the lighting states
 	if ( !bShadowDepth )
 	{
+		VPROF( "DrawStaticPropArrayFast (Build Lighting States)" );
 		for ( int i = 0; i < objectList.Count(); i++ )
 		{
 			robject_t &obj = objectList[i];
 			rmodel_t &model = modelList[obj.modelIndex];
-			bool bStaticLighting = (model.bStaticLighting && obj.instance != MODEL_INSTANCE_INVALID);
+			bool bStaticLighting = (model.bStaticLighting && obj.instance != MODEL_INSTANCE_INVALID && r_bakedvertexlit.GetBool());
 			bool bVertexLit = model.bVertexLit;
 			bool bNeedsEnvCubemap = bForceCubemap || model.bNeedsCubemap;
 			bool bHasDecals = ( m_ModelInstances[obj.instance].m_DecalHandle != STUDIORENDER_DECAL_INVALID ) ? true : false;
+			if ( obj.instance != MODEL_INSTANCE_INVALID )
+			{
+				IHandleEntity *pProp = m_ModelInstances[obj.instance].m_pRenderable->GetIClientUnknown();
+				if ( bStaticLighting )
+				{
+					bStaticLighting = !StaticPropMgr()->PropHasBakedLightingDisabled( pProp );
+				}
+			}
 			LightingState_t *pDecalLightState = NULL;
 			if ( bHasDecals )
 			{
@@ -3030,7 +3039,7 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
 							pDecalLightState->r_boxcolor[iCube] = m_ModelInstances[obj.instance].m_AmbientLightingState.r_boxcolor[iCube] + pState->r_boxcolor[iCube];
 						}
 						pDecalLightState->CopyLocalLights( m_ModelInstances[obj.instance].m_AmbientLightingState );
-						pDecalLightState->AddAllLocalLights( *pState );
+						pDecalLightState->AddAllLocalLights( *pState, *obj.pLightingOrigin );
 					}
 				}
 				else	// !pLightcache
@@ -3097,24 +3106,39 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
 	info.m_Decals = STUDIORENDER_DECAL_INVALID;
 	info.m_Body = 0;
 	info.m_HitboxSet = 0;
-	for ( int i = 0; i < objectList.Count(); i++ )
 	{
-		robject_t &obj = objectList[i];
-		if ( obj.lightIndex >= 0 )
-			continue;
-		rmodel_t &model = modelList[obj.modelIndex];
-		if ( obj.pEnvCubeMap )
+		VPROF( "DrawStaticPropArrayFast (Draw Nonlit)" );
+		for ( int i = 0; i < objectList.Count(); i++ )
 		{
-			pRenderContext->BindLocalCubemap( obj.pEnvCubeMap, obj.vecEnvCubemapOrigin );
-		}
+			robject_t &obj = objectList[i];
+			if ( obj.lightIndex >= 0 )
+				continue;
+			rmodel_t &model = modelList[obj.modelIndex];
+			if ( obj.pEnvCubeMap )
+			{
+				pRenderContext->BindLocalCubemap( obj.pEnvCubeMap, obj.vecEnvCubemapOrigin );
+			}
 
-		info.m_pStudioHdr = model.pStudioHdr;
-		info.m_pHardwareData = model.pStudioHWData;
-		info.m_Skin = obj.skin;
-		info.m_pClientEntity = static_cast<void*>(obj.pRenderable);
-		info.m_Lod = obj.lod;
-		info.m_pColorMeshes = obj.pColorMeshes;
-		g_pStudioRender->DrawModelStaticProp( info, *obj.pMatrix, drawFlags );
+			info.m_pStudioHdr = model.pStudioHdr;
+			info.m_pHardwareData = model.pStudioHWData;
+			info.m_Skin = obj.skin;
+			info.m_pClientEntity = static_cast<void*>(obj.pRenderable);
+			info.m_Lod = obj.lod;
+			info.m_pColorMeshes = obj.pColorMeshes;
+
+			float flColor[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
+			if ( obj.pRenderable )
+			{
+				obj.pRenderable->GetColorModulation( flColor );
+				flColor[3] = obj.pRenderable->GetColorModulationAlpha();
+			}
+			g_pStudioRender->SetColorModulation( flColor );
+
+			{
+				VPROF( "DrawStaticPropArrayFast (Call DrawModelStaticProp)" );
+				g_pStudioRender->DrawModelStaticProp( info, *obj.pMatrix, drawFlags );
+			}
+		}
 	}
 
 	// now render the vertex lit props
@@ -3125,25 +3149,45 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
 	{
 		for ( int i = 0; i < lightObjects.Count(); i++ )
 		{
+			VPROF( "DrawStaticPropArrayFast (Render VertexLit Prop)" );
 			robject_t &obj = objectList[lightObjects[i]];
 			rmodel_t &model = modelList[obj.modelIndex];
 
 			if ( obj.pEnvCubeMap )
 			{
+				VPROF( "DrawStaticPropArrayFast (BindLocalCubemap)" );
 				pRenderContext->BindLocalCubemap( obj.pEnvCubeMap, obj.vecEnvCubemapOrigin );
 			}
 
 			LightingState_t *pState = &lightStates[obj.lightIndex];
-			g_pStudioRender->SetAmbientLightColors( pState->r_boxcolor );
-			pRenderContext->SetLightingOrigin( *obj.pLightingOrigin );
-			R_SetNonAmbientLightingState( pState->numlights, pState->locallight, &nLocalLightCount, localLightDescs, true );
+			{
+				VPROF( "DrawStaticPropArrayFast (SetAmbientLightColors / Origin)" );
+				g_pStudioRender->SetAmbientLightColors( pState->r_boxcolor );
+				pRenderContext->SetLightingOrigin( *obj.pLightingOrigin );
+			}
+			{
+				VPROF( "DrawStaticPropArrayFast (R_SetNonAmbientLightingState)" );
+				R_SetNonAmbientLightingState( pState->numlights, pState->locallight, &nLocalLightCount, localLightDescs, true );
+			}
 			info.m_pStudioHdr = model.pStudioHdr;
 			info.m_pHardwareData = model.pStudioHWData;
 			info.m_Skin = obj.skin;
 			info.m_pClientEntity = static_cast<void*>(obj.pRenderable);
 			info.m_Lod = obj.lod;
 			info.m_pColorMeshes = obj.pColorMeshes;
-			g_pStudioRender->DrawModelStaticProp( info, *obj.pMatrix, drawFlags );
+
+			float flColor[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
+			if ( obj.pRenderable )
+			{
+				obj.pRenderable->GetColorModulation( flColor );
+				flColor[3] = obj.pRenderable->GetColorModulationAlpha();
+			}
+			g_pStudioRender->SetColorModulation( flColor );
+
+			{
+				VPROF( "DrawStaticPropArrayFast (DrawModelStaticProp)" );
+				g_pStudioRender->DrawModelStaticProp( info, *obj.pMatrix, drawFlags );
+			}
 		}
 	}
 
@@ -3152,6 +3196,7 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
 		drawFlags = STUDIORENDER_DRAW_ENTIRE_MODEL;
 		for ( int i = 0; i < shadowObjects.Count(); i++ )
 		{
+			VPROF( "DrawStaticPropArrayFast (Render Shadow Objects)" );
 			// draw just the shadows!
 			robject_t &obj = objectList[shadowObjects[i]];
 			rmodel_t &model = modelList[obj.modelIndex];
@@ -3170,6 +3215,7 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
 
 	for ( int i = 0; i < decalObjects.Count(); i++ )
 	{
+		VPROF( "DrawStaticPropArrayFast (Render Decals)" );
 		// draw just the decals!
 		robject_t &obj = objectList[decalObjects[i].objectIndex];
 		rmodel_t &model = modelList[obj.modelIndex];
