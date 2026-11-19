@@ -26,9 +26,8 @@ public:
 	DECLARE_CLASS( CItem_AmmoCrate, CBaseAnimating );
 	DECLARE_DATADESC();
 
-	CItem_AmmoCrate() : m_bCanMove( false ), m_nAmmoIndex( -1 )
+	CItem_AmmoCrate() : m_bCanMove( false ), m_nAmmoIndex( -1 ), m_iszAmmoType( NULL_STRING )
 	{
-		m_iszAmmoType = NULL_STRING;
 	}
 
 	bool CreateVPhysics( void )
