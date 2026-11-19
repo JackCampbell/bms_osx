@@ -2,3 +2,5 @@
 ccl-npc-weapons-baseprojectile-ctor-dtor.patch
 ccl-npc-weapons-particlecollection-simtime.patch
 ccl-world-a-particleprop-create-matoffset.patch
+ccl-npc-weapons-particleprop-addcontrolpoint-matoffset.patch
+ccl-npc-weapons-baseanimating-mdldetailfx-methods.patch
