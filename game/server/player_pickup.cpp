@@ -7,6 +7,7 @@
 //=============================================================================//
 #include "cbase.h"
 #include "player_pickup.h"
+#include "props.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -27,6 +28,39 @@ void Pickup_ForcePlayerToDropThisObject( CBaseEntity *pTarget )
 		CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
 		pPlayer->ForceDropOfCarriedPhysObjects( pTarget );
 	}
+}
+
+bool IsPlayerHoldingItem( CBaseEntity *pEntity )
+{
+	if ( pEntity == NULL )
+		return false;
+
+	IPhysicsObject *pPhysics = pEntity->VPhysicsGetObject();
+	if ( pPhysics == NULL )
+		return false;
+
+	return ( pPhysics->GetGameFlags() & FVPHYSICS_PLAYER_HELD ) != 0;
+}
+
+bool BreakOrDropPlayerHeldItem( CBaseEntity *pAttacker, CBaseEntity *pEntity, CTakeDamageInfo *pInfo, float flDamage )
+{
+	if ( !IsPlayerHoldingItem( pEntity ) )
+		return false;
+
+	bool bBreak = ( pInfo != NULL || flDamage > 0.0f );
+	if ( bBreak && pEntity->m_takedamage == DAMAGE_YES )
+	{
+		CBreakableProp *pProp = dynamic_cast< CBreakableProp * >( pEntity );
+		if ( pProp )
+		{
+			CTakeDamageInfo info = pInfo ? *pInfo : CTakeDamageInfo( pAttacker, pAttacker, flDamage, DMG_CLUB );
+			pProp->Break( pAttacker, info );
+			return bBreak;
+		}
+	}
+
+	Pickup_ForcePlayerToDropThisObject( pEntity );
+	return true;
 }
 
 

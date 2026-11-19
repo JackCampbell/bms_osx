@@ -183,6 +183,7 @@ void PhysSetMassCenterOverride( masscenteroverride_t &override );
 void PhysGetMassCenterOverride( CBaseEntity *pEntity, vcollide_t *pCollide, solid_t &solidOut );
 float PhysGetEntityMass( CBaseEntity *pEntity );
 void PhysSetEntityGameFlags( CBaseEntity *pEntity, unsigned short flags );
+void PhysClearEntityGameFlags( CBaseEntity *pEntity, unsigned short flags );
 
 void DebugDrawContactPoints(IPhysicsObject *pPhysics);
 

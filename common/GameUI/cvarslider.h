@@ -27,6 +27,7 @@ public:
 	void			SetupSlider( float minValue, float maxValue, const char *cvarname, bool bAllowOutOfRange );
 
 	void			SetCVarName( char const *cvarname );
+	const char		*GetCVarName() const { return m_szCvarName; }
 	void			SetMinMaxValues( float minValue, float maxValue, bool bSetTickdisplay = true );
 	void			SetTickColor( Color color );
 

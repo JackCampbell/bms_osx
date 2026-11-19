@@ -82,6 +82,9 @@
 #include "weapon_physcannon.h"
 #endif
 
+#include "autoaimsystem.h"
+#include "player_pickup.h"
+
 ConVar autoaim_max_dist( "autoaim_max_dist", "2160" ); // 2160 = 180 feet
 ConVar autoaim_max_deflect( "autoaim_max_deflect", "0.99" );
 
@@ -105,13 +108,6 @@ static ConVar old_armor( "player_old_armor", "0" );
 static ConVar physicsshadowupdate_render( "physicsshadowupdate_render", "0" );
 bool IsInCommentaryMode( void );
 bool IsListeningToCommentary( void );
-
-#if !defined( CSTRIKE_DLL )
-ConVar cl_sidespeed( "cl_sidespeed", "450", FCVAR_REPLICATED | FCVAR_CHEAT );
-ConVar cl_upspeed( "cl_upspeed", "320", FCVAR_REPLICATED | FCVAR_CHEAT );
-ConVar cl_forwardspeed( "cl_forwardspeed", "450", FCVAR_REPLICATED | FCVAR_CHEAT );
-ConVar cl_backspeed( "cl_backspeed", "450", FCVAR_REPLICATED | FCVAR_CHEAT );
-#endif // CSTRIKE_DLL
 
 // This is declared in the engine, too
 ConVar	sv_noclipduringpause( "sv_noclipduringpause", "0", FCVAR_REPLICATED | FCVAR_CHEAT, "If cheats are enabled, then you can noclip with the game paused (for doing screenshots, etc.)." );
@@ -177,7 +173,7 @@ extern void AddMultiDamage( const CTakeDamageInfo &info, CBaseEntity *pEntity );
 //#define MAX_SAFE_FALL_UNITS			( PLAYER_MAX_SAFE_FALL_DIST * 12 )
 
 // player damage adjusters
-ConVar	sk_player_head( "sk_player_head","2" );
+ConVar	sk_player_head( "sk_player_head","3" );
 ConVar	sk_player_chest( "sk_player_chest","1" );
 ConVar	sk_player_stomach( "sk_player_stomach","1" );
 ConVar	sk_player_arm( "sk_player_arm","1" );
@@ -190,6 +186,8 @@ ConVar  sv_player_net_suppress_usercommands( "sv_player_net_suppress_usercommand
 ConVar  sv_player_display_usercommand_errors( "sv_player_display_usercommand_errors", "0", FCVAR_CHEAT, "1 = Display warning when command values are out-of-range. 2 = Spew invalid ranges." );
 
 ConVar  player_debug_print_damage( "player_debug_print_damage", "0", FCVAR_CHEAT, "When true, print amount and type of all damage received by player to console." );
+
+ConVar	cl_autoweaponpickup( "cl_autoweaponpickup", "1", FCVAR_ARCHIVE );
 
 
 void CC_GiveCurrentAmmo( void )
@@ -873,6 +871,14 @@ int CBasePlayer::TakeHealth( float flHealth, int bitsDamageType )
 	{
 		int bitsDmgTimeBased = g_pGameRules->Damage_GetTimeBased();
 		m_bitsDamageType &= ~( bitsDamageType & ~bitsDmgTimeBased );
+	}
+
+	if ( GetHealth() < GetMaxHealth() )
+	{
+		CSingleUserRecipientFilter user( this );
+		user.MakeReliable();
+		UserMessageBegin( user, "TakeHealth" );
+		MessageEnd();
 	}
 
 	// I disabled reporting history into the dbghist because it was super spammy.
@@ -1754,7 +1760,7 @@ void CBasePlayer::Event_Dying( const CTakeDamageInfo& info )
 {
 	// NOT GIBBED, RUN THIS CODE
 
-	DeathSound( info );
+
 
 	// The dead body rolls out of the vehicle.
 	if ( IsInAVehicle() )
@@ -3696,13 +3702,22 @@ void CBasePlayer::PlayerRunCommand(CUserCmd *ucmd, IMoveHelper *moveHelper)
 		ucmd->impulse = 0;
 		VectorCopy ( pl.v_angle, ucmd->viewangles );
 	}
-	else
+	else if ( m_bDuckEnabled )
 	{
+		bool bToggleDuck = V_atoi( engine->GetClientConVarValue( entindex(), "cl_toggle_duck" ) ) != 0;
+		bool bDuckPressed = false;
+		if ( bToggleDuck )
+		{
+			bool bDuck = ( ucmd->buttons & IN_DUCK ) != 0;
+			bDuckPressed = bDuck && !m_Local.m_bDuckButtonHeld;
+			m_Local.m_bDuckButtonHeld = bDuck;
+		}
+
 		// Force a duck if we're toggled
 		if ( GetToggledDuckState() )
 		{
 			// If this is set, we've altered our menu options and need to debounce the duck
-			if ( xc_crouch_debounce.GetBool() )
+			if ( bDuckPressed || xc_crouch_debounce.GetBool() )
 			{
 				ToggleDuck();
 				
@@ -3713,7 +3728,21 @@ void CBasePlayer::PlayerRunCommand(CUserCmd *ucmd, IMoveHelper *moveHelper)
 			{
 				ucmd->buttons |= IN_DUCK;
 			}
+
+			if ( GetToggledDuckState() && !bToggleDuck )
+			{
+				m_bDuckToggled = false;
+			}
 		}
+		else if ( bDuckPressed )
+		{
+			m_bDuckToggled = true;
+		}
+	}
+	else
+	{
+		ucmd->buttons &= ~IN_DUCK;
+		m_bDuckToggled = false;
 	}
 	
 	PlayerMove()->RunCommand(this, ucmd, moveHelper);
@@ -3968,7 +3997,7 @@ void CBasePlayer::CheckTimeBasedDamage()
 		return;
 
 	// only check for time based damage approx. every 2 seconds
-	if ( abs( gpGlobals->curtime - m_tbdPrev ) < 2.0 )
+	if ( fabs( gpGlobals->curtime - m_tbdPrev ) < 2.0 )
 		return;
 	
 	m_tbdPrev = gpGlobals->curtime;
@@ -5062,7 +5091,7 @@ void CBasePlayer::Activate( void )
 {
 	BaseClass::Activate();
 
-	AimTarget_ForceRepopulateList();
+	AutoAimSystem()->Repopulate();
 
 	RumbleEffect( RUMBLE_STOP_ALL, 0, RUMBLE_FLAGS_NONE );
 
@@ -5082,7 +5111,6 @@ void CBasePlayer::Precache( void )
 	PrecacheScriptSound( "Player.SonicDamage" );
 	PrecacheScriptSound( "Player.DrownStart" );
 	PrecacheScriptSound( "Player.DrownContinue" );
-	PrecacheScriptSound( "Player.Wade" );
 	PrecacheScriptSound( "Player.AmbientUnderWater" );
 	enginesound->PrecacheSentenceGroup( "HEV" );
 
@@ -5238,6 +5266,24 @@ void CBasePlayer::OnRestore( void )
 {
 	BaseClass::OnRestore();
 
+	SetViewEntity( m_hViewEntity, m_bShouldDrawPlayerWhileUsingViewEntity );
+	SetDefaultFOV(m_iDefaultFOV);		// force this to reset if zero
+
+	int nFlags = GetFlags();
+	if ( nFlags & FL_ATCONTROLS )
+	{
+		int nDucking = nFlags & FL_DUCKING;
+		RemoveFlag( FL_DUCKING );
+		RemoveFlag( FL_ONGROUND );
+		RemoveFlag( FL_ANIMDUCKING );
+		int nShiftedFlags = GetFlags() << 1;
+		ClearFlags();
+		AddFlag( nShiftedFlags );
+		if ( nFlags & FL_ONGROUND )
+			AddFlag( FL_ONGROUND );
+		if ( nDucking )
+			AddFlag( FL_DUCKING );
+	}
 
 	SetViewEntity( m_hViewEntity );
 	SetDefaultFOV(m_iDefaultFOV);		// force this to reset if zero
@@ -5246,6 +5292,12 @@ void CBasePlayer::OnRestore( void )
 	m_nVehicleViewSavedFrame = 0;
 
 	m_nBodyPitchPoseParam = LookupPoseParameter( "body_pitch" );
+	m_iTrain |= TRAIN_NEW;
+
+	if ( gpGlobals->eLoadType == MapLoad_Transition )
+	{
+		m_bDuckEnabled = true;
+	}
 }
 
 /* void CBasePlayer::SetTeamName( const char *pTeamName )
@@ -5266,6 +5318,11 @@ void CBasePlayer::IncrementArmorValue( int nCount, int nMaxValue )
 		if (m_ArmorValue > nMaxValue)
 			m_ArmorValue = nMaxValue;
 	}
+
+	CSingleUserRecipientFilter user( this );
+	user.MakeReliable();
+	UserMessageBegin( user, "TakeArmor" );
+	MessageEnd();
 }
 
 // used by the physics gun and game physics... is there a better interface?
@@ -5575,59 +5632,6 @@ void CBasePlayer::LeaveVehicle( const Vector &vecExitPoint, const QAngle &vecExi
 //==============================================
 // !!!UNDONE:ultra temporary SprayCan entity to apply
 // decal frame at a time. For PreAlpha CD
-//==============================================
-class CSprayCan : public CPointEntity
-{
-public:
-	DECLARE_CLASS( CSprayCan, CPointEntity );
-
-	void	Spawn ( CBasePlayer *pOwner );
-	void	Think( void );
-
-	virtual void Precache();
-
-	virtual int	ObjectCaps( void ) { return FCAP_DONT_SAVE; }
-};
-
-LINK_ENTITY_TO_CLASS( spraycan, CSprayCan );
-
-void CSprayCan::Spawn ( CBasePlayer *pOwner )
-{
-	SetLocalOrigin( pOwner->WorldSpaceCenter() + Vector ( 0 , 0 , 32 ) );
-	SetLocalAngles( pOwner->EyeAngles() );
-	SetOwnerEntity( pOwner );
-	SetNextThink( gpGlobals->curtime );
-	EmitSound( "SprayCan.Paint" );
-}
-
-void CSprayCan::Precache()
-{
-	BaseClass::Precache();
-
-	PrecacheScriptSound( "SprayCan.Paint" );
-}
-
-void CSprayCan::Think( void )
-{
-	CBasePlayer *pPlayer = ToBasePlayer( GetOwnerEntity() );
-	if ( pPlayer )
-	{
-       	int playernum = pPlayer->entindex();
-		
-		Vector forward;
-		trace_t	tr;	
-
-		AngleVectors( GetAbsAngles(), &forward );
-		UTIL_TraceLine ( GetAbsOrigin(), GetAbsOrigin() + forward * 128, 
-			MASK_SOLID_BRUSHONLY, pPlayer, COLLISION_GROUP_NONE, & tr);
-
-		UTIL_PlayerDecalTrace( &tr, playernum );
-	}
-	
-	// Just painted last custom frame.
-	UTIL_Remove( this );
-}
-
 class	CBloodSplat : public CPointEntity
 {
 public:
@@ -5919,50 +5923,6 @@ void CBasePlayer::ImpulseCommands( )
 		}
 		break;
 
-	case	201:// paint decal
-		
-		if ( gpGlobals->curtime < m_flNextDecalTime )
-		{
-			// too early!
-			break;
-		}
-
-		{
-			Vector forward;
-			EyeVectors( &forward );
-			UTIL_TraceLine ( EyePosition(), 
-				EyePosition() + forward * 128, 
-				MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, & tr);
-		}
-
-		if ( tr.fraction != 1.0 )
-		{// line hit something, so paint a decal
-			m_flNextDecalTime = gpGlobals->curtime + decalfrequency.GetFloat();
-			CSprayCan *pCan = CREATE_UNSAVED_ENTITY( CSprayCan, "spraycan" );
-			pCan->Spawn( this );
-
-#ifdef CSTRIKE_DLL
-			//=============================================================================
-			// HPE_BEGIN:
-			// [pfreese] Fire off a game event - the Counter-Strike stats manager listens
-			// to these achievements for one of the CS achievements.
-			//=============================================================================
-			
-			IGameEvent * event = gameeventmanager->CreateEvent( "player_decal" );
-			if ( event )
-			{
-				event->SetInt("userid", GetUserID() );
-				gameeventmanager->FireEvent( event );
-			}
-
-			//=============================================================================
-			// HPE_END
-			//=============================================================================
-#endif			
-		}
-
-		break;
-
 	case	202:// player jungle sound 
 		if ( gpGlobals->curtime < m_flNextDecalTime )
 		{
@@ -5987,44 +5947,6 @@ void CBasePlayer::ImpulseCommands( )
 	m_nImpulse = 0;
 }
 
-#ifdef HL2_EPISODIC
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-static void CreateJalopy( CBasePlayer *pPlayer )
-{
-	// Cheat to create a jeep in front of the player
-	Vector vecForward;
-	AngleVectors( pPlayer->EyeAngles(), &vecForward );
-	CBaseEntity *pJeep = (CBaseEntity *)CreateEntityByName( "prop_vehicle_jeep" );
-	if ( pJeep )
-	{
-		Vector vecOrigin = pPlayer->GetAbsOrigin() + vecForward * 256 + Vector(0,0,64);
-		QAngle vecAngles( 0, pPlayer->GetAbsAngles().y - 90, 0 );
-		pJeep->SetAbsOrigin( vecOrigin );
-		pJeep->SetAbsAngles( vecAngles );
-		pJeep->KeyValue( "model", "models/vehicle.mdl" );
-		pJeep->KeyValue( "solid", "6" );
-		pJeep->KeyValue( "targetname", "jeep" );
-		pJeep->KeyValue( "vehiclescript", "scripts/vehicles/jalopy.txt" );
-		DispatchSpawn( pJeep );
-		pJeep->Activate();
-		pJeep->Teleport( &vecOrigin, &vecAngles, NULL );
-	}
-}
-
-void CC_CH_CreateJalopy( void )
-{
-	CBasePlayer *pPlayer = UTIL_GetCommandClient();
-	if ( !pPlayer )
-		return;
-	CreateJalopy( pPlayer );
-}
-
-static ConCommand ch_createjalopy("ch_createjalopy", CC_CH_CreateJalopy, "Spawn jalopy in front of the player.", FCVAR_CHEAT);
-
-#endif // HL2_EPISODIC
 
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -6637,30 +6559,6 @@ bool CBasePlayer::BumpWeapon( CBaseCombatWeapon *pWeapon )
 		{
 			pWeapon->Holster();
 		}
-		else
-		{
-#ifdef HL2_DLL
-
-			if ( IsX360() )
-			{
-				CFmtStr hint;
-				hint.sprintf( "#valve_hint_select_%s", pWeapon->GetClassname() );
-				UTIL_HudHintText( this, hint.Access() );
-			}
-
-			// Always switch to a newly-picked up weapon
-			if ( !PlayerHasMegaPhysCannon() )
-			{
-				// If it uses clips, load it full. (this is the first time you've picked up this type of weapon)
-				if ( pWeapon->UsesClipsForAmmo1() )
-				{
-					pWeapon->m_iClip1 = pWeapon->GetMaxClip1();
-				}
-
-				Weapon_Switch( pWeapon );
-			}
-#endif
-		}
 		return true;
 	}
 }
@@ -6794,19 +6692,6 @@ void CBasePlayer::UpdateClientData( void )
 		world->SetDisplayTitle( false );
 	}
 
-	if (m_ArmorValue != m_iClientBattery)
-	{
-		m_iClientBattery = m_ArmorValue;
-
-		// send "battery" update message
-		if ( usermessages->LookupUserMessage( "Battery" ) != -1 )
-		{
-			UserMessageBegin( user, "Battery" );
-				WRITE_SHORT( (int)m_ArmorValue);
-			MessageEnd();
-		}
-	}
-
 #if 0 // BYE BYE!!
 	// Update Flashlight
 	if ((m_flFlashLightTime) && (m_flFlashLightTime <= gpGlobals->curtime))
@@ -6887,14 +6772,6 @@ void CBasePlayer::CheckTrainUpdate( void )
 {
 	if ( ( m_iTrain & TRAIN_NEW ) )
 	{
-		CSingleUserRecipientFilter user( this );
-		user.MakeReliable();
-
-		// send "Train" update message
-		UserMessageBegin( user, "Train" );
-			WRITE_BYTE(m_iTrain & 0xF);
-		MessageEnd();
-
 		m_iTrain &= ~TRAIN_NEW;
 	}
 }
@@ -6905,12 +6782,7 @@ void CBasePlayer::CheckTrainUpdate( void )
 //-----------------------------------------------------------------------------
 bool CBasePlayer::ShouldAutoaim( void )
 {
-	// cannot be in multiplayer
-	if ( gpGlobals->maxClients > 1 )
-		return false;
-
-	// autoaiming is only for easy and medium skill
-	return ( IsX360() || !g_pGameRules->IsSkillLevel(SKILL_HARD) );
+	return AutoAimSystem()->IsAutoAimAllowed() && AutoAimSystem()->IsAutoAimEnabled();
 }
 
 //-----------------------------------------------------------------------------
@@ -6949,7 +6821,9 @@ void CBasePlayer::GetAutoaimVector( autoaim_params_t &params )
 	if ( ( ShouldAutoaim() == false ) || ( params.m_fScale == AUTOAIM_SCALE_DIRECT_ONLY ) )
 	{
 		Vector	forward;
-		AngleVectors( EyeAngles() + m_Local.m_vecPunchAngle, &forward );
+		QAngle	aimAngles;
+		GetAimAngles( aimAngles );
+		AngleVectors( aimAngles, &forward );
 
 		params.m_vecAutoAimDir = forward;
 		params.m_hAutoAimEntity.Set(NULL);
@@ -6997,7 +6871,9 @@ void CBasePlayer::GetAutoaimVector( autoaim_params_t &params )
 	{
 		// always use non-sticky autoaim
 		m_vecAutoAim = angles * 0.9f;
-		AngleVectors( EyeAngles() + m_Local.m_vecPunchAngle + m_vecAutoAim, &forward );
+		QAngle aimAngles;
+		GetAimAngles( aimAngles );
+		AngleVectors( aimAngles + m_vecAutoAim, &forward );
 	}
 
 	params.m_vecAutoAimDir = forward;
@@ -7010,31 +6886,7 @@ void CBasePlayer::GetAutoaimVector( autoaim_params_t &params )
 //-----------------------------------------------------------------------------
 float CBasePlayer::GetAutoaimScore( const Vector &eyePosition, const Vector &viewDir, const Vector &vecTarget, CBaseEntity *pTarget, float fScale, CBaseCombatWeapon *pActiveWeapon )
 {
-	float radiusSqr;
-	float targetRadius = pTarget->GetAutoAimRadius() * fScale;
-
-	if( pActiveWeapon != NULL )
-		targetRadius *= pActiveWeapon->WeaponAutoAimScale();
-
-	float targetRadiusSqr = Square( targetRadius );
-
-	Vector vecNearestPoint = PointOnLineNearestPoint( eyePosition, eyePosition + viewDir * 8192, vecTarget );
-	Vector vecDiff = vecTarget - vecNearestPoint;
-
-	radiusSqr = vecDiff.LengthSqr();
-
-	if( radiusSqr <= targetRadiusSqr )
-	{
-		float score;
-
-		score = 1.0f - (radiusSqr / targetRadiusSqr);
-
-		Assert( score >= 0.0f && score <= 1.0f );
-		return score;
-	}
-	
-	// 0 means no score- doesn't qualify for autoaim.
-	return 0.0f;
+	return AutoAimSystem()->GetAutoAimScore( eyePosition, viewDir, vecTarget, pTarget, fScale, pActiveWeapon );
 }
 
 //-----------------------------------------------------------------------------
@@ -7085,7 +6937,7 @@ QAngle CBasePlayer::AutoaimDeflection( Vector &vecSrc, autoaim_params_t &params 
 
 	CBaseEntity *pEntHit = tr.m_pEnt;
 
-	if ( pEntHit && pEntHit->m_takedamage != DAMAGE_NO && pEntHit->GetHealth() > 0 )
+	if ( !IsPlayerHoldingItem( pEntHit ) && pEntHit && pEntHit->m_takedamage != DAMAGE_NO && pEntHit->GetHealth() > 0 )
 	{
 		// don't look through water
 		if (!((GetWaterLevel() != 3 && pEntHit->GetWaterLevel() == 3) || (GetWaterLevel() == 3 && pEntHit->GetWaterLevel() == 0)))
@@ -7126,126 +6978,29 @@ QAngle CBasePlayer::AutoaimDeflection( Vector &vecSrc, autoaim_params_t &params 
 		}
 	}
 
-	int count = AimTarget_ListCount();
-	if ( count )
+	bestent = AutoAimSystem()->GetBestAutoAimCandidate( this, bestdir, params.m_fMaxDist, params.m_fScale );
+	if ( bestent && !IsPlayerHoldingItem( bestent ) )
 	{
-		CBaseEntity **pList = (CBaseEntity **)stackalloc( sizeof(CBaseEntity *) * count );
-		AimTarget_ListCopy( pList, count );
+		QAngle bestang;
 
-		for ( int i = 0; i < count; i++ )
+		VectorAngles( bestdir, bestang );
+
+		if( IsInAVehicle() )
 		{
-			Vector center;
-			Vector dir;
-			CBaseEntity *pEntity = pList[i];
-
-			// Don't autoaim at anything that doesn't want to be.
-			if( !pEntity->ShouldAttractAutoAim(this) )
-				continue;
-
-			// Don't shoot yourself
-			if ( pEntity == this )
-				continue;
-
-			if ( (pEntity->IsNPC() && !pEntity->IsAlive()) || !pEntity->edict() )
-				continue;
-
-			if ( !g_pGameRules->ShouldAutoAim( this, pEntity->edict() ) )
-				continue;
-
-			// don't look through water
-			if ((GetWaterLevel() != 3 && pEntity->GetWaterLevel() == 3) || (GetWaterLevel() == 3 && pEntity->GetWaterLevel() == 0))
-				continue;
-
-			if( pEntity->MyNPCPointer() )
-			{
-				// If this entity is an NPC, only aim if it is an enemy.
-				if ( IRelationType( pEntity ) != D_HT )
-				{
-					if ( !pEntity->IsPlayer() && !g_pGameRules->IsDeathmatch())
-						// Msg( "friend\n");
-						continue;
-				}
-			}
-
-			// Don't autoaim at the noisy bodytarget, this makes the autoaim crosshair wobble.
-			//center = pEntity->BodyTarget( vecSrc, false );
-			center = pEntity->WorldSpaceCenter();
-
-			dir = (center - vecSrc);
-			
-			float dist = dir.Length2D();
-			VectorNormalize( dir );
-
-			// Skip if out of range.
-			if( dist > params.m_fMaxDist )
-				continue;
-
-			float dot = DotProduct (dir, v_forward );
-
-			// make sure it's in front of the player
-			if( dot < 0 )
-				continue;
-
-			if( !(pEntity->GetFlags() & FL_FLY) )
-			{
-				// Refuse to take wild shots at targets far from reticle.
-				if( GetActiveWeapon() != NULL && dot < GetActiveWeapon()->GetMaxAutoAimDeflection() )
-				{
-					// Be lenient if the player is looking down, though. 30 degrees through 90 degrees of pitch.
-					// (90 degrees is looking down at player's own 'feet'. Looking straight ahead is 0 degrees pitch.
-					// This was done for XBox to make it easier to fight headcrabs around the player's feet.
-					if( eyeAngles.x < 30.0f || eyeAngles.x > 90.0f || g_pGameRules->GetAutoAimMode() != AUTOAIM_ON_CONSOLE )
-					{
-						continue;
-					}
-				}
-			}
-
-			score = GetAutoaimScore(vecSrc, v_forward, pEntity->GetAutoAimCenter(), pEntity, params.m_fScale, GetActiveWeapon() );
-
-			if( score <= bestscore )
-			{
-				continue;
-			}
-
-			UTIL_TraceLine( vecSrc, center, MASK_SHOT, &traceFilter, &tr );
-
-			if (tr.fraction != 1.0 && tr.m_pEnt != pEntity )
-			{
-				// Msg( "hit %s, can't see %s\n", STRING( tr.u.ent->classname ), STRING( pEdict->classname ) );
-				continue;
-			}
-
-			// This is the best candidate so far.
-			bestscore = score;
-			bestent = pEntity;
-			bestdir = dir;
+			bestang -= EyeAngles();
 		}
-		if ( bestent )
+		else
 		{
-			QAngle bestang;
-
-			VectorAngles( bestdir, bestang );
-
-			if( IsInAVehicle() )
-			{
-				bestang -= EyeAngles();
-			}
-			else
-			{
-				bestang -= EyeAngles() - m_Local.m_vecPunchAngle;
-			}
-
-			m_fOnTarget = true;
-
-			// Autoaim detected a target for us. Aim automatically at its bodytarget.
-			params.m_hAutoAimEntity.Set(bestent);
-			params.m_vecAutoAimDir = bestdir;
-			params.m_vecAutoAimPoint = bestent->BodyTarget( vecSrc, false );
-			params.m_bAutoAimAssisting = true;
-
-			return bestang;
+			bestang -= EyeAngles() - m_Local.m_vecPunchAngle;
 		}
+
+		// Autoaim detected a target for us. Aim automatically at its bodytarget.
+		params.m_hAutoAimEntity.Set(bestent);
+		params.m_vecAutoAimDir = bestdir;
+		params.m_vecAutoAimPoint = bestent->BodyTarget( vecSrc, false );
+		params.m_bAutoAimAssisting = true;
+
+		return bestang;
 	}
 
 	return vec3_angle;
@@ -7345,18 +7100,8 @@ void CBasePlayer::Weapon_Equip( CBaseCombatWeapon *pWeapon )
 {
 	BaseClass::Weapon_Equip( pWeapon );
 
-	bool bShouldSwitch = g_pGameRules->FShouldSwitchWeapon( this, pWeapon );
-
-#ifdef HL2_DLL
-	if ( bShouldSwitch == false && PhysCannonGetHeldEntity( GetActiveWeapon() ) == pWeapon && 
-		 Weapon_OwnsThisType( pWeapon->GetClassname(), pWeapon->GetSubType()) )
-	{
-		bShouldSwitch = true;
-	}
-#endif//HL2_DLL
-
 	// should we switch to this item?
-	if ( bShouldSwitch )
+	if ( g_pGameRules->FShouldSwitchWeapon( this, pWeapon ) && cl_autoweaponpickup.GetBool() )
 	{
 		Weapon_Switch( pWeapon );
 	}
@@ -7480,6 +7225,12 @@ void CBasePlayer::ChangeTeam( int iTeamNum, bool bAutoTeam, bool bSilent)
 	{
 		return;
 	}
+
+	CSingleUserRecipientFilter user( this );
+	user.MakeReliable();
+	UserMessageBegin( user, "ResetHUD" );
+		WRITE_BYTE( 0 );
+	MessageEnd();
 
 	// Immediately tell all clients that he's changing team. This has to be done
 	// first, so that all user messages that follow as a result of the team change
@@ -8954,7 +8705,7 @@ void CBasePlayer::HandleAnimEvent( animevent_t *pEvent )
 {
 	if ((pEvent->type & AE_TYPE_NEWEVENTSYSTEM) && (pEvent->type & AE_TYPE_SERVER))
 	{
-		if ( pEvent->event == AE_RAGDOLL )
+		if ( pEvent->Event() == AE_RAGDOLL )
 		{
 			// Convert to ragdoll immediately
 			CreateRagdollEntity();

@@ -53,8 +53,8 @@ const float ATTACHED_DAMPING_SCALE = 50.0f;
 //-----------------------------------------------------------------------------
 // Networking
 //-----------------------------------------------------------------------------
-LINK_ENTITY_TO_CLASS( physics_prop_ragdoll, CRagdollProp );
-LINK_ENTITY_TO_CLASS( prop_ragdoll, CRagdollProp );
+LINK_ENTITY_TO_CLASS( prop_ragdoll_original, CRagdollProp );
+
 EXTERN_SEND_TABLE(DT_Ragdoll)
 
 IMPLEMENT_SERVERCLASS_ST(CRagdollProp, DT_Ragdoll)
