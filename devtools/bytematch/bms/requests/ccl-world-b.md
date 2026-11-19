@@ -119,6 +119,11 @@ header; the light TUs' numbers were not re-measured here. `CodeLightSetOrigin` a
 
 ## Session 10: bms-headers-r2 (+ render lane for stdshaders): `ccl-world-b-godraystate.patch`
 
+**Session 14:** the header half landed (bms-headers-r2 d05fd332, merged via bms-client-r2 135b02ee). The
+patch now holds only the five stdshader hunks for **bms-render-r2** (`grmask`, `grfinal`, `grblur`,
+`grdisk`, `fpsindicator`): they still read the old `m_nData*`/`m_flData0`/`m_bData0` names, which the
+landed header no longer has, so those TUs don't compile against it without the patch.
+
 `GPU_GodRayState_t` (`public/materialsystem/imaterialsystem.h`) has the right size (0x128) but types the
 matrices, colours and most floats as `int` arrays. `CNewPostProcess::Render` (client 0x672c90, slot 545)
 stores floats and `VMatrix`es into it at `CNewPostProcess`+0x33c, so with `int` fields GCC would emit
