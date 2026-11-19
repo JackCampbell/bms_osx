@@ -2030,6 +2030,9 @@ char *CShaderDeviceDx8::GetDisplayDeviceName()
 //-----------------------------------------------------------------------------
 void CShaderDeviceDx8::SpewDriverInfo() const
 {
+#ifdef LINUX
+	Warning( "This command is not currently supported on Linux.\n" );
+#else
 	LOCK_SHADERAPI();
 	HRESULT hr;
 	D3DCAPS caps;
@@ -2193,6 +2196,7 @@ void CShaderDeviceDx8::SpewDriverInfo() const
 	Warning( "m_bDisableShaderOptimizations: %s\n", g_pHardwareConfig->Caps().m_bDisableShaderOptimizations ? "yes" : "no" );
 	Warning( "m_bColorOnSecondStream: %s\n", g_pHardwareConfig->Caps().m_bColorOnSecondStream ? "yes" : "no" );
 	Warning( "m_MaxSimultaneousRenderTargets: %d\n", g_pHardwareConfig->Caps().m_MaxSimultaneousRenderTargets );
+#endif
 }
 
 
