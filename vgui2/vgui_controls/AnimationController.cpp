@@ -69,6 +69,7 @@ AnimationController::AnimationController(Panel *parent) : BaseClass(parent, NULL
 	m_sTall = g_ScriptSymbols.AddString("tall");
 
 	m_sModelPos = g_ScriptSymbols.AddString( "model_pos" );
+	m_sVisible = g_ScriptSymbols.AddString( "visible" );
 
 	m_flCurrentTime = 0.0f;
 }
@@ -1639,6 +1640,10 @@ AnimationController::Value_t AnimationController::GetValue(ActiveAnimation_t& an
 		panel->GetSize(w, h);
 		val.a = (float)h;
 	}
+	else if ( var == m_sVisible )
+	{
+		val.a = panel->IsVisible() ? 1.0f : 0.0f;
+	}
 	else
 	{
 		KeyValues *outputData = new KeyValues(g_ScriptSymbols.String(var));
@@ -1735,6 +1740,10 @@ void AnimationController::SetValue(ActiveAnimation_t& anim, Panel *panel, UtlSym
 		panel->GetSize( w, h );
 		h = newh;
 		panel->SetSize(w, h);
+	}
+	else if (var == m_sVisible)
+	{
+		panel->SetVisible( value.a != 0.0f );
 	}
 	else
 	{

@@ -141,15 +141,7 @@ public:
 
 			void	UpdateFromMatrix( void );
 
-	void Reset()
-	{
-		m_lastx = m_lasty = 0;
-		m_altitude = M_PI/6;
-		m_azimuth = -3*M_PI/4;
-		m_roll = 0.0f;
-		m_bDoRoll = false;
-		UpdateTransform();
-	}
+	void SetDefaultValues();
 
 private:
 	int		m_lastx, m_lasty;
@@ -159,6 +151,16 @@ private:
 
 
 CRotationManipulator::CRotationManipulator( matrix3x4_t *pTransform ) : CTransformManipulator( pTransform )
+{
+	m_lastx = m_lasty = 0;
+	m_altitude = M_PI/6;
+	m_azimuth = -3*M_PI/4;
+	m_roll = 0.0f;
+	m_bDoRoll = false;
+	UpdateTransform();
+}
+
+void CRotationManipulator::SetDefaultValues()
 {
 	m_lastx = m_lasty = 0;
 	m_altitude = M_PI/6;
@@ -241,13 +243,19 @@ CPotteryWheelPanel::CPotteryWheelPanel( vgui::Panel *pParent, const char *pName 
 	m_pCurrentManip( NULL ),
 	m_nCaptureMouseCode( vgui::MouseCode( -1 ) ),
 	m_xoffset( 0 ), m_yoffset( 0 ),
-	m_bRenderToTexture( true )
+	m_bRenderToTexture( true ),
+	m_bParentMouseNotify( false )
 {
 	m_bHasLightProbe = false;
+	m_bSetupRenderStateDelayed = false;
+	m_bRender3DSupersampled = false;
+	m_bInRender3dForRenderCapture = false;
+	m_pvRenderingWithFlashlightConfiguration = NULL;
 
 	SetPaintBackgroundEnabled( false );
 	SetPaintBorderEnabled( false );
 	m_ClearColor.SetColor( 76, 88, 68, 255 );
+	m_GridColor.SetColor( 255, 255, 255, 255 );
 
 	SetIdentityMatrix( m_CameraPivot );
 
@@ -488,6 +496,11 @@ const Color& CPotteryWheelPanel::GetBackgroundColor() const
 	return m_ClearColor;
 }
 
+void CPotteryWheelPanel::SetGridColor( int r, int g, int b )
+{
+	m_GridColor.SetColor( r, g, b, 255 );
+}
+
 
 //-----------------------------------------------------------------------------
 // Light probe
@@ -717,7 +730,7 @@ void CPotteryWheelPanel::ResetView()
 {
 	SetIdentityMatrix( m_CameraPivot );
 	m_vecCameraOffset.Init( 100.0f, 0.0f, 0.0f );
-	static_cast< CRotationManipulator * >( m_pCameraRotate )->Reset();
+	static_cast< CRotationManipulator * >( m_pCameraRotate )->SetDefaultValues();
 	UpdateCameraTransform();
 }
 
@@ -893,6 +906,9 @@ void CPotteryWheelPanel::Paint()
 		iHeight -= starty;
 	}
 
+	if ( iWidth < 0 || iHeight < 0 )
+		return;
+
 	int w, h;
 	GetSize( w, h );
 	vgui::MatSystemSurface()->Begin3DPaint( 0, 0, w, h, m_bRenderToTexture );
@@ -980,7 +996,13 @@ void CPotteryWheelPanel::OnKeyCodePressed(KeyCode code)
 	BaseClass::OnKeyCodePressed( code );
 }
 
-
+//-----------------------------------------------------------------------------
+// Set whether the parent panel should be notified of mouse actions
+//-----------------------------------------------------------------------------
+void CPotteryWheelPanel::SetParentMouseNotify( bool bParentMouseNotify )
+{
+	m_bParentMouseNotify = bParentMouseNotify;
+}
 
 //-----------------------------------------------------------------------------
 // Purpose: soaks up any remaining messages
@@ -1020,6 +1042,16 @@ void CPotteryWheelPanel::OnKeyCodeReleased(KeyCode code)
 	BaseClass::OnKeyCodeReleased( code );
 }
 
+void CPotteryWheelPanel::OnMouseDoublePressed( vgui::MouseCode code )
+{
+	BaseClass::OnMouseDoublePressed( code );
+
+	if( m_bParentMouseNotify && GetParent() )
+	{
+		GetParent()->OnMouseDoublePressed(code);
+	}
+}
+
 void CPotteryWheelPanel::OnMousePressed( vgui::MouseCode code )
 {
 	if ( m_pCurrentManip )
@@ -1054,6 +1086,11 @@ void CPotteryWheelPanel::OnMousePressed( vgui::MouseCode code )
 	}
 
 	BaseClass::OnMousePressed( code );
+
+	if( m_bParentMouseNotify && GetParent() )
+	{
+		GetParent()->OnMousePressed(code);
+	}
 }
 
 void CPotteryWheelPanel::OnMouseReleased( vgui::MouseCode code )
@@ -1065,6 +1102,11 @@ void CPotteryWheelPanel::OnMouseReleased( vgui::MouseCode code )
 	AcceptManipulation();
 	
 	BaseClass::OnMouseReleased( code );
+
+	if( m_bParentMouseNotify && GetParent() )
+	{
+		GetParent()->OnMouseReleased(code);
+	}
 }
 
 void CPotteryWheelPanel::OnCursorMoved( int x, int y )
@@ -1078,6 +1120,11 @@ void CPotteryWheelPanel::OnCursorMoved( int x, int y )
 	}
 
 	BaseClass::OnCursorMoved( x, y );
+
+	if( m_bParentMouseNotify && GetParent() )
+	{
+		GetParent()->OnCursorMoved(x,y);
+	}
 }
 
 void CPotteryWheelPanel::OnMouseWheeled( int delta )
@@ -1088,6 +1135,11 @@ void CPotteryWheelPanel::OnMouseWheeled( int delta )
 	}
 
 	BaseClass::OnMouseWheeled( delta );
+
+	if( m_bParentMouseNotify && GetParent() )
+	{
+		GetParent()->OnMouseWheeled(delta);
+	}
 }
 
 
@@ -1171,18 +1223,18 @@ void CPotteryWheelPanel::CancelManipulation()
 
 void CPotteryWheelPanel::ApplyManipulation()
 {
-	if ( dynamic_cast< CRotationManipulator * >( m_pCameraRotate ) )
+	if ( m_pCameraRotate )
 	{
-		dynamic_cast< CRotationManipulator * >( m_pCameraRotate )->UpdateTransform();
+		static_cast< CRotationManipulator * >( m_pCameraRotate )->UpdateTransform();
 	}
 	UpdateCameraTransform();
 }
 
 void CPotteryWheelPanel::SyncManipulation()
 {
-	if ( dynamic_cast< CRotationManipulator * >( m_pCameraRotate ) )
+	if ( m_pCameraRotate )
 	{
-		dynamic_cast< CRotationManipulator * >( m_pCameraRotate )->UpdateFromMatrix();
+		static_cast< CRotationManipulator * >( m_pCameraRotate )->UpdateFromMatrix();
 	}
 }
 

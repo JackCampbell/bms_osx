@@ -33,15 +33,34 @@ index ee1d4dbb..4333ff73 100644
  
  	// Events
 diff --git a/public/matsys_controls/potterywheelpanel.h b/public/matsys_controls/potterywheelpanel.h
-index b8454cae..23f9c120 100644
+index b8454cae..10ced497 100644
 --- a/public/matsys_controls/potterywheelpanel.h
 +++ b/public/matsys_controls/potterywheelpanel.h
-@@ -83,6 +83,9 @@ public:
+@@ -52,6 +52,7 @@ public:
+ 	virtual void OnKeyCodePressed ( vgui::KeyCode code );
+ 	virtual void OnKeyCodeReleased( vgui::KeyCode code );
+ 	virtual void OnMousePressed ( vgui::MouseCode code );
++	virtual void OnMouseDoublePressed( vgui::MouseCode code );
+ 	virtual void OnMouseReleased( vgui::MouseCode code );
+ 	virtual void OnCursorMoved( int x, int y );
+ 	virtual void OnMouseWheeled( int delta );
+@@ -68,6 +69,7 @@ public:
+ 	void SetBackgroundColor( int r, int g, int b );
+ 	void SetBackgroundColor( const Color& c );
+ 	const Color& GetBackgroundColor() const;
++	void SetGridColor( int r, int g, int b );
+ 
+ 	// Light probe
+ 	void SetLightProbe( CDmxElement *pLightProbe );
+@@ -83,6 +85,12 @@ public:
  	void ComputeCameraTransform( matrix3x4_t *pWorldToCamera );
  	void UpdateCameraTransform();
  
 +	// Puts the camera back at its default orbit
 +	virtual void ResetView();
++
++	// Allow the parent to be notified of mouse actions
++	void SetParentMouseNotify( bool bParentMouseNotify );
 +
  private:
  	// Inherited classes must implement this

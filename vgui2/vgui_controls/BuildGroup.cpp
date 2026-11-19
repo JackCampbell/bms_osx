@@ -858,16 +858,9 @@ void BuildGroup::PanelAdded(Panel *panel)
 
 	PHandle temp;
 	temp = panel;
-	int c = _panelDar.Count();
-	for ( int i = 0; i < c; ++i )
-	{
-		if ( _panelDar[ i ] == temp )
-		{
-			return;
-		}
-	}
 	_panelDar.AddToTail(temp);
 }
+#line 871
 
 //-----------------------------------------------------------------------------
 // Purpose: loads the control settings from file
