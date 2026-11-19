@@ -1423,27 +1423,31 @@ void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSet
 			flMaxStaticShadowDist = pLight->GetMaxShadowDist();
 			flMaxShadowDist = flMaxStaticShadowDist;
 			CSMQualityMode_t nQualityMode = GetCSMQualityMode();
-			switch ( nQualityMode )
+			if ( nQualityMode > CSMQUALITY_MEDIUM )
 			{
-			case CSMQUALITY_VERY_LOW:
-			case CSMQUALITY_LOW:
-				flMaxShadowDist = Min( flMaxStaticShadowDist, 300.0f );
-				flMaxStaticShadowDist = clamp( flMaxShadowDist, 400.0f, 500.0f );
-				break;
-			case CSMQUALITY_MEDIUM:
-				flMaxShadowDist = Min( flMaxStaticShadowDist, 600.0f );
-				flMaxStaticShadowDist = clamp( flMaxShadowDist, 400.0f, 600.0f );
-				break;
-			default:
 				if ( pLight->m_bXenMap )
 				{
 					if ( nQualityMode == CSMQUALITY_HIGH )
-						flMaxShadowDist = Min( flMaxStaticShadowDist, 1200.0f );
+						flMaxShadowDist = MIN( flMaxStaticShadowDist, 1200.0f );
 					else
-						flMaxShadowDist = Min( flMaxStaticShadowDist, 1500.0f );
+						flMaxShadowDist = MIN( flMaxStaticShadowDist, 1500.0f );
 					flMaxStaticShadowDist = flMaxShadowDist;
 				}
-				break;
+			}
+			else if ( nQualityMode == CSMQUALITY_VERY_LOW )
+			{
+				flMaxShadowDist = Min( flMaxStaticShadowDist, 300.0f );
+				flMaxStaticShadowDist = Min( Max( flMaxShadowDist, 400.0f ), 500.0f );
+			}
+			else if ( nQualityMode == CSMQUALITY_LOW )
+			{
+				flMaxShadowDist = Min( flMaxStaticShadowDist, 300.0f );
+				flMaxStaticShadowDist = Min( Max( flMaxShadowDist, 400.0f ), 500.0f );
+			}
+			else if ( nQualityMode == CSMQUALITY_MEDIUM )
+			{
+				flMaxShadowDist = Min( flMaxStaticShadowDist, 600.0f );
+				flMaxStaticShadowDist = Min( Max( flMaxShadowDist, 400.0f ), 600.0f );
 			}
 
 			if ( flMaxShadowDist <= 0.0f )
@@ -1525,10 +1529,9 @@ void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSet
 			float flB = nColor[2] / 255.0f;
 			if ( cl_csm_shadow_color_GAMMA.GetBool() )
 			{
-				flIntensity *= 3.0f;
-				flR = GammaToLinearFullRange( flR ) * flIntensity;
-				flG = GammaToLinearFullRange( flG ) * flIntensity;
-				flB = GammaToLinearFullRange( flB ) * flIntensity;
+				flR = GammaToLinearFullRange( flR ) * flIntensity * 3.0f;
+				flG = GammaToLinearFullRange( flG ) * flIntensity * 3.0f;
+				flB = GammaToLinearFullRange( flB ) * flIntensity * 3.0f;
 				flIntensity = 1.0f / g_pMaterialSystemHardwareConfig->GetLightMapScaleFactor();
 			}
 
