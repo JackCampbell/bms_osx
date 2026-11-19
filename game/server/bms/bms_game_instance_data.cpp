@@ -7,6 +7,7 @@
 
 #include "cbase.h"
 #include "bms_game_instance_data.h"
+#include "bms_viewmodel.h"
 #include "gamerules.h"
 #include "filesystem.h"
 #include "KeyValues.h"

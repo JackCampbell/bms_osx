@@ -89,14 +89,18 @@ public:
 	virtual float	GetMeleeDamage( WeaponAttackMode_t mode ) const;
 	virtual float	GetMeleeRange( WeaponAttackMode_t mode ) const;
 	virtual float	GetMeleeForce( WeaponAttackMode_t mode ) const;
+#ifndef CLIENT_DLL
 	virtual bool	CanPlayPickupAnimation( void ) const;
+#endif
 #ifdef CLIENT_DLL
 	bool			CanPlayPickupAnimation( void ) const	{ return false; }
 #endif
+#ifndef CLIENT_DLL
 	virtual void	PrimaryAttackNPC( void );
 	virtual void	SecondaryAttackNPC( void );
 	virtual float	GetShotSoundRadius( void );
 	virtual float	GetImpactSoundRadius( void );
+#endif
 #ifdef CLIENT_DLL
 	virtual void	DoViewModelMuzzleEffects( CBlackMesaViewModel *pViewModel );
 	virtual void	DoWorldModelMuzzleEffects( void );
@@ -145,7 +149,9 @@ protected:
 	CNetworkVar( float, m_flNextFidget );
 	CNetworkVar( bool, m_bIsLowered );
 	int				m_iMuzzleAttachment;
+#ifndef CLIENT_DLL
 	bool			m_bFirstDeploy;
+#endif
 };
 
 #endif // BMS_WEAPON_BASE_H

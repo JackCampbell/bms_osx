@@ -5,12 +5,13 @@
 //=============================================================================//
 
 #include "cbase.h"
+#ifndef CLIENT_DLL
 #include "bms_intermissionstate.h"
 #include "bm_mp_gamerules.h"
-
+#endif
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
+#ifndef CLIENT_DLL
 extern ConVar mp_chattime;
 
 BEGIN_SEND_TABLE_NOBASE( CBM_GameRulesStateIntermission, DT_BM_GameRulesStateIntermission )
@@ -48,3 +49,4 @@ void CBM_GameRulesStateIntermission::OnStateEnter( void )
 
 	m_flStateDoneTime = gpGlobals->curtime + mp_chattime.GetFloat();
 }
+#endif // !CLIENT_DLL

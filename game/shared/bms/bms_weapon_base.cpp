@@ -136,9 +136,11 @@ void CBlackMesaBaseWeapon::WeaponIdle( void )
 	SendWeaponAnim( GetIdleActivity() );
 }
 
+#ifndef CLIENT_DLL
 void CBlackMesaBaseWeapon::SecondaryAttackNPC( void )
 {
 }
+#endif
 
 bool CBlackMesaBaseWeapon::IsPredicted( void ) const
 {
@@ -199,6 +201,7 @@ void CBlackMesaBaseWeapon::Operator_ForceNPCFire( CBaseCombatCharacter *pOperato
 }
 #endif
 
+#ifndef CLIENT_DLL
 void CBlackMesaBaseWeapon::PrimaryAttackNPC( void )
 {
 #ifndef CLIENT_DLL
@@ -223,6 +226,7 @@ void CBlackMesaBaseWeapon::PrimaryAttackNPC( void )
 	m_iClip1.GetForModify() = iClip;
 #endif
 }
+#endif
 
 const Vector &CBlackMesaBaseWeapon::GetBulletSpread( WeaponAttackMode_t mode ) const
 {
@@ -267,6 +271,7 @@ void CBlackMesaBaseWeapon::OnSprintLeaved( void )
 	SendWeaponAnim( ACT_VM_SPRINT_LEAVE );
 }
 
+#ifndef CLIENT_DLL
 bool CBlackMesaBaseWeapon::CanPlayPickupAnimation( void ) const
 {
 	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
@@ -289,6 +294,7 @@ bool CBlackMesaBaseWeapon::CanPlayPickupAnimation( void ) const
 
 	return !V_strnicmp( STRING( gpGlobals->mapname ), "bm_c2a5e", 8 );
 }
+#endif
 
 bool CBlackMesaBaseWeapon::Ready( void )
 {
@@ -351,7 +357,9 @@ CBlackMesaBaseWeapon::CBlackMesaBaseWeapon()
 	m_bHoldingAttack2Button = false;
 	m_bIsLowered = false;
 	m_iMuzzleAttachment = -1;
+#ifndef CLIENT_DLL
 	m_bFirstDeploy = true;
+#endif
 #ifdef CLIENT_DLL
 	m_MuzzleLightColor.SetRawColor( 0 );
 	m_flMuzzleLightRadius = 0.0f;
@@ -770,6 +778,7 @@ float CBlackMesaBaseWeapon::GetMeleeForce( WeaponAttackMode_t mode ) const
 	return 0.0f;
 }
 
+#ifndef CLIENT_DLL
 float CBlackMesaBaseWeapon::GetShotSoundRadius( void )
 {
 	return 200.0f;
@@ -779,6 +788,7 @@ float CBlackMesaBaseWeapon::GetImpactSoundRadius( void )
 {
 	return 64.0f;
 }
+#endif
 
 WeaponAttackMode_t CBlackMesaBaseWeapon::GetCurrentAttackMode( void ) const
 {

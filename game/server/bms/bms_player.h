@@ -321,7 +321,7 @@ public:
 	int						m_iDeathsByPlayer[MAX_PLAYERS+1];
 	CNetworkArray( bool, m_bPlayerDominated, MAX_PLAYERS+1 );
 	CNetworkArray( bool, m_bPlayerDominatingMe, MAX_PLAYERS+1 );
-	CNetworkQAngle( m_angEyeAngles );
+	CNetworkQAngleXYZ( m_angEyeAngles );
 	CNetworkVar( unsigned char, m_iSpawnCounter );
 	float					m_flSpawnTime;
 	CNetworkVar( float, m_flLastTimeHitEnemyPlayer );

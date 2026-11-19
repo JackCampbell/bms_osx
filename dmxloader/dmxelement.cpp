@@ -338,21 +338,22 @@ void CDmxElement::RemoveAllElementsRecursive()
 //-----------------------------------------------------------------------------
 // Method to unpack data into a structure
 //-----------------------------------------------------------------------------
-//-----------------------------------------------------------------------------
-// Black Mesa: attributes named <name>_<suffix> override <name> (not reconstructed yet)
-//-----------------------------------------------------------------------------
 void CDmxElement::UnpackIntoStructure( void *pData, const DmxElementUnpackStructure_t *pUnpack, const char *pszSuffix ) const
 {
-	UnpackIntoStructure( pData, INT_MAX, pUnpack );
-}
-
-void CDmxElement::UnpackIntoStructure( void *pData, size_t DestSizeInBytes, const DmxElementUnpackStructure_t *pUnpack ) const
-{
-	void *pDataEnd = ( char * )pData + DestSizeInBytes;
-
 	for ( ; pUnpack->m_AttributeType != AT_UNKNOWN; ++pUnpack )
 	{
 		char *pDest = (char*)pData + pUnpack->m_nOffset;
+
+		// Recurse?
+		if ( pUnpack->m_pSub )
+		{
+			const CDmxElement *pElement = pUnpack->m_pTypeName ? GetValue< CDmxElement * >( pUnpack->m_pAttributeName ) : this;
+			if ( pElement )
+			{
+				pElement->UnpackIntoStructure( (void *)pDest, pUnpack->m_pSub, pszSuffix );
+			}
+			continue;
+		}
 
 		// NOTE: This does not work with array data at the moment
 		if ( IsArrayType( pUnpack->m_AttributeType ) )
@@ -368,7 +369,22 @@ void CDmxElement::UnpackIntoStructure( void *pData, size_t DestSizeInBytes, cons
 		}
 
 		CDmxAttribute temp( NULL );
-		const CDmxAttribute *pAttribute = GetAttribute( pUnpack->m_pAttributeName );
+		const CDmxAttribute *pAttribute;
+		if ( pszSuffix && pszSuffix[0] )
+		{
+			static char szNewAttributeame[MAX_PATH];
+			V_snprintf( szNewAttributeame, sizeof( szNewAttributeame ), "%s%s", pUnpack->m_pAttributeName, pszSuffix );
+			pAttribute = GetAttribute( szNewAttributeame );
+			if ( !pAttribute )
+			{
+				pAttribute = GetAttribute( pUnpack->m_pAttributeName );
+			}
+		}
+		else
+		{
+			pAttribute = GetAttribute( pUnpack->m_pAttributeName );
+		}
+
 		if ( !pAttribute )
 		{
 			if ( !pUnpack->m_pDefaultString )
@@ -397,12 +413,6 @@ void CDmxElement::UnpackIntoStructure( void *pData, size_t DestSizeInBytes, cons
 
 		if ( pAttribute->GetType() == AT_STRING )
 		{
-			if ( pDest + pUnpack->m_nSize > pDataEnd )
-			{
-				Warning( "ERROR Memory corruption: CDmxElement::UnpackIntoStructure string buffer overrun!\n" );
-				continue;
-			}
-
 			// Strings get special treatment: they are stored as in-line arrays of chars
 			Q_strncpy( pDest, pAttribute->GetValueString(), pUnpack->m_nSize );
 			continue;
@@ -412,12 +422,6 @@ void CDmxElement::UnpackIntoStructure( void *pData, size_t DestSizeInBytes, cons
 		// replication
 		if ( ( pAttribute->GetType() == AT_FLOAT ) && ( pUnpack->m_nSize == sizeof( fltx4 ) ) )
 		{
-			if ( pDest + 4 * sizeof( float ) > pDataEnd )
-			{
-				Warning( "ERROR Memory corruption: CDmxElement::UnpackIntoStructure float buffer overrun!\n" );
-				continue;
-			}
-
 			memcpy( pDest + 0 * sizeof( float ) , pAttribute->m_pData, sizeof( float ) );
 			memcpy( pDest + 1 * sizeof( float ) , pAttribute->m_pData, sizeof( float ) );
 			memcpy( pDest + 2 * sizeof( float ) , pAttribute->m_pData, sizeof( float ) );
@@ -425,12 +429,6 @@ void CDmxElement::UnpackIntoStructure( void *pData, size_t DestSizeInBytes, cons
 		}
 		else
 		{
-			if ( pDest + pUnpack->m_nSize > pDataEnd )
-			{
-				Warning( "ERROR Memory corruption: CDmxElement::UnpackIntoStructure memcpy buffer overrun!\n" );
-				continue;
-			}
-
 			AssertMsg( pUnpack->m_nSize == CDmxAttribute::AttributeDataSize( pAttribute->GetType() ), 
 					   "CDmxElement::UnpackIntoStructure: Incorrect size to unpack data into in attribute \"%s\"!\n", pUnpack->m_pAttributeName );
 			memcpy( pDest, pAttribute->m_pData, pUnpack->m_nSize );
@@ -442,11 +440,22 @@ void CDmxElement::UnpackIntoStructure( void *pData, size_t DestSizeInBytes, cons
 //-----------------------------------------------------------------------------
 // Creates attributes based on the unpack structure
 //-----------------------------------------------------------------------------
-void CDmxElement::AddAttributesFromStructure_Internal( const void *pData, size_t byteCount, const DmxElementUnpackStructure_t *pUnpack )
+void CDmxElement::AddAttributesFromStructure( const void *pData, const DmxElementUnpackStructure_t *pUnpack )
 {
 	for ( ; pUnpack->m_AttributeType != AT_UNKNOWN; ++pUnpack )
 	{
 		const char *pSrc = (const char*)pData + pUnpack->m_nOffset;
+
+		if ( pUnpack->m_pSub )
+		{
+			CDmxElement *pDest = pUnpack->m_pTypeName ? CreateDmxElement( pUnpack->m_pTypeName ) : this;
+			pDest->AddAttributesFromStructure( pSrc, pUnpack->m_pSub );
+			if ( pUnpack->m_pTypeName )
+			{
+				SetValue( pUnpack->m_pAttributeName, pDest );
+			}
+			continue;
+		}
 
 		// NOTE: This does not work with array data at the moment
 		if ( IsArrayType( pUnpack->m_AttributeType ) )
@@ -468,10 +477,6 @@ void CDmxElement::AddAttributesFromStructure_Internal( const void *pData, size_t
 		}
 
 		{
-			if ( (size_t)(pUnpack->m_nOffset + pUnpack->m_nSize) > byteCount )
-			{
-				Msg( "Buffer underread! Mismatched type/type-descriptor.\n" );
-			}
 			CDmxElementModifyScope modify( this );
 			CDmxAttribute *pAttribute = AddAttribute( pUnpack->m_pAttributeName );
 			if ( pUnpack->m_AttributeType == AT_STRING )
