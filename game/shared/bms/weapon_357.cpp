@@ -35,7 +35,9 @@ public:
 
 	virtual int		GetWeaponID( void ) const { return WEAPON_357; }
 	virtual bool	IronSightsEnabled( void ) const { return true; }
+#ifndef CLIENT_DLL
 	virtual int		CapabilitiesGet( void ) { return bits_CAP_WEAPON_RANGE_ATTACK1; }
+#endif
 	virtual bool	SkipAnimations( void ) const { return false; }
 };
 

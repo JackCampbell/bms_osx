@@ -12,6 +12,9 @@
 #include "ai_basenpc.h"
 #include "bms_player.h"
 #endif
+#ifdef CLIENT_DLL
+#include "c_bms_player.h"
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -45,7 +48,9 @@ public:
 	}
 
 	virtual int		GetWeaponID( void ) const;
+#ifndef CLIENT_DLL
 	virtual int		CapabilitiesGet( void );
+#endif
 
 	virtual bool	HasAnyAmmo( void )
 	{
@@ -75,10 +80,12 @@ public:
 		return BaseClass::Holster( pSwitchingTo );
 	}
 
+#ifndef CLIENT_DLL
 	virtual void	PrimaryAttackNPC( void )
 	{
 		BaseClass::PrimaryAttackNPC();
 	}
+#endif
 
 	virtual void	PrimaryAttack( void )
 	{
@@ -158,7 +165,9 @@ int CWeapon_RPG::GetWeaponID( void ) const
 	return WEAPON_RPG;
 }
 
+#ifndef CLIENT_DLL
 int CWeapon_RPG::CapabilitiesGet( void )
 {
 	return bits_CAP_WEAPON_RANGE_ATTACK1;
 }
+#endif
