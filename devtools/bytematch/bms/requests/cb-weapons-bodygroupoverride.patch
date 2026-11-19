@@ -1,0 +1,22 @@
+diff --git a/game/server/bms/bms_game_instance_data.h b/game/server/bms/bms_game_instance_data.h
+index ed757aed..50dc0ed8 100644
+--- a/game/server/bms/bms_game_instance_data.h
++++ b/game/server/bms/bms_game_instance_data.h
+@@ -13,16 +13,11 @@
+ 
+ #include "string_t.h"
+ #include "utlvector.h"
++#include "bms_shareddefs.h"
+ 
+ //-----------------------------------------------------------------------------
+ // Player models
+ //-----------------------------------------------------------------------------
+-struct SBodygroupOverride
+-{
+-	string_t	m_iszBodygroup;
+-	int			m_nValue;
+-};
+-
+ struct S_VM_BodygroupOverride
+ {
+ 	string_t	m_iszBodygroup;
