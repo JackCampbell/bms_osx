@@ -810,13 +810,17 @@ public:
 	void							AllocateIntermediateData( void );
 	void							DestroyIntermediateData( void );
 	void							ShiftIntermediateDataForward( int slots_to_remove, int previous_last_slot );
+	void							ShiftFirstPredictedIntermediateDataForward( int slots_to_remove );
+	void							ShiftIntermediateData_TickAdjust( int delta, int last_slot );
 
 	void							*GetPredictedFrame( int framenumber );
+	void							*GetFirstPredictedFrame( int framenumber );
 	void							*GetOriginalNetworkDataObject( void );
 	bool							IsIntermediateDataAllocated( void ) const;
 
 	virtual void					InitPredictable( void );
 	void							ShutdownPredictable( void );
+	void							CheckShutdownPredictable( const char *context );
 
 	virtual void					SetPredictable( bool state );
 	virtual void					HandlePredictionError( bool bErrorInThisEntity ) {}
@@ -979,6 +983,7 @@ public:
 	void					ResolveFlyCollisionCustom( trace_t &trace, Vector &vecVelocity );
 
 	void					PhysicsCheckForEntityUntouch( void );
+	void					PhysicsTouchTriggers( const Vector *pPrevAbsOrigin = NULL );
 
 	// Creates the shadow (if it doesn't already exist) based on shadow cast type
 	void					CreateShadow();
@@ -1451,6 +1456,7 @@ protected:
 #endif
 	// Allow studio models to tell us what their m_nBody value is
 	virtual int						GetStudioBody( void ) { return 0; }
+public:
 	virtual bool					HasSpawnFlags( int nFlags ) { return ( m_spawnflags & nFlags ) != 0; }
 
 public:
@@ -1497,8 +1503,8 @@ private:
 
 	// Implement this if you use MOVETYPE_CUSTOM
 	virtual void PerformCustomPhysics( Vector *pNewPosition, Vector *pNewVelocity, QAngle *pNewAngles, QAngle *pNewAngVelocity );
-	virtual void UnknownVirtual238( void ) {}
-	virtual void UnknownVirtual239( void ) {}
+	// slots 238/239: NetworkStateChanged_m_flGravity, declared by CNetworkVarForDerived( m_flGravity )
+
 
 	// methods related to decal adding
 	void AddStudioDecal( const Ray_t& ray, int hitbox, int decalIndex, bool doTrace, trace_t& tr, int maxLODToDecal = ADDDECAL_TO_ALL_LODS );
@@ -1558,7 +1564,7 @@ private:
 	Vector							m_vecBaseVelocity;
 	
 	// Gravity multiplier
-	float							m_flGravity;
+	CNetworkVarForDerived( float, m_flGravity );
 
 	// Model instance data..
 	ModelInstanceHandle_t			m_ModelInstance;
@@ -1685,6 +1691,8 @@ private:
 	static bool						s_bAbsRecomputationEnabled;
 
 	static bool						s_bInterpolate;
+
+	static int						s_nIncomingPacketCommandsAcknowledged; //only set to a valid value during entity network update processing
 	
 	int								m_fDataObjectTypes;
 
@@ -2283,5 +2291,67 @@ inline bool C_BaseEntity::ShouldRecordInTools() const
 }
 
 C_BaseEntity *CreateEntityByName( const char *className );
+
+#if !defined( NO_ENTITY_PREDICTION )
+
+#include "utlsortvector.h"
+
+class CEntIndexLessFunc
+{
+public:
+	bool Less( C_BaseEntity * const & lhs, C_BaseEntity * const & rhs, void *pContext )
+	{
+		int e1 = lhs->entindex();
+		int e2 = rhs->entindex();
+
+		// if an entity has an invalid entity index, then put it at the end of the list
+		e1 = ( e1 == -1 ) ? MAX_EDICTS : e1;
+		e2 = ( e2 == -1 ) ? MAX_EDICTS : e2;
+
+		return e1 < e2;
+	}
+};
+
+//-----------------------------------------------------------------------------
+// Purpose: Maintains a list of predicted or client created entities
+//-----------------------------------------------------------------------------
+class CPredictableList
+{
+public:
+	C_BaseEntity	*GetPredictable( int slot );
+	int				GetPredictableCount( void ) const;
+
+protected:
+	void			AddToPredictableList( C_BaseEntity *add );
+	void			RemoveFromPredictablesList( C_BaseEntity *remove );
+
+private:
+	CUtlSortVector< C_BaseEntity *, CEntIndexLessFunc >	m_Predictables;
+
+	friend class C_BaseEntity;
+};
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+// Input  : slot - 
+// Output : C_BaseEntity
+//-----------------------------------------------------------------------------
+FORCEINLINE C_BaseEntity *CPredictableList::GetPredictable( int slot )
+{
+	return m_Predictables[ slot ];
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+// Output : int
+//-----------------------------------------------------------------------------
+FORCEINLINE int CPredictableList::GetPredictableCount( void ) const
+{
+	return m_Predictables.Count();
+}
+
+extern CPredictableList *GetPredictables();
+
+#endif
 
 #endif // C_BASEENTITY_H

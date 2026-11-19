@@ -303,8 +303,10 @@ public:
 	// returns true if we're currently being ragdolled
 	bool							IsRagdoll() const;
 	bool							IsAboutToRagdoll() const;
-	virtual C_BaseAnimating			*BecomeRagdollOnClient();
-	C_BaseAnimating					*CreateRagdollCopy();
+	virtual C_BaseAnimating			*BecomeRagdollOnClient( const struct SClientRagdollParams &params );
+	void							CopyRagdollAnimationLayers( C_BaseAnimating *pSource );
+	// bFlag: retail tests it in the Crowbar body; its meaning isn't known yet.
+	C_BaseAnimating					*CreateRagdollCopy( const struct SClientRagdollParams &params, bool bFlag );
 	bool							InitAsClientRagdoll( const matrix3x4_t *pDeltaBones0, const matrix3x4_t *pDeltaBones1, const matrix3x4_t *pCurrentBonePosition, float boneDt, bool bFixedConstraints=false );
 	void							IgniteRagdoll( C_BaseAnimating *pSource );
 	void							TransferDissolveFrom( C_BaseAnimating *pSource );
@@ -611,7 +613,7 @@ protected:
 	CInterpolatedVar< float >		m_iv_flCycle;
 	float							m_flOldCycle;
 	bool							m_bNoModelParticles;
-	int								m_nUnknown990[3];
+	color32							m_ModulationColors[3];
 private:
 	float							m_flOldModelScale;
 	int								m_nOldSequence;
