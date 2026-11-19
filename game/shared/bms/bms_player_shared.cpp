@@ -782,6 +782,10 @@ static void RecvProxy_BlackMesaPlayer_OriginZ( const CRecvProxyData *pData, void
 	pPlayer->m_vecReceivedOrigin.z = pData->m_Value.m_Float;
 }
 
+IMPLEMENT_CLIENTCLASS( C_BlackMesaPlayer, DT_BlackMesaPlayer, CBlackMesaPlayer )
+
+LINK_ENTITY_TO_CLASS( player, C_BlackMesaPlayer );
+
 BEGIN_RECV_TABLE_NOBASE( C_BlackMesaPlayer, DT_BlackMesaLocalPlayerExclusive )
 	RecvPropVectorXY( RECVINFO_NAME( m_vecNetworkOrigin, m_vecOrigin ), 0, RecvProxy_BlackMesaPlayer_OriginXY ),
 	RecvPropFloat( RECVINFO_NAME( m_vecNetworkOrigin[2], m_vecOrigin[2] ), 0, RecvProxy_BlackMesaPlayer_OriginZ ),
@@ -801,8 +805,6 @@ BEGIN_RECV_TABLE_NOBASE( C_BlackMesaPlayer, DT_BlackMesaLocalPlayerExclusive )
 	RecvPropBool( RECVINFO( m_bAutoAimTarget ) ),
 END_RECV_TABLE()
 
-LINK_ENTITY_TO_CLASS( player, C_BlackMesaPlayer );
-
 BEGIN_RECV_TABLE_NOBASE( C_BlackMesaPlayer, DT_BlackMesaNonLocalPlayerExclusive )
 	RecvPropVectorXY( RECVINFO_NAME( m_vecNetworkOrigin, m_vecOrigin ), 0, RecvProxy_BlackMesaPlayer_OriginXY ),
 	RecvPropFloat( RECVINFO_NAME( m_vecNetworkOrigin[2], m_vecOrigin[2] ) ),
@@ -810,7 +812,7 @@ BEGIN_RECV_TABLE_NOBASE( C_BlackMesaPlayer, DT_BlackMesaNonLocalPlayerExclusive 
 	RecvPropFloat( RECVINFO( m_angEyeAngles[1] ) ),
 END_RECV_TABLE()
 
-IMPLEMENT_CLIENTCLASS_DT( C_BlackMesaPlayer, DT_BlackMesaPlayer, CBlackMesaPlayer )
+BEGIN_RECV_TABLE( C_BlackMesaPlayer, DT_BlackMesaPlayer )
 	RecvPropDataTable( "blackmesalocaldata", 0, 0, &REFERENCE_RECV_TABLE( DT_BlackMesaLocalPlayerExclusive ) ),
 	RecvPropDataTable( "blackmesanonlocaldata", 0, 0, &REFERENCE_RECV_TABLE( DT_BlackMesaNonLocalPlayerExclusive ) ),
 	RecvPropInt( RECVINFO( m_iSpawnCounter ) ),

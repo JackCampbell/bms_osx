@@ -40,3 +40,13 @@ already gone from your VPC.
   m_bIsSprinting, m_bSprintEnabled, m_hLadder, m_iSpawnCounter, m_bFlashlightEnabled, m_hDeathCamera, m_nPlayerState,
   then `new CBlackMesaPlayerAnimState`, `UseClientSideAnimation()`, eye angles, recoil, ...; the interpolated vars'
   debug names are the literals "CBlackMesaPlayer::m_iv_angEyeAngles" etc.
+
+## bms-client-r2: retail client `C_AnimationLayer` (game/client/animationlayer.h, not changed here)
+
+Retail's client anim-state code (slot 24, e.g. AddToGestureSlot 0x27eb90, ResetGestureSlot 0x27e630,
+UpdateGestureLayer 0x27f6f0) calls out-of-line `C_AnimationLayer` setters, CS:GO style: `SetSequence` 0x4b7820,
+`SetCycle` 0x4b7870, `SetOrder` 0x4b78c0, `SetWeight` 0x4b7920, `Reset` 0x4b7780 (all `this` = the layer). Field
+offsets it uses: `m_flLayerAnimtime` +0x0, `m_flLayerFadeOuttime` +0x4, `m_nSequence` +0xc, `m_flPrevCycle` +0x10,
+`m_flPlaybackRate` +0x18 (written directly), `m_flCycle` +0x1c. So it's a hybrid: CS:GO's two float members first and
+its setter API, but without CS:GO's dispatched-studiohdr fields (the SDK 2013 layer has `m_nSequence` at +0x0). Until the
+layer is ported, the anim state's gesture functions use the SDK members and can't match (about 8 functions, 2.2 KB).

@@ -8,10 +8,14 @@
 #include "bms_basedetenator.h"
 #include "hl2_shareddefs.h"
 
+#ifndef CLIENT_DLL
 extern void SendProxy_Angles( const SendProp *pProp, const void *pStruct, const void *pData, DVariant *pOut, int iElement, int objectID );
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
+
+#ifndef CLIENT_DLL
 
 BEGIN_DATADESC( CBlackMesaBaseProjectile )
 	DEFINE_FIELD( m_vInitialVelocity, FIELD_VECTOR ),
@@ -65,3 +69,5 @@ void CBlackMesaBaseProjectile::Init( const Vector &vecVelocity, const Vector &ve
 
 	m_vInitialVelocity = vecVelocity;
 }
+
+#endif // !CLIENT_DLL
