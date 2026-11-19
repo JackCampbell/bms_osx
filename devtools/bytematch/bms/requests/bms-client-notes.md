@@ -265,3 +265,6 @@ Any other code calling `g_pParticleSystemMgr->PrecacheParticleSystem( name )` mu
 - **`InitAsClientRagdoll`** now takes `Vector vecForce, int nForceBone` before `bFixedConstraints` (retail
   0x4a7fd0 passes them to `CreateRagdoll`). Only non-BMS game code (tf/cstrike/dod/hl2mp/...) called the old
   signature; no BMS TU does.
+- **bms-ccl-world-a-r2:** `ccl-world-a-interpolatedvar-csgo.patch` (0efde0ef) landed unchanged in 0fce1be8;
+  drop the overlay after merging. c_baseentity.o 563 -> 567, interpolatedvar.o 157 -> 160, c_baseanimating.o
+  520 -> 528, c_baseplayer.o 391 -> 392.
