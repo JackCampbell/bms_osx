@@ -85,3 +85,5 @@ e646c87cfc613a35ca403c3e56b451e6f2f79fff ui-enginesound.patch applied
 0301f8f095c26502a43441a225ec94ee932dd54b server-r2-networkvar-flags.patch applied
 1b25656ed9a169fb8bfdd6ba6936b7d9bca30c8a small-vtx-two-vertex-formats.patch applied
 2a570af95ecbdb07ec4a2df4568d23efeef27eb8 ccl-hud-engineclient-getworkshop.patch applied
+592de6f8d2aebe0c22b0a4e6f51d11bc17064073 ccl-hud-engineclient-basedirectory.patch applied
+e5652e0e3d8656e4d803829d64b75c2d1a5f1cbc cb-npc3-headers-networkarray-noconstruct.patch applied

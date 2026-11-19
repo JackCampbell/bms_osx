@@ -1287,6 +1287,13 @@ void CAI_AssaultBehavior::OnStartSchedule( int scheduleType )
 	}
 }
 
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+bool CAI_AssaultBehavior::ShouldTakeCoverFromSound( CSound *pSound )
+{
+	return true;
+}
+
 
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -1373,7 +1380,11 @@ int CAI_AssaultBehavior::SelectSchedule()
 			return SCHED_ASSAULT_MOVE_AWAY; 
 
 		if( HasCondition( COND_HEAR_DANGER ) )
-			return SCHED_TAKE_COVER_FROM_BEST_SOUND;
+		{
+			CSound *pSound = GetOuter()->GetBestSound();
+			if ( pSound && ShouldTakeCoverFromSound( pSound ) )
+				return SCHED_TAKE_COVER_FROM_BEST_SOUND;
+		}
 	}
 
 	if( HasCondition( COND_CAN_MELEE_ATTACK1 ) )

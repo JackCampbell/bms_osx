@@ -10,6 +10,7 @@
 #include "sendproxy.h"
 #include "ragdoll_shared.h"
 #include "ai_basenpc.h"
+#include "bms/bms_ragdoll_manager.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -113,7 +114,7 @@ void CRagdollManager::UpdateCurrentMaxRagDollCount()
 		m_iCurrentMaxRagdollCount = m_iMaxRagdollCount;
 	}
 
-	s_RagdollLRU.SetMaxRagdollCount( m_iCurrentMaxRagdollCount );
+	s_pBlackMesaRagdollManager->SetMaxRagdollCount( m_iCurrentMaxRagdollCount );
 }
 
 //-----------------------------------------------------------------------------

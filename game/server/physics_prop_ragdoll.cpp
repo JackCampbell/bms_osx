@@ -20,6 +20,7 @@
 #include "AI_Criteria.h"
 #include "ragdoll_shared.h"
 #include "hierarchy.h"
+#include "bms/bms_ragdoll_manager.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -52,8 +53,8 @@ const float ATTACHED_DAMPING_SCALE = 50.0f;
 //-----------------------------------------------------------------------------
 // Networking
 //-----------------------------------------------------------------------------
-LINK_ENTITY_TO_CLASS( physics_prop_ragdoll, CRagdollProp );
-LINK_ENTITY_TO_CLASS( prop_ragdoll, CRagdollProp );
+LINK_ENTITY_TO_CLASS( prop_ragdoll_original, CRagdollProp );
+
 EXTERN_SEND_TABLE(DT_Ragdoll)
 
 IMPLEMENT_SERVERCLASS_ST(CRagdollProp, DT_Ragdoll)
@@ -373,7 +374,7 @@ void CRagdollProp::OnPhysGunPickup( CBasePlayer *pPhysGunUser, PhysGunPickup_t r
 
 	if ( HasSpawnFlags( SF_RAGDOLLPROP_USE_LRU_RETIREMENT ) )
 	{
-		s_RagdollLRU.MoveToTopOfLRU( this );
+		s_pBlackMesaRagdollManager->AddRagdoll( this, BLACKMESA_RAGDOLL_GENERIC );
 	}
 
 	if ( !HasSpawnFlags( SF_PHYSPROP_ENABLE_ON_PHYSCANNON ) )
@@ -404,7 +405,7 @@ void CRagdollProp::OnPhysGunDrop( CBasePlayer *pPhysGunUser, PhysGunDrop_t Reaso
 
 	if ( HasSpawnFlags( SF_RAGDOLLPROP_USE_LRU_RETIREMENT ) )
 	{
-		s_RagdollLRU.MoveToTopOfLRU( this );
+		s_pBlackMesaRagdollManager->AddRagdoll( this, BLACKMESA_RAGDOLL_GENERIC );
 	}
 
 	// Make sure it's interactive debris for at most 5 seconds
@@ -1429,7 +1430,7 @@ CBaseEntity *CreateServerRagdoll( CBaseAnimating *pAnimating, int forceBone, con
 	else if ( bUseLRURetirement )
 	{
 		pRagdoll->AddSpawnFlags( SF_RAGDOLLPROP_USE_LRU_RETIREMENT );
-		s_RagdollLRU.MoveToTopOfLRU( pRagdoll );
+		s_pBlackMesaRagdollManager->AddRagdoll( pRagdoll, BLACKMESA_RAGDOLL_GENERIC );
 	}
 
 	// Tracker 22598:  If we don't set the OBB mins/maxs to something valid here, then the client will have a zero sized hull

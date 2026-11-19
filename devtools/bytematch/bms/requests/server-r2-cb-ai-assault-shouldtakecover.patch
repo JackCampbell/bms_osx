@@ -1,0 +1,56 @@
+diff --git a/game/server/ai_behavior_assault.h b/game/server/ai_behavior_assault.h
+index 18ff52e4..55edecc8 100644
+--- a/game/server/ai_behavior_assault.h
++++ b/game/server/ai_behavior_assault.h
+@@ -272,7 +272,7 @@ public:
+ 
+ public:
+ 	virtual void	UnlockRallyPoint( void );
+-	virtual bool	ShouldTakeCoverFromSound( CSound *pSound ) { return true; }
++	virtual bool	ShouldTakeCoverFromSound( CSound *pSound );
+ 
+ private:
+ 	void			OnScheduleChange();
+diff --git a/game/server/bms/ai_behavior_assault_shared.cpp b/game/server/bms/ai_behavior_assault_shared.cpp
+index e02627cc..e5d6feb8 100644
+--- a/game/server/bms/ai_behavior_assault_shared.cpp
++++ b/game/server/bms/ai_behavior_assault_shared.cpp
+@@ -1287,6 +1287,13 @@ void CAI_AssaultBehavior::OnStartSchedule( int scheduleType )
+ 	}
+ }
+ 
++//-----------------------------------------------------------------------------
++//-----------------------------------------------------------------------------
++bool CAI_AssaultBehavior::ShouldTakeCoverFromSound( CSound *pSound )
++{
++	return true;
++}
++
+ 
+ //-----------------------------------------------------------------------------
+ // Purpose: 
+@@ -1373,7 +1380,11 @@ int CAI_AssaultBehavior::SelectSchedule()
+ 			return SCHED_ASSAULT_MOVE_AWAY; 
+ 
+ 		if( HasCondition( COND_HEAR_DANGER ) )
+-			return SCHED_TAKE_COVER_FROM_BEST_SOUND;
++		{
++			CSound *pSound = GetOuter()->GetBestSound();
++			if ( pSound && ShouldTakeCoverFromSound( pSound ) )
++				return SCHED_TAKE_COVER_FROM_BEST_SOUND;
++		}
+ 	}
+ 
+ 	if( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
+--- a/game/server/bms/ai_basemarine.cpp	2026-11-18 22:41:59
++++ b/game/server/bms/ai_basemarine.cpp	2026-11-18 22:41:59
+@@ -4263,5 +4263,8 @@
+ 
+ bool CAI_MarineAssaultBehavior::ShouldTakeCoverFromSound( CSound *pSound )
+ {
+-	return false;
++	if ( pSound->SoundContext() & SOUND_CONTEXT_MORTAR )
++		return false;
++
++	return BaseClass::ShouldTakeCoverFromSound( pSound );
+ }

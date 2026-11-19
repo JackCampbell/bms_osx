@@ -286,6 +286,7 @@ public:
 
 	virtual void SaveToSelectedSet( KeyValues *areaKey ) const;		// (EXTEND) saves attributes for the area to a KeyValues
 	virtual void RestoreFromSelectedSet( KeyValues *areaKey );		// (EXTEND) restores attributes from a KeyValues
+	virtual void Dump( CUtlBuffer &fileBuffer ) const;				// (EXTEND) writes a text description of the area
 
 	// for interactively building or generating nav areas
 	void Build( CNavNode *nwNode, CNavNode *neNode, CNavNode *seNode, CNavNode *swNode );
@@ -532,6 +533,11 @@ public:
 
 	virtual bool IsCompletelyVisible( const CNavArea *area ) const;			// return true if given area is completely visible from somewhere in this area (very fast)
 	virtual bool IsCompletelyVisibleToTeam( int team ) const;				// return true if given area is completely visible from somewhere in this area by someone on the team (very fast)
+
+	virtual void AddPotentiallyVisibleActor( CBaseCombatCharacter *who ) { }
+	virtual void RemovePotentiallyVisibleActor( CBaseCombatCharacter *who ) { }
+	virtual void OnCombat( void ) { }
+	virtual float GetCombatIntensity( void ) const { return 0.0f; }
 
 	//-------------------------------------------------------------------------------------
 	/**

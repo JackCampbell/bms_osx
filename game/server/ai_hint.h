@@ -273,8 +273,8 @@ public:
 	// Interface for specific nodes
 	bool				Lock( CBaseEntity *pNPC );			// Makes unavailable for hints
 	void				Unlock( float delay = 0.0 );		// Makes available for hints after delay
-	bool				IsLocked(void);						// Whether this node is available for use.
-	bool				IsLockedBy( CBaseEntity *pNPC );	// Whether this node is available for use.
+	bool				IsLocked(void) const;						// Whether this node is available for use.
+	bool				IsLockedBy( CBaseEntity *pNPC ) const;	// Whether this node is available for use.
 	void				GetPosition(CBaseCombatCharacter *pBCC, Vector *vPosition);
 	void				GetPosition( Hull_t hull, Vector *vPosition );
 	Vector				GetDirection( void );

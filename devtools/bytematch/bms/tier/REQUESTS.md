@@ -142,3 +142,61 @@ are identical except the exception landing pad: retail calls the out-of-line
 engine builds already call the out-of-line `ExitScope` from landing pads (264-877 call relocations
 per build, retail engine_srv 139), so the header produces retail's form; inlining it here is an
 inline-budget decision in `c_env_cascade_light.cpp`.
+
+## bms-small-r2: small-convar-queue-helper.patch (f161df32)
+
+Taken in part. The helper goes into `ConVar::InternalSetValue` only, and the constructors with
+min/max (+ callback) and min/max/comp (+ callback) swap definitions. `convar.o` is 127/127 in all 12
+`_srv` modules that link it, its function order is unchanged (only `ConCommand::Dispatch` stays out
+of place, as before), and whole-file `scenefilecache_srv` goes from 1,565 to 1,534 differing bytes
+(variant `tierwf1`, i386 image, bms-small-r2's `SceneFileCache.cpp` as a local overlay).
+
+Why not the whole patch:
+- The helper adds an IPA inline candidate, and the six `Create` -> constructor edges tie at badness
+  -3280, so their inline order (and so the constructors' emission order) follows the inliner's
+  Fibonacci-heap state. Every helper variant moves one or two constructors, including the patch as
+  sent (part of its 5,568 B). The emission order is a fixed permutation of definition order for a
+  given heap state, so it can be inverted: with the helper in `InternalSetValue` only, swapping the
+  two definitions gives retail's order back.
+- Retail's order (`ChangeStringValue`, `ClampValue`, `Dispatch`, Vector, Float, Int) is the same in
+  every BMS build from 2018 (3404616, GCC 4.8.1, other flags) to now, so it comes from structure, not
+  a tie. The setters are emitted after `Dispatch.part.0` when they reach a newer call-graph node, an
+  IPA-inlined copy of the helper's split part; the last call site inlined reuses the oldest node.
+- Float was not ipa-split in retail: it passes `ClampValue` the address of its incoming parameter
+  slot (`lea edx,[ebp+0xc]`), and GCC refuses to split a function with an addressable parameter.
+- Int cannot take the helper: with it, the normal path is dominated by the branch on the result, so
+  GCC's call heuristic marks both arms (71% and 29%, combined 50%), and the queue block is laid out
+  inline with `nValue` in memory; retail has the inline form's 29%. Forms that keep Int exact (the
+  `g_pCVar` part as a helper, a bool local, the branch inverted) are either early-inlined (no late
+  node) or canonicalized to the same code. 81 per-setter combinations of inline/helper/template
+  forms and four Int-only forms were measured (`tutry.sh`, `tuorder.py`); none gives retail's order
+  with Int exact.
+
+## bms-small-r2: small-keyvalues-color-note.md (016a18b8)
+
+Taken, and it closes most of the long-standing `KeyValues.o` inline-budget gap. Two retail-backed
+changes in `tier1/KeyValues.cpp`:
+- `RecursiveSaveToFile` writes `TYPE_COLOR` like `TYPE_FLOAT`, with `char buf[48]` and
+  `"%d %d %d %d"` over `m_Color[0..3]` (retail engine_srv `SaveKeyToFile.part.66` 0x1ec608 and
+  `SaveToFile` twice; retail has no TODO string). TF2 and CS:GO both keep the TODO there.
+- `RecursiveLoadFromBuffer` reads the overflow flag before the float scan, and the scan is
+  `strtof` (retail 0x1f0092: `strtol`, `errno == ERANGE`, then `strtof`, the module's only
+  `strtof` call). TF2, CS:GO and the leak call `(float)strtod` before the `errno` read.
+
+`KeyValues.o` against engine_srv: 104/119 to 118/121 (retail's `SaveKeyToFile.part.66` split now
+appears too). tier1 engine 980/995 to 994/997, dedicated 714/731 to 728/733 (+15 each); lost
+`FromString`, which now calls the `KeyValues(const char*)` constructor where retail inlines it: the
+unit stops at 12997 of 13000 (`inline-unit-growth`) and that edge needs 15. Remaining:
+`FromString`, `SaveToFile` (4740 vs 4836) and `SaveKeyToFile.part.66` (3080 vs 3096, jump targets
+and `ecx`/`edx` swaps), and `GetPtr` is emitted before `IsEmpty` (retail after). Raising the growth
+limit to 31-33% makes it worse, so it is the last few inline choices, not headroom.
+
+## Scan 10 (2026-11-18 22:20, after merging bms-xengine 2f2fc03f / integration 2)
+
+`reqscan.py` now also covers `dmxloader/` and `public/dmxloader/` (the lane's round-3 paths). All
+23 patches that touch the older paths were already decided above. One patch was new to this lane:
+
+| Patch (branch) | Files in scope | Decision | Evidence / effect |
+|---|---|---|---|
+| `cb-weapons-dmxloader` (bms-cb-weapons-r2 d8f31c0c, now on most branches) | `public/dmxloader/dmxelement.h`, `dmxloader/dmxelement.cpp` | Header half landed through bms-headers-r2. The `dmxelement.cpp` stub (applied by integration, f1320318) is replaced by the reconstruction below. | |
+| `tier-dmxloader-unpack-retail` (new, this lane) | `public/dmxloader/dmxelement.h` (bms-headers-r2), `particles/particles.cpp` (unowned; integration) | Filed. Needed by this lane's `dmxelement.cpp`, which does not compile without it. | Retail server_srv has only `UnpackIntoStructure( void*, const DmxElementUnpackStructure_t*, const char* )` (0xbc3a80, 905 B) and `AddAttributesFromStructure( const void*, const DmxElementUnpackStructure_t* )` (0xbc4220, 650 B); no size-taking forms. `CParticleSystemDefinition::ParseChildren` passes a NULL suffix (default argument). With the patch: dmxloader in server_srv 272/280 to 274/279 (89,622 to 91,177 exact B), `dmxelement.o` 45/45; particles `particles.o`+`psheet.o` 152 to 158 (`Read`, `Write`, `ParseChildren`, `ParseOperators`, `WriteChildren`, `WriteOperators`), 0 lost; engine_srv unchanged. |

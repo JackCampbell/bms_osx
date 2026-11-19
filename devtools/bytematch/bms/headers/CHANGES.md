@@ -80,7 +80,13 @@ engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
 | cb-world-headers v2 (bms-cb-world-r2 c1a34c00: `CNetworkVectorBase::DetectChange( &out )`) | superseded by (38) |
 | small-vtx-two-vertex-formats (bms-small-r2 016a18b8, blob 1b25656e) | applied (39) | studiorender_srv smoke crash fix; requester's numbers |
 | ccl-hud-engineclient-getworkshop (bms-ccl-hud ba29d028) | applied (40) | engine half in `requests/headers-getworkshop-engine.patch` |
-| small-studiobyteswap-order.md (bms-small-r2 016a18b8) | open | findings only: retail emits `ByteswapVVD` first; not investigated yet | the per-component offsets come from retail's `CNetworkQAngleXYZ m_angEyeAngles` (flag 3); CS:GO's plain vector keeps one change offset |
+| ccl-hud-engineclient-basedirectory (bms-ccl-hud, blob 592de6f8) | applied (40) | same engine patch |
+| ccl-world-a-notes: `IEngineMixerClient001`, `OcclusionTracker001` (bms-ccl-world-a-r2 96bbf45b) | applied (41) | declarations moved to public headers unchanged |
+| ccl-world-a-clientclass-mapclassname (bms-ccl-world-a-r2) | already applied | `ClientClass::m_pMapClassname` landed with the integration-1 backlog |
+| render: nihi vortex shield field name (bms-render-r2 1f2091d0, report note) | applied (42) | rename only |
+| cb-world: `SendProxy_Color32ToInt32` link blocker (bms-cb-world-r2 78c358e9, coordinator note) | applied (43) | dt_send.o +1 exact |
+| small-studiobyteswap-order.md (bms-small-r2 016a18b8) | open | findings only: retail emits `ByteswapVVD` first; not investigated yet |
+| cb-npc3-headers-networkarray-noconstruct (bms-cb-npc3 2881cc90, blob e5652e0e) | applied (44) | server_srv +6 -0 on the five affected TUs, plus the requester's +2; retail client has no loop either |
 
 ### CSoundParameters is 176 bytes
 
@@ -564,6 +570,14 @@ four-argument `AddPropOffsetToMap`), the engine lane's follow-up.
 bms-server-r2 measured its own version on its branch at +531 / -22
 (89.2 -> 91.2 %, bytes 70.3 -> 77.6 %).
 
+A/B on bms-server-r2 1983c07c (full server_srv builds, 785/785 TUs each):
+its request header as filed (CS:GO `DetectChange`) 22,496 / 24,666; the
+landed header 22,509 / 24,666 (91.3 %, bytes 78.0 %), +13 and nothing lost:
+`CBaseEntity::SetLocalOrigin`, `SetLocalVelocity`, `SetViewOffset`,
+`ApplyLocalVelocityImpulse`, `Teleport`, `SetModelIndex`, `Restore`, both
+constructors and destructors, `CC_Ent_Dump` and a `CModelSoundsCache`
+function.
+
 ### 39. VTX strip groups with either vertex layout (`optimize.h`)
 
 Black Mesa's VTX files mix the 11-byte `Vertex_t` (int `origMeshVertID`)
@@ -580,7 +594,16 @@ exact (three of the five functions above exact), and integration 2's smoke
 subsets pass with our studiorender_srv. Engine, server and client code that
 reads `pStripGroup->pVertex( i )` should move to the accessors.
 
-### 40. `VEngineClient015` slot 160 is `IWorkshop *GetWorkshop()`
+### 40. `VEngineClient015` slots 160 and 162: `GetWorkshop()`, `GetBaseDirectory()`
+
+Slot 162 (0x2d5100) returns the address of a 0x104-byte `.bss` array whose
+GOT entry sits 0x120 after the `com_gamedir` one and 0x120 before the
+`com_token` one, the same spacing as engine_srv's symbols, so it is
+`const char *GetBaseDirectory() { return com_basedir; }` (bms-ccl-hud's name;
+its controller-info TU passes it to `V_MakeAbsolutePath`). Compiles to
+retail's instructions.
+
+Slot 160:
 
 bms-ccl-hud's name, checked in retail engine.so: the slot-160 body (vtable
 entry 0xa6f648 -> 0x2d9b00) and `CVEngineServer::GetWorkshop` (0x52f2f0) are
@@ -589,6 +612,49 @@ gets the engine's `CBlackMesaWorkshopBase`. Engine half:
 `requests/headers-getworkshop-engine.patch` (bms-engine-r3 0f008080);
 `CEngineClient::GetWorkshop` compiles to retail's instructions. Client callers
 can use it in place of the `Unknown160` placeholder.
+
+### 41. `public/engine/IEngineMixer.h`, `public/IOcclusionTracker.h`
+
+bms-ccl-world-a-r2's declarations from its TUs 240 and 265, unchanged:
+`IEngineMixerClient` / `IEngineMixerChannel` (engine.so RTTI
+`CEngineMixerClient`; client.so connects `IEngineMixerClient001` right after
+`IEngineSoundClient003`) and `IOcclusionTracker : IAppSystem`
+(`OcclusionTracker001`, exposed by client.so TU 265). The file names are
+guesses (no retail paths). New files only; nothing includes them yet.
+
+### 42. `GPU_NIHI_SHIELD_DATA_t::bSkipImpactPoints`
+
+bms-render-r2 (1f2091d0, lane-render.md Handoff): retail's
+nihi_vortex_Shield combo text reads `shieldState.bSkipImpactPoints`, so the
+first field (ours `m_bEnabled`) takes that name. No code on any `bms-*`
+branch reads the field; layout unchanged.
+
+### 43. CS:GO `SendProxy_Color32ToInt32` in `dt_send.cpp` / `dt_send.h`
+
+bms-cb-world-r2's `newlights.cpp` sends a `color32` through it, and retail
+server_srv has it in `dt_send.o` (0x403470, between
+`SendProxy_VectorXYToVectorXY` and `SendProxy_StringToString`, which is where
+CS:GO's source position after `SendProxy_Int32ToInt32` puts it). Kisak-Strike
+9cec48ae text. server_srv `dt_send.o`: 46 / 48 -> 47 / 49 exact, the new
+function exact, nothing else changed. bms-cb-world-r2 can drop its local
+declaration; server.so needs this for the link.
+
+### 44. Network arrays don't construct their elements (`networkvar.h`)
+
+bms-cb-npc3's request: `CNetworkArray`'s constructor without the
+`NetworkVarConstruct` loop. (34) already made the scalar overloads empty, so
+the loop only remained for element types with their own non-empty overload
+(`Vector`, `QAngle`, `Quaternion`, `string_t`). Measured in tree `x`
+(bms-server-r2 1983c07c with this branch's 71ae94b4 headers) on the five
+server_srv TUs with such arrays, against `hr4p`'s objects: 698 -> 704 / 813,
++6 -0 (`CEnvScreenOverlay`, `CPlayerLocalData` and `CTEBeamSpline`
+constructors, C1 and C2 each); `physics_prop_ragdoll` and `player`
+unchanged. The requester measured +2 (Shield constructor, Front send table).
+Client: the only such array is `audioparams_t::localSound`; retail
+`C_BasePlayer::C_BasePlayer` (client.so 0x4e55d0, 7,634 bytes) has no
+zeroing loop for it, while bms-client-r2's `c_baseplayer.o` (obj_r12, 7,682
+bytes) has the 12-byte-stride loop over +0x1190..+0x11a4, which with its
+padding is the 48-byte difference.
 
 ## Not done
 
@@ -604,5 +670,3 @@ can use it in place of the `Unknown160` placeholder.
 - `VEngineClient015` slots 152, 154, 156-158, 160-162 stay unnamed: their
   retail bodies call unnamed engine functions or read globals, and CS:GO's
   `IVEngineClient` tail is in a different order.
-- `CNetworkArray`: possibly `!=` and no construction too (cb-npc2); needs
-  a retail array store to confirm.
