@@ -402,7 +402,7 @@ public:
 		int soundIndex = soundemitterbase->GetSoundIndex( soundname );
 		if ( !soundemitterbase->IsValidIndex( soundIndex ) )
 		{
-			if ( Q_stristr( soundname, ".wav" ) || Q_strstr( soundname, ".mp3" ) )
+			if ( Q_stristr( soundname, ".wav" ) || Q_strstr( soundname, ".ogg" ) )
 			{
 				g_bPermitDirectSoundPrecache = true;
 	
@@ -440,7 +440,7 @@ public:
 		int soundIndex = soundemitterbase->GetSoundIndex( soundname );
 		if ( !soundemitterbase->IsValidIndex( soundIndex ) )
 		{
-			if ( Q_stristr( soundname, ".wav" ) || Q_strstr( soundname, ".mp3" ) )
+			if ( Q_stristr( soundname, ".wav" ) || Q_strstr( soundname, ".ogg" ) )
 			{
 				CBaseEntity::PrefetchSound( soundname );
 			}
@@ -579,7 +579,7 @@ public:
 
 		if ( ep.m_pSoundName && 
 			( Q_stristr( ep.m_pSoundName, ".wav" ) || 
-			  Q_stristr( ep.m_pSoundName, ".mp3" ) || 
+			  Q_stristr( ep.m_pSoundName, ".ogg" ) || 
 			  ep.m_pSoundName[0] == '!' ) )
 		{
 #if !defined( CLIENT_DLL )
@@ -923,7 +923,7 @@ public:
 
 	void StopSound( int iEntIndex, int iChannel, const char *pSample )
 	{
-		if ( pSample && ( Q_stristr( pSample, ".wav" ) || Q_stristr( pSample, ".mp3" ) || pSample[0] == '!' ) )
+		if ( pSample && ( Q_stristr( pSample, ".wav" ) || Q_stristr( pSample, ".ogg" ) || pSample[0] == '!' ) )
 		{
 			enginesound->StopSound( iEntIndex, iChannel, pSample );
 
@@ -965,7 +965,7 @@ public:
 			return;
 #endif
 
-		if ( pSample && ( Q_stristr( pSample, ".wav" ) || Q_stristr( pSample, ".mp3" )) )
+		if ( pSample && ( Q_stristr( pSample, ".wav" ) || Q_stristr( pSample, ".ogg" )) )
 		{
 #if defined( CLIENT_DLL )
 			enginesound->EmitAmbientSound( pSample, volume, pitch, flags, soundtime );
@@ -1436,7 +1436,7 @@ static const char *UTIL_TranslateSoundName( const char *soundname, const char *a
 {
 	Assert( soundname );
 
-	if ( Q_stristr( soundname, ".wav" ) || Q_stristr( soundname, ".mp3" ) )
+	if ( Q_stristr( soundname, ".wav" ) || Q_stristr( soundname, ".ogg" ) )
 	{
 		if ( Q_stristr( soundname, ".wav" ) )
 		{
