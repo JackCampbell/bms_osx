@@ -254,7 +254,7 @@ int CNihilanth_Shield_Front::OnTakeDamage( const CTakeDamageInfo &info )
 	{
 		DevMsg( "Attacked impact point %d with dmg: %f \n", iClosest, info.GetDamage() );
 
-		float flFactor = clamp( sk_nihi_vs_impact_factor_per_dmg.GetFloat() * info.GetDamage(), 0.0f, sk_nihi_vs_impact_factor_max_single.GetFloat() );
+		float flFactor = Clamp( sk_nihi_vs_impact_factor_per_dmg.GetFloat() * info.GetDamage(), 0.0f, sk_nihi_vs_impact_factor_max_single.GetFloat() );
 		if ( info.GetDamageType() & DMG_ENERGYBEAM )
 		{
 			flFactor *= sk_nihi_vs_impact_factor_gluon_mul.GetFloat();
@@ -282,7 +282,7 @@ int CNihilanth_Shield_Front::OnTakeDamage( const CTakeDamageInfo &info )
 		}
 	}
 
-	m_fColImpactDelta = clamp( info.GetDamage() / sk_nihi_vs_col_shift_impact_per_dmg.GetFloat() + m_fColImpactDelta, 0.0f, sk_nihi_vs_col_shift_delta_max.GetFloat() );
+	m_fColImpactDelta = Clamp( info.GetDamage() / sk_nihi_vs_col_shift_impact_per_dmg.GetFloat() + m_fColImpactDelta, 0.0f, sk_nihi_vs_col_shift_delta_max.GetFloat() );
 
 	return 0;
 }
@@ -539,21 +539,23 @@ bool CNihilanth_Shield_Front::CreateABall( bool bShock, float flDamage, Vector v
 	static ConVarRef sk_nihi_vs_ballz_pushforward_dist( "sk_nihi_vs_ballz_pushforward_dist" );
 	static NihiBallzParams_t tempParams;
 
-	Vector vecForward, vecRight, vecUp;
+	Vector vecUp, vecForward, vecRight;
 	GetVectors( &vecForward, &vecRight, &vecUp );
 
+	float flDmgScale;
 	if ( bShock )
 	{
 		tempParams.ballType = 4;
-		tempParams.m_fScale = flDamage / sk_nihi_vs_dmgball_shock_dmg_scale.GetFloat();
+		flDmgScale = sk_nihi_vs_dmgball_shock_dmg_scale.GetFloat();
 	}
 	else
 	{
 		tempParams.ballType = 3;
-		tempParams.m_fScale = flDamage / sk_nihi_vs_dmgball_fire_dmg_scale.GetFloat();
+		flDmgScale = sk_nihi_vs_dmgball_fire_dmg_scale.GetFloat();
 	}
+	tempParams.m_fScale = flDamage / flDmgScale;
 
-	tempParams.m_fScale = clamp( tempParams.m_fScale, sk_nihi_vs_dmgball_dmg_Scale_min.GetFloat(), sk_nihi_vs_dmgball_dmg_Scale_max.GetFloat() );
+	tempParams.m_fScale = Clamp( tempParams.m_fScale, sk_nihi_vs_dmgball_dmg_Scale_min.GetFloat(), sk_nihi_vs_dmgball_dmg_Scale_max.GetFloat() );
 	tempParams.m_fActivationDelay = 2.0f;
 	tempParams.m_pTarget = m_pEnemy;
 	tempParams.m_fExplosionDmg = flDamage;
@@ -649,7 +651,8 @@ bool CNihilanth_Shield_Front::ReleaseBallz( int nCount )
 	}
 
 	bool bReleased = false;
-	for ( int i = 0; i < nCount; i++ )
+	int i;
+	for ( i = 0; i < nCount; i++ )
 	{
 		m_listBallz[i]->SetParent( NULL );
 		m_listBallz[i]->SetMoveType( MOVETYPE_FLY );
@@ -657,7 +660,7 @@ bool CNihilanth_Shield_Front::ReleaseBallz( int nCount )
 		bReleased = true;
 	}
 
-	m_listBallz.RemoveMultipleFromHead( nCount );
+	m_listBallz.RemoveMultipleFromHead( i );
 	return bReleased;
 }
 
