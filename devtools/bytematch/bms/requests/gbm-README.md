@@ -15,3 +15,9 @@ protected (CS:GO's Panel.h has them protected). Black Mesa's `FlyoutMenu::LoadCo
 (Portal 2 code) copies the up/down nav names into empty left/right ones through a friend class,
 which needs protected access. Access specifiers only: no layout or code change elsewhere.
 Exact with it: `FlyoutMenu::LoadControlSettings` (retail 0x1fe180, 3760 bytes).
+
+## bms-headers-r2: `gbm-cvarslider-getcvarname.patch`
+
+`common/GameUI/cvarslider.h`: inline `const char *GetCVarName() const { return m_szCvarName; }`.
+Black Mesa's `COptionsCvarSlider_Item::SetDefault` reads the slider's cvar name directly
+(`ConVarRef( slider->m_szCvarName, true )`, retail 0x213640). Inline accessor only.

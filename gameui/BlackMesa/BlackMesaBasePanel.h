@@ -15,6 +15,7 @@
 #include "utlvector.h"
 
 class CBlackMesaBaseFrame;
+class IBaseModFrameListener;
 
 enum WINDOW_TYPE
 {
@@ -81,6 +82,38 @@ public:
 
 	void SafeNavigateTo( Panel *pExpectedFocus, Panel *pNavigateTo, bool bAllowStealFocus );
 
+	void OpenFrontScreen();
+	void OnGameUIActivated();
+	void OnGameUIHidden();
+	void RunFrame();
+	void ReloadActiveWindow();
+
+	void OnLevelLoadingStarted( const char *levelName, bool bLocalServer );
+	void OnLevelLoadingFinished();
+	bool UpdateProgressBar( float progress, const char *statusText );
+	bool IsLevelLoading() { return m_bLevelLoading; }
+	bool IsMenuBackgroundMap();
+	static bool IsInGameLevel();
+
+	void StartFade( int nTextureID, float flHoldTime, float flFadeTime );
+
+	static int MapNameToChapter( const char *pMapName );
+
+	bool IsBackgroundMusicPlaying();
+	bool StartBackgroundMusic();
+	void UpdateBackgroundMusic();
+	void UpdateBackgroundMusicVolume( float fVol );
+	void ReleaseBackgroundMusic();
+	void PlayGameStartupSound();
+	void SetupBackgroundPresentation();
+
+	static void DrawGradientRect( float x, float y, float z, float wide, float tall, int nTextureID, const Color &color, int nStartAlpha, int nEndAlpha );
+	static void DrawGradientRect( int x, int y, int wide, int tall, int nTextureID, const Color &color, int nStartAlpha, int nEndAlpha );
+
+	static void AddFrameListener( IBaseModFrameListener *frameListener );
+	static void RemoveFrameListener( IBaseModFrameListener *frameListener );
+	static void RunFrameOnListeners();
+
 	static void DrawBorderedRect( int nStyle, int x, int y, int wide, int tall );
 	static void DrawAlignedText( int nAlignment, int x, int y, int wide, int tall, vgui::HFont hFont, const Color &color, const wchar_t *pText, int *pRight = NULL, int *pBottom = NULL );
 
@@ -95,12 +128,13 @@ protected:
 
 private:
 	static CBlackMesaBasePanel *m_CFactoryBasePanel;
+	static CUtlVector< IBaseModFrameListener * > m_FrameListeners;
 
 	bool m_bLevelLoading;
 	bool m_bLoadingFromBackgroundMap;
 	bool m_bClosingAllWindows;
 
-	int m_nUnknown194;
+	int m_DelayActivation;
 
 	int m_iBackgroundImageID;
 	int m_iBackgroundImageID2;
@@ -137,8 +171,6 @@ private:
 		int m_nBorderSize;
 	};
 	BorderStyle_t m_BorderStyles[BORDER_STYLE_COUNT];
-
-	int m_nUnknown244;
 
 	CPanelAnimationVarAliasType( int, m_nSingleScanLine, "SingleScanLine", "vgui/SingleScanLine", "textureid" );
 };

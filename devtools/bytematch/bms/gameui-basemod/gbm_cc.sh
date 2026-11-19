@@ -29,7 +29,9 @@ line=${line//@BASE@/$base}
 line=${line//@FILE@/$FILE}
 line="$line $*"
 mkdir -p "$SRC/gameui/obj_$VAR"
+CLOG=$SRC/obj_logs/gbm_cc_$base.log
 docker run --rm --name "bms-gbm-cc-$$-$RANDOM" --platform linux/amd64 -v "$SRC":/workspace/src \
   -v "$SRC/devtools/bytematch/bms/linux/fake_cpuinfo":/proc/cpuinfo:ro \
-  "$IMAGE" bash -c "cd /workspace/src/gameui && $line" 2>&1 | grep -E 'error|Error' -A3 | head -40 || true
+  "$IMAGE" bash -c "cd /workspace/src/gameui && $line" > "$CLOG" 2>&1
+grep -E 'error|Error' -A3 "$CLOG" | head -40 || true
 ls -la "$SRC/gameui/obj_$VAR/$base.o" | awk '{print $5, $6, $7, $8, $9}'
