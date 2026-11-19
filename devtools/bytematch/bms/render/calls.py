@@ -3,7 +3,7 @@
 helpers GCC inlined or kept out of line and which calls one side lacks.
 
 usage: calls.py -m <togl|shaderapidx9|dbg|dx9> <obj.o> <mangled symbol> [--seq]
---seq prints both call sequences side by side instead of counts.
+--seq prints both call sequences side by side instead of counts; --virt adds indirect calls by vtable offset.
 """
 import sys, re, argparse, difflib, collections
 from elftools.elf.elffile import ELFFile
@@ -29,7 +29,17 @@ def ours(path, sym):
     for i in cs.disasm(code, s['st_value']):
         if i.mnemonic == 'call' and i.op_str.startswith('0x'):
             out.append(rel.get(i.address + 1, '?'))
+        elif i.mnemonic == 'call' and VIRT:
+            out.append(virt(i.op_str))
     return out
+
+
+VIRT = False
+
+
+def virt(op):
+    m = re.search(r'\[e\w\w(?: \+ (0x[0-9a-f]+|\d+))?\]', op)
+    return f'vcall +{int(m.group(1) or "0", 0):#x}' if m else 'call ' + op
 
 
 def retail(M, sym):
@@ -40,6 +50,8 @@ def retail(M, sym):
         if i.mnemonic == 'call' and i.op_str.startswith('0x'):
             t = int(i.op_str, 16)
             out.append(M.names.get(t) or M.plt.get(t & ~15) or i.op_str)
+        elif i.mnemonic == 'call' and VIRT:
+            out.append(virt(i.op_str))
     return out
 
 
@@ -49,7 +61,10 @@ def main():
     ap.add_argument('obj')
     ap.add_argument('sym')
     ap.add_argument('--seq', action='store_true')
+    ap.add_argument('--virt', action='store_true', help='also count indirect calls by vtable offset')
     a = ap.parse_args()
+    global VIRT
+    VIRT = a.virt
     norm = lambda n: re.sub(r'@plt$|^__x86\.get_pc_thunk.*|^_GLOBAL_OFFSET_TABLE_$', lambda m: '' if m.group(0) == '@plt' else 'thunk', n)
     o = [norm(x) for x in ours(a.obj, a.sym)]
     r = [norm(x) for x in retail(Mod(LIB[a.m]), a.sym)]
