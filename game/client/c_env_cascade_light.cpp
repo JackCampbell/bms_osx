@@ -1353,9 +1353,7 @@ void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSet
 	if ( !pLight )
 		return;
 
-	float flLightRadius1 = pLight->m_fLightRadius1;
-	float flLightRadius2 = pLight->m_fLightRadius2;
-	float flLightRadius3 = pLight->m_fLightRadius3;
+	float flLightRadius[3] = { pLight->m_fLightRadius1, pLight->m_fLightRadius2, pLight->m_fLightRadius3 };
 
 	if ( cl_csm_volume_auto_mode_disabled.GetBool() && !pLight->m_bCSMVolumeManualMode && pLight->m_bXenMap && ( cl_csm_qualitymode.GetFloat() < 5.0f ) )
 	{
@@ -1550,11 +1548,14 @@ void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSet
 		if ( !cl_csm_softshadow_override.GetBool() )
 		{
 			CascadedShadowMappingState_t &curParams = m_curState.m_CSMParallelSplit.GetLightState().m_SunLightShaderParams;
-			curParams.m_vecCascadeNearFarRadius[0].z = curParams.m_vecCascadeNearFarRadius[0].w = flLightRadius1;
-			curParams.m_vecCascadeNearFarRadius[1].z = curParams.m_vecCascadeNearFarRadius[1].w = flLightRadius2;
-			curParams.m_vecCascadeNearFarRadius[2].z = curParams.m_vecCascadeNearFarRadius[2].w = flLightRadius3;
+			for ( int i = 0; i < 3; i++ )
+			{
+				curParams.m_vecCascadeNearFarRadius[i].z = flLightRadius[i];
+				curParams.m_vecCascadeNearFarRadius[i].w = flLightRadius[i];
+			}
 			CascadedShadowMappingState_t &staticParams = staticLightState.m_SunLightShaderParams;
-			staticParams.m_vecCascadeNearFarRadius[0].z = staticParams.m_vecCascadeNearFarRadius[0].w = flLightRadius3;
+			staticParams.m_vecCascadeNearFarRadius[0].z = flLightRadius[2];
+			staticParams.m_vecCascadeNearFarRadius[0].w = flLightRadius[2];
 		}
 
 		if ( cl_csm_capture_state.GetInt() )
