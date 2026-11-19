@@ -23,6 +23,11 @@ LIST = os.environ.get('TULIST', '/Volumes/Storage/sco/bms-survey/briefs/crowbar-
 # (03:10), the alien slave to bms-cb-ai-r3 (03:36), the mortar, assassin and gargantua to bms-cb-npc2-r2 (03:40).
 EXCLUDE = {'game/server/bms/' + f + '.cpp' for f in (
     'npc_gonarch', 'npc_alien_slave', 'npc_gonarcMortar', 'npc_human_assassin', 'npc_gargantua')}
+# The manifest puts npc_grunt_snark_grenade.cpp's text after the mortar's (it credits the snark grenade TU with only
+# its static initializer); bms-cb-npc2-r2 excludes these 16 functions (2,606 B) from npc_gonarcMortar.cpp.
+REASSIGN = {'game/server/bms/npc_gonarcMortar.cpp': (
+    ('CItem_SnarkGrenade', 'game/server/bms/npc_grunt_snark_grenade.cpp'),
+    ('HazardousEnvironmentCombatUnit', 'game/server/bms/npc_hecu_marine.cpp'))}
 # GCC's clone suffix numbers (.part.N, .isra.N, .constprop.N) are a per-TU counter, not part of the name.
 CLONE = re.compile(r'\.(part|isra|constprop)\.\d+')
 
@@ -45,6 +50,13 @@ def main():
                 if CLONE.search(f['name']):
                     ours.setdefault(CLONE.sub(r'.\1', f['name']), []).append((fn, f))
     d = mf.load()
+    bytu = {t['file']: t for t in d['tus']}
+    for src, rules in REASSIGN.items():
+        keep = []
+        for f in bytu[src]['functions']:
+            dst = next((tu for key, tu in rules if key in f['dem']), None)
+            (bytu[dst]['functions'] if dst else keep).append(f)
+        bytu[src]['functions'] = keep
     tot = collections.Counter()
     out = []
     for t in d['tus']:
