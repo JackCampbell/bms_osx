@@ -155,7 +155,7 @@ public:
 	CBaseEntity *GetPortalDestination( void ) { return NULL; }
 	float GetPortalRadius( void ) { return 666.0f; }
 
-	void MakePortalNPC( inputdata_t &inputdata, const Vector &vecSpawnPos )
+	void MakePortalNPC( inputdata_t &inputdata, bool bUseSpawnPos, Vector vecSpawnPos )
 	{
 		CNPCMaker::MakeNPC();
 	}
@@ -170,15 +170,15 @@ public:
 	CBaseEntity *GetPortalDestination( void ) { return FindSpawnDestination(); }
 	float GetPortalRadius( void ) { return m_flRadius; }
 
-	void MakePortalNPC( inputdata_t &inputdata, const Vector &vecSpawnPos )
+	void MakePortalNPC( inputdata_t &inputdata, bool bUseSpawnPos, Vector vecSpawnPos )
 	{
 		CBaseEntity *pDestination = this;
-		if ( inputdata.pActivator )
+		if ( inputdata.pCaller )
 		{
-			pDestination = inputdata.pActivator;
-			if ( inputdata.pActivator->GetOwnerEntity() )
+			pDestination = inputdata.pCaller;
+			if ( inputdata.pCaller->GetOwnerEntity() )
 			{
-				pDestination = inputdata.pActivator->GetOwnerEntity();
+				pDestination = inputdata.pCaller->GetOwnerEntity();
 			}
 		}
 
@@ -195,7 +195,7 @@ public:
 		pent->SetAbsOrigin( pDestination->GetAbsOrigin() );
 		pent->SetAbsAngles( pDestination->GetAbsAngles() );
 
-		if ( HasSpawnFlags( SF_NPCMAKER_ALWAYSUSERADIUS ) && HasSpawnFlags( SF_XENPORTAL_RADIUS_SPAWN ) )
+		if ( bUseSpawnPos )
 		{
 			pent->SetAbsOrigin( vecSpawnPos );
 		}
@@ -361,7 +361,7 @@ public:
 			if ( !pLeapBehavior )
 				continue;
 
-			Vector vecTarget = vec3_origin;
+			Vector vecTarget( 0, 0, 0 );
 			if ( this->HasSpawnFlags( SF_XENPORTAL_LEAP_AT_ENEMY ) && pChild->GetEnemy() )
 			{
 				vecTarget = pChild->GetEnemy()->GetAbsOrigin();
@@ -373,10 +373,11 @@ public:
 				vecTarget = this->GetAbsOrigin() + vecForward * m_flJumpDistance;
 			}
 
-			Vector vecVelocity = vec3_origin;
+			Vector vecVelocity( 0, 0, 0 );
 			if ( !vecTarget.IsZero() )
 			{
 				float flGravity = sv_gravity.GetFloat() * pChild->GetJumpGravity();
+				AIMoveTrace_t moveTrace;
 				float flMinHeight = 0.0f;
 				Vector vecApex;
 				vecVelocity = pChild->GetMoveProbe()->CalcJumpLaunchVelocity( pChild->GetAbsOrigin(), vecTarget, flGravity, &flMinHeight, m_flMaxHorzVelocity, &vecApex );
@@ -398,12 +399,15 @@ public:
 		m_vecSpawnPos = pDestination->GetAbsOrigin();
 		QAngle angles = pDestination->GetAbsAngles();
 
-		if ( this->HasSpawnFlags( SF_NPCMAKER_ALWAYSUSERADIUS ) && this->HasSpawnFlags( SF_XENPORTAL_RADIUS_SPAWN ) )
+		if ( ( this->m_spawnflags & ( SF_NPCMAKER_ALWAYSUSERADIUS | SF_XENPORTAL_RADIUS_SPAWN ) ) == ( SF_NPCMAKER_ALWAYSUSERADIUS | SF_XENPORTAL_RADIUS_SPAWN ) )
 		{
 			float flRadius = this->GetPortalRadius();
 			Vector vecStart = m_vecSpawnPos;
 
-			QAngle angDir( 0, RandomFloat( 0, 1 ) * 360.0f, 0 );
+			QAngle angDir;
+			angDir.x = 0;
+			angDir.z = 0;
+			angDir.y = RandomFloat( 0, 1 ) * 360.0f;
 			Vector vecDir;
 			AngleVectors( angDir, &vecDir );
 
@@ -445,7 +449,15 @@ public:
 
 	void InputInternalFinishPortal( inputdata_t &inputdata )
 	{
-		this->MakePortalNPC( inputdata, m_vecSpawnPos );
+		if ( this->HasSpawnFlags( SF_NPCMAKER_ALWAYSUSERADIUS ) && this->HasSpawnFlags( SF_XENPORTAL_RADIUS_SPAWN ) )
+		{
+			this->MakePortalNPC( inputdata, true, m_vecSpawnPos );
+		}
+		else
+		{
+			this->MakePortalNPC( inputdata, false, vec3_origin );
+		}
+
 		m_nPendingChildren--;
 		m_OnFinishPortal.FireOutput( this, this );
 	}
