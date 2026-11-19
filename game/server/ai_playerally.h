@@ -141,7 +141,7 @@
 #define TALKER_STARE_DIST	128				// anyone closer than this and looking at me is probably staring at me.
 
 #define TALKER_DEFER_IDLE_SPEAK_MIN		10
-#define TALKER_DEFER_IDLE_SPEAK_MAX		20
+#define TALKER_DEFER_IDLE_SPEAK_MAX		30
 
 //-----------------------------------------------------------------------------
 

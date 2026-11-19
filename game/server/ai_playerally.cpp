@@ -542,9 +542,24 @@ void CAI_PlayerAlly::PrescheduleThink( void )
 	}
 
 
-	if ( (GetState() == NPC_STATE_IDLE || GetState() == NPC_STATE_ALERT) 
-		 && !HasCondition(COND_RECEIVED_ORDERS) && !IsInAScript() )
+	if ( (GetState() == NPC_STATE_IDLE || GetState() == NPC_STATE_ALERT || ( GetState() == NPC_STATE_SCRIPT && m_bCanSpeakWhileScripting ) ) 
+		 && !HasCondition(COND_RECEIVED_ORDERS) && ( !IsInAScript() || m_bCanSpeakWhileScripting ) && !GetExpresser()->IsSpeaking() )
 	{
+		if ( ( !m_hSpeechFilter || !m_hSpeechFilter->NeverSayHello() ) && !GetExpresser()->SpokeConcept( TLK_HELLO ) )
+		{
+			AISpeechSelection_t selection;
+			CBaseEntity *pTarget = FindSpeechTarget( AIST_PLAYERS );
+			if ( SelectSpeechResponse( TLK_HELLO, NULL, pTarget, &selection ) )
+			{
+				SetSpeechTarget( selection.hSpeechTarget );
+				SpeakDispatchResponse( selection.concept.c_str(), selection.Response );
+				GetExpresser()->SetSpokeConcept( TLK_HELLO, NULL );
+				DeferAllIdleSpeech( random->RandomFloat( 5, 10 ) );
+				return;
+			}
+		}
+
+#line 548
 		if ( m_flNextIdleSpeechTime && m_flNextIdleSpeechTime < gpGlobals->curtime )
 		{
 			AISpeechSelection_t selection;
@@ -553,11 +568,11 @@ void CAI_PlayerAlly::PrescheduleThink( void )
 			{
 				SetSpeechTarget( selection.hSpeechTarget );
 				SpeakDispatchResponse( selection.concept.c_str(), selection.Response );
-				m_flNextIdleSpeechTime = gpGlobals->curtime + RandomFloat( 20,30 );
+				m_flNextIdleSpeechTime = gpGlobals->curtime + RandomFloat( 10,20 );
 			}
 			else
 			{
-				m_flNextIdleSpeechTime = gpGlobals->curtime + RandomFloat( 10,20 );
+				m_flNextIdleSpeechTime = gpGlobals->curtime + RandomFloat( 5,10 );
 			}
 		}
 	}

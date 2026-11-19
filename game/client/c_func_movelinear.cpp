@@ -105,7 +105,7 @@ C_FuncMoveLinear *GetWaterAnalogEntity( C_BaseEntity *pEntity )
 		if ( pHandleEntity )
 		{
 			C_BaseEntity *pWater = static_cast<IClientUnknown *>( pHandleEntity )->GetBaseEntity();
-			if ( !FClassnameIs( pWater, "func_water_analog" ) )
+			if ( V_strcmp( pWater->GetClassname(), "func_water_analog" ) )
 			{
 				return dynamic_cast<C_FuncMoveLinear *>( pWater );
 			}
