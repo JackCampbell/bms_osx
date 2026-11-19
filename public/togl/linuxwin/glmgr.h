@@ -1681,6 +1681,9 @@ class GLMContext
 		void *							m_ctx;
 #endif
 		bool							m_bUseBoneUniformBuffers; // if true, we use two uniform buffers for vertex shader constants vs. one
+		bool							m_bForceBoneUniformsEveryDraw;
+		bool							m_bForceGenericUniformsEveryDraw;
+		bool							m_bForceAllVertexUniformsEveryDraw;
 
 		// texture form table
 		CGLMTexLayoutTable				*m_texLayoutTable;

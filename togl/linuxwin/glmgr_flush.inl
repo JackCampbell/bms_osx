@@ -222,6 +222,27 @@ FORCEINLINE void GLMContext::FlushDrawStates( uint nStartIndex, uint nEndIndex, 
 
 			m_pBoundPair = pNewPair;
 
+			static bool s_bValidateProgramOnBind = CommandLine()->FindParm( "-gl_validate_program_on_bind" ) != 0;
+			if ( s_bValidateProgramOnBind )
+			{
+				GLint nStatus = 0;
+				gGL->glValidateProgram( (GLuint)m_pBoundPair->m_program );
+				gGL->glGetProgramiv( (GLuint)m_pBoundPair->m_program, GL_VALIDATE_STATUS, &nStatus );
+				if ( nStatus != GL_TRUE )
+				{
+					char szLog[1024] = { 0 };
+					GLint nLength = 0;
+					gGL->glGetProgramiv( (GLuint)m_pBoundPair->m_program, GL_INFO_LOG_LENGTH, &nLength );
+					nLength = MIN( nLength, (GLint)sizeof( szLog ) - 1 );
+					if ( nLength > 0 )
+					{
+						gGL->glGetProgramInfoLog( (GLuint)m_pBoundPair->m_program, nLength, NULL, szLog );
+						Warning( "!-- ToGL, Program, Validate Error: [%s/%s]\n%s\n", m_pBoundPair->m_vertexProg->m_labelName, m_pBoundPair->m_fragmentProg->m_labelName, szLog );
+						DebuggerBreakIfDebugging();
+					}
+				}
+			}
+
 			// set the dirty levels appropriately since the program changed and has never seen any of the current values.
 			m_programParamsF[kGLMVertexProgram].m_firstDirtySlotNonBone = 0;
 			m_programParamsF[kGLMVertexProgram].m_dirtySlotHighWaterNonBone = m_drawingProgram[ kGLMVertexProgram ]->m_descs[kGLMGLSL].m_highWater;
@@ -325,6 +346,22 @@ FORCEINLINE void GLMContext::FlushDrawStates( uint nStartIndex, uint nEndIndex, 
 	// vertex stage --------------------------------------------------------------------
 	if ( m_bUseBoneUniformBuffers )
 	{
+		if ( m_bForceAllVertexUniformsEveryDraw )
+		{
+			m_programParamsF[kGLMVertexProgram].m_firstDirtySlotNonBone = 0;
+			m_programParamsF[kGLMVertexProgram].m_dirtySlotHighWaterNonBone = MAX( m_programParamsF[kGLMVertexProgram].m_dirtySlotHighWaterNonBone, m_drawingProgram[kGLMVertexProgram]->m_descs[kGLMGLSL].m_highWater );
+			m_programParamsF[kGLMVertexProgram].m_dirtySlotHighWaterBone = MAX( m_programParamsF[kGLMVertexProgram].m_dirtySlotHighWaterBone, m_drawingProgram[kGLMVertexProgram]->m_descs[kGLMGLSL].m_VSHighWaterBone );
+		}
+		else if ( m_bForceBoneUniformsEveryDraw )
+		{
+			m_programParamsF[kGLMVertexProgram].m_dirtySlotHighWaterBone = MAX( m_programParamsF[kGLMVertexProgram].m_dirtySlotHighWaterBone, m_drawingProgram[kGLMVertexProgram]->m_descs[kGLMGLSL].m_VSHighWaterBone );
+		}
+		else if ( m_bForceGenericUniformsEveryDraw )
+		{
+			m_programParamsF[kGLMVertexProgram].m_firstDirtySlotNonBone = 0;
+			m_programParamsF[kGLMVertexProgram].m_dirtySlotHighWaterNonBone = MAX( m_programParamsF[kGLMVertexProgram].m_dirtySlotHighWaterNonBone, m_drawingProgram[kGLMVertexProgram]->m_descs[kGLMGLSL].m_highWater );
+		}
+
 		// vertex stage --------------------------------------------------------------------
 		if ( m_programParamsF[kGLMVertexProgram].m_dirtySlotHighWaterNonBone )
 		{

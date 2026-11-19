@@ -2515,11 +2515,10 @@ GLMContext::GLMContext( IDirect3DDevice9 *pDevice, GLMDisplayParams *params )
 		}
 	}
 
-	m_bUseBoneUniformBuffers = true;
-	if (CommandLine()->CheckParm("-disableboneuniformbuffers"))
-	{
-		m_bUseBoneUniformBuffers = false;
-	}
+	m_bUseBoneUniformBuffers = gGL->m_bUseBoneUniformBuffers;
+	m_bForceBoneUniformsEveryDraw = CommandLine()->FindParm( "-gl_force_bone_uniforms_every_draw" ) != 0;
+	m_bForceGenericUniformsEveryDraw = CommandLine()->FindParm( "-gl_force_generic_uniforms_every_draw" ) != 0;
+	m_bForceAllVertexUniformsEveryDraw = CommandLine()->FindParm( "-gl_force_all_vertex_uniforms_every_draw" ) != 0;
 
 	m_nMaxUsedVertexProgramConstantsHint = 256;
 

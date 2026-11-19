@@ -29,7 +29,7 @@ def feats(code, base, callee):
     c = collections.Counter()
     for i in cs.disasm(code, base):
         if i.mnemonic == 'call':
-            if i.op_str.startswith('0x'):
+            if re.match(r'(0x[0-9a-f]+|\d+)$', i.op_str):
                 n = callee(i)
                 if n and not n.startswith('__x86.get_pc_thunk'):
                     c['call ' + norm(n)] += 1
@@ -68,7 +68,10 @@ class Obj:
             n = rel.get(i.address + 1)
             if n:
                 return n
-            return loc.get(int(i.op_str, 16), i.op_str)
+            t = int(i.op_str, 16)
+            if n == '':
+                t -= i.address + 1
+            return loc.get(t, i.op_str)
         return feats(code, s['st_value'], callee)
 
 

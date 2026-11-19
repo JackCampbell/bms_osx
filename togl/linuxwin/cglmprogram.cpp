@@ -32,6 +32,7 @@
 #include "tier1/fmtstr.h"
 #include "tier1/KeyValues.h"
 #include "tier0/fasttimer.h"
+#include "tier1/checksum_md5.h"
 
 #if GLMDEBUG && defined( _MSC_VER )
 #include <direct.h>
@@ -326,6 +327,10 @@ void	CGLMProgram::SetProgramText( char *text )
 	// example:
 	// trans#2871 label:vs-file vertexlit_and_unlit_generic_vs20 vs-index 294912 vs-combo 1234
 
+	strcpy( m_labelName, "undefined<>:\\\"/\\|?*" );
+	m_labelIndex = 0;
+	m_labelCombo = 0;
+
 	char *lineStr = strstr( m_text, "// trans#" );
 	if (lineStr)
 	{
@@ -340,6 +345,15 @@ void	CGLMProgram::SetProgramText( char *text )
 			sscanf( lineStr, "// trans#%d label:ps-file %s ps-index %d ps-combo %d", &scratch, m_labelName, &m_labelIndex, &m_labelCombo );
 		}
 	}
+
+	MD5Context_t md5Context;
+	unsigned char digest[MD5_DIGEST_LENGTH];
+	MD5Init( &md5Context );
+	MD5Update( &md5Context, (const unsigned char *)m_labelName, strlen( m_labelName ) + 1 );
+	MD5Update( &md5Context, (const unsigned char *)&m_labelIndex, sizeof( m_labelIndex ) );
+	MD5Update( &md5Context, (const unsigned char *)&m_labelCombo, sizeof( m_labelCombo ) );
+	MD5Final( digest, &md5Context );
+	MD5_ToBase36( digest, m_szLabelHash );
 }
 
 void	CGLMProgram::CompileActiveSources	( void )
