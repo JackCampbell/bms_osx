@@ -54,6 +54,9 @@ MOVE = {
 SPLIT_RANGES = [
     (0x690800, 0x690b10, 'game/server/bms/bm_nav_file.cpp'),
     (0x690b10, 0x691b80, 'game/server/bms/bm_nav_mesh.cpp'),
+    # CAI_MarineAssaultBehavior out-of-line methods (defined in ai_basemarine.cpp here) and their COMDATs
+    # follow achievementsystem.cpp without a static-init anchor of their own.
+    (0x576800, 0x576960, 'game/server/bms/ai_behavior_assault_marine.cpp'),
 ]
 
 

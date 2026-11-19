@@ -1,1 +1,1 @@
-Working-tree overlays (other owners' files; never commit): game/server/trains.h from requests/cb-weapons3-trains-proptrain-friend.patch (git apply it).
+Working-tree overlays (other owners' files; never commit): game/server/trains.h from requests/cb-weapons3-trains-bmstracktrain-friend.patch (git apply it; needed by func_bm_tracktrain.cpp).

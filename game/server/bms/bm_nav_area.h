@@ -31,8 +31,6 @@ public:
 	virtual bool IsAbleToMergeWith( CNavArea *other ) const;
 	virtual void InheritAttributes( CNavArea *first, CNavArea *second = NULL );
 
-	// Retail CNavArea declares these virtual (Dump at slot 17, the rest at 38-41);
-	// nav_area.h does not have them yet, so here they are appended after its last slot.
 	virtual void Dump( CUtlBuffer &fileBuffer ) const;
 	virtual void AddPotentiallyVisibleActor( CBaseCombatCharacter *who );
 	virtual void RemovePotentiallyVisibleActor( CBaseCombatCharacter *who );
@@ -45,6 +43,14 @@ public:
 	static unsigned int GetGameAttributeFromString( const char *pszName );
 
 	bool HasGameAttributes( unsigned int nFlags ) const { return ( m_nGameAttributeFlags & nFlags ) != 0; }
+	void SetGameAttributes( unsigned int nFlags ) { m_nGameAttributeFlags |= nFlags; }
+	void ClearGameAttributes( unsigned int nFlags ) { m_nGameAttributeFlags &= ~nFlags; }
+	unsigned int GetGameAttributes( void ) const { return m_nGameAttributeFlags; }
+
+	void ClearAllPotentiallyVisibleActors( void );
+
+	bool IsGameVisited( void ) const { return m_nGameVisitedIndex == m_nNextGameVistedIndex; }
+	void MarkGameVisited( void ) { m_nGameVisitedIndex = m_nNextGameVistedIndex; }
 
 	static unsigned int m_nNextGameVistedIndex;
 
@@ -55,7 +61,30 @@ private:
 	float m_combatIntensity;
 	IntervalTimer m_combatTimer;
 
-	CUtlVector< CHandle< CBaseCombatCharacter > > m_potentiallyVisibleActor;
+	CUtlVector< CHandle< CBaseCombatCharacter > > m_potentiallyVisibleActor[ 1 ];
+};
+
+inline void CBlackMesaNavArea::ClearAllPotentiallyVisibleActors( void )
+{
+	for( int i=0; i<ARRAYSIZE( m_potentiallyVisibleActor ); ++i )
+		m_potentiallyVisibleActor[i].RemoveAll();
+}
+
+//--------------------------------------------------------------------------------------------------------
+/**
+ * Selects areas connected to the start area that have the same game attributes, optionally within a
+ * radius and a height tolerance (nav_flood_select)
+ */
+class FloodSelectCollector
+{
+public:
+	bool operator() ( CNavArea *baseArea );
+
+	CNavArea *m_start;
+	unsigned int m_requiredAttributes;
+	unsigned int m_excludedAttributes;
+	float m_maxRange;
+	int m_count;
 };
 
 #endif // BM_NAV_AREA_H
