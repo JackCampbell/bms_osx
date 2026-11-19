@@ -8,7 +8,8 @@ put OLD itself first to get the baseline). Every variant is written as <tu dir>/
 basename, so _GLOBAL__sub_I_<name> pairs; `#line 1 "<tu>"` keeps __FILE__ and line numbers; -iquote <tu dir>), all are compiled in
 one `docker run --rm --cpus $CPUS` with the TU's logged command (obj_logs/server_cmds.log, i386 scout
 image), and each object is scored with the strict matcher (obj_logs/s16/fnmatch_strict.py
---check-literals). Prints, per variant, the TU's exact count and the status and size of the functions
+--check-literals). FAST=1 runs cc1plus in the amd64 scout image and assembles with the i386 image's as (same
+objects, ~3x faster). Prints, per variant, the TU's exact count and the status and size of the functions
 matching the regex. The TU itself is not modified; the copies are always removed, the objects
 (obj_logs/pv<pid>/) unless --keep.
 """
@@ -22,6 +23,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.abspath(os.path.join(HERE, '../../../..'))
 LOG = os.environ.get('CMDLOG', SRC + '/obj_logs/server_cmds.log')
 IMAGE = os.environ.get('IMAGE', 'registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0')
+A64 = 'registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0'
+FAST = bool(os.environ.get('FAST'))
 RETAIL = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/server_srv.so'
 PY = SRC + '/devtools/bytematch/.venv-bms/bin/python'
 MATCH = SRC + '/obj_logs/s16/fnmatch_strict.py'
@@ -62,6 +65,8 @@ def main():
         c = re.sub(r' -MMD -MP -MF \S+ -MT \S+ -o \S+ -c \S+', ' -iquote /workspace/src/%s -o /workspace/src/%s -c /workspace/src/%s'
                    % (os.path.dirname(tu), o, p), line)
         assert c != line, 'command shape not recognised'
+        if FAST:
+            c = c.replace(' -o /workspace/src/%s -c ' % o, ' -o /workspace/src/%s.s -S ' % o[:-2])
         cmds.append(c)
     with open(SRC + '/' + od + '/cmds.txt', 'w') as f:
         for c in cmds:
@@ -72,8 +77,13 @@ def main():
     try:
         subprocess.run(['docker', 'run', '--rm', '--platform', 'linux/amd64', '--cpus', os.environ.get('CPUS', '2'),
                         '--name', 'sr2-' + tag, '-v', SRC + ':/workspace/src',
-                        '-v', SRC + '/devtools/bytematch/bms/linux/fake_cpuinfo:/proc/cpuinfo:ro', IMAGE,
+                        '-v', SRC + '/devtools/bytematch/bms/linux/fake_cpuinfo:/proc/cpuinfo:ro', A64 if FAST else IMAGE,
                         'bash', SRC.replace(SRC, '/workspace/src') + '/' + od + '/cmds.sh'], check=False)
+        if FAST:
+            subprocess.run(['docker', 'run', '--rm', '--platform', 'linux/amd64', '--cpus', os.environ.get('CPUS', '2'),
+                            '--name', 'sr2-as-' + tag, '-v', SRC + '/' + od + ':/out', '-w', '/out', IMAGE, 'bash', '-c',
+                            'for s in *.s; do [ -f "$s" ] && as --32 -o "${s%.s}.o" "$s" && rm -f "$s"; done; true'],
+                           check=False)
         frx = re.compile(rx)
         for i, o in objs:
             if not os.path.exists(SRC + '/' + o):
