@@ -361,10 +361,13 @@ int CNPC_XenTurret::SelectSchedule( void )
 		return SCHED_XENTURRET_IDLE;
 	}
 
-	if ( flDist >= m_fRangeInner || !( gpGlobals->curtime > m_flNextAttack ) )
-		return SCHED_XENTURRET_ALERT;
+	if ( flDist < m_fRangeInner && gpGlobals->curtime > m_flNextAttack )
+	{
+		if ( HasCondition( COND_SEE_PLAYER ) )
+			return SCHED_XENTURRET_CHARGE_AND_FIRE;
+	}
 
-	return HasCondition( COND_SEE_PLAYER ) ? SCHED_XENTURRET_CHARGE_AND_FIRE : SCHED_XENTURRET_ALERT;
+	return SCHED_XENTURRET_ALERT;
 }
 
 //-----------------------------------------------------------------------------
