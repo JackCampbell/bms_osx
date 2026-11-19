@@ -78,7 +78,7 @@ private:
 
 	void UpdateArmor( int nArmor )
 	{
-		nArmor = Max( nArmor, 0 );
+		nArmor = MAX( nArmor, 0 );
 
 		vgui::AnimationController *pController = vgui::GetAnimationController();
 		pController->StopAnimationSequence( this, "TextFGColor" );
@@ -221,7 +221,7 @@ void CHudArmor::OnThink()
 void CHudArmor::Paint()
 {
 	int nMinDigits = m_nDigits > 0 ? m_nDigits : 1;
-	int nDigits = Max( (int)( log10( (double)m_iArmor ) + 1 ), nMinDigits );
+	int nDigits = MAX( (int)( log10( (double)m_iArmor ) + 1 ), nMinDigits );
 	int nCharWide = surface()->GetCharacterWidth( m_hFont, '0' );
 	int nTotalWide = nDigits * nCharWide;
 	surface()->DrawSetTextFont( m_hFont );
@@ -245,14 +245,16 @@ void CHudArmor::Paint()
 	_snwprintf( wszValue, ARRAYSIZE( wszValue ), L"%d", m_iArmor );
 	int nWide, nTall;
 	surface()->GetTextSize( m_hFont, wszValue, nWide, nTall );
+	int xText = nTotalWide - nWide;
 	int yText = ( GetTall() - nTall ) / 2;
 	surface()->DrawSetTextColor( m_cTextFGColor );
-	surface()->DrawSetTextPos( nTotalWide - nWide, yText );
+	surface()->DrawSetTextPos( xText, yText );
 	surface()->DrawUnicodeString( wszValue );
 
+	int xSuit = m_iXGap + nTotalWide;
 	if ( m_nSuitTextureID >= 0 )
 	{
-		int x = m_iXGap + nTotalWide;
+		int x = xSuit;
 		int y = ( GetTall() - m_iSuitSize ) / 2;
 		surface()->DrawSetTexture( m_nSuitTextureID );
 		surface()->DrawSetColor( m_cTextBGColor );
