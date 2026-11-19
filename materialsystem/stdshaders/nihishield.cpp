@@ -29,7 +29,7 @@ BEGIN_VS_SHADER( nihishield, "Help for nihishield" )
 
 	SHADER_INIT
 	{
-		if ( IS_PARAM_DEFINED( ALBEDO ) )
+		if ( ALBEDO != -1 && params[ALBEDO]->IsDefined() )
 			LoadTexture( ALBEDO );
 		if ( params[BASETEXTURE]->IsDefined() )
 			LoadTexture( BASETEXTURE );
