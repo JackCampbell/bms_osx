@@ -20,10 +20,10 @@ BEGIN_NETWORK_TABLE( CSpriteTeam, DT_SpriteTeam )
 #endif
 END_NETWORK_TABLE()
 
+#ifndef CLIENT_DLL
 BEGIN_NETWORK_TABLE( CSpriteTeam, DT_SpriteTeamPredictableId )
 END_NETWORK_TABLE()
 
-#ifndef CLIENT_DLL
 BEGIN_DATADESC( CSpriteTeam )
 	DEFINE_FIELD( m_iTeamNum, FIELD_INTEGER ),
 	DEFINE_FIELD( m_iOwnerEntIdx, FIELD_INTEGER ),

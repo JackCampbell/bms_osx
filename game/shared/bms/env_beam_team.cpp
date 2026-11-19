@@ -21,10 +21,10 @@ BEGIN_NETWORK_TABLE( CEnvBeamTeam, DT_EnvBeamTeam )
 #endif
 END_NETWORK_TABLE()
 
+#ifndef CLIENT_DLL
 BEGIN_NETWORK_TABLE( CEnvBeamTeam, DT_EnvBeamTeamPredictableId )
 END_NETWORK_TABLE()
 
-#ifndef CLIENT_DLL
 BEGIN_DATADESC( CEnvBeamTeam )
 	DEFINE_FIELD( m_iTeamNum, FIELD_INTEGER ),
 	DEFINE_FIELD( m_iOwnerEntIdx, FIELD_INTEGER ),
