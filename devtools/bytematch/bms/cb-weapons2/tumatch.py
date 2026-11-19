@@ -31,9 +31,11 @@ def released_files():
     return {l.strip() for l in block.splitlines() if l.strip()}
 
 
-# four world TUs taken over from bms-cb-world-r2 at 23:16, reported apart from groups A, C and D
+# world TUs taken over from bms-cb-world-r2 (four at 23:16, env_tram_screen and bms_tracerbullet at
+# 00:12), reported apart from groups A, C and D
 WORLD = ['game/server/bms/bms_mp_statistics.cpp', 'game/server/bms/env_xen_portal.cpp',
-         'game/server/bms/bms_pickup_controller.cpp', 'game/server/bms/misc_marionettist.cpp']
+         'game/server/bms/bms_pickup_controller.cpp', 'game/server/bms/misc_marionettist.cpp',
+         'game/server/bms/env_tram_screen.cpp', 'game/server/bms/bms_tracerbullet.cpp']
 
 
 def lane_files(lane='all'):
@@ -59,6 +61,8 @@ MOVE = {
     'iParamsDefinition::': 'game/shared/bms/bm_params_weapons.cpp',
     'CParamsDefinition<weaponParams_t>::': 'game/shared/bms/bm_params_weapons.cpp',
     'CEntityFactory<CGrenade_Spit>::': 'game/server/bms/grenade_spit.cpp',
+    'CBMS_AmbientGeneric::': 'game/server/bms/bm_ambient_generic.cpp',
+    'CEntityFactory<CBMS_AmbientGeneric>::': 'game/server/bms/bm_ambient_generic.cpp',
 }
 
 
@@ -94,7 +98,7 @@ def main():
     ap.add_argument('--miss', action='store_true')
     ap.add_argument('--list', action='store_true', help='print "0xADDR demangled" for decomp.sh and exit')
     ap.add_argument('--lane', choices=('mine', 'world', 'all', 'kept', 'released'), default='mine',
-                    help='which files `all` means (default: SPLIT.md groups A, C and D; `world`: the four world '
+                    help='which files `all` means (default: SPLIT.md groups A, C and D; `world`: the six world '
                          'TUs; `all` is the whole brief list plus the world TUs)')
     ap.add_argument('tus', nargs='+')
     a = ap.parse_args()
