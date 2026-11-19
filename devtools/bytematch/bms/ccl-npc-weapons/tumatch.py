@@ -36,7 +36,9 @@ RENAMED = {246: "game/client/c_stickybolt.cpp", 244: "game/client/fx_tracer.cpp"
 WEAPONS = os.path.join(HERE, 'weapons.txt')
 HUD = os.path.join(HERE, 'hud.txt')
 # manifest entries that belong to another TU (no static initializer to mark the boundary)
-EXCLUDE = {0x4558d0}  # TU 308's ammo HUD boot-up, after all of TU 307's in-class functions
+EXCLUDE = {0x4558d0}  # TU 308's ammo HUD boot-up (HudAmmoBootUp, bms-ccl-hud)
+# retail functions the manifest gives to the previous TU (bms-ccl-hud boundaries.txt)
+ADD = {307: [('0x450cb0', 214, '_Z24HudWeaponSelectionBootUpv', 1, 'TU 291 boot phase 3')]}
 # brief TUs that belong to another lane (COMMON.md Lanes): link 210 c_bms_player.cpp is bms-ccl-world-a-r2's
 OTHER_LANE = {210}
 
@@ -121,7 +123,7 @@ def main():
         t = man[link]
         c = collections.Counter()
         rows = []
-        for addr_s, size, mname, conf, ev in t['functions']:
+        for addr_s, size, mname, conf, ev in ADD.get(link, []) + t['functions']:
             addr = int(addr_s, 16)
             if addr in EXCLUDE:
                 continue
