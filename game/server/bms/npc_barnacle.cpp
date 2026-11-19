@@ -2153,50 +2153,7 @@ void CNPC_Barnacle::Precache()
 // to see if any entity is touching it. Also stores the length
 // of the trace in the int pointer provided.
 //=========================================================
-// enumerate entities that match a set of edict flags into a static array
-class CTongueEntitiesEnum : public IPartitionEnumerator
-{
-public:
-	CTongueEntitiesEnum( CBaseEntity **pList, int listMax );
-	// This gets called	by the enumeration methods with each element
-	// that passes the test.
-	virtual IterationRetval_t EnumElement( IHandleEntity *pHandleEntity );
-	
-	int GetCount() { return m_nCount; }
-	bool AddToList( CBaseEntity *pEntity );
-	
-private:
-	int				m_nListMax;
-	int				m_nCount;
-	CBaseEntity		**m_pList;
-};
-
-CTongueEntitiesEnum::CTongueEntitiesEnum( CBaseEntity **pList, int listMax )
-{
-	m_pList = pList;
-	m_nListMax = listMax;
-	m_nCount = 0;
-}
-
-bool CTongueEntitiesEnum::AddToList( CBaseEntity *pEntity )
-{
-	m_pList[m_nCount] = pEntity;
-	++m_nCount;
-	return ( m_nCount < m_nListMax );
-}
-
-IterationRetval_t CTongueEntitiesEnum::EnumElement( IHandleEntity *pHandleEntity )
-{
-	CBaseEntity *pEntity = gEntList.GetBaseEntity( pHandleEntity->GetRefEHandle() );
-	if ( pEntity )
-	{
-		if ( !AddToList( pEntity ) )
-			return ITERATION_STOP;
-	}
-	return ITERATION_CONTINUE;
-}
-
-
+#line 2200
 //-----------------------------------------------------------------------------
 // Barnacle must trace against only brushes and its last enemy
 //-----------------------------------------------------------------------------
