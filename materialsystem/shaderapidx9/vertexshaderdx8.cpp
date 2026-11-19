@@ -721,7 +721,7 @@ private:
 	// DX_TO_GL_ABSTRACTION only, no-op otherwise
 	
 	void					SaveShaderCache( char *cacheName );	// query GLM pair cache for all active shader pairs and write them to disk in named file
-	bool					LoadShaderCache( char *cacheName );	// read named file, establish compiled shader sets for each vertex+static and pixel+static, then link pairs as listed in table
+	bool					LoadShaderCache( char *cacheName, bool bBaseCache );	// read named file, establish compiled shader sets for each vertex+static and pixel+static, then link pairs as listed in table
 																// return true on success, false if file not found
 
 	// old void					WarmShaderCache();
@@ -2720,7 +2720,11 @@ bool CShaderManager::LoadAndCreateShaders( ShaderLookup_t &lookup, bool bVertexS
 		{
 			g_pFullFileSystem->Close( hFile );
 			lookup.m_Flags |= SHADER_FAILED_LOAD;
-			Warning( "Shader '%s' - Couldn't load combo %d of shader (dyn=%d)\n", m_ShaderSymbolTable.String( pFileCache->m_Filename ), lookup.m_nStaticIndex, pFileCache->m_Header.m_nDynamicCombos );
+			const char *pShaderName = m_ShaderSymbolTable.String( pFileCache->m_Filename );
+			Warning( "*************************************************\n" );
+			Warning( "Shader '%s' - Couldn't load combo %d of shader (dyn=%d)\n", pShaderName, lookup.m_nStaticIndex, pFileCache->m_Header.m_nDynamicCombos );
+			BitchAboutSkippedCombo( pShaderName, lookup.m_nStaticIndex / pFileCache->m_Header.m_nDynamicCombos, -1 );
+			Warning( "*************************************************\n" );
 			return false;
 		}
 
@@ -3021,7 +3025,7 @@ void	CShaderManager::SaveShaderCache( char *cacheName )
 #endif
 }
 
-bool	CShaderManager::LoadShaderCache( char *cacheName )
+bool	CShaderManager::LoadShaderCache( char *cacheName, bool bBaseCache )
 {
 #ifdef DX_TO_GL_ABSTRACTION
 	KeyValues *pProgramCache = new KeyValues( "" );
@@ -3038,6 +3042,13 @@ bool	CShaderManager::LoadShaderCache( char *cacheName )
 			Warning( "Ignoring out-of-date shader cache (%s) with root key %s\n", cacheName, pProgramCache->GetName() );
 	        return false;
 	    }
+
+	ConVarRef mat_autoconfigtriggered( "mat_autoconfigtriggered" );
+	if ( !bBaseCache && mat_autoconfigtriggered.GetBool() )
+	{
+		Warning( "The auto-configuration has been activated, and the shader cache will be disregarded\n" );
+		return false;
+	}
     	
 	int nTotalLinkedShaders = 0;
 	int nTotalKeyValues = 0;
@@ -3835,15 +3846,15 @@ void	CShaderManager::DoStartupShaderPreloading()
 
 		// try base file
 #ifdef OSX		
-		if ( !LoadShaderCache("glbaseshaders_osx.cfg") )		// factory cache
+		if ( !LoadShaderCache("glbaseshaders_osx.cfg", true) )		// factory cache
 #else
-		if ( !LoadShaderCache("glbaseshaders.cfg") )		// factory cache
+		if ( !LoadShaderCache("glbaseshaders.cfg", true) )		// factory cache
 #endif
 		{
 			Warning( "Could not find base GL shader cache file\n" );
 		}
 
-		if ( !LoadShaderCache("glshaders.cfg") )			// user mutable cache
+		if ( !LoadShaderCache("glshaders.cfg", false) )			// user mutable cache
 		{
 			Warning( "Could not find user GL shader cache file\n" );
 		}
