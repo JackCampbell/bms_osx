@@ -85,7 +85,7 @@ public:
 		const Vector &vecSpread = GetBulletSpread( mode );
 		int iSpreadX = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.x ) ) / pPlayer->GetDefaultFOV() + 0.5f );
 		int iSpreadY = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.y ) ) / pPlayer->GetDefaultFOV() + 0.5f );
-		int iLength = MIN( XRES( 2 ), YRES( 2 ) );
+		int iLength = MIN( XRES( 3 ), YRES( 3 ) );
 		int iCenterX = ScreenWidth() / 2;
 		int iCenterY = ScreenHeight() / 2;
 
