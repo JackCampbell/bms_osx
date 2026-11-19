@@ -2994,7 +2994,7 @@ bool CGameMovement::LadderMove( void )
 	// If I'm already moving on a ladder, use the previous ladder direction
 	if ( player->GetMoveType() == MOVETYPE_LADDER )
 	{
-		wishdir = -player->m_vecLadderNormal;
+		wishdir = -static_cast< const Vector & >( player->m_vecLadderNormal );
 	}
 	else
 	{
@@ -3497,11 +3497,11 @@ void ResetStuckOffsets( CBasePlayer *pPlayer )
 	pPlayer->m_StuckLast = 0;
 }
 
+#if defined( CLIENT_DLL )
+static ConVar cl_pred_checkstuck( "cl_pred_checkstuck", "0", FCVAR_DEVELOPMENTONLY, "Perform the additional 'stuck' traces on the client side during prediction." );
+#endif
 //-----------------------------------------------------------------------------
-// Purpose: 
-// Input  : &input - 
 // Output : int
-//-----------------------------------------------------------------------------
 int CGameMovement::CheckStuck( void )
 {
 #if defined( CLIENT_DLL )

@@ -118,15 +118,19 @@ void IVP_Collision_Filter_Exclusive_Pair::generate_hash_entry(IVP_Real_Object *o
 
 void IVP_Collision_Filter_Exclusive_Pair::disable_collision_between_objects(IVP_Real_Object *obj0, IVP_Real_Object *obj1)
 {
-    IVP_CFEP_Objectpair *new_pair = new IVP_CFEP_Objectpair();
+	IVP_CFEP_Objectpair *new_pair = new IVP_CFEP_Objectpair;
 
-    generate_hash_entry(obj0, obj1, new_pair);
+	generate_hash_entry(obj0, obj1, new_pair);
 
-    if ( !this->hash_table->find(new_pair) ) { // pair already stored?
-	this->hash_table->add(new_pair);       // no, then store now...
-    }
-
-    return;
+	// pair already stored?
+	if ( this->hash_table->find(new_pair) ) 
+	{ 
+		P_DELETE(new_pair);
+	}
+	else
+	{
+		this->hash_table->add(new_pair);       // no, then store now...
+	}
 }
 
 void IVP_Collision_Filter_Exclusive_Pair::enable_collision_between_objects(IVP_Real_Object *obj0, IVP_Real_Object *obj1)

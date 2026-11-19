@@ -10,6 +10,8 @@
 
 #include <ivu_active_value.hxx>
 #include <ivp_actuator.hxx>
+#include <ivp_mindist.hxx>
+#include <ivp_friction.hxx>
 
 
 //////////////////////////
@@ -104,7 +106,6 @@ IVP_Actuator_Spring::~IVP_Actuator_Spring()
 }
 
 
-#line 109
 void IVP_Actuator_Spring_Active::active_float_changed(IVP_U_Active_Float *af){
     if (af == active_float_spring_len){
 	set_len( af->get_float_value());
@@ -228,15 +229,15 @@ void IVP_Actuator_Spring::do_simulation_controller(IVP_Event_Sim *es,IVP_U_Vecto
 			force_vector_ws.add_multiple(&relative_world_speed,manhattan_factor); //manhattan damping
 		}
 
-		if (pc1->movement_state<IVP_MT_NOT_SIM && !pc1->pinned)
-		{
+		if (!pc1->pinned && pc1->movement_state<IVP_MT_NOT_SIM)
+		{ 
 			pc1->async_push_core_ws(&pos1_ws,&force_vector_ws);
-		}
-		if (pc0->movement_state<IVP_MT_NOT_SIM && !pc0->pinned)
+      	}   
+		if (!pc0->pinned && pc0->movement_state<IVP_MT_NOT_SIM)
 		{ 
 			force_vector_ws.mult(-1);
 			pc0->async_push_core_ws(&pos0_ws,&force_vector_ws);
-      		}
+      	}	
 	}
 }
 
@@ -336,10 +337,19 @@ void IVP_Actuator_Suspension::do_simulation_controller(IVP_Event_Sim *es,IVP_U_V
 	IVP_DOUBLE impulse = force *  es->delta_time;
 	IVP_DOUBLE impulse_clipped = force_clipped *  es->delta_time;
 
+	IVP_Real_Object *pObject = pc1->objects.element_at(0);
+	IVP_Synapse_Friction *pFriction = pObject->get_first_friction_synapse();
 	IVP_U_Float_Point impulse_vector_ws;
 	impulse_vector_ws.set_multiple(&dir_ws, impulse );
 	pc1->async_push_core_ws(&pos1_ws, &impulse_vector_ws);
 	
+	if ( pFriction == NULL )
+	{
+		// don't push as hard on the body when the wheels aren't touching the ground
+		// UNDONE: This coefficient should really be plumbed all the way back to the vehicle script
+		impulse_clipped *= 0.1f;
+	}
+
 	impulse_vector_ws.set_multiple(&dir_ws, impulse_clipped );
 	pc0->async_push_core_ws(&pos0_ws, &impulse_vector_ws);
 }

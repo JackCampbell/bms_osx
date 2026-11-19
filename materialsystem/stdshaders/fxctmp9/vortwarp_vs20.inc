@@ -185,3 +185,32 @@ public:
 	}
 };
 #define shaderDynamicTest_vortwarp_vs20 vsh_forgot_to_set_dynamic_COMPRESSED_VERTS + vsh_forgot_to_set_dynamic_DOWATERFOG + vsh_forgot_to_set_dynamic_SKINNING + vsh_forgot_to_set_dynamic_NUM_LIGHTS + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_vortwarp_vs20[4] = 
+{
+	{ "COMPRESSED_VERTS", 0, 1 },
+	{ "DOWATERFOG", 0, 1 },
+	{ "SKINNING", 0, 1 },
+	{ "NUM_LIGHTS", 0, 2 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_vortwarp_vs20[2] = 
+{
+	{ "HALFLAMBERT", 0, 1 },
+	{ "USE_STATIC_CONTROL_FLOW", 0, 1 },
+};
+static const ShaderComboSemantics_t vortwarp_vs20_combos =
+{
+	"vortwarp_vs20", s_DynamicComboArray_vortwarp_vs20, 4, s_StaticComboArray_vortwarp_vs20, 2 
+};
+
+class ConstructMe_vortwarp_vs20
+{
+public:
+	ConstructMe_vortwarp_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &vortwarp_vs20_combos );
+	}
+};
+
+static ConstructMe_vortwarp_vs20 s_ConstructMe_vortwarp_vs20;

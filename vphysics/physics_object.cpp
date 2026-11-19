@@ -1896,11 +1896,29 @@ bool SavePhysicsObject( const physsaveparams_t &params, CPhysicsObject *pObject 
 	return true;
 }
 
+// Non-finite saved angles become 0; angles beyond 960 turns keep the fraction and at most 768 whole turns
+static QAngle WrapRestoredAngles( QAngle angles )
+{
+	for ( int i = 0; i < 3; i++ )
+	{
+		if ( !IsFinite( angles[i] ) )
+		{
+			angles[i] = 0.0f;
+		}
+		else if ( fabsf( angles[i] ) > 345600.0f )
+		{
+			angles[i] = fmodf( angles[i], 360.0f ) + clamp( (int)( angles[i] / 360.0f ), -768, 768 ) * 360.0f;
+		}
+	}
+	return angles;
+}
+
 bool RestorePhysicsObject( const physrestoreparams_t &params, CPhysicsObject **ppObject )
 {
 	vphysics_save_cphysicsobject_t objectTemplate;
 	memset( &objectTemplate, 0, sizeof(objectTemplate) );
 	params.pRestore->ReadAll( &objectTemplate );
+	objectTemplate.angles = WrapRestoredAngles( objectTemplate.angles );
 	Assert(objectTemplate.origin.IsValid());
 	Assert(objectTemplate.angles.IsValid());
 	objectTemplate.pCollide = params.pCollisionModel;

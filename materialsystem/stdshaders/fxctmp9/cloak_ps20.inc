@@ -135,3 +135,30 @@ public:
 	}
 };
 #define shaderDynamicTest_cloak_ps20 psh_forgot_to_set_dynamic_PIXELFOGTYPE + psh_forgot_to_set_dynamic_WRITEWATERFOGTODESTALPHA + psh_forgot_to_set_dynamic_NUM_LIGHTS + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_cloak_ps20[3] = 
+{
+	{ "PIXELFOGTYPE", 0, 1 },
+	{ "WRITEWATERFOGTODESTALPHA", 0, 1 },
+	{ "NUM_LIGHTS", 0, 2 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_cloak_ps20[1] = 
+{
+	{ "LIGHTWARPTEXTURE", 0, 1 },
+};
+static const ShaderComboSemantics_t cloak_ps20_combos =
+{
+	"cloak_ps20", s_DynamicComboArray_cloak_ps20, 3, s_StaticComboArray_cloak_ps20, 1 
+};
+
+class ConstructMe_cloak_ps20
+{
+public:
+	ConstructMe_cloak_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &cloak_ps20_combos );
+	}
+};
+
+static ConstructMe_cloak_ps20 s_ConstructMe_cloak_ps20;

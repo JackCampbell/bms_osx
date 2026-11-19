@@ -58,3 +58,23 @@ public:
 	}
 };
 #define shaderDynamicTest_debugtextureview_vs20 vsh_forgot_to_set_dynamic_COMPRESSED_VERTS + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_DebugTextureView_vs20[1] = 
+{
+	{ "COMPRESSED_VERTS", 0, 1 },
+};
+static const ShaderComboSemantics_t DebugTextureView_vs20_combos =
+{
+	"DebugTextureView_vs20", s_DynamicComboArray_DebugTextureView_vs20, 1, NULL, 0 
+};
+
+class ConstructMe_DebugTextureView_vs20
+{
+public:
+	ConstructMe_DebugTextureView_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &DebugTextureView_vs20_combos );
+	}
+};
+
+static ConstructMe_DebugTextureView_vs20 s_ConstructMe_DebugTextureView_vs20;

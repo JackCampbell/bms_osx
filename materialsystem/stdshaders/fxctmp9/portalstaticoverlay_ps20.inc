@@ -135,3 +135,30 @@ public:
 	}
 };
 #define shaderDynamicTest_portalstaticoverlay_ps20 psh_forgot_to_set_dynamic_HDRENABLED + psh_forgot_to_set_dynamic_PIXELFOGTYPE + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_portalstaticoverlay_ps20[2] = 
+{
+	{ "HDRENABLED", 0, 1 },
+	{ "PIXELFOGTYPE", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_portalstaticoverlay_ps20[2] = 
+{
+	{ "HASALPHAMASK", 0, 1 },
+	{ "HASSTATICTEXTURE", 0, 1 },
+};
+static const ShaderComboSemantics_t portalstaticoverlay_ps20_combos =
+{
+	"portalstaticoverlay_ps20", s_DynamicComboArray_portalstaticoverlay_ps20, 2, s_StaticComboArray_portalstaticoverlay_ps20, 2 
+};
+
+class ConstructMe_portalstaticoverlay_ps20
+{
+public:
+	ConstructMe_portalstaticoverlay_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &portalstaticoverlay_ps20_combos );
+	}
+};
+
+static ConstructMe_portalstaticoverlay_ps20 s_ConstructMe_portalstaticoverlay_ps20;

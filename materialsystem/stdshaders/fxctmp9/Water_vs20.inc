@@ -83,3 +83,24 @@ public:
 	}
 };
 #define shaderDynamicTest_water_vs20 0
+
+static const ShaderComboInformation_t s_StaticComboArray_Water_vs20[2] = 
+{
+	{ "BASETEXTURE", 0, 1 },
+	{ "MULTITEXTURE", 0, 1 },
+};
+static const ShaderComboSemantics_t Water_vs20_combos =
+{
+	"Water_vs20", NULL, 0, s_StaticComboArray_Water_vs20, 2 
+};
+
+class ConstructMe_Water_vs20
+{
+public:
+	ConstructMe_Water_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &Water_vs20_combos );
+	}
+};
+
+static ConstructMe_Water_vs20 s_ConstructMe_Water_vs20;

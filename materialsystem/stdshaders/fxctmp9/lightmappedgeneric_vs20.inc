@@ -177,7 +177,7 @@ private:
 public:
 	void SetBUMPMASK( int i )
 	{
-		Assert( i >= 0 && i <= 1 );
+		Assert( i >= 0 && i <= 0 );
 		m_nBUMPMASK = i;
 #ifdef _DEBUG
 		m_bBUMPMASK = true;
@@ -335,3 +335,38 @@ public:
 	}
 };
 #define shaderDynamicTest_lightmappedgeneric_vs20 vsh_forgot_to_set_dynamic_FASTPATH + vsh_forgot_to_set_dynamic_DOWATERFOG + vsh_forgot_to_set_dynamic_LIGHTING_PREVIEW + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_lightmappedgeneric_vs20[3] = 
+{
+	{ "FASTPATH", 0, 1 },
+	{ "DOWATERFOG", 0, 1 },
+	{ "LIGHTING_PREVIEW", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_lightmappedgeneric_vs20[9] = 
+{
+	{ "ENVMAP_MASK", 0, 1 },
+	{ "TANGENTSPACE", 0, 1 },
+	{ "BUMPMAP", 0, 1 },
+	{ "DIFFUSEBUMPMAP", 0, 1 },
+	{ "VERTEXCOLOR", 0, 1 },
+	{ "VERTEXALPHATEXBLENDFACTOR", 0, 1 },
+	{ "RELIEF_MAPPING", 0, 0 },
+	{ "SEAMLESS", 0, 1 },
+	{ "BUMPMASK", 0, 0 },
+};
+static const ShaderComboSemantics_t lightmappedgeneric_vs20_combos =
+{
+	"lightmappedgeneric_vs20", s_DynamicComboArray_lightmappedgeneric_vs20, 3, s_StaticComboArray_lightmappedgeneric_vs20, 9 
+};
+
+class ConstructMe_lightmappedgeneric_vs20
+{
+public:
+	ConstructMe_lightmappedgeneric_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &lightmappedgeneric_vs20_combos );
+	}
+};
+
+static ConstructMe_lightmappedgeneric_vs20 s_ConstructMe_lightmappedgeneric_vs20;

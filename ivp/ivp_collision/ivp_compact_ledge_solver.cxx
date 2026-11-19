@@ -18,6 +18,12 @@
 #ifdef HAVOK_MOPP
 #include <hk_mopp/ivp_compact_mopp.hxx>
 #endif // HAVOK_MOPP
+
+#if defined(OSX) || defined(CYGWIN_WINDOWS_TARGET)
+#include <float.h>
+#elif defined(LINUX)
+#include <values.h>
+#endif
  
 IVP_Compact_Ledge_Solver IVP_CLS;
 
@@ -124,7 +130,7 @@ void IVP_Compact_Ledge_Solver::get_all_ledges( const IVP_Compact_Mopp* mopp, IVP
 
 	do
 	{
-		IVP_ASSERT(((uintp)(ledge) & 0xf) == 0);
+		IVP_ASSERT(((unsigned int)(ledge) & 0xf) == 0);
 
 		all_ledges_out->add((IVP_Compact_Ledge*)ledge);
 
@@ -234,7 +240,7 @@ void IVP_Compact_Ledge_Solver::calc_pos_other_space(const IVP_Compact_Edge *P,IV
 
 void IVP_Compact_Ledge_Solver::transform_vec_other_space(const IVP_U_Point *dir_os, IVP_Cache_Ledge_Point *m_cache_dir,
 						       IVP_Cache_Ledge_Point *m_cache_other_space, IVP_U_Point *res){
-  static IVP_U_Point dir_ws;
+  IVP_U_Point dir_ws;
   m_cache_dir->clp_cache_object->m_world_f_object.inline_vmult3(dir_os, &dir_ws);
   m_cache_other_space->clp_cache_object->m_world_f_object.inline_vimult3(&dir_ws, res);
 }
@@ -283,8 +289,8 @@ void IVP_Compact_Ledge_Solver::calc_unscaled_s_val_K_space(const IVP_Compact_Led
     IVP_U_Point d1; d1.subtract( p1, p_object );
     IVP_DOUBLE a = -d.dot_product( &d0 );
     IVP_DOUBLE b = d.dot_product( &d1 );
-    result->checks[0] = a;
-    result->checks[1] = b;
+    result->checks[0] = a + FLT_MIN;
+    result->checks[1] = b + FLT_MIN;
 }
 
 
@@ -346,45 +352,48 @@ void IVP_Compact_Ledge_Solver::calc_qr_vals(const IVP_Compact_Edge *e_tri,const 
 static char ivp_uqr_mod_table[] = { 0,2 * sizeof(IVP_FLOAT),1 * sizeof(IVP_FLOAT),0,2 * sizeof(IVP_FLOAT) };
 
 void IVP_Compact_Ledge_Solver::calc_unscaled_qr_vals_F_space(const IVP_Compact_Ledge *c_ledge,
-							     const IVP_Compact_Edge *tri, const IVP_U_Point *p_object,
-							     IVP_Unscaled_QR_Result *result){
-    // like calc_qr_vals(), all in F coord space
-  const int this_edge_index = tri->get_edge_index();
-  
-  const IVP_Compact_Triangle *triangle = tri->get_triangle();
-  
-    const IVP_U_Float_Point *tp = give_object_coords( triangle->get_edge(0), c_ledge);
-    const IVP_U_Float_Point *tp_next = give_object_coords(triangle->get_edge(1), c_ledge);
-    const IVP_U_Float_Point *tp_prev = give_object_coords(triangle->get_edge(2), c_ledge);
-    
-    IVP_U_Point R, Q, Pvec;
-    Q.subtract(tp, tp_next);      
-    R.subtract(tp_prev, tp_next);
+	const IVP_Compact_Edge *tri, const IVP_U_Point *p_object,
+	IVP_Unscaled_QR_Result *result)
+{
+	// like calc_qr_vals(), all in F coord space
+	const int this_edge_index = tri->get_edge_index();
 
-    IVP_DOUBLE QQ = Q.quad_length();
-    IVP_DOUBLE RR = R.quad_length();
-    
-    Pvec.subtract( p_object, tp_next);
-    
-    IVP_DOUBLE QR = R.dot_product(&Q);
+	const IVP_Compact_Triangle *triangle = tri->get_triangle();
 
-    IVP_DOUBLE QQRR = QQ * RR;
-    IVP_DOUBLE QRQR = QR * QR;
-    IVP_DOUBLE Det = (QQRR - QRQR);
+	const IVP_U_Float_Point *tp = give_object_coords( triangle->get_edge(0), c_ledge);
+	const IVP_U_Float_Point *tp_next = give_object_coords(triangle->get_edge(1), c_ledge);
+	const IVP_U_Float_Point *tp_prev = give_object_coords(triangle->get_edge(2), c_ledge);
 
-    IVP_DOUBLE sq = Pvec.dot_product(&Q);
-    IVP_DOUBLE sr = Pvec.dot_product(&R);
-    
-    IVP_DOUBLE q = ( RR * sq - sr * QR );
-    IVP_DOUBLE r = ( QQ * sr - sq * QR );
-    
-    result->scale = Det;
-    
-    IVP_ASSERT ( sizeof( result->checks[0] == sizeof(IVP_FLOAT)));
-    char *res = (char *) & result->checks[0];
-    ((IVP_FLOAT *)( res + ivp_uqr_mod_table[this_edge_index] ))[0] = r;
-    ((IVP_FLOAT *)( res + ivp_uqr_mod_table[this_edge_index+1] ))[0] = Det - q - r;
-    ((IVP_FLOAT *)( res + ivp_uqr_mod_table[this_edge_index+2] ))[0] = q;
+	IVP_U_Point R, Q, Pvec;
+	Q.subtract(tp, tp_next);      
+	R.subtract(tp_prev, tp_next);
+
+	IVP_DOUBLE QQ = Q.quad_length();
+	IVP_DOUBLE RR = R.quad_length();
+
+	Pvec.subtract( p_object, tp_next);
+
+	IVP_DOUBLE QR = R.dot_product(&Q);
+
+	IVP_DOUBLE QQRR = QQ * RR;
+	IVP_DOUBLE QRQR = QR * QR;
+	IVP_DOUBLE Det = (QQRR - QRQR);
+
+	IVP_DOUBLE sq = Pvec.dot_product(&Q);
+	IVP_DOUBLE sr = Pvec.dot_product(&R);
+
+	IVP_DOUBLE q = ( double(RR * sq) - double(sr * QR) );
+	IVP_DOUBLE r = ( double(QQ * sr) - double(sq * QR) );
+
+	result->scale = Det;
+
+	IVP_ASSERT ( sizeof(result->checks[0]) == sizeof(IVP_FLOAT) );
+	char *res = (char *) & result->checks[0];
+	// add FLT_MIN to get rid of -0 in this array since we are going to read the sign bits directly instead of 
+	// testing < 0 to avoid if()s in is_outside()
+	((IVP_FLOAT *)( res + ivp_uqr_mod_table[this_edge_index] ))[0] = r + FLT_MIN;
+	((IVP_FLOAT *)( res + ivp_uqr_mod_table[this_edge_index+1] ))[0] = Det - q - r + FLT_MIN;
+	((IVP_FLOAT *)( res + ivp_uqr_mod_table[this_edge_index+2] ))[0] = q + FLT_MIN;
 }
 
 
@@ -446,8 +455,8 @@ IVP_RETURN_TYPE IVP_Compact_Ledge_Solver::calc_unscaled_KK_vals(const IVP_KK_Inp
     b = L_area.dot_product( &in.K_Los[1] );
     x = L_area.dot_product( in.L_Los[0] );
     ab = a - b;
-    result->checks_K[0] = (a-x) * ab;
-    result->checks_K[1] = (x-b) * ab;
+    result->checks_K[0] = ((a-x) * ab) + FLT_MIN;
+    result->checks_K[1] = ((x-b) * ab) + FLT_MIN;
 
     return IVP_OK;
   }
@@ -552,8 +561,13 @@ IVP_DOUBLE IVP_Compact_Ledge_Solver::quad_dist_edge_to_point_K_space(const IVP_C
     const IVP_U_Float_Point *p1 = IVP_CLS.give_object_coords(K->get_next(), ledge_K);
     IVP_U_Point vec_world;
     vec_world.inline_set_vert_to_area_defined_by_three_points(p0, p1, object_pos );
-    
-    IVP_DOUBLE iqlen = 1.0f / p0->quad_distance_to(p1);
+
+#if DEBUG
+    IVP_DOUBLE len = p0->quad_distance_to(p1);
+	AssertMsg(len!=0.0f, "2 points in ledge calc are identical");
+#endif
+
+	IVP_DOUBLE iqlen = 1.0f / (p0->quad_distance_to(p1) + 1e-18f); // prevent possible divide by zero
     return vec_world.quad_length() * iqlen;    
 }
 
@@ -693,7 +707,7 @@ IVP_DOUBLE IVP_Compact_Ledge_Solver::calc_qlen_KK(const IVP_Compact_Edge *K,cons
 }
 
 
-#ifdef DEBUG
+#if defined( DEBUG ) || defined( _DEBUG )
 IVP_BOOL IVP_Compact_Ledge_Solver::check_ledge(const IVP_Compact_Ledge *cl)
 {
     // For debugging only

@@ -85,3 +85,28 @@ public:
 	}
 };
 #define shaderDynamicTest_shatteredglass_vs20 vsh_forgot_to_set_dynamic_DOWATERFOG + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_ShatteredGlass_vs20[1] = 
+{
+	{ "DOWATERFOG", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_ShatteredGlass_vs20[1] = 
+{
+	{ "ENVMAP_MASK", 0, 1 },
+};
+static const ShaderComboSemantics_t ShatteredGlass_vs20_combos =
+{
+	"ShatteredGlass_vs20", s_DynamicComboArray_ShatteredGlass_vs20, 1, s_StaticComboArray_ShatteredGlass_vs20, 1 
+};
+
+class ConstructMe_ShatteredGlass_vs20
+{
+public:
+	ConstructMe_ShatteredGlass_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &ShatteredGlass_vs20_combos );
+	}
+};
+
+static ConstructMe_ShatteredGlass_vs20 s_ConstructMe_ShatteredGlass_vs20;

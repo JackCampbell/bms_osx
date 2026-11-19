@@ -1,0 +1,12 @@
+--- a/game/server/bms/ai_behavior_jump.h
++++ b/game/server/bms/ai_behavior_jump.h
+@@ -29,6 +29,9 @@
+ 	void Jump( Vector  const * );
+ 	virtual void StartTask( const Task_t *pTask );
+ 
++	void SetJumpRange( float flRange ) { m_flJumpRange = flRange; }
++	void SetJumpSpeed( float flSpeed ) { m_flJumpSpeed = flSpeed; }
++
+ 	enum
+ 	{
+ 		SCHED_JUMP_TO_ENEMY = BaseClass::NEXT_SCHEDULE,

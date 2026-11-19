@@ -2280,8 +2280,8 @@ END_DATADESC()
 LINK_ENTITY_TO_CLASS( env_quadraticbeam, CEnvQuadraticBeam );
 
 IMPLEMENT_SERVERCLASS_ST( CEnvQuadraticBeam, DT_QuadraticBeam )
-	SendPropVector(SENDINFO(m_targetPosition), -1, SPROP_COORD),
-	SendPropVector(SENDINFO(m_controlPosition), -1, SPROP_COORD),
+	SendPropVector(SENDINFO(m_targetPosition), -1, SPROP_COORD_MP),
+	SendPropVector(SENDINFO(m_controlPosition), -1, SPROP_COORD_MP),
 	SendPropFloat(SENDINFO(m_scrollRate), 8, 0, -4, 4),
 	SendPropFloat(SENDINFO(m_flWidth), -1, SPROP_NOSCALE),
 END_SEND_TABLE()

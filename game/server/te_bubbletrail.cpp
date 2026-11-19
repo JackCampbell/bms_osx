@@ -100,8 +100,8 @@ void CTEBubbleTrail::Test( const Vector& current_origin, const QAngle& current_a
 }
 
 IMPLEMENT_SERVERCLASS_ST(CTEBubbleTrail, DT_TEBubbleTrail)
-	SendPropVector( SENDINFO(m_vecMins), -1, SPROP_COORD),
-	SendPropVector( SENDINFO(m_vecMaxs), -1, SPROP_COORD),
+	SendPropVector( SENDINFO(m_vecMins), -1, SPROP_COORD_MP),
+	SendPropVector( SENDINFO(m_vecMaxs), -1, SPROP_COORD_MP),
 	SendPropModelIndex( SENDINFO(m_nModelIndex) ),
 	SendPropFloat( SENDINFO(m_flWaterZ ), 17, 0, MIN_COORD_INTEGER, MAX_COORD_INTEGER ),
 	SendPropInt( SENDINFO(m_nCount), BUBBLE_TRAIL_COUNT_BITS, SPROP_UNSIGNED ),

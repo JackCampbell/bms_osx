@@ -31,3 +31,18 @@ public:
 	}
 };
 #define shaderDynamicTest_filmdust_ps20 0
+static const ShaderComboSemantics_t filmdust_ps20_combos =
+{
+	"filmdust_ps20", NULL, 0, NULL, 0 
+};
+
+class ConstructMe_filmdust_ps20
+{
+public:
+	ConstructMe_filmdust_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &filmdust_ps20_combos );
+	}
+};
+
+static ConstructMe_filmdust_ps20 s_ConstructMe_filmdust_ps20;

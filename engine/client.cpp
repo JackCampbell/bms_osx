@@ -100,6 +100,8 @@ CClientState::CClientState()
 	m_flLastCRCBatchTime = 0;
 	m_nFriendsID = 0;
 	m_FriendsName[0] = 0;
+	last_command_ack = 0;
+	last_server_tick = 0;
 #if defined( REPLAY_ENABLED )
 	isreplay = false;
 #endif
@@ -696,9 +698,9 @@ void CClientState::Clear( void )
 	cdtrack = 0;
 	V_memset( serverMD5.bits, 0, MD5_DIGEST_LENGTH );
 	last_command_ack = 0;
+	last_server_tick = 0;
 	command_ack = 0;
 	m_nSoundSequence = 0;
-
 	// make sure the client isn't active anymore, but stay
 	// connected if we are.
 	if ( m_nSignonState > SIGNONSTATE_CONNECTED )

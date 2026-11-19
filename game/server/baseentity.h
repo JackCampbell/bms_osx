@@ -1697,7 +1697,7 @@ private:
 	int				m_nPushEnumCount;
 
 	Vector			m_vecAbsOrigin;
-	CNetworkVectorForDerived( m_vecVelocity );
+	CNetworkVectorXYZForDerived( m_vecVelocity );
 	
 	//Adrian
 	CNetworkVar( unsigned char, m_iTextureFrameIndex );
@@ -1714,12 +1714,12 @@ private:
 
 	QAngle			m_angAbsRotation;
 
-	CNetworkVector( m_vecOrigin );
-	CNetworkQAngle( m_angRotation );
+	CNetworkVectorXY_SeparateZ( m_vecOrigin );
+	CNetworkQAngleXYZ( m_angRotation );
 	CBaseHandle m_RefEHandle;
 
 	// was pev->view_ofs ( FIXME:  Move somewhere up the hierarch, CBaseAnimating, etc. )
-	CNetworkVectorForDerived( m_vecViewOffset );
+	CNetworkVectorXYZForDerived( m_vecViewOffset );
 
 private:
 	// dynamic model state tracking
@@ -1739,7 +1739,7 @@ public:
 #if !defined( NO_ENTITY_PREDICTION )
 	CNetworkVar( bool, m_bIsPlayerSimulated );
 	// Player who is driving my simulation
-	CHandle< CBasePlayer >			m_hPlayerSimulationOwner;
+	CNetworkHandle( CBasePlayer, m_hPlayerSimulationOwner );
 #endif
 
 	int								m_fDataObjectTypes;

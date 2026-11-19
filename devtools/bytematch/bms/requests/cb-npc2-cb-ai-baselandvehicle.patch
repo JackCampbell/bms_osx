@@ -1,0 +1,69 @@
+diff --git a/game/server/bms/ai_baselandvehicle.cpp b/game/server/bms/ai_baselandvehicle.cpp
+index 1c237a36..1d09b450 100644
+--- a/game/server/bms/ai_baselandvehicle.cpp
++++ b/game/server/bms/ai_baselandvehicle.cpp
+@@ -9,6 +9,21 @@
+ 
+ 
+ 
++CAI_BaseLandVehicle::CAI_BaseLandVehicle()
++{
++	m_angAimDelta.Invalidate();
++	m_angAimLocal.Invalidate();
++}
++
++void CAI_BaseLandVehicle::SetTargetPosition( const Vector &vecTarget )
++{
++}
++
++void CAI_BaseLandVehicle::ClearTargetPosition()
++{
++	m_angAimLocal.Invalidate();
++}
++
+ void CAI_BaseLandVehicle::Spawn()
+ {
+ 	BaseClass::Spawn();
+diff --git a/game/server/bms/ai_baselandvehicle.h b/game/server/bms/ai_baselandvehicle.h
+index f40a8fe3..5b23b20f 100644
+--- a/game/server/bms/ai_baselandvehicle.h
++++ b/game/server/bms/ai_baselandvehicle.h
+@@ -18,6 +18,9 @@ class CAI_BaseLandVehicle : public CAI_BlendedNPC
+ public:
+ 	DECLARE_CLASS( CAI_BaseLandVehicle, CAI_BlendedNPC );
+ 	DECLARE_DATADESC();
++	DEFINE_CUSTOM_AI;	// schedule loader is the first member (0xe35), sizeof 0xe64
++
++	CAI_BaseLandVehicle();
+ 
+ 	virtual void Spawn();
+ 	virtual Class_T Classify();
+@@ -33,21 +36,23 @@ public:
+ 	virtual void UpdateEfficiency( bool a0 );
+ 	virtual void AimGun( float a0 );
+ 	virtual bool CurrentWeaponLOSCondition( Vector const& a0, bool a1 );
++	virtual float GetGunSpeed() const = 0;
+ 	virtual void OnUpdateTurret( float a0 );
++
++	void SetTargetPosition( const Vector &vecTarget );
++	void ClearTargetPosition();
+ 	void InputForcePathNode( inputdata_t &inputdata );
+ 	void InputKill( inputdata_t &inputdata );
+ 
+ 
+ protected:
+-	Vector	m_angAimDelta;	// 0xe38
+-	Vector	m_angAimLocal;	// 0xe44
++	QAngle	m_angAimDelta;	// 0xe38
++	QAngle	m_angAimLocal;	// 0xe44
+ 	float	m_flUnknownE50;	// 0xe50 (aim cone limits, names unknown)
+ 	float	m_flUnknownE54;	// 0xe54
+ 	float	m_flUnknownE58;	// 0xe58
+ 	float	m_flUnknownE5C;	// 0xe5c
+-	int		m_iUnknownE60;	// 0xe60
+-
+-	DEFINE_CUSTOM_AI;	// schedule loader at 0xe64, sizeof 0xe68
++	float	m_flUnknownE60;	// 0xe60 (time; turret idle face-random timer)
+ };
+ 
+ #endif // AI_BASELANDVEHICLE_H

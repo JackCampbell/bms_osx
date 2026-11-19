@@ -12,11 +12,43 @@
 
 #include "ai_basenpc.h"
 
+//=========================================================
+// schedules
+//=========================================================
+enum
+{
+	SCHED_SENTRY_DEPLOY = LAST_SHARED_SCHEDULE,
+	SCHED_SENTRY_REDEPLOY,
+	SCHED_SENTRY_RETIRE,
+	SCHED_SENTRY_SCAN,
+	SCHED_SENTRY_SCAN_AND_CLOSE,
+	SCHED_SENTRY_TARGET,
+	SCHED_SENTRY_WAIT_DEPLOYED,
+	SCHED_SENTRY_WAIT_RETIRED,
+
+	LAST_BASE_SENTRY_SCHEDULE,
+};
+
+//=========================================================
+// tasks
+//=========================================================
+enum
+{
+	TASK_SENTRY_RETRACT = LAST_SHARED_TASK,
+	TASK_SENTRY_DEPLOY,
+	TASK_SENTRY_RESET,
+	TASK_SENTRY_SCAN,
+	TASK_SENTRY_TARGET,
+
+	LAST_BASE_SENTRY_TASK,
+};
+
 class CAI_BaseSentry : public CAI_BaseNPC
 {
 public:
 	DECLARE_CLASS( CAI_BaseSentry, CAI_BaseNPC );
 	DECLARE_DATADESC();
+	DEFINE_CUSTOM_AI;	// schedule loader is the first member (0xe35), sizeof 0xec8
 
 	virtual void Spawn();
 	virtual void Activate();
@@ -45,21 +77,26 @@ public:
 	virtual void MotorStopSound();
 	virtual void PingSound();
 	virtual void ShootSound();
-	virtual void GetMotorSpeed();
-	virtual void GetScanPitch();
+	virtual float GetMotorSpeed();
+	virtual float GetScanPitch();
 	void InputDeploy( inputdata_t &inputdata );
 	void InputRetire( inputdata_t &inputdata );
 	void InputToggle( inputdata_t &inputdata );
 	void InputDisableShooting( inputdata_t &inputdata );
 	void InputEnableShooting( inputdata_t &inputdata );
 
+	bool IsDeployed() const;
+	bool IsRetired() const;
+	bool IsClosed();
+	bool IsAimGunFinished() const;
+	Vector GetTargetPos( int iAttachment );
+	void SetAimingGun( bool bAiming );
 
 protected:
 	COutputEvent	m_OnDeploy;	// 0xe38
 	COutputEvent	m_OnRetire;	// 0xe50
 	bool	m_bAimingGun;	// 0xe68
 	bool	m_bDeployed;	// 0xe69
-	char	m_pad_e6a[2];
 	float	m_flMaxPitch;	// 0xe6c
 	float	m_flMinPitch;	// 0xe70
 	float	m_flMinYaw;	// 0xe74
@@ -71,12 +108,10 @@ protected:
 	int	m_iYaw;	// 0xe8c
 	int	m_iAmmoType;	// 0xe90
 	EHANDLE	m_hSmoke;	// 0xe94
-	Vector	m_angDelta;	// 0xe98
-	Vector	m_angLocalTarget;	// 0xea4
-	Vector	m_angWorldTarget;	// 0xeb0
+	QAngle	m_angDelta;	// 0xe98
+	QAngle	m_angLocalTarget;	// 0xea4
+	QAngle	m_angWorldTarget;	// 0xeb0
 	Vector	m_vecMuzzle;	// 0xebc
-
-	DEFINE_CUSTOM_AI;	// schedule loader at 0xec8, sizeof 0xecc
 };
 
 #endif // AI_BASESENTRY_H
