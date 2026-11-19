@@ -1614,6 +1614,37 @@ String diff, server, `public/` + `common/` TUs (objects: server-r2 obj_s19b1, th
 strings. The other, `language.o`, is from an object older than CHANGES 50 (those two functions are exact).
 Output: `/Volumes/Storage/sco/bms-survey/headers-r2-scratch/strdiff/server_public_common.txt`.
 
+Also measured for 88 after the CS:GO text: server collisionutils.o 51 -> 53 / 53 (whole TU) and engine
+collisionutils.o 49 -> 51 / 53, both new functions exact in each.
+
+### 94. `public/vgui_controls/QueuePanel.h`, `StaticImage.h` (Crowbar classes, from bms-ui-r2's declarations)
+
+bms-ui-r2 92413bd6 / de352f5b wrote `vgui::QueuePanel` (0x18c bytes; fade delay / fade time / shift time
+floats at 0x164 / 0x168 / 0x16c) and the global-namespace `StaticImage : CRefCounted<>, vgui::IImage`
+(0x30 bytes) with the class declarations inside their new `.cpp` files. The declarations move verbatim into
+the two headers, and this branch carries copies of ui-r2's `vgui2/vgui_controls/QueuePanel.cpp` and
+`StaticImage.cpp` that include them instead (coordinator exception: ui-r2 is paused; the `.vpc` lines stay
+ui-r2's). Integration: the two `.cpp` files are add/add against bms-ui-r2; take this branch's. Measured in
+ui-r2's tree (its makefile predates the files, so with rules added to a copy): both objects identical in
+code, relocations and every non-debug section. bms-ccl-hud can include them in place of its shims
+(`vgui_queuepanel.h`, `hud_staticimage.h`).
+
+### 95. imageutils `ReadPNGData` bounds against `Size()` (bms-client-r2 76a2f307) + strict numbers for 88-94
+
+`bms-client-imageutils-readpngdata-size.patch`: retail GameUI `ReadPNGData` (0x1b3c80) compares against
+`[eax+4]` (`CUtlBuffer::Size()`), ours `[eax+0x10]` (`TellPut()`). engine.so doesn't link imageutils (no
+`ImgUtl_*` in its map or makefile). Strict matcher (bms-symbols-r3 4e62acf6 `fnmatch_named.py`, targets and
+literals checked): GameUI imageutils.o 33 -> 34 / 35 named (bms-ui-r2's tree); the client map names none of
+the 36 (client-r2 measured 36 / 36 by address).
+
+The counts in 88-94 came from `tuclean.py`, whose comparison masks every immediate and displacement. The
+strict matcher on the same objects (`headers-r2-scratch/strict/run.sh`): server dt_send.o 47 / 49 -> 49 / 50,
+collisionutils.o server 51 -> 53 / 53, engine 49 -> 51 / 51 named, client 48 -> 49 / 49 named;
+bone_setup.o server 150 / 157 -> 160 / 160, client 149 / 155 -> 154 / 154 named (every named function exact);
+engine view.o 62 / 63 -> 62 / 62 named (the int `CVRenderView::BuildWorldLists` is unnamed in the map);
+client viewrender.o 300 / 352 either way; client init_0203 99 -> 100 / 109 (the literal); engine
+cdll_engine_int.o 185 / 194 either way.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
