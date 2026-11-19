@@ -345,6 +345,21 @@ int CBlackMesaScoreboardDialog::PaintSpectators( bool bPaint, int y, int wide, S
 
 void CBlackMesaScoreboardDialog::PaintScrollBar()
 {
+	int listTall = m_pPlayerList->GetTall();
+	if ( listTall >= m_iContentTall || listTall <= 0 )
+		return;
+
+	int barWide = BmsUI_YRes( 3 );
+	int x = m_pPlayerList->GetWide() - BmsUI_YRes( 7 );
+	int thumbTall = MAX( BmsUI_YRes( 32 ), listTall * listTall / m_iContentTall );
+	int thumbY = ( listTall - thumbTall ) * m_iScrollOffset / ( m_iContentTall - listTall );
+	int right = x + barWide;
+
+	surface()->DrawSetColor( BmsUI_FadeColor( Color( 255, 255, 255, 25 ) ) );
+	surface()->DrawFilledRect( x, 0, right, listTall );
+
+	surface()->DrawSetColor( BmsUI_FadeColor( Color( 255, 255, 255, 110 ) ) );
+	surface()->DrawFilledRect( x, thumbY, right, thumbY + thumbTall );
 }
 
 int CBlackMesaScoreboardDialog::PaintTeamHeader( bool bPaint, int iTeam, int y, int wide, ScoreboardColumns_t &cols )

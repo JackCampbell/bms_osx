@@ -2,7 +2,7 @@
 //
 // Purpose: Black Mesa vgui drawing helpers. Defined in the TU after the scoreboard
 //			(init_0283.cpp, ccl-world-a lane: retail 0x41ead0, 0x41eb40, 0x41eb80, 0x41ebd0,
-//			0x41f060, 0x41f0f0); names are ours.
+//			0x41edb0, 0x41f060, 0x41f0f0); names are ours.
 //
 //=============================================================================//
 
@@ -20,6 +20,8 @@ class Color;
 int BmsUI_YRes( int value );
 // true while the client mode's fade flag (+0x824) is set
 bool BmsUI_IsFading();
+// the color with its alpha scaled while BmsUI_IsFading()
+Color BmsUI_FadeColor( const Color &clr );
 // asks Steam for the Crowbar Collective group (developer icons)
 void BmsUI_RequestDeveloperGroup();
 bool BmsUI_IsDeveloper( int iPlayerIndex );
