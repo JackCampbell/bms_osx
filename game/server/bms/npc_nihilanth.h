@@ -198,8 +198,6 @@ struct NIHIParams_t
 		case NIHI_WT_BEAMSWIPE:
 			arrAtksBlocked[NIHI_WT_BEAMSWIPE] += flDelta;
 			break;
-		default:
-			break;
 		}
 	}
 };
@@ -207,9 +205,11 @@ struct NIHIParams_t
 // One kind of prop the Nihilanth teleports in
 struct NIHI_TELEPROP_PROP_VARIANT_t
 {
+	~NIHI_TELEPROP_PROP_VARIANT_t() {}
+
 	float		fWeight;
-	const char	*pszModel;
-	const char	*pszPortalModel;
+	string_t	iszModel;
+	string_t	iszPortalModel;
 	float		fPortalScale;
 };
 
@@ -238,12 +238,24 @@ struct NIHI_TELEPROP_DATA_t
 
 struct NIHI_SUMMON_NPC_CLASS_t
 {
-	float		fWeight;
+	float		fWeight = 0.0f;
 	string_t	iszClassname;
 };
 
 struct NIHI_SUMMON_NPC_TYPE_t
 {
+	NIHI_SUMMON_NPC_TYPE_t()
+	{
+		fMultiPushDist = 0.0f;
+		bAir = false;
+		fRadMin = 0.0f;
+		fRadMax = 0.0f;
+		nMin = 0;
+		nMax = 0;
+		nPerNode = 0;
+	}
+	NIHI_SUMMON_NPC_TYPE_t( const NIHI_SUMMON_NPC_TYPE_t &src ) { *this = src; }
+
 	CUtlVectorFixed<NIHI_SUMMON_NPC_CLASS_t, 5> listClasses;
 	float		fMultiPushDist;
 	bool		bAir;
@@ -256,6 +268,9 @@ struct NIHI_SUMMON_NPC_TYPE_t
 
 struct NIHI_SUMMON_SPAWN_NODE_t
 {
+	NIHI_SUMMON_SPAWN_NODE_t() { vecPos = vec3_origin; fPushDist = 0.0f; }
+	NIHI_SUMMON_SPAWN_NODE_t( const NIHI_SUMMON_SPAWN_NODE_t &src ) { *this = src; }
+
 	Vector		vecPos;
 	float		fPushDist;
 	CUtlVectorFixed<string_t, 5> listTypes;
