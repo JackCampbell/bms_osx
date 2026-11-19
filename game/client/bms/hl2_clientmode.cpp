@@ -26,9 +26,6 @@
 
 #define SCREEN_FILE		"scripts/vgui_screens.txt"
 
-// TU 210 (bms-ccl-shared)
-extern C_BlackMesaPlayer *GetLocalBlackMesaPlayer();
-
 // TU 282 (scoreboard) and TU 285 (spectator panel): only what this file uses
 class CBlackMesaScoreboardDialog : public vgui::EditablePanel, public IViewPortPanel, public CGameEventListener
 {
@@ -158,7 +155,7 @@ float ClientModeBlackMesaNormal::GetViewModelFOV( void )
 {
 	if ( viewmodel_fov_override.GetFloat() < 0.0f )
 	{
-		C_BlackMesaPlayer *pPlayer = GetLocalBlackMesaPlayer();
+		C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
 		C_BlackMesaBaseWeapon *pWeapon = pPlayer ? pPlayer->GetActiveBlackMesaWeapon() : NULL;
 		if ( !pWeapon )
 			return 75.0f;
@@ -419,7 +416,7 @@ void ClientModeBlackMesaNormal::Update()
 
 	BaseClass::Update();
 
-	C_BlackMesaPlayer *pLocalPlayer = GetLocalBlackMesaPlayer();
+	C_BlackMesaPlayer *pLocalPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
 
 	// Pick the Steam Controller action set from the visible UI
 	if ( ::input->IsSteamControllerActive() )
