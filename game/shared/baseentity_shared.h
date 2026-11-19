@@ -79,7 +79,7 @@ inline bool CBaseEntity::IsPlayerSimulated( void ) const
 
 inline CBasePlayer *CBaseEntity::GetSimulatingPlayer( void )
 {
-	return m_hPlayerSimulationOwner;
+	return m_hPlayerSimulationOwner.Get();
 }
 #endif
 

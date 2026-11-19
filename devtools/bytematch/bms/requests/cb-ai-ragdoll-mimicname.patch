@@ -1,26 +1,13 @@
-diff --git a/game/server/physics_prop_ragdoll.cpp b/game/server/physics_prop_ragdoll.cpp
-index f4e6112a..24214f5f 100644
---- a/game/server/physics_prop_ragdoll.cpp
-+++ b/game/server/physics_prop_ragdoll.cpp
-@@ -140,7 +140,7 @@ BEGIN_DATADESC(CRagdollProp)
- 	DEFINE_RAGDOLL_ELEMENT( 21 ),
- 	DEFINE_RAGDOLL_ELEMENT( 22 ),
- 	DEFINE_RAGDOLL_ELEMENT( 23 ),
--
-+	DEFINE_KEYFIELD( m_iszMimicName, FIELD_STRING, "MimicName" ),
- END_DATADESC()
- 
- //-----------------------------------------------------------------------------
 diff --git a/game/server/physics_prop_ragdoll.h b/game/server/physics_prop_ragdoll.h
-index a2c42448..261fead9 100644
+index 108d0901..6fa6489a 100644
 --- a/game/server/physics_prop_ragdoll.h
 +++ b/game/server/physics_prop_ragdoll.h
-@@ -106,7 +106,7 @@ public:
- 	void			InputFadeAndRemove( inputdata_t &inputdata );
+@@ -97,6 +97,8 @@ public:
  
- 	DECLARE_DATADESC();
--
-+	string_t			m_iszMimicName;	// 0x4ac, right before m_ragdoll
- protected:
- 	void CalcRagdollSize( void );
- 	ragdoll_t			m_ragdoll;
+ 	void			DisableMotion( void );
+ 
++	string_t		GetMimicName( void ) const { return m_iszMimicName; }
++
+ 	// Input/Output
+ 	void			InputStartRadgollBoogie( inputdata_t &inputdata );
+ 	void			InputEnableMotion( inputdata_t &inputdata );

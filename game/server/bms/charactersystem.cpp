@@ -145,8 +145,8 @@ public:
 		if ( pAnimating->IsRagdoll() )
 		{
 			CRagdollProp *pRagdoll = dynamic_cast< CRagdollProp * >( pAnimating );
-			if ( pRagdoll && pRagdoll->m_iszMimicName != NULL_STRING )
-				pszClassname = STRING( pRagdoll->m_iszMimicName );
+			if ( pRagdoll && pRagdoll->GetMimicName() != NULL_STRING )
+				pszClassname = STRING( pRagdoll->GetMimicName() );
 		}
 
 		const char *pszName = STRING( pAnimating->GetEntityName() );
