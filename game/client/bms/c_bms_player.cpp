@@ -52,7 +52,6 @@ extern int g_nKillCamMode;
 extern float UTIL_WaterLevel( const Vector &position, float minz, float maxz );
 
 void SpawnBlood( Vector vecSpot, const Vector &vecDir, int bloodColor, float flDamage );
-void UTIL_ArmorImpact( const Vector &pos, const Vector &dir, int amount, C_BaseEntity *pEntity = NULL );
 
 static void cl_charactertype_changed( IConVar *pConVar, const char *pOldValue, float flOldValue );
 
@@ -408,7 +407,7 @@ void C_BlackMesaPlayer::TraceAttack( const CTakeDamageInfo &info, const Vector &
 			CPASFilter filter( data.m_vOrigin );
 			te->DispatchEffect( filter, 0.0, data.m_vOrigin, "ArmorEnergyImpact", data );
 
-			UTIL_ArmorImpact( vecOrigin, -ptr->plane.normal, (int)info.GetDamage() );
+			UTIL_ArmorImpactEffect( vecOrigin, -ptr->plane.normal, (int)info.GetDamage() );
 			return;
 		}
 

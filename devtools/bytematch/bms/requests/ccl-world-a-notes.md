@@ -326,10 +326,9 @@ slots. Please replace the placeholders with the real members.
   `matrix3x4_t *vecOffsetMatrix = NULL` on `CParticleProperty::AddControlPoint( CNewParticleEffect *, ...)`
   (retail passes 10 words), and Black Mesa's `ParticleAttachment_t` additions after
   `PATTACH_ROOTBONE_FOLLOW` (retail strings: follow_customorigin, follow_eyes, follow_overhead;
-  the player's third-person flashlight passes 8 for the local player's eyes). Also needed from the
-  owner of `util_shared.cpp` (client TU 160): `UTIL_ArmorImpact( const Vector &pos, const Vector &dir,
-  int amount, C_BaseEntity *pEntity = NULL )` (retail 0x3551d0: "bloodimpact" effect, amount x5 in
-  multiplayer clamped to 255, colour 3); declared locally in c_bms_player.cpp until it exists.
+  the player's third-person flashlight passes 8 for the local player's eyes). Landed in bms-server-r2
+  74858c6e. (The earlier `UTIL_ArmorImpact` request is dropped: retail 0x3551d0 is the existing
+  `UTIL_ArmorImpactEffect`, which c_bms_player.cpp now calls.)
 - bms-ccl-shared, `ccl-world-a-player-ctor-voicepack.patch`: the C_BlackMesaPlayer constructor in
   bms_player_shared.cpp with this lane's member names (the two intrusive links are
   `CUtlReference< CNewParticleEffect >` now, so their memsets go), and
