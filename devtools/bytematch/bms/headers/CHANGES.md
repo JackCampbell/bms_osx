@@ -1569,6 +1569,18 @@ this one, so engine objects are what engine-r3 already builds. Client (client-r2
 two `0x807` immediates become retail's `0x207`; 304 / 383 exact before and after (those functions
 differ elsewhere). Other users: engine disp_interface.cpp (same header as engine-r3's).
 
+### 90. `IVRenderView::BuildWorldLists` takes an int depth mode (bms-client-r2 03ce3244)
+
+Retail client `CDepthViewNew::Draw` passes 2 through `BuildWorldRenderLists` as a dword; retail engine
+`R_BuildWorldLists` tests the argument against 1 and 2 and `CRender`/`CVRenderView::BuildWorldLists`
+forward it whole. Header: `int nDepthMode = 0` for `bool bShadowDepth = false`. Engine half (type only,
+`IRender`, `CRender`, `CVRenderView`, `R_BuildWorldLists`): `requests/headers-buildworldlists-int-engine.patch`.
+Measured on engine-r3's tree with the patch: `CVRenderView::BuildWorldLists` byte-identical to retail
+(82 B; was 83 with `movzbl`), view.o otherwise unchanged, `R_BuildWorldLists` still differs (mode-2 logic
+not written); engine-r3's working copy of gl_rmain.cpp doesn't compile at the moment (theirs, unrelated).
+Client viewrender.o 304 / 383 unchanged until client-r2 makes `BuildWorldRenderLists` take the int.
+Symbols: the engine r3b map names the three engine functions with the bool mangling (`...tbPf`).
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
