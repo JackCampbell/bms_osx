@@ -68,7 +68,7 @@ BEGIN_VS_SHADER_FLAGS( Downsample_nohdr, "Help for Downsample_nohdr", SHADER_NOT
 			if( g_pHardwareConfig->SupportsPixelShaders_2_b() || g_pHardwareConfig->ShouldAlwaysUseShaderModel2bShaders() )
 			{
 				DECLARE_STATIC_PIXEL_SHADER( downsample_nohdr_ps30 );
-				SET_STATIC_PIXEL_SHADER_COMBO( CSTRIKE, params[CSTRIKE]->GetIntValue() ? 1 : 0 );
+				SET_STATIC_PIXEL_SHADER_COMBO( CSTRIKE, params[ CSTRIKE ]->GetIntValue() ? 1 : 0 );
 				SET_STATIC_PIXEL_SHADER_COMBO( SINGLE_SAMPLE, bSingleSample );
 #ifndef _X360
 				SET_STATIC_PIXEL_SHADER_COMBO( SRGB_ADAPTER, bForceSRGBReadAndWrite );
@@ -78,7 +78,7 @@ BEGIN_VS_SHADER_FLAGS( Downsample_nohdr, "Help for Downsample_nohdr", SHADER_NOT
 			else
 			{
 				DECLARE_STATIC_PIXEL_SHADER( downsample_nohdr_ps20 );
-				SET_STATIC_PIXEL_SHADER_COMBO( CSTRIKE, params[CSTRIKE]->GetIntValue() ? 1 : 0 );
+				SET_STATIC_PIXEL_SHADER_COMBO( CSTRIKE, params[ CSTRIKE ]->GetIntValue() ? 1 : 0 );
 				SET_STATIC_PIXEL_SHADER( downsample_nohdr_ps20 );
 			}
 		}

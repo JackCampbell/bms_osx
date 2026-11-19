@@ -9,6 +9,10 @@ cd "$SRC"
 export PATH="$HERE/bin:$PATH"
 RB=${RB:-$SRC/devtools/bytematch/bms/linux}
 PY=$SRC/devtools/bytematch/.venv-bms/bin/python
+# strict matcher (target + literal checks): bms-symbols-r3's fnmatch_named.py, exported to obj_logs until
+# bms-xengine carries it; FNM=<path> overrides
+S3=$SRC/obj_logs/fnmatch_named_strict.py
+FNM=${FNM:-$( [ -f "$S3" ] && echo "$S3" || echo "$RB/fnmatch_named.py" )}
 m=$1; shift
 case $m in
   togl) P=togl; M=togl_linux32.mak; V=r; L=libtogl ;;
@@ -29,6 +33,6 @@ grep -E ' error:' "$log" | sed 's|/workspace/src/||' | sort -u | head -40
 ok=""
 for o in $objs; do [ -f "$o" ] && ok="$ok $o" || echo "FAILED $o"; done
 [ -z "$ok" ] && exit 1
-$PY "$RB/fnmatch_named.py" --quiet --no-search --retail-map "$("$HERE/maps/merged.sh" $L)" \
+$PY "$FNM" --quiet --no-search --retail-map "$("$HERE/maps/merged.sh" $L)" \
   --json obj_logs/tu/last.json /Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin/$L.so $ok | sed -n '1p;3p'
 $PY "$SRC/devtools/bytematch/bms/matsys/tu_summary.py" obj_logs/tu/last.json ${BASE:+$BASE}

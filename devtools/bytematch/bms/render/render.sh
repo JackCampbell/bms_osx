@@ -19,6 +19,10 @@ R=/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin
 S=/Volumes/Storage/sco/bms-survey/symbols/out/26713286
 RB=${RB:-$SRC/devtools/bytematch/bms/linux}
 PY=$SRC/devtools/bytematch/.venv-bms/bin/python
+# strict matcher (target + literal checks): bms-symbols-r3's fnmatch_named.py, exported to obj_logs until
+# bms-xengine carries it; FNM=<path> overrides
+S3=$SRC/obj_logs/fnmatch_named_strict.py
+FNM=${FNM:-$( [ -f "$S3" ] && echo "$S3" || echo "$RB/fnmatch_named.py" )}
 export SRC JOBS=${JOBS:-3}
 
 build() { [ -n "$NOBUILD" ] && return; rm -rf "$1/obj_$2"; "$RB/build_batch.sh" "$2" "$1:$3"
@@ -39,7 +43,7 @@ for m in $MODS; do
   esac
   mkdir -p obj_logs/res/$TAG
   echo "== $lib"
-  $PY "$RB/fnmatch_named.py" --quiet --no-search --retail-map "$("$HERE/maps/merged.sh" $lib)" \
+  $PY "$FNM" --quiet --no-search --retail-map "$("$HERE/maps/merged.sh" $lib)" \
     --json obj_logs/res/$TAG/$m.json $R/$lib.so $objs | sed -n '1p;3p'
   $PY "$SRC/devtools/bytematch/bms/matsys/tu_summary.py" obj_logs/res/$TAG/$m.json \
     ${BASE:+$BASE/$m.json} | grep -v "100.0   100.0"

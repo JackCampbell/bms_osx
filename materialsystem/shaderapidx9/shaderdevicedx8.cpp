@@ -2286,7 +2286,12 @@ IDirect3DDevice9* CShaderDeviceDx8::InvokeCreateDevice( void* hWnd, int nAdapter
 		return NULL;
 
 	// try again, other applications may be taking their time
+#ifdef _WIN32
 	Sleep( 1000 );
+#else
+	usleep( 1000 );
+#endif
+#line 2290
 	hr = D3D()->CreateDevice( nAdapter, devType,
 		(VD3DHWND)hWnd, deviceCreationFlags, &m_PresentParameters, &pD3DDevice );
 	if ( !FAILED( hr ) && pD3DDevice )
