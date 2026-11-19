@@ -8,3 +8,5 @@
 #include "bms_basedetenator.h"
 #include "bms_viewmodel.h"
 #include "weapon_gluon_shared.h"
+#include "bm_mp_teamplay_gamerules.h"
+#include "bm_killstreak_announcer.h"
