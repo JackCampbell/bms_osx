@@ -11,12 +11,5 @@ BaseModUI files only go into it. No other line of GameUI.vpc is changed.
 ## bms-headers-r2 (done)
 
 `gbm-panel-nav-protected.patch` and `gbm-cvarslider-getcvarname.patch` landed in bms-headers-r2
-4106fd07 (CHANGES 65) and were removed here.
-
-## bms-headers-r2: `gbm-savegame-version.patch`
-
-`public/savegame_version.h`: `SAVEGAME_VERSION` is `0x0766` in Black Mesa. Retail GameUI.so compares
-the second save-file tag against `0x766` in both readers: the SDK's `SaveReadNameAndComment`
-(`gameui/BaseSaveGameDialog.cpp`, retail `cmpl $0x766` at 0x1f1940) and the BaseModUI one
-(`LoadSaveGame::SaveReadNameAndComment`, 0x207c78). Value only. The engine's save code should use the
-same constant (engine.so not checked).
+4106fd07 (CHANGES 65), `gbm-savegame-version.patch` (`SAVEGAME_VERSION` 0x0766) in 04b43b66
+(CHANGES 73); all were removed here. No open headers requests.
