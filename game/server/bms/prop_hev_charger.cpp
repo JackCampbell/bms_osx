@@ -185,9 +185,10 @@ public:
 	virtual void ChargerThink()
 	{
 		CBasePlayer *pLocalPlayer = UTIL_GetLocalPlayer();
-		if ( pLocalPlayer && pLocalPlayer->IsAlive() )
+		if ( pLocalPlayer )
+		if ( pLocalPlayer->IsAlive() )
 		{
-			const Vector &vecPlayer = UTIL_GetLocalPlayer()->GetAbsOrigin();
+			Vector vecPlayer = UTIL_GetLocalPlayer()->GetAbsOrigin();
 			bool bInRange = ( vecPlayer - GetAbsOrigin() ).Length() < m_flChargerRange;
 			if ( m_bPlayerInRange != bInRange )
 			{

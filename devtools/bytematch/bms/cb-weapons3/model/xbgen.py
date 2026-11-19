@@ -12,10 +12,15 @@ src, out, method, vfile = sys.argv[1:5]
 replace = '--replace' in sys.argv
 lines = open(src).read().split('\n')
 import re
-hrx = re.compile(r'^\t(virtual )?[\w:*& ]+?\b%s\(' % re.escape(method))
+if '::' in method:  # out-of-line definition at column 0, ends at the next '}' line
+    hrx = re.compile(r'^[\w:*& ]+?\b%s\(' % re.escape(method))
+    end = '}'
+else:
+    hrx = re.compile(r'^\t(virtual )?[\w:*& ]+?\b%s\(' % re.escape(method))
+    end = '\t}'
 i = next(k for k, l in enumerate(lines) if hrx.match(l))
 head = lines[i]
-j = next(k for k in range(i + 1, len(lines)) if lines[k] == '\t}')
+j = next(k for k in range(i + 1, len(lines)) if lines[k] == end)
 body = '\n'.join(lines[i:j + 1])
 ns = {}
 exec(open(vfile).read(), ns)
