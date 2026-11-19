@@ -34,8 +34,8 @@ extern ConVar hidehud;
 void HudArmorBootUp();
 void HudDamageTypeBootUp();
 void HudHealthBootUp();
-void HudPlayerInformationBootUp();
 void HudWeaponSelectionBootUp();
+void HudAmmoBootUp();
 
 using namespace vgui;
 
@@ -336,10 +336,10 @@ void CBootUpSequenceActivation::OnThink()
 			HudHealthBootUp();
 			break;
 		case 3:
-			HudPlayerInformationBootUp();
+			HudWeaponSelectionBootUp();
 			break;
 		case 4:
-			HudWeaponSelectionBootUp();
+			HudAmmoBootUp();
 			break;
 		}
 	}

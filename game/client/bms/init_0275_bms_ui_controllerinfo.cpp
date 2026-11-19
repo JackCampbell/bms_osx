@@ -583,7 +583,7 @@ IProxyUIEngineClient *GetProxyUIEngineClient()
 	return g_pProxyUIEngineClient;
 }
 
-bool ProxyUI_UseOldGameUI()
+bool ProxyUI_IsOldGameUI()
 {
 	return CommandLine()->FindParm( "-oldgameui" ) != 0;
 }
