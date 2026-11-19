@@ -337,23 +337,28 @@ public:
 
 	virtual void Event_Killed( const CTakeDamageInfo &info )
 	{
-		switch ( m_nIamDead )
+		if ( m_nIamDead == 0 )
 		{
-		case 0:
 			SetHealth( info.GetDamage() );
 			m_nIamDead = 1;
-			GoToExplode();
+			if ( m_tMyState != XEN_BARREL_STATE_EXPLODE )
+			{
+				PropSetSequence( m_nSeqExplode );
+				SetCycle( 0 );
+				ResetSequenceInfo();
+				m_tMyState = XEN_BARREL_STATE_EXPLODE;
+			}
 			if ( m_nVariantType == XEN_BARREL_CACTUS_EXPLODER )
 			{
 				m_iHealth = m_iMaxHealth;
 			}
-			break;
-
-		case 1:
+		}
+		else if ( m_nIamDead == 1 )
+		{
 			m_iHealth = m_iMaxHealth;
-			break;
-
-		case 2:
+		}
+		else if ( m_nIamDead == 2 )
+		{
 			if ( m_nVariantType == XEN_BARREL_CACTUS_EXPLODER )
 			{
 				DevMsg( "Barrel_Cactus->Event_Killed: VARIANT 4 case 2 \n" );
@@ -368,7 +373,6 @@ public:
 			{
 				BaseClass::Event_Killed( info );
 			}
-			break;
 		}
 	}
 
