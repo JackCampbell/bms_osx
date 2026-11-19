@@ -12,6 +12,9 @@ import bisect, collections
 import crefanchor
 
 MAX_GAP = 400
+# `sub/add $N,4(%esp)` opens a this-adjusting thunk: its only distinguishing field, the jump target, is
+# masked, so copies can't be told apart here; r3post.py names thunks from their jump targets instead.
+THUNK_PREFIX = {b'\x81\x6c\x24\x04', b'\x83\x6c\x24\x04', b'\x81\x44\x24\x04', b'\x83\x44\x24\x04'}
 
 
 def _key(code, mask):
@@ -35,7 +38,7 @@ def exact_order(T, R, rf, pats, out, chain, stats):
         groups = collections.defaultdict(list)
         for r in gr:
             code, mask = pats[r]
-            if code is None or sum(mask) < 4:
+            if code is None or sum(mask) < 4 or code[:4] in THUNK_PREFIX:
                 continue
             groups[_key(code, mask)].append(r)
         hits = {}
@@ -83,6 +86,41 @@ def near(T, R, rf, pats, out, chain, stats):
     _near(T, R, rf, pats, out, chain, stats)
 
 
+STRONG = ('cref-exact', 'cref-canon', 'cref-exact-order')
+
+
+def pool_overrides(mt, srv, pairs):
+    """srv-pool names come from identical code in any _srv module; for code the _srv modules don't share
+    (shaderapidx9 getters, UI stubs) that pairs unrelated small functions (`CTraceListData::IsEmpty` on a
+    CHardwareConfig getter). A module-unique match against this module's own compiled code wins."""
+    from gccanchor import alias_key
+    out = dict(srv)
+    for t, (r, conf, meth, ev) in pairs.items():
+        s = out.get(t)
+        if s is None or s[3] != 'srv-pool' or not meth.startswith(STRONG):
+            continue
+        ours = mt.M.funcs[r].mangled or ''
+        if alias_key(ours.lstrip('_')) == alias_key(s[0].lstrip('_')):
+            continue
+        del out[t]
+        ev.append(f'overrides srv-pool name {s[0]} (identical code in a _srv module, not this module\'s)')
+        mt.stats['r3-srv-pool-overridden'] += 1
+    return out
+
+
+_run_lnx = None
+
+
+def run_lnx(self, obj_hits=None, use_vtables=True, use_symbols=True, use_objs=True, srv=None, pairs=None):
+    if srv and pairs:
+        srv = pool_overrides(self, srv, pairs)
+    return _run_lnx(self, obj_hits=obj_hits, use_vtables=use_vtables, use_symbols=use_symbols, use_objs=use_objs,
+                    srv=srv, pairs=pairs)
+
+
 if not getattr(crefanchor, '_r3_hooked', False):
+    import lnx_match
     crefanchor.near = near
+    _run_lnx = lnx_match.LMatcher.run_lnx
+    lnx_match.LMatcher.run_lnx = run_lnx
     crefanchor._r3_hooked = True

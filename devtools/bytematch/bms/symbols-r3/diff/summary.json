@@ -1,0 +1,168 @@
+{
+ "shaderapidx9": {
+  "module": "shaderapidx9",
+  "own_funcs": 2998,
+  "own_bytes": 720405,
+  "old_named": 2492,
+  "new_named": 2871,
+  "old_pct_bytes": 92.2,
+  "new_pct_bytes": 97.9,
+  "old_pct_bytes_high": 68.1,
+  "new_pct_bytes_high": 85.7,
+  "changed": 59,
+  "wrong_proven": 53,
+  "classes": {
+   "same": 2363,
+   "added": 162,
+   "added-proven": 218,
+   "renamed-proven": 52,
+   "same-clone-number": 70,
+   "renamed": 6,
+   "dropped-name-moved": 1
+  },
+  "class_bytes": {
+   "same": 640229,
+   "added": 15966,
+   "added-proven": 25209,
+   "renamed-proven": 5159,
+   "same-clone-number": 18622,
+   "renamed": 443,
+   "dropped-name-moved": 108
+  },
+  "old_label_check_vs_proven": {
+   "high:agree": 1164,
+   "medium:agree": 196,
+   "high:wrong": 19,
+   "low:wrong": 18,
+   "medium:wrong": 15,
+   "low:agree": 72
+  },
+  "post": {
+   "corr-agrees": 370,
+   "corr-applied": 6,
+   "corr-moved-away": 2,
+   "thunk-same": 417,
+   "thunk-renamed": 4
+  },
+  "conflicts": [
+   {
+    "addr": "0x30340",
+    "correction": "_ZThn544_N13CShaderAPIDx825GetShareableTextureHandleEi",
+    "source": "render-shaderapidx9.fix",
+    "round3": "_ZThn544_N13CShaderAPIDx835CompareExchangeShareableTextureLockEijj",
+    "round3_method": "cref-exact-order",
+    "why": "byte-proven round-3 name differs"
+   }
+  ]
+ },
+ "libtogl": {
+  "module": "libtogl",
+  "own_funcs": 1516,
+  "own_bytes": 547930,
+  "old_named": 1400,
+  "new_named": 1443,
+  "old_pct_bytes": 95.1,
+  "new_pct_bytes": 98.0,
+  "old_pct_bytes_high": 63.7,
+  "new_pct_bytes_high": 77.9,
+  "changed": 14,
+  "wrong_proven": 13,
+  "classes": {
+   "same": 1339,
+   "added": 8,
+   "same-clone-number": 47,
+   "renamed-proven": 12,
+   "added-proven": 36,
+   "dropped-name-moved": 1,
+   "renamed": 1
+  },
+  "class_bytes": {
+   "same": 508211,
+   "added": 1541,
+   "same-clone-number": 10125,
+   "renamed-proven": 2536,
+   "added-proven": 14417,
+   "dropped-name-moved": 5,
+   "renamed": 7
+  },
+  "old_label_check_vs_proven": {
+   "high:agree": 531,
+   "medium:agree": 45,
+   "high:wrong": 9,
+   "low:agree": 15,
+   "low:wrong": 3
+  },
+  "post": {
+   "corr-applied": 11,
+   "corr-agrees": 8,
+   "corr-moved-away": 1,
+   "thunk-same": 11
+  },
+  "conflicts": [
+   {
+    "addr": "0x19a30",
+    "correction": "_Z8SortIntsPKiS0_",
+    "source": "render-libtogl.fix",
+    "round3": "_ZN14CUtlSortVectorI17MorphVertexInfo_tN16CVertexMorphDict20CMorphVertexListLessE10CUtlVectorIS0_10CUtlMemoryIS0_iEEE13CompareHelperEPKS0_S9_",
+    "round3_method": "srv-pool",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x40c10",
+    "correction": "_ZN5GLMgr8DelGLMgrEv",
+    "source": "render-libtogl.fix",
+    "round3": "_Z30MaterialSystem_DestroySortinfov",
+    "round3_method": "srv-pool",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x4cd10",
+    "correction": "_ZN14CGLMFileMirror7HasDataEv",
+    "source": "render-libtogl.fix",
+    "round3": "_ZN12CModelLoader15IsWorldModelSetEv",
+    "round3_method": "srv-pool",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x18c40",
+    "correction": "_ZN10CUtlRBTreeIN7CUtlMapI15GLMTexLayoutKeyP12GLMTexLayouttE6Node_tEtNS4_8CKeyLessE10CUtlMemoryI15UtlRBTreeNode_tIS5_tEtEE7NewNodeEv",
+    "source": "render-libtogl.fix",
+    "round3": "_ZN10CUtlRBTreeIN7CUtlMapIyN15CMaterialSystem27parallaxCubemapVolumeData_sEtE6Node_tEtNS3_8CKeyLessE10CUtlMemoryI15UtlRBTreeNode_tIS4_tEtEE7NewNodeEv",
+    "round3_method": "srv-pool",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x18e20",
+    "correction": "_ZN10CUtlRBTreeIN7CUtlMapI15GLMTexLayoutKeyP12GLMTexLayouttE6Node_tEtNS4_8CKeyLessE10CUtlMemoryI15UtlRBTreeNode_tIS5_tEtEE10RotateLeftEt",
+    "source": "render-libtogl.fix",
+    "round3": "_ZN10CUtlRBTreeIN7CUtlMapIyN15CMaterialSystem27parallaxCubemapVolumeData_sEtE6Node_tEtNS3_8CKeyLessE10CUtlMemoryI15UtlRBTreeNode_tIS4_tEtEE10RotateLeftEt",
+    "round3_method": "srv-pool",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x18f80",
+    "correction": "_ZN10CUtlRBTreeIN7CUtlMapI15GLMTexLayoutKeyP12GLMTexLayouttE6Node_tEtNS4_8CKeyLessE10CUtlMemoryI15UtlRBTreeNode_tIS5_tEtEE11RotateRightEt",
+    "source": "render-libtogl.fix",
+    "round3": "_ZN10CUtlRBTreeIN7CUtlMapIyN15CMaterialSystem27parallaxCubemapVolumeData_sEtE6Node_tEtNS3_8CKeyLessE10CUtlMemoryI15UtlRBTreeNode_tIS4_tEtEE11RotateRightEt",
+    "round3_method": "srv-pool",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x190e0",
+    "correction": "_ZN10CUtlRBTreeIN7CUtlMapI15GLMTexLayoutKeyP12GLMTexLayouttE6Node_tEtNS4_8CKeyLessE10CUtlMemoryI15UtlRBTreeNode_tIS5_tEtEE15InsertRebalanceEt",
+    "source": "render-libtogl.fix",
+    "round3": "_ZN10CUtlRBTreeIN7CUtlMapIyN15CMaterialSystem27parallaxCubemapVolumeData_sEtE6Node_tEtNS3_8CKeyLessE10CUtlMemoryI15UtlRBTreeNode_tIS4_tEtEE15InsertRebalanceEt",
+    "round3_method": "srv-pool",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x552a0",
+    "correction": "_ZN17CGLMTextSectionerD2Ev",
+    "source": "render-libtogl.fix",
+    "round3": "_ZN10CUtlVectorIPFvP7IConVarPKcfE10CUtlMemoryIS5_iEED2Ev",
+    "round3_method": "cref-exact",
+    "why": "byte-proven round-3 name differs"
+   }
+  ]
+ }
+}
