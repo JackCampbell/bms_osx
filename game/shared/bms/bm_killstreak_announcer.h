@@ -10,7 +10,10 @@
 #pragma once
 #endif
 
-class CBlackMesaKillStreaks
+#include "igamesystem.h"
+#include "GameEventListener.h"
+
+class CBlackMesaKillStreaks : public CAutoGameSystemPerFrame, public CGameEventListener
 {
 public:
 	enum StreakSounds
@@ -55,11 +58,44 @@ public:
 		STREAK_SOUND_COUNT
 	};
 
+	CBlackMesaKillStreaks();
+
+	// CAutoGameSystemPerFrame
+	virtual const char *Name( void );
+	virtual bool	Init( void );
+	virtual void	LevelInitPreEntity( void );
+	virtual void	LevelInitPostEntity( void );
+	virtual void	LevelShutdownPreEntity( void );
+
+	// CGameEventListener
+	virtual void	FireGameEvent( IGameEvent *event );
+
+	const char		*IdToSoundname( StreakSounds sound );
+	StreakSounds	SoundnameToId( const char *pszSoundname, bool bStripPrefix );
+
 	void			FireStreakSound( int iPlayer, StreakSounds sound );
 	void			FireTeamSound( int iTeam, StreakSounds sound );
 	void			FireSoundForSinglePlayer( int iPlayer, StreakSounds sound );
-	void			ClearAllKillStreaks( void );
+	bool			SuppressSound( StreakSounds sound );
+
 	void			Reset( void );
+	void			ClearAllKillStreaks( void );
+	void			ClearKillStreak( int iPlayer );
+
+private:
+	void			HandlePlayerDisconnect( IGameEvent *event );
+	void			PostChatMessage( const char *pszMessage, CBasePlayer *pPlayer );
+	void			HandlePlayerDeath( IGameEvent *event );
+
+	struct KillStreak_t
+	{
+		int		m_iKills;
+		float	m_flLastKillTime;
+		int		m_iMultiKills;
+	};
+
+	KillStreak_t	m_KillStreaks[ MAX_PLAYERS + 1 ];
+	bool			m_bFirstBloodAnnounced;
 };
 
 CBlackMesaKillStreaks *BlackMesaKillStreaksSystem( void );
