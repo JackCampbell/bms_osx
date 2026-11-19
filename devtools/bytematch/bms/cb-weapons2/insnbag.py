@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Multiset diff of one function's normalized instructions, ours vs retail (ignores block order).
 
-usage: insnbag.py <tu basename> <mangled name>    (VAR selects game/server/obj_$VAR, default cbw2)
+usage: insnbag.py <tu basename> <mangled name>    (VAR selects game/server/obj_$VAR, default cbw2;
+OURSYM names our symbol when its clone number differs)
 Jump/call targets, ebx-relative GOT offsets and stack displacements are normalized; prints the
 instructions ours has more of ('-') and retail has more of ('+'), with counts.
 """
@@ -50,7 +51,7 @@ def main():
     tu, sym = sys.argv[1], sys.argv[2]
     stack = os.environ.get('STACK') == '1'
     obj = os.path.join(TREE, 'game/server/obj_%s/%s.o' % (os.environ.get('VAR', 'cbw2'), tu))
-    a, b = bag(obj, sym, stack), bag(SO, sym, stack)
+    a, b = bag(obj, os.environ.get("OURSYM", sym), stack), bag(SO, sym, stack)
     for k in sorted(set(a) | set(b), key=lambda k: (a[k] - b[k], k)):
         if a[k] != b[k]:
             print('%+3d  %s' % (b[k] - a[k], k))

@@ -28,7 +28,7 @@
 #include "baseachievement.h"
 #include "Sprite.h"
 #include "physics_prop_ragdoll.h"
-
+#include "bms_basedetenator.h"
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 #define	SF_GONARCH_SERVERSIDE_RAGDOLL	( 1 << 16 )
@@ -557,7 +557,7 @@ struct GonarchParams_t
 		m_iZone = 4;
 		m_iUnknown08 = -1;
 		m_flHPLost = 0;
-		m_iUnknown14 = 0;
+		m_flHPLostTime = 0;
 		m_bUnknown0c = false;
 		m_bUnknown18 = false;
 		m_flUnknown1c = -10.0f;
@@ -580,7 +580,7 @@ struct GonarchParams_t
 	int		m_iUnknown08;
 	bool	m_bUnknown0c;
 	float	m_flHPLost;
-	int		m_iUnknown14;
+	float	m_flHPLostTime;
 	bool	m_bUnknown18;
 	float	m_flUnknown1c;
 	float	m_flUnknown20;
@@ -1300,9 +1300,349 @@ Activity CNPC_Gonarch::NPC_TranslateActivity( Activity a0 )
 	return a0;
 }
 
-int CNPC_Gonarch::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
+int CNPC_Gonarch::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 {
-	return BaseClass::OnTakeDamage_Alive( a0 );
+	if ( m_bGodMode )
+		return 0;
+
+	CTakeDamageInfo dInfo = info;
+
+	if ( ( dInfo.GetDamageType() & DMG_BLAST ) && dInfo.GetInflictor() )
+	{
+		CBlackMesaBaseDetonator *pDetonator = dynamic_cast<CBlackMesaBaseDetonator *>( dInfo.GetInflictor() );
+		if ( pDetonator && pDetonator->GetDetenatorID() == DETENATOR_RPG )
+		{
+			dInfo.ScaleDamage( sk_gonarch_dmg_scale_blast.GetFloat() );
+		}
+	}
+
+	// Don't take damage from another gonarch!
+	if ( dInfo.GetAttacker() && dInfo.GetAttacker() != this && FClassnameIs( dInfo.GetAttacker(), "npc_Gonarch" ) )
+		return 0;
+
+	if ( ( dInfo.GetDamageType() & DMG_CRUSH ) && !( dInfo.GetDamageType() & DMG_VEHICLE ) )
+	{
+		// Don't take damage from physics objects that weren't thrown by the player.
+		CBaseEntity *pInflictor = dInfo.GetInflictor();
+
+		IPhysicsObject *pObj = pInflictor->VPhysicsGetObject();
+		if ( !pObj || !( pObj->GetGameFlags() & FVPHYSICS_WAS_THROWN ) )
+		{
+			return 0;
+		}
+	}
+
+	// Hack to make the gonarch harder in HARD
+	if ( g_pGameRules->IsSkillLevel(SKILL_HARD) && !(info.GetDamageType() & DMG_CRUSH) )
+	{
+		if ( m_tGSState == GONARCHSTATE_FINAL_ARENA )
+		{
+			dInfo.ScaleDamage( 0.85f );
+		}
+		else
+		{
+			dInfo.ScaleDamage( 0.75f );
+		}
+	}
+
+	// Cap damage taken by crushing (otherwise we can get crushed oddly)
+	if ( ( dInfo.GetDamageType() & DMG_CRUSH ) && dInfo.GetDamage() > 100 )
+	{
+		dInfo.SetDamage( 100 );
+	}
+
+	ClearCondition( COND_GONARCH_FLINCH );
+	ClearCondition( COND_GONARCH_ROAR_QUICK );
+	ClearCondition( COND_GONARCH_ROAR_LONG );
+
+	// Only take damage from what we classify as heavy damages (explosions, refrigerators, etc)
+	if ( IsHeavyDamage( dInfo ) && !m_bUnknown7680 )
+	{
+		UTIL_ScreenShake( GetAbsOrigin(), 32.0f, 8.0f, 0.5f, 512, SHAKE_START );
+
+		// Set our response animation
+		SetHeavyDamageAnim( dInfo.GetDamagePosition() );
+
+		SetCondition( COND_HEAVY_DAMAGE );
+		SetCondition( COND_GONARCH_FLINCH );
+
+		CEffectData data;
+		data.m_vOrigin = dInfo.GetDamagePosition();
+		data.m_vNormal = -dInfo.GetDamageForce();
+		VectorNormalize( data.m_vNormal );
+		DispatchEffect( "HunterDamage", data );
+
+		// Play a sound for a physics impact
+		if ( dInfo.GetDamageType() & DMG_CRUSH )
+		{
+			EmitSound( "NPC_Gonarch.ShellCrack" );
+		}
+
+		// Roar in pain
+		EmitSound( "npc_gonarch.pain" );
+	}
+
+	if ( !IsPlayingGesture( (Activity)ACT_GONARCH_CHARGE_ANTICIPATION ) && !( info.GetDamageType() & DMG_ENERGYBEAM ) )
+	{
+		AddGesture( (Activity)ACT_GONARCH_FLINCH_LIGHT );
+	}
+
+	int nPreHealth = GetHealth();
+	int nDamageTaken = BaseClass::OnTakeDamage_Alive( dInfo );
+
+	if ( m_bNeedDamageThresholdEvent )
+	{
+		m_fDamageThreshold -= fabsf( (float)( nPreHealth - GetHealth() ) );
+		if ( m_fDamageThreshold < 0 )
+		{
+			m_bNeedDamageThresholdEvent = false;
+			Msg( "Gonarch:: DMG Threshold Event Called \n" );
+			m_OnDamageThreshold.FireOutput( this, this );
+		}
+	}
+
+	float flHealthLost = nPreHealth - GetHealth();
+	if ( gpGlobals->curtime - myParams.m_flHPLostTime < sk_gonarch_hp_tracker_time.GetFloat() )
+	{
+		myParams.m_flHPLost += flHealthLost;
+	}
+	else
+	{
+		myParams.m_flHPLost = flHealthLost;
+	}
+	myParams.m_flHPLostTime = gpGlobals->curtime;
+
+	if ( nDamageTaken && m_bPlayerInHealingPool )
+	{
+		m_nPlayerInHealingPool_DmgCounter += 1.0f;
+		if ( HasCondition( COND_HEAVY_DAMAGE ) )
+		{
+			m_nPlayerInHealingPool_DmgCounter += 1.0f;
+		}
+	}
+
+	if ( GetHealth() < 100 )
+	{
+		if ( !m_bUnknown7677 )
+		{
+			m_iHealth = 100;
+			m_bUnknown7677 = true;
+
+			switch ( m_tGSState )
+			{
+			case GONARCHSTATE_PHASE1_MAPA:
+				m_OnGonarchDeathPhase1.FireOutput( this, this );
+				return 0;
+
+			case GONARCHSTATE_PHASE2_CHASEMAP:
+				m_OnGonarchDeathPhase2.FireOutput( this, this );
+				break;
+
+			case GONARCHSTATE_FINAL_ARENA:
+				m_OnGonarchDeathPhase3.FireOutput( this, this );
+				break;
+
+			case GONARCHSTATE_FINAL_ARENA_3:
+				m_OnGonarchDeathPhase3.FireOutput( this, this );
+				if ( info.GetInflictor() && FClassnameIs( info.GetInflictor(), "weapon_crowbar" ) )
+				{
+					IAchievementMgr *pMgr = engine->GetAchievementMgr();
+					if ( pMgr )
+					{
+						CAchievementMgr *pAchievementMgr = dynamic_cast<CAchievementMgr *>( pMgr );
+						if ( pAchievementMgr )
+						{
+							pAchievementMgr->OnAchievementEvent( 37, 1 );
+						}
+					}
+					m_fShoveAttackPitFallTimeLimit = 0;
+				}
+				break;
+			}
+
+			nDamageTaken = 0;
+		}
+		else if ( m_tGSState == GONARCHSTATE_FINAL_ARENA || m_tGSState == GONARCHSTATE_PHASE1_MAPA )
+		{
+			m_iHealth = 100;
+			nDamageTaken = 0;
+		}
+	}
+
+	if ( myParams.m_bHeavyDmgInterruptDisable )
+	{
+		if ( myParams.m_bUnknown35 )
+		{
+			ClearCondition( COND_HEAVY_DAMAGE );
+			ClearCondition( COND_GONARCH_FLINCH );
+			myParams.m_flHPLost = 0;
+		}
+		else
+		{
+			myParams.m_bHeavyDmgInterruptDisable = false;
+		}
+	}
+
+	bool bHurt = GetHealth() < GetMaxHealth() * 0.6f || g_pGameRules->IsSkillLevel( SKILL_HARD );
+	bool bHeavy = HasCondition( COND_HEAVY_DAMAGE ) || g_pGameRules->IsSkillLevel( SKILL_EASY );
+
+	if ( !g_pGameRules->IsSkillLevel( SKILL_EASY ) )
+	{
+		if ( bHurt && ( m_tGSState == GONARCHSTATE_FINAL_ARENA || m_tGSState == GONARCHSTATE_CUSTOM_AI ) )
+		{
+			myParams.m_AttackTimers[GON_ATK_SPIT].m_flInterval = dev_gn_cd_Spit_minCD_fa.GetFloat() * 0.8f;
+			myParams.m_AttackTimers[GON_ATK_CHASE].m_flInterval = dev_gn_cd_Chase_min_fa.GetFloat() * 0.6f;
+		}
+	}
+	else
+	{
+		bHurt = false;
+	}
+
+	float flInterruptChance = sk_gonarch_hp_tracker_interrupt_chance.GetInt();
+	if ( m_tGSState != GONARCHSTATE_PHASE1_MAPA )
+	{
+		flInterruptChance = sk_gonarch_hp_tracker_interrupt_chance_fa.GetInt();
+	}
+	if ( m_tGSState != GONARCHSTATE_PHASE1_MAPA )
+	{
+		flInterruptChance *= bHurt ? 0.7f : 1.0f;
+	}
+
+	bool bReact = bHeavy;
+	bool bInterrupted = false;
+	if ( myParams.m_flHPLost > sk_gonarch_hp_tracker_threashold.GetFloat() )
+	{
+		float flChaseRange = ( m_tGSState == GONARCHSTATE_PHASE1_MAPA ) ? 2000.0f : 1500.0f;
+		if ( ( myParams.m_flEnemyDist < flChaseRange && ( IsCurSchedule( SCHED_GONARCH_CHASE_ENEMY ) || IsCurSchedule( SCHED_GONARCH_CHASE_ENEMY_TOLERANCE ) ) ) ||
+			 RandomInt( 0, 100 ) < flInterruptChance )
+		{
+			bReact = true;
+			bInterrupted = true;
+		}
+
+		if ( bInterrupted || g_pGameRules->IsSkillLevel( SKILL_EASY ) )
+		{
+			SetCondition( COND_HEAVY_DAMAGE );
+		}
+	}
+
+	if ( bReact && myParams.m_bUnknown35 && m_tGSState != GONARCHSTATE_CHASE_MAPC )
+	{
+		int nRandom = RandomInt( 0, 100 );
+
+		if ( IsCurSchedule( SCHED_GONARCH_CHARGE ) )
+		{
+			bool bStopping = ( GetActivity() == ACT_GONARCH_CHARGE_STOP || GetActivity() == ACT_GONARCH_CHARGE_CRASH || GetActivity() == ACT_GONARCH_CHARGE_CRASH_QUICK );
+			if ( bHurt )
+				bStopping = false;
+
+			ClearCondition( COND_GONARCH_CONTINUE_CHARGE_QUICK );
+
+			bool bContinue = false;
+			bool bClearHeavy = false;
+			if ( m_tGSState == GONARCHSTATE_FINAL_ARENA || m_tGSState == GONARCHSTATE_CUSTOM_AI )
+			{
+				if ( myParams.m_iZone <= ( bHurt ? 2 : 3 ) && ( !bInterrupted || bHeavy || myParams.m_iZone < 1 ) )
+				{
+					float flChance = ( !bHurt && bHeavy ) ? 60.0f : 90.0f;
+					if ( g_pGameRules->IsSkillLevel( SKILL_EASY ) )
+						flChance = 50.0f;
+
+					bContinue = nRandom < flChance && myParams.m_iZone >= 2;
+				}
+				else if ( g_pGameRules->IsSkillLevel( SKILL_HARD ) && nRandom > 80 && ( !bInterrupted || !bHeavy ) )
+				{
+					bClearHeavy = true;
+				}
+				else
+				{
+					float flChance = ( bHurt && myParams.m_iZone >= 2 ) ? 5.0f : 15.0f;
+					bContinue = nRandom > flChance || ( !bHeavy && myParams.m_iZone >= 2 );
+				}
+			}
+			else if ( !bStopping )
+			{
+				if ( myParams.m_iZone > ( bHurt ? 2 : 3 ) || ( bInterrupted && !bHeavy && myParams.m_iZone > 1 ) )
+				{
+					if ( nRandom > 90 && ( !bInterrupted || !bHeavy ) )
+					{
+						bClearHeavy = true;
+					}
+					else
+					{
+						float flChance = ( bHurt && myParams.m_iZone >= 2 ) ? 10.0f : 20.0f;
+						bContinue = nRandom > flChance || ( !bHeavy && myParams.m_iZone >= 2 );
+					}
+				}
+				else
+				{
+					float flChance = ( !bHurt && bHeavy ) ? 50.0f : 80.0f;
+					bContinue = nRandom < flChance && myParams.m_iZone >= 2;
+				}
+			}
+
+			if ( bClearHeavy )
+			{
+				ClearCondition( COND_HEAVY_DAMAGE );
+			}
+			else if ( bContinue )
+			{
+				ClearCondition( COND_GONARCH_FLINCH );
+				SetCondition( COND_GONARCH_CONTINUE_CHARGE_QUICK );
+			}
+		}
+		else if ( IsCurSchedule( SCHED_GONARCH_CHASE_ENEMY ) || IsCurSchedule( SCHED_GONARCH_CHASE_ENEMY_TOLERANCE ) )
+		{
+			float flChance = bHurt ? 50.0f : 70.0f;
+			if ( m_tGSState == GONARCHSTATE_PHASE1_MAPA || g_pGameRules->IsSkillLevel( SKILL_EASY ) )
+			{
+				flChance = bHurt ? 55.0f : 75.0f;
+				if ( myParams.m_iZone < 2 )
+					flChance = 0;
+			}
+			else
+			{
+				if ( bHurt && !bHeavy )
+					flChance *= 0.5f;
+
+				if ( myParams.m_iZone < 2 && ( !bHurt || bHeavy ) )
+					flChance = 0;
+			}
+
+			if ( nRandom > flChance )
+			{
+				ClearCondition( COND_GONARCH_FLINCH );
+				SetCondition( COND_GONARCH_CHASE_AFTER_QUICK_ROAR );
+			}
+			else if ( !bHeavy )
+			{
+				SetCondition( COND_GONARCH_ROAR_LONG );
+			}
+		}
+		else
+		{
+			bool bClear = true;
+			if ( g_pGameRules->IsSkillLevel( SKILL_EASY ) || ( myParams.m_iZone < 3 && bHeavy && m_tGSState == GONARCHSTATE_PHASE1_MAPA ) )
+			{
+				bool bHealthy = GetHealth() >= GetMaxHealth() * 0.7f;
+				bClear = !( bInterrupted && bHeavy ) && nRandom > 50 && myParams.m_iZone > (int)bHealthy;
+			}
+
+			if ( bClear )
+			{
+				ClearCondition( COND_HEAVY_DAMAGE );
+				ClearCondition( COND_GONARCH_FLINCH );
+			}
+		}
+	}
+
+	if ( HasCondition( COND_HEAVY_DAMAGE ) )
+	{
+		myParams.m_flHPLost = 0;
+	}
+
+	return nDamageTaken;
 }
 
 int CNPC_Gonarch::OnTakeDamage_Dying( CTakeDamageInfo const& a0 )
