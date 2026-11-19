@@ -236,7 +236,7 @@ def cmd_diff(a):
     eq = size == fn['size'] and fm.masked_eq(rb, fn['code'], fn['mask'])
     print(f"== {fn['name']} ours={fn['size']} retail={size} @{addr:#x} {'EXACT' if eq else ''}")
     x, y = dis(fn['code']), dis(rb, addr)
-    sm = difflib.SequenceMatcher(None, [norm(s) for s in x], [norm(s) for s in y])
+    sm = difflib.SequenceMatcher(None, [norm(s) for s in x], [norm(s) for s in y], autojunk=False)
     n = 0
     nd = 0
     for op, i1, i2, j1, j2 in sm.get_opcodes():
