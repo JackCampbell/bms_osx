@@ -750,8 +750,12 @@ void C_NewLightSpot::UpdateGodRays( void )
 	m_GodRays.m_flExposure = m_fExposure;
 	m_GodRays.m_flDistFactor = m_fDistFactor;
 	m_GodRays.m_flDiskRadius = m_fDiskRadius;
-	m_GodRays.m_vecColorInner.Init( m_tColorInner.r * ( 1.0f / 255.0f ), m_tColorInner.g * ( 1.0f / 255.0f ), m_tColorInner.b * ( 1.0f / 255.0f ) );
-	m_GodRays.m_vecColorRays.Init( m_tColorRays.r * ( 1.0f / 255.0f ), m_tColorRays.g * ( 1.0f / 255.0f ), m_tColorRays.b * ( 1.0f / 255.0f ) );
+	m_GodRays.m_vecColorInner.x = m_tColorInner.r * ( 1.0f / 255.0f );
+	m_GodRays.m_vecColorInner.y = m_tColorInner.g * ( 1.0f / 255.0f );
+	m_GodRays.m_vecColorInner.z = m_tColorInner.b * ( 1.0f / 255.0f );
+	m_GodRays.m_vecColorRays.x = m_tColorRays.r * ( 1.0f / 255.0f );
+	m_GodRays.m_vecColorRays.y = m_tColorRays.g * ( 1.0f / 255.0f );
+	m_GodRays.m_vecColorRays.z = m_tColorRays.b * ( 1.0f / 255.0f );
 }
 
 static VMatrix s_matSpotLightRotate;
