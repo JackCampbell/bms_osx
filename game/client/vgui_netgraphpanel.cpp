@@ -100,15 +100,34 @@ private:
 		byte alpha;
 	} netcolor_t;
 
+	typedef struct 
+	{
+		float flSvFrameTime;
+		float flSvFrameRateStdDev;
+	} svframerate_t;
+
 	byte colors[ LERP_HEIGHT ][3];
 
 	byte sendcolor[ 3 ];
 	byte holdcolor[ 3 ];
 	byte extrap_base_color[ 3 ];
 
+	struct color
+	{
+		color(byte r_, byte g_, byte b_, byte a_) : r(r_), g(g_), b(b_), a(a_) {} 
+		color() {}
+		byte r, g, b, a;
+	};
+
+	color textColorDefault;
+	color textColorWarn1;
+	color textColorWarn2;
+	color textColorWarn3;
+
 	packet_latency_t	m_PacketLatency[ TIMINGS ];
 	cmdinfo_t			m_Cmdinfo[ TIMINGS ];
 	netbandwidthgraph_t	m_Graph[ TIMINGS ];
+	svframerate_t		m_SvFrameRate[ TIMINGS ];
 
 	float	m_Framerate;
 	float   m_AvgLatency;
@@ -198,7 +217,9 @@ private:
 
 	float				m_flServerFramerate;
 	float				m_flServerFramerateStdDeviation;
+	float				m_flServerFrameStartTimeStdDeviation;
 };
+#line 202
 
 CNetGraphPanel *g_pNetGraphPanel = NULL;
 
@@ -242,6 +263,7 @@ CNetGraphPanel::CNetGraphPanel( VPANEL parent )
 	memset( m_PacketLatency, 0, TIMINGS * sizeof( packet_latency_t ) );
 	memset( m_Cmdinfo, 0, TIMINGS * sizeof( cmdinfo_t ) );
 	memset( m_Graph, 0, TIMINGS * sizeof( netbandwidthgraph_t ) );
+	memset( m_SvFrameRate, 0, TIMINGS * sizeof( svframerate_t ) );
 
 	m_Framerate = 0.0f;
 	m_AvgLatency = 0.0f;
@@ -256,6 +278,7 @@ CNetGraphPanel::CNetGraphPanel( VPANEL parent )
 	m_AvgPacketOut = 0.0f;
 	m_flServerFramerate = 0;
 	m_flServerFramerateStdDeviation = 0;
+	m_flServerFrameStartTimeStdDeviation = 0;
 
 	netcolors[COLOR_DROPPED].color[0] = 255;
 	netcolors[COLOR_DROPPED].color[1] = 0;
@@ -283,6 +306,7 @@ CNetGraphPanel::CNetGraphPanel( VPANEL parent )
 	m_WhiteMaterial.Init( "vgui/white", TEXTURE_GROUP_OTHER );
 	g_pNetGraphPanel = this;
 }
+#line 286
 
 //-----------------------------------------------------------------------------
 // Purpose: 
