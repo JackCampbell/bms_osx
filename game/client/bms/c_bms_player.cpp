@@ -921,20 +921,17 @@ Vector C_BlackMesaPlayer::GetRagdollEyePosition( void )
 void C_BlackMesaPlayer::CalcDeathCamView( Vector &eyeOrigin, QAngle &eyeAngles, float &fov )
 {
 	C_BaseEntity *pKiller = GetObserverTarget();
+	C_BaseAnimating *pKillerAnimating = pKiller ? pKiller->GetBaseAnimating() : NULL;
 
 	float interpolation = SimpleSpline( clamp( gpGlobals->curtime - m_flDeathTime, 0.0f, 1.0f ) );
 
 	float flMinDistance = CHASE_CAM_DISTANCE_MIN;
 	float flMaxDistance = CHASE_CAM_DISTANCE_MAX;
-	if ( pKiller )
+	if ( pKillerAnimating )
 	{
-		C_BaseAnimating *pAnimating = pKiller->GetBaseAnimating();
-		if ( pAnimating )
-		{
-			float flScale = pAnimating->GetModelScale() * pAnimating->GetModelScale();
-			flMinDistance = flScale * CHASE_CAM_DISTANCE_MIN;
-			flMaxDistance = flScale * CHASE_CAM_DISTANCE_MAX;
-		}
+		float flScale = pKillerAnimating->GetModelScale() * pKillerAnimating->GetModelScale();
+		flMinDistance = flScale * CHASE_CAM_DISTANCE_MIN;
+		flMaxDistance = flScale * CHASE_CAM_DISTANCE_MAX;
 	}
 
 	m_flObserverChaseDistance += gpGlobals->frametime*48.0f;
@@ -972,9 +969,10 @@ void C_BlackMesaPlayer::CalcDeathCamView( Vector &eyeOrigin, QAngle &eyeAngles, 
 
 ShadowType_t C_BlackMesaPlayer::ShadowCastType( void )
 {
-	if ( IsVisible() && !IsEffectActive( EF_NODRAW | EF_NOSHADOW ) && m_nRenderFX != kRenderFxRagdoll && ShouldDrawThisPlayer() )
+	if ( IsVisible() && !IsEffectActive( EF_NODRAW | EF_NOSHADOW ) && m_nRenderFX != kRenderFxRagdoll )
 	{
-		return cl_blobbyshadows.GetBool() ? SHADOWS_SIMPLE : SHADOWS_RENDER_TO_TEXTURE_DYNAMIC;
+		if ( ShouldDrawThisPlayer() )
+			return cl_blobbyshadows.GetBool() ? SHADOWS_SIMPLE : SHADOWS_RENDER_TO_TEXTURE_DYNAMIC;
 	}
 
 	return SHADOWS_NONE;
