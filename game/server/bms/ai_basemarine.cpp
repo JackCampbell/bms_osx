@@ -2518,13 +2518,16 @@ int CAI_BaseMarine::SelectSchedule( void )
 
 void CAI_BaseMarine::ExecuteLambdaExpressionForEachMarine( std::function<void( CAI_BaseMarine * )> expression, float flRadius )
 {
-	CUtlVector<CAI_BaseMarine *> marines( 16, 64 );
+	CUtlVector<CAI_BaseMarine *> marines;
+	marines.SetGrowSize( 16 );
+	marines.EnsureCapacity( 64 );
 	marines.AddToTail( this );
 
-	if ( m_pSquad )
+	CAI_Squad *pSquad = m_pSquad;
+	if ( pSquad )
 	{
 		AISquadIter_t iter;
-		for ( CAI_BaseNPC *pSquadmate = m_pSquad->GetFirstMember( &iter ); pSquadmate; pSquadmate = m_pSquad->GetNextMember( &iter ) )
+		for ( CAI_BaseNPC *pSquadmate = pSquad->GetFirstMember( &iter ); pSquadmate; pSquadmate = pSquad->GetNextMember( &iter ) )
 		{
 			CAI_BaseMarine *pMarine = dynamic_cast<CAI_BaseMarine *>( pSquadmate );
 			if ( pMarine && pMarine->IsAlive() && !pMarine->IsMarkedForDeletion() && marines.Find( pMarine ) == -1 )
@@ -2532,9 +2535,10 @@ void CAI_BaseMarine::ExecuteLambdaExpressionForEachMarine( std::function<void( C
 		}
 	}
 
-	for ( CEntitySphereQuery sphere( GetAbsOrigin(), flRadius, FL_NPC ); sphere.GetCurrentEntity(); sphere.NextEntity() )
+	CBaseEntity *pEntity;
+	for ( CEntitySphereQuery sphere( GetAbsOrigin(), flRadius, FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 	{
-		CAI_BaseMarine *pMarine = dynamic_cast<CAI_BaseMarine *>( sphere.GetCurrentEntity() );
+		CAI_BaseMarine *pMarine = dynamic_cast<CAI_BaseMarine *>( pEntity );
 		if ( pMarine && pMarine->IsAlive() && !pMarine->IsMarkedForDeletion() && marines.Find( pMarine ) == -1 )
 			marines.AddToTail( pMarine );
 	}
@@ -2590,17 +2594,20 @@ void CAI_BaseMarine::DeathSound( const CTakeDamageInfo &info )
 
 	if ( !IsEFlagSet( EFL_IS_BEING_LIFTED_BY_BARNACLE ) )
 	{
-		if ( !ShouldGib( info ) )
+		if ( ShouldGib( info ) )
 		{
-			EmitSound( "NPC_hgrunt.Death" );
-		}
-		else if ( info.GetAmmoName() && !Q_stricmp( info.GetAmmoName(), "weapon_gluon" ) )
-		{
-			EmitSound( "NPC_hgrunt.GibDeathGluon" );
+			if ( info.GetAmmoName() && FStrEq( info.GetAmmoName(), "weapon_gluon" ) )
+			{
+				EmitSound( "NPC_hgrunt.GibDeathGluon" );
+			}
+			else
+			{
+				EmitSound( "NPC_hgrunt.GibDeath" );
+			}
 		}
 		else
 		{
-			EmitSound( "NPC_hgrunt.GibDeath" );
+			EmitSound( "NPC_hgrunt.Death" );
 		}
 	}
 
@@ -2632,7 +2639,7 @@ void CAI_BaseMarine::DeathSound( const CTakeDamageInfo &info )
 
 	AlertNearbyBuddies();
 
-	CSoundEnt::InsertSound( SOUND_DANGER | SOUND_MOVE_AWAY, GetAbsOrigin(), RandomFloat( 128.0f, 384.0f ), 0.25f, this, SOUNDENT_CHANNEL_BULLET_IMPACT );
+	CSoundEnt::InsertSound( SOUND_DANGER | SOUND_MOVE_AWAY, GetAbsOrigin(), RandomFloat( 128.0f, 384.0f ), 0.25f, this, SOUNDENT_CHANNEL_INJURY );
 }
 
 void CAI_BaseMarine::DeferSquadGrenades()
