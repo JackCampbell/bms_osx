@@ -3600,6 +3600,84 @@ void CNPC_Gonarch::CreateGlow( CSprite **pSprite, const char *pAttachName )
 	(*pSprite)->SetNextThink( TICK_NEVER_THINK );
 }
 
+Vector VecCheckSplatToss2( CBaseEntity *pEnt, const Vector &vecSpot1, Vector vecSpot2, float maxHeight, float flGravityAdj );
+
+bool CNPC_Gonarch::CalculateSpitLocation( int iAttachment, Vector vecTarget, Vector &vecSpitStart, Vector &vecSpitTarget, Vector &vecSpitVelocity )
+{
+	Vector vecStart = GetAbsOrigin();
+	vecStart.z += 180.0f;
+	Vector vecAttachment;
+	QAngle angAttachment;
+	if ( GetAttachment( iAttachment, vecAttachment, angAttachment ) )
+	{
+		vecStart = vecAttachment;
+	}
+
+	vecSpitStart = vecStart;
+	vecSpitTarget = vecTarget;
+	vecSpitVelocity = VecCheckSplatToss2( this, vecStart, vecSpitTarget, sk_gonarch_spit_height.GetFloat(), 2.0f );
+
+	if ( vecSpitVelocity == vec3_origin )
+		return false;
+
+	return true;
+}
+
+bool CNPC_Gonarch::CalculateSpitLocation_insta_quicker( int iAttachment, Vector vecTarget, Vector &vecSpitStart, Vector &vecSpitTarget, Vector &vecSpitVelocity )
+{
+	Vector vecStart = GetAbsOrigin();
+	vecStart.z += 180.0f;
+	Vector vecAttachment;
+	QAngle angAttachment;
+	if ( GetAttachment( iAttachment, vecAttachment, angAttachment ) )
+	{
+		vecStart = vecAttachment;
+	}
+
+	vecSpitStart = vecStart;
+	vecSpitTarget = vecTarget;
+	vecSpitVelocity = VecCheckSplatToss2( this, vecStart, vecSpitTarget, sk_gonarch_spit_height_insta_quickers.GetFloat(), 1.5f );
+
+	if ( vecSpitVelocity == vec3_origin )
+		return false;
+
+	return true;
+}
+
+bool CNPC_Gonarch::CalculateSpitLocationOffset( int iAttachment, Vector vecTarget, Vector vecOffset, Vector &vecSpitStart, Vector &vecSpitTarget, Vector &vecSpitVelocity )
+{
+	Vector vecStart = GetAbsOrigin();
+	vecStart.z += 180.0f;
+	Vector vecAttachment;
+	QAngle angAttachment;
+	if ( GetAttachment( iAttachment, vecAttachment, angAttachment ) )
+	{
+		vecStart = vecAttachment;
+	}
+
+	vecSpitStart = vecStart;
+	vecSpitTarget = vecTarget + vecOffset;
+	vecSpitVelocity = VecCheckSplatToss2( this, vecStart, vecSpitTarget, sk_gonarch_spit_height.GetFloat(), 2.0f );
+
+	if ( vecSpitVelocity == vec3_origin )
+		return false;
+
+	return true;
+}
+
+void CNPC_Gonarch::ShockWaveAttack( void )
+{
+	myParams.m_AttackTimers[GON_ATK_SHOCKWAVE].DoAttack( 0 );
+
+	float flRange = sk_gonarch_shockwave_range_fa.GetFloat();
+	if ( m_tGSState == GONARCHSTATE_PHASE1_MAPA )
+	{
+		flRange = sk_gonarch_shockwave_range.GetFloat();
+	}
+
+	RadiusDamage( CTakeDamageInfo( this, this, 50, DMG_CLUB ), GetAbsOrigin(), flRange, CLASS_ALIEN_MONSTER, NULL );
+}
+
 bool CNPC_Gonarch::RememberFailedPhysicsTarget( CBaseEntity *pTarget )
 {
 	// Already in the list?
