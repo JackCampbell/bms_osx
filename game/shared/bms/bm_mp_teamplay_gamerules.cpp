@@ -5,6 +5,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#ifndef CLIENT_DLL
 #include "bm_mp_teamplay_gamerules.h"
 #include "bms_player.h"
 #include "bms_shareddefs.h"
@@ -12,10 +13,10 @@
 #include "team.h"
 #include "filesystem.h"
 #include "KeyValues.h"
-
+#endif
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
+#ifndef CLIENT_DLL
 #define TEAM_MARINES	2
 #define TEAM_SCIENTISTS	3
 
@@ -567,3 +568,4 @@ int CBM_MP_Teamplay_GameRules::GetFallbackSpawnpointTeam( CBlackMesaPlayer *pPla
 {
 	return 0;
 }
+#endif // !CLIENT_DLL

@@ -5,11 +5,12 @@
 //=============================================================================//
 
 #include "cbase.h"
+#ifndef CLIENT_DLL
 #include "env_xbow_bolt_trail.h"
-
+#endif
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
+#ifndef CLIENT_DLL
 static ConVar bm_crossbow_tracer_fade_duration( "bm_crossbow_tracer_fade_duration", "0.66", FCVAR_REPLICATED );
 
 IMPLEMENT_SERVERCLASS( CEnvCrossbowTracerEffect, DT_EnvCrossbowTracerEffect );
@@ -79,3 +80,4 @@ void CEnvCrossbowTracerEffect::InitTracer( const Vector &vecStart, const Vector 
 	if ( m_vWindDir != vecNormal )
 		m_vWindDir.GetForModify() = vecNormal;
 }
+#endif // !CLIENT_DLL

@@ -5,12 +5,13 @@
 //=============================================================================//
 
 #include "cbase.h"
+#ifndef CLIENT_DLL
 #include "bms_warmupstate.h"
 #include "bm_mp_gamerules.h"
-
+#endif
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
+#ifndef CLIENT_DLL
 static ConVar mp_warmup_time( "mp_warmup_time", "30", FCVAR_GAMEDLL|FCVAR_NOTIFY, "Length of the warm up round in seconds.", true, 0.0f, false, 0.0f );
 static ConVar mp_warmup_intermission_time( "mp_warmup_intermission_time", "5", FCVAR_GAMEDLL|FCVAR_NOTIFY, "Post-warmup freeze time in seconds.", true, 0.0f, false, 0.0f );
 
@@ -66,3 +67,4 @@ void CBM_GameRulesStateWarmup::GoToIntermission( void )
 		pRules->FreezeAllPlayers();
 	}
 }
+#endif // !CLIENT_DLL

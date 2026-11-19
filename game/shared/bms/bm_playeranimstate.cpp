@@ -33,7 +33,7 @@ ConVar movement_anim_playback_minrate( "movement_anim_playback_minrate", "0.25",
 
 extern ConVar sv_speed_mp;
 extern ConVar sv_speed_crouch_crop;
-
+#ifndef CLIENT_DLL
 void BlackMesa_Relationship_Init( void )
 {
 	CBaseCombatCharacter::SetDefaultRelationship( CLASS_NONE, CLASS_NONE, D_NU, 0 );
@@ -518,7 +518,7 @@ void BlackMesa_Relationship_Init( void )
 	CBaseCombatCharacter::SetDefaultRelationship( CLASS_NIHILANTH, CLASS_ICHTHYOSAUR, D_NU, 0 );
 	CBaseCombatCharacter::SetDefaultRelationship( CLASS_NIHILANTH, CLASS_NIHILANTH, D_NU, 0 );
 }
-
+#endif
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
