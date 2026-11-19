@@ -413,6 +413,14 @@ CON_COMMAND_F( cast_ray, "Tests collision detection", FCVAR_CHEAT )
 	}
 }
 
+CON_COMMAND_F( test_eye_contents, "Tests eye contents", FCVAR_CHEAT )
+{
+	CBasePlayer *pPlayer = UTIL_GetCommandClient();
+	Vector vecEye = pPlayer->EyePosition();
+	DevMsg( 1, "Point Contents: %X\n", enginetrace->GetPointContents( vecEye ) );
+#line 414
+}
+
 CON_COMMAND_F( cast_hull, "Tests hull collision detection", FCVAR_CHEAT )
 {
 	CBasePlayer *pPlayer = UTIL_GetCommandClient();

@@ -71,6 +71,7 @@ public:
 		  m_nDeaths( 0 )
 	  {
 		  Q_memset( m_nSkill, 0, sizeof( m_nSkill ) );
+		  Q_memset( m_nSkill2, 0, sizeof( m_nSkill2 ) );
 	  }
 
 	  void		Clear();
@@ -82,11 +83,11 @@ public:
 public:
 	int			m_nCount;
 	int			m_nSeconds;
-
 	int			m_nCommentary;
 	int			m_nHDR;
 	int			m_nCaptions;
 	int			m_nSkill[ 3 ];
+	int			m_nSkill2[ 3 ];
 	bool		m_bSteam;
 	bool		m_bCyberCafe;
 	int			m_nDeaths;
@@ -263,6 +264,7 @@ public:
 	void SetHDRStatistic( bool bHDREnabled );
 	void SetCaptionsStatistic( bool bClosedCaptionsEnabled );
 	void SetSkillStatistic( int iSkillSetting );
+	void SetSkillPuzzleStatistic( int iSkillSetting );
 	void SetDXLevelStatistic( int iDXLevel );
 	void SetHL2UnlockedChapterStatistic( void );
 #endif // GAMEDLL

@@ -2624,9 +2624,19 @@ void CTriggerSave::Spawn( void )
 //-----------------------------------------------------------------------------
 void CTriggerSave::Touch( CBaseEntity *pOther )
 {
+	static ConVarRef sv_debug_autosave_alarm( "sv_debug_autosave_alarm" );
+
+#line 2627
 	// Only save on clients
 	if ( !pOther->IsPlayer() )
 		return;
+
+	if ( !g_pGameRules->IsSavingAllowed() )
+	{
+		UTIL_Remove( this );
+		return;
+	}
+#line 2630
 
 	if ( m_fDangerousTimer != 0.0f )
 	{
@@ -2637,6 +2647,12 @@ void CTriggerSave::Touch( CBaseEntity *pOther )
 
 			if ( pPlayer->GetDeathTime() == 0.0f || pPlayer->GetDeathTime() > gpGlobals->curtime )
 			{
+				if ( sv_debug_autosave_alarm.GetBool() )
+				{
+					pPlayer->EmitSound( "Player.Dev.Savesound" );
+				}
+
+#line 2640
 				// The player isn't dead, so make the dangerous auto save safe
 				engine->ServerCommand( "autosavedangerousissafe\n" );
 			}
@@ -2657,12 +2673,25 @@ void CTriggerSave::Touch( CBaseEntity *pOther )
 
 		if (pPlayer && pPlayer->GetHealth() >= m_minHitPoints)
 		{
+			if ( sv_debug_autosave_alarm.GetBool() )
+			{
+				pPlayer->EmitSound( "Player.Dev.Savesound" );
+			}
+
+#line 2660
 			engine->ServerCommand( "autosavedangerous\n" );
 			g_ServerGameDLL.m_fAutoSaveDangerousTime = gpGlobals->curtime + m_fDangerousTimer;
 		}
 	}
 	else
 	{
+		CBasePlayer *pPlayer = UTIL_PlayerByIndex( 1 );
+		if ( pPlayer && sv_debug_autosave_alarm.GetBool() )
+		{
+			pPlayer->EmitSound( "Player.Dev.Savesound" );
+		}
+
+#line 2666
 		engine->ServerCommand( "autosave\n" );
 	}
 }

@@ -314,6 +314,25 @@ CBaseEntity *CEntitySphereQuery::GetCurrentEntity()
 	return NULL;
 }
 
+void UTIL_CustomExplosion( CBaseEntity *pAttacker, const Vector &vecOrigin, const QAngle &angles, float flDamage, float flRadius, int iDamageType, const char *pszParticle, const char *pszParticleWater, const char *pszSound, const char *pszSoundWater )
+{
+	PrecacheParticleSystem( pszParticle );
+	PrecacheParticleSystem( pszParticleWater );
+	CBaseEntity::PrecacheScriptSound( pszSound );
+	CBaseEntity::PrecacheScriptSound( pszSoundWater );
+
+	bool bInWater = ( enginetrace->GetPointContents( vecOrigin, CONTENTS_WATER ) & CONTENTS_WATER ) != 0;
+
+	CTakeDamageInfo info( pAttacker, pAttacker, flDamage, iDamageType );
+	RadiusDamage( info, vecOrigin, flRadius, CLASS_NONE, NULL );
+
+	CPASAttenuationFilter filter( vecOrigin );
+	CBaseEntity::EmitSound( filter, 0, bInWater ? pszSoundWater : pszSound );
+
+	DispatchParticleEffect( bInWater ? pszParticleWater : pszParticle, vecOrigin, angles );
+#line 315
+}
+
 
 //-----------------------------------------------------------------------------
 // Simple trace filter

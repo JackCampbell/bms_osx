@@ -128,6 +128,21 @@ END_DATADESC()
 
 LINK_ENTITY_TO_CLASS( info_particle_system, CParticleSystem );
 
+void ResetParticleEntities()
+{
+	for ( CBaseEntity *pEntity = gEntList.NextEnt( NULL ); pEntity; pEntity = gEntList.NextEnt( pEntity ) )
+	{
+		if ( FClassnameIs( pEntity, "info_particle_system" ) )
+		{
+			variant_t emptyVariant;
+			pEntity->AcceptInput( "Reset", pEntity, pEntity, emptyVariant, 0 );
+		}
+	}
+}
+
+ConCommand cc_ResetParticleEntities( "ResetParticleEntities", ResetParticleEntities, "", FCVAR_CHEAT );
+#line 130
+
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------

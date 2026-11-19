@@ -1,0 +1,66 @@
+diff --git a/game/client/iloadingdisc.h b/game/client/iloadingdisc.h
+index 5929b4967..d49dcd598 100644
+--- a/game/client/iloadingdisc.h
++++ b/game/client/iloadingdisc.h
+@@ -30,7 +30,7 @@ public:
+ 	virtual void		SetLoadingVisible( bool bVisible ) = 0;
+ 
+ 	// paused disc
+-	virtual void		SetPausedVisible( bool bVisible ) = 0;
++	virtual void		SetPausedVisible( bool bVisible, float flExpireTime = -1.0f ) = 0;
+ };
+ 
+ extern ILoadingDisc *loadingdisc;
+diff --git a/game/client/input.h b/game/client/input.h
+index 032bd7e19..4fe29e82a 100644
+--- a/game/client/input.h
++++ b/game/client/input.h
+@@ -142,6 +142,8 @@ protected:
+ 	virtual float JoyStickAdjustYaw( float flSpeed ) { return flSpeed; }
+ 	virtual void SteamControllerMove( float frametime, CUserCmd *cmd );
+ 	bool		InitializeSteamControllerGameActionSets();
++	void		SteamControllerJoystickLook( float frametime, QAngle &viewangles, CUserCmd *cmd );
++	void		SteamControllerGyroLook( float frametime, QAngle &viewangles, CUserCmd *cmd );
+ 
+ 	// Call this to get the cursor position. The call will be logged in the VCR file if there is one.
+ 	void		GetMousePos(int &x, int &y);
+@@ -249,6 +251,12 @@ private:
+ 	float m_flPreviousJoystickPitch;
+ 	float m_flPreviousJoystickYaw;
+ 
++	// Steam controller stuff
++	int m_nControllerType[MAX_JOYSTICKS+MAX_STEAM_CONTROLLERS];
++	GameActionSet_t m_PreferredGameActionSet;
++	GameActionSetFlags_t m_GameActionSetFlags;
++	bool m_bSteamControllerGameActionsInitialized;
++
+ 	class CVerifiedUserCmd
+ 	{
+ 	public:
+@@ -268,10 +276,9 @@ private:
+ 	CUtlVector< CEntityGroundContact > m_EntityGroundContact;
+ #endif
+ 
+-	GameActionSet_t m_PreferredGameActionSet;
+-	GameActionSetFlags_t m_GameActionSetFlags;
+-
+-	bool m_bSteamControllerGameActionsInitialized;
++	// -inputdebug: Steam Input state on the console notify lines
++	bool m_bInputDebug;
++	int m_nInputDebugLine;
+ };
+ 
+ extern kbutton_t in_strafe;
+diff --git a/game/client/vgui_loadingdiscpanel.cpp b/game/client/vgui_loadingdiscpanel.cpp
+index 2dc7dd8f4..0e555afd9 100644
+--- a/game/client/vgui_loadingdiscpanel.cpp
++++ b/game/client/vgui_loadingdiscpanel.cpp
+@@ -157,7 +157,7 @@ public:
+ 	}
+ 
+ 
+-	void SetPausedVisible( bool bVisible )
++	void SetPausedVisible( bool bVisible, float flExpireTime )
+ 	{
+ 		if ( bVisible && !m_pPauseDiscPanel )
+ 		{

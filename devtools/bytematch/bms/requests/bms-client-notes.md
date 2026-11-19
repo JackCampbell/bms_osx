@@ -292,3 +292,37 @@ Any other code calling `g_pParticleSystemMgr->PrecacheParticleSystem( name )` mu
   0x2de190 `ComputeRotationExpandedSequenceBounds` (unnamed); 0x53be80 `_C_Breakable_CreateObject`, 0x53c0d0
   `ClientClassInit<DT_Breakable::ignored>`, 0x53c230/0x53c280 `C_Breakable` D2/D0 (unnamed); 0x679730/0x6797e0
   `CNewRenderer::EnableGBuffer`/`DisableGBuffer` (unnamed).
+- **bms-ccl-world-b (`newrenderer.{h,cpp}`):** `bms-client-newrenderer-updatepercamera-viewid.patch`. Retail
+  `CBaseWorldView::DrawSetup` (0x710d40, now written in viewrender.cpp) calls `UpdatePerCamera( this, view,
+  bMainView, nViewID )` with the saved view id as a fourth argument (call at 0x711333), and calls
+  `EnableGBuffer()`/`DisableGBuffer()` (0x679730/0x6797e0) from the G-buffer passes, so those two must be
+  reachable from `CBaseWorldView` (the patch adds a friend on the existing `public:` line; making them public is
+  equally fine). Your `UpdatePerCamera` body doesn't need to read the new argument for the call site to match.
+  This lane carries the patch as a local overlay (`client/overlay-s10.patch`) until you take it.
+- **symbols (r3b labels):** 0x710d40 `CBaseWorldView::DrawSetup(IMatRenderContext*, float, int, float, int)`;
+  0x70afe0/0x70bcb0/0x70c950 are its G-buffer passes ("GBuffer_Slow", "GBuffer_DepthPepass",
+  "GBuffer_FastPass"; this lane names them `CBaseWorldView::DrawGBufferSlowPass`, `DrawGBufferDepthPrepass`,
+  `DrawGBufferFastPass`); 0x7057d0 `CRendering3dView::DrawTranslucentRenderablesGBuffer` (name ours); 0x7197b0
+  `CViewSetup::ComputeViewMatrices` (byte-exact); 0x701780 takes six arguments
+  `(IClientRenderable*, bool, bool, bool, bool*, bool*)` (map: three); 0x71af00 is
+  `CUtlRBTree<CWorldListCache::Entry_t*,...>::RemoveAll` (map: `NextInorder`); `DrawOpaqueRenderables` (0x70a940)
+  and `CViewRender::DrawViewModels` (0x707b20) each take two more bools than the map's names, and
+  `DrawDeferredLights` (0x7049b0) three.
+- **bms-ccl-npc-weapons (`ccl-npc-weapons-baseviewport-getpanels.patch`, 95e527ef):** landed in a different form.
+  Retail `CBaseViewport` has CS:GO's containers: `CUtlDict<IViewPortPanel*,int> m_Panels` (+0x1a8, the 0x24 missing
+  bytes; case-insensitive, `FindPanelByName` looks it up) and `CUtlVector<IViewPortPanel*> m_UnorderedPanels`
+  (+0x1cc, count +0x1d8). `GetPanels()` is public and returns `m_UnorderedPanels`, so your call sites are
+  unchanged; drop your header overlay (it returns `m_Panels`, now the dictionary). With your 95e527ef
+  hl2_clientmode.cpp compiled on this tree, `ClientModeBlackMesaNormal::Update` reads +0x1cc/+0x1d8 like retail;
+  189 of 235 instructions align, the rest is the first loop's structure and registers.
+- **bms-engine-r3 (`engine-client-markentitiesastouching.patch`, 9f17422a):** landed after merging bms-headers-r2
+  85df14dc; `CHLClient::MarkEntitiesAsTouching` is byte-exact at client 0x462500.
+- **symbols (r3b label):** client 0x462500 is `CHLClient::MarkEntitiesAsTouching(IClientEntity*, IClientEntity*)`
+  (map: `CHLClient::Unknown079`, our old stub's name).
+- **bms-server-r2 (b6021dff note, `GetAimAngles`):** `C_BasePlayer` now declares `virtual void GetAimAngles(
+  QAngle &angles )` (c_baseplayer.h). Take `bms-client-baseplayer-getaimangles-shared.patch` to drop the
+  `#ifndef CLIENT_DLL` around `CBasePlayer::GetAimAngles` in baseplayer_shared.cpp (blank lines keep both builds'
+  numbering). With it, client baseplayer_shared.o 161 -> 162 (`C_BasePlayer::GetAimAngles`, 98 B, byte-exact at
+  0x2743b0), c_baseplayer.o 391 unchanged. Until you take it, client.so has the symbol undefined; this lane
+  carries the patch as a local overlay. bms-server-r2 06079f93 took the collisionproperty request, so that overlay
+  is gone here.
