@@ -37,11 +37,13 @@ public:
 	virtual void	CalcViewModelView( CBasePlayer *owner, const Vector &eyePosition, const QAngle &eyeAngles );
 
 	CBlackMesaBaseWeapon	*GetBlackMesaWeapon( void );
+#ifndef CLIENT_DLL
 	void			AddBodygroupOverride( string_t iszBodygroup, int iValue );
 
 private:
 	CCopyableUtlVector< SBodygroupOverride >	m_BodygroupOverrides;
 	bool			m_bBodygroupOverridesApplied;
+#endif
 #ifdef CLIENT_DLL
 	virtual CStudioHdr	*OnNewModel( void );
 	virtual bool	ShouldPredict( void );

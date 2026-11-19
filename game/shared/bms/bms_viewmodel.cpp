@@ -21,7 +21,9 @@
 #ifdef CLIENT_DLL
 IMPLEMENT_CLIENTCLASS( C_BlackMesaViewModel, DT_BlackMesaViewModel, CBlackMesaViewModel )
 #endif
+#ifndef CLIENT_DLL
 IMPLEMENT_SERVERCLASS( CBlackMesaViewModel, DT_BlackMesaViewModel )
+#endif
 
 LINK_ENTITY_TO_CLASS( blackmesa_viewmodel, CBlackMesaViewModel );
 
@@ -29,25 +31,33 @@ LINK_ENTITY_TO_CLASS( blackmesa_viewmodel, CBlackMesaViewModel );
 BEGIN_RECV_TABLE( C_BlackMesaViewModel, DT_BlackMesaViewModel )
 END_RECV_TABLE()
 #endif
+#ifndef CLIENT_DLL
 BEGIN_SEND_TABLE( CBlackMesaViewModel, DT_BlackMesaViewModel )
 END_SEND_TABLE()
+#endif
 
 BEGIN_DATADESC( CBlackMesaViewModel )
+#ifndef CLIENT_DLL
 	DEFINE_FIELD( m_nBody, FIELD_INTEGER ),
+#endif
 END_DATADESC()
 
+#ifndef CLIENT_DLL
 void CBlackMesaViewModel::CalcViewModelView( CBasePlayer *owner, const Vector &eyePosition, const QAngle &eyeAngles )
 {
 }
+#endif
 
 CBlackMesaViewModel::~CBlackMesaViewModel()
 {
 }
 
+#ifndef CLIENT_DLL
 CBlackMesaViewModel::CBlackMesaViewModel()
 {
 	m_bBodygroupOverridesApplied = false;
 }
+#endif
 
 CBlackMesaBaseWeapon *CBlackMesaViewModel::GetBlackMesaWeapon( void )
 {
@@ -58,6 +68,7 @@ CBlackMesaBaseWeapon *CBlackMesaViewModel::GetBlackMesaWeapon( void )
 	return static_cast< CBlackMesaBaseWeapon * >( pWeapon );
 }
 
+#ifndef CLIENT_DLL
 void CBlackMesaViewModel::AddBodygroupOverride( string_t iszBodygroup, int iValue )
 {
 	SBodygroupOverride bodygroupOverride;
@@ -67,11 +78,13 @@ void CBlackMesaViewModel::AddBodygroupOverride( string_t iszBodygroup, int iValu
 
 	m_bBodygroupOverridesApplied = false;
 }
+#endif
 
 void CBlackMesaViewModel::SetWeaponModel( const char *pszModelname, CBaseCombatWeapon *weapon )
 {
 	BaseClass::SetWeaponModel( pszModelname, weapon );
 
+#ifndef CLIENT_DLL
 	if ( g_pGameRules && g_pGameRules->IsMultiplayer() && !m_bBodygroupOverridesApplied )
 	{
 		m_bBodygroupOverridesApplied = true;
@@ -90,6 +103,7 @@ void CBlackMesaViewModel::SetWeaponModel( const char *pszModelname, CBaseCombatW
 			}
 		}
 	}
+#endif
 }
 
 void CBlackMesaViewModel::OnRestore( void )
