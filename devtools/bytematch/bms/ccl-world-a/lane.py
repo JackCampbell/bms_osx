@@ -57,6 +57,16 @@ MOVED = [
     (285, 0x423500, 0x423b50, None),
     # PrecacheOcclusionTracker's client effect and COcclusionTracker's IAppSystem inlines open TU 265.
     (264, 0x3efa00, 0x3efb20, 265),
+    # TU 197 (CBaseWorkshopImporter, sorts before beamdraw.cpp) owns only its factory and
+    # ReloadResources. beamdraw.cpp (no static init; bms-client-r2's client_base.vpc file) follows
+    # with its CVertexBuilder/CIndexBuilder COMDATs.
+    (197, 0x39bc00, 0x3a3350, None),
+    # The close-caption Arabic helpers and their CUtlVector<wchar_t> COMDATs follow beamdraw.cpp:
+    # one of the init-only TUs 198/199 (no code tells which; counted as 198).
+    (197, 0x3a3350, 0x3a4120, 198),
+    # ClientModeBlackMesaNormal's first out-of-line members (HudElementKeyInput ... InitViewport)
+    # run straight into GetViewModelFOV: TU 200's clientmode file (bms-ccl-hud).
+    (197, 0x3a4120, 0x3a4360, None),
 ]
 
 
