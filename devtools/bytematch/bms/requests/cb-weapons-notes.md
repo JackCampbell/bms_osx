@@ -278,3 +278,15 @@ local copy in `bms_player.cpp` (the `TODO(decomp)` block around line 2207) with 
   ConVars stay shared. With your `C_BlackMesaPlayer` (it needs `m_JumpData`, `m_recoilPunchAngles`, `m_flViewRoll`,
   `m_bAutoCrouchJump`, `m_flSwimSoundTime`, `GetLadderMove/GetLadderEntity/SetLadderEntity`, `DoAnimationEvent`) and the
   friend line in `c_baseplayer.h`, lift those guards for the client.
+
+## basecombatweapon-getwpndata-outofline (bms-server-r2, round 11)
+
+`cb-weapons-basecombatweapon-getwpndata-outofline.patch`: your b0c040cc made the server's `CBaseCombatWeapon::GetWpnData()`
+an in-class inline. Retail has it out of line in `basecombatweapon_shared.cpp` at 0x2973b0, between `GiveDefaultAmmo` and
+`GetOwner`, and Crowbar's weapon TUs call it there (e.g. `CBlackMesaBaseWeapon::GetMinBurst` 0x3275f0 is
+`call GetWpnData; mov eax, [eax + 0x83c]`). Inlined, every params accessor in `bms_weapon_base.cpp` and
+`bms_weapon_base_melee.cpp` grows by 18-136 bytes: 12 functions lost (`GetWeaponFov`, `GetMin/MaxBurst`,
+`GetMin/MaxRestTime`, `GetBulletSpread`, `GetFireRate`, `Precache`, the melee `GetMeleeDamage/Range/Force`, `GetFireRate`).
+The patch declares it in the class and defines it after `GiveDefaultAmmo` (`#ifdef GAME_DLL`, `#line 163` keeps the
+file's numbering). Same tree: `basecombatweapon_shared.o` 301/319 -> 301/320 exact (bytes 39161 -> 39346; the new
+function is instruction-identical to retail, the matcher only differs on its call relocation); this lane +12 functions.

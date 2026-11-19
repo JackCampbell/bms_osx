@@ -99,4 +99,43 @@ void CItem_HealthCharger::SelectModel( void )
 	}
 }
 
+#else // !CLIENT_DLL
+
+ConVar cl_hpcharg_light_on( "cl_hpcharg_light_on", "1", FCVAR_CLIENTDLL, "" );
+ConVar cl_hpcharg_light_col_R( "cl_hpcharg_light_col_R", "225", FCVAR_CLIENTDLL, "" );
+ConVar cl_hpcharg_light_col_G( "cl_hpcharg_light_col_G", "0", FCVAR_CLIENTDLL, "" );
+ConVar cl_hpcharg_light_col_B( "cl_hpcharg_light_col_B", "0", FCVAR_CLIENTDLL, "" );
+ConVar cl_hpcharg_light_intensity( "cl_hpcharg_light_intensity", "32", FCVAR_CLIENTDLL, "" );
+ConVar cl_hpcharg_light_range( "cl_hpcharg_light_range", "64", FCVAR_CLIENTDLL, "" );
+ConVar cl_hpcharg_light_debug( "cl_hpcharg_light_debug", "0", 0, "" );
+
+// TODO: retail's Spawn, OnRestore, PostDataUpdate, OnDataChanged and destructor create, place and
+// remove a deferred light at the "dlight" attachment through the light manager of client link 546,
+// which isn't written yet.
+class C_Item_HealthCharger : public C_BaseCharger
+{
+public:
+	DECLARE_CLASS( C_Item_HealthCharger, C_BaseCharger );
+	DECLARE_CLIENTCLASS();
+	DECLARE_DATADESC();
+
+	C_Item_HealthCharger()
+	{
+		m_pLight = NULL;
+	}
+
+	virtual float	GetFullChargeCycle( void ) { return 0.0f; }
+	virtual float	GetEmptyChargeCycle( void ) { return 0.71428573f; }
+
+private:
+	void			*m_pLight;
+};
+
+BEGIN_DATADESC( C_Item_HealthCharger )
+END_DATADESC()
+
+IMPLEMENT_CLIENTCLASS( C_Item_HealthCharger, DT_Item_HealthCharger, CItem_HealthCharger )
+BEGIN_RECV_TABLE( C_Item_HealthCharger, DT_Item_HealthCharger )
+END_RECV_TABLE()
+
 #endif // !CLIENT_DLL

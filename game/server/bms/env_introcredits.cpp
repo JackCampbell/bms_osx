@@ -100,16 +100,18 @@ public:
 						m_fadeTime = m_fadeDelay * 2.0f;
 						m_shiftTime = m_fadeTime / 3.0f;
 
-						CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
-						CSingleUserRecipientFilter user( pPlayer );
-						user.MakeReliable();
+						{
+							CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+							CSingleUserRecipientFilter user( pPlayer );
+							user.MakeReliable();
 
-						UserMessageBegin( user, "IntroCredits" );
-							WRITE_BYTE( 1 );
-							WRITE_FLOAT( m_fadeDelay );
-							WRITE_FLOAT( m_fadeTime );
-							WRITE_FLOAT( m_shiftTime );
-						MessageEnd();
+							UserMessageBegin( user, "IntroCredits" );
+								WRITE_BYTE( 1 );
+								WRITE_FLOAT( m_fadeDelay );
+								WRITE_FLOAT( m_fadeTime );
+								WRITE_FLOAT( m_shiftTime );
+							MessageEnd();
+						}
 
 						m_nextTick = m_fadeTime + m_fadeDelay;
 

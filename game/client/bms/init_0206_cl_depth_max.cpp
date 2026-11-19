@@ -81,37 +81,8 @@ CLIENTEFFECT_MATERIAL( "dev/xbow_post_flare_modulate" )
 CLIENTEFFECT_MATERIAL( "dev/xbow_post_flare_draw" )
 CLIENTEFFECT_REGISTER_END()
 
-class CBlackMesaViewRender : public CViewRender
-{
-	DECLARE_CLASS( CBlackMesaViewRender, CViewRender );
-
-public:
-	CBlackMesaViewRender();
-
-	virtual void ResetCrossbowScope();
-	virtual void RenderHudPostProcessing( const CViewSetup &view );
-	virtual void UpdateCascadedShadows( const CViewSetup &view );
-	virtual void PerformScreenSpaceEffects( const CViewSetup &view );
-
-	void LevelInit( void *pContext );
-	void LevelShutdown();
-	void InitRenderTargets();
-	void ShutdownRenderTargets();
-	void ClearFirstFrame();
-	void Unused1();
-	void Unused2();
-	void Unused3();
-	void DrawDownsample( CMatRenderContextPtr &pRenderContext, ITexture *pDest, IMaterial *pMaterial, int nSrcWide, int nSrcTall, int nDestWide, int nDestTall );
-	bool IsScopeZoomed();
-	void SetScopeZoomed( bool bZoomed );
-
-private:
-	bool				m_bFirstFrame;
-	bool				m_bRenderTargetsInitialized;
-	int					m_nUnused;
-	CTextureReference	m_ScopeTexture;
-	bool				m_bScopeZoomed;
-};
+#include "bms_viewrender.h"
+#line 115
 
 static CBlackMesaViewRender g_BlackMesaViewRender;
 

@@ -4,3 +4,9 @@ cb-ai-util-shared-blood-qangle.patch
 cb-npc2-cb-ai-basesentry.patch
 cb-npc2-cb-world-newlights.patch
 cb-npc2-networkvar-noconstruct.patch
+cb-ai-detonator-damage-radius.patch
+cb-npc2-beam-damagetype.patch
+cb-npc2-cb-ai-motortracks.patch
+cb-npc2-cb-ai-behaviortreehost-bodies.patch
+cb-npc2-cb-ai-baselandvehicle.patch
+cb-npc2-cb-ai-jump-setters.patch

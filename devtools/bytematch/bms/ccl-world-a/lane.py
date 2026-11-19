@@ -23,6 +23,9 @@ import fnmatch_client as fm  # noqa: E402
 
 LIST = '/Volumes/Storage/sco/bms-survey/briefs/crowbar-client-world-a.txt'
 MANIFEST = os.path.join(BMS, 'manifest-client', 'client.manifest.json')
+# TUs given to the lane after the brief was written: (link, path).
+# 210: C_BlackMesaPlayer, from bms-ccl-shared (COMMON.md Lanes, 03:05).
+EXTRA = [(210, 'game/client/bms/c_bms_player.cpp')]
 RETAIL = fm_retail = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/client.so'
 
 
@@ -90,6 +93,8 @@ def lane_tus(padding=None):
         m = re.match(r'(\S+)\s+# link (\d+), stub (\S+)', line)
         if m:
             out.append(dict(path=m.group(1), link=int(m.group(2)), stub=m.group(3)))
+    out += [dict(path=p, link=l, stub='None') for l, p in EXTRA]
+    out.sort(key=lambda t: t['link'])
     cur = {}
     for line in open(os.path.join(HERE, 'paths.txt')):
         if not line.startswith('#') and line.strip():

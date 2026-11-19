@@ -43,8 +43,10 @@ def demangle(names):
     return p.stdout.splitlines()
 
 obj = os.path.join(TREE, 'game/server/obj_%s/%s.o' % (VAR, sys.argv[1]))
-a = subprocess.run([OBJDUMP, '-dr', '--no-show-raw-insn', '--disassemble-symbols=' + sys.argv[2], obj], capture_output=True, text=True).stdout.splitlines()
-b = subprocess.run([OBJDUMP, '-d', '--no-show-raw-insn', '--disassemble-symbols=' + sys.argv[2], SO], capture_output=True, text=True).stdout.splitlines()
+sys.path.insert(0, HERE)
+from insnbag import symrange  # noqa: E402
+a = subprocess.run([OBJDUMP, '-dr', '--no-show-raw-insn'] + symrange(obj, os.environ.get("OURSYM", sys.argv[2])) + [obj], capture_output=True, text=True).stdout.splitlines()
+b = subprocess.run([OBJDUMP, '-d', '--no-show-raw-insn'] + symrange(SO, sys.argv[2]) + [SO], capture_output=True, text=True).stdout.splitlines()
 sa, sb = seq(a), seq(b)
 def dm(s):
     names = [x.split(' ', 1)[1] if x.startswith('call ') else '' for x in s]

@@ -79,6 +79,21 @@ struct NIHI_ATTACK_WT_t
 	float	fCoolDownMin;
 	float	fCoolDown;
 	int		nCount;
+
+	void RemoveExpiredTimes( float flTime )
+	{
+		int nExpired;
+		for ( nExpired = 0; nExpired < listTimes.Count(); nExpired++ )
+		{
+			if ( listTimes[nExpired] > flTime )
+				break;
+		}
+
+		if ( nExpired > 0 )
+		{
+			listTimes.RemoveMultipleFromHead( nExpired );
+		}
+	}
 };
 
 struct NIHIParams_t
@@ -192,7 +207,7 @@ struct NIHIParams_t
 // One kind of prop the Nihilanth teleports in
 struct NIHI_TELEPROP_PROP_VARIANT_t
 {
-	float		fMass;
+	float		fWeight;
 	const char	*pszModel;
 	const char	*pszPortalModel;
 	float		fPortalScale;
@@ -207,7 +222,7 @@ struct NIHI_TELEPROP_SPAWN_t
 
 struct NIHI_TELEPROP_DATA_t
 {
-	bool		bUseFaceNodes;
+	bool		bNodesGathered;
 	float		fRadius;
 	int			nMin;
 	int			nMax;
@@ -224,7 +239,7 @@ struct NIHI_TELEPROP_DATA_t
 struct NIHI_SUMMON_NPC_CLASS_t
 {
 	float		fWeight;
-	const char	*pszClassname;
+	string_t	iszClassname;
 };
 
 struct NIHI_SUMMON_NPC_TYPE_t
@@ -242,8 +257,8 @@ struct NIHI_SUMMON_NPC_TYPE_t
 struct NIHI_SUMMON_SPAWN_NODE_t
 {
 	Vector		vecPos;
-	float		fSpawnTime;
-	CUtlVectorFixed<int, 5> listTypes;
+	float		fPushDist;
+	CUtlVectorFixed<string_t, 5> listTypes;
 };
 
 //-----------------------------------------------------------------------------
@@ -320,7 +335,7 @@ public:
 	int		SelectCombatSchedule_Phase2( void );
 	int		SelectCombatSchedule_Phase3( void );
 	int		SelectCombatSchedule_Phase4( void );
-	int		SelectCombatSchedule_Phase4_Think( void );
+	void	SelectCombatSchedule_Phase4_Think( void );
 
 	bool	CanHeal( void );
 	bool	IsThereAPylonWithOkCrystals( void );
@@ -351,27 +366,27 @@ public:
 	bool	TelePropGatherNodes( void );
 	bool	TelePropGetNodesForCurrentAttack( Vector vecCenter, float flRadius, int nCount, CUtlVector<Vector> &list );
 	bool	TelePropGetNodesForCurrentAttackOnFace( Vector vecCenter, float flRadius, int nCount, CUtlVector<Vector> &list );
-	void	TelePropWave( int nMin, int nMax, float flRadius, NIHI_TELEPROP_DATA_t &data );
+	bool	TelePropWave( int nCount, int nMax, float flRadius, NIHI_TELEPROP_DATA_t &data );
 	void	LaunchTelePropAttack( void );
 	bool	TelePropProcessSpawnQueue( bool bForce );
 	bool	SpawnAPortalEffect( Vector vecOrigin );
 
-	void	SummonGatherNodes( int nMax, float flMinDist );
-	void	SummonGatherNodesAir( int nMax, float flMinDist );
+	bool	SummonGatherNodes( int nMin, float flRadius );
+	bool	SummonGatherNodesAir( int nMin, float flRadius );
 	bool	SummonGetNodesForCurrentAttack( Vector vecCenter, float flRadMin, float flRadMax, int nCount, CUtlVector<Vector> &list );
 	bool	SummonGetNodesForCurrentAttackAir( Vector vecCenter, float flRadMin, float flRadMax, int nCount, CUtlVector<Vector> &list );
-	void	SummonWaveNPC( int nMin, int nMax, int nPerNode, const NIHI_SUMMON_NPC_TYPE_t &type );
+	void	SummonWaveNPC( int nType, int nNodes, int nCount, const NIHI_SUMMON_NPC_TYPE_t &type );
 	void	LaunchSummon( void );
 	void	SummonClearData( void );
 	bool	SummonProcessSpawnQueue( void );
 	bool	SummonCanDoNextAttack( float flDelay );
 
 	void	LaunchMortars( void );
-	void	LaunchMortarsInternal( Vector vecCenter, float flRadius, float flInnerVariance, float flOuterVariance, float flDamageRadius, int nCount, CUtlVector<Vector> &list );
+	void	LaunchMortarsInternal( Vector vecCenter, float flRadius, float flInnerVariance, float flOuterVariance, float flDamageRadius, int nType, CUtlVector<Vector> &list );
 	void	MortarsInternalSpawnSimple( Vector vecOrigin );
 
 	void	LaunchTelekinesis( void );
-	bool	IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEntity *pObject, const CBaseEntity *pTarget, Vector vecOffset ) const;
+	bool	IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEntity *pViewer, const CBaseEntity *pObject, Vector vecOffset ) const;
 	bool	IsPhysicsObjectAvailableToBeSelected( const CBaseEntity *pObject, float flMaxDist ) const;
 	int		IsThereTelekinesisPropsInMap( const string_t &strName );
 	bool	TelekinesisGatherPropsByName( const string_t &strName, int nMax, CUtlVector<EHANDLE> &list, bool bAppend );
@@ -469,9 +484,9 @@ public:
 	CUtlVectorFixed<Vector, 1024> m_listSummonNodes;
 	CUtlVectorFixed<Vector, 1024> m_listSummonNodesAir;
 	float	m_fSummonNextSpawnTime;
-	float	m_fSummonEndTime;
-	int		m_nSummonSpawned;
-	int		m_nSummonAlive;
+	float	m_fSummonTimeBetweenSpawns;
+	int		m_nSummonPerSpawn;
+	int		m_nSummonSpawnSteps;
 	CUtlVectorFixed<NIHI_SUMMON_SPAWN_NODE_t, 1024> m_listSummonSpawnQueue;
 	int		m_nSummonQueued;
 	int		m_nSummonMaxBeforeNextAttack;
@@ -482,9 +497,9 @@ public:
 	CUtlVector<EHANDLE> m_selectedTelekinesisObjectsList;
 	bool	m_bTelekinesisActive;
 	float	m_fTelekinesisMinMass;
-	float	m_fTelekinesisMaxMass;
-	float	m_fTelekinesisLiftSpeed;
-	float	m_fTelekinesisLiftHeight;
+	float	m_flTelekinesisThrowImpulse;
+	float	m_flTelekinesisPhysicsDamageScale;
+	float	m_flTelekinesisPhysicsDamageLimit;
 
 	int		m_nLightningSprite;
 	float	m_nextZapAttackTime;

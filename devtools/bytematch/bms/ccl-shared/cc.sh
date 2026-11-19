@@ -1,16 +1,21 @@
 #!/bin/bash
 # Compile client TUs with the client_linux32_bms.mak command line (recipe r3, gnu++11, cbase.h
-# force-included like the precompiled header) in a running scout container that has this tree
-# mounted at /workspace/src.
+# force-included like the precompiled header).
 # usage: cc.sh game/client/bms/c_foo.cpp [...]     objects -> game/client/$OBJ/<base>.o
-# Env: CTR (container, default bms-ccls), OBJ (default obj_ccls), EXTRA (more flags), JOBS (default 3)
-# Start the container once:
-#   docker run -d --name bms-ccls --platform linux/amd64 -v "$PWD":/workspace/src \
-#     registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0 sleep infinity
+# Env: OBJ (default obj_ccls), EXTRA (more flags), JOBS (default 1), CPUS (default 2),
+#      CTR (exec in this running container instead of a throwaway `docker run --rm` per TU)
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../../.." && pwd)
-CTR=${CTR:-bms-ccls}
-export OBJ=${OBJ:-obj_ccls}
+IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0}
+export OBJ=${OBJ:-obj_ccls} EXTRA=${EXTRA:-}
 mkdir -p "$TREE/game/client/$OBJ"
-printf '%s\n' "$@" | xargs -P "${JOBS:-3}" -n 1 docker exec -e OBJ="$OBJ" -e EXTRA="${EXTRA:-}" "$CTR" \
-  bash /workspace/src/devtools/bytematch/bms/ccl-shared/cc1.sh
+if [ -n "$CTR" ]; then
+  printf '%s\n' "$@" | xargs -P "${JOBS:-1}" -n 1 docker exec -e OBJ="$OBJ" -e EXTRA="${EXTRA:-}" "$CTR" \
+    bash /workspace/src/devtools/bytematch/bms/ccl-shared/cc1.sh
+else
+  printf '%s\n' "$@" | xargs -P "${JOBS:-1}" -I{} sh -c \
+    'docker run --rm --cpus "$1" --platform linux/amd64 --name "bms-ccls-$(basename "$2" .cpp)-$$" \
+       -e OBJ="$OBJ" -e EXTRA="$EXTRA" -v "$3":/workspace/src "$4" \
+       bash /workspace/src/devtools/bytematch/bms/ccl-shared/cc1.sh "$2"' \
+    _ "${CPUS:-2}" {} "$TREE" "$IMAGE"
+fi

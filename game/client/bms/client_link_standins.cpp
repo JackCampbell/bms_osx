@@ -20,7 +20,6 @@
 #include "steam/steamclientpublic.h"
 #include "prediction.h"
 #include "igamemovement.h"
-#include "bms_ragdoll_manager.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -73,6 +72,3 @@ STANDIN void CAntlionGibManager::RemoveGib( C_BaseEntity *pEntity ) {}
 // steamid.cpp
 STANDIN bool CSteamID::SetFromStringStrict( const char *pchSteamID, EUniverse eDefaultUniverse ) { return false; }
 STANDIN bool CSteamID::SetFromSteam2String( const char *pchSteam2ID, EUniverse eUniverse ) { return false; }
-
-// game/shared/bms/bms_ragdoll_manager.cpp (client half, bms-ccl-shared)
-STANDIN IBlackMesaRagdollManager *s_pBlackMesaRagdollManager = NULL;

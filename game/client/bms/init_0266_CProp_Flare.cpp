@@ -160,7 +160,7 @@ void C_Prop_Flare::ClientThink()
 		m_pLight->m_vecColor.y = GammaToLinearFullRange( m_LightColor.g() / 255.0f );
 		m_pLight->m_vecColor.z = GammaToLinearFullRange( m_LightColor.b() / 255.0f );
 		m_pLight->m_flMaxDist = m_flLightIntensity;
-		CodeLightUnknown7bc( m_pLight ) = m_nLightStyle;
+		CodeLightStyle( m_pLight ) = m_nLightStyle;
 		g_NewRenderer.AddCodeLight( m_pLight );
 	}
 

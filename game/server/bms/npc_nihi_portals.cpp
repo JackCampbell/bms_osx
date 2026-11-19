@@ -47,6 +47,11 @@ CNihiPortalsBase::CNihiPortalsBase()
 }
 
 //-----------------------------------------------------------------------------
+CNihiPortalsBase::~CNihiPortalsBase()
+{
+}
+
+//-----------------------------------------------------------------------------
 void CNihiPortalsBase::Precache( void )
 {
 	BaseClass::Precache();

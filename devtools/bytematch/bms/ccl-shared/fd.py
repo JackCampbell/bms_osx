@@ -13,7 +13,7 @@ from fnmatch_client import load_retail, obj_functions, retail_bytes  # noqa: E40
 import capstone
 
 TREE = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
-RETAIL = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/client.so'
+RETAIL = os.environ.get('RETAIL', '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/client.so')
 cs = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
 
 
