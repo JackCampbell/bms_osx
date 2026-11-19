@@ -1169,21 +1169,40 @@ void CNPC_Nihilanth::SetupSummonData( NIHILANT_STATE_T state )
 			m_nSummonMaxBeforeNextAttack = sk_nihi_summon_max_before_next_attack_p1.GetInt();
 			m_fSummonTimeDelayToIgnoreNPCCount = sk_nihi_summon_time_delay_to_ignore_npc_count_1.GetFloat();
 
-			NIHI_SUMMON_NPC_TYPE_t type;
-			NIHI_SUMMON_NPC_CLASS_t npc;
-			npc.fWeight = 100.0f;
-			npc.iszClassname = MAKE_STRING( "npc_houndeye" );
-			type.listClasses.AddToTail( npc );
-			NIHI_SUMMON_TYPE( he1, false );
-
-			if ( sk_nihi_summon_mix_type.GetInt() != 1 )
+			if ( sk_nihi_summon_mix_type.GetInt() == 1 )
 			{
 				NIHI_SUMMON_NPC_TYPE_t type;
 				NIHI_SUMMON_NPC_CLASS_t npc;
 				npc.fWeight = 100.0f;
-				npc.iszClassname = MAKE_STRING( "npc_bullsquid_melee" );
+				npc.iszClassname = MAKE_STRING( "npc_houndeye" );
 				type.listClasses.AddToTail( npc );
-				NIHI_SUMMON_TYPE( mbq1, false );
+				NIHI_SUMMON_TYPE( he1, false );
+			}
+			else
+			{
+				{
+					NIHI_SUMMON_NPC_TYPE_t type;
+					NIHI_SUMMON_NPC_CLASS_t npc;
+					npc.fWeight = 100.0f;
+					npc.iszClassname = MAKE_STRING( "npc_houndeye" );
+					type.listClasses.AddToTail( npc );
+					NIHI_SUMMON_TYPE( he1, false );
+				}
+				{
+					NIHI_SUMMON_NPC_TYPE_t type;
+					NIHI_SUMMON_NPC_CLASS_t npc;
+					npc.fWeight = 100.0f;
+					npc.iszClassname = MAKE_STRING( "npc_bullsquid_melee" );
+					type.listClasses.AddToTail( npc );
+					type.fMultiPushDist = sk_nihi_summon_wave_mbq1_multi_push_dist.GetFloat();
+					type.nPerNode = sk_nihi_summon_wave_mbq1_per_node.GetFloat();
+					type.bAir = false;
+					type.fRadMin = sk_nihi_summon_wave_mbq1_rad_min.GetFloat();
+					type.fRadMax = sk_nihi_summon_wave_mbq1_rad_max.GetFloat();
+					type.nMin = sk_nihi_summon_wave_mbq1_min.GetInt();
+					type.nMax = sk_nihi_summon_wave_mbq1_max.GetInt();
+					m_listSummonTypes.AddToTail( type );
+				}
 			}
 		}
 		break;
@@ -1194,22 +1213,25 @@ void CNPC_Nihilanth::SetupSummonData( NIHILANT_STATE_T state )
 			SummonClearData();
 			m_nSummonMaxBeforeNextAttack = sk_nihi_summon_max_before_next_attack_p2.GetInt();
 			m_fSummonTimeDelayToIgnoreNPCCount = sk_nihi_summon_time_delay_to_ignore_npc_count_2.GetFloat();
-			sk_nihi_summon_mix_type.GetInt();
 
-			NIHI_SUMMON_NPC_TYPE_t type;
-			NIHI_SUMMON_NPC_CLASS_t npc;
-			npc.fWeight = 100.0f;
-			npc.iszClassname = MAKE_STRING( "npc_houndeye" );
-			type.listClasses.AddToTail( npc );
-			NIHI_SUMMON_TYPE( he1, false );
-		}
-		{
-			NIHI_SUMMON_NPC_TYPE_t type;
-			NIHI_SUMMON_NPC_CLASS_t npc;
-			npc.fWeight = 100.0f;
-			npc.iszClassname = MAKE_STRING( "npc_xontroller" );
-			type.listClasses.AddToTail( npc );
-			NIHI_SUMMON_TYPE( xc3, true );
+			if ( sk_nihi_summon_mix_type.GetInt() == 1 )
+			{
+				NIHI_SUMMON_NPC_TYPE_t type;
+				NIHI_SUMMON_NPC_CLASS_t npc;
+				npc.fWeight = 100.0f;
+				npc.iszClassname = MAKE_STRING( "npc_houndeye" );
+				type.listClasses.AddToTail( npc );
+				NIHI_SUMMON_TYPE( he1, false );
+			}
+			else
+			{
+				NIHI_SUMMON_NPC_TYPE_t type;
+				NIHI_SUMMON_NPC_CLASS_t npc;
+				npc.fWeight = 100.0f;
+				npc.iszClassname = MAKE_STRING( "npc_houndeye" );
+				type.listClasses.AddToTail( npc );
+				NIHI_SUMMON_TYPE( he1, false );
+			}
 		}
 		break;
 
@@ -1220,36 +1242,58 @@ void CNPC_Nihilanth::SetupSummonData( NIHILANT_STATE_T state )
 			m_nSummonMaxBeforeNextAttack = sk_nihi_summon_max_before_next_attack_p3.GetInt();
 			m_fSummonTimeDelayToIgnoreNPCCount = sk_nihi_summon_time_delay_to_ignore_npc_count_3.GetFloat();
 
-			if ( sk_nihi_summon_mix_type.GetInt() == 0 )
+			if ( sk_nihi_summon_mix_type.GetInt() == 1 )
 			{
-				NIHI_SUMMON_NPC_TYPE_t type;
-				NIHI_SUMMON_NPC_CLASS_t npc;
-				npc.fWeight = 30.0f;
-				npc.iszClassname = MAKE_STRING( "npc_bullsquid" );
-				type.listClasses.AddToTail( npc );
-				npc.fWeight = 70.0f;
-				npc.iszClassname = MAKE_STRING( "npc_bullsquid_melee" );
-				type.listClasses.AddToTail( npc );
-				NIHI_SUMMON_TYPE( bq3, false );
+				{
+					NIHI_SUMMON_NPC_TYPE_t type;
+					NIHI_SUMMON_NPC_CLASS_t npc;
+					npc.fWeight = 100.0f;
+					npc.iszClassname = MAKE_STRING( "npc_xontroller" );
+					type.listClasses.AddToTail( npc );
+					NIHI_SUMMON_TYPE( xc3, true );
+				}
+				{
+					NIHI_SUMMON_NPC_TYPE_t type;
+					NIHI_SUMMON_NPC_CLASS_t npc;
+					npc.fWeight = 100.0f;
+					npc.iszClassname = MAKE_STRING( "npc_xen_grunt" );
+					type.listClasses.AddToTail( npc );
+					NIHI_SUMMON_TYPE( gr3, false );
+				}
 			}
+			else
 			{
-				NIHI_SUMMON_NPC_TYPE_t type;
-				NIHI_SUMMON_NPC_CLASS_t npc;
-				npc.fWeight = 100.0f;
-				npc.iszClassname = MAKE_STRING( "npc_xontroller" );
-				type.listClasses.AddToTail( npc );
-				NIHI_SUMMON_TYPE( xc3, true );
-			}
-			{
-				NIHI_SUMMON_NPC_TYPE_t type;
-				NIHI_SUMMON_NPC_CLASS_t npc;
-				npc.fWeight = 50.0f;
-				npc.iszClassname = MAKE_STRING( "npc_xen_grunt" );
-				type.listClasses.AddToTail( npc );
-				npc.fWeight = 50.0f;
-				npc.iszClassname = MAKE_STRING( "npc_alien_grunt_melee" );
-				type.listClasses.AddToTail( npc );
-				NIHI_SUMMON_TYPE( gr3, false );
+				if ( sk_nihi_summon_mix_type.GetInt() == 0 )
+				{
+					NIHI_SUMMON_NPC_TYPE_t type;
+					NIHI_SUMMON_NPC_CLASS_t npc;
+					npc.fWeight = 30.0f;
+					npc.iszClassname = MAKE_STRING( "npc_bullsquid" );
+					type.listClasses.AddToTail( npc );
+					npc.fWeight = 70.0f;
+					npc.iszClassname = MAKE_STRING( "npc_bullsquid_melee" );
+					type.listClasses.AddToTail( npc );
+					NIHI_SUMMON_TYPE( bq3, false );
+				}
+				{
+					NIHI_SUMMON_NPC_TYPE_t type;
+					NIHI_SUMMON_NPC_CLASS_t npc;
+					npc.fWeight = 100.0f;
+					npc.iszClassname = MAKE_STRING( "npc_xontroller" );
+					type.listClasses.AddToTail( npc );
+					NIHI_SUMMON_TYPE( xc3, true );
+				}
+				{
+					NIHI_SUMMON_NPC_TYPE_t type;
+					NIHI_SUMMON_NPC_CLASS_t npc;
+					npc.fWeight = 50.0f;
+					npc.iszClassname = MAKE_STRING( "npc_xen_grunt" );
+					type.listClasses.AddToTail( npc );
+					npc.fWeight = 50.0f;
+					npc.iszClassname = MAKE_STRING( "npc_alien_grunt_melee" );
+					type.listClasses.AddToTail( npc );
+					NIHI_SUMMON_TYPE( gr3, false );
+				}
 			}
 		}
 		break;
@@ -1265,8 +1309,8 @@ void CNPC_Nihilanth::SetupSummonData( NIHILANT_STATE_T state )
 	{ \
 		NIHI_TELEPROP_PROP_VARIANT_t variant; \
 		variant.fWeight = mass; \
-		variant.pszModel = model; \
-		variant.pszPortalModel = "models/props_xen/c4a4/nihilanth_teleprop_portal.mdl"; \
+		variant.iszModel = MAKE_STRING( model ); \
+		variant.iszPortalModel = MAKE_STRING( "models/props_xen/c4a4/nihilanth_teleprop_portal.mdl" ); \
 		variant.fPortalScale = 100.0f; \
 		m_TelePropData.listVariants.AddToTail( variant ); \
 	}
@@ -1917,13 +1961,11 @@ void CNPC_Nihilanth::RunTask( const Task_t *pTask )
 		{
 			int nResult = ExecuteHealingFromPylons();
 			Vector vecDelta = GetAbsOrigin() - GetEnemy()->GetAbsOrigin();
+			float flDist = vecDelta.AsVector2D().Length();
 
-			if ( gpGlobals->curtime > m_fHealDefendersTime )
+			if ( gpGlobals->curtime > m_fHealDefendersTime && flDist < sk_nihi_summon_heal_defenders_distthreshold.GetFloat() )
 			{
-				if ( vecDelta.Length2D() < sk_nihi_summon_heal_defenders_distthreshold.GetFloat() )
-				{
-					SummonProcessSpawnQueue();
-				}
+				SummonProcessSpawnQueue();
 			}
 
 			if ( nResult < 0 )
@@ -1953,23 +1995,23 @@ void CNPC_Nihilanth::NPCThink( void )
 {
 	if ( m_nZapType > 0 && gpGlobals->curtime > m_nextZapAttackTime )
 	{
-		if ( m_nZapType == 1 )
+		switch ( m_nZapType )
 		{
+		case 1:
 			m_ZapAccuracy += sk_nihi_zapstorm_accuracy_gain_per_attack.GetFloat();
 			m_nextZapAttackTime = gpGlobals->curtime + sk_nihi_zapstorm_wait_per_strike.GetFloat();
 			LaunchZapBeamStorm( m_ZapAccuracy );
-		}
-		else if ( m_nZapType == 2 )
-		{
+			break;
+		case 2:
 			m_ZapAccuracy += sk_nihi_zapstorm2_accuracy_gain_per_attack.GetFloat();
 			m_nextZapAttackTime = gpGlobals->curtime + sk_nihi_zapstorm2_wait_per_strike.GetFloat();
 			LaunchZapBeamStorm( m_ZapAccuracy );
-		}
-		else
-		{
+			break;
+		default:
 			m_ZapAccuracy = 0;
 			m_nextZapAttackTime = -1.0f;
 			LaunchZapBeamStorm( 0 );
+			break;
 		}
 	}
 
@@ -2579,9 +2621,6 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 {
 	switch ( m_tNHState )
 	{
-	case NH_STATE_IDLE:
-		break;
-
 	case NH_STATE_PHASE1:
 		return SelectCombatSchedule_Phase1();
 
@@ -3504,11 +3543,15 @@ void CNPC_Nihilanth::LaunchBallzOut( void )
 
 	for ( int i = 0; i < 24; i++ )
 	{
-		float flSin, flCos;
-		SinCos( DEG2RAD( (int)( i * 15.0f + flYaw ) ), &flSin, &flCos );
+		float flRad = DEG2RAD( (int)( i * 15.0f + flYaw ) );
+		float flSin = sinf( flRad );
+		float flCos = cosf( flRad );
 
-		Vector vecPos( GetAbsOrigin().x + flCos * 600.0f, GetAbsOrigin().y + flSin * 600.0f, 0 );
-		vecPos.z = GetAbsOrigin().z - ( myParams.bPlayerInHealingPool ? sk_nihi_ballzout_z_offset_healingpool.GetFloat() : sk_nihi_ballzout_z_offset.GetFloat() );
+		Vector vecOrigin = GetAbsOrigin();
+		Vector vecPos;
+		vecPos.x = vecOrigin.x + flCos * 600.0f;
+		vecPos.y = vecOrigin.y + flSin * 600.0f;
+		vecPos.z = vecOrigin.z - ( myParams.bPlayerInHealingPool ? sk_nihi_ballzout_z_offset_healingpool.GetFloat() : sk_nihi_ballzout_z_offset.GetFloat() );
 
 		Vector vecVelocity = vecPos - GetAbsOrigin();
 		vecVelocity.z = 0;
@@ -3965,7 +4008,7 @@ bool CNPC_Nihilanth::TelePropGetNodesForCurrentAttack( Vector vecTarget, float f
 	Vector vecOrigin = GetAbsOrigin();
 	Vector vecDir = vecTarget - vecOrigin;
 	vecDir.z = 0;
-	VectorNormalize( vecDir );
+	vecDir.NormalizeInPlace();
 
 	bool bCheckFOV = GetEnemy()->IsPlayer();
 	if ( !sk_nihi_teleprop_fov_Check_for_easynodes.GetBool() )
@@ -3977,7 +4020,7 @@ bool CNPC_Nihilanth::TelePropGetNodesForCurrentAttack( Vector vecTarget, float f
 	{
 		Vector vecToNode = m_TelePropData.listNodes[i] - vecOrigin;
 		float flDist = vecToNode.Length();
-		VectorNormalize( vecToNode );
+		vecToNode.NormalizeInPlace();
 
 		if ( bCheckFOV )
 		{
@@ -4016,7 +4059,7 @@ bool CNPC_Nihilanth::TelePropGetNodesForCurrentAttackOnFace( Vector vecTarget, f
 	{
 		Vector vecToNode = m_TelePropData.listNodesOnFace[i] - vecOrigin;
 		float flDist = vecToNode.Length();
-		VectorNormalize( vecToNode );
+		vecToNode.NormalizeInPlace();
 
 		if ( bCheckFOV )
 		{
@@ -4318,7 +4361,7 @@ void CNPC_Nihilanth::SummonWaveNPC( int nType, int nNodes, int nCount, const NIH
 		}
 		const NIHI_SUMMON_NPC_CLASS_t &npc = type.listClasses[iClass];
 
-		if ( iLast < 0 || i == 0 || m_listSummonSpawnQueue[iLast].listTypes.Count() >= nPerNode )
+		if ( i == 0 || iLast < 0 || m_listSummonSpawnQueue[iLast].listTypes.Count() >= nPerNode )
 		{
 			NIHI_SUMMON_SPAWN_NODE_t node;
 			node.vecPos = listNodes[iNode];
@@ -4390,8 +4433,9 @@ void CNPC_Nihilanth::LaunchSummon( void )
 				DevMsg( "\n\n --------------------------------------------------------------- \n\n" );
 			}
 
+			float flTotal = sk_nihi_summon_time_total.GetFloat();
 			flTimeBetweenSpawns = sk_nihi_summon_time_between_spawns.GetFloat();
-			flSteps = ceil( sk_nihi_summon_time_total.GetFloat() / flTimeBetweenSpawns );
+			flSteps = ceil( flTotal / flTimeBetweenSpawns );
 		}
 		break;
 
@@ -4424,8 +4468,9 @@ void CNPC_Nihilanth::LaunchSummon( void )
 				DevMsg( "\n\n --------------------------------------------------------------- \n\n" );
 			}
 
+			float flTotal = sk_nihi_summon_time_total.GetFloat();
 			flTimeBetweenSpawns = sk_nihi_summon_time_between_spawns.GetFloat();
-			flSteps = ceil( sk_nihi_summon_time_total.GetFloat() / flTimeBetweenSpawns );
+			flSteps = ceil( flTotal / flTimeBetweenSpawns );
 		}
 		break;
 
@@ -4860,11 +4905,9 @@ bool CNPC_Nihilanth::IsPhysicsObjectAvailableToBeSelected( const CBaseEntity *pO
 			CNPC_Xontroller *pXontroller = dynamic_cast<CNPC_Xontroller *>( pEntity );
 			if ( pXontroller )
 			{
-				// m_selectedTelekinesisObjectsList (0xff0) until cb-npc3-npc2-xontroller-friend-nihilanth.patch lands
-				CUtlVector<EHANDLE> &list = *(CUtlVector<EHANDLE> *)( (byte *)pXontroller + 0xff0 );
-				for ( int i = 0; i < list.Count(); i++ )
+				for ( int i = 0; i < pXontroller->m_selectedTelekinesisObjectsList.Count(); i++ )
 				{
-					if ( list[i] == pObject )
+					if ( pXontroller->m_selectedTelekinesisObjectsList[i] == pObject )
 						return false;
 				}
 			}
@@ -4937,7 +4980,7 @@ void CNPC_Nihilanth::TelekinesisThrowSelectedObjects( bool bSmash )
 
 		float flImpulse = m_flTelekinesisThrowImpulse * 0.6f + RandomFloat( 0.0f, m_flTelekinesisThrowImpulse ) * 0.4f;
 		Vector vecVelocity = vecTarget - pObject->CollisionProp()->WorldSpaceCenter();
-		vecVelocity.NormalizeInPlace();
+		VectorNormalize( vecVelocity );
 		vecVelocity *= flImpulse;
 
 		CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pObject );

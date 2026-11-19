@@ -171,7 +171,10 @@ void CXenGruntPod::Event_Killed( const CTakeDamageInfo &info )
 	CBaseEntity *pEntity = CreateEntityByName( STRING( m_szSpawnEntityName ) );
 	if ( pEntity )
 	{
-		pEntity->SetAbsOrigin( GetAbsOrigin() + Vector( 0, 0, 100 ) );
+		const Vector &vecOrigin = GetAbsOrigin();
+		float z = vecOrigin.z;
+		z += 100;
+		pEntity->SetAbsOrigin( Vector( vecOrigin.x, vecOrigin.y, z ) );
 		DispatchSpawn( pEntity );
 	}
 
@@ -191,7 +194,10 @@ void CDynamicXenGruntPod::Event_Killed( const CTakeDamageInfo &info )
 	CBaseEntity *pEntity = CreateEntityByName( STRING( m_szSpawnEntityName ) );
 	if ( pEntity )
 	{
-		pEntity->SetAbsOrigin( GetAbsOrigin() + Vector( 0, 0, 100 ) );
+		const Vector &vecOrigin = GetAbsOrigin();
+		float z = vecOrigin.z;
+		z += 100;
+		pEntity->SetAbsOrigin( Vector( vecOrigin.x, vecOrigin.y, z ) );
 		DispatchSpawn( pEntity );
 	}
 
@@ -206,7 +212,10 @@ void CXenGruntPod::InputBreakNSpawn( inputdata_t &inputdata )
 	CBaseEntity *pEntity = CreateEntityByName( STRING( m_szSpawnEntityName ) );
 	if ( pEntity )
 	{
-		pEntity->SetAbsOrigin( GetAbsOrigin() + Vector( 0, 0, 100 ) );
+		const Vector &vecOrigin = GetAbsOrigin();
+		float z = vecOrigin.z;
+		z += 100;
+		pEntity->SetAbsOrigin( Vector( vecOrigin.x, vecOrigin.y, z ) );
 		DispatchSpawn( pEntity );
 	}
 
@@ -219,7 +228,10 @@ void CDynamicXenGruntPod::InputBreakNSpawn( inputdata_t &inputdata )
 	CBaseEntity *pEntity = CreateEntityByName( STRING( m_szSpawnEntityName ) );
 	if ( pEntity )
 	{
-		pEntity->SetAbsOrigin( GetAbsOrigin() + Vector( 0, 0, 100 ) );
+		const Vector &vecOrigin = GetAbsOrigin();
+		float z = vecOrigin.z;
+		z += 100;
+		pEntity->SetAbsOrigin( Vector( vecOrigin.x, vecOrigin.y, z ) );
 		DispatchSpawn( pEntity );
 	}
 
@@ -428,21 +440,16 @@ void CXenGruntPod::UpdateEntityCollisionsWith( const char *pszEntityName, bool b
 	IPhysicsObject *pPhysics = VPhysicsGetObject();
 
 	CBaseEntity *pEntity = NULL;
-	if ( bEnable )
+	while ( ( pEntity = gEntList.FindEntityByName( pEntity, pszEntityName ) ) != NULL )
 	{
-		while ( ( pEntity = gEntList.FindEntityByName( pEntity, pszEntityName ) ) != NULL )
+		if ( pEntity->VPhysicsGetObject() )
+		if ( pPhysics )
 		{
-			if ( pEntity->VPhysicsGetObject() && pPhysics )
+			if ( bEnable )
 			{
 				PhysEnableEntityCollisions( pPhysics, pEntity->VPhysicsGetObject() );
 			}
-		}
-	}
-	else
-	{
-		while ( ( pEntity = gEntList.FindEntityByName( pEntity, pszEntityName ) ) != NULL )
-		{
-			if ( pEntity->VPhysicsGetObject() && pPhysics )
+			else
 			{
 				PhysDisableEntityCollisions( pPhysics, pEntity->VPhysicsGetObject() );
 			}
