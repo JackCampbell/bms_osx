@@ -1,5 +1,9 @@
 # ccl-hud: CPotteryWheelPanel::ResetView and CMDLPanel body groups
 
+**Superseded** by bms-ui-r2 45614f59 `requests/ui-matsys-controls-bms.patch` (same ResetView and body group
+declarations, plus their bodies); ccl-hud applies that patch as its overlay (copy in
+`devtools/bytematch/bms/ccl-hud/ui-matsys-controls-bms.patch`, apply with `git apply -C1`). Notes below kept for reference.
+
 Header part (`ccl-hud-matsys-controls-resetview-bodygroups.patch`, for bms-headers-r2, on top of
 2c998a2a's retail CPotteryWheelPanel layout):
 
