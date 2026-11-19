@@ -233,7 +233,15 @@ void COcclusionTracker::UpdateQuery( OcclusionEntry_t *pEntry )
 	pEntry->m_nResultFrame = gpGlobals->framecount;
 	pEntry->m_bHasResult = true;
 
-	if ( nPixels == 0 )
+	if ( nPixels > 0 )
+	{
+		if ( pEntry->m_nVisibleFrames < 255 )
+		{
+			pEntry->m_nVisibleFrames++;
+		}
+		pEntry->m_nHiddenFrames = 0;
+	}
+	else
 	{
 		if ( pEntry->m_nHiddenFrames < 255 )
 		{
@@ -245,14 +253,6 @@ void COcclusionTracker::UpdateQuery( OcclusionEntry_t *pEntry )
 		{
 			pEntry->m_bVisible = false;
 		}
-	}
-	else
-	{
-		if ( pEntry->m_nVisibleFrames < 255 )
-		{
-			pEntry->m_nVisibleFrames++;
-		}
-		pEntry->m_nHiddenFrames = 0;
 	}
 }
 
