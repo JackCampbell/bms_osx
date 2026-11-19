@@ -10,6 +10,6 @@ cd "$TREE"
 # -cullmode (bms-headers-r2 d41beb58); -viewsetup, -frustumcache, -viewrender-deferredshadow, -isducked
 # and godraystate's header half (bms-client-r2 135b02ee, bms-headers-r2 d05fd332). godraystate now only
 # renames the god-ray stdshaders' field accesses to the landed GPU_GodRayState_t names (bms-render-r2).
-for p in godraystate; do
+for p in godraystate input-steaminit; do
   git apply ${1:-} "devtools/bytematch/bms/requests/ccl-world-b-$p.patch"
 done
