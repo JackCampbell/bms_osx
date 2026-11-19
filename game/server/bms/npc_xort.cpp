@@ -31,6 +31,9 @@
 #include "particle_parse.h"
 #include "te_effect_dispatch.h"
 #include "beam_shared.h"
+#include "Sprite.h"
+#include "shake.h"
+#include "itempents.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -112,6 +115,7 @@ ConVar sk_xort_fp_squad_mem_damage( "sk_xort_fp_squad_mem_damage", "-5", FCVAR_C
 #define XORT_NODE_SEARCH_RADIUS	999999.0f
 
 extern bool IsPlayerHoldingItem( CBaseEntity *pEntity );
+extern bool BreakOrDropPlayerHeldItem( CBaseEntity *pBreaker, CBaseEntity *pHeld, CTakeDamageInfo *pInfo, float flDamage );
 
 // defined in npc_alien_slave.cpp
 extern int AE_VORTIGAUNT_CLAW_LEFT;
@@ -1092,11 +1096,7 @@ int CNPC_Xort::SelectCombatScheduleEvil_Brave( void )
 		return SCHED_CHASE_ENEMY;
 	}
 
-	float flBraveness = -(float)m_nFearLevel;
-	if ( flBraveness < 0.0f )
-		flBraveness = 0.0f;
-	if ( flBraveness > 4.0f )
-		flBraveness = 4.0f;
+	float flBraveness = clamp( -(float)m_nFearLevel, 0.0f, 4.0f );
 	if ( !IsCurSchedule( SCHED_CHASE_ENEMY ) && RandomInt( 0, 100 ) < (int)( flBraveness * 10.0 + 60.0 ) )
 		return SCHED_CHASE_ENEMY;
 
@@ -1146,10 +1146,214 @@ CAI_Hint *CNPC_Xort::FindFearNode( float flRadius )
 
 void CNPC_Xort::ZapBeam( void )
 {
+	m_bUnknown137c = false;
+	m_flNextZapTime = gpGlobals->curtime + sk_xort_zap_cooldown.GetFloat() * m_flCooldownScale;
+
+	Vector vecForward;
+	GetVectors( &vecForward, NULL, NULL );
+
+	Vector vecSrc = GetAbsOrigin() + GetViewOffset();
+	Vector vecAim = m_vShotDirection;
+
+	if ( GetEnemy() && FVisible( GetEnemy(), MASK_BLOCKLOS, NULL ) )
+	{
+		Vector vecShootDir = GetShootEnemyDir( vecSrc, GetEnemy()->IsPlayer() );
+		Vector2D vecShootDir2D = vecShootDir.AsVector2D();
+		Vector2DNormalize( vecShootDir2D );
+		if ( DotProduct2D( vecShootDir2D, BodyDirection2D().AsVector2D() ) >= sk_xort_zap_cone.GetFloat() &&
+			 DotProduct2D( vecShootDir2D, vecAim.AsVector2D() ) >= sk_xort_zap_cone.GetFloat() )
+		{
+			vecAim = vecShootDir;
+		}
+	}
+
+	Vector vecEnd = vecSrc + vecAim * InnateRange1MaxRange();
+
+	Ray_t ray;
+	ray.Init( vecSrc, vecEnd );
+	CBreakGlassFilter filter( ray, this, true );
+
+	trace_t tr;
+	UTIL_TraceHull( vecSrc, vecEnd, -Vector( 4, 4, 4 ), Vector( 4, 4, 4 ), MASK_SHOT, &filter, &tr );
+
+	EntityMessageBegin( this, true );
+		WRITE_BYTE( 1 );
+		WRITE_LONG( entindex() );
+		WRITE_VEC3COORD( tr.endpos );
+	MessageEnd();
+
+	CBaseEntity *pEntity = tr.m_pEnt;
+	if ( pEntity && m_takedamage )
+	{
+		CTakeDamageInfo dmgInfo( this, this, sk_xort_dmg_zap.GetFloat() * m_flDamageScale, DMG_SHOCK );
+		dmgInfo.SetDamagePosition( tr.endpos );
+		dmgInfo.SetDamageForce( 10 * 100 * 12 * vecAim );
+
+		if ( pEntity == UTIL_GetLocalPlayer() )
+		{
+			m_nFearPoints += (int)sk_xort_fp_damage_enemy_with_zap.GetFloat();
+		}
+
+		if ( !BreakOrDropPlayerHeldItem( this, pEntity, &dmgInfo, 0 ) )
+		{
+			if ( pEntity->IsPlayer() )
+			{
+				color32 green = { 0, 128, 0, 64 };
+				UTIL_ScreenFade( pEntity, green, 0.35f, 0.1f, FFADE_IN );
+
+				float flPunch = RandomInt( 5, 10 );
+				pEntity->ViewPunch( QAngle( vecAim.y * flPunch, vecAim.z * flPunch, vecAim.x * flPunch ) );
+			}
+			else if ( !pEntity->IsWorld() )
+			{
+				DispatchParticleEffect( "vortigaunt_zap", PATTACH_ABSORIGIN_FOLLOW, pEntity );
+			}
+
+			ClearMultiDamage();
+			pEntity->DispatchTraceAttack( dmgInfo, vecAim, &tr );
+			ApplyMultiDamage();
+		}
+	}
+
+	EmitSound( "NPC_Vortigaunt.ClawBeam" );
+
+	CSprite *pBlastSprite = CSprite::SpriteCreate( "sprites/vortring1.vmt", tr.endpos, true );
+	if ( pBlastSprite != NULL )
+	{
+		pBlastSprite->SetTransparency( kRenderTransAddFrameBlend, 255, 255, 255, 255, kRenderFxNone );
+		pBlastSprite->SetBrightness( 255 );
+		pBlastSprite->SetScale( random->RandomFloat( 1.0f, 1.5f ) );
+		pBlastSprite->AnimateAndDie( 45.0f );
+		pBlastSprite->EmitSound( "NPC_Vortigaunt.Explode" );
+	}
+
+	CPVSFilter filter2( tr.endpos );
+	te->GaussExplosion( filter2, 0.0f, tr.endpos, tr.plane.normal, 0 );
+
+	m_flNextAttack = gpGlobals->curtime + random->RandomFloat( 2.0f, 3.0f );
 }
 
 void CNPC_Xort::DispelAttack( void )
 {
+	EntityMessageBegin( this, true );
+		WRITE_BYTE( 2 );
+		WRITE_LONG( entindex() );
+	MessageEnd();
+
+	m_flNextDispelTime = gpGlobals->curtime + sk_xort_dispel_time.GetFloat() * m_flCooldownScale;
+
+	UTIL_ScreenShake( GetAbsOrigin(), 20.0f, 150.0f, 1.0f, 1250.0f, SHAKE_START );
+
+	CBroadcastRecipientFilter filter;
+	te->BeamRingPoint( filter, 0, GetAbsOrigin(),	//origin
+		64,			//start radius
+		800,		//end radius
+		m_nLightningSprite, //texture
+		0,			//halo index
+		0,			//start frame
+		2,			//framerate
+		0.1f,		//life
+		128,		//width
+		0,			//spread
+		0,			//amplitude
+		255,	//r
+		255,	//g
+		225,	//b
+		32,		//a
+		0,		//speed
+		FBEAM_FADEOUT
+		);
+
+	te->BeamRingPoint( filter, 0, GetAbsOrigin() + Vector( 0, 0, 16 ),	//origin
+		64,			//start radius
+		800,		//end radius
+		m_nLightningSprite, //texture
+		0,			//halo index
+		0,			//start frame
+		2,			//framerate
+		0.2f,		//life
+		64,			//width
+		0,			//spread
+		0,			//amplitude
+		255,	//r
+		255,	//g
+		225,	//b
+		200,	//a
+		0,		//speed
+		FBEAM_FADEOUT
+		);
+
+	CEffectData data;
+	data.m_vOrigin = GetAbsOrigin();
+	DispatchEffect( "VortDispel", data );
+
+	CTakeDamageInfo info;
+	info.SetAttacker( this );
+	info.SetInflictor( this );
+	info.SetDamageType( DMG_SONIC );
+
+	CBaseEntity *pEntity;
+	for ( CEntitySphereQuery sphere( GetAbsOrigin(), sk_xort_dispel_range.GetFloat() * 1.5f, FL_CLIENT | FL_FAKECLIENT | FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+	{
+		CBaseCombatCharacter *pBCC = NULL;
+		if ( pEntity->IsPlayer() || pEntity->IsNPC() )
+		{
+			pBCC = dynamic_cast< CBaseCombatCharacter * >( pEntity );
+			if ( IRelationType( pBCC ) != D_HT )
+				continue;
+		}
+
+		info.SetDamage( sk_xort_dispel_damage.GetFloat() * m_flDamageScale );
+
+		Vector vecDir = pEntity->GetAbsOrigin() - GetAbsOrigin();
+		float flDist = VectorNormalize( vecDir );
+
+		if ( pEntity->IsPlayer() )
+		{
+			m_nFearPoints += (int)sk_xort_fp_damage_enemy.GetFloat();
+			CalculateExplosiveDamageForce( &info, vecDir, GetAbsOrigin(), 2.5f );
+		}
+		else if ( pEntity->Classify() != CLASS_MACHINE )
+		{
+			CalculateExplosiveDamageForce( &info, vecDir, GetAbsOrigin(), 2.5f );
+		}
+
+		if ( pBCC )
+		{
+			Vector vecForward;
+			AngleVectors( GetAbsAngles(), &vecForward );
+
+			float flFalloff = 1.0f - flDist / ( sk_xort_dispel_range.GetFloat() * 2 );
+			float flForce = sk_xort_dispel_force.GetFloat() * flFalloff * fabs( DotProduct( vecDir, vecForward ) );
+
+			pBCC->RemoveFlag( FL_ONGROUND );
+			pBCC->SetGroundEntity( NULL );
+
+			if ( flForce > 0 && flFalloff > 0 )
+			{
+				if ( pBCC->IsPlayer() && sk_xort_dispel_punch_angle.GetFloat() > 0 )
+				{
+					QAngle angPunch;
+					VectorAngles( -vecDir, angPunch );
+
+					float flPunch = sk_xort_dispel_punch_angle.GetFloat() * flFalloff;
+					QAngle angLocal = TransformAnglesToLocalSpace( angPunch, pBCC->EntityToWorldTransform() );
+					angLocal.z = angLocal.y;
+					angLocal.x = -flPunch;
+					angLocal.y = 0;
+					angLocal.z = clamp( angLocal.z, -flPunch, flPunch );
+					pBCC->ViewPunch( angLocal );
+				}
+
+				vecDir.x *= flForce;
+				vecDir.y *= flForce;
+				vecDir.z = flFalloff * sk_xort_dispel_forcez.GetFloat();
+				pBCC->ApplyAbsVelocityImpulse( vecDir );
+			}
+		}
+
+		pEntity->TakeDamage( info );
+	}
 }
 
 CNPC_Xort::CBreakGlassFilter::CBreakGlassFilter( Ray_t &ray, CBaseEntity *pOwner, bool bDamageGlass )
@@ -1235,15 +1439,12 @@ void CNPC_Xort::StartTask( const Task_t *pTask )
 			GetVectors( &vecForward, &vecRight, &vecUp );
 
 			Vector vecSrc = GetAbsOrigin() + GetViewOffset();
-			Vector vecShootDir;
 			if ( GetEnemy() && FVisible( GetEnemy(), MASK_BLOCKLOS, NULL ) )
-				vecShootDir = GetShootEnemyDir( vecSrc, GetEnemy()->IsPlayer() );
+				m_vShotDirection = GetShootEnemyDir( vecSrc, GetEnemy()->IsPlayer() );
 			else
-				vecShootDir = GetActualShootTrajectory( vecSrc );
+				m_vShotDirection = GetActualShootTrajectory( vecSrc );
 
-			m_vShotDirection = vecShootDir;
-
-			Vector2D vecShootDir2D = vecShootDir.AsVector2D();
+			Vector2D vecShootDir2D = m_vShotDirection.AsVector2D();
 			Vector2DNormalize( vecShootDir2D );
 			if ( DotProduct2D( vecShootDir2D, BodyDirection2D().AsVector2D() ) < sk_xort_zap_cone.GetFloat() )
 				m_vShotDirection = vecForward;
