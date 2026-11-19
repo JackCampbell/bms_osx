@@ -55,9 +55,9 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 		float fBlendFactor = GetFloatParam( info.m_nDetailTextureBlendFactor, params, 1.0 );
 		bool bHasDetailTexture = !pContextData->m_bForceMinimal && IsTextureSet( info.m_nDetail, params );
 		int nDetailBlendMode = bHasDetailTexture ? GetIntParam( info.m_nDetailTextureCombineMode, params ) : 0;
-		bool bHasSelfIllum = !pContextData->m_bForceMinimal && IS_FLAG_SET( MATERIAL_VAR_SELFILLUM );
 		bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL ) != 0;
 		bool bIsAlphaTested = IS_FLAG_SET( MATERIAL_VAR_ALPHATEST ) != 0;
+		bool bHasSelfIllum = !pContextData->m_bForceMinimal && IS_FLAG_SET( MATERIAL_VAR_SELFILLUM );
 
 		float flPhongExponentFactor = ( info.m_nPhongExponentFactor != -1 ) ? GetFloatParam( info.m_nPhongExponentFactor, params ) : 0.0f;
 		pContextData->m_flPhongExponentFactor = flPhongExponentFactor;
