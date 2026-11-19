@@ -188,3 +188,28 @@
   `GetPredDescMap`) next to `Now()`. The iron-sights client prediction table needs it:
   `DEFINE_PRED_TYPEDESCRIPTION( m_IronsightTransitionTimer, CountdownTimer )` after the two bools, registered after
   the datadesc (link 78's static initializer, 383 B, is missing until then).
+
+## Session 12 (2026-11-19)
+
+- **bms-ccl-shared (`game/shared/bms/te_tau_beam.h`):** `ccl-npc-weapons-tau-beam-client.patch`. Retail client
+  has `CTauBeam` too (link 73, ctor 0x2c1db0, 229 B: `UTIL_PlayerByIndex`, `IsPlayer()` check, falls back to the
+  player's active weapon when `pWeapon` is NULL, same member layout as the server, tail-calls `EmitBeam`
+  0x2c1b40; `ProgressBeam` 0x2c1a70 is mapped). The Tau's client `FireBeam` (inlined into `PrimaryAttack`
+  and `ItemPostFrame`) constructs it, so the header must declare it for both builds; `TE_TauBeam` stays
+  server-only. The client bodies (ctor, `EmitBeam`, `ProgressBeam`, ...) are bms-ccl-shared's to write.
+- **bms-cb-weapons-r3 (`bms_weapon_base_melee.cpp`, shared):** `ccl-npc-weapons-melee-swing-holding-order.patch`.
+  `Swing` writes `if ( mode == WEAPON_ATTACK_PRIMARY ) attack1 = true; else attack2 = true;`. Retail client and
+  server_srv 0x33028f both fall through into the attack-2 store; the current `mode != PRIMARY` form lays it out
+  the other way. Client `Swing` (1,949 B) exact with it.
+- **bms-cb-weapons-r3 (`bms_weapon_base_ironsights.cpp`, shared):** `ccl-npc-weapons-ironsights-toggle-multiplayer-flag.patch`.
+  `ToggleIronSights` computes `bool bMultiplayer = false; if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+  bMultiplayer = true;` (retail materialises 0 and 1 in separate blocks). Client `ToggleIronSights` (779 B)
+  exact with it; server_srv's is 0x9f6 B, unchecked.
+- **bms-cb-weapons-r3 (FYI):** the client branches of the shared fire paths used `angAim = pPlayer->EyeAngles()`;
+  the retail client calls `GetAimAngles()` (slot 212) like the server. I fixed the client branches in the
+  shotgun and the weapon base (mine); the hive hand's is inside the server body now.
+- **bms-cb-weapons-r3 (FYI):** the melee base's `ItemPostFrame` compares `gpGlobals->curtime` against
+  `m_flNextPrimaryAttack` with curtime in the register (`comiss curtime, next; jb`) on both client and server_srv
+  0x32f8fd; ours loads the field first. Seven spellings (getter, locals, `<`/`>=`, positive if) don't flip it.
+- **symbols (wrong r3 label):** client 0x2ce060 (572 B, `cref-callgraph-sim` 0.617) is
+  `C_Weapon_Crossbow::UpdateBoltAdvancePoseParam`, not `CMultiPlayerAnimState::GetCurrentMaxGroundSpeed`.
