@@ -23,12 +23,21 @@ import fnmatch_client as fm  # noqa: E402
 
 LIST = '/Volumes/Storage/sco/bms-survey/briefs/crowbar-client-world-a.txt'
 MANIFEST = os.path.join(BMS, 'manifest-client', 'client.manifest.json')
+# TUs given to the lane after the brief was written: (link, path).
+# 210: C_BlackMesaPlayer, from bms-ccl-shared (COMMON.md Lanes, 03:05).
+# 24: the client side of bm_playeranimstate, from bms-ccl-shared (COMMON.md Lanes, 04:19).
+EXTRA = [(24, 'game/shared/bms/bm_playeranimstate.cpp'), (210, 'game/client/bms/c_bms_player.cpp')]
 RETAIL = fm_retail = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/client.so'
+# shared files (link 24) also compile for the server; SRV=1 makes diff/diffsum compare against it
+SRV_RETAIL = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/server_srv.so'
 
 
 # Manifest boundary errors: retail functions [first, end) the manifest gives to TU `link` that belong
 # to TU `to` (None: a TU outside the lane). (link, first, end, to)
 MOVED = [
+    # RestartMainSequence up to the anim state's first manifest function: the manifest put them at
+    # the end of TU 22 (beam_shared); bms-ccl-shared's tumatch.py moves them to 24 too.
+    (22, 0x27e0d0, 0x27f420, 24),
     # CDominationMarker::Init and Shutdown follow TU 2's CSteamID COMDATs: TU 3 constructs that
     # game system (bms-ccl-hud's boundaries.txt agrees).
     (2, 0x23fbb0, 0x23fcf0, 3),
@@ -90,6 +99,8 @@ def lane_tus(padding=None):
         m = re.match(r'(\S+)\s+# link (\d+), stub (\S+)', line)
         if m:
             out.append(dict(path=m.group(1), link=int(m.group(2)), stub=m.group(3)))
+    out += [dict(path=p, link=l, stub='None') for l, p in EXTRA]
+    out.sort(key=lambda t: t['link'])
     cur = {}
     for line in open(os.path.join(HERE, 'paths.txt')):
         if not line.startswith('#') and line.strip():
@@ -230,7 +241,8 @@ def dis(code, base=0):
 
 
 def cmd_diff(a):
-    R = fm.load_retail(RETAIL)
+    srv = bool(os.environ.get('SRV'))
+    R = fm.load_retail(SRV_RETAIL if srv else RETAIL)
     fns = fm.obj_functions(a.obj)
     rx = re.compile(a.sym)
     cands = [fn for fn in fns if rx.search(fn['name'])]
@@ -239,7 +251,10 @@ def cmd_diff(a):
     fn = cands[0]
     if a.addr:
         addr = int(a.addr, 16)
-        size = next((f['size'] for t in lane_tus() for f in t['fns'] if f['addr'] == addr), None)
+        if srv:
+            size = next((s for ad, s in R['conf'] if ad == addr), None)
+        else:
+            size = next((f['size'] for t in lane_tus() for f in t['fns'] if f['addr'] == addr), None)
         if size is None:
             size = int(a.size or fn['size'])
     else:

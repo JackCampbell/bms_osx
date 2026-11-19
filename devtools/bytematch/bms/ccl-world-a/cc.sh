@@ -13,7 +13,7 @@ OBJ=${OBJ:-game/client/obj_ccl}
 IMAGE=registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0
 if ! docker inspect -f '{{.State.Running}}' "$CTR" 2>/dev/null | grep -q true; then
   docker rm -f "$CTR" >/dev/null 2>&1
-  docker run -d --name "$CTR" --platform linux/amd64 -v "$TREE":/workspace/src "$IMAGE" sleep infinity >/dev/null
+  docker run -d --cpus 2 --name "$CTR" --platform linux/amd64 -v "$TREE":/workspace/src "$IMAGE" sleep infinity >/dev/null
 fi
 FLAGS=$(cat "$HERE/client_cflags.txt")
 mkdir -p "$TREE/$OBJ"
