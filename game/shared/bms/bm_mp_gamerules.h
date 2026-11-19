@@ -28,6 +28,7 @@
 #endif
 
 class CBlackMesaPlayer;
+struct SBodygroupOverride;
 
 enum EBM_MP_GameRulesStates
 {
@@ -57,6 +58,10 @@ class CBM_MP_GameRulesProxy : public CGameRulesProxy
 public:
 	DECLARE_CLASS( CBM_MP_GameRulesProxy, CGameRulesProxy );
 	DECLARE_NETWORKCLASS();
+
+#ifndef CLIENT_DLL
+	virtual void	Activate( void );
+#endif
 };
 
 class CBM_MP_GameRules : public CMultiplayRules
@@ -159,7 +164,7 @@ public:
 	virtual void	OverrideFragLimit( int nFragLimit );
 	virtual void	SetTeamSwapOnNewRound( bool bSwap );
 	virtual const char *GetOverrideCharacter( const char *pszCharacter, int iTeam ) const;
-	virtual int		GetOverrideBodyGroups( const char *pszCharacter, int iTeam ) const;
+	virtual CCopyableUtlVector< SBodygroupOverride > GetOverrideBodyGroups( const char *pszCharacter, int iTeam ) const;
 	virtual void	SetDropCanistersOnDeath( bool bDrop );
 	virtual bool	ShouldCanistersDropOnDeath( void );
 	virtual bool	ExecuteCfgFile( const char *pszFile );
@@ -199,7 +204,7 @@ public:
 	SpawnPointList_t m_SpawnPoints[ BM_MP_SPAWNPOINT_LISTS ];
 	bool			m_bFragLimitOverridden;
 	int				m_nLastTimeAnnouncement;
-	SSpawnPointProperties *m_pLastSpawnPoint;
+	CBasePlayer		*m_pSpawningPlayer;
 	bool			m_bDropCanistersOnDeath;
 	int				m_nPointsPerFrag;
 #endif
