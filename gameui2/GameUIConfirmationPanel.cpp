@@ -159,7 +159,7 @@ void CGameUIConfirmationPanel::OnKeyCodeTyped( KeyCode code )
 		OnKeyCodePressed( KEY_XBUTTON_B );
 		break;
 	default:
-		BaseClass::OnKeyCodeTyped( code );
+		BaseClass::OnKeyTyped( code );
 		break;
 	}
 }
