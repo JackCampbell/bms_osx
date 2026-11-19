@@ -191,3 +191,22 @@ slots. Please replace the placeholders with the real members.
 `CBlackMesaSpectatorGUI`) have `GetPreferredActionSet` at primary slot 251 after `GetResFile`
 (250); 246/247 are `GetTopBarHeight`/`GetBottomBarHeight`. Ours puts it at 246 after
 `ShowPanel`.
+
+## bms-client-r2 + bms-headers-r2: `IEngineMixerClient001` and `OcclusionTracker001` (session r2, after the drive outage)
+
+- `client.so` connects a Black Mesa engine interface `IEngineMixerClient001` right after
+  `IEngineSoundClient003` (retail 0x4615f0, stored 4 bytes before `enginesound`'s neighbour at
+  .bss 0xc745b4; `gameeventmanager` is 0xc745a0). Its global is used only by TU 240 (the music
+  track manager), through the GOT, so it is a default-visibility global defined in
+  `cdll_client_int.cpp`: `IEngineMixerClient *enginemixer = NULL;` plus
+  `enginemixer = (IEngineMixerClient *)appSystemFactory( "IEngineMixerClient001", NULL )` with
+  the same failure handling as `enginesound`. Engine RTTI: `IEngineMixerClient`/`CEngineMixerClient`
+  (engine.so vtable at 0x3a7f00..: D1, D0, `GetChannel( int )` returns a new channel for indices
+  < 128, `FindChannel( const char *pszSound, int )`, `ReleaseChannel( IEngineMixerChannel * )`
+  deletes it) and `IEngineMixerChannel` (D1, D0, sample position, sample rate, a float rate,
+  sample count, `IsValid`). TU 240 declares both locally; a `public/engine/IEngineMixer.h`
+  with those declarations would let the engine lane implement them.
+- TU 265 exposes `OcclusionTracker001` (`IOcclusionTracker : IAppSystem`, virtual destructor,
+  then `LevelInit`, `LevelShutdown`, `BeginView( short, int, const VPlane &, bool )`, `EndView`,
+  `IsBoxVisible( short, int, const Vector &, const Vector & )`). The interface is declared in the
+  TU for now; whoever owns its callers (view/CSM code) should move it into a shared header.
