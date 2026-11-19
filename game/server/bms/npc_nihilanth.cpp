@@ -2621,9 +2621,6 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 {
 	switch ( m_tNHState )
 	{
-	case NH_STATE_IDLE:
-		break;
-
 	case NH_STATE_PHASE1:
 		return SelectCombatSchedule_Phase1();
 
@@ -4432,8 +4429,9 @@ void CNPC_Nihilanth::LaunchSummon( void )
 				DevMsg( "\n\n --------------------------------------------------------------- \n\n" );
 			}
 
+			float flTotal = sk_nihi_summon_time_total.GetFloat();
 			flTimeBetweenSpawns = sk_nihi_summon_time_between_spawns.GetFloat();
-			flSteps = ceil( sk_nihi_summon_time_total.GetFloat() / flTimeBetweenSpawns );
+			flSteps = ceil( flTotal / flTimeBetweenSpawns );
 		}
 		break;
 
@@ -4466,8 +4464,9 @@ void CNPC_Nihilanth::LaunchSummon( void )
 				DevMsg( "\n\n --------------------------------------------------------------- \n\n" );
 			}
 
+			float flTotal = sk_nihi_summon_time_total.GetFloat();
 			flTimeBetweenSpawns = sk_nihi_summon_time_between_spawns.GetFloat();
-			flSteps = ceil( sk_nihi_summon_time_total.GetFloat() / flTimeBetweenSpawns );
+			flSteps = ceil( flTotal / flTimeBetweenSpawns );
 		}
 		break;
 
