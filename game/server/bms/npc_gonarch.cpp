@@ -2005,7 +2005,221 @@ void CNPC_Gonarch::PrescheduleThink()
 
 int CNPC_Gonarch::SelectSchedule()
 {
-	return BaseClass::SelectSchedule();
+	if ( m_NPCState != NPC_STATE_COMBAT )
+	{
+		BaseClass::SelectSchedule();
+	}
+
+	if ( m_hMortarSpitTarget )
+		return SCHED_GONARCH_SPIT_AT_TARGET;
+
+	if ( m_tGSState != GONARCHSTATE_GONA_RUN_TO_CAVE && m_hChaseTarget )
+		return SCHED_GONARCH_CHASE_TARGET;
+
+	if ( IsCurSchedule( SCHED_GONARCH_CHARGE_TARGET ) || IsCurSchedule( SCHED_GONARCH_FIND_CHARGE_POSITION ) )
+	{
+		m_bGodMode = false;
+	}
+
+	static bool bHealingFirst = true;
+
+	if ( m_iDeathTaunt == 1 )
+		return SCHED_GONARCH_TAUNT_ON_DEATH;
+
+	if ( m_bPlayerInHealingPool && m_tGSState >= GONARCHSTATE_PHASE1_MAPA && m_tGSState <= GONARCHSTATE_CUSTOM_AI )
+	{
+		bool bFirst = bHealingFirst;
+		bHealingFirst = false;
+		return SelectScheduleHealingIsland( bFirst );
+	}
+
+	bHealingFirst = true;
+
+	static int idMortar = -1;
+	if ( idMortar < 0 )
+		idMortar = LookupAttachment( "top_spit" );
+
+	static int idBallSpit = -1;
+	if ( idBallSpit < 0 )
+		idBallSpit = LookupAttachment( "ball_spit" );
+
+	static int idBallSpitWave = -1;
+	if ( idBallSpitWave < 0 )
+		idBallSpitWave = LookupAttachment( "ball_spit_wave" );
+
+	switch ( m_tGSState )
+	{
+	case GONARCHSTATE_IDLE:
+		return SCHED_IDLE_STAND;
+
+	case GONARCHSTATE_INTRO:
+		if ( !m_bUnknown7678 )
+		{
+			float flDist = EnemyDistance( UTIL_GetLocalPlayer() );
+			if ( flDist < 1600.0f )
+			{
+				m_bUnknown7678 = true;
+				return SelectScheduleIntro();
+			}
+		}
+		else
+		{
+			return SelectScheduleIntro();
+		}
+		return SCHED_IDLE_STAND;
+
+	default:
+		return SelectScheduleDefault();
+
+	case GONARCHSTATE_PHASE2_CHASEMAP:
+		return SelectScheduleChase();
+
+	case GONARCHSTATE_FINAL_ARENA:
+		return SelectScheduleFinalArena();
+
+	case GONARCHSTATE_NOT_USED:
+		return SelectScheduleFinalArena2();
+
+	case GONARCHSTATE_CUSTOM_AI:
+		return SelectScheduleDefault2();
+
+	case GONARCHSTATE_BALL_SPIT:
+		if ( gpGlobals->curtime > m_fSpecialInterruptTime )
+		{
+			CalculateBallSpitLocation( idBallSpit, UTIL_GetLocalPlayer(), m_vecUnknown7610[0], m_vecUnknown7610[2], m_vecUnknown7610[1] );
+			m_bEnableSpecialInterrupt = true;
+			m_fSpecialInterruptTime = gpGlobals->curtime + sk_gonarch_special_mode_ballspit_cooldown.GetFloat();
+			return SCHED_GONARCH_SPIT_BALLSACK;
+		}
+		return SCHED_GONARCH_IDLE_INTERRUPTABLE;
+
+	case GONARCHSTATE_BALL_WAVE:
+		if ( gpGlobals->curtime > m_fSpecialInterruptTime )
+		{
+			CalculateBallWaveLocation2( idBallSpitWave, UTIL_GetLocalPlayer(), m_vecUnknown7634[0], m_vecUnknown7634[2], m_vecUnknown7634[1] );
+			m_bEnableSpecialInterrupt = true;
+			m_fSpecialInterruptTime = gpGlobals->curtime + sk_gonarch_special_mode_ballwave_cooldown.GetFloat();
+			return SCHED_GONARCH_SPIT_BALLSACK_WAVE;
+		}
+		return SCHED_GONARCH_IDLE_INTERRUPTABLE;
+
+	case GONARCHSTATE_SUMMON:
+		m_iNumLiveCrabs = 0;
+		return SCHED_GONARCH_SUMMON;
+
+	case GONARCHSTATE_CHASE:
+		if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
+			return SCHED_GONARCH_MELEE_ATTACK1;
+
+		if ( !IsCurSchedule( SCHED_GONARCH_CHASE_ENEMY ) && !IsCurSchedule( SCHED_GONARCH_CHASE_ENEMY_TOLERANCE ) )
+			return SCHED_GONARCH_CHASE_ENEMY_TOLERANCE;
+
+		return SCHED_GONARCH_TAUNT;
+
+	case GONARCHSTATE_MORTAR:
+		if ( gpGlobals->curtime > m_fSpecialInterruptTime )
+		{
+			bool bSpit = CalculateSpitLocation( idMortar, UTIL_GetLocalPlayer()->GetAbsOrigin(), m_vecUnknown75a4[0], m_vecUnknown75ec[0], m_vSpitVelocity[0] );
+			m_bEnableSpecialInterrupt = true;
+			m_fSpecialInterruptTime = gpGlobals->curtime + sk_gonarch_special_mode_spit_cooldown.GetFloat();
+			if ( bSpit )
+				return SCHED_GONARCH_SPIT_MORTAR_QUICK;
+		}
+		return SCHED_GONARCH_IDLE_INTERRUPTABLE;
+
+	case GONARCHSTATE_CHARGE:
+		if ( gpGlobals->curtime > m_fSpecialInterruptTime )
+		{
+			m_bEnableSpecialInterrupt = true;
+			m_fSpecialInterruptTime = gpGlobals->curtime + sk_gonarch_special_mode_charge_cooldown.GetFloat();
+			return SCHED_GONARCH_CHARGE;
+		}
+		return SCHED_GONARCH_IDLE_INTERRUPTABLE;
+
+	case GONARCHSTATE_SHOCK_WAVE:
+		return SCHED_GONARCH_SHOCK_WAVE;
+
+	case GONARCHSTATE_PHYSX:
+		if ( HasCondition( COND_GONARCH_PHYSICS_TARGET ) )
+			return SCHED_GONARCH_PHYSICS_ATTACK;
+		return SCHED_IDLE_STAND;
+
+	case GONARCHSTATE_PHYSX2:
+		{
+			PhysicsObjectCriteria_t	criteria;
+			criteria.bPreferObjectsAlongTargetVector = false;
+			criteria.flNearRadius = (40*12);
+			criteria.flRadius = (250*12);
+			criteria.flTargetCone = -1.0f;
+			criteria.pTarget = GetEnemy();
+			criteria.vecCenter = GetAbsOrigin();
+
+			CBaseEntity *pTarget = FindPhysicsObjectTarget( criteria );
+			if ( pTarget == NULL && GetEnemy() )
+			{
+				// Use the same criteria, but search near the target instead of us
+				criteria.vecCenter = GetEnemy()->GetAbsOrigin();
+				pTarget = FindPhysicsObjectTarget( criteria );
+			}
+
+			// If we found one, we'll want to attack it
+			if ( pTarget )
+			{
+				m_hPhysicsTarget = pTarget;
+				SetCondition( COND_GONARCH_PHYSICS_TARGET );
+				m_vecPhysicsTargetStartPos = m_hPhysicsTarget->WorldSpaceCenter();
+
+				// Tell any squadmates I'm going for this item so they don't as well
+				if ( GetSquad() != NULL )
+				{
+					GetSquad()->BroadcastInteraction( g_interactionGonarchFoundPhysicsObject, (void *)((CBaseEntity *)m_hPhysicsTarget), this );
+				}
+
+				return SCHED_GONARCH_PHYSICS_ATTACK;
+			}
+		}
+		return SCHED_IDLE_STAND;
+
+	case GONARCHSTATE_MORTARSPAM:
+		if ( gpGlobals->curtime > m_fSpecialInterruptTime )
+		{
+			bool bSpit = CalculateSpitLocation( idMortar, UTIL_GetLocalPlayer()->GetAbsOrigin(), m_vecUnknown75a4[0], m_vecUnknown75ec[0], m_vSpitVelocity[0] );
+			m_bEnableSpecialInterrupt = true;
+			m_fSpecialInterruptTime = gpGlobals->curtime + sk_gonarch_special_mode_spit_cooldown.GetFloat();
+			if ( bSpit )
+				return SCHED_GONARCH_SPIT_MORTAR_SPAM;
+		}
+		return SCHED_GONARCH_IDLE_INTERRUPTABLE;
+
+	case GONARCHSTATE_IDLE_FOREVER:
+		return SCHED_GONARCH_IDLE_INTERRUPTABLE;
+
+	case GONARCHSTATE_MAPB_CLIFF:
+		return SelectScheduleMapBCliff();
+
+	case GONARCHSTATE_FINAL_ARENA_3:
+		return SelectScheduleFinalArena3();
+
+	case GONARCHSTATE_MORTAR_ACID:
+		if ( gpGlobals->curtime > m_fSpecialInterruptTime )
+		{
+			bool bSpit = CalculateSpitLocation( idMortar, UTIL_GetLocalPlayer()->GetAbsOrigin(), m_vecUnknown75a4[0], m_vecUnknown75ec[0], m_vSpitVelocity[0] );
+			m_bEnableSpecialInterrupt = true;
+			m_fSpecialInterruptTime = gpGlobals->curtime + sk_gonarch_special_mode_spit_cooldown.GetFloat();
+			if ( bSpit )
+				return SCHED_GONARCH_SPIT_MORTAR_ACID;
+		}
+		return SCHED_GONARCH_IDLE_INTERRUPTABLE;
+
+	case GONARCHSTATE_CRYSTALCAVE_MAPC:
+		return SelectScheduleMapCCrystalCaves();
+
+	case GONARCHSTATE_CHASE_MAPC:
+		return SelectScheduleMapCChase();
+
+	case GONARCHSTATE_GONA_RUN_TO_CAVE:
+		return SelectScheduleMapACaveRun();
+	}
 }
 
 int CNPC_Gonarch::SelectFailSchedule( int a0, int a1, int a2 )
