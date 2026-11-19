@@ -166,7 +166,9 @@ IServerNetworkable *CEntityFactoryDictionary::Create( const char *pClassName )
 		if ( tf_bot_use_items.IsValid() && tf_bot_use_items.GetInt() )
 			return NULL;
 #endif
-		Warning("Attempted to create unknown entity type %s!\n", pClassName );
+		if ( !UTIL_IsEngineOnlyEntity( pClassName ) )
+			Warning("Attempted to create unknown entity type %s!\n", pClassName );
+#line 170
 		return NULL;
 	}
 #if defined(TRACK_ENTITY_MEMORY) && defined(USE_MEM_DEBUG)

@@ -363,6 +363,14 @@ int CPropData::ParsePropFromKV( CBaseEntity *pProp, KeyValues *pSection, KeyValu
 		{
 			pProp->RemoveSpawnFlags( SF_PHYSPROP_DONT_TAKE_PHYSICS_DAMAGE );
 		}
+
+		pBreakableInterface->SetCustomExplosionOverride( pSection->GetBool( "explosion_override", pBreakableInterface->GetCustomExplosionOverride() ) );
+		pBreakableInterface->SetCustomExplosionParticle( AllocPooledString( pSection->GetString( "explosion_particle", STRING( pBreakableInterface->GetCustomExplosionParticle() ) ) ) );
+		pBreakableInterface->SetCustomExplosionParticleUnderwater( AllocPooledString( pSection->GetString( "explosion_particle_liquid", STRING( pBreakableInterface->GetCustomExplosionParticleUnderwater() ) ) ) );
+		pBreakableInterface->SetCustomExplosionScriptSound( AllocPooledString( pSection->GetString( "explosion_scriptsound", STRING( pBreakableInterface->GetCustomExplosionScriptSound() ) ) ) );
+		pBreakableInterface->SetCustomExplosionScriptSoundUnderwater( AllocPooledString( pSection->GetString( "explosion_scriptsound_liquid", STRING( pBreakableInterface->GetCustomExplosionScriptSoundUnderwater() ) ) ) );
+		pBreakableInterface->SetCustomExplosionAttachment( AllocPooledString( pSection->GetString( "explosion_attachment", STRING( pBreakableInterface->GetCustomExplosionAttachment() ) ) ) );
+#line 364
 #endif
 	}
 

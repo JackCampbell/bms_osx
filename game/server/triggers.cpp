@@ -941,6 +941,8 @@ bool IsTakingTriggerHurtDamageAtPoint( const Vector &vecPoint )
 //	>> TriggerMultiple
 // ##################################################################################
 LINK_ENTITY_TO_CLASS( trigger_multiple, CTriggerMultiple );
+LINK_ENTITY_TO_CLASS( trigger_csm_volume, CTriggerMultiple );
+#line 944
 
 
 BEGIN_DATADESC( CTriggerMultiple )
