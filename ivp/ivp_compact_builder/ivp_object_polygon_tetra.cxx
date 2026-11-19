@@ -1,9 +1,5 @@
 // Copyright (C) Ipion Software GmbH 1999-2000. All rights reserved.
 
-
-#ifndef WIN32
-#	pragma implementation "ivp_object_polygon_tetra.hxx"
-#endif
 #include <ivp_physics.hxx>
 #include <string.h>
 #include <ivu_float.hxx>
@@ -12,12 +8,16 @@
 #include <ivu_hash.hxx>
 #include <ivu_geometry.hxx>
 
+#ifndef WIN32
+#	pragma implementation "ivp_object_polygon_tetra.hxx"
+#endif
 
 #include "ivp_triangle_gen.hxx"
 #include <ivp_object_polygon_tetra.hxx>
 #include <ivp_templates_intern.hxx>
 #include <ivu_min_hash.hxx>
 #include <ivp_tetra_intrude.hxx>
+
 
 /* for debugging stop after some pops */
 int	   n_physical_pops = -1;
@@ -109,8 +109,7 @@ IVP_DOUBLE IVP_Triangle::calc_areasize()
 int IVP_Triangle::print(const char *comment)
 {
     // OG problems with sun
-    return 0;
-    
+#if 0
     const char *obj_name = "unknown name";
     printf("%s '%s' T(%d %d %d) \n",
 	   (comment)?comment:"",
@@ -119,7 +118,8 @@ int IVP_Triangle::print(const char *comment)
 	   this->three_edges[0].next->start_point->point_num(),
 	   this->three_edges[0].prev->start_point->point_num()
 	);
-    return 0;
+#endif
+	return 0;
 }
 
 IVP_Tri_Edge *IVP_Tri_Edge::other_side()
@@ -128,8 +128,7 @@ IVP_Tri_Edge *IVP_Tri_Edge::other_side()
     if(!this->triangle->other_side) return NULL;
     IVP_Tri_Edge *e = &this->triangle->other_side->three_edges[0];
     for(i=2; i>=0; i--){
-    // MoeMod : prevent NPE
-	if(e->next && e->next->start_point == this->start_point) return e;
+	if(e->next->start_point == this->start_point) return e;
 	e++;
     }
     return NULL;
@@ -169,7 +168,6 @@ int IVP_Object_Polygon_Tetra::check_concavity_and_manage(IVP_Tri_Edge *edge, P_C
 }
 
 		       
-#line 171
 int IVP_Tri_Edge::check_concavity(IVP_Tri_Edge *other_edge)
 {
     // calcs concavity and test if edge could be popped
@@ -234,8 +232,6 @@ int IVP_Tri_Edge::check_concavity(IVP_Tri_Edge *other_edge)
 	    return -2;		// windschief
 	}
     }
-    CORE; // should not have happened
-    return -12345; // dummy
 }
 
 P_Sur_2D_Triangle::P_Sur_2D_Triangle(int pn0, int pn1, int pn2)
@@ -715,7 +711,8 @@ IVP_ERROR_STRING P_Sur_2D::calc_triangle_representation()
 	       td_base_line->end_point->point_num);
 #endif
 	if (loop_counter++ > 100){ //@@@@SF: changed from 100000 to 100 [05.03.2000]
-	    //printf("Degenerated polygon found:\n");
+#if !defined(_X360)
+		//printf("Degenerated polygon found:\n");
 //	    P_Sur_2D_Point *point_a = td_base_line->start_point; // a b c form a triangle
 //	    P_Sur_2D_Point *point_b = td_base_line->end_point;
 //	    printf("  %f %f %f\n", point_a->k[0], point_a->k[1], point_a->k[2]);
@@ -725,6 +722,7 @@ IVP_ERROR_STRING P_Sur_2D::calc_triangle_representation()
 		P_Sur_2D_Point *point_c = td_point_line->start_point;
 		printf("  %f %f %f\n", point_c->k[0], point_c->k[1], point_c->k[2]);
 	    }
+#endif
 	    return "Cannot convert";
 	}
 	// put points into min_hash
@@ -996,7 +994,7 @@ IVP_ERROR_STRING IVP_Object_Polygon_Tetra::make_triangles()
     
     n_edges = 0;
     num_of_edges = 6 * (templ->n_points-2); // accurately calculated
-    hash = new IVP_Hash(num_of_edges/*size*/, sizeof(void *) * 2 /*keylen*/, 0/*notfound*/);
+    hash = new IVP_Hash(num_of_edges/*size*/, sizeof(void*)*2 /*keylen*/, 0/*notfound*/);
     {
 	int i;    
 	IVP_Tri_Edge *edge;

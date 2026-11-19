@@ -1,14 +1,14 @@
 // Copyright (C) Ipion Software GmbH 1999-2000. All rights reserved.
 
-#ifndef WIN32
-#	pragma implementation "ivp_controller_buoyancy.hxx"
-#endif
 #include <ivp_physics.hxx>
 
 #if defined(LINUX) || defined(SUN) || (defined(__MWERKS__) && defined(__POWERPC__))
 #   include <alloca.h>
 #endif
 
+#ifndef WIN32
+#	pragma implementation "ivp_controller_buoyancy.hxx"
+#endif
 
 #include <ivp_cache_object.hxx>
 #include <ivp_controller_buoyancy.hxx>
@@ -295,8 +295,8 @@ void IVP_Controller_Buoyancy::provide_new_input_solution_combination(Attacher_In
 	IVP_MI_Vector *future_input = (IVP_MI_Vector *)&input_data[0];
 	IVP_MI_Vector *future_solution = (IVP_MI_Vector *)&solution_data[0];
 
-	IVP_MI_VECTOR_CLEAR(future_input, INPUT_VECTOR_LENGTH);
-	IVP_MI_VECTOR_CLEAR(future_solution, SOLUTION_VECTOR_LENGTH);
+	IVP_MI_VECTOR_CLEAR(future_input, INPUT_VECTOR_LENGTH * sizeof(float)/sizeof(IVP_MI_Vector));
+	IVP_MI_VECTOR_CLEAR(future_solution, SOLUTION_VECTOR_LENGTH * sizeof(float)/sizeof(IVP_MI_Vector));
 
     switch(attacher_buoyancy->template_buoyancy.use_stochastic_insertion) {
 
@@ -398,6 +398,13 @@ void IVP_Controller_Buoyancy::do_simulation_controller(IVP_Event_Sim *es,IVP_U_V
     IVP_U_Float_Hesse surface_hesse_ws;
     IVP_U_Float_Point abs_speed_of_current_ws;
 
+	// UNDONE: This is a fast path that does no simulation of floating for an object
+	// UNDONE: Add a fast path for objects whose volume is closely approximated by an OBB and
+	// UNDONE: use that for a buoyancy volume
+    IVP_Template_Buoyancy *temp_buoyancy = attacher_buoyancy->get_parameters_per_core( core );
+	if ( temp_buoyancy->medium_density == 0.0f )
+		return;
+
     //calc the surface of the medium the current core (perhaps) lies in
     attacher_buoyancy->liquid_surface_descriptor->calc_liquid_surface( environment, core, &surface_hesse_ws, &abs_speed_of_current_ws );
 
@@ -422,8 +429,6 @@ void IVP_Controller_Buoyancy::do_simulation_controller(IVP_Event_Sim *es,IVP_U_V
     IVP_U_Float_Point rel_speed_of_current_ws;
     rel_speed_of_current_ws.subtract(&resulting_speed_of_current_ws, &core->speed);
 
-    IVP_Template_Buoyancy *temp_buoyancy = attacher_buoyancy->get_parameters_per_core( core);
-    
     /*** calc buoyancy and dampening for every object in the core ***/
 
     int nr_of_objects = core->objects.len();
@@ -454,7 +459,6 @@ void IVP_Controller_Buoyancy::do_simulation_controller(IVP_Event_Sim *es,IVP_U_V
 
 	//create new input vector and use the provided weights
 	IVP_Buoyancy_Input weighted_b_input;
-	IVP_MI_Vector *weighted_new_input = (IVP_MI_Vector *)&weighted_b_input;
 	weighted_b_input.rel_speed_of_current_os.set_multiple(&rel_speed_of_current_os, temp_buoyancy->mi_weights.weight_current_speed);
 	weighted_b_input.surface_os.set_multiple(&surface_os, temp_buoyancy->mi_weights.weight_surface);
 	weighted_b_input.surface_os.hesse_val = surface_os.hesse_val * temp_buoyancy->mi_weights.weight_surface;
@@ -462,9 +466,10 @@ void IVP_Controller_Buoyancy::do_simulation_controller(IVP_Event_Sim *es,IVP_U_V
 
 	//reserve memory on the stack for the new solutions
 	IVP_Buoyancy_Output b_output;
-	IVP_MI_Vector *solution_values = (IVP_MI_Vector *)&b_output;
 	
 #if !defined(IVP_NO_MD_INTERPOLATION)
+	IVP_MI_Vector *solution_values = (IVP_MI_Vector *)&b_output;
+	IVP_MI_Vector *weighted_new_input = (IVP_MI_Vector *)&weighted_b_input;
 	//check if interpolation should be used or not
 	if (temp_buoyancy->use_interpolation) {   //use interpolation
 	    IVP_RETURN_TYPE result;

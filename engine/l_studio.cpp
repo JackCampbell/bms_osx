@@ -1397,8 +1397,8 @@ void CModelRender::StudioSetupLighting( const DrawModelState_t &state, const Vec
 
 #ifndef SWDS
 	ITexture *pEnvCubemapTexture = NULL;
+	Vector vecEnvCubemapOrigin( -32768.0f, -32768.0f, -32768.0f );
 	LightingState_t lightingState;
-
 	Vector pSaveLightPos[MAXLOCALLIGHTS];
 
 	Vector *pDebugLightingOrigin = NULL;
@@ -1452,12 +1452,12 @@ void CModelRender::StudioSetupLighting( const DrawModelState_t &state, const Vec
 				// We already have the static part baked into a color mesh, so just get the dynamic stuff.
 				if ( StaticLightCacheAffectedByDynamicLight( *pLightcache ) )
 				{
-					pLightingState = LightcacheGetStatic( *pLightcache, &pEnvCubemapTexture );
+					pLightingState = LightcacheGetStatic( *pLightcache, &pEnvCubemapTexture, &vecEnvCubemapOrigin );
 					Assert( lightingState.numlights >= 0 && lightingState.numlights <= MAXLOCALLIGHTS );
 				}
 				else
 				{
-					pLightingState = LightcacheGetStatic( *pLightcache, &pEnvCubemapTexture, LIGHTCACHEFLAGS_DYNAMIC | LIGHTCACHEFLAGS_LIGHTSTYLE );
+					pLightingState = LightcacheGetStatic( *pLightcache, &pEnvCubemapTexture, &vecEnvCubemapOrigin, LIGHTCACHEFLAGS_DYNAMIC | LIGHTCACHEFLAGS_LIGHTSTYLE );
 					Assert( lightingState.numlights >= 0 && lightingState.numlights <= MAXLOCALLIGHTS );
 				}
 				lightingState = *pLightingState;
@@ -1480,7 +1480,7 @@ void CModelRender::StudioSetupLighting( const DrawModelState_t &state, const Vec
 
 		if ( !bStaticLighting )
 		{
-			lightingState = *(LightcacheGetStatic( *pLightcache, &pEnvCubemapTexture ));
+			lightingState = *(LightcacheGetStatic( *pLightcache, &pEnvCubemapTexture, &vecEnvCubemapOrigin ));
 			Assert( lightingState.numlights >= 0 && lightingState.numlights <= MAXLOCALLIGHTS );
 		}
 
@@ -1507,7 +1507,7 @@ void CModelRender::StudioSetupLighting( const DrawModelState_t &state, const Vec
 		if ( bStaticLighting )
 		{
 			LightcacheGetDynamic_Stats stats;
-			pEnvCubemapTexture = LightcacheGetDynamic( vLightingOrigin, lightingState, 
+			pEnvCubemapTexture = LightcacheGetDynamic( vLightingOrigin, lightingState, &vecEnvCubemapOrigin,
 				stats, LIGHTCACHEFLAGS_DYNAMIC | LIGHTCACHEFLAGS_LIGHTSTYLE );
 			Assert( lightingState.numlights >= 0 && lightingState.numlights <= MAXLOCALLIGHTS );
 
@@ -1544,7 +1544,7 @@ void CModelRender::StudioSetupLighting( const DrawModelState_t &state, const Vec
 				}
 			}
 	
-			pEnvCubemapTexture = LightcacheGetDynamic( vLightingOrigin, lightingState, stats, 
+			pEnvCubemapTexture = LightcacheGetDynamic( vLightingOrigin, lightingState, &vecEnvCubemapOrigin, stats, 
 				LIGHTCACHEFLAGS_STATIC|LIGHTCACHEFLAGS_DYNAMIC|LIGHTCACHEFLAGS_LIGHTSTYLE|LIGHTCACHEFLAGS_ALLOWFAST, bDebugModel );
 
 			Assert( lightingState.numlights >= 0 && lightingState.numlights <= MAXLOCALLIGHTS );
@@ -1564,7 +1564,7 @@ void CModelRender::StudioSetupLighting( const DrawModelState_t &state, const Vec
 		{
 			// Only do this on dx8/dx9.
 			LightcacheGetDynamic_Stats stats;
-			LightcacheGetDynamic( vLightingOrigin, lightingDecalState, stats,
+			LightcacheGetDynamic( vLightingOrigin, lightingDecalState, NULL, stats,
 				LIGHTCACHEFLAGS_STATIC|LIGHTCACHEFLAGS_DYNAMIC|LIGHTCACHEFLAGS_LIGHTSTYLE|LIGHTCACHEFLAGS_ALLOWFAST );
 
 			Assert( lightingDecalState.numlights >= 0 && lightingDecalState.numlights <= MAXLOCALLIGHTS);
@@ -1600,7 +1600,7 @@ void CModelRender::StudioSetupLighting( const DrawModelState_t &state, const Vec
 
 	if ( bNeedsEnvCubemap && pEnvCubemapTexture )
 	{
-		pRenderContext->BindLocalCubemap( pEnvCubemapTexture, vec3_origin );
+		pRenderContext->BindLocalCubemap( pEnvCubemapTexture, vecEnvCubemapOrigin );
 	}
 
 	if ( g_pMaterialSystemConfig->nFullbright == 1 )
@@ -1728,13 +1728,13 @@ void CModelRender::StudioSetupLighting( const DrawModelState_t &state, const Vec
 //-----------------------------------------------------------------------------
 
 // FIXME: a duplicate of what's in CEngineTool::GetLightingConditions
-int GetLightingConditions( const Vector &vecLightingOrigin, Vector *pColors, int nMaxLocalLights, LightDesc_t *pLocalLights, ITexture *&pEnvCubemapTexture )
+int GetLightingConditions( const Vector &vecLightingOrigin, Vector *pColors, int nMaxLocalLights, LightDesc_t *pLocalLights, ITexture *&pEnvCubemapTexture, Vector *pEnvCubemapOrigin )
 {
 #ifndef SWDS
 	LightcacheGetDynamic_Stats stats;
 	LightingState_t state;
 	pEnvCubemapTexture = NULL;
-	pEnvCubemapTexture = LightcacheGetDynamic( vecLightingOrigin, state, stats );
+	pEnvCubemapTexture = LightcacheGetDynamic( vecLightingOrigin, state, pEnvCubemapOrigin, stats );
 	Assert( state.numlights >= 0 && state.numlights <= MAXLOCALLIGHTS );
 	memcpy( pColors, state.r_boxcolor, sizeof(state.r_boxcolor) );
 
@@ -1770,7 +1770,8 @@ void CModelRender::SetupLighting( const Vector &vecCenter )
 	Vector4D vecAmbient4D[6];
 	LightDesc_t desc[2];
 	ITexture *pEnvCubemapTexture = NULL;
-	int nLightCount = GetLightingConditions( vecCenter, vecAmbient, 2, desc, pEnvCubemapTexture );
+	Vector vecEnvCubemapOrigin( -32768.0f, -32768.0f, -32768.0f );
+	int nLightCount = GetLightingConditions( vecCenter, vecAmbient, 2, desc, pEnvCubemapTexture, &vecEnvCubemapOrigin );
 	int nMaxLights = g_pMaterialSystemHardwareConfig->MaxNumLights();
 	if( nLightCount > nMaxLights )
 	{
@@ -1788,7 +1789,7 @@ void CModelRender::SetupLighting( const Vector &vecCenter )
 
 	if ( pEnvCubemapTexture )
 	{
-		pRenderContext->BindLocalCubemap( pEnvCubemapTexture, vec3_origin );
+		pRenderContext->BindLocalCubemap( pEnvCubemapTexture, vecEnvCubemapOrigin );
 	}
 
 	for( i = 0; i < nLightCount; i++ )
@@ -2717,6 +2718,7 @@ struct robject_t
 	short				skin;
 	short				lightIndex;
 	short				pad0;
+	Vector				vecEnvCubemapOrigin;
 };
 
 struct rmodel_t
@@ -2844,6 +2846,7 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
 			obj.lod = 0;
 			obj.pColorMeshes = NULL;
 			obj.pEnvCubeMap = NULL;
+			obj.vecEnvCubemapOrigin.Init( -32768.0f, -32768.0f, -32768.0f );
 			obj.lightIndex = -1;
 			obj.pLightingOrigin = pProps[i].pLightingOrigin;
 			objectList.InsertNoSort(obj);
@@ -2982,6 +2985,7 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
 				// See if we're using static lighting
 				LightCacheHandle_t* pLightCache = NULL;
 				ITexture *pEnvCubemapTexture = NULL;
+				Vector vecEnvCubemapOrigin( -32768.0f, -32768.0f, -32768.0f );
 				if ( obj.instance != MODEL_INSTANCE_INVALID )
 				{
 					if ( ( m_ModelInstances[obj.instance].m_nFlags & MODEL_INSTANCE_HAS_STATIC_LIGHTING ) && m_ModelInstances[obj.instance].m_LightCacheHandle )
@@ -2999,12 +3003,12 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
 					// We already have the static part baked into a color mesh, so just get the dynamic stuff.
 					if ( !bStaticLighting || StaticLightCacheAffectedByDynamicLight( *pLightCache ) )
 					{
-						pState = LightcacheGetStatic( *pLightCache, &pEnvCubemapTexture, LIGHTCACHEFLAGS_STATIC | LIGHTCACHEFLAGS_DYNAMIC | LIGHTCACHEFLAGS_LIGHTSTYLE );
+						pState = LightcacheGetStatic( *pLightCache, &pEnvCubemapTexture, &vecEnvCubemapOrigin, LIGHTCACHEFLAGS_STATIC | LIGHTCACHEFLAGS_DYNAMIC | LIGHTCACHEFLAGS_LIGHTSTYLE );
 						Assert( pState->numlights >= 0 && pState->numlights <= MAXLOCALLIGHTS );
 					}
 					else
 					{
-						pState = LightcacheGetStatic( *pLightCache, &pEnvCubemapTexture, LIGHTCACHEFLAGS_DYNAMIC | LIGHTCACHEFLAGS_LIGHTSTYLE );
+						pState = LightcacheGetStatic( *pLightCache, &pEnvCubemapTexture, &vecEnvCubemapOrigin, LIGHTCACHEFLAGS_DYNAMIC | LIGHTCACHEFLAGS_LIGHTSTYLE );
 						Assert( pState->numlights >= 0 && pState->numlights <= MAXLOCALLIGHTS );
 					}
 					if ( bHasDecals )
@@ -3024,7 +3028,7 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
 					int lightCacheFlags = bStaticLighting ? (LIGHTCACHEFLAGS_DYNAMIC | LIGHTCACHEFLAGS_LIGHTSTYLE)
 						: (LIGHTCACHEFLAGS_STATIC|LIGHTCACHEFLAGS_DYNAMIC|LIGHTCACHEFLAGS_LIGHTSTYLE|LIGHTCACHEFLAGS_ALLOWFAST);
 					LightcacheGetDynamic_Stats stats;
-					pEnvCubemapTexture = LightcacheGetDynamic( vLightingOrigin, lightingState, 
+					pEnvCubemapTexture = LightcacheGetDynamic( vLightingOrigin, lightingState, &vecEnvCubemapOrigin,
 						stats, lightCacheFlags, false );
 					Assert( lightingState.numlights >= 0 && lightingState.numlights <= MAXLOCALLIGHTS );
 					pState = &lightingState;
@@ -3032,7 +3036,7 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
 					if ( bHasDecals )
 					{
 						LightcacheGetDynamic_Stats tempStats;
-						LightcacheGetDynamic( vLightingOrigin, *pDecalLightState, tempStats,
+						LightcacheGetDynamic( vLightingOrigin, *pDecalLightState, NULL, tempStats,
 							LIGHTCACHEFLAGS_STATIC|LIGHTCACHEFLAGS_DYNAMIC|LIGHTCACHEFLAGS_LIGHTSTYLE|LIGHTCACHEFLAGS_ALLOWFAST );
 					}
 				}
@@ -3040,6 +3044,7 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
 				if ( bNeedsEnvCubemap && pEnvCubemapTexture )
 				{
 					obj.pEnvCubeMap = pEnvCubemapTexture;
+					obj.vecEnvCubemapOrigin = vecEnvCubemapOrigin;
 				}
 
 				if ( bVertexLit )
@@ -3088,7 +3093,7 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
 		rmodel_t &model = modelList[obj.modelIndex];
 		if ( obj.pEnvCubeMap )
 		{
-			pRenderContext->BindLocalCubemap( obj.pEnvCubeMap, vec3_origin );
+			pRenderContext->BindLocalCubemap( obj.pEnvCubeMap, obj.vecEnvCubemapOrigin );
 		}
 
 		info.m_pStudioHdr = model.pStudioHdr;
@@ -3113,7 +3118,7 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
 
 			if ( obj.pEnvCubeMap )
 			{
-				pRenderContext->BindLocalCubemap( obj.pEnvCubeMap, vec3_origin );
+				pRenderContext->BindLocalCubemap( obj.pEnvCubeMap, obj.vecEnvCubemapOrigin );
 			}
 
 			LightingState_t *pState = &lightStates[obj.lightIndex];
@@ -4150,7 +4155,7 @@ bool CModelRender::UpdateStaticPropColorData( IHandleEntity *pProp, ModelInstanc
 	LightingState_t lightingState;
 	if ( (inst.m_nFlags & MODEL_INSTANCE_HAS_STATIC_LIGHTING) && inst.m_LightCacheHandle )
 	{
-		lightingState = *(LightcacheGetStatic( inst.m_LightCacheHandle, NULL, lightCacheFlags ));
+		lightingState = *(LightcacheGetStatic( inst.m_LightCacheHandle, NULL, NULL, lightCacheFlags ));
 	}
 	else
 	{
@@ -4158,7 +4163,7 @@ bool CModelRender::UpdateStaticPropColorData( IHandleEntity *pProp, ModelInstanc
 		Vector entOrigin;
 		R_ComputeLightingOrigin( inst.m_pRenderable, pStudioHdr, matrix, entOrigin );
 		LightcacheGetDynamic_Stats stats;
-		LightcacheGetDynamic( entOrigin, lightingState, stats, lightCacheFlags );
+		LightcacheGetDynamic( entOrigin, lightingState, NULL, stats, lightCacheFlags );
 	}
 
 	// See if the studiohdr wants to use constant directional light, ie
@@ -4363,7 +4368,7 @@ ModelInstanceHandle_t CModelRender::CreateInstance( IClientRenderable *pRenderab
 		else
 			if ( r_decalstaticprops.GetBool() && instance.m_LightCacheHandle )
 			{
-				instance.m_AmbientLightingState = *(LightcacheGetStatic( *pCache, NULL, LIGHTCACHEFLAGS_STATIC ));
+				instance.m_AmbientLightingState = *(LightcacheGetStatic( *pCache, NULL, NULL, LIGHTCACHEFLAGS_STATIC ));
 			}
 	}
 	
@@ -4459,7 +4464,7 @@ bool CModelRender::RecomputeStaticLighting( ModelInstanceHandle_t handle )
 
 		if ( r_decalstaticprops.GetBool() && instance.m_LightCacheHandle )
 		{
-			instance.m_AmbientLightingState = *(LightcacheGetStatic( instance.m_LightCacheHandle, NULL, LIGHTCACHEFLAGS_STATIC ));
+			instance.m_AmbientLightingState = *(LightcacheGetStatic( instance.m_LightCacheHandle, NULL, NULL, LIGHTCACHEFLAGS_STATIC ));
 		}
 
 		return UpdateStaticPropColorData( instance.m_pRenderable->GetIClientUnknown(), handle );

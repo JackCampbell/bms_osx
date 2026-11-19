@@ -51,6 +51,7 @@ BEGIN_VS_SHADER( EyeRefract_dx9, "Help for Eyes" )
 		SHADER_PARAM( EMISSIVEBLENDTEXTURE, SHADER_PARAM_TYPE_TEXTURE, "", "self-illumination map" )
 		SHADER_PARAM( EMISSIVEBLENDTINT, SHADER_PARAM_TYPE_COLOR, "[1 1 1]", "Self-illumination tint" )
 		SHADER_PARAM( EMISSIVEBLENDFLOWTEXTURE, SHADER_PARAM_TYPE_TEXTURE, "", "flow map" )
+		SHADER_PARAM( WARPINDEX_DIFF, SHADER_PARAM_TYPE_INTEGER, "0", "WARPINDEX_DIFF" )
 	END_SHADER_PARAMS
 
 	void SetupVarsEyeRefract( Eye_Refract_Vars_t &info )
@@ -76,6 +77,7 @@ BEGIN_VS_SHADER( EyeRefract_dx9, "Help for Eyes" )
 		info.m_nAmbientOcclColor = AMBIENTOCCLCOLOR;
 		info.m_nEyeballRadius = EYEBALLRADIUS;
 		info.m_nDiffuseWarpTexture = LIGHTWARPTEXTURE;
+		info.m_nWarpIndexDiff = WARPINDEX_DIFF;
 	}
 
 	// Cloak Pass
@@ -158,11 +160,6 @@ BEGIN_VS_SHADER( EyeRefract_dx9, "Help for Eyes" )
 
 	SHADER_FALLBACK
 	{
-		if ( g_pHardwareConfig->GetDXSupportLevel() < 90 )
-		{
-			return "Eyes_dx8";
-		}
-
 		return 0;
 	}
 

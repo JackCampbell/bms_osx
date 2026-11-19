@@ -26,7 +26,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=${SRC:-$(cd "$HERE/../../../.." && pwd)}
 D=${STANDINS:-/Volumes/Expansion/mac-ports/blackmesa-work/build/standins}
-IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0}
+IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0}
 SDK=/Volumes/Storage/sco/source-sdk-2013
 SDKREV=0d8dceea
 RETAIL=/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin

@@ -46,6 +46,8 @@ public:
 	Vector  m_firePosition;
 
 	float	m_flStartFrame;
+
+	COutputEvent m_OnTouchedByPlayer;
 };
 
 #endif // ENVLASER_H

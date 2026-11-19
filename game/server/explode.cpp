@@ -126,6 +126,7 @@ public:
 	// passed along to the RadiusDamage call
 	int m_iClassIgnore;
 	EHANDLE m_hEntityIgnore;
+	string_t m_strEntityNameToIgnore;
 
 };
 
@@ -143,7 +144,8 @@ BEGIN_DATADESC( CEnvExplosion )
 	DEFINE_FIELD( m_iCustomDamageType, FIELD_INTEGER ),
 
 	DEFINE_FIELD( m_iClassIgnore, FIELD_INTEGER ),
-	DEFINE_KEYFIELD( m_hEntityIgnore, FIELD_EHANDLE, "ignoredEntity" ),
+	DEFINE_FIELD( m_hEntityIgnore, FIELD_EHANDLE ),
+	DEFINE_KEYFIELD( m_strEntityNameToIgnore, FIELD_STRING, "ignoredEntity" ),
 
 	// Function Pointers
 	DEFINE_THINKFUNC( Smoke ),
@@ -345,7 +347,13 @@ void CEnvExplosion::InputExplode( inputdata_t &inputdata )
 			info.SetDamageForce( Vector( m_flDamageForce, 0, 0 ) );
 		}
 
-		RadiusDamage( info, GetAbsOrigin(), iRadius, m_iClassIgnore, m_hEntityIgnore.Get() );
+		CBaseEntity *pEntityIgnore = m_hEntityIgnore.Get();
+		if ( !pEntityIgnore )
+		{
+			pEntityIgnore = ( m_strEntityNameToIgnore != NULL_STRING ) ? gEntList.FindEntityByName( NULL, m_strEntityNameToIgnore, this ) : NULL;
+		}
+
+		RadiusDamage( info, GetAbsOrigin(), iRadius, m_iClassIgnore, pEntityIgnore );
 	}
 
 	SetThink( &CEnvExplosion::Smoke );

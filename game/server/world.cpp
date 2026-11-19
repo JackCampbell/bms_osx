@@ -375,6 +375,7 @@ BEGIN_DATADESC( CWorld )
 	DEFINE_FIELD( m_flWaveHeight, FIELD_FLOAT ),
 
 	// keyvalues are parsed from map, but not saved/loaded
+	DEFINE_KEYFIELD( m_iszUnderWaterParticle, FIELD_STRING, "underwaterparticle" ),
 	DEFINE_KEYFIELD( m_iszChapterTitle, FIELD_STRING, "chaptertitle" ),
 	DEFINE_KEYFIELD( m_bStartDark,		FIELD_BOOLEAN, "startdark" ),
 	DEFINE_KEYFIELD( m_bDisplayTitle,	FIELD_BOOLEAN, "gametitle" ),
@@ -397,6 +398,7 @@ END_DATADESC()
 
 // SendTable stuff.
 IMPLEMENT_SERVERCLASS_ST(CWorld, DT_WORLD)
+	SendPropStringT (SENDINFO(m_iszUnderWaterParticle) ),
 	SendPropFloat	(SENDINFO(m_flWaveHeight), 8, SPROP_ROUNDUP,	0.0f,	8.0f),
 	SendPropVector	(SENDINFO(m_WorldMins),	-1,	SPROP_COORD),
 	SendPropVector	(SENDINFO(m_WorldMaxs),	-1,	SPROP_COORD),

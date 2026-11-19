@@ -42,6 +42,9 @@ public:
 	void InitGib( CBaseEntity *pVictim, float fMaxVelocity, float fMinVelocity );
 	void BounceGibTouch ( CBaseEntity *pOther );
 	void StickyGibTouch ( CBaseEntity *pOther );
+	void ExplodeGibTouch( CBaseEntity *pOther );
+	void SetupExplodeTouch( float flDamage, float flRadius, const char *pszSound );
+	void DoGibEffects( void );
 	void WaitTillLand( void );
 	void DieThink( void );
 	void LimitVelocity( void );
@@ -93,6 +96,10 @@ public:
 
 	CHandle<CBasePlayer>	m_hPhysicsAttacker;
 	float					m_flLastPhysicsInfluenceTime;
+
+	float		m_flExplodeDamage;
+	float		m_flExplodeRadius;
+	const char	*m_pszExplodeSound;
 
 private:
 	// A little piece of duplicated code

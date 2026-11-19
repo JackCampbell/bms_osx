@@ -31,3 +31,18 @@ public:
 	}
 };
 #define shaderDynamicTest_hdrselectrange_ps20 0
+static const ShaderComboSemantics_t HDRSelectRange_ps20_combos =
+{
+	"HDRSelectRange_ps20", NULL, 0, NULL, 0 
+};
+
+class ConstructMe_HDRSelectRange_ps20
+{
+public:
+	ConstructMe_HDRSelectRange_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &HDRSelectRange_ps20_combos );
+	}
+};
+
+static ConstructMe_HDRSelectRange_ps20 s_ConstructMe_HDRSelectRange_ps20;

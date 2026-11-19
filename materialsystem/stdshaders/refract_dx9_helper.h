@@ -51,6 +51,9 @@ struct Refract_DX9_Vars_t
 	int m_nMasked;
 	int m_nVertexColorModulate;
 	int m_nForceAlphaWrite;
+	int m_nEnvmapParallaxOrigin;
+	int m_nEnvmapParallaxBoxMin;
+	int m_nEnvmapParallaxBoxMax;
 };
 
 void InitParamsRefract_DX9( CBaseVSShader *pShader, IMaterialVar** params, const char *pMaterialName, 

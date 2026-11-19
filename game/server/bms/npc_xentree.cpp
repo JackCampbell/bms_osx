@@ -1,0 +1,662 @@
+//========= Copyright Crowbar Collective, All rights reserved. ============//
+//
+// Purpose: Xen hacker tree. Swipes at enemies in reach, retracts when hurt.
+//
+//=============================================================================//
+
+#include "cbase.h"
+#include "ai_default.h"
+#include "ai_task.h"
+#include "ai_schedule.h"
+#include "ai_basenpc.h"
+#include "npcevent.h"
+#include "activitylist.h"
+#include "eventlist.h"
+#include "studio.h"
+#include "bone_setup.h"
+#include "physics_bone_follower.h"
+#include "props.h"
+#include "vstdlib/random.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+#define XENTREE_MODEL	"models/props_xen/foliage/hacker_tree.mdl"
+
+extern ConVar sk_weapon_tau_beam_charged_dmg;
+
+ConVar sk_xen_tree_damage( "sk_xen_tree_damage", "20", FCVAR_REPLICATED );
+ConVar sk_xen_tree_detect_rad( "sk_xen_tree_detect_rad", "400", FCVAR_REPLICATED );
+ConVar sk_xen_tree_attack_rad( "sk_xen_tree_attack_rad", "128", FCVAR_REPLICATED );
+ConVar sk_xen_tree_attack_delay( "sk_xen_tree_attack_delay", "0.5", FCVAR_REPLICATED );
+ConVar sk_xen_tree_sleep_time( "sk_xen_tree_sleep_time", "10.0", FCVAR_REPLICATED );
+ConVar sk_xen_tree_hp( "sk_xen_tree_hp", "25", FCVAR_REPLICATED );
+
+Activity ACT_HACKER_IDLE_1;
+Activity ACT_HACKER_IDLE_2;
+Activity ACT_HACKER_IDLE_3;
+Activity ACT_HACKER_MELEE_1;
+Activity ACT_HACKER_MELEE_2;
+Activity ACT_HACKER_MELEE_3;
+Activity ACT_HACKER_FLINCH_1;
+Activity ACT_HACKER_FLINCH_2;
+Activity ACT_HACKER_FLINCH_3;
+Activity ACT_HACKER_IDLE_TO_RETRACT_1;
+Activity ACT_HACKER_IDLE_TO_RETRACT_2;
+Activity ACT_HACKER_IDLE_TO_RETRACT_3;
+Activity ACT_HACKER_RETRACT_TO_IDLE_1;
+Activity ACT_HACKER_RETRACT_TO_IDLE_2;
+Activity ACT_HACKER_RETRACT_TO_IDLE_3;
+Activity ACT_HACKER_RETRACT_IDLE_1;
+Activity ACT_HACKER_RETRACT_IDLE_2;
+Activity ACT_HACKER_RETRACT_IDLE_3;
+Activity ACT_HACKER_ANNOYED_1;
+Activity ACT_HACKER_ANNOYED_2;
+Activity ACT_HACKER_ANNOYED_3;
+Activity ACT_HACKER_DEATH_1;
+Activity ACT_HACKER_DEATH_2;
+Activity ACT_HACKER_DEATH_3;
+
+int AE_HACKER_MELEE;
+int AE_HACKER_FLINCH_OVER;
+
+enum
+{
+	TASK_HACKTREE_PLAY_IDLE = LAST_SHARED_TASK,
+	TASK_HACKTREE_PLAY_ATTACK,
+	TASK_HACKTREE_PLAY_FLINCH,
+	TASK_HACKTREE_PLAY_IDLE_TO_RETRACT,
+	TASK_HACKTREE_PLAY_RETRACT_TO_IDLE,
+	TASK_HACKTREE_PLAY_RETRACT,
+	TASK_HACKTREE_PLAY_ANNOYED,
+	TASK_HACKTREE_WAIT_RETRACT,
+	TASK_HACKTREE_COME_OUT_OF_RETRACT,
+};
+
+enum
+{
+	COND_HACKTREE_RETRACT_STATE = LAST_SHARED_CONDITION,
+};
+
+enum
+{
+	SCHED_HACKTREE_IDLE = LAST_SHARED_SCHEDULE,
+	SCHED_HACKTREE_ATTACK,
+	SCHED_HACKTREE_FLINCH,
+	SCHED_HACKTREE_IDLE_TO_RETRACT,
+	SCHED_HACKTREE_RETRACT_TO_IDLE,
+	SCHED_HACKTREE_RETRACT,
+	SCHED_HACKTREE_ANNOYED,
+};
+
+enum
+{
+	HACKTREE_STATE_IDLE = 0,
+	HACKTREE_STATE_RETRACTING,
+	HACKTREE_STATE_RETRACTED,
+	HACKTREE_STATE_COMING_OUT,
+};
+
+#define HACKTREE_ACTIVITY( name ) \
+	Activity Get##name##Activity( void ) \
+	{ \
+		switch ( m_iActivityVariation ) \
+		{ \
+		case 0:	return ACT_HACKER_##name##_1; \
+		case 1:	return ACT_HACKER_##name##_2; \
+		case 2:	return ACT_HACKER_##name##_3; \
+		} \
+		return ACT_HACKER_##name##_1; \
+	}
+
+//=============================================================================
+class CNPCXenTree : public CAI_BaseNPC
+{
+	DECLARE_CLASS( CNPCXenTree, CAI_BaseNPC );
+	DECLARE_DATADESC();
+	DEFINE_CUSTOM_AI;
+
+public:
+	CNPCXenTree() :
+		m_iActivityVariation( RandomInt( 0, 2 ) ),
+		m_bGib( false )
+	{
+		m_flAttackYaw = 0;
+	}
+
+	virtual void	Spawn( void );
+	virtual void	Precache( void );
+	virtual void	Think( void );
+	virtual Class_T	Classify( void );
+	virtual void	Event_Killed( const CTakeDamageInfo &info );
+	virtual void	UpdateOnRemove( void );
+	virtual bool	CreateVPhysics( void );
+	virtual bool	CanBecomeRagdoll( void );
+	virtual void	HandleAnimEvent( animevent_t *pEvent );
+	virtual void	PopulatePoseParameters( void );
+	virtual int		OnTakeDamage_Alive( const CTakeDamageInfo &info );
+	virtual Activity GetDeathActivity( void );
+	virtual bool	ShouldGib( const CTakeDamageInfo &info );
+	virtual void	RunAI( void );
+	virtual void	GatherConditions( void );
+	virtual int		SelectSchedule( void );
+	virtual void	StartTask( const Task_t *pTask );
+	virtual void	RunTask( const Task_t *pTask );
+	virtual bool	QueryHearSound( CSound *pSound );
+	virtual int		MeleeAttack1Conditions( float flDot, float flDist );
+
+private:
+	HACKTREE_ACTIVITY( IDLE )
+	HACKTREE_ACTIVITY( MELEE )
+	HACKTREE_ACTIVITY( FLINCH )
+	HACKTREE_ACTIVITY( IDLE_TO_RETRACT )
+	HACKTREE_ACTIVITY( RETRACT_TO_IDLE )
+	HACKTREE_ACTIVITY( RETRACT_IDLE )
+	HACKTREE_ACTIVITY( ANNOYED )
+
+	int				m_iActivityVariation;
+	int				m_iPoseAim;
+	float			m_flWakeTime;
+	bool			m_bGib;
+	int				m_iRetractState;
+	float			m_flAttackYaw;
+	CBoneFollowerManager m_BoneFollowerManager;
+};
+
+LINK_ENTITY_TO_CLASS( npc_xentree, CNPCXenTree );
+
+BEGIN_DATADESC( CNPCXenTree )
+	DEFINE_EMBEDDED( m_BoneFollowerManager ),
+END_DATADESC()
+
+//-----------------------------------------------------------------------------
+void CNPCXenTree::Precache( void )
+{
+	PropBreakablePrecacheAll( MAKE_STRING( XENTREE_MODEL ) );
+	PrecacheModel( XENTREE_MODEL );
+
+	BaseClass::Precache();
+}
+
+//-----------------------------------------------------------------------------
+void CNPCXenTree::Spawn( void )
+{
+	PropBreakablePrecacheAll( MAKE_STRING( XENTREE_MODEL ) );
+	PrecacheModel( XENTREE_MODEL );
+	BaseClass::Precache();
+
+	SetDistLook( sk_xen_tree_detect_rad.GetFloat() );
+	m_flFieldOfView = -1.0f;
+
+	BaseClass::Spawn();
+
+	SetModel( XENTREE_MODEL );
+
+	CapabilitiesClear();
+	ClearAllSchedules();
+	CapabilitiesAdd( bits_CAP_INNATE_MELEE_ATTACK1 );
+
+	SetHealth( sk_xen_tree_hp.GetFloat() );
+	m_takedamage = DAMAGE_NO;
+
+	NPCInit();
+
+	SetHullSizeNormal();
+	SetSize( Vector( -32, -32, -128 ), Vector( 32, 32, 128 ) );
+
+	CollisionProp()->SetSolid( SOLID_VPHYSICS );
+	SetBoneCacheFlags( BCF_NO_ANIMATION_SKIP );
+	AddSolidFlags( FSOLID_NOT_STANDABLE | FSOLID_CUSTOMRAYTEST | FSOLID_CUSTOMBOXTEST );
+	SetMoveType( MOVETYPE_NONE );
+	SetCollisionGroup( COLLISION_GROUP_NONE );
+	SetBloodColor( BLOOD_COLOR_YELLOW );
+	SetEffects( EF_NOSHADOW );
+
+	SetActivity( GetIDLEActivity() );
+
+	m_flNextAttack = gpGlobals->curtime;
+	m_flWakeTime = 0;
+	ClearCondition( COND_HACKTREE_RETRACT_STATE );
+	m_iRetractState = HACKTREE_STATE_IDLE;
+}
+
+//-----------------------------------------------------------------------------
+bool CNPCXenTree::CreateVPhysics( void )
+{
+	if ( !m_BoneFollowerManager.GetNumBoneFollowers() )
+	{
+		const char *pBoneNames[MAXSTUDIOBONES];
+
+		int i;
+		for ( i = 0; i < GetModelPtr()->numbones(); i++ )
+		{
+			pBoneNames[i] = GetModelPtr()->pBone( i )->pszName();
+		}
+
+		m_BoneFollowerManager.InitBoneFollowers( this, GetModelPtr()->numbones(), pBoneNames );
+	}
+
+	return true;
+}
+
+//-----------------------------------------------------------------------------
+void CNPCXenTree::UpdateOnRemove( void )
+{
+	m_BoneFollowerManager.DestroyBoneFollowers();
+
+	BaseClass::UpdateOnRemove();
+}
+
+//-----------------------------------------------------------------------------
+void CNPCXenTree::RunAI( void )
+{
+	m_BoneFollowerManager.UpdateBoneFollowers( this );
+
+	BaseClass::RunAI();
+}
+
+//-----------------------------------------------------------------------------
+void CNPCXenTree::PopulatePoseParameters( void )
+{
+	m_iPoseAim = LookupPoseParameter( GetModelPtr(), "hackertree_aim" );
+
+	BaseClass::PopulatePoseParameters();
+}
+
+//-----------------------------------------------------------------------------
+void CNPCXenTree::Think( void )
+{
+	float flPose = Studio_GetPoseParameter( GetModelPtr(), m_iPoseAim, GetPoseParameter( m_iPoseAim ) );
+	if ( fabs( m_iPoseAim - flPose ) > 0.006f )
+	{
+		SetPoseParameter( GetModelPtr(), m_iPoseAim, Approach( m_flAttackYaw, GetPoseParameter( m_iPoseAim ), 5.0f ) );
+	}
+
+	BaseClass::Think();
+}
+
+//-----------------------------------------------------------------------------
+Class_T CNPCXenTree::Classify( void )
+{
+	return CLASS_ALIEN_MONSTER;
+}
+
+//-----------------------------------------------------------------------------
+Activity CNPCXenTree::GetDeathActivity( void )
+{
+	switch ( m_iActivityVariation )
+	{
+	case 0:		return ACT_HACKER_DEATH_1;
+	case 1:		return ACT_HACKER_DEATH_2;
+	case 2:		return ACT_HACKER_DEATH_3;
+	}
+
+	return ACT_HACKER_DEATH_1;
+}
+
+//-----------------------------------------------------------------------------
+bool CNPCXenTree::ShouldGib( const CTakeDamageInfo &info )
+{
+	return m_bGib;
+}
+
+//-----------------------------------------------------------------------------
+bool CNPCXenTree::CanBecomeRagdoll( void )
+{
+	return m_bGib;
+}
+
+//-----------------------------------------------------------------------------
+bool CNPCXenTree::QueryHearSound( CSound *pSound )
+{
+	return false;
+}
+
+//-----------------------------------------------------------------------------
+void CNPCXenTree::GatherConditions( void )
+{
+	BaseClass::GatherConditions();
+}
+
+//-----------------------------------------------------------------------------
+int CNPCXenTree::MeleeAttack1Conditions( float flDot, float flDist )
+{
+	int iCondition = COND_NONE;
+
+	if ( m_iRetractState == HACKTREE_STATE_IDLE && gpGlobals->curtime > m_flNextAttack )
+	{
+		if ( flDist <= sk_xen_tree_attack_rad.GetFloat() && flDot >= 0.1f )
+			iCondition = COND_CAN_MELEE_ATTACK1;
+	}
+
+	return iCondition;
+}
+
+//-----------------------------------------------------------------------------
+int CNPCXenTree::SelectSchedule( void )
+{
+	if ( m_iRetractState == HACKTREE_STATE_RETRACTING )
+		return SCHED_HACKTREE_IDLE_TO_RETRACT;
+
+	if ( m_iRetractState == HACKTREE_STATE_RETRACTED )
+		return SCHED_HACKTREE_RETRACT;
+
+	if ( m_iRetractState == HACKTREE_STATE_COMING_OUT )
+		return SCHED_HACKTREE_RETRACT_TO_IDLE;
+
+	if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
+		return SCHED_HACKTREE_ATTACK;
+
+	m_flAttackYaw = 0;
+
+	if ( ( HasCondition( COND_LIGHT_DAMAGE ) || HasCondition( COND_HEAVY_DAMAGE ) ) && !IsCurSchedule( SCHED_HACKTREE_FLINCH ) )
+		return SCHED_HACKTREE_FLINCH;
+
+	return GetEnemy() ? SCHED_HACKTREE_ANNOYED : SCHED_HACKTREE_IDLE;
+}
+
+//-----------------------------------------------------------------------------
+void CNPCXenTree::StartTask( const Task_t *pTask )
+{
+	VPROF_BUDGET( "CNPCXenTree::StartTask", VPROF_BUDGETGROUP_NPCS );
+
+	switch ( pTask->iTask )
+	{
+	case TASK_HACKTREE_PLAY_IDLE:
+		m_flAttackYaw = 0;
+		ResetActivity();
+		SetIdealActivity( GetIDLEActivity() );
+		break;
+
+	case TASK_HACKTREE_PLAY_ATTACK:
+		ResetActivity();
+		SetIdealActivity( GetMELEEActivity() );
+		m_flAttackYaw = 0;
+		if ( GetEnemy() )
+		{
+			Vector vecToEnemy = GetEnemy()->GetAbsOrigin() - GetAbsOrigin();
+			vecToEnemy.z = 0;
+			VectorNormalize( vecToEnemy );
+
+			Vector vecFacing = BodyDirection2D();
+			float flDot = DotProduct( vecToEnemy, vecFacing );
+			Msg( "flDot is %f\n", flDot );
+
+			m_flAttackYaw = RAD2DEG( acos( fabs( flDot ) ) );
+
+			Vector vecForward, vecUp, vecRight;
+			GetVectors( &vecForward, &vecRight, &vecUp );
+			m_flAttackYaw *= ( DotProduct( vecToEnemy, vecRight ) > 0 ) ? -1.0f : 1.0f;
+		}
+		break;
+
+	case TASK_HACKTREE_PLAY_FLINCH:
+		ResetActivity();
+		SetIdealActivity( GetFLINCHActivity() );
+		break;
+
+	case TASK_HACKTREE_PLAY_IDLE_TO_RETRACT:
+		m_flAttackYaw = 0;
+		ResetActivity();
+		SetIdealActivity( GetIDLE_TO_RETRACTActivity() );
+		break;
+
+	case TASK_HACKTREE_PLAY_RETRACT_TO_IDLE:
+		m_flAttackYaw = 0;
+		ResetActivity();
+		SetIdealActivity( GetRETRACT_TO_IDLEActivity() );
+		break;
+
+	case TASK_HACKTREE_PLAY_RETRACT:
+		m_flAttackYaw = 0;
+		ResetActivity();
+		SetIdealActivity( GetRETRACT_IDLEActivity() );
+		break;
+
+	case TASK_HACKTREE_PLAY_ANNOYED:
+		ResetActivity();
+		SetIdealActivity( GetANNOYEDActivity() );
+		break;
+
+	case TASK_HACKTREE_WAIT_RETRACT:
+		m_flWakeTime = gpGlobals->curtime + sk_xen_tree_sleep_time.GetFloat();
+		break;
+
+	case TASK_HACKTREE_COME_OUT_OF_RETRACT:
+		ClearCondition( COND_HACKTREE_RETRACT_STATE );
+		m_iRetractState = HACKTREE_STATE_IDLE;
+		break;
+
+	default:
+		BaseClass::StartTask( pTask );
+		return;
+	}
+}
+
+//-----------------------------------------------------------------------------
+void CNPCXenTree::RunTask( const Task_t *pTask )
+{
+	VPROF_BUDGET( "CNPCXenTree::RunTask", VPROF_BUDGETGROUP_NPCS );
+
+	switch ( pTask->iTask )
+	{
+	case TASK_HACKTREE_PLAY_IDLE:
+	case TASK_HACKTREE_PLAY_ATTACK:
+	case TASK_HACKTREE_PLAY_FLINCH:
+	case TASK_HACKTREE_PLAY_RETRACT_TO_IDLE:
+	case TASK_HACKTREE_PLAY_RETRACT:
+	case TASK_HACKTREE_PLAY_ANNOYED:
+		if ( IsActivityFinished() )
+		{
+			TaskComplete();
+		}
+		break;
+
+	case TASK_HACKTREE_PLAY_IDLE_TO_RETRACT:
+		if ( IsActivityFinished() )
+		{
+			m_iRetractState = HACKTREE_STATE_RETRACTED;
+			TaskComplete();
+		}
+		break;
+
+	case TASK_HACKTREE_WAIT_RETRACT:
+		if ( gpGlobals->curtime > m_flWakeTime )
+		{
+			m_iRetractState = HACKTREE_STATE_COMING_OUT;
+			TaskComplete();
+		}
+		break;
+
+	case TASK_HACKTREE_COME_OUT_OF_RETRACT:
+		TaskComplete();
+		break;
+
+	default:
+		BaseClass::RunTask( pTask );
+		break;
+	}
+}
+
+//-----------------------------------------------------------------------------
+void CNPCXenTree::HandleAnimEvent( animevent_t *pEvent )
+{
+	int nEvent = pEvent->Event();
+
+	if ( m_NPCState == NPC_STATE_DEAD )
+		return;
+
+	CBaseEntity *pEnemy = GetEnemy();
+	if ( !pEnemy )
+	{
+		Warning( "CNPCXenTree Attacking Invalid Enemy??" );
+		return;
+	}
+
+	if ( nEvent == AE_HACKER_MELEE )
+	{
+		m_flNextAttack = gpGlobals->curtime + sk_xen_tree_attack_delay.GetFloat();
+
+		if ( ( pEnemy->GetAbsOrigin() - GetAbsOrigin() ).Length() < sk_xen_tree_attack_rad.GetFloat() )
+		{
+			CTakeDamageInfo info( this, this, sk_xen_tree_damage.GetFloat(), DMG_CRUSH );
+			pEnemy->TakeDamage( info );
+		}
+		return;
+	}
+
+	BaseClass::HandleAnimEvent( pEvent );
+}
+
+//-----------------------------------------------------------------------------
+int CNPCXenTree::OnTakeDamage_Alive( const CTakeDamageInfo &info )
+{
+	if ( m_iRetractState == HACKTREE_STATE_RETRACTED )
+		return 0;
+
+	return BaseClass::OnTakeDamage_Alive( info );
+}
+
+//-----------------------------------------------------------------------------
+void CNPCXenTree::Event_Killed( const CTakeDamageInfo &info )
+{
+	if ( info.GetDamageType() == DMG_BLAST ||
+		( ( info.GetDamageType() & DMG_SHOCK ) && info.GetDamage() > sk_weapon_tau_beam_charged_dmg.GetInt() / 2 ) )
+	{
+		Break( this );
+	}
+	else if ( !IsCurSchedule( SCHED_HACKTREE_IDLE_TO_RETRACT ) && !IsCurSchedule( SCHED_HACKTREE_RETRACT ) )
+	{
+		m_iRetractState = HACKTREE_STATE_RETRACTING;
+		SetSchedule( SCHED_HACKTREE_IDLE_TO_RETRACT );
+	}
+
+	CBaseEntity *pInflictor = info.GetInflictor();
+	if ( pInflictor && FStrEq( pInflictor->GetClassname(), "weapon_gluon" ) )
+	{
+		m_bGib = true;
+		BaseClass::Event_Killed( info );
+	}
+}
+
+//-----------------------------------------------------------------------------
+AI_BEGIN_CUSTOM_NPC( npc_xentree, CNPCXenTree )
+
+	DECLARE_ACTIVITY( ACT_HACKER_IDLE_1 )
+	DECLARE_ACTIVITY( ACT_HACKER_IDLE_2 )
+	DECLARE_ACTIVITY( ACT_HACKER_IDLE_3 )
+	DECLARE_ACTIVITY( ACT_HACKER_MELEE_1 )
+	DECLARE_ACTIVITY( ACT_HACKER_MELEE_2 )
+	DECLARE_ACTIVITY( ACT_HACKER_MELEE_3 )
+	DECLARE_ACTIVITY( ACT_HACKER_FLINCH_1 )
+	DECLARE_ACTIVITY( ACT_HACKER_FLINCH_2 )
+	DECLARE_ACTIVITY( ACT_HACKER_FLINCH_3 )
+	DECLARE_ACTIVITY( ACT_HACKER_IDLE_TO_RETRACT_1 )
+	DECLARE_ACTIVITY( ACT_HACKER_IDLE_TO_RETRACT_2 )
+	DECLARE_ACTIVITY( ACT_HACKER_IDLE_TO_RETRACT_3 )
+	DECLARE_ACTIVITY( ACT_HACKER_RETRACT_TO_IDLE_1 )
+	DECLARE_ACTIVITY( ACT_HACKER_RETRACT_TO_IDLE_2 )
+	DECLARE_ACTIVITY( ACT_HACKER_RETRACT_TO_IDLE_3 )
+	DECLARE_ACTIVITY( ACT_HACKER_RETRACT_IDLE_1 )
+	DECLARE_ACTIVITY( ACT_HACKER_RETRACT_IDLE_2 )
+	DECLARE_ACTIVITY( ACT_HACKER_RETRACT_IDLE_3 )
+	DECLARE_ACTIVITY( ACT_HACKER_ANNOYED_1 )
+	DECLARE_ACTIVITY( ACT_HACKER_ANNOYED_2 )
+	DECLARE_ACTIVITY( ACT_HACKER_ANNOYED_3 )
+	DECLARE_ACTIVITY( ACT_HACKER_DEATH_1 )
+	DECLARE_ACTIVITY( ACT_HACKER_DEATH_2 )
+	DECLARE_ACTIVITY( ACT_HACKER_DEATH_3 )
+
+	DECLARE_TASK( TASK_HACKTREE_PLAY_IDLE )
+	DECLARE_TASK( TASK_HACKTREE_PLAY_ATTACK )
+	DECLARE_TASK( TASK_HACKTREE_PLAY_FLINCH )
+	DECLARE_TASK( TASK_HACKTREE_PLAY_IDLE_TO_RETRACT )
+	DECLARE_TASK( TASK_HACKTREE_PLAY_RETRACT_TO_IDLE )
+	DECLARE_TASK( TASK_HACKTREE_PLAY_RETRACT )
+	DECLARE_TASK( TASK_HACKTREE_PLAY_ANNOYED )
+	DECLARE_TASK( TASK_HACKTREE_WAIT_RETRACT )
+	DECLARE_TASK( TASK_HACKTREE_COME_OUT_OF_RETRACT )
+
+	DECLARE_ANIMEVENT( AE_HACKER_MELEE )
+	DECLARE_ANIMEVENT( AE_HACKER_FLINCH_OVER )
+
+	DECLARE_CONDITION( COND_HACKTREE_RETRACT_STATE )
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_HACKTREE_IDLE,
+
+		"	Tasks"
+		"		TASK_HACKTREE_PLAY_IDLE				0"
+		"	Interrupts"
+		"		COND_HEAVY_DAMAGE"
+		"		COND_LIGHT_DAMAGE"
+		"		COND_NEW_ENEMY"
+		"		COND_CAN_MELEE_ATTACK1"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_HACKTREE_IDLE_TO_RETRACT,
+
+		"	Tasks"
+		"		TASK_HACKTREE_PLAY_IDLE_TO_RETRACT				0"
+		"	Interrupts"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_HACKTREE_RETRACT_TO_IDLE,
+
+		"	Tasks"
+		"		TASK_HACKTREE_PLAY_RETRACT_TO_IDLE				0"
+		"		TASK_HACKTREE_COME_OUT_OF_RETRACT				0"
+		"	Interrupts"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_HACKTREE_RETRACT,
+
+		"	Tasks"
+		"		TASK_HACKTREE_PLAY_RETRACT				0"
+		"	Interrupts"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_HACKTREE_FLINCH,
+
+		"	Tasks"
+		"		TASK_HACKTREE_PLAY_FLINCH				0"
+		"	Interrupts"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_HACKTREE_ANNOYED,
+
+		"	Tasks"
+		"		TASK_HACKTREE_PLAY_ANNOYED				0"
+		"	Interrupts"
+		"		COND_HEAVY_DAMAGE"
+		"		COND_LIGHT_DAMAGE"
+		"		COND_LOST_ENEMY"
+		"		COND_ENEMY_DEAD"
+		"		COND_CAN_MELEE_ATTACK1"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_HACKTREE_ATTACK,
+
+		"	Tasks"
+		"		TASK_HACKTREE_PLAY_ATTACK				0"
+		"	Interrupts"
+		"		COND_HEAVY_DAMAGE"
+		"		COND_LIGHT_DAMAGE"
+		"		COND_LOST_ENEMY"
+		"		COND_ENEMY_DEAD"
+	)
+
+AI_END_CUSTOM_NPC()

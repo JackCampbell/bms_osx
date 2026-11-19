@@ -2,71 +2,71 @@
 class depthwrite_vs30_Static_Index
 {
 private:
-	int m_nONLY_PROJECT_POSITION;
+	int m_nPROP_MODE;
 #ifdef _DEBUG
-	bool m_bONLY_PROJECT_POSITION;
+	bool m_bPROP_MODE;
 #endif
 public:
-	void SetONLY_PROJECT_POSITION( int i )
+	void SetPROP_MODE( int i )
 	{
-		Assert( i >= 0 && i <= 0 );
-		m_nONLY_PROJECT_POSITION = i;
+		Assert( i >= 0 && i <= 1 );
+		m_nPROP_MODE = i;
 #ifdef _DEBUG
-		m_bONLY_PROJECT_POSITION = true;
+		m_bPROP_MODE = true;
 #endif
 	}
-	void SetONLY_PROJECT_POSITION( bool i )
+	void SetPROP_MODE( bool i )
 	{
-		m_nONLY_PROJECT_POSITION = i ? 1 : 0;
+		m_nPROP_MODE = i ? 1 : 0;
 #ifdef _DEBUG
-		m_bONLY_PROJECT_POSITION = true;
+		m_bPROP_MODE = true;
 #endif
 	}
 private:
-	int m_nCOLOR_DEPTH;
+	int m_nTREESWAY;
 #ifdef _DEBUG
-	bool m_bCOLOR_DEPTH;
+	bool m_bTREESWAY;
 #endif
 public:
-	void SetCOLOR_DEPTH( int i )
+	void SetTREESWAY( int i )
 	{
-		Assert( i >= 0 && i <= 1 );
-		m_nCOLOR_DEPTH = i;
+		Assert( i >= 0 && i <= 2 );
+		m_nTREESWAY = i;
 #ifdef _DEBUG
-		m_bCOLOR_DEPTH = true;
+		m_bTREESWAY = true;
 #endif
 	}
-	void SetCOLOR_DEPTH( bool i )
+	void SetTREESWAY( bool i )
 	{
-		m_nCOLOR_DEPTH = i ? 1 : 0;
+		m_nTREESWAY = i ? 1 : 0;
 #ifdef _DEBUG
-		m_bCOLOR_DEPTH = true;
+		m_bTREESWAY = true;
 #endif
 	}
 public:
 	depthwrite_vs30_Static_Index( )
 	{
 #ifdef _DEBUG
-		m_bONLY_PROJECT_POSITION = false;
+		m_bPROP_MODE = true;
 #endif // _DEBUG
-		m_nONLY_PROJECT_POSITION = 0;
+		m_nPROP_MODE = 0;
 #ifdef _DEBUG
-		m_bCOLOR_DEPTH = false;
+		m_bTREESWAY = true;
 #endif // _DEBUG
-		m_nCOLOR_DEPTH = 0;
+		m_nTREESWAY = 0;
 	}
 	int GetIndex()
 	{
 		// Asserts to make sure that we aren't using any skipped combinations.
 		// Asserts to make sure that we are setting all of the combination vars.
 #ifdef _DEBUG
-		bool bAllStaticVarsDefined = m_bONLY_PROJECT_POSITION && m_bCOLOR_DEPTH;
+		bool bAllStaticVarsDefined = m_bPROP_MODE && m_bTREESWAY;
 		Assert( bAllStaticVarsDefined );
 #endif // _DEBUG
-		return ( 8 * m_nONLY_PROJECT_POSITION ) + ( 8 * m_nCOLOR_DEPTH ) + 0;
+		return ( 8 * m_nPROP_MODE ) + ( 16 * m_nTREESWAY ) + 0;
 	}
 };
-#define shaderStaticTest_depthwrite_vs30 vsh_forgot_to_set_static_ONLY_PROJECT_POSITION + vsh_forgot_to_set_static_COLOR_DEPTH + 0
+#define shaderStaticTest_depthwrite_vs30 0
 class depthwrite_vs30_Dynamic_Index
 {
 private:
@@ -160,3 +160,31 @@ public:
 	}
 };
 #define shaderDynamicTest_depthwrite_vs30 vsh_forgot_to_set_dynamic_COMPRESSED_VERTS + vsh_forgot_to_set_dynamic_SKINNING + vsh_forgot_to_set_dynamic_MORPHING + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_depthwrite_vs30[3] = 
+{
+	{ "COMPRESSED_VERTS", 0, 1 },
+	{ "SKINNING", 0, 1 },
+	{ "MORPHING", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_depthwrite_vs30[2] = 
+{
+	{ "PROP_MODE", 0, 1 },
+	{ "TREESWAY", 0, 2 },
+};
+static const ShaderComboSemantics_t depthwrite_vs30_combos =
+{
+	"depthwrite_vs30", s_DynamicComboArray_depthwrite_vs30, 3, s_StaticComboArray_depthwrite_vs30, 2 
+};
+
+class ConstructMe_depthwrite_vs30
+{
+public:
+	ConstructMe_depthwrite_vs30()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &depthwrite_vs30_combos );
+	}
+};
+
+static ConstructMe_depthwrite_vs30 s_ConstructMe_depthwrite_vs30;

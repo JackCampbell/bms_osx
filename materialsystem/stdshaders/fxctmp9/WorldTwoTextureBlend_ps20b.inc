@@ -385,3 +385,40 @@ public:
 	}
 };
 #define shaderDynamicTest_worldtwotextureblend_ps20b psh_forgot_to_set_dynamic_WRITEWATERFOGTODESTALPHA + psh_forgot_to_set_dynamic_PIXELFOGTYPE + psh_forgot_to_set_dynamic_WRITE_DEPTH_TO_DESTALPHA + psh_forgot_to_set_dynamic_FLASHLIGHTSHADOWS + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_worldtwotextureblend_ps20b[4] = 
+{
+	{ "WRITEWATERFOGTODESTALPHA", 0, 1 },
+	{ "PIXELFOGTYPE", 0, 1 },
+	{ "WRITE_DEPTH_TO_DESTALPHA", 0, 1 },
+	{ "FLASHLIGHTSHADOWS", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_worldtwotextureblend_ps20b[10] = 
+{
+	{ "CONVERT_TO_SRGB", 0, 1 },
+	{ "DETAILTEXTURE", 0, 1 },
+	{ "BUMPMAP", 0, 1 },
+	{ "VERTEXCOLOR", 0, 1 },
+	{ "SELFILLUM", 0, 1 },
+	{ "DIFFUSEBUMPMAP", 0, 1 },
+	{ "DETAIL_ALPHA_MASK_BASE_TEXTURE", 0, 1 },
+	{ "FLASHLIGHT", 0, 1 },
+	{ "SEAMLESS", 0, 1 },
+	{ "FLASHLIGHTDEPTHFILTERMODE", 0, 2 },
+};
+static const ShaderComboSemantics_t worldtwotextureblend_ps20b_combos =
+{
+	"worldtwotextureblend_ps20b", s_DynamicComboArray_worldtwotextureblend_ps20b, 4, s_StaticComboArray_worldtwotextureblend_ps20b, 10 
+};
+
+class ConstructMe_worldtwotextureblend_ps20b
+{
+public:
+	ConstructMe_worldtwotextureblend_ps20b()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &worldtwotextureblend_ps20b_combos );
+	}
+};
+
+static ConstructMe_worldtwotextureblend_ps20b s_ConstructMe_worldtwotextureblend_ps20b;

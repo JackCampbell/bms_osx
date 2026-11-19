@@ -31,3 +31,18 @@ public:
 	}
 };
 #define shaderDynamicTest_filmgrain_vs20 0
+static const ShaderComboSemantics_t filmgrain_vs20_combos =
+{
+	"filmgrain_vs20", NULL, 0, NULL, 0 
+};
+
+class ConstructMe_filmgrain_vs20
+{
+public:
+	ConstructMe_filmgrain_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &filmgrain_vs20_combos );
+	}
+};
+
+static ConstructMe_filmgrain_vs20 s_ConstructMe_filmgrain_vs20;

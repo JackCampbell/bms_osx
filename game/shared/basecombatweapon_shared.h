@@ -140,6 +140,15 @@ namespace vgui2
 // Purpose: Base weapon class, shared on client and server
 //-----------------------------------------------------------------------------
 
+// Black Mesa weapons read spread, fire rate and so on per attack mode
+enum WeaponAttackMode_t
+{
+	WEAPON_ATTACK_PRIMARY = 0,
+	WEAPON_ATTACK_SECONDARY,
+
+	WEAPON_ATTACK_MODE_COUNT
+};
+
 #if defined USES_ECON_ITEMS
 #define BASECOMBATWEAPON_DERIVED_FROM		CEconEntity
 #else 
@@ -186,6 +195,8 @@ public:
 
 	virtual bool			IsBaseCombatWeapon( void ) const { return true; }
 	virtual CBaseCombatWeapon *MyCombatWeaponPointer( void ) { return this; }
+
+	virtual int				GetWeaponID( void ) const { return 0; }
 
 	// A derived weapon class should return true here so that weapon sounds, etc, can
 	//  apply the proper filter
@@ -284,10 +295,12 @@ public:
 	virtual void			FinishReload( void );
 	virtual void			AbortReload( void );
 	virtual bool			Reload( void );
+	virtual Activity		GetReloadActivity( void ) { return ACT_VM_RELOAD; }
 	bool					DefaultReload( int iClipSize1, int iClipSize2, int iActivity );
 	bool					ReloadsSingly( void ) const;
 
-	virtual bool			AutoFiresFullClip( void ) const { return false; }
+	virtual bool			AutoFiresFullClip( void ) { return false; }
+	virtual bool			CanOverload( void ) { return false; }
 	virtual void			UpdateAutoFire( void );
 
 	// Weapon firing
@@ -297,21 +310,27 @@ public:
 	// Firing animations
 	virtual Activity		GetPrimaryAttackActivity( void );
 	virtual Activity		GetSecondaryAttackActivity( void );
-	virtual Activity		GetDrawActivity( void );
+	virtual Activity		GetDrawActivity( void ) const;
+	virtual Activity		GetHolsterActivity( void ) const;
 	virtual float			GetDefaultAnimSpeed( void ) { return 1.0; }
 
 	// Bullet launch information
 	virtual int				GetBulletType( void );
-	virtual const Vector&	GetBulletSpread( void );
-	virtual Vector			GetBulletSpread( WeaponProficiency_t proficiency )		{ return GetBulletSpread(); }
+	virtual WeaponAttackMode_t GetCurrentAttackMode( void ) const { return WEAPON_ATTACK_PRIMARY; }
+	virtual const Vector&	GetBulletSpread( WeaponAttackMode_t mode ) const
+	{
+		static Vector defaultSpread = VECTOR_CONE_15DEGREES;
+		return defaultSpread;
+	}
+	virtual Vector			GetBulletSpread( WeaponAttackMode_t mode, WeaponProficiency_t proficiency )		{ return GetBulletSpread( mode ); }
 	virtual float			GetSpreadBias( WeaponProficiency_t proficiency )			{ return 1.0; }
-	virtual float			GetFireRate( void );
-	virtual int				GetMinBurst() { return 1; }
-	virtual int				GetMaxBurst() { return 1; }
-	virtual float			GetMinRestTime() { return 0.3; }
-	virtual float			GetMaxRestTime() { return 0.6; }
-	virtual int				GetRandomBurst() { return random->RandomInt( GetMinBurst(), GetMaxBurst() ); }
-	virtual void			WeaponSound( WeaponSound_t sound_type, float soundtime = 0.0f );
+	virtual float			GetFireRate( WeaponAttackMode_t mode ) const { return 0; }
+	virtual int				GetMinBurst() const { return 1; }
+	virtual int				GetMaxBurst() const { return 1; }
+	virtual float			GetMinRestTime() const { return 0.3; }
+	virtual float			GetMaxRestTime() const { return 0.6; }
+	virtual int				GetRandomBurst() const { return random->RandomInt( GetMinBurst(), GetMaxBurst() ); }
+	virtual void			WeaponSound( WeaponSound_t sound_type, float soundtime = 0.0f, bool bSkipPrediction = false );
 	virtual void			StopWeaponSound( WeaponSound_t sound_type );
 	virtual const WeaponProficiencyInfo_t *GetProficiencyValues();
 
@@ -330,7 +349,7 @@ public:
 	inline void				SetActivity( Activity eActivity ) { m_Activity = eActivity; }
 	inline Activity			GetActivity( void ) const { return m_Activity; }
 
-	virtual void			AddViewKick( void );	// Add in the view kick for the weapon
+	virtual void			AddViewKick( float flScale );	// Add in the view kick for the weapon
 
 	virtual char			*GetDeathNoticeName( void );	// Get the string to print death notices with
 
@@ -373,13 +392,16 @@ public:
 	virtual int				GetWeaponFlags( void ) const;
 	virtual int				GetSlot( void ) const;
 	virtual int				GetPosition( void ) const;
+	virtual int				GetSlot_controller( void ) const;
+	virtual int				GetPosition_controller( void ) const;
 	virtual char const		*GetName( void ) const;
 	virtual char const		*GetPrintName( void ) const;
 	virtual char const		*GetShootSound( int iIndex ) const;
 	virtual int				GetRumbleEffect() const;
 	virtual bool			UsesClipsForAmmo1( void ) const;
 	virtual bool			UsesClipsForAmmo2( void ) const;
-	bool					IsMeleeWeapon() const;
+	virtual bool			IsMeleeWeapon() const;
+	virtual float			GetWeaponFov( void ) const;
 
 	// derive this function if you mod uses encrypted weapon info files
 	virtual const unsigned char *GetEncryptionKey( void );
@@ -544,6 +566,11 @@ public:
 
 	virtual void			HideThink( void );
 	virtual bool			CanReload( void );
+
+#if defined( CLIENT_DLL )
+	// Black Mesa: retail client slot 458 (0x267980), returns vec3_origin; no override in client.so
+	virtual const Vector&	UnknownVirtual458( void ) { return vec3_origin; }
+#endif
 
 private:
 	typedef CHandle< CBaseCombatCharacter > CBaseCombatCharacterHandle;

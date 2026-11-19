@@ -47,6 +47,11 @@ ai_hull_t  Tiny_Centered_Hull	(bits_TINY_CENTERED_HULL,	"TINY_CENTERED_HULL",	Ve
 ai_hull_t  Large_Hull			(bits_LARGE_HULL,			"LARGE_HULL",			Vector(-40,-40,   0),	Vector(40, 40, 100),	Vector(-40,-40, 0),		Vector(40, 40, 100) );
 ai_hull_t  Large_Centered_Hull	(bits_LARGE_CENTERED_HULL,	"LARGE_CENTERED_HULL",	Vector(-38,-38, -38),	Vector(38, 38, 38),		Vector(-30,-30,-30),	Vector(30, 30, 30) );
 ai_hull_t  Medium_Tall_Hull		(bits_MEDIUM_TALL_HULL,		"MEDIUM_TALL_HULL",		Vector(-18,-18,   0),	Vector(18, 18, 100),	Vector(-12,-12, 0),	    Vector(12, 12, 100) );
+ai_hull_t  Houndeye_Hull			(bits_HOUNDEYE_HULL,		"HOUNDEYE_HULL",		Vector(-22,-22,   0),	Vector(22, 22, 48),		Vector(-16,-16, 0),		Vector(16, 16, 48) );
+ai_hull_t  Gargantua_Hull		(bits_GARGANTUA_HULL,		"GARGANTUA_HULL",		Vector(-40,-40,   0),	Vector(40, 40, 180),	Vector(-40,-40, 0),		Vector(40, 40, 180) );
+ai_hull_t  Agrunt_Hull			(bits_AGRUNT_HULL,			"AGRUNT_HULL",			Vector(-25,-25,   0),	Vector(25, 25, 92),		Vector(-20,-20, 0),		Vector(20, 20, 92) );
+ai_hull_t  Bullsquid_Hull		(bits_BULLSQUID_HULL,		"BULLSQUID_HULL",		Vector(-30,-30,   0),	Vector(30, 30, 32),		Vector(-15,-15, 0),		Vector(15, 15, 24) );
+ai_hull_t  Nihilanth_Hull		(bits_NIHILANTH_HULL,		"NIHILANTH_HULL",		Vector(-560,-560,-980),	Vector(560, 560, 1330),	Vector(-280,-280,-490),	Vector(280, 280, 665) );
 #endif//HL1_DLL
 
 //
@@ -64,6 +69,11 @@ ai_hull_t*	hull[NUM_HULLS] =
 	&Large_Hull,
 	&Large_Centered_Hull,
 	&Medium_Tall_Hull,
+	&Houndeye_Hull,
+	&Gargantua_Hull,
+	&Agrunt_Hull,
+	&Bullsquid_Hull,
+	&Nihilanth_Hull,
 };
 
 

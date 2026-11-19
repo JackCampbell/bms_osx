@@ -6,19 +6,19 @@
  *	Name:	     	IVP_Car_System
  *	Description:	
  ********************************************************************************/
+
 // includes for API
+#include <ivp_physics.hxx>
+
 #ifndef WIN32
 #	pragma implementation "ivp_car_system.hxx"
 #endif
-#include <ivp_physics.hxx>
-
 
 #include <ivp_material.hxx>
 #include <ivp_actuator.hxx>
 
 #include <ivp_template_constraint.hxx>
 #include <ivp_constraint_car.hxx>
-#include <ivp_sim_unit.hxx>
 #include <ivp_car_system.hxx>
 
 
@@ -100,9 +100,15 @@ void IVP_Car_System_Real_Wheels::change_wheel_torque(IVP_POS_WHEEL wheel_nr, IVP
   actuator->set_torque(torque);
 }
 
+
+/********************************************************************************
+*	Name:	       		get_wheel_torque
+*	Description:		gets the current torque applied to this wheel by the actuator
+********************************************************************************/
 IVP_FLOAT IVP_Car_System_Real_Wheels::get_wheel_torque(IVP_POS_WHEEL wheel_nr)
 {
-  return this->car_act_torque[(int)wheel_nr]->get_torque();
+	IVP_Actuator_Torque *actuator = this->car_act_torque[(int)wheel_nr];
+	return actuator->get_torque();
 }
 
 /********************************************************************************
@@ -229,14 +235,15 @@ void IVP_Car_System_Real_Wheels::change_spring_constant(IVP_POS_WHEEL wheel_nr, 
 IVP_DOUBLE IVP_Car_System_Real_Wheels::get_body_speed(IVP_COORDINATE_INDEX idx_z)
 {
     // return (IVP_FLOAT)car_body->get_geom_center_speed();
-    IVP_U_Float_Point *vec_ws;
-    vec_ws = &car_body->get_core()->speed;
+    IVP_U_Float_Point vec_ws;
+	// use velocity actually integrated last PSI as accurate speed estimate
+	vec_ws.set( &car_body->get_core()->delta_world_f_core_psis );
     // works well as we do not use merged cores
     const IVP_U_Matrix *mat_ws = car_body->get_core()->get_m_world_f_core_PSI();
     IVP_U_Point orientation;
     mat_ws->get_col(idx_z, &orientation);
 
-    return (IVP_FLOAT)orientation.dot_product(vec_ws);
+    return (IVP_FLOAT)orientation.dot_product(&vec_ws);
 }
 
 IVP_DOUBLE IVP_Car_System_Real_Wheels::get_orig_front_wheel_distance()
@@ -285,8 +292,7 @@ IVP_Car_System_Real_Wheels::IVP_Car_System_Real_Wheels( IVP_Environment *env, IV
 	////////////  OBJECTS  //////////////////////////////////////
 	/////////////////////////////////////////////////////////////
 	this->car_body = templ->car_body;
-	int i;
-	for ( i = 0; i < n_wheels; i++ )
+	for ( int i = 0; i < n_wheels; i++ )
 	{
 		this->car_wheel[i] = templ->car_wheel[i];
 		this->wheel_reversed_sign[i] = templ->wheel_reversed_sign[i];
@@ -301,7 +307,7 @@ IVP_Car_System_Real_Wheels::IVP_Car_System_Real_Wheels( IVP_Environment *env, IV
 	IVP_U_Vector<IVP_Real_Object> wheels;
 	IVP_U_Vector<IVP_U_Float_Point> hard_points;
 
-	for ( i = 0; i< n_wheels; i++ )
+	for ( int i = 0; i< n_wheels; i++ )
 	{
 		wheels.add( car_wheel[i]);
 		hard_points.add( &templ->wheel_pos_Bos[i] );
@@ -386,10 +392,10 @@ IVP_Car_System_Real_Wheels::IVP_Car_System_Real_Wheels( IVP_Environment *env, IV
 	IVP_U_Float_Point hp; 
 	hp.set_to_zero();
 	hp.k[cs_car->x_idx] = 1.0f;
-	anchor_left_template.set_anchor_position_os( car_body, &hp );
+	anchor_left_template.set_anchor_position_cs( car_body, &hp );
 	
 	hp.k[cs_car->x_idx] = -1.0f;
-	anchor_right_template.set_anchor_position_os( car_body, &hp );
+	anchor_right_template.set_anchor_position_cs( car_body, &hp );
 	
 	torque_template.anchors[0]  = &anchor_left_template;
 	torque_template.anchors[1] = &anchor_right_template;
@@ -457,44 +463,6 @@ IVP_Car_System_Real_Wheels::IVP_Car_System_Real_Wheels( IVP_Environment *env, IV
 	
 	this->car_act_down_force = environment->create_force( &force_template );	
 
-	// mmz: TODO fix this ---V
-
-	hp.set_to_zero();
-	hp.k[cs_car->x_idx] = -1.0f;
-	hp.k[cs_car->z_idx] = 2.0f;
-
-	anchor_center_template.set_anchor_position_cs(car_body, &hp);
-
-	hp.set_to_zero();
-	hp.k[cs_car->x_idx] = 1.0f;
-	hp.k[cs_car->z_idx] = 2.0f;
-
-	anchor_down_template.set_anchor_position_os(car_body, &hp);
-
-	force_template.anchors[0] = &anchor_center_template;
-	force_template.anchors[1] = &anchor_down_template;
-
-	this->car_act_powerslide_front = environment->create_force(&force_template);
-
-	hp.set_to_zero();
-	hp.k[cs_car->x_idx] = -1.0f;
-	hp.k[cs_car->z_idx] = -2.0f;
-
-	anchor_center_template.set_anchor_position_cs(car_body, &hp);
-
-	hp.set_to_zero();
-	hp.k[cs_car->x_idx] = 1.0f;
-	hp.k[cs_car->z_idx] = -2.0f;
-
-	anchor_down_template.set_anchor_position_os(car_body, &hp);
-
-	force_template.anchors[0] = &anchor_center_template;
-	force_template.anchors[1] = &anchor_down_template;
-
-	this->car_act_powerslide_back = environment->create_force(&force_template);
-
-	// mmz: TODO fix this ---^
-
 	///////////////////////////////////////////////////////////////////
 	////////             EXTRA GRAVITY               //////////////////
 	///////////////////////////////////////////////////////////////////
@@ -530,6 +498,44 @@ IVP_Car_System_Real_Wheels::IVP_Car_System_Real_Wheels( IVP_Environment *env, IV
 	
 	this->car_act_extra_gravity = environment->create_force( &force_template );	
 
+	//===========
+	// Powerslide
+	//===========
+//	IVP_Template_Anchor anchor_left_template;
+//	IVP_Template_Anchor anchor_right_template;
+	IVP_Template_Force	powerslide_template;
+      
+	// Create powerslide actuator
+	hp.set_to_zero();
+	hp.k[cs_car->x_idx] = -1.0f;
+	hp.k[cs_car->z_idx] = 2.0f;
+	anchor_left_template.set_anchor_position_cs( car_body, &hp );
+	
+	hp.k[cs_car->x_idx] = 1.0f;
+	hp.k[cs_car->z_idx] = 2.0f;
+	anchor_right_template.set_anchor_position_cs( car_body, &hp );
+	
+	powerslide_template.anchors[0]  = &anchor_left_template;
+	powerslide_template.anchors[1] = &anchor_right_template;
+	powerslide_template.force = 0.0f;
+	
+	car_act_powerslide_back = environment->create_force( &powerslide_template );	
+
+	hp.set_to_zero();
+	hp.k[cs_car->x_idx] = -1.0f;
+	hp.k[cs_car->z_idx] = -2.0f;
+	anchor_left_template.set_anchor_position_cs( car_body, &hp );
+	
+	hp.k[cs_car->x_idx] = 1.0f;
+	hp.k[cs_car->z_idx] = -2.0f;
+	anchor_right_template.set_anchor_position_cs( car_body, &hp );
+
+	powerslide_template.anchors[0]  = &anchor_left_template;
+	powerslide_template.anchors[1] = &anchor_right_template;
+	powerslide_template.force = 0.0f;
+
+	car_act_powerslide_front = environment->create_force( &powerslide_template );	
+
 	////////////////////////////////////////////////////////////////////
 	////////////////////////////////////////////////////////////////////
 	////////////////////////////////////////////////////////////////////
@@ -539,7 +545,7 @@ IVP_Car_System_Real_Wheels::IVP_Car_System_Real_Wheels( IVP_Environment *env, IV
 	}
 
 	this ->steering_angle = -1.0f;		// make sure next call is not optimized
-	this->do_steering( 0.0f );			// make sure next call gets through
+	this->do_steering( 0.0f, false );			// make sure next call gets through
 	
 	// register to environment as PSI listener
 	//environment->add_listener_PSI(this);
@@ -554,37 +560,6 @@ void IVP_Car_System_Real_Wheels::get_skid_info( IVP_Wheel_Skid_Info *array_of_sk
 		info.last_contact_position_ws = wheel->last_contact_position_ws;
 		info.last_skid_value = wheel->last_skid_value;
 		info.last_skid_time = wheel->last_skid_time;
-	}
-}
-
-void IVP_Car_System_Real_Wheels::set_powerslide(IVP_FLOAT front_accel, IVP_FLOAT rear_accel)
-{
-	IVP_FLOAT front_force = car_body->physical_core->get_mass() * front_accel;
-	if (front_force != car_act_powerslide_back->get_force())
-	{
-		car_act_powerslide_back->set_force(front_force);
-
-		IVP_U_Vector<IVP_Core> *cores = car_act_powerslide_back->get_associated_controlled_cores();
-		if (cores->n_elems)
-		{
-			IVP_Simulation_Unit* sim = cores->element_at(0)->sim_unit_of_core;
-			//IVP_Simulation_Unit* sim = *(IVP_Simulation_Unit**)(**(unsigned int**)(cores->elems) + 332);
-			sim->sim_unit_ensure_in_simulation();
-		}
-	}
-
-	IVP_FLOAT rear_force = car_body->physical_core->get_mass() * rear_accel;
-	if (rear_force != car_act_powerslide_front->get_force())
-	{
-		car_act_powerslide_front->set_force(rear_force);
-
-		IVP_U_Vector<IVP_Core> *cores = car_act_powerslide_front->get_associated_controlled_cores();
-		if (cores->n_elems)
-		{
-			IVP_Simulation_Unit* sim = cores->element_at(0)->sim_unit_of_core;
-			//IVP_Simulation_Unit* sim = *(IVP_Simulation_Unit**)(**(unsigned int**)(cores->elems) + 332);
-			sim->sim_unit_ensure_in_simulation();
-		}
 	}
 }
 
@@ -635,7 +610,7 @@ void IVP_Car_System_Real_Wheels::fix_wheel( IVP_POS_WHEEL wheel_nr, IVP_BOOL sto
 void IVP_Car_System_Real_Wheels::activate_booster( IVP_FLOAT thrust, IVP_FLOAT duration, IVP_FLOAT delay ) 
 {
 	// Do we have an booster?
-    if( booster_actuator[0] ) 
+    if( booster_actuator[0]  && ( thrust != 0.0f ) ) 
 		return;
 
 	// Booster not ready yet.
@@ -644,7 +619,11 @@ void IVP_Car_System_Real_Wheels::activate_booster( IVP_FLOAT thrust, IVP_FLOAT d
 
     // Ignite booster by adding an actuator force to the car body 
     float gravity = environment->get_gravity()->real_length();
-    set_booster_acceleration( thrust * gravity );
+
+	if ( thrust != 0 )
+	{
+	    set_booster_acceleration( thrust * gravity );
+	}
 
 	// seconds
     booster_seconds_to_go = duration; 
@@ -738,6 +717,15 @@ void IVP_Car_System_Real_Wheels::update_booster(IVP_FLOAT delta_time)
     }
 }
 
+//-----------------------------------------------------------------------------
+// Purpose:
+//-----------------------------------------------------------------------------
+void IVP_Car_System_Real_Wheels::set_powerslide( float frontAccel, float rearAccel )
+{
+	car_act_powerslide_back->set_force( car_body->get_core()->get_mass() * frontAccel );
+	car_act_powerslide_front->set_force( car_body->get_core()->get_mass() * rearAccel );
+}
+
 IVP_FLOAT IVP_Car_System_Real_Wheels::get_booster_delay() 
 {
 	return booster_seconds_until_ready; 
@@ -753,13 +741,16 @@ void IVP_Car_System_Real_Wheels::environment_will_be_deleted(IVP_Environment *){
     delete this;
 }
 
-void IVP_Car_System_Real_Wheels::event_object_deleted(IVP_Event_Object *){
-    car_constraint_solver = NULL;
-    delete this;
+void IVP_Car_System_Real_Wheels::event_object_deleted( IVP_Event_Object *pEvent )
+{
+	// car constraint solver will delete itself at this point
+	car_constraint_solver = NULL;
+	delete this;
 }
 
 void IVP_Car_System::event_object_deleted(IVP_Event_Object *){
 }
+
 
 IVP_FLOAT IVP_Car_System::calc_ackerman_angle(IVP_FLOAT alpha, IVP_FLOAT dx, IVP_FLOAT dz){
 
@@ -802,10 +793,10 @@ void IVP_Car_System_Real_Wheels::SetCarSystemDebugData( const IVP_CarSystemDebug
 //-----------------------------------------------------------------------------
 void IVP_Car_System_Real_Wheels::GetCarSystemDebugData( IVP_CarSystemDebugData_t &carSystemDebugData )
 {
-	const IVP_U_Matrix *m_world_f_core = car_body->get_core()->get_m_world_f_core_PSI();
-	m_world_f_core->vmult4( &car_act_powerslide_back->get_actuator_anchor(0)->core_pos, &carSystemDebugData.backActuatorLeft );
-	m_world_f_core->vmult4( &car_act_powerslide_back->get_actuator_anchor(1)->core_pos, &carSystemDebugData.backActuatorRight );
-	m_world_f_core->vmult4( &car_act_powerslide_front->get_actuator_anchor(0)->core_pos, &carSystemDebugData.frontActuatorLeft );
-	m_world_f_core->vmult4( &car_act_powerslide_front->get_actuator_anchor(1)->core_pos, &carSystemDebugData.frontActuatorRight );
-	return;
+	const IVP_U_Matrix *pMatrix = car_body->get_core()->get_m_world_f_core_PSI();
+	pMatrix->vmult4( &car_act_powerslide_back->get_actuator_anchor(0)->core_pos, &carSystemDebugData.backActuatorLeft );
+	pMatrix->vmult4( &car_act_powerslide_back->get_actuator_anchor(1)->core_pos, &carSystemDebugData.backActuatorRight );
+
+	pMatrix->vmult4( &car_act_powerslide_front->get_actuator_anchor(0)->core_pos, &carSystemDebugData.frontActuatorLeft );
+	pMatrix->vmult4( &car_act_powerslide_front->get_actuator_anchor(1)->core_pos, &carSystemDebugData.frontActuatorRight );
 }

@@ -98,7 +98,21 @@ struct HardwareCaps_t : public MaterialAdapterInfo_t
 	HDRType_t m_HDRType;
 	char m_pShaderDLL[32];
 	ImageFormat m_ShadowDepthTextureFormat;
+	ImageFormat m_HighPrecisionShadowDepthTextureFormat;
 	ImageFormat m_NullTextureFormat;
+	ImageFormat m_CSMDepthTextureFormat_Low;
+	ImageFormat m_CSMDepthTextureFormat_High;
+	ImageFormat m_DefShadow_DepthTextureFormat_Low;
+	ImageFormat m_DefShadow_DepthTextureFormat_High;
+	ImageFormat m_Gbuffer_DepthRT_32;
+	ImageFormat m_Gbuffer_DepthRT_16;
+	ImageFormat m_Gbuffer_Normal_32;
+	ImageFormat m_Gbuffer_Normal_64;
+	ImageFormat m_Gbuffer_Warp_RGB;
+	ImageFormat m_Gbuffer_Warp_ARGB;
+	ImageFormat m_Gbuffer_Diff_RGB8;
+	ImageFormat m_Gbuffer_Diff_RGB10;
+	ImageFormat m_Gbuffer_Diff_RGB16;
 	int  m_nVertexTextureCount;
 	int  m_nMaxVertexTextureDimension;
 	unsigned long m_AlphaToCoverageState;					// State to ping to toggle Alpha To Coverage              (vendor-dependent)
@@ -156,8 +170,11 @@ struct HardwareCaps_t : public MaterialAdapterInfo_t
 	bool m_CanDoSRGBReadFromRTs : 1;				// Gotta do this on OpenGL.  Mostly hidden, but some high level code needs to know
 	bool m_bSupportsGLMixedSizeTargets : 1;			// on OpenGL, are mixed size depth buffers supported - aka ARB_framebuffer_object
 	bool m_bCanStretchRectFromTextures : 1;			// Does the device expose D3DDEVCAPS2_CAN_STRETCHRECT_FROM_TEXTURES (or is it >DX9?)
+	bool m_bSupportsCascadedShadowMapping : 1;
 
 	HDRType_t m_MaxHDRType;
+
+	uint8 m_nCSMQuality;
 };
 
 
@@ -201,7 +218,7 @@ public:
 	virtual bool SupportsCubeMaps() const;
 	virtual bool SupportsMipmappedCubemaps() const;
 	virtual bool SupportsNonPow2Textures() const;
-	virtual int  GetTextureStageCount() const;
+	int  GetTextureStageCount() const;
 	virtual int	 NumVertexShaderConstants() const;
 	virtual int	 NumBooleanVertexShaderConstants() const;
 	virtual int	 NumIntegerVertexShaderConstants() const;
@@ -251,6 +268,35 @@ public:
 	virtual bool UsesSRGBCorrectBlending() const;
 	virtual bool HasFastVertexTextures() const;
 	virtual int MaxHWMorphBatchCount() const;
+
+	virtual int GetShadowFilterMode( bool bForceLowQualityShadows, bool bPS30 ) const;
+	virtual float GetShadowDepthBias() const;
+	virtual float GetShadowSlopeScaleDepthBias() const;
+	virtual bool SupportsShadowDepthTextures( void ) const;
+	virtual ImageFormat GetShadowDepthTextureFormat( void ) const;
+	virtual ImageFormat GetHighPrecisionShadowDepthTextureFormat( void ) const;
+	virtual ImageFormat GetNullTextureFormat( void ) const;
+	virtual ImageFormat GetCSMDepthTextureFormat_Low( void ) const;
+	virtual ImageFormat GetCSMDepthTextureFormat_High( void ) const;
+	virtual ImageFormat GetDefShadow_DepthTextureFormat_Low( void ) const;
+	virtual ImageFormat GetDefShadow_DepthTextureFormat_High( void ) const;
+	virtual ImageFormat GetGbuffer_DepthRT_32( void ) const;
+	virtual ImageFormat GetGbuffer_DepthRT_16( void ) const;
+	virtual ImageFormat GetGbuffer_Normal_32( void ) const;
+	virtual ImageFormat GetGbuffer_Normal_64( void ) const;
+	virtual ImageFormat GetGbuffer_Warp_RGB( void ) const;
+	virtual ImageFormat GetGbuffer_Warp_ARGB( void ) const;
+	virtual ImageFormat GetGbuffer_Diff_RGB8( void ) const;
+	virtual ImageFormat GetGbuffer_Diff_RGB10( void ) const;
+	virtual ImageFormat GetGbuffer_Diff_RGB16( void ) const;
+	virtual float GetLightMapScaleFactor( void ) const;
+	virtual bool SupportsCascadedShadowMapping() const;
+	virtual CSMQualityMode_t GetCSMQuality() const;
+	virtual bool SupportsBilinearPCFSampling() const;
+	virtual CSMShaderMode_t GetCSMShaderMode( CSMQualityMode_t nQualityLevel ) const;
+	virtual bool GetCSMAccurateBlending( void ) const;
+	virtual void SetCSMAccurateBlending( bool bEnable );
+	virtual bool PlatformRequiresNonNullPixelShaders() const;
 
 	const char *GetHWSpecificShaderDLLName() const;
 	int GetActualSamplerCount() const;

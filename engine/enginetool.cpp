@@ -322,7 +322,7 @@ int CEngineTool::GetLightingConditions( const Vector &vecLightingOrigin, Vector 
 {
 	LightcacheGetDynamic_Stats stats;
 	LightingState_t state;
-	LightcacheGetDynamic( vecLightingOrigin, state, stats );
+	LightcacheGetDynamic( vecLightingOrigin, state, NULL, stats );
 	Assert( state.numlights >= 0 && state.numlights < MAXLOCALLIGHTS );
 	memcpy( pColors, state.r_boxcolor, sizeof(state.r_boxcolor) );
 

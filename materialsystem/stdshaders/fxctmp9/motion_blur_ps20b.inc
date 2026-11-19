@@ -85,3 +85,28 @@ public:
 	}
 };
 #define shaderDynamicTest_motion_blur_ps20b psh_forgot_to_set_dynamic_QUALITY + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_motion_blur_ps20b[1] = 
+{
+	{ "QUALITY", 0, 3 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_motion_blur_ps20b[1] = 
+{
+	{ "CONVERT_TO_SRGB", 0, 1 },
+};
+static const ShaderComboSemantics_t motion_blur_ps20b_combos =
+{
+	"motion_blur_ps20b", s_DynamicComboArray_motion_blur_ps20b, 1, s_StaticComboArray_motion_blur_ps20b, 1 
+};
+
+class ConstructMe_motion_blur_ps20b
+{
+public:
+	ConstructMe_motion_blur_ps20b()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &motion_blur_ps20b_combos );
+	}
+};
+
+static ConstructMe_motion_blur_ps20b s_ConstructMe_motion_blur_ps20b;

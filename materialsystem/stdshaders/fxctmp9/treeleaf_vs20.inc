@@ -160,3 +160,31 @@ public:
 	}
 };
 #define shaderDynamicTest_treeleaf_vs20 vsh_forgot_to_set_dynamic_DYNAMIC_LIGHT + vsh_forgot_to_set_dynamic_STATIC_LIGHT + vsh_forgot_to_set_dynamic_NUM_LIGHTS + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_TreeLeaf_vs20[3] = 
+{
+	{ "DYNAMIC_LIGHT", 0, 1 },
+	{ "STATIC_LIGHT", 0, 1 },
+	{ "NUM_LIGHTS", 0, 2 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_TreeLeaf_vs20[2] = 
+{
+	{ "HALFLAMBERT", 0, 1 },
+	{ "USE_STATIC_CONTROL_FLOW", 0, 1 },
+};
+static const ShaderComboSemantics_t TreeLeaf_vs20_combos =
+{
+	"TreeLeaf_vs20", s_DynamicComboArray_TreeLeaf_vs20, 3, s_StaticComboArray_TreeLeaf_vs20, 2 
+};
+
+class ConstructMe_TreeLeaf_vs20
+{
+public:
+	ConstructMe_TreeLeaf_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &TreeLeaf_vs20_combos );
+	}
+};
+
+static ConstructMe_TreeLeaf_vs20 s_ConstructMe_TreeLeaf_vs20;

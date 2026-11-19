@@ -1,0 +1,38 @@
+//========= Copyright Crowbar Collective, All rights reserved. ============//
+//
+// Purpose: Behavior tree node with a list of children.
+//
+//=============================================================================//
+
+#ifndef BEHAVIORTREENODE_COMPOSITE_BASE_H
+#define BEHAVIORTREENODE_COMPOSITE_BASE_H
+#ifdef _WIN32
+#pragma once
+#endif
+
+#include "behaviortreenode_base.h"
+
+#define BEHAVIORTREENODE_MAX_CHILDREN 16
+
+class CBehaviorTreeNodeCompositeBase : public CBehaviorTreeNodeBase
+{
+	DECLARE_CLASS( CBehaviorTreeNodeCompositeBase, CBehaviorTreeNodeBase );
+	DECLARE_DATADESC();
+	DECLARE_BEHAVIORTREENODE( CBehaviorTreeNodeCompositeBase );
+
+public:
+	virtual void Terminate();
+	virtual void Freeze();
+	virtual void UnFreeze();
+
+	bool AppendChildNode( CBehaviorTreeNodeBase *pNode );
+
+protected:
+	virtual void Initialize();
+
+	int m_iCurrentChildIndex;
+	int m_iChildrenCount;
+	CBehaviorTreeNodeSafePointer m_pChildrenArray[BEHAVIORTREENODE_MAX_CHILDREN];
+};
+
+#endif // BEHAVIORTREENODE_COMPOSITE_BASE_H
