@@ -8,6 +8,7 @@
 #include "cbase.h"
 #include "beamdraw.h"
 #include "materialsystem/imaterial.h"
+#include "c_bms_player.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -39,7 +40,11 @@ ConVar cl_gluon_awesome_dlight( "cl_gluon_awesome_dlight", "1", FCVAR_CHEAT );
 class C_GluonBeamFx : public CDefaultClientRenderable
 {
 public:
+	C_GluonBeamFx();
 	virtual ~C_GluonBeamFx();
+
+	void Update( C_BasePlayer *pOwner, const Vector &vecStart, const Vector &vecControl, const Vector &vecEnd );
+	void Deactivate( void );
 
 	virtual const Vector &GetRenderOrigin( void );
 	virtual const QAngle &GetRenderAngles( void );
@@ -246,4 +251,50 @@ int C_GluonBeamFx::DrawModel( int flags )
 	}
 
 	return 1;
+}
+
+C_GluonBeamFx::C_GluonBeamFx() : m_bActive( false ), m_vecStart( 0, 0, 0 ), m_vecControl( 0, 0, 0 ), m_vecEnd( 0, 0, 0 )
+{
+	m_MainBeamMaterial[0].Init( "effects/gluon_beam_noz", TEXTURE_GROUP_OTHER );
+	m_MainBeamMaterial[1].Init( "effects/gluon_beam_z", TEXTURE_GROUP_OTHER );
+	m_GlowMaterial[0].Init( "effects/gluon_glow_noz", TEXTURE_GROUP_OTHER );
+	m_GlowMaterial[1].Init( "effects/gluon_glow_z", TEXTURE_GROUP_OTHER );
+	m_SpiralBeamMaterial[0].Init( "sprites/physbeam_noz", TEXTURE_GROUP_OTHER );
+	m_SpiralBeamMaterial[1].Init( "sprites/physbeam_z", TEXTURE_GROUP_OTHER );
+	m_nMaterialSet = -1;
+}
+
+void C_GluonBeamFx::Update( C_BasePlayer *pOwner, const Vector &vecStart, const Vector &vecControl, const Vector &vecEnd )
+{
+	m_bActive = true;
+	m_vecStart = vecStart;
+	m_vecControl = vecControl;
+	m_vecEnd = vecEnd;
+
+	if ( m_hRenderHandle == INVALID_CLIENT_RENDER_HANDLE )
+	{
+		ClientLeafSystem()->AddRenderable( this, RENDER_GROUP_TRANSLUCENT_ENTITY );
+	}
+	else
+	{
+		ClientLeafSystem()->RenderableChanged( m_hRenderHandle );
+	}
+
+	if ( GetLocalOrObservedPlayer() == pOwner && pOwner->InFirstPersonView() )
+	{
+		m_nMaterialSet = 0;
+	}
+	else
+	{
+		m_nMaterialSet = 1;
+	}
+}
+
+void C_GluonBeamFx::Deactivate( void )
+{
+	m_bActive = false;
+	if ( m_hRenderHandle != INVALID_CLIENT_RENDER_HANDLE )
+	{
+		ClientLeafSystem()->RemoveRenderable( m_hRenderHandle );
+	}
 }
