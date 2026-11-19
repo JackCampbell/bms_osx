@@ -47,6 +47,8 @@ class CAI_AssassinMotor : public CAI_BlendedMotor
 public:
 	DECLARE_CLASS( CAI_AssassinMotor, CAI_BlendedMotor );
 
+	CAI_AssassinMotor( CAI_BaseNPC *pOuter ) : CAI_BlendedMotor( pOuter ) {}
+
 	virtual void MoveJumpStart( Vector const& a0 );
 	virtual int MoveJumpExecute();
 	virtual AIMoveResult_t MoveJumpStop();
@@ -54,6 +56,8 @@ public:
 	void ReCloak( float flTime, bool bDecloak );
 
 private:
+	FORCEINLINE void ReCloakInline( float flTime, bool bDecloak );
+
 	Vector	m_vecJumpVelocity;	// 0xf4
 	float	m_flJumpSpeed;		// 0x100
 	float	m_flJumpTime;		// 0x104
@@ -150,6 +154,19 @@ private:
 	// sizeof 4544 (0x11c0)
 };
 
+FORCEINLINE void CAI_AssassinMotor::ReCloakInline( float flTime, bool bDecloak )
+{
+	CBaseEntity *pOuter = GetOuter();
+
+	if ( flTime > 0 && ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() >= 3 ) )
+	{
+		EntityMessageBegin( pOuter, true );
+			WRITE_BYTE( bDecloak );
+			WRITE_FLOAT( flTime );
+		MessageEnd();
+	}
+}
+
 void CAI_AssassinMotor::MoveJumpStart( const Vector &velocity )
 {
 	m_vecJumpVelocity = velocity;
@@ -167,7 +184,7 @@ void CAI_AssassinMotor::MoveJumpStart( const Vector &velocity )
 	const Vector &vecLand = GetOuter()->GetNavigator()->GetPath()->CurWaypointPos();
 	m_flJumpTime = ( GetAbsOrigin() - vecLand ).Length2D() / m_vecJumpVelocity.Length2D();
 
-	ReCloak( m_flJumpTime * sk_human_assassin_decloak_flip.GetFloat(), false );
+	ReCloakInline( m_flJumpTime * sk_human_assassin_decloak_flip.GetFloat(), false );
 
 	GetOuter()->EmitSound( "NPC_Assassin.Jump" );
 	DispatchParticleEffect( "npc_assassin_jump", PATTACH_ABSORIGIN, GetOuter() );
@@ -224,15 +241,7 @@ AIMoveResult_t CAI_AssassinMotor::MoveJumpStop()
 
 void CAI_AssassinMotor::ReCloak( float flTime, bool bDecloak )
 {
-	CBaseEntity *pOuter = GetOuter();
-
-	if ( flTime > 0 && ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() >= 3 ) )
-	{
-		EntityMessageBegin( pOuter, true );
-			WRITE_BYTE( bDecloak );
-			WRITE_FLOAT( flTime );
-		MessageEnd();
-	}
+	ReCloakInline( flTime, bDecloak );
 }
 
 void CNPC_Human_Assassin::Spawn()
@@ -245,11 +254,11 @@ void CNPC_Human_Assassin::Spawn()
 	AddSpawnFlags( SF_NPC_NO_WEAPON_DROP );
 
 	CapabilitiesClear();
-	CapabilitiesAdd( bits_CAP_MOVE_GROUND | bits_CAP_MOVE_JUMP | bits_CAP_MOVE_SHOOT );
-	CapabilitiesAdd( bits_CAP_DOORS_GROUP | bits_CAP_TURN_HEAD );
-	CapabilitiesAdd( bits_CAP_USE_WEAPONS | bits_CAP_AIM_GUN | bits_CAP_NO_HIT_SQUADMATES );
-	CapabilitiesAdd( bits_CAP_SQUAD | bits_CAP_INNATE_MELEE_ATTACK1 | bits_CAP_DUCK | bits_CAP_MOVE_CLIMB );
-	CapabilitiesAdd( bits_CAP_ANIMATEDFACE | bits_CAP_FRIENDLY_DMG_IMMUNE );
+	CapabilitiesAdd( bits_CAP_MOVE_GROUND | bits_CAP_MOVE_JUMP | bits_CAP_DUCK );
+	CapabilitiesAdd( bits_CAP_USE | bits_CAP_DOORS_GROUP );
+	CapabilitiesAdd( bits_CAP_SQUAD | bits_CAP_FRIENDLY_DMG_IMMUNE | bits_CAP_NO_HIT_SQUADMATES );
+	CapabilitiesAdd( bits_CAP_USE_WEAPONS | bits_CAP_AIM_GUN | bits_CAP_MOVE_SHOOT | bits_CAP_USE_SHOT_REGULATOR | bits_CAP_INNATE_MELEE_ATTACK1 );
+	CapabilitiesAdd( bits_CAP_ANIMATEDFACE | bits_CAP_TURN_HEAD );
 
 	SetModel( "models/humans/hassassin.mdl" );
 	SetSolid( SOLID_BBOX );
@@ -270,7 +279,7 @@ void CNPC_Human_Assassin::Spawn()
 		MessageEnd();
 	}
 
-	GiveWeapon( MAKE_STRING( "weapon_assassin_glock" ) );
+	GiveWeapon( AllocPooledString( "weapon_assassin_glock" ) );
 
 	if ( GetActiveWeapon() )
 	{
@@ -326,7 +335,7 @@ void CNPC_Human_Assassin::Spawn()
 		m_pEyeTrail2->SetLifeTime( 0.15f );
 	}
 
-	m_MoveAndShootOverlay.SetInitialDelay( 0 );
+	m_MoveAndShootOverlay.SetAnimDelay( 0 );
 }
 
 void CNPC_Human_Assassin::Precache()
@@ -417,10 +426,10 @@ void CNPC_Human_Assassin::HandleAnimEvent( animevent_t *pEvent )
 	}
 	else if ( nEvent == AE_MELEE_ATTACK_HIGH || nEvent == AE_MELEE_ATTACK_LOW )
 	{
-		CBaseEntity *pHurt = CheckTraceHullAttack( sk_human_assassin_melee_range.GetFloat(), Vector( -20, -20, -20 ), Vector( 20, 20, 20 ), sk_human_assassin_melee_damage.GetFloat(), DMG_CLUB );
+		CBaseEntity *pHurt = CheckTraceHullAttack( sk_human_assassin_melee_range.GetFloat(), Vector( -20, -20, -20 ), Vector( 20, 20, 20 ), sk_human_assassin_melee_damage.GetFloat(), DMG_SLASH );
 		if ( pHurt )
 		{
-			CTakeDamageInfo info( this, this, sk_human_assassin_melee_damage.GetFloat(), DMG_CLUB );
+			CTakeDamageInfo info( this, this, sk_human_assassin_melee_damage.GetFloat(), DMG_SLASH );
 			CalculateMeleeDamageForce( &info, GetAbsVelocity(), pHurt->GetAbsOrigin() );
 			pHurt->TakeDamage( info );
 
@@ -503,7 +512,7 @@ bool CNPC_Human_Assassin::CreateComponents()
 
 CAI_Motor * CNPC_Human_Assassin::CreateMotor()
 {
-	return BaseClass::CreateMotor();
+	return new CAI_AssassinMotor( this );
 }
 
 void CNPC_Human_Assassin::GatherConditions()
@@ -625,7 +634,7 @@ void CNPC_Human_Assassin::StartTask( const Task_t *pTask )
 		{
 			BaseClass::StartTask( pTask );
 
-			float flDecloakTime = SequenceDuration( GetSequence() ) * sk_human_assassin_decloak_melee.GetFloat();
+			float flDecloakTime = sk_human_assassin_decloak_melee.GetFloat() * SequenceDuration( GetSequence() );
 			if ( flDecloakTime > 0 && ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() >= 3 ) )
 			{
 				EntityMessageBegin( this, true );
@@ -643,25 +652,28 @@ void CNPC_Human_Assassin::StartTask( const Task_t *pTask )
 			Vector coverPos = vec3_invalid;
 			ClearHintNode();
 
-			if ( GetTacticalServices()->FindCoverPos( pEntity->GetAbsOrigin(), pEntity->EyePosition(), 1024, FLT_MAX, &coverPos ) ||
-				GetTacticalServices()->FindCoverPos( pEntity->GetAbsOrigin(), pEntity->EyePosition(), 512, FLT_MAX, &coverPos ) ||
-				GetTacticalServices()->FindLateralCover( pEntity->GetAbsOrigin(), 512, &coverPos ) )
+			if ( !GetTacticalServices()->FindCoverPos( pEntity->GetAbsOrigin(), pEntity->EyePosition(), 1024, FLT_MAX, &coverPos ) &&
+				!GetTacticalServices()->FindCoverPos( pEntity->GetAbsOrigin(), pEntity->EyePosition(), 512, FLT_MAX, &coverPos ) &&
+				!GetTacticalServices()->FindLateralCover( pEntity->GetAbsOrigin(), 512, &coverPos ) )
 			{
-				AI_NavGoal_t goal( GOALTYPE_COVER, coverPos, ACT_RUN, AIN_HULL_TOLERANCE, AIN_DEF_FLAGS );
-				if ( GetNavigator()->SetGoal( goal ) )
-				{
-					if ( GetHintNode() )
-					{
-						GetNavigator()->SetArrivalActivity( GetCoverActivity( GetHintNode() ) );
-						GetNavigator()->SetArrivalDirection( GetHintNode()->GetDirection() );
-					}
-
-					TaskComplete();
-					break;
-				}
+				TaskFail( FAIL_NO_COVER );
+				break;
 			}
 
-			TaskFail( FAIL_NO_COVER );
+			AI_NavGoal_t goal( GOALTYPE_COVER, coverPos, ACT_RUN, AIN_HULL_TOLERANCE, AIN_DEF_FLAGS );
+			if ( !GetNavigator()->SetGoal( goal ) )
+			{
+				TaskFail( FAIL_NO_COVER );
+				break;
+			}
+
+			if ( GetHintNode() )
+			{
+				GetNavigator()->SetArrivalActivity( GetCoverActivity( GetHintNode() ) );
+				GetNavigator()->SetArrivalDirection( GetHintNode()->GetDirection() );
+			}
+
+			TaskComplete();
 		}
 		break;
 
