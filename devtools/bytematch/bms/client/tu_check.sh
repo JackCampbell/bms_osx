@@ -8,7 +8,8 @@
 #      stale .gch without checking header times); only allowed with SRC set to another tree
 # Env: NAME (container name, default bms-client-tucheck-$$), CPUS (default 2), IMAGE, SRC (tree to compile, e.g. an
 #      APFS clone holding obj_bms/<variant>/logs and the PCH; default: this tree), XFLAGS (extra
-#      compiler flags, e.g. "--param inline-unit-growth=200").
+#      compiler flags, e.g. "--param inline-unit-growth=200"), NOPCH=1 (drop the forced cbase.h
+#      include, for TUs the VPC builds without the precompiled header, e.g. ../../common/imageutils.cpp).
 set -euo pipefail
 KEEP=0; PCH=0
 while [ "${1:-}" = -k ] || [ "${1:-}" = -p ]; do
@@ -39,6 +40,7 @@ SCRIPT="$TMP/run.sh"
       -e "s# -MMD -MP -MF [^ ]+ -MT [^ ]+ # #" \
       -e "s# -o [^ ]+\.o # -o $(basename "$TMP")/$b.o #" \
       -e "s# -c /workspace/src/game/client/[^ ]+\.cpp # -c /workspace/src/game/client/$f #" \
+      -e "$([ "${NOPCH:-0}" = 1 ] && echo 's# -include [^ ]+/cbase\.h##' || echo 's#^##')" \
       -e "s#\$# ${XFLAGS:-} || rc=1#"
   done
   echo 'exit $rc'
