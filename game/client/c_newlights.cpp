@@ -84,7 +84,7 @@ C_NewLightDir::C_NewLightDir()
 
 void C_NewLightDir::Spawn( void )
 {
-	MarkMessageReceived();
+	BaseClass::Spawn();
 	SetSolid( SOLID_NONE );
 }
 
@@ -282,7 +282,7 @@ C_NewLightPoint::C_NewLightPoint() :
 
 void C_NewLightPoint::Spawn( void )
 {
-	MarkMessageReceived();
+	BaseClass::Spawn();
 	SetSolid( SOLID_NONE );
 	SetRenderMode( kRenderNone );
 }
@@ -622,7 +622,7 @@ C_NewLightSpot::C_NewLightSpot() :
 
 void C_NewLightSpot::Spawn( void )
 {
-	MarkMessageReceived();
+	BaseClass::Spawn();
 	SetSolid( SOLID_NONE );
 	SetRenderMode( kRenderNone );
 }
@@ -912,7 +912,7 @@ C_NewLightSpawner::C_NewLightSpawner()
 
 void C_NewLightSpawner::Spawn( void )
 {
-	MarkMessageReceived();
+	BaseClass::Spawn();
 	SetSolid( SOLID_NONE );
 	SetNextClientThink( CLIENT_THINK_ALWAYS );
 
@@ -1017,5 +1017,5 @@ void C_NewRendererSettings::OnDataChanged( DataUpdateType_t type )
 
 void C_NewRendererSettings::Spawn( void )
 {
-	MarkMessageReceived();
+	BaseClass::Spawn();
 }
