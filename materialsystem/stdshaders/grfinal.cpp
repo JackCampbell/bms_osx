@@ -72,14 +72,14 @@ BEGIN_VS_SHADER_FLAGS( grfinal, "Help for grfinal", SHADER_NOT_EDITABLE )
 			SET_DYNAMIC_VERTEX_SHADER( grfinal_vs30 );
 
 			DECLARE_DYNAMIC_PIXEL_SHADER( grfinal_ps30 );
-			SET_DYNAMIC_PIXEL_SHADER_COMBO( WORLDSPACE, state.m_bData0 ? 1 : 0 );
+			SET_DYNAMIC_PIXEL_SHADER_COMBO( WORLDSPACE, state.m_bWorldSpace ? 1 : 0 );
 			SET_DYNAMIC_PIXEL_SHADER( grfinal_ps30 );
 
 			BindTexture( SHADER_SAMPLER0, pShaderAPI->GetGodRayBackBuffer(), 0 );
 			BindTexture( SHADER_SAMPLER1, pShaderAPI->GetGodRayBlur(), 0 );
 			BindTexture( SHADER_SAMPLER2, pShaderAPI->GetGodRayMask(), 0 );
 
-			pShaderAPI->SetPixelShaderConstant( 9, &state.m_flData2, 8 );
+			pShaderAPI->SetPixelShaderConstant( 9, &state.m_flDensity, 8 );
 
 			float vTime[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 			vTime[0] = pShaderAPI->CurrentTime();
