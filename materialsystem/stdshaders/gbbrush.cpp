@@ -1010,10 +1010,3 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 		pShader->DrawEqualDepthToDestAlpha();
 	}
 }
-
-// Retail has this in lightmappedgeneric_dx9_helper.cpp (0xbe6d0); kept out of line here until it is written.
-void DrawLightmappedGeneric_DX9_New( CBaseVSShader *pShader, IMaterialVar** params, bool hasFlashlight,
-									 IShaderDynamicAPI *pShaderAPI, IShaderShadow* pShaderShadow,
-									 LightmappedGeneric_DX9_Vars_t &info, CBasePerMaterialContextData **pContextDataPtr )
-{
-}
