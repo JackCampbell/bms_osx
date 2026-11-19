@@ -640,11 +640,7 @@ private:
 	class NetworkVar_##name \
 	{ \
 	public: \
-		inline NetworkVar_##name() \
-		{ \
-			for ( int i = 0 ; i < count ; ++i ) \
-				NetworkVarConstruct( m_Value[i] ); \
-		} \
+		inline NetworkVar_##name() {} \
 		template <typename T> friend int ServerClassInit(T *);	\
 		const type& operator[]( int i ) const \
 		{ \
