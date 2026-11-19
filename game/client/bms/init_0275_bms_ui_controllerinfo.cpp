@@ -1520,6 +1520,35 @@ void ProxyUIEngineClient::SendMessage( const char *pMessage )
 	pMessageKV->deleteThis();
 }
 
+void ProxyUIEngineClient::WriteHostMultiplayerSettings()
+{
+	CUtlVector< char * > cvars;
+	CUtlBuffer buf( 0, 0, CUtlBuffer::TEXT_BUFFER );
+	IFileSystem *pFileSystem = BMSGameUI()->GetFileSystem();
+	cvars.AddToTail( "hostname" );
+	cvars.AddToTail( "mp_timelimit" );
+	cvars.AddToTail( "mp_fraglimit" );
+	cvars.AddToTail( "mp_teamplay" );
+	cvars.AddToTail( "mp_forcerespawn" );
+	for ( int i = 0; i < cvars.Count(); i++ )
+	{
+		ConVar *pVar = BMSGameUI()->GetCvar()->FindVar( cvars[i] );
+		buf.Printf( "%s %s\n", pVar->GetName(), pVar->GetString() );
+	}
+
+	char szFileName[MAX_PATH];
+	V_snprintf( szFileName, sizeof( szFileName ), "cfg/%s", "server.cfg" );
+	if ( pFileSystem->FileExists( szFileName, "MOD" ) && !pFileSystem->IsFileWritable( szFileName, "MOD" ) )
+	{
+		ConMsg( "Config file %s is read-only!!\n", szFileName );
+		return;
+	}
+
+	char *pBuffer = new char[ buf.TellMaxPut() ];
+	memcpy( pBuffer, buf.Base(), buf.TellMaxPut() );
+	pFileSystem->AsyncWrite( szFileName, pBuffer, buf.TellMaxPut(), true );
+}
+
 static void AddModEntries( IFileSystem *pFileSystem, const char *pszDirectory, PublishedFileId_t nWorkshopId, const char *pszGameDirectory, CUtlVector< ProxyUIModEntry > &mods )
 {
 	if ( !pFileSystem->IsDirectory( pszDirectory ) )
