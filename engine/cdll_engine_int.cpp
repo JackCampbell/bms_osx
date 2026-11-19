@@ -582,7 +582,7 @@ public:
 	virtual bool	IsSecureServerAllowed();
 	virtual IWorkshop *GetWorkshop() { return g_pWorkshop; }
 	virtual bool	IsWindowedBorderlessMode() { return videomode->NoWindowBorder(); }
-	virtual void	*Unknown162() { return NULL; }
+	virtual const char *GetBaseDirectory() { return com_basedir; }
 
 	virtual float	GetPausedExpireTime( void ) OVERRIDE;
 
