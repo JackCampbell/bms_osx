@@ -3,6 +3,7 @@
 #include "cbase.h"
 #include "ai_baseswimmer.h"
 #include "dopplereffecthelper.h"
+#include "ai_utils.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -73,7 +74,32 @@ private:
 
 void CNPC_Ichthyosaur::Spawn()
 {
+	Precache();
+
 	BaseClass::Spawn();
+
+	SetModel( "models/xenians/ichthyosaur.mdl" );
+
+	SetSolid( SOLID_BBOX );
+	AddSolidFlags( FSOLID_NOT_STANDABLE );
+	SetHullType( HULL_LARGE_CENTERED );
+	SetHullSizeNormal();
+
+	SetDefaultEyeOffset();
+	SetBloodColor( BLOOD_COLOR_RED );
+
+	m_iHealth = sk_ichthyosaur_health.GetFloat();
+	m_flFieldOfView = -1.0f;
+	SetState( NPC_STATE_NONE );
+
+	CapabilitiesAdd( bits_CAP_INNATE_MELEE_ATTACK1 );
+
+	SetNextAttack( gpGlobals->curtime );
+
+	NPCInit();
+
+	m_SwimSound.AttachTo( this );
+	m_SwimSound.TurnOn();
 }
 
 void CNPC_Ichthyosaur::Precache()
@@ -107,6 +133,9 @@ void CNPC_Ichthyosaur::HandleAnimEvent( animevent_t* a0 )
 
 void CNPC_Ichthyosaur::PopulatePoseParameters()
 {
+	m_poseMove[0] = LookupPoseParameter( "upanddown" );
+	m_poseMove[1] = LookupPoseParameter( "sidetoside" );
+
 	BaseClass::PopulatePoseParameters();
 }
 
@@ -135,7 +164,24 @@ void CNPC_Ichthyosaur::AlertSound()
 
 void CNPC_Ichthyosaur::IdleSound()
 {
-	BaseClass::IdleSound();
+	if ( m_NPCState == NPC_STATE_IDLE )
+	{
+		EmitSound( "NPC_Ichthyosaur.Idle" );
+	}
+	else
+	{
+		CBasePlayer *pPlayer = AI_GetSinglePlayer();
+		if ( pPlayer->GetWaterLevel() == WL_Eyes )
+		{
+			EmitSound( "NPC_Ichthyosaur.Swoosh" );
+		}
+		else
+		{
+			EmitSound( "NPC_Ichthyosaur.Splash" );
+		}
+	}
+
+	UTIL_Bubbles( GetAbsOrigin() - Vector( 32, 32, 32 ), GetAbsOrigin() + Vector( 32, 32, 0 ), random->RandomInt( 16, 32 ) );
 }
 
 void CNPC_Ichthyosaur::PainSound( const CTakeDamageInfo &info )
@@ -151,9 +197,21 @@ bool CNPC_Ichthyosaur::ShouldPlayIdleSound()
 	return false;
 }
 
-int CNPC_Ichthyosaur::MeleeAttack1Conditions( float a0, float a1 )
+int CNPC_Ichthyosaur::MeleeAttack1Conditions( float flDot, float flDist )
 {
-	return BaseClass::MeleeAttack1Conditions( a0, a1 );
+	if ( gpGlobals->curtime < m_flNextAttack )
+		return COND_NONE;
+
+	if ( flDist > m_flFarAttackDistance )
+		return COND_TOO_FAR_TO_ATTACK;
+
+	if ( flDot < 0.75f )
+		return COND_NONE;
+
+	if ( !GetEnemy() )
+		return COND_NONE;
+
+	return COND_CAN_MELEE_ATTACK1;
 }
 
 float CNPC_Ichthyosaur::GetGroundDistance()
@@ -166,9 +224,21 @@ void CNPC_Ichthyosaur::ComputeIdealAcceleration( Vector& a0 )
 	BaseClass::ComputeIdealAcceleration( a0 );
 }
 
-void CNPC_Ichthyosaur::ApplyVelocity( Vector& a0 )
+void CNPC_Ichthyosaur::ApplyVelocity( Vector& vecVelocity )
 {
-	BaseClass::ApplyVelocity( a0 );
+	Vector vecForward;
+	GetVectors( &vecForward, NULL, NULL );
+
+	float flFactor = clamp( vecForward.x * m_vecIdealDirection.x + vecForward.y * m_vecIdealDirection.y + 0.2f, 0.4f, 1.0f );
+
+	float flSpeed = VectorNormalize( vecVelocity );
+	vecVelocity *= flFactor * flSpeed;
+
+	Vector vecCurrent = GetAbsVelocity();
+	float flCurrentSpeed = VectorNormalize( vecCurrent );
+	vecVelocity += vecCurrent * ( ( 1.0f - flFactor ) * flCurrentSpeed );
+
+	BaseClass::ApplyVelocity( vecVelocity );
 }
 
 void CNPC_Ichthyosaur::SetPoses( float const& a0 )
@@ -213,7 +283,15 @@ Vector2D CNPC_Ichthyosaur::GetVelRollLimit()
 
 Vector CNPC_Ichthyosaur::GetMaxAngularAccel()
 {
-	return BaseClass::GetMaxAngularAccel();
+	float flYawPitch = 1080;
+	float flRoll = 720;
+	if ( !CanMeleeAttack() )
+	{
+		flYawPitch = 270;
+		flRoll = 180;
+	}
+
+	return Vector( flYawPitch, flYawPitch, flRoll );
 }
 
 Activity CNPC_Ichthyosaur::TranslateActivity( Activity baseAct )
