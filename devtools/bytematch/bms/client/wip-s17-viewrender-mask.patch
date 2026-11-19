@@ -1,0 +1,22 @@
+diff --git a/game/client/viewrender.cpp b/game/client/viewrender.cpp
+index 6a8fc7f45..0fc4f2fb7 100644
+--- a/game/client/viewrender.cpp
++++ b/game/client/viewrender.cpp
+@@ -4660,7 +4660,7 @@ void CRendering3dView::DrawTranslucentRenderablesNoWorld( bool bInSkybox )
+ 	// Draw the particle singletons.
+ 	DrawParticleSingletons( bInSkybox );
+ 
+-	bool bShadowDepth = (m_DrawFlags & ( DF_SHADOW_DEPTH_MAP | DF_SSAO_DEPTH_PASS ) ) != 0;
++	bool bShadowDepth = (m_DrawFlags & ( DF_SHADOW_DEPTH_MAP | DF_SSAO_DEPTH_PASS | 0x200000 ) ) != 0;
+ 
+ 	CClientRenderablesList::CEntry *pEntities = m_pRenderablesList->m_RenderGroups[RENDER_GROUP_TRANSLUCENT_ENTITY];
+ 	int iCurTranslucentEntity = m_pRenderablesList->m_RenderGroupCounts[RENDER_GROUP_TRANSLUCENT_ENTITY] - 1;
+@@ -4697,7 +4697,7 @@ void CRendering3dView::DrawNoZBufferTranslucentRenderables( void )
+ 	if ( !m_pMainView->ShouldDrawEntities() || !r_drawtranslucentrenderables.GetBool() )
+ 		return;
+ 
+-	bool bShadowDepth = (m_DrawFlags & ( DF_SHADOW_DEPTH_MAP | DF_SSAO_DEPTH_PASS ) ) != 0;
++	bool bShadowDepth = (m_DrawFlags & ( DF_SHADOW_DEPTH_MAP | DF_SSAO_DEPTH_PASS | 0x200000 ) ) != 0;
+ 
+ 	CClientRenderablesList::CEntry *pEntities = m_pRenderablesList->m_RenderGroups[RENDER_GROUP_TRANSLUCENT_ENTITY];
+ 	int iCurTranslucentEntity = m_pRenderablesList->m_RenderGroupCounts[RENDER_GROUP_TRANSLUCENT_ENTITY] - 1;
