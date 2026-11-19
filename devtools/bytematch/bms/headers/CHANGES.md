@@ -903,16 +903,43 @@ named exact, +27 -0, bytes 59.4 -> 69.0 % (all in `particles.o`:
 `SkipToTime`, def-list linking, and `CParticleSystemMgr::CreateParticleCollection`
 / kill lists). Landed as filed with the comment shortened.
 
+### 58. matsys_controls: `CPotteryWheelPanel::ResetView`, `CMDLPanel` bodygroups, colour picker handlers
+
+bms-ui-r2 (45614f59, `ui-matsys-controls-bms`): a virtual
+`CPotteryWheelPanel::ResetView()` before the private `OnPaint3D` (retail
+GameUI slot 240; with it every `CMDLPanel` virtual sits in its retail slot and
+`CMDLPanel::SetMDL( const char * )`, both `DoAnimationEvents` and
+`CPotteryWheelPanel::OnKeyCodePressed` / `OnKeyCodeReleased` become exact,
+`ResetView` itself exact; requester's GameUI measurement), Crowbar's
+`CMDLPanel::SetBodygroup` / `ResetBodygroups` / `FindBodygroupByName`, and
+`CColorPickerButton`'s three message handlers moved from private to
+protected. Also `CMDLPanel::RemoveMergeMDL( MDLHandle_t )`, which bms-ui-r2
+had committed straight into its copy of `mdlpanel.h` (b27016b4; the body is
+in its `mdlpanel.cpp`). All bodies are in bms-ui-r2's `vgui2/matsys_controls/`,
+so the two land together. Client classes derived from `CMDLPanel` (bms-ccl-hud
+TU 276 `ProxyUICharacterPreview`) get the new slot from the header.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
   change's `m_nSurfaceProps[4]`): a new dword at 0x24 and smaller vectors.
-- `IPrediction` / `CPrediction`: retail `CPrediction` has 26 slots, ours 23;
-  the 3 extra are after `CPrediction`'s own virtuals and all unnamed, so it
-  is open whether they belong to `IPrediction` (this lane) or `CPrediction`
-  (client lane).
-- `IClientEntityList` (retail 10 slots, ours 9) and
-  `IClientLeafSystemEngine` (5, ours 4): one extra unnamed slot each,
-  position unknown.
+- `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
+  (client.so, `CBlackMesaPrediction`) ends `IPrediction` at slot 14
+  (`SetLocalViewAngles`), as ours does. After `InPrediction` (15) retail has
+  three getters (16 `bool` at +0x18 = `IsFirstTimePredicted`, 17 `int` at
+  +0x2c = `GetIncomingPacketNumber`, 18 `int` at +0x10, new), 19 CS:GO's
+  `CheckMovingGround( C_BasePlayer *, double frametime )` (0x6b57e0; tests
+  `FL_ONGROUND` and `FL_BASEVELOCITY`), then `RunCommand`, `SetupMove`,
+  `FinishMove`, `SetIdealPitch`, a virtual `CheckError( int )` (24) and
+  `_Update`. Note for bms-client-r2 in the requests README.
+- `IClientLeafSystemEngine` (5 slots, ours 4): the extra one is slot 4
+  (client.so 0x46df20), `( ClientRenderHandle_t, bool )`: returns on the
+  invalid handle, else sets bit 0 of the byte at +0x3c of the 0x44-byte
+  `RenderableInfo_t` when it differs (no counter, unlike CS:GO's setters).
+  `CollateRenderablesInLeaf` (0x46eb60) reads that bit under setup flag 4.
+  Candidates from CS:GO's interface: `DisableShadowDepthRendering`,
+  `DisableCSMRendering`, `RenderInFastReflections` (same shape). No direct
+  caller found in client.so or engine.so; not named yet.
+- `IClientEntityList` slot 9: see (61).
 - `VEngineClient015` slot 152 stays unnamed (empty body; the others are
   named in 36, 37, 40 and 45).
