@@ -353,7 +353,7 @@ void CNPC_Barnacle::Spawn()
 //-----------------------------------------------------------------------------
 // Sets the tongue's height
 //-----------------------------------------------------------------------------
-void CNPC_Barnacle::SetAltitude( float flAltitude )
+inline void CNPC_Barnacle::SetAltitude( float flAltitude )
 {
 	if ( HasSpawnFlags( SF_BARNACLE_AMBUSH ) )
 		return;
@@ -801,7 +801,7 @@ inline void CNPC_Barnacle::PullEnemyTorwardsMouth( bool bAdjustEnemyOrigin )
 	// Assumes constant frame rate :|
 	m_flLocalTimer += dt;
 
-	float flPull = fabs(sin( m_flLocalTimer * 5 ));
+	float flPull = fabs(sinf( m_flLocalTimer * 5 ));
 
  	flPull *= m_flBarnaclePullSpeed * dt;
 
@@ -1017,6 +1017,7 @@ inline void CNPC_Barnacle::LiftNPC( float flBiteZOffset )
 void CNPC_Barnacle::LiftRagdoll( float flBiteZOffset )
 {
 	// Necessary to make the NPCs not do things like talk
+	m_hRagdoll->AddEFlags( EFL_IS_BEING_LIFTED_BY_BARNACLE );
 	GetEnemy()->AddEFlags( EFL_IS_BEING_LIFTED_BY_BARNACLE );
 
 	// Play a scream when we're almost within bite range
@@ -1046,8 +1047,7 @@ void CNPC_Barnacle::LiftRagdoll( float flBiteZOffset )
 
 		m_bLiftingPrey = false;
 
-		const Vector &vecSize = GetEnemy()->CollisionProp()->OBBSize();
-		if ( vecSize.z < 40 )
+		if ( GetEnemy()->WorldAlignSize().z < 40 )
 		{
 			// Start the bite animation. The anim event in it will finish the job.
 			SetActivity( (Activity)ACT_BARNACLE_BITE_SMALL_THINGS );
@@ -1503,7 +1503,7 @@ You can use this stanza to try to counterplace the constraint on the player's he
 //-----------------------------------------------------------------------------
 // Spit out the prey; add physics force!
 //-----------------------------------------------------------------------------
-void CNPC_Barnacle::SpitPrey()
+inline void CNPC_Barnacle::SpitPrey()
 {
 	if ( GetEnemy() )
 	{
