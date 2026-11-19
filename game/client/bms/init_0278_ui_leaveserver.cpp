@@ -505,7 +505,7 @@ void ProxyGameUI::RunFrame()
 
 	ProxyUI_SendTeamState();
 	ProxyUI_UpdateServerHistory();
-	ProxyUI_UpdateCharacterPreview();
+	ProxyUI_UpdateControllerBindings();
 
 	if ( m_pData->m_bLevelLoadingFinishedPending )
 	{
