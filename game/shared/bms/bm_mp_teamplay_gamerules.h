@@ -80,12 +80,16 @@ public:
 
 	virtual bool	GetTeamColor( int iTeam, Color &color ) const;
 	virtual void	ReadInTeamColors( void );
+#ifdef CLIENT_DLL
+	virtual const char *GetGameDescription( void );
+#else
 	virtual bool	ShouldBlockTeamChange( int iOldTeam, int iNewTeam ) const;
 	virtual int		GetTeamWithFewestPlayers( void ) const;
 	virtual int		GetHighestScoringTeam( void ) const;
 	using CBM_MP_GameRules::OnForceWin;
 	virtual void	OnForceWin( int iWinningTeam );
 	virtual void	CreateTeams( void );
+#endif
 
 	int				m_iForcedWinningTeam;
 	CUtlMap< int, TeamColors_t, unsigned short > m_TeamColors;

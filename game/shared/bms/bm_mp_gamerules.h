@@ -132,8 +132,20 @@ public:
 	virtual void	GoToIntermission( void );
 #endif
 
+#ifdef CLIENT_DLL
+	// retail client slot 59 is inherited (C_MultiplayRules, returns true); 60 and 61 return false
+	virtual bool	UnknownClientVirtual59( void ) { return true; }
+	virtual bool	UnknownClientVirtual60( void ) { return false; }
+	virtual bool	UnknownClientVirtual61( void ) { return false; }
+#endif
+
 	virtual int		GetFragLimit( void ) const;
 	virtual bool	GetOverrideColors( int iPlayer, color32 (&colors)[3] ) const;
+
+#ifdef CLIENT_DLL
+	// retail client slot 64 (uses GameResources(); GetPlayerPlacements on the server)
+	virtual void	UnknownClientVirtual64( void );
+#endif
 
 #ifndef CLIENT_DLL
 	virtual void	GetPlayerPlacements( PlayerPlacements_t &placements );
