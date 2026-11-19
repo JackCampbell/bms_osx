@@ -8187,16 +8187,19 @@ CBaseEntity *CNPC_Gonarch::FindPhysicsObjectTarget( const PhysicsObjectCriteria_
 				continue;
 
 			// Calculate a "cost" to this object
-			flDistSqr = ( GetAbsOrigin() - vecObjCenter ).LengthSqr();
+			Vector vecDelta = GetAbsOrigin() - vecObjCenter;
 			flDot = DotProduct( vecDirToTarget, vecDirToObject );
 			
 			// Ignore things outside our allowed cone
-			if ( flDot < criteria.flTargetCone )
-				continue;
+			if ( !sk_gonarch_spherical_viewcone.GetBool() )
+			{
+				if ( flDot < criteria.flTargetCone )
+					continue;
+			}
 
 			// The more perpendicular we are, the higher the cost
 			float flCostScale = RemapValClamped( flDot, 1.0f, criteria.flTargetCone, 1.0f, 4.0f );
-			flCost = flDistSqr * flCostScale;
+			flCost = vecDelta.LengthSqr() * flCostScale;
 		}
 		else
 		{

@@ -192,7 +192,7 @@ void CBlackMesaBaseDetonator::DetonateTrackThink( void )
 	}
 
 	trace_t tr;
-	UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecDir * m_flTrackLeadDistance * 4.0f, MASK_SOLID | MASK_WATER, this, COLLISION_GROUP_PROJECTILE, &tr );
+	UTIL_TraceHull( GetAbsOrigin(), GetAbsOrigin() + vecDir * m_flTrackLeadDistance * 4.0f, Vector( -4, -4, -4 ), Vector( 4, 4, 4 ), MASK_SOLID | MASK_WATER, this, COLLISION_GROUP_PROJECTILE, &tr );
 
 	if ( tr.surface.flags & SURF_SKY )
 	{
