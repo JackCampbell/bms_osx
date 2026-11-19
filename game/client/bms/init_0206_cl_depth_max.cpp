@@ -88,7 +88,7 @@ class CBlackMesaViewRender : public CViewRender
 public:
 	CBlackMesaViewRender();
 
-	virtual void ResetCrossbowScope();
+	virtual void ResetCrossbowScope( const CViewSetup &view );
 	virtual void RenderHudPostProcessing( const CViewSetup &view );
 	virtual void UpdateCascadedShadows( const CViewSetup &view );
 	virtual void PerformScreenSpaceEffects( const CViewSetup &view );
@@ -137,7 +137,7 @@ FORCEINLINE void UpdateHudElementVisibility()
 	}
 }
 
-void CBlackMesaViewRender::ResetCrossbowScope()
+void CBlackMesaViewRender::ResetCrossbowScope( const CViewSetup &view )
 {
 	g_bCrossbowScopeDrawn = false;
 }
@@ -146,7 +146,7 @@ void CBlackMesaViewRender::UpdateCascadedShadows( const CViewSetup &view )
 {
 	static ConVarRef cl_csm_enabled( "cl_csm_enabled" );
 	if ( cl_csm_enabled.GetBool() )
-		UpdateShadowDepthTexture( g_BlackMesaGBufferSystem.m_pCSMRenderTarget, g_BlackMesaGBufferSystem.m_pCSMDepthTexture, view, true, false );
+		UpdateDepthTexture( g_BlackMesaGBufferSystem.m_pCSMRenderTarget, g_BlackMesaGBufferSystem.m_pCSMDepthTexture, view, true, false );
 }
 
 void CBlackMesaViewRender::RenderHudPostProcessing( const CViewSetup &view )

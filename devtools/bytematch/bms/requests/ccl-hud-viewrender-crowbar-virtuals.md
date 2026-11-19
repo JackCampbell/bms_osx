@@ -1,5 +1,10 @@
 # Crowbar's CViewRender / IViewRender vtable (for bms-client-r2; IVRenderView part for bms-headers-r2)
 
+**Landed (CViewRender part):** bms-client-r2 48ea637b declares retail's 49-slot vtable and the 0x748 layout
+(see `bms-client-notes.md`, session 5; slot 32 is the 5-argument `UpdateShadowDepthTexture`, slot 44 `UpdateDepthTexture`,
+slot 42 takes the view). TU 206 uses their names since bms-ccl-hud's fast-forward to 135b02ee; the `.patch` below is
+superseded and kept only for history. The `IVRenderView` part (`ccl-hud-ivrenderview-push2dview-context.patch`) is still pending.
+
 Evidence: client.so 26713286 vtables of `CViewRender` (49 slots) and `CBlackMesaViewRender` (TU 206,
 `game/client/bms/init_0206_cl_depth_max.cpp`, bms-ccl-hud).
 

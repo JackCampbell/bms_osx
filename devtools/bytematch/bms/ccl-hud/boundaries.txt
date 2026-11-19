@@ -34,3 +34,6 @@
 # animations on its panel (element+0x34): a weapon-selection boot-up helper like TU 290's HudArmorBootUp, so it opens
 # hl2/hud_weaponselection.cpp (TU 307, bms-client-r2), not TU 306.
 0x450cb0 0x450d90 307
+# CBlackMesaLoadFadePanel's out-of-line virtuals (IsVisible, SetParent, ShowPanel, ApplySchemeSettings, OnThink,
+# PerformLayout, dtors, GetLoadFadeTime) precede its constructors; found by bms-ccl-world-a-r2 (d3c5d314).
+0x423500 0x423b50 288
