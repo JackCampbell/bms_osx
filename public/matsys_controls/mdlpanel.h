@@ -97,6 +97,11 @@ public:
 	void	RemoveMergeMDL( MDLHandle_t handle );
 	void	ClearMergeMDLs( void );
 
+	// Body groups of the root model
+	void	SetBodygroup( int iGroup, int iValue );
+	void	ResetBodygroups();
+	int		FindBodygroupByName( const char *pszName );
+
 	virtual void	SetupFlexWeights( void ) { return; }
 
 	// Events

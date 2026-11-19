@@ -83,6 +83,9 @@ public:
 	void ComputeCameraTransform( matrix3x4_t *pWorldToCamera );
 	void UpdateCameraTransform();
 
+	// Puts the camera back at its default orbit
+	virtual void ResetView();
+
 private:
 	// Inherited classes must implement this
 	virtual void OnPaint3D() = 0;
