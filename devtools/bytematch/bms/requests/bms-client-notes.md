@@ -331,3 +331,5 @@ Any other code calling `g_pParticleSystemMgr->PrecacheParticleSystem( name )` mu
   on the `public:` line (no line moves). Your TUs before -> after (strict metric, .r3b): newrenderer.o 135/147,
   newpostprocess.o 124/140, c_env_cascade_light.o 281/298, c_newlights.o 267/289, init_0547 99/110, all unchanged
   (UpdatePerCamera keeps its 5,010 B; unnamed in the map both times).
+- **symbols (r3b labels):** client 0x705b60 is `CRendering3dView::EnableWorldFog()` (VPROF "CViewRender::EnableWorldFog";
+  both glass views call it); the map's `EnableWorldFog` at 0x6feab0 (1,342 B) is another fog helper it calls.
