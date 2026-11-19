@@ -562,7 +562,7 @@ void CNPC_Apache::RunAI()
 
 		SetTarget( pTarget );
 
-		if ( GetTarget() && GetTarget()->IsPlayer() && GetTarget()->GetWaterLevel() >= WL_Eyes )
+		if ( !GetTarget() || ( GetTarget()->IsPlayer() && GetTarget()->GetWaterLevel() >= WL_Eyes ) )
 		{
 			if ( m_nRocketState != 0 )
 			{
