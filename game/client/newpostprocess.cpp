@@ -6,6 +6,7 @@
 
 #include "cbase.h"
 #include "newpostprocess.h"
+#include "c_newxog.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -67,4 +68,146 @@ void CNewPostProcess::LevelShutdownPreEntity()
 void CNewPostProcess::Shutdown()
 {
 	DevMsg( "CNewPostProcess::Shutdown\n" );
+}
+
+static void np_xog_debug_show_all( const CCommand &args )
+{
+	Msg( "\n\n >>>>>>>>>>>>>>>>>>>>>>>> LIST OF ALL XOG ENTITIES :: Count - %d <<<<<<<<<<<<<<<<<<<<<<<<<<<< \n\n", g_NewPostProcess.m_XogVolumes.Count() + 2 );
+
+	if ( g_NewPostProcess.m_pXogGlobal )
+		Msg( " 0 XogName - %s Enabled - %d \n", g_NewPostProcess.m_pXogGlobal->xogName, g_NewPostProcess.m_pXogGlobal->m_bEnabled );
+	else
+		Msg( " 0 XogName - NULL \n" );
+
+	if ( g_NewPostProcess.m_pXogSkyOnly )
+		Msg( " 1 XogName - %s Enabled - %d \n", g_NewPostProcess.m_pXogSkyOnly->xogName, g_NewPostProcess.m_pXogSkyOnly->m_bEnabled );
+	else
+		Msg( " 1 XogName - NULL \n" );
+
+	for ( int i = 0; i < g_NewPostProcess.m_XogVolumes.Count(); i++ )
+	{
+		C_NewXogVolume *pXog = g_NewPostProcess.m_XogVolumes[i];
+		Msg( " %d) XogName - %s Enabled - %d \n", i + 2, pXog->xogName, pXog->m_bEnabled );
+	}
+
+	Msg( "\n >>>>>>>>>>>>>>>>>>>>>>>> Select Desired XogEntity with np_xog_override for Editing <<<<<<<<<<<<<<<<<<<<<<<<<<<< \n\n" );
+}
+
+void CNewPostProcess::ResetState()
+{
+	m_bUnknown32c = false;
+	m_bUnknown32d = false;
+	m_bUnknown32e = false;
+	m_bUnknown330 = false;
+	m_bActive = false;
+	m_bUnknown331 = false;
+	m_flUnknown334 = 1.0f;
+	m_flUnknown338 = 1.0f;
+	m_pXogGlobal = NULL;
+	m_pXogSkyOnly = NULL;
+}
+
+void CNewPostProcess::RemoveGodRaysDir( newGodRaysDir_t *pRays )
+{
+	m_GodRaysDir.FindAndFastRemove( pRays );
+}
+
+void CNewPostProcess::RemoveLensflare( C_Lensflare *pFlare )
+{
+	m_Lensflares.FindAndFastRemove( pFlare );
+}
+
+void CNewPostProcess::RemoveGodRaysPoint( newGodRaysPoint_t *pRays )
+{
+	m_GodRaysPoint.FindAndFastRemove( pRays );
+}
+
+void CNewPostProcess::RemoveGodRaysSpot( newGodRaysSpot_t *pRays )
+{
+	m_GodRaysSpot.FindAndFastRemove( pRays );
+}
+
+void CNewPostProcess::SetXogGlobal( C_NewXogGlobal *pXog )
+{
+	if ( m_pXogGlobal )
+	{
+		Error( "NewPostProcess: Only 1 XogGlobal  & 1 XogGlobal_SKYONLY Entity Allowed PerMap \n" );
+		return;
+	}
+	m_pXogGlobal = pXog;
+}
+
+void CNewPostProcess::SetXogSkyOnly( C_NewXogGlobal *pXog )
+{
+	if ( m_pXogSkyOnly )
+	{
+		Error( "NewPostProcess: Only 1 XogGlobal  & 1 XogGlobal_SKYONLY Entity Allowed PerMap \n" );
+		return;
+	}
+	m_pXogSkyOnly = pXog;
+}
+
+void CNewPostProcess::RemoveXogGlobal( C_NewXogGlobal *pXog )
+{
+	m_pXogGlobal = NULL;
+}
+
+void CNewPostProcess::RemoveXogSkyOnly( C_NewXogGlobal *pXog )
+{
+	m_pXogSkyOnly = NULL;
+}
+
+void CNewPostProcess::RemoveXogVolume( C_NewXogVolume *pXog )
+{
+	m_XogVolumes.FindAndFastRemove( pXog );
+}
+
+void CNewPostProcess::AddXogVolume( C_NewXogVolume *pXog )
+{
+	if ( m_XogVolumes.Count() >= 32 )
+	{
+		Error( "NewPostProcess: XOG LOCAL Limit Reached \n" );
+		return;
+	}
+	m_XogVolumes.AddToTail( pXog );
+}
+
+void CNewPostProcess::AddGodRaysDir( newGodRaysDir_t *pRays )
+{
+	if ( m_GodRaysDir.Count() >= 4 )
+	{
+		Error( "NewPostProcess: SunShaft Limit Reached \n" );
+		return;
+	}
+	m_GodRaysDir.AddToTail( pRays );
+}
+
+void CNewPostProcess::AddLensflare( C_Lensflare *pFlare )
+{
+	if ( m_Lensflares.Count() >= 4 )
+	{
+		Error( "NewPostProcess: SunShaft Limit Reached \n" );
+		return;
+	}
+	m_Lensflares.AddToTail( pFlare );
+}
+
+void CNewPostProcess::AddGodRaysPoint( newGodRaysPoint_t *pRays )
+{
+	if ( m_GodRaysPoint.Count() >= 64 )
+	{
+		Error( "NewPostProcess: PointShaft Limit Reached \n" );
+		return;
+	}
+	m_GodRaysPoint.AddToTail( pRays );
+}
+
+void CNewPostProcess::AddGodRaysSpot( newGodRaysSpot_t *pRays )
+{
+	if ( m_GodRaysSpot.Count() >= 64 )
+	{
+		Error( "NewPostProcess: SpotShaft Limit Reached \n" );
+		return;
+	}
+	m_GodRaysSpot.AddToTail( pRays );
 }
