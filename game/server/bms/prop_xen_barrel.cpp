@@ -284,7 +284,8 @@ public:
 			return;
 		}
 
-		if ( m_nIamDead == 0 && m_iHealth < sk_xen_barrel_hp_explosion_threshold.GetInt() )
+		if ( m_nIamDead == 0 )
+		if ( m_iHealth < sk_xen_barrel_hp_explosion_threshold.GetInt() )
 		{
 			if ( m_tMyState != XEN_BARREL_STATE_IDLE )
 			{
