@@ -28,3 +28,11 @@ constructor lines that retail has (the two colours, the bitfields, the pointer).
 `particle_property.cpp` still defines the four-argument one, so client.so does not link. The patch
 only adds the parameter; CS:GO 9cec48a passes it on to `AddControlPoint( ..., matOffset )` through
 `Create( CParticleSystemDefinition *, ... )` and `CreatePrecached`.
+
+## bms-server-r2: `bms-client-shared-gamemovement-checkstuck-cvar.patch`
+
+The CS:GO `CGameMovement::CheckStuck` text (780bc97a) reads `cl_pred_checkstuck` on the client but
+the declaration did not come along, so `gamemovement.cpp` does not compile for client.so. The patch
+adds CS:GO's `static ConVar cl_pred_checkstuck( "cl_pred_checkstuck", "0", FCVAR_DEVELOPMENTONLY, ... )`
+(Kisak-Strike 9cec48a `game/shared/gamemovement.cpp` line 3758; the string is in retail client.so)
+and a `#line` so later line numbers stay put.
