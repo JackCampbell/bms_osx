@@ -109,7 +109,7 @@ float CAI_BaseSwimmer::GetWaterLevelFraction()
 
 void CAI_BaseSwimmer::ValidateGoalPosition( Vector &vecGoal )
 {
-	if ( enginetrace->GetPointContents( vecGoal, CONTENTS_WATER ) & CONTENTS_WATER )
+	if ( UTIL_PointContents( vecGoal, CONTENTS_WATER ) & CONTENTS_WATER )
 	{
 		float flFraction = GetWaterLevelFraction();
 		if ( flFraction < 1.0f )
@@ -126,7 +126,7 @@ void CAI_BaseSwimmer::ValidateGoalPosition( Vector &vecGoal )
 	float flHeight = NAI_Hull::Maxs( GetHullType() ).z - NAI_Hull::Mins( GetHullType() ).z;
 	vecGoal = tr.endpos - Vector( 0, 0, flHeight );
 
-	if ( enginetrace->GetPointContents( vecGoal, CONTENTS_WATER ) & CONTENTS_WATER )
+	if ( UTIL_PointContents( vecGoal, CONTENTS_WATER ) & CONTENTS_WATER )
 	{
 		ValidateGoalPosition( vecGoal );
 		return;
