@@ -120,7 +120,15 @@ BEGIN_VS_SHADER_FLAGS( screenspace_general_dx9, "Help for screenspace_general", 
 	{
 		SHADOW_STATE
 		{
-			pShaderShadow->EnableDepthWrites( false );
+			pShaderShadow->EnableDepthWrites( params[WRITEDEPTH]->GetIntValue() != 0 );
+			if ( params[WRITEDEPTH]->GetIntValue() != 0 )
+			{
+				pShaderShadow->EnableDepthTest( true );
+				pShaderShadow->DepthFunc( SHADER_DEPTHFUNC_ALWAYS );
+			}
+			pShaderShadow->EnableAlphaWrites( params[WRITEALPHA]->GetIntValue() != 0 );
+			pShaderShadow->EnableDepthTest( params[DEPTHTEST]->GetIntValue() != 0 );
+			pShaderShadow->EnableCulling( params[CULL]->GetIntValue() != 0 );
 			
 			if (params[BASETEXTURE]->IsDefined())
 			{

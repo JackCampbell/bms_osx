@@ -8,6 +8,7 @@
 
 #include "lightmappedgeneric_dx9_helper.h"
 #include "BaseVSShader.h"
+#include "bms_shader_convars.h"
 #include "commandbuilder.h"
 #include "convar.h"
 #include "lightmappedgeneric_ps20.inc"
@@ -23,7 +24,7 @@
 ConVar mat_disable_lightwarp( "mat_disable_lightwarp", "0" );
 ConVar mat_disable_fancy_blending( "mat_disable_fancy_blending", "0" );
 ConVar mat_fullbright( "mat_fullbright","0", FCVAR_CHEAT );
-ConVar my_mat_fullbright( "mat_fullbright","0", FCVAR_CHEAT );
+ConVar my_mat_fullbright( "my_mat_fullbright","0", FCVAR_CHEAT );
 extern ConVar r_flashlight_version2;
 
 class CLightmappedGeneric_DX9_Context : public CBasePerMaterialContextData

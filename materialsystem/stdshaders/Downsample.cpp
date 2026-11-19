@@ -10,10 +10,13 @@
 
 #include "Downsample_ps20.inc"
 #include "Downsample_ps20b.inc"
+#include "Downsample_vs30.inc"
+#include "Downsample_ps30.inc"
 
 
 BEGIN_VS_SHADER_FLAGS( Downsample, "Help for Downsample", SHADER_NOT_EDITABLE )
 	BEGIN_SHADER_PARAMS
+		SHADER_PARAM( NEW_VER, SHADER_PARAM_TYPE_INTEGER, "0", "" )
 	END_SHADER_PARAMS
 
 	SHADER_INIT
@@ -34,39 +37,64 @@ BEGIN_VS_SHADER_FLAGS( Downsample, "Help for Downsample", SHADER_NOT_EDITABLE )
 
 	SHADER_DRAW
 	{
+		int bNewVer = ( NEW_VER != -1 ) && ( params[NEW_VER]->GetIntValue() > 0 );
+
 		SHADOW_STATE
 		{
-			pShaderShadow->EnableDepthWrites( false );
-			pShaderShadow->EnableAlphaWrites( true );
-
-			pShaderShadow->EnableTexture( SHADER_SAMPLER0, true );
-
-			// Render targets are pegged as sRGB on OSX GL, so just force these reads and writes
-			bool bForceSRGBReadAndWrite = IsOSX() && g_pHardwareConfig->CanDoSRGBReadFromRTs();
-			pShaderShadow->EnableSRGBRead( SHADER_SAMPLER0, bForceSRGBReadAndWrite );
-			pShaderShadow->EnableSRGBWrite( bForceSRGBReadAndWrite );
-
-			int fmt = VERTEX_POSITION;
-			pShaderShadow->VertexShaderVertexFormat( fmt, 1, 0, 0 );
-
-			pShaderShadow->SetVertexShader( "Downsample_vs20", 0 );
-			
-			if( g_pHardwareConfig->SupportsPixelShaders_2_b() )
+			if ( bNewVer )
 			{
-				DECLARE_STATIC_PIXEL_SHADER( downsample_ps20b );
-				SET_STATIC_PIXEL_SHADER( downsample_ps20b );
+				pShaderShadow->EnableDepthWrites( false );
+				pShaderShadow->EnableAlphaWrites( true );
+
+				pShaderShadow->EnableTexture( SHADER_SAMPLER0, true );
+				pShaderShadow->EnableSRGBRead( SHADER_SAMPLER0, true );
+				pShaderShadow->EnableSRGBWrite( true );
+
+				int pTexCoordDim[1] = { 2 };
+				pShaderShadow->VertexShaderVertexFormat( VERTEX_POSITION, 1, pTexCoordDim, 0 );
+
+				DECLARE_STATIC_VERTEX_SHADER( downsample_vs30 );
+				SET_STATIC_VERTEX_SHADER_COMBO( NEW_VER, bNewVer );
+				SET_STATIC_VERTEX_SHADER( downsample_vs30 );
+
+				DECLARE_STATIC_PIXEL_SHADER( downsample_ps30 );
+				SET_STATIC_PIXEL_SHADER_COMBO( NEW_VER, bNewVer );
+				SET_STATIC_PIXEL_SHADER( downsample_ps30 );
 			}
 			else
 			{
-				DECLARE_STATIC_PIXEL_SHADER( downsample_ps20 );
-				SET_STATIC_PIXEL_SHADER( downsample_ps20 );
+				pShaderShadow->EnableDepthWrites( false );
+				pShaderShadow->EnableAlphaWrites( true );
+
+				pShaderShadow->EnableTexture( SHADER_SAMPLER0, true );
+
+				// Render targets are pegged as sRGB on OSX GL, so just force these reads and writes
+				bool bForceSRGBReadAndWrite = IsOSX() && g_pHardwareConfig->CanDoSRGBReadFromRTs();
+				pShaderShadow->EnableSRGBRead( SHADER_SAMPLER0, bForceSRGBReadAndWrite );
+				pShaderShadow->EnableSRGBWrite( bForceSRGBReadAndWrite );
+
+				int fmt = VERTEX_POSITION;
+				pShaderShadow->VertexShaderVertexFormat( fmt, 1, 0, 0 );
+
+				pShaderShadow->SetVertexShader( "Downsample_vs20", 0 );
+
+				if( g_pHardwareConfig->SupportsPixelShaders_2_b() )
+				{
+					DECLARE_STATIC_PIXEL_SHADER( downsample_ps20b );
+					SET_STATIC_PIXEL_SHADER_COMBO( NEW_VER, bNewVer );
+					SET_STATIC_PIXEL_SHADER( downsample_ps20b );
+				}
+				else
+				{
+					DECLARE_STATIC_PIXEL_SHADER( downsample_ps20 );
+					SET_STATIC_PIXEL_SHADER_COMBO( NEW_VER, bNewVer );
+					SET_STATIC_PIXEL_SHADER( downsample_ps20 );
+				}
 			}
 		}
 
 		DYNAMIC_STATE
 		{
-			BindTexture( SHADER_SAMPLER0, BASETEXTURE, -1 );
-
 			int width, height;
 			pShaderAPI->GetBackBufferDimensions( width, height );
 
@@ -74,35 +102,56 @@ BEGIN_VS_SHADER_FLAGS( Downsample, "Help for Downsample", SHADER_NOT_EDITABLE )
 			float dX = 1.0f / width;
 			float dY = 1.0f / height;
 
-			v[0] = -dX;
-			v[1] = -dY;
-			pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_0, v, 1 );
-			v[0] = -dX;
-			v[1] = dY;
-			pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_1, v, 1 );
-			v[0] = dX;
-			v[1] = -dY;
-			pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_2, v, 1 );
-			v[0] = dX;
-			v[1] = dY;
-			pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_3, v, 1 );
-
-			// Setup luminance threshold (all values are scaled down by max luminance)
-//			v[0] = 1.0f / MAX_HDR_OVERBRIGHT;
-			v[0] = 0.0f;
-			pShaderAPI->SetPixelShaderConstant( 0, v, 1 );
-
-			pShaderAPI->SetVertexShaderIndex( 0 );
-
-			if( g_pHardwareConfig->SupportsPixelShaders_2_b() )
+			if ( bNewVer )
 			{
-				DECLARE_DYNAMIC_PIXEL_SHADER( downsample_ps20b );
-				SET_DYNAMIC_PIXEL_SHADER( downsample_ps20b );
+				GPU_GBufferState_t state = pShaderAPI->GetGBufferState();
+				dX = 1.0f / state.m_vecData2[0].x;
+				dY = 1.0f / state.m_vecData2[0].y;
+				float vOffsets[8] = { -dX, -dY, dX, -dY, -dX, dY, dX, dY };
+				pShaderAPI->SetPixelShaderConstant( 8, vOffsets, 2 );
+
+				BindTexture( SHADER_SAMPLER0, pShaderAPI->GetGodRayBackBuffer(), -1 );
+
+				DECLARE_DYNAMIC_VERTEX_SHADER( downsample_vs30 );
+				SET_DYNAMIC_VERTEX_SHADER( downsample_vs30 );
+
+				DECLARE_DYNAMIC_PIXEL_SHADER( downsample_ps30 );
+				SET_DYNAMIC_PIXEL_SHADER( downsample_ps30 );
 			}
 			else
 			{
-				DECLARE_DYNAMIC_PIXEL_SHADER( downsample_ps20 );
-				SET_DYNAMIC_PIXEL_SHADER( downsample_ps20 );
+				BindTexture( SHADER_SAMPLER0, BASETEXTURE, -1 );
+
+				v[0] = -dX;
+				v[1] = -dY;
+				pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_0, v, 1 );
+				v[0] = -dX;
+				v[1] = dY;
+				pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_1, v, 1 );
+				v[0] = dX;
+				v[1] = -dY;
+				pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_2, v, 1 );
+				v[0] = dX;
+				v[1] = dY;
+				pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_3, v, 1 );
+
+				// Setup luminance threshold (all values are scaled down by max luminance)
+//				v[0] = 1.0f / MAX_HDR_OVERBRIGHT;
+				v[0] = 0.0f;
+				pShaderAPI->SetPixelShaderConstant( 0, v, 1 );
+
+				pShaderAPI->SetVertexShaderIndex( 0 );
+
+				if( g_pHardwareConfig->SupportsPixelShaders_2_b() )
+				{
+					DECLARE_DYNAMIC_PIXEL_SHADER( downsample_ps20b );
+					SET_DYNAMIC_PIXEL_SHADER( downsample_ps20b );
+				}
+				else
+				{
+					DECLARE_DYNAMIC_PIXEL_SHADER( downsample_ps20 );
+					SET_DYNAMIC_PIXEL_SHADER( downsample_ps20 );
+				}
 			}
 		}
 		Draw();
