@@ -1429,6 +1429,15 @@ that way). Lanes can check whether a one-jump miss is this with
 `jumprelax.py --func <sym> file.s` (exposed branches and their margin) and
 `brsize.py retail.so file.o <sym>`.
 
+### 79. `RENDER_GROUP_DEFERRED_LIGHTS`
+
+bms-client-r2 424ad91d (`bms-client-rendergroup-deferred-lights`, blob
+7d10bef6): retail `RENDER_GROUP_COUNT` is 15; Crowbar's deferred-lights group
+follows `RENDER_GROUP_OTHER`. Only client code uses the count
+(`CClientRenderablesList`'s arrays in `clientleafsystem.h`, the
+`viewrender.cpp` loop). Requester's overlay measurement: viewrender.o +1,
+clientleafsystem.o +1, no losses; its `DrawDeferredLights` needs it.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
