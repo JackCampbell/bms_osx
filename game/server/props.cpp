@@ -41,7 +41,9 @@
 #include "physics_collisionevent.h"
 #include "gamestats.h"
 #include "vehicle_base.h"
+#include "pushentity.h"
 #include "particle_parse.h"
+#include "hl2_shareddefs.h"
 #line 44
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -1868,11 +1870,17 @@ END_SEND_TABLE()
 CDynamicProp::CDynamicProp()
 {
 	m_nPendingSequence = -1;
+	m_IgnoreNPCCollisions = false;
+#line 1869
 	if ( g_pGameRules->IsMultiplayer() )
 	{
 		UseClientSideAnimation();
 	}
 	m_iGoalSequence = -1;
+	m_bAnimationDone = false;
+	m_bHoldAnimation = false;
+	m_bAnimateEveryFrame = true;
+#line 1874
 }
 
 
@@ -1897,6 +1905,11 @@ void CDynamicProp::Spawn( )
 	}
 
 	BaseClass::Spawn();
+
+#ifdef PORTAL2
+	AddFlag( FL_UNPAINTABLE );
+#endif
+#line 1898
 
 	if ( IsMarkedForDeletion() )
 		return;
@@ -1945,20 +1958,25 @@ void CDynamicProp::Spawn( )
 	{
 		AddSolidFlags( FSOLID_NOT_SOLID );
 	}
+	else if ( VPhysicsGetObject() )
+	{
+		VPhysicsGetObject()->Wake();
+	}
+
+	if( m_bAnimateEveryFrame )
+	{
+		SetAnimatedEveryTick( true );
+	}
+
+	m_SpawnSolid = GetSolid();
+
+	if ( m_IgnoreNPCCollisions )
+	{
+		SetCollisionGroup( BMSCOLLISION_GROUP_DYNAMIC_PROP );
+	}
 
 	//m_debugOverlays |= OVERLAY_ABSBOX_BIT;
-
-#ifdef TF_DLL
-	const char *pszModelName = modelinfo->GetModelName( GetModel() );
-	if ( pszModelName && pszModelName[0] )
-	{
-		if ( FStrEq( pszModelName, "models/bots/boss_bot/carrier_parts.mdl" ) )
-		{
-			SetModelIndexOverride( VISION_MODE_NONE, modelinfo->GetModelIndex( pszModelName ) );
-			SetModelIndexOverride( VISION_MODE_ROME, modelinfo->GetModelIndex( "models/bots/tw2/boss_bot/twcarrier_addon.mdl" ) );
-		}
-	}
-#endif
+#line 1960
 }
 
 //-----------------------------------------------------------------------------
@@ -2127,7 +2145,7 @@ void CDynamicProp::UpdateOnRemove( void )
 //-----------------------------------------------------------------------------
 void CDynamicProp::HandleAnimEvent( animevent_t *pEvent )
 { 
-	switch( pEvent->event )
+	switch( pEvent->Event() )
 	{
 		case SCRIPT_EVENT_FIRE_INPUT:
 		{
@@ -2183,7 +2201,16 @@ void CDynamicProp::AnimThink( void )
 		m_flNextRandAnim = gpGlobals->curtime + random->RandomFloat( m_flMinRandAnimTime, m_flMaxRandAnimTime );
 	}
 
-	if ( ((m_iTransitionDirection > 0 && GetCycle() >= 0.999f) || (m_iTransitionDirection < 0 && GetCycle() <= 0.0f)) && !SequenceLoops() )
+	float flPlaybackRate = GetPlaybackRate();
+	bool bPlayingForward = (flPlaybackRate >= 0.0f);
+	
+	// if transition is negative, assert that playbackrate is also negative
+	Assert( ((m_iTransitionDirection > 0) && (flPlaybackRate >= 0)) || ((m_iTransitionDirection < 0) && (flPlaybackRate <= 0)) );
+
+	bool bPropFinished = ((bPlayingForward && GetCycle() >= 0.999f) || (!bPlayingForward && GetCycle() <= 0.0f)) && !SequenceLoops();
+
+	if ( bPropFinished )
+#line 2185
 	{
 		Assert( m_iGoalSequence >= 0 );
 		if (GetSequence() != m_iGoalSequence)
@@ -2193,7 +2220,12 @@ void CDynamicProp::AnimThink( void )
 		else
 		{
 			// Fire output
-			m_pOutputAnimOver.FireOutput(NULL,this);
+			if ( !m_bAnimationDone )
+			{
+				m_bAnimationDone = true;
+				m_pOutputAnimOver.FireOutput(NULL,this);
+			}
+#line 2195
 
 			// If I'm a random animator, think again when it's time to change sequence
 			if ( m_bRandomAnimator )
@@ -2202,21 +2234,50 @@ void CDynamicProp::AnimThink( void )
 			}
 			else 
 			{
-				if (m_iszDefaultAnim != NULL_STRING)
+				if ( m_iszDefaultAnim != NULL_STRING && m_bHoldAnimation == false )
 				{
 					PropSetAnim( STRING( m_iszDefaultAnim ) );
-				}	
+					bPropFinished = false;
+				}
+
+				// We need to wait for an animation change to come in
+				if ( m_bHoldAnimation )
+				{
+					SetNextThink( gpGlobals->curtime + 0.1f );
+				}
+#line 2207
 			}
 		}
 	}
 	else
 	{
+		m_bAnimationDone = false;
 		SetNextThink( gpGlobals->curtime + 0.1f );
+	}
+
+	if( m_bAnimateEveryFrame )
+	{
+		SetNextThink( gpGlobals->curtime );
+	}
+
+	// if we've already stopped animating and have nothing left to do, skip the rest
+	if ( bPropFinished && m_nPendingSequence == -1 && IsSequenceFinished() )
+	{
+		// DevMsg("%6.2f (%d) : paused\n", gpGlobals->curtime, entindex() );
+		return;
+#line 2213
 	}
 
 	StudioFrameAdvance();
 	DispatchAnimEvents(this);
 	m_BoneFollowerManager.UpdateBoneFollowers(this);
+
+	// Queue any SetParentAttached children to update at the end of the frame
+	for ( CBaseEntity *pChild = FirstMoveChild(); pChild; pChild = pChild->NextMovePeer() )
+	{
+		g_pPushedEntities->QueueChildUpdate( pChild );
+	}		
+#line 2218
 }
 
 
@@ -2326,11 +2387,15 @@ void CDynamicProp::InputTurnOff( inputdata_t &inputdata )
 void CDynamicProp::InputDisableCollision( inputdata_t &inputdata )
 {
 	AddSolidFlags( FSOLID_NOT_SOLID );
+	SetSolid( SOLID_NONE );
+#line 2327
 }
 
 void CDynamicProp::InputEnableCollision( inputdata_t &inputdata )
 {
 	RemoveSolidFlags( FSOLID_NOT_SOLID );
+	SetSolid( (SolidType_t)m_SpawnSolid );
+#line 2332
 }
 
 //-----------------------------------------------------------------------------
