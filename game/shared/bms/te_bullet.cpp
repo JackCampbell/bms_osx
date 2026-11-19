@@ -24,6 +24,7 @@
 #include "prediction.h"
 #include "engine/ivdebugoverlay.h"
 #include "bms_codelights.h"
+#include "c_bms_player.h"
 #else
 #include "basetempentity.h"
 #include "bms_player.h"
@@ -32,6 +33,7 @@
 #include "waterbullet.h"
 #include "te_effect_dispatch.h"
 #endif
+#line 35
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -162,14 +164,14 @@ static int s_nExitImpacts;
 FORCEINLINE bool ImpactEffectsUnderLimit( float &flLastTime, int &nCount, const ConVar &limit )
 {
 	int n;
-	if ( fabs( gpGlobals->curtime - flLastTime ) <= 0.07 )
+	if ( fabs( gpGlobals->curtime - flLastTime ) > 0.07 )
 	{
-		n = nCount + 1;
+		flLastTime = gpGlobals->curtime;
+		n = 1;
 	}
 	else
 	{
-		n = 1;
-		flLastTime = gpGlobals->curtime;
+		n = nCount + 1;
 	}
 	nCount = n;
 
@@ -186,7 +188,7 @@ public:
 CUtlVector<CGroupedSound> g_GroupedSounds;
 
 // Called by the ImpactSound function.
-void ShotgunImpactSoundGroup( const char *pSoundName, const Vector &vEndPos )
+static void ShotgunImpactSoundGroup( const char *pSoundName, const Vector &vEndPos )
 {
 	if ( !cl_impacteffects.GetBool() )
 		return;
@@ -213,13 +215,13 @@ void ShotgunImpactSoundGroup( const char *pSoundName, const Vector &vEndPos )
 	g_GroupedSounds[i].m_vPos = vEndPos;
 }
 
-void StartGroupingSounds()
+static void StartGroupingSounds()
 {
 	SetImpactSoundRoute( ShotgunImpactSoundGroup );
 	g_GroupedSounds.Purge();
 }
 
-void EndGroupingSounds()
+static void EndGroupingSounds()
 {
 	g_GroupedSounds.Purge();
 	SetImpactSoundRoute( NULL );
@@ -287,7 +289,7 @@ void WeaponBulletImpactEffects( WeaponBulletInfo_t &info, WeaponBulletPath_t &pa
 		return;
 
 	if ( path.bHitWater && path.bInWater == info.bStartInWater &&
-		 DotProduct( path.waterPlane.normal, tr.endpos ) - path.waterPlane.dist < 0.0f )
+		 DotProduct( tr.endpos, path.waterPlane.normal ) < path.waterPlane.dist )
 	{
 		path.bInWater = !path.bInWater;
 	}
@@ -307,8 +309,8 @@ void WeaponBulletImpactEffects( WeaponBulletInfo_t &info, WeaponBulletPath_t &pa
 	else
 	{
 		CEffectData data;
-		data.m_vOrigin = tr.endpos;
 		data.m_vStart = tr.startpos;
+		data.m_vOrigin = tr.endpos;
 		data.m_nDamageType = info.iDamageType;
 		DispatchEffect( "RagdollImpact", data );
 	}
@@ -334,12 +336,12 @@ void FireWeaponBullets( C_BaseCombatCharacter *pShooter, const Vector &vOrigin, 
 		pWeapon->GetAttachment( "ejectbrass", vecOrigin, angAngles );
 
 		int iWeapon = pWeapon->GetWeaponID();
-		if ( iWeapon == WEAPON_MP5 )
-			pWeapon->EjectBrass( vecOrigin, angAngles, "mp5-primary-attack-thirdperson" );
-		else if ( iWeapon == WEAPON_SHOTGUN )
-			pWeapon->EjectBrass( vecOrigin, angAngles, "shotgun-primary-attack-thirdperson" );
-		else
-			pWeapon->EjectShell( vecOrigin, angAngles, 1 );
+		switch ( iWeapon )
+		{
+		case WEAPON_MP5: pWeapon->EjectBrass( vecOrigin, angAngles, "mp5-primary-attack-thirdperson" ); break;
+		case WEAPON_SHOTGUN: pWeapon->EjectBrass( vecOrigin, angAngles, "shotgun-primary-attack-thirdperson" ); break;
+		default: pWeapon->EjectShell( vecOrigin, angAngles, 1 ); break;
+		}
 	}
 }
 
