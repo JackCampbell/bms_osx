@@ -1581,6 +1581,13 @@ not written); engine-r3's working copy of gl_rmain.cpp doesn't compile at the mo
 Client viewrender.o 304 / 383 unchanged until client-r2 makes `BuildWorldRenderLists` take the int.
 Symbols: the engine r3b map names the three engine functions with the bool mangling (`...tbPf`).
 
+### 91. `VCLIENT_PREDICTION_INTERFACE_VERSION` "VClientPrediction002"
+
+bms-ccl-world-a-r2 65e7a35f and bms-engine-r3 fb0fc062 filed the same one-line patch. Retail engine.so and
+client.so carry only `VClientPrediction002` (engine_srv none). Users: engine cdll_engine_int.cpp (lookup)
+and client `init_0203_VClientPrediction002.cpp` (expose). Literal only: cdll_engine_int.o 186 / 195 and
+init_0203 100 / 113 before and after, `.rodata` now "002" in both.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
