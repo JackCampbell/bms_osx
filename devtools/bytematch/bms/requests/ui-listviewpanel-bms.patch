@@ -1,0 +1,30 @@
+diff --git a/public/vgui_controls/ListViewPanel.h b/public/vgui_controls/ListViewPanel.h
+index 39f1bec76..c1b0435d6 100644
+--- a/public/vgui_controls/ListViewPanel.h
++++ b/public/vgui_controls/ListViewPanel.h
+@@ -70,6 +70,9 @@ public:
+ 	// sets this single item as the only selected item
+ 	virtual void SetSingleSelectedItem(int itemID);
+ 
++	virtual void SetSingleSelectionMode(bool bSingleSelectionMode);
++	virtual bool IsSingleSelectionMode();
++
+ protected:
+ 	// overrides
+ 	virtual void OnMouseWheeled(int delta);
+@@ -81,6 +84,7 @@ protected:
+ 	virtual void OnMouseDoublePressed( MouseCode code);
+ 	virtual void OnKeyCodeTyped( KeyCode code);
+ 	virtual void OnKeyTyped(wchar_t unichar);
++	virtual void ApplySettings(KeyValues *inResourceData);
+ 	MESSAGE_FUNC( OnSliderMoved, "ScrollBarSliderMoved" );
+ 	virtual int GetItemsPerColumn();
+ 
+@@ -113,6 +117,7 @@ private:
+ 	bool		m_bNeedsSort;
+ 	bool 		m_bDeleteImageListWhenDone;
+ 	ImageList 	*m_pImageList;
++	bool		m_bSingleSelectionMode;
+ };
+ 
+ 

@@ -41,6 +41,23 @@ AnimationController queue declarations are in. Outstanding:
   which was padding, so no layout change). `GetValue`/`SetValue` read and write it through
   `IsVisible`/`SetVisible`. vgui_controls is also linked into client.so, so client lanes see the same.
 
+After bms-headers-r2 34b5eb93 (merged in the eleventh session): the `CMDLPanel` bodygroup helpers, colour-picker
+handlers, `ResetView` and the pottery-wheel members are in. Outstanding:
+
+- `ui-matsys-controls-bms.patch` (rebased): only CS:GO's `CPotteryWheelPanel::OnMouseDoublePressed` (overrides
+  Panel slot 107), `SetGridColor( int, int, int )` and `SetParentMouseNotify( bool )` declarations are left.
+- `ui-animationcontroller-visible.patch` (unchanged).
+- `ui-listviewpanel-bms.patch` (new, `public/vgui_controls/ListViewPanel.h`): Crowbar's single-selection mode.
+  `SetSingleSelectionMode( bool )` / `IsSingleSelectionMode()` are new virtuals right after
+  `SetSingleSelectedItem` (retail GameUI slots 234/235 at 0x395cb0/0x395cd0, so `OnSliderMoved` and
+  `GetItemsPerColumn` move to 236/237; the `OnSliderMoved` message-map entry stores vtable offset 0x3b0 + 1),
+  an `ApplySettings` override reading `"singleSelectionMode"` (0x396100), and `bool m_bSingleSelectionMode` at
+  0x1d8 (retail size 0x1dc, the constructor clears it). Bodies are in bms-ui-r2's `ListViewPanel.cpp`; client.so
+  links the same vgui_controls.
+- `ui-cvarslider-bms.patch` (new, `common/GameUI/cvarslider.cpp`): retail `CCvarSlider::SetupSlider` (GameUI
+  0x1add90, 295 bytes) has no `ConVarRef` min/max clamp; without it `ApplySettings` and both constructors inline
+  `SetupSlider` as retail does. The `use_convar_minmax` animation variable stays (retail has the string).
+
 Round 2 requests (details in the lane report, /Volumes/Storage/sco/bms-survey/lane-ui-r2.md):
 
 | Patch | Owner | Why (retail evidence, build 26713286) |

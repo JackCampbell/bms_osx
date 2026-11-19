@@ -883,7 +883,11 @@ static const char *g_rgValidCommands[] =
 	"QuitNoConfirm",
 	"ResumeGame",
 	"Disconnect",
+	"OpenCharacterDialog",
+	"OpenWorkshopDialog",
+	"OpenAddonDialog",
 };
+#line 887
 
 static void CC_GameMenuCommand( const CCommand &args )
 {

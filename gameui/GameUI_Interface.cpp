@@ -970,11 +970,18 @@ void CGameUI::OnLevelLoadingFinished(bool bError, const char *failureReason, con
 	g_VModuleLoader.PostMessageToAllModules( new KeyValues( "LoadingFinished" ) );
 
 	// hide the UI
-	HideGameUI();
+	engine->ExecuteClientCmd( "gameui_hide" );
 
 	// notify
 	BasePanel()->OnLevelLoadingFinished();
+
+	const char *pszLevelName = engine->GetLevelName();
+	if ( pszLevelName && pszLevelName[0] && engine->IsLevelMainMenuBackground() )
+	{
+		m_bPlayGameStartupSound = true;
+	}
 }
+#line 978
 
 //-----------------------------------------------------------------------------
 // Purpose: Updates progress bar

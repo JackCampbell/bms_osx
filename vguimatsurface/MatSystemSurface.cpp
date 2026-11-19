@@ -1630,6 +1630,17 @@ void CMatSystemSurface::DrawTexturedRect( int x0, int y0, int x1, int y1 )
 	float s0, t0, s1, t1;
 	TextureDictionary()->GetTextureTexCoords( m_iBoundTexture, s0, t0, s1, t1 );
 
+	if ( x0 > x1 )
+	{
+		V_swap( x1, x0 );
+		V_swap( s1, s0 );
+	}
+	if ( y0 > y1 )
+	{
+		V_swap( y1, y0 );
+		V_swap( t1, t0 );
+	}
+
 	vgui::Vertex_t rect[2];
 	vgui::Vertex_t clippedRect[2];
 	InitVertex( rect[0], x0, y0, s0, t0 );
@@ -1643,6 +1654,7 @@ void CMatSystemSurface::DrawTexturedRect( int x0, int y0, int x1, int y1 )
 	InternalSetMaterial( pMaterial );
 	DrawQuad( clippedRect[0], clippedRect[1], m_DrawColor );
 }
+#line 1646
 
 //-----------------------------------------------------------------------------
 // Draws a textured rectangle

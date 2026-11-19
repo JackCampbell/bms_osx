@@ -247,7 +247,7 @@ void CMDLPanel::LookAtMDL()
 // FIXME: This should be moved into studiorender
 //-----------------------------------------------------------------------------
 static ConVar	r_showenvcubemap( "r_showenvcubemap", "0", FCVAR_CHEAT );
-static ConVar	r_eyegloss		( "r_eyegloss", "1", FCVAR_ARCHIVE ); // wet eyes
+
 static ConVar	r_eyemove		( "r_eyemove", "1", FCVAR_ARCHIVE ); // look around
 static ConVar	r_eyeshift_x	( "r_eyeshift_x", "0", FCVAR_ARCHIVE ); // eye X position
 static ConVar	r_eyeshift_y	( "r_eyeshift_y", "0", FCVAR_ARCHIVE ); // eye Y position

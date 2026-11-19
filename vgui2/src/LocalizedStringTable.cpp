@@ -708,10 +708,16 @@ bool CLocalizedStringTable::SaveToFile( const char *szFileName )
 //-----------------------------------------------------------------------------
 void CLocalizedStringTable::ReloadLocalizationFiles( )
 {
-	// re-add all the localization files
+	CUtlVector< LocalizationFileInfo_t > files;
 	for (int i = 0; i < m_LocalizationFiles.Count(); i++)
 	{
-		LocalizationFileInfo_t& entry = m_LocalizationFiles[ i ];
+		files.AddToTail( m_LocalizationFiles[ i ] );
+	}
+
+	// re-add all the localization files
+	for (int i = 0; i < files.Count(); i++)
+	{
+		LocalizationFileInfo_t& entry = files[ i ];
 		AddFile
 		(
 			entry.symName.String(), 
@@ -720,6 +726,7 @@ void CLocalizedStringTable::ReloadLocalizationFiles( )
 		);
 	}
 }
+#line 723
 
 //-----------------------------------------------------------------------------
 // Purpose: Used to sort strings

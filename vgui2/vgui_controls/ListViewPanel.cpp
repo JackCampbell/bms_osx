@@ -59,7 +59,7 @@ public:
 		}
 	}
 
-	void SetData(const KeyValues *data)
+	virtual void SetData(const KeyValues *data)
 	{
 		if (m_pData)
 		{
@@ -79,12 +79,12 @@ public:
 		m_pListViewPanel->OnItemMouseDoublePressed(this, code);
 	}
 
-	KeyValues *GetData()
+	virtual KeyValues *GetData()
 	{ 
 		return m_pData;
 	}
 
-	void SetSelected(bool bSelected)
+	virtual void SetSelected(bool bSelected)
 	{
 		if (bSelected == m_bSelected)
 			return;
@@ -168,7 +168,7 @@ public:
 		UpdateImage();
 	}
 
-	void UpdateImage()
+	virtual void UpdateImage()
 	{
 		if ( m_pListViewPanel->m_pImageList )
 		{
@@ -233,6 +233,7 @@ ListViewPanel::ListViewPanel(Panel *parent, const char *panelName) : Panel(paren
 	m_bDeleteImageListWhenDone = false;
 	m_pSortFunc = DefaultSortFunc;
 	m_ShiftStartItemID = -1;
+	m_bSingleSelectionMode = false;
 
 	m_hbar = new ScrollBar(this, "HorizScrollBar", false);
 	m_hbar->AddActionSignalTarget(this);
@@ -739,6 +740,16 @@ void ListViewPanel::OnMousePressed( MouseCode code)
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+void ListViewPanel::ApplySettings(KeyValues *inResourceData)
+{
+	BaseClass::ApplySettings(inResourceData);
+
+	m_bSingleSelectionMode = inResourceData->GetBool("singleSelectionMode");
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
 void ListViewPanel::OnShiftSelect(int itemID)
 {
 	// if we dont' have a valid selected ItemID - then we just choose the first item
@@ -801,9 +812,14 @@ void ListViewPanel::OnItemMousePressed(ListViewItem* pItem, MouseCode code)
 
 		PostActionSignal(new KeyValues("OpenContextMenu", "itemID", itemID));
 	}
-	else
+	else if (code == MOUSE_LEFT)
 	{
-		if ( input()->IsKeyDown(KEY_LSHIFT) || input()->IsKeyDown(KEY_RSHIFT) ) 
+		if ( IsSingleSelectionMode() )
+		{
+			ClearSelectedItems();
+			AddSelectedItem(itemID);
+		}
+		else if ( input()->IsKeyDown(KEY_LSHIFT) || input()->IsKeyDown(KEY_RSHIFT) ) 
 		{
 			OnShiftSelect(itemID);
 		}
@@ -823,11 +839,6 @@ void ListViewPanel::OnItemMousePressed(ListViewItem* pItem, MouseCode code)
 			{
 				AddSelectedItem(itemID);
 			}
-		}
-		else
-		{
-			ClearSelectedItems();		
-			AddSelectedItem(itemID);
 		}
 	}
 }
@@ -1078,5 +1089,21 @@ int ListViewPanel::GetItemsPerColumn()
 	}
 
 	return tall / m_iRowHeight;	// should round down
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void ListViewPanel::SetSingleSelectionMode(bool bSingleSelectionMode)
+{
+	m_bSingleSelectionMode = bSingleSelectionMode;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+bool ListViewPanel::IsSingleSelectionMode()
+{
+	return m_bSingleSelectionMode;
 }
 

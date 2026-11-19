@@ -49,7 +49,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include <tier0/memdbgon.h>
 
-ConVar vgui_cache_res_files( "vgui_cache_res_files", "1" );
+ConVar vgui_cache_res_files( "vgui_cache_res_files", "1", 0, "If set to 1, will VGUI cache resource files instead of loading them from disk." );
 
 using namespace vgui;
 
