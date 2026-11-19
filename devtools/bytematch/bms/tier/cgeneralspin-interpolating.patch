@@ -1,0 +1,22 @@
+diff --git a/particles/builtin_particle_ops.cpp b/particles/builtin_particle_ops.cpp
+index 0d8acdff4..51d6e8ac3 100644
+--- a/particles/builtin_particle_ops.cpp
++++ b/particles/builtin_particle_ops.cpp
+@@ -1392,6 +1392,7 @@ void CGeneralSpin::Operate( CParticleCollection *pParticles, float flStrength,
+ 	if ( fCurSpinRate == 0.0 )
+ 		return;
+ 
++	bool bIsInterpolating = pParticles->IsUsingInterpolatedRendering();
+ 	float dt = pParticles->m_flDt;
+ 	float drot = dt * fabs( fCurSpinRate * 2.0f * M_PI );
+ 	if ( m_fSpinRateStopTime == 0.0f )
+@@ -1419,6 +1420,9 @@ void CGeneralSpin::Operate( CParticleCollection *pParticles, float flStrength,
+ 	CM128AttributeWriteIterator pRot( GetAttributeToSpin(), pParticles );
+ 		
+ 	int nActive = pParticles->m_nActiveParticles;
++	if ( bIsInterpolating )
++		return;
++
+ 	for( int i=0; i < nActive; i+=4 )
+ 	{
+ 		// HACK: Rather than redo this, I'm simply remapping the stop time into the percentage of lifetime, rather than seconds
