@@ -36,6 +36,14 @@ private:
 	float m_flCustomAutoExposureMax;
 	float m_flCustomBloomScale;
 	float m_flCustomBloomScaleMinimum;
+	bool m_bUseNextGenBloom;
+	bool m_bUseCustomBloomNextGen_Threshold;
+	float m_fCustomBloomNextGen_Threshold;
+	bool m_bUseCustomBloomNextGen_tintExponent;
+	float m_fCustomBloomNextGen_r;
+	float m_fCustomBloomNextGen_g;
+	float m_fCustomBloomNextGen_b;
+	float m_fCustomBloomNextGen_exponent;
 private:
 	C_EnvTonemapController( const C_EnvTonemapController & );
 };
@@ -48,6 +56,14 @@ IMPLEMENT_CLIENTCLASS_DT( C_EnvTonemapController, DT_EnvTonemapController, CEnvT
 	RecvPropFloat( RECVINFO(m_flCustomAutoExposureMax) ),
 	RecvPropFloat( RECVINFO(m_flCustomBloomScale) ),
 	RecvPropFloat( RECVINFO(m_flCustomBloomScaleMinimum) ),
+	RecvPropInt( RECVINFO(m_bUseNextGenBloom) ),
+	RecvPropInt( RECVINFO(m_bUseCustomBloomNextGen_Threshold) ),
+	RecvPropFloat( RECVINFO(m_fCustomBloomNextGen_Threshold) ),
+	RecvPropInt( RECVINFO(m_bUseCustomBloomNextGen_tintExponent) ),
+	RecvPropFloat( RECVINFO(m_fCustomBloomNextGen_r) ),
+	RecvPropFloat( RECVINFO(m_fCustomBloomNextGen_g) ),
+	RecvPropFloat( RECVINFO(m_fCustomBloomNextGen_b) ),
+	RecvPropFloat( RECVINFO(m_fCustomBloomNextGen_exponent) ),
 END_RECV_TABLE()
 
 //-----------------------------------------------------------------------------

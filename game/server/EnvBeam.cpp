@@ -89,6 +89,8 @@ public:
 	string_t		m_iszDecal;
 
 	COutputEvent	m_OnTouchedByEntity;
+	COutputEvent	m_OnTouchedByNPC;
+	COutputEvent	m_OnTouchedByPlayer;
 };
 
 LINK_ENTITY_TO_CLASS( env_beam, CEnvBeam );
@@ -125,6 +127,8 @@ BEGIN_DATADESC( CEnvBeam )
 	DEFINE_INPUTFUNC( FIELD_VOID, "StrikeOnce", InputStrikeOnce ),
 
 	DEFINE_OUTPUT( m_OnTouchedByEntity, "OnTouchedByEntity" ),
+	DEFINE_OUTPUT( m_OnTouchedByNPC, "OnTouchedByNPC" ),
+	DEFINE_OUTPUT( m_OnTouchedByPlayer, "OnTouchedByPlayer" ),
 
 END_DATADESC()
 
@@ -583,6 +587,20 @@ void CEnvBeam::UpdateThink( void )
 
 		if( tr.fraction != 1.0 && PassesTouchFilters( tr.m_pEnt ) )
 		{
+			if ( gpGlobals->curtime >= m_flFireTime + 0.1 )
+			{
+				BeamDamage( &tr );
+			}
+
+			if ( tr.m_pEnt->IsNPC() )
+			{
+				m_OnTouchedByNPC.FireOutput( tr.m_pEnt, this, 0 );
+			}
+			else if ( tr.m_pEnt->IsPlayer() )
+			{
+				m_OnTouchedByPlayer.FireOutput( tr.m_pEnt, this, 0 );
+			}
+
 			m_OnTouchedByEntity.FireOutput( tr.m_pEnt, this, 0 );
 			return;
 		}

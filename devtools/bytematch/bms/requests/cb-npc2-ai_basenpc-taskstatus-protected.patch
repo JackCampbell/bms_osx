@@ -1,0 +1,18 @@
+diff --git a/game/server/ai_basenpc.h b/game/server/ai_basenpc.h
+index da23b7e6..f8ce049a 100644
+--- a/game/server/ai_basenpc.h
++++ b/game/server/ai_basenpc.h
+@@ -753,10 +753,13 @@ private:
+ 	int					SelectScriptSchedule();
+ 	int					SelectInteractionSchedule();
+ 
++protected:
+ 	void				OnStartTask( void ) 					{ SetTaskStatus( TASKSTATUS_RUN_MOVE_AND_TASK ); }
+ 	void 				SetTaskStatus( TaskStatus_e status )	{ m_ScheduleState.fTaskStatus = status; 	}
+ 	TaskStatus_e 		GetTaskStatus() const					{ return m_ScheduleState.fTaskStatus; 	}
+ 
++private:
++
+ 	void				DiscardScheduleState();
+ 
+ 	//---------------------------------

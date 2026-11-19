@@ -436,13 +436,31 @@ class CShadowDepthView : public CRendering3dView
 public:
 	CShadowDepthView(CViewRender *pMainView) : CRendering3dView( pMainView ) {}
 
-	void Setup( const CViewSetup &shadowViewIn, ITexture *pRenderTarget, ITexture *pDepthTexture );
+	void Setup( const CViewSetup &shadowViewIn, ITexture *pRenderTarget, ITexture *pDepthTexture, bool bRenderWorldAndObjects = true, bool bRenderViewModels = false );
 	void Draw();
 
 private:
 	ITexture *m_pRenderTarget;
 	ITexture *m_pDepthTexture;
+	bool m_bRenderWorldAndObjects;
+	bool m_bRenderViewModels;
 };
+
+//-----------------------------------------------------------------------------
+// Black Mesa: depth view rendered by CViewRender::UpdateDepthTexture
+//-----------------------------------------------------------------------------
+class CDepthViewNew : public CShadowDepthView
+{
+	DECLARE_CLASS( CDepthViewNew, CShadowDepthView );
+public:
+	CDepthViewNew(CViewRender *pMainView) : CShadowDepthView( pMainView ) { m_flMaxDepth = 4000.0f; }
+
+	void Draw();
+
+private:
+	float m_flMaxDepth;
+};
+#line 446
 
 //-----------------------------------------------------------------------------
 // Freeze frame. Redraws the frame at which it was enabled.
@@ -930,12 +948,14 @@ void CSimpleRenderExecutor::AddView( CRendering3dView *pView )
 CViewRender::CViewRender()
 	: m_SimpleExecutor( this )
 {
+	m_bScopePostProcessActive = false;
 	m_flCheapWaterStartDistance = 0.0f;
 	m_flCheapWaterEndDistance = 0.1f;
 	m_BaseDrawFlags = 0;
 	m_pActiveRenderer = NULL;
 	m_pCurrentlyDrawingEntity = NULL;
 }
+#line 939
 
 
 //-----------------------------------------------------------------------------
@@ -971,7 +991,7 @@ bool CViewRender::ShouldDrawViewModel( bool bDrawViewmodel )
 	if ( render->GetViewEntity() > gpGlobals->maxClients )
 		return false;
 
-	return true;
+	return !m_bScopePostProcessActive;
 }
 
 
@@ -1154,7 +1174,7 @@ bool CViewRender::ShouldDrawBrushModels( void )
 //-----------------------------------------------------------------------------
 // Purpose: Performs screen space effects, if any
 //-----------------------------------------------------------------------------
-void CViewRender::PerformScreenSpaceEffects( int x, int y, int w, int h )
+void CViewRender::PerformScreenSpaceEffects( const CViewSetup &view )
 {
 	VPROF("CViewRender::PerformScreenSpaceEffects()");
 	tmZone( TELEMETRY_LEVEL0, TMZF_NONE, "%s", __FUNCTION__ );
@@ -1163,7 +1183,7 @@ void CViewRender::PerformScreenSpaceEffects( int x, int y, int w, int h )
 	if ( engine->IsHammerRunning() )
 		return;
 
-	g_pScreenSpaceEffects->RenderEffects( x, y, w, h );
+	g_pScreenSpaceEffects->RenderEffects( 0, 0, view.width, view.height );
 }
 
 
@@ -1291,7 +1311,7 @@ void CViewRender::SetCurrentlyDrawingEntity( C_BaseEntity *pEnt )
 	m_pCurrentlyDrawingEntity = pEnt;
 }
 
-bool CViewRender::UpdateShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowViewIn )
+bool CViewRender::UpdateShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowViewIn, bool bRenderWorldAndObjects, bool bRenderViewModels )
 {
 	VPROF_INCREMENT_COUNTER( "shadow depth textures rendered", 1 );
 
@@ -1302,7 +1322,7 @@ bool CViewRender::UpdateShadowDepthTexture( ITexture *pRenderTarget, ITexture *p
 	PIXEVENT( pRenderContext, szPIXEventName );
 
 	CRefPtr<CShadowDepthView> pShadowDepthView = new CShadowDepthView( this );
-	pShadowDepthView->Setup( shadowViewIn, pRenderTarget, pDepthTexture );
+	pShadowDepthView->Setup( shadowViewIn, pRenderTarget, pDepthTexture, bRenderWorldAndObjects, bRenderViewModels );
 	AddViewToScene( pShadowDepthView );
 
 	return true;
@@ -1312,6 +1332,29 @@ bool CViewRender::UpdateShadowDepthTexture( ITexture *pRenderTarget, ITexture *p
 bool CViewRender::UpdateCSMShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView, bool bFlag0, bool bFlag1, bool bFlag2, bool bFlag3, bool bFlag4, bool bDynamic )
 {
 	return UpdateShadowDepthTexture( pRenderTarget, pDepthTexture, shadowView );
+}
+
+// Placeholder until the retail body (client.so 0x708930) is reconstructed.
+bool CViewRender::UpdateDeferredShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView, bool bFlag0, bool bFlag1, bool bFlag2, bool bFlag3, bool bFlag4, bool bFlag5, bool bFlag6, bool bFlag7 )
+{
+	return UpdateShadowDepthTexture( pRenderTarget, pDepthTexture, shadowView );
+}
+
+bool CViewRender::UpdateDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &depthViewIn, bool bRenderWorldAndObjects, bool bRenderViewModels )
+{
+	VPROF_INCREMENT_COUNTER( "depth textures rendered", 1 );
+
+	CMatRenderContextPtr pRenderContext( materials );
+
+	char szPIXEventName[128];
+	sprintf( szPIXEventName, "UpdateDepthTexture (%s)", pDepthTexture->GetName() );
+	PIXEVENT( pRenderContext, szPIXEventName );
+
+	CRefPtr<CDepthViewNew> pDepthView = new CDepthViewNew( this );
+	pDepthView->Setup( depthViewIn, pRenderTarget, pDepthTexture, bRenderWorldAndObjects, bRenderViewModels );
+	AddViewToScene( pDepthView );
+
+	return true;
 }
 #line 1310
 
@@ -1994,7 +2037,7 @@ void CViewRender::RenderView( const CViewSetup &view, int nClearFlags, int whatT
 			AddViewToScene( pSkyView );
 		}
 		SafeRelease( pSkyView );
-
+		ResetCrossbowScope( view );
 		// Force it to clear the framebuffer if they're in solid space.
 		if ( ( nClearFlags & VIEW_CLEAR_COLOR ) == 0 )
 		{
@@ -2096,7 +2139,7 @@ void CViewRender::RenderView( const CViewSetup &view, int nClearFlags, int whatT
 			engine->GrabPreColorCorrectedFrame( view.x, view.y, view.width, view.height );
 		}
 
-		PerformScreenSpaceEffects( 0, 0, view.width, view.height );
+		PerformScreenSpaceEffects( view );
 
 		if ( g_pMaterialSystemHardwareConfig->GetHDRType() == HDR_TYPE_INTEGER )
 		{
@@ -2289,7 +2332,7 @@ void CViewRender::RenderView( const CViewSetup &view, int nClearFlags, int whatT
 
 		// Draw the in-game stuff based on the actual viewport being used
 		render->VGui_Paint( PAINT_INGAMEPANELS );
-
+		RenderHudPostProcessing( view );
 		// maybe paint the main menu and cursor too if we're in stereo hud mode
 		if( bPaintMainMenu )
 			render->VGui_Paint( PAINT_UIPANELS | PAINT_CURSOR );
@@ -3023,7 +3066,7 @@ void CViewRender::ViewDrawScene_Intro( const CViewSetup &view, int nClearFlags, 
 	PixelVisibility_EndCurrentView();
 
 	// And here are the screen-space effects
-	PerformScreenSpaceEffects( 0, 0, view.width, view.height );
+	PerformScreenSpaceEffects( view );
 
 	// Make sure sound doesn't stutter
 	engine->Sound_ExtraUpdate();
@@ -4941,12 +4984,15 @@ void CPortalSkyboxView::Draw()
 //-----------------------------------------------------------------------------
 // 
 //-----------------------------------------------------------------------------
-void CShadowDepthView::Setup( const CViewSetup &shadowViewIn, ITexture *pRenderTarget, ITexture *pDepthTexture )
+void CShadowDepthView::Setup( const CViewSetup &shadowViewIn, ITexture *pRenderTarget, ITexture *pDepthTexture, bool bRenderWorldAndObjects, bool bRenderViewModels )
 {
 	BaseClass::Setup( shadowViewIn );
 	m_pRenderTarget = pRenderTarget;
 	m_pDepthTexture = pDepthTexture;
+	m_bRenderWorldAndObjects = bRenderWorldAndObjects;
+	m_bRenderViewModels = bRenderViewModels;
 }
+#line 4943
 
 
 bool DrawingShadowDepthView( void ) //for easy externing
@@ -5041,6 +5087,13 @@ void CShadowDepthView::Draw()
 	pRenderContext->PopVertexShaderGPRAllocation();
 #endif
 }
+
+// Placeholder until the retail body (client.so 0x7105d0) is reconstructed.
+void CDepthViewNew::Draw()
+{
+	BaseClass::Draw();
+}
+#line 5037
 
 
 //-----------------------------------------------------------------------------

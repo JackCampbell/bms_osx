@@ -10,6 +10,10 @@
 
 #ifndef CLIENT_DLL
 #include "ai_basenpc.h"
+#else
+#include "c_bms_player.h"
+#include "vgui/ISurface.h"
+#include "vgui_controls/Controls.h"
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -38,7 +42,9 @@ public:
 	}
 
 	virtual int		GetWeaponID( void ) const;
+#ifndef CLIENT_DLL
 	virtual int		CapabilitiesGet( void );
+#endif
 	virtual int		GetShellCasingSound( void );
 
 	virtual void	FinishReload( void )
@@ -51,6 +57,21 @@ public:
 	{
 		return BaseClass::Reload();
 	}
+
+#ifdef CLIENT_DLL
+	virtual void	DrawCrosshair( void )
+	{
+		C_BlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( !pPlayer )
+			return;
+
+		WeaponAttackMode_t mode = GetCurrentAttackMode();
+		const Vector &vecSpread = GetBulletSpread( mode );
+		int iSpreadX = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.x ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+		int iSpreadY = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.y ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+		vgui::surface()->DrawOutlinedCircle( ScreenWidth() / 2, ScreenHeight() / 2, MIN( iSpreadX, iSpreadY ), 32 );
+	}
+#endif
 
 	virtual void	PrimaryAttack( void )
 	{
@@ -67,10 +88,12 @@ public:
 		BaseClass::ItemPostFrame();
 	}
 
+#ifndef CLIENT_DLL
 	virtual void	PrimaryAttackNPC( void )
 	{
 		BaseClass::PrimaryAttackNPC();
 	}
+#endif
 
 private:
 	CNetworkVar( int, m_nButtons );
@@ -135,8 +158,18 @@ BEGIN_DATADESC( CWeapon_Shotgun )
 END_DATADESC()
 
 BEGIN_NETWORK_TABLE( CWeapon_Shotgun, DT_Weapon_Shotgun )
+#ifdef CLIENT_DLL
+	RecvPropInt( RECVINFO( m_nButtons ) ),
+#else
 	SendPropInt( SENDINFO( m_nButtons ) ),
+#endif
 END_NETWORK_TABLE()
+
+#ifdef CLIENT_DLL
+BEGIN_PREDICTION_DATA( CWeapon_Shotgun )
+	DEFINE_PRED_FIELD( m_nButtons, FIELD_INTEGER, FTYPEDESC_INSENDTABLE ),
+END_PREDICTION_DATA()
+#endif
 
 LINK_ENTITY_TO_CLASS( weapon_shotgun, CWeapon_Shotgun );
 
@@ -145,10 +178,12 @@ int CWeapon_Shotgun::GetWeaponID( void ) const
 	return WEAPON_SHOTGUN;
 }
 
+#ifndef CLIENT_DLL
 int CWeapon_Shotgun::CapabilitiesGet( void )
 {
 	return bits_CAP_WEAPON_RANGE_ATTACK1;
 }
+#endif
 
 int CWeapon_Shotgun::GetShellCasingSound( void )
 {

@@ -1,0 +1,14 @@
+diff --git a/game/server/ai_behavior.h b/game/server/ai_behavior.h
+index 0296fcba..c33a40ac 100644
+--- a/game/server/ai_behavior.h
++++ b/game/server/ai_behavior.h
+@@ -530,7 +530,9 @@ private:
+ 
+ 	bool			m_bCalledBehaviorSelectSchedule;
+ 	
++#ifdef DEBUG
+ 	bool 			m_fDebugInCreateBehaviors;
++#endif
+ 	
+ };
+ 

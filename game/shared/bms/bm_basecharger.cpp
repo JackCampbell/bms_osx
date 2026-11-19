@@ -1,0 +1,303 @@
+//========= Copyright Crowbar Collective, All rights reserved. ============//
+//
+// Purpose: Base class of the wall-mounted health and HEV chargers
+//
+//=============================================================================//
+
+#include "cbase.h"
+#include "bm_basecharger.h"
+
+#ifndef CLIENT_DLL
+#include "globalstate.h"
+#include "gamerules.h"
+#include "eventqueue.h"
+#endif
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+#ifndef CLIENT_DLL
+
+ConVar sk_charger_refill_delay( "sk_charger_refill_delay", "15", 0 );
+
+BEGIN_DATADESC( CBaseCharger )
+	DEFINE_FIELD( m_flCharge, FIELD_FLOAT ),
+	DEFINE_FIELD( m_flInitialCharge, FIELD_FLOAT ),
+	DEFINE_KEYFIELD( m_iModel, FIELD_INTEGER, "skintype" ),
+	DEFINE_KEYFIELD( m_flChargeRate, FIELD_FLOAT, "mprate" ),
+	DEFINE_OUTPUT( m_OnEmpty, "OnEmpty" ),
+	DEFINE_OUTPUT( m_OnUse, "OnUse" ),
+	DEFINE_OUTPUT( m_OnTurnOn, "OnTurnOn" ),
+	DEFINE_OUTPUT( m_OnTurnOff, "OnTurnOff" ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "Disable", InputDisable ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "Enable", InputEnable ),
+	DEFINE_INPUTFUNC( FIELD_FLOAT, "Fill", InputFill ),
+	DEFINE_FIELD( m_flNextUse, FIELD_TIME ),
+	DEFINE_FIELD( m_bOn, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_iAdditonalObjectCaps, FIELD_INTEGER ),
+	DEFINE_FUNCTION( StopCharging ),
+END_DATADESC()
+
+IMPLEMENT_SERVERCLASS_ST( CBaseCharger, DT_BaseCharger )
+	SendPropExclude( "DT_BaseAnimating", "m_flPoseParameter" ),
+	SendPropExclude( "DT_BaseAnimating", "m_flPlaybackRate" ),
+	SendPropExclude( "DT_BaseAnimating", "m_nSequence" ),
+	SendPropExclude( "DT_BaseAnimating", "m_nNewSequenceParity" ),
+	SendPropExclude( "DT_BaseAnimating", "m_nResetEventsParity" ),
+	SendPropExclude( "DT_BaseAnimatingOverlay", "overlay_vars" ),
+	SendPropExclude( "DT_ServerAnimationData", "m_flCycle" ),
+	SendPropExclude( "DT_AnimTimeMustBeFirst", "m_flAnimTime" ),
+	SendPropFloat( SENDINFO( m_flCharge ), 8, 0, 0.0f, 1.0f ),
+	SendPropBool( SENDINFO( m_bOn ) ),
+	SendPropInt( SENDINFO( m_iResetCounter ), 4 ),
+	SendPropInt( SENDINFO( m_iAdditonalObjectCaps ) ),
+	SendPropFloat( SENDINFO( m_flChargeRate ) ),
+END_SEND_TABLE()
+
+void CBaseCharger::StopCharging( void )
+{
+	if ( m_bCharging )
+	{
+		SetImpuseUse();
+		DenySound();
+		m_bCharging = false;
+	}
+}
+
+bool CBaseCharger::KeyValue( const char *szKeyName, const char *szValue )
+{
+	if ( FStrEq( szKeyName, "charge" ) )
+	{
+		IncrementResetCounter();
+		m_flCharge = clamp( (float)( atof( szValue ) * 0.01 ), 0.0f, 100.0f );
+		return true;
+	}
+
+	return BaseClass::KeyValue( szKeyName, szValue );
+}
+
+void CBaseCharger::InputDisable( inputdata_t &inputdata )
+{
+	if ( m_bOn )
+	{
+		TurnOff();
+	}
+}
+
+CBaseCharger::CBaseCharger()
+{
+	m_flCharge = 1.0f;
+	m_bOn = false;
+	m_iResetCounter = 0;
+	m_iAdditonalObjectCaps = 0;
+	m_flChargeRate = 1.0f;
+	m_flNextUse = 0.0f;
+	m_bCharging = false;
+	m_flInitialCharge = 1.0f;
+
+	UseClientSideAnimation();
+}
+
+bool CBaseCharger::UseCleanSkin( void ) const
+{
+	if ( m_iModel > 1 )
+		return false;
+
+	if ( m_iModel == 1 )
+		return true;
+
+	return GlobalEntity_GetState( "predisaster" ) == GLOBAL_ON;
+}
+
+bool CBaseCharger::HasCharge( void ) const
+{
+	return m_flCharge > 0.005f;
+}
+
+void CBaseCharger::ChargeDecrement( float flAmount )
+{
+	m_flCharge = clamp( m_flCharge - flAmount * 0.01f, 0.0f, 1.0f );
+}
+
+void CBaseCharger::StartCharging( void )
+{
+	if ( !m_bCharging )
+	{
+		SetContinousUse();
+		ChargeSound();
+		m_bCharging = true;
+	}
+}
+
+void CBaseCharger::SetContinousUse( void )
+{
+	m_iAdditonalObjectCaps = FCAP_CONTINUOUS_USE | FCAP_USE_IN_RADIUS;
+}
+
+void CBaseCharger::SetImpuseUse( void )
+{
+	m_iAdditonalObjectCaps = FCAP_IMPULSE_USE | FCAP_USE_IN_RADIUS;
+}
+
+void CBaseCharger::TurnOff( void )
+{
+	m_bOn = false;
+	m_nSkin = 1;
+	m_OnTurnOff.FireOutput( this, this );
+}
+
+void CBaseCharger::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
+{
+	if ( m_flNextUse > gpGlobals->curtime )
+		return;
+
+	if ( m_bOn && HasCharge() && ChargeEntity( pActivator ) )
+	{
+		StartCharging();
+
+		if ( !HasCharge() )
+		{
+			TurnOff();
+
+			if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+			{
+				variant_t value;
+				value.SetFloat( m_flInitialCharge );
+				g_EventQueue.CancelEventOn( this, "Fill" );
+				g_EventQueue.AddEvent( this, "Fill", value, sk_charger_refill_delay.GetFloat(), this, this );
+			}
+
+			m_OnEmpty.FireOutput( pActivator, this );
+		}
+		else
+		{
+			m_OnUse.FireOutput( pActivator, this );
+		}
+
+		SetThink( &CBaseCharger::StopCharging );
+		SetNextThink( gpGlobals->curtime + 0.102f );
+		m_flNextUse = gpGlobals->curtime + 0.051f;
+		return;
+	}
+
+	SetImpuseUse();
+	DenySound();
+	m_flNextUse = gpGlobals->curtime + 1.0f;
+}
+
+void CBaseCharger::TurnOn( void )
+{
+	if ( !HasCharge() )
+	{
+		TurnOff();
+		return;
+	}
+
+	m_bOn = true;
+	m_OnTurnOn.FireOutput( this, this );
+	m_nSkin = 0;
+}
+
+void CBaseCharger::Spawn( void )
+{
+	SelectModel();
+	Precache();
+	SetModel( STRING( GetModelName() ) );
+	SetMoveType( MOVETYPE_NONE );
+	SetSolid( SOLID_VPHYSICS );
+	VPhysicsInitStatic();
+	AddEffects( EF_NOSHADOW | EF_NORECEIVESHADOW );
+
+	m_flNextUse = gpGlobals->curtime;
+	IncrementResetCounter();
+	SetImpuseUse();
+
+	if ( !HasCharge() || HasSpawnFlags( 8 ) )
+	{
+		TurnOff();
+	}
+	else
+	{
+		TurnOn();
+	}
+
+	if ( g_pGameRules->IsMultiplayer() )
+	{
+		m_flChargeRate = 2.0f;
+	}
+
+	m_flInitialCharge = m_flCharge;
+}
+
+void CBaseCharger::InputFill( inputdata_t &inputdata )
+{
+	IncrementResetCounter();
+
+	float flCharge = inputdata.value.Float();
+	if ( flCharge > 1.0f )
+	{
+		flCharge *= 0.01f;
+	}
+
+	m_flCharge = MAX( clamp( m_flCharge, flCharge, 1.0f ), 0.0f );
+
+	if ( m_bOn && !HasCharge() )
+	{
+		TurnOff();
+	}
+	else if ( !m_bOn && HasCharge() )
+	{
+		TurnOn();
+	}
+}
+
+void CBaseCharger::InputEnable( inputdata_t &inputdata )
+{
+	if ( !m_bOn && HasCharge() )
+	{
+		TurnOn();
+	}
+}
+
+void CBaseCharger::IncrementResetCounter( void )
+{
+	m_iResetCounter = ( m_iResetCounter + 1 ) % 8;
+}
+
+int CBaseCharger::ObjectCaps( void )
+{
+	return BaseClass::ObjectCaps() | m_iAdditonalObjectCaps;
+}
+
+void CBaseCharger::Precache( void )
+{
+	PrecacheModel( STRING( GetModelName() ) );
+
+	BaseClass::Precache();
+}
+
+void CBaseCharger::Activate( void )
+{
+	BaseClass::Activate();
+
+	IncrementResetCounter();
+}
+
+void CBaseCharger::OnRestore( void )
+{
+	BaseClass::OnRestore();
+
+	if ( m_flChargeRate == 0.0f )
+	{
+		if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+		{
+			m_flChargeRate = 2.0f;
+		}
+		else
+		{
+			m_flChargeRate = 1.0f;
+		}
+	}
+}
+
+#endif // !CLIENT_DLL

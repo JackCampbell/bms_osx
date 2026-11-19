@@ -102,6 +102,7 @@ enum StripGroupFlags_t
 	STRIPGROUP_IS_HWSKINNED		= 0x02,
 	STRIPGROUP_IS_DELTA_FLEXED	= 0x04,
 	STRIPGROUP_SUPPRESS_HW_MORPH = 0x08,	// NOTE: This is a temporary flag used at run time.
+	STRIPGROUP_USES_INT_VERTEX_ID = 0x10,	// verts are Vertex_t; otherwise OriginalVertex_t
 };
 
 // a locking group
@@ -116,6 +117,31 @@ struct StripGroupHeader_t
 	inline Vertex_t *pVertex( int i ) const 
 	{ 
 		return (Vertex_t *)(((byte *)this) + vertOffset) + i; 
+	};
+	inline OriginalVertex_t *pOriginalVertex( int i ) const 
+	{ 
+		return (OriginalVertex_t *)(((byte *)this) + vertOffset) + i; 
+	};
+	inline int GetOrigMeshVertID( int i ) const
+	{
+		if ( flags & STRIPGROUP_USES_INT_VERTEX_ID )
+			return pVertex( i )->origMeshVertID;
+		return pOriginalVertex( i )->origMeshVertID;
+	};
+	inline Vertex_t GetVertex( int i ) const
+	{
+		if ( flags & STRIPGROUP_USES_INT_VERTEX_ID )
+			return *pVertex( i );
+		const OriginalVertex_t *pOrig = pOriginalVertex( i );
+		Vertex_t vert;
+		for ( int j = 0; j < MAX_NUM_BONES_PER_VERT; ++j )
+		{
+			vert.boneWeightIndex[j] = pOrig->boneWeightIndex[j];
+			vert.boneID[j] = pOrig->boneID[j];
+		}
+		vert.numBones = pOrig->numBones;
+		vert.origMeshVertID = pOrig->origMeshVertID;
+		return vert;
 	};
 
 	int numIndices;

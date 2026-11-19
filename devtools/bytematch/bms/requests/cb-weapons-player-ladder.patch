@@ -1,0 +1,14 @@
+diff --git a/game/server/bms/bms_player.h b/game/server/bms/bms_player.h
+index b16c9b9d..e86423f4 100644
+--- a/game/server/bms/bms_player.h
++++ b/game/server/bms/bms_player.h
+@@ -307,6 +307,9 @@ public:
+ 	void					SimulateSprint( void );
+ 	void					SimulateRecoil( void );
+ 	void					ClearPlayUseDenySound( void );
++	LadderMove_t			*GetLadderMove( void );
++	CBaseEntity				*GetLadderEntity( void );
++	void					SetLadderEntity( CBaseEntity *pLadder );
+ 	CLogicPlayerProxy		*GetPlayerProxy( void );
+ 	void					FirePlayerProxyOutput( const char *pszOutputName, variant_t variant, CBaseEntity *pActivator, CBaseEntity *pCaller );
+ 	void					UpdateFXVolume( void );

@@ -97,7 +97,7 @@ IMPLEMENT_SERVERCLASS_ST_NOBASE(CTEBeamSpline, DT_TEBeamSpline)
 	SendPropInt( SENDINFO( m_nPoints ), 5, SPROP_UNSIGNED ),
 	
 	SendPropArray(
-		SendPropVector( SENDINFO_ARRAY(m_vecPoints), -1, SPROP_COORD),
+		SendPropVector( SENDINFO_ARRAY(m_vecPoints), -1, SPROP_COORD_MP),
 		m_vecPoints)
 END_SEND_TABLE()
 

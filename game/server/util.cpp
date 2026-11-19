@@ -288,9 +288,9 @@ int UTIL_EntitiesInBox( const Vector &mins, const Vector &maxs, CFlaggedEntities
 	return pEnum->GetCount();
 }
 
-int UTIL_EntitiesAlongRay( const Ray_t &ray, CFlaggedEntitiesEnum *pEnum )
+int UTIL_EntitiesAlongRay( const Ray_t &ray, CFlaggedEntitiesEnum *pEnum, int nPartitionMask )
 {
-	partition->EnumerateElementsAlongRay( PARTITION_ENGINE_NON_STATIC_EDICTS, ray, false, pEnum );
+	partition->EnumerateElementsAlongRay( nPartitionMask, ray, false, pEnum );
 	return pEnum->GetCount();
 }
 
@@ -1008,7 +1008,7 @@ void UTIL_ScreenFadeWrite( const ScreenFade_t &fade, CBaseEntity *pEntity )
 {
 	if ( !pEntity || !pEntity->IsNetClient() )
 		return;
-
+	if ( ((CBasePlayer *)pEntity)->ShouldThrottleUserMessage( "Fade" ) ) return;
 	CSingleUserRecipientFilter user( (CBasePlayer *)pEntity );
 	user.MakeReliable();
 
