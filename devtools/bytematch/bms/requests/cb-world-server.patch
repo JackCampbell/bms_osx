@@ -101,3 +101,16 @@ index 10b30bd3..63cf4aed 100644
  CBasePlayer *UTIL_PlayerBySteamID( const CSteamID &steamID );
  
  // NOTENOTE: Use this instead of UTIL_PlayerByIndex IF you're in single player
+diff --git a/game/server/vguiscreen.h b/game/server/vguiscreen.h
+index ce7472b9..a8d6e90e 100644
+--- a/game/server/vguiscreen.h
++++ b/game/server/vguiscreen.h
+@@ -54,6 +54,8 @@ public:
+ 
+ 	void SetTransparency( bool bTransparent );
+ 
++	void SetAcceptsInput( bool bAcceptsInput ) { m_bAcceptsInput = bAcceptsInput; }
++
+ 	virtual int UpdateTransmitState( void );
+ 	virtual int ShouldTransmit( const CCheckTransmitInfo *pInfo );
+ 
