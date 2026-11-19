@@ -18,6 +18,7 @@
 #include "bitmap/tgaloader.h"
 #include "iachievementmgr.h"
 #include "tier1/fmtstr.h"
+#include <algorithm>
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -679,6 +680,41 @@ void ProxyUIEngineClient::ListVideoModes( int *pCount, ProxyUIVideoModeDescripti
 			memcpy( pModes, pVideoModes, nCount * sizeof( ProxyUIVideoModeDescription ) );
 		else
 			memset( pModes, 0, nCount * sizeof( ProxyUIVideoModeDescription ) );
+	}
+}
+
+void ProxyUIEngineClient::ListConsoleSuggestions( const char *pCommand, const char *pPartialArgument, char *pBuffer, int nBufferSize )
+{
+	ICvar *pCvar = BMSGameUI()->GetCvar();
+	memset( pBuffer, 0, nBufferSize );
+
+	CUtlString command( pCommand );
+	command.Trim();
+	const char *pszCommand = command.Get();
+	CUtlString partial( pPartialArgument );
+	partial.Trim();
+
+	CUtlVector< CUtlString > suggestions;
+	ConCommand *pConCommand = pCvar->FindCommand( pszCommand );
+	if ( pConCommand && pConCommand->CanAutoComplete() )
+	{
+		CUtlString full = command + " " + partial;
+		const char *pszFull = full.Get();
+		pConCommand->AutoCompleteSuggest( pszFull, suggestions );
+		for ( CUtlString &suggestion : suggestions )
+		{
+			suggestion = suggestion.Right( suggestion.Length() - V_strlen( pConCommand->GetName() ) - 1 );
+		}
+	}
+
+	std::sort( suggestions.begin(), suggestions.end(), []( const CUtlString &a, const CUtlString &b ) { return V_stricmp( a.Get(), b.Get() ) < 0; } );
+
+	for ( int i = 0; i < suggestions.Count(); i++ )
+	{
+		const char *pszSuggestion = suggestions[i].Get();
+		V_strncat( pBuffer, pszSuggestion, nBufferSize - V_strlen( pBuffer ) - V_strlen( pszSuggestion ) - 1 );
+		if ( i < suggestions.Count() - 1 )
+			V_strncat( pBuffer, "\n", nBufferSize - V_strlen( pBuffer ) - 2 );
 	}
 }
 

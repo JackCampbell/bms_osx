@@ -59,3 +59,4 @@ _ZN9rapidjson13GenericReaderINS_4UTF8IcEES2_NS_12CrtAllocatorEE10ParseValueILj0E
 CDlcImageDownload::OnImageDownloaded(HTTPRequestCompleted_t*, bool) 0x408410
 CDlcImageDownload::OnHTTPRequestCompleted(HTTPRequestCompleted_t*, bool) 0x408660
 ProxyUIEngineClient::ListSaveEntries(int*, ProxyUISaveEntry*) 0x406b40
+ProxyUIEngineClient::ListConsoleSuggestions(char const*, char const*, char*, int) 0x4011c0
