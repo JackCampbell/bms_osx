@@ -118,10 +118,132 @@ void C_GluonBeamFx::GetRenderBounds( Vector &mins, Vector &maxs )
 	maxs -= GetRenderOrigin();
 }
 
+inline float GluonNoiseHash( int n )
+{
+	n = ( n << 13 ) ^ n;
+	n = ( ( n * n * 19379 + 819233 ) * n + 1266122899 ) & 0x7fffffff;
+	return n / 1073741824.0f - 1.0f;
+}
+
+// x is 16.16 fixed point
+inline float GluonNoise( int x )
+{
+	int i = x >> 16;
+	float flNoise0 = GluonNoiseHash( i );
+	float flNoise1 = GluonNoiseHash( i + 1 );
+	float f = ( 1.0f - cosf( ( x & 0xffff ) / 65536.0f * M_PI ) ) * 0.5f;
+	return flNoise0 * ( 1.0f - f ) + flNoise1 * f;
+}
+
+inline Vector GluonBeamPoint( const Vector &vecStart, const Vector &vecControl, const Vector &vecEnd, float t )
+{
+	float flInv = 1.0f - t;
+	float a = flInv * flInv;
+	float b = 2.0f * t * flInv;
+	float c = t * t;
+	return vecEnd * a + vecControl * b + vecStart * c;
+}
+
+inline void AddGluonBeamNoise( Vector &vecPoint, float t, float flLength, const Vector &vecRight, const Vector &vecUp )
+{
+	float flNoise = GluonNoise( RoundFloatToInt( ( gpGlobals->curtime * cl_gluon_global_noise_scroll.GetFloat() - t * flLength / cl_gluon_global_noise_scroll_distance.GetFloat() ) * 65536.0f ) ) * M_PI;
+	float flRadius = cl_gluon_global_noise_radius.GetFloat() * TableSin( t * M_PI );
+	vecPoint += ( vecRight * TableCos( flNoise ) + vecUp * TableSin( flNoise ) ) * flRadius;
+}
+
 int C_GluonBeamFx::DrawModel( int flags )
 {
-	// TODO: retail 0x3d3e30 (7376 bytes): CBeamSegDraw main beam and spiral beam along the quadratic
-	// curve m_vecStart / m_vecControl / m_vecEnd with Valve 1D noise, then glow sprites; materials
-	// indexed by m_nMaterialSet.
-	return 0;
+	if ( !m_bActive )
+		return 0;
+
+	Vector vecDir = m_vecStart - m_vecEnd;
+	float flLength = VectorNormalize( vecDir );
+	Vector vecRight, vecUp;
+	VectorVectors( vecDir, vecRight, vecUp );
+
+	CMatRenderContextPtr pRenderContext( materials );
+
+	if ( m_nMaterialSet == 0 )
+	{
+		pRenderContext->DepthRange( 0.0f, 0.1f );
+	}
+
+	int nSegs = MAX( 3, RoundFloatToInt( flLength / cl_gluon_main_beam_point_per_distance.GetFloat() ) + 1 );
+	float flScroll = gpGlobals->curtime * cl_gluon_main_beam_scroll.GetFloat();
+
+	CBeamSegDraw beamDraw;
+	beamDraw.Start( pRenderContext, nSegs, m_MainBeamMaterial[m_nMaterialSet] );
+
+	BeamSeg_t seg;
+	seg.m_flWidth = cl_gluon_main_beam_size.GetFloat();
+	seg.m_vColor.Init( 1.0f, 1.0f, 1.0f );
+	seg.m_flAlpha = cl_gluon_main_beam_alpha.GetFloat();
+	seg.m_flTexCoord = fmod( flScroll, 1.0f );
+
+	for ( int i = 0; i < nSegs; i++ )
+	{
+		float t = (float)i / (float)nSegs;
+		seg.m_vPos = GluonBeamPoint( m_vecStart, m_vecControl, m_vecEnd, t );
+		AddGluonBeamNoise( seg.m_vPos, t, flLength, vecRight, vecUp );
+		beamDraw.NextSeg( &seg );
+	}
+
+	beamDraw.End();
+
+	int nSpiralSegs = MAX( 3, RoundFloatToInt( flLength / cl_gluon_spiral_beam_point_per_distance.GetFloat() ) + 1 ) * cl_gluon_spiral_beam_point_per_spiral.GetInt();
+	flScroll = gpGlobals->curtime * cl_gluon_spiral_beam_scroll.GetFloat();
+
+	CBeamSegDraw spiralDraw;
+	spiralDraw.Start( pRenderContext, nSpiralSegs, m_SpiralBeamMaterial[m_nMaterialSet] );
+
+	BeamSeg_t spiralSeg;
+	spiralSeg.m_flWidth = cl_gluon_spiral_beam_size.GetFloat();
+	spiralSeg.m_vColor.Init( 1.0f, 1.0f, 1.0f );
+	spiralSeg.m_flAlpha = cl_gluon_spiral_beam_alpha.GetFloat();
+	spiralSeg.m_flTexCoord = fmod( flScroll, 1.0f );
+
+	Vector vecPrev = m_vecEnd - vecDir;
+	float flTheta = fmod( flScroll, 2.0f * M_PI_F );
+
+	for ( int i = 0; i < nSpiralSegs; i++ )
+	{
+		float t = (float)i / (float)nSpiralSegs;
+		spiralSeg.m_vPos = GluonBeamPoint( m_vecStart, m_vecControl, m_vecEnd, t );
+		AddGluonBeamNoise( spiralSeg.m_vPos, t, flLength, vecRight, vecUp );
+
+		float flRadius = cl_gluon_spiral_beam_spiral_radius.GetFloat() * Bias( t, 0.85f );
+		flTheta += cl_gluon_spiral_beam_spiral_theta_step.GetFloat();
+
+		Vector vecDelta = spiralSeg.m_vPos - vecPrev;
+		vecPrev = spiralSeg.m_vPos;
+		VectorNormalize( vecDelta );
+		Vector vecSpiralRight, vecSpiralUp;
+		VectorVectors( vecDelta, vecSpiralRight, vecSpiralUp );
+
+		spiralSeg.m_vPos += ( vecSpiralRight * TableCos( flTheta ) + vecSpiralUp * TableSin( flTheta ) ) * flRadius;
+		spiralDraw.NextSeg( &spiralSeg );
+	}
+
+	spiralDraw.End();
+
+	pRenderContext->Bind( m_GlowMaterial[m_nMaterialSet], this );
+
+	int nGlows = MAX( 3, RoundFloatToInt( flLength / cl_gluon_glow_point_per_distance.GetFloat() ) + 1 );
+	for ( int i = 0; i < nGlows; i++ )
+	{
+		float t = (float)i / (float)nGlows;
+		Vector vecPos = GluonBeamPoint( m_vecStart, m_vecControl, m_vecEnd, t );
+		AddGluonBeamNoise( vecPos, t, flLength, vecRight, vecUp );
+
+		float flSize = RandomFloat( cl_gluon_glow_size_min.GetFloat(), cl_gluon_glow_size_max.GetFloat() );
+		color32 color = { 0, 128, 245, (byte)RandomInt( cl_gluon_glow_alpha_min.GetInt(), cl_gluon_glow_alpha_max.GetInt() ) };
+		DrawSprite( vecPos, flSize, flSize, color );
+	}
+
+	if ( m_nMaterialSet == 0 )
+	{
+		pRenderContext->DepthRange( 0.0f, 1.0f );
+	}
+
+	return 1;
 }
