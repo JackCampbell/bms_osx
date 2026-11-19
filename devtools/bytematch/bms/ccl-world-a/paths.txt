@@ -1,6 +1,7 @@
 # link index -> current source file of this lane (renames tracked here and in client_bms.vpc)
 3	game/client/bms/init_0003.cpp
 4	game/client/bms/init_0004_bm_team_markers_enable.cpp
+24	game/shared/bms/bm_playeranimstate.cpp
 197	game/client/bms/init_0197_WorkshopImporter001.cpp
 198	game/client/bms/init_0198.cpp
 199	game/client/bms/init_0199.cpp

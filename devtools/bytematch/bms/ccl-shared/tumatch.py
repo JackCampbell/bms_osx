@@ -58,21 +58,29 @@ RENAMED = {}
 # 31: IBlackMesaRagdollManager's dtors and CBlackMesaRagdollManager's in-class getters (end of 30).
 # 55: C_FuncSimpleLadder's Spawn, two debug-overlay virtuals and YouForgot... (end of 54).
 # 36: CBlackMesaKillStreaks' Name/Init/LevelInitPreEntity/LevelShutdownPreEntity (the manifest gave them to 32).
-# 71: init_0071's code (grab controller, CInterpolatedVarArray<Vector> instances; not this lane's), which
-# the manifest appended to 70 because 71 only had its static initializer.
+# 71: init_0071's code (grab controller, CInterpolatedVarArray<Vector> instances), which the manifest
+# appended to 70 because 71 only had its static initializer.
+# 56/57/58: each detonator class's GetDataDescMap and YouForgotToImplementOrDeclareClientClass (vtable slots 15/16)
+# open its TU; the manifest gave them to the previous TU. 59: C_BM_GameRulesStateBase's in-class virtuals (its vtable),
+# which the manifest appended to 58.
 MOVED = {71: (0x2b79f0, 0x2bb810), 36: (0x2988b0, 0x2989d0), 24: (0x27e0d0, 0x27f420), 42: (0x29da90, 0x29dc50), 31: (0x2951f0, 0x295270),
-         55: (0x2a4770, 0x2a47b0)}
+         55: (0x2a4770, 0x2a47b0), 56: (0x2a4c50, 0x2a4c80), 57: (0x2a5a60, 0x2a5a90), 58: (0x2a67c0, 0x2a67f0),
+         59: (0x2a78b0, 0x2a7bc0)}
+# TUs owned by the lane but not in the brief's list: 71 from 08:33 (COMMON.md Lanes).
+EXTRA_TUS = [(71, 'game/client/bms/tentacle_spine_solver.cpp')]
+# Manifest entries that are alignment padding, not functions.
+NOT_FUNCTIONS = {0x2a3181}
 
 
-def lane_tus():
+def lane_tus(brief=None):
     out = []
-    for l in open(LIST):
+    for l in open(brief or LIST):
         if not l.strip():
             continue
         path, rest = l.split('\t', 1)
         link = int(re.search(r'link (\d+)', rest).group(1))
         out.append((link, RENAMED.get(link, path.strip())))
-    return out
+    return sorted(out + ([] if brief else EXTRA_TUS))
 
 
 def names():
@@ -111,6 +119,7 @@ def main():
     ap.add_argument('--json')
     ap.add_argument('--tu', default='')
     ap.add_argument('--objdir', default=os.path.join(TREE, 'game', 'client', 'obj_ccls'))
+    ap.add_argument('--brief', help="another lane's TU list (briefs/crowbar-client-<lane>.txt) instead of ours")
     a = ap.parse_args()
     R = load_retail(RETAIL, maps=[MAP], targets=True)
     NM = names()
@@ -136,7 +145,7 @@ def main():
         man[link]['functions'] = sorted(moved + man[link]['functions'], key=lambda f: int(f[0], 16))
     tot = collections.Counter()
     out = []
-    for link, path in lane_tus():
+    for link, path in lane_tus(a.brief):
         if a.tu not in path:
             continue
         t = man[link]
@@ -144,6 +153,8 @@ def main():
         rows = []
         for addr_s, size, mname, conf, ev in t['functions']:
             addr = int(addr_s, 16)
+            if addr in NOT_FUNCTIONS:
+                continue
             rb = retail_bytes(R, addr, size)
             loose = [f for f in bysize.get(size, []) if masked_eq(rb, f['code'], f['mask'])]
             hit = next((f for f in loose if strict_exact(R, f, addr, rb)), None)

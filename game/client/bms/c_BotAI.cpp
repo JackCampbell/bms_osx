@@ -43,7 +43,7 @@ void C_BotAI::ResizeClientAnimatedOverlay( void *pStruct, int offsetToUtlVector,
 	}
 }
 
-IMPLEMENT_CLIENTCLASS_DT( C_BotAI, DT_BotAI, CBotAI )
+IMPLEMENT_CLIENTCLASS( C_BotAI, DT_BotAI, CBotAI ) BEGIN_RECV_TABLE( C_BotAI, DT_BotAI )
 	RecvPropUtlVector( "m_clientAnimatedOverlay", offsetof( C_BotAI, m_clientAnimatedOverlay ), sizeof( CBotAIAnimationLayer ),
 		C_BotAI::ResizeClientAnimatedOverlay, UtlVectorTemplate< CBotAIAnimationLayer, CUtlMemory<CBotAIAnimationLayer> >::EnsureCapacity, 6,
 		RecvPropDataTable( NULL, 0, 0, &REFERENCE_RECV_TABLE( DT_BotAIAnimationLayer ) ) ),

@@ -9,7 +9,11 @@
 
 #ifndef CLIENT_DLL
 #include "player.h"
+#else
+#include "newrenderer.h"
+#include "debugoverlay_shared.h"
 #endif
+#line 13
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -124,9 +128,6 @@ ConVar cl_suitcharg_light_intensity( "cl_suitcharg_light_intensity", "32", 0, ""
 ConVar cl_suitcharg_light_range( "cl_suitcharg_light_range", "64", 0, "" );
 ConVar cl_suitcharg_light_debug( "cl_suitcharg_light_debug", "0", 0, "" );
 
-// TODO: retail's Spawn, OnRestore, PostDataUpdate, OnDataChanged and destructor create, place and
-// remove a deferred light at the "dlight" attachment through the light manager of client link 546,
-// which isn't written yet.
 class C_Item_SuitCharger : public C_BaseCharger
 {
 public:
@@ -139,12 +140,124 @@ public:
 		m_pLight = NULL;
 	}
 
+	virtual ~C_Item_SuitCharger();
+
+	virtual void	Spawn( void );
+	virtual void	OnRestore( void );
+	virtual void	PostDataUpdate( DataUpdateType_t updateType );
+	virtual void	OnDataChanged( DataUpdateType_t updateType );
+
 	virtual float	GetFullChargeCycle( void ) { return 0.0f; }
 	virtual float	GetEmptyChargeCycle( void ) { return 0.8333333f; }
 
 private:
-	void			*m_pLight;
+	FORCEINLINE void CreateLight( void );
+	FORCEINLINE void UpdateLightPosition( void );
+
+	newCodeLight_Point_t *m_pLight;
 };
+
+FORCEINLINE void C_Item_SuitCharger::CreateLight( void )
+{
+	newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 1 );
+	if ( pLight )
+	{
+		pLight->m_bActive = true;
+		pLight->m_nUnknown34[1] = 2;
+		pLight->m_vecOrigin = GetAbsOrigin();
+		for ( int i = 0; i < 6; i++ )
+		{
+			pLight->m_Faces[i].m_vecOrigin = pLight->m_vecOrigin;
+		}
+		pLight->m_vecColor.x = GammaToLinearFullRange( cl_suitcharg_light_col_R.GetFloat() / 255.0f );
+		pLight->m_vecColor.y = GammaToLinearFullRange( cl_suitcharg_light_col_G.GetFloat() / 255.0f );
+		pLight->m_vecColor.z = GammaToLinearFullRange( cl_suitcharg_light_col_B.GetFloat() / 255.0f );
+		pLight->m_flMaxDist = cl_suitcharg_light_intensity.GetFloat();
+		pLight->m_flRange = cl_suitcharg_light_range.GetFloat();
+		pLight->m_nLightStyle = 0;
+		pLight->m_nQualityLevel = 2;
+		g_NewRenderer.AddCodeLight( pLight );
+		m_pLight = pLight;
+	}
+
+	if ( cl_suitcharg_light_debug.GetBool() )
+	{
+		Vector vecOrigin = vec3_origin;
+		QAngle angles;
+		GetAttachment( LookupAttachment( "dlight" ), vecOrigin, angles );
+		NDebugOverlay::Sphere( vecOrigin, 8.0f, 255, 0, 0, false, 15.0f );
+	}
+}
+
+FORCEINLINE void C_Item_SuitCharger::UpdateLightPosition( void )
+{
+	Vector vecOrigin = vec3_origin;
+	QAngle angles;
+	GetAttachment( LookupAttachment( "dlight" ), vecOrigin, angles );
+
+	newCodeLight_Point_t *pLight = m_pLight;
+	pLight->m_vecOrigin = vecOrigin;
+	for ( int i = 0; i < 6; i++ )
+	{
+		pLight->m_Faces[i].m_vecOrigin = pLight->m_vecOrigin;
+	}
+}
+
+C_Item_SuitCharger::~C_Item_SuitCharger()
+{
+	if ( m_pLight )
+	{
+		g_NewRenderer.RemoveCodeLight( m_pLight );
+		g_NewRenderer.FreeCodePointLight( m_pLight );
+		m_pLight = NULL;
+	}
+}
+
+void C_Item_SuitCharger::OnDataChanged( DataUpdateType_t updateType )
+{
+	BaseClass::OnDataChanged( updateType );
+
+	if ( m_pLight )
+	{
+		m_pLight->m_bActive = m_bOn;
+		UpdateLightPosition();
+	}
+}
+
+void C_Item_SuitCharger::PostDataUpdate( DataUpdateType_t updateType )
+{
+	BaseClass::PostDataUpdate( updateType );
+
+	if ( cl_suitcharg_light_on.GetBool() && !m_pLight )
+	{
+		CreateLight();
+	}
+
+	if ( m_pLight )
+	{
+		UpdateLightPosition();
+	}
+}
+
+void C_Item_SuitCharger::OnRestore( void )
+{
+	BaseClass::OnRestore();
+
+	if ( cl_suitcharg_light_on.GetBool() && !m_pLight )
+	{
+		CreateLight();
+	}
+}
+
+void C_Item_SuitCharger::Spawn( void )
+{
+	BaseClass::Spawn();
+
+	if ( cl_suitcharg_light_on.GetBool() && !m_pLight )
+	{
+		CreateLight();
+	}
+}
 
 BEGIN_DATADESC( C_Item_SuitCharger )
 END_DATADESC()
