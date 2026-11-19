@@ -68,7 +68,7 @@ class IClientEntity;
 
 // interface to shader drawing
 void Shader_BrushBegin( model_t *model, IClientEntity *baseentity = NULL );
-void Shader_BrushSurface( SurfaceHandle_t surfID, model_t *model, IClientEntity *baseentity = NULL );
+void Shader_BrushSurface( IMatRenderContext *pRenderContext, SurfaceHandle_t surfID, model_t *model, IClientEntity *baseentity = NULL );
 void Shader_BrushEnd( IMatRenderContext *pRenderContext, VMatrix const* brushToWorld, model_t *model, bool bShadowDepth, IClientEntity *baseentity = NULL );
 #ifdef NEWMESH
 void BuildMSurfaceVertexArrays( worldbrushdata_t *pBrushData, SurfaceHandle_t surfID, float overbright, CVertexBufferBuilder &builder );
@@ -1364,7 +1364,7 @@ void Shader_DrawSurfaceDebuggingInfo( const CUtlVector<msurface2_t *> &surfaceLi
 //-----------------------------------------------------------------------------
 // Doesn't draw internal triangles
 //-----------------------------------------------------------------------------
-void Shader_DrawWireframePolygons( const CUtlVector<msurface2_t *> &surfaceList )
+void Shader_DrawWireframePolygons( IMatRenderContext *pRenderContext, const CUtlVector<msurface2_t *> &surfaceList )
 {
 	int nLineCount = 0;
 	for ( int i = 0; i < surfaceList.Count(); i++ )
@@ -1379,7 +1379,7 @@ void Shader_DrawWireframePolygons( const CUtlVector<msurface2_t *> &surfaceList 
 	if (nLineCount == 0)
 		return;
 
-	CMatRenderContextPtr pRenderContext( materials );
+
 
 	pRenderContext->Bind( g_materialWorldWireframe );
 	IMesh *pMesh = pRenderContext->GetDynamicMesh( false );
@@ -1423,7 +1423,7 @@ void Shader_DrawWireframePolygons( const CUtlVector<msurface2_t *> &surfaceList 
 //-----------------------------------------------------------------------------
 // Debugging mode, renders the wireframe.
 //-----------------------------------------------------------------------------
-static void Shader_DrawChainsWireframe(	const CUtlVector<msurface2_t *> &surfaceList )
+static void Shader_DrawChainsWireframe(	IMatRenderContext *pRenderContext, const CUtlVector<msurface2_t *> &surfaceList )
 {
 	int nWireFrameMode = WireFrameMode();
 
@@ -1431,12 +1431,12 @@ static void Shader_DrawChainsWireframe(	const CUtlVector<msurface2_t *> &surface
 	{
 	case 3:
 		// Doesn't draw internal triangles
-		Shader_DrawWireframePolygons(surfaceList);
+		Shader_DrawWireframePolygons( pRenderContext, surfaceList );
 		break;
 
 	default:
 		{
-			CMatRenderContextPtr pRenderContext( materials );
+
 			if( nWireFrameMode == 2 )
 			{
 				pRenderContext->Bind( g_materialWorldWireframeZBuffer );
@@ -1459,11 +1459,11 @@ static void Shader_DrawChainsWireframe(	const CUtlVector<msurface2_t *> &surface
 //-----------------------------------------------------------------------------
 // Debugging mode, renders the normals
 //-----------------------------------------------------------------------------
-static void Shader_DrawChainNormals( const CUtlVector<msurface2_t *> &surfaceList )
+static void Shader_DrawChainNormals( IMatRenderContext *pRenderContext, const CUtlVector<msurface2_t *> &surfaceList )
 {
 	Vector p, tVect, tangentS, tangentT;
 
-	CMatRenderContextPtr pRenderContext( materials );
+
 
 	worldbrushdata_t *pBrushData = host_state.worldbrush;
 	pRenderContext->Bind( g_pMaterialWireframeVertexColor );
@@ -1519,11 +1519,11 @@ static void Shader_DrawChainNormals( const CUtlVector<msurface2_t *> &surfaceLis
 	}
 }
 
-static void Shader_DrawChainBumpBasis( const CUtlVector<msurface2_t *> &surfaceList )
+static void Shader_DrawChainBumpBasis( IMatRenderContext *pRenderContext, const CUtlVector<msurface2_t *> &surfaceList )
 {
 	Vector p, tVect, tangentS, tangentT;
 
-	CMatRenderContextPtr pRenderContext( materials );
+
 
 	worldbrushdata_t *pBrushData = host_state.worldbrush;
 	pRenderContext->Bind( g_pMaterialWireframeVertexColor );
@@ -1601,9 +1601,9 @@ static void Shader_DrawChainBumpBasis( const CUtlVector<msurface2_t *> &surfaceL
 //-----------------------------------------------------------------------------
 // Debugging mode, renders the luxel grid.
 //-----------------------------------------------------------------------------
-static void Shader_DrawLuxels( const CUtlVector<msurface2_t *> &surfaceList )
+static void Shader_DrawLuxels( IMatRenderContext *pRenderContext, const CUtlVector<msurface2_t *> &surfaceList )
 {
-	CMatRenderContextPtr pRenderContext( materials );
+
 
 	pRenderContext->Bind( g_materialDebugLuxels );
 
@@ -1658,29 +1658,29 @@ static void ComputeDebugSettings( void )
 //-----------------------------------------------------------------------------
 // Draw debugging information
 //-----------------------------------------------------------------------------
-static void DrawDebugInformation( const CUtlVector<msurface2_t *> &surfaceList )
+static void DrawDebugInformation( IMatRenderContext *pRenderContext, const CUtlVector<msurface2_t *> &surfaceList )
 {
 	// Overlay with wireframe if we're in that mode
 	if( g_ShaderDebug.wireframe )
 	{
-		Shader_DrawChainsWireframe(surfaceList);
+		Shader_DrawChainsWireframe( pRenderContext, surfaceList );
 	}
 
 	// Overlay with normals if we're in that mode
 	if( g_ShaderDebug.normals )
 	{
-		Shader_DrawChainNormals(surfaceList);
+		Shader_DrawChainNormals( pRenderContext, surfaceList );
 	}
 
 	if( g_ShaderDebug.bumpBasis )
 	{
-		Shader_DrawChainBumpBasis(surfaceList);
+		Shader_DrawChainBumpBasis( pRenderContext, surfaceList );
 	}
 	
 	// Overlay with luxel grid if we're in that mode
 	if( g_ShaderDebug.luxels )
 	{
-		Shader_DrawLuxels(surfaceList);
+		Shader_DrawLuxels( pRenderContext, surfaceList );
 	}
 
 	if ( g_ShaderDebug.surfaceid )
@@ -1779,7 +1779,7 @@ void Shader_DrawChains( IMatRenderContext *pRenderContext, const CWorldRenderLis
 		{
 			CUtlVector<msurface2_t *> surfList;
 			sortList.GetSurfaceListForGroup( surfList, group );
-			DrawDebugInformation( surfList );
+			DrawDebugInformation( pRenderContext, surfList );
 		}
 		MSL_FOREACH_GROUP_END()
 	}
@@ -2811,7 +2811,7 @@ void Shader_DrawTranslucentSurfaces( IMatRenderContext *pRenderContext, IWorldRe
 			g_pShadowMgr->ClearShadowRenderList();
 		}
 		// Draw wireframe, etc information
-		DrawDebugInformation( surfaceList );
+		DrawDebugInformation( pRenderContext, surfaceList );
 
 		// Now draw the translucent displacements; we need to do these *after* the
 		// non-displacement surfaces because most likely the displacement will always
@@ -4001,9 +4001,9 @@ FORCEINLINE void UnModulateMaterial( IMaterial *pMaterial, float *pOldColor )
 //-----------------------------------------------------------------------------
 // Main method to draw brush surfaces
 //-----------------------------------------------------------------------------
-void Shader_BrushSurface( SurfaceHandle_t surfID, model_t *model, IClientEntity *baseentity )
+void Shader_BrushSurface( IMatRenderContext *pRenderContext, SurfaceHandle_t surfID, model_t *model, IClientEntity *baseentity )
 {
-	CMatRenderContextPtr pRenderContext(materials);
+
 	float pOldColor[4];
 
 	bool drawDecals;
@@ -4436,7 +4436,7 @@ public:
 						brushList.AddToTail( renderT.surfaces[batch.firstSurface + k] );
 					}
 				}
-				DrawDebugInformation( brushList );
+				DrawDebugInformation( pRenderContext, brushList );
 			}
 		}
 	}
@@ -4829,7 +4829,7 @@ void CBrushBatchRender::DrawOpaqueBrushModel( IClientEntity *baseentity, model_t
 				}
 			}
 			// now draw debug for each drawn surface
-			DrawDebugInformation( brushList );
+			DrawDebugInformation( pRenderContext, brushList );
 		}
 	}
 }
@@ -4921,7 +4921,7 @@ void R_Surface_LevelShutdown()
 }
 
 //-----------------------------------------------------------------------------
-static void R_DrawBrushModel_Override( IClientEntity *baseentity, model_t *model, const Vector& origin )
+static void R_DrawBrushModel_Override( IMatRenderContext *pRenderContext, IClientEntity *baseentity, model_t *model )
 {
 	VPROF( "R_DrawOpaqueBrushModel_Override" );
 	SurfaceHandle_t surfID = SurfaceHandleFromIndex( model->brush.firstmodelsurface, model->brush.pShared );
@@ -4929,7 +4929,7 @@ static void R_DrawBrushModel_Override( IClientEntity *baseentity, model_t *model
 	{
 		Assert( !(MSurf_Flags( surfID ) & SURFDRAW_NODRAW) );
 
-		Shader_BrushSurface( surfID, model, baseentity );
+		Shader_BrushSurface( pRenderContext, surfID, model, baseentity );
 	}
 	// now draw debug for each drawn surface
 	if ( g_ShaderDebug.anydebug )
@@ -4940,7 +4940,7 @@ static void R_DrawBrushModel_Override( IClientEntity *baseentity, model_t *model
 		{
 			surfaceList.AddToTail(surfID);
 		}
-		DrawDebugInformation( surfaceList );
+		DrawDebugInformation( pRenderContext, surfaceList );
 	}
 }
 
@@ -5089,7 +5089,7 @@ void R_DrawBrushModel( IClientEntity *baseentity, model_t *model,
 
 	if ( s_pBrushRenderOverride )
 	{
-		R_DrawBrushModel_Override( baseentity, model, origin );
+		R_DrawBrushModel_Override( pRenderContext, baseentity, model );
 	}
 	else
 	{

@@ -3605,7 +3605,7 @@ void CShadowMgr::DrawFlashlightDecalsOnDisplacements( int sortGroup, CDispInfo *
 
 		EnableStencilAndScissorMasking( pRenderContext, flashlightInfo, bDoMasking );
 
-		DispInfo_DrawDecals( visibleDisps, nVisibleDisps );
+		DispInfo_DrawDecals( pRenderContext, visibleDisps, nVisibleDisps );
 	}
 
 	// Tell the materialsystem that we are finished drawing additive flashlight lighting.
