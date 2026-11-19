@@ -63,7 +63,7 @@ RENAMED = {}
 MOVED = {71: (0x2b79f0, 0x2bb810), 36: (0x2988b0, 0x2989d0), 24: (0x27e0d0, 0x27f420), 42: (0x29da90, 0x29dc50), 31: (0x2951f0, 0x295270),
          55: (0x2a4770, 0x2a47b0)}
 # TUs owned by the lane but not in the brief's list: 71 from 08:33 (COMMON.md Lanes).
-EXTRA_TUS = [(71, 'game/client/bms/init_0071.cpp')]
+EXTRA_TUS = [(71, 'game/client/bms/tentacle_spine_solver.cpp')]
 
 
 def lane_tus():
