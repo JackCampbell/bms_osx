@@ -3,6 +3,5 @@ ccl-npc-weapons-baseanimating-mdldetailfx-methods.patch
 ccl-npc-weapons-tau-beam-client.patch
 ccl-npc-weapons-melee-swing-holding-order.patch
 ccl-npc-weapons-ironsights-toggle-multiplayer-flag.patch
-ccl-npc-weapons-client-getwpndata-params.patch
-ccl-npc-weapons-client-weapon-params-callers.patch
 ccl-npc-weapons-baseviewport-getpanels.patch
+ccl-npc-weapons-weapon-selection-getprevactivepos.patch

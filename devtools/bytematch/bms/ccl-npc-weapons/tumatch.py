@@ -34,11 +34,14 @@ RENAMED = {246: "game/client/c_stickybolt.cpp", 244: "game/client/fx_tracer.cpp"
 
 
 WEAPONS = os.path.join(HERE, 'weapons.txt')
+HUD = os.path.join(HERE, 'hud.txt')
+# manifest entries that belong to another TU (no static initializer to mark the boundary)
+EXCLUDE = {0x4558d0}  # TU 308's ammo HUD boot-up, after all of TU 307's in-class functions
 
 
 def lane_tus(which='brief'):
     out = []
-    files = {'brief': [LIST], 'weapons': [WEAPONS], 'all': [LIST, WEAPONS]}[which]
+    files = {'brief': [LIST], 'weapons': [WEAPONS], 'hud': [HUD], 'all': [LIST, WEAPONS, HUD]}[which]
     for l in (l for f in files for l in open(f)):
         if not l.strip():
             continue
@@ -83,8 +86,8 @@ def main():
     ap.add_argument('--misses', action='store_true')
     ap.add_argument('--json')
     ap.add_argument('--tu', default='')
-    ap.add_argument('--set', choices=['brief', 'weapons', 'all'], default='brief',
-                    help='TU list: the brief (40 TUs), the weapon slots (weapons.txt), or both')
+    ap.add_argument('--set', choices=['brief', 'weapons', 'hud', 'all'], default='brief',
+                    help='TU list: the brief (40 TUs), the weapon slots (weapons.txt), hud.txt, or all')
     ap.add_argument('--objdir', default=os.path.join(TREE, 'game', 'client', 'obj_ccl'))
     a = ap.parse_args()
     R = load_retail(RETAIL)
@@ -114,6 +117,8 @@ def main():
         rows = []
         for addr_s, size, mname, conf, ev in t['functions']:
             addr = int(addr_s, 16)
+            if addr in EXCLUDE:
+                continue
             rb = retail_bytes(R, addr, size)
             hit = next((f for f in bysize.get(size, []) if masked_eq(rb, f['code'], f['mask'])), None)
             n, nc = NM.get(addr, (mname, conf or 0))
