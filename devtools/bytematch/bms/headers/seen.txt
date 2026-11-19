@@ -103,3 +103,13 @@ f029e1fa41783c6855e035b883566412dabba781 ccl-world-b-godraystate.patch applied-m
 1df2cb38203b12821cd179e9d8d9b03a28665ae2 ccl-world-a-particlecollection-attribute-tables.patch applied
 74edbe4f1d249958590970418dbfbc6cf9297ea7 ui-matsys-controls-bms.patch applied
 af5a0c51d884975f1cbd5794f91672fd18c2c6d0 ccl-hud-common-steamid-retail.patch applied-modified
+4e347df00d5bebe1a271faaa9676088a8194a060 ccl-hud-ivrenderview-push2dview-context.patch applied-modified
+03272dd0b990b1a95c15f784f4f622582333766a ccl-npc-weapons-richtext-textstream-accessors.patch applied
+d7f5cad3fffac7e5c59f0d3aa694b8b8108ad1e6 engine-netmessages-signonstate-mapname.patch applied-already-45
+8137dd898a7f6e75fde10a02d5a0ad13cffab385 engine-cdll-int-slots-154-158.patch superseded-by-45
+bd8c427f4bf13bdee33ed0617c758137798c961f ccl-world-a-csmstate-csgo-fields.patch applied
+aed12c403a4ff066ecb721e661bc43c8927e94f1 render-imesh-dynvb.patch applied
+79d900880ab7d263d04072e3c2f1abcab6ce1c31 gbm-panel-nav-protected.patch applied
+ffb6bb05efa6aa016016dc5664d515aab0d8530a gbm-cvarslider-getcvarname.patch applied
+c44fafd38fbc74c717a58ec8767f9c2cbcb3b149 ui-matsys-controls-bms.patch applied
+d2d9346db60d409c6dc171372d04166641b6180a ui-animationcontroller-visible.patch applied

@@ -272,7 +272,7 @@ public:
 
 public:
 	virtual void	UnlockRallyPoint( void );
-	virtual bool	ShouldTakeCoverFromSound( CSound *pSound ) { return true; }
+	virtual bool	ShouldTakeCoverFromSound( CSound *pSound );
 
 private:
 	void			OnScheduleChange();

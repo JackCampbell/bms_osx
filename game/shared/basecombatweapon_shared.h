@@ -377,7 +377,11 @@ public:
 public:
 
 	// Weapon info accessors for data in the weapon's data file
+#ifdef GAME_DLL
+	const weaponParams_t	&GetWpnData( void ) const;
+#else
 	const FileWeaponInfo_t	&GetWpnData( void ) const;
+#endif
 	virtual const char		*GetViewModel( int viewmodelindex = 0 ) const;
 	virtual const char		*GetWorldModel( void ) const;
 	virtual const char		*GetAnimPrefix( void ) const;

@@ -108,7 +108,7 @@ protected:
 	virtual void	AirAccelerate( Vector& wishdir, float wishspeed, float accel );
 
 	virtual void	AirMove( void );
-	virtual float	GetAirSpeedCap( void ) { return 30.f; }
+	virtual float	GetAirSpeedCap( void ) { ConVarRef sv_airspeedcap( "sv_airspeedcap" ); return sv_airspeedcap.GetFloat(); }
 	
 	virtual bool	CanAccelerate();
 	virtual void	Accelerate( Vector& wishdir, float wishspeed, float accel);
@@ -298,6 +298,29 @@ public:
 #endif
 };
 
+
+
+//-----------------------------------------------------------------------------
+// Traces player movement + position
+//-----------------------------------------------------------------------------
+inline void CGameMovement::TracePlayerBBox( const Vector& start, const Vector& end, unsigned int fMask, int collisionGroup, trace_t& pm )
+{
+	++m_nTraceCount;
+	VPROF( "CGameMovement::TracePlayerBBox" );
+
+	Ray_t ray;
+	ray.Init( start, end, GetPlayerMins(), GetPlayerMaxs() );
+	ITraceFilter *pFilter = LockTraceFilter( collisionGroup );
+	if ( m_pTraceListData && m_pTraceListData->CanTraceRay( ray ) )
+	{
+		enginetrace->TraceRayAgainstLeafAndEntityList( ray, m_pTraceListData, fMask, pFilter, &pm );
+	}
+	else
+	{
+		enginetrace->TraceRay( ray, fMask, pFilter, &pm );
+	}
+	UnlockTraceFilter( pFilter );
+}
 
 
 #endif // GAMEMOVEMENT_H
