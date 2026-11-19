@@ -40,7 +40,7 @@ EXPOSE_SINGLE_INTERFACE_GLOBALVAR( CBlackMesaRenderTargets, IClientRenderTargets
 void CBlackMesaRenderTargets::ShutdownClientRenderTargets()
 {
 	m_HudTexture.Shutdown();
-	GetBlackMesaViewRender()->LevelShutdown();
+	GetBlackMesaViewRender()->ShutdownPostProcessRenderTargets();
 	BaseClass::ShutdownClientRenderTargets();
 }
 
