@@ -396,6 +396,13 @@ struct dheader_t
 // level feature flags
 #define LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_NONHDR 0x00000001	// was processed by vrad with -staticproplighting, no hdr data
 #define LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_HDR    0x00000002   // was processed by vrad with -staticproplighting, in hdr
+#define LVLFLAGS_LIGHTMAP_ALPHA							0x00000004	// CS:GO: lightmaps carry alpha
+#define LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_3			0x00000008	// CS:GO: three static prop lighting streams
+#define LVLFLAGS_LIGHTMAP_ALPHA_3						0x00000010	// CS:GO: newer alpha data for CSM blending
+#define LVLFLAGS_CASCADE_SHADOW_ALTERNATE_LAYOUT		0x00000020	// Black Mesa (names ours, from the retail globals)
+#define LVLFLAGS_DIRECT_SUNLIGHT_ADDITIVE				0x00000040
+#define LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_STABLE_BASIS	0x00001000
+#define LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_RGBE		0x00002000
 
 struct dflagslump_t
 {
