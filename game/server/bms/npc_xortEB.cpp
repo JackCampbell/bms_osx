@@ -565,7 +565,7 @@ float CNPC_XortEB::SequenceDuration( CStudioHdr *pStudioHdr, int iSequence )
 
 	if ( GetActivity() == ACT_RANGE_ATTACK1 && sk_xorteb_charge_time.GetFloat() > 0.0f )
 	{
-		return BaseClass::SequenceDuration( pStudioHdr, iSequence ) * m_flAnimRateScale * sk_xorteb_charge_time.GetFloat();
+		return BaseClass::SequenceDuration( pStudioHdr, iSequence ) * sk_xorteb_charge_time.GetFloat() * m_flAnimRateScale;
 	}
 
 	return BaseClass::SequenceDuration( pStudioHdr, iSequence );
@@ -2328,14 +2328,14 @@ int CNPC_XortEB::TranslateSchedule( int scheduleType )
 {
 	switch ( scheduleType )
 	{
+	case SCHED_RANGE_ATTACK1:
+		return SCHED_XORTEB_RANGE_ATTACK;
+
 	case SCHED_MELEE_ATTACK1:
 		return SCHED_XORTEB_MELEE_ATTACK1;
 
 	case SCHED_MELEE_ATTACK2:
 		return SCHED_XORTEB_DISPEL_ATTACK_NOFACING;
-
-	case SCHED_RANGE_ATTACK1:
-		return SCHED_XORTEB_RANGE_ATTACK;
 
 	case SCHED_STANDOFF:
 		return TranslateSchedule( SCHED_CHASE_ENEMY );
