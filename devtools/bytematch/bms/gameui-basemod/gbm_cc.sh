@@ -30,7 +30,7 @@ line=${line//@FILE@/$FILE}
 line="$line $*"
 mkdir -p "$SRC/gameui/obj_$VAR"
 CLOG=$SRC/obj_logs/gbm_cc_$base.log
-docker run --rm --name "bms-gbm-cc-$$-$RANDOM" --platform linux/amd64 -v "$SRC":/workspace/src \
+docker run --rm --cpus 2 --name "bms-gbm-cc-$$-$RANDOM" --platform linux/amd64 -v "$SRC":/workspace/src \
   -v "$SRC/devtools/bytematch/bms/linux/fake_cpuinfo":/proc/cpuinfo:ro \
   "$IMAGE" bash -c "cd /workspace/src/gameui && $line" > "$CLOG" 2>&1
 grep -E 'error|Error' -A3 "$CLOG" | head -40 || true

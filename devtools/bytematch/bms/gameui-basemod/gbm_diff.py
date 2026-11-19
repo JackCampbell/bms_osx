@@ -31,8 +31,11 @@ def norm(lines):
     return out
 
 
-ours = subprocess.run([OBJDUMP, '-d', '--no-show-raw-insn', '--disassemble-symbols=' + a.sym, a.obj],
-                      capture_output=True, text=True).stdout.splitlines()
+symtab = subprocess.run([OBJDUMP, '-t', a.obj], capture_output=True, text=True).stdout.splitlines()
+ent = next(l.split() for l in symtab if l.split() and l.split()[-1] == a.sym and ' F ' in l)
+val, sec, size = int(ent[0], 16), ent[3], int(ent[4], 16)
+ours = subprocess.run([OBJDUMP, '-d', '--no-show-raw-insn', '-j', sec, f'--start-address={val}',
+                       f'--stop-address={val + size}', a.obj], capture_output=True, text=True).stdout.splitlines()
 ours = norm(ours)
 while ours and ours[-1] in ('nop', 'leal (%esi), %esi', 'leal (%esi,%eiz), %esi', 'leal (%edi,%eiz), %edi'):
     ours.pop()

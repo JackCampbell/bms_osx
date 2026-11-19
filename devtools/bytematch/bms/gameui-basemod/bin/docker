@@ -5,6 +5,8 @@ REAL=${REAL_DOCKER:-/usr/local/bin/docker}
 [ -x "$REAL" ] || REAL=$(PATH=$(echo "$PATH" | tr : '\n' | grep -v gameui-basemod/bin | paste -sd: -) command -v docker)
 if [ "${1:-}" = run ]; then
   shift
-  exec "$REAL" run --name "bms-gbm-${GBM_TAG:-x}-$$-$RANDOM" "$@"
+  cpus=(--cpus 2)
+  for a in "$@"; do case $a in --cpus|--cpus=*) cpus=() ;; esac; done
+  exec "$REAL" run --name "bms-gbm-${GBM_TAG:-x}-$$-$RANDOM" "${cpus[@]}" "$@"
 fi
 exec "$REAL" "$@"

@@ -18,7 +18,8 @@
 class IBaseModFrameListener
 {
 public:
-	virtual ~IBaseModFrameListener();
+	IBaseModFrameListener() { CBlackMesaBasePanel::AddFrameListener( this ); }
+	virtual ~IBaseModFrameListener() { CBlackMesaBasePanel::RemoveFrameListener( this ); }
 	virtual void RunFrame() = 0;
 };
 

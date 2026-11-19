@@ -110,8 +110,15 @@ public:
 	static void DrawGradientRect( float x, float y, float z, float wide, float tall, int nTextureID, const Color &color, int nStartAlpha, int nEndAlpha );
 	static void DrawGradientRect( int x, int y, int wide, int tall, int nTextureID, const Color &color, int nStartAlpha, int nEndAlpha );
 
-	static void AddFrameListener( IBaseModFrameListener *frameListener );
-	static void RemoveFrameListener( IBaseModFrameListener *frameListener );
+	static void AddFrameListener( IBaseModFrameListener *frameListener )
+	{
+		if ( m_FrameListeners.Find( frameListener ) == -1 )
+		{
+			int index = m_FrameListeners.AddToTail();
+			m_FrameListeners[index] = frameListener;
+		}
+	}
+	static void RemoveFrameListener( IBaseModFrameListener *frameListener ) { m_FrameListeners.FindAndRemove( frameListener ); }
 	static void RunFrameOnListeners();
 
 	static void DrawBorderedRect( int nStyle, int x, int y, int wide, int tall );

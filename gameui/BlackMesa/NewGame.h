@@ -18,7 +18,6 @@ class NewGame : public CBlackMesaBaseFrame
 
 public:
 	NewGame( vgui::Panel *parent, const char *panelName, WINDOW_TYPE windowType, WINDOW_PRIORITY windowPriority );
-	~NewGame();
 };
 
 #endif // NEWGAME_H

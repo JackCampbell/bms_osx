@@ -1000,16 +1000,6 @@ void CBlackMesaBasePanel::OnGameUIActivated()
 }
 
 //=============================================================================
-void CBlackMesaBasePanel::AddFrameListener( IBaseModFrameListener *frameListener )
-{
-	m_FrameListeners.AddToTail( frameListener );
-}
-
-void CBlackMesaBasePanel::RemoveFrameListener( IBaseModFrameListener *frameListener )
-{
-	m_FrameListeners.FindAndRemove( frameListener );
-}
-
 void CBlackMesaBasePanel::RunFrameOnListeners()
 {
 	for ( int i = 0; i < m_FrameListeners.Count(); i++ )
