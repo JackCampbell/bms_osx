@@ -58,3 +58,23 @@ public:
 	}
 };
 #define shaderDynamicTest_showz_ps20 0
+
+static const ShaderComboInformation_t s_StaticComboArray_showz_ps20[1] = 
+{
+	{ "DEPTH_IN_ALPHA", 0, 1 },
+};
+static const ShaderComboSemantics_t showz_ps20_combos =
+{
+	"showz_ps20", NULL, 0, s_StaticComboArray_showz_ps20, 1 
+};
+
+class ConstructMe_showz_ps20
+{
+public:
+	ConstructMe_showz_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &showz_ps20_combos );
+	}
+};
+
+static ConstructMe_showz_ps20 s_ConstructMe_showz_ps20;

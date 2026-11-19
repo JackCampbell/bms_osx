@@ -17,6 +17,7 @@
 #include "engine/IEngineTrace.h"
 #include "engine/IStaticPropMgr.h"
 #include "shared_classnames.h"
+#include "steam/steamuniverse.h"
 
 #ifdef CLIENT_DLL
 #include "cdll_client_int.h"
@@ -138,7 +139,7 @@ public:
 	// It does have a base, but we'll never network anything below here..
 	DECLARE_CLASS( CTraceFilterSkipTwoEntities, CTraceFilterSimple );
 	
-	CTraceFilterSkipTwoEntities( const IHandleEntity *passentity, const IHandleEntity *passentity2, int collisionGroup );
+	CTraceFilterSkipTwoEntities( const IHandleEntity *passentity = NULL, const IHandleEntity *passentity2 = NULL, int collisionGroup = COLLISION_GROUP_NONE );
 	virtual bool ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask );
 	virtual void SetPassEntity2( const IHandleEntity *pPassEntity2 ) { m_pPassEnt2 = pPassEntity2; }
 
@@ -346,28 +347,39 @@ void		UTIL_Tracer( const Vector &vecStart, const Vector &vecEnd, int iEntIndex =
 
 bool		UTIL_IsLowViolence( void );
 bool		UTIL_ShouldShowBlood( int bloodColor );
-void		UTIL_BloodDrips( const Vector &origin, const Vector &direction, int color, int amount );
+void		UTIL_BloodDrips( const Vector &origin, const Vector &direction, int color, int amount, CBaseEntity *pEntity = NULL );
 
-void		UTIL_BloodImpact( const Vector &pos, const Vector &dir, int color, int amount );
+void		UTIL_BloodImpact( const Vector &pos, const Vector &dir, int color, int amount, CBaseEntity *pEntity = NULL );
 void		UTIL_BloodDecalTrace( trace_t *pTrace, int bloodColor );
 void		UTIL_DecalTrace( trace_t *pTrace, char const *decalName );
 bool		UTIL_IsSpaceEmpty( CBaseEntity *pMainEnt, const Vector &vMin, const Vector &vMax );
+bool		UTIL_IsGroundLevel( float flRadius, const Vector &vecPosition, float flMaxHeightDiff, int fMask, const CBaseEntity *pIgnore, bool bUnknown );
 
 void		UTIL_StringToVector( float *pVector, const char *pString );
+QAngle		UTIL_QAngleFromConVar( ConVar &conVar );
 void		UTIL_StringToIntArray( int *pVector, int count, const char *pString );
 void		UTIL_StringToFloatArray( float *pVector, int count, const char *pString );
 void		UTIL_StringToColor32( color32 *color, const char *pString );
 
 CBasePlayer *UTIL_PlayerByIndex( int entindex );
+// Helper for use with console commands and the like.
+// Returns NULL if not found or if the provided arg would match multiple players.
+// Currently accepts, in descending priority:
+//  - Formatted SteamID ([U:1:1234])
+//  - SteamID64 (76561197989728462)
+//  - Legacy SteamID (STEAM_0:1:1234)
+//  - UserID preceded by a pound (#4)
+//  - Partial name match (if unique)
+//  - UserID not preceded by a pound*
+//
+// *Does not count as ambiguous with higher priority items
+CBasePlayer* UTIL_PlayerByCommandArg( const char *arg );
 
-//=============================================================================
-// HPE_BEGIN:
-// [menglish] Added UTIL function for events in client win_panel which transmit the player as a user ID
-//=============================================================================
-CBasePlayer *UTIL_PlayerByUserId( int userID );
-//=============================================================================
-// HPE_END
-//=============================================================================
+CBasePlayer* UTIL_PlayerByUserId( int userID );
+CBasePlayer* UTIL_PlayerByName( const char *name ); // not case sensitive
+// Finds a player who has this non-ambiguous substring.  Also not case sensitive.
+CBasePlayer* UTIL_PlayerByPartialName( const char *name );
+
 
 // decodes a buffer using a 64bit ICE key (inplace)
 void		UTIL_DecodeICE( unsigned char * buffer, int size, const unsigned char *key);
@@ -465,19 +477,36 @@ inline float DistanceToRay( const Vector &pos, const Vector &rayStart, const Vec
 	}
 
 //--------------------------------------------------------------------------------------------------------------
-// This would do the same thing without requiring casts all over the place. Yes, it's a template, but 
-// DECLARE_AUTO_LIST requires a CUtlVector<T> anyway. TODO ask about replacing the macros with this.
-//template<class T>
-//class AutoList {
-//public:
-//	typedef CUtlVector<T*> AutoListType;
-//	static AutoListType& All() { return m_autolist; }
-//protected:
-//	AutoList() { m_autolist.AddToTail(static_cast<T*>(this)); }
-//	virtual ~AutoList() { m_autolist.FindAndFastRemove(static_cast<T*>(this)); }
-//private:
-//	static AutoListType m_autolist;
-//};
+// You can use this if you need an autolist without an extra interface type involved.
+// To use this, just inherit (class Mine : public TAutoList<Mine> {)
+template< class T >
+class TAutoList
+{
+public:
+	typedef CUtlVector< T* > AutoListType;
+
+	static AutoListType &GetAutoList()
+	{
+		return m_autolist;
+	}
+
+protected:
+	TAutoList()
+	{
+		m_autolist.AddToTail( static_cast< T* >( this ) );
+	}
+
+	virtual ~TAutoList()
+	{
+		m_autolist.FindAndFastRemove( static_cast< T* >( this ) );
+	}
+
+private:
+	static AutoListType m_autolist;
+};
+
+template< class T >
+CUtlVector< T* > TAutoList< T >::m_autolist;
 
 //--------------------------------------------------------------------------------------------------------------
 /**
@@ -641,5 +670,14 @@ bool				UTIL_IsHolidayActive( /*EHoliday*/ int eHoliday );
 // holidays overlapping, the list order will act as priority.
 const char		   *UTIL_GetActiveHolidayString();
 
+const char *UTIL_GetRandomSoundFromEntry( const char* pszEntryName );
+
+/// Clamp and round float vals to int.  The values are in the 0...255 range.
+Color FloatRGBAToColor( float r, float g, float b, float a );
+float LerpFloat( float x0, float x1, float t );
+Color LerpColor( const Color &c0, const Color &c1, float t );
+
+// Global econ-level helper functionality.
+EUniverse GetUniverse();
 
 #endif // UTIL_SHARED_H

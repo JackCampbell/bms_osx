@@ -75,7 +75,7 @@ BEGIN_VS_SHADER_FLAGS( Spritecard_DX8, "Help for Spritecard_DX8", SHADER_NOT_EDI
 
 BEGIN_SHADER_PARAMS
 SHADER_PARAM( DEPTHBLEND, SHADER_PARAM_TYPE_INTEGER, "0", "fade at intersection boundaries" )
-SHADER_PARAM( DEPTHBLENDSCALE, SHADER_PARAM_TYPE_FLOAT, "50.0", "Amplify or reduce DEPTHBLEND fading. Lower values make harder edges." )
+SHADER_PARAM( DEPTHBLENDSCALE, SHADER_PARAM_TYPE_FLOAT, "500.0", "Amplify or reduce DEPTHBLEND fading. Lower values make harder edges." )
 SHADER_PARAM( ORIENTATION, SHADER_PARAM_TYPE_INTEGER, "0", "0 = always face camera, 1 = rotate around z, 2= parallel to ground" )
 SHADER_PARAM( ADDBASETEXTURE2, SHADER_PARAM_TYPE_FLOAT, "0.0", "amount to blend second texture into frame by" )
 SHADER_PARAM( OVERBRIGHTFACTOR, SHADER_PARAM_TYPE_FLOAT, "1.0", "overbright factor for texture. For HDR effects.")
@@ -106,7 +106,7 @@ SHADER_INIT_PARAMS()
 	INIT_FLOAT_PARM( MAXSIZE, 20.0 );
 	INIT_FLOAT_PARM( ENDFADESIZE, 20.0 );
 	INIT_FLOAT_PARM( STARTFADESIZE, 10.0 );
-	INIT_FLOAT_PARM( DEPTHBLENDSCALE, 50.0 );
+	INIT_FLOAT_PARM( DEPTHBLENDSCALE, 500.0 );
 	INIT_FLOAT_PARM( OVERBRIGHTFACTOR, 1.0 );
 	INIT_FLOAT_PARM( ADDBASETEXTURE2, 0.0 );
 	INIT_FLOAT_PARM( ADDSELF, 0.0 );
@@ -153,15 +153,6 @@ SHADER_INIT_PARAMS()
 
 SHADER_FALLBACK
 {
-#ifdef STDSHADER_DX9_DLL_EXPORT
-	if ( g_pHardwareConfig->GetDXSupportLevel() < 90 )
-		return "SpriteCard_DX8";
-#endif
-#ifdef STDSHADER_DX8_DLL_EXPORT
-	// STDSHADER_DX8_DLL_EXPORT
-	if ( g_pHardwareConfig->GetDXSupportLevel() < 80 )
-		return "Wireframe";
-#endif
 	return 0;
 }
 

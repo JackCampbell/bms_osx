@@ -910,7 +910,7 @@ C_BaseEntity::C_BaseEntity() :
 	m_EntClientFlags = 0;
 
 	m_iParentAttachment = 0;
-	m_nRenderFXBlend = 255;
+	m_nRenderFXBlend = 255; m_bIsValidIKAttachment = false;
 
 	SetPredictionEligible( false );
 	m_bPredictable = false;
@@ -966,7 +966,7 @@ C_BaseEntity::C_BaseEntity() :
 	m_bWasDeemedInvalid = false;
 #endif
 
-	ParticleProp()->Init( this );
+	ParticleProp()->Init( this ); m_spawnflags = 0;
 }
 
 
@@ -1052,6 +1052,7 @@ void C_BaseEntity::Clear( void )
 //-----------------------------------------------------------------------------
 void C_BaseEntity::Spawn( void )
 {
+	m_flSpawnTime = engine->GetLastTimeStamp();
 }
 
 //-----------------------------------------------------------------------------
@@ -1059,6 +1060,7 @@ void C_BaseEntity::Spawn( void )
 //-----------------------------------------------------------------------------
 void C_BaseEntity::Activate()
 {
+	ClearRagdollSeparationAttemptCount();
 }
 
 //-----------------------------------------------------------------------------
@@ -2907,6 +2909,7 @@ CStudioHdr *C_BaseEntity::OnNewModel()
 #ifdef TF_CLIENT_DLL
 	m_bValidatedOwner = false;
 #endif
+	InvalidatePhysicsRecursive( BOUNDS_CHANGED | SEQUENCE_CHANGED );
 
 	return NULL;
 }
@@ -5818,6 +5821,27 @@ void C_BaseEntity::OnPostRestoreData()
 
 
 //-----------------------------------------------------------------------------
+// Purpose: Return the player who will predict this entity
+//-----------------------------------------------------------------------------
+C_BasePlayer* C_BaseEntity::GetPredictionOwner()
+{
+	C_BasePlayer *pOwner = ToBasePlayer( this );
+	if ( !pOwner )
+	{
+		pOwner = ToBasePlayer( GetOwnerEntity() );
+		if ( !pOwner )
+		{
+			C_BaseViewModel *vm = ToBaseViewModel(this);
+			if ( vm )
+			{
+				pOwner = ToBasePlayer( vm->GetOwner() );
+			}
+		}
+	}
+	return pOwner;
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: Determine approximate velocity based on updates from server
 // Input  : vel - 
 //-----------------------------------------------------------------------------
@@ -6507,3 +6531,17 @@ void CC_CL_Find_Ent_Index( const CCommand& args )
 	}
 }
 static ConCommand cl_find_ent_index("cl_find_ent_index", CC_CL_Find_Ent_Index, "Display data for clientside entity matching specified index.\nFormat: cl_find_ent_index <index>\n", FCVAR_CHEAT);
+
+bool C_BaseEntity::UnknownVirtual42( void )
+{
+	return true;
+}
+
+void C_BaseEntity::UnknownVirtual148( void )
+{
+}
+
+
+void C_BaseEntity::UnknownVirtual215( void )
+{
+}

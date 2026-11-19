@@ -42,7 +42,13 @@ BEGIN_VS_SHADER_FLAGS( screenspace_general_dx9, "Help for screenspace_general", 
 		SHADER_PARAM( LINEARREAD_TEXTURE3, SHADER_PARAM_TYPE_INTEGER, "0", "" )
 		SHADER_PARAM( LINEARWRITE,SHADER_PARAM_TYPE_INTEGER,"0","")
 		SHADER_PARAM( X360APPCHOOSER, SHADER_PARAM_TYPE_INTEGER, "0", "Needed for movies in 360 launcher" )
+		SHADER_PARAM( WRITEALPHA, SHADER_PARAM_TYPE_INTEGER, "0", "whether or not to enable alpha write" )
+		SHADER_PARAM( WRITEDEPTH, SHADER_PARAM_TYPE_INTEGER, "0", "whether or not to enable depth write" )
+		SHADER_PARAM( CULL, SHADER_PARAM_TYPE_INTEGER, "0", "Culling control - 0 = nocull, 1 = do cull" )
+		SHADER_PARAM( DEPTHTEST, SHADER_PARAM_TYPE_INTEGER, "0", "Enable Depthtest" )
 		SHADER_PARAM( COPYALPHA, SHADER_PARAM_TYPE_INTEGER, "0", "")
+		SHADER_PARAM( ALPHABLEND, SHADER_PARAM_TYPE_INTEGER, "0", "whether or not to enable alpha blend" )
+		SHADER_PARAM( MULTIPLYCOLOR, SHADER_PARAM_TYPE_INTEGER, "0", "whether or not to multiply src and dest color" )
 	END_SHADER_PARAMS
 
     SHADER_INIT
@@ -107,11 +113,6 @@ BEGIN_VS_SHADER_FLAGS( screenspace_general_dx9, "Help for screenspace_general", 
 	
 	SHADER_FALLBACK
 	{
-		if ( g_pHardwareConfig->GetDXSupportLevel() < 90 )
-		{
-			return "screenspace_general_dx8";
-		}
-
 		return 0;
 	}
 

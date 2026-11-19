@@ -58,3 +58,23 @@ public:
 	}
 };
 #define shaderDynamicTest_bik_vs20 vsh_forgot_to_set_dynamic_DOWATERFOG + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_bik_vs20[1] = 
+{
+	{ "DOWATERFOG", 0, 1 },
+};
+static const ShaderComboSemantics_t bik_vs20_combos =
+{
+	"bik_vs20", s_DynamicComboArray_bik_vs20, 1, NULL, 0 
+};
+
+class ConstructMe_bik_vs20
+{
+public:
+	ConstructMe_bik_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &bik_vs20_combos );
+	}
+};
+
+static ConstructMe_bik_vs20 s_ConstructMe_bik_vs20;

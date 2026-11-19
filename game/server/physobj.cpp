@@ -868,6 +868,7 @@ BEGIN_DATADESC( CPhysExplosion )
 	DEFINE_KEYFIELD( m_radius, FIELD_FLOAT, "radius" ),
 	DEFINE_KEYFIELD( m_targetEntityName, FIELD_STRING, "targetentityname" ),
 	DEFINE_KEYFIELD( m_flInnerRadius, FIELD_FLOAT, "inner_radius" ),
+	DEFINE_KEYFIELD( m_iIgnoredEntity, FIELD_INTEGER, "ignoredEntity" ),
 
 	// Inputs
 	DEFINE_INPUTFUNC( FIELD_VOID, "Explode", InputExplode ),

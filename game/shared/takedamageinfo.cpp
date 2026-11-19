@@ -78,7 +78,7 @@ void CTakeDamageInfo::Init( CBaseEntity *pInflictor, CBaseEntity *pAttacker, CBa
 	m_iPlayerPenetrationCount = 0;
 	m_flDamageBonus = 0.f;
 	m_bForceFriendlyFire = false;
-	m_iUnknown64 = 0;
+	m_flUnknown64 = 0;
 	m_eCritType = CRIT_NONE;
 }
 

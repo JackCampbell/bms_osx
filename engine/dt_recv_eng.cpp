@@ -475,7 +475,7 @@ bool RecvTable_Decode(
 	// While there are properties, decode them.. walk the stack as you go.
 	CClientDatatableStack theStack( pDecoder, (unsigned char*)pStruct, objectID );
 	
-	theStack.Init();
+	theStack.Init( false, false );
 	int iStartBit = 0, nIndexBits = 0, iLastBit = pIn->GetNumBitsRead();
 	unsigned int iProp;
 	CDeltaBitsReader deltaBitsReader( pIn );
@@ -536,7 +536,7 @@ void RecvTable_DecodeZeros( RecvTable *pTable, void *pStruct, int objectID )
 	// While there are properties, decode them.. walk the stack as you go.
 	CClientDatatableStack theStack( pDecoder, (unsigned char*)pStruct, objectID );
 
-	theStack.Init();
+	theStack.Init( false, false );
 
 	for ( int iProp=0; iProp < pDecoder->GetNumProps(); iProp++ )
 	{	

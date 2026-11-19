@@ -338,6 +338,14 @@ void CDmxElement::RemoveAllElementsRecursive()
 //-----------------------------------------------------------------------------
 // Method to unpack data into a structure
 //-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+// Black Mesa: attributes named <name>_<suffix> override <name> (not reconstructed yet)
+//-----------------------------------------------------------------------------
+void CDmxElement::UnpackIntoStructure( void *pData, const DmxElementUnpackStructure_t *pUnpack, const char *pszSuffix ) const
+{
+	UnpackIntoStructure( pData, INT_MAX, pUnpack );
+}
+
 void CDmxElement::UnpackIntoStructure( void *pData, size_t DestSizeInBytes, const DmxElementUnpackStructure_t *pUnpack ) const
 {
 	void *pDataEnd = ( char * )pData + DestSizeInBytes;

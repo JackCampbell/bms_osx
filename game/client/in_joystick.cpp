@@ -680,7 +680,7 @@ void CInput::JoyStickMove( float frametime, CUserCmd *cmd )
 		return;
 
 	// Reinitialize the 'advanced joystick' system if hotplugging has caused us toggle between some/none joysticks.
-	bool haveJoysticks = ( inputsystem->GetJoystickCount() > 0 );
+	bool haveJoysticks = ( inputsystem->GetNumSteamControllersConnected() > 0 );
 	if ( haveJoysticks != m_fHadJoysticks )
 	{
 		Joystick_Advanced();

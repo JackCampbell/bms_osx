@@ -25,7 +25,7 @@ private:
 public:
 	void SetMODE( int i )
 	{
-		Assert( i >= 0 && i <= 9 );
+		Assert( i >= 0 && i <= 0 );
 		m_nMODE = i;
 #ifdef _DEBUG
 		m_bMODE = true;
@@ -58,3 +58,23 @@ public:
 	}
 };
 #define shaderDynamicTest_introscreenspaceeffect_ps20 psh_forgot_to_set_dynamic_MODE + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_IntroScreenSpaceEffect_ps20[1] = 
+{
+	{ "MODE", 0, 0 },
+};
+static const ShaderComboSemantics_t IntroScreenSpaceEffect_ps20_combos =
+{
+	"IntroScreenSpaceEffect_ps20", s_DynamicComboArray_IntroScreenSpaceEffect_ps20, 1, NULL, 0 
+};
+
+class ConstructMe_IntroScreenSpaceEffect_ps20
+{
+public:
+	ConstructMe_IntroScreenSpaceEffect_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &IntroScreenSpaceEffect_ps20_combos );
+	}
+};
+
+static ConstructMe_IntroScreenSpaceEffect_ps20 s_ConstructMe_IntroScreenSpaceEffect_ps20;

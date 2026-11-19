@@ -58,3 +58,23 @@ public:
 	}
 };
 #define shaderDynamicTest_debugmrttexture_ps20 0
+
+static const ShaderComboInformation_t s_StaticComboArray_debugmrttexture_ps20[1] = 
+{
+	{ "MRTINDEX", 0, 1 },
+};
+static const ShaderComboSemantics_t debugmrttexture_ps20_combos =
+{
+	"debugmrttexture_ps20", NULL, 0, s_StaticComboArray_debugmrttexture_ps20, 1 
+};
+
+class ConstructMe_debugmrttexture_ps20
+{
+public:
+	ConstructMe_debugmrttexture_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &debugmrttexture_ps20_combos );
+	}
+};
+
+static ConstructMe_debugmrttexture_ps20 s_ConstructMe_debugmrttexture_ps20;

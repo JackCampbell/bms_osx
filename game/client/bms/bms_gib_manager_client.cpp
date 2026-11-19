@@ -1,0 +1,105 @@
+//========= Copyright Crowbar Collective, All rights reserved. ============//
+//
+// Purpose: Client gib manager (limits from the cl_*_gib_* ConVars)
+//
+//=============================================================================//
+
+#include "cbase.h"
+#include "bms_gib_manager_client.h"
+#include "gamerules.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+ConVar cl_gib_force_scale( "cl_gib_force_scale", "0", FCVAR_ARCHIVE, "", true, 0.0f, true, 1.0f );
+ConVar cl_generic_gib_max_limit( "cl_generic_gib_max_limit", "100", FCVAR_ARCHIVE );
+ConVar cl_generic_gib_ideal_count( "cl_generic_gib_ideal_count", "50", FCVAR_ARCHIVE );
+ConVar cl_generic_gib_remove_per_frame_count( "cl_generic_gib_remove_per_frame_count", "1", 0 );
+ConVar cl_npc_gib_max_limit( "cl_npc_gib_max_limit", "100", FCVAR_ARCHIVE );
+ConVar cl_npc_gib_ideal_count( "cl_npc_gib_ideal_count", "50", FCVAR_ARCHIVE );
+ConVar cl_npc_gib_remove_per_frame_count( "cl_npc_gib_remove_per_frame_count", "1", 0 );
+ConVar cl_player_gib_max_limit( "cl_player_gib_max_limit", "100", FCVAR_ARCHIVE );
+ConVar cl_player_gib_ideal_count( "cl_player_gib_ideal_count", "50", FCVAR_ARCHIVE );
+ConVar cl_player_gib_remove_per_frame_count( "cl_player_gib_remove_per_frame_count", "1", 0 );
+ConVar bm_gib_on_health_below( "bm_gib_on_health_below", "-10", FCVAR_REPLICATED );
+
+static ConVar *s_pGibRemovePerFrameCount[ BM_GIB_TYPE_COUNT ] = { &cl_generic_gib_remove_per_frame_count, &cl_npc_gib_remove_per_frame_count, &cl_player_gib_remove_per_frame_count };
+static ConVar *s_pGibIdealCount[ BM_GIB_TYPE_COUNT ] = { &cl_generic_gib_ideal_count, &cl_npc_gib_ideal_count, &cl_player_gib_ideal_count };
+static ConVar *s_pGibMaxLimit[ BM_GIB_TYPE_COUNT ] = { &cl_generic_gib_max_limit, &cl_npc_gib_max_limit, &cl_player_gib_max_limit };
+
+static CBlackMesaGibManager s_BlackMesaGibManager( "Black Mesa Gib Manager: Client" );
+
+bool CBlackMesaGibManager::ShouldSuppressGib( C_BaseAnimating *pGib, int iGibType )
+{
+	if ( (unsigned int)iGibType >= BM_GIB_TYPE_COUNT || !pGib )
+		return false;
+
+	return (unsigned int)m_GibLists[iGibType].Count() >= (unsigned int)m_nMaxGibCount[iGibType];
+}
+
+void CBlackMesaGibManager::LevelShutdownPostEntity( void )
+{
+	for ( int i = 0; i < BM_GIB_TYPE_COUNT; i++ )
+	{
+		m_GibLists[i].Purge();
+	}
+}
+
+bool CBlackMesaGibManager::ShouldRemoveGib( CHandle< C_BaseAnimating > hGib, int iGibType )
+{
+	// TODO: retail culls the gib's world-space render bounds against CS:GO's FrustumCache()
+	// (R_CullBox with a 0xc0-byte Frustum_t) when the cache is from this frame.
+	if ( !hGib )
+		return true;
+
+	Vector vecMins, vecMaxs;
+	hGib->GetRenderBoundsWorldspace( vecMins, vecMaxs );
+	return false;
+}
+
+void CBlackMesaGibManager::RemoveGib( C_BaseAnimating *pGib, int iGibType )
+{
+	if ( pGib )
+	{
+		ClientEntityList().AddToDeleteList( pGib );
+	}
+}
+
+bool CBlackMesaGibManager::ShouldGib( const SBlackMesaGibCriteria &criteria )
+{
+	C_BaseAnimating *pAnimating = static_cast< C_BaseAnimating * >( criteria.m_pEntity );
+	if ( pAnimating && pAnimating->IsRagdoll() && g_pGameRules->Damage_ShouldGibCorpse( criteria.m_bitsDamageType ) )
+		return bm_gib_on_health_below.GetFloat() >= criteria.m_flHealth;
+
+	return false;
+}
+
+CBlackMesaGibManager *BlackMesaGibManager( void )
+{
+	return &s_BlackMesaGibManager;
+}
+
+CBlackMesaGibManager::CBlackMesaGibManager( const char *pszName ) : CBlackMesaSharedGibManager( pszName )
+{
+}
+
+void CBlackMesaGibManager::UpdateGibLimits( void )
+{
+	for ( int i = 0; i < BM_GIB_TYPE_COUNT; i++ )
+	{
+		SetMaxGibCount( i, s_pGibMaxLimit[i]->GetInt() );
+		SetIdealGibCount( i, s_pGibIdealCount[i]->GetInt() );
+		SetPerFrameGibRemovalCount( i, s_pGibRemovePerFrameCount[i]->GetInt() );
+	}
+}
+
+void CBlackMesaGibManager::FrameUpdatePostEntityThink( void )
+{
+	UpdateGibLimits();
+	PruneGibList();
+}
+
+void CBlackMesaGibManager::AddGib( C_BaseAnimating *pGib, int iGibType )
+{
+	CBlackMesaSharedGibManager::AddGib( pGib, iGibType );
+}

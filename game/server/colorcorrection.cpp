@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "cbase.h"
+#include "colorcorrection.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -25,55 +26,6 @@ static const char *s_pFadeOutContextThink = "ColorCorrectionFadeOutThink";
 //------------------------------------------------------------------------------
 // Purpose : Shadow control entity
 //------------------------------------------------------------------------------
-class CColorCorrection : public CBaseEntity
-{
-	DECLARE_CLASS( CColorCorrection, CBaseEntity );
-public:
-	DECLARE_SERVERCLASS();
-	DECLARE_DATADESC();
-
-	CColorCorrection();
-
-	void Spawn( void );
-	int  UpdateTransmitState();
-	void Activate( void );
-
-	virtual int	ObjectCaps( void ) { return BaseClass::ObjectCaps() & ~FCAP_ACROSS_TRANSITION; }
-
-	// Inputs
-	void	InputEnable( inputdata_t &inputdata );
-	void	InputDisable( inputdata_t &inputdata );
-	void	InputSetFadeInDuration ( inputdata_t &inputdata );
-	void	InputSetFadeOutDuration ( inputdata_t &inputdata );
-
-private:
-	void	FadeIn ( void );
-	void	FadeOut ( void );
-
-	void FadeInThink( void );	// Fades lookup weight from Cur->MaxWeight 
-	void FadeOutThink( void );	// Fades lookup weight from CurWeight->0.0
-
-	
-	
-	float	m_flFadeInDuration;		// Duration for a full 0->MaxWeight transition
-	float	m_flFadeOutDuration;	// Duration for a full Max->0 transition
-	float	m_flStartFadeInWeight;
-	float	m_flStartFadeOutWeight;
-	float	m_flTimeStartFadeIn;
-	float	m_flTimeStartFadeOut;
-	
-	float	m_flMaxWeight;
-
-	bool	m_bStartDisabled;
-	CNetworkVar( bool, m_bEnabled );
-
-	CNetworkVar( float, m_MinFalloff );
-	CNetworkVar( float, m_MaxFalloff );
-	CNetworkVar( float, m_flCurWeight );
-	CNetworkString( m_netlookupFilename, MAX_PATH );
-
-	string_t	m_lookupFilename;
-};
 
 LINK_ENTITY_TO_CLASS(color_correction, CColorCorrection);
 
@@ -90,6 +42,7 @@ BEGIN_DATADESC( CColorCorrection )
 
 	DEFINE_KEYFIELD( m_MinFalloff,		  FIELD_FLOAT,   "minfalloff" ),
 	DEFINE_KEYFIELD( m_MaxFalloff,		  FIELD_FLOAT,   "maxfalloff" ),
+	DEFINE_KEYFIELD( m_Exclusive,		  FIELD_BOOLEAN, "exclusive" ),
 	DEFINE_KEYFIELD( m_flMaxWeight,		  FIELD_FLOAT,	 "maxweight" ),
 	DEFINE_KEYFIELD( m_flFadeInDuration,  FIELD_FLOAT,	 "fadeInDuration" ),
 	DEFINE_KEYFIELD( m_flFadeOutDuration,  FIELD_FLOAT,	 "fadeOutDuration" ),
@@ -111,6 +64,7 @@ IMPLEMENT_SERVERCLASS_ST_NOBASE(CColorCorrection, DT_ColorCorrection)
 	SendPropVector( SENDINFO(m_vecOrigin), -1,  SPROP_NOSCALE, 0.0f, HIGH_DEFAULT, SendProxy_Origin ),
 	SendPropFloat(  SENDINFO(m_MinFalloff) ),
 	SendPropFloat(  SENDINFO(m_MaxFalloff) ),
+	SendPropBool(   SENDINFO(m_Exclusive) ),
 	SendPropFloat(  SENDINFO(m_flCurWeight) ),
 	SendPropString( SENDINFO(m_netlookupFilename) ),
 	SendPropBool( SENDINFO(m_bEnabled) ),
