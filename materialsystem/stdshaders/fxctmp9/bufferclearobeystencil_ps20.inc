@@ -31,3 +31,18 @@ public:
 	}
 };
 #define shaderDynamicTest_bufferclearobeystencil_ps20 0
+static const ShaderComboSemantics_t bufferclearobeystencil_ps20_combos =
+{
+	"bufferclearobeystencil_ps20", NULL, 0, NULL, 0 
+};
+
+class ConstructMe_bufferclearobeystencil_ps20
+{
+public:
+	ConstructMe_bufferclearobeystencil_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &bufferclearobeystencil_ps20_combos );
+	}
+};
+
+static ConstructMe_bufferclearobeystencil_ps20 s_ConstructMe_bufferclearobeystencil_ps20;

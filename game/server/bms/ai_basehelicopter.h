@@ -15,12 +15,15 @@
 #include "targetmotionevent.h"
 #include "ai_rotorwash.h"
 #include "physics_bone_follower.h"
+#include "dopplereffecthelper.h"
 
 class CAI_BaseHelicopter : public CAI_BaseAviator<CAI_TrackPather>, public CTargetMotionEvent
 {
 public:
 	DECLARE_CLASS( CAI_BaseHelicopter, CAI_BaseAviator<CAI_TrackPather> );
 	DECLARE_DATADESC();
+
+	CAI_BaseHelicopter( const char *pszRotorSound = NULL );
 
 	virtual void SetTransmit( CCheckTransmitInfo* a0, bool a1 );
 	virtual void Spawn();
@@ -73,9 +76,10 @@ protected:
 	CAI_RotorWash			m_RotorWash;			// 0xf40
 	CBoneFollowerManager	m_BoneFollowerManager;	// 0xf70
 	COutputEvent			m_OnKilled;				// 0xf88
-	// CDopplerEffectHelper m_RotorSound (0xfa0, 0x14 bytes) once bms-cb-world's dopplereffecthelper.h is merged
-	char					m_RotorSoundStorage[0x14];	// 0xfa0
+	CDopplerEffectHelper	m_RotorSound;			// 0xfa0
 	// sizeof 0xfb4
+
+	void CreateRandomExplosion( int nCount );
 };
 
 #endif // AI_BASEHELICOPTER_H

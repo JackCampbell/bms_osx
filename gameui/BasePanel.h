@@ -382,6 +382,10 @@ private:
 	vgui::DHANDLE<vgui::Frame> m_hBenchmarkDialog;
 	vgui::DHANDLE<vgui::Frame> m_hLoadCommentaryDialog;
 	vgui::DHANDLE<vgui::Frame> m_hAchievementsDialog;
+	vgui::DHANDLE<vgui::Frame> m_hReportPlayerDialog;
+	vgui::DHANDLE<vgui::Frame> m_hCharacterDialog;
+	vgui::DHANDLE<vgui::Frame> m_hAddonDialog;
+	int m_nUnused;	// never written in retail GameUI.so (+0x1f0)
 
 	// Xbox 360
 	vgui::DHANDLE<vgui::Frame> m_hMatchmakingBasePanel;

@@ -85,3 +85,28 @@ public:
 	}
 };
 #define shaderDynamicTest_bik_ps20b psh_forgot_to_set_dynamic_PIXELFOGTYPE + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_bik_ps20b[1] = 
+{
+	{ "PIXELFOGTYPE", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_bik_ps20b[1] = 
+{
+	{ "CONVERT_TO_SRGB", 0, 1 },
+};
+static const ShaderComboSemantics_t bik_ps20b_combos =
+{
+	"bik_ps20b", s_DynamicComboArray_bik_ps20b, 1, s_StaticComboArray_bik_ps20b, 1 
+};
+
+class ConstructMe_bik_ps20b
+{
+public:
+	ConstructMe_bik_ps20b()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &bik_ps20b_combos );
+	}
+};
+
+static ConstructMe_bik_ps20b s_ConstructMe_bik_ps20b;

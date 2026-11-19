@@ -11,6 +11,7 @@
 #include <ivu_min_hash.hxx>
 #include <ivp_hull_manager.hxx>
 #include "ivp_hull_manager_macros.hxx"
+#include "ivp_anomaly_manager.hxx"
 
 // IVP_EXPORT_PRIVATE
 
@@ -56,4 +57,16 @@ void IVP_Hull_Manager::reset_times(){
 
 void IVP_Hull_Manager::reset_time(IVP_Time offset){
     last_vpsi_time -= offset;
+}
+
+int IVP_Hull_Manager::too_many_synapses_checked_error_get_additional( IVP_Environment *pEnvironment, int checked )
+{
+	IVP_Anomaly_Manager *am = pEnvironment->get_anomaly_manager();
+	return am->max_collision_checks_exceeded( checked );
+}
+
+int IVP_Hull_Manager::get_synapse_check_count(IVP_Environment *pEnvironment)
+{
+	IVP_Anomaly_Limits *pLimits = pEnvironment->get_anomaly_limits();
+	return pLimits->get_max_collision_checks_per_psi();
 }

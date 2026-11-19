@@ -210,3 +210,33 @@ public:
 	}
 };
 #define shaderDynamicTest_vertexlit_and_unlit_generic_bump_vs30 vsh_forgot_to_set_dynamic_COMPRESSED_VERTS + vsh_forgot_to_set_dynamic_DOWATERFOG + vsh_forgot_to_set_dynamic_SKINNING + vsh_forgot_to_set_dynamic_MORPHING + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_vertexlit_and_unlit_generic_bump_vs30[4] = 
+{
+	{ "COMPRESSED_VERTS", 0, 1 },
+	{ "DOWATERFOG", 0, 1 },
+	{ "SKINNING", 0, 1 },
+	{ "MORPHING", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_vertexlit_and_unlit_generic_bump_vs30[3] = 
+{
+	{ "HALFLAMBERT", 0, 1 },
+	{ "USE_WITH_2B", 0, 1 },
+	{ "DECAL", 0, 1 },
+};
+static const ShaderComboSemantics_t vertexlit_and_unlit_generic_bump_vs30_combos =
+{
+	"vertexlit_and_unlit_generic_bump_vs30", s_DynamicComboArray_vertexlit_and_unlit_generic_bump_vs30, 4, s_StaticComboArray_vertexlit_and_unlit_generic_bump_vs30, 3 
+};
+
+class ConstructMe_vertexlit_and_unlit_generic_bump_vs30
+{
+public:
+	ConstructMe_vertexlit_and_unlit_generic_bump_vs30()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &vertexlit_and_unlit_generic_bump_vs30_combos );
+	}
+};
+
+static ConstructMe_vertexlit_and_unlit_generic_bump_vs30 s_ConstructMe_vertexlit_and_unlit_generic_bump_vs30;

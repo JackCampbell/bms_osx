@@ -143,3 +143,21 @@ Return types of Black Mesa's brand-new virtuals were read from retail bodies; un
 - Same finding as cb-npc1's: retail `CountdownTimer` stores go through a real virtual
   `NetworkStateChanged` call. It costs this lane the survival scenario and elimination scene
   constructors, `OnSceneStarted` and `OnSceneCompleted`.
+
+## Landed from bms-cb-npc2-r2 (1a391ac7)
+
+- `cb-npc2-cb-ai-motortracks.patch`: `CAI_MotorTracks` and the shared `ACT_GESTURE_*` globals in `ai_rotorwash.h/.cpp`.
+- `cb-npc2-cb-ai-baselandvehicle.patch`: aim members are `QAngle`, 0xe60 is a float timer, loader first (sizeof 0xe64).
+- `cb-npc2-cb-ai-basehelicopter-ctor.patch` and `cb-npc2-cb-ai-rotorwash-dtor.patch`: already on this branch
+  (`CAI_BaseHelicopter( const char *pszRotorSound = NULL )` with real body; `~CAI_RotorWash` out of line).
+
+## bms-server-r2 / bms-cb-weapons-r2 (new this round)
+
+- `cb-ai-network-listnodesinbox-public.patch`: `CAI_Network::ListNodesInBox` is called by `CAI_BaseMarine::GetSuppressionPoint`.
+  Retail also has `CNodeListFilterSimple` (out-of-line ctor in ai_network.cpp); `ai_basemarine.cpp` declares it and
+  `INodeListFilter` locally until `ai_network.h` does.
+- `cb-ai-detonator-damage-radius.patch` (cb-weapons): `Get/SetDamageRadius` on `CBlackMesaBaseDetonator` (the marine's
+  failed alt-fire grenade scales `m_flDamageRadius`). `CBlackMesaBaseGrenade` has no header yet; the marine declares it.
+- `CGameSystemTacticalAwareness` (cb-world) has no header; the marine declares the two methods it calls.
+- Class_T 20 is what a floor turret returns (HL2's `CLASS_COMBINE` check in `SelectScheduleAttack`), 22 is the
+  headcrab class (melee check). `UTIL_PointContents( vec, mask )` is a two-argument function in retail.

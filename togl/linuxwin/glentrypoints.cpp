@@ -42,6 +42,11 @@
 #include "inputsystem/ButtonCode.h"
 #include "tier1.h"
 #include "tier2/tier2.h"
+#include "tier1/checksum_crc.h"
+#include "tier1/checksum_md5.h"
+
+// Black Mesa tier1 (checksum_md5.cpp); not declared in our tier1 headers yet.
+void MD5_ToBase36( const unsigned char *pDigest, char *pszOut );
 
 #ifdef _LINUX
 #include <GL/glx.h>
@@ -339,6 +344,7 @@ COpenGLEntryPoints::COpenGLEntryPoints()
 	, m_nOpenGLVersionMinor(GetOpenGLVersionMinor())
 	, m_nOpenGLVersionPatch(GetOpenGLVersionPatch())
 	, m_bHave_OpenGL(CheckBaseOpenGLVersion())  // may reset to false as these lookups happen.
+	, m_bUseBoneUniformBuffers(true)
 #define GL_EXT(x,glmajor,glminor) , m_bHave_##x(CheckOpenGLExtension(#x, glmajor, glminor))
 #define GL_FUNC(ext,req,ret,fn,arg,call) , fn(#fn, m_bHave_##ext)
 #define GL_FUNC_VOID(ext,req,fn,arg,call) , fn(#fn, m_bHave_##ext)
@@ -350,6 +356,7 @@ COpenGLEntryPoints::COpenGLEntryPoints()
 	// Locally cache the copy of the GL device strings, to avoid needing to call these glGet's (which can be extremely slow) more than once.
 	const char *pszString = ( const char * )glGetString(GL_VENDOR);
 	m_pGLDriverStrings[cGLVendorString] = strdup( pszString ? pszString : "" );
+	Warning( "GL Vendor: %s\n", m_pGLDriverStrings[cGLVendorString] );
 
 	m_nDriverProvider = cGLDriverProviderUnknown;
 	if ( V_stristr( m_pGLDriverStrings[cGLVendorString], "nvidia" ) )
@@ -363,12 +370,42 @@ COpenGLEntryPoints::COpenGLEntryPoints()
 
 	pszString = ( const char * )glGetString(GL_RENDERER);
 	m_pGLDriverStrings[cGLRendererString] = strdup( pszString ? pszString : "" );
+	Warning( "GL Renderer: %s\n", m_pGLDriverStrings[cGLRendererString] );
 
 	pszString = ( const char * )glGetString(GL_VERSION);
 	m_pGLDriverStrings[cGLVersionString] = strdup( pszString ? pszString : "" );
+	Warning( "GL Version: %s\n", m_pGLDriverStrings[cGLVersionString] );
 
 	pszString = ( const char * )glGetString(GL_EXTENSIONS);
 	m_pGLDriverStrings[cGLExtensionsString] = strdup( pszString ? pszString : "" );
+	Warning( "GL Extensions: %s\n", m_pGLDriverStrings[cGLExtensionsString] );
+
+	memset( &m_ShaderCacheKeyData, 0, sizeof( m_ShaderCacheKeyData ) );
+	m_ShaderCacheKeyData.m_nVersion = 23;
+	for ( int i = 0; i < cGLTotalDriverStrings; i++ )
+	{
+		CRC32_Init( &m_ShaderCacheKeyData.m_nDriverStringCRC[i] );
+		CRC32_ProcessBuffer( &m_ShaderCacheKeyData.m_nDriverStringCRC[i], m_pGLDriverStrings[i], strlen( m_pGLDriverStrings[i] ) );
+		CRC32_Final( &m_ShaderCacheKeyData.m_nDriverStringCRC[i] );
+	}
+
+	// Bone uniform buffers are off on AMD unless forced.
+	bool bForceBoneUniformBuffers = CommandLine()->CheckParm( "-gl_force_enable_bone_uniform_buffers" ) != NULL;
+	if ( CommandLine()->CheckParm( "-gl_disable_bone_uniform_buffers" ) || ( ( m_nDriverProvider == cGLDriverProviderAMD ) && !bForceBoneUniformBuffers ) )
+	{
+		m_bUseBoneUniformBuffers = false;
+	}
+	if ( !m_bUseBoneUniformBuffers )
+	{
+		m_ShaderCacheKeyData.m_nFlags |= 1;
+	}
+
+	MD5Context_t md5Context;
+	unsigned char digest[MD5_DIGEST_LENGTH];
+	MD5Init( &md5Context );
+	MD5Update( &md5Context, (const unsigned char *)&m_ShaderCacheKeyData, sizeof( m_ShaderCacheKeyData ) );
+	MD5Final( digest, &md5Context );
+	MD5_ToBase36( digest, m_szShaderCacheKey );
 
 	printf( "OpenGL: %s %s (%d.%d.%d)\n", m_pGLDriverStrings[ cGLRendererString ], m_pGLDriverStrings[ cGLVersionString ],
 		m_nOpenGLVersionMajor, m_nOpenGLVersionMinor, m_nOpenGLVersionPatch );

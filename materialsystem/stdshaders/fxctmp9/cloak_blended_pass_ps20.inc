@@ -58,3 +58,23 @@ public:
 	}
 };
 #define shaderDynamicTest_cloak_blended_pass_ps20 0
+
+static const ShaderComboInformation_t s_StaticComboArray_cloak_blended_pass_ps20[1] = 
+{
+	{ "BUMPMAP", 0, 1 },
+};
+static const ShaderComboSemantics_t cloak_blended_pass_ps20_combos =
+{
+	"cloak_blended_pass_ps20", NULL, 0, s_StaticComboArray_cloak_blended_pass_ps20, 1 
+};
+
+class ConstructMe_cloak_blended_pass_ps20
+{
+public:
+	ConstructMe_cloak_blended_pass_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &cloak_blended_pass_ps20_combos );
+	}
+};
+
+static ConstructMe_cloak_blended_pass_ps20 s_ConstructMe_cloak_blended_pass_ps20;

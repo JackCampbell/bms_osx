@@ -11,6 +11,8 @@
 #include <string.h>
 #include "BaseVSShader.h"
 
+static ConVar r_lightmapped_disable_redirect_to_New( "r_lightmapped_disable_redirect_to_New", "0" );
+
 
 //-----------------------------------------------------------------------------
 // Forward declarations
@@ -87,6 +89,29 @@ struct LightmappedGeneric_DX9_Vars_t
 	int m_nOutlineEnd0;
 	int m_nOutlineEnd1;
 
+	int m_nHeightMap;
+	int m_nPOMMinSamples;
+	int m_nPOMMaxSamples;
+	int m_nPOMScale;
+	int m_nPOMScaleY;
+	int m_nSpecularColor;
+	int m_nSpecularGloss;
+	int m_nSpecMapMode;
+	int m_nSpecMapTexture;
+	int m_nMossEnable;
+	int m_nMossTexture;
+	int m_nMossRefDirection;
+	int m_nMossAngleTheta;
+	int m_nMossAnglePhi;
+	int m_nMossAngleFalloff;
+	int m_nMossBlendFactor;
+	int m_nMossScale;
+	int m_nMossScaleTurnOnAbsolute;
+	int m_nGBufferForce;
+	int m_nDecalsGBufferForceDisable;
+	int m_nEnvmapParallaxOrigin;
+	int m_nEnvmapParallaxBoxMin;
+	int m_nEnvmapParallaxBoxMax;
 };
 
 void InitParamsLightmappedGeneric_DX9( CBaseVSShader *pShader, IMaterialVar** params, const char *pMaterialName, LightmappedGeneric_DX9_Vars_t &info );
@@ -94,6 +119,15 @@ void InitLightmappedGeneric_DX9( CBaseVSShader *pShader, IMaterialVar** params, 
 void DrawLightmappedGeneric_DX9( CBaseVSShader *pShader, IMaterialVar** params, 
 								 IShaderDynamicAPI *pShaderAPI, IShaderShadow* pShaderShadow, 
 								 LightmappedGeneric_DX9_Vars_t &info, CBasePerMaterialContextData **pContextDataPtr	 );
+void DrawLightmappedGeneric_DX9_New( CBaseVSShader *pShader, IMaterialVar** params, bool hasFlashlight,
+									 IShaderDynamicAPI *pShaderAPI, IShaderShadow* pShaderShadow,
+									 LightmappedGeneric_DX9_Vars_t &info, CBasePerMaterialContextData **pContextDataPtr );
+void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
+							  IShaderDynamicAPI *pShaderAPI, IShaderShadow* pShaderShadow,
+							  LightmappedGeneric_DX9_Vars_t &info, CBasePerMaterialContextData **pContextDataPtr );
+void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFlashlight,
+					  IShaderDynamicAPI *pShaderAPI, IShaderShadow* pShaderShadow,
+					  LightmappedGeneric_DX9_Vars_t &info, int nGBufferMode, CBasePerMaterialContextData **pContextDataPtr );
 
 
 #endif // LIGHTMAPPEDGENERIC_DX9_HELPER_H

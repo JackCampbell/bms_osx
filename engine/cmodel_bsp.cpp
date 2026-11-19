@@ -435,7 +435,7 @@ void CollisionBSPData_LoadLeafs_Version_0( CCollisionBSPData *pBSPData, CMapLoad
 
 	pBSPData->numleafs = count;
 	pBSPData->numclusters = 0;
-
+	int allcontents = 0;
 	for ( i=0 ; i<count ; i++, in++ )
 	{
 		cleaf_t	*out = &pBSPData->map_leafs[i];	
@@ -452,8 +452,10 @@ void CollisionBSPData_LoadLeafs_Version_0( CCollisionBSPData *pBSPData, CMapLoad
 		{
 			pBSPData->numclusters = out->cluster + 1;
 		}
+		allcontents |= in->contents;
 	}
 
+	pBSPData->allcontents = allcontents;
 	if (pBSPData->map_leafs[0].contents != CONTENTS_SOLID)
 	{
 		Sys_Error( "Map leaf 0 is not CONTENTS_SOLID");
@@ -498,7 +500,7 @@ void CollisionBSPData_LoadLeafs_Version_1( CCollisionBSPData *pBSPData, CMapLoad
 
 	pBSPData->numleafs = count;
 	pBSPData->numclusters = 0;
-
+	int allcontents = 0;
 	for ( i=0 ; i<count ; i++, in++ )
 	{
 		cleaf_t	*out = &pBSPData->map_leafs[i];	
@@ -515,7 +517,9 @@ void CollisionBSPData_LoadLeafs_Version_1( CCollisionBSPData *pBSPData, CMapLoad
 		{
 			pBSPData->numclusters = out->cluster + 1;
 		}
+		allcontents |= in->contents;
 	}
+	pBSPData->allcontents = allcontents;
 
 	if (pBSPData->map_leafs[0].contents != CONTENTS_SOLID)
 	{
@@ -530,6 +534,7 @@ void CollisionBSPData_LoadLeafs_Version_1( CCollisionBSPData *pBSPData, CMapLoad
 
 void CollisionBSPData_LoadLeafs( CCollisionBSPData *pBSPData )
 {
+	pBSPData->allcontents = MASK_ALL;
 	CMapLoadHelper lh( LUMP_LEAFS );
 	switch( lh.LumpVersion() )
 	{

@@ -1066,3 +1066,125 @@ void CStudioRender::DrawModelArray( const DrawModelInfo_t &drawInfo, const Studi
 #endif
 }
 
+
+
+//-----------------------------------------------------------------------------
+// Sets up a depth write material  based on an initial material
+//-----------------------------------------------------------------------------
+void CStudioRender::GetDepthWriteMaterial( IMaterial** ppDepthMaterial, bool *pIsAlphaTested, bool *pUsesTreeSway, IMaterial *pSrcMaterial, bool bIsTranslucentUnderModulation, int nOverrideType )
+{
+	static unsigned int originalTextureVarCache = 0;
+	static unsigned int nOriginalTreeSwayVarCache = 0;
+
+	IMaterialVar *pOriginalTextureVar = pSrcMaterial->FindVarFast( "$basetexture", &originalTextureVarCache );
+	IMaterialVar *pOriginalTreeSwayVar = pSrcMaterial->FindVarFast( "$treesway", &nOriginalTreeSwayVarCache );
+
+	// Select proper override material
+	int nAlphaTest = (int) ( ( pSrcMaterial->IsAlphaTested() || bIsTranslucentUnderModulation ) && pOriginalTextureVar->IsTexture() ); // alpha tested base texture
+	int nNoCull = (int) pSrcMaterial->IsTwoSided();
+	int nTreeSway = (int) ( pOriginalTreeSwayVar && pOriginalTreeSwayVar->GetIntValue() );
+
+	if ( nOverrideType == OVERRIDE_SSAO_DEPTH_WRITE )
+	{
+		*ppDepthMaterial = m_pSSAODepthWrite[ nAlphaTest ][ nNoCull ][ nTreeSway ];
+	}
+	else if ( nOverrideType == OVERRIDE_GBUFFER_WRITE )
+	{
+		*ppDepthMaterial = m_pGBFastPropWrite[ nAlphaTest ][ nNoCull ][ nTreeSway ];
+	}
+	else
+	{
+		*ppDepthMaterial = m_pDepthWrite[ nAlphaTest ][ nNoCull ][ nTreeSway ];
+	}
+	*pIsAlphaTested = ( nAlphaTest != 0 );
+	*pUsesTreeSway = ( nTreeSway != 0 );
+}
+
+
+//-----------------------------------------------------------------------------
+// Sets up a depth write material  based on an initial material
+//-----------------------------------------------------------------------------
+void CStudioRender::SetupAlphaTestedDepthWrite( IMaterial* pDepthMaterial, IMaterial *pSrcMaterial )
+{
+	static unsigned int originalTextureVarCache = 0;
+	IMaterialVar *pOriginalTextureVar = pSrcMaterial->FindVarFast( "$basetexture", &originalTextureVarCache );
+	static unsigned int originalTextureFrameVarCache = 0;
+	IMaterialVar *pOriginalTextureFrameVar = pSrcMaterial->FindVarFast( "$frame", &originalTextureFrameVarCache );
+	static unsigned int originalAlphaRefCache = 0;
+	IMaterialVar *pOriginalAlphaRefVar = pSrcMaterial->FindVarFast( "$AlphaTestReference", &originalAlphaRefCache );
+
+	static unsigned int textureVarCache = 0;
+	IMaterialVar *pTextureVar = pDepthMaterial->FindVarFast( "$basetexture", &textureVarCache );
+	static unsigned int textureFrameVarCache = 0;
+	IMaterialVar *pTextureFrameVar = pDepthMaterial->FindVarFast( "$frame", &textureFrameVarCache );
+	static unsigned int alphaRefCache = 0;
+	IMaterialVar *pAlphaRefVar = pDepthMaterial->FindVarFast( "$AlphaTestReference", &alphaRefCache );
+
+	static unsigned int originalBTTVarCache = 0;
+	IMaterialVar *pOriginalBTTVar = pSrcMaterial->FindVarFast( "$basetexturetransform", &originalBTTVarCache );
+	static unsigned int BTTVarCache = 0;
+	IMaterialVar *pBTTVar = pDepthMaterial->FindVarFast( "$basetexturetransform", &BTTVarCache );
+
+	if ( pOriginalTextureVar->IsTexture() ) // If $basetexture is defined
+	{
+		if( pTextureVar && pOriginalTextureVar )
+		{
+			pTextureVar->SetTextureValue( pOriginalTextureVar->GetTextureValue() );
+		}
+
+		if( pTextureFrameVar && pOriginalTextureFrameVar )
+		{
+			pTextureFrameVar->SetIntValue( pOriginalTextureFrameVar->GetIntValue() );
+		}
+
+		if( pAlphaRefVar && pOriginalAlphaRefVar )
+		{
+			pAlphaRefVar->SetFloatValue( pOriginalAlphaRefVar->GetFloatValue() );
+		}
+
+		if( pBTTVar && pOriginalBTTVar )
+		{
+			pBTTVar->SetMatrixValue( pOriginalBTTVar->GetMatrixValue() );
+		}
+	}
+}
+
+
+//-----------------------------------------------------------------------------
+// Sets up a depth write material  based on an initial material
+//-----------------------------------------------------------------------------
+void CStudioRender::SetupTreeSwayDepthWrite( IMaterial* pDepthMaterial, IMaterial *pSrcMaterial )
+{
+	static const char* paramNames[14] =
+	{
+		"$treeswayheight",
+		"$treeswaystartheight",
+		"$treeswayradius",
+		"$treeswaystartradius",
+		"$treeswayspeed",
+		"$treeswayspeedhighwindmultiplier",
+		"$treeswaystrength",
+		"$treeswayscrumblespeed",
+		"$treeswayscrumblestrength",
+		"$treeswayscrumblefrequency",
+		"$treeswayfalloffexp",
+		"$treeswayscrumblefalloffexp",
+		"$treeswayspeedlerpstart",
+		"$treeswayspeedlerpend",
+	};
+	static unsigned int originalVarCache[14] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+	static unsigned int varCache[14] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+
+	IMaterialVar *pOriginalVar = NULL;
+	IMaterialVar *pVar = NULL;
+
+	for ( int32 i = 0; i < ARRAYSIZE( paramNames ); i++ )
+	{
+		pOriginalVar = pSrcMaterial->FindVarFast( paramNames[i], originalVarCache + i );
+		pVar = pDepthMaterial->FindVarFast( paramNames[i], varCache + i );
+		if( pOriginalVar && pVar )
+		{
+			pVar->SetFloatValue( pOriginalVar->GetFloatValue() );
+		}
+	}
+}

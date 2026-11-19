@@ -1,0 +1,31 @@
+diff --git a/game/client/c_baseplayer.cpp b/game/client/c_baseplayer.cpp
+index 2679b777..b38f062f 100644
+--- a/game/client/c_baseplayer.cpp
++++ b/game/client/c_baseplayer.cpp
+@@ -2005,6 +2005,14 @@ bool C_BasePlayer::IsLocalPlayer( void ) const
+ 	return ( GetLocalPlayer() == this );
+ }
+ 
++bool C_BasePlayer::IsLocalPlayer( const C_BaseEntity *pl )
++{
++	if ( !pl || !pl->IsPlayer() )
++		return false;
++
++	return ( pl == s_pLocalPlayer );
++}
++
+ int	C_BasePlayer::GetUserID( void )
+ {
+ 	player_info_t pi;
+diff --git a/game/client/c_baseplayer.h b/game/client/c_baseplayer.h
+index ee5ef560..6b0055b1 100644
+--- a/game/client/c_baseplayer.h
++++ b/game/client/c_baseplayer.h
+@@ -223,6 +223,7 @@ public:
+ 
+ 
+ 	bool						IsLocalPlayer( void ) const;
++	static bool					IsLocalPlayer( const C_BaseEntity *pl );
+ 
+ 	// Global/static methods
+ 	virtual void				ThirdPersonSwitch( bool bThirdperson );

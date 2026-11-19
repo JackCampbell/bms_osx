@@ -1,0 +1,22 @@
+diff --git a/public/client_class.h b/public/client_class.h
+index 77827d8d..91f22fac 100644
+--- a/public/client_class.h
++++ b/public/client_class.h
+@@ -55,7 +55,8 @@ public:
+ 		m_pCreateFn		= createFn;
+ 		m_pCreateEventFn= createEventFn;
+ 		m_pRecvTable	= pRecvTable;
+-		
++		m_pMapClassname = NULL;
++
+ 		// Link it in
+ 		m_pNext				= g_pClientClassHead;
+ 		g_pClientClassHead	= this;
+@@ -73,6 +74,7 @@ public:
+ 	RecvTable				*m_pRecvTable;
+ 	ClientClass				*m_pNext;
+ 	int						m_ClassID;	// Managed by the engine.
++	const char				*m_pMapClassname;
+ };
+ 
+ #define DECLARE_CLIENTCLASS() \

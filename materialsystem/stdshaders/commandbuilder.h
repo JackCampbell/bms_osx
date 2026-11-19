@@ -212,7 +212,7 @@ public:
 	void SetVertexShaderTextureTransform( int vertexReg, int transformVar )
 	{
 		Vector4D transformation[2];
-		IMaterialVar* pTransformationVar = Param( transformVar );
+		IMaterialVar* pTransformationVar = ( transformVar >= 0 ) ? Param( transformVar ) : NULL;
 		if (pTransformationVar && (pTransformationVar->GetType() == MATERIAL_VAR_TYPE_MATRIX))
 		{
 			const VMatrix &mat = pTransformationVar->GetMatrixValue();

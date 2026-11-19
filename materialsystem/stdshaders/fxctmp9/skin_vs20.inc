@@ -185,3 +185,32 @@ public:
 	}
 };
 #define shaderDynamicTest_skin_vs20 vsh_forgot_to_set_dynamic_COMPRESSED_VERTS + vsh_forgot_to_set_dynamic_DOWATERFOG + vsh_forgot_to_set_dynamic_SKINNING + vsh_forgot_to_set_dynamic_LIGHTING_PREVIEW + vsh_forgot_to_set_dynamic_NUM_LIGHTS + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_skin_vs20[5] = 
+{
+	{ "COMPRESSED_VERTS", 0, 1 },
+	{ "DOWATERFOG", 0, 1 },
+	{ "SKINNING", 0, 1 },
+	{ "LIGHTING_PREVIEW", 0, 1 },
+	{ "NUM_LIGHTS", 0, 2 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_skin_vs20[1] = 
+{
+	{ "USE_STATIC_CONTROL_FLOW", 0, 1 },
+};
+static const ShaderComboSemantics_t skin_vs20_combos =
+{
+	"skin_vs20", s_DynamicComboArray_skin_vs20, 5, s_StaticComboArray_skin_vs20, 1 
+};
+
+class ConstructMe_skin_vs20
+{
+public:
+	ConstructMe_skin_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &skin_vs20_combos );
+	}
+};
+
+static ConstructMe_skin_vs20 s_ConstructMe_skin_vs20;

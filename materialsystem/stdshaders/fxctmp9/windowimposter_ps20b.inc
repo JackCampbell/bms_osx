@@ -85,3 +85,28 @@ public:
 	}
 };
 #define shaderDynamicTest_windowimposter_ps20b psh_forgot_to_set_dynamic_PIXELFOGTYPE + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_windowimposter_ps20b[1] = 
+{
+	{ "PIXELFOGTYPE", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_windowimposter_ps20b[1] = 
+{
+	{ "CONVERT_TO_SRGB", 0, 1 },
+};
+static const ShaderComboSemantics_t windowimposter_ps20b_combos =
+{
+	"windowimposter_ps20b", s_DynamicComboArray_windowimposter_ps20b, 1, s_StaticComboArray_windowimposter_ps20b, 1 
+};
+
+class ConstructMe_windowimposter_ps20b
+{
+public:
+	ConstructMe_windowimposter_ps20b()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &windowimposter_ps20b_combos );
+	}
+};
+
+static ConstructMe_windowimposter_ps20b s_ConstructMe_windowimposter_ps20b;

@@ -58,3 +58,23 @@ public:
 	}
 };
 #define shaderDynamicTest_white_ps20b 0
+
+static const ShaderComboInformation_t s_StaticComboArray_white_ps20b[1] = 
+{
+	{ "CONVERT_TO_SRGB", 0, 1 },
+};
+static const ShaderComboSemantics_t white_ps20b_combos =
+{
+	"white_ps20b", NULL, 0, s_StaticComboArray_white_ps20b, 1 
+};
+
+class ConstructMe_white_ps20b
+{
+public:
+	ConstructMe_white_ps20b()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &white_ps20b_combos );
+	}
+};
+
+static ConstructMe_white_ps20b s_ConstructMe_white_ps20b;

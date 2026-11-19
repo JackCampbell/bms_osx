@@ -85,3 +85,28 @@ public:
 	}
 };
 #define shaderDynamicTest_portalstaticoverlay_vs20 vsh_forgot_to_set_dynamic_SKINNING + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_portalstaticoverlay_vs20[1] = 
+{
+	{ "SKINNING", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_portalstaticoverlay_vs20[1] = 
+{
+	{ "MODEL", 0, 1 },
+};
+static const ShaderComboSemantics_t portalstaticoverlay_vs20_combos =
+{
+	"portalstaticoverlay_vs20", s_DynamicComboArray_portalstaticoverlay_vs20, 1, s_StaticComboArray_portalstaticoverlay_vs20, 1 
+};
+
+class ConstructMe_portalstaticoverlay_vs20
+{
+public:
+	ConstructMe_portalstaticoverlay_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &portalstaticoverlay_vs20_combos );
+	}
+};
+
+static ConstructMe_portalstaticoverlay_vs20 s_ConstructMe_portalstaticoverlay_vs20;

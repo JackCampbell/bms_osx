@@ -285,3 +285,36 @@ public:
 	}
 };
 #define shaderDynamicTest_worldtwotextureblend_ps20 psh_forgot_to_set_dynamic_WRITEWATERFOGTODESTALPHA + psh_forgot_to_set_dynamic_PIXELFOGTYPE + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_worldtwotextureblend_ps20[2] = 
+{
+	{ "WRITEWATERFOGTODESTALPHA", 0, 1 },
+	{ "PIXELFOGTYPE", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_worldtwotextureblend_ps20[8] = 
+{
+	{ "DETAILTEXTURE", 0, 1 },
+	{ "BUMPMAP", 0, 1 },
+	{ "VERTEXCOLOR", 0, 1 },
+	{ "SELFILLUM", 0, 1 },
+	{ "DIFFUSEBUMPMAP", 0, 1 },
+	{ "DETAIL_ALPHA_MASK_BASE_TEXTURE", 0, 1 },
+	{ "FLASHLIGHT", 0, 1 },
+	{ "SEAMLESS", 0, 1 },
+};
+static const ShaderComboSemantics_t worldtwotextureblend_ps20_combos =
+{
+	"worldtwotextureblend_ps20", s_DynamicComboArray_worldtwotextureblend_ps20, 2, s_StaticComboArray_worldtwotextureblend_ps20, 8 
+};
+
+class ConstructMe_worldtwotextureblend_ps20
+{
+public:
+	ConstructMe_worldtwotextureblend_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &worldtwotextureblend_ps20_combos );
+	}
+};
+
+static ConstructMe_worldtwotextureblend_ps20 s_ConstructMe_worldtwotextureblend_ps20;

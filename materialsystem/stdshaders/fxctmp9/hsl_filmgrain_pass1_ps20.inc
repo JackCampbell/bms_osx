@@ -31,3 +31,18 @@ public:
 	}
 };
 #define shaderDynamicTest_hsl_filmgrain_pass1_ps20 0
+static const ShaderComboSemantics_t hsl_filmgrain_pass1_ps20_combos =
+{
+	"hsl_filmgrain_pass1_ps20", NULL, 0, NULL, 0 
+};
+
+class ConstructMe_hsl_filmgrain_pass1_ps20
+{
+public:
+	ConstructMe_hsl_filmgrain_pass1_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &hsl_filmgrain_pass1_ps20_combos );
+	}
+};
+
+static ConstructMe_hsl_filmgrain_pass1_ps20 s_ConstructMe_hsl_filmgrain_pass1_ps20;

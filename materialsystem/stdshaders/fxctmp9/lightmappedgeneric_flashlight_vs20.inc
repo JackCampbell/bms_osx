@@ -160,3 +160,31 @@ public:
 	}
 };
 #define shaderDynamicTest_lightmappedgeneric_flashlight_vs20 vsh_forgot_to_set_dynamic_DOWATERFOG + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_lightmappedgeneric_flashlight_vs20[1] = 
+{
+	{ "DOWATERFOG", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_lightmappedgeneric_flashlight_vs20[4] = 
+{
+	{ "NORMALMAP", 0, 1 },
+	{ "WORLDVERTEXTRANSITION", 0, 1 },
+	{ "SEAMLESS", 0, 1 },
+	{ "DETAIL", 0, 1 },
+};
+static const ShaderComboSemantics_t lightmappedgeneric_flashlight_vs20_combos =
+{
+	"lightmappedgeneric_flashlight_vs20", s_DynamicComboArray_lightmappedgeneric_flashlight_vs20, 1, s_StaticComboArray_lightmappedgeneric_flashlight_vs20, 4 
+};
+
+class ConstructMe_lightmappedgeneric_flashlight_vs20
+{
+public:
+	ConstructMe_lightmappedgeneric_flashlight_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &lightmappedgeneric_flashlight_vs20_combos );
+	}
+};
+
+static ConstructMe_lightmappedgeneric_flashlight_vs20 s_ConstructMe_lightmappedgeneric_flashlight_vs20;
