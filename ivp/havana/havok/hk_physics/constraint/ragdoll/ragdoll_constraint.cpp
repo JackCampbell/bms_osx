@@ -111,16 +111,33 @@ void hk_Ragdoll_Constraint::write_to_blueprint( hk_Ragdoll_Constraint_BP *bp )
 {
 	bp->m_transform_os_ks[0] = m_transform_os_ks[0];
 	bp->m_transform_os_ks[1] = m_transform_os_ks[1];
-	bp->m_limits[0] = m_inputLimits[0];
-	bp->m_limits[1] = m_inputLimits[1];
-	bp->m_limits[2] = m_inputLimits[2];
+
+	// HACKHACK: UNDO the coordinate remapping done by initialize_from_limited_ball_socket_bp
+	hk_Rotation m0 = m_transform_os_ks[0];
+	hk_Rotation m1 = m_transform_os_ks[1];
+
+	bp->m_transform_os_ks[0].get_column(m_axisMap[HK_LIMIT_TWIST]) = m0.get_column(0);
+	bp->m_transform_os_ks[1].get_column(m_axisMap[HK_LIMIT_TWIST]) = m1.get_column(0);
+	bp->m_transform_os_ks[0].get_column(m_axisMap[HK_LIMIT_PLANES]) = m0.get_column(1);
+	bp->m_transform_os_ks[1].get_column(m_axisMap[HK_LIMIT_PLANES]) = m1.get_column(1);
+	bp->m_transform_os_ks[0].get_column(m_axisMap[HK_LIMIT_CONE]) = m0.get_column(2);
+	bp->m_transform_os_ks[1].get_column(m_axisMap[HK_LIMIT_CONE]) = m1.get_column(2);
+
+	// twist is flipping in ballsocket conversion, flip it back
+	bp->m_limits[ HK_LIMIT_TWIST ] = m_inputLimits[ HK_LIMIT_TWIST ];
+	bp->m_limits[ HK_LIMIT_TWIST ].m_limit_min = -m_inputLimits[ HK_LIMIT_TWIST] .m_limit_max;
+	bp->m_limits[ HK_LIMIT_TWIST ].m_limit_max = -m_inputLimits[ HK_LIMIT_TWIST] .m_limit_min;
+	
+	bp->m_limits[ HK_LIMIT_CONE ] = m_inputLimits[ HK_LIMIT_CONE ];
+	bp->m_limits[ HK_LIMIT_PLANES ] = m_inputLimits[ HK_LIMIT_PLANES ];
+	// -------------------------------------------------------------------
+
 	bp->m_strength = m_strength;
 	bp->m_tau = m_tau;
 	bp->m_constrainTranslation = m_constrainTranslation;
 	bp->m_axisMap[0] = m_axisMap[0];
 	bp->m_axisMap[1] = m_axisMap[1];
 	bp->m_axisMap[2] = m_axisMap[2];
-
 }
 
 

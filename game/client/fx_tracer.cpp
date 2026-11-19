@@ -9,14 +9,53 @@
 #include "basecombatweapon_shared.h"
 #include "baseviewmodel_shared.h"
 #include "particles_new.h"
+#include "c_bms_player.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
 ConVar r_drawtracers( "r_drawtracers", "1", FCVAR_CHEAT );
-ConVar r_drawtracers_firstperson( "r_drawtracers_firstperson", "1", FCVAR_ARCHIVE, "Toggle visibility of first person weapon tracers" );
+ConVar r_drawtracers_firstperson( "r_drawtracers_firstperson", "1", 0 );
 
 #define	TRACER_SPEED			5000 
+#define TRACER_START_OFFSET		24
+
+void FormatViewModelAttachment( Vector &vOrigin, bool bInverse );
+
+//-----------------------------------------------------------------------------
+// Purpose: The entity a tracer should start from: the view model when the
+//			weapon is held by the player we are looking through.
+//-----------------------------------------------------------------------------
+C_BaseEntity *GetTracerEntity( const CEffectData &data )
+{
+	C_BaseEntity *pEnt = data.GetEntity();
+	C_BasePlayer *pPlayer = GetLocalOrObservedPlayer();
+	if ( !pEnt )
+		return pEnt;
+
+	C_BaseCombatWeapon *pWpn = pEnt->MyCombatWeaponPointer();
+	if ( !pWpn )
+		return pEnt;
+
+	if ( pWpn->IsCarriedByLocalPlayer() )
+	{
+		C_BaseEntity *pOwner = pWpn->GetOwner();
+		if ( !pOwner || !pOwner->IsPlayer() )
+			return pEnt;
+
+		pPlayer = static_cast< C_BasePlayer * >( pOwner );
+	}
+	else if ( pWpn->GetOwner() != pPlayer || !pPlayer )
+	{
+		return pEnt;
+	}
+
+	C_BaseViewModel *pViewModel = pPlayer->GetViewModel( 0, true );
+	if ( pViewModel )
+		return pViewModel;
+
+	return pEnt;
+}
 
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -26,47 +65,26 @@ Vector GetTracerOrigin( const CEffectData &data )
 	Vector vecStart = data.m_vStart;
 	QAngle vecAngles;
 
-	int iAttachment = data.m_nAttachmentIndex;
-
 	// Attachment?
 	if ( data.m_fFlags & TRACER_FLAG_USEATTACHMENT )
 	{
-		C_BaseViewModel *pViewModel = NULL;
-
-		// If the entity specified is a weapon being carried by this player, use the viewmodel instead
-		IClientRenderable *pRenderable = data.GetRenderable();
-		if ( !pRenderable )
-			return vecStart;
-
 		C_BaseEntity *pEnt = data.GetEntity();
-
-// This check should probably be for all multiplayer games, investigate later
-#if defined( HL2MP ) || defined( TF_CLIENT_DLL )
-		if ( pEnt && pEnt->IsDormant() )
-			return vecStart;
-#endif
-
-		C_BaseCombatWeapon *pWpn = dynamic_cast<C_BaseCombatWeapon *>( pEnt );
-		if ( pWpn && pWpn->ShouldDrawUsingViewModel() )
+		if ( pEnt )
 		{
-			C_BasePlayer *player = ToBasePlayer( pWpn->GetOwner() );
-
-			// Use GetRenderedWeaponModel() instead?
-			pViewModel = player ? player->GetViewModel( 0 ) : NULL;
-			if ( pViewModel )
+			int iAttachment = data.m_nAttachmentIndex;
+			if ( !pEnt->GetAttachment( iAttachment, vecStart, vecAngles ) )
 			{
-				// Get the viewmodel and use it instead
-				pRenderable = pViewModel;
+				DevMsg( "GetTracerOrigin: Couldn't find attachment %d on model %s\n", iAttachment, 
+					modelinfo->GetModelName( pEnt->GetModel() ) );
+				return vecStart;
 			}
 		}
-
-		// Get the attachment origin
-		if ( !pRenderable->GetAttachment( iAttachment, vecStart, vecAngles ) )
-		{
-			DevMsg( "GetTracerOrigin: Couldn't find attachment %d on model %s\n", iAttachment, 
-				modelinfo->GetModelName( pRenderable->GetModel() ) );
-		}
 	}
+
+	Vector vecDir;
+	VectorSubtract( data.m_vOrigin, data.m_vStart, vecDir );
+	VectorNormalize( vecDir );
+	VectorMA( vecStart, TRACER_START_OFFSET, vecDir, vecStart );
 
 	return vecStart;
 }
@@ -85,9 +103,9 @@ void TracerCallback( const CEffectData &data )
 
 	if ( !r_drawtracers_firstperson.GetBool() )
 	{
-		C_BasePlayer *pPlayer = dynamic_cast<C_BasePlayer*>( data.GetEntity() );
-
-		if ( pPlayer && !pPlayer->ShouldDrawThisPlayer() )
+		C_BaseEntity *pEnt = data.GetEntity();
+		C_BaseAnimating *pAnimating = pEnt ? pEnt->GetBaseAnimating() : NULL;
+		if ( pAnimating && pAnimating->IsViewModel() )
 			return;
 	}
 
@@ -97,7 +115,7 @@ void TracerCallback( const CEffectData &data )
 	bool bWhiz = (data.m_fFlags & TRACER_FLAG_WHIZ);
 	int iEntIndex = data.entindex();
 
-	if ( iEntIndex && iEntIndex == player->index )
+	if ( IsPlayerIndex( iEntIndex ) && C_BasePlayer::IsLocalPlayer( C_BaseEntity::Instance( iEntIndex ) ) )
 	{
 		Vector	foo = data.m_vStart;
 		QAngle	vangles;
@@ -139,39 +157,78 @@ void ParticleTracerCallback( const CEffectData &data )
 
 	if ( !r_drawtracers_firstperson.GetBool() )
 	{
-		C_BasePlayer *pPlayer = dynamic_cast<C_BasePlayer*>( data.GetEntity() );
-
-		if ( pPlayer && !pPlayer->ShouldDrawThisPlayer() )
+		C_BaseEntity *pEnt = data.GetEntity();
+		C_BaseAnimating *pAnimating = pEnt ? pEnt->GetBaseAnimating() : NULL;
+		if ( pAnimating && pAnimating->IsViewModel() )
 			return;
 	}
 
-	// Grab the data
-	Vector vecStart = GetTracerOrigin( data );
-	Vector vecEnd = data.m_vOrigin;
+	Vector vecStart;
+	Vector vecEnd;
 
-	// Adjust view model tracers
 	C_BaseEntity *pEntity = data.GetEntity();
-	if ( data.entindex() && data.entindex() == player->index )
+	if ( pEntity )
 	{
-		QAngle	vangles;
-		Vector	vforward, vright, vup;
+		C_BaseAnimating *pAnimating = pEntity->GetBaseAnimating();
+		C_BaseViewModel *pViewModel = NULL;
+		C_BaseCombatWeapon *pWpn;
+		if ( pAnimating && pAnimating->IsViewModel() )
+		{
+			pViewModel = static_cast< C_BaseViewModel * >( pAnimating );
+			pWpn = pEntity->MyCombatWeaponPointer();
+			vecStart = GetTracerOrigin( data );
+			vecEnd = data.m_vOrigin;
+			FormatViewModelAttachment( vecStart, true );
+		}
+		else
+		{
+			pWpn = pEntity->MyCombatWeaponPointer();
+			if ( !pWpn )
+				goto notviewmodel;
 
-		engine->GetViewAngles( vangles );
-		AngleVectors( vangles, &vforward, &vright, &vup );
+			vecStart = GetTracerOrigin( data );
+			vecEnd = data.m_vOrigin;
+		}
 
-		VectorMA( data.m_vStart, 4, vright, vecStart );
-		vecStart[2] -= 0.5f;
+		DispatchParticleEffect( data.m_nHitBox, vecStart, vecEnd, vec3_angle );
+
+		// Don't make whiz sounds for our own shots
+		if ( pWpn && C_BasePlayer::IsLocalPlayer( pWpn->GetOwner() ) )
+			return;
+
+		if ( pViewModel && C_BasePlayer::IsLocalPlayer( pViewModel->GetOwner() ) )
+			return;
 	}
+	else
+	{
+notviewmodel:
+		vecStart = GetTracerOrigin( data );
+		vecEnd = data.m_vOrigin;
 
-	// Create the particle effect
-	QAngle vecAngles;
-	Vector vecToEnd = vecEnd - vecStart;
-	VectorNormalize(vecToEnd);
-	VectorAngles( vecToEnd, vecAngles );
-	DispatchParticleEffect( data.m_nHitBox, vecStart, vecEnd, vecAngles, pEntity );
+		// Adjust view model tracers
+		if ( data.entindex() && C_BasePlayer::IsLocalPlayer( pEntity ) )
+		{
+			QAngle	vangles;
+			Vector	vforward, vright, vup;
+
+			engine->GetViewAngles( vangles );
+			AngleVectors( vangles, &vforward, &vright, &vup );
+
+			VectorMA( data.m_vStart, 4, vright, vecStart );
+			vecStart[2] -= 0.5f;
+		}
+
+		// Create the particle effect
+		QAngle vecAngles;
+		Vector vecToEnd = vecEnd - vecStart;
+		VectorNormalize(vecToEnd);
+		VectorAngles( vecToEnd, vecAngles );
+		DispatchParticleEffect( data.m_nHitBox, vecStart, vecEnd, vecAngles );
+	}
 
 	if ( data.m_fFlags & TRACER_FLAG_WHIZ )
 	{
+		vecStart = data.m_vStart;
 		FX_TracerSound( vecStart, vecEnd, TRACER_TYPE_DEFAULT );	
 	}
 }
@@ -191,4 +248,3 @@ void TracerSoundCallback( const CEffectData &data )
 }
 
 DECLARE_CLIENT_EFFECT( "TracerSound", TracerSoundCallback );
-

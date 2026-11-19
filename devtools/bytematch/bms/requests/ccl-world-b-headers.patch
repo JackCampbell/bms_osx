@@ -1,0 +1,55 @@
+diff --git a/public/client_class.h b/public/client_class.h
+index 77827d8d..91f22fac 100644
+--- a/public/client_class.h
++++ b/public/client_class.h
+@@ -55,7 +55,8 @@ public:
+ 		m_pCreateFn		= createFn;
+ 		m_pCreateEventFn= createEventFn;
+ 		m_pRecvTable	= pRecvTable;
+-		
++		m_pMapClassname = NULL;
++
+ 		// Link it in
+ 		m_pNext				= g_pClientClassHead;
+ 		g_pClientClassHead	= this;
+@@ -73,6 +74,7 @@ public:
+ 	RecvTable				*m_pRecvTable;
+ 	ClientClass				*m_pNext;
+ 	int						m_ClassID;	// Managed by the engine.
++	const char				*m_pMapClassname;
+ };
+ 
+ #define DECLARE_CLIENTCLASS() \
+diff --git a/public/cmodel.h b/public/cmodel.h
+index 95acd594..236fcbe8 100644
+--- a/public/cmodel.h
++++ b/public/cmodel.h
+@@ -89,11 +89,11 @@ struct Ray_t
+ 	{
+ 		VectorSubtract( end, start, m_Delta );
+ 
++		m_pWorldAxisTransform = NULL;
+ 		m_IsSwept = (m_Delta.LengthSqr() != 0);
+ 
+ 		VectorSubtract( maxs, mins, m_Extents );
+ 		m_Extents *= 0.5f;
+-		m_pWorldAxisTransform = NULL;
+ 		m_IsRay = (m_Extents.LengthSqr() < 1e-6);
+ 
+ 		// Offset m_Start to be in the center of the box...
+diff --git a/public/const.h b/public/const.h
+index ea01ea4d..a4d3b775 100644
+--- a/public/const.h
++++ b/public/const.h
+@@ -257,8 +257,10 @@ enum SolidFlags_t
+ 	FSOLID_USE_TRIGGER_BOUNDS	= 0x0080,	// Uses a special trigger bounds separate from the normal OBB
+ 	FSOLID_ROOT_PARENT_ALIGNED	= 0x0100,	// Collisions are defined in root parent's local coordinate space
+ 	FSOLID_TRIGGER_TOUCH_DEBRIS	= 0x0200,	// This trigger will touch debris objects
++	FSOLID_TRIGGER_TOUCH_PLAYER	= 0x0400,	// This trigger will touch only players
++	FSOLID_NOT_MOVEABLE			= 0x0800,	// Assume this object will not move
+ 
+-	FSOLID_MAX_BITS	= 10
++	FSOLID_MAX_BITS	= 12
+ };
+ 
+ //-----------------------------------------------------------------------------

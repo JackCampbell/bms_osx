@@ -1,0 +1,11 @@
+/Users/yashsingh/.t3/worktrees/source-engine/t3-b6281bd6-41967d586ec7704b/devtools/bytematch/bms/requests/ccl-world-a-clientclass-mapclassname.patch
+/Users/yashsingh/.t3/worktrees/source-engine/t3-b6281bd6-41967d586ec7704b/devtools/bytematch/bms/requests/ccl-world-a-link-entity-mapclassname.patch
+ccl-npc-weapons-fclassnameis-namesmatch.patch
+ccl-npc-weapons-breakableprop-clientphysics.patch
+ccl-npc-weapons-baseplayer-static-islocalplayer.patch
+ccl-npc-weapons-cliententitylist-addtodeletelist.patch
+ccl-npc-weapons-baseentity-onnewmodel-slot146.patch
+ccl-npc-weapons-clientragdoll-gibparams.patch
+ccl-npc-weapons-util-isgroundlevel.patch
+ccl-npc-weapons-breakablepropparams-values.patch
+ccl-npc-weapons-gibcriteria-damage.patch

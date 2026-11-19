@@ -87,13 +87,23 @@ IMaterial* CStudioRender::R_StudioSetupSkinAndLighting( IMatRenderContext *pRend
 	}
 	else
 	{
-		if ( !m_pRC->m_pForcedMaterial && ( m_pRC->m_nForcedMaterialType != OVERRIDE_DEPTH_WRITE && m_pRC->m_nForcedMaterialType != OVERRIDE_SSAO_DEPTH_WRITE ) )
+		if ( !m_pRC->m_pForcedMaterial && ( m_pRC->m_nForcedMaterialType == OVERRIDE_NORMAL || m_pRC->m_nForcedMaterialType == OVERRIDE_DEPTH_WRITE ) )
 		{
 			pMaterial = ppMaterials[index];
 			if ( !pMaterial )
 			{
 				Assert( 0 );
 				return 0;
+			}
+
+			if ( m_pRC->m_nForcedMaterialType == OVERRIDE_DEPTH_WRITE )
+			{
+				// Disable any alpha modulation on the material that was left over from when it was last rendered
+				pMaterial->AlphaModulate( 1.0f );
+
+				// Bail if the material is still considered translucent after setting the AlphaModulate to 1.0
+				if ( pMaterial->IsTranslucent() )
+					return NULL;
 			}
 		}
 		else
@@ -130,64 +140,25 @@ IMaterial* CStudioRender::R_StudioSetupSkinAndLighting( IMatRenderContext *pRend
 						pOriginalMaterialVar->SetMaterialValue( NULL );
 				}
 			}
-			else if ( m_pRC->m_nForcedMaterialType == OVERRIDE_DEPTH_WRITE || m_pRC->m_nForcedMaterialType == OVERRIDE_SSAO_DEPTH_WRITE )
+			else if ( m_pRC->m_nForcedMaterialType > OVERRIDE_DEPTH_WRITE )
 			{
 				// Disable any alpha modulation on the original material that was left over from when it was last rendered
 				ppMaterials[index]->AlphaModulate( 1.0f );
 
 				// Bail if the material is still considered translucent after setting the AlphaModulate to 1.0
 				if ( ppMaterials[index]->IsTranslucent() )
-				{
 					return NULL;
-				}
 
-				static unsigned int originalTextureVarCache = 0;
-				IMaterialVar *pOriginalTextureVar = ppMaterials[index]->FindVarFast( "$basetexture", &originalTextureVarCache );
-
-				// Select proper override material
-				int nAlphaTest = (int) ( ppMaterials[index]->IsAlphaTested() && pOriginalTextureVar->IsTexture() ); // alpha tested base texture
-				int nNoCull = (int) ppMaterials[index]->IsTwoSided();
-				if ( m_pRC->m_nForcedMaterialType == OVERRIDE_SSAO_DEPTH_WRITE )
+				bool bIsAlphaTested = false;
+				bool bUsesTreeSway = false;
+				GetDepthWriteMaterial( &pMaterial, &bIsAlphaTested, &bUsesTreeSway, ppMaterials[ index ], false, m_pRC->m_nForcedMaterialType );
+				if ( bIsAlphaTested )
 				{
-					pMaterial = m_pSSAODepthWrite[nAlphaTest][nNoCull][0];
+					SetupAlphaTestedDepthWrite( pMaterial, ppMaterials[index] );
 				}
-				else
+				if ( bUsesTreeSway )
 				{
-					pMaterial = m_pDepthWrite[nAlphaTest][nNoCull][0];
-				}
-
-				// If we're alpha tested, we should set up the texture variables from the original material
-				if ( nAlphaTest != 0 )
-				{
-					static unsigned int originalTextureFrameVarCache = 0;
-					IMaterialVar *pOriginalTextureFrameVar = ppMaterials[index]->FindVarFast( "$frame", &originalTextureFrameVarCache );
-					static unsigned int originalAlphaRefCache = 0;
-					IMaterialVar *pOriginalAlphaRefVar = ppMaterials[index]->FindVarFast( "$AlphaTestReference", &originalAlphaRefCache );
-
-					static unsigned int textureVarCache = 0;
-					IMaterialVar *pTextureVar = pMaterial->FindVarFast( "$basetexture", &textureVarCache );
-					static unsigned int textureFrameVarCache = 0;
-					IMaterialVar *pTextureFrameVar = pMaterial->FindVarFast( "$frame", &textureFrameVarCache );
-					static unsigned int alphaRefCache = 0;
-					IMaterialVar *pAlphaRefVar = pMaterial->FindVarFast( "$AlphaTestReference", &alphaRefCache );
-
-					if ( pOriginalTextureVar->IsTexture() ) // If $basetexture is defined
-					{
-						if( pTextureVar && pOriginalTextureVar )
-						{
-							pTextureVar->SetTextureValue( pOriginalTextureVar->GetTextureValue() );
-						}
-
-						if( pTextureFrameVar && pOriginalTextureFrameVar )
-						{
-							pTextureFrameVar->SetIntValue( pOriginalTextureFrameVar->GetIntValue() );
-						}
-
-						if( pAlphaRefVar && pOriginalAlphaRefVar )
-						{
-							pAlphaRefVar->SetFloatValue( pOriginalAlphaRefVar->GetFloatValue() );
-						}
-					}
+					SetupTreeSwayDepthWrite( pMaterial, ppMaterials[index] );
 				}
 			}
 		}
@@ -195,7 +166,7 @@ IMaterial* CStudioRender::R_StudioSetupSkinAndLighting( IMatRenderContext *pRend
 		// Set this bool to check after the bind below
 		bCheckForConVarDrawTranslucentSubModels = true;
 
-		if ( m_pRC->m_nForcedMaterialType != OVERRIDE_DEPTH_WRITE && m_pRC->m_nForcedMaterialType != OVERRIDE_SSAO_DEPTH_WRITE)
+		if ( m_pRC->m_nForcedMaterialType <= OVERRIDE_NORMAL )
 		{
 			// Try to set the alpha based on the blend
 			pMaterial->AlphaModulate( m_pRC->m_AlphaMod );
@@ -205,32 +176,39 @@ IMaterial* CStudioRender::R_StudioSetupSkinAndLighting( IMatRenderContext *pRend
 		}
 	}
 
-	lighting = R_StudioComputeLighting( pMaterial, materialFlags, pColorMeshes );
-	if ( lighting == LIGHTING_MOUTH )
+	if ( m_pRC->m_nForcedMaterialType > OVERRIDE_NORMAL )
 	{
-		if ( !m_pRC->m_Config.bTeeth || !R_TeethAreVisible() )
-			return NULL;
-		// skin it and light it, but only if we need to.
-		if ( m_pRC->m_Config.m_bSupportsVertexAndPixelShaders )
+		lighting = LIGHTING_HARDWARE;
+	}
+	else
+	{
+		lighting = R_StudioComputeLighting( pMaterial, materialFlags, pColorMeshes );
+		if ( lighting == LIGHTING_MOUTH )
 		{
-			R_MouthSetupVertexShader( pMaterial );
+			if ( !m_pRC->m_Config.bTeeth || !R_TeethAreVisible() )
+				return NULL;
+			// skin it and light it, but only if we need to.
+			if ( m_pRC->m_Config.m_bSupportsVertexAndPixelShaders )
+			{
+				R_MouthSetupVertexShader( pMaterial );
+			}
+		}
+
+		// TODO: It's possible we don't want to use the color texels--for example because of a convar. 
+		// We should check that here in addition to whether or not we have the data available.
+		static unsigned int lightmapVarCache = 0;
+		IMaterialVar *pLightmapVar = pMaterial->FindVarFast( "$lightmap", &lightmapVarCache );
+		if ( pLightmapVar )
+		{
+			ITexture* newTex = pColorMeshes ? pColorMeshes->m_pLightmap : NULL;
+
+			if (newTex)
+				pLightmapVar->SetTextureValue(newTex);
+			else 
+				pLightmapVar->SetUndefined();
 		}
 	}
 
-	// TODO: It's possible we don't want to use the color texels--for example because of a convar. 
-	// We should check that here in addition to whether or not we have the data available.
-	static unsigned int lightmapVarCache = 0;
-	IMaterialVar *pLightmapVar = pMaterial->FindVarFast( "$lightmap", &lightmapVarCache );
-	if ( pLightmapVar )
-	{
-		ITexture* newTex = pColorMeshes ? pColorMeshes->m_pLightmap : NULL;
-
-		if (newTex)
-			pLightmapVar->SetTextureValue(newTex);
-		else 
-			pLightmapVar->SetUndefined();
-	}
-	
 	pRenderContext->Bind( pMaterial, pClientRenderable );
 
 	if ( bCheckForConVarDrawTranslucentSubModels )

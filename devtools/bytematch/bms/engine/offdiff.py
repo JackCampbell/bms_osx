@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tally displacement/immediate differences between compiled and retail functions.
 
-usage: offdiff.py <retail.so> <obj.o|dir> [...] [--name REGEX] [--all] [--imm] [--per-fn]
+usage: [RMAP=<map>] offdiff.py <retail.so> <obj.o|dir> [...] [--name REGEX] [--all] [--imm] [--per-fn]
 
 For each function whose name matches REGEX and whose mnemonic sequence equals retail's
 (same_ops; --all also aligns near/different ones by difflib opcodes), pairs memory
@@ -41,7 +41,7 @@ def main():
     ap.add_argument('--imm', action='store_true')
     ap.add_argument('--per-fn', action='store_true')
     a = ap.parse_args()
-    R = load_retail(a.retail)
+    R = load_retail(a.retail, [os.environ["RMAP"]] if os.environ.get("RMAP") else [], 0.9)
     pat = re.compile(a.name)
     tally = collections.Counter()
     where = collections.defaultdict(set)

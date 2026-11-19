@@ -1,0 +1,11 @@
+--- a/game/shared/bms/bms_basedetenator.h	2026-11-18 12:55:04
++++ b/game/shared/bms/bms_basedetenator.h	2026-11-18 12:55:04
+@@ -133,6 +133,8 @@
+ 	CBaseCombatCharacter *GetThrower( void ) const;
+ 	void			SetThrower( CBaseCombatCharacter *pThrower );
+ 	void			SetDetonateTimer( float flTime );
++	float			GetDamageRadius( void ) const { return m_flDamageRadius; }
++	void			SetDamageRadius( float flRadius ) { m_flDamageRadius = flRadius; }
+ 	void			SetTargetPos( const Vector &vecTarget );
+ 	Vector			GetTargetPos( void );
+ 

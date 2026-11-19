@@ -7,7 +7,7 @@
 set -euo pipefail
 SRC=$1; LOG=$2; RETAIL=$3; TUS=$4; shift 4
 HERE=$(cd "$(dirname "$0")" && pwd)
-IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0}
+IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0}
 OUT=$(mktemp -d /tmp/tuvar.XXXX)
 i=0
 for v in "$@"; do

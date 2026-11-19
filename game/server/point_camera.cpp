@@ -211,6 +211,11 @@ void CPointCamera::InputSetOff( inputdata_t &inputdata )
 	SetActive( false );
 }
 
+void CPointCamera::InputSetFrameRate( inputdata_t &inputdata )
+{
+	m_nFrameRate = clamp( inputdata.value.Int(), 0, 240 );
+}
+
 BEGIN_DATADESC( CPointCamera )
 
 	// Save/restore Keyvalue fields
@@ -222,6 +227,7 @@ BEGIN_DATADESC( CPointCamera )
 	DEFINE_KEYFIELD( m_flFogEnd,	FIELD_FLOAT, "fogEnd" ),
 	DEFINE_KEYFIELD( m_flFogMaxDensity,	FIELD_FLOAT, "fogMaxDensity" ),
 	DEFINE_KEYFIELD( m_bUseScreenAspectRatio, FIELD_BOOLEAN, "UseScreenAspectRatio" ),
+	DEFINE_KEYFIELD( m_nFrameRate, FIELD_INTEGER, "framerate" ),
 	DEFINE_FIELD( m_bActive,		FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_bIsOn,			FIELD_BOOLEAN ),
 
@@ -237,6 +243,7 @@ BEGIN_DATADESC( CPointCamera )
 	DEFINE_INPUTFUNC( FIELD_VOID, "SetOnAndTurnOthersOff", InputSetOnAndTurnOthersOff ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "SetOn", InputSetOn ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "SetOff", InputSetOff ),
+	DEFINE_INPUTFUNC( FIELD_INTEGER, "SetFrameRate", InputSetFrameRate ),
 
 END_DATADESC()
 
@@ -250,4 +257,5 @@ IMPLEMENT_SERVERCLASS_ST( CPointCamera, DT_PointCamera )
 	SendPropFloat( SENDINFO( m_flFogMaxDensity ), 0, SPROP_NOSCALE ),	
 	SendPropInt( SENDINFO( m_bActive ), 1, SPROP_UNSIGNED ),
 	SendPropInt( SENDINFO( m_bUseScreenAspectRatio ), 1, SPROP_UNSIGNED ),
+	SendPropInt( SENDINFO( m_nFrameRate ), 8, SPROP_UNSIGNED ),
 END_SEND_TABLE()

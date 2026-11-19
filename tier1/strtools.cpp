@@ -2531,6 +2531,43 @@ bool V_SetCurrentDirectory( const char *pDirName )
 }
 
 
+void V_StringToIntArray( int *pVector, int count, const char *pString )
+{
+	char *pstr, *pfront, tempString[128];
+	int	j;
+
+	V_strncpy( tempString, pString, sizeof(tempString) );
+	pstr = pfront = tempString;
+
+	for ( j = 0; j < count; j++ )			// lifted from pr_edict.c
+	{
+		pVector[j] = atoi( pfront );
+
+		while ( *pstr && *pstr != ' ' )
+			pstr++;
+		if (!*pstr)
+			break;
+		pstr++;
+		pfront = pstr;
+	}
+
+	for ( j++; j < count; j++ )
+	{
+		pVector[j] = 0;
+	}
+}
+
+void V_StringToColor32( color32 *color, const char *pString )
+{
+	int tmp[4];
+	V_StringToIntArray( tmp, 4, pString );
+	color->r = tmp[0];
+	color->g = tmp[1];
+	color->b = tmp[2];
+	color->a = tmp[3];
+}
+
+
 // This function takes a slice out of pStr and stores it in pOut.
 // It follows the Python slice convention:
 // Negative numbers wrap around the string (-1 references the last character).
@@ -3100,27 +3137,19 @@ inline int V_iswspace( int c ) { return ( c <= 0xFFFF ) ? iswspace( (wint_t)c ) 
 //			sep - Character to use as separator. UNDONE: allow multiple separator chars
 // Output : Returns a pointer to the next token to be parsed.
 //-----------------------------------------------------------------------------
-const char *nexttoken(char *token, size_t nMaxTokenLen, const char *str, char sep)
+const char *nexttoken(char *token, const char *str, char sep)
 {
-	if (nMaxTokenLen < 1)
-	{
-		Assert(nMaxTokenLen > 0);
-		return NULL;
-	}
-
 	if ((str == NULL) || (*str == '\0'))
 	{
 		*token = '\0';
 		return(NULL);
 	}
 
-	char *pTokenLast = token + nMaxTokenLen - 1;
-
 	//
 	// Copy everything up to the first separator into the return buffer.
 	// Do not include separators in the return buffer.
 	//
-	while ((*str != sep) && (*str != '\0') && (token < pTokenLast))
+	while ((*str != sep) && (*str != '\0'))
 	{
 		*token++ = *str++;
 	}

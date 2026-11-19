@@ -55,6 +55,7 @@
 #include "BonusMapsDatabase.h"
 #include "BonusMapsDialog.h"
 #include "sourcevr/isourcevirtualreality.h"
+#include "engine/igametypes.h"
 
 // vgui2 interface
 // note that GameUI project uses ..\vgui2\include, not ..\utils\vgui\include
@@ -95,6 +96,7 @@ IEngineSound *enginesound = NULL;
 IAchievementMgr *achievementmgr = NULL;
 IEngineClientReplay *g_pEngineClientReplay = NULL;
 ISourceVirtualReality *g_pSourceVR = NULL;
+IGameTypes *g_pGameTypes = NULL;
 
 static CSteamAPIContext g_SteamAPIContext;
 CSteamAPIContext *steamapicontext = &g_SteamAPIContext;
@@ -192,10 +194,10 @@ void CGameUI::Initialize( CreateInterfaceFn factory )
 	xboxsystem = (IXboxSystem *)factory( XBOXSYSTEM_INTERFACE_VERSION, NULL );
 	g_pEngineClientReplay = (IEngineClientReplay *)factory( ENGINE_REPLAY_CLIENT_INTERFACE_VERSION, NULL );
 
-	if ( ModInfo().SupportsVR() && CommandLine()->CheckParm( "-vr" ) )
-	{
-		g_pSourceVR = (ISourceVirtualReality *)factory( SOURCE_VIRTUAL_REALITY_INTERFACE_VERSION, NULL );
-	}
+	g_pGameTypes = (IGameTypes *)factory( VENGINE_GAMETYPES_VERSION, NULL );
+	g_pGameTypes->Initialize();
+
+
 
 	// NOTE: g_pEngineReplay intentionally not checked here
 	if ( !enginesurfacefuncs || !gameuifuncs || !enginevguifuncs || !xboxsystem || (IsX360() && !matchmaking) )
@@ -585,8 +587,8 @@ void CGameUI::Start()
 			}
 		}
 			
-		// Delay playing the startup music until the first frame
-		m_bPlayGameStartupSound = true;
+
+
 
 		// now we are set up to check every frame to see if we can friends/server browser
 		m_bTryingToLoadFriends = true;
@@ -746,7 +748,7 @@ void CGameUI::OnGameUIActivated()
 	staticPanel->SetVisible( true );
 
 	// pause the server in single player
-	if ( engine->GetMaxClients() <= 1 )
+	if ( engine->GetMaxClients() <= 1 && !engine->IsLevelMainMenuBackground() )
 	{
 		engine->ClientCmd_Unrestricted( "setpause" );
 	}
@@ -936,7 +938,7 @@ void CGameUI::OnDisconnectFromServer( uint8 eSteamLoginFailure )
 //-----------------------------------------------------------------------------
 // Purpose: activates the loading dialog on level load start
 //-----------------------------------------------------------------------------
-void CGameUI::OnLevelLoadingStarted( bool bShowProgressDialog )
+void CGameUI::OnLevelLoadingStarted( const char *levelName, bool bLocalServer, bool bShowProgressDialog )
 {
 	g_VModuleLoader.PostMessageToAllModules( new KeyValues( "LoadingStarted" ) );
 
@@ -950,6 +952,11 @@ void CGameUI::OnLevelLoadingStarted( bool bShowProgressDialog )
 
 	// Don't play the start game sound if this happens before we get to the first frame
 	m_bPlayGameStartupSound = false;
+
+	if ( LoadingDialog() )
+	{
+		LoadingDialog()->SetLevelName( levelName );
+	}
 }
 
 //-----------------------------------------------------------------------------

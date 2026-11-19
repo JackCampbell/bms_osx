@@ -1470,7 +1470,7 @@ DLL_EXPORT int LauncherMain( int argc, char **argv )
 		CSourceAppSystemGroup sourceSystems;
 		CSteamApplication steamApplication( &sourceSystems );
 		int nRetval = steamApplication.Run();
-		if ( steamApplication.GetErrorStage() == CSourceAppSystemGroup::INITIALIZATION )
+		if ( steamApplication.GetCurrentStage() == CSourceAppSystemGroup::INITIALIZATION )
 		{
 			bRestart = (nRetval == INIT_RESTART);
 		}

@@ -100,7 +100,7 @@ void R_StudioCheckReinitLightingCache();
 
 
 // static prop version
-LightingState_t *LightcacheGetStatic( LightCacheHandle_t cache, ITexture **pEnvCubemap,
+LightingState_t *LightcacheGetStatic( LightCacheHandle_t cache, ITexture **pEnvCubemap, Vector *pEnvCubemapOrigin,
 				    unsigned int flags = ( LIGHTCACHEFLAGS_STATIC | 
 						                   LIGHTCACHEFLAGS_DYNAMIC | 
 					                       LIGHTCACHEFLAGS_LIGHTSTYLE ) );
@@ -112,7 +112,7 @@ struct LightcacheGetDynamic_Stats
 	bool m_bHasDLights;
 	bool m_bNeedsSwitchableLightStyleUpdate;
 };
-ITexture *LightcacheGetDynamic( const Vector& origin, LightingState_t& lightingState, 
+ITexture *LightcacheGetDynamic( const Vector& origin, LightingState_t& lightingState, Vector *pEnvCubemapOrigin,
 							   LightcacheGetDynamic_Stats &stats,
 							   unsigned int flags = ( LIGHTCACHEFLAGS_STATIC | 
 						                              LIGHTCACHEFLAGS_DYNAMIC | 
