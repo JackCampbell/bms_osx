@@ -93,6 +93,7 @@ engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
 | ccl-npc-weapons-particlecollection-simtime (bms-ccl-npc-weapons 5f210fe3, blob c4ac7366) | applied (47) | server_srv particles 163 -> 191 / 246, +28 -0 |
 | render-headers-nextgenbloom (bms-render-r2, blob 3b8bf468), small-gpu-xog-godray (bms-small-r2, blob d3e1aa41) | applied (48) | shaderapiempty_srv byte-identical (requester); godray constructor store confirmed in retail shaderapidx9 |
 | render-headers-texture-bindhandle (bms-render-r2, blob 934a5e32) | applied (49) | declaration only |
+| ui-language-bms (bms-ui-r2, blob 1ab2fc0c) | applied (50) | server_srv `language.o` 7 -> 9 / 9 |
 
 ### CSoundParameters is 176 bytes
 
@@ -742,6 +743,16 @@ has the overload at 0x14db60 (after the int-var version, before
 about 20 times. Declaration only (the body is bms-render-r2's), non-virtual;
 the requester rebuilt stdshader_dbg / stdshader_dx9 with no other function
 change.
+
+### 50. Crowbar's language helpers in `common/language.cpp`
+
+bms-ui-r2 `ui-language-bms`: `GetBMSLanguageForVGUILocalizationName` and
+`IsLanguageSupportedBMS` over a table of the 31 shipped languages (GameUI's
+Audio page calls the first). Retail engine_srv and server_srv both have them
+in `language.o`, right after `GetLanguageVGUILocalization` (engine_srv
+0x2b6c0, 0x2b750, 0x82 bytes each), which is where the patch appends them.
+server_srv `language.o` in tree `x`: 7 / 7 -> 9 / 9 exact, both new
+functions exact (the requester saw the same in GameUI).
 
 ## Not done
 
