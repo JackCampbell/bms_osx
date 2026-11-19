@@ -15,6 +15,8 @@
 #include "materialsystem/MaterialSystemUtil.h"
 
 class IMaterial;
+class IMaterialSystem;
+class IMesh;
 class C_Lensflare;
 class C_NewXogGlobal;
 class C_NewXogVolume;
@@ -52,6 +54,10 @@ public:
 	void AddXogVolume( C_NewXogVolume *pXog );
 
 	void ResetState();
+	void ResetLevelState();
+	void InitEverything();
+	void InitializeCustomRenderTargets( IMaterialSystem *pMaterialSystem );
+	void ShutdownCustomRenderTargets();
 	void RemoveXogVolume( C_NewXogVolume *pXog );
 
 	CUtlVectorFixedGrowable< newGodRaysDir_t *, 4 > m_GodRaysDir;		// 0xc
@@ -80,11 +86,11 @@ public:
 	CTextureReference m_Texture48c;
 	CTextureReference m_Texture490;
 	CTextureReference m_Textures494[2];
-	IMaterial	*m_pMaterials49c[4];
+	IMesh		*m_pMeshes49c[4];
 	bool		m_bUnknown4ac;
 	int			m_nUnknown4b0[0x80];		// 0x4b0
 	IMaterial	*m_pMaterials6b0[2][5];		// 0x6b0
-	int			m_nUnknown6d8;
+	IMesh		*m_pMesh6d8;
 	CTextureReference m_Texture6dc;
 	int			m_nUnknown6e0[3];
 	CTextureReference m_Texture6ec;

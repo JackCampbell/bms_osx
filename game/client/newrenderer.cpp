@@ -230,26 +230,27 @@ void CNewRenderer::LevelInitPreEntity()
 	DevMsg( "CNewRenderer::LevelInitPreEntity\n" );
 
 	CMatRenderContextPtr pRenderContext( materials );
-	if ( !pRenderContext )
+	if ( pRenderContext )
+	{
+		SetupRendererCaps();
+		if ( m_bUnknown40c )
+			SetupDeferredLighting();
+		if ( !m_bUnknown40a )
+			SetupShadowAtlas();
+
+		m_bUnknown416 = true;
+		materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
+		materials->BeginRenderTargetAllocation();
+		InitCustomRenderTargets( materials );
+		InitShadowRenderTargets( materials );
+		materials->EndRenderTargetAllocation();
+		materials->FinishRenderTargetAllocation();
+		m_bUnknown408 = true;
+	}
+	else
 	{
 		m_bUnknown40c = false;
-		return;
 	}
-
-	SetupRendererCaps();
-	if ( m_bUnknown40c )
-		SetupDeferredLighting();
-	if ( !m_bUnknown40a )
-		SetupShadowAtlas();
-
-	m_bUnknown416 = true;
-	materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
-	materials->BeginRenderTargetAllocation();
-	InitCustomRenderTargets( materials );
-	InitShadowRenderTargets( materials );
-	materials->EndRenderTargetAllocation();
-	materials->FinishRenderTargetAllocation();
-	m_bUnknown408 = true;
 }
 
 void CNewRenderer::LevelInitPostEntity()

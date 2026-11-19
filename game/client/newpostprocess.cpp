@@ -7,6 +7,7 @@
 #include "cbase.h"
 #include "newpostprocess.h"
 #include "c_newxog.h"
+#include "materialsystem/imaterialsystem.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -55,6 +56,29 @@ void CNewPostProcess::PostInit()
 	DevMsg( "CNewPostProcess::PostInit\n" );
 }
 
+void CNewPostProcess::LevelInitPreEntity()
+{
+	Msg( "CNewPostProcess::LevelInitPreEntity\n" );
+
+	CMatRenderContextPtr pRenderContext( materials );
+	if ( pRenderContext )
+	{
+		ResetLevelState();
+		InitEverything();
+		m_bUnknown331 = true;
+		materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
+		materials->BeginRenderTargetAllocation();
+		InitializeCustomRenderTargets( materials );
+		materials->EndRenderTargetAllocation();
+		materials->FinishRenderTargetAllocation();
+		m_bUnknown32c = true;
+	}
+	else
+	{
+		m_bActive = false;
+	}
+}
+
 void CNewPostProcess::LevelInitPostEntity()
 {
 	DevMsg( "CNewPostProcess::LevelInitPostEntity\n" );
@@ -63,6 +87,37 @@ void CNewPostProcess::LevelInitPostEntity()
 void CNewPostProcess::LevelShutdownPreEntity()
 {
 	DevMsg( "CNewPostProcess::LevelShutdownPreEntity\n" );
+}
+
+void CNewPostProcess::LevelShutdownPostEntity()
+{
+	Msg( "CNewPostProcess::LevelShutdownPostEntity\n" );
+	ShutdownCustomRenderTargets();
+
+	CMatRenderContextPtr pRenderContext( materials );
+	if ( pRenderContext )
+	{
+		pRenderContext->DestroyStaticMesh( m_pMeshes49c[0] );
+		pRenderContext->DestroyStaticMesh( m_pMeshes49c[1] );
+		pRenderContext->DestroyStaticMesh( m_pMeshes49c[2] );
+		pRenderContext->DestroyStaticMesh( m_pMeshes49c[3] );
+		pRenderContext->DestroyStaticMesh( m_pMesh6d8 );
+		m_pMeshes49c[0] = NULL;
+		m_pMeshes49c[1] = NULL;
+		m_pMeshes49c[2] = NULL;
+		m_pMeshes49c[3] = NULL;
+		m_pMesh6d8 = NULL;
+	}
+	m_bUnknown32c = false;
+	m_bUnknown32d = false;
+	m_bUnknown32e = false;
+	m_bUnknown330 = false;
+	m_bActive = false;
+	m_bUnknown331 = false;
+	m_flUnknown334 = 1.0f;
+	m_flUnknown338 = 1.0f;
+	m_pXogGlobal = NULL;
+	m_pXogSkyOnly = NULL;
 }
 
 void CNewPostProcess::Shutdown()
@@ -95,6 +150,49 @@ static void np_xog_debug_show_all( const CCommand &args )
 
 CNewPostProcess::~CNewPostProcess()
 {
+}
+
+void CNewPostProcess::ResetLevelState()
+{
+	m_bUnknown32c = false;
+	m_bUnknown32d = false;
+	m_bUnknown32e = false;
+	m_bActive = np_active.GetInt() > 0;
+	m_bUnknown330 = false;
+	m_bUnknown331 = false;
+	for ( int i = 0; i < 4; i++ )
+	{
+		m_pGRMaterials[i] = NULL;
+		m_pGRMaterials[i + 1] = NULL;
+		m_pGRMaterials[i + 2] = NULL;
+	}
+	m_pGRDiskMaterial = NULL;
+	m_pMaterial480 = NULL;
+	m_pMaterial484 = NULL;
+	m_pMaterial488 = NULL;
+	m_pMeshes49c[0] = NULL;
+	m_pMeshes49c[1] = NULL;
+	m_pMeshes49c[2] = NULL;
+	m_pMeshes49c[3] = NULL;
+	m_pMesh6d8 = NULL;
+	m_flUnknown334 = 1.0f;
+	m_flUnknown338 = 1.0f;
+	for ( int i = 0; i < 2; i++ )
+	{
+		for ( int j = 0; j < 5; j++ )
+		{
+			m_pMaterials6b0[i][j] = NULL;
+		}
+	}
+	m_pMaterials704[0] = NULL;
+	m_pMaterials704[1] = NULL;
+	m_pMaterials704[2] = NULL;
+	m_pMaterials704[3] = NULL;
+	m_nUnknown6e0[0] = ( 4 - np_xbowscope_quality.GetInt() > 0 ) ? (int)powf( 2.0f, (float)( 4 - np_xbowscope_quality.GetInt() ) ) : 1;
+	m_nUnknown6e0[1] = 0;
+	m_nUnknown6e0[2] = 0;
+	m_pXogGlobal = NULL;
+	m_pXogSkyOnly = NULL;
 }
 
 void CNewPostProcess::ResetState()
@@ -234,10 +332,10 @@ CNewPostProcess::CNewPostProcess() : CAutoGameSystem( NULL ), m_flUnknown3e0( -1
 	m_pMaterial480 = NULL;
 	m_pMaterial484 = NULL;
 	m_pMaterial488 = NULL;
-	m_pMaterials49c[0] = NULL;
-	m_pMaterials49c[1] = NULL;
-	m_pMaterials49c[2] = NULL;
-	m_pMaterials49c[3] = NULL;
+	m_pMeshes49c[0] = NULL;
+	m_pMeshes49c[1] = NULL;
+	m_pMeshes49c[2] = NULL;
+	m_pMeshes49c[3] = NULL;
 	m_flUnknown334 = 1.0f;
 	m_flUnknown338 = 1.0f;
 	memset( m_nUnknown4b0, 0, sizeof( m_nUnknown4b0 ) );
