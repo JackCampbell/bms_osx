@@ -129,6 +129,8 @@ extern int AE_VORTIGAUNT_START_DISPEL;
 extern int AE_VORTIGAUNT_ACCEL_DISPEL;
 extern int AE_VORTIGAUNT_DISPEL;
 extern int ACT_VORTIGAUNT_DISPEL;
+extern ConVar sk_alien_slave_viewpunch_claw_left;
+extern ConVar sk_alien_slave_viewpunch_claw_right;
 
 // shared with npc_xortEB.cpp, which declares them extern
 int AE_VORTIGAUNT_START_HEAL_GLOW;
@@ -1615,7 +1617,96 @@ void CNPC_Xort::Event_Killed( const CTakeDamageInfo &info )
 
 void CNPC_Xort::HandleAnimEvent( animevent_t *pEvent )
 {
-	BaseClass::HandleAnimEvent( pEvent );
+	int nEvent = pEvent->Event();
+
+	if ( nEvent == AE_VORTIGAUNT_CLAW_LEFT || nEvent == AE_VORTIGAUNT_CLAW_RIGHT )
+	{
+		CBaseEntity *pHurt = CheckTraceHullAttack( sk_xort_claw_range.GetFloat(), Vector( -20, -20, -20 ), Vector( 20, 20, 20 ), sk_xort_dmg_claw.GetFloat(), DMG_SLASH );
+		if ( pHurt )
+		{
+			CTakeDamageInfo info( this, this, sk_xort_dmg_claw.GetFloat(), DMG_SLASH );
+			CalculateMeleeDamageForce( &info, GetAbsVelocity(), pHurt->GetAbsOrigin() );
+			pHurt->TakeDamage( info );
+
+			if ( pHurt->IsPlayer() )
+				pHurt->ViewPunch( UTIL_QAngleFromConVar( ( nEvent == AE_VORTIGAUNT_CLAW_LEFT ) ? sk_alien_slave_viewpunch_claw_left : sk_alien_slave_viewpunch_claw_right ) );
+		}
+	}
+	else if ( nEvent == AE_VORTIGAUNT_ZAP_POWERUP )
+	{
+		m_flPlaybackRate = 1.0f;
+
+		EntityMessageBegin( this, true );
+			WRITE_BYTE( 0 );
+			WRITE_LONG( entindex() );
+		MessageEnd();
+
+		CSoundParameters params;
+		if ( GetParametersForSound( "NPC_Vortigaunt.ZapPowerup", params, NULL ) )
+		{
+			EmitSound_t ep( params );
+			ep.m_nPitch = 150;
+
+			CPASAttenuationFilter filter( this );
+			EmitSound( filter, entindex(), ep );
+		}
+	}
+	else if ( nEvent == AE_VORTIGAUNT_ZAP_SHOOT )
+	{
+		StopLoopingSounds();
+		ZapBeam();
+	}
+	else if ( nEvent == AE_VORTIGAUNT_ZAP_DONE )
+	{
+		StopLoopingSounds();
+	}
+	else if ( nEvent == AE_VORTIGAUNT_SWING_SOUND )
+	{
+		EmitSound( "NPC_Vortigaunt.Swing" );
+	}
+	else if ( nEvent == AE_VORTIGAUNT_SHOOT_SOUNDSTART )
+	{
+		CSoundParameters params;
+		if ( GetParametersForSound( "NPC_Vortigaunt.StartShootLoop", params, NULL ) )
+		{
+			EmitSound_t ep( params );
+			ep.m_nPitch = 150;
+
+			CPASAttenuationFilter filter( this );
+			EmitSound( filter, entindex(), ep );
+		}
+	}
+	else if ( nEvent == AE_NPC_LEFTFOOT )
+	{
+		EmitSound( "NPC_Vortigaunt.FootstepLeft", pEvent->eventtime );
+	}
+	else if ( nEvent == AE_NPC_RIGHTFOOT )
+	{
+		EmitSound( "NPC_Vortigaunt.FootstepRight", pEvent->eventtime );
+	}
+	else if ( nEvent == AE_VORTIGAUNT_START_DISPEL )
+	{
+		CSoundParameters params;
+		if ( GetParametersForSound( "NPC_Vortigaunt.DispelImpact", params, NULL ) )
+		{
+			CPASAttenuationFilter filter( this );
+			EmitSound_t ep( params );
+			ep.m_nChannel = CHAN_BODY;
+			EmitSound( filter, entindex(), ep );
+		}
+	}
+	else if ( nEvent == AE_VORTIGAUNT_ACCEL_DISPEL || nEvent == AE_VORTIGAUNT_START_HEAL_GLOW )
+	{
+	}
+	else if ( nEvent == AE_VORTIGAUNT_DISPEL )
+	{
+		DispelAttack();
+		StopLoopingSounds();
+	}
+	else
+	{
+		BaseClass::HandleAnimEvent( pEvent );
+	}
 }
 
 int CNPC_Xort::TranslateSchedule( int scheduleType )
@@ -1666,7 +1757,72 @@ Activity CNPC_Xort::NPC_TranslateActivity( Activity eNewActivity )
 
 void CNPC_Xort::GatherConditions( void )
 {
+	ClearCondition( COND_XORT_INTERRUPT_RUN_TO_HEAL );
+	ClearCondition( COND_XORT_INTERRUPT_HEALING );
+	ClearCondition( COND_XORT_INTERRUPT_FEAR );
+	ClearCondition( COND_XORT_CAN_SEARCH_FOR_HEAL );
+	ClearCondition( COND_XORT_CAN_SIDESTEP );
+
 	BaseClass::GatherConditions();
+
+	int nHealth = m_iHealth;
+	if ( nHealth > m_nHealBreakThreshold || !m_bHealingEnabled )
+	{
+		SetCondition( COND_XORT_INTERRUPT_HEALING );
+		ClearCondition( COND_XORT_SEARCH_FEAR_NODE );
+
+		if ( !m_bHealingEnabled && nHealth < m_nHealSearchThreshold && !IsCurSchedule( SCHED_XORT_RUN_TO_HEAL_NODE ) && !IsCurSchedule( SCHED_XORT_STAY_FOR_HEAL ) && m_nFearLevel > -2 )
+			SetCondition( COND_XORT_CAN_SEARCH_FOR_HEAL );
+	}
+
+	if ( m_nXortState == XORT_STATE_POSSESSED || m_nFearLevel < -1 )
+	{
+		ClearCondition( COND_XORT_SEARCH_FEAR_NODE );
+		SetCondition( COND_XORT_INTERRUPT_FEAR );
+		SetCondition( COND_XORT_INTERRUPT_RUN_TO_HEAL );
+
+		if ( IsCurSchedule( SCHED_XORT_RUN_TO_FEAR_HINT_NODE_SCRIPTED_LOOPED ) || IsCurSchedule( SCHED_XORT_RUN_TO_FEAR_HINT_NODE_LOOPED ) )
+			SetCondition( COND_XORT_INTERRUPT_FEAR_SCRIPTED );
+	}
+	else if ( ( HasCondition( COND_LIGHT_DAMAGE ) || HasCondition( COND_HEAVY_DAMAGE ) ) && GetEnemy() && IRelationType( GetEnemy() ) == D_HT )
+	{
+		SetCondition( COND_XORT_INTERRUPT_FEAR );
+	}
+
+	if ( GetEnemy() )
+	{
+		m_flDistToEnemy = EnemyDistance( GetEnemy() );
+
+		if ( !HasCondition( COND_CAN_MELEE_ATTACK2 ) )
+		{
+			int nEnemies = 0;
+			CBaseEntity *pEntity;
+			for ( CEntitySphereQuery sphere( GetAbsOrigin(), sk_xort_dispel_range.GetFloat(), FL_CLIENT | FL_FAKECLIENT | FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+			{
+				Disposition_t disposition = FindEntityRelationship( pEntity )->disposition;
+				if ( disposition == D_HT || disposition == D_FR )
+					nEnemies++;
+			}
+
+			if ( ( m_nXortState == XORT_STATE_POSSESSED && nEnemies >= sk_xort_dispel_possed_forced_num_enemy_threshold.GetInt() ) ||
+				 ( m_nXortState == XORT_STATE_EVIL && nEnemies >= sk_xort_dispel_evil_forced_num_enemy_threshold.GetInt() ) )
+			{
+				if ( !( IsCurSchedule( SCHED_MELEE_ATTACK2 ) || IsCurSchedule( SCHED_XORT_DISPEL_ATTACK ) || IsCurSchedule( SCHED_XORT_DISPEL_ATTACK_NOFACING ) ) ||
+					 nEnemies / 2 >= sk_xort_dispel_evil_forced_num_enemy_threshold.GetInt() )
+				{
+					SetCondition( COND_XORT_FORCE_DISPEL );
+				}
+			}
+		}
+	}
+
+	if ( m_bDisableSpells && m_nXortState != XORT_STATE_POSSESSED )
+	{
+		ClearCondition( COND_XORT_FORCE_DISPEL );
+		ClearCondition( COND_CAN_RANGE_ATTACK1 );
+		ClearCondition( COND_CAN_RANGE_ATTACK2 );
+		ClearCondition( COND_CAN_MELEE_ATTACK2 );
+	}
 }
 
 void CNPC_Xort::PrescheduleThink( void )
