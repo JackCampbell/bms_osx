@@ -456,13 +456,12 @@ void CNihiBallz::MyThink( void )
 		break;
 
 	case 2:
+		if ( gpGlobals->curtime > m_fTimeToExplode )
 		{
-			if ( gpGlobals->curtime > m_fTimeToExplode )
-			{
-				Explode( NULL, NULL );
-				return;
-			}
-
+			Explode( NULL, NULL );
+			return;
+		}
+		{
 			myParams.m_fExplosionRadius += myParams.m_vecVelocity.x * 0.1f;
 			SetModelScaleBasedonRadInUnits( myParams.m_fExplosionRadius, 8.0f );
 
@@ -483,11 +482,8 @@ void CNihiBallz::MyThink( void )
 			float flHeight = sk_nihi_shockwave_dmg_rad_height.GetFloat();
 
 			Vector vecOrigin = GetAbsOrigin();
-			Vector vecMaxs = vecOrigin + Vector( flRadius, flRadius, flHeight );
-			Vector vecMins = vecOrigin - Vector( flRadius, flRadius, flHeight );
-
 			CBaseEntity *pList[256];
-			int count = UTIL_EntitiesInBox( pList, 256, vecMins, vecMaxs, FL_CLIENT );
+			int count = UTIL_EntitiesInBox( pList, 256, vecOrigin - Vector( flRadius, flRadius, flHeight ), vecOrigin + Vector( flRadius, flRadius, flHeight ), FL_CLIENT );
 			for ( int i = 0; i < count; i++ )
 			{
 				if ( !pList[i] )
@@ -527,17 +523,23 @@ void CNihiBallz::MyThink( void )
 				if ( gpGlobals->curtime > m_fTimeToExplode )
 				{
 					float flSpeed;
+					Vector vecVelocity;
 					if ( myParams.m_pTarget )
 					{
-						float flDist = fabs( myParams.m_pTarget->GetAbsOrigin().z - GetAbsOrigin().z );
+						Vector vecTarget = myParams.m_pTarget->GetAbsOrigin();
+						vecVelocity = vecTarget - GetAbsOrigin();
+						float flDist = fabs( vecVelocity.z );
 						flSpeed = flDist / myParams.m_fVelocityTime;
 						if ( flSpeed > 3200.0f )
 						{
 							m_fTimeToExplode = flDist / 3200.0f;
 						}
+						vecVelocity.x = 0.0f;
+						vecVelocity.y = 0.0f;
 					}
 					else
 					{
+						vecVelocity = Vector( 0, 0, -1 );
 						flSpeed = 1000.0f / myParams.m_fVelocityTime;
 						if ( flSpeed >= 3200.0f )
 						{
@@ -548,7 +550,8 @@ void CNihiBallz::MyThink( void )
 							m_fTimeToExplode = 1000.0f / 3200.0f;
 						}
 					}
-					SetAbsVelocity( Vector( 0, 0, -flSpeed ) );
+					vecVelocity.z = -flSpeed;
+					SetAbsVelocity( vecVelocity );
 					m_nBallzOutState = 3;
 					m_fTimeToExplode = gpGlobals->curtime + myParams.m_fVelocityTime;
 				}
@@ -711,7 +714,8 @@ void CNihiBallz::MyThink( void )
 						float flCos = cosf( DEG2RAD( flYaw ) );
 
 						Vector vecPos = GetAbsOrigin() + Vector( flCos * 600.0f, flSin * 600.0f, 0 );
-						Vector vecVelocity( vecPos.x - GetAbsOrigin().x, vecPos.y - GetAbsOrigin().y, 0 );
+						Vector vecVelocity = vecPos - GetAbsOrigin();
+						vecVelocity.z = 0;
 						VectorNormalize( vecVelocity );
 
 						tempParams.m_pTarget = GetEnemy();
@@ -734,7 +738,7 @@ void CNihiBallz::MyThink( void )
 
 					EmitSound( "npc.nihilanth.shockwave_attack" );
 					EmitSound( "npc.nihilanth.shockwave_attack2" );
-					m_iShockwavesIndex++;
+					m_iShockwavesIndex = m_iShockwavesIndex + 1;
 					if ( m_iShockwavesIndex < m_nNumShockwaves )
 					{
 						m_fTimeToExplode = gpGlobals->curtime + myParams.m_fVelocityTime;
@@ -781,7 +785,8 @@ void CNihiBallz::MyThink( void )
 
 		if ( IsSequenceFinished() )
 		{
-			SetSequence( SelectWeightedSequence( ACT_IDLE ) );
+			int nSequence = SelectWeightedSequence( ACT_IDLE );
+			SetSequence( nSequence );
 			SetCycle( 0 );
 			ResetSequenceInfo();
 		}
@@ -803,7 +808,8 @@ void CNihiBallz::MyThinkSleep( void )
 				{
 					UTIL_PredictedPosition( myParams.m_pTarget, myParams.m_fPredictionTime, &vecTarget );
 				}
-				vecTarget += myParams.m_vecVelocity + myParams.m_pTarget->GetViewOffset() * 0.5f;
+				vecTarget += myParams.m_pTarget->GetViewOffset() * 0.5f;
+				vecTarget += myParams.m_vecVelocity;
 
 				Vector vecDelta = vecTarget - GetAbsOrigin();
 				float flSpeed = vecDelta.Length() / myParams.m_fVelocityTime;
@@ -986,13 +992,19 @@ void CNihiBallz::MyThinkSleep( void )
 	}
 	else
 	{
-		if ( ( myParams.ballType == 6 || myParams.ballType == 7 ) && myParams.m_pTarget )
+		switch ( myParams.ballType )
 		{
-			Vector vecDir = myParams.m_pTarget->GetAbsOrigin() - GetAbsOrigin();
-			VectorNormalize( vecDir );
-			QAngle angles;
-			VectorAngles( vecDir, Vector( 0, 0, 1 ), angles );
-			SetAbsAngles( angles );
+		case 6:
+		case 7:
+			if ( myParams.m_pTarget )
+			{
+				Vector vecDir = myParams.m_pTarget->GetAbsOrigin() - GetAbsOrigin();
+				VectorNormalize( vecDir );
+				QAngle angles;
+				VectorAngles( vecDir, Vector( 0, 0, 1 ), angles );
+				SetAbsAngles( angles );
+			}
+			break;
 		}
 		SetNextThink( gpGlobals->curtime + 0.1f );
 	}
