@@ -75,3 +75,8 @@ ProxyUI_UpdateControllerBindings() 0x402770
 CHudBootUpSequence::CreateActivationPanels() 0x42a9c0
 CHudBootUpSequence::CreateTextPanels() 0x42b1b0
 CHudBootUpSequence::Start() 0x42d180
+Create_CHudWeaponPrimaryAmmo() 0x456070
+Create_CHudSecondaryPrimaryAmmo() 0x457840
+CHudBaseAmmo::Paint() 0x459850
+CHudBaseAmmo::OnThink() 0x45a410
+CHudBaseAmmo::Reset() 0x45a080
