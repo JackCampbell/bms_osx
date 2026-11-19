@@ -142,7 +142,7 @@ static ConVar mat_use_smp( "mat_use_smp", "0" );
 // Convars for driving PIX (not all hooked up yet...JasonM)
 static ConVar r_pix_start( "r_pix_start", "0" );
 static ConVar r_pix_recordframes( "r_pix_recordframes", "0" );
-
+static ConVar r_release_internal_shareable_texture_locks_strategy( "r_release_internal_shareable_texture_locks_strategy", "1" );
 
 #define D3DDeviceWrapper IDirect3DDevice9
 
@@ -11136,12 +11136,11 @@ VertexShaderLightTypes_t CShaderAPIDx8::ComputeLightType( int i ) const
 	Assert(0);
 	return LIGHT_NONE;
 }
-
-
+ConVar r_force_first_dynamic_light_to_directional_for_csm( "r_force_first_dynamic_light_to_directional_for_csm", "1", FCVAR_CHEAT | FCVAR_DEVELOPMENTONLY, "" );
+ConVar r_csm_disable_Add_Dummy_DirLight( "r_csm_disable_Add_Dummy_DirLight", "1" );
 //-----------------------------------------------------------------------------
 // Sort the lights by type
 //-----------------------------------------------------------------------------
-
 void CShaderAPIDx8::SortLights( int* index )
 {
 	m_DynamicState.m_NumLights = 0;
@@ -11169,6 +11168,29 @@ void CShaderAPIDx8::SortLights( int* index )
 			++m_DynamicState.m_NumLights;
 		}
 	}
+
+	if ( r_csm_disable_Add_Dummy_DirLight.GetBool() )
+		return;
+
+	if ( m_DynamicState.m_NumLights == 0 )
+	{
+		m_DynamicState.m_NumLights = 1;
+		index[0] = -99;
+		return;
+	}
+
+	if ( ComputeLightType( index[0] ) == LIGHT_DIRECTIONAL )
+		return;
+
+	for ( int j = MIN( m_DynamicState.m_NumLights, MAX_NUM_LIGHTS - 1 ); j > 0; --j )
+	{
+		m_DynamicState.m_LightType[j] = m_DynamicState.m_LightType[j-1];
+		index[j] = index[j-1];
+	}
+	index[0] = -99;
+
+	if ( m_DynamicState.m_NumLights < MAX_NUM_LIGHTS )
+		++m_DynamicState.m_NumLights;
 }
 
 //-----------------------------------------------------------------------------
@@ -11202,10 +11224,30 @@ void CShaderAPIDx8::CommitVertexShaderLighting()
 
 	bool bAtLeastDX90 = g_pHardwareConfig->GetDXSupportLevel() >= 90; 
 
+	static D3DLIGHT s_DummyLight;
+	if ( lightIndex[0] == -99 )
+	{
+		s_DummyLight.Diffuse.a = 1.0f;
+		s_DummyLight.Diffuse.r = 0.0f;
+		s_DummyLight.Diffuse.g = 0.0f;
+		s_DummyLight.Diffuse.b = 0.0f;
+		s_DummyLight.Direction.x = 0.0f;
+		s_DummyLight.Direction.y = 0.0f;
+		s_DummyLight.Direction.z = -1.0f;
+		s_DummyLight.Position.x = 0.0f;
+		s_DummyLight.Position.y = 0.0f;
+		s_DummyLight.Position.z = -2000000.0f;
+		s_DummyLight.Range = 0.0f;
+		s_DummyLight.Attenuation0 = 0.0f;
+		s_DummyLight.Attenuation1 = 0.0f;
+		s_DummyLight.Attenuation2 = 0.0f;
+		s_DummyLight.Type = D3DLIGHT_DIRECTIONAL;
+	}
+
 	// Set the lighting state
 	for ( i = 0; i < m_DynamicState.m_NumLights; ++i )
 	{
-		D3DLIGHT& light = m_DynamicState.m_Lights[lightIndex[i]];
+		D3DLIGHT& light = ( lightIndex[0] == -99 ) ? s_DummyLight : m_DynamicState.m_Lights[lightIndex[i]];
 
 		Vector4D lightState[5];
 
@@ -11282,7 +11324,31 @@ void CShaderAPIDx8::CommitPixelShaderLighting( int pshReg )
 	int nNumLights = m_DynamicState.m_NumLights;
 	if ( nNumLights > 0  )
 	{
-		D3DLIGHT *light = &m_DynamicState.m_Lights[lightIndex[0]];
+		D3DLIGHT *light;
+		if ( lightIndex[0] == -99 )
+		{
+			static D3DLIGHT s_DummyLight;
+			s_DummyLight.Diffuse.a = 1.0f;
+			s_DummyLight.Diffuse.r = 0.0f;
+			s_DummyLight.Diffuse.g = 0.0f;
+			s_DummyLight.Diffuse.b = 0.0f;
+			s_DummyLight.Direction.x = 0.0f;
+			s_DummyLight.Direction.y = 0.0f;
+			s_DummyLight.Direction.z = -1.0f;
+			s_DummyLight.Position.x = 0.0f;
+			s_DummyLight.Position.y = 0.0f;
+			s_DummyLight.Position.z = -2000000.0f;
+			s_DummyLight.Range = 0.0f;
+			s_DummyLight.Attenuation0 = 0.0f;
+			s_DummyLight.Attenuation1 = 0.0f;
+			s_DummyLight.Attenuation2 = 0.0f;
+			s_DummyLight.Type = D3DLIGHT_DIRECTIONAL;
+			light = &s_DummyLight;
+		}
+		else
+		{
+			light = &m_DynamicState.m_Lights[lightIndex[0]];
+		}
 		lightState[0].Init( light->Diffuse.r, light->Diffuse.g, light->Diffuse.b, 0.0f );
 
 		if ( light->Type == D3DLIGHT_DIRECTIONAL )
@@ -14565,7 +14631,7 @@ ConVar r_blocking_spew_threshold( "r_blocking_spew_threshold", "-1", 0, "Enable 
 //-----------------------------------------------------------------------------
 // Shareable (cross-process) textures
 //-----------------------------------------------------------------------------
-static ConVar r_release_internal_shareable_texture_locks_strategy( "r_release_internal_shareable_texture_locks_strategy", "1" );
+
 
 void *CShaderAPIDx8::GetShareableTextureHandle( ShaderAPITextureHandle_t textureHandle )
 {

@@ -137,9 +137,9 @@ static const char *GetLightTypeName( VertexShaderLightTypes_t type )
 	static const char *s_VertexShaderLightTypeNames[] = 
 	{
 		"LIGHT_NONE",
+		"LIGHT_DIRECTIONAL",
 		"LIGHT_SPOT",
 		"LIGHT_POINT",
-		"LIGHT_DIRECTIONAL",
 		"LIGHT_STATIC",
 		"LIGHT_AMBIENTCUBE",
 	};
