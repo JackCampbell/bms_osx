@@ -211,7 +211,7 @@ uint CCSMParallelSplit::ComputeCullingVolumePlanes( VPlane *pOutPlanes, Vector v
 	for ( uint i = 0; i < CCSMFrustumDefinition::NUM_FRUSTUM_VERTS; ++i )
 	{
 		sceneProjToWorld.V3Mul( Vector( CCSMFrustumDefinition::g_vProjFrustumVerts[i].x, CCSMFrustumDefinition::g_vProjFrustumVerts[i].y, CCSMFrustumDefinition::g_vProjFrustumVerts[i].z ), vWorldFrustumVerts[i] );
-		if ( !vWorldFrustumVerts[i].IsValid() )
+		if ( !vWorldFrustumVerts[i].IsValid() || vWorldFrustumVerts[i] == Vector( FLT_MAX, FLT_MAX, FLT_MAX ) )
 		{
 			// If this assert fires, something is probably wrong with the frustum's matrices.
 			// this log triggers all the time with the particle editor up
