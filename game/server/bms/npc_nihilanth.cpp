@@ -1871,6 +1871,66 @@ int CNPC_Nihilanth::OnShieldDamage( const CTakeDamageInfo &info )
 	return CEntityWithNihiShield::OnShieldDamage( info );
 }
 
+void CNPC_Nihilanth::RunTask( const Task_t *pTask )
+{
+	switch ( pTask->iTask )
+	{
+	case TASK_NIHILANTH_SUMMON:
+		if ( !SummonProcessSpawnQueue() )
+		{
+			TaskComplete();
+			myParams.arrAtks[NIHI_WT_SUMMON].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_SUMMON].fCoolDownMin;
+			myParams.arrAtks[NIHI_WT_SUMMON].listTimes.AddToTail( gpGlobals->curtime + myParams.arrAtks[NIHI_WT_SUMMON].fCoolDown );
+			m_fSummonIgnoreCountTime = gpGlobals->curtime + m_fSummonTimeDelayToIgnoreNPCCount;
+		}
+		break;
+
+	case TASK_NIHILANTH_TELE_PROP:
+		if ( !TelePropProcessSpawnQueue( false ) )
+		{
+			TaskComplete();
+			myParams.arrAtks[NIHI_WT_TELEPROPS].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_TELEPROPS].fCoolDownMin;
+			myParams.arrAtks[NIHI_WT_TELEPROPS].listTimes.AddToTail( gpGlobals->curtime + myParams.arrAtks[NIHI_WT_TELEPROPS].fCoolDown + 1.0f );
+			myParams.NotifyAttackInternal( NIHI_WT_TELEPROPS, false );
+		}
+		break;
+
+	case TASK_NIHILANTH_HEALING_EXECUTE:
+		{
+			int nResult = ExecuteHealingFromPylons();
+			Vector vecDelta = GetAbsOrigin() - GetEnemy()->GetAbsOrigin();
+
+			if ( gpGlobals->curtime > m_fHealDefendersTime )
+			{
+				if ( vecDelta.Length2D() < sk_nihi_summon_heal_defenders_distthreshold.GetFloat() )
+				{
+					SummonProcessSpawnQueue();
+				}
+			}
+
+			if ( nResult < 0 )
+			{
+				TaskFail( FAIL_NO_GOAL );
+			}
+			else if ( nResult == 0 )
+			{
+				TaskComplete();
+			}
+		}
+		break;
+
+	default:
+		BaseClass::RunTask( pTask );
+		break;
+	}
+}
+
+bool CNPC_Nihilanth::OnShieldDead( void )
+{
+	OnPhaseEnd( (NIHILANT_STATE_T)m_tNHState );
+	return CEntityWithNihiShield::OnShieldDead();
+}
+
 //-----------------------------------------------------------------------------
 // Not yet written
 //-----------------------------------------------------------------------------
@@ -1880,15 +1940,13 @@ void CNPC_Nihilanth::NPCThink( void ) { BaseClass::NPCThink(); }
 void CNPC_Nihilanth::GatherConditions( void ) { BaseClass::GatherConditions(); }
 void CNPC_Nihilanth::PrescheduleThink( void ) { BaseClass::PrescheduleThink(); }
 void CNPC_Nihilanth::StartTask( const Task_t *pTask ) { BaseClass::StartTask( pTask ); }
-void CNPC_Nihilanth::RunTask( const Task_t *pTask ) { BaseClass::RunTask( pTask ); }
-bool CNPC_Nihilanth::OnShieldDead( void ) { return CEntityWithNihiShield::OnShieldDead(); }
 int CNPC_Nihilanth::SelectCombatSchedule( void ) { return SCHED_NONE; }
 int CNPC_Nihilanth::SelectCombatSchedule_Default( void ) { return SCHED_NONE; }
 int CNPC_Nihilanth::SelectCombatSchedule_Phase1( void ) { return SCHED_NONE; }
 int CNPC_Nihilanth::SelectCombatSchedule_Phase2( void ) { return SCHED_NONE; }
 int CNPC_Nihilanth::SelectCombatSchedule_Phase3( void ) { return SCHED_NONE; }
 int CNPC_Nihilanth::SelectCombatSchedule_Phase4_Think( void ) { return SCHED_NONE; }
-void CNPC_Nihilanth::ExecuteHealingFromPylons( void ) {}
+int CNPC_Nihilanth::ExecuteHealingFromPylons( void ) { return 0; }
 void CNPC_Nihilanth::LaunchEnergyBall( int iAttachment, BMDetenatorID iID ) {}
 void CNPC_Nihilanth::LaunchEnergyBallzPhase3( int iAttachment, int iIndex ) {}
 void CNPC_Nihilanth::LaunchBallzOut( void ) {}
@@ -1910,7 +1968,13 @@ bool CNPC_Nihilanth::SummonGetNodesForCurrentAttack( Vector vecCenter, float flR
 bool CNPC_Nihilanth::SummonGetNodesForCurrentAttackAir( Vector vecCenter, float flRadMin, float flRadMax, int nCount, CUtlVector<Vector> &list ) { return false; }
 void CNPC_Nihilanth::SummonWaveNPC( int nMin, int nMax, int nPerNode, const NIHI_SUMMON_NPC_TYPE_t &type ) {}
 void CNPC_Nihilanth::LaunchSummon( void ) {}
-bool CNPC_Nihilanth::SummonProcessSpawnQueue( void ) { return false; }
+bool CNPC_Nihilanth::SummonProcessSpawnQueue( void )
+{
+	if ( gpGlobals->curtime < m_fSummonNextSpawnTime )
+		return true;
+
+	return false;
+}
 void CNPC_Nihilanth::LaunchMortars( void ) {}
 void CNPC_Nihilanth::LaunchMortarsInternal( Vector vecCenter, float flRadius, float flInnerVariance, float flOuterVariance, float flDamageRadius, int nCount, CUtlVector<Vector> &list ) {}
 void CNPC_Nihilanth::MortarsInternalSpawnSimple( Vector vecOrigin ) {}

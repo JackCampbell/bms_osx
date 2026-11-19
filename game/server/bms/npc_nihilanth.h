@@ -326,7 +326,7 @@ public:
 	bool	IsThereAPylonWithOkCrystals( void );
 	bool	HealingEnter( void );
 	bool	HealingEnd( void );
-	void	ExecuteHealingFromPylons( void );
+	int		ExecuteHealingFromPylons( void );
 
 	void	LaunchRockBarrier1( void );
 	void	LaunchRockBarrier2( void );
