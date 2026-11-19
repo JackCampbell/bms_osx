@@ -1,6 +1,5 @@
 # Hand-reported name-map corrections (briefs/symbols-corrections.md and lane reports).
 # module	address	name ('-' = the published label is wrong and the right name is not a symbol of ours)	source
-client	0x708930	-	symbols-corrections.md (bms-ccl-world-b 40c70072, bms-client-r2): Black Mesa depth-texture call at IViewRender slot 34, not GetReplayScreenshotSystem
 client	0x689e80	-	symbols-corrections.md (bms-ccl-world-b): "DefLights UpdatePerFrame" timer, not CViewRender::PerformScreenSpaceEffects
 client	0x5306c0	-	lane-ccl-world-b.md: 341 B new-lights helper, not the C_BaseCombatCharacter ctor
 engine	0x5341f0	_ZL18gameui_allowescapeRK8CCommand	symbols-corrections.md (bms-engine-r3 25482a1a)
@@ -196,3 +195,13 @@ engine	0x4c4ab0	_ZN10CShadowMgr20DrawFlashlightDecalsEP17IMatRenderContextib	lan
 engine	0x4c4c90	_ZN10CShadowMgr35DrawFlashlightDecalsOnDisplacementsEP17IMatRenderContextiPP9CDispInfoib	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; same 493 B, masked bytes differ
 engine	0x4c4e80	_ZN10CShadowMgr35DrawFlashlightDecalsOnSingleSurfaceEP17IMatRenderContextP11msurface2_tb	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; same 461 B, masked bytes differ
 engine	0x4c5050	_ZN10CShadowMgr22DrawFlashlightOverlaysEP17IMatRenderContextib	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; ours 472 vs 473 B
+client	0x6da530	_ZN14CNetGraphPanel13OnFontChangedEv	bms-client-r2 03ce3244 (requests/bms-client-notes.md): 30 B wrapper; its client-scratch object passes here (was CNPC_Furniture::UpdateBoneFollowerState, srv-pool)
+client	0x6da410	_ZN14CNetGraphPanel13OnFontChangedEv.part.30	bms-client-r2 03ce3244 (requests/bms-client-notes.md): the .part body (clone number is client-r2's); its client-scratch object passes here
+client	0x710000	_ZN23CShadowDepthNextGenView9Draw_FastEv	bms-client-r2 03ce3244 (requests/bms-client-notes.md): no caller or vtable slot in retail; ours 1494 vs 1484 B (was CBaseWorldView::SSAO_DepthPass, 0.62)
+client	0x6db030	_ZN14CNetGraphPanel14DrawServerTypeEii	bms-client-r2 03ce3244 (requests/bms-client-notes.md): its client-scratch object passes here (was unnamed)
+client	0x6e0d30	_ZN14CNetGraphPanel15DrawSvFrameRateE7vrect_tPNS_13svframerate_tEiii	bms-client-r2 03ce3244 (requests/bms-client-notes.md): its client-scratch object passes here (was unnamed)
+client	0x671630	_ZN15CNewPostProcess14DrawLensflaresERK10CViewSetup	bms-client-r2 03ce3244 (requests/bms-client-notes.md): its client-scratch object passes here (was unnamed)
+client	0x708930	_ZN11CViewRender32UpdateDeferredShadowDepthTextureEP8ITextureS1_RK10CViewSetupbbbbbbbb	bms-client-r2 03ce3244 (requests/bms-client-notes.md): IViewRender slot 34 (8 bools; bms-ccl-world-b 40c70072 had removed the GetReplayScreenshotSystem label); its client-scratch object passes here
+client	0x708c40	_ZN11CViewRender18UpdateDepthTextureEP8ITextureS1_RK10CViewSetupbb	bms-client-r2 03ce3244 (requests/bms-client-notes.md): slot 44; its client-scratch object passes here (was unnamed)
+client	0x7083b0	_ZN11CViewRender24UpdateShadowDepthTextureEP8ITextureS1_RK10CViewSetupbb	bms-client-r2 03ce3244 (requests/bms-client-notes.md): slot 32 takes two trailing bools; its client-scratch object passes here
+client	0x46a9b0	_ZN17CClientEntityList25GetClientNetworkableArrayEv	bms-client-r2 03ce3244 (requests/bms-client-notes.md) session 5: its client-scratch object passes here (was unnamed; slots 4 and 6 were already right in r3c)

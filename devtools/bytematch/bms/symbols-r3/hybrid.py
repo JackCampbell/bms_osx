@@ -4,7 +4,7 @@ lane's build when that is newer than integration 3's last merge (strict.py stage
 from integration 4, as strict.py stages it), so `r3run.py link` links it unchanged.
 
 usage: CREF_VAR=i3l python hybrid.py <module> ...      (module as in strict.py: engine, client)"""
-import os, shutil, sys
+import os, shutil, subprocess, sys
 import r3env  # noqa: F401
 import bmscfg, cref
 import strict
@@ -31,6 +31,30 @@ def build(mods):
                     os.link(os.path.join(src, o), os.path.join(od, o))
                     have += 1
             print(f'{mod}: {q["projdir"]}/{q["makefile"]}: {have}/{len(q["objs"])} objects', flush=True)
+            if q is p:
+                stubs(od, os.path.join(dst, q['makefile']))
+
+
+NM = '/opt/homebrew/opt/llvm/bin/llvm-nm'
+MC = '/opt/homebrew/opt/llvm/bin/llvm-mc'
+STUB = 'zz_r3_local_stubs.o'
+
+
+def stubs(od, mak):
+    """A GOTOFF reference to an undefined file-local symbol (`_ZL...`: declared static, never defined, e.g. the
+    client's newrenderer.cpp ConCommand callbacks) stops `-shared`; define each as a hidden `ret`, as
+    integration 3's measure_link.sh does, and add the object at the end of the makefile's list."""
+    objs = sorted(os.path.join(od, o) for o in os.listdir(od) if o.endswith('.o'))
+    out = subprocess.run([NM, '-u'] + objs, capture_output=True, text=True).stdout.split()
+    syms = sorted({s for s in out if s.startswith('_ZL')})
+    if not syms:
+        return
+    src = ''.join(f'.globl {s}\n.hidden {s}\n.type {s},@function\n{s}:\nret\n' for s in syms)
+    subprocess.run([MC, '-triple=i386-pc-linux-gnu', '-filetype=obj', '-o', os.path.join(od, STUB)],
+                   input='.text\n' + src, text=True, check=True)
+    with open(mak, 'a') as fp:
+        fp.write(f'\n$(OBJ_DIR)/{STUB} : $(abspath {STUB[:-2]}.s)\n')
+    print(f'   {len(syms)} undefined file-local symbols stubbed: {" ".join(syms)}', flush=True)
 
 
 if __name__ == '__main__':

@@ -4,68 +4,60 @@
   "own_funcs": 26829,
   "own_bytes": 7467601,
   "old_named": 19486,
-  "new_named": 24410,
+  "new_named": 25341,
   "old_pct_bytes": 74.3,
-  "new_pct_bytes": 89.0,
+  "new_pct_bytes": 93.7,
   "old_pct_bytes_high": 39.9,
-  "new_pct_bytes_high": 67.5,
-  "changed": 1070,
-  "wrong_proven": 672,
+  "new_pct_bytes_high": 72.8,
+  "changed": 1148,
+  "wrong_proven": 728,
   "classes": {
-   "added-proven": 2248,
-   "same-clone-number": 717,
-   "same": 17699,
-   "added": 2809,
-   "renamed-proven": 638,
-   "renamed": 299,
-   "dropped": 99,
-   "dropped-name-moved": 30,
-   "dropped-by-correction": 4
+   "added-proven": 3071,
+   "same-clone-number": 708,
+   "same": 17630,
+   "added": 2870,
+   "renamed-proven": 697,
+   "dropped": 55,
+   "renamed": 365,
+   "dropped-name-moved": 29,
+   "dropped-by-correction": 2
   },
   "class_bytes": {
-   "added-proven": 550634,
-   "same-clone-number": 174207,
-   "same": 5147776,
-   "added": 607011,
-   "renamed-proven": 100452,
-   "renamed": 68002,
-   "dropped": 45761,
-   "dropped-name-moved": 9729,
-   "dropped-by-correction": 2957
+   "added-proven": 820976,
+   "same-clone-number": 178600,
+   "same": 5116057,
+   "added": 671670,
+   "renamed-proven": 115831,
+   "dropped": 30472,
+   "renamed": 96745,
+   "dropped-name-moved": 10421,
+   "dropped-by-correction": 758
   },
   "old_label_check_vs_proven": {
-   "high:agree": 9444,
-   "medium:agree": 2185,
-   "medium:wrong": 205,
-   "high:wrong": 243,
-   "low:wrong": 190,
-   "low:agree": 449
+   "high:agree": 9526,
+   "medium:agree": 2378,
+   "medium:wrong": 210,
+   "high:wrong": 250,
+   "low:wrong": 237,
+   "low:agree": 567
   },
   "post": {
-   "corr-removed": 9,
-   "corr-applied": 96,
-   "corr-moved-away": 14,
-   "corr-agrees": 4,
-   "thunk-same": 1621,
-   "thunk-renamed": 66,
-   "thunk-target-unnamed": 78,
-   "thunk-added": 103,
-   "alias-skipped": 434
+   "corr-removed": 8,
+   "corr-agrees": 48,
+   "corr-applied": 62,
+   "corr-moved-away": 8,
+   "thunk-same": 1745,
+   "thunk-renamed": 64,
+   "thunk-target-unnamed": 21,
+   "thunk-added": 38,
+   "alias-skipped": 448
   },
   "conflicts": [
    {
-    "addr": "0x28bda0",
-    "correction": "_ZN17C_BlackMesaPlayer21GetBlackMesaViewModelEi",
-    "source": "hand.tsv: symbols-corrections.md (bms-ccl-world-a-r2 72edac62): client name, not the server's CBlackMesaPlayer",
-    "round3": "_ZN16CBlackMesaPlayer21GetBlackMesaViewModelEi",
-    "round3_method": "srv-pool",
-    "why": "byte-proven round-3 name differs"
-   },
-   {
-    "addr": "0x3c5af0",
-    "correction": "_Z15ClientClassInitIN16DT_NPC_Nihilanth7ignoredEEiPT_",
-    "source": "hand.tsv: strict.py mapcheck (session 4): reads \"DT_NPC_Nihilanth\" (was labelled DT_NPC_Human_Assassin's)",
-    "round3": "_Z15ClientClassInitIN21DT_NPC_Human_Assassin7ignoredEEiPT_",
+    "addr": "0x3b6bd0",
+    "correction": "_Z22GetCharacterFlexConVari",
+    "source": "hand.tsv: symbols-corrections.md (bms-ccl-world-a-r2 0efde0ef)",
+    "round3": "_Z28GetCharacterFlexConVarInlinei",
     "round3_method": "cref-exact",
     "why": "byte-proven round-3 name differs"
    },
@@ -74,22 +66,6 @@
     "correction": "_ZNK17C_BlackMesaPlayer15IsWeaponLoweredEv",
     "source": "hand.tsv: symbols-corrections.md (bms-ccl-npc-weapons 174ab957): client function, not the server's CBlackMesaPlayer; ours is 71 vs 84 B, proven by its callers CalcGunLowering and ToggleIronSights passing with this name",
     "round3": "_ZNK16CBlackMesaPlayer15IsWeaponLoweredEv",
-    "round3_method": "srv-pool",
-    "why": "byte-proven round-3 name differs"
-   },
-   {
-    "addr": "0x2c8450",
-    "correction": "_ZN21C_BlackMesaBaseWeapon6ReloadEv",
-    "source": "hand.tsv: symbols-corrections.md (bms-ccl-npc-weapons 174ab957): ours (obj_ccl/bms_weapon_base.o) passes here; the old label at 0x2cf1d0 (0.67) is something else",
-    "round3": "_ZN20CBlackMesaBaseWeapon6ReloadEv",
-    "round3_method": "srv-pool",
-    "why": "byte-proven round-3 name differs"
-   },
-   {
-    "addr": "0x2b22c0",
-    "correction": "_ZN10CUtlVectorI15LensflareData_t10CUtlMemoryIS0_iEE12InsertBeforeEiRKS0_",
-    "source": "hand.tsv: symbols-corrections.md (bms-ccl-shared c38905c9, f5ad602c): ours (obj_ccls/lensflare.o) passes here",
-    "round3": "_ZN10CUtlVectorI13maplist_map_t10CUtlMemoryIS0_iEE12InsertBeforeEiRKS0_",
     "round3_method": "srv-pool",
     "why": "byte-proven round-3 name differs"
    },
@@ -110,83 +86,11 @@
     "why": "byte-proven round-3 name differs"
    },
    {
-    "addr": "0x409c90",
-    "correction": "_Z35ProxyUI_ReleaseCharacterPreviewDatav",
-    "source": "hand.tsv: symbols-corrections.md (bms-ccl-hud db2536de): ours (TU 276) passes here (was MaterialSystem_DestroySortinfo, srv-pool)",
-    "round3": "_Z30MaterialSystem_DestroySortinfov",
+    "addr": "0x6da530",
+    "correction": "_ZN14CNetGraphPanel13OnFontChangedEv",
+    "source": "hand.tsv: bms-client-r2 03ce3244 (requests/bms-client-notes.md): 30 B wrapper; its client-scratch object passes here (was CNPC_Furniture::UpdateBoneFollowerState, srv-pool)",
+    "round3": "_ZN14CNPC_Furniture23UpdateBoneFollowerStateEv",
     "round3_method": "srv-pool",
-    "why": "byte-proven round-3 name differs"
-   },
-   {
-    "addr": "0x423b50",
-    "correction": "_ZN23CBlackMesaLoadFadePanel15GetLoadFadeTimeEv",
-    "source": "hand.tsv: symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f): ccl-hud's TU 288 member passes here (was the free GetLoadFadeTime)",
-    "round3": "_Z15GetLoadFadeTimev",
-    "round3_method": "cref-exact",
-    "why": "byte-proven round-3 name differs"
-   },
-   {
-    "addr": "0x40b8e0",
-    "correction": "_ZN16ProxyGameConsole16IsConsoleVisibleEv",
-    "source": "hand.tsv: symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here",
-    "round3": "_ZN12CGameConsole16IsConsoleVisibleEv",
-    "round3_method": "cref-exact",
-    "why": "byte-proven round-3 name differs"
-   },
-   {
-    "addr": "0x40b900",
-    "correction": "_ZN16ProxyGameConsoleD2Ev",
-    "source": "hand.tsv: symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here",
-    "round3": "_ZN12CGameConsoleD2Ev",
-    "round3_method": "cref-exact",
-    "why": "byte-proven round-3 name differs"
-   },
-   {
-    "addr": "0x40b940",
-    "correction": "_ZN16ProxyGameConsoleD0Ev",
-    "source": "hand.tsv: symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here",
-    "round3": "_ZN12CGameConsoleD0Ev",
-    "round3_method": "cref-exact",
-    "why": "byte-proven round-3 name differs"
-   },
-   {
-    "addr": "0x40b980",
-    "correction": "_ZN16ProxyGameConsole8ActivateEv",
-    "source": "hand.tsv: symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here",
-    "round3": "_ZN12CGameConsole8ActivateEv",
-    "round3_method": "cref-exact",
-    "why": "byte-proven round-3 name differs"
-   },
-   {
-    "addr": "0x40b9b0",
-    "correction": "_ZN16ProxyGameConsole4HideEv",
-    "source": "hand.tsv: symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here",
-    "round3": "_ZN12CGameConsole4HideEv",
-    "round3_method": "cref-exact",
-    "why": "byte-proven round-3 name differs"
-   },
-   {
-    "addr": "0x40b9e0",
-    "correction": "_ZN16ProxyGameConsole5ClearEv",
-    "source": "hand.tsv: symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here",
-    "round3": "_ZN12CGameConsole5ClearEv",
-    "round3_method": "cref-exact",
-    "why": "byte-proven round-3 name differs"
-   },
-   {
-    "addr": "0x40ba30",
-    "correction": "_ZN16ProxyGameConsole14ConsoleState_tC2EPS_",
-    "source": "hand.tsv: symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here",
-    "round3": "_ZN12CGameConsole14ConsoleState_tC2EPS_",
-    "round3_method": "cref-exact",
-    "why": "byte-proven round-3 name differs"
-   },
-   {
-    "addr": "0x40ba50",
-    "correction": "_ZN16ProxyGameConsoleC2Ev",
-    "source": "hand.tsv: symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here; the TU's static initializer calls it",
-    "round3": "_ZN12CGameConsoleC2Ev",
-    "round3_method": "cref-exact",
     "why": "byte-proven round-3 name differs"
    }
   ]
@@ -234,7 +138,7 @@
    "medium:wrong": 38
   },
   "post": {
-   "corr-agrees": 23,
+   "corr-agrees": 43,
    "corr-removed": 5,
    "corr-applied": 6,
    "corr-moved-away": 1,
