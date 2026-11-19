@@ -1206,6 +1206,55 @@ void AnimationController::RunAnimationCommand(vgui::Panel *panel, const char *va
 }
 
 //-----------------------------------------------------------------------------
+// Purpose: Black Mesa: adds an animation from code without cancelling the ones
+//			already running on the variable
+//-----------------------------------------------------------------------------
+void AnimationController::QueueAnimationCommand(vgui::Panel *panel, const char *variable, float targetValue, float startDelaySeconds, float duration, Interpolators_e interpolator, float animParameter /* = 0 */ )
+{
+	UtlSymId_t var = g_ScriptSymbols.AddString(variable);
+
+	// build a new animation
+	AnimCmdAnimate_t animateCmd;
+	memset(&animateCmd, 0, sizeof(animateCmd));
+	animateCmd.panel = 0;
+	animateCmd.variable = var;
+	animateCmd.target.a = targetValue;
+	animateCmd.interpolationFunction = interpolator;
+	animateCmd.interpolationParameter = animParameter;
+	animateCmd.startTime = startDelaySeconds;
+	animateCmd.duration = duration;
+
+	// start immediately
+	StartCmd_Animate(panel, 0, animateCmd, true);
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Black Mesa: adds an animation from code without cancelling the ones
+//			already running on the variable
+//-----------------------------------------------------------------------------
+void AnimationController::QueueAnimationCommand(vgui::Panel *panel, const char *variable, Color targetValue, float startDelaySeconds, float duration, Interpolators_e interpolator, float animParameter /* = 0 */ )
+{
+	UtlSymId_t var = g_ScriptSymbols.AddString(variable);
+
+	// build a new animation
+	AnimCmdAnimate_t animateCmd;
+	memset(&animateCmd, 0, sizeof(animateCmd));
+	animateCmd.panel = 0;
+	animateCmd.variable = var;
+	animateCmd.target.a = targetValue[0];
+	animateCmd.target.b = targetValue[1];
+	animateCmd.target.c = targetValue[2];
+	animateCmd.target.d = targetValue[3];
+	animateCmd.interpolationFunction = interpolator;
+	animateCmd.interpolationParameter = animParameter;
+	animateCmd.startTime = startDelaySeconds;
+	animateCmd.duration = duration;
+
+	// start immediately
+	StartCmd_Animate(panel, 0, animateCmd, true);
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: gets the length of an animation sequence, in seconds
 //-----------------------------------------------------------------------------
 float AnimationController::GetAnimationSequenceLength(const char *sequenceName)
