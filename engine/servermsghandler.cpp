@@ -970,7 +970,7 @@ bool CClientState::ProcessTempEntities( SVC_TempEntities *msg )
 		{
 			Assert( ei );
 
-			unsigned int buffer_size = PAD_NUMBER( Bits2Bytes( ei->bits ), 4 );
+			unsigned int buffer_size = Bits2Bytes( ei->bits );
 			bf_read fromBuf( ei->pData, buffer_size );
 		
 			RecvTable_MergeDeltas( pClientClass->m_pRecvTable, &fromBuf, &buffer, &toBuf );

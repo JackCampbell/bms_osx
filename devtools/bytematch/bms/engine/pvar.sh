@@ -2,13 +2,15 @@
 # Compile variant copies of one engine TU in a single container with the TU's real command line
 # (taken from a MAKE_VERBOSE log), then fdiff one function of each against retail.
 # usage: pvar.sh <cmdlog> <tu> <symbol-regex> <variant.cpp> ...
-#   cmdlog: make log holding the "g++-4.8 ... -c /workspace/src/engine/<tu>.cpp" line (no PCH TUs)
+#   cmdlog: make log holding the "g++-4.8 ... -c /workspace/src/engine/<tu>.cpp" line; for PCH TUs its
+#   trailing "-include <objdir>/<pch>.h" is kept, so that object dir's .gch must be current
+#   (make -n -W /workspace/src/engine/<tu>.cpp ... prints the line)
 #   variants: files anywhere under the worktree; objects land next to them as <variant>.o
 # RETAIL_SUFFIX="" compares against engine.so (with RMAP for names), default engine_srv.so.
 set -euo pipefail
 cd "$(dirname "$0")/../../../.."
 L=$PWD; LOG=$1; TU=$2; SYM=$3; shift 3
-CMD=$(grep -o "g++-4.8 [^;]*-c /workspace/src/engine/$TU.cpp" "$LOG" | head -1)
+CMD=$(grep -o "g++-4.8 [^;]*-c /workspace/src/engine/$TU.cpp\( -include [^ ]*\)\?" "$LOG" | head -1)
 [ -n "$CMD" ] || { echo "no command for $TU in $LOG"; exit 1; }
 CMD=$(echo "$CMD" | sed -e 's/ -MMD -MP -MF [^ ]* -MT [^ ]*//' -e "s# -o [^ ]* -c /workspace/src/engine/$TU.cpp##")
 S=""
