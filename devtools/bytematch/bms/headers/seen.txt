@@ -114,3 +114,9 @@ ffb6bb05efa6aa016016dc5664d515aab0d8530a gbm-cvarslider-getcvarname.patch applie
 c44fafd38fbc74c717a58ec8767f9c2cbcb3b149 ui-matsys-controls-bms.patch applied
 d2d9346db60d409c6dc171372d04166641b6180a ui-animationcontroller-visible.patch applied
 1f6d783bd462a6c573a8480cddc46d39c805cc6b render-shareable-lock-headers.patch applied
+e06463ef9306872e4e786502f86d864b10afdc07 tier-particles-attribute-table-struct.patch applied
+aacb239631998f8053f9bebc4fd57c0584e51287 gbm-savegame-version.patch applied
+d232083a07b52dcea906fb77d7e8aa9fa25781bb render-note-vtx-vertex-crash.md handled-by-CHANGES-39
+cbad0b040bb1991c41f553b04f9975b121cb9aaa ccl-hud-matsys-controls-resetview-bodygroups.md superseded-by-ui-matsys-controls-bms
+e322bfd012f7ab1d237060a08f6146bd3342b8b8 gbm-README.md savegame-CHANGES-73
+6636b0e5e93af2d50e5ccd5b1cb475bb3d9d3741 render-d3dformat-enum.md applied-CHANGES-74
