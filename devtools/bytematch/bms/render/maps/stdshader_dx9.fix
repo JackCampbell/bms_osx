@@ -100,3 +100,5 @@
 0x115d0 _GLOBAL__sub_I_BaseVSShader.cpp
 # Teeth: Crowbar forward-over-light-buffer pass (member function, not inlined; name is ours)
 0xf35c0 _ZN9Teeth_DX97CShader11DrawGBTeethEPP12IMaterialVarP17IShaderDynamicAPIP13IShaderShadow23VertexCompressionType_t
+# shaderlib: CS:GO's ITexture* overload of GetShaderAPITextureBindHandle (unnamed in the map; CSM atlas binds)
+0x14db60 _ZN11CBaseShader29GetShaderAPITextureBindHandleEP8ITextureii

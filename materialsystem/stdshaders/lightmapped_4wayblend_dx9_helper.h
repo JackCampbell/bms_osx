@@ -10,6 +10,7 @@
 
 #include <string.h>
 #include "BaseVSShader.h"
+#include "commandbuilder.h"
 
 
 //-----------------------------------------------------------------------------
@@ -128,6 +129,49 @@ struct Lightmapped_4WayBlend_DX9_Vars_t
 	int m_nEnvmapparallaxorigin;
 	int m_nEnvmapparallaxboxmin;
 	int m_nEnvmapparallaxboxmax;
+};
+
+class CLightmapped_4WayBlend_DX9_Context : public CBasePerMaterialContextData
+{
+public:
+	uint8 *m_pStaticCmds;
+	CCommandBufferBuilder< CFixedCommandStorageBuffer< 900 > > m_SemiStaticCmdsOut;
+
+	bool m_bVertexShaderFastPath;
+	bool m_bPixelShaderFastPath;
+	bool m_bFullyOpaque;
+	bool m_bFullyOpaqueWithoutAlphaTest;
+
+	// G-buffer quality state written by the GB4way passes (retail offsets 0x39c-0x3a0; names are ours)
+	bool m_bGBufferSimple;
+	bool m_bGBufferNoBump;
+	bool m_bGBufferNoSpecular;
+	bool m_bGBufferUnused;
+	bool m_bGBufferDebug;
+
+	void ResetStaticCmds( void )
+	{
+		if ( m_pStaticCmds )
+		{
+			delete[] m_pStaticCmds;
+			m_pStaticCmds = NULL;
+		}
+	}
+
+	CLightmapped_4WayBlend_DX9_Context( void )
+	{
+		m_pStaticCmds = NULL;
+		m_bGBufferSimple = false;
+		m_bGBufferNoBump = false;
+		m_bGBufferNoSpecular = false;
+		m_bGBufferUnused = false;
+		m_bGBufferDebug = false;
+	}
+
+	~CLightmapped_4WayBlend_DX9_Context( void )
+	{
+		ResetStaticCmds();
+	}
 };
 
 void InitParamsLightmapped_4WayBlend_DX9( CBaseVSShader *pShader, IMaterialVar** params, const char *pMaterialName, Lightmapped_4WayBlend_DX9_Vars_t &info );
