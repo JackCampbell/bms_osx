@@ -24,6 +24,8 @@
 #include "collisionutils.h"
 #include "decals.h"
 #include "bone_setup.h"
+#include "bms_player.h"
+#line 27
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -559,7 +561,7 @@ int CPhysBox::ObjectCaps()
 	}
 	else if ( !HasSpawnFlags( SF_PHYSBOX_IGNOREUSE ) )
 	{
-		if ( CBasePlayer::CanPickupObject( this, 35, 128 ) )
+		if ( CBlackMesaPlayer::CanPickupObject( this, 35, 128 ) )
 		{
 			caps |= FCAP_IMPULSE_USE;
 		}
@@ -1279,7 +1281,7 @@ public:
 	{ 
 		int caps = BaseClass::ObjectCaps() | FCAP_WCEDIT_POSITION;
 
-		if ( CBasePlayer::CanPickupObject( this, 35, 128 ) )
+		if ( CBlackMesaPlayer::CanPickupObject( this, 35, 128 ) )
 		{
 			caps |= FCAP_IMPULSE_USE;
 		}

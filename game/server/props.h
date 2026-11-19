@@ -265,6 +265,8 @@ private:
 	EHANDLE					m_hFlareEnt;
 	string_t				m_iszPuntSound;
 	bool					m_bUsePuntSound;
+
+protected:
 	CNetworkVar( bool, m_bClientPhysics );
 };
 
@@ -372,6 +374,7 @@ public:
 	virtual void VPhysicsUpdate( IPhysicsObject *pPhysics );
 	virtual void VPhysicsCollision( int index, gamevcollisionevent_t *pEvent );
 
+	void InputSetMass( inputdata_t &inputdata );
 	void InputWake( inputdata_t &inputdata );
 	void InputSleep( inputdata_t &inputdata );
 	void InputEnableMotion( inputdata_t &inputdata );

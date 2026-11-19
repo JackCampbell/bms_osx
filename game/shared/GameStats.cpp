@@ -81,6 +81,8 @@ static inline char const *SafeString( char const *pStr )
 static CBaseGameStats s_GameStats_Singleton;
 CBaseGameStats *gamestats = &s_GameStats_Singleton; //start out pointing at the basic version which does nothing by default
 extern ConVar skill;
+extern ConVar skill_puzzle;
+#line 84
 void OverWriteCharsWeHate( char *pStr );
 
 bool StatsTrackingIsFullyEnabled( void );
@@ -287,6 +289,8 @@ void CBaseGameStats::Event_LevelInit( void )
 		SetHDRStatistic( gamestatsuploader->IsHDREnabled() );
 
 		SetSkillStatistic( skill.GetInt() );
+		SetSkillPuzzleStatistic( skill_puzzle.GetInt() );
+#line 290
 		SetSteamStatistic( filesystem->IsSteam() );
 		SetCyberCafeStatistic( gamestatsuploader->IsCyberCafeUser() );
 	}
@@ -1422,6 +1426,23 @@ void CBaseGameStats::SetSkillStatistic( int iSkillSetting )
 	}
 }
 
+void CBaseGameStats::SetSkillPuzzleStatistic( int iSkillSetting )
+{
+	int skill = clamp( iSkillSetting, 1, 3 ) - 1;
+
+	if( CBGSDriver.m_bInLevel )
+	{
+		BasicGameStatsRecord_t *map = m_BasicStats.FindOrAddRecordForMap( CBGSDriver.m_PrevMapName.String() );
+		++map->m_nSkill2[ skill ];
+	}
+
+	if ( CBGSDriver. m_bFirstLevel )
+	{
+		++m_BasicStats.m_Summary.m_nSkill2[ skill ];
+	}
+}
+
+#line 1425
 void CBaseGameStats::SetDXLevelStatistic( int iDXLevel )
 {
 	m_BasicStats.m_nDXLevel = iDXLevel;

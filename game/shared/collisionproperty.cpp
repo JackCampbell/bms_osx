@@ -1122,11 +1122,8 @@ void CCollisionProperty::ComputeOBBBounds( Vector *pVecWorldMins, Vector *pVecWo
 //-----------------------------------------------------------------------------
 void CCollisionProperty::ComputeRotationExpandedSequenceBounds( Vector *pVecWorldMins, Vector *pVecWorldMaxs )
 {
-#ifdef CLIENT_DLL
-	ComputeOBBBounds( pVecWorldMins, pVecWorldMaxs );
-#else
 	CBaseAnimating *pAnim = GetOuter()->GetBaseAnimating();
-	if ( !pAnim )
+	if ( !pAnim || !pAnim->GetModelPtr() )
 	{
 		ComputeOBBBounds( pVecWorldMins, pVecWorldMaxs );
 		return;
@@ -1135,8 +1132,8 @@ void CCollisionProperty::ComputeRotationExpandedSequenceBounds( Vector *pVecWorl
 	Vector mins, maxs;
 	pAnim->ExtractBbox( pAnim->GetSequence(), mins, maxs );
 
-	float flRadius = MAX( MAX( fabs( mins.x ), fabs( maxs.x ) ),
-					      MAX( fabs( mins.y ), fabs( maxs.y ) ) );
+	float flRadius = MAX( MAX( FloatMakePositive( mins.x ), FloatMakePositive( maxs.x ) ),
+					      MAX( FloatMakePositive( mins.y ), FloatMakePositive( maxs.y ) ) );
 	mins.x = mins.y = -flRadius;
 	maxs.x = maxs.y = flRadius;
 
@@ -1155,7 +1152,6 @@ void CCollisionProperty::ComputeRotationExpandedSequenceBounds( Vector *pVecWorl
 
 	VectorAdd( mins, GetCollisionOrigin(), *pVecWorldMins );
 	VectorAdd( maxs, GetCollisionOrigin(), *pVecWorldMaxs );
-#endif
 }
 
 #line 1103
