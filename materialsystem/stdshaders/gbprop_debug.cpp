@@ -289,7 +289,7 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			{
 				fBlendFactor = 0.0f;
 			}
-			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant4( 0, bHasDetailTexture, nDetailBlendMode, flSpecularInBaseAlpha, fBlendFactor );
+			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant4( 0, ( int )bHasDetailTexture, nDetailBlendMode, flSpecularInBaseAlpha, fBlendFactor );
 
 			float vSpecularColor[3] = { 0.0f, 0.0f, 0.0f };
 			if ( info.m_nSpecularColor != -1 )
@@ -324,7 +324,7 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 
 		if ( pContextData->m_bMorphing )
 		{
-			pShader->SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_10, VERTEX_SHADER_SHADER_SPECIFIC_CONST_11, SHADER_VERTEXTEXTURE_SAMPLER0, bIsDecal );
+			pShader->SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_10, VERTEX_SHADER_SHADER_SPECIFIC_CONST_11, SHADER_VERTEXTEXTURE_SAMPLER0, ( int )bIsDecal );
 		}
 
 		float vParams[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
@@ -383,7 +383,7 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 
 		float vEyePos[4];
 		pShaderAPI->GetWorldSpaceCameraPosition( vEyePos );
-		vEyePos[3] = pContextData->m_bHasBump;
+		vEyePos[3] = ( int )pContextData->m_bHasBump;
 		DynamicCmdsOut.SetPixelShaderConstant( 20, vEyePos );
 
 		DynamicCmdsOut.End();
@@ -1033,8 +1033,8 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			float vScreenParams[4];
 			vScreenParams[0] = 1.0f / viewport.m_nWidth;
 			vScreenParams[1] = 1.0f / viewport.m_nHeight;
-			vScreenParams[2] = ( 1.0f / viewport.m_nWidth ) * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
-			vScreenParams[3] = ( 1.0f / viewport.m_nHeight ) * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams[2] = vScreenParams[0] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams[3] = vScreenParams[1] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
 			DynamicCmdsOut.SetPixelShaderConstant( 22, vScreenParams );
 
 			float vSpecularColor[3] = { 0.0f, 0.0f, 0.0f };
@@ -1059,8 +1059,8 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			float vScreenParams[4];
 			vScreenParams[0] = 1.0f / viewport.m_nWidth;
 			vScreenParams[1] = 1.0f / viewport.m_nHeight;
-			vScreenParams[2] = ( 1.0f / viewport.m_nWidth ) * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
-			vScreenParams[3] = ( 1.0f / viewport.m_nHeight ) * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams[2] = vScreenParams[0] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams[3] = vScreenParams[1] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
 			DynamicCmdsOut.SetPixelShaderConstant( 22, vScreenParams );
 			DynamicCmdsOut.BindStandardTexture( SHADER_SAMPLER6, TEXTURE_BLACK );
 		}

@@ -83,7 +83,7 @@ void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 			}
 
 			staticCmdsBuf.SetPixelShaderConstant4( 8, 1.0f, 1.0f, 1.0f, bSeamlessMapping ? 1.0f : 0.0f );
-			staticCmdsBuf.SetPixelShaderConstant4( 9, hasBump2, 1.0f, 1.0f, 1.0f );
+			staticCmdsBuf.SetPixelShaderConstant4( 9, ( int )hasBump2, 1.0f, 1.0f, 1.0f );
 
 			int nDetailBlendMode = DETAIL_BLEND_MODE_NONE;
 			if ( hasDetailTexture )
@@ -102,8 +102,8 @@ void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 
 			float flNoDetail = ( nDetailBlendMode == DETAIL_BLEND_MODE_NONE );
 			float flBaseAlphaEnvmapMask = ( !pContextData->m_bForceMinimal && IS_FLAG_SET( MATERIAL_VAR_BASEALPHAENVMAPMASK ) ) ? 1.0f : 0.0f;
-			float flBumpMode = hasSSBump ? 2.0f : hasBump;
-			staticCmdsBuf.SetPixelShaderConstant4( 11, flNoDetail, flBaseAlphaEnvmapMask, flBumpMode, bHasBlendModulateTexture && hasBaseTexture2 );
+			float flBumpMode = hasSSBump ? 2 : hasBump;
+			staticCmdsBuf.SetPixelShaderConstant4( 11, flNoDetail, flBaseAlphaEnvmapMask, flBumpMode, ( int )( bHasBlendModulateTexture && hasBaseTexture2 ) );
 
 			float vSpecularColor[3] = { 0.0f, 0.0f, 0.0f };
 			if ( info.m_nSpecularColor != -1 )
@@ -195,7 +195,7 @@ void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 				flVertexColor = ( hasBump2 || hasBaseTexture2 ) ? 2.0f : 1.0f;
 			}
 			pContextData->m_SemiStaticCmdsOut.SetVertexShaderConstant4( VERTEX_SHADER_SHADER_SPECIFIC_CONST_4,
-				bSeamlessMapping ? 1.0f : 0.0f, params[info.m_nSeamlessMappingScale]->GetFloatValue(), pContextData->m_bVertexShaderFastPath, flVertexColor );
+				bSeamlessMapping ? 1.0f : 0.0f, params[info.m_nSeamlessMappingScale]->GetFloatValue(), ( int )pContextData->m_bVertexShaderFastPath, flVertexColor );
 
 			// set up shader modulation color
 			float color[4] = { 1.0, 1.0, 1.0, 1.0 };
@@ -957,8 +957,8 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 			float vScreenParams[4];
 			vScreenParams[0] = 1.0f / viewport.m_nWidth;
 			vScreenParams[1] = 1.0f / viewport.m_nHeight;
-			vScreenParams[2] = ( 1.0f / viewport.m_nWidth ) * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
-			vScreenParams[3] = ( 1.0f / viewport.m_nHeight ) * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams[2] = vScreenParams[0] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams[3] = vScreenParams[1] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
 			DynamicCmdsOut.SetPixelShaderConstant( 1, vScreenParams, 1 );
 
 			float vSpecularColor[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
@@ -982,8 +982,8 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 			float vScreenParams[4];
 			vScreenParams[0] = 1.0f / viewport.m_nWidth;
 			vScreenParams[1] = 1.0f / viewport.m_nHeight;
-			vScreenParams[2] = ( 1.0f / viewport.m_nWidth ) * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
-			vScreenParams[3] = ( 1.0f / viewport.m_nHeight ) * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams[2] = vScreenParams[0] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams[3] = vScreenParams[1] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
 			DynamicCmdsOut.SetPixelShaderConstant( 1, vScreenParams, 1 );
 
 			float vSpecularColor[4] = { 0.0f, 0.0f, 0.0f, 0.0f };

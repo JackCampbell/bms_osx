@@ -7,7 +7,6 @@
 #include "BaseVSShader.h"
 #include "skin_dx9_helper.h"
 #include "gbskin_helper.h"
-#include "bms_shader_convars.h"
 
 #include "GBSkin_debug_vs30.inc"
 #include "GBSkin_debug_vs30_togl.inc"
@@ -16,6 +15,7 @@
 #include "GBProp_Gbuffer_vs30.inc"
 #include "GBSkin_GBuffer_ps30.inc"
 #include "GBSkin_GBuffer_ps30_togl.inc"
+#include "bms_shader_convars.h"
 
 // NOTE: This has to be the last file included!
 #include "tier0/memdbgon.h"
@@ -46,7 +46,7 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			(info.m_nWrinkle != -1) && params[info.m_nWrinkle]->IsTexture() &&
 			(info.m_nStretch != -1) && params[info.m_nStretch]->IsTexture();
 
-		bool bHasBumpWrinkle = bHasBump &&
+		bool bHasBumpWrinkle = !pContextData->m_bForceMinimal && bHasBump &&
 			(info.m_nNormalWrinkle != -1) && params[info.m_nNormalWrinkle]->IsTexture() &&
 			(info.m_nNormalStretch != -1) && params[info.m_nNormalStretch]->IsTexture();
 
@@ -55,9 +55,9 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 		float fBlendFactor = GetFloatParam( info.m_nDetailTextureBlendFactor, params, 1.0 );
 		bool bHasDetailTexture = !pContextData->m_bForceMinimal && IsTextureSet( info.m_nDetail, params );
 		int nDetailBlendMode = bHasDetailTexture ? GetIntParam( info.m_nDetailTextureCombineMode, params ) : 0;
-		bool bHasSelfIllum = !pContextData->m_bForceMinimal && IS_FLAG_SET( MATERIAL_VAR_SELFILLUM );
 		bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL ) != 0;
 		bool bIsAlphaTested = IS_FLAG_SET( MATERIAL_VAR_ALPHATEST ) != 0;
+		bool bHasSelfIllum = !pContextData->m_bForceMinimal && IS_FLAG_SET( MATERIAL_VAR_SELFILLUM );
 
 		float flPhongExponentFactor = ( info.m_nPhongExponentFactor != -1 ) ? GetFloatParam( info.m_nPhongExponentFactor, params ) : 0.0f;
 		pContextData->m_flPhongExponentFactor = flPhongExponentFactor;
@@ -154,13 +154,13 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 				pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER0, info.m_nBaseTexture, info.m_nBaseTextureFrame );
 			}
 
-			if ( !bHasSpecularExponentTexture || !bHasPhong || pContextData->m_bOnePixelTextures )
+			if ( bHasSpecularExponentTexture && bHasPhong && !pContextData->m_bOnePixelTextures )
 			{
-				pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER7, TEXTURE_WHITE );
+				pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER7, info.m_nPhongExponentTexture, -1 );
 			}
 			else
 			{
-				pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER7, info.m_nPhongExponentTexture, -1 );
+				pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER7, TEXTURE_WHITE );
 			}
 
 			if ( !g_pConfig->m_bFastNoBump && !pContextData->m_bOnePixelTextures )
@@ -202,12 +202,12 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 
 			ClampDetailBlendModeAndWarn( nDetailBlendMode, 0, 6 );
 			{
-				float vDetailParams[4] = { ( float )bHasDetailTexture, ( float )nDetailBlendMode, ( float )pContextData->m_bHasPhongExponentFactor, ( float )bHasBump };
+				float vDetailParams[4] = { ( float )( int )bHasDetailTexture, ( float )nDetailBlendMode, ( float )( int )pContextData->m_bHasPhongExponentFactor, ( float )bHasBump };
 				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 4, vDetailParams, 1 );
 			}
 
 			{
-				float vParams[4] = { ( float )( !bBlendTintByBaseAlpha && !bHasSelfIllum ), 0.0f, 0.0f, 0.0f };
+				float vParams[4] = { ( float )( int )( !bBlendTintByBaseAlpha && !bHasSelfIllum ), 0.0f, 0.0f, 0.0f };
 				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 5, vParams, 1 );
 			}
 
@@ -267,7 +267,12 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 		}
 	}
 
-	if ( pShaderAPI )
+	if ( !pShaderAPI )
+	{
+		pShader->Draw();
+		return;
+	}
+
 	{
 		CCommandBufferBuilder< CFixedCommandStorageBuffer< 1000 > > DynamicCmdsOut;
 		DynamicCmdsOut.Call( pContextData->m_SemiStaticCmdsOut.Base() );
@@ -276,7 +281,7 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 		int nGbufferQuality = pShaderAPI->GetGBuffer_QualityLevel();
 		bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL ) != 0;
 
-		pShader->SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_10, VERTEX_SHADER_SHADER_SPECIFIC_CONST_11, SHADER_VERTEXTEXTURE_SAMPLER0, bIsDecal );
+		pShader->SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_10, VERTEX_SHADER_SHADER_SPECIFIC_CONST_11, SHADER_VERTEXTEXTURE_SAMPLER0, ( int )bIsDecal );
 
 		DECLARE_DYNAMIC_VERTEX_SHADER( gbprop_gbuffer_vs30 );
 		SET_DYNAMIC_VERTEX_SHADER_COMBO( SKINNING, numBones > 0 );
@@ -375,7 +380,7 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			{
 				flWebBurn = dev_web_burn_test_factor.GetFloat();
 			}
-			DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER11, info.m_nWebMaskTexture, -1 );
+			DynamicCmdsOut.BindTexture( SHADER_SAMPLER11, info.m_nWebMaskTexture );
 		}
 		{
 			float vWebParams[4] = { 0.0f, flWebBurn, 0.0f, 0.0f };
@@ -1044,8 +1049,8 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			float vScreenParams[4];
 			vScreenParams[0] = 1.0f / viewport.m_nWidth;
 			vScreenParams[1] = 1.0f / viewport.m_nHeight;
-			vScreenParams[2] = ( 1.0f / viewport.m_nWidth ) * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
-			vScreenParams[3] = ( 1.0f / viewport.m_nHeight ) * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams[2] = vScreenParams[0] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams[3] = vScreenParams[1] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
 			DynamicCmdsOut.SetPixelShaderConstant( 15, vScreenParams );
 
 			DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER4, pShaderAPI->GetGBufferTexLightDiffNeg(), 0 );
@@ -1062,8 +1067,8 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			float vScreenParams[4];
 			vScreenParams[0] = 1.0f / viewport.m_nWidth;
 			vScreenParams[1] = 1.0f / viewport.m_nHeight;
-			vScreenParams[2] = ( 1.0f / viewport.m_nWidth ) * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
-			vScreenParams[3] = ( 1.0f / viewport.m_nHeight ) * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams[2] = vScreenParams[0] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams[3] = vScreenParams[1] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
 			DynamicCmdsOut.SetPixelShaderConstant( 15, vScreenParams );
 			DynamicCmdsOut.BindStandardTexture( SHADER_SAMPLER4, TEXTURE_BLACK );
 		}
