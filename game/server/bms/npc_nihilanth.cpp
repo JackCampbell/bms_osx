@@ -1265,7 +1265,7 @@ void CNPC_Nihilanth::SetupSummonData( NIHILANT_STATE_T state )
 #define NIHI_TELEPROP_VARIANT( mass, model ) \
 	{ \
 		NIHI_TELEPROP_PROP_VARIANT_t variant; \
-		variant.fMass = mass; \
+		variant.fWeight = mass; \
 		variant.pszModel = model; \
 		variant.pszPortalModel = "models/props_xen/c4a4/nihilanth_teleprop_portal.mdl"; \
 		variant.fPortalScale = 100.0f; \
@@ -1331,7 +1331,7 @@ void CNPC_Nihilanth::SetupStateData( void )
 		break;
 	}
 
-	m_TelePropData.bUseFaceNodes = false;
+	m_TelePropData.bNodesGathered = false;
 	m_TelePropData.fRadius = FLT_MAX;
 	m_TelePropData.nMin = 0;
 	m_TelePropData.nMax = 0;
@@ -2700,10 +2700,215 @@ bool CNPC_Nihilanth::LaunchVortexSheild( void )
 	m_bVortexSpawned = true;
 	return true;
 }
-bool CNPC_Nihilanth::TelePropGatherNodes( void ) { return false; }
-bool CNPC_Nihilanth::TelePropGetNodesForCurrentAttack( Vector vecCenter, float flRadius, int nCount, CUtlVector<Vector> &list ) { return false; }
-bool CNPC_Nihilanth::TelePropGetNodesForCurrentAttackOnFace( Vector vecCenter, float flRadius, int nCount, CUtlVector<Vector> &list ) { return false; }
-void CNPC_Nihilanth::TelePropWave( int nMin, int nMax, float flRadius, NIHI_TELEPROP_DATA_t &data ) {}
+bool CNPC_Nihilanth::TelePropGatherNodes( void )
+{
+	bool bGathered = m_TelePropData.bNodesGathered;
+	if ( !bGathered )
+	{
+		m_TelePropData.listNodes.RemoveAll();
+		m_TelePropData.listNodesOnFace.RemoveAll();
+
+		{
+			CHintCriteria criteria;
+			criteria.SetHintType( 1208 );
+			criteria.SetFlag( 0 );
+
+			CUtlVector<CAI_Hint *> hintList;
+			int nCount = CAI_HintManager::FindAllHints( this, GetAbsOrigin(), criteria, &hintList );
+			for ( int i = 0; i < nCount; i++ )
+			{
+				m_TelePropData.listNodes.AddToTail( hintList[i]->GetAbsOrigin() );
+			}
+
+			int nLast = m_TelePropData.listNodes.Count() - 1;
+			int nHalf = nLast / 2;
+			for ( int i = 0; i < nHalf; i++ )
+			{
+				int j = RandomInt( nHalf, nLast );
+				Vector vecTemp = m_TelePropData.listNodes[i];
+				m_TelePropData.listNodes[i] = m_TelePropData.listNodes[j];
+				m_TelePropData.listNodes[j] = vecTemp;
+			}
+
+			DevMsg( "CNPC_Nihilanth::TelePropGatherNodes - NO ENEMY ??? \n" );
+		}
+
+		{
+			CHintCriteria criteria;
+			criteria.SetHintType( 1203 );
+			criteria.SetFlag( 0 );
+
+			CUtlVector<CAI_Hint *> hintList;
+			int nCount = CAI_HintManager::FindAllHints( this, GetAbsOrigin(), criteria, &hintList );
+			for ( int i = 0; i < nCount; i++ )
+			{
+				m_TelePropData.listNodesOnFace.AddToTail( hintList[i]->GetAbsOrigin() );
+			}
+
+			int nLast = m_TelePropData.listNodesOnFace.Count() - 1;
+			int nHalf = nLast / 2;
+			for ( int i = 0; i < nHalf; i++ )
+			{
+				int j = RandomInt( nHalf, nLast );
+				Vector vecTemp = m_TelePropData.listNodesOnFace[i];
+				m_TelePropData.listNodesOnFace[i] = m_TelePropData.listNodesOnFace[j];
+				m_TelePropData.listNodesOnFace[j] = vecTemp;
+			}
+		}
+
+		if ( m_TelePropData.listNodes.Count() > 0 )
+		{
+			m_TelePropData.bNodesGathered = true;
+			bGathered = true;
+		}
+	}
+
+	return bGathered;
+}
+
+bool CNPC_Nihilanth::TelePropGetNodesForCurrentAttack( Vector vecTarget, float flRadius, int nCount, CUtlVector<Vector> &list )
+{
+	Vector vecOrigin = GetAbsOrigin();
+	Vector vecDir = vecTarget - vecOrigin;
+	vecDir.z = 0;
+	VectorNormalize( vecDir );
+
+	bool bCheckFOV = GetEnemy()->IsPlayer();
+	if ( !sk_nihi_teleprop_fov_Check_for_easynodes.GetBool() )
+	{
+		bCheckFOV = false;
+	}
+
+	for ( int i = 0; i < m_TelePropData.listNodes.Count(); i++ )
+	{
+		Vector vecToNode = m_TelePropData.listNodes[i] - vecOrigin;
+		float flDist = vecToNode.Length();
+		VectorNormalize( vecToNode );
+
+		if ( bCheckFOV )
+		{
+			CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+			if ( DotProduct( vecToNode, vecDir ) >= 0.49999997f && pPlayer->IsInFieldOfView( m_TelePropData.listNodes[i] ) )
+			{
+				list.AddToTail( m_TelePropData.listNodes[i] );
+			}
+		}
+		else if ( DotProduct( vecToNode, vecDir ) >= 0.49999997f && flDist < flRadius )
+		{
+			list.AddToTail( m_TelePropData.listNodes[i] );
+		}
+	}
+
+	return list.Count() > 0;
+}
+
+bool CNPC_Nihilanth::TelePropGetNodesForCurrentAttackOnFace( Vector vecTarget, float flRadius, int nCount, CUtlVector<Vector> &list )
+{
+	Vector vecOrigin = GetAbsOrigin();
+	Vector vecDir = vecTarget - vecOrigin;
+	vecDir.z = 0;
+	VectorNormalize( vecDir );
+
+	Vector vecPlayerForward = vec3_origin;
+	bool bCheckFOV = false;
+	if ( GetEnemy() == UTIL_GetLocalPlayer() )
+	{
+		QAngle angPlayer = UTIL_GetLocalPlayer()->GetAbsAngles();
+		AngleVectors( angPlayer, &vecPlayerForward );
+		bCheckFOV = true;
+	}
+
+	for ( int i = 0; i < m_TelePropData.listNodesOnFace.Count(); i++ )
+	{
+		Vector vecToNode = m_TelePropData.listNodesOnFace[i] - vecOrigin;
+		float flDist = vecToNode.Length();
+		VectorNormalize( vecToNode );
+
+		if ( bCheckFOV )
+		{
+			CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+			if ( DotProduct( vecToNode, vecDir ) >= 0.49999997f && pPlayer->IsInFieldOfView( m_TelePropData.listNodesOnFace[i] ) )
+			{
+				list.AddToTail( m_TelePropData.listNodesOnFace[i] );
+			}
+		}
+		else if ( DotProduct( vecToNode, vecDir ) >= 0.49999997f && flDist < flRadius )
+		{
+			list.AddToTail( m_TelePropData.listNodesOnFace[i] );
+		}
+	}
+
+	g_tempVectorRef = vecTarget;
+	list.Sort( FunCompareVectors );
+	return list.Count() > 0;
+}
+
+bool CNPC_Nihilanth::TelePropWave( int nCount, int nMax, float flRadius, NIHI_TELEPROP_DATA_t &data )
+{
+	CUtlVector<Vector> listNodes;
+	CUtlVector<Vector> listNodesOnFace;
+	bool bFound = TelePropGetNodesForCurrentAttack( GetEnemy()->GetAbsOrigin(), flRadius, nMax, listNodes );
+	bool bFoundOnFace = TelePropGetNodesForCurrentAttackOnFace( GetEnemy()->GetAbsOrigin(), flRadius, nMax, listNodesOnFace );
+
+	bool bResult = false;
+	if ( !bFound )
+	{
+		Warning( "ERROR!! Nihilanth:TelePropWave -> Ccouldn't find any TeleProp points! \n" );
+	}
+	else
+	{
+		if ( !bFoundOnFace )
+		{
+			Warning( "ERROR!! Nihilanth:TelePropWave -> Ccouldn't find any TeleProp points in Close Range! \n" );
+		}
+
+		int nSpawn = MIN( nMax, listNodes.Count() );
+		int nOnFace = ceil( nSpawn * m_TelePropData.fCountOnFaceRatio );
+		if ( listNodesOnFace.Count() < nOnFace )
+		{
+			DevMsg( "\n NIHI Num of TeleSpawns for CloseRange (%d) is less than required (%d)", listNodesOnFace.Count(), nOnFace );
+			nOnFace = listNodesOnFace.Count();
+		}
+
+		Vector vecEnemy = GetEnemy()->GetAbsOrigin();
+
+		int iOnFace = 0;
+		for ( int i = 0; i < nSpawn; i++ )
+		{
+			int nRand = RandomInt( 0, 100 );
+
+			int iVariant;
+			int nWeight = 0;
+			for ( iVariant = 0; iVariant < data.listVariants.Count() - 1; iVariant++ )
+			{
+				nWeight += data.listVariants[iVariant].fWeight;
+				if ( nRand < nWeight )
+					break;
+			}
+			const NIHI_TELEPROP_PROP_VARIANT_t &variant = data.listVariants[iVariant];
+
+			Vector vecPos = listNodes[i];
+			float flForceScale = 1.0f;
+			if ( nOnFace > 0 )
+			{
+				nOnFace--;
+				flForceScale = 0.75f;
+				vecPos = listNodesOnFace[iOnFace];
+				iOnFace++;
+			}
+
+			NIHI_TELEPROP_SPAWN_t spawn;
+			spawn.vecPos = vecPos;
+			spawn.fForceScale = flForceScale;
+			spawn.variant = variant;
+			data.listSpawnQueue.AddToTail( spawn );
+		}
+
+		bResult = true;
+	}
+
+	return bResult;
+}
 bool CNPC_Nihilanth::TelePropProcessSpawnQueue( bool bForce )
 {
 	int nSpawn;

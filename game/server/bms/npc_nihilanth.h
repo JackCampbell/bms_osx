@@ -207,7 +207,7 @@ struct NIHIParams_t
 // One kind of prop the Nihilanth teleports in
 struct NIHI_TELEPROP_PROP_VARIANT_t
 {
-	float		fMass;
+	float		fWeight;
 	const char	*pszModel;
 	const char	*pszPortalModel;
 	float		fPortalScale;
@@ -222,7 +222,7 @@ struct NIHI_TELEPROP_SPAWN_t
 
 struct NIHI_TELEPROP_DATA_t
 {
-	bool		bUseFaceNodes;
+	bool		bNodesGathered;
 	float		fRadius;
 	int			nMin;
 	int			nMax;
@@ -366,7 +366,7 @@ public:
 	bool	TelePropGatherNodes( void );
 	bool	TelePropGetNodesForCurrentAttack( Vector vecCenter, float flRadius, int nCount, CUtlVector<Vector> &list );
 	bool	TelePropGetNodesForCurrentAttackOnFace( Vector vecCenter, float flRadius, int nCount, CUtlVector<Vector> &list );
-	void	TelePropWave( int nMin, int nMax, float flRadius, NIHI_TELEPROP_DATA_t &data );
+	bool	TelePropWave( int nCount, int nMax, float flRadius, NIHI_TELEPROP_DATA_t &data );
 	void	LaunchTelePropAttack( void );
 	bool	TelePropProcessSpawnQueue( bool bForce );
 	bool	SpawnAPortalEffect( Vector vecOrigin );
