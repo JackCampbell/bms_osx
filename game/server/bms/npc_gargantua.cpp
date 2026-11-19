@@ -87,6 +87,7 @@ public:
 	virtual float InnateRange1MaxRange();
 	virtual bool ShouldProbeCollideAgainstEntity( CBaseEntity* a0 );
 	virtual bool CreateBehaviors();
+	CBaseEntity *CreateFlameEntity( const char *pszAttachment );
 	void InputChasePlayer( inputdata_t &inputdata );
 	void InputEndChase( inputdata_t &inputdata );
 	void InputFindTriggers( inputdata_t &inputdata );
@@ -234,9 +235,38 @@ void CNPC_Gargantua::HandleAnimEvent( animevent_t* a0 )
 	BaseClass::HandleAnimEvent( a0 );
 }
 
-int CNPC_Gargantua::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
+int CNPC_Gargantua::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 {
-	return BaseClass::OnTakeDamage_Alive( a0 );
+	CTakeDamageInfo info = inputInfo;
+
+	if ( sk_gargantua_debug_allow_death.GetInt() == 2 )
+		info.SetDamage( m_iHealth + 1 );
+
+	if ( !sk_gargantua_debug_allow_death.GetBool() )
+	{
+		if ( ( info.GetDamageType() & ( DMG_CRUSH | DMG_BULLET | DMG_SLASH | DMG_CLUB ) ) || info.GetAttacker()->IsNPC() || info.GetAttacker()->IsPlayer() )
+			info.SetDamage( 0 );
+	}
+
+	if ( ( info.GetDamageType() & DMG_BLAST ) && CanFlinch() )
+	{
+		Activity flinchActivity = GetFlinchActivity( false, true );
+		if ( HaveSequenceForActivity( flinchActivity ) )
+		{
+			PainSound( inputInfo );
+			RestartGesture( flinchActivity );
+			m_flNextFlinchTime = gpGlobals->curtime + RandomFloat( 2.5, 4.5 );
+		}
+	}
+
+	if ( !sk_gargantua_debug_allow_death.GetBool() && info.GetDamage() != 0 && m_iHealth - info.GetDamage() <= 0 )
+	{
+		m_OnWishToDie.FireOutput( info.GetAttacker(), this );
+		m_iHealth = 1;
+		info.SetDamage( 0 );
+	}
+
+	return BaseClass::OnTakeDamage_Alive( info );
 }
 
 bool CNPC_Gargantua::ShouldGib( CTakeDamageInfo const& a0 )
@@ -398,9 +428,61 @@ float CNPC_Gargantua::InnateRange1MaxRange()
 	return sk_gargantua_flame_length.GetFloat();
 }
 
-bool CNPC_Gargantua::ShouldProbeCollideAgainstEntity( CBaseEntity* a0 )
+bool CNPC_Gargantua::ShouldProbeCollideAgainstEntity( CBaseEntity *pEntity )
 {
-	return BaseClass::ShouldProbeCollideAgainstEntity( a0 );
+	if ( ( pEntity->GetMoveType() == MOVETYPE_VPHYSICS || pEntity->IsNPC() ) && !pEntity->IsPlayer() && pEntity->m_takedamage == DAMAGE_YES )
+	{
+		float flCrushDistance = sk_gargantua_crush_distance.GetFloat();
+		if ( ( pEntity->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr() > flCrushDistance * flCrushDistance )
+			return false;
+
+		Vector vecDir = pEntity->GetAbsOrigin() - GetAbsOrigin();
+		VectorNormalize( vecDir );
+
+		Vector vecForward, vecRight, vecUp;
+		AngleVectors( GetAbsAngles(), &vecForward, &vecRight, &vecUp );
+
+		Vector vecPush;
+		float flDot = DotProduct( vecDir, vecRight );
+		if ( fabs( flDot ) <= 0.15f )
+			vecPush = ( RandomInt( 0, 1 ) == 0 ) ? vecRight : -vecRight;
+		else if ( flDot < 0 )
+			vecPush = vecRight;
+		else
+			vecPush = -vecRight;
+
+		CTakeDamageInfo info( this, this, vecPush, pEntity->GetAbsOrigin(), pEntity->m_iHealth, DMG_CRUSH | DMG_ALWAYSGIB );
+		CalculateExplosiveDamageForce( &info, vecPush, pEntity->GetAbsOrigin() );
+		pEntity->TakeDamage( info );
+		return false;
+	}
+
+	return BaseClass::ShouldProbeCollideAgainstEntity( pEntity );
+}
+
+CBaseEntity *CNPC_Gargantua::CreateFlameEntity( const char *pszAttachment )
+{
+	int iAttachment = LookupAttachment( pszAttachment );
+
+	Vector vecOrigin;
+	QAngle angAngles;
+	GetAttachment( iAttachment, vecOrigin, angAngles );
+
+	CBaseEntity *pFlame = CBaseEntity::CreateNoSpawn( "env_gargantua_flame", vecOrigin, angAngles, this );
+	if ( pFlame )
+	{
+		pFlame->SetParent( this, iAttachment );
+		pFlame->Spawn();
+		pFlame->SetLocalOrigin( vec3_origin );
+		pFlame->SetLocalAngles( vec3_angle );
+
+		for ( int i = 0; i < m_BoneFollowerManager.GetNumBoneFollowers(); i++ )
+		{
+			PhysDisableEntityCollisions( m_BoneFollowerManager.GetBoneFollower( i )->hFollower, pFlame );
+		}
+	}
+
+	return pFlame;
 }
 
 bool CNPC_Gargantua::CreateBehaviors()
