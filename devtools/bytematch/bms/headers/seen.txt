@@ -84,3 +84,4 @@ e646c87cfc613a35ca403c3e56b451e6f2f79fff ui-enginesound.patch applied
 1c0b16eec8d621433e0ea1e6876c464b01b0088c cb-world-headers.patch superseded
 0301f8f095c26502a43441a225ec94ee932dd54b server-r2-networkvar-flags.patch applied
 1b25656ed9a169fb8bfdd6ba6936b7d9bca30c8a small-vtx-two-vertex-formats.patch applied
+2a570af95ecbdb07ec4a2df4568d23efeef27eb8 ccl-hud-engineclient-getworkshop.patch applied
