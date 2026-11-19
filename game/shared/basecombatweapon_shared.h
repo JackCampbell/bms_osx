@@ -378,7 +378,7 @@ public:
 
 	// Weapon info accessors for data in the weapon's data file
 #ifdef GAME_DLL
-	const weaponParams_t	&GetWpnData( void ) const { return *GetFileWeaponInfoFromHandle( m_hWeaponFileInfo ); }
+	const weaponParams_t	&GetWpnData( void ) const;
 #else
 	const FileWeaponInfo_t	&GetWpnData( void ) const;
 #endif
