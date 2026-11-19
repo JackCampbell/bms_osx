@@ -241,7 +241,7 @@ public:
 			m_pPointL->m_tColor.SetG( color.g() );
 			m_pPointL->m_tColor.SetB( color.b() );
 			if ( !m_pPointL->m_bEnabled )
-				m_pPointL->m_bEnabled = true;
+				m_pPointL->m_bEnabled.GetForModify() = true;
 		}
 	}
 
@@ -301,7 +301,7 @@ public:
 				m_pPointL->m_tColor.SetG( color.g() );
 				m_pPointL->m_tColor.SetB( color.b() );
 				if ( !m_pPointL->m_bEnabled )
-					m_pPointL->m_bEnabled = true;
+					m_pPointL->m_bEnabled.GetForModify() = true;
 			}
 		}
 		else if ( !g_pGameRules->IsMultiplayer() )
