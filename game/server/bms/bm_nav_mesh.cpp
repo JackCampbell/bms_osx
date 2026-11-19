@@ -173,36 +173,40 @@ void CBlackMesaNavMesh::CommandNavFloodSelect( const CCommand &args )
 	{
 		player->EmitSound( "EDIT_DELETE" );
 
-		int connections = INCLUDE_BLOCKED_AREAS | INCLUDE_INCOMING_CONNECTIONS;
+		bool bIncludeIncoming = true;
+		bool bExcludeOutgoing = false;
 		unsigned int requiredAttributes = 0;
 		unsigned int excludedAttributes = 0;
 		float maxRange = -1.0f;
 
 		for ( int i = 1; i < args.ArgC(); )
 		{
-			if ( FStrEq( "out", args[i] ) )
+			const char *pszArg = args[i];
+			if ( FStrEq( "out", pszArg ) )
 			{
-				connections = INCLUDE_BLOCKED_AREAS;
+				bIncludeIncoming = false;
+				bExcludeOutgoing = false;
 				++i;
 			}
-			else if ( FStrEq( "in", args[i] ) )
+			else if ( FStrEq( "in", pszArg ) )
 			{
-				connections = INCLUDE_BLOCKED_AREAS | INCLUDE_INCOMING_CONNECTIONS | EXCLUDE_OUTGOING_CONNECTIONS;
+				bIncludeIncoming = true;
+				bExcludeOutgoing = true;
 				++i;
 			}
-			else if ( CBlackMesaNavArea::GetGameAttributeFromString( args[i] ) )
+			else if ( CBlackMesaNavArea::GetGameAttributeFromString( pszArg ) )
 			{
-				if ( start->HasGameAttributes( CBlackMesaNavArea::GetGameAttributeFromString( args[i] ) ) )
+				if ( start->HasGameAttributes( CBlackMesaNavArea::GetGameAttributeFromString( pszArg ) ) )
 				{
-					requiredAttributes |= CBlackMesaNavArea::GetGameAttributeFromString( args[i] );
+					requiredAttributes |= CBlackMesaNavArea::GetGameAttributeFromString( pszArg );
 				}
 				else
 				{
-					excludedAttributes |= CBlackMesaNavArea::GetGameAttributeFromString( args[i] );
+					excludedAttributes |= CBlackMesaNavArea::GetGameAttributeFromString( pszArg );
 				}
 				++i;
 			}
-			else if ( FStrEq( "radius", args[i] ) && i + 1 < args.ArgC() )
+			else if ( FStrEq( "radius", pszArg ) && i + 1 < args.ArgC() )
 			{
 				maxRange = atof( args[i + 1] );
 				i += 2;
@@ -212,6 +216,12 @@ void CBlackMesaNavMesh::CommandNavFloodSelect( const CCommand &args )
 				++i;
 			}
 		}
+
+		int connections = INCLUDE_BLOCKED_AREAS;
+		if ( bIncludeIncoming )
+			connections |= INCLUDE_INCOMING_CONNECTIONS;
+		if ( bExcludeOutgoing )
+			connections |= EXCLUDE_OUTGOING_CONNECTIONS;
 
 		// collect all areas connected to this area
 		FloodSelectCollector collector;
