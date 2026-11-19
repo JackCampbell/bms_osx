@@ -2552,7 +2552,13 @@ void CNPC_Nihilanth::StartTask( const Task_t *pTask )
 		break;
 
 	case TASK_NIHILANTH_ZAP_FF_END:
+		TaskComplete();
+		break;
+
 	case TASK_NIHILANTH_BEAM_SWIPE_START:
+		TaskComplete();
+		break;
+
 	case TASK_NIHILANTH_BEAM_SWIPE_END:
 		TaskComplete();
 		break;
@@ -2605,7 +2611,7 @@ void CNPC_Nihilanth::StartTask( const Task_t *pTask )
 			ResetIdealActivity( (Activity)ACT_NIHILANTH_ATTACK_TELE_PROP_LOOP );
 			int nCount = RandomInt( m_TelePropData.nMin, m_TelePropData.nMax );
 			TelePropGatherNodes();
-			TelePropWave( nCount, nCount + 10, m_TelePropData.fRadius, m_TelePropData );
+			TelePropWave( nCount + 10, nCount, m_TelePropData.fRadius, m_TelePropData );
 		}
 		break;
 
@@ -3311,7 +3317,7 @@ void CNPC_Nihilanth::SelectCombatSchedule_Phase4_Think( void )
 			}
 			int nCount = RandomInt( m_TelePropData.nMin, m_TelePropData.nMax );
 			TelePropGatherNodes();
-			TelePropWave( nCount, nCount + 10, m_TelePropData.fRadius, m_TelePropData );
+			TelePropWave( nCount + 10, nCount, m_TelePropData.fRadius, m_TelePropData );
 		}
 		return;
 
