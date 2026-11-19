@@ -74,7 +74,7 @@ enum NIHI_WT_TYPES_T
 
 struct NIHI_ATTACK_WT_t
 {
-	int		nWeight;
+	float	fNextTime;
 	CUtlVectorFixed<float, 100> listTimes;
 	float	fCoolDownMin;
 	float	fCoolDown;
@@ -130,7 +130,7 @@ struct NIHIParams_t
 		for ( int i = 0; i < NIHI_WT_COUNT; i++ )
 		{
 			arrAtks[i].fCoolDownMin = -1.0f;
-			arrAtks[i].nWeight = 0;
+			arrAtks[i].fNextTime = 0;
 			arrAtks[i].listTimes.RemoveAll();
 			arrAtksBlocked[i] = 0;
 			_debug_AIP[i] = 0;
@@ -325,7 +325,7 @@ public:
 	bool	CanHeal( void );
 	bool	IsThereAPylonWithOkCrystals( void );
 	void	HealingEnter( void );
-	void	HealingEnd( void );
+	bool	HealingEnd( void );
 	void	ExecuteHealingFromPylons( void );
 
 	void	LaunchRockBarrier1( void );
@@ -476,7 +476,7 @@ public:
 	int		m_nSummonQueued;
 	int		m_nSummonMaxBeforeNextAttack;
 	float	m_fSummonTimeDelayToIgnoreNPCCount;
-	float	m_fSummonUnknown;
+	float	m_fSummonIgnoreCountTime;
 
 	IPhysicsMotionController *m_pPhysicsMotionController;
 	CUtlVector<EHANDLE> m_selectedTelekinesisObjectsList;

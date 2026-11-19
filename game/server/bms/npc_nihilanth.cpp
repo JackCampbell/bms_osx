@@ -1008,10 +1008,6 @@ void CNPC_Nihilanth::RegisterPylon( CNPC_NihilanthPylon *pPylon )
 	m_listPylons.AddToTail( pPylon );
 }
 
-bool CNPC_Nihilanth::IsThereAPylonWithOkCrystals( void )
-{
-	return false;
-}
 
 void CNPC_Nihilanth::Spawn( void )
 {
@@ -1128,7 +1124,7 @@ inline void CNPC_Nihilanth::SummonClearData( void )
 	m_nSummonQueued = 0;
 	m_nSummonMaxBeforeNextAttack = 0;
 	m_fSummonTimeDelayToIgnoreNPCCount = 0;
-	m_fSummonUnknown = 0;
+	m_fSummonIgnoreCountTime = 0;
 }
 
 #define NIHI_SUMMON_TYPE( name, air ) \
@@ -1396,6 +1392,238 @@ bool CNPC_Nihilanth::FValidateHintType( CAI_Hint *pHint )
 	}
 }
 
+float GetDotForNihilanthAndPylon( Vector2D vecNihi, Vector2D vecPylon, const Vector2D &vecDir )
+{
+	Vector2D vecToNihi = vecNihi - vecPylon;
+	Vector2DNormalize( vecToNihi );
+	return DotProduct2D( vecToNihi, vecDir );
+}
+
+bool CNPC_Nihilanth::CanHeal( void )
+{
+	if ( m_pShield )
+	{
+		return m_pShield->GetHealth() < 101.0f && m_listPylons.Count() > 0;
+	}
+
+	return m_listPylons.Count() > 0 && m_iHealth < GetMaxHealth() * sk_nihi_hp_before_trying_to_heal.GetFloat();
+}
+
+int CNPC_Nihilanth::SelectCombatSchedule_Phase4( void )
+{
+	return SCHED_NIHILANTH_AGONY;
+}
+
+void CNPC_Nihilanth::Zap1Start( void )
+{
+	m_nZapType = 1;
+	m_ZapAccuracy = 0;
+}
+
+void CNPC_Nihilanth::Zap1End( void )
+{
+	m_nZapType = -1;
+	myParams.arrAtks[NIHI_WT_ZAP].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_ZAP].fCoolDownMin;
+	myParams.arrAtks[NIHI_WT_ZAP].listTimes.AddToTail( gpGlobals->curtime + myParams.arrAtks[NIHI_WT_ZAP].fCoolDown );
+}
+
+void CNPC_Nihilanth::Zap2Start( void )
+{
+	m_nZapType = 2;
+	m_ZapAccuracy = 0;
+}
+
+void CNPC_Nihilanth::Zap2End( void )
+{
+	m_nZapType = -1;
+	myParams.arrAtks[NIHI_WT_ZAP].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_ZAP].fCoolDownMin;
+	myParams.arrAtks[NIHI_WT_ZAP].listTimes.AddToTail( gpGlobals->curtime + myParams.arrAtks[NIHI_WT_ZAP].fCoolDown );
+}
+
+void CNPC_Nihilanth::Zap4Start( void )
+{
+}
+
+void CNPC_Nihilanth::Zap4End( void )
+{
+}
+
+void CNPC_Nihilanth::LaunchBarriers( void )
+{
+	m_OnBarrierRequest.FireOutput( this, this );
+}
+
+bool CNPC_Nihilanth::IsThereAPylonWithOkCrystals( void )
+{
+	return m_listPylons.Count() > 0;
+}
+
+bool CNPC_Nihilanth::HealingEnd( void )
+{
+	m_bHealing = false;
+
+	bool bClosed = false;
+	for ( int i = 0; i < m_listPylons.Count(); i++ )
+	{
+		if ( m_listPylons[i] )
+		{
+			m_listPylons[i]->CloseCrystal();
+			bClosed = true;
+		}
+	}
+
+	if ( bClosed && m_pShield )
+	{
+		m_pShield->m_fHealingBoost = 1.0f;
+		m_pShield->MahThink();
+	}
+
+	m_bFirstHealInPhase2 = false;
+	return bClosed;
+}
+
+bool CNPC_Nihilanth::SummonCanDoNextAttack( float flTime )
+{
+	if ( m_nSummonQueued < m_nSummonMaxBeforeNextAttack )
+		return true;
+
+	return flTime > m_fSummonIgnoreCountTime;
+}
+
+void CNPC_Nihilanth::OnPhaseEnd( NIHILANT_STATE_T state )
+{
+	switch ( m_tNHState )
+	{
+	case NH_STATE_PHASE1:
+		m_tNHState = NH_STATE_PHASE2;
+		SetupStateData();
+		m_bFirstHealInPhase2 = false;
+		m_bGodMode = true;
+		m_iMaxHealth = sk_nihi_hp_max_phase2.GetFloat();
+		m_iHealth = sk_nihi_hp_max_phase2.GetFloat();
+		SetCondition( COND_NIHI_INTERRUPT_STATE_CHANGED );
+		m_OnPhase2Enter.FireOutput( this, this );
+		break;
+
+	case NH_STATE_PHASE2:
+		m_tNHState = NH_STATE_PHASE3;
+		SetupStateData();
+		m_bFirstShockwave = true;
+		m_bCanMortar2 = true;
+		m_bCanMortar3 = true;
+		m_bCanMortar = true;
+		m_bGodMode = true;
+		m_iMaxHealth = sk_nihi_hp_max.GetFloat();
+		m_iHealth = sk_nihi_hp_max.GetFloat();
+		SetCondition( COND_NIHI_INTERRUPT_STATE_CHANGED );
+		m_OnPhase3Enter.FireOutput( this, this );
+		break;
+
+	case NH_STATE_PHASE3:
+		m_tNHState = NH_STATE_PHASE4;
+		SetupStateData();
+		myParams.nextAttackTime = gpGlobals->curtime + 4.0;
+		m_iMaxHealth = sk_nihi_hp_max_phase4.GetFloat();
+		m_iHealth = sk_nihi_hp_max_phase4.GetFloat();
+		SetCondition( COND_NIHI_INTERRUPT_STATE_CHANGED );
+		m_OnPhase4Enter.FireOutput( this, this );
+		m_bGodMode = true;
+		break;
+	}
+
+	ClearCondition( COND_NIHI_BREAK_FORCED_IDLE );
+	m_bForceIdle = true;
+}
+
+void CNPC_Nihilanth::InputOnPhaseEnd( inputdata_t &inputdata )
+{
+	OnPhaseEnd( (NIHILANT_STATE_T)m_tNHState );
+}
+
+void CNPC_Nihilanth::UnRegisterPylon( CNPC_NihilanthPylon *pPylon )
+{
+	static ConVarRef sk_nihi_hp_shield( "sk_nihi_hp_shield" );
+
+	SetCondition( COND_NIHILANTH_PYLON_KILLED );
+	m_listPylons.FindAndRemove( pPylon );
+
+	if ( m_listPylons.Count() == 0 )
+	{
+		if ( m_tNHState == NH_STATE_PHASE2 )
+		{
+			OnPhaseEnd( (NIHILANT_STATE_T)m_tNHState );
+		}
+		return;
+	}
+
+	if ( m_pShield )
+	{
+		int nHalf = sk_nihi_hp_shield_phase2.GetInt() / 2;
+		if ( m_pShield->m_iHealth < nHalf )
+		{
+			m_pShield->m_iHealth = nHalf;
+		}
+	}
+	else
+	{
+		int nHalf = sk_nihi_hp_max.GetInt() / 2;
+		if ( m_iHealth < nHalf )
+		{
+			m_iHealth = nHalf;
+		}
+	}
+}
+
+void CNPC_Nihilanth::InputUnRegisterPylon( inputdata_t &inputdata )
+{
+	CNPC_NihilanthPylon *pPylon = (CNPC_NihilanthPylon *)inputdata.value.Entity().Get();
+	if ( !pPylon )
+	{
+		Warning( "NIHI - I/O UnRegisterPylon Called with wrong param" );
+		return;
+	}
+
+	UnRegisterPylon( pPylon );
+}
+
+void CNPC_Nihilanth::InputChangeInternalState( inputdata_t &inputdata )
+{
+	DevMsg( "CNPC_Nihilanth::InputChangeInternalState Called - %d \n", inputdata.value.Int() );
+	m_tNHState = inputdata.value.Int();
+	SetupStateData();
+
+	if ( m_tNHState == NH_STATE_PHASE2 )
+	{
+		m_iMaxHealth = sk_nihi_hp_max_phase2.GetFloat();
+		m_iHealth = sk_nihi_hp_max_phase2.GetFloat();
+		m_OnPhase2Enter.FireOutput( this, this );
+	}
+
+	if ( m_tNHState == NH_STATE_PHASE3 )
+	{
+		m_iMaxHealth = sk_nihi_hp_max.GetFloat();
+		m_iHealth = sk_nihi_hp_max.GetFloat();
+		m_OnPhase2Enter.FireOutput( this, this );
+		m_OnPhase3Enter.FireOutput( this, this );
+	}
+
+	if ( m_tNHState == NH_STATE_PHASE4 )
+	{
+		m_iMaxHealth = sk_nihi_hp_max.GetFloat();
+		m_iHealth = sk_nihi_hp_max.GetFloat();
+		m_OnPhase2Enter.FireOutput( this, this );
+		m_OnPhase3Enter.FireOutput( this, this );
+		m_OnPhase4Enter.FireOutput( this, this );
+	}
+}
+
+void CNPC_Nihilanth::LaunchTelePropAttack( void )
+{
+	int nCount = RandomInt( m_TelePropData.nMin, m_TelePropData.nMax );
+	TelePropGatherNodes();
+	TelePropWave( nCount + 10, nCount, m_TelePropData.fRadius, m_TelePropData );
+}
+
 //-----------------------------------------------------------------------------
 // Not yet written
 //-----------------------------------------------------------------------------
@@ -1409,35 +1637,20 @@ void CNPC_Nihilanth::StartTask( const Task_t *pTask ) { BaseClass::StartTask( pT
 void CNPC_Nihilanth::RunTask( const Task_t *pTask ) { BaseClass::RunTask( pTask ); }
 bool CNPC_Nihilanth::OnShieldDead( void ) { return CEntityWithNihiShield::OnShieldDead(); }
 int CNPC_Nihilanth::OnShieldDamage( const CTakeDamageInfo &info ) { return CEntityWithNihiShield::OnShieldDamage( info ); }
-void CNPC_Nihilanth::UnRegisterPylon( CNPC_NihilanthPylon *pPylon ) {}
-void CNPC_Nihilanth::InputChangeInternalState( inputdata_t &inputdata ) {}
-void CNPC_Nihilanth::InputOnPhaseEnd( inputdata_t &inputdata ) {}
-void CNPC_Nihilanth::InputUnRegisterPylon( inputdata_t &inputdata ) {}
-void CNPC_Nihilanth::OnPhaseEnd( NIHILANT_STATE_T state ) {}
 int CNPC_Nihilanth::SelectCombatSchedule( void ) { return SCHED_NONE; }
 int CNPC_Nihilanth::SelectCombatSchedule_Default( void ) { return SCHED_NONE; }
 int CNPC_Nihilanth::SelectCombatSchedule_Phase1( void ) { return SCHED_NONE; }
 int CNPC_Nihilanth::SelectCombatSchedule_Phase2( void ) { return SCHED_NONE; }
 int CNPC_Nihilanth::SelectCombatSchedule_Phase3( void ) { return SCHED_NONE; }
-int CNPC_Nihilanth::SelectCombatSchedule_Phase4( void ) { return SCHED_NONE; }
 int CNPC_Nihilanth::SelectCombatSchedule_Phase4_Think( void ) { return SCHED_NONE; }
-bool CNPC_Nihilanth::CanHeal( void ) { return false; }
 void CNPC_Nihilanth::HealingEnter( void ) {}
-void CNPC_Nihilanth::HealingEnd( void ) {}
 void CNPC_Nihilanth::ExecuteHealingFromPylons( void ) {}
 void CNPC_Nihilanth::LaunchRockBarrier1( void ) {}
 void CNPC_Nihilanth::LaunchRockBarrier2( void ) {}
-void CNPC_Nihilanth::LaunchBarriers( void ) {}
 void CNPC_Nihilanth::LaunchEnergyBall( int iAttachment, BMDetenatorID iID ) {}
 void CNPC_Nihilanth::LaunchEnergyBallzPhase3( int iAttachment, int iIndex ) {}
 void CNPC_Nihilanth::LaunchBallzOut( void ) {}
 void CNPC_Nihilanth::DispelAttack( void ) {}
-void CNPC_Nihilanth::Zap1Start( void ) {}
-void CNPC_Nihilanth::Zap1End( void ) {}
-void CNPC_Nihilanth::Zap2Start( void ) {}
-void CNPC_Nihilanth::Zap2End( void ) {}
-void CNPC_Nihilanth::Zap4Start( void ) {}
-void CNPC_Nihilanth::Zap4End( void ) {}
 void CNPC_Nihilanth::LaunchZapBeam( void ) {}
 void CNPC_Nihilanth::LaunchZapBeamStorm( float flAccuracy ) {}
 void CNPC_Nihilanth::LaunchBeamSwipe( void ) {}
@@ -1448,7 +1661,6 @@ bool CNPC_Nihilanth::TelePropGatherNodes( void ) { return false; }
 bool CNPC_Nihilanth::TelePropGetNodesForCurrentAttack( Vector vecCenter, float flRadius, int nCount, CUtlVector<Vector> &list ) { return false; }
 bool CNPC_Nihilanth::TelePropGetNodesForCurrentAttackOnFace( Vector vecCenter, float flRadius, int nCount, CUtlVector<Vector> &list ) { return false; }
 void CNPC_Nihilanth::TelePropWave( int nMin, int nMax, float flRadius, NIHI_TELEPROP_DATA_t &data ) {}
-void CNPC_Nihilanth::LaunchTelePropAttack( void ) {}
 bool CNPC_Nihilanth::TelePropProcessSpawnQueue( bool bForce ) { return false; }
 bool CNPC_Nihilanth::SpawnAPortalEffect( Vector vecOrigin ) { return false; }
 void CNPC_Nihilanth::SummonGatherNodes( int nMax, float flMinDist ) {}
@@ -1458,7 +1670,6 @@ bool CNPC_Nihilanth::SummonGetNodesForCurrentAttackAir( Vector vecCenter, float 
 void CNPC_Nihilanth::SummonWaveNPC( int nMin, int nMax, int nPerNode, const NIHI_SUMMON_NPC_TYPE_t &type ) {}
 void CNPC_Nihilanth::LaunchSummon( void ) {}
 bool CNPC_Nihilanth::SummonProcessSpawnQueue( void ) { return false; }
-bool CNPC_Nihilanth::SummonCanDoNextAttack( float flDelay ) { return false; }
 void CNPC_Nihilanth::LaunchMortars( void ) {}
 void CNPC_Nihilanth::LaunchMortarsInternal( Vector vecCenter, float flRadius, float flInnerVariance, float flOuterVariance, float flDamageRadius, int nCount, CUtlVector<Vector> &list ) {}
 void CNPC_Nihilanth::MortarsInternalSpawnSimple( Vector vecOrigin ) {}
