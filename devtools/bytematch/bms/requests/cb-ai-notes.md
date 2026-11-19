@@ -50,7 +50,12 @@ Patches in this directory are applied as an uncommitted overlay by
 - `cb-ai-behaviorhost-no-debugflag.patch`: bms-server-r2 d8689950 applied the withdrawn request anyway
   (`m_fDebugInCreateBehaviors` outside `#ifdef DEBUG`). It moves every `CAI_BehaviorHost<>` subclass's
   members by one byte: retail `m_fIsTorso` is at 0xe56, ours 0xe57, and `ai_basezombie.cpp` drops from
-  94 to 59 exact functions. Please put the `#ifdef DEBUG` back.
+  94 to 59 exact functions. Please put the `#ifdef DEBUG` back. (The copy committed in dbbd03b0 was an
+  empty file; fixed after the drive outage.)
+- `cb-ai-detonator-damage-radius.patch` (for the owner of `game/shared/bms/bms_basedetenator.h`):
+  `GetDamageRadius`/`SetDamageRadius` and `GetDetenatorID` inline accessors. The copy committed in
+  9680b935 deleted the whole header; the fixed patch only adds the three lines. Don't apply the
+  9680b935..832ed3b7 version.
 - `cb-ai-dmg-flags.patch`: Black Mesa's damage bits from retail `s_damageClassNames` (filters.cpp):
   `DMG_FREEZE` 1<<4 where the SDK has `DMG_VEHICLE`, `DMG_SLOWFREEZE` 1<<22, `DMG_REMOVENORAGDOLL` 1<<23,
   `DMG_PLASMA` 1<<24, unnamed 1<<25, `DMG_DISSOLVE` 1<<26 .. `DMG_BUCKSHOT` 1<<29, `DMG_SNIPER` 1<<30.
