@@ -28,6 +28,10 @@ public:
 	bool			ShouldPenetrate( const trace_t &tr, const Vector &vecDir, float flCharge, bool bUnused );
 	void			ApplyDamage( trace_t &tr, const Vector &vecDir, float flCharge );
 	void			ApplyRadiusDamage( const Vector &vecOrigin, const Vector &vecDir, float flCharge );
+#ifdef CLIENT_DLL
+	void			DrawBeam( const trace_t &tr, const Vector &vecDir, float flCharge, bool bInitialBeam, bool bSplitBeam );
+	void			DrawImpact( const Vector &vecOrigin, const Vector &vecNormal, float flCharge );
+#endif
 
 private:
 	CBasePlayer			*m_pPlayer;
