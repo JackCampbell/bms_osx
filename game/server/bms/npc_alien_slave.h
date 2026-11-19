@@ -112,7 +112,7 @@ private:
 	CNetworkVar( bool, m_bIsPossessed );	// 0x130c
 	bool	m_bIsInitiallyPassive;	// 0x130d
 	bool	m_bIsInFearOfClass[27];	// 0x130e
-	CNetworkVar( EHANDLE, m_hAlienControllerOwner );	// 0x132c
+	CNetworkHandle( CBaseEntity, m_hAlienControllerOwner );	// 0x132c
 	int	m_nAngryMessagePoints;	// 0x1330
 	bool	m_bPlayTeleportAnimOnSpawn;	// 0x1334
 	// sizeof 4920 (0x1338)
