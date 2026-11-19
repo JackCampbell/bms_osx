@@ -9375,7 +9375,66 @@ void CBasePlayer::AdjustDrownDmg( int nAmount )
 	}
 }
 
+//-----------------------------------------------------------------------------
+// Purpose: Lets each player receive a user message at most once between
+//			StartUserMessageThrottling and FinishUserMessageThrottling
+//-----------------------------------------------------------------------------
+class CUserMessageThrottleMgr
+{
+public:
+	void Start( const char **ppszMessages, int nMessageCount );
+	void Finish();
+	bool ShouldThrottle( CBasePlayer *pPlayer, const char *pszMessage );
 
+private:
+	CUtlDict< CBitVec< ABSOLUTE_PLAYER_LIMIT >, int > m_Throttle;
+};
+
+static CUserMessageThrottleMgr g_UserMessageThrottleMgr;
+
+void CUserMessageThrottleMgr::Start( const char **ppszMessages, int nMessageCount )
+{
+	m_Throttle.RemoveAll();
+	for ( int i = 0; i < nMessageCount; i++ )
+	{
+		int idx = m_Throttle.Insert( ppszMessages[i] );
+		m_Throttle[idx].ClearAll();
+	}
+}
+
+void CUserMessageThrottleMgr::Finish()
+{
+	m_Throttle.RemoveAll();
+}
+
+bool CUserMessageThrottleMgr::ShouldThrottle( CBasePlayer *pPlayer, const char *pszMessage )
+{
+	int idx = m_Throttle.Find( pszMessage );
+	if ( idx == m_Throttle.InvalidIndex() )
+		return false;
+
+	int nBit = pPlayer->entindex() - 1;
+	if ( m_Throttle[idx].IsBitSet( nBit ) )
+		return true;
+
+	m_Throttle[idx].Set( nBit );
+	return false;
+}
+
+void CBasePlayer::StartUserMessageThrottling( const char **ppszMessages, int nMessageCount )
+{
+	g_UserMessageThrottleMgr.Start( ppszMessages, nMessageCount );
+}
+
+void CBasePlayer::FinishUserMessageThrottling()
+{
+	g_UserMessageThrottleMgr.Finish();
+}
+
+bool CBasePlayer::ShouldThrottleUserMessage( const char *pszMessage )
+{
+	return g_UserMessageThrottleMgr.ShouldThrottle( this, pszMessage );
+}
 
 #if !defined(NO_STEAM)
 //-----------------------------------------------------------------------------

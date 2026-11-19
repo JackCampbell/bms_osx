@@ -1,240 +1,73 @@
-diff --git a/game/shared/bms/BotAIAnimationLayer.h b/game/shared/bms/BotAIAnimationLayer.h
-new file mode 100644
-index 00000000..c55dce2c
---- /dev/null
-+++ b/game/shared/bms/BotAIAnimationLayer.h
-@@ -0,0 +1,48 @@
-+//========= Copyright Crowbar Collective, All rights reserved. ============//
-+//
-+// Purpose: Animation layer of the BotAI bots, networked to the client
-+//
-+//=============================================================================//
+diff --git a/game/shared/bms/bm_mp_gamerules.cpp b/game/shared/bms/bm_mp_gamerules.cpp
+index a3865d0c..287f70cf 100644
+--- a/game/shared/bms/bm_mp_gamerules.cpp
++++ b/game/shared/bms/bm_mp_gamerules.cpp
+@@ -8,6 +8,7 @@
+ #include "bm_mp_gamerules.h"
+ #include "bm_mp_coop_gamerules.h"
+ #include "bms_player.h"
++#include "bms_game_instance_data.h"
+ #include "bms_dm_entityfilter.h"
+ #include "voice_gamemgr.h"
+ #include "team.h"
+@@ -467,9 +468,9 @@ int CBM_MP_GameRules::IsEntityASpawnpoint( CBaseEntity *pEntity, bool &bIsSpawnp
+ 	return -1;
+ }
+ 
+-int CBM_MP_GameRules::GetOverrideBodyGroups( const char *pszCharacter, int iTeam ) const
++CCopyableUtlVector< SBodygroupOverride > CBM_MP_GameRules::GetOverrideBodyGroups( const char *pszCharacter, int iTeam ) const
+ {
+-	return 0;
++	return CCopyableUtlVector< SBodygroupOverride >();
+ }
+ 
+ void CBM_MP_GameRules::State_Transition( EBM_MP_GameRulesStates newState )
+diff --git a/game/shared/bms/bm_mp_gamerules.h b/game/shared/bms/bm_mp_gamerules.h
+index f58016a3..1bbfbb5a 100644
+--- a/game/shared/bms/bm_mp_gamerules.h
++++ b/game/shared/bms/bm_mp_gamerules.h
+@@ -28,6 +28,7 @@
+ #endif
+ 
+ class CBlackMesaPlayer;
++struct SBodygroupOverride;
+ 
+ enum EBM_MP_GameRulesStates
+ {
+@@ -159,7 +160,7 @@ public:
+ 	virtual void	OverrideFragLimit( int nFragLimit );
+ 	virtual void	SetTeamSwapOnNewRound( bool bSwap );
+ 	virtual const char *GetOverrideCharacter( const char *pszCharacter, int iTeam ) const;
+-	virtual int		GetOverrideBodyGroups( const char *pszCharacter, int iTeam ) const;
++	virtual CCopyableUtlVector< SBodygroupOverride > GetOverrideBodyGroups( const char *pszCharacter, int iTeam ) const;
+ 	virtual void	SetDropCanistersOnDeath( bool bDrop );
+ 	virtual bool	ShouldCanistersDropOnDeath( void );
+ 	virtual bool	ExecuteCfgFile( const char *pszFile );
+diff --git a/game/shared/bms/bm_mp_teamplay_gamerules.h b/game/shared/bms/bm_mp_teamplay_gamerules.h
+index a3dc721d..9b2191f3 100644
+--- a/game/shared/bms/bm_mp_teamplay_gamerules.h
++++ b/game/shared/bms/bm_mp_teamplay_gamerules.h
+@@ -74,7 +74,7 @@ public:
+ 	virtual void	TriggerEndOfTheRoundAnnouncements( void );
+ 	virtual bool	CheckFragLimitReached( CBlackMesaPlayer *pPlayer );
+ 	virtual const char *GetOverrideCharacter( const char *pszCharacter, int iTeam ) const;
+-	virtual int		GetOverrideBodyGroups( const char *pszCharacter, int iTeam ) const;
++	virtual CCopyableUtlVector< SBodygroupOverride > GetOverrideBodyGroups( const char *pszCharacter, int iTeam ) const;
+ 	virtual int		IsEntityASpawnpoint( CBaseEntity *pEntity, bool &bIsSpawnpoint );
+ #endif
+ 
+diff --git a/game/shared/bms/bms_viewmodel.h b/game/shared/bms/bms_viewmodel.h
+index dd6d8419..5067779f 100644
+--- a/game/shared/bms/bms_viewmodel.h
++++ b/game/shared/bms/bms_viewmodel.h
+@@ -30,6 +30,10 @@ public:
+ 	virtual void	OnRestore( void );
+ 	virtual void	SetWeaponModel( const char *pszModelname, CBaseCombatWeapon *weapon );
+ 	virtual void	CalcViewModelView( CBasePlayer *owner, const Vector &eyePosition, const QAngle &eyeAngles );
 +
-+#ifndef BOTAIANIMATIONLAYER_H
-+#define BOTAIANIMATIONLAYER_H
-+#ifdef _WIN32
-+#pragma once
++#ifndef CLIENT_DLL
++	void			AddBodygroupOverride( string_t iszBodygroup, int nValue );
 +#endif
-+
-+#include "networkvar.h"
-+
-+#ifdef CLIENT_DLL
-+class C_BotAI;
-+#define CBotAI C_BotAI
-+#else
-+class CBotAI;
-+#endif
-+
-+class CAnimationLayer;
-+
-+class CBotAIAnimationLayer
-+{
-+public:
-+	DECLARE_CLASS_NOBASE( CBotAIAnimationLayer );
-+	DECLARE_EMBEDDED_NETWORKVAR();
-+
-+	CBotAIAnimationLayer();
-+
-+	void Bind( CBotAI *pOwner, int iLayer );
-+	void Update( CAnimationLayer *pLayer );
-+
-+private:
-+	CBotAI *m_pOwner;
-+	int m_iLayer;
-+	float m_flLastUpdate;
-+
-+	CNetworkVar( int, m_nSequence );
-+	CNetworkVar( float, m_flStartTime );
-+	CNetworkVar( int, m_nOrder );
-+	CNetworkVar( bool, m_bLooping );
-+};
-+
-+EXTERN_SEND_TABLE( DT_BotAIAnimationLayer );
-+
-+#endif // BOTAIANIMATIONLAYER_H
-diff --git a/game/shared/bms/bms_basedetenator.h b/game/shared/bms/bms_basedetenator.h
-new file mode 100644
-index 00000000..651a91b8
---- /dev/null
-+++ b/game/shared/bms/bms_basedetenator.h
-@@ -0,0 +1,56 @@
-+//========= Copyright Crowbar Collective, All rights reserved. ============//
-+//
-+// Purpose: Base class of the Black Mesa grenades and projectiles ("detenators")
-+//
-+//=============================================================================//
-+
-+#ifndef BMS_BASEDETENATOR_H
-+#define BMS_BASEDETENATOR_H
-+#ifdef _WIN32
-+#pragma once
-+#endif
-+
-+#include "bms_shareddefs.h"
-+
-+#ifdef CLIENT_DLL
-+class C_BaseCombatCharacter;
-+#define CBaseCombatCharacter C_BaseCombatCharacter
-+#else
-+class CBaseCombatCharacter;
-+#endif
-+
-+// Indexes DetenatorIDToClassname()
-+enum BMDetenatorID
-+{
-+	DETENATOR_MP5_CONTACT = 0,
-+	DETENATOR_FRAG,
-+	DETENATOR_TRIPMINE,
-+	DETENATOR_SATCHEL,
-+	DETENATOR_RPG,
-+	DETENATOR_APACHE_RPG,
-+	DETENATOR_BOLT,
-+	DETENATOR_SPIT,
-+	DETENATOR_ELECTRIC_BALL,
-+	DETENATOR_TANK_SHELL,
-+	DETENATOR_MORTAR_SMALL,
-+	DETENATOR_MORTAR_LARGE,
-+	DETENATOR_HORNET,
-+	DETENATOR_NUKE,
-+	DETENATOR_TOW,
-+	DETENATOR_ELECTRIC_BALL_LARGE,
-+	DETENATOR_THUNDERBALL,
-+	DETENATOR_ELECTROCLUSTER_PARENT,
-+	DETENATOR_ELECTROCLUSTER_INTERMEDIATE,
-+	DETENATOR_ELECTROCLUSTER_CHUNK,
-+	DETENATOR_ELECTRIC_BALL_2,
-+	DETENATOR_ELECTRIC_BALL_LARGE_2,
-+};
-+
-+class CBlackMesaBaseDetonator
-+{
-+public:
-+	static CBlackMesaBaseDetonator *Create( BMDetenatorID iID, const Vector &vecOrigin, const Vector &vecDirection, float flSpeed, CBaseCombatCharacter *pOwner, CBaseAnimating *pLauncher );
-+	static CBlackMesaBaseDetonator *Create( BMDetenatorID iID, const Vector &vecOrigin, float flSpeed, CBaseCombatCharacter *pOwner, CBaseAnimating *pLauncher );
-+};
-+
-+#endif // BMS_BASEDETENATOR_H
-diff --git a/game/shared/bms/bms_gib_manager_shared.h b/game/shared/bms/bms_gib_manager_shared.h
-new file mode 100644
-index 00000000..67764368
---- /dev/null
-+++ b/game/shared/bms/bms_gib_manager_shared.h
-@@ -0,0 +1,58 @@
-+//========= Copyright Crowbar Collective, All rights reserved. ============//
-+//
-+// Purpose: Gib bookkeeping shared by the client and server gib managers
-+//
-+//=============================================================================//
-+
-+#ifndef BMS_GIB_MANAGER_SHARED_H
-+#define BMS_GIB_MANAGER_SHARED_H
-+#ifdef _WIN32
-+#pragma once
-+#endif
-+
-+#include "igamesystem.h"
-+#include "utllinkedlist.h"
-+
-+class CBaseAnimating;
-+
-+enum EBlackMesaGibType
-+{
-+	BM_GIB_GENERIC = 0,
-+	BM_GIB_NPC,
-+	BM_GIB_PLAYER,
-+
-+	BM_GIB_TYPE_COUNT
-+};
-+
-+struct SBlackMesaGibCriteria
-+{
-+	CBaseEntity *m_pEntity;
-+	int m_iGibType;
-+	float m_flHealth;
-+	int m_bitsDamageType;
-+};
-+
-+class CBlackMesaSharedGibManager : public CAutoGameSystemPerFrame
-+{
-+public:
-+	CBlackMesaSharedGibManager( const char *pszName );
-+	virtual ~CBlackMesaSharedGibManager();
-+
-+	virtual void AddGib( CBaseAnimating *pGib, int iGibType );
-+	virtual bool ShouldGib( const SBlackMesaGibCriteria &criteria );
-+	virtual bool ShouldSuppressGib( CBaseAnimating *pGib, int iGibType );
-+	virtual void RemoveGib( CBaseAnimating *pGib, int iGibType );
-+	virtual void PruneGibList( void );
-+	virtual bool ShouldRemoveGib( CHandle< CBaseAnimating > hGib, int iGibType );
-+	virtual void SetMaxGibCount( int iGibType, int nCount );
-+	virtual void SetIdealGibCount( int iGibType, int nCount );
-+	virtual void SetPerFrameGibRemovalCount( int iGibType, int nCount );
-+
-+protected:
-+	CUtlLinkedList< CHandle< CBaseAnimating >, unsigned short > m_GibLists[ BM_GIB_TYPE_COUNT ];
-+	int m_nMaxGibCount[ BM_GIB_TYPE_COUNT ];
-+	int m_nIdealGibCount[ BM_GIB_TYPE_COUNT ];
-+	int m_nPerFrameGibRemovalCount[ BM_GIB_TYPE_COUNT ];
-+};
-+
-+#endif // BMS_GIB_MANAGER_SHARED_H
-diff --git a/game/shared/bms/entity_player_base.h b/game/shared/bms/entity_player_base.h
-new file mode 100644
-index 00000000..0fe621a6
---- /dev/null
-+++ b/game/shared/bms/entity_player_base.h
-@@ -0,0 +1,23 @@
-+//========= Copyright Crowbar Collective, All rights reserved. ============//
-+//
-+// Purpose: Player-like character entity (entity_player_base)
-+//
-+//=============================================================================//
-+
-+#ifndef ENTITY_PLAYER_BASE_H
-+#define ENTITY_PLAYER_BASE_H
-+#ifdef _WIN32
-+#pragma once
-+#endif
-+
-+#include "basecombatcharacter.h"
-+
-+DECLARE_AUTO_LIST( IPlayerBaseAutoList );
-+
-+class CEntityPlayerBase : public CBaseCombatCharacter, public IPlayerBaseAutoList
-+{
-+public:
-+	DECLARE_CLASS( CEntityPlayerBase, CBaseCombatCharacter );
-+};
-+
-+#endif // ENTITY_PLAYER_BASE_H
-diff --git a/game/shared/bms/env_laser_dot.h b/game/shared/bms/env_laser_dot.h
-new file mode 100644
-index 00000000..e6d57fca
---- /dev/null
-+++ b/game/shared/bms/env_laser_dot.h
-@@ -0,0 +1,25 @@
-+//========= Copyright Crowbar Collective, All rights reserved. ============//
-+//
-+// Purpose: Laser dot that rockets (RPG, TOW) home in on
-+//
-+//=============================================================================//
-+
-+#ifndef ENV_LASER_DOT_H
-+#define ENV_LASER_DOT_H
-+#ifdef _WIN32
-+#pragma once
-+#endif
-+
-+DECLARE_AUTO_LIST( iRocketTargetAutoList );
-+
-+class CEnvLaserDot : public CBaseEntity, public iRocketTargetAutoList
-+{
-+public:
-+	DECLARE_CLASS( CEnvLaserDot, CBaseEntity );
-+
-+	static CEnvLaserDot *Create( const Vector &origin, CBaseEntity *pOwner );
-+
-+	virtual void Update( CBaseEntity *pTarget, const Vector &vecOrigin, const Vector &vecNormal );
-+};
-+
-+#endif // ENV_LASER_DOT_H
+ };
+ 
+ #endif // BMS_VIEWMODEL_H
