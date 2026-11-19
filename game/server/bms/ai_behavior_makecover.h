@@ -18,6 +18,8 @@ class CAI_MakeCover : public CAI_SimpleBehavior
 	DECLARE_DATADESC();
 
 public:
+	CAI_MakeCover();
+
 	virtual const char *GetName() { return "MakeCover"; }
 
 	virtual int SelectSchedule( void );
@@ -43,6 +45,8 @@ public:
 	DEFINE_CUSTOM_SCHEDULE_PROVIDER;
 
 private:
+	CBaseEntity	*m_pCoverProp;
+	float		m_flNextCoverPropCheck;
 };
 
 #endif // AI_BEHAVIOR_MAKECOVER_H
