@@ -2994,7 +2994,7 @@ bool CGameMovement::LadderMove( void )
 	// If I'm already moving on a ladder, use the previous ladder direction
 	if ( player->GetMoveType() == MOVETYPE_LADDER )
 	{
-		wishdir = -player->m_vecLadderNormal;
+		wishdir = -static_cast< const Vector & >( player->m_vecLadderNormal );
 	}
 	else
 	{

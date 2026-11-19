@@ -41,7 +41,7 @@ public:
 	virtual void	AddViewmodelBob( CBaseViewModel *viewmodel, Vector &origin, QAngle &angles );
 	virtual	float	CalcViewmodelBob( void );
 
-	virtual Vector	GetBulletSpread( WeaponProficiency_t proficiency );
+	virtual Vector	GetBulletSpread( WeaponAttackMode_t mode, WeaponProficiency_t proficiency );
 	virtual float	GetSpreadBias( WeaponProficiency_t proficiency );
 
 	virtual const	WeaponProficiencyInfo_t *GetProficiencyValues();

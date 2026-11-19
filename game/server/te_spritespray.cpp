@@ -96,8 +96,8 @@ void CTESpriteSpray::Test( const Vector& current_origin, const QAngle& current_a
 }
 
 IMPLEMENT_SERVERCLASS_ST(CTESpriteSpray, DT_TESpriteSpray)
-	SendPropVector( SENDINFO(m_vecOrigin), -1, SPROP_COORD),
-	SendPropVector( SENDINFO(m_vecDirection), -1, SPROP_COORD),
+	SendPropVector( SENDINFO(m_vecOrigin), -1, SPROP_COORD_MP),
+	SendPropVector( SENDINFO(m_vecDirection), -1, SPROP_COORD_MP),
 	SendPropModelIndex(SENDINFO(m_nModelIndex)),
 	SendPropFloat( SENDINFO(m_fNoise ), 8, SPROP_ROUNDDOWN, 0.0, 2.56 ),
 	SendPropInt( SENDINFO(m_nSpeed ), 8, SPROP_UNSIGNED ),

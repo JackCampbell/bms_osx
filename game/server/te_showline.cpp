@@ -80,7 +80,7 @@ void CTEShowLine::Test( const Vector& current_origin, const QAngle& current_angl
 }
 
 IMPLEMENT_SERVERCLASS_ST( CTEShowLine, DT_TEShowLine)
-	SendPropVector( SENDINFO(m_vecEnd), -1, SPROP_COORD),
+	SendPropVector( SENDINFO(m_vecEnd), -1, SPROP_COORD_MP),
 END_SEND_TABLE()
 
 
