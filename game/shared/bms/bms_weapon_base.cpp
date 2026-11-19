@@ -42,10 +42,6 @@ extern void *SendProxy_SendActiveLocalWeaponDataTable( const SendProp *pProp, co
 #endif
 
 #ifdef CLIENT_DLL
-// c_bms_player.cpp
-C_BasePlayer *GetLocalOrObservedOrChasedPlayer( void );
-bool IsLocalOrObservedPlayer( const C_BaseEntity *pEntity );
-
 ConVar cl_weapon_shellbrass_enable( "cl_weapon_shellbrass_enable", "1", FCVAR_ARCHIVE );
 ConVar cl_weapon_shellbrass_life( "cl_weapon_shellbrass_life", "1", FCVAR_ARCHIVE );
 ConVar cl_bobcycle( "cl_bobcycle", "0.05", FCVAR_ARCHIVE, "How much is the cycle incremented" );

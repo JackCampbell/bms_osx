@@ -10,3 +10,4 @@ ccl-npc-weapons-iclientmode-layout-reloadscheme.patch
 ccl-shared-movedata-jumpdata-ctor.patch
 ccl-shared-player-shared-client-guards.patch
 ccl-npc-weapons-baseentity-hasspawnflags-public.patch
+../ccl-npc-weapons/overlay/ccl-npc-weapons-tau-ctor-order.r1.patch
