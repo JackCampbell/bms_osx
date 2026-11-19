@@ -127,3 +127,4 @@ cbc1424315d14e6c4a24cea8bbd2464f7d5bc81a tier-particles-m128-write-no-hushassert
 e4a5cf2bc15461b243d922a5589327948d0c9728 tier-particles-interpolated-rendering.patch applied
 9c517a2e6b872d5f0eb77f8ca12104a46592264d tier-note-cvalidatablethread.md recorded-CHANGES-75
 7d10bef660b92c4f435c0cbc2bd1bc566301404d bms-client-rendergroup-deferred-lights.patch applied
+5ca06de0b1d45517f404f266d6b08863fa59e802 render-gpucsmdata-ctor.patch applied

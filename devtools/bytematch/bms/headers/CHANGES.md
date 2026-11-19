@@ -1438,6 +1438,14 @@ follows `RENDER_GROUP_OTHER`. Only client code uses the count
 `viewrender.cpp` loop). Requester's overlay measurement: viewrender.o +1,
 clientleafsystem.o +1, no losses; its `DrawDeferredLights` needs it.
 
+### 80. `GPU_GBCsmData_t` constructor
+
+bms-render-r2 933bd9c2 (`render-gpucsmdata-ctor`, blob 5ca06de0): the
+`CShaderAPIDx8` constructor (retail 0x47260, 3452 B; requester's 3406 without
+it) constructs its CSM GPU data member: two bools, four floats, an identity
+matrix, then eight floats. Elsewhere in our tree the struct only appears
+behind pointers (`SetGpuCsmData`, `GetGpuCsmData`), so no other code changes.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
