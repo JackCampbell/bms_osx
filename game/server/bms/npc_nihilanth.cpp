@@ -653,7 +653,21 @@ LINK_ENTITY_TO_CLASS( npc_nihilanth, CNPC_Nihilanth );
 LINK_ENTITY_TO_CLASS( info_nihilanth_summon, CInfoNihilanthSummon );
 
 //-----------------------------------------------------------------------------
-CNPC_Nihilanth::CNPC_Nihilanth()
+CNPC_Nihilanth::CNPC_Nihilanth() :
+	m_fSummonNextSpawnTime( 0.0f ),
+	m_fSummonTimeBetweenSpawns( 0.0f ),
+	m_nSummonPerSpawn( 0 ),
+	m_nSummonSpawnSteps( 0 ),
+	m_nSummonQueued( 0 ),
+	m_pPhysicsMotionController( NULL ),
+	m_bTelekinesisActive( false ),
+	m_fTelekinesisMinMass( 256.0f ),
+	m_flTelekinesisThrowImpulse( 2560.0f ),
+	m_flTelekinesisPhysicsDamageScale( 0.25f ),
+	m_flTelekinesisPhysicsDamageLimit( 50.0f ),
+	m_flNextPossibleHealingRequestTime( 0.0f ),
+	m_flLastHealingRequestTime( 0.0f ),
+	m_bIsXenShieldDestoyed( false )
 {
 	m_bHealing = false;
 	m_fHealTime = 0.0f;
@@ -672,10 +686,7 @@ CNPC_Nihilanth::CNPC_Nihilanth()
 
 	m_pLightL = NULL;
 	m_pLightR = NULL;
-	for ( int i = 0; i < 9; i++ )
-	{
-		m_arrBeamIndex[i] = -1;
-	}
+	memset( m_arrBeamIndex, -1, sizeof( m_arrBeamIndex ) );
 
 	m_bCanUseVortexShield = true;
 	m_bVortexSpawned = false;
