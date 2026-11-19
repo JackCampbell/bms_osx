@@ -30,7 +30,7 @@
 #include "particle_parse.h"
 #include "te_effect_dispatch.h"
 #include "beam_shared.h"
-
+#include "Sprite.h"
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -125,6 +125,7 @@ ConVar sk_xorteb_interrupt_disable_time( "sk_xorteb_interrupt_disable_time", "4.
 #define XORT_NODE_SEARCH_RADIUS	999999.0f
 
 extern bool IsPlayerHoldingItem( CBaseEntity *pEntity );
+extern bool BreakOrDropPlayerHeldItem( CBaseEntity *pBreaker, CBaseEntity *pHeld, CTakeDamageInfo *pInfo, float flDamage );
 
 enum XortState_t
 {
@@ -1610,6 +1611,102 @@ CAI_Hint *CNPC_XortEB::FindFearNode( float flRadius )
 
 void CNPC_XortEB::ZapBeam( void )
 {
+	m_bUnknown135c = false;
+	m_flNextZapTime = gpGlobals->curtime + sk_xorteb_zap_cooldown.GetFloat() * m_flDispelTimeScale;
+
+	Vector vecForward;
+	GetVectors( &vecForward, NULL, NULL );
+
+	Vector vecSrc = GetAbsOrigin() + GetViewOffset();
+	Vector vecAim;
+	vecAim = m_vShotDirection;
+
+	if ( GetEnemy() && FVisible( GetEnemy(), MASK_BLOCKLOS, NULL ) )
+	{
+		float flCone = sk_xorteb_zap_cone_2ndTest.GetFloat();
+		Vector vecShootDir = GetShootEnemyDir( vecSrc, GetEnemy()->IsPlayer() );
+		Vector2D vecShootDir2D = vecShootDir.AsVector2D();
+		Vector2DNormalize( vecShootDir2D );
+		if ( DotProduct2D( vecShootDir2D, BodyDirection2D().AsVector2D() ) >= flCone &&
+			 DotProduct2D( vecShootDir2D, vecAim.AsVector2D() ) >= flCone )
+		{
+			vecAim = vecShootDir;
+		}
+	}
+
+	Vector vecEnd = vecSrc + vecAim * InnateRange1MaxRange();
+
+	Ray_t ray;
+	ray.Init( vecSrc, vecEnd );
+	CBreakGlassFilter filter( ray, this, true );
+
+	trace_t tr;
+	UTIL_TraceHull( vecSrc, vecEnd, -Vector( 4, 4, 4 ), Vector( 4, 4, 4 ), MASK_SHOT, &filter, &tr );
+
+	EntityMessageBegin( this, true );
+		WRITE_BYTE( 1 );
+		WRITE_LONG( entindex() );
+		WRITE_VEC3COORD( tr.endpos );
+	MessageEnd();
+
+	CBaseEntity *pEntity = tr.m_pEnt;
+	if ( pEntity && m_takedamage )
+	{
+		float flDamage = sk_xorteb_dmg_zap.GetFloat();
+		if ( pEntity == UTIL_GetLocalPlayer() )
+		{
+			AddFearPoints( sk_xorteb_fp_damage_enemy_with_zap.GetFloat() );
+		}
+		else if ( FClassnameIs( pEntity, "npc_lav" ) )
+		{
+			flDamage = sk_xorteb_dmg_zap_lav.GetFloat();
+		}
+		else if ( FClassnameIs( pEntity, "npc_abrams" ) )
+		{
+			flDamage = sk_xorteb_dmg_zap_abrams.GetFloat();
+		}
+
+		CTakeDamageInfo dmgInfo( this, this, sk_xorteb_dmg_zap.GetFloat() * m_flDispelDamageScale, DMG_SHOCK );
+		dmgInfo.SetDamagePosition( tr.endpos );
+		dmgInfo.SetDamageForce( 5 * 100 * 12 * vecAim );
+
+		if ( !BreakOrDropPlayerHeldItem( this, pEntity, &dmgInfo, 0 ) )
+		{
+			if ( pEntity->IsPlayer() )
+			{
+				color32 green = { 0, 128, 0, 64 };
+				UTIL_ScreenFade( pEntity, green, 0.35f, 0.1f, FFADE_IN );
+
+				float flPunch = RandomInt( 5, 10 );
+				pEntity->ViewPunch( QAngle( vecAim.y * flPunch, vecAim.z * flPunch, vecAim.x * flPunch ) );
+			}
+			else if ( !pEntity->IsWorld() )
+			{
+				DispatchParticleEffect( "vortigaunt_zap", PATTACH_ABSORIGIN_FOLLOW, pEntity );
+			}
+
+			ClearMultiDamage();
+			pEntity->DispatchTraceAttack( dmgInfo, vecAim, &tr );
+			ApplyMultiDamage();
+		}
+	}
+
+	EmitSound( "NPC_Vortigaunt.ClawBeam" );
+
+	CSprite *pBlastSprite = CSprite::SpriteCreate( "sprites/vortring1.vmt", tr.endpos, true );
+	if ( pBlastSprite != NULL )
+	{
+		pBlastSprite->SetTransparency( kRenderTransAddFrameBlend, 255, 255, 255, 255, kRenderFxNone );
+		pBlastSprite->SetBrightness( 255 );
+		pBlastSprite->SetScale( random->RandomFloat( 1.0f, 1.5f ) );
+		pBlastSprite->AnimateAndDie( 45.0f );
+		pBlastSprite->EmitSound( "NPC_Vortigaunt.Explode" );
+	}
+
+	CPVSFilter filter2( tr.endpos );
+	te->GaussExplosion( filter2, 0.0f, tr.endpos, tr.plane.normal, 0 );
+
+	m_flNextAttack = gpGlobals->curtime + random->RandomFloat( 2.0f, 3.0f );
 }
 
 void CNPC_XortEB::DispelAttack( void )
