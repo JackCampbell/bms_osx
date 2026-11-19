@@ -96,7 +96,7 @@ public:
 	virtual const QAngle	&EyeAngles( void );
 	virtual bool			GetShadowCastDirection( Vector *pDirection, ShadowType_t shadowType ) const;
 	virtual void			BuildTransformations( CStudioHdr *pStudioHdr, Vector *pos, Quaternion q[], const matrix3x4_t &cameraTransform, int boneMask, CBoneBitList &boneComputed );
-	virtual C_BaseAnimating	*BecomeRagdollOnClient( void );
+	virtual C_BaseAnimating	*BecomeRagdollOnClient( const SClientRagdollParams &params );
 	virtual void			UpdateClientSideAnimation( void );
 	virtual void			UnknownVirtual318( void );
 	virtual bool			CreateMove( float flInputSampleTime, CUserCmd *pCmd );
@@ -205,7 +205,19 @@ inline C_BlackMesaPlayer *ToBlackMesaPlayer( C_BaseEntity *pEntity )
 	return static_cast< C_BlackMesaPlayer * >( pEntity );
 }
 
-C_BlackMesaPlayer *GetLocalBlackMesaPlayer( void );
+inline C_BlackMesaPlayer *ToBlackMesaPlayer( C_BaseCombatCharacter *pCharacter )
+{
+	if ( !pCharacter || !pCharacter->IsPlayer() )
+		return NULL;
+
+	return static_cast< C_BlackMesaPlayer * >( pCharacter );
+}
+
+inline C_BlackMesaPlayer *ToBlackMesaPlayer( C_BasePlayer *pPlayer )
+{
+	return static_cast< C_BlackMesaPlayer * >( pPlayer );
+}
+
 // The local player, or the player it is spectating in first person.
 C_BasePlayer *GetLocalOrObservedPlayer( void );
 // The local player, or the player it is spectating in first person or chase mode.

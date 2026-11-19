@@ -106,14 +106,63 @@ int CBlackMesaBaseGrenade::OnTakeDamage( const CTakeDamageInfo &info )
 	return BaseClass::OnTakeDamage( newInfo );
 }
 
+#else
+
+BEGIN_DATADESC( C_BlackMesaBaseGrenade )
+END_DATADESC()
+
+IMPLEMENT_CLIENTCLASS( C_BlackMesaBaseGrenade, DT_BlackMesaBaseGrenade, CBlackMesaBaseGrenade )
+
+BEGIN_RECV_TABLE( C_BlackMesaBaseGrenade, DT_BlackMesaBaseGrenade )
+	RecvPropVector( RECVINFO_NAME( m_vecNetworkOrigin, m_vecOrigin ) ),
+	RecvPropQAngles( RECVINFO_NAME( m_angNetworkAngles, m_angRotation ) ),
+	RecvPropVector( RECVINFO( m_vecVelocity ), 0, RecvProxy_LocalVelocity ),
+	RecvPropVector( RECVINFO( m_vInitialVelocity ) ),
+END_RECV_TABLE()
+
+BEGIN_PREDICTION_DATA( C_BlackMesaBaseGrenade )
+END_PREDICTION_DATA()
+
+#endif // !CLIENT_DLL
+#line 109
 CBlackMesaBaseGrenade::CBlackMesaBaseGrenade()
 {
+#ifndef CLIENT_DLL
+#line 111
 	m_bInSolid = false;
 	m_flCoefficientOfRestitution = 0.2f;
+#endif
+#line 113
 	SetSimulatedEveryTick( true );
 	m_vInitialVelocity.Init();
 }
 
+#ifdef CLIENT_DLL
+
+void C_BlackMesaBaseGrenade::OnDataChanged( DataUpdateType_t updateType )
+{
+	BaseClass::OnDataChanged( updateType );
+
+	if ( updateType == DATA_UPDATE_CREATED )
+	{
+		// Now stick our initial velocity into the interpolation history 
+		CInterpolatedVar< Vector > &interpolator = GetOriginInterpolator();
+
+		interpolator.ClearHistory();
+		float changeTime = GetLastChangeTime( LATCH_SIMULATION_VAR );
+
+		// Add a sample 1 second back.
+		Vector vCurOrigin = GetLocalOrigin() - m_vInitialVelocity;
+		interpolator.AddToHead( changeTime - 1.0, &vCurOrigin, false );
+
+		// Add the current sample.
+		vCurOrigin = GetLocalOrigin();
+		interpolator.AddToHead( changeTime, &vCurOrigin, false );
+	}
+}
+
+#else
+#line 117
 void CBlackMesaBaseGrenade::Spawn( void )
 {
 	BaseClass::Spawn();

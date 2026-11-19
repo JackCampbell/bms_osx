@@ -6,26 +6,16 @@
 
 #include "cbase.h"
 #include "GameUI/IGameConsole.h"
+#include "bms_proxyui.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-// Black Mesa UI singleton (client link slot 278); only what this file uses.
-class CBMSGameUI
+class ProxyGameConsole : public IGameConsole
 {
 public:
-	void ShowConsole();
-	void HideConsole();
-	void ClearConsole();
-};
-
-extern CBMSGameUI *BMSGameUI();
-
-class CGameConsole : public IGameConsole
-{
-public:
-	CGameConsole();
-	virtual ~CGameConsole();
+	ProxyGameConsole();
+	virtual ~ProxyGameConsole();
 
 	virtual void Activate();
 	virtual void Initialize() {}
@@ -37,50 +27,50 @@ public:
 private:
 	struct ConsoleState_t
 	{
-		ConsoleState_t( CGameConsole *pOwner );
+		ConsoleState_t( ProxyGameConsole *pOwner );
 
 		bool			m_bVisible;
-		CGameConsole	*m_pOwner;
+		ProxyGameConsole	*m_pOwner;
 	};
 
 	ConsoleState_t *m_pState;
 };
 
-static CGameConsole g_GameConsole;
-EXPOSE_SINGLE_INTERFACE_GLOBALVAR( CGameConsole, IGameConsole, GAMECONSOLE_INTERFACE_VERSION, g_GameConsole );
+static ProxyGameConsole g_GameConsole;
+EXPOSE_SINGLE_INTERFACE_GLOBALVAR( ProxyGameConsole, IGameConsole, GAMECONSOLE_INTERFACE_VERSION, g_GameConsole );
 
-CGameConsole::~CGameConsole()
+ProxyGameConsole::~ProxyGameConsole()
 {
 	delete m_pState;
 }
 
-void CGameConsole::Activate()
+void ProxyGameConsole::Activate()
 {
 	BMSGameUI()->ShowConsole();
 	m_pState->m_bVisible = true;
 }
 
-void CGameConsole::Hide()
+void ProxyGameConsole::Hide()
 {
 	BMSGameUI()->HideConsole();
 	m_pState->m_bVisible = false;
 }
 
-void CGameConsole::Clear()
+void ProxyGameConsole::Clear()
 {
 	BMSGameUI()->ClearConsole();
 }
 
-CGameConsole &GameConsole()
+ProxyGameConsole &GameConsole()
 {
 	return g_GameConsole;
 }
 
-CGameConsole::ConsoleState_t::ConsoleState_t( CGameConsole *pOwner ) : m_bVisible( false ), m_pOwner( pOwner )
+ProxyGameConsole::ConsoleState_t::ConsoleState_t( ProxyGameConsole *pOwner ) : m_bVisible( false ), m_pOwner( pOwner )
 {
 }
 
-CGameConsole::CGameConsole()
+ProxyGameConsole::ProxyGameConsole()
 {
 	m_pState = new ConsoleState_t( this );
 }
