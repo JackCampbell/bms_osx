@@ -516,13 +516,13 @@ void C_NewLightPoint::UpdateVisibility()
 int C_NewLightPoint::DrawModel( int flags )
 {
 	m_Light.m_bDrawnThisFrame = true;
-	for ( int i = 0; i < 6; i++ )
+	newLightShadowFace_t *pFace = m_Light.m_Faces;
+	for ( int i = 0; i < 6; i++, pFace++ )
 	{
-		newLightShadowFace_t &face = m_Light.m_Faces[i];
-		if ( face.m_nShadowType > 0 && ( face.m_nShadowType != 1 || !face.m_bRendered ) )
+		if ( pFace->m_nShadowType > 0 && ( pFace->m_nShadowType != 1 || !pFace->m_bRendered ) )
 		{
-			face.m_nUpdateCount++;
-			face.m_bNeedsUpdate = true;
+			pFace->m_nUpdateCount++;
+			pFace->m_bNeedsUpdate = true;
 		}
 	}
 	return 0;
@@ -644,6 +644,40 @@ void C_NewLightSpot::ClientThink( void )
 	}
 
 	BaseClass::ClientThink();
+}
+
+void C_NewLightSpot::SetupCookieTexture( void )
+{
+	m_Light.m_nUnknown60 = m_tLightType;
+
+	int nShadowType = m_bHasShadow ? m_tLightType + 1 : 0;
+	if ( nr_debug_force_dynamic_on_all_stationary_lights.GetBool() && nShadowType == 2 )
+	{
+		m_tLightType = 2;
+		nShadowType = 3;
+	}
+
+	newLightShadowFace_t &face = m_Light.m_Face;
+	face.m_nShadowType = nShadowType;
+	face.m_nShadowRes = nr_debug_force_shadowmap_res.GetInt() < 0 ? m_tShadowLod : nr_debug_force_shadowmap_res.GetInt();
+	face.m_bFlags[0] = m_bSRO_Brush;
+	face.m_flParams[1] = m_fDepthBias;
+	face.m_bFlags[1] = m_bSRO_StaticProp;
+	face.m_flParams[2] = m_fSlopeDepthBias;
+	face.m_bFlags[2] = m_bSRO_DynProps;
+	face.m_flParams[3] = m_fNormalBias;
+	face.m_bFlags[3] = m_bSRO_Trans;
+	face.m_flParams[4] = m_fNearZ;
+	face.m_flShadowRadius = m_fShadowRadius;
+
+	m_Light.m_bHasCookie = bTexLight;
+	if ( bTexLight && !m_Light.m_CookieTexture.IsValid() )
+	{
+		int nFlags = TEXTUREFLAGS_ANISOTROPIC;
+		if ( !bTexCookieScrollMode )
+			nFlags |= TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT;
+		m_Light.m_CookieTexture.Init( materials->FindTexture( texName, TEXTURE_GROUP_CLIENT_EFFECTS, true, nFlags ) );
+	}
 }
 
 void C_NewLightSpot::UpdateLight( void )
