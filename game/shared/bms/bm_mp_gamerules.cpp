@@ -20,6 +20,10 @@
 #include "hltvdirector.h"
 #include "viewport_panel_names.h"
 #endif
+#ifdef CLIENT_DLL
+#include "bm_mp_gamerules.h"
+#include "igameresources.h"
+#endif
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 #ifndef CLIENT_DLL
@@ -855,3 +859,191 @@ bool CBM_MP_Coop_GameRules::IsCoOp( void )
 	return true;
 }
 #endif // !CLIENT_DLL
+
+#ifdef CLIENT_DLL
+extern bool BlackMesaGlobalShouldCollide( int collisionGroup0, int collisionGroup1 );
+extern ConVar mp_timelimit;
+
+ConVar bm_multiplayer_fall_protection( "bm_multiplayer_fall_protection", "1.5", FCVAR_GAMEDLL|FCVAR_REPLICATED );
+
+REGISTER_GAMERULES_CLASS( CBM_MP_GameRules );
+
+float CBM_MP_GameRules::CalcMaxSafeFallSpeed( void )
+{
+	if ( bm_multiplayer_fall_protection.GetFloat() > 0.0f )
+		return bm_multiplayer_fall_protection.GetFloat() * PLAYER_MAX_SAFE_FALL_SPEED;
+
+	return 0.0f;
+}
+
+bool CBM_MP_GameRules::IsConnectedUserInfoChangeAllowed( CBasePlayer *pPlayer )
+{
+	return true;
+}
+
+BEGIN_NETWORK_TABLE_NOBASE( CBM_MP_GameRules, DT_BM_MP_GameRules )
+	RecvPropDataTable( RECVINFO_DT( m_StateWarmup ), 0, &REFERENCE_RECV_TABLE( DT_BM_GameRulesStateWarmup ) ),
+	RecvPropDataTable( RECVINFO_DT( m_StateRound ), 0, &REFERENCE_RECV_TABLE( DT_BM_GameRulesStateRound ) ),
+	RecvPropDataTable( RECVINFO_DT( m_StateIntermission ), 0, &REFERENCE_RECV_TABLE( DT_BM_GameRulesStateIntermission ) ),
+	RecvPropInt( RECVINFO( m_nCurrentStateId ) ),
+	RecvPropInt( RECVINFO( m_nFragLimit ) ),
+	RecvPropBool( RECVINFO( m_bSwapTeamsOnNewRound ) ),
+END_NETWORK_TABLE()
+
+IMPLEMENT_NETWORKCLASS_ALIASED( BM_MP_GameRulesProxy, DT_BM_MP_GameRulesProxy )
+
+void RecvProxy_BM_MP_GameRules( const RecvProp *pProp, void **pOut, void *pData, int objectID )
+{
+	CBM_MP_GameRules *pRules = BlackMesaMPGameRules();
+	Assert( pRules );
+	*pOut = pRules;
+}
+
+bool CBM_MP_GameRules::ShouldCollide( int collisionGroup0, int collisionGroup1 )
+{
+	return BlackMesaGlobalShouldCollide( collisionGroup0, collisionGroup1 );
+}
+
+LINK_ENTITY_TO_CLASS( blackmesa_mp_gamerules, CBM_MP_GameRulesProxy );
+
+BEGIN_RECV_TABLE( CBM_MP_GameRulesProxy, DT_BM_MP_GameRulesProxy )
+	RecvPropDataTable( "blackmesa_mp_gamerules_data", 0, 0, &REFERENCE_RECV_TABLE( DT_BM_MP_GameRules ), RecvProxy_BM_MP_GameRules ),
+END_RECV_TABLE()
+
+void CBM_MP_GameRules::ModifySentChat( char *pBuf, int iBufSize )
+{
+	char *pQuote = strchr( pBuf, '"' );
+	if ( !pQuote )
+		return;
+
+	int nLength = ( pBuf + strlen( pBuf ) ) - pQuote;
+	int nRemoved = 0;
+	for ( int i = 0; i < nLength; i++ )
+	{
+		if ( pQuote[i] == ';' )
+		{
+			nRemoved++;
+			continue;
+		}
+
+		pQuote[i - nRemoved] = pQuote[i];
+	}
+
+	pBuf[nLength - nRemoved] = '\0';
+}
+
+CBM_MP_GameRules::~CBM_MP_GameRules()
+{
+}
+
+EBM_MP_GameRulesStates CBM_MP_GameRules::GetCurrentState( void ) const
+{
+	return (EBM_MP_GameRulesStates)m_nCurrentStateId.Get();
+}
+
+CBM_GameRulesStateBase *CBM_MP_GameRules::GetState( EBM_MP_GameRulesStates state ) const
+{
+	switch ( state )
+	{
+	case BM_MP_STATE_WARMUP:
+		return const_cast< NetworkVar_m_StateWarmup * >( &m_StateWarmup );
+	case BM_MP_STATE_ROUND:
+		return const_cast< NetworkVar_m_StateRound * >( &m_StateRound );
+	case BM_MP_STATE_INTERMISSION:
+		return const_cast< NetworkVar_m_StateIntermission * >( &m_StateIntermission );
+	default:
+		return NULL;
+	}
+}
+
+float CBM_MP_GameRules::GetTimeRemainingForCurrentState( void ) const
+{
+	if ( m_nCurrentStateId == BM_MP_STATE_ROUND )
+	{
+		if ( !IsGameUnderTimeLimit() )
+			return 999.0f;
+	}
+
+	CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
+	if ( !pState )
+		return 0.0f;
+
+	return pState->GetRemainingTime();
+}
+
+bool CBM_MP_GameRules::IsInIntermission( void ) const
+{
+	CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
+	if ( !pState )
+		return true;
+
+	return pState->IsInIntermission();
+}
+
+bool CBM_MP_GameRules::IsStartingNewRound( void ) const
+{
+	CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
+	if ( !pState )
+		return false;
+
+	return pState->GetNextState() == BM_MP_STATE_ROUND;
+}
+
+bool CBM_MP_GameRules::IsGameUnderTimeLimit( void ) const
+{
+	return mp_timelimit.GetFloat() > FLT_EPSILON;
+}
+
+bool CBM_MP_GameRules::IsSwappingTeams( void ) const
+{
+	return m_bSwapTeamsOnNewRound;
+}
+
+CBM_MP_GameRules::CBM_MP_GameRules()
+{
+	m_nCurrentStateId = BM_MP_STATE_NONE;
+
+	int nNextState = BM_MP_STATE_ROUND;
+	m_StateWarmup.SetNextState( nNextState );
+	nNextState = BM_MP_STATE_INTERMISSION;
+	m_StateRound.SetNextState( nNextState );
+	nNextState = BM_MP_STATE_NONE;
+	m_StateIntermission.SetNextState( nNextState );
+
+	m_bSwapTeamsOnNewRound = false;
+}
+
+void CBM_MP_GameRules::GetPlayerPlacements( PlayerPlacements_t &placements )
+{
+	IGameResources *pResources = GameResources();
+
+	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
+	{
+		playerPlacementScore_t score;
+		score.m_iScore = pResources->GetPlayerScore( i );
+		score.m_iPlayerIndex = i;
+		score.m_bTied = false;
+		placements.Insert( score );
+	}
+
+	if ( !placements.Count() )
+		return;
+
+	placements[0].m_iPlacement = 0;
+
+	int iPlacement = 0;
+	for ( int i = 1; i < placements.Count(); i++ )
+	{
+		if ( placements[i].m_iScore == placements[i - 1].m_iScore )
+		{
+			placements[i].m_iPlacement = iPlacement;
+			placements[i].m_bTied = true;
+			placements[i - 1].m_bTied = true;
+		}
+		else
+		{
+			placements[i].m_iPlacement = ++iPlacement;
+		}
+	}
+}
+#endif // CLIENT_DLL
