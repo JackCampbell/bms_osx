@@ -492,9 +492,10 @@ void CNihiBallz::MyThink( void )
 				{
 					DevMsg( "ShockWAVE Damaged Player \n" );
 				}
-				pList[i]->TakeDamage( CTakeDamageInfo( GetOwnerEntity(), GetOwnerEntity(), myParams.m_fExplosionDmg, DMG_BURN ) );
+				CBaseEntity *pOwner = GetOwnerEntity();
+				pList[i]->TakeDamage( CTakeDamageInfo( pOwner, pOwner, myParams.m_fExplosionDmg, DMG_BURN ) );
 				VectorNormalize( vecDelta );
-				pList[i]->ApplyAbsVelocityImpulse( vecDelta.Normalized() * sk_nihi_shockwave_wave_force.GetFloat() );
+				pList[i]->ApplyAbsVelocityImpulse( sk_nihi_shockwave_wave_force.GetFloat() * vecDelta.Normalized() );
 			}
 		}
 		break;
@@ -598,7 +599,9 @@ void CNihiBallz::MyThink( void )
 				if ( !GetOwnerEntity()->IsAlive() )
 					return;
 
-				if ( GetAbsOrigin().DistTo( myParams.m_pTarget->GetAbsOrigin() ) < myParams.m_fDOTDamageRadius )
+				Vector vecTarget = myParams.m_pTarget->GetAbsOrigin();
+				Vector vecDelta = GetAbsOrigin() - vecTarget;
+				if ( sqrtf( DotProduct( vecDelta, vecDelta ) ) < myParams.m_fDOTDamageRadius )
 				{
 					myParams.m_pTarget->TakeDamage( CTakeDamageInfo( this, this, myParams.m_fDOTDamage, DMG_BURN ) );
 				}
