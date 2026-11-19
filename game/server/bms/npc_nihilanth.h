@@ -133,7 +133,7 @@ struct NIHIParams_t
 		case NIHI_WT_SHOCKWAVE:
 			arrAtksBlocked[NIHI_WT_MORTAR] += flDelta;
 			arrAtksBlocked[NIHI_WT_SHOCKWAVE] += flDelta;
-			break;
+			return;
 		case NIHI_WT_SUMMON:
 			arrAtksBlocked[NIHI_WT_SUMMON] += flDelta;
 			break;
@@ -144,7 +144,7 @@ struct NIHIParams_t
 		case NIHI_WT_TELEPROPS:
 			arrAtksBlocked[NIHI_WT_TELEKINESIS] += flDelta;
 			arrAtksBlocked[NIHI_WT_TELEPROPS] += flDelta;
-			break;
+			return;
 		case NIHI_WT_BARRIERS:
 			arrAtksBlocked[NIHI_WT_BARRIERS] += flDelta;
 			break;
