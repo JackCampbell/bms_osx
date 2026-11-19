@@ -21,8 +21,7 @@
 
 using namespace vgui;
 
-// TU 210 (bms-ccl-shared) and TU 30 (bms_player_shared.cpp)
-extern C_BlackMesaPlayer *GetLocalBlackMesaPlayer();
+// TU 30 (bms_player_shared.cpp)
 extern void BmsPlayer_GetTeamColor( C_BlackMesaPlayer *pPlayer, Color &clrTeam );
 
 ConVar hud_item_bright_time( "hud_item_bright_time", "1", FCVAR_DEVELOPMENTONLY );
@@ -67,7 +66,7 @@ public:
 
 		if ( g_pGameRules && g_pGameRules->IsTeamplay() )
 		{
-			C_BlackMesaPlayer *pPlayer = GetLocalBlackMesaPlayer();
+			C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
 			Color clrTeam;
 			if ( pPlayer )
 			{
