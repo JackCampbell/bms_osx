@@ -411,7 +411,7 @@ void CAI_RappelBehavior::CreateZipline()
 	{
 		int attachment = GetOuter()->LookupAttachment( "zipline" );
 
-		if( attachment > 0 )
+		if( attachment != -1 )
 		{
 			CBeam *pBeam;
 			pBeam = CBeam::BeamCreate( "cable/cable.vmt", 1 );
@@ -420,7 +420,17 @@ void CAI_RappelBehavior::CreateZipline()
 			pBeam->SetEndWidth( 0.3 );
 
 			CAI_BaseNPC *pNPC = GetOuter();
-			pBeam->PointEntInit( pNPC->GetAbsOrigin() + Vector( 0, 0, 80 ), pNPC );
+			CAI_BaseNPC *pOwner = dynamic_cast< CAI_BaseNPC * >( pNPC->GetOwnerEntity() );
+			if ( pOwner && m_iOwnerAttachment >= 0 )
+			{
+				pBeam->EntsInit( pOwner, pNPC );
+				pBeam->SetStartAttachment( m_iOwnerAttachment );
+				pOwner->GetAttachment( m_iOwnerAttachment, m_vecRopeAnchor );
+			}
+			else
+			{
+				pBeam->PointEntInit( pNPC->GetAbsOrigin() + Vector( 0, 0, 80 ), pNPC );
+			}
 
 			pBeam->SetEndAttachment( attachment );
 
