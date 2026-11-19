@@ -43,8 +43,12 @@ public:
 	virtual int MoveJumpExecute();
 	virtual AIMoveResult_t MoveJumpStop();
 
+	void ReCloak( float flTime, bool bDecloak );
+
 private:
 };
+
+extern ConVar skill;
 
 static int AE_MELEE_ATTACK_HIGH;
 static int AE_MELEE_ATTACK_LOW;
@@ -122,7 +126,7 @@ private:
 	CAI_StandoffBehavior	m_StandoffBehavior;	// 0x10b0
 	bool	m_bFireRight;	// 0x117c
 	char	m_pad_117d[3];
-	EHANDLE	m_pSecondWeapon;	// 0x1180
+	CHandle<CBaseAnimating>	m_pSecondWeapon;	// 0x1180
 	float	m_flFlipTime;	// 0x1184
 	Vector	m_vFlipSpot;	// 0x1188
 	Vector	m_vFlipVelocity;	// 0x1194
@@ -145,6 +149,19 @@ int CAI_AssassinMotor::MoveJumpExecute()
 AIMoveResult_t CAI_AssassinMotor::MoveJumpStop()
 {
 	return BaseClass::MoveJumpStop();
+}
+
+void CAI_AssassinMotor::ReCloak( float flTime, bool bDecloak )
+{
+	CBaseEntity *pOuter = GetOuter();
+
+	if ( flTime > 0 && ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() >= 3 ) )
+	{
+		EntityMessageBegin( pOuter, true );
+			WRITE_BYTE( bDecloak );
+			WRITE_FLOAT( flTime );
+		MessageEnd();
+	}
 }
 
 void CNPC_Human_Assassin::Spawn()
@@ -203,7 +220,10 @@ void CNPC_Human_Assassin::HandleAnimEvent( animevent_t* a0 )
 
 Vector CNPC_Human_Assassin::Weapon_ShootPosition()
 {
-	return BaseClass::Weapon_ShootPosition();
+	Vector vecShootPos;
+	vecShootPos.Zero();
+	GetAttachment( m_bFireRight ? "anim_attachment_RH" : "anim_attachment_LH", vecShootPos );
+	return vecShootPos;
 }
 
 int CNPC_Human_Assassin::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
@@ -213,6 +233,18 @@ int CNPC_Human_Assassin::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
 
 void CNPC_Human_Assassin::DoMuzzleFlash()
 {
+	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
+	if ( pWeapon && m_pSecondWeapon )
+	{
+		pWeapon->WeaponSound( SPECIAL1 );
+
+		if ( m_bFireRight )
+			pWeapon->DoMuzzleFlash();
+		else
+			m_pSecondWeapon->DoMuzzleFlash();
+		return;
+	}
+
 	BaseClass::DoMuzzleFlash();
 }
 
@@ -342,9 +374,13 @@ bool CNPC_Human_Assassin::ShouldPlayIdleSound()
 	return false;
 }
 
-bool CNPC_Human_Assassin::IsJumpLegal( Vector const& a0, Vector const& a1, Vector const& a2 ) const
+bool CNPC_Human_Assassin::IsJumpLegal( const Vector &startPos, const Vector &apex, const Vector &endPos ) const
 {
-	return BaseClass::IsJumpLegal( a0, a1, a2 );
+	const float MAX_JUMP_RISE = sk_human_assassin_jump_rise.GetFloat();
+	const float MAX_JUMP_DISTANCE = sk_human_assassin_jump_distance.GetFloat();
+	const float MAX_JUMP_DROP = sk_human_assassin_jump_drop.GetFloat();
+
+	return BaseClass::IsJumpLegal( startPos, apex, endPos, MAX_JUMP_RISE, MAX_JUMP_DROP, MAX_JUMP_DISTANCE );
 }
 
 float CNPC_Human_Assassin::GetMaxJumpSpeed() const
@@ -359,12 +395,23 @@ float CNPC_Human_Assassin::GetJumpGravity() const
 
 void CNPC_Human_Assassin::OnRangeAttack1()
 {
+	float flDecloakTime = sk_human_assassin_decloak_shoot.GetFloat();
+	if ( flDecloakTime > 0 && ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() >= 3 ) )
+	{
+		EntityMessageBegin( this, true );
+			WRITE_BYTE( 1 );
+			WRITE_FLOAT( flDecloakTime );
+		MessageEnd();
+	}
+
 	BaseClass::OnRangeAttack1();
 }
 
 void CNPC_Human_Assassin::OnUpdateShotRegulator()
 {
-	BaseClass::OnUpdateShotRegulator();
+	GetShotRegulator()->SetBurstInterval( sk_human_assassin_pistol_burstinterval.GetFloat(), sk_human_assassin_pistol_burstinterval.GetFloat() );
+	GetShotRegulator()->SetBurstShotCountRange( sk_human_assassin_pistol_burstcount.GetFloat(), sk_human_assassin_pistol_burstcount.GetFloat() );
+	GetShotRegulator()->SetRestInterval( sk_human_assassin_pistol_restinterval.GetFloat(), sk_human_assassin_pistol_restinterval.GetFloat() );
 }
 
 int CNPC_Human_Assassin::MeleeAttack1Conditions( float flDot, float flDist )
