@@ -67,7 +67,7 @@ public:
 	virtual void Event_Killed( CTakeDamageInfo const& a0 );
 	virtual void StopLoopingSounds();
 	virtual void MakeTracer( Vector const& a0, CGameTrace const& a1, int a2 );
-	virtual bool FVisible( CBaseEntity* a0, int a1, CBaseEntity** a2 );
+	virtual bool FVisible( CBaseEntity *pEntity, int traceMask = MASK_BLOCKLOS, CBaseEntity **ppBlocker = NULL );
 	virtual void PopulatePoseParameters();
 	virtual int OnTakeDamage_Alive( CTakeDamageInfo const& a0 );
 	virtual Vector GetAttackSpread( CBaseCombatWeapon* a0, CBaseEntity* a1 );
@@ -287,9 +287,31 @@ void CNPC_Apache::MakeTracer( Vector const& a0, CGameTrace const& a1, int a2 )
 	BaseClass::MakeTracer( a0, a1, a2 );
 }
 
-bool CNPC_Apache::FVisible( CBaseEntity* a0, int a1, CBaseEntity** a2 )
+bool CNPC_Apache::FVisible( CBaseEntity *pEntity, int traceMask, CBaseEntity **ppBlocker )
 {
-	return BaseClass::FVisible( a0, a1, a2 );
+	bool bVisible = false;
+	if ( !( pEntity->GetFlags() & FL_NOTARGET ) )
+	{
+		CTraceFilterChopper chopperFilter( this, COLLISION_GROUP_NONE );
+
+		trace_t tr;
+		UTIL_TraceLine( GetAbsOrigin(), pEntity->EyePosition(), traceMask, &chopperFilter, &tr );
+		if ( tr.fraction == 1.0f || tr.m_pEnt == pEntity )
+		{
+			bVisible = true;
+		}
+		else if ( ppBlocker )
+		{
+			*ppBlocker = tr.m_pEnt;
+		}
+	}
+
+	if ( bVisible )
+		ClearCondition( COND_ENEMY_OCCLUDED );
+	else
+		SetCondition( COND_ENEMY_OCCLUDED );
+
+	return bVisible || m_bOmniscient;
 }
 
 void CNPC_Apache::PopulatePoseParameters()
@@ -366,9 +388,47 @@ bool CNPC_Apache::FValidateHintType( CAI_Hint *pHint )
 	return BaseClass::FValidateHintType( pHint ) | bValid;
 }
 
-Vector CNPC_Apache::GetActualShootPosition( Vector const& a0 )
+Vector CNPC_Apache::GetActualShootPosition( const Vector &shootOrigin )
 {
-	return BaseClass::GetActualShootPosition( a0 );
+	if ( !GetEnemy() || ( HasCondition( COND_SEE_ENEMY ) && !HasCondition( COND_ENEMY_OCCLUDED ) && FVisible( GetEnemy() ) ) )
+		return BaseClass::GetActualShootPosition( shootOrigin );
+
+	if ( !GetTarget() || !GetTarget()->IsPlayer() )
+		return GetEnemyLKP();
+
+	CAI_Hint *pHint = dynamic_cast< CAI_Hint * >( GetTarget() );
+	CBaseEntity *pEnemy;
+	if ( !pHint || pHint->IsDisabled() )
+	{
+		pEnemy = GetEnemy();
+		if ( pEnemy && pEnemy->IsPlayer() )
+		{
+			CHintCriteria hintCriteria;
+			hintCriteria.SetGroup( GetHintGroup() );
+			hintCriteria.SetHintType( 1200 );
+			hintCriteria.SetFlag( bits_HINT_NODE_NEAREST );
+			hintCriteria.AddIncludePosition( GetEnemy()->GetAbsOrigin(), 512 );
+			pHint = CAI_HintManager::FindHint( NULL, GetEnemy()->GetAbsOrigin(), hintCriteria );
+		}
+		else
+		{
+			pHint = NULL;
+		}
+	}
+	else
+	{
+		pEnemy = GetEnemy();
+	}
+
+	if ( pHint && pEnemy )
+	{
+		Vector vecToEnemy = pEnemy->GetAbsOrigin() - pHint->GetAbsOrigin();
+	}
+
+	if ( !GetTarget()->IsPlayer() )
+		return GetTarget()->GetAbsOrigin();
+
+	return GetEnemyLKP();
 }
 
 CBaseEntity *CNPC_Apache::FindTrackBlocker( const Vector &vecViewPoint, const Vector &vecTargetPos )
@@ -386,9 +446,10 @@ bool CNPC_Apache::ShouldUseFixedPatrolLogic()
 	return true;
 }
 
-void CNPC_Apache::ComputeLinearAcceleration( Vector& a0 )
+void CNPC_Apache::ComputeLinearAcceleration( Vector &vecAccel )
 {
-	BaseClass::ComputeLinearAcceleration( a0 );
+	BaseClass::ComputeLinearAcceleration( vecAccel );
+	m_vLinearAcceleration = vecAccel;
 }
 
 void CNPC_Apache::GetAngleLimits( float& a0, float& a1, float& a2 )
