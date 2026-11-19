@@ -667,12 +667,11 @@ CBlackMesaBaseWeapon::CBlackMesaBaseWeapon()
 	m_bReleasedAttack2Button = false;
 	m_bHoldingAttack1Button = false;
 	m_bHoldingAttack2Button = false;
-#ifndef CLIENT_DLL
-	m_bIsLowered = false;
-#endif
+#ifdef CLIENT_DLL
 	m_iMuzzleAttachment = -1;
-#ifndef CLIENT_DLL
+#else
 	m_bFirstDeploy = true;
+	m_bIsLowered = false;
 #endif
 #ifdef CLIENT_DLL
 	m_MuzzleLightColor.SetRawColor( 0 );
@@ -987,7 +986,7 @@ bool CBlackMesaBaseWeapon::Reload( void )
 	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
 	if ( pPlayer )
 	{
-		pPlayer->DoAnimationEvent( PLAYERANIMEVENT_RELOAD );
+		pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
 	}
 
 	WeaponSound( RELOAD );

@@ -14,6 +14,9 @@
 #ifndef CLIENT_DLL
 #include "bms_player.h"
 #endif
+#ifdef CLIENT_DLL
+#include "c_bms_player.h"
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -90,6 +93,7 @@ public:
 		return bRet;
 	}
 
+#ifndef CLIENT_DLL
 	virtual void	Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
 	{
 		switch ( pEvent->Event() )
@@ -112,6 +116,7 @@ public:
 			break;
 		}
 	}
+#endif
 
 	void			RegenAmmo( void )
 	{
@@ -124,7 +129,9 @@ public:
 				{
 					if ( m_flRegenAmmoTimer < gpGlobals->curtime )
 					{
+#ifndef CLIENT_DLL
 						pPlayer->GiveAmmo( 1, GetPrimaryAmmoType(), true );
+#endif
 						m_flRegenAmmoTimer = gpGlobals->curtime + sk_weapon_hivehand_plr_regen_tick.GetFloat();
 					}
 				}
@@ -201,7 +208,9 @@ acttable_t	CWeapon_HiveHand::m_acttable[] =
 IMPLEMENT_ACTTABLE( CWeapon_HiveHand );
 
 BEGIN_DATADESC( CWeapon_HiveHand )
+#ifndef CLIENT_DLL
 	DEFINE_THINKFUNC( RegenAmmoThink ),
+#endif
 	DEFINE_FIELD( m_iPhase, FIELD_INTEGER ),
 	DEFINE_FIELD( m_flRegenAmmoTimer, FIELD_TIME ),
 END_DATADESC()

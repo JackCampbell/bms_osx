@@ -22,22 +22,24 @@
 #include "gamerules.h"
 #include "soundenvelope.h"
 #include "ai_speech.h"
+#include "bm_mp_teamplay_gamerules.h"
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
-#ifndef CLIENT_DLL
 
 ConVar sv_speed_sprint( "sv_speed_sprint", "320", FCVAR_NOTIFY|FCVAR_REPLICATED, "", true, 0.0f, true, 320.0f );
 ConVar sv_speed_run( "sv_speed_run", "190", FCVAR_NOTIFY|FCVAR_REPLICATED, "", true, 0.0f, true, 320.0f );
 ConVar sv_speed_walk( "sv_speed_walk", "90", FCVAR_NOTIFY|FCVAR_REPLICATED, "", true, 0.0f, true, 190.0f );
 ConVar sv_speed_mp( "sv_speed_mp", "320", FCVAR_NOTIFY|FCVAR_REPLICATED, "", true, 0.0f, true, 320.0f );
 ConVar sv_speed_crouch_crop( "sv_speed_crouch_crop", "0.333333333333", FCVAR_NOTIFY|FCVAR_REPLICATED, "", true, 0.0f, true, 1.0f );
+
+#ifndef CLIENT_DLL
 ConVar sv_max_lift_size( "bm_sv_max_lift_size", "128", FCVAR_DEVELOPMENTONLY|FCVAR_CHEAT );
 ConVar sv_max_lift_mass( "bm_max_lift_mass", "85", FCVAR_DEVELOPMENTONLY|FCVAR_CHEAT );
 
 extern ConVar bm_avoidteammates;
+extern ConVar sv_always_run;
 extern ConVar sv_rollspeed;
 
 extern void *SendProxy_SendNonLocalDataTable( const SendProp *pProp, const void *pStruct, const void *pVarData, CSendProxyRecipients *pRecipients, int objectID );
@@ -439,6 +441,8 @@ CBlackMesaViewModel *CBlackMesaPlayer::GetBlackMesaViewModel( int iViewModel )
 	return NULL;
 }
 
+#endif // !CLIENT_DLL
+
 bool CBlackMesaPlayer::IsWeaponLowered( void ) const
 {
 	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
@@ -457,10 +461,43 @@ CBlackMesaBaseWeapon *CBlackMesaPlayer::GetActiveBlackMesaWeapon( void ) const
 	return NULL;
 }
 
+#ifndef CLIENT_DLL
+bool CBlackMesaPlayer::CanSprint( void ) const
+{
+	if ( g_pGameRules->IsMultiplayer() )
+		return false;
+
+	if ( !m_Local.m_bWearingSuit )
+		return false;
+
+	if ( m_Local.m_bDucked && !m_Local.m_bDucking )
+		return false;
+
+	if ( !m_bSprintEnabled )
+		return false;
+
+	if ( m_hLadder.Get() )
+		return false;
+
+	if ( m_Local.m_flFallVelocity >= g_pGameRules->CalcMaxSafeFallSpeed() )
+		return false;
+
+	if ( !( m_nButtons & IN_FORWARD ) && !( m_nButtons & IN_BACK ) && !( m_nButtons & IN_MOVELEFT ) && !( m_nButtons & IN_MOVERIGHT ) )
+		return false;
+
+	if ( ( sv_always_run.GetBool() || ( m_nButtons & IN_SPEED ) || ( m_afButtonPressed & IN_SPEED ) ) && GetWaterLevel() < WL_Waist )
+		return GetGroundEntity() != NULL;
+
+	return false;
+}
+#endif
+
 bool CBlackMesaPlayer::IsSprinting( void ) const
 {
 	return m_bIsSprinting;
 }
+
+#ifndef CLIENT_DLL
 
 void CBlackMesaPlayer::SetSprinting( bool bSprinting )
 {
@@ -489,6 +526,34 @@ void CBlackMesaPlayer::SetSprinting( bool bSprinting )
 		SetMaxSpeed( sv_speed_run.GetFloat() );
 }
 
+void CBlackMesaPlayer::StartWalking( void )
+{
+	SetMaxSpeed( sv_speed_walk.GetFloat() );
+	m_bIsWalking = true;
+}
+
+void CBlackMesaPlayer::StopWalking( void )
+{
+	if ( g_pGameRules->IsMultiplayer() )
+	{
+		SetMaxSpeed( sv_speed_sprint.GetFloat() );
+	}
+	else if ( !sv_always_run.GetBool() )
+	{
+		SetMaxSpeed( sv_speed_run.GetFloat() );
+	}
+	else if ( !m_Local.m_bWearingSuit )
+	{
+		SetMaxSpeed( sv_speed_run.GetFloat() );
+	}
+	else
+	{
+		SetMaxSpeed( sv_speed_sprint.GetFloat() );
+	}
+
+	m_bIsWalking = false;
+}
+
 void CBlackMesaPlayer::SimulateSprint( void )
 {
 	bool bWantsSprint = ( m_nButtons & IN_SPEED ) != 0 && m_bSprintEnabled && IsAlive() && ( GetFlags() & FL_ONGROUND );
@@ -514,6 +579,11 @@ void CBlackMesaPlayer::SimulateSprint( void )
 	}
 }
 
+const QAngle &CBlackMesaPlayer::GetAnimEyeAngles( void )
+{
+	return m_angEyeAngles.Get();
+}
+
 LadderMove_t *CBlackMesaPlayer::GetLadderMove( void )
 {
 	return &m_LadderMove;
@@ -533,6 +603,38 @@ void CBlackMesaPlayer::DoAnimationEvent( PlayerAnimEvent_t event, int nData )
 {
 	m_PlayerAnimState->DoAnimationEvent( event, nData );
 	TE_PlayerAnimEvent( this, event, nData );
+}
+
+bool CBlackMesaPlayer::CanUseFlashlight( void ) const
+{
+	return m_bFlashlightEnabled && m_lifeState == LIFE_ALIVE && IsSuitEquipped() && g_pGameRules->FAllowFlashlight();
+}
+
+void CBlackMesaPlayer::UpdateFlashlightImpulse( void )
+{
+	if ( !CanUseFlashlight() )
+	{
+		if ( FlashlightIsOn() )
+			FlashlightTurnOff( true );
+
+		return;
+	}
+
+	if ( GetImpulse() != 100 )
+		return;
+
+	if ( FlashlightIsOn() )
+		FlashlightTurnOff( true );
+	else
+		FlashlightTurnOn();
+}
+
+bool CBlackMesaPlayer::GetTeamColor( Color &color )
+{
+	if ( !BlackMesaMPTeamplayGameRules() )
+		return false;
+
+	return BlackMesaMPTeamplayGameRules()->GetTeamColor( GetTeamNumber(), color );
 }
 
 void CBlackMesaPlayer::IncrementRecoil( const QAngle &angPunch, const QAngle &angSnap, const Vector &vecOffset )
