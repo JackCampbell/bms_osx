@@ -25,7 +25,7 @@ public:
 	void SetOpacity( float flOpacity );
 
 private:
-	byte	m_Data[0x3c];
+	byte	m_Data[0x28];
 };
 
 #endif // BMS_PROXYUI_CHARACTERPREVIEW_H

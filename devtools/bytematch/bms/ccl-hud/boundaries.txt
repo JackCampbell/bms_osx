@@ -17,3 +17,6 @@
 # PrecacheHUDPostProcessingEffects::ClientEffectRegister::Cache (retail map name) and CBlackMesaViewRender's slot 42
 # override open TU 206 (the precache block sits above the view renderer), not 204.
 0x3aa530 0x3aa650 206
+# ProxyUICharacterPreview's out-of-line functions (slots 250/90/130, the character KeyValues cache, constructor,
+# Hide, SetOpacity) follow TU 275's template instantiations; they open TU 276, not 275.
+0x4098f0 0x40a400 276
