@@ -1,0 +1,13 @@
+# START END LINK: retail client.so functions in [START, END) that the client manifest puts in the
+# wrong TU (adjacency guesses), moved into LINK by tumatch.py.
+# CBlackMesaScoreboardDialog slots 241/243/245/246/248 and their helpers follow CTE_BrassEjectManager
+# (TU 281, ccl-npc-weapons) but belong to the scoreboard TU.
+0x417840 0x417f20 282
+# CBlackMesaTeamMenu's destructors, OnCommand, slot 286 and OnKeyCodePressed follow CBlackMesaLoadFadePanel's
+# Update thunk and panel-map helpers; they open the team menu's TU (289, ccl-world-a).
+0x425600 0x425950 289
+# ProxyUIRootPanel's input forwarders call BMSGameUI() out of line, so they open TU 280, not 278.
+0x4142a0 0x414650 280
+# ProxyUIEngineClient's simple slots (wrappers over BMSGameUI()'s interfaces) follow C_PropWebBurnable's
+# constructor; the manifest gave them to link 274 (ccl-npc-weapons), but they open TU 275.
+0x3fe090 0x3ff3e0 275

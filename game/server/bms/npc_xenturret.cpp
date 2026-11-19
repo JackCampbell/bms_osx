@@ -1,0 +1,560 @@
+//========= Copyright Crowbar Collective, All rights reserved. ============//
+//
+// Purpose: Xen crystal turret. Charges up and fires a beam at the player.
+//
+//=============================================================================//
+
+#include "cbase.h"
+#include "ai_default.h"
+#include "ai_task.h"
+#include "ai_schedule.h"
+#include "ai_basenpc.h"
+#include "npcevent.h"
+#include "activitylist.h"
+#include "eventlist.h"
+#include "beam_shared.h"
+#include "soundenvelope.h"
+#include "particle_parse.h"
+#include "props.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+#define XENTURRET_MODEL				"models/props_xen/xen_turret.mdl"
+#define XENTURRET_DESTROYED_MODEL	"models/gibs/props_xen/xen_turret_destroyed.mdl"
+#define XENTURRET_BEAM_SPRITE		"materials/sprites/crystal_beam1.vmt"
+
+ConVar sk_xenturret_health( "sk_xenturret_health", "75", FCVAR_CHEAT );
+ConVar sk_xenturret_damage( "sk_xenturret_damage", "1", FCVAR_CHEAT );
+ConVar sk_xenturret_tesla_damage( "sk_xenturret_tesla_damage", "10", FCVAR_CHEAT );
+ConVar sk_xenturret_tesla_damage_rad( "sk_xenturret_tesla_damage_rad", "250", FCVAR_CHEAT );
+ConVar sk_xenturret_attack_cooldown( "sk_xenturret_attack_cooldown", "3", FCVAR_CHEAT );
+ConVar sk_xenturret_attack_duration( "sk_xenturret_attack_duration", "3", FCVAR_CHEAT );
+
+Activity ACT_XENTURRET_IDLE;
+Activity ACT_XENTURRET_ALERT;
+Activity ACT_XENTURRET_CHARGE;
+Activity ACT_XENTURRET_FIRE;
+Activity ACT_XENTURRET_DIE;
+
+namespace
+{
+	int AE_XENTURRET_CHARGE_TESLA;
+	int AE_XENTURRET_ATTACK_START;
+	int AE_XENTURRET_ATTACK_END;
+}
+
+enum
+{
+	COND_XENTURRET_PLAYER_ZONE_CHANGED = LAST_SHARED_CONDITION,
+};
+
+enum
+{
+	TASK_XENTURRET_CHARGE_START = LAST_SHARED_TASK,
+	TASK_XENTURRET_CHARGE_END,
+	TASK_XENTURRET_ATTACK_START,
+	TASK_XENTURRET_ATTACK_END,
+};
+
+enum
+{
+	SCHED_XENTURRET_IDLE = LAST_SHARED_SCHEDULE,
+	SCHED_XENTURRET_ALERT,
+	SCHED_XENTURRET_CHARGING,
+	SCHED_XENTURRET_FIRE,
+	SCHED_XENTURRET_CHARGE_AND_FIRE,
+};
+
+enum
+{
+	XENTURRET_ZONE_INNER = 0,
+	XENTURRET_ZONE_OUTER,
+	XENTURRET_ZONE_OUT_OF_RANGE,
+};
+
+//=============================================================================
+class CNPC_XenTurret : public CAI_BaseNPC
+{
+	DECLARE_CLASS( CNPC_XenTurret, CAI_BaseNPC );
+	DECLARE_DATADESC();
+	DEFINE_CUSTOM_AI;
+
+public:
+	CNPC_XenTurret()
+	{
+		m_nShield = 0;
+		m_fRangeOuter = 0;
+		m_fRangeInner = 0;
+		m_flAttackEndTime = 0;
+		m_nPlayerZone = XENTURRET_ZONE_OUT_OF_RANGE;
+	}
+
+	virtual void	Spawn( void );
+	virtual void	Precache( void );
+	virtual void	Activate( void );
+	virtual void	Think( void );
+	virtual Class_T	Classify( void );
+	virtual void	Event_Killed( const CTakeDamageInfo &info );
+	virtual void	HandleAnimEvent( animevent_t *pEvent );
+	virtual bool	CanBecomeServerRagdoll( void );
+	virtual int		OnTakeDamage_Alive( const CTakeDamageInfo &info );
+	virtual Activity GetDeathActivity( void );
+	virtual void	GatherConditions( void );
+	virtual int		SelectSchedule( void );
+	virtual void	StartTask( const Task_t *pTask );
+	virtual void	RunTask( const Task_t *pTask );
+	virtual int		RangeAttack1Conditions( float flDot, float flDist );
+
+	void			InputDecreaseShield( inputdata_t &inputdata );
+	void			InputIncreaseShield( inputdata_t &inputdata );
+
+private:
+	COutputEvent	m_OnChargeStart;
+	COutputEvent	m_OnChargeEnd;
+	COutputEvent	m_OnAttackStart;
+	COutputEvent	m_OnAttackEnd;
+	float			m_fRangeOuter;
+	float			m_fRangeInner;
+	float			m_flAttackEndTime;
+	int				m_nShield;
+	int				m_nPlayerZone;
+	CSoundPatch		*m_sndFire;
+	CSoundPatch		*m_sndCharge;
+	CHandle<CBeam>	m_hBeam;
+};
+
+LINK_ENTITY_TO_CLASS( npc_xenturret, CNPC_XenTurret );
+
+BEGIN_DATADESC( CNPC_XenTurret )
+	DEFINE_FIELD( m_hBeam, FIELD_EHANDLE ),
+	DEFINE_KEYFIELD( m_fRangeOuter, FIELD_FLOAT, "RangeOuter" ),
+	DEFINE_KEYFIELD( m_fRangeInner, FIELD_FLOAT, "RangeInner" ),
+	DEFINE_KEYFIELD( m_nShield, FIELD_INTEGER, "nShield" ),
+	DEFINE_OUTPUT( m_OnChargeStart, "OnChargeStart" ),
+	DEFINE_OUTPUT( m_OnChargeEnd, "OnChargeEnd" ),
+	DEFINE_OUTPUT( m_OnAttackStart, "OnAttackStart" ),
+	DEFINE_OUTPUT( m_OnAttackEnd, "OnAttackEnd" ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "InputDecreaseShield", InputDecreaseShield ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "InputIncreaseShield", InputIncreaseShield ),
+	DEFINE_SOUNDPATCH( m_sndFire ),
+	DEFINE_SOUNDPATCH( m_sndCharge ),
+END_DATADESC()
+
+//-----------------------------------------------------------------------------
+void CNPC_XenTurret::Precache( void )
+{
+	PrecacheMaterial( XENTURRET_BEAM_SPRITE );
+	PrecacheScriptSound( "sfx.xen.turret_fire" );
+	PrecacheScriptSound( "sfx.xen.turret_chargeup" );
+	PrecacheModel( XENTURRET_MODEL );
+	PrecacheModel( XENTURRET_DESTROYED_MODEL );
+	PrecacheParticleSystem( "turret_explode" );
+
+	BaseClass::Precache();
+}
+
+//-----------------------------------------------------------------------------
+void CNPC_XenTurret::Spawn( void )
+{
+	PrecacheMaterial( XENTURRET_BEAM_SPRITE );
+	PrecacheScriptSound( "sfx.xen.turret_fire" );
+	PrecacheScriptSound( "sfx.xen.turret_chargeup" );
+	PrecacheModel( XENTURRET_MODEL );
+	PrecacheModel( XENTURRET_DESTROYED_MODEL );
+	PrecacheParticleSystem( "turret_explode" );
+	BaseClass::Precache();
+
+	SetModel( XENTURRET_MODEL );
+
+	NPCInit();
+
+	SetActivity( ACT_XENTURRET_IDLE );
+	SetDistLook( m_fRangeOuter );
+	m_flFieldOfView = -1.0f;
+	SetState( NPC_STATE_IDLE );
+	SetBloodColor( BLOOD_COLOR_GREEN );
+
+	SetHealth( sk_xenturret_health.GetInt() );
+	m_takedamage = DAMAGE_YES;
+
+	m_hBeam = CBeam::BeamCreate( XENTURRET_BEAM_SPRITE, 6.0f );
+	if ( m_hBeam )
+	{
+		m_hBeam->SetBrightness( 255 );
+		m_hBeam->PointsInit( GetAbsOrigin(), vec3_origin );
+
+		int iAttachment = LookupAttachment( "muzzle" );
+		if ( !iAttachment )
+		{
+			m_hBeam->SetLocalOrigin( GetAbsOrigin() );
+		}
+		else
+		{
+			Vector vecOrigin;
+			QAngle angAngles;
+			GetAttachment( iAttachment, vecOrigin, angAngles );
+			m_hBeam->SetLocalOrigin( vecOrigin );
+			m_hBeam->SetStartAttachment( iAttachment );
+		}
+
+		m_hBeam->SetNoise( 8 );
+		m_hBeam->SetScrollRate( 50 );
+		m_hBeam->SetFrameRate( 10 );
+		m_hBeam->TurnOn();
+	}
+
+	CapabilitiesClear();
+	CapabilitiesAdd( bits_CAP_INNATE_RANGE_ATTACK1 );
+
+	BaseClass::Spawn();
+
+	Vector vecMaxs = GetCollideable()->OBBMaxs();
+	Vector vecMins = GetCollideable()->OBBMins();
+
+	SetHullType( HULL_MEDIUM_TALL );
+	SetHullSizeNormal();
+	SetSize( vecMins, vecMaxs );
+
+	CollisionProp()->SetSolid( SOLID_BBOX );
+	AddSolidFlags( FSOLID_NOT_STANDABLE );
+	SetMoveType( MOVETYPE_NONE );
+	SetCollisionGroup( COLLISION_GROUP_NPC );
+	SetBloodColor( BLOOD_COLOR_YELLOW );
+
+	m_nPlayerZone = XENTURRET_ZONE_OUT_OF_RANGE;
+}
+
+//-----------------------------------------------------------------------------
+void CNPC_XenTurret::Activate( void )
+{
+	BaseClass::Activate();
+}
+
+//-----------------------------------------------------------------------------
+void CNPC_XenTurret::Think( void )
+{
+	CBaseEntity::Think();
+}
+
+//-----------------------------------------------------------------------------
+Class_T CNPC_XenTurret::Classify( void )
+{
+	return CLASS_ALIEN_MONSTER;
+}
+
+//-----------------------------------------------------------------------------
+Activity CNPC_XenTurret::GetDeathActivity( void )
+{
+	return ACT_XENTURRET_DIE;
+}
+
+//-----------------------------------------------------------------------------
+bool CNPC_XenTurret::CanBecomeServerRagdoll( void )
+{
+	return false;
+}
+
+//-----------------------------------------------------------------------------
+void CNPC_XenTurret::InputDecreaseShield( inputdata_t &inputdata )
+{
+	m_nShield--;
+}
+
+//-----------------------------------------------------------------------------
+void CNPC_XenTurret::InputIncreaseShield( inputdata_t &inputdata )
+{
+	m_nShield++;
+}
+
+//-----------------------------------------------------------------------------
+int CNPC_XenTurret::RangeAttack1Conditions( float flDot, float flDist )
+{
+	int iCondition = COND_NONE;
+
+	if ( gpGlobals->curtime >= m_flNextAttack )
+	{
+		iCondition = COND_CAN_RANGE_ATTACK1;
+		if ( flDist > m_fRangeInner )
+			iCondition = COND_TOO_FAR_TO_ATTACK;
+	}
+
+	return iCondition;
+}
+
+//-----------------------------------------------------------------------------
+int CNPC_XenTurret::OnTakeDamage_Alive( const CTakeDamageInfo &info )
+{
+	if ( m_nShield < 1 )
+		return BaseClass::OnTakeDamage_Alive( info );
+
+	return 0;
+}
+
+//-----------------------------------------------------------------------------
+void CNPC_XenTurret::Event_Killed( const CTakeDamageInfo &info )
+{
+	m_hBeam->TurnOn();
+
+	DispatchParticleEffect( "turret_explode", GetAbsOrigin(), GetAbsAngles() );
+	Break( this );
+
+	CSoundEnvelopeController::GetController().SoundDestroy( m_sndFire );
+	CSoundEnvelopeController::GetController().SoundDestroy( m_sndCharge );
+
+	BaseClass::Event_Killed( info );
+}
+
+//-----------------------------------------------------------------------------
+void CNPC_XenTurret::GatherConditions( void )
+{
+	BaseClass::GatherConditions();
+
+	ClearCondition( COND_XENTURRET_PLAYER_ZONE_CHANGED );
+
+	CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+	if ( !pPlayer )
+		return;
+
+	float flDist = ( GetAbsOrigin() - pPlayer->GetAbsOrigin() ).Length();
+
+	int nZone = XENTURRET_ZONE_OUT_OF_RANGE;
+	if ( flDist < m_fRangeOuter )
+	{
+		nZone = ( flDist >= m_fRangeInner ) ? XENTURRET_ZONE_OUTER : XENTURRET_ZONE_INNER;
+	}
+
+	if ( m_nPlayerZone != nZone )
+	{
+		m_nPlayerZone = nZone;
+		SetCondition( COND_XENTURRET_PLAYER_ZONE_CHANGED );
+	}
+}
+
+//-----------------------------------------------------------------------------
+int CNPC_XenTurret::SelectSchedule( void )
+{
+	if ( !m_hBeam )
+	{
+		DevMsg( "XenTurret Beam NUL ??" );
+		return SCHED_XENTURRET_IDLE;
+	}
+
+	m_hBeam->TurnOn();
+
+	if ( !IsAlive() )
+		return BaseClass::SelectSchedule();
+
+	CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+	if ( !pPlayer || m_iHealth < 1 )
+	{
+		CBaseEntity::Think();
+		return SCHED_XENTURRET_IDLE;
+	}
+
+	float flDist = ( GetAbsOrigin() - pPlayer->GetAbsOrigin() ).Length();
+	if ( flDist > m_fRangeOuter )
+	{
+		if ( HasCondition( COND_LIGHT_DAMAGE ) && HasCondition( COND_HEAVY_DAMAGE ) )
+			return SCHED_XENTURRET_ALERT;
+
+		return SCHED_XENTURRET_IDLE;
+	}
+
+	if ( flDist >= m_fRangeInner || !( gpGlobals->curtime > m_flNextAttack ) )
+		return SCHED_XENTURRET_ALERT;
+
+	return HasCondition( COND_SEE_PLAYER ) ? SCHED_XENTURRET_CHARGE_AND_FIRE : SCHED_XENTURRET_ALERT;
+}
+
+//-----------------------------------------------------------------------------
+void CNPC_XenTurret::StartTask( const Task_t *pTask )
+{
+	switch ( pTask->iTask )
+	{
+	case TASK_XENTURRET_CHARGE_START:
+		{
+			m_OnChargeStart.FireOutput( this, this );
+			TaskComplete();
+
+			if ( m_sndCharge )
+			{
+				CSoundEnvelopeController::GetController().SoundDestroy( m_sndCharge );
+			}
+
+			CPASAttenuationFilter filter( this, 0.8f );
+			m_sndCharge = CSoundEnvelopeController::GetController().SoundCreate( filter, entindex(), "sfx.xen.turret_chargeup" );
+			CSoundEnvelopeController::GetController().Play( m_sndCharge, 1.0f, 100 );
+		}
+		break;
+
+	case TASK_XENTURRET_CHARGE_END:
+		m_OnChargeEnd.FireOutput( this, this );
+		TaskComplete();
+		break;
+
+	case TASK_XENTURRET_ATTACK_START:
+		{
+			m_OnAttackStart.FireOutput( this, this );
+
+			m_hBeam->SetEndEntity( UTIL_GetLocalPlayer() );
+			m_hBeam->TurnOff();
+			m_hBeam->SetFireTime( gpGlobals->curtime );
+
+			m_flAttackEndTime = gpGlobals->curtime + sk_xenturret_attack_duration.GetFloat();
+
+			if ( m_sndFire )
+			{
+				CSoundEnvelopeController::GetController().SoundDestroy( m_sndFire );
+			}
+
+			CPASAttenuationFilter filter( this, 0.8f );
+			m_sndFire = CSoundEnvelopeController::GetController().SoundCreate( filter, entindex(), "sfx.xen.turret_fire" );
+			CSoundEnvelopeController::GetController().Play( m_sndFire, 1.0f, 100 );
+		}
+		break;
+
+	case TASK_XENTURRET_ATTACK_END:
+		m_OnAttackEnd.FireOutput( this, this );
+		m_hBeam->TurnOn();
+		m_flNextAttack = gpGlobals->curtime + sk_xenturret_attack_cooldown.GetFloat();
+		TaskComplete();
+		break;
+
+	default:
+		BaseClass::StartTask( pTask );
+		break;
+	}
+}
+
+//-----------------------------------------------------------------------------
+void CNPC_XenTurret::RunTask( const Task_t *pTask )
+{
+	if ( pTask->iTask != TASK_XENTURRET_ATTACK_START )
+	{
+		BaseClass::RunTask( pTask );
+		return;
+	}
+
+	if ( gpGlobals->curtime > m_flAttackEndTime )
+	{
+		TaskComplete();
+		return;
+	}
+
+	CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+
+	trace_t tr;
+	UTIL_TraceLine( m_hBeam->GetAbsStartPos(), pPlayer->GetAbsOrigin(), MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
+
+	m_hBeam->SetEndPos( tr.endpos );
+	m_hBeam->SetDamage( sk_xenturret_damage.GetFloat() );
+	m_hBeam->BeamDamage( &tr, DMG_SHOCK );
+}
+
+//-----------------------------------------------------------------------------
+void CNPC_XenTurret::HandleAnimEvent( animevent_t *pEvent )
+{
+	int nEvent = pEvent->Event();
+
+	if ( nEvent == AE_XENTURRET_CHARGE_TESLA )
+	{
+		CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+		if ( ( pPlayer->GetAbsOrigin() - GetAbsOrigin() ).Length() < sk_xenturret_tesla_damage_rad.GetFloat() )
+		{
+			CTakeDamageInfo info( this, this, sk_xenturret_tesla_damage.GetFloat(), DMG_SHOCK );
+			pPlayer->TakeDamage( info );
+		}
+	}
+	else if ( nEvent != AE_XENTURRET_ATTACK_START && nEvent != AE_XENTURRET_ATTACK_END )
+	{
+		BaseClass::HandleAnimEvent( pEvent );
+	}
+}
+
+//-----------------------------------------------------------------------------
+AI_BEGIN_CUSTOM_NPC( npc_xenturret, CNPC_XenTurret )
+
+	DECLARE_ACTIVITY( ACT_XENTURRET_IDLE )
+	DECLARE_ACTIVITY( ACT_XENTURRET_ALERT )
+	DECLARE_ACTIVITY( ACT_XENTURRET_CHARGE )
+	DECLARE_ACTIVITY( ACT_XENTURRET_FIRE )
+	DECLARE_ACTIVITY( ACT_XENTURRET_DIE )
+
+	DECLARE_ANIMEVENT( AE_XENTURRET_CHARGE_TESLA )
+	DECLARE_ANIMEVENT( AE_XENTURRET_ATTACK_START )
+	DECLARE_ANIMEVENT( AE_XENTURRET_ATTACK_END )
+
+	DECLARE_CONDITION( COND_XENTURRET_PLAYER_ZONE_CHANGED )
+
+	DECLARE_TASK( TASK_XENTURRET_CHARGE_START )
+	DECLARE_TASK( TASK_XENTURRET_CHARGE_END )
+	DECLARE_TASK( TASK_XENTURRET_ATTACK_START )
+	DECLARE_TASK( TASK_XENTURRET_ATTACK_END )
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_XENTURRET_IDLE,
+
+		"	Tasks"
+		"		TASK_SET_ACTIVITY				ACTIVITY:ACT_XENTURRET_IDLE"
+		"		TASK_WAIT_INDEFINITE			0"
+		"	Interrupts"
+		"		COND_XENTURRET_PLAYER_ZONE_CHANGED"
+		"		COND_LIGHT_DAMAGE"
+		"		COND_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_XENTURRET_ALERT,
+
+		"	Tasks"
+		"		TASK_SET_ACTIVITY				ACTIVITY:ACT_XENTURRET_ALERT"
+		"		TASK_WAIT_INDEFINITE			0"
+		"	Interrupts"
+		"		COND_XENTURRET_PLAYER_ZONE_CHANGED"
+		"		COND_SEE_PLAYER"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_XENTURRET_CHARGING,
+
+		"	Tasks"
+		"		TASK_XENTURRET_CHARGE_START		0"
+		"		TASK_PLAY_SEQUENCE				ACTIVITY:ACT_XENTURRET_CHARGE"
+		"		TASK_XENTURRET_CHARGE_END		0"
+		"	Interrupts"
+		"		COND_XENTURRET_PLAYER_ZONE_CHANGED"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_XENTURRET_FIRE,
+
+		"	Tasks"
+		"		TASK_PLAY_SEQUENCE				ACTIVITY:ACT_XENTURRET_FIRE"
+		"		TASK_XENTURRET_ATTACK_START		0"
+		"		TASK_XENTURRET_ATTACK_END		0"
+		"	Interrupts"
+		"		COND_XENTURRET_PLAYER_ZONE_CHANGED"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_XENTURRET_CHARGE_AND_FIRE,
+
+		"	Tasks"
+		"		TASK_XENTURRET_CHARGE_START		0"
+		"		TASK_PLAY_SEQUENCE				ACTIVITY:ACT_XENTURRET_CHARGE"
+		"		TASK_XENTURRET_CHARGE_END		0"
+		"		TASK_PLAY_SEQUENCE				ACTIVITY:ACT_XENTURRET_FIRE"
+		"		TASK_XENTURRET_ATTACK_START		0"
+		"		TASK_XENTURRET_ATTACK_END		0"
+		"	Interrupts"
+		"		COND_XENTURRET_PLAYER_ZONE_CHANGED"
+		"		COND_LOST_PLAYER"
+	)
+
+AI_END_CUSTOM_NPC()

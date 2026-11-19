@@ -1,0 +1,402 @@
+//========= Copyright Valve Corporation, All rights reserved. ============//
+
+#include "cbase.h"
+#include "particle_parse.h"
+#include "props.h"
+#include "ai_baseactor.h"
+#include "ai_default.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+ConVar sk_alien_slave_health( "sk_alien_slave_health", "0", 0 );
+ConVar sk_alien_slave_357_damage_scale( "sk_alien_slave_357_damage_scale", "0", 0 );
+ConVar sk_alien_slave_dmg_zap( "sk_alien_slave_dmg_zap", "0", 0 );
+ConVar sk_alien_slave_dmg_claw( "sk_alien_slave_dmg_claw", "0", 0 );
+ConVar sk_alien_slave_zap_cone( "sk_alien_slave_zap_cone", "0", 0 );
+ConVar sk_alien_slave_claw_range( "sk_alien_slave_claw_range", "0", 0 );
+ConVar sk_alien_slave_dispel_range( "sk_alien_slave_dispel_range", "0", 0 );
+ConVar sk_alien_slave_dispel_damage( "sk_alien_slave_dispel_dmg", "0", 0 );
+ConVar sk_alien_slave_dispel_punch_angle( "sk_alien_slave_dispel_angle", "0", 0 );
+ConVar sk_alien_slave_dispel_force( "sk_alien_slave_dispel_force", "0", 0 );
+ConVar sk_alien_slave_dispel_forcez( "sk_alien_slave_dispel_forcez", "0", 0 );
+ConVar sk_alien_slave_dispel_time( "sk_alien_slave_dispel_time", "0", 0 );
+ConVar sk_alien_slave_dispel_enable( "sk_alien_slave_dispel_enable", "0", 0 );
+ConVar sk_alien_slave_bullet_dmg_scale( "sk_alien_slave_bullet_dmg_scale", "0", 0 );
+ConVar sk_alien_slave_357_dmg_scale( "sk_alien_slave_357_dmg_scale", "0", 0 );
+ConVar sk_alien_slave_buckshot_dmg_scale( "sk_alien_slave_buckshot_dmg_scale", "0", 0 );
+ConVar sk_alien_slave_charge_time( "sk_alien_slave_charge_time", "1.0", 0 );
+ConVar sk_alien_slave_viewpunch_claw_left( "sk_alien_slave_viewpunch_claw_left", "0", 0 );
+ConVar sk_alien_slave_viewpunch_claw_right( "sk_alien_slave_viewpunch_claw_right", "0", 0 );
+ConVar gib_system_allow_vort_fx( "sv_gib_system_allow_vort_fx", "1", FCVAR_ARCHIVE );
+ConVar sk_alien_slave_angry_points_limit( "sk_alien_slave_angry_points_limit", "15", 0 );
+ConVar sk_alien_slave_angry_points_injured_min( "sk_alien_slave_angry_points_injured_min", "3", 0 );
+ConVar sk_alien_slave_angry_points_injured_max( "sk_alien_slave_angry_points_injured_max", "3", 0 );
+ConVar sk_alien_slave_angry_points_friendly_injured_min( "sk_alien_slave_angry_points_friendly_injured_min", "1", 0 );
+ConVar sk_alien_slave_angry_points_friendly_injured_max( "sk_alien_slave_angry_points_friendly_injured_max", "2", 0 );
+ConVar sk_alien_slave_angry_points_friendly_killed_min( "sk_alien_slave_angry_points_friendly_killed_min", "4", 0 );
+ConVar sk_alien_slave_angry_points_friendly_killed_max( "sk_alien_slave_angry_points_friendly_killed_max", "6", 0 );
+ConVar sk_alien_slave_angry_become_coward_on_health_value_of( "sk_alien_slave_angry_become_coward_on_health_value_of", "0.65", 0 );
+ConVar sk_alien_slave_remain_possessed( "sk_alien_slave_remain_possessed", "1", 0 );
+
+class CNPC_AlienSlave : public CAI_BaseActor
+{
+public:
+	CNPC_AlienSlave();
+	DECLARE_CLASS( CNPC_AlienSlave, CAI_BaseActor );
+	DECLARE_SERVERCLASS();
+	DECLARE_DATADESC();
+
+	virtual void Spawn();
+	virtual void Precache();
+	virtual void OnRestore();
+	virtual Class_T Classify();
+	virtual void TraceAttack( CTakeDamageInfo const& a0, Vector const& a1, trace_t * a2, CDmgAccumulator* a3 );
+	virtual void Event_Killed( CTakeDamageInfo const& a0 );
+	virtual void Touch( CBaseEntity* a0 );
+	virtual void StopLoopingSounds();
+	virtual Vector BodyTarget( Vector const& a0, bool a1 );
+	virtual float SequenceDuration( CStudioHdr* a0, int a1 );
+	virtual int SelectWeightedSequence( Activity a0 );
+	virtual void HandleAnimEvent( animevent_t* a0 );
+	virtual Activity NPC_TranslateActivity( Activity a0 );
+	virtual int OnTakeDamage_Alive( CTakeDamageInfo const& a0 );
+	virtual Disposition_t IRelationType( CBaseEntity* a0 );
+	virtual Vector GetAttackSpread( CBaseCombatWeapon* a0, CBaseEntity* a1 );
+	virtual void OnScheduleChange();
+	virtual int SelectSchedule();
+	virtual int SelectFailSchedule( int a0, int a1, int a2 );
+	virtual int TranslateSchedule( int a0 );
+	virtual void StartTask( Task_t const* a0 );
+	virtual void RunTask( Task_t const* a0 );
+	virtual bool IsInterruptable();
+	virtual bool CanFlinch();
+	virtual void DeathSound( CTakeDamageInfo const& a0 );
+	virtual void AlertSound();
+	virtual void IdleSound();
+	virtual void PainSound( CTakeDamageInfo const& a0 );
+	virtual bool ShouldPlayIdleSound();
+	virtual float MaxYawSpeed();
+	virtual Vector FacingPosition();
+	virtual int RangeAttack1Conditions( float a0, float a1 );
+	virtual int MeleeAttack1Conditions( float a0, float a1 );
+	virtual int MeleeAttack2Conditions( float a0, float a1 );
+	virtual float InnateRange1MaxRange();
+	virtual bool InnateWeaponLOSCondition( Vector const& a0, Vector const& a1, bool a2 );
+	virtual bool CreateBehaviors();
+
+	enum
+	{
+		SCHED_VORTIGAUNT_RANGE_ATTACK = LAST_SHARED_SCHEDULE,
+		SCHED_VORTIGAUNT_TAKE_COVER,
+		SCHED_VORTIGAUNT_DISPEL_ATTACK,
+		SCHED_VORTIGAUNT_CHASE_ENEMY,
+		SCHED_VORT_TELEPORT,
+	};
+
+	bool IsPossessed() const;
+
+	DEFINE_CUSTOM_AI;
+
+private:
+	char	m_pad_lead[4200 - sizeof( CAI_BaseActor ) - 1];
+	int	m_BodyTargetBone;	// 0x1068
+	char	m_pad_106c[648];
+	Vector	m_vShotDirection;	// 0x12f4
+	int	m_nLightningSprite;	// 0x1300
+	float	m_flNextPainSoundTime;	// 0x1304
+	int	m_nRunZapSequence;	// 0x1308
+	CNetworkVar( bool, m_bIsPossessed );	// 0x130c
+	bool	m_bIsInitiallyPassive;	// 0x130d
+	bool	m_bIsInFearOfClass[27];	// 0x130e
+	char	m_pad_1329[3];
+	CNetworkVar( EHANDLE, m_hAlienControllerOwner );	// 0x132c
+	int	m_nAngryMessagePoints;	// 0x1330
+	bool	m_bPlayTeleportAnimOnSpawn;	// 0x1334
+	char	m_pad_1335[3];
+	// sizeof 4920 (0x1338)
+};
+
+void CNPC_AlienSlave::Spawn()
+{
+	BaseClass::Spawn();
+}
+
+void CNPC_AlienSlave::Precache()
+{
+	m_nLightningSprite = PrecacheModel( "sprites/lgtning.vmt" );
+	PrecacheParticleSystem( "vortigaunt_zap" );
+	PrecacheModel( "sprites/vortring1.vmt" );
+
+	PrecacheScriptSound( "NPC_Vortigaunt.ZapPowerup" );
+	PrecacheScriptSound( "NPC_Vortigaunt.ClawBeam" );
+	PrecacheScriptSound( "NPC_Vortigaunt.Swing" );
+	PrecacheScriptSound( "NPC_Vortigaunt.StartShootLoop" );
+	PrecacheScriptSound( "NPC_Vortigaunt.FootstepLeft" );
+	PrecacheScriptSound( "NPC_Vortigaunt.FootstepRight" );
+	PrecacheScriptSound( "NPC_Vortigaunt.Explode" );
+	PrecacheScriptSound( "NPC_Vortigaunt.Pain" );
+	PrecacheScriptSound( "NPC_Vortigaunt.Death" );
+	PrecacheScriptSound( "NPC_Vortigaunt.Alert" );
+	PrecacheScriptSound( "NPC_Vortigaunt.Idle" );
+	PrecacheScriptSound( "NPC_Vortigaunt.Alert_Idle" );
+	PrecacheScriptSound( "NPC_Vortigaunt.DispelStart" );
+	PrecacheScriptSound( "NPC_Vortigaunt.DispelImpact" );
+
+	PrecacheParticleSystem( "vortigaunt_zap" );
+	PrecacheParticleSystem( "vortigaunt_beam" );
+	PrecacheParticleSystem( "vortigaunt_beam_charge" );
+	PrecacheParticleSystem( "vortigaunt_hand_glow" );
+	PrecacheMaterial( "sprites/light_glow02_add" );
+	PrecacheParticleSystem( "vortigaunt_evil_eye_test" );
+	PrecacheParticleSystem( "telekinesis" );
+
+	PropBreakablePrecacheAll( MAKE_STRING( "models/vortigaunt_slave.mdl" ) );
+
+	BaseClass::Precache();
+}
+
+void CNPC_AlienSlave::OnRestore()
+{
+	BaseClass::OnRestore();
+}
+
+Class_T CNPC_AlienSlave::Classify()
+{
+	return CLASS_ALIEN_MILITARY;
+}
+
+void CNPC_AlienSlave::TraceAttack( CTakeDamageInfo const& a0, Vector const& a1, trace_t * a2, CDmgAccumulator* a3 )
+{
+	BaseClass::TraceAttack( a0, a1, a2, a3 );
+}
+
+void CNPC_AlienSlave::Event_Killed( CTakeDamageInfo const& a0 )
+{
+	BaseClass::Event_Killed( a0 );
+}
+
+void CNPC_AlienSlave::Touch( CBaseEntity* a0 )
+{
+	CBaseEntity::Touch( a0 );
+
+	if ( !m_bIsPossessed && a0->IsPlayer() )
+	{
+		SetCondition( COND_GIVE_WAY );
+	}
+}
+
+void CNPC_AlienSlave::StopLoopingSounds()
+{
+	StopSound( "NPC_Vortigaunt.StartHealLoop" );
+	StopSound( "NPC_Vortigaunt.StartShootLoop" );
+	StopSound( "NPC_Vortigaunt.SuitCharge" );
+	StopSound( "NPC_Vortigaunt.ZapPowerup" );
+
+	BaseClass::StopLoopingSounds();
+}
+
+Vector CNPC_AlienSlave::BodyTarget( Vector const& a0, bool a1 )
+{
+	return BaseClass::BodyTarget( a0, a1 );
+}
+
+float CNPC_AlienSlave::SequenceDuration( CStudioHdr* a0, int a1 )
+{
+	return BaseClass::SequenceDuration( a0, a1 );
+}
+
+int CNPC_AlienSlave::SelectWeightedSequence( Activity a0 )
+{
+	if ( a0 == ACT_RUN )
+		return m_nRunZapSequence;
+
+	return CBaseAnimating::SelectWeightedSequence( a0 );
+}
+
+void CNPC_AlienSlave::HandleAnimEvent( animevent_t* a0 )
+{
+	BaseClass::HandleAnimEvent( a0 );
+}
+
+Activity CNPC_AlienSlave::NPC_TranslateActivity( Activity a0 )
+{
+	return BaseClass::NPC_TranslateActivity( a0 );
+}
+
+int CNPC_AlienSlave::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
+{
+	return BaseClass::OnTakeDamage_Alive( a0 );
+}
+
+Disposition_t CNPC_AlienSlave::IRelationType( CBaseEntity* a0 )
+{
+	return BaseClass::IRelationType( a0 );
+}
+
+Vector CNPC_AlienSlave::GetAttackSpread( CBaseCombatWeapon* a0, CBaseEntity* a1 )
+{
+	return VECTOR_CONE_1DEGREES;
+}
+
+void CNPC_AlienSlave::OnScheduleChange()
+{
+	StopLoopingSounds();
+
+	BaseClass::OnScheduleChange();
+}
+
+int CNPC_AlienSlave::SelectSchedule()
+{
+	return BaseClass::SelectSchedule();
+}
+
+int CNPC_AlienSlave::SelectFailSchedule( int a0, int a1, int a2 )
+{
+	return BaseClass::SelectFailSchedule( a0, a1, a2 );
+}
+
+int CNPC_AlienSlave::TranslateSchedule( int a0 )
+{
+	return BaseClass::TranslateSchedule( a0 );
+}
+
+void CNPC_AlienSlave::StartTask( Task_t const* a0 )
+{
+	BaseClass::StartTask( a0 );
+}
+
+void CNPC_AlienSlave::RunTask( Task_t const* a0 )
+{
+	if ( a0->iTask == TASK_GET_PATH_TO_ENEMY_LOS )
+	{
+		Task_t task = { TASK_GET_PATH_TO_ENEMY_LKP_LOS, a0->flTaskData };
+		RunTask( &task );
+	}
+
+	BaseClass::RunTask( a0 );
+}
+
+bool CNPC_AlienSlave::IsInterruptable()
+{
+	if ( IsCurSchedule( SCHED_VORTIGAUNT_RANGE_ATTACK ) )
+		return false;
+
+	return BaseClass::IsInterruptable();
+}
+
+bool CNPC_AlienSlave::CanFlinch()
+{
+	if ( IsCurSchedule( SCHED_VORTIGAUNT_RANGE_ATTACK ) || IsCurSchedule( SCHED_MELEE_ATTACK1 ) )
+		return false;
+
+	return BaseClass::CanFlinch();
+}
+
+void CNPC_AlienSlave::DeathSound( CTakeDamageInfo const& a0 )
+{
+	EmitSound( "NPC_Vortigaunt.Death" );
+}
+
+void CNPC_AlienSlave::AlertSound()
+{
+	EmitSound( "NPC_Vortigaunt.Alert" );
+}
+
+void CNPC_AlienSlave::IdleSound()
+{
+	EmitSound( "NPC_Vortigaunt.Idle" );
+}
+
+void CNPC_AlienSlave::PainSound( CTakeDamageInfo const& a0 )
+{
+	BaseClass::PainSound( a0 );
+}
+
+bool CNPC_AlienSlave::ShouldPlayIdleSound()
+{
+	return BaseClass::ShouldPlayIdleSound();
+}
+
+float CNPC_AlienSlave::MaxYawSpeed()
+{
+	if ( GetActivity() == ACT_RANGE_ATTACK1 )
+		return 0.0f;
+
+	return 45.0f;
+}
+
+Vector CNPC_AlienSlave::FacingPosition()
+{
+	return WorldSpaceCenter();
+}
+
+int CNPC_AlienSlave::RangeAttack1Conditions( float a0, float a1 )
+{
+	return BaseClass::RangeAttack1Conditions( a0, a1 );
+}
+
+int CNPC_AlienSlave::MeleeAttack1Conditions( float a0, float a1 )
+{
+	if ( a1 <= sk_alien_slave_claw_range.GetFloat() && a0 >= 0.7f )
+		return COND_CAN_MELEE_ATTACK1;
+
+	return COND_NONE;
+}
+
+int CNPC_AlienSlave::MeleeAttack2Conditions( float a0, float a1 )
+{
+	return BaseClass::MeleeAttack2Conditions( a0, a1 );
+}
+
+float CNPC_AlienSlave::InnateRange1MaxRange()
+{
+	return BaseClass::InnateRange1MaxRange();
+}
+
+bool CNPC_AlienSlave::InnateWeaponLOSCondition( Vector const& a0, Vector const& a1, bool a2 )
+{
+	return BaseClass::InnateWeaponLOSCondition( a0, a1, a2 );
+}
+
+bool CNPC_AlienSlave::CreateBehaviors()
+{
+	return BaseClass::CreateBehaviors();
+}
+
+// Generated by devtools/bytematch/bms/datatables/cppgen.py from server_srv.so.
+// Items are in retail construction order.
+
+BEGIN_DATADESC( CNPC_AlienSlave )	// base CAI_BaseActor
+	DEFINE_FIELD( m_BodyTargetBone, FIELD_INTEGER ),	// +0x1068
+	DEFINE_FIELD( m_vShotDirection, FIELD_VECTOR ),	// +0x12f4
+	DEFINE_FIELD( m_nLightningSprite, FIELD_INTEGER ),	// +0x1300
+	DEFINE_FIELD( m_flNextPainSoundTime, FIELD_FLOAT ),	// +0x1304
+	DEFINE_FIELD( m_nRunZapSequence, FIELD_INTEGER ),	// +0x1308
+	DEFINE_KEYFIELD( m_bIsInitiallyPassive, FIELD_BOOLEAN, "passive" ),	// +0x130d
+	DEFINE_FIELD( m_bIsPossessed, FIELD_BOOLEAN ),	// +0x130c
+	DEFINE_ARRAY( m_bIsInFearOfClass, FIELD_BOOLEAN, 27 ),	// +0x130e
+	DEFINE_FIELD( m_hAlienControllerOwner, FIELD_EHANDLE ),	// +0x132c
+	DEFINE_FIELD( m_nAngryMessagePoints, FIELD_INTEGER ),	// +0x1330
+	DEFINE_KEYFIELD( m_bPlayTeleportAnimOnSpawn, FIELD_BOOLEAN, "bPlayTeleportAnimOnSpawn" ),	// +0x1334
+END_DATADESC()
+
+IMPLEMENT_SERVERCLASS_ST( CNPC_AlienSlave, DT_NPC_AlienSlave )
+	SendPropBool( SENDINFO( m_bIsPossessed ) ),	// +0x130c
+	SendPropEHandle( SENDINFO( m_hAlienControllerOwner ) ),	// +0x132c
+END_SEND_TABLE()
+
+LINK_ENTITY_TO_CLASS( npc_alien_slave_dummy, CNPC_AlienSlave );	// sizeof 4920
+
+AI_BEGIN_CUSTOM_NPC( npc_cnpc_alienslave, CNPC_AlienSlave )
+AI_END_CUSTOM_NPC()
+
+
+bool CNPC_AlienSlave::IsPossessed() const
+{
+	return m_bIsPossessed;
+}
+
+CNPC_AlienSlave::CNPC_AlienSlave()
+{
+}

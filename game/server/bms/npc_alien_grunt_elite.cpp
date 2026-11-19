@@ -1,0 +1,302 @@
+//========= Copyright Valve Corporation, All rights reserved. ============//
+
+#include "cbase.h"
+#include "particle_parse.h"
+#include "props.h"
+#include "ai_baseactor.h"
+#include "ai_behavior_actbusy.h"
+#include "ai_behavior_assault.h"
+#include "ai_behavior_standoff.h"
+#include "ai_behavior_force_leap.h"
+#include "ai_squadslot.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+
+extern ConVar sk_alien_grunt_turn_speed;
+extern ConVar sk_alien_grunt_hornet_min_range;
+extern ConVar sk_alien_grunt_hornet_max_range;
+extern ConVar sk_alien_grunt_melee_range;
+extern ConVar sk_alien_grunt_melee_jump_range;
+
+
+class CNPC_AlienGruntElite : public CAI_BaseActor
+{
+public:
+	static const char *AGRUNT_ARMORED_MDL;
+
+	DECLARE_CLASS( CNPC_AlienGruntElite, CAI_BaseActor );
+	DECLARE_DATADESC();
+
+	virtual void Spawn();
+	virtual void Precache();
+	virtual Class_T Classify();
+	virtual float GetIdealAccel() const;
+	virtual void HandleAnimEvent( animevent_t* a0 );
+	virtual Vector GetAttackSpread( CBaseCombatWeapon* a0, CBaseEntity* a1 );
+	virtual int SelectSchedule();
+	virtual void StartTask( Task_t const* a0 );
+	virtual void RunTask( Task_t const* a0 );
+	virtual bool QueryHearSound( CSound* a0 );
+	virtual void DeathSound( CTakeDamageInfo const& a0 );
+	virtual void AlertSound();
+	virtual void IdleSound();
+	virtual void PainSound( CTakeDamageInfo const& a0 );
+	virtual float MaxYawSpeed();
+	virtual void OnUpdateShotRegulator();
+	virtual int RangeAttack1Conditions( float a0, float a1 );
+	virtual int MeleeAttack1Conditions( float a0, float a1 );
+	virtual int MeleeAttack2Conditions( float a0, float a1 );
+	virtual float InnateRange1MinRange();
+	virtual float InnateRange1MaxRange();
+
+	enum
+	{
+		SQUAD_SLOT_CHARGE = LAST_SHARED_SQUADSLOT,
+	};
+
+	float InnateMelee1MaxRange() const;
+	float InnateMelee2MaxRange() const;
+	void AnnounceAttack();
+	void ShoveHitWorldSound();
+	void ShoveHitEntitySound();
+	void RangeAttackSound();
+	virtual const char* GetSquadSlotDebugName( int a0 );
+	virtual bool CreateBehaviors();
+
+	DEFINE_CUSTOM_AI;
+
+private:
+	CAI_ActBusyBehavior		m_ActBusyBehavior;	// 0x1064
+	CAI_AssaultBehavior		m_AssaultBehavior;	// 0x10dc
+	CAI_StandoffBehavior	m_StandoffBehavior;	// 0x1110
+	CAI_ForceLeapBehavior	m_ForceLeapBehavior;	// 0x11dc
+	CountdownTimer	m_Timer1200;	// 0x1200
+	CountdownTimer	m_Timer120c;	// 0x120c
+	CountdownTimer	m_Timer1218;	// 0x1218
+	// sizeof 4644 (0x1224)
+};
+
+const char *CNPC_AlienGruntElite::AGRUNT_ARMORED_MDL = "models/xenians/agrunt.mdl";
+
+void CNPC_AlienGruntElite::Spawn()
+{
+	BaseClass::Spawn();
+}
+
+void CNPC_AlienGruntElite::Precache()
+{
+	PrecacheModel( AGRUNT_ARMORED_MDL );
+	PrecacheModel( "models/xenians/agrunt_02.mdl" );
+
+	UTIL_PrecacheOther( "grenade_hornet" );
+	UTIL_PrecacheOther( "npc_snark" );
+
+	PrecacheScriptSound( "npc_sounds_alien_grunt.Idle" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.Alert" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.Pain" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.Die" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.MeleeAttack" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.ShoveHit" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.Jump" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.Land" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.MeleeHigh" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.MeleeLow" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.Step" );
+	PrecacheScriptSound( "npc_sounds_alien_grunt.AnnounceAttack" );
+	PrecacheScriptSound( "weapon_hivehand.Single_NPC" );
+
+	PrecacheParticleSystem( "agrunt_spineglow" );
+
+	PropBreakablePrecacheAll( GetModelName() );
+	UTIL_PrecacheOther( "item_snark_grenade" );
+
+	BaseClass::Precache();
+}
+
+Class_T CNPC_AlienGruntElite::Classify()
+{
+	return CLASS_ALIEN_MILITARY;
+}
+
+float CNPC_AlienGruntElite::GetIdealAccel() const
+{
+	return BaseClass::GetIdealAccel();
+}
+
+void CNPC_AlienGruntElite::HandleAnimEvent( animevent_t* a0 )
+{
+	BaseClass::HandleAnimEvent( a0 );
+}
+
+Vector CNPC_AlienGruntElite::GetAttackSpread( CBaseCombatWeapon* a0, CBaseEntity* a1 )
+{
+	return VECTOR_CONE_5DEGREES;
+}
+
+int CNPC_AlienGruntElite::SelectSchedule()
+{
+	return BaseClass::SelectSchedule();
+}
+
+void CNPC_AlienGruntElite::StartTask( Task_t const* a0 )
+{
+	if ( IsCurSchedule( SCHED_MOVE_AWAY_FROM_ENEMY ) && a0->iTask == TASK_MOVE_AWAY_PATH )
+	{
+		Task_t task = { TASK_MOVE_AWAY_PATH, 128.0f };
+		BaseClass::StartTask( &task );
+	}
+	else
+	{
+		BaseClass::StartTask( a0 );
+	}
+}
+
+void CNPC_AlienGruntElite::RunTask( Task_t const* a0 )
+{
+	if ( a0->iTask == TASK_MELEE_ATTACK2 )
+	{
+		AutoMovement();
+		if ( IsActivityFinished() )
+		{
+			TaskComplete();
+		}
+	}
+
+	BaseClass::RunTask( a0 );
+}
+
+bool CNPC_AlienGruntElite::QueryHearSound( CSound* a0 )
+{
+	return BaseClass::QueryHearSound( a0 );
+}
+
+void CNPC_AlienGruntElite::DeathSound( CTakeDamageInfo const& a0 )
+{
+	EmitSound( "npc_sounds_alien_grunt.Die" );
+}
+
+void CNPC_AlienGruntElite::AlertSound()
+{
+	EmitSound( "npc_sounds_alien_grunt.Alert" );
+}
+
+void CNPC_AlienGruntElite::IdleSound()
+{
+	EmitSound( "npc_sounds_alien_grunt.Idle" );
+}
+
+void CNPC_AlienGruntElite::PainSound( CTakeDamageInfo const& a0 )
+{
+	EmitSound( "npc_sounds_alien_grunt.Pain" );
+}
+
+float CNPC_AlienGruntElite::MaxYawSpeed()
+{
+	return sk_alien_grunt_turn_speed.GetFloat();
+}
+
+void CNPC_AlienGruntElite::OnUpdateShotRegulator()
+{
+	BaseClass::OnUpdateShotRegulator();
+}
+
+int CNPC_AlienGruntElite::RangeAttack1Conditions( float a0, float a1 )
+{
+	if ( !GetEnemy() )
+		return COND_NONE;
+
+	if ( a1 < InnateRange1MinRange() )
+		return COND_TOO_CLOSE_TO_ATTACK;
+
+	if ( a1 > InnateRange1MaxRange() )
+		return COND_TOO_FAR_TO_ATTACK;
+
+	if ( a0 < 0.8660254f )
+		return COND_NOT_FACING_ATTACK;
+
+	if ( GetShotRegulator()->IsInRestInterval() )
+		return COND_NONE;
+
+	return COND_CAN_RANGE_ATTACK1;
+}
+
+int CNPC_AlienGruntElite::MeleeAttack1Conditions( float a0, float a1 )
+{
+	return BaseClass::MeleeAttack1Conditions( a0, a1 );
+}
+
+int CNPC_AlienGruntElite::MeleeAttack2Conditions( float a0, float a1 )
+{
+	return BaseClass::MeleeAttack2Conditions( a0, a1 );
+}
+
+float CNPC_AlienGruntElite::InnateRange1MinRange()
+{
+	return sk_alien_grunt_hornet_min_range.GetFloat();
+}
+
+float CNPC_AlienGruntElite::InnateRange1MaxRange()
+{
+	return sk_alien_grunt_hornet_max_range.GetFloat();
+}
+
+const char* CNPC_AlienGruntElite::GetSquadSlotDebugName( int a0 )
+{
+	if ( a0 == SQUAD_SLOT_CHARGE )
+		return "SQUAD_SLOT_CHARGE";
+
+	return BaseClass::GetSquadSlotDebugName( a0 );
+}
+
+bool CNPC_AlienGruntElite::CreateBehaviors()
+{
+	AddBehavior( &m_ForceLeapBehavior );
+	AddBehavior( &m_ActBusyBehavior );
+	AddBehavior( &m_AssaultBehavior );
+	AddBehavior( &m_StandoffBehavior );
+
+	return BaseClass::CreateBehaviors();
+}
+
+// Generated by devtools/bytematch/bms/datatables/cppgen.py from server_srv.so.
+// Items are in retail construction order.
+
+BEGIN_DATADESC( CNPC_AlienGruntElite )	// base CAI_BaseActor
+END_DATADESC()
+
+LINK_ENTITY_TO_CLASS( npc_alien_grunt_elite, CNPC_AlienGruntElite );	// sizeof 4644
+
+AI_BEGIN_CUSTOM_NPC( npc_cnpc_aliengruntelite, CNPC_AlienGruntElite )
+AI_END_CUSTOM_NPC()
+
+float CNPC_AlienGruntElite::InnateMelee1MaxRange() const
+{
+	return sk_alien_grunt_melee_range.GetFloat();
+}
+
+float CNPC_AlienGruntElite::InnateMelee2MaxRange() const
+{
+	return sk_alien_grunt_melee_jump_range.GetFloat();
+}
+
+void CNPC_AlienGruntElite::AnnounceAttack()
+{
+	EmitSound( "npc_sounds_alien_grunt.AnnounceAttack" );
+}
+
+void CNPC_AlienGruntElite::ShoveHitWorldSound()
+{
+	EmitSound( "npc_sounds_alien_grunt.ShoveHit" );
+}
+
+void CNPC_AlienGruntElite::ShoveHitEntitySound()
+{
+	EmitSound( "Player.FallGib" );
+}
+
+void CNPC_AlienGruntElite::RangeAttackSound()
+{
+	EmitSound( "weapon_hivehand.Single_NPC" );
+}
