@@ -8,7 +8,11 @@
 
 #ifndef CLIENT_DLL
 #include "team.h"
+#else
+#include "func_simpleladder.h"
+#include "model_types.h"
 #endif
+#line 12
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -107,6 +111,55 @@ bool CFuncSimpleLadder::KeyValue( const char *szKeyName, const char *szValue )
 
 CFuncSimpleLadder::CFuncSimpleLadder()
 {
+}
+
+#else
+
+extern ConVar sv_showladders;
+
+IMPLEMENT_CLIENTCLASS( C_FuncSimpleLadder, DT_FuncSimpleLadder, CFuncSimpleLadder )
+BEGIN_RECV_TABLE( C_FuncSimpleLadder, DT_FuncSimpleLadder )
+	RecvPropVector( RECVINFO( m_climbableNormal ) ),
+END_RECV_TABLE()
+
+BEGIN_DATADESC( C_FuncSimpleLadder )
+END_DATADESC()
+
+C_FuncSimpleLadder::C_FuncSimpleLadder()
+{
+}
+
+C_FuncSimpleLadder::~C_FuncSimpleLadder()
+{
+}
+
+void C_FuncSimpleLadder::Spawn( void )
+{
+}
+
+void C_FuncSimpleLadder::Activate( void )
+{
+	BaseClass::Activate();
+}
+
+void C_FuncSimpleLadder::DrawDebugGeometryOverlays( void )
+{
+}
+
+int C_FuncSimpleLadder::DrawDebugTextOverlays( void )
+{
+	return 0;
+}
+
+int C_FuncSimpleLadder::DrawModel( int flags )
+{
+	if ( !sv_showladders.GetBool() )
+		return 0;
+
+	if ( ( flags & ( STUDIO_RENDER | STUDIO_SHADOWDEPTHTEXTURE ) ) == ( STUDIO_RENDER | STUDIO_SHADOWDEPTHTEXTURE ) )
+		return 0;
+
+	return BaseClass::DrawModel( flags );
 }
 
 #endif // !CLIENT_DLL

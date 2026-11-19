@@ -141,6 +141,10 @@ public:
 
 	// Deletes the entity now, or at the end of the frame while deletion is deferred.
 	void					AddToDeleteList( C_BaseEntity *pEnt );
+	// Nested; while any caller defers, AddToDeleteList queues and the last release deletes the queue.
+	void					SetDeferDeletion( bool bDefer );
+	// Releases every queued entity and empties the queue.
+	void					ProcessDeleteList();
 	ICollideable*			GetCollideable( int entnum );
 
 	IClientRenderable*		GetClientRenderableFromHandle( ClientEntityHandle_t hEnt );
@@ -203,6 +207,9 @@ private:
 
 	// For fast iteration.
 	CUtlLinkedList<C_BaseEntity*, unsigned short> m_BaseEntities;
+
+	CUtlVector< C_BaseEntity * > m_DeleteList;
+	int					m_nDeferDeletion;
 
 
 private:

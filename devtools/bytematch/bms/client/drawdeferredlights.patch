@@ -1,0 +1,40 @@
+diff --git a/game/client/viewrender.cpp b/game/client/viewrender.cpp
+index 01bd9c57e..a7940b672 100644
+--- a/game/client/viewrender.cpp
++++ b/game/client/viewrender.cpp
+@@ -3590,6 +3590,23 @@ void CRendering3dView::DrawWorld( IMatRenderContext *pRenderContext, float water
+ 	render->DrawWorldLists( pRenderContext, m_pWorldRenderList, engineFlags, waterZAdjust );
+ }
+ 
++void CRendering3dView::DrawDeferredLights()
++{
++	static ConVarRef nr_debug_cull_deferred_lights( "nr_debug_cull_deferred_lights" );
++	VPROF_BUDGET( "CViewRender::DrawDeferredLights", "DEFERRED_LIGHTS" );
++
++	if ( nr_debug_cull_deferred_lights.GetBool() )
++	{
++		CClientRenderablesList::CEntry *pEntities = m_pRenderablesList->m_RenderGroups[RENDER_GROUP_DEFERRED_LIGHTS];
++		CClientRenderablesList::CEntry *pEnd = pEntities + m_pRenderablesList->m_RenderGroupCounts[RENDER_GROUP_DEFERRED_LIGHTS];
++		for ( ; pEntities < pEnd; ++pEntities )
++		{
++			pEntities->m_pRenderable->DrawModel( 0 );
++		}
++	}
++}
++#line 3537
++
+ 
+ CMaterialReference g_material_WriteZ; //init'ed on by CViewRender::Init()
+ 
+diff --git a/game/client/viewrender.h b/game/client/viewrender.h
+index fb15ad422..3ed29888f 100644
+--- a/game/client/viewrender.h
++++ b/game/client/viewrender.h
+@@ -241,6 +241,7 @@ protected:
+ 	void			BuildShadowDepthRenderableRenderLists();
+ 
+ 	void			DrawWorld( IMatRenderContext *pRenderContext, float waterZAdjust );
++	void			DrawDeferredLights();
+ 
+ 	// Draws all opaque/translucent renderables in leaves that were rendered
+ 	void			DrawOpaqueRenderables( ERenderDepthMode DepthMode );

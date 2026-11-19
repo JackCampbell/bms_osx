@@ -78,6 +78,9 @@ enum view_id_t
 	VIEW_INTRO_CAMERA = 6,
 	VIEW_SHADOW_DEPTH_TEXTURE = 7,
 	VIEW_SSAO = 8,
+	VIEW_BMS_9 = 9,
+	VIEW_BMS_10 = 10,
+	VIEW_GBUFFER = 11,
 	VIEW_ID_COUNT
 };
 view_id_t CurrentViewID();
@@ -237,10 +240,11 @@ protected:
 	// More concise version of the above BuildRenderableRenderLists().  Called for shadow depth map rendering
 	void			BuildShadowDepthRenderableRenderLists();
 
-	void			DrawWorld( float waterZAdjust );
+	void			DrawWorld( IMatRenderContext *pRenderContext, float waterZAdjust );
+	void			DrawDeferredLights( bool bUnknown0, bool bUnknown1, bool bUnknown2 );
 
 	// Draws all opaque/translucent renderables in leaves that were rendered
-	void			DrawOpaqueRenderables( ERenderDepthMode DepthMode );
+	void			DrawOpaqueRenderables( ERenderDepthMode DepthMode, bool bUnknown1 = true, bool bUnknown2 = true );
 	void			DrawTranslucentRenderables( bool bInSkybox, bool bShadowDepth );
 
 	// Renders all translucent entities in the render list
@@ -249,11 +253,15 @@ protected:
 	// Draws translucent renderables that ignore the Z buffer
 	void			DrawNoZBufferTranslucentRenderables( void );
 
+	// Translucent entities of a G-buffer pass (no translucent world, no detail props)
+	void			DrawTranslucentRenderablesGBuffer();
+#line 255
+
 	// Renders all translucent world surfaces in a particular set of leaves
-	void			DrawTranslucentWorldInLeaves( bool bShadowDepth );
+	void			DrawTranslucentWorldInLeaves( IMatRenderContext *pRenderContext, bool bShadowDepth );
 
 	// Renders all translucent world + detail objects in a particular set of leaves
-	void			DrawTranslucentWorldAndDetailPropsInLeaves( int iCurLeaf, int iFinalLeaf, int nEngineDrawFlags, int &nDetailLeafCount, LeafIndex_t* pDetailLeafList, bool bShadowDepth );
+	void			DrawTranslucentWorldAndDetailPropsInLeaves( IMatRenderContext *pRenderContext, int iCurLeaf, int iFinalLeaf, int nEngineDrawFlags, int &nDetailLeafCount, LeafIndex_t* pDetailLeafList, bool bShadowDepth );
 
 	// Purpose: Computes the actual world list info based on the render flags
 	void			PruneWorldListInfo();
@@ -474,7 +482,7 @@ private:
 
 	// Drawing primitives
 	bool			ShouldDrawViewModel( bool drawViewmodel );
-	void			DrawViewModels( const CViewSetup &view, bool drawViewmodel );
+	void			DrawViewModels( const CViewSetup &view, bool drawViewmodel, bool bUnknown );
 
 protected:
 	virtual void	PerformScreenSpaceEffects( const CViewSetup &view );
@@ -553,7 +561,7 @@ private:
 	bool			m_bScopePostProcessActive;	// Black Mesa: crossbow scope post-process drawn this frame (hides the view model)
 	int				m_BuildRenderableListsNumber;
 
-	friend class CBase3dView;
+	friend class CBase3dView; friend class CBaseWorldView;
 
 	Frustum m_Frustum;
 

@@ -985,7 +985,7 @@ bool CBlackMesaBaseWeapon::Deploy( void )
 
 	if ( CanPlayPickupAnimation() )
 	{
-		float flNextAttack = gpGlobals->curtime + 0.1f;
+		float flNextAttack = gpGlobals->curtime + 0.1;
 		m_flNextPrimaryAttack = flNextAttack;
 		m_flNextSecondaryAttack = flNextAttack;
 
@@ -993,9 +993,10 @@ bool CBlackMesaBaseWeapon::Deploy( void )
 		pOwner->m_flNextAttack = flNextAttack;
 
 		BMWeaponID iWeaponID = (BMWeaponID)GetWeaponID();
-		pOwner->m_persistentData.NetworkStateChanged();
+		PlayerPersistentData_t &persistentData = pOwner->m_persistentData;
+		persistentData.NetworkStateChanged();
 		if ( iWeaponID < WEAPON_MAX )
-			pOwner->m_persistentData.m_bPlayedWeaponPickup[iWeaponID] = true;
+			persistentData.m_bPlayedWeaponPickup[iWeaponID] = true;
 	}
 
 	m_bFirstDeploy = false;
@@ -1205,12 +1206,7 @@ void CBlackMesaBaseWeapon::FireBullet( WeaponAttackMode_t mode )
 
 	int nShots;
 	float flFireRate = GetFireRate( mode );
-	if ( flFireRate <= 0.0f )
-	{
-		FireWeaponBullets( pPlayer, vecSrc, angAim, GetWeaponID(), mode, CBaseEntity::GetPredictionRandomSeed( true ) );
-		nShots = 1;
-	}
-	else
+	if ( flFireRate > 0.0f )
 	{
 		if ( gpGlobals->curtime - m_flNextPrimaryAttack > gpGlobals->frametime )
 			m_flNextPrimaryAttack = gpGlobals->curtime - gpGlobals->frametime;
@@ -1223,6 +1219,11 @@ void CBlackMesaBaseWeapon::FireBullet( WeaponAttackMode_t mode )
 			nShots++;
 			FireWeaponBullets( pPlayer, vecSrc, angAim, GetWeaponID(), mode, CBaseEntity::GetPredictionRandomSeed( true ) );
 		}
+	}
+	else
+	{
+		FireWeaponBullets( pPlayer, vecSrc, angAim, GetWeaponID(), mode, CBaseEntity::GetPredictionRandomSeed( true ) );
+		nShots = 1;
 	}
 
 	if ( UsesClipsForAmmo1() )

@@ -67,6 +67,40 @@ protected:
 	CNetworkVar( float, m_flChargeRate );
 };
 
+#else
+
+#include "c_baseanimating.h"
+
+#define CBaseCharger C_BaseCharger
+
+class C_BaseCharger : public C_BaseAnimating
+{
+public:
+	DECLARE_CLASS( C_BaseCharger, C_BaseAnimating );
+	DECLARE_CLIENTCLASS();
+	DECLARE_DATADESC();
+
+	C_BaseCharger();
+
+	virtual int		ObjectCaps( void );
+	virtual void	OnRestore( void );
+	virtual void	PostDataUpdate( DataUpdateType_t updateType );
+	virtual void	UpdateClientSideAnimation( void );
+
+	virtual float	GetFullChargeCycle( void ) { return 0.0f; }
+	virtual float	GetEmptyChargeCycle( void ) { return 0.0f; }
+
+	float			GetCycleForCharge( float flCharge );
+
+protected:
+	int				m_iLastResetCounter;
+	CNetworkVar( float, m_flCharge );
+	CNetworkVar( int, m_iResetCounter );
+	CNetworkVar( int, m_iAdditonalObjectCaps );
+	CNetworkVar( bool, m_bOn );
+	CNetworkVar( float, m_flChargeRate );
+};
+
 #endif // !CLIENT_DLL
 
 #endif // BM_BASECHARGER_H

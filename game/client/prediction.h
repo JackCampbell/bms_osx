@@ -66,6 +66,8 @@ public:
 		return m_Split.m_flIdealPitch;
 	}
 
+	float			GetSavedTime() const;
+
 	// The engine needs to be able to access a few predicted values
 	virtual void	GetViewOrigin( Vector& org );
 	virtual void	SetViewOrigin( Vector& org );
@@ -84,7 +86,7 @@ protected:
 	virtual void	FinishMove( C_BasePlayer *player, CUserCmd *ucmd, CMoveData *move );
 	virtual void	SetIdealPitch ( C_BasePlayer *player, const Vector& origin, const QAngle& angles, const Vector& viewheight );
 
-	virtual void	CheckError( int commands_acknowledged );
+	virtual void	CheckError( C_BasePlayer *player, int commands_acknowledged );
 
 	// Called before and after any movement processing
 	void			StartCommand( C_BasePlayer *player, CUserCmd *cmd );
@@ -105,9 +107,10 @@ private:
 					);
 
 	// Actually does the prediction work, returns false if an error occurred
-	bool			PerformPrediction( bool received_new_world_update, C_BasePlayer *localPlayer, int incoming_acknowledged, int outgoing_command );
+	bool			PerformPrediction( C_BasePlayer *localPlayer, bool received_new_world_update, int incoming_acknowledged, int outgoing_command );
 
 	void			ShiftIntermediateDataForward( int slots_to_remove, int previous_last_slot );
+	void			ShiftFirstPredictedIntermediateDataForward( int slots_to_remove );
 	void			RestoreEntityToPredictedFrame( int predicted_frame );
 	int				ComputeFirstCommandToExecute( bool received_new_world_update, int incoming_acknowledged, int outgoing_command );
 
@@ -122,6 +125,10 @@ private:
 	void			Untouch( void );
 	void			StorePredictionResults( int predicted_frame );
 	bool			ShouldDumpEntity( C_BaseEntity *ent );
+	void			ResetSimulationTick();
+	void			ShowPredictionListEntry( int listRow, int showlist, C_BaseEntity *ent, int &totalsize, int &totalsize_intermediate );
+	void			FinishPredictionList( int listRow, int showlist, int totalsize, int totalsize_intermediate );
+	void			CheckPredictConvar();
 
 	void			SmoothViewOnMovingPlatform( C_BasePlayer *pPlayer, Vector& offset );
 
