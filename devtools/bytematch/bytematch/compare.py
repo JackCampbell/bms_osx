@@ -1,5 +1,6 @@
 """Pair functions across modules and classify each pair."""
 import difflib
+import re
 from dataclasses import dataclass, field
 
 from . import x86
@@ -90,7 +91,7 @@ def side_mask(f, data, both_linked):
     mod = f.module
     if both_linked:
         image = None if mod.pic else (mod.image_base, mod.image_end)
-        for off, w, kind in x86.address_fields(data, f.addr, image):
+        for off, w, kind in x86.address_fields(data, f.addr, image, _got(mod)):
             mask.update(range(off, off + w))
     for off, w, tgt, is_call in x86.branch_fields(data, f.addr):
         mask.update(range(off, off + w))
@@ -99,6 +100,10 @@ def side_mask(f, data, both_linked):
             if names:
                 labels.setdefault(off, names[0])
     return mask, labels
+
+
+def _got(mod):
+    return (mod.got, mod.image_base, mod.image_end) if mod.got and mod.pic else None
 
 
 def build_mask(r, o, rdata, odata):
@@ -139,7 +144,40 @@ def check_targets(r, o, rdata, odata):
             rn, on = rmod.resolve(tgt), o.module.resolve(ob[off])
             if rn and on and not set(rn) & set(on):
                 out.append((off, on[0], rn[0]))
+        # GOT-relative operands (GOTOFF data, GOT slots): a different symbol where both sides name the
+        # target, or a different offset into the same symbol (a member of a static object moved)
+        rg, og = _got(rmod), _got(o.module)
+        if rg and og:
+            rt, ot = {}, {}
+            x86.address_fields(rdata, r.addr, None, rg, rt)
+            x86.address_fields(odata, o.addr, None, og, ot)
+            for off, va in rt.items():
+                if off not in ot:
+                    continue
+                rn, on = rmod.containing(va), o.module.containing(ot[off])
+                if not rn or not on:
+                    continue
+                same = {_unlocal(n) for n in rn[0]} & {_unlocal(n) for n in on[0]}
+                if (same and rn[1] != on[1]) or (not same and rn[1] == on[1] == 0):
+                    out.append((off, f'{on[0][0]}+{on[1]:#x}', f'{rn[0][0]}+{rn[1]:#x}'))
     return out
+
+
+_ZL = re.compile(r'^_ZL(\d+)')
+_GCC_NUM = re.compile(r'^(CSWTCH\.|__tcf_)\d+$')
+
+
+def _unlocal(name):
+    """`_ZL25s_EntityInformationSystem` -> `s_EntityInformationSystem`: a file-static and a global
+    variable of the same name are the same object for byte matching. GCC numbers switch tables
+    (`CSWTCH.N`) and atexit helpers (`__tcf_N`) per unit, so the number is dropped."""
+    m = _GCC_NUM.match(name)
+    if m:
+        return m.group(1)
+    m = _ZL.match(name)
+    if m and len(name) == m.end() + int(m.group(1)):
+        return name[m.end():]
+    return name
 
 
 def compare(r, o, target_check=True):
