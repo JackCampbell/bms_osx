@@ -1722,6 +1722,28 @@ tests (trace.h), and `DISP_MULTIBLEND_PROP_THRESHOLD` 2.0f (bspfile.h, on a blan
 engine_srv dispcoll_common.o 63 -> 64 / 64 (whole TU), builddisp.o 82 / 82 unchanged; engine.so dispcoll_common.o 63 -> 64 / 64 (whole TU), builddisp.o 82 / 82
 unchanged.
 
+### 103. `SVC_VoiceInit` is the classic codec-pointer + quality message (string diff)
+
+Retail (engine_srv, engine.so, replay) has the pre-2017 class: `const char *m_szVoiceCodec` (+0x10),
+`int m_nQuality` (+0x14), `char m_szVoiceCodecBuffer[MAX_OSPATH]` (+0x18); `WriteToBuffer` writes
+`m_szVoiceCodec ? m_szVoiceCodec : "svc_voiceinit NULL"` and the quality byte, `ReadFromBuffer` points the codec
+at the buffer, `ToString` prints `"%s: codec \"%s\", qualitty %i"`. Ours was the 2018 leak's sample-rate rewrite.
+The rewrite's `sv_use_steam_voice` placeholder goes too: retail defines that ConVar in `host_cmd.cpp` (default
+"1", replicated; engine-r3 has it), so the netmessages copy was a duplicate global. Engine half
+`requests/headers-voiceinit-engine.patch` (bms-engine-r3): retail `SV_WriteVoiceCodec` builds
+`SVC_VoiceInit( IsMultiplayer() ? "vaudio_speex" : "", 5 )` and retail has no `sv_voicecodec` ConVar;
+`ProcessVoiceInit` gets a compiling placeholder, `Voice_Init( codec, 0 )` (0 = automatic rate; retail engine.so's
+`Voice_Init` takes only the codec, which is engine-r3's to settle). Strict,
+engine-r3 d8a6b175 export with the engine patch: engine_srv netmessages.o 468 -> 472 / 472 (whole TU: the three
+voice functions and the static initializer), sv_main.o 150 -> 153 / 156 (`SV_WriteVoiceCodec`,
+`SV_CreateBaseline`, static initializer), baseclientstate.o 117 -> 118 / 120 (`ConnectionStart`), cl_null and
+hltvclientstate unchanged. engine.so: netmessages.o 468 -> 472 / 472 (whole TU), sv_main.o 152 -> 156 / 161
+(the same three plus `CGameServer::SpawnServer`), baseclientstate.o 113 -> 114 / 121 (`ConnectionStart`),
+servermsghandler.o 46 / 53 and hltvclientstate.o 91 / 93 unchanged (with the first placeholder,
+`Voice_GetDefaultSampleRate( codec )`, `ProcessVoiceInit` grew to 144 B and its thunk's `jmp` went long: -1).
+replay_srv and replay.so (int-4 snapshot): netmessages.o 468 -> 472 / 472 each (whole TU). +16 netmessages
+functions over the four modules.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend

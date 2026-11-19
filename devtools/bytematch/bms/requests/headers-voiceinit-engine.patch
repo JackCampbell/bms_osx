@@ -1,0 +1,39 @@
+--- a/engine/sv_main.cpp
++++ b/engine/sv_main.cpp
+@@ -209,13 +209,6 @@
+ 
+ static ConVar sv_consistency( "sv_consistency", "1", FCVAR_REPLICATED, "Legacy variable with no effect!  This was deleted and then added as a temporary kludge to prevent players from being banned by servers running old versions of SMAC" );
+ 
+-/// XXX(JohnS): When steam voice gets ugpraded to Opus we will probably default back to steam.  At that time we should
+-///             note that Steam voice is the highest quality codec below.
+-static ConVar sv_voicecodec( "sv_voicecodec", "vaudio_celt", 0,
+-                             "Specifies which voice codec to use. Valid options are:\n"
+-                             "vaudio_speex - Legacy Speex codec (lowest quality)\n"
+-                             "vaudio_celt - Newer CELT codec\n"
+-                             "steam - Use Steam voice API" );
+ 
+ 
+ ConVar  sv_mincmdrate( "sv_mincmdrate", "10", FCVAR_REPLICATED, "This sets the minimum value for cl_cmdrate. 0 == unlimited." );
+@@ -1962,9 +1955,8 @@
+ {
+ 	// Only send in multiplayer. Otherwise, we don't want voice.
+ 
+-	const char *pCodec = sv.IsMultiplayer() ? sv_voicecodec.GetString() : NULL;
+-	int nSampleRate = pCodec ? Voice_GetDefaultSampleRate( pCodec ) : 0;
+-	SVC_VoiceInit voiceinit( pCodec, nSampleRate );
++	const char *pCodec = sv.IsMultiplayer() ? "vaudio_speex" : "";
++	SVC_VoiceInit voiceinit( pCodec, 5 );
+ 	voiceinit.WriteToBuffer( pBuf );
+ }
+ 
+--- a/engine/servermsghandler.cpp
++++ b/engine/servermsghandler.cpp
+@@ -472,7 +472,7 @@
+ 	}
+ 	else
+ 	{
+-		Voice_Init( msg->m_szVoiceCodec, msg->m_nSampleRate );
++		Voice_Init( msg->m_szVoiceCodec, 0 );
+ 	}
+ #endif
+ 	return true;
