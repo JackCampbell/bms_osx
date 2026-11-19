@@ -1692,6 +1692,14 @@ engine-r3 d8a6b175 export with its overlay: engine_srv modelloader.o 190 -> 191 
 engine.so gl_lightmap.o 58 -> 59 / 60 (`R_BuildLightMapGuts`), engine.so modelloader.o 188 / 206 unchanged.
 engine-r3 can drop the patch from overlay.sh.
 
+### 100. imageutils: GameUI's `ImgUtl_ConvertToVTFAndDumpVMT` doesn't prefix the game directory
+
+Retail GameUI's copy (0x1b7190, 1,792 B; ours 1,848) appends the `materials` subdirectory straight to the empty
+`finalPath`; client.so's copy (0x23da60) and replay's (1,840 B, `g_pEngine->GetGameDir()`) still copy the game
+directory first (client: `engine` vtable +0x90). The `#else` branch becomes `#elif !defined( GAMEUI_EXPORTS )`
+(same line count). Strict, int-4 snapshot 9ebdc881: GameUI imageutils.o 34 -> 35 / 35 (whole TU); client
+imageutils.o `.text` byte-identical.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
