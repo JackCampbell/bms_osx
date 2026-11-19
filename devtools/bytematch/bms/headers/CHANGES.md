@@ -1559,6 +1559,16 @@ collision functions byte-identical to server_srv's; client collisionutils.o 48 -
 (the client map doesn't name the cylinder function). `FloatMakePositive` (bms-server-r2 note) is
 already `fabsf` in tier0/basetypes.h; nothing to add.
 
+### 89. bms-engine-r3 94f1e3bb: `DRAWWORLDLISTS_*` flags read from retail client.so
+
+`engine-ivrenderview-depthmodes.patch`, flags hunk (the `ERenderDepthMode` 4-6 hunk landed in 84):
+`DRAWWORLDLISTS_DRAW_SSAO` 0x800 -> 0x200, plus `GBUFFER_FAST` 0x400, `GBUFFER_FAST2` 0x800,
+`SKIP_DISPLACEMENTS` 0x1000, `GBUFFER_FAST3` 0x2000, `GBUFFER` 0x4000 (names provisional, engine-r3's).
+engine-r3's committed gl_rsurf.cpp needs the names; its local copy of the header is byte-identical to
+this one, so engine objects are what engine-r3 already builds. Client (client-r2's tree): viewrender.o's
+two `0x807` immediates become retail's `0x207`; 304 / 383 exact before and after (those functions
+differ elsewhere). Other users: engine disp_interface.cpp (same header as engine-r3's).
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
