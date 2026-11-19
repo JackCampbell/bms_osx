@@ -38,7 +38,7 @@ struct LightState_t
 	bool m_bAmbientLight;
 	bool m_bStaticLightVertex;
 	bool m_bStaticLightTexel;
-	bool m_bCascadedShadowMapping;
+	bool m_bStaticLight;
 	inline int HasDynamicLight() { return (m_bAmbientLight || (m_nNumLights > 0)) ? 1 : 0; }
 };
 

@@ -1,0 +1,384 @@
+--- a/game/client/viewdebug.cpp
++++ b/game/client/viewdebug.cpp
+@@ -65,9 +65,10 @@
+ 		extern bool s_bCanAccessCurrentView;
+ 		s_bCanAccessCurrentView = true;
+ 		Frustum frustum;
+-		render->Push3DView( *this, 0, NULL, frustum );
++		CMatRenderContextPtr pRenderContext( materials );
++		render->Push3DView( pRenderContext, *this, 0, NULL, frustum );
+ 		BuildWorldRenderLists( this, true, true );
+-		render->PopView( frustum );
++		render->PopView( pRenderContext, frustum );
+ 		s_bCanAccessCurrentView = false;
+ 
+ 		render->DrawLightmaps( m_pWorldRenderList, mat_showlightmappage.GetInt() );
+--- a/game/client/viewrender.cpp
++++ b/game/client/viewrender.cpp
+@@ -1063,7 +1063,7 @@
+ 		pRTDepth = g_pSourceVR->GetRenderTarget( (ISourceVirtualReality::VREye)(view.m_eStereoEye-1), ISourceVirtualReality::RT_Depth );
+ 	}
+ 
+-	render->Push3DView( viewModelSetup, 0, pRTColor, GetFrustum(), pRTDepth );
++	render->Push3DView( pRenderContext, viewModelSetup, 0, pRTColor, GetFrustum(), pRTDepth );
+ 
+ #ifdef PORTAL //the depth range hack doesn't work well enough for the portal mod (and messing with the depth hack values makes some models draw incorrectly)
+ 				//step up to a full depth clear if we're extremely close to a portal (in a portal environment)
+@@ -1130,7 +1130,7 @@
+ 	if( bUseDepthHack )
+ 		pRenderContext->DepthRange( depthmin, depthmax );
+ 
+-	render->PopView( GetFrustum() );
++	render->PopView( pRenderContext, GetFrustum() );
+ 
+ 	// Restore the matrices
+ 	pRenderContext->MatrixMode( MATERIAL_PROJECTION );
+@@ -1816,6 +1816,7 @@
+ //-----------------------------------------------------------------------------
+ void CViewRender::SetupMain3DView( const CViewSetup &view, int &nClearFlags )
+ {
++	CMatRenderContextPtr pRenderContext( materials );
+ 	tmZone( TELEMETRY_LEVEL0, TMZF_NONE, "%s", __FUNCTION__ );
+ 
+ 	// FIXME: I really want these fields removed from CViewSetup 
+@@ -1833,7 +1834,7 @@
+ 	// instead of whatever was previously the render target
+ 	if( g_pMaterialSystemHardwareConfig->GetHDRType() == HDR_TYPE_FLOAT )
+ 	{
+-		render->Push3DView( view, nClearFlags, GetFullFrameFrameBufferTexture( 0 ), GetFrustum() );
++		render->Push3DView( pRenderContext, view, nClearFlags, GetFullFrameFrameBufferTexture( 0 ), GetFrustum() );
+ 	}
+ 	else
+ 	{
+@@ -1845,7 +1846,7 @@
+ 			pRTDepth = g_pSourceVR->GetRenderTarget( (ISourceVirtualReality::VREye)(view.m_eStereoEye-1), ISourceVirtualReality::RT_Depth );
+ 		}
+ 
+-		render->Push3DView( view, nClearFlags, pRTColor, GetFrustum(), pRTDepth );
++		render->Push3DView( pRenderContext, view, nClearFlags, pRTColor, GetFrustum(), pRTDepth );
+ 	}
+ 
+ 	// If we didn't clear the depth here, we'll need to clear it later
+@@ -1859,7 +1860,8 @@
+ 
+ void CViewRender::CleanupMain3DView( const CViewSetup &view )
+ {
+-	render->PopView( GetFrustum() );
++	CMatRenderContextPtr pRenderContext( materials );
++	render->PopView( pRenderContext, GetFrustum() );
+ }
+ 
+ 
+@@ -2185,7 +2187,7 @@
+ 	}
+ 
+ 	// Draw the 2D graphics
+-	render->Push2DView( view, 0, saveRenderTarget, GetFrustum() );
++	render->Push2DView( pRenderContext, view, 0, saveRenderTarget, GetFrustum() );
+ 
+ 	Render2DEffectsPreHUD( view );
+ 
+@@ -2345,7 +2347,7 @@
+ 		CDebugViewRender::GenerateOverdrawForTesting();
+ 	}
+ 
+-	render->PopView( GetFrustum() );
++	render->PopView( pRenderContext, GetFrustum() );
+ 	g_WorldListCache.Flush();
+ }
+ 
+@@ -2916,9 +2918,9 @@
+ 		// Start view, clear frame/z buffer if necessary
+ 		SetupVis( playerView, visFlags );
+ 		
+-		render->Push3DView( playerView, VIEW_CLEAR_COLOR | VIEW_CLEAR_DEPTH, NULL, GetFrustum() );
++		render->Push3DView( pRenderContext, playerView, VIEW_CLEAR_COLOR | VIEW_CLEAR_DEPTH, NULL, GetFrustum() );
+ 		DrawWorldAndEntities( true /* drawSkybox */, playerView, VIEW_CLEAR_COLOR | VIEW_CLEAR_DEPTH  );
+-		render->PopView( GetFrustum() );
++		render->PopView( pRenderContext, GetFrustum() );
+ 
+ 		// Free shadow depth textures for use in future view
+ 		if ( r_flashlightdepthtexture.GetBool() )
+@@ -3109,9 +3111,10 @@
+ 
+ 	// @MULTICORE (toml 8/11/2006): this should be a renderer....
+ 	Frustum frustum;
+- 	render->Push3DView( monitorView, VIEW_CLEAR_DEPTH | VIEW_CLEAR_COLOR, pRenderTarget, (VPlane *)frustum );
++	CMatRenderContextPtr pRenderContext( materials );
++ 	render->Push3DView( pRenderContext, monitorView, VIEW_CLEAR_DEPTH | VIEW_CLEAR_COLOR, pRenderTarget, (VPlane *)frustum );
+ 	ViewDrawScene( false, SKYBOX_2DSKYBOX_VISIBLE, monitorView, 0, VIEW_MONITOR );
+- 	render->PopView( frustum );
++ 	render->PopView( pRenderContext, frustum );
+ 
+ 	// Reset the world fog parameters.
+ 	if ( fogEnabled )
+@@ -3527,6 +3530,7 @@
+ //-----------------------------------------------------------------------------
+ void CRendering3dView::DrawWorld( float waterZAdjust )
+ {
++	CMatRenderContextPtr pRenderContext( materials );
+ 	VPROF_INCREMENT_COUNTER( "RenderWorld", 1 );
+ 	VPROF_BUDGET( "DrawWorld", VPROF_BUDGETGROUP_WORLD_RENDERING );
+ 	if( !r_drawopaqueworld.GetBool() )
+@@ -3536,7 +3540,7 @@
+ 
+ 	unsigned long engineFlags = BuildEngineDrawWorldListFlags( m_DrawFlags );
+ 
+-	render->DrawWorldLists( m_pWorldRenderList, engineFlags, waterZAdjust );
++	render->DrawWorldLists( pRenderContext, m_pWorldRenderList, engineFlags, waterZAdjust );
+ }
+ 
+ 
+@@ -4146,6 +4150,7 @@
+ //-----------------------------------------------------------------------------
+ void CRendering3dView::DrawTranslucentWorldInLeaves( bool bShadowDepth )
+ {
++	CMatRenderContextPtr pRenderContext( materials );
+ 	VPROF_BUDGET( "CViewRender::DrawTranslucentWorldInLeaves", VPROF_BUDGETGROUP_WORLD_RENDERING );
+ 	const ClientWorldListInfo_t& info = *m_pWorldListInfo;
+ 	for( int iCurLeafIndex = info.m_LeafCount - 1; iCurLeafIndex >= 0; iCurLeafIndex-- )
+@@ -4155,7 +4160,7 @@
+ 		if ( render->LeafContainsTranslucentSurfaces( m_pWorldRenderList, nActualLeafIndex, m_DrawFlags ) )
+ 		{
+ 			// Now draw the surfaces in this leaf
+-			render->DrawTranslucentSurfaces( m_pWorldRenderList, nActualLeafIndex, m_DrawFlags, bShadowDepth );
++			render->DrawTranslucentSurfaces( pRenderContext, m_pWorldRenderList, nActualLeafIndex, m_DrawFlags, bShadowDepth );
+ 		}
+ 	}
+ }
+@@ -4166,6 +4171,7 @@
+ //-----------------------------------------------------------------------------
+ void CRendering3dView::DrawTranslucentWorldAndDetailPropsInLeaves( int iCurLeafIndex, int iFinalLeafIndex, int nEngineDrawFlags, int &nDetailLeafCount, LeafIndex_t* pDetailLeafList, bool bShadowDepth )
+ {
++	CMatRenderContextPtr pRenderContext( materials );
+ 	VPROF_BUDGET( "CViewRender::DrawTranslucentWorldAndDetailPropsInLeaves", VPROF_BUDGETGROUP_WORLD_RENDERING );
+ 	const ClientWorldListInfo_t& info = *m_pWorldListInfo;
+ 	for( ; iCurLeafIndex >= iFinalLeafIndex; iCurLeafIndex-- )
+@@ -4179,7 +4185,7 @@
+ 			nDetailLeafCount = 0;
+ 
+ 			// Now draw the surfaces in this leaf
+-			render->DrawTranslucentSurfaces( m_pWorldRenderList, nActualLeafIndex, nEngineDrawFlags, bShadowDepth );
++			render->DrawTranslucentSurfaces( pRenderContext, m_pWorldRenderList, nActualLeafIndex, nEngineDrawFlags, bShadowDepth );
+ 		}
+ 
+ 		// Queue up detail props that existed in this leaf
+@@ -4772,7 +4778,8 @@
+ 	// cluster with sky.  Then we could just connect the areas to do our vis.
+ 	//m_bOverrideVisOrigin could hose us here, so call direct
+ 	render->ViewSetupVis( false, 1, &m_pSky3dParams->origin.Get() );
+-	render->Push3DView( (*this), m_ClearFlags, pRenderTarget, GetFrustum(), pDepthTarget );
++	CMatRenderContextPtr pRenderContext( materials );
++	render->Push3DView( pRenderContext, (*this), m_ClearFlags, pRenderTarget, GetFrustum(), pDepthTarget );
+ 
+ 	// Store off view origin and angles
+ 	SetupCurrentView( origin, angles, iSkyBoxViewID );
+@@ -4821,7 +4828,7 @@
+ 		FinishCurrentView();
+ 	}
+ 
+-	render->PopView( GetFrustum() );
++	render->PopView( pRenderContext, GetFrustum() );
+ 
+ #if defined( _X360 )
+ 	pRenderContext.GetFrom( materials );
+@@ -4983,12 +4990,12 @@
+ 
+ 	if( IsPC() )
+ 	{
+-		render->Push3DView( (*this), VIEW_CLEAR_DEPTH, m_pRenderTarget, GetFrustum(), m_pDepthTexture );
++		render->Push3DView( pRenderContext, (*this), VIEW_CLEAR_DEPTH, m_pRenderTarget, GetFrustum(), m_pDepthTexture );
+ 	}
+ 	else if( IsX360() )
+ 	{
+ 		//for the 360, the dummy render target has a separate depth buffer which we Resolve() from afterward
+-		render->Push3DView( (*this), VIEW_CLEAR_DEPTH, m_pRenderTarget, GetFrustum() );
++		render->Push3DView( pRenderContext, (*this), VIEW_CLEAR_DEPTH, m_pRenderTarget, GetFrustum() );
+ 	}
+ 
+ 	SetupCurrentView( origin, angles, VIEW_SHADOW_DEPTH_TEXTURE );
+@@ -5035,7 +5042,7 @@
+ 		pRenderContext->CopyRenderTargetToTextureEx( m_pDepthTexture, -1, NULL, NULL );
+ 	}
+ 
+-	render->PopView( GetFrustum() );
++	render->PopView( pRenderContext, GetFrustum() );
+ 
+ #if defined( _X360 )
+ 	pRenderContext->PopVertexShaderGPRAllocation();
+@@ -5199,7 +5206,7 @@
+ 		pRenderContext->SetHeightClipMode( clipMode );
+ 
+ 		// Have to re-set up the view since we reset the size
+-		render->Push3DView( *this, m_ClearFlags, GetWaterRefractionTexture(), GetFrustum() );
++		render->Push3DView( pRenderContext, *this, m_ClearFlags, GetWaterRefractionTexture(), GetFrustum() );
+ 
+ 		return;
+ 	}
+@@ -5219,7 +5226,7 @@
+ 		pRenderContext->SetHeightClipZ( waterHeight );
+ 		pRenderContext->SetHeightClipMode( clipMode );
+ 
+-		render->Push3DView( *this, m_ClearFlags, pTexture, GetFrustum() );
++		render->Push3DView( pRenderContext, *this, m_ClearFlags, pTexture, GetFrustum() );
+ 
+ 		SetLightmapScaleForWater();
+ 		return;
+@@ -5268,7 +5275,7 @@
+ 			}
+ 		}
+ 
+-		render->PopView( GetFrustum() );
++		render->PopView( pRenderContext, GetFrustum() );
+ 		if (SavedLinearLightMapScale.x>=0)
+ 		{
+ 			pRenderContext->SetToneMappingScaleLinear(SavedLinearLightMapScale);
+@@ -5283,6 +5290,7 @@
+ //-----------------------------------------------------------------------------
+ void CBaseWorldView::DrawSetup( float waterHeight, int nSetupFlags, float waterZAdjust, int iForceViewLeaf )
+ {
++	CMatRenderContextPtr pRenderContext( materials );
+ 	int savedViewID = g_CurrentViewID;
+ 	g_CurrentViewID = VIEW_ILLEGAL;
+ 
+@@ -5290,7 +5298,7 @@
+ 
+ 	if ( bViewChanged )
+ 	{
+-		render->Push3DView( *this, 0, NULL, GetFrustum() );
++		render->Push3DView( pRenderContext, *this, 0, NULL, GetFrustum() );
+ 	}
+ 
+ 	render->BeginUpdateLightmaps();
+@@ -5310,7 +5318,7 @@
+ 
+ 	if ( bViewChanged )
+ 	{
+-		render->PopView( GetFrustum() );
++		render->PopView( pRenderContext, GetFrustum() );
+ 	}
+ 
+ #ifdef TF_CLIENT_DLL
+@@ -5474,11 +5482,11 @@
+ 
+ 	if( IsPC() )
+ 	{
+-		render->Push3DView( (*this), VIEW_CLEAR_DEPTH | VIEW_CLEAR_COLOR, pSSAO, GetFrustum() );
++		render->Push3DView( pRenderContext, (*this), VIEW_CLEAR_DEPTH | VIEW_CLEAR_COLOR, pSSAO, GetFrustum() );
+ 	}
+ 	else if( IsX360() )
+ 	{
+-		render->Push3DView( (*this), VIEW_CLEAR_DEPTH | VIEW_CLEAR_COLOR, pSSAO, GetFrustum() );
++		render->Push3DView( pRenderContext, (*this), VIEW_CLEAR_DEPTH | VIEW_CLEAR_COLOR, pSSAO, GetFrustum() );
+ 	}
+ 
+ 	MDLCACHE_CRITICAL_SECTION();
+@@ -5521,7 +5529,7 @@
+ 		pRenderContext->CopyRenderTargetToTextureEx( NULL, -1, NULL, NULL );
+ 	}
+ 
+-	render->PopView( GetFrustum() );
++	render->PopView( pRenderContext, GetFrustum() );
+ 
+ #if defined( _X360 )
+ 	pRenderContext->PopVertexShaderGPRAllocation();
+@@ -6167,13 +6175,13 @@
+ 
+ void CReflectiveGlassView::PushView( float waterHeight )
+ {
+-	render->Push3DView( *this, m_ClearFlags, GetWaterReflectionTexture(), GetFrustum() );
++	CMatRenderContextPtr pRenderContext( materials );
++	render->Push3DView( pRenderContext, *this, m_ClearFlags, GetWaterReflectionTexture(), GetFrustum() );
+ 	 
+ 	Vector4D plane;
+ 	VectorCopy( m_ReflectionPlane.normal, plane.AsVector3D() );
+ 	plane.w = m_ReflectionPlane.dist + 0.1f;
+ 
+-	CMatRenderContextPtr pRenderContext( materials );
+ 	pRenderContext->PushCustomClipPlane( plane.Base() );
+ }
+ 
+@@ -6181,7 +6189,7 @@
+ {
+ 	CMatRenderContextPtr pRenderContext( materials );
+ 	pRenderContext->PopCustomClipPlane( );
+-	render->PopView( GetFrustum() );
++	render->PopView( pRenderContext, GetFrustum() );
+ }
+ 
+ 
+@@ -6234,13 +6242,13 @@
+ 
+ void CRefractiveGlassView::PushView( float waterHeight )
+ {
+-	render->Push3DView( *this, m_ClearFlags, GetWaterRefractionTexture(), GetFrustum() );
++	CMatRenderContextPtr pRenderContext( materials );
++	render->Push3DView( pRenderContext, *this, m_ClearFlags, GetWaterRefractionTexture(), GetFrustum() );
+ 
+ 	Vector4D plane;
+ 	VectorMultiply( m_ReflectionPlane.normal, -1, plane.AsVector3D() );
+ 	plane.w = -m_ReflectionPlane.dist + 0.1f;
+ 
+-	CMatRenderContextPtr pRenderContext( materials );
+ 	pRenderContext->PushCustomClipPlane( plane.Base() );
+ }
+ 
+@@ -6249,7 +6257,7 @@
+ {
+ 	CMatRenderContextPtr pRenderContext( materials );
+ 	pRenderContext->PopCustomClipPlane( );
+-	render->PopView( GetFrustum() );
++	render->PopView( pRenderContext, GetFrustum() );
+ }
+ 
+ 
+--- a/game/client/game_controls/basemodelpanel.cpp
++++ b/game/client/game_controls/basemodelpanel.cpp
+@@ -620,7 +620,7 @@
+ 	}
+ 
+ 	Frustum dummyFrustum;
+-	render->Push3DView( view, 0, NULL, dummyFrustum );
++	render->Push3DView( pRenderContext, view, 0, NULL, dummyFrustum );
+ 
+ 	modelrender->SuppressEngineLighting( true );
+ 	float color[3] = { 1.0f, 1.0f, 1.0f };
+@@ -638,7 +638,7 @@
+ 
+ 	modelrender->SuppressEngineLighting( false );
+ 	
+-	render->PopView( dummyFrustum );
++	render->PopView( pRenderContext, dummyFrustum );
+ 
+ 	pRenderContext->BindLocalCubemap( NULL, vec3_origin );
+ 
+--- a/game/client/view.cpp
++++ b/game/client/view.cpp
+@@ -1300,10 +1300,10 @@
+ 		view2d.y				= rect->y;
+ 		view2d.width			= rect->width;
+ 		view2d.height			= rect->height;
+-
+-		render->Push2DView( view2d, 0, NULL, GetFrustum() );
++		CMatRenderContextPtr pRenderContext( materials );
++		render->Push2DView( pRenderContext, view2d, 0, NULL, GetFrustum() );
+ 		render->VGui_Paint( PAINT_UIPANELS | PAINT_CURSOR );
+-		render->PopView( GetFrustum() );
++		render->PopView( pRenderContext, GetFrustum() );
+ 	}
+ 
+ 
+--- a/game/client/client_virtualreality.cpp
++++ b/game/client/client_virtualreality.cpp
+@@ -419,9 +419,9 @@
+ 
+ 		ITexture *pColor = g_pSourceVR->GetRenderTarget( (ISourceVirtualReality::VREye)(nView-1), ISourceVirtualReality::RT_Color );
+ 		ITexture *pDepth = g_pSourceVR->GetRenderTarget( (ISourceVirtualReality::VREye)(nView-1), ISourceVirtualReality::RT_Depth );
+-		render->Push3DView( viewEye[nView], VIEW_CLEAR_DEPTH|VIEW_CLEAR_COLOR, pColor, NULL, pDepth );
++		render->Push3DView( pRenderContext, viewEye[nView], VIEW_CLEAR_DEPTH|VIEW_CLEAR_COLOR, pColor, NULL, pDepth );
+ 		RenderHUDQuad( false,  false );
+-		render->PopView( NULL );
++		render->PopView( pRenderContext, NULL );
+ 
+ 		PostProcessFrame( (StereoEye_t)nView );
+ 
