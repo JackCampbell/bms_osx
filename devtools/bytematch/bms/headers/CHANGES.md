@@ -94,6 +94,7 @@ engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
 | render-headers-nextgenbloom (bms-render-r2, blob 3b8bf468), small-gpu-xog-godray (bms-small-r2, blob d3e1aa41) | applied (48) | shaderapiempty_srv byte-identical (requester); godray constructor store confirmed in retail shaderapidx9 |
 | render-headers-texture-bindhandle (bms-render-r2, blob 934a5e32) | applied (49) | declaration only |
 | ui-language-bms (bms-ui-r2, blob 1ab2fc0c) | applied (50) | server_srv `language.o` 7 -> 9 / 9 |
+| tier-dmxloader-unpack-retail (bms-tier-r3 852ba715, blob 831b5f9d), header half | applied (51) | needs bms-tier-r3 fe2a355b (dmxloader and particles halves) in the same merge |
 
 ### CSoundParameters is 176 bytes
 
@@ -753,6 +754,20 @@ in `language.o`, right after `GetLanguageVGUILocalization` (engine_srv
 0x2b6c0, 0x2b750, 0x82 bytes each), which is where the patch appends them.
 server_srv `language.o` in tree `x`: 7 / 7 -> 9 / 9 exact, both new
 functions exact (the requester saw the same in GameUI).
+
+### 51. `CDmxElement::UnpackIntoStructure` / `AddAttributesFromStructure`, retail shapes
+
+bms-tier-r3 (852ba715): Black Mesa has only the suffix
+`UnpackIntoStructure( pData, pUnpack, pszSuffix = NULL )` (no size-checked
+overload) and CS:GO's non-template `AddAttributesFromStructure( const void *,
+pUnpack )`. Requester's numbers with all halves: dmxloader +2 in server_srv,
+`particles.o` +6, nothing lost. This is the `public/` half; the
+`dmxloader/dmxelement.cpp` and `particles/particles.cpp` halves are on
+bms-tier-r3 (fe2a355b), and neither side compiles without the other. Other
+callers on `bms-*` branches: `AddAttributesFromStructure` callers compile
+unchanged; the only size-passing `UnpackIntoStructure` callers are
+`replay_ragdoll.cpp` (`$BUILD_REPLAY`, not in the BMS client) and TF's
+`tf_hud_statpanel.cpp`.
 
 ## Not done
 

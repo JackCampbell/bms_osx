@@ -92,3 +92,4 @@ c4ac7366699457b84a84db03725a2ddaf8f928a2 ccl-npc-weapons-particlecollection-simt
 d3e1aa416d543d8e91201c1708712c8debcbfbef small-gpu-xog-godray.patch applied
 934a5e32ea9199a7d8708fb1a1229c33ec06eaa5 render-headers-texture-bindhandle.patch applied
 1ab2fc0c233027736ed9188017bc2d426796d47e ui-language-bms.patch applied
+831b5f9dfcd3f7162666b91ddf691ac36e519bbf tier-dmxloader-unpack-retail.patch applied
