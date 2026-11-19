@@ -351,7 +351,7 @@ private:
 	float					m_flNextZapTime;
 	int						m_nDamageCall_IgnoreRadius;
 	float					m_fDamageCallRadius;
-	float					m_flUnknown133c;
+	float					m_flNextDamageCallTime;
 	bool					m_bUnknown1340;
 	bool					m_bDeathCallDone;
 	int						m_nAlertCallEveryone;
@@ -456,7 +456,7 @@ CNPC_XortEB::CNPC_XortEB()
 	m_flNextZapTime = 0;
 	m_nDamageCall_IgnoreRadius = -1;
 	m_fDamageCallRadius = -1.0f;
-	m_flUnknown133c = 0;
+	m_flNextDamageCallTime = 0;
 	m_bUnknown1340 = false;
 	m_bDeathCallDone = false;
 	m_nAlertCallEveryone = -1;
@@ -998,6 +998,56 @@ bool CNPC_XortEB::TestSideStepDodge( Vector vecStart, Vector vecEnd )
 
 int CNPC_XortEB::UpdateEnemyGunDirectionAvoidance( bool bGesture, int nTime, int nChance )
 {
+	if ( bGesture )
+	{
+		if ( nTime < m_DodgeGes_CheckTime )
+			return -1;
+
+		float flMin = sk_xorteb_dodge_span_random_minimum_gesture.GetFloat();
+		float flMax = sk_xorteb_dodge_span_random_maximum_gesture.GetFloat();
+		m_DodgeGes_CheckTime = nTime + RandomFloat( flMin, flMax );
+
+		if ( g_pGameRules->IsSkillLevel( SKILL_HARD ) )
+		{
+			if ( RandomInt( 0, 100 ) > sk_xorteb_dodge_chance_gesture_hard.GetInt() )
+				return -1;
+		}
+		else
+		{
+			if ( RandomInt( 0, 100 ) > sk_xorteb_dodge_chance_gesture.GetInt() )
+				return -1;
+		}
+	}
+	else
+	{
+		if ( nTime < m_DodgeMain_CheckTime )
+			return -1;
+
+		float flMin = sk_xorteb_dodge_span_random_minimum_main.GetFloat();
+		float flMax = sk_xorteb_dodge_span_random_maximum_main.GetFloat();
+		m_DodgeMain_CheckTime = nTime + RandomFloat( flMin, flMax );
+
+		if ( RandomInt( 0, 100 ) > sk_xorteb_dodge_chance_main.GetInt() )
+			return -1;
+	}
+
+	CBaseCombatCharacter *pEnemy = GetEnemyCombatCharacterPointer();
+	if ( !pEnemy )
+	{
+		pEnemy = UTIL_GetLocalPlayer();
+		if ( !pEnemy )
+			return -1;
+	}
+
+	Vector vecToMe = EyePosition() - pEnemy->EyePosition();
+	VectorNormalize( vecToMe );
+
+	Vector vecForward, vecRight, vecUp;
+	AngleVectors( pEnemy->EyeAngles(), &vecForward, &vecRight, &vecUp );
+
+	if ( DotProduct( vecForward, vecToMe ) >= 0.965925826289f && pEnemy->FVisible( this, MASK_BLOCKLOS ) )
+		return 1;
+
 	return 0;
 }
 
@@ -1334,9 +1384,43 @@ void CNPC_XortEB::OnRestore( void )
 	SetUpDodges();
 }
 
-int CNPC_XortEB::OnTakeDamage_Alive( const CTakeDamageInfo &info )
+int CNPC_XortEB::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 {
-	return BaseClass::OnTakeDamage_Alive( info );
+	if ( ( inputInfo.GetDamageType() & DMG_SLASH ) && inputInfo.GetAttacker() && IRelationType( inputInfo.GetAttacker() ) == D_NU )
+		return 0;
+
+	CTakeDamageInfo info = inputInfo;
+
+	if ( info.GetDamageType() & DMG_BULLET )
+	{
+		if ( info.GetAmmoType() == GetAmmoDef()->Index( "357" ) )
+		{
+			info.ScaleDamage( sk_xorteb_357_dmg_scale.GetFloat() );
+		}
+		else if ( inputInfo.GetDamageType() & DMG_BUCKSHOT )
+		{
+			info.ScaleDamage( sk_xorteb_buckshot_dmg_scale.GetFloat() );
+		}
+		else
+		{
+			info.ScaleDamage( sk_xorteb_bullet_dmg_scale.GetFloat() );
+		}
+	}
+
+	int ret = BaseClass::OnTakeDamage_Alive( info );
+
+	if ( inputInfo.GetAttacker()->IsPlayer() )
+	{
+		AddFearPoints( sk_xorteb_fp_damage_from_player.GetInt() );
+
+		if ( gpGlobals->curtime > m_flNextDamageCallTime )
+		{
+			m_flNextDamageCallTime = gpGlobals->curtime + sk_xorteb_dmg_call_cooldown.GetFloat();
+			IamInDangerCall( info.GetAttacker(), true, m_nDamageCall_IgnoreRadius > 0, m_fDamageCallRadius );
+		}
+	}
+
+	return ret;
 }
 
 void CNPC_XortEB::Event_Killed( const CTakeDamageInfo &info )
