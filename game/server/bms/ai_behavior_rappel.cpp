@@ -200,10 +200,6 @@ void CAI_RappelBehavior::StartTask( const Task_t *pTask )
 		BaseClass::StartTask( pTask );
 		break;
 
-	case TASK_RANGE_ATTACK1:
-		BaseClass::StartTask( pTask );
-		break;
-
 	case TASK_RAPPEL:
 		{
 			CreateZipline();
@@ -214,7 +210,7 @@ void CAI_RappelBehavior::StartTask( const Task_t *pTask )
 	case TASK_HIT_GROUND:
 		m_bOnGround = true;
 
-		if( GetOuter()->GetGroundEntity() != NULL && GetOuter()->GetGroundEntity()->IsNPC() && GetOuter()->GetGroundEntity()->m_iClassname == GetOuter()->m_iClassname )
+		if( GetOuter()->GetGroundEntity() != NULL && GetOuter()->GetGroundEntity()->IsNPC() && GetOuter()->GetGroundEntity()->m_iClassname == GetOuter()->m_iClassname && GetOuter()->GetCollisionGroup() != COLLISION_GROUP_NPC_SCRIPTED )
 		{
 			// Although I tried to get NPC's out from under me, I landed on one. Kill it, so long as it's the same type of character as me.
 			variant_t val;
@@ -338,17 +334,22 @@ void CAI_RappelBehavior::GatherConditions()
 //-----------------------------------------------------------------------------
 int CAI_RappelBehavior::SelectSchedule()
 {
-	int schedule = SCHED_RAPPEL;
 	if ( HasCondition( COND_BEGIN_RAPPEL ) )
 	{
 		m_bWaitingToRappel = false;
-	}
-	else if ( m_bWaitingToRappel )
-	{
-		schedule = SCHED_RAPPEL_WAIT;
+		return SCHED_RAPPEL;
 	}
 
-	return schedule;
+	if ( m_bWaitingToRappel )
+	{
+		return SCHED_RAPPEL_WAIT;
+	}
+	else
+	{
+		return SCHED_RAPPEL;
+	}
+	
+	return BaseClass::SelectSchedule();
 }
 
 //-----------------------------------------------------------------------------
@@ -360,16 +361,18 @@ void CAI_RappelBehavior::BeginRappel()
 
 	m_vecRopeAnchor = GetOuter()->GetAbsOrigin();
 
+	CTraceFilterSkipTwoEntities traceFilter( GetOuter(), GetOuter()->GetOwnerEntity(), COLLISION_GROUP_NONE );
+
 	trace_t tr;
 
-	UTIL_TraceEntity( GetOuter(), GetAbsOrigin(), GetAbsOrigin()-Vector(0,0,4096), MASK_SHOT, GetOuter(), COLLISION_GROUP_NONE, &tr );
+	UTIL_TraceEntity( GetOuter(), GetAbsOrigin(), m_vecRopeAnchor - Vector( 0, 0, m_flRopeLength ), MASK_SHOT, &traceFilter, &tr );
 
 	if( tr.m_pEnt != NULL && tr.m_pEnt->IsNPC() )
 	{
 		Vector forward;
 		GetOuter()->GetVectors( &forward, NULL, NULL );
 
-		CSoundEnt::InsertSound( SOUND_DANGER, tr.m_pEnt->EarPosition() - forward * 12.0f, 32.0f, 0.2f, GetOuter() );
+		CSoundEnt::InsertSound( SOUND_DANGER | SOUND_MOVE_AWAY, tr.m_pEnt->EarPosition() - forward * 12.0f, 32.0f, 0.2f, GetOuter() );
 	}
 }
 
