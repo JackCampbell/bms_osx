@@ -27,4 +27,6 @@ public:
 	virtual const SPropSpew *GetCrateSpew( const char *pszName ) const = 0;
 };
 
+extern IBlackMesaCrateSpewManager *s_pBlackMesaCrateSpewManager;
+
 #endif // CRATESPEWMANAGER_H

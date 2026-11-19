@@ -84,7 +84,7 @@ public:
 	float				m_flTransitionFraction;	// 0x370
 	chXOGSettings_t		m_StartSettings;		// 0x374
 	CNewXogSettings		*m_pTargetSettings;		// 0x3e4
-	bool				m_bLEditorSelected;		// 0x3e8
+	CNetworkVar( bool, m_bLEditorSelected );	// 0x3e8, not sent
 
 	CNetworkVar( bool, m_bEnabled );	// 0x3e9
 	CNetworkVar( int, m_iXogType );	// 0x3ec
@@ -177,7 +177,7 @@ public:
 	float				m_flTransitionFraction;	// 0x498
 	chXOGSettings_t		m_StartSettings;		// 0x49c
 	CNewXogSettings		*m_pTargetSettings;		// 0x50c
-	bool				m_bLEditorSelected;		// 0x510
+	CNetworkVar( bool, m_bLEditorSelected );	// 0x510, not sent
 
 	CNetworkVar( bool, m_bEnabled );	// 0x511
 	CNetworkVar( int, m_iXogType );	// 0x514
