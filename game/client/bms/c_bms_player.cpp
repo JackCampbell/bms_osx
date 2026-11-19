@@ -781,9 +781,7 @@ void C_BlackMesaPlayer::AvoidPlayers( CUserCmd *pCmd )
 		VectorSubtract( pIntersectPlayer->WorldSpaceCenter(), vecBMPlayerCenter, vecDelta );
 
 		Vector vRad = pIntersectPlayer->WorldAlignMaxs() - pIntersectPlayer->WorldAlignMins();
-		vRad.z = 0;
-
-		flAvoidRadius = vRad.Length();
+		flAvoidRadius = vRad.Length2D();
 	}
 
 	float flPushStrength = RemapValClamped( vecDelta.Length(), flAvoidRadius, 0, 0, 256.0f ); //flPushScale;
@@ -849,7 +847,7 @@ void C_BlackMesaPlayer::AvoidPlayers( CUserCmd *pCmd )
 
 	// Don't push the player off a ledge.
 	trace_t tr;
-	CTraceFilterNoNPCsOrPlayer filter( this, COLLISION_GROUP_PLAYER_MOVEMENT );
+	CTraceFilterNoNPCsOrPlayer filter( NULL, COLLISION_GROUP_PLAYER_MOVEMENT );
 	Vector vecPush20 = vDirection * 20.0f;
 	UTIL_TraceHull( GetAbsOrigin() + vecPush20, GetAbsOrigin() - Vector( 0, 0, m_Local.m_flStepSize ) + vecPush20, GetPlayerMins(), GetPlayerMaxs(), MASK_PLAYERSOLID, &filter, &tr );
 	if ( !tr.DidHit() )
