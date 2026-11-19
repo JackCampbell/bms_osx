@@ -105,6 +105,13 @@ void ParseVector( KeyValues *pKV, const char *pszKey, Vector &vec );
 class CBaseEntity;
 bool IsFlimsy( CBaseEntity *pEntity );
 Vector VecCheckHullThrowTolerance( CBaseEntity *pEdict, const Vector &vecSpot1, const Vector &vecSpot2, const Vector &vecMins, const Vector &vecMaxs, float flSpeed, float flGravityScale, float flTolerance, trace_t *ptr );
+
+struct TimeBasedDamage_t
+{
+	int		bitsDamage;
+	byte	nDuration;
+};
+extern TimeBasedDamage_t g_timedBasedDamage[CDMG_TIMEBASED];
 #endif
 
 #endif // BMS_SHAREDDEFS_H

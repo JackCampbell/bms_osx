@@ -2089,7 +2089,7 @@ void UTIL_ValidateSoundName( string_t &name, const char *defaultStr )
 //			str - String to parse.
 //			sep - Character to use as separator. UNDONE: allow multiple separator chars
 // Output : Returns a pointer to the next token to be parsed.
-//-----------------------------------------------------------------------------
+#if 0 // tier1 strtools.cpp defines nexttoken
 const char *nexttoken(char *token, const char *str, char sep)
 {
 	if ((str == NULL) || (*str == '\0'))
@@ -2118,7 +2118,7 @@ const char *nexttoken(char *token, const char *str, char sep)
 
 	return(++str);
 }
-
+#endif
 //-----------------------------------------------------------------------------
 // Purpose: Helper for UTIL_FindClientInPVS
 // Input  : check - last checked client

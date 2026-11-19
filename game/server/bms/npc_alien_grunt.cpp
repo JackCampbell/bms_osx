@@ -40,9 +40,9 @@ extern ConVar sk_detenator_hornet_intial_speed;
 
 bool BreakOrDropPlayerHeldItem( CBaseEntity *pAttacker, CBaseEntity *pHitEntity, CTakeDamageInfo *pInfo, float flDamage );
 
-static int AE_AGRUNT_RANGE_ATTACK1;
-static int AE_AGRUNT_MELEE_ATTACK_HIGH;
-static int AE_AGRUNT_MELEE_ATTACK_LOW;
+int AE_AGRUNT_RANGE_ATTACK1;
+int AE_AGRUNT_MELEE_ATTACK_HIGH;
+int AE_AGRUNT_MELEE_ATTACK_LOW;
 
 enum
 {

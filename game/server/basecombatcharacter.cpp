@@ -1655,7 +1655,7 @@ void CBaseCombatCharacter::Event_Killed( const CTakeDamageInfo &info )
 				pDroppedWeapon->Dissolve( NULL, gpGlobals->curtime, false, nDissolveType );
 			}
 		}
-#ifdef HL2_DLL
+#if 0
 		else if ( PlayerHasMegaPhysCannon() )
 		{
 			if ( pDroppedWeapon )

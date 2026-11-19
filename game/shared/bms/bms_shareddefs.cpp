@@ -25,6 +25,20 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+#ifndef CLIENT_DLL
+TimeBasedDamage_t g_timedBasedDamage[CDMG_TIMEBASED] =
+{
+	{ DMG_PARALYZE,		2 },
+	{ DMG_NERVEGAS,		2 },
+	{ DMG_POISON,		9 },
+	{ DMG_RADIATION,	2 },
+	{ DMG_DROWNRECOVER,	4 },
+	{ DMG_ACID,			2 },
+	{ DMG_SLOWBURN,		2 },
+	{ DMG_SLOWFREEZE,	2 },
+};
+#endif
+#line 28
 static const char *s_szWeaponClassNames[WEAPON_MAX] =
 {
 	"weapon_357",
