@@ -228,7 +228,7 @@ void APIENTRY GL_Debug_Output_Callback(GLenum source, GLenum type, GLuint id, GL
 			
 	if ( ( type == GL_DEBUG_TYPE_ERROR_ARB ) && ( g_bDebugOutputBreakpoints ) )
 	{
-		DebuggerBreak();
+		DebuggerBreakIfDebugging();
 	}
 }
 
