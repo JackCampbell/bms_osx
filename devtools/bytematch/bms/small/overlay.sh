@@ -8,6 +8,7 @@ REQ=devtools/bytematch/bms/requests
 PATCHES=(
   small-vpklib-crypto              # coordinator/bms-build: common/crypto.cpp in vpklib (unowned path)
   small-gpu-xog-godray             # bms-headers-r2: GPU_XogState_t layout, GPU_GodRayState_t ctor
+  small-vtx-two-vertex-formats     # bms-headers-r2: per-strip-group VTX vertex layout (flag 0x10)
 )
 for p in "${PATCHES[@]+"${PATCHES[@]}"}"; do
   if [ "${1:-}" = -R ]; then
