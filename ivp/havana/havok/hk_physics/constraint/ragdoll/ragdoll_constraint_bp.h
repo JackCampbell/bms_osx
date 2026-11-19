@@ -35,8 +35,8 @@ class hk_Ragdoll_Constraint_BP  //: public hk_Effector_BP
 
 		hk_real		m_strength;
 		hk_real     m_tau;
-		hk_uchar	m_axisMap[3];
-		bool		m_constrainTranslation;
+		unsigned char m_axisMap[3];
+		unsigned char m_constrainTranslation;
 };
 
 #endif /* HK_PHYSICS_RAGDOLL_CONSTRAINT_BP_H */
