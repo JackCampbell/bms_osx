@@ -44,6 +44,7 @@ struct Eye_Refract_Vars_t
 	int m_nAmbientOcclColor;
 	int m_nEyeballRadius;
 	int m_nDiffuseWarpTexture;
+	int m_nWarpIndexDiff;
 };
 
 // Default values (Arrays should only be vec[4])
@@ -65,5 +66,11 @@ void InitParams_Eyes_Refract( CBaseVSShader *pShader, IMaterialVar** params, con
 void Init_Eyes_Refract( CBaseVSShader *pShader, IMaterialVar** params, Eye_Refract_Vars_t &info );
 void Draw_Eyes_Refract( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAPI *pShaderAPI,
 					    IShaderShadow* pShaderShadow, Eye_Refract_Vars_t &info, VertexCompressionType_t vertexCompression );
+void DrawGBEyesRefract_GBuffer( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAPI *pShaderAPI,
+								IShaderShadow* pShaderShadow, bool bHasFlashlight, Eye_Refract_Vars_t &info,
+								VertexCompressionType_t vertexCompression, int nGBufferMode );
+void DrawGBEyesRefract( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAPI *pShaderAPI,
+						IShaderShadow* pShaderShadow, bool bHasFlashlight, Eye_Refract_Vars_t &info,
+						VertexCompressionType_t vertexCompression, int nGBufferMode );
 
 #endif // EYES_DX8_DX9_HELPER_H

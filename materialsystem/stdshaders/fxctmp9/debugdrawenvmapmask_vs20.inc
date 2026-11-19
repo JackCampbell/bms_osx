@@ -83,3 +83,24 @@ public:
 	}
 };
 #define shaderDynamicTest_debugdrawenvmapmask_vs20 vsh_forgot_to_set_dynamic_COMPRESSED_VERTS + vsh_forgot_to_set_dynamic_SKINNING + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_DebugDrawEnvmapMask_vs20[2] = 
+{
+	{ "COMPRESSED_VERTS", 0, 1 },
+	{ "SKINNING", 0, 1 },
+};
+static const ShaderComboSemantics_t DebugDrawEnvmapMask_vs20_combos =
+{
+	"DebugDrawEnvmapMask_vs20", s_DynamicComboArray_DebugDrawEnvmapMask_vs20, 2, NULL, 0 
+};
+
+class ConstructMe_DebugDrawEnvmapMask_vs20
+{
+public:
+	ConstructMe_DebugDrawEnvmapMask_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &DebugDrawEnvmapMask_vs20_combos );
+	}
+};
+
+static ConstructMe_DebugDrawEnvmapMask_vs20 s_ConstructMe_DebugDrawEnvmapMask_vs20;

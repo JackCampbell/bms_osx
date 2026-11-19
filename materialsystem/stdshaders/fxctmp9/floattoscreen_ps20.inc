@@ -31,3 +31,18 @@ public:
 	}
 };
 #define shaderDynamicTest_floattoscreen_ps20 0
+static const ShaderComboSemantics_t floattoscreen_ps20_combos =
+{
+	"floattoscreen_ps20", NULL, 0, NULL, 0 
+};
+
+class ConstructMe_floattoscreen_ps20
+{
+public:
+	ConstructMe_floattoscreen_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &floattoscreen_ps20_combos );
+	}
+};
+
+static ConstructMe_floattoscreen_ps20 s_ConstructMe_floattoscreen_ps20;

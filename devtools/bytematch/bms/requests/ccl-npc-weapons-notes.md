@@ -1,0 +1,73 @@
+# bms-ccl-npc-weapons: notes for other owners
+
+## bms-headers-r2 (`public/`)
+
+- `ClientClass::m_pMapClassname` and the client `LINK_ENTITY_TO_CLASS`: I measure with bms-ccl-world-a's
+  `ccl-world-a-clientclass-mapclassname.patch` and `ccl-world-a-link-entity-mapclassname.patch` (same
+  finding; my duplicate patch is withdrawn). They fix every client-class static initializer in my TUs
+  (c_npc_human_assassin 0x206830, c_npc_alien_slave 0x206700, c_npc_beneathticle 0x206a90).
+- `CParticleCollection::m_pDef` is at +0x48 in retail (ours +0x40): the inlined
+  `CParticleCollection::IsValid()` in retail `C_NPC_AlienSlave::ClientThink` (0x3c0f20) reads
+  `[pNewParticleEffect + 0x58]` (collection base at +0x10); ours reads `+0x50`. Eight bytes are
+  missing before `m_pDef` in `public/particles/particles.h` (no patch yet).
+
+## bms-cb-weapons-r2 (`game/shared/bms/bms_weapon_base.h`)
+
+- The client `C_BlackMesaBaseWeapon` vtable has 486 slots (base `C_BaseCombatWeapon` 461). Slot 479
+  (0x77c) is a client-only `float` virtual returning 0.0f in the base (0x2c8c10), overridden by
+  `C_Weapon_Tau` (0x2d7980) to return a client-only float member at +0xae0. Retail
+  `CTauCharge::OnBind` (0x3eefa0) calls it through
+  `dynamic_cast<C_BlackMesaBaseWeapon *>( pPlayer->GetActiveWeapon() )`.
+- `bms_weapon_base.h` does not compile in the client yet (`animevent_t` undeclared at line 69).
+
+## bms-client-r2 (`game/client/c_baseentity.h/.cpp`)
+
+- `ccl-npc-weapons-baseentity-prediction-virtuals.patch`: the placeholders `UnknownVirtual176/179/180/181`
+  are CS:GO's `GetPredictionOwner()`, `HandlePredictionError( bool )`,
+  `PredictionErrorShouldResetLatchedForAllPredictables()` (default true) and
+  `PredictionIsPhysicallySimulated()` (default false), same order as kisak-strike `c_baseentity.h`.
+  `C_NPC_Beneathticle` overrides 176/180 (0x3c4120 returns `GetLocalPlayer()` when
+  `g_pGameRules->IsMultiplayer()`; 0x3c4080 returns false). The patch keeps `GetPredictionOwner`
+  as a `return NULL` stub; the retail base body is at 0x4c1af0.
+- `ccl-npc-weapons-fclassnameis-namesmatch.patch`: retail client `FClassnameIs` is the server's
+  `NamesMatch` (pointer-equality shortcut, ASCII case folding, trailing `*`) on `GetClassname()`,
+  inlined in `CMaterialProxyBeneathticleCharge::OnBind` (0x3c4160). Same text as cb-ai's server
+  `NamesMatch`, taking a `const char *`.
+- `ccl-npc-weapons-breakableprop-clientphysics.patch`: retail `C_BreakableProp` has a networked
+  `bool m_bClientPhysics` at +0xa01 (`DT_BreakableProp`, datatables fragment init_0345), in
+  `C_BaseAnimating`'s tail padding. `C_PhysicsProp_Teleprop` (c_npc_nihi_teles.cpp) puts its first
+  member at +0xa02 because of it.
+- `ccl-npc-weapons-baseentity-unknownvirtual198-slot.patch`: retail `C_BaseEntity` slot 198 is
+  `IsPlayer` (overridden only by players/panels), 199 `IsBaseCombatCharacter` (overridden by every
+  `C_BaseCombatCharacter`), 204/205 `IsBaseCombatWeapon`/`MyCombatWeaponPointer` (weapon overrides
+  0x267490/0x2674a0, called via +0x330/+0x334), 206 a default `return false`. Our placeholder
+  `UnknownVirtual198` sits between `IsAlive` and `IsPlayer`, shifting all of these by one; the patch
+  moves it after `MyCombatWeaponPointer`. Seen in c_bms_player (0x3ae900 calls +0x318) and fx_tracer.
+- `ccl-npc-weapons-baseplayer-static-islocalplayer.patch`: CS:GO's
+  `static bool C_BasePlayer::IsLocalPlayer( const C_BaseEntity *pl )` (retail 0x4e3090, misnamed
+  `UpdatePartitionListEntry` in the map), used by fx_tracer.cpp.
+- **fx_tracer.cpp:** link 244 (stub `init_0244_r_drawtracers.cpp`) is Valve's `fx_tracer.cpp`, which
+  `client_bms.vpc` did not otherwise contain; I pointed my VPC line at `fx_tracer.cpp` and rewrote it to
+  the Black Mesa version (24-unit muzzle offset, `GetTracerEntity`, CS:GO `IsLocalPlayer`). It now
+  includes `bms/c_bms_player.h`. Retail `C_BaseCombatWeapon` slot 438 is `IsCarriedByLocalPlayer()`.
+
+## bms-cb-weapons-r2 / bms-cb-world (`game/shared/bms/bms_gib_manager_shared.h`)
+
+- I measure the client gib manager (link 245, now `bms/bms_gib_manager_client.cpp`, by analogy with
+  the server's `bms_gib_manager_server.cpp`) with the `bms_gib_manager_shared.h` hunk of cb-world's
+  `cb-world-weapons.patch`. Client `ShouldSuppressGib` (0x3e4520) compares
+  `m_GibLists[i].Count() >= m_nMaxGibCount[i]` unsigned (`setae`); I cast, but the member is probably
+  `unsigned int`.
+- Client `RemoveGib` (0x3e4790) calls CS:GO's `CClientEntityList::AddToDeleteList` (retail 0x46bc70,
+  misnamed `CAntlionGibManager::RemoveGib`); client `ShouldRemoveGib` (0x3e46b0) uses CS:GO's
+  `FrustumCache()` (retail 0x6ea5d0) and a 0xc0-byte `Frustum_t` for `R_CullBox`. Neither exists in
+  our client/mathlib headers (bms-client-r2 / bms-tier-r3); both are stubs.
+- `ccl-npc-weapons-cliententitylist-addtodeletelist.patch`: Black Mesa's
+  `CClientEntityList::AddToDeleteList( C_BaseEntity * )` (retail 0x46bc70 in cliententitylist.o: skips
+  entities with `EFL_KILLME`, queues them while a deferred-delete flag at +0x3006c is set, else
+  `Release()`). Used by c_stickybolt (`C_Grenade_Bolt`), the client gib manager and others. The patch
+  declares it with a `Release()` body; the queue is left to bms-client-r2.
+- **c_stickybolt.cpp:** link 246 (stub `init_0246_sk_detenator_bolt_client_lifetime.cpp`) is Valve's
+  `c_stickybolt.cpp`, not otherwise in `client_bms.vpc`; my VPC line now points at it and I rewrote it to
+  Black Mesa's version (lifetime ConVar, "BoltStaticImpact"/"BoltDynamicImpact", client-only
+  `C_Grenade_Bolt`). Black Mesa sends the hit entity index in `CEffectData::m_nMaterial`.

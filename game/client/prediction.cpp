@@ -290,7 +290,7 @@ void CPrediction::OnReceivedUncompressedPacket( void )
 //			current_world_update_packet - 
 // Output : void CPrediction::PreEntityPacketReceived
 //-----------------------------------------------------------------------------
-void CPrediction::PreEntityPacketReceived ( int commands_acknowledged, int current_world_update_packet )
+void CPrediction::PreEntityPacketReceived ( int commands_acknowledged, int current_world_update_packet, int server_ticks_elapsed )
 {
 #if !defined( NO_ENTITY_PREDICTION )
 #if defined( _DEBUG )
@@ -737,6 +737,7 @@ void CPrediction::StartCommand( C_BasePlayer *player, CUserCmd *cmd )
 	CPredictableId::ResetInstanceCounters();
 
 	player->m_pCurrentCommand = cmd;
+	player->m_LastCmd = *cmd;
 	C_BaseEntity::SetPredictionRandomSeed( cmd );
 	C_BaseEntity::SetPredictionPlayer( player );
 #endif

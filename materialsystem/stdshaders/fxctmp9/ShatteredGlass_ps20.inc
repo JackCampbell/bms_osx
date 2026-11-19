@@ -210,3 +210,33 @@ public:
 	}
 };
 #define shaderDynamicTest_shatteredglass_ps20 psh_forgot_to_set_dynamic_HDRENABLED + psh_forgot_to_set_dynamic_PIXELFOGTYPE + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_ShatteredGlass_ps20[2] = 
+{
+	{ "HDRENABLED", 0, 1 },
+	{ "PIXELFOGTYPE", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_ShatteredGlass_ps20[5] = 
+{
+	{ "CUBEMAP", 0, 1 },
+	{ "VERTEXCOLOR", 0, 1 },
+	{ "ENVMAPMASK", 0, 1 },
+	{ "BASEALPHAENVMAPMASK", 0, 1 },
+	{ "HDRTYPE", 0, 2 },
+};
+static const ShaderComboSemantics_t ShatteredGlass_ps20_combos =
+{
+	"ShatteredGlass_ps20", s_DynamicComboArray_ShatteredGlass_ps20, 2, s_StaticComboArray_ShatteredGlass_ps20, 5 
+};
+
+class ConstructMe_ShatteredGlass_ps20
+{
+public:
+	ConstructMe_ShatteredGlass_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &ShatteredGlass_ps20_combos );
+	}
+};
+
+static ConstructMe_ShatteredGlass_ps20 s_ConstructMe_ShatteredGlass_ps20;

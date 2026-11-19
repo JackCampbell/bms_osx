@@ -335,7 +335,7 @@ public:
     //////////// time management
     IVP_Time get_current_time(){ return current_time; }
     void 	set_delta_PSI_time( IVP_DOUBLE new_delta_PSI_time );		// range: IVP_MIN_DELTA_PSI_TIME - IVP_MAX_DELTA_PSI_TIME
-    
+	int get_wakeup_count() { return core_revive_list.len(); }
     static void set_global_collision_tolerance( IVP_DOUBLE tolerance = 0.01f, IVP_DOUBLE gravity_length = 0.01f);   // set the collision tolerance (try to go for higher values if possible)
     static IVP_DOUBLE get_global_collision_tolerance();
     ////////// world creation
@@ -387,7 +387,7 @@ public:
     const IVP_U_Point *get_gravity(){ return &gravity; };		// current gravity vector, default (0,9.83f,0);
     void set_gravity(IVP_U_Point *gravity);				// sets gravity vector (can be changed at any time)
 	class IVP_Standard_Gravity_Controller *get_gravity_controller( void ) { return standard_gravity_controller; }
-    
+	float get_gravity_length() const { return gravity_scalar; }
     /////////// global listening (private listening: see IVP_Real_Object)
     void add_listener_object_global(IVP_Listener_Object *); // adds a callback which listens to events of all objects
     void install_listener_object_global(IVP_Listener_Object *); // adds a callback which listens to events of all objects if its not in the list already

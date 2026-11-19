@@ -110,3 +110,29 @@ public:
 	}
 };
 #define shaderDynamicTest_particlesphere_ps20b psh_forgot_to_set_dynamic_PIXELFOGTYPE + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_particlesphere_ps20b[1] = 
+{
+	{ "PIXELFOGTYPE", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_particlesphere_ps20b[2] = 
+{
+	{ "CONVERT_TO_SRGB", 0, 1 },
+	{ "DEPTHBLEND", 0, 1 },
+};
+static const ShaderComboSemantics_t particlesphere_ps20b_combos =
+{
+	"particlesphere_ps20b", s_DynamicComboArray_particlesphere_ps20b, 1, s_StaticComboArray_particlesphere_ps20b, 2 
+};
+
+class ConstructMe_particlesphere_ps20b
+{
+public:
+	ConstructMe_particlesphere_ps20b()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &particlesphere_ps20b_combos );
+	}
+};
+
+static ConstructMe_particlesphere_ps20b s_ConstructMe_particlesphere_ps20b;

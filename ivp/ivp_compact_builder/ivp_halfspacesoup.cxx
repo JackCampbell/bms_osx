@@ -74,3 +74,7 @@ IVP_Halfspacesoup::IVP_Halfspacesoup( const IVP_Compact_Ledge *ledge ){
         add_halfspace(&hesse);
     }
 }
+
+IVP_Halfspacesoup::IVP_Halfspacesoup(){
+
+}

@@ -110,3 +110,29 @@ public:
 	}
 };
 #define shaderDynamicTest_introscreenspaceeffect_ps20b psh_forgot_to_set_dynamic_MODE + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_IntroScreenSpaceEffect_ps20b[1] = 
+{
+	{ "MODE", 0, 9 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_IntroScreenSpaceEffect_ps20b[2] = 
+{
+	{ "CONVERT_TO_SRGB", 0, 1 },
+	{ "LINEAR_TO_SRGB", 0, 1 },
+};
+static const ShaderComboSemantics_t IntroScreenSpaceEffect_ps20b_combos =
+{
+	"IntroScreenSpaceEffect_ps20b", s_DynamicComboArray_IntroScreenSpaceEffect_ps20b, 1, s_StaticComboArray_IntroScreenSpaceEffect_ps20b, 2 
+};
+
+class ConstructMe_IntroScreenSpaceEffect_ps20b
+{
+public:
+	ConstructMe_IntroScreenSpaceEffect_ps20b()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &IntroScreenSpaceEffect_ps20b_combos );
+	}
+};
+
+static ConstructMe_IntroScreenSpaceEffect_ps20b s_ConstructMe_IntroScreenSpaceEffect_ps20b;

@@ -135,3 +135,30 @@ public:
 	}
 };
 #define shaderDynamicTest_portal_refract_ps20b psh_forgot_to_set_dynamic_PIXELFOGTYPE + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_portal_refract_ps20b[1] = 
+{
+	{ "PIXELFOGTYPE", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_portal_refract_ps20b[3] = 
+{
+	{ "CONVERT_TO_SRGB", 0, 1 },
+	{ "STAGE", 0, 2 },
+	{ "SHADER_SRGB_READ", 0, 1 },
+};
+static const ShaderComboSemantics_t portal_refract_ps20b_combos =
+{
+	"portal_refract_ps20b", s_DynamicComboArray_portal_refract_ps20b, 1, s_StaticComboArray_portal_refract_ps20b, 3 
+};
+
+class ConstructMe_portal_refract_ps20b
+{
+public:
+	ConstructMe_portal_refract_ps20b()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &portal_refract_ps20b_combos );
+	}
+};
+
+static ConstructMe_portal_refract_ps20b s_ConstructMe_portal_refract_ps20b;

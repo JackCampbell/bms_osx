@@ -18,6 +18,16 @@
 #include "convar.h"
 #include <renderparm.h>
 
+static ConVar r_bloomtintr( "r_bloomtintr", "0.3" );
+static ConVar r_bloomtintg( "r_bloomtintg", "0.59" );
+static ConVar r_bloomtintb( "r_bloomtintb", "0.11" );
+static ConVar r_bloomtintexponent( "r_bloomtintexponent", "2.2" );
+static ConVar r_bloomtintr_nextgen( "r_bloomtintr_nextgen", "1.0" );
+static ConVar r_bloomtintg_nextgen( "r_bloomtintg_nextgen", "1.0" );
+static ConVar r_bloomtintb_nextgen( "r_bloomtintb_nextgen", "1.0" );
+static ConVar r_bloomtintexponent_nextgen( "r_bloomtintexponent_nextgen", "0.750" );
+static ConVar r_bloom_nextgen_threshold( "r_bloom_nextgen_threshold", "0.35" );
+
 #ifdef _X360
 #define SUPPORT_DX8 0
 #define SUPPORT_DX7 0
@@ -256,7 +266,7 @@ public:
 		);
 	
 	// Sets up hw morphing state for the vertex shader
-	void SetHWMorphVertexShaderState( int nDimConst, int nSubrectConst, VertexTextureSampler_t morphSampler );
+	void SetHWMorphVertexShaderState( int nDimConst, int nSubrectConst, VertexTextureSampler_t morphSampler, float flMorphW = 0.0f );
 
 	// Computes the shader index for vertex lit materials
 	int ComputeVertexLitShaderIndex( bool bVertexLitGeneric, bool hasBump, bool hasEnvmap, bool hasVertexColor, bool bHasNormal ) const;
@@ -425,6 +435,21 @@ FORCEINLINE void InitIntParam( int nIndex, IMaterialVar **params, int nValue )
 	if ( (nIndex != -1) && !params[nIndex]->IsDefined() )
 	{
 		params[nIndex]->SetIntValue( nValue );
+	}
+}
+
+inline void ClampFixedLightingAndWarn( int &nFixedLighting, int nMin, int nMax )
+{
+	if ( nFixedLighting < nMin || nFixedLighting > nMax )
+	{
+		Warning( "========================================================================\n" );
+		Warning( "========================================================================\n" );
+		Warning( "========================================================================\n" );
+		Warning( "Material uses an out of range FIXED_LIGHTING of %d. Should be in [%d,%d].\nGive a programmer a repro case, or look at your modified vmt files\n", nFixedLighting, nMin, nMax );
+		Warning( "========================================================================\n" );
+		Warning( "========================================================================\n" );
+		Warning( "========================================================================\n" );
+		nFixedLighting = 0;
 	}
 }
 

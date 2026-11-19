@@ -25,7 +25,7 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=${SRC:-$(cd "$HERE/../../../.." && pwd)}
-IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0}
+IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0}
 GAME=${GAME:-hl2mp}
 DRY=0; [ "${1:-}" = "-n" ] && DRY=1
 F=; [ "${FORCE:-0}" = 1 ] && F=/f

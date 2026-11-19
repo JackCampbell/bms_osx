@@ -21,10 +21,6 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-static ConVar mat_fullbright( "mat_fullbright", "0", FCVAR_CHEAT );
-static ConVar r_lightwarpidentity( "r_lightwarpidentity", "0", FCVAR_CHEAT );
-static ConVar r_rimlight( "r_rimlight", "1", FCVAR_NONE );
-
 // Textures may be bound to the following samplers:
 //	SHADER_SAMPLER0	 Base (Albedo) / Gloss in alpha
 //	SHADER_SAMPLER1	 Specular warp (including iridescence)
@@ -905,11 +901,11 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
 			vFresnelRanges_SpecBoost[2] = (vFresnelRanges_SpecBoost[2] - vFresnelRanges_SpecBoost[1]) * 2;
 		}
 
+		float flPhongBoost = 1.0f;
 		if ( (info.m_nPhongBoost != -1 ) && params[info.m_nPhongBoost]->IsDefined())		// Grab optional Phong boost param
-			vFresnelRanges_SpecBoost[3] = params[info.m_nPhongBoost]->GetFloatValue();
-		else
-			vFresnelRanges_SpecBoost[3] = 1.0f;
-
+			flPhongBoost = params[info.m_nPhongBoost]->GetFloatValue();
+		if ( !g_pConfig->UseSpecular() ) flPhongBoost = 0.0f;
+		vFresnelRanges_SpecBoost[3] = flPhongBoost;
 		pShaderAPI->SetPixelShaderConstant( PSREG_EYEPOS_SPEC_EXPONENT, vEyePos_SpecExponent, 1 );
 		pShaderAPI->SetPixelShaderConstant( PSREG_FRESNEL_SPEC_PARAMS, vFresnelRanges_SpecBoost, 1 );
 		
@@ -976,15 +972,41 @@ void DrawSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamic
 
 {
 	bool bHasFlashlight = pShader->UsingFlashlight( params );
-	if ( bHasFlashlight && ( IsX360() || r_flashlight_version2.GetInt() ) )
+	bool bIsTranslucent = pShader->IsTranslucent( params );
+	bool bUsingGBuffer = pShader->UsingGBuffer( params );
+	bool bForward = g_pConfig->bEditMode || pShader->CanUseEditorMaterials();
+
+	int nGBufferMode;
+	if ( pShader->IsSnapshotting() )
 	{
-		DrawSkin_DX9_Internal( pShader, params, pShaderAPI,
-			pShaderShadow, false, info, vertexCompression, pContextDataPtr++ );
-		if ( pShaderShadow )
+		if ( bUsingGBuffer && bIsTranslucent )
+			return;
+		nGBufferMode = 2;
+	}
+	else
+	{
+		int nFixedLighting = pShaderAPI->GetIntRenderingParameter( INT_RENDERPARM_ENABLE_FIXED_LIGHTING );
+		ClampFixedLightingAndWarn( nFixedLighting, 0, 1 );
+		bForward = bForward || nFixedLighting;
+		nGBufferMode = pShaderAPI->GetGBufferMode();
+		if ( nGBufferMode == GPU_GBUFFER_MODE_ON && bIsTranslucent )
+			return;
+	}
+
+	if ( !bForward )
+	{
+		if ( bUsingGBuffer )
 		{
-			pShader->SetInitialShadowState( );
+			DrawGBSkin_GBuffer_DX9( pShader, params, pShaderAPI, pShaderShadow, info, vertexCompression, pContextDataPtr );
+		}
+		else
+		{
+			DrawGBSkin_DX9( pShader, params, pShaderAPI, pShaderShadow, bHasFlashlight, info, vertexCompression, nGBufferMode, pContextDataPtr );
 		}
 	}
-	DrawSkin_DX9_Internal( pShader, params, pShaderAPI,
-		pShaderShadow, bHasFlashlight, info, vertexCompression, pContextDataPtr );
+	else
+	{
+		DrawSkin_DX9_Internal( pShader, params, pShaderAPI,
+			pShaderShadow, bHasFlashlight, info, vertexCompression, pContextDataPtr );
+	}
 }

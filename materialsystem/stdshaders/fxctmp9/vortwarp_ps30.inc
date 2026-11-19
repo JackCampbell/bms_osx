@@ -360,3 +360,39 @@ public:
 	}
 };
 #define shaderDynamicTest_vortwarp_ps30 psh_forgot_to_set_dynamic_WRITEWATERFOGTODESTALPHA + psh_forgot_to_set_dynamic_PIXELFOGTYPE + psh_forgot_to_set_dynamic_WARPINGIN + psh_forgot_to_set_dynamic_AMBIENT_LIGHT + psh_forgot_to_set_dynamic_NUM_LIGHTS + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_vortwarp_ps30[5] = 
+{
+	{ "WRITEWATERFOGTODESTALPHA", 0, 1 },
+	{ "PIXELFOGTYPE", 0, 1 },
+	{ "WARPINGIN", 0, 1 },
+	{ "AMBIENT_LIGHT", 0, 1 },
+	{ "NUM_LIGHTS", 0, 4 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_vortwarp_ps30[8] = 
+{
+	{ "CONVERT_TO_SRGB", 0, 1 },
+	{ "BASETEXTURE", 0, 1 },
+	{ "CUBEMAP", 0, 1 },
+	{ "DIFFUSELIGHTING", 0, 1 },
+	{ "NORMALMAPALPHAENVMAPMASK", 0, 1 },
+	{ "HALFLAMBERT", 0, 1 },
+	{ "FLASHLIGHT", 0, 1 },
+	{ "TRANSLUCENT", 0, 1 },
+};
+static const ShaderComboSemantics_t vortwarp_ps30_combos =
+{
+	"vortwarp_ps30", s_DynamicComboArray_vortwarp_ps30, 5, s_StaticComboArray_vortwarp_ps30, 8 
+};
+
+class ConstructMe_vortwarp_ps30
+{
+public:
+	ConstructMe_vortwarp_ps30()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &vortwarp_ps30_combos );
+	}
+};
+
+static ConstructMe_vortwarp_ps30 s_ConstructMe_vortwarp_ps30;

@@ -1,0 +1,18 @@
+--- a/game/client/c_baseentity.h
++++ b/game/client/c_baseentity.h
+@@ -1008,7 +1008,6 @@
+ 
+ 	virtual void					PhysicsSimulate( void );
+ 	virtual bool					IsAlive( void );
+-	virtual bool					UnknownVirtual198( void ) { return false; }
+ 
+ 	bool							IsInWorld( void ) { return true; }
+ 
+@@ -1025,6 +1024,7 @@
+ 	virtual bool					IsBaseObject( void ) const { return false; }
+ 	virtual bool					IsBaseCombatWeapon( void ) const { return false; }
+ 	virtual class C_BaseCombatWeapon		*MyCombatWeaponPointer() { return NULL; }
++	virtual bool					UnknownVirtual198( void ) { return false; }
+ 	virtual bool					IsCombatItem( void ) const { return false; }
+ 
+ 	virtual bool					IsBaseTrain( void ) const { return false; }
