@@ -23,6 +23,14 @@ public:
 	virtual void RunFrame() = 0;
 };
 
+inline void CBlackMesaBasePanel::RunFrameOnListeners()
+{
+	for ( int i = 0; i < m_FrameListeners.Count(); i++ )
+	{
+		m_FrameListeners[i]->RunFrame();
+	}
+}
+
 class CBlackMesaBaseFrame : public vgui::Frame
 {
 	DECLARE_CLASS_SIMPLE( CBlackMesaBaseFrame, vgui::Frame );

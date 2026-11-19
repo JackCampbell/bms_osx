@@ -27,6 +27,7 @@
 #include "tier0/icommandline.h"
 #include "tier1/convar.h"
 #include "tier1/fmtstr.h"
+#include "tier1/smartptr.h"
 #include "filesystem.h"
 #include "KeyValues.h"
 
@@ -44,9 +45,9 @@ static bool s_bShuttingDown = false;
 
 ConVar ui_debug( "ui_debug", "0", 0 );
 
-int UI_IsDebug()
+bool UI_IsDebug()
 {
-	return ui_debug.GetInt() && !s_bShuttingDown;
+	return ui_debug.GetBool() && !s_bShuttingDown;
 }
 
 struct ChapterContext_t
@@ -220,10 +221,15 @@ int CBlackMesaBasePanel::MapNameToChapter( const char *pMapName )
 	char baseMapName[MAX_PATH];
 	V_FileBase( pMapName, baseMapName, sizeof( baseMapName ) );
 
-	for ( ChapterContext_t *pChapter = g_ChapterContextNames; pChapter->m_pMapName; pChapter++ )
+	for ( int i = 0; ; i++ )
 	{
-		if ( !V_stricmp( pChapter->m_pMapName, baseMapName ) )
-			return pChapter->m_nChapterNum;
+		if ( !g_ChapterContextNames[i].m_pMapName )
+			break;
+
+		if ( !V_stricmp( g_ChapterContextNames[i].m_pMapName, baseMapName ) )
+		{
+			return g_ChapterContextNames[i].m_nChapterNum;
+		}
 	}
 
 	// unknown
@@ -317,33 +323,35 @@ CBlackMesaBaseFrame *CBlackMesaBasePanel::CreateWindow( WINDOW_TYPE wt )
 {
 	if ( !m_Frames[wt].Get() )
 	{
+		WINDOW_PRIORITY ePriority = ( wt == WT_GENERICCONFIRMATION ) ? WPRI_MESSAGE : WPRI_NORMAL;
+
 		switch ( wt )
 		{
 		case WT_GENERICCONFIRMATION:
-			m_Frames[wt] = new GenericConfirmation( this, "GenericConfirmation", wt, WPRI_MESSAGE );
+			m_Frames[wt] = new GenericConfirmation( this, "GenericConfirmation", wt, ePriority );
 			break;
 
 		case WT_MAINMENU:
-			m_Frames[wt] = new MainMenu( this, "MainMenu", wt, WPRI_NORMAL );
+			m_Frames[wt] = new MainMenu( this, "MainMenu", wt, ePriority );
 			break;
 
 		case WT_NEWGAME:
-			m_Frames[wt] = new NewGame( this, "NewGame", wt, WPRI_NORMAL );
+			m_Frames[wt] = new NewGame( this, "NewGame", wt, ePriority );
 			break;
 
 		case WT_LOADGAME:
-			m_Frames[wt] = new LoadSaveGame( this, "LoadGame", wt, WPRI_NORMAL );
+			m_Frames[wt] = new LoadSaveGame( this, "LoadGame", wt, ePriority );
 			break;
 
 		case WT_SAVEGAME:
-			m_Frames[wt] = new LoadSaveGame( this, "SaveGame", wt, WPRI_NORMAL );
+			m_Frames[wt] = new LoadSaveGame( this, "SaveGame", wt, ePriority );
 			break;
 
 		case WT_GAMEOPTIONS:
 		case WT_MOUSEKEYBOARDOPTIONS:
 		case WT_AUDIOOPTIONS:
 		case WT_VIDEOOPTIONS:
-			m_Frames[wt] = Options::Create( this, "Options", wt, WPRI_NORMAL );
+			m_Frames[wt] = Options::Create( this, "Options", wt, ePriority );
 			break;
 
 		default:
@@ -357,8 +365,7 @@ CBlackMesaBaseFrame *CBlackMesaBasePanel::CreateWindow( WINDOW_TYPE wt )
 //=============================================================================
 void CBlackMesaBasePanel::CloseAllWindows( int ePolicy )
 {
-	bool bOldClosingAllWindows = m_bClosingAllWindows;
-	m_bClosingAllWindows = true;
+	CAutoPushPop< bool > auto_m_bClosingAllWindows( m_bClosingAllWindows, true );
 
 	for (int i = 0; i < WT_WINDOW_COUNT; ++i)
 	{
@@ -368,25 +375,16 @@ void CBlackMesaBasePanel::CloseAllWindows( int ePolicy )
 
 		int nPriority = pFrame->GetWindowPriority();
 
-		switch ( nPriority )
-		{
-		case WPRI_LOADINGPLAQUE:
-			if ( !(ePolicy & CLOSE_POLICY_EVEN_LOADING) )
-				continue;
-			break;
+		if ( nPriority == WPRI_LOADINGPLAQUE && !(ePolicy & CLOSE_POLICY_EVEN_LOADING) )
+			continue;
 
-		case WPRI_MESSAGE:
-			if ( !(ePolicy & CLOSE_POLICY_EVEN_MSGS) )
-				continue;
-			break;
-		}
+		if ( nPriority == WPRI_MESSAGE && !(ePolicy & CLOSE_POLICY_EVEN_MSGS) )
+			continue;
 
 		pFrame->Close();
 		m_Frames[i] = NULL;
 		m_ActiveWindow[ nPriority ] = WT_NONE;
 	}
-
-	m_bClosingAllWindows = bOldClosingAllWindows;
 }
 
 //=============================================================================
@@ -394,13 +392,14 @@ WINDOW_TYPE CBlackMesaBasePanel::GetActiveWindowType()
 {
 	for ( int k = WPRI_COUNT; k -- > 0; )
 	{
-		if ( m_ActiveWindow[ k ] != WT_NONE )
+		WINDOW_TYPE wt = m_ActiveWindow[ k ];
+		if ( wt != WT_NONE )
 		{
-			CBlackMesaBaseFrame *pFrame = m_Frames[ m_ActiveWindow[k] ].Get();
+			CBlackMesaBaseFrame *pFrame = m_Frames[ wt ].Get();
 			if ( !pFrame || !pFrame->IsVisible() )
 				continue;
 			
-			return m_ActiveWindow[ k ];
+			return wt;
 		}
 	}
 	return WT_NONE;
@@ -997,15 +996,6 @@ void CBlackMesaBasePanel::OnGameUIActivated()
 		return;
 
 	OpenFrontScreen();
-}
-
-//=============================================================================
-void CBlackMesaBasePanel::RunFrameOnListeners()
-{
-	for ( int i = 0; i < m_FrameListeners.Count(); i++ )
-	{
-		m_FrameListeners[i]->RunFrame();
-	}
 }
 
 //=============================================================================

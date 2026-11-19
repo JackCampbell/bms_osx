@@ -63,13 +63,13 @@ public:
 		int x, y, wide, tall;
 		GetBounds( x, y, wide, tall );
 
-		if ( !HasFocus() )
+		if ( HasFocus() )
 		{
-			vgui::surface()->DrawSetColor( 0, 0, 0, 0 );
+			vgui::surface()->DrawSetColor( m_BgColor );
 		}
 		else
 		{
-			vgui::surface()->DrawSetColor( m_BgColor );
+			vgui::surface()->DrawSetColor( 0, 0, 0, 0 );
 		}
 		vgui::surface()->DrawFilledRect( 0, 0, wide, tall );
 	}
@@ -300,16 +300,21 @@ public:
 			ButtonCode_t code = BUTTON_CODE_INVALID;
 			if ( engine->CheckDoneKeyTrapping( code ) )
 			{
-				vgui::surface()->PlaySound( "UI/buttonclick.wav" );
-
-				if ( m_bCapturing )
-				{
-					EndCapture();
-				}
-
-				SetKeyName( g_pInputSystem->ButtonCodeToString( code ) );
+				Finish( code );
 			}
 		}
+	}
+
+	void Finish( ButtonCode_t code )
+	{
+		vgui::surface()->PlaySound( "UI/buttonclick.wav" );
+
+		if ( m_bCapturing )
+		{
+			EndCapture();
+		}
+
+		SetKeyName( g_pInputSystem->ButtonCodeToString( code ) );
 	}
 
 	const char *GetBinding() { return m_Binding.Get(); }
@@ -373,7 +378,7 @@ public:
 	virtual void ApplyChanges()
 	{
 		m_nInitial = m_nCurrent;
-		if ( m_nInitial < 0 || m_nInitial >= m_Items.Count() )
+		if ( !m_Items.IsValidIndex( m_nInitial ) )
 			return;
 
 		if ( !m_Cvar1.IsValid() )
@@ -468,7 +473,8 @@ public:
 		vgui::Panel *pBasePanel = CBlackMesaBasePanel::GetSingletonPtr();
 
 		int x0, y0, x1, y1;
-		vgui::ipanel()->GetClipRect( m_pDropDown->GetVPanel(), x0, y0, x1, y1 );
+		vgui::VPANEL vpDropDown = m_pDropDown->GetVPanel();
+		vgui::ipanel()->GetClipRect( vpDropDown, x0, y0, x1, y1 );
 		int wide = x1 - x0;
 		int tall = y1 - y0;
 
@@ -476,7 +482,7 @@ public:
 		pBasePanel->ScreenToLocal( x0, y0 );
 
 		int nSpacing = tall / 6;
-		m_pFlyout->SetBounds( x0, y0 + tall, wide, ( m_Items.Count() + 1 ) * nSpacing + tall * m_Items.Count() );
+		m_pFlyout->SetBounds( x0, y0 + tall, wide, tall * m_Items.Count() + ( m_Items.Count() + 1 ) * nSpacing );
 
 		int y = nSpacing;
 		for ( int i = 0; i < m_Items.Count(); i++ )
