@@ -1,0 +1,155 @@
+//========= Copyright Crowbar Collective, All rights reserved. ============//
+//
+// Purpose: Physics-driven and contact grenades
+//
+//=============================================================================//
+
+#include "cbase.h"
+#include "bms_basegrenade.h"
+#include "hl2_shareddefs.h"
+
+extern void SendProxy_Angles( const SendProp *pProp, const void *pStruct, const void *pData, DVariant *pOut, int iElement, int objectID );
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+BEGIN_DATADESC( CBlackMesaBaseGrenade )
+	DEFINE_FIELD( m_flCoefficientOfRestitution, FIELD_FLOAT ),
+	DEFINE_FIELD( m_vInitialVelocity, FIELD_VECTOR ),
+END_DATADESC()
+
+IMPLEMENT_SERVERCLASS_ST( CBlackMesaBaseGrenade, DT_BlackMesaBaseGrenade )
+	SendPropExclude( "DT_BaseEntity", "m_vecOrigin" ),
+	SendPropExclude( "DT_BaseEntity", "m_angRotation" ),
+	SendPropVector( SENDINFO( m_vecOrigin ), -1, SPROP_CHANGES_OFTEN|SPROP_COORD_MP_INTEGRAL, 0.0f, HIGH_DEFAULT, SendProxy_Origin ),
+	SendPropQAngles( SENDINFO( m_angRotation ), 6, SPROP_CHANGES_OFTEN, SendProxy_Angles ),
+	SendPropVector( SENDINFO( m_vecVelocity ), 0 ),
+	SendPropVector( SENDINFO( m_vInitialVelocity ), 20, 0, -2000.0f, 2000.0f ),
+END_SEND_TABLE()
+
+void CBlackMesaBaseGrenade::PreInit( void )
+{
+}
+
+CBlackMesaBaseGrenade::~CBlackMesaBaseGrenade()
+{
+}
+
+void CBlackMesaBaseGrenade::VPhysicsUpdate( IPhysicsObject *pPhysics )
+{
+	BaseClass::VPhysicsUpdate( pPhysics );
+
+	Vector vel;
+	AngularImpulse angVel;
+	pPhysics->GetVelocity( &vel, &angVel );
+
+	Vector start = GetAbsOrigin();
+
+	// find all entities that my collision group wouldn't hit, but COLLISION_GROUP_NONE would and bounce off of them as a ray cast
+	CTraceFilterCollisionGrenades filter( this, GetThrower() );
+	trace_t tr;
+	UTIL_TraceLine( start, start + vel * gpGlobals->frametime, CONTENTS_HITBOX|CONTENTS_MONSTER|CONTENTS_SOLID, &filter, &tr );
+
+	bool bHitDamageable = tr.m_pEnt && tr.m_pEnt->m_takedamage != DAMAGE_NO;
+
+	if ( tr.startsolid )
+	{
+		if ( !bHitDamageable )
+		{
+			if ( !m_bInSolid )
+			{
+				// UNDONE: Do a better contact solution that uses relative velocity?
+				vel *= -m_flCoefficientOfRestitution; // bounce backwards
+				pPhysics->SetVelocity( &vel, NULL );
+			}
+		}
+		else
+		{
+			Touch( tr.m_pEnt );
+		}
+		m_bInSolid = true;
+		return;
+	}
+
+	m_bInSolid = false;
+
+	if ( !tr.DidHit() )
+		return;
+
+	Touch( tr.m_pEnt );
+
+	// reflect velocity around normal
+	vel = -2.0f * tr.plane.normal * DotProduct( vel, tr.plane.normal ) + vel;
+	vel *= GetElasticity();
+
+	if ( bHitDamageable )
+	{
+		vel *= 0.5f;
+	}
+
+	angVel *= -0.5f;
+	pPhysics->SetVelocity( &vel, &angVel );
+}
+
+int CBlackMesaBaseGrenade::OnTakeDamage( const CTakeDamageInfo &info )
+{
+	CTakeDamageInfo newInfo = info;
+	if ( newInfo.GetDamageType() & DMG_BLAST )
+	{
+		newInfo.SetDamageForce( newInfo.GetDamageForce() * 0.05f );
+	}
+
+	return BaseClass::OnTakeDamage( newInfo );
+}
+
+CBlackMesaBaseGrenade::CBlackMesaBaseGrenade()
+{
+	m_bInSolid = false;
+	m_flCoefficientOfRestitution = 0.2f;
+	SetSimulatedEveryTick( true );
+	m_vInitialVelocity.Init();
+}
+
+void CBlackMesaBaseGrenade::Spawn( void )
+{
+	BaseClass::Spawn();
+
+	SetSolidFlags( FSOLID_NOT_STANDABLE );
+	SetSolid( SOLID_BBOX );
+	AddEffects( EF_NOSHADOW );
+	UTIL_SetSize( this, Vector( -2, -2, -2 ), Vector( 2, 2, 2 ) );
+	SetCollisionGroup( BMSCOLLISION_GROUP_GRENADE );
+	VPhysicsInitNormal( SOLID_BBOX, 0, false );
+	m_takedamage = DAMAGE_EVENTS_ONLY;
+
+	ChangeTeam( GetThrower() ? GetThrower()->GetTeamNumber() : TEAM_UNASSIGNED );
+}
+
+void CBlackMesaBaseContactGrenade::Spawn( void )
+{
+	CBlackMesaBaseDetonator::Spawn();
+
+	SetSolidFlags( FSOLID_NOT_STANDABLE );
+	SetSolid( SOLID_BBOX );
+	AddEffects( EF_NOSHADOW );
+	UTIL_SetSize( this, Vector( -2, -2, -2 ), Vector( 2, 2, 2 ) );
+	SetCollisionGroup( BMSCOLLISION_GROUP_PROJECTILE );
+	SetMoveType( MOVETYPE_FLYGRAVITY );
+	m_takedamage = DAMAGE_EVENTS_ONLY;
+
+	ChangeTeam( GetThrower() ? GetThrower()->GetTeamNumber() : TEAM_UNASSIGNED );
+}
+
+void CBlackMesaBaseGrenade::Init( const Vector &vecVelocity, const Vector &vecAngVelocity, CBaseCombatCharacter *pThrower )
+{
+	BaseClass::Init( vecVelocity, vecAngVelocity, pThrower );
+
+	m_vInitialVelocity = vecVelocity;
+}
+
+void CBlackMesaBaseContactGrenade::Init( const Vector &vecVelocity, const Vector &vecAngVelocity, CBaseCombatCharacter *pThrower )
+{
+	BaseClass::Init( vecVelocity, vecAngVelocity, pThrower );
+
+	SetTouch( &CBlackMesaBaseDetonator::ExplodeTouch );
+}

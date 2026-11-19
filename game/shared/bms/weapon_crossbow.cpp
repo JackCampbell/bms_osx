@@ -15,6 +15,9 @@
 #include "c_bms_player.h"
 #else
 #include "bms_player.h"
+#include "bms_basedetenator.h"
+#include "env_xbow_bolt_trail.h"
+#include "te_effect_dispatch.h"
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -22,6 +25,15 @@
 
 #ifdef CLIENT_DLL
 #define CWeapon_Crossbow C_Weapon_Crossbow
+#endif
+
+#ifndef CLIENT_DLL
+// bms_tracerbullet.cpp
+class CTracerBullet : public CBaseEntity
+{
+public:
+	void Start( const Vector &vecStart, const Vector &vecEnd, CBaseEntity *pOwner, float flSpeed, float flDamage );
+};
 #endif
 
 ConVar sk_crossbow_tracer_speed( "sk_crossbow_tracer_speed", "8000", 0 );
@@ -307,8 +319,53 @@ bool CWeapon_Crossbow::Reload( void )
 
 bool CWeapon_Crossbow::FireBolt( bool bHitscan )
 {
-	// TODO: retail 1484 bytes
-	return false;
+	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+	if ( !pPlayer )
+		return false;
+
+	if ( m_iClip1 <= 0 )
+		return false;
+
+	bool bFired = false;
+
+#ifndef CLIENT_DLL
+	Vector vecSrc = pPlayer->Weapon_ShootPosition();
+	QAngle angAiming;
+	pPlayer->GetAimAngles( angAiming );
+
+	Vector vecForward;
+	AngleVectors( angAiming, &vecForward );
+
+	ConVarRef sk_detenator_bolt_airspeed( "sk_detenator_bolt_airspeed" );
+	float flSpeed = sk_detenator_bolt_airspeed.IsValid() ? sk_detenator_bolt_airspeed.GetFloat() : 50.0f;
+
+	CTraceFilterSkipTwoEntities filter( pPlayer, this, COLLISION_GROUP_NONE );
+	trace_t tr;
+	UTIL_TraceLine( vecSrc, vecSrc + vecForward * MAX_TRACE_LENGTH, MASK_SHOT & ~CONTENTS_WINDOW, &filter, &tr );
+
+	if ( !g_pGameRules->IsMultiplayer() && sk_crossbow_tracer_enabled.GetBool() )
+	{
+		CTracerBullet *pTracer = (CTracerBullet *)CBaseEntity::Create( "tracerbullet", vecSrc, angAiming, NULL );
+		ConVarRef sk_detenator_bolt_plr_dmg( "sk_detenator_bolt_plr_dmg" );
+		pTracer->Start( vecSrc, tr.endpos, pPlayer, sk_crossbow_tracer_speed.GetFloat(), sk_detenator_bolt_plr_dmg.GetFloat() );
+		bFired = pTracer != NULL;
+	}
+	else
+	{
+		CBlackMesaBaseDetonator *pBolt = CBlackMesaBaseDetonator::Create( DETENATOR_BOLT, tr.endpos, flSpeed, pPlayer, NULL );
+		if ( pBolt && g_pGameRules->IsMultiplayer() )
+		{
+			variant_t emptyVariant;
+			pBolt->AcceptInput( "SetToExplode", this, this, emptyVariant, 0 );
+		}
+		bFired = pBolt != NULL;
+	}
+#endif
+
+	int iClip = m_iClip1 - 1;
+	m_iClip1.GetForModify() = iClip;
+
+	return bFired;
 }
 
 void CWeapon_Crossbow::PrimaryAttack( void )
@@ -494,8 +551,59 @@ void CWeapon_Crossbow::DartLiveUpdate( void )
 
 bool CWeapon_Crossbow::FireHitscanBolt( void )
 {
-	// TODO: retail 1513 bytes
-	return false;
+	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+	if ( !pPlayer )
+		return false;
+
+	if ( m_iClip1 <= 0 )
+		return false;
+
+#ifndef CLIENT_DLL
+	Vector vecSrc = pPlayer->Weapon_ShootPosition();
+	QAngle angAiming;
+	pPlayer->GetAimAngles( angAiming );
+
+	Vector vecForward;
+	AngleVectors( angAiming, &vecForward );
+
+	FireBullet( WEAPON_ATTACK_SECONDARY );
+
+	trace_t tr;
+	CTraceFilterSimple filter( GetOwner(), COLLISION_GROUP_NONE );
+	UTIL_TraceLine( vecSrc, vecSrc + vecForward * 8192.0f, MASK_SHOT, &filter, &tr );
+
+	if ( !( tr.surface.flags & SURF_SKY ) && tr.DidHit() )
+	{
+		UTIL_ImpactTrace( &tr, 0, DMG_BULLET );
+
+		CRecipientFilter filter;
+		filter.MakeReliable();
+		filter.AddAllPlayers();
+		filter.SetIgnorePredictionCull( true );
+
+		if ( tr.DidHitWorld() )
+		{
+			CEffectData data;
+			data.m_vOrigin = tr.endpos;
+			data.m_vNormal = vecForward;
+			te->DispatchEffect( filter, 0.0, tr.endpos, "BoltStaticImpact", data );
+		}
+
+		EmitSound( filter, entindex(), "weapon_crossbow.SingleScoped", &tr.endpos );
+
+		Vector vecDir = -vecForward;
+		te->Sparks( filter, 0.0, &tr.endpos, 1, 16, &vecDir );
+	}
+
+	CEnvCrossbowTracerEffect *pTracer = CREATE_ENTITY( CEnvCrossbowTracerEffect, "blackmesa_crossbow_tracer" );
+	if ( pTracer )
+	{
+		DispatchSpawn( pTracer );
+		pTracer->InitTracer( vecSrc, tr.endpos );
+	}
+#endif
+
+	return true;
 }
 
 bool CWeapon_Crossbow::SkipAnimations( void ) const
