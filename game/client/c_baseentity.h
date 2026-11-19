@@ -347,7 +347,7 @@ public:
 	// pvs info. NOTE: Do not override these!!
 	virtual void					SetDormant( bool bDormant );
 	virtual bool					IsDormant( void );
-	virtual void					UnknownVirtual80( void ) {}
+	virtual void					UnknownVirtual80( bool bArg ) {}
 
 	// Tells the entity that it's about to be destroyed due to the client receiving
 	// an uncompressed update that's caused it to destroy all entities & recreate them.
@@ -1451,6 +1451,7 @@ protected:
 #endif
 	// Allow studio models to tell us what their m_nBody value is
 	virtual int						GetStudioBody( void ) { return 0; }
+public:
 	virtual bool					HasSpawnFlags( int nFlags ) { return ( m_spawnflags & nFlags ) != 0; }
 
 public:
@@ -1497,8 +1498,8 @@ private:
 
 	// Implement this if you use MOVETYPE_CUSTOM
 	virtual void PerformCustomPhysics( Vector *pNewPosition, Vector *pNewVelocity, QAngle *pNewAngles, QAngle *pNewAngVelocity );
-	virtual void UnknownVirtual238( void ) {}
-	virtual void UnknownVirtual239( void ) {}
+	// slots 238/239: NetworkStateChanged_m_flGravity, declared by CNetworkVarForDerived( m_flGravity )
+
 
 	// methods related to decal adding
 	void AddStudioDecal( const Ray_t& ray, int hitbox, int decalIndex, bool doTrace, trace_t& tr, int maxLODToDecal = ADDDECAL_TO_ALL_LODS );
@@ -1558,7 +1559,7 @@ private:
 	Vector							m_vecBaseVelocity;
 	
 	// Gravity multiplier
-	float							m_flGravity;
+	CNetworkVarForDerived( float, m_flGravity );
 
 	// Model instance data..
 	ModelInstanceHandle_t			m_ModelInstance;

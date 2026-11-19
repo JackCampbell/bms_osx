@@ -360,7 +360,7 @@ class CPhysicsProp : public CBreakableProp, public IPhysicsPropAutoList
 
 public:
 	~CPhysicsProp();
-	CPhysicsProp( void ) 
+	CPhysicsProp( void ) : m_flPhysicsDamageScale( 1.0f ), m_flPhysicsDamageLimit( 0.0f )
 	{
 	}
 
@@ -429,7 +429,8 @@ private:
 	bool		m_bThrownByPlayer;
 	bool		m_bFirstCollisionAfterLaunch;
 
-	float		m_flPhysicsDamageScale;
+public:
+	float		m_flPhysicsDamageScale;		// set by the Nihilanth's telekinesis throw
 	float		m_flPhysicsDamageLimit;
 
 protected:

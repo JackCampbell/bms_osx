@@ -60,6 +60,9 @@ class CFuncTrackTrain : public CBaseEntity
 	DECLARE_CLASS( CFuncTrackTrain, CBaseEntity );
 	DECLARE_SERVERCLASS();
 
+	friend class CBasePropTrain;
+	friend class CBMS_FuncTrackTrain;
+
 public:
 	CFuncTrackTrain();
 
@@ -153,9 +156,9 @@ public:
 										// riding on a func_trackchange
 #endif
 
-private:
-
+public:
 	TrainVelocityType_t GetTrainVelocityType();
+private:
 	virtual void UpdateTrainVelocity( CPathTrack *pnext, CPathTrack *pNextNext, const Vector &nextPos, float flInterval );
 
 	TrainOrientationType_t GetTrainOrientationType();
@@ -211,6 +214,8 @@ private:
 	float		m_flUnmodifiedDesiredSpeed;
 
 	bool		m_bDamageChild;
+
+	CBaseEntity	*m_pDriver;
 };
 
 

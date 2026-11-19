@@ -1,0 +1,38 @@
+diff --git a/game/shared/bms/bms_player_shared.cpp b/game/shared/bms/bms_player_shared.cpp
+index 9ee18670..67ac8282 100644
+--- a/game/shared/bms/bms_player_shared.cpp
++++ b/game/shared/bms/bms_player_shared.cpp
+@@ -25,13 +27,13 @@
+ // memdbgon must be the last include file in a .cpp file!!!
+ #include "tier0/memdbgon.h"
+ 
+-#ifndef CLIENT_DLL
+-
+ ConVar sv_speed_sprint( "sv_speed_sprint", "320", FCVAR_NOTIFY|FCVAR_REPLICATED, "", true, 0.0f, true, 320.0f );
+ ConVar sv_speed_run( "sv_speed_run", "190", FCVAR_NOTIFY|FCVAR_REPLICATED, "", true, 0.0f, true, 320.0f );
+ ConVar sv_speed_walk( "sv_speed_walk", "90", FCVAR_NOTIFY|FCVAR_REPLICATED, "", true, 0.0f, true, 190.0f );
+ ConVar sv_speed_mp( "sv_speed_mp", "320", FCVAR_NOTIFY|FCVAR_REPLICATED, "", true, 0.0f, true, 320.0f );
+ ConVar sv_speed_crouch_crop( "sv_speed_crouch_crop", "0.333333333333", FCVAR_NOTIFY|FCVAR_REPLICATED, "", true, 0.0f, true, 1.0f );
++
++#ifndef CLIENT_DLL
+ ConVar sv_max_lift_size( "bm_sv_max_lift_size", "128", FCVAR_DEVELOPMENTONLY|FCVAR_CHEAT );
+ ConVar sv_max_lift_mass( "bm_max_lift_mass", "85", FCVAR_DEVELOPMENTONLY|FCVAR_CHEAT );
+ 
+@@ -437,6 +439,8 @@ CBlackMesaViewModel *CBlackMesaPlayer::GetBlackMesaViewModel( int iViewModel )
+ 	return NULL;
+ }
+ 
++#endif // !CLIENT_DLL
++
+ bool CBlackMesaPlayer::IsWeaponLowered( void ) const
+ {
+ 	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
+@@ -460,6 +464,8 @@ bool CBlackMesaPlayer::IsSprinting( void ) const
+ 	return m_bIsSprinting;
+ }
+ 
++#ifndef CLIENT_DLL
++
+ void CBlackMesaPlayer::SetSprinting( bool bSprinting )
+ {
+ 	if ( bSprinting )

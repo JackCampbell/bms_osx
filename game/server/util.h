@@ -222,6 +222,7 @@ float		UTIL_GetSimulationInterval();
 // NOTENOTE: Use UTIL_GetLocalPlayer instead of UTIL_PlayerByIndex IF you're in single player
 // and you want the player.
 CBasePlayer	*UTIL_PlayerByIndex( int playerIndex );
+CBasePlayer *UTIL_GetClosestPlayer( const Vector &pos, float *distance = NULL );
 CBasePlayer *UTIL_PlayerBySteamID( const CSteamID &steamID );
 
 // NOTENOTE: Use this instead of UTIL_PlayerByIndex IF you're in single player
@@ -279,7 +280,7 @@ private:
 
 // Pass in an array of pointers and an array size, it fills the array and returns the number inserted
 int			UTIL_EntitiesInBox( const Vector &mins, const Vector &maxs, CFlaggedEntitiesEnum *pEnum, int nPartitionMask = PARTITION_ENGINE_NON_STATIC_EDICTS );
-int			UTIL_EntitiesAlongRay( const Ray_t &ray, CFlaggedEntitiesEnum *pEnum  );
+int			UTIL_EntitiesAlongRay( const Ray_t &ray, CFlaggedEntitiesEnum *pEnum, int nPartitionMask = PARTITION_ENGINE_NON_STATIC_EDICTS );
 int			UTIL_EntitiesInSphere( const Vector &center, float radius, CFlaggedEntitiesEnum *pEnum, int nPartitionMask = PARTITION_ENGINE_NON_STATIC_EDICTS );
 
 inline int UTIL_EntitiesInBox( CBaseEntity **pList, int listMax, const Vector &mins, const Vector &maxs, int flagMask )
@@ -632,5 +633,9 @@ bool UTIL_LoadAndSpawnEntitiesFromScript( CUtlVector <CBaseEntity*> &entities, c
 
 // Given a vector, clamps the scalar axes to MAX_COORD_FLOAT ranges from worldsize.h
 void UTIL_BoundToWorldSize( Vector *pVecPos );
+
+SendProp *UTIL_FindSendProp( SendTable *pTable, const char *pszPropName );
+bool UTIL_ToggleSendProp( const char *pszExcludeDTName, SendProp *pProp, bool bEnable );
+bool UTIL_ToggleSendProp( SendTable *pTable, const char *pszExcludeDTName, const char *pszPropName, bool bEnable );
 
 #endif // UTIL_H

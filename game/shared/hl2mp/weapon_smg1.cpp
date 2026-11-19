@@ -41,7 +41,7 @@ public:
 
 	
 	void	Precache( void );
-	void	AddViewKick( void );
+	void	AddViewKick( float flScale );
 	void	SecondaryAttack( void );
 
 	int		GetMinBurst() { return 2; }
@@ -50,10 +50,10 @@ public:
 	virtual void Equip( CBaseCombatCharacter *pOwner );
 	bool	Reload( void );
 
-	float	GetFireRate( void ) { return 0.075f; }	// 13.3hz
+	float	GetFireRate( WeaponAttackMode_t mode ) const { return 0.075f; }	// 13.3hz
 	Activity	GetPrimaryAttackActivity( void );
 
-	virtual const Vector& GetBulletSpread( void )
+	virtual const Vector& GetBulletSpread( WeaponAttackMode_t mode ) const
 	{
 		static const Vector cone = VECTOR_CONE_5DEGREES;
 		return cone;
@@ -172,7 +172,7 @@ bool CWeaponSMG1::Reload( void )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-void CWeaponSMG1::AddViewKick( void )
+void CWeaponSMG1::AddViewKick( float flScale )
 {
 	#define	EASY_DAMPEN			0.5f
 	#define	MAX_VERTICAL_KICK	1.0f	//Degrees

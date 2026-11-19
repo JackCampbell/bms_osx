@@ -336,9 +336,9 @@ void CBaseHL2MPCombatWeapon::AddViewmodelBob( CBaseViewModel *viewmodel, Vector 
 }
 
 //-----------------------------------------------------------------------------
-Vector CBaseHL2MPCombatWeapon::GetBulletSpread( WeaponProficiency_t proficiency )
+Vector CBaseHL2MPCombatWeapon::GetBulletSpread( WeaponAttackMode_t mode, WeaponProficiency_t proficiency )
 {
-	return BaseClass::GetBulletSpread( proficiency );
+	return BaseClass::GetBulletSpread( mode, proficiency );
 }
 
 //-----------------------------------------------------------------------------
@@ -373,9 +373,9 @@ void CBaseHL2MPCombatWeapon::AddViewmodelBob( CBaseViewModel *viewmodel, Vector 
 
 
 //-----------------------------------------------------------------------------
-Vector CBaseHL2MPCombatWeapon::GetBulletSpread( WeaponProficiency_t proficiency )
+Vector CBaseHL2MPCombatWeapon::GetBulletSpread( WeaponAttackMode_t mode, WeaponProficiency_t proficiency )
 {
-	Vector baseSpread = BaseClass::GetBulletSpread( proficiency );
+	Vector baseSpread = BaseClass::GetBulletSpread( mode, proficiency );
 
 	const WeaponProficiencyInfo_t *pProficiencyValues = GetProficiencyValues();
 	float flModifier = (pProficiencyValues)[ proficiency ].spreadscale;

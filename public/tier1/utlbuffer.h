@@ -185,6 +185,7 @@ public:
 	unsigned short	GetUnsignedShort( );
 	int				GetInt( );
 	int64			GetInt64( );
+	uint64			GetUint64( );
 	int				GetIntHex( );
 	unsigned int	GetUnsignedInt( );
 	float			GetFloat( );
@@ -729,6 +730,13 @@ inline int64 CUtlBuffer::GetInt64( )
 	int64 i;
 	GetType( i, "%lld" );
 	return i;
+}
+
+inline uint64 CUtlBuffer::GetUint64( )
+{
+	uint64 u;
+	GetType( u, "%llu" );
+	return u;
 }
 
 inline int CUtlBuffer::GetIntHex( )

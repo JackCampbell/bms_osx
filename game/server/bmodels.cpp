@@ -252,118 +252,6 @@ void CFuncVehicleClip::InputDisable( inputdata_t &data )
 	AddSolidFlags( FSOLID_NOT_SOLID );
 }
 
-//============================= FUNC_CONVEYOR =======================================
-
-#define SF_CONVEYOR_VISUAL		0x0001
-#define SF_CONVEYOR_NOTSOLID	0x0002
-
-class CFuncConveyor : public CFuncWall
-{
-public:
-	DECLARE_CLASS( CFuncConveyor, CFuncWall );
-	DECLARE_DATADESC();
-	DECLARE_SERVERCLASS();
-
-	CFuncConveyor();
-
-	void	Spawn( void );
-	void	Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
-	void	UpdateSpeed( float flNewSpeed );
-
-	void	GetGroundVelocityToApply( Vector &vecGroundVel );
-
-	// Input handlers.
-	void	InputToggleDirection( inputdata_t &inputdata );
-	void	InputSetSpeed( inputdata_t &inputdata );
-
-private:
-
-	Vector m_vecMoveDir;
-	CNetworkVar( float, m_flConveyorSpeed );
-};
-
-LINK_ENTITY_TO_CLASS( func_conveyor, CFuncConveyor );
-
-BEGIN_DATADESC( CFuncConveyor )
-
-	DEFINE_INPUTFUNC( FIELD_VOID, "ToggleDirection", InputToggleDirection ),
-	DEFINE_INPUTFUNC( FIELD_VOID, "SetSpeed", InputSetSpeed ),
-
-	DEFINE_KEYFIELD( m_vecMoveDir, FIELD_VECTOR, "movedir" ),
-	DEFINE_FIELD( m_flConveyorSpeed, FIELD_FLOAT ),
-
-END_DATADESC()
-
-
-IMPLEMENT_SERVERCLASS_ST(CFuncConveyor, DT_FuncConveyor)
-	SendPropFloat( SENDINFO(m_flConveyorSpeed), 0, SPROP_NOSCALE ),
-END_SEND_TABLE()
-
-
-CFuncConveyor::CFuncConveyor()
-{
-	m_flConveyorSpeed = 0.0;
-}
-
-void CFuncConveyor::Spawn( void )
-{
-	// Convert movedir from angles to a vector
-	QAngle angMoveDir = QAngle( m_vecMoveDir.x, m_vecMoveDir.y, m_vecMoveDir.z );
-	AngleVectors( angMoveDir, &m_vecMoveDir );
-
-	BaseClass::Spawn();
-
-	if ( !HasSpawnFlags(SF_CONVEYOR_VISUAL) )
-		AddFlag( FL_CONVEYOR );
-
-	// HACKHACK - This is to allow for some special effects
-	if ( HasSpawnFlags( SF_CONVEYOR_NOTSOLID ) )
-	{
-		AddSolidFlags( FSOLID_NOT_SOLID );
-	}
-
-	if ( m_flSpeed == 0 )
-		m_flSpeed = 100;
-
-	UpdateSpeed( m_flSpeed );
-}
-
-
-void CFuncConveyor::UpdateSpeed( float flNewSpeed )
-{
-	m_flConveyorSpeed = flNewSpeed;
-}
-
-
-void CFuncConveyor::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
-{
-    m_flSpeed = -m_flSpeed;
-	UpdateSpeed( m_flSpeed );
-}
-
-
-void CFuncConveyor::InputToggleDirection( inputdata_t &inputdata )
-{
-	Use( inputdata.pActivator, inputdata.pCaller, USE_TOGGLE, 0 );
-}
-
-
-void CFuncConveyor::InputSetSpeed( inputdata_t &inputdata )
-{
-    m_flSpeed = inputdata.value.Float();
-	UpdateSpeed( m_flSpeed );
-}
-
-
-//-----------------------------------------------------------------------------
-// Purpose: Returns the velocity imparted to players standing on us.
-//-----------------------------------------------------------------------------
-void CFuncConveyor::GetGroundVelocityToApply( Vector &vecGroundVel )
-{
-	vecGroundVel = m_vecMoveDir * m_flSpeed;
-}
-
-
 // =================== FUNC_ILLUSIONARY ==============================================
 // A simple entity that looks solid but lets you walk through it.
 class CFuncIllusionary : public CBaseEntity 
@@ -583,7 +471,7 @@ IMPLEMENT_SERVERCLASS_ST(CFuncRotating, DT_FuncRotating)
 	SendPropExclude( "DT_BaseEntity", "m_vecOrigin" ),
 	SendPropExclude( "DT_BaseEntity", "m_flSimulationTime" ),
 
-	SendPropVector(SENDINFO(m_vecOrigin), -1,  SPROP_COORD|SPROP_CHANGES_OFTEN, 0.0f, HIGH_DEFAULT, SendProxy_FuncRotatingOrigin ),
+	SendPropVector(SENDINFO(m_vecOrigin), -1,  SPROP_COORD_MP|SPROP_CHANGES_OFTEN, 0.0f, HIGH_DEFAULT, SendProxy_FuncRotatingOrigin ),
 	SendPropAngle( SENDINFO_VECTORELEM(m_angRotation, 0), 13, SPROP_CHANGES_OFTEN, SendProxy_FuncRotatingAngle ),
 	SendPropAngle( SENDINFO_VECTORELEM(m_angRotation, 1), 13, SPROP_CHANGES_OFTEN, SendProxy_FuncRotatingAngle ),
 	SendPropAngle( SENDINFO_VECTORELEM(m_angRotation, 2), 13, SPROP_CHANGES_OFTEN, SendProxy_FuncRotatingAngle ),

@@ -1,0 +1,21 @@
+diff --git a/game/client/game_controls/spectatorgui.h b/game/client/game_controls/spectatorgui.h
+index b8b83255..d92ecca7 100644
+--- a/game/client/game_controls/spectatorgui.h
++++ b/game/client/game_controls/spectatorgui.h
+@@ -55,7 +55,6 @@ public:
+ 	virtual bool NeedsUpdate( void ) { return false; }
+ 	virtual bool HasInputElements( void ) { return false; }
+ 	virtual void ShowPanel( bool bShow );
+-	virtual GameActionSet_t GetPreferredActionSet() { return GAME_ACTION_SET_SPECTATOR; }
+ 	
+ 	// both vgui::Frame and IViewPortPanel define these, so explicitly define them here as passthroughs to vgui
+ 	vgui::VPANEL GetVPanel( void ) { return BaseClass::GetVPanel(); }
+@@ -71,6 +70,8 @@ public:
+ 	virtual Color GetBlackBarColor( void ) { return BLACK_BAR_COLOR; }
+ 
+ 	virtual const char *GetResFile( void ) { return "Resource/UI/Spectator.res"; }
++
++	virtual GameActionSet_t GetPreferredActionSet() { return GAME_ACTION_SET_SPECTATOR; }
+ 	
+ protected:
+ 

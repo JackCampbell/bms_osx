@@ -18,6 +18,9 @@ CTGAImagePanel::CTGAImagePanel( vgui::Panel *parent, const char *name ) : BaseCl
 	m_iTextureID = -1;
 	m_bHasValidTexture = false;
 	m_bLoadedTexture = false;
+	m_bScaleToPanel = false;
+	m_nScaledTall = 0;
+	m_nScaledWide = 0;
 	m_szTGAName[0] = 0;
 
 	SetPaintBackgroundEnabled( false );

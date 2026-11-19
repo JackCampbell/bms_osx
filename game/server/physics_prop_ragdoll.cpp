@@ -20,6 +20,7 @@
 #include "AI_Criteria.h"
 #include "ragdoll_shared.h"
 #include "hierarchy.h"
+#include "bms/bms_ragdoll_manager.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -52,13 +53,13 @@ const float ATTACHED_DAMPING_SCALE = 50.0f;
 //-----------------------------------------------------------------------------
 // Networking
 //-----------------------------------------------------------------------------
-LINK_ENTITY_TO_CLASS( physics_prop_ragdoll, CRagdollProp );
-LINK_ENTITY_TO_CLASS( prop_ragdoll, CRagdollProp );
+LINK_ENTITY_TO_CLASS( prop_ragdoll_original, CRagdollProp );
+
 EXTERN_SEND_TABLE(DT_Ragdoll)
 
 IMPLEMENT_SERVERCLASS_ST(CRagdollProp, DT_Ragdoll)
 	SendPropArray	(SendPropQAngles(SENDINFO_ARRAY(m_ragAngles), 13, 0 ), m_ragAngles),
-	SendPropArray	(SendPropVector(SENDINFO_ARRAY(m_ragPos), -1, SPROP_COORD ), m_ragPos),
+	SendPropArray	(SendPropVector(SENDINFO_ARRAY(m_ragPos), -1, SPROP_COORD_MP ), m_ragPos),
 	SendPropEHandle(SENDINFO( m_hUnragdoll ) ),
 	SendPropFloat(SENDINFO(m_flBlendWeight), 8, SPROP_ROUNDDOWN, 0.0f, 1.0f ),
 	SendPropInt(SENDINFO(m_nOverlaySequence), 11),
@@ -140,7 +141,7 @@ BEGIN_DATADESC(CRagdollProp)
 	DEFINE_RAGDOLL_ELEMENT( 21 ),
 	DEFINE_RAGDOLL_ELEMENT( 22 ),
 	DEFINE_RAGDOLL_ELEMENT( 23 ),
-
+	DEFINE_KEYFIELD( m_iszMimicName, FIELD_STRING, "MimicName" ),
 END_DATADESC()
 
 //-----------------------------------------------------------------------------
@@ -373,7 +374,7 @@ void CRagdollProp::OnPhysGunPickup( CBasePlayer *pPhysGunUser, PhysGunPickup_t r
 
 	if ( HasSpawnFlags( SF_RAGDOLLPROP_USE_LRU_RETIREMENT ) )
 	{
-		s_RagdollLRU.MoveToTopOfLRU( this );
+		s_pBlackMesaRagdollManager->AddRagdoll( this, BLACKMESA_RAGDOLL_GENERIC );
 	}
 
 	if ( !HasSpawnFlags( SF_PHYSPROP_ENABLE_ON_PHYSCANNON ) )
@@ -404,7 +405,7 @@ void CRagdollProp::OnPhysGunDrop( CBasePlayer *pPhysGunUser, PhysGunDrop_t Reaso
 
 	if ( HasSpawnFlags( SF_RAGDOLLPROP_USE_LRU_RETIREMENT ) )
 	{
-		s_RagdollLRU.MoveToTopOfLRU( this );
+		s_pBlackMesaRagdollManager->AddRagdoll( this, BLACKMESA_RAGDOLL_GENERIC );
 	}
 
 	// Make sure it's interactive debris for at most 5 seconds
@@ -1244,8 +1245,8 @@ EXTERN_SEND_TABLE(DT_Ragdoll_Attached)
 IMPLEMENT_SERVERCLASS_ST(CRagdollPropAttached, DT_Ragdoll_Attached)
 	SendPropInt( SENDINFO( m_boneIndexAttached ), MAXSTUDIOBONEBITS, SPROP_UNSIGNED ),
 	SendPropInt( SENDINFO( m_ragdollAttachedObjectIndex ), RAGDOLL_INDEX_BITS, SPROP_UNSIGNED ),
-	SendPropVector(SENDINFO(m_attachmentPointBoneSpace), -1,  SPROP_COORD ),
-	SendPropVector(SENDINFO(m_attachmentPointRagdollSpace), -1,  SPROP_COORD ),
+	SendPropVector(SENDINFO(m_attachmentPointBoneSpace), -1,  SPROP_COORD_MP ),
+	SendPropVector(SENDINFO(m_attachmentPointRagdollSpace), -1,  SPROP_COORD_MP ),
 END_SEND_TABLE()
 
 BEGIN_DATADESC(CRagdollPropAttached)
@@ -1429,7 +1430,7 @@ CBaseEntity *CreateServerRagdoll( CBaseAnimating *pAnimating, int forceBone, con
 	else if ( bUseLRURetirement )
 	{
 		pRagdoll->AddSpawnFlags( SF_RAGDOLLPROP_USE_LRU_RETIREMENT );
-		s_RagdollLRU.MoveToTopOfLRU( pRagdoll );
+		s_pBlackMesaRagdollManager->AddRagdoll( pRagdoll, BLACKMESA_RAGDOLL_GENERIC );
 	}
 
 	// Tracker 22598:  If we don't set the OBB mins/maxs to something valid here, then the client will have a zero sized hull

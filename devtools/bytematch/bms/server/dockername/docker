@@ -1,0 +1,16 @@
+#!/bin/bash
+# docker shim for build_proj.sh: names every `docker run` container $DOCKER_NAME (lane-prefixed),
+# so it can be found and stopped by name. Put this directory first on PATH.
+self=$(cd "$(dirname "$0")" && pwd)
+real=
+IFS=: read -ra dirs <<< "$PATH"
+for d in "${dirs[@]}"; do
+  [ "$(cd "$d" 2>/dev/null && pwd)" = "$self" ] && continue
+  [ -x "$d/docker" ] && { real=$d/docker; break; }
+done
+[ -n "$real" ] || { echo "dockername: no docker on PATH" >&2; exit 127; }
+if [ "${1:-}" = run ] && [ -n "${DOCKER_NAME:-}" ]; then
+  shift
+  exec "$real" run --name "$DOCKER_NAME" "$@"
+fi
+exec "$real" "$@"

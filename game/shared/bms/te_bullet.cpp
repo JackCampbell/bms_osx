@@ -5,15 +5,16 @@
 //=============================================================================//
 
 #include "cbase.h"
+#ifndef CLIENT_DLL
 #include "basetempentity.h"
 #include "te_bullet.h"
 #include "bm_params_weapons.h"
 #include "bms_player.h"
 #include "ilagcompensationmanager.h"
-
+#endif
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
+#ifndef CLIENT_DLL
 ConVar sv_showimpacts( "sv_showimpacts", "0", FCVAR_REPLICATED, "Shows client (red) and server (blue) bullet impact point (1=both, 2=client-only, 3=server-only)" );
 ConVar sv_showplayerhitboxes( "sv_showplayerhitboxes", "0", FCVAR_REPLICATED, "Show lag compensated hitboxes for the specified player index whenever a player fires." );
 ConVar sv_showdamage( "sv_showdamage", "0", FCVAR_REPLICATED, "Shows base damage below what sv_showimpacts would show, and if a player was hit he'll show the damage he took above it (as healthdamage (armorabsorbed)).  1 = show hits.  2 = show hits and misses" );
@@ -101,3 +102,4 @@ void FireWeaponBullets( CBaseCombatCharacter *pShooter, const Vector &vOrigin, c
 void CBaseCombatCharacter::FireWeaponBullets( const Vector &vecOrigin, const QAngle &vecAngles, int iWeaponID, int iMode, int iSeed )
 {
 }
+#endif // !CLIENT_DLL

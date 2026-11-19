@@ -29,6 +29,7 @@ public:
 	CBM_GameRulesStateBase();
 	virtual ~CBM_GameRulesStateBase();
 
+#ifndef CLIENT_DLL
 	virtual void	OnStateEnter( void ) = 0;
 	virtual void	OnStateThink( void ) = 0;
 	virtual void	OnStateLeave( void ) = 0;
@@ -36,6 +37,7 @@ public:
 	virtual float	GetIntermissionTime( void ) const;
 	virtual void	GoToIntermission( void );
 	virtual void	Initialize( CGameRules *pGameRules );
+#endif
 	virtual bool	HasPostStateIntermission( void ) const;
 	virtual bool	IsInIntermission( void ) const;
 	virtual bool	IsStateDone( void );
@@ -48,7 +50,9 @@ public:
 	float			GetRemainingTime( void ) const;
 
 protected:
+#ifndef CLIENT_DLL
 	CGameRules		*m_pGameRules;
+#endif
 
 	CNetworkVarForDerived( int, m_nNextState );
 	CNetworkVarForDerived( float, m_flStateDoneTime );

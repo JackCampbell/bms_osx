@@ -99,6 +99,7 @@ public:
 	const CKnownEntity *SelectCloserThreat( const CKnownEntity *threat1, const CKnownEntity *threat2 ) const;
 
 	int GetDifficulty( void ) const { return m_iDifficulty; }
+	bool IsMeleeAttacking( void ) const { return m_bIsMeleeAttacking; }
 	const CUtlVector< CHandle< CBotAI > > &GetNeighbors( void ) const { return m_neighbors; }
 
 protected:
@@ -113,7 +114,7 @@ protected:
 	EHANDLE m_hAttentionFocus;
 	int m_iDifficulty;
 	int m_iUnknown968;
-	bool m_bUnknown96C;
+	bool m_bIsMeleeAttacking;
 	CUtlVector< CHandle< CBotAI > > m_neighbors;
 };
 

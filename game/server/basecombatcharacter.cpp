@@ -38,11 +38,11 @@
 #include "rumble_shared.h"
 #include "saverestoretypes.h"
 #include "nav_mesh.h"
-
+#include "bms_gib_manager_server.h"
 #ifdef NEXT_BOT
 #include "NextBot/NextBotManager.h"
 #endif
-
+#include "props.h"
 #ifdef HL2_DLL
 #include "weapon_physcannon.h"
 #include "hl2_gamerules.h"
@@ -3571,3 +3571,31 @@ float CBaseCombatCharacter::GetTimeSinceLastInjury( int team /*= TEAM_ANY */ ) c
 	return never;
 }
 
+//-----------------------------------------------------------------------------
+// Purpose: Gib only models with breakable gibs, honouring the violence cvars,
+//			and let the gib manager decide
+//-----------------------------------------------------------------------------
+bool CBaseCombatCharacter::ShouldGib( const CTakeDamageInfo &info )
+{
+	bool bShouldGib = false;
+	if ( PropBreakablePrecacheAll( GetModelName() ) > 0 )
+	{
+		SBlackMesaGibCriteria criteria = { this, info.GetDamage(), m_iHealth - info.GetDamage(), info.GetDamageType() };
+
+		ConVarRef violence_hgibs( "violence_hgibs" );
+		ConVarRef violence_agibs( "violence_agibs" );
+		if ( HasHumanGibs() )
+		{
+			if ( violence_hgibs.IsValid() && !violence_hgibs.GetBool() )
+				return false;
+		}
+		else if ( HasAlienGibs() )
+		{
+			if ( violence_agibs.IsValid() && !violence_agibs.GetBool() )
+				return false;
+		}
+
+		bShouldGib = BlackMesaGibManager()->ShouldGib( criteria );
+	}
+	return bShouldGib;
+}

@@ -81,8 +81,8 @@ void CTEMetalSparks::Test( const Vector& current_origin, const QAngle& current_a
 }
 
 IMPLEMENT_SERVERCLASS_ST_NOBASE( CTEMetalSparks, DT_TEMetalSparks)
-	SendPropVector( SENDINFO(m_vecPos), -1, SPROP_COORD),
-	SendPropVector( SENDINFO(m_vecDir), -1, SPROP_COORD),
+	SendPropVector( SENDINFO(m_vecPos), -1, SPROP_COORD_MP),
+	SendPropVector( SENDINFO(m_vecDir), -1, SPROP_COORD_MP),
 END_SEND_TABLE()
 
 // Singleton to fire TEMetalSparks objects
