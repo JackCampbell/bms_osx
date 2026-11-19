@@ -10144,6 +10144,18 @@ void CShaderAPIDx8::RenderPass( int nPass, int nPassCount )
 		MeshMgr()->RenderPassWithVertexAndIndexBuffers();
 	}
 	m_nCurrentSnapshot = -1;
+
+	if ( r_release_internal_shareable_texture_locks_strategy.GetBool() )
+	{
+		for ( int i = 0; i < g_pHardwareConfig->ActualCaps().m_NumSamplers; ++i )
+		{
+			ShaderAPITextureHandle_t hTexture = SamplerState( i ).m_BoundTexture;
+			if ( GetShareableTextureHandle( hTexture ) )
+			{
+				GetTexture( hTexture ).m_pShareableQuery->Issue( D3DISSUE_END );
+			}
+		}
+	}
 }
 
 
@@ -14646,14 +14658,9 @@ ConVar r_blocking_spew_threshold( "r_blocking_spew_threshold", "-1", 0, "Enable 
 
 void *CShaderAPIDx8::GetShareableTextureHandle( ShaderAPITextureHandle_t textureHandle )
 {
-	void *pHandle = NULL;
-	if ( textureHandle != INVALID_SHADERAPI_TEXTURE_HANDLE )
-	{
-		Texture_t &tex = GetTexture( textureHandle );
-		if ( tex.m_Flags & Texture_t::IS_ALLOCATED )
-			pHandle = tex.m_pShareableHandle;
-	}
-	return pHandle;
+	if ( textureHandle != INVALID_SHADERAPI_TEXTURE_HANDLE && ( GetTexture( textureHandle ).m_Flags & Texture_t::IS_ALLOCATED ) )
+		return GetTexture( textureHandle ).m_pShareableHandle;
+	return NULL;
 }
 
 uint32 CShaderAPIDx8::CompareExchangeShareableTextureLock( ShaderAPITextureHandle_t textureHandle, uint32 nValue, uint32 nComperand )
