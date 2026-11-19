@@ -98,3 +98,6 @@ CBlackMesaViewRender::SetScopeZoomed(bool) 0x3ac130
 CBlackMesaViewRender::RenderHudPostProcessing(CViewSetup const&) 0x3aa870
 CBlackMesaViewRender::UpdateCascadedShadows(CViewSetup const&) 0x3aa650
 CBlackMesaViewRender::ResetCrossbowScope() 0x3aa630
+# link 218 C_LoadingScreenGenerator
+C_LoadingScreenGenerator::GenerateImage(int) 0x3bf310
+VTexFileSystemFactory(char const*, int*) 0x3bf2c0
