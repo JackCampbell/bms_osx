@@ -587,7 +587,7 @@ void CBlackMesaPlayerAnimState::RestartMainSequence( void )
 // Purpose: 
 // Input  :  - 
 //-----------------------------------------------------------------------------
-void CBlackMesaPlayerAnimState::ClearAnimationState()
+FORCEINLINE void CBlackMesaPlayerAnimState::ClearAnimationStateInline()
 {
 	// Reset state.
 	m_bJumping = false;
@@ -607,6 +607,11 @@ void CBlackMesaPlayerAnimState::ClearAnimationState()
 		}
 		pPlayer->SetSequence( iSequence );
 	}
+}
+
+void CBlackMesaPlayerAnimState::ClearAnimationState()
+{
+	ClearAnimationStateInline();
 }
 
 //=============================================================================
@@ -2060,7 +2065,7 @@ void CBlackMesaPlayerAnimState::OnNewModel( void )
 {
 	m_bPoseParameterInit = false;
 	m_PoseParameterData.Init();
-	ClearAnimationState();
+	ClearAnimationStateInline();
 }
 
 //-----------------------------------------------------------------------------
