@@ -19,7 +19,7 @@
 #include "particle_parse.h"
 #include "KeyValues.h"
 #include "time.h"
-
+#include "debugoverlay_shared.h"
 #ifdef USES_ECON_ITEMS
 	#include "econ_item_constants.h"
 	#include "econ_holidays.h"
