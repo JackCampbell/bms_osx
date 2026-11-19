@@ -16,9 +16,6 @@
 
 #define PARTICLEBEAM_THINK_INTERVAL	0.1f
 
-// CS:GO keeps change-tracking flags of the network var in bits 20+ of the send prop offset.
-#define SENDINFO_NETVARFLAGS( varName, flags )	#varName, _hacky_dtsend_offsetof( currentSendDTClass::MakeANetworkVar_##varName, varName ) | ( ( flags ) << 20 ), sizeof( ( (currentSendDTClass *)0 )->varName )
-
 class CEnvParticleBeam : public CPointEntity
 {
 public:
@@ -59,7 +56,7 @@ BEGIN_DATADESC( CEnvParticleBeam )
 END_DATADESC()
 
 IMPLEMENT_SERVERCLASS_ST( CEnvParticleBeam, DT_EnvParticleBeam )
-	SendPropVector( SENDINFO_NETVARFLAGS( m_vTarget, 1 ) ),
+	SendPropVector( SENDINFO( m_vTarget ) ),
 	SendPropBool( SENDINFO( m_bState ) ),
 	SendPropStringT( SENDINFO( m_strParticleBeamName ) ),
 END_SEND_TABLE()

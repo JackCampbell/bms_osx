@@ -3,16 +3,18 @@
 #include "cbase.h"
 #include "particle_parse.h"
 #include "props.h"
-#include "ai_baseactor.h"
-#include "ai_behavior_actbusy.h"
-#include "ai_behavior_assault.h"
-#include "ai_behavior_follow.h"
-#include "ai_behavior_standoff.h"
-#include "ai_behavior_force_leap.h"
+#include "npc_alien_slave.h"
 #include "ai_default.h"
 #include "ai_senses.h"
-#include "ai_senses.h"
-#include "ai_senses.h"
+#include "ai_squad.h"
+#include "npcevent.h"
+#include "ammodef.h"
+#include "player_pickup.h"
+#include "te_effect_dispatch.h"
+#include "beam_shared.h"
+#include "Sprite.h"
+#include "shake.h"
+#include "itempents.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -60,94 +62,43 @@ int AE_VORTIGAUNT_DISPEL;
 int ACT_VORTIGAUNT_DISPEL;
 extern int ACT_TELEPORT_LAND;
 
-class CNPC_AlienSlave : public CAI_BaseActor
-{
-public:
-	CNPC_AlienSlave();
-	DECLARE_CLASS( CNPC_AlienSlave, CAI_BaseActor );
-	DECLARE_SERVERCLASS();
-	DECLARE_DATADESC();
-
-	virtual void Spawn();
-	virtual void Precache();
-	virtual void OnRestore();
-	virtual Class_T Classify();
-	virtual void TraceAttack( CTakeDamageInfo const& a0, Vector const& a1, trace_t * a2, CDmgAccumulator* a3 );
-	virtual void Event_Killed( CTakeDamageInfo const& a0 );
-	virtual void Touch( CBaseEntity* a0 );
-	virtual void StopLoopingSounds();
-	virtual Vector BodyTarget( Vector const& a0, bool a1 );
-	virtual float SequenceDuration( CStudioHdr* a0, int a1 );
-	virtual int SelectWeightedSequence( Activity a0 );
-	virtual void HandleAnimEvent( animevent_t* a0 );
-	virtual Activity NPC_TranslateActivity( Activity a0 );
-	virtual int OnTakeDamage_Alive( CTakeDamageInfo const& a0 );
-	virtual Disposition_t IRelationType( CBaseEntity* a0 );
-	virtual Vector GetAttackSpread( CBaseCombatWeapon* a0, CBaseEntity* a1 );
-	virtual void OnScheduleChange();
-	virtual int SelectSchedule();
-	virtual int SelectFailSchedule( int a0, int a1, int a2 );
-	virtual int TranslateSchedule( int a0 );
-	virtual void StartTask( Task_t const* a0 );
-	virtual void RunTask( Task_t const* a0 );
-	virtual bool IsInterruptable();
-	virtual bool CanFlinch();
-	virtual void DeathSound( CTakeDamageInfo const& a0 );
-	virtual void AlertSound();
-	virtual void IdleSound();
-	virtual void PainSound( CTakeDamageInfo const& a0 );
-	virtual bool ShouldPlayIdleSound();
-	virtual float MaxYawSpeed();
-	virtual Vector FacingPosition();
-	virtual int RangeAttack1Conditions( float a0, float a1 );
-	virtual int MeleeAttack1Conditions( float a0, float a1 );
-	virtual int MeleeAttack2Conditions( float a0, float a1 );
-	virtual float InnateRange1MaxRange();
-	virtual bool InnateWeaponLOSCondition( Vector const& a0, Vector const& a1, bool a2 );
-	virtual bool CreateBehaviors();
-
-	enum
-	{
-		SCHED_VORTIGAUNT_RANGE_ATTACK = LAST_SHARED_SCHEDULE,
-		SCHED_ALIENSLAVE_UNUSED_89,
-		SCHED_VORTIGAUNT_TAKE_COVER,
-		SCHED_VORTIGAUNT_DISPEL_ATTACK,
-		SCHED_VORTIGAUNT_CHASE_ENEMY,
-		SCHED_VORT_TELEPORT,
-	};
-
-	bool IsPossessed() const;
-
-	static float m_flDispelTestTime;
-
-	DEFINE_CUSTOM_AI;
-
-private:
-	float	m_flNextIdleSoundTime;	// 0x1064
-	int	m_BodyTargetBone;	// 0x1068
-	CAI_ActBusyBehavior		m_ActBusyBehavior;	// 0x106c
-	CAI_StandoffBehavior	m_StandoffBehavior;	// 0x10e4
-	CAI_AssaultBehavior		m_AssaultBehavior;	// 0x11b0
-	CAI_FollowBehavior		m_FollowBehavior;	// 0x11e4
-	CAI_ForceLeapBehavior	m_ForceLeapBehavior;	// 0x12d0
-	Vector	m_vShotDirection;	// 0x12f4
-	int	m_nLightningSprite;	// 0x1300
-	float	m_flNextPainSoundTime;	// 0x1304
-	int	m_nRunZapSequence;	// 0x1308
-	CNetworkVar( bool, m_bIsPossessed );	// 0x130c
-	bool	m_bIsInitiallyPassive;	// 0x130d
-	bool	m_bIsInFearOfClass[27];	// 0x130e
-	char	m_pad_1329[3];
-	CNetworkVar( EHANDLE, m_hAlienControllerOwner );	// 0x132c
-	int	m_nAngryMessagePoints;	// 0x1330
-	bool	m_bPlayTeleportAnimOnSpawn;	// 0x1334
-	char	m_pad_1335[3];
-	// sizeof 4920 (0x1338)
-};
-
 void CNPC_AlienSlave::Spawn()
 {
+	Precache();
+
 	BaseClass::Spawn();
+
+	SetModel( "models/vortigaunt_slave.mdl" );
+	SetMoveType( MOVETYPE_STEP );
+	SetSolid( SOLID_BBOX );
+	AddSolidFlags( FSOLID_NOT_STANDABLE );
+	SetHullType( HULL_WIDE_HUMAN );
+	SetHullSizeNormal();
+	m_flFieldOfView = -0.7f;
+	SetBloodColor( BLOOD_COLOR_GREEN );
+	m_iHealth = sk_alien_slave_health.GetFloat();
+	SetViewOffset( Vector( 0, 0, 64 ) );
+	m_HackedGunPos = Vector( 0, 0, 48 );
+
+	CapabilitiesAdd( bits_CAP_SQUAD | bits_CAP_NO_HIT_SQUADMATES | bits_CAP_FRIENDLY_DMG_IMMUNE );
+	CapabilitiesAdd( bits_CAP_MOVE_GROUND | bits_CAP_INNATE_RANGE_ATTACK1 | bits_CAP_INNATE_MELEE_ATTACK1 | bits_CAP_INNATE_MELEE_ATTACK2 );
+
+	m_flEyeIntegRate = 0.6f;
+	m_takedamage = DAMAGE_YES;
+	CollisionProp()->SetSurroundingBoundsType( USE_HITBOXES );
+
+	NPCInit();
+
+	m_bIsPossessed = !m_bIsInitiallyPassive;
+	memset( m_bIsInFearOfClass, 0, sizeof( m_bIsInFearOfClass ) );
+
+	if ( !m_bIsPossessed )
+	{
+		CapabilitiesRemove( bits_CAP_FRIENDLY_DMG_IMMUNE );
+	}
+
+	m_BodyTargetBone = LookupBone( "ValveBiped.spine3" );
+	m_nRunZapSequence = LookupSequence( "run_zap" );
 }
 
 void CNPC_AlienSlave::Precache()
@@ -187,6 +138,12 @@ void CNPC_AlienSlave::Precache()
 void CNPC_AlienSlave::OnRestore()
 {
 	BaseClass::OnRestore();
+
+	if ( !m_bIsInitiallyPassive )
+	{
+		m_bIsPossessed = true;
+		CapabilitiesAdd( bits_CAP_FRIENDLY_DMG_IMMUNE );
+	}
 }
 
 Class_T CNPC_AlienSlave::Classify()
@@ -194,14 +151,42 @@ Class_T CNPC_AlienSlave::Classify()
 	return CLASS_ALIEN_MILITARY;
 }
 
-void CNPC_AlienSlave::TraceAttack( CTakeDamageInfo const& a0, Vector const& a1, trace_t * a2, CDmgAccumulator* a3 )
+void CNPC_AlienSlave::TraceAttack( const CTakeDamageInfo &inputInfo, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator )
 {
-	BaseClass::TraceAttack( a0, a1, a2, a3 );
+	CTakeDamageInfo info = inputInfo;
+
+	if ( info.GetDamageType() & DMG_BULLET )
+	{
+		if ( info.GetAmmoType() == GetAmmoDef()->Index( "357" ) )
+		{
+			info.ScaleDamage( sk_alien_slave_357_damage_scale.GetFloat() );
+		}
+	}
+
+	BaseClass::TraceAttack( info, vecDir, ptr, NULL );
 }
 
-void CNPC_AlienSlave::Event_Killed( CTakeDamageInfo const& a0 )
+void CNPC_AlienSlave::Event_Killed( const CTakeDamageInfo &info )
 {
-	BaseClass::Event_Killed( a0 );
+	if ( !m_bIsPossessed && info.GetAttacker() )
+	{
+		CBaseEntity *pAttacker = info.GetAttacker();
+
+		CBaseEntity *pEntity;
+		for ( CEntitySphereQuery sphere( GetAbsOrigin(), 512, FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+		{
+			CNPC_AlienSlave *pSlave = dynamic_cast< CNPC_AlienSlave * >( pEntity );
+			if ( pSlave && pSlave->FVisible( this, MASK_BLOCKLOS ) && pSlave->FVisible( pAttacker, MASK_BLOCKLOS ) && !pSlave->m_bIsPossessed )
+			{
+				pSlave->m_bIsInFearOfClass[ pAttacker->Classify() ] = true;
+				pSlave->m_nAngryMessagePoints += RandomInt( sk_alien_slave_angry_points_friendly_killed_min.GetInt(), sk_alien_slave_angry_points_friendly_killed_max.GetInt() );
+			}
+		}
+	}
+
+	m_bIsPossessed = false;
+
+	BaseClass::Event_Killed( info );
 }
 
 void CNPC_AlienSlave::Touch( CBaseEntity* a0 )
@@ -212,6 +197,48 @@ void CNPC_AlienSlave::Touch( CBaseEntity* a0 )
 	{
 		SetCondition( COND_GIVE_WAY );
 	}
+}
+
+bool CNPC_AlienSlave::CBreakGlassFilter::ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask )
+{
+	CBaseEntity *pEntity = gEntList.GetBaseEntity( pHandleEntity->GetRefEHandle() );
+	if ( !pEntity )
+		return false;
+
+	if ( pEntity == m_hOwner.Get() )
+		return false;
+
+	if ( m_bDamageGlass && pEntity->Classify() == CLASS_ALIEN_MILITARY )
+		return false;
+
+	if ( pEntity->m_takedamage != DAMAGE_YES )
+		return true;
+
+	if ( pEntity->IsPlayer() )
+		return true;
+
+	if ( !pEntity->IsNPC() || pEntity->Classify() != CLASS_BULLSEYE )
+	{
+		if ( !FClassnameIs( pEntity, "func_breakable_surf" ) )
+			return true;
+	}
+
+	if ( m_bDamageGlass )
+	{
+		trace_t tr;
+		UTIL_TraceLine( m_pRay->m_Start, m_pRay->m_Start + m_pRay->m_Delta, MASK_SHOT, m_hOwner, COLLISION_GROUP_NONE, &tr );
+
+		if ( tr.fraction >= 1.0f && !tr.allsolid && !tr.startsolid )
+			return false;
+
+		if ( tr.m_pEnt != pEntity )
+			return false;
+
+		CTakeDamageInfo info( m_hOwner, m_hOwner, sk_alien_slave_dmg_zap.GetInt(), DMG_SHOCK | DMG_BULLET );
+		RadiusDamage( info, tr.endpos, info.GetDamage() * 2.5f, CLASS_SNARK, m_hOwner );
+	}
+
+	return false;
 }
 
 void CNPC_AlienSlave::StopLoopingSounds()
@@ -253,9 +280,98 @@ int CNPC_AlienSlave::SelectWeightedSequence( Activity a0 )
 	return CBaseAnimating::SelectWeightedSequence( a0 );
 }
 
-void CNPC_AlienSlave::HandleAnimEvent( animevent_t* a0 )
+void CNPC_AlienSlave::HandleAnimEvent( animevent_t *pEvent )
 {
-	BaseClass::HandleAnimEvent( a0 );
+	int nEvent = pEvent->Event();
+
+	if ( nEvent == AE_VORTIGAUNT_CLAW_LEFT || nEvent == AE_VORTIGAUNT_CLAW_RIGHT )
+	{
+		CBaseEntity *pHurt = CheckTraceHullAttack( sk_alien_slave_claw_range.GetFloat(), Vector( -20, -20, -20 ), Vector( 20, 20, 20 ), sk_alien_slave_dmg_claw.GetFloat(), DMG_SLASH );
+		if ( pHurt )
+		{
+			CTakeDamageInfo info( this, this, sk_alien_slave_dmg_claw.GetFloat(), DMG_SLASH );
+			CalculateMeleeDamageForce( &info, GetAbsVelocity(), pHurt->GetAbsOrigin() );
+			pHurt->TakeDamage( info );
+
+			if ( pHurt->IsPlayer() )
+				pHurt->ViewPunch( UTIL_QAngleFromConVar( ( nEvent == AE_VORTIGAUNT_CLAW_LEFT ) ? sk_alien_slave_viewpunch_claw_left : sk_alien_slave_viewpunch_claw_right ) );
+		}
+	}
+	else if ( nEvent == AE_VORTIGAUNT_ZAP_POWERUP )
+	{
+		m_flPlaybackRate = 1.0f;
+
+		EntityMessageBegin( this, true );
+			WRITE_BYTE( 0 );
+			WRITE_LONG( entindex() );
+		MessageEnd();
+
+		CSoundParameters params;
+		if ( GetParametersForSound( "NPC_Vortigaunt.ZapPowerup", params, NULL ) )
+		{
+			EmitSound_t ep( params );
+			ep.m_nPitch = 150;
+
+			CPASAttenuationFilter filter( this );
+			EmitSound( filter, entindex(), ep );
+		}
+	}
+	else if ( nEvent == AE_VORTIGAUNT_ZAP_SHOOT )
+	{
+		StopLoopingSounds();
+		ZapBeam();
+	}
+	else if ( nEvent == AE_VORTIGAUNT_ZAP_DONE )
+	{
+		StopLoopingSounds();
+	}
+	else if ( nEvent == AE_VORTIGAUNT_SWING_SOUND )
+	{
+		EmitSound( "NPC_Vortigaunt.Swing" );
+	}
+	else if ( nEvent == AE_VORTIGAUNT_SHOOT_SOUNDSTART )
+	{
+		CSoundParameters params;
+		if ( GetParametersForSound( "NPC_Vortigaunt.StartShootLoop", params, NULL ) )
+		{
+			EmitSound_t ep( params );
+			ep.m_nPitch = 150;
+
+			CPASAttenuationFilter filter( this );
+			EmitSound( filter, entindex(), ep );
+		}
+	}
+	else if ( nEvent == AE_NPC_LEFTFOOT )
+	{
+		EmitSound( "NPC_Vortigaunt.FootstepLeft", pEvent->eventtime );
+	}
+	else if ( nEvent == AE_NPC_RIGHTFOOT )
+	{
+		EmitSound( "NPC_Vortigaunt.FootstepRight", pEvent->eventtime );
+	}
+	else if ( nEvent == AE_VORTIGAUNT_START_DISPEL )
+	{
+		CSoundParameters params;
+		if ( GetParametersForSound( "NPC_Vortigaunt.DispelImpact", params, NULL ) )
+		{
+			CPASAttenuationFilter filter( this );
+			EmitSound_t ep( params );
+			ep.m_nChannel = CHAN_BODY;
+			EmitSound( filter, entindex(), ep );
+		}
+	}
+	else if ( nEvent == AE_VORTIGAUNT_ACCEL_DISPEL )
+	{
+	}
+	else if ( nEvent == AE_VORTIGAUNT_DISPEL )
+	{
+		DispelAttack();
+		StopLoopingSounds();
+	}
+	else
+	{
+		BaseClass::HandleAnimEvent( pEvent );
+	}
 }
 
 Activity CNPC_AlienSlave::NPC_TranslateActivity( Activity eNewActivity )
@@ -279,9 +395,44 @@ Activity CNPC_AlienSlave::NPC_TranslateActivity( Activity eNewActivity )
 	return BaseClass::NPC_TranslateActivity( eNewActivity );
 }
 
-int CNPC_AlienSlave::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
+int CNPC_AlienSlave::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 {
-	return BaseClass::OnTakeDamage_Alive( a0 );
+	CTakeDamageInfo newInfo = info;
+	if ( newInfo.GetDamageType() & DMG_BULLET )
+	{
+		float flScale;
+		if ( newInfo.GetAmmoType() == GetAmmoDef()->Index( "357" ) )
+			flScale = sk_alien_slave_357_dmg_scale.GetFloat();
+		else if ( newInfo.GetDamageType() & DMG_BUCKSHOT )
+			flScale = sk_alien_slave_buckshot_dmg_scale.GetFloat();
+		else
+			flScale = sk_alien_slave_bullet_dmg_scale.GetFloat();
+
+		newInfo.ScaleDamage( flScale );
+	}
+
+	int nRet = BaseClass::OnTakeDamage_Alive( newInfo );
+
+	if ( !m_bIsPossessed && nRet > 0 && m_iHealth - nRet > 0 && newInfo.GetAttacker() )
+	{
+		CBaseEntity *pAttacker = newInfo.GetAttacker();
+
+		m_bIsInFearOfClass[ pAttacker->Classify() ] = true;
+		m_nAngryMessagePoints += RandomInt( sk_alien_slave_angry_points_injured_min.GetInt(), sk_alien_slave_angry_points_injured_max.GetInt() );
+
+		CBaseEntity *pEntity;
+		for ( CEntitySphereQuery sphere( GetAbsOrigin(), 512, FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+		{
+			CNPC_AlienSlave *pSlave = dynamic_cast< CNPC_AlienSlave * >( pEntity );
+			if ( pSlave && pSlave->FVisible( this, MASK_BLOCKLOS ) && pSlave->FVisible( pAttacker, MASK_BLOCKLOS ) && !pSlave->m_bIsPossessed )
+			{
+				pSlave->m_bIsInFearOfClass[ pAttacker->Classify() ] = true;
+				pSlave->m_nAngryMessagePoints += RandomInt( sk_alien_slave_angry_points_friendly_injured_min.GetInt(), sk_alien_slave_angry_points_friendly_injured_max.GetInt() );
+			}
+		}
+	}
+
+	return nRet;
 }
 
 Disposition_t CNPC_AlienSlave::IRelationType( CBaseEntity *pTarget )
@@ -346,14 +497,71 @@ int CNPC_AlienSlave::SelectFailSchedule( int failedSchedule, int failedTask, AI_
 	return BaseClass::SelectFailSchedule( failedSchedule, failedTask, taskFailCode );
 }
 
-int CNPC_AlienSlave::TranslateSchedule( int a0 )
+int CNPC_AlienSlave::TranslateSchedule( int scheduleType )
 {
-	return BaseClass::TranslateSchedule( a0 );
+	switch ( scheduleType )
+	{
+	case SCHED_ALERT_STAND:
+	case SCHED_TAKE_COVER_FROM_ENEMY:
+		return SCHED_VORTIGAUNT_TAKE_COVER;
+
+	case SCHED_COWER:
+		return SCHED_TAKE_COVER_FROM_ENEMY;
+
+	case SCHED_MELEE_ATTACK2:
+		return SCHED_VORTIGAUNT_DISPEL_ATTACK;
+
+	case SCHED_RANGE_ATTACK1:
+		return SCHED_VORTIGAUNT_RANGE_ATTACK;
+
+	case SCHED_COMBAT_FACE:
+	case SCHED_STANDOFF:
+		return TranslateSchedule( SCHED_CHASE_ENEMY );
+
+	case SCHED_CHASE_ENEMY:
+		if ( m_pSquad && GetEnemy() && FVisible( GetEnemy(), MASK_BLOCKLOS ) )
+		{
+			float flDist = ( GetEnemy()->GetAbsOrigin() - GetAbsOrigin() ).Length();
+			if ( flDist > 256 )
+			{
+				if ( !OccupyStrategySlotRange( SQUAD_SLOT_ATTACK1, ( m_pSquad->GetVisibleSquadMembers( this ) > 2 ) ) )
+					return SCHED_TAKE_COVER_FROM_ENEMY;
+			}
+		}
+		return SCHED_VORTIGAUNT_CHASE_ENEMY;
+	}
+
+	return BaseClass::TranslateSchedule( scheduleType );
 }
 
-void CNPC_AlienSlave::StartTask( Task_t const* a0 )
+void CNPC_AlienSlave::StartTask( const Task_t *pTask )
 {
-	BaseClass::StartTask( a0 );
+	switch ( pTask->iTask )
+	{
+	case TASK_ANNOUNCE_ATTACK:
+		{
+			Vector vecForward, vecRight, vecUp;
+			GetVectors( &vecForward, &vecRight, &vecUp );
+
+			Vector vecSrc = GetAbsOrigin() + GetViewOffset();
+			if ( GetEnemy() && FVisible( GetEnemy(), MASK_BLOCKLOS, NULL ) )
+				m_vShotDirection = GetShootEnemyDir( vecSrc, GetEnemy()->IsPlayer() );
+			else
+				m_vShotDirection = GetActualShootTrajectory( vecSrc );
+
+			Vector2D vecShootDir2D = m_vShotDirection.AsVector2D();
+			Vector2DNormalize( vecShootDir2D );
+			if ( DotProduct2D( vecShootDir2D, BodyDirection2D().AsVector2D() ) < sk_alien_slave_zap_cone.GetFloat() )
+				m_vShotDirection = vecForward;
+
+			TaskComplete();
+		}
+		break;
+
+	default:
+		BaseClass::StartTask( pTask );
+		break;
+	}
 }
 
 void CNPC_AlienSlave::RunTask( const Task_t *pTask )
@@ -485,9 +693,38 @@ float CNPC_AlienSlave::InnateRange1MaxRange()
 	return BaseClass::InnateRange1MaxRange();
 }
 
-bool CNPC_AlienSlave::InnateWeaponLOSCondition( Vector const& a0, Vector const& a1, bool a2 )
+bool CNPC_AlienSlave::InnateWeaponLOSCondition( const Vector &ownerPos, const Vector &targetPos, bool bSetConditions )
 {
-	return BaseClass::InnateWeaponLOSCondition( a0, a1, a2 );
+	Vector vecShootPos = ownerPos + GetViewOffset();
+
+	Ray_t ray;
+	ray.Init( vecShootPos, targetPos );
+	CBreakGlassFilter filter( ray, this, false );
+
+	trace_t tr;
+	UTIL_TraceHull( vecShootPos, targetPos, Vector( -2, -2, -2 ), Vector( 2, 2, 2 ), MASK_SHOT, &filter, &tr );
+
+	CBaseEntity *pHitEntity = tr.m_pEnt;
+	if ( pHitEntity == GetEnemy() || tr.fraction == 1.0 || IsPlayerHoldingItem( pHitEntity ) )
+		return true;
+
+	if ( pHitEntity && pHitEntity->MyCombatCharacterPointer() )
+	{
+		if ( IRelationType( pHitEntity ) == D_HT )
+			return true;
+
+		if ( bSetConditions )
+		{
+			SetCondition( COND_WEAPON_BLOCKED_BY_FRIEND );
+		}
+	}
+	else if ( bSetConditions )
+	{
+		SetCondition( COND_WEAPON_SIGHT_OCCLUDED );
+		SetEnemyOccluder( pHitEntity );
+	}
+
+	return false;
 }
 
 bool CNPC_AlienSlave::CreateBehaviors()
@@ -642,6 +879,231 @@ bool CNPC_AlienSlave::IsPossessed() const
 	return m_bIsPossessed;
 }
 
+void CNPC_AlienSlave::ZapBeam()
+{
+	Vector vecForward;
+	GetVectors( &vecForward, NULL, NULL );
+
+	Vector vecSrc = GetAbsOrigin() + GetViewOffset();
+	Vector vecAim;
+	vecAim = m_vShotDirection;
+
+	if ( GetEnemy() && FVisible( GetEnemy(), MASK_BLOCKLOS, NULL ) )
+	{
+		Vector vecShootDir = GetShootEnemyDir( vecSrc, GetEnemy()->IsPlayer() );
+		Vector2D vecShootDir2D = vecShootDir.AsVector2D();
+		Vector2DNormalize( vecShootDir2D );
+		if ( DotProduct2D( vecShootDir2D, BodyDirection2D().AsVector2D() ) >= sk_alien_slave_zap_cone.GetFloat() )
+		{
+			vecAim = vecShootDir;
+		}
+	}
+
+	Vector vecEnd = vecSrc + vecAim * InnateRange1MaxRange();
+
+	Ray_t ray;
+	ray.Init( vecSrc, vecEnd );
+	CBreakGlassFilter filter( ray, this, true );
+
+	trace_t tr;
+	UTIL_TraceHull( vecSrc, vecEnd, -Vector( 4, 4, 4 ), Vector( 4, 4, 4 ), MASK_SHOT, &filter, &tr );
+
+	EntityMessageBegin( this, true );
+		WRITE_BYTE( 1 );
+		WRITE_LONG( entindex() );
+		WRITE_VEC3COORD( tr.endpos );
+	MessageEnd();
+
+	CBaseEntity *pEntity = tr.m_pEnt;
+	if ( pEntity && m_takedamage )
+	{
+		CTakeDamageInfo dmgInfo( this, this, sk_alien_slave_dmg_zap.GetFloat(), DMG_SHOCK );
+		dmgInfo.SetDamagePosition( tr.endpos );
+		dmgInfo.SetDamageForce( 10 * 100 * 12 * vecAim );
+
+		if ( !BreakOrDropPlayerHeldItem( this, pEntity, &dmgInfo, 0 ) )
+		{
+			if ( pEntity->IsPlayer() )
+			{
+				color32 green = { 0, 128, 0, 64 };
+				UTIL_ScreenFade( pEntity, green, 0.35f, 0.1f, FFADE_IN );
+
+				float flPunch = RandomInt( 5, 10 );
+				pEntity->ViewPunch( QAngle( vecAim.y * flPunch, vecAim.z * flPunch, vecAim.x * flPunch ) );
+			}
+			else if ( !pEntity->IsWorld() )
+			{
+				DispatchParticleEffect( "vortigaunt_zap", PATTACH_ABSORIGIN_FOLLOW, pEntity );
+			}
+
+			ClearMultiDamage();
+			pEntity->DispatchTraceAttack( dmgInfo, vecAim, &tr );
+			ApplyMultiDamage();
+		}
+	}
+
+	EmitSound( "NPC_Vortigaunt.ClawBeam" );
+
+	CSprite *pBlastSprite = CSprite::SpriteCreate( "sprites/vortring1.vmt", tr.endpos, true );
+	if ( pBlastSprite != NULL )
+	{
+		pBlastSprite->SetTransparency( kRenderTransAddFrameBlend, 255, 255, 255, 255, kRenderFxNone );
+		pBlastSprite->SetBrightness( 255 );
+		pBlastSprite->SetScale( random->RandomFloat( 1.0f, 1.5f ) );
+		pBlastSprite->AnimateAndDie( 45.0f );
+		pBlastSprite->EmitSound( "NPC_Vortigaunt.Explode" );
+	}
+
+	CPVSFilter filter2( tr.endpos );
+	te->GaussExplosion( filter2, 0.0f, tr.endpos, tr.plane.normal, 0 );
+
+	m_flNextAttack = gpGlobals->curtime + random->RandomFloat( 2.0f, 3.0f );
+}
+
+void CNPC_AlienSlave::DispelAttack()
+{
+	UTIL_ScreenShake( GetAbsOrigin(), 20.0f, 150.0f, 1.0f, 1250.0f, SHAKE_START );
+
+	CBroadcastRecipientFilter filter;
+	te->BeamRingPoint( filter, 0, GetAbsOrigin(),	//origin
+		64,			//start radius
+		800,		//end radius
+		m_nLightningSprite, //texture
+		0,			//halo index
+		0,			//start frame
+		2,			//framerate
+		0.1f,		//life
+		128,		//width
+		0,			//spread
+		0,			//amplitude
+		255,	//r
+		255,	//g
+		225,	//b
+		32,		//a
+		0,		//speed
+		FBEAM_FADEOUT
+		);
+
+	te->BeamRingPoint( filter, 0, GetAbsOrigin() + Vector( 0, 0, 16 ),	//origin
+		64,			//start radius
+		800,		//end radius
+		m_nLightningSprite, //texture
+		0,			//halo index
+		0,			//start frame
+		2,			//framerate
+		0.2f,		//life
+		64,			//width
+		0,			//spread
+		0,			//amplitude
+		255,	//r
+		255,	//g
+		225,	//b
+		200,	//a
+		0,		//speed
+		FBEAM_FADEOUT
+		);
+
+	CEffectData data;
+	data.m_vOrigin = GetAbsOrigin();
+	DispatchEffect( "VortDispel", data );
+
+	CTakeDamageInfo info;
+	info.SetAttacker( this );
+	info.SetInflictor( this );
+	info.SetDamageType( DMG_SONIC );
+
+	CBaseEntity *pEntity;
+	for ( CEntitySphereQuery sphere( GetAbsOrigin(), sk_alien_slave_dispel_range.GetFloat() * 1.5f, FL_CLIENT | FL_FAKECLIENT | FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+	{
+		CBaseCombatCharacter *pBCC = NULL;
+		if ( pEntity->IsPlayer() || pEntity->IsNPC() )
+		{
+			pBCC = dynamic_cast< CBaseCombatCharacter * >( pEntity );
+			if ( IRelationType( pBCC ) != D_HT )
+				continue;
+		}
+
+		info.SetDamage( sk_alien_slave_dispel_damage.GetFloat() );
+
+		Vector vecDir = pEntity->GetAbsOrigin() - GetAbsOrigin();
+		float flDist = VectorNormalize( vecDir );
+
+		CalculateExplosiveDamageForce( &info, vecDir, GetAbsOrigin(), 2.5f );
+
+		if ( pBCC )
+		{
+			Vector vecForward;
+			AngleVectors( GetAbsAngles(), &vecForward );
+
+			float flFalloff = 1.0f - flDist / ( sk_alien_slave_dispel_range.GetFloat() * 2 );
+			float flForce = sk_alien_slave_dispel_force.GetFloat() * flFalloff * fabs( DotProduct( vecDir, vecForward ) );
+
+			pBCC->RemoveFlag( FL_ONGROUND );
+			pBCC->SetGroundEntity( NULL );
+
+			if ( flForce > 0 && flFalloff > 0 )
+			{
+				if ( pBCC->IsPlayer() && sk_alien_slave_dispel_punch_angle.GetFloat() > 0 )
+				{
+					QAngle angPunch;
+					VectorAngles( -vecDir, angPunch );
+
+					float flPunch = sk_alien_slave_dispel_punch_angle.GetFloat() * flFalloff;
+					QAngle angLocal = TransformAnglesToLocalSpace( angPunch, pBCC->EntityToWorldTransform() );
+					angLocal.z = angLocal.y;
+					angLocal.x = -flPunch;
+					angLocal.y = 0;
+					angLocal.z = clamp( angLocal.z, -flPunch, flPunch );
+					pBCC->ViewPunch( angLocal );
+				}
+
+				vecDir.x *= flForce;
+				vecDir.y *= flForce;
+				vecDir.z = flFalloff * sk_alien_slave_dispel_forcez.GetFloat();
+				pBCC->ApplyAbsVelocityImpulse( vecDir );
+			}
+		}
+
+		pEntity->TakeDamage( info );
+	}
+}
+
+void CNPC_AlienSlave::SetAlienControllerOwner( const CBaseEntity *pOwner )
+{
+	if ( m_bIsPossessed || m_hAlienControllerOwner.Get() )
+		return;
+
+	m_hAlienControllerOwner = const_cast< CBaseEntity * >( pOwner );
+	m_bIsPossessed = true;
+	CapabilitiesAdd( bits_CAP_FRIENDLY_DMG_IMMUNE );
+}
+
+void CNPC_AlienSlave::NotifyAboutAlienControllerOwnerRelease( const CBaseEntity *pOwner )
+{
+	if ( !m_bIsInitiallyPassive || !m_bIsPossessed || m_hAlienControllerOwner.Get() != pOwner )
+		return;
+
+	if ( const_cast< CBaseEntity * >( pOwner )->IsAlive() )
+		return;
+
+	if ( m_hAlienControllerOwner )
+		m_hAlienControllerOwner = NULL;
+
+	if ( !sk_alien_slave_remain_possessed.GetBool() )
+		m_bIsPossessed = false;
+
+	CapabilitiesRemove( bits_CAP_FRIENDLY_DMG_IMMUNE );
+}
+
+CNPC_AlienSlave::CBreakGlassFilter::CBreakGlassFilter( Ray_t &ray, CBaseEntity *pOwner, bool bDamageGlass )
+{
+	m_bDamageGlass = bDamageGlass;
+	m_pRay = &ray;
+	m_hOwner = pOwner;
+}
+
 CNPC_AlienSlave::CNPC_AlienSlave()
 {
+	m_flNextPainSoundTime = 0;
+	m_bPlayTeleportAnimOnSpawn = false;
 }

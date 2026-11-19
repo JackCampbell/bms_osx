@@ -103,17 +103,18 @@ public:
 	{
 		static ConVarRef sk_gargantua_flame_length( "sk_gargantua_flame_length" );
 
-		Vector vecForward;
-		AngleVectors( GetAbsAngles(), &vecForward );
+		Vector vecDir;
+		AngleVectors( GetAbsAngles(), &vecDir );
 
 		trace_t tr;
-		UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecForward * sk_gargantua_flame_length.GetFloat(), MASK_SOLID, GetParent(), COLLISION_GROUP_NONE, &tr );
+		UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecDir * sk_gargantua_flame_length.GetFloat(), MASK_SOLID, GetParent(), COLLISION_GROUP_NONE, &tr );
 
-		Vector vecFlameDir = tr.endpos - tr.startpos;
-		Vector vecFlameCenter = tr.startpos + vecFlameDir * 0.5f;
-		VectorNormalize( vecFlameDir );
+		vecDir = tr.endpos - tr.startpos;
+		Vector vecFlameCenter = tr.startpos + vecDir * 0.5f;
+		VectorNormalize( vecDir );
 
-		Vector vecTarget = pEntity->BodyTarget( vecFlameCenter );
+		Vector vecTarget;
+		vecTarget = pEntity->BodyTarget( vecFlameCenter );
 
 		Vector vecClosest;
 		float t;
@@ -129,7 +130,8 @@ public:
 		if ( pEntity->m_takedamage != DAMAGE_YES )
 			return;
 
-		Vector vecDir = vecClosest - tr.endpos;
+		Vector vecFlameDir = vecDir;
+		vecDir = vecClosest - tr.endpos;
 		float flDist = VectorNormalize( vecDir );
 
 		float flDamage = sk_gargantua_flame_dmg.GetFloat();
@@ -143,7 +145,8 @@ public:
 
 		ClearMultiDamage();
 
-		CTakeDamageInfo info( GetParent(), GetParent(), flDamage, DMG_BURN | DMG_NEVERGIB );
+		CBaseEntity *pParent = GetParent();
+		CTakeDamageInfo info( pParent, pParent, flDamage, DMG_BURN | DMG_NEVERGIB );
 		info.SetDamagePosition( tr.endpos );
 		info.SetDamageForce( vecFlameDir );
 
@@ -152,7 +155,7 @@ public:
 			IPhysicsObject *pPhysics = tr.m_pEnt->VPhysicsGetObject();
 			if ( pPhysics )
 			{
-				pPhysics->ApplyForceCenter( info.GetDamageForce() * flDamage * 12000.0f );
+				pPhysics->ApplyForceCenter( info.GetDamageForce() * ( flDamage * 12000.0f ) );
 			}
 
 			info.ScaleDamage( 5.0f );

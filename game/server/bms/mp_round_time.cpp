@@ -7,23 +7,10 @@
 #include "cbase.h"
 #include "GameEventListener.h"
 #include "bm_mp_gamerules.h"
+#include "mp_round_time.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
-class CTraceFilterTargetName : public CTraceFilterSimple
-{
-public:
-	CTraceFilterTargetName( const IHandleEntity *passentity, int collisionGroup, const char *pszTargetName )
-		: CTraceFilterSimple( passentity, collisionGroup ), m_pszTargetName( pszTargetName )
-	{
-	}
-
-	virtual bool ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask );
-
-private:
-	const char *m_pszTargetName;
-};
 
 bool CTraceFilterTargetName::ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask )
 {

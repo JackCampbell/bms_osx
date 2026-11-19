@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Lane metric: match the manifest's functions of each lane TU against our compiled objects.
 
-usage: tumatch.py [--obj DIR] [--list] [--json OUT] [TU-substring ...]
-Without TU arguments, every file of the lane list (LANE_LIST) is measured. For each TU the
+usage: tumatch.py [--obj DIR] [--list] [--json OUT] [--all] [TU-substring ...]
+Without TU arguments, every file of the lane list (LANE_LIST) except MOVED_OUT is measured. For each TU the
 manifest's functions (own .text and COMDAT tail, static initializer included) are looked up by
 mangled name in our objects (the TU's own object first, then any object in --obj) and compared
 relocation-masked at the retail address. A TU is "exact" when all its functions are.
@@ -36,6 +36,14 @@ MOVES = [
     # IDirectorSpawnObject's inline destructor is director_spawn_object's COMDAT tail
     ('game/server/bms/cratespewmanager.cpp', 'game/server/bms/coop/director_spawn_object.cpp', 0x636eb0, 0x636f00),
 ]
+# Lane-list TUs now owned by the weapons lanes (COMMON.md 'Lanes'); left out of the metric unless --all.
+MOVED_OUT = {
+    'game/server/bms/bms_mp_statistics.cpp', 'game/server/bms/env_xen_portal.cpp',
+    'game/server/bms/bms_pickup_controller.cpp', 'game/server/bms/misc_marionettist.cpp',
+    'game/server/bms/env_tram_screen.cpp', 'game/server/bms/bms_tracerbullet.cpp',
+    'game/server/bms/func_minefield.cpp', 'game/server/bms/animated_follower.cpp',
+    'game/server/bms/func_bm_tracktrain.cpp', 'game/server/bms/achievementsystem.cpp',
+}
 
 
 # GCC numbers .part/.isra/.constprop clones per TU; the number is not part of the code.
@@ -47,11 +55,14 @@ def main():
     ap.add_argument('--obj', default=os.path.join(TREE, 'game', 'server', 'obj_cbw'))
     ap.add_argument('--list', action='store_true')
     ap.add_argument('--json')
+    ap.add_argument('--all', action='store_true', help='include the MOVED_OUT TUs')
     ap.add_argument('tus', nargs='*')
     a = ap.parse_args()
     d = json.load(open(MANIFEST))
     ff = d['function_fields']
     lane = [l.strip() for l in open(LANE_LIST) if l.strip()]
+    if not a.all:
+        lane = [l for l in lane if l not in MOVED_OUT]
     tus = [t for t in d['tus'] if t['file'] in lane]
     if a.tus:
         tus = [t for t in tus if any(s in t['file'] for s in a.tus)]

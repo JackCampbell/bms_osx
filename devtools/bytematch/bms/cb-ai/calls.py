@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Call/reference skeleton of one function, ours vs retail, aligned with difflib.
 
-usage: calls.py <tu-substr> <mangled-name>
+usage: calls.py <tu-substr|obj.o> <mangled-name> [--diff]
 Lists, in address order, every direct call target, virtual call slot ('vcall+0xNN'), and
 string / global symbol reference of the function in our object (llvm-objdump relocations) and in
 retail server_srv.so (rdis.py annotations), so structural differences show up even when the
 instruction-level diff is misaligned.
 """
+import collections
 import difflib
 import itertools
 import os
@@ -98,9 +99,18 @@ def retail(name):
 
 def main():
     tu, name = sys.argv[1], sys.argv[2]
-    f = cb.select([tu])[0]
-    obj = os.path.join(cb.OBJ, cb.objname(f))
+    if tu.endswith('.o'):
+        obj = tu
+    else:
+        obj = os.path.join(cb.OBJ, cb.objname(cb.select([tu])[0]))
     so, sr = ours(obj, name), retail(name)
+    if '--diff' in sys.argv[3:]:
+        norm = lambda c: c.replace('C1E', 'C2E').replace('D1E', 'D2E').replace('vcall+0x', 'vcall+')
+        a = collections.Counter(norm(x) for x in so)
+        b = collections.Counter(norm(x) for x in sr)
+        print('ours only:  ', dict(a - b))
+        print('retail only:', dict(b - a))
+        return
     for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(a=so, b=sr, autojunk=False).get_opcodes():
         for a, b in itertools.zip_longest(so[i1:i2], sr[j1:j2], fillvalue=''):
             mark = ' ' if tag == 'equal' else '*'
