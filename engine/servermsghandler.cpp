@@ -941,7 +941,13 @@ bool CClientState::ProcessTempEntities( SVC_TempEntities *msg )
 			// Look up the client class, etc.
 	
 			// Match the server classes to the client classes.
-			pServerClass = m_pServerClasses ? &m_pServerClasses[ classID - 1 ] : NULL;
+			if ( !m_pServerClasses )
+			{
+				Warning( "m_pServerClasses is NULL in CClientState::ProcessTempEntities\n" );
+				return true;
+			}
+			pServerClass = &m_pServerClasses[ classID - 1 ];
+#line 945
 
 			if ( !pServerClass )
 			{
@@ -964,7 +970,7 @@ bool CClientState::ProcessTempEntities( SVC_TempEntities *msg )
 		{
 			Assert( ei );
 
-			unsigned int buffer_size = PAD_NUMBER( Bits2Bytes( ei->bits ), 4 );
+			unsigned int buffer_size = Bits2Bytes( ei->bits );
 			bf_read fromBuf( ei->pData, buffer_size );
 		
 			RecvTable_MergeDeltas( pClientClass->m_pRecvTable, &fromBuf, &buffer, &toBuf );

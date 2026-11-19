@@ -586,8 +586,16 @@ void DispInfo_DrawPrimLists( IMatRenderContext *pRenderContext, ERenderDepthMode
 	int nDispGroupsSize = g_DispGroups.Size();
 
 	int nFullbright = g_pMaterialSystemConfig->nFullbright;
-
-
+	bool bDepthOverride = ( DepthMode == DEPTH_MODE_SHADOW || DepthMode == DEPTH_MODE_SSA0 || DepthMode == DEPTH_MODE_GBUFFER_FAST || DepthMode == DEPTH_MODE_GBUFFER_FAST2 );
+	int nLightmapMode;
+	if ( nFullbright != 1 && DepthMode == DEPTH_MODE_NORMAL )
+	{
+		nLightmapMode = 2;
+	}
+	else
+	{
+		nLightmapMode = ( DepthMode == DEPTH_MODE_NORMAL ) ? 1 : 0;
+	}
 
 	for( int iGroup=0; iGroup < nDispGroupsSize; iGroup++ )
 	{
@@ -595,19 +603,24 @@ void DispInfo_DrawPrimLists( IMatRenderContext *pRenderContext, ERenderDepthMode
 		if( pGroup->m_nVisible == 0 )
 			continue;
 
-		if ( DepthMode != DEPTH_MODE_NORMAL )
+		if ( bDepthOverride )
 		{
 			// Select proper override material
 			int nAlphaTest = (int) pGroup->m_pMaterial->IsAlphaTested();
 			int nNoCull = (int) pGroup->m_pMaterial->IsTwoSided();
 			IMaterial *pDepthWriteMaterial;
-			if ( DepthMode == DEPTH_MODE_SHADOW )
+			switch ( DepthMode )
 			{
-				pDepthWriteMaterial = g_pMaterialDepthWrite[nAlphaTest][nNoCull];
-			}
-			else
-			{
+			case DEPTH_MODE_SSA0:
 				pDepthWriteMaterial = g_pMaterialSSAODepthWrite[nAlphaTest][nNoCull];
+				break;
+			case DEPTH_MODE_GBUFFER_FAST:
+			case DEPTH_MODE_GBUFFER_FAST2:
+				pDepthWriteMaterial = g_pMaterialGBufferFast[nAlphaTest][nNoCull];
+				break;
+			default:
+				pDepthWriteMaterial = g_pMaterialDepthWrite[nAlphaTest][nNoCull];
+				break;
 			}
 
 			if ( nAlphaTest == 1 )
@@ -626,6 +639,11 @@ void DispInfo_DrawPrimLists( IMatRenderContext *pRenderContext, ERenderDepthMode
 				static unsigned int alphaRefCache = 0;
 				IMaterialVar *pAlphaRefVar = pDepthWriteMaterial->FindVarFast( "$AlphaTestReference", &alphaRefCache );
 
+				static unsigned int originalTextureTransformCache = 0;
+				IMaterialVar *pOriginalTextureTransformVar = pGroup->m_pMaterial->FindVarFast( "$basetexturetransform", &originalTextureTransformCache );
+				static unsigned int textureTransformCache = 0;
+				IMaterialVar *pTextureTransformVar = pDepthWriteMaterial->FindVarFast( "$basetexturetransform", &textureTransformCache );
+
 				if( pTextureVar && pOriginalTextureVar )
 				{
 					pTextureVar->SetTextureValue( pOriginalTextureVar->GetTextureValue() );
@@ -640,6 +658,11 @@ void DispInfo_DrawPrimLists( IMatRenderContext *pRenderContext, ERenderDepthMode
 				{
 					pAlphaRefVar->SetFloatValue( pOriginalAlphaRefVar->GetFloatValue() );
 				}
+
+				if( pTextureTransformVar && pOriginalTextureTransformVar )
+				{
+					pTextureTransformVar->SetMatrixValue( pOriginalTextureTransformVar->GetMatrixValue() );
+				}
 			}
 
 			pRenderContext->Bind( pDepthWriteMaterial );
@@ -649,12 +672,9 @@ void DispInfo_DrawPrimLists( IMatRenderContext *pRenderContext, ERenderDepthMode
 			pRenderContext->Bind( pGroup->m_pMaterial );
 		}
 
-		if( nFullbright != 1 && DepthMode == DEPTH_MODE_NORMAL )
+		switch ( nLightmapMode )
 		{
-			pRenderContext->BindLightmapPage( pGroup->m_LightmapPageID );
-		}
-		else
-		{
+		case 1:
 			// If this code gets removed again, I'm chopping fingers off!
 			if( pGroup->m_pMaterial->GetPropertyFlag( MATERIAL_PROPERTY_NEEDS_BUMPED_LIGHTMAPS ) )
 			{
@@ -664,6 +684,10 @@ void DispInfo_DrawPrimLists( IMatRenderContext *pRenderContext, ERenderDepthMode
 			{
 				pRenderContext->BindLightmapPage( MATERIAL_SYSTEM_LIGHTMAP_PAGE_WHITE );
 			}
+			break;
+		case 2:
+			pRenderContext->BindLightmapPage( pGroup->m_LightmapPageID );
+			break;
 		}
 
 		int nMeshesSize = pGroup->m_Meshes.Size();
@@ -673,6 +697,10 @@ void DispInfo_DrawPrimLists( IMatRenderContext *pRenderContext, ERenderDepthMode
 			CGroupMesh *pMesh = pGroup->m_Meshes[iMesh];
 			if( pMesh->m_nVisible == 0 )
 				continue;
+
+			char buf[32];
+			V_sprintf_safe( buf, "DrawMesh (%d)", iMesh );
+			PIXEVENT( pRenderContext, buf );
 
 			if ( disp_dynamic.GetInt() )
 			{
@@ -691,6 +719,7 @@ void DispInfo_DrawPrimLists( IMatRenderContext *pRenderContext, ERenderDepthMode
 	}
 #endif
 }
+#line 680
 
 //-----------------------------------------------------------------------------
 // Purpose:
@@ -831,7 +860,7 @@ inline void DispInfo_DrawDecalMeshList( IMatRenderContext *pRenderContext, Decal
 void DispInfo_DrawDecalsGroup( IMatRenderContext *pRenderContext, int iGroup, int iTreeType )
 {
 #ifndef SWDS
-
+	VPROF( __FUNCTION__ );
 
 	DecalMeshList_t		meshList;
 	CMeshBuilder		meshBuilder;

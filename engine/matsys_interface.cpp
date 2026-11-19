@@ -793,6 +793,16 @@ void InitMaterialSystemConfig( bool bInEditMode )
 		 !CommandLine()->FindParm( "-autoconfig" ) &&
 		 !CommandLine()->FindParm( "-dxlevel" ))
 	{
+		ConVarRef mat_autoconfigtriggered( "mat_autoconfigtriggered" );
+		if ( mat_autoconfigtriggered.IsValid() )
+		{
+			mat_autoconfigtriggered.SetValue( 0 );
+		}
+		else
+		{
+			Warning( "The 'mat_autoconfigtriggered' console variable was not recognized during the initialization stage\n" );
+		}
+#line 796
 		// the stored configuration looks like it will be valid, load it in
 		ReadMaterialSystemConfigFromRegistry( config );
 	}

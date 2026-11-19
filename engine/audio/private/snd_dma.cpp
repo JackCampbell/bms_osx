@@ -1520,6 +1520,28 @@ channel_t *SND_PickStaticChannel(int soundsource, CSfxTable *pSfx)
 	return ch;
 }
 
+bool S_IsMusic( channel_t *pChannel );
+
+channel_t *S_FindChannelForSong( const char *pSongName )
+{
+	CChannelList list;
+	g_ActiveChannels.GetActiveChannels( list );
+	for ( int i = 0; i < list.Count(); i++ )
+	{
+		channel_t *pChannel = list.GetChannel( i );
+		if ( !S_IsMusic( pChannel ) )
+			continue;
+		if ( pChannel->flags.bdry && pChannel->sfx && !Q_strcmp( pChannel->sfx->getname(), pSongName ) )
+		{
+			DevMsg( 2, "Found existing channel with song %s\n", pSongName );
+			return pChannel;
+		}
+	}
+	DevMsg( 2, "Did not find channel matching existing song %s\n", pSongName );
+	return NULL;
+}
+#line 1522
+
 
 void S_SpatializeChannel( int pVolume[CCHANVOLUMES/2], int master_vol, const Vector *psourceDir, float gain, float mono )
 {
@@ -1631,6 +1653,9 @@ void S_RestartSong( const musicsave_t *song )
 	CSfxTable *pSound = S_PrecacheSound( song->songname );
 	if ( pSound )
 	{
+		channel_t *pChannel = S_FindChannelForSong( song->songname );
+		if ( !pChannel )
+		{
 		StartSoundParams_t params;
 		params.staticsound = true;
 		params.soundsource = SOUND_FROM_WORLD;
@@ -1663,12 +1688,19 @@ void S_RestartSong( const musicsave_t *song )
 					continue;
 				}
 
-				ch->pMixer->SetPositionFromSaved( song->sampleposition );
+				pChannel = ch;
 				break;
 			}
 		}
+		}
+
+		if ( pChannel && pChannel->pMixer )
+		{
+			pChannel->pMixer->SetPositionFromSaved( song->sampleposition );
+		}
 	}
 }
+#line 1672
 
 soundlevel_t SND_GetSndlvl ( channel_t *pchannel );
 
@@ -6325,7 +6357,7 @@ void S_Update( const AudioState_t *pAudioState )
 	S_Update_( g_EstFrameTime + snd_mixahead.GetFloat() );
 }
 
-CON_COMMAND( snd_dumpclientsounds, "Dump sounds to VXConsole" )
+void S_DumpClientSounds( )
 {
 	con_nprint_t np;
 	np.time_to_live = 2.0f;
@@ -6368,6 +6400,74 @@ CON_COMMAND( snd_dumpclientsounds, "Dump sounds to VXConsole" )
 		total++;
 	}
 }
+CON_COMMAND( snd_dumpclientsounds, "Dump sounds to VXConsole" )
+{
+	S_DumpClientSounds();
+}
+
+static int nShowDynamicChannelMax = 0;
+static int nShowStaticChannelMax = 0;
+
+void DEBUG_ShowChannelCount( void )
+{
+	if (snd_show_channel_count.GetInt() == 0)
+		return;
+
+	CChannelList list;
+	g_ActiveChannels.GetActiveChannels( list );
+	int nStaticNum = 0;
+	int nDynamicNum = 0;
+
+	for ( int i = 0; i < list.Count(); i++ )
+	{
+		int ch_idx = list.GetChannelIndex(i);
+		if( ch_idx < MAX_DYNAMIC_CHANNELS )
+		{
+			nDynamicNum++;
+		}
+		else
+		{
+			nStaticNum++;
+		}
+	}
+	if( nDynamicNum >  nShowDynamicChannelMax )
+	{
+		nShowDynamicChannelMax = nDynamicNum;
+	}
+	if( nStaticNum >  nShowStaticChannelMax )
+	{
+		nShowStaticChannelMax = nStaticNum;
+	}
+
+	int r, g, b, a;
+	r = g = b = 200;
+	a = 255;
+	if( nStaticNum > MAX_CHANNELS - MAX_DYNAMIC_CHANNELS - 10 )
+	{
+		r = 255;
+	}
+	char chanStr[128];
+	sprintf( chanStr, "STATIC CHANNEL COUNT: %i : %i", nStaticNum, nShowStaticChannelMax );
+	CDebugOverlay::AddScreenTextOverlay( 0.01, 0.4, 0.01, r, g, b, a, chanStr );
+
+	if( nDynamicNum > MAX_DYNAMIC_CHANNELS - 10 )
+	{
+		r = 255;
+	}
+	else
+	{
+		r = 200;
+	}
+
+	sprintf( chanStr, "DYNAMIC CHANNEL COUNT: %i : %i", nDynamicNum, nShowDynamicChannelMax );
+	CDebugOverlay::AddScreenTextOverlay( 0.01, 0.45, 0.01, r, g, b, a, chanStr );
+
+	if( nStaticNum >= MAX_CHANNELS - MAX_DYNAMIC_CHANNELS || nDynamicNum >= MAX_DYNAMIC_CHANNELS )
+	{
+		S_DumpClientSounds();
+	}
+}
+#line 6371
 
 //-----------------------------------------------------------------------------
 // Set g_soundtime to number of full samples that have been transfered out to hardware
@@ -6539,6 +6639,8 @@ void S_Update_Guts( float mixAheadTime )
 
 		MXR_UpdateAllDuckerVolumes();
 
+		DEBUG_ShowChannelCount();
+#line 6542
 		DEBUG_StopSoundMeasure( 2, 0 );
 	}
 
