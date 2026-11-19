@@ -35,6 +35,13 @@ Patches in this directory are applied as an uncommitted overlay by
   `CSquadManagerSystem::FrameUpdatePostEntityThink` (this lane, exact with the patch; it doesn't link without it).
   Ours is 144/144 bytes: only the inner loop's exit compare has its operands swapped (retail `cmp 0x48(%edi), %esi;
   jge`); `Count() > i`, `FOR_EACH_VEC` and indexing twice all give the same. Applies to bms-server-r2 92020e9f.
+- `cb-ai-util-entityplacementtest-decl.patch` (`game/shared/util_shared.h`): declares Crowbar's
+  `bool UTIL_EntityPlacementTest( CBaseEntity *, const Vector &vOrigin, Vector &outPos, bool bDropToGround,
+  unsigned int mask, ITraceFilter *pFilter, float flZTolerance )` (retail 0x3e0000, 2,415 bytes, in
+  `util_shared.cpp` after `UTIL_DropToGround`; the CS/DOD gamerules `EntityPlacementTest` with a mask, filter and
+  Z tolerance). `CBlackMesaDirector::GenerateSpawnLocation` calls it as `( pEntity, spot, vecOrigin, false,
+  MASK_NPCSOLID, NULL, 0.03125f )`. Only the declaration: the definition is still unwritten in `util_shared.cpp`
+  (link blocker for server.so until it is). Applies to bms-server-r2 92020e9f.
 - `cb-ai-debugoverlay-screentextline.patch` (`game/shared/debugoverlay_shared.h`): declares Black Mesa's
   `NDebugOverlay::ScreenTextLine( float x, float y, int line, const char *, int r, int g, int b, int a,
   float duration )` (retail `_ZN13NDebugOverlay14ScreenTextLineEffiPKciiiif`, 119 bytes). Its body calls
@@ -200,6 +207,14 @@ Return types of Black Mesa's brand-new virtuals were read from retail bodies; un
 - The Nihilanth embeds `CAttackComponentPsychokinesis` at +0x1a758 (0x50 bytes, `attackcomponent_psychokinesis.h`).
   That header also declares `IPsychokinesisEventListener` (slots 2/3: lifted/launched, `( CBaseEntity *, bool bSummoned )`;
   names guessed) for the listener entities.
+
+## bms-cb-weapons3 (bm_nav_area.h)
+
+- `cb-ai-cb-weapons3-navarea-haspotentiallyvisibleactors.patch`: a non-virtual inline
+  `bool HasPotentiallyVisibleActors( void ) const { return m_potentiallyVisibleActor[ 0 ].Count() > 0; }`
+  (name is a guess). `CBlackMesaDirector::GenerateSpawnLocation` skips candidate areas whose
+  `m_potentiallyVisibleActor[0]` count (+0x180, offsetof-checked) is above zero; retail reads the count directly,
+  so it can't be `CNavArea`'s virtual `IsPotentiallyVisibleToTeam`. Applies to bms-cb-weapons3 1644e09f.
 
 ## bms-cb-weapons2 (prop_physics_psychokinesis.cpp, prop_bonemerge.cpp)
 
