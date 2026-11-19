@@ -505,7 +505,7 @@ public:
 		if ( iActivity != ACT_GAUSS_SPINCYCLE && iActivity != ACT_GAUSS_SPINCYCLE_NOAMMO )
 		{
 			m_flChargeLevel = Approach( 0.0f, m_flChargeLevel, gpGlobals->frametime );
-			m_flCoilVelocity = Approach( 0.0f, m_flCoilVelocity, gpGlobals->frametime * 0.65f * ( sk_weapon_tau_max_coil_speed.GetFloat() / sk_weapon_tau_full_charge_time.GetFloat() ) );
+			m_flCoilVelocity = Approach( 0.0f, m_flCoilVelocity, ( sk_weapon_tau_max_coil_speed.GetFloat() / sk_weapon_tau_full_charge_time.GetFloat() ) * 0.65f * gpGlobals->frametime );
 		}
 		else
 		{
