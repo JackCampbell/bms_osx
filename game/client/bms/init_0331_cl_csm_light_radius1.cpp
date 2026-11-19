@@ -8,6 +8,7 @@
 //===============================================================================
 #include "cbase.h"
 #include "csm_parallel_split.h"
+#include "c_env_cascade_light.h"
 
 // NOTE: This has to be the last file included!
 #include "tier0/memdbgon.h"
@@ -420,18 +421,47 @@ void CCSMParallelSplit::CalculateShadowFrustaParallelSplits(
 	
 	// Compute scene frustum cornerpoints at the max. shadow distance, which is used to compute the max. actual shadow distance used for smoothly transitioning to unshadowed based off distance.
 	Vector vWorldFrustumVertsAtMaxShadowDist[CCSMFrustumDefinition::NUM_FRUSTUM_VERTS];
-	float flMaxSubfrustumDiagonalLength = ComputeFarPlaneCameraRelativePoints( vWorldFrustumVertsAtMaxShadowDist, flSceneZNear, flSplitPlaneDistances[nMaxCascadeSize - 1], sceneFrustum );
-	if ( IsGameConsole() || ( nCSMQualityLevel <= CSMQUALITY_LOW ) )
+	float flMaxSubfrustumDiagonalLength;
+	if ( m_lightState.m_bStaticCascade )
 	{
-		// 7LS - check with RichG - this seems to give the appropriate length calc for using radial distance fade in the PS as opposed to the one below
-		// RG - Yup, this is correct.
-		flOutActualMaxShadowDist = flMaxSubfrustumDiagonalLength / 1.42f; // sqrt(2) - account for dist from center to corner of square texture
+		// Black Mesa: the static cascade covers the scene bounds instead of the view frustum.
+		Vector vMaxs = m_lightState.m_vecStaticBoundsMax;
+		Vector vMins = m_lightState.m_vecStaticBoundsMin;
+		Vector vBoundsVerts[CCSMFrustumDefinition::NUM_FRUSTUM_VERTS] =
+		{
+			Vector( vMins.x, vMins.y, vMins.z ),
+			Vector( vMaxs.x, vMins.y, vMins.z ),
+			Vector( vMins.x, vMaxs.y, vMins.z ),
+			Vector( vMaxs.x, vMaxs.y, vMins.z ),
+			Vector( vMins.x, vMins.y, vMaxs.z ),
+			Vector( vMaxs.x, vMins.y, vMaxs.z ),
+			Vector( vMins.x, vMaxs.y, vMaxs.z ),
+			Vector( vMaxs.x, vMaxs.y, vMaxs.z ),
+		};
+		VMatrix matWorldToView( sceneFrustum.GetView() );
+		for ( uint i = 0; i < CCSMFrustumDefinition::NUM_FRUSTUM_VERTS; ++i )
+		{
+			vWorldFrustumVertsAtMaxShadowDist[i] = vBoundsVerts[i];
+		}
+
+		flMaxSubfrustumDiagonalLength = C_CascadeLight::Get()->m_bBoundsReady ? vMaxs.DistTo( vMins ) : 1.0f;
+		flOutActualMaxShadowDist = flMaxSubfrustumDiagonalLength;
 	}
 	else
 	{
-		flOutActualMaxShadowDist = flMaxSubfrustumDiagonalLength * 1.42f; // sqrt(2) - account for dist from center to corner of square texture
+		flMaxSubfrustumDiagonalLength = ComputeFarPlaneCameraRelativePoints( vWorldFrustumVertsAtMaxShadowDist, flSceneZNear, flSplitPlaneDistances[nMaxCascadeSize - 1], sceneFrustum );
+		if ( IsGameConsole() || ( nCSMQualityLevel <= CSMQUALITY_LOW ) )
+		{
+			// 7LS - check with RichG - this seems to give the appropriate length calc for using radial distance fade in the PS as opposed to the one below
+			// RG - Yup, this is correct.
+			flOutActualMaxShadowDist = flMaxSubfrustumDiagonalLength / 1.42f; // sqrt(2) - account for dist from center to corner of square texture
+		}
+		else
+		{
+			flOutActualMaxShadowDist = flMaxSubfrustumDiagonalLength * 1.42f; // sqrt(2) - account for dist from center to corner of square texture
+		}
+		ComputeFarPlaneCameraRelativePoints( vWorldFrustumVertsAtMaxShadowDist, flSceneZNear, flOutActualMaxShadowDist, sceneFrustum );
 	}
-	ComputeFarPlaneCameraRelativePoints( vWorldFrustumVertsAtMaxShadowDist, flSceneZNear, flOutActualMaxShadowDist, sceneFrustum );
 			
 	// flMaxDistanceBetweenAnyCasterAndReceiver is only needed to capture all potential invisible shadow casters.
 	// We don't have the scene's bounds so there's a big fudge factor here to account for large terrains and low sun angles.
@@ -500,7 +530,17 @@ void CCSMParallelSplit::CalculateShadowFrustaParallelSplits(
 
 		// 0=[left,bottom],1=[right,bottom],2=[left,top],3=[right,top]
 		Vector vSubfrustumWorldPoints[ NUM_WORLD_FOCUS_POINTS ];
-		ComputeFarPlaneCameraRelativePoints( vSubfrustumWorldPoints, flSceneSplitZNear, flSceneSplitZFar, sceneFrustum );
+		if ( !m_lightState.m_bStaticCascade )
+		{
+			ComputeFarPlaneCameraRelativePoints( vSubfrustumWorldPoints, flSceneSplitZNear, flSceneSplitZFar, sceneFrustum );
+		}
+		else
+		{
+			for ( uint i = 0; i < NUM_WORLD_FOCUS_POINTS; ++i )
+			{
+				vSubfrustumWorldPoints[i] = vWorldFrustumVertsAtMaxShadowDist[i];
+			}
+		}
 					
 		// Determine bounds of orthographic projection of this subfrustum's cornerpoints.
 		Vector shadowFocusRegionVerts[NUM_WORLD_FOCUS_POINTS];
@@ -556,7 +596,19 @@ void CCSMParallelSplit::CalculateShadowFrustaParallelSplits(
 		
 		// 0=[left,bottom],1=[right,bottom],2=[left,top],3=[right,top]
 		Vector vSubfrustumWorldPoints[ NUM_WORLD_FOCUS_POINTS ];
-		float flSubfrustumDiagonalLength = ComputeFarPlaneCameraRelativePoints( vSubfrustumWorldPoints, flSceneSplitZNear, flSceneSplitZFar, sceneFrustum );
+		float flSubfrustumDiagonalLength;
+		if ( !m_lightState.m_bStaticCascade )
+		{
+			flSubfrustumDiagonalLength = ComputeFarPlaneCameraRelativePoints( vSubfrustumWorldPoints, flSceneSplitZNear, flSceneSplitZFar, sceneFrustum );
+		}
+		else
+		{
+			for ( uint i = 0; i < NUM_WORLD_FOCUS_POINTS; ++i )
+			{
+				vSubfrustumWorldPoints[i] = vWorldFrustumVertsAtMaxShadowDist[i];
+			}
+			flSubfrustumDiagonalLength = flMaxSubfrustumDiagonalLength;
+		}
 		
 		flSubfrustumDiagonalLength = ceil( flSubfrustumDiagonalLength * 100.0f ) / 100.0f;
 				
@@ -707,8 +759,11 @@ void CCSMParallelSplit::CalculateShadowFrustaParallelSplits(
 	const uint nNumCullingInclusionPlanes = ComputeCullingVolumePlanes( cullingInclusionPlanes, vDirToLight, sceneFrustum, flMaxDistanceBetweenAnyCasterAndReceiver );
 	
 	// Phase 2 - create output frustum, matrices, and culling volumes.
-	for ( uint nCascadeIndex = 0; nCascadeIndex < nOutCascadeSize; ++nCascadeIndex )
+	for ( int nCascadeIndex = 0; nCascadeIndex < (int)nOutCascadeSize; ++nCascadeIndex )
 	{
+		if ( nOnlyCascade >= 0 && nOnlyCascade != nCascadeIndex )
+			continue;
+
 		CascadeParams_t &params = cascadeParams[nCascadeIndex];
 
 		// Build this cascade's output frustum.
@@ -753,7 +808,7 @@ void CCSMParallelSplit::CalculateShadowFrustaParallelSplits(
 			pOutVolumeCullers[nCascadeIndex].SetExclusionFrustumPlanes( &exclusionFrustumPlanes[nCascadeIndex - 1][0] );
 		}
 				
-		if ( nNumCullingInclusionPlanes )
+		if ( nNumCullingInclusionPlanes && !m_lightState.m_bStaticCascade )
 		{
 			pOutVolumeCullers[nCascadeIndex].SetInclusionVolumePlanes( cullingInclusionPlanes, nNumCullingInclusionPlanes );
 		}
