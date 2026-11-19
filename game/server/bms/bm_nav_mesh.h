@@ -25,8 +25,10 @@ public:
 
 	void CollectPlayerBaseAreas( CUtlVector< CBlackMesaNavArea * > &areas ) const;
 
+	CBlackMesaNavArea *GetAttributeArea( void ) const { return m_attributeArea; }
+
 private:
-	int m_nUpdateIndex;
+	CBlackMesaNavArea *m_attributeArea;		// area under the cursor while showing game attributes
 };
 
 inline CBlackMesaNavMesh *BlackMesaNavMesh( void )

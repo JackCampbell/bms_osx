@@ -8,6 +8,7 @@
 #include "bm_mp_gamerules.h"
 #include "bm_mp_coop_gamerules.h"
 #include "bms_player.h"
+#include "bms_shareddefs.h"
 #include "bms_dm_entityfilter.h"
 #include "voice_gamemgr.h"
 #include "team.h"
@@ -467,9 +468,9 @@ int CBM_MP_GameRules::IsEntityASpawnpoint( CBaseEntity *pEntity, bool &bIsSpawnp
 	return -1;
 }
 
-int CBM_MP_GameRules::GetOverrideBodyGroups( const char *pszCharacter, int iTeam ) const
+CCopyableUtlVector< SBodygroupOverride > CBM_MP_GameRules::GetOverrideBodyGroups( const char *pszCharacter, int iTeam ) const
 {
-	return 0;
+	return CCopyableUtlVector< SBodygroupOverride >();
 }
 
 void CBM_MP_GameRules::State_Transition( EBM_MP_GameRulesStates newState )
@@ -530,6 +531,12 @@ IMPLEMENT_NETWORKCLASS_ALIASED( BM_MP_GameRulesProxy, DT_BM_MP_GameRulesProxy )
 
 LINK_ENTITY_TO_CLASS( blackmesa_mp_gamerules, CBM_MP_GameRulesProxy );
 
+void CBM_MP_GameRulesProxy::Activate( void )
+{
+	BlackMesaMPGameRules()->Activate();
+	BaseClass::Activate();
+}
+
 BEGIN_SEND_TABLE( CBM_MP_GameRulesProxy, DT_BM_MP_GameRulesProxy )
 	SendPropDataTable( "blackmesa_mp_gamerules_data", 0, &REFERENCE_SEND_TABLE( DT_BM_MP_GameRules ), SendProxy_BM_MP_GameRules ),
 END_SEND_TABLE()
@@ -547,6 +554,28 @@ void OnFragLimitCvarChanged( IConVar *pConVar, const char *pszOldValue, float fl
 
 bool CBM_MP_GameRules::ArePlayersInSpawnPointPVS( CBaseEntity *pSpot )
 {
+	CBaseEntity *pEnt = NULL;
+	while ( ( pEnt = UTIL_EntitiesInPVS( pSpot, pEnt ) ) != NULL )
+	{
+		if ( !pEnt->IsPlayer() )
+			continue;
+
+		CBasePlayer *pPlayer = ToBasePlayer( pEnt );
+		if ( !pPlayer )
+			continue;
+
+		QAngle angEye = pPlayer->EyeAngles();
+		Vector vecForward;
+		AngleVectors( angEye, &vecForward );
+
+		Vector vecToSpot = pSpot->GetAbsOrigin() - pPlayer->GetAbsOrigin();
+		VectorNormalize( vecToSpot );
+		VectorNormalize( vecForward );
+
+		if ( DotProduct( vecToSpot, vecForward ) <= 0.0f )
+			return true;
+	}
+
 	return false;
 }
 
@@ -584,7 +613,10 @@ void CBM_MP_GameRules::ClearReconnectionInformation( void )
 
 void CBM_MP_GameRules::LevelShutdownPostEntity( void )
 {
-	BaseClass::LevelShutdownPostEntity();
+	for ( int i = 0; i < BM_MP_SPAWNPOINT_LISTS; i++ )
+	{
+		m_SpawnPoints[i].PurgeAndDeleteElements();
+	}
 }
 
 CBM_MP_GameRules::~CBM_MP_GameRules()
@@ -717,7 +749,7 @@ CBM_MP_GameRules::CBM_MP_GameRules()
 	m_pCurrentState = NULL;
 	m_bFragLimitOverridden = false;
 	m_nLastTimeAnnouncement = 0;
-	m_pLastSpawnPoint = NULL;
+	m_pSpawningPlayer = NULL;
 	m_bDropCanistersOnDeath = true;
 	m_nPointsPerFrag = 1;
 

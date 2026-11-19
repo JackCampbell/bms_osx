@@ -536,18 +536,22 @@ Activity CBlackMesaPlayerAnimState::TranslateActivity( Activity actDesired )
 {
 	CBaseCombatWeapon *pWeapon = GetBasePlayer() ? GetBasePlayer()->GetActiveWeapon() : NULL;
 	if ( pWeapon )
-		return pWeapon->ActivityOverride( actDesired, NULL );
-
-	switch ( actDesired )
 	{
-	case ACT_MP_STAND_IDLE:	actDesired = ACT_BMMP_IDLE; break;
-	case ACT_MP_CROUCH_IDLE: actDesired = ACT_BMMP_CROUCH_IDLE; break;
-	case ACT_MP_RUN:		actDesired = ACT_BMMP_RUN; break;
-	case ACT_MP_CROUCHWALK:	actDesired = ACT_BMMP_WALK_CROUCH; break;
-	case ACT_MP_JUMP_START:	actDesired = ACT_BMMP_JUMP_START; break;
-	case ACT_MP_JUMP_FLOAT:	actDesired = ACT_BMMP_JUMP_FLOAT; break;
-	case ACT_MP_JUMP_LAND:	actDesired = ACT_BMMP_JUMP_LAND_NOWEAPON; break;
-	case ACT_MP_SWIM:		actDesired = ACT_BMMP_SWIM; break;
+		actDesired = pWeapon->ActivityOverride( actDesired, NULL );
+	}
+	else
+	{
+		switch ( actDesired )
+		{
+		case ACT_MP_STAND_IDLE:	actDesired = ACT_BMMP_IDLE; break;
+		case ACT_MP_CROUCH_IDLE: actDesired = ACT_BMMP_CROUCH_IDLE; break;
+		case ACT_MP_RUN:		actDesired = ACT_BMMP_RUN; break;
+		case ACT_MP_CROUCHWALK:	actDesired = ACT_BMMP_WALK_CROUCH; break;
+		case ACT_MP_JUMP_START:	actDesired = ACT_BMMP_JUMP_START; break;
+		case ACT_MP_JUMP_FLOAT:	actDesired = ACT_BMMP_JUMP_FLOAT; break;
+		case ACT_MP_JUMP_LAND:	actDesired = ACT_BMMP_JUMP_LAND_NOWEAPON; break;
+		case ACT_MP_SWIM:		actDesired = ACT_BMMP_SWIM; break;
+		}
 	}
 
 	return actDesired;
@@ -860,10 +864,17 @@ void CBlackMesaPlayerAnimState::AddVCDSequenceToGestureSlot( int iGestureSlot, i
 //-----------------------------------------------------------------------------
 bool CBlackMesaPlayerAnimState::HandleJumping( Activity &idealActivity )
 {
-	if ( !( GetBasePlayer()->GetFlags() & FL_ONGROUND ) && !m_bJumping )
+	if ( !( GetBasePlayer()->GetFlags() & FL_ONGROUND ) )
 	{
-		m_bJumping = true;
-		m_flJumpStartTime = gpGlobals->curtime;
+		if ( !m_bJumping )
+		{
+			m_bJumping = true;
+			m_flJumpStartTime = gpGlobals->curtime;
+		}
+	}
+	else if ( !m_bJumping )
+	{
+		return false;
 	}
 
 	if ( m_bJumping )
@@ -901,15 +912,16 @@ bool CBlackMesaPlayerAnimState::HandleJumping( Activity &idealActivity )
 		if ( !m_PoseParameterData.m_bHasJumpGestures )
 		{
 			idealActivity = ACT_MP_JUMP;
+			return true;
 		}
-		else if ( gpGlobals->curtime - m_flJumpStartTime > 0.5f )
+
+		if ( gpGlobals->curtime - m_flJumpStartTime > 0.5f )
 		{
 			idealActivity = ACT_MP_JUMP_FLOAT;
+			return true;
 		}
-		else
-		{
-			idealActivity = ACT_MP_JUMP_START;
-		}
+
+		idealActivity = ACT_MP_JUMP_START;
 		return true;
 	}
 	else
@@ -1121,6 +1133,8 @@ float CBlackMesaPlayerAnimState::CalcMovementPlaybackRate( bool *bIsMoving )
 			flReturn = flSpeed / flGroundSpeed;
 			flReturn = clamp( flReturn, movement_anim_playback_minrate.GetFloat(), 10.0f );
 		}
+
+		*bIsMoving = true;
 	}
 
 	return flReturn;
@@ -1262,16 +1276,16 @@ bool CBlackMesaPlayerAnimState::SetupPoseParameters( CStudioHdr *pStudioHdr )
 		return true;
 	}
 
-	if ( m_PoseParameterData.m_iAimPitch != -1 && m_PoseParameterData.m_iMoveYaw != -1 && m_PoseParameterData.m_iBodyYaw != -1 )
+	if ( m_PoseParameterData.m_iAimPitch == -1 || m_PoseParameterData.m_iMoveYaw == -1 || m_PoseParameterData.m_iBodyYaw == -1 )
 	{
 		m_PoseParameterData.m_bHasJumpGestures = false;
-		m_PoseParameterData.m_iAnimType = BM_ANIMTYPE_LEGACY;
-		return true;
+		m_PoseParameterData.m_iAnimType = BM_ANIMTYPE_NONE;
+		return false;
 	}
 
 	m_PoseParameterData.m_bHasJumpGestures = false;
-	m_PoseParameterData.m_iAnimType = BM_ANIMTYPE_NONE;
-	return false;
+	m_PoseParameterData.m_iAnimType = BM_ANIMTYPE_LEGACY;
+	return true;
 }
 
 float SnapYawTo( float flValue )
@@ -1425,7 +1439,14 @@ void CBlackMesaPlayerAnimState::ComputePoseParam_AimPitch( CStudioHdr *pStudioHd
 	float flAimPitch = m_flEyePitch;
 
 	// Set the aim pitch pose parameter and save.
-	GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iAimPitch, ( m_PoseParameterData.m_iAnimType == BM_ANIMTYPE_9WAY ) ? -flAimPitch : flAimPitch );
+	if ( m_PoseParameterData.m_iAnimType == BM_ANIMTYPE_9WAY )
+	{
+		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iAimPitch, -flAimPitch );
+	}
+	else
+	{
+		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iAimPitch, flAimPitch );
+	}
 	m_DebugAnimData.m_flAimPitch = flAimPitch;
 }
 

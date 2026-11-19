@@ -12,7 +12,7 @@ static_assert( sizeof( CBM_MP_GameRules ) == 0x144, "CBM_MP_GameRules" );
 static_assert( sizeof( CBM_MP_Teamplay_GameRules ) == 0x164, "CBM_MP_Teamplay_GameRules" );
 static_assert( sizeof( CBM_MP_Coop_GameRules ) == 0x148, "CBM_MP_Coop_GameRules" );
 static_assert( sizeof( CBM_MP_GameRules::playerPlacementScore_t ) == 16, "placement" );
-static_assert( sizeof( CUtlMap< int, TeamColors_t, unsigned short >::Node_t ) == 24, "team colours node" );
+static_assert( sizeof( CUtlMap< int, CBMTeamColors, unsigned short >::Node_t ) == 24, "team colours node" );
 static_assert( sizeof( CUtlMap< uint64, PlayerReconnectionInfo, unsigned short >::Node_t ) == 16, "reconnect node" );
 
 struct StateProbe : public CBM_GameRulesStateWarmup
@@ -34,7 +34,7 @@ struct RulesProbe : public CBM_MP_Coop_GameRules
 		CHECK( RulesProbe, m_pCurrentState, 0x88 ); CHECK( RulesProbe, m_PreservedEntities, 0x8c );
 		CHECK( RulesProbe, m_ReconnectionInfo, 0xa4 ); CHECK( RulesProbe, m_SpawnPoints, 0xc0 );
 		CHECK( RulesProbe, m_bFragLimitOverridden, 0x130 ); CHECK( RulesProbe, m_nLastTimeAnnouncement, 0x134 );
-		CHECK( RulesProbe, m_pLastSpawnPoint, 0x138 ); CHECK( RulesProbe, m_bDropCanistersOnDeath, 0x13c );
+		CHECK( RulesProbe, m_pSpawningPlayer, 0x138 ); CHECK( RulesProbe, m_bDropCanistersOnDeath, 0x13c );
 		CHECK( RulesProbe, m_nPointsPerFrag, 0x140 ); CHECK( RulesProbe, m_pDirector, 0x144 );
 	}
 };

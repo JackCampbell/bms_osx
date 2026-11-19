@@ -80,7 +80,7 @@ public:
 	virtual ~CNewLightDir();
 
 	virtual int ShouldTransmit( const CCheckTransmitInfo *pInfo );
-	virtual int UpdateTransmitState();
+	virtual int UpdateTransmitState() { return SetTransmitState( FL_EDICT_ALWAYS ); }
 	virtual void Spawn();
 	virtual bool KeyValue( const char *szKeyName, const char *szValue );
 
@@ -143,7 +143,7 @@ public:
 	virtual ~CNewLightPoint();
 
 	virtual void OnNewLightSelectedFromPicker();
-	virtual int UpdateTransmitState();
+	virtual int UpdateTransmitState() { return SetTransmitState( FL_EDICT_ALWAYS ); }
 	virtual void Spawn();
 	virtual bool KeyValue( const char *szKeyName, const char *szValue );
 	virtual void OnRestore();
@@ -248,7 +248,7 @@ public:
 	virtual ~CNewLightSpot();
 
 	virtual void OnNewLightSelectedFromPicker();
-	virtual int UpdateTransmitState();
+	virtual int UpdateTransmitState() { return SetTransmitState( FL_EDICT_ALWAYS ); }
 	virtual void Spawn();
 	virtual bool KeyValue( const char *szKeyName, const char *szValue );
 	virtual void OnRestore();
@@ -321,8 +321,12 @@ public:
 
 	CGodRaysSettings();
 
-	virtual int UpdateTransmitState();
-	virtual void Spawn();
+	virtual int UpdateTransmitState() { return SetTransmitState( FL_EDICT_DONTSEND ); }
+	virtual void Spawn()
+	{
+		BaseClass::Spawn();
+		SetSolid( SOLID_NONE );
+	}
 	virtual bool KeyValue( const char *szKeyName, const char *szValue );
 
 	void InputApplySettings( inputdata_t &inputdata );
@@ -344,8 +348,12 @@ public:
 
 	CNewLightsSettings();
 
-	virtual int UpdateTransmitState();
-	virtual void Spawn();
+	virtual int UpdateTransmitState() { return SetTransmitState( FL_EDICT_DONTSEND ); }
+	virtual void Spawn()
+	{
+		BaseClass::Spawn();
+		SetSolid( SOLID_NONE );
+	}
 	virtual bool KeyValue( const char *szKeyName, const char *szValue );
 
 	void InputApplySettings( inputdata_t &inputdata );
@@ -369,8 +377,12 @@ public:
 
 	CNewLightsSpawner();
 
-	virtual int UpdateTransmitState();
-	virtual void Spawn();
+	virtual int UpdateTransmitState() { return SetTransmitState( FL_EDICT_CHANGED ); }
+	virtual void Spawn()
+	{
+		BaseClass::Spawn();
+		SetSolid( SOLID_NONE );
+	}
 
 	CNetworkVar( int, m_nLightType );	// 0x368
 	CNetworkVar( int, m_nNumLights );	// 0x36c
