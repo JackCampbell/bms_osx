@@ -429,3 +429,14 @@ before acting; links >= 625 are static-library members and not listed.
   0x708930 `CViewRender::UpdateDeferredShadowDepthTexture(ITexture*, ITexture*, CViewSetup const&, bool x8)`,
   0x708c40 `CViewRender::UpdateDepthTexture`; 0x7083b0/0x708c40 take two trailing bools.
 - **symbols:** 0x4c1fb0 is `C_BaseEntity::Teleport(Vector const*, QAngle const*, Vector const*)` (map: `UnknownVirtual215`, taken from our old stub); byte-exact from this lane's dae9c836.
+
+## Session 14 (6f9e7482)
+
+- Symbols lane: C_BaseEntity's vtable slots 206-208 are IsCombatItem, IsBaseTrain, IsDetonator (bms-ccl-shared's slot 208
+  request, landed in 6f9e7482); the client map still labels one of them `C_BaseEntity::UnknownVirtual206`.
+  Also: 0x4a3800 is `C_BaseAnimating::GetBaseMap`, 0x4a3820 `DataMapInit<C_BaseAnimating>`, 0x4a3900/0x4a3a50/0x4a3a90/0x4a3b30
+  `C_BaseAnimating::Start/SetMdlDetailFxTransform/Copy/ClearMdlDetailFx`, 0x6fdf70 `BuildEngineDrawWorldListFlags` (viewrender,
+  static, regparm), 0x6b0110 `CCollisionEvent::FindOrAddPenetrateEvent` (physics) (all unnamed in .r3b).
+- bms-server-r2 (game/shared/shareddefs.h): retail's client tests dissolve types 5 and 6 where the SDK tests
+  ENTITY_DISSOLVE_CORE (3), and type 6 is the gluon dissolve. If the server's retail values agree, the shared enum could gain them;
+  c_entitydissolve.cpp uses local constants until then.
