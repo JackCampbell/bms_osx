@@ -349,10 +349,16 @@ int CNPCXenTree::SelectSchedule( void )
 
 	m_flAttackYaw = 0;
 
-	if ( ( HasCondition( COND_LIGHT_DAMAGE ) || HasCondition( COND_HEAVY_DAMAGE ) ) && !IsCurSchedule( SCHED_HACKTREE_FLINCH ) )
-		return SCHED_HACKTREE_FLINCH;
+	if ( HasCondition( COND_LIGHT_DAMAGE ) || HasCondition( COND_HEAVY_DAMAGE ) )
+	{
+		if ( !IsCurSchedule( SCHED_HACKTREE_FLINCH ) )
+			return SCHED_HACKTREE_FLINCH;
+	}
 
-	return GetEnemy() ? SCHED_HACKTREE_ANNOYED : SCHED_HACKTREE_IDLE;
+	if ( GetEnemy() )
+		return SCHED_HACKTREE_ANNOYED;
+
+	return SCHED_HACKTREE_IDLE;
 }
 
 //-----------------------------------------------------------------------------
