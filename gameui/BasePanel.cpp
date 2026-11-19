@@ -2257,7 +2257,9 @@ bool CBasePanel::IsPromptableCommand( const char *command )
 		 !Q_stricmp( command, "OpenLoadCommentaryDialog" ) ||
          !Q_stricmp( command, "OpenLoadSingleplayerCommentaryDialog" ) ||
          !Q_stricmp( command, "OpenAchievementsDialog" ) ||
-
+		 !Q_stricmp( command, "OpenCharacterDialog" ) ||
+		 !Q_stricmp( command, "OpenWorkshopDialog" ) ||
+		 !Q_stricmp( command, "OpenAddonDialog" ) ||
          //=============================================================================
          // HPE_BEGIN:
          // [dwenger] Use cs-specific achievements dialog

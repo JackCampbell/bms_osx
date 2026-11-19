@@ -9,6 +9,25 @@ After integration 1 (bms-xengine 79fb2cc9) only `ui-animationcontroller`, `ui-en
 `ui-igameui`, `ui-inputsystem` and the `DrawPrintText` bool of `ui-vgui-surface` are still outstanding;
 `ui-vgui-surface.patch` now carries only that bool, the rest of it is in bms-xengine.
 
+After bms-headers-r2 9f02e13e: `ui-igameui` and `ui-inputsystem` are in; `ui-igametypes` is dropped
+(headers-r2's `igametypes.h` is a superset). `ui-engineclient015.patch` is now a delta on top of
+headers-r2's `VEngineClient015`: it names slots 156/157 `GetStartupImage` / `GetMainMenuBackgroundImage`
+`( char *, int )` (GameUI2's root panel calls them; headers-r2 has `Unknown156/157( void *, void * )`) and
+appends slot 163 `IsInCommentaryMode` (engine.so `CEngineClient` has 164 slots; headers-r2 stops at 162).
+Still outstanding: that delta, `ui-animationcontroller`, `ui-enginesound`, the `ui-vgui-surface` bool.
+
+After bms-headers-r2 1f8ac8d2: slots 156/157, `ui-animationcontroller` and the `DrawPrintText` bool are in.
+headers-r2 keeps `IsInCommentaryMode` out of `IVEngineClient` (no retail slot-163 caller; no UI caller
+either), so `ui-engineclient015.patch` is retired. `ui-enginesound` landed in bms-headers-r2 5b0aa186
+(merged at 1df7bf14); only `ui-language-bms` (below) is still outstanding.
+
+New: `ui-language-bms.patch` (bms-headers-r2, `common/language.cpp`/`.h`) adds Crowbar's
+`GetBMSLanguageForVGUILocalizationName( const char * )` and `IsLanguageSupportedBMS( const char * )` after
+`GetLanguageVGUILocalization` (engine_srv.so 0x2b6c0/0x2b750 with symbols; GameUI.so 0x1b7b60/0x1b7bf0). Both
+walk a 31-entry `ELanguage` table (English..Arabic, GameUI.so .rodata 0x488120) with a range-for by
+reference and compare `GetLanguageShortName( eLang )`. Byte-exact in GameUI's language.o (9/9); GameUI's
+`COptionsSubAudio::OnResetData` calls the first one.
+
 Round 2 requests (details in the lane report, /Volumes/Storage/sco/bms-survey/lane-ui-r2.md):
 
 | Patch | Owner | Why (retail evidence, build 26713286) |
