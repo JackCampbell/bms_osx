@@ -4,68 +4,60 @@
   "own_funcs": 26829,
   "own_bytes": 7467601,
   "old_named": 19486,
-  "new_named": 24401,
+  "new_named": 25341,
   "old_pct_bytes": 74.3,
-  "new_pct_bytes": 88.9,
+  "new_pct_bytes": 93.7,
   "old_pct_bytes_high": 39.9,
-  "new_pct_bytes_high": 67.4,
-  "changed": 1066,
-  "wrong_proven": 666,
+  "new_pct_bytes_high": 72.8,
+  "changed": 1148,
+  "wrong_proven": 728,
   "classes": {
-   "added-proven": 2238,
-   "same-clone-number": 717,
-   "same": 17703,
-   "added": 2812,
-   "renamed-proven": 631,
-   "renamed": 300,
-   "dropped": 100,
-   "dropped-name-moved": 31,
-   "dropped-by-correction": 4
+   "added-proven": 3071,
+   "same-clone-number": 708,
+   "same": 17630,
+   "added": 2870,
+   "renamed-proven": 697,
+   "dropped": 55,
+   "renamed": 365,
+   "dropped-name-moved": 29,
+   "dropped-by-correction": 2
   },
   "class_bytes": {
-   "added-proven": 546542,
-   "same-clone-number": 174207,
-   "same": 5148888,
-   "added": 607290,
-   "renamed-proven": 93863,
-   "renamed": 68234,
-   "dropped": 50944,
-   "dropped-name-moved": 9791,
-   "dropped-by-correction": 2957
+   "added-proven": 820976,
+   "same-clone-number": 178600,
+   "same": 5116057,
+   "added": 671670,
+   "renamed-proven": 115831,
+   "dropped": 30472,
+   "renamed": 96745,
+   "dropped-name-moved": 10421,
+   "dropped-by-correction": 758
   },
   "old_label_check_vs_proven": {
-   "high:agree": 9448,
-   "medium:agree": 2185,
-   "medium:wrong": 205,
-   "high:wrong": 239,
-   "low:wrong": 187,
-   "low:agree": 449
+   "high:agree": 9526,
+   "medium:agree": 2378,
+   "medium:wrong": 210,
+   "high:wrong": 250,
+   "low:wrong": 237,
+   "low:agree": 567
   },
   "post": {
-   "corr-removed": 9,
-   "corr-applied": 69,
-   "corr-moved-away": 13,
-   "corr-agrees": 3,
-   "thunk-same": 1620,
-   "thunk-renamed": 67,
-   "thunk-target-unnamed": 78,
-   "thunk-added": 103,
-   "alias-skipped": 434
+   "corr-removed": 8,
+   "corr-agrees": 48,
+   "corr-applied": 62,
+   "corr-moved-away": 8,
+   "thunk-same": 1745,
+   "thunk-renamed": 64,
+   "thunk-target-unnamed": 21,
+   "thunk-added": 38,
+   "alias-skipped": 448
   },
   "conflicts": [
    {
-    "addr": "0x28bda0",
-    "correction": "_ZN17C_BlackMesaPlayer21GetBlackMesaViewModelEi",
-    "source": "hand.tsv: symbols-corrections.md (bms-ccl-world-a-r2 72edac62): client name, not the server's CBlackMesaPlayer",
-    "round3": "_ZN16CBlackMesaPlayer21GetBlackMesaViewModelEi",
-    "round3_method": "srv-pool",
-    "why": "byte-proven round-3 name differs"
-   },
-   {
-    "addr": "0x3c5af0",
-    "correction": "_Z15ClientClassInitIN16DT_NPC_Nihilanth7ignoredEEiPT_",
-    "source": "hand.tsv: strict.py mapcheck (session 4): reads \"DT_NPC_Nihilanth\" (was labelled DT_NPC_Human_Assassin's)",
-    "round3": "_Z15ClientClassInitIN21DT_NPC_Human_Assassin7ignoredEEiPT_",
+    "addr": "0x3b6bd0",
+    "correction": "_Z22GetCharacterFlexConVari",
+    "source": "hand.tsv: symbols-corrections.md (bms-ccl-world-a-r2 0efde0ef)",
+    "round3": "_Z28GetCharacterFlexConVarInlinei",
     "round3_method": "cref-exact",
     "why": "byte-proven round-3 name differs"
    },
@@ -78,10 +70,26 @@
     "why": "byte-proven round-3 name differs"
    },
    {
-    "addr": "0x2c8450",
-    "correction": "_ZN21C_BlackMesaBaseWeapon6ReloadEv",
-    "source": "hand.tsv: symbols-corrections.md (bms-ccl-npc-weapons 174ab957): ours (obj_ccl/bms_weapon_base.o) passes here; the old label at 0x2cf1d0 (0.67) is something else",
-    "round3": "_ZN20CBlackMesaBaseWeapon6ReloadEv",
+    "addr": "0x30a650",
+    "correction": "_ZN12C_BaseEntity29PhysicsMarkEntitiesAsTouchingEPS_R10CGameTrace",
+    "source": "hand.tsv: symbols-corrections.md (bms-ccl-world-b 744fd6e0): the client class (ours 362 vs 435 B)",
+    "round3": "_ZN11CBaseEntity29PhysicsMarkEntitiesAsTouchingEPS_R10CGameTrace",
+    "round3_method": "srv-pool",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x30a810",
+    "correction": "_ZN12C_BaseEntity40PhysicsMarkEntitiesAsTouchingEventDrivenEPS_R10CGameTrace",
+    "source": "hand.tsv: symbols-corrections.md (bms-ccl-world-b 744fd6e0): the client class (ours 385 vs 399 B)",
+    "round3": "_ZN11CBaseEntity40PhysicsMarkEntitiesAsTouchingEventDrivenEPS_R10CGameTrace",
+    "round3_method": "srv-pool",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x6da530",
+    "correction": "_ZN14CNetGraphPanel13OnFontChangedEv",
+    "source": "hand.tsv: bms-client-r2 03ce3244 (requests/bms-client-notes.md): 30 B wrapper; its client-scratch object passes here (was CNPC_Furniture::UpdateBoneFollowerState, srv-pool)",
+    "round3": "_ZN14CNPC_Furniture23UpdateBoneFollowerStateEv",
     "round3_method": "srv-pool",
     "why": "byte-proven round-3 name differs"
    }
@@ -92,53 +100,53 @@
   "own_funcs": 18012,
   "own_bytes": 5657157,
   "old_named": 16409,
-  "new_named": 17117,
+  "new_named": 17153,
   "old_pct_bytes": 90.8,
-  "new_pct_bytes": 93.4,
+  "new_pct_bytes": 93.6,
   "old_pct_bytes_high": 51.9,
-  "new_pct_bytes_high": 67.9,
-  "changed": 214,
-  "wrong_proven": 159,
+  "new_pct_bytes_high": 69.6,
+  "changed": 253,
+  "wrong_proven": 191,
   "classes": {
-   "same-clone-number": 547,
-   "same": 15648,
-   "added-proven": 406,
-   "added": 321,
-   "renamed-proven": 150,
-   "renamed": 45,
-   "dropped": 10,
-   "dropped-name-moved": 4,
+   "same-clone-number": 588,
+   "same": 15568,
+   "added-proven": 481,
+   "added": 288,
+   "renamed": 47,
+   "renamed-proven": 181,
+   "dropped": 15,
+   "dropped-name-moved": 5,
    "dropped-by-correction": 5
   },
   "class_bytes": {
-   "same-clone-number": 106407,
-   "same": 4969332,
-   "added-proven": 104060,
-   "added": 44534,
-   "renamed-proven": 33764,
-   "renamed": 23446,
-   "dropped": 3498,
-   "dropped-name-moved": 1012,
+   "same-clone-number": 122913,
+   "same": 4918741,
+   "added-proven": 124742,
+   "added": 38498,
+   "renamed": 42839,
+   "renamed-proven": 46425,
+   "dropped": 5083,
+   "dropped-name-moved": 1458,
    "dropped-by-correction": 31
   },
   "old_label_check_vs_proven": {
-   "high:agree": 10722,
-   "medium:agree": 1210,
-   "low:agree": 259,
-   "low:wrong": 59,
-   "high:wrong": 69,
-   "medium:wrong": 22
+   "high:agree": 10732,
+   "medium:agree": 1348,
+   "low:agree": 358,
+   "low:wrong": 68,
+   "high:wrong": 75,
+   "medium:wrong": 38
   },
   "post": {
-   "corr-agrees": 3,
+   "corr-agrees": 43,
    "corr-removed": 5,
-   "corr-applied": 19,
+   "corr-applied": 6,
    "corr-moved-away": 1,
-   "thunk-same": 483,
-   "thunk-renamed": 45,
+   "thunk-same": 499,
+   "thunk-renamed": 29,
    "thunk-added": 6,
    "thunk-target-unnamed": 3,
-   "alias-skipped": 460
+   "alias-skipped": 458
   },
   "conflicts": [
    {
@@ -387,7 +395,8 @@
    "medium:wrong": 5
   },
   "post": {
-   "thunk-same": 11
+   "thunk-same": 11,
+   "alias-skipped": 162
   },
   "conflicts": []
  },
@@ -528,7 +537,8 @@
    "thunk-same": 153,
    "thunk-renamed": 79,
    "thunk-target-unnamed": 334,
-   "thunk-added": 418
+   "thunk-added": 418,
+   "alias-skipped": 30
   },
   "conflicts": []
  },
@@ -545,19 +555,19 @@
   "changed": 60,
   "wrong_proven": 54,
   "classes": {
+   "same-clone-number": 76,
    "same": 2356,
    "added": 163,
    "added-proven": 219,
    "renamed-proven": 54,
-   "same-clone-number": 76,
    "renamed": 6
   },
   "class_bytes": {
-   "same": 636988,
+   "same-clone-number": 19046,
+   "same": 637358,
    "added": 15557,
    "added-proven": 29080,
    "renamed-proven": 7714,
-   "same-clone-number": 19416,
    "renamed": 443
   },
   "old_label_check_vs_proven": {
@@ -569,7 +579,7 @@
    "low:agree": 72
   },
   "post": {
-   "corr-agrees": 374,
+   "corr-agrees": 375,
    "corr-applied": 10,
    "corr-moved-away": 1,
    "thunk-renamed": 8,
@@ -587,32 +597,32 @@
   "new_pct_bytes": 98.3,
   "old_pct_bytes_high": 29.3,
   "new_pct_bytes_high": 67.4,
-  "changed": 32,
+  "changed": 30,
   "wrong_proven": 20,
   "classes": {
    "added-proven": 201,
-   "same": 2832,
+   "same": 2834,
    "added": 69,
    "dropped-by-correction": 2,
    "same-clone-number": 50,
    "renamed-proven": 17,
-   "renamed": 11,
+   "renamed": 9,
    "dropped-name-moved": 1,
    "dropped": 1
   },
   "class_bytes": {
    "added-proven": 168164,
-   "same": 815877,
+   "same": 815889,
    "added": 260970,
    "dropped-by-correction": 10931,
    "same-clone-number": 5507,
    "renamed-proven": 13438,
-   "renamed": 883,
+   "renamed": 871,
    "dropped-name-moved": 108,
    "dropped": 821
   },
   "old_label_check_vs_proven": {
-   "medium:agree": 456,
+   "medium:agree": 458,
    "high:agree": 802,
    "low:agree": 73,
    "medium:wrong": 5,
@@ -621,8 +631,8 @@
   },
   "post": {
    "corr-agrees": 234,
-   "corr-applied": 16,
-   "corr-moved-away": 3,
+   "corr-applied": 18,
+   "corr-moved-away": 4,
    "corr-removed": 3,
    "thunk-same": 13,
    "alias-skipped": 2
@@ -729,19 +739,19 @@
   "wrong_proven": 14,
   "classes": {
    "same": 1339,
-   "added": 6,
+   "added": 7,
    "same-clone-number": 46,
    "renamed-proven": 13,
-   "added-proven": 38,
+   "added-proven": 37,
    "dropped-name-moved": 1,
    "renamed": 1
   },
   "class_bytes": {
    "same": 504111,
-   "added": 380,
+   "added": 385,
    "same-clone-number": 14085,
    "renamed-proven": 2573,
-   "added-proven": 15156,
+   "added-proven": 15151,
    "dropped-name-moved": 108,
    "renamed": 7
   },
@@ -753,11 +763,11 @@
    "low:wrong": 3
   },
   "post": {
-   "corr-agrees": 17,
-   "corr-applied": 6,
+   "corr-agrees": 18,
+   "corr-applied": 5,
    "corr-moved-away": 1,
    "thunk-same": 11,
-   "alias-skipped": 6
+   "alias-skipped": 4
   },
   "conflicts": [
    {

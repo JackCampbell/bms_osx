@@ -1,6 +1,5 @@
 # Hand-reported name-map corrections (briefs/symbols-corrections.md and lane reports).
 # module	address	name ('-' = the published label is wrong and the right name is not a symbol of ours)	source
-client	0x708930	-	symbols-corrections.md (bms-ccl-world-b 40c70072, bms-client-r2): Black Mesa depth-texture call at IViewRender slot 34, not GetReplayScreenshotSystem
 client	0x689e80	-	symbols-corrections.md (bms-ccl-world-b): "DefLights UpdatePerFrame" timer, not CViewRender::PerformScreenSpaceEffects
 client	0x5306c0	-	lane-ccl-world-b.md: 341 B new-lights helper, not the C_BaseCombatCharacter ctor
 engine	0x5341f0	_ZL18gameui_allowescapeRK8CCommand	symbols-corrections.md (bms-engine-r3 25482a1a)
@@ -140,3 +139,69 @@ GameUI	0x395cd0	_ZN4vgui13ListViewPanel21IsSingleSelectionModeEv	strict.py verif
 GameUI	0x395d50	_ZN4vgui13ListViewPanel12SetImageListEPNS_9ImageListEb	strict.py verify on bms-ui-r2 obj_ui11/ListViewPanel.o: passes here (was unnamed)
 GameUI	0x395ed0	_ZN4vgui13ListViewPanel5PaintEv	strict.py verify on bms-ui-r2 obj_ui11/ListViewPanel.o: passes here (was unnamed)
 GameUI	0x396100	_ZN4vgui13ListViewPanel13ApplySettingsEP9KeyValues	strict.py verify on bms-ui-r2 obj_ui11/ListViewPanel.o: passes here (was unnamed)
+# Session 8 (r3c): symbols-corrections.md rows added after session 6, checked with strict.py verify against the lanes' newest objects
+client	0x46bc70	_ZN17CClientEntityList15AddToDeleteListEP12C_BaseEntity	symbols-corrections.md (bms-ccl-shared 09cd8bfd; bms-client-r2 80564a54 found its copy equal to retail here except member offsets): int3's cliententitylist.o copy is 32 vs 232 B, so lane evidence only
+client	0x2b22c0	_ZN10CUtlVectorI15LensflareData_t10CUtlMemoryIS0_iEE12InsertBeforeEiRKS0_	symbols-corrections.md (bms-ccl-shared c38905c9, f5ad602c): ours (obj_ccls/lensflare.o) passes here
+client	0x30a650	_ZN12C_BaseEntity29PhysicsMarkEntitiesAsTouchingEPS_R10CGameTrace	symbols-corrections.md (bms-ccl-world-b 744fd6e0): the client class (ours 362 vs 435 B)
+client	0x30a810	_ZN12C_BaseEntity40PhysicsMarkEntitiesAsTouchingEventDrivenEPS_R10CGameTrace	symbols-corrections.md (bms-ccl-world-b 744fd6e0): the client class (ours 385 vs 399 B)
+client	0x67fe40	_ZN12CNewRenderer20CreateCodePointLightEi	symbols-corrections.md (bms-ccl-world-b 744fd6e0): ours is the same 234 B, masked bytes differ (was unnamed)
+client	0x67ff70	_ZN12CNewRenderer12AddCodeLightEP20newCodeLight_Point_t	symbols-corrections.md (bms-ccl-world-b 744fd6e0): ours 1054 vs 1006 B (was unnamed)
+client	0x680360	_ZN12CNewRenderer15RemoveCodeLightEP20newCodeLight_Point_t	symbols-corrections.md (bms-ccl-world-b 744fd6e0): ours (newrenderer.o) passes here (was unnamed)
+client	0x67ff30	_ZN12CNewRenderer18FreeCodePointLightEP20newCodeLight_Point_t	symbols-corrections.md (bms-ccl-world-b 744fd6e0): ours (newrenderer.o) passes here (was unnamed)
+client	0x409c90	_Z35ProxyUI_ReleaseCharacterPreviewDatav	symbols-corrections.md (bms-ccl-hud db2536de): ours (TU 276) passes here (was MaterialSystem_DestroySortinfo, srv-pool)
+client	0x28a020	_ZN17C_BlackMesaPlayer12GetAimAnglesER6QAngle	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f): ccl-shared's bms_player_shared.o passes here (r3b had it at 0.85)
+client	0x423b50	_ZN23CBlackMesaLoadFadePanel15GetLoadFadeTimeEv	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f): ccl-hud's TU 288 member passes here (was the free GetLoadFadeTime)
+client	0x421660	_ZN13CSpectatorGUI21GetPreferredActionSetEv	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f): ours passes here (10 B, so also at four other addresses; was CSpectatorGUI::GetResFile, cref-vtable)
+client	0x40b8b0	_ZL46__CreateProxyGameConsoleIGameConsole_interfacev	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its obj_cwa12/init_0277_GameConsole004.o passes here
+client	0x40b8e0	_ZN16ProxyGameConsole16IsConsoleVisibleEv	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here
+client	0x40b900	_ZN16ProxyGameConsoleD2Ev	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here
+client	0x40b940	_ZN16ProxyGameConsoleD0Ev	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here
+client	0x40b980	_ZN16ProxyGameConsole8ActivateEv	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here
+client	0x40b9b0	_ZN16ProxyGameConsole4HideEv	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here
+client	0x40b9e0	_ZN16ProxyGameConsole5ClearEv	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here
+client	0x40ba30	_ZN16ProxyGameConsole14ConsoleState_tC2EPS_	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here
+client	0x40ba50	_ZN16ProxyGameConsoleC2Ev	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here; the TU's static initializer calls it
+client	0x33bfe0	_ZN21CBlackMesaKillStreaks13LoadVoicePackEPKc	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f; lane-ccl-shared.md): no object of ours yet; 0x33c430 tail-jumps here three times
+client	0x33c430	_ZN21CBlackMesaKillStreaks17LoadTeamVoicePackEi	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f): no object of ours yet; 176 B, ends in jumps to LoadVoicePack
+client	0x2b79f0	_ZN20CTentacleSpineSolver10BuildBonesEP6VectorP10Quaternion	symbols-corrections.md (bms-ccl-shared f5ad602c, dead code in retail): ours 1466 vs 1517 B (was unnamed)
+client	0x2b7fe0	_ZN20CTentacleSpineSolverC2Ev	symbols-corrections.md (bms-ccl-shared f5ad602c): ours is the same 3728 B, masked bytes differ (was unnamed)
+client	0x4c1fb0	_ZN12C_BaseEntity8TeleportEPK6VectorPK6QAngleS2_	symbols-corrections.md (bms-ccl-shared f5ad602c): vtable slot 215, called by C_TriggerTeleport::Touch; our body is still a stub (mangling as server_srv's CBaseEntity::Teleport)
+client	0x4d1580	_ZNK14CUtlSortVectorIP12C_BaseEntity17CEntIndexLessFunc10CUtlVectorIS1_10CUtlMemoryIS1_iEEE4FindIS1_EEiRKT_	lane-client.md session 7 (bms-client-r2): its client-scratch/prediction c_baseentity.o passes here (was unnamed)
+client	0x4d23c0	_ZN14CUtlSortVectorIP12C_BaseEntity17CEntIndexLessFunc10CUtlVectorIS1_10CUtlMemoryIS1_iEEE6InsertERKS1_	lane-client.md session 7 (bms-client-r2): its client-scratch/prediction c_baseentity.o passes here (was unnamed)
+engine	0x3132f0	_Z26CL_GetBackgroundLevelIndexi	symbols-corrections.md (bms-engine-r3 a009394f; fb0fc062 had called it a save-scan function in cl_main): its obj_e3r/cl_main.o copy is 1161 B like retail, masked bytes differ (was ListViewPanel::SetImageList, 0.61)
+engine	0x3f5170	_Z23Host_CanChangeTimescalev	symbols-corrections.md (bms-engine-r3 fb0fc062): ours 80 vs 73 B (was unnamed)
+engine	0x3115e0	_Z22SaveReadNameAndCommentPvPciS0_i	symbols-corrections.md (bms-engine-r3 a009394f): the free function in its obj_e3r/cl_main.o passes here (CSaveRestore's member passes at 0x4074f0)
+engine	0x30d540	_ZL16SaveGameSortFuncPKvS0_	symbols-corrections.md (bms-engine-r3 a009394f): its obj_e3r/cl_main.o passes here (was unnamed)
+engine	0x3ddef0	_Z23Shader_DrawChainsStaticP17IMatRenderContextRK17CMSurfaceSortListi16ERenderDepthMode	symbols-corrections.md (bms-engine-r3 d27f7262): depth-mode signature; its obj_e3r/gl_rsurf.o copy is the same 4096 B, masked bytes differ
+engine	0x534170	_ZL24gameui_allowescapetoshowRK8CCommand	retail static-initializer order (callbacks 0x534130/0x534170/0x5341b0/0x5341f0 follow vgui_baseui_interface.cpp's CON_COMMAND order; 0x534130 and 0x5341f0 are paired with their name strings): the int3 rerun swapped the byte-identical pairs
+engine	0x5341b0	_ZL26gameui_preventescapetoshowRK8CCommand	retail static-initializer order, as 0x534170
+engine	0x3d81e0	_ZL23Shader_WorldGBufferFillP17IMatRenderContextP16CWorldRenderListm	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; ours 4606 vs 4678 B (was unnamed)
+engine	0x3e28b0	_ZN10CUtlVectorIPK18surfacesortgroup_t10CUtlMemoryIS2_iEE12InsertBeforeEiRKS2_	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; passes here (its obj_e3r object) (was unnamed)
+engine	0x3deef0	_Z17Shader_DrawChainsP17IMatRenderContextPK16CWorldRenderListi16ERenderDepthMode	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; passes here (its obj_e3r object)
+engine	0x3d3f10	_Z20Shader_DrawDispChainP17IMatRenderContextiRK17CMSurfaceSortListm16ERenderDepthMode	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; passes here (its obj_e3r object)
+engine	0x3d4120	_ZL17Shader_WorldZFillP17IMatRenderContextP16CWorldRenderListm	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; ours 1636 vs 1799 B
+engine	0x3d95d0	_ZL27Shader_WorldShadowDepthFillP17IMatRenderContextP16CWorldRenderListm	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; ours 2391 vs 2266 B
+engine	0x3df1f0	_Z16R_DrawWorldListsP17IMatRenderContextP16IWorldRenderListmf	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; same 1372 B, masked bytes differ
+engine	0x3800b0	_Z19DispInfo_RenderListP17IMatRenderContextiPP11msurface2_tibm16ERenderDepthMode	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; ours 823 B (engine-r3 measures retail at 911 B; the round-3 boundary says 1375)
+engine	0x37f440	_Z22DispInfo_DrawPrimListsP17IMatRenderContext16ERenderDepthMode	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; same 1596 B, masked bytes differ (engr3_extra.map)
+engine	0x3d3be0	_ZL20DrawDebugInformationP17IMatRenderContextRK10CUtlVectorIP11msurface2_t10CUtlMemoryIS3_iEE	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; passes here (its obj_e3r object)
+engine	0x3d3800	_Z28Shader_DrawWireframePolygonsP17IMatRenderContextRK10CUtlVectorIP11msurface2_t10CUtlMemoryIS3_iEE	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; passes here (its obj_e3r object)
+engine	0x3cfa70	_ZL23Shader_DrawChainNormalsP17IMatRenderContextRK10CUtlVectorIP11msurface2_t10CUtlMemoryIS3_iEE	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; ours 2254 vs 2124 B
+engine	0x3d02c0	_ZL25Shader_DrawChainBumpBasisP17IMatRenderContextRK10CUtlVectorIP11msurface2_t10CUtlMemoryIS3_iEE	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; passes here (its obj_e3r object)
+engine	0x3d6410	_Z19Shader_BrushSurfaceP17IMatRenderContextP11msurface2_tP7model_tP13IClientEntity	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; passes here (its obj_e3r object)
+engine	0x4bfc90	_ZN10CShadowMgr23RenderProjectedTexturesEP17IMatRenderContextPK7VMatrix	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; passes here (its obj_e3r object)
+engine	0x4cab30	_ZN10CShadowMgr13RenderShadowsEP17IMatRenderContextPK7VMatrix	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; passes here (its obj_e3r object)
+engine	0x4c4ab0	_ZN10CShadowMgr20DrawFlashlightDecalsEP17IMatRenderContextib	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; same 469 B, masked bytes differ
+engine	0x4c4c90	_ZN10CShadowMgr35DrawFlashlightDecalsOnDisplacementsEP17IMatRenderContextiPP9CDispInfoib	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; same 493 B, masked bytes differ
+engine	0x4c4e80	_ZN10CShadowMgr35DrawFlashlightDecalsOnSingleSurfaceEP17IMatRenderContextP11msurface2_tb	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; same 461 B, masked bytes differ
+engine	0x4c5050	_ZN10CShadowMgr22DrawFlashlightOverlaysEP17IMatRenderContextib	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; ours 472 vs 473 B
+client	0x6da530	_ZN14CNetGraphPanel13OnFontChangedEv	bms-client-r2 03ce3244 (requests/bms-client-notes.md): 30 B wrapper; its client-scratch object passes here (was CNPC_Furniture::UpdateBoneFollowerState, srv-pool)
+client	0x6da410	_ZN14CNetGraphPanel13OnFontChangedEv.part.30	bms-client-r2 03ce3244 (requests/bms-client-notes.md): the .part body (clone number is client-r2's); its client-scratch object passes here
+client	0x710000	_ZN23CShadowDepthNextGenView9Draw_FastEv	bms-client-r2 03ce3244 (requests/bms-client-notes.md): no caller or vtable slot in retail; ours 1494 vs 1484 B (was CBaseWorldView::SSAO_DepthPass, 0.62)
+client	0x6db030	_ZN14CNetGraphPanel14DrawServerTypeEii	bms-client-r2 03ce3244 (requests/bms-client-notes.md): its client-scratch object passes here (was unnamed)
+client	0x6e0d30	_ZN14CNetGraphPanel15DrawSvFrameRateE7vrect_tPNS_13svframerate_tEiii	bms-client-r2 03ce3244 (requests/bms-client-notes.md): its client-scratch object passes here (was unnamed)
+client	0x671630	_ZN15CNewPostProcess14DrawLensflaresERK10CViewSetup	bms-client-r2 03ce3244 (requests/bms-client-notes.md): its client-scratch object passes here (was unnamed)
+client	0x708930	_ZN11CViewRender32UpdateDeferredShadowDepthTextureEP8ITextureS1_RK10CViewSetupbbbbbbbb	bms-client-r2 03ce3244 (requests/bms-client-notes.md): IViewRender slot 34 (8 bools; bms-ccl-world-b 40c70072 had removed the GetReplayScreenshotSystem label); its client-scratch object passes here
+client	0x708c40	_ZN11CViewRender18UpdateDepthTextureEP8ITextureS1_RK10CViewSetupbb	bms-client-r2 03ce3244 (requests/bms-client-notes.md): slot 44; its client-scratch object passes here (was unnamed)
+client	0x7083b0	_ZN11CViewRender24UpdateShadowDepthTextureEP8ITextureS1_RK10CViewSetupbb	bms-client-r2 03ce3244 (requests/bms-client-notes.md): slot 32 takes two trailing bools; its client-scratch object passes here
+client	0x46a9b0	_ZN17CClientEntityList25GetClientNetworkableArrayEv	bms-client-r2 03ce3244 (requests/bms-client-notes.md) session 5: its client-scratch object passes here (was unnamed; slots 4 and 6 were already right in r3c)
