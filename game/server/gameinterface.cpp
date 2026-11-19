@@ -89,6 +89,8 @@
 #include "tier3/tier3.h"
 #include "serverbenchmark_base.h"
 #include "querycache.h"
+#include "engine/igametypes.h"
+#include "sessionmanager.h"
 
 
 #ifdef TF_DLL
@@ -183,12 +185,14 @@ IServerEngineTools *serverenginetools = NULL;
 ISceneFileCache *scenefilecache = NULL;
 IXboxSystem *xboxsystem = NULL;	// Xbox 360 only
 IMatchmaking *matchmaking = NULL;	// Xbox 360 only
+IGameTypes *g_pGameTypes = NULL;
 #if defined( REPLAY_ENABLED )
 IReplaySystem *g_pReplay = NULL;
 IServerReplayContext *g_pReplayServerContext = NULL;
 #endif
 
 IGameSystem *SoundEmitterSystem();
+IGameSystem *BlackMesaHeatMapSystem();
 
 bool ModelSoundsCacheInit();
 void ModelSoundsCacheShutdown();
@@ -570,15 +574,20 @@ bool CServerGameDLL::DLLInit( CreateInterfaceFn appSystemFactory,
 		CreateInterfaceFn physicsFactory, CreateInterfaceFn fileSystemFactory, 
 		CGlobalVars *pGlobals)
 {
+	COM_TimestampedLog( "ConnectTier1/2/3Libraries - Start" );
+
 	ConnectTier1Libraries( &appSystemFactory, 1 );
 	ConnectTier2Libraries( &appSystemFactory, 1 );
 	ConnectTier3Libraries( &appSystemFactory, 1 );
+
+	COM_TimestampedLog( "ConnectTier1/2/3Libraries - Finish" );
 
 	// Connected in ConnectTier1Libraries
 	if ( cvar == NULL )
 		return false;
 
 #ifndef _X360
+	SteamAPI_InitSafe();
 	s_SteamAPIContext.Init();
 	s_SteamGameServerAPIContext.Init();
 #endif
@@ -623,6 +632,8 @@ bool CServerGameDLL::DLLInit( CreateInterfaceFn appSystemFactory,
 	if ( IsX360() && (xboxsystem = (IXboxSystem *)appSystemFactory( XBOXSYSTEM_INTERFACE_VERSION, NULL )) == NULL )
 		return false;
 	if ( IsX360() && (matchmaking = (IMatchmaking *)appSystemFactory( VENGINE_MATCHMAKING_VERSION, NULL )) == NULL )
+		return false;
+	if ( ( g_pGameTypes = (IGameTypes *)appSystemFactory( VENGINE_GAMETYPES_VERSION, NULL )) == NULL )
 		return false;
 
 	// If not running dedicated, grab the engine vgui interface
@@ -703,6 +714,10 @@ bool CServerGameDLL::DLLInit( CreateInterfaceFn appSystemFactory,
 	// Add sound emitter
 	IGameSystem::Add( SoundEmitterSystem() );
 
+	IGameSystem::Add( BlackMesaHeatMapSystem() );
+
+	CSessionManagerHandler::CreateSingleton();
+
 	// load Mod specific game events ( MUST be before InitAllSystems() so it can pickup the mod specific events)
 	gameeventmanager->LoadEventsFromFile("resource/ModEvents.res");
 
@@ -745,6 +760,9 @@ bool CServerGameDLL::DLLInit( CreateInterfaceFn appSystemFactory,
 	gamestatsuploader->InitConnection();
 #endif
 
+	// Load the game types.
+	g_pGameTypes->Initialize();
+
 	return true;
 }
 
@@ -776,6 +794,8 @@ void CServerGameDLL::DLLShutdown( void )
 	g_TextStatsMgr.WriteFile( filesystem );
 
 	IGameSystem::ShutdownAllSystems();
+
+	CSessionManagerHandler::DestorySingleton();
 
 #ifdef CSTRIKE_DLL // BOTPORT: TODO: move these ifdefs out
 	RemoveBotControl();
@@ -2793,6 +2813,13 @@ void CServerGameClients::ClientDisconnect( edict_t *pEdict )
 	}
 }
 
+void ClientFullyConnect( edict_t *pEntity );
+
+void CServerGameClients::ClientFullyConnect( edict_t *pEntity )
+{
+	::ClientFullyConnect( pEntity );
+}
+
 void CServerGameClients::ClientPutInServer( edict_t *pEntity, const char *playername )
 {
 	if ( g_pClientPutInServerOverride )
@@ -3239,6 +3266,12 @@ void CServerGameClients::ClientCommandKeyValues( edict_t *pEntity, KeyValues *pK
 	if ( g_pGameRules )
 	{
 		g_pGameRules->ClientCommandKeyValues( pEntity, pKeyValues );
+	}
+
+	CSessionManagerHandler *pSessionManager = CSessionManagerHandler::GetSingleton();
+	if ( pSessionManager )
+	{
+		pSessionManager->ClientCommandKeyValues( pEntity, pKeyValues );
 	}
 }
 

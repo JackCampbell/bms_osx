@@ -114,6 +114,26 @@ void CAI_SquadManager::DeleteAllSquads(void)
 	CAI_SquadManager::m_pSquads = NULL;
 }
 
+//-------------------------------------
+// Purpose: Tell every squad member that the level's squads are set up
+//-------------------------------------
+
+void CAI_SquadManager::OnSquadsInitialized( void )
+{
+	CAI_Squad *pSquad = m_pSquads;
+
+	while ( pSquad )
+	{
+		for ( int i = 0; i < pSquad->m_SquadMembers.Count(); i++ )
+		{
+			CAI_BaseNPC *pMember = pSquad->m_SquadMembers[i];
+			if ( pMember )
+				pMember->OnSquadInitialized();
+		}
+		pSquad = pSquad->m_pNextSquad;
+	}
+}
+
 //-----------------------------------------------------------------------------
 // CAI_Squad
 //

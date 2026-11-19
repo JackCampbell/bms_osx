@@ -3321,7 +3321,7 @@ static CBaseAnimating *BreakModelCreate_Ragdoll( CBaseEntity *pOwner, breakmodel
 }
 
 CBaseEntity *BreakModelCreateSingle( CBaseEntity *pOwner, breakmodel_t *pModel, const Vector &position, 
-	const QAngle &angles, const Vector &velocity, const AngularImpulse &angVelocity, int nSkin, const breakablepropparams_t &params )
+	const QAngle &angles, const Vector &velocity, const AngularImpulse &angVelocity, int nSkin, const breakablepropparams_t &params, bool bNoGibManager )
 {
 	CBaseAnimating *pEntity = NULL;
 	// stop creating gibs if too many
