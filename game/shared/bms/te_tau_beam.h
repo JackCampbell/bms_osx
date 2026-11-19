@@ -11,11 +11,11 @@
 #pragma once
 #endif
 
-#ifndef CLIENT_DLL
-
 class CBaseCombatWeapon;
 
+#ifndef CLIENT_DLL
 void TE_TauBeam( int iPlayerIndex, const Vector &vecOrigin, const QAngle &angAngles, float flCharge );
+#endif
 
 class CTauBeam
 {
@@ -36,7 +36,5 @@ private:
 	Vector				m_vecOrigin;
 	QAngle				m_angAngles;
 };
-
-#endif // !CLIENT_DLL
 
 #endif // TE_TAU_BEAM_H
