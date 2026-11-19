@@ -1,0 +1,10 @@
+#!/bin/bash
+# PATH shim: names every `docker run` container bms-gbm-<tag>-<pid>-<n> so the lane's containers can be
+# attributed and removed. usage: PATH=<this dir>:$PATH GBM_TAG=build <script that calls docker>
+REAL=${REAL_DOCKER:-/usr/local/bin/docker}
+[ -x "$REAL" ] || REAL=$(PATH=$(echo "$PATH" | tr : '\n' | grep -v gameui-basemod/bin | paste -sd: -) command -v docker)
+if [ "${1:-}" = run ]; then
+  shift
+  exec "$REAL" run --name "bms-gbm-${GBM_TAG:-x}-$$-$RANDOM" "$@"
+fi
+exec "$REAL" "$@"
