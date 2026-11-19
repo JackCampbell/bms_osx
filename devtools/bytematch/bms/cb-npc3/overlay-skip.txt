@@ -1,1 +1,12 @@
 cb-ai-namesmatch-inline.patch
+cb-ai-nextbot-mybotaipointer.patch
+cb-ai-util-shared-blood-qangle.patch
+cb-npc2-cb-ai-basesentry.patch
+cb-npc2-cb-ai-behaviortreehost-bodies.patch
+cb-npc2-cb-world-newlights.patch
+cb-npc2-networkvar-noconstruct.patch
+server-r2-cb-npc1-ichthyosaur-class.patch
+server-r2-networkarray-construct.patch
+server-r2-networkvar-flags.patch
+cb-ai-detonator-damage-radius.patch
+cb-npc3-cb-ai-blastrain-nihilanth-counters.patch
