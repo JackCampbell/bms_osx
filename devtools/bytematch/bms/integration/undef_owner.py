@@ -117,10 +117,11 @@ def main():
             where = retail_tu(spans, addr)
         users = sorted(refs.get(sym, ()))
         owners = sorted({owner(u).split(" (")[0] for u in users})
-        rows.append((sym, "yes" if addr is not None else "no", where, ",".join(owners),
+        definer = owner(where).split(" (")[0] if "/" in where and not where.startswith("between") else "-"
+        rows.append((sym, "yes" if addr is not None else "no", where, definer, ",".join(owners),
                      " ".join(users[:4]) + (f" +{len(users) - 4}" if len(users) > 4 else "")))
     out = open(a.tsv, "w") if a.tsv else sys.stdout
-    out.write("symbol\tin_retail\tretail_tu\treferencing_owners\treferenced_from\n")
+    out.write("symbol\tin_retail\tretail_tu\tdefining_owner\treferencing_owners\treferenced_from\n")
     for r in rows:
         out.write("\t".join(r) + "\n")
 
