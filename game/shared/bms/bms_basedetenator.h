@@ -42,6 +42,7 @@ public:
 	DECLARE_DATADESC();
 
 	C_BlackMesaBaseDetonator();
+	virtual ~C_BlackMesaBaseDetonator();
 
 	virtual void	ClientThink( void );
 	virtual int		ObjectCaps( void );
@@ -70,6 +71,9 @@ public:
 	DECLARE_CLIENTCLASS();
 	DECLARE_PREDICTABLE();
 	DECLARE_DATADESC();
+
+	C_BlackMesaBaseProjectile();
+	virtual ~C_BlackMesaBaseProjectile();
 
 	virtual void	Precache( void );
 	virtual void	PostDataUpdate( DataUpdateType_t updateType );

@@ -419,6 +419,10 @@ C_BlackMesaBaseDetonator::C_BlackMesaBaseDetonator()
 	m_bNearMissPlayed = false;
 }
 
+C_BlackMesaBaseDetonator::~C_BlackMesaBaseDetonator()
+{
+}
+
 #endif // !CLIENT_DLL
 #line 399
 CBaseCombatCharacter *CBlackMesaBaseDetonator::GetThrower( void ) const
