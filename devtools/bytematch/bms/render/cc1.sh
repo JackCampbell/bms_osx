@@ -8,7 +8,7 @@ case $m in
   togl) P=togl ;; shaderapidx9) P=materialsystem/shaderapidx9 ;; dbg|dx9) P=materialsystem/stdshaders ;;
   shaderlib) P=materialsystem/shaderlib ;; *) echo "unknown module $m"; exit 1 ;;
 esac
-cmd=$(grep -h -- "-c /workspace/src/$P/$t.cpp" obj_logs/tu/render_$m.log | tail -1 | sed 's/^.*mkdir -p [^&]*&& //')
+cmd=$(grep -hE -- "-c /workspace/src/$P/([^ ]*/)?$t.cpp" obj_logs/tu/render_$m.log | tail -1 | sed 's/^.*mkdir -p [^&]*&& //')
 [ -z "$cmd" ] && { echo "no compile line for $t in obj_logs/tu/render_$m.log (run tu.sh once)"; exit 1; }
 cmd=$(echo "$cmd" | sed -E "s| -MMD -MP -MF [^ ]+ -MT [^ ]+||; s| -o [^ ]+\.o | -o /workspace/src/obj_logs/cc1/$t/$t.o |")
 L=devtools/bytematch/bms/linux; mkdir -p obj_logs/cc1/$t

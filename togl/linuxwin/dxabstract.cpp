@@ -437,11 +437,14 @@ HRESULT IDirect3DDevice9::CreateTexture(UINT Width,UINT Height,UINT Levels,DWORD
 		}
 	}
 
-	if ( ( Format == D3DFMT_D16 ) || ( Format == D3DFMT_D24X8 ) || ( Format == D3DFMT_D24S8 ) )
+	if ( ( Format == D3DFMT_D16 ) || ( Format == D3DFMT_D24S8 ) || ( Format == D3DFMT_D24X4S4 ) || ( Format == D3DFMT_D15S1 ) ||
+		 ( Format == D3DFMT_D24X8 ) || ( Format == D3DFMT_D32 ) || ( Format == D3DFMT_D24FS8 ) ||
+		 ( Format == D3DFMT_NV_INTZ ) || ( Format == D3DFMT_NV_RAWZ ) || ( Format == D3DFMT_ATI_D16 ) || ( Format == D3DFMT_ATI_D24S8 ) )
 	{
 		key.m_texFlags |= kGLMTexIsDepth;
 	}
-	if ( Format == D3DFMT_D24S8 )
+	if ( ( Format == D3DFMT_D24S8 ) || ( Format == D3DFMT_D24X4S4 ) || ( Format == D3DFMT_D15S1 ) || ( Format == D3DFMT_D24FS8 ) ||
+		 ( Format == D3DFMT_ATI_D24S8 ) )
 	{
 		key.m_texFlags |= kGLMTexIsStencil;
 	}
@@ -480,7 +483,8 @@ HRESULT IDirect3DDevice9::CreateTexture(UINT Width,UINT Height,UINT Levels,DWORD
 		SDL_SysWMinfo info;
 		SDL_VERSION( &info.version );
 		SDL_GetWindowWMInfo( (SDL_Window *)g_pLauncherMgr->GetWindowRef(), &info );
-		dxtex->m_tex->m_sharedHandle.m_pContext = g_pLauncherMgr->GetMainContext();
+		void *pMainContext = g_pLauncherMgr->GetMainContext();
+		dxtex->m_tex->m_sharedHandle.m_pContext = pMainContext;
 		dxtex->m_tex->m_sharedHandle.m_pDisplay = info.info.x11.display;
 		dxtex->m_tex->m_sharedHandle.m_window = info.info.x11.window;
 		dxtex->m_tex->m_sharedHandle.m_texName = dxtex->m_tex->m_texName;
@@ -1661,9 +1665,26 @@ HRESULT IDirect3D9::CheckDepthStencilMatch(UINT Adapter,D3DDEVTYPE DeviceType,D3
 	{
 		case	D3DFMT_X8R8G8B8:
 		{
-			if ( (RenderTargetFormat == D3DFMT_A8R8G8B8) && (DepthStencilFormat == D3DFMT_D24S8) )
+			if ( (DepthStencilFormat == D3DFMT_D24S8) || (DepthStencilFormat == D3DFMT_D24X8) || (DepthStencilFormat == D3DFMT_D32) )
 			{
-				result = S_OK;
+				if ( RenderTargetFormat == D3DFMT_A8R8G8B8 )
+					result = S_OK;
+				if ( RenderTargetFormat == D3DFMT_A32B32G32R32F )
+					result = S_OK;
+				if ( RenderTargetFormat == D3DFMT_A16B16G16R16F )
+					result = S_OK;
+				if ( RenderTargetFormat == D3DFMT_A2R10G10B10 )
+					result = S_OK;
+				if ( RenderTargetFormat == D3DFMT_A2B10G10R10 )
+					result = S_OK;
+				if ( RenderTargetFormat == D3DFMT_R16F )
+					result = S_OK;
+				if ( RenderTargetFormat == D3DFMT_R32F )
+					result = S_OK;
+				if ( RenderTargetFormat == D3DFMT_G16R16F )
+					result = S_OK;
+				if ( RenderTargetFormat == D3DFMT_UNNAMED_27 )
+					result = S_OK;
 			}
 		}
 		break;
