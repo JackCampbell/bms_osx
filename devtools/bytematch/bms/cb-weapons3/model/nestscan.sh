@@ -9,7 +9,7 @@ while read -r tu mangled; do
   src=$(ls "$TREE"/game/server/bms/$tu.cpp)
   dem=$($CXXFILT "$mangled" | sed 's/(.*//')
   cls=${dem%::*}; cls=${cls##*::}; meth=${dem##*::}
-  if grep -q "^[A-Za-z].*\b$cls::$meth(" "$src"; then m="$cls::$meth"; else m="$meth"; fi
+  if grep -q "^[A-Za-z].*\b$cls::$meth(" "$src"; then m="$cls::$meth"; elif grep -q "^class $cls\\b" "$src"; then m="$cls/$meth"; else m="$meth"; fi
   v="$HERE/runs/nest_${tu}_${meth//[^A-Za-z0-9_]/_}.py"
   n=$(python3 "$HERE/autonest.py" "$src" "$m" "$v" 2>&1)
   echo "== $tu $m sites=$n"

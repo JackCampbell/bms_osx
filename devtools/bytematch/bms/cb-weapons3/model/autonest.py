@@ -11,7 +11,12 @@ if '::' in method:
     hrx, end = re.compile(r'^[\w:*& ]+?\b%s\(' % re.escape(method)), '}'
 else:
     hrx, end = re.compile(r'^\t(virtual )?[\w:*& ]+?\b%s\(' % re.escape(method)), '\t}'
-i = next(k for k, l in enumerate(lines) if hrx.match(l))
+start = 0
+if '/' in method:  # Class/Method: in-class definition inside 'class Class'
+    cls, method = method.split('/')
+    hrx = re.compile(r'^\t(virtual )?[\w:*& ]+?\b%s\(' % re.escape(method))
+    start = next(k for k, l in enumerate(lines) if re.match(r'^class %s\b' % cls, l))
+i = next(k for k in range(start, len(lines)) if hrx.match(lines[k]) and not lines[k].rstrip().endswith(';'))
 j = next(k for k in range(i + 1, len(lines)) if lines[k] == end)
 IF = re.compile(r'^(\s*)(else )?if \( (.*) \)\s*$')
 
