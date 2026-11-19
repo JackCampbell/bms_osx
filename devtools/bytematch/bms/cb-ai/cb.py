@@ -197,15 +197,15 @@ def variants(f, pattern, sources):
         name = f'{stem}__v{i}.cpp'
         shutil.copy(src, os.path.join(d, name))
         rel = os.path.relpath(os.path.join(d, name), TREE)
-        tmp.append((src, os.path.join(d, name), os.path.join(OBJ, f'__v{i}.o')))
-        lines.append(f'{CMD} -o obj_cbai/__v{i}.o -c /workspace/src/game/server/../../{rel} '
-                     f'> obj_cbai/__v{i}.log 2>&1 || echo "FAILED {i}"')
+        tmp.append((src, os.path.join(d, name), os.path.join(OBJ, f'__{stem}_v{i}.o')))
+        lines.append(f'{CMD} -o obj_cbai/__{stem}_v{i}.o -c /workspace/src/game/server/../../{rel} '
+                     f'> obj_cbai/__{stem}_v{i}.log 2>&1 || echo "FAILED {i}"')
     os.makedirs(OBJ, exist_ok=True)
-    with open(os.path.join(OBJ, 'variants.sh'), 'w') as fh:
+    with open(os.path.join(OBJ, f'variants_{stem}.sh'), 'w') as fh:
         fh.write('\n'.join(lines) + '\n')
     jobs = int(os.environ.get('JOBS', '3'))
     r = subprocess.run(['docker', 'exec', '-w', '/workspace/src/game/server', CONTAINER, 'bash', '-c',
-                        f'tr "\\n" "\\0" < obj_cbai/variants.sh | xargs -0 -P{jobs} -I{{}} bash -c "{{}}"'],
+                        f'tr "\\n" "\\0" < obj_cbai/variants_{stem}.sh | xargs -0 -P{jobs} -I{{}} bash -c "{{}}"'],
                        capture_output=True, text=True)
     R = fm.load_retail(RETAIL)
     rx = re.compile(pattern)
