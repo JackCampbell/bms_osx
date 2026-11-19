@@ -839,7 +839,7 @@ public:
 //-----------------------------------------------------------------------------
 // Computes draw flags for the engine to build its world surface lists
 //-----------------------------------------------------------------------------
-static inline unsigned long BuildEngineDrawWorldListFlags( unsigned nDrawFlags )
+static inline unsigned long BuildEngineDrawWorldListFlags( unsigned nDrawFlags, bool bGBufferWater )
 {
 	unsigned long nEngineFlags = 0;
 
@@ -888,11 +888,44 @@ static inline unsigned long BuildEngineDrawWorldListFlags( unsigned nDrawFlags )
 	if( nDrawFlags & DF_SSAO_DEPTH_PASS )
 	{
 		nEngineFlags |= DRAWWORLDLISTS_DRAW_SSAO | DRAWWORLDLISTS_DRAW_STRICTLYUNDERWATER | DRAWWORLDLISTS_DRAW_INTERSECTSWATER | DRAWWORLDLISTS_DRAW_STRICTLYABOVEWATER ;
-		nEngineFlags &= ~( DRAWWORLDLISTS_DRAW_WATERSURFACE | DRAWWORLDLISTS_DRAW_REFRACTION | DRAWWORLDLISTS_DRAW_REFLECTION );
+		nEngineFlags &= ~( DRAWWORLDLISTS_DRAW_WATERSURFACE | DRAWWORLDLISTS_DRAW_REFRACTION | DRAWWORLDLISTS_DRAW_REFLECTION | DRAWWORLDLISTS_DRAW_SKYBOX );
+	}
+
+	if( nDrawFlags & DF_DRAW_SSAO )
+	{
+		nEngineFlags &= ~( DRAWWORLDLISTS_DRAW_REFRACTION | DRAWWORLDLISTS_DRAW_REFLECTION | DRAWWORLDLISTS_DRAW_SKYBOX );
+		if ( !bGBufferWater )
+			nEngineFlags &= ~DRAWWORLDLISTS_DRAW_WATERSURFACE;
+		nEngineFlags |= DRAWWORLDLISTS_DRAW_GBUFFER_FAST;
+	}
+
+	if( nDrawFlags & 0x400000 )
+	{
+		nEngineFlags &= ~( DRAWWORLDLISTS_DRAW_REFRACTION | DRAWWORLDLISTS_DRAW_REFLECTION | DRAWWORLDLISTS_DRAW_SKYBOX );
+		if ( !bGBufferWater )
+			nEngineFlags &= ~DRAWWORLDLISTS_DRAW_WATERSURFACE;
+		nEngineFlags |= DRAWWORLDLISTS_DRAW_GBUFFER_FAST2;
+	}
+
+	if( nDrawFlags & 0x800000 )
+	{
+		nEngineFlags &= ~( DRAWWORLDLISTS_DRAW_REFRACTION | DRAWWORLDLISTS_DRAW_REFLECTION | DRAWWORLDLISTS_DRAW_SKYBOX );
+		if ( !bGBufferWater )
+			nEngineFlags &= ~DRAWWORLDLISTS_DRAW_WATERSURFACE;
+		nEngineFlags |= DRAWWORLDLISTS_DRAW_GBUFFER_FAST3;
+	}
+
+	if( nDrawFlags & 0x200000 )
+	{
+		nEngineFlags &= ~( DRAWWORLDLISTS_DRAW_REFRACTION | DRAWWORLDLISTS_DRAW_REFLECTION | DRAWWORLDLISTS_DRAW_SKYBOX );
+		if ( !bGBufferWater )
+			nEngineFlags &= ~DRAWWORLDLISTS_DRAW_WATERSURFACE;
+		nEngineFlags |= DRAWWORLDLISTS_DRAW_GBUFFER;
 	}
 
 	return nEngineFlags;
 }
+#line 746
 
 //-----------------------------------------------------------------------------
 //
@@ -3700,7 +3733,7 @@ void CRendering3dView::DrawWorld( IMatRenderContext *pRenderContext, float water
 		return;
 	}
 
-	unsigned long engineFlags = BuildEngineDrawWorldListFlags( m_DrawFlags );
+	unsigned long engineFlags = BuildEngineDrawWorldListFlags( m_DrawFlags, m_bUnknownFlags[5] );
 
 	render->DrawWorldLists( pRenderContext, m_pWorldRenderList, engineFlags, waterZAdjust );
 }
@@ -4734,7 +4767,7 @@ void CRendering3dView::DrawTranslucentRenderables( bool bInSkybox, bool bShadowD
 // 	bool bDrawAboveWater = (nFlags & DF_RENDER_ABOVEWATER) != 0;
 // 	bool bDrawWater = (nFlags & DF_RENDER_WATER) != 0;
 // 	bool bClipSkybox = (nFlags & DF_CLIP_SKYBOX ) != 0;
-	unsigned long nEngineDrawFlags = BuildEngineDrawWorldListFlags( m_DrawFlags & ~DF_DRAWSKYBOX );
+	unsigned long nEngineDrawFlags = BuildEngineDrawWorldListFlags( m_DrawFlags & ~DF_DRAWSKYBOX, m_bUnknownFlags[5] );
 
 	DetailObjectSystem()->BeginTranslucentDetailRendering();
 
