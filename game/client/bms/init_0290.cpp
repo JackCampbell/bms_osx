@@ -32,13 +32,6 @@ static inline bool HudDrawsDigitBackground()
 	return *( (bool *)GetClientModeNormal() + 0x824 );
 }
 
-// C_BasePlayer::m_ArmorValue (DT_LocalPlayerExclusive, +0x1330) is private in this tree's c_baseplayer.h;
-// request ccl-hud-baseplayer-armorvalue asks for Crowbar's public accessor
-FORCEINLINE int GetPlayerArmorValue( C_BasePlayer *pPlayer )
-{
-	return *(int *)( (char *)pPlayer + 0x1330 );
-}
-
 class CHudArmor : public CHudElement, public vgui::EditablePanel
 {
 	DECLARE_CLASS_SIMPLE( CHudArmor, vgui::EditablePanel );
@@ -158,7 +151,7 @@ void CHudArmor::Reset()
 	if ( !g_pGameRules || !g_pGameRules->IsMultiplayer() )
 	{
 		C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-		UpdateArmor( pPlayer ? GetPlayerArmorValue( pPlayer ) : m_iArmor );
+		UpdateArmor( pPlayer ? pPlayer->GetArmorValue() : m_iArmor );
 	}
 }
 
