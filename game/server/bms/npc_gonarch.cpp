@@ -744,6 +744,11 @@ public:
 	bool	CanMoveToPoint( Vector vecUnused, float flDist, Vector &vecResult );
 	void	SummonCrabs( bool bQueue );
 	void	SummonCrabsInternal( int nCount, int nType );
+	void	SummonCrabsInternalDrop( int nCount );
+	void	LaunchMortar( void );
+	void	LaunchBallSpit( void );
+	void	LaunchBallSpitWave( void );
+	void	ShockWaveAttack( void );
 	void	CalculateMortarFractalTargets( void );
 	void	MaintainPhysicsTarget( void );
 	void	ChargeDamage( CBaseEntity *pTarget );
@@ -875,6 +880,108 @@ protected:
 	int m_poseThrow;	// 0x79e4
 	int m_poseHead_Yaw, m_poseHead_Pitch;
 	// sizeof 31216 (0x79f0)
+};
+
+//Fast Growl (Growl High)
+envelopePoint_t envGonarchFastGrowl[] =
+{
+	{	1.0f, 1.0f,
+		0.2f, 0.4f,
+	},
+	{	0.1f, 0.1f,
+		0.8f, 1.0f,
+	},
+	{	0.0f, 0.0f,
+		0.4f, 0.8f,
+	},
+};
+
+//Bark 1 (Growl High)
+envelopePoint_t envGonarchBark1[] =
+{
+	{	1.0f, 1.0f,
+		0.1f, 0.2f,
+	},
+	{	0.0f, 0.0f,
+		0.4f, 0.6f,
+	},
+};
+
+//Bark 2 (Confused)
+envelopePoint_t envGonarchBark2[] =
+{
+	{	1.0f, 1.0f,
+		0.1f, 0.2f,
+	},
+	{	0.2f, 0.3f,
+		0.1f, 0.2f,
+	},
+	{	0.0f, 0.0f,
+		0.4f, 0.6f,
+	},
+};
+
+//Pain
+envelopePoint_t envGonarchPain1[] =
+{
+	{	1.0f, 1.0f,
+		0.1f, 0.2f,
+	},
+	{	-1.0f, -1.0f,
+		0.5f, 0.8f,
+	},
+	{	0.1f, 0.2f,
+		0.1f, 0.2f,
+	},
+	{	0.0f, 0.0f,
+		0.5f, 0.75f,
+	},
+};
+
+//Squeeze (High Growl)
+envelopePoint_t envGonarchSqueeze[] =
+{
+	{	1.0f, 1.0f,
+		0.1f, 0.2f,
+	},
+	{	0.0f, 0.0f,
+		1.0f, 1.5f,
+	},
+};
+
+//Scratch (Low Growl)
+envelopePoint_t envGonarchScratch[] =
+{
+	{	1.0f, 1.0f,
+		0.4f, 0.6f,
+	},
+	{	0.5f, 0.5f,
+		0.4f, 0.6f,
+	},
+	{	0.0f, 0.0f,
+		1.0f, 1.5f,
+	},
+};
+
+//Grunt
+envelopePoint_t envGonarchGrunt[] =
+{
+	{	0.6f, 1.0f,
+		0.1f, 0.2f,
+	},
+	{	0.0f, 0.0f,
+		0.1f, 0.2f,
+	},
+};
+
+envelopePoint_t envGonarchGrunt2[] =
+{
+	{	0.2f, 0.4f,
+		0.1f, 0.2f,
+	},
+	{	0.0f, 0.0f,
+		0.4f, 0.6f,
+	},
 };
 
 static impactentry_t gonarchLinearTable[] =
@@ -1118,11 +1225,6 @@ bool CNPC_Gonarch::CanBecomeRagdoll()
 		return true;
 
 	return true;
-}
-
-void CNPC_Gonarch::HandleAnimEvent( animevent_t* a0 )
-{
-	BaseClass::HandleAnimEvent( a0 );
 }
 
 void CNPC_Gonarch::PopulatePoseParameters()
@@ -3008,6 +3110,390 @@ public:
 	CNPC_Gonarch	*m_pAttacker;
 };
 
+void CNPC_Gonarch::HandleAnimEvent( animevent_t *pEvent )
+{
+	int nEvent = pEvent->Event();
+
+	if ( nEvent == AE_GONARCH_CHARGE_EARLYOUT && !g_pGameRules->IsSkillLevel( SKILL_EASY ) &&
+		 ( m_tGSState == GONARCHSTATE_FINAL_ARENA || m_tGSState == GONARCHSTATE_CUSTOM_AI ) )
+	{
+		// Cancel the charge if it's no longer valid
+		if ( ShouldCharge( GetAbsOrigin(), GetEnemy()->GetAbsOrigin(), true ) == false )
+		{
+			myParams.m_AttackTimers[GON_ATK_CHARGE].m_flNextAttackTime = gpGlobals->curtime + myParams.m_AttackTimers[GON_ATK_CHARGE].m_flInterval * 0.5f;
+			SetSchedule( SCHED_GONARCH_CHARGE_CANCEL );
+		}
+
+		return;
+	}
+
+	if ( nEvent == AE_GONARCH_SCREENSHAKE )
+	{
+		char token[256];
+		const char *p = pEvent->options;
+
+		p = nexttoken( token, p, ' ' );
+		float flAmplitude = 0.0f;
+		if ( token[0] )
+		{
+			flAmplitude = atof( token );
+		}
+
+		p = nexttoken( token, p, ' ' );
+		float flFrequency = 0.0f;
+		if ( token[0] )
+		{
+			flFrequency = atof( token );
+		}
+
+		p = nexttoken( token, p, ' ' );
+		float flDuration = 0.0f;
+		if ( token[0] )
+		{
+			flDuration = atof( token );
+		}
+
+		p = nexttoken( token, p, ' ' );
+		float flRadius = 0.0f;
+		if ( token[0] )
+		{
+			flRadius = atof( token );
+		}
+
+		UTIL_ScreenShake( GetAbsOrigin(), flAmplitude, flFrequency, flDuration, flRadius, SHAKE_START );
+		return;
+	}
+
+	// Don't handle anim events after death
+	if ( m_NPCState == NPC_STATE_DEAD )
+	{
+		BaseClass::HandleAnimEvent( pEvent );
+		return;
+	}
+
+	if ( nEvent == AE_GONARCH_SHOVE_PHYSOBJECT )
+	{
+		myParams.m_AttackTimers[GON_ATK_PHYSATTACK].DoAttack( 0 );
+
+		CBaseEntity *pEnemy = GetEnemy();
+
+		if ( m_hPhysicsTarget == NULL )
+		{
+			// Disrupt other objects near us anyway
+			ImpactShock( WorldSpaceCenter(), 150, 250.0f );
+			return;
+		}
+
+		if ( pEnemy != NULL )
+		{
+			//Setup the throw velocity
+			IPhysicsObject *physObj = m_hPhysicsTarget->VPhysicsGetObject();
+			Vector vecShoveVel = ( pEnemy->GetAbsOrigin() - m_hPhysicsTarget->WorldSpaceCenter() );
+			VectorNormalize( vecShoveVel );
+
+			// Must still be close enough to our target
+			Vector shoveDir = m_hPhysicsTarget->WorldSpaceCenter() - WorldSpaceCenter();
+			float shoveDist = VectorNormalize( shoveDir );
+			if ( shoveDist > 300.0f )
+			{
+				// Pick a new target next time (this one foiled us!)
+				RememberFailedPhysicsTarget( m_hPhysicsTarget );
+				m_hPhysicsTarget = NULL;
+				return;
+			}
+
+			Vector vecTargetDir = vecShoveVel;
+
+			// Get our shove direction
+			GetPhysicsShoveDir( m_hPhysicsTarget, physObj->GetMass(), &vecShoveVel );
+
+			// If the player isn't looking at me, be more forgiving about hitting them
+			if ( !m_bPlayerInHealingPool && HasCondition( COND_ENEMY_FACING_ME ) == false )
+			{
+				// Build an arc around the top of the target that we'll offset our aim by
+				float flSin, flCos;
+				float flRad = random->RandomFloat( 0, M_PI / 6.0f ); // +/- 30 deg
+				if ( random->RandomInt( 0, 1 ) )
+					flRad *= -1.0f;
+
+				SinCos( flRad, &flSin, &flCos );
+
+				// Rotate the 2-d circle to be "facing" along our shot direction
+				Vector vecArc;
+				QAngle vecAngles;
+				VectorAngles( vecTargetDir, vecAngles );
+				VectorRotate( Vector( 0.0f, flCos, flSin ), vecAngles, vecArc );
+
+				// Find the radius by which to avoid the player
+				float flOffsetRadius = ( m_hPhysicsTarget->CollisionProp()->BoundingRadius() + GetEnemy()->CollisionProp()->BoundingRadius() ) * 1.5f;
+
+				// Add this to our velocity to offset it
+				vecShoveVel += ( vecArc * flOffsetRadius );
+			}
+
+			// Factor out mass
+			vecShoveVel *= physObj->GetMass() * 1.25f;
+
+			float flDragCoef = 0.0f;
+			physObj->SetDragCoefficient( &flDragCoef, &flDragCoef );
+
+			//Send it flying
+			AngularImpulse angVel( random->RandomFloat(-180, 180), 100, random->RandomFloat(-360, 360) );
+			physObj->ApplyForceCenter( vecShoveVel );
+			physObj->AddVelocity( NULL, &angVel );
+		}
+
+		//Display dust
+		Vector vecRandom = RandomVector( -1, 1 );
+		VectorNormalize( vecRandom );
+		g_pEffects->Dust( m_hPhysicsTarget->WorldSpaceCenter(), vecRandom, 64.0f, 32 );
+
+		// If it's being held by the player, break that bond
+		Pickup_ForcePlayerToDropThisObject( m_hPhysicsTarget );
+
+		EmitSound( "NPC_Gonarch.HitHard" );
+
+		//Clear the state information, we're done
+		ClearCondition( COND_GONARCH_PHYSICS_TARGET );
+		ClearCondition( COND_GONARCH_PHYSICS_TARGET_INVALID );
+
+		// Disrupt other objects near it, including the m_hPhysicsTarget if we had no valid enemy
+		ImpactShock( m_hPhysicsTarget->WorldSpaceCenter(), 150, 250.0f, pEnemy != NULL ? m_hPhysicsTarget : NULL );
+
+		// Notify any squad members that we're no longer monopolizing this object
+		if ( GetSquad() != NULL )
+		{
+			GetSquad()->BroadcastInteraction( g_interactionGonarchShovedPhysicsObject, (void *)((CBaseEntity *)m_hPhysicsTarget), this );
+		}
+
+		m_hPhysicsTarget = NULL;
+		m_FailedPhysicsTargets.RemoveAll();
+
+		return;
+	}
+
+	if ( nEvent == AE_GONARCH_CHARGE_HIT )
+	{
+		UTIL_ScreenShake( GetAbsOrigin(), 32.0f, 4.0f, 1.0f, 512, SHAKE_START );
+		EmitSound( "NPC_Gonarch.HitHard" );
+
+		Vector	startPos = GetAbsOrigin();
+		float	checkSize = ( CollisionProp()->BoundingRadius() + 8.0f );
+		Vector	endPos = startPos + ( BodyDirection3D() * checkSize );
+
+		CTraceFilterCharge traceFilter( this, COLLISION_GROUP_NONE, this );
+
+		Ray_t ray;
+		ray.Init( startPos, endPos, GetHullMins(), GetHullMaxs() );
+
+		trace_t tr;
+		enginetrace->TraceRay( ray, MASK_SHOT, &traceFilter, &tr );
+
+		if ( g_debug_gonarch.GetInt() == 1 )
+		{
+			Vector hullMaxs = GetHullMaxs();
+			hullMaxs.x += checkSize;
+
+			NDebugOverlay::BoxDirection( startPos, GetHullMins(), hullMaxs, BodyDirection2D(), 100, 255, 255, 20, 1.0f );
+		}
+
+		if ( m_hChargeTarget && m_hChargeTarget->IsAlive() == false )
+		{
+			m_hChargeTarget = NULL;
+			m_hChargeTargetPosition = NULL;
+		}
+
+		// Cause a shock wave from this point which will distrupt nearby physics objects
+		ImpactShock( tr.endpos, 256, 500 );
+
+		m_fShoveAttackPitFallTimeLimit = gpGlobals->curtime + sk_gonarch_shove_pitfall_time_threshold.GetFloat();
+		return;
+	}
+
+	if ( nEvent == AE_GONARCH_SHOVE )
+	{
+		EmitSound( "NPC_Gonarch.StepLight", pEvent->eventtime );
+		Shove();
+		return;
+	}
+
+	if ( nEvent == AE_GONARCH_FOOTSTEP_LIGHT )
+	{
+		Footstep( false );
+		return;
+	}
+
+	if ( nEvent == AE_GONARCH_FOOTSTEP_HEAVY )
+	{
+		Footstep( true );
+		return;
+	}
+
+	if ( nEvent == AE_GONARCH_VOICE_GROWL )
+	{
+		StartSounds();
+
+		float duration = 0.0f;
+
+		if ( random->RandomInt( 0, 10 ) < 6 )
+		{
+			duration = ENVELOPE_CONTROLLER.SoundPlayEnvelope( m_pGrowlHighSound, SOUNDCTRL_CHANGE_VOLUME, envGonarchFastGrowl, ARRAYSIZE(envGonarchFastGrowl) );
+		}
+		else
+		{
+			duration = 1.0f;
+			EmitSound( "NPC_Gonarch.FrustratedRoar" );
+			ENVELOPE_CONTROLLER.SoundFadeOut( m_pGrowlHighSound, 0.5f, false );
+		}
+
+		m_flAngerNoiseTime = gpGlobals->curtime + duration + random->RandomFloat( 2.0f, 4.0f );
+
+		ENVELOPE_CONTROLLER.SoundChangeVolume( m_pBreathSound, 0.0f, 0.1f );
+		ENVELOPE_CONTROLLER.SoundChangeVolume( m_pGrowlIdleSound, 0.0f, 0.1f );
+
+		m_flBreathTime = gpGlobals->curtime + duration - 0.2f;
+
+		EmitSound( "NPC_Gonarch.Anger" );
+		return;
+	}
+
+	if ( nEvent == AE_GONARCH_VOICE_BARK )
+	{
+		StartSounds();
+
+		float duration = ENVELOPE_CONTROLLER.SoundPlayEnvelope( m_pGrowlHighSound, SOUNDCTRL_CHANGE_VOLUME, envGonarchBark1, ARRAYSIZE(envGonarchBark1) );
+		ENVELOPE_CONTROLLER.SoundPlayEnvelope( m_pConfusedSound, SOUNDCTRL_CHANGE_VOLUME, envGonarchBark2, ARRAYSIZE(envGonarchBark2) );
+
+		m_flAngerNoiseTime = gpGlobals->curtime + duration + random->RandomFloat( 2.0f, 4.0f );
+
+		ENVELOPE_CONTROLLER.SoundChangeVolume( m_pBreathSound, 0.0f, 0.1f );
+		ENVELOPE_CONTROLLER.SoundChangeVolume( m_pGrowlIdleSound, 0.0f, 0.1f );
+
+		m_flBreathTime = gpGlobals->curtime + duration - 0.2f;
+		return;
+	}
+
+	if ( nEvent == AE_GONARCH_VOICE_PAIN )
+	{
+		StartSounds();
+
+		float duration = ENVELOPE_CONTROLLER.SoundPlayEnvelope( m_pConfusedSound, SOUNDCTRL_CHANGE_VOLUME, envGonarchPain1, ARRAYSIZE(envGonarchPain1) );
+		ENVELOPE_CONTROLLER.SoundPlayEnvelope( m_pGrowlHighSound, SOUNDCTRL_CHANGE_VOLUME, envGonarchBark2, ARRAYSIZE(envGonarchBark2) );
+
+		ENVELOPE_CONTROLLER.SoundChangeVolume( m_pBreathSound, 0.0f, 0.1f );
+		ENVELOPE_CONTROLLER.SoundChangeVolume( m_pGrowlIdleSound, 0.0f, 0.1f );
+
+		m_flBreathTime = gpGlobals->curtime + duration - 0.2f;
+		return;
+	}
+
+	if ( nEvent == AE_GONARCH_VOICE_SQUEEZE )
+	{
+		StartSounds();
+
+		float duration = ENVELOPE_CONTROLLER.SoundPlayEnvelope( m_pGrowlHighSound, SOUNDCTRL_CHANGE_VOLUME, envGonarchSqueeze, ARRAYSIZE(envGonarchSqueeze) );
+
+		ENVELOPE_CONTROLLER.SoundChangeVolume( m_pBreathSound, 0.6f, random->RandomFloat( 2.0f, 4.0f ) );
+		ENVELOPE_CONTROLLER.SoundChangePitch( m_pBreathSound, random->RandomInt( 60, 80 ), random->RandomFloat( 2.0f, 4.0f ) );
+
+		ENVELOPE_CONTROLLER.SoundChangeVolume( m_pGrowlIdleSound, 0.0f, 0.1f );
+
+		m_flBreathTime = gpGlobals->curtime + ( duration * 0.5f );
+
+		EmitSound( "NPC_Gonarch.Anger" );
+		return;
+	}
+
+	if ( nEvent == AE_GONARCH_VOICE_SCRATCH )
+	{
+		StartSounds();
+
+		float duration = random->RandomFloat( 2.0f, 4.0f );
+
+		ENVELOPE_CONTROLLER.SoundChangeVolume( m_pBreathSound, 0.6f, duration );
+		ENVELOPE_CONTROLLER.SoundChangePitch( m_pBreathSound, random->RandomInt( 60, 80 ), duration );
+
+		ENVELOPE_CONTROLLER.SoundChangeVolume( m_pGrowlIdleSound, 0.0f, 0.1f );
+
+		m_flBreathTime = gpGlobals->curtime + duration;
+
+		EmitSound( "NPC_Gonarch.Anger" );
+		return;
+	}
+
+	if ( nEvent == AE_GONARCH_VOICE_GRUNT )
+	{
+		StartSounds();
+
+		float duration = ENVELOPE_CONTROLLER.SoundPlayEnvelope( m_pConfusedSound, SOUNDCTRL_CHANGE_VOLUME, envGonarchGrunt, ARRAYSIZE(envGonarchGrunt) );
+		ENVELOPE_CONTROLLER.SoundPlayEnvelope( m_pGrowlHighSound, SOUNDCTRL_CHANGE_VOLUME, envGonarchGrunt2, ARRAYSIZE(envGonarchGrunt2) );
+
+		ENVELOPE_CONTROLLER.SoundChangeVolume( m_pBreathSound, 0.0f, 0.1f );
+		ENVELOPE_CONTROLLER.SoundChangeVolume( m_pGrowlIdleSound, 0.0f, 0.1f );
+
+		m_flBreathTime = gpGlobals->curtime + duration;
+		return;
+	}
+
+	if ( nEvent == AE_GONARCH_SPIT_MORTAR || nEvent == AE_GONARCH_SPIT_MORTAR_2 || nEvent == AE_GONARCH_SPIT_MORTAR_3 )
+	{
+		LaunchMortar();
+		return;
+	}
+
+	if ( nEvent == AE_GONARCH_SPIT_BALLSACK )
+	{
+		LaunchBallSpit();
+		return;
+	}
+
+	if ( nEvent == AE_GONARCH_SPIT_BALLSACK_WAVE )
+	{
+		LaunchBallSpitWave();
+		return;
+	}
+
+	if ( nEvent == AE_GONARCH_BEBCRAB_SPAWN_0 )
+	{
+		SummonCrabs( true );
+		SummonCrabsInternal( m_nCrabsInSpawnQue / 3, 0 );
+		return;
+	}
+
+	if ( nEvent == AE_GONARCH_BEBCRAB_SPAWN )
+	{
+		if ( m_tGSState == GONARCHSTATE_FINAL_ARENA || m_tGSState == GONARCHSTATE_CUSTOM_AI )
+		{
+			SummonCrabsInternal( m_nCrabsInSpawnQue / 3, m_nCrabsInSpawnQue / 3 );
+		}
+		else
+		{
+			SummonCrabs( false );
+		}
+		return;
+	}
+
+	if ( nEvent == AE_GONARCH_BEBCRAB_SPAWN_2 )
+	{
+		SummonCrabsInternal( m_nCrabsInSpawnQue / 3, ( m_nCrabsInSpawnQue * 2 ) / 3 );
+		return;
+	}
+
+	if ( nEvent == AE_GONARCH_BEBCRAB_SPAWN_DROP )
+	{
+		SummonCrabsInternalDrop( 3 );
+		return;
+	}
+
+	if ( nEvent == AE_GONARCH_SHOCKWAVE )
+	{
+		ShockWaveAttack();
+		return;
+	}
+
+	BaseClass::HandleAnimEvent( pEvent );
+}
+
 #define	MIN_FOOTSTEP_NEAR_DIST	Square( 80*12.0f )// ft
 
 //-----------------------------------------------------------------------------
@@ -3702,8 +4188,114 @@ bool CNPC_Gonarch::CanMoveToPoint( Vector vecUnused, float flDist, Vector &vecRe
 	return true;
 }
 
+// Spawn positions
+struct spawnpos_t
+{
+	float flForward;
+	float flRight;
+};
+
+spawnpos_t sCrabSpawnPositions[] =
+{
+	{ 0, 200 },
+	{ 0, -200 },
+	{ 128, 128 },
+	{ 128, -128 },
+	{ -128, 128 },
+	{ -128, -128 },
+	{ 200, 0 },
+	{ -200, 0 },
+};
+
 void CNPC_Gonarch::SummonCrabsInternal( int nCount, int nType )
 {
+	// We want to spawn them around the gonarch
+	Vector vecForward, vecRight;
+	AngleVectors( QAngle(0,GetAbsAngles().y,0), &vecForward, &vecRight, NULL );
+
+	static int iSpawnPoint = nType;
+
+	for ( int i = 0; i < nCount; i++ )
+	{
+		// Determine spawn position for the crab
+		Vector vecSpawn = GetAbsOrigin() + ( sCrabSpawnPositions[iSpawnPoint].flForward * vecForward ) + ( sCrabSpawnPositions[iSpawnPoint].flRight * vecRight );
+		iSpawnPoint++;
+		if ( iSpawnPoint >= ARRAYSIZE(sCrabSpawnPositions) )
+			iSpawnPoint = 0;
+
+		// Randomise it a little
+		vecSpawn.x += RandomFloat( -64, 64 );
+		vecSpawn.y += RandomFloat( -64, 64 );
+		vecSpawn.z += 64;
+
+		// Make sure it's clear
+		trace_t	tr;
+		UTIL_TraceHull( vecSpawn, vecSpawn - Vector(0,0,128), NAI_Hull::Mins( HULL_MEDIUM ), NAI_Hull::Maxs( HULL_MEDIUM ), MASK_NPCSOLID, NULL, COLLISION_GROUP_NONE, &tr );
+		if ( tr.startsolid || tr.allsolid )
+		{
+			if ( g_debug_gonarch.GetInt() == 2 )
+			{
+				NDebugOverlay::Box( tr.endpos, NAI_Hull::Mins( HULL_MEDIUM ), NAI_Hull::Maxs( HULL_MEDIUM ), 255, 0, 0, true, 5.0f );
+			}
+			continue;
+		}
+
+		CAI_BaseNPC	*pent = (CAI_BaseNPC*)CreateEntityByName( "npc_headcrab_baby" );
+		if ( !pent )
+			break;
+
+		if ( g_debug_gonarch.GetInt() == 2 )
+		{
+			NDebugOverlay::Box( tr.endpos, NAI_Hull::Mins( HULL_MEDIUM ), NAI_Hull::Maxs( HULL_MEDIUM ), 0, 255, 0, true, 5.0f );
+			NDebugOverlay::Line( WorldSpaceCenter(), tr.endpos, 0, 255, 0, true, 5.0f );
+		}
+
+		vecSpawn = tr.endpos;
+		pent->SetAbsOrigin( vecSpawn );
+
+		// Start facing our enemy if we have one, otherwise just match the gonarch.
+		Vector vecFacing = vecForward;
+		if ( GetEnemy() )
+		{
+			vecFacing = GetEnemy()->GetAbsOrigin() - GetAbsOrigin();
+			VectorNormalize( vecFacing );
+		}
+		QAngle vecAngles;
+		VectorAngles( vecFacing, vecAngles );
+		vecAngles.z = 0;
+		vecAngles.x = 0;
+		pent->SetAbsAngles( vecAngles );
+
+		pent->AddSpawnFlags( SF_NPC_FALL_TO_GROUND );
+		pent->AddSpawnFlags( SF_NPC_FADE_CORPSE );
+
+		// Make the crab fire my input when he dies
+		pent->KeyValue( "OnDeath", UTIL_VarArgs("%s,SummonedCrabDied,,0,-1", STRING(GetEntityName())) );
+
+		DispatchSpawn( pent );
+		pent->Activate();
+
+		// Add it to our squad
+		if ( GetSquad() != NULL )
+		{
+			GetSquad()->AddToSquad( pent );
+		}
+
+		// Set the crab's enemy to our enemy
+		if ( GetEnemy() )
+		{
+			pent->SetEnemy( GetEnemy() );
+			pent->SetState( NPC_STATE_COMBAT );
+			pent->UpdateEnemyMemory( GetEnemy(), GetEnemy()->GetAbsOrigin() );
+		}
+
+		m_iNumLiveCrabs++;
+		m_nFlood_NumLiveCrabs++;
+	}
+
+	if ( g_debug_gonarch.GetInt() == 2 )
+	{
+	}
 }
 
 void CNPC_Gonarch::SummonCrabs( bool bQueue )
@@ -3768,6 +4360,82 @@ void CNPC_Gonarch::SummonCrabs( bool bQueue )
 	else
 	{
 		SummonCrabsInternal( nCrabs, 0 );
+	}
+}
+
+void CNPC_Gonarch::SummonCrabsInternalDrop( int nCount )
+{
+	// We want to drop them right under the gonarch
+	Vector vecForward, vecRight;
+	AngleVectors( QAngle(0,GetAbsAngles().y,0), &vecForward, &vecRight, NULL );
+
+	static int iSpawnPoint = 0;
+
+	for ( int i = 0; i < nCount; i++ )
+	{
+		Vector vecSpawn = GetAbsOrigin() - Vector( 0, 0, dev_gon_bebcrab_drop_offset.GetFloat() );
+		iSpawnPoint++;
+		if ( iSpawnPoint >= ARRAYSIZE(sCrabSpawnPositions) )
+			iSpawnPoint = 0;
+
+		// Make sure it's clear
+		trace_t	tr;
+		UTIL_TraceHull( vecSpawn, vecSpawn - Vector(0,0,128), NAI_Hull::Mins( HULL_MEDIUM ), NAI_Hull::Maxs( HULL_MEDIUM ), MASK_NPCSOLID, NULL, COLLISION_GROUP_NONE, &tr );
+		if ( tr.startsolid || tr.allsolid )
+		{
+			if ( g_debug_gonarch.GetInt() == 2 )
+			{
+				NDebugOverlay::Box( tr.endpos, NAI_Hull::Mins( HULL_MEDIUM ), NAI_Hull::Maxs( HULL_MEDIUM ), 255, 0, 0, true, 5.0f );
+			}
+			continue;
+		}
+
+		CAI_BaseNPC	*pent = (CAI_BaseNPC*)CreateEntityByName( "npc_headcrab_baby" );
+		if ( !pent )
+			return;
+
+		if ( g_debug_gonarch.GetInt() == 2 )
+		{
+			NDebugOverlay::Box( tr.endpos, NAI_Hull::Mins( HULL_MEDIUM ), NAI_Hull::Maxs( HULL_MEDIUM ), 0, 255, 0, true, 5.0f );
+			NDebugOverlay::Line( WorldSpaceCenter(), tr.endpos, 0, 255, 0, true, 5.0f );
+		}
+
+		vecSpawn = tr.endpos;
+		pent->SetAbsOrigin( vecSpawn );
+
+		// Start facing our enemy if we have one, otherwise just match the gonarch.
+		Vector vecFacing = vecForward;
+		if ( GetEnemy() )
+		{
+			vecFacing = GetEnemy()->GetAbsOrigin() - GetAbsOrigin();
+			VectorNormalize( vecFacing );
+		}
+		QAngle vecAngles;
+		VectorAngles( vecFacing, vecAngles );
+		pent->SetAbsAngles( vecAngles );
+
+		pent->AddSpawnFlags( SF_NPC_FALL_TO_GROUND );
+		pent->AddSpawnFlags( SF_NPC_FADE_CORPSE );
+
+		DispatchSpawn( pent );
+		pent->Activate();
+
+		// Add it to our squad
+		if ( GetSquad() != NULL )
+		{
+			GetSquad()->AddToSquad( pent );
+		}
+
+		// Set the crab's enemy to our enemy
+		if ( GetEnemy() )
+		{
+			pent->SetEnemy( GetEnemy() );
+			pent->SetState( NPC_STATE_COMBAT );
+			pent->UpdateEnemyMemory( GetEnemy(), GetEnemy()->GetAbsOrigin() );
+		}
+
+		m_iNumLiveCrabs++;
+		m_nFlood_NumLiveCrabs++;
 	}
 }
 
