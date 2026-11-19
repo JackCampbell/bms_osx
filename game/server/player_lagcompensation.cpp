@@ -15,6 +15,7 @@
 #include "BaseAnimatingOverlay.h"
 #include "tier0/vprof.h"
 #include "collisionutils.h"
+#include "ai_basenpc.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -175,6 +176,22 @@ void CLagCompensationManager::FrameUpdatePostEntityThink()
 		if ( rbEntityList.Find( pAddEntity ) == rbEntityList.InvalidIndex() )
 		{
 			rbEntityList.Insert( pAddEntity );
+		}
+	}
+
+	// Add NPCs
+	if ( sv_unlag_npc.GetBool() )
+	{
+		for ( int i = 0; i < g_AI_Manager.NumAIs(); i++ )
+		{
+			CAI_BaseNPC *pNPC = g_AI_Manager.AccessAIs()[ i ];
+			if ( !pNPC )
+				continue;
+
+			if ( rbEntityList.Find( pNPC ) == rbEntityList.InvalidIndex() )
+			{
+				rbEntityList.Insert( pNPC );
+			}
 		}
 	}
 
