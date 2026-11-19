@@ -13,6 +13,7 @@
 
 #include "convar.h"
 #include "mathlib/vector.h"
+#include "mathlib/camera.h"
 #include "materialsystem/MaterialSystemUtil.h"
 
 class CVolumeCuller;
@@ -63,6 +64,8 @@ public:
 		m_pCSMVolumeCuller = NULL;
 		m_bUnknown325 = false;
 	}
+
+	float ComputeViewMatrices( VMatrix *pWorldToView, VMatrix *pViewToProjection, VMatrix *pWorldToProjection ) const;
 
 // shared by 2D & 3D views
 
@@ -154,6 +157,46 @@ public:
 	bool		m_bUnknown325;
 };
 
+inline float CViewSetup::ComputeViewMatrices( VMatrix *pWorldToView, VMatrix *pViewToProjection, VMatrix *pWorldToProjection ) const
+{
+	float flAspectRatio = m_flAspectRatio;
+	if ( flAspectRatio == 0.0f )
+	{
+		flAspectRatio = (height != 0) ? ( (float)width / (float)height ) : 1.0f;
+	}
 
+	if( !m_bCustomViewMatrix )
+	{
+		ComputeViewMatrix( pWorldToView, origin, angles );
+	}
+	else
+	{
+		ComputeViewMatrix( pWorldToView, m_matCustomViewMatrix );
+	}
+
+	if ( m_bCustomProjMatrix )
+	{
+		*pViewToProjection = m_matCustomProjMatrix;
+	}
+	else if ( m_bOrtho )
+	{
+		MatrixBuildOrtho( *pViewToProjection, m_OrthoLeft, m_OrthoTop, 
+			m_OrthoRight, m_OrthoBottom, zNear, zFar );
+	}
+	else if ( m_bOffCenter ) // Off-center projection, useful for AA jitter and tiled output of posters
+	{
+		MatrixBuildPerspectiveOffCenterX( *pViewToProjection, fov, flAspectRatio, 
+			zNear, zFar, m_flOffCenterBottom, m_flOffCenterTop,
+			m_flOffCenterLeft, m_flOffCenterRight );
+	}
+	else
+	{
+		MatrixBuildPerspectiveX( *pViewToProjection, fov, flAspectRatio, zNear, zFar );
+	}
+
+	MatrixMultiply( *pViewToProjection, *pWorldToView, *pWorldToProjection );
+
+	return flAspectRatio;
+}
 
 #endif // VIEW_SHARED_H

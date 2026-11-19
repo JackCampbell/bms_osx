@@ -62,6 +62,7 @@ class IConVar;
 class IClientEntity;
 class ICollideable;
 class IClientNetworkable;
+class IWorkshop;
 
 //-----------------------------------------------------------------------------
 // Purpose: This data structure is filled in by the engine when the client .dll requests information about
@@ -592,15 +593,16 @@ public:
 	virtual bool IsConnectedToVACSecureServer() = 0;	// [Steam3Client()]
 	virtual void Unknown152() = 0;						// empty
 	virtual void DecayLights() = 0;						// [CL_DecayLights]
-	virtual bool Unknown154() = 0;
+	// Is there water anywhere in the level?
+	virtual bool	DoesLevelContainWater() const = 0;
 	virtual bool IsTransitioningToLoad() = 0;			// [HostState_IsTransitioningToLoad]
 	virtual void GetStartupImage( char *pOutBuffer, int nOutBufferSize ) = 0;			// "console/startup%s" + widescreen suffix
 	virtual void GetMainMenuBackgroundImage( char *pOutBuffer, int nOutBufferSize ) = 0;	// "console/%s%s" from CL_GetBackgroundLevelName
-	virtual int Unknown158() = 0;
+	virtual const char *	GetSaveDirName() = 0; // get a pointer to the path where saves should go (with a trailing slash already added)
 	virtual bool IsSecureServerAllowed() = 0;			// [Host_IsSecureServerAllowed]
-	virtual int Unknown160() = 0;
+	virtual IWorkshop *GetWorkshop() = 0;			// CBlackMesaWorkshopBase; same object as IVEngineServer::GetWorkshop
 	virtual bool IsWindowedBorderlessMode() = 0;
-	virtual void *Unknown162() = 0;
+	virtual const char *GetBaseDirectory() = 0;			// com_basedir
 };
 
 
