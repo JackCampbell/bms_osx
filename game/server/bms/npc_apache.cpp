@@ -8,6 +8,7 @@
 #include "ai_hint.h"
 #include "particle_parse.h"
 #include "soundenvelope.h"
+#include "sprite.h"
 #include "bms_shareddefs.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -102,6 +103,7 @@ public:
 	void InputOmniscientOff( inputdata_t &inputdata );
 	void InputBlindfireOn( inputdata_t &inputdata );
 	void InputBlindfireOff( inputdata_t &inputdata );
+	void UpdateWarningLights( int iLevel );
 
 private:
 	int	m_iAttachmentRocketPodLeft;	// 0xfb4
@@ -139,7 +141,7 @@ private:
 	int	m_iRocketBarrageShots;	// 0x10b8
 	bool	m_bRightRocket;	// 0x10bc
 	char	m_pad_10bd[3];
-	EHANDLE	m_hRocketWarningLight[2];	// 0x10c0
+	CHandle< CSprite >	m_hRocketWarningLight[2];	// 0x10c0
 	bool	m_bBlindfire;	// 0x10c8
 	bool	m_bOmniscient;	// 0x10c9
 	bool	m_bNerfedFireCone;	// 0x10ca
@@ -490,6 +492,23 @@ Vector CNPC_Apache::GetMaxAngularAccel()
 void CNPC_Apache::IntializeBoneController()
 {
 	m_BoneFollowerManager.InitBoneFollowers( this, ARRAYSIZE( pFollowerBoneNames ), pFollowerBoneNames );
+}
+
+void CNPC_Apache::UpdateWarningLights( int iLevel )
+{
+	static Color colorState[] =
+	{
+		Color( 16, 255, 16, 200 ),
+		Color( 255, 179, 0, 200 ),
+		Color( 255, 32, 0, 200 ),
+	};
+
+	Color &clr = colorState[ (int)clamp( (float)iLevel, 0.0f, 3.0f ) ];
+	for ( int i = 0; i < 2; i++ )
+	{
+		if ( m_hRocketWarningLight[i] )
+			m_hRocketWarningLight[i]->SetColor( clr.r(), clr.g(), clr.b() );
+	}
 }
 
 void CNPC_Apache::InputSetRocketTarget( inputdata_t &inputdata )
