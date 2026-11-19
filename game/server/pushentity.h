@@ -32,6 +32,9 @@ public:
 	int			CountMovedEntities() { return m_rgMoved.Count(); }
 	void		StoreMovedEntities( physicspushlist_t &list );
 	void		BeginPush( CBaseEntity *pRootEntity );
+	// updates physics for all pushers that moved this tick
+	void		UpdatePusherPhysicsEndOfTick();
+	void		QueueChildUpdate( CBaseEntity *pChild ) { m_rgUpdatedChildren.AddToTail(pChild); }
 
 protected:
 
@@ -71,7 +74,7 @@ protected:
 	void	ComputeRotationalPushDirection( CBaseEntity *pBlocker, const RotatingPushMove_t &rotPushMove, Vector *pMove, CBaseEntity *pRoot );
 
 	// Speculatively checks to see if all entities in this list can be pushed
-	bool SpeculativelyCheckPush( PhysicsPushedInfo_t &info, const Vector &vecAbsPush, bool bRotationalPush );
+	bool SpeculativelyCheckPush( PhysicsPushedInfo_t &info, const Vector &vecAbsPush, bool bRotationalPush, CBaseEntity *pRoot );
 
 	// Speculatively checks to see if all entities in this list can be pushed
 	virtual bool SpeculativelyCheckRotPush( const RotatingPushMove_t &rotPushMove, CBaseEntity *pRoot );
@@ -120,6 +123,8 @@ protected:
 	QAngle							m_rootPusherStartLocalAngles;
 	float							m_rootPusherStartLocaltime;
 	float							m_flMoveTime;
+	CUtlVector<PhysicsPusherInfo_t>	m_rgUpdatedPushers;
+	CUtlVector<CBaseEntity *>	m_rgUpdatedChildren;
 
 	friend class CPushBlockerEnum;
 };

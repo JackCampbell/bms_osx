@@ -79,7 +79,8 @@ CEnvLaserDot::CEnvLaserDot()
 BEGIN_DATADESC( C_EnvLaserDot )
 END_DATADESC()
 
-IMPLEMENT_CLIENTCLASS_DT( C_EnvLaserDot, DT_EnvLaserDot, CEnvLaserDot )
+IMPLEMENT_CLIENTCLASS( C_EnvLaserDot, DT_EnvLaserDot, CEnvLaserDot )
+BEGIN_RECV_TABLE( C_EnvLaserDot, DT_EnvLaserDot )
 END_RECV_TABLE()
 
 //-----------------------------------------------------------------------------

@@ -92,7 +92,6 @@ protected:
 };
 
 
-#ifndef CLIENT_DLL
 //-----------------------------------------------------------------------------
 // Purpose: 
 // Output : inline LadderMove*
@@ -131,6 +130,5 @@ inline CFuncLadder *CHL2GameMovement::GetLadder()
 {
 	return static_cast<CFuncLadder*>( m_pBlackMesaPlayer->GetLadderEntity() );
 }
-#endif // !CLIENT_DLL
 
 #endif // HL_GAMEMOVEMENT_H

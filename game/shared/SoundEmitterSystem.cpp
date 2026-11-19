@@ -1173,6 +1173,26 @@ void CBaseEntity::EmitSound( const char *soundname, float soundtime /*= 0.0f*/, 
 	EmitSound( filter, entindex(), params );
 }
 
+#if !defined( CLIENT_DLL )
+void CBaseEntity::EmitSoundVol( const char *soundname, float flVolume, float soundtime /*= 0.0f*/, float *duration /*=NULL*/ )
+{
+	VPROF_BUDGET( "CBaseEntity::EmitSound", _T( "CBaseEntity::EmitSound" ) );
+
+	CPASAttenuationFilter filter( this, soundname );
+
+	EmitSound_t params;
+	params.m_pSoundName = soundname;
+	params.m_flVolume = flVolume;
+	params.m_nFlags = SND_CHANGE_VOL;
+	params.m_flSoundTime = soundtime;
+	params.m_pflSoundDuration = duration;
+	params.m_bWarnOnDirectWaveReference = true;
+
+	EmitSound( filter, entindex(), params );
+}
+#endif
+
+#line 1176
 //-----------------------------------------------------------------------------
 // Purpose:  Non-static override for doing the general case of CPASAttenuationFilter( this ), and EmitSound( filter, entindex(), etc. );
 // Input  : *soundname - 
@@ -1467,6 +1487,29 @@ float CBaseEntity::GetSoundDuration( const char *soundname, char const *actormod
 	return enginesound->GetSoundDuration( PSkipSoundChars( UTIL_TranslateSoundName( soundname, actormodel ) ) );
 }
 
+#if !defined( CLIENT_DLL )
+void CBaseEntity::EmitSentenceByIndex( IRecipientFilter& filter, int iEntIndex, int iChannel, int iSentenceIndex, 
+	float flVolume, soundlevel_t iSoundlevel, int iFlags /*= 0*/, int iPitch /*=PITCH_NORM*/,
+	const Vector *pOrigin /*=NULL*/, const Vector *pDirection /*=NULL*/, 
+	bool bUpdatePositions /*=true*/, float soundtime /*=0.0f*/ )
+{
+	CUtlVector< Vector > dummy;
+	enginesound->EmitSentenceByIndex( filter, iEntIndex, iChannel, iSentenceIndex, 
+		flVolume, iSoundlevel, iFlags, iPitch, 0, pOrigin, pDirection, &dummy, bUpdatePositions, soundtime );
+
+	const char *pSentenceName = engine->SentenceNameFromIndex( iSentenceIndex );
+	if ( pSentenceName )
+	{
+		int nLength = strlen( pSentenceName ) + 2;
+		char *pName = new char[ nLength ];
+		Q_snprintf( pName, nLength, "!%s", pSentenceName );
+		CEnvMicrophone::OnSoundPlayed( iEntIndex, pName, iSoundlevel, flVolume, iFlags, iPitch, pOrigin, soundtime, dummy );
+		delete pName;
+	}
+}
+#endif
+
+#line 1470
 //-----------------------------------------------------------------------------
 // Purpose: 
 // Input  : filter - 

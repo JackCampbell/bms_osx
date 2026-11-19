@@ -8,6 +8,8 @@
 #include "baseachievement.h"
 #include "ai_basenpc.h"
 #include "ai_criteria.h"
+#include "ai_squad.h"
+#include "npc_xontroller.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -770,6 +772,19 @@ class CAchievementAntiMatterOverMind : public CBaseAchievement
 		SetGoal( 1 );
 		SetFlags( ACH_LISTEN_KILL_EVENTS | ACH_SAVE_GLOBAL | ACH_FILTER_ATTACKER_IS_PLAYER | ACH_FILTER_VICTIM_IS_PLAYER_ENEMY );
 		SetVictimFilter( "npc_xontroller" );
+	}
+
+	virtual void Event_EntityKilled( CBaseEntity *pVictim, CBaseEntity *pAttacker, CBaseEntity *pInflictor, IGameEvent *event )
+	{
+		if ( pInflictor && pVictim )
+		{
+			CNPC_Xontroller *pXontroller = dynamic_cast< CNPC_Xontroller * >( pVictim );
+			if ( pXontroller )
+			{
+				if ( pXontroller->IsKillerPacifistic() )
+					IncrementCount();
+			}
+		}
 	}
 };
 DECLARE_ACHIEVEMENT( CAchievementAntiMatterOverMind, 45, "BMS_ANTI_MATTER_OVER_MIND", 1 );

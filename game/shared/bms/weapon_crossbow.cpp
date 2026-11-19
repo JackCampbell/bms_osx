@@ -80,7 +80,7 @@ public:
 	virtual bool	IsOwnerInIronsightsClassic( void ) const;
 	virtual Activity GetCrossbowRearmActivity( void ) const;
 
-	void			CheckRearmActivityState( void );
+	void			CheckRearmActivityState( void );	inline void CheckRearmActivityStateInline( void );
 	void			DartLiveUpdate( void );
 
 private:
@@ -402,7 +402,7 @@ void CWeapon_Crossbow::PrimaryAttack( void )
 		WeaponSound( sound, 0.0f );
 		SendWeaponAnim( activity );
 
-		float flNextAttack = gpGlobals->curtime + MAX( GetFireRate( mode ), SequenceDuration() );
+		float flNextAttack = MAX( GetFireRate( mode ), SequenceDuration() ) + gpGlobals->curtime;
 		if ( mode == WEAPON_ATTACK_PRIMARY )
 		{
 			SetNextPrimaryAttack( flNextAttack, false );
@@ -417,7 +417,7 @@ void CWeapon_Crossbow::PrimaryAttack( void )
 		DoMuzzleFlash();
 	}
 
-	if ( g_pGameRules->IsMultiplayer() && InIronsights() && Clip1() <= 0 )
+	if ( g_pGameRules->IsMultiplayer() && InIronsights() && Clip1() > 0 )
 	{
 		ToggleIronSights();
 	}
@@ -452,7 +452,7 @@ void CWeapon_Crossbow::WeaponIdle( void )
 	if ( !HasWeaponIdleTimeElapsed() )
 		return;
 
-	CheckRearmActivityState();
+	CheckRearmActivityStateInline();
 
 	if ( IsLowered() )
 	{
@@ -505,7 +505,7 @@ void CWeapon_Crossbow::ItemPostFrame( void )
 
 	if ( ( pPlayer->m_nButtons & IN_ATTACK2 ) && m_bNeedsToRearm )
 	{
-		CheckRearmActivityState();
+		CheckRearmActivityStateInline();
 
 		if ( m_bNeedsToRearm )
 		{
@@ -530,6 +530,21 @@ CWeapon_Crossbow::CWeapon_Crossbow()
 	m_bFiresUnderwater = true;
 	m_bAltFiresUnderwater = true;
 	m_bNeedsToRearm = false;
+}
+
+inline void CWeapon_Crossbow::CheckRearmActivityStateInline( void )
+{
+	if ( !m_bNeedsToRearm )
+		return;
+
+	CBlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
+	if ( !pViewModel )
+		return;
+
+	if ( pViewModel->GetSequenceActivity( pViewModel->GetSequence() ) == GetCrossbowRearmActivity() && pViewModel->IsSequenceFinished() )
+	{
+		m_bNeedsToRearm = false;
+	}
 }
 
 void CWeapon_Crossbow::CheckRearmActivityState( void )

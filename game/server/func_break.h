@@ -38,6 +38,8 @@ class CBreakable : public CBaseEntity, public IBreakableWithPropData, public CDe
 {
 public:
 	DECLARE_CLASS( CBreakable, CBaseEntity );
+	DECLARE_SERVERCLASS();
+#line 41
 
 	// basic functions
 	virtual void Spawn( void );

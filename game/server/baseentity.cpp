@@ -2610,38 +2610,7 @@ void CBaseEntity::PhysicsRelinkChildren( float dt )
 	}
 }
 
-void CBaseEntity::PhysicsTouchTriggers( const Vector *pPrevAbsOrigin )
-{
-	edict_t *pEdict = edict();
-	if ( pEdict && !IsWorld() )
-	{
-		Assert(CollisionProp());
-		bool isTriggerCheckSolids = IsSolidFlagSet( FSOLID_TRIGGER );
-		bool isSolidCheckTriggers = IsSolid() && !isTriggerCheckSolids;		// NOTE: Moving triggers (items, ammo etc) are not 
-																			// checked against other triggers to reduce the number of touchlinks created
-		if ( !(isSolidCheckTriggers || isTriggerCheckSolids) )
-			return;
-
-		if ( GetSolid() == SOLID_BSP ) 
-		{
-			if ( !GetModel() && Q_strlen( STRING( GetModelName() ) ) == 0 ) 
-			{
-				Warning( "Inserted %s with no model\n", GetClassname() );
-				return;
-			}
-		}
-
-		SetCheckUntouch( true );
-		if ( isSolidCheckTriggers )
-		{
-			engine->SolidMoved( pEdict, CollisionProp(), pPrevAbsOrigin, sm_bAccurateTriggerBboxChecks );
-		}
-		if ( isTriggerCheckSolids )
-		{
-			engine->TriggerMoved( pEdict, sm_bAccurateTriggerBboxChecks );
-		}
-	}
-}
+#line 2645
 
 void CBaseEntity::VPhysicsShadowCollision( int index, gamevcollisionevent_t *pEvent )
 {
@@ -2802,6 +2771,66 @@ bool CBaseEntity::FVisible( CBaseEntity *pEntity, int traceMask, CBaseEntity **p
 
 	trace_t tr;
 	if ( !IsXbox() && ai_LOS_mode.GetBool() )
+	{
+		UTIL_TraceLine(vecLookerOrigin, vecTargetOrigin, traceMask, this, COLLISION_GROUP_NONE, &tr);
+	}
+	else
+	{
+		// If we're doing an LOS search, include NPCs.
+		if ( traceMask == MASK_BLOCKLOS )
+		{
+			traceMask = MASK_BLOCKLOS_AND_NPCS;
+		}
+
+		// Player sees through nodraw
+		if ( IsPlayer() )
+		{
+			traceMask &= ~CONTENTS_BLOCKLOS;
+		}
+
+		// Use the custom LOS trace filter
+		CTraceFilterLOS traceFilter( this, COLLISION_GROUP_NONE, pEntity );
+		UTIL_TraceLine( vecLookerOrigin, vecTargetOrigin, traceMask, &traceFilter, &tr );
+	}
+	
+	if (tr.fraction != 1.0 || tr.startsolid )
+	{
+		// If we hit the entity we're looking for, it's visible
+		if ( tr.m_pEnt == pEntity )
+			return true;
+
+		// Got line of sight on the vehicle the player is driving!
+		if ( pEntity && pEntity->IsPlayer() )
+		{
+			CBasePlayer *pPlayer = assert_cast<CBasePlayer*>( pEntity );
+			if ( tr.m_pEnt == pPlayer->GetVehicleEntity() )
+				return true;
+		}
+
+		if (ppBlocker)
+		{
+			*ppBlocker = tr.m_pEnt;
+		}
+
+		return false;// Line of sight is not established
+	}
+
+	return true;// line of sight is valid.
+}
+
+bool CBaseEntity::FVisibleTrace( CBaseEntity *pEntity, const Vector &vecTarget, int traceMask, CBaseEntity **ppBlocker )
+{
+	VPROF( __FUNCTION__ );
+
+	if ( pEntity->GetFlags() & FL_NOTARGET )
+		return false;
+
+	Vector vecLookerOrigin = EyePosition();//look through the caller's 'eyes'
+	Vector vecTargetOrigin = vecTarget;
+
+	trace_t tr;
+	if ( ai_LOS_mode.GetBool() )
+#line 2805
 	{
 		UTIL_TraceLine(vecLookerOrigin, vecTargetOrigin, traceMask, this, COLLISION_GROUP_NONE, &tr);
 	}
@@ -7026,17 +7055,7 @@ void CBaseEntity::RemoveRecipientsIfNotCloseCaptioning( CRecipientFilter& filter
 //			bUpdatePositions - 
 //			soundtime - 
 //-----------------------------------------------------------------------------
-void CBaseEntity::EmitSentenceByIndex( IRecipientFilter& filter, int iEntIndex, int iChannel, int iSentenceIndex, 
-	float flVolume, soundlevel_t iSoundlevel, int iFlags /*= 0*/, int iPitch /*=PITCH_NORM*/,
-	const Vector *pOrigin /*=NULL*/, const Vector *pDirection /*=NULL*/, 
-	bool bUpdatePositions /*=true*/, float soundtime /*=0.0f*/ )
-{
-	CUtlVector< Vector > dummy;
-	enginesound->EmitSentenceByIndex( filter, iEntIndex, iChannel, iSentenceIndex, 
-		flVolume, iSoundlevel, iFlags, iPitch, 0, pOrigin, pDirection, &dummy, bUpdatePositions, soundtime );
-}
-
-
+#line 7040
 void CBaseEntity::SetRefEHandle( const CBaseHandle &handle )
 {
 	m_RefEHandle = handle;
@@ -7256,10 +7275,10 @@ bool CBaseEntity::DoesHavePlayerChild()
 
 
 //------------------------------------------------------------------------------
-void CBaseEntity::IncrementInterpolationFrame()
-{
-	m_ubInterpolationFrame = (m_ubInterpolationFrame + 1) % NOINTERP_PARITY_MAX;
-}
+
+
+
+
 
 //------------------------------------------------------------------------------
 

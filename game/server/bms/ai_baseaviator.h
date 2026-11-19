@@ -116,7 +116,7 @@ void CAI_BaseAviator<BASE_NPC>::Event_Killed( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 template < class BASE_NPC >
-bool CAI_BaseAviator<BASE_NPC>::OverrideMove( float flInterval )
+inline bool CAI_BaseAviator<BASE_NPC>::OverrideMove( float flInterval )
 {
 	this->SetGroundEntity( NULL );
 	this->Forget( bits_MEMORY_TURNING );
@@ -231,7 +231,7 @@ void CAI_BaseAviator<BASE_NPC>::ComputeIdealAcceleration( Vector &vecAccel )
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 template < class BASE_NPC >
-void CAI_BaseAviator<BASE_NPC>::ComputeLinearAcceleration( Vector &vecAccel )
+inline void CAI_BaseAviator<BASE_NPC>::ComputeLinearAcceleration( Vector &vecAccel )
 {
 	Vector vecIdealAccel;
 	ComputeIdealAcceleration( vecIdealAccel );
@@ -247,7 +247,7 @@ void CAI_BaseAviator<BASE_NPC>::ComputeLinearAcceleration( Vector &vecAccel )
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 template < class BASE_NPC >
-void CAI_BaseAviator<BASE_NPC>::ComputeLinearVelocity( const Vector &vecAccel, const float &flInterval, Vector &vecVelocity )
+inline void CAI_BaseAviator<BASE_NPC>::ComputeLinearVelocity( const Vector &vecAccel, const float &flInterval, Vector &vecVelocity )
 {
 	Vector vecForward, vecRight, vecUp;
 	this->GetVectors( &vecForward, &vecRight, &vecUp );
