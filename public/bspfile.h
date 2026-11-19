@@ -33,8 +33,8 @@
 #define MAX_BRUSH_LIGHTMAP_DIM_INCLUDING_BORDER	35
 
 // We can have larger lightmaps on displacements
-#define MAX_DISP_LIGHTMAP_DIM_WITHOUT_BORDER	125
-#define MAX_DISP_LIGHTMAP_DIM_INCLUDING_BORDER	128
+#define MAX_DISP_LIGHTMAP_DIM_WITHOUT_BORDER	253
+#define MAX_DISP_LIGHTMAP_DIM_INCLUDING_BORDER	256
 
 
 // This is the actual max.. (change if you change the brush lightmap dim or disp lightmap dim
