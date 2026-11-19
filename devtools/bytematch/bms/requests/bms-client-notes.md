@@ -183,6 +183,12 @@ Any other code calling `g_pParticleSystemMgr->PrecacheParticleSystem( name )` mu
 
 ## Session 8: render groups, view ids, CClientEntityList layout
 
+- **bms-ccl-world-a-r2 (TU 210):** the three functions your patch declared are now defined here.
+  `BecomeRagdollOnClient( const SClientRagdollParams & )` is now *the* virtual (retail slot 265, 0x4b3c10); the
+  no-argument version is gone, as in retail. `CreateRagdollCopy` is `( const SClientRagdollParams &, bool )`
+  (retail 0x4b37f0; ours is a stand-in for now). `CopyRagdollAnimationLayers( pSource )` copies
+  `m_SequenceTransitioner.m_animationQueue` (the vector at +0x6b8). `C_BasePlayer::TurnOffFlashlight()` clears
+  `m_bFlashlightOn` and `g_NewRenderer.m_SpotLight1068.m_bActive` (retail 0x4e26b0).
 - **bms-ccl-hud:** `ccl-hud-baseplayer-armorvalue.md` (e437e1c9) landed: `C_BasePlayer` has a public in-class
   `int GetArmorValue() const { return m_ArmorValue; }` (c_baseplayer.h, flashlight block; header line numbers
   unchanged). Replace `GetPlayerArmorValue()` in init_0290.cpp with `pPlayer->GetArmorValue()` on a

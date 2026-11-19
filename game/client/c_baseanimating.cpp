@@ -4636,7 +4636,19 @@ bool C_BaseAnimating::GetRagdollInitBoneArrays( matrix3x4_t *pDeltaBones0, matri
 	return bSuccess;
 }
 
-C_BaseAnimating *C_BaseAnimating::CreateRagdollCopy()
+void C_BaseAnimating::CopyRagdollAnimationLayers( C_BaseAnimating *pSource )
+{
+	CUtlVector< C_AnimationLayer > &layers = m_SequenceTransitioner.m_animationQueue;
+	layers.RemoveAll();
+	int nCount = pSource->m_SequenceTransitioner.m_animationQueue.Count();
+	layers.AddMultipleToTail( nCount );
+	for ( int i = 0; i < nCount; i++ )
+	{
+		layers[i] = pSource->m_SequenceTransitioner.m_animationQueue[i];
+	}
+}
+
+C_BaseAnimating *C_BaseAnimating::CreateRagdollCopy( const SClientRagdollParams &params, bool bFlag )
 {
 	//Adrian: We now create a separate entity that becomes this entity's ragdoll.
 	//That way the server side version of this entity can go away. 
@@ -4697,38 +4709,53 @@ C_BaseAnimating *C_BaseAnimating::CreateRagdollCopy()
 	return pRagdoll;
 }
 
-C_BaseAnimating *C_BaseAnimating::BecomeRagdollOnClient()
+C_BaseAnimating *C_BaseAnimating::BecomeRagdollOnClient( const SClientRagdollParams &params )
 {
+	StopParticleEffects( this );
 	MoveToLastReceivedPosition( true );
 	GetAbsOrigin();
 
-	C_BaseAnimating *pRagdoll = CreateRagdollCopy();
-	if ( pRagdoll )
+	C_BaseAnimating *pRagdoll = CreateRagdollCopy( params, true );
+	if ( !pRagdoll )
+		return NULL;
+
+	if ( GetSequence() == -1 )
 	{
-		matrix3x4_t boneDelta0[MAXSTUDIOBONES];
-		matrix3x4_t boneDelta1[MAXSTUDIOBONES];
-		matrix3x4_t currentBones[MAXSTUDIOBONES];
-		const float boneDt = 0.1f;
+		SetSequence( 0 );
+	}
 
-		bool bInitAsClient = false;
-		bool bInitBoneArrays = GetRagdollInitBoneArrays( boneDelta0, boneDelta1, currentBones, boneDt );
+	for ( int i = 0; i < 3; i++ )
+	{
+		pRagdoll->m_ModulationColors[i].r = params.unknown10[i][0];
+		pRagdoll->m_ModulationColors[i].g = params.unknown10[i][1];
+		pRagdoll->m_ModulationColors[i].b = params.unknown10[i][2];
+		pRagdoll->m_ModulationColors[i].a = params.unknown10[i][3];
+	}
 
-		if ( bInitBoneArrays )
-		{
-			bInitAsClient = pRagdoll->InitAsClientRagdoll( boneDelta0, boneDelta1, currentBones, boneDt );
-		}
+	matrix3x4_t boneDelta0[MAXSTUDIOBONES];
+	matrix3x4_t boneDelta1[MAXSTUDIOBONES];
+	matrix3x4_t currentBones[MAXSTUDIOBONES];
+	const float boneDt = 0.1f;
 
-		if ( !bInitAsClient || !bInitBoneArrays )
-		{
-			Warning( "C_BaseAnimating::BecomeRagdollOnClient failed. pRagdoll:%p bInitBoneArrays:%d bInitAsClient:%d\n",
-					 pRagdoll, bInitBoneArrays, bInitAsClient );
-			pRagdoll->Release();
-			return NULL;
-		}
+	bool bInitAsClient = false;
+	bool bInitBoneArrays = GetRagdollInitBoneArrays( boneDelta0, boneDelta1, currentBones, boneDt );
+
+	if ( bInitBoneArrays )
+	{
+		bInitAsClient = pRagdoll->InitAsClientRagdoll( boneDelta0, boneDelta1, currentBones, boneDt );
+	}
+
+	if ( !bInitAsClient || !bInitBoneArrays )
+	{
+		Warning( "C_BaseAnimating::BecomeRagdollOnClient failed. pRagdoll:%p bInitBoneArrays:%d bInitAsClient:%d\n",
+				 pRagdoll, bInitBoneArrays, bInitAsClient );
+		ClientEntityList().AddToDeleteList( pRagdoll );
+		return NULL;
 	}
 
 	return pRagdoll;
 }
+#line 4732
 
 bool C_BaseAnimating::InitAsClientRagdoll( const matrix3x4_t *pDeltaBones0, const matrix3x4_t *pDeltaBones1, const matrix3x4_t *pCurrentBonePosition, float boneDt, bool bFixedConstraints )
 {
@@ -4867,8 +4894,21 @@ void C_BaseAnimating::OnDataChanged( DataUpdateType_t updateType )
 	// build a ragdoll if necessary
 	if ( m_nRenderFX == kRenderFxRagdoll && !m_builtRagdoll )
 	{
-		BecomeRagdollOnClient();
+		SClientRagdollParams params;
+		params.deathFlags = m_nDeathFlags;
+		params.health = GetMaxHealth();
+		params.gibType = IsBaseCombatCharacter();
+		params.ragdollType = IsBaseCombatCharacter();
+		for ( int i = 0; i < 3; i++ )
+		{
+			params.unknown10[i][0] = 255;
+			params.unknown10[i][1] = 255;
+			params.unknown10[i][2] = 255;
+			params.unknown10[i][3] = 255;
+		}
+		BecomeRagdollOnClient( params );
 	}
+#line 4872
 
 	//HACKHACK!!!
 	if ( m_nRenderFX == kRenderFxRagdoll && m_builtRagdoll == true )
