@@ -12,12 +12,14 @@
 
 #include "props.h"
 
+class CParticleSystem;
+
 struct NihiBallzParams_t
 {
 	NihiBallzParams_t()
 	{
-		m_bUnused1 = false;
-		m_bUnused2 = false;
+		m_bNotifyNihi = false;
+		m_bUnknown50 = false;
 	}
 
 	int				ballType;
@@ -36,9 +38,9 @@ struct NihiBallzParams_t
 	Vector			m_vecVelocity;
 	int				m_nUnknown40;
 	int				numShockwaves;
-	bool			m_bUnused1;
-	int				m_nUnknown4C;
-	bool			m_bUnused2;
+	bool			m_bNotifyNihi;
+	int				m_nAttackType;
+	bool			m_bUnknown50;
 };
 
 class CNihiBallz : public CDynamicProp
@@ -49,6 +51,7 @@ class CNihiBallz : public CDynamicProp
 
 public:
 	CNihiBallz();
+	~CNihiBallz();
 
 	virtual void	Spawn( void );
 	virtual void	Precache( void );
@@ -64,7 +67,7 @@ public:
 	void			Explode( CBaseEntity *pOther, trace_t *pTrace );
 	void			MyThink( void );
 	void			MyThinkSleep( void );
-	void			SetModelScaleBasedonRadInUnits( float flRadius, float flChangeDuration );
+	bool			SetModelScaleBasedonRadInUnits( float flRadius, float flModelRadius );
 	void			NotifyNihiAboutMyDeath( void );
 
 	int				m_nBallID;
@@ -86,12 +89,12 @@ public:
 	float			m_fCosThetaScale;
 	CNetworkVar( int, m_nNumShockwaves );
 	CNetworkVar( int, m_iShockwavesIndex );
-	int				m_nUnknown728;
+	CParticleSystem	*m_pParticleSystem;
 	EHANDLE			m_Light;
 	CNetworkVar( float, m_fMyRadius );
 	CNetworkVar( int, m_nBallTypeNum );
-	int				m_nUnknown738;
-	int				m_nUnknown73C;
+	CBaseEntity		*m_pUnknown738;
+	CBaseEntity		*m_pUnknown73C;
 };
 
 #endif // NPC_NIHI_BALLZ_H
