@@ -377,13 +377,17 @@ int CPropNihilanthShield::OnTakeDamage( const CTakeDamageInfo &info )
 	Vector vecPos = newInfo.GetDamagePosition();
 	Vector vecLocal = vecPos - GetAbsOrigin();
 
-	VMatrix matWorld( EntityToWorldTransform() ), matInv;
-	if ( !MatrixInverseGeneral( matWorld, matInv ) )
 	{
-		Warning( "CPropNihilanthShield::OnTakeDamage - INVERSE MATRIX FAILED!!! \n" );
+		matrix3x4_t matEntity = EntityToWorldTransform();
+		VMatrix matWorld( matEntity ), matInv;
+		if ( !MatrixInverseGeneral( matWorld, matInv ) )
+		{
+			Warning( "CPropNihilanthShield::OnTakeDamage - INVERSE MATRIX FAILED!!! \n" );
+		}
+		VectorTransform( vecPos.Base(), matInv.As3x4(), vecLocal.Base() );
 	}
-	VectorTransform( vecPos.Base(), matInv.As3x4(), vecLocal.Base() );
-	VectorNormalize( vecLocal );
+	Vector vecDir = vecLocal;
+	VectorNormalize( vecDir );
 
 	float flCosThreshold = cos( DEG2RAD( sk_nihi_shield_impact_solid_angle_threshold.GetFloat() ) );
 	float flFactor;
@@ -394,7 +398,7 @@ int CPropNihilanthShield::OnTakeDamage( const CTakeDamageInfo &info )
 		float flBest = FLT_MAX;
 		for ( int i = 0; i < m_nImpactCount; i++ )
 		{
-			float flDot = DotProduct( m_arrImpactPoints[i], vecLocal );
+			float flDot = DotProduct( m_arrImpactPoints[i], vecDir );
 			if ( flDot > flCosThreshold && ( flDot < flBest || iBest == -1 ) )
 			{
 				flBest = flDot;
@@ -406,7 +410,7 @@ int CPropNihilanthShield::OnTakeDamage( const CTakeDamageInfo &info )
 
 		if ( iBest != -1 )
 		{
-			float flDot = DotProduct( vecLocal, m_arrImpactPoints[iBest] );
+			float flDot = DotProduct( vecDir, m_arrImpactPoints[iBest] );
 			float flWeakSpot;
 			if ( flCosThreshold == 1.0f )
 			{
@@ -420,7 +424,7 @@ int CPropNihilanthShield::OnTakeDamage( const CTakeDamageInfo &info )
 			flWeakSpot = clamp( flWeakSpot * m_arrImpactFactor[iBest], 0.0f, 1.0f );
 			newInfo.ScaleDamage( ( sk_nihi_shield_impact_weakspot_dmg_scale.GetFloat() - 0.1f ) * flWeakSpot + 1.1f );
 
-			if ( newInfo.GetDamageType() & DMG_ENERGYBEAM )
+			if ( info.GetDamageType() & DMG_ENERGYBEAM )
 			{
 				flFactor *= 0.8f;
 			}
@@ -439,7 +443,7 @@ int CPropNihilanthShield::OnTakeDamage( const CTakeDamageInfo &info )
 
 	if ( m_nImpactCount < NIHI_SHIELD_MAX_IMPACTS )
 	{
-		m_arrImpactPoints.Set( m_nImpactCount, vecLocal );
+		m_arrImpactPoints.Set( m_nImpactCount, vecDir );
 		m_arrImpactFactor.Set( m_nImpactCount, flFactor );
 		m_nImpactCount++;
 	}
