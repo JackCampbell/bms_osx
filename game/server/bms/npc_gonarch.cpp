@@ -5776,7 +5776,8 @@ void CNPC_Gonarch::LaunchBallSpit( void )
 	CBaseEntity *pTarget = m_hBallSpitTarget;
 	if ( pTarget )
 	{
-		myParams.m_flEnemyDist = ( pTarget->GetAbsOrigin() - GetAbsOrigin() ).Length();
+		Vector vecTargetOrigin = pTarget->GetAbsOrigin();
+		myParams.m_flEnemyDist = ( vecTargetOrigin - GetAbsOrigin() ).Length();
 
 		bool bResult = CalculateBallSpitLocation( idBallSpit, pTarget, m_vecUnknown7610[0], m_vecUnknown7610[2], m_vecUnknown7610[1] );
 		m_hBallSpitTarget = NULL;
@@ -5791,14 +5792,16 @@ void CNPC_Gonarch::LaunchBallSpit( void )
 	CBaseEntity *pEnemy = GetEnemy();
 	myParams.m_flEnemyDist = ( pEnemy->GetAbsOrigin() - GetAbsOrigin() ).Length();
 
-	Vector vecStart, vecTarget, vecVelocity;
-	bool bResult = CalculateBallSpitLocation( idBallSpit, pEnemy, vecStart, vecTarget, vecVelocity );
-	m_hBallSpitTarget = NULL;
-	if ( bResult )
 	{
-		m_vecUnknown7610[0] = vecStart;
-		m_vecUnknown7610[1] = vecVelocity;
-		m_vecUnknown7610[2] = vecTarget;
+		Vector vecStart, vecTarget, vecVelocity;
+		bool bResult = CalculateBallSpitLocation( idBallSpit, pEnemy, vecStart, vecTarget, vecVelocity );
+		m_hBallSpitTarget = NULL;
+		if ( bResult )
+		{
+			m_vecUnknown7610[0] = vecStart;
+			m_vecUnknown7610[2] = vecTarget;
+			m_vecUnknown7610[1] = vecVelocity;
+		}
 	}
 
 	if ( m_vecUnknown7610[1].IsZero() )
@@ -5811,7 +5814,7 @@ void CNPC_Gonarch::LaunchBallSpit( void )
 	CShotManipulator manipulator( m_vecUnknown7610[1] );
 
 	int nCount = sk_gonarch_ballspit_count.GetInt();
-	Vector vecSpread = ( myParams.m_flEnemyDist >= sk_gonarch_ballspit_cone_change_dist.GetFloat() ) ? sk_gonarch_ballspit_cone_long_range.GetVector() : sk_gonarch_ballspit_cone_close_range.GetVector();
+	Vector vecSpread = ( myParams.m_flEnemyDist < sk_gonarch_ballspit_cone_change_dist.GetFloat() ) ? sk_gonarch_ballspit_cone_close_range.GetVector() : sk_gonarch_ballspit_cone_long_range.GetVector();
 
 	for ( int i = 0; i < nCount; i++ )
 	{
@@ -5834,14 +5837,16 @@ void CNPC_Gonarch::LaunchBallSpitWave( void )
 	UTIL_PredictedPosition( pEnemy, 0.5f, &vecPredicted );
 	myParams.m_flEnemyDist = ( vecPredicted - GetAbsOrigin() ).Length();
 
-	Vector vecStart, vecTarget, vecVelocity;
-	bool bResult = CalculateBallWaveLocation( idBallSpitWave, pEnemy, vecStart, vecTarget, vecVelocity );
-	m_hBallSpitTarget = NULL;
-	if ( bResult )
 	{
-		m_vecUnknown7634[0] = vecStart;
-		m_vecUnknown7634[2] = vecTarget;
-		m_vecUnknown7634[1] = vecVelocity;
+		Vector vecStart, vecTarget, vecVelocity;
+		bool bResult = CalculateBallWaveLocation( idBallSpitWave, pEnemy, vecStart, vecTarget, vecVelocity );
+		m_hBallSpitTarget = NULL;
+		if ( bResult )
+		{
+			m_vecUnknown7634[0] = vecStart;
+			m_vecUnknown7634[2] = vecTarget;
+			m_vecUnknown7634[1] = vecVelocity;
+		}
 	}
 
 	myParams.m_AttackTimers[GON_ATK_BALLSPITWAVE].DoAttack( 0 );
