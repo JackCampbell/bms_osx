@@ -67,7 +67,7 @@ inline void CodeLightEnableShadows( newLightPoint_t *pLight )
 		face.m_flParams[4] = 10.0f;
 		face.m_flParams[5] = pLight->m_flRange;
 		face.m_flParams[6] = 90.0f;
-		pLight->m_bFaceEnabled[i] = face.m_nShadowType > 0;
+		pLight->m_bFaceEnabled[i] = pLight->m_Faces[i].m_nShadowType > 0;
 	}
 }
 
@@ -123,6 +123,22 @@ inline float &CodeSpotLightUnknown4c( newLightSpot_t *pLight )
 	return pLight->m_flUnknown4c;
 }
 
+inline float &CodeSpotLightUnknown34( newLightSpot_t *pLight )
+{
+	return *reinterpret_cast< float * >( &pLight->m_nUnknown34 );
+}
+
+// Shadow face of a spot light: 1 unit near plane, light range as far plane, 90 degree FOV.
+inline void CodeSpotLightEnableShadow( newLightSpot_t *pLight )
+{
+	newLightShadowFace_t &face = pLight->m_Face;
+	face.m_flParams[4] = 1.0f;
+	face.m_vecOrigin = pLight->m_vecOrigin;
+	face.m_nShadowType = pLight->m_nUnknown60 + 1;
+	face.m_flParams[6] = 90.0f;
+	face.m_flParams[5] = pLight->m_flRange;
+}
+
 inline int &CodeSpotLightUnknown60( newLightSpot_t *pLight )
 {
 	return pLight->m_nUnknown60;
@@ -143,14 +159,20 @@ inline int &CodeSpotLightStyle( newCodeLight_Spot_t *pLight )
 	return pLight->m_nLightStyle;
 }
 
+inline Vector CodeLightAnglesToForward( QAngle angles )
+{
+	Vector vecForward;
+	AngleVectors( angles, &vecForward );
+	return vecForward;
+}
+
 inline void CodeSpotLightSetOriginAngles( newLightSpot_t *pLight, Vector vecOrigin, QAngle angles )
 {
 	CodeSpotLightOrigin( pLight ) = vecOrigin;
-	Vector vecForward;
-	AngleVectors( angles, &vecForward );
-	CodeSpotLightAngles( pLight ) = angles;
+	Vector vecForward = CodeLightAnglesToForward( angles );
 	CodeSpotLightDirection( pLight ) = vecForward.Normalized();
 	CodeSpotLightFaceOrigin( pLight ) = CodeSpotLightOrigin( pLight );
+	CodeSpotLightAngles( pLight ) = angles;
 }
 
 inline void SetCodeLightOrigin( newLightPoint_t *pLight, const Vector &vecOrigin )

@@ -71,3 +71,14 @@
   `c_stickybolt.cpp`, not otherwise in `client_bms.vpc`; my VPC line now points at it and I rewrote it to
   Black Mesa's version (lifetime ConVar, "BoltStaticImpact"/"BoltDynamicImpact", client-only
   `C_Grenade_Bolt`). Black Mesa sends the hit entity index in `CEffectData::m_nMaterial`.
+
+## bms-headers-r2 (`public/particles/particles.h`)
+
+- `ccl-npc-weapons-particlecollection-simtime.patch`: CS:GO's `float m_flPrevSimTime;` and
+  `float m_flTargetDrawTime;` after `CParticleCollection::m_flCurTime`. Retail client code reads
+  `CNewParticleEffect::m_pDef` at +0x58 (`CParticleCollection` +0x48); ours is +0x50 (+0x40). CS:GO's
+  other addition before `m_pDef`, `bool m_bTriedLoadingSheet`, would cost 16 bytes because of the
+  `fltx4` alignment, so Black Mesa has only these two floats there. With the patch, the xort and
+  xortEB `ClientThink` (1,271 B each) become exact and nothing in my 37 TUs regresses. The rest of
+  retail's 0x110-byte growth comes after `m_pDef` (`CNewParticleEffect::m_bRemove` is +0x1b5c in
+  retail, +0x1a54 with this patch); the particles library itself must be rebuilt and checked with it.
