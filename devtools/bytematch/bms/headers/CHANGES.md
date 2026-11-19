@@ -1054,6 +1054,25 @@ makefiles) with this branch's headers, matched against GameUI.so:
 `potterywheelpanel.o` 102 / 102 found exact (the four new methods included),
 `mdlpanel.o` 71 / 72, `AnimationController.o` 103 / 105. Landed as filed.
 
+### 67. `CompareExchangeShareableTextureLock` returns `uint32`
+
+bms-render-r2 (6b494930, `render-shareable-lock-headers.patch`, blob 1f6d783b):
+`IShaderAPI` and `ITexture` return the previous lock value instead of `bool`.
+Retail shaderapidx9 `CShaderAPIDx8::CompareExchangeShareableTextureLock`
+(0x2e840) is a `lock cmpxchg` returning the old value, and `SetTextureState`
+(0x45300) compares the result with 0x4c7 and 0, which a `bool` can't hold.
+Retail materialsystem `CTexture::CompareExchangeShareableTextureLock`
+(0x73d00) passes EAX through, `CDummyTexture`'s returns 0; both fit either
+type. Requester: shaderapidx9 named exact 1657 -> 1665 with its
+`SetTextureState`/`ReadPixels` work. Must merge with bms-render-r2 6b494930
+(`CShaderAPIDx8`, `CTexture`, mat_stub) and bms-tier-r3's
+`render-shareable-lock-shaderapiempty.patch`; the overrides conflict without
+them. vguimatsurface's `CTextureDictionary` keeps `bool` and converts.
+Landed as filed.
+
+`render-imesh-dynvb.patch` (blob aed12c40) is the same text as (64);
+nothing more to land.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
