@@ -108,6 +108,14 @@ def main():
     obj = os.path.join(TREE, 'game/client/obj_ccl', os.path.splitext(os.path.basename(path))[0] + '.o')
     o, r = ours(obj, rx), retail(a)
     print(f'ours {len(o)} calls, retail {len(r)} calls')
+    if os.environ.get('SIDE'):
+        sm = difflib.SequenceMatcher(None, o, r, autojunk=False)
+        for op, i1, i2, j1, j2 in sm.get_opcodes():
+            for k in range(max(i2 - i1, j2 - j1)):
+                lo = o[i1 + k] if i1 + k < i2 else ''
+                ro = r[j1 + k] if j1 + k < j2 else ''
+                print(f'{" " if op == "equal" else "*"} {lo[:60]:60} | {ro[:60]}')
+        return
     for l in difflib.unified_diff(o, r, 'ours', 'retail', n=2, lineterm=''):
         print(l)
 

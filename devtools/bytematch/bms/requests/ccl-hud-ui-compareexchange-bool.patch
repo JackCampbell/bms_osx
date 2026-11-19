@@ -1,0 +1,8 @@
+# For bms-ui-r2. IProxyUIEngineClient::CompareExchangeShareableTextureLock returns bool in retail: the client's
+# ProxyUIEngineClient override (0x3ff370) and ProxyUIRootPanel's (0x415b70) return ISurface's bool unextended.
+# BlackMesaUIRenderer.cpp tests the result with "== 0"; check that against the bool meaning.
+--- a/blackmesaui/IProxyUIEngineClient.h
++++ b/blackmesaui/IProxyUIEngineClient.h
+@@ -115 +115 @@
+-	virtual unsigned int CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand ) = 0;
++	virtual bool CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand ) = 0;
