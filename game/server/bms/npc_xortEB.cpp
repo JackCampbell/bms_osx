@@ -976,7 +976,159 @@ void CNPC_XortEB::ResetDodges_Gesture( void )
 
 int CNPC_XortEB::SelectCombatScheduleEvil_Afraid( void )
 {
-	return SCHED_NONE;
+	int nSched = SelectFlinchSchedule();
+	if ( nSched != SCHED_NONE )
+		return nSched;
+
+	if ( HasCondition( COND_NEW_ENEMY ) && gpGlobals->curtime - GetEnemies()->FirstTimeSeen( GetEnemy() ) < 2.0 )
+		return SCHED_WAKE_ANGRY;
+
+	if ( IsCurSchedule( SCHED_WAKE_ANGRY ) && HasCondition( COND_XORTEB_CAN_SEARCH_FOR_HEAL ) )
+	{
+		m_failSchedule = SCHED_FEAR_FACE;
+		return SCHED_XORTEB_RUN_TO_HEAL_NODE;
+	}
+
+	if ( HasCondition( COND_ENEMY_DEAD ) )
+	{
+		SetEnemy( NULL );
+
+		if ( ChooseEnemy() )
+		{
+			ClearCondition( COND_ENEMY_DEAD );
+		}
+
+		int nHealChance = ( m_nFearLevel > 1 ) ? m_nFearLevel * 10 + 40 : 50;
+		if ( HasCondition( COND_XORTEB_CAN_SEARCH_FOR_HEAL ) && RandomInt( 0, 100 ) < nHealChance )
+			return SCHED_XORTEB_RUN_TO_HEAL_NODE;
+
+		SetState( NPC_STATE_ALERT );
+		return SelectSchedule();
+	}
+
+	if ( IRelationType( GetEnemy() ) == D_FR )
+	{
+		if ( HasCondition( COND_SEE_ENEMY ) || HasCondition( COND_LIGHT_DAMAGE ) || HasCondition( COND_HEAVY_DAMAGE ) )
+		{
+			FearSound();
+
+			if ( m_bHasFearNodes )
+			{
+				m_failSchedule = SCHED_XORTEB_RUN_TO_FEAR_HINT_NODE;
+			}
+
+			return SCHED_XORTEB_TAKE_COVER;
+		}
+
+		AI_EnemyInfo_t *pMemory = GetEnemies()->Find( GetEnemy() );
+		if ( ( pMemory && pMemory->bUnforgettable ) || ( GetEnemyLastTimeSeen() > ( gpGlobals->curtime - 5.0 ) ) )
+		{
+			if ( FInAimCone( GetEnemy()->EyePosition() ) && m_nFearLevel <= 1 )
+				return SCHED_COMBAT_STAND;
+
+			return SCHED_FEAR_FACE;
+		}
+	}
+
+	if ( m_nFearLevel > 1 )
+	{
+		if ( !HasCondition( COND_SEE_ENEMY ) || ( !IsCurSchedule( SCHED_TAKE_COVER_FROM_ENEMY ) && !IsCurSchedule( SCHED_XORTEB_TAKE_COVER ) ) )
+		{
+			if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
+				return SCHED_MELEE_ATTACK1;
+
+			if ( HasCondition( COND_XORTEB_CAN_SEARCH_FOR_HEAL ) && ( RandomInt( 0, 100 ) < 50 || m_nFearLevel > 1 ) )
+			{
+				if ( m_bHasFearNodes )
+				{
+					m_failSchedule = SCHED_XORTEB_RUN_TO_FEAR_HINT_NODE;
+				}
+				else
+				{
+					m_failSchedule = SCHED_RUN_FROM_ENEMY;
+				}
+
+				return SCHED_XORTEB_RUN_TO_HEAL_NODE;
+			}
+
+			if ( !m_bHasFearNodes )
+				return SCHED_TAKE_COVER_FROM_ENEMY;
+
+			if ( RandomInt( 0, 100 ) < 50 || m_nFearLevel > 1 )
+			{
+				m_failSchedule = SCHED_XORTEB_WET_MY_PANTS;
+				return SCHED_XORTEB_RUN_TO_FEAR_HINT_NODE;
+			}
+
+			return SCHED_TAKE_COVER_FROM_ENEMY;
+		}
+	}
+
+	int nDispelChance = ( m_nFearLevel > 1 ) ? 80 : 40;
+	if ( HasCondition( COND_CAN_MELEE_ATTACK2 ) && RandomInt( 0, 100 ) < nDispelChance )
+		return SCHED_XORTEB_DISPEL_ATTACK_NOFACING;
+
+	if ( HasCondition( COND_XORTEB_CAN_SEARCH_FOR_HEAL ) && RandomInt( 0, 100 ) < 60 )
+		return SCHED_XORTEB_RUN_TO_HEAL_NODE;
+
+	if ( !HasCondition( COND_SEE_ENEMY ) )
+	{
+		if ( HasCondition( COND_ENEMY_OCCLUDED ) && HasCondition( COND_XORTEB_CAN_SEARCH_FOR_HEAL ) && RandomInt( 0, 100 ) < 60 )
+			return SCHED_XORTEB_RUN_TO_HEAL_NODE;
+
+		if ( !HasCondition( COND_ENEMY_OCCLUDED ) )
+			return SCHED_COMBAT_FACE;
+
+		if ( IsCurSchedule( SCHED_XORTEB_TAKE_COVER ) )
+			return SCHED_ESTABLISH_LINE_OF_FIRE;
+
+		if ( IsCurSchedule( SCHED_TAKE_COVER_FROM_ENEMY ) )
+			return SCHED_ESTABLISH_LINE_OF_FIRE;
+	}
+	else
+	{
+		if ( HasCondition( COND_WEAPON_PLAYER_IN_SPREAD ) || HasCondition( COND_WEAPON_BLOCKED_BY_FRIEND ) || HasCondition( COND_WEAPON_SIGHT_OCCLUDED ) )
+			return SCHED_ESTABLISH_LINE_OF_FIRE;
+
+		if ( GetShotRegulator()->IsInRestInterval() )
+		{
+			if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
+				return SCHED_COMBAT_FACE;
+		}
+
+		if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
+		{
+			int nSlots = sk_xorteb_zap_attack_slots.GetInt();
+			if ( nSlots < 1 )
+				return SCHED_RANGE_ATTACK1;
+
+			if ( OccupyStrategySlotRange( SQUAD_SLOT_XORTEB_ZAP_ATTACK_1, MIN( SQUAD_SLOT_XORTEB_ZAP_ATTACK_1 + nSlots - 1, SQUAD_SLOT_XORTEB_ZAP_ATTACK_10 ) ) )
+				return SCHED_RANGE_ATTACK1;
+		}
+
+		if ( HasCondition( COND_CAN_MELEE_ATTACK2 ) )
+			return SCHED_MELEE_ATTACK2;
+
+		if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
+			return SCHED_MELEE_ATTACK1;
+
+		if ( HasCondition( COND_NOT_FACING_ATTACK ) )
+			return SCHED_COMBAT_FACE;
+
+		if ( !HasCondition( COND_CAN_RANGE_ATTACK1 ) && !HasCondition( COND_CAN_MELEE_ATTACK1 ) )
+		{
+			if ( HasCondition( COND_XORTEB_CAN_SEARCH_FOR_HEAL ) && RandomInt( 0, 100 ) < 60 )
+				return SCHED_XORTEB_RUN_TO_HEAL_NODE;
+
+			if ( HasCondition( COND_TOO_FAR_TO_ATTACK ) )
+				return SCHED_CHASE_ENEMY;
+		}
+
+		if ( m_nFearLevel <= 1 && !IsCurSchedule( SCHED_CHASE_ENEMY ) && RandomInt( 0, 100 ) < 50 )
+			return SCHED_CHASE_ENEMY;
+	}
+
+	return SCHED_TAKE_COVER_FROM_ENEMY;
 }
 
 bool CNPC_XortEB::TestAndSelectSideStepRandomly_Gesture( void )
@@ -1191,12 +1343,219 @@ void CNPC_XortEB::NPCThink( void )
 
 int CNPC_XortEB::SelectCombatScheduleEvil( void )
 {
-	return SCHED_NONE;
+	int nSched = SelectFlinchSchedule();
+	if ( nSched != SCHED_NONE )
+		return nSched;
+
+	if ( HasCondition( COND_NEW_ENEMY ) && gpGlobals->curtime - GetEnemies()->FirstTimeSeen( GetEnemy() ) < 2.0 )
+		return SCHED_WAKE_ANGRY;
+
+	if ( HasCondition( COND_ENEMY_DEAD ) )
+	{
+		SetEnemy( NULL );
+
+		if ( ChooseEnemy() )
+		{
+			ClearCondition( COND_ENEMY_DEAD );
+			return SelectSchedule();
+		}
+
+		SetState( NPC_STATE_ALERT );
+
+		if ( HasCondition( COND_XORTEB_CAN_SEARCH_FOR_HEAL ) )
+			return SCHED_XORTEB_RUN_TO_HEAL_NODE;
+
+		return SelectSchedule();
+	}
+
+	if ( IRelationType( GetEnemy() ) == D_FR && RandomInt( 0, 100 ) < 50 )
+	{
+		if ( HasCondition( COND_SEE_ENEMY ) || HasCondition( COND_LIGHT_DAMAGE ) || HasCondition( COND_HEAVY_DAMAGE ) )
+		{
+			FearSound();
+			return SCHED_RUN_FROM_ENEMY;
+		}
+
+		AI_EnemyInfo_t *pMemory = GetEnemies()->Find( GetEnemy() );
+		if ( ( pMemory && pMemory->bUnforgettable ) || ( GetEnemyLastTimeSeen() > ( gpGlobals->curtime - 5.0 ) ) )
+		{
+			if ( FInAimCone( GetEnemy()->EyePosition() ) )
+				return SCHED_COMBAT_STAND;
+
+			return SCHED_FEAR_FACE;
+		}
+	}
+
+	if ( HasCondition( COND_CAN_MELEE_ATTACK2 ) && RandomInt( 0, 100 ) < 50 )
+		return SCHED_XORTEB_DISPEL_ATTACK_NOFACING;
+
+	if ( HasCondition( COND_XORTEB_CAN_SEARCH_FOR_HEAL ) && RandomInt( 0, 100 ) < 20 )
+		return SCHED_XORTEB_RUN_TO_HEAL_NODE;
+
+	if ( !HasCondition( COND_SEE_ENEMY ) )
+	{
+		if ( !HasCondition( COND_ENEMY_OCCLUDED ) )
+			return SCHED_COMBAT_FACE;
+
+		if ( HasCondition( COND_ENEMY_OCCLUDED ) && HasCondition( COND_XORTEB_CAN_SEARCH_FOR_HEAL ) && RandomInt( 0, 100 ) < 30 )
+			return SCHED_XORTEB_RUN_TO_HEAL_NODE;
+
+		return SCHED_ESTABLISH_LINE_OF_FIRE;
+	}
+
+	int nSlots = sk_xorteb_zap_attack_slots.GetInt();
+	bool bZapSlot = OccupyStrategySlotRange( SQUAD_SLOT_XORTEB_ZAP_ATTACK_1, MIN( SQUAD_SLOT_XORTEB_ZAP_ATTACK_1 + nSlots - 1, SQUAD_SLOT_XORTEB_ZAP_ATTACK_10 ) );
+	if ( !bZapSlot && RandomInt( 0, 100 ) < 50 )
+		return SCHED_CHASE_ENEMY;
+
+	if ( HasCondition( COND_CAN_MELEE_ATTACK2 ) )
+		return SCHED_MELEE_ATTACK2;
+
+	if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
+		return SCHED_MELEE_ATTACK1;
+
+	if ( HasCondition( COND_WEAPON_PLAYER_IN_SPREAD ) )
+		return SCHED_ESTABLISH_LINE_OF_FIRE;
+
+	if ( HasCondition( COND_WEAPON_BLOCKED_BY_FRIEND ) )
+		return SCHED_ESTABLISH_LINE_OF_FIRE;
+
+	if ( HasCondition( COND_WEAPON_SIGHT_OCCLUDED ) )
+		return SCHED_ESTABLISH_LINE_OF_FIRE;
+
+	if ( GetShotRegulator()->IsInRestInterval() )
+	{
+		if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
+			return SCHED_COMBAT_FACE;
+	}
+
+	if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
+	{
+		if ( sk_xorteb_zap_attack_slots.GetInt() < 1 || bZapSlot )
+			return SCHED_RANGE_ATTACK1;
+	}
+
+	if ( HasCondition( COND_NOT_FACING_ATTACK ) )
+		return SCHED_COMBAT_FACE;
+
+	if ( !HasCondition( COND_CAN_RANGE_ATTACK1 ) && !HasCondition( COND_CAN_MELEE_ATTACK1 ) )
+	{
+		if ( HasCondition( COND_TOO_FAR_TO_ATTACK ) )
+			return SCHED_CHASE_ENEMY;
+
+		if ( HasCondition( COND_XORTEB_CAN_SEARCH_FOR_HEAL ) && RandomInt( 0, 100 ) < 20 )
+			return SCHED_XORTEB_RUN_TO_HEAL_NODE;
+
+		return SCHED_CHASE_ENEMY;
+	}
+
+	if ( !IsCurSchedule( SCHED_CHASE_ENEMY ) && RandomInt( 0, 100 ) < 60 )
+		return SCHED_CHASE_ENEMY;
+
+	return SCHED_TAKE_COVER_FROM_ENEMY;
 }
 
 int CNPC_XortEB::SelectCombatScheduleEvil_Brave( void )
 {
-	return SCHED_NONE;
+	int nSched = SelectFlinchSchedule();
+	if ( nSched != SCHED_NONE )
+		return nSched;
+
+	if ( HasCondition( COND_NEW_ENEMY ) && gpGlobals->curtime - GetEnemies()->FirstTimeSeen( GetEnemy() ) < 2.0 )
+		return SCHED_WAKE_ANGRY;
+
+	if ( HasCondition( COND_ENEMY_DEAD ) )
+	{
+		SetEnemy( NULL );
+
+		if ( ChooseEnemy() )
+		{
+			ClearCondition( COND_ENEMY_DEAD );
+			return SelectSchedule();
+		}
+
+		SetState( NPC_STATE_ALERT );
+
+		if ( HasCondition( COND_XORTEB_CAN_SEARCH_FOR_HEAL ) )
+			return SCHED_XORTEB_RUN_TO_HEAL_NODE;
+
+		return SelectSchedule();
+	}
+
+	if ( IRelationType( GetEnemy() ) == D_FR && RandomInt( 0, 100 ) < 40 && m_nFearLevel > -2 )
+	{
+		if ( HasCondition( COND_SEE_ENEMY ) || HasCondition( COND_LIGHT_DAMAGE ) || HasCondition( COND_HEAVY_DAMAGE ) )
+		{
+			FearSound();
+			return SCHED_RUN_FROM_ENEMY;
+		}
+
+		AI_EnemyInfo_t *pMemory = GetEnemies()->Find( GetEnemy() );
+		if ( ( pMemory && pMemory->bUnforgettable ) || ( GetEnemyLastTimeSeen() > ( gpGlobals->curtime - 5.0 ) ) )
+		{
+			if ( FInAimCone( GetEnemy()->EyePosition() ) )
+				return SCHED_COMBAT_STAND;
+
+			return SCHED_FEAR_FACE;
+		}
+	}
+
+	if ( !HasCondition( COND_SEE_ENEMY ) )
+	{
+		if ( !HasCondition( COND_ENEMY_OCCLUDED ) )
+			return SCHED_COMBAT_FACE;
+
+		return SCHED_ESTABLISH_LINE_OF_FIRE;
+	}
+
+	int nSlots = sk_xorteb_zap_attack_slots.GetInt();
+	bool bZapSlot = OccupyStrategySlotRange( SQUAD_SLOT_XORTEB_ZAP_ATTACK_1, MIN( SQUAD_SLOT_XORTEB_ZAP_ATTACK_1 + nSlots - 1, SQUAD_SLOT_XORTEB_ZAP_ATTACK_10 ) );
+	if ( !bZapSlot && RandomInt( 0, 100 ) < 90 )
+		return SCHED_CHASE_ENEMY;
+
+	if ( HasCondition( COND_CAN_MELEE_ATTACK2 ) && RandomInt( 0, 100 ) < 75 )
+		return SCHED_XORTEB_DISPEL_ATTACK_NOFACING;
+
+	if ( HasCondition( COND_CAN_MELEE_ATTACK2 ) )
+		return SCHED_MELEE_ATTACK2;
+
+	if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
+		return SCHED_MELEE_ATTACK1;
+
+	if ( HasCondition( COND_WEAPON_PLAYER_IN_SPREAD ) || HasCondition( COND_WEAPON_BLOCKED_BY_FRIEND ) || HasCondition( COND_WEAPON_SIGHT_OCCLUDED ) )
+		return SCHED_ESTABLISH_LINE_OF_FIRE;
+
+	if ( GetShotRegulator()->IsInRestInterval() )
+	{
+		if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
+			return SCHED_COMBAT_FACE;
+	}
+
+	if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
+	{
+		if ( sk_xorteb_zap_attack_slots.GetInt() < 1 || bZapSlot )
+			return SCHED_RANGE_ATTACK1;
+	}
+
+	if ( HasCondition( COND_XORTEB_CAN_SEARCH_FOR_HEAL ) && RandomInt( 0, 100 ) < 10 )
+		return SCHED_XORTEB_RUN_TO_HEAL_NODE;
+
+	if ( HasCondition( COND_NOT_FACING_ATTACK ) )
+		return SCHED_COMBAT_FACE;
+
+	if ( !HasCondition( COND_CAN_RANGE_ATTACK1 ) && !HasCondition( COND_CAN_MELEE_ATTACK1 ) )
+	{
+		if ( HasCondition( COND_TOO_FAR_TO_ATTACK ) )
+			return SCHED_CHASE_ENEMY;
+
+		return SCHED_CHASE_ENEMY;
+	}
+
+	float flBraveness = clamp( -(float)m_nFearLevel, 0.0f, 4.0f );
+	if ( !IsCurSchedule( SCHED_CHASE_ENEMY ) && RandomInt( 0, 100 ) < (int)( flBraveness * 10.0f + 60.0f ) )
+		return SCHED_CHASE_ENEMY;
+
+	return SCHED_TAKE_COVER_FROM_ENEMY;
 }
 
 int CNPC_XortEB::SelectCombatSchedule( void )
