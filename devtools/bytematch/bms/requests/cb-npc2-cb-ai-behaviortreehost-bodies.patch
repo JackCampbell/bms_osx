@@ -1,5 +1,5 @@
 diff --git a/game/server/bms/ai_behaviortreehost.h b/game/server/bms/ai_behaviortreehost.h
-index 3e86ab46..bfe63dc0 100644
+index 3e86ab46..41c5d159 100644
 --- a/game/server/bms/ai_behaviortreehost.h
 +++ b/game/server/bms/ai_behaviortreehost.h
 @@ -18,6 +18,51 @@
@@ -485,7 +485,17 @@ index 3e86ab46..bfe63dc0 100644
  };
  
  //-----------------------------------------------------------------------------
-@@ -117,14 +513,6 @@ BehaviorTreeNodeFactory_t CBehaviorTreeNodeNPCRootBase< HOST >::GetFactory()
+@@ -101,7 +497,8 @@ public:
+ 	DECLARE_DATADESC();
+ 	DECLARE_BEHAVIORTREENODE( CBehaviorTreeNodeNPCRoot );
+ 
+-	CBehaviorTreeNodeNPCRootBase() : m_pOuter( NULL ) {}
++	CBehaviorTreeNodeNPCRootBase() = default;
++	explicit CBehaviorTreeNodeNPCRootBase( HOST *pOuter ) : m_pOuter( pOuter ) {}
+ 
+ 	void			SetOuter( HOST *pOuter )	{ m_pOuter = pOuter; }
+ 
+@@ -117,14 +514,6 @@ BehaviorTreeNodeFactory_t CBehaviorTreeNodeNPCRootBase< HOST >::GetFactory()
  	return &CBehaviorTreeNodeNPCRootCreate;
  }
  
@@ -500,7 +510,18 @@ index 3e86ab46..bfe63dc0 100644
  //-----------------------------------------------------------------------------
  // Leaf node: runs one of the host's tasks through BehaviorTreeNode*().
  // sizeof 0x20
-@@ -183,6 +571,237 @@ BehaviorTreeNodeFactory_t CBehaviorTreeNodeNPCTaskBase< HOST >::GetFactory()
+@@ -139,6 +528,10 @@ public:
+ 	DECLARE_DATADESC();
+ 	DECLARE_BEHAVIORTREENODE( CBehaviorTreeNodeNPCTask );
+ 
++	CBehaviorTreeNodeNPCTaskBase() = default;
++	CBehaviorTreeNodeNPCTaskBase( HOST *pOuter, int iTaskId, float flTaskData, string_t strTaskData )
++		: m_pOuter( pOuter ), m_iTaskId( iTaskId ), m_flTaskData( flTaskData ), m_strTaskData( strTaskData ) {}
++
+ protected:
+ 	virtual void Initialize()
+ 	{
+@@ -183,6 +576,231 @@ BehaviorTreeNodeFactory_t CBehaviorTreeNodeNPCTaskBase< HOST >::GetFactory()
  	return &CBehaviorTreeNodeNPCTaskCreate;
  }
  
@@ -517,8 +538,7 @@ index 3e86ab46..bfe63dc0 100644
 +	{
 +		const char *pszPath = pKeyValues->GetString( "Path" );
 +
-+		CBehaviorTreeNodeNPCRoot *pRoot = new CBehaviorTreeNodeNPCRoot;
-+		pRoot->SetOuter( m_pOuter );
++		CBehaviorTreeNodeNPCRoot *pRoot = new CBehaviorTreeNodeNPCRoot( m_pOuter );
 +
 +		KeyValues *pTreeKeyValues = new KeyValues( pszPath );
 +		if ( pTreeKeyValues->LoadFromFile( filesystem, pszPath, "GAME" ) )
@@ -563,8 +583,8 @@ index 3e86ab46..bfe63dc0 100644
 +		while ( token[0] )
 +		{
 +			int iCondition = CAI_BaseNPC::GetConditionID( token );
-+			if ( !AI_IdIsLocal( iCondition ) )
-+				iCondition = pIdSpace ? pIdSpace->ConditionGlobalToLocal( iCondition ) : AI_RemapFromGlobal( iCondition );
++			if ( iCondition >= GLOBAL_IDS_BASE )
++				iCondition = pIdSpace ? pIdSpace->ConditionGlobalToLocal( iCondition ) : iCondition - GLOBAL_IDS_BASE;
 +			if ( iCondition == -1 )
 +				DevMsg( "CBehaviorTreeNodeNPCRoot::TraverseKeyValuesNode - Interrupter (Check Against, Condition Not Found): %s\n", token );
 +
@@ -576,8 +596,8 @@ index 3e86ab46..bfe63dc0 100644
 +		while ( token[0] )
 +		{
 +			int iCondition = CAI_BaseNPC::GetConditionID( token );
-+			if ( !AI_IdIsLocal( iCondition ) )
-+				iCondition = pIdSpace ? pIdSpace->ConditionGlobalToLocal( iCondition ) : AI_RemapFromGlobal( iCondition );
++			if ( iCondition >= GLOBAL_IDS_BASE )
++				iCondition = pIdSpace ? pIdSpace->ConditionGlobalToLocal( iCondition ) : iCondition - GLOBAL_IDS_BASE;
 +			if ( iCondition == -1 )
 +				DevMsg( "CBehaviorTreeNodeNPCRoot::TraverseKeyValuesNode - Interrupter (Clear On Interrupted, Condition Not Found): %s\n", token );
 +
@@ -683,8 +703,8 @@ index 3e86ab46..bfe63dc0 100644
 +			V_stricmp( token, ":" );
 +			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
 +			int iCondition = CAI_BaseNPC::GetConditionID( token );
-+			if ( !AI_IdIsLocal( iCondition ) )
-+				iCondition = pIdSpace ? pIdSpace->ConditionGlobalToLocal( iCondition ) : AI_RemapFromGlobal( iCondition );
++			if ( iCondition >= GLOBAL_IDS_BASE )
++				iCondition = pIdSpace ? pIdSpace->ConditionGlobalToLocal( iCondition ) : iCondition - GLOBAL_IDS_BASE;
 +			flTaskData = iCondition;
 +		}
 +		else if ( !V_stricmp( "Capability", token ) )
@@ -719,12 +739,7 @@ index 3e86ab46..bfe63dc0 100644
 +			flTaskData = atof( token );
 +		}
 +
-+		CBehaviorTreeNodeNPCTaskBase< HOST > *pTask = new CBehaviorTreeNodeNPCTaskBase< HOST >;
-+		pTask->m_pOuter = m_pOuter;
-+		pTask->m_iTaskId = iTaskId;
-+		pTask->m_flTaskData = flTaskData;
-+		pTask->m_strTaskData = strTaskData;
-+		return pTask;
++		return new CBehaviorTreeNodeNPCTaskBase< HOST >( m_pOuter, iTaskId, flTaskData, strTaskData );
 +	}
 +	else
 +	{
@@ -738,7 +753,7 @@ index 3e86ab46..bfe63dc0 100644
  //-----------------------------------------------------------------------------
  // Retail names each instantiation's datamap after a typedef, e.g.
  //	typedef CAI_BehaviorTreeHost<CAI_HazardousEnvironmentCombatUnitBase> CNPC_HazardousEnvironmentCombatUnit_BehaviorTreeHost;
-@@ -233,4 +852,266 @@ BehaviorTreeNodeFactory_t CBehaviorTreeNodeNPCTaskBase< HOST >::GetFactory()
+@@ -233,4 +851,276 @@ BehaviorTreeNodeFactory_t CBehaviorTreeNodeNPCTaskBase< HOST >::GetFactory()
  	DEFINE_FIELD( m_flTaskData, FIELD_FLOAT ), \
  	DEFINE_FIELD( m_strTaskData, FIELD_STRING ),
  
@@ -828,6 +843,7 @@ index 3e86ab46..bfe63dc0 100644
 +	if ( m_pScriptBehaviorTreeNode )
 +	{
 +		m_pScriptBehaviorTreeNode->Terminate();
++		m_pScriptBehaviorTreeNode->Release();
 +		m_pScriptBehaviorTreeNode = NULL;
 +	}
 +
@@ -839,18 +855,21 @@ index 3e86ab46..bfe63dc0 100644
 +	m_bScriptedOverride = true;
 +	m_pRootBehaviorTreeNode->Terminate();
 +
-+	if ( this->GetCurSchedule() )
++	CAI_Schedule *pSchedule = this->GetCurSchedule();
++	if ( pSchedule )
 +	{
 +		CAI_ClassScheduleIdSpace *pIdSpace = this->GetClassScheduleIdSpace();
-+		int iSchedule = this->GetCurSchedule()->GetId();
++		int iSchedule = pSchedule->GetId();
 +		if ( !AI_IdIsLocal( iSchedule ) )
 +			iSchedule = pIdSpace ? pIdSpace->ScheduleGlobalToLocal( iSchedule ) : AI_RemapFromGlobal( iSchedule );
 +
-+		if ( iSchedule == SCHED_IDLE_WALK )
-+			return;
++		if ( iSchedule != SCHED_IDLE_WALK )
++			this->SetSchedule( SCHED_IDLE_STAND );
 +	}
-+
-+	this->SetSchedule( SCHED_IDLE_STAND );
++	else
++	{
++		this->SetSchedule( SCHED_IDLE_STAND );
++	}
 +}
 +
 +//-----------------------------------------------------------------------------
@@ -951,10 +970,11 @@ index 3e86ab46..bfe63dc0 100644
 +	if ( !this->IsAlive() )
 +		return;
 +
-+	if ( this->GetCurSchedule() )
++	CAI_Schedule *pSchedule = this->GetCurSchedule();
++	if ( pSchedule )
 +	{
 +		CAI_ClassScheduleIdSpace *pIdSpace = this->GetClassScheduleIdSpace();
-+		int iSchedule = this->GetCurSchedule()->GetId();
++		int iSchedule = pSchedule->GetId();
 +		if ( !AI_IdIsLocal( iSchedule ) )
 +			iSchedule = pIdSpace ? pIdSpace->ScheduleGlobalToLocal( iSchedule ) : AI_RemapFromGlobal( iSchedule );
 +
@@ -989,16 +1009,21 @@ index 3e86ab46..bfe63dc0 100644
 +	this->GatherConditions();
 +	this->MaintainActivity();
 +
-+	if ( !m_bScriptedOverride && m_pScriptBehaviorTreeNode )
++	if ( !m_bScriptedOverride )
 +	{
-+		m_pScriptBehaviorTreeNode->Terminate();
-+		m_pScriptBehaviorTreeNode = NULL;
-+	}
++		if ( m_pScriptBehaviorTreeNode )
++		{
++			m_pScriptBehaviorTreeNode->Terminate();
++			m_pScriptBehaviorTreeNode->Release();
++			m_pScriptBehaviorTreeNode = NULL;
++		}
 +
-+	if ( m_bScriptedOverride )
-+		m_pScriptBehaviorTreeNode->Tick();
-+	else
 +		m_pRootBehaviorTreeNode->Tick();
++	}
++	else
++	{
++		m_pScriptBehaviorTreeNode->Tick();
++	}
 +
 +	this->MaintainActivity();
 +	this->ForceDecisionThink();
