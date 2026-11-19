@@ -326,10 +326,9 @@ slots. Please replace the placeholders with the real members.
   `matrix3x4_t *vecOffsetMatrix = NULL` on `CParticleProperty::AddControlPoint( CNewParticleEffect *, ...)`
   (retail passes 10 words), and Black Mesa's `ParticleAttachment_t` additions after
   `PATTACH_ROOTBONE_FOLLOW` (retail strings: follow_customorigin, follow_eyes, follow_overhead;
-  the player's third-person flashlight passes 8 for the local player's eyes). Also needed from the
-  owner of `util_shared.cpp` (client TU 160): `UTIL_ArmorImpact( const Vector &pos, const Vector &dir,
-  int amount, C_BaseEntity *pEntity = NULL )` (retail 0x3551d0: "bloodimpact" effect, amount x5 in
-  multiplayer clamped to 255, colour 3); declared locally in c_bms_player.cpp until it exists.
+  the player's third-person flashlight passes 8 for the local player's eyes). Landed in bms-server-r2
+  74858c6e. (The earlier `UTIL_ArmorImpact` request is dropped: retail 0x3551d0 is the existing
+  `UTIL_ArmorImpactEffect`, which c_bms_player.cpp now calls.)
 - bms-ccl-shared, `ccl-world-a-player-ctor-voicepack.patch`: the C_BlackMesaPlayer constructor in
   bms_player_shared.cpp with this lane's member names (the two intrusive links are
   `CUtlReference< CNewParticleEffect >` now, so their memsets go), and
@@ -339,3 +338,50 @@ slots. Please replace the placeholders with the real members.
 - bms-ccl-npc-weapons, `ccl-world-a-weapon-world-muzzle.patch`: inline
   `GetWorldMuzzleAttachment()` returning `m_iMuzzleAttachment` (retail reads weapon+0xabc directly
   for the third-person flashlight).
+
+## bms-client-r2: CS:GO interpolated-var fixes (`ccl-world-a-interpolatedvar-csgo.patch`, session 11)
+
+Retail's `CInterpolatedVarArrayBase` is SDK MP's (same virtual signatures, `m_bDebug` bitfield and
+its "LatchChanged"/"Interpolate at" messages) with three CS:GO changes, all visible in the
+out-of-line `CInterpolatedVar<float>` copies that client link 24 emits (`Interpolate( float, float )`
+0x284270, `NoteChanged` 0x285030) and in the anim state's inlined `NoteChanged`:
+
+- `NoteChanged( changetime, interpolation_amount, bUpdate )`: Paul's re-instated
+  `RemoveOldEntries( gpGlobals->curtime - interpolation_amount - 0.5f )` before
+  `RemoveEntriesPreviousTo` (the `#if 0` block gone). `RemoveOldEntries` keeps SDK's `--i > 2`.
+- Hermite time fixup: `extern bool g_bHermiteFix` (defined `= true` in interpolatedvar.cpp) and
+  `bAllowHermiteFix` on `TimeFixup2_Hermite` / `TimeFixup_Hermite` /
+  `_Derivative_Hermite_SmoothVelocity` / `GetDerivative_SmoothVelocity`; fixups copy `prev` when
+  `g_bHermiteFix && bAllowHermiteFix`. `_Interpolate_Hermite` and `_Derivative_Hermite` pass `true`;
+  `C_BaseEntity::EstimateAbsVelocity` passes `!IsPlayer()` (CS:GO's text; not checked against
+  retail). Retail also has CS:GO's `hermite_fix` cvar ("Don't interpolate previous hermite sample
+  when fixing up times.", c_baseentity.cpp before `InterpolateServerEntities`, which copies
+  `hermite.GetBool()` into `g_bHermiteFix`); not in the patch.
+- `lerp_functions.h` `LoopingLerp_Hermite( float ... )`: the inner `abs( p1 - p0 ) > 0.5` is a
+  float compare in retail (`andps` + `comiss` with 0.5f); ours resolves to C's integer `abs`.
+  Patched as `fabs`; Black Mesa's build presumably had a float `abs` overload in scope.
+
+Measured (single TUs, r3 map, scout image): c_baseentity.o 563 -> 567 exact (+3,342 B),
+interpolatedvar.o 157 -> 160 (+3,105 B); client link 24 (this lane) `UpdateInterpolators`,
+`ResetGroundSpeed`, `NoteChanged` and `Interpolate( float, float )` exact (+6,686 B). Any client TU
+that inlines `NoteChanged` or the Hermite path should be re-measured.
+
+## bms-cb-weapons-r3: anim-state pose parameters (`ccl-world-a-playeranimstate-poseparams.patch`, session 11)
+
+Against `bm_playeranimstate.cpp` as of bms-ccl-shared b5cb1c69 (your 5aea1541 text plus their client blocks);
+your 2a9ab712 (OnNewModel) touches other lines, so it should apply alongside.
+
+- `ComputePoseParam_MoveYaw`: one pair of `SetPoseParameter( m_iMoveX/m_iMoveY, vecCurrentMoveYaw.x/.y )` after
+  `if ( bIsMoving ) { ... }` instead of SDK's pair in each arm; retail keeps the zero vector in a stack slot for
+  the not-moving path and jumps back into the shared pair. Client exact; server at retail size, 4 lines left
+  (x*x/y*y order in the inlined `CalcMovementSpeed`, whose out-of-line copy is exact).
+- `ComputePoseParam_AimYaw`: the pose index is chosen by an if/else around two `SetPoseParameter` calls (GCC
+  tail-merges them; retail branches after `AngleNormalize`), not a `?:` local. Server exact. The final
+  `SetAbsAngles( angle )` block is server-only (`#ifndef CLIENT_DLL`; the client's retail ends after
+  `m_bForceAimYaw = false`); client one alignment pad off.
+- Line numbers: the MoveYaw change is 6 lines shorter, so every later server line moves up 6 (no Assert after
+  line 856); the client `#line` directives in the patch carry the new numbers.
+- Tried without a gain (not in the patch): HL2MP's `HandleJumping` shape (nested if/else with the stores, one
+  `return true`) gets retail's middle and size-close (29 vs 61 lines) but makes the inlined copy in
+  `CalcMainActivity` 16 B longer on both builds; retail's out-of-line copy does not if-convert the float/start
+  store while its inlined copy does. `SetupPoseParameters` differs only in where the `ANIMTYPE_NONE` exit is placed.

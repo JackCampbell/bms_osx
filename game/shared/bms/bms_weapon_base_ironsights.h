@@ -23,9 +23,7 @@ public:
 	DECLARE_CLASS( CBlackMesaBaseWeaponIronSights, CBlackMesaBaseWeapon );
 	DECLARE_NETWORKCLASS();
 	DECLARE_PREDICTABLE();
-#ifndef CLIENT_DLL
 	DECLARE_DATADESC();
-#endif
 
 	CBlackMesaBaseWeaponIronSights();
 

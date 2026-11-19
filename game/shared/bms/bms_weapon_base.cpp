@@ -108,7 +108,9 @@ BEGIN_PREDICTION_DATA( CBlackMesaBaseWeapon )
 #endif
 END_PREDICTION_DATA()
 
+#ifndef CLIENT_DLL
 ConVar sv_reload_point_enabled( "sv_reload_point_enabled", "1", FCVAR_CHEAT );
+#endif
 
 bool CBlackMesaBaseWeapon::ForceWeaponSwitch( void ) const
 {
@@ -1130,7 +1132,8 @@ void CBlackMesaBaseWeapon::MakeTracer( const Vector &vecTracerSrc, const trace_t
 
 	Vector vecStart = vecTracerSrc;
 	int iEntIndex = entindex();
-	if ( pPlayer && IsLocalOrObservedPlayer( pPlayer ) )
+	C_BlackMesaPlayer *pOwner = GetBlackMesaPlayer();
+	if ( pOwner && IsLocalOrObservedPlayer( pOwner ) )
 	{
 		C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
 		if ( pViewModel )
@@ -1198,11 +1201,7 @@ void CBlackMesaBaseWeapon::FireBullet( WeaponAttackMode_t mode )
 
 	Vector vecSrc = pPlayer->Weapon_ShootPosition();
 	QAngle angAim;
-#ifndef CLIENT_DLL
 	pPlayer->GetAimAngles( angAim );
-#else
-	angAim = pPlayer->EyeAngles();
-#endif
 
 	int nShots;
 	float flFireRate = GetFireRate( mode );
