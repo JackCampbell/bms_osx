@@ -1254,6 +1254,7 @@ void IVP_Mindist::do_impact(){
 	g_pCurrentMindist = NULL;
 	if (g_fDeferDeleteMindist)
 	{
+		g_fDeferDeleteMindist = false;
 		// BUGBUG: someone changed a collision filter and didn't tell us!
 		IVP_ASSERT(0);
 		delete this;
