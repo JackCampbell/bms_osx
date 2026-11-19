@@ -210,3 +210,24 @@ slots. Please replace the placeholders with the real members.
   then `LevelInit`, `LevelShutdown`, `BeginView( short, int, const VPlane &, bool )`, `EndView`,
   `IsBoxVisible( short, int, const Vector &, const Vector & )`). The interface is declared in the
   TU for now; whoever owns its callers (view/CSM code) should move it into a shared header.
+
+## Session r2, after integration 2 (bms-xengine 2f2fc03f)
+
+- Integration dropped `ccl-world-a-link-entity-mapclassname` and
+  `ccl-world-a-particleprop-create-matoffset` because only their header halves were present
+  (15 client TUs failed). Both are still needed: without them this lane loses five exact
+  functions (static initializers of TUs 211 and 267/268 that store `m_pMapClassname`, and the
+  `ClientThink`s of TUs 213/214 that pass a fifth `ParticleProp()->Create` argument). The lane
+  measures with its pre-merge versions of both headers as a local overlay
+  (`ccl-world-a/overlay/ccl-world-a-mapclassname-matoffset.patch`). What the complete fixes need:
+  - bms-server-r2 (`game/shared/particle_property.cpp`): the `int iAttachmentPoint` `Create`
+    takes `matrix3x4_t *vecOffsetMatrix = NULL` as its last parameter (retail callers push it;
+    the body can ignore it until the matrix use is decoded).
+  - bms-server-r2 / bms-client-r2 (`predictable_entity.h`): the client `LINK_ENTITY_TO_CLASS`
+    stores `#localName` into the class's `ClientClass::m_pMapClassname`, which requires a
+    `ClientClass` for every client `LINK_ENTITY_TO_CLASS` user. Classes without a network table
+    (client-only entities) need `LINK_ENTITY_TO_CLASS_CLIENTONLY` (no store), which retail's
+    static initializers also show.
+- TU 242 (decal trails) adds `game/client/bms/bms_decal_trail.h`: `CDecalTrail` (`Init(
+  material, decal )`, `Break()`, `AddTrace( trace_t & )`) is used twice by TU 237 (gluon, bms-ccl-npc-weapons)
+  and `DrawDecalTrails()` is called from `CBaseWorldView::DrawExecute` (bms-client-r2).
