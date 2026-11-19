@@ -941,7 +941,13 @@ bool CClientState::ProcessTempEntities( SVC_TempEntities *msg )
 			// Look up the client class, etc.
 	
 			// Match the server classes to the client classes.
-			pServerClass = m_pServerClasses ? &m_pServerClasses[ classID - 1 ] : NULL;
+			if ( !m_pServerClasses )
+			{
+				Warning( "m_pServerClasses is NULL in CClientState::ProcessTempEntities\n" );
+				return true;
+			}
+			pServerClass = &m_pServerClasses[ classID - 1 ];
+#line 945
 
 			if ( !pServerClass )
 			{
