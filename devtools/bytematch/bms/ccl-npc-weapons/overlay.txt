@@ -3,7 +3,6 @@ ccl-npc-weapons-baseanimating-mdldetailfx-methods.patch
 ccl-npc-weapons-tau-beam-client.patch
 ccl-npc-weapons-melee-swing-holding-order.patch
 ccl-npc-weapons-ironsights-toggle-multiplayer-flag.patch
-ccl-npc-weapons-baseviewport-getpanels.patch
 ccl-npc-weapons-weapon-selection-getprevactivepos.patch
 ccl-npc-weapons-tau-firechargedbeam-double-literal.patch
 ccl-npc-weapons-weaponbase-firebullet-owner-check.patch
