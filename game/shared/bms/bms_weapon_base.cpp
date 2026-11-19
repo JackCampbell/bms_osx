@@ -1197,11 +1197,7 @@ void CBlackMesaBaseWeapon::FireBullet( WeaponAttackMode_t mode )
 
 	Vector vecSrc = pPlayer->Weapon_ShootPosition();
 	QAngle angAim;
-#ifndef CLIENT_DLL
 	pPlayer->GetAimAngles( angAim );
-#else
-	angAim = pPlayer->EyeAngles();
-#endif
 
 	int nShots;
 	float flFireRate = GetFireRate( mode );

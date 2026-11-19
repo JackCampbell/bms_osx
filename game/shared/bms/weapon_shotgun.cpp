@@ -102,11 +102,7 @@ public:
 
 			Vector vecSrc = pPlayer->Weapon_ShootPosition();
 			QAngle angAim;
-#ifndef CLIENT_DLL
 			pPlayer->GetAimAngles( angAim );
-#else
-			angAim = pPlayer->EyeAngles();
-#endif
 			FireWeaponBullets( pPlayer, vecSrc, angAim, GetWeaponID(), WEAPON_ATTACK_PRIMARY, CBaseEntity::GetPredictionRandomSeed( true ) );
 
 #ifndef CLIENT_DLL
@@ -139,11 +135,7 @@ public:
 
 			Vector vecSrc = pPlayer->Weapon_ShootPosition();
 			QAngle angAim;
-#ifndef CLIENT_DLL
 			pPlayer->GetAimAngles( angAim );
-#else
-			angAim = pPlayer->EyeAngles();
-#endif
 			FireWeaponBullets( pPlayer, vecSrc, angAim, GetWeaponID(), WEAPON_ATTACK_SECONDARY, CBaseEntity::GetPredictionRandomSeed( true ) );
 
 #ifndef CLIENT_DLL
