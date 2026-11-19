@@ -512,6 +512,21 @@ void CBlackMesaPlayer::SimulateSprint( void )
 	}
 }
 
+LadderMove_t *CBlackMesaPlayer::GetLadderMove( void )
+{
+	return &m_LadderMove;
+}
+
+CBaseEntity *CBlackMesaPlayer::GetLadderEntity( void )
+{
+	return m_hLadder.Get();
+}
+
+void CBlackMesaPlayer::SetLadderEntity( CBaseEntity *pLadder )
+{
+	m_hLadder.Set( pLadder );
+}
+
 void CBlackMesaPlayer::DoAnimationEvent( PlayerAnimEvent_t event, int nData )
 {
 	m_PlayerAnimState->DoAnimationEvent( event, nData );

@@ -1,1 +1,4 @@
-game/server/bms/bms_player.h	cb-weapons request player-spawn: retail +0x1310 is float m_flSpawnTime (GetSpawnTime, SharedSpawn), not int m_iLastKillStreak; bool m_bUsesSpawnpointWeapons at +0x1501 after m_bHoldingUse
+game/server/bms/bms_player.h	cb-weapons request player-ladder (bms-cb-world-r2): GetLadderMove/GetLadderEntity/SetLadderEntity declarations (defined in bms_player_shared.cpp; CHL2GameMovement calls them)
+game/server/player.h	cb-weapons request player-friend-bmsmovement (bms-server-r2): friend class CBlackMesaGameMovement
+game/shared/gamemovement.h	cb-weapons request gamemovement-inline (bms-server-r2): CS:GO inline TracePlayerBBox in the header, GetAirSpeedCap through ConVarRef sv_airspeedcap
+game/shared/gamemovement.cpp	cb-weapons request gamemovement-inline (bms-server-r2): out-of-line TracePlayerBBox removed

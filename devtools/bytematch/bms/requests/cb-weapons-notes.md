@@ -252,3 +252,29 @@ local copy in `bms_player.cpp` (the `TODO(decomp)` block around line 2207) with 
   `m_nPriority`, `m_bSequenceFinished`. client.so contains `CBlackMesaPlayerAnimState`, so this is your client work;
   only `BlackMesa_Relationship_Init` (server AI table) is guarded.
 - Tool: `cb-weapons/clientguard.py <file.cpp>` applies that guard pattern (reuses blank lines).
+
+## Round 7: game movement (bms-server-r2, bms-cb-world-r2, bms-ccl-shared)
+
+- `cb-weapons-gamemovement-inline.patch` (bms-server-r2, `game/shared/gamemovement.{h,cpp}`): Black Mesa has the CS:GO
+  `inline CGameMovement::TracePlayerBBox` in `gamemovement.h` (retail emits it as a COMDAT from `bms_gamemovement.cpp`,
+  1059 bytes, now exact there) and `GetAirSpeedCap()` reads `ConVarRef sv_airspeedcap( "sv_airspeedcap" )` (56 bytes,
+  exact). The out-of-line definition in `gamemovement.cpp` goes. Your `gamemovement.o` with the patch: 85 -> 86 exact,
+  nothing lost.
+- `cb-weapons-player-friend-bmsmovement.patch` (bms-server-r2, `game/server/player.h`): `friend class CBlackMesaGameMovement;`
+  next to `CHL2GameMovement` (it reads `m_pSurfaceData`, `m_afPhysicsFlags`, `m_flWaterJumpTime`, `m_flSwimSoundTime`).
+  The client `c_baseplayer.h` needs the same line once the client movement is built.
+- `cb-weapons-player-ladder.patch` (bms-cb-world-r2, `bms_player.h`): `GetLadderMove()`, `GetLadderEntity()`,
+  `SetLadderEntity( CBaseEntity * )` (non-virtual; bodies in `bms_player_shared.cpp`, retail 0x2d7b10..0x2d7da3).
+- `g_GameMovement` and the `GameMovement001` interface moved from `hl_gamemovement.cpp` to `bms_gamemovement.cpp`
+  (retail static init). Retail has no `g_pGameMovement` symbol, but `player_command.cpp` still uses it, so
+  `bms_gamemovement.cpp` keeps defining it.
+- New `game/shared/bms/hl_gamemovement.h` (found before the hl2 copy because it sits next to the .cpp): Black Mesa's
+  `CHL2GameMovement` has `CBlackMesaPlayer *m_pBlackMesaPlayer` at +0x78c (set in `ProcessMovement`, which also resets
+  the air boost / double jump / long jump / jump pad flags on the ground), `LadderMove_HL2_Ladder` and
+  `LadderMove_HL1_Ladder` virtuals (slots 78/79), and ladder helpers through the player accessors above.
+- For bms-ccl-shared (client movement): client.so has the same `CHL2GameMovement` (`ProcessMovement` 294 bytes). In this
+  branch `c_bms_player.h` has no `C_BlackMesaPlayer`, so the player-dependent bodies of `hl_gamemovement.cpp` and
+  `bms_gamemovement.cpp` and the inline ladder helpers in `hl_gamemovement.h` are under `#ifndef CLIENT_DLL`; the
+  ConVars stay shared. With your `C_BlackMesaPlayer` (it needs `m_JumpData`, `m_recoilPunchAngles`, `m_flViewRoll`,
+  `m_bAutoCrouchJump`, `m_flSwimSoundTime`, `GetLadderMove/GetLadderEntity/SetLadderEntity`, `DoAnimationEvent`) and the
+  friend line in `c_baseplayer.h`, lift those guards for the client.
