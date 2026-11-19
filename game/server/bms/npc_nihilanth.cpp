@@ -3763,7 +3763,7 @@ void CNPC_Nihilanth::LaunchBeamSwipe( void )
 			VectorAngles( vecDir, Vector( 0, 1, 0 ), angDir );
 
 			float flSign = i ? -1.0f : 1.0f;
-			float flHalf = 0.5f * flSign;
+			float flHalf = i ? -0.5f : 0.5f;
 			float flScale;
 			if ( !bReduced && ( RandomInt( 0, 100 ) < 50 || !i ) )
 			{
@@ -3818,7 +3818,7 @@ void CNPC_Nihilanth::LaunchBeamSwipe( void )
 			tempParams.m_bBeamSounds = false;
 
 			int nCount = sk_nihi_bs_move_beam_count.GetInt();
-			int nBottom = Min( nCount / 2, sk_nihi_bs_move_beam_count_max_bottom.GetInt() );
+			int nBottom = Min( sk_nihi_bs_move_beam_count_max_bottom.GetInt(), nCount / 2 );
 			int nTop = nCount - nBottom;
 
 			QAngle angUp = angBeam;
