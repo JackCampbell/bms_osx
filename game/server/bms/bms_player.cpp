@@ -704,13 +704,7 @@ void CBlackMesaPlayer::CreateViewModel( int viewmodelindex )
 }
 
 //-----------------------------------------------------------------------------
-struct TimeBasedDamage_t
-{
-	int		bitsDamage;
-	byte	nDuration;
-};
-extern TimeBasedDamage_t g_timedBasedDamage[CDMG_TIMEBASED];
-
+#line 714
 void CBlackMesaPlayer::CheckTimeBasedDamage(  )
 {
 	// If we don't have any time based damage return.
