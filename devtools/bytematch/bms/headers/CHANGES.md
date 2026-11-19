@@ -72,6 +72,11 @@ engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
 | ccl-world-a-iefx-bms-order (bms-ccl-world-a 41031430) | applied (36) | retail `CVEfx` has 7 interface slots |
 | bms-render-r2 dee70567, 0ded2637 (`public/togl`, committed on its branch) | taken (36) | integration 2 took them; libtogl 419 -> 492 / 551 |
 | server lane: `CSoundParameters` 172 bytes | no change needed | already 176 since (14); see below |
+| ui-enginesound / ccl-hud-enginesound-emitambient-guid (same blob) | applied (37) | bms-engine-r3 committed the engine half (616c5284) |
+| render-headers-vertexfog (bms-render-r2 b45d22f4), ccl-world-b-cullmode (bms-ccl-world-b 735ec689), engine-matsysconfig-nowindowborder (bms-engine-r3 3dce25dd) | applied (37) | enum and flag additions, on the requesters' measurements |
+| bms-client-potterywheelpanel-layout (bms-client-r2 4e02d1a7) | applied (37) | CS:GO text; retail constructor stores fit |
+| ccl-hud-engineclient-windowedborderless (bms-ccl-hud c8bea60e) | applied (37) | engine half in `requests/headers-windowedborderless-engine.patch` |
+| cb-world-headers v2 (bms-cb-world-r2 c1a34c00: `CNetworkVectorBase::DetectChange( &out )`) | superseded by (38) | the per-component offsets come from retail's `CNetworkQAngleXYZ m_angEyeAngles` (flag 3); CS:GO's plain vector keeps one change offset |
 
 ### CSoundParameters is 176 bytes
 
@@ -483,6 +488,31 @@ blobs already decided are listed in `seen.txt`).
   must change in the same merge; `requests/headers-enginesound-engine.patch`
   carries both sides (CS:GO text: client returns `S_StartSound`, server
   asserts and returns 0).
+
+### 37. Intake after the restart (d41beb58 .. 5b0aa186)
+
+The session restarted on the same branch after the 13:49 tool outage; its
+uncommitted `networkvar.h` work was a subset of the port in (38). Merged
+bms-tier-r3 (d4aafba5; tier paths only, no change under this lane's paths)
+for `mathlib/camera.h`, which `ccl-world-b-viewsetup` includes.
+
+- `gametrace.h` (e3234fc6) stays as landed. bms-engine-r3 ran the test the
+  coordinator asked for: the SDK `CTraceListData` back in the header restores
+  five of the six changed functions but costs engine_srv 22 and engine.so 27.
+  No retail module has the SDK class (no `CTraceListData` strings or symbols
+  outside engine/engine_srv, whose class is CS:GO's engine-internal one).
+- `int EmitAmbientSound` (5b0aa186): bms-engine-r3 616c5284 has the engine
+  half.
+- CS:GO `MATERIAL_VAR_VERTEXFOG`, `MATERIAL_CULLMODE_NONE`,
+  `MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER` / `NoWindowBorder()` (d41beb58):
+  enum and flag additions; the requesters measured their users (4WayBlend
+  `InitParams` exact, CSM `RenderViews`' `CullMode( 2 )`, engine.so +59
+  found).
+- `CPotteryWheelPanel` 0x4d8 bytes (2c998a2a), CS:GO text.
+- `VEngineClient015` slot 161 `bool IsWindowedBorderlessMode()` (87bfb43e).
+  Retail's body (engine.so vtable 0xa6f644 + 8 = 0x2d59e0) calls slot 18 of
+  the video-mode global, CS:GO `IVideoMode::NoWindowBorder()` on Linux; engine
+  half in `requests/headers-windowedborderless-engine.patch`.
 
 ## Not done
 
