@@ -341,16 +341,27 @@ void CNewXogGlobal::ChangeSettings( CNewXogSettings *pSettings )
 
 void CNewXogGlobal::OnNewXogSelectedFromPicker()
 {
-	m_bLEditorSelected = true;
+	if ( !m_bLEditorSelected )
+		m_bLEditorSelected.GetForModify() = true;
 	selectedNewXogEntity = this;
 	CC_NewXog_Picker_print_Selection();
 
-	xe_sky_col.SetValue( Vector( m_skyColorTop.GetR(), m_skyColorTop.GetG(), m_skyColorTop.GetB() ) );
+	Vector vecColor;
+	vecColor.x = m_skyColorTop.GetR();
+	vecColor.y = m_skyColorTop.GetG();
+	vecColor.z = m_skyColorTop.GetB();
+	xe_sky_col.SetValue( vecColor );
 	xe_sky_col_blend_factor.SetValue( m_skyBlendFactor );
 	xe_col_grad_type.SetValue( m_iColorMode );
 	xe_col_grad_tex_name.SetValue( STRING( texName.Get() ) );
-	xe_col_top.SetValue( Vector( m_colorTop.GetR(), m_colorTop.GetG(), m_colorTop.GetB() ) );
-	xe_col_bottom.SetValue( Vector( m_colorBottom.GetR(), m_colorBottom.GetG(), m_colorBottom.GetB() ) );
+	vecColor.x = m_colorTop.GetR();
+	vecColor.y = m_colorTop.GetG();
+	vecColor.z = m_colorTop.GetB();
+	xe_col_top.SetValue( vecColor );
+	vecColor.x = m_colorBottom.GetR();
+	vecColor.y = m_colorBottom.GetG();
+	vecColor.z = m_colorBottom.GetB();
+	xe_col_bottom.SetValue( vecColor );
 	xe_dist_start.SetValue( m_distStart );
 	xe_dist_end.SetValue( m_distEnd );
 	xe_dist_density.SetValue( m_distDensity );
@@ -817,13 +828,21 @@ void CNewXogVolume::ChangeSettings( CNewXogSettings *pSettings )
 
 void CNewXogVolume::OnNewXogSelectedFromPicker()
 {
-	m_bLEditorSelected = true;
+	if ( !m_bLEditorSelected )
+		m_bLEditorSelected.GetForModify() = true;
 	selectedNewXogEntity = this;
 	CC_NewXog_Picker_print_Selection();
 
 	xe_col_grad_type.SetValue( m_iColorMode );
-	xe_col_top.SetValue( Vector( m_colorTop.GetR(), m_colorTop.GetG(), m_colorTop.GetB() ) );
-	xe_col_bottom.SetValue( Vector( m_colorBottom.GetR(), m_colorBottom.GetG(), m_colorBottom.GetB() ) );
+	Vector vecColor;
+	vecColor.x = m_colorTop.GetR();
+	vecColor.y = m_colorTop.GetG();
+	vecColor.z = m_colorTop.GetB();
+	xe_col_top.SetValue( vecColor );
+	vecColor.x = m_colorBottom.GetR();
+	vecColor.y = m_colorBottom.GetG();
+	vecColor.z = m_colorBottom.GetB();
+	xe_col_bottom.SetValue( vecColor );
 	xe_dist_start.SetValue( m_distStart );
 	xe_dist_end.SetValue( m_distEnd );
 	xe_dist_density.SetValue( m_distDensity );
