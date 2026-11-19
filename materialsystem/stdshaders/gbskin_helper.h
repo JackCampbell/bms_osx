@@ -23,14 +23,14 @@ public:
 	bool m_bForceMinimal;
 	bool m_bOnePixelTextures;
 	bool m_bTexturedPolys;
-	bool m_bState4;
+	bool m_bFullyOpaque;
 	bool m_bHasWebShader;
 	float m_flPhongExponentFactor;
 	bool m_bHasPhongExponentFactor;
-	int m_nState1;
+	float m_flRimMaskControl;
 
 	CSkin_DX9_Context() : m_bFastPath( false ), m_bForceMinimal( false ), m_bOnePixelTextures( false ), m_bTexturedPolys( false ),
-		m_bState4( false ), m_bHasWebShader( false ), m_flPhongExponentFactor( 0 ), m_bHasPhongExponentFactor( false ), m_nState1( 0 ) {}
+		m_bFullyOpaque( false ), m_bHasWebShader( false ), m_flPhongExponentFactor( 0 ), m_bHasPhongExponentFactor( false ), m_flRimMaskControl( 0 ) {}
 };
 
 void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAPI *pShaderAPI,

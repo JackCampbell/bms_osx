@@ -15,7 +15,7 @@ EXTRA="$*"
 IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0}
 HERE=$(cd "$(dirname "$0")" && pwd)
 TARGET=${TARGET:-objs}
-docker run --rm --name bms-rgb-$(basename "$PROJ")-$VAR-$$ --platform linux/amd64 \
+docker run --rm --cpus "${CPUS:-2}" --name bms-rgb-$(basename "$PROJ")-$VAR-$$ --platform linux/amd64 \
   -v "$SRC":/workspace/src \
   -v "$HERE/fake_cpuinfo":/proc/cpuinfo:ro \
   -v "$HERE/image_env.sh":/image_env.sh:ro \
