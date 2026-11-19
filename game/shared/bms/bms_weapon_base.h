@@ -12,6 +12,7 @@
 #endif
 
 #include "basecombatweapon_shared.h"
+#include "bm_params_weapons.h"
 
 #ifdef CLIENT_DLL
 #define CBlackMesaBaseWeapon C_BlackMesaBaseWeapon
@@ -105,6 +106,9 @@ public:
 
 	using CBaseCombatWeapon::AddViewKick;
 
+	// Black Mesa's CBaseCombatWeapon::GetWpnData() returns the weapon's params instance
+	const weaponParams_t &GetBlackMesaWpnData( void ) const	{ return reinterpret_cast< const weaponParams_t & >( GetWpnData() ); }
+
 	CBlackMesaPlayer	*GetBlackMesaPlayer( void ) const;
 	CBlackMesaViewModel	*GetBlackMesaViewModel( int iViewModel ) const;
 	void			SetViewmodelVisible( int iViewModel, bool bVisible );
@@ -112,7 +116,7 @@ public:
 	void			SetNextSecondaryAttack( float flTime, bool bResetBurst );
 	void			WeaponPerformShotTrace( trace_t &tr, int iMask, int iCollisionGroup );
 	void			WeaponPerformShotTraceHull( trace_t &tr, const Vector &vecMins, const Vector &vecMaxs, int iMask, int iCollisionGroup );
-	void			ToggleLowered( void );
+	bool			ToggleLowered( void );
 	bool			IsLowered( void ) const;
 	void			UpdateButtons( void );
 	bool			IsActivityAvailable( Activity activity );

@@ -1,32 +1,21 @@
 diff --git a/game/server/bms/bms_player.h b/game/server/bms/bms_player.h
-index b51dbceb..df6774ae 100644
+index acbb7665..24be1b9c 100644
 --- a/game/server/bms/bms_player.h
 +++ b/game/server/bms/bms_player.h
-@@ -15,8 +15,10 @@
- #include "hl_movedata.h"
- #include "bms_movedata.h"
- #include "utldict.h"
-+#include "Multiplayer/multiplayer_animstate.h"
+@@ -19,6 +19,7 @@
  
  class CBlackMesaPlayerAnimState;
-+class CBlackMesaBaseWeapon;
+ class CBlackMesaBaseWeapon;
++class CBlackMesaViewModel;
  class CMultiplayer_Expresser;
  class CSoundPatch;
+ class CBlackMesaPlayer;
+@@ -192,6 +193,8 @@ public:
+ 	void					NoteWeaponFired( void );
+ 	void					DoAnimationEvent( PlayerAnimEvent_t event, int nData = 0 );
+ 	CBlackMesaBaseWeapon	*GetActiveBlackMesaWeapon( void ) const;
++	bool					IsWeaponLowered( void ) const;
++	CBlackMesaViewModel		*GetBlackMesaViewModel( int iViewModel );
  
-@@ -159,6 +161,16 @@ public:
- 	virtual float			GetSpawnTime() const;
- 	virtual void			TryToPutPlayerInGame( void );
- 	virtual bool			IsPlayerAbleToSpawn() const;
-+	void					GiveDefaultItems( void );
-+	void					ClearAllDominations( void );
-+	void					RemoveDominationIndex( CBlackMesaPlayer *pPlayer );
-+	void					RemoveLongJump( void );
-+	void					OnClientSettingsChanged( void );
-+	void					NoteWeaponFired( void );
-+	void					DoAnimationEvent( PlayerAnimEvent_t event, int nData = 0 );
-+	CBlackMesaBaseWeapon	*GetActiveBlackMesaWeapon( void ) const;
-+	bool					GetRadiationChargeState( void );
-+
  	virtual bool			UsesSpawnpointWeapons() const;
  	virtual void			SetUsesSpawnpointWeapons( bool bUses );
- 	virtual float			GetHitgroupDamageScale( int iHitGroup, const CTakeDamageInfo &info );
