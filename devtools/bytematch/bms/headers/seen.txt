@@ -125,3 +125,4 @@ eeb287c4e7ce66c9ee6ed94373d56bdacc7fde56 ui-cvarslider-bms.patch applied
 37af25226f1a7e7553caae949849eec6774caf57 ui-matsys-controls-bms.patch already-in-CHANGES-66
 cbc1424315d14e6c4a24cea8bbd2464f7d5bc81a tier-particles-m128-write-no-hushasserts.patch applied
 e4a5cf2bc15461b243d922a5589327948d0c9728 tier-particles-interpolated-rendering.patch applied
+9c517a2e6b872d5f0eb77f8ca12104a46592264d tier-note-cvalidatablethread.md recorded-CHANGES-75

@@ -1338,8 +1338,12 @@ the unit until after inlining (IPhysics* destructors from
 `IBaseInterface`), so their bodies count; removing
 `CDefaultUniformRandomStream` entirely (or the `bytematch` form without
 `VSTDLIB_CLASS`) changes nothing, and retail vphysics_srv has the same
-inline IPhysics* destructors (D0/D1 for all nine interfaces). Remaining
-candidate: tier0 `threadtools.h`'s `CValidatableThread` (tier-r3's file).
+inline IPhysics* destructors (D0/D1 for all nine interfaces). tier0's
+`CValidatableThread` is ruled out too (bms-tier-r3 f36a55fa,
+`requests/tier-note-cvalidatablethread.md`): unreferenced, so it never enters
+the call graph, and retail tier0 has no trace of it. The missing ~1 % has to
+be in code the file references. `ByteswapMDLFile`'s jump is not a source
+difference: see (78).
 `headers/fnalign.py` is the aligned instruction diff used here.
 
 ### 76. `vgui::ListViewPanel` single-selection mode, `CCvarSlider::SetupSlider` without the ConVar clamp
@@ -1370,6 +1374,60 @@ written in `builtin_particle_render_ops.cpp`. Requester's client build of the
 CS:GO's `FORCEINLINE IsUsingInterpolatedRendering()` without the `m_bFrozen`
 test (retail `CGeneralSpin::Operate` computes it); codegen-neutral until
 tier-r3 commits its operator half. Only `particles/` uses either accessor.
+
+### 78. Forward jumps encoded rel32 where rel8 reaches: a gas relaxation bug, not source
+
+Coordinator cross-lane question (studiobyteswap, gonarch, grunt melee
+`ChargeDamage`, osprey `GetAngleLimits`, barnacle `Event_Killed`, shaderapidx9
+`ResetRenderState` / `CommitUserClipPlanes`). Tools: gas 2.22 rebuilt from the
+GNU tarball with `gas-2.22-relax-trace.patch` (a native macOS build reproduces
+the scout amd64 image's `.text` byte for byte on every file tried),
+`jumprelax.py`, `brsize.py`, `tu_asm.sh` (other lanes' TUs to `.s` from a
+read-only mount).
+
+Mechanism (`write.c` `relax_frag`, identical in 2.22, 2.24, 2.26 and 2.30):
+when relaxing a forward branch whose target lies past an alignment frag (a
+different "region"), gas uses the target's address from the previous pass
+without adding this pass's growth (`stretch`) of the earlier code; it only
+corrects when the stale target falls before the start of the branch's frag.
+If it falls inside the frag's fixed part before the branch, the branch looks
+backward, and below -128 it's promoted to rel32 for good (branches never
+shrink). So with `d` the final distance and `F` the branch's offset in its
+frag (bytes since the previous relaxable branch, alignment or obstack chunk
+break), the branch goes long iff some pass has earlier-code growth in
+`( d + 128, d + F ]`. `stretch` sums the growth of everything earlier in the
+same section, i.e. all earlier functions of the TU's `.text` (each COMDAT
+function has its own section). Retail's assembler had the same behaviour; our
+builds reproduce it, just with other earlier code.
+
+| case | branch | F | d | our worst aim (pass) | ours / retail | reading |
+|---|---|---:|---:|---|---|---|
+| studiobyteswap `ByteswapMDLFile` +0x27af | `jmp .L1962` | 239 | 33 | -145 (2) | rel32 / rel32 | promoted by the bug in both |
+| studiobyteswap `ByteswapMDLFile` +0x1c2a | `jmp .L1916` | 387 | 31 | -124 (2) | rel8 / rel32 | 5 bytes short of promotion; retail's earlier `ProcessMDLFields`, `ByteswapVVD`, `ByteswapIKRules` differ in size and retail emits `ByteswapVVD` first (moving it alone doesn't flip it) |
+| gonarch `CanMoveToPoint` (weapons2 d29b7103) | `jne .L2413` | 345 | 70 | -83 (3) | rel8 / rel32 | 46 bytes short |
+| gonarch `EnemyIsRightInFrontOfMe` | `ja .L2191` | 238 | 13 | -68 (3) | rel8 / rel32 | 61 bytes short |
+| grunt melee `ChargeDamage` (npc1-r2 405aa83f) | `je .L1605` | 313 | 62 | +1 (1) | rel8 / rel32 | pass-1 growth 388 is just above the window (189, 374]: exactly "was exact until earlier functions were written" |
+| osprey `GetAngleLimits` (npc2-r2 c1991e53) | `.L1703` | 314 | | -104 | rel8 / rel8 | now exact; 25-byte margin |
+| barnacle `Event_Killed` (npc1-r2) | `je` at +127, backward `jmp` between it and its target | 6 | | | rel8 pair / rel32 pair | a coupled pair: each one long makes the other long; both-short and both-long are stable and the pass history picks one |
+| shaderapidx9 `CommitUserClipPlanes` (render-r2 0ff68f37) | `jmp .L4223` | 240 | 12 | -179 (3) | amd64 `as` rel32 = retail, i386 `as` rel8 | host-dependent, see below |
+
+Host dependence: on render-r2's 0ff68f37 `shaderapidx8.cpp` the two scout
+images' `as` (same binutils 2.22-6ubuntu1.4+srt1, 64-bit vs 32-bit host)
+produce different `.text` from one `.s`; the native 64-bit trace build matches
+the amd64 image. gas keeps frag headers and code bytes in one obstack and
+starts a new frag when a chunk fills, and `struct frag`'s size depends on the
+host's pointer width, so the hosts break frags at different code offsets,
+which changes `F`. On the current render-r2 file, studiobyteswap and gonarch
+both images agree.
+
+No source or flag change in the function fixes these: the encoding is decided
+by the growth history of the code before it. `-Wa,-a...` listings make a frag
+per line and remove the effect entirely (a quick diagnostic, not a fix).
+What works: finish and match the earlier functions of the same file, in
+retail's order; the jump follows (render-r2's `ResetRenderState` fixed itself
+that way). Lanes can check whether a one-jump miss is this with
+`jumprelax.py --func <sym> file.s` (exposed branches and their margin) and
+`brsize.py retail.so file.o <sym>`.
 
 ## Not done
 
