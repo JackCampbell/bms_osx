@@ -47,7 +47,7 @@ LIBS="tier1 interfaces tier2 tier3 mathlib appframework bitmap vtf dmxloader cho
   matsys_controls vgui_controls vgui_surfacelib shaderlib particles replay_common vpklib jpeglib
   lzma raytrace ivp_physics havana_constraints hk_base hk_math ivp_compactbuilder"
 SRVONLY="tier0 vstdlib engine dedicated datacache materialsystem studiorender vphysics
-  soundemittersystem scenefilecache shaderapiempty replay $LIBS"
+  soundemittersystem scenefilecache shaderapiempty replay dedicated_main $LIBS"
 
 plus() { for p in $*; do printf '+%s ' "$p"; done; }
 CMDS="cd /workspace/src
