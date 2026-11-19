@@ -1,1 +1,10 @@
-game/server/bms/bms_player.h	cb-weapons request player-spawn: retail +0x1310 is float m_flSpawnTime (GetSpawnTime, SharedSpawn), not int m_iLastKillStreak; bool m_bUsesSpawnpointWeapons at +0x1501 after m_bHoldingUse
+game/server/bms/bms_player.h	cb-weapons request player-ladder (bms-cb-world-r2): GetLadderMove/GetLadderEntity/SetLadderEntity declarations (defined in bms_player_shared.cpp; CHL2GameMovement calls them)
+game/server/player.h	cb-weapons request player-friend-bmsmovement (bms-server-r2): friend class CBlackMesaGameMovement
+game/shared/gamemovement.h	cb-weapons request gamemovement-inline (bms-server-r2): CS:GO inline TracePlayerBBox in the header, GetAirSpeedCap through ConVarRef sv_airspeedcap
+game/shared/gamemovement.cpp	cb-weapons request gamemovement-inline (bms-server-r2): out-of-line TracePlayerBBox removed
+game/server/bms/bms_player.h	cb-weapons request player-sprint-flashlight (bms-cb-world-r2): CanSprint/StartWalking/StopWalking/GetAnimEyeAngles/CanUseFlashlight/UpdateFlashlightImpulse/GetTeamColor declarations (non-virtual; defined in bms_player_shared.cpp), applied on top of player-ladder
+game/server/bms/bms_player.h	cb-weapons request player-recoil-xyz (bms-cb-world-r2): m_recoilPunchAngles / m_recoilPositionOffset are CNetworkQAngleXYZ / CNetworkVectorXYZ (retail send-prop flag 0x3), applied on top of player-sprint-flashlight
+game/server/sound.cpp	cb-weapons request sound-ambientgeneric-header (bms-server-r2): CAmbientGeneric declaration moved to ambient_generic.h (m_iszSound protected, CS:GO m_bDontModifyPitchVolOnSpawn at +0x4f4), ambient_generic registered by bm_ambient_generic.cpp only
+game/server/ambient_generic.h	cb-weapons request sound-ambientgeneric-header (bms-server-r2): new header, see sound.cpp
+game/shared/basecombatweapon_shared.h	cb-weapons request basecombatweapon-getwpndata-outofline (bms-server-r2): server GetWpnData declared, not in-class
+game/shared/basecombatweapon_shared.cpp	cb-weapons request basecombatweapon-getwpndata-outofline (bms-server-r2): server GetWpnData defined after GiveDefaultAmmo (retail 0x2973b0)

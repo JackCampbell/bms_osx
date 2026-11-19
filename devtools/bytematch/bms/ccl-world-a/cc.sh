@@ -2,13 +2,13 @@
 # Compile lane TUs with the client project's command line (client_cflags.txt, from the client lane's
 # r6 build log; cbase.h force-included instead of the PCH copy) in a persistent scout container.
 # usage: cc.sh <path.cpp> [...]     (paths relative to the tree root, e.g. game/client/bms/c_env_pinch.cpp)
-# Objects: $OBJ (default game/client/obj_ccl)/<basename>.o. Container: $CTR (default bms-ccl-world-a),
+# Objects: $OBJ (default game/client/obj_ccl)/<basename>.o. Container: $CTR (default bms-ccl-world-a-r2),
 # started on demand with this checkout mounted at /workspace/src.
 # Env: XFLAGS (appended to the command line), JOBS (parallel compiles, default 3), ERRLINES.
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../../.." && pwd)
-CTR=${CTR:-bms-ccl-world-a}
+CTR=${CTR:-bms-ccl-world-a-r2}
 OBJ=${OBJ:-game/client/obj_ccl}
 IMAGE=registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0
 if ! docker inspect -f '{{.State.Running}}' "$CTR" 2>/dev/null | grep -q true; then

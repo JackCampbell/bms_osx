@@ -1014,7 +1014,7 @@ static int getSDLDisplayIndexFullscreen()
 //-----------------------------------------------------------------------------
 // Purpose:
 //-----------------------------------------------------------------------------
-COptionsSubVideo::COptionsSubVideo(vgui::Panel *parent) : PropertyPage(parent, NULL)
+COptionsSubVideo::COptionsSubVideo(vgui::Panel *parent, const char *name) : PropertyPage(parent, name)
 {
 	m_bRequireRestart = false;
 

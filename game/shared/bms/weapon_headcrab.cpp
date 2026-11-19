@@ -13,6 +13,9 @@
 #include "bms_player.h"
 #include "gib.h"
 #endif
+#ifdef CLIENT_DLL
+#include "c_bms_player.h"
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -58,10 +61,12 @@ public:
 		{
 			WeaponSound( SPECIAL1 );
 
+#ifndef CLIENT_DLL
 			if ( pPlayer->OnTakeDamage( CTakeDamageInfo( this, this, 2.0f, DMG_SLASH ) ) > 0 )
 			{
 				m_flNextDamage = gpGlobals->curtime + RandomFloat( 0.5f, 1.25f );
 			}
+#endif
 		}
 
 		pPlayer->ViewPunch( QAngle( RandomFloat( -3.0f, 3.0f ), RandomFloat( -7.5f, 7.5f ), 0 ) );
@@ -91,6 +96,7 @@ public:
 		pNewOwner->Weapon_Switch( this );
 	}
 
+#ifndef CLIENT_DLL
 	virtual void	Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
 	{
 		if ( pEvent->Event() == EVENT_WEAPON_THROW )
@@ -122,6 +128,7 @@ public:
 
 		BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
 	}
+#endif
 
 private:
 	float			m_flNextDamage;

@@ -40,6 +40,7 @@ using namespace vgui;
 //-----------------------------------------------------------------------------
 CLoadingDialog::CLoadingDialog( vgui::Panel *parent ) : Frame(parent, "LoadingDialog")
 {
+	SetScheme( "ClientScheme" );
 	SetDeleteSelfOnClose(true);
 
 	// Use console style
@@ -90,6 +91,7 @@ CLoadingDialog::CLoadingDialog( vgui::Panel *parent ) : Frame(parent, "LoadingDi
 	SetCloseButtonVisible( false );
 	SetSizeable( false );
 	SetMoveable( false );
+	SetProportional( true );
 
 	if ( m_bConsoleStyle )
 	{
@@ -114,9 +116,9 @@ CLoadingDialog::CLoadingDialog( vgui::Panel *parent ) : Frame(parent, "LoadingDi
 		m_pProgress2->SetVisible(false);
 	}
 
-	m_bLevelNameSet = false;
-
 	SetupControlSettings( false );
+
+	m_bLevelNameSet = false;
 }
 
 //-----------------------------------------------------------------------------

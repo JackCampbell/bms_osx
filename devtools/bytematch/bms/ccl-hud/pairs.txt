@@ -30,10 +30,13 @@ _ZN26CBlackMesaScoreboardDialogD2Ev 0x41a430
 _ZN26CBlackMesaScoreboardDialogC2EP9IViewPort 0x41a6c0
 _ZN26CBlackMesaScoreboardDialogC1EP9IViewPort 0x41ae10
 CBlackMesaScoreboardDialog::UpdatePlayerInfo() 0x41b550
-CBlackMesaScoreboardDialog::GetAvatar(int, int, int, int, float) 0x41bcc0
+CBlackMesaScoreboardDialog::DrawAvatar(int, int, int, int, float) 0x41bcc0
 CBlackMesaScoreboardDialog::PaintPlayerRow(bool, ScoreboardPlayer_t*, int, int, int, ScoreboardColumns_t&) 0x41bfc0
 CBlackMesaScoreboardDialog::PaintRows(bool, int) 0x41d0e0
 CBlackMesaScoreboardDialog::UpdateLayout() 0x41d2f0
+_ZN26CBlackMesaScoreboardDialog5PaintEv.part 0x417f20
+_ZN26CBlackMesaScoreboardDialog9PaintRowsEbi.part 0x41ce50
+_ZN26CBlackMesaScoreboardDialog12UpdateLayoutEv.part 0x41d110
 # link 288 CBlackMesaLoadFadePanel
 GetLoadFadeTime() 0x423b50
 _ZN23CBlackMesaLoadFadePanelC1EPN4vgui5PanelEPKcS4_ 0x423ba0
@@ -43,3 +46,80 @@ CBlackMesaLoadFadePanel::LoadMapInfo(char const*) 0x424cd0
 # link 310 C_TramScreen / CTramControlScreen
 _C_TramScreen_CreateObject(int, int) 0x45cec0
 int ClientClassInit<DT_TramScreen::ignored>(DT_TramScreen::ignored*) 0x45cf50
+RunCommand(ICvar*, char const*) 0x40bea0
+CopySanitizedString(char const*, char*) 0x40c610
+ui_leaveserver(CCommand const&) 0x40c9c0
+_ZN11ProxyGameUI11SendMessageEPKc 0x40d210
+_ZN11ProxyGameUI15ReleaseHeldKeysEv 0x40d260
+_ZN11ProxyGameUI16OnServerResponseEPvib 0x40d3a0
+_ZN11ProxyGameUI16PlayAmbientSoundEPKcf 0x40d7d0
+_ZN11ProxyGameUI20StopAllAmbientSoundsEv 0x40d760
+_Z20ProxyUI_ParseMessagePKc 0x4110e0
+_ZL12AddJSONValueP9KeyValuesPKcRKN9rapidjson12GenericValueINS3_4UTF8IcEENS3_19MemoryPoolAllocatorINS3_12CrtAllocatorEEEEEi 0x40d990
+_ZN14ProxyUIMessage8AddFloatEPKcf 0x40ed30
+_ZN9rapidjson13GenericReaderINS_4UTF8IcEES2_NS_12CrtAllocatorEE11ParseNumberILj0ENS_19GenericStringStreamIS2_EENS_15GenericDocumentIS2_NS_19MemoryPoolAllocatorIS3_EES3_EEEEvRT0_RT1_ 0x412900
+_ZN9rapidjson13GenericReaderINS_4UTF8IcEES2_NS_12CrtAllocatorEE10ParseValueILj0ENS_19GenericStringStreamIS2_EENS_15GenericDocumentIS2_NS_19MemoryPoolAllocatorIS3_EES3_EEEEvRT0_RT1_ 0x4132b0
+CDlcImageDownload::OnImageDownloaded(HTTPRequestCompleted_t*, bool) 0x408410
+CDlcImageDownload::OnHTTPRequestCompleted(HTTPRequestCompleted_t*, bool) 0x408660
+ProxyUIEngineClient::ListSaveEntries(int*, ProxyUISaveEntry*) 0x406b40
+ProxyUIEngineClient::ListConsoleSuggestions(char const*, char const*, char*, int) 0x4011c0
+ProxyUIEngineClient::ListDirectoryEntries(char const*, char*, int, char const*) 0x4053e0
+ProxyUIEngineClient::ListConsoleAutocompleteEntries(char const*, char*, int) 0x405a50
+ProxyUIEngineClient::ListWorkshopItems(int*, ProxyUIWorkshopItem*) 0x4036b0
+IsWorkshopItemMounted(unsigned long long) 0x401c70
+RemoveFavoriteServers(unsigned int, unsigned short, unsigned int) 0x3ff5c0
+JoinTeam(int) 0x403060
+_ZL13AddModEntriesP11IFileSystemPKcyS2_R10CUtlVectorI15ProxyUIModEntry10CUtlMemoryIS4_iEE 0x404160
+ProxyUI_OnConnectToServer(unsigned int, int, int) 0x402610
+ProxyUI_OnDisconnectFromServer() 0x402730
+ProxyUI_SendTeamState() 0x402360
+ProxyUI_UpdateServerHistory() 0x403120
+ProxyUI_UpdateControllerBindings() 0x402770
+CHudBootUpSequence::CreateActivationPanels() 0x42a9c0
+CHudBootUpSequence::CreateTextPanels() 0x42b1b0
+CHudBootUpSequence::Start() 0x42d180
+Create_CHudWeaponPrimaryAmmo() 0x456070
+Create_CHudSecondaryPrimaryAmmo() 0x457840
+CHudBaseAmmo::Paint() 0x459850
+CHudBaseAmmo::OnThink() 0x45a410
+CHudBaseAmmo::Reset() 0x45a080
+CMortarControlScreen::DrawFullScreenTexture(int) 0x45bfe0
+CMortarControlScreen::DrawTextureAt(int, int, int) 0x45c090
+CMortarControlScreen::DrawFireButtonBackground(Color const&) 0x45c2e0
+CMortarControlScreen::GetTargetPosition(Vector*) 0x45c370
+CMortarControlScreen::FireMortar() 0x45c920
+# link 206 CBlackMesaViewRender
+GetBlackMesaViewRender() 0x3abe10
+CBlackMesaViewRender::LevelInit(void*) 0x3abeb0
+CBlackMesaViewRender::LevelShutdown() 0x3abf10
+CBlackMesaViewRender::InitRenderTargets() 0x3abf70
+CBlackMesaViewRender::ShutdownRenderTargets() 0x3abf90
+CBlackMesaViewRender::ClearFirstFrame() 0x3abfe0
+CBlackMesaViewRender::DrawDownsample(CMatRenderContextPtr&, ITexture*, IMaterial*, int, int, int, int) 0x3ac030
+CBlackMesaViewRender::IsScopeZoomed() 0x3ac120
+CBlackMesaViewRender::SetScopeZoomed(bool) 0x3ac130
+CBlackMesaViewRender::RenderHudPostProcessing(CViewSetup const&) 0x3aa870
+CBlackMesaViewRender::UpdateCascadedShadows(CViewSetup const&) 0x3aa650
+CBlackMesaViewRender::ResetCrossbowScope() 0x3aa630
+# link 218 C_LoadingScreenGenerator
+C_LoadingScreenGenerator::GenerateImage(int) 0x3bf310
+VTexFileSystemFactory(char const*, int*) 0x3bf2c0
+# link 276 ProxyUICharacterPreview
+ProxyUICharacterPreview::PostPaint3D(IMatRenderContext*) 0x4098f0
+ProxyUICharacterPreview::ApplySchemeSettings(vgui::IScheme*) 0x4099e0
+ProxyUICharacterPreview::Paint() 0x409a30
+ProxyUI_GetCharacterManifest() 0x409bd0
+ProxyUI_ReleaseCharacterPreviewData() 0x409c90
+ProxyUI_FindCharacter(char const*) 0x409cd0
+ProxyUI_GetCharacterSkinCount(KeyValues*) 0x409df0
+ProxyUICharacterPreview::Hide() 0x40a3b0
+ProxyUICharacterPreview::SetOpacity(float) 0x40a3d0
+ProxyUICharacterPreview::SetupLights(IMatRenderContext*) 0x40a400
+ProxyUICharacterPreview::PrePaint3D(IMatRenderContext*) 0x40a780
+ProxyUICharacterPreview::UpdateCamera() 0x40a8e0
+ProxyUICharacterPreview::LookupSequence(char const*) 0x40aa60
+ProxyUICharacterPreview::SetModel(char const*, int) 0x40adf0
+ProxyUICharacterPreview::Show(char const*, int, float, int, int, int, int) 0x40b310
+_ZN23ProxyUICharacterPreviewC2EPN4vgui5PanelE 0x409ec0
+_ZN23ProxyUICharacterPreviewC1EPN4vgui5PanelE 0x40a140
+ProxyUIEngineClient::GetAvailableMultiplayerModels(int*, ProxyUIMultiplayerModel*) 0x406870

@@ -3,13 +3,27 @@
 
 #include <QObject>
 #include <QString>
+#include <QPointF>
 
 #include "IProxyExternalUI.h"
 
 class IProxyUIEngineClient;
+class BlackMesaUIEngineClient;
+class BlackMesaUIRenderer;
+class BlackMesaQuickImageProvider;
+class BlackMesaUINetworkAccessManagerFactory;
+class QThread;
+class QTimer;
+class QElapsedTimer;
+class QOpenGLContext;
+class QOffscreenSurface;
+class QQuickRenderControl;
+class QQuickWindow;
+class QQmlEngine;
+class QQmlComponent;
+class QQuickItem;
 
-// The Qt Quick UI instance client.so drives through IProxyExternalUI (retail sizeof 332).
-// Method list from the retail .symtab; the data members are not recovered yet.
+// The Qt Quick UI instance client.so drives through IProxyExternalUI (retail sizeof 112).
 class BlackMesaUIInstance : public QObject, public IProxyExternalUI
 {
 	Q_OBJECT
@@ -20,11 +34,11 @@ public:
 	virtual bool event( QEvent *pEvent );
 
 	// IProxyExternalUI
-	virtual bool initialize( IProxyUIEngineClient *pEngineClient, int argc, const char **argv );
+	virtual void initialize( IProxyUIEngineClient *pEngineClient, int argc, const char **argv );
 	virtual void reload();
 	virtual void shutdown();
 	virtual bool isInitialized() const;
-	virtual void requestImageData();
+	virtual bool requestImageData();
 	virtual bool requiresImageDataUpdate() const;
 	virtual void onCursorMoved( int x, int y );
 	virtual void onMousePressed( int code );
@@ -54,20 +68,50 @@ public:
 	virtual void releaseHeldKeys();
 
 	IProxyUIEngineClient *engineUIClient() const;
-	IProxyUIEngineClient *publicEngineUIClient() const;
+	BlackMesaUIEngineClient *publicEngineUIClient() const;
 
 	static BlackMesaUIInstance *lastCreatedInstance();
 
-private:
+private slots:
+	void startInstance();
 	void requestUpdate();
-	void performKeyboardAutoRepeatFinisher();
 	void polishSyncAndRender();
+	void performKeyboardAutoRepeatFinisher();
+
+private:
 	void updateWindowGeometry();
 	void createQmlEngine();
 	void destroyQmlEngine();
-	void startInstance();
-	void constructInstance( int argc, const char **argv );
+	bool constructInstance( int argc, const char **argv );
 	void startQuickScene( const QString &fileName );
+
+	static BlackMesaUIInstance *s_lastCreatedInstanceReference;
+
+	BlackMesaUIRenderer *m_pRenderer;
+	QThread *m_pRenderThread;
+	QOpenGLContext *m_pEngineContext;
+	QOpenGLContext *m_pContext;
+	QOffscreenSurface *m_pOffscreenSurface;
+	QQuickRenderControl *m_pRenderControl;
+	QQuickWindow *m_pQuickWindow;
+	QQmlEngine *m_pQmlEngine;
+	QQmlComponent *m_pQmlComponent;
+	QQuickItem *m_pRootItem;
+	QElapsedTimer *m_pFrameTimer;
+	IProxyUIEngineClient *m_pEngineClient;
+	BlackMesaUIEngineClient *m_pPublicEngineClient;
+	BlackMesaQuickImageProvider *m_pImageProvider;
+	BlackMesaUINetworkAccessManagerFactory *m_pNetworkAccessManagerFactory;
+	bool m_bInitialized;
+	bool m_bRendererInitialized;
+	bool m_bUpdateRequested;
+	bool m_bShuttingDown;
+	QPointF m_cursorPosition;
+	Qt::MouseButtons m_mouseButtons;
+	Qt::KeyboardModifiers m_keyboardModifiers;
+	QTimer *m_pKeyRepeatTimer;
+	int m_nRepeatKey;
+	QString m_sceneFileName;
 };
 
 #endif // BLACKMESAUIINSTANCE_H

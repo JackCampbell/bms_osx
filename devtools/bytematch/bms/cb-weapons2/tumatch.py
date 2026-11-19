@@ -17,6 +17,8 @@ from fnmatch_named import load_retail, obj_functions, retail_bytes, masked_eq, c
 
 SO = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/server_srv.so'
 LIST = os.environ.get('TULIST', '/Volumes/Storage/sco/bms-survey/briefs/crowbar-server-weapons2.txt')
+# groups B and E of SPLIT.md, owned by bms-cb-weapons3 since 22:08
+LIST3 = '/Volumes/Storage/sco/bms-survey/briefs/crowbar-server-weapons3.txt'
 MANIFEST = os.path.join(TREE, 'devtools/bytematch/bms/manifest-server/server.manifest.json')
 
 
@@ -33,6 +35,9 @@ def lane_files(lane='all'):
     files = [l.strip() for l in open(LIST) if l.strip()]
     if lane == 'all':
         return files
+    if lane == 'mine':
+        gone = {l.strip() for l in open(LIST3) if l.strip()}
+        return [f for f in files if f not in gone]
     rel = released_files()
     return [f for f in files if (f in rel) == (lane == 'released')]
 
@@ -81,8 +86,8 @@ def main():
     ap.add_argument('-v', action='store_true')
     ap.add_argument('--miss', action='store_true')
     ap.add_argument('--list', action='store_true', help='print "0xADDR demangled" for decomp.sh and exit')
-    ap.add_argument('--lane', choices=('all', 'kept', 'released'), default='all',
-                    help='which part of the SPLIT.md split `all` means (default: the whole brief list)')
+    ap.add_argument('--lane', choices=('mine', 'all', 'kept', 'released'), default='mine',
+                    help='which files `all` means (default: SPLIT.md groups A, C and D; `all` is the whole brief list)')
     ap.add_argument('tus', nargs='+')
     a = ap.parse_args()
     m = json.load(open(MANIFEST))

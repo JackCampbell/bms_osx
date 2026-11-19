@@ -5,13 +5,14 @@
 //=============================================================================//
 
 #include "cbase.h"
+#ifndef CLIENT_DLL
 #include "igamesystem.h"
 #include "gamerules.h"
 #include "con_nprint.h"
-
+#endif
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
+#ifndef CLIENT_DLL
 #define ENTITY_INFO_MAX_EDICTS	3600
 
 void BlackMesa_EDS_Display_Changed( IConVar *pConVar, const char *pOldString, float flOldValue )
@@ -76,3 +77,4 @@ void CEntityInformationSystem::FrameUpdatePreEntityThink()
 	info.color[2] = flBlue;
 	engine->Con_NXPrintf( &info, "%i out of %i. (%f%%)", nEntities, ENTITY_INFO_MAX_EDICTS, ( nEntities / (float)ENTITY_INFO_MAX_EDICTS ) * 100.0f );
 }
+#endif // !CLIENT_DLL

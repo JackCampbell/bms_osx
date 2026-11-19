@@ -21,7 +21,7 @@
 
 using namespace vgui;
 
-COptionsSubPortal::COptionsSubPortal(vgui::Panel *parent) : PropertyPage(parent, NULL)
+COptionsSubPortal::COptionsSubPortal(vgui::Panel *parent, const char *name) : PropertyPage(parent, name)
 {
 	m_pPortalFunnelCheckBox = new CCvarToggleCheckButton( 
 		this, 
