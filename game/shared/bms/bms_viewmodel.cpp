@@ -9,14 +9,26 @@
 #include "bms_weapon_base.h"
 #include "gamerules.h"
 #include "datacache/imdlcache.h"
+#ifdef CLIENT_DLL
+#include "c_bms_player.h"
+#include "prediction.h"
+#include "ivieweffects.h"
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+#ifdef CLIENT_DLL
+IMPLEMENT_CLIENTCLASS( C_BlackMesaViewModel, DT_BlackMesaViewModel, CBlackMesaViewModel )
+#endif
 IMPLEMENT_SERVERCLASS( CBlackMesaViewModel, DT_BlackMesaViewModel )
 
 LINK_ENTITY_TO_CLASS( blackmesa_viewmodel, CBlackMesaViewModel );
 
+#ifdef CLIENT_DLL
+BEGIN_RECV_TABLE( C_BlackMesaViewModel, DT_BlackMesaViewModel )
+END_RECV_TABLE()
+#endif
 BEGIN_SEND_TABLE( CBlackMesaViewModel, DT_BlackMesaViewModel )
 END_SEND_TABLE()
 
@@ -90,3 +102,111 @@ void CBlackMesaViewModel::OnRestore( void )
 		SetBodygroup( i, 0 );
 	}
 }
+
+#ifdef CLIENT_DLL
+ConVar cl_gun_lower_angle( "cl_gun_lower_angle", "30", FCVAR_CLIENTDLL );
+ConVar cl_gun_lower_speed( "cl_gun_lower_speed", "0.8", FCVAR_CLIENTDLL );
+
+C_BlackMesaViewModel::C_BlackMesaViewModel()
+{
+	m_flGunLowerAngle = 0.0f;
+	m_iMuzzleAttachment = -1;
+	m_iEjectBrassAttachment = -1;
+}
+
+bool C_BlackMesaViewModel::ShouldPredict( void )
+{
+	if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+		return C_BasePlayer::IsLocalPlayer( GetOwner() );
+
+	return false;
+}
+
+void C_BlackMesaViewModel::ProcessMuzzleFlashEvent( void )
+{
+	C_BlackMesaBaseWeapon *pWeapon = GetBlackMesaWeapon();
+	if ( pWeapon )
+	{
+		pWeapon->ProcessMuzzleFlashEvent();
+	}
+}
+
+void C_BlackMesaViewModel::ResetGunLowering( void )
+{
+	m_flGunLowerAngle = 0.0f;
+}
+
+void C_BlackMesaViewModel::CalcGunLowering( C_BlackMesaPlayer *pPlayer, C_BlackMesaBaseWeapon *pWeapon, QAngle &angles )
+{
+	if ( pWeapon->ShouldResetLower() )
+	{
+		ResetGunLowering();
+		return;
+	}
+
+	float flTarget = pPlayer->IsWeaponLowered() ? cl_gun_lower_angle.GetFloat() : 0.0f;
+	float flSpeed = cl_gun_lower_speed.GetFloat();
+	if ( !prediction->InPrediction() )
+	{
+		m_flGunLowerAngle = Approach( flTarget, m_flGunLowerAngle, flSpeed );
+	}
+
+	angles[PITCH] += m_flGunLowerAngle;
+}
+
+void C_BlackMesaViewModel::CalcViewModelView( C_BasePlayer *owner, const Vector &eyePosition, const QAngle &eyeAngles )
+{
+	C_BlackMesaPlayer *pPlayer = static_cast< C_BlackMesaPlayer * >( ToBasePlayer( owner ) );
+
+	QAngle vmangoriginal = eyeAngles;
+	QAngle vmangles = eyeAngles;
+	Vector vmorigin = eyePosition;
+
+	if ( prediction->InPrediction() )
+	{
+		vmangles += pPlayer->m_Local.m_vecPunchAngle;
+		vmangles += pPlayer->m_recoilPunchAngles;
+	}
+
+	if ( pPlayer )
+	{
+		C_BlackMesaBaseWeapon *pWeapon = GetBlackMesaWeapon();
+		if ( pWeapon )
+		{
+			if ( pWeapon->InIronsights() )
+			{
+				SetLocalOrigin( vmorigin );
+				SetLocalAngles( vmangles );
+				return;
+			}
+
+			CalcGunLowering( pPlayer, pWeapon, vmangles );
+			pWeapon->AddViewmodelBob( this, vmorigin, vmangles );
+		}
+	}
+
+	AddViewModelBob( owner, vmorigin, vmangles );
+
+	if ( !prediction->InPrediction() )
+	{
+		CalcViewModelLag( vmorigin, vmangles, vmangoriginal );
+	}
+
+	if ( !prediction->InPrediction() )
+	{
+		// Let the viewmodel shake at about 10% of the amplitude of the player's view
+		vieweffects->ApplyShake( vmorigin, vmangles, 0.1 );
+	}
+
+	SetLocalOrigin( vmorigin );
+	SetLocalAngles( vmangles );
+}
+
+CStudioHdr *C_BlackMesaViewModel::OnNewModel( void )
+{
+	CStudioHdr *hdr = BaseClass::OnNewModel();
+	m_iMuzzleAttachment = LookupAttachment( "muzzle" );
+	m_iEjectBrassAttachment = LookupAttachment( "ejectbrass" );
+	return hdr;
+}
+#endif

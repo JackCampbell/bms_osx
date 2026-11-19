@@ -15,6 +15,7 @@
 
 #ifdef CLIENT_DLL
 #include "c_bms_player.h"
+#include "bms_viewmodel.h"
 #else
 #include "bms_player.h"
 #include "bms_viewmodel.h"
@@ -351,6 +352,11 @@ CBlackMesaBaseWeapon::CBlackMesaBaseWeapon()
 	m_bIsLowered = false;
 	m_iMuzzleAttachment = -1;
 	m_bFirstDeploy = true;
+#ifdef CLIENT_DLL
+	m_MuzzleLightColor.SetRawColor( 0 );
+	m_flMuzzleLightRadius = 0.0f;
+	m_flMuzzleLightDecay = 0.0f;
+#endif
 }
 
 bool CBlackMesaBaseWeapon::IsActivityAvailable( Activity activity )
@@ -783,3 +789,58 @@ int CBlackMesaBaseWeapon::GetSubType( void )
 {
 	return 0;
 }
+
+#ifdef CLIENT_DLL
+void C_BlackMesaBaseWeapon::DoViewModelMuzzleEffects( C_BlackMesaViewModel *pViewModel )
+{
+	int iAttachment = pViewModel->GetMuzzleAttachment();
+	if ( iAttachment >= 0 )
+	{
+		const char *pszEffect = GetBlackMesaWpnData().m_szMuzzleFlashFirstPerson;
+		if ( pszEffect && pszEffect[0] )
+		{
+			DispatchParticleEffect( pszEffect, PATTACH_POINT_FOLLOW, pViewModel, iAttachment, false );
+		}
+	}
+
+	if ( GetBlackMesaWpnData().m_bEjectBrassOnMuzzleflash )
+	{
+		if ( GetBlackMesaWpnData().m_szBrassEjectionModel[0] && pViewModel->GetEjectBrassAttachment() >= 0 )
+		{
+			Vector vecOrigin;
+			QAngle angAngles;
+			if ( pViewModel->GetAttachment( pViewModel->GetEjectBrassAttachment(), vecOrigin, angAngles ) )
+			{
+				EjectShell( vecOrigin, angAngles, true );
+			}
+		}
+	}
+}
+
+void C_BlackMesaBaseWeapon::DoWorldModelMuzzleEffects( void )
+{
+	if ( m_iMuzzleAttachment >= 0 )
+	{
+		const char *pszEffect = GetBlackMesaWpnData().m_szMuzzleFlashThirdPerson;
+		if ( pszEffect && pszEffect[0] )
+		{
+			DispatchParticleEffect( pszEffect, PATTACH_POINT_FOLLOW, this, m_iMuzzleAttachment, false );
+		}
+	}
+}
+
+void C_BlackMesaBaseWeapon::CreateMuzzleFlashLight( C_BaseAnimating *pEntity, int iAttachment )
+{
+	// TODO: retail 523 bytes
+}
+
+void C_BlackMesaBaseWeapon::EjectShell( const Vector &vecOrigin, const QAngle &angAngles, bool bViewModel )
+{
+	// TODO: retail 961 bytes
+}
+
+void C_BlackMesaBaseWeapon::EjectBrass( const Vector &vecOrigin, const QAngle &angAngles, int iType )
+{
+	// TODO: retail 1154 bytes
+}
+#endif
