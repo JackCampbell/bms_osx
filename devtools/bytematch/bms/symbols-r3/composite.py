@@ -90,6 +90,18 @@ def candidates(mod, projdir, obj, ccl):
     yield ('build', 'obj_r3')
 
 
+def valid(path):
+    """A complete ELF object: lanes may be compiling it while we copy (truncated or not yet written)."""
+    from elftools.elf.elffile import ELFFile
+    try:
+        size = os.path.getsize(path)
+        with open(path, 'rb') as f:
+            e = ELFFile(f)
+            return all(s['sh_type'] == 'SHT_NOBITS' or s['sh_offset'] + s['sh_size'] <= size for s in e.iter_sections())
+    except Exception:
+        return False
+
+
 def build(mods):
     var = cref.VAR
     snap = cref.SNAP
@@ -119,8 +131,10 @@ def build(mods):
             for o in objs:
                 for lane, od in candidates(m, pd, o, ccl):
                     s = os.path.join(WT, L[lane], pd, od, o)
-                    if os.path.exists(s):
+                    if os.path.exists(s) and valid(s):
                         shutil.copy2(s, os.path.join(dst, o))
+                        if not valid(os.path.join(dst, o)):
+                            continue
                         rows.append((m, pd, o, lane, od, time.strftime('%m-%d %H:%M', time.localtime(os.path.getmtime(s)))))
                         got[f'{lane}/{od}'] += 1
                         break

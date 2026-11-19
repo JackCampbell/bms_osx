@@ -5,7 +5,7 @@ client	0x689e80	-	symbols-corrections.md (bms-ccl-world-b): "DefLights UpdatePer
 client	0x5306c0	-	lane-ccl-world-b.md: 341 B new-lights helper, not the C_BaseCombatCharacter ctor
 engine	0x5341f0	_ZL18gameui_allowescapeRK8CCommand	symbols-corrections.md (bms-engine-r3 25482a1a)
 engine	0x534130	_ZL20gameui_preventescapeRK8CCommand	symbols-corrections.md (bms-engine-r3 25482a1a)
-engine	0x2d3bd0	-	lane-engine-r3.md: CBlackMesaWorkshopClient MountAddon, not Sys_TryInitSteamInfo.constprop.75
+engine	0x2d3bd0	_ZN24CBlackMesaWorkshopClient10MountAddonEjPKcy	lane-engine-r3.md: CBlackMesaWorkshopClient MountAddon, not Sys_TryInitSteamInfo.constprop.75
 stdshader_dx9	0x2b3b0	-	symbols-corrections.md (bms-render-r2 143f36f5): out-of-line __static_initialization_and_destruction_0 body, not _GLOBAL__sub_I_lightmappedgeneric_dx9.cpp (named in render-stdshader_dx9.fix)
 stdshader_dx9	0x2e150	-	symbols-corrections.md (bms-render-r2 143f36f5): same for lightmapped_4wayblend (named in render-stdshader_dx9.fix)
 stdshader_dx9	0x8b7c0	-	symbols-corrections.md (bms-render-r2 round 2b): a gbeyes G-buffer function, not DrawVertexLitGeneric_DX9_Internal

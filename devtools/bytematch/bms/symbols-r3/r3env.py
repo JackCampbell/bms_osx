@@ -33,6 +33,18 @@ if not getattr(cref, '_r3_patched', False):
         return p
 
     cref.parse = _parse_once
+
+    _link_script = cref.link_script
+
+    def _link_script_multi(mod, libidx):
+        """Objects from several lanes can define one symbol twice (a lane moved code to a new file while
+        the client-r2 makefile still lists the old one); the reference keeps the first."""
+        sh, have, want = _link_script(mod, libidx)
+        if '--allow-multiple-definition' not in sh:
+            sh = sh.replace(' -static-libgcc ', ' -Wl,--allow-multiple-definition -static-libgcc ')
+        return sh, have, want
+
+    cref.link_script = _link_script_multi
     cref._r3_patched = True
 
 # Modules this round rebuilds: stripped retail modules without a complete _srv twin port.
