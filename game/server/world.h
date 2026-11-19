@@ -55,6 +55,7 @@ public:
 private:
 	DECLARE_DATADESC();
 
+	CNetworkVar( string_t, m_iszUnderWaterParticle );
 	string_t m_iszChapterTitle;
 
 	CNetworkVar( float, m_flWaveHeight );

@@ -6,6 +6,7 @@
 #include "key_translation.h"
 #include "filesystem.h"
 #include "steam/isteamcontroller.h"
+#include "tier0/icommandline.h"
 #include "math.h"
 
 #ifndef UINT64_MAX
@@ -19,8 +20,6 @@ const uint64 UINT64_MAX = 0xffffffffffffffff;
 // memdbgon must be the last include file in a .cpp file!!!
 #include <tier0/memdbgon.h>
 
-ConVar sc_joystick_map( "sc_joystick_map", "1", FCVAR_ARCHIVE, "How to map the analog joystick deadzone and extents 0 = Scaled Cross, 1 = Concentric Mapping to Square." );
-
 #define STEAMPAD_MAX_ANALOGSAMPLE_GYRO		32768
 #define STEAMPAD_MAX_ANALOGSAMPLE_TRIGGER	32768
 #define STEAMPAD_MAX_ANALOGSAMPLE_LEFT		32768
@@ -28,32 +27,10 @@ ConVar sc_joystick_map( "sc_joystick_map", "1", FCVAR_ARCHIVE, "How to map the a
 #define STEAMPAD_MAX_ANALOGSAMPLE_DOWN		32768
 #define STEAMPAD_MAX_ANALOGSAMPLE_UP		32767
 #define STEAMPAD_MAX_ANALOGSAMPLE_MAX		32768
-#define STEAMPAD_ANALOG_SCALE_LEFT(x) 		( ( float )STEAMPAD_MAX_ANALOGSAMPLE_LEFT/( float )( STEAMPAD_MAX_ANALOGSAMPLE_LEFT-(x) ) )
-#define STEAMPAD_ANALOG_SCALE_RIGHT(x) 		( ( float )STEAMPAD_MAX_ANALOGSAMPLE_RIGHT/( float )( STEAMPAD_MAX_ANALOGSAMPLE_RIGHT-(x) ) )
-#define STEAMPAD_ANALOG_SCALE_DOWN(x) 		( ( float )STEAMPAD_MAX_ANALOGSAMPLE_DOWN/( float )( STEAMPAD_MAX_ANALOGSAMPLE_DOWN-(x) ) )
-#define STEAMPAD_ANALOG_SCALE_UP(x)	 		( ( float )STEAMPAD_MAX_ANALOGSAMPLE_UP/( float )( STEAMPAD_MAX_ANALOGSAMPLE_UP-(x) ) )
-
 
 #define STEAMPAD_ANALOG_TRIGGER_THRESHOLD	( ( int )( STEAMPAD_MAX_ANALOGSAMPLE_TRIGGER * 0.5f ) )
 #define STEAMPAD_ANALOG_PAD_THRESHOLD		( ( int )( STEAMPAD_MAX_ANALOGSAMPLE_MAX * 0.25f ) )
 #define STEAMPAD_ANALOG_GYRO_THRESHOLD		( ( int ) ( STEAMPAD_MAX_ANALOGSAMPLE_GYRO * 0.3f ) )
-#define STEAMPAD_DIGITAL_PAD_THRESHOLD		( ( int )( STEAMPAD_MAX_ANALOGSAMPLE_MAX * 0.52f ) )
-
-#define STEAMPAD_AXIS_REPEAT_INTERVAL_START	0.6f
-#define STEAMPAD_AXIS_REPEAT_INTERVAL_END	0.05f
-#define STEAMPAD_AXIS_REPEAT_CURVE_TIME		1.75f
-
-#define PAD_ANALOG_BUTTON_THRESHOLD			( ( int )( STEAMPAD_MAX_ANALOGSAMPLE_MAX * 0.285f ) )
-#define PAD_ANALOG_BUTTON_THRESHOLD_STRONG	( ( int )( STEAMPAD_MAX_ANALOGSAMPLE_MAX * 0.68f ) )
-
-#define SQRT2 1.414213562
-
-// key translation
-typedef struct
-{
-	uint64			steampadinput;
-	ButtonCode_t	steampadkey;
-} steampadInputTosteampadKey_t;
 
 static const int s_nSteamPadDeadZoneTable[] =
 {
@@ -68,44 +45,23 @@ static const int s_nSteamPadDeadZoneTable[] =
 	STEAMPAD_ANALOG_GYRO_THRESHOLD,		//GYRO_AXIS_YAW
 };
 
-//-----------------------------------------------------------------------------
-// Purpose: Counts the number of active gamepads connected
-//-----------------------------------------------------------------------------
-uint32 CInputSystem::GetNumSteamControllersConnected()
+// Menu actions of the action manifest and the keys they press
+static const CInputSystem::DigitalAction_t s_DigitalMenuActions[] =
 {
-	return m_unNumConnected;
-}
-
-struct SDigitalMenuAction
-{
-	const char *strName;
-	ButtonCode_t buttonCode;
-	ControllerDigitalActionHandle_t handle;
-	bool bState[STEAM_CONTROLLER_MAX_COUNT];
-	bool bAwaitingDebounce[STEAM_CONTROLLER_MAX_COUNT];
-};
-
-static SDigitalMenuAction g_DigitalMenuActions[] = {
-	{ "menu_left", STEAMCONTROLLER_DPAD_LEFT, 0, { false }, { false } },
-	{ "menu_right", STEAMCONTROLLER_DPAD_RIGHT, 0, { false }, { false } },
-	{ "menu_up", STEAMCONTROLLER_DPAD_UP, 0, { false }, { false } },
-	{ "menu_down", STEAMCONTROLLER_DPAD_DOWN, 0, { false }, { false } },
-	{ "menu_cancel", STEAMCONTROLLER_B, 0, { false }, { false } },
-	{ "menu_select", STEAMCONTROLLER_A, 0, { false }, { false } },
-	{ "resume_esc", STEAMCONTROLLER_START, 0, { false }, { false } },
-	{ "cl_trigger_first_notification", STEAMCONTROLLER_F1, 0, { false }, { false } },		// Command is in the in-game action set (use for hitting accept/ok on dialogs)
-	{ "cl_decline_first_notification", STEAMCONTROLLER_F2, 0, { false }, { false } },		// Command is in the in-game action set (use for hitting cancel/decline on dialogs)
-	{ "menu_toggle_function", STEAMCONTROLLER_Y, 0, { false }, { false }, },				// Command is in the in-game HUD action set
-	{ "menu_alt_function", STEAMCONTROLLER_X, 0, { false }, { false } },					// Command is in the in-game HUD action set
-	{ "cancelselect", STEAMCONTROLLER_START, 0, { false }, { false } },						// Command is in the in-game action set
-	{ "toggleready", STEAMCONTROLLER_F4, 0, { false }, { false } },							// Command is in the in-game action set
-};
-
-struct SAnalogAction
-{
-	const char *strName;
-	JoystickAxis_t joystickAxisX, joystickAxisY;
-	ControllerAnalogActionHandle_t handle;
+	{ "menu_up", STEAMCONTROLLER_DPAD_UP },
+	{ "menu_down", STEAMCONTROLLER_DPAD_DOWN },
+	{ "menu_left", STEAMCONTROLLER_DPAD_LEFT },
+	{ "menu_right", STEAMCONTROLLER_DPAD_RIGHT },
+	{ "menu_cancel", STEAMCONTROLLER_B },
+	{ "menu_select", STEAMCONTROLLER_A },
+	{ "menu_lb", STEAMCONTROLLER_F1 },
+	{ "menu_rb", STEAMCONTROLLER_F2 },
+	{ "menu_x", STEAMCONTROLLER_X },
+	{ "menu_y", STEAMCONTROLLER_Y },
+	{ "menu_view", STEAMCONTROLLER_SELECT },
+	{ "menu_rs", STEAMCONTROLLER_F3 },
+	{ "menu_ls", STEAMCONTROLLER_F4 },
+	{ "menu_close", KEY_ESCAPE },
 };
 
 struct SGameActionSet
@@ -211,179 +167,262 @@ static const wchar_t* g_MapSteamControllerOriginToDescription[] = {
 	L"GYRO",				// k_EControllerActionOrigin_Gyro_Roll
 };
 
+ConVar sc_dbg_actions( "sc_dbg_actions", "0", 0 );
 
-bool CInputSystem::InitializeSteamControllerActionSets()
+static void steam_input_show_bindings( const CCommand &args )
 {
-	auto psteamcontroller = g_pInputSystem->SteamControllerInterface();
-	if ( !psteamcontroller )
+	if ( SteamInput() && g_pInputSystem->IsSteamControllerActive() )
 	{
-		return false;
+		SteamInput()->ShowBindingPanel( g_pInputSystem->GetSteamControllerHandle( g_pInputSystem->GetLastActiveController() ) );
 	}
+}
+static ConCommand steam_input_show_bindings_command( "steam_input_show_bindings", steam_input_show_bindings, "Shows the Steam Input bindings panel (if a controller is plugged in)." );
 
-	bool bGotHandles = true;
 
-	for ( int i = 0; i != ARRAYSIZE( g_DigitalMenuActions ); ++i )
+bool CInputSystem::IsSteamInputAvailable()
+{
+	return m_pSteamInput != NULL;
+}
+
+bool CInputSystem::IsSteamControllerActive()
+{
+	return m_bSteamInputInitialized && m_bControllersConnected;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Counts the number of active gamepads connected
+//-----------------------------------------------------------------------------
+int CInputSystem::GetNumSteamControllersConnected()
+{
+	return m_nNumControllers;
+}
+
+bool CInputSystem::InitializeSteamInput()
+{
+	if ( !m_pSteamInput )
 	{
-		g_DigitalMenuActions[i].handle = psteamcontroller->GetDigitalActionHandle( g_DigitalMenuActions[i].strName );
-		bGotHandles = bGotHandles && ( g_DigitalMenuActions[i].handle != 0 );
-
-		// Init the button state array 
-		for( int j = 0; j < STEAM_CONTROLLER_MAX_COUNT; j++ )
+		m_pSteamInput = SteamInput();
+		if ( !m_pSteamInput )
 		{
-			g_DigitalMenuActions[i].bState[j] = false;
+			DWarning( "InputSystem", 1, "[INPUT]: Steam Input interface not valid.\n" );
+			return false;
+		}
+
+		if ( !m_pSteamInput->Init( true ) )
+		{
+			DWarning( "InputSystem", 1, "[INPUT]: Failed to initialize Steam Input interface.\n" );
+			return false;
 		}
 	}
 
+	if ( CommandLine()->HasParm( "-localcontrollerconfig" ) )
+	{
+		char szManifestPath[MAX_PATH];
+		V_MakeAbsolutePath( szManifestPath, sizeof( szManifestPath ), "steam_input/action_manifest.vdf" );
+		if ( !m_pSteamInput->SetInputActionManifestFilePath( szManifestPath ) )
+		{
+			DWarning( "InputSystem", 1, "[INPUT]: Steam Input action manifest file is missing." );
+			return false;
+		}
+	}
+
+	m_pSteamInput->RunFrame( true );
+
+	m_nNumControllers = m_pSteamInput->GetConnectedControllers( m_ControllerHandles );
+	m_bControllersConnected = m_nNumControllers > 0;
+	if ( !m_bControllersConnected )
+	{
+		DWarning( "InputSystem", 3, "[INPUT]: No active Steam Input devices were detected.\n" );
+		return false;
+	}
+
+	if ( !m_bActionsInitialized )
+	{
+		m_bActionsInitialized = InitializeDigitalActions();
+		if ( !m_bActionsInitialized )
+		{
+			DWarning( "InputSystem", 1, "[INPUT]: Steam Input Action initialization failed.\n" );
+			return false;
+		}
+	}
+
+	if ( !m_bActionSetsInitialized )
+	{
+		m_bActionSetsInitialized = InitializeActionSets();
+		if ( !m_bActionSetsInitialized )
+		{
+			DWarning( "InputSystem", 1, "[INPUT]: Steam Input Action Set initialization failed.\n" );
+			return false;
+		}
+
+		ActivateSteamControllerActionSet( GAME_ACTION_SET_MENUCONTROLS );
+	}
+
+	return true;
+}
+
+bool CInputSystem::UpdateConnectedControllers()
+{
+	m_nNumControllers = m_pSteamInput->GetConnectedControllers( m_ControllerHandles );
+	m_bControllersConnected = m_nNumControllers > 0;
+	return true;
+}
+
+bool CInputSystem::InitializeDigitalActions()
+{
+	bool bSuccess = true;
+
+	for ( const DigitalAction_t &action : s_DigitalMenuActions )
+	{
+		if ( RegisterDigitalAction( action.m_pszName, action.m_ButtonCode ) == -1 )
+		{
+			DWarning( "InputSystem", 1, "[INPUT]: Failed to register digital action %s\n", action.m_pszName );
+			bSuccess = false;
+		}
+	}
+
+	return bSuccess;
+}
+
+bool CInputSystem::InitializeActionSets()
+{
+	bool bGotHandles = true;
+
 	for ( int i = 0; i != ARRAYSIZE( g_GameActionSets ); ++i )
 	{
-		g_GameActionSets[i].handle = psteamcontroller->GetActionSetHandle( g_GameActionSets[i].strName );
-		bGotHandles = bGotHandles &&  g_GameActionSets[i].handle;
+		g_GameActionSets[i].handle = m_pSteamInput->GetActionSetHandle( g_GameActionSets[i].strName );
+		bGotHandles = bGotHandles && g_GameActionSets[i].handle;
 	}
 
 	return bGotHandles;
 }
 
-ConVar sc_debug_sets( "sc_debug_sets", "0", FCVAR_ARCHIVE, "Debugging" );
-
-void CInputSystem::PollSteamControllers( void )
+void CInputSystem::PollSteamInput()
 {
-	// Make sure we've got the appropriate connections to Steam
-	auto steamcontroller = SteamControllerInterface();
-	if ( !steamcontroller )
-	{
+	if ( !m_pSteamInput )
 		return;
+
+	m_pSteamInput->RunFrame( true );
+
+	if ( !m_bSteamInputInitialized )
+	{
+		m_bSteamInputInitialized = InitializeSteamInput();
+		if ( !m_bSteamInputInitialized )
+			return;
 	}
 
-	steamcontroller->RunFrame();
-
-	uint64 nControllerHandles[STEAM_CONTROLLER_MAX_COUNT];
-	m_unNumConnected = steamcontroller->GetConnectedControllers( nControllerHandles );
-
-	if ( m_unNumConnected > 0 )
+	int nNumControllers = m_pSteamInput->GetConnectedControllers( m_ControllerHandles );
+	if ( nNumControllers != m_nNumControllers )
 	{
-		if ( !m_bSteamControllerActionsInitialized )
+		if ( nNumControllers < m_nNumControllers )
 		{
-			// Retry initialization of controller actions if we didn't acquire them all before for some reason.
-			m_bSteamControllerActionsInitialized = m_bSteamController && InitializeSteamControllerActionSets();
-			g_pInputSystem->ActivateSteamControllerActionSet( GAME_ACTION_SET_MENUCONTROLS );
+			DWarning( "InputSystem", 1, "[INPUT]: %d controllers were unplugged!\n", m_nNumControllers - nNumControllers );
+		}
+		else if ( nNumControllers > m_nNumControllers )
+		{
+			DWarning( "InputSystem", 1, "[INPUT]: %d controllers were plugged in!\n", nNumControllers - m_nNumControllers );
 		}
 
-		if ( m_bSteamControllerActionsInitialized )
-		{  
-			// If we successfully initialized all the actions, and we have a connected controller, then we're considered "active".
-			m_bSteamControllerActive = true;
+		m_nNumControllers = nNumControllers;
+		if ( nNumControllers > 0 )
+		{
+			DWarning( "InputSystem", 1, "[INPUT]: Controller count changed: reactivating menu controls action set.\n" );
+			ActivateSteamControllerActionSet( GAME_ACTION_SET_MENUCONTROLS );
+		}
+	}
 
-			// For each digital action
-			for ( int i = 0; i != ARRAYSIZE( g_DigitalMenuActions ); ++i )
+	if ( nNumControllers > 0 )
+	{
+		if ( !m_bControllersConnected )
+		{
+			m_bControllersConnected = true;
+		}
+
+		for ( int i = 0; i < m_nAnalogActionCount; i++ )
+		{
+			AnalogAction_t &action = m_AnalogActions[i];
+			for ( int j = 0; j < m_nNumControllers; j++ )
 			{
-				SDigitalMenuAction& action = g_DigitalMenuActions[i];
+				InputAnalogActionData_t data = m_pSteamInput->GetAnalogActionData( m_ControllerHandles[j], action.m_Handle );
+				action.m_Data[j].bActive = data.bActive;
+				if ( !data.bActive )
+					continue;
 
-				// and for each controller
-				for ( uint64 j = 0; j < m_unNumConnected; ++j )
+				action.m_Data[j].eMode = data.eMode;
+				action.m_Data[j].x = data.x;
+				action.m_Data[j].y = data.y;
+
+				if ( data.x != 0.0f || data.y != 0.0f )
 				{
+					m_flLastControllerInputTime = Plat_FloatTime();
+					m_nLastInputSource = INPUT_SOURCE_CONTROLLER;
 
-					// Get the action's current state
-					ControllerDigitalActionData_t data = steamcontroller->GetDigitalActionData( nControllerHandles[j], action.handle );
-
-					// We only care if the action is active
-					if ( data.bActive )
+					if ( data.eMode >= k_EInputSourceMode_JoystickMove && data.eMode <= k_EInputSourceMode_JoystickCamera &&
+						 data.x * data.x + data.y * data.y > 0.25f )
 					{
-						action.bAwaitingDebounce[j] = action.bAwaitingDebounce[j] && data.bState;
-
-						// If the action's state has changed
-						if ( data.bState != action.bState[j] )
-						{
-							action.bState[j] = data.bState;
-
-							// Press the key for the correct controller
-							ButtonCode_t buttonCode = ButtonCodeToJoystickButtonCode( action.buttonCode, j );
-
-							if ( action.bState[j] )
-							{
-								if ( !action.bAwaitingDebounce[j] )
-								{
-									PostButtonPressedEvent( IE_ButtonPressed, m_nLastSampleTick, buttonCode, buttonCode );
-								}
-							}
-							else
-							{
-								PostButtonReleasedEvent( IE_ButtonReleased, m_nLastSampleTick, buttonCode, buttonCode );
-							}
-						}
+						m_hLastActiveController = m_ControllerHandles[j];
 					}
+				}
+			}
+		}
+
+		for ( int i = 0; i < m_nDigitalActionCount; i++ )
+		{
+			DigitalAction_t &action = m_DigitalActions[i];
+			for ( int j = 0; j < m_nNumControllers; j++ )
+			{
+				InputDigitalActionData_t data = m_pSteamInput->GetDigitalActionData( m_ControllerHandles[j], action.m_Handle );
+				DigitalActionState_t &state = action.m_State[j];
+				state.m_Data.bActive = data.bActive;
+				if ( !data.bActive )
+					continue;
+
+				state.m_bAwaitingDebounce = state.m_bAwaitingDebounce && data.bState;
+				if ( data.bState == state.m_Data.bState )
+					continue;
+
+				if ( sc_dbg_actions.GetInt() )
+				{
+					DMsg( "InputSystem", 1, "[INPUT]: Action %s %s!\n", action.m_pszName, data.bState ? "pressed" : "released" );
+				}
+
+				m_flLastControllerInputTime = Plat_FloatTime();
+				m_nLastInputSource = INPUT_SOURCE_CONTROLLER;
+				state.m_Data.bState = data.bState;
+				if ( data.bState )
+				{
+					m_hLastActiveController = m_ControllerHandles[j];
+				}
+
+				if ( action.m_ButtonCode == BUTTON_CODE_INVALID )
+					continue;
+
+				if ( state.m_Data.bState )
+				{
+					if ( !state.m_bAwaitingDebounce )
+					{
+						PostButtonPressedEvent( IE_ButtonPressed, m_nLastSampleTick, action.m_ButtonCode, action.m_ButtonCode );
+					}
+				}
+				else
+				{
+					PostButtonReleasedEvent( IE_ButtonReleased, m_nLastSampleTick, action.m_ButtonCode, action.m_ButtonCode );
 				}
 			}
 		}
 	}
 	else
 	{
-		// If no controllers are connected, unflag the active state.
-		m_bSteamControllerActive = false;
+		m_bControllersConnected = false;
+		m_nLastInputSource = INPUT_SOURCE_KEYBOARD_MOUSE;
 	}
 }
 
 bool CInputSystem::GetRadialMenuStickValues( int nSlot, float &fX, float &fY )
 {
-	fX = m_pRadialMenuStickVal[nSlot][0];
-	fY = m_pRadialMenuStickVal[nSlot][1];
-
+	fX = 0.0f;
+	fY = 0.0f;
 	return true;
-}
-
-bool CInputSystem::IsSteamControllerActive( void )
-{
-	return m_bSteamControllerActive;
-}
-
-bool CInputSystem::InitializeSteamControllers()
-{
-	m_flLastSteamControllerInput = -FLT_MAX;
-	auto steamcontroller = SteamControllerInterface();
-	if ( steamcontroller )
-	{
-		if ( !steamcontroller->Init() )
-		{
-			return false;
-		}
-	}
-	else
-	{
-		return false;
-	}
-
-	for( int i=0; i<STEAM_CONTROLLER_MAX_COUNT; i++ )
-	{
-		m_pRadialMenuStickVal[i][0] = 0.0f;
-		m_pRadialMenuStickVal[i][1] = 0.0f;
-	}
-	
-	// We have to account for other joysticks prior to adding steam controllers
-	// So we get the baseline number here when first initializing
-	m_nJoystickBaseline = m_nJoystickCount;
-	if ( steamcontroller )
-	{
-		uint64 nControllerHandles[STEAM_CONTROLLER_MAX_COUNT];
-		m_unNumConnected = steamcontroller->GetConnectedControllers( nControllerHandles );
-		steamcontroller->RunFrame();
-
-		if ( m_unNumConnected > 0 )
-		{
-			for ( uint32 i = 0; i < m_unNumConnected; i++ )
-			{
-				if ( m_Device[i].m_nJoystickIndex == INVALID_USER_ID )
-				{
-					int nJoystickIndex = i;
-					m_Device[i].m_nJoystickIndex = nJoystickIndex;
-					m_Device[i].m_nHardwareIndex = i;
-				}
-				m_nControllerType[m_Device[i].m_nJoystickIndex] = INPUT_TYPE_STEAMCONTROLLER;
-			}
-		}
-
-		return true;
-	}
-
-	return false;	
 }
 
 ControllerActionSetHandle_t CInputSystem::GetActionSetHandle( GameActionSet_t eActionSet )
@@ -405,52 +444,48 @@ ControllerActionSetHandle_t CInputSystem::GetActionSetHandle( const char* szActi
 }
 
 
-void CInputSystem::ActivateSteamControllerActionSetForSlot( uint64 nSlot, GameActionSet_t eActionSet )
+void CInputSystem::ActivateSteamControllerActionSetForSlot( int nSlot, GameActionSet_t eActionSet )
 {
-	auto steamcontroller = SteamControllerInterface();
+	if ( !m_pSteamInput )
+		return;
+
 	bool bChangedActionSet = false;
 
-	if ( steamcontroller )
+	if ( nSlot == -1 )
 	{
-		if ( nSlot == STEAM_CONTROLLER_HANDLE_ALL_CONTROLLERS )
+		for ( int i = 0; i < m_nNumControllers; i++ )
 		{
-			for ( int i = 0; i < STEAM_CONTROLLER_MAX_COUNT; i++ )
+			if ( m_CurrentActionSet[i] != eActionSet )
 			{
-				if ( m_currentActionSet[i] != eActionSet )
-				{
-					bChangedActionSet = true;
-					m_currentActionSet[i] = eActionSet;
-				}
-			}
-
-			steamcontroller->ActivateActionSet( STEAM_CONTROLLER_HANDLE_ALL_CONTROLLERS, g_GameActionSets[eActionSet].handle );
-		}
-		else
-		{
-			uint64 nControllerHandles[STEAM_CONTROLLER_MAX_COUNT];
-			int unNumConnected = steamcontroller->GetConnectedControllers( nControllerHandles );
-
-			if( nSlot < unNumConnected )
-			{
-				if ( m_currentActionSet[nSlot] != eActionSet )
-				{
-					bChangedActionSet = true;
-					m_currentActionSet[nSlot] = eActionSet;
-				}
-
-				steamcontroller->ActivateActionSet( nControllerHandles[nSlot], g_GameActionSets[eActionSet].handle );
+				bChangedActionSet = true;
+				m_CurrentActionSet[i] = eActionSet;
 			}
 		}
+
+		m_pSteamInput->ActivateActionSet( STEAM_INPUT_HANDLE_ALL_CONTROLLERS, g_GameActionSets[eActionSet].handle );
+	}
+	else
+	{
+		if ( nSlot >= m_nNumControllers )
+			return;
+
+		if ( m_CurrentActionSet[nSlot] != eActionSet )
+		{
+			bChangedActionSet = true;
+			m_CurrentActionSet[nSlot] = eActionSet;
+		}
+
+		m_pSteamInput->ActivateActionSet( m_ControllerHandles[nSlot], g_GameActionSets[eActionSet].handle );
 	}
 
 	if ( bChangedActionSet )
 	{
 		// If we changed action set, then flag everything for a debounce (meaning we demand to see an unpressed state before we'll register a pressed one)
-		for ( int i = 0; i < STEAM_CONTROLLER_MAX_COUNT; i++ )
+		for ( int i = 0; i < m_nDigitalActionCount; i++ )
 		{
-			for ( int j = 0; j != ARRAYSIZE( g_DigitalMenuActions ); ++j )
+			for ( int j = 0; j < m_nNumControllers; j++ )
 			{
-				g_DigitalMenuActions[j].bAwaitingDebounce[i] = true;
+				m_DigitalActions[i].m_State[j].m_bAwaitingDebounce = true;
 			}
 		}
 	}
@@ -472,199 +507,61 @@ void CInputSystem::ReadSteamController( int iIndex )
 {
 }
 
-//-----------------------------------------------------------------------------
-//	Purpose: Pulse haptic feedback
-//-----------------------------------------------------------------------------
-/* void CInputSystem::PulseHapticOnSteamController( uint32 nControllerIndex, ESteamControllerPad ePad, unsigned short durationMicroSec )
+// Gets the action origin (i.e. which physical input) maps to the given virtual button for the given action set
+EInputActionOrigin CInputSystem::GetSteamControllerActionOrigin( const char* action, GameActionSet_t action_set )
 {
-	auto steamcontroller = SteamControllerInterface();
-	if ( steamcontroller )
+	if ( !m_pSteamInput || !m_nNumControllers )
+		return k_EInputActionOrigin_None;
+
+	int nActionSet = -1;
+	for ( int i = 0; i < ARRAYSIZE( g_GameActionSets ); i++ )
 	{
-			steamcontroller->TriggerHapticPulse( nControllerIndex, ePad, durationMicroSec );
-	}
-}*/
-
-//-----------------------------------------------------------------------------
-//	Purpose: Returns the controller State for a particular joystick slot
-//-----------------------------------------------------------------------------
-bool CInputSystem::GetControllerStateForSlot( int nSlot )
-{
-	return false;
-}
-
-int CInputSystem::GetSteamControllerIndexForSlot( int nSlot )
-{
-	for ( int i = 0; i < Q_ARRAYSIZE( m_Device ); i++ )
-	{
-		if ( m_Device[i].active && (int)m_Device[i].m_nJoystickIndex == nSlot )
+		if ( g_GameActionSets[i].eGameActionSet == action_set )
 		{
-			return m_Device[i].m_nHardwareIndex;
-		}
-	}
-	return -1;
-}
-
-//-----------------------------------------------------------------------------
-//	Purpose: Post events, ignoring key repeats
-//-----------------------------------------------------------------------------
-void CInputSystem::PostKeyEvent( int iIndex, sKey_t sKey, int nSample )
-{
-	// Rework of xbox code here :
-
-	AnalogCode_t	code	= ANALOG_CODE_LAST;
-	float			value	= 0.f;
-	//int nMsgSlot = iIndex;
-	int nMsgSlot = m_Device[iIndex].m_nJoystickIndex;
-	int nSampleThreshold = 1; 
-
-	// Look for changes on the analog axes
-	switch( sKey )
-	{
-	case SK_BUTTON_LPAD_LEFT:
-	case SK_BUTTON_LPAD_RIGHT:
-		{
-			code = (AnalogCode_t)JOYSTICK_AXIS( nMsgSlot, JOY_AXIS_X );
-			value = ( sKey == SK_BUTTON_LPAD_LEFT ) ? -nSample : nSample;
-			// Kind of a hack to horizontal values for menu selection items in Portal 2
-			// The additional 5k helps accidental horizontals in menus.
-			nSampleThreshold = ( int )( STEAMPAD_DIGITAL_PAD_THRESHOLD ) + 5000;  
-		}
-		break;
-
-	case SK_BUTTON_LPAD_UP:
-	case SK_BUTTON_LPAD_DOWN:
-		{
-			code = (AnalogCode_t)JOYSTICK_AXIS( nMsgSlot, JOY_AXIS_Y );
-			value = ( sKey == SK_BUTTON_LPAD_UP ) ? -nSample : nSample;
-			nSampleThreshold = ( int )( STEAMPAD_DIGITAL_PAD_THRESHOLD );
-		}
-		break;
-
-	case SK_BUTTON_RPAD_LEFT:
-	case SK_BUTTON_RPAD_RIGHT:
-		{
-			code = (AnalogCode_t)JOYSTICK_AXIS( nMsgSlot, JOY_AXIS_U );
-			value = ( sKey == SK_BUTTON_RPAD_LEFT ) ? -nSample : nSample;
-			// Kind of a hack to horizontal values for menu selection items in Portal 2
-			// The additional 5k helps accidental horizontals in menus.
-			nSampleThreshold = ( int )( STEAMPAD_DIGITAL_PAD_THRESHOLD ) + 5000;;
-		}
-		break;
-
-	case SK_BUTTON_RPAD_UP:
-	case SK_BUTTON_RPAD_DOWN:
-		{
-			code = (AnalogCode_t)JOYSTICK_AXIS( nMsgSlot, JOY_AXIS_R );
-			value = ( sKey == SK_BUTTON_RPAD_UP ) ? -nSample : nSample;
-			nSampleThreshold = ( int )( STEAMPAD_DIGITAL_PAD_THRESHOLD );
-		}
-		break;
-	}
-
-	// Store the analog event
-	if ( ANALOG_CODE_LAST != code )
-	{
-		InputState_t &state = m_InputState[ m_bIsPolling ];
-		state.m_pAnalogDelta[ code ] = ( int )( value - state.m_pAnalogValue[ code ] );
-		state.m_pAnalogValue[ code ] = ( int )value;
-		if ( state.m_pAnalogDelta[ code ] != 0 )
-		{
-			PostEvent( IE_AnalogValueChanged, m_nLastSampleTick, code, ( int )value, state.m_pAnalogDelta[ code ] );
+			nActionSet = i;
+			break;
 		}
 	}
 
-	// store the key
-	m_Device[iIndex].m_appSKeys[sKey].sample = nSample;
-	if ( nSample > nSampleThreshold )
+	if ( nActionSet == -1 )
+		return k_EInputActionOrigin_None;
+
+	SGameActionSet* pActionSet = &g_GameActionSets[nActionSet];
+
+	int nIndex = m_DigitalActionMap.Find( action );
+	if ( nIndex == m_DigitalActionMap.InvalidIndex() )
+		return k_EInputActionOrigin_None;
+
+	InputDigitalActionHandle_t hAction = m_DigitalActions[ m_DigitalActionMap[nIndex] ].m_Handle;
+	EInputActionOrigin origins[STEAM_INPUT_MAX_ORIGINS];
+	int nOrigins = m_pSteamInput->GetDigitalActionOrigins( GetSteamControllerHandle( GetLastActiveController() ), pActionSet->handle, hAction, origins );
+	if ( nOrigins > 0 )
 	{
-		m_Device[iIndex].m_appSKeys[sKey].repeats++;
-	}
-	else
-	{
-		m_Device[iIndex].m_appSKeys[sKey].repeats = 0;
-		nSample = 0;
+		return origins[0];
 	}
 
-	if ( m_Device[iIndex].m_appSKeys[sKey].repeats > 1 )
-	{
-		// application cannot handle streaming keys
-		// first keypress is the only edge trigger
-		return;
-	}
-
-	// package the key
-	ButtonCode_t buttonCode = SKeyToButtonCode( nMsgSlot, sKey );
-	if ( nSample )
-	{
-		PostButtonPressedEvent( IE_ButtonPressed, m_nLastSampleTick, buttonCode, buttonCode );
-	}
-	else
-	{
-		PostButtonReleasedEvent( IE_ButtonReleased, m_nLastSampleTick, buttonCode, buttonCode );
-	}
+	return k_EInputActionOrigin_None;
 }
 
 // Gets the action origin (i.e. which physical input) maps to the given virtual button for the given action set
-EControllerActionOrigin CInputSystem::GetSteamControllerActionOrigin( const char* action, GameActionSet_t action_set )
+EInputActionOrigin CInputSystem::GetSteamControllerActionOrigin( const char* action, ControllerActionSetHandle_t action_set_handle )
 {
-	auto pSC = SteamControllerInterface();
-	if ( pSC )
+	if ( !m_pSteamInput || !action_set_handle || !m_nNumControllers )
+		return k_EInputActionOrigin_None;
+
+	int nIndex = m_DigitalActionMap.Find( action );
+	if ( nIndex == m_DigitalActionMap.InvalidIndex() )
+		return k_EInputActionOrigin_None;
+
+	InputDigitalActionHandle_t hAction = m_DigitalActions[ m_DigitalActionMap[nIndex] ].m_Handle;
+	EInputActionOrigin origins[STEAM_INPUT_MAX_ORIGINS];
+	int nOrigins = m_pSteamInput->GetDigitalActionOrigins( GetSteamControllerHandle( GetLastActiveController() ), action_set_handle, hAction, origins );
+	if ( nOrigins > 0 )
 	{
-		ControllerHandle_t hConnected[STEAM_CONTROLLER_MAX_COUNT];
-		auto nConnected = pSC->GetConnectedControllers( hConnected );
-		if ( nConnected == 0 )
-		{
-			return k_EControllerActionOrigin_None;
-		}
-
-		SGameActionSet* pActionSet = nullptr;
-		for ( int i = 0; i < ARRAYSIZE( g_GameActionSets ); i++ )
-		{
-			if ( g_GameActionSets[i].eGameActionSet == action_set )
-			{
-				pActionSet = &g_GameActionSets[i];
-				break;
-			}
-		}
-
-		if ( pActionSet )
-		{
-			auto actionHandle = pSC->GetDigitalActionHandle( action );
-			EControllerActionOrigin origins[STEAM_CONTROLLER_MAX_ORIGINS];
-			int nOrigins = pSC->GetDigitalActionOrigins( hConnected[0], pActionSet->handle, actionHandle, origins );
-			if ( nOrigins > 0 )
-			{
-				return origins[0];
-			}
-		}
+		return origins[0];
 	}
 
-	return k_EControllerActionOrigin_None;
-}
-
-// Gets the action origin (i.e. which physical input) maps to the given virtual button for the given action set
-EControllerActionOrigin CInputSystem::GetSteamControllerActionOrigin( const char* action, ControllerActionSetHandle_t action_set_handle )
-{
-	auto pSC = SteamControllerInterface();
-	if ( pSC && action_set_handle )
-	{
-		ControllerHandle_t hConnected[STEAM_CONTROLLER_MAX_COUNT];
-		auto nConnected = pSC->GetConnectedControllers( hConnected );
-		if ( nConnected == 0 )
-		{
-			return k_EControllerActionOrigin_None;
-		}
-
-		auto actionHandle = pSC->GetDigitalActionHandle( action );
-		EControllerActionOrigin origins[STEAM_CONTROLLER_MAX_ORIGINS];
-		int nOrigins = pSC->GetDigitalActionOrigins( hConnected[0], action_set_handle, actionHandle, origins );
-		if ( nOrigins > 0 )
-		{
-			return origins[0];
-		}
-	}
-
-	return k_EControllerActionOrigin_None;
+	return k_EInputActionOrigin_None;
 }
 
 // Maps a Steam Controller action origin to a string (consisting of a single character) in our SC icon font
@@ -692,4 +589,298 @@ const wchar_t* CInputSystem::GetSteamControllerDescriptionForActionOrigin( ECont
 	{
 		return L"";
 	}
+}
+
+InputDigitalActionHandle_t CInputSystem::GetDigitalActionHandle( const char *pszActionName )
+{
+	if ( !pszActionName )
+	{
+		DWarning( "InputSystem", 1, "[INPUT]: GetDigitalActionHandle failed: szActionName == NULL.\n" );
+		return 0;
+	}
+
+	int nIndex = m_DigitalActionMap.Find( pszActionName );
+	if ( nIndex == m_DigitalActionMap.InvalidIndex() )
+	{
+		DWarning( "InputSystem", 1, "[INPUT]: Failed to find digital action handle for '%s'.\n", pszActionName );
+		return 0;
+	}
+
+	return m_DigitalActions[ m_DigitalActionMap[nIndex] ].m_Handle;
+}
+
+InputAnalogActionHandle_t CInputSystem::GetAnalogActionHandle( const char *pszActionName )
+{
+	if ( !pszActionName )
+	{
+		DWarning( "InputSystem", 1, "[INPUT]: GetAnalogActionHandle failed: szActionName == NULL.\n" );
+		return 0;
+	}
+
+	int nIndex = m_AnalogActionMap.Find( pszActionName );
+	if ( nIndex == m_AnalogActionMap.InvalidIndex() )
+	{
+		DWarning( "InputSystem", 1, "[INPUT]: Failed to find analog action handle for '%s'.\n", pszActionName );
+		return 0;
+	}
+
+	return m_AnalogActions[ m_AnalogActionMap[nIndex] ].m_Handle;
+}
+
+bool CInputSystem::GetDigitalActionData( int nController, int nAction, InputDigitalActionData_t *pData )
+{
+	if ( !IsSteamInputAvailable() )
+	{
+		DMsg( "InputSystem", 1, "GetDigitalActionData failed: Steam Input not available." );
+		return false;
+	}
+
+	if ( nAction < 0 || nAction >= m_nDigitalActionCount )
+	{
+		DMsg( "InputSystem", 1, "GetDigitalActionData failed: Invalid action index '%d'.\n", nAction );
+		return false;
+	}
+
+	if ( nController >= m_nNumControllers )
+	{
+		DMsg( "InputSystem", 1, "GetDigitalActionData failed: Invalid controller index '%d'.\n", nController );
+		return false;
+	}
+
+	DigitalAction_t &action = m_DigitalActions[nAction];
+	*pData = action.m_State[nController].m_Data;
+	if ( action.m_State[nController].m_bAwaitingDebounce )
+	{
+		pData->bState = false;
+	}
+
+	return true;
+}
+
+bool CInputSystem::GetAnalogActionData( int nController, int nAction, InputAnalogActionData_t *pData )
+{
+	if ( !IsSteamInputAvailable() )
+	{
+		DMsg( "InputSystem", 1, "GetAnalogActionData failed: Steam Input not available." );
+		return false;
+	}
+
+	if ( nAction < 0 || nAction >= m_nAnalogActionCount )
+	{
+		DMsg( "InputSystem", 1, "GetAnalogActionData failed: Invalid action index '%d'.\n", nAction );
+		return false;
+	}
+
+	if ( nController >= m_nNumControllers )
+	{
+		DMsg( "InputSystem", 1, "GetAnalogActionData failed: Invalid controller index '%d'.\n", nController );
+		return false;
+	}
+
+	*pData = m_AnalogActions[nAction].m_Data[nController];
+	return true;
+}
+
+InputHandle_t CInputSystem::GetSteamControllerHandle( int nController )
+{
+	if ( IsSteamControllerConnected() )
+	{
+		if ( nController < m_nNumControllers )
+			return m_ControllerHandles[nController];
+
+		DWarning( "SteamInput", 1, "GetSteamControllerHandle failed: Invalid controller index '%d'.\n", nController );
+	}
+
+	return 0;
+}
+
+int CInputSystem::GetLastActiveController()
+{
+	for ( int i = 0; i < m_nNumControllers; i++ )
+	{
+		if ( m_ControllerHandles[i] == m_hLastActiveController )
+			return i;
+	}
+
+	return 0;
+}
+
+int CInputSystem::RegisterDigitalAction( const char *pszActionName, ButtonCode_t buttonCode )
+{
+	int nAction = RegisterDigitalAction( pszActionName );
+	if ( nAction != -1 )
+	{
+		m_DigitalActions[nAction].m_ButtonCode = buttonCode;
+		DMsg( "InputSystem", 1, "[INPUT] Digital Action %s successfully registered.\n", pszActionName );
+	}
+
+	return nAction;
+}
+
+const char *CInputSystem::GetSteamInputActionIcon( EInputActionOrigin origin )
+{
+	if ( !m_pSteamInput )
+	{
+		DWarning( "InputSystem", 1, "[INPUT]: GetSteamInputActionIcon failed. Steam Input not available!\n" );
+		return NULL;
+	}
+
+	return m_pSteamInput->GetGlyphPNGForActionOrigin( origin, k_ESteamInputGlyphSize_Medium, 0 );
+}
+
+EInputActionOrigin CInputSystem::GetSteamInputActionOrigin( int nController, const char *pszActionName, bool bAnalog )
+{
+	if ( !m_pSteamInput )
+	{
+		DWarning( "InputSystem", 1, "[INPUT]: GetSteamInputActionOrigin failed: Steam Input not available.\n" );
+		return k_EInputActionOrigin_None;
+	}
+
+	if ( !pszActionName )
+	{
+		DWarning( "InputSystem", 1, "[INPUT]: GetSteamInputActionOrigin failed: pszActionName == NULL.\n" );
+		return k_EInputActionOrigin_None;
+	}
+
+	InputHandle_t hController = GetSteamControllerHandle( nController );
+	if ( !hController )
+	{
+		DWarning( "InputSystem", 1, "[INPUT]: GetSteamInputActionOrigin failed: Invalid controller index '%d'.\n", nController );
+		return k_EInputActionOrigin_None;
+	}
+
+	InputActionSetHandle_t hActionSet = GetCurrentActionSetForController( nController );
+	if ( !hActionSet )
+	{
+		DWarning( "InputSystem", 1, "[INPUT]: GetSteamInputActionOrigin failed: No current action set active for controller '%d'.\n", nController );
+		return k_EInputActionOrigin_None;
+	}
+
+	EInputActionOrigin origins[STEAM_INPUT_MAX_ORIGINS];
+	if ( bAnalog )
+	{
+		InputAnalogActionHandle_t hAction = GetAnalogActionHandle( pszActionName );
+		if ( !hAction )
+			return k_EInputActionOrigin_None;
+
+		int nOrigins = SteamInput()->GetAnalogActionOrigins( hController, hActionSet, hAction, origins );
+		return ( nOrigins > 0 ) ? origins[0] : k_EInputActionOrigin_None;
+	}
+	else
+	{
+		InputDigitalActionHandle_t hAction = GetDigitalActionHandle( pszActionName );
+		if ( !hAction )
+			return k_EInputActionOrigin_None;
+
+		int nOrigins = SteamInput()->GetDigitalActionOrigins( hController, hActionSet, hAction, origins );
+		return ( nOrigins > 0 ) ? origins[0] : k_EInputActionOrigin_None;
+	}
+}
+
+InputActionSetHandle_t CInputSystem::GetCurrentActionSetForController( int nController )
+{
+	if ( !m_pSteamInput )
+	{
+		DWarning( "InputSystem", 1, "[INPUT]: GetCurrentActionSetForController failed. Steam Input not available!\n" );
+		return 0;
+	}
+
+	InputHandle_t hController = GetSteamControllerHandle( nController );
+	if ( !hController )
+	{
+		DWarning( "InputSystem", 1, "[INPUT]: GetCurrentActionSetForController failed: Invalid controller index %d.\n", nController );
+		return 0;
+	}
+
+	return m_pSteamInput->GetCurrentActionSet( hController );
+}
+
+int CInputSystem::RegisterAnalogAction( const char *pszActionName )
+{
+	if ( !m_pSteamInput )
+	{
+		DWarning( "InputSystem", 1, "[INPUT]: RegisterAnalogAction failed. Steam Input not available!\n" );
+		return -1;
+	}
+
+	if ( !pszActionName )
+	{
+		DWarning( "InputSystem", 1, "[INPUT]: Attempted to register an invalid analog action!\n" );
+		return -1;
+	}
+
+	int nIndex = m_AnalogActionMap.Find( pszActionName );
+	if ( nIndex != m_AnalogActionMap.InvalidIndex() )
+	{
+		DWarning( "InputSystem", 1, "[INPUT]: Analog action %s already registered.\n", pszActionName );
+		return nIndex;
+	}
+
+	InputAnalogActionHandle_t hAction = m_pSteamInput->GetAnalogActionHandle( pszActionName );
+	if ( !hAction )
+	{
+		DWarning( "InputSystem", 1, "[INPUT]: Action '%s' not a valid analog action!\n", pszActionName );
+		return -1;
+	}
+
+	int nAction = m_nAnalogActionCount;
+	if ( nAction >= STEAM_INPUT_MAX_ANALOG_ACTIONS )
+	{
+		DWarning( "InputSystem", 1, "[INPUT]: Analog action limit exceeded. Action '%s' not registered.\n", pszActionName );
+		return -1;
+	}
+
+	AnalogAction_t &action = m_AnalogActions[nAction];
+	memset( &action, 0, sizeof( action ) );
+	action.m_pszName = pszActionName;
+	action.m_Handle = hAction;
+	m_AnalogActionMap.Insert( pszActionName, nAction );
+	m_nAnalogActionCount++;
+	DMsg( "InputSystem", 1, "[STEAM INPUT] Analog Action '%s' successfully registered.\n", pszActionName );
+	return nAction;
+}
+
+int CInputSystem::RegisterDigitalAction( const char *pszActionName )
+{
+	if ( !m_pSteamInput )
+	{
+		DWarning( "InputSystem", 1, "[INPUT]: RegisterDigitalAction failed. Steam Input not available!\n" );
+		return -1;
+	}
+
+	if ( !pszActionName )
+	{
+		DWarning( "InputSystem", 1, "[INPUT]: Attempted to register an invalid digital action!\n" );
+		return -1;
+	}
+
+	int nIndex = m_DigitalActionMap.Find( pszActionName );
+	if ( nIndex != m_DigitalActionMap.InvalidIndex() )
+	{
+		DWarning( "InputSystem", 1, "[INPUT]: Digital action %s already registered.\n", pszActionName );
+		return nIndex;
+	}
+
+	InputDigitalActionHandle_t hAction = m_pSteamInput->GetDigitalActionHandle( pszActionName );
+	if ( !hAction )
+	{
+		DWarning( "InputSystem", 1, "[INPUT]: Action '%s' not a valid digital action!\n", pszActionName );
+		return -1;
+	}
+
+	int nAction = m_nDigitalActionCount;
+	if ( nAction >= STEAM_INPUT_MAX_DIGITAL_ACTIONS )
+	{
+		DWarning( "InputSystem", 1, "[INPUT]: Digital action limit exceeded. Action '%s' not registered.\n", pszActionName );
+		return -1;
+	}
+
+	DigitalAction_t &action = m_DigitalActions[nAction];
+	memset( &action, 0, sizeof( action ) );
+	action.m_pszName = pszActionName;
+	action.m_Handle = hAction;
+	m_DigitalActionMap.Insert( pszActionName, nAction );
+	m_nDigitalActionCount++;
+	DMsg( "InputSystem", 1, "[STEAM INPUT] Digital Action %s successfully registered.\n", pszActionName );
+	return nAction;
 }

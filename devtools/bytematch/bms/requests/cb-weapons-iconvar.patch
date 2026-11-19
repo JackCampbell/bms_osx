@@ -1,0 +1,20 @@
+diff --git a/public/tier1/iconvar.h b/public/tier1/iconvar.h
+index cdbbda8a..2cb78df1 100644
+--- a/public/tier1/iconvar.h
++++ b/public/tier1/iconvar.h
+@@ -25,6 +25,7 @@
+ // Forward declarations
+ //-----------------------------------------------------------------------------
+ class IConVar;
++class Vector;
+ class CCommand;
+ 
+ 
+@@ -103,6 +104,7 @@ public:
+ 	virtual void SetValue( const char *pValue ) = 0;
+ 	virtual void SetValue( float flValue ) = 0;
+ 	virtual void SetValue( int nValue ) = 0;
++	virtual void SetValue( const Vector &value ) = 0;
+ 
+ 	// Return name of command
+ 	virtual const char *GetName( void ) const = 0;

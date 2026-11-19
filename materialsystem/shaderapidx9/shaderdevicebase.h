@@ -47,7 +47,7 @@ class KeyValues;
 //-----------------------------------------------------------------------------
 // The Base implementation of the shader device
 //-----------------------------------------------------------------------------
-class CShaderDeviceMgrBase : public IShaderDeviceMgr
+class CShaderDeviceMgrBase : public CBaseAppSystem< IShaderDeviceMgr >
 {
 public:
 	// constructor, destructor

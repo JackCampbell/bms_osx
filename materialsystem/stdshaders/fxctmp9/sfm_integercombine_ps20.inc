@@ -31,3 +31,18 @@ public:
 	}
 };
 #define shaderDynamicTest_sfm_integercombine_ps20 0
+static const ShaderComboSemantics_t sfm_integercombine_ps20_combos =
+{
+	"sfm_integercombine_ps20", NULL, 0, NULL, 0 
+};
+
+class ConstructMe_sfm_integercombine_ps20
+{
+public:
+	ConstructMe_sfm_integercombine_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &sfm_integercombine_ps20_combos );
+	}
+};
+
+static ConstructMe_sfm_integercombine_ps20 s_ConstructMe_sfm_integercombine_ps20;

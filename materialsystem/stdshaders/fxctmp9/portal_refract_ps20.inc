@@ -58,3 +58,23 @@ public:
 	}
 };
 #define shaderDynamicTest_portal_refract_ps20 0
+
+static const ShaderComboInformation_t s_StaticComboArray_portal_refract_ps20[1] = 
+{
+	{ "STAGE", 0, 2 },
+};
+static const ShaderComboSemantics_t portal_refract_ps20_combos =
+{
+	"portal_refract_ps20", NULL, 0, s_StaticComboArray_portal_refract_ps20, 1 
+};
+
+class ConstructMe_portal_refract_ps20
+{
+public:
+	ConstructMe_portal_refract_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &portal_refract_ps20_combos );
+	}
+};
+
+static ConstructMe_portal_refract_ps20 s_ConstructMe_portal_refract_ps20;

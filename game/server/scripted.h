@@ -158,9 +158,11 @@ private:
 	string_t m_iszNextScript;	// Name of the script to run immediately after this one.
 	string_t m_iszEntity;		// Entity that is wanted for this script
 
+	float m_flPostYaw;
 	int m_fMoveTo;
 	bool m_bIsPlayingEntry;
 	bool m_bLoopActionSequence;
+	bool m_bNoBlendedMovement;
 	bool m_bSynchPostIdles;
 	bool m_bIgnoreGravity;
 	bool m_bDisableNPCCollisions;	// Used when characters must interpenetrate while riding on elevators, trains, etc.

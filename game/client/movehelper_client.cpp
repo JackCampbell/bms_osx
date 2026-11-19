@@ -24,6 +24,7 @@ public:
 	virtual			~CMoveHelperClient( void );
 
 	char const*		GetName( EntityHandle_t handle ) const;
+	virtual void	SetHost( C_BasePlayer *host );
 
 	// touch lists
 	virtual void	ResetTouchList( void );
@@ -59,6 +60,7 @@ private:
 		touchlist_t( const touchlist_t &src );
 	};
 
+	C_BasePlayer					*m_pHost;
 	CUtlVector<touchlist_t>			m_TouchList;
 };	
 
@@ -82,6 +84,12 @@ CMoveHelperClient::CMoveHelperClient( void )
 CMoveHelperClient::~CMoveHelperClient( void )
 {
 	SetSingleton( 0 );
+}
+
+void CMoveHelperClient::SetHost( C_BasePlayer *host )
+{
+	m_pHost = host;
+	ResetTouchList();
 }
 
 //-----------------------------------------------------------------------------

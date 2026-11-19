@@ -135,3 +135,30 @@ public:
 	}
 };
 #define shaderDynamicTest_refract_vs20 vsh_forgot_to_set_dynamic_COMPRESSED_VERTS + vsh_forgot_to_set_dynamic_SKINNING + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_Refract_vs20[2] = 
+{
+	{ "COMPRESSED_VERTS", 0, 1 },
+	{ "SKINNING", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_Refract_vs20[2] = 
+{
+	{ "MODEL", 0, 1 },
+	{ "COLORMODULATE", 0, 1 },
+};
+static const ShaderComboSemantics_t Refract_vs20_combos =
+{
+	"Refract_vs20", s_DynamicComboArray_Refract_vs20, 2, s_StaticComboArray_Refract_vs20, 2 
+};
+
+class ConstructMe_Refract_vs20
+{
+public:
+	ConstructMe_Refract_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &Refract_vs20_combos );
+	}
+};
+
+static ConstructMe_Refract_vs20 s_ConstructMe_Refract_vs20;

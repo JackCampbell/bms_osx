@@ -110,3 +110,29 @@ public:
 	}
 };
 #define shaderDynamicTest_eye_refract_ps20 psh_forgot_to_set_dynamic_NUM_LIGHTS + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_eye_refract_ps20[1] = 
+{
+	{ "NUM_LIGHTS", 0, 2 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_eye_refract_ps20[2] = 
+{
+	{ "FLASHLIGHT", 0, 1 },
+	{ "LIGHTWARPTEXTURE", 0, 1 },
+};
+static const ShaderComboSemantics_t eye_refract_ps20_combos =
+{
+	"eye_refract_ps20", s_DynamicComboArray_eye_refract_ps20, 1, s_StaticComboArray_eye_refract_ps20, 2 
+};
+
+class ConstructMe_eye_refract_ps20
+{
+public:
+	ConstructMe_eye_refract_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &eye_refract_ps20_combos );
+	}
+};
+
+static ConstructMe_eye_refract_ps20 s_ConstructMe_eye_refract_ps20;

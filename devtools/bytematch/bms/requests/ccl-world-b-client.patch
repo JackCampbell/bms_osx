@@ -1,0 +1,237 @@
+diff --git a/game/client/c_baseentity.cpp b/game/client/c_baseentity.cpp
+index fb88037d..f556eba6 100644
+--- a/game/client/c_baseentity.cpp
++++ b/game/client/c_baseentity.cpp
+@@ -966,7 +966,7 @@ C_BaseEntity::C_BaseEntity() :
+ 	m_bWasDeemedInvalid = false;
+ #endif
+ 
+-	ParticleProp()->Init( this ); m_nUnknownFlags67c = 0;
++	ParticleProp()->Init( this ); m_spawnflags = 0;
+ }
+ 
+ 
+@@ -5819,6 +5819,27 @@ void C_BaseEntity::OnPostRestoreData()
+ }
+ 
+ 
++//-----------------------------------------------------------------------------
++// Purpose: Return the player who will predict this entity
++//-----------------------------------------------------------------------------
++C_BasePlayer* C_BaseEntity::GetPredictionOwner()
++{
++	C_BasePlayer *pOwner = ToBasePlayer( this );
++	if ( !pOwner )
++	{
++		pOwner = ToBasePlayer( GetOwnerEntity() );
++		if ( !pOwner )
++		{
++			C_BaseViewModel *vm = ToBaseViewModel(this);
++			if ( vm )
++			{
++				pOwner = ToBasePlayer( vm->GetOwner() );
++			}
++		}
++	}
++	return pOwner;
++}
++
+ //-----------------------------------------------------------------------------
+ // Purpose: Determine approximate velocity based on updates from server
+ // Input  : vel - 
+@@ -6525,9 +6546,6 @@ void C_BaseEntity::UnknownVirtual150( void )
+ {
+ }
+ 
+-void C_BaseEntity::UnknownVirtual176( void )
+-{
+-}
+ 
+ void C_BaseEntity::UnknownVirtual215( void )
+ {
+diff --git a/game/client/c_baseentity.h b/game/client/c_baseentity.h
+index 357766d1..09593418 100644
+--- a/game/client/c_baseentity.h
++++ b/game/client/c_baseentity.h
+@@ -802,7 +802,7 @@ public:
+ 	virtual void					UpdateOnRemove( void );
+ 
+ 	virtual void					SUB_Remove( void );
+-	virtual void					UnknownVirtual176( void );
++	virtual C_BasePlayer			*GetPredictionOwner( void );
+ 
+ 	// Prediction stuff
+ 	/////////////////
+@@ -821,8 +821,8 @@ public:
+ 
+ 	virtual void					SetPredictable( bool state );
+ 	virtual void					UnknownVirtual179( void ) {}
+-	virtual bool					UnknownVirtual180( void ) { return true; }
+-	virtual bool					UnknownVirtual181( void ) { return false; }
++	virtual bool					PredictionErrorShouldResetLatchedForAllPredictables( void ) { return true; } //legacy behavior is that any prediction error causes all predictables to reset latched
++	virtual bool					PredictionIsPhysicallySimulated( void ) { return false; } //by default, all prediction is driven by player commands, return true if your prediction is based on server simulation ticks
+ 	bool							GetPredictable( void ) const;
+ 	void							PreEntityPacketReceived( int commands_acknowledged );
+ 	void							PostEntityPacketReceived( void );
+@@ -1008,7 +1008,6 @@ public:
+ 
+ 	virtual void					PhysicsSimulate( void );
+ 	virtual bool					IsAlive( void );
+-	virtual bool					UnknownVirtual198( void ) { return false; }
+ 
+ 	bool							IsInWorld( void ) { return true; }
+ 
+@@ -1016,6 +1015,7 @@ public:
+ 	/////////////////
+ 
+ 	virtual bool					IsPlayer( void ) const { return false; };
++	virtual bool					UnknownVirtual199( void ) { return false; }
+ 	virtual bool					IsBaseCombatCharacter( void ) { return false; };
+ 	virtual C_BaseCombatCharacter	*MyCombatCharacterPointer( void ) { return NULL; }
+ 	virtual bool					IsNPC( void ) { return false; }
+@@ -1092,7 +1092,7 @@ public:
+ 
+ 	virtual const Vector &GetViewOffset() const;
+ 	virtual void		  SetViewOffset( const Vector& v );
+-	virtual void		  UnknownVirtual218( Vector &vec ) { vec = vec3_origin; }
++	virtual void		  GetGroundVelocityToApply( Vector &vecGroundVel ) { vecGroundVel = vec3_origin; }
+ 
+ #ifdef SIXENSE
+ 	const Vector&		GetEyeOffset() const;
+@@ -1452,7 +1452,7 @@ protected:
+ #endif
+ 	// Allow studio models to tell us what their m_nBody value is
+ 	virtual int						GetStudioBody( void ) { return 0; }
+-	virtual bool					HasUnknownFlags67c( int nFlags ) { return ( m_nUnknownFlags67c & nFlags ) != 0; }
++	virtual bool					HasSpawnFlags( int nFlags ) { return ( m_spawnflags & nFlags ) != 0; }
+ 
+ public:
+ 	// This can be used to setup the entity as a client-only entity. It gets an entity handle,
+@@ -1711,9 +1711,9 @@ protected:
+ 	CThreadFastMutex m_CalcAbsolutePositionMutex;
+ 	CThreadFastMutex m_CalcAbsoluteVelocityMutex;
+ 
+-	// Names unknown (retail offsets 0x678, 0x67c).
++	// Name unknown (retail offset 0x678).
+ 	bool							m_bUnknown678;
+-	int								m_nUnknownFlags67c;
++	int								m_spawnflags;
+ 
+ public:
+ 	int								GetRagdollSeparationAttemptCount() const;
+diff --git a/game/client/c_baseplayer.cpp b/game/client/c_baseplayer.cpp
+index 2679b777..6c9691ea 100644
+--- a/game/client/c_baseplayer.cpp
++++ b/game/client/c_baseplayer.cpp
+@@ -3052,3 +3052,8 @@ void CC_DumpClientSoundscapeData( const CCommand& args )
+ 	Msg("End dump.\n");
+ }
+ static ConCommand soundscape_dumpclient("soundscape_dumpclient", CC_DumpClientSoundscapeData, "Dumps the client's soundscape data.\n", FCVAR_CHEAT);
++
++float C_BasePlayer::PredictedServerTime() const
++{
++	return m_flLastNetworkTimeStamp + ((m_nTickBase - m_nLastNetworkTickBase) * TICK_INTERVAL);
++}
+diff --git a/game/client/c_baseplayer.h b/game/client/c_baseplayer.h
+index ee5ef560..112561ee 100644
+--- a/game/client/c_baseplayer.h
++++ b/game/client/c_baseplayer.h
+@@ -392,6 +392,13 @@ public:
+ 
+ 	float					GetFOVTime( void ){ return m_flFOVTime; }
+ 
++	float					PredictedServerTime() const;
++
++	void	DisableButtons( int nButtons );
++	void	EnableButtons( int nButtons );
++	void	ForceButtons( int nButtons );
++	void	UnforceButtons( int nButtons );
++
+ 	virtual void			OnAchievementAchieved( int iAchievement ) {}
+ 	virtual bool			UnknownVirtual389( void ) { return false; }
+ 	virtual bool			UnknownVirtual390( void ) { return false; }
+diff --git a/game/client/cdll_util.cpp b/game/client/cdll_util.cpp
+index 9ed67987..93627333 100644
+--- a/game/client/cdll_util.cpp
++++ b/game/client/cdll_util.cpp
+@@ -505,6 +505,14 @@ void UTIL_SetTrace(trace_t& trace, const Ray_t& ray, C_BaseEntity *ent, float fr
+ 	trace.contents = contents;
+ }
+ 
++void UTIL_ClearTrace( trace_t &trace )
++{
++	memset( &trace, 0, sizeof(trace));
++	trace.fraction = 1.f;
++	trace.fractionleftsolid = 0;
++	trace.surface = g_NullSurface;
++}
++
+ //-----------------------------------------------------------------------------
+ // Purpose: Get the x & y positions of a world position in screenspace
+ //			Returns true if it's onscreen
+diff --git a/game/client/cdll_util.h b/game/client/cdll_util.h
+index cbdaa34a..c024e08f 100644
+--- a/game/client/cdll_util.h
++++ b/game/client/cdll_util.h
+@@ -178,4 +178,6 @@ int UTIL_GetMapKeyCount( const char *pszCustomKey );
+ // Returns true if the user has loaded any maps, false otherwise.
+ bool UTIL_HasLoadedAnyMap();
+ 
++void		UTIL_ClearTrace			( trace_t &trace );
++
+ #endif // !UTIL_H
+diff --git a/game/client/physics.cpp b/game/client/physics.cpp
+index fb182ab0..1abe7d04 100644
+--- a/game/client/physics.cpp
++++ b/game/client/physics.cpp
+@@ -1049,3 +1049,39 @@ float PhysGetSyncCreateTime()
+ 	}
+ 	return gpGlobals->curtime;
+ }
++
++void VPhysicsShadowDataChanged( bool bCreate, C_BaseEntity *pEntity )
++{
++	// client-side vphysics shadow management
++	if ( bCreate && !pEntity->VPhysicsGetObject() && !(pEntity->GetSolidFlags() & FSOLID_NOT_SOLID) )
++	{
++		if ( pEntity->GetSolid() != SOLID_BSP )
++		{
++			pEntity->SetSolid(SOLID_VPHYSICS);
++		}
++		if ( pEntity->GetSolidFlags() & FSOLID_NOT_MOVEABLE )
++		{
++			pEntity->VPhysicsInitStatic();
++			pEntity->CollisionRulesChanged();
++		}
++		else
++		{
++			pEntity->VPhysicsInitShadow( false, false );
++		}
++	}
++	else if ( pEntity->VPhysicsGetObject() && !pEntity->VPhysicsGetObject()->IsStatic() )
++	{
++		float interpTime = pEntity->GetInterpolationAmount(LATCH_SIMULATION_VAR);
++		// this is the client time the network origin will become the entity's render origin
++		float schedTime = pEntity->m_flSimulationTime + interpTime;
++		// how far is that from now
++		float deltaTime = schedTime - gpGlobals->curtime;
++		// Compute that time on the client vphysics clock
++		float physTime = physenv->GetSimulationTime() + deltaTime + gpGlobals->frametime;
++		// arrival time is relative to the next tick
++		float arrivalTime = physTime - physenv->GetNextFrameTime();
++		if ( arrivalTime < 0 )
++			arrivalTime = 0;
++		pEntity->VPhysicsGetObject()->UpdateShadow( pEntity->GetNetworkOrigin(), pEntity->GetNetworkAngles(), false, arrivalTime );
++	}
++}
+diff --git a/game/client/physics.h b/game/client/physics.h
+index 9da17e03..efd07980 100644
+--- a/game/client/physics.h
++++ b/game/client/physics.h
+@@ -23,5 +23,6 @@ extern bool PhysicsDLLInit( CreateInterfaceFn physicsFactory );
+ extern void PhysicsReset();
+ extern void PhysicsSimulate();
+ extern float PhysGetSyncCreateTime();
++extern void VPhysicsShadowDataChanged( bool bCreate, C_BaseEntity *pEntity );
+ 
+ #endif // PHYSICS_H

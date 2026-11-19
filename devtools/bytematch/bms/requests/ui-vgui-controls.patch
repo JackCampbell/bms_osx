@@ -11,6 +11,19 @@ index a0fcf352..baa55770 100644
  
  	virtual bool MousePressed(MouseCode code,Panel* panel);
  	virtual bool MouseReleased(MouseCode code,Panel* panel);
+diff --git a/public/vgui_controls/SectionedListPanel.h b/public/vgui_controls/SectionedListPanel.h
+index dc4b41a5..c60cb038 100644
+--- a/public/vgui_controls/SectionedListPanel.h
++++ b/public/vgui_controls/SectionedListPanel.h
+@@ -201,7 +201,7 @@ public:
+ 
+     virtual void ScrollToItem(int iItem);
+ 
+-	virtual void SetProportional(bool state);
++	virtual void SetProportional(bool state, int nProportionalMode = 0);
+ 
+ 	HFont GetHeaderFont( void ) const;
+ 	void SetHeaderFont( HFont hFont );
 diff --git a/public/vgui_controls/TextEntry.h b/public/vgui_controls/TextEntry.h
 index 7231acc4..3ff2694c 100644
 --- a/public/vgui_controls/TextEntry.h

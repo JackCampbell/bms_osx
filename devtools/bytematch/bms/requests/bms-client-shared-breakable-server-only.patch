@@ -1,0 +1,20 @@
+diff --git a/game/shared/props_shared.h b/game/shared/props_shared.h
+index 9305385d..faba784c 100644
+--- a/game/shared/props_shared.h
++++ b/game/shared/props_shared.h
+@@ -163,6 +163,7 @@ public:
+ 	virtual void		SetBasePropData( string_t iszBase ) = 0;
+ 	virtual string_t	GetBasePropData( void ) = 0;
+ 
++#ifdef GAME_DLL
+ 	// Custom explosion effects (keyvalues explosion_override, explosion_particle, ...)
+ 	virtual void		SetCustomExplosionOverride( bool bOverride ) = 0;
+ 	virtual bool		GetCustomExplosionOverride( void ) const = 0;
+@@ -176,6 +177,7 @@ public:
+ 	virtual string_t	GetCustomExplosionScriptSoundUnderwater( void ) const = 0;
+ 	virtual void		SetCustomExplosionAttachment( string_t iszAttachment ) = 0;
+ 	virtual string_t	GetCustomExplosionAttachment( void ) const = 0;
++#endif
+ };
+ 
+ //-----------------------------------------------------------------------------

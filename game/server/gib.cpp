@@ -38,6 +38,7 @@ BEGIN_DATADESC( CGib )
 //  DEFINE_FIELD( m_bForceRemove, FIELD_BOOLEAN ),
 
 	// Function pointers
+	DEFINE_ENTITYFUNC( ExplodeGibTouch ),
 	DEFINE_ENTITYFUNC( BounceGibTouch ),
 	DEFINE_ENTITYFUNC( StickyGibTouch ),
 	DEFINE_THINKFUNC( WaitTillLand ),
@@ -575,6 +576,58 @@ void CGib::StickyGibTouch ( CBaseEntity *pOther )
 	SetAbsVelocity( vec3_origin ); 
 	SetLocalAngularVelocity( vec3_angle );
 	SetMoveType( MOVETYPE_NONE );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Gib that bleeds, damages its surroundings and goes away on touch
+//-----------------------------------------------------------------------------
+void CGib::ExplodeGibTouch( CBaseEntity *pOther )
+{
+	trace_t tr;
+	tr = GetTouchTrace();
+
+	if ( m_bloodColor > DONT_BLEED )
+	{
+		UTIL_BloodDecalTrace( &tr, m_bloodColor );
+		UTIL_BloodImpact( WorldSpaceCenter(), Vector( 0, 0, -1 ), m_bloodColor, 1 );
+	}
+
+	if ( m_material != matNone && random->RandomInt( 0, 2 ) == 0 )
+	{
+		float volume;
+		float vel = fabs( GetAbsVelocity().Length() );
+
+		volume = 0.8f * MIN( 1.0, ((float)vel) / 450.0f );
+
+		CBreakable::MaterialSoundRandom( entindex(), (Materials)m_material, volume );
+	}
+
+	DoGibEffects();
+
+	SetThink( &CBaseEntity::SUB_Remove );
+	SetNextThink( gpGlobals->curtime );
+}
+
+void CGib::SetupExplodeTouch( float flDamage, float flRadius, const char *pszSound )
+{
+	m_flExplodeDamage = flDamage;
+	m_flExplodeRadius = flRadius;
+	m_pszExplodeSound = pszSound;
+	SetTouch( &CGib::ExplodeGibTouch );
+}
+
+void CGib::DoGibEffects( void )
+{
+	if ( m_flExplodeDamage > 0 && m_flExplodeRadius > 0 )
+	{
+		CTakeDamageInfo info( this, this, m_flExplodeDamage, DMG_GENERIC );
+		RadiusDamage( info, WorldSpaceCenter(), m_flExplodeRadius, CLASS_NONE, this );
+	}
+
+	if ( m_pszExplodeSound )
+	{
+		EmitSound( m_pszExplodeSound );
+	}
 }
 
 //

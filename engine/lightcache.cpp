@@ -199,6 +199,7 @@ public:
 
 	// env_cubemap texture associated with this entry.
 	ITexture *		m_pEnvCubemapTexture;
+	Vector			m_EnvCubemapOrigin;
 };
 
 class lightcache_t : public CBaseLightCache
@@ -2149,7 +2150,7 @@ static void BuildStaticLightingCacheLightStyleInfo( PropLightcache_t* pcache, co
 	}
 }
 
-static ITexture *FindEnvCubemapForPoint( const Vector& origin )
+static ITexture *FindEnvCubemapForPoint( const Vector& origin, Vector &vecEnvCubemapOrigin )
 {
 	worldbrushdata_t *pBrushData = host_state.worldbrush;
 	if( pBrushData && pBrushData->m_nCubemapSamples > 0 )
@@ -2168,6 +2169,7 @@ static ITexture *FindEnvCubemapForPoint( const Vector& origin )
 			}
 		}
 		
+		vecEnvCubemapOrigin = pBrushData->m_pCubemapSamples[smallestIndex].origin;
 		return pBrushData->m_pCubemapSamples[smallestIndex].pTexture;
 	}
 	else
@@ -2197,7 +2199,7 @@ LightCacheHandle_t CreateStaticLightingCache( const Vector& origin, const Vector
 	s_pAllStaticProps = pcache;
 	
 	pcache->m_Flags = 0; // must set this to zero so that this cache entry will be invalid.
-	pcache->m_pEnvCubemapTexture = FindEnvCubemapForPoint( origin );
+	pcache->m_pEnvCubemapTexture = FindEnvCubemapForPoint( origin, pcache->m_EnvCubemapOrigin );
 	BuildStaticLightingCacheLightStyleInfo( pcache, mins, maxs );
 	return (LightCacheHandle_t)pcache;
 }
@@ -2284,14 +2286,14 @@ void InvalidateStaticLightingCache(void)
 		pCur->m_Flags = 0;
 		pCur->m_LightingFlags &=~HACKLIGHTCACHEFLAGS_HASDONESTATICLIGHTING;
 		
-		LightcacheGetStatic( ( LightCacheHandle_t )pCur, NULL, LIGHTCACHEFLAGS_STATIC );
+		LightcacheGetStatic( ( LightCacheHandle_t )pCur, NULL, NULL, LIGHTCACHEFLAGS_STATIC );
 	}
 }
 
 //-----------------------------------------------------------------------------
 // Gets the lightcache entry for a static prop
 //-----------------------------------------------------------------------------
-LightingState_t *LightcacheGetStatic( LightCacheHandle_t cache, ITexture **pEnvCubemapTexture, unsigned int flags )
+LightingState_t *LightcacheGetStatic( LightCacheHandle_t cache, ITexture **pEnvCubemapTexture, Vector *pEnvCubemapOrigin, unsigned int flags )
 {
 	PropLightcache_t *pcache = ( PropLightcache_t * )cache;
 	Assert( pcache );
@@ -2300,6 +2302,11 @@ LightingState_t *LightcacheGetStatic( LightCacheHandle_t cache, ITexture **pEnvC
 	if ( pEnvCubemapTexture )
 	{
 		*pEnvCubemapTexture = pcache->m_pEnvCubemapTexture;
+	}
+
+	if ( pEnvCubemapOrigin )
+	{
+		*pEnvCubemapOrigin = pcache->m_EnvCubemapOrigin;
 	}
 
 	bool bRecalcStaticLighting = false;
@@ -2606,7 +2613,7 @@ lightcache_t *FindNearestCache( int x, int y, int z, int leafIndex )
 }
 
 
-ITexture *LightcacheGetDynamic( const Vector& origin, LightingState_t& lightingState, 
+ITexture *LightcacheGetDynamic( const Vector& origin, LightingState_t& lightingState, Vector *pEnvCubemapOrigin,
 							   LightcacheGetDynamic_Stats &stats, unsigned int flags, bool bDebugModel )
 {
 	VPROF_BUDGET( "LightcacheGet", VPROF_BUDGETGROUP_LIGHTCACHE );
@@ -2676,7 +2683,7 @@ ITexture *LightcacheGetDynamic( const Vector& origin, LightingState_t& lightingS
 		}
 
 		// Figure out which env_cubemap is used for this cache entry.
-		pCache->m_pEnvCubemapTexture = FindEnvCubemapForPoint( pCache->m_LightingOrigin );
+		pCache->m_pEnvCubemapTexture = FindEnvCubemapForPoint( pCache->m_LightingOrigin, pCache->m_EnvCubemapOrigin );
 		
 		// Compute the static portion of the cache
 		pVis = ComputeStaticLightingForCacheEntry( pCache, pCache->m_LightingOrigin, originLeaf );	
@@ -2731,6 +2738,11 @@ ITexture *LightcacheGetDynamic( const Vector& origin, LightingState_t& lightingS
 	if ( r_drawlightcache.GetBool() )
 	{
 		DebugRenderLightcache( pCache->m_LightingOrigin, lightingState, bDebugModel );
+	}
+
+	if ( pEnvCubemapOrigin )
+	{
+		*pEnvCubemapOrigin = pCache->m_EnvCubemapOrigin;
 	}
 
 	return pCache->m_pEnvCubemapTexture;
@@ -2841,7 +2853,7 @@ void ComputeLighting( const Vector& pt, const Vector* pNormal, bool bClamp, Vect
 {
 	LightingState_t lightingState;
 	LightcacheGetDynamic_Stats stats;
-	LightcacheGetDynamic( pt, lightingState, stats, LIGHTCACHEFLAGS_STATIC|LIGHTCACHEFLAGS_DYNAMIC|LIGHTCACHEFLAGS_LIGHTSTYLE|LIGHTCACHEFLAGS_ALLOWFAST );
+	LightcacheGetDynamic( pt, lightingState, NULL, stats, LIGHTCACHEFLAGS_STATIC|LIGHTCACHEFLAGS_DYNAMIC|LIGHTCACHEFLAGS_LIGHTSTYLE|LIGHTCACHEFLAGS_ALLOWFAST );
 	int i;
 	if ( pNormal )
 	{

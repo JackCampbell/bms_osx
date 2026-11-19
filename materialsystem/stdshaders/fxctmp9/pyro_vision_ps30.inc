@@ -310,3 +310,37 @@ public:
 	}
 };
 #define shaderDynamicTest_pyro_vision_ps30 psh_forgot_to_set_dynamic_PIXELFOGTYPE + psh_forgot_to_set_dynamic_VISUALIZE_DOF + psh_forgot_to_set_dynamic_HEATHAZE + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_pyro_vision_ps30[3] = 
+{
+	{ "PIXELFOGTYPE", 0, 1 },
+	{ "VISUALIZE_DOF", 0, 1 },
+	{ "HEATHAZE", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_pyro_vision_ps30[8] = 
+{
+	{ "EFFECT", 0, 3 },
+	{ "VERTEX_LIT", 0, 1 },
+	{ "BASETEXTURE2", 0, 1 },
+	{ "FANCY_BLENDING", 0, 1 },
+	{ "SELFILLUM", 0, 1 },
+	{ "COLOR_BAR", 0, 1 },
+	{ "STRIPES", 0, 1 },
+	{ "STRIPES_USE_NORMAL2", 0, 1 },
+};
+static const ShaderComboSemantics_t pyro_vision_ps30_combos =
+{
+	"pyro_vision_ps30", s_DynamicComboArray_pyro_vision_ps30, 3, s_StaticComboArray_pyro_vision_ps30, 8 
+};
+
+class ConstructMe_pyro_vision_ps30
+{
+public:
+	ConstructMe_pyro_vision_ps30()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &pyro_vision_ps30_combos );
+	}
+};
+
+static ConstructMe_pyro_vision_ps30 s_ConstructMe_pyro_vision_ps30;

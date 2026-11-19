@@ -85,3 +85,28 @@ public:
 	}
 };
 #define shaderDynamicTest_compositor_ps20 psh_forgot_to_set_dynamic_DEBUG_MODE + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_compositor_ps20[1] = 
+{
+	{ "DEBUG_MODE", 0, 0 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_compositor_ps20[1] = 
+{
+	{ "COMBINE_MODE", 0, 6 },
+};
+static const ShaderComboSemantics_t compositor_ps20_combos =
+{
+	"compositor_ps20", s_DynamicComboArray_compositor_ps20, 1, s_StaticComboArray_compositor_ps20, 1 
+};
+
+class ConstructMe_compositor_ps20
+{
+public:
+	ConstructMe_compositor_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &compositor_ps20_combos );
+	}
+};
+
+static ConstructMe_compositor_ps20 s_ConstructMe_compositor_ps20;
