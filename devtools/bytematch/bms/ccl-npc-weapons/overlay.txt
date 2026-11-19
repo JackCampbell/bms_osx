@@ -1,7 +1,5 @@
 ccl-npc-weapons-baseprojectile-ctor-dtor.patch
 ccl-npc-weapons-baseanimating-mdldetailfx-methods.patch
-ccl-npc-weapons-iclientmode-layout-reloadscheme.patch
-ccl-npc-weapons-baseentity-hasspawnflags-public.patch
 ccl-npc-weapons-tau-beam-client.patch
 ccl-npc-weapons-melee-swing-holding-order.patch
 ccl-npc-weapons-ironsights-toggle-multiplayer-flag.patch
