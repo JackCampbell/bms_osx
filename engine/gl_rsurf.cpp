@@ -2209,6 +2209,234 @@ static void Shader_WorldShadowDepthFill( CWorldRenderList *pRenderList, unsigned
 }
 
 
+//-----------------------------------------------------------------------------
+// Performs the G-buffer fill (positions and normals)
+//-----------------------------------------------------------------------------
+static void Shader_WorldGBufferFill( IMatRenderContext *pRenderContext, CWorldRenderList *pRenderList, unsigned long flags )
+{
+	VPROF( "Shader_WorldGBufferFill" );
+
+	// First, count the number of vertices + indices
+	int nVertexCount = 0;
+	int nIndexCount = 0;
+
+	int g;
+	CUtlVector<const surfacesortgroup_t *> alphatestedGroups;
+
+	const CMSurfaceSortList &sortList = pRenderList->m_SortList;
+	for ( g = 0; g < MAX_MAT_SORT_GROUPS; ++g )
+	{
+		if ( ( flags & ( 1 << g ) ) == 0 )
+			continue;
+
+		int nSortGroup = s_DrawWorldListsToSortGroup[g];
+		MSL_FOREACH_GROUP_BEGIN(sortList, nSortGroup, group )
+		{
+			SurfaceHandle_t surfID = sortList.GetSurfaceAtHead(group);
+			if ( MSurf_Flags( surfID ) & SURFDRAW_WATERSURFACE )
+				continue;
+			IMaterial *pMaterial = MSurf_TexInfo( surfID )->material;
+
+			if( pMaterial->IsTranslucent() )
+				continue;
+
+			if ( pMaterial->IsAlphaTested() )
+			{
+				alphatestedGroups.AddToTail( &group );
+				continue;
+			}
+
+			nVertexCount += group.vertexCount;
+			nIndexCount += group.triangleCount*3;
+		}
+		MSL_FOREACH_GROUP_END()
+
+		if ( ( flags & DRAWWORLDLISTS_DRAW_SKIP_DISPLACEMENTS ) == 0 )
+		{
+			Shader_DrawDispChain( nSortGroup, pRenderList->m_DispSortList, flags, DEPTH_MODE_GBUFFER_FAST );
+		}
+	}
+	if ( nVertexCount == 0 )
+		return;
+
+	pRenderContext->Bind( g_pMaterialGBufferFast[0][0] );
+
+	IMesh *pMesh = pRenderContext->GetDynamicMesh( false );
+
+	int nMaxIndices  = pRenderContext->GetMaxIndicesToRender();
+	int nMaxVertices = pRenderContext->GetMaxVerticesToRender( g_pMaterialDepthWrite[0][1] );	// opaque, nocull
+
+	int nBatchIndexCount  = min( nIndexCount,  nMaxIndices  );
+	int nBatchVertexCount = min( nVertexCount, nMaxVertices );
+
+	CMeshBuilder meshBuilder;
+	meshBuilder.Begin( pMesh, MATERIAL_TRIANGLES, nBatchVertexCount, nBatchIndexCount );
+
+	int nStartVert = 0;
+	for ( g = 0; g < MAX_MAT_SORT_GROUPS; ++g )
+	{
+		if ( ( flags & ( 1 << g ) ) == 0 )
+			continue;
+
+		int nSortGroup = s_DrawWorldListsToSortGroup[g];
+		MSL_FOREACH_GROUP_BEGIN(sortList, nSortGroup, group )
+		{
+			if ( ( nIndexCount <= 0 ) || ( nVertexCount <= 0 ) )
+				continue;
+
+			SurfaceHandle_t surfID = sortList.GetSurfaceAtHead(group);
+			int nCurrIndexCount = group.triangleCount*3;
+			int nCurrVertexCount = group.vertexCount;
+			if ( ( nCurrIndexCount == 0 ) || ( nCurrVertexCount == 0 ) )
+				continue;
+
+			if ( nCurrIndexCount > nMaxIndices || nCurrVertexCount > nMaxVertices )
+			{
+				alphatestedGroups.AddToTail( &group );
+				continue;
+			}
+			IMaterial *pMaterial = MSurf_TexInfo( surfID )->material;
+
+			// Opaque only on this loop
+			if( pMaterial->IsTranslucent() ||  pMaterial->IsAlphaTested() )
+				continue;
+
+			if ( ( nBatchIndexCount < nCurrIndexCount ) || ( nBatchVertexCount < nCurrVertexCount ) )
+			{
+				meshBuilder.End();
+				pMesh->Draw();
+				nBatchIndexCount  = min( nIndexCount,  nMaxIndices  );
+				nBatchVertexCount = min( nVertexCount, nMaxVertices );
+				pMesh = pRenderContext->GetDynamicMesh( false );
+				meshBuilder.Begin( pMesh, MATERIAL_TRIANGLES, nBatchVertexCount, nBatchIndexCount );
+				nStartVert = 0;
+			}
+
+			nBatchIndexCount  -= nCurrIndexCount;
+			nIndexCount       -= nCurrIndexCount;
+			nBatchVertexCount -= nCurrVertexCount;
+			nVertexCount      -= nCurrVertexCount;
+
+			mvertex_t *pWorldVerts = host_state.worldbrush->vertexes;
+			Vector *pWorldNormals = host_state.worldbrush->vertnormals;
+			MSL_FOREACH_SURFACE_IN_GROUP_BEGIN(sortList, group, nSurfID)
+			{
+				if ( MSurf_Flags( nSurfID ) == 0 )
+					continue;
+
+				// Skip water surfaces since it may move up or down to fixup water transitions.
+				if ( MSurf_Flags( nSurfID ) & SURFDRAW_WATERSURFACE )
+					continue;
+
+				int nSurfTriangleCount = MSurf_VertCount( nSurfID ) - 2;
+
+				unsigned short *pVertIndex = &(host_state.worldbrush->vertindices[MSurf_FirstVertIndex( nSurfID )]);
+				int nFirstNormal = MSurf_FirstVertNormal( nSurfID );
+				unsigned short *pNormalIndex = &(host_state.worldbrush->vertnormalindices[nFirstNormal]);
+
+				// add surface to this batch
+				if ( SurfaceHasPrims(nSurfID) )
+				{
+					mprimitive_t *pPrim = &host_state.worldbrush->primitives[MSurf_FirstPrimID( nSurfID )];
+					if ( pPrim->vertCount == 0 )
+					{
+						int firstVert = MSurf_FirstVertIndex( nSurfID );
+						for ( int i = 0; i < MSurf_VertCount(nSurfID); i++ )
+						{
+							int vertIndex = host_state.worldbrush->vertindices[firstVert + i];
+							meshBuilder.Position3fv( pWorldVerts[vertIndex].position.Base() );
+							meshBuilder.Normal3fv( pWorldNormals[host_state.worldbrush->vertnormalindices[nFirstNormal + i]].Base() );
+							meshBuilder.AdvanceVertex();
+						}
+						for ( int primIndex = 0; primIndex < pPrim->indexCount; primIndex++ )
+						{
+							meshBuilder.FastIndex( host_state.worldbrush->primindices[pPrim->firstIndex + primIndex] + nStartVert );
+						}
+					}
+				}
+				else
+				{
+					switch (nSurfTriangleCount)
+					{
+					case 1:
+						meshBuilder.Position3fv( pWorldVerts[*pVertIndex++].position.Base() );
+						meshBuilder.Normal3fv( pWorldNormals[*pNormalIndex++].Base() );
+						meshBuilder.AdvanceVertex();
+						meshBuilder.Position3fv( pWorldVerts[*pVertIndex++].position.Base() );
+						meshBuilder.Normal3fv( pWorldNormals[*pNormalIndex++].Base() );
+						meshBuilder.AdvanceVertex();
+						meshBuilder.Position3fv( pWorldVerts[*pVertIndex++].position.Base() );
+						meshBuilder.Normal3fv( pWorldNormals[*pNormalIndex++].Base() );
+						meshBuilder.AdvanceVertex();
+
+						meshBuilder.FastIndex( nStartVert );
+						meshBuilder.FastIndex( nStartVert + 1 );
+						meshBuilder.FastIndex( nStartVert + 2 );
+
+						break;
+
+					case 2:
+						meshBuilder.Position3fv( pWorldVerts[*pVertIndex++].position.Base() );
+						meshBuilder.Normal3fv( pWorldNormals[*pNormalIndex++].Base() );
+						meshBuilder.AdvanceVertex();
+						meshBuilder.Position3fv( pWorldVerts[*pVertIndex++].position.Base() );
+						meshBuilder.Normal3fv( pWorldNormals[*pNormalIndex++].Base() );
+						meshBuilder.AdvanceVertex();
+						meshBuilder.Position3fv( pWorldVerts[*pVertIndex++].position.Base() );
+						meshBuilder.Normal3fv( pWorldNormals[*pNormalIndex++].Base() );
+						meshBuilder.AdvanceVertex();
+						meshBuilder.Position3fv( pWorldVerts[*pVertIndex++].position.Base() );
+						meshBuilder.Normal3fv( pWorldNormals[*pNormalIndex++].Base() );
+						meshBuilder.AdvanceVertex();
+						meshBuilder.FastIndex( nStartVert );
+						meshBuilder.FastIndex( nStartVert + 1 );
+						meshBuilder.FastIndex( nStartVert + 2 );
+						meshBuilder.FastIndex( nStartVert );
+						meshBuilder.FastIndex( nStartVert + 2 );
+						meshBuilder.FastIndex( nStartVert + 3 );
+						break;
+
+					default:
+						{
+							for ( unsigned short v = 0; v < nSurfTriangleCount; ++v )
+							{
+								meshBuilder.Position3fv( pWorldVerts[*pVertIndex++].position.Base() );
+								meshBuilder.Normal3fv( pWorldNormals[*pNormalIndex++].Base() );
+								meshBuilder.AdvanceVertex();
+
+								meshBuilder.FastIndex( nStartVert );
+								meshBuilder.FastIndex( nStartVert + v + 1 );
+								meshBuilder.FastIndex( nStartVert + v + 2 );
+							}
+
+							meshBuilder.Position3fv( pWorldVerts[*pVertIndex++].position.Base() );
+							meshBuilder.Normal3fv( pWorldNormals[*pNormalIndex++].Base() );
+							meshBuilder.AdvanceVertex();
+							meshBuilder.Position3fv( pWorldVerts[*pVertIndex++].position.Base() );
+							meshBuilder.Normal3fv( pWorldNormals[*pNormalIndex++].Base() );
+							meshBuilder.AdvanceVertex();
+						}
+						break;
+					}
+				}
+				nStartVert += nSurfTriangleCount + 2;
+			}
+			MSL_FOREACH_SURFACE_IN_GROUP_END()
+		}
+		MSL_FOREACH_GROUP_END()
+	}
+
+	meshBuilder.End();
+	pMesh->Draw();
+
+	for ( int i = 0; i < alphatestedGroups.Count(); i++ )
+	{
+		Shader_DrawDynamicChain( pRenderContext, sortList, *alphatestedGroups[i], DEPTH_MODE_GBUFFER_FAST );
+	}
+}
+#line 2210
+
+
 
 //-----------------------------------------------------------------------------
 // Performs the z-fill
@@ -2345,6 +2573,12 @@ static void Shader_WorldEnd( IMatRenderContext *pRenderContext, CWorldRenderList
 		Shader_WorldShadowDepthFill( pRenderList, flags );
 		return;
 	}
+	if ( flags & ( DRAWWORLDLISTS_DRAW_GBUFFER_FAST | DRAWWORLDLISTS_DRAW_GBUFFER_FAST2 | DRAWWORLDLISTS_DRAW_GBUFFER_FAST3 ) )
+	{
+		Shader_WorldGBufferFill( pRenderContext, pRenderList, flags );
+		return;
+	}
+#line 2348
 
 	// Draw the skybox
 	if ( flags & DRAWWORLDLISTS_DRAW_SKYBOX )
