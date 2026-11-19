@@ -11,10 +11,11 @@
 
 #ifndef CLIENT_DLL
 #include "bms_player.h"
-#include "te_tau_beam.h"
 #include "soundent.h"
 #endif
+#include "te_tau_beam.h"
 #ifdef CLIENT_DLL
+#include "prediction.h"
 #include "c_bms_player.h"
 #include "bms_viewmodel.h"
 #include "iinput.h"
@@ -146,6 +147,8 @@ public:
 		EntityMessageBegin( this, true );
 			WRITE_BYTE( iEffect );
 		MessageEnd();
+#else
+		HandleEffect( iEffect );
 #endif
 	}
 
@@ -163,6 +166,9 @@ public:
 		EntityMessageBegin( this, true );
 			WRITE_BYTE( bChargedShot ? 4 : 3 );
 		MessageEnd();
+#else
+		HandleEffect( 2 );
+		HandleEffect( bChargedShot ? 4 : 3 );
 #endif
 	}
 
@@ -377,6 +383,10 @@ public:
 
 	void	FireBeam( const float &flCharge, bool bChargedShot )
 	{
+#ifdef CLIENT_DLL
+		if ( prediction->InPrediction() && !prediction->IsFirstTimePredicted() )
+			return;
+#endif
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
 		if ( !pPlayer )
 			return;
@@ -385,11 +395,9 @@ public:
 
 		SendFireEffectMessages( bChargedShot );
 
-#ifndef CLIENT_DLL
 		QAngle angAim;
 		pPlayer->GetAimAngles( angAim );
 		CTauBeam beam( pPlayer->entindex(), pPlayer->Weapon_ShootPosition(), angAim, m_flIntialCharge, this );
-#endif
 
 		if ( bChargedShot )
 		{
@@ -551,7 +559,12 @@ public:
 			return;
 		}
 
-		switch ( msg.ReadByte() )
+		HandleEffect( msg.ReadByte() );
+	}
+
+	FORCEINLINE void	HandleEffect( int iEffect )
+	{
+		switch ( iEffect )
 		{
 		case 1:
 			StartTauEffect( m_pChargeEffect, "tau_charge" );

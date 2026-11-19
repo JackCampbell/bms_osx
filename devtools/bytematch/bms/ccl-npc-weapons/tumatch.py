@@ -19,7 +19,7 @@ from fnmatch_client import load_retail, obj_functions, retail_bytes, classify  #
 
 TREE = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
 RETAIL = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/client.so'
-MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map'
+MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3'
 VT = '/Volumes/Storage/sco/bms-survey/layouts-scratch/retail/client.json'
 LIST = '/Volumes/Storage/sco/bms-survey/briefs/crowbar-client-npc-weapons.txt'
 MANIFEST = os.path.join(TREE, 'devtools/bytematch/bms/manifest-client/client.manifest.json')

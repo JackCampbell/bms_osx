@@ -323,24 +323,21 @@ public:
 	}
 #endif
 
+#ifndef CLIENT_DLL
 	void			StartLaser( void )
 	{
-#ifndef CLIENT_DLL
 		if ( !m_hLaserDot )
 			m_hLaserDot = CEnvLaserDot::Create( GetAbsOrigin(), GetOwner() );
-#endif
 		m_bLaserOn = ( m_hLaserDot.Get() != NULL );
 	}
 
 	void			StopLaser( void )
 	{
-#ifndef CLIENT_DLL
 		if ( m_hLaserDot )
 		{
 			UTIL_Remove( m_hLaserDot );
 			m_hLaserDot = NULL;
 		}
-#endif
 		m_bLaserOn = ( m_hLaserDot.Get() != NULL );
 	}
 
@@ -371,7 +368,6 @@ public:
 			}
 		}
 
-#ifndef CLIENT_DLL
 		if ( m_hLaserDot )
 		{
 			trace_t tr;
@@ -387,8 +383,8 @@ public:
 
 			static_cast< CEnvLaserDot * >( m_hLaserDot.Get() )->Update( pTarget, tr.endpos, tr.plane.normal );
 		}
-#endif
 	}
+#endif
 
 private:
 	CNetworkHandle( CBaseEntity, m_hHomingGrenade );
