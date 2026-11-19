@@ -479,13 +479,14 @@ private:
 	// baseDrawFlags is a combination of DF_ defines. DF_MONITOR is passed into here while drawing a monitor.
 	void			ViewDrawScene( bool bDrew3dSkybox, SkyboxVisibility_t nSkyboxVisible, const CViewSetup &view, int nClearFlags, view_id_t viewID, bool bDrawViewModel = false, int baseDrawFlags = 0, ViewCustomVisibility_t *pCustomVisibility = NULL );
 
-	void			DrawMonitors( const CViewSetup &cameraView );
+	bool			DrawMonitors( const CViewSetup &cameraView );
 
 	bool			DrawOneMonitor( ITexture *pRenderTarget, int cameraNum, C_PointCamera *pCameraEnt, const CViewSetup &cameraView, C_BasePlayer *localPlayer, 
 						int x, int y, int width, int height );
 
 	// Drawing primitives
 	bool			ShouldDrawViewModel( bool drawViewmodel );
+	void			DrawViewModels( const CViewSetup &view, bool drawViewmodel );
 	void			DrawViewModels( const CViewSetup &view, bool drawViewmodel, bool bDrawTranslucent );
 
 protected:

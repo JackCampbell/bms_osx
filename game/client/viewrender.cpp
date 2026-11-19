@@ -1282,6 +1282,81 @@ void CViewRender::DrawViewModels( const CViewSetup &view, bool drawViewmodel, bo
 		}
 	}
 }
+
+static void GetFogColor( fogparams_t *pFogParams, float *pColor );
+static float GetFogStart( fogparams_t *pFogParams );
+static float GetFogEnd( fogparams_t *pFogParams );
+static bool GetFogEnable( fogparams_t *pFogParams );
+static float GetFogMaxDensity( fogparams_t *pFogParams );
+
+//-----------------------------------------------------------------------------
+// Purpose: Actually draw the view model
+// Input  : drawViewModel - 
+//-----------------------------------------------------------------------------
+void CViewRender::DrawViewModels( const CViewSetup &view, bool drawViewmodel )
+{
+	if ( !drawViewmodel )
+		return;
+
+	VPROF( "CViewRender::DrawViewModel" );
+
+	CMatRenderContextPtr pRenderContext( materials );
+
+	C_BasePlayer *pbp = C_BasePlayer::GetLocalPlayer();
+	if ( pbp )
+	{
+		fogparams_t *pFogParams = pbp->GetFogParams();
+		if ( GetFogEnable( pFogParams ) )
+		{
+			float fogColor[3];
+			GetFogColor( pFogParams, fogColor );
+			pRenderContext->FogMode( MATERIAL_FOG_LINEAR );
+			pRenderContext->FogColor3fv( fogColor );
+			pRenderContext->FogStart( GetFogStart( pFogParams ) );
+			pRenderContext->FogEnd( GetFogEnd( pFogParams ) );
+			pRenderContext->FogMaxDensity( GetFogMaxDensity( pFogParams ) );
+		}
+	}
+
+	// Restore the matrices
+	pRenderContext->MatrixMode( MATERIAL_PROJECTION );
+	pRenderContext->PushMatrix();
+
+	CViewSetup viewModelSetup( view );
+	viewModelSetup.zNear = view.zNearViewmodel;
+	viewModelSetup.zFar = view.zFarViewmodel;
+	viewModelSetup.fov = view.fovViewmodel;
+	viewModelSetup.m_flAspectRatio = engine->GetScreenAspectRatio();
+
+	ITexture *pRTColor = NULL;
+	ITexture *pRTDepth = NULL;
+	if( view.m_eStereoEye != STEREO_EYE_MONO )
+	{
+		pRTColor = g_pSourceVR->GetRenderTarget( (ISourceVirtualReality::VREye)(view.m_eStereoEye-1), ISourceVirtualReality::RT_Color );
+		pRTDepth = g_pSourceVR->GetRenderTarget( (ISourceVirtualReality::VREye)(view.m_eStereoEye-1), ISourceVirtualReality::RT_Depth );
+	}
+
+	render->Push3DView( pRenderContext, viewModelSetup, 0, pRTColor, GetFrustum(), pRTDepth );
+
+	// HACK HACK:  Munge the depth range to prevent view model from poking into walls, etc.
+	// Force clipped down range
+	pRenderContext->DepthRange( 0.0f, 0.1f );
+
+	g_CascadeLightManager.BeginViewModelRendering();
+	DrawViewModels( view, true, true );
+
+	// Reset the depth range to the original values
+	pRenderContext->DepthRange( 0.0f, 1.0f );
+
+	render->PopView( pRenderContext, GetFrustum() );
+	g_CascadeLightManager.EndViewModelRendering();
+
+	// Restore the matrices
+	pRenderContext->MatrixMode( MATERIAL_PROJECTION );
+	pRenderContext->PopMatrix();
+
+	pRenderContext->FogMode( MATERIAL_FOG_NONE );
+}
 #line 1139
 
 
@@ -2245,7 +2320,7 @@ void CViewRender::RenderView( const CViewSetup &view, int nClearFlags, int whatT
 		GetClientModeNormal()->DoPostScreenSpaceEffects( &view );
 		DrawHeadcrabBlur( view.x, view.y, view.width, view.height );
 		// Now actually draw the viewmodel
-		DrawViewModels( view, whatToDraw & RENDERVIEW_DRAWVIEWMODEL, true );
+		DrawViewModels( view, whatToDraw & RENDERVIEW_DRAWVIEWMODEL );
 
 		DrawUnderwaterOverlay();
 
@@ -3325,7 +3400,7 @@ bool CViewRender::DrawOneMonitor( ITexture *pRenderTarget, int cameraNum, C_Poin
 	return true;
 }
 
-void CViewRender::DrawMonitors( const CViewSetup &cameraView )
+bool CViewRender::DrawMonitors( const CViewSetup &cameraView )
 {
 #ifdef PORTAL
 	g_pPortalRender->DrawPortalsToTextures( this, cameraView );
@@ -3336,19 +3411,7 @@ void CViewRender::DrawMonitors( const CViewSetup &cameraView )
 	// Early out if no cameras
 	C_PointCamera *pCameraEnt = GetPointCameraList();
 	if ( !pCameraEnt )
-		return;
-
-	tmZone( TELEMETRY_LEVEL0, TMZF_NONE, "%s", __FUNCTION__ );
-
-#ifdef _DEBUG
-	g_bRenderingCameraView = true;
-#endif
-
-	// FIXME: this should check for the ability to do a render target maybe instead.
-	// FIXME: shouldn't have to truck through all of the visible entities for this!!!!
-	ITexture *pCameraTarget = GetCameraTexture();
-	int width = pCameraTarget->GetActualWidth();
-	int height = pCameraTarget->GetActualHeight();
+		return false;
 
 	C_BasePlayer *player = C_BasePlayer::GetLocalPlayer();
 	
@@ -3358,28 +3421,33 @@ void CViewRender::DrawMonitors( const CViewSetup &cameraView )
 		if ( !pCameraEnt->IsActive() || pCameraEnt->IsDormant() )
 			continue;
 
+		if ( !pCameraEnt->ShouldRenderThisFrame() )
+			continue;
+
+		pCameraEnt->MarkRendered();
+
+		ITexture *pCameraTarget = pCameraEnt->GetRenderTarget();
+		if ( !pCameraTarget || pCameraTarget->IsError() )
+		{
+			Msg( "Error: Render Target [ %s ] texture not found or invalid!\n", pCameraTarget->GetName() );
+			continue;
+		}
+
+		int width = pCameraTarget->GetActualWidth();
+		int height = pCameraTarget->GetActualHeight();
+
 		if ( !DrawOneMonitor( pCameraTarget, cameraNum, pCameraEnt, cameraView, player, 0, 0, width, height ) )
 			continue;
 
 		++cameraNum;
 	}
 
-	if ( IsX360() && cameraNum > 0 )
-	{
-		// resolve render target to system memory texture
-		// resolving *after* all monitors drawn to ensure a single blit using fastest resolve path
-		CMatRenderContextPtr pRenderContext( materials );
-		pRenderContext->PushRenderTargetAndViewport( pCameraTarget );
-		pRenderContext->CopyRenderTargetToTextureEx( pCameraTarget, 0, NULL, NULL );
-		pRenderContext->PopRenderTargetAndViewport();
-	}
-
-#ifdef _DEBUG
-	g_bRenderingCameraView = false;
-#endif
-
+	return cameraNum > 0;
+#else
+	return false;
 #endif // USE_MONITORS
 }
+#line 3181
 
 
 //-----------------------------------------------------------------------------
@@ -6943,6 +7011,10 @@ void CSimpleWorldView::Setup( const CViewSetup &view, int nClearFlags, bool bDra
 //-----------------------------------------------------------------------------
 void CSimpleWorldView::Draw()
 {
+	static ConVar r_debug_render_off( "r_debug_render_off", "0" );
+	if ( r_debug_render_off.GetBool() )
+		return;
+
 	VPROF( "CViewRender::ViewDrawScene_NoWater" );
 
 	CMatRenderContextPtr pRenderContext( materials );
@@ -6952,9 +7024,9 @@ void CSimpleWorldView::Draw()
 	pRenderContext->PushVertexShaderGPRAllocation( 32 ); //lean toward pixel shader threads
 #endif
 
-	pRenderContext.SafeRelease();
-
 	DrawSetup( pRenderContext, 0, m_DrawFlags, 0 );
+
+	pRenderContext.SafeRelease();
 
 	if ( !m_fogInfo.m_bEyeInFogVolume )
 	{
@@ -6971,9 +7043,9 @@ void CSimpleWorldView::Draw()
 		unsigned char ucFogColor[3];
 		pRenderContext->GetFogColor( ucFogColor );
 		pRenderContext->ClearColor4ub( ucFogColor[0], ucFogColor[1], ucFogColor[2], 255 );
-	}
 
-	pRenderContext.SafeRelease();
+		pRenderContext.SafeRelease();
+	}
 
 	DrawExecute( 0, CurrentViewID(), 0 );
 
@@ -6984,6 +7056,7 @@ void CSimpleWorldView::Draw()
 	pRenderContext->PopVertexShaderGPRAllocation();
 #endif
 }
+#line 5661
 
 
 //-----------------------------------------------------------------------------
@@ -7186,38 +7259,34 @@ void CAboveWaterView::CReflectionView::Setup( bool bReflectEntities )
 // 
 //-----------------------------------------------------------------------------
 void CAboveWaterView::CReflectionView::Draw()
-{	CMatRenderContextPtr pRenderContext( materials );
-#ifdef PORTAL
-	g_pPortalRender->WaterRenderingHandler_PreReflection();
-#endif
+{
+	VPROF( "CAboveWaterView::CReflectionView::Draw" );
 
-	// Store off view origin and angles and set the new view
-	int nSaveViewID = CurrentViewID();
-	SetupCurrentView( origin, angles, VIEW_REFLECTION );
+	CMatRenderContextPtr pRenderContext( materials );
 
 	// Disable occlusion visualization in reflection
 	bool bVisOcclusion = r_visocclusion.GetInt();
 	r_visocclusion.SetValue( 0 );
 
+	int nSaveViewID = g_CurrentViewID;
+	g_CurrentViewID = VIEW_REFLECTION;
+	g_CascadeLightManager.BeginReflectionView();
+
 	DrawSetup( pRenderContext, GetOuter()->m_fogInfo.m_flWaterHeight, m_DrawFlags, 0.0f, GetOuter()->m_fogInfo.m_nVisibleFogVolumeLeaf );
+	SetupCurrentView( origin, angles, VIEW_REFLECTION );
 
 	EnableWorldFog();
 	DrawExecute( GetOuter()->m_fogInfo.m_flWaterHeight, VIEW_REFLECTION, 0.0f );
 
-	r_visocclusion.SetValue( bVisOcclusion );
-	
-#ifdef PORTAL
-	// deal with stencil
-	g_pPortalRender->WaterRenderingHandler_PostReflection();
-#endif
+	g_CascadeLightManager.EndReflectionView();
+	g_CurrentViewID = nSaveViewID;
 
-	// finish off the view and restore the previous view.
-	SetupCurrentView( origin, angles, ( view_id_t )nSaveViewID );
+	r_visocclusion.SetValue( bVisOcclusion );
 
 	// This is here for multithreading
-
 	pRenderContext->Flush();
 }
+#line 5895
 
 
 //-----------------------------------------------------------------------------
@@ -7239,34 +7308,30 @@ void CAboveWaterView::CRefractionView::Setup()
 // 
 //-----------------------------------------------------------------------------
 void CAboveWaterView::CRefractionView::Draw()
-{	CMatRenderContextPtr pRenderContext( materials );
-#ifdef PORTAL
-	g_pPortalRender->WaterRenderingHandler_PreRefraction();
-#endif
+{
+	VPROF( "CAboveWaterView::CRefractionView::Draw" );
 
-	// Store off view origin and angles and set the new view
-	int nSaveViewID = CurrentViewID();
-	SetupCurrentView( origin, angles, VIEW_REFRACTION );
+	CMatRenderContextPtr pRenderContext( materials );
+
+	int nSaveViewID = g_CurrentViewID;
+	g_CurrentViewID = VIEW_REFRACTION;
+	g_CascadeLightManager.BeginRefractionView();
 
 	DrawSetup( pRenderContext, GetOuter()->m_waterHeight, m_DrawFlags, GetOuter()->m_waterZAdjust );
+	SetupCurrentView( origin, angles, VIEW_REFRACTION );
 
 	SetFogVolumeState( GetOuter()->m_fogInfo, true );
 	SetClearColorToFogColor();
 	DrawExecute( GetOuter()->m_waterHeight, VIEW_REFRACTION, GetOuter()->m_waterZAdjust );
 
-#ifdef PORTAL
-	// deal with stencil
-	g_pPortalRender->WaterRenderingHandler_PostRefraction();
-#endif
-
-	// finish off the view.  restore the previous view.
-	SetupCurrentView( origin, angles, ( view_id_t )nSaveViewID );
+	g_CascadeLightManager.EndRefractionView();
+	g_CurrentViewID = nSaveViewID;
 
 	// This is here for multithreading
-
 	pRenderContext->ClearColor4ub( 0, 0, 0, 255 );
 	pRenderContext->Flush();
 }
+#line 5944
 
 
 //-----------------------------------------------------------------------------
