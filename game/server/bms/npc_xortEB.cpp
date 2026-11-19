@@ -243,6 +243,7 @@ public:
 	bool	TestSideStepDodge( Vector vecStart, Vector vecEnd );
 	int		UpdateEnemyGunDirectionAvoidance( bool bGesture, int nTime, int nChance );
 	CAI_Hint *FindFearNode( float flRadius );
+	FORCEINLINE CAI_Hint *FindFearNodeInline( float flRadius );
 	CAI_Hint *FindHealNode( float flRadius );
 	void	ZapBeam( void );
 	void	DispelAttack( void );
@@ -1058,7 +1059,7 @@ void CNPC_XortEB::InputInduceAfraidFromControllers( inputdata_t &inputdata )
 {
 	if ( m_bCanFindFearNodes )
 	{
-		m_bHasFearNodes = ( FindFearNode( XORT_NODE_SEARCH_RADIUS ) != NULL );
+		m_bHasFearNodes = ( FindFearNodeInline( XORT_NODE_SEARCH_RADIUS ) != NULL );
 	}
 	else
 	{
@@ -1801,6 +1802,11 @@ int CNPC_XortEB::SelectCombatSchedule( void )
 }
 
 CAI_Hint *CNPC_XortEB::FindFearNode( float flRadius )
+{
+	return FindFearNodeInline( flRadius );
+}
+
+FORCEINLINE CAI_Hint *CNPC_XortEB::FindFearNodeInline( float flRadius )
 {
 	CHintCriteria hintCriteria;
 	hintCriteria.SetHintType( HINT_XORT_FEAR_NODE );
