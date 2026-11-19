@@ -475,83 +475,84 @@ static bool s_bSpotLightRotateReady = false;
 void C_NewLightSpot::OnDataChanged( DataUpdateType_t type )
 {
 	BaseClass::OnDataChanged( type );
-	if ( type != DATA_UPDATE_CREATED )
+	if ( type == DATA_UPDATE_CREATED )
+	{
+		if ( bTexLight )
+		{
+			if ( m_nTexCookieFramesX == 0 )
+			{
+				Warning( "TexCookieFramesX for LightSpot - %s CookieName - %s is 0. Are you sure this light is using texcookie? If yes then set this property to atleast 1. \n", GetDebugName(), texName );
+				m_nTexCookieFramesX = 1;
+			}
+			if ( m_nTexCookieFramesY == 0 )
+			{
+				Warning( "TexCookieFramesY for LightSpot - %s CookieName - %s is 0. Are you sure this light is using texcookie? If yes then set this property to atleast 1. \n", GetDebugName(), texName );
+				m_nTexCookieFramesY = 1;
+			}
+			if ( m_Light.m_CookieTexture.IsValid() )
+			{
+				Warning( "TexCookieFramesX for LightSpot - %s CookieName - %s is 0. TextureName is INVALID \n", GetDebugName(), texName );
+			}
+
+			int nFramesX = m_nTexCookieFramesX;
+			int nFramesY = m_nTexCookieFramesY;
+			m_Light.m_flCookieScrollSpeedV = m_fTexCookieScrollSpeedV;
+			m_Light.m_flCookieScrollSpeedU = m_fTexCookieScrollSpeedU;
+			m_Light.m_bCookieScrollMode = bTexCookieScrollMode;
+			m_Light.m_flCookieFps = m_fTexCookieFps;
+			m_Light.m_nCookieFrames = MAX( 1, nFramesY * nFramesX );
+			m_Light.m_nCookieFramesX = nFramesX;
+			m_Light.m_nCookieFramesY = nFramesY;
+			m_Light.m_flCookieFrameU = 1.0f / nFramesX;
+			m_Light.m_flCookieFrameV = 1.0f / nFramesY;
+		}
+
+		if ( m_bLightnGodRayMode == 0 || m_bLightnGodRayMode == 2 )
+		{
+			SetupCookieTexture();
+			UpdateLight();
+			g_NewRenderer.AddSpotLight( &m_Light );
+			if ( !s_bSpotLightRotateReady )
+			{
+				VMatrix matRotate, matUnused;
+				MatrixBuildRotationAboutAxis( matRotate, Vector( 0.0f, 1.0f, 0.0f ), 90.0f );
+				MatrixBuildRotateZ( matRotate, 90.0f );
+				MatrixMultiply( matUnused, matRotate, s_matSpotLightRotate );
+				s_bSpotLightRotateReady = true;
+			}
+		}
+
+		if ( m_bLightnGodRayMode == 1 || m_bLightnGodRayMode == 2 )
+		{
+			UpdateGodRays();
+			g_NewPostProcess.AddGodRaysSpot( &m_GodRays );
+		}
+
+		m_nUnknown68c = 0;
+		if ( m_tLightType == 2 || nr_debug_force_dynamic_on_all_stationary_lights.GetBool() )
+		{
+			if ( m_bLightnGodRayMode == 2 )
+				m_nUnknown68c = 4;
+			else if ( m_bLightnGodRayMode == 0 )
+				m_nUnknown68c = 2;
+			else if ( m_bLightnGodRayMode == 1 )
+				m_nUnknown68c = 3;
+			else
+				Msg( "NewLightSpot:: WTF ?? Dynamic Light Unknown Update Type." );
+		}
+		else if ( m_iStyle > 0 )
+		{
+			m_nUnknown68c = 1;
+		}
+
+		if ( m_nUnknown68c != 0 )
+		{
+			SetNextClientThink( CLIENT_THINK_ALWAYS );
+		}
+	}
+	else
 	{
 		UpdateLight();
-		return;
-	}
-
-	if ( bTexLight )
-	{
-		if ( m_nTexCookieFramesX == 0 )
-		{
-			Warning( "TexCookieFramesX for LightSpot - %s CookieName - %s is 0. Are you sure this light is using texcookie? If yes then set this property to atleast 1. \n", GetDebugName(), texName );
-			m_nTexCookieFramesX = 1;
-		}
-		if ( m_nTexCookieFramesY == 0 )
-		{
-			Warning( "TexCookieFramesY for LightSpot - %s CookieName - %s is 0. Are you sure this light is using texcookie? If yes then set this property to atleast 1. \n", GetDebugName(), texName );
-			m_nTexCookieFramesY = 1;
-		}
-		if ( m_Light.m_CookieTexture.IsValid() )
-		{
-			Warning( "TexCookieFramesX for LightSpot - %s CookieName - %s is 0. TextureName is INVALID \n", GetDebugName(), texName );
-		}
-
-		int nFramesX = m_nTexCookieFramesX;
-		int nFramesY = m_nTexCookieFramesY;
-		m_Light.m_flCookieScrollSpeedV = m_fTexCookieScrollSpeedV;
-		m_Light.m_flCookieScrollSpeedU = m_fTexCookieScrollSpeedU;
-		m_Light.m_bCookieScrollMode = bTexCookieScrollMode;
-		m_Light.m_flCookieFps = m_fTexCookieFps;
-		m_Light.m_nCookieFrames = MAX( 1, nFramesY * nFramesX );
-		m_Light.m_nCookieFramesX = nFramesX;
-		m_Light.m_nCookieFramesY = nFramesY;
-		m_Light.m_flCookieFrameU = 1.0f / nFramesX;
-		m_Light.m_flCookieFrameV = 1.0f / nFramesY;
-	}
-
-	if ( m_bLightnGodRayMode == 0 || m_bLightnGodRayMode == 2 )
-	{
-		SetupCookieTexture();
-		UpdateLight();
-		g_NewRenderer.AddSpotLight( &m_Light );
-		if ( !s_bSpotLightRotateReady )
-		{
-			VMatrix matRotate, matUnused;
-			MatrixBuildRotationAboutAxis( matRotate, Vector( 0.0f, 1.0f, 0.0f ), 90.0f );
-			MatrixBuildRotateZ( matRotate, 90.0f );
-			MatrixMultiply( matUnused, matRotate, s_matSpotLightRotate );
-			s_bSpotLightRotateReady = true;
-		}
-	}
-
-	if ( m_bLightnGodRayMode == 1 || m_bLightnGodRayMode == 2 )
-	{
-		UpdateGodRays();
-		g_NewPostProcess.AddGodRaysSpot( &m_GodRays );
-	}
-
-	m_nUnknown68c = 0;
-	if ( m_tLightType == 2 || nr_debug_force_dynamic_on_all_stationary_lights.GetBool() )
-	{
-		if ( m_bLightnGodRayMode == 2 )
-			m_nUnknown68c = 4;
-		else if ( m_bLightnGodRayMode == 0 )
-			m_nUnknown68c = 2;
-		else if ( m_bLightnGodRayMode == 1 )
-			m_nUnknown68c = 3;
-		else
-			Msg( "NewLightSpot:: WTF ?? Dynamic Light Unknown Update Type." );
-	}
-	else if ( m_iStyle > 0 )
-	{
-		m_nUnknown68c = 1;
-	}
-
-	if ( m_nUnknown68c != 0 )
-	{
-		SetNextClientThink( CLIENT_THINK_ALWAYS );
 	}
 }
 
