@@ -96,3 +96,14 @@ Retail: `CBlackMesaHeatMap` (a per-frame game system with IGameEventListener2 at
 LevelInitPostEntity, LevelShutdownPreEntity, FrameUpdatePostEntityThink, Serialize/Unserialize,
 LogDeath, FireGameEvent, the `bm_heatmap_serialize`/`bm_heatmap_unserialize` commands), 0x601b40-0x602870
 plus `_GLOBAL__sub_I_bm_heatmap.cpp` (475 bytes).
+
+## bms-cb-weapons3 (bm_nav_area, prop_ragdoll, BreakModelCreateSingle)
+
+- CNavArea vtable: already retail's since 02ddb270 (which your branch has merged): `Dump( CUtlBuffer & )` at
+  slot 17 and in-class `AddPotentiallyVisibleActor`, `RemovePotentiallyVisibleActor`, `OnCombat`,
+  `GetCombatIntensity` at 38-41 (layout checker: CNavArea 42 slots, CNavMesh 39 = retail). Drop the copies
+  `bm_nav_area.h` appends after the base's last slot and bm_nav_area.cpp can call the base slots directly.
+- Taken: `cb-weapons3-ragdoll-factory-names.patch` (CRagdollProp is only `prop_ragdoll_original`, as retail's
+  static init) and `cb-weapons3-breakmodelcreatesingle-bool.patch`, with the props_shared.cpp extern's trailing
+  `bool bNoGibManager = false` under `GAME_DLL` only (retail client.so's BreakModelCreateSingle has no bool).
+  The server body ignores the bool so far.
