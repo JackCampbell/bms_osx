@@ -25,3 +25,32 @@ C_BasePlayer *GetLocalOrObservedPlayer( void )
 
 	return ToBasePlayer( pTarget );
 }
+
+bool C_BlackMesaPlayer::IsZooming( void )
+{
+	return m_bZooming;
+}
+
+void C_BlackMesaPlayer::Virtual_3b2ff0( void )
+{
+}
+
+void C_BlackMesaPlayer::Virtual_3b5950( void )
+{
+}
+
+void C_BlackMesaPlayer::Virtual_3b21a0( void )
+{
+}
+
+void C_BlackMesaPlayer::Virtual_3b2120( void )
+{
+}
+
+void C_BlackMesaPlayer::Virtual_3b0150( void )
+{
+}
+
+void C_BlackMesaPlayer::Virtual_3b2b40( void )
+{
+}
