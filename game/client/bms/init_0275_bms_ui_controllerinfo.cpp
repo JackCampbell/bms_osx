@@ -1332,11 +1332,11 @@ const char *ProxyUIEngineClient::GetControllerType()
 			case k_ESteamInputType_XBox360Controller:
 			case k_ESteamInputType_XBoxOneController:
 				return "xbox";
-			case k_ESteamInputType_GenericGamepad:
-				return "generic";
 			case k_ESteamInputType_PS3Controller:
 			case k_ESteamInputType_PS4Controller:
 				return "playstation4";
+			case k_ESteamInputType_GenericGamepad:
+				return "generic";
 			case k_ESteamInputType_PS5Controller:
 				return "playstation5";
 			case k_ESteamInputType_SwitchJoyConPair:

@@ -208,8 +208,8 @@ void CTramControlScreen::OnTick()
 			{
 				float flFraction = (float)nDesired / (float)(int)pTrain->m_maxSpeed;
 				nLevel = TRAM_LEVEL_SLOW;
-				if ( flFraction >= 0.33f )
-					nLevel = ( flFraction >= 0.66f ) ? TRAM_LEVEL_FAST : TRAM_LEVEL_MEDIUM;
+				if ( flFraction >= 0.33 )
+					nLevel = ( flFraction >= 0.66 ) ? TRAM_LEVEL_FAST : TRAM_LEVEL_MEDIUM;
 			}
 		}
 

@@ -82,21 +82,21 @@ private:
 			if ( nArmor < 1 )
 			{
 				Color clrNone( 0, 0, 0, 0 );
-				pController->RunAnimationCommand( this, "TextFGColor", clrNone, 0.0f, 1.0f, AnimationController::INTERPOLATOR_BOUNCE );
-				pController->RunAnimationCommand( this, "TextBGColor", clrNone, 0.0f, 1.0f, AnimationController::INTERPOLATOR_BOUNCE );
+				pController->QueueAnimationCommand( this, "TextFGColor", clrNone, 0.0f, 1.0f, AnimationController::INTERPOLATOR_BOUNCE );
+				pController->QueueAnimationCommand( this, "TextBGColor", clrNone, 0.0f, 1.0f, AnimationController::INTERPOLATOR_BOUNCE );
 			}
 			else
 			{
-				pController->RunAnimationCommand( this, "TextFGColor", m_cWarnBrightTextFGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
-				pController->RunAnimationCommand( this, "TextFGColor", m_cWarnTextFGColor, 0.1f, 1.2f, AnimationController::INTERPOLATOR_LINEAR );
-				pController->RunAnimationCommand( this, "TextBGColor", m_cWarnTextBGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+				pController->QueueAnimationCommand( this, "TextFGColor", m_cWarnBrightTextFGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+				pController->QueueAnimationCommand( this, "TextFGColor", m_cWarnTextFGColor, 0.1f, 1.2f, AnimationController::INTERPOLATOR_LINEAR );
+				pController->QueueAnimationCommand( this, "TextBGColor", m_cWarnTextBGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
 			}
 		}
 		else
 		{
-			pController->RunAnimationCommand( this, "TextFGColor", m_cNormalBrightTextFGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
-			pController->RunAnimationCommand( this, "TextFGColor", m_cNormalTextFGColor, 0.3f, 0.75f, AnimationController::INTERPOLATOR_LINEAR );
-			pController->RunAnimationCommand( this, "TextBGColor", m_cNormalTextBGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
+			pController->QueueAnimationCommand( this, "TextFGColor", m_cNormalBrightTextFGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
+			pController->QueueAnimationCommand( this, "TextFGColor", m_cNormalTextFGColor, 0.3f, 0.75f, AnimationController::INTERPOLATOR_LINEAR );
+			pController->QueueAnimationCommand( this, "TextBGColor", m_cNormalTextBGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
 		}
 
 		m_iArmor = nArmor;
@@ -135,9 +135,9 @@ void HudArmorBootUp()
 	int nDigits = pArmor->m_nDigits;
 	pArmor->m_nDigits = 0;
 
-	pController->RunAnimationCommand( pArmor, "TextFGColor", pArmor->m_cWarnBrightTextFGColor, 0.0f, 0.5f, AnimationController::INTERPOLATOR_LINEAR );
-	pController->RunAnimationCommand( pArmor, "TextFGColor", pArmor->m_cWarnTextFGColor, 0.6f, 1.0f, AnimationController::INTERPOLATOR_LINEAR );
-	pController->RunAnimationCommand( pArmor, "TextBGColor", pArmor->m_cWarnTextBGColor, 0.0f, 0.5f, AnimationController::INTERPOLATOR_LINEAR );
+	pController->QueueAnimationCommand( pArmor, "TextFGColor", pArmor->m_cWarnBrightTextFGColor, 0.0f, 0.5f, AnimationController::INTERPOLATOR_LINEAR );
+	pController->QueueAnimationCommand( pArmor, "TextFGColor", pArmor->m_cWarnTextFGColor, 0.6f, 1.0f, AnimationController::INTERPOLATOR_LINEAR );
+	pController->QueueAnimationCommand( pArmor, "TextBGColor", pArmor->m_cWarnTextBGColor, 0.0f, 0.5f, AnimationController::INTERPOLATOR_LINEAR );
 	pController->RunAnimationCommand( pArmor, "digits", nDigits, 1.0f, 1.0f, AnimationController::INTERPOLATOR_LINEAR );
 }
 
@@ -184,21 +184,21 @@ void CHudArmor::OnThink()
 		if ( nArmor < 1 )
 		{
 			Color clrNone( 0, 0, 0, 0 );
-			pController->RunAnimationCommand( this, "TextFGColor", clrNone, 0.0f, 1.0f, AnimationController::INTERPOLATOR_BOUNCE );
-			pController->RunAnimationCommand( this, "TextBGColor", clrNone, 0.0f, 1.0f, AnimationController::INTERPOLATOR_BOUNCE );
+			pController->QueueAnimationCommand( this, "TextFGColor", clrNone, 0.0f, 1.0f, AnimationController::INTERPOLATOR_BOUNCE );
+			pController->QueueAnimationCommand( this, "TextBGColor", clrNone, 0.0f, 1.0f, AnimationController::INTERPOLATOR_BOUNCE );
 		}
 		else
 		{
-			pController->RunAnimationCommand( this, "TextFGColor", m_cWarnBrightTextFGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
-			pController->RunAnimationCommand( this, "TextFGColor", m_cWarnTextFGColor, 0.1f, 1.2f, AnimationController::INTERPOLATOR_LINEAR );
-			pController->RunAnimationCommand( this, "TextBGColor", m_cWarnTextBGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+			pController->QueueAnimationCommand( this, "TextFGColor", m_cWarnBrightTextFGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+			pController->QueueAnimationCommand( this, "TextFGColor", m_cWarnTextFGColor, 0.1f, 1.2f, AnimationController::INTERPOLATOR_LINEAR );
+			pController->QueueAnimationCommand( this, "TextBGColor", m_cWarnTextBGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
 		}
 	}
 	else
 	{
-		pController->RunAnimationCommand( this, "TextFGColor", m_cNormalBrightTextFGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
-		pController->RunAnimationCommand( this, "TextFGColor", m_cNormalTextFGColor, 0.3f, 0.75f, AnimationController::INTERPOLATOR_LINEAR );
-		pController->RunAnimationCommand( this, "TextBGColor", m_cNormalTextBGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "TextFGColor", m_cNormalBrightTextFGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "TextFGColor", m_cNormalTextFGColor, 0.3f, 0.75f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "TextBGColor", m_cNormalTextBGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
 	}
 
 	m_iArmor = nArmor;

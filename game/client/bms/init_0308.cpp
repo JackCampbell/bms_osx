@@ -87,15 +87,15 @@ private:
 		float flAmmoFraction = 1.0f;
 		if ( flAmmoFraction < m_flWarnIfLessThan * 0.01f )
 		{
-			pController->RunAnimationCommand( this, pszFGVar, m_cWarnBrightTextFGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
-			pController->RunAnimationCommand( this, pszFGVar, m_cWarnTextFGColor, 0.1f, 1.2f, AnimationController::INTERPOLATOR_LINEAR );
-			pController->RunAnimationCommand( this, pszBGVar, m_cWarnTextBGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+			pController->QueueAnimationCommand( this, pszFGVar, m_cWarnBrightTextFGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+			pController->QueueAnimationCommand( this, pszFGVar, m_cWarnTextFGColor, 0.1f, 1.2f, AnimationController::INTERPOLATOR_LINEAR );
+			pController->QueueAnimationCommand( this, pszBGVar, m_cWarnTextBGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
 		}
 		else
 		{
-			pController->RunAnimationCommand( this, pszFGVar, m_cNormalBrightTextFGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
-			pController->RunAnimationCommand( this, pszFGVar, m_cNormalTextFGColor, 0.3f, 0.75f, AnimationController::INTERPOLATOR_LINEAR );
-			pController->RunAnimationCommand( this, pszBGVar, m_cNormalTextBGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
+			pController->QueueAnimationCommand( this, pszFGVar, m_cNormalBrightTextFGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
+			pController->QueueAnimationCommand( this, pszFGVar, m_cNormalTextFGColor, 0.3f, 0.75f, AnimationController::INTERPOLATOR_LINEAR );
+			pController->QueueAnimationCommand( this, pszBGVar, m_cNormalTextBGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
 		}
 	}
 
@@ -160,7 +160,7 @@ public:
 
 class CHudSecondaryPrimaryAmmo : public CHudBaseAmmo
 {
-	DECLARE_CLASS_SIMPLE( CHudSecondaryPrimaryAmmo, CHudBaseAmmo );
+	DECLARE_CLASS_SIMPLE( CHudWeaponPrimaryAmmo, CHudBaseAmmo );
 public:
 	CHudSecondaryPrimaryAmmo( const char *pElementName ) : BaseClass( pElementName, "CHudSecondaryPrimaryAmmo" ) {}
 

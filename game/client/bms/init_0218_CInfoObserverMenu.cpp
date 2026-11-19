@@ -32,7 +32,7 @@ public:
 
 	virtual void Spawn()
 	{
-		MarkMessageReceived();
+		BaseClass::Spawn();
 	}
 };
 
