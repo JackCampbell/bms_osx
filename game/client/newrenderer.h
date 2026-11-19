@@ -282,6 +282,8 @@ inline void newLightSpot_t::Reset()
 // Pool entries handed out by CNewRenderer::CreateCodePointLight/CreateCodeSpotLight.
 struct newCodeLight_Point_t : public newLightPoint_t
 {
+	newCodeLight_Point_t() { Reset(); m_pUnknown7b8 = NULL; m_nPoolIndex = -1; }
+
 	virtual void Reset();
 
 	float		m_flDieTime;		// the renderer frees the light after this time (-1: never)
@@ -294,6 +296,8 @@ struct newCodeLight_Point_t : public newLightPoint_t
 
 struct newCodeLight_Spot_t : public newLightSpot_t
 {
+	newCodeLight_Spot_t() { Reset(); m_pUnknown4ac = NULL; m_nPoolIndex = -1; }
+
 	virtual void Reset();
 
 	float		m_flDieTime;
@@ -409,7 +413,8 @@ private:
 	void	SetupRendererCaps();
 	void	SetupDeferredLighting();
 	void	SetupShadowAtlas();
-	void	InitGBufferRenderTargets( IMaterialSystem *pMaterialSystem );
+	void	InitCustomRenderTargets( IMaterialSystem *pMaterialSystem );
+	void	ShutdownCustomRenderTargets();
 
 	// Shadow atlas: render targets and the free slot lists of each slot size
 	bool	InitShadowRenderTargets( IMaterialSystem *pMaterialSystem );
@@ -445,19 +450,51 @@ private:
 	bool		m_bShadowRenderTargetsReady;	// 0x414
 	bool		m_bShadowsEnabled;				// 0x415
 	bool		m_bUnknown416;					// 0x416
-	byte		m_Unknown417[0x29];
-	CTextureReference m_GBufferTextures[13];	// 0x440
+	int			m_nGBufferQuality;				// 0x418
+	int			m_nUnknown41c;
+	int			m_nUnknown420;
+	bool		m_bUnknown424;
+	bool		m_bUnknown425;
+	bool		m_bUnknown426;
+	bool		m_bUnknown427;
+	int			m_nSecondaryGBufferQuality;		// 0x428
+	int			m_nUnknown42c;
+	int			m_nUnknown430;
+	CTextureReference m_GBufDepth;				// 0x434 _rt_gbDepth
+	CTextureReference m_GBufDepthRT;			// 0x438 _rt_gbDepthRT
+	CTextureReference m_GBufNormal;				// 0x43c _rt_gbNormal
+	CTextureReference m_GBufWarp;				// 0x440 _rt_gbWarp
+	CTextureReference m_GBufLightDiff;			// 0x444 _rt_gbLightDiff
+	CTextureReference m_GBufUnknown448;
+	CTextureReference m_GBufLightSpec;			// 0x44c _rt_gbLightSpec
+	CTextureReference m_GBufLightRim;			// 0x450 _rt_gbLightRim
+	CTextureReference m_GBufDepth2;				// 0x454 _rt_gbDepth2 (secondary cameras, 1024x1024)
+	CTextureReference m_GBufDepthRT2;			// 0x458
+	CTextureReference m_GBufNormal2;			// 0x45c
+	CTextureReference m_GBufWarp2;				// 0x460
+	CTextureReference m_GBufLightDiff2;			// 0x464
+	CTextureReference m_GBufUnknown468;
+	CTextureReference m_GBufLightSpec2;			// 0x46c
+	CTextureReference m_GBufLightRim2;			// 0x470
 	C_BaseEntity *m_pLightEnvProxy;				// 0x474
 	C_BaseEntity *m_pDirLight;					// 0x478
-	byte		m_Unknown47c[0x105c];
+	newLightPoint_t m_PointLight47c;			// 0x47c
+	newLightSpot_t m_SpotLightbf8;				// 0xbf8
+	newLightSpot_t m_SpotLight1068;				// 0x1068
 	CUtlVectorFixed< newLightPoint_t *, NEWRENDERER_MAX_LIGHTS > m_PointLights;			// 0x14d8, map lights
-	CUtlVectorFixed< newLightPoint_t *, NEWRENDERER_MAX_VISIBLE_LIGHTS > m_VisiblePointLights[2][4];	// 0x1ce0
+	CUtlVectorFixed< newLightPoint_t *, NEWRENDERER_MAX_VISIBLE_LIGHTS > m_VisiblePointLights0[4];	// 0x1ce0
+	CUtlVectorFixed< newLightPoint_t *, NEWRENDERER_MAX_VISIBLE_LIGHTS > m_VisiblePointLights1[4];	// 0x4d00
 	CUtlVectorFixed< newLightSpot_t *, NEWRENDERER_MAX_CODE_LIGHTS > m_SpotLights;		// 0x7d20
-	CUtlVectorFixed< newLightSpot_t *, NEWRENDERER_MAX_VISIBLE_LIGHTS > m_VisibleSpotLights[2][4];	// 0x8128
-	CUtlVectorFixed< newCodeLight_Point_t *, NEWRENDERER_MAX_CODE_LIGHTS > m_PointLightLists[3];	// 0xe168
+	CUtlVectorFixed< newLightSpot_t *, NEWRENDERER_MAX_VISIBLE_LIGHTS > m_VisibleSpotLights0[4];	// 0x8128
+	CUtlVectorFixed< newLightSpot_t *, NEWRENDERER_MAX_VISIBLE_LIGHTS > m_VisibleSpotLights1[4];	// 0xb148
+	CUtlVectorFixed< newCodeLight_Point_t *, NEWRENDERER_MAX_CODE_LIGHTS > m_PointLightList0;	// 0xe168
+	CUtlVectorFixed< newCodeLight_Point_t *, NEWRENDERER_MAX_CODE_LIGHTS > m_PointLightList1;	// 0xe570
+	CUtlVectorFixed< newCodeLight_Point_t *, NEWRENDERER_MAX_CODE_LIGHTS > m_PointLightList2;	// 0xe978
 	CUtlVectorFixed< int, NEWRENDERER_MAX_CODE_LIGHTS > m_FreeCodePointLights;			// 0xed80
 	newCodeLight_Point_t m_CodePointLights[NEWRENDERER_MAX_CODE_LIGHTS];					// 0xf188
-	CUtlVectorFixed< newCodeLight_Spot_t *, NEWRENDERER_MAX_CODE_LIGHTS > m_SpotLightLists[3];	// 0x8b588
+	CUtlVectorFixed< newCodeLight_Spot_t *, NEWRENDERER_MAX_CODE_LIGHTS > m_SpotLightList0;	// 0x8b588
+	CUtlVectorFixed< newCodeLight_Spot_t *, NEWRENDERER_MAX_CODE_LIGHTS > m_SpotLightList1;
+	CUtlVectorFixed< newCodeLight_Spot_t *, NEWRENDERER_MAX_CODE_LIGHTS > m_SpotLightList2;
 	CUtlVectorFixed< int, NEWRENDERER_MAX_CODE_LIGHTS > m_FreeCodeSpotLights;			// 0x8c1a0
 	newCodeLight_Spot_t m_CodeSpotLights[NEWRENDERER_MAX_CODE_LIGHTS];					// 0x8c5a8
 	CTextureReference m_ShadowMapRT;			// 0xd7da8 _rt_gbShadowMapRT
@@ -470,22 +507,44 @@ private:
 	CUtlVectorFixed< int, NEWRENDERER_MAX_SHADOW_SLOTS > m_FreeShadowSlotsMedium;	// 0xd7e88
 	CUtlVectorFixed< int, NEWRENDERER_MAX_SHADOW_SLOTS > m_FreeShadowSlotsLow;		// 0xd7f50
 	CUtlVectorFixed< newLightShadowFace_t *, NEWRENDERER_MAX_SHADOW_SLOTS * 3 + 1 > m_ShadowUpdateQueue;	// 0xd8018
-	byte		m_Unknownd8264[0x904];
+	struct UnknownBlock_t
+	{
+		int		m_nData[4];
+		byte	m_Data[0x2f0];
+	};
+	UnknownBlock_t m_Unknownd8264[3];			// 0xd8264
+	bool		m_bUnknownd8b64;
+	bool		m_bUnknownd8b65;
 	int			m_nShadowAtlasWidth;			// 0xd8b68
 	int			m_nShadowAtlasHeight;			// 0xd8b6c
 	byte		m_Unknownd8b70[0x48];
 	float		m_flShadowRadiusLow;			// 0xd8bb8
 	float		m_flShadowRadiusMedium;			// 0xd8bbc
 	float		m_flShadowRadiusHigh;			// 0xd8bc0
-	byte		m_Unknownd8bc4[4];
+	bool		m_bUnknownd8bc4;
 	IMesh		*m_pLightMesh0;					// 0xd8bc8
-	byte		m_Unknownd8bcc[0x20];
+	IMaterial	*m_pPointLightMaterials[4];		// 0xd8bcc __GBLightPoint<n>: [shadowed | textured << 1]
+	IMaterial	*m_pPointLightInsideMaterials[4];	// 0xd8bdc __GBLightPointInside<n>
 	IMesh		*m_pLightMesh1;					// 0xd8bec
-	byte		m_Unknownd8bf0[0x28];
+	IMaterial	*m_pSpotLightMaterials[4];		// 0xd8bf0 __GBLightSpot<n>
+	IMaterial	*m_pSpotLightInsideMaterials[4];	// 0xd8c00 __GBLightSpotInside<n>
+	IMaterial	*m_pDebugModeMaterial;			// 0xd8c10 __GBLightDebugModeMat
+	IMaterial	*m_pFlashlightMaterial;			// 0xd8c14 __GBLightSpot_FlashLight[_Shadowed]
 	IMesh		*m_pLightMesh2;					// 0xd8c18
-	byte		m_Unknownd8c1c[4];
+	IMaterial	*m_pDepthCopyMaterial;			// 0xd8c1c __depthCopy0
 	KeyValues	*m_pLightPresets;				// 0xd8c20
-	byte		m_Unknownd8c24[0x60];
+	byte		m_Unknownd8c24[0x48];
+
+	struct Throttle_t
+	{
+		Throttle_t( float flInterval ) : m_flLastTime( -86400.0f ), m_flInterval( flInterval ) {}
+		float	m_flLastTime;
+		float	m_flInterval;
+	};
+	Throttle_t	m_Throttled8c6c;				// 0xd8c6c
+	int			m_nUnknownd8c74;
+	int			m_nUnknownd8c78;
+	Throttle_t	m_Throttled8c7c;				// 0xd8c7c
 };
 
 extern CNewRenderer g_NewRenderer;

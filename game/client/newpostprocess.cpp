@@ -7,6 +7,10 @@
 #include "cbase.h"
 #include "newpostprocess.h"
 #include "c_newxog.h"
+#include "materialsystem/imaterialsystem.h"
+#include "materialsystem/imaterial.h"
+#include "materialsystem/itexture.h"
+#include "tier2/tier2.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -55,6 +59,29 @@ void CNewPostProcess::PostInit()
 	DevMsg( "CNewPostProcess::PostInit\n" );
 }
 
+void CNewPostProcess::LevelInitPreEntity()
+{
+	Msg( "CNewPostProcess::LevelInitPreEntity\n" );
+
+	CMatRenderContextPtr pRenderContext( materials );
+	if ( pRenderContext )
+	{
+		ResetLevelState();
+		InitEverything();
+		m_bUnknown331 = true;
+		materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
+		materials->BeginRenderTargetAllocation();
+		InitializeCustomRenderTargets( materials );
+		materials->EndRenderTargetAllocation();
+		materials->FinishRenderTargetAllocation();
+		m_bUnknown32c = true;
+	}
+	else
+	{
+		m_bActive = false;
+	}
+}
+
 void CNewPostProcess::LevelInitPostEntity()
 {
 	DevMsg( "CNewPostProcess::LevelInitPostEntity\n" );
@@ -63,6 +90,37 @@ void CNewPostProcess::LevelInitPostEntity()
 void CNewPostProcess::LevelShutdownPreEntity()
 {
 	DevMsg( "CNewPostProcess::LevelShutdownPreEntity\n" );
+}
+
+void CNewPostProcess::LevelShutdownPostEntity()
+{
+	Msg( "CNewPostProcess::LevelShutdownPostEntity\n" );
+	ShutdownCustomRenderTargets();
+
+	CMatRenderContextPtr pRenderContext( materials );
+	if ( pRenderContext )
+	{
+		pRenderContext->DestroyStaticMesh( m_pMeshes49c[0] );
+		pRenderContext->DestroyStaticMesh( m_pMeshes49c[1] );
+		pRenderContext->DestroyStaticMesh( m_pMeshes49c[2] );
+		pRenderContext->DestroyStaticMesh( m_pMeshes49c[3] );
+		pRenderContext->DestroyStaticMesh( m_pMesh6d8 );
+		m_pMeshes49c[0] = NULL;
+		m_pMeshes49c[1] = NULL;
+		m_pMeshes49c[2] = NULL;
+		m_pMeshes49c[3] = NULL;
+		m_pMesh6d8 = NULL;
+	}
+	m_bUnknown32c = false;
+	m_bUnknown32d = false;
+	m_bUnknown32e = false;
+	m_bUnknown330 = false;
+	m_bActive = false;
+	m_bUnknown331 = false;
+	m_flUnknown334 = 1.0f;
+	m_flUnknown338 = 1.0f;
+	m_pXogGlobal = NULL;
+	m_pXogSkyOnly = NULL;
 }
 
 void CNewPostProcess::Shutdown()
@@ -91,6 +149,53 @@ static void np_xog_debug_show_all( const CCommand &args )
 	}
 
 	Msg( "\n >>>>>>>>>>>>>>>>>>>>>>>> Select Desired XogEntity with np_xog_override for Editing <<<<<<<<<<<<<<<<<<<<<<<<<<<< \n\n" );
+}
+
+CNewPostProcess::~CNewPostProcess()
+{
+}
+
+void CNewPostProcess::ResetLevelState()
+{
+	m_bUnknown32c = false;
+	m_bUnknown32d = false;
+	m_bUnknown32e = false;
+	m_bActive = np_active.GetInt() > 0;
+	m_bUnknown330 = false;
+	m_bUnknown331 = false;
+	for ( int i = 0; i < 4; i++ )
+	{
+		m_pGRMaterials[i] = NULL;
+		m_pGRMaterials[i + 1] = NULL;
+		m_pGRMaterials[i + 2] = NULL;
+	}
+	m_pGRDiskMaterial = NULL;
+	m_pMaterial480 = NULL;
+	m_pMaterial484 = NULL;
+	m_pMaterial488 = NULL;
+	m_pMeshes49c[0] = NULL;
+	m_pMeshes49c[1] = NULL;
+	m_pMeshes49c[2] = NULL;
+	m_pMeshes49c[3] = NULL;
+	m_pMesh6d8 = NULL;
+	m_flUnknown334 = 1.0f;
+	m_flUnknown338 = 1.0f;
+	for ( int i = 0; i < 2; i++ )
+	{
+		for ( int j = 0; j < 5; j++ )
+		{
+			m_pMaterials6b0[i][j] = NULL;
+		}
+	}
+	m_pMaterials704[0] = NULL;
+	m_pMaterials704[1] = NULL;
+	m_pMaterials704[2] = NULL;
+	m_pMaterials704[3] = NULL;
+	m_nUnknown6e0[0] = ( 4 - np_xbowscope_quality.GetInt() > 0 ) ? (int)powf( 2.0f, (float)( 4 - np_xbowscope_quality.GetInt() ) ) : 1;
+	m_nUnknown6e0[1] = 0;
+	m_nUnknown6e0[2] = 0;
+	m_pXogGlobal = NULL;
+	m_pXogSkyOnly = NULL;
 }
 
 void CNewPostProcess::ResetState()
@@ -210,4 +315,327 @@ void CNewPostProcess::AddGodRaysSpot( newGodRaysSpot_t *pRays )
 		return;
 	}
 	m_GodRaysSpot.AddToTail( pRays );
+}
+
+CNewPostProcess::CNewPostProcess() : CAutoGameSystem( NULL ), m_flUnknown3e0( -1.0f )
+{
+	m_bUnknown32c = false;
+	m_bUnknown32d = false;
+	m_bUnknown32e = false;
+	m_bActive = false;
+	m_bUnknown330 = false;
+	m_bUnknown331 = false;
+	for ( int i = 0; i < 4; i++ )
+	{
+		m_pGRMaterials[i] = NULL;
+		m_pGRMaterials[i + 1] = NULL;
+		m_pGRMaterials[i + 2] = NULL;
+	}
+	m_pGRDiskMaterial = NULL;
+	m_pMaterial480 = NULL;
+	m_pMaterial484 = NULL;
+	m_pMaterial488 = NULL;
+	m_pMeshes49c[0] = NULL;
+	m_pMeshes49c[1] = NULL;
+	m_pMeshes49c[2] = NULL;
+	m_pMeshes49c[3] = NULL;
+	m_flUnknown334 = 1.0f;
+	m_flUnknown338 = 1.0f;
+	memset( m_nUnknown4b0, 0, sizeof( m_nUnknown4b0 ) );
+	for ( int i = 0; i < 2; i++ )
+	{
+		for ( int j = 0; j < 5; j++ )
+		{
+			m_pMaterials6b0[i][j] = NULL;
+		}
+	}
+	m_bUnknown4ac = false;
+	m_pMaterials704[0] = NULL;
+	m_pMaterials704[1] = NULL;
+	m_pMaterials704[2] = NULL;
+	m_pMaterials704[3] = NULL;
+	m_nUnknown6e0[0] = 0;
+	m_nUnknown6e0[1] = 0;
+	m_nUnknown6e0[2] = 0;
+	m_pXogGlobal = NULL;
+	m_pXogSkyOnly = NULL;
+}
+
+static char s_szGRMask[4][32] = { "__grmask0", "__grmask1", "__grmask2", "__grmask3" };
+static char s_szGRBlur[4][32] = { "__grblur0", "__grblur1", "__grblur2", "__grblur3" };
+static char s_szGRFinal[4][32] = { "__grfinal0", "__grfinal1", "__grfinal2", "__grfinal3" };
+static char s_szGBXog[13][32] = { "__gbxog0", "__gbxog1", "__gbxog2", "__gbxog3", "__gbxog4",
+	"__gbxog0_Grad1D", "__gbxog1_Grad1D", "__gbxog2_Grad1D", "__gbxog3_Grad1D",
+	"__gbxog0_Grad2D", "__gbxog1_Grad2D", "__gbxog2_Grad2D", "__gbxog3_Grad2D" };
+static char s_szGBXogBlend[13][32] = { "__m_gbxog0", "__m_gbxog1", "__m_gbxog2", "__m_gbxog3", "__m_gbxog4",
+	"__m_gbxog0_Grad1D", "__m_gbxog1_Grad1D", "__m_gbxog2_Grad1D", "__m_gbxog3_Grad1D",
+	"__m_gbxog0_Grad2D", "__m_gbxog1_Grad2D", "__m_gbxog2_Grad2D", "__m_gbxog3_Grad2D" };
+
+void CNewPostProcess::InitializeCustomRenderTargets( IMaterialSystem *pMaterialSystem )
+{
+	Msg( "NewPostProcess: InitializeCusRT Called \n" );
+	if ( !m_bActive || !m_bUnknown331 )
+		return;
+
+	if ( m_bUnknown32d )
+	{
+		Error( "NewPostProcess: Already Initialized? \n" );
+		return;
+	}
+
+	for ( int i = 0; i < 4; i++ )
+	{
+		if ( i == 0 )
+		{
+			KeyValues *pKeyValues = new KeyValues( "grmask" );
+			m_pGRMaterials[0] = g_pMaterialSystem->FindProceduralMaterial( s_szGRMask[0], TEXTURE_GROUP_OTHER, pKeyValues );
+			m_pGRMaterials[0]->IncrementReferenceCount();
+
+			pKeyValues = new KeyValues( "grblur" );
+			m_pGRMaterials[1] = g_pMaterialSystem->FindProceduralMaterial( s_szGRBlur[0], TEXTURE_GROUP_OTHER, pKeyValues );
+			m_pGRMaterials[1]->IncrementReferenceCount();
+		}
+
+		KeyValues *pKeyValues = new KeyValues( "grfinal" );
+		pKeyValues->SetInt( "$LightType", i );
+		m_pGRMaterials[2 + i] = g_pMaterialSystem->FindProceduralMaterial( s_szGRFinal[i], TEXTURE_GROUP_OTHER, pKeyValues );
+		m_pGRMaterials[2 + i]->IncrementReferenceCount();
+	}
+
+	KeyValues *pKeyValues = new KeyValues( "grdisk" );
+	m_pGRDiskMaterial = g_pMaterialSystem->FindProceduralMaterial( "__grDisk0", TEXTURE_GROUP_OTHER, pKeyValues );
+	m_pGRDiskMaterial->IncrementReferenceCount();
+
+	pKeyValues = new KeyValues( "fpsindicator" );
+	m_pMaterial480 = g_pMaterialSystem->FindProceduralMaterial( "__fpsindicator", TEXTURE_GROUP_OTHER, pKeyValues );
+	m_pMaterial480->IncrementReferenceCount();
+
+	pKeyValues = new KeyValues( "copyshader" );
+	m_pMaterial484 = g_pMaterialSystem->FindProceduralMaterial( "__copyshader_Simple", TEXTURE_GROUP_OTHER, pKeyValues );
+	m_pMaterial484->IncrementReferenceCount();
+
+	pKeyValues = new KeyValues( "copyshader" );
+	m_pMaterial488 = g_pMaterialSystem->FindProceduralMaterial( "__copyshader_AlphaTest001", TEXTURE_GROUP_OTHER, pKeyValues );
+	pKeyValues->SetInt( "$ALPHA_TEST", 2 );
+	pKeyValues->SetInt( "$COPY_ALPHA", 1 );
+	m_pMaterial488->IncrementReferenceCount();
+
+	for ( int i = 0; i < 2; i++ )
+	{
+		if ( i == 0 )
+		{
+			for ( int j = 0; j < 5; j++ )
+			{
+				pKeyValues = new KeyValues( "gbxog" );
+				pKeyValues->SetInt( "$XOG_TYPE", j );
+				pKeyValues->SetInt( "$XOG_BLEND_TYPE", 0 );
+				m_pMaterials6b0[0][j] = g_pMaterialSystem->FindProceduralMaterial( s_szGBXog[j], TEXTURE_GROUP_OTHER, pKeyValues );
+				m_pMaterials6b0[i][j]->IncrementReferenceCount();
+			}
+		}
+		else
+		{
+			for ( int j = 0; j < 5; j++ )
+			{
+				pKeyValues = new KeyValues( "gbxog" );
+				pKeyValues->SetInt( "$XOG_TYPE", j );
+				pKeyValues->SetInt( "$XOG_BLEND_TYPE", 1 );
+				m_pMaterials6b0[1][j] = g_pMaterialSystem->FindProceduralMaterial( s_szGBXogBlend[j], TEXTURE_GROUP_OTHER, pKeyValues );
+				m_pMaterials6b0[i][j]->IncrementReferenceCount();
+			}
+		}
+	}
+
+	bool bOK = true;
+	m_Texture490.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_lsMask", 1, 1, RT_SIZE_FULL_FRAME_BUFFER, IMAGE_FORMAT_R16F, MATERIAL_RT_DEPTH_NONE,
+		TEXTUREFLAGS_TRILINEAR | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT, CREATERENDERTARGETFLAGS_NOEDRAM ) );
+	if ( !m_Texture490.IsValid() )
+	{
+		Msg( "Cant Initiate lsMask \n" );
+		bOK = false;
+	}
+	m_Textures494[0].Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_lsBlur0", 1, 1, RT_SIZE_FULL_FRAME_BUFFER, IMAGE_FORMAT_R16F, MATERIAL_RT_DEPTH_NONE,
+		TEXTUREFLAGS_TRILINEAR | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT, CREATERENDERTARGETFLAGS_NOEDRAM ) );
+	if ( !m_Textures494[0].IsValid() )
+	{
+		Msg( "Cant Initiate lsBlur 0 \n" );
+		bOK = false;
+	}
+	m_Textures494[1].Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_lsBlur1", 1, 1, RT_SIZE_FULL_FRAME_BUFFER, IMAGE_FORMAT_R16F, MATERIAL_RT_DEPTH_NONE,
+		TEXTUREFLAGS_TRILINEAR | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT, CREATERENDERTARGETFLAGS_NOEDRAM ) );
+	if ( !m_Textures494[1].IsValid() )
+	{
+		Msg( "Cant Initiate lsBlur 1 \n" );
+		bOK = false;
+	}
+	m_Texture48c.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_lsScene", 1, 1, RT_SIZE_FULL_FRAME_BUFFER, IMAGE_FORMAT_RGB888, MATERIAL_RT_DEPTH_NONE,
+		TEXTUREFLAGS_TRILINEAR | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT, CREATERENDERTARGETFLAGS_NOEDRAM ) );
+	if ( !m_Texture48c.IsValid() )
+	{
+		Msg( "Cant Initiate lsBlur \n" );
+		bOK = false;
+	}
+	m_Texture6dc.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_gbXog", 1, 1, RT_SIZE_FULL_FRAME_BUFFER, IMAGE_FORMAT_RGBA8888, MATERIAL_RT_DEPTH_NONE,
+		TEXTUREFLAGS_TRILINEAR | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT, CREATERENDERTARGETFLAGS_NOEDRAM ) );
+	if ( !m_Texture6dc.IsValid() )
+	{
+		Msg( "Cant Initiate Xog RT \n" );
+		bOK = false;
+	}
+
+	int nWidth = 0, nHeight = 0;
+	pMaterialSystem->GetBackBufferDimensions( nWidth, nHeight );
+	m_nUnknown6e0[1] = nWidth / m_nUnknown6e0[0];
+	m_nUnknown6e0[2] = nHeight / m_nUnknown6e0[0];
+
+	m_Texture6ec.Init( "dev/XbowNewRGB", TEXTURE_GROUP_CLIENT_EFFECTS, true );
+	if ( !m_Texture6ec.IsValid() )
+	{
+		Msg( "Cant Initiate TexScopeRGB \n" );
+		bOK = false;
+	}
+	m_Texture6f0.Init( "dev/XbowNew_scope_normal", TEXTURE_GROUP_CLIENT_EFFECTS, true );
+	if ( !m_Texture6f0.IsValid() )
+	{
+		Msg( "Cant Initiate TexScopeDistortTex \n" );
+		bOK = false;
+	}
+	m_Texture6f4.Init( "dev/XbowNewStencil", TEXTURE_GROUP_CLIENT_EFFECTS, true );
+	if ( !m_Texture6f4.IsValid() )
+	{
+		Msg( "Cant Initiate TexScopeStencil \n" );
+		bOK = false;
+	}
+	m_Texture6f8.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_xbow_scene_small", m_nUnknown6e0[1], m_nUnknown6e0[2], RT_SIZE_NO_CHANGE, IMAGE_FORMAT_RGBA8888, MATERIAL_RT_DEPTH_NONE,
+		TEXTUREFLAGS_TRILINEAR | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT, CREATERENDERTARGETFLAGS_NOEDRAM ) );
+	if ( !m_Texture6f8.IsValid() )
+	{
+		Msg( "Cant Initiate _rt_xbow_scene_small \n" );
+		bOK = false;
+	}
+	m_Texture6fc.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_xbow_scene_blurX", m_nUnknown6e0[1], m_nUnknown6e0[2], RT_SIZE_NO_CHANGE, IMAGE_FORMAT_RGBA8888, MATERIAL_RT_DEPTH_NONE,
+		TEXTUREFLAGS_TRILINEAR | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT, CREATERENDERTARGETFLAGS_NOEDRAM ) );
+	if ( !m_Texture6fc.IsValid() )
+	{
+		Msg( "Cant Initiate _rt_xbow_scene_blurX \n" );
+		bOK = false;
+	}
+	m_Texture700.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_xbow_scene_blurY", m_nUnknown6e0[1], m_nUnknown6e0[2], RT_SIZE_NO_CHANGE, IMAGE_FORMAT_RGBA8888, MATERIAL_RT_DEPTH_NONE,
+		TEXTUREFLAGS_TRILINEAR | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT, CREATERENDERTARGETFLAGS_NOEDRAM ) );
+	if ( !m_Texture700.IsValid() )
+	{
+		Msg( "Cant Initiate _rt_xbow_scene_blurY \n" );
+		bOK = false;
+	}
+
+	pKeyValues = new KeyValues( "Downsample" );
+	m_pMaterials704[0] = g_pMaterialSystem->FindProceduralMaterial( "__Downsample_Scope", TEXTURE_GROUP_OTHER, pKeyValues );
+	pKeyValues->SetInt( "$NEW_VER", 1 );
+	m_pMaterials704[0]->IncrementReferenceCount();
+
+	pKeyValues = new KeyValues( "xbownewscope_gather" );
+	m_pMaterials704[1] = g_pMaterialSystem->FindProceduralMaterial( "__xbownewscope_gather", TEXTURE_GROUP_OTHER, pKeyValues );
+	m_pMaterials704[1]->IncrementReferenceCount();
+
+	m_pMaterials704[2] = materials->FindMaterial( "dev/blurfilterx_scope", TEXTURE_GROUP_OTHER, true );
+	m_pMaterials704[2]->IncrementReferenceCount();
+	m_pMaterials704[3] = materials->FindMaterial( "dev/blurfiltery_scope", TEXTURE_GROUP_OTHER, true );
+	m_pMaterials704[3]->IncrementReferenceCount();
+
+	m_bUnknown32d = bOK;
+	m_bUnknown330 = bOK;
+}
+
+void CNewPostProcess::ShutdownCustomRenderTargets()
+{
+	Msg( "NewPostProcess: ShutdownCustomRenderTargets Called \n" );
+	if ( !m_bUnknown331 )
+	{
+		Msg( "NewPostProcess: ShutdownCustomRenderTargets Called OUTSIDE of SCENE ??? \n" );
+		return;
+	}
+
+	if ( !m_bUnknown32d )
+		return;
+
+	for ( int i = 0; i < 4; i++ )
+	{
+		if ( i == 0 )
+		{
+			m_pGRMaterials[0]->DecrementReferenceCount();
+			m_pGRMaterials[0] = NULL;
+			m_pGRMaterials[1]->DecrementReferenceCount();
+			m_pGRMaterials[1] = NULL;
+		}
+	}
+	for ( int i = 0; i < 4; i++ )
+	{
+		m_pGRMaterials[2 + i]->DecrementReferenceCount();
+		m_pGRMaterials[2 + i] = NULL;
+	}
+	m_pGRDiskMaterial->DecrementReferenceCount();
+	m_pGRDiskMaterial = NULL;
+	if ( m_pMaterial480 )
+	{
+		m_pMaterial480->DecrementReferenceCount();
+		m_pMaterial480 = NULL;
+	}
+	if ( m_pMaterial484 )
+	{
+		m_pMaterial484->DecrementReferenceCount();
+		m_pMaterial484 = NULL;
+	}
+	if ( m_pMaterial488 )
+	{
+		m_pMaterial488->DecrementReferenceCount();
+		m_pMaterial488->DeleteIfUnreferenced();
+		m_pMaterial488 = NULL;
+	}
+	m_Texture490.Shutdown( false );
+	m_Textures494[0].Shutdown( false );
+	m_Textures494[1].Shutdown( false );
+	m_Texture48c.Shutdown( false );
+	for ( int i = 0; i < 2; i++ )
+	{
+		for ( int j = 0; j < 5; j++ )
+		{
+			if ( m_pMaterials6b0[i][j] )
+			{
+				m_pMaterials6b0[i][j]->DecrementReferenceCount();
+				m_pMaterials6b0[i][j] = NULL;
+			}
+		}
+	}
+	m_Texture6dc.Shutdown( false );
+	m_Texture6ec.Shutdown( false );
+	m_Texture6f0.Shutdown( false );
+	m_Texture6f4.Shutdown( false );
+	m_Texture6f8.Shutdown( false );
+	m_Texture6fc.Shutdown( false );
+	m_Texture700.Shutdown( false );
+	if ( m_pMaterials704[0] )
+	{
+		m_pMaterials704[0]->DecrementReferenceCount();
+		m_pMaterials704[0]->DeleteIfUnreferenced();
+		m_pMaterials704[0] = NULL;
+	}
+	if ( m_pMaterials704[1] )
+	{
+		m_pMaterials704[1]->DecrementReferenceCount();
+		m_pMaterials704[1] = NULL;
+	}
+	if ( m_pMaterials704[2] )
+	{
+		m_pMaterials704[2]->DecrementReferenceCount();
+		m_pMaterials704[2]->DeleteIfUnreferenced();
+		m_pMaterials704[2] = NULL;
+	}
+	if ( m_pMaterials704[3] )
+	{
+		m_pMaterials704[3]->DecrementReferenceCount();
+		m_pMaterials704[3]->DeleteIfUnreferenced();
+		m_pMaterials704[3] = NULL;
+	}
+	m_bUnknown32d = false;
+	m_bUnknown330 = false;
 }

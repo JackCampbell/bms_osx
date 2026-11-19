@@ -12,7 +12,11 @@
 
 #include "igamesystem.h"
 #include "tier1/utlvector.h"
+#include "materialsystem/MaterialSystemUtil.h"
 
+class IMaterial;
+class IMaterialSystem;
+class IMesh;
 class C_Lensflare;
 class C_NewXogGlobal;
 class C_NewXogVolume;
@@ -50,6 +54,10 @@ public:
 	void AddXogVolume( C_NewXogVolume *pXog );
 
 	void ResetState();
+	void ResetLevelState();
+	void InitEverything();
+	void InitializeCustomRenderTargets( IMaterialSystem *pMaterialSystem );
+	void ShutdownCustomRenderTargets();
 	void RemoveXogVolume( C_NewXogVolume *pXog );
 
 	CUtlVectorFixedGrowable< newGodRaysDir_t *, 4 > m_GodRaysDir;		// 0xc
@@ -67,6 +75,32 @@ public:
 	bool		m_bUnknown331;
 	float		m_flUnknown334;
 	float		m_flUnknown338;
+	byte		m_Unknown33c[0xa4];
+	float		m_flUnknown3e0;				// 0x3e0
+	byte		m_Unknown3e4[0x80];
+	IMaterial	*m_pGRMaterials[6];			// 0x464 [0] grmask, [1] grblur, [2..5] grfinal with $LightType 0..3
+	IMaterial	*m_pGRDiskMaterial;			// 0x47c __grDisk0
+	IMaterial	*m_pMaterial480;
+	IMaterial	*m_pMaterial484;
+	IMaterial	*m_pMaterial488;
+	CTextureReference m_Texture48c;
+	CTextureReference m_Texture490;
+	CTextureReference m_Textures494[2];
+	IMesh		*m_pMeshes49c[4];
+	bool		m_bUnknown4ac;
+	int			m_nUnknown4b0[0x80];		// 0x4b0
+	IMaterial	*m_pMaterials6b0[2][5];		// 0x6b0
+	IMesh		*m_pMesh6d8;
+	CTextureReference m_Texture6dc;
+	int			m_nUnknown6e0[3];
+	CTextureReference m_Texture6ec;
+	CTextureReference m_Texture6f0;
+	CTextureReference m_Texture6f4;
+	CTextureReference m_Texture6f8;
+	CTextureReference m_Texture6fc;
+	CTextureReference m_Texture700;
+	IMaterial	*m_pMaterials704[4];		// 0x704
+	Vector		m_vecUnknown714;			// 0x714 xog volumes are sorted by distance from it
 };
 
 extern CNewPostProcess g_NewPostProcess;

@@ -9,6 +9,10 @@
 #include "newrenderer.h"
 #include "materialsystem/imaterialsystem.h"
 #include "materialsystem/imaterialsystemhardwareconfig.h"
+#include "materialsystem/imaterial.h"
+#include "materialsystem/itexture.h"
+#include "bitmap/imageformat.h"
+#include "tier2/tier2.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -205,6 +209,11 @@ static int ShadowFaceUpdateCountCompare( newLightShadowFace_t * const *ppA, newL
 	return ( (*ppA)->m_nUpdateCount > (*ppB)->m_nUpdateCount ) ? -1 : 1;
 }
 
+CNewRenderer::~CNewRenderer()
+{
+	m_bUnknown416 = false;
+}
+
 bool CNewRenderer::Init()
 {
 	DevMsg( "CNewRenderer::Init\n" );
@@ -221,26 +230,27 @@ void CNewRenderer::LevelInitPreEntity()
 	DevMsg( "CNewRenderer::LevelInitPreEntity\n" );
 
 	CMatRenderContextPtr pRenderContext( materials );
-	if ( !pRenderContext )
+	if ( pRenderContext )
+	{
+		SetupRendererCaps();
+		if ( m_bUnknown40c )
+			SetupDeferredLighting();
+		if ( !m_bUnknown40a )
+			SetupShadowAtlas();
+
+		m_bUnknown416 = true;
+		materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
+		materials->BeginRenderTargetAllocation();
+		InitCustomRenderTargets( materials );
+		InitShadowRenderTargets( materials );
+		materials->EndRenderTargetAllocation();
+		materials->FinishRenderTargetAllocation();
+		m_bUnknown408 = true;
+	}
+	else
 	{
 		m_bUnknown40c = false;
-		return;
 	}
-
-	SetupRendererCaps();
-	if ( m_bUnknown40c )
-		SetupDeferredLighting();
-	if ( !m_bUnknown40a )
-		SetupShadowAtlas();
-
-	m_bUnknown416 = true;
-	materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
-	materials->BeginRenderTargetAllocation();
-	InitGBufferRenderTargets( materials );
-	InitShadowRenderTargets( materials );
-	materials->EndRenderTargetAllocation();
-	materials->FinishRenderTargetAllocation();
-	m_bUnknown408 = true;
 }
 
 void CNewRenderer::LevelInitPostEntity()
@@ -287,19 +297,19 @@ void CNewRenderer::ResetLightLists()
 	m_ShadowUpdateQueue.RemoveAll();
 	for ( int i = 0; i < 4; i++ )
 	{
-		m_VisiblePointLights[0][i].RemoveAll();
-		m_VisibleSpotLights[0][i].RemoveAll();
-		m_VisiblePointLights[1][i].RemoveAll();
-		m_VisibleSpotLights[1][i].RemoveAll();
+		m_VisiblePointLights0[i].RemoveAll();
+		m_VisibleSpotLights0[i].RemoveAll();
+		m_VisiblePointLights1[i].RemoveAll();
+		m_VisibleSpotLights1[i].RemoveAll();
 	}
 	m_PointLights.RemoveAll();
 	m_SpotLights.RemoveAll();
-	m_PointLightLists[0].RemoveAll();
-	m_SpotLightLists[0].RemoveAll();
-	m_PointLightLists[1].RemoveAll();
-	m_SpotLightLists[1].RemoveAll();
-	m_PointLightLists[2].RemoveAll();
-	m_SpotLightLists[2].RemoveAll();
+	m_PointLightList0.RemoveAll();
+	m_SpotLightList0.RemoveAll();
+	m_PointLightList1.RemoveAll();
+	m_SpotLightList1.RemoveAll();
+	m_PointLightList2.RemoveAll();
+	m_SpotLightList2.RemoveAll();
 	m_FreeCodePointLights.RemoveAll();
 	m_FreeCodeSpotLights.RemoveAll();
 	m_FreeShadowSlotsHigh.RemoveAll();
@@ -338,6 +348,575 @@ static QAngle GetCubeFaceAngles( int nFace )
 	case 5:
 		return QAngle( 90.0f, 0.0f, 0.0f );
 	}
+}
+
+CNewRenderer::CNewRenderer() : CAutoGameSystem( NULL ),
+	m_bUnknown424( false ), m_bUnknown425( false ), m_bUnknown426( false ), m_bUnknown427( false ),
+	m_Throttled8c6c( 0.0625f ), m_nUnknownd8c74( 0 ), m_nUnknownd8c78( 0 ), m_Throttled8c7c( 0.25f )
+{
+	m_pLightPresets = NULL;
+	m_bUnknown409 = false;
+	m_bUnknown408 = false;
+	m_bUnknown40a = false;
+	m_bLightMeshesReady = false;
+	m_bUnknown40c = false;
+	m_bShadowRenderTargetsReady = false;
+	m_bShadowsEnabled = false;
+	m_bUnknown416 = false;
+	m_nGBufferQuality = 0;
+	m_nUnknown41c = 0;
+	m_nUnknown420 = 0;
+	m_bProceduralLights = false;
+	m_nProceduralLightQuality = INT_MAX;
+	m_bUnknown424 = false;
+	m_nSecondaryGBufferQuality = 0;
+	m_nUnknown42c = 0;
+	m_nUnknown430 = 0;
+	memset( &m_GBufferState, 0, sizeof( m_GBufferState ) );
+	for ( int i = 0; i < 3; i++ )
+	{
+		m_Unknownd8264[i].m_nData[0] = 0;
+		m_Unknownd8264[i].m_nData[1] = 0;
+		m_Unknownd8264[i].m_nData[2] = 0;
+		m_Unknownd8264[i].m_nData[3] = 0;
+	}
+	m_pLightMesh0 = NULL;
+	m_pLightMesh1 = NULL;
+	for ( int i = 0; i < 4; i++ )
+	{
+		m_pPointLightMaterials[i] = NULL;
+		m_pSpotLightMaterials[i] = NULL;
+	}
+	m_pLightMesh2 = NULL;
+	m_pDepthCopyMaterial = NULL;
+	m_bUnknownd8bc4 = true;
+	m_bUnknownd8b64 = false;
+	m_bUnknownd8b65 = false;
+}
+
+static char s_szGBLightPoint[5][32] = { "__GBLightPoint0", "__GBLightPoint1", "__GBLightPoint2", "__GBLightPoint3", "__GBLightPoint4" };
+static char s_szGBLightPointInside[5][32] = { "__GBLightPointInside0", "__GBLightPointInside1", "__GBLightPointInside2", "__GBLightPointInside3", "__GBLightPointInside4" };
+static char s_szGBLightSpot[5][32] = { "__GBLightSpot0", "__GBLightSpot1", "__GBLightSpot2", "__GBLightSpot3", "__GBLightSpot4" };
+static char s_szGBLightSpotInside[5][32] = { "__GBLightSpotInside0", "__GBLightSpotInside1", "__GBLightSpotInside2", "__GBLightSpotInside3", "__GBLightSpotInside4" };
+
+static const char *FormatSupportString( ImageFormat fmt, ImageFormat expected )
+{
+	return ( fmt == expected ) ? "OK" : ImageLoader::ImageFormatInfo( fmt ).m_pName;
+}
+
+void CNewRenderer::PrintInfo()
+{
+	Warning( "\n\n ************ Checking HardWare Support For Texture Formats ************* \n" );
+	IMaterialSystem *pMaterialSystem = materials;
+	ImageFormat fmtCSMLow = pMaterialSystem->GetCSMDepthTextureFormat_Low();
+	ImageFormat fmtCSMHigh = pMaterialSystem->GetCSMDepthTextureFormat_High();
+	ImageFormat fmtShadowLow = pMaterialSystem->GetDefShadow_DepthTextureFormat_Low();
+	ImageFormat fmtShadowHigh = pMaterialSystem->GetDefShadow_DepthTextureFormat_High();
+	ImageFormat fmtRT16 = pMaterialSystem->GetGbuffer_DepthRT_16();
+	ImageFormat fmtRT32 = pMaterialSystem->GetGbuffer_DepthRT_32();
+	ImageFormat fmtN32 = pMaterialSystem->GetGbuffer_Normal_32();
+	ImageFormat fmtN64 = pMaterialSystem->GetGbuffer_Normal_64();
+	ImageFormat fmtWRGB = pMaterialSystem->GetGbuffer_Warp_RGB();
+	ImageFormat fmtWARGB = pMaterialSystem->GetGbuffer_Warp_ARGB();
+	ImageFormat fmtD8 = pMaterialSystem->GetGbuffer_Diff_RGB8();
+	ImageFormat fmtD10 = pMaterialSystem->GetGbuffer_Diff_RGB10();
+	ImageFormat fmtD16 = pMaterialSystem->GetGbuffer_Diff_RGB16();
+	Warning( "Depth Low: %s \n", FormatSupportString( fmtCSMLow, IMAGE_FORMAT_D16_SHADOW ) );
+	Warning( "Depth High: %s \n", FormatSupportString( fmtCSMHigh, IMAGE_FORMAT_D32_SHADOW ) );
+	Warning( "Depth Low: %s \n", FormatSupportString( fmtShadowLow, IMAGE_FORMAT_D16_SHADOW ) );
+	Warning( "Depth High: %s \n", FormatSupportString( fmtShadowHigh, IMAGE_FORMAT_D32_SHADOW ) );
+	Warning( "DepthRT 16: %s \n", FormatSupportString( fmtRT16, IMAGE_FORMAT_R16F ) );
+	Warning( "DepthRT 32: %s \n", FormatSupportString( fmtRT32, IMAGE_FORMAT_R32F ) );
+	Warning( "Normal 32: %s \n", FormatSupportString( fmtN32, IMAGE_FORMAT_G16R16F ) );
+	Warning( "Normal 64: %s \n", FormatSupportString( fmtN64, IMAGE_FORMAT_RGBA16161616F ) );
+	Warning( "warpRGB : %s \n", FormatSupportString( fmtWRGB, IMAGE_FORMAT_RGB888 ) );
+	Warning( "warpRGBA : %s \n", FormatSupportString( fmtWARGB, IMAGE_FORMAT_RGBA8888 ) );
+	Warning( "DiffRGB8 : %s \n", FormatSupportString( fmtD8, IMAGE_FORMAT_RGB888 ) );
+	Warning( "DiffRGB10 : %s \n", FormatSupportString( fmtD10, IMAGE_FORMAT_A2R10G10B10 ) );
+	Warning( "DiffRGB16 : %s \n", FormatSupportString( fmtD16, IMAGE_FORMAT_RGBA16161616F ) );
+	Warning( "\n ************ ************ FORMATS ALLOCATED ************* ************* \n\n" );
+
+	if ( !m_bUnknown409 )
+	{
+		Warning( "Render Targets NOT INITIALIZED" );
+	}
+	else
+	{
+		Warning( "Depth: %s \n", ImageLoader::ImageFormatInfo( m_GBufDepth->GetImageFormat() ).m_pName );
+		Warning( "Depth RT: %s \n", ImageLoader::ImageFormatInfo( m_GBufDepthRT->GetImageFormat() ).m_pName );
+		Warning( "Normal RT: %s \n", ImageLoader::ImageFormatInfo( m_GBufNormal->GetImageFormat() ).m_pName );
+		Warning( "Warp RT: %s \n", m_GBufWarp.IsValid() ? ImageLoader::ImageFormatInfo( m_GBufWarp->GetImageFormat() ).m_pName : "NULL" );
+		Warning( "Diff RT: %s \n", ImageLoader::ImageFormatInfo( m_GBufLightDiff->GetImageFormat() ).m_pName );
+		Warning( "Spec RT: %s \n", m_GBufLightSpec.IsValid() ? ImageLoader::ImageFormatInfo( m_GBufLightSpec->GetImageFormat() ).m_pName : "NULL" );
+		Warning( "Rim RT: %s \n", m_GBufLightSpec.IsValid() ? ImageLoader::ImageFormatInfo( m_GBufLightRim->GetImageFormat() ).m_pName : "NULL" );
+		Warning( "ShadowMap: %s \n", m_ShadowMap.IsValid() ? ImageLoader::ImageFormatInfo( m_ShadowMap->GetImageFormat() ).m_pName : "NULL" );
+	}
+
+	Warning( "\n\n ************ ************ Quality Settings ************* ************* \n\n" );
+	Warning( "Light Active: %d - %d \n", m_bUnknown40c, nr_lights_active.GetInt() );
+	Warning( "Light Quality Settings: %d - %d %d %d \n", nr_lights_quality.GetInt(), m_nGBufferQuality, m_nUnknown41c, m_nUnknown420 );
+	Warning( "Light Quality Settings Secondary: %d - %d %d %d \n", nr_gbuffer_for_secondary_cams_quality.GetInt(), m_nSecondaryGBufferQuality, m_nUnknown42c, m_nUnknown430 );
+	Warning( "Shadows Active: %d - %d \n", m_bShadowsEnabled, nr_shadow_active.GetInt() );
+	Warning( "Shadows Quality Settings: %d %d %d \n", nr_shadow_quality.GetInt(), nr_shadow_res.GetInt(), nr_shadow_filter_quality.GetInt() );
+	Warning( "\n ************ *************************************** ************* \n" );
+}
+
+void CNewRenderer::InitCustomRenderTargets( IMaterialSystem *pMaterialSystem )
+{
+	DevMsg( "NewRenderer: InitCustomRenderTargets Called" );
+	if ( !m_bUnknown416 )
+		return;
+	if ( !m_bUnknown40c )
+		return;
+
+	for ( int i = 0; i < 4; i++ )
+	{
+		if ( i > 0 && !m_bShadowsEnabled )
+			break;
+
+		KeyValues *pKeyValues = new KeyValues( "GBLight" );
+		pKeyValues->SetInt( "$LightType", 0 );
+		pKeyValues->SetInt( "$ShadowType", ( i == 1 || i == 3 ) );
+		pKeyValues->SetInt( "$TexLight", ( i == 2 || i == 3 ) );
+		pKeyValues->SetString( "$WarpAtlas", "models/effects/lightwarp_atlas" );
+		pKeyValues->SetString( "$NOISE", "dev/poisonnoise" );
+		pKeyValues->SetString( "$INSIDE_TYPE", "0" );
+		m_pPointLightMaterials[i] = g_pMaterialSystem->FindProceduralMaterial( s_szGBLightPoint[i], TEXTURE_GROUP_OTHER, pKeyValues );
+		m_pPointLightMaterials[i]->IncrementReferenceCount();
+
+		pKeyValues = new KeyValues( "GBLight" );
+		pKeyValues->SetInt( "$LightType", 0 );
+		pKeyValues->SetInt( "$ShadowType", ( i == 1 || i == 3 ) );
+		pKeyValues->SetInt( "$TexLight", ( i == 2 || i == 3 ) );
+		pKeyValues->SetString( "$WarpAtlas", "models/effects/lightwarp_atlas" );
+		pKeyValues->SetString( "$NOISE", "dev/poisonnoise" );
+		pKeyValues->SetString( "$INSIDE_TYPE", "1" );
+		m_pPointLightInsideMaterials[i] = g_pMaterialSystem->FindProceduralMaterial( s_szGBLightPointInside[i], TEXTURE_GROUP_OTHER, pKeyValues );
+		m_pPointLightInsideMaterials[i]->IncrementReferenceCount();
+
+		pKeyValues = new KeyValues( "GBLight" );
+		pKeyValues->SetInt( "$LightType", 1 );
+		pKeyValues->SetInt( "$ShadowType", ( i == 1 || i == 3 ) );
+		pKeyValues->SetInt( "$TexLight", ( i == 2 || i == 3 ) );
+		pKeyValues->SetString( "$WarpAtlas", "models/effects/lightwarp_atlas" );
+		pKeyValues->SetString( "$NOISE", "dev/poisonnoise" );
+		pKeyValues->SetString( "$INSIDE_TYPE", "0" );
+		m_pSpotLightMaterials[i] = g_pMaterialSystem->FindProceduralMaterial( s_szGBLightSpot[i], TEXTURE_GROUP_OTHER, pKeyValues );
+		m_pSpotLightMaterials[i]->IncrementReferenceCount();
+
+		pKeyValues = new KeyValues( "GBLight" );
+		pKeyValues->SetInt( "$LightType", 1 );
+		pKeyValues->SetInt( "$ShadowType", ( i == 1 || i == 3 ) );
+		pKeyValues->SetInt( "$TexLight", ( i == 2 || i == 3 ) );
+		pKeyValues->SetString( "$WarpAtlas", "models/effects/lightwarp_atlas" );
+		pKeyValues->SetString( "$NOISE", "dev/poisonnoise" );
+		pKeyValues->SetString( "$INSIDE_TYPE", "1" );
+		m_pSpotLightInsideMaterials[i] = g_pMaterialSystem->FindProceduralMaterial( s_szGBLightSpotInside[i], TEXTURE_GROUP_OTHER, pKeyValues );
+		m_pSpotLightInsideMaterials[i]->IncrementReferenceCount();
+	}
+
+	KeyValues *pKeyValues = new KeyValues( "GBLight" );
+	pKeyValues->SetInt( "$LightType", 0 );
+	pKeyValues->SetInt( "$ShadowType", 0 );
+	pKeyValues->SetInt( "$TexLight", 0 );
+	pKeyValues->SetString( "$WarpAtlas", "models/effects/lightwarp_atlas" );
+	pKeyValues->SetString( "$NOISE", "dev/poisonnoise" );
+	pKeyValues->SetString( "$INSIDE_TYPE", "2" );
+	m_pDebugModeMaterial = g_pMaterialSystem->FindProceduralMaterial( "__GBLightDebugModeMat", TEXTURE_GROUP_OTHER, pKeyValues );
+	m_pDebugModeMaterial->IncrementReferenceCount();
+
+	pKeyValues = new KeyValues( "GBLight" );
+	pKeyValues->SetInt( "$LightType", 2 );
+	bool bFlashlightShadows = false;
+	if ( gb_flashlight_shadow_enabled.GetBool() )
+		bFlashlightShadows = m_bShadowsEnabled;
+	pKeyValues->SetInt( "$ShadowType", bFlashlightShadows );
+	pKeyValues->SetInt( "$TexLight", m_bShadowsEnabled );
+	pKeyValues->SetString( "$WarpAtlas", "models/effects/lightwarp_atlas" );
+	pKeyValues->SetString( "$NOISE", "dev/poisonnoise" );
+	pKeyValues->SetString( "$INSIDE_TYPE", "1" );
+	if ( m_bShadowsEnabled )
+		m_pFlashlightMaterial = g_pMaterialSystem->FindProceduralMaterial( "__GBLightSpot_FlashLight_Shadowed", TEXTURE_GROUP_OTHER, pKeyValues );
+	else
+		m_pFlashlightMaterial = g_pMaterialSystem->FindProceduralMaterial( "__GBLightSpot_FlashLight", TEXTURE_GROUP_OTHER, pKeyValues );
+	m_pFlashlightMaterial->IncrementReferenceCount();
+
+	pKeyValues = new KeyValues( "depthCopy" );
+	m_pDepthCopyMaterial = g_pMaterialSystem->FindProceduralMaterial( "__depthCopy0", TEXTURE_GROUP_OTHER, pKeyValues );
+	m_pDepthCopyMaterial->IncrementReferenceCount();
+
+	ImageFormat fmtDepth16 = pMaterialSystem->GetGbuffer_DepthRT_16();
+	ImageFormat fmtDepth32 = pMaterialSystem->GetGbuffer_DepthRT_32();
+	ImageFormat fmtNormal32 = pMaterialSystem->GetGbuffer_Normal_32();
+	ImageFormat fmtNormal64 = pMaterialSystem->GetGbuffer_Normal_64();
+	ImageFormat fmtWarpRGB = pMaterialSystem->GetGbuffer_Warp_RGB();
+	ImageFormat fmtWarpARGB = pMaterialSystem->GetGbuffer_Warp_ARGB();
+	ImageFormat fmtDiff8 = pMaterialSystem->GetGbuffer_Diff_RGB8();
+	ImageFormat fmtDiff10 = pMaterialSystem->GetGbuffer_Diff_RGB10();
+	ImageFormat fmtDiff16 = pMaterialSystem->GetGbuffer_Diff_RGB16();
+
+	int nQuality = clamp( nr_lights_quality.GetInt(), 2, 5 );
+
+	ImageFormat fmtDepth, fmtNormal, fmtWarp, fmtDiff, fmtSpec, fmtRim;
+	switch ( m_nGBufferQuality )
+	{
+	case 0:
+		fmtDepth = fmtDepth16;
+		fmtNormal = IMAGE_FORMAT_UNKNOWN;
+		fmtWarp = IMAGE_FORMAT_UNKNOWN;
+		fmtDiff = fmtDiff8;
+		fmtSpec = IMAGE_FORMAT_UNKNOWN;
+		fmtRim = IMAGE_FORMAT_UNKNOWN;
+		break;
+	case 1:
+		fmtDepth = fmtDepth16;
+		fmtNormal = fmtNormal32;
+		fmtWarp = IMAGE_FORMAT_UNKNOWN;
+		fmtDiff = fmtDiff10;
+		fmtSpec = IMAGE_FORMAT_UNKNOWN;
+		fmtRim = IMAGE_FORMAT_UNKNOWN;
+		break;
+	case 2:
+		fmtDepth = fmtDepth16;
+		fmtNormal = fmtNormal32;
+		fmtWarp = IMAGE_FORMAT_UNKNOWN;
+		fmtDiff = fmtDiff10;
+		fmtSpec = IMAGE_FORMAT_UNKNOWN;
+		fmtRim = IMAGE_FORMAT_UNKNOWN;
+		break;
+	case 3:
+		fmtDepth = fmtDepth16;
+		fmtNormal = fmtNormal32;
+		fmtWarp = IMAGE_FORMAT_UNKNOWN;
+		fmtDiff = fmtDiff10;
+		fmtSpec = IMAGE_FORMAT_UNKNOWN;
+		fmtRim = IMAGE_FORMAT_UNKNOWN;
+		break;
+	case 4:
+		if ( nQuality == 4 )
+		{
+			fmtDepth = fmtDepth16;
+			fmtNormal = fmtNormal64;
+			fmtWarp = fmtWarpRGB;
+			fmtDiff = fmtDiff16;
+			fmtSpec = fmtNormal32;
+			fmtRim = fmtDiff10;
+		}
+		else if ( nQuality == 5 )
+		{
+			fmtDepth = fmtDepth32;
+			fmtNormal = fmtNormal64;
+			fmtWarp = fmtWarpRGB;
+			fmtDiff = fmtDiff16;
+			fmtSpec = fmtNormal32;
+			fmtRim = fmtDiff16;
+		}
+		else if ( nQuality == 3 )
+		{
+			fmtDepth = fmtDepth16;
+			fmtNormal = fmtWarpARGB;
+			fmtWarp = fmtWarpRGB;
+			fmtDiff = fmtDiff16;
+			fmtSpec = fmtNormal32;
+			fmtRim = fmtDiff10;
+		}
+		else
+		{
+			fmtDepth = IMAGE_FORMAT_UNKNOWN;
+			fmtNormal = IMAGE_FORMAT_UNKNOWN;
+			fmtWarp = IMAGE_FORMAT_UNKNOWN;
+			fmtDiff = IMAGE_FORMAT_UNKNOWN;
+			fmtSpec = IMAGE_FORMAT_UNKNOWN;
+			fmtRim = IMAGE_FORMAT_UNKNOWN;
+		}
+		break;
+	default:
+		fmtDepth = IMAGE_FORMAT_UNKNOWN;
+		fmtNormal = IMAGE_FORMAT_UNKNOWN;
+		fmtWarp = IMAGE_FORMAT_UNKNOWN;
+		fmtDiff = IMAGE_FORMAT_UNKNOWN;
+		fmtSpec = IMAGE_FORMAT_UNKNOWN;
+		fmtRim = IMAGE_FORMAT_UNKNOWN;
+		break;
+	}
+
+	ImageFormat fmtDepth2, fmtNormal2, fmtWarp2, fmtDiff2, fmtSpec2, fmtRim2;
+	switch ( m_nSecondaryGBufferQuality )
+	{
+	case 0:
+		fmtDepth2 = fmtDepth16;
+		fmtNormal2 = IMAGE_FORMAT_UNKNOWN;
+		fmtWarp2 = IMAGE_FORMAT_UNKNOWN;
+		fmtDiff2 = fmtDiff8;
+		fmtSpec2 = IMAGE_FORMAT_UNKNOWN;
+		fmtRim2 = IMAGE_FORMAT_UNKNOWN;
+		break;
+	case 1:
+		fmtDepth2 = fmtDepth16;
+		fmtNormal2 = fmtNormal32;
+		fmtWarp2 = IMAGE_FORMAT_UNKNOWN;
+		fmtDiff2 = fmtDiff10;
+		fmtSpec2 = IMAGE_FORMAT_UNKNOWN;
+		fmtRim2 = IMAGE_FORMAT_UNKNOWN;
+		break;
+	case 2:
+		fmtDepth2 = fmtDepth16;
+		fmtNormal2 = fmtNormal32;
+		fmtWarp2 = IMAGE_FORMAT_UNKNOWN;
+		fmtDiff2 = fmtDiff10;
+		fmtSpec2 = IMAGE_FORMAT_UNKNOWN;
+		fmtRim2 = IMAGE_FORMAT_UNKNOWN;
+		break;
+	case 3:
+		fmtDepth2 = fmtDepth16;
+		fmtNormal2 = fmtNormal32;
+		fmtWarp2 = IMAGE_FORMAT_UNKNOWN;
+		fmtDiff2 = fmtDiff10;
+		fmtSpec2 = IMAGE_FORMAT_UNKNOWN;
+		fmtRim2 = IMAGE_FORMAT_UNKNOWN;
+		break;
+	case 4:
+		fmtDepth2 = fmtDepth;
+		fmtNormal2 = fmtNormal;
+		fmtWarp2 = fmtWarp;
+		fmtDiff2 = fmtDiff;
+		fmtSpec2 = fmtSpec;
+		fmtRim2 = fmtRim;
+		break;
+	default:
+		fmtDepth2 = IMAGE_FORMAT_UNKNOWN;
+		fmtNormal2 = IMAGE_FORMAT_UNKNOWN;
+		fmtWarp2 = IMAGE_FORMAT_UNKNOWN;
+		fmtDiff2 = IMAGE_FORMAT_UNKNOWN;
+		fmtSpec2 = IMAGE_FORMAT_UNKNOWN;
+		fmtRim2 = IMAGE_FORMAT_UNKNOWN;
+		break;
+	}
+
+	bool bFailed = false;
+	if ( fmtDepth == IMAGE_FORMAT_UNKNOWN )
+	{
+		bFailed = true;
+	}
+	else
+	{
+		m_GBufDepth.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_gbDepth", 1, 1, RT_SIZE_FULL_FRAME_BUFFER, IMAGE_FORMAT_D24S8, MATERIAL_RT_DEPTH_NONE,
+			TEXTUREFLAGS_POINTSAMPLE | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT, CREATERENDERTARGETFLAGS_NOEDRAM ) );
+		if ( !m_GBufDepth.IsValid() )
+		{
+			Msg( "Cant Initiate gDepthBuffer" );
+			bFailed = true;
+		}
+		m_GBufDepthRT.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_gbDepthRT", 1, 1, RT_SIZE_FULL_FRAME_BUFFER, fmtDepth, MATERIAL_RT_DEPTH_NONE,
+			TEXTUREFLAGS_POINTSAMPLE | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT | TEXTUREFLAGS_NOMIP, CREATERENDERTARGETFLAGS_NOEDRAM ) );
+		if ( !m_GBufDepthRT.IsValid() )
+		{
+			Msg( "Cant Initiate gDepthBufferRT" );
+			bFailed = true;
+		}
+		if ( fmtDepth2 != IMAGE_FORMAT_UNKNOWN )
+		{
+			m_GBufDepth2.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_gbDepth2", 1024, 1024, RT_SIZE_PICMIP, IMAGE_FORMAT_D24S8, MATERIAL_RT_DEPTH_NONE,
+				TEXTUREFLAGS_POINTSAMPLE | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT, CREATERENDERTARGETFLAGS_NOEDRAM ) );
+			if ( !m_GBufDepth2.IsValid() )
+			{
+				Msg( "Cant Initiate gDepthBuffer2" );
+				bFailed = true;
+			}
+			m_GBufDepthRT2.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_gbDepthRT2", 1024, 1024, RT_SIZE_PICMIP, fmtDepth2, MATERIAL_RT_DEPTH_NONE,
+				TEXTUREFLAGS_POINTSAMPLE | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT | TEXTUREFLAGS_NOMIP, CREATERENDERTARGETFLAGS_NOEDRAM ) );
+			if ( !m_GBufDepthRT2.IsValid() )
+			{
+				Msg( "Cant Initiate gDepthBufferRT2" );
+				bFailed = true;
+			}
+		}
+	}
+
+	if ( fmtNormal == IMAGE_FORMAT_UNKNOWN )
+	{
+		bFailed = true;
+	}
+	else
+	{
+		m_GBufNormal.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_gbNormal", 1, 1, RT_SIZE_FULL_FRAME_BUFFER, fmtNormal, MATERIAL_RT_DEPTH_NONE,
+			TEXTUREFLAGS_POINTSAMPLE | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT | TEXTUREFLAGS_NOMIP, CREATERENDERTARGETFLAGS_NOEDRAM ) );
+		if ( !m_GBufNormal.IsValid() )
+		{
+			Msg( "Cant Initiate gNormalBuffer" );
+			bFailed = true;
+		}
+		if ( fmtNormal2 != IMAGE_FORMAT_UNKNOWN )
+		{
+			m_GBufNormal2.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_gbNormal2", 1024, 1024, RT_SIZE_PICMIP, fmtNormal2, MATERIAL_RT_DEPTH_NONE,
+				TEXTUREFLAGS_POINTSAMPLE | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT | TEXTUREFLAGS_NOMIP, CREATERENDERTARGETFLAGS_NOEDRAM ) );
+			if ( !m_GBufNormal2.IsValid() )
+			{
+				Msg( "Cant Initiate gNormalBuffer2" );
+				bFailed = true;
+			}
+		}
+	}
+
+	if ( fmtWarp != IMAGE_FORMAT_UNKNOWN )
+	{
+		m_GBufWarp.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_gbWarp", 1, 1, RT_SIZE_FULL_FRAME_BUFFER, fmtWarp, MATERIAL_RT_DEPTH_NONE,
+			TEXTUREFLAGS_POINTSAMPLE | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT | TEXTUREFLAGS_NOMIP, CREATERENDERTARGETFLAGS_NOEDRAM ) );
+		if ( !m_GBufWarp.IsValid() )
+		{
+			Msg( "Cant Initiate gWarp" );
+			bFailed = true;
+		}
+		if ( fmtWarp2 != IMAGE_FORMAT_UNKNOWN )
+		{
+			m_GBufWarp2.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_gbWarp2", 1024, 1024, RT_SIZE_PICMIP, fmtWarp2, MATERIAL_RT_DEPTH_NONE,
+				TEXTUREFLAGS_POINTSAMPLE | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT | TEXTUREFLAGS_NOMIP, CREATERENDERTARGETFLAGS_NOEDRAM ) );
+			if ( !m_GBufWarp2.IsValid() )
+			{
+				Msg( "Cant Initiate gWarp2" );
+				bFailed = true;
+			}
+		}
+	}
+
+	if ( fmtDiff == IMAGE_FORMAT_UNKNOWN )
+	{
+		bFailed = true;
+	}
+	else
+	{
+		m_GBufLightDiff.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_gbLightDiff", 1, 1, RT_SIZE_FULL_FRAME_BUFFER, fmtDiff, MATERIAL_RT_DEPTH_SEPARATE,
+			TEXTUREFLAGS_POINTSAMPLE | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT | TEXTUREFLAGS_NOMIP, CREATERENDERTARGETFLAGS_NOEDRAM ) );
+		if ( !m_GBufLightDiff.IsValid() )
+		{
+			Msg( "Cant Initiate GBufferLightDiff" );
+			bFailed = true;
+		}
+		if ( fmtDiff2 != IMAGE_FORMAT_UNKNOWN )
+		{
+			m_GBufLightDiff2.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_gbLightDiff2", 1024, 1024, RT_SIZE_PICMIP, fmtDiff2, MATERIAL_RT_DEPTH_SEPARATE,
+				TEXTUREFLAGS_POINTSAMPLE | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT | TEXTUREFLAGS_NOMIP, CREATERENDERTARGETFLAGS_NOEDRAM ) );
+			if ( !m_GBufLightDiff2.IsValid() )
+			{
+				Msg( "Cant Initiate GBufferLightDiff2" );
+				bFailed = true;
+			}
+		}
+	}
+
+	if ( fmtSpec != IMAGE_FORMAT_UNKNOWN )
+	{
+		m_GBufLightSpec.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_gbLightSpec", 1, 1, RT_SIZE_FULL_FRAME_BUFFER, fmtSpec, MATERIAL_RT_DEPTH_NONE,
+			TEXTUREFLAGS_POINTSAMPLE | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT | TEXTUREFLAGS_NOMIP, CREATERENDERTARGETFLAGS_NOEDRAM ) );
+		if ( !m_GBufLightSpec.IsValid() )
+		{
+			Msg( "Cant Initiate GBufferLightSpec" );
+			bFailed = true;
+		}
+		if ( fmtSpec2 != IMAGE_FORMAT_UNKNOWN )
+		{
+			m_GBufLightSpec2.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_gbLightSpec2", 1024, 1024, RT_SIZE_PICMIP, fmtSpec2, MATERIAL_RT_DEPTH_NONE,
+				TEXTUREFLAGS_POINTSAMPLE | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT | TEXTUREFLAGS_NOMIP, CREATERENDERTARGETFLAGS_NOEDRAM ) );
+			if ( !m_GBufLightSpec2.IsValid() )
+			{
+				Msg( "Cant Initiate GBufferLightSpec2" );
+				bFailed = true;
+			}
+		}
+	}
+
+	if ( fmtRim != IMAGE_FORMAT_UNKNOWN )
+	{
+		m_GBufLightRim.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_gbLightRim", 1, 1, RT_SIZE_FULL_FRAME_BUFFER, fmtRim, MATERIAL_RT_DEPTH_NONE,
+			TEXTUREFLAGS_POINTSAMPLE | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT | TEXTUREFLAGS_NOMIP, CREATERENDERTARGETFLAGS_NOEDRAM ) );
+		if ( !m_GBufLightRim.IsValid() )
+		{
+			Msg( "Cant Initiate GBufferLightRim" );
+			bFailed = true;
+		}
+		if ( fmtRim2 != IMAGE_FORMAT_UNKNOWN )
+		{
+			m_GBufLightRim2.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_gbLightRim2", 1024, 1024, RT_SIZE_PICMIP, fmtRim2, MATERIAL_RT_DEPTH_NONE,
+				TEXTUREFLAGS_POINTSAMPLE | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT | TEXTUREFLAGS_NOMIP, CREATERENDERTARGETFLAGS_NOEDRAM ) );
+			if ( !m_GBufLightRim2.IsValid() )
+			{
+				Msg( "Cant Initiate GBufferLightRim2" );
+				bFailed = true;
+			}
+		}
+	}
+
+	if ( bFailed )
+	{
+		Msg( "\n\n Cant Initiate NewRender System XXXXXXXXXXXXXXXXXXXXXXXXXXXX \n\n" );
+		m_bUnknown40c = false;
+		m_bUnknown409 = false;
+		return;
+	}
+
+	m_bUnknown409 = true;
+
+	PrintInfo();
+}
+
+void CNewRenderer::ShutdownCustomRenderTargets()
+{
+	DevMsg( "NewRenderer: ShutdownCustomRenderTargets Called \n" );
+	if ( !m_bUnknown416 )
+	{
+		DevMsg( "NewRenderer: ShutdownCustomRenderTargets Called OUTSIDE of SCENE ??? \n" );
+		return;
+	}
+
+	for ( int i = 0; i < 4; i++ )
+	{
+		if ( m_pPointLightMaterials[i] )
+		{
+			m_pPointLightMaterials[i]->DecrementReferenceCount();
+			m_pPointLightMaterials[i] = NULL;
+		}
+		if ( m_pPointLightInsideMaterials[i] )
+		{
+			m_pPointLightInsideMaterials[i]->DecrementReferenceCount();
+			m_pPointLightInsideMaterials[i] = NULL;
+		}
+		if ( m_pSpotLightMaterials[i] )
+		{
+			m_pSpotLightMaterials[i]->DecrementReferenceCount();
+			m_pSpotLightMaterials[i] = NULL;
+		}
+		if ( m_pSpotLightInsideMaterials[i] )
+		{
+			m_pSpotLightInsideMaterials[i]->DecrementReferenceCount();
+			m_pSpotLightInsideMaterials[i] = NULL;
+		}
+	}
+
+	if ( m_pDebugModeMaterial )
+	{
+		m_pDebugModeMaterial->DecrementReferenceCount();
+		m_pDebugModeMaterial = NULL;
+	}
+	if ( m_pFlashlightMaterial )
+	{
+		m_pFlashlightMaterial->DecrementReferenceCount();
+		m_pFlashlightMaterial = NULL;
+	}
+	if ( m_pDepthCopyMaterial )
+	{
+		m_pDepthCopyMaterial->DecrementReferenceCount();
+		m_pDepthCopyMaterial = NULL;
+	}
+
+	m_GBufDepth.Shutdown( false );
+	m_GBufDepthRT.Shutdown( false );
+	m_GBufNormal.Shutdown( false );
+	m_GBufWarp.Shutdown( false );
+	m_GBufLightDiff.Shutdown( false );
+	m_GBufUnknown448.Shutdown( false );
+	m_GBufLightSpec.Shutdown( false );
+	m_GBufLightRim.Shutdown( false );
+	m_bUnknown409 = false;
 }
 
 Vector4D CNewRenderer::GetShadowSlotRect( int nSlot, int nShadowRes )
@@ -932,11 +1511,11 @@ void CNewRenderer::AddCodeLight( newCodeLight_Point_t *pLight )
 		}
 	}
 
-	m_PointLightLists[0].AddToTail( pLight );
+	m_PointLightList0.AddToTail( pLight );
 	if ( pLight->m_flDieTime > 0.001f )
-		m_PointLightLists[1].AddToTail( pLight );
+		m_PointLightList1.AddToTail( pLight );
 	if ( pLight->m_pUnknown7b8 )
-		m_PointLightLists[2].AddToTail( pLight );
+		m_PointLightList2.AddToTail( pLight );
 	pLight->m_bRegistered = true;
 }
 
@@ -952,9 +1531,9 @@ void CNewRenderer::RemoveCodeLight( newCodeLight_Point_t *pLight )
 	if ( pLight->m_Faces[0].m_nShadowType != NEWLIGHT_SHADOW_NONE )
 		FreePointShadowSlots( pLight );
 
-	m_PointLightLists[0].FindAndFastRemove( pLight );
-	m_PointLightLists[1].FindAndFastRemove( pLight );
-	m_PointLightLists[2].FindAndFastRemove( pLight );
+	m_PointLightList0.FindAndFastRemove( pLight );
+	m_PointLightList1.FindAndFastRemove( pLight );
+	m_PointLightList2.FindAndFastRemove( pLight );
 
 	for ( int i = 0; i < 6; i++ )
 	{
@@ -1132,11 +1711,11 @@ void CNewRenderer::AddCodeSpotLight( newCodeLight_Spot_t *pLight )
 		}
 	}
 
-	m_SpotLightLists[0].AddToTail( pLight );
+	m_SpotLightList0.AddToTail( pLight );
 	if ( pLight->m_flDieTime > 0.001f )
-		m_SpotLightLists[1].AddToTail( pLight );
+		m_SpotLightList1.AddToTail( pLight );
 	if ( pLight->m_pUnknown4ac )
-		m_SpotLightLists[2].AddToTail( pLight );
+		m_SpotLightList2.AddToTail( pLight );
 	pLight->m_bRegistered = true;
 }
 
@@ -1145,9 +1724,9 @@ void CNewRenderer::RemoveCodeSpotLight( newCodeLight_Spot_t *pLight )
 	if ( pLight->m_Face.m_nShadowType != NEWLIGHT_SHADOW_NONE )
 		FreeSpotShadowSlot( &pLight->m_Face );
 
-	m_SpotLightLists[0].FindAndFastRemove( pLight );
-	m_SpotLightLists[1].FindAndFastRemove( pLight );
-	m_SpotLightLists[2].FindAndFastRemove( pLight );
+	m_SpotLightList0.FindAndFastRemove( pLight );
+	m_SpotLightList1.FindAndFastRemove( pLight );
+	m_SpotLightList2.FindAndFastRemove( pLight );
 	pLight->m_bRegistered = false;
 	pLight->m_Face.m_nIndex = -1;
 }
@@ -1231,10 +1810,10 @@ void CNewRenderer::ShutdownShadowRenderTargets()
 void CNewRenderer::ClearGBufferTargets()
 {
 	CMatRenderContextPtr pRenderContext( materials );
-	pRenderContext->PushRenderTargetAndViewport( m_GBufferTextures[1] );
+	pRenderContext->PushRenderTargetAndViewport( m_GBufLightDiff );
 	pRenderContext->ClearColor4ub( 0, 0, 0, 0 );
-	pRenderContext->SetRenderTargetEx( 1, m_GBufferTextures[3] );
-	pRenderContext->SetRenderTargetEx( 2, m_GBufferTextures[4] );
+	pRenderContext->SetRenderTargetEx( 1, m_GBufLightSpec );
+	pRenderContext->SetRenderTargetEx( 2, m_GBufLightRim );
 	pRenderContext->CullMode( MATERIAL_CULLMODE_NONE );
 	pRenderContext->ClearBuffers( true, true, true );
 	pRenderContext->SetRenderTargetEx( 1, NULL );
@@ -1245,10 +1824,10 @@ void CNewRenderer::ClearGBufferTargets()
 void CNewRenderer::ClearSecondaryGBufferTargets()
 {
 	CMatRenderContextPtr pRenderContext( materials );
-	pRenderContext->PushRenderTargetAndViewport( m_GBufferTextures[9] );
+	pRenderContext->PushRenderTargetAndViewport( m_GBufLightDiff2 );
 	pRenderContext->ClearColor4ub( 0, 0, 0, 0 );
-	pRenderContext->SetRenderTargetEx( 1, m_GBufferTextures[11] );
-	pRenderContext->SetRenderTargetEx( 2, m_GBufferTextures[12] );
+	pRenderContext->SetRenderTargetEx( 1, m_GBufLightSpec2 );
+	pRenderContext->SetRenderTargetEx( 2, m_GBufLightRim2 );
 	pRenderContext->CullMode( MATERIAL_CULLMODE_NONE );
 	pRenderContext->ClearBuffers( true, true, true );
 	pRenderContext->SetRenderTargetEx( 1, NULL );
