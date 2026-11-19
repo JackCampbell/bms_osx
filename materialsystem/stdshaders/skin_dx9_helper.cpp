@@ -113,6 +113,10 @@ void InitParamsSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, const ch
 	{
 		params[info.m_nEnvmapFresnel]->SetFloatValue( 0 );
 	}
+
+	InitFloatParam( info.m_nPOMScale, params, 0.1f );
+	InitIntParam( info.m_nPOMMaxSamples, params, 100 );
+	InitIntParam( info.m_nPOMMinSamples, params, 10 );
 }
 
 //-----------------------------------------------------------------------------
@@ -178,10 +182,7 @@ void InitSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, VertexLitGener
 	if ( info.m_nDetail != -1 && params[info.m_nDetail]->IsDefined() )
 	{
 		int nDetailBlendMode = ( info.m_nDetailTextureCombineMode == -1 ) ? 0 : params[info.m_nDetailTextureCombineMode]->GetIntValue();
-		if ( nDetailBlendMode == 0 ) // Mod2X
-			pShader->LoadTexture( info.m_nDetail );
-		else
-			pShader->LoadTexture( info.m_nDetail, TEXTUREFLAGS_SRGB );
+		pShader->LoadTexture( info.m_nDetail, IsSRGBDetailTexture( nDetailBlendMode ) ? TEXTUREFLAGS_SRGB : 0 );
 	}
 
 	if ( g_pConfig->UseBumpmapping() )
@@ -197,6 +198,11 @@ void InitSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, VertexLitGener
 				pShader->LoadTexture( info.m_nNormalWrinkle );
 				pShader->LoadTexture( info.m_nNormalStretch );
 			}
+		}
+
+		if ( ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsDefined() )
+		{
+			pShader->LoadTexture( info.m_nHeightMap );
 		}
 	}
 	

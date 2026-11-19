@@ -190,6 +190,46 @@ void InitParamsLightmappedGeneric_DX9( CBaseVSShader *pShader, IMaterialVar** pa
 	InitFloatParam( info.m_nEdgeSoftnessStart, params, 0.5 );
 	InitFloatParam( info.m_nEdgeSoftnessEnd, params, 0.5 );
 	InitFloatParam( info.m_nOutlineAlpha, params, 1.0 );
+
+	InitIntParam( info.m_nPOMMaxSamples, params, 100 );
+	InitIntParam( info.m_nPOMMinSamples, params, 10 );
+	InitFloatParam( info.m_nPOMScale, params, 0.1f );
+	InitFloatParam( info.m_nPOMScaleY, params, 0.0f );
+
+	if ( ( info.m_nSpecularColor != -1 ) && !params[info.m_nSpecularColor]->IsDefined() )
+		params[info.m_nSpecularColor]->SetVecValue( 0.0f, 0.0f, 0.0f );
+	if ( ( info.m_nSpecularGloss != -1 ) && !params[info.m_nSpecularGloss]->IsDefined() )
+		params[info.m_nSpecularGloss]->SetFloatValue( 0.0f );
+	if ( ( info.m_nSpecMapMode != -1 ) && !params[info.m_nSpecMapMode]->IsDefined() )
+		params[info.m_nSpecMapMode]->SetIntValue( 0 );
+
+	if ( ( info.m_nMossEnable != -1 ) && !params[info.m_nMossEnable]->IsDefined() )
+		params[info.m_nMossEnable]->SetIntValue( 0 );
+	if ( ( info.m_nMossRefDirection != -1 ) && !params[info.m_nMossRefDirection]->IsDefined() )
+		params[info.m_nMossRefDirection]->SetVecValue( 0.0f, 0.0f, 0.0f );
+	if ( ( info.m_nMossAngleTheta != -1 ) && !params[info.m_nMossAngleTheta]->IsDefined() )
+		params[info.m_nMossAngleTheta]->SetFloatValue( 0.0f );
+	if ( ( info.m_nMossAnglePhi != -1 ) && !params[info.m_nMossAnglePhi]->IsDefined() )
+		params[info.m_nMossAnglePhi]->SetFloatValue( 0.0f );
+	if ( ( info.m_nMossAngleFalloff != -1 ) && !params[info.m_nMossAngleFalloff]->IsDefined() )
+		params[info.m_nMossAngleFalloff]->SetFloatValue( 0.0f );
+	if ( ( info.m_nMossBlendFactor != -1 ) && !params[info.m_nMossBlendFactor]->IsDefined() )
+		params[info.m_nMossBlendFactor]->SetFloatValue( 0.0f );
+	InitFloatParam( info.m_nMossScale, params, 1.0f );
+	if ( ( info.m_nMossScaleTurnOnAbsolute != -1 ) && !params[info.m_nMossScaleTurnOnAbsolute]->IsDefined() )
+		params[info.m_nMossScaleTurnOnAbsolute]->SetIntValue( 0 );
+
+	if ( ( info.m_nGBufferForce != -1 ) && !params[info.m_nGBufferForce]->IsDefined() )
+		params[info.m_nGBufferForce]->SetIntValue( 0 );
+	if ( ( info.m_nDecalsGBufferForceDisable != -1 ) && !params[info.m_nDecalsGBufferForceDisable]->IsDefined() )
+		params[info.m_nDecalsGBufferForceDisable]->SetIntValue( 0 );
+
+	if ( ( info.m_nEnvmapParallaxOrigin != -1 ) && !params[info.m_nEnvmapParallaxOrigin]->IsDefined() )
+		params[info.m_nEnvmapParallaxOrigin]->SetVecValue( 0.0f, 0.0f, 0.0f );
+	if ( ( info.m_nEnvmapParallaxBoxMin != -1 ) && !params[info.m_nEnvmapParallaxBoxMin]->IsDefined() )
+		params[info.m_nEnvmapParallaxBoxMin]->SetVecValue( -16777216.0f, -16777216.0f, -16777216.0f );
+	if ( ( info.m_nEnvmapParallaxBoxMax != -1 ) && !params[info.m_nEnvmapParallaxBoxMax]->IsDefined() )
+		params[info.m_nEnvmapParallaxBoxMax]->SetVecValue( 16777216.0f, 16777216.0f, 16777216.0f );
 }
 
 void InitLightmappedGeneric_DX9( CBaseVSShader *pShader, IMaterialVar** params, LightmappedGeneric_DX9_Vars_t &info )
@@ -197,6 +237,11 @@ void InitLightmappedGeneric_DX9( CBaseVSShader *pShader, IMaterialVar** params, 
 	if ( g_pConfig->UseBumpmapping() && params[info.m_nBumpmap]->IsDefined() )
 	{
 		pShader->LoadBumpMap( info.m_nBumpmap );
+	}
+
+	if ( ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsDefined() )
+	{
+		pShader->LoadTexture( info.m_nHeightMap );
 	}
 
 	if ( g_pConfig->UseBumpmapping() && params[info.m_nBumpmap2]->IsDefined() )
@@ -239,9 +284,7 @@ void InitLightmappedGeneric_DX9( CBaseVSShader *pShader, IMaterialVar** params, 
 	if (params[info.m_nDetail]->IsDefined())
 	{
 		int nDetailBlendMode = ( info.m_nDetailTextureCombineMode == -1 ) ? 0 : params[info.m_nDetailTextureCombineMode]->GetIntValue();
-		nDetailBlendMode = nDetailBlendMode > 1 ? 1 : nDetailBlendMode;
-		
-		pShader->LoadTexture( info.m_nDetail, nDetailBlendMode != 0 ? TEXTUREFLAGS_SRGB : 0 );
+		pShader->LoadTexture( info.m_nDetail, IsSRGBDetailTexture( nDetailBlendMode ) ? TEXTUREFLAGS_SRGB : 0 );
 	}
 
 	pShader->LoadTexture( info.m_nFlashlightTexture, TEXTUREFLAGS_SRGB );
@@ -276,6 +319,16 @@ void InitLightmappedGeneric_DX9( CBaseVSShader *pShader, IMaterialVar** params, 
 	else
 	{
 		params[info.m_nEnvmapMask]->SetUndefined();
+	}
+
+	if ( ( info.m_nSpecMapTexture != -1 ) && params[info.m_nSpecMapTexture]->IsDefined() )
+	{
+		pShader->LoadTexture( info.m_nSpecMapTexture );
+	}
+
+	if ( ( info.m_nMossTexture != -1 ) && params[info.m_nMossTexture]->IsDefined() )
+	{
+		pShader->LoadTexture( info.m_nMossTexture );
 	}
 
 	// We always need this because of the flashlight.
