@@ -177,26 +177,26 @@ class CXenShieldController : public CBaseEntity
 	DECLARE_DATADESC();
 
 public:
-	CXenShieldController()
+	CXenShieldController() :
+		m_iMaxHealthForPanel( 75 ),
+		m_iHealingPointsPerTickForPanel( 4 ),
+		m_flHealingTickDeltaForPanel( 0.125f ),
+		m_flNextPossibleHealingRequestTime( 0.0f ),
+		m_flHealingRequestCooldown( 5.0f ),
+		m_flHealthAmountToStartRequestingForHeal( 1.0f ),
+		m_iAngularVelocityValuesUsed( 2 ),
+		m_iHealthColorsUsed( 2 ),
+		m_iPanelsAmount( 1 ),
+		m_flIntroDurationMinimumForPanel( 2.5f ),
+		m_flIntroDurationMaximumForPanel( 5.0f ),
+		m_flIntroPauseDurationMinimumForPanel( 0.5f ),
+		m_flIntroPauseDurationMaximumForPanel( 2.5f ),
+		m_flDeathDurationForPanel( 1.5f ),
+		m_bWasIntroductionEverStarted( false ),
+		m_bShouldUsePerPanelColorScheme( false ),
+		m_bAlreadyReactedToPylonsLoss( false ),
+		m_bDisableImpactEffectsWhilePylonsAreAlive( true )
 	{
-		m_iMaxHealthForPanel = 75;
-		m_iHealingPointsPerTickForPanel = 4;
-		m_flHealingTickDeltaForPanel = 0.125f;
-		m_flNextPossibleHealingRequestTime = 0.0f;
-		m_flHealingRequestCooldown = 5.0f;
-		m_flHealthAmountToStartRequestingForHeal = 1.0f;
-		m_iAngularVelocityValuesUsed = 2;
-		m_iHealthColorsUsed = 2;
-		m_iPanelsAmount = 1;
-		m_flIntroDurationMinimumForPanel = 2.5f;
-		m_flIntroDurationMaximumForPanel = 5.0f;
-		m_flIntroPauseDurationMinimumForPanel = 0.5f;
-		m_flIntroPauseDurationMaximumForPanel = 2.5f;
-		m_flDeathDurationForPanel = 1.5f;
-		m_bWasIntroductionEverStarted = false;
-		m_bShouldUsePerPanelColorScheme = false;
-		m_bAlreadyReactedToPylonsLoss = false;
-		m_bDisableImpactEffectsWhilePylonsAreAlive = true;
 	}
 
 	virtual void Spawn( void );
@@ -931,14 +931,16 @@ FORCEINLINE T InterpolateShieldValues( const T *pValues, int iValuesUsed, float 
 	float flSegmentSize = 1.0f;
 	if ( iValuesUsed >= 2 )
 	{
-		flSegments = (float)( Min( iValuesUsed, XEN_SHIELD_MAX_VALUES ) - 1 );
+		flSegments = (float)( MIN( iValuesUsed, XEN_SHIELD_MAX_VALUES ) - 1 );
 		flSegmentSize = 1.0f / flSegments;
 	}
 
-	unsigned int iNext = Max( (unsigned int)ceil( flSegments * flFraction ), 1u );
+	unsigned int iNext = (unsigned int)ceil( flSegments * flFraction );
+	if ( iNext == 0 )
+		iNext = 1;
 	unsigned int iPrev = iNext - 1;
 
-	float flLerp = clamp( ( flFraction - (float)iNext * flSegmentSize ) * flSegments + 1.0f, 0.0f, 1.0f );
+	float flLerp = Max( Min( ( flFraction - (float)iNext * flSegmentSize ) * flSegments + 1.0f, 1.0f ), 0.0f );
 	return Lerp( flLerp, pValues[iPrev], pValues[iNext] );
 }
 
