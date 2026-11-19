@@ -2061,11 +2061,11 @@ void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent )
 		const char *p = pEvent->options;
 
 		p = nexttoken( token, p, ' ' );
-		byte r = token[0] ? atoi( token ) : 0;
+		int r = token[0] ? atoi( token ) : 0;
 		p = nexttoken( token, p, ' ' );
-		byte g = token[0] ? atoi( token ) : 0;
+		int g = token[0] ? atoi( token ) : 0;
 		p = nexttoken( token, p, ' ' );
-		byte b = token[0] ? atoi( token ) : 0;
+		int b = token[0] ? atoi( token ) : 0;
 		p = nexttoken( token, p, ' ' );
 		float flRange = token[0] ? atof( token ) : 0;
 		p = nexttoken( token, p, ' ' );
@@ -2079,7 +2079,8 @@ void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent )
 			m_pLightL->m_tColor.SetA( 255 );
 			m_pLightL->m_fRange = flRange;
 			m_pLightL->m_fIntensity = flIntensity;
-			m_pLightL->m_bEnabled = true;
+			if ( !m_pLightL->m_bEnabled )
+				m_pLightL->m_bEnabled.GetForModify() = true;
 		}
 
 		if ( m_pLightR )
@@ -2090,7 +2091,8 @@ void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent )
 			m_pLightR->m_tColor.SetA( 255 );
 			m_pLightR->m_fRange = flRange;
 			m_pLightR->m_fIntensity = flIntensity;
-			m_pLightR->m_bEnabled = true;
+			if ( !m_pLightR->m_bEnabled )
+				m_pLightR->m_bEnabled.GetForModify() = true;
 		}
 	}
 	else if ( nEvent == AE_NIHILANTH_LIGHT_OFF )
@@ -2110,7 +2112,11 @@ void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent )
 		DevMsg( " SHOCK WAVE\n" );
 		LaunchShockwave();
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_SHOCKWAVE_B || nEvent == AE_NIHILANTH_ATTACK_SHOCKWAVE_C )
+	else if ( nEvent == AE_NIHILANTH_ATTACK_SHOCKWAVE_B )
+	{
+		DevMsg( " SHOCK WAVE\n" );
+	}
+	else if ( nEvent == AE_NIHILANTH_ATTACK_SHOCKWAVE_C )
 	{
 		DevMsg( " SHOCK WAVE\n" );
 	}
@@ -2221,7 +2227,11 @@ void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent )
 	{
 		LaunchBallzOut();
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_MORTAR_SIMPLE || nEvent == AE_NIHILANTH_ATTACK_MORTAR_SIMPLE_2 )
+	else if ( nEvent == AE_NIHILANTH_ATTACK_MORTAR_SIMPLE )
+	{
+		LaunchMortars();
+	}
+	else if ( nEvent == AE_NIHILANTH_ATTACK_MORTAR_SIMPLE_2 )
 	{
 		LaunchMortars();
 	}
