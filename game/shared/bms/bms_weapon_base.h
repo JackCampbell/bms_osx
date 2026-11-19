@@ -90,11 +90,19 @@ public:
 	virtual float	GetMeleeRange( WeaponAttackMode_t mode ) const;
 	virtual float	GetMeleeForce( WeaponAttackMode_t mode ) const;
 	virtual bool	CanPlayPickupAnimation( void ) const;
+#ifdef CLIENT_DLL
+	bool			CanPlayPickupAnimation( void ) const	{ return false; }
+#endif
 	virtual void	PrimaryAttackNPC( void );
 	virtual void	SecondaryAttackNPC( void );
 	virtual float	GetShotSoundRadius( void );
 	virtual float	GetImpactSoundRadius( void );
 #ifdef CLIENT_DLL
+	virtual void	DoViewModelMuzzleEffects( CBlackMesaViewModel *pViewModel );
+	virtual void	DoWorldModelMuzzleEffects( void );
+	virtual void	CreateMuzzleFlashLight( C_BaseAnimating *pEntity, int iAttachment );
+	virtual void	EjectShell( const Vector &vecOrigin, const QAngle &angAngles, bool bViewModel );
+	virtual void	EjectBrass( const Vector &vecOrigin, const QAngle &angAngles, int iType );
 	virtual float	GetChargeLevel( void ) const	{ return 0.0f; }	// C_Weapon_Tau; read by the TauCharge material proxy
 #endif
 	virtual void	OnSprintEntered( void );
@@ -125,6 +133,11 @@ public:
 	void			ResetFidgetTime( void );
 
 protected:
+#ifdef CLIENT_DLL
+	Color			m_MuzzleLightColor;
+	float			m_flMuzzleLightRadius;
+	float			m_flMuzzleLightDecay;
+#endif
 	CNetworkVar( bool, m_bReleasedAttack1Button );
 	CNetworkVar( bool, m_bReleasedAttack2Button );
 	CNetworkVar( bool, m_bHoldingAttack1Button );

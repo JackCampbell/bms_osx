@@ -14,6 +14,9 @@
 
 #ifdef CLIENT_DLL
 #define CBlackMesaViewModel C_BlackMesaViewModel
+#define CBlackMesaBaseWeapon C_BlackMesaBaseWeapon
+#define CBlackMesaPlayer C_BlackMesaPlayer
+class CBlackMesaPlayer;
 #endif
 
 class CBlackMesaBaseWeapon;
@@ -44,6 +47,22 @@ public:
 private:
 	CCopyableUtlVector< SBodygroupOverride >	m_BodygroupOverrides;
 	bool			m_bBodygroupOverridesApplied;
+#ifdef CLIENT_DLL
+	virtual CStudioHdr	*OnNewModel( void );
+	virtual bool	ShouldPredict( void );
+	virtual void	ProcessMuzzleFlashEvent( void );
+
+	void			ResetGunLowering( void );
+	void			CalcGunLowering( CBlackMesaPlayer *pPlayer, CBlackMesaBaseWeapon *pWeapon, QAngle &angles );
+
+	int				GetMuzzleAttachment( void ) const	{ return m_iMuzzleAttachment; }
+	int				GetEjectBrassAttachment( void ) const	{ return m_iEjectBrassAttachment; }
+
+private:
+	float			m_flGunLowerAngle;
+	int				m_iMuzzleAttachment;
+	int				m_iEjectBrassAttachment;
+#endif
 };
 
 #endif // BMS_VIEWMODEL_H
