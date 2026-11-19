@@ -887,6 +887,55 @@ void C_NewLightSpawner::Release( void )
 	BaseClass::Release();
 }
 
+void C_NewLightSpawner::ClientThink( void )
+{
+	int nToCreate = m_nNumLights - m_nLightsCreated;
+	if ( nToCreate > 100 )
+		nToCreate = 100;
+	Vector vecForward = m_vecSpawnDir_Forward;
+	VectorNormalize( vecForward );
+	Vector vecRight = m_vecSpawnDir_Right;
+	VectorNormalize( vecRight );
+	Vector vecOrigin = GetAbsOrigin();
+
+	Msg( "NewLightsSpawner >>>> Creating %d Lights out of %d ....\n", nToCreate, m_nNumLights );
+	for ( int i = 0; i < nToCreate; i++ )
+	{
+		int n = i + m_nLightsCreated;
+		m_pLights[n] = g_NewRenderer.CreateCodePointLight( 0 );
+		if ( !m_pLights[n] )
+			continue;
+
+		m_pLights[n]->m_bActive = true;
+		m_pLights[n]->m_vecOrigin = vecOrigin + vecRight * m_fRowSpacing * ( n % m_nNumLightsInRow ) + vecForward * m_fColSpacing * ( n / m_nNumLightsInRow );
+		m_pLights[n]->m_flRange = m_fLightRange;
+		if ( m_bRandomColor )
+		{
+			m_pLights[n]->m_vecColor = Vector( random->RandomFloat( 0.0f, 1.0f ), random->RandomFloat( 0.0f, 1.0f ), random->RandomFloat( 0.0f, 1.0f ) );
+		}
+		else
+		{
+			m_pLights[n]->m_vecColor.x = GammaToLinearFullRange( m_tColor.r / 255.0f );
+			m_pLights[n]->m_vecColor.y = GammaToLinearFullRange( m_tColor.g / 255.0f );
+			m_pLights[n]->m_vecColor.z = GammaToLinearFullRange( m_tColor.b / 255.0f );
+		}
+		m_pLights[n]->m_flMaxDist = m_fLightIntensity;
+		m_pLights[n]->m_nUnknown34[1] = 0;
+		m_pLights[n]->m_bHasCookie = false;
+		float flRange = m_pLights[n]->m_flRange;
+		m_pLights[n]->m_vecUnknown498 = m_pLights[n]->m_vecOrigin - Vector( flRange, flRange, flRange );
+		m_pLights[n]->m_vecUnknown4a4 = m_pLights[n]->m_vecOrigin + Vector( flRange, flRange, flRange );
+		g_NewRenderer.AddCodeLight( m_pLights[n] );
+	}
+	Msg( "NewLightsSpawner >>>> %d Lights Created!! \n", m_nNumLights );
+
+	m_nLightsCreated = nToCreate;
+	if ( m_nLightsCreated >= m_nNumLights )
+		SetNextClientThink( CLIENT_THINK_NEVER );
+	else
+		SetNextClientThink( CLIENT_THINK_ALWAYS );
+}
+
 void C_NewLightSpawner::OnDataChanged( DataUpdateType_t type )
 {
 	BaseClass::OnDataChanged( type );
