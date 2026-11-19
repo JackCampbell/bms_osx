@@ -85,6 +85,8 @@
 extern void DrawHeadcrabBlur( int x, int y, int w, int h );
 // Defined in bms/init_0265_r_occlusion_tracker_enabled.cpp.
 extern IOcclusionTracker *OcclusionTracker();
+extern unsigned int HashFNV1a( const void *pData, unsigned int nLength );
+static inline void OcclusionTrackerBeginView( short nViewType, int nViewId, const VPlane &plane, bool bAllowNewQueries ) { OcclusionTracker()->BeginView( nViewType, nViewId, plane, bAllowNewQueries ); }
 #line 79
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -464,7 +466,15 @@ class CShadowDepthView : public CRendering3dView
 public:
 	CShadowDepthView(CViewRender *pMainView) : CRendering3dView( pMainView ) {}
 
-	void Setup( const CViewSetup &shadowViewIn, ITexture *pRenderTarget, ITexture *pDepthTexture, bool bRenderWorldAndObjects = true, bool bRenderViewModels = false );
+	void Setup( const CViewSetup &shadowViewIn, ITexture *pRenderTarget, ITexture *pDepthTexture, bool bRenderWorldAndObjects = true, bool bRenderViewModels = false )
+	{
+		BaseClass::Setup( shadowViewIn );
+		m_pRenderTarget = pRenderTarget;
+		m_pDepthTexture = pDepthTexture;
+		m_bRenderWorldAndObjects = bRenderWorldAndObjects;
+		m_bRenderViewModels = bRenderViewModels;
+	}
+
 	void Draw();
 
 private:
@@ -475,17 +485,105 @@ private:
 };
 
 //-----------------------------------------------------------------------------
-// Black Mesa: depth view rendered by CViewRender::UpdateDepthTexture
+// Black Mesa: cascaded shadow map depth view (CViewRender::UpdateCSMShadowDepthTexture)
 //-----------------------------------------------------------------------------
-class CDepthViewNew : public CShadowDepthView
+class CShadowCSMDepthView : public CRendering3dView
 {
-	DECLARE_CLASS( CDepthViewNew, CShadowDepthView );
+	DECLARE_CLASS( CShadowCSMDepthView, CRendering3dView );
 public:
-	CDepthViewNew(CViewRender *pMainView) : CShadowDepthView( pMainView ) { m_flMaxDepth = 4000.0f; }
+	CShadowCSMDepthView(CViewRender *pMainView) : CRendering3dView( pMainView ) {}
+
+	void Setup( const CViewSetup &shadowViewIn, ITexture *pRenderTarget, ITexture *pDepthTexture, bool bRenderWorld, bool bDrawEntities, bool bDrawStaticProps, bool bRenderViewModels, bool bRenderTranslucents, bool bUseWorldListCache )
+	{
+		BaseClass::Setup( shadowViewIn );
+		m_pRenderTarget = pRenderTarget;
+		m_pDepthTexture = pDepthTexture;
+		m_bRenderWorld = bRenderWorld;
+		m_bDrawEntities = bDrawEntities;
+		m_bDrawStaticProps = bDrawStaticProps;
+		m_bRenderViewModels = bRenderViewModels;
+		m_bRenderTranslucents = bRenderTranslucents;
+		m_bUseWorldListCache = bUseWorldListCache;
+	}
 
 	void Draw();
 
 private:
+	ITexture *m_pRenderTarget;
+	ITexture *m_pDepthTexture;
+	bool m_bRenderWorld;
+	bool m_bDrawEntities;
+	bool m_bDrawStaticProps;
+	bool m_bRenderViewModels;
+	bool m_bRenderTranslucents;
+	bool m_bUseWorldListCache;
+};
+
+//-----------------------------------------------------------------------------
+// Black Mesa: deferred light shadow depth view (CViewRender::UpdateDeferredShadowDepthTexture)
+//-----------------------------------------------------------------------------
+class CShadowDepthNextGenView : public CRendering3dView
+{
+	DECLARE_CLASS( CShadowDepthNextGenView, CRendering3dView );
+public:
+	CShadowDepthNextGenView(CViewRender *pMainView) : CRendering3dView( pMainView ) {}
+
+	void Setup( const CViewSetup &shadowViewIn, ITexture *pRenderTarget, ITexture *pDepthTexture, bool bRenderWorld, bool bDrawEntities, bool bDrawStaticProps, bool bUnused3, bool bRenderTranslucents, bool bClear, bool bUnused6, bool bUseWorldListCache )
+	{
+		BaseClass::Setup( shadowViewIn );
+		m_pRenderTarget = pRenderTarget;
+		m_pDepthTexture = pDepthTexture;
+		m_bRenderWorld = bRenderWorld;
+		m_bDrawEntities = bDrawEntities;
+		m_bDrawStaticProps = bDrawStaticProps;
+		m_bUnused3 = bUnused3;
+		m_bRenderTranslucents = bRenderTranslucents;
+		m_bClear = bClear;
+		m_bUnused6 = bUnused6;
+		m_bUseWorldListCache = bUseWorldListCache;
+	}
+
+	void Draw();
+	void Draw_Fast();
+
+private:
+	ITexture *m_pRenderTarget;
+	ITexture *m_pDepthTexture;
+	bool m_bRenderWorld;
+	bool m_bDrawEntities;
+	bool m_bDrawStaticProps;
+	bool m_bUnused3;
+	bool m_bRenderTranslucents;
+	bool m_bClear;
+	bool m_bUnused6;
+	bool m_bUseWorldListCache;
+};
+
+//-----------------------------------------------------------------------------
+// Black Mesa: depth view rendered by CViewRender::UpdateDepthTexture
+//-----------------------------------------------------------------------------
+class CDepthViewNew : public CRendering3dView
+{
+	DECLARE_CLASS( CDepthViewNew, CRendering3dView );
+public:
+	CDepthViewNew(CViewRender *pMainView) : CRendering3dView( pMainView ) { m_flMaxDepth = 4000.0f; }
+
+	void Setup( const CViewSetup &depthViewIn, ITexture *pRenderTarget, ITexture *pDepthTexture, bool bRenderWorldAndObjects = true, bool bRenderViewModels = false )
+	{
+		BaseClass::Setup( depthViewIn );
+		m_pRenderTarget = pRenderTarget;
+		m_pDepthTexture = pDepthTexture;
+		m_bRenderWorldAndObjects = bRenderWorldAndObjects;
+		m_bRenderViewModels = bRenderViewModels;
+	}
+
+	void Draw();
+
+private:
+	ITexture *m_pRenderTarget;
+	ITexture *m_pDepthTexture;
+	bool m_bRenderWorldAndObjects;
+	bool m_bRenderViewModels;
 	float m_flMaxDepth;
 };
 #line 446
@@ -741,7 +839,7 @@ public:
 //-----------------------------------------------------------------------------
 // Computes draw flags for the engine to build its world surface lists
 //-----------------------------------------------------------------------------
-static inline unsigned long BuildEngineDrawWorldListFlags( unsigned nDrawFlags )
+static inline unsigned long BuildEngineDrawWorldListFlags( unsigned nDrawFlags, bool bGBufferWater )
 {
 	unsigned long nEngineFlags = 0;
 
@@ -790,11 +888,44 @@ static inline unsigned long BuildEngineDrawWorldListFlags( unsigned nDrawFlags )
 	if( nDrawFlags & DF_SSAO_DEPTH_PASS )
 	{
 		nEngineFlags |= DRAWWORLDLISTS_DRAW_SSAO | DRAWWORLDLISTS_DRAW_STRICTLYUNDERWATER | DRAWWORLDLISTS_DRAW_INTERSECTSWATER | DRAWWORLDLISTS_DRAW_STRICTLYABOVEWATER ;
-		nEngineFlags &= ~( DRAWWORLDLISTS_DRAW_WATERSURFACE | DRAWWORLDLISTS_DRAW_REFRACTION | DRAWWORLDLISTS_DRAW_REFLECTION );
+		nEngineFlags &= ~( DRAWWORLDLISTS_DRAW_WATERSURFACE | DRAWWORLDLISTS_DRAW_REFRACTION | DRAWWORLDLISTS_DRAW_REFLECTION | DRAWWORLDLISTS_DRAW_SKYBOX );
+	}
+
+	if( nDrawFlags & DF_DRAW_SSAO )
+	{
+		nEngineFlags &= ~( DRAWWORLDLISTS_DRAW_REFRACTION | DRAWWORLDLISTS_DRAW_REFLECTION | DRAWWORLDLISTS_DRAW_SKYBOX );
+		if ( !bGBufferWater )
+			nEngineFlags &= ~DRAWWORLDLISTS_DRAW_WATERSURFACE;
+		nEngineFlags |= DRAWWORLDLISTS_DRAW_GBUFFER_FAST;
+	}
+
+	if( nDrawFlags & 0x400000 )
+	{
+		nEngineFlags &= ~( DRAWWORLDLISTS_DRAW_REFRACTION | DRAWWORLDLISTS_DRAW_REFLECTION | DRAWWORLDLISTS_DRAW_SKYBOX );
+		if ( !bGBufferWater )
+			nEngineFlags &= ~DRAWWORLDLISTS_DRAW_WATERSURFACE;
+		nEngineFlags |= DRAWWORLDLISTS_DRAW_GBUFFER_FAST2;
+	}
+
+	if( nDrawFlags & 0x800000 )
+	{
+		nEngineFlags &= ~( DRAWWORLDLISTS_DRAW_REFRACTION | DRAWWORLDLISTS_DRAW_REFLECTION | DRAWWORLDLISTS_DRAW_SKYBOX );
+		if ( !bGBufferWater )
+			nEngineFlags &= ~DRAWWORLDLISTS_DRAW_WATERSURFACE;
+		nEngineFlags |= DRAWWORLDLISTS_DRAW_GBUFFER_FAST3;
+	}
+
+	if( nDrawFlags & 0x200000 )
+	{
+		nEngineFlags &= ~( DRAWWORLDLISTS_DRAW_REFRACTION | DRAWWORLDLISTS_DRAW_REFLECTION | DRAWWORLDLISTS_DRAW_SKYBOX );
+		if ( !bGBufferWater )
+			nEngineFlags &= ~DRAWWORLDLISTS_DRAW_WATERSURFACE;
+		nEngineFlags |= DRAWWORLDLISTS_DRAW_GBUFFER;
 	}
 
 	return nEngineFlags;
 }
+#line 746
 
 //-----------------------------------------------------------------------------
 //
@@ -1151,6 +1282,81 @@ void CViewRender::DrawViewModels( const CViewSetup &view, bool drawViewmodel, bo
 		}
 	}
 }
+
+static void GetFogColor( fogparams_t *pFogParams, float *pColor );
+static float GetFogStart( fogparams_t *pFogParams );
+static float GetFogEnd( fogparams_t *pFogParams );
+static bool GetFogEnable( fogparams_t *pFogParams );
+static float GetFogMaxDensity( fogparams_t *pFogParams );
+
+//-----------------------------------------------------------------------------
+// Purpose: Actually draw the view model
+// Input  : drawViewModel - 
+//-----------------------------------------------------------------------------
+void CViewRender::DrawViewModels( const CViewSetup &view, bool drawViewmodel )
+{
+	if ( !drawViewmodel )
+		return;
+
+	VPROF( "CViewRender::DrawViewModel" );
+
+	CMatRenderContextPtr pRenderContext( materials );
+
+	C_BasePlayer *pbp = C_BasePlayer::GetLocalPlayer();
+	if ( pbp )
+	{
+		fogparams_t *pFogParams = pbp->GetFogParams();
+		if ( GetFogEnable( pFogParams ) )
+		{
+			float fogColor[3];
+			GetFogColor( pFogParams, fogColor );
+			pRenderContext->FogMode( MATERIAL_FOG_LINEAR );
+			pRenderContext->FogColor3fv( fogColor );
+			pRenderContext->FogStart( GetFogStart( pFogParams ) );
+			pRenderContext->FogEnd( GetFogEnd( pFogParams ) );
+			pRenderContext->FogMaxDensity( GetFogMaxDensity( pFogParams ) );
+		}
+	}
+
+	// Restore the matrices
+	pRenderContext->MatrixMode( MATERIAL_PROJECTION );
+	pRenderContext->PushMatrix();
+
+	CViewSetup viewModelSetup( view );
+	viewModelSetup.zNear = view.zNearViewmodel;
+	viewModelSetup.zFar = view.zFarViewmodel;
+	viewModelSetup.fov = view.fovViewmodel;
+	viewModelSetup.m_flAspectRatio = engine->GetScreenAspectRatio();
+
+	ITexture *pRTColor = NULL;
+	ITexture *pRTDepth = NULL;
+	if( view.m_eStereoEye != STEREO_EYE_MONO )
+	{
+		pRTColor = g_pSourceVR->GetRenderTarget( (ISourceVirtualReality::VREye)(view.m_eStereoEye-1), ISourceVirtualReality::RT_Color );
+		pRTDepth = g_pSourceVR->GetRenderTarget( (ISourceVirtualReality::VREye)(view.m_eStereoEye-1), ISourceVirtualReality::RT_Depth );
+	}
+
+	render->Push3DView( pRenderContext, viewModelSetup, 0, pRTColor, GetFrustum(), pRTDepth );
+
+	// HACK HACK:  Munge the depth range to prevent view model from poking into walls, etc.
+	// Force clipped down range
+	pRenderContext->DepthRange( 0.0f, 0.1f );
+
+	g_CascadeLightManager.BeginViewModelRendering();
+	DrawViewModels( view, true, true );
+
+	// Reset the depth range to the original values
+	pRenderContext->DepthRange( 0.0f, 1.0f );
+
+	render->PopView( pRenderContext, GetFrustum() );
+	g_CascadeLightManager.EndViewModelRendering();
+
+	// Restore the matrices
+	pRenderContext->MatrixMode( MATERIAL_PROJECTION );
+	pRenderContext->PopMatrix();
+
+	pRenderContext->FogMode( MATERIAL_FOG_NONE );
+}
 #line 1139
 
 
@@ -1324,16 +1530,38 @@ bool CViewRender::UpdateShadowDepthTexture( ITexture *pRenderTarget, ITexture *p
 	return true;
 }
 
-// Placeholder until the retail body (client.so 0x708640) is reconstructed.
-bool CViewRender::UpdateCSMShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView, bool bFlag0, bool bFlag1, bool bFlag2, bool bFlag3, bool bFlag4, bool bDynamic )
+bool CViewRender::UpdateCSMShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowViewIn, bool bFlag0, bool bFlag1, bool bFlag2, bool bFlag3, bool bFlag4, bool bDynamic )
 {
-	return UpdateShadowDepthTexture( pRenderTarget, pDepthTexture, shadowView );
+	VPROF_INCREMENT_COUNTER( "shadow depth textures rendered", 1 );
+
+	CMatRenderContextPtr pRenderContext( materials );
+
+	char szPIXEventName[128];
+	sprintf( szPIXEventName, "UpdateShadowDepthTexture (%s)", pDepthTexture->GetName() );
+	PIXEVENT( pRenderContext, szPIXEventName );
+
+	CRefPtr<CShadowCSMDepthView> pShadowDepthView = new CShadowCSMDepthView( this );
+	pShadowDepthView->Setup( shadowViewIn, pRenderTarget, pDepthTexture, bFlag0, bFlag1, bFlag2, bFlag3, bFlag4, bDynamic );
+	AddViewToScene( pShadowDepthView );
+
+	return true;
 }
 
-// Placeholder until the retail body (client.so 0x708930) is reconstructed.
-bool CViewRender::UpdateDeferredShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView, bool bFlag0, bool bFlag1, bool bFlag2, bool bFlag3, bool bFlag4, bool bFlag5, bool bFlag6, bool bFlag7 )
+bool CViewRender::UpdateDeferredShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowViewIn, bool bFlag0, bool bFlag1, bool bFlag2, bool bFlag3, bool bFlag4, bool bFlag5, bool bFlag6, bool bFlag7 )
 {
-	return UpdateShadowDepthTexture( pRenderTarget, pDepthTexture, shadowView );
+	VPROF_INCREMENT_COUNTER( "shadow depth textures rendered", 1 );
+
+	CMatRenderContextPtr pRenderContext( materials );
+
+	char szPIXEventName[128];
+	sprintf( szPIXEventName, "UpdateShadowDepthTexture (%s)", pDepthTexture->GetName() );
+	PIXEVENT( pRenderContext, szPIXEventName );
+
+	CRefPtr<CShadowDepthNextGenView> pShadowDepthView = new CShadowDepthNextGenView( this );
+	pShadowDepthView->Setup( shadowViewIn, pRenderTarget, pDepthTexture, bFlag0, bFlag1, bFlag2, bFlag3, bFlag4, bFlag5, bFlag6, bFlag7 );
+	AddViewToScene( pShadowDepthView );
+
+	return true;
 }
 
 bool CViewRender::UpdateDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &depthViewIn, bool bRenderWorldAndObjects, bool bRenderViewModels )
@@ -2092,7 +2320,7 @@ void CViewRender::RenderView( const CViewSetup &view, int nClearFlags, int whatT
 		GetClientModeNormal()->DoPostScreenSpaceEffects( &view );
 		DrawHeadcrabBlur( view.x, view.y, view.width, view.height );
 		// Now actually draw the viewmodel
-		DrawViewModels( view, whatToDraw & RENDERVIEW_DRAWVIEWMODEL, true );
+		DrawViewModels( view, whatToDraw & RENDERVIEW_DRAWVIEWMODEL );
 
 		DrawUnderwaterOverlay();
 
@@ -3172,7 +3400,7 @@ bool CViewRender::DrawOneMonitor( ITexture *pRenderTarget, int cameraNum, C_Poin
 	return true;
 }
 
-void CViewRender::DrawMonitors( const CViewSetup &cameraView )
+bool CViewRender::DrawMonitors( const CViewSetup &cameraView )
 {
 #ifdef PORTAL
 	g_pPortalRender->DrawPortalsToTextures( this, cameraView );
@@ -3183,19 +3411,7 @@ void CViewRender::DrawMonitors( const CViewSetup &cameraView )
 	// Early out if no cameras
 	C_PointCamera *pCameraEnt = GetPointCameraList();
 	if ( !pCameraEnt )
-		return;
-
-	tmZone( TELEMETRY_LEVEL0, TMZF_NONE, "%s", __FUNCTION__ );
-
-#ifdef _DEBUG
-	g_bRenderingCameraView = true;
-#endif
-
-	// FIXME: this should check for the ability to do a render target maybe instead.
-	// FIXME: shouldn't have to truck through all of the visible entities for this!!!!
-	ITexture *pCameraTarget = GetCameraTexture();
-	int width = pCameraTarget->GetActualWidth();
-	int height = pCameraTarget->GetActualHeight();
+		return false;
 
 	C_BasePlayer *player = C_BasePlayer::GetLocalPlayer();
 	
@@ -3205,28 +3421,33 @@ void CViewRender::DrawMonitors( const CViewSetup &cameraView )
 		if ( !pCameraEnt->IsActive() || pCameraEnt->IsDormant() )
 			continue;
 
+		if ( !pCameraEnt->ShouldRenderThisFrame() )
+			continue;
+
+		pCameraEnt->MarkRendered();
+
+		ITexture *pCameraTarget = pCameraEnt->GetRenderTarget();
+		if ( !pCameraTarget || pCameraTarget->IsError() )
+		{
+			Msg( "Error: Render Target [ %s ] texture not found or invalid!\n", pCameraTarget->GetName() );
+			continue;
+		}
+
+		int width = pCameraTarget->GetActualWidth();
+		int height = pCameraTarget->GetActualHeight();
+
 		if ( !DrawOneMonitor( pCameraTarget, cameraNum, pCameraEnt, cameraView, player, 0, 0, width, height ) )
 			continue;
 
 		++cameraNum;
 	}
 
-	if ( IsX360() && cameraNum > 0 )
-	{
-		// resolve render target to system memory texture
-		// resolving *after* all monitors drawn to ensure a single blit using fastest resolve path
-		CMatRenderContextPtr pRenderContext( materials );
-		pRenderContext->PushRenderTargetAndViewport( pCameraTarget );
-		pRenderContext->CopyRenderTargetToTextureEx( pCameraTarget, 0, NULL, NULL );
-		pRenderContext->PopRenderTargetAndViewport();
-	}
-
-#ifdef _DEBUG
-	g_bRenderingCameraView = false;
-#endif
-
+	return cameraNum > 0;
+#else
+	return false;
 #endif // USE_MONITORS
 }
+#line 3181
 
 
 //-----------------------------------------------------------------------------
@@ -3411,7 +3632,7 @@ void CRendering3dView::UpdateRenderablesOpacity()
 //-----------------------------------------------------------------------------
 // Kinda awkward...three optional parameters at the end...
 void CRendering3dView::BuildWorldRenderLists( bool bDrawEntities, int iForceViewLeaf /* = -1 */, 
-	bool bUseCacheIfEnabled /* = true */, bool bShadowDepth /* = false */, float *pReflectionWaterHeight /*= NULL*/ )
+	bool bUseCacheIfEnabled /* = true */, int nDepthMode /* = 0 */, float *pReflectionWaterHeight /*= NULL*/ )
 {
 	VPROF_BUDGET( "BuildWorldRenderLists", VPROF_BUDGETGROUP_WORLD_RENDERING );
 
@@ -3433,7 +3654,7 @@ void CRendering3dView::BuildWorldRenderLists( bool bDrawEntities, int iForceView
 
 		render->BuildWorldLists( m_pWorldRenderList, m_pWorldListInfo, 
 			( m_pCustomVisibility ) ? m_pCustomVisibility->m_iForceViewLeaf : iForceViewLeaf, 
-			pVisData, bShadowDepth, pReflectionWaterHeight );
+			pVisData, nDepthMode, pReflectionWaterHeight );
 
 		if ( bUseCache && !pVisData )
 		{
@@ -3580,7 +3801,7 @@ void CRendering3dView::DrawWorld( IMatRenderContext *pRenderContext, float water
 		return;
 	}
 
-	unsigned long engineFlags = BuildEngineDrawWorldListFlags( m_DrawFlags );
+	unsigned long engineFlags = BuildEngineDrawWorldListFlags( m_DrawFlags, m_bUnknownFlags[5] );
 
 	render->DrawWorldLists( pRenderContext, m_pWorldRenderList, engineFlags, waterZAdjust );
 }
@@ -3914,7 +4135,7 @@ static inline void DrawOpaqueRenderable( IClientRenderable *pEnt, bool bTwoPass,
 
 
 ConVar r_drawopaquestaticpropslast( "r_drawopaquestaticpropslast", "0", 0, "Whether opaque static props are rendered after non-npcs" );
-
+static ConVar r_occlusion_tracker_shadowdepthview_enabled( "r_occlusion_tracker_shadowdepthview_enabled", "1", 0 );
 #define DEBUG_BUCKETS 0
 
 #if DEBUG_BUCKETS
@@ -4614,7 +4835,7 @@ void CRendering3dView::DrawTranslucentRenderables( bool bInSkybox, bool bShadowD
 // 	bool bDrawAboveWater = (nFlags & DF_RENDER_ABOVEWATER) != 0;
 // 	bool bDrawWater = (nFlags & DF_RENDER_WATER) != 0;
 // 	bool bClipSkybox = (nFlags & DF_CLIP_SKYBOX ) != 0;
-	unsigned long nEngineDrawFlags = BuildEngineDrawWorldListFlags( m_DrawFlags & ~DF_DRAWSKYBOX );
+	unsigned long nEngineDrawFlags = BuildEngineDrawWorldListFlags( m_DrawFlags & ~DF_DRAWSKYBOX, m_bUnknownFlags[5] );
 
 	DetailObjectSystem()->BeginTranslucentDetailRendering();
 
@@ -5154,14 +5375,6 @@ void CPortalSkyboxView::Draw()
 //-----------------------------------------------------------------------------
 // 
 //-----------------------------------------------------------------------------
-void CShadowDepthView::Setup( const CViewSetup &shadowViewIn, ITexture *pRenderTarget, ITexture *pDepthTexture, bool bRenderWorldAndObjects, bool bRenderViewModels )
-{
-	BaseClass::Setup( shadowViewIn );
-	m_pRenderTarget = pRenderTarget;
-	m_pDepthTexture = pDepthTexture;
-	m_bRenderWorldAndObjects = bRenderWorldAndObjects;
-	m_bRenderViewModels = bRenderViewModels;
-}
 #line 4943
 
 
@@ -5179,6 +5392,11 @@ bool DrawingMainView() //for easy externing
 //-----------------------------------------------------------------------------
 // 
 //-----------------------------------------------------------------------------
+extern ConVar cl_csm_world_shadows;
+extern ConVar cl_csm_shadows;
+extern ConVar cl_csm_disable_culling;
+extern ConVar cl_csm_translucent_shadows;
+
 void CShadowDepthView::Draw()
 {
 	VPROF_BUDGET( "CShadowDepthView::Draw", VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING );
@@ -5191,25 +5409,25 @@ void CShadowDepthView::Draw()
 
 	pRenderContext->ClearColor3ub(0xFF, 0xFF, 0xFF);
 
-#if defined( _X360 )
-	pRenderContext->PushVertexShaderGPRAllocation( 112 ); //almost all work is done in vertex shaders for depth rendering, max out their threads
-#endif
-
-	pRenderContext.SafeRelease();
-
-	if( IsPC() )
-	{
-		render->Push3DView( pRenderContext, (*this), VIEW_CLEAR_DEPTH, m_pRenderTarget, GetFrustum(), m_pDepthTexture );
-	}
-	else if( IsX360() )
-	{
-		//for the 360, the dummy render target has a separate depth buffer which we Resolve() from afterward
-		render->Push3DView( pRenderContext, (*this), VIEW_CLEAR_DEPTH, m_pRenderTarget, GetFrustum() );
-	}
+	render->Push3DView( pRenderContext, (*this), VIEW_CLEAR_COLOR | VIEW_CLEAR_DEPTH, m_pRenderTarget, GetFrustum(), m_pDepthTexture );
 
 	SetupCurrentView( origin, angles, VIEW_SHADOW_DEPTH_TEXTURE );
 
 	MDLCACHE_CRITICAL_SECTION();
+
+	bool bRenderWorld = m_bRenderWorldAndObjects && !m_bCSMView || ( cl_csm_world_shadows.GetBool() && cl_csm_shadows.GetBool() );
+
+	if ( ( m_bCSMView ) && ( bRenderWorld ) )
+	{
+		render->DrawTopView( true );
+		render->TopViewNoBackfaceCulling( true );
+		render->TopViewNoVisCheck( true );
+		render->TopViewBounds( Vector2D( -30000.0f, -30000.0f ), Vector2D( 30000.0f, 30000.0f ) );
+		if ( !cl_csm_disable_culling.GetBool() )
+		{
+			render->SetTopViewVolumeCuller( m_pCSMVolumeCuller );
+		}
+	}
 
 	{
 		VPROF_BUDGET( "BuildWorldRenderLists", VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING );
@@ -5221,10 +5439,19 @@ void CShadowDepthView::Draw()
 		BuildRenderableRenderLists( CurrentViewID() );
 	}
 
+	if ( ( m_bCSMView ) && ( bRenderWorld ) )
+	{
+		render->TopViewNoBackfaceCulling( false );
+		render->TopViewNoVisCheck( false );
+		render->DrawTopView( false );
+		render->SetTopViewVolumeCuller( NULL );
+	}
+
 	engine->Sound_ExtraUpdate();	// Make sure sound doesn't stutter
 
 	m_DrawFlags = m_pMainView->GetBaseDrawFlags() | DF_RENDER_UNDERWATER | DF_RENDER_ABOVEWATER | DF_SHADOW_DEPTH_MAP;	// Don't draw water surface...
 
+	if ( bRenderWorld )
 	{
 		VPROF_BUDGET( "DrawWorld", VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING );
 		DrawWorld( pRenderContext, 0.0f );
@@ -5232,11 +5459,341 @@ void CShadowDepthView::Draw()
 
 	// Draw opaque and translucent renderables with appropriate override materials
 	// OVERRIDE_DEPTH_WRITE is OK with a NULL material pointer
-	modelrender->ForcedMaterialOverride( NULL, OVERRIDE_DEPTH_WRITE );	
+	modelrender->ForcedMaterialOverride( NULL, (OverrideType_t)3 );
+
+	if ( m_bRenderWorldAndObjects )
+	{
+		VPROF_BUDGET( "DrawOpaqueRenderables", VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING );
+		DrawOpaqueRenderables( DEPTH_MODE_SHADOW, true, true );
+	}
+
+	if ( m_bRenderViewModels )
+	{
+		m_pMainView->DrawViewModels( *this, true, true );
+	}
+
+	if ( m_bCSMView )
+	{
+		if ( cl_csm_translucent_shadows.GetBool() && ( g_CascadeLightManager.GetCSMQualityMode() > CSMQUALITY_LOW ) )
+		{
+			DrawTranslucentRenderablesGBuffer();
+		}
+	}
+
+	modelrender->ForcedMaterialOverride( 0 );
+
+	m_DrawFlags = 0;
+
+	render->PopView( pRenderContext, GetFrustum() );
+
+	pRenderContext->ClearColor3ub( 0, 0, 0 );
+}
+
+void CShadowCSMDepthView::Draw()
+{
+	VPROF_BUDGET( "CShadowDepthView::Draw", VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING );
+
+	// Start view
+	unsigned int visFlags;
+	m_pMainView->SetupVis( (*this), visFlags );
+
+	CMatRenderContextPtr pRenderContext( materials );
+
+	pRenderContext->ClearColor3ub(0xFF, 0xFF, 0xFF);
+
+	render->Push3DView( pRenderContext, (*this), VIEW_CLEAR_COLOR | VIEW_CLEAR_DEPTH, m_pRenderTarget, GetFrustum(), m_pDepthTexture );
+
+	SetupCurrentView( origin, angles, VIEW_SHADOW_DEPTH_TEXTURE );
+
+	MDLCACHE_CRITICAL_SECTION();
+
+	unsigned int nViewKey = ( ( (unsigned int)x >> 6 ) & 0xff ) | ( ( ( (unsigned int)y >> 6 ) & 0xff ) << 8 ) | ( ( ( (unsigned int)width >> 6 ) & 0xff ) << 16 ) | ( ( (unsigned int)height >> 6 ) << 24 );
+	OcclusionTrackerBeginView( 3, nViewKey, GetFrustum()[FRUSTUM_NEARZ], true );
+
+	bool bRenderWorld = m_bRenderWorld && cl_csm_world_shadows.GetBool() && cl_csm_shadows.GetBool();
+
+	render->DrawTopView( true );
+	render->TopViewNoBackfaceCulling( true );
+	render->TopViewNoVisCheck( true );
+	render->TopViewBounds( Vector2D( -30000.0f, -30000.0f ), Vector2D( 30000.0f, 30000.0f ) );
+	if ( !cl_csm_disable_culling.GetBool() )
+	{
+		render->SetTopViewVolumeCuller( m_pCSMVolumeCuller );
+	}
+
+	{
+		VPROF_BUDGET( "BuildWorldRenderLists", VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING );
+		BuildWorldRenderLists( true, -1, m_bUseWorldListCache, true );
+	}
+
+	{
+		VPROF_BUDGET( "BuildRenderableRenderLists", VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING );
+		BuildRenderableRenderLists( CurrentViewID() );
+	}
+
+	render->TopViewNoBackfaceCulling( false );
+	render->TopViewNoVisCheck( false );
+	render->DrawTopView( false );
+	render->SetTopViewVolumeCuller( NULL );
+
+	engine->Sound_ExtraUpdate();	// Make sure sound doesn't stutter
+
+	m_DrawFlags = m_pMainView->GetBaseDrawFlags() | DF_RENDER_UNDERWATER | DF_RENDER_ABOVEWATER | DF_SHADOW_DEPTH_MAP;
+
+	if ( bRenderWorld )
+	{
+		VPROF_BUDGET( "DrawWorld", VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING );
+		DrawWorld( pRenderContext, 0.0f );
+	}
+
+	modelrender->ForcedMaterialOverride( NULL, (OverrideType_t)3 );
 
 	{
 		VPROF_BUDGET( "DrawOpaqueRenderables", VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING );
-		DrawOpaqueRenderables( DEPTH_MODE_SHADOW );
+		DrawOpaqueRenderables( DEPTH_MODE_SHADOW, m_bDrawEntities, m_bDrawStaticProps );
+	}
+
+	if ( m_bRenderViewModels )
+	{
+		m_pMainView->DrawViewModels( *this, true, true );
+	}
+
+	if ( m_bRenderTranslucents )
+	{
+		DrawTranslucentRenderablesGBuffer();
+	}
+
+	modelrender->ForcedMaterialOverride( 0 );
+
+	OcclusionTracker()->EndView();
+
+	m_DrawFlags = 0;
+
+	render->PopView( pRenderContext, GetFrustum() );
+
+	pRenderContext->ClearColor3ub( 0, 0, 0 );
+}
+
+static inline unsigned int ShadowDepthViewKey( const CViewSetup &view, ITexture *pRenderTarget, ITexture *pDepthTexture )
+{
+	struct
+	{
+		int x, y, width, height;
+		int64 nRenderTarget;
+		int64 nDepthTexture;
+	} key;
+	memset( &key, 0, sizeof( key ) );
+	key.x = view.x;
+	key.y = view.y;
+	key.width = view.width;
+	key.height = view.height;
+	key.nRenderTarget = (intp)pRenderTarget;
+	key.nDepthTexture = (intp)pDepthTexture;
+	return HashFNV1a( &key, sizeof( key ) );
+}
+
+void CShadowDepthNextGenView::Draw()
+{
+	VPROF_BUDGET( "CShadowDepthNextGenView::Draw", VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING );
+
+	// Start view
+	unsigned int visFlags;
+	m_pMainView->SetupVis( (*this), visFlags );
+
+	CMatRenderContextPtr pRenderContext( materials );
+
+	pRenderContext->ClearColor4ub( 0xFF, 0xFF, 0xFF, 0xFF );
+
+	render->Push3DView( pRenderContext, (*this), m_bClear ? ( VIEW_CLEAR_COLOR | VIEW_CLEAR_DEPTH ) : 0, m_pRenderTarget, GetFrustum(), m_pDepthTexture );
+
+	SetupCurrentView( origin, angles, VIEW_SSAO );
+
+	MDLCACHE_CRITICAL_SECTION();
+
+	bool bOcclusion = r_occlusion_tracker_shadowdepthview_enabled.GetBool();
+	if ( bOcclusion )
+	{
+		OcclusionTrackerBeginView( 4, ShadowDepthViewKey( *this, m_pRenderTarget, m_pDepthTexture ), GetFrustum()[FRUSTUM_NEARZ], true );
+	}
+
+	{
+		VPROF_BUDGET( "BuildWorldRenderLists", VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING );
+		BuildWorldRenderLists( m_bDrawEntities || m_bDrawStaticProps, -1, m_bUseWorldListCache, true );
+	}
+
+	{
+		VPROF_BUDGET( "BuildRenderableRenderLists", VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING );
+		BuildRenderableRenderLists( CurrentViewID() );
+	}
+
+	engine->Sound_ExtraUpdate();	// Make sure sound doesn't stutter
+
+	m_DrawFlags = m_pMainView->GetBaseDrawFlags() | DF_SSAO_DEPTH_PASS;
+
+	if ( m_bRenderWorld )
+	{
+		VPROF_BUDGET( "DrawWorld", VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING );
+		DrawWorld( pRenderContext, 0.0f );
+	}
+
+	modelrender->ForcedMaterialOverride( NULL, (OverrideType_t)4 );
+
+	if ( m_bDrawEntities || m_bDrawStaticProps )
+	{
+		VPROF_BUDGET( "DrawOpaqueRenderables", VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING );
+		DrawOpaqueRenderables( DEPTH_MODE_SSA0, m_bDrawEntities, m_bDrawStaticProps );
+	}
+
+	if ( m_bRenderTranslucents )
+	{
+		VPROF_BUDGET( "DrawOpaqueRenderables", VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING );
+		DrawTranslucentRenderablesGBuffer();
+	}
+
+	if ( bOcclusion )
+	{
+		OcclusionTracker()->EndView();
+	}
+
+	modelrender->ForcedMaterialOverride( 0 );
+
+	m_DrawFlags = 0;
+
+	render->PopView( pRenderContext, GetFrustum() );
+
+	pRenderContext.SafeRelease();
+}
+
+void CShadowDepthNextGenView::Draw_Fast()
+{
+	VPROF_BUDGET( "CShadowDepthNextGenView::Draw_Fast", VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING );
+
+	// Start view
+	unsigned int visFlags;
+	m_pMainView->SetupVis( (*this), visFlags );
+
+	CMatRenderContextPtr pRenderContext( materials );
+
+	render->Push3DView( pRenderContext, (*this), VIEW_CLEAR_DEPTH, m_pRenderTarget, GetFrustum(), m_pDepthTexture );
+
+	SetupCurrentView( origin, angles, VIEW_SHADOW_DEPTH_TEXTURE );
+
+	MDLCACHE_CRITICAL_SECTION();
+
+	bool bOcclusion = r_occlusion_tracker_shadowdepthview_enabled.GetBool();
+	if ( bOcclusion )
+	{
+		OcclusionTrackerBeginView( 4, ShadowDepthViewKey( *this, m_pRenderTarget, m_pDepthTexture ), GetFrustum()[FRUSTUM_NEARZ], true );
+	}
+
+	{
+		VPROF_BUDGET( "BuildWorldRenderLists", VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING );
+		BuildWorldRenderLists( true, -1, true, true );
+	}
+
+	{
+		VPROF_BUDGET( "BuildRenderableRenderLists", VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING );
+		BuildRenderableRenderLists( CurrentViewID() );
+	}
+
+	engine->Sound_ExtraUpdate();	// Make sure sound doesn't stutter
+
+	m_DrawFlags = m_pMainView->GetBaseDrawFlags() | DF_RENDER_UNDERWATER | DF_RENDER_ABOVEWATER | DF_SHADOW_DEPTH_MAP;
+
+	{
+		VPROF_BUDGET( "DrawWorld", VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING );
+		DrawWorld( pRenderContext, 0.0f );
+	}
+
+	modelrender->ForcedMaterialOverride( NULL, (OverrideType_t)3 );
+
+	if ( m_bDrawStaticProps )
+	{
+		VPROF_BUDGET( "DrawOpaqueRenderables", VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING );
+		DrawOpaqueRenderables( DEPTH_MODE_SHADOW, true, true );
+		DrawTranslucentRenderablesGBuffer();
+	}
+
+	if ( bOcclusion )
+	{
+		OcclusionTracker()->EndView();
+	}
+
+	modelrender->ForcedMaterialOverride( 0 );
+
+	m_DrawFlags = 0;
+
+	render->PopView( pRenderContext, GetFrustum() );
+
+	pRenderContext.SafeRelease();
+}
+
+void CDepthViewNew::Draw()
+{
+	VPROF_BUDGET( "CDepthViewNew::Draw", VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING );
+
+	// Start view
+	unsigned int visFlags;
+	m_pMainView->SetupVis( (*this), visFlags );
+
+	CMatRenderContextPtr pRenderContext( materials );
+
+	pRenderContext->SetFloatRenderingParameter( 1, 1.0f );
+	pRenderContext->ClearColor4ub( 0xFF, 0xFF, 0xFF, 0xFF );
+
+	render->Push3DView( pRenderContext, (*this), VIEW_CLEAR_COLOR | VIEW_CLEAR_DEPTH, m_pRenderTarget, GetFrustum(), m_pDepthTexture );
+
+	SetupCurrentView( origin, angles, VIEW_SSAO );
+
+	MDLCACHE_CRITICAL_SECTION();
+
+	BuildWorldRenderLists( true, -1, true, 2 );
+	BuildRenderableRenderLists( CurrentViewID() );
+
+	engine->Sound_ExtraUpdate();	// Make sure sound doesn't stutter
+
+	m_DrawFlags = m_pMainView->GetBaseDrawFlags() | DF_SSAO_DEPTH_PASS;
+
+	{
+		VPROF_BUDGET( "DrawWorld", VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING );
+		DrawWorld( pRenderContext, 0.0f );
+	}
+
+	modelrender->ForcedMaterialOverride( NULL, (OverrideType_t)4 );
+
+	{
+		VPROF_BUDGET( "DrawOpaqueRenderables", VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING );
+		DrawOpaqueRenderables( DEPTH_MODE_SSA0, true, true );
+	}
+
+	pRenderContext->MatrixMode( MATERIAL_PROJECTION );
+	pRenderContext->PushMatrix();
+
+	CViewSetup viewModelSetup( *this );
+	viewModelSetup.zNear = zNearViewmodel;
+	viewModelSetup.zFar = zFarViewmodel;
+	viewModelSetup.fov = fovViewmodel;
+	viewModelSetup.m_flAspectRatio = engine->GetScreenAspectRatio();
+
+	render->Push3DView( pRenderContext, viewModelSetup, 0, m_pRenderTarget, GetFrustum(), m_pDepthTexture );
+
+	pRenderContext->SetFloatRenderingParameter( 1, 0.1f );
+	pRenderContext->DepthRange( 0.0f, 0.1f );
+
+	m_pMainView->DrawViewModels( *this, true, false );
+
+	pRenderContext->DepthRange( 0.0f, 1.0f );
+
+	render->PopView( pRenderContext, GetFrustum() );
+
+	pRenderContext->MatrixMode( MATERIAL_PROJECTION );
+	pRenderContext->PopMatrix();
+
+	pRenderContext->SetFloatRenderingParameter( 1, 1.0f );
+
+	{
+		VPROF_BUDGET( "DrawTranslucentRenderables", VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING );
+		DrawTranslucentRenderablesGBuffer();
 	}
 
 	modelrender->ForcedMaterialOverride( 0 );
@@ -5245,23 +5802,9 @@ void CShadowDepthView::Draw()
 
 	pRenderContext.GetFrom( materials );
 
-	if( IsX360() )
-	{
-		//Resolve() the depth texture here. Before the pop so the copy will recognize that the resolutions are the same
-		pRenderContext->CopyRenderTargetToTextureEx( m_pDepthTexture, -1, NULL, NULL );
-	}
-
 	render->PopView( pRenderContext, GetFrustum() );
 
-#if defined( _X360 )
-	pRenderContext->PopVertexShaderGPRAllocation();
-#endif
-}
-
-// Placeholder until the retail body (client.so 0x7105d0) is reconstructed.
-void CDepthViewNew::Draw()
-{
-	BaseClass::Draw();
+	pRenderContext.SafeRelease();
 }
 #line 5037
 
@@ -5561,7 +6104,7 @@ void CBaseWorldView::DrawGBufferSlowPass( float waterHeight, int viewID, float w
 	{
 		short nViewType = ( viewID == VIEW_REFLECTION ) ? 1 : ( ( viewID == VIEW_REFRACTION ) ? 2 : 0 );
 		int nViewId = s_bRefractiveGlassClip ? 2 : s_bReflectiveGlassClip;
-		OcclusionTracker()->BeginView( nViewType, nViewId, GetFrustum()[FRUSTUM_NEARZ], true );
+		OcclusionTrackerBeginView( nViewType, nViewId, GetFrustum()[FRUSTUM_NEARZ], true );
 	}
 
 	if ( m_DrawFlags & DF_DRAW_ENTITITES )
@@ -5819,7 +6362,7 @@ void CBaseWorldView::DrawGBufferFastPass( float waterHeight, int viewID, float w
 	{
 		short nViewType = ( viewID == VIEW_REFLECTION ) ? 1 : ( ( viewID == VIEW_REFRACTION ) ? 2 : 0 );
 		int nViewId = s_bRefractiveGlassClip ? 2 : s_bReflectiveGlassClip;
-		OcclusionTracker()->BeginView( nViewType, nViewId, GetFrustum()[FRUSTUM_NEARZ], true );
+		OcclusionTrackerBeginView( nViewType, nViewId, GetFrustum()[FRUSTUM_NEARZ], true );
 	}
 
 	if ( m_DrawFlags & DF_DRAW_ENTITITES )
@@ -6196,7 +6739,7 @@ void CBaseWorldView::DrawExecute( float waterHeight, view_id_t viewID, float wat
 	if ( bOcclusion )
 	{
 		short nViewType = ( viewID == VIEW_REFLECTION ) ? 1 : ( ( viewID == VIEW_REFRACTION ) ? 2 : 0 );
-		OcclusionTracker()->BeginView( nViewType, 0, GetFrustum()[FRUSTUM_NEARZ], false );
+		OcclusionTrackerBeginView( nViewType, 0, GetFrustum()[FRUSTUM_NEARZ], false );
 	}
 
 	bool bPostProcessed = false;
@@ -6217,7 +6760,11 @@ void CBaseWorldView::DrawExecute( float waterHeight, view_id_t viewID, float wat
 			if ( m_DelayedRefracts.Count() > 0 )
 			{
 				if ( m_bUnknownFlags[6] )
+				{
+					if ( m_bUnknownFlags[9] )
+						g_NewPostProcess.DrawLensflares( *this );
 					g_NewPostProcess.Render( *this, m_bUnknownFlags );
+				}
 				bPostProcessed = true;
 			}
 
@@ -6245,7 +6792,11 @@ void CBaseWorldView::DrawExecute( float waterHeight, view_id_t viewID, float wat
 		}
 
 		if ( m_bUnknownFlags[6] )
+		{
+			if ( m_bUnknownFlags[9] )
+				g_NewPostProcess.DrawLensflares( *this );
 			g_NewPostProcess.Render( *this, m_bUnknownFlags );
+		}
 	}
 
 	if ( nrdf_pp_debug.GetBool() )
@@ -6460,6 +7011,10 @@ void CSimpleWorldView::Setup( const CViewSetup &view, int nClearFlags, bool bDra
 //-----------------------------------------------------------------------------
 void CSimpleWorldView::Draw()
 {
+	static ConVar r_debug_render_off( "r_debug_render_off", "0" );
+	if ( r_debug_render_off.GetBool() )
+		return;
+
 	VPROF( "CViewRender::ViewDrawScene_NoWater" );
 
 	CMatRenderContextPtr pRenderContext( materials );
@@ -6469,9 +7024,9 @@ void CSimpleWorldView::Draw()
 	pRenderContext->PushVertexShaderGPRAllocation( 32 ); //lean toward pixel shader threads
 #endif
 
-	pRenderContext.SafeRelease();
-
 	DrawSetup( pRenderContext, 0, m_DrawFlags, 0 );
+
+	pRenderContext.SafeRelease();
 
 	if ( !m_fogInfo.m_bEyeInFogVolume )
 	{
@@ -6488,9 +7043,9 @@ void CSimpleWorldView::Draw()
 		unsigned char ucFogColor[3];
 		pRenderContext->GetFogColor( ucFogColor );
 		pRenderContext->ClearColor4ub( ucFogColor[0], ucFogColor[1], ucFogColor[2], 255 );
-	}
 
-	pRenderContext.SafeRelease();
+		pRenderContext.SafeRelease();
+	}
 
 	DrawExecute( 0, CurrentViewID(), 0 );
 
@@ -6501,6 +7056,7 @@ void CSimpleWorldView::Draw()
 	pRenderContext->PopVertexShaderGPRAllocation();
 #endif
 }
+#line 5661
 
 
 //-----------------------------------------------------------------------------
@@ -6703,38 +7259,34 @@ void CAboveWaterView::CReflectionView::Setup( bool bReflectEntities )
 // 
 //-----------------------------------------------------------------------------
 void CAboveWaterView::CReflectionView::Draw()
-{	CMatRenderContextPtr pRenderContext( materials );
-#ifdef PORTAL
-	g_pPortalRender->WaterRenderingHandler_PreReflection();
-#endif
+{
+	VPROF( "CAboveWaterView::CReflectionView::Draw" );
 
-	// Store off view origin and angles and set the new view
-	int nSaveViewID = CurrentViewID();
-	SetupCurrentView( origin, angles, VIEW_REFLECTION );
+	CMatRenderContextPtr pRenderContext( materials );
 
 	// Disable occlusion visualization in reflection
 	bool bVisOcclusion = r_visocclusion.GetInt();
 	r_visocclusion.SetValue( 0 );
 
+	int nSaveViewID = g_CurrentViewID;
+	g_CurrentViewID = VIEW_REFLECTION;
+	g_CascadeLightManager.BeginReflectionView();
+
 	DrawSetup( pRenderContext, GetOuter()->m_fogInfo.m_flWaterHeight, m_DrawFlags, 0.0f, GetOuter()->m_fogInfo.m_nVisibleFogVolumeLeaf );
+	SetupCurrentView( origin, angles, VIEW_REFLECTION );
 
 	EnableWorldFog();
 	DrawExecute( GetOuter()->m_fogInfo.m_flWaterHeight, VIEW_REFLECTION, 0.0f );
 
-	r_visocclusion.SetValue( bVisOcclusion );
-	
-#ifdef PORTAL
-	// deal with stencil
-	g_pPortalRender->WaterRenderingHandler_PostReflection();
-#endif
+	g_CascadeLightManager.EndReflectionView();
+	g_CurrentViewID = nSaveViewID;
 
-	// finish off the view and restore the previous view.
-	SetupCurrentView( origin, angles, ( view_id_t )nSaveViewID );
+	r_visocclusion.SetValue( bVisOcclusion );
 
 	// This is here for multithreading
-
 	pRenderContext->Flush();
 }
+#line 5895
 
 
 //-----------------------------------------------------------------------------
@@ -6756,34 +7308,30 @@ void CAboveWaterView::CRefractionView::Setup()
 // 
 //-----------------------------------------------------------------------------
 void CAboveWaterView::CRefractionView::Draw()
-{	CMatRenderContextPtr pRenderContext( materials );
-#ifdef PORTAL
-	g_pPortalRender->WaterRenderingHandler_PreRefraction();
-#endif
+{
+	VPROF( "CAboveWaterView::CRefractionView::Draw" );
 
-	// Store off view origin and angles and set the new view
-	int nSaveViewID = CurrentViewID();
-	SetupCurrentView( origin, angles, VIEW_REFRACTION );
+	CMatRenderContextPtr pRenderContext( materials );
+
+	int nSaveViewID = g_CurrentViewID;
+	g_CurrentViewID = VIEW_REFRACTION;
+	g_CascadeLightManager.BeginRefractionView();
 
 	DrawSetup( pRenderContext, GetOuter()->m_waterHeight, m_DrawFlags, GetOuter()->m_waterZAdjust );
+	SetupCurrentView( origin, angles, VIEW_REFRACTION );
 
 	SetFogVolumeState( GetOuter()->m_fogInfo, true );
 	SetClearColorToFogColor();
 	DrawExecute( GetOuter()->m_waterHeight, VIEW_REFRACTION, GetOuter()->m_waterZAdjust );
 
-#ifdef PORTAL
-	// deal with stencil
-	g_pPortalRender->WaterRenderingHandler_PostRefraction();
-#endif
-
-	// finish off the view.  restore the previous view.
-	SetupCurrentView( origin, angles, ( view_id_t )nSaveViewID );
+	g_CascadeLightManager.EndRefractionView();
+	g_CurrentViewID = nSaveViewID;
 
 	// This is here for multithreading
-
 	pRenderContext->ClearColor4ub( 0, 0, 0, 255 );
 	pRenderContext->Flush();
 }
+#line 5944
 
 
 //-----------------------------------------------------------------------------

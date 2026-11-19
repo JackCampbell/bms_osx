@@ -39,7 +39,7 @@ load_retail, obj_functions, retail_bytes, classify = FNM.load_retail, FNM.obj_fu
 strict_exact = FNM.strict_exact
 
 RETAIL = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/client.so'
-MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3b'
+MAP = os.environ.get('MAP', '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3c')
 VT = '/Volumes/Storage/sco/bms-survey/layouts-scratch/retail/client.json'
 LIST = '/Volumes/Storage/sco/bms-survey/briefs/crowbar-client-shared.txt'
 MANIFEST = os.path.join(TREE, 'devtools/bytematch/bms/manifest-client/client.manifest.json')
@@ -60,8 +60,12 @@ RENAMED = {}
 # 36: CBlackMesaKillStreaks' Name/Init/LevelInitPreEntity/LevelShutdownPreEntity (the manifest gave them to 32).
 # 71: init_0071's code (grab controller, CInterpolatedVarArray<Vector> instances), which the manifest
 # appended to 70 because 71 only had its static initializer.
+# 56/57/58: each detonator class's GetDataDescMap and YouForgotToImplementOrDeclareClientClass (vtable slots 15/16)
+# open its TU; the manifest gave them to the previous TU. 59: C_BM_GameRulesStateBase's in-class virtuals (its vtable),
+# which the manifest appended to 58.
 MOVED = {71: (0x2b79f0, 0x2bb810), 36: (0x2988b0, 0x2989d0), 24: (0x27e0d0, 0x27f420), 42: (0x29da90, 0x29dc50), 31: (0x2951f0, 0x295270),
-         55: (0x2a4770, 0x2a47b0)}
+         55: (0x2a4770, 0x2a47b0), 56: (0x2a4c50, 0x2a4c80), 57: (0x2a5a60, 0x2a5a90), 58: (0x2a67c0, 0x2a67f0),
+         59: (0x2a78b0, 0x2a7bc0)}
 # TUs owned by the lane but not in the brief's list: 71 from 08:33 (COMMON.md Lanes).
 EXTRA_TUS = [(71, 'game/client/bms/tentacle_spine_solver.cpp')]
 # Manifest entries that are alignment padding, not functions.

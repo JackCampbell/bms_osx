@@ -1270,7 +1270,10 @@ bool C_BlackMesaPlayer::FlashlightTurnOn( bool bPlaySound )
 	if ( !m_bFlashlightEnabled )
 		return false;
 
-	if ( m_lifeState != LIFE_ALIVE || !IsSuitEquipped() )
+	if ( m_lifeState != LIFE_ALIVE )
+		return false;
+
+	if ( !IsSuitEquipped() )
 		return false;
 
 	if ( IsEffectActive( EF_DIMLIGHT ) )

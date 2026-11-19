@@ -607,7 +607,7 @@ private:
 	friend class CTFGameMovement;
 	friend class CHL1GameMovement;
 	friend class CCSGameMovement;
-	friend class CHL2GameMovement;
+	friend class CHL2GameMovement; friend class CBlackMesaGameMovement;
 	friend class CDODGameMovement;
 	friend class CPortalGameMovement;
 	

@@ -205,7 +205,19 @@ inline C_BlackMesaPlayer *ToBlackMesaPlayer( C_BaseEntity *pEntity )
 	return static_cast< C_BlackMesaPlayer * >( pEntity );
 }
 
-C_BlackMesaPlayer *GetLocalBlackMesaPlayer( void );
+inline C_BlackMesaPlayer *ToBlackMesaPlayer( C_BaseCombatCharacter *pCharacter )
+{
+	if ( !pCharacter || !pCharacter->IsPlayer() )
+		return NULL;
+
+	return static_cast< C_BlackMesaPlayer * >( pCharacter );
+}
+
+inline C_BlackMesaPlayer *ToBlackMesaPlayer( C_BasePlayer *pPlayer )
+{
+	return static_cast< C_BlackMesaPlayer * >( pPlayer );
+}
+
 // The local player, or the player it is spectating in first person.
 C_BasePlayer *GetLocalOrObservedPlayer( void );
 // The local player, or the player it is spectating in first person or chase mode.
