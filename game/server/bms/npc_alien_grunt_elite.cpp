@@ -81,6 +81,7 @@ public:
 		SQUAD_SLOT_CHARGE = LAST_SHARED_SQUADSLOT,
 	};
 
+	int SelectCombatSchedule();
 	float InnateMelee1MaxRange() const;
 	float InnateMelee2MaxRange() const;
 	void AnnounceAttack();
@@ -215,9 +216,54 @@ Vector CNPC_AlienGruntElite::GetAttackSpread( CBaseCombatWeapon* a0, CBaseEntity
 	return VECTOR_CONE_5DEGREES;
 }
 
+int CNPC_AlienGruntElite::SelectCombatSchedule()
+{
+	int nSched = BaseClass::SelectSchedule();
+
+	if ( !GetEnemy() )
+		return SCHED_AGRUNT_PATROL;
+
+	if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) || HasCondition( COND_CAN_MELEE_ATTACK2 ) )
+		return nSched;
+
+	if ( OccupyStrategySlot( SQUAD_SLOT_CHARGE ) )
+	{
+		if ( HasStrategySlotRange( SQUAD_SLOT_ATTACK1, SQUAD_SLOT_ATTACK2 ) )
+			VacateStrategySlot();
+
+		if ( HasCondition( COND_HAVE_ENEMY_LOS ) && HasCondition( COND_SEE_ENEMY ) )
+		{
+			if ( HasCondition( COND_ENEMY_UNREACHABLE ) )
+				return SCHED_RANGE_ATTACK1;
+
+			return SCHED_CHASE_ENEMY;
+		}
+	}
+
+	if ( !OccupyStrategySlotRange( SQUAD_SLOT_ATTACK1, SQUAD_SLOT_ATTACK2 ) )
+		return nSched;
+
+	if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
+		return SCHED_RANGE_ATTACK1;
+
+	if ( HasCondition( COND_ENEMY_OCCLUDED ) )
+	{
+		if ( m_Timer1200.IsElapsed() )
+		{
+			m_Timer1200.Start( 5.0f );
+			return SCHED_RANGE_ATTACK1;
+		}
+	}
+
+	return SCHED_AGRUNT_ESTABLISH_LINE_OF_FIRE;
+}
+
 int CNPC_AlienGruntElite::SelectSchedule()
 {
-	return BaseClass::SelectSchedule();
+	if ( BehaviorSelectSchedule() || m_NPCState != NPC_STATE_COMBAT )
+		return BaseClass::SelectSchedule();
+
+	return SelectCombatSchedule();
 }
 
 void CNPC_AlienGruntElite::StartTask( Task_t const* a0 )

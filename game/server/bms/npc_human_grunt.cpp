@@ -27,10 +27,22 @@ private:
 void CNPC_Human_Grunt::Spawn()
 {
 	BaseClass::Spawn();
+
+	SetHealth( sk_human_grunt_health.GetInt() );
+	SetMaxHealth( sk_human_grunt_health.GetInt() );
 }
 
 void CNPC_Human_Grunt::PostNPCInit()
 {
+	if ( GetActiveWeapon() && GetActiveWeapon()->ClassMatches( "weapon_shotgun" ) )
+	{
+		int iHead = FindBodygroupByName( "head" );
+		if ( iHead >= 0 )
+		{
+			SetBodygroup( iHead, 2 );
+		}
+	}
+
 	BaseClass::PostNPCInit();
 }
 
