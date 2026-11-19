@@ -28,6 +28,7 @@
 #include "modelentities.h"
 #include "particle_parse.h"
 #include "ammodef.h"
+#include "movevars_shared.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -1216,6 +1217,13 @@ void CNPC_Barnacle::LiftPrey( void )
 //-----------------------------------------------------------------------------
 // Purpose: Attach a serverside ragdoll prop for the specified entity to our tongue
 //-----------------------------------------------------------------------------
+static const char *m_sbzBoneList[] =
+{
+	"ValveBiped.Bip01_Head1",
+	"ValveBiped.head",
+	"HEAD",
+};
+
 inline CRagdollProp *CNPC_Barnacle::AttachRagdollToTongue( CBaseAnimating *pAnimating )
 {
 	// Find his head bone
@@ -1250,23 +1258,12 @@ inline CRagdollProp *CNPC_Barnacle::AttachRagdollToTongue( CBaseAnimating *pAnim
 	//m_iGrabbedBoneIndex = pAnimating->LookupBone( "Bip01 L Foot" );
 	if ( m_iGrabbedBoneIndex == -1 )
 	{
- 		// Citizens, Conscripts
-		m_iGrabbedBoneIndex = pAnimating->LookupBone( "Bip01 Head" );
-	}
-	if ( m_iGrabbedBoneIndex == -1 )
-	{
-		// Metrocops, Combine soldiers
-		m_iGrabbedBoneIndex = pAnimating->LookupBone( "ValveBiped.Bip01_Head1" );
-	}
-	if ( m_iGrabbedBoneIndex == -1 )
-	{
-		// Vortigaunts
-		m_iGrabbedBoneIndex = pAnimating->LookupBone( "ValveBiped.head" );
-	}
-	if ( m_iGrabbedBoneIndex == -1 )
-	{
-		// Bullsquids
-		m_iGrabbedBoneIndex = pAnimating->LookupBone( "Bullsquid.Head_Bone1" );
+		for ( int i = 0; i < ARRAYSIZE( m_sbzBoneList ); i++ )
+		{
+			m_iGrabbedBoneIndex = pAnimating->LookupBone( m_sbzBoneList[i] );
+			if ( m_iGrabbedBoneIndex != -1 )
+				break;
+		}
 	}
 
 	if ( m_iGrabbedBoneIndex == -1 )
@@ -1294,6 +1291,7 @@ inline CRagdollProp *CNPC_Barnacle::AttachRagdollToTongue( CBaseAnimating *pAnim
 	{
 		PhysEnableEntityCollisions( this, pAnimating );
 		PhysDisableEntityCollisions( this, pRagdoll );
+		PhysSetEntityGameFlags( pRagdoll, FVPHYSICS_NO_SELF_COLLISIONS );
 
 		pRagdoll->DisableAutoFade();
 		pRagdoll->SetThink( NULL );
@@ -1333,6 +1331,14 @@ void CNPC_Barnacle::AttachTongueToTarget( CBaseEntity *pTouchEnt, Vector vecGrab
 	}
 
 	SetActivity( (Activity)ACT_BARNACLE_SLURP );
+
+	IGameEvent *event = gameeventmanager->CreateEvent( "npc_barnacle_grab_victim" );
+	if ( event )
+	{
+		event->SetInt( "entindex", entindex() );
+		event->SetInt( "victim", pTouchEnt->entindex() );
+		gameeventmanager->FireEvent( event );
+	}
 
 	// Get the player out of the vehicle he's in.
 	if ( pTouchEnt->IsPlayer() )
@@ -1479,11 +1485,6 @@ You can use this stanza to try to counterplace the constraint on the player's he
 	pRagdoll->pGroup->GetErrorParams( &params );
 	params.minErrorTicks = MIN( params.minErrorTicks, 5 );
 	pRagdoll->pGroup->SetErrorParams( params );
-
-	for ( int i = 0; i < pRagdoll->listCount; i++ )
-	{
-		pRagdoll->list[i].pObject->AddVelocity( &vecVelocity, NULL );
-	}
 
 	m_hRagdoll->SetOverlaySequence( ACT_GESTURE_BARNACLE_STRANGLE );
 	m_hRagdoll->SetBlendWeight( 1.0f );
@@ -1827,7 +1828,7 @@ inline void CNPC_Barnacle::UpdateTongue( void )
 
 	// Compute the rest length of the tongue based on the spring. 
 	// This occurs when mg == kx or x = mg/k
-	float flRestStretch = (BARNACLE_TONGUE_TIP_MASS * GetCurrentGravity()) / BARNACLE_TONGUE_SPRING_CONSTANT_HANGING;
+	float flRestStretch = (BARNACLE_TONGUE_TIP_MASS * sv_gravity.GetFloat()) / BARNACLE_TONGUE_SPRING_CONSTANT_HANGING;
 
 	// FIXME: HACK!!!! The code above doesn't quite make the tip end up in the right place.
 	// but it should. So, we're gonna hack it the rest of the way.
