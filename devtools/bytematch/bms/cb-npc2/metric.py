@@ -14,6 +14,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TREE = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
 MANIFEST = os.path.join(HERE, '..', 'manifest-server', 'server.manifest.json')
 LIST = os.path.join(HERE, 'files.txt')
+# Functions the manifest places in a TU of this lane that retail compiled elsewhere: the snark grenade item and
+# HECU COMDATs right after the mortar's code are npc_grunt_snark_grenade.cpp's (cb-npc1; the manifest gives that
+# TU only its static initializer).
+EXCLUDE = {
+    'npc_gonarcMortar.cpp': ('CItem_SnarkGrenade', 'HazardousEnvironmentCombatUnit'),
+}
 
 
 def main():
@@ -28,7 +34,8 @@ def main():
     whole = []
     for n in names:
         fs = [dict(zip(ff, f)) for f in tus[n]['functions']]
-        fs = [f for f in fs if f['kind'] != 'startup']
+        fs = [f for f in fs if f['kind'] != 'startup'
+              and not any(x in (f['dem'] or f['name']) for x in EXCLUDE.get(n, ()))]
         js = os.path.join(TREE, 'obj_logs', 'npc2', n[:-4] + '.json')
         st = {r['name']: r['status'] for r in json.load(open(js))} if os.path.exists(js) else {}
         ex = [f for f in fs if st.get(f['name']) == 'exact']

@@ -103,12 +103,9 @@ public:
 	DECLARE_CLASS( CGonMortarArea, CBaseEntity );
 	DECLARE_DATADESC();
 
-	CGonMortarArea()
-	{
-		m_fSizeX = 0;
-	}
+	CGonMortarArea();
 
-	virtual void Spawn();
+	virtual void Spawn() {}
 
 private:
 	char	m_pad_lead[872 - sizeof( CBaseEntity )];
