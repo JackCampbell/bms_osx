@@ -633,3 +633,36 @@ C_BaseCombatWeapon *CBaseHudWeaponSelection::GetNextActivePos( int iSlot, int iS
 
 	return pNextWeapon;
 }
+
+//-----------------------------------------------------------------------------
+// Purpose: returns the highest weapon in the slot at or below the given position
+//-----------------------------------------------------------------------------
+C_BaseCombatWeapon *CBaseHudWeaponSelection::GetPrevActivePos( int iSlot, int iSlotPos )
+{
+	if ( iSlotPos >= MAX_WEAPON_POSITIONS || iSlot >= MAX_WEAPON_SLOTS )
+		return NULL;
+
+	int iHighestPosition = 0;
+	C_BaseCombatWeapon *pPrevWeapon = NULL;
+
+	C_BasePlayer *player = C_BasePlayer::GetLocalPlayer();
+	if ( !player )
+		return NULL;
+	for ( int i = 0; i < MAX_WEAPONS; i++ )
+	{
+		C_BaseCombatWeapon *pWeapon = player->GetWeapon( i );
+		if ( !pWeapon )
+			continue;
+
+		if ( CanBeSelectedInHUD( pWeapon ) && pWeapon->GetSlot() == iSlot )
+		{
+			if ( pWeapon->GetPosition() >= iHighestPosition && pWeapon->GetPosition() <= iSlotPos )
+			{
+				iHighestPosition = pWeapon->GetPosition();
+				pPrevWeapon = pWeapon;
+			}
+		}
+	}
+
+	return pPrevWeapon;
+}

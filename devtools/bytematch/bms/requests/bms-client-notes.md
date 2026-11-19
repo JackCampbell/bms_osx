@@ -333,3 +333,9 @@ Any other code calling `g_pParticleSystemMgr->PrecacheParticleSystem( name )` mu
   (UpdatePerCamera keeps its 5,010 B; unnamed in the map both times).
 - **symbols (r3b labels):** client 0x705b60 is `CRendering3dView::EnableWorldFog()` (VPROF "CViewRender::EnableWorldFog";
   both glass views call it); the map's `EnableWorldFog` at 0x6feab0 (1,342 B) is another fog helper it calls.
+- **bms-ccl-npc-weapons (`ccl-npc-weapons-weapon-selection-getprevactivepos.patch`, a0a4182a):** landed unchanged
+  (#line keeps the header's numbering). weapon_selection.o 128 -> 150 named exact, found 141 -> 165 (the slot
+  shift fixed every later virtual call); hud_weaponselection.o 121 unchanged, found 144 -> 145. GetPrevActivePos
+  itself (ours 370 B; retail's copy follows GetNextActivePos, 0x726ca0) differs the same way GetNextActivePos
+  (650 B in retail) does: retail calls the weapon's slot/position through virtuals +0x650/+0x654, has extra
+  `== 2` tests, and bounds iSlotPos against 4 (ours MAX_WEAPON_POSITIONS 5 compiles to `cmp 5`).
