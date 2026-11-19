@@ -17,6 +17,7 @@
 #include "mathlib/camera.h"
 #include "tier0/vprof.h"
 #include "viewrender.h"
+#include "baseviewmodel_shared.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -3284,4 +3285,88 @@ void CNewRenderer::RenderFlashlightShadowMap()
 	pRenderContext->CullMode( MATERIAL_CULLMODE_CCW );
 	view->UpdateDeferredShadowDepthTexture( m_ShadowMapFlashlightRT, m_ShadowMapFlashlight, shadowView, true, true, true, false, true, true, false, true );
 	pRenderContext->Flush( false );
+}
+
+void CNewRenderer::UpdateDebugLights()
+{
+	static ConVarRef nr_debug_force_lightstyle( "nr_debug_force_lightstyle" );
+	newLightSpot_t &light = m_SpotLight1068;
+	newLightShadowFace_t &face = light.m_Face;
+	Vector vec;
+
+	light.m_flRange = gb_flashlight_Range.GetFloat();
+	UTIL_StringToFloatArray( vec.Base(), 3, gb_flashlight_Col.GetString() );
+	light.m_vecColor.x = GammaToLinearFullRange( vec.x / 255.0f );
+	light.m_vecColor.y = GammaToLinearFullRange( vec.y / 255.0f );
+	light.m_vecColor.z = GammaToLinearFullRange( vec.z / 255.0f );
+	UTIL_StringToFloatArray( vec.Base(), 3, gb_flashlight_ColAmbient.GetString() );
+	light.m_vecUnknown18.x = GammaToLinearFullRange( vec.x / 255.0f );
+	light.m_vecUnknown18.y = GammaToLinearFullRange( vec.y / 255.0f );
+	light.m_vecUnknown18.z = GammaToLinearFullRange( vec.z / 255.0f );
+	light.m_flMaxDist = gb_flashlight_Intensity.GetFloat();
+	if ( nr_debug_force_lightstyle.GetInt() > 0 )
+	{
+		m_PointLight47c.m_flMaxDist *= GetDebugLightStyleValue( nr_debug_force_lightstyle.GetInt() );
+	}
+	*(float *)&light.m_nUnknown34 = gb_flashlight_SpecMul.GetFloat();
+	light.m_flOuterAngle = DEG2RAD( gb_flashlight_phi.GetFloat() );
+	light.m_flInnerAngle = DEG2RAD( gb_flashlight_theta.GetFloat() );
+	light.m_flUnknown4c = gb_flashlight_angular.GetFloat();
+	light.m_flUnknown54 = gb_flashlight_oldfalloff_quad.GetFloat();
+	light.m_flUnknown58 = gb_flashlight_oldfalloff_linear.GetFloat();
+	light.m_flUnknown5c = gb_flashlight_oldfalloff_const.GetFloat();
+
+	face.m_flParams[1] = gb_flashlight_shadow_biasdepth.GetFloat();
+	face.m_flParams[2] = gb_flashlight_shadow_bias_slope.GetFloat();
+	face.m_flParams[5] = light.m_flRange;
+	face.m_flParams[6] = gb_flashlight_shadow_fov.GetFloat() > 0.0f ? gb_flashlight_shadow_fov.GetFloat() : gb_flashlight_phi.GetFloat();
+	face.m_flShadowRadius = gb_flashlight_shadow_radius.GetFloat() / m_nShadowAtlasWidth;
+	face.m_nShadowType = NEWLIGHT_SHADOW_DYNAMIC;
+	face.m_bState[0] = false;
+	face.m_bState[1] = true;
+	face.m_bState[2] = false;
+	face.m_bState[3] = true;
+	face.m_bState[4] = true;
+}
+
+class CTraceFilterSkipPlayerAndViewModelNew : public CTraceFilter
+{
+public:
+	CTraceFilterSkipPlayerAndViewModelNew( C_BasePlayer *pPlayer, bool bTracePlayers )
+	{
+		m_pPlayer = pPlayer;
+		m_bSkipPlayers = !bTracePlayers;
+
+		{
+			m_pLowerBody = NULL;
+		}
+	}
+
+	virtual bool ShouldHitEntity( IHandleEntity *pServerEntity, int contentsMask );
+
+private:
+	C_BaseEntity *m_pPlayer;
+	C_BaseEntity *m_pLowerBody;
+	bool m_bSkipPlayers;
+};
+
+bool CTraceFilterSkipPlayerAndViewModelNew::ShouldHitEntity( IHandleEntity *pServerEntity, int contentsMask )
+{
+	// Test against the vehicle too?
+	// FLASHLIGHTFIXME: how do you know that you are actually inside of the vehicle?
+	C_BaseEntity *pEntity = EntityFromEntityHandle( pServerEntity );
+	if ( !pEntity )
+		return true;
+
+	if ( ( ToBaseViewModel( pEntity ) != NULL ) ||
+		 pEntity == m_pPlayer ||
+		 pEntity == m_pLowerBody ||
+		 ( m_bSkipPlayers && pEntity->IsPlayer() ) ||
+		 pEntity->GetCollisionGroup() == COLLISION_GROUP_DEBRIS ||
+		 pEntity->GetCollisionGroup() == COLLISION_GROUP_INTERACTIVE_DEBRIS )
+	{
+		return false;
+	}
+
+	return true;
 }
