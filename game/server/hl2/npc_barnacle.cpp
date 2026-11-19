@@ -193,8 +193,8 @@ END_DATADESC()
 
 IMPLEMENT_SERVERCLASS_ST( CNPC_Barnacle, DT_Barnacle )
 	SendPropFloat(  SENDINFO( m_flAltitude ), 0, SPROP_NOSCALE),
-	SendPropVector( SENDINFO( m_vecRoot ), 0, SPROP_COORD ),
-	SendPropVector( SENDINFO( m_vecTip ), 0, SPROP_COORD ), 
+	SendPropVector( SENDINFO( m_vecRoot ), 0, SPROP_COORD_MP ),
+	SendPropVector( SENDINFO( m_vecTip ), 0, SPROP_COORD_MP ), 
 	SendPropVector( SENDINFO( m_vecTipDrawOffset ), 0, SPROP_NOSCALE ), 
 END_SEND_TABLE()
 

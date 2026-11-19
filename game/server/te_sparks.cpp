@@ -73,7 +73,7 @@ void CTESparks::Test( const Vector& current_origin, const QAngle& current_angles
 IMPLEMENT_SERVERCLASS_ST(CTESparks, DT_TESparks)
 	SendPropInt(	SENDINFO( m_nMagnitude ),	4,	SPROP_UNSIGNED ),
 	SendPropInt(	SENDINFO( m_nTrailLength ),	4,	SPROP_UNSIGNED ),
-	SendPropVector(	SENDINFO( m_vecDir ),		-1,	SPROP_COORD ),
+	SendPropVector(	SENDINFO( m_vecDir ),		-1,	SPROP_COORD_MP ),
 END_SEND_TABLE()
 
 

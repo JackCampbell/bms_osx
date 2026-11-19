@@ -98,7 +98,7 @@ void CTESprite::Test( const Vector& current_origin, const QAngle& current_angles
 
 
 IMPLEMENT_SERVERCLASS_ST(CTESprite, DT_TESprite)
-	SendPropVector( SENDINFO(m_vecOrigin), -1, SPROP_COORD),
+	SendPropVector( SENDINFO(m_vecOrigin), -1, SPROP_COORD_MP),
 	SendPropModelIndex( SENDINFO(m_nModelIndex) ),
 	SendPropFloat( SENDINFO(m_fScale ), 8, SPROP_ROUNDDOWN, 0.0, 25.6 ),
 	SendPropInt( SENDINFO(m_nBrightness), 8, SPROP_UNSIGNED ),

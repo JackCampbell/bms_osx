@@ -33,12 +33,12 @@ CAI_Network*		g_pBigAINet;
 
 //-----------------------------------------------------------------------------
 
-abstract_class INodeListFilter
-{
-public:
-	virtual bool	NodeIsValid( CAI_Node &node ) = 0;
-	virtual float	NodeDistanceSqr( CAI_Node &node ) = 0;
-};
+CNodeListFilterSimple::CNodeListFilterSimple( const Vector &pos ) : m_vecPos( pos ) {}
+
+bool CNodeListFilterSimple::NodeIsValid( CAI_Node &node ) { return node.GetType() != NODE_DELETED; }
+
+float CNodeListFilterSimple::NodeDistanceSqr( CAI_Node &node ) { return ( node.GetOrigin() - m_vecPos ).LengthSqr(); }
+
 
 //-------------------------------------
 // Purpose: Filters nodes for an NPC
