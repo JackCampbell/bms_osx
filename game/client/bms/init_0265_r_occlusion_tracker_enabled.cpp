@@ -496,13 +496,18 @@ void COcclusionTracker::EndView()
 	{
 		m_nLastCleanupFrame = gpGlobals->framecount;
 
-		FOR_EACH_HASHTABLE( m_Entries, i )
+		UtlHashHandle_t i = m_Entries.FirstHandle();
+		while ( i != m_Entries.InvalidHandle() )
 		{
 			OcclusionEntry_t &entry = m_Entries.Element( i );
 			if ( entry.m_nIssuedFrame >= 0 && gpGlobals->framecount - entry.m_nIssuedFrame > 240 )
 			{
 				FreeQuery( &entry );
-				m_Entries.RemoveByHandle( i );
+				i = m_Entries.RemoveAndAdvance( i );
+			}
+			else
+			{
+				i = m_Entries.NextHandle( i );
 			}
 		}
 	}
