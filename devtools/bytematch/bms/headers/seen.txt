@@ -96,3 +96,6 @@ d3e1aa416d543d8e91201c1708712c8debcbfbef small-gpu-xog-godray.patch applied
 2f77ca426ea8d1130c86d7ef39602ed49be0a33d cb-world-headers.patch superseded
 ff5e0a720a2850836b2687b305bfd7c038ca2250 ccl-world-b-viewsetup.patch applied
 48bd88c6312f6758e80d84c4bbe9c17afd016dfb ccl-world-a-animationcontroller-queue.patch applied
+8b509c7a7aba8f181b1aadc7e975a88e75cc72a1 render-headers-xogstate.patch applied-modified
+f029e1fa41783c6855e035b883566412dabba781 ccl-world-b-godraystate.patch applied-modified
+8fcc59e0801597ec207d99f60ab4293d09fe0702 ccl-hud-gametrace-tracelistdata-gamedlls.patch held

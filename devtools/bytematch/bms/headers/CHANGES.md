@@ -98,6 +98,7 @@ engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
 | bms-ccl-hud: "`vgui::Label` is 0x1b4 in retail, ours 0x1b8" (lane-ccl-hud.md) | no change needed | with this branch's headers (same on bms-ccl-hud, bms-ui-r2, bms-client-r2, bms-int-3), a scout g++-4.8 `-DCLIENT_DLL` probe gives `Label` 436 = 0x1b4 (the layouts reference's retail size in GameUI, ServerBrowser, engine, vguimatsurface), `EditablePanel` 400 (retail 400), `Panel` 348; `VGUI_USEDRAGDROP` / `VGUI_USEKEYBINDINGMAPS` change none of them. The 4-byte field at +0x1b4 is `ScrollTextLabel`'s own first member |
 | ccl-world-b-viewsetup (bms-ccl-world-b, blob ff5e0a72) | applied (53) | engine_srv: no function changes in the 62 TUs that include `view_shared.h`; server_srv doesn't include it |
 | ccl-world-a-animationcontroller-queue (bms-ccl-world-a-r2, blob 48bd88c6) | applied (54) | bodies are bms-ui-r2's (b91edfc6), exact in client.so and GameUI.so |
+| render-headers-xogstate (bms-render-r2, blob 8b509c7a), ccl-world-b-godraystate (bms-ccl-world-b 643c2bb7, blob f029e1fa) | applied with changes (55) | as filed each lost one shaderapiempty_srv getter; Xog four-vectors as `float[4]`, god-ray tail as three `Vector4D` |
 | ccl-hud-gametrace-tracelistdata-gamedlls (bms-ccl-hud, blob 8fcc59e0) | held (52) | server_srv sample -14 net (+10 -24, 10 of 30 TUs move); needs a whole-client measurement before a `CLIENT_DLL`-only version |
 | cb-world-headers v3 (bms-cb-world-r2 8fa8eebd, blob 2f77ca42: plain `CNetworkVectorBase::DetectChange` passes `&out`) | rejected, superseded by (38) | the evidence is `bms_player` `PostThink`'s `m_angEyeAngles.SetX/Y/Z`; retail sends `m_angEyeAngles` with flag 3, so the member is a `CNetworkQAngleXYZ` (whose `DetectChange` already reports each component). Declared that way in `bms_player.h` it gives the same code without touching plain vectors, whose component offsets the engine doesn't map (flag 0: one offset per vector) |
 
@@ -819,6 +820,35 @@ animations on this variable" loop; 125 HUD call sites). Declarations only;
 the bodies are in bms-ui-r2's `vgui_controls/AnimationController.cpp`, which
 it confirmed exact in client.so and GameUI.so (b91edfc6). Both lanes can drop
 their overlay.
+
+### 55. Typed `GPU_XogState_t` and `GPU_GodRayState_t`, keeping retail's copy shapes
+
+Two requests that rename the placeholders in (48)'s structs:
+bms-render-r2 `render-headers-xogstate` (Xog fields from retail GBXog's combo
+texts `xogState._nColorMode` / `_nVolHeightEnabled` and its constant uploads
+from +0x10 and +0x130; other names from bms-client-r2's `NewXogParams_t`) and
+bms-ccl-world-b `ccl-world-b-godraystate` (643c2bb7; god-ray floats and
+matrices named from `CNewPostProcess`, offsets unchanged). As filed, each
+loses one function in shaderapiempty_srv, because the member types change
+how the struct is copied (bms-small-r2's shaderapiempty.cpp f250411f in tree
+`m`, baseline 740 / 741):
+
+| header | `GetXogState` (retail 92 B, `rep movsd`) | `GetGodRayState` (retail 989 B, member-wise) |
+|---|---|---|
+| (48) | exact | exact |
+| render-r2's Xog: `Vector4D` members | differs (`Vector4D` has a user copy constructor, so the copy becomes member-wise) | exact |
+| ccl-world-b's god ray: tail as `float m_flEllipse[8]` + 4 floats | exact | differs (no member with a user copy constructor left, so the copy becomes a block copy) |
+| landed: Xog `float[4]` instead of `Vector4D`; god-ray tail kept as three `Vector4D` | exact | exact |
+
+So the Xog four-vectors are `float _vX[4]` (the `VMatrix` members keep the
+static's guard, as `Vector` did in (48)); render-r2's `gbxog.cpp` already
+passes `xogState._vCenter` / `_vColorTop` as float pointers. The god ray keeps
+ccl-world-b's names up to `m_flOuterWidth`; its last 48 bytes are
+`Vector4D m_vecEllipse0, m_vecEllipse1, m_vecDiskParams` (ccl-world-b's
+eight ellipse/rotation floats and the alpha-disk / tone-map four). Sizes
+0x128 / 0x200, `m_flData1` still +0xa4 (static_assert probe). The shader
+renames in ccl-world-b's patch (`m_flDepth`, `m_nSampleCount`, `m_bWorldSpace`,
+`m_matWorldSpace`, `m_flDensity`, `m_vecColorInner`) all exist as filed.
 
 ## Not done
 
