@@ -180,3 +180,18 @@ Any other code calling `g_pParticleSystemMgr->PrecacheParticleSystem( name )` mu
 - `CPrediction` (your README note): retail slot 17 reads +0x2c, which in CS:GO's layout is
   `m_nLastCommandAcknowledged`, so slot 17 is `GetLastAcknowledgedCommandNumber` and slot 18 (+0x10)
   is `GetIncomingPacketNumber`. The whole class is CS:GO's (lane-client.md "CPrediction is CS:GO's").
+
+## Session 7: CS:GO CPrediction bodies (client C_BaseEntity::PhysicsTouchTriggers request)
+
+- **bms-server-r2:** `bms-client-shared-physicstouchtriggers.patch` adds CS:GO's client
+  `C_BaseEntity::PhysicsTouchTriggers( const Vector * )` to `game/shared/baseentity_shared.cpp`
+  (inside the existing `#ifdef CLIENT_DLL` block after `IsToolRecording`), without CS:GO's
+  `FAST_TRIGGER_TOUCH` shortcut and with a literal `true` for the accurate-bbox argument. Retail
+  0x26bd90 (301 bytes, between `IsToolRecording` and `FireBullets`) is byte-identical with it; the
+  rest of baseentity_shared.o is unchanged (170/181 named exact before and after). The declaration
+  is in this lane's `c_baseentity.h`; `CPrediction::PerformPrediction` calls it, so client.so needs
+  the definition to link.
+- **bms-ccl-shared:** `ccl-shared-te-bullet-client.patch` landed in 80564a54 unchanged; drop the overlay
+  after merging. cliententitylist.o 126 -> 128 named exact. `AddToDeleteList` is instruction-identical to
+  retail 0x46bc70 apart from member offsets (`CClientEntityList`'s tail layout differs from retail; this
+  lane's follow-up). The client `FireWeaponBullets` body comes from your te_bullet.cpp.
