@@ -1,0 +1,35 @@
+diff --git a/public/materialsystem/imaterialsystem.h b/public/materialsystem/imaterialsystem.h
+index 1177c86f..051c33d2 100644
+--- a/public/materialsystem/imaterialsystem.h
++++ b/public/materialsystem/imaterialsystem.h
+@@ -1250,7 +1250,29 @@ struct GPU_GodRayState_t
+ 
+ struct GPU_XogState_t
+ {
+-	uint8 m_Data[0x200];
++	int _nType;
++	int _nColorMode;
++	int _nReserved;
++	int _nVolHeightEnabled;
++	Vector4D _vCenter;
++	Vector4D _vExtents;
++	VMatrix _matVolume;
++	VMatrix _matVolumeInv;
++	VMatrix _matView;
++	VMatrix _matProj;
++	Vector4D _vColorTop;
++	Vector4D _vColorBottom;
++	Vector4D _vSkyColor;
++	Vector4D _vSkyParams;
++	Vector4D _vDistParams;
++	Vector4D _vHeightParams;
++	Vector4D _vNoise1Speed;
++	Vector4D _vNoise1Tiling;
++	Vector4D _vNoise2Speed;
++	Vector4D _vNoise2Tiling;
++	Vector4D _vVolumeCenter;
++	Vector4D _vVolumeParams;
++	Vector4D _vVolumeExtents;
+ };
+ 
+ struct GPU_NIHI_SHIELD_DATA_t
