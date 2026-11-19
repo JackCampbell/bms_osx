@@ -1342,6 +1342,35 @@ inline IPhysics* destructors (D0/D1 for all nine interfaces). Remaining
 candidate: tier0 `threadtools.h`'s `CValidatableThread` (tier-r3's file).
 `headers/fnalign.py` is the aligned instruction diff used here.
 
+### 76. `vgui::ListViewPanel` single-selection mode, `CCvarSlider::SetupSlider` without the ConVar clamp
+
+bms-ui-r2 db809a81: `ui-listviewpanel-bms` (blob fdf6a8dd) adds Crowbar's
+`SetSingleSelectionMode( bool )` / `IsSingleSelectionMode()` right after
+`SetSingleSelectedItem` (retail GameUI slots 234/235), an `ApplySettings`
+override and `bool m_bSingleSelectionMode` (0x1d8, retail size 0x1dc); the
+bodies are in bms-ui-r2's `ListViewPanel.cpp`, so the two land together.
+`ui-cvarslider-bms` (blob eeb287c4): retail `CCvarSlider::SetupSlider`
+(GameUI 0x1add90, 295 B) has no `ConVarRef` min/max clamp. Measured in tree
+`u` (detached bms-ui-r2 db809a81, its `GameUI_linux32.mak`) against GameUI.so
+with the r3 map: `cvarslider.o` 36 -> 40 / 42 exact, +4 -0 (`SetupSlider`,
+`ApplySettings`, both constructors); `ListViewPanel.o` with the header
+67 / 73 named exact (only the "after" side compiles with bms-ui-r2's
+sources). The rebased `ui-matsys-controls-bms` (blob 37af2522) is already in
+from (66).
+
+### 77. Particles: bare asserts in `GetM128AttributePtrForWrite`, `IsUsingInterpolatedRendering`
+
+bms-tier-r3: `tier-particles-m128-write-no-hushasserts` (c8d0fe38, blob
+cbc14243) drops the leak/TF2 `if ( !HushAsserts() )` guard around the
+accessor's asserts (CS:GO text, Kisak-Strike 9cec48ae). `HushAsserts` is a
+real tier0 call in release, so 30 inlined sites called it; retail has 2, both
+written in `builtin_particle_render_ops.cpp`. Requester's client build of the
+10 particles TUs against client.so (r3 map): 1661 -> 1686 / 1691 named exact,
++25 -0. `tier-particles-interpolated-rendering` (60d01ea5, blob e4a5cf2b) adds
+CS:GO's `FORCEINLINE IsUsingInterpolatedRendering()` without the `m_bFrozen`
+test (retail `CGeneralSpin::Operate` computes it); codegen-neutral until
+tier-r3 commits its operator half. Only `particles/` uses either accessor.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend

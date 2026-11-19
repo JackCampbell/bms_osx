@@ -120,3 +120,8 @@ d232083a07b52dcea906fb77d7e8aa9fa25781bb render-note-vtx-vertex-crash.md handled
 cbad0b040bb1991c41f553b04f9975b121cb9aaa ccl-hud-matsys-controls-resetview-bodygroups.md superseded-by-ui-matsys-controls-bms
 e322bfd012f7ab1d237060a08f6146bd3342b8b8 gbm-README.md savegame-CHANGES-73
 6636b0e5e93af2d50e5ccd5b1cb475bb3d9d3741 render-d3dformat-enum.md applied-CHANGES-74
+fdf6a8dd6eafb9a3d65f0e2a28c55d559578285c ui-listviewpanel-bms.patch applied
+eeb287c4e7ce66c9ee6ed94373d56bdacc7fde56 ui-cvarslider-bms.patch applied
+37af25226f1a7e7553caae949849eec6774caf57 ui-matsys-controls-bms.patch already-in-CHANGES-66
+cbc1424315d14e6c4a24cea8bbd2464f7d5bc81a tier-particles-m128-write-no-hushasserts.patch applied
+e4a5cf2bc15461b243d922a5589327948d0c9728 tier-particles-interpolated-rendering.patch applied
