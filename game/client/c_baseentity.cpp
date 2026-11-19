@@ -5982,7 +5982,7 @@ void C_BaseEntity::EstimateAbsVelocity( Vector& vel )
 
 	CInterpolationContext context;
 	context.EnableExtrapolation( true );
-	m_iv_vecOrigin.GetDerivative_SmoothVelocity( &vel, gpGlobals->curtime );
+	m_iv_vecOrigin.GetDerivative_SmoothVelocity( &vel, gpGlobals->curtime, !IsPlayer() ); //disable Hermite interpolation fix for the velocity estimation for players. Fixes bugbait #82165. Limiting to players only to reduce risk of regressions
 }
 
 void C_BaseEntity::Interp_Reset( VarMapping_t *map )
