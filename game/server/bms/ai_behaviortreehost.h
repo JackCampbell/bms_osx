@@ -166,14 +166,13 @@ public:
 
 	virtual void	BehaviorTreeNodeInitialize( int iTaskId, float flTaskData, const string_t &strTaskData )
 	{
+		Task_t task = { iTaskId, flTaskData };
 		m_iSavedTaskStatus = BEHAVIOR_RUNNING;
-		m_savedWrappedTask.iTask = iTaskId;
-		m_savedWrappedTask.flTaskData = flTaskData;
+		m_savedWrappedTask = task;
 		m_flTimeTaskStarted = gpGlobals->curtime;
 		ClearCondition( COND_TASK_FAILED );
 		this->SetTaskStatus( TASKSTATUS_RUN_MOVE_AND_TASK );
 
-		Task_t task = { iTaskId, flTaskData };
 		StartTask( &task );
 
 		if ( m_iSavedTaskStatus == BEHAVIOR_RUNNING )
@@ -229,20 +228,24 @@ protected:
 
 //-----------------------------------------------------------------------------
 template < class BASE_NPC >
-inline void CAI_BehaviorTreeHost<BASE_NPC>::RunTask( const Task_t *pTask )
+void CAI_BehaviorTreeHost<BASE_NPC>::RunTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{
 	case TASK_WAIT_FOR_RALLY_POINT_DELAY:
 		{
-			Task_t task = { TASK_WAIT, m_hRallyPoint->m_flAssaultDelay };
+			Task_t task;
+			task.iTask = TASK_WAIT;
+			task.flTaskData = m_hRallyPoint->m_flAssaultDelay;
 			RunTask( &task );
 		}
 		break;
 
 	case TASK_WAIT_FOR_ASSAULT_POINT_TIMEOUT:
 		{
-			Task_t task = { TASK_WAIT, m_hAssaultPoint->m_flAssaultTimeout };
+			Task_t task;
+			task.iTask = TASK_WAIT;
+			task.flTaskData = m_hAssaultPoint->m_flAssaultTimeout;
 			RunTask( &task );
 		}
 		break;
