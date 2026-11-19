@@ -1,0 +1,527 @@
+diff --git a/blackmesaui/BlackMesaUIEngineClient.cpp b/blackmesaui/BlackMesaUIEngineClient.cpp
+index 6b3ddca9..f7914333 100644
+--- a/blackmesaui/BlackMesaUIEngineClient.cpp
++++ b/blackmesaui/BlackMesaUIEngineClient.cpp
+@@ -675,7 +675,7 @@ QVariantList BlackMesaUIEngineClient::listWorkshopItems()
+ 		if ( isDirectory( campaignFile, "GAME" ) )
+ 			continue;
+ 
+-		quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( campaignFile.toLatin1().constData() );
++		quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( campaignFile.toLatin1().constData(), "GAME" );
+ 		if ( workshopItemId )
+ 			campaignItems.insert( workshopItemId );
+ 	}
+@@ -720,7 +720,7 @@ QVariantList BlackMesaUIEngineClient::listWorkshopMaps()
+ 		if ( mapNames.contains( mapName.toLower() ) )
+ 			continue;
+ 
+-		quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( mapFile.toLatin1().constData() );
++		quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( mapFile.toLatin1().constData(), "GAME" );
+ 		if ( !workshopItemId )
+ 			continue;
+ 
+@@ -781,7 +781,7 @@ QJsonArray BlackMesaUIEngineClient::listCampaignEntries()
+ 
+ 				if ( isImageMissing && !isOfficial )
+ 				{
+-					quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( campaignFile.toLatin1().constData() );
++					quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( campaignFile.toLatin1().constData(), "GAME" );
+ 					if ( workshopItemId )
+ 						workshopImageSource = workshopPreviewSource( workshopItemId );
+ 				}
+diff --git a/blackmesaui/IProxyUIEngineClient.h b/blackmesaui/IProxyUIEngineClient.h
+index 1305382a..c1ba2608 100644
+--- a/blackmesaui/IProxyUIEngineClient.h
++++ b/blackmesaui/IProxyUIEngineClient.h
+@@ -112,7 +112,7 @@ public:
+ 	virtual bool IsInMultiplayerMode() = 0;
+ 	virtual bool IsLevelMainMenuBackground() = 0;
+ 	// Returns the previous lock value: the exchange happened if it equals nComparand
+-	virtual unsigned int CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand ) = 0;
++	virtual bool CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand ) = 0;
+ 	virtual unsigned int LoadShareableTextureLock() = 0;
+ 	virtual void WriteHostMultiplayerSettings() = 0;
+ 	virtual void GetAvailableMultiplayerModels( int *pCount, ProxyUIMultiplayerModel *pModels ) = 0;
+@@ -169,8 +169,8 @@ public:
+ 	virtual void SetConsoleVariableAsString( const char *pName, const char *pValue ) = 0;
+ 	virtual void ListConsoleAutocompleteEntries( const char *pPartialCommand, char *pBuffer, int nBufferSize ) = 0;
+ 	virtual void ListConsoleSuggestions( const char *pCommand, const char *pPartialArgument, char *pBuffer, int nBufferSize ) = 0;
+-	virtual bool LoadVTFImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData ) = 0;
+-	virtual bool LoadTGAImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData ) = 0;
++	virtual void LoadVTFImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData ) = 0;
++	virtual void LoadTGAImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData ) = 0;
+ 	virtual void GrabInputForGameUI() = 0;
+ 	virtual void ReleaseInputFromGameUI() = 0;
+ 	virtual bool ShouldUpdateProgressBar() = 0;
+@@ -195,7 +195,7 @@ public:
+ 	virtual void ShowCharacterPreview( const char *pModel, int nSkin, float flYaw, int x, int y, int w, int h ) = 0;
+ 	virtual void HideCharacterPreview() = 0;
+ 	virtual void SendMessage( const char *pMessage ) = 0;
+-	virtual ProxyUIUInt64 GetWorkshopItemIdForFile( const char *pFileName ) = 0;
++	virtual ProxyUIUInt64 GetWorkshopItemIdForFile( const char *pFileName, const char *pPathID ) = 0;
+ 	virtual void ListWorkshopItems( int *pCount, ProxyUIWorkshopItem *pItems ) = 0;
+ 	virtual void ListModEntries( int *pCount, ProxyUIModEntry *pEntries ) = 0;
+ };
+diff --git a/common/steamid.cpp b/common/steamid.cpp
+index d90eda1f..d24ec8d6 100644
+--- a/common/steamid.cpp
++++ b/common/steamid.cpp
+@@ -89,11 +89,11 @@ void CSteamID::SetFromString( const char *pchSteamID, EUniverse eDefaultUniverse
+ 
+     StrictID.SetFromStringStrict( pchSteamID, eDefaultUniverse );
+ 
+-	if ( *pchSteamID == '[' )
++	while ( *pchSteamID == ' ' ) pchSteamID++;	if ( *pchSteamID == '[' )
+ 		pchSteamID++;
+ 
+ 	// BUGBUG Rich use the Q_ functions
+-	if (*pchSteamID == 'A')
++	if (toupper(*pchSteamID) == 'A')
+ 	{
+ 		// This is test only
+ 		pchSteamID++; // skip the A
+@@ -110,7 +110,7 @@ void CSteamID::SetFromString( const char *pchSteamID, EUniverse eDefaultUniverse
+ 		}
+ 		else if ( pchColon )
+ 		{
+-			sscanf( pchSteamID, "%u:%u", (uint*)&eUniverse, &nAccountID );
++			sscanf( pchSteamID, "%d:%d", (uint*)&eUniverse, &nAccountID );
+ 		}
+ 		else
+ 		{
+@@ -131,21 +131,21 @@ void CSteamID::SetFromString( const char *pchSteamID, EUniverse eDefaultUniverse
+         AssertMsg1( this->operator==( StrictID ), "Steam ID does not pass strict parsing: '%s'", pchSteamIDString );
+ 		return;
+ 	}
+-	else if (*pchSteamID == 'G')
++	else if (toupper(*pchSteamID) == 'G')
+ 	{
+ 		pchSteamID++; // skip the G
+ 		eAccountType = k_EAccountTypeGameServer;
+ 		if (*pchSteamID == '-' || *pchSteamID == ':')
+ 			pchSteamID++; // skip the optional - or :
+ 	}
+-	else if (*pchSteamID == 'C')
++	else if (toupper(*pchSteamID) == 'C')
+ 	{
+ 		pchSteamID++; // skip the C
+ 		eAccountType = k_EAccountTypeContentServer;
+ 		if (*pchSteamID == '-' || *pchSteamID == ':')
+ 			pchSteamID++; // skip the optional - or :
+ 	}
+-	else if (*pchSteamID == 'g')
++	else if (toupper(*pchSteamID) == 'g')
+ 	{
+ 		pchSteamID++; // skip the g
+ 		eAccountType = k_EAccountTypeClan;
+@@ -161,7 +161,7 @@ void CSteamID::SetFromString( const char *pchSteamID, EUniverse eDefaultUniverse
+ 		if (*pchSteamID == '-' || *pchSteamID == ':')
+ 			pchSteamID++; // skip the optional - or :
+ 	}
+-	else if (*pchSteamID == 'L')
++	else if (toupper(*pchSteamID) == 'L')
+ 	{
+ 		pchSteamID++; // skip the c
+ 		eAccountType = k_EAccountTypeChat;
+@@ -169,7 +169,7 @@ void CSteamID::SetFromString( const char *pchSteamID, EUniverse eDefaultUniverse
+ 		if (*pchSteamID == '-' || *pchSteamID == ':')
+ 			pchSteamID++; // skip the optional - or :
+ 	}
+-	else if (*pchSteamID == 'T')
++	else if (toupper(*pchSteamID) == 'T')
+ 	{
+ 		pchSteamID++; // skip the T
+ 		eAccountType = k_EAccountTypeChat;
+@@ -177,7 +177,7 @@ void CSteamID::SetFromString( const char *pchSteamID, EUniverse eDefaultUniverse
+ 		if (*pchSteamID == '-' || *pchSteamID == ':')
+ 			pchSteamID++; // skip the optional - or :
+ 	}
+-	else if (*pchSteamID == 'U')
++	else if (toupper(*pchSteamID) == 'U')
+ 	{
+ 		pchSteamID++; // skip the U
+ 		eAccountType = k_EAccountTypeIndividual;
+@@ -185,7 +185,7 @@ void CSteamID::SetFromString( const char *pchSteamID, EUniverse eDefaultUniverse
+ 		if (*pchSteamID == '-' || *pchSteamID == ':')
+ 			pchSteamID++; // skip the optional - or :
+ 	}
+-	else if (*pchSteamID == 'i')
++	else if (toupper(*pchSteamID) == 'i')
+ 	{
+ 		pchSteamID++; // skip the i
+ 		eAccountType = k_EAccountTypeInvalid;
+@@ -198,7 +198,7 @@ void CSteamID::SetFromString( const char *pchSteamID, EUniverse eDefaultUniverse
+ 	{
+ 		if (*pchSteamID == '[')
+ 			pchSteamID++; // skip the optional [
+-		sscanf( pchSteamID, "%u:%u", (uint*)&eUniverse, &nAccountID );
++		sscanf( pchSteamID, "%d:%d", (uint*)&eUniverse, &nAccountID );
+ 		if ( eUniverse == k_EUniverseInvalid )
+ 			eUniverse = eDefaultUniverse; 
+ 	}
+@@ -207,7 +207,7 @@ void CSteamID::SetFromString( const char *pchSteamID, EUniverse eDefaultUniverse
+         uint64 unVal64 = 0;
+         
+ 		sscanf( pchSteamID, "%llu", &unVal64 );
+-        if ( unVal64 > UINT64_MAX )
++        if ( unVal64 > UINT_MAX )
+         {
+             // Assume a full 64-bit Steam ID.
+             SetFromUint64( unVal64 );
+@@ -621,7 +621,7 @@ bool CSteamID::BValidExternalSteamID() const
+ {
+ 	if ( m_steamid.m_comp.m_EAccountType == k_EAccountTypePending )
+ 		return false;
+-	if ( m_steamid.m_comp.m_EAccountType != k_EAccountTypeAnonGameServer && m_steamid.m_comp.m_EAccountType != k_EAccountTypeContentServer && m_steamid.m_comp.m_EAccountType != k_EAccountTypeAnonUser )
++	if ( m_steamid.m_comp.m_EAccountType != k_EAccountTypeAnonGameServer && m_steamid.m_comp.m_EAccountType != k_EAccountTypeContentServer )
+ 	{
+ 		if ( m_steamid.m_comp.m_unAccountID == 0 && m_steamid.m_comp.m_unAccountInstance == 0 )
+ 			return false;
+diff --git a/game/client/viewrender.cpp b/game/client/viewrender.cpp
+index 67a8307c..737d9487 100644
+--- a/game/client/viewrender.cpp
++++ b/game/client/viewrender.cpp
+@@ -1154,7 +1154,7 @@ bool CViewRender::ShouldDrawBrushModels( void )
+ //-----------------------------------------------------------------------------
+ // Purpose: Performs screen space effects, if any
+ //-----------------------------------------------------------------------------
+-void CViewRender::PerformScreenSpaceEffects( int x, int y, int w, int h )
++void CViewRender::PerformScreenSpaceEffects( const CViewSetup &view )
+ {
+ 	VPROF("CViewRender::PerformScreenSpaceEffects()");
+ 	tmZone( TELEMETRY_LEVEL0, TMZF_NONE, "%s", __FUNCTION__ );
+@@ -1163,7 +1163,7 @@ void CViewRender::PerformScreenSpaceEffects( int x, int y, int w, int h )
+ 	if ( engine->IsHammerRunning() )
+ 		return;
+ 
+-	g_pScreenSpaceEffects->RenderEffects( x, y, w, h );
++	g_pScreenSpaceEffects->RenderEffects( 0, 0, view.width, view.height );
+ }
+ 
+ 
+@@ -1291,6 +1291,11 @@ void CViewRender::SetCurrentlyDrawingEntity( C_BaseEntity *pEnt )
+ 	m_pCurrentlyDrawingEntity = pEnt;
+ }
+ 
++bool CViewRender::UpdateShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView, bool bRenderWorldAndObjects, bool bRenderViewModels )
++{
++	return UpdateShadowDepthTexture( pRenderTarget, pDepthTexture, shadowView );
++}
++
+ bool CViewRender::UpdateShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowViewIn )
+ {
+ 	VPROF_INCREMENT_COUNTER( "shadow depth textures rendered", 1 );
+@@ -2089,7 +2094,7 @@ void CViewRender::RenderView( const CViewSetup &view, int nClearFlags, int whatT
+ 			engine->GrabPreColorCorrectedFrame( view.x, view.y, view.width, view.height );
+ 		}
+ 
+-		PerformScreenSpaceEffects( 0, 0, view.width, view.height );
++		PerformScreenSpaceEffects( view );
+ 
+ 		if ( g_pMaterialSystemHardwareConfig->GetHDRType() == HDR_TYPE_INTEGER )
+ 		{
+@@ -3016,7 +3021,7 @@ void CViewRender::ViewDrawScene_Intro( const CViewSetup &view, int nClearFlags,
+ 	PixelVisibility_EndCurrentView();
+ 
+ 	// And here are the screen-space effects
+-	PerformScreenSpaceEffects( 0, 0, view.width, view.height );
++	PerformScreenSpaceEffects( view );
+ 
+ 	// Make sure sound doesn't stutter
+ 	engine->Sound_ExtraUpdate();
+diff --git a/game/client/viewrender.h b/game/client/viewrender.h
+index 723c3222..b644341d 100644
+--- a/game/client/viewrender.h
++++ b/game/client/viewrender.h
+@@ -400,6 +400,7 @@ public:
+ 	virtual void		  SetCurrentlyDrawingEntity( C_BaseEntity *pEnt );
+ 
+ 	virtual bool		UpdateShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView );
++	virtual bool		UpdateShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView, bool bRenderWorldAndObjects, bool bRenderViewModels );
+ 
+ 	int GetBaseDrawFlags() { return m_BaseDrawFlags; }
+ 	virtual bool ShouldForceNoVis()  { return m_bForceNoVis; }
+@@ -440,7 +441,9 @@ private:
+ 	bool			ShouldDrawViewModel( bool drawViewmodel );
+ 	void			DrawViewModels( const CViewSetup &view, bool drawViewmodel );
+ 
+-	void			PerformScreenSpaceEffects( int x, int y, int w, int h );
++protected:
++	virtual void	PerformScreenSpaceEffects( const CViewSetup &view );
++private:
+ 
+ 	// Overlays
+ 	void			SetScreenOverlayMaterial( IMaterial *pMaterial );
+diff --git a/game/shared/predictable_entity.h b/game/shared/predictable_entity.h
+index 795a8d4d..50f6a131 100644
+--- a/game/shared/predictable_entity.h
++++ b/game/shared/predictable_entity.h
+@@ -142,8 +142,30 @@ class SendTable;
+ 
+ // On the client .dll this creates a mapping between a classname and
+ //  a client side class.  Probably could be templatized at some point.
+-#define LINK_ENTITY_TO_CLASS_CLIENTONLY( localName, className ) LINK_ENTITY_TO_CLASS( localName, className )
++
+ #define LINK_ENTITY_TO_CLASS( localName, className )						\
++	static C_BaseEntity *C##className##Factory( void )						\
++	{																		\
++		return static_cast< C_BaseEntity * >( new className );				\
++	};																		\
++	extern ClientClass LINK_ENTITY_CLIENTCLASS( className );				\
++	class C##localName##Foo													\
++	{																		\
++	public:																	\
++		C##localName##Foo( void )											\
++		{																	\
++			GetClassMap().Add( #localName, #className, sizeof( className ),	\
++				&C##className##Factory );									\
++			LINK_ENTITY_CLIENTCLASS( className ).m_pMapClassname = #localName;	\
++		}																	\
++	};																		\
++	static C##localName##Foo g_C##localName##Foo;
++
++// className may be an alias macro (CBeam -> C_Beam); expand it before pasting
++#define LINK_ENTITY_CLIENTCLASS( className ) LINK_ENTITY_CLIENTCLASS_( className )
++#define LINK_ENTITY_CLIENTCLASS_( className ) __g_##className##ClientClass
++
++#define LINK_ENTITY_TO_CLASS_CLIENTONLY( localName, className )				\
+ 	static C_BaseEntity *C##className##Factory( void )						\
+ 	{																		\
+ 		return static_cast< C_BaseEntity * >( new className );				\
+diff --git a/public/cdll_int.h b/public/cdll_int.h
+index 1d016866..4fe4c3b6 100644
+--- a/public/cdll_int.h
++++ b/public/cdll_int.h
+@@ -62,6 +62,7 @@ class IConVar;
+ class IClientEntity;
+ class ICollideable;
+ class IClientNetworkable;
++class IWorkshop;
+ 
+ //-----------------------------------------------------------------------------
+ // Purpose: This data structure is filled in by the engine when the client .dll requests information about
+@@ -598,9 +599,9 @@ public:
+ 	virtual void GetMainMenuBackgroundImage( char *pOutBuffer, int nOutBufferSize ) = 0;	// "console/%s%s" from CL_GetBackgroundLevelName
+ 	virtual int Unknown158() = 0;
+ 	virtual bool IsSecureServerAllowed() = 0;			// [Host_IsSecureServerAllowed]
+-	virtual int Unknown160() = 0;
+-	virtual int Unknown161() = 0;
+-	virtual void *Unknown162() = 0;
++	virtual IWorkshop *GetWorkshop() = 0;			// CBlackMesaWorkshopBase; same object as IVEngineServer::GetWorkshop
++	virtual bool IsWindowedBorderlessMode() = 0;
++	virtual const char *GetBaseDirectory() = 0;			// com_basedir
+ };
+ 
+ 
+diff --git a/public/engine/IEngineSound.h b/public/engine/IEngineSound.h
+index ce8ac15b..9c897ee3 100644
+--- a/public/engine/IEngineSound.h
++++ b/public/engine/IEngineSound.h
+@@ -97,7 +97,7 @@ public:
+ 	
+ 	// emit an "ambient" sound that isn't spatialized
+ 	// only available on the client, assert on server
+-	virtual void EmitAmbientSound( const char *pSample, float flVolume, int iPitch = PITCH_NORM, int flags = 0, float soundtime = 0.0f ) = 0;
++	virtual int EmitAmbientSound( const char *pSample, float flVolume, int iPitch = PITCH_NORM, int flags = 0, float soundtime = 0.0f ) = 0;
+ 
+ 
+ //	virtual EntChannel_t	CreateEntChannel() = 0;
+diff --git a/public/gametrace.h b/public/gametrace.h
+index 667c7107..9c99cedf 100644
+--- a/public/gametrace.h
++++ b/public/gametrace.h
+@@ -93,6 +93,11 @@ typedef CGameTrace trace_t;
+ 
+ //=============================================================================
+ 
++#if !defined( ENGINE_DLL )
++#define TLD_DEF_LEAF_MAX	256
++#define TLD_DEF_ENTITY_MAX	1024
++#endif
++
+ class ITraceListData
+ {
+ public:
+@@ -105,5 +110,89 @@ public:
+ 	// against the culled volume exclusively.
+ 	virtual bool CanTraceRay( const Ray_t &ray ) = 0;
+ };
++
++#if !defined( ENGINE_DLL )
++// The engine has its own CTraceListData (EngineTrace004)
++class CTraceListData : public IPartitionEnumerator, public ITraceListData
++{
++public:
++
++	CTraceListData( int nLeafMax = TLD_DEF_LEAF_MAX, int nEntityMax = TLD_DEF_ENTITY_MAX )
++	{
++		MEM_ALLOC_CREDIT();
++		m_nLeafCount = 0;
++		m_aLeafList.SetSize( nLeafMax );
++
++		m_nEntityCount = 0;
++		m_aEntityList.SetSize( nEntityMax );
++	}
++
++	~CTraceListData()
++	{
++		m_nLeafCount = 0;
++		m_aLeafList.RemoveAll();
++
++		m_nEntityCount = 0;
++		m_aEntityList.RemoveAll();
++	}
++
++	virtual void Reset( void )
++	{
++		m_nLeafCount = 0;
++		m_nEntityCount = 0;
++	}
++
++	virtual bool IsEmpty( void )			{ return ( m_nLeafCount == 0 && m_nEntityCount == 0 ); }
++
++	// The lists don't record the volume they were built for, so callers trace the full world
++	virtual bool CanTraceRay( const Ray_t &ray )	{ return false; }
++
++	int		LeafCount( void ) const			{ return m_nLeafCount; }
++	int		LeafCountMax( void ) const		{ return m_aLeafList.Count(); }
++	void    LeafCountReset( void )			{ m_nLeafCount = 0; }
++
++	int		EntityCount( void ) const		{ return m_nEntityCount; }
++	int		EntityCountMax( void ) const	{ return m_aEntityList.Count(); }
++	void	EntityCountReset( void )		{ m_nEntityCount = 0; }
++
++	// For leaves...
++	void AddLeaf( int iLeaf )
++	{
++		if ( m_nLeafCount >= m_aLeafList.Count() )
++		{
++			DevMsg( "CTraceListData: Max leaf count along ray exceeded!\n" );
++			m_aLeafList.AddMultipleToTail( m_aLeafList.Count() );
++		}
++
++		m_aLeafList[m_nLeafCount] = iLeaf;
++		m_nLeafCount++;
++	}
++
++	// For entities...
++	IterationRetval_t EnumElement( IHandleEntity *pHandleEntity )
++	{
++		if ( m_nEntityCount >= m_aEntityList.Count() )
++		{
++			DevMsg( "CTraceListData: Max entity count along ray exceeded!\n" );
++			m_aEntityList.AddMultipleToTail( m_aEntityList.Count() );
++		}
++
++		m_aEntityList[m_nEntityCount] = pHandleEntity;
++		m_nEntityCount++;
++
++		return ITERATION_CONTINUE;
++	}
++	
++public:
++
++	int							m_nLeafCount;
++	CUtlVector<int>				m_aLeafList;
++
++	int							m_nEntityCount;
++	CUtlVector<IHandleEntity*>	m_aEntityList;
++};
++
++#endif
++
+ #endif // GAMETRACE_H
+ 
+diff --git a/public/ivrenderview.h b/public/ivrenderview.h
+index 1b5a3809..74712756 100644
+--- a/public/ivrenderview.h
++++ b/public/ivrenderview.h
+@@ -26,6 +26,7 @@ class CViewSetup;
+ class CEngineSprite;
+ class IClientEntity;
+ class IMaterial;
++class IMatRenderContext;
+ struct model_t;
+ class IClientRenderable;
+ class CVolumeCuller;
+@@ -291,8 +292,8 @@ public:
+ 
+ 	// Push, pop views (see PushViewFlags_t above for flags)
+ 	virtual void			Push3DView( const CViewSetup &view, int nFlags, ITexture* pRenderTarget, Frustum frustumPlanes ) = 0;
+-	virtual void			Push2DView( const CViewSetup &view, int nFlags, ITexture* pRenderTarget, Frustum frustumPlanes ) = 0;
+-	virtual void			PopView( Frustum frustumPlanes ) = 0;
++	virtual void			Push2DView( IMatRenderContext *pRenderContext, const CViewSetup &view, int nFlags, ITexture* pRenderTarget, Frustum frustumPlanes ) = 0;
++	virtual void			PopView( IMatRenderContext *pRenderContext, Frustum frustumPlanes ) = 0;
+ 
+ 	// Sets the main view
+ 	virtual void			SetMainView( const Vector &vecOrigin, const QAngle &angles ) = 0;
+diff --git a/public/matsys_controls/colorpickerpanel.h b/public/matsys_controls/colorpickerpanel.h
+index 6b79b17b..05b72a5c 100644
+--- a/public/matsys_controls/colorpickerpanel.h
++++ b/public/matsys_controls/colorpickerpanel.h
+@@ -151,11 +151,12 @@ public:
+ 	void	SetColor( int r, int g, int b, int a );
+ 	Color	GetColor( void ) { return m_CurrentColor; }
+ 
+-private:
++protected:
+ 	MESSAGE_FUNC_PARAMS( OnPicked, "ColorPickerPicked", data );
+ 	MESSAGE_FUNC_PARAMS( OnPreview, "ColorPickerPreview", data );
+ 	MESSAGE_FUNC( OnCancelled, "ColorPickerCancel" );
+ 
++private:
+ 	void UpdateButtonColor();
+ 	Color m_CurrentColor;
+ };
+diff --git a/public/matsys_controls/mdlpanel.h b/public/matsys_controls/mdlpanel.h
+index b79979e4..92431e02 100644
+--- a/public/matsys_controls/mdlpanel.h
++++ b/public/matsys_controls/mdlpanel.h
+@@ -96,6 +96,11 @@ public:
+ 	CMDL	*GetMergeMDL(MDLHandle_t handle );
+ 	void	ClearMergeMDLs( void );
+ 
++	// Body groups of the root model
++	void	SetBodygroup( int iGroup, int iValue );
++	void	ResetBodygroups();
++	int		FindBodygroupByName( const char *pszName );
++
+ 	virtual void	SetupFlexWeights( void ) { return; }
+ 
+ 	// Events
+diff --git a/public/matsys_controls/potterywheelpanel.h b/public/matsys_controls/potterywheelpanel.h
+index 5da55e48..23f9c120 100644
+--- a/public/matsys_controls/potterywheelpanel.h
++++ b/public/matsys_controls/potterywheelpanel.h
+@@ -83,6 +83,9 @@ public:
+ 	void ComputeCameraTransform( matrix3x4_t *pWorldToCamera );
+ 	void UpdateCameraTransform();
+ 
++	// Puts the camera back at its default orbit
++	virtual void ResetView();
++
+ private:
+ 	// Inherited classes must implement this
+ 	virtual void OnPaint3D() = 0;
+@@ -152,6 +155,7 @@ private:
+ 	Vector4D m_vecAmbientCube[6];
+ 
+ 	Color m_ClearColor;
++	Color m_GridColor;
+ 	Vector					m_vecCameraOffset;
+ 	CTransformManipulator	*m_pCameraRotate;
+ 	CTransformManipulator	*m_pCameraTranslate;
+@@ -162,6 +166,13 @@ private:
+ 	int m_xoffset, m_yoffset;
+ 
+ 	bool	m_bHasLightProbe : 1;
++	bool    m_bParentMouseNotify : 1;
++	bool	m_bSetupRenderStateDelayed : 1;
++	bool	m_bRender3DSupersampled : 1;
++	bool	m_bInRender3dForRenderCapture : 1;
++	
++	void *	m_pvRenderingWithFlashlightConfiguration;
++	int		m_nRenderWidth, m_nRenderHeight;
+ 
+ 	CPanelAnimationVar( bool, m_bUseParentBG, "useparentbg", "0" );
+ };

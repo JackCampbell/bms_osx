@@ -1,0 +1,292 @@
+//========= Copyright Crowbar Collective, All rights reserved. ============//
+//
+// Purpose: Xen jump pad
+//
+//=============================================================================//
+
+#include "cbase.h"
+
+#ifndef CLIENT_DLL
+#include "props.h"
+#include "particle_parse.h"
+#include "bms_player.h"
+#include "vphysics_interface.h"
+#include "movevars_shared.h"
+#endif
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+#ifndef CLIENT_DLL
+
+class CPropXenPushPad : public CBaseAnimating
+{
+public:
+	DECLARE_CLASS( CPropXenPushPad, CBaseAnimating );
+	DECLARE_SERVERCLASS();
+	DECLARE_DATADESC();
+
+	CPropXenPushPad();
+
+	virtual void	Precache( void );
+	virtual void	Spawn( void );
+	virtual int		UpdateTransmitState( void );
+	virtual void	StartTouch( CBaseEntity *pOther );
+
+	void			AnimateThink( void );
+
+private:
+	CNetworkHandle( CBaseEntity, m_hTarget );
+	CNetworkVar( float, m_flHeight );
+	CNetworkVar( float, m_flNextJump );
+	CNetworkVar( bool, m_bMuteME );
+	CNetworkVar( float, m_flNextJumpDelta );
+	string_t		m_sTarget;
+	EHANDLE			m_pPhysExplosion;
+	COutputEvent	m_OnTrigger;
+};
+
+IMPLEMENT_SERVERCLASS_ST( CPropXenPushPad, DT_PropXenPushPad )
+	SendPropEHandle( SENDINFO( m_hTarget ) ),
+	SendPropFloat( SENDINFO( m_flNextJump ) ),
+	SendPropFloat( SENDINFO( m_flHeight ) ),
+	SendPropBool( SENDINFO( m_bMuteME ) ),
+END_SEND_TABLE()
+
+BEGIN_DATADESC( CPropXenPushPad )
+	DEFINE_OUTPUT( m_OnTrigger, "OnTrigger" ),
+	DEFINE_KEYFIELD( m_sTarget, FIELD_STRING, "target" ),
+	DEFINE_KEYFIELD( m_flHeight, FIELD_FLOAT, "height" ),
+	DEFINE_FIELD( m_hTarget, FIELD_EHANDLE ),
+	DEFINE_FIELD( m_flNextJump, FIELD_FLOAT ),
+	DEFINE_FIELD( m_pPhysExplosion, FIELD_EHANDLE ),
+	DEFINE_KEYFIELD( m_bMuteME, FIELD_BOOLEAN, "m_bMuteME" ),
+	DEFINE_KEYFIELD( m_flNextJumpDelta, FIELD_FLOAT, "nextjumpdelta" ),
+	DEFINE_FUNCTION( AnimateThink ),
+END_DATADESC()
+
+LINK_ENTITY_TO_CLASS( env_xen_pushpad, CPropXenPushPad );
+
+void CPropXenPushPad::Precache( void )
+{
+	if ( GetModelName() == NULL_STRING )
+	{
+		SetModelName( MAKE_STRING( "models/xenians/jump_pad.mdl" ) );
+	}
+
+	PrecacheScriptSound( "xen_jumpPad.Launch" );
+	PrecacheModel( STRING( GetModelName() ) );
+	PrecacheParticleSystem( "xen_pushpad_push" );
+}
+
+int CPropXenPushPad::UpdateTransmitState( void )
+{
+	return SetTransmitState( FL_EDICT_PVSCHECK );
+}
+
+void CPropXenPushPad::AnimateThink( void )
+{
+	SetPlaybackRate( 1.0f );
+
+	if ( !g_pGameRules->IsMultiplayer() )
+	{
+		StudioFrameAdvance();
+		DispatchAnimEvents( this );
+		SetNextThink( gpGlobals->curtime + 0.1f );
+	}
+
+	if ( IsSequenceFinished() )
+	{
+		int iSequence = SelectWeightedSequence( ACT_IDLE );
+		SetSequence( iSequence );
+		SetCycle( 0 );
+		ResetSequenceInfo();
+	}
+}
+
+void CPropXenPushPad::Spawn( void )
+{
+	Precache();
+	SetModel( STRING( GetModelName() ) );
+	SetMoveType( MOVETYPE_NONE );
+	SetSolid( SOLID_VPHYSICS );
+	AddSolidFlags( FSOLID_NOT_SOLID | FSOLID_TRIGGER | FSOLID_NOT_STANDABLE );
+	SetCollisionGroup( COLLISION_GROUP_PROJECTILE );
+
+	static Vector vecMin( -60, -60, 0 );
+	static Vector vecMax( 60, 60, 60 );
+	SetCollisionBounds( vecMin, vecMax );
+
+	m_hTarget = gEntList.FindEntityByName( NULL, STRING( m_sTarget ), NULL, this );
+
+	CBaseEntity *pTarget = m_hTarget;
+	if ( pTarget && g_pGameRules->IsMultiplayer() )
+	{
+		if ( FClassnameIs( pTarget, "info_target" ) && !pTarget->IsEFlagSet( EFL_FORCE_CHECK_TRANSMIT ) )
+		{
+			pTarget->SetEFlags( EFL_FORCE_CHECK_TRANSMIT );
+
+			const char *pszName = STRING( GetEntityName() );
+			const char *pszTargetName = STRING( pTarget->GetEntityName() );
+			Warning( "\"%s\" has info_target \"%s\" without 'Transmit to client' checked....CHECK IT!!!\n", pszName[0] ? pszName : GetClassname(), pszTargetName[0] ? pszTargetName : "unknown" );
+		}
+	}
+
+	m_pPhysExplosion = CBaseEntity::CreateNoSpawn( "env_physexplosion", GetAbsOrigin() + Vector( 0, 0, 24 ), GetAbsAngles(), this );
+	if ( m_pPhysExplosion )
+	{
+		m_pPhysExplosion->KeyValue( "magnitude", "60" );
+		m_pPhysExplosion->KeyValue( "radius", "600" );
+		m_pPhysExplosion->AddSpawnFlags( 5 );
+		DispatchSpawn( m_pPhysExplosion );
+	}
+
+	if ( !g_pGameRules->IsMultiplayer() )
+	{
+		SetThink( &CPropXenPushPad::AnimateThink );
+		SetNextThink( gpGlobals->curtime + gpGlobals->interval_per_tick );
+	}
+}
+
+CPropXenPushPad::CPropXenPushPad() :
+	m_sTarget( NULL_STRING )
+{
+	if ( g_pGameRules->IsMultiplayer() )
+	{
+		SetPredictionEligible( true );
+		UseClientSideAnimation();
+	}
+
+	m_hTarget = NULL;
+	m_flHeight = 0.0f;
+	m_flNextJump = 0.0f;
+	m_bMuteME = false;
+	m_flNextJumpDelta = 0.5f;
+}
+
+void CPropXenPushPad::StartTouch( CBaseEntity *pOther )
+{
+	if ( !pOther )
+		return;
+
+	CBlackMesaPlayer *pPlayer = ToBlackMesaPlayer( pOther );
+
+	IPhysicsObject *pPhysics = ( !pOther->IsPlayer() && pOther->GetMoveType() == MOVETYPE_VPHYSICS ) ? pOther->VPhysicsGetObject() : NULL;
+
+	bool bGrenade = false;
+	if ( !pPlayer && !pPhysics )
+	{
+		if ( strcmp( pOther->GetClassname(), "grenade_frag" ) )
+			return;
+
+		bGrenade = true;
+	}
+
+	if ( m_flNextJump > gpGlobals->curtime )
+		return;
+
+	m_flNextJump = gpGlobals->curtime + m_flNextJumpDelta;
+
+	CBaseEntity *pTarget = m_hTarget;
+	float flGravity = pPhysics ? 600.0f : GetCurrentGravity();
+
+	Vector vecVelocity;
+	if ( pTarget )
+	{
+		Vector vecDelta = pTarget->GetAbsOrigin() - pOther->GetAbsOrigin();
+		float flDist = VectorNormalize( vecDelta );
+		vecVelocity = vecDelta * sqrt( 2.0f * flDist * flGravity );
+	}
+	else
+	{
+		if ( pPhysics )
+		{
+			pPhysics->GetVelocity( &vecVelocity, NULL );
+		}
+		else if ( bGrenade || pPlayer )
+		{
+			vecVelocity = pOther->GetAbsVelocity();
+		}
+
+		vecVelocity.z = sqrt( 2.0f * m_flHeight * flGravity );
+	}
+
+	if ( vecVelocity.IsZero() )
+		return;
+
+	if ( pOther->GetFlags() & FL_ONGROUND )
+	{
+		pOther->SetGroundEntity( NULL );
+	}
+
+	if ( pPlayer )
+	{
+		pPlayer->SetBaseVelocity( vec3_origin );
+		pPlayer->GetJumpData()->m_bIsPerformingJumpPadBoost = true;
+		pPlayer->SetAbsVelocity( vecVelocity );
+	}
+	else if ( pPhysics )
+	{
+		float flDrag = 0.0f;
+		pPhysics->SetDragCoefficient( &flDrag, &flDrag );
+		pPhysics->SetDamping( &flDrag, &flDrag );
+
+		AngularImpulse angVelocity;
+		angVelocity.x = rand() * ( 400.0f / RAND_MAX ) - 200.0f;
+		angVelocity.y = rand() * ( 400.0f / RAND_MAX ) - 200.0f;
+		angVelocity.z = rand() * ( 400.0f / RAND_MAX ) - 200.0f;
+		pPhysics->SetVelocityInstantaneous( &vecVelocity, &angVelocity );
+
+		CPhysicsProp *pProp = dynamic_cast< CPhysicsProp * >( pOther );
+		if ( pProp )
+		{
+			pProp->OnPhysGunDrop( UTIL_GetLocalPlayer(), LAUNCHED_BY_CANNON );
+		}
+	}
+	else if ( bGrenade )
+	{
+		pOther->SetBaseVelocity( vec3_origin );
+		pOther->SetAbsVelocity( vecVelocity );
+	}
+
+	m_OnTrigger.FireOutput( pOther, this );
+
+	if ( m_pPhysExplosion )
+	{
+		m_pPhysExplosion->KeyValue( "ignoredEntity", pOther->entindex() );
+
+		variant_t emptyVariant;
+		m_pPhysExplosion->AcceptInput( "Explode", this, this, emptyVariant, 0 );
+	}
+
+	int iSequence = SelectWeightedSequence( ACT_RANGE_ATTACK1 );
+	if ( iSequence != ACT_INVALID )
+	{
+		SetSequence( iSequence );
+		SetCycle( 0 );
+		ResetSequenceInfo();
+	}
+
+	if ( !g_pGameRules->IsMultiplayer() )
+	{
+		if ( !m_bMuteME )
+		{
+			EmitSound( "xen_jumpPad.Launch" );
+		}
+
+		DispatchParticleEffect( "xen_pushpad_push", GetAbsOrigin() + Vector( 0, 0, 4 ), GetAbsAngles() );
+	}
+	else
+	{
+		CRecipientFilter filter;
+		filter.AddRecipientsByPAS( GetAbsOrigin() );
+		if ( !m_bMuteME )
+		{
+			EmitSound( filter, entindex(), "xen_jumpPad.Launch" );
+		}
+
+		DispatchParticleEffect( "xen_pushpad_push", GetAbsOrigin() + Vector( 0, 0, 4 ), GetAbsAngles() );
+	}
+}
+
+#endif // !CLIENT_DLL

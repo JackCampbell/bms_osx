@@ -52,6 +52,8 @@ MOVE = {
     'CBlackMesaSharedGibManager::': 'game/shared/bms/bms_gib_manager_shared.cpp',
     'CUtlMemory<UtlLinkedListElem_t<CHandle<CBaseAnimating>, unsigned short>, unsigned short>::Grow(':
         'game/shared/bms/bms_gib_manager_shared.cpp',
+    'CBMS_AmbientGeneric::': 'game/server/bms/bm_ambient_generic.cpp',
+    'CEntityFactory<CBMS_AmbientGeneric>::': 'game/server/bms/bm_ambient_generic.cpp',
 }
 
 

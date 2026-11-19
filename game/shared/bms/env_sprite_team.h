@@ -21,6 +21,11 @@ class CSpriteTeam : public CSprite
 public:
 	DECLARE_CLASS( CSpriteTeam, CSprite );
 	DECLARE_NETWORKCLASS();
+#ifdef CLIENT_DLL
+	DECLARE_PREDICTABLE();
+
+	virtual int DrawModel( int flags );
+#endif
 #ifndef CLIENT_DLL
 	DECLARE_DATADESC();
 

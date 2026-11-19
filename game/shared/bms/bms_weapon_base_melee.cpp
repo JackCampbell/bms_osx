@@ -234,5 +234,7 @@ void CBlackMesaBaseWeaponMelee::Swing( WeaponAttackMode_t mode )
 	}
 #endif
 
+#ifndef CLIENT_DLL
 	pPlayer->OnMyWeaponFired( this );
+#endif
 }

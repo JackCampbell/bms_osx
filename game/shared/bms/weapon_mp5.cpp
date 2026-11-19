@@ -7,9 +7,17 @@
 #include "cbase.h"
 #include "bms_weapon_base.h"
 #include "bms_shareddefs.h"
+#include "npcevent.h"
 
 #ifndef CLIENT_DLL
 #include "ai_basenpc.h"
+#include "bms_player.h"
+#include "bms_basedetenator.h"
+#include "soundent.h"
+#else
+#include "c_bms_player.h"
+#include "vgui/ISurface.h"
+#include "vgui_controls/Controls.h"
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -17,6 +25,10 @@
 
 #ifdef CLIENT_DLL
 #define CWeapon_MP5 C_Weapon_MP5
+#endif
+
+#ifndef CLIENT_DLL
+extern ConVar sk_detenator_mp5_airspeed;
 #endif
 
 class CWeapon_MP5 : public CBlackMesaBaseWeapon
@@ -42,8 +54,41 @@ public:
 	}
 
 	virtual int		GetWeaponID( void ) const;
+#ifndef CLIENT_DLL
 	virtual int		CapabilitiesGet( void );
+#endif
 	virtual Activity GetReloadActivity( void );
+
+#ifdef CLIENT_DLL
+	virtual void	DrawCrosshair( void )
+	{
+		C_BlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( !pPlayer )
+			return;
+
+		WeaponAttackMode_t mode = GetCurrentAttackMode();
+		const Vector &vecSpread = GetBulletSpread( mode );
+		int iSpreadX = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.x ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+		int iSpreadY = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.y ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+		int iLength = MIN( XRES( 2 ), YRES( 2 ) );
+		int iCenterX = ScreenWidth() / 2;
+		int iCenterY = ScreenHeight() / 2;
+
+		for ( int i = 0; i < 360; i += 90 )
+		{
+			float flSin = sin( DEG2RAD( i ) );
+			float flCos = cos( DEG2RAD( i ) );
+			int x0 = std::floor( iSpreadX * flCos + iCenterX + 0.5f );
+			int y0 = std::floor( iSpreadY * flSin + iCenterY + 0.5f );
+			int x1 = std::floor( ( iSpreadX + iLength ) * flCos + iCenterX + 0.5f );
+			int y1 = std::floor( ( iSpreadY + iLength ) * flSin + iCenterY + 0.5f );
+			vgui::surface()->DrawLine( x0, y0, x1, y1 );
+		}
+
+		int iDotSize = MIN( XRES( 1 ), YRES( 1 ) );
+		vgui::surface()->DrawFilledRect( iCenterX, iCenterY, iCenterX + iDotSize, iCenterY + iDotSize );
+	}
+#endif
 
 	virtual bool	Reload( void )
 	{
@@ -52,13 +97,71 @@ public:
 
 	virtual void	SecondaryAttack( void )
 	{
-		BaseClass::SecondaryAttack();
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( !pPlayer )
+			return;
+
+		pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_PRIMARY );
+#ifndef CLIENT_DLL
+		LaunchGrenade( pPlayer );
+		pPlayer->m_PainSoundTimer.Invalidate();
+#endif
+
+		m_bHoldingAttack2Button = true;
+		SendWeaponAnimResetAttack( ACT_VM_SECONDARYATTACK, GetFireRate( WEAPON_ATTACK_SECONDARY ) );
+		WeaponSound( WPN_DOUBLE );
+		AddViewKick( WEAPON_ATTACK_SECONDARY, 1.0f );
 	}
 
+#ifndef CLIENT_DLL
 	virtual void	Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
 	{
+		if ( pEvent->Event() == EVENT_WEAPON_AR2_ALTFIRE )
+		{
+			LaunchGrenade( pOperator );
+		}
+
 		BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
 	}
+
+	void			LaunchGrenade( CBaseCombatCharacter *pOwner )
+	{
+		float flSpeed = sk_detenator_mp5_airspeed.GetFloat();
+
+		QAngle angAim;
+		pOwner->GetAimAngles( angAim );
+
+		Vector vecForward, vecUp;
+		AngleVectors( angAim, &vecForward, NULL, &vecUp );
+
+		Vector vecVelocity = vecForward * flSpeed;
+		AngularImpulse angImpulse( 750.0f, RandomFloat( -750.0f, 750.0f ), 0.0f );
+
+		if ( pOwner->IsPlayer() )
+		{
+			CBlackMesaBaseDetonator::Create( DETENATOR_MP5_CONTACT, vecVelocity, angImpulse, pOwner, NULL, CBlackMesaBaseDetonator::DETONATOR_THROW_ORIGIN_DEFAULT );
+			CSoundEnt::InsertSound( SOUND_DANGER | SOUND_CONTEXT_GUNFIRE | SOUND_CONTEXT_PLAYER_VEHICLE | 0x40000000, pOwner->GetAbsOrigin(), flSpeed, 0.0625f, pOwner, SOUNDENT_CHANNEL_WEAPON );
+		}
+		else if ( pOwner->IsNPC() )
+		{
+			if ( pOwner->GetEnemy() )
+			{
+				Vector vecTarget = pOwner->GetEnemy()->GetAbsOrigin();
+				Vector vecMins( -1.0f, -1.0f, -1.0f );
+				Vector vecMaxs( 1.0f, 1.0f, 1.0f );
+
+				Vector vecThrow;
+				vecThrow = VecCheckThrow( this, pOwner->EyePosition(), vecTarget, sk_detenator_mp5_airspeed.GetFloat(), 1.0f, &vecMins, &vecMaxs );
+				if ( vecThrow != vec3_origin )
+				{
+					CBlackMesaBaseDetonator::Create( DETENATOR_MP5_CONTACT, vecThrow, angImpulse, pOwner, NULL, CBlackMesaBaseDetonator::DETONATOR_THROW_ORIGIN_DEFAULT );
+				}
+			}
+		}
+
+		pOwner->RemoveAmmo( 1, GetSecondaryAmmoType() );
+	}
+#endif
 };
 
 acttable_t	CWeapon_MP5::m_acttable[] = 
@@ -129,10 +232,12 @@ int CWeapon_MP5::GetWeaponID( void ) const
 	return WEAPON_MP5;
 }
 
+#ifndef CLIENT_DLL
 int CWeapon_MP5::CapabilitiesGet( void )
 {
 	return bits_CAP_WEAPON_RANGE_ATTACK1;
 }
+#endif
 
 Activity CWeapon_MP5::GetReloadActivity( void )
 {

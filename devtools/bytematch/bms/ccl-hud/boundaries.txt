@@ -6,3 +6,23 @@
 # CBlackMesaTeamMenu's destructors, OnCommand, slot 286 and OnKeyCodePressed follow CBlackMesaLoadFadePanel's
 # Update thunk and panel-map helpers; they open the team menu's TU (289, ccl-world-a).
 0x425600 0x425950 289
+# ProxyUIRootPanel's input forwarders call BMSGameUI() out of line, so they open TU 280, not 278.
+0x4142a0 0x414650 280
+# ProxyUIEngineClient's simple slots (wrappers over BMSGameUI()'s interfaces) follow C_PropWebBurnable's
+# constructor; the manifest gave them to link 274 (ccl-npc-weapons), but they open TU 275.
+0x3fe090 0x3ff3e0 275
+# CMortarControlScreen's out-of-line functions (destructor, Init, mouse handlers, draw helpers, Paint) follow the
+# ammo HUD's in-class functions; TU 309's initializer registers mortar_control_screen, so they open TU 309, not 308.
+0x45b690 0x45c370 309
+# PrecacheHUDPostProcessingEffects::ClientEffectRegister::Cache (retail map name) and CBlackMesaViewRender's slot 42
+# override open TU 206 (the precache block sits above the view renderer), not 204.
+0x3aa530 0x3aa650 206
+# ProxyUICharacterPreview's out-of-line functions (slots 250/90/130, the character KeyValues cache, constructor,
+# Hide, SetOpacity) follow TU 275's template instantiations; they open TU 276, not 275.
+0x4098f0 0x40a400 276
+# CDominationMarker::Init/Shutdown open the domination-marker file (TU 3, ccl-world-a): TU 3's initializer
+# constructs the CDominationMarker global and registers its destructor 0x23fcf0. TU 2 is Valve's steamid.cpp.
+0x23fbb0 0x23fcf0 3
+# CHudCredits::Clear/Init/ApplySchemeSettings ... C1 (0x3e71b0-0x3e8c90) are hl2/hud_credits.cpp (TU 249, bms-client-r2):
+# the map names them from hud_credits.o and the file continues with Create_CHudCredits, C2, ReadNames, Prepare*.
+0x3e71b0 0x3e8c90 249
