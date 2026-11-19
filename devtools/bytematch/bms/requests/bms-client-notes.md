@@ -191,3 +191,7 @@ Any other code calling `g_pParticleSystemMgr->PrecacheParticleSystem( name )` mu
   rest of baseentity_shared.o is unchanged (170/181 named exact before and after). The declaration
   is in this lane's `c_baseentity.h`; `CPrediction::PerformPrediction` calls it, so client.so needs
   the definition to link.
+- **bms-ccl-shared:** `ccl-shared-te-bullet-client.patch` landed in 80564a54 unchanged; drop the overlay
+  after merging. cliententitylist.o 126 -> 128 named exact. `AddToDeleteList` is instruction-identical to
+  retail 0x46bc70 apart from member offsets (`CClientEntityList`'s tail layout differs from retail; this
+  lane's follow-up). The client `FireWeaponBullets` body comes from your te_bullet.cpp.
