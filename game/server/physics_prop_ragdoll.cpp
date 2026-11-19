@@ -1348,6 +1348,31 @@ CBaseAnimating *CreateServerRagdollSubmodel( CBaseAnimating *pOwner, const char 
 
 CBaseEntity *CreateServerRagdoll( CBaseAnimating *pAnimating, int forceBone, const CTakeDamageInfo &info, int collisionGroup, bool bUseLRURetirement )
 {
+	const Vector &vecForce = info.GetDamageForce();
+	float flMaxForce = RandomFloat( 1024.0f, 2048.0f );
+
+	bool bValid = vecForce.IsValid();
+	Vector vecClampedForce;
+	if ( ( vecForce.x == FLT_MAX && vecForce.y == FLT_MAX && vecForce.z == FLT_MAX ) || !bValid )
+	{
+		vecClampedForce = vec3_origin;
+	}
+	else
+	{
+		float flLength = vecForce.Length();
+		if ( flLength <= 0.0f )
+		{
+			vecClampedForce = vec3_origin;
+		}
+		else
+		{
+			vecClampedForce = vecForce;
+			VectorNormalize( vecClampedForce );
+			vecClampedForce *= MIN( flLength, flMaxForce );
+		}
+	}
+
+#line 1297
 	if ( info.GetDamageType() & (DMG_VEHICLE|DMG_CRUSH) )
 	{
 		// if the entity was killed by physics or a vehicle, move to the vphysics shadow position before creating the ragdoll.
@@ -1468,12 +1493,12 @@ CBaseEntity *CreateServerRagdoll( CBaseAnimating *pAnimating, int forceBone, con
 		{
 			int physBone = pAnimating->GetPhysicsBone( pAnimating->GetHitboxBone( boxList[i] ) );
 			IPhysicsObject *pPhysics = pRagInfo->list[physBone].pObject;
-			pPhysics->ApplyForceCenter( info.GetDamageForce() * pPhysics->GetMass() * massScale );
+			pPhysics->ApplyForceCenter( vecClampedForce * pPhysics->GetMass() * massScale );
 		}
 	}
 	else
 	{
-		pRagdoll->InitRagdoll( info.GetDamageForce(), forceBone, info.GetDamagePosition(), pBoneToWorld, pBoneToWorldNext, dt, collisionGroup, true );
+		pRagdoll->InitRagdoll( vecClampedForce, forceBone, info.GetDamagePosition(), pBoneToWorld, pBoneToWorldNext, dt, collisionGroup, true );
 	}
 
 	// Are we dissolving?
@@ -1495,6 +1520,26 @@ CBaseEntity *CreateServerRagdoll( CBaseAnimating *pAnimating, int forceBone, con
 	mins = pAnimating->CollisionProp()->OBBMins();
 	maxs = pAnimating->CollisionProp()->OBBMaxs();
 	pRagdoll->CollisionProp()->SetCollisionBounds( mins, maxs );
+
+	CBaseAnimating::CloneModelFx( pAnimating, pRagdoll, false );
+
+	for ( CBaseEntity *pChild = pAnimating->FirstMoveChild(); pChild; )
+	{
+		CBaseEntity *pNext = pChild->NextMovePeer();
+		if ( FClassnameIs( pChild, "animated_follower" ) )
+		{
+			variant_t value;
+			value.SetEntity( pRagdoll );
+			pChild->AcceptInput( "changeparent", pAnimating, pAnimating, value, 0 );
+		}
+		pChild = pNext;
+	}
+
+	EntityMessageBegin( pRagdoll );
+		WRITE_BYTE( 2 );
+		WRITE_BYTE( pAnimating->entindex() );
+	MessageEnd();
+#line 1444
 
 	return pRagdoll;
 }
