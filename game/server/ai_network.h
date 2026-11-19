@@ -218,6 +218,31 @@ Vector PointOnLineNearestPoint(const Vector& vStartPos, const Vector& vEndPos, c
 extern CAI_NetworkManager *	g_pAINetworkManager;			
 extern CAI_Network * 		g_pBigAINet;			
 
+//-----------------------------------------------------------------------------
+
+abstract_class INodeListFilter
+{
+public:
+	virtual bool	NodeIsValid( CAI_Node &node ) = 0;
+	virtual float	NodeDistanceSqr( CAI_Node &node ) = 0;
+};
+
+//-------------------------------------
+// Purpose: Accepts every live node, sorted by distance to a point
+//-------------------------------------
+
+class CNodeListFilterSimple : public INodeListFilter
+{
+public:
+	CNodeListFilterSimple( const Vector &pos );
+
+	virtual bool	NodeIsValid( CAI_Node &node );
+	virtual float	NodeDistanceSqr( CAI_Node &node );
+
+private:
+	Vector			m_vecPos;
+};
+
 //=============================================================================
 
 #endif // AI_NETWORK_H

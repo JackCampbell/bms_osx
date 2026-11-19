@@ -77,6 +77,18 @@
 #include "base_transmit_proxy.h"
 #include "soundflags.h"
 #include "networkvar.h"
+
+// Fallbacks while public/ lacks CS:GO's networkvar_vector.h and three-argument SENDINFO_STRUCTELEM
+// (devtools/bytematch/bms/requests/server-r2-networkvar-flags.patch); remove once it lands.
+#ifndef CNetworkVectorXYZ
+#define CNetworkVectorXYZ( name )					CNetworkVector( name )
+#define CNetworkVectorXY_SeparateZ( name )			CNetworkVector( name )
+#define CNetworkQAngleXYZ( name )					CNetworkQAngle( name )
+#define CNetworkVectorXYZForDerived( name )			CNetworkVectorForDerived( name )
+#undef SENDINFO_STRUCTELEM
+#define SENDINFO_STRUCTELEM(className, structVarName, varName)	#structVarName "." #varName, _hacky_dtsend_offsetof(currentSendDTClass, structVarName.varName), sizeof(((currentSendDTClass*)0)->structVarName.varName.m_Value)
+#endif
+
 #include "baseentity_shared.h"
 #include "basetoggle.h"
 #include "igameevents.h"

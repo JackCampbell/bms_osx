@@ -753,9 +753,12 @@ private:
 	int					SelectScriptSchedule();
 	int					SelectInteractionSchedule();
 
+protected:
 	void				OnStartTask( void ) 					{ SetTaskStatus( TASKSTATUS_RUN_MOVE_AND_TASK ); }
 	void 				SetTaskStatus( TaskStatus_e status )	{ m_ScheduleState.fTaskStatus = status; 	}
 	TaskStatus_e 		GetTaskStatus() const					{ return m_ScheduleState.fTaskStatus; 	}
+
+private:
 
 	void				DiscardScheduleState();
 
