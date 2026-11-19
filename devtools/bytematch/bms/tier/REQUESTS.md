@@ -171,3 +171,22 @@ Why not the whole patch:
   node) or canonicalized to the same code. 81 per-setter combinations of inline/helper/template
   forms and four Int-only forms were measured (`tutry.sh`, `tuorder.py`); none gives retail's order
   with Int exact.
+
+## bms-small-r2: small-keyvalues-color-note.md (016a18b8)
+
+Taken, and it closes most of the long-standing `KeyValues.o` inline-budget gap. Two retail-backed
+changes in `tier1/KeyValues.cpp`:
+- `RecursiveSaveToFile` writes `TYPE_COLOR` like `TYPE_FLOAT`, with `char buf[48]` and
+  `"%d %d %d %d"` over `m_Color[0..3]` (retail engine_srv `SaveKeyToFile.part.66` 0x1ec608 and
+  `SaveToFile` twice; retail has no TODO string). TF2 and CS:GO both keep the TODO there.
+- `RecursiveLoadFromBuffer` reads the overflow flag before the float scan, and the scan is
+  `strtof` (retail 0x1f0092: `strtol`, `errno == ERANGE`, then `strtof`, the module's only
+  `strtof` call). TF2, CS:GO and the leak call `(float)strtod` before the `errno` read.
+
+`KeyValues.o` against engine_srv: 104/119 to 118/121 (retail's `SaveKeyToFile.part.66` split now
+appears too). tier1 engine 980/995 to 994/997, dedicated 714/731 to 728/733 (+15 each); lost
+`FromString`, which now calls the `KeyValues(const char*)` constructor where retail inlines it: the
+unit stops at 12997 of 13000 (`inline-unit-growth`) and that edge needs 15. Remaining:
+`FromString`, `SaveToFile` (4740 vs 4836) and `SaveKeyToFile.part.66` (3080 vs 3096, jump targets
+and `ecx`/`edx` swaps), and `GetPtr` is emitted before `IsEmpty` (retail after). Raising the growth
+limit to 31-33% makes it worse, so it is the last few inline choices, not headroom.
