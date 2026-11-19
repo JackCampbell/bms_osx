@@ -12,8 +12,8 @@
 #include "fx_quad.h"
 #include "particle_property.h"
 #include "particles_new.h"
-#include "functionproxy.h"
 #include "bms_codelights.h"
+#include "c_npc_xort.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -438,15 +438,6 @@ void XortDispelCallback( const CEffectData &data )
 }
 
 DECLARE_CLIENT_EFFECT( "XortDispel", XortDispelCallback );
-
-//-----------------------------------------------------------------------------
-// Purpose: Love bands on the xort's skin while it dispels
-//-----------------------------------------------------------------------------
-class CMaterialProxyXortLoveBands : public CResultProxy
-{
-public:
-	virtual void OnBind( void *pC_BaseEntity );
-};
 
 void CMaterialProxyXortLoveBands::OnBind( void *pC_BaseEntity )
 {
