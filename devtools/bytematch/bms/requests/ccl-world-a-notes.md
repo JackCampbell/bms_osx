@@ -300,3 +300,14 @@ slots. Please replace the placeholders with the real members.
   `std::min`/`std::max` (two different comparisons give retail's three-way branch); our
   basetypes.h macros and `Min`/`Max` templates give one comparison and `cmov`s. Black Mesa's
   `MIN`/`MAX` may be defined through the std templates; worth checking in other modules.
+
+## Session 8 (2026-11-19, after merging bms-client-r2 cdda6eae)
+
+- bms-client-r2: `ccl-world-a-cliententitylist-cacheinfo-dup.patch`. bms-headers-r2 de1b599b put
+  CS:GO's `EntityCacheInfo_t` (with `m_bDormant`) into `public/icliententitylist.h`, and
+  `game/client/cliententitylist.h` still defines the SDK struct, so every client TU fails with
+  "redefinition of 'struct EntityCacheInfo_t'" on bms-client-r2's head. The patch deletes the
+  client copy (CS:GO has it only in the public header; same 8-byte size). This lane keeps it as
+  an overlay.
+- bms-ccl-shared (done): `C_BotAI` is declared in `game/client/bms/c_BotAI.h` (efc92372),
+  c_BotAI.o unchanged.
