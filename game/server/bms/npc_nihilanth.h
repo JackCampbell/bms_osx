@@ -386,7 +386,7 @@ public:
 	void	MortarsInternalSpawnSimple( Vector vecOrigin );
 
 	void	LaunchTelekinesis( void );
-	bool	IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEntity *pObject, const CBaseEntity *pTarget, Vector vecOffset ) const;
+	bool	IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEntity *pViewer, const CBaseEntity *pObject, Vector vecOffset ) const;
 	bool	IsPhysicsObjectAvailableToBeSelected( const CBaseEntity *pObject, float flMaxDist ) const;
 	int		IsThereTelekinesisPropsInMap( const string_t &strName );
 	bool	TelekinesisGatherPropsByName( const string_t &strName, int nMax, CUtlVector<EHANDLE> &list, bool bAppend );
@@ -497,9 +497,9 @@ public:
 	CUtlVector<EHANDLE> m_selectedTelekinesisObjectsList;
 	bool	m_bTelekinesisActive;
 	float	m_fTelekinesisMinMass;
-	float	m_fTelekinesisMaxMass;
-	float	m_fTelekinesisLiftSpeed;
-	float	m_fTelekinesisLiftHeight;
+	float	m_flTelekinesisThrowImpulse;
+	float	m_flTelekinesisPhysicsDamageScale;
+	float	m_flTelekinesisPhysicsDamageLimit;
 
 	int		m_nLightningSprite;
 	float	m_nextZapAttackTime;

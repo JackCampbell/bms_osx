@@ -5,6 +5,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#include <algorithm>
 #include "npc_nihilanth.h"
 #include "npc_nihilanth_pylon.h"
 #include "npc_nihi_Ballz.h"
@@ -3376,8 +3377,112 @@ void CNPC_Nihilanth::MortarsInternalSpawnSimple( Vector vecOrigin )
 	tempParams.m_vecVelocity = vec3_origin;
 	CNihiBallz::Shoot( this, vecOrigin, tempParams );
 }
-void CNPC_Nihilanth::LaunchTelekinesis( void ) {}
-bool CNPC_Nihilanth::IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEntity *pObject, const CBaseEntity *pTarget, Vector vecOffset ) const { return false; }
+void CNPC_Nihilanth::LaunchTelekinesis( void )
+{
+	switch ( m_tNHState )
+	{
+	case NH_STATE_PHASE1:
+		{
+			PsychokinesisAttackConfiguration config;
+			config.m_flDelayTime = 0.125f;
+			config.m_flDelayTimeIncrement = 0.125f;
+			config.m_flLiftTime = 2.0f;
+			config.m_vecLiftDirection = Vector( 0.0f, 0.0f, 1.0f );
+			config.m_flLiftForceStarting = 128.0f;
+			config.m_flLiftForceEnding = 256.0f;
+			config.m_flHoldTime = 0.375f;
+			config.m_flHoldTimeIncrement = 0.375f;
+			config.m_flLaunchTime = 8.0f;
+			config.m_flLaunchForceStarting = 256.0f;
+			config.m_flLaunchForceEnding = 4096.0f;
+			config.m_pLaunchTargetEntity = GetEnemy();
+			config.m_pPossiblePsychokinesisEventListener = this;
+			m_AttackPsychokinesis.FindAndSelectPsychokinesisObjectsByName( "phyxprop", 2, 1.0f, 1048576.0f, GetAbsOrigin(), 1048576.0f, false );
+			m_AttackPsychokinesis.LaunchSelectedObjects( config );
+			myParams.arrAtks[NIHI_WT_TELEKINESIS].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_TELEKINESIS].fCoolDownMin;
+			myParams.arrAtks[NIHI_WT_TELEKINESIS].listTimes.AddToTail( gpGlobals->curtime + myParams.arrAtks[NIHI_WT_TELEKINESIS].fCoolDown + 4.0f );
+		}
+		break;
+
+	case NH_STATE_PHASE2:
+		{
+			PsychokinesisAttackConfiguration config;
+			config.m_flDelayTime = 0.125f;
+			config.m_flDelayTimeIncrement = 0.125f;
+			config.m_flLiftTime = 1.0f;
+			config.m_vecLiftDirection = Vector( 0.0f, 0.0f, 1.0f );
+			config.m_flLiftForceStarting = 128.0f;
+			config.m_flLiftForceEnding = 256.0f;
+			config.m_flHoldTime = 0.375f;
+			config.m_flHoldTimeIncrement = 0.375f;
+			config.m_flLaunchTime = 8.0f;
+			config.m_flLaunchForceStarting = 512.0f;
+			config.m_flLaunchForceEnding = 4096.0f;
+			config.m_pLaunchTargetEntity = GetEnemy();
+			config.m_pPossiblePsychokinesisEventListener = this;
+			m_AttackPsychokinesis.FindAndSelectPsychokinesisObjectsByName( "phyxprop", 4, 1.0f, 1048576.0f, GetAbsOrigin(), 1048576.0f, false );
+			m_AttackPsychokinesis.LaunchSelectedObjects( config );
+			myParams.arrAtks[NIHI_WT_TELEKINESIS].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_TELEKINESIS].fCoolDownMin;
+			myParams.arrAtks[NIHI_WT_TELEKINESIS].listTimes.AddToTail( gpGlobals->curtime + myParams.arrAtks[NIHI_WT_TELEKINESIS].fCoolDown + 4.0f );
+		}
+		break;
+
+	case NH_STATE_PHASE3:
+	case NH_STATE_PHASE4:
+	case NH_STATE_TELEKENESIS:
+		{
+			PsychokinesisAttackConfiguration config;
+			config.m_flDelayTime = 0.125f;
+			config.m_flDelayTimeIncrement = 0.125f;
+			config.m_flLiftTime = 2.0f;
+			config.m_vecLiftDirection = Vector( 0.0f, 0.0f, 1.0f );
+			config.m_flLiftForceStarting = 128.0f;
+			config.m_flLiftForceEnding = 256.0f;
+			config.m_flHoldTime = 0.375f;
+			config.m_flHoldTimeIncrement = 0.375f;
+			config.m_flLaunchTime = 8.0f;
+			config.m_flLaunchForceStarting = 1024.0f;
+			config.m_flLaunchForceEnding = 8192.0f;
+			config.m_pLaunchTargetEntity = GetEnemy();
+			config.m_pPossiblePsychokinesisEventListener = this;
+			m_AttackPsychokinesis.FindAndSelectPsychokinesisObjectsByName( "phyxprop", 4, 1.0f, 1048576.0f, GetAbsOrigin(), 1048576.0f, false );
+			m_AttackPsychokinesis.LaunchSelectedObjects( config );
+			myParams.arrAtks[NIHI_WT_TELEKINESIS].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_TELEKINESIS].fCoolDownMin;
+			myParams.arrAtks[NIHI_WT_TELEKINESIS].listTimes.AddToTail( gpGlobals->curtime + myParams.arrAtks[NIHI_WT_TELEKINESIS].fCoolDown + 2.0f );
+		}
+		break;
+	}
+
+	myParams.NotifyAttackInternal( NIHI_WT_TELEKINESIS, false );
+}
+bool CNPC_Nihilanth::IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEntity *pViewer, const CBaseEntity *pObject, Vector vecOffset ) const
+{
+	if ( !pViewer || !pObject )
+		return false;
+
+	IPhysicsObject *pPhysics = pObject->VPhysicsGetObject();
+	if ( !pPhysics )
+		return false;
+
+	Vector vecEye = pViewer->GetAbsOrigin() + pViewer->GetViewOffset();
+
+	Vector vecMassCenter;
+	pPhysics->LocalToWorld( &vecMassCenter, pPhysics->GetMassCenterLocalSpace() );
+
+	Vector vecDir = vecMassCenter - vecEye;
+	VectorNormalize( vecDir );
+
+	trace_t tr;
+	UTIL_TraceLine( vecEye, vecEye + vecDir * 65536.0f, MASK_VISIBLE_AND_NPCS, pViewer, COLLISION_GROUP_NONE, &tr );
+	if ( tr.m_pEnt == pObject )
+	{
+		trace_t trBack;
+		UTIL_TraceLine( tr.endpos + vecOffset, tr.startpos, MASK_VISIBLE_AND_NPCS, pObject, COLLISION_GROUP_NONE, &trBack );
+		return trBack.m_pEnt == pViewer;
+	}
+
+	return false;
+}
 bool CNPC_Nihilanth::IsPhysicsObjectAvailableToBeSelected( const CBaseEntity *pObject, float flMaxDist ) const
 {
 	bool bAvailable = false;
@@ -3412,8 +3517,93 @@ bool CNPC_Nihilanth::IsPhysicsObjectAvailableToBeSelected( const CBaseEntity *pO
 
 	return bAvailable;
 }
-bool CNPC_Nihilanth::TelekinesisSelectObjects( int nMax, float flMinMass, float flMaxMass, float flMaxDist, bool bCheckVisible ) { return false; }
-void CNPC_Nihilanth::TelekinesisThrowSelectedObjects( bool bForce ) {}
+bool CNPC_Nihilanth::TelekinesisSelectObjects( int nCount, float flMinimumWeight, float flMaximumWeight, float flRadius, bool bVisibleToEnemy )
+{
+	CHandle<CBaseEntity> objects[512];
+	int nObjects = 0;
+
+	CBaseEntity *pObject;
+	CEntitySphereQuery sphere( GetAbsOrigin(), flRadius );
+	for ( ; ( pObject = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+	{
+		if ( pObject->GetMoveType() != MOVETYPE_VPHYSICS )
+			continue;
+
+		IPhysicsObject *pPhysics = pObject->VPhysicsGetObject();
+		if ( !pPhysics )
+			continue;
+
+		float flMass = pPhysics->GetMass();
+		if ( !( flMass <= flMaximumWeight && flMinimumWeight <= flMass ) )
+			continue;
+
+		if ( !IsMassCenterOfPhysicsObjectVisibleAtOffset( this, pObject, Vector( 0.0f, 0.0f, 0.0f ) ) )
+			continue;
+
+		if ( bVisibleToEnemy && !IsMassCenterOfPhysicsObjectVisibleAtOffset( GetEnemy(), pObject, Vector( 0.0f, 0.0f, 256.0f ) ) )
+			continue;
+
+		if ( !IsPhysicsObjectAvailableToBeSelected( pObject, flRadius * 1.5f ) )
+			continue;
+
+		objects[nObjects] = pObject;
+		nObjects++;
+	}
+
+	m_selectedTelekinesisObjectsList.RemoveAll();
+	if ( !nObjects )
+		return false;
+
+	std::random_shuffle( objects, objects + nObjects );
+	m_selectedTelekinesisObjectsList.AddMultipleToTail( MIN( nCount, nObjects ), objects );
+	return true;
+}
+void CNPC_Nihilanth::TelekinesisThrowSelectedObjects( bool bSmash )
+{
+	Vector vecEye = GetAbsOrigin() + GetViewOffset();
+	Vector vecTarget = GetTelekinesisTargetPosition();
+
+	for ( int i = m_selectedTelekinesisObjectsList.Count() - 1; i >= 0; i-- )
+	{
+		CBaseEntity *pObject = m_selectedTelekinesisObjectsList[i];
+		if ( !pObject )
+			continue;
+
+		if ( bSmash )
+		{
+			vecTarget = pObject->CollisionProp()->WorldSpaceCenter();
+			vecTarget.z -= 65536.0f;
+		}
+
+		float flImpulse = m_flTelekinesisThrowImpulse * 0.6f + RandomFloat( 0.0f, m_flTelekinesisThrowImpulse ) * 0.4f;
+		Vector vecVelocity = vecTarget - pObject->CollisionProp()->WorldSpaceCenter();
+		vecVelocity.NormalizeInPlace();
+		vecVelocity *= flImpulse;
+
+		CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pObject );
+		if ( pProp )
+		{
+			pProp->OnPhysGunDrop( NULL, LAUNCHED_BY_CANNON );
+			pProp->SetInteraction( PROPINTER_PHYSGUN_FIRST_BREAK );
+		}
+
+		CPhysicsProp *pPhysicsProp = dynamic_cast<CPhysicsProp *>( pObject );
+		if ( pPhysicsProp )
+		{
+			// m_flPhysicsDamageScale / m_flPhysicsDamageLimit, private in CPhysicsProp (requests/cb-npc3-server-physicsprop-damage-public.patch)
+			*(float *)( (byte *)pPhysicsProp + 0x700 ) = m_flTelekinesisPhysicsDamageScale;
+			*(float *)( (byte *)pPhysicsProp + 0x704 ) = m_flTelekinesisPhysicsDamageLimit;
+		}
+
+		IPhysicsObject *pPhysics = pObject->VPhysicsGetObject();
+		if ( pPhysics )
+		{
+			pPhysics->EnableDrag( false );
+			pPhysics->SetVelocityInstantaneous( &vecVelocity, NULL );
+			pPhysics->ApplyTorqueCenter( vecVelocity * ( 500.0f / ( pPhysics->GetMass() + 0.00012207031f ) ) );
+		}
+	}
+}
 
 //-----------------------------------------------------------------------------
 // Schedules
