@@ -126,10 +126,10 @@ public:
 			C_BaseAnimating *pAnimating = static_cast< C_BaseAnimating * >( pPlayer );
 
 			SClientRagdollParams params;
+			params.deathFlags = m_nDeathFlags;
 			params.ragdollType = 2;
 			params.gibType = 2;
 			params.health = pPlayer->GetMaxHealth();
-			params.deathFlags = m_nDeathFlags;
 			memcpy( params.unknown10, m_ModulationColors, sizeof( params.unknown10 ) );
 
 			m_hClientRagdoll = pAnimating->BecomeRagdollOnClient( params );
@@ -159,16 +159,15 @@ static void cl_charactertype_changed( IConVar *pConVar, const char *pOldValue, f
 	static bool s_bChanging = false;
 
 	ConVarRef var( pConVar );
-	if ( s_bChanging )
-		return;
+	if ( !s_bChanging )
+	{
+		char szType[32];
+		V_strncpy( szType, var.GetString(), sizeof( szType ) );
+		Q_RemoveAllEvilCharacters( szType );
 
-	char szType[32];
-	V_strncpy( szType, var.GetString(), sizeof( szType ) );
-	Q_RemoveAllEvilCharacters( szType );
-
-	s_bChanging = true;
-	pConVar->SetValue( szType );
-	s_bChanging = false;
+		pConVar->SetValue( szType );
+		s_bChanging = false;
+	}
 }
 
 static void RecvProxy_RagdollForce( const CRecvProxyData *pData, void *pStruct, void *pOut )
@@ -183,7 +182,7 @@ static void RecvProxy_RagdollForce( const CRecvProxyData *pData, void *pStruct, 
 
 IMPLEMENT_CLIENTCLASS_DT_NOBASE( C_BlackMesaRagdoll, DT_BlackMesaRagdoll, CBlackMesaRagdoll )
 	RecvPropArray3( RECVINFO_ARRAY( m_ModulationColors ), RecvPropInt( RECVINFO( m_ModulationColors[0] ), 0, RecvProxy_IntToColor32 ) ),
-	RecvPropVector( RECVINFO( m_vecOrigin ) ),
+	RecvPropVector( RECVINFO_NAME( m_vecNetworkOrigin, m_vecOrigin ) ),
 	RecvPropVector( RECVINFO( m_vecRagdollOrigin ) ),
 	RecvPropEHandle( RECVINFO( m_hPlayer ) ),
 	RecvPropInt( RECVINFO( m_nModelIndex ) ),
@@ -241,18 +240,14 @@ C_BasePlayer *GetLocalOrObservedOrChasedPlayer( void )
 C_BaseEntity *GetLocalPlayerIfObserved( C_BaseEntity *pEntity )
 {
 	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-	if ( !pPlayer )
-		return pEntity;
+	if ( pPlayer && ( pPlayer->GetObserverMode() == OBS_MODE_IN_EYE || pPlayer->GetObserverMode() == OBS_MODE_CHASE ) )
+	{
+		C_BaseEntity *pTarget = pPlayer->GetObserverTarget();
+		if ( !pTarget || !pTarget->IsPlayer() )
+			pTarget = NULL;
 
-	if ( pPlayer->GetObserverMode() != OBS_MODE_IN_EYE && pPlayer->GetObserverMode() != OBS_MODE_CHASE )
-		return pEntity;
-
-	C_BaseEntity *pTarget = pPlayer->GetObserverTarget();
-	if ( !pTarget || !pTarget->IsPlayer() )
-		pTarget = NULL;
-
-	if ( pEntity == pTarget )
-		return pPlayer;
+		return ( pEntity != pTarget ) ? pEntity : pPlayer;
+	}
 
 	return pEntity;
 }
@@ -594,7 +589,7 @@ bool C_BlackMesaPlayer::TestMove( const Vector &pos, float fVertDist, float radi
 			if ( trOver.fraction < 1.0f )
 			{
 				// check if the endpos intersects with the direction the object is travelling.  if it doesn't, this is a good direction to move.
-				if ( objDir.IsZero() ||
+				if ( objDir.IsZero() &&
 					( IntersectInfiniteRayWithSphere( objPos, objDir, trOver.endpos, radius, &flHit1, &flHit2 ) && ( ( flHit1 >= 0.0f ) || ( flHit2 >= 0.0f ) ) ) )
 				{
 					return false;
@@ -1111,7 +1106,7 @@ void C_BlackMesaPlayer::ResetFlexWeights( CStudioHdr *pStudioHdr )
 	m_iv_flexWeight.Reset();
 }
 
-static inline ConVar *GetCharacterFlexConVar( int iFlex )
+inline ConVar *GetCharacterFlexConVar( int iFlex )
 {
 	static bool s_bInitialized = false;
 	static ConVar *s_pFlexConVars[36];
@@ -1163,7 +1158,7 @@ static inline ConVar *GetCharacterFlexConVar( int iFlex )
 	return s_pFlexConVars[iFlex];
 }
 
-static int GetCharacterFlexIndex( const char *pszFlexName )
+inline int GetCharacterFlexIndex( const char *pszFlexName )
 {
 	static CUtlMap< const char *, int > s_FlexIndices;
 	static bool s_bInitialized = false;
@@ -1299,10 +1294,11 @@ static void CC_RandomizeCharacterFlexes( const CCommand &args )
 
 	for ( int i = 0; i < 36; i++ )
 	{
-		ConVar *pConVar = GetCharacterFlexConVar( i );
+		IConVar *pConVar = GetCharacterFlexConVar( i );
 		if ( pConVar )
 		{
-			pConVar->SetValue( RandomFloat( 0.0f, 1.0f ) );
+			float flValue = RandomFloat( 0.0f, 1.0f );
+			pConVar->SetValue( flValue );
 		}
 	}
 
@@ -1311,13 +1307,13 @@ static void CC_RandomizeCharacterFlexes( const CCommand &args )
 	for ( int i = 0; i < 36; i++ )
 	{
 		ConVar *pConVar;
-		if ( pPlayer->IsLocalPlayer() && ( pConVar = GetCharacterFlexConVar( i ) ) != NULL )
+		if ( !pPlayer->IsLocalPlayer() || ( pConVar = GetCharacterFlexConVar( i ) ) == NULL )
 		{
-			pPlayer->SetFlexWeight( pPlayer->m_CharacterFlexControllers[i], pConVar->GetFloat() );
+			pPlayer->SetFlexWeight( pPlayer->m_CharacterFlexControllers[i], pPlayer->m_flCharacterFlexData[i] );
 		}
 		else
 		{
-			pPlayer->SetFlexWeight( pPlayer->m_CharacterFlexControllers[i], pPlayer->m_flCharacterFlexData[i] );
+			pPlayer->SetFlexWeight( pPlayer->m_CharacterFlexControllers[i], pConVar->GetFloat() );
 		}
 	}
 }
@@ -1867,7 +1863,7 @@ void C_BlackMesaPlayer::BuildTransformations( CStudioHdr *pStudioHdr, Vector *po
 
 	if ( !GetGroundEntity() )
 	{
-		Vector vecHullOffset = ( VEC_HULL_MAX_SCALED( this ) - VEC_HULL_MIN_SCALED( this ) ) - ( VEC_DUCK_HULL_MAX_SCALED( this ) - VEC_DUCK_HULL_MIN_SCALED( this ) );
+		Vector vecHullOffset = ( VEC_DUCK_HULL_MAX_SCALED( this ) - VEC_DUCK_HULL_MIN_SCALED( this ) ) - ( VEC_HULL_MAX_SCALED( this ) - VEC_HULL_MIN_SCALED( this ) );
 
 		float flFraction;
 		if ( GetFlags() & FL_DUCKING )
@@ -1907,7 +1903,7 @@ void C_BlackMesaPlayer::BuildTransformations( CStudioHdr *pStudioHdr, Vector *po
 			matrix3x4_t &bone = GetBoneForWrite( i );
 			Vector vecBonePos;
 			MatrixGetColumn( bone, 3, vecBonePos );
-			vecBonePos -= vecHullOffset * flFraction;
+			vecBonePos += vecHullOffset * flFraction;
 			MatrixSetColumn( vecBonePos, 3, bone );
 		}
 	}

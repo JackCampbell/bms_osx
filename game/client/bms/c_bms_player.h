@@ -124,8 +124,8 @@ public:
 public:
 	EHANDLE					m_hClosestNPC;				// 0x16cc
 	float					m_flSpeedMod;				// 0x16d0 cl_forwardspeed
-	float					m_flExitSpeedMod;			// 0x16d4
-	float					m_flSpeedModTime;			// 0x16d8
+	float					m_flSpeedModTime;			// 0x16d4
+	float					m_flExitSpeedMod;			// 0x16d8
 	Vector					m_vecReceivedOrigin;		// 0x16dc set by the origin proxies
 	CNetworkHandle( C_BaseEntity, m_hAutoAimTarget );	// 0x16e8
 	CNetworkVector( m_vecAutoAimPoint );				// 0x16ec
