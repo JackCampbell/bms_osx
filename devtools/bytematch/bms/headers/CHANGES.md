@@ -798,6 +798,24 @@ a whole-client before/after (bms-client-r2's tree) before it lands. Lists:
 `/Volumes/Expansion/mac-ports/blackmesa-work/headers-r2/res_tld_{b10,a10}.json`,
 sample `runs/tld_sample.txt`.
 
+Whole client, session 6 (tree `c`: bms-int-3 bfdca51a + this branch at
+90739448, int-3's makefile; `hdc-b` without, `hdc-t` with the class under
+`#if defined( CLIENT_DLL )`; 646 of 653 TUs in both, the same 7 failures),
+matched against client.so through the name map:
+
+| | without | with |
+|---|---:|---:|
+| named exact | 10,575 / 11,864 | 10,572 / 11,869 (+18 -21) |
+| found anywhere | 15,792 / 17,607 | 15,782 / 17,607 |
+| exact-matched retail bytes | 2,415,996 (42.3 %) | 2,442,458 (42.7 %) |
+
+Gains are mostly large animation functions (`bone_setup.o` x5,
+`C_BaseAnimating::BuildTransformations`, `C_BasePlayer` ctor,
+`CClientShadowMgr` ctor); losses are template `Grow` / `InsertBefore`
+instances, five `C_RecipientFilter` functions and physics helpers. Fewer
+functions either way, so it stays held: not net positive by count, though
+it is by bytes. List: `runs/tld_client_whole.txt`.
+
 ### 53. CS:GO inline `CViewSetup::ComputeViewMatrices`
 
 bms-ccl-world-b: CS:GO's `view_shared.h` text (Kisak-Strike 9cec48ae: the
@@ -1163,6 +1181,23 @@ Other notes checked in this intake, nothing new for this lane:
 two patches are (58) and (66). No new patch blob touches `public/` or
 `common/` (`intake.sh`); `intake_notes.sh` lists request notes that mention
 this lane and aren't named here yet.
+
+### 70. Networked `bool` set to true: no header change
+
+Coordinator note (bms-cb-weapons3 56bbc3fe). bms-cb-weapons3 8e1ad79b's
+`npc_nihi_animbeam.cpp` compiled here (checkout
+`/Volumes/Expansion/mac-ports/blackmesa-work/headers-r2/w`, removed after)
+against the current `networkvar.h`: `CNihiAnimeBeam::Spawn`'s
+`m_pLight->m_bHasShadow` set is `cmpb $0x0, 0x404(%edi); je <cold>` at
++0x6a1 with the cold block at +0xd80, exactly retail's hot path (server_srv
+0x77b891, same offsets), and the cold block stores `movb $0x1` after the change call, as
+retail does. The difference is only that retail calls the out-of-line
+`CServerNetworkProperty::NetworkStateChanged( unsigned short )` (0x29f590,
+332 B, the SDK `edict.h` `StateChanged` inlined into it, same text as ours)
+from the cold block, where ours inlines it. That's an inline decision in
+the caller's TU (still 3 of 22 functions short), not the compare: CS:GO's
+`Set()` is ours apart from `NetworkParanoidUnequal`, which is plain `!=`
+for non-float types. Nothing to change in `networkvar.h`.
 
 ## Not done
 
