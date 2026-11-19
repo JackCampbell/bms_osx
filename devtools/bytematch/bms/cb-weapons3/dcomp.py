@@ -26,7 +26,8 @@ def collapse_statechange(body):
     lines = body.split('\n')
     while i < len(lines):
         l = lines[i]
-        if re.search(r"\(char\)param_1\[0x17\] == '\\0'|\(param_1 \+ 0x5c\) == '\\0'", l):
+        m = re.search(r"\(char\)param_1\[0x17\] == '\\0'|\((\w+) \+ 0x5c\) == '\\0'", l)
+        if m:
             depth, j, offs = 0, i, set()
             while j < len(lines):
                 depth += lines[j].count('{') - lines[j].count('}')
