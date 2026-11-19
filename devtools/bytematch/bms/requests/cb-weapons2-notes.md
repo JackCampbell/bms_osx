@@ -24,3 +24,10 @@
 
 - The inlined `CPhysicsProp` constructor in retail factories also stores `1.0f` at +0x700 and `0` at +0x704
   (seen in `CEntityFactory<CPropPhysicsPsychokinesis>::Create`, -20 bytes here); our `CPhysicsProp` ctor lacks them.
+
+## cb-world: IAutoAimSystem::GetAutoAimCandidates returns bool (session 3)
+
+`cb-weapons2-autoaim-candidates-bool.patch` changes the slot-8 return type in `game/server/bms/autoaimsystem.h` from `void`
+to `bool`. Retail `CAutoAimGameSystem::GetAutoAimCandidates` (0x5d6f90) returns 1 on both paths, and
+`CGrenade_Hornet::FindPotentialTarget` tests the result (`if ( AutoAimSystem()->GetAutoAimCandidates( list ) && list.Count() )`).
+Slot order is unchanged.
