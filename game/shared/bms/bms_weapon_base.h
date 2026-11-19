@@ -23,15 +23,22 @@
 class CBlackMesaPlayer;
 class CBlackMesaViewModel;
 
+#ifdef CLIENT_DLL
+// The local player, or the player it spectates in first person or chase mode.
+C_BasePlayer *GetLocalOrObservedOrChasedPlayer( void );
+// pEntity == GetLocalOrObservedPlayer()
+bool IsLocalOrObservedPlayer( const C_BaseEntity *pEntity );
+// pEntity == C_BasePlayer::GetLocalPlayer()
+bool IsLocalPlayerEntity( const C_BaseEntity *pEntity );
+#endif
+
 class CBlackMesaBaseWeapon : public CBaseCombatWeapon
 {
 public:
 	DECLARE_CLASS( CBlackMesaBaseWeapon, CBaseCombatWeapon );
 	DECLARE_NETWORKCLASS();
 	DECLARE_PREDICTABLE();
-#ifndef CLIENT_DLL
 	DECLARE_DATADESC();
-#endif
 
 	CBlackMesaBaseWeapon();
 
@@ -102,11 +109,19 @@ public:
 	virtual float	GetImpactSoundRadius( void );
 #endif
 #ifdef CLIENT_DLL
+	virtual void	OnDataChanged( DataUpdateType_t updateType );
+	virtual CStudioHdr *OnNewModel( void );
+	virtual ShadowType_t ShadowCastType( void );
+	virtual bool	ShouldPredict( void );
+	virtual void	ProcessMuzzleFlashEvent( void );
+	virtual bool	OnFireEvent( C_BaseViewModel *pViewModel, const Vector &origin, const QAngle &angles, int event, const char *options );
+	virtual void	DrawCrosshair( void );
+
 	virtual void	DoViewModelMuzzleEffects( CBlackMesaViewModel *pViewModel );
 	virtual void	DoWorldModelMuzzleEffects( void );
 	virtual void	CreateMuzzleFlashLight( C_BaseAnimating *pEntity, int iAttachment );
-	virtual void	EjectShell( const Vector &vecOrigin, const QAngle &angAngles, bool bViewModel );
-	virtual void	EjectBrass( const Vector &vecOrigin, const QAngle &angAngles, int iType );
+	virtual void	EjectShell( const Vector &vecOrigin, const QAngle &angAngles, int nCount );
+	virtual void	EjectBrass( const Vector &vecOrigin, const QAngle &angAngles, const char *pszEffect );
 	virtual float	GetChargeLevel( void ) const	{ return 0.0f; }	// C_Weapon_Tau; read by the TauCharge material proxy
 #endif
 	virtual void	OnSprintEntered( void );
@@ -138,9 +153,10 @@ public:
 
 protected:
 #ifdef CLIENT_DLL
+	// muzzle flash light preset (CNewRenderer::GetLightPreset "WeaponFlash.*")
 	Color			m_MuzzleLightColor;
-	float			m_flMuzzleLightRadius;
-	float			m_flMuzzleLightDecay;
+	float			m_flMuzzleLightIntensity;
+	int				m_nMuzzleLightStyle;
 #endif
 	CNetworkVar( bool, m_bReleasedAttack1Button );
 	CNetworkVar( bool, m_bReleasedAttack2Button );
