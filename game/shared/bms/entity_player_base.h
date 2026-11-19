@@ -18,6 +18,12 @@ class CEntityPlayerBase : public CBaseCombatCharacter, public IPlayerBaseAutoLis
 {
 public:
 	DECLARE_CLASS( CEntityPlayerBase, CBaseCombatCharacter );
+	DECLARE_SERVERCLASS();
+
+	virtual int		UpdateTransmitState( void );
+	virtual void	Spawn( void );
+	virtual void	Precache( void );
+	virtual Class_T	Classify( void );
 };
 
 #endif // ENTITY_PLAYER_BASE_H
