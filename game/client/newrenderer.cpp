@@ -3380,9 +3380,12 @@ void CNewRenderer::UpdateFlashlight( const Vector &vecPos, C_BasePlayer *pPlayer
 	{
 		m_FlashlightAxesPrev = m_FlashlightAxesTarget;
 		Vector vecDir;
-		vecDir.x = vecForward.x + ( rand() * ( 2.0f / VALVE_RAND_MAX ) - 1.0f ) * ( 3.0f / 2048.0f );
-		vecDir.y = vecForward.y + ( rand() * ( 2.0f / VALVE_RAND_MAX ) - 1.0f ) * ( 3.0f / 2048.0f );
-		vecDir.z = vecForward.z + ( rand() * ( 2.0f / VALVE_RAND_MAX ) - 1.0f ) * ( 3.0f / 2048.0f );
+		int nRandX = rand();
+		int nRandY = rand();
+		int nRandZ = rand();
+		vecDir.x = vecForward.x + ( nRandX * ( 2.0f / VALVE_RAND_MAX ) - 1.0f ) * ( 3.0f / 2048.0f );
+		vecDir.y = vecForward.y + ( nRandY * ( 2.0f / VALVE_RAND_MAX ) - 1.0f ) * ( 3.0f / 2048.0f );
+		vecDir.z = vecForward.z + ( nRandZ * ( 2.0f / VALVE_RAND_MAX ) - 1.0f ) * ( 3.0f / 2048.0f );
 		VectorNormalize( vecDir );
 		m_FlashlightAxesTarget.m_vecForward = vecDir;
 		m_FlashlightAxesTarget.m_vecRight = vecRight;
