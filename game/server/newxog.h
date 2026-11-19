@@ -126,7 +126,7 @@ public:
 
 	CNewXogSettings();
 
-	virtual int UpdateTransmitState() { return SetTransmitState( FL_EDICT_ALWAYS ); }
+	virtual int UpdateTransmitState() { return SetTransmitState( FL_EDICT_DONTSEND ); }
 	virtual void Spawn()
 	{
 		BaseClass::Spawn();

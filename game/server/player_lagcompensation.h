@@ -61,8 +61,8 @@ public:
 		m_fFlags = src.m_fFlags;
 		m_vecOrigin = src.m_vecOrigin;
 		m_vecAngles = src.m_vecAngles;
-		m_vecMins = src.m_vecMins;
-		m_vecMaxs = src.m_vecMaxs;
+		m_vecMinsPreScaled = src.m_vecMinsPreScaled;
+		m_vecMaxsPreScaled = src.m_vecMaxsPreScaled;
 		m_flSimulationTime = src.m_flSimulationTime;
 		for( int layerIndex = 0; layerIndex < MAX_LAYER_RECORDS; ++layerIndex )
 		{
@@ -82,8 +82,8 @@ public:
 		m_fFlags = 0;
 		m_vecOrigin.Init();
 		m_vecAngles.Init();
-		m_vecMins.Init();
-		m_vecMaxs.Init();
+		m_vecMinsPreScaled.Init();
+		m_vecMaxsPreScaled.Init();
 		m_flSimulationTime = -1;
 		m_masterSequence = 0;
 		m_masterCycle = 0;
@@ -104,8 +104,8 @@ public:
 	// Player position, orientation and bbox
 	Vector					m_vecOrigin;
 	QAngle					m_vecAngles;
-	Vector					m_vecMins;
-	Vector					m_vecMaxs;
+	Vector					m_vecMinsPreScaled;
+	Vector					m_vecMaxsPreScaled;
 
 	float					m_flSimulationTime;	
 
