@@ -58,6 +58,10 @@ handlers, `ResetView` and the pottery-wheel members are in. Outstanding:
   0x1add90, 295 bytes) has no `ConVarRef` min/max clamp; without it `ApplySettings` and both constructors inline
   `SetupSlider` as retail does. The `use_convar_minmax` animation variable stays (retail has the string).
 
+After bms-headers-r2 3e080a4e (merged in the twelfth session): `ui-matsys-controls-bms`,
+`ui-animationcontroller-visible`, `ui-listviewpanel-bms` and `ui-cvarslider-bms` are in; their patch files are
+removed. No request to bms-headers-r2 is outstanding.
+
 Round 2 requests (details in the lane report, /Volumes/Storage/sco/bms-survey/lane-ui-r2.md):
 
 | Patch | Owner | Why (retail evidence, build 26713286) |
