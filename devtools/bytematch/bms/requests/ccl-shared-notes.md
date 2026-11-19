@@ -68,3 +68,20 @@ merged), `bms_weapon_base.h` no longer brings in `c_bms_player.h`, so `weapon_he
 includes `c_bms_player.h` in its client block (with `#line` to keep the server's lines). `c_bms_player.cpp` needs
 world-a's own `ccl-world-a-player-client-r2.patch` (m_ModulationColors, BecomeRagdollOnClient( SClientRagdollParams & ))
 until bms-client-r2 takes it.
+
+## bms-server-r2: client long-jump break in AirAccelerate is not needed (bms-ccl-shared session 6)
+
+Retail's client `CGameMovement::AirAccelerate` (client.so 0x2f1300, 277 B) has no long-jump break: it ends after the
+velocity loop, and client.so has no `Player.Break` string or `DoLongJumpBreak`. Our client gamemovement object (tree
+with your bebe5b23 merged) is byte-exact for AirAccelerate with your `#ifndef CLIENT_DLL` guard as it is, so keep it
+server-only; no client request or c_bms_player.h change follows.
+
+## bms-cb-weapons-r3: forms that made the client CTauBeam exact (te_tau_beam, bms-ccl-shared 7a67d7ad)
+
+The client CTauBeam sits in its own `#ifdef CLIENT_DLL` block; the server text is untouched. The same forms may fix
+the server misses (ShouldReflect 848 B, ShouldPenetrate, ProgressBeam.part): ShouldReflect nested as
+`if ( tr.DidHitWorld() || tr.m_pEnt->m_takedamage == DAMAGE_NO ) { float flDot = -DotProduct( tr.plane.normal, vecDir );
+if ( flDot < 0.5f ) { ...; return true; } } return false;`; ShouldPenetrate with a `bool bPenetrated = false` result
+(retail spills it and stores the DidHitWorld() result into it) and `if ( flDepth <= flMaxDepth )`; the split spread
+assigned per component (`vecSpread.x = rand() * ...; .y; .z`; the 3-argument Vector constructor calls rand() right to
+left); water and sky tests as two bools computed before ApplyDamage.
