@@ -20,3 +20,6 @@
 # ProxyUICharacterPreview's out-of-line functions (slots 250/90/130, the character KeyValues cache, constructor,
 # Hide, SetOpacity) follow TU 275's template instantiations; they open TU 276, not 275.
 0x4098f0 0x40a400 276
+# CDominationMarker::Init/Shutdown open the domination-marker file (TU 3, ccl-world-a): TU 3's initializer
+# constructs the CDominationMarker global and registers its destructor 0x23fcf0. TU 2 is Valve's steamid.cpp.
+0x23fbb0 0x23fcf0 3
