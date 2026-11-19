@@ -1459,13 +1459,9 @@ void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSet
 		{
 			if ( gpGlobals->curtime > s_flNextStaticVolumeUpdate )
 			{
-				const Vector &vecOrigin = C_BasePlayer::GetLocalPlayer()->GetAbsOrigin();
-				staticLightState.m_vecStaticBoundsMin.x = vecOrigin.x - flMaxStaticShadowDist;
-				staticLightState.m_vecStaticBoundsMin.y = vecOrigin.y - flMaxStaticShadowDist;
-				staticLightState.m_vecStaticBoundsMin.z = pLight->m_vecSceneBounds_Min.z;
-				staticLightState.m_vecStaticBoundsMax.x = vecOrigin.x + flMaxStaticShadowDist;
-				staticLightState.m_vecStaticBoundsMax.y = vecOrigin.y + flMaxStaticShadowDist;
-				staticLightState.m_vecStaticBoundsMax.z = pLight->m_vecSceneBounds_Max.z;
+				Vector vecOrigin = C_BasePlayer::GetLocalPlayer()->GetAbsOrigin();
+				staticLightState.m_vecStaticBoundsMin = Vector( vecOrigin.x - flMaxStaticShadowDist, vecOrigin.y - flMaxStaticShadowDist, pLight->m_vecSceneBounds_Min.z );
+				staticLightState.m_vecStaticBoundsMax = Vector( vecOrigin.x + flMaxStaticShadowDist, vecOrigin.y + flMaxStaticShadowDist, pLight->m_vecSceneBounds_Max.z );
 				staticLightState.m_bStaticBoundsValid = true;
 				s_flNextStaticVolumeUpdate = gpGlobals->curtime + cl_csm_volume_update_rate.GetFloat();
 				bUpdateStatic = true;
