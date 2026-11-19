@@ -3,6 +3,7 @@
 #include "cbase.h"
 #include "particle_parse.h"
 #include "props.h"
+#include "npcevent.h"
 #include "ai_baseactor.h"
 #include "ai_behavior_actbusy.h"
 #include "ai_behavior_assault.h"
@@ -26,6 +27,12 @@ extern ConVar sk_alien_grunt_burst_shot_count_min;
 extern ConVar sk_alien_grunt_burst_shot_count_max;
 extern ConVar sk_alien_grunt_shot_rest_interval_min;
 extern ConVar sk_alien_grunt_shot_rest_interval_max;
+extern ConVar sk_alien_grunt_health;
+extern ConVar sk_alien_grunt_melee_dmg;
+extern ConVar sk_alien_grunt_melee_viewpunch;
+extern ConVar sk_alien_grunt_melee_viewpunch_lowattack;
+
+bool BreakOrDropPlayerHeldItem( CBaseEntity *pAttacker, CBaseEntity *pHitEntity, CTakeDamageInfo *pInfo, float flDamage );
 
 
 enum
@@ -38,6 +45,9 @@ enum
 class CNPC_AlienGruntElite : public CAI_BaseActor
 {
 public:
+	static const char *LEFT_CLAW_ATTACHMENT_NAME;
+	static const char *RIGHT_CLAW_ATTACHMENT_NAME;
+	static const char *MUZZLE_ATTACHMENT_NAME;
 	static const char *AGRUNT_ARMORED_MDL;
 
 	DECLARE_CLASS( CNPC_AlienGruntElite, CAI_BaseActor );
@@ -78,6 +88,9 @@ public:
 	void RangeAttackSound();
 	void LightAttack( Vector vecSrc, QAngle angAngles );
 	void HeavyAttack( Vector vecSrc );
+	void MeleeAttack( bool bLow );
+	void ThrowSnark();
+	void RangeAttack();
 	virtual const char* GetSquadSlotDebugName( int a0 );
 	virtual bool CreateBehaviors();
 
@@ -98,11 +111,42 @@ private:
 	// sizeof 4644 (0x1224)
 };
 
+const char *CNPC_AlienGruntElite::LEFT_CLAW_ATTACHMENT_NAME = "leftclaw";
+const char *CNPC_AlienGruntElite::RIGHT_CLAW_ATTACHMENT_NAME = "rightclaw";
+const char *CNPC_AlienGruntElite::MUZZLE_ATTACHMENT_NAME = "muzzle";
 const char *CNPC_AlienGruntElite::AGRUNT_ARMORED_MDL = "models/xenians/agrunt.mdl";
 
 void CNPC_AlienGruntElite::Spawn()
 {
-	BaseClass::Spawn();
+	Precache();
+
+	SetModel( "models/xenians/agrunt_02.mdl" );
+
+	m_iHealth = sk_alien_grunt_health.GetFloat() * 1.25;
+
+	SetDefaultEyeOffset();
+	SetBloodColor( BLOOD_COLOR_YELLOW );
+	m_flFieldOfView = -0.7f;
+
+	CapabilitiesAdd( bits_CAP_MOVE_GROUND | bits_CAP_SQUAD | bits_CAP_NO_HIT_SQUADMATES );
+	CapabilitiesAdd( bits_CAP_INNATE_MELEE_ATTACK1 | bits_CAP_INNATE_MELEE_ATTACK2 );
+	CapabilitiesAdd( bits_CAP_INNATE_RANGE_ATTACK1 | bits_CAP_USE_SHOT_REGULATOR );
+	CapabilitiesAdd( bits_CAP_TURN_HEAD | bits_CAP_ANIMATEDFACE | bits_CAP_AIM_GUN );
+	CapabilitiesAdd( bits_CAP_MOVE_SHOOT );
+
+	SetHullType( HULL_AGRUNT );
+	SetHullSizeNormal();
+
+	SetSolid( SOLID_BBOX );
+	AddSolidFlags( FSOLID_NOT_STANDABLE );
+	SetMoveType( MOVETYPE_STEP );
+	SetNavType( NAV_GROUND );
+
+	m_flGroundSpeed = 500.0f;
+
+	OnUpdateShotRegulator();
+
+	NPCInit();
 }
 
 void CNPC_AlienGruntElite::Precache()
@@ -145,11 +189,26 @@ float CNPC_AlienGruntElite::GetIdealAccel() const
 	return GetIdealSpeed() * 2.0f;
 }
 
-void CNPC_AlienGruntElite::HandleAnimEvent( animevent_t* a0 )
+void CNPC_AlienGruntElite::HandleAnimEvent( animevent_t* pEvent )
 {
-	BaseClass::HandleAnimEvent( a0 );
+	int nEvent = pEvent->Event();
+	if ( nEvent == AE_AGRUNT_RANGE_ATTACK1 )
+	{
+		RangeAttack();
+	}
+	else if ( nEvent == AE_AGRUNT_MELEE_ATTACK_HIGH )
+	{
+		MeleeAttack( false );
+	}
+	else if ( nEvent == AE_AGRUNT_MELEE_ATTACK_LOW )
+	{
+		MeleeAttack( true );
+	}
+	else
+	{
+		BaseClass::HandleAnimEvent( pEvent );
+	}
 }
-
 Vector CNPC_AlienGruntElite::GetAttackSpread( CBaseCombatWeapon* a0, CBaseEntity* a1 )
 {
 	return VECTOR_CONE_5DEGREES;
@@ -309,6 +368,107 @@ float CNPC_AlienGruntElite::InnateRange1MinRange()
 float CNPC_AlienGruntElite::InnateRange1MaxRange()
 {
 	return sk_alien_grunt_hornet_max_range.GetFloat();
+}
+
+void CNPC_AlienGruntElite::MeleeAttack( bool bLow )
+{
+	Vector vecAttachment;
+	if ( !GetAttachment( bLow ? RIGHT_CLAW_ATTACHMENT_NAME : LEFT_CLAW_ATTACHMENT_NAME, vecAttachment ) )
+		return;
+
+	Vector vecForward, vecRight;
+	AngleVectors( GetLocalAngles(), &vecForward, &vecRight, NULL );
+
+	vecRight *= bLow ? 100.0f : -100.0f;
+	vecForward *= 600.0f;
+
+	static Vector vMins( NAI_Hull::Mins( GetHullType() ).x, NAI_Hull::Mins( GetHullType() ).y, NAI_Hull::Mins( GetHullType() ).x );
+	static Vector vMaxs( NAI_Hull::Maxs( GetHullType() ).x, NAI_Hull::Maxs( GetHullType() ).y, NAI_Hull::Maxs( GetHullType() ).x );
+
+	CBaseEntity *pHurt = CheckTraceHullAttack( sk_alien_grunt_melee_range.GetFloat(), vMins, vMaxs, sk_alien_grunt_melee_dmg.GetFloat(), DMG_CLUB );
+	if ( pHurt && pHurt->m_takedamage == DAMAGE_YES )
+	{
+		if ( UTIL_ShouldShowBlood( pHurt->BloodColor() ) )
+		{
+			SpawnBlood( vecAttachment, g_vecAttackDir, pHurt->BloodColor(), sk_alien_grunt_melee_dmg.GetFloat() );
+		}
+
+		if ( pHurt->IsPlayer() )
+		{
+			CBasePlayer *pPlayer = static_cast<CBasePlayer *>( pHurt );
+			pPlayer->ViewPunch( UTIL_QAngleFromConVar( bLow ? sk_alien_grunt_melee_viewpunch_lowattack : sk_alien_grunt_melee_viewpunch ) );
+			pPlayer->VelocityPunch( vecForward + vecRight + Vector( 0, 0, 650 ) );
+			UTIL_ScreenShake( pPlayer->GetAbsOrigin(), 100.0f, 1.5f, 1.0f, 2.0f, SHAKE_START );
+		}
+		else if ( pHurt->GetMoveType() == MOVETYPE_VPHYSICS && pHurt->VPhysicsGetObject() )
+		{
+			if ( !BreakOrDropPlayerHeldItem( this, pHurt, NULL, pHurt->GetHealth() ) )
+			{
+				CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pHurt );
+				if ( pProp )
+				{
+					CTakeDamageInfo info( this, this, pProp->GetHealth(), DMG_CLUB );
+					pProp->Break( this, info );
+				}
+			}
+		}
+
+		if ( pHurt->IsPlayer() )
+		{
+			ShoveHitEntitySound();
+		}
+
+		if ( pHurt->IsWorld() )
+		{
+			ShoveHitWorldSound();
+		}
+	}
+}
+
+void CNPC_AlienGruntElite::ThrowSnark()
+{
+	Vector vecToss( 0, 0, 0 );
+	if ( !GetEnemy() )
+		return;
+
+	vecToss = GetEnemy()->GetAbsOrigin() + Vector( 0, 0, 75 ) - GetAbsOrigin();
+	VectorNormalize( vecToss );
+	vecToss *= 2000.0f;
+
+	CBaseAnimating *pSnark = CreateWeaponTracedBoneMergeEntity( "item_snark_grenade", this );
+	if ( pSnark )
+	{
+		pSnark->ApplyAbsVelocityImpulse( vecToss );
+		pSnark->SetOwnerEntity( this );
+		PhysDisableEntityCollisions( this, pSnark );
+	}
+}
+
+void CNPC_AlienGruntElite::RangeAttack()
+{
+	if ( !GetEnemy() )
+		return;
+
+	Vector vecSrc;
+	QAngle angAngles;
+	if ( !GetAttachment( MUZZLE_ATTACHMENT_NAME, vecSrc, angAngles ) )
+		return;
+
+	if ( !m_Timer1218.IsElapsed() )
+		return;
+
+	if ( RandomFloat( 0, 1 ) > 0.8f )
+	{
+		ThrowSnark();
+		m_Timer1218.Start( 1.0f );
+	}
+	else
+	{
+		m_Timer1218.Start( 0.25f );
+		LightAttack( vecSrc, angAngles );
+	}
+
+	RangeAttackSound();
 }
 
 const char* CNPC_AlienGruntElite::GetSquadSlotDebugName( int a0 )
