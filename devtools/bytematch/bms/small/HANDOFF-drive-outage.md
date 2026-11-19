@@ -1,7 +1,7 @@
 # bms-small-r2 handoff (session 6, stopped for the drive outage, 2026-11-18 17:50)
 
-The lane report /Volumes/Storage/sco/bms-survey/lane-small-r2.md could not be updated (drives
-unmounted). Fold this file into its "Session 6" and "Handoff" sections when the drives are back.
+Folded into /Volumes/Storage/sco/bms-survey/lane-small-r2.md ("Session 6" and "Handoff (session 6)")
+after the drives came back; the report is current. Kept for the record.
 
 ## State
 
