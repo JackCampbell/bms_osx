@@ -715,7 +715,7 @@ void CWeapon_Crossbow::UpdateBoltAdvancePoseParam( void )
 
 void CWeapon_Crossbow::UpdateBoltAdvanceTarget( void )
 {
-	m_flBoltAdvanceTarget = GetWpnData().iMaxClip1 - m_iClip1;
+	m_flBoltAdvanceTarget = GetWpnData().m_nClipSize - m_iClip1;
 }
 #endif
 

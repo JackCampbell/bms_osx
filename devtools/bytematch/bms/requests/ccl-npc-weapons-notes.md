@@ -213,3 +213,18 @@
   0x32f8fd; ours loads the field first. Seven spellings (getter, locals, `<`/`>=`, positive if) don't flip it.
 - **symbols (wrong r3 label):** client 0x2ce060 (572 B, `cref-callgraph-sim` 0.617) is
   `C_Weapon_Crossbow::UpdateBoltAdvancePoseParam`, not `CMultiPlayerAnimState::GetCurrentMaxGroundSpeed`.
+- **bms-server-r2 (`basecombatweapon_shared.{h,cpp}`, `weapon_parse.h`):** `ccl-npc-weapons-client-getwpndata-params.patch`.
+  The client also returns `const weaponParams_t &` from `GetWpnData()` (retail client 0x265ef0, 53 B: handle at
+  +0xa82, `GetParamsManager()->GetParamsInstance()`; exact with the patch). The patch makes the GAME_DLL params
+  paths unconditional: `GetWpnData` declaration/definition, Precache's ammo lookup, the params accessor block
+  (the SDK `FileWeaponInfo_t` accessors go), and in `weapon_parse.h` the inline params versions of
+  `ReadWeaponDataFromFileForSlot`/`GetInvalidWeaponInfoHandle`/`PrecacheFileWeaponInfoDatabase`/
+  `GetFileWeaponInfoFromHandle` plus `bm_params_manager.h`/`bm_params_weapons.h` for both builds. `#line`
+  directives keep both builds' line numbers; the server's unifdef'd text is unchanged apart from one comment.
+  The retail client has no weapon script loader (no `weapon_parse.o`, no `printname`/script-path strings).
+- **bms-client-r2 (5 files):** `ccl-npc-weapons-client-weapon-params-callers.patch`, needed with the patch above.
+  `client_link_standins.cpp` drops the four weapon-parse stand-ins that are inline now; `C_BaseCombatWeapon::
+  DrawCrosshair` is only `GetLocalPlayer()` and an early return in retail (0x4becb0, 29 B; exact); history
+  `AddToHistory(weapon)` tests `m_nItemFlags` (+0x2d0, exact); `weapons_resource.cpp` functions are all empty or
+  return NULL in retail (0x7259a0-0x725a10; the four mapped ones are exact); `hl2/hud_weaponselection.cpp` reads
+  the print name from `m_szUnknown188` (compile fix only; retail's link 307 is a 20 KB Crowbar rewrite).
