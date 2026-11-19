@@ -77,6 +77,8 @@
 // Projective textures
 #include "C_Env_Projected_Texture.h"
 #include "bms_player_markers.h"
+// Defined in game/shared/bms/weapon_headcrab.cpp.
+extern void DrawHeadcrabBlur( int x, int y, int w, int h );
 #line 79
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -2095,7 +2097,7 @@ void CViewRender::RenderView( const CViewSetup &view, int nClearFlags, int whatT
 		}
 
 		GetClientModeNormal()->DoPostScreenSpaceEffects( &view );
-
+		DrawHeadcrabBlur( view.x, view.y, view.width, view.height );
 		// Now actually draw the viewmodel
 		DrawViewModels( view, whatToDraw & RENDERVIEW_DRAWVIEWMODEL );
 
