@@ -458,7 +458,7 @@ ConVar snd_pitchquality( "snd_pitchquality", "1", FCVAR_ARCHIVE );		// 1) use hi
 
 // master volume
 static ConVar volume( "volume", "1.0", FCVAR_ARCHIVE | FCVAR_ARCHIVE_XBOX, "Master sound volume", true, 0.0f, true, 1.0f );
-// user configurable music volume
+ConVar snd_fxvolume( "snd_fxvolume", "1.0", FCVAR_ARCHIVE | FCVAR_ARCHIVE_XBOX, "Sound volume", true, 0.0f, true, 1.0f );
 ConVar snd_musicvolume( "snd_musicvolume", "0.9", FCVAR_ARCHIVE | FCVAR_ARCHIVE_XBOX, "Music volume", true, 0.0f, true, 1.0f );	
 
 ConVar snd_mixahead( "snd_mixahead", "0.1", FCVAR_ARCHIVE );
@@ -652,7 +652,7 @@ static ConCommand speak( "speak", S_Say, "Play a constructed sentence." );
 static ConCommand stopsound( "stopsound", S_StopAllSoundsC, 0, FCVAR_CHEAT);		// Marked cheat because it gives an advantage to players minimising ambient noise.
 static ConCommand soundlist( "soundlist", S_SoundList, "List all known sounds." );
 static ConCommand soundinfo( "soundinfo", S_SoundInfo_f, "Describe the current sound device." );
-
+static ConVar snd_show_channel_count( "snd_show_channel_count", "0", FCVAR_CHEAT, "Show the current count of channel types." ); static ConVar snd_dump_channel_on_maxlevels( "snd_dump_channel_on_maxlevels", "0", FCVAR_CHEAT, "Dump the active channels when hitting MAX_CHANNELS" );
 bool IsValidSampleRate( int rate )
 {
 	return rate == SOUND_11k || rate == SOUND_22k || rate == SOUND_44k;
@@ -1509,7 +1509,7 @@ channel_t *SND_PickStaticChannel(int soundsource, CSfxTable *pSfx)
 		if (total_channels == MAX_CHANNELS)
 		{
 			DevMsg ("total_channels == MAX_CHANNELS\n");
-			return NULL;
+			if ( snd_dump_channel_on_maxlevels.GetInt() > 0 ) { snd_dump_channel_on_maxlevels.SetValue( snd_dump_channel_on_maxlevels.GetInt() - 1 ); S_SoundInfo_f(); } return NULL;
 		}
 
 		// get a channel for the static sound
@@ -1572,7 +1572,7 @@ bool S_IsMusic( channel_t *pChannel )
 	CAudioSource *source = sfx->pSource;
 	if ( !source )
 		return false;
-
+	if ( V_stristr( sfx->getname(), "music\\" ) ) return true;
 	// Don't save restore looping sounds as you can end up with an entity restarting them again and have 
 	//  them accumulate, etc.
 	if ( source->IsLooped() )
@@ -1581,13 +1581,13 @@ bool S_IsMusic( channel_t *pChannel )
 	CAudioMixer *pMixer = pChannel->pMixer;
 	if ( !pMixer )
 		return false;
-
+	bool bIsMp3 = ( source->GetType() == CAudioSource::AUDIO_SOURCE_MP3 ) ? true : false;
 	for ( int i = 0; i < 8; i++ )
 	{
 		if ( pChannel->mixgroups[i] != -1 )
 		{
 			char *pGroupName = MXR_GetGroupnameFromId( pChannel->mixgroups[i] );
-			if ( !Q_strcmp( pGroupName, "Music" ) )
+			if ( !Q_strcmp( pGroupName, "Music" ) || (bIsMp3 && !Q_stricmp(pGroupName,"UI")))
 			{
 				return true;
 			}
