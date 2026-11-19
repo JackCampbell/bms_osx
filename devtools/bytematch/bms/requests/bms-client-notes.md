@@ -412,3 +412,19 @@ before acting; links >= 625 are static-library members and not listed.
   `CNewPostProcess::DrawLensflares( const CViewSetup & )` (retail 0x671630, 84 B, newpostprocess.cpp) calls
   `C_Lensflare::DrawLensflare( 0 )` directly, so it can't be written until the class is in a header. This lane's half
   waits in `client/lensflare-loop.patch` (byte-exact with the request applied); tell this lane when the header lands.
+- **bms-server-r2 (`game/shared/gamerules.cpp`):** `bms-client-gamerules-sk-autoaim-mode-server-only.patch` moves
+  `sk_autoaim_mode` into the file's `#ifndef CLIENT_DLL` block (server order and line count unchanged). Retail's client
+  constructs `sk_autoaim_mode` only in hud_autoaim's initializer (0x223afb); its gamerules initializer (0x1fdf50) builds
+  `g_Language` alone. hud_autoaim.cpp defines it from 8c731fc5, so **client.so needs this request to link** (duplicate
+  symbol otherwise). With it the client gamerules.o initializer is byte-exact (224 -> 225).
+- **bms-headers-r2 + bms-engine-r3 (`IVRenderView::BuildWorldLists`):** in BMS its `bShadowDepth` parameter is an int
+  mode: retail `CDepthViewNew::Draw` (0x7105d0) passes 2 through `CRendering3dView::BuildWorldRenderLists`, which
+  forwards the whole dword (0x70dfa0 +0x119). With `int` in both declarations (and this lane's BuildWorldRenderLists),
+  CDepthViewNew::Draw is byte-exact (1,894 B, one immediate off today). Check the engine's implementation for the
+  other values.
+- **symbols:** 0x6da530 is `CNetGraphPanel::OnFontChanged()` (30 B wrapper; map: `CNPC_Furniture::UpdateBoneFollowerState`)
+  and 0x6da410 its `.part` body; 0x710000 is `CShadowDepthNextGenView::Draw_Fast()` (map: `CBaseWorldView::SSAO_DepthPass`;
+  no caller or vtable slot in retail); 0x6db030 `CNetGraphPanel::DrawServerType(int, int)`, 0x6e0d30
+  `CNetGraphPanel::DrawSvFrameRate(vrect_t, svframerate_t*, int, int, int)`, 0x671630 `CNewPostProcess::DrawLensflares(CViewSetup const&)`,
+  0x708930 `CViewRender::UpdateDeferredShadowDepthTexture(ITexture*, ITexture*, CViewSetup const&, bool x8)`,
+  0x708c40 `CViewRender::UpdateDepthTexture`; 0x7083b0/0x708c40 take two trailing bools.
