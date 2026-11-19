@@ -202,12 +202,12 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 
 			ClampDetailBlendModeAndWarn( nDetailBlendMode, 0, 6 );
 			{
-				float vDetailParams[4] = { ( float )bHasDetailTexture, ( float )nDetailBlendMode, ( float )pContextData->m_bHasPhongExponentFactor, ( float )bHasBump };
+				float vDetailParams[4] = { ( float )( int )bHasDetailTexture, ( float )nDetailBlendMode, ( float )( int )pContextData->m_bHasPhongExponentFactor, ( float )bHasBump };
 				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 4, vDetailParams, 1 );
 			}
 
 			{
-				float vParams[4] = { ( float )( !bBlendTintByBaseAlpha && !bHasSelfIllum ), 0.0f, 0.0f, 0.0f };
+				float vParams[4] = { ( float )( int )( !bBlendTintByBaseAlpha && !bHasSelfIllum ), 0.0f, 0.0f, 0.0f };
 				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 5, vParams, 1 );
 			}
 
@@ -281,7 +281,7 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 		int nGbufferQuality = pShaderAPI->GetGBuffer_QualityLevel();
 		bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL ) != 0;
 
-		pShader->SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_10, VERTEX_SHADER_SHADER_SPECIFIC_CONST_11, SHADER_VERTEXTEXTURE_SAMPLER0, bIsDecal );
+		pShader->SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_10, VERTEX_SHADER_SHADER_SPECIFIC_CONST_11, SHADER_VERTEXTEXTURE_SAMPLER0, ( int )bIsDecal );
 
 		DECLARE_DYNAMIC_VERTEX_SHADER( gbprop_gbuffer_vs30 );
 		SET_DYNAMIC_VERTEX_SHADER_COMBO( SKINNING, numBones > 0 );

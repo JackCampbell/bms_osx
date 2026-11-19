@@ -244,7 +244,7 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 		int numBones = pShaderAPI->GetCurrentNumBones();
 		int nGbufferQuality = pShaderAPI->GetGBuffer_QualityLevel();
 
-		pShader->SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_10, VERTEX_SHADER_SHADER_SPECIFIC_CONST_11, SHADER_VERTEXTEXTURE_SAMPLER0, bIsDecal );
+		pShader->SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_10, VERTEX_SHADER_SHADER_SPECIFIC_CONST_11, SHADER_VERTEXTEXTURE_SAMPLER0, ( int )bIsDecal );
 
 		if ( bPom )
 		{
@@ -320,12 +320,12 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 
 		ClampDetailBlendModeAndWarn( nDetailBlendMode, 0, 6 );
 		{
-			float vDetailParams[4] = { ( float )bHasDetailTexture, ( float )nDetailBlendMode, ( float )bHasPhongExponentFactor, ( float )bHasBump };
+			float vDetailParams[4] = { ( float )( int )bHasDetailTexture, ( float )nDetailBlendMode, ( float )( int )bHasPhongExponentFactor, ( float )bHasBump };
 			DynamicCmdsOut.SetPixelShaderConstant( 4, vDetailParams, 1 );
 		}
 
 		{
-			float vParams[4] = { ( float )( !bBlendTintByBaseAlpha && !bHasSelfIllum ), 0.0f, 0.0f, 0.0f };
+			float vParams[4] = { ( float )( int )( !bBlendTintByBaseAlpha && !bHasSelfIllum ), 0.0f, 0.0f, 0.0f };
 			DynamicCmdsOut.SetPixelShaderConstant( 5, vParams, 1 );
 		}
 

@@ -289,7 +289,7 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			{
 				fBlendFactor = 0.0f;
 			}
-			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant4( 0, bHasDetailTexture, nDetailBlendMode, flSpecularInBaseAlpha, fBlendFactor );
+			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant4( 0, ( int )bHasDetailTexture, nDetailBlendMode, flSpecularInBaseAlpha, fBlendFactor );
 
 			float vSpecularColor[3] = { 0.0f, 0.0f, 0.0f };
 			if ( info.m_nSpecularColor != -1 )
@@ -324,7 +324,7 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 
 		if ( pContextData->m_bMorphing )
 		{
-			pShader->SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_10, VERTEX_SHADER_SHADER_SPECIFIC_CONST_11, SHADER_VERTEXTEXTURE_SAMPLER0, bIsDecal );
+			pShader->SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_10, VERTEX_SHADER_SHADER_SPECIFIC_CONST_11, SHADER_VERTEXTEXTURE_SAMPLER0, ( int )bIsDecal );
 		}
 
 		float vParams[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
@@ -383,7 +383,7 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 
 		float vEyePos[4];
 		pShaderAPI->GetWorldSpaceCameraPosition( vEyePos );
-		vEyePos[3] = pContextData->m_bHasBump;
+		vEyePos[3] = ( int )pContextData->m_bHasBump;
 		DynamicCmdsOut.SetPixelShaderConstant( 20, vEyePos );
 
 		DynamicCmdsOut.End();

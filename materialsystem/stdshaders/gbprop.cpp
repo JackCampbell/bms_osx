@@ -344,7 +344,7 @@ void DrawGBProp_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 
 		if ( bMorphing )
 		{
-			pShader->SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_10, VERTEX_SHADER_SHADER_SPECIFIC_CONST_11, SHADER_VERTEXTEXTURE_SAMPLER0, bIsDecal );
+			pShader->SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_10, VERTEX_SHADER_SHADER_SPECIFIC_CONST_11, SHADER_VERTEXTEXTURE_SAMPLER0, ( int )bIsDecal );
 		}
 
 		float vParams[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
@@ -428,7 +428,7 @@ void DrawGBProp_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 
 		float vEyePos[4];
 		pShaderAPI->GetWorldSpaceCameraPosition( vEyePos );
-		vEyePos[3] = bHasBump;
+		vEyePos[3] = ( int )bHasBump;
 		DynamicCmdsOut.SetPixelShaderConstant( 20, vEyePos );
 
 		DynamicCmdsOut.End();
