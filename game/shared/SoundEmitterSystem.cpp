@@ -139,11 +139,15 @@ public:
 	virtual char const *Name() { return "CSoundEmitterSystem"; }
 
 #if !defined( CLIENT_DLL )
+	bool			m_bUnused;
+#line 142
 	bool			m_bLogPrecache;
 	FileHandle_t	m_hPrecacheLogFile;
 	CUtlSymbolTable m_PrecachedScriptSounds;
 public:
 	CSoundEmitterSystem( char const *pszName ) :
+		m_bUnused( false ),
+#line 147
 		m_bLogPrecache( false ),
 		m_hPrecacheLogFile( FILESYSTEM_INVALID_HANDLE )
 	{

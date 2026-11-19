@@ -9141,7 +9141,7 @@ private:
 	CUtlDict< CBitVec< ABSOLUTE_PLAYER_LIMIT >, int > m_Throttle;
 };
 
-static CUserMessageThrottleMgr g_UserMessageThrottleMgr;
+static CUserMessageThrottleMgr g_ThrottleMgr;
 
 void CUserMessageThrottleMgr::Start( const char **ppszMessages, int nMessageCount )
 {
@@ -9174,17 +9174,17 @@ bool CUserMessageThrottleMgr::ShouldThrottle( CBasePlayer *pPlayer, const char *
 
 void CBasePlayer::StartUserMessageThrottling( const char **ppszMessages, int nMessageCount )
 {
-	g_UserMessageThrottleMgr.Start( ppszMessages, nMessageCount );
+	g_ThrottleMgr.Start( ppszMessages, nMessageCount );
 }
 
 void CBasePlayer::FinishUserMessageThrottling()
 {
-	g_UserMessageThrottleMgr.Finish();
+	g_ThrottleMgr.Finish();
 }
 
 bool CBasePlayer::ShouldThrottleUserMessage( const char *pszMessage )
 {
-	return g_UserMessageThrottleMgr.ShouldThrottle( this, pszMessage );
+	return g_ThrottleMgr.ShouldThrottle( this, pszMessage );
 }
 
 #if !defined(NO_STEAM)
