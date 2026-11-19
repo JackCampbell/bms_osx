@@ -714,7 +714,8 @@ void CNihilanth_Shield_Front::MahThink( void )
 			m_tShieldColorFire = colPrepToFire;
 
 			m_fColImpactDelta = 0.0f;
-			m_bPrepToFire = true;
+			if ( !m_bPrepToFire )
+				m_bPrepToFire.GetForModify() = true;
 			m_fPrepToFireRadius = 0.0f;
 
 			for ( int i = 0; i < m_listBallz.Count(); i++ )
@@ -732,7 +733,7 @@ void CNihilanth_Shield_Front::MahThink( void )
 			UTIL_StringToColor32( &colImpact, sk_nihi_vs_col_impact.GetString() );
 
 			m_fColImpactDelta -= sk_nihi_vs_col_shift_speed.GetFloat() * 0.1f;
-			float flDelta = clamp( m_fColImpactDelta, 0.0f, 1.0f );
+			float flDelta = Max( Min( (float)m_fColImpactDelta, 1.0f ), 0.0f );
 
 			m_tShieldColor.SetR( ( colImpact.r - colNormal.r ) * flDelta + colNormal.r );
 			m_tShieldColor.SetG( ( colImpact.g - colNormal.g ) * flDelta + colNormal.g );
@@ -744,8 +745,8 @@ void CNihilanth_Shield_Front::MahThink( void )
 			{
 				Vector arrPoints[NIHI_SHIELD_MAX_IMPACTS];
 				float arrFactors[NIHI_SHIELD_MAX_IMPACTS];
-				int arrDmgTypes[NIHI_SHIELD_MAX_IMPACTS];
 				float arrDmgs[NIHI_SHIELD_MAX_IMPACTS];
+				int arrDmgTypes[NIHI_SHIELD_MAX_IMPACTS];
 				memset( arrPoints, 0, sizeof( arrPoints ) );
 				memset( arrFactors, 0, sizeof( arrFactors ) );
 				memset( arrDmgTypes, 0, sizeof( arrDmgTypes ) );
@@ -754,7 +755,7 @@ void CNihilanth_Shield_Front::MahThink( void )
 				int nNewCount = 0;
 				for ( int i = 0; i < nCount; i++ )
 				{
-					float flFactor = clamp( m_arrImpactFactor[i] - sk_nihi_vs_impact_recovery_rate.GetFloat() * 0.1f, 0.0f, 1.32f );
+					float flFactor = Max( Min( m_arrImpactFactor[i] - sk_nihi_vs_impact_recovery_rate.GetFloat() * 0.1f, 1.32f ), 0.0f );
 					if ( flFactor > 0.0f )
 					{
 						arrFactors[nNewCount] = flFactor;
@@ -792,7 +793,7 @@ void CNihilanth_Shield_Front::MahThink( void )
 		{
 			m_tMyState = 2;
 			m_fTimeToFire = m_fTimeToDie[2];
-			m_nBallzPerSec = Ceil2Int( ceil( m_listBallz.Count() / m_fTimeToFire ) * 0.1f );
+			m_nBallzPerSec = (int)ceilf( ceil( m_listBallz.Count() / m_fTimeToFire ) * 0.1f );
 			m_fTimeToDie[2] = m_fTimeToFire + gpGlobals->curtime;
 
 			color32 color;
@@ -800,12 +801,14 @@ void CNihilanth_Shield_Front::MahThink( void )
 			m_tShieldColor = color;
 
 			m_fColImpactDelta = 0.0f;
-			m_bPrepToFire = true;
+			if ( !m_bPrepToFire )
+				m_bPrepToFire.GetForModify() = true;
 			m_fPrepToFireRadius = 0.0f;
 		}
 		else
 		{
-			float flDelta = clamp( 1.0f - ( m_fTimeToDie[1] - gpGlobals->curtime ) / m_fTimeToPrepToFire, 0.0f, 1.0f );
+			float flTimeLeft = m_fTimeToDie[1] - gpGlobals->curtime;
+			float flDelta = Max( Min( 1.0f - flTimeLeft / m_fTimeToPrepToFire, 1.0f ), 0.0f );
 			m_fPrepToFireRadius = m_fMyRadius * flDelta * 0.25f;
 			DevMsg( "VS Prep To Fire Delta - %f Rad - %f \n", flDelta, m_fPrepToFireRadius.Get() );
 		}
