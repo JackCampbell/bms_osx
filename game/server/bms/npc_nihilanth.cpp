@@ -19,6 +19,7 @@
 #include "eventlist.h"
 #include "activitylist.h"
 #include "IEffects.h"
+#include "te_effect_dispatch.h"
 #include "newlights.h"
 #include "hl2_shareddefs.h"
 
@@ -1805,6 +1806,71 @@ bool CNPC_Nihilanth::TelekinesisGatherPropsByName( const string_t &strName, int 
 	return list.Count() != 0;
 }
 
+int CNPC_Nihilanth::SelectSchedule( void )
+{
+	UpdateEnemyMemory( UTIL_GetLocalPlayer(), UTIL_GetLocalPlayer()->GetAbsOrigin() );
+
+	if ( m_NPCState == NPC_STATE_COMBAT )
+		return SelectCombatSchedule();
+
+	return BaseClass::SelectSchedule();
+}
+
+bool CNPC_Nihilanth::SpawnAPortalEffect( Vector vecOrigin )
+{
+	EmitSound( "XenPortal.Sound" );
+
+	CEffectData data;
+	data.m_nEntIndex = entindex();
+	data.m_flScale = 40.0f;
+	data.m_vOrigin = vecOrigin;
+	DispatchEffect( "XenPortalFx", data );
+	return true;
+}
+
+int CNPC_Nihilanth::OnShieldDamage( const CTakeDamageInfo &info )
+{
+	if ( info.GetAttacker() == this || info.GetInflictor() == this )
+		return 0;
+
+	float flShieldHP = m_pShield->GetHealth();
+	Msg( "CNPC_Nihilanth::OnShieldDamage - Shield_HP = %f DMG = %f \n", flShieldHP, info.GetDamage() );
+
+	if ( flShieldHP < 101.0f && m_tNHState == NH_STATE_PHASE1 )
+	{
+		OnPhaseEnd( NH_STATE_PHASE1 );
+		return 0;
+	}
+
+	if ( IsCurSchedule( SCHED_NIHILANTH_DRAW_HEALTH ) || IsCurSchedule( SCHED_NIHILANTH_SUMMON_AND_HEAL ) )
+		return 0;
+
+	if ( m_tNHState == NH_STATE_PHASE2 && m_listPylons.Count() > 0 && flShieldHP < 100.0f )
+		return 0;
+
+	if ( IsLightDamage( info ) )
+	{
+		SetCondition( COND_SHIELD_DAMAGED_LIGHT );
+	}
+
+	if ( IsHeavyDamage( info ) )
+	{
+		SetCondition( COND_SHIELD_DAMAGED_HEAVY );
+	}
+
+	if ( gpGlobals->curtime - myParams.lastShieldDmgTime < sk_nihi_shielddmg_tracker_time.GetFloat() )
+	{
+		myParams.shieldDmgTracker += info.GetDamage();
+	}
+	else
+	{
+		myParams.shieldDmgTracker = info.GetDamage();
+	}
+	myParams.lastShieldDmgTime = gpGlobals->curtime;
+
+	return CEntityWithNihiShield::OnShieldDamage( info );
+}
+
 //-----------------------------------------------------------------------------
 // Not yet written
 //-----------------------------------------------------------------------------
@@ -1813,11 +1879,9 @@ int CNPC_Nihilanth::OnTakeDamage_Alive( const CTakeDamageInfo &info ) { return B
 void CNPC_Nihilanth::NPCThink( void ) { BaseClass::NPCThink(); }
 void CNPC_Nihilanth::GatherConditions( void ) { BaseClass::GatherConditions(); }
 void CNPC_Nihilanth::PrescheduleThink( void ) { BaseClass::PrescheduleThink(); }
-int CNPC_Nihilanth::SelectSchedule( void ) { return BaseClass::SelectSchedule(); }
 void CNPC_Nihilanth::StartTask( const Task_t *pTask ) { BaseClass::StartTask( pTask ); }
 void CNPC_Nihilanth::RunTask( const Task_t *pTask ) { BaseClass::RunTask( pTask ); }
 bool CNPC_Nihilanth::OnShieldDead( void ) { return CEntityWithNihiShield::OnShieldDead(); }
-int CNPC_Nihilanth::OnShieldDamage( const CTakeDamageInfo &info ) { return CEntityWithNihiShield::OnShieldDamage( info ); }
 int CNPC_Nihilanth::SelectCombatSchedule( void ) { return SCHED_NONE; }
 int CNPC_Nihilanth::SelectCombatSchedule_Default( void ) { return SCHED_NONE; }
 int CNPC_Nihilanth::SelectCombatSchedule_Phase1( void ) { return SCHED_NONE; }
@@ -1840,7 +1904,6 @@ bool CNPC_Nihilanth::TelePropGetNodesForCurrentAttack( Vector vecCenter, float f
 bool CNPC_Nihilanth::TelePropGetNodesForCurrentAttackOnFace( Vector vecCenter, float flRadius, int nCount, CUtlVector<Vector> &list ) { return false; }
 void CNPC_Nihilanth::TelePropWave( int nMin, int nMax, float flRadius, NIHI_TELEPROP_DATA_t &data ) {}
 bool CNPC_Nihilanth::TelePropProcessSpawnQueue( bool bForce ) { return false; }
-bool CNPC_Nihilanth::SpawnAPortalEffect( Vector vecOrigin ) { return false; }
 void CNPC_Nihilanth::SummonGatherNodes( int nMax, float flMinDist ) {}
 void CNPC_Nihilanth::SummonGatherNodesAir( int nMax, float flMinDist ) {}
 bool CNPC_Nihilanth::SummonGetNodesForCurrentAttack( Vector vecCenter, float flRadMin, float flRadMax, int nCount, CUtlVector<Vector> &list ) { return false; }
