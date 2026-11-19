@@ -556,7 +556,9 @@ static void DrawVertexLitGeneric_DX9_Internal( CBaseVSShader *pShader, IMaterial
 
 	bool bCSMEnabled = g_pHardwareConfig->SupportsCascadedShadowMapping() && !g_pConfig->bEditMode && !pShader->CanUseEditorMaterials() &&
 		!bHasFlashlight && !bDisableCSMLookup && !bDistanceAlpha && ( !pShaderAPI || pShaderAPI->IsCascadedShadowMapping() );
-	int nCSMDerred = bCSMEnabled && ( !pShaderAPI || pShaderAPI->IsCSMDeferred() );
+	int nCSMDerred = 0;
+	if ( bCSMEnabled )
+		nCSMDerred = !pShaderAPI || pShaderAPI->IsCSMDeferred();
 	int nCSMMode = pShaderAPI ? g_pHardwareConfig->GetCSMShaderMode( pShaderAPI->GetCSMQualityMode() ) : 0;
 	if ( !bCSMEnabled || nCSMDerred )
 		nCSMMode = 0;
