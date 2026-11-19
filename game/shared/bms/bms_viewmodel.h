@@ -11,18 +11,13 @@
 #endif
 
 #include "baseviewmodel_shared.h"
+#include "bms_shareddefs.h"
 
 #ifdef CLIENT_DLL
 #define CBlackMesaViewModel C_BlackMesaViewModel
 #endif
 
 class CBlackMesaBaseWeapon;
-
-struct SBodygroupOverride
-{
-	string_t	m_iszName;
-	int			m_iValue;
-};
 
 class CBlackMesaViewModel : public CBaseViewModel
 {

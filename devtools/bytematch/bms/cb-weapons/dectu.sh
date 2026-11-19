@@ -12,7 +12,7 @@ G=${G:-/Volumes/Expansion/mac-ports/blackmesa-work/cb-weapons}
 S=${S:-/Volumes/Storage/sco/bms-survey/cb-weapons-scratch/ghidra}
 # Ghidra 12.2 exits silently under JDK 27; the launcher follows PATH, not only JAVA_HOME
 JBR=/Users/yashsingh/Library/Java/JavaVirtualMachines/jbr-21/Contents/Home
-[ -d "$JBR" ] && export JAVA_HOME=${JAVA_HOME:-$JBR}
+[ -d "$JBR" ] && export JAVA_HOME=$JBR
 export JAVA_HOME=${JAVA_HOME:-$(/usr/libexec/java_home -v 21)} PATH=${JAVA_HOME}/bin:$PATH
 mkdir -p "$G/scripts" "$G/dec" && cp "$S/DecompList.java" "$G/scripts/"
 for t in "$@"; do

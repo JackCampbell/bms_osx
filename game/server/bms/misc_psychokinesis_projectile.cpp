@@ -5,7 +5,7 @@
 //=============================================================================//
 
 #include "cbase.h"
-#include "baseanimating.h"
+#include "misc_psychokinesis_projectile.h"
 #include "particle_parse.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -14,27 +14,6 @@
 #define PSYCHOKINESIS_PROJECTILE_MODEL		"models/effects/combineball.mdl"
 #define PSYCHOKINESIS_PROJECTILE_PARTICLE	"controller_obj_lift"
 #define PSYCHOKINESIS_THINK_INTERVAL		0.0625f
-
-class CPsychokinesisProjectile : public CBaseAnimating
-{
-public:
-	DECLARE_CLASS( CPsychokinesisProjectile, CBaseAnimating );
-	DECLARE_DATADESC();
-
-	virtual void Spawn();
-	virtual void Precache();
-	virtual void OnRestore();
-
-	void HomingThink();
-	void SetTargetEntity( CBaseEntity *pTarget );
-
-private:
-	void InitAssociatedEffects();
-	void PrepareToVanish();
-
-	float m_flSpawnTime;
-	EHANDLE m_hTargetEntity;
-};
 
 BEGIN_DATADESC( CPsychokinesisProjectile )
 	DEFINE_FUNCTION( HomingThink ),
