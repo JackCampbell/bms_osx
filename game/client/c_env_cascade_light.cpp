@@ -1426,9 +1426,6 @@ void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSet
 			switch ( nQualityMode )
 			{
 			case CSMQUALITY_VERY_LOW:
-				flMaxShadowDist = Min( flMaxStaticShadowDist, 300.0f );
-				flMaxStaticShadowDist = clamp( flMaxShadowDist, 400.0f, 500.0f );
-				break;
 			case CSMQUALITY_LOW:
 				flMaxShadowDist = Min( flMaxStaticShadowDist, 300.0f );
 				flMaxStaticShadowDist = clamp( flMaxShadowDist, 400.0f, 500.0f );
@@ -1496,6 +1493,7 @@ void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSet
 		else
 		{
 			pLight->m_bStaticCacheDirty = false;
+			bUpdateStatic = false;
 		}
 
 		CViewSetup viewModelViewSetup( viewSetup );
