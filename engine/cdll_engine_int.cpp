@@ -96,7 +96,7 @@
 #include "replay/replaylib.h"
 #endif
 
-
+#include "CBlackMesaWorkshopBase.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -580,7 +580,7 @@ public:
 	virtual void	GetMainMenuBackgroundImage( char *pOutBuffer, int nOutBufferSize );
 	virtual int		Unknown158() { return 0; }
 	virtual bool	IsSecureServerAllowed();
-	virtual int		Unknown160() { return 0; }
+	virtual IWorkshop *GetWorkshop() { return g_pWorkshop; }
 	virtual bool	IsWindowedBorderlessMode() { return videomode->NoWindowBorder(); }
 	virtual void	*Unknown162() { return NULL; }
 
@@ -598,7 +598,7 @@ public:
 static CEngineClient s_VEngineClient;
 IVEngineClient *engineClient = &s_VEngineClient;
 EXPOSE_SINGLE_INTERFACE_GLOBALVAR( CEngineClient, IVEngineClient, VENGINE_CLIENT_INTERFACE_VERSION, s_VEngineClient );
-EXPOSE_SINGLE_INTERFACE_GLOBALVAR( CEngineClient, IVEngineClient013, VENGINE_CLIENT_INTERFACE_VERSION_13, s_VEngineClient );
+
 
 
 //-----------------------------------------------------------------------------
