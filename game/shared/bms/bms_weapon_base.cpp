@@ -598,13 +598,35 @@ bool CBlackMesaBaseWeapon::Reload( void )
 
 void CBlackMesaBaseWeapon::UpdateButtons( void )
 {
-	// TODO: retail 1605 bytes
+	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+	if ( !pPlayer )
+		return;
+
+	if ( !m_bReleasedAttack1Button && !( pPlayer->m_nButtons & IN_ATTACK ) )
+		m_bReleasedAttack1Button = true;
+
+	if ( !m_bReleasedAttack2Button && !( pPlayer->m_nButtons & IN_ATTACK2 ) )
+		m_bReleasedAttack2Button = true;
+
+	if ( m_bHoldingAttack1Button && !( pPlayer->m_nButtons & IN_ATTACK ) )
+		m_bHoldingAttack1Button = false;
+
+	if ( m_bHoldingAttack2Button && !( pPlayer->m_nButtons & IN_ATTACK2 ) )
+		m_bHoldingAttack2Button = false;
 }
 
-bool CBlackMesaBaseWeapon::SendWeaponAnimResetAttack( Activity activity, float flRate )
+void CBlackMesaBaseWeapon::SendWeaponAnimResetAttack( Activity activity, float flRate )
 {
-	// TODO: retail 1383 bytes
-	return SendWeaponAnim( activity );
+	if ( !BaseClass::SendWeaponAnim( activity ) )
+		return;
+
+	if ( flRate <= 0.0f )
+		flRate = SequenceDuration();
+
+	m_flNextPrimaryAttack = gpGlobals->curtime + flRate;
+	m_flNextSecondaryAttack = gpGlobals->curtime + flRate;
+	SetWeaponIdleTime( m_flNextPrimaryAttack );
+	ResetFidgetTime();
 }
 
 void CBlackMesaBaseWeapon::ItemPreFrame( void )
@@ -642,8 +664,8 @@ void CBlackMesaBaseWeapon::ItemPostFrame( void )
 
 void CBlackMesaBaseWeapon::ItemBusyFrame( void )
 {
-	// TODO: retail 1613 bytes
 	BaseClass::ItemBusyFrame();
+	UpdateButtons();
 }
 
 void CBlackMesaBaseWeapon::MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int iTracerType )
