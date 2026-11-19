@@ -363,7 +363,7 @@ void CGrenade_Hornet::HornetTouch( CBaseEntity *pOther )
 		return;
 	}
 
-	if ( !GetThrower() || !GetThrower()->IsPlayer() )
+	if ( !ToBasePlayer( GetThrower() ) )
 	{
 		Detonate();
 	}
@@ -376,7 +376,7 @@ void CGrenade_Hornet::HornetTouch( CBaseEntity *pOther )
 			Vector vecVelocity = GetAbsVelocity();
 			float flSpeed = VectorNormalize( vecVelocity );
 
-			const Vector &vecNormal = pTrace->plane.normal;
+			Vector vecNormal = pTrace->plane.normal;
 			float flBounce = -DotProduct( vecVelocity, vecNormal ) * ( random->RandomFloat( -0.2f, 1.0f ) + 1.0f );
 			Vector vecDir = vecNormal * flBounce + vecVelocity;
 
@@ -461,13 +461,14 @@ CBaseEntity *CGrenade_Hornet::FindPotentialTarget( void ) const
 				continue;
 			}
 
-			Vector vecTarget = pCandidate->BodyTarget( GetAbsOrigin(), true );
+			const Vector &vecOrigin = GetAbsOrigin();
+			Vector vecTarget = pCandidate->BodyTarget( vecOrigin, true );
 			Vector vecToTarget = vecTarget - GetAbsOrigin();
 			float flDist = VectorNormalize( vecToTarget );
 			if ( flDist > sk_detenator_hornet_track_max_distance.GetFloat() || DotProduct( vecToTarget, vecForward ) < 0.0f )
 				continue;
 
-			Vector vecNearest = UTIL_PointOnLineNearestPoint( GetAbsOrigin(), GetAbsOrigin() + vecForward * MAX_TRACE_LENGTH, vecTarget );
+			Vector vecNearest = UTIL_PointOnLineNearestPoint( vecOrigin, vecOrigin + vecForward * MAX_TRACE_LENGTH, vecTarget );
 			float flDistSqr = ( vecTarget - vecNearest ).LengthSqr();
 			float flRadius = pCandidate->GetAutoAimRadius();
 			float flScale = sk_detenator_hornet_autoaim_scale.GetFloat();
@@ -477,7 +478,7 @@ CBaseEntity *CGrenade_Hornet::FindPotentialTarget( void ) const
 				continue;
 
 			trace_t tr;
-			UTIL_TraceLine( GetAbsOrigin(), vecTarget, MASK_SHOT, &filter, &tr );
+			UTIL_TraceLine( vecOrigin, vecTarget, MASK_SHOT, &filter, &tr );
 			if ( tr.fraction < 1.0f && tr.m_pEnt != pCandidate )
 				continue;
 
@@ -531,7 +532,7 @@ void CGrenade_Hornet::Init( const Vector &vecVelocity, const Vector &vecAngVeloc
 	SetTouch( &CGrenade_Hornet::HornetTouch );
 
 	int iHealth = clamp( sk_detenator_hornet_health.GetInt(), 0, 100 );
-	if ( iHealth )
+	if ( iHealth > 0 )
 	{
 		m_takedamage = DAMAGE_YES;
 		m_iHealth = iHealth;
