@@ -19,7 +19,7 @@ def main():
     lst = LIST
     if '--list' in sys.argv:
         lst = sys.argv[sys.argv.index('--list') + 1]
-    names = [os.path.basename(l.strip()) for l in open(lst) if l.strip()]
+    names = [os.path.basename(l.strip()) for l in open(lst) if l.strip().endswith('.cpp')]
     d = json.load(open(MANIFEST))
     ff = d['function_fields']
     tus = {t['basename']: t for t in d['tus']}
