@@ -198,8 +198,6 @@ struct NIHIParams_t
 		case NIHI_WT_BEAMSWIPE:
 			arrAtksBlocked[NIHI_WT_BEAMSWIPE] += flDelta;
 			break;
-		default:
-			break;
 		}
 	}
 };

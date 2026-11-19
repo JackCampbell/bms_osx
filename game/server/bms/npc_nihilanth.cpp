@@ -3543,11 +3543,15 @@ void CNPC_Nihilanth::LaunchBallzOut( void )
 
 	for ( int i = 0; i < 24; i++ )
 	{
-		float flSin, flCos;
-		SinCos( DEG2RAD( (int)( i * 15.0f + flYaw ) ), &flSin, &flCos );
+		float flRad = DEG2RAD( (int)( i * 15.0f + flYaw ) );
+		float flSin = sinf( flRad );
+		float flCos = cosf( flRad );
 
-		Vector vecPos( GetAbsOrigin().x + flCos * 600.0f, GetAbsOrigin().y + flSin * 600.0f, 0 );
-		vecPos.z = GetAbsOrigin().z - ( myParams.bPlayerInHealingPool ? sk_nihi_ballzout_z_offset_healingpool.GetFloat() : sk_nihi_ballzout_z_offset.GetFloat() );
+		Vector vecOrigin = GetAbsOrigin();
+		Vector vecPos;
+		vecPos.x = vecOrigin.x + flCos * 600.0f;
+		vecPos.y = vecOrigin.y + flSin * 600.0f;
+		vecPos.z = vecOrigin.z - ( myParams.bPlayerInHealingPool ? sk_nihi_ballzout_z_offset_healingpool.GetFloat() : sk_nihi_ballzout_z_offset.GetFloat() );
 
 		Vector vecVelocity = vecPos - GetAbsOrigin();
 		vecVelocity.z = 0;
@@ -4004,7 +4008,7 @@ bool CNPC_Nihilanth::TelePropGetNodesForCurrentAttack( Vector vecTarget, float f
 	Vector vecOrigin = GetAbsOrigin();
 	Vector vecDir = vecTarget - vecOrigin;
 	vecDir.z = 0;
-	VectorNormalize( vecDir );
+	vecDir.NormalizeInPlace();
 
 	bool bCheckFOV = GetEnemy()->IsPlayer();
 	if ( !sk_nihi_teleprop_fov_Check_for_easynodes.GetBool() )
@@ -4016,7 +4020,7 @@ bool CNPC_Nihilanth::TelePropGetNodesForCurrentAttack( Vector vecTarget, float f
 	{
 		Vector vecToNode = m_TelePropData.listNodes[i] - vecOrigin;
 		float flDist = vecToNode.Length();
-		VectorNormalize( vecToNode );
+		vecToNode.NormalizeInPlace();
 
 		if ( bCheckFOV )
 		{
@@ -4055,7 +4059,7 @@ bool CNPC_Nihilanth::TelePropGetNodesForCurrentAttackOnFace( Vector vecTarget, f
 	{
 		Vector vecToNode = m_TelePropData.listNodesOnFace[i] - vecOrigin;
 		float flDist = vecToNode.Length();
-		VectorNormalize( vecToNode );
+		vecToNode.NormalizeInPlace();
 
 		if ( bCheckFOV )
 		{
@@ -4976,7 +4980,7 @@ void CNPC_Nihilanth::TelekinesisThrowSelectedObjects( bool bSmash )
 
 		float flImpulse = m_flTelekinesisThrowImpulse * 0.6f + RandomFloat( 0.0f, m_flTelekinesisThrowImpulse ) * 0.4f;
 		Vector vecVelocity = vecTarget - pObject->CollisionProp()->WorldSpaceCenter();
-		vecVelocity.NormalizeInPlace();
+		VectorNormalize( vecVelocity );
 		vecVelocity *= flImpulse;
 
 		CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pObject );
