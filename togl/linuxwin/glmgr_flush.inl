@@ -233,7 +233,7 @@ FORCEINLINE void GLMContext::FlushDrawStates( uint nStartIndex, uint nEndIndex, 
 					char szLog[1024] = { 0 };
 					GLint nLength = 0;
 					gGL->glGetProgramiv( (GLuint)m_pBoundPair->m_program, GL_INFO_LOG_LENGTH, &nLength );
-					nLength = MIN( nLength, (GLint)sizeof( szLog ) - 1 );
+					nLength = Min( nLength, (GLint)sizeof( szLog ) - 1 );
 					if ( nLength > 0 )
 					{
 						gGL->glGetProgramInfoLog( (GLuint)m_pBoundPair->m_program, nLength, NULL, szLog );
