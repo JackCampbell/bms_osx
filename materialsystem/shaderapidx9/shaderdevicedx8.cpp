@@ -3547,6 +3547,7 @@ void CShaderDeviceDx8::Present()
 			srcRect.bottom = viewport.m_nTopLeftY + viewport.m_nHeight;
 
 			hr = Dx9Device()->Present( &srcRect, &destRect, (VD3DHWND)m_ViewHWnd, 0 );
+			g_pShaderAPI->ClearSnapshots();
 		}
 		else
 		{
