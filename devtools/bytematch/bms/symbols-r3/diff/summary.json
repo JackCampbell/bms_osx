@@ -4,50 +4,51 @@
   "own_funcs": 26829,
   "own_bytes": 7467601,
   "old_named": 19486,
-  "new_named": 24381,
+  "new_named": 24385,
   "old_pct_bytes": 74.3,
   "new_pct_bytes": 88.8,
   "old_pct_bytes_high": 39.9,
   "new_pct_bytes_high": 67.3,
   "changed": 1063,
-  "wrong_proven": 657,
+  "wrong_proven": 659,
   "classes": {
-   "added-proven": 2201,
+   "added-proven": 2221,
    "same-clone-number": 717,
    "same": 17706,
-   "added": 2831,
-   "renamed-proven": 623,
-   "renamed": 303,
+   "added": 2815,
+   "renamed-proven": 625,
+   "renamed": 301,
    "dropped": 103,
    "dropped-name-moved": 31,
    "dropped-by-correction": 3
   },
   "class_bytes": {
-   "added-proven": 540332,
+   "added-proven": 542265,
    "same-clone-number": 174207,
-   "same": 5149769,
-   "added": 609811,
-   "renamed-proven": 91149,
-   "renamed": 68754,
+   "same": 5149545,
+   "added": 608062,
+   "renamed-proven": 91825,
+   "renamed": 68302,
    "dropped": 52674,
    "dropped-name-moved": 9791,
    "dropped-by-correction": 2540
   },
   "old_label_check_vs_proven": {
-   "high:agree": 9447,
+   "high:agree": 9449,
    "medium:agree": 2185,
-   "medium:wrong": 201,
+   "medium:wrong": 203,
    "high:wrong": 237,
    "low:wrong": 185,
    "low:agree": 446
   },
   "post": {
-   "corr-removed": 3,
-   "corr-applied": 18,
-   "thunk-same": 1617,
+   "corr-removed": 8,
+   "corr-applied": 41,
+   "corr-moved-away": 11,
+   "thunk-same": 1620,
    "thunk-renamed": 67,
-   "thunk-target-unnamed": 83,
-   "thunk-added": 101
+   "thunk-target-unnamed": 78,
+   "thunk-added": 103
   },
   "conflicts": [
    {
@@ -56,6 +57,14 @@
     "source": "hand.tsv: symbols-corrections.md (bms-ccl-world-a-r2 72edac62): client name, not the server's CBlackMesaPlayer",
     "round3": "_ZN16CBlackMesaPlayer21GetBlackMesaViewModelEi",
     "round3_method": "srv-pool",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x3c5af0",
+    "correction": "_Z15ClientClassInitIN16DT_NPC_Nihilanth7ignoredEEiPT_",
+    "source": "hand.tsv: strict.py mapcheck (session 4): reads \"DT_NPC_Nihilanth\" (was labelled DT_NPC_Human_Assassin's)",
+    "round3": "_Z15ClientClassInitIN21DT_NPC_Human_Assassin7ignoredEEiPT_",
+    "round3_method": "cref-exact",
     "why": "byte-proven round-3 name differs"
    }
   ]
@@ -162,28 +171,28 @@
   "own_funcs": 4283,
   "own_bytes": 1108293,
   "old_named": 3395,
-  "new_named": 4105,
+  "new_named": 4104,
   "old_pct_bytes": 87.8,
   "new_pct_bytes": 98.6,
   "old_pct_bytes_high": 61.5,
   "new_pct_bytes_high": 89.8,
-  "changed": 130,
-  "wrong_proven": 87,
+  "changed": 129,
+  "wrong_proven": 86,
   "classes": {
-   "added": 280,
-   "added-proven": 447,
-   "same": 3198,
-   "renamed-proven": 86,
+   "added": 277,
+   "added-proven": 449,
+   "same": 3199,
+   "renamed-proven": 85,
    "same-clone-number": 67,
    "renamed": 27,
    "dropped": 16,
    "dropped-name-moved": 1
   },
   "class_bytes": {
-   "added": 41288,
-   "added-proven": 80764,
-   "same": 939918,
-   "renamed-proven": 10041,
+   "added": 40935,
+   "added-proven": 81016,
+   "same": 939956,
+   "renamed-proven": 10003,
    "same-clone-number": 15698,
    "renamed": 4660,
    "dropped": 2217,
@@ -191,16 +200,27 @@
   },
   "old_label_check_vs_proven": {
    "high:agree": 1626,
-   "low:wrong": 33,
+   "low:wrong": 32,
    "high:wrong": 49,
-   "low:agree": 118,
+   "low:agree": 119,
    "medium:agree": 529,
    "medium:wrong": 4
   },
   "post": {
+   "corr-applied": 3,
+   "corr-moved-away": 1,
    "thunk-same": 17
   },
-  "conflicts": []
+  "conflicts": [
+   {
+    "addr": "0x100f70",
+    "correction": "_ZN4vgui10MessageBox10GetAnimMapEv",
+    "source": "hand.tsv: strict.py mapcheck (session 4): reads \"MessageBox\" and ours passes here (the old label at 0x6c660 is a 101 B function)",
+    "round3": "_ZN14CMessageDialog10GetAnimMapEv",
+    "round3_method": "cref-exact",
+    "why": "byte-proven round-3 name differs"
+   }
+  ]
  },
  "ServerBrowser": {
   "module": "ServerBrowser",

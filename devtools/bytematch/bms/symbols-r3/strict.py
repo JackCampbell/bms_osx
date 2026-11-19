@@ -1,12 +1,15 @@
-"""Functions the target check removes from exact, per owning lane.
+"""Functions the target and literal checks remove from exact, per owning lane.
 
 For every module, each object comes from the lane that owns its source file (COMMON.md Lanes), from that
 lane's newest build of it (as bms-server-r2's latest_objs.txt picks them); integration 3's build fills the
-gaps. fnmatch_named.py then runs twice on the staged set: with the default target check, and with
---no-check-targets. Functions exact only without the check are the drops; --check-literals is run too
-and reported separately.
+gaps. Static libraries come from builds of the module's own configuration (`obj_*_srv` for the _srv
+modules, never for the others). fnmatch_named.py then runs on the staged set with no checks (off), the
+target check only (tgt), both (on, the default metric) and, for mapped modules, the target check with
+every map tier (low). Target drops are off - tgt, literal drops tgt - on. mapcheck then looks for each
+drop in a mapped module at other retail addresses: where our function passes every check somewhere else,
+the map label is the suspect, not the source.
 
-usage: python strict.py stage|run|report [module ...]      (default: all modules below)"""
+usage: python strict.py stage|run|mapcheck|report|write [module ...]      (default: all modules below)"""
 import collections, json, os, re, shutil, subprocess, sys
 
 import r3env  # noqa: F401  (round-2 cref with the deduplicating makefile parser)
@@ -33,7 +36,7 @@ MODULES = {
     'shaderapidx9': ('bin/shaderapidx9.so', ('materialsystem/shaderapidx9', 'shaderapidx9_linux32.mak'),
                      'shaderapidx9.lnx.map.r3b'),
     'GameUI': ('bin/GameUI.so', ('gameui', 'GameUI_linux32.mak'), 'GameUI.lnx.map.r3b'),
-    'GameUI2': ('bin/GameUI2.so', ('gameui2', 'GameUI2_linux32.mak'), 'GameUI2.lnx.map.r3'),
+    'GameUI2': ('bin/GameUI2.so', ('gameui2', 'GameUI2_linux32.mak'), 'GameUI2.lnx.map.r3b'),
     'ServerBrowser': ('bin/ServerBrowser.so', ('serverbrowser', 'ServerBrowser_linux32.mak'),
                       'ServerBrowser.lnx.map.r3'),
     'vgui2': ('bin/vgui2.so', ('vgui2/src', 'vgui_dll_linux32.mak'), 'vgui2.lnx.map.r3'),
@@ -154,7 +157,20 @@ def valid(path):
 SKIP_DIR = re.compile(r'^obj_(logs|.*(probe|dump|link))')
 
 
-def objdirs(wt, projdir, mod):
+def srv_lib_projects(root):
+    """archive basename -> (projdir, makefile) for every _srv-config static library makefile."""
+    out = {}
+    for dp, dn, fn in os.walk(root):
+        dn[:] = [d for d in dn if not d.startswith(('obj_', '.git')) and d not in ('lib', 'thirdparty', 'external')]
+        for f in fn:
+            if f.endswith('_linux32_srv.mak'):
+                text = open(os.path.join(dp, f), errors='replace').read(4096)
+                if cref._var(text, 'CONFTYPE') == 'lib':
+                    out.setdefault(os.path.basename(cref._var(text, 'OUTPUTFILE')), (os.path.relpath(dp, root), f))
+    return out
+
+
+def objdirs(wt, projdir, mod, lib=False):
     d = os.path.join(wt, projdir)
     if not os.path.isdir(d):
         return []
@@ -162,6 +178,8 @@ def objdirs(wt, projdir, mod):
     for n in os.listdir(d):
         p = os.path.join(d, n)
         if not n.startswith('obj_') or SKIP_DIR.match(n) or not os.path.isdir(p):
+            continue
+        if lib and n.endswith('_srv') != mod.endswith('_srv'):     # library built in the other configuration
             continue
         if projdir == 'engine':                                   # engine.so and engine_srv share the projdir
             if os.path.exists(os.path.join(p, 'cl_main.o')) != (mod == 'engine'):
@@ -176,7 +194,7 @@ def stage(mods):
     wts = worktrees()
     own = owners()
     int3 = wts[INT3]
-    libidx = cref.lib_projects(int3)
+    libidx = {False: cref.lib_projects(int3), True: srv_lib_projects(int3)}
     rows = []
     for mod in mods:
         retail, (projdir, mak), _ = MODULES[mod]
@@ -184,8 +202,8 @@ def stage(mods):
         jobs = [(projdir, objects(root, projdir, mak))]
         for item in cref.parse(root, projdir, mak)['libs']:
             b = cref.ALIASES.get(os.path.basename(item), os.path.basename(item))
-            if b in libidx:
-                lp, lm = libidx[b]
+            if b in libidx[mod.endswith('_srv')]:
+                lp, lm = libidx[mod.endswith('_srv')][b]
                 jobs.append((lp, objects(int3, lp, lm)))
         dst = os.path.join(WORK, mod)
         subprocess.run(['rm', '-rf', dst])
@@ -200,7 +218,7 @@ def stage(mods):
                 for cand_lane in dict.fromkeys([l for l in (lane, builder) if l in wts] + [INT3]):
                     best = None
                     found = []
-                    for d in objdirs(wts[cand_lane], pd, mod):
+                    for d in objdirs(wts[cand_lane], pd, mod, lib=pd != projdir):
                         p = os.path.join(d, o)
                         if os.path.exists(p):
                             found.append((os.path.getmtime(p), p))
@@ -233,8 +251,11 @@ def run(mods):
     procs = []
     for mod in mods:
         retail, _, m = MODULES[mod]
-        base = [PY, FN, '--quiet', '--no-search'] + (['--retail-map', f'{MAPS}/{m}'] if m else [])
-        for tag, extra in (('on', []), ('off', ['--no-check-targets']), ('lit', ['--check-literals'])):
+        base = [PY, FN, '--quiet', '--no-search', '--linked', 'none'] + (['--retail-map', f'{MAPS}/{m}'] if m else [])
+        tags = [('on', []), ('tgt', ['--no-check-literals']), ('off', ['--no-check-targets', '--no-check-literals'])]
+        if m:
+            tags.append(('low', ['--no-check-literals', '--high', '0']))
+        for tag, extra in tags:
             out = os.path.join(OUT, f'{mod}-{tag}')
             cmd = base + extra + ['--json', out + '.json', f'{LNX}/{retail}', os.path.join(WORK, mod)]
             procs.append((out, subprocess.Popen(cmd, stdout=open(out + '.txt', 'w'), stderr=subprocess.STDOUT)))
@@ -251,27 +272,82 @@ def report(mods):
         mod, pd, o, path, lane, got, objpath = line.rstrip('\n').split('\t')
         src[(mod, o)] = (path, lane, got)
     by_lane = collections.defaultdict(list)
-    lit_lane = collections.Counter()
+    lit_lane = collections.defaultdict(list)
     summary = []
     for mod in mods:
         rows = {}
-        for tag in ('on', 'off', 'lit'):
+        for tag in ('on', 'tgt', 'off'):
             rows[tag] = {(r['obj'], r['name']): r for r in json.load(open(os.path.join(OUT, f'{mod}-{tag}.json')))}
         ex = {t: {k for k, r in rows[t].items() if r['status'] == 'exact'} for t in rows}
-        drops = sorted(ex['off'] - ex['on'])
-        lit = sorted(ex['on'] - ex['lit'])
-        assert not ex['on'] - ex['off'], f'{mod}: the check added exact functions'
+        assert ex['on'] <= ex['tgt'] <= ex['off'], f'{mod}: a check added exact functions'
+        drops = sorted(ex['off'] - ex['tgt'])
+        lit = sorted(ex['tgt'] - ex['on'])
         named = sum(1 for r in rows['on'].values() if r['status'] != 'unnamed')
-        summary.append((mod, named, len(ex['off']), len(ex['on']), len(drops), len(lit)))
-        for k in drops:
-            r = rows['on'][k]
-            path, lane, got = src.get((mod, k[0]), ('?', 'unowned', '?'))
-            by_lane[lane].append((mod, path, r))
-        for k in lit:
-            lit_lane[src.get((mod, k[0]), ('?', 'unowned', '?'))[1]] += 1
-    json.dump({l: [(m, p, r) for m, p, r in v] for l, v in by_lane.items()},
-              open(os.path.join(OUT, 'drops.json'), 'w'), indent=1)
+        summary.append((mod, named, len(ex['off']), len(ex['tgt']), len(ex['on']), len(drops), len(lit)))
+        for keys, out in ((drops, by_lane), (lit, lit_lane)):
+            for k in keys:
+                path, lane, got = src.get((mod, k[0]), ('?', 'unowned', '?'))
+                out[lane].append((mod, path, rows['on'][k]))
+    json.dump(dict(targets=by_lane, literals=lit_lane), open(os.path.join(OUT, 'drops.json'), 'w'), indent=1)
     return summary, by_lane, lit_lane
+
+
+def mapcheck(mods):
+    """For each drop in a mapped module, retail addresses other than the labelled one where our function
+    passes every check (masked bytes, targets, literals). <mod>-mapcheck.json: {"obj\\tname": {at, label,
+    elsewhere: [(addr, labels, conf)], swap: (addr, our function named there) or None}}."""
+    sys.path.insert(0, os.path.dirname(FN))
+    import fnmatch_named as F
+    for mod in mods:
+        retail, _, m = MODULES[mod]
+        if not m:
+            continue
+        rows = {}
+        for tag in ('on', 'off'):
+            rows[tag] = {(r['obj'], r['name']): r for r in json.load(open(os.path.join(OUT, f'{mod}-{tag}.json')))}
+        drops = [k for k, r in rows['off'].items() if r['status'] == 'exact' and rows['on'][k]['status'] != 'exact']
+        R = F.load_retail(f'{LNX}/{retail}', [f'{MAPS}/{m}'], targets=True)
+        T = R['T']
+        objpath = collections.defaultdict(list)            # the matcher's rows name objects by basename
+        for dp, dn, fn in os.walk(os.path.join(WORK, mod)):
+            for f in fn:
+                objpath[f].append(os.path.join(dp, f))
+        cache = {}
+
+        def fnof(obj, name):
+            for p in objpath[obj]:
+                if p not in cache:
+                    cache[p] = {f['name']: f for f in F.obj_functions(p, refs=True)}
+                if name in cache[p]:
+                    return cache[p][name]
+            return None
+
+        def passes(fn, addr):
+            rb = F.retail_bytes(R, addr, fn['size'])
+            return rb is not None and F.strict_exact(R, fn, addr, rb)
+
+        out = {}
+        for obj, name in drops:
+            fn = fnof(obj, name)
+            at = int(rows['on'][(obj, name)]['retail'], 16)
+            hits = [R['base'] + o for o in F.find_all(R['text'], fn['code'], fn['mask'], limit=4096)]
+            ok = [b for b in hits if b != at and passes(fn, b)]
+            swap = None
+            for b in ok:
+                for other in T['raw'].get(b, ()):
+                    o = next((g for (ob, nm), r in rows['off'].items() if nm == other
+                              for g in [fnof(ob, nm)] if g is not None), None)
+                    if o is not None and o['size'] == fn['size'] and passes(o, at):
+                        swap = (hex(b), other)
+            out[f'{obj}\t{name}'] = dict(at=hex(at), label=sorted(T['raw'].get(at, ())),
+                                         conf=T['conf'].get((at, T['sizes'].get(at))),
+                                         elsewhere=[(hex(b), sorted(T['raw'].get(b, ())),
+                                                     T['conf'].get((b, T['sizes'].get(b)))) for b in ok],
+                                         swap=swap)
+        json.dump(out, open(os.path.join(OUT, f'{mod}-mapcheck.json'), 'w'), indent=1)
+        n = collections.Counter('swap' if v['swap'] else 'elsewhere' if v['elsewhere'] else 'source'
+                                for v in out.values())
+        print(mod, len(drops), dict(n), flush=True)
 
 
 CXXFILT = '/opt/homebrew/opt/llvm/bin/llvm-cxxfilt'
@@ -285,17 +361,62 @@ def demangle(names):
 
 
 def _lowrows(mods, src):
-    """Drops seen only when map names below the high tier count (the -low runs): not counted, worth a look."""
+    """Target drops seen only when map names below the high tier count (the -low runs): not counted, worth a look."""
     out = collections.defaultdict(list)
     for mod in mods:
         p = os.path.join(OUT, f'{mod}-low.json')
         if not os.path.exists(p):
             continue
-        on = {(r['obj'], r['name']): r for r in json.load(open(os.path.join(OUT, f'{mod}-on.json')))}
+        tgt = {(r['obj'], r['name']): r for r in json.load(open(os.path.join(OUT, f'{mod}-tgt.json')))}
         for r in json.load(open(p)):
-            if r['cls'] == 'wrong_target' and on[(r['obj'], r['name'])]['status'] == 'exact':
+            if r['cls'] == 'wrong_target' and tgt[(r['obj'], r['name'])]['status'] == 'exact':
                 path, lane, _ = src.get((mod, r['obj']), ('?', 'unowned', '?'))
                 out[lane].append((mod, path, r))
+    return out
+
+
+def _verdicts(mods):
+    """(mod, obj, name) -> map-check verdict for the drops in mapped modules (strict.py mapcheck)."""
+    out = {}
+    for mod in mods:
+        p = os.path.join(OUT, f'{mod}-mapcheck.json')
+        if not MODULES[mod][2] or not os.path.exists(p):
+            continue
+        for k, v in json.load(open(p)).items():
+            obj, name = k.split('\t')
+            if v['swap'] and len(v['elsewhere']) <= 2:
+                out[(mod, obj, name)] = ('map', f"swapped with `{v['swap'][1]}` at {v['swap'][0]}")
+            elif 1 <= len(v['elsewhere']) <= 2:
+                out[(mod, obj, name)] = ('map', 'passes every check at ' + ', '.join(
+                    f"{a} ({' = '.join(l) or 'unnamed'})" for a, l, c in v['elsewhere']))
+            elif v['elsewhere']:
+                out[(mod, obj, name)] = ('source', f"source (passes at {len(v['elsewhere'])} other addresses only "
+                                                   f"because their call targets can't be decided)")
+            else:
+                out[(mod, obj, name)] = ('source', 'source')
+    return out
+
+
+def _fixed():
+    """hand.tsv rows this lane added from mapcheck: [(module, address, name, evidence)]."""
+    out = []
+    for line in open(os.path.join(HERE, 'corrections', 'hand.tsv')):
+        f = line.rstrip('\n').split('\t')
+        if len(f) == 4 and f[3].startswith('strict.py mapcheck'):
+            out.append((f[0], f[1], f[2], f[3].split(': ', 1)[1]))
+    return out
+
+
+def _prefix_counts():
+    """{module: (exact with both checks before the map fixes, after)} for modules rerun after fixing maps."""
+    out = {}
+    pre = os.path.join(OUT, 'pre-fix')
+    for mod in MODULES:
+        p = os.path.join(pre, f'{mod}-on.json')
+        if os.path.exists(p):
+            before = sum(r['status'] == 'exact' for r in json.load(open(p)))
+            after = sum(r['status'] == 'exact' for r in json.load(open(os.path.join(OUT, f'{mod}-on.json'))))
+            out[mod] = (before, after)
     return out
 
 
@@ -306,12 +427,17 @@ def write(mods, path):
         mod, pd, o, p, lane, got, objpath = line.rstrip('\n').split('\t')
         src[(mod, o)] = (p, lane, got)
     low = _lowrows(mods, src)
-    names = [r['name'] for v in list(by_lane.values()) + list(low.values()) for _, _, r in v]
-    for v in list(by_lane.values()) + list(low.values()):
+    verdict = _verdicts(mods)
+    groups = list(by_lane.values()) + list(lit_lane.values()) + list(low.values())
+    names = [r['name'] for v in groups for _, _, r in v]
+    for v in groups:
         for _, _, r in v:
             for t in r['targets']:
-                for x in (t['ours'], t['retail']):
-                    names += [y.split('+')[0].split('@')[0] for y in x.split(' = ')]
+                if t['kind'] != 'literal':
+                    for x in (t['ours'], t['retail']):
+                        names += [y.split('+')[0].split('@')[0] for y in x.split(' = ')]
+    fixed = _fixed()
+    names += [n for _, _, n, _ in fixed if n != '-']
     dm = demangle(names)
 
     def d(x):
@@ -319,61 +445,106 @@ def write(mods, path):
                           + (('+' + y.split('+', 1)[1]) if '+' in y else '') + ('@' + y.split('@', 1)[1] if '@' in y else '')
                           for y in x.split(' = '))
 
-    def rows(v):
+    def cell(t):
+        if t['kind'] == 'literal':
+            return f"`{t['ours']}` → `{t['retail']}`".replace('|', '\\|')
+        return f"{KIND[t['kind']]}: `{d(t['ours'])}` → `{d(t['retail'])}` ({t['basis']})"
+
+    def rows(v, check=True):
         seen = collections.OrderedDict()
         for mod, p, r in v:
             k = (p, r['name'])
             seen.setdefault(k, [[], r])[0].append(mod)
         out = []
         for (p, name), (ms, r) in sorted(seen.items()):
-            ts = '<br>'.join(f"{KIND[t['kind']]}: `{d(t['ours'])}` → `{d(t['retail'])}` ({t['basis']})"
-                             for t in r['targets'][:4]) + ('<br>…' if len(r['targets']) > 4 else '')
-            out.append(f"| {', '.join(sorted(set(ms)))} | `{p}` | `{dm.get(name, name)}` | {ts} |")
+            ts = '<br>'.join(cell(t) for t in r['targets'][:4]) + ('<br>…' if len(r['targets']) > 4 else '')
+            row = f"| {', '.join(sorted(set(ms)))} | `{p}` | `{dm.get(name, name)}` | {ts} |"
+            if check:
+                vs = sorted({verdict[(m, r['obj'], name)] for m in ms if (m, r['obj'], name) in verdict})
+                row += ' ' + ('<br>'.join(('**map label?** ' if k == 'map' else '') + t for k, t in vs)
+                              if vs else 'symtab') + ' |'
+            out.append(row)
         return out
 
-    L = ['# Functions the target check removes from exact', '',
-         'Generated by `bms-symbols-r3:devtools/bytematch/bms/symbols-r3/strict.py` (`stage`, `run`, `write`). Each '
-         "object is the owning lane's newest build of the file (the project's builder, then integration 3, fill gaps; "
-         'per-object source in `symbols-r3-scratch/strict/SOURCES.tsv`), staged 2026-11-19 06:00-06:40. '
-         'Retail: `server_srv`/`engine_srv` by their `.symtab`; stripped modules through the `.r3b` maps '
-         '(`.r3` where no `.r3b` exists), with a map name counted only at the high tier (>= 0.9).', '',
-         'Each row: what ours calls or reads (the wrong target) → what retail calls or reads there (the expected '
-         'target), and the evidence for the retail name (`symtab`, `plt`, `got` = GOT slot relocation, `offset` = '
-         'same symbol at another offset, `map:<confidence>`). The masked bytes of every function listed are '
-         'identical to retail; only the target differs. Rows are per function, with the modules it appears in '
-         '(static libraries are linked into several).', '',
+    def nmap(lane, store):
+        return len({(p, r['name']) for m, p, r in store.get(lane, [])
+                    if verdict.get((m, r['obj'], r['name']), ('',))[0] == 'map'})
+
+    L = ['# Functions the strict metric removes from exact (target and literal checks)', '',
+         'Generated by `bms-symbols-r3:devtools/bytematch/bms/symbols-r3/strict.py` (`stage`, `run`, `mapcheck`, '
+         "`write`). Each object is the owning lane's newest build of the file (the project's builder, then "
+         'integration 3, fill gaps; per-object source in `symbols-r3-scratch/strict/SOURCES.tsv`), staged '
+         '2026-11-19 06:18. Static libraries come from builds of the module\'s own configuration (`obj_*_srv` only '
+         'for the `_srv` modules; the 06:00 list had taken `_srv` tier objects for every module). Retail: '
+         '`server_srv`/`engine_srv` by their `.symtab`; stripped modules through the `.r3b` maps (`.r3` where no '
+         '`.r3b` exists), with a map name counted as a call target only at the high tier (>= 0.9).', '',
+         '- **Target drops**: the masked bytes equal retail\'s, but a call, jump, GOTOFF or GOT-slot field points '
+         'at another symbol (or offset). Each row: what ours calls or reads → what retail calls or reads there, '
+         'with the evidence for the retail name (`symtab`, `plt`, `got` = GOT slot relocation, `offset` = same '
+         'symbol at another offset, `map:<confidence>`).',
+         '- **Literal drops**: masked bytes and targets equal, but a string literal or constant (`.LC` pools: '
+         'strings, float/double/SSE constants) it reads differs. Each row: ours → retail; strings quoted, '
+         'constants as values.',
+         '- **Map check** (last column, stripped modules): `strict.py mapcheck` searches retail for other '
+         'addresses where our function passes every check. `source` means nowhere else, so the source differs. '
+         '**map label?** means it passes at one or two other addresses (or swaps with another label), so the map '
+         'is the suspect. `symtab`: retail names it in `.symtab`, no map involved.',
+         '- Rows are per function, with the modules it appears in (static libraries are linked into several).', '',
          '## Summary', '',
-         '| module | named | exact without the check | exact with the check | dropped | would also drop with `--check-literals` |',
-         '|---|---|---|---|---|---|']
-    for mod, named, off, on, n, lit in summary:
-        L.append(f'| {mod} | {named} | {off} | {on} | {n} | {lit} |')
-    L += ['', '| lane | functions dropped (distinct) | not counted: low-confidence map name | would also drop with `--check-literals` |',
-          '|---|---|---|---|']
-    lanes = sorted(set(by_lane) | set(low), key=lambda l: (-len(by_lane.get(l, [])), l))
+         '| module | named | exact, no checks | exact, target check | exact, both (metric) | target drops | literal drops |',
+         '|---|---|---|---|---|---|---|']
+    for mod, named, off, tgt, on, n, lit in summary:
+        L.append(f'| {mod} | {named} | {off} | {tgt} | {on} | {n} | {lit} |')
+    lanes = sorted(set(by_lane) | set(lit_lane) | set(low),
+                   key=lambda l: (-len(by_lane.get(l, [])) - len(lit_lane.get(l, [])), l))
+    L += ['', '| lane | target drops | literal drops | of these, map label suspects | not counted: low-confidence map name |',
+          '|---|---|---|---|---|']
     for lane in lanes:
         n = len({(p, r['name']) for _, p, r in by_lane.get(lane, [])})
+        nl = len({(p, r['name']) for _, p, r in lit_lane.get(lane, [])})
         m = len({(p, r['name']) for _, p, r in low.get(lane, [])})
-        L.append(f'| {lane} | {n} | {m} | {lit_lane.get(lane, 0)} |')
+        L.append(f'| {lane} | {n} | {nl} | {nmap(lane, by_lane) + nmap(lane, lit_lane)} | {m} |')
+    pre = _prefix_counts()
+    if fixed:
+        L += ['', '## Map label errors the checks found (fixed in the `.r3b` maps)', '',
+              'Found by `mapcheck`: our function passes every check at the new address and not at the old label '
+              '(a string, constant or call target tells the byte-identical copies apart). Added to '
+              '`symbols-r3/corrections/hand.tsv` and rebuilt with `R3_TAG=r3b r3post.py client GameUI2`; thunks '
+              'follow their targets. GameUI2 had no `.r3b` before; it is now `.r3` plus these rows. '
+              'Effect on the staged objects (exact under the metric, old map → fixed map): '
+              + ', '.join(f'{m} {a} → {b}' for m, (a, b) in sorted(pre.items())) + '.', '',
+              '| module | address | name now | evidence |', '|---|---|---|---|']
+        for mod, a, n, ev in fixed:
+            L.append(f"| {mod} | {a} | {'`' + dm.get(n, n) + '`' if n != '-' else '(no name of ours)'} | {ev} |")
     L += ['', '## Notes', '',
-          '- `symtab`, `plt`, `got` and `offset` rows are certain: retail names the target itself. `map:` rows in '
-          'stripped modules rest on the map label of the target (high tier: 97% precision) and of the caller.',
-          '- Rows that look like map label errors rather than source differences (symbols lane to check): '
-          "`CMaterialProxyRenderColor`'s D1/D2 call `operator delete` in retail, so the map's D1/D2 there are "
-          'really the deleting destructor; `CClientTools::GetClassname`/`GetModelName` each call what the map '
-          'names the other one (likely a swapped pair); `vgui::ListViewItem::GetKBMap` '
-          '(`FindOrAddPanelKeyBindingMap` vs `FindOrAddPanelMessageMap`); GameUI2 `CVTFTexture` D0 (GameUI2 is '
-          'mapped from whole archives).',
+          '- `symtab`, `plt`, `got` and `offset` target rows are certain: retail names the target itself. `map:` '
+          'rows in stripped modules rest on the map label of the target (high tier: 97% precision) and of the caller.',
+          '- Literal rows are certain for the function at that address; in stripped modules the map check says '
+          'whether the address is really that function.',
           '- Server `__tcf_0` rows (props, triggers, baseviewmodel_shared): no retail atexit helper of any number '
           'matches with the right targets, so the file\'s set of statics with destructors differs from retail\'s.',
-          '- Not in the list: BlackMesaUI (Qt project, no objects), and 4 TUs no lane has built (client '
+          '- `__FILE__`-style path literals (`../../`) are real differences in how the file was named on the '
+          'compile line or in the source.',
+          '- One unresolved label: client 0x3eca30 (`CMaterialProxyRenderColor` D1/D2, map 0.80) calls '
+          '`operator delete`, so it is a deleting destructor; it sits between `CProxyMaterialCountdown`\'s factory '
+          'and `Init`, so probably that class\'s D0. Tiny destructors match at hundreds of addresses, so mapcheck '
+          'can\'t place ours; bms-ccl-world-a-r2 should check before changing the source.',
+          '- Round-3 `cref-exact` pairs byte-identical copies by masked bytes only, so it can mislabel copies '
+          'that differ only in a string (message maps, `ClientClassInit`s); two of the fixes above override such '
+          'names. The next map rerun should break those ties by literals.',
+          '- Not in the list: BlackMesaUI (Qt project, no objects), and the TUs no lane has built (client '
           '`newpostprocess`, `newrenderer`; GameUI/GameUI2 `common/crypto.cpp`).']
     for lane in lanes:
-        L += ['', f'## {lane}', '']
+        L += ['', f'## {lane}']
         if by_lane.get(lane):
-            L += ['| module | file | function | wrong → expected target |', '|---|---|---|---|'] + rows(by_lane[lane])
+            L += ['', '### Target drops', '', '| module | file | function | wrong → expected target | map check |',
+                  '|---|---|---|---|---|'] + rows(by_lane[lane])
+        if lit_lane.get(lane):
+            L += ['', '### Literal drops', '', '| module | file | function | ours → retail | map check |',
+                  '|---|---|---|---|---|'] + rows(lit_lane[lane])
         if low.get(lane):
             L += ['', 'Not counted (the retail name is a map name below 0.9, so check it before changing source):', '',
-                  '| module | file | function | ours → retail (map) |', '|---|---|---|---|'] + rows(low[lane])
+                  '| module | file | function | ours → retail (map) |', '|---|---|---|---|'] + rows(low[lane], False)
     open(path, 'w').write('\n'.join(L) + '\n')
     print(path)
 
@@ -384,11 +555,14 @@ if __name__ == '__main__':
         stage(mods)
     elif cmd == 'run':
         run(mods)
+    elif cmd == 'mapcheck':
+        mapcheck(mods)
     elif cmd == 'write':
         write(list(MODULES), '/Volumes/Storage/sco/bms-survey/strict-target-misses.md')
     elif cmd == 'report':
         s, b, l = report(mods)
         for row in s:
-            print('%-15s named %6d exact unchecked %6d checked %6d drops %4d literal-only %4d' % row)
-        for lane, v in sorted(b.items(), key=lambda x: -len(x[1])):
-            print(lane, len(v), 'literal-only:', l.get(lane, 0))
+            print('%-15s named %6d exact: no checks %6d targets %6d targets+literals %6d '
+                  'target drops %4d literal drops %4d' % row)
+        for lane in sorted(set(b) | set(l), key=lambda x: -len(b.get(x, []))):
+            print(lane, 'targets', len(b.get(lane, [])), 'literals', len(l.get(lane, [])))
