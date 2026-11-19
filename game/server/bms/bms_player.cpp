@@ -1770,17 +1770,19 @@ bool CBlackMesaPlayer::EquipLongJump( bool bSilent )
 //-----------------------------------------------------------------------------
 bool CBlackMesaPlayer::RemoveLongJump(  )
 {
-	if ( !m_JumpData.m_bHasJumpModule )
-		return false;
-
-	m_JumpData.m_bHasJumpModule = false;
-
-	if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+	if ( m_JumpData.m_bHasJumpModule )
 	{
-		SetBodygroup( FindBodygroupByName( "longjump" ), 0 );
+		m_JumpData.m_bHasJumpModule = false;
+
+		if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+		{
+			SetBodygroup( FindBodygroupByName( "longjump" ), 0 );
+		}
+
+		return true;
 	}
 
-	return true;
+	return false;
 }
 
 //-----------------------------------------------------------------------------
@@ -4328,7 +4330,9 @@ void CBlackMesaPlayer::Event_Killed( const CTakeDamageInfo &info )
 			CWeapon_Frag *pFrag = dynamic_cast< CWeapon_Frag * >( pWeapon );
 			if ( pFrag )
 			{
-				CBlackMesaBaseDetonator *pGrenade = CBlackMesaBaseDetonator::Create( DETENATOR_FRAG, Vector( 0, 0, 0 ), Vector( 0, 0, 0 ), this, NULL, CBlackMesaBaseDetonator::DETONATOR_THROW_ORIGIN_DEFAULT );
+				Vector vecVelocity( 0, 0, 0 );
+				Vector vecAngVelocity( 0, 0, 0 );
+				CBlackMesaBaseDetonator *pGrenade = CBlackMesaBaseDetonator::Create( DETENATOR_FRAG, vecVelocity, vecAngVelocity, this, NULL, CBlackMesaBaseDetonator::DETONATOR_THROW_ORIGIN_DEFAULT );
 				if ( pGrenade )
 				{
 					pFrag->m_flFuseTime = Max( pFrag->GetFuseTime() - ( gpGlobals->curtime - pFrag->m_flPrimeTime ), 0.0f );
@@ -4344,13 +4348,16 @@ void CBlackMesaPlayer::Event_Killed( const CTakeDamageInfo &info )
 
 	BaseClass::Event_Killed( info );
 
-	if ( !g_pGameRules->IsMultiplayer() )
+	if ( g_pGameRules->IsMultiplayer() )
+	{
+		if ( BlackMesaMPGameRules()->ShouldCanistersDropOnDeath() )
+		{
+			CreateAmmoBox();
+		}
+	}
+	else
 	{
 		RemoveAllItems( true );
-	}
-	else if ( BlackMesaMPGameRules()->ShouldCanistersDropOnDeath() )
-	{
-		CreateAmmoBox();
 	}
 
 	StateTransition( STATE_DYING );
