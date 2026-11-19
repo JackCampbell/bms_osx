@@ -57,109 +57,114 @@ void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 			(info.m_nBlendModulateTexture != -1) &&
 			(params[info.m_nBlendModulateTexture]->IsTexture() );
 
+		bool hasNormalMapAlphaEnvmapMask = !pContextData->m_bForceMinimal && IS_FLAG_SET( MATERIAL_VAR_NORMALMAPALPHAENVMAPMASK );
+
 		pContextData->m_bFullyOpaque = bFullyOpaque;
 		pContextData->m_bFullyOpaqueWithoutAlphaTest = bFullyOpaqueWithoutAlphaTest;
 
-		bool hasNormalMapAlphaEnvmapMask = !pContextData->m_bForceMinimal && IS_FLAG_SET( MATERIAL_VAR_NORMALMAPALPHAENVMAPMASK );
 		bool bHasHeightMap = !pContextData->m_bForceMinimal && ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture();
 
-		bool bSeamlessMapping = ( ( info.m_nSeamlessMappingScale != -1 ) && 
-								  ( params[info.m_nSeamlessMappingScale]->GetFloatValue() != 0.0 ) );
-		int nSpecMode = 0;
-		if ( !pContextData->m_bForceMinimal )
+		if ( bNeedRegenStaticCmds || pShaderShadow )
 		{
-			nSpecMode = GetIntParam( info.m_nSpecMapMode, params );
-		}
-		bool bHasSpecMap = !hasSelfIllum && nSpecMode && IsTextureSet( info.m_nSpecMapTexture, params );
-
-		if ( bNeedRegenStaticCmds )
-		{
-			pContextData->ResetStaticCmds();
-			CCommandBufferBuilder< CFixedCommandStorageBuffer< 5000 > > staticCmdsBuf;
-
-			if( !hasBaseTexture )
+			bool bSeamlessMapping = ( ( info.m_nSeamlessMappingScale != -1 ) && 
+									  ( params[info.m_nSeamlessMappingScale]->GetFloatValue() != 0.0 ) );
+			int nSpecMode = 0;
+			if ( !pContextData->m_bForceMinimal )
 			{
-				staticCmdsBuf.BindStandardTexture( SHADER_SAMPLER0, TEXTURE_WHITE );
+				nSpecMode = GetIntParam( info.m_nSpecMapMode, params );
 			}
+			bool bHasSpecMap = !hasSelfIllum && nSpecMode && ( info.m_nSpecMapTexture != -1 ) && params[info.m_nSpecMapTexture]->IsTexture();
 
-			staticCmdsBuf.SetPixelShaderConstant4( 8, 1.0f, 1.0f, 1.0f, bSeamlessMapping ? 1.0f : 0.0f );
-			staticCmdsBuf.SetPixelShaderConstant4( 9, ( int )hasBump2, 1.0f, 1.0f, 1.0f );
-
-			int nDetailBlendMode = DETAIL_BLEND_MODE_NONE;
-			if ( hasDetailTexture )
+			if ( bNeedRegenStaticCmds )
 			{
-				nDetailBlendMode = GetIntParam( info.m_nDetailTextureCombineMode, params );
-				ITexture *pDetailTexture = params[info.m_nDetail]->GetTextureValue();
-				if ( pDetailTexture->GetFlags() & TEXTUREFLAGS_SSBUMP )
+				pContextData->ResetStaticCmds();
+				CCommandBufferBuilder< CFixedCommandStorageBuffer< 5000 > > staticCmdsBuf;
+
+				if( !hasBaseTexture )
 				{
-					if ( hasBump )
-						nDetailBlendMode = 10;					// ssbump
-					else
-						nDetailBlendMode = 11;					// ssbump_nobump
+					staticCmdsBuf.BindStandardTexture( SHADER_SAMPLER0, TEXTURE_WHITE );
 				}
+
+				staticCmdsBuf.SetPixelShaderConstant4( 8, 1.0f, 1.0f, 1.0f, bSeamlessMapping ? 1.0f : 0.0f );
+				staticCmdsBuf.SetPixelShaderConstant4( 9, ( int )hasBump2, 1.0f, 1.0f, 1.0f );
+
+				int nDetailBlendMode = DETAIL_BLEND_MODE_NONE;
+				if ( hasDetailTexture )
+				{
+					nDetailBlendMode = GetIntParam( info.m_nDetailTextureCombineMode, params );
+					ITexture *pDetailTexture = params[info.m_nDetail]->GetTextureValue();
+					if ( pDetailTexture->GetFlags() & TEXTUREFLAGS_SSBUMP )
+					{
+						if ( hasBump )
+							nDetailBlendMode = 10;					// ssbump
+						else
+							nDetailBlendMode = 11;					// ssbump_nobump
+					}
+				}
+				ClampDetailBlendModeAndWarn( nDetailBlendMode, 0, 12 );
+
+				int nNoDetail = ( nDetailBlendMode == DETAIL_BLEND_MODE_NONE );
+				float flNoDetail = nNoDetail;
+				float flBaseAlphaEnvmapMask = ( !pContextData->m_bForceMinimal && IS_FLAG_SET( MATERIAL_VAR_BASEALPHAENVMAPMASK ) ) ? 1.0f : 0.0f;
+				float flBumpMode = hasSSBump ? 2 : hasBump;
+				staticCmdsBuf.SetPixelShaderConstant4( 11, flNoDetail, flBaseAlphaEnvmapMask, flBumpMode, ( int )( bHasBlendModulateTexture && hasBaseTexture2 ) );
+
+				float vSpecularColor[3] = { 0.0f, 0.0f, 0.0f };
+				if ( info.m_nSpecularColor != -1 )
+				{
+					params[info.m_nSpecularColor]->GetVecValue( vSpecularColor, 3 );
+				}
+				staticCmdsBuf.SetPixelShaderConstant4( 67, vSpecularColor[0], vSpecularColor[1], vSpecularColor[2],
+					GetFloatParam( info.m_nSpecularGloss, params, 0.0f ) );
+
+				staticCmdsBuf.StoreEyePosInPixelShaderConstant( 10 );
+				staticCmdsBuf.End();
+				// now, copy buf
+				pContextData->m_pStaticCmds = new uint8[staticCmdsBuf.Size()];
+				memcpy( pContextData->m_pStaticCmds, staticCmdsBuf.Base(), staticCmdsBuf.Size() );
 			}
-			ClampDetailBlendModeAndWarn( nDetailBlendMode, 0, 12 );
 
-			float flNoDetail = ( nDetailBlendMode == DETAIL_BLEND_MODE_NONE );
-			float flBaseAlphaEnvmapMask = ( !pContextData->m_bForceMinimal && IS_FLAG_SET( MATERIAL_VAR_BASEALPHAENVMAPMASK ) ) ? 1.0f : 0.0f;
-			float flBumpMode = hasSSBump ? 2 : hasBump;
-			staticCmdsBuf.SetPixelShaderConstant4( 11, flNoDetail, flBaseAlphaEnvmapMask, flBumpMode, ( int )( bHasBlendModulateTexture && hasBaseTexture2 ) );
-
-			float vSpecularColor[3] = { 0.0f, 0.0f, 0.0f };
-			if ( info.m_nSpecularColor != -1 )
+			if ( pShaderShadow )
 			{
-				params[info.m_nSpecularColor]->GetVecValue( vSpecularColor, 3 );
+				pShaderShadow->EnableTexture( SHADER_SAMPLER0, true );
+				pShaderShadow->EnableSRGBRead( SHADER_SAMPLER0, true );
+
+				if ( bHasBlendModulateTexture )
+				{
+					pShaderShadow->EnableTexture( SHADER_SAMPLER1, true );
+					pShaderShadow->EnableSRGBRead( SHADER_SAMPLER1, false );
+				}
+
+				pShaderShadow->EnableTexture( SHADER_SAMPLER2, true );
+
+				if ( bHasHeightMap )
+				{
+					pShaderShadow->EnableTexture( SHADER_SAMPLER9, true );
+				}
+
+				pShaderShadow->EnableTexture( SHADER_SAMPLER3, true );
+
+				if ( bHasSpecMap )
+				{
+					pShaderShadow->EnableTexture( SHADER_SAMPLER14, true );
+					pShaderShadow->EnableSRGBRead( SHADER_SAMPLER14, false );
+				}
+
+				int pTexCoordDim[16] = { 2 };
+				pShaderShadow->VertexShaderVertexFormat( VERTEX_POSITION | VERTEX_NORMAL | VERTEX_COLOR | VERTEX_TANGENT_SPACE, 1, pTexCoordDim, 0 );
+
+				DECLARE_STATIC_VERTEX_SHADER( gbbrush_gbuffer_vs30 );
+				SET_STATIC_VERTEX_SHADER( gbbrush_gbuffer_vs30 );
+
+				DECLARE_STATIC_PIXEL_SHADER( gbbrush_gbuffer_ps30_togl );
+				SET_STATIC_PIXEL_SHADER_COMBO( NEW_SPECMAP, bHasSpecMap ? nSpecMode : 0 );
+				SET_STATIC_PIXEL_SHADER_COMBO( ALPHACLIP, bIsAlphaTested );
+				SET_STATIC_PIXEL_SHADER( gbbrush_gbuffer_ps30_togl );
+
+				pShaderShadow->EnableAlphaWrites( false );
+				pShaderShadow->EnableSRGBWrite( false );
+				pShaderShadow->EnableColorWrites( true );
 			}
-			staticCmdsBuf.SetPixelShaderConstant4( 67, vSpecularColor[0], vSpecularColor[1], vSpecularColor[2],
-				GetFloatParam( info.m_nSpecularGloss, params, 0.0f ) );
-
-			staticCmdsBuf.StoreEyePosInPixelShaderConstant( 10 );
-			staticCmdsBuf.End();
-			// now, copy buf
-			pContextData->m_pStaticCmds = new uint8[staticCmdsBuf.Size()];
-			memcpy( pContextData->m_pStaticCmds, staticCmdsBuf.Base(), staticCmdsBuf.Size() );
-		}
-
-		if ( pShaderShadow )
-		{
-			pShaderShadow->EnableTexture( SHADER_SAMPLER0, true );
-			pShaderShadow->EnableSRGBRead( SHADER_SAMPLER0, true );
-
-			if ( bHasBlendModulateTexture )
-			{
-				pShaderShadow->EnableTexture( SHADER_SAMPLER1, true );
-				pShaderShadow->EnableSRGBRead( SHADER_SAMPLER1, false );
-			}
-
-			pShaderShadow->EnableTexture( SHADER_SAMPLER2, true );
-
-			if ( bHasHeightMap )
-			{
-				pShaderShadow->EnableTexture( SHADER_SAMPLER9, true );
-			}
-
-			pShaderShadow->EnableTexture( SHADER_SAMPLER3, true );
-
-			if ( bHasSpecMap )
-			{
-				pShaderShadow->EnableTexture( SHADER_SAMPLER14, true );
-				pShaderShadow->EnableSRGBRead( SHADER_SAMPLER14, false );
-			}
-
-			int pTexCoordDim[16] = { 2 };
-			pShaderShadow->VertexShaderVertexFormat( VERTEX_POSITION | VERTEX_NORMAL | VERTEX_COLOR | VERTEX_TANGENT_SPACE, 1, pTexCoordDim, 0 );
-
-			DECLARE_STATIC_VERTEX_SHADER( gbbrush_gbuffer_vs30 );
-			SET_STATIC_VERTEX_SHADER( gbbrush_gbuffer_vs30 );
-
-			DECLARE_STATIC_PIXEL_SHADER( gbbrush_gbuffer_ps30_togl );
-			SET_STATIC_PIXEL_SHADER_COMBO( NEW_SPECMAP, bHasSpecMap ? nSpecMode : 0 );
-			SET_STATIC_PIXEL_SHADER_COMBO( ALPHACLIP, bIsAlphaTested );
-			SET_STATIC_PIXEL_SHADER( gbbrush_gbuffer_ps30_togl );
-
-			pShaderShadow->EnableAlphaWrites( false );
-			pShaderShadow->EnableSRGBWrite( false );
-			pShaderShadow->EnableColorWrites( true );
 		}
 
 		if ( pShaderAPI && pContextData->m_bMaterialVarsChanged )
@@ -186,6 +191,7 @@ void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 
 			bool bSeamlessMapping = ( ( info.m_nSeamlessMappingScale != -1 ) && 
 									  ( params[info.m_nSeamlessMappingScale]->GetFloatValue() != 0.0 ) );
+			float flSeamlessMapping = bSeamlessMapping ? 1.0f : 0.0f;
 			pContextData->m_SemiStaticCmdsOut.SetVertexShaderTextureTransform( VERTEX_SHADER_SHADER_SPECIFIC_CONST_0, info.m_nBaseTextureTransform );
 			pContextData->m_SemiStaticCmdsOut.SetVertexShaderTextureTransform( VERTEX_SHADER_SHADER_SPECIFIC_CONST_2, info.m_nBumpTransform );
 
@@ -195,7 +201,7 @@ void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 				flVertexColor = ( hasBump2 || hasBaseTexture2 ) ? 2.0f : 1.0f;
 			}
 			pContextData->m_SemiStaticCmdsOut.SetVertexShaderConstant4( VERTEX_SHADER_SHADER_SPECIFIC_CONST_4,
-				bSeamlessMapping ? 1.0f : 0.0f, params[info.m_nSeamlessMappingScale]->GetFloatValue(), ( int )pContextData->m_bVertexShaderFastPath, flVertexColor );
+				flSeamlessMapping, params[info.m_nSeamlessMappingScale]->GetFloatValue(), ( int )pContextData->m_bVertexShaderFastPath, flVertexColor );
 
 			// set up shader modulation color
 			float color[4] = { 1.0, 1.0, 1.0, 1.0 };
@@ -1005,11 +1011,4 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 		//Fix it now by converting depth to dest alpha for any pixels that just wrote.
 		pShader->DrawEqualDepthToDestAlpha();
 	}
-}
-
-// Retail has this in lightmappedgeneric_dx9_helper.cpp (0xbe6d0); kept out of line here until it is written.
-void DrawLightmappedGeneric_DX9_New( CBaseVSShader *pShader, IMaterialVar** params, bool hasFlashlight,
-									 IShaderDynamicAPI *pShaderAPI, IShaderShadow* pShaderShadow,
-									 LightmappedGeneric_DX9_Vars_t &info, CBasePerMaterialContextData **pContextDataPtr )
-{
 }
