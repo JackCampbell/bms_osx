@@ -873,7 +873,7 @@ int CBasePlayer::TakeHealth( float flHealth, int bitsDamageType )
 		m_bitsDamageType &= ~( bitsDamageType & ~bitsDmgTimeBased );
 	}
 
-	if ( GetMaxHealth() > m_iHealth )
+	if ( GetHealth() < GetMaxHealth() )
 	{
 		CSingleUserRecipientFilter user( this );
 		user.MakeReliable();
@@ -1760,7 +1760,7 @@ void CBasePlayer::Event_Dying( const CTakeDamageInfo& info )
 {
 	// NOT GIBBED, RUN THIS CODE
 
-	DeathSound( info );
+
 
 	// The dead body rolls out of the vehicle.
 	if ( IsInAVehicle() )
@@ -3702,13 +3702,22 @@ void CBasePlayer::PlayerRunCommand(CUserCmd *ucmd, IMoveHelper *moveHelper)
 		ucmd->impulse = 0;
 		VectorCopy ( pl.v_angle, ucmd->viewangles );
 	}
-	else
+	else if ( m_bDuckEnabled )
 	{
+		bool bToggleDuck = V_atoi( engine->GetClientConVarValue( entindex(), "cl_toggle_duck" ) ) != 0;
+		bool bDuckPressed = false;
+		if ( bToggleDuck )
+		{
+			bool bDuck = ( ucmd->buttons & IN_DUCK ) != 0;
+			bDuckPressed = bDuck && !m_Local.m_bDuckButtonHeld;
+			m_Local.m_bDuckButtonHeld = bDuck;
+		}
+
 		// Force a duck if we're toggled
 		if ( GetToggledDuckState() )
 		{
 			// If this is set, we've altered our menu options and need to debounce the duck
-			if ( xc_crouch_debounce.GetBool() )
+			if ( bDuckPressed || xc_crouch_debounce.GetBool() )
 			{
 				ToggleDuck();
 				
@@ -3719,7 +3728,21 @@ void CBasePlayer::PlayerRunCommand(CUserCmd *ucmd, IMoveHelper *moveHelper)
 			{
 				ucmd->buttons |= IN_DUCK;
 			}
+
+			if ( GetToggledDuckState() && !bToggleDuck )
+			{
+				m_bDuckToggled = false;
+			}
 		}
+		else if ( bDuckPressed )
+		{
+			m_bDuckToggled = true;
+		}
+	}
+	else
+	{
+		ucmd->buttons &= ~IN_DUCK;
+		m_bDuckToggled = false;
 	}
 	
 	PlayerMove()->RunCommand(this, ucmd, moveHelper);
@@ -3974,7 +3997,7 @@ void CBasePlayer::CheckTimeBasedDamage()
 		return;
 
 	// only check for time based damage approx. every 2 seconds
-	if ( abs( gpGlobals->curtime - m_tbdPrev ) < 2.0 )
+	if ( fabs( gpGlobals->curtime - m_tbdPrev ) < 2.0 )
 		return;
 	
 	m_tbdPrev = gpGlobals->curtime;
