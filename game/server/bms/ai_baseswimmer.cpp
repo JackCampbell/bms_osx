@@ -2,60 +2,209 @@
 
 #include "cbase.h"
 #include "ai_baseswimmer.h"
+#include "ai_navigator.h"
+#include "ai_route.h"
+#include "ai_memory.h"
+#include "ai_moveprobe.h"
+#include "te_effect_dispatch.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-
-
-void CAI_BaseSwimmer::Spawn()
+bool CAI_BaseSwimmer::IsValidEnemy( CBaseEntity *pEnemy )
 {
-	BaseClass::Spawn();
+	if ( pEnemy && pEnemy->GetMoveType() == MOVETYPE_FLY )
+		return false;
+
+	return BaseClass::IsValidEnemy( pEnemy );
 }
 
-bool CAI_BaseSwimmer::FVisible( CBaseEntity* a0, int a1, CBaseEntity** a2 )
+bool CAI_BaseSwimmer::CanBeAnEnemyOf( CBaseEntity *pEnemy )
 {
-	return BaseClass::FVisible( a0, a1, a2 );
+	if ( pEnemy && pEnemy->GetMoveType() == MOVETYPE_FLY )
+		return false;
+
+	return BaseClass::CanBeAnEnemyOf( pEnemy );
 }
 
-bool CAI_BaseSwimmer::IsValidEnemy( CBaseEntity* a0 )
+void CAI_BaseSwimmer::GetAngleLimits( float &flPitch, float &flYaw, float &flRoll )
 {
-	return BaseClass::IsValidEnemy( a0 );
+	Vector vecForward, vecRight, vecUp;
+	GetVectors( &vecForward, &vecRight, &vecUp );
+
+	bool bNoYaw = ( m_vecIdealDirection.x == 0.0f && m_vecIdealDirection.y == 0.0f );
+
+	flPitch = RAD2DEG( -asin( GetAbsVelocity().z / GetSpeed() ) );
+	flPitch = clamp( flPitch, GetThetaPitchLimit().x, GetThetaPitchLimit().y );
+
+	flYaw = bNoYaw ? 0.0f : RAD2DEG( atan2( m_vecIdealDirection.y, m_vecIdealDirection.x ) );
+	flYaw = clamp( flYaw, GetThetaYawLimit().x, GetThetaYawLimit().y ) + GetYawOffset();
+
+	flRoll = RAD2DEG( asin( DotProduct( vecRight, m_vecIdealDirection ) ) );
+	flRoll = clamp( flRoll, GetThetaRollLimit().x, GetThetaRollLimit().y );
 }
 
-bool CAI_BaseSwimmer::CanBeAnEnemyOf( CBaseEntity* a0 )
+bool CAI_BaseSwimmer::FVisible( CBaseEntity *pEntity, int traceMask, CBaseEntity **ppBlocker )
 {
-	return BaseClass::CanBeAnEnemyOf( a0 );
+	if ( pEntity )
+	{
+		if ( pEntity->GetFlags() & FL_NOTARGET )
+			return false;
+
+		if ( GetEnemies()->HasEludedMe( pEntity ) )
+			return false;
+
+		if ( pEntity == GetEnemy() )
+		{
+			if ( GetWaterLevel() <= WL_Feet )
+				return false;
+		}
+		else if ( GetWaterLevel() != pEntity->GetWaterLevel() )
+		{
+			return false;
+		}
+	}
+
+	return BaseClass::FVisible( pEntity, traceMask, ppBlocker );
 }
 
-bool CAI_BaseSwimmer::OverrideMove( float a0 )
+bool CAI_BaseSwimmer::IsUnreachable( CBaseEntity *pEntity )
 {
-	return BaseClass::OverrideMove( a0 );
-}
+	if ( pEntity && pEntity->GetWaterLevel() == WL_NotInWater )
+	{
+		RememberUnreachable( pEntity );
+	}
 
-bool CAI_BaseSwimmer::IsUnreachable( CBaseEntity* a0 )
-{
-	return BaseClass::IsUnreachable( a0 );
-}
-
-void CAI_BaseSwimmer::ValidateGoalPosition( Vector& a0 )
-{
-	BaseClass::ValidateGoalPosition( a0 );
-}
-
-void CAI_BaseSwimmer::ApplyVelocity( Vector& a0 )
-{
-	BaseClass::ApplyVelocity( a0 );
-}
-
-void CAI_BaseSwimmer::GetAngleLimits( float& a0, float& a1, float& a2 )
-{
-	BaseClass::GetAngleLimits( a0, a1, a2 );
+	return BaseClass::IsUnreachable( pEntity );
 }
 
 void CAI_BaseSwimmer::CheckWaterSplash()
 {
-	;
+	if ( m_iLastWaterLevel != GetWaterLevel() )
+	{
+		float flWaterZ = UTIL_FindWaterSurface( GetAbsOrigin(), GetAbsOrigin().z, GetAbsOrigin().z + NAI_Hull::Maxs( GetHullType() ).z );
+
+		CEffectData	data;
+		data.m_vOrigin = GetAbsOrigin();
+		data.m_vOrigin.z = flWaterZ;
+		data.m_vNormal = Vector( 0, 0, 1 );
+		data.m_flScale = random->RandomFloat( 12.0f, 16.0f );
+		DispatchEffect( "watersplash", data );
+
+		m_iLastWaterLevel = GetWaterLevel();
+	}
+}
+
+bool CAI_BaseSwimmer::OverrideMove( float flInterval )
+{
+	CheckWaterSplash();
+	return BaseClass::OverrideMove( flInterval );
+}
+
+float CAI_BaseSwimmer::GetWaterLevelFraction()
+{
+	float flWaterLevel = UTIL_WaterLevel( GetAbsOrigin(), GetAbsOrigin().z, GetAbsOrigin().z + GetCeilingDistance() );
+	return ( flWaterLevel - GetAbsOrigin().z ) / GetCeilingDistance();
+}
+
+void CAI_BaseSwimmer::ValidateGoalPosition( Vector &vecGoal )
+{
+	if ( enginetrace->GetPointContents( vecGoal, CONTENTS_WATER ) & CONTENTS_WATER )
+	{
+		float flFraction = GetWaterLevelFraction();
+		if ( flFraction < 1.0f )
+		{
+			vecGoal.z -= GetCeilingDistance() * ( 1.0f - flFraction );
+		}
+		return;
+	}
+
+	// Above the water: drop the goal back down into it
+	trace_t tr;
+	UTIL_TraceLine( vecGoal, vecGoal - Vector( 0, 0, 512 ), MASK_WATER, NULL, COLLISION_GROUP_NONE, &tr );
+
+	float flHeight = NAI_Hull::Maxs( GetHullType() ).z - NAI_Hull::Mins( GetHullType() ).z;
+	vecGoal = tr.endpos - Vector( 0, 0, flHeight );
+
+	if ( enginetrace->GetPointContents( vecGoal, CONTENTS_WATER ) & CONTENTS_WATER )
+	{
+		ValidateGoalPosition( vecGoal );
+		return;
+	}
+
+	if ( !HasCondition( COND_ENEMY_UNREACHABLE ) && GetEnemy() )
+	{
+		SetEnemy( NULL );
+		SetCondition( COND_ENEMY_UNREACHABLE );
+	}
+
+	vecGoal = GetAbsOrigin();
+}
+
+void CAI_BaseSwimmer::ApplyVelocity( Vector &vecVelocity )
+{
+	float flFraction = GetWaterLevelFraction();
+	if ( flFraction < 1.0f )
+	{
+		vecVelocity.z -= ( 1.0f - flFraction ) * GetLinearAccel().z;
+	}
+
+	trace_t tr;
+	Vector vecEnd = GetAbsOrigin() + vecVelocity * 0.1f;
+	UTIL_TraceHull( GetAbsOrigin(), vecEnd, GetHullMins(), GetHullMaxs(), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
+
+	if ( ( tr.fraction != 1.0f || tr.startsolid ) && tr.m_pEnt )
+	{
+		if ( tr.m_pEnt != GetEnemy() || m_flNextAttack <= gpGlobals->curtime )
+		{
+			// Bounce off whatever we're about to swim into
+			Vector vecRemaining = vecVelocity * 0.1f * ( 1.0f - tr.fraction );
+			Vector vecPush = tr.plane.normal * 10.0f * vecRemaining.Length();
+
+			Vector vecUp;
+			GetVectors( NULL, NULL, &vecUp );
+
+			VectorNormalize( vecPush );
+			float flDot = DotProduct( -vecPush, tr.plane.normal );
+			float flSpeed = clamp( vecVelocity.Length(), 100.0f, 400.0f );
+			vecVelocity += ( tr.plane.normal * -2.0f * flDot - vecPush ) * flSpeed;
+		}
+		else if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
+		{
+			SetSchedule( SCHED_MELEE_ATTACK1 );
+		}
+	}
+
+	if ( GetEnemy() && m_flNextAttack > gpGlobals->curtime )
+	{
+		if ( GetNavigator()->IsGoalActive() && !( GetNavigator()->GetPath()->CurWaypointFlags() & bits_WP_TO_GOAL ) )
+		{
+			AIMoveTrace_t moveTrace;
+			GetMoveProbe()->MoveLimit( NAV_GROUND, GetAbsOrigin(), GetNavigator()->GetCurWaypointPos(), MASK_NPCSOLID, GetEnemy(), 100, 0, &moveTrace );
+			if ( IsMoveBlocked( moveTrace.fStatus ) && moveTrace.pObstruction != GetEnemy() )
+			{
+				m_flNextAttack = gpGlobals->curtime + 1.0f;
+				TaskFail( FAIL_NO_ROUTE );
+				GetNavigator()->ClearGoal();
+			}
+		}
+	}
+
+	if ( vecVelocity.Length() > GetMaxSpeed() )
+	{
+		VectorNormalize( vecVelocity );
+		vecVelocity *= GetMaxSpeed();
+	}
+
+	SetAbsVelocity( vecVelocity );
+}
+
+bool CAI_BaseSwimmer::CanMeleeAttack()
+{
+	if ( !GetEnemy() )
+		return false;
+
+	return m_flNextAttack < gpGlobals->curtime;
 }
 
 // Generated by devtools/bytematch/bms/datatables/cppgen.py from server_srv.so.
@@ -64,4 +213,3 @@ void CAI_BaseSwimmer::CheckWaterSplash()
 BEGIN_DATADESC( CAI_BaseSwimmer )	// base CAI_BaseFlyer
 	DEFINE_FIELD( m_iLastWaterLevel, FIELD_INTEGER ),	// +0xe68
 END_DATADESC()
-

@@ -206,3 +206,10 @@ Return types of Black Mesa's brand-new virtuals were read from retail bodies; un
 - `cb-ai-ragdoll-mimicname.patch`: retail `CRagdollProp` has `string_t m_iszMimicName` at 0x4ac, immediately before
   `m_ragdoll` (0x4b0; ours is at 0x4ac, offsetof-checked), keyfield `MimicName` last in the datadesc.
   `CAI_CharacterSystem::OnEntityPreSpawned` reads it (public). The patch keeps the line count of both files.
+
+- `cb-ai-cb-world-botai-unknown96c-accessor.patch` (for bms-cb-world-r2, owner of `BotAI.h`): public
+  `bool GetUnknown96C() const` for the protected `m_bUnknown96C`. `CBotAttack::IsPossible` returns false when it
+  is set (retail reads byte +0x96c first). Name is a placeholder; rename freely.
+- Possible request for bms-server-r2: CS:GO's `inline int UTIL_PointContents( const Vector &vec, int contentsMask )`
+  in `util_shared.h` (retail swimmer calls `GetPointContents( v, CONTENTS_WATER, NULL )`); this lane calls
+  `enginetrace->GetPointContents` directly meanwhile.

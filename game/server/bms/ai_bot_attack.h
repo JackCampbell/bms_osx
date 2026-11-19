@@ -13,10 +13,118 @@
 #include "BotAI.h"
 #include "Path/NextBotPathFollow.h"
 #include "Path/NextBotChasePath.h"
+#include "nav_pathfind.h"
+
+//---------------------------------------------------------------------------------------------
+/**
+ * Functor used with NavAreaBuildPath()
+ */
+class CDefaultBotPathCost : public IPathCost
+{
+public:
+	CDefaultBotPathCost( CBotAI *me, RouteType routeType )
+	{
+		m_me = me;
+		m_routeType = routeType;
+		m_stepHeight = me->GetLocomotionInterface()->GetStepHeight();
+		m_maxJumpHeight = me->GetLocomotionInterface()->GetMaxJumpHeight();
+		m_maxDropHeight = me->GetLocomotionInterface()->GetDeathDropHeight();
+	}
+
+	virtual float operator()( CNavArea *area, CNavArea *fromArea, const CNavLadder *ladder, const CFuncElevator *elevator, float length ) const
+	{
+		if ( fromArea == NULL )
+		{
+			// first area in path, no cost
+			return 0.0f;
+		}
+		else
+		{
+			if ( !m_me->GetLocomotionInterface()->IsAreaTraversable( area ) )
+			{
+				return -1.0f;
+			}
+
+			// compute distance traveled along path so far
+			float dist;
+
+			if ( ladder )
+			{
+				dist = ladder->m_length;
+			}
+			else if ( length > 0.0 )
+			{
+				dist = length;
+			}
+			else
+			{
+				dist = ( area->GetCenter() - fromArea->GetCenter() ).Length();
+			}
+
+			// check height change
+			float deltaZ = fromArea->ComputeAdjacentConnectionHeightChange( area );
+
+			if ( deltaZ >= m_stepHeight )
+			{
+				if ( deltaZ >= m_maxJumpHeight )
+				{
+					// too high to reach
+					return -1.0f;
+				}
+
+				// jumping is slower than flat ground
+				const float jumpPenalty = 6.0f;
+				dist *= jumpPenalty;
+			}
+			else if ( deltaZ < -m_maxDropHeight )
+			{
+				// too far to drop
+				return -1.0f;
+			}
+
+			// add a random penalty unique to this character so they choose different routes to the same place
+			float preference = 1.0f;
+
+			if ( m_routeType == DEFAULT_ROUTE )
+			{
+				// this term causes the same bot to choose different routes over time,
+				// but keep the same route for a period in case of repaths
+				int timeMod = (int)( gpGlobals->curtime / 10.0f ) + 1;
+				preference = 1.0f + 50.0f * ( 1.0f + FastCos( (float)( m_me->GetEntity()->entindex() * area->GetID() * timeMod ) ) );
+			}
+			else if ( m_routeType == SAFEST_ROUTE )
+			{
+				// avoid combat areas
+				if ( area->GetCombatIntensity() > 0.01f )
+				{
+					const float combatDangerCost = 4.0f;
+					dist *= combatDangerCost * area->GetCombatIntensity();
+				}
+			}
+
+			float cost = ( dist * preference );
+
+			if ( area->HasAttributes( NAV_MESH_FUNC_COST ) )
+			{
+				cost *= area->ComputeFuncNavCost( m_me );
+			}
+
+			return cost + fromArea->GetCostSoFar();
+		}
+	}
+
+	CBotAI *m_me;
+	RouteType m_routeType;
+	float m_stepHeight;
+	float m_maxJumpHeight;
+	float m_maxDropHeight;
+};
 
 class CBotAttack : public Action< CBotAI >
 {
 public:
+	CBotAttack( void ) : m_chasePath( ChasePath::LEAD_SUBJECT ) { }
+
 	virtual ActionResult< CBotAI > OnStart( CBotAI *me, Action< CBotAI > *priorAction );
 	virtual ActionResult< CBotAI > Update( CBotAI *me, float interval );
 
@@ -27,6 +135,7 @@ public:
 private:
 	PathFollower m_path;
 	ChasePath m_chasePath;
+	CountdownTimer m_repathTimer;
 };
 
 #endif // AI_BOT_ATTACK_H

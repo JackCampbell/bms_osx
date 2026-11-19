@@ -80,10 +80,10 @@ public:
 	int				GetOrCreateLayer( Activity activity );
 
 protected:
-	float			m_flLeftTrackRate;		// +0x60 (set to 0.8 by MoveGroundExecute)
-	float			m_flRightTrackRate;		// +0x64
-	float			m_flUnknown68;			// +0x68
-	float			m_flUnknown6C;			// +0x6c
+	float			m_flRightTrackRate;		// +0x60
+	float			m_flLeftTrackRate;		// +0x64
+	float			m_flRightTurnRate;		// +0x68
+	float			m_flLeftTurnRate;		// +0x6c
 };
 
 #endif // AI_ROTORWASH_H
