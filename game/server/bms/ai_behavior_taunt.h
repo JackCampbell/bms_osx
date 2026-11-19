@@ -24,7 +24,7 @@ public:
 	virtual void StartTask( const Task_t *pTask );
 	virtual void RunTask( const Task_t *pTask );
 	virtual int SelectSchedule( void );
-	void GetNearestHintNode( void );
+	CAI_Hint *GetNearestHintNode( void );
 	virtual bool CanSelectSchedule( void );
 	virtual void GatherConditions( void );
 

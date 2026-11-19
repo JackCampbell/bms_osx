@@ -208,7 +208,7 @@ void CNPC_Xontroller::InputTelekinesisTerminateAction( inputdata_t &inputdata )
 {
 	const Task_t *pTask = GetTask();
 	m_bTelekinesisHasRequestedDeferredDrop = false;
-	m_bTelekinesisHasRequestedDeferredDrop = ( pTask->iTask == TASK_XEN_CONTROLLER_ATTACK_OVERLAY_THROW_SELECTED_OBJECTS || pTask->iTask == TASK_XEN_CONTROLLER_ATTACK_OVERLAY_SMASH_SELECTED_OBJECTS );
+	m_bTelekinesisHasRequestedDeferredDrop = ( pTask->iTask == TASK_XEN_CONTROLLER_ATTACK_OVERLAY_THROW_SELECTED_OBJECTS ) ? true : ( pTask->iTask == TASK_XEN_CONTROLLER_ATTACK_OVERLAY_SMASH_SELECTED_OBJECTS );
 }
 
 //-----------------------------------------------------------------------------
@@ -588,6 +588,18 @@ void CNPC_Xontroller::ShootEnergyBall( const char *pszAttachment, int bThunderba
 }
 
 //-----------------------------------------------------------------------------
+bool CNPC_Xontroller::CanTakeOwnershipOverSelectedPawn( CNPC_Xort *pPawn ) const
+{
+	if ( pPawn )
+	{
+		if ( pPawn->IsAlive() && pPawn->GetXortState() != CNPC_Xort::XORT_STATE_POSSESSED )
+			return m_controlledPawnsList.Count() < m_iMindControlMaximumControlledPawns;
+	}
+
+	return false;
+}
+
+//-----------------------------------------------------------------------------
 bool CNPC_Xontroller::IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEntity *pViewer, const CBaseEntity *pObject, Vector vecOffset ) const
 {
 	if ( !pViewer || !pObject )
@@ -671,7 +683,7 @@ void CNPC_Xontroller::TelekinesisDelayRequest( void )
 
 	int iThrowLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_THROW );
 	int iSmashLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH );
-	int iLayer = IsValidLayer( iThrowLayer ) ? iThrowLayer : iSmashLayer;
+	int iLayer = !IsValidLayer( iThrowLayer ) ? iSmashLayer : iThrowLayer;
 
 	if ( IsValidLayer( iLayer ) )
 	{
@@ -700,7 +712,7 @@ void CNPC_Xontroller::TelekinesisDelayTerminate( void )
 
 	int iThrowLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_THROW );
 	int iSmashLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH );
-	int iLayer = IsValidLayer( iThrowLayer ) ? iThrowLayer : iSmashLayer;
+	int iLayer = !IsValidLayer( iThrowLayer ) ? iSmashLayer : iThrowLayer;
 
 	if ( IsValidLayer( iLayer ) )
 	{
@@ -919,7 +931,7 @@ void CNPC_Xontroller::UpdateTelekinesisAvoidanceBroadcast( void )
 
 	int iThrowLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_THROW );
 	int iSmashLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH );
-	int iLayer = IsValidLayer( iThrowLayer ) ? iThrowLayer : iSmashLayer;
+	int iLayer = !IsValidLayer( iThrowLayer ) ? iSmashLayer : iThrowLayer;
 
 	if ( !IsValidLayer( iLayer ) )
 		return;
@@ -955,16 +967,16 @@ void CNPC_Xontroller::UpdateTelekinesisAvoidanceBroadcast( void )
 //-----------------------------------------------------------------------------
 void CNPC_Xontroller::RunTask( const Task_t *pTask )
 {
+	Activity activity;
+
 	switch ( pTask->iTask )
 	{
 	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_HANDS:
-		if ( !IsPlayingGesture( (Activity)ACT_XONTROLLER_ATTACK_HANDS ) )
-			TaskComplete();
+		activity = (Activity)ACT_XONTROLLER_ATTACK_HANDS;
 		break;
 
 	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_HEAD:
-		if ( !IsPlayingGesture( (Activity)ACT_XONTROLLER_ATTACK_HEAD ) )
-			TaskComplete();
+		activity = (Activity)ACT_XONTROLLER_ATTACK_HEAD;
 		break;
 
 	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_THROW_SELECTED_OBJECTS:
@@ -977,8 +989,7 @@ void CNPC_Xontroller::RunTask( const Task_t *pTask )
 
 		TelekinesisDelayUpdate();
 		UpdateTelekinesisAvoidanceBroadcast();
-		if ( !IsPlayingGesture( (Activity)ACT_XONTROLLER_TELEKINESIS_THROW ) )
-			TaskComplete();
+		activity = (Activity)ACT_XONTROLLER_TELEKINESIS_THROW;
 		break;
 
 	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_SMASH_SELECTED_OBJECTS:
@@ -990,19 +1001,20 @@ void CNPC_Xontroller::RunTask( const Task_t *pTask )
 		}
 
 		TelekinesisDelayUpdate();
-		if ( !IsPlayingGesture( (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH ) )
-			TaskComplete();
+		activity = (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH;
 		break;
 
 	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_MIND_CONTROL_WAVE:
-		if ( !IsPlayingGesture( (Activity)ACT_XONTROLLER_MIND_CONTROL ) )
-			TaskComplete();
+		activity = (Activity)ACT_XONTROLLER_MIND_CONTROL;
 		break;
 
 	default:
 		BaseClass::RunTask( pTask );
-		break;
+		return;
 	}
+
+	if ( !IsPlayingGesture( activity ) )
+		TaskComplete();
 }
 
 //-----------------------------------------------------------------------------
@@ -1375,7 +1387,8 @@ bool CNPC_Xontroller::MindControlSelectPawnsByName( const string_t &strName, CUt
 	if ( strName == NULL_STRING )
 		return false;
 
-	for ( CBaseEntity *pEntity = gEntList.FindEntityByName( NULL, strName, this, pActivator, pCaller ); pEntity; pEntity = gEntList.FindEntityByName( pEntity, strName, this, pActivator, pCaller ) )
+	CBaseEntity *pEntity = NULL;
+	while ( ( pEntity = gEntList.FindEntityByName( pEntity, strName, this, pActivator, pCaller ) ) != NULL )
 	{
 		CNPC_Xort *pPawn = dynamic_cast<CNPC_Xort *>( pEntity );
 		if ( pPawn )
@@ -1407,7 +1420,8 @@ bool CNPC_Xontroller::TelekinesisSelectObjectsByName( const string_t &strName, C
 	if ( strName == NULL_STRING )
 		return false;
 
-	for ( CBaseEntity *pEntity = gEntList.FindEntityByName( NULL, strName, this, pActivator, pCaller ); pEntity; pEntity = gEntList.FindEntityByName( pEntity, strName, this, pActivator, pCaller ) )
+	CBaseEntity *pEntity = NULL;
+	while ( ( pEntity = gEntList.FindEntityByName( pEntity, strName, this, pActivator, pCaller ) ) != NULL )
 	{
 		if ( pEntity->GetMoveType() == MOVETYPE_VPHYSICS && pEntity->VPhysicsGetObject() )
 		{

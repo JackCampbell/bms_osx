@@ -14,7 +14,7 @@ usage: cb.py build [tu-substr ...]     compile TUs (default: all lane files) int
 
 The compile command is the server lane's logged one (recipe r3, server_bms.vpc defines); the
 lane file list is /Volumes/Storage/sco/bms-survey/briefs/crowbar-server-ai.txt (copied to files.txt).
-Env: JOBS (default 4).
+Env: JOBS (default 2; variants 3), CPUS (container CPU cap, default 2).
 """
 import collections
 import re
@@ -57,6 +57,7 @@ def ensure_container():
         return
     subprocess.run(['docker', 'rm', '-f', CONTAINER], capture_output=True)
     subprocess.check_call(['docker', 'run', '-d', '--name', CONTAINER, '--platform', 'linux/amd64',
+                           '--cpus', os.environ.get('CPUS', '2'),
                            '-v', f'{TREE}:/workspace/src',
                            '-v', f'{LINUX}/fake_cpuinfo:/proc/cpuinfo:ro',
                            IMAGE, 'sleep', 'infinity'], stdout=subprocess.DEVNULL)
@@ -65,7 +66,7 @@ def ensure_container():
 def build(files):
     ensure_container()
     os.makedirs(OBJ, exist_ok=True)
-    jobs = int(os.environ.get('JOBS', '4'))
+    jobs = int(os.environ.get('JOBS', '2'))
     lines = []
     for f in files:
         o = objname(f)
@@ -196,15 +197,15 @@ def variants(f, pattern, sources):
         name = f'{stem}__v{i}.cpp'
         shutil.copy(src, os.path.join(d, name))
         rel = os.path.relpath(os.path.join(d, name), TREE)
-        tmp.append((src, os.path.join(d, name), os.path.join(OBJ, f'__v{i}.o')))
-        lines.append(f'{CMD} -o obj_cbai/__v{i}.o -c /workspace/src/game/server/../../{rel} '
-                     f'> obj_cbai/__v{i}.log 2>&1 || echo "FAILED {i}"')
+        tmp.append((src, os.path.join(d, name), os.path.join(OBJ, f'__{stem}_v{i}.o')))
+        lines.append(f'{CMD} -o obj_cbai/__{stem}_v{i}.o -c /workspace/src/game/server/../../{rel} '
+                     f'> obj_cbai/__{stem}_v{i}.log 2>&1 || echo "FAILED {i}"')
     os.makedirs(OBJ, exist_ok=True)
-    with open(os.path.join(OBJ, 'variants.sh'), 'w') as fh:
+    with open(os.path.join(OBJ, f'variants_{stem}.sh'), 'w') as fh:
         fh.write('\n'.join(lines) + '\n')
-    jobs = int(os.environ.get('JOBS', '6'))
+    jobs = int(os.environ.get('JOBS', '3'))
     r = subprocess.run(['docker', 'exec', '-w', '/workspace/src/game/server', CONTAINER, 'bash', '-c',
-                        f'tr "\\n" "\\0" < obj_cbai/variants.sh | xargs -0 -P{jobs} -I{{}} bash -c "{{}}"'],
+                        f'tr "\\n" "\\0" < obj_cbai/variants_{stem}.sh | xargs -0 -P{jobs} -I{{}} bash -c "{{}}"'],
                        capture_output=True, text=True)
     R = fm.load_retail(RETAIL)
     rx = re.compile(pattern)
@@ -235,6 +236,9 @@ def main():
     if not a:
         sys.exit(__doc__)
     cmd, rest = a[0], a[1:]
+    if cmd == 'stop':
+        subprocess.run(['docker', 'rm', '-f', CONTAINER], capture_output=True)
+        return
     if cmd == 'build':
         ok = build(select(rest))
         sys.exit(0 if ok else 1)

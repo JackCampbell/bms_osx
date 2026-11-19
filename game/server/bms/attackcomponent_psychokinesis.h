@@ -36,7 +36,7 @@ struct PsychokinesisSummonConfiguration
 	string_t	m_strModelName;
 };
 
-struct PsychokinesisTeleportDestination
+struct PsychokinesisSummonPosition
 {
 	Vector		m_vecPosition;
 	QAngle		m_angRotation;
@@ -44,6 +44,8 @@ struct PsychokinesisTeleportDestination
 
 struct PsychokinesisAttackConfiguration
 {
+	PsychokinesisAttackConfiguration() : m_pLaunchTargetEntity( NULL ), m_pPossiblePsychokinesisEventListener( NULL ) {}
+
 	float			m_flDelayTime;
 	float			m_flDelayTimeIncrement;
 	float			m_flLiftTime;
@@ -57,7 +59,7 @@ struct PsychokinesisAttackConfiguration
 	float			m_flLaunchForceEnding;
 	CBaseEntity		*m_pLaunchTargetEntity;
 	CBaseEntity		*m_pPossiblePsychokinesisEventListener;
-	CUtlVector<PsychokinesisTeleportDestination>	m_TeleportDestinations;
+	CUtlVector<PsychokinesisSummonPosition>	m_TeleportDestinations;
 	CUtlVector<PsychokinesisSummonConfiguration>	m_SummonConfigurations;
 };
 
@@ -155,6 +157,7 @@ public:
 	DECLARE_CLASS( CAttackComponentPsychokinesis, CAttackComponentBase );
 	DECLARE_DATADESC();
 
+	CAttackComponentPsychokinesis() : m_pPhysicsMotionController( NULL ) {}
 	virtual ~CAttackComponentPsychokinesis();
 
 	virtual void Tick( float flFrameTime );

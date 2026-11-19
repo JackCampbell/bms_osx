@@ -43,16 +43,15 @@ ActionResult< CBotAI > CBotAttackMelee::OnStart( CBotAI *me, Action< CBotAI > *p
 {
 	me->OnStartMeleeAttack( m_hTarget );
 
-	float flDuration = me->SequenceDuration() * ( 1.0f - me->GetCycle() ) / me->GetPlaybackRate();
+	float flDuration = me->SequenceDuration() * ( 1.0 - me->GetCycle() ) * ( 1.0 / me->GetPlaybackRate() );
 	m_attackTimer.Start( flDuration );
 
 	return Continue();
 }
 
 //-----------------------------------------------------------------------------
-CBotAttackMelee::CBotAttackMelee( CBaseEntity *pTarget )
+CBotAttackMelee::CBotAttackMelee( CBaseEntity *pTarget ) : m_hTarget( pTarget )
 {
-	m_hTarget = pTarget;
 }
 
 //-----------------------------------------------------------------------------
@@ -96,7 +95,7 @@ Action< CBotAI > *CBotMainAction::InitialContainedAction( CBotAI *me )
 //-----------------------------------------------------------------------------
 EventDesiredResult< CBotAI > CBotMainAction::OnKilled( CBotAI *me, const CTakeDamageInfo &info )
 {
-	return TryChangeTo( new CBotDead( info ), RESULT_CRITICAL, "Dead" );
+	return TryChangeTo( new CBotDead( info ), (EventResultPriorityType)( RESULT_CRITICAL + 1 ), "Dead" );
 }
 
 //-----------------------------------------------------------------------------

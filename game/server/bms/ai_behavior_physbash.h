@@ -18,15 +18,17 @@ class CAI_PhysicsBashBehavior : public CAI_SimpleBehavior
 	DECLARE_DATADESC();
 
 public:
+	CAI_PhysicsBashBehavior();
+
 	virtual const char *GetName() { return "Swat"; }
 
 	virtual int SelectSchedule( void );
 	virtual bool IsInterruptable( void );
 	virtual void HandleAnimEvent( animevent_t *pEvent );
 	virtual void RunTask( const Task_t *pTask );
-	void FoundBlockingOject( void );
+	bool FoundBlockingOject( void );
 	virtual bool CanSelectSchedule( void );
-	void GetSwatActivity( void );
+	Activity GetSwatActivity( void );
 	virtual void StartTask( const Task_t *pTask );
 
 	enum
@@ -44,7 +46,7 @@ public:
 
 private:
 	EHANDLE	m_hPhysicsObj;
-	CStopwatchBase	m_flPhysAttackTimer;
+	CSimpleStopwatch	m_flPhysAttackTimer;
 };
 
 #endif // AI_BEHAVIOR_PHYSBASH_H
