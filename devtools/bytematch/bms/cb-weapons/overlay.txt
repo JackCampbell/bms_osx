@@ -2,3 +2,4 @@ game/server/bms/bms_player.h	cb-weapons request player-ladder (bms-cb-world-r2):
 game/server/player.h	cb-weapons request player-friend-bmsmovement (bms-server-r2): friend class CBlackMesaGameMovement
 game/shared/gamemovement.h	cb-weapons request gamemovement-inline (bms-server-r2): CS:GO inline TracePlayerBBox in the header, GetAirSpeedCap through ConVarRef sv_airspeedcap
 game/shared/gamemovement.cpp	cb-weapons request gamemovement-inline (bms-server-r2): out-of-line TracePlayerBBox removed
+game/server/bms/bms_player.h	cb-weapons request player-sprint-flashlight (bms-cb-world-r2): CanSprint/StartWalking/StopWalking/GetAnimEyeAngles/CanUseFlashlight/UpdateFlashlightImpulse/GetTeamColor declarations (non-virtual; defined in bms_player_shared.cpp), applied on top of player-ladder
