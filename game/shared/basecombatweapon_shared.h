@@ -48,6 +48,7 @@ class CUserCmd;
 #define	SF_WEAPON_START_CONSTRAINED	(1<<0)	
 #define SF_WEAPON_NO_PLAYER_PICKUP	(1<<1)
 #define SF_WEAPON_NO_PHYSCANNON_PUNT (1<<2)
+#define SF_WEAPON_NO_PICKUP_SOUND	(1<<3)
 
 //Percent
 #define	CLIP_PERC_THRESHOLD		0.75f	
@@ -281,7 +282,7 @@ public:
 																	// either reloads, switches weapons, or plays an empty sound.
 	virtual bool			CanPerformSecondaryAttack() const;
 
-	virtual bool			ShouldBlockPrimaryFire() { return false; }
+	virtual bool			ShouldBlockPrimaryFire() { return !AutoFiresFullClip(); }
 
 #ifdef CLIENT_DLL
 	virtual void			CreateMove( float flInputSampleTime, CUserCmd *pCmd, const QAngle &vecOldViewAngles ) {}
@@ -377,11 +378,7 @@ public:
 public:
 
 	// Weapon info accessors for data in the weapon's data file
-#ifdef GAME_DLL
 	const weaponParams_t	&GetWpnData( void ) const;
-#else
-	const FileWeaponInfo_t	&GetWpnData( void ) const;
-#endif
 	virtual const char		*GetViewModel( int viewmodelindex = 0 ) const;
 	virtual const char		*GetWorldModel( void ) const;
 	virtual const char		*GetAnimPrefix( void ) const;

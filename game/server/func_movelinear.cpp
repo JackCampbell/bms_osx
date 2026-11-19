@@ -36,6 +36,8 @@ BEGIN_DATADESC( CFuncMoveLinear )
 	DEFINE_KEYFIELD( m_soundStart,		 FIELD_SOUNDNAME, "StartSound" ),
 	DEFINE_KEYFIELD( m_soundStop,		 FIELD_SOUNDNAME, "StopSound" ),
 	DEFINE_FIELD( m_currentSound, FIELD_SOUNDNAME ),
+	DEFINE_KEYFIELD( m_waterMaterial,	 FIELD_STRING,	"WaterMaterial" ),
+#line 39
 	DEFINE_KEYFIELD( m_flBlockDamage,	 FIELD_FLOAT,	"BlockDamage"),
 	DEFINE_KEYFIELD( m_flStartPosition, FIELD_FLOAT,	"StartPosition"),
 	DEFINE_KEYFIELD( m_flMoveDistance,  FIELD_FLOAT,	"MoveDistance"),
@@ -46,6 +48,9 @@ BEGIN_DATADESC( CFuncMoveLinear )
 	DEFINE_INPUTFUNC( FIELD_VOID,  "Close", InputClose ),
 	DEFINE_INPUTFUNC( FIELD_FLOAT, "SetPosition", InputSetPosition ),
 	DEFINE_INPUTFUNC( FIELD_FLOAT, "SetSpeed", InputSetSpeed ),
+	DEFINE_INPUTFUNC( FIELD_STRING, "TeleportToTarget", InputTeleportToTarget ),
+	DEFINE_INPUTFUNC( FIELD_FLOAT, "ResetPosition", InputResetPosition ),
+#line 49
 
 	// Outputs
 	DEFINE_OUTPUT( m_OnFullyOpen, "OnFullyOpen" ),
@@ -162,6 +167,28 @@ bool CFuncMoveLinear::CreateVPhysics( void )
 	}
 
 	return true;
+}
+
+void CFuncMoveLinear::InputResetPosition( inputdata_t &inputdata )
+{
+	m_flStartPosition = inputdata.value.Float();
+	m_vecPosition1 = GetLocalOrigin() - (m_vecMoveDir * m_flMoveDistance * m_flStartPosition);
+	m_vecPosition2 = m_vecPosition1 + (m_vecMoveDir * m_flMoveDistance);
+	m_vecFinalDest = GetLocalOrigin();
+}
+
+void CFuncMoveLinear::InputTeleportToTarget( inputdata_t &inputdata )
+{
+	CBaseEntity *pTarget = gEntList.FindEntityByName( NULL, inputdata.value.String() );
+	if ( pTarget )
+	{
+		UTIL_SetOrigin( this, pTarget->GetAbsOrigin() );
+		m_flStartPosition = 0;
+		m_vecPosition1 = GetLocalOrigin() - (m_vecMoveDir * m_flMoveDistance * m_flStartPosition);
+		m_vecPosition2 = m_vecPosition1 + (m_vecMoveDir * m_flMoveDistance);
+		m_vecFinalDest = GetLocalOrigin();
+	}
+#line 165
 }
 
 

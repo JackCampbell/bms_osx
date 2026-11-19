@@ -27,6 +27,8 @@
 #include "datacache/idatacache.h"
 #include "smoke_trail.h"
 #include "props.h"
+#include "te_effect_dispatch.h"
+#line 30
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -1758,6 +1760,17 @@ void CBaseAnimating::Teleport( const Vector *newPosition, const QAngle *newAngle
 	InitStepHeightAdjust();
 }
 
+int CBaseAnimating::OnTakeDamage( const CTakeDamageInfo &info )
+{
+	if ( info.GetDamageType() & DMG_ACID )
+	{
+		ProcessDetailModelFx( this, 2 );
+	}
+
+	return BaseClass::OnTakeDamage( info );
+}
+
+#line 1761
 
 //-----------------------------------------------------------------------------
 // Purpose: build matrices first from the parent, then from the passed in arrays if the bone doesn't exist on the parent
@@ -1815,6 +1828,8 @@ void CBaseAnimating::BuildMatricesWithBoneMerge(
 
 ConVar sv_pvsskipanimation( "sv_pvsskipanimation", "1", FCVAR_ARCHIVE, "Skips SetupBones when npc's are outside the PVS" );
 ConVar ai_setupbones_debug( "ai_setupbones_debug", "0", 0, "Shows that bones that are setup every think" );
+ConVar sv_ignite_light_mode( "sv_ignite_light_mode", "2", 0, "0:OFF 1:OnlyMarines 2:AllNpcs 3:Everything" );
+#line 1818
 
 
 
@@ -3643,6 +3658,55 @@ bool CBaseAnimating::IsSequenceLooping( CStudioHdr *pStudioHdr, int iSequence )
 	return (::GetSequenceFlags( pStudioHdr, iSequence ) & STUDIO_LOOPING) != 0;
 }
 
+void CBaseAnimating::CloneModelFx( CBaseAnimating *pSource, CBaseAnimating *pTarget, bool bClone )
+{
+	if ( !pSource || !pTarget )
+		return;
+
+	CEffectData data;
+	data.m_nDamageType = pSource->entindex();
+	data.m_nEntIndex = pTarget->entindex();
+	data.m_nMaterial = bClone;
+	DispatchEffect( "DetailModelFxClone", data );
+
+	pSource->m_flNextDetailFx = gpGlobals->curtime + 1.0f;
+	pTarget->m_flNextDetailFx = gpGlobals->curtime + 1.0f;
+	pTarget->m_nLastDetailFX = pSource->m_nLastDetailFX;
+}
+
+void CBaseAnimating::ProcessDetailModelFx( CBaseAnimating *pEntity, int nType )
+{
+	if ( gpGlobals->curtime > pEntity->m_flNextDetailFx )
+	{
+		pEntity->m_nLastDetailFX = nType;
+		pEntity->m_flNextDetailFx = gpGlobals->curtime + 1.0f;
+
+		CEffectData data;
+		data.m_nEntIndex = pEntity->entindex();
+		data.m_nMaterial = nType;
+		DispatchEffect( "DetailModelFx", data );
+	}
+}
+
+void ForceModelDetailFX( void )
+{
+	CBasePlayer *pPlayer = UTIL_GetCommandClient();
+
+	trace_t tr;
+	Vector forward;
+	pPlayer->EyeVectors( &forward );
+	UTIL_TraceLine( pPlayer->EyePosition(), pPlayer->EyePosition() + forward * MAX_TRACE_LENGTH, MASK_SOLID, pPlayer, COLLISION_GROUP_NONE, &tr );
+	if ( tr.fraction != 1.0 && tr.m_pEnt && tr.m_pEnt->GetBaseAnimating() )
+	{
+		CBaseAnimating *pAnimating = tr.m_pEnt->GetBaseAnimating();
+		NOTE_UNUSED( pAnimating );
+		CBaseAnimating::ProcessDetailModelFx( tr.m_pEnt->GetBaseAnimating(), 2 );
+	}
+}
+
+ConCommand cc_ForceModelDetailFX( "ForceModelDetailFX", ForceModelDetailFX, "", FCVAR_CHEAT );
+
+#line 3646
 //-----------------------------------------------------------------------------
 // Purpose: model-change notification. Fires on dynamic load completion as well
 //-----------------------------------------------------------------------------
