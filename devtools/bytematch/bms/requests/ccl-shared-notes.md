@@ -104,3 +104,13 @@ C_Weapon_Shotgun SecondaryAttack 5/340, ItemPostFrame 35/851, PrimaryAttack 35/3
 SecondaryAttack 5/161; C_Weapon_Frag ItemPostFrame 35/424, PrimaryAttack 35/182, Deploy 35/82; C_Weapon_RPG
 PrimaryAttack 35/400, ItemPostFrame 35/283, ItemBusyFrame 35/92 (objects from bms-ccl-shared's merged tree, which may
 be older than your branch).
+
+## For bms-ccl-world-b (client link 546, `init_0546_gb_flashlight_Col`): light manager used by the chargers
+
+bms-ccl-shared's C_Item_HealthCharger / C_Item_SuitCharger (links 45, 46) wait on the light manager in link 546.
+Retail calls, on the global manager at 0xce4fe0: 0x67fe40 create( 1 ) -> light *, 0x67ff70 add( light ),
+0x680360 remove( light ), 0x67ff30 delete( light ). Light fields the chargers write: +0x4 bool enabled (m_bOn),
++0x8 origin (the "dlight" attachment), +0x14 range, +0x24/+0x28/+0x2c linear colour (GammaToLinearFullRange( c / 255 )),
++0x30 intensity, +0x38 = 2, +0x4b0 = 2, +0x7bc = 0, and six 0xac-byte entries from +0x70 whose first Vector is
+set to the origin. Once the class and its header exist, bms-ccl-shared writes the charger overrides (Spawn,
+OnRestore, PostDataUpdate, OnDataChanged, dtors; decompiles in ccl-shared-scratch/dec/t45.c, t46.c).
