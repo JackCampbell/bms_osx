@@ -238,7 +238,7 @@ public:
 	bool	TestAndSelectSideStepRandomly( void );
 	bool	TestAndSelectSideStepRandomly_Gesture( void );
 	bool	TestSideStepDodge( Vector vecStart, Vector vecEnd );
-	bool	UpdateEnemyGunDirectionAvoidance( bool bGesture, int nChance, int nSlots );
+	int		UpdateEnemyGunDirectionAvoidance( bool bGesture, int nTime, int nChance );
 	CAI_Hint *FindFearNode( float flRadius );
 	CAI_Hint *FindHealNode( float flRadius );
 	void	ZapBeam( void );
@@ -362,7 +362,7 @@ private:
 	float					m_flAnimRateScale;
 	bool					m_bUnknown135c;
 	bool					m_bHealingEnabled;
-	int						m_nUnknown1360;
+	float					m_flHealthRegenAccum;
 	int						m_nHealSearchThreshold;
 	int						m_nHealBreakThreshold;
 	bool					m_bUnknown136c;
@@ -467,7 +467,7 @@ CNPC_XortEB::CNPC_XortEB()
 	m_flAnimRateScale = 1.0f;
 	m_bUnknown135c = false;
 	m_bHealingEnabled = false;
-	m_nUnknown1360 = 0;
+	m_flHealthRegenAccum = 0;
 	m_nHealSearchThreshold = -1;
 	m_nHealBreakThreshold = 0;
 	m_bUnknown136c = false;
@@ -996,14 +996,65 @@ bool CNPC_XortEB::TestSideStepDodge( Vector vecStart, Vector vecEnd )
 	return !IsMoveBlocked( moveTrace );
 }
 
-bool CNPC_XortEB::UpdateEnemyGunDirectionAvoidance( bool bGesture, int nChance, int nSlots )
+int CNPC_XortEB::UpdateEnemyGunDirectionAvoidance( bool bGesture, int nTime, int nChance )
 {
-	return false;
+	return 0;
 }
 
 void CNPC_XortEB::NPCThink( void )
 {
+	if ( m_bHealingEnabled )
+	{
+		float flRegen = sk_xorteb_health_regen_rate.GetFloat() * gpGlobals->frametime + m_flHealthRegenAccum;
+		int nRegen = (int)flRegen;
+		int nNewHealth = nRegen + m_iHealth;
+		m_flHealthRegenAccum = flRegen - nRegen;
+		m_iHealth = MIN( nNewHealth, GetMaxHealth() );
+	}
+
 	BaseClass::NPCThink();
+
+	if ( !m_DodgeGes_bCanDo )
+		return;
+
+	int nExpired = 0;
+	while ( nExpired < m_DodgeGes_Slots.Count() && m_DodgeGes_Slots[nExpired] <= gpGlobals->curtime )
+	{
+		nExpired++;
+	}
+	m_DodgeGes_Slots.RemoveMultipleFromHead( nExpired );
+
+	if ( gpGlobals->curtime <= m_DodgeGes_PlayTime )
+	{
+		float flMoveTime = m_DodgeGes_TimeMovement - gpGlobals->frametime;
+		flMoveTime = ( flMoveTime >= 0 ) ? flMoveTime : m_DodgeGes_TimeMovement;
+		if ( flMoveTime <= 0 )
+			return;
+
+		int nDirection = m_DodgeGes_nLastRight;
+		m_DodgeGes_TimeMovement -= flMoveTime;
+
+		Vector vecRight;
+		GetVectors( NULL, &vecRight, NULL );
+
+		Vector vecOrigin = GetAbsOrigin();
+		float flSpeed = sk_xorteb_dodge_move_speed.GetFloat();
+		SetAbsVelocity( GetAbsVelocity() + vecRight * ( nDirection * sk_xorteb_dodge_move_speed.GetFloat() ) );
+		m_DodgeGes_TimeMovement = -1.0f;
+		return;
+	}
+
+	if ( m_DodgeGes_Slots.Count() >= m_DodgeGes_nMaxSlots )
+		return;
+
+	if ( gpGlobals->curtime <= m_DodgeGes_CheckTime )
+		return;
+
+	int nChance = g_pGameRules->IsSkillLevel( SKILL_HARD ) ? sk_xorteb_dodge_chance_gesture_hard.GetInt() : sk_xorteb_dodge_chance_gesture.GetInt();
+	if ( UpdateEnemyGunDirectionAvoidance( true, gpGlobals->curtime, nChance ) > 0 )
+	{
+		TestAndSelectSideStepRandomly_Gesture();
+	}
 }
 
 int CNPC_XortEB::SelectCombatScheduleEvil( void )
@@ -1183,6 +1234,28 @@ int CNPC_XortEB::OnTakeDamage_Dead( const CTakeDamageInfo &info )
 
 void CNPC_XortEB::AliveDeadXortsInRadius( int &nAlive, int &nDead )
 {
+	nAlive = 0;
+	nDead = 0;
+
+	CBaseEntity *pEntity;
+	for ( CEntitySphereQuery sphere( GetAbsOrigin(), sk_xorteb_fear_deadalive_detect_rad.GetFloat(), FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+	{
+		CNPC_XortEB *pXort = dynamic_cast< CNPC_XortEB * >( pEntity );
+		if ( pXort == this || !pXort )
+			continue;
+
+		if ( pXort->IsAlive() )
+		{
+			nAlive++;
+		}
+		else
+		{
+			nDead++;
+		}
+	}
+
+	char szText[256];
+	V_sprintf_safe( szText, "Num Alive %d - Dead %d in Radius", nAlive, nDead );
 }
 
 bool CNPC_XortEB::CreateBehaviors( void )
