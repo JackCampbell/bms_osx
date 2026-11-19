@@ -17,6 +17,12 @@ TREE = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
 
 def score(tu, sym):
     out = subprocess.run([os.path.join(HERE, 'fd'), tu, sym], capture_output=True, text=True).stdout
+    blocks = re.split(r'(?m)^(?=== )', out)
+    blocks = [b for b in blocks if b.strip()]
+    if len(blocks) > 1:
+        # several symbols matched: score the one that differs, if any
+        blocks = [b for b in blocks if 'same instruction stream' not in b] or blocks
+    out = blocks[0] if blocks else ''
     head = out.splitlines()[0] if out else ''
     if 'same instruction stream' in out:
         return 0, head
@@ -28,7 +34,12 @@ def main():
     ns = {}
     exec(open(vfile).read(), ns)
     src = os.path.join(TREE, 'game', 'server', 'bms', tu + '.cpp')
+    backup = os.path.join(TREE, 'obj_logs', 'npc2', tu + '.variants-orig.cpp')
+    if os.path.exists(backup):
+        print(f'restoring {tu}.cpp from an interrupted run')
+        os.replace(backup, src)
     orig = open(src).read()
+    open(backup, 'w').write(orig)
     env = dict(os.environ, JOBS='1')
     try:
         for name, reps in [('base', [])] + ns['VARIANTS']:
@@ -51,6 +62,7 @@ def main():
             print(f'{name}: {n} diff lines  {head}', flush=True)
     finally:
         open(src, 'w').write(orig)
+        os.remove(backup)
         subprocess.run([os.path.join(HERE, 'tu.sh'), tu], capture_output=True, text=True, env=env)
 
 
