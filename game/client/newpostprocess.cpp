@@ -1316,7 +1316,7 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 				m_GodRayState.m_flOuterWidth = m_GodRayState.m_flRadius - pRays->m_flDiskInnerSizePercent * m_GodRayState.m_flRadius;
 			}
 
-			m_GodRayState.m_nSampleCount = np_gr_quality_sample_count.GetInt();
+			m_GodRayState._nBlurSampleCombo = np_gr_quality_sample_count.GetInt();
 			pRenderContext->SetGodRayState( m_GodRayState );
 
 			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget() );
@@ -1436,13 +1436,13 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 			m_GodRayState.m_vecEllipse1.y = pRays->m_flEll_RRF_ConstB;
 			m_GodRayState.m_vecEllipse1.z = pRays->m_flRotSpeed;
 			m_GodRayState.m_vecEllipse1.w = pRays->m_flRotPatternFreq;
-			m_GodRayState.m_bWorldSpace = pRays->m_bEnableWorldSpace;
+			m_GodRayState.bWorldSpace = pRays->m_bEnableWorldSpace;
 			m_GodRayState.m_vecDiskParams.x = pRays->m_flAlphaDiskInner;
 			m_GodRayState.m_vecDiskParams.y = pRays->m_flAlphaDiskOuter;
 			m_GodRayState.m_vecDiskParams.z = (float)(unsigned int)pRays->m_bUseToneMapRays;
 			m_GodRayState.m_vecDiskParams.w = (float)(unsigned int)pRays->m_bUseToneMapDisk;
 
-			m_GodRayState.m_nSampleCount = np_gr_quality_sample_count.GetInt();
+			m_GodRayState._nBlurSampleCombo = np_gr_quality_sample_count.GetInt();
 			pRenderContext->SetGodRayState( m_GodRayState );
 
 			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget() );
@@ -1597,7 +1597,7 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 				0, 0, m_nUnknown6e0[1] - 1, m_nUnknown6e0[2] - 1, m_nUnknown6e0[1], m_nUnknown6e0[2] );
 			pRenderContext->PopRenderTargetAndViewport();
 
-			g_NewRenderer.m_GBufferState.m_vecData2[0].Init( 0.0f, 0.0f, 0.0f, 0.0f );
+			g_NewRenderer.m_GBufferState.m_vecLightShadowRect[0].Init( 0.0f, 0.0f, 0.0f, 0.0f );
 			pRenderContext->SetGBufferState( g_NewRenderer.m_GBufferState );
 			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget() );
 			pRenderContext->SetGBufferTexDepth( m_Texture700 );
@@ -1609,7 +1609,7 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 			pRenderContext->PopRenderTargetAndViewport();
 
 			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget() );
-			g_NewRenderer.m_GBufferState.m_vecData2[0].Init( x / flWidth, y / flHeight, flSize / flWidth, flSize / flHeight );
+			g_NewRenderer.m_GBufferState.m_vecLightShadowRect[0].Init( x / flWidth, y / flHeight, flSize / flWidth, flSize / flHeight );
 			pRenderContext->SetGBufferState( g_NewRenderer.m_GBufferState );
 			pRenderContext->SetGodRayBackBuffer( m_Texture48c );
 			pRenderContext->SetGodRayMask( m_Texture6f4 );

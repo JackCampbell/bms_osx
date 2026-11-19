@@ -358,14 +358,14 @@ void CNewRenderer::ResetLightLists()
 
 void CNewRenderer::EnableGBuffer()
 {
-	m_GBufferState.m_bData0 = true;
+	m_GBufferState.m_bEnabled = true;
 	CMatRenderContextPtr pRenderContext( materials );
 	pRenderContext->SetGBufferState( m_GBufferState );
 }
 
 void CNewRenderer::DisableGBuffer()
 {
-	m_GBufferState.m_bData0 = false;
+	m_GBufferState.m_bEnabled = false;
 	CMatRenderContextPtr pRenderContext( materials );
 	pRenderContext->SetGBufferState( m_GBufferState );
 }
@@ -2435,13 +2435,13 @@ void CNewRenderer::UpdatePerCamera( CBase3dView *pView, const CViewSetup &view, 
 
 	VMatrix matView, matProj, matViewProj;
 	view.ComputeViewMatrices( &matView, &matProj, &matViewProj );
-	MatrixInverseGeneral( matViewProj, *(VMatrix *)m_GBufferState.m_nData4 );
-	*(VMatrix *)m_GBufferState.m_nData1 = matViewProj;
-	*(Vector *)m_GBufferState.m_nData3 = view.origin;
-	m_GBufferState.m_flData2 = 1.0f / view.width;
-	m_GBufferState.m_flData3 = 1.0f / view.height;
-	m_GBufferState.m_nData6 = nr_shadow_filter_quality.GetInt();
-	m_GBufferState.m_flData6 = 1.0f / m_nShadowAtlasWidth;
+	MatrixInverseGeneral( matViewProj, m_GBufferState.m_matProjectionToWorld );
+	m_GBufferState.m_matWorldToProjection = matViewProj;
+	m_GBufferState.m_vecCameraOrigin = view.origin;
+	m_GBufferState.m_flInvViewWidth = 1.0f / view.width;
+	m_GBufferState.m_flInvViewHeight = 1.0f / view.height;
+	m_GBufferState.m_nShadowFilterQuality = nr_shadow_filter_quality.GetInt();
+	m_GBufferState.m_flInvShadowAtlasSize = 1.0f / m_nShadowAtlasWidth;
 
 	float flZNear = view.zNear;
 	float flThreshold = nr_lights_vol_check_threshold.GetFloat();
@@ -3533,7 +3533,7 @@ void CNewRenderer::DrawPointLights( const CViewSetup &view, CMatRenderContextPtr
 		{
 			if ( i == 2 || i == 3 )
 				pRenderContext->SetGBufferTexLightSpec( lights[j]->m_CookieTexture );
-			memcpy( m_GBufferState.m_nLight0, &lights[j]->m_ShaderData, sizeof( newLightShaderData_t ) );
+			memcpy( &m_GBufferState.m_vecLightCenter, &lights[j]->m_ShaderData, sizeof( newLightShaderData_t ) );
 			pRenderContext->SetGBufferState( m_GBufferState );
 			m_pLightMesh0->Draw();
 			lights[j]->m_bDrawnThisFrame = false;
@@ -3570,7 +3570,7 @@ void CNewRenderer::DrawPointLights( const CViewSetup &view, CMatRenderContextPtr
 		{
 			if ( i == 2 || i == 3 )
 				pRenderContext->SetGBufferTexLightSpec( lights[j]->m_CookieTexture );
-			memcpy( m_GBufferState.m_nLight0, &lights[j]->m_ShaderData, sizeof( newLightShaderData_t ) );
+			memcpy( &m_GBufferState.m_vecLightCenter, &lights[j]->m_ShaderData, sizeof( newLightShaderData_t ) );
 			pRenderContext->SetGBufferState( m_GBufferState );
 			m_pLightMesh2->Draw();
 			lights[j]->m_bDrawnThisFrame = false;
@@ -3590,7 +3590,7 @@ void CNewRenderer::DrawSpotLights( const CViewSetup &view, CMatRenderContextPtr 
 		pRenderContext->Bind( m_pFlashlightMaterial );
 		pRenderContext->SetGBufferShadowMap( m_ShadowMapFlashlight );
 		pRenderContext->SetGBufferTexLightSpec( m_FlashlightTexture );
-		memcpy( m_GBufferState.m_nLight0, &m_SpotLight1068.m_ShaderData, sizeof( newLightShaderData_t ) );
+		memcpy( &m_GBufferState.m_vecLightCenter, &m_SpotLight1068.m_ShaderData, sizeof( newLightShaderData_t ) );
 		pRenderContext->SetGBufferState( m_GBufferState );
 		m_pLightMesh2->Draw();
 		pRenderContext->SetGBufferShadowMap( m_ShadowMap );
@@ -3602,7 +3602,7 @@ void CNewRenderer::DrawSpotLights( const CViewSetup &view, CMatRenderContextPtr 
 			pRenderContext->Bind( m_pSpotLightInsideMaterials[1] );
 		else
 			pRenderContext->Bind( m_pSpotLightInsideMaterials[0] );
-		memcpy( m_GBufferState.m_nLight0, &m_SpotLightbf8.m_ShaderData, sizeof( newLightShaderData_t ) );
+		memcpy( &m_GBufferState.m_vecLightCenter, &m_SpotLightbf8.m_ShaderData, sizeof( newLightShaderData_t ) );
 		pRenderContext->SetGBufferState( m_GBufferState );
 		m_pLightMesh2->Draw();
 	}
@@ -3641,7 +3641,7 @@ void CNewRenderer::DrawSpotLights( const CViewSetup &view, CMatRenderContextPtr 
 		{
 			if ( i == 2 || i == 3 )
 				pRenderContext->SetGBufferTexLightSpec( lights[j]->m_CookieTexture );
-			memcpy( m_GBufferState.m_nLight0, &lights[j]->m_ShaderData, sizeof( newLightShaderData_t ) );
+			memcpy( &m_GBufferState.m_vecLightCenter, &lights[j]->m_ShaderData, sizeof( newLightShaderData_t ) );
 			pRenderContext->SetGBufferState( m_GBufferState );
 			m_pLightMesh1->Draw();
 			lights[j]->m_bDrawnThisFrame = false;
@@ -3678,7 +3678,7 @@ void CNewRenderer::DrawSpotLights( const CViewSetup &view, CMatRenderContextPtr 
 		{
 			if ( i == 2 || i == 3 )
 				pRenderContext->SetGBufferTexLightSpec( lights[j]->m_CookieTexture );
-			memcpy( m_GBufferState.m_nLight0, &lights[j]->m_ShaderData, sizeof( newLightShaderData_t ) );
+			memcpy( &m_GBufferState.m_vecLightCenter, &lights[j]->m_ShaderData, sizeof( newLightShaderData_t ) );
 			pRenderContext->SetGBufferState( m_GBufferState );
 			m_pLightMesh2->Draw();
 			lights[j]->m_bDrawnThisFrame = false;
@@ -3690,7 +3690,7 @@ void CNewRenderer::RenderLightBuffer( CViewSetup &view, bool bMainView, int nPas
 {
 	VPROF_BUDGET( "CNewRenderer::RenderLightBuffer", "DEFERRED_LIGHTS" );
 	UpdateWholeSceneStats();
-	m_GBufferState.m_bData0 = false;
+	m_GBufferState.m_bEnabled = false;
 	DrawEditorSelection( view, bMainView, nPass );
 
 	CMatRenderContextPtr pRenderContext( materials );
@@ -3860,7 +3860,7 @@ void CNewRenderer::RenderShadowFace( newLightShadowFace_t *pFace, bool bStatic, 
 
 	if ( bClear )
 	{
-		m_GBufferState.m_vecData2[0] = vecRect;
+		m_GBufferState.m_vecLightShadowRect[0] = vecRect;
 		pRenderContext->SetGBufferState( m_GBufferState );
 		pRenderContext->SetGBufferTexDepth( m_ShadowMapStaticRT );
 		pRenderContext->PushRenderTargetAndViewport( m_ShadowMapRT, m_ShadowMap, shadowView.x, shadowView.y, shadowView.width, shadowView.height );
