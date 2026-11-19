@@ -639,17 +639,19 @@ void CXenHealingPylon::OnBeginState( const PylonState &prevState )
 	SetCycle( 0.0f );
 	ResetSequence( m_ArrayStateSequences[m_iStateCurrent] );
 
-	if ( m_iStateCurrent == PYLON_STATE_DYING )
+	switch ( m_iStateCurrent )
 	{
+	case PYLON_STATE_DYING:
 		m_lifeState = LIFE_DYING;
-	}
-	else if ( m_iStateCurrent == PYLON_STATE_DIED )
-	{
+		break;
+
+	case PYLON_STATE_DIED:
 		m_lifeState = LIFE_DEAD;
-	}
-	else
-	{
+		break;
+
+	default:
 		m_lifeState = LIFE_ALIVE;
+		break;
 	}
 
 	if ( !m_bCanBeDamagedOnlyWhileHealing )
@@ -677,7 +679,8 @@ void CXenHealingPylon::OnEndState( const PylonState &newState )
 		FOR_EACH_VEC_BACK( m_HealingRequestsList, i )
 		{
 			XenPylonHealingRequestData &request = m_HealingRequestsList[i];
-			request.flTimeToStop += Max( request.flTimeToStart - request.flTimeRequested, 0.0f ) + SequenceDuration( m_ArrayStateSequences[PYLON_STATE_OPENING] );
+			float flDuration = SequenceDuration( m_ArrayStateSequences[PYLON_STATE_OPENING] );
+			request.flTimeToStop += Max( request.flTimeToStart - request.flTimeRequested, 0.0f ) + flDuration;
 		}
 	}
 }
