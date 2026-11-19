@@ -1402,7 +1402,7 @@ float CXenShieldPanel::GetHealthAmountWithHealing( void ) const
 	if ( m_lifeState == LIFE_ALIVE )
 	{
 		float flHealingFraction = Min( ( gpGlobals->curtime - m_flLastHealingContextThinkTime ) / m_flHealingTickDelta, 1.0f );
-		flHealthFraction = Min( ( m_iHealth + flHealingFraction * m_iHealingPointsPerTick ) / GetMaxHealth(), 1.0f );
+		flHealthFraction = Min( ( flHealingFraction * m_iHealingPointsPerTick + m_iHealth ) / GetMaxHealth(), 1.0f );
 	}
 
 	return flHealthFraction;
