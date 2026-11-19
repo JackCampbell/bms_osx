@@ -308,3 +308,10 @@ Any other code calling `g_pParticleSystemMgr->PrecacheParticleSystem( name )` mu
   `CUtlRBTree<CWorldListCache::Entry_t*,...>::RemoveAll` (map: `NextInorder`); `DrawOpaqueRenderables` (0x70a940)
   and `CViewRender::DrawViewModels` (0x707b20) each take two more bools than the map's names, and
   `DrawDeferredLights` (0x7049b0) three.
+- **bms-ccl-npc-weapons (`ccl-npc-weapons-baseviewport-getpanels.patch`, 95e527ef):** landed in a different form.
+  Retail `CBaseViewport` has CS:GO's containers: `CUtlDict<IViewPortPanel*,int> m_Panels` (+0x1a8, the 0x24 missing
+  bytes; case-insensitive, `FindPanelByName` looks it up) and `CUtlVector<IViewPortPanel*> m_UnorderedPanels`
+  (+0x1cc, count +0x1d8). `GetPanels()` is public and returns `m_UnorderedPanels`, so your call sites are
+  unchanged; drop your header overlay (it returns `m_Panels`, now the dictionary). With your 95e527ef
+  hl2_clientmode.cpp compiled on this tree, `ClientModeBlackMesaNormal::Update` reads +0x1cc/+0x1d8 like retail;
+  189 of 235 instructions align, the rest is the first loop's structure and registers.
