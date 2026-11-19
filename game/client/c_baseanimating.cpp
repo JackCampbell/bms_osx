@@ -766,6 +766,79 @@ class C_BaseAnimatingGameSystem : public CAutoGameSystem
 	}
 } g_BaseAnimatingGameSystem;
 
+BEGIN_DATADESC( C_BaseAnimating )
+	DEFINE_FIELD( m_mdlDetailFx.bIntialized, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_mdlDetailFx.bActive, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_mdlDetailFx.nType, FIELD_SHORT ),
+	DEFINE_FIELD( m_mdlDetailFx.endTime, FIELD_FLOAT ),
+	DEFINE_FIELD( m_mdlDetailFx.sOffset, FIELD_FLOAT ),
+	DEFINE_FIELD( m_mdlDetailFx.tOffset, FIELD_FLOAT ),
+	DEFINE_FIELD( m_mdlDetailFx.scale, FIELD_FLOAT ),
+END_DATADESC()
+
+extern ConVar cl_mdldetailfx_blood_time;
+extern ConVar cl_mdldetailfx_slime_time;
+
+#define MDLDETAILFX_RAGDOLL_TIME	666.0f
+
+bool C_BaseAnimating::StartMdlDetailFx( const MdlDetailFxStart_t &start )
+{
+	if ( start.nType != m_mdlDetailFx.nType || !m_mdlDetailFx.bActive )
+	{
+		ClearMdlDetailFx();
+		m_mdlDetailFx.bActive = true;
+		m_mdlDetailFx.bIntialized = false;
+		m_mdlDetailFx.nType = start.nType;
+	}
+
+	float flDuration = start.flDuration;
+	if ( flDuration <= 0.0f )
+	{
+		if ( IsRagdoll() )
+		{
+			flDuration = MDLDETAILFX_RAGDOLL_TIME;
+		}
+		else if ( m_mdlDetailFx.nType == 2 )
+		{
+			flDuration = cl_mdldetailfx_slime_time.GetFloat();
+		}
+		else
+		{
+			flDuration = cl_mdldetailfx_blood_time.GetFloat();
+		}
+	}
+
+	m_mdlDetailFx.endTime = flDuration + gpGlobals->curtime;
+	return true;
+}
+
+bool C_BaseAnimating::SetMdlDetailFxTransform( const Vector &vecTransform )
+{
+	m_mdlDetailFx.bIntialized = true;
+	m_mdlDetailFx.sOffset = vecTransform.x;
+	m_mdlDetailFx.tOffset = vecTransform.y;
+	m_mdlDetailFx.scale = vecTransform.z;
+	return true;
+}
+
+void C_BaseAnimating::CopyMdlDetailFx( C_BaseAnimating *pOther )
+{
+	if ( !pOther )
+		return;
+
+	m_mdlDetailFx = *pOther->GetMdlDetailFx();
+	if ( IsRagdoll() )
+	{
+		m_mdlDetailFx.endTime = MDLDETAILFX_RAGDOLL_TIME + gpGlobals->curtime;
+	}
+}
+
+void C_BaseAnimating::ClearMdlDetailFx( void )
+{
+	memset( &m_mdlDetailFx, 0, sizeof( m_mdlDetailFx ) );
+}
+#line 668
+
 
 //-----------------------------------------------------------------------------
 // Purpose: convert axis rotations to a quaternion
