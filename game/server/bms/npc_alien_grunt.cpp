@@ -329,9 +329,25 @@ float CNPC_AlienGrunt::MaxYawSpeed()
 	return sk_alien_grunt_turn_speed.GetFloat();
 }
 
-bool CNPC_AlienGrunt::OverrideMoveFacing( AILocalMoveGoal_t const& a0, float a1 )
+bool CNPC_AlienGrunt::OverrideMoveFacing( const AILocalMoveGoal_t &move, float flInterval )
 {
-	return BaseClass::OverrideMoveFacing( a0, a1 );
+	CBaseCombatCharacter *pEnemy = GetEnemyCombatCharacterPointer();
+	if ( pEnemy && pEnemy->FVisible( this ) )
+	{
+		Vector vecEnemyLKP = GetEnemyLKP();
+		Vector vecMoveDir = move.dir;
+		Vector vecEyePosition = EyePosition();
+		Vector vecToEnemy = vecEnemyLKP - vecEyePosition;
+		VectorNormalize( vecToEnemy );
+
+		float flDot = DotProduct( vecMoveDir, vecToEnemy );
+		if ( flDot > -0.38268343f )
+		{
+			AddFacingTarget( pEnemy, pEnemy->WorldSpaceCenter(), 1.0f, ( flDot + 0.38268343f ) * 0.25f );
+		}
+	}
+
+	return BaseClass::OverrideMoveFacing( move, flInterval );
 }
 
 void CNPC_AlienGrunt::OnUpdateShotRegulator()
