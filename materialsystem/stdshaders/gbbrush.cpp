@@ -73,7 +73,7 @@ void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 			{
 				nSpecMode = GetIntParam( info.m_nSpecMapMode, params );
 			}
-			bool bHasSpecMap = !hasSelfIllum && nSpecMode && IsTextureSet( info.m_nSpecMapTexture, params );
+			bool bHasSpecMap = !hasSelfIllum && nSpecMode && ( info.m_nSpecMapTexture != -1 ) && params[info.m_nSpecMapTexture]->IsTexture();
 
 			if ( bNeedRegenStaticCmds )
 			{
@@ -191,6 +191,7 @@ void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 
 			bool bSeamlessMapping = ( ( info.m_nSeamlessMappingScale != -1 ) && 
 									  ( params[info.m_nSeamlessMappingScale]->GetFloatValue() != 0.0 ) );
+			float flSeamlessMapping = bSeamlessMapping ? 1.0f : 0.0f;
 			pContextData->m_SemiStaticCmdsOut.SetVertexShaderTextureTransform( VERTEX_SHADER_SHADER_SPECIFIC_CONST_0, info.m_nBaseTextureTransform );
 			pContextData->m_SemiStaticCmdsOut.SetVertexShaderTextureTransform( VERTEX_SHADER_SHADER_SPECIFIC_CONST_2, info.m_nBumpTransform );
 
@@ -200,7 +201,7 @@ void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 				flVertexColor = ( hasBump2 || hasBaseTexture2 ) ? 2.0f : 1.0f;
 			}
 			pContextData->m_SemiStaticCmdsOut.SetVertexShaderConstant4( VERTEX_SHADER_SHADER_SPECIFIC_CONST_4,
-				bSeamlessMapping ? 1.0f : 0.0f, params[info.m_nSeamlessMappingScale]->GetFloatValue(), ( int )pContextData->m_bVertexShaderFastPath, flVertexColor );
+				flSeamlessMapping, params[info.m_nSeamlessMappingScale]->GetFloatValue(), ( int )pContextData->m_bVertexShaderFastPath, flVertexColor );
 
 			// set up shader modulation color
 			float color[4] = { 1.0, 1.0, 1.0, 1.0 };
