@@ -1,12 +1,13 @@
 diff --git a/game/client/bms/c_bms_player.h b/game/client/bms/c_bms_player.h
-index a9b973ecf..c63e554dc 100644
+index a9b973ecf..c14d1d34d 100644
 --- a/game/client/bms/c_bms_player.h
 +++ b/game/client/bms/c_bms_player.h
-@@ -71,6 +71,7 @@ public:
+@@ -71,6 +71,8 @@ public:
  	virtual bool			ShouldCollide( int collisionGroup, int contentsMask ) const;
  	virtual void			SharedSpawn();
  	virtual void			UpdateStepSound( surfacedata_t *psurface, const Vector &vecOrigin, const Vector &vecVelocity );
 +	virtual void			FireBullets( const FireBulletsInfo_t &info );
++	virtual void			ItemPostFrame( void );
  	virtual void			CalcViewRoll( QAngle& eyeAngles );
  	virtual void			ExitLadder();
  	virtual void			CalcPlayerView( Vector& eyeOrigin, QAngle& eyeAngles, float& fov );
