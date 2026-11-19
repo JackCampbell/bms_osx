@@ -1656,6 +1656,19 @@ TUs 8,480 -> 8,476 / 8,468 / 8,464, 23 client TUs 6,118 -> 6,092 / 6,053 / 6,016
 bms_game_instance_data, misc_dead_hev; studiorender r_studiodecal). No global or per-file flag.
 Verdict: `/Volumes/Storage/sco/bms-survey/requests/headers-inline-min-speedup.md`.
 
+### 97. `GPU_GodRayState_t` / `GPU_XogState_t` member types from retail's copy code (bms-render-r2 22f32207)
+
+`render-xog-godray-copy-types.patch`: `GPU_GodRayState_t::m_nData0[6]` becomes two `Vector`s (retail's
+`operator=` copies them with `movss`, the copy constructor with integer moves: trivial copy ctor plus
+user-provided `operator=`), and `GPU_XogState_t`'s four-float groups become `GPU_XogVector4_t` (`Vector` +
+`float`, with `operator const float *` so gbxog.cpp compiles unchanged), the sky colour `Vector` + `int`
+(`SetXogState` copies offset 0x15c as an integer; `GetXogState` is `rep movsd`). Layout and size unchanged.
+Measured on an int-4 snapshot (9ebdc881) with the strict matcher: shaderapidx8.o 860 -> 862 / 883
+(`SetXogState`, `SetGodRayState`; no losses); unchanged: materialsystem_srv `cmatqueuedrendercontext` 898 / 903,
+`cmatrendercontext` 369 / 379, `cmatnullrendercontext` 240 / 240, `mat_stub` 959 / 959; shaderapiempty_srv
+741 / 741; stdshader_dx9 gbxog, fpsindicator, grblur, grdisk, grfinal, grmask all whole-TU exact before and
+after; client newpostprocess.o 129 / 140. render-r2 can drop its overlay.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
