@@ -15,13 +15,16 @@ IMPLEMENT_NETWORKCLASS_ALIASED( EnvBeamTeam, DT_EnvBeamTeam )
 LINK_ENTITY_TO_CLASS( beamteam, CEnvBeamTeam );
 
 BEGIN_NETWORK_TABLE( CEnvBeamTeam, DT_EnvBeamTeam )
+#ifndef CLIENT_DLL
 	SendPropInt( SENDINFO( m_iTeamNum ), 6 ),
 	SendPropInt( SENDINFO( m_iOwnerEntIdx ) ),
+#endif
 END_NETWORK_TABLE()
 
 BEGIN_NETWORK_TABLE( CEnvBeamTeam, DT_EnvBeamTeamPredictableId )
 END_NETWORK_TABLE()
 
+#ifndef CLIENT_DLL
 BEGIN_DATADESC( CEnvBeamTeam )
 	DEFINE_FIELD( m_iTeamNum, FIELD_INTEGER ),
 	DEFINE_FIELD( m_iOwnerEntIdx, FIELD_INTEGER ),
@@ -36,3 +39,5 @@ CEnvBeamTeam *CEnvBeamTeam::BeamCreate( int iTeam, int iOwnerEntIdx, const char 
 
 	return pBeam;
 }
+
+#endif // !CLIENT_DLL
