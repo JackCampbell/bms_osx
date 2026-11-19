@@ -567,7 +567,7 @@ float CNPC_Gargantua::MaxYawSpeed()
 
 float CNPC_Gargantua::StepHeight() const
 {
-	return BaseClass::StepHeight();
+	return 50.0f;
 }
 
 Vector CNPC_Gargantua::FacingPosition()
