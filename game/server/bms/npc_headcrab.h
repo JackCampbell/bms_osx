@@ -54,6 +54,7 @@ public:
 	int		OnTakeDamage_Alive( const CTakeDamageInfo &info );
 	void	ClampRagdollForce( const Vector &vecForceIn, Vector *vecForceOut );
 	void	Event_Killed( const CTakeDamageInfo &info );
+	bool	Event_Gibbed( const CTakeDamageInfo &info );
 	void	BuildScheduleTestBits( void );
 	bool	FValidateHintType( CAI_Hint *pHint );
 
@@ -263,7 +264,7 @@ public:
 	float	m_flSlowRunTime;
 	float	m_flPauseTime;
 	Vector	m_vecJumpVel;
-	float	m_flNextChirpTime;
+	float	m_flDieTime;
 
 	void	BiteSound( void );
 	void	PainSound( const CTakeDamageInfo &info );

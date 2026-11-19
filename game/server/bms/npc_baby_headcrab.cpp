@@ -1692,6 +1692,12 @@ void CBaseHeadcrab::Touch( CBaseEntity *pOther )
 	BaseClass::Touch(pOther);
 }
 
+bool CBaseHeadcrab::Event_Gibbed( const CTakeDamageInfo &info )
+{
+	EmitSound( "NPC_HeadCrab.Gib" );
+	return BaseClass::Event_Gibbed( info );
+}
+
 //-----------------------------------------------------------------------------
 // Purpose: 
 // Input  : pevInflictor - 
@@ -2615,7 +2621,7 @@ void CBabyCrab::Spawn( void )
 
 	m_iRunMode = HEADCRAB_RUNMODE_IDLE;
 	m_flPauseTime = 999999;
-	m_flNextChirpTime = gpGlobals->curtime + RandomInt( 15, 25 );
+	m_flDieTime = gpGlobals->curtime + RandomInt( 15, 25 );
 
 	NPCInit();
 
@@ -2689,7 +2695,13 @@ void CBabyCrab::RunTask( const Task_t *pTask )
 #define HEADCRAB_ACCELERATION 0.1
 void CBabyCrab::PrescheduleThink( void )
 {
-#if 1 // #IF 0 this to stop the accelrating/decelerating movement.
+	if ( gpGlobals->curtime > m_flDieTime )
+	{
+		CTakeDamageInfo info( this, this, 12.0f, DMG_DIRECT );
+		TakeDamage( info );
+		return;
+	}
+
 	if( IsAlive() && GetNavigator()->IsGoalActive() )
 	{
 		switch( m_iRunMode )
@@ -2721,7 +2733,7 @@ void CBabyCrab::PrescheduleThink( void )
 				m_flPlaybackRate = HEADCRAB_RUN_MAXSPEED;
 				m_iRunMode = HEADCRAB_RUNMODE_FULLSPEED;
 
-				m_flSlowRunTime = gpGlobals->curtime + random->RandomFloat( 0.1, 1.0 );
+				m_flSlowRunTime = gpGlobals->curtime + random->RandomFloat( 1.0, 3.0 );
 			}
 			break;
 
@@ -2736,7 +2748,7 @@ void CBabyCrab::PrescheduleThink( void )
 				m_iRunMode = HEADCRAB_RUNMODE_PAUSE;
 				SetActivity( ACT_IDLE );
 				GetNavigator()->SetMovementActivity(ACT_IDLE);
-				m_flPauseTime = gpGlobals->curtime + random->RandomFloat( 0.2, 0.5 );
+				m_flPauseTime = gpGlobals->curtime + random->RandomFloat( 0.1, 0.5 );
 				m_flRealGroundSpeed = 0.0;
 			}
 			break;
@@ -2759,13 +2771,12 @@ void CBabyCrab::PrescheduleThink( void )
 			break;
 		}
 
-		m_flGroundSpeed = m_flRealGroundSpeed * m_flPlaybackRate;
+		m_flGroundSpeed = 1000.0f;
 	}
 	else
 	{
 		m_flPauseTime = gpGlobals->curtime - 1;
 	}
-#endif
 
 	BaseClass::PrescheduleThink();
 }
