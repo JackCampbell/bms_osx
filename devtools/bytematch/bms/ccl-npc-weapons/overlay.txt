@@ -7,3 +7,4 @@ ccl-npc-weapons-baseentity-hasspawnflags-public.patch
 ccl-npc-weapons-gluon-viewpunch-temporary.patch
 ccl-shared-gamerules-status-shared.patch
 ccl-npc-weapons-crossbow-primaryattack-toggle.patch
+ccl-npc-weapons-link-entity-expanded-classname.patch
