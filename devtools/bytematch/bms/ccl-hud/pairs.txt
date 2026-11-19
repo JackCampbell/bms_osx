@@ -85,3 +85,16 @@ CMortarControlScreen::DrawTextureAt(int, int, int) 0x45c090
 CMortarControlScreen::DrawFireButtonBackground(Color const&) 0x45c2e0
 CMortarControlScreen::GetTargetPosition(Vector*) 0x45c370
 CMortarControlScreen::FireMortar() 0x45c920
+# link 206 CBlackMesaViewRender
+GetBlackMesaViewRender() 0x3abe10
+CBlackMesaViewRender::LevelInit(void*) 0x3abeb0
+CBlackMesaViewRender::LevelShutdown() 0x3abf10
+CBlackMesaViewRender::InitRenderTargets() 0x3abf70
+CBlackMesaViewRender::ShutdownRenderTargets() 0x3abf90
+CBlackMesaViewRender::ClearFirstFrame() 0x3abfe0
+CBlackMesaViewRender::DrawDownsample(CMatRenderContextPtr&, ITexture*, IMaterial*, int, int, int, int) 0x3ac030
+CBlackMesaViewRender::IsScopeZoomed() 0x3ac120
+CBlackMesaViewRender::SetScopeZoomed(bool) 0x3ac130
+CBlackMesaViewRender::RenderHudPostProcessing(CViewSetup const&) 0x3aa870
+CBlackMesaViewRender::UpdateCascadedShadows(CViewSetup const&) 0x3aa650
+CBlackMesaViewRender::ResetCrossbowScope() 0x3aa630

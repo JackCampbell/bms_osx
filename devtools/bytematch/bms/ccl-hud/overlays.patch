@@ -53,6 +53,81 @@ index 1305382a..1cc1aa1b 100644
  	virtual void ListWorkshopItems( int *pCount, ProxyUIWorkshopItem *pItems ) = 0;
  	virtual void ListModEntries( int *pCount, ProxyUIModEntry *pEntries ) = 0;
  };
+diff --git a/game/client/viewrender.cpp b/game/client/viewrender.cpp
+index 67a8307c..737d9487 100644
+--- a/game/client/viewrender.cpp
++++ b/game/client/viewrender.cpp
+@@ -1154,7 +1154,7 @@ bool CViewRender::ShouldDrawBrushModels( void )
+ //-----------------------------------------------------------------------------
+ // Purpose: Performs screen space effects, if any
+ //-----------------------------------------------------------------------------
+-void CViewRender::PerformScreenSpaceEffects( int x, int y, int w, int h )
++void CViewRender::PerformScreenSpaceEffects( const CViewSetup &view )
+ {
+ 	VPROF("CViewRender::PerformScreenSpaceEffects()");
+ 	tmZone( TELEMETRY_LEVEL0, TMZF_NONE, "%s", __FUNCTION__ );
+@@ -1163,7 +1163,7 @@ void CViewRender::PerformScreenSpaceEffects( int x, int y, int w, int h )
+ 	if ( engine->IsHammerRunning() )
+ 		return;
+ 
+-	g_pScreenSpaceEffects->RenderEffects( x, y, w, h );
++	g_pScreenSpaceEffects->RenderEffects( 0, 0, view.width, view.height );
+ }
+ 
+ 
+@@ -1291,6 +1291,11 @@ void CViewRender::SetCurrentlyDrawingEntity( C_BaseEntity *pEnt )
+ 	m_pCurrentlyDrawingEntity = pEnt;
+ }
+ 
++bool CViewRender::UpdateShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView, bool bRenderWorldAndObjects, bool bRenderViewModels )
++{
++	return UpdateShadowDepthTexture( pRenderTarget, pDepthTexture, shadowView );
++}
++
+ bool CViewRender::UpdateShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowViewIn )
+ {
+ 	VPROF_INCREMENT_COUNTER( "shadow depth textures rendered", 1 );
+@@ -2089,7 +2094,7 @@ void CViewRender::RenderView( const CViewSetup &view, int nClearFlags, int whatT
+ 			engine->GrabPreColorCorrectedFrame( view.x, view.y, view.width, view.height );
+ 		}
+ 
+-		PerformScreenSpaceEffects( 0, 0, view.width, view.height );
++		PerformScreenSpaceEffects( view );
+ 
+ 		if ( g_pMaterialSystemHardwareConfig->GetHDRType() == HDR_TYPE_INTEGER )
+ 		{
+@@ -3016,7 +3021,7 @@ void CViewRender::ViewDrawScene_Intro( const CViewSetup &view, int nClearFlags,
+ 	PixelVisibility_EndCurrentView();
+ 
+ 	// And here are the screen-space effects
+-	PerformScreenSpaceEffects( 0, 0, view.width, view.height );
++	PerformScreenSpaceEffects( view );
+ 
+ 	// Make sure sound doesn't stutter
+ 	engine->Sound_ExtraUpdate();
+diff --git a/game/client/viewrender.h b/game/client/viewrender.h
+index 723c3222..b644341d 100644
+--- a/game/client/viewrender.h
++++ b/game/client/viewrender.h
+@@ -400,6 +400,7 @@ public:
+ 	virtual void		  SetCurrentlyDrawingEntity( C_BaseEntity *pEnt );
+ 
+ 	virtual bool		UpdateShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView );
++	virtual bool		UpdateShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView, bool bRenderWorldAndObjects, bool bRenderViewModels );
+ 
+ 	int GetBaseDrawFlags() { return m_BaseDrawFlags; }
+ 	virtual bool ShouldForceNoVis()  { return m_bForceNoVis; }
+@@ -440,7 +441,9 @@ private:
+ 	bool			ShouldDrawViewModel( bool drawViewmodel );
+ 	void			DrawViewModels( const CViewSetup &view, bool drawViewmodel );
+ 
+-	void			PerformScreenSpaceEffects( int x, int y, int w, int h );
++protected:
++	virtual void	PerformScreenSpaceEffects( const CViewSetup &view );
++private:
+ 
+ 	// Overlays
+ 	void			SetScreenOverlayMaterial( IMaterial *pMaterial );
 diff --git a/public/cdll_int.h b/public/cdll_int.h
 index 1d016866..4fe4c3b6 100644
 --- a/public/cdll_int.h
@@ -197,3 +272,26 @@ index 667c7107..9c99cedf 100644
 +
  #endif // GAMETRACE_H
  
+diff --git a/public/ivrenderview.h b/public/ivrenderview.h
+index 1b5a3809..74712756 100644
+--- a/public/ivrenderview.h
++++ b/public/ivrenderview.h
+@@ -26,6 +26,7 @@ class CViewSetup;
+ class CEngineSprite;
+ class IClientEntity;
+ class IMaterial;
++class IMatRenderContext;
+ struct model_t;
+ class IClientRenderable;
+ class CVolumeCuller;
+@@ -291,8 +292,8 @@ public:
+ 
+ 	// Push, pop views (see PushViewFlags_t above for flags)
+ 	virtual void			Push3DView( const CViewSetup &view, int nFlags, ITexture* pRenderTarget, Frustum frustumPlanes ) = 0;
+-	virtual void			Push2DView( const CViewSetup &view, int nFlags, ITexture* pRenderTarget, Frustum frustumPlanes ) = 0;
+-	virtual void			PopView( Frustum frustumPlanes ) = 0;
++	virtual void			Push2DView( IMatRenderContext *pRenderContext, const CViewSetup &view, int nFlags, ITexture* pRenderTarget, Frustum frustumPlanes ) = 0;
++	virtual void			PopView( IMatRenderContext *pRenderContext, Frustum frustumPlanes ) = 0;
+ 
+ 	// Sets the main view
+ 	virtual void			SetMainView( const Vector &vecOrigin, const QAngle &angles ) = 0;

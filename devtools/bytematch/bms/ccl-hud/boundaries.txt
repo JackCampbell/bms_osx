@@ -14,3 +14,6 @@
 # CMortarControlScreen's out-of-line functions (destructor, Init, mouse handlers, draw helpers, Paint) follow the
 # ammo HUD's in-class functions; TU 309's initializer registers mortar_control_screen, so they open TU 309, not 308.
 0x45b690 0x45c370 309
+# PrecacheHUDPostProcessingEffects::ClientEffectRegister::Cache (retail map name) and CBlackMesaViewRender's slot 42
+# override open TU 206 (the precache block sits above the view renderer), not 204.
+0x3aa530 0x3aa650 206
