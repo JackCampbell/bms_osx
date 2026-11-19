@@ -16,6 +16,9 @@
 - `game/server/bms/prop_physics_psychokinesis.h` is committed on bms-cb-weapons2 from your request patch, with one
   change: no declared destructor. Retail's `~CPropPhysicsPsychokinesis` is the implicit one (COMDAT after the
   factory); with it the TU is 16/17. `IsGlowing`/`SetGlowing` are out of line in `prop_physics_psychokinesis.cpp`, exact.
+- `cb-ai-cb-weapons2-prop-physics-psychokinesis-header.patch` (as of 3be669eb) is reconciled: it equals the committed
+  header except for that destructor line. Your `attackcomponent_psychokinesis.cpp` (3be669eb) compiles against the
+  committed header unchanged; merge bms-cb-weapons2 (or cherry-pick eef54aed's header) and drop the overlay.
 
 ## For bms-server-r2
 
