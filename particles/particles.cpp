@@ -882,6 +882,8 @@ CParticleCollection::CParticleCollection( )
 	COMPILE_TIME_ASSERT( ( MAX_RANDOM_FLOATS & ( MAX_RANDOM_FLOATS - 1 ) ) == 0 );
 	COMPILE_TIME_ASSERT( sizeof( s_pRandomFloats ) / sizeof( float ) >= MAX_RANDOM_FLOATS );
 
+	Plat_FastMemset( this, 0, sizeof(CParticleCollection) );
+
 	m_pNextDef = m_pPrevDef = NULL;
 	m_nUniqueParticleId = 0;
 	m_nRandomQueryCount = 0;
@@ -914,8 +916,6 @@ CParticleCollection::CParticleCollection( )
 		m_ControlPoints[i].m_RightVector.Init( 1, 0, 0 );
 	}
 
-	memset( m_pParticleInitialAttributes, 0, sizeof(m_pParticleInitialAttributes) );
-
 	m_nPerParticleUpdatedAttributeMask = 0;
 	m_nPerParticleInitializedAttributeMask = 0;
 	m_nPerParticleReadInitialAttributeMask = 0;
@@ -928,6 +928,7 @@ CParticleCollection::CParticleCollection( )
 	m_fl4CurTime = Four_Zeros;
 	m_flDt = 0.0f;
 	m_flPreviousDt = 0.05f;
+	m_flTargetDrawTime = 0;
 	m_nParticleFlags = PCFLAGS_FIRST_FRAME;
 	m_pOperatorContextData = NULL;
 	m_pNext = m_pPrev = NULL;
@@ -958,15 +959,21 @@ CParticleCollection::~CParticleCollection( void )
 
 	if ( m_pParticleMemory )
 	{
-		delete[] m_pParticleMemory;
+		MemAlloc_FreeAligned( m_pParticleMemory );
 	}
+
+	if ( m_pPreviousAttributeMemory )
+	{
+		MemAlloc_FreeAligned( m_pPreviousAttributeMemory );
+	}
+
 	if ( m_pParticleInitialMemory )
 	{
-		delete[] m_pParticleInitialMemory;
+		MemAlloc_FreeAligned( m_pParticleInitialMemory );
 	}
 	if ( m_pConstantMemory )
 	{
-		delete[] m_pConstantMemory;
+		MemAlloc_FreeAligned( m_pConstantMemory );
 	}
 	if ( m_pOperatorContextData )
 	{
@@ -1242,18 +1249,14 @@ void CParticleCollection::InitStorage( CParticleSystemDefinition *pDef )
 {
 	Assert( pDef->m_nMaxParticles < 65536 );
 
-	m_nMaxAllowedParticles = min ( MAX_PARTICLES_IN_A_SYSTEM, pDef->m_nMaxParticles );
+	m_nMaxAllowedParticles = MIN( MAX_PARTICLES_IN_A_SYSTEM, pDef->m_nMaxParticles );
 	m_nAllocatedParticles = 4 + 4 * ( ( m_nMaxAllowedParticles + 3 ) / 4 );						    
 
 	int nConstantMemorySize = 3 * 4 * MAX_PARTICLE_ATTRIBUTES * sizeof(float) + 16;
 						 
 	// Align allocation for constant attributes to 16 byte boundaries
-	m_pConstantMemory =	new unsigned char[nConstantMemorySize];
-	m_pConstantAttributes = (float*)( (size_t)( m_pConstantMemory + 15 ) & ~0xF );
-
-	// We have to zero-init the memory so that any attributes that are not initialized
-	// get predictable and sensible values.
-	memset( m_pConstantMemory, 0, nConstantMemorySize );
+	m_pConstantMemory =	(uint8 * ) MemAlloc_AllocAligned( nConstantMemorySize, 16 );
+	m_pConstantAttributes = ( float * ) m_pConstantMemory;
 
 	m_nPerParticleInitializedAttributeMask = pDef->m_nPerParticleInitializedAttributeMask;
 	m_nPerParticleUpdatedAttributeMask = pDef->m_nPerParticleUpdatedAttributeMask;
@@ -1284,22 +1287,23 @@ void CParticleCollection::InitStorage( CParticleSystemDefinition *pDef )
 		}
 	}
 
-	// Gotta allocate a couple extra floats to account for 
-	int nAllocationSize = m_nAllocatedParticles * sz * sizeof(float) + 16;
-	m_pParticleMemory = new unsigned char[ nAllocationSize ];
+	// Gotta allocate a couple extra floats to account for padding
+	int nAllocationSize = m_nAllocatedParticles * sz * sizeof(float) + sizeof( FourVectors );
+	m_pParticleMemory = ( uint8 * ) MemAlloc_AllocAligned( nAllocationSize, 16 );
+	m_nAttributeMemorySize = nAllocationSize;
 	memset( m_pParticleMemory, 0, nAllocationSize );
 
 	// Allocate space for the initial attributes
 	if ( nInitialAttributeSize != 0 )
 	{
-		int nInitialAllocationSize = m_nAllocatedParticles * nInitialAttributeSize * sizeof(float) + 16;
-		m_pParticleInitialMemory = new unsigned char[ nInitialAllocationSize ];
+		int nInitialAllocationSize = m_nAllocatedParticles * nInitialAttributeSize * sizeof(float) + sizeof( FourVectors );
+		m_pParticleInitialMemory = ( uint8 * ) MemAlloc_AllocAligned( nInitialAllocationSize, 16 );
 		memset( m_pParticleInitialMemory, 0, nInitialAllocationSize );
 	}
 
 	// Align allocation to 16-byte boundaries
-	float *pMem = (float*)( (size_t)( m_pParticleMemory + 15 ) & ~0xF );
-	float *pInitialMem = (float*)( (size_t)( m_pParticleInitialMemory + 15 ) & ~0xF );
+	float *pMem = ( float* ) m_pParticleMemory;
+	float *pInitialMem = ( float* )( m_pParticleInitialMemory );
 
 	// Point each attribute to memory associated with that attribute
 	for( int bit = 0; bit < MAX_PARTICLE_ATTRIBUTES; bit++ )
@@ -1308,14 +1312,14 @@ void CParticleCollection::InitStorage( CParticleSystemDefinition *pDef )
 
 		if ( nPerParticleAttributeMask & ( 1 << bit ) )
 		{ 
-			m_pParticleAttributes[ bit ] = pMem;
-			m_nParticleFloatStrides[ bit ] = nAttrSize * 4;
+			m_ParticleAttributes.m_pAttributes[ bit ] = pMem;
+			m_ParticleAttributes.m_nFloatStrides[ bit ] = nAttrSize * 4;
 			pMem += nAttrSize * m_nAllocatedParticles;
 		}
 		else
 		{
-			m_pParticleAttributes[ bit ] = GetConstantAttributeMemory( bit );
-			m_nParticleFloatStrides[ bit ] = 0;
+			m_ParticleAttributes.m_pAttributes[ bit ] = GetConstantAttributeMemory( bit );
+			m_ParticleAttributes.m_nFloatStrides[ bit ] = 0;
 		}
 
 		// Are we reading
@@ -1324,26 +1328,26 @@ void CParticleCollection::InitStorage( CParticleSystemDefinition *pDef )
 			if ( m_nPerParticleReadInitialAttributeMask & ( 1 << bit ) )
 			{
 				Assert( pInitialMem );
-				m_pParticleInitialAttributes[ bit ] = pInitialMem;
-				m_nParticleInitialFloatStrides[ bit ] = nAttrSize * 4;
+				m_ParticleInitialAttributes.m_pAttributes[ bit ] = pInitialMem;
+				m_ParticleInitialAttributes.m_nFloatStrides[ bit ] = nAttrSize * 4;
 				pInitialMem += nAttrSize * m_nAllocatedParticles;
 			}
 			else if ( nPerParticleReadConstantAttributeMask & ( 1 << bit ) )
 			{
-				m_pParticleInitialAttributes[ bit ] = m_pParticleAttributes[ bit ];
-				m_nParticleInitialFloatStrides[ bit ] = m_nParticleFloatStrides[ bit ];
+				m_ParticleInitialAttributes.m_pAttributes[ bit ] = m_ParticleAttributes.m_pAttributes[ bit ];
+				m_ParticleInitialAttributes.m_nFloatStrides[ bit ] = m_ParticleAttributes.m_nFloatStrides[ bit ];
 			}
 			else
 			{
-				m_pParticleInitialAttributes[ bit ] = GetConstantAttributeMemory( bit );
-				m_nParticleInitialFloatStrides[ bit ] = 0;
+				m_ParticleInitialAttributes.m_pAttributes[ bit ] = GetConstantAttributeMemory( bit );
+				m_ParticleInitialAttributes.m_nFloatStrides[ bit ] = 0;
 			}
 		}
 		else
 		{
 			// Catch errors where code is reading data it didn't request
-			m_pParticleInitialAttributes[ bit ] = NULL;
-			m_nParticleInitialFloatStrides[ bit ] = 0;
+			m_ParticleInitialAttributes.m_pAttributes[ bit ] = NULL;
+			m_ParticleInitialAttributes.m_nFloatStrides[ bit ] = 0;
 		}
 	}
 }
@@ -1880,6 +1884,7 @@ static void CHECKSYSTEM( CParticleCollection *pParticles )
 
 void CParticleCollection::SimulateFirstFrame( )
 {
+	m_flPrevSimTime = 1.0e23;
 	m_flDt = 0.0f;
 	m_nDrawnFrames = 0;
 	m_nSimulatedFrames = 1;
@@ -1972,6 +1977,9 @@ void CParticleCollection::Simulate( float dt, bool updateBboxOnly )
 		if ( m_pDef->m_flMaximumTimeStep > 0.0 )
 			flMaxDT = m_pDef->m_flMaximumTimeStep;
 
+		float flMinTime = 0;
+		bool bSaveOldValuesForInterpolation = false;
+
 		// Limit timestep if needed (prevents short lived particles from being created and destroyed before being rendered.
 		//if ( m_pDef->m_flMaximumSimTime != 0.0 && !m_bHasDrawnOnce )
 		if ( m_pDef->m_flMaximumSimTime != 0.0 && ( m_nDrawnFrames <= m_pDef->m_nMinimumFrames ) )
@@ -1987,13 +1995,53 @@ void CParticleCollection::Simulate( float dt, bool updateBboxOnly )
 
 		flRemainingDt = min( flRemainingDt, 10 * flMaxDT );	// no more than 10 passes ever
 
+		m_flTargetDrawTime += flRemainingDt;
+
 		while( flRemainingDt > 0.0 )
 		{
-			float flDT_ThisStep = min( flRemainingDt, flMaxDT );
+			float flDT_ThisStep = flRemainingDt;
+			if ( flDT_ThisStep > flMaxDT )
+			{
+				flDT_ThisStep = flMaxDT;
+			}
+			else
+			{
+				if ( flMinTime > flDT_ThisStep )				// can't do lerping if its going to take multiple steps?
+				{
+					flDT_ThisStep = flMinTime;
+					bSaveOldValuesForInterpolation = true;
+				}
+			}
 			flRemainingDt -= flDT_ThisStep;
+			if ( m_flDt )
+				m_flPreviousDt = m_flDt;
 			m_flDt = flDT_ThisStep;
+			m_flPrevSimTime = m_flCurTime;
 			m_flCurTime += flDT_ThisStep;
 			m_fl4CurTime = ReplicateX4( m_flCurTime );
+
+			// now, if we are oging to interpolate, copy the current values of all attributes away
+			if ( bSaveOldValuesForInterpolation )
+			{
+				// !! speed - we could copy just the active region.
+				if ( ! m_pPreviousAttributeMemory )
+				{
+					m_pPreviousAttributeMemory = ( uint8 * ) MemAlloc_AllocAligned( m_nAttributeMemorySize, 16 );
+					memset( m_pPreviousAttributeMemory, 0, m_nAttributeMemorySize );
+					// set up the pointers
+					m_PreviousFrameAttributes = m_ParticleAttributes;
+					for( int i = 0; i < MAX_PARTICLE_ATTRIBUTES; i++ )
+					{
+						if ( m_ParticleAttributes.Stride( i ) )
+						{
+							m_PreviousFrameAttributes.m_pAttributes[i] = ( float * ) 
+								( GetPrevAttributeMemory() + 
+								  ( m_ParticleAttributes.ByteAddress( i ) - GetAttributeMemory() ) );
+						}
+					}
+				}
+				CopyParticleAttributesToPreviousAttributes();
+			}
 		
 #ifdef _DEBUG
 			m_bIsRunningOperators = true;
@@ -2149,10 +2197,10 @@ void CParticleCollection::InitParticleAttributes( int nStartParticle, int nNumPa
 			}
 
 			// If this assertion fails, it means we're writing into constant memory, which is a nono
-			Assert( m_nParticleFloatStrides[nAttr] != 0 );
+			Assert( m_ParticleAttributes.Stride( nAttr ) != 0 );
 			float *pConstantAttr = GetConstantAttributeMemory( nAttr );
 			*pAttrData = *pConstantAttr;
-			if ( m_nParticleFloatStrides[nAttr] == 12 )
+			if ( m_ParticleAttributes.Stride( nAttr ) == 12 )
 			{
 				pAttrData[4] = pConstantAttr[4];
 				pAttrData[8] = pConstantAttr[8];
@@ -2175,10 +2223,10 @@ void CParticleCollection::CopyInitialAttributeValues( int nStartParticle, int nN
 			{
 				const float *pSrcAttribute = GetFloatAttributePtr( nAttr, i );
 				float *pDestAttribute = GetInitialFloatAttributePtrForWrite( nAttr, i );
-				Assert( m_nParticleInitialFloatStrides[nAttr] != 0 );
-				Assert( m_nParticleFloatStrides[nAttr] == m_nParticleInitialFloatStrides[nAttr] );
+				Assert( m_ParticleInitialAttributes.Stride( nAttr ) != 0 );
+				Assert( m_ParticleAttributes.Stride( nAttr ) == m_ParticleInitialAttributes.Stride( nAttr ) );
 				*pDestAttribute = *pSrcAttribute;
-				if ( m_nParticleFloatStrides[nAttr] == 12 )
+				if ( m_ParticleAttributes.Stride( nAttr ) == 12 )
 				{
 					pDestAttribute[4] = pSrcAttribute[4];
 					pDestAttribute[8] = pSrcAttribute[8];
@@ -2188,6 +2236,18 @@ void CParticleCollection::CopyInitialAttributeValues( int nStartParticle, int nN
 	}
 }
 
+
+void CParticleCollection::CopyParticleAttributesToPreviousAttributes( void ) const
+{
+	for( int i = 0; i < MAX_PARTICLE_ATTRIBUTES; i++ )
+	{
+		if ( m_PreviousFrameAttributes.Stride( i ) )
+		{
+			int nSz = m_nPaddedActiveParticles * 4 * m_PreviousFrameAttributes.Stride( i );
+			memcpy( m_PreviousFrameAttributes.Address( i ), m_ParticleAttributes.Address( i ), nSz );
+		}
+	}
+}
 
 //-----------------------------------------------------------------------------e
 // Computes a random vector inside a sphere
@@ -2597,52 +2657,41 @@ void CParticleCollection::SetDormant( bool bDormant )
 }
 
 
+void CParticleAttributeAddressTable::CopyParticleAttributes( int nSrcIndex, int nDestIndex ) const
+{
+	for( int p = 0; p < ARRAYSIZE( m_pAttributes ); p++ )
+	{
+		switch( m_nFloatStrides[p] )
+		{
+			case 4:										// move a float
+				m_pAttributes[p][nDestIndex] = m_pAttributes[p][nSrcIndex];
+				break;
+
+			case 12:										// move a vec3
+			{
+				// sse weirdness
+				int oldidxsse = 12 * ( nDestIndex >> 2 );
+				int oldofs = oldidxsse + ( nDestIndex & 3 );
+				int lastidxsse = 12 * ( nSrcIndex >> 2 );
+				int lastofs = lastidxsse + ( nSrcIndex & 3 );
+				
+				m_pAttributes[p][oldofs] = m_pAttributes[p][lastofs];
+				m_pAttributes[p][4 + oldofs] = m_pAttributes[p][4 + lastofs];
+				m_pAttributes[p][8 + oldofs] = m_pAttributes[p][8 + lastofs];
+				break;
+			}
+		}
+	}
+}
+
 void CParticleCollection::MoveParticle( int nInitialIndex, int nNewIndex )
 {
 	// Copy the per-particle attributes
-	for( int p = 0; p < MAX_PARTICLE_ATTRIBUTES; ++p )
+	m_ParticleAttributes.CopyParticleAttributes( nInitialIndex, nNewIndex );
+	m_ParticleInitialAttributes.CopyParticleAttributes( nInitialIndex, nNewIndex );
+	if ( m_pPreviousAttributeMemory )
 	{
-		switch( m_nParticleFloatStrides[ p ] )
-		{
-			case 4:										// move a float
-				m_pParticleAttributes[p][nNewIndex] = m_pParticleAttributes[p][nInitialIndex];
-				break;
-
-			case 12:										// move a vec3
-			{
-				// sse weirdness
-				int oldidxsse = 12 * ( nNewIndex >> 2 );
-				int oldofs = oldidxsse + ( nNewIndex & 3 );
-				int lastidxsse = 12 * ( nInitialIndex >> 2 );
-				int lastofs = lastidxsse + ( nInitialIndex & 3 );
-				
-				m_pParticleAttributes[p][oldofs] = m_pParticleAttributes[p][lastofs];
-				m_pParticleAttributes[p][4+oldofs] = m_pParticleAttributes[p][4+lastofs];
-				m_pParticleAttributes[p][8+oldofs] = m_pParticleAttributes[p][8+lastofs];
-				break;
-			}
-		}
-
-		switch( m_nParticleInitialFloatStrides[ p ] )
-		{
-			case 4:										// move a float
-				m_pParticleInitialAttributes[p][nNewIndex] = m_pParticleInitialAttributes[p][nInitialIndex];
-				break;
-				
-			case 12:										// move a vec3
-			{
-				// sse weirdness
-				int oldidxsse = 12 * ( nNewIndex>>2 );
-				int oldofs = oldidxsse + ( nNewIndex & 3 );
-				int lastidxsse = 12 * ( nInitialIndex >> 2 );
-				int lastofs = lastidxsse + ( nInitialIndex & 3 );
-				
-				m_pParticleInitialAttributes[p][oldofs] = m_pParticleInitialAttributes[p][lastofs];
-				m_pParticleInitialAttributes[p][4+oldofs] = m_pParticleInitialAttributes[p][4+lastofs];
-				m_pParticleInitialAttributes[p][8+oldofs] = m_pParticleInitialAttributes[p][8+lastofs];
-				break;
-			}
-		}
+		m_PreviousFrameAttributes.CopyParticleAttributes( nInitialIndex, nNewIndex );
 	}
 }
 
@@ -3921,4 +3970,34 @@ void CParticleCollection::UpdateHitBoxInfo( int nControlPointNumber )
 	hb.m_nNumHitBoxes = g_pParticleSystemMgr->Query()->GetControllingObjectHitBoxInfo(
 		this, nControlPointNumber, MAXSTUDIOBONES, hb.m_pHitBoxes );
 
+}
+
+void GetParticleManifest( CUtlVector<CUtlString>& list, const char *pFile )
+{
+	// Open the manifest file, and read the particles specified inside it
+	KeyValues *manifest = new KeyValues( pFile );
+	if ( manifest->LoadFromFile( g_pFullFileSystem, pFile, "GAME" ) )
+	{
+		for ( KeyValues *sub = manifest->GetFirstSubKey(); sub != NULL; sub = sub->GetNextKey() )
+		{
+			if ( !Q_stricmp( sub->GetName(), "file" ) )
+			{
+				list.AddToTail( sub->GetString() );
+				continue;
+			}
+
+			Warning( "CParticleMgr::Init:  Manifest '%s' with bogus file type '%s', expecting 'file'\n", pFile, sub->GetName() );
+		}
+	}
+	else
+	{
+		Warning( "PARTICLE SYSTEM: Unable to load manifest file '%s'\n", pFile );
+	}
+
+	manifest->deleteThis();
+}
+
+void GetParticleManifest( CUtlVector<CUtlString>& list )
+{
+	GetParticleManifest( list, "particles/particles_manifest.txt" );
 }
