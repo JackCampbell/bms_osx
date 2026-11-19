@@ -114,7 +114,10 @@ int CNPC_Tentacle::SelectSchedule( void )
 	if ( !pPlayer )
 		return SCHED_TENTACLE_IDLE;
 
-	return ( ( pPlayer->GetAbsOrigin() - GetAbsOrigin() ).Length2D() > 600.0f ) ? SCHED_TENTACLE_IDLE : SCHED_TENTACLE_ATTACK_RANDOM;
+	if ( ( pPlayer->GetAbsOrigin() - GetAbsOrigin() ).Length2D() > 600.0f )
+		return SCHED_TENTACLE_IDLE;
+
+	return SCHED_TENTACLE_ATTACK_RANDOM;
 }
 
 bool CNPC_Tentacle::CreateVPhysics( void )
@@ -343,8 +346,7 @@ void CNPC_Tentacle::StartTask( const Task_t *pTask )
 	case TASK_STORE_BESTSOUND_IN_SAVEPOSITION:
 		m_flNextLevelChange = gpGlobals->curtime + RandomFloat( 10.0f, 15.0f );
 		m_flNextGrenadeInteruptCheck = gpGlobals->curtime + 2.0f;
-		BaseClass::StartTask( pTask );
-		break;
+		// fall through
 
 	default:
 		BaseClass::StartTask( pTask );
