@@ -487,7 +487,13 @@ void CNetGraphPanel::InitColors( void )
 			}
 		}
 	}
+
+	textColorDefault = color(GRAPH_RED, GRAPH_GREEN, GRAPH_BLUE, 255);
+	textColorWarn1 = color(255, 255, 31, 255);
+	textColorWarn2 = color(255, 125, 31, 255);
+	textColorWarn3 = color(255, 31, 31, 255);
 }
+#line 491
 
 //-----------------------------------------------------------------------------
 // Purpose: Draw client framerate / usercommand graph
