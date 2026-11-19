@@ -695,8 +695,9 @@ void CNPC_Xontroller::TelekinesisDelayRequest( void )
 
 	if ( IsValidLayer( iLayer ) )
 	{
+		float flCurTime = gpGlobals->curtime;
 		m_bIsTelekinesisActionDelayed = true;
-		m_flTelekinesisDelayRequestTime = gpGlobals->curtime;
+		m_flTelekinesisDelayRequestTime = flCurTime;
 		SetLayerPlaybackRate( iLayer, 0.0f );
 	}
 }
