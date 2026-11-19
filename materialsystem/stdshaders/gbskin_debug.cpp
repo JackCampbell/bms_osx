@@ -7,7 +7,6 @@
 #include "BaseVSShader.h"
 #include "skin_dx9_helper.h"
 #include "gbskin_helper.h"
-#include "bms_shader_convars.h"
 
 #include "GBSkin_debug_vs30.inc"
 #include "GBSkin_debug_vs30_togl.inc"
@@ -16,6 +15,7 @@
 #include "GBProp_Gbuffer_vs30.inc"
 #include "GBSkin_GBuffer_ps30.inc"
 #include "GBSkin_GBuffer_ps30_togl.inc"
+#include "bms_shader_convars.h"
 
 // NOTE: This has to be the last file included!
 #include "tier0/memdbgon.h"
@@ -46,7 +46,7 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			(info.m_nWrinkle != -1) && params[info.m_nWrinkle]->IsTexture() &&
 			(info.m_nStretch != -1) && params[info.m_nStretch]->IsTexture();
 
-		bool bHasBumpWrinkle = bHasBump &&
+		bool bHasBumpWrinkle = !pContextData->m_bForceMinimal && bHasBump &&
 			(info.m_nNormalWrinkle != -1) && params[info.m_nNormalWrinkle]->IsTexture() &&
 			(info.m_nNormalStretch != -1) && params[info.m_nNormalStretch]->IsTexture();
 
@@ -154,13 +154,13 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 				pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER0, info.m_nBaseTexture, info.m_nBaseTextureFrame );
 			}
 
-			if ( !bHasSpecularExponentTexture || !bHasPhong || pContextData->m_bOnePixelTextures )
+			if ( bHasSpecularExponentTexture && bHasPhong && !pContextData->m_bOnePixelTextures )
 			{
-				pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER7, TEXTURE_WHITE );
+				pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER7, info.m_nPhongExponentTexture, -1 );
 			}
 			else
 			{
-				pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER7, info.m_nPhongExponentTexture, -1 );
+				pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER7, TEXTURE_WHITE );
 			}
 
 			if ( !g_pConfig->m_bFastNoBump && !pContextData->m_bOnePixelTextures )
@@ -267,7 +267,12 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 		}
 	}
 
-	if ( pShaderAPI )
+	if ( !pShaderAPI )
+	{
+		pShader->Draw();
+		return;
+	}
+
 	{
 		CCommandBufferBuilder< CFixedCommandStorageBuffer< 1000 > > DynamicCmdsOut;
 		DynamicCmdsOut.Call( pContextData->m_SemiStaticCmdsOut.Base() );
@@ -375,7 +380,7 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			{
 				flWebBurn = dev_web_burn_test_factor.GetFloat();
 			}
-			DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER11, info.m_nWebMaskTexture, -1 );
+			DynamicCmdsOut.BindTexture( SHADER_SAMPLER11, info.m_nWebMaskTexture );
 		}
 		{
 			float vWebParams[4] = { 0.0f, flWebBurn, 0.0f, 0.0f };
