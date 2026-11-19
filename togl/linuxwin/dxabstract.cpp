@@ -3702,75 +3702,45 @@ HRESULT IDirect3DDevice9::StretchRect(IDirect3DSurface9* pSourceSurface,CONST RE
 // other way when translating from D3D to GL at this level
 //
 // This returns a mask, since multiple GLSL "varyings" can be tagged with centroid
-static uint32 CentroidMaskFromName( bool bPixelShader, const char *pName )
+static uint32 CentroidMaskFromName( const char *pName )
 {
-	// Important note: This code has been customized for TF2 - don't blindly merge it into other branches!
 	if ( !pName )
 		return 0;
-	
+
 	// Important: The centroid bitflags must match between all linked vertex/pixel shaders!
-	if ( bPixelShader )
+	if ( V_stristr( pName, "gbbrush_gbuffer_vs" ) || V_stristr( pName, "gbbrush_gbuffer_ps" ) )
 	{
-		if ( V_stristr( pName, "lightmappedgeneric_ps" ) || V_strstr( pName, "worldtwotextureblend_ps" ) )
-		{
-			return (0x01 << 2) | (0x01 << 3); // iterators 2 and 3
-		}
-		else if ( V_stristr( pName, "lightmappedreflective_ps" ) )
-		{
-			return (0x01 << 6) | (0x01 << 7); // iterators 6 and 7
-		}
-		else if ( V_stristr( pName, "water_ps" ) )
-		{
-			return 0xC0;
-		}
-		else if ( V_stristr( pName, "shadow_ps" ) )
-		{
-			return 0x1F;
-		}
-		else if ( V_stristr( pName, "ShatteredGlass_ps" ) )
-		{
-			return 0xC;
-		}
-		else if ( V_stristr( pName, "WorldVertexAlpha_ps" ) || V_stristr( pName, "WorldVertexTransition_ps" ) )
-		{
-			// These pixel shaders want centroid but shouldn't be used
-			Assert(0);
-			return 0;
-		}
-		else if ( V_stristr( pName, "flashlight_ps" ) )
-		{
-			return 0xC;
-		}
+		return (0x01 << 3); // iterator 3
 	}
-	else // vertex shader
+	else if ( V_stristr( pName, "gbbrush_linux_vs" ) || V_stristr( pName, "gbbrush_linux_ps" ) ||
+		V_stristr( pName, "gbbrush_vs" ) || V_stristr( pName, "gbbrush_ps" ) ||
+		V_stristr( pName, "lightmappedcleaned_vs" ) || V_stristr( pName, "lightmappedcleaned_ps" ) ||
+		V_stristr( pName, "lightmappedgeneric_vs" ) || V_stristr( pName, "lightmappedgeneric_ps" ) )
 	{
-		// Vertex shaders also
-		if ( V_stristr( pName, "lightmappedgeneric_vs" ) )
-		{
-			return (0x01 << 2) | (0x01 << 3); // iterators 2 and 3
-		}
-		else if ( V_stristr( pName, "lightmappedreflective_vs" ) )
-		{
-			return (0x01 << 6) | (0x01 << 7); // iterators 6 and 7
-		}
-		else if ( V_stristr( pName, "water_vs" ) )
-		{
-			return 0xC0;
-		}
-		else if ( V_stristr( pName, "shadow_vs" ) )
-		{
-			return 0x1F;
-		}
-		else if ( V_stristr( pName, "ShatteredGlass_vs" ) )
-		{
-			return 0xC;
-		}
-		else if ( V_stristr( pName, "flashlight_vs" ) )
-		{
-			return 0xC;
-		}
+		return (0x01 << 2) | (0x01 << 3); // iterators 2 and 3
 	}
-	
+	else if ( V_stristr( pName, "lightmappedreflective_vs" ) || V_stristr( pName, "lightmappedreflective_ps" ) )
+	{
+		return (0x01 << 6) | (0x01 << 7); // iterators 6 and 7
+	}
+	else if ( V_stristr( pName, "shadow_vs" ) || V_stristr( pName, "shadow_ps" ) )
+	{
+		return 0x1F;
+	}
+	else if ( V_stristr( pName, "shatteredglass_vs" ) || V_stristr( pName, "shatteredglass_ps" ) )
+	{
+		return (0x01 << 2); // iterator 2
+	}
+	else if ( V_stristr( pName, "water_vs" ) || V_stristr( pName, "water_ps" ) )
+	{
+		return 0xC0;
+	}
+	else if ( V_stristr( pName, "worldvertexalpha_vs" ) || V_stristr( pName, "worldvertexalpha_ps" ) ||
+		V_stristr( pName, "worldvertextransition_vs" ) || V_stristr( pName, "worldvertextransition_ps" ) )
+	{
+		return (0x01 << 1); // iterator 1
+	}
+
 	// This shader doesn't have any centroid iterators
 	return 0;
 }
@@ -3783,74 +3753,14 @@ static int ShadowDepthSamplerMaskFromName( const char *pName )
 	if ( !pName )
 		return 0;	
 	
-	if ( V_stristr( pName, "water_ps" ) )
-	{
-		return (1<<7);
-	}
-	else if ( V_stristr( pName, "infected_ps" ) )
+	if ( V_stristr( pName, "csmshadowbuffer_ps" ) )
 	{
 		return (1<<1);
 	}
-	else if ( V_stristr( pName, "phong_ps" ) )
+	else if ( V_stristr( pName, "gblight_ps" ) )
 	{
-		return (1<<4) | (1<<15);
+		return (1<<3);
 	}
-	else if ( V_stristr( pName, "vertexlit_and_unlit_generic_bump_ps" ) )
-	{
-		return (1<<8) | (1<<15);
-	}
-	else if ( V_stristr( pName, "vertexlit_and_unlit_generic_ps" ) )
-	{
-		return (1<<8) | (1<<15);
-	}
-	else if ( V_stristr( pName, "eye_refract_ps" ) )
-	{
-		return (1<<6);
-	}
-	else if ( V_stristr( pName, "eyes_flashlight_ps" ) )
-	{
-		return (1<<4);
-	}
-	else if ( V_stristr( pName, "worldtwotextureblend_ps" ) ) 
-	{
-		return (1<<7);
-	}
-	else if ( V_stristr( pName, "teeth_flashlight_ps" ) ) 
-	{
-		return (1<<2);
-	}
-	else if ( V_stristr( pName, "flashlight_ps" ) ) // substring of above, make sure this comes last!!
-	{
-		return (1<<7);
-	}
-	else if ( V_stristr( pName, "lightmappedgeneric_ps" ) )
-	{
-		return (1<<15);
-	}
-	else if ( V_stristr( pName, "deferred_global_light_ps" ) )
-	{
-		return (1<<14);
-	}	
-	else if ( V_stristr( pName, "global_lit_simple_ps" ) )
-	{
-		return (1<<14);
-	}	
-	else if ( V_stristr( pName, "lightshafts_ps" ) )
-	{
-		return (1<<1);
-	}	
-	else if ( V_stristr( pName, "multiblend_combined_ps" ) )
-	{
-		return (1<<14);
-	}	
-	else if ( V_stristr( pName, "multiblend_ps" ) )
-	{
-		return (1<<14);
-	}	
-	else if ( V_stristr( pName, "customhero_ps" ) )
-	{
-		return (1<<14);
-	}	
 
 	// This shader doesn't have a shadow depth map sampler
 	return 0;
@@ -3868,9 +3778,16 @@ HRESULT IDirect3DDevice9::CreatePixelShader(CONST DWORD* pFunction,IDirect3DPixe
 	GL_PUBLIC_ENTRYPOINT_CHECKS( this );
 	HRESULT	result = D3DERR_INVALIDCALL;
 	*ppShader = NULL;
+
+	int nStaticIndex = -1;
+	int nDynamicIndex = -1;
+	if ( pDebugLabel )
+	{
+		sscanf( pDebugLabel, "%*s %*s %*s %d %*s %d", &nStaticIndex, &nDynamicIndex );
+	}
 	
 	int nShadowDepthSamplerMask = ShadowDepthSamplerMaskFromName( pShaderName );
-	uint nCentroidMask = CentroidMaskFromName( true, pShaderName );
+	uint nCentroidMask = CentroidMaskFromName( pShaderName );
 
 	if ( pCentroidMask )
 	{
@@ -4160,7 +4077,7 @@ HRESULT IDirect3DDevice9::CreateVertexShader(CONST DWORD* pFunction, IDirect3DVe
 	HRESULT	result = D3DERR_INVALIDCALL;
 	*ppShader = NULL;
 
-	uint32 nCentroidMask = CentroidMaskFromName( false, pShaderName );
+	uint32 nCentroidMask = CentroidMaskFromName( pShaderName );
 			
 	{
 		int numTranslations = 1;
@@ -4196,7 +4113,7 @@ HRESULT IDirect3DDevice9::CreateVertexShader(CONST DWORD* pFunction, IDirect3DVe
 			glslVertexShaderOptions |= D3DToGL_OptionDoUserClipPlanes; 
 		}
 			
-		if ( !CommandLine()->CheckParm("-disableboneuniformbuffers") )
+		if ( gGL->m_bUseBoneUniformBuffers )
 		{
 			// If using GLSL, enabling a uniform buffer specifically for bone registers. (Not currently supported with ARB shaders, which are not optimized at all anyway.)
 			glslVertexShaderOptions |= D3DToGL_OptionGenerateBoneUniformBuffer;

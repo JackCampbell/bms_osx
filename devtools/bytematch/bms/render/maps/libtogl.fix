@@ -20,3 +20,4 @@
 0x46130 _ZN5GLMgrD2Ev
 0x552a0 _ZN17CGLMTextSectionerD2Ev
 0x60c80 _ZN10CUtlVectorI14GLMTextSection10CUtlMemoryIS0_iEED2Ev
+0x2bf20 _ZL20CentroidMaskFromNamePKc	# was unnamed in r3 (regparm local, only caller pair CreatePixelShader/CreateVertexShader)
