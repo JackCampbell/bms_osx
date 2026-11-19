@@ -162,9 +162,12 @@ Class_T CNPC_AlienController::Classify()
 	return CLASS_ALIEN_CONTROLLER;
 }
 
-int CNPC_AlienController::OnTakeDamage( CTakeDamageInfo const& a0 )
+int CNPC_AlienController::OnTakeDamage( const CTakeDamageInfo &info )
 {
-	return BaseClass::OnTakeDamage( a0 );
+	if ( FClassnameIs( info.GetInflictor(), "grenade_energy" ) )
+		return 0;
+
+	return BaseClass::OnTakeDamage( info );
 }
 
 void CNPC_AlienController::Event_Killed( CTakeDamageInfo const& a0 )
@@ -231,14 +234,30 @@ void CNPC_AlienController::RunTask( Task_t const* a0 )
 	BaseClass::RunTask( a0 );
 }
 
-void CNPC_AlienController::TaskFail( int a0 )
+void CNPC_AlienController::TaskFail( AI_TaskFailureCode_t code )
 {
-	BaseClass::TaskFail( a0 );
+	OnCurrentTaskFailed();
+
+	if ( ShouldIgnoreCurrentFailedTask() )
+	{
+		TaskComplete();
+		return;
+	}
+
+	BaseClass::TaskFail( code );
 }
 
-void CNPC_AlienController::TaskFail( char const* a0 )
+void CNPC_AlienController::TaskFail( const char *pszGeneralFailText )
 {
-	BaseClass::TaskFail( a0 );
+	OnCurrentTaskFailed();
+
+	if ( ShouldIgnoreCurrentFailedTask() )
+	{
+		TaskComplete();
+		return;
+	}
+
+	BaseClass::TaskFail( pszGeneralFailText );
 }
 
 void CNPC_AlienController::BuildScheduleTestBits()
@@ -450,15 +469,15 @@ void CNPC_AlienController::InputThrowObject( inputdata_t &inputdata )
 
 float CNPC_AlienController::GetChosenThrowObjectMass() const
 {
-	float flMass = 0.0f;
+	if ( !m_hChosenThrowObj )
+		return 0.0f;
 
-	CBaseEntity *pObject = m_hChosenThrowObj;
-	if ( pObject && pObject->VPhysicsGetObject() )
-		flMass = pObject->VPhysicsGetObject()->GetMass();
+	IPhysicsObject *pPhysObj = m_hChosenThrowObj->VPhysicsGetObject();
+	if ( !pPhysObj )
+		return 0.0f;
 
-	return flMass;
+	return pPhysObj->GetMass();
 }
-
 float CNPC_AlienController::GetChosenThrowObjectLiftDuration() const
 {
 	float flDuration = sk_controller_lift_duration.GetFloat();
@@ -523,9 +542,7 @@ void CNPC_AlienController::OnCurrentTaskFailed()
 }
 void CNPC_AlienController::TaskComplete()
 {
-	if ( GetTask()->iTask == TASK_CONTROLLER_OBJ_LIFT && m_hChosenThrowObj )
-		StopParticleEffects( m_hChosenThrowObj );
-
+	OnCurrentTaskComplete();
 	CAI_BaseNPC::TaskComplete();
 }
 
