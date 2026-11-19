@@ -90,6 +90,7 @@ engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
 | engine-netmessages-signonstate-mapname (bms-engine-r3 worktree, uncommitted) | applied (45) | engine_srv +11 -0 on its seven TUs, header alone |
 | engine-cdll-int-slots-154-158 (bms-engine-r3 worktree, uncommitted) | applied with CS:GO names (45) | engine half in `requests/headers-cdll-slots-154-158-engine.patch` |
 | ccl-npc-weapons-notes.md session 7: nihi shield +0x24 (bms-ccl-npc-weapons 69bcc1c6) | applied (46) | `Vector4D m_vecParams`; layout unchanged |
+| ccl-npc-weapons-particlecollection-simtime (bms-ccl-npc-weapons 5f210fe3, blob c4ac7366) | applied (47) | server_srv particles 163 -> 191 / 246, +28 -0 |
 
 ### CSoundParameters is 176 bytes
 
@@ -695,6 +696,18 @@ the later arrays keep their names because bms-render-r2 reads
 `m_vecData3[0]`. The only code that used the old members is the requester's
 `reinterpret_cast< Vector4D & >( state.m_nData0 )` in `c_npc_nihi_Shield.cpp`,
 which becomes `state.m_vecParams`.
+
+### 47. CS:GO `CParticleCollection::m_flPrevSimTime`, `m_flTargetDrawTime`
+
+bms-ccl-npc-weapons: CS:GO's two floats after `m_flCurTime` put `m_pDef` at
+retail's +0x48 (ours was +0x40); its xort / xortEB `ClientThink` are exact
+with them. server_srv links the particles library with symbols, so measured
+there in tree `x` (bms-server-r2 1983c07c + this branch's headers), all ten
+`particles/` TUs plus `particlesystemquery.cpp` against `hr4p`: 163 -> 191 /
+246 named functions exact, +28 -0, bytes 43.5 -> 59.4 % (27 in
+`particles.o`, mostly `CParticleCollection` members, and
+`CParticleSystemQuery::GetRandomPointsOnControllingObjectHitBox`). Nothing
+reads the new members yet.
 
 ## Not done
 
