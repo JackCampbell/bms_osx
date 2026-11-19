@@ -1,0 +1,147 @@
+diff --git a/blackmesaui/IProxyUIEngineClient.h b/blackmesaui/IProxyUIEngineClient.h
+index 1305382a..c60ccf53 100644
+--- a/blackmesaui/IProxyUIEngineClient.h
++++ b/blackmesaui/IProxyUIEngineClient.h
+@@ -169,8 +169,8 @@ public:
+ 	virtual void SetConsoleVariableAsString( const char *pName, const char *pValue ) = 0;
+ 	virtual void ListConsoleAutocompleteEntries( const char *pPartialCommand, char *pBuffer, int nBufferSize ) = 0;
+ 	virtual void ListConsoleSuggestions( const char *pCommand, const char *pPartialArgument, char *pBuffer, int nBufferSize ) = 0;
+-	virtual bool LoadVTFImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData ) = 0;
+-	virtual bool LoadTGAImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData ) = 0;
++	virtual void LoadVTFImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData ) = 0;
++	virtual void LoadTGAImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData ) = 0;
+ 	virtual void GrabInputForGameUI() = 0;
+ 	virtual void ReleaseInputFromGameUI() = 0;
+ 	virtual bool ShouldUpdateProgressBar() = 0;
+diff --git a/public/cdll_int.h b/public/cdll_int.h
+index 1d016866..a01ae866 100644
+--- a/public/cdll_int.h
++++ b/public/cdll_int.h
+@@ -599,7 +599,7 @@ public:
+ 	virtual int Unknown158() = 0;
+ 	virtual bool IsSecureServerAllowed() = 0;			// [Host_IsSecureServerAllowed]
+ 	virtual int Unknown160() = 0;
+-	virtual int Unknown161() = 0;
++	virtual bool IsWindowedBorderlessMode() = 0;
+ 	virtual void *Unknown162() = 0;
+ };
+ 
+diff --git a/public/engine/IEngineSound.h b/public/engine/IEngineSound.h
+index ce8ac15b..9c897ee3 100644
+--- a/public/engine/IEngineSound.h
++++ b/public/engine/IEngineSound.h
+@@ -97,7 +97,7 @@ public:
+ 	
+ 	// emit an "ambient" sound that isn't spatialized
+ 	// only available on the client, assert on server
+-	virtual void EmitAmbientSound( const char *pSample, float flVolume, int iPitch = PITCH_NORM, int flags = 0, float soundtime = 0.0f ) = 0;
++	virtual int EmitAmbientSound( const char *pSample, float flVolume, int iPitch = PITCH_NORM, int flags = 0, float soundtime = 0.0f ) = 0;
+ 
+ 
+ //	virtual EntChannel_t	CreateEntChannel() = 0;
+diff --git a/public/gametrace.h b/public/gametrace.h
+index 667c7107..9c99cedf 100644
+--- a/public/gametrace.h
++++ b/public/gametrace.h
+@@ -93,6 +93,11 @@ typedef CGameTrace trace_t;
+ 
+ //=============================================================================
+ 
++#if !defined( ENGINE_DLL )
++#define TLD_DEF_LEAF_MAX	256
++#define TLD_DEF_ENTITY_MAX	1024
++#endif
++
+ class ITraceListData
+ {
+ public:
+@@ -105,5 +110,89 @@ public:
+ 	// against the culled volume exclusively.
+ 	virtual bool CanTraceRay( const Ray_t &ray ) = 0;
+ };
++
++#if !defined( ENGINE_DLL )
++// The engine has its own CTraceListData (EngineTrace004)
++class CTraceListData : public IPartitionEnumerator, public ITraceListData
++{
++public:
++
++	CTraceListData( int nLeafMax = TLD_DEF_LEAF_MAX, int nEntityMax = TLD_DEF_ENTITY_MAX )
++	{
++		MEM_ALLOC_CREDIT();
++		m_nLeafCount = 0;
++		m_aLeafList.SetSize( nLeafMax );
++
++		m_nEntityCount = 0;
++		m_aEntityList.SetSize( nEntityMax );
++	}
++
++	~CTraceListData()
++	{
++		m_nLeafCount = 0;
++		m_aLeafList.RemoveAll();
++
++		m_nEntityCount = 0;
++		m_aEntityList.RemoveAll();
++	}
++
++	virtual void Reset( void )
++	{
++		m_nLeafCount = 0;
++		m_nEntityCount = 0;
++	}
++
++	virtual bool IsEmpty( void )			{ return ( m_nLeafCount == 0 && m_nEntityCount == 0 ); }
++
++	// The lists don't record the volume they were built for, so callers trace the full world
++	virtual bool CanTraceRay( const Ray_t &ray )	{ return false; }
++
++	int		LeafCount( void ) const			{ return m_nLeafCount; }
++	int		LeafCountMax( void ) const		{ return m_aLeafList.Count(); }
++	void    LeafCountReset( void )			{ m_nLeafCount = 0; }
++
++	int		EntityCount( void ) const		{ return m_nEntityCount; }
++	int		EntityCountMax( void ) const	{ return m_aEntityList.Count(); }
++	void	EntityCountReset( void )		{ m_nEntityCount = 0; }
++
++	// For leaves...
++	void AddLeaf( int iLeaf )
++	{
++		if ( m_nLeafCount >= m_aLeafList.Count() )
++		{
++			DevMsg( "CTraceListData: Max leaf count along ray exceeded!\n" );
++			m_aLeafList.AddMultipleToTail( m_aLeafList.Count() );
++		}
++
++		m_aLeafList[m_nLeafCount] = iLeaf;
++		m_nLeafCount++;
++	}
++
++	// For entities...
++	IterationRetval_t EnumElement( IHandleEntity *pHandleEntity )
++	{
++		if ( m_nEntityCount >= m_aEntityList.Count() )
++		{
++			DevMsg( "CTraceListData: Max entity count along ray exceeded!\n" );
++			m_aEntityList.AddMultipleToTail( m_aEntityList.Count() );
++		}
++
++		m_aEntityList[m_nEntityCount] = pHandleEntity;
++		m_nEntityCount++;
++
++		return ITERATION_CONTINUE;
++	}
++	
++public:
++
++	int							m_nLeafCount;
++	CUtlVector<int>				m_aLeafList;
++
++	int							m_nEntityCount;
++	CUtlVector<IHandleEntity*>	m_aEntityList;
++};
++
++#endif
++
+ #endif // GAMETRACE_H
+ 

@@ -40,6 +40,20 @@ MOVED = [
     (241, 0x3ddd30, 0x3de080, 242),
     # CDlightManager::LevelInitPreEntity (its vtable slot 4) opens TU 238 (bms-ccl-npc-weapons owns 237).
     (237, 0x3d8100, 0x3d8120, 238),
+    # CBlackMesaTeamMenu's destructors, OnCommand, slot 286 and OnKeyCodePressed follow
+    # CBlackMesaLoadFadePanel's code and open TU 289 (bms-ccl-hud's boundaries.txt).
+    (288, 0x425600, 0x425950, 289),
+    # CBlackMesaSpectatorGUI's scheme/update/hint members call TU 283's helpers out of line
+    # (283 inlines them into its own functions): they are init-only TU 284's code.
+    (283, 0x41ffe0, 0x420710, 284),
+    # The deathmatch menu follows the spectator panel's COMDATs: init-only TU 286, laid out like
+    # the team menu's TU 289.
+    (285, 0x421cd0, 0x423500, 286),
+    # CBlackMesaLoadFadePanel's out-of-line members (IsVisible ... the base-object destructor) open
+    # TU 288 (bms-ccl-hud): the menus call them out of line, and its D2 is not the deathmatch TU's.
+    (285, 0x423500, 0x423b50, None),
+    # PrecacheOcclusionTracker's client effect and COcclusionTracker's IAppSystem inlines open TU 265.
+    (264, 0x3efa00, 0x3efb20, 265),
 ]
 
 

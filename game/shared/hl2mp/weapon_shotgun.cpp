@@ -38,7 +38,7 @@ private:
 	CNetworkVar( bool,	m_bDelayedReload );	// Reload when finished pump
 
 public:
-	virtual const Vector& GetBulletSpread( void )
+	virtual const Vector& GetBulletSpread( WeaponAttackMode_t mode ) const
 	{
 		static Vector cone = VECTOR_CONE_10DEGREES;
 		return cone;
@@ -59,7 +59,7 @@ public:
 	void PrimaryAttack( void );
 	void SecondaryAttack( void );
 	void DryFire( void );
-	virtual float GetFireRate( void ) { return 0.7; };
+	virtual float GetFireRate( WeaponAttackMode_t mode ) const { return 0.7; };
 
 #ifndef CLIENT_DLL
 	DECLARE_ACTTABLE();
@@ -317,7 +317,7 @@ void CWeaponShotgun::PrimaryAttack( void )
 	Vector	vecSrc		= pPlayer->Weapon_ShootPosition( );
 	Vector	vecAiming	= pPlayer->GetAutoaimVector( AUTOAIM_10DEGREES );	
 
-	FireBulletsInfo_t info( 7, vecSrc, vecAiming, GetBulletSpread(), MAX_TRACE_LENGTH, m_iPrimaryAmmoType );
+	FireBulletsInfo_t info( 7, vecSrc, vecAiming, GetBulletSpread( WEAPON_ATTACK_PRIMARY ), MAX_TRACE_LENGTH, m_iPrimaryAmmoType );
 	info.m_pAttacker = pPlayer;
 
 	// Fire the bullets, and force the first shot to be perfectly accuracy
@@ -369,7 +369,7 @@ void CWeaponShotgun::SecondaryAttack( void )
 	Vector vecSrc	 = pPlayer->Weapon_ShootPosition();
 	Vector vecAiming = pPlayer->GetAutoaimVector( AUTOAIM_10DEGREES );	
 
-	FireBulletsInfo_t info( 12, vecSrc, vecAiming, GetBulletSpread(), MAX_TRACE_LENGTH, m_iPrimaryAmmoType );
+	FireBulletsInfo_t info( 12, vecSrc, vecAiming, GetBulletSpread( WEAPON_ATTACK_PRIMARY ), MAX_TRACE_LENGTH, m_iPrimaryAmmoType );
 	info.m_pAttacker = pPlayer;
 
 	// Fire the bullets, and force the first shot to be perfectly accuracy

@@ -127,3 +127,67 @@ The engine owner should drop them from `CVEfx` as well.
 lights. TU 238 declares it as `C_BasePlayer *GetLocalBlackMesaPlayer()`; please tell me its real
 name. `CDlightManager::LevelInitPreEntity` (0x3d8100) is TU 238's although the manifest gives it to
 link 237.
+
+# Session r2 (branch bms-ccl-world-a-r2)
+
+## bms-ccl-hud: TU 283 helpers, TU 288's real start, menus
+
+- The six scoreboard helpers are defined in `init_0283.cpp` under the names in
+  `bms_ui_helpers.h` (`BmsUI_YRes`, `BmsUI_IsFading`, `BmsUI_RequestDeveloperGroup`,
+  `BmsUI_IsDeveloper`, `BmsUI_DrawText`, `BmsUI_GetTextWide`); five are exact, `IsDeveloper`
+  compares `GetStaticAccountKey()`s and differs only in block layout. `BmsUI_YRes` scales by
+  1/1080 (0.0009259259), not 1/480: please fix the header comment. TU 283's other helpers (team
+  colours, avatars, counters, key/controller glyphs, title/name panels) are declared in
+  `game/client/bms/bms_ui_draw.h`; retail calls them from TU 282 (0x41954d, 0x41cb30), TU 275
+  (0x402a1a) and the TUs at 0x43c9xx and 0x44c196.
+- `BmsUI_IsFading` reads a bool at +0x824 of the object `GetClientModeNormal()` returns
+  (0xc66520, built by TU 200's static init with constructor 0x3a48b0; the next global starts at
+  0xc66e8c, so the class is about 0x96c bytes, not the layouts lane's 256). `init_0283.cpp` uses a
+  layout stand-in until `ClientModeBlackMesaNormal` exists.
+- **TU 288 starts at 0x423500**, not 0x423b50: `CBlackMesaLoadFadePanel::IsVisible`, `SetParent`,
+  `ShowPanel` (calls `Activate()`, not `Update()`), the destructor (D1/D0 here, D2 at 0x423a60),
+  `ApplySchemeSettings`, `OnThink`, `PerformLayout`, a global `GetLoadingScreenImageSuffix()`
+  (0x4239d0, inlined into `LoadMapInfo` too) and an unreferenced non-virtual member
+  (0x423aa0, here `ShowLoadingProgress()`) are out-of-line members of TU 288. Evidence: both
+  menus call `OnThink`/`ShowPanel` out of line, and the deathmatch TU's implicit destructor would
+  have emitted D2 as its own COMDAT if the base destructor were inline. `GetLoadFadeTime()` is a
+  non-static member (callers pass `this`). `requests/ccl-world-a-loadfade-outofline-288.patch`
+  adds the definitions to `init_0288_bm_load_fade_time.cpp`: all 11 plus `GetLoadFadeTime` are
+  exact. `bms_loadfadepanel.h` (my branch, as you asked) now declares them out of line, so TU 288
+  needs that patch to link. There is no member at 0x274: the menus' members start at 0x278
+  because of the virtual base's layout.
+- Manifest TU 285 is three things: 0x41ffe0-0x420710 (spectator scheme/update/hint members) is
+  init-only TU 284's code, 0x420710-0x421cd0 is the spectator panel (285), 0x421cd0-0x423500 is
+  the deathmatch menu (init-only TU 286). Team and deathmatch menu classes are in
+  `game/client/bms/bms_teammenu.h` for `CHudViewport::CreatePanelByName` (sizes 0x294 and
+  0x28c; the spectator panel is 0x200, `bms_spectatorgui.h`).
+- 0x4022b0 (TU 275) is `CommandLine()->FindParm( "-oldgameui" ) != 0`; TU 289 declares it as
+  `bool ProxyUI_IsOldGameUI()`. Please define it under that name in `bms_proxyui.h` (or tell me
+  yours).
+
+## bms-cb-weapons-r3 (+ bms-server-r2): client vtables of the multiplayer game rules
+
+Retail client `C_BM_MP_Teamplay_GameRules` has 68 slots; ours also has 68 but with
+`GetTeamColor` at slot 61 instead of 65 (TU 283 calls `GetTeamColor` at +0x104).
+Retail (vt.py on 0xb39560 and the base's table):
+- slot 59 is inherited from below `C_BM_MP_GameRules` and returns true (0x299fd0): our
+  `C_MultiplayRules`/`C_GameRules` stop at 58 (bms-server-r2);
+- `C_BM_MP_GameRules` adds 60 and 61 (both return 0/false), 62 `GetFragLimit` (reads a ConVar),
+  63 `GetOverrideColors`, 64 0x29afb0 (uses `GameResources()`: `GetPlayerPlacements` on the
+  client too?);
+- `C_BM_MP_Teamplay_GameRules` overrides 5, 13, 14, 42 (`IsTeamplay`) and 63, and adds only
+  65 `GetTeamColor`, 66 `ReadInTeamColors`, 67 `GetGameDescription` ("Black Mesa: Team
+  Deathmatch"); `ShouldBlockTeamChange`, `GetTeamWithFewestPlayers`, `GetHighestScoringTeam`,
+  `OnForceWin( int )` and `CreateTeams` are server-only. The client header also fails to compile:
+  `using CBM_MP_GameRules::OnForceWin;` names a server-only member.
+My local overlay (`ccl-world-a/overlay/ccl-world-a-mp-gamerules-client-vtable.patch`) adds
+client-only placeholders `UnknownClientVirtual59/60/61/64`, `GetGameDescription` on the client
+and moves the five members above under `#ifndef CLIENT_DLL`; a probe then reproduces retail's 68
+slots. Please replace the placeholders with the real members.
+
+## bms-client-r2: `CSpectatorGUI::GetPreferredActionSet` is declared last
+
+`requests/ccl-world-a-spectatorgui-actionset-slot.patch`. Retail `CSpectatorGUI` (and
+`CBlackMesaSpectatorGUI`) have `GetPreferredActionSet` at primary slot 251 after `GetResFile`
+(250); 246/247 are `GetTopBarHeight`/`GetBottomBarHeight`. Ours puts it at 246 after
+`ShowPanel`.

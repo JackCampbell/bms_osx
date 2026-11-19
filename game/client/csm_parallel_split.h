@@ -65,13 +65,15 @@ struct SunLightState_t
 
 	ShadowFrustaDebugInfo_t m_DebugInfo[ MAX_SUN_LIGHT_SHADOW_CASCADE_SIZE ];
 
+	// Black Mesa: per-cascade flags for IViewRender::UpdateCSMShadowDepthTexture (meaning not recovered)
+	bool m_CascadeRenderFlags[ MAX_SUN_LIGHT_SHADOW_CASCADE_SIZE ][5];
+
 	float m_flActualMaxShadowDist;
 	float m_flZLerpStartDist;
 	float m_flZLerpEndDist;
 
-	// Black Mesa additions (static cascade); copied member by member by CFullCSMState's operator=.
-	float m_flUnknown[5];
-	bool m_bUnknown0;
+	// Black Mesa additions; copied member by member by CFullCSMState's operator=.
+	bool m_bStaticCascade;
 	int m_nUnknown[6];
 	bool m_bUnknown1;
 };
@@ -102,7 +104,7 @@ public:
 	void Init( uint nMaxShadowBufferSize, uint nMaxCascadeSize, bool bStatic );
 	void Clear();
 	
-	bool Update( const SunLightViewState_t &viewState );
+	bool Update( const SunLightViewState_t &viewState, int nOnlyCascade = -1 );
 
 	bool IsValid() const { return m_bValid; }
 	inline void Reset() { m_bValid = false; }

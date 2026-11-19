@@ -25,7 +25,7 @@ class COptionsSubVoice : public vgui::PropertyPage
 	DECLARE_CLASS_SIMPLE( COptionsSubVoice, vgui::PropertyPage );
 
 public:
-	COptionsSubVoice(vgui::Panel *parent);
+	COptionsSubVoice(vgui::Panel *parent, const char *name);
 	~COptionsSubVoice();
 
 	virtual void OnResetData();

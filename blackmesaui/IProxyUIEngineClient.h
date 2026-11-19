@@ -80,7 +80,25 @@ struct ProxyUIModEntry
 	bool isActive;
 };
 
-struct ProxyUIServerEntry;
+// Steam's gameserveritem_t, as BlackMesaUIInstance::onMatchmakingServerResponded reads it (sizeof 0x2a0)
+struct ProxyUIServerEntry
+{
+	char name[128];
+	char map[128];
+	char gameDirectory[128];
+	char gameDescription[128];
+	char connectionAddressString[128];
+	unsigned int steamApplicationId;
+	int ping;
+	int playersOnServerCurrently;
+	int playersOnServerMaximum;
+	int botsOnServerCurrently;
+	bool isPasswordProtected;
+	bool isSecure;
+	unsigned int lastPlayed;
+	unsigned short queryPort;
+	bool isResponding;
+};
 
 class IProxyUIEngineClient
 {
@@ -93,7 +111,8 @@ public:
 	virtual bool IsInGame() = 0;
 	virtual bool IsInMultiplayerMode() = 0;
 	virtual bool IsLevelMainMenuBackground() = 0;
-	virtual bool CompareExchangeShareableTextureLock( unsigned int nExpected, unsigned int nDesired ) = 0;
+	// Returns the previous lock value: the exchange happened if it equals nComparand
+	virtual unsigned int CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand ) = 0;
 	virtual unsigned int LoadShareableTextureLock() = 0;
 	virtual void WriteHostMultiplayerSettings() = 0;
 	virtual void GetAvailableMultiplayerModels( int *pCount, ProxyUIMultiplayerModel *pModels ) = 0;

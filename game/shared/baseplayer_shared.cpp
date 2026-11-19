@@ -42,7 +42,7 @@
 #endif // CSTRIKE_DLL
 
 #include "in_buttons.h"
-#include "bms_shareddefs.h"
+#include "bms/bms_shareddefs.h"
 #include "engine/IEngineSound.h"
 #include "tier0/vprof.h"
 #include "SoundEmitterSystem/isoundemittersystembase.h"

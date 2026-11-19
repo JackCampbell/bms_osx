@@ -35,6 +35,8 @@ private:
 	int m_iTextureID;
 	int m_iImageWidth, m_iImageHeight;
 	bool m_bHasValidTexture, m_bLoadedTexture;
+	bool m_bScaleToPanel;
+	int m_nScaledWide, m_nScaledTall;
 	char m_szTGAName[256];
 };
 

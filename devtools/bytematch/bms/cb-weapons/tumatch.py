@@ -66,6 +66,7 @@ def main():
     ap.add_argument('--json')
     ap.add_argument('-v', action='store_true')
     ap.add_argument('--miss', action='store_true')
+    ap.add_argument('--list', action='store_true', help='print "0xADDR demangled" for decomp.sh and exit')
     ap.add_argument('tus', nargs='+')
     a = ap.parse_args()
     m = json.load(open(MANIFEST))
@@ -79,6 +80,12 @@ def main():
         else:
             hit = [f for f in files if f == t or os.path.basename(f) in (t, t + '.cpp')]
             want += hit or [t]
+    if a.list:
+        for f in want:
+            for rec in by[f]['functions']:
+                r = dict(zip(F, rec))
+                print('0x%x %s' % (r['srv'], r['dem']))
+        return
     R = load_retail(SO)
     tot = [0, 0, 0, 0]
     full = 0

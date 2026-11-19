@@ -116,7 +116,7 @@ public:
 	void			SetNextSecondaryAttack( float flTime, bool bResetBurst );
 	void			WeaponPerformShotTrace( trace_t &tr, int iMask, int iCollisionGroup );
 	void			WeaponPerformShotTraceHull( trace_t &tr, const Vector &vecMins, const Vector &vecMaxs, int iMask, int iCollisionGroup );
-	void			ToggleLowered( void );
+	bool			ToggleLowered( void );
 	bool			IsLowered( void ) const;
 	void			UpdateButtons( void );
 	bool			IsActivityAvailable( Activity activity );

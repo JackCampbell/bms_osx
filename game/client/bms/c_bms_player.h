@@ -10,7 +10,22 @@
 #pragma once
 #endif
 
-class C_BasePlayer;
+#include "c_baseplayer.h"
+
+class C_BlackMesaBaseWeapon;
+
+class C_BlackMesaPlayer : public C_BasePlayer
+{
+public:
+	DECLARE_CLASS( C_BlackMesaPlayer, C_BasePlayer );
+
+	C_BlackMesaBaseWeapon *GetActiveBlackMesaWeapon( void ) const;
+};
+
+inline C_BlackMesaPlayer *ToBlackMesaPlayer( C_BaseEntity *pEntity )
+{
+	return static_cast< C_BlackMesaPlayer * >( pEntity );
+}
 
 // The local player, or the player it is spectating in first person.
 C_BasePlayer *GetLocalOrObservedPlayer( void );
