@@ -3,7 +3,7 @@
 # functions matching a regex (found = byte-exact anywhere).
 # usage: gbm_check.sh <obj.o> [name-regex]
 HERE=$(cd "$(dirname "$0")" && pwd)
-PY=$HERE/../../../.venv-bms/bin/python
+PY=$HERE/../../.venv-bms/bin/python
 UI=$HERE/../ui
 R=/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin/GameUI.so
 M=/Volumes/Storage/sco/bms-survey/symbols/out/26713286/GameUI.lnx.map.r3

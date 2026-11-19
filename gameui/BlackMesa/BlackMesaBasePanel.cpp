@@ -578,24 +578,6 @@ void CBlackMesaBasePanel::DrawGradientRect( float x, float y, float z, float wid
 	if ( !pMaterial )
 		return;
 
-	unsigned char colors[4][4];
-	colors[0][0] = color[0];
-	colors[0][1] = color[1];
-	colors[0][2] = color[2];
-	colors[0][3] = ( nStartAlpha / 255.0f ) * ( color[3] + 0.0f );
-	colors[1][0] = colors[0][0];
-	colors[1][1] = colors[0][1];
-	colors[1][2] = colors[0][2];
-	colors[1][3] = ( nEndAlpha / 255.0f ) * ( color[3] + 0.0f );
-	colors[2][0] = colors[0][0];
-	colors[2][1] = colors[0][1];
-	colors[2][2] = colors[0][2];
-	colors[2][3] = colors[1][3];
-	colors[3][0] = colors[0][0];
-	colors[3][1] = colors[0][1];
-	colors[3][2] = colors[0][2];
-	colors[3][3] = colors[0][3];
-
 	float verts[4][4];
 	verts[0][0] = x;
 	verts[0][1] = y;
@@ -614,6 +596,16 @@ void CBlackMesaBasePanel::DrawGradientRect( float x, float y, float z, float wid
 	verts[3][2] = 0.0f;
 	verts[3][3] = tall * 0.25f;
 
+	unsigned char nStartAlpha2 = ( nStartAlpha / 255.0f ) * (unsigned int)color[3];
+	unsigned char nEndAlpha2 = ( nEndAlpha / 255.0f ) * (unsigned int)color[3];
+	unsigned char colors[4][4] =
+	{
+		{ color[0], color[1], color[2], nStartAlpha2 },
+		{ color[0], color[1], color[2], nEndAlpha2 },
+		{ color[0], color[1], color[2], nEndAlpha2 },
+		{ color[0], color[1], color[2], nStartAlpha2 },
+	};
+
 	CMatRenderContextPtr pRenderContext( materials );
 	IMesh *pMesh = pRenderContext->GetDynamicMesh( true, NULL, NULL, pMaterial );
 
@@ -625,7 +617,7 @@ void CBlackMesaBasePanel::DrawGradientRect( float x, float y, float z, float wid
 		meshBuilder.Position3f( verts[i][0], verts[i][1], z );
 		meshBuilder.Color4ubv( colors[i] );
 		meshBuilder.TexCoord2f( 0, verts[i][2], verts[i][3] );
-		meshBuilder.AdvanceVertex();
+		meshBuilder.AdvanceVertexF<VTX_HAVEPOS | VTX_HAVECOLOR, 1>();
 	}
 
 	meshBuilder.End();
@@ -720,14 +712,13 @@ void CBlackMesaBasePanel::ApplySchemeSettings( IScheme *pScheme )
 {
 	BaseClass::ApplySchemeSettings( pScheme );
 
-	const char *pszStyleNames[BORDER_STYLE_COUNT] = { "Standard", "Inner" };
 	for ( int i = 0; i < BORDER_STYLE_COUNT; i++ )
 	{
-		BorderStyle_t &style = m_BorderStyles[i];
-		style.m_BgColor = GetSchemeResourceColor( pScheme, CFmtStr( "BasePanel.%s.BGColor", pszStyleNames[i] ), Color() );
-		style.m_BorderColor = GetSchemeResourceColor( pScheme, CFmtStr( "BasePanel.%s.BorderColor", pszStyleNames[i] ), Color() );
-		style.m_nBorderFlags = GetSchemeResourceInt( pScheme, CFmtStr( "BasePanel.%s.BorderFlags", pszStyleNames[i] ), 0 );
-		style.m_nBorderSize = vgui::scheme()->GetProportionalScaledValue( 0, GetSchemeResourceInt( pScheme, CFmtStr( "BasePanel.%s.BorderSize", pszStyleNames[i] ), 0 ) );
+		const char *pszStyleName = ( i == BORDER_INNER ) ? "Inner" : "Standard";
+		m_BorderStyles[i].m_BgColor = GetSchemeResourceColor( pScheme, CFmtStr( "BasePanel.%s.BGColor", pszStyleName ), Color( 0, 0, 0, 0 ) );
+		m_BorderStyles[i].m_BorderColor = GetSchemeResourceColor( pScheme, CFmtStr( "BasePanel.%s.BorderColor", pszStyleName ), Color( 0, 0, 0, 0 ) );
+		m_BorderStyles[i].m_nBorderFlags = GetSchemeResourceInt( pScheme, CFmtStr( "BasePanel.%s.BorderFlags", pszStyleName ), 0 );
+		m_BorderStyles[i].m_nBorderSize = vgui::scheme()->GetProportionalScaledValue( 0, GetSchemeResourceInt( pScheme, CFmtStr( "BasePanel.%s.BorderSize", pszStyleName ), 0 ) );
 	}
 
 	m_nScanlineHeight = vgui::scheme()->GetProportionalScaledValue( 0, GetSchemeResourceInt( pScheme, "BasePanel.ScanlineHeight", m_nScanlineHeight ) );
@@ -741,7 +732,7 @@ void CBlackMesaBasePanel::ApplySchemeSettings( IScheme *pScheme )
 	m_nLogoWide = vgui::scheme()->GetProportionalScaledValue( 0, GetSchemeResourceInt( pScheme, "BasePanel.LogoWide", m_nLogoWide ) );
 	m_nLogoTall = vgui::scheme()->GetProportionalScaledValue( 0, GetSchemeResourceInt( pScheme, "BasePanel.LogoTall", m_nLogoTall ) );
 
-	SetPaintBackgroundEnabled( true );
+	SetPostChildPaintEnabled( true );
 	SetBgColor( pScheme->GetColor( "Blank", Color( 0, 0, 0, 0 ) ) );
 
 	char filename[MAX_PATH];
@@ -755,7 +746,7 @@ void CBlackMesaBasePanel::ApplySchemeSettings( IScheme *pScheme )
 	m_iBackgroundImageID = vgui::surface()->CreateNewTextureID();
 	vgui::surface()->DrawSetTextureFile( m_iBackgroundImageID, filename, true, false );
 
-	engine->GetMainMenuBackgroundName( filename, sizeof( filename ) );
+	engine->GetMainMenuBackgroundImage( filename, sizeof( filename ) );
 
 	if ( m_iBackgroundImageID2 != -1 )
 	{
