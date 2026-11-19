@@ -28,6 +28,8 @@
 
 #ifdef CLIENT_DLL
 	#include "c_te_effect_dispatch.h"
+	#include "debugoverlay_shared.h"
+#line 31
 #else
 	#include "te_effect_dispatch.h"
 
@@ -1257,6 +1259,14 @@ float CountdownTimer::Now( void ) const
 {
 	return gpGlobals->curtime;
 }
+
+#ifdef CLIENT_DLL
+BEGIN_PREDICTION_DATA_NO_BASE( CountdownTimer )
+	DEFINE_PRED_FIELD( m_duration, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_timestamp, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+END_PREDICTION_DATA()
+#endif
+#line 1260
 
 
 #ifdef CLIENT_DLL
