@@ -155,6 +155,12 @@ acttable_t	CWeapon_Crossbow::m_acttable[] =
 
 IMPLEMENT_ACTTABLE( CWeapon_Crossbow );
 
+BEGIN_PREDICTION_DATA( CWeapon_Crossbow )
+#ifdef CLIENT_DLL
+	DEFINE_PRED_FIELD( m_flLastAttackTime, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+#endif
+END_PREDICTION_DATA()
+
 IMPLEMENT_NETWORKCLASS_ALIASED( Weapon_Crossbow, DT_Weapon_Crossbow )
 
 BEGIN_NETWORK_TABLE( CWeapon_Crossbow, DT_Weapon_Crossbow )
@@ -168,12 +174,6 @@ BEGIN_NETWORK_TABLE( CWeapon_Crossbow, DT_Weapon_Crossbow )
 	SendPropBool( SENDINFO( m_bNeedsToRearm ) ),
 #endif
 END_NETWORK_TABLE()
-
-BEGIN_PREDICTION_DATA( CWeapon_Crossbow )
-#ifdef CLIENT_DLL
-	DEFINE_PRED_FIELD( m_flLastAttackTime, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
-#endif
-END_PREDICTION_DATA()
 
 LINK_ENTITY_TO_CLASS( weapon_crossbow, CWeapon_Crossbow );
 

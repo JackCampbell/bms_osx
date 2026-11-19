@@ -392,6 +392,11 @@ END_DATADESC()
 BEGIN_NETWORK_TABLE( CWeapon_HiveHand, DT_Weapon_HiveHand )
 END_NETWORK_TABLE()
 
+#ifdef CLIENT_DLL
+BEGIN_PREDICTION_DATA( CWeapon_HiveHand )
+END_PREDICTION_DATA()
+#endif
+
 LINK_ENTITY_TO_CLASS( weapon_hivehand, CWeapon_HiveHand );
 
 int CWeapon_HiveHand::GetWeaponID( void ) const

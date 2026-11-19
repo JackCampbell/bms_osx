@@ -231,6 +231,11 @@ END_DATADESC()
 BEGIN_NETWORK_TABLE( CWeapon_Tripmine, DT_Weapon_Tripmine )
 END_NETWORK_TABLE()
 
+#ifdef CLIENT_DLL
+BEGIN_PREDICTION_DATA( CWeapon_Tripmine )
+END_PREDICTION_DATA()
+#endif
+
 LINK_ENTITY_TO_CLASS( weapon_tripmine, CWeapon_Tripmine );
 
 int CWeapon_Tripmine::GetWeaponID( void ) const
