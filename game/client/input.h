@@ -141,6 +141,7 @@ protected:
 	float		ScaleAxisValue( const float axisValue, const float axisThreshold );
 	virtual float JoyStickAdjustYaw( float flSpeed ) { return flSpeed; }
 	virtual void SteamControllerMove( float frametime, CUserCmd *cmd );
+	bool		InitializeSteamControllerGameActionSets();
 
 	// Call this to get the cursor position. The call will be logged in the VCR file if there is one.
 	void		GetMousePos(int &x, int &y);

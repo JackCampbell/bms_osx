@@ -1556,9 +1556,6 @@ bool CSoundEmitterSystemBase::GetParametersForSoundEx( const char *soundname, HS
 	params.pitchlow = internal->GetPitch().start;
 	params.pitchhigh = params.pitchlow + internal->GetPitch().range;
 	params.delay_msec = internal->GetDelayMsec();
-	params.bpm = internal->GetBPM();
-	params.signature = internal->GetSignature();
-	params.fadetime = internal->GetFadeTime();
 	params.count = internal->NumSoundNames();
 	params.soundname[ 0 ] = 0;
 
@@ -1606,6 +1603,9 @@ bool CSoundEmitterSystemBase::GetParametersForSoundEx( const char *soundname, HS
 		}
 	}
 
+	params.bpm = internal->GetBPM();
+	params.fadetime = internal->GetFadeTime();
+	params.signature = internal->GetSignature();
 	return true;
 }
 

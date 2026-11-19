@@ -1527,7 +1527,7 @@ void IVP_Impact_System::add_pair_to_impact_system(IVP_Friction_Core_Pair *new_pa
 }
 
 void IVP_Impact_System::synchronize_core_for_impact_system(IVP_Core *new_core) {
-    if (IVP_MTIS_SIMULATED( new_core->movement_state )){
+    if (IVP_MTIS_SIMULATED( new_core->movement_state ) && !new_core->pinned){
 	new_core->synchronize_with_rot_z();
     }
 }
