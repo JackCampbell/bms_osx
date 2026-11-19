@@ -30,9 +30,18 @@ index 6b3ddca9..f7914333 100644
  						workshopImageSource = workshopPreviewSource( workshopItemId );
  				}
 diff --git a/blackmesaui/IProxyUIEngineClient.h b/blackmesaui/IProxyUIEngineClient.h
-index 1305382a..1cc1aa1b 100644
+index 1305382a..c1ba2608 100644
 --- a/blackmesaui/IProxyUIEngineClient.h
 +++ b/blackmesaui/IProxyUIEngineClient.h
+@@ -112,7 +112,7 @@ public:
+ 	virtual bool IsInMultiplayerMode() = 0;
+ 	virtual bool IsLevelMainMenuBackground() = 0;
+ 	// Returns the previous lock value: the exchange happened if it equals nComparand
+-	virtual unsigned int CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand ) = 0;
++	virtual bool CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand ) = 0;
+ 	virtual unsigned int LoadShareableTextureLock() = 0;
+ 	virtual void WriteHostMultiplayerSettings() = 0;
+ 	virtual void GetAvailableMultiplayerModels( int *pCount, ProxyUIMultiplayerModel *pModels ) = 0;
 @@ -169,8 +169,8 @@ public:
  	virtual void SetConsoleVariableAsString( const char *pName, const char *pValue ) = 0;
  	virtual void ListConsoleAutocompleteEntries( const char *pPartialCommand, char *pBuffer, int nBufferSize ) = 0;
