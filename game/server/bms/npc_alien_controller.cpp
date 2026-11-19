@@ -7,7 +7,8 @@
 #include "ai_behavior_assault.h"
 #include "ai_utils.h"
 #include "dopplereffecthelper.h"
-
+#include "saverestore_utlvector.h"
+#include "physics_saverestore.h"
 #include "particle_parse.h"
 #include "movevars_shared.h"
 
@@ -130,10 +131,9 @@ public:
 private:
 	CAI_AssaultBehavior	m_AssaultBehavior;	// 0xe90
 	float	m_flTaskTime;	// 0xec4 (unsaved; StartTask sets it, RunTask reads it)
-	CAI_ShotRegulator	m_BallRegulator;	// 0xec8
-	CAI_ShotRegulator	m_ShotRegulator2;	// 0xee8
+	CAI_ShotRegulator	m_BallRegulator[2];	// 0xec8
 	CDopplerEffectHelper	m_HoverSound;	// 0xf08
-	IPhysicsMotionController	*m_pController;	// 0xf1c
+	IPhysicsMotionController	*m_pPhysicsController;	// 0xf1c
 	EHANDLE	m_hChosenThrowObj;	// 0xf20
 	short	m_poseMove[2];	// 0xf24
 	short	m_poseHead[3];	// 0xf28
@@ -143,7 +143,7 @@ private:
 	char	m_pad_f39[3];
 	float	m_flFlightAltitude;	// 0xf3c
 	EHANDLE	m_hSelectedSlave;	// 0xf40
-	CUtlVector< CHandle< CNPC_Xort > >	m_hOwnedSlaves;	// 0xf44
+	CUtlVector< CHandle< CNPC_Xort > >	m_controlledAlienSlavesList;	// 0xf44
 	// sizeof 3928 (0xf58)
 };
 
@@ -266,10 +266,10 @@ void CNPC_AlienController::BuildScheduleTestBits()
 
 	if ( IsPlayingGesture( (Activity) ACT_CONTROLLER_ATTACK_HANDS ) || IsPlayingGesture( (Activity) ACT_CONTROLLER_ATTACK_BOTH ) )
 	{
-		if ( m_BallRegulator.IsInRestInterval() )
+		if ( m_BallRegulator[0].IsInRestInterval() )
 			ClearCustomInterruptCondition( COND_CAN_RANGE_ATTACK1 );
 	}
-	else if ( IsPlayingGesture( (Activity) ACT_CONTROLLER_ATTACK_HEAD ) && m_ShotRegulator2.IsInRestInterval() )
+	else if ( IsPlayingGesture( (Activity) ACT_CONTROLLER_ATTACK_HEAD ) && m_BallRegulator[1].IsInRestInterval() )
 	{
 		ClearCustomInterruptCondition( COND_CAN_RANGE_ATTACK1 );
 	}
@@ -323,14 +323,16 @@ bool CNPC_AlienController::OverrideMove( float a0 )
 int CNPC_AlienController::RangeAttack1Conditions( float flDot, float flDist )
 {
 	if ( GetNextAttack() > gpGlobals->curtime )
-		return 0;
+		return COND_NONE;
 
-	if ( !IsPlayingGesture( (Activity) ACT_CONTROLLER_ATTACK_LIFT ) && !IsPlayingGesture( (Activity) ACT_CONTROLLER_ATTACK_THROW ) )
-		return COND_CAN_RANGE_ATTACK1;
+	if ( IsPlayingGesture( (Activity) ACT_CONTROLLER_ATTACK_LIFT ) )
+		return COND_NONE;
 
-	return 0;
+	if ( IsPlayingGesture( (Activity) ACT_CONTROLLER_ATTACK_THROW ) )
+		return COND_NONE;
+
+	return COND_CAN_RANGE_ATTACK1;
 }
-
 void CNPC_AlienController::ValidateGoalPosition( Vector& a0 )
 {
 	BaseClass::ValidateGoalPosition( a0 );
@@ -503,11 +505,11 @@ void CNPC_AlienController::PlanNewAttackAltitude()
 
 void CNPC_AlienController::DestoryMotionController()
 {
-	if ( m_pController )
+	if ( m_pPhysicsController )
 	{
-		m_pController->ClearObjects();
-		physenv->DestroyMotionController( m_pController );
-		m_pController = NULL;
+		m_pPhysicsController->ClearObjects();
+		physenv->DestroyMotionController( m_pPhysicsController );
+		m_pPhysicsController = NULL;
 	}
 }
 
@@ -631,15 +633,15 @@ BEGIN_DATADESC( CNPC_AlienController )	// base CAI_BaseFlyer
 	DEFINE_ARRAY( m_flFlightWeight, FIELD_FLOAT, 2 ),	// +0xf30
 	DEFINE_ARRAY( m_poseMove, FIELD_SHORT, 2 ),	// +0xf24
 	DEFINE_ARRAY( m_poseHead, FIELD_SHORT, 3 ),	// +0xf28
-//	DEFINE_EMBEDDED_ARRAY( m_BallRegulator, 2 ),	// +0xec8 td=CAI_ShotRegulator
+	DEFINE_EMBEDDED_ARRAY( m_BallRegulator, 2 ),	// +0xec8 td=CAI_ShotRegulator
 	DEFINE_FIELD( m_bShootLeftHand, FIELD_BOOLEAN ),	// +0xf38
 	DEFINE_FIELD( m_hChosenThrowObj, FIELD_EHANDLE ),	// +0xf20
 	DEFINE_EMBEDDED( m_HoverSound ),	// +0xf08 td=CDopplerEffectHelper
-//	DEFINE_PHYSPTR( m_pPhysicsController ),	// +0xf1c
+	DEFINE_PHYSPTR( m_pPhysicsController ),	// +0xf1c
 	DEFINE_FIELD( m_flFlightAltitude, FIELD_FLOAT ),	// +0xf3c
-//	DEFINE_INPUTFUNC( FIELD_EHANDLE, "ThrowObject", InputThrowObject ),
+	DEFINE_INPUTFUNC( FIELD_EHANDLE, "ThrowObject", InputThrowObject ),
 	DEFINE_FIELD( m_hSelectedSlave, FIELD_EHANDLE ),	// +0xf40
-//	DEFINE_UTLVECTOR( m_controlledAlienSlavesList, FIELD_EHANDLE ),	// +0xf44
+	DEFINE_UTLVECTOR( m_controlledAlienSlavesList, FIELD_EHANDLE ),	// +0xf44
 END_DATADESC()
 
 LINK_ENTITY_TO_CLASS( npc_alien_controller, CNPC_AlienController );	// sizeof 3928
