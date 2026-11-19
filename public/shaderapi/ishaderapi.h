@@ -275,7 +275,7 @@ public:
 
 	// Shareable (cross-process) textures
 	virtual void *GetShareableTextureHandle( ShaderAPITextureHandle_t textureHandle ) = 0;
-	virtual bool CompareExchangeShareableTextureLock( ShaderAPITextureHandle_t textureHandle, uint32 nExpected, uint32 nDesired ) = 0;
+	virtual uint32 CompareExchangeShareableTextureLock( ShaderAPITextureHandle_t textureHandle, uint32 nExpected, uint32 nDesired ) = 0;
 	virtual uint32 LoadShareableTextureLock( ShaderAPITextureHandle_t textureHandle ) = 0;
 	virtual void ReleaseInternalShareableTextureLocks() = 0;
 
