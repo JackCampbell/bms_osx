@@ -2029,7 +2029,8 @@ void CNPC_XortEB::DispelAttack( void )
 			AngleVectors( GetAbsAngles(), &vecForward );
 
 			float flFalloff = 1.0f - flDist / ( sk_xorteb_dispel_range.GetFloat() * 2 );
-			float flForce = sk_xorteb_dispel_force.GetFloat() * flFalloff * fabs( DotProduct( vecDir, vecForward ) );
+			float flForce = sk_xorteb_dispel_force.GetFloat() * flFalloff;
+			flForce *= fabs( DotProduct( vecForward, vecDir ) );
 
 			pBCC->RemoveFlag( FL_ONGROUND );
 			pBCC->SetGroundEntity( NULL );
