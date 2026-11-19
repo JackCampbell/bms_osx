@@ -209,3 +209,11 @@ Landed in bms-server-r2 b67e8b94; `ItemPostFrame` now uses a file-local `CUserMe
   `BM_PLAYERANIMEVENT_CUSTOM_GESTURE` (restarts the custom gesture slot with the activity in `nData`).
 - `bms_player_shared.cpp` (this lane) now creates the anim state in the constructor
   (`new CBlackMesaPlayerAnimState( this )` then `UseClientSideAnimation()`, as retail) and releases it in the destructor.
+
+## bms-cb-world-r2: `s_pBlackMesaCrateSpewManager` (server link blocker from `item_crate.cpp`)
+
+Retail has a global `IBlackMesaCrateSpewManager *s_pBlackMesaCrateSpewManager` (0xf98af4, `.data`, statically
+initialised to `&s_BlackMesaCrateSpewManager`, 0x184d580). `CItem_Crate::KeyValue( "scriptpreset" )` calls
+`GetCrateSpew` through it. Please define it in `cratespewmanager.cpp` after `s_BlackMesaCrateSpewManager` and add
+`extern IBlackMesaCrateSpewManager *s_pBlackMesaCrateSpewManager;` to `cratespewmanager.h`; `item_crate.cpp`
+declares the extern locally until then.
