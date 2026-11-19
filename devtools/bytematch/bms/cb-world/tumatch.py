@@ -121,7 +121,7 @@ def main():
                 ne += 1
                 be += f['size']
             else:
-                miss.append((f['srv'], f['size'], st, f['phase'], f['dem']))
+                miss.append((f['srv'], f['size'], st, f['phase'], f['dem'], ours['size'] if ours else 0))
         tot.update(fn=n, fe=ne, b=b, be=be, tu=1, tue=int(n == ne))
         out.append(dict(file=t['file'], n=n, exact=ne, bytes=b, bytes_exact=be, miss=miss))
         print(f"{'OK ' if n == ne else '   '}{ne:4}/{n:<4} {be:7}/{b:<7} {t['file']}")
