@@ -97,6 +97,8 @@ BEGIN_SEND_TABLE_NOBASE( CBlackMesaPlayer, DT_BlackMesaLocalPlayerExclusive )
 END_SEND_TABLE()
 
 LINK_ENTITY_TO_CLASS( player, CBlackMesaPlayer );
+PRECACHE_REGISTER( player );
+#line 100
 
 BEGIN_SEND_TABLE_NOBASE( CBlackMesaPlayer, DT_BlackMesaNonLocalPlayerExclusive )
 	SendPropVectorXY( SENDINFO( m_vecOrigin ), -1, SPROP_CHANGES_OFTEN|SPROP_COORD_MP_LOWPRECISION, 0.0f, HIGH_DEFAULT, SendProxy_OriginXY, 7 ),
