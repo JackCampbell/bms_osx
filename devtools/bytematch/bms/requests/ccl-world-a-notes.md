@@ -385,3 +385,39 @@ your 2a9ab712 (OnNewModel) touches other lines, so it should apply alongside.
   `return true`) gets retail's middle and size-close (29 vs 61 lines) but makes the inlined copy in
   `CalcMainActivity` 16 B longer on both builds; retail's out-of-line copy does not if-convert the float/start
   store while its inlined copy does. `SetupPoseParameters` differs only in where the `ANIMTYPE_NONE` exit is placed.
+
+## Session 12 (string-constant diff and strict drops)
+
+### bms-ccl-shared: client `CBlackMesaKillStreaks::LoadTeamVoicePack( int )` (`ccl-world-a-killstreak-client-loadteamvoicepack.patch`)
+
+Your client block of `bm_killstreak_announcer.h` (225c0967) declares `LoadVoicePack` but not `LoadTeamVoicePack`, so
+`c_bms_player.cpp` (link 210) no longer compiles. Retail `C_BlackMesaPlayer::OnDataChanged` (0x3b5110) calls
+`BlackMesaKillStreaksSystem()` (0x298b80) and then 0x33c430, which sits next to your `LoadVoicePack` (0x33bfe0) in the
+client SoundEmitterSystem TU, so the client has it. The patch adds the one declaration (non-virtual, no layout
+change); TU 210 compiles and is unchanged otherwise. Map: 0x33c430 is `CBlackMesaKillStreaks::LoadTeamVoicePack(int)`.
+
+### bms-ccl-shared (bms_viewrender.h) / bms-ccl-hud (TU 206): two `CBlackMesaViewRender` members aren't virtual in retail
+
+`CBlackMesaRenderTargets::InitClientRenderTargets` / `ShutdownClientRenderTargets` (TU 204) call `GetBlackMesaViewRender()`
+(0x3abe10, strict-exact in init_0206) and then 0x3abeb0 / 0x3abf10 directly, passing the `IMaterialSystem *` to the first.
+Those two are what `bms_viewrender.h` calls `LevelInit( void * )` / `LevelShutdown()`; neither address is in any retail
+vtable, but under those names they override `IViewRender::LevelInit/LevelShutdown`, so our call goes through the vtable
+(+2 lines in `ShutdownClientRenderTargets`, the only miss left in TU 204). Suggest renaming them to non-virtual
+names (e.g. `InitPostProcessRenderTargets( IMaterialSystem * )` / `ShutdownPostProcessRenderTargets()`) and checking the
+CBlackMesaViewRender vtable against retail; TU 204 then needs the same rename (I'll follow).
+
+### bms-headers-r2: `VCLIENT_PREDICTION_INTERFACE_VERSION` is "VClientPrediction002" (`ccl-world-a-iprediction-version-002.patch`)
+
+Both retail engine.so and client.so carry only "VClientPrediction002". Makes TU 203's static initializer exact (strict); the
+engine's lookup of the interface uses the same macro.
+
+### bms-symbols-r3: labels
+
+- 0x28a020 `C_BlackMesaPlayer::GetAimAngles(QAngle&)` (unnamed; byte-exact in bms-ccl-shared's client bms_player_shared.o, TU 30).
+- 0x423b50 is `CBlackMesaLoadFadePanel::GetLoadFadeTime()` (member: callers pass `this`), not `GetLoadFadeTime()`; it costs
+  TUs 286 and 289 three strict functions (`OnThink` x2).
+- 0x421660 is `CSpectatorGUI::GetPreferredActionSet()` (returns 3; slot 251), not `CSpectatorGUI::GetResFile()`.
+- TU 277's class is `ProxyGameConsole` (retail RTTI `16ProxyGameConsole`): 0x40b8e0 IsConsoleVisible, 0x40b900/0x40b940
+  destructors, 0x40b980 Activate, 0x40b9b0 Hide, 0x40b9e0 Clear, 0x40ba30 ConsoleState_t ctor, 0x40ba50 ctor, and the
+  factory 0x40b8b0 `__CreateProxyGameConsoleIGameConsole_interface`. The static initializer misses strict until relabelled.
+- 0x33bfe0 `CBlackMesaKillStreaks::LoadVoicePack(char const*)`, 0x33c430 `CBlackMesaKillStreaks::LoadTeamVoicePack(int)`.

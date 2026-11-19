@@ -43,11 +43,11 @@ struct HealPoolQuad_t
 
 class CHudHealPool : public CHudElement, public vgui::Panel
 {
-	DECLARE_CLASS_SIMPLE( CHudHealPool, vgui::Panel );
+	DECLARE_CLASS_SIMPLE( CHudHealPool, Panel );
 public:
 	class CHealPoolPanel : public vgui::Panel
 	{
-		DECLARE_CLASS_SIMPLE( CHealPoolPanel, vgui::Panel );
+		DECLARE_CLASS_SIMPLE( CHealPoolPanel, Panel );
 	public:
 		CHealPoolPanel( vgui::Panel *pParent, const char *pszName ) : BaseClass( pParent, pszName )
 		{

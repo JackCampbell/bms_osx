@@ -42,11 +42,11 @@ struct DamageQuad_t
 
 class CHudDamageDirection : public CHudElement, public vgui::Panel
 {
-	DECLARE_CLASS_SIMPLE( CHudDamageDirection, vgui::Panel );
+	DECLARE_CLASS_SIMPLE( CHudDamageDirection, Panel );
 public:
 	class CDamagePanel : public vgui::Panel
 	{
-		DECLARE_CLASS_SIMPLE( CDamagePanel, vgui::Panel );
+		DECLARE_CLASS_SIMPLE( CDamagePanel, Panel );
 	public:
 		CDamagePanel( vgui::Panel *pParent, const char *pszName ) : BaseClass( pParent, pszName )
 		{
