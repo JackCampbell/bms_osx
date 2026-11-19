@@ -23,6 +23,7 @@ class IMaterialSystem;
 class IMesh;
 class C_BaseEntity;
 class CViewSetup;
+class CBase3dView;
 
 // Frame-time statistics of one render pass, printed when nr_fps_spam > 0.
 struct NRTimer_t
@@ -115,6 +116,31 @@ struct newLightShadowFace_t
 	bool		m_bState[5];
 };
 
+// What the deferred light shaders read (point lights: one shadow map per cube face; spot lights: [0])
+struct newLightShaderData_t
+{
+	Vector		m_vecCenter;
+	float		m_flUnknown0c;
+	Vector		m_vecExtents;
+	float		m_flUnknown1c;
+	Vector		m_vecOrigin;
+	float		m_flRange;
+	Vector		m_vecColor;					// color * intensity
+	float		m_flSpecMul;
+	Vector		m_vecAmbient;
+	float		m_flCosInner;				// spot: cos( inner angle / 2 )
+	Vector		m_vecDirection;
+	float		m_flCosOuter;				// spot: cos( outer angle / 2 )
+	Vector4D	m_vecUnknown60;
+	Vector4D	m_vecCookieFrame;			// u, v offset, frame u, v size
+	VMatrix		m_matCookie;
+	VMatrix		m_matShadow[6];
+	Vector4D	m_vecShadowRect[6];			// shadow atlas UV rect
+	float		m_flShadowRadius[6];
+	float		m_flAngularFalloff;
+	float		m_flNormalBias;
+};
+
 struct newLightPoint_t
 {
 	newLightPoint_t() { Reset(); }
@@ -142,35 +168,7 @@ struct newLightPoint_t
 	bool		m_bRegistered;
 	bool		m_bDrawnThisFrame;
 	bool		m_bUnknown4bb;
-	char		m_Data[0x2c0];
-};
-
-// What the deferred spot light shaders read (newLightSpot_t::m_ShaderData)
-struct newLightSpotShaderData_t
-{
-	Vector		m_vecCenter;
-	float		m_flUnknown0c;
-	Vector		m_vecExtents;
-	float		m_flUnknown1c;
-	Vector		m_vecOrigin;
-	float		m_flRange;
-	Vector		m_vecColor;					// color * intensity
-	float		m_flSpecMul;
-	Vector		m_vecAmbient;
-	float		m_flCosInner;				// cos( inner angle / 2 )
-	Vector		m_vecDirection;
-	float		m_flCosOuter;				// cos( outer angle / 2 )
-	Vector4D	m_vecUnknown60;
-	Vector4D	m_vecCookieFrame;			// u, v offset, frame u, v size
-	VMatrix		m_matCookie;
-	VMatrix		m_matShadow;
-	byte		m_Unknown100[0x140];
-	Vector4D	m_vecShadowRect;			// shadow atlas UV rect
-	byte		m_Unknown250[0x50];
-	float		m_flShadowRadius;
-	byte		m_Unknown2a4[0x14];
-	float		m_flAngularFalloff;
-	float		m_flNormalBias;
+	newLightShaderData_t m_ShaderData;
 };
 
 struct newLightSpot_t
@@ -222,7 +220,7 @@ struct newLightSpot_t
 	bool		m_bRegistered;
 	bool		m_bDrawnThisFrame;
 	bool		m_bUnknown1af;
-	newLightSpotShaderData_t m_ShaderData;
+	newLightShaderData_t m_ShaderData;
 };
 
 struct newCodeLightFade_t
@@ -284,7 +282,7 @@ inline void newLightPoint_t::Reset()
 	m_nQualityLevel = 1;
 	m_bShadowSlotsAssigned = false;
 	m_bRegistered = false;
-	memset( m_Data, 0, sizeof( m_Data ) );
+	memset( &m_ShaderData, 0, sizeof( m_ShaderData ) );
 	m_vecUnknown4a4 = vec3_origin;
 	m_vecUnknown498 = vec3_origin;
 	m_bDrawnThisFrame = false;
@@ -534,6 +532,9 @@ public:
 
 	// Per-frame light updates (0x689e80, called by the view render)
 	void	UpdatePerFrame( const CViewSetup &view );
+
+	// Per-view gbuffer state and visible light lists (CDepthViewNew::Draw)
+	void	UpdatePerCamera( CBase3dView *pView, const CViewSetup &view, bool bMainView );
 
 private:
 	friend class CNewPostProcess;
