@@ -14,7 +14,7 @@ usage: cb.py build [tu-substr ...]     compile TUs (default: all lane files) int
 
 The compile command is the server lane's logged one (recipe r3, server_bms.vpc defines); the
 lane file list is /Volumes/Storage/sco/bms-survey/briefs/crowbar-server-ai.txt (copied to files.txt).
-Env: JOBS (default 4).
+Env: JOBS (default 2; variants 3), CPUS (container CPU cap, default 2).
 """
 import collections
 import re
@@ -57,6 +57,7 @@ def ensure_container():
         return
     subprocess.run(['docker', 'rm', '-f', CONTAINER], capture_output=True)
     subprocess.check_call(['docker', 'run', '-d', '--name', CONTAINER, '--platform', 'linux/amd64',
+                           '--cpus', os.environ.get('CPUS', '2'),
                            '-v', f'{TREE}:/workspace/src',
                            '-v', f'{LINUX}/fake_cpuinfo:/proc/cpuinfo:ro',
                            IMAGE, 'sleep', 'infinity'], stdout=subprocess.DEVNULL)
@@ -65,7 +66,7 @@ def ensure_container():
 def build(files):
     ensure_container()
     os.makedirs(OBJ, exist_ok=True)
-    jobs = int(os.environ.get('JOBS', '4'))
+    jobs = int(os.environ.get('JOBS', '2'))
     lines = []
     for f in files:
         o = objname(f)
@@ -196,15 +197,15 @@ def variants(f, pattern, sources):
         name = f'{stem}__v{i}.cpp'
         shutil.copy(src, os.path.join(d, name))
         rel = os.path.relpath(os.path.join(d, name), TREE)
-        tmp.append((src, os.path.join(d, name), os.path.join(OBJ, f'__v{i}.o')))
-        lines.append(f'{CMD} -o obj_cbai/__v{i}.o -c /workspace/src/game/server/../../{rel} '
-                     f'> obj_cbai/__v{i}.log 2>&1 || echo "FAILED {i}"')
+        tmp.append((src, os.path.join(d, name), os.path.join(OBJ, f'__{stem}_v{i}.o')))
+        lines.append(f'{CMD} -o obj_cbai/__{stem}_v{i}.o -c /workspace/src/game/server/../../{rel} '
+                     f'> obj_cbai/__{stem}_v{i}.log 2>&1 || echo "FAILED {i}"')
     os.makedirs(OBJ, exist_ok=True)
-    with open(os.path.join(OBJ, 'variants.sh'), 'w') as fh:
+    with open(os.path.join(OBJ, f'variants_{stem}.sh'), 'w') as fh:
         fh.write('\n'.join(lines) + '\n')
-    jobs = int(os.environ.get('JOBS', '6'))
+    jobs = int(os.environ.get('JOBS', '3'))
     r = subprocess.run(['docker', 'exec', '-w', '/workspace/src/game/server', CONTAINER, 'bash', '-c',
-                        f'tr "\\n" "\\0" < obj_cbai/variants.sh | xargs -0 -P{jobs} -I{{}} bash -c "{{}}"'],
+                        f'tr "\\n" "\\0" < obj_cbai/variants_{stem}.sh | xargs -0 -P{jobs} -I{{}} bash -c "{{}}"'],
                        capture_output=True, text=True)
     R = fm.load_retail(RETAIL)
     rx = re.compile(pattern)
@@ -220,8 +221,12 @@ def variants(f, pattern, sources):
             st = 'missing'
             for addr, size in R['names'].get(fn['name'], []):
                 rb = fm.retail_bytes(R, addr, size)
-                st = 'exact' if size == fn['size'] and fm.masked_eq(rb, fn['code'], fn['mask']) else \
-                    f"diff {fn['size']}/{size}"
+                if size == fn['size'] and fm.masked_eq(rb, fn['code'], fn['mask']):
+                    st = 'exact'
+                else:
+                    n = min(size, fn['size'])
+                    bad = sum(1 for k in range(n) if rb[k] != fn['code'][k] and fn['mask'][k])
+                    st = f"diff {fn['size']}/{size} ({bad} bytes differ)"
             res.append(f"{fn['name'][:60]}={st}")
         print(f'{src}: ' + ', '.join(res))
 
@@ -231,6 +236,9 @@ def main():
     if not a:
         sys.exit(__doc__)
     cmd, rest = a[0], a[1:]
+    if cmd == 'stop':
+        subprocess.run(['docker', 'rm', '-f', CONTAINER], capture_output=True)
+        return
     if cmd == 'build':
         ok = build(select(rest))
         sys.exit(0 if ok else 1)
@@ -281,6 +289,29 @@ def main():
             print(os.path.join(DEC, stem + '.c'))
     elif cmd == 'variants':
         variants(select(rest[:1])[0], rest[1], rest[2:])
+    elif cmd == 'vmatch':
+        # vmatch <tu> <obj.o ...>: score variant objects against the TU's retail functions
+        import fnmatch_named as fm
+        R = fm.load_retail(RETAIL)
+        f = select(rest[:1])[0]
+        mfuncs = manifest_tus()[f]
+        base, _ = status_rows(R, f, mfuncs)
+        base = {m['name']: s for m, s in base}
+        for obj in rest[1:]:
+            ours = {fn['name']: fn for fn in fm.obj_functions(obj)}
+            ex, moved = 0, []
+            for m in mfuncs:
+                fn = ours.get(m['name']) or all_functions().get(m['name'])
+                st = 'missing'
+                if fn is not None:
+                    rb = fm.retail_bytes(R, m['srv'], m['size'])
+                    st = 'exact' if fn['size'] == m['size'] and fm.masked_eq(rb, fn['code'], fn['mask']) \
+                        else f"diff({fn['size']}/{m['size']})"
+                ex += st == 'exact'
+                if (st == 'exact') != (base[m['name']] == 'exact') or (st != 'exact' and st[:12] != base[m['name']][:12]):
+                    moved.append(f"   {base[m['name']][:16]:16} -> {st:16} {m['dem'][:70]}")
+            print(f'{obj}: {ex}/{len(mfuncs)} exact')
+            print('\n'.join(moved))
     elif cmd == 'hvariants':
         # header variants: each TU copy includes a copy of the header right after cbase.h,
         # so the header's include guard skips the real one

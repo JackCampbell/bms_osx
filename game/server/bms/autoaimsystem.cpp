@@ -329,6 +329,9 @@ CAutoAimGameSystem::CAutoAimGameSystem() : CAutoGameSystemPerFrame( "AutoAimSyst
 //-----------------------------------------------------------------------------
 void CAutoAimGameSystem::RemoveEntity( CBaseEntity *pEntity )
 {
+	if ( !pEntity )
+		return;
+
 	m_Entities.FindAndRemove( pEntity );
 }
 

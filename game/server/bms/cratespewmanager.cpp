@@ -64,6 +64,7 @@ private:
 };
 
 CBlackMesaCrateSpewManager s_BlackMesaCrateSpewManager( "CBlackMesaCrateSpewManager" );
+IBlackMesaCrateSpewManager *s_pBlackMesaCrateSpewManager = &s_BlackMesaCrateSpewManager;
 
 IBlackMesaCrateSpewManager::~IBlackMesaCrateSpewManager()
 {

@@ -809,7 +809,7 @@ Panel::~Panel()
 #if defined( VGUI_USEDRAGDROP )
 	delete m_pDragDrop;
 #endif // VGUI_USEDRAGDROP
-
+	delete m_pSizer;
 #if defined( VGUI_PANEL_VERIFY_DELETES )
 	// Zero out our vtbl pointer. This should hopefully help us catch bad guys using
 	//  this panel after it has been deleted.
@@ -1462,7 +1462,7 @@ void Panel::SetParent(VPANEL newParent)
 
 	if (GetVParent() && !IsPopup())
 	{
-		SetProportional(ipanel()->IsProportional(GetVParent()));
+		SetProportional(ipanel()->IsProportional(GetVParent()), ipanel()->GetProportionalMode(GetVParent()));
 
 		// most of the time KBInput == parents kbinput
 		if (ipanel()->IsKeyBoardInputEnabled(GetVParent()) != IsKeyBoardInputEnabled())
@@ -4089,11 +4089,11 @@ void Panel::SetBuildGroup(BuildGroup* buildGroup)
 {
 	//TODO: remove from old group
 
-	Assert(buildGroup != NULL);
-	
+
 	_buildGroup = buildGroup;
 
-	_buildGroup->PanelAdded(this);
+	if ( buildGroup )
+		buildGroup->PanelAdded(this);
 }
 
 bool Panel::IsBuildGroupEnabled()

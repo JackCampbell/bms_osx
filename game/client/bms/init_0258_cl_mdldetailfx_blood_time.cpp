@@ -1,0 +1,438 @@
+//========= Copyright Crowbar Collective, All rights reserved. ============//
+//
+// Purpose: Model detail effects: blood and slime overlays on models and the
+//			view model, applied through the $detail layer of the material.
+//
+//=============================================================================//
+
+#include "cbase.h"
+#include "proxyentity.h"
+#include "materialsystem/imaterial.h"
+#include "materialsystem/imaterialvar.h"
+#include "materialsystem/itexture.h"
+#include "mathlib/vmatrix.h"
+#include "clienteffectprecachesystem.h"
+#include "c_te_effect_dispatch.h"
+#include "isaverestore.h"
+#include "saverestore.h"
+#include "igamesystem.h"
+#include "c_baseviewmodel.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+CLIENTEFFECT_REGISTER_BEGIN( PrecacheMdlDetailFx )
+CLIENTEFFECT_MATERIAL( "decals/bms_modelfx_red.vtf" )
+CLIENTEFFECT_MATERIAL( "decals/bms_modelfx_yellow.vtf" )
+CLIENTEFFECT_MATERIAL( "decals/slime_splat_02.vtf" )
+CLIENTEFFECT_REGISTER_END()
+
+ConVar cl_mdldetailfx_enable( "cl_mdldetailfx_enable", "1", FCVAR_ARCHIVE, "", true, 0.0f, true, 1.0f );
+ConVar cl_mdldetailfx_universal_hands( "cl_mdldetailfx_universal_hands", "1", FCVAR_ARCHIVE, "", true, 0.0f, true, 1.0f );
+ConVar cl_mdldetailfx_enable_hands( "cl_mdldetailfx_enable_hands", "1", FCVAR_ARCHIVE, "", true, 0.0f, true, 1.0f );
+ConVar cl_mdldetailfx_blood_time( "cl_mdldetailfx_blood_time", "60", FCVAR_ARCHIVE, "", true, 0.0f, false, 0.0f );
+ConVar cl_mdldetailfx_slime_time( "cl_mdldetailfx_slime_time", "10", FCVAR_ARCHIVE, "", true, 0.0f, false, 0.0f );
+
+struct DetailFxType_t
+{
+	float	flScaleMin;
+	float	flScaleMax;
+	float	flBlendFactor;
+	int		nBlendMode;
+};
+
+static short g_nDetailFxSaveVersion = 1;
+
+DetailFxType_t g_DetailFxTypes[] =
+{
+	{ 0.75f, 1.75f, 0.75f, 2 },
+	{ 0.75f, 1.75f, 0.75f, 2 },
+	{ 0.75f, 1.75f, 1.0f, 6 },
+};
+
+static const char *const g_pszDetailFxTextures[] =
+{
+	"decals/bms_modelfx_red.vtf",
+	"decals/bms_modelfx_yellow.vtf",
+	"decals/slime_splat_02.vtf",
+};
+
+static inline float WrapDetailFxCoord( float f )
+{
+	if ( f < 0.0f )
+	{
+		f += 1.0f + -(int)f;
+	}
+	return f - (int)f;
+}
+
+static inline void InitMdlDetailFxTransform( C_BaseAnimating *pAnimating )
+{
+	MdlDetailFx_t *pFx = pAnimating->GetMdlDetailFx();
+	if ( (unsigned)pFx->nType < ARRAYSIZE( g_DetailFxTypes ) )
+	{
+		Vector vecTransform;
+		vecTransform.z = RandomFloat( g_DetailFxTypes[pFx->nType].flScaleMin, g_DetailFxTypes[pFx->nType].flScaleMax );
+		vecTransform.x = WrapDetailFxCoord( gpGlobals->curtime * cos( M_PI ) * 0.5 );
+		vecTransform.y = WrapDetailFxCoord( gpGlobals->curtime * sin( M_PI ) * 0.5 );
+		pAnimating->SetMdlDetailFxTransform( vecTransform );
+	}
+	else
+	{
+		pAnimating->ClearMdlDetailFx();
+	}
+}
+
+class ModelDetailFx : public CEntityMaterialProxy
+{
+public:
+	ModelDetailFx() : m_pViewModelHands( NULL ), m_pDetail( NULL ), m_pDetailScale( NULL ), m_pDetailBlendFactor( NULL ),
+		m_pDetailBlendMode( NULL ), m_pDetailTextureTransform( NULL ), m_pUnused1c( NULL ), m_bViewModelHands( false )
+	{
+		m_nUnused[0] = 0;
+		m_nUnused[1] = 0;
+		m_nUnused[2] = 0;
+	}
+
+	virtual ~ModelDetailFx();
+
+	virtual bool Init( IMaterial *pMaterial, KeyValues *pKeyValues );
+	virtual void OnBind( C_BaseEntity *pEntity );
+	virtual IMaterial *GetMaterial();
+
+	bool IsViewModelHands( void )
+	{
+		return m_bViewModelHands && m_pViewModelHands && m_pViewModelHands->GetIntValue();
+	}
+
+	bool ApplyDetailFx( C_BaseAnimating *pAnimating );
+
+	IMaterialVar *m_pViewModelHands;
+	IMaterialVar *m_pDetail;
+	IMaterialVar *m_pDetailScale;
+	IMaterialVar *m_pDetailBlendFactor;
+	IMaterialVar *m_pDetailBlendMode;
+	IMaterialVar *m_pDetailTextureTransform;
+	IMaterialVar *m_pUnused1c;
+	bool m_bViewModelHands;
+	int m_nUnused[3];
+};
+
+void DetailModelFxCallback( const CEffectData &data )
+{
+	C_BaseEntity *pEntity = ClientEntityList().GetBaseEntity( data.entindex() );
+	if ( !pEntity )
+		return;
+
+	C_BaseAnimating *pAnimating = dynamic_cast< C_BaseAnimating * >( pEntity );
+	if ( !pAnimating )
+		return;
+
+	C_BasePlayer *pPlayer = ToBasePlayer( pAnimating );
+	if ( pPlayer )
+	{
+		pAnimating = pPlayer->GetViewModel( 0, true );
+	}
+
+	if ( !pAnimating )
+		return;
+
+	MdlDetailFxStart_t start = { (short)data.m_nMaterial, -1.0f };
+	pAnimating->StartMdlDetailFx( start );
+}
+
+void DetailModelFxCloneCallback( const CEffectData &data )
+{
+	C_BaseEntity *pSourceEntity = ClientEntityList().GetBaseEntity( data.m_nDamageType );
+	C_BaseAnimating *pSource = pSourceEntity ? dynamic_cast< C_BaseAnimating * >( pSourceEntity ) : NULL;
+
+	C_BaseEntity *pEntity = ClientEntityList().GetBaseEntity( data.entindex() );
+	if ( !pEntity )
+		return;
+
+	C_BaseAnimating *pAnimating = dynamic_cast< C_BaseAnimating * >( pEntity );
+	if ( !pAnimating || !pSource )
+		return;
+
+	bool bClearSource = data.m_nMaterial != 0;
+	pAnimating->CopyMdlDetailFx( pSource );
+	if ( bClearSource )
+	{
+		pSource->ClearMdlDetailFx();
+	}
+}
+
+EXPOSE_INTERFACE( ModelDetailFx, IMaterialProxy, "ModelDetailFx" IMATERIAL_PROXY_INTERFACE_VERSION );
+
+static CHandle< C_BaseCombatWeapon > g_hDetailFxWeapon;
+static CUtlVector< ModelDetailFx * > g_DetailFxProxies;
+
+void ViewModelDetailFx( short nType );
+
+static void CC_ViewModelFx( const CCommand &args )
+{
+	short nType = RandomInt( 0, 2 );
+	if ( args.ArgC() > 0 )
+	{
+		nType = atoi( args.Arg( 1 ) );
+	}
+	ViewModelDetailFx( nType );
+}
+
+class CModelDetailFxWarmup : public CAutoGameSystem
+{
+public:
+	CModelDetailFxWarmup( char const *name ) : CAutoGameSystem( name )
+	{
+	}
+
+	virtual void LevelInitPostEntity();
+};
+
+static CModelDetailFxWarmup g_ModelDetailFxWarmup( "ModelDetailFxWarmup" );
+
+class CDetailModelFxBlockHandler : public CDefSaveRestoreBlockHandler
+{
+public:
+	const char *GetBlockName()
+	{
+		return "DetailModelFX";
+	}
+
+	void Save( ISave *pSave )
+	{
+		C_BaseEntity *pWeapon = g_hDetailFxWeapon.Get();
+		bool bHasWeapon = false;
+		if ( pWeapon )
+		{
+			bHasWeapon = true;
+			pSave->WriteBool( &bHasWeapon );
+			pSave->WriteEntityPtr( &pWeapon );
+			return;
+		}
+		pSave->WriteBool( &bHasWeapon );
+	}
+
+	void WriteSaveHeaders( ISave *pSave )
+	{
+		pSave->WriteShort( &g_nDetailFxSaveVersion );
+	}
+
+	void ReadRestoreHeaders( IRestore *pRestore )
+	{
+		m_bDoLoad = ( pRestore->ReadShort() == g_nDetailFxSaveVersion );
+	}
+
+	void Restore( IRestore *pRestore, bool fCreatePlayers )
+	{
+		if ( !m_bDoLoad )
+			return;
+
+		bool bHasWeapon;
+		pRestore->ReadBool( &bHasWeapon );
+		if ( !bHasWeapon )
+			return;
+
+		C_BaseEntity *pEntity;
+		pRestore->ReadEntityPtr( &pEntity );
+		g_hDetailFxWeapon = pEntity ? dynamic_cast< C_BaseCombatWeapon * >( pEntity ) : NULL;
+	}
+
+private:
+	bool m_bDoLoad;
+};
+
+static CDetailModelFxBlockHandler g_DetailModelFxBlockHandler;
+
+ISaveRestoreBlockHandler *GetDetailModelFxSaveRestoreBlockHandler()
+{
+	return &g_DetailModelFxBlockHandler;
+}
+
+void ViewModelDetailFx( short nType )
+{
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	if ( !pPlayer )
+		return;
+
+	C_BaseViewModel *pViewModel = pPlayer->GetViewModel( 0, true );
+	if ( !pViewModel )
+		return;
+
+	MdlDetailFxStart_t start = { nType, -1.0f };
+	pViewModel->StartMdlDetailFx( start );
+
+	if ( !pPlayer->GetActiveWeapon() )
+		return;
+
+	if ( g_hDetailFxWeapon.Get() != pPlayer->GetActiveWeapon() )
+	{
+		g_hDetailFxWeapon = pPlayer->GetActiveWeapon();
+	}
+
+	if ( g_hDetailFxWeapon.Get() )
+	{
+		g_hDetailFxWeapon->CopyMdlDetailFx( pViewModel );
+	}
+}
+
+IMaterial *ModelDetailFx::GetMaterial()
+{
+	if ( !m_pDetail )
+		return NULL;
+
+	return m_pDetail->GetOwningMaterial();
+}
+
+void CModelDetailFxWarmup::LevelInitPostEntity()
+{
+	for ( int i = 0; i < g_DetailFxProxies.Count(); i++ )
+	{
+		ModelDetailFx *pProxy = g_DetailFxProxies[i];
+		IMaterial *pMaterial = pProxy->GetMaterial();
+		int nWarmupMode = g_DetailFxTypes[2].nBlendMode;
+		int nBlendMode = pProxy->m_pDetailBlendMode->GetIntValue();
+		if ( !pMaterial || !pProxy->m_pDetail->IsTexture() || nWarmupMode == nBlendMode )
+			continue;
+
+		pProxy->m_pDetailBlendMode->SetIntValue( nWarmupMode );
+		pMaterial->RecomputeStateSnapshots();
+		pProxy->m_pDetailBlendMode->SetIntValue( nBlendMode );
+		pMaterial->RecomputeStateSnapshots();
+	}
+}
+
+DECLARE_CLIENT_EFFECT( "DetailModelFx", DetailModelFxCallback );
+DECLARE_CLIENT_EFFECT( "DetailModelFxClone", DetailModelFxCloneCallback );
+
+static ConCommand viewmodelfx( "viewmodelfx", CC_ViewModelFx, "", FCVAR_CHEAT );
+
+ModelDetailFx::~ModelDetailFx()
+{
+	g_DetailFxProxies.FindAndFastRemove( this );
+}
+
+inline bool ModelDetailFx::ApplyDetailFx( C_BaseAnimating *pAnimating )
+{
+	MdlDetailFx_t *pFx = pAnimating->GetMdlDetailFx();
+	if ( !pFx->bActive )
+		return false;
+
+	if ( cl_mdldetailfx_enable.GetBool() )
+	{
+		if ( !cl_mdldetailfx_enable_hands.GetBool() && IsViewModelHands() )
+			return false;
+
+		int nType = pFx->nType;
+		if ( (unsigned)nType < ARRAYSIZE( g_DetailFxTypes ) )
+		{
+			if ( !pFx->bIntialized )
+			{
+				InitMdlDetailFxTransform( pAnimating );
+				if ( !pFx->bIntialized )
+				{
+					pAnimating->ClearMdlDetailFx();
+					return false;
+				}
+			}
+
+			float flTimeLeft = pFx->endTime - gpGlobals->curtime;
+			if ( flTimeLeft >= 0.01f )
+			{
+				float flScale = pFx->scale;
+				float sOffset = pFx->sOffset;
+				float tOffset = pFx->tOffset;
+
+				ITexture *pTexture = materials->FindTexture( g_pszDetailFxTextures[nType], TEXTURE_GROUP_MODEL );
+				if ( pTexture && !pTexture->IsError() )
+				{
+					m_pDetailBlendFactor->SetFloatValue( clamp( flTimeLeft, 0.0f, 1.0f ) * g_DetailFxTypes[nType].flBlendFactor );
+					m_pDetail->SetTextureValue( pTexture );
+
+					if ( m_pDetailBlendMode->GetIntValue() != g_DetailFxTypes[nType].nBlendMode )
+					{
+						m_pDetailBlendMode->SetIntValue( g_DetailFxTypes[nType].nBlendMode );
+						m_pDetail->GetOwningMaterial()->RecomputeStateSnapshots();
+					}
+
+					if ( m_pDetailTextureTransform->GetType() == MATERIAL_VAR_TYPE_MATRIX )
+					{
+						VMatrix mat;
+						MatrixBuildTranslation( mat, sOffset, tOffset, 0.0f );
+						m_pDetailTextureTransform->SetMatrixValue( mat );
+					}
+					else
+					{
+						m_pDetailTextureTransform->SetVecValue( sOffset, tOffset, 0.0f );
+					}
+
+					m_pDetailScale->SetFloatValue( flScale );
+					return true;
+				}
+			}
+		}
+	}
+
+	pAnimating->ClearMdlDetailFx();
+	return false;
+}
+
+void ModelDetailFx::OnBind( C_BaseEntity *pEntity )
+{
+	if ( IsViewModelHands() && cl_mdldetailfx_universal_hands.GetBool() && cl_mdldetailfx_enable_hands.GetBool() )
+	{
+		C_BaseCombatWeapon *pWeapon = g_hDetailFxWeapon.Get();
+		if ( pWeapon && ApplyDetailFx( pWeapon ) )
+			return;
+	}
+
+	C_BaseAnimating *pAnimating = pEntity->GetBaseAnimating();
+	if ( pAnimating && ApplyDetailFx( pAnimating ) )
+		return;
+
+	m_pDetailBlendFactor->SetFloatValue( 0.0f );
+}
+
+bool ModelDetailFx::Init( IMaterial *pMaterial, KeyValues *pKeyValues )
+{
+	bool bFound = false;
+	m_pDetail = pMaterial->FindVar( "$detail", &bFound, false );
+	if ( !bFound )
+		return false;
+
+	bFound = false;
+	m_pDetailScale = pMaterial->FindVar( "$detailscale", &bFound, false );
+	if ( !bFound )
+		return false;
+
+	bFound = false;
+	m_pDetailBlendFactor = pMaterial->FindVar( "$detailblendfactor", &bFound, false );
+	if ( !bFound )
+		return false;
+
+	bFound = false;
+	m_pDetailBlendMode = pMaterial->FindVar( "$detailblendmode", &bFound, false );
+	if ( !bFound )
+		return false;
+
+	bFound = false;
+	m_pDetailTextureTransform = pMaterial->FindVar( "$detailtexturetransform", &bFound, false );
+	if ( !bFound )
+		return false;
+
+	m_pViewModelHands = pMaterial->FindVar( "$viewmodelhands", &m_bViewModelHands, false );
+
+	if ( !m_pDetail->IsDefined() )
+	{
+		ITexture *pTexture = materials->FindTexture( "decals/bms_modelfx_red.vtf", TEXTURE_GROUP_MODEL, false );
+		if ( pTexture && !pTexture->IsError() )
+		{
+			m_pDetail->SetTextureValue( pTexture );
+			m_pDetailBlendMode->SetIntValue( g_DetailFxTypes[0].nBlendMode );
+			m_pDetailBlendFactor->SetFloatValue( 0.0f );
+		}
+	}
+
+	g_DetailFxProxies.AddToTail( this );
+	return bFound;
+}

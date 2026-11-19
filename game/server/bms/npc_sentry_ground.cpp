@@ -43,7 +43,7 @@ enum
 //=========================================================
 enum
 {
-	SCHED_SENTRY_KNOCKED_OVER = LAST_BASE_SENTRY_SCHEDULE,
+	SCHED_SENTRY_KNOCKED_OVER = CAI_BaseSentry::NEXT_SCHEDULE,
 	SCHED_SENTRY_KNOCKED_OVER_WAIT,
 };
 
@@ -354,6 +354,8 @@ void CNPC_Sentry_Ground::GatherConditions()
 	if ( m_bHackedByPlayer && GetAmmoCount( m_iAmmoType ) <= 0 )
 	{
 		SetCondition( COND_SENTRY_OUT_OF_AMMO );
+		BaseClass::GatherConditions();
+		return;
 	}
 
 	BaseClass::GatherConditions();
@@ -446,20 +448,20 @@ void CNPC_Sentry_Ground::CreateBeam()
 	m_hBeam = CBeam::BeamCreate( SENTRY_LASER_SPRITE, 1.0f );
 	m_hBeamEnd = CSprite::SpriteCreate( SENTRY_GLOW_SPRITE, vec3_origin, false );
 
-	if ( !m_hBeam || !m_hBeamEnd )
+	if ( m_hBeam && m_hBeamEnd )
 	{
-		UTIL_Remove( m_hBeam );
-		UTIL_Remove( m_hBeamEnd );
+		m_hBeamEnd->SetBrightness( 0 );
+		m_hBeamEnd->SetScale( 0.25f );
+		m_hBeamEnd->SetTransparency( kRenderWorldGlow, 255, 32, 0, 255, kRenderFxNoDissipation );
+
+		m_hBeam->SetBrightness( 0 );
+		m_hBeam->EntsInit( this, m_hBeamEnd );
+		m_hBeam->SetStartAttachment( m_iTargetingLaser );
 		return;
 	}
 
-	m_hBeamEnd->SetBrightness( 0 );
-	m_hBeamEnd->SetScale( 0.25f );
-	m_hBeamEnd->SetTransparency( kRenderWorldGlow, 255, 32, 0, 255, kRenderFxNoDissipation );
-
-	m_hBeam->SetBrightness( 0 );
-	m_hBeam->EntsInit( this, m_hBeamEnd );
-	m_hBeam->SetStartAttachment( m_iTargetingLaser );
+	UTIL_Remove( m_hBeam );
+	UTIL_Remove( m_hBeamEnd );
 }
 
 //-----------------------------------------------------------------------------

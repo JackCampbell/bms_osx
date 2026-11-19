@@ -321,6 +321,8 @@ bool CClientState::SetSignonState ( int state, int count, NET_SignonState *msg )
 
 				// stop recording demo header
 				demorecorder->SetSignonState( SIGNONSTATE_SPAWN );
+
+				g_pOcclusionTracker->LevelInit();
 			}
 			break;
 
@@ -349,7 +351,7 @@ bool CClientState::SetSignonState ( int state, int count, NET_SignonState *msg )
 				// start progress bar immediately for multiplayer level transitions
 				EngineVGui()->EnabledProgressBarForNextLoad();
 			}
-			SCR_BeginLoadingPlaque();
+			SCR_BeginLoadingPlaque( msg->m_szMapName.Base() );
 			if ( m_nMaxClients > 1 )
 			{
 				EngineVGui()->UpdateProgressBar(PROGRESS_CHANGELEVEL);
@@ -1518,7 +1520,7 @@ void CClientState::CheckUpdatingSteamResources()
 						if ( !allowSoundDownloads )
 						{
 							Q_ExtractFileExtension( fname, extension, sizeof( extension ) );
-							if ( !Q_strcasecmp( extension, "wav" ) || !Q_strcasecmp( extension, "mp3" ) )
+							if ( !Q_strcasecmp( extension, "wav" ) || !Q_strcasecmp( extension, "ogg" ) )
 							{
 								continue;
 							}

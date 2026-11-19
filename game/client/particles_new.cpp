@@ -15,6 +15,8 @@
 #include "tier1/KeyValues.h"
 #include "model_types.h"
 #include "vprof.h"
+#include "datacache/iresourceaccesscontrol.h"
+#include "tier2/tier2.h"
 #include "input.h"
 
 extern ConVar cl_particleeffect_aabb_buffer;
@@ -31,6 +33,14 @@ extern int g_cl_particle_show_bbox_cost;
 CNewParticleEffect::CNewParticleEffect( CBaseEntity *pOwner, CParticleSystemDefinition *pEffect )
 {
 	m_hOwner = pOwner;
+	if ( g_pResourceAccessControl )
+	{
+		if ( !g_pResourceAccessControl->IsAccessAllowed( RESOURCE_PARTICLE_SYSTEM, pEffect->GetName() ) )
+		{
+			pEffect = g_pParticleSystemMgr->FindParticleSystem( "error" );
+			Warning( "Particle effect '%s' was not cached therefor using 'error'!!!!!", pEffect ? pEffect->GetName() : "missing" );
+		}
+	}
 	Init( pEffect );
 	Construct();
 }
@@ -38,7 +48,32 @@ CNewParticleEffect::CNewParticleEffect( CBaseEntity *pOwner, CParticleSystemDefi
 CNewParticleEffect::CNewParticleEffect( CBaseEntity *pOwner, const char* pEffectName )
 {
 	m_hOwner = pOwner;
+	if ( g_pResourceAccessControl )
+	{
+		if ( !g_pResourceAccessControl->IsAccessAllowed( RESOURCE_PARTICLE_SYSTEM, pEffectName ) )
+		{
+			pEffectName = pEffectName ? pEffectName : "missing";
+			Warning( "Particle effect '%s' was not cached therefor using 'error'!!!!!", pEffectName );
+			pEffectName = "error";
+		}
+	}
 	Init( pEffectName );
+	Construct();
+}
+
+CNewParticleEffect::CNewParticleEffect( CBaseEntity *pOwner, int nPrecacheIndex )
+{
+	m_hOwner = pOwner;
+	CParticleSystemDefinition* pDef = g_pParticleSystemMgr->FindPrecachedParticleSystem( nPrecacheIndex );
+	if ( g_pResourceAccessControl )
+	{
+		if ( !g_pResourceAccessControl->IsAccessAllowed( RESOURCE_PARTICLE_SYSTEM, pDef->GetName() ) )
+		{
+			Warning( "Particle effect '%s' was not cached therefor using 'error'!!!!!", pDef ? pDef->GetName() : "missing" );
+			pDef = g_pParticleSystemMgr->FindParticleSystem( "error" );
+		}
+	}
+	Init( pDef );
 	Construct();
 }
 

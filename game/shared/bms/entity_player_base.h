@@ -10,7 +10,12 @@
 #pragma once
 #endif
 
+#ifdef CLIENT_DLL
+#include "c_basecombatcharacter.h"
+#define CEntityPlayerBase C_EntityPlayerBase
+#else
 #include "basecombatcharacter.h"
+#endif
 
 DECLARE_AUTO_LIST( IPlayerBaseAutoList );
 
@@ -18,6 +23,14 @@ class CEntityPlayerBase : public CBaseCombatCharacter, public IPlayerBaseAutoLis
 {
 public:
 	DECLARE_CLASS( CEntityPlayerBase, CBaseCombatCharacter );
+	DECLARE_NETWORKCLASS();
+
+#ifndef CLIENT_DLL
+	virtual int		UpdateTransmitState( void );
+	virtual void	Spawn( void );
+	virtual void	Precache( void );
+	virtual Class_T	Classify( void );
+#endif
 };
 
 #endif // ENTITY_PLAYER_BASE_H

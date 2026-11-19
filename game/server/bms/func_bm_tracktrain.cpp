@@ -1,0 +1,133 @@
+//========= Copyright Crowbar Collective, All rights reserved. ============//
+//
+// Purpose: Black Mesa track train: networked speeds, tram screen controls and
+//			emergency stop
+//
+//=============================================================================//
+
+#include "cbase.h"
+#include "trains.h"
+#include "func_bm_tracktrain.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+void CBMS_FuncTrackTrain::InputSetVelocityType( inputdata_t &inputdata )
+{
+	m_eVelocityType = (TrainVelocityType_t)inputdata.value.Int();
+}
+
+BEGIN_DATADESC( CBMS_FuncTrackTrain )
+	DEFINE_FIELD( m_hTramScreenListener, FIELD_EHANDLE ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "SetEmergencyStop", InputEmergencyStop ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "EnableControls", InputEnableControls ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "DisableControls", InputDisableControls ),
+	DEFINE_INPUTFUNC( FIELD_INTEGER, "SetVelocityType", InputSetVelocityType ),
+END_DATADESC()
+
+IMPLEMENT_SERVERCLASS_ST( CBMS_FuncTrackTrain, DT_BMS_FuncTrackTrain )
+	SendPropFloat( SENDINFO( m_flDesiredSpeed ) ),
+	SendPropFloat( SENDINFO( m_flSpeed ) ),
+	SendPropFloat( SENDINFO( m_maxSpeed ) ),
+	SendPropInt( SENDINFO( m_spawnflags ), 8, SPROP_UNSIGNED ),
+END_SEND_TABLE()
+
+LINK_ENTITY_TO_CLASS( func_tracktrain, CBMS_FuncTrackTrain );
+
+//-----------------------------------------------------------------------------
+// Purpose: Accelerate towards the desired speed while the train is driven
+//-----------------------------------------------------------------------------
+void CBMS_FuncTrackTrain::UpdateTrainVelocity( CPathTrack *pnext, CPathTrack *pNextNext, const Vector &nextPos, float flInterval )
+{
+	if ( !HasSpawnFlags( SF_TRACKTRAIN_NOCONTROL ) && GetTrainVelocityType() == TrainVelocity_LinearBlend )
+	if ( m_bAccelToSpeed )
+	{
+		float flPrevSpeed = m_flSpeed;
+		float flNextSpeed = m_flDesiredSpeed;
+
+		if ( flPrevSpeed != flNextSpeed )
+		{
+			float flSpeedChangeTime;
+			if ( fabs( flNextSpeed ) > fabs( flPrevSpeed ) )
+			{
+				flSpeedChangeTime = m_flAccelSpeed;
+			}
+			else if ( m_bEmergencyStop )
+			{
+				flSpeedChangeTime = Min( m_flDecelSpeed, m_flAccelSpeed ) * 0.5f;
+			}
+			else
+			{
+				flSpeedChangeTime = m_flDecelSpeed;
+			}
+
+			float flSpeed = Approach( flNextSpeed, flPrevSpeed, flSpeedChangeTime * gpGlobals->frametime );
+			m_flSpeed = flSpeed;
+
+			if ( m_bEmergencyStop && fabs( flSpeed ) <= 0.01f )
+			{
+				m_bEmergencyStop = false;
+			}
+
+			Vector velDesired = nextPos - GetLocalOrigin();
+			VectorNormalize( velDesired );
+			velDesired *= fabs( flSpeed );
+			SetLocalVelocity( velDesired );
+			return;
+		}
+	}
+
+	BaseClass::UpdateTrainVelocity( pnext, pNextNext, nextPos, flInterval );
+}
+
+void CBMS_FuncTrackTrain::InputEmergencyStop( inputdata_t &inputdata )
+{
+	SetDirForward( true );
+	SetSpeed( 0, true );
+	m_bEmergencyStop = true;
+}
+
+bool CBMS_FuncTrackTrain::OnControls( CBaseEntity *pControls )
+{
+	bool bResult = false;
+	if ( !HasSpawnFlags( SF_TRACKTRAIN_NOCONTROL ) )
+	{
+		CTramScreenListener *pListener = dynamic_cast<CTramScreenListener *>( m_hTramScreenListener.Get() );
+		if ( pListener )
+		{
+			bResult = pListener->OnTramControls( pControls );
+			if ( bResult )
+				return bResult;
+		}
+
+		bResult = BaseClass::OnControls( pControls );
+	}
+
+	return bResult;
+}
+
+void CBMS_FuncTrackTrain::InputEnableControls( inputdata_t &inputdata )
+{
+	RemoveSpawnFlags( SF_TRACKTRAIN_NOCONTROL );
+
+	CTramScreenListener *pListener = dynamic_cast<CTramScreenListener *>( m_hTramScreenListener.Get() );
+	if ( pListener )
+	{
+		pListener->OnControlChangeState( true );
+	}
+}
+
+void CBMS_FuncTrackTrain::InputDisableControls( inputdata_t &inputdata )
+{
+	AddSpawnFlags( SF_TRACKTRAIN_NOCONTROL );
+
+	CTramScreenListener *pListener = dynamic_cast<CTramScreenListener *>( m_hTramScreenListener.Get() );
+	if ( pListener )
+	{
+		pListener->OnControlChangeState( false );
+	}
+}
+
+CBMS_FuncTrackTrain::CBMS_FuncTrackTrain()
+{
+}

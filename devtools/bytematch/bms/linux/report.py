@@ -13,6 +13,10 @@ Names: *_srv modules use their own .symtab; stripped modules use the symbol surv
 (symbols/out/26713286/<map>.lnx.retail.map, see modules.tsv). Modules with neither are only
 build- and layout-checked. Each static library is matched once, inside the first module that
 links it (srv modules first, so tier1 is measured in engine_srv as in the pilot).
+
+Exact means fnmatch_named.py's default metric: masked bytes, call/data targets and literals all equal
+retail's; module jobs match the COMDAT copy the module's own link kept. Env FNMATCH_FLAGS passes extra
+matcher flags, for diagnostics only (e.g. "--no-check-literals --no-check-targets").
 """
 import argparse, collections, concurrent.futures, datetime, json, os, shutil, subprocess, sys
 
@@ -43,7 +47,7 @@ def names_for(m):
     if m['makefile'].endswith('_srv.mak') or '_srv_' in m['makefile']:
         return retail, [], '.symtab'
     if m['map'] not in ('', '-'):
-        for ext in ('.lnx.map', '.lnx.retail.map'):   # .lnx.map carries confidence
+        for ext in ('.lnx.map.r3b', '.lnx.map.r3', '.lnx.map', '.lnx.retail.map'):   # .lnx.map carries confidence; .r3 = round 3, .r3b = r3 + corrections
             mp = os.path.join(MAPS, m['map'] + ext)
             if os.path.exists(mp):
                 return retail, [mp], 'map'
@@ -68,8 +72,11 @@ def build_status(src, var, p, logdir):
 def run_match(job, py, resdir):
     out = os.path.join(resdir, job['key'] + '.json')
     cmd = [py, os.path.join(HERE, 'fnmatch_named.py'), '--quiet', '--no-search', '--json', out]
+    cmd += os.environ.get('FNMATCH_FLAGS', '').split()
     for m in job['maps']:
         cmd += ['--retail-map', m]
+    linked = [os.path.join(d, f) for d in job['objdirs'] if os.path.isdir(d) for f in os.listdir(d) if f.endswith('.so')]
+    cmd += ['--linked', linked[0] if job['kind'] == 'module' and len(linked) == 1 else 'none']
     cmd += [job['retail']] + job['objdirs']
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0:
@@ -96,7 +103,8 @@ def counts(rows):
     return dict(funcs=len(rows), named=len(named), exact=len(ex),
                 bytes=sum(r['size'] for r in named), exact_bytes=sum(r['size'] for r in ex),
                 tus_full=sum(1 for v in per.values() if v[0] == v[1]), tus_named=len(per),
-                same_ops=cls['same_ops'], near=cls['near'], different=cls['different'])
+                same_ops=cls['same_ops'], near=cls['near'], different=cls['different'],
+                wrong_target=cls['wrong_target'], wrong_literal=cls['wrong_literal'])
 
 
 def retail_named_count(retail, maps):
@@ -210,10 +218,10 @@ def main():
                   (' (%s)' % ' '.join(st['failed'][:8])) if st['failed'] else ''))
             if r:
                 print('  match (%s): %d named, %d exact (%.1f%%), bytes %.1f%%, full TUs %d/%d; '
-                      'misses same_ops %d near %d different %d' % (
+                      'misses same_ops %d near %d different %d wrong_target %d wrong_literal %d' % (
                           r['job']['names'], r['named'], r['exact'], pct(r['exact'], r['named']),
                           pct(r['exact_bytes'], r['bytes']), r['tus_full'], r['tus_named'],
-                          r['same_ops'], r['near'], r['different']))
+                          r['same_ops'], r['near'], r['different'], r['wrong_target'], r['wrong_literal']))
                 h = r['high']
                 if r['job']['names'] == 'map':
                     print('  high-confidence names (>= %.1f): %d named, %d exact (%.1f%%), bytes %.1f%%' % (
@@ -314,7 +322,11 @@ def write_md(var, src, sel, T, status, results, layouts, smoke=()):
     L.append('Own objects only (static libraries are in the next table). "Coverage" is the share of the retail '
              'module\'s named functions that have a same-named compiled function. `map` rows pair names from '
              'the symbol survey (`symbols/out/26713286/<module>.lnx.map`); the high-conf columns restrict them to '
-             'names with confidence >= %.1f (the survey\'s high tier; lower tiers are heuristic hints).' % HIGH)
+             'names with confidence >= %.1f (the survey\'s high tier; lower tiers are heuristic hints). '
+             'Exact: relocation-masked bytes equal, every call/data target the same symbol and offset, and every '
+             'string literal and constant the same (`fnmatch_named.py` defaults%s).' % (
+                 HIGH, ', run with FNMATCH_FLAGS=`%s`' % os.environ['FNMATCH_FLAGS']
+                 if os.environ.get('FNMATCH_FLAGS') else ''))
     L.append('')
     L.append('| module | names | named fns | exact | fn % | bytes % | full TUs | coverage % | '
              'high-conf fns | high fn % | high bytes % |')

@@ -13,6 +13,9 @@
 #include "ai_basenpc.h"
 #include "bms_player.h"
 #endif
+#ifdef CLIENT_DLL
+#include "c_bms_player.h"
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -21,10 +24,12 @@
 #define CWeapon_Snark C_Weapon_Snark
 #endif
 
+#ifndef CLIENT_DLL
 static ConVar sk_weapon_snark_throw_fspeed( "sk_weapon_snark_throw_fspeed", "750", 0 );
 static ConVar sk_weapon_snark_throw_uspeed( "sk_weapon_snark_throw_uspeed", "225", 0 );
 static ConVar sk_weapon_snark_lob_fspeed( "sk_weapon_snark_lob_fspeed", "500", 0 );
 static ConVar sk_weapon_snark_lob_uspeed( "sk_weapon_snark_lob_uspeed", "100", 0 );
+#endif
 
 class CWeapon_Snark : public CBlackMesaBaseWeaponThrown
 {
@@ -57,14 +62,18 @@ public:
 			return;
 
 		pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_PRIMARY );
+#ifndef CLIENT_DLL
 		pPlayer->m_PainSoundTimer.Invalidate();
+#endif
 
 		SendWeaponAnim( ACT_VM_THROW );
 		SetNextPrimaryAttack( gpGlobals->curtime + 0.25f, false );
 		SetNextReload( gpGlobals->curtime + SequenceDuration() );
 		WeaponSound( SINGLE );
 
+#ifndef CLIENT_DLL
 		pPlayer->OnMyWeaponFired( this );
+#endif
 	}
 
 	virtual void	SecondaryAttack( void )
@@ -77,14 +86,18 @@ public:
 			return;
 
 		pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_PRIMARY );
+#ifndef CLIENT_DLL
 		pPlayer->m_PainSoundTimer.Invalidate();
+#endif
 
 		SendWeaponAnim( ACT_VM_SECONDARYATTACK );
 		WeaponSound( SINGLE );
 		SetNextSecondaryAttack( gpGlobals->curtime + 0.25f, false );
 		SetNextReload( gpGlobals->curtime + SequenceDuration() );
 
+#ifndef CLIENT_DLL
 		pPlayer->OnMyWeaponFired( this );
+#endif
 	}
 
 #ifndef CLIENT_DLL
@@ -166,6 +179,11 @@ IMPLEMENT_NETWORKCLASS_ALIASED( Weapon_Snark, DT_Weapon_Snark )
 
 BEGIN_NETWORK_TABLE( CWeapon_Snark, DT_Weapon_Snark )
 END_NETWORK_TABLE()
+
+#ifdef CLIENT_DLL
+BEGIN_PREDICTION_DATA( CWeapon_Snark )
+END_PREDICTION_DATA()
+#endif
 
 BEGIN_DATADESC( CWeapon_Snark )
 END_DATADESC()

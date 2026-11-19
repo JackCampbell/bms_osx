@@ -3,8 +3,8 @@
 
 #include <Qt>
 
-Qt::KeyboardModifier translateQtKeyToKeyboardModifier( int qtKey );
-void initializeSourceEngineKeyCodesMapping();
-int translateSourceEngineKeyCode( int sourceEngineKeyCode );
+extern "C" Qt::KeyboardModifier translateQtKeyToKeyboardModifier( int qtKey );
+extern "C" void initializeSourceEngineKeyCodesMapping();
+extern "C" int translateSourceEngineKeyCode( int sourceEngineKeyCode );
 
 #endif // BLACKMESAENGINEKEYCODES_H

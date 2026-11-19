@@ -5,10 +5,18 @@
 #include "props.h"
 #include "ai_sentence.h"
 #include "ai_blended_movement.h"
+#include "ai_moveprobe.h"
 #include "ai_baseactor.h"
 #include "ai_behavior_assault.h"
 #include "ai_behavior_fragevade.h"
 #include "ai_behavior_standoff.h"
+#include "SpriteTrail.h"
+#include "ai_route.h"
+#include "ai_tacticalservices.h"
+#include "ai_hint.h"
+#include "te_effect_dispatch.h"
+#include "npcevent.h"
+#include "bms_shareddefs.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -39,12 +47,25 @@ class CAI_AssassinMotor : public CAI_BlendedMotor
 public:
 	DECLARE_CLASS( CAI_AssassinMotor, CAI_BlendedMotor );
 
+	CAI_AssassinMotor( CAI_BaseNPC *pOuter ) : CAI_BlendedMotor( pOuter ) {}
+
 	virtual void MoveJumpStart( Vector const& a0 );
 	virtual int MoveJumpExecute();
 	virtual AIMoveResult_t MoveJumpStop();
 
+	void ReCloak( float flTime, bool bDecloak );
+
 private:
+	FORCEINLINE void ReCloakInline( float flTime, bool bDecloak );
+
+	Vector	m_vecJumpVelocity;	// 0xf4
+	float	m_flJumpSpeed;		// 0x100
+	float	m_flJumpTime;		// 0x104
+	// sizeof 0x108
 };
+
+extern ConVar skill;
+extern const char *g_pModelNameLaser;
 
 static int AE_MELEE_ATTACK_HIGH;
 static int AE_MELEE_ATTACK_LOW;
@@ -111,6 +132,7 @@ public:
 	virtual float GetJumpGravity() const;
 	virtual void OnRangeAttack1();
 	virtual void OnUpdateShotRegulator();
+	void CheckForceFlip();
 	virtual int MeleeAttack1Conditions( float a0, float a1 );
 	virtual bool CreateBehaviors();
 
@@ -122,34 +144,198 @@ private:
 	CAI_StandoffBehavior	m_StandoffBehavior;	// 0x10b0
 	bool	m_bFireRight;	// 0x117c
 	char	m_pad_117d[3];
-	EHANDLE	m_pSecondWeapon;	// 0x1180
+	CHandle<CBaseCombatWeapon>	m_pSecondWeapon;	// 0x1180
 	float	m_flFlipTime;	// 0x1184
 	Vector	m_vFlipSpot;	// 0x1188
 	Vector	m_vFlipVelocity;	// 0x1194
-	CBaseEntity *	m_pEyeTrail1;	// 0x11a0
-	CBaseEntity *	m_pEyeTrail2;	// 0x11a4
+	CSpriteTrail *	m_pEyeTrail1;	// 0x11a0
+	CSpriteTrail *	m_pEyeTrail2;	// 0x11a4
 	CAI_Sentence< CNPC_Human_Assassin > m_Sentences;	// 0x11a8
 	// sizeof 4544 (0x11c0)
 };
 
-void CAI_AssassinMotor::MoveJumpStart( Vector const& a0 )
+FORCEINLINE void CAI_AssassinMotor::ReCloakInline( float flTime, bool bDecloak )
 {
-	BaseClass::MoveJumpStart( a0 );
+	CBaseEntity *pOuter = GetOuter();
+
+	if ( flTime > 0 && ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() >= 3 ) )
+	{
+		EntityMessageBegin( pOuter, true );
+			WRITE_BYTE( bDecloak );
+			WRITE_FLOAT( flTime );
+		MessageEnd();
+	}
+}
+
+void CAI_AssassinMotor::MoveJumpStart( const Vector &velocity )
+{
+	m_vecJumpVelocity = velocity;
+	m_flJumpSpeed = velocity.Length();
+
+	// take the npc off the ground and throw them in the air
+	SetSmoothedVelocity( velocity );
+	GetOuter()->SetGravity( GetOuter()->GetJumpGravity() );
+	GetOuter()->SetGroundEntity( NULL );
+
+	SetActivity( (Activity)ACT_ASSASSIN_FLIP_PISTOL_JUMP );
+
+	SetPoseParameter( GetOuter()->LookupPoseMoveYaw(), AngleDiff( UTIL_VecToYaw( m_vecJumpVelocity ), GetOuter()->GetLocalAngles().y ) );
+
+	const Vector &vecLand = GetOuter()->GetNavigator()->GetPath()->CurWaypointPos();
+	m_flJumpTime = ( GetAbsOrigin() - vecLand ).Length2D() / m_vecJumpVelocity.Length2D();
+
+	ReCloakInline( m_flJumpTime * sk_human_assassin_decloak_flip.GetFloat(), false );
+
+	GetOuter()->EmitSound( "NPC_Assassin.Jump" );
+	DispatchParticleEffect( "npc_assassin_jump", PATTACH_ABSORIGIN, GetOuter() );
 }
 
 int CAI_AssassinMotor::MoveJumpExecute()
 {
-	return BaseClass::MoveJumpExecute();
+	if ( GetOuter()->GetActivity() == ACT_ASSASSIN_FLIP_PISTOL_JUMP && GetOuter()->IsActivityFinished() )
+	{
+		SetActivity( (Activity)ACT_ASSASSIN_FLIP_PISTOL_GLIDE );
+
+		float flGlideTime = m_flJumpTime - GetOuter()->SequenceDuration( GetOuter()->SelectWeightedSequence( (Activity)ACT_ASSASSIN_FLIP_PISTOL_JUMP ) );
+		float flGlideDuration = GetOuter()->SequenceDuration( GetOuter()->SelectWeightedSequence( (Activity)ACT_ASSASSIN_FLIP_PISTOL_GLIDE ) );
+		float flLoops = rint( fabs( flGlideTime * m_vecJumpVelocity.z ) / sk_human_assassin_flip_hratio.GetFloat() );
+		if ( flLoops <= 1.0f )
+			flLoops = 1.0f;
+
+		GetOuter()->SetPlaybackRate( clamp( flLoops * ( flGlideDuration / flGlideTime ), 0.0f, 1.0f ) );
+	}
+
+	// use all the time
+	SetMoveInterval( 0 );
+
+	return false;
 }
 
 AIMoveResult_t CAI_AssassinMotor::MoveJumpStop()
 {
-	return BaseClass::MoveJumpStop();
+	SetSmoothedVelocity( Vector( 0, 0, 0 ) );
+	GetOuter()->SetPlaybackRate( 1.0f );
+
+	if ( GetOuter()->GetActivity() == ACT_ASSASSIN_FLIP_PISTOL_GLIDE )
+	{
+		float flTime = GetOuter()->GetGroundChangeTime();
+		GetOuter()->AddStepDiscontinuity( flTime, GetAbsOrigin(), GetAbsAngles() );
+
+		if ( SelectWeightedSequence( (Activity)ACT_ASSASSIN_FLIP_PISTOL_LAND ) == ACT_INVALID )
+			return AIMR_CHANGE_TYPE;
+
+		SetActivity( (Activity)ACT_ASSASSIN_FLIP_PISTOL_LAND );
+		GetOuter()->EmitSound( "NPC_Assassin.Land" );
+		DispatchParticleEffect( "npc_assassin_land", PATTACH_ABSORIGIN, GetOuter() );
+	}
+
+	if ( GetOuter()->GetActivity() != ACT_ASSASSIN_FLIP_PISTOL_LAND || GetOuter()->IsActivityFinished() )
+		return AIMR_CHANGE_TYPE;
+
+	SetMoveInterval( 0 );
+
+	GetOuter()->SetGravity( 1.0f );
+
+	return AIMR_OK;
+}
+
+void CAI_AssassinMotor::ReCloak( float flTime, bool bDecloak )
+{
+	ReCloakInline( flTime, bDecloak );
 }
 
 void CNPC_Human_Assassin::Spawn()
 {
+	Precache();
+
 	BaseClass::Spawn();
+
+	AddSolidFlags( FSOLID_NOT_STANDABLE );
+	AddSpawnFlags( SF_NPC_NO_WEAPON_DROP );
+
+	CapabilitiesClear();
+	CapabilitiesAdd( bits_CAP_MOVE_GROUND | bits_CAP_MOVE_JUMP | bits_CAP_DUCK );
+	CapabilitiesAdd( bits_CAP_USE | bits_CAP_DOORS_GROUP );
+	CapabilitiesAdd( bits_CAP_SQUAD | bits_CAP_FRIENDLY_DMG_IMMUNE | bits_CAP_NO_HIT_SQUADMATES );
+	CapabilitiesAdd( bits_CAP_USE_WEAPONS | bits_CAP_AIM_GUN | bits_CAP_MOVE_SHOOT | bits_CAP_USE_SHOT_REGULATOR | bits_CAP_INNATE_MELEE_ATTACK1 );
+	CapabilitiesAdd( bits_CAP_ANIMATEDFACE | bits_CAP_TURN_HEAD );
+
+	SetModel( "models/humans/hassassin.mdl" );
+	SetSolid( SOLID_BBOX );
+	SetHullType( HULL_HUMAN );
+	SetHullSizeNormal();
+	SetMoveType( MOVETYPE_STEP );
+
+	m_iHealth = sk_human_assassin_health.GetFloat();
+	SetMaxHealth( sk_human_assassin_health.GetFloat() );
+
+	NPCInit();
+
+	if ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() >= 3 )
+	{
+		EntityMessageBegin( this, true );
+			WRITE_BYTE( 0 );
+			WRITE_FLOAT( 0.1f );
+		MessageEnd();
+	}
+
+	GiveWeapon( AllocPooledString( "weapon_assassin_glock" ) );
+
+	if ( GetActiveWeapon() )
+	{
+		GetActiveWeapon()->m_iClip1 = GetActiveWeapon()->m_iClip1 * 2;
+		GetActiveWeapon()->m_fMaxRange1 = sk_human_assassin_pistol_range.GetFloat();
+
+		m_pSecondWeapon = (CBaseCombatWeapon *)CBaseEntity::CreateNoSpawn( "weapon_glock", vec3_origin, vec3_angle, NULL );
+		if ( m_pSecondWeapon )
+		{
+			m_pSecondWeapon->Spawn();
+			m_pSecondWeapon->m_iWorldModelIndex = PrecacheModel( "models/weapons/w_glock_lh.mdl" );
+
+			if ( m_pSecondWeapon->VPhysicsGetObject() )
+			{
+				m_pSecondWeapon->VPhysicsGetObject()->EnableCollisions( false );
+				m_pSecondWeapon->SetCollisionGroup( COLLISION_GROUP_NONE );
+				m_pSecondWeapon->SetSolid( SOLID_BBOX );
+				m_pSecondWeapon->SetMoveType( MOVETYPE_NONE );
+				m_pSecondWeapon->SetLocalOrigin( vec3_origin );
+				m_pSecondWeapon->SetLocalAngles( vec3_angle );
+				m_pSecondWeapon->SetOwnerEntity( this );
+				m_pSecondWeapon->SetOwner( this );
+				m_pSecondWeapon->RemoveSolidFlags( FSOLID_TRIGGER );
+				m_pSecondWeapon->FollowEntity( this );
+			}
+			else
+			{
+				UTIL_Remove( m_pSecondWeapon );
+			}
+		}
+	}
+
+	OnUpdateShotRegulator();
+
+	DispatchParticleEffect( "npc_assassin_eyeglow", PATTACH_POINT_FOLLOW, this, LookupAttachment( "eye1" ) );
+	DispatchParticleEffect( "npc_assassin_eyeglow", PATTACH_POINT_FOLLOW, this, LookupAttachment( "eye2" ) );
+
+	m_pEyeTrail1 = CSpriteTrail::SpriteTrailCreate( g_pModelNameLaser, GetLocalOrigin(), false );
+	if ( m_pEyeTrail1 )
+	{
+		m_pEyeTrail1->SetAttachment( this, LookupAttachment( "eye1" ) );
+		m_pEyeTrail1->SetTransparency( kRenderTransAdd, 255, 0, 0, 200, kRenderFxNone );
+		m_pEyeTrail1->SetStartWidth( 0.2f );
+		m_pEyeTrail1->SetLifeTime( 0.15f );
+	}
+
+	m_pEyeTrail2 = CSpriteTrail::SpriteTrailCreate( g_pModelNameLaser, GetLocalOrigin(), false );
+	if ( m_pEyeTrail2 )
+	{
+		m_pEyeTrail2->SetAttachment( this, LookupAttachment( "eye2" ) );
+		m_pEyeTrail2->SetTransparency( kRenderTransAdd, 255, 0, 0, 200, kRenderFxNone );
+		m_pEyeTrail2->SetStartWidth( 0.2f );
+		m_pEyeTrail2->SetLifeTime( 0.15f );
+	}
+
+	m_MoveAndShootOverlay.SetAnimDelay( 0 );
 }
 
 void CNPC_Human_Assassin::Precache()
@@ -177,14 +363,44 @@ Class_T CNPC_Human_Assassin::Classify()
 	return CLASS_HUMAN_MILITARY;
 }
 
-void CNPC_Human_Assassin::Event_Killed( CTakeDamageInfo const& a0 )
+void CNPC_Human_Assassin::Event_Killed( const CTakeDamageInfo &info )
 {
-	BaseClass::Event_Killed( a0 );
+	if ( m_pSecondWeapon )
+		UTIL_Remove( m_pSecondWeapon );
+
+	CBaseEntity *pItem = CBaseEntity::CreateNoSpawn( ItemIDToClassname( 0 ), GetAbsOrigin() + Vector( 0, 0, 48 ), GetAbsAngles(), NULL );
+	if ( pItem )
+	{
+		pItem->AddSpawnFlags( SF_NORESPAWN );
+		pItem->Spawn();
+
+		Vector vecVelocity;
+		GetVelocity( &vecVelocity, NULL );
+		pItem->SetAbsVelocity( vecVelocity );
+		pItem->SetMoveType( MOVETYPE_FLYGRAVITY, MOVECOLLIDE_FLY_BOUNCE );
+	}
+
+	EmitSound( "NPC_Assassin.SentenceParameters" );
+
+	BaseClass::Event_Killed( info );
 }
 
-void CNPC_Human_Assassin::FireBullets( FireBulletsInfo_t const& a0 )
+void CNPC_Human_Assassin::FireBullets( const FireBulletsInfo_t &info )
 {
-	BaseClass::FireBullets( a0 );
+	FireBulletsInfo_t modinfo = info;
+
+	modinfo.m_flDamage = sk_human_assassin_pistol_damage.GetFloat();
+	modinfo.m_iPlayerDamage = modinfo.m_flDamage;
+
+	float flSpread = sk_human_assassin_pistol_spread.GetFloat();
+	modinfo.m_vecSpread = Vector( flSpread, flSpread, flSpread );
+
+	CEffectData data;
+	data.m_vStart = info.m_vecSrc;
+	data.m_vOrigin = info.m_vecSrc + info.m_vecDirShooting * 2048;
+	DispatchEffect( "TracerSound", data );
+
+	BaseClass::FireBullets( modinfo );
 }
 
 float CNPC_Human_Assassin::GetIdealSpeed() const
@@ -196,39 +412,166 @@ float CNPC_Human_Assassin::GetIdealSpeed() const
 	return BaseClass::GetIdealSpeed();
 }
 
-void CNPC_Human_Assassin::HandleAnimEvent( animevent_t* a0 )
+void CNPC_Human_Assassin::HandleAnimEvent( animevent_t *pEvent )
 {
-	BaseClass::HandleAnimEvent( a0 );
+	int nEvent = pEvent->Event();
+
+	if ( nEvent == AE_NPC_LEFTFOOT )
+	{
+		EmitSound( "NPC_Assassin.FootstepLeft", pEvent->eventtime );
+	}
+	else if ( nEvent == AE_NPC_RIGHTFOOT )
+	{
+		EmitSound( "NPC_Assassin.FootstepRight", pEvent->eventtime );
+	}
+	else if ( nEvent == AE_MELEE_ATTACK_HIGH || nEvent == AE_MELEE_ATTACK_LOW )
+	{
+		CBaseEntity *pHurt = CheckTraceHullAttack( sk_human_assassin_melee_range.GetFloat(), Vector( -20, -20, -20 ), Vector( 20, 20, 20 ), sk_human_assassin_melee_damage.GetFloat(), DMG_SLASH );
+		if ( pHurt )
+		{
+			CTakeDamageInfo info( this, this, sk_human_assassin_melee_damage.GetFloat(), DMG_SLASH );
+			CalculateMeleeDamageForce( &info, GetAbsVelocity(), pHurt->GetAbsOrigin() );
+			pHurt->TakeDamage( info );
+
+			if ( pHurt->IsPlayer() )
+			{
+				Vector vecForward;
+				GetVectors( &vecForward, NULL, NULL );
+				vecForward *= 400;
+
+				pHurt->ViewPunch( UTIL_QAngleFromConVar( sk_human_assassin_melee_viewpunch ) );
+				pHurt->VelocityPunch( vecForward + Vector( 0, 0, 32 ) );
+			}
+		}
+	}
+	else if ( nEvent == AE_PISTOL_FIRE_RIGHT || nEvent == AE_PISTOL_FIRE_LEFT )
+	{
+		m_bFireRight = ( nEvent == AE_PISTOL_FIRE_RIGHT );
+	}
+	else if ( nEvent == EVENT_WEAPON_RELOAD )
+	{
+		if ( GetActiveWeapon() )
+		{
+			BaseClass::HandleAnimEvent( pEvent );
+			GetActiveWeapon()->m_iClip1 = GetActiveWeapon()->GetMaxClip1() * 2;
+		}
+	}
+	else
+	{
+		BaseClass::HandleAnimEvent( pEvent );
+	}
 }
 
 Vector CNPC_Human_Assassin::Weapon_ShootPosition()
 {
-	return BaseClass::Weapon_ShootPosition();
+	Vector vecShootPos;
+	vecShootPos.Zero();
+	GetAttachment( m_bFireRight ? "anim_attachment_RH" : "anim_attachment_LH", vecShootPos );
+	return vecShootPos;
 }
 
-int CNPC_Human_Assassin::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
+int CNPC_Human_Assassin::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 {
-	return BaseClass::OnTakeDamage_Alive( a0 );
+	float flDecloakTime = sk_human_assassin_decloak_damage.GetFloat();
+	if ( flDecloakTime > 0 && ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() >= 3 ) )
+	{
+		EntityMessageBegin( this, true );
+			WRITE_BYTE( 1 );
+			WRITE_FLOAT( flDecloakTime );
+		MessageEnd();
+	}
+
+	return BaseClass::OnTakeDamage_Alive( info );
 }
 
 void CNPC_Human_Assassin::DoMuzzleFlash()
 {
+	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
+	if ( pWeapon && m_pSecondWeapon )
+	{
+		pWeapon->WeaponSound( SPECIAL1 );
+
+		if ( m_bFireRight )
+			pWeapon->DoMuzzleFlash();
+		else
+			m_pSecondWeapon->DoMuzzleFlash();
+		return;
+	}
+
 	BaseClass::DoMuzzleFlash();
 }
 
 bool CNPC_Human_Assassin::CreateComponents()
 {
-	return BaseClass::CreateComponents();
+	if ( !BaseClass::CreateComponents() )
+		return false;
+
+	m_Sentences.Init( this, "NPC_Assassin.SentenceParameters" );
+	return true;
 }
 
 CAI_Motor * CNPC_Human_Assassin::CreateMotor()
 {
-	return BaseClass::CreateMotor();
+	return new CAI_AssassinMotor( this );
 }
 
 void CNPC_Human_Assassin::GatherConditions()
 {
 	BaseClass::GatherConditions();
+	CheckForceFlip();
+}
+
+void CNPC_Human_Assassin::CheckForceFlip()
+{
+	ClearCondition( COND_ASSASSIN_FORCE_FLIP );
+
+	if ( gpGlobals->curtime < m_flFlipTime )
+		return;
+
+	if ( !HasCondition( COND_ENEMY_FACING_ME ) )
+		return;
+
+	if ( !HasCondition( COND_LIGHT_DAMAGE ) && !HasCondition( COND_HEAVY_DAMAGE ) )
+		return;
+
+	if ( !( GetFlags() & FL_ONGROUND ) || GetNavType() == NAV_JUMP )
+		return;
+
+	m_flFlipTime = gpGlobals->curtime + 1.0f;
+
+	Vector vecForward, vecRight;
+	GetVectors( &vecForward, &vecRight, NULL );
+
+	float flRand = RandomFloat( 0.0f, 1.0f );
+	float flInv = 1.0f - flRand;
+	if ( RandomInt( 0, 1 ) )
+		vecRight = -vecRight;
+
+	Vector vecDirs[4] =
+	{
+		vecRight,
+		-vecRight,
+		vecRight * flInv - vecForward * flRand,
+		-vecForward * flInv - vecRight * flRand,
+	};
+
+	for ( int i = ARRAYSIZE( vecDirs ) - 1; i >= 0; i-- )
+	{
+		trace_t tr;
+		UTIL_TraceHull( GetAbsOrigin(), GetAbsOrigin() + vecDirs[i] * 256.0f, NAI_Hull::Mins( GetHullType() ), NAI_Hull::Maxs( GetHullType() ), MASK_SHOT, this, GetCollisionGroup(), &tr );
+		if ( tr.fraction == 1.0f )
+		{
+			AIMoveTrace_t moveTrace;
+			GetMoveProbe()->MoveLimit( NAV_JUMP, GetAbsOrigin(), tr.endpos, MASK_NPCSOLID, GetEnemy(), 100.0f, 0, &moveTrace );
+			if ( IsMoveBlocked( moveTrace ) )
+				return;
+
+			SetCondition( COND_ASSASSIN_FORCE_FLIP );
+			m_vFlipSpot = moveTrace.vEndPosition;
+			m_vFlipVelocity = moveTrace.vJumpVelocity;
+			return;
+		}
+	}
 }
 
 void CNPC_Human_Assassin::PrescheduleThink()
@@ -239,32 +582,216 @@ void CNPC_Human_Assassin::PrescheduleThink()
 
 int CNPC_Human_Assassin::SelectSchedule()
 {
+	if ( BehaviorSelectSchedule() )
+		return BaseClass::SelectSchedule();
+
+	if ( !HasCondition( COND_ENEMY_DEAD ) && m_NPCState == NPC_STATE_COMBAT && GetEnemy() )
+	{
+		if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
+			return SCHED_MELEE_ATTACK1;
+
+		if ( HasCondition( COND_ASSASSIN_FORCE_FLIP ) )
+			return SCHED_ASSASSIN_FORCE_FLIP;
+
+		if ( GetEnemy()->IsPlayer() && HasCondition( COND_SEE_ENEMY ) && HasCondition( COND_ENEMY_FACING_ME ) )
+			return SCHED_TAKE_COVER_FROM_ENEMY;
+	}
+
 	return BaseClass::SelectSchedule();
 }
 
-int CNPC_Human_Assassin::TranslateSchedule( int a0 )
+int CNPC_Human_Assassin::TranslateSchedule( int scheduleType )
 {
-	return BaseClass::TranslateSchedule( a0 );
+	if ( scheduleType == SCHED_CHASE_ENEMY || scheduleType == SCHED_ESTABLISH_LINE_OF_FIRE )
+		return SCHED_ASSASSIN_FLANK_ENEMY;
+
+	if ( scheduleType == SCHED_TAKE_COVER_FROM_ENEMY )
+		return SCHED_ASSASSIN_TAKE_COVER_FROM_ENEMY;
+
+	return BaseClass::TranslateSchedule( scheduleType );
+}
+void CNPC_Human_Assassin::StartTask( const Task_t *pTask )
+{
+	switch ( pTask->iTask )
+	{
+	case TASK_RUN_PATH:
+		{
+			Forget( bits_MEMORY_INCOVER );
+			Activity activity = ACT_RUN;
+			Vector vecFlip;
+			if ( HasCondition( COND_ENEMY_FACING_ME ) && RandomInt( 0, 5 ) == 5 && GetNavigator()->GetPathDistanceToGoal() >= 240.0f &&
+				GetNavigator()->GetPointAlongPath( &vecFlip, 172.0f ) &&
+				GetMoveProbe()->MoveLimit( NAV_GROUND, GetAbsOrigin(), vecFlip, MASK_NPCSOLID, GetNavTargetEntity(), 100.0f, 0, NULL ) )
+			{
+				activity = (Activity)ACT_ASSASSIN_FLIP_PISTOL;
+			}
+			GetNavigator()->SetMovementActivity( activity );
+			TaskComplete();
+		}
+		break;
+
+	case TASK_MELEE_ATTACK1:
+		{
+			BaseClass::StartTask( pTask );
+
+			float flDecloakTime = sk_human_assassin_decloak_melee.GetFloat() * SequenceDuration( GetSequence() );
+			if ( flDecloakTime > 0 && ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() >= 3 ) )
+			{
+				EntityMessageBegin( this, true );
+					WRITE_BYTE( 0 );
+					WRITE_FLOAT( flDecloakTime );
+				MessageEnd();
+			}
+		}
+		break;
+
+	case TASK_FIND_COVER_FROM_ENEMY:
+		{
+			CBaseEntity *pEntity = GetEnemy() ? GetEnemy() : this;
+
+			Vector coverPos = vec3_invalid;
+			ClearHintNode();
+
+			if ( !GetTacticalServices()->FindCoverPos( pEntity->GetAbsOrigin(), pEntity->EyePosition(), 1024, FLT_MAX, &coverPos ) &&
+				!GetTacticalServices()->FindCoverPos( pEntity->GetAbsOrigin(), pEntity->EyePosition(), 512, FLT_MAX, &coverPos ) &&
+				!GetTacticalServices()->FindLateralCover( pEntity->GetAbsOrigin(), 512, &coverPos ) )
+			{
+				TaskFail( FAIL_NO_COVER );
+				break;
+			}
+
+			AI_NavGoal_t goal( GOALTYPE_COVER, coverPos, ACT_RUN, AIN_HULL_TOLERANCE, AIN_DEF_FLAGS );
+			if ( !GetNavigator()->SetGoal( goal ) )
+			{
+				TaskFail( FAIL_NO_COVER );
+				break;
+			}
+
+			if ( GetHintNode() )
+			{
+				GetNavigator()->SetArrivalActivity( GetCoverActivity( GetHintNode() ) );
+				GetNavigator()->SetArrivalDirection( GetHintNode()->GetDirection() );
+			}
+
+			TaskComplete();
+		}
+		break;
+
+	case TASK_HUMAN_ASSASSIN_FIND_FLIP:
+		SetNavType( NAV_JUMP );
+		GetMotor()->MoveJumpStart( m_vFlipVelocity );
+		GetNavigator()->SetMovementActivity( (Activity)ACT_ASSASSIN_FLIP_PISTOL_JUMP );
+		break;
+
+	default:
+		BaseClass::StartTask( pTask );
+		break;
+	}
 }
 
-void CNPC_Human_Assassin::StartTask( Task_t const* a0 )
+void CNPC_Human_Assassin::RunTask( const Task_t *pTask )
 {
-	BaseClass::StartTask( a0 );
-}
+	switch ( pTask->iTask )
+	{
+	case TASK_WAIT_FOR_MOVEMENT:
+		if ( GetNavigator()->GetGoalType() == GOALTYPE_NONE )
+		{
+			TaskComplete();
+			GetNavigator()->ClearGoal();
+		}
+		else if ( !GetNavigator()->IsGoalActive() )
+		{
+			SetIdealActivity( GetStoppedActivity() );
+		}
+		else
+		{
+			if ( IsSequenceFinished() )
+			{
+				Activity activity = ACT_RUN;
+				Vector vecFlip;
+				if ( HasCondition( COND_ENEMY_FACING_ME ) && RandomInt( 0, 5 ) == 5 && GetNavigator()->GetPathDistanceToGoal() >= 240.0f &&
+					GetNavigator()->GetPointAlongPath( &vecFlip, 172.0f ) &&
+					GetMoveProbe()->MoveLimit( NAV_GROUND, GetAbsOrigin(), vecFlip, MASK_NPCSOLID, GetNavTargetEntity(), 100.0f, 0, NULL ) )
+				{
+					activity = (Activity)ACT_ASSASSIN_FLIP_PISTOL;
+				}
+				GetNavigator()->SetMovementActivity( activity );
+			}
 
-void CNPC_Human_Assassin::RunTask( Task_t const* a0 )
-{
-	BaseClass::RunTask( a0 );
+			ValidateNavGoal();
+		}
+		break;
+
+	case TASK_HUMAN_ASSASSIN_FIND_FLIP:
+		if ( !( GetFlags() & FL_ONGROUND ) )
+		{
+			GetMotor()->MoveJumpExecute();
+		}
+		else if ( GetMotor()->MoveJumpStop() == AIMR_OK )
+		{
+			SetMoveType( MOVETYPE_STEP );
+			TaskComplete();
+		}
+		break;
+
+	default:
+		BaseClass::RunTask( pTask );
+		break;
+	}
+
+	Activity activity = GetActivity();
+	if ( activity != ACT_ASSASSIN_FLIP_PISTOL_JUMP && activity != ACT_ASSASSIN_FLIP_PISTOL_GLIDE &&
+		activity != ACT_ASSASSIN_FLIP_PISTOL_LAND && activity != ACT_ASSASSIN_FLIP_PISTOL )
+		return;
+
+	if ( !GetEnemy() || !GetEnemy()->IsAlive() )
+	{
+		CBaseEntity *pEnemy = BestEnemy();
+		if ( !pEnemy )
+		{
+			ClearAttackConditions();
+			return;
+		}
+
+		SetEnemy( pEnemy );
+		SetState( NPC_STATE_COMBAT );
+	}
+
+	if ( !GetShotRegulator()->IsInRestInterval() && GetShotRegulator()->ShouldShoot() )
+	{
+		Vector2D vecToEnemy = ( GetEnemy()->GetAbsOrigin() - GetAbsOrigin() ).AsVector2D();
+		Vector2DNormalize( vecToEnemy );
+
+		float flDist = EnemyDistance( GetEnemy() );
+		Vector vecBodyDir = BodyDirection2D();
+		float flDot = DotProduct2D( vecToEnemy, vecBodyDir.AsVector2D() );
+
+		if ( GetActiveWeapon()->WeaponRangeAttack1Condition( flDot, flDist ) == COND_CAN_RANGE_ATTACK1 )
+		{
+			OnRangeAttack1();
+			RestartGesture( TranslateActivity( ACT_GESTURE_RANGE_ATTACK1 ) );
+			Weapon_SetActivity( Weapon_TranslateActivity( ACT_RANGE_ATTACK1 ), 0 );
+		}
+	}
 }
 
 bool CNPC_Human_Assassin::IsInterruptable()
 {
-	return BaseClass::IsInterruptable();
+	if ( BaseClass::IsInterruptable() )
+		return true;
+
+	Activity activity = GetActivity();
+	return ( activity == ACT_ASSASSIN_FLIP_PISTOL_JUMP || activity == ACT_ASSASSIN_FLIP_PISTOL_GLIDE || activity == ACT_ASSASSIN_FLIP_PISTOL_LAND || activity == ACT_ASSASSIN_FLIP_PISTOL );
 }
 
 void CNPC_Human_Assassin::BuildScheduleTestBits()
 {
 	BaseClass::BuildScheduleTestBits();
+
+	if ( !IsCurSchedule( SCHED_ASSASSIN_FORCE_FLIP ) && HasCondition( COND_ASSASSIN_FORCE_FLIP ) )
+	{
+		SetCustomInterruptCondition( COND_ASSASSIN_FORCE_FLIP );
+	}
 }
 
 void CNPC_Human_Assassin::DeathSound( CTakeDamageInfo const& a0 )
@@ -282,7 +809,26 @@ void CNPC_Human_Assassin::AlertSound()
 
 void CNPC_Human_Assassin::IdleSound()
 {
-	BaseClass::IdleSound();
+	switch ( m_NPCState )
+	{
+	case NPC_STATE_IDLE:
+		if ( sk_human_assassin_use_voice.GetBool() )
+		{
+			m_Sentences.Speak( "ASSASSIN_IDLE", SENTENCE_PRIORITY_NORMAL, SENTENCE_CRITERIA_NORMAL );
+		}
+		break;
+
+	case NPC_STATE_ALERT:
+		AlertSound();
+		break;
+
+	case NPC_STATE_COMBAT:
+		if ( sk_human_assassin_use_voice.GetBool() )
+		{
+			m_Sentences.Speak( "ASSASSIN_COMBAT", SENTENCE_PRIORITY_HIGH, SENTENCE_CRITERIA_NORMAL );
+		}
+		break;
+	}
 }
 
 void CNPC_Human_Assassin::PainSound( CTakeDamageInfo const& a0 )
@@ -309,9 +855,13 @@ bool CNPC_Human_Assassin::ShouldPlayIdleSound()
 	return false;
 }
 
-bool CNPC_Human_Assassin::IsJumpLegal( Vector const& a0, Vector const& a1, Vector const& a2 ) const
+bool CNPC_Human_Assassin::IsJumpLegal( const Vector &startPos, const Vector &apex, const Vector &endPos ) const
 {
-	return BaseClass::IsJumpLegal( a0, a1, a2 );
+	const float MAX_JUMP_RISE = sk_human_assassin_jump_rise.GetFloat();
+	const float MAX_JUMP_DISTANCE = sk_human_assassin_jump_distance.GetFloat();
+	const float MAX_JUMP_DROP = sk_human_assassin_jump_drop.GetFloat();
+
+	return BaseClass::IsJumpLegal( startPos, apex, endPos, MAX_JUMP_RISE, MAX_JUMP_DROP, MAX_JUMP_DISTANCE );
 }
 
 float CNPC_Human_Assassin::GetMaxJumpSpeed() const
@@ -326,17 +876,34 @@ float CNPC_Human_Assassin::GetJumpGravity() const
 
 void CNPC_Human_Assassin::OnRangeAttack1()
 {
+	float flDecloakTime = sk_human_assassin_decloak_shoot.GetFloat();
+	if ( flDecloakTime > 0 && ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() >= 3 ) )
+	{
+		EntityMessageBegin( this, true );
+			WRITE_BYTE( 1 );
+			WRITE_FLOAT( flDecloakTime );
+		MessageEnd();
+	}
+
 	BaseClass::OnRangeAttack1();
 }
 
 void CNPC_Human_Assassin::OnUpdateShotRegulator()
 {
-	BaseClass::OnUpdateShotRegulator();
+	GetShotRegulator()->SetBurstInterval( sk_human_assassin_pistol_burstinterval.GetFloat(), sk_human_assassin_pistol_burstinterval.GetFloat() );
+	GetShotRegulator()->SetBurstShotCountRange( sk_human_assassin_pistol_burstcount.GetFloat(), sk_human_assassin_pistol_burstcount.GetFloat() );
+	GetShotRegulator()->SetRestInterval( sk_human_assassin_pistol_restinterval.GetFloat(), sk_human_assassin_pistol_restinterval.GetFloat() );
 }
 
-int CNPC_Human_Assassin::MeleeAttack1Conditions( float a0, float a1 )
+int CNPC_Human_Assassin::MeleeAttack1Conditions( float flDot, float flDist )
 {
-	return BaseClass::MeleeAttack1Conditions( a0, a1 );
+	if ( flDist > sk_human_assassin_melee_range.GetFloat() )
+		return COND_NONE;
+
+	if ( flDot < 0.7 )
+		return COND_NONE;
+
+	return COND_CAN_MELEE_ATTACK1;
 }
 
 bool CNPC_Human_Assassin::CreateBehaviors()
@@ -361,11 +928,6 @@ BEGIN_DATADESC( CNPC_Human_Assassin )	// base CAI_BaseActor
 	DEFINE_FIELD( m_pEyeTrail2, FIELD_CLASSPTR ),	// +0x11a4
 	DEFINE_EMBEDDED( m_Sentences ),	// +0x11a8 td=CAI_SentenceBase
 END_DATADESC()
-
-IMPLEMENT_SERVERCLASS_ST( CNPC_Human_Assassin, DT_NPC_Human_Assassin )
-END_SEND_TABLE()
-
-LINK_ENTITY_TO_CLASS( npc_human_assassin, CNPC_Human_Assassin );	// sizeof 4544
 
 AI_BEGIN_CUSTOM_NPC( npc_cnpc_human_assassin, CNPC_Human_Assassin )
 
@@ -448,4 +1010,11 @@ AI_BEGIN_CUSTOM_NPC( npc_cnpc_human_assassin, CNPC_Human_Assassin )
 	)
 
 AI_END_CUSTOM_NPC()
+
+IMPLEMENT_SERVERCLASS_ST( CNPC_Human_Assassin, DT_NPC_Human_Assassin )
+END_SEND_TABLE()
+
+LINK_ENTITY_TO_CLASS( npc_human_assassin, CNPC_Human_Assassin );	// sizeof 4544
+
+
 

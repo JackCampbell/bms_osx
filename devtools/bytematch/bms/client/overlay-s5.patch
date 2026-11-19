@@ -1,0 +1,294 @@
+diff --git a/blackmesaui/IProxyUIEngineClient.h b/blackmesaui/IProxyUIEngineClient.h
+index 1305382a..c60ccf53 100644
+--- a/blackmesaui/IProxyUIEngineClient.h
++++ b/blackmesaui/IProxyUIEngineClient.h
+@@ -169,8 +169,8 @@ public:
+ 	virtual void SetConsoleVariableAsString( const char *pName, const char *pValue ) = 0;
+ 	virtual void ListConsoleAutocompleteEntries( const char *pPartialCommand, char *pBuffer, int nBufferSize ) = 0;
+ 	virtual void ListConsoleSuggestions( const char *pCommand, const char *pPartialArgument, char *pBuffer, int nBufferSize ) = 0;
+-	virtual bool LoadVTFImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData ) = 0;
+-	virtual bool LoadTGAImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData ) = 0;
++	virtual void LoadVTFImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData ) = 0;
++	virtual void LoadTGAImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData ) = 0;
+ 	virtual void GrabInputForGameUI() = 0;
+ 	virtual void ReleaseInputFromGameUI() = 0;
+ 	virtual bool ShouldUpdateProgressBar() = 0;
+diff --git a/devtools/bytematch/bms/linux/build_tree.sh b/devtools/bytematch/bms/linux/build_tree.sh
+index 68c623c0..152a79f8 100755
+--- a/devtools/bytematch/bms/linux/build_tree.sh
++++ b/devtools/bytematch/bms/linux/build_tree.sh
+@@ -43,7 +43,7 @@ python3 "$HERE/plan.py" --src "$SRC" "$@" > "$V/plan.tsv"
+ . "$HERE/standin_mounts.sh"
+ echo "build $VAR: $(grep -c . "$V/plan.tsv") projects, JOBS=$JOBS TARGET=$TARGET STD=$STD; logs in $V/logs"
+ start=$(date +%s)
+-docker run --rm --platform linux/amd64 \
++docker run --rm ${NAME:+--name "$NAME"} --platform linux/amd64 \
+   -v "$SRC":/workspace/src \
+   -v "$V/lib":/workspace/src/lib \
+   -v "$V/game":/workspace/game \
+diff --git a/game/client/client_bms.vpc b/game/client/client_bms.vpc
+index 24c156b8..69497a9e 100644
+--- a/game/client/client_bms.vpc
++++ b/game/client/client_bms.vpc
+@@ -59,68 +59,70 @@ $Project "Client (BMS)"
+ 			$File	"bms\init_0003.cpp"
+ 			$File	"bms\init_0004_bm_team_markers_enable.cpp"
+ 			$File	"bms\init_0023.cpp"
+-			$File	"bms\init_0025_sk_ammo_357_max.cpp"
+-			$File	"bms\init_0026_bm_avoidteammates.cpp"
+-			$File	"bms\init_0027_sv_always_run.cpp"
++			$File	"$SRCDIR\game\shared\bms\bm_playeranimstate.cpp"
++			$File	"$SRCDIR\game\shared\bms\bms_ammodef.cpp"
++			$File	"$SRCDIR\game\shared\bms\bms_gamemovement.cpp"
++			$File	"$SRCDIR\game\shared\bms\bms_gamevars_shared.cpp"
++			$File	"$SRCDIR\game\shared\bms\bms_gib_manager_shared.cpp"
+ 			$File	"bms\init_0028.cpp"
+-			$File	"bms\init_0029_CBlackMesaJumpData.cpp"
+-			$File	"bms\init_0030_CBlackMesaPlayer.cpp"
+-			$File	"bms\init_0031_cl_ragdoll_force_multiplier.cpp"
++			$File	"$SRCDIR\game\shared\bms\bms_movedata.cpp"
++			$File	"$SRCDIR\game\shared\bms\bms_player_shared.cpp"
++			$File	"$SRCDIR\game\shared\bms\bms_ragdoll_manager.cpp"
+ 			$File	"$SRCDIR\game\shared\bms\bms_shareddefs.cpp"
+ 			$File	"bms\init_0032_dev_bebcrab_block_player_movement_client.cpp"
+ 			$File	"bms\init_0033.cpp"
+ 			$File	"bms\init_0034.cpp"
+ 			$File	"bms\init_0035.cpp"
+-			$File	"bms\init_0036_bm_announcer.cpp"
++			$File	"$SRCDIR\game\shared\bms\bm_killstreak_announcer.cpp"
+ 			$File	"bms\init_0037_CBM_MP_Coop_GameRulesProxy.cpp"
+ 			$File	"bms\init_0038_CBM_MP_GameRulesProxy.cpp"
+-			$File	"bms\init_0039_CBM_MP_Teamplay_GameRulesProxy.cpp"
+-			$File	"bms\init_0040_CBM_SP_GameRulesProxy.cpp"
+-			$File	"bms\init_0041.cpp"
+-			$File	"bms\init_0042_DT_BotAIAnimationLayer.cpp"
+-			$File	"bms\init_0043_CCameraDeath.cpp"
+-			$File	"bms\init_0044_CBaseCharger.cpp"
+-			$File	"bms\init_0045_CItem_HealthCharger.cpp"
+-			$File	"bms\init_0046_CItem_SuitCharger.cpp"
+-			$File	"bms\init_0047_mp_coop.cpp"
+-			$File	"bms\init_0048_CEntityPlayerBase.cpp"
+-			$File	"bms\init_0049_CEnvBeamTeam.cpp"
+-			$File	"bms\init_0050_CEnvLaserDot.cpp"
+-			$File	"bms\init_0051_CMaterialCountdown.cpp"
+-			$File	"bms\init_0052_CSpriteTeam.cpp"
++			$File	"$SRCDIR\game\shared\bms\bm_mp_teamplay_gamerules.cpp"
++			$File	"$SRCDIR\game\shared\bms\bm_sp_gamerules.cpp"
++			$File	"$SRCDIR\game\shared\bms\BotAIActivityFlags.cpp"
++			$File	"$SRCDIR\game\shared\bms\BotAIAnimationLayer.cpp"
++			$File	"$SRCDIR\game\shared\bms\camera_death.cpp"
++			$File	"$SRCDIR\game\shared\bms\bm_basecharger.cpp"
++			$File	"$SRCDIR\game\shared\bms\bm_healthcharger.cpp"
++			$File	"$SRCDIR\game\shared\bms\bm_suitcharger.cpp"
++			$File	"$SRCDIR\game\shared\bms\director_common.cpp"
++			$File	"$SRCDIR\game\shared\bms\entity_player_base.cpp"
++			$File	"$SRCDIR\game\shared\bms\env_beam_team.cpp"
++			$File	"$SRCDIR\game\shared\bms\env_laser_dot.cpp"
++			$File	"$SRCDIR\game\shared\bms\env_material_timer.cpp"
++			$File	"$SRCDIR\game\shared\bms\env_sprite_team.cpp"
+ 			$File	"bms\init_0053_CEnvCrossbowTracerEffect.cpp"
+-			$File	"bms\init_0054_CEnv_SpriteNoInterp.cpp"
+-			$File	"bms\init_0055_CFuncSimpleLadder.cpp"
+-			$File	"bms\init_0056_CBlackMesaBaseDetonator.cpp"
+-			$File	"bms\init_0057_CBlackMesaBaseGrenade.cpp"
+-			$File	"bms\init_0058_CBlackMesaBaseProjectile.cpp"
+-			$File	"bms\init_0059.cpp"
++			$File	"$SRCDIR\game\shared\bms\env_sprite_nointerp.cpp"
++			$File	"$SRCDIR\game\shared\bms\func_simpleladder.cpp"
++			$File	"$SRCDIR\game\shared\bms\bms_basedetenator.cpp"
++			$File	"$SRCDIR\game\shared\bms\bms_basegrenade.cpp"
++			$File	"$SRCDIR\game\shared\bms\bms_baseprojectile.cpp"
++			$File	"$SRCDIR\game\shared\bms\bms_grstatebase.cpp"
+ 			$File	"bms\init_0060_DT_BM_GameRulesStateIntermission.cpp"
+ 			$File	"bms\init_0061_DT_BM_GameRulesStateRound.cpp"
+ 			$File	"bms\init_0062_DT_BM_GameRulesStateWarmup.cpp"
+-			$File	"bms\init_0063_sv_autoladderdismount.cpp"
+-			$File	"bms\init_0064_CNetworkedPointEntity.cpp"
+-			$File	"bms\init_0065_CLensflare.cpp"
++			$File	"$SRCDIR\game\shared\bms\hl_gamemovement.cpp"
++			$File	"$SRCDIR\game\shared\bms\info_teleport_destination.cpp"
++			$File	"$SRCDIR\game\shared\bms\lensflare.cpp"
+ 			$File	"bms\init_0066_params_reload.cpp"
+-			$File	"bms\init_0067.cpp"
+-			$File	"bms\init_0068_WeaponParamDef.cpp"
+-			$File	"bms\init_0069_CPropXenHealPool.cpp"
+-			$File	"bms\init_0070_CPropXenPushPad.cpp"
++			$File	"$SRCDIR\game\shared\bms\bm_params_player.cpp"
++			$File	"$SRCDIR\game\shared\bms\bm_params_weapons.cpp"
++			$File	"$SRCDIR\game\shared\bms\prop_xen_healingpool.cpp"
++			$File	"$SRCDIR\game\shared\bms\prop_xen_pushpad.cpp"
+ 			$File	"bms\init_0071.cpp"
+ 			$File	"bms\init_0072_CTEWeaponBullets.cpp"
+-			$File	"bms\init_0073_CTE_TauBeam.cpp"
+-			$File	"bms\init_0074_CTriggerGravity.cpp"
+-			$File	"bms\init_0075_CTriggerTeleport.cpp"
+-			$File	"bms\init_0076_CBlackMesaViewModel.cpp"
++			$File	"$SRCDIR\game\shared\bms\te_tau_beam.cpp"
++			$File	"$SRCDIR\game\shared\bms\trigger_gravity.cpp"
++			$File	"$SRCDIR\game\shared\bms\trigger_teleport.cpp"
++			$File	"$SRCDIR\game\shared\bms\bms_viewmodel.cpp"
+ 			$File	"bms\init_0077_CBlackMesaBaseWeapon.cpp"
+ 			$File	"bms\init_0078_CBlackMesaBaseWeaponIronSights.cpp"
+ 			$File	"bms\init_0079_CBlackMesaBaseWeaponMelee.cpp"
+-			$File	"bms\init_0080_CBlackMesaBaseWeaponThrown.cpp"
+-			$File	"bms\init_0081.cpp"
+-			$File	"bms\init_0082_CBlackMesaFireBullets.cpp"
++			$File	"$SRCDIR\game\shared\bms\bms_weapon_base_thrown.cpp"
++			$File	"$SRCDIR\game\shared\bms\bms_weapon_parser.cpp"
++			$File	"$SRCDIR\game\shared\bms\te_blackmesa_shot.cpp"
+ 			$File	"bms\init_0083_CWeapon_357.cpp"
+ 			$File	"bms\init_0084_CWeapon_Crossbow.cpp"
+-			$File	"bms\init_0085_CWeapon_Crowbar.cpp"
++			$File	"$SRCDIR\game\shared\bms\weapon_crowbar.cpp"
+ 			$File	"bms\init_0086_CWeapon_Frag.cpp"
+ 			$File	"bms\init_0087_CWeaponAssassinGlock.cpp"
+ 			$File	"bms\init_0088_CWeapon_Gluon.cpp"
+@@ -131,7 +133,7 @@ $Project "Client (BMS)"
+ 			$File	"bms\init_0093_CWeapon_Satchel.cpp"
+ 			$File	"bms\init_0094_CWeapon_Shotgun.cpp"
+ 			$File	"bms\init_0095_CWeapon_Snark.cpp"
+-			$File	"bms\init_0096_CWeapon_Tau.cpp"
++			$File	"$SRCDIR\game\shared\bms\weapon_tau.cpp"
+ 			$File	"bms\init_0097_CWeapon_Tripmine.cpp"
+ 			$File	"bms\init_0108_cl_tree_sway_dir.cpp"
+ 			$File	"bms\init_0111.cpp"
+diff --git a/game/shared/bms/bm_mp_gamerules.h b/game/shared/bms/bm_mp_gamerules.h
+index f58016a3..15c1b969 100644
+--- a/game/shared/bms/bm_mp_gamerules.h
++++ b/game/shared/bms/bm_mp_gamerules.h
+@@ -132,9 +132,21 @@ public:
+ 	virtual void	GoToIntermission( void );
+ #endif
+ 
++#ifdef CLIENT_DLL
++	// retail client slot 59 is inherited (C_MultiplayRules, returns true); 60 and 61 return false
++	virtual bool	UnknownClientVirtual59( void ) { return true; }
++	virtual bool	UnknownClientVirtual60( void ) { return false; }
++	virtual bool	UnknownClientVirtual61( void ) { return false; }
++#endif
++
+ 	virtual int		GetFragLimit( void ) const;
+ 	virtual bool	GetOverrideColors( int iPlayer, color32 (&colors)[3] ) const;
+ 
++#ifdef CLIENT_DLL
++	// retail client slot 64 (uses GameResources(); GetPlayerPlacements on the server)
++	virtual void	UnknownClientVirtual64( void );
++#endif
++
+ #ifndef CLIENT_DLL
+ 	virtual void	GetPlayerPlacements( PlayerPlacements_t &placements );
+ 	virtual void	Activate( void );
+diff --git a/game/shared/bms/bm_mp_teamplay_gamerules.h b/game/shared/bms/bm_mp_teamplay_gamerules.h
+index a3dc721d..17d83d41 100644
+--- a/game/shared/bms/bm_mp_teamplay_gamerules.h
++++ b/game/shared/bms/bm_mp_teamplay_gamerules.h
+@@ -80,12 +80,16 @@ public:
+ 
+ 	virtual bool	GetTeamColor( int iTeam, Color &color ) const;
+ 	virtual void	ReadInTeamColors( void );
++#ifdef CLIENT_DLL
++	virtual const char *GetGameDescription( void );
++#else
+ 	virtual bool	ShouldBlockTeamChange( int iOldTeam, int iNewTeam ) const;
+ 	virtual int		GetTeamWithFewestPlayers( void ) const;
+ 	virtual int		GetHighestScoringTeam( void ) const;
+ 	using CBM_MP_GameRules::OnForceWin;
+ 	virtual void	OnForceWin( int iWinningTeam );
+ 	virtual void	CreateTeams( void );
++#endif
+ 
+ 	int				m_iForcedWinningTeam;
+ 	CUtlMap< int, TeamColors_t, unsigned short > m_TeamColors;
+diff --git a/public/view_shared.h b/public/view_shared.h
+index e9438136..ffabfc68 100644
+--- a/public/view_shared.h
++++ b/public/view_shared.h
+@@ -13,6 +13,7 @@
+ 
+ #include "convar.h"
+ #include "mathlib/vector.h"
++#include "mathlib/camera.h"
+ #include "materialsystem/MaterialSystemUtil.h"
+ 
+ class CVolumeCuller;
+@@ -64,6 +65,8 @@ public:
+ 		m_bUnknown325 = false;
+ 	}
+ 
++	float ComputeViewMatrices( VMatrix *pWorldToView, VMatrix *pViewToProjection, VMatrix *pWorldToProjection ) const;
++
+ // shared by 2D & 3D views
+ 
+ 	// left side of view window
+@@ -154,6 +157,46 @@ public:
+ 	bool		m_bUnknown325;
+ };
+ 
++inline float CViewSetup::ComputeViewMatrices( VMatrix *pWorldToView, VMatrix *pViewToProjection, VMatrix *pWorldToProjection ) const
++{
++	float flAspectRatio = m_flAspectRatio;
++	if ( flAspectRatio == 0.0f )
++	{
++		flAspectRatio = (height != 0) ? ( (float)width / (float)height ) : 1.0f;
++	}
++
++	if( !m_bCustomViewMatrix )
++	{
++		ComputeViewMatrix( pWorldToView, origin, angles );
++	}
++	else
++	{
++		ComputeViewMatrix( pWorldToView, m_matCustomViewMatrix );
++	}
++
++	if ( m_bCustomProjMatrix )
++	{
++		*pViewToProjection = m_matCustomProjMatrix;
++	}
++	else if ( m_bOrtho )
++	{
++		MatrixBuildOrtho( *pViewToProjection, m_OrthoLeft, m_OrthoTop, 
++			m_OrthoRight, m_OrthoBottom, zNear, zFar );
++	}
++	else if ( m_bOffCenter ) // Off-center projection, useful for AA jitter and tiled output of posters
++	{
++		MatrixBuildPerspectiveOffCenterX( *pViewToProjection, fov, flAspectRatio, 
++			zNear, zFar, m_flOffCenterBottom, m_flOffCenterTop,
++			m_flOffCenterLeft, m_flOffCenterRight );
++	}
++	else
++	{
++		MatrixBuildPerspectiveX( *pViewToProjection, fov, flAspectRatio, zNear, zFar );
++	}
++
++	MatrixMultiply( *pViewToProjection, *pWorldToView, *pWorldToProjection );
+ 
++	return flAspectRatio;
++}
+ 
+ #endif // VIEW_SHARED_H
+diff --git a/vgui2/matsys_controls/potterywheelpanel.cpp b/vgui2/matsys_controls/potterywheelpanel.cpp
+index 60b3e100..c96452b9 100644
+--- a/vgui2/matsys_controls/potterywheelpanel.cpp
++++ b/vgui2/matsys_controls/potterywheelpanel.cpp
+@@ -231,13 +231,19 @@ CPotteryWheelPanel::CPotteryWheelPanel( vgui::Panel *pParent, const char *pName
+ 	m_pCurrentManip( NULL ),
+ 	m_nCaptureMouseCode( vgui::MouseCode( -1 ) ),
+ 	m_xoffset( 0 ), m_yoffset( 0 ),
+-	m_bRenderToTexture( true )
++	m_bRenderToTexture( true ),
++	m_bParentMouseNotify( false )
+ {
+ 	m_bHasLightProbe = false;
++	m_bSetupRenderStateDelayed = false;
++	m_bRender3DSupersampled = false;
++	m_bInRender3dForRenderCapture = false;
++	m_pvRenderingWithFlashlightConfiguration = NULL;
+ 
+ 	SetPaintBackgroundEnabled( false );
+ 	SetPaintBorderEnabled( false );
+ 	m_ClearColor.SetColor( 76, 88, 68, 255 );
++	m_GridColor.SetColor( 255, 255, 255, 255 );
+ 
+ 	SetIdentityMatrix( m_CameraPivot );
+ 

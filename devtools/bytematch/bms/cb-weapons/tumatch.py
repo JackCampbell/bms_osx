@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Per-TU match status of the cb-weapons lane against server_srv.so.
 
-usage: tumatch.py [--obj DIR] [--json OUT] [-v] [--miss] <tu.cpp|basename|all> [...]
+usage: tumatch.py [--obj DIR] [--json OUT] [-v] [--miss] [--lane all|kept|released] <tu.cpp|basename|all> [...]
 
 For each TU the manifest-server lane assigns retail functions to (own .text plus the COMDAT
 tail it emitted first), the compiled object's function of the same symbol name is compared
@@ -13,15 +13,29 @@ import argparse, json, os, re, sys, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
 TREE = os.path.abspath(os.path.join(HERE, '../../../..'))
 sys.path.insert(0, os.path.join(HERE, '../linux'))
-from fnmatch_named import load_retail, obj_functions, retail_bytes, masked_eq, classify  # noqa: E402
+from fnmatch_named import (load_retail, obj_functions, retail_bytes, masked_eq, classify,  # noqa: E402
+                           strict_exact, target_misses)
 
 SO = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/server_srv.so'
 LIST = '/Volumes/Storage/sco/bms-survey/briefs/crowbar-server-weapons.txt'
 MANIFEST = os.path.join(TREE, 'devtools/bytematch/bms/manifest-server/server.manifest.json')
 
 
-def lane_files():
-    return [l.strip() for l in open(LIST) if l.strip()]
+SPLIT = os.path.join(HERE, 'SPLIT.md')
+
+
+def released_files():
+    txt = open(SPLIT).read()
+    block = re.search(r'```released\n(.*?)```', txt, re.S).group(1)
+    return {l.strip() for l in block.splitlines() if l.strip()}
+
+
+def lane_files(lane='all'):
+    files = [l.strip() for l in open(LIST) if l.strip()]
+    if lane == 'all':
+        return files
+    rel = released_files()
+    return [f for f in files if (f in rel) == (lane == 'released')]
 
 
 # Manifest boundary corrections: functions whose retail TU differs from the manifest's guess
@@ -33,6 +47,25 @@ MOVE = {
     'IParamsInstance::': 'game/shared/bms/bm_params_player.cpp',
     'iParamsDefinition::': 'game/shared/bms/bm_params_weapons.cpp',
     'CParamsDefinition<weaponParams_t>::': 'game/shared/bms/bm_params_weapons.cpp',
+    'GetActivityFlags(': 'game/shared/bms/BotAIActivityFlags.cpp',
+    'INextBotEventResponder::': 'game/shared/bms/BotAIActivityFlags.cpp',
+    'CGameMovement::TracePlayerBBox(': 'game/shared/bms/bms_gamemovement.cpp',
+    'CBlackMesaSharedGibManager::': 'game/shared/bms/bms_gib_manager_shared.cpp',
+    'CUtlMemory<UtlLinkedListElem_t<CHandle<CBaseAnimating>, unsigned short>, unsigned short>::Grow(':
+        'game/shared/bms/bms_gib_manager_shared.cpp',
+    'CBMS_AmbientGeneric::': 'game/server/bms/bm_ambient_generic.cpp',
+    'CEntityFactory<CBMS_AmbientGeneric>::': 'game/server/bms/bm_ambient_generic.cpp',
+    'CVoiceGameMgrHelper::': 'game/server/bms/bm_voicemanager.cpp',
+    'IVoiceGameMgrHelper::': 'game/server/bms/bm_voicemanager.cpp',
+    'CBM_MP_GameRules::Damage_': 'game/shared/bms/bm_mp_coop_gamerules.cpp',
+    'CBM_MP_GameRules::IsSavingAllowed(': 'game/shared/bms/bm_mp_coop_gamerules.cpp',
+    'CBM_MP_GameRules::FAllowFlashlight(': 'game/shared/bms/bm_mp_coop_gamerules.cpp',
+    'CBM_MP_GameRules::GetOverrideColors(': 'game/shared/bms/bm_mp_coop_gamerules.cpp',
+    'CBM_MP_GameRules::PlayerThink(': 'game/shared/bms/bm_mp_coop_gamerules.cpp',
+    'CBM_MP_Coop_GameRules::IsCoOp(': 'game/shared/bms/bm_mp_coop_gamerules.cpp',
+    'CEntityFactory<CBM_MP_Coop_GameRulesProxy>::': 'game/shared/bms/bm_mp_coop_gamerules.cpp',
+    'CBM_MP_Coop_GameRulesProxy::~': 'game/shared/bms/bm_mp_coop_gamerules.cpp',
+    'CGameRulesProxy::ObjectCaps(': 'game/shared/bms/bm_mp_coop_gamerules.cpp',
 }
 
 
@@ -66,29 +99,41 @@ def main():
     ap.add_argument('--json')
     ap.add_argument('-v', action='store_true')
     ap.add_argument('--miss', action='store_true')
+    ap.add_argument('--list', action='store_true', help='print "0xADDR demangled" for decomp.sh and exit')
+    ap.add_argument('--lane', choices=('all', 'kept', 'released'), default='all',
+                    help='which part of the SPLIT.md split `all` means (default: the whole brief list)')
+    ap.add_argument('--masked-only', action='store_true',
+                    help='old metric: relocation-masked bytes only (no target/literal checks)')
     ap.add_argument('tus', nargs='+')
     a = ap.parse_args()
     m = json.load(open(MANIFEST))
     F = m['function_fields']
     by = corrected_tus(m)
-    files = lane_files()
+    files = lane_files(a.lane)
     want = []
     for t in a.tus:
         if t == 'all':
             want += files
         else:
-            hit = [f for f in files if f == t or os.path.basename(f) in (t, t + '.cpp')]
+            hit = [f for f in lane_files() if f == t or os.path.basename(f) in (t, t + '.cpp')]
             want += hit or [t]
-    R = load_retail(SO)
+    if a.list:
+        for f in want:
+            for rec in by[f]['functions']:
+                r = dict(zip(F, rec))
+                print('0x%x %s' % (r['srv'], r['dem']))
+        return
+    R = load_retail(SO, targets=not a.masked_only)
     tot = [0, 0, 0, 0]
     full = 0
+    masked_total = 0
     out = {}
     for f in want:
         t = by[f]
         o = os.path.join(a.obj, os.path.basename(f)[:-4] + '.o')
         ours = {}
         if os.path.exists(o):
-            for fn in obj_functions(o):
+            for fn in obj_functions(o, refs=not a.masked_only):
                 ours.setdefault(fn['name'], fn)
         rows = []
         retail_names = {dict(zip(F, rec))['name'] for rec in t['functions']}
@@ -100,8 +145,12 @@ def main():
                 st = 'missing'
             else:
                 rb = retail_bytes(R, r['srv'], size)
-                if fn['size'] == size and masked_eq(rb, fn['code'], fn['mask']):
+                masked = fn['size'] == size and masked_eq(rb, fn['code'], fn['mask'])
+                masked_total += masked
+                if masked and (a.masked_only or strict_exact(R, fn, r['srv'], rb)):
                     st = 'exact'
+                elif masked:
+                    st = 'wrong_target' if target_misses(R, fn, r['srv'], rb)[0] else 'wrong_literal'
                 else:
                     st = ('size%+d ' % (fn['size'] - size) if fn['size'] != size else '') + classify(fn['code'], rb)
             rows.append((st, size, r['phase'], name, r['dem']))
@@ -121,7 +170,8 @@ def main():
     if len(want) > 1:
         p = lambda x, y: 100.0 * x / y if y else 0
         print(f"TOTAL {tot[0]}/{tot[1]} fns ({p(tot[0], tot[1]):.1f}%), {tot[2]}/{tot[3]} bytes "
-              f"({p(tot[2], tot[3]):.1f}%), full TUs {full}/{len(want)}")
+              f"({p(tot[2], tot[3]):.1f}%), full TUs {full}/{len(want)}"
+              + ('' if a.masked_only else f" (strict; masked-only {masked_total})"))
     if a.json:
         json.dump(dict(total=tot, full=full, tus=out), open(a.json, 'w'), indent=0)
 

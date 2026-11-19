@@ -1,0 +1,23 @@
+diff --git a/game/client/csm_parallel_split.h b/game/client/csm_parallel_split.h
+index 9dde1cfe..742b1a87 100644
+--- a/game/client/csm_parallel_split.h
++++ b/game/client/csm_parallel_split.h
+@@ -74,7 +74,8 @@ struct SunLightState_t
+ 
+ 	// Black Mesa additions; copied member by member by CFullCSMState's operator=.
+ 	bool m_bStaticCascade;
+-	int m_nUnknown[6];
++	Vector m_vecStaticBoundsMin;	// scene bounds the static cascade covers
++	Vector m_vecStaticBoundsMax;
+ 	bool m_bUnknown1;
+ };
+ 
+@@ -117,7 +118,7 @@ public:
+                     		
+ private:
+ 	
+-	void CalculateShadowFrustaParallelSplits( const CFrustum &sceneFrustum, uint &nOutCascadeSize, CFrustum *pOutFrustums, CVolumeCuller *pOutVolumeCullers, float &flOutActualMaxShadowDist, int nMaxCascadeSize, Vector vLightDir, float flMaxShadowDistance, float flMaxVisibleDistance, int nCSMQualityLevel, ShadowFrustaDebugInfo_t* pDebugInfo );
++	void CalculateShadowFrustaParallelSplits( const CFrustum &sceneFrustum, uint &nOutCascadeSize, CFrustum *pOutFrustums, CVolumeCuller *pOutVolumeCullers, float &flOutActualMaxShadowDist, int nMaxCascadeSize, Vector vLightDir, float flMaxShadowDistance, float flMaxVisibleDistance, int nCSMQualityLevel, ShadowFrustaDebugInfo_t* pDebugInfo, int nOnlyCascade );
+ 	uint ComputeCullingVolumePlanes( VPlane *pOutPlanes, Vector vDirToLight, const CFrustum &sceneFrustum, float flMaxDistBetweenAnyCasterAndReceiver );
+ 
+ 	void ComputeCascadeProjToTexMatrices( SunLightState_t &lightState );

@@ -569,7 +569,7 @@ public:
 					image = GetImageAtIndex(i);
 				}
 
-				int imageWide = 0;
+				int imageWide = 0, tall = 0; int wide;
 				if (image)
 				{
 					image->GetContentSize(imageWide, tall);

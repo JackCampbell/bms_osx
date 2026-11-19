@@ -9,6 +9,29 @@ from elftools.elf.elffile import ELFFile
 
 SO = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/server_srv.so'
 
+_secs = None
+
+
+def _data(addr):
+    global _secs
+    if _secs is None:
+        e = ELFFile(open(SO, 'rb'))
+        _secs = [(s['sh_addr'], s['sh_size'], s.data()) for s in e.iter_sections()
+                 if s['sh_addr'] and s['sh_type'] != 'SHT_NOBITS']
+    for a, n, d in _secs:
+        if a <= addr < a + n:
+            return d[addr - a:]
+    raise KeyError(hex(addr))
+
+
+def read_str(addr):
+    d = _data(addr)
+    return d[:d.index(b'\0')].decode('latin1')
+
+
+def read_f(addr):
+    return struct.unpack_from('<f', _data(addr))[0]
+
 
 def main():
     addr = eval(sys.argv[1])

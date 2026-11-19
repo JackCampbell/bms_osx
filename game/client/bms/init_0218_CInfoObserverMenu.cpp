@@ -1,0 +1,241 @@
+//========= Copyright Crowbar Collective, All rights reserved. ============//
+//
+// Purpose: info_observer_menu, and the generator for the multiplayer map background images
+//
+//=============================================================================//
+
+#include "cbase.h"
+#include "cdll_client_int.h"
+#include "iviewrender.h"
+#include "view_shared.h"
+#include "filesystem.h"
+#include "ivtex.h"
+#include "tier2/fileutils.h"
+#include "bitmap/tgawriter.h"
+#include "materialsystem/imaterialsystem.h"
+#include "tier1/utlstring.h"
+#include <vgui/ISurface.h>
+#include <vgui_controls/Controls.h>
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+unsigned char *ResizeImageRGBA( int nDestWide, int nDestTall, int nSrcWide, int nSrcTall, unsigned char *pSrc );
+
+ConVar bm_generating_menu_images( "bm_generating_menu_images", "0", FCVAR_HIDDEN );
+
+class C_InfoObserverMenu : public C_BaseEntity
+{
+public:
+	DECLARE_CLASS( C_InfoObserverMenu, C_BaseEntity );
+	DECLARE_CLIENTCLASS();
+
+	virtual void Spawn()
+	{
+		BaseClass::Spawn();
+	}
+};
+
+IMPLEMENT_CLIENTCLASS_DT( C_InfoObserverMenu, DT_InfoObserverMenu, CInfoObserverMenu )
+END_RECV_TABLE()
+
+LINK_ENTITY_TO_CLASS( info_observer_menu, C_InfoObserverMenu );
+
+static const char *s_pszAspectSuffix[] =
+{
+	"",
+	"_widescreen",
+	"_widescreen_16_10",
+};
+
+struct CVTexModule
+{
+	~CVTexModule()
+	{
+		g_pFullFileSystem->UnloadModule( m_hModule );
+	}
+
+	CSysModule *m_hModule;
+};
+
+class C_LoadingScreenGenerator : public C_BaseEntity
+{
+public:
+	DECLARE_CLASS( C_LoadingScreenGenerator, C_BaseEntity );
+	DECLARE_CLIENTCLASS();
+
+	C_LoadingScreenGenerator()
+	{
+		m_pVTex = NULL;
+		m_VTexModule.m_hModule = g_pFullFileSystem->LoadModule( "vtex_dll" );
+		if ( m_VTexModule.m_hModule )
+		{
+			CreateInterfaceFn factory = Sys_GetFactory( m_VTexModule.m_hModule );
+			if ( factory )
+				m_pVTex = (IVTex *)factory( IVTEX_VERSION_STRING, NULL );
+		}
+		if ( !m_pVTex )
+			ConMsg( "Can't load vtex_dll.dll\n" );
+		m_nID = 0;
+		bm_generating_menu_images.SetValue( 1 );
+	}
+
+	~C_LoadingScreenGenerator()
+	{
+		bm_generating_menu_images.SetValue( 0 );
+	}
+
+	virtual void OnDataChanged( DataUpdateType_t updateType )
+	{
+		BaseClass::OnDataChanged( updateType );
+
+		if ( m_bSwitch || m_nID == -1 )
+			return;
+
+		int nWide, nTall;
+		vgui::surface()->GetScreenSize( nWide, nTall );
+		float flRatio = (float)nWide / (float)nTall;
+		int nAspect = 0;
+		if ( flRatio >= 1.7f && flRatio <= 1.9f )
+			nAspect = 1;
+		else if ( flRatio >= 1.5f && flRatio < 1.7f )
+			nAspect = 2;
+		GenerateImage( nAspect );
+	}
+
+	void GenerateImage( int nAspect );
+
+	int				m_nID;
+	Vector			m_vPos;
+	QAngle			m_vAng;
+	bool			m_bSwitch;
+	CVTexModule		m_VTexModule;
+	IVTex			*m_pVTex;
+};
+
+IMPLEMENT_CLIENTCLASS_DT( C_LoadingScreenGenerator, DT_LoadingScreenGenerator, CLoadingScreenGenerator )
+	RecvPropVector( RECVINFO( m_vPos ) ),
+	RecvPropVector( RECVINFO( m_vAng ) ),
+	RecvPropInt( RECVINFO( m_nID ) ),
+	RecvPropInt( RECVINFO( m_bSwitch ) ),
+END_RECV_TABLE()
+
+LINK_ENTITY_TO_CLASS( blackmesa_loading_screen_generator, C_LoadingScreenGenerator );
+
+static void *VTexFileSystemFactory( const char *pName, int *pReturnCode )
+{
+	if ( !V_stricmp( pName, FILESYSTEM_INTERFACE_VERSION ) )
+		return g_pFullFileSystem;
+	return NULL;
+}
+
+FORCEINLINE int NextPowerOfTwo( int n )
+{
+	int nPow2 = 1;
+	while ( nPow2 < n )
+		nPow2 *= 2;
+	return nPow2;
+}
+
+void C_LoadingScreenGenerator::GenerateImage( int nAspect )
+{
+	CUtlString strMapName( engine->GetLevelName() );
+	strMapName = strMapName.GetBaseFilename();
+	strMapName = strMapName.StripExtension();
+
+	CUtlString strSrcDir = CUtlString( "" ) + "materialsrc\\vgui\\multiplayer\\map_backgrounds";
+	CUtlString strBaseName = CUtlString( "" ) + strMapName + "_" + m_nID + s_pszAspectSuffix[nAspect];
+	CUtlString strTGA = strBaseName + ".tga";
+	CUtlString strTXT = strBaseName + ".txt";
+	CUtlString strVMT = strBaseName + ".vmt";
+
+	Msg( "Generating %s\n", strTGA.Get() );
+
+	CViewSetup viewSetup = *view->GetPlayerViewSetup();
+	CMatRenderContextPtr pRenderContext( materials );
+
+	viewSetup.fov = nAspect == 1 ? 115.66f : ( nAspect == 2 ? 110.1f : 100.0f );
+
+	float flAspectRatios[] = { 1.3333f, 1.7777f, 1.6f };
+	viewSetup.angles = m_vAng;
+	viewSetup.origin = m_vPos;
+
+	float flTall = viewSetup.width / flAspectRatios[nAspect];
+	if ( viewSetup.height < RoundFloatToInt( flTall ) )
+	{
+		float flWide = viewSetup.height * flAspectRatios[nAspect];
+		int nWide = RoundFloatToInt( flWide );
+		bool bTooWide = viewSetup.width < nWide;
+		viewSetup.width = nWide;
+		if ( bTooWide )
+			Error( "Failed to generate a texture smaller than the screen\n" );
+	}
+	else
+	{
+		viewSetup.height = RoundFloatToInt( flTall );
+	}
+
+	clientdll->RenderView( viewSetup, VIEW_CLEAR_COLOR | VIEW_CLEAR_DEPTH | VIEW_CLEAR_FULL_TARGET, 0 );
+
+	unsigned char *pImage = new unsigned char[ viewSetup.width * viewSetup.height * 4 ];
+	pRenderContext->ReadPixels( 0, 0, viewSetup.width, viewSetup.height, pImage, IMAGE_FORMAT_RGBA8888 );
+	for ( int i = 0; i < viewSetup.width * viewSetup.height; i++ )
+		pImage[i * 4 + 3] = 255;
+
+	int nPow2Wide = NextPowerOfTwo( viewSetup.width );
+	int nPow2Tall = NextPowerOfTwo( viewSetup.height );
+
+	unsigned char *pResized = ResizeImageRGBA( nPow2Wide, nPow2Tall, viewSetup.width, viewSetup.height, pImage );
+
+	CUtlString strTGAPath = strSrcDir + "\\" + strTGA;
+	g_pFullFileSystem->CreateDirHierarchy( strSrcDir.Get() );
+	TGAWriter::WriteTGAFile( strTGAPath.Get(), nPow2Wide, nPow2Tall, IMAGE_FORMAT_RGBA8888, pResized, nPow2Wide * 4 );
+
+	CUtlString strMaterialDir = CUtlString( "" ) + "vgui\\multiplayer\\map_backgrounds";
+	CUtlString strMaterialPath = CUtlString( "" ) + "materials\\" + strMaterialDir;
+	g_pFullFileSystem->CreateDirHierarchy( strMaterialPath.Get() );
+	CUtlString strVMTPath = strMaterialPath + "\\" + strBaseName + ".vmt";
+	CUtlString strOldVMTPath = strMaterialPath + "\\" + strBaseName + ".vmt";
+	g_pFullFileSystem->RemoveFile( strOldVMTPath.Get() );
+
+	FileHandle_t hVMT = g_pFullFileSystem->Open( strVMTPath.Get(), "w" );
+	if ( hVMT )
+	{
+		CUtlString strBaseTexture = CUtlString( "" ) + "\"$basetexture\" \"" + strMaterialDir + "\\" + strBaseName + "\"\n";
+		g_pFullFileSystem->Write( "\"UnlitGeneric\"\n{", 16, hVMT );
+		g_pFullFileSystem->Write( strBaseTexture.Get(), strBaseTexture.Length(), hVMT );
+		g_pFullFileSystem->Write( "\"$vertexalpha\" 1\n\"$gammaColorRead\" \"1\"\n\"$linearWrite\" \"1\"\n\"$ignorez\" \"1\"\n}", 74, hVMT );
+		g_pFullFileSystem->Close( hVMT );
+	}
+
+	CUtlString strTXTPath = strSrcDir + "\\" + strTXT;
+	FileHandle_t hTXT = g_pFullFileSystem->Open( strTXTPath.Get(), "w" );
+	if ( hTXT )
+	{
+		g_pFullFileSystem->Write( "\"nonice\" \"1\"\n\"nolod\" \"1\"\n\"nomip\" \"1\"\n\"clamps\" \"1\"\n\"clampt\" \"1\"", 62, hTXT );
+		g_pFullFileSystem->Close( hTXT );
+	}
+
+	if ( !m_pVTex )
+	{
+		Warning( "Tried to call VTex with NULL pointer!\n" );
+	}
+	else
+	{
+		char szContentPath[512];
+		GetModContentSubdirectory( strTXTPath.Get(), szContentPath, sizeof( szContentPath ) );
+		const char *argv[] = { "", "-quiet", "-UseStandardError", szContentPath };
+		m_pVTex->VTex( VTexFileSystemFactory, engine->GetGameDirectory(), ARRAYSIZE( argv ), (char **)argv );
+	}
+
+	g_pFullFileSystem->RemoveFile( strTGAPath.Get() );
+	g_pFullFileSystem->RemoveFile( strTXTPath.Get() );
+
+	if ( pImage )
+		delete[] pImage;
+	if ( pResized )
+		delete[] pResized;
+}
+
+static_assert( sizeof( C_InfoObserverMenu ) == 0x68c, "retail entity factory size" );
+static_assert( sizeof( C_LoadingScreenGenerator ) == 0x6b4, "retail entity factory size" );

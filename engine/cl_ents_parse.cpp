@@ -511,31 +511,33 @@ void CL_CopyExistingEntity( CEntityReadInfo &u )
 //-----------------------------------------------------------------------------
 void CL_MarkEntitiesOutOfPVS( CBitVec<MAX_EDICTS> *pvs_flags )
 {
-	int highest_index = entitylist->GetHighestEntityIndex();
+	EntityCacheInfo_t *pInfo = entitylist->GetClientNetworkableArray();
+	int entityMax = entitylist->GetHighestEntityIndex() + 1;
 	// Note that we go up to and including the highest_index
-	for ( int i = 0; i <= highest_index; i++ )
+	bool bReport = cl_entityreport.GetBool();
+	for ( int i = 0; i < entityMax; i++ )
 	{
-		IClientNetworkable *ent = entitylist->GetClientNetworkable( i );
-		if ( !ent )
+		if ( !pInfo[i].m_pNetworkable )
 			continue;
 
 		// FIXME: We can remove IClientEntity here if we keep track of the
 		// last frame's entity_in_pvs
-		bool curstate = !ent->IsDormant();
+		bool curstate = !pInfo[i].m_bDormant;
 		bool newstate = pvs_flags->Get( i )  ? true : false;
 
 		if ( !curstate && newstate )
 		{
 			// Inform the client entity list that the entity entered the PVS
-			ent->NotifyShouldTransmit( SHOULDTRANSMIT_START );
+			pInfo[i].m_pNetworkable->NotifyShouldTransmit( SHOULDTRANSMIT_START );
 		}
 		else if ( curstate && !newstate )
 		{
 			// Inform the client entity list that the entity left the PVS
-			ent->NotifyShouldTransmit( SHOULDTRANSMIT_END );
-#ifndef _XBOX
-			CL_RecordLeavePVS( i );
-#endif
+			pInfo[i].m_pNetworkable->NotifyShouldTransmit( SHOULDTRANSMIT_END );
+			if ( bReport )
+			{
+				CL_RecordLeavePVS( i );
+			}
 		}
 	}
 }

@@ -1,0 +1,287 @@
+diff --git a/game/shared/bms/bm_mp_gamerules.h b/game/shared/bms/bm_mp_gamerules.h
+index e1782865..a388a79e 100644
+--- a/game/shared/bms/bm_mp_gamerules.h
++++ b/game/shared/bms/bm_mp_gamerules.h
+@@ -137,11 +137,17 @@ public:
+ 	virtual void	GoToIntermission( void );
+ #endif
+ 
++#ifdef CLIENT_DLL
++	// Client-only virtuals of retail slots 60/61, not identified yet (named by retail address).
++	virtual bool	Virtual_29a0b0( void ) { return false; }
++	virtual bool	Virtual_29a0c0( void ) { return false; }
++#endif
++
+ 	virtual int		GetFragLimit( void ) const;
+ 	virtual bool	GetOverrideColors( int iPlayer, color32 (&colors)[3] ) const;
++	virtual void	GetPlayerPlacements( PlayerPlacements_t &placements );
+ 
+ #ifndef CLIENT_DLL
+-	virtual void	GetPlayerPlacements( PlayerPlacements_t &placements );
+ 	virtual void	Activate( void );
+ 	virtual void	RestoreWorld( void );
+ 	virtual void	State_Transition( EBM_MP_GameRulesStates newState );
+diff --git a/game/shared/bms/bm_mp_teamplay_gamerules.cpp b/game/shared/bms/bm_mp_teamplay_gamerules.cpp
+index 431073f0..4dd23d8a 100644
+--- a/game/shared/bms/bm_mp_teamplay_gamerules.cpp
++++ b/game/shared/bms/bm_mp_teamplay_gamerules.cpp
+@@ -14,6 +14,12 @@
+ #include "filesystem.h"
+ #include "KeyValues.h"
+ #endif
++#ifdef CLIENT_DLL
++#include "bm_mp_teamplay_gamerules.h"
++#include "c_team.h"
++#include "filesystem.h"
++#include "KeyValues.h"
++#endif
+ // memdbgon must be the last include file in a .cpp file!!!
+ #include "tier0/memdbgon.h"
+ #ifndef CLIENT_DLL
+@@ -569,3 +575,163 @@ int CBM_MP_Teamplay_GameRules::GetFallbackSpawnpointTeam( CBlackMesaPlayer *pPla
+ 	return 0;
+ }
+ #endif // !CLIENT_DLL
++
++#ifdef CLIENT_DLL
++REGISTER_GAMERULES_CLASS( CBM_MP_Teamplay_GameRules );
++
++bool CBM_MP_Teamplay_GameRules::IsTeamplay( void )
++{
++	return true;
++}
++
++const char *CBM_MP_Teamplay_GameRules::GetGameDescription( void )
++{
++	return "Black Mesa: Team Deathmatch";
++}
++
++BEGIN_NETWORK_TABLE_NOBASE( CBM_MP_Teamplay_GameRules, DT_BM_MP_Teamplay_GameRules )
++	RecvPropDataTable( "baseclass", 0, 0, &REFERENCE_RECV_TABLE( DT_BM_MP_GameRules ) ),
++END_NETWORK_TABLE()
++
++IMPLEMENT_NETWORKCLASS_ALIASED( BM_MP_Teamplay_GameRulesProxy, DT_BM_MP_Teamplay_GameRulesProxy )
++
++LINK_ENTITY_TO_CLASS( blackmesa_mp_teamplay_gamerules, CBM_MP_Teamplay_GameRulesProxy );
++
++void RecvProxy_BM_MP_Teamplay_GameRules( const RecvProp *pProp, void **pOut, void *pData, int objectID )
++{
++	CBM_MP_Teamplay_GameRules *pRules = BlackMesaMPTeamplayGameRules();
++	Assert( pRules );
++	*pOut = pRules;
++}
++
++BEGIN_RECV_TABLE( CBM_MP_Teamplay_GameRulesProxy, DT_BM_MP_Teamplay_GameRulesProxy )
++	RecvPropDataTable( "blackmesa_mp_teamplay_gamerules_data", 0, 0, &REFERENCE_RECV_TABLE( DT_BM_MP_Teamplay_GameRules ), RecvProxy_BM_MP_Teamplay_GameRules ),
++END_RECV_TABLE()
++
++CBM_MP_Teamplay_GameRules::~CBM_MP_Teamplay_GameRules()
++{
++}
++
++bool CBM_MP_Teamplay_GameRules::GetTeamColor( int iTeam, Color &color ) const
++{
++	int iIndex = m_TeamColors.Find( iTeam );
++	if ( iIndex == m_TeamColors.InvalidIndex() )
++	{
++		DevWarning( 1, "Could not find HUD color for team %d.\n", iTeam );
++		return false;
++	}
++
++	color = m_TeamColors[iIndex].m_HudColor;
++	return true;
++}
++
++CBM_MP_Teamplay_GameRules::CBM_MP_Teamplay_GameRules()
++{
++	SetDefLessFunc( m_TeamColors );
++}
++
++bool CBM_MP_Teamplay_GameRules::GetOverrideColors( int iPlayer, color32 (&colors)[3] ) const
++{
++	int iIndex = m_TeamColors.Find( iPlayer );
++	if ( iIndex == m_TeamColors.InvalidIndex() )
++	{
++		DevWarning( 1, "GetOverrideColors() called with invalid team %d!\n", iPlayer );
++		return false;
++	}
++
++	const CBMTeamColors &teamColors = m_TeamColors[iIndex];
++
++	CUtlVector< const Color * > overrideColors;
++	overrideColors.AddToTail( &teamColors.m_OverrideColors[0] );
++	overrideColors.AddToTail( &teamColors.m_OverrideColors[1] );
++	overrideColors.AddToTail( &teamColors.m_OverrideColors[2] );
++
++	for ( int i = 0; i < overrideColors.Count(); i++ )
++	{
++		const Color &clr = *overrideColors[i];
++		colors[i].r = clr.r();
++		colors[i].g = clr.g();
++		colors[i].b = clr.b();
++		colors[i].a = clr.a();
++	}
++
++	return true;
++}
++
++bool CBM_MP_Teamplay_GameRules::ReadInTeamColors( void )
++{
++	KeyValues *pKV = new KeyValues( "TeamColors" );
++	bool bResult = true;
++
++	if ( pKV->LoadFromFile( filesystem, "cfg/teamplay_colors.txt", "GAME", true ) )
++	{
++		for ( int i = 0; i < 4; i++ )
++		{
++			C_Team *pTeam = GetGlobalTeam( i );
++			if ( !pTeam )
++			{
++				Warning( "Invalid team object for team %d.\n", i );
++				bResult = false;
++				break;
++			}
++
++			const char *pszTeamName = pTeam->Get_Name();
++			if ( !pszTeamName )
++			{
++				Warning( "Invalid team name for team %d.\n", i );
++				bResult = false;
++				break;
++			}
++
++			KeyValues *pTeamKV = pKV->FindKey( pszTeamName );
++			if ( !pTeamKV )
++			{
++				Warning( "No team color set found for team %s.\n", (const char *)pTeamKV );
++				bResult = false;
++				break;
++			}
++
++			KeyValues *pHudColor = pTeamKV->FindKey( "hud_color" );
++			KeyValues *pOverrideColor1 = pTeamKV->FindKey( "override_color1" );
++			KeyValues *pOverrideColor2 = pTeamKV->FindKey( "override_color2" );
++			KeyValues *pOverrideColor3 = pTeamKV->FindKey( "override_color3" );
++
++			CBMTeamColors teamColors;
++			teamColors.m_iTeam = i;
++
++			if ( pHudColor )
++				teamColors.m_HudColor = pHudColor->GetColor();
++			else
++				Warning( "Invalid HUD color for team %s.\n", pszTeamName );
++
++			if ( pOverrideColor1 )
++				teamColors.m_OverrideColors[0] = pOverrideColor1->GetColor();
++			else
++				Warning( "Invalid override color #1 for team %s.\n", pszTeamName );
++
++			if ( pOverrideColor2 )
++				teamColors.m_OverrideColors[1] = pOverrideColor2->GetColor();
++			else
++				Warning( "Invalid override color #2 for team %s.\n", pszTeamName );
++
++			if ( pOverrideColor3 )
++				teamColors.m_OverrideColors[2] = pOverrideColor3->GetColor();
++			else
++				Warning( "Invalid override color #3 for team %s.\n", pszTeamName );
++
++			m_TeamColors.Insert( i, teamColors );
++
++			DevMsg( 1, "Added color set for team %s.\n", pszTeamName );
++		}
++	}
++
++	pKV->deleteThis();
++	return bResult;
++}
++
++void CBM_MP_Teamplay_GameRules::LevelInitPostEntity( void )
++{
++	ReadInTeamColors();
++	BaseClass::LevelInitPostEntity();
++}
++#endif // CLIENT_DLL
+diff --git a/game/shared/bms/bm_mp_teamplay_gamerules.h b/game/shared/bms/bm_mp_teamplay_gamerules.h
+index 599e0add..bd9c3419 100644
+--- a/game/shared/bms/bm_mp_teamplay_gamerules.h
++++ b/game/shared/bms/bm_mp_teamplay_gamerules.h
+@@ -51,7 +51,9 @@ public:
+ 	virtual ~CBM_MP_Teamplay_GameRules();
+ 
+ 	virtual void	LevelInitPostEntity( void );
++#ifndef CLIENT_DLL
+ 	virtual void	LevelShutdownPostEntity( void );
++#endif
+ 
+ 	virtual bool	IsTeamplay( void );
+ 
+@@ -84,16 +86,19 @@ public:
+ 
+ 	virtual bool	GetTeamColor( int iTeam, Color &color ) const;
+ 	virtual bool	ReadInTeamColors( void );
++#ifdef CLIENT_DLL
++	virtual const char *GetGameDescription( void );
++#endif
++#ifndef CLIENT_DLL
+ 	virtual bool	ShouldBlockTeamChange( int iOldTeam, int iNewTeam ) const;
+ 	virtual int		GetTeamWithFewestPlayers( void ) const;
+ 	virtual int		GetHighestScoringTeam( void ) const;
+-#ifndef CLIENT_DLL
+ 	using CBM_MP_GameRules::OnForceWin;
+-#endif
+ 	virtual void	OnForceWin( int iWinningTeam );
+ 	virtual void	CreateTeams( void );
+ 
+ 	int				m_iForcedWinningTeam;
++#endif
+ 	CUtlMap< int, CBMTeamColors, unsigned short > m_TeamColors;
+ };
+ 
+diff --git a/game/shared/bms/bms_grstatebase.cpp b/game/shared/bms/bms_grstatebase.cpp
+index ef4a9288..3caf5ce3 100644
+--- a/game/shared/bms/bms_grstatebase.cpp
++++ b/game/shared/bms/bms_grstatebase.cpp
+@@ -12,12 +12,16 @@
+ 
+ CBM_GameRulesStateBase::~CBM_GameRulesStateBase()
+ {
++#ifndef CLIENT_DLL
+ 	m_pGameRules = NULL;
++#endif
+ }
+ 
+ void CBM_GameRulesStateBase::Initialize( CGameRules *pGameRules )
+ {
++#ifndef CLIENT_DLL
+ 	m_pGameRules = pGameRules;
++#endif
+ }
+ 
+ float CBM_GameRulesStateBase::GetIntermissionTime( void ) const
+@@ -64,7 +68,10 @@ void CBM_GameRulesStateBase::SetTimeLeft( int nSeconds )
+ 	m_flStateDoneTime = gpGlobals->curtime + nSeconds;
+ }
+ 
+-CBM_GameRulesStateBase::CBM_GameRulesStateBase() : m_pGameRules( NULL )
++CBM_GameRulesStateBase::CBM_GameRulesStateBase()
++#ifndef CLIENT_DLL
++	: m_pGameRules( NULL )
++#endif
+ {
+ 	m_nNextState = -1;
+ 	m_flStateDoneTime = 0.0f;
+diff --git a/game/shared/bms/bms_grstatebase.h b/game/shared/bms/bms_grstatebase.h
+index 9895ccea..fc2fd4fd 100644
+--- a/game/shared/bms/bms_grstatebase.h
++++ b/game/shared/bms/bms_grstatebase.h
+@@ -48,7 +48,9 @@ public:
+ 	float			GetRemainingTime( void ) const;
+ 
+ protected:
++#ifndef CLIENT_DLL
+ 	CGameRules		*m_pGameRules;
++#endif
+ 
+ 	CNetworkVarForDerived( int, m_nNextState );
+ 	CNetworkVarForDerived( float, m_flStateDoneTime );

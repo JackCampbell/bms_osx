@@ -60,9 +60,6 @@ public:
 	virtual		int			KeyEvent( int down, ButtonCode_t keynum, const char *pszCurrentBinding );
 	virtual		kbutton_t	*FindKey( const char *name );
 
-	virtual		void		ControllerCommands( void );
-	virtual		void		Joystick_Advanced( void );
-	virtual		void		Joystick_SetSampleTime(float frametime);
 	virtual		void		IN_SetSampleTime( float frametime );
 
 	virtual		void		AccumulateMouse( void );
@@ -78,10 +75,6 @@ public:
 
 //	virtual		bool		IsNoClipping( void );
 	virtual		float		GetLastForwardMove( void );
-	virtual		float		Joystick_GetForward( void );
-	virtual		float		Joystick_GetSide( void );
-	virtual		float		Joystick_GetPitch( void );
-	virtual		float		Joystick_GetYaw( void );
 	virtual		void		ClearInputButton( int bits );
 
 	virtual		void		CAM_Think( void );
@@ -111,7 +104,11 @@ public:
 	virtual		void		CAM_SetCameraThirdData( CameraThirdData_t *pCameraData, const QAngle &vecCameraOffset );
 	virtual		void		CAM_CameraThirdThink( void );	
 
-	virtual	bool		EnableJoystickMode();
+	virtual		void		SetPreferredGameActionSet( GameActionSet_t action_set );
+	virtual		GameActionSet_t GetPreferredGameActionSet();
+	virtual		void		SetGameActionSetFlags( GameActionSetFlags_t action_set_flags );
+
+	virtual		bool		IsSteamControllerActive();
 
 // Private Implementation
 protected:
@@ -143,6 +140,10 @@ protected:
 	void		JoyStickMove ( float frametime, CUserCmd *cmd );
 	float		ScaleAxisValue( const float axisValue, const float axisThreshold );
 	virtual float JoyStickAdjustYaw( float flSpeed ) { return flSpeed; }
+	virtual void SteamControllerMove( float frametime, CUserCmd *cmd );
+	bool		InitializeSteamControllerGameActionSets();
+	void		SteamControllerJoystickLook( float frametime, QAngle &viewangles, CUserCmd *cmd );
+	void		SteamControllerGyroLook( float frametime, QAngle &viewangles, CUserCmd *cmd );
 
 	// Call this to get the cursor position. The call will be logged in the VCR file if there is one.
 	void		GetMousePos(int &x, int &y);
@@ -250,6 +251,12 @@ private:
 	float m_flPreviousJoystickPitch;
 	float m_flPreviousJoystickYaw;
 
+	// Steam controller stuff
+	int m_nControllerType[MAX_JOYSTICKS+MAX_STEAM_CONTROLLERS];
+	GameActionSet_t m_PreferredGameActionSet;
+	GameActionSetFlags_t m_GameActionSetFlags;
+	bool m_bSteamControllerGameActionsInitialized;
+
 	class CVerifiedUserCmd
 	{
 	public:
@@ -268,6 +275,10 @@ private:
 #if defined( HL2_CLIENT_DLL )
 	CUtlVector< CEntityGroundContact > m_EntityGroundContact;
 #endif
+
+	// -inputdebug: Steam Input state on the console notify lines
+	bool m_bInputDebug;
+	int m_nInputDebugLine;
 };
 
 extern kbutton_t in_strafe;

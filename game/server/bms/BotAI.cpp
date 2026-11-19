@@ -26,10 +26,6 @@ ConVar NextForceCache( "nb_force_cache", "0", 0 );
 
 IMPLEMENT_AUTO_LIST( IBotAIAutoList );
 
-// CS:GO keeps change-tracking flags of the network var in bits 20+ of the send prop offset.
-#define SENDINFO_NETVARFLAGS( varName, flags )				#varName, _hacky_dtsend_offsetof( currentSendDTClass::MakeANetworkVar_##varName, varName ) | ( ( flags ) << 20 ), sizeof( ( (currentSendDTClass *)0 )->varName )
-#define SENDINFO_VECTORELEM_NETVARFLAGS( varName, i, flags )	#varName "[" #i "]", _hacky_dtsend_offsetof( currentSendDTClass::MakeANetworkVar_##varName, varName.m_Value[i] ) | ( ( flags ) << 20 ), sizeof( ( (currentSendDTClass *)0 )->varName.m_Value[0] )
-
 IMPLEMENT_SERVERCLASS_ST( CBotAI, DT_BotAI )
 	SendPropExclude( "DT_BaseAnimatingOverlay", "overlay_vars" ),
 	SendPropExclude( "DT_BaseAnimating", "m_flPoseParameter" ),
@@ -65,11 +61,11 @@ IMPLEMENT_SERVERCLASS_ST( CBotAI, DT_BotAI )
 	SendPropInt( SENDINFO( m_fFlags ), 11, SPROP_UNSIGNED | SPROP_CHANGES_OFTEN, SendProxy_CropFlagsToPlayerFlagBitsLength ),
 	SendPropFloat( SENDINFO( m_sequenceStartTime ) ),
 	SendPropExclude( "DT_BaseEntity", "m_vecOrigin" ),
-	SendPropVectorXY( SENDINFO_NETVARFLAGS( m_vecOrigin, 5 ), -1, SPROP_CHANGES_OFTEN | SPROP_COORD_MP_LOWPRECISION, 0.0f, HIGH_DEFAULT, SendProxy_OriginXY, 2 ),
-	SendPropFloat( SENDINFO_VECTORELEM_NETVARFLAGS( m_vecOrigin, 2, 5 ), -1, SPROP_CHANGES_OFTEN | SPROP_COORD_MP_LOWPRECISION, 0.0f, HIGH_DEFAULT, SendProxy_OriginZ, 6 ),
-	SendPropAngle( SENDINFO_VECTORELEM_NETVARFLAGS( m_angRotation, 0, 3 ), 8, 0, SendProxy_BreakAngle ),
-	SendPropAngle( SENDINFO_VECTORELEM_NETVARFLAGS( m_angRotation, 1, 3 ), 8, SPROP_CHANGES_OFTEN, SendProxy_BreakAngle, 7 ),
-	SendPropAngle( SENDINFO_VECTORELEM_NETVARFLAGS( m_angRotation, 2, 3 ), 8, 0, SendProxy_BreakAngle ),
+	SendPropVectorXY( SENDINFO( m_vecOrigin ), -1, SPROP_CHANGES_OFTEN | SPROP_COORD_MP_LOWPRECISION, 0.0f, HIGH_DEFAULT, SendProxy_OriginXY, 2 ),
+	SendPropFloat( SENDINFO_VECTORELEM( m_vecOrigin, 2 ), -1, SPROP_CHANGES_OFTEN | SPROP_COORD_MP_LOWPRECISION, 0.0f, HIGH_DEFAULT, SendProxy_OriginZ, 6 ),
+	SendPropAngle( SENDINFO_VECTORELEM( m_angRotation, 0 ), 8, 0, SendProxy_BreakAngle ),
+	SendPropAngle( SENDINFO_VECTORELEM( m_angRotation, 1 ), 8, SPROP_CHANGES_OFTEN, SendProxy_BreakAngle, 7 ),
+	SendPropAngle( SENDINFO_VECTORELEM( m_angRotation, 2 ), 8, 0, SendProxy_BreakAngle ),
 END_SEND_TABLE()
 
 class CBotAIPrecacher : public CBaseResourcePrecacher
@@ -358,7 +354,7 @@ CBotAI::CBotAI() :
 	m_vision( NULL ),
 	m_iDifficulty( 1 ),
 	m_iUnknown968( 0 ),
-	m_bUnknown96C( false )
+	m_bIsMeleeAttacking( false )
 {
 	UseClientSideAnimation();
 

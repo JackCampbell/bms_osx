@@ -1,6 +1,7 @@
 # link index -> current source file of this lane (renames tracked here and in client_bms.vpc)
 3	game/client/bms/init_0003.cpp
 4	game/client/bms/init_0004_bm_team_markers_enable.cpp
+24	game/shared/bms/bm_playeranimstate.cpp
 197	game/client/bms/init_0197_WorkshopImporter001.cpp
 198	game/client/bms/init_0198.cpp
 199	game/client/bms/init_0199.cpp
@@ -10,6 +11,7 @@
 207	game/client/bms/c_BotAI.cpp
 208	game/client/bms/coop/c_director_resource.cpp
 209	game/client/bms/c_animated_follower.cpp
+210	game/client/bms/c_bms_player.cpp
 211	game/client/bms/c_bm_ambient_generic.cpp
 213	game/client/bms/c_env_particle_beam.cpp
 214	game/client/bms/c_env_particle_tesla.cpp

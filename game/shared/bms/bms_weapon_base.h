@@ -29,9 +29,7 @@ public:
 	DECLARE_CLASS( CBlackMesaBaseWeapon, CBaseCombatWeapon );
 	DECLARE_NETWORKCLASS();
 	DECLARE_PREDICTABLE();
-#ifndef CLIENT_DLL
 	DECLARE_DATADESC();
-#endif
 
 	CBlackMesaBaseWeapon();
 
@@ -89,12 +87,32 @@ public:
 	virtual float	GetMeleeDamage( WeaponAttackMode_t mode ) const;
 	virtual float	GetMeleeRange( WeaponAttackMode_t mode ) const;
 	virtual float	GetMeleeForce( WeaponAttackMode_t mode ) const;
+#ifndef CLIENT_DLL
 	virtual bool	CanPlayPickupAnimation( void ) const;
+#endif
+#ifdef CLIENT_DLL
+	bool			CanPlayPickupAnimation( void ) const	{ return false; }
+#endif
+#ifndef CLIENT_DLL
 	virtual void	PrimaryAttackNPC( void );
 	virtual void	SecondaryAttackNPC( void );
 	virtual float	GetShotSoundRadius( void );
 	virtual float	GetImpactSoundRadius( void );
+#endif
 #ifdef CLIENT_DLL
+	virtual void	OnDataChanged( DataUpdateType_t updateType );
+	virtual CStudioHdr *OnNewModel( void );
+	virtual ShadowType_t ShadowCastType( void );
+	virtual bool	ShouldPredict( void );
+	virtual void	ProcessMuzzleFlashEvent( void );
+	virtual bool	OnFireEvent( C_BaseViewModel *pViewModel, const Vector &origin, const QAngle &angles, int event, const char *options );
+	virtual void	DrawCrosshair( void );
+
+	virtual void	DoViewModelMuzzleEffects( CBlackMesaViewModel *pViewModel );
+	virtual void	DoWorldModelMuzzleEffects( void );
+	virtual void	CreateMuzzleFlashLight( C_BaseAnimating *pEntity, int iAttachment );
+	virtual void	EjectShell( const Vector &vecOrigin, const QAngle &angAngles, int nCount );
+	virtual void	EjectBrass( const Vector &vecOrigin, const QAngle &angAngles, const char *pszEffect );
 	virtual float	GetChargeLevel( void ) const	{ return 0.0f; }	// C_Weapon_Tau; read by the TauCharge material proxy
 #endif
 	virtual void	OnSprintEntered( void );
@@ -116,15 +134,22 @@ public:
 	void			SetNextSecondaryAttack( float flTime, bool bResetBurst );
 	void			WeaponPerformShotTrace( trace_t &tr, int iMask, int iCollisionGroup );
 	void			WeaponPerformShotTraceHull( trace_t &tr, const Vector &vecMins, const Vector &vecMaxs, int iMask, int iCollisionGroup );
-	void			ToggleLowered( void );
+	bool			ToggleLowered( void );
 	bool			IsLowered( void ) const;
 	void			UpdateButtons( void );
 	bool			IsActivityAvailable( Activity activity );
 	int				GetMuzzleAttachmentIndex( void ) const;
-	bool			SendWeaponAnimResetAttack( Activity activity, float flRate );
+	int				GetWorldMuzzleAttachment( void ) const { return m_iMuzzleAttachment; }
+	void			SendWeaponAnimResetAttack( Activity activity, float flRate );
 	void			ResetFidgetTime( void );
 
 protected:
+#ifdef CLIENT_DLL
+	// muzzle flash light preset (CNewRenderer::GetLightPreset "WeaponFlash.*")
+	Color			m_MuzzleLightColor;
+	float			m_flMuzzleLightIntensity;
+	int				m_nMuzzleLightStyle;
+#endif
 	CNetworkVar( bool, m_bReleasedAttack1Button );
 	CNetworkVar( bool, m_bReleasedAttack2Button );
 	CNetworkVar( bool, m_bHoldingAttack1Button );
@@ -132,7 +157,9 @@ protected:
 	CNetworkVar( float, m_flNextFidget );
 	CNetworkVar( bool, m_bIsLowered );
 	int				m_iMuzzleAttachment;
+#ifndef CLIENT_DLL
 	bool			m_bFirstDeploy;
+#endif
 };
 
 #endif // BMS_WEAPON_BASE_H

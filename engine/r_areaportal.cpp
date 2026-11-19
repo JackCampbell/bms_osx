@@ -408,11 +408,11 @@ static void R_SetupGlobalFrustum()
 		VMatrix matrixWorldToScreen;
 		g_viewSetup.m_bViewToProjectionOverride = false;
 
-		ComputeViewMatrices (
+		g_viewSetup.ComputeViewMatrices (
 			&matrixView, 
 			&matrixProjection,
-			&matrixWorldToScreen,
-			g_viewSetup );
+			&matrixWorldToScreen );
+
 
 		g_ScreenFromWorldProjection = matrixWorldToScreen;
 	}

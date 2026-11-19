@@ -132,12 +132,19 @@ def branch_fields(code, base):
     return out
 
 
-def address_fields(code, base, image=None):
+def address_fields(code, base, image=None, got=None, targets=None):
     """Heuristic address-bearing fields in linked code with no relocation info.
 
     Masks: displacements of branches leaving the function, disp32 relative to a
     PIC base register (call/pop or get_pc_thunk + add), and when `image`
-    (lo, hi) is given, absolute disp32/imm32 values inside the image."""
+    (lo, hi) is given, absolute disp32/imm32 values inside the image.
+
+    `got` (got_va, lo, hi) is the ELF GOT address and image extent of a PIC
+    module. GCC also computes a GOTOFF without the PIC register and adds it
+    later (`lea reg, sym@GOTOFF` ... `[ebx+reg]`); such a base-less lea is
+    masked when GOT + disp lies inside the image (an index-only lea only from
+    0x10000 up: small ones are arithmetic). When `targets` is a dict, it gets
+    {field_offset: GOT + disp} for every GOT-relative disp32."""
     out = []
     if not cs:
         return out
@@ -146,6 +153,7 @@ def address_fields(code, base, image=None):
     pic_slots = set()                        # (base reg, disp) stack slots holding a PIC base
     after_call_next = False
     after_ext_call = False
+    after_pic_pop = None
     for ins in _det.disasm(code, base):
         off = ins.address - base
         b = bytes(ins.bytes)
@@ -160,16 +168,27 @@ def address_fields(code, base, image=None):
             call_next = ins.mnemonic.startswith('call') and tgt == ins.address + ins.size
         else:
             ops = ins.operands
-            if (ins.mnemonic == 'add' and after_ext_call and len(ops) == 2 and ops[0].type == csx86.X86_OP_REG
-                    and ops[1].type == csx86.X86_OP_IMM and ins.imm_size == 4):
-                pic.add(ops[0].reg)                  # gcc: call __x86.get_pc_thunk.REG; add REG, GOT-.
+            if (ins.mnemonic == 'add' and (after_ext_call or after_pic_pop is not None) and len(ops) == 2
+                    and ops[0].type == csx86.X86_OP_REG and ops[1].type == csx86.X86_OP_IMM and ins.imm_size == 4
+                    and (after_ext_call or ops[0].reg == after_pic_pop)):
+                pic.add(ops[0].reg)                  # gcc: call __x86.get_pc_thunk.REG (or call/pop); add REG, GOT-.
                 out.append((off + ins.imm_offset, 4, 'pic'))
                 after_call_next = after_ext_call = False
+                after_pic_pop = None
                 continue
+            after_pic_pop = None
             for op in ops:
                 if op.type == csx86.X86_OP_MEM and ins.disp_size == 4:
                     if op.mem.base in pic or op.mem.index in pic:
                         out.append((off + ins.disp_offset, 4, 'pic'))
+                        if got and targets is not None:
+                            targets[off + ins.disp_offset] = (got[0] + op.mem.disp) & 0xffffffff
+                    elif (got and ins.mnemonic == 'lea' and not op.mem.base and not op.mem.segment
+                          and got[1] <= (got[0] + op.mem.disp) & 0xffffffff < got[2]
+                          and (not op.mem.index or abs(op.mem.disp) >= 0x10000)):
+                        out.append((off + ins.disp_offset, 4, 'pic'))
+                        if targets is not None:
+                            targets[off + ins.disp_offset] = (got[0] + op.mem.disp) & 0xffffffff
                     elif image and image[0] <= (op.mem.disp & 0xffffffff) < image[1]:
                         out.append((off + ins.disp_offset, 4, 'heur'))
                 elif op.type == csx86.X86_OP_IMM and ins.imm_size == 4 and image:
@@ -180,6 +199,7 @@ def address_fields(code, base, image=None):
             # an overwrite on one path says nothing about the others.
             if ins.mnemonic == 'pop' and after_call_next and ops and ops[0].type == csx86.X86_OP_REG:
                 pic.add(ops[0].reg)
+                after_pic_pop = ops[0].reg
             elif ins.mnemonic == 'mov' and len(ops) == 2:
                 dst, src = ops
                 if dst.type == csx86.X86_OP_MEM and src.type == csx86.X86_OP_REG and src.reg in pic:

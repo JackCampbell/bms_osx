@@ -97,14 +97,10 @@ void CDlightManager::Update( float frametime )
 
 		if ( m_flMultiplier != flGoal )
 		{
-			float flMultiplier = Lerp( flDelta * 2.0f, m_flMultiplier, flGoal );
-			if ( fabs( flMultiplier - flGoal ) < 0.01f )
+			m_flMultiplier = Lerp( flDelta * 2.0f, m_flMultiplier, flGoal );
+			if ( fabs( m_flMultiplier - flGoal ) < 0.01 )
 			{
 				m_flMultiplier = flGoal;
-			}
-			else
-			{
-				m_flMultiplier = flMultiplier;
 			}
 		}
 

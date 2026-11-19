@@ -3,7 +3,7 @@
 # with the scout g++-4.8, against Qt 5.9.9 headers (user-provided Qt: headers and moc only, from the
 # official sources configured for linux-g++-32; the Qt libraries are not rebuilt).
 # usage: bmui_build.sh <variant>          objects in blackmesaui/obj_<variant>/, moc output next to them
-# Env: QT (prepared Qt tree, see the lane report), IMAGE.
+# Env: QT (prepared Qt tree, see the lane report), IMAGE, FILES (only these .cpp files, no moc).
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=$(cd "$HERE/../../../.." && pwd)
@@ -16,13 +16,15 @@ INC="-I. -I/q/ui-r2-include -I$B/mkspecs/linux-g++-32 -I$B/include -I$B/include/
 DEFS="-D_REENTRANT -DQT_NO_DEBUG -DQT_QUICK_LIB -DQT_SVG_LIB -DQT_QML_LIB -DQT_NETWORK_LIB -DQT_GUI_LIB -DQT_CORE_LIB"
 FLAGS="-c -m32 -pipe -O2 -std=gnu++11 -Wall -W -fPIC"
 cd "$SRC/blackmesaui"
-CPP=$(ls *.cpp 2>/dev/null | tr '\n' ' ')
+CPP=${FILES:-$(ls *.cpp 2>/dev/null | tr '\n' ' ')}
 MOCH=$(grep -l 'Q_OBJECT' *.h | tr '\n' ' ')
+if [ -n "$FILES" ]; then MOCH=; fi
 mkdir -p "obj_$V"
-docker run --rm --platform linux/amd64 -v "$SRC/blackmesaui":/s -v "$QT":/q -w /s "$IMAGE" bash -c "
+docker run --rm --cpus 2 --name ui-r2-bmui-$V-$$ --platform linux/amd64 -v "$SRC/blackmesaui":/s -v "$QT":/q -w /s "$IMAGE" bash -c "
   set -e
   for h in $MOCH; do $B/bin/moc $DEFS $INC \$h -o obj_$V/moc_\${h%.h}.cpp; done
   for f in $CPP; do echo \"---- \$f ----\"; g++-4.8 $FLAGS $DEFS $INC \$f -o obj_$V/\${f%.cpp}.o || true; done
+  [ -n \"$MOCH\" ] || exit 0
   cd obj_$V; for f in moc_*.cpp; do echo \"---- \$f ----\"; g++-4.8 $FLAGS $DEFS -I/s ${INC//-I./-I/s} \$f -o \${f%.cpp}.o || true; done
 " 2>&1 | tee "$SRC/obj_logs/build_blackmesaui_$V.log" | grep -E '^----|error' | head -60
 ls "obj_$V"/*.o | wc -l

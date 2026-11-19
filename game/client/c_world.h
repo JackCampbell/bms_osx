@@ -60,6 +60,10 @@ public:
 private:
 	void	RegisterSharedActivities( void );
 	char	m_iszDetailSpriteMaterial[MAX_DETAIL_SPRITE_MATERIAL_NAME_LENGTH];
+	char	m_iszUnderWaterParticle[MAX_DETAIL_SPRITE_MATERIAL_NAME_LENGTH];
+
+public:
+	const char *GetUnderWaterParticle() const { return m_iszUnderWaterParticle; }
 };
 
 inline float C_World::GetWaveHeight() const

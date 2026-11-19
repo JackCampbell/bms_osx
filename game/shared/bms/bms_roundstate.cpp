@@ -5,13 +5,18 @@
 //=============================================================================//
 
 #include "cbase.h"
+#ifndef CLIENT_DLL
 #include "bms_roundstate.h"
 #include "bm_mp_gamerules.h"
 #include "bms_mp_statistics.h"
-
+#endif
+#ifdef CLIENT_DLL
+#include "bms_roundstate.h"
+#include "bm_mp_gamerules.h"
+#endif
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
+#ifndef CLIENT_DLL
 
 extern ConVar mp_timelimit;
 
@@ -101,3 +106,33 @@ bool CBM_GameRulesStateRound::IsStateDone( void )
 
 	return BaseClass::IsStateDone();
 }
+#endif // !CLIENT_DLL
+
+#ifdef CLIENT_DLL
+static ConVar mp_round_intermission_time( "mp_round_intermission_time", "10", FCVAR_GAMEDLL|FCVAR_NOTIFY|FCVAR_REPLICATED, "Time to wait between round changes (in seconds)", true, 0.0f, false, 0.0f );
+
+bool CBM_GameRulesStateRound::HasPostStateIntermission( void ) const
+{
+	return GetNextState() == BM_MP_STATE_ROUND;
+}
+
+BEGIN_RECV_TABLE_NOBASE( CBM_GameRulesStateRound, DT_BM_GameRulesStateRound )
+	RecvPropFloat( RECVINFO( m_flStateDoneTime ) ),
+	RecvPropInt( RECVINFO( m_nNextState ) ),
+	RecvPropBool( RECVINFO( m_bIsInIntermission ) ),
+END_RECV_TABLE()
+
+bool CBM_GameRulesStateRound::IsStateDone( void )
+{
+	if ( HasPostStateIntermission() )
+	{
+		return IsInIntermission() && GetRemainingTime() <= 0.0f;
+	}
+
+	CBM_MP_GameRules *pRules = BlackMesaMPGameRules();
+	if ( pRules && !pRules->IsGameUnderTimeLimit() )
+		return false;
+
+	return BaseClass::IsStateDone();
+}
+#endif // CLIENT_DLL

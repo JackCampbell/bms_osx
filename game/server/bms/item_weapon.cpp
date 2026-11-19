@@ -60,10 +60,10 @@ public:
 
 	virtual bool OnTryPickUp( CBaseEntity *pOther )
 	{
-		if ( !pOther || !pOther->IsPlayer() )
+		CBasePlayer *pPlayer = ToBasePlayer( pOther );
+		if ( !pPlayer )
 			return false;
 
-		CBasePlayer *pPlayer = static_cast< CBasePlayer * >( pOther );
 		int iAmmoID = GetAmmoID();
 
 		const char *pszClassname = WeaponIDToClassname( GetWeaponID() );
@@ -147,7 +147,8 @@ void CWeaponPickup::SendItemEvent( CBaseEntity *pPlayer )
 	IGameEvent *event = gameeventmanager->CreateEvent( "item_pickup" );
 	if ( event )
 	{
-		event->SetInt( "userid", ( pPlayer && pPlayer->IsPlayer() ) ? engine->GetPlayerUserId( pPlayer->edict() ) : 0 );
+		CBasePlayer *pBasePlayer = ToBasePlayer( pPlayer );
+		event->SetInt( "userid", pBasePlayer ? pBasePlayer->GetUserID() : 0 );
 		event->SetInt( "itemid", GetItemID() );
 		event->SetInt( "ammoid", m_bGaveAmmo ? GetAmmoID() : -1 );
 		event->SetInt( "weaponid", m_bGaveAmmo ? -1 : GetWeaponID() );
@@ -220,9 +221,8 @@ public:
 		BaseClass::Spawn();
 
 		m_takedamage = DAMAGE_YES;
-		int iHealth = sk_item_weapon_snark_hive_health.GetInt();
-		m_iMaxHealth = iHealth;
-		m_iHealth = iHealth;
+		m_iMaxHealth = sk_item_weapon_snark_hive_health.GetInt();
+		m_iHealth = m_iMaxHealth;
 	}
 
 	virtual void Precache( void )
@@ -275,8 +275,11 @@ public:
 
 	virtual void DoRespawn( void )
 	{
+		m_takedamage = DAMAGE_YES;
+		m_iMaxHealth = sk_item_weapon_snark_hive_health.GetInt();
+		m_iHealth = m_iMaxHealth;
+
 		BaseClass::DoRespawn();
-		Spawn();
 	}
 
 	virtual int		GetItemID( void ) const;

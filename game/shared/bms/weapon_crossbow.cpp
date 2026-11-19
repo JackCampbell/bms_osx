@@ -13,8 +13,12 @@
 
 #ifdef CLIENT_DLL
 #include "c_bms_player.h"
+#include "bone_setup.h"
 #else
 #include "bms_player.h"
+#include "bms_basedetenator.h"
+#include "env_xbow_bolt_trail.h"
+#include "te_effect_dispatch.h"
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -24,8 +28,21 @@
 #define CWeapon_Crossbow C_Weapon_Crossbow
 #endif
 
+#ifndef CLIENT_DLL
+// bms_tracerbullet.cpp
+class CTracerBullet : public CBaseEntity
+{
+public:
+	void Start( const Vector &vecStart, const Vector &vecEnd, CBaseEntity *pOwner, float flSpeed, float flDamage );
+};
+#endif
+
+#ifndef CLIENT_DLL
 ConVar sk_crossbow_tracer_speed( "sk_crossbow_tracer_speed", "8000", 0 );
 ConVar sk_crossbow_tracer_enabled( "sk_crossbow_tracer_enabled", "1", 0, "Use the faster tracer bullet type in Single-player." );
+#else
+ConVar sk_weapon_crossbow_bolt_advance_speed( "sk_weapon_crossbow_bolt_advance_speed", "2", FCVAR_CHEAT );
+#endif
 
 class CWeapon_Crossbow : public CBlackMesaBaseWeaponIronSights
 {
@@ -37,15 +54,22 @@ public:
 
 	CWeapon_Crossbow();
 
-	virtual void	UpdateOnRemove( void );
 #ifndef CLIENT_DLL
+	virtual void	UpdateOnRemove( void );
 	virtual void	OnRestore( void );
+#else
+	virtual void	OnDataChanged( DataUpdateType_t updateType );
+	virtual void	ClientThink( void );
+	virtual bool	OnFireEvent( C_BaseViewModel *pViewModel, const Vector &origin, const QAngle &angles, int event, const char *options );
+	virtual bool	ShouldDrawCrosshair( void );
 #endif
 	virtual void	Precache( void );
 	virtual int		GetWeaponID( void ) const;
+#ifndef CLIENT_DLL
 	virtual bool	Deploy( void );
 	virtual bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL );
 	virtual void	ItemPostFrame( void );
+#endif
 	virtual void	WeaponIdle( void );
 	virtual bool	Reload( void );
 	virtual Activity GetReloadActivity( void );
@@ -60,18 +84,34 @@ public:
 	virtual bool	ShouldPlaySprintAnim( void ) const;
 	virtual Activity GetIdleActivity( void ) const;
 	virtual Activity GetISToggleActivity( void ) const;
+#ifndef CLIENT_DLL
 	virtual bool	IronSightsEnabled( void ) const;
+#endif
 	virtual bool	SkipAnimations( void ) const;
 
 	virtual bool	FireBolt( bool bHitscan );
 	virtual bool	FireHitscanBolt( void );
 	virtual bool	IsOwnerInIronsightsClassic( void ) const;
 	virtual Activity GetCrossbowRearmActivity( void ) const;
+#ifdef CLIENT_DLL
+	virtual void	UpdateBoltAdvance( void );
+#endif
 
-	void			CheckRearmActivityState( void );
+	void			CheckRearmActivityState( void );	inline void CheckRearmActivityStateInline( void );
 	void			DartLiveUpdate( void );
+#ifdef CLIENT_DLL
+	void			UpdateBoltAdvancePoseParam( void );
+	void			UpdateBoltAdvanceTarget( void );
+#endif
 
 private:
+#ifdef CLIENT_DLL
+	float			m_flBoltAdvanceTarget;
+	bool			m_bBoltAdvancing;
+	float			m_flLastAttackTime;
+	float			m_flBoltAdvanceCurrent;
+	bool			m_bBoltAdvanceSnap;
+#endif
 	CNetworkVar( int, m_nBoltAdvancePoseParam );
 	CNetworkVar( int, m_nDartLiveBodyGroup );
 	CNetworkVar( bool, m_bNeedsToRearm );
@@ -115,6 +155,12 @@ acttable_t	CWeapon_Crossbow::m_acttable[] =
 
 IMPLEMENT_ACTTABLE( CWeapon_Crossbow );
 
+BEGIN_PREDICTION_DATA( CWeapon_Crossbow )
+#ifdef CLIENT_DLL
+	DEFINE_PRED_FIELD( m_flLastAttackTime, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+#endif
+END_PREDICTION_DATA()
+
 IMPLEMENT_NETWORKCLASS_ALIASED( Weapon_Crossbow, DT_Weapon_Crossbow )
 
 BEGIN_NETWORK_TABLE( CWeapon_Crossbow, DT_Weapon_Crossbow )
@@ -129,9 +175,6 @@ BEGIN_NETWORK_TABLE( CWeapon_Crossbow, DT_Weapon_Crossbow )
 #endif
 END_NETWORK_TABLE()
 
-BEGIN_PREDICTION_DATA( CWeapon_Crossbow )
-END_PREDICTION_DATA()
-
 LINK_ENTITY_TO_CLASS( weapon_crossbow, CWeapon_Crossbow );
 
 bool CWeapon_Crossbow::IsOwnerInIronsightsClassic( void ) const
@@ -140,8 +183,24 @@ bool CWeapon_Crossbow::IsOwnerInIronsightsClassic( void ) const
 	if ( !pPlayer )
 		return false;
 
+#ifdef CLIENT_DLL
+	return pPlayer->m_bIronSightsClassicZoom || g_pGameRules->IsMultiplayer();
+#else
 	return pPlayer->m_bIronSightsClassicZoom;
+#endif
 }
+
+#ifdef CLIENT_DLL
+bool CWeapon_Crossbow::ShouldDrawCrosshair( void )
+{
+	C_BlackMesaPlayer *pPlayer = ToBlackMesaPlayer( ToBasePlayer( GetOwner() ) );
+	bool bClassic = pPlayer && ( pPlayer->m_bIronSightsClassicZoom || g_pGameRules->IsMultiplayer() );
+	if ( bClassic && InIronsights() )
+		return true;
+
+	return !InIronsights();
+}
+#endif
 
 Activity CWeapon_Crossbow::GetSecondaryAttackActivity( void )
 {
@@ -158,7 +217,9 @@ Activity CWeapon_Crossbow::GetHolsterActivity( void ) const
 
 void CWeapon_Crossbow::Precache( void )
 {
+#ifndef CLIENT_DLL
 	UTIL_PrecacheOther( DetenatorIDToClassname( DETENATOR_BOLT ) );
+#endif
 	PrecacheScriptSound( "weapon_crossbow.SingleScoped" );
 
 	BaseClass::Precache();
@@ -172,6 +233,7 @@ bool CWeapon_Crossbow::ShouldPlaySprintAnim( void ) const
 	return BaseClass::ShouldPlaySprintAnim();
 }
 
+#ifndef CLIENT_DLL
 bool CWeapon_Crossbow::IronSightsEnabled( void ) const
 {
 	if ( !g_pGameRules->IsMultiplayer() )
@@ -183,14 +245,12 @@ bool CWeapon_Crossbow::IronSightsEnabled( void ) const
 	return BaseClass::IronSightsEnabled();
 }
 
-#ifndef CLIENT_DLL
 void CWeapon_Crossbow::OnRestore( void )
 {
 	BaseClass::OnRestore();
 
 	m_bFiresUnderwater = true;
 }
-#endif
 
 void CWeapon_Crossbow::UpdateOnRemove( void )
 {
@@ -201,12 +261,17 @@ bool CWeapon_Crossbow::Holster( CBaseCombatWeapon *pSwitchingTo )
 {
 	return BaseClass::Holster( pSwitchingTo );
 }
+#endif
 
 Activity CWeapon_Crossbow::GetPrimaryAttackActivity( void )
 {
 	if ( g_pGameRules->IsMultiplayer() )
 	{
+#ifdef CLIENT_DLL
+		if ( InIronsights() && !( GetBlackMesaPlayer()->m_bIronSightsClassicZoom || g_pGameRules->IsMultiplayer() ) )
+#else
 		if ( InIronsights() && !GetBlackMesaPlayer()->m_bIronSightsClassicZoom )
+#endif
 			return m_iClip1 > 0 ? ACT_VM_PRIMARYATTACK_IS_MP : ACT_VM_PRIMARYATTACK_LASTROUND_IS_MP;
 
 		return m_iClip1 > 0 ? ACT_VM_PRIMARYATTACK_MP : ACT_VM_PRIMARYATTACK_LASTROUND;
@@ -223,8 +288,13 @@ Activity CWeapon_Crossbow::GetCrossbowRearmActivity( void ) const
 	if ( g_pGameRules->IsMultiplayer() || m_iClip1 <= 0 )
 		return ACT_VM_IDLE;
 
+#ifdef CLIENT_DLL
+	if ( InIronsights() && !( GetBlackMesaPlayer()->m_bIronSightsClassicZoom || g_pGameRules->IsMultiplayer() ) )
+		return ACT_CROSSBOW_BOLT_BACK_UNLOADED;
+#else
 	if ( InIronsights() )
 		return GetBlackMesaPlayer()->m_bIronSightsClassicZoom ? ACT_CROSSBOW_BOLT_BACK : ACT_CROSSBOW_BOLT_BACK_UNLOADED;
+#endif
 
 	return ACT_CROSSBOW_BOLT_BACK;
 }
@@ -297,18 +367,113 @@ void CWeapon_Crossbow::OnSprintLeaved( void )
 bool CWeapon_Crossbow::Reload( void )
 {
 	bool bRet = BaseClass::Reload();
+#ifndef CLIENT_DLL
 	if ( bRet )
 	{
 		m_bNeedsToRearm = false;
 	}
+#endif
 
 	return bRet;
 }
 
+#ifdef CLIENT_DLL
+bool CWeapon_Crossbow::OnFireEvent( C_BaseViewModel *pViewModel, const Vector &origin, const QAngle &angles, int event, const char *options )
+{
+	if ( event == 50 )
+	{
+		m_bBoltAdvancing = true;
+		return true;
+	}
+
+	return BaseClass::OnFireEvent( pViewModel, origin, angles, event, options );
+}
+
+void CWeapon_Crossbow::OnDataChanged( DataUpdateType_t updateType )
+{
+	BaseClass::OnDataChanged( updateType );
+
+	if ( updateType == DATA_UPDATE_CREATED )
+	{
+		SetNextClientThink( CLIENT_THINK_ALWAYS );
+	}
+}
+
+void CWeapon_Crossbow::ClientThink( void )
+{
+	if ( IsCarriedByLocalPlayer() && !IsActiveByLocalPlayer() )
+		return;
+
+	UpdateBoltAdvanceTarget();
+	if ( m_iClip1 > 0 )
+	{
+		m_bBoltAdvancing = m_flBoltAdvanceTarget != m_flBoltAdvanceCurrent;
+	}
+
+	if ( ShouldMuzzleFlash() )
+	{
+		m_flLastAttackTime = gpGlobals->curtime;
+		m_bBoltAdvancing = true;
+		DisableMuzzleFlash();
+	}
+
+	UpdateBoltAdvance();
+
+	BaseClass::ClientThink();
+}
+#endif
+
 bool CWeapon_Crossbow::FireBolt( bool bHitscan )
 {
-	// TODO: retail 1484 bytes
-	return false;
+	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+	if ( !pPlayer )
+		return false;
+
+	if ( m_iClip1 <= 0 )
+		return false;
+
+	bool bFired = false;
+
+	Vector vecSrc = pPlayer->Weapon_ShootPosition();
+	QAngle angAiming;
+	pPlayer->GetAimAngles( angAiming );
+
+	Vector vecForward;
+	AngleVectors( angAiming, &vecForward );
+
+#ifdef CLIENT_DLL
+	bFired = true;
+#else
+	ConVarRef sk_detenator_bolt_airspeed( "sk_detenator_bolt_airspeed" );
+	float flSpeed = sk_detenator_bolt_airspeed.IsValid() ? sk_detenator_bolt_airspeed.GetFloat() : 50.0f;
+
+	CTraceFilterSkipTwoEntities filter( pPlayer, this, COLLISION_GROUP_NONE );
+	trace_t tr;
+	UTIL_TraceLine( vecSrc, vecSrc + vecForward * MAX_TRACE_LENGTH, MASK_SHOT & ~CONTENTS_WINDOW, &filter, &tr );
+
+	if ( !g_pGameRules->IsMultiplayer() && sk_crossbow_tracer_enabled.GetBool() )
+	{
+		CTracerBullet *pTracer = (CTracerBullet *)CBaseEntity::Create( "tracerbullet", vecSrc, angAiming, NULL );
+		ConVarRef sk_detenator_bolt_plr_dmg( "sk_detenator_bolt_plr_dmg" );
+		pTracer->Start( vecSrc, tr.endpos, pPlayer, sk_crossbow_tracer_speed.GetFloat(), sk_detenator_bolt_plr_dmg.GetFloat() );
+		bFired = pTracer != NULL;
+	}
+	else
+	{
+		CBlackMesaBaseDetonator *pBolt = CBlackMesaBaseDetonator::Create( DETENATOR_BOLT, tr.endpos, flSpeed, pPlayer, NULL );
+		if ( pBolt && g_pGameRules->IsMultiplayer() )
+		{
+			variant_t emptyVariant;
+			pBolt->AcceptInput( "SetToExplode", this, this, emptyVariant, 0 );
+		}
+		bFired = pBolt != NULL;
+	}
+#endif
+
+	int iClip = m_iClip1 - 1;
+	m_iClip1.GetForModify() = iClip;
+
+	return bFired;
 }
 
 void CWeapon_Crossbow::PrimaryAttack( void )
@@ -335,17 +500,19 @@ void CWeapon_Crossbow::PrimaryAttack( void )
 	WeaponSound_t sound = m_iClip1 > 0 ? SINGLE : SPECIAL1;
 	Activity activity = GetPrimaryAttackActivity();
 
+#ifndef CLIENT_DLL
 	if ( !g_pGameRules->IsMultiplayer() )
 	{
 		m_bNeedsToRearm = m_iClip1 > 0;
 	}
+#endif
 
 	if ( bFired )
 	{
 		WeaponSound( sound, 0.0f );
 		SendWeaponAnim( activity );
 
-		float flNextAttack = gpGlobals->curtime + MAX( GetFireRate( mode ), SequenceDuration() );
+		float flNextAttack = MAX( GetFireRate( mode ), SequenceDuration() ) + gpGlobals->curtime;
 		if ( mode == WEAPON_ATTACK_PRIMARY )
 		{
 			SetNextPrimaryAttack( flNextAttack, false );
@@ -360,14 +527,17 @@ void CWeapon_Crossbow::PrimaryAttack( void )
 		DoMuzzleFlash();
 	}
 
-	if ( g_pGameRules->IsMultiplayer() && InIronsights() && Clip1() <= 0 )
+	if ( g_pGameRules->IsMultiplayer() && InIronsights() && Clip1() > 0 )
 	{
 		ToggleIronSights();
 	}
 
+#ifndef CLIENT_DLL
 	pPlayer->OnMyWeaponFired( this );
+#endif
 }
 
+#ifndef CLIENT_DLL
 bool CWeapon_Crossbow::Deploy( void )
 {
 	bool bRet = BaseClass::Deploy();
@@ -387,13 +557,14 @@ bool CWeapon_Crossbow::Deploy( void )
 
 	return bRet;
 }
+#endif
 
 void CWeapon_Crossbow::WeaponIdle( void )
 {
 	if ( !HasWeaponIdleTimeElapsed() )
 		return;
 
-	CheckRearmActivityState();
+	CheckRearmActivityStateInline();
 
 	if ( IsLowered() )
 	{
@@ -424,6 +595,17 @@ void CWeapon_Crossbow::WeaponIdle( void )
 	}
 }
 
+#ifdef CLIENT_DLL
+void CWeapon_Crossbow::UpdateBoltAdvance( void )
+{
+	if ( m_bBoltAdvancing && m_nBoltAdvancePoseParam >= 0 )
+	{
+		UpdateBoltAdvancePoseParam();
+	}
+}
+#endif
+
+#ifndef CLIENT_DLL
 void CWeapon_Crossbow::ItemPostFrame( void )
 {
 	if ( !g_pGameRules->IsMultiplayer() )
@@ -446,7 +628,7 @@ void CWeapon_Crossbow::ItemPostFrame( void )
 
 	if ( ( pPlayer->m_nButtons & IN_ATTACK2 ) && m_bNeedsToRearm )
 	{
-		CheckRearmActivityState();
+		CheckRearmActivityStateInline();
 
 		if ( m_bNeedsToRearm )
 		{
@@ -463,6 +645,7 @@ void CWeapon_Crossbow::ItemPostFrame( void )
 		}
 	}
 }
+#endif
 
 CWeapon_Crossbow::CWeapon_Crossbow()
 {
@@ -471,6 +654,28 @@ CWeapon_Crossbow::CWeapon_Crossbow()
 	m_bFiresUnderwater = true;
 	m_bAltFiresUnderwater = true;
 	m_bNeedsToRearm = false;
+#ifdef CLIENT_DLL
+	m_flLastAttackTime = FLT_MAX;
+	m_flBoltAdvanceCurrent = FLT_MAX;
+	m_flBoltAdvanceTarget = 0.0f;
+	m_bBoltAdvancing = false;
+	m_bBoltAdvanceSnap = false;
+#endif
+}
+
+inline void CWeapon_Crossbow::CheckRearmActivityStateInline( void )
+{
+	if ( !m_bNeedsToRearm )
+		return;
+
+	CBlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
+	if ( !pViewModel )
+		return;
+
+	if ( pViewModel->GetSequenceActivity( pViewModel->GetSequence() ) == GetCrossbowRearmActivity() && pViewModel->IsSequenceFinished() )
+	{
+		m_bNeedsToRearm = false;
+	}
 }
 
 void CWeapon_Crossbow::CheckRearmActivityState( void )
@@ -492,10 +697,100 @@ void CWeapon_Crossbow::DartLiveUpdate( void )
 {
 }
 
+#ifdef CLIENT_DLL
+void CWeapon_Crossbow::UpdateBoltAdvancePoseParam( void )
+{
+	C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
+	if ( !pViewModel )
+		return;
+
+	float flCurrent = Studio_GetPoseParameter( pViewModel->GetModelPtr(), m_nBoltAdvancePoseParam, pViewModel->GetPoseParameter( m_nBoltAdvancePoseParam ) );
+	if ( !m_bBoltAdvanceSnap )
+	{
+		if ( fabs( flCurrent - m_flBoltAdvanceTarget ) > 1.0f )
+		{
+			m_bBoltAdvanceSnap = true;
+		}
+		else
+		{
+			float flValue = Approach( m_flBoltAdvanceTarget, flCurrent, sk_weapon_crossbow_bolt_advance_speed.GetFloat() * gpGlobals->frametime );
+			m_flBoltAdvanceCurrent = pViewModel->SetPoseParameter( pViewModel->GetModelPtr(), m_nBoltAdvancePoseParam, flValue );
+			if ( m_flBoltAdvanceCurrent >= m_flBoltAdvanceTarget )
+			{
+				m_bBoltAdvancing = false;
+			}
+			return;
+		}
+	}
+
+	pViewModel->SetPoseParameter( pViewModel->GetModelPtr(), m_nBoltAdvancePoseParam, m_flBoltAdvanceTarget );
+	m_bBoltAdvanceSnap = false;
+	m_bBoltAdvancing = false;
+}
+
+void CWeapon_Crossbow::UpdateBoltAdvanceTarget( void )
+{
+	m_flBoltAdvanceTarget = GetWpnData().m_nClipSize - m_iClip1;
+}
+#endif
+
 bool CWeapon_Crossbow::FireHitscanBolt( void )
 {
-	// TODO: retail 1513 bytes
-	return false;
+	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+	if ( !pPlayer )
+		return false;
+
+	if ( m_iClip1 <= 0 )
+		return false;
+
+	Vector vecSrc = pPlayer->Weapon_ShootPosition();
+	QAngle angAiming;
+	pPlayer->GetAimAngles( angAiming );
+
+	Vector vecForward;
+	AngleVectors( angAiming, &vecForward );
+
+#ifdef CLIENT_DLL
+	EmitSound( "weapon_crossbow.SingleScoped" );
+#else
+	FireBullet( WEAPON_ATTACK_SECONDARY );
+
+	trace_t tr;
+	CTraceFilterSimple filter( GetOwner(), COLLISION_GROUP_NONE );
+	UTIL_TraceLine( vecSrc, vecSrc + vecForward * 8192.0f, MASK_SHOT, &filter, &tr );
+
+	if ( !( tr.surface.flags & SURF_SKY ) && tr.DidHit() )
+	{
+		UTIL_ImpactTrace( &tr, 0, DMG_BULLET );
+
+		CRecipientFilter filter;
+		filter.MakeReliable();
+		filter.AddAllPlayers();
+		filter.SetIgnorePredictionCull( true );
+
+		if ( tr.DidHitWorld() )
+		{
+			CEffectData data;
+			data.m_vOrigin = tr.endpos;
+			data.m_vNormal = vecForward;
+			te->DispatchEffect( filter, 0.0, tr.endpos, "BoltStaticImpact", data );
+		}
+
+		EmitSound( filter, entindex(), "weapon_crossbow.SingleScoped", &tr.endpos );
+
+		Vector vecDir = -vecForward;
+		te->Sparks( filter, 0.0, &tr.endpos, 1, 16, &vecDir );
+	}
+
+	CEnvCrossbowTracerEffect *pTracer = CREATE_ENTITY( CEnvCrossbowTracerEffect, "blackmesa_crossbow_tracer" );
+	if ( pTracer )
+	{
+		DispatchSpawn( pTracer );
+		pTracer->InitTracer( vecSrc, tr.endpos );
+	}
+#endif
+
+	return true;
 }
 
 bool CWeapon_Crossbow::SkipAnimations( void ) const

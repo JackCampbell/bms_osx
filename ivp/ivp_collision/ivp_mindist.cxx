@@ -1257,6 +1257,13 @@ void IVP_Mindist::create_cp_in_advance_pretension(IVP_Real_Object *robject,float
 			s2=new_cp->tmp_contact_info->span_friction_v[1].dot_product(&world_friction_vec);
 			new_cp->span_friction_s[0]= s1;
 			new_cp->span_friction_s[1]= s2;
+
+			IVP_Real_Object *pivp = get_sorted_synapse(1)->l_obj;
+			IVP_ASSERT(pivp != robject );
+		    if (pivp->get_movement_state()==IVP_MT_NOT_SIM)
+			{
+				pivp->ensure_in_simulation_now();
+			}
 	    }
 
         robject->environment->sim_unit_mem->end_memory_transaction();

@@ -373,6 +373,22 @@ void CShaderDeviceMgrDx8::CheckBorderColorSupport( HardwareCaps_t *pCaps, int nA
 //--------------------------------------------------------------------------------
 void CShaderDeviceMgrDx8::CheckVendorDependentShadowMappingSupport( HardwareCaps_t *pCaps, int nAdapter )
 {
+	pCaps->m_bSupportsCascadedShadowMapping = false;
+	pCaps->m_HighPrecisionShadowDepthTextureFormat = IMAGE_FORMAT_UNKNOWN;
+	pCaps->m_TexFmt_CSM_Depth_Low = IMAGE_FORMAT_UNKNOWN;
+	pCaps->m_TexFmt_CSM_Depth_High = IMAGE_FORMAT_UNKNOWN;
+	pCaps->m_TexFmt_DefShadow_Depth_Low = IMAGE_FORMAT_UNKNOWN;
+	pCaps->m_TexFmt_DefShadow_Depth_High = IMAGE_FORMAT_UNKNOWN;
+	pCaps->m_TexFmt_DepthRT_32 = IMAGE_FORMAT_UNKNOWN;
+	pCaps->m_TexFmt_DepthRT_16 = IMAGE_FORMAT_UNKNOWN;
+	pCaps->m_TexFmt_Gb_Normal_32 = IMAGE_FORMAT_UNKNOWN;
+	pCaps->m_TexFmt_Gb_Normal_64 = IMAGE_FORMAT_UNKNOWN;
+	pCaps->m_TexFmt_Gb_Warp_RGB = IMAGE_FORMAT_UNKNOWN;
+	pCaps->m_TexFmt_Gb_Warp_ARGB = IMAGE_FORMAT_UNKNOWN;
+	pCaps->m_TexFmt_Gb_Diff_RGB8 = IMAGE_FORMAT_UNKNOWN;
+	pCaps->m_TexFmt_Gb_Diff_ARGB10 = IMAGE_FORMAT_UNKNOWN;
+	pCaps->m_TexFmt_Gb_Diff_ARGB16 = IMAGE_FORMAT_UNKNOWN;
+
 	// Set a default null texture format...may be overridden below by IHV-specific surface type
 	pCaps->m_NullTextureFormat = IMAGE_FORMAT_ARGB8888;
 	if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_RENDERTARGET, D3DRTYPE_TEXTURE, D3DFMT_R5G6B5 ) == S_OK )
@@ -386,20 +402,94 @@ void CShaderDeviceMgrDx8::CheckVendorDependentShadowMappingSupport( HardwareCaps
 	pCaps->m_bSupportsFetch4 = false;
 	return;
 #elif defined ( DX_TO_GL_ABSTRACTION )
+	pCaps->m_bSupportsCascadedShadowMapping = true;
 	// We may want to only do this on the higher-end Mac SKUs, since it's not free...
-	pCaps->m_ShadowDepthTextureFormat = IMAGE_FORMAT_NV_DST16; // This format shunts us down the right shader combo path
-
 	pCaps->m_bSupportsShadowDepthTextures = true;
-
 	pCaps->m_bSupportsFetch4 = false;
-	return;
+	pCaps->m_HighPrecisionShadowDepthTextureFormat = IMAGE_FORMAT_D16_SHADOW;
+	pCaps->m_ShadowDepthTextureFormat = IMAGE_FORMAT_NV_DST16; // This format shunts us down the right shader combo path
 #endif
+
+	// Cascaded and deferred shadow depth formats
+	if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_TEXTURE, D3DFMT_D16 ) == S_OK )
+	{
+		pCaps->m_TexFmt_CSM_Depth_Low = IMAGE_FORMAT_D16_SHADOW;
+		pCaps->m_TexFmt_DefShadow_Depth_Low = IMAGE_FORMAT_D16_SHADOW;
+	}
+
+	if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_TEXTURE, D3DFMT_D32 ) == S_OK )
+	{
+		pCaps->m_TexFmt_CSM_Depth_High = IMAGE_FORMAT_D32_SHADOW;
+		pCaps->m_TexFmt_DefShadow_Depth_High = IMAGE_FORMAT_D32_SHADOW;
+	}
+	else if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_TEXTURE, D3DFMT_D24X8 ) == S_OK )
+	{
+		pCaps->m_TexFmt_CSM_Depth_High = IMAGE_FORMAT_D24X8_SHADOW;
+		pCaps->m_TexFmt_DefShadow_Depth_High = IMAGE_FORMAT_D24X8_SHADOW;
+	}
+	else
+	{
+		pCaps->m_TexFmt_CSM_Depth_High = pCaps->m_TexFmt_CSM_Depth_Low;
+		pCaps->m_TexFmt_DefShadow_Depth_High = pCaps->m_TexFmt_DefShadow_Depth_Low;
+	}
+
+	// G-buffer render target formats
+	if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_RENDERTARGET, D3DRTYPE_TEXTURE, D3DFMT_R16F ) == S_OK )
+	{
+		pCaps->m_TexFmt_DepthRT_16 = IMAGE_FORMAT_R16F;
+	}
+
+	if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_RENDERTARGET, D3DRTYPE_TEXTURE, D3DFMT_R32F ) == S_OK )
+	{
+		pCaps->m_TexFmt_DepthRT_32 = IMAGE_FORMAT_R32F;
+	}
+	else
+	{
+		pCaps->m_TexFmt_DepthRT_32 = IMAGE_FORMAT_R16F;
+	}
+
+	pCaps->m_TexFmt_Gb_Diff_RGB8 = IMAGE_FORMAT_RGB888;
+	if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_RENDERTARGET, D3DRTYPE_TEXTURE, D3DFMT_A2R10G10B10 ) == S_OK )
+	{
+		pCaps->m_TexFmt_Gb_Diff_ARGB10 = IMAGE_FORMAT_A2R10G10B10;
+	}
+	else if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_RENDERTARGET, D3DRTYPE_TEXTURE, D3DFMT_A2B10G10R10 ) == S_OK )
+	{
+		pCaps->m_TexFmt_Gb_Diff_ARGB10 = IMAGE_FORMAT_A2B10G10R10;
+	}
+	else
+	{
+		pCaps->m_TexFmt_Gb_Diff_ARGB10 = pCaps->m_TexFmt_Gb_Diff_RGB8;
+	}
+
+	if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_RENDERTARGET, D3DRTYPE_TEXTURE, D3DFMT_A16B16G16R16F ) == S_OK )
+	{
+		pCaps->m_TexFmt_Gb_Diff_ARGB16 = IMAGE_FORMAT_RGBA16161616F;
+	}
+	else
+	{
+		pCaps->m_TexFmt_Gb_Diff_ARGB16 = pCaps->m_TexFmt_Gb_Diff_ARGB10;
+	}
+
+	if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_RENDERTARGET, D3DRTYPE_TEXTURE, D3DFMT_G16R16F ) == S_OK )
+	{
+		pCaps->m_TexFmt_Gb_Normal_32 = IMAGE_FORMAT_G16R16F;
+	}
+	else
+	{
+		pCaps->m_TexFmt_Gb_Normal_32 = pCaps->m_TexFmt_Gb_Diff_ARGB10;
+	}
+
+	if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_RENDERTARGET, D3DRTYPE_TEXTURE, D3DFMT_A16B16G16R16F ) == S_OK )
+	{
+		pCaps->m_TexFmt_Gb_Normal_64 = IMAGE_FORMAT_RGBA16161616F;
+	}
+
+	pCaps->m_TexFmt_Gb_Warp_RGB = IMAGE_FORMAT_RGB888;
+	pCaps->m_TexFmt_Gb_Warp_ARGB = IMAGE_FORMAT_RGBA8888;
 
 	if ( IsPC() || !IsX360() )
 	{
-		bool bToolsMode = IsWindows() && ( CommandLine()->CheckParm( "-tools" ) != NULL );
-		bool bFound16Bit = false;
-
 		if ( ( pCaps->m_VendorID == VENDORID_NVIDIA ) && ( pCaps->m_SupportsShaderModel_3_0  ) )	// ps_3_0 parts from nVidia
 		{
 			// First, test for null texture support
@@ -408,31 +498,26 @@ void CShaderDeviceMgrDx8::CheckVendorDependentShadowMappingSupport( HardwareCaps
 				pCaps->m_NullTextureFormat = IMAGE_FORMAT_NV_NULL;
 			}
 
-			//
-			// NVIDIA has two no-PCF formats (these are not filtering modes, but surface formats
-			//   NVFMT_RAWZ is supported by NV4x (not supported here yet...requires a dp3 to reconstruct in shader code, which doesn't seem to work)
-			//   NVFMT_INTZ is supported on newer chips as of G8x (just read like ATI non-fetch4 mode)
-			//
-/*
-			if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_RENDERTARGET, D3DRTYPE_TEXTURE, NVFMT_INTZ ) == S_OK )
-			{
-				pCaps->m_ShadowDepthTextureFormat = IMAGE_FORMAT_NV_INTZ;
-				pCaps->m_bSupportsFetch4 = false;
-				pCaps->m_bSupportsShadowDepthTextures = true;
-				return;
-			}
-*/
+			bool bFound16Bit = false;
 			if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_TEXTURE, D3DFMT_D16 ) == S_OK )
 			{
-				pCaps->m_ShadowDepthTextureFormat = IMAGE_FORMAT_NV_DST16;
 				pCaps->m_bSupportsFetch4 = false;
 				pCaps->m_bSupportsShadowDepthTextures = true;
+				pCaps->m_ShadowDepthTextureFormat = IMAGE_FORMAT_NV_DST16;
 				bFound16Bit = true;
-
-				if ( !bToolsMode )	// Tools will continue on and try for 24 bit...
-					return;
 			}
-			
+
+			bool bSupportsR32F = m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_RENDERTARGET, D3DRTYPE_TEXTURE, D3DFMT_R32F ) == S_OK;
+			if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_TEXTURE, D3DFMT_D24X8 ) == S_OK )
+			{
+				if ( bSupportsR32F && bFound16Bit )
+				{
+					pCaps->m_bSupportsCascadedShadowMapping = true;
+					pCaps->m_HighPrecisionShadowDepthTextureFormat = IMAGE_FORMAT_D16_SHADOW;
+				}
+				return;
+			}
+
 			if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_TEXTURE, D3DFMT_D24S8 ) == S_OK )
 			{
 				pCaps->m_ShadowDepthTextureFormat = IMAGE_FORMAT_NV_DST24;
@@ -453,16 +538,26 @@ void CShaderDeviceMgrDx8::CheckVendorDependentShadowMappingSupport( HardwareCaps
 				pCaps->m_bSupportsFetch4 = true;
 			}
 
+			bool bFound16Bit = false;
 			if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_TEXTURE, ATIFMT_D16 ) == S_OK )	// Prefer 16-bit
 			{
-				pCaps->m_ShadowDepthTextureFormat = IMAGE_FORMAT_ATI_DST16;
 				pCaps->m_bSupportsShadowDepthTextures = true;
+				pCaps->m_ShadowDepthTextureFormat = IMAGE_FORMAT_ATI_DST16;
 				bFound16Bit = true;
-
-				if ( !bToolsMode )	// Tools will continue on and try for 24 bit...
-					return;
 			}
-			
+
+			bool bSupportsD16 = m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_RENDERTARGET, D3DRTYPE_TEXTURE, D3DFMT_D16 ) == S_OK;
+			bool bSupportsR32F = m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_RENDERTARGET, D3DRTYPE_TEXTURE, D3DFMT_R32F ) == S_OK;
+			if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_TEXTURE, D3DFMT_D24X8 ) == S_OK )
+			{
+				if ( bSupportsR32F && bSupportsD16 && pCaps->m_SupportsShaderModel_3_0 )
+				{
+					pCaps->m_bSupportsCascadedShadowMapping = true;
+					pCaps->m_HighPrecisionShadowDepthTextureFormat = IMAGE_FORMAT_D16_SHADOW;
+				}
+				return;
+			}
+
 			if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_TEXTURE, ATIFMT_D24S8 ) == S_OK )
 			{
 				pCaps->m_ShadowDepthTextureFormat = IMAGE_FORMAT_ATI_DST24;
@@ -473,12 +568,47 @@ void CShaderDeviceMgrDx8::CheckVendorDependentShadowMappingSupport( HardwareCaps
 			if ( bFound16Bit )		// Found 16 bit but not 24
 				return;
 		}
+		else if ( pCaps->m_SupportsShaderModel_3_0 )
+		{
+			bool bFound16Bit = false;
+			if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_TEXTURE, D3DFMT_D16 ) == S_OK )
+			{
+				pCaps->m_bSupportsFetch4 = false;
+				pCaps->m_bSupportsShadowDepthTextures = true;
+				pCaps->m_ShadowDepthTextureFormat = IMAGE_FORMAT_D16;
+				bFound16Bit = true;
+			}
+
+			bool bSupportsR32F = m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_RENDERTARGET, D3DRTYPE_TEXTURE, D3DFMT_R32F ) == S_OK;
+			if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_TEXTURE, D3DFMT_D24X8 ) == S_OK )
+			{
+				if ( bSupportsR32F && bFound16Bit )
+				{
+					pCaps->m_bSupportsCascadedShadowMapping = true;
+					pCaps->m_HighPrecisionShadowDepthTextureFormat = IMAGE_FORMAT_D24X8_SHADOW;
+				}
+				return;
+			}
+
+			if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_TEXTURE, D3DFMT_D24S8 ) == S_OK )
+			{
+				pCaps->m_ShadowDepthTextureFormat = IMAGE_FORMAT_D24S8_SHADOW;
+				pCaps->m_bSupportsFetch4 = false;
+				pCaps->m_bSupportsShadowDepthTextures = true;
+				return;
+			}
+
+			if ( bFound16Bit )		// Found 16 bit but not 24
+				return;
+		}
 	}
 
 	// Other vendor or old hardware
-	pCaps->m_ShadowDepthTextureFormat = IMAGE_FORMAT_UNKNOWN;
 	pCaps->m_bSupportsShadowDepthTextures = false;
 	pCaps->m_bSupportsFetch4 = false;
+	pCaps->m_bSupportsCascadedShadowMapping = false;
+	pCaps->m_ShadowDepthTextureFormat = IMAGE_FORMAT_UNKNOWN;
+	pCaps->m_HighPrecisionShadowDepthTextureFormat = IMAGE_FORMAT_UNKNOWN;
 }
 
 
@@ -559,7 +689,6 @@ void CShaderDeviceMgrDx8::CheckVendorDependentAlphaToCoverage( HardwareCaps_t *p
 	}
 }
 
-ConVar mat_hdr_level( "mat_hdr_level", "2", FCVAR_ARCHIVE );
 ConVar mat_slopescaledepthbias_shadowmap( "mat_slopescaledepthbias_shadowmap", "16", FCVAR_CHEAT );
 #ifdef DX_TO_GL_ABSTRACTION
 ConVar mat_depthbias_shadowmap(	"mat_depthbias_shadowmap", "20", FCVAR_CHEAT | FCVAR_DEVELOPMENTONLY );
@@ -663,18 +792,6 @@ bool CShaderDeviceMgrDx8::ComputeCapsFromD3D( HardwareCaps_t *pCaps, int nAdapte
 	pCaps->m_SupportsShaderModel_3_0 = ( caps.PixelShaderVersion & 0xffff ) >= 0x0300;
 	pCaps->m_SupportsMipmappedCubemaps = ( caps.TextureCaps & D3DPTEXTURECAPS_MIPCUBEMAP ) ? true : false;
 #endif
-
-	// Slam this off for OpenGL
-	if ( IsOpenGL() )
-	{
-		pCaps->m_SupportsShaderModel_3_0 = false;
-	}
-
-	// Slam 3.0 shaders off for Intel
-	if ( pCaps->m_VendorID == VENDORID_INTEL )
-	{
-		pCaps->m_SupportsShaderModel_3_0 = false;
-	}
 
 	pCaps->m_MaxVertexShader30InstructionSlots = 0;
 	pCaps->m_MaxPixelShader30InstructionSlots  = 0;
@@ -797,7 +914,11 @@ bool CShaderDeviceMgrDx8::ComputeCapsFromD3D( HardwareCaps_t *pCaps, int nAdapte
 
 	if ( pCaps->m_SupportsPixelShaders )
 	{
-		if ( pCaps->m_SupportsPixelShaders_2_0 )
+		if ( pCaps->m_SupportsShaderModel_3_0 )
+		{
+			pCaps->m_NumPixelShaderConstants = 224;
+		}
+		else if ( pCaps->m_SupportsPixelShaders_2_0 )
 		{
 			pCaps->m_NumPixelShaderConstants = 32;
 		}
@@ -965,87 +1086,20 @@ bool CShaderDeviceMgrDx8::ComputeCapsFromD3D( HardwareCaps_t *pCaps, int nAdapte
 	pCaps->m_bDX10Card = false;
 	pCaps->m_bDX10Blending = false;
 
-	if ( IsOpenGL() && ( pCaps->m_VendorID == 1 ) )
-	{
-		// Linux/Win OpenGL - always assume the device supports DX10 style blending
-		pCaps->m_bFogColorAlwaysLinearSpace = true;
-		pCaps->m_bDX10Card = true;
-		pCaps->m_bDX10Blending = true;
-	}
-
-	// NVidia wants fog color to be specified in linear space
 	if ( IsPC() && pCaps->m_SupportsSRGB )
 	{
-		if ( pCaps->m_VendorID == VENDORID_NVIDIA )
+		// Check for DX10 part (the ATI test, for every vendor)
+		pCaps->m_bDX10Card = pCaps->m_SupportsShaderModel_3_0 &&
+			( pCaps->m_MaxVertexShader30InstructionSlots > 1024 ) &&
+			( pCaps->m_MaxPixelShader30InstructionSlots > 512 );
+
+		// DX10 card means DX10 blending
+		pCaps->m_bDX10Blending = pCaps->m_bDX10Card;
+
+		if ( pCaps->m_bDX10Blending )
 		{
 			pCaps->m_bFogColorSpecifiedInLinearSpace = true;
-
-			if ( IsOpenGL() )
-			{
-				// If we're not the Quadro 4500 or GeForce 7x000, we're an NVIDIA DX10 part on MacOS
-				if ( !( (pCaps->m_DeviceID == 0x009d) || ( (pCaps->m_DeviceID >= 0x0391) && (pCaps->m_DeviceID <= 0x0395) ) ) )
-				{
-					pCaps->m_bFogColorAlwaysLinearSpace = true;
-					pCaps->m_bDX10Card = true;
-					pCaps->m_bDX10Blending = true;
-				}
-			}
-			else
-			{	
-				// On G80 and later, always specify in linear space
-				if ( pCaps->m_bSupportsFloat32RenderTargets )
-				{
-					pCaps->m_bFogColorAlwaysLinearSpace = true;
-					pCaps->m_bDX10Card = true;
-					pCaps->m_bDX10Blending = true;
-				}
-			}
-		}
-		else if ( pCaps->m_VendorID == VENDORID_ATI )
-		{
-			if ( IsOpenGL() )
-			{
-				// If we're not a Radeon X1x00 (device IDs in this range), we're a DX10 chip
-				if ( !( (pCaps->m_DeviceID >= 0x7109) && (pCaps->m_DeviceID <= 0x7291) ) )
-				{
-					pCaps->m_bFogColorSpecifiedInLinearSpace = true;
-					pCaps->m_bFogColorAlwaysLinearSpace = true;
-					pCaps->m_bDX10Card = true;
-					pCaps->m_bDX10Blending = true;
-				}
-			}
-			else
-			{
-				// Check for DX10 part
-				pCaps->m_bDX10Card = pCaps->m_SupportsShaderModel_3_0 &&
-				( pCaps->m_MaxVertexShader30InstructionSlots > 1024 ) &&
-				( pCaps->m_MaxPixelShader30InstructionSlots > 512 ) ;
-				
-				// On ATI, DX10 card means DX10 blending
-				pCaps->m_bDX10Blending = pCaps->m_bDX10Card;
-
-				if( pCaps->m_bDX10Blending )
-				{
-					pCaps->m_bFogColorSpecifiedInLinearSpace = true;
-					pCaps->m_bFogColorAlwaysLinearSpace = true;
-				}
-			}
-		}
-		else if ( pCaps->m_VendorID == VENDORID_INTEL )
-		{
-			// Intel does not have performant vertex textures
-			pCaps->m_bDX10Card = false;
-
-			// Intel supports DX10 SRGB on Broadwater and better
-			// The two checks are for devices from GMA generation (0x29A2-0x2A43) and HD graphics (0x0042-0x2500)
-			pCaps->m_bDX10Blending = ( ( pCaps->m_DeviceID >= 0x29A2 ) && ( pCaps->m_DeviceID <= 0x2A43  ) ) ||
-									 ( ( pCaps->m_DeviceID >= 0x0042 ) && ( pCaps->m_DeviceID <= 0x2500  ) );
-
-			if( pCaps->m_bDX10Blending )
-			{
-				pCaps->m_bFogColorSpecifiedInLinearSpace = true;
-				pCaps->m_bFogColorAlwaysLinearSpace = true;
-			}
+			pCaps->m_bFogColorAlwaysLinearSpace = true;
 		}
 	}
 
@@ -1075,7 +1129,7 @@ bool CShaderDeviceMgrDx8::ComputeCapsFromD3D( HardwareCaps_t *pCaps, int nAdapte
 		if ( bSupportsIntegerHDR )
 			pCaps->m_MaxHDRType = HDR_TYPE_INTEGER;
 		
-	if ( bSupportsFloatHDR  && ( mat_hdr_level.GetInt() == 3 ) )
+	if ( bSupportsFloatHDR  && ( CommandLine()->CheckParm( "-floathdr" ) != NULL ) )
 	{
 		pCaps->m_HDRType = HDR_TYPE_FLOAT;
 	}
@@ -1131,6 +1185,8 @@ bool CShaderDeviceMgrDx8::ComputeCapsFromD3D( HardwareCaps_t *pCaps, int nAdapte
 	// Various vendor-dependent checks...
 	CheckVendorDependentAlphaToCoverage( pCaps, nAdapter );
 	CheckVendorDependentShadowMappingSupport( pCaps, nAdapter );
+	pCaps->m_nCSMQuality = 0;
+	pCaps->m_bSupportsCascadedShadowMapping = pCaps->m_bSupportsShadowDepthTextures;
 
 	// If we're not on a 3.0 part, these values are more appropriate (X800 & X850 parts from ATI do shadow mapping but not 3.0 )
 	if ( !IsOpenGL() )
@@ -1175,7 +1231,7 @@ void CShaderDeviceMgrDx8::ComputeDXSupportLevel( HardwareCaps_t &caps )
 
 	bool bIsOpenGL = IsOpenGL();
 
-	if ( caps.m_SupportsShaderModel_3_0 && !bIsOpenGL ) // Note that we don't tie vertex textures to 30 shaders anymore
+	if ( caps.m_SupportsShaderModel_3_0 ) // Note that we don't tie vertex textures to 30 shaders anymore
 	{
 		caps.m_nMaxDXSupportLevel = 95;
 		return;
@@ -1900,6 +1956,9 @@ char *CShaderDeviceDx8::GetDisplayDeviceName()
 //-----------------------------------------------------------------------------
 void CShaderDeviceDx8::SpewDriverInfo() const
 {
+#ifdef LINUX
+	Warning( "This command is not currently supported on Linux.\n" );
+#else
 	LOCK_SHADERAPI();
 	HRESULT hr;
 	D3DCAPS caps;
@@ -2063,6 +2122,7 @@ void CShaderDeviceDx8::SpewDriverInfo() const
 	Warning( "m_bDisableShaderOptimizations: %s\n", g_pHardwareConfig->Caps().m_bDisableShaderOptimizations ? "yes" : "no" );
 	Warning( "m_bColorOnSecondStream: %s\n", g_pHardwareConfig->Caps().m_bColorOnSecondStream ? "yes" : "no" );
 	Warning( "m_MaxSimultaneousRenderTargets: %d\n", g_pHardwareConfig->Caps().m_MaxSimultaneousRenderTargets );
+#endif
 }
 
 
@@ -2226,7 +2286,12 @@ IDirect3DDevice9* CShaderDeviceDx8::InvokeCreateDevice( void* hWnd, int nAdapter
 		return NULL;
 
 	// try again, other applications may be taking their time
+#ifdef _WIN32
 	Sleep( 1000 );
+#else
+	usleep( 1000 );
+#endif
+#line 2290
 	hr = D3D()->CreateDevice( nAdapter, devType,
 		(VD3DHWND)hWnd, deviceCreationFlags, &m_PresentParameters, &pD3DDevice );
 	if ( !FAILED( hr ) && pD3DDevice )
@@ -3417,6 +3482,7 @@ void CShaderDeviceDx8::Present()
 			srcRect.bottom = viewport.m_nTopLeftY + viewport.m_nHeight;
 
 			hr = Dx9Device()->Present( &srcRect, &destRect, (VD3DHWND)m_ViewHWnd, 0 );
+			g_pShaderAPI->ClearSnapshots();
 		}
 		else
 		{

@@ -1,7 +1,0 @@
-game/shared/igamemovement.h	cb-weapons request igamemovement: CMoveData m_flOldForwardMove + two Black Mesa fields
-public/dmxloader/dmxelement.h	cb-weapons request dmxloader: retail UnpackIntoStructure signature; CS:GO 32-byte DmxElementUnpackStructure_t (type name, sub-structure) and DMXELEMENT_UNPACK_STRUCT
-dmxloader/dmxelement.cpp	cb-weapons request dmxloader: forwarding definition; suffix override not reconstructed
-game/server/bms/bms_player.h	cb-weapons request player: CBlackMesaPlayer methods the game rules call (GiveDefaultItems, ClearAllDominations, RemoveDominationIndex, RemoveLongJump, OnClientSettingsChanged), NoteWeaponFired (te_bullet), DoAnimationEvent + multiplayer_animstate.h include (weapons), GetActiveBlackMesaWeapon (bms_player_shared.cpp), GetRadiationChargeState (gluon)
-public/tier1/tokenset.h	cb-weapons request tokenset: CS:GO tier1 tokenset_t (Valve text from kisak-strike 9cec48ae public/tier1/tokenset.h, the initial import before Kisak edits); bms_shareddefs damage-ID functions use it
-game/server/ilagcompensationmanager.h	cb-weapons request lagcompensation: CS:GO LagCompensationType and StartLagCompensation( player, type, weaponPos, weaponAngles, range ) as in retail; SDK MP slot order kept
-game/server/player_lagcompensation.cpp	cb-weapons request lagcompensation: matching StartLagCompensation signature (cmd taken from the player; body not reconstructed)

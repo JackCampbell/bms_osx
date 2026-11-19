@@ -27,7 +27,7 @@ class CHudAir : public CHudElement, public vgui::Label
 	DECLARE_CLASS_SIMPLE( CHudAir, Label );
 public:
 	CHudAir( const char *pElementName ) :
-		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), "CHudAir", "" )
+		CHudElement( pElementName ), BaseClass( g_pClientMode->GetViewport(), "CHudAir", "" )
 	{
 		m_pImage = new StaticImage( "vgui/hud/damage_drown", true );
 		SetHiddenBits( HIDEHUD_HEALTH | HIDEHUD_PLAYERDEAD | HIDEHUD_NEEDSUIT );
@@ -58,7 +58,7 @@ void CHudAir::ApplySchemeSettings( vgui::IScheme *pScheme )
 	SetTextImageIndex( 0 );
 	SetImageAtIndex( 1, m_pImage, 0 );
 
-	m_pImage->SetSize( GetTall() * 0.5f, GetWide() * 0.5f );
+	m_pImage->SetSize( GetTall() * 0.5, GetWide() * 0.5 );
 	m_pImage->SetColor( GetFgColor() );
 
 	SetAlpha( 0 );
@@ -88,6 +88,14 @@ void CHudAir::Reset()
 	}
 }
 
+static inline int GetAirPercent( C_BlackMesaPlayer *pPlayer )
+{
+	float flAirLeft = pPlayer->m_AirFinished - gpGlobals->curtime;
+	if ( flAirLeft > 0.0f )
+		return ( flAirLeft / player_airtimer.GetFloat() ) * 100.0f;
+	return 0;
+}
+
 void CHudAir::OnThink()
 {
 	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
@@ -110,12 +118,7 @@ void CHudAir::OnThink()
 		SetAlpha( 255 );
 	}
 
-	int nPercent = 0;
-	float flAirLeft = pPlayer->m_AirFinished - gpGlobals->curtime;
-	if ( flAirLeft > 0.0f )
-	{
-		nPercent = ( flAirLeft / player_airtimer.GetFloat() ) * 100.0f;
-	}
+	int nPercent = GetAirPercent( pPlayer );
 
 	if ( m_iAirPercent == nPercent )
 		return;
@@ -123,11 +126,12 @@ void CHudAir::OnThink()
 	m_iAirPercent = nPercent;
 	SetText( VarArgs( "%3d", nPercent ) );
 
+	Color clr;
 	int nAlpha = GetAlpha();
 	float flFraction = m_iAirPercent * 0.01f;
-	Color clr( ( m_ColorFullAir.r() - m_ColorLowAir.r() ) * flFraction + m_ColorLowAir.r(),
-		( m_ColorFullAir.g() - m_ColorLowAir.g() ) * flFraction + m_ColorLowAir.g(),
-		( m_ColorFullAir.b() - m_ColorLowAir.b() ) * flFraction + m_ColorLowAir.b(),
+	clr.SetColor( Lerp( flFraction, (float)m_ColorLowAir.r(), (float)m_ColorFullAir.r() ),
+		Lerp( flFraction, (float)m_ColorLowAir.g(), (float)m_ColorFullAir.g() ),
+		Lerp( flFraction, (float)m_ColorLowAir.b(), (float)m_ColorFullAir.b() ),
 		nAlpha );
 
 	m_pImage->SetColor( clr );
