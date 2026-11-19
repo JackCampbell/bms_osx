@@ -1129,7 +1129,8 @@ void CBlackMesaBaseWeapon::MakeTracer( const Vector &vecTracerSrc, const trace_t
 
 	Vector vecStart = vecTracerSrc;
 	int iEntIndex = entindex();
-	if ( pPlayer && IsLocalOrObservedPlayer( pPlayer ) )
+	C_BlackMesaPlayer *pOwner = GetBlackMesaPlayer();
+	if ( pOwner && IsLocalOrObservedPlayer( pOwner ) )
 	{
 		C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
 		if ( pViewModel )
