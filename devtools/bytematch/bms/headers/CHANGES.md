@@ -1023,6 +1023,23 @@ exact either way, but its instruction sequence is closer with the request
 (similarity to retail 0.935 -> 0.979; what's left is a few `mulss` stores
 retail has in the body). Landed as filed.
 
+### 64. Dynamic vertex buffer sizes (`imesh.h`)
+
+bms-render-r2 (b354d1ac, `render-imesh-dynvb`): `DYNAMIC_VERTEX_BUFFER_MEMORY`
+2048 KB and `_SMALL` 512 KB, retail's constants. Only shaderapidx9
+(`meshdx8.cpp`, `shaderapidx8.cpp`) uses them; requester's shaderapidx9
+measurement with it and its own `VERTEX_BUFFER_SIZE` change: named exact
+1651 -> 1657, `shaderdevicebase` full, no regressions. Landed as filed.
+
+### 65. bms-gameui-basemod: `Panel` navigation members protected, `CCvarSlider::GetCVarName`
+
+New lane bms-gameui-basemod (Portal 2 BaseModUI-style menus in GameUI):
+`gbm-panel-nav-protected` makes `m_sNavUpName` .. `m_NavToRelay` protected
+(access only; GCC keeps the member order, so no layout change), and
+`gbm-cvarslider-getcvarname` adds an inline `GetCVarName()` to
+`common/GameUI/cvarslider.h`. Neither changes code in TUs that don't use them.
+Landed as filed.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
