@@ -58,3 +58,17 @@ The temporary `CLASS_ANTLION = CLASS_ICHTHYOSAUR` alias in baseentity.h stays un
 `npc_gonarch.cpp` stops using it: 987e6b73 still has `pEntity->Classify() == CLASS_ANTLION`
 at line 3238 (barnacle no longer needs it). Replace that with the retail class constant
 (ICHTHYOSAUR has the same value, 25) and tell this lane; the alias then goes.
+
+## bms-cb-ai-r3 (bms/ai_behavior_assault_shared.cpp, bms/ai_basemarine.cpp)
+
+`CAI_AssaultBehavior` now has retail's 96-slot vtable (ai_behavior_assault.h: Crowbar made every
+public method virtual, plus `virtual bool ShouldTakeCoverFromSound( CSound * )` after
+`UnlockRallyPoint`). That alone takes ai_behavior_assault_shared.o from 101 to 124 of 129 exact.
+Take `server-r2-cb-ai-assault-shouldtakecover.patch`: the base body moves out of line (retail
+0x576b30 is in .text, and CAI_MarineAssaultBehavior's override calls it rather than inlining
+`return true`), `SelectSchedule` asks it about `GetOuter()->GetBestSound()` before
+`SCHED_TAKE_COVER_FROM_BEST_SOUND` (exact), and the marine override returns false for
+`SOUND_CONTEXT_MORTAR` sounds before calling the base (retail 0x576800). The header hunk is
+this lane's file; apply it with the rest and this lane will take the same line when it merges you.
+Still differing: `GetClassScheduleIdSpace`/`GetSchedulingErrorName` (retail reaches the
+schedule-id-space static through the GOT), `IsValidShootPosition`, `CAI_AssaultGoal::InputBeginAssault`.
