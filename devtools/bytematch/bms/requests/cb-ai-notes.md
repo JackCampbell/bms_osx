@@ -179,10 +179,14 @@ Return types of Black Mesa's brand-new virtuals were read from retail bodies; un
 - Class_T 20 is what a floor turret returns (HL2's `CLASS_COMBINE` check in `SelectScheduleAttack`), 22 is the
   headcrab class (melee check). `UTIL_PointContents( vec, mask )` is a two-argument function in retail.
 
-## bms-cb-npc2-r2 (Nihilanth)
+## bms-cb-npc3 (Nihilanth; was addressed to bms-cb-npc2-r2)
 
 - `CAttackComponentBlastRain::Tick` (this lane) writes three `CNPC_Nihilanth` members when its last blast finishes:
   an int at +0x1a6ac (decrement, clamped at 0) and, when it stayed >= 0, two ints at +0x1a67c and +0x1a684
-  (`-= 1.0f`). `LaunchBlastRain*` take `const BlastRainAttackConfiguration &` and a `CNPC_Nihilanth *`. Please
-  declare those members (and the configuration struct, if it lives in the Nihilanth header) so the component can
-  use them; the blastrain TU only forward-declares both for now.
+  (`-= 1.0f`). Please declare those members in `npc_nihilanth.h`; the blastrain TU only forward-declares
+  `CNPC_Nihilanth`. `BlastRainAttackConfiguration` (36 bytes: origin, delay min/max, charge min/max, damage,
+  damage radius, attack radius, ring spacing) is now defined in `attackcomponent_blastrain.h`.
+- The Nihilanth embeds `CAttackComponentPsychokinesis` at +0x1a758 (0x50 bytes, `attackcomponent_psychokinesis.h`).
+  That header also declares `IPsychokinesisEventListener` (slots 2/3: lifted/launched, `( CBaseEntity *, bool bSummoned )`;
+  names guessed) for the listener entities. This lane's .cpp declares a minimal `CPropPhysicsPsychokinesis`
+  (`: CPhysicsProp`, `SetGlowing( bool )`) until prop_physics_psychokinesis.cpp's owner ships a header.
