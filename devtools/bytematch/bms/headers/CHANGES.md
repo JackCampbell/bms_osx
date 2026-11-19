@@ -80,6 +80,7 @@ engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
 | cb-world-headers v2 (bms-cb-world-r2 c1a34c00: `CNetworkVectorBase::DetectChange( &out )`) | superseded by (38) |
 | small-vtx-two-vertex-formats (bms-small-r2 016a18b8, blob 1b25656e) | applied (39) | studiorender_srv smoke crash fix; requester's numbers |
 | ccl-hud-engineclient-getworkshop (bms-ccl-hud ba29d028) | applied (40) | engine half in `requests/headers-getworkshop-engine.patch` |
+| ccl-hud-engineclient-basedirectory (bms-ccl-hud, blob 592de6f8) | applied (40) | same engine patch |
 | small-studiobyteswap-order.md (bms-small-r2 016a18b8) | open | findings only: retail emits `ByteswapVVD` first; not investigated yet | the per-component offsets come from retail's `CNetworkQAngleXYZ m_angEyeAngles` (flag 3); CS:GO's plain vector keeps one change offset |
 
 ### CSoundParameters is 176 bytes
@@ -580,7 +581,16 @@ exact (three of the five functions above exact), and integration 2's smoke
 subsets pass with our studiorender_srv. Engine, server and client code that
 reads `pStripGroup->pVertex( i )` should move to the accessors.
 
-### 40. `VEngineClient015` slot 160 is `IWorkshop *GetWorkshop()`
+### 40. `VEngineClient015` slots 160 and 162: `GetWorkshop()`, `GetBaseDirectory()`
+
+Slot 162 (0x2d5100) returns the address of a 0x104-byte `.bss` array whose
+GOT entry sits 0x120 after the `com_gamedir` one and 0x120 before the
+`com_token` one, the same spacing as engine_srv's symbols, so it is
+`const char *GetBaseDirectory() { return com_basedir; }` (bms-ccl-hud's name;
+its controller-info TU passes it to `V_MakeAbsolutePath`). Compiles to
+retail's instructions.
+
+Slot 160:
 
 bms-ccl-hud's name, checked in retail engine.so: the slot-160 body (vtable
 entry 0xa6f648 -> 0x2d9b00) and `CVEngineServer::GetWorkshop` (0x52f2f0) are
