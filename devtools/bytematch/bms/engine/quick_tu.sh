@@ -7,8 +7,7 @@
 # Objects land in <tree>/<projdir>/obj_<variant><objsuffix>/; the compile log on stdout.
 set -euo pipefail
 SRC=$(cd "$1" && pwd); VAR=$2; PROJ=$3; MAK=$4; SUF=$5; shift 5
-case "$MAK" in *_srv*) IMG=registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0 ;; *) IMG=registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0 ;; esac
-IMAGE=${IMAGE:-$IMG}
+IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0}
 ARCH=${ARCH:--m32 -march=i686 -msse -mfpmath=sse}
 EXTRA=${EXTRA:--fPIC -finline-functions -fno-tree-vectorize}
 OWN=${OWN:-}

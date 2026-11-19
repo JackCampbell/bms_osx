@@ -1718,16 +1718,9 @@ IterationRetval_t CTraceListData::EnumElement( IHandleEntity *pHandleEntity )
 	if ( !IsSolid( pCollideable->GetSolid(), pCollideable->GetSolidFlags() ) )
 	{
 		Assert( 0 );
-		if ( pCollideable->GetCollisionModel() )
-		{
-			Msg("%s in solid list (not solid) (%d, %04X) %.*s\n", m_pEngineTrace->GetDebugName(pHandleEntity), pCollideable->GetSolid(), pCollideable->GetSolidFlags(),
-				sizeof( pCollideable->GetCollisionModel()->strName ), pCollideable->GetCollisionModel()->strName.String() );
-		}
-		else
-		{
-			Msg("%s in solid list (not solid) (%d, %04X)\n", m_pEngineTrace->GetDebugName(pHandleEntity), pCollideable->GetSolid(), pCollideable->GetSolidFlags() );
-		}
+		Msg( "%s in solid list (not solid)\n", m_pEngineTrace->GetDebugName( pHandleEntity ) );
 	}
+#line 1731
 	else
 	{
 		if ( StaticPropMgr()->IsStaticProp( pHandleEntity ) )
@@ -2080,12 +2073,34 @@ void CEngineTrace::TraceRay( const Ray_t &ray, unsigned int fMask, ITraceFilter 
 
 	CM_ClearTrace( pTrace );
 
+#define TRACE_VECTOR_OK( v ) ( (v).IsValid() & ( (v) != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) ) )
+	if ( !TRACE_VECTOR_OK( ray.m_Delta ) || !TRACE_VECTOR_OK( ray.m_Extents ) || !TRACE_VECTOR_OK( ray.m_Start ) || !TRACE_VECTOR_OK( ray.m_StartOffset ) )
+	{
+		static int nWarnings = 10;
+		if ( nWarnings )
+		{
+			nWarnings--;
+			DevWarning( "***************************************************\n" );
+			DevWarning( "***************************************************\n" );
+			DevWarning( "***************************************************\n" );
+			DevWarning( "***************************************************\n" );
+			DevWarning( "REPORT THIS! CEngineTrace::TraceRay is tracing against NaN! (%d || %d || %d || %d )\n",
+				!TRACE_VECTOR_OK( ray.m_Delta ), !TRACE_VECTOR_OK( ray.m_Extents ), !TRACE_VECTOR_OK( ray.m_Start ), !TRACE_VECTOR_OK( ray.m_StartOffset ) );
+			DevWarning( "***************************************************\n" );
+			DevWarning( "***************************************************\n" );
+			DevWarning( "***************************************************\n" );
+			DevWarning( "***************************************************\n" );
+		}
+		return;
+	}
+#line 2082
+
 	// Collide with the world.
 	if ( pTraceFilter->GetTraceType() != TRACE_ENTITIES_ONLY )
 	{
 		ICollideable *pCollide = GetWorldCollideable();
 		Assert( pCollide );
-
+		if ( !pCollide ) return;
 		// Make sure the world entity is unrotated
 		// FIXME: BAH! The !pCollide test here is because of
 		// CStaticProp::PrecacheLighting.. it's occurring too early
