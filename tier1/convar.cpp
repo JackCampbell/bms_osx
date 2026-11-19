@@ -648,14 +648,14 @@ ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags /* = 0 *
 	Create( pName, pDefaultValue, flags );
 }
 
-ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags, const char *pHelpString, bool bMin, float fMin, bool bMax, float fMax, FnChangeCallback_t callback )
-{
-	Create( pName, pDefaultValue, flags, pHelpString, bMin, fMin, bMax, fMax, false, 0.0, false, 0.0, callback );
-}
-
 ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags, const char *pHelpString, bool bMin, float fMin, bool bMax, float fMax, bool bCompMin, float fCompMin, bool bCompMax, float fCompMax, FnChangeCallback_t callback )
 {
 	Create( pName, pDefaultValue, flags, pHelpString, bMin, fMin, bMax, fMax, bCompMin, fCompMin, bCompMax, fCompMax, callback );
+}
+
+ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags, const char *pHelpString, bool bMin, float fMin, bool bMax, float fMax, FnChangeCallback_t callback )
+{
+	Create( pName, pDefaultValue, flags, pHelpString, bMin, fMin, bMax, fMax, false, 0.0, false, 0.0, callback );
 }
 
 
@@ -686,6 +686,16 @@ ConVar::~ConVar( void )
 	}
 }
 
+
+static inline bool ShouldQueueMaterialThreadSet( const ConVar *pVar )
+{
+	if ( pVar->IsFlagSet( FCVAR_MATERIAL_THREAD_MASK ) )
+	{
+		if ( g_pCVar && !g_pCVar->IsMaterialThreadSetAllowed() )
+			return true;
+	}
+	return false;
+}
 
 //-----------------------------------------------------------------------------
 // Values are stored XORed with the address of the ConVar
@@ -1075,13 +1085,10 @@ void ConVar::InternalSetIntValue( int nValue )
 //-----------------------------------------------------------------------------
 void ConVar::InternalSetValue( const char *value )
 {
-	if ( IsFlagSet( FCVAR_MATERIAL_THREAD_MASK ) )
+	if ( ShouldQueueMaterialThreadSet( this ) )
 	{
-		if ( g_pCVar && !g_pCVar->IsMaterialThreadSetAllowed() )
-		{
-			g_pCVar->QueueMaterialThreadSetValue( this, value );
-			return;
-		}
+		g_pCVar->QueueMaterialThreadSetValue( this, value );
+		return;
 	}
 
 	char  tempVal[ 32 ];
