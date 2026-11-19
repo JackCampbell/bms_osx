@@ -2,7 +2,7 @@
 """String-constant diff per client.so TU (bms-render-r2's idea; bms-ccl-shared's strdiff.py over the whole
 client manifest): strings retail's functions of a TU read that our object for the TU doesn't carry.
 
-usage: strdiff_client.py [--owner LANE|all] [--tu SUBSTR] [--min N] [--json out] <obj dir or .o> ...
+usage: strdiff_client.py [--owner LANE|all] [--tu SUBSTR] [--min N] [--elsewhere] [--json out] <obj dir or .o> ...
 
 Objects: every .o under the given paths (recursively); the newest file wins per basename, so pass the
 build's object directory plus any later single-TU copies. Owners come from the crowbar-client-<lane>.txt
@@ -113,6 +113,10 @@ def main():
     ap.add_argument('--tu', default='')
     ap.add_argument('--min', type=int, default=2)
     ap.add_argument('--json')
+    ap.add_argument('--elsewhere', action='store_true',
+                    help="drop strings any other given object carries (code the manifest credits to the wrong TU)")
+    ap.add_argument('--extra', action='append', default=[],
+                    help='object dir used only for --elsewhere (e.g. an integration build of the other lanes)')
     a = ap.parse_args()
     objs = {}
     for p in a.paths:
@@ -124,6 +128,15 @@ def main():
             if b not in objs or os.path.getmtime(f) > os.path.getmtime(objs[b]):
                 objs[b] = f
     R, NM, OWN = Retail(RETAIL), names(), owners()
+    blob = b''
+    if a.elsewhere:
+        parts = []
+        extra = [f for d in a.extra for f in glob.glob(os.path.join(d, '**', '*.o'), recursive=True) if os.path.getsize(f)]
+        for f in list(objs.values()) + extra:
+            for sec in ELFFile(open(f, 'rb')).iter_sections():
+                if sec.name.startswith('.rodata') and sec['sh_type'] == 'SHT_PROGBITS':
+                    parts.append(sec.data())
+        blob = b'\0'.join(parts)
     rows, total, counts = [], 0, collections.Counter()
     for t in json.load(open(MANIFEST))['tus']:
         link, path = t['link_index'], t.get('path')
@@ -147,7 +160,7 @@ def main():
         for addr_s, size, mname, *_ in t['functions']:
             addr = int(addr_s, 16)
             for s in R.refs(addr, size):
-                if len(s) >= a.min and s not in tails:
+                if len(s) >= a.min and s not in tails and not ( blob and s + b'\0' in blob ):
                     n = NM.get(addr, mname or '')
                     if (addr_s, n) not in miss[s]:
                         miss[s].append((addr_s, n))
