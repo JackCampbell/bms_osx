@@ -55,7 +55,7 @@ public:
 
 	void ResetState();
 	void ResetLevelState();
-	void InitEverything();
+	bool InitEverything();
 	void InitializeCustomRenderTargets( IMaterialSystem *pMaterialSystem );
 	void ShutdownCustomRenderTargets();
 	void RemoveXogVolume( C_NewXogVolume *pXog );

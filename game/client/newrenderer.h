@@ -92,11 +92,41 @@ struct newLightPoint_t
 	char		m_Data[0x2c0];
 };
 
+// What the deferred spot light shaders read (newLightSpot_t::m_ShaderData)
+struct newLightSpotShaderData_t
+{
+	Vector		m_vecCenter;
+	float		m_flUnknown0c;
+	Vector		m_vecExtents;
+	float		m_flUnknown1c;
+	Vector		m_vecOrigin;
+	float		m_flRange;
+	Vector		m_vecColor;					// color * intensity
+	float		m_flSpecMul;
+	Vector		m_vecAmbient;
+	float		m_flCosInner;				// cos( inner angle / 2 )
+	Vector		m_vecDirection;
+	float		m_flCosOuter;				// cos( outer angle / 2 )
+	Vector4D	m_vecUnknown60;
+	Vector4D	m_vecCookieFrame;			// u, v offset, frame u, v size
+	VMatrix		m_matCookie;
+	VMatrix		m_matShadow;
+	byte		m_Unknown100[0x140];
+	Vector4D	m_vecShadowRect;			// shadow atlas UV rect
+	byte		m_Unknown250[0x50];
+	float		m_flShadowRadius;
+	byte		m_Unknown2a4[0x14];
+	float		m_flAngularFalloff;
+	float		m_flNormalBias;
+};
+
 struct newLightSpot_t
 {
 	newLightSpot_t() { Reset(); }
 
 	virtual void Reset();
+
+	void	ComputeBounds();
 
 	bool		m_bActive;
 	Vector		m_vecOrigin;
@@ -110,9 +140,9 @@ struct newLightSpot_t
 	float		m_flInnerAngle;		// radians
 	float		m_flUnknown4c;
 	bool		m_bUnknown50;
-	int			m_nUnknown54;
-	int			m_nUnknown58;
-	int			m_nUnknown5c;
+	float		m_flUnknown54;
+	float		m_flUnknown58;
+	float		m_flUnknown5c;
 	int			m_nUnknown60;
 	newLightShadowFace_t m_Face;
 	bool		m_bHasCookie;
@@ -139,7 +169,7 @@ struct newLightSpot_t
 	bool		m_bRegistered;
 	bool		m_bDrawnThisFrame;
 	bool		m_bUnknown1af;
-	char		m_Data[0x2c0];
+	newLightSpotShaderData_t m_ShaderData;
 };
 
 struct newCodeLightFade_t
@@ -221,9 +251,9 @@ inline void newLightSpot_t::Reset()
 	m_flInnerAngle = DEG2RAD( 15.0f );
 	m_flUnknown4c = 2.0f;
 	m_bUnknown50 = false;
-	m_nUnknown58 = 0;
-	m_nUnknown54 = 0;
-	m_nUnknown5c = 0;
+	m_flUnknown58 = 0.0f;
+	m_flUnknown54 = 0.0f;
+	m_flUnknown5c = 0.0f;
 	m_nUnknown60 = 0;
 
 	newLightShadowFace_t &face = m_Face;
@@ -273,37 +303,77 @@ inline void newLightSpot_t::Reset()
 	m_nQualityLevel = 1;
 	m_bShadowSlotsAssigned = false;
 	m_bRegistered = false;
-	memset( m_Data, 0, sizeof( m_Data ) );
+	memset( &m_ShaderData, 0, sizeof( m_ShaderData ) );
 	m_vecUnknown194 = vec3_origin;
 	m_vecUnknown188 = vec3_origin;
 	m_bDrawnThisFrame = false;
 }
 
+extern ConVar nr_debug_light_mesh_volumesize_large;
+
+// Bounding box of the cone (m_vecUnknown188/m_vecUnknown194)
+inline void newLightSpot_t::ComputeBounds()
+{
+	float flRadius = m_flRange;
+	if ( !nr_debug_light_mesh_volumesize_large.GetBool() )
+	{
+		float flHalfAngle = m_flOuterAngle * 0.5f;
+		if ( flHalfAngle >= DEG2RAD( 92.0f ) || flHalfAngle <= DEG2RAD( 88.0f ) )
+		{
+			float flAngle = flHalfAngle + DEG2RAD( 1.0f );
+			flRadius = ( m_flRange / ( fabs( cosf( flAngle ) ) + FLT_MIN ) ) * fabs( sinf( flAngle ) ) + 1.0f;
+		}
+	}
+
+	m_vecUnknown188 = m_vecOrigin;
+	m_vecUnknown194 = m_vecOrigin;
+
+	Vector vecDir = m_vecDirection;
+	VectorNormalize( vecDir );
+	Vector vecRight( -vecDir.y, vecDir.x, 0.0f );
+	VectorNormalize( vecRight );
+	VectorNormalize( vecRight );
+	Vector vecUp = CrossProduct( vecDir, vecRight );
+	vecRight *= flRadius;
+	vecUp *= flRadius;
+	Vector vecEnd = m_vecOrigin + vecDir * m_flRange;
+
+	AddPointToBounds( vecEnd + m_vecOrigin, m_vecUnknown188, m_vecUnknown194 );
+	AddPointToBounds( m_vecOrigin + vecRight + vecUp, m_vecUnknown188, m_vecUnknown194 );
+	AddPointToBounds( m_vecOrigin + vecRight - vecUp, m_vecUnknown188, m_vecUnknown194 );
+	AddPointToBounds( m_vecOrigin - vecRight + vecUp, m_vecUnknown188, m_vecUnknown194 );
+	AddPointToBounds( m_vecOrigin - vecRight - vecUp, m_vecUnknown188, m_vecUnknown194 );
+	AddPointToBounds( vecEnd + vecRight + vecUp, m_vecUnknown188, m_vecUnknown194 );
+	AddPointToBounds( vecEnd + vecRight - vecUp, m_vecUnknown188, m_vecUnknown194 );
+	AddPointToBounds( vecEnd - vecRight + vecUp, m_vecUnknown188, m_vecUnknown194 );
+	AddPointToBounds( vecEnd - vecRight - vecUp, m_vecUnknown188, m_vecUnknown194 );
+}
+
 // Pool entries handed out by CNewRenderer::CreateCodePointLight/CreateCodeSpotLight.
 struct newCodeLight_Point_t : public newLightPoint_t
 {
-	newCodeLight_Point_t() { Reset(); m_pUnknown7b8 = NULL; m_nPoolIndex = -1; }
+	newCodeLight_Point_t() { Reset(); m_pAttachEntity = NULL; m_nPoolIndex = -1; }
 
 	virtual void Reset();
 
 	float		m_flDieTime;		// the renderer frees the light after this time (-1: never)
 	newCodeLightFade_t m_Fades[2];
-	int			m_nUnknown7a0[6];
-	void		*m_pUnknown7b8;		// non-NULL: also in the renderer's third code-light list
+	int			m_nUnknown7a0[6];		// [0..2]: Vector offset from the attach entity's origin
+	C_BaseEntity *m_pAttachEntity;		// non-NULL: the renderer moves the light with this entity (third code-light list)
 	int			m_nLightStyle;		// from CNewRenderer::GetLightPreset
 	int			m_nPoolIndex;
 };
 
 struct newCodeLight_Spot_t : public newLightSpot_t
 {
-	newCodeLight_Spot_t() { Reset(); m_pUnknown4ac = NULL; m_nPoolIndex = -1; }
+	newCodeLight_Spot_t() { Reset(); m_pAttachEntity = NULL; m_nPoolIndex = -1; }
 
 	virtual void Reset();
 
 	float		m_flDieTime;
 	newCodeLightFade_t m_Fades[2];
 	int			m_nUnknown494[6];
-	void		*m_pUnknown4ac;		// non-NULL: also in the renderer's third code-light list
+	C_BaseEntity *m_pAttachEntity;		// non-NULL: also in the renderer's third code-light list
 	int			m_nLightStyle;
 	int			m_nPoolIndex;
 };
@@ -322,7 +392,7 @@ inline void newCodeLight_Point_t::Reset()
 	{
 		m_nUnknown7a0[i] = 0;
 	}
-	m_pUnknown7b8 = NULL;
+	m_pAttachEntity = NULL;
 	m_nLightStyle = 0;
 	newLightPoint_t::Reset();
 }
@@ -341,7 +411,7 @@ inline void newCodeLight_Spot_t::Reset()
 	{
 		m_nUnknown494[i] = 0;
 	}
-	m_pUnknown4ac = NULL;
+	m_pAttachEntity = NULL;
 	m_nLightStyle = 0;
 	newLightSpot_t::Reset();
 }
@@ -412,7 +482,8 @@ public:
 private:
 	void	SetupRendererCaps();
 	void	UpdateDebugLights();
-	void	SetupDeferredLighting();
+	bool	SetupDeferredLighting();
+	void	UpdateSpotLights();
 	void	SetupShadowAtlas();
 	void	ComputeShadowSlotRects();
 	void	InitCustomRenderTargets( IMaterialSystem *pMaterialSystem );
@@ -517,9 +588,7 @@ private:
 	Vector4D	m_vecShadowTexelOffset[3];		// 0xd8b70 half a texel of each slot size: low, medium, high
 	float		m_flShadowSlotSize[3];			// 0xd8ba0 pixels: low, medium, high
 	float		m_flShadowSlotUV[3];			// 0xd8bac
-	float		m_flShadowRadiusLow;			// 0xd8bb8
-	float		m_flShadowRadiusMedium;			// 0xd8bbc
-	float		m_flShadowRadiusHigh;			// 0xd8bc0
+	float		m_flDefaultShadowRadius[3];		// 0xd8bb8 low, medium, high
 	bool		m_bUnknownd8bc4;
 	IMesh		*m_pLightMesh0;					// 0xd8bc8
 	IMaterial	*m_pPointLightMaterials[4];		// 0xd8bcc __GBLightPoint<n>: [shadowed | textured << 1]
