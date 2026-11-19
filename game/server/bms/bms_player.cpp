@@ -536,11 +536,10 @@ void CBlackMesaPlayer::OnSpokeConcept( AIConcept_t concept, AI_Response *respons
 //-----------------------------------------------------------------------------
 bool CBlackMesaPlayer::SpeakIfAllowed( AIConcept_t concept, SpeechPriorityType priority, const char *modifiers, char *pszOutResponseChosen, size_t bufsize, IRecipientFilter *filter )
 {
-	if ( !IsAlive() )
+	if ( !IsAlive() || !g_pGameRules->IsMultiplayer() )
+	{
 		return false;
-
-	if ( !g_pGameRules->IsMultiplayer() )
-		return false;
+	}
 
 	if ( priority < m_iCurrentSpeechPriority )
 	{
@@ -2909,7 +2908,7 @@ void CBlackMesaPlayer::UpdateDomination( CBaseEntity *pVictim )
 	if ( g_pGameRules && !g_pGameRules->IsMultiplayer() )
 		return;
 
-	if ( pVictim && pVictim->IsPlayer() && pVictim->entindex() != entindex() )
+	if ( pVictim && pVictim->IsPlayer() && entindex() != pVictim->entindex() )
 	{
 		if ( gpGlobals->teamplay && pVictim->GetTeamNumber() == GetTeamNumber() )
 			return;
@@ -3897,7 +3896,7 @@ void CBlackMesaPlayer::CreateAmmoBox(  )
 			if ( iAmmoType > 0 && iAmmoType < AMMO_MAX && m_hMyWeapons[i]->m_iClip1 > 0 )
 			{
 				int iMaxCarry = GetAmmoDef()->MaxCarry( iAmmoType );
-				ammo[iAmmoType].m_iAmount = MIN( ammo[iAmmoType].m_iAmount + m_hMyWeapons[i]->m_iClip1, iMaxCarry );
+				ammo[iAmmoType].m_iAmount = Min( ammo[iAmmoType].m_iAmount + m_hMyWeapons[i]->m_iClip1, iMaxCarry );
 			}
 		}
 
@@ -3907,7 +3906,7 @@ void CBlackMesaPlayer::CreateAmmoBox(  )
 			if ( iAmmoType > 0 && iAmmoType < AMMO_MAX && m_hMyWeapons[i]->m_iClip2 > 0 )
 			{
 				int iMaxCarry = GetAmmoDef()->MaxCarry( iAmmoType );
-				ammo[iAmmoType].m_iAmount = MIN( ammo[iAmmoType].m_iAmount + m_hMyWeapons[i]->m_iClip2, iMaxCarry );
+				ammo[iAmmoType].m_iAmount = Min( ammo[iAmmoType].m_iAmount + m_hMyWeapons[i]->m_iClip2, iMaxCarry );
 			}
 		}
 	}
