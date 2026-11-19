@@ -565,6 +565,14 @@ four-argument `AddPropOffsetToMap`), the engine lane's follow-up.
 bms-server-r2 measured its own version on its branch at +531 / -22
 (89.2 -> 91.2 %, bytes 70.3 -> 77.6 %).
 
+A/B on bms-server-r2 1983c07c (full server_srv builds, 785/785 TUs each):
+its request header as filed (CS:GO `DetectChange`) 22,496 / 24,666; the
+landed header 22,509 / 24,666 (91.3 %, bytes 78.0 %), +13 and nothing lost:
+`CBaseEntity::SetLocalOrigin`, `SetLocalVelocity`, `SetViewOffset`,
+`ApplyLocalVelocityImpulse`, `Teleport`, `SetModelIndex`, `Restore`, both
+constructors and destructors, `CC_Ent_Dump` and a `CModelSoundsCache`
+function.
+
 ### 39. VTX strip groups with either vertex layout (`optimize.h`)
 
 Black Mesa's VTX files mix the 11-byte `Vertex_t` (int `origMeshVertID`)
