@@ -78,3 +78,12 @@ and the 27-entry Black Mesa `Class_T` (bms-server-r2), `MAX_EDICT_BITS` 12 (bms-
   (the osprey's override inlines the base call; the aviator copies in osprey/protozoan stay exact).
 - `BreakOrDropPlayerHeldItem( CBaseEntity *, CBaseEntity *, CTakeDamageInfo *, float )` (player_pickup.cpp) has no header
   declaration yet; npc_xen_grunt.cpp declares it locally (bms-server-r2: player_pickup.h would be the place).
+
+## cb-npc2-cb-ai-basesentry-loader-first.patch (for bms-cb-ai-r3)
+
+`ai_basesentry.h` from 53adeb5d puts `DEFINE_CUSTOM_AI` last (loader at 0xec8, sizeof 0xecc). Retail has the
+`CDefaultPlayerPickupVPhysics` base of `CNPC_Sentry_Ground` at 3784 = 0xec8
+(`_ZThn3784_N18CNPC_Sentry_Ground13OnPhysGunDropEP11CBasePlayer13PhysGunDrop_t`), and the factories say
+`npc_sentry_ground` 3808 / `npc_sentry_ceiling` 3812, so `CAI_BaseSentry` is 0xec8 with the loader in the padding
+at 0xe35 (first member, as in the earlier request). With the patch: npc_sentry_ground 33 -> 44/50,
+npc_sentry_ceiling 31 -> 32/35. The rest of the earlier `cb-npc2-cb-ai-basesentry.patch` is superseded by 53adeb5d.
