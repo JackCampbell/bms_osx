@@ -1403,7 +1403,13 @@ void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSet
 	
 	CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
 
-	if ( m_bRenderTargetsAllocated )
+	if ( !m_bRenderTargetsAllocated || !pLight )
+	{
+		m_curState.Reset();
+		m_curViewModelState.Reset();
+		m_staticState.Reset();
+	}
+	else
 	{
 		Vector vShadowDir( GetShadowDirection() );
 
@@ -1449,31 +1455,31 @@ void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSet
 
 		SunLightState_t &staticLightState = m_staticState.m_CSMParallelSplit.GetLightState();
 		static float s_flNextStaticVolumeUpdate = -1.0f;
-		bool bUpdateStatic;
-		if ( pLight->m_bCSMVolumeManualMode )
+		bool bUpdateStatic = false;
+		if ( !pLight->m_bCSMVolumeManualMode )
 		{
-			bUpdateStatic = false;
+			if ( gpGlobals->curtime > s_flNextStaticVolumeUpdate )
+			{
+				const Vector &vecOrigin = C_BasePlayer::GetLocalPlayer()->GetAbsOrigin();
+				staticLightState.m_vecStaticBoundsMin.x = vecOrigin.x - flMaxStaticShadowDist;
+				staticLightState.m_vecStaticBoundsMin.y = vecOrigin.y - flMaxStaticShadowDist;
+				staticLightState.m_vecStaticBoundsMin.z = pLight->m_vecSceneBounds_Min.z;
+				staticLightState.m_vecStaticBoundsMax.x = vecOrigin.x + flMaxStaticShadowDist;
+				staticLightState.m_vecStaticBoundsMax.y = vecOrigin.y + flMaxStaticShadowDist;
+				staticLightState.m_vecStaticBoundsMax.z = pLight->m_vecSceneBounds_Max.z;
+				staticLightState.m_bStaticBoundsValid = true;
+				s_flNextStaticVolumeUpdate = gpGlobals->curtime + cl_csm_volume_update_rate.GetFloat();
+				bUpdateStatic = true;
+			}
+		}
+		else
+		{
 			staticLightState.m_vecStaticBoundsMin = pLight->m_vecBounds_Min;
 			staticLightState.m_vecStaticBoundsMax = pLight->m_vecBounds_Max;
 			staticLightState.m_bStaticBoundsValid = pLight->m_bBoundsReady;
 		}
-		else if ( gpGlobals->curtime > s_flNextStaticVolumeUpdate )
-		{
-			const Vector &vecOrigin = C_BasePlayer::GetLocalPlayer()->GetAbsOrigin();
-			staticLightState.m_vecStaticBoundsMin.x = vecOrigin.x - flMaxStaticShadowDist;
-			staticLightState.m_vecStaticBoundsMin.y = vecOrigin.y - flMaxStaticShadowDist;
-			staticLightState.m_vecStaticBoundsMin.z = pLight->m_vecSceneBounds_Min.z;
-			staticLightState.m_vecStaticBoundsMax.x = vecOrigin.x + flMaxStaticShadowDist;
-			staticLightState.m_vecStaticBoundsMax.y = vecOrigin.y + flMaxStaticShadowDist;
-			staticLightState.m_vecStaticBoundsMax.z = pLight->m_vecSceneBounds_Max.z;
-			staticLightState.m_bStaticBoundsValid = true;
-			s_flNextStaticVolumeUpdate = gpGlobals->curtime + cl_csm_volume_update_rate.GetFloat();
-			bUpdateStatic = true;
-		}
-		else
-		{
-			bUpdateStatic = false;
-		}
+
+
 
 		bool bRenderStatic = false;
 		if ( m_bUnknown993c || cl_csm_cascade_static_force_on.GetBool() )
@@ -1594,12 +1600,6 @@ void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSet
 
 		m_bCSMIsActive = true;
 		m_bStateIsValid = true;
-	}
-	else
-	{
-		m_curState.Reset();
-		m_curViewModelState.Reset();
-		m_staticState.Reset();
 	}
 
 	if ( m_bCSMIsActive )

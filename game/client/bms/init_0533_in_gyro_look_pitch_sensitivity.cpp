@@ -158,6 +158,30 @@ static bool GetSummedAnalogActionData( int nAction, InputAnalogActionData_t &dat
 	return bGotData;
 }
 
+// The action is pressed if it is pressed on any controller.
+static bool GetCombinedDigitalActionData( int nAction, InputDigitalActionData_t &data )
+{
+	V_memset( &data, 0, sizeof( data ) );
+
+	bool bGotData = false;
+	int nControllers = inputsystem->GetNumSteamControllersConnected();
+	for ( int i = 0; i < nControllers; ++i )
+	{
+		InputDigitalActionData_t controllerData;
+		if ( !inputsystem->GetDigitalActionData( i, nAction, &controllerData ) )
+			continue;
+
+		if ( controllerData.bActive )
+		{
+			data.bActive = true;
+			data.bState = data.bState || controllerData.bState;
+		}
+		bGotData = true;
+	}
+
+	return bGotData;
+}
+
 const char *SteamInput_GetDigitalActionForCommand( const char *pszCommand )
 {
 	for ( int i = 0; i < ARRAYSIZE( g_ControllerDigitalGameActions ); ++i )
@@ -407,26 +431,8 @@ void CInput::SteamControllerMove( float frametime, CUserCmd *cmd )
 		ControllerDigitalActionToCommand &cmdmap = g_ControllerDigitalGameActions[ i ];
 		ControllerDigitalActionState &state = g_ControllerDigitalActionState[ i ];
 
-		// Combine the action over every controller
 		InputDigitalActionData_t data;
-		V_memset( &data, 0, sizeof( data ) );
-		bool bGotData = false;
-		int nCount = inputsystem->GetNumSteamControllersConnected();
-		for ( int j = 0; j < nCount; ++j )
-		{
-			InputDigitalActionData_t controllerData;
-			if ( inputsystem->GetDigitalActionData( j, cmdmap.handle, &controllerData ) )
-			{
-				if ( controllerData.bActive )
-				{
-					data.bActive = true;
-					data.bState = data.bState || controllerData.bState;
-				}
-				bGotData = true;
-			}
-		}
-
-		if ( !bGotData )
+		if ( !GetCombinedDigitalActionData( cmdmap.handle, data ) )
 		{
 			DWarning( "InputSystem", 2, "[STEAM INPUT]: Could not get data for action %s.\n", cmdmap.action );
 			continue;
