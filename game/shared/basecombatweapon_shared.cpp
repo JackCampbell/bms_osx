@@ -161,6 +161,14 @@ void CBaseCombatWeapon::GiveDefaultAmmo( void )
 	}
 }
 
+#ifdef GAME_DLL
+const weaponParams_t &CBaseCombatWeapon::GetWpnData( void ) const
+{
+	return *GetFileWeaponInfoFromHandle( m_hWeaponFileInfo );
+}
+#endif
+#line 163
+
 //-----------------------------------------------------------------------------
 // Purpose: Set mode to world model and start falling to the ground
 //-----------------------------------------------------------------------------
@@ -1001,6 +1009,7 @@ void CBaseCombatWeapon::OnPickedUp( CBaseCombatCharacter *pNewOwner )
 		m_OnPlayerPickup.FireOutput(pNewOwner, this);
 
 		// Play the pickup sound for 1st-person observers
+		if ( !HasSpawnFlags( SF_WEAPON_NO_PICKUP_SOUND ) ) {
 		CRecipientFilter filter;
 		for ( int i=1; i <= gpGlobals->maxClients; ++i )
 		{
@@ -1013,7 +1022,7 @@ void CBaseCombatWeapon::OnPickedUp( CBaseCombatCharacter *pNewOwner )
 		if ( filter.GetRecipientCount() )
 		{
 			CBaseEntity::EmitSound( filter, pNewOwner->entindex(), "Player.PickupWeapon" );
-		}
+		} }
 
 		// Robin: We don't want to delete weapons the player has picked up, so 
 		// clear the name of the weapon. This prevents wildcards that are meant 
@@ -1241,7 +1250,7 @@ void CBaseCombatWeapon::Equip( CBaseCombatCharacter *pOwner )
 	RemoveSolidFlags( FSOLID_TRIGGER );
 	FollowEntity( pOwner );
 	SetOwner( pOwner );
-	SetOwnerEntity( pOwner );
+	SetOwnerEntity( pOwner ); m_iWorldModelIndex = CBaseEntity::PrecacheModel( GetWorldModel() );
 
 	// Break any constraint I might have to the world.
 	RemoveEffects( EF_ITEM_BLINK );
@@ -2309,7 +2318,7 @@ bool CBaseCombatWeapon::ReloadsSingly( void ) const
 //-----------------------------------------------------------------------------
 bool CBaseCombatWeapon::Reload( void )
 {
-	return DefaultReload( GetMaxClip1(), GetMaxClip2(), ACT_VM_RELOAD );
+	return DefaultReload( GetMaxClip1(), GetMaxClip2(), GetReloadActivity() );
 }
 
 //=========================================================
@@ -2574,7 +2583,7 @@ void CBaseCombatWeapon::PrimaryAttack( void )
 	info.m_vecSpread = GetActiveWeapon()->GetBulletSpread( WEAPON_ATTACK_PRIMARY );
 #endif // CLIENT_DLL
 
-	pPlayer->FireBullets( info );
+	info.m_pAttacker = pPlayer; FireBullets( info );
 
 	if (!m_iClip1 && pPlayer->GetAmmoCount(m_iPrimaryAmmoType) <= 0)
 	{

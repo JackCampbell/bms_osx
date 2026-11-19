@@ -54,23 +54,7 @@ void CTakeDamageInfo::Init( CBaseEntity *pInflictor, CBaseEntity *pAttacker, CBa
 	m_iDamageCustom = iCustomDamage;
 
 	m_flMaxDamage = flDamage;
-	bool bValidForce = damageForce.IsValid();
-	if ( damageForce != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) && bValidForce )
-	{
-		float flForce = damageForce.Length();
-		if ( flForce > 0.0f )
-		{
-			m_vecDamageForce = damageForce.Normalized() * MIN( flForce, 65536.0f );
-		}
-		else
-		{
-			m_vecDamageForce = vec3_origin;
-		}
-	}
-	else
-	{
-		m_vecDamageForce = vec3_origin;
-	}
+	SetDamageForce( damageForce );
 	m_vecDamagePosition = damagePosition;
 	m_vecReportedPosition = reportedPosition;
 	m_iAmmoType = -1;

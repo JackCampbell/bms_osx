@@ -51,34 +51,7 @@ int GetAttachTypeFromString( const char *pszString )
 	return -1;
 }
 
-//-----------------------------------------------------------------------------
-// Purpose: 
-// Input  : list - 
-//-----------------------------------------------------------------------------
-void GetParticleManifest( CUtlVector<CUtlString>& list )
-{
-	// Open the manifest file, and read the particles specified inside it
-	KeyValues *manifest = new KeyValues( PARTICLES_MANIFEST_FILE );
-	if ( manifest->LoadFromFile( filesystem, PARTICLES_MANIFEST_FILE, "GAME" ) )
-	{
-		for ( KeyValues *sub = manifest->GetFirstSubKey(); sub != NULL; sub = sub->GetNextKey() )
-		{
-			if ( !Q_stricmp( sub->GetName(), "file" ) )
-			{
-				list.AddToTail( sub->GetString() );
-				continue;
-			}
-
-			Warning( "CParticleMgr::Init:  Manifest '%s' with bogus file type '%s', expecting 'file'\n", PARTICLES_MANIFEST_FILE, sub->GetName() );
-		}
-	}
-	else
-	{
-		Warning( "PARTICLE SYSTEM: Unable to load manifest file '%s'\n", PARTICLES_MANIFEST_FILE );
-	}
-
-	manifest->deleteThis();
-}
+#line 82
 
 
 //-----------------------------------------------------------------------------

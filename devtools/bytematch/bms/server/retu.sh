@@ -6,7 +6,8 @@
 #   game/server/obj_<new>/, results to obj_logs/res/<new>.json, compared with the same objects of
 #   game/server/obj_<base>/ measured alone (obj_logs/res/<new>.base.json; COMDAT attribution differs
 #   between whole-directory and subset runs).
-# Env: JOBS (parallel compiles, default 4), LIST=1 (cmpres --list).
+# Env: JOBS (parallel compiles, default 2), CPUS (docker --cpus, default 2), LIST=1 (cmpres --list),
+#      EXTRA (extra g++ flags appended to every command, e.g. -DHL2_EPISODIC).
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=$(cd "$HERE/../../../.." && pwd)
@@ -23,12 +24,12 @@ for tu in "$@"; do
   line=$(grep -E "^echo \"---- $tu ----\"" "$LOG" | head -1 | sed -E 's/^echo "[^"]*"; //')
   [ -z "$line" ] && { echo "no command for $tu" >&2; exit 1; }
   line=$(echo "$line" | sed -E "s#\./obj_[A-Za-z0-9_-]+#./obj_$NEW#; s#obj_[A-Za-z0-9_-]+/#obj_$NEW/#g")
-  echo "cd /workspace/src/game/server && $line" >> "$cmds"
+  echo "cd /workspace/src/game/server && $line ${EXTRA:-}" >> "$cmds"
   objs+=("$SRC/game/server/obj_$NEW/${tu%.*}.o"); bobjs+=("$SRC/game/server/obj_$BASE/${tu%.*}.o")
 done
 docker rm -f "sr2-retu-$NEW" >/dev/null 2>&1 || true
-docker run --rm --name "sr2-retu-$NEW" --platform linux/amd64 -v "$SRC":/workspace/src -v "$HERE/../linux/fake_cpuinfo":/proc/cpuinfo:ro "$IMAGE" \
-  bash -c "tr '\n' '\0' < /workspace/src/obj_logs/retu_$$.cmds | xargs -0 -P ${JOBS:-4} -I{} bash -c '{}' 2>&1 | grep -E 'error|Error' | head -20" || true
+docker run --rm --cpus "${CPUS:-2}" --name "sr2-retu-$NEW" --platform linux/amd64 -v "$SRC":/workspace/src -v "$HERE/../linux/fake_cpuinfo":/proc/cpuinfo:ro "$IMAGE" \
+  bash -c "tr '\n' '\0' < /workspace/src/obj_logs/retu_$$.cmds | xargs -0 -P ${JOBS:-2} -I{} bash -c '{}' 2>&1 | grep -E 'error|Error' | head -20" || true
 rm -f "$cmds"
 keep=(); bkeep=()
 for i in "${!objs[@]}"; do
