@@ -218,9 +218,14 @@ inline C_EnvDecalTrailSystem *CDecalTrail::CreateTrail( trace_t &tr )
 
 void CDecalTrail::AddTrace( trace_t &tr )
 {
-	if ( !m_bValid )
-		return;
+	if ( m_bValid )
+	{
+		UpdateTrail( tr );
+	}
+}
 
+inline void CDecalTrail::UpdateTrail( trace_t &tr )
+{
 	if ( ( tr.surface.flags & SURF_SKY ) || !IsStaticSurface( tr ) || m_bBreak )
 	{
 		m_hTrail = NULL;

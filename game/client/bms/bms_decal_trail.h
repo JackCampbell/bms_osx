@@ -44,6 +44,7 @@ public:
 private:
 	C_EnvDecalTrailSystem *CreateTrail( trace_t &tr );
 	void ImpactDecal( trace_t &tr );
+	void UpdateTrail( trace_t &tr );
 
 	DecalTrailParams_t						m_Params;
 	CHandle<C_EnvDecalTrailSystem>			m_hTrail;
