@@ -2561,13 +2561,6 @@ int	CModelRender::DrawModelExStaticProp( ModelRenderInfo_t &pInfo )
 	if ( !(pInfo.flags & STUDIO_RENDER) )
 		return 0;
 
-	// Convert the instance to a decal handle.
-	StudioDecalHandle_t decalHandle = STUDIORENDER_DECAL_INVALID;
-	if ( (pInfo.instance != MODEL_INSTANCE_INVALID) && !(pInfo.flags & STUDIO_SHADOWDEPTHTEXTURE) )
-	{
-		decalHandle = m_ModelInstances[pInfo.instance].m_DecalHandle;
-	}
-
 	int drawFlags = STUDIORENDER_DRAW_ENTIRE_MODEL;
 	if ( pInfo.flags & STUDIO_TWOPASS )
 	{
@@ -2599,27 +2592,30 @@ int	CModelRender::DrawModelExStaticProp( ModelRenderInfo_t &pInfo )
 	// Shadow state...
 	g_pShadowMgr->SetModelShadowState( pInfo.instance );
 
-	// OPTIMIZE: Try to precompute part of this mess once a frame at the very least.
-	bool bUsesBumpmapping = ( g_pMaterialSystemHardwareConfig->GetDXSupportLevel() >= 80 ) && ( pInfo.pModel->flags & MODELFLAG_STUDIOHDR_USES_BUMPMAPPING );
-
 	bool bStaticLighting = (( drawFlags & STUDIORENDER_DRAW_STATIC_LIGHTING ) &&
 		( state.m_pStudioHdr->flags & STUDIOHDR_FLAGS_STATIC_PROP ) && 
-		( !bUsesBumpmapping ) && 
 		( pInfo.instance != MODEL_INSTANCE_INVALID ) &&
-		g_pMaterialSystemHardwareConfig->SupportsColorOnSecondStream() );
+		g_pMaterialSystemHardwareConfig->SupportsColorOnSecondStream() &&
+		r_bakedvertexlit.GetBool() );
+
+	if ( pInfo.instance != MODEL_INSTANCE_INVALID )
+	{
+		IHandleEntity *pProp = m_ModelInstances[pInfo.instance].m_pRenderable->GetIClientUnknown();
+		bStaticLighting = bStaticLighting && !StaticPropMgr()->PropHasBakedLightingDisabled( pProp );
+	}
 
 	bool bVertexLit = ( pInfo.pModel->flags & MODELFLAG_VERTEXLIT ) != 0;
 	bool bNeedsEnvCubemap = r_showenvcubemap.GetInt() || ( pInfo.pModel->flags & MODELFLAG_STUDIOHDR_USES_ENV_CUBEMAP );
 
 	if ( r_drawmodellightorigin.GetBool() )
 	{
-		DebugDrawLightingOrigin( state, pInfo );
 	}
 
 	ColorMeshInfo_t *pColorMeshes = NULL;
 	DataCacheHandle_t hColorMeshData = DC_INVALID_HANDLE;
 	if ( bStaticLighting )
 	{
+		VPROF( "DrawModelExStaticProp (StaticLighting)" );
 		// have static lighting, get from cache
 		hColorMeshData = m_ModelInstances[pInfo.instance].m_ColorMeshHandle;
 		CColorMeshData *pColorMeshData = CacheGet( hColorMeshData );
@@ -2660,6 +2656,7 @@ int	CModelRender::DrawModelExStaticProp( ModelRenderInfo_t &pInfo )
 	// Don't bother if we're rendering to shadow depth texture
 	if ( ( bVertexLit || bNeedsEnvCubemap ) && !bShadowDepth )
 	{
+		VPROF( "DrawModelExStaticProp (DynamicLighting)" );
 		// See if we're using static lighting
 		LightCacheHandle_t* pLightCache = NULL;
 		if ( pInfo.instance != MODEL_INSTANCE_INVALID )
@@ -2684,7 +2681,7 @@ int	CModelRender::DrawModelExStaticProp( ModelRenderInfo_t &pInfo )
 	Assert( modelloader->IsLoaded( pInfo.pModel ) );
 	info.m_pStudioHdr = state.m_pStudioHdr;
 	info.m_pHardwareData = state.m_pStudioHWData;
-	info.m_Decals = decalHandle;
+	info.m_Decals = STUDIORENDER_DECAL_INVALID;
 	info.m_Skin = pInfo.skin;
 	info.m_Body = pInfo.body;
 	info.m_HitboxSet = pInfo.hitboxset;
@@ -2697,11 +2694,28 @@ int	CModelRender::DrawModelExStaticProp( ModelRenderInfo_t &pInfo )
 		drawFlags |= STUDIORENDER_SHADOWDEPTHTEXTURE;
 	}
 
+	if ( pInfo.flags & STUDIO_SSAODEPTHTEXTURE )
+	{
+		drawFlags |= STUDIORENDER_SSAODEPTHTEXTURE;
+	}
+	else
+	{
+		drawFlags |= STUDIORENDER_GBUFFERTEXTURE;
+	}
+
 #ifdef _DEBUG
 	Vector tmp;
 	MatrixGetColumn( *pInfo.pModelToWorld, 3, &tmp );
 	Assert( VectorsAreEqual( pInfo.origin, tmp, 1e-3 ) );
 #endif
+
+	float flColor[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
+	if ( pInfo.pRenderable )
+	{
+		pInfo.pRenderable->GetColorModulation( flColor );
+		flColor[3] = pInfo.pRenderable->GetColorModulationAlpha();
+	}
+	g_pStudioRender->SetColorModulation( flColor );
 
 	g_pStudioRender->DrawModelStaticProp( info, *pInfo.pModelToWorld, drawFlags );
 
