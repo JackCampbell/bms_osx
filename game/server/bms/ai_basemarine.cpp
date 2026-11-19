@@ -469,7 +469,7 @@ bool CAI_BaseMarine::MovementCost( int moveType, const Vector &vecStart, const V
 				float flPenalty = 0.0f;
 				if ( IsFinite( pEntry->m_flDot ) )
 				{
-					float flDistance = clamp( pEntry->m_flDistance, 0.0f, 512.0f );
+					float flDistance = Clamp( pEntry->m_flDistance, 0.0f, 512.0f );
 					flPenalty = ( pEntry->m_flDot + 1.0f ) * 0.5f * ( 512.0f - flDistance );
 				}
 				flCost += flPenalty;
@@ -493,9 +493,9 @@ bool CAI_BaseMarine::MovementCost( int moveType, const Vector &vecStart, const V
 		float flPenalty = 0.0f;
 		if ( IsFinite( pEntry->m_flDot ) )
 		{
-			float flDistance = clamp( pEntry->m_flDistance, 0.0f, 4096.0f );
+			float flDistance = Clamp( pEntry->m_flDistance, 0.0f, 4096.0f );
 			float flDot = MAX( pEntry->m_flDot, 0.0f );
-			flPenalty = sqrt( flDot ) * ( 4096.0f - flDistance );
+			flPenalty = sqrtf( flDot ) * ( 4096.0f - flDistance );
 		}
 
 		flCost += ( pEnemy == GetEnemy() ? 1.0f : 0.375f ) * flPenalty;
@@ -2094,7 +2094,7 @@ int CAI_BaseMarine::TranslateSchedule( int scheduleType )
 
 			float flRange = RandomFloat( 256.0f, 768.0f );
 			float flVisibility = ( pEnemy && FVisible( pEnemy ) ) ? 1.0f : 0.25f;
-			float flFraction = clamp( flDist / ( flVisibility * flRange ), 0.0f, 1.0f );
+			float flFraction = Clamp( flDist / ( flVisibility * flRange ), 0.0f, 1.0f );
 
 			if ( RandomFloat( 0.0f, 1.0f ) < 1.0f - flFraction )
 				return SCHED_MARINE_PLAY_CAT_AND_MOUSE;
@@ -2178,7 +2178,7 @@ int CAI_BaseMarine::TranslateSchedule( int scheduleType )
 
 			float flRange = RandomFloat( 256.0f, 768.0f );
 			float flVisibility = ( pEnemy && FVisible( pEnemy ) ) ? 1.0f : 0.25f;
-			float flFraction = clamp( flDist / ( flVisibility * flRange ), 0.0f, 1.0f );
+			float flFraction = Clamp( flDist / ( flVisibility * flRange ), 0.0f, 1.0f );
 
 			if ( RandomFloat( 0.0f, 1.0f ) < 1.0f - flFraction )
 				return SCHED_MARINE_PLAY_CAT_AND_MOUSE;
@@ -2271,13 +2271,13 @@ float CAI_BaseMarine::GetMovementSpeedScale() const
 		{
 			float flSkill = 1.0f;
 			if ( g_pGameRules )
-				flSkill = clamp( (float)g_pGameRules->GetSkillLevel(), 1.0f, 3.0f );
+				flSkill = Clamp( (float)g_pGameRules->GetSkillLevel(), 1.0f, 3.0f );
 
-			float flFraction = ( flTimeSinceTag * sqrt( flSkill ) ) / flRecoveryTime;
+			float flFraction = ( flTimeSinceTag * sqrtf( flSkill ) ) / flRecoveryTime;
 			if ( flFraction < 1.0f )
 			{
-				flFraction = clamp( flFraction, 1.0f / 256.0f, 1.0f );
-				return ( ( flFraction * flFraction + flFraction ) * 0.5f - sqrt( flFraction ) ) / flSkill + sqrt( flFraction );
+				flFraction = Clamp( flFraction, 1.0f / 256.0f, 1.0f );
+				return ( ( flFraction * flFraction + flFraction ) * 0.5f - sqrtf( flFraction ) ) / flSkill + sqrtf( flFraction );
 			}
 		}
 	}
@@ -3542,10 +3542,10 @@ Vector CAI_BaseMarine::GetSuppressionPoint()
 
 			if ( candidates.Count() )
 			{
-				int iCandidate = Floor2Int( sqrt( RandomFloat( 0.0f, candidates.Count() - 1 ) ) + 0.5f );
+				int iCandidate = (int)floorf( sqrtf( RandomFloat( 0.0f, candidates.Count() - 1 ) ) + 0.5f );
 				Vector vecCandidate = candidates[iCandidate];
 
-				float flFraction = clamp( ( vecCenter - EyePosition() ).Length() / flRadius * 0.5f, 0.0f, 1.0f );
+				float flFraction = Clamp( ( vecCenter - EyePosition() ).Length() / flRadius * 0.5f, 0.0f, 1.0f );
 				m_vecSuppressionPoint = vecCenter + ( vecCandidate - vecCenter ) * flFraction;
 			}
 		}
