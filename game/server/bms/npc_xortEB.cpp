@@ -235,7 +235,7 @@ public:
 	int		SelectCombatScheduleEvil( void );
 	int		SelectCombatScheduleEvil_Brave( void );
 	int		SelectCombatScheduleEvil_Afraid( void );
-	bool	TestAndSelectSideStepRandomly( void );
+	int		TestAndSelectSideStepRandomly( void );
 	bool	TestAndSelectSideStepRandomly_Gesture( void );
 	bool	TestSideStepDodge( Vector vecStart, Vector vecEnd );
 	int		UpdateEnemyGunDirectionAvoidance( bool bGesture, int nTime, int nChance );
@@ -981,12 +981,94 @@ int CNPC_XortEB::SelectCombatScheduleEvil_Afraid( void )
 
 bool CNPC_XortEB::TestAndSelectSideStepRandomly_Gesture( void )
 {
-	return false;
+	if ( !sk_xorteb_dodge_gesture_enabled.GetBool() )
+		return false;
+
+	int nDirection = ( RandomInt( 0, 100 ) < 50 ) ? 1 : -1;
+	if ( m_DodgeGes_nLastRight == ACT_VORT_DODGE_RIGHT_GESTURE )
+	{
+		nDirection = -1;
+	}
+	else if ( m_DodgeGes_nLastRight == ACT_VORT_DODGE_LEFT_GESTURE )
+	{
+		nDirection = 1;
+	}
+
+	float flDist = sk_xorteb_dodge_move_speed.GetFloat() * sk_xorteb_dodge_gesture_time_movement.GetFloat();
+
+	Vector vecRight;
+	GetVectors( NULL, &vecRight, NULL );
+
+	Vector vecOrigin = GetAbsOrigin();
+	Vector vecEnd = vecOrigin + vecRight * nDirection * flDist;
+
+	int nActivity;
+	if ( TestSideStepDodge( vecOrigin, vecEnd ) )
+	{
+		nActivity = ( nDirection == 1 ) ? ACT_VORT_DODGE_RIGHT_GESTURE : ACT_VORT_DODGE_LEFT_GESTURE;
+	}
+	else
+	{
+		nActivity = -1;
+	}
+
+	vecEnd = vecOrigin - vecRight * nDirection * flDist;
+	if ( TestSideStepDodge( vecOrigin, vecEnd ) )
+	{
+		nActivity = ( nDirection == 1 ) ? ACT_VORT_DODGE_RIGHT_GESTURE : ACT_VORT_DODGE_LEFT_GESTURE;
+	}
+
+	m_DodgeGes_nLastRight = 0;
+
+	if ( nActivity <= 0 )
+		return false;
+
+	if ( nActivity == ACT_VORT_DODGE_LEFT_GESTURE )
+	{
+		m_DodgeGes_nLastRight = -1;
+	}
+	else if ( nActivity == ACT_VORT_DODGE_RIGHT_GESTURE )
+	{
+		m_DodgeGes_nLastRight = 1;
+	}
+
+	AddGesture( (Activity)nActivity, sk_xorteb_dodge_gesture_time.GetFloat(), true );
+	m_DodgeGes_Slots.AddToTail( gpGlobals->curtime + ( g_pGameRules->IsSkillLevel( SKILL_HARD ) ? sk_xorteb_dodge_gesture_cd_hard.GetFloat() : sk_xorteb_dodge_gesture_cd.GetFloat() ) );
+	m_DodgeGes_PlayTime = gpGlobals->curtime + sk_xorteb_dodge_gesture_time.GetFloat();
+	m_DodgeGes_TimeMovement = sk_xorteb_dodge_gesture_time_movement.GetFloat();
+	return true;
 }
 
-bool CNPC_XortEB::TestAndSelectSideStepRandomly( void )
+int CNPC_XortEB::TestAndSelectSideStepRandomly( void )
 {
-	return false;
+	int nDirection = ( RandomInt( 0, 100 ) < 50 ) ? 1 : -1;
+	if ( m_DodgeMain_nLastRight == ACT_VORT_DODGE_RIGHT )
+	{
+		nDirection = -1;
+	}
+	else if ( m_DodgeMain_nLastRight == ACT_VORT_DODGE_LEFT )
+	{
+		nDirection = 1;
+	}
+
+	static float staticMyWidth = WorldAlignSize().x * 0.5f;
+
+	Vector vecRight;
+	GetVectors( NULL, &vecRight, NULL );
+
+	Vector vecOrigin = GetAbsOrigin();
+	Vector vecEnd = vecOrigin + vecRight * staticMyWidth * nDirection;
+	if ( !TestSideStepDodge( vecOrigin, vecEnd ) )
+	{
+		vecEnd = vecOrigin - vecRight * staticMyWidth * nDirection;
+		if ( !TestSideStepDodge( vecOrigin, vecEnd ) )
+			return 0;
+	}
+
+	if ( nDirection == 1 )
+		return ACT_VORT_DODGE_RIGHT;
+
+	return ACT_VORT_DODGE_LEFT;
 }
 
 bool CNPC_XortEB::TestSideStepDodge( Vector vecStart, Vector vecEnd )
