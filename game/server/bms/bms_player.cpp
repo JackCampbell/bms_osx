@@ -141,7 +141,7 @@ public:
 
 	virtual ~CBlackMesaRagdoll();
 
-	virtual int ObjectCaps( void ) { return BaseClass::ObjectCaps() & ~FCAP_ACROSS_TRANSITION; }
+	virtual int ObjectCaps( void ) { return BaseClass::ObjectCaps() | FCAP_DONT_SAVE; }
 	virtual int UpdateTransmitState() { return SetTransmitState( FL_EDICT_ALWAYS ); }
 
 	void PruneThink( void );
@@ -801,7 +801,7 @@ void CBlackMesaPlayer::GetCharacterModelData( const char *pszCharacter, const ch
 
 	if ( models.IsValidIndex( iIndex ) )
 	{
-		*ppszModel = STRING( models[iIndex].m_iszModel );
+		*ppszModel = STRING( (*ppData)->m_iszModel );
 	}
 }
 
@@ -2768,21 +2768,21 @@ Activity CBlackMesaPlayer::GetFlinchActivity(  )
 	switch ( LastHitGroup() )
 	{
 	case HITGROUP_HEAD:
-		return ACT_FLINCH_HEAD;
+		return ACT_GESTURE_FLINCH_HEAD;
 	case HITGROUP_CHEST:
-		return ACT_FLINCH_CHEST;
+		return ACT_GESTURE_FLINCH_CHEST;
 	case HITGROUP_STOMACH:
-		return ACT_FLINCH_STOMACH;
+		return ACT_GESTURE_FLINCH_STOMACH;
 	case HITGROUP_LEFTARM:
-		return ACT_FLINCH_LEFTARM;
+		return ACT_GESTURE_FLINCH_LEFTARM;
 	case HITGROUP_RIGHTARM:
-		return ACT_FLINCH_RIGHTARM;
+		return ACT_GESTURE_FLINCH_RIGHTARM;
 	case HITGROUP_LEFTLEG:
-		return ACT_FLINCH_LEFTLEG;
+		return ACT_GESTURE_FLINCH_LEFTLEG;
 	case HITGROUP_RIGHTLEG:
-		return ACT_FLINCH_RIGHTLEG;
+		return ACT_GESTURE_FLINCH_RIGHTLEG;
 	default:
-		return ACT_FLINCH_CHEST;
+		return ACT_GESTURE_FLINCH_CHEST;
 	}
 }
 
@@ -4418,7 +4418,7 @@ void CBlackMesaPlayer::ValidateCurrentObserverTarget(  )
 		}
 	}
 
-	if ( m_hObserverTarget && !m_hObserverTarget->IsPlayer() && GetObserverMode() == OBS_MODE_IN_EYE )
+	if ( m_hObserverTarget && !m_hObserverTarget->IsPlayer() && m_iObserverMode == OBS_MODE_IN_EYE )
 	{
 		ForceObserverMode( OBS_MODE_CHASE );
 	}
