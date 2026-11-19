@@ -65,7 +65,7 @@ public:
 	virtual bool			FlashlightTurnOn( bool bPlaySound = false );
 	virtual void			FlashlightTurnOff( bool bPlaySound = false );
 	virtual void			Virtual_3b21a0( void );
-	virtual void			Virtual_3b2120( void );
+	virtual int				Virtual_3b2120( void );
 	virtual void			Virtual_3b0150( void );
 	virtual void			Virtual_3b2b40( void );
 

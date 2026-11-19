@@ -69,8 +69,9 @@ void C_BlackMesaPlayer::Virtual_3b21a0( void )
 {
 }
 
-void C_BlackMesaPlayer::Virtual_3b2120( void )
+int C_BlackMesaPlayer::Virtual_3b2120( void )
 {
+	return 0;
 }
 
 void C_BlackMesaPlayer::Virtual_3b0150( void )
