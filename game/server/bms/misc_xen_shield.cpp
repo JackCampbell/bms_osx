@@ -857,12 +857,13 @@ void CXenHealingPylon::RequestHealingForEntity( CBaseEntity *pEntity, int iAttac
 //-----------------------------------------------------------------------------
 void CXenHealingPylon::InputRequestHealingForEntity( inputdata_t &inputdata )
 {
-	if ( inputdata.value.FieldType() != FIELD_STRING || inputdata.value.StringID() == NULL_STRING )
+	string_t iszValue = inputdata.value.StringID();
+	if ( inputdata.value.FieldType() != FIELD_STRING || iszValue == NULL_STRING )
 		return;
 
-	char szEntityName[1024] = { 0 };
-	char szAttachmentName[1024] = { 0 };
 	char szToken[1024];
+	char szEntityName[1024] = "";
+	char szAttachmentName[1024] = "";
 
 	const char *pszInput = engine->ParseFile( STRING( inputdata.value.StringID() ), szToken, sizeof( szToken ) );
 	V_strncpy( szEntityName, szToken, sizeof( szEntityName ) );
@@ -941,7 +942,7 @@ FORCEINLINE T InterpolateShieldValues( const T *pValues, int iValuesUsed, float 
 //-----------------------------------------------------------------------------
 void CXenShieldController::Precache( void )
 {
-	char szModelName[1024] = { 0 };
+	char szModelName[1024] = "";
 
 	if ( m_iszPanelModelNameTemplate == NULL_STRING )
 	{
@@ -964,7 +965,7 @@ void CXenShieldController::Spawn( void )
 
 	Precache();
 
-	char szModelName[1024] = { 0 };
+	char szModelName[1024] = "";
 	Vector vecOrigin = GetAbsOrigin();
 	QAngle angAngles = GetAbsAngles();
 
@@ -1309,7 +1310,7 @@ void CXenShieldPanel::Spawn( void )
 	SetRenderMode( kRenderTransAlpha );
 
 	IPhysicsObject *pPhysicsObject = VPhysicsInitNormal( SOLID_VPHYSICS, FSOLID_NOT_STANDABLE, true );
-	pPhysicsObject->EnableMotion( false );
+	pPhysicsObject->EnableCollisions( false );
 
 	SetCollisionGroup( BMSCOLLISION_GROUP_NIHILANTH );
 
