@@ -82,6 +82,9 @@
 #include "weapon_physcannon.h"
 #endif
 
+#include "autoaimsystem.h"
+#include "player_pickup.h"
+
 ConVar autoaim_max_dist( "autoaim_max_dist", "2160" ); // 2160 = 180 feet
 ConVar autoaim_max_deflect( "autoaim_max_deflect", "0.99" );
 
@@ -5062,7 +5065,7 @@ void CBasePlayer::Activate( void )
 {
 	BaseClass::Activate();
 
-	AimTarget_ForceRepopulateList();
+	AutoAimSystem()->Repopulate();
 
 	RumbleEffect( RUMBLE_STOP_ALL, 0, RUMBLE_FLAGS_NONE );
 
@@ -6905,12 +6908,7 @@ void CBasePlayer::CheckTrainUpdate( void )
 //-----------------------------------------------------------------------------
 bool CBasePlayer::ShouldAutoaim( void )
 {
-	// cannot be in multiplayer
-	if ( gpGlobals->maxClients > 1 )
-		return false;
-
-	// autoaiming is only for easy and medium skill
-	return ( IsX360() || !g_pGameRules->IsSkillLevel(SKILL_HARD) );
+	return AutoAimSystem()->IsAutoAimAllowed() && AutoAimSystem()->IsAutoAimEnabled();
 }
 
 //-----------------------------------------------------------------------------
@@ -6949,7 +6947,9 @@ void CBasePlayer::GetAutoaimVector( autoaim_params_t &params )
 	if ( ( ShouldAutoaim() == false ) || ( params.m_fScale == AUTOAIM_SCALE_DIRECT_ONLY ) )
 	{
 		Vector	forward;
-		AngleVectors( EyeAngles() + m_Local.m_vecPunchAngle, &forward );
+		QAngle	aimAngles;
+		GetAimAngles( aimAngles );
+		AngleVectors( aimAngles, &forward );
 
 		params.m_vecAutoAimDir = forward;
 		params.m_hAutoAimEntity.Set(NULL);
@@ -6997,7 +6997,9 @@ void CBasePlayer::GetAutoaimVector( autoaim_params_t &params )
 	{
 		// always use non-sticky autoaim
 		m_vecAutoAim = angles * 0.9f;
-		AngleVectors( EyeAngles() + m_Local.m_vecPunchAngle + m_vecAutoAim, &forward );
+		QAngle aimAngles;
+		GetAimAngles( aimAngles );
+		AngleVectors( aimAngles + m_vecAutoAim, &forward );
 	}
 
 	params.m_vecAutoAimDir = forward;
@@ -7010,31 +7012,7 @@ void CBasePlayer::GetAutoaimVector( autoaim_params_t &params )
 //-----------------------------------------------------------------------------
 float CBasePlayer::GetAutoaimScore( const Vector &eyePosition, const Vector &viewDir, const Vector &vecTarget, CBaseEntity *pTarget, float fScale, CBaseCombatWeapon *pActiveWeapon )
 {
-	float radiusSqr;
-	float targetRadius = pTarget->GetAutoAimRadius() * fScale;
-
-	if( pActiveWeapon != NULL )
-		targetRadius *= pActiveWeapon->WeaponAutoAimScale();
-
-	float targetRadiusSqr = Square( targetRadius );
-
-	Vector vecNearestPoint = PointOnLineNearestPoint( eyePosition, eyePosition + viewDir * 8192, vecTarget );
-	Vector vecDiff = vecTarget - vecNearestPoint;
-
-	radiusSqr = vecDiff.LengthSqr();
-
-	if( radiusSqr <= targetRadiusSqr )
-	{
-		float score;
-
-		score = 1.0f - (radiusSqr / targetRadiusSqr);
-
-		Assert( score >= 0.0f && score <= 1.0f );
-		return score;
-	}
-	
-	// 0 means no score- doesn't qualify for autoaim.
-	return 0.0f;
+	return AutoAimSystem()->GetAutoAimScore( eyePosition, viewDir, vecTarget, pTarget, fScale, pActiveWeapon );
 }
 
 //-----------------------------------------------------------------------------
@@ -7085,7 +7063,7 @@ QAngle CBasePlayer::AutoaimDeflection( Vector &vecSrc, autoaim_params_t &params 
 
 	CBaseEntity *pEntHit = tr.m_pEnt;
 
-	if ( pEntHit && pEntHit->m_takedamage != DAMAGE_NO && pEntHit->GetHealth() > 0 )
+	if ( !IsPlayerHoldingItem( pEntHit ) && pEntHit && pEntHit->m_takedamage != DAMAGE_NO && pEntHit->GetHealth() > 0 )
 	{
 		// don't look through water
 		if (!((GetWaterLevel() != 3 && pEntHit->GetWaterLevel() == 3) || (GetWaterLevel() == 3 && pEntHit->GetWaterLevel() == 0)))
@@ -7126,126 +7104,29 @@ QAngle CBasePlayer::AutoaimDeflection( Vector &vecSrc, autoaim_params_t &params 
 		}
 	}
 
-	int count = AimTarget_ListCount();
-	if ( count )
+	bestent = AutoAimSystem()->GetBestAutoAimCandidate( this, bestdir, params.m_fMaxDist, params.m_fScale );
+	if ( bestent && !IsPlayerHoldingItem( bestent ) )
 	{
-		CBaseEntity **pList = (CBaseEntity **)stackalloc( sizeof(CBaseEntity *) * count );
-		AimTarget_ListCopy( pList, count );
+		QAngle bestang;
 
-		for ( int i = 0; i < count; i++ )
+		VectorAngles( bestdir, bestang );
+
+		if( IsInAVehicle() )
 		{
-			Vector center;
-			Vector dir;
-			CBaseEntity *pEntity = pList[i];
-
-			// Don't autoaim at anything that doesn't want to be.
-			if( !pEntity->ShouldAttractAutoAim(this) )
-				continue;
-
-			// Don't shoot yourself
-			if ( pEntity == this )
-				continue;
-
-			if ( (pEntity->IsNPC() && !pEntity->IsAlive()) || !pEntity->edict() )
-				continue;
-
-			if ( !g_pGameRules->ShouldAutoAim( this, pEntity->edict() ) )
-				continue;
-
-			// don't look through water
-			if ((GetWaterLevel() != 3 && pEntity->GetWaterLevel() == 3) || (GetWaterLevel() == 3 && pEntity->GetWaterLevel() == 0))
-				continue;
-
-			if( pEntity->MyNPCPointer() )
-			{
-				// If this entity is an NPC, only aim if it is an enemy.
-				if ( IRelationType( pEntity ) != D_HT )
-				{
-					if ( !pEntity->IsPlayer() && !g_pGameRules->IsDeathmatch())
-						// Msg( "friend\n");
-						continue;
-				}
-			}
-
-			// Don't autoaim at the noisy bodytarget, this makes the autoaim crosshair wobble.
-			//center = pEntity->BodyTarget( vecSrc, false );
-			center = pEntity->WorldSpaceCenter();
-
-			dir = (center - vecSrc);
-			
-			float dist = dir.Length2D();
-			VectorNormalize( dir );
-
-			// Skip if out of range.
-			if( dist > params.m_fMaxDist )
-				continue;
-
-			float dot = DotProduct (dir, v_forward );
-
-			// make sure it's in front of the player
-			if( dot < 0 )
-				continue;
-
-			if( !(pEntity->GetFlags() & FL_FLY) )
-			{
-				// Refuse to take wild shots at targets far from reticle.
-				if( GetActiveWeapon() != NULL && dot < GetActiveWeapon()->GetMaxAutoAimDeflection() )
-				{
-					// Be lenient if the player is looking down, though. 30 degrees through 90 degrees of pitch.
-					// (90 degrees is looking down at player's own 'feet'. Looking straight ahead is 0 degrees pitch.
-					// This was done for XBox to make it easier to fight headcrabs around the player's feet.
-					if( eyeAngles.x < 30.0f || eyeAngles.x > 90.0f || g_pGameRules->GetAutoAimMode() != AUTOAIM_ON_CONSOLE )
-					{
-						continue;
-					}
-				}
-			}
-
-			score = GetAutoaimScore(vecSrc, v_forward, pEntity->GetAutoAimCenter(), pEntity, params.m_fScale, GetActiveWeapon() );
-
-			if( score <= bestscore )
-			{
-				continue;
-			}
-
-			UTIL_TraceLine( vecSrc, center, MASK_SHOT, &traceFilter, &tr );
-
-			if (tr.fraction != 1.0 && tr.m_pEnt != pEntity )
-			{
-				// Msg( "hit %s, can't see %s\n", STRING( tr.u.ent->classname ), STRING( pEdict->classname ) );
-				continue;
-			}
-
-			// This is the best candidate so far.
-			bestscore = score;
-			bestent = pEntity;
-			bestdir = dir;
+			bestang -= EyeAngles();
 		}
-		if ( bestent )
+		else
 		{
-			QAngle bestang;
-
-			VectorAngles( bestdir, bestang );
-
-			if( IsInAVehicle() )
-			{
-				bestang -= EyeAngles();
-			}
-			else
-			{
-				bestang -= EyeAngles() - m_Local.m_vecPunchAngle;
-			}
-
-			m_fOnTarget = true;
-
-			// Autoaim detected a target for us. Aim automatically at its bodytarget.
-			params.m_hAutoAimEntity.Set(bestent);
-			params.m_vecAutoAimDir = bestdir;
-			params.m_vecAutoAimPoint = bestent->BodyTarget( vecSrc, false );
-			params.m_bAutoAimAssisting = true;
-
-			return bestang;
+			bestang -= EyeAngles() - m_Local.m_vecPunchAngle;
 		}
+
+		// Autoaim detected a target for us. Aim automatically at its bodytarget.
+		params.m_hAutoAimEntity.Set(bestent);
+		params.m_vecAutoAimDir = bestdir;
+		params.m_vecAutoAimPoint = bestent->BodyTarget( vecSrc, false );
+		params.m_bAutoAimAssisting = true;
+
+		return bestang;
 	}
 
 	return vec3_angle;
