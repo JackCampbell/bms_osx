@@ -112,6 +112,9 @@ public:
 	bool					SquadIsMember( CBaseEntity *pMember );
 	bool					IsLeader( CAI_BaseNPC *pLeader );
 	CAI_BaseNPC				*GetLeader( void );
+	void					SetSquadLeaderOverride( CAI_BaseNPC *pLeader );
+	void					OnInitialized( void );
+#line 115
 
 	int						BroadcastInteraction( int interactionType, void *data, CBaseCombatCharacter *sender = NULL );
 
@@ -176,6 +179,9 @@ private:
 	EHANDLE											m_hSquadInflictor;
 
 	int												m_SquadData[MAX_SQUAD_DATA_SLOTS];
+
+	CAI_BaseNPC *									m_pSquadLeaderOverride;
+#line 179
 
 #ifdef PER_ENEMY_SQUADSLOTS
 

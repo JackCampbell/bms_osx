@@ -222,6 +222,9 @@ private:
 
 	// Computes the surrounding collision bounds based on whatever algorithm we want...
 	void ComputeCollisionSurroundingBox( bool bUseVPhysics, Vector *pVecWorldMins, Vector *pVecWorldMaxs );
+	void ComputeOBBBounds( Vector *pVecWorldMins, Vector *pVecWorldMaxs );
+	void ComputeRotationExpandedSequenceBounds( Vector *pVecWorldMins, Vector *pVecWorldMaxs );
+#line 225
 
 	// Computes the surrounding collision bounds from the the OBB (not vphysics)
 	void ComputeRotationExpandedBounds( Vector *pVecWorldMins, Vector *pVecWorldMaxs );
@@ -233,6 +236,8 @@ private:
 	void CheckForUntouch();
 
 	// Updates the spatial partition
+	uint ComputeServerPartitionMask( );
+#line 236
 	void UpdateServerPartitionMask( );
 
 	// Outer
