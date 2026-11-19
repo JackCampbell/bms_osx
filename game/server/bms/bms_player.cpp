@@ -1685,13 +1685,10 @@ void CBlackMesaPlayer::CmdJoinTeam( int iTeam )
 			return;
 		}
 
-		if ( iTeam != -2 )
+		if ( iTeam == -2 )
 		{
-			ChangeTeam( iTeam );
-			return;
+			iTeam = BlackMesaMPTeamplayGameRules()->GetTeamWithFewestPlayers();
 		}
-
-		iTeam = BlackMesaMPTeamplayGameRules()->GetTeamWithFewestPlayers();
 	}
 	else if ( g_pGameRules->IsMultiplayer() && BlackMesaMPGameRules() && iTeam > TEAM_SPECTATOR )
 	{
@@ -4239,10 +4236,31 @@ int CBlackMesaPlayer::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 }
 
 //-----------------------------------------------------------------------------
+#include "bms_basedetenator.h"
+#include "weapon_frag.h"
+
 void CBlackMesaPlayer::Event_Killed( const CTakeDamageInfo &info )
 {
-	// TODO(decomp) retail first drops a primed CWeapon_Frag as a live grenade; that needs weapon_frag.h
-	// (requests/cb-world-weapons-frag-header.patch; then apply cb-world/pending/foreign-headers.patch).
+	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
+	if ( pWeapon )
+	{
+		Activity nActivity = pWeapon->GetSequenceActivity( pWeapon->GetSequence() );
+		if ( pWeapon->GetWeaponID() == WEAPON_FRAG && ( nActivity == ACT_VM_PULLBACK_HIGH || nActivity == ACT_VM_PULLBACK_LOW ) )
+		{
+			CWeapon_Frag *pFrag = dynamic_cast< CWeapon_Frag * >( pWeapon );
+			if ( pFrag )
+			{
+				Vector vecVelocity( 0, 0, 0 );
+				Vector vecAngVelocity( 0, 0, 0 );
+				CBlackMesaBaseDetonator *pGrenade = CBlackMesaBaseDetonator::Create( DETENATOR_FRAG, vecVelocity, vecAngVelocity, this, NULL, CBlackMesaBaseDetonator::DETONATOR_THROW_ORIGIN_DEFAULT );
+				if ( pGrenade )
+				{
+					pFrag->m_flFuseTime = Max( pFrag->GetFuseTime() - ( gpGlobals->curtime - pFrag->m_flPrimeTime ), 0.0f );
+					pGrenade->SetDetonateTimer( pFrag->m_flFuseTime );
+				}
+			}
+		}
+	}
 
 	m_bHoldingUse = false;
 
