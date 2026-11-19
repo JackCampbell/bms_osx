@@ -149,8 +149,10 @@ void C_EnvGargantuaFlame::ClientThink( void )
 	m_pFlame->SetControlPoint( 1, tr.endpos );
 	m_pFlame->SetControlPointOrientation( 0, -vecForward, -vecRight, vecUp );
 
-	if ( ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid ) && m_flNextDecalTime < gpGlobals->curtime )
+	if ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid )
 	{
+		if ( m_flNextDecalTime >= gpGlobals->curtime )
+			return;
 		tr.m_pEnt->AddDecal( tr.startpos, tr.endpos, tr.endpos, tr.hitbox, s_nScorchDecal, true, tr );
 		m_flNextDecalTime = gpGlobals->curtime + 0.1f;
 	}
