@@ -253,7 +253,8 @@ void CCascadeLight::Spawn( void )
 	char *pszMapName = Q_strlower( szMapName );
 	if ( pszMapName[0] == 'b' && pszMapName[1] == 'm' && pszMapName[2] == '_' && pszMapName[3] == 'c' && ( pszMapName[4] == '4' || pszMapName[4] == '5' ) )
 	{
-		m_bXenMap = true;
+		if ( !m_bXenMap )
+			m_bXenMap.GetForModify() = true;
 	}
 
 	CWorld *pWorld = dynamic_cast< CWorld * >( CBaseEntity::Instance( 0 ) );
@@ -270,7 +271,8 @@ void CCascadeLight::Spawn( void )
 		{
 			m_vecBounds_Min.GetForModify() = vecWorldMins;
 			m_vecBounds_Max.GetForModify() = vecWorldMaxs;
-			m_bBoundsReady = true;
+			if ( !m_bBoundsReady )
+				m_bBoundsReady.GetForModify() = true;
 		}
 	}
 
@@ -381,17 +383,18 @@ void CCascadeLight::InputSetCSMVolume( inputdata_t &inputdata )
 	}
 
 	inputdata.pCaller->SetCollisionBoundsFromModel();
-	Vector vecHalfSize = inputdata.pCaller->CollisionProp()->OBBSize() * 0.5f;
-	const Vector &vecOrigin = inputdata.pCaller->GetAbsOrigin();
-	Vector vecMins = vecOrigin - vecHalfSize;
-	Vector vecMaxs = vecOrigin + vecHalfSize;
+	Vector vecSize = inputdata.pCaller->CollisionProp()->OBBSize();
+	Vector vecOrigin = inputdata.pCaller->GetAbsOrigin();
+	Vector vecMins = vecOrigin - vecSize * 0.5f;
+	Vector vecMaxs = vecOrigin + vecSize * 0.5f;
 
 	DevMsg( "CSM Volume Changed>> CallerName: %s  ActivatorName: %s  minBounds %f %f %f\tmaxBounds>> %f %f %f \n", STRING( inputdata.pCaller->GetEntityName() ), STRING( inputdata.pActivator->GetEntityName() ), vecMins.x, vecMins.y, vecMins.z, vecMaxs.x, vecMaxs.y, vecMaxs.z );
 
 	m_vecBounds_Min.GetForModify() = vecMins;
 	m_vecBounds_Max.GetForModify() = vecMaxs;
 	m_bStaticCacheDirty.GetForModify() = true;
-	m_bBoundsReady = true;
+	if ( !m_bBoundsReady )
+		m_bBoundsReady.GetForModify() = true;
 }
 
 void CCascadeLight::InputSetCSMVolumeToSceneBounds( inputdata_t &inputdata )
@@ -410,17 +413,19 @@ void CCascadeLight::InputSetCSMVolumeToSceneBounds( inputdata_t &inputdata )
 
 	DevMsg( "Resetting CSM Volume to sceneBounds - minBounds %f %f %f\tmaxBounds>> %f %f %f \n", m_vecSceneBounds_Min.GetX(), m_vecSceneBounds_Min.GetY(), m_vecSceneBounds_Min.GetZ(), m_vecSceneBounds_Max.GetX(), m_vecSceneBounds_Max.GetY(), m_vecSceneBounds_Max.GetZ() );
 
-	if ( !cl_csm_server_side_fail_safe_active.GetBool() && m_bXenMap )
-	{
-		m_vecBounds_Min.GetForModify() = Vector( -1.0f, -1.0f, -1.0f );
-		m_vecBounds_Max.GetForModify() = Vector( 1.0f, 1.0f, 1.0f );
-		m_bBoundsReady = false;
-	}
-	else
+	if ( cl_csm_server_side_fail_safe_active.GetBool() || !m_bXenMap )
 	{
 		m_vecBounds_Min.GetForModify() = m_vecSceneBounds_Min;
 		m_vecBounds_Max.GetForModify() = m_vecSceneBounds_Max;
-		m_bBoundsReady = true;
+		if ( !m_bBoundsReady )
+			m_bBoundsReady.GetForModify() = true;
+	}
+	else
+	{
+		m_vecBounds_Min.GetForModify() = Vector( -1.0f, -1.0f, -1.0f );
+		m_vecBounds_Max.GetForModify() = Vector( 1.0f, 1.0f, 1.0f );
+		if ( m_bBoundsReady )
+			m_bBoundsReady.GetForModify() = false;
 	}
 
 	m_bStaticCacheDirty.GetForModify() = true;
@@ -448,17 +453,17 @@ void CCascadeLight::InputSetCSMVolumeViaCSMVolumeEntity( inputdata_t &inputdata 
 	}
 
 	CCSMVolume *pVolume = static_cast< CCSMVolume * >( pEntity );
-	Vector vecHalfSize( pVolume->m_fSizeX, pVolume->m_fSizeY, pVolume->m_fSizeZ );
-	vecHalfSize *= 0.5f;
-	const Vector &vecOrigin = pVolume->GetAbsOrigin();
-	Vector vecMins = vecOrigin - vecHalfSize;
-	Vector vecMaxs = vecOrigin + vecHalfSize;
+	Vector vecSize( pVolume->m_fSizeX, pVolume->m_fSizeY, pVolume->m_fSizeZ );
+	Vector vecOrigin = pVolume->GetAbsOrigin();
+	Vector vecMins = vecOrigin - vecSize * 0.5f;
+	Vector vecMaxs = vecOrigin + vecSize * 0.5f;
 
 	DevMsg( "CSM Volume Changed via Entity >> CallerName: %s  TargetName: %s  minBounds %f %f %f\tmaxBounds>> %f %f %f \n", STRING( inputdata.pCaller->GetEntityName() ), inputdata.value.String(), vecMins.x, vecMins.y, vecMins.z, vecMaxs.x, vecMaxs.y, vecMaxs.z );
 
 	m_vecBounds_Min.GetForModify() = vecMins;
 	m_vecBounds_Max.GetForModify() = vecMaxs;
-	m_bBoundsReady = true;
+	if ( !m_bBoundsReady )
+		m_bBoundsReady.GetForModify() = true;
 	m_bStaticCacheDirty.GetForModify() = true;
 }
 
