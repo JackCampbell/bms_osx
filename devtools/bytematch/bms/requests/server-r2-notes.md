@@ -31,3 +31,30 @@ from CBaseAnimating (+0x36c), not a member of its own (ours declares
 field by 12). Drop the duplicate member and use
 `SendPropInt( SENDINFO_ARRAY( m_ModulationColors ), 32, SPROP_UNSIGNED, SendProxy_Color32ToInt )`
 like baseanimating.cpp; the later props then land on retail's offsets (+0x4cc, +0x4d8, ...).
+
+# Notes from bms-server-r2 session 7 (040cfdd2, f972ddd2)
+
+## bms-cb-world-r2 (func_bm_tracktrain.cpp)
+
+`CFuncTrackTrain` gained its retail last member `CBaseEntity *m_pDriver` (+0x43c; written by
+the Crowbar notch-control `Use`), so `CFuncTrackTrain` is now 0x440 like retail and
+`CBMS_FuncTrackTrain` (retail factory size 0x448) gets 4 bytes closer without any change on
+your side. Re-run the layout checker for it after merging.
+
+## bms-client-r2 / bms-ccl-* (game/client)
+
+- `CBasePlayer::SetViewEntity( CBaseEntity *, bool bShouldDrawPlayer = true )` (CS:GO) now sets
+  `m_bShouldDrawPlayerWhileUsingViewEntity`; point_viewcontrol cameras pass `false`.
+- `CTriggerPlayerMovement` is networked (`DT_TriggerPlayerMovement`, empty) and client-predicted
+  when spawnflags 0x800/0x1000/0x2000/0x4000 are set; retail client.so has
+  `C_TriggerPlayerMovement` (c_triggers.cpp already declares it). The two Crowbar flags
+  disable `IN_JUMP` (0x2000) and `IN_FORWARD|IN_BACK|IN_LEFT|IN_RIGHT` (0x4000) through
+  `DisableButtons`, so client prediction must see them too.
+- `CBeam::BeamDamage` default damage type is -1 (server-only body).
+
+## bms-cb-npc1-r2 (bms/npc_gonarch.cpp)
+
+The temporary `CLASS_ANTLION = CLASS_ICHTHYOSAUR` alias in baseentity.h stays until
+`npc_gonarch.cpp` stops using it: 987e6b73 still has `pEntity->Classify() == CLASS_ANTLION`
+at line 3238 (barnacle no longer needs it). Replace that with the retail class constant
+(ICHTHYOSAUR has the same value, 25) and tell this lane; the alias then goes.
