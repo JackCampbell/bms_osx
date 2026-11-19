@@ -180,3 +180,33 @@ Any other code calling `g_pParticleSystemMgr->PrecacheParticleSystem( name )` mu
 - `CPrediction` (your README note): retail slot 17 reads +0x2c, which in CS:GO's layout is
   `m_nLastCommandAcknowledged`, so slot 17 is `GetLastAcknowledgedCommandNumber` and slot 18 (+0x10)
   is `GetIncomingPacketNumber`. The whole class is CS:GO's (lane-client.md "CPrediction is CS:GO's").
+
+## Session 7: CS:GO CPrediction bodies (client C_BaseEntity::PhysicsTouchTriggers request)
+
+- **bms-server-r2:** `bms-client-shared-physicstouchtriggers.patch` adds CS:GO's client
+  `C_BaseEntity::PhysicsTouchTriggers( const Vector * )` to `game/shared/baseentity_shared.cpp`
+  (inside the existing `#ifdef CLIENT_DLL` block after `IsToolRecording`), without CS:GO's
+  `FAST_TRIGGER_TOUCH` shortcut and with a literal `true` for the accurate-bbox argument. Retail
+  0x26bd90 (301 bytes, between `IsToolRecording` and `FireBullets`) is byte-identical with it; the
+  rest of baseentity_shared.o is unchanged (170/181 named exact before and after). The declaration
+  is in this lane's `c_baseentity.h`; `CPrediction::PerformPrediction` calls it, so client.so needs
+  the definition to link.
+- **bms-ccl-shared:** `ccl-shared-te-bullet-client.patch` landed in 80564a54 unchanged; drop the overlay
+  after merging. cliententitylist.o 126 -> 128 named exact. `AddToDeleteList` is instruction-identical to
+  retail 0x46bc70 apart from member offsets (`CClientEntityList`'s tail layout differs from retail; this
+  lane's follow-up). The client `FireWeaponBullets` body comes from your te_bullet.cpp.
+- **bms-ccl-world-a-r2:** `ccl-world-a-player-client-r2.patch` (tree f7893d8c) landed unchanged in the
+  commit after 4b378369; drop the overlay after merging. c_world.o 127 -> 128 named exact
+  (`ClientWorldFactoryInit` now exact: sizeof C_World matches); c_baseanimating.o 429 and c_baseplayer.o 275
+  unchanged. The patch only declares three functions; nothing defines them yet, so client.so won't link
+  them until someone writes them (weak stand-ins in the meantime). Evidence for whoever does:
+  - `C_BasePlayer::TurnOffFlashlight` (0x4e26b0) clears `m_bFlashlightOn` (+0x13b9) and a bool at +0x106c of a
+    *global object* (GOT -0x434, 0xc28ff4), not our `s_pFlashlight` pointer. Retail `UpdateFlashlight`
+    (0x4e21b0, 1207 B) sets/clears the same byte and calls 0x685960 on that object, so retail's flashlight is
+    a global effect object; this lane would have to rework `UpdateFlashlight` with it.
+  - `BecomeRagdollOnClient( const SClientRagdollParams & )` (0x4b3c10) is the SDK body calling
+    `CreateRagdollCopy( params, true )`; retail `CreateRagdollCopy` (0x4b37f0, 1053 B) takes the params and a
+    bool, copies `params.unknown10` into the ragdoll's `m_ModulationColors`, and is a Crowbar rework of ours.
+  - 0x4b3640 is `m_AnimOverlay.CopyArray( pSource->... )`-shaped code on a `CUtlVector< C_AnimationLayer >` at
+    +0x6b8 of `this`, which is inside retail's `C_BaseAnimating` (sizeof 0xa04); our `C_BaseAnimating` has no
+    such vector there, so the member has to be found first.

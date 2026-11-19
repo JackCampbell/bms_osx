@@ -45,6 +45,7 @@ CClientEntityList::CClientEntityList( void ) :
 {
 	m_iMaxUsedServerIndex = -1;
 	m_iMaxServerEnts = 0;
+	m_nDeferDeletion = 0;
 	Release();
 
 }
@@ -183,11 +184,40 @@ void CClientEntityList::RecomputeHighestEntityUsed( void )
 
 void CClientEntityList::AddToDeleteList( C_BaseEntity *pEnt )
 {
-	// TODO: retail (0x46bc70) queues the entity while deletion is deferred instead of releasing it.
 	if ( pEnt && !pEnt->IsMarkedForDeletion() )
 	{
+		if ( m_nDeferDeletion )
+		{
+			m_DeleteList.AddToTail( pEnt );
+			pEnt->SetRemovalFlag( true );
+		}
+		else
+		{
+			pEnt->Release();
+		}
+	}
+}
+
+void CClientEntityList::SetDeferDeletion( bool bDefer )
+{
+	if ( bDefer )
+	{
+		m_nDeferDeletion++;
+		return;
+	}
+
+	if ( --m_nDeferDeletion != 0 )
+		return;
+
+	int c = m_DeleteList.Count();
+	for ( int i = 0; i < c; i++ )
+	{
+		C_BaseEntity *pEnt = m_DeleteList[i];
+		if ( pEnt )
+			pEnt->SetRemovalFlag( false );
 		pEnt->Release();
 	}
+	m_DeleteList.RemoveAll();
 }
 
 C_BaseEntity* CClientEntityList::GetBaseEntity( int entnum )
