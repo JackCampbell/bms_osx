@@ -1,0 +1,14 @@
+diff --git a/game/server/ai_baseactor.h b/game/server/ai_baseactor.h
+index 49caea53..8817fb84 100644
+--- a/game/server/ai_baseactor.h
++++ b/game/server/ai_baseactor.h
+@@ -227,7 +227,9 @@ private:
+ 
+ 	string_t				m_iszExpressionScene;
+ 	EHANDLE					m_hExpressionSceneEnt;
++protected:
+ 	float					m_flNextRandomExpressionTime;
++private:
+ 
+ 	string_t				m_iszExpressionOverride;
+ 

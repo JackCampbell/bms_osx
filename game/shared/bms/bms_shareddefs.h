@@ -74,6 +74,12 @@ enum BMDetenatorID
 #define ITEM_MAX		30
 #define AMMO_MAX		17
 
+struct SBodygroupOverride
+{
+	string_t	m_iszBodygroup;
+	int			m_nValue;
+};
+
 const char *WeaponIDToClassname( int iWeaponID );
 int ClassnameToWeaponID( const char *pszClassname );
 #ifndef CLIENT_DLL
