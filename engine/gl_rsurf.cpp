@@ -1828,35 +1828,18 @@ void Shader_DrawDispChain( IMatRenderContext *pRenderContext, int nSortGroup, co
 static void Shader_BuildDynamicLightmaps( CWorldRenderList *pRenderList )
 {
 	VPROF( "Shader_BuildDynamicLightmaps" );
-
+	CMatRenderContextPtr pRenderContext( materials );
 	R_DLightStartView();
 
 	// Build all lightmaps for opaque surfaces
 	for ( int nSortGroup = 0; nSortGroup < MAX_MAT_SORT_GROUPS; ++nSortGroup)
 	{
-#if 0
-		int updateStart = g_LightmapUpdateList.Count();
-#endif
 		for ( int i = pRenderList->m_DlightSurfaces[nSortGroup].Count()-1; i >= 0; --i )
 		{
-			LightmapUpdateInfo_t tmp;
-			tmp.m_SurfHandle = pRenderList->m_DlightSurfaces[nSortGroup].Element(i);
-			tmp.transformIndex = 0;
-			g_LightmapUpdateList.AddToTail( tmp );
+			R_CheckForLightmapUpdates( pRenderList->m_DlightSurfaces[nSortGroup].Element(i), 0 );
 		}
-
-		// UNDONE: Redo this list?  Make a new list with the texture coord info for the new lightmaps?
-#if 0
-		pRenderList->m_DlightSurfaces[nSortGroup].RemoveAll();
-		for ( int i = updateStart; i < g_LightmapUpdateList.Count(); i++ )
-		{
-			if ( MSurf_Flags(g_LightmapUpdateList[i].m_SurfHandle) & SURFDRAW_DLIGHTPASS )
-			{
-				pRenderList->m_DlightSurfaces[nSortGroup].AddToTail(g_LightmapUpdateList[i].m_SurfHandle);
-			}
-		}
-#endif
 	}
+#line 1860
 
 	R_DLightEndView();
 }
@@ -3093,6 +3076,95 @@ static void R_RecursiveWorldNodeNoCull( CWorldRenderList *pRenderList, mnode_t *
 	}
 }
 
+//-----------------------------------------------------------------------------
+// Purpose: R_RecursiveWorldNodeNoCull, plus sky visibility from the node surfaces
+//-----------------------------------------------------------------------------
+static void R_RecursiveWorldNodeNoCullSky( CWorldRenderList *pRenderList, mnode_t *node, int nCullMask )
+{
+	int			side;
+	cplane_t	*plane;
+	float		dot;
+
+	while (true)
+	{
+		// no polygons in solid nodes
+		if (node->contents == CONTENTS_SOLID)
+			return;		// solid
+
+		// Check PVS signature
+		if (node->visframe != r_visframecount)
+			return;
+
+		// Cull against the screen frustum or the appropriate area's frustum.
+		if ( nCullMask != FRUSTUM_SUPPRESS_CLIPPING )
+		{
+			if (node->contents >= -1)
+			{
+				if ((nCullMask != 0) || ( node->area > 0 ))
+				{
+					if ( R_CullNode( &g_Frustum, node, nCullMask ) )
+						return;
+				}
+			}
+			else
+			{
+				// This prevents us from culling nodes that are too small to worry about
+				if (node->contents == -2)
+				{
+					nCullMask = FRUSTUM_SUPPRESS_CLIPPING;
+				}
+			}
+		}
+
+		// if a leaf node, draw stuff
+		if (node->contents >= 0)
+		{
+			R_DrawLeafNoCull( pRenderList, (mleaf_t *)node );
+			return;
+		}
+
+		// node is just a decision point, so go down the appropriate sides
+
+		// find which side of the node we are on
+		plane = node->plane;
+		if ( plane->type <= PLANE_Z )
+		{
+			dot = modelorg[plane->type] - plane->dist;
+		}
+		else
+		{
+			dot = DotProduct (modelorg, plane->normal) - plane->dist;
+		}
+
+		side = dot >= 0 ? 0 : 1;
+
+		// Recurse down the side closer to the camera
+		R_RecursiveWorldNodeNoCullSky (pRenderList, node->children[side], nCullMask );
+
+		SurfaceHandle_t surfID = SurfaceHandleFromIndex( node->firstsurface );
+		int i = MSurf_Index( surfID );
+		int nLastSurface = i + node->numsurfaces;
+		CVisitedSurfs &visitedSurfs = pRenderList->m_VisitedSurfs;
+		for ( ; i < nLastSurface; ++i, ++surfID )
+		{
+			if ( !VisitedSurface( visitedSurfs, i ) )
+				continue;
+
+			int nFlags = MSurf_Flags( surfID );
+			if ( !(nFlags & SURFDRAW_UNDERWATER) && ( side ^ !!(nFlags & SURFDRAW_PLANEBACK)) )
+				continue;		// wrong side
+
+			if ( nFlags & SURFDRAW_SKY )
+			{
+				pRenderList->m_bSkyVisible = true;
+			}
+		}
+
+		// recurse down the side farther from the camera
+		node = node->children[!side];
+	}
+}
+
 
 //-----------------------------------------------------------------------------
 // Purpose: recurse on the BSP tree, calling the surface visitor
@@ -3440,7 +3512,7 @@ static void SpewLeaf()
 // Main entry points for starting + ending rendering the world
 //-----------------------------------------------------------------------------
 void R_BuildWorldLists( IWorldRenderList *pRenderListIn, WorldListInfo_t* pInfo, 
-	int iForceViewLeaf, const VisOverrideData_t* pVisData, bool bShadowDepth /* = false */, float *pWaterReflectionHeight )
+	int iForceViewLeaf, const VisOverrideData_t* pVisData, int nDepthMode /* = 0 */, float *pWaterReflectionHeight )
 {
 	CWorldRenderList *pRenderList = assert_cast<CWorldRenderList *>(pRenderListIn);
 	// Safety measure just in case. I haven't seen that we need this, but...
@@ -3473,9 +3545,13 @@ void R_BuildWorldLists( IWorldRenderList *pRenderListIn, WorldListInfo_t* pInfo,
 	{
 		R_SetupAreaBits( iForceViewLeaf, pVisData, pWaterReflectionHeight );
 
-		if ( bShadowDepth )
+		if ( nDepthMode == DEPTH_MODE_SHADOW )
 		{
 			R_RecursiveWorldNodeNoCull( pRenderList, host_state.worldbrush->nodes, r_frustumcullworld.GetBool() ? FRUSTUM_CLIP_ALL : FRUSTUM_SUPPRESS_CLIPPING );
+		}
+		else if ( nDepthMode == DEPTH_MODE_SSA0 )
+		{
+			R_RecursiveWorldNodeNoCullSky( pRenderList, host_state.worldbrush->nodes, r_frustumcullworld.GetBool() ? FRUSTUM_CLIP_ALL : FRUSTUM_SUPPRESS_CLIPPING );
 		}
 		else
 		{
@@ -3489,7 +3565,7 @@ void R_BuildWorldLists( IWorldRenderList *pRenderListIn, WorldListInfo_t* pInfo,
 
 		// This builds all lightmaps, including those for translucent surfaces
 	// Don't bother in topview?
-	if ( !r_drawtopview && !bShadowDepth )
+	if ( !r_drawtopview && !nDepthMode )
 	{
 		Shader_BuildDynamicLightmaps( pRenderList );
 	}
@@ -3498,7 +3574,7 @@ void R_BuildWorldLists( IWorldRenderList *pRenderListIn, WorldListInfo_t* pInfo,
 	if ( pInfo )
 	{
 		// Compute fog volume info for rendering
-		if ( !bShadowDepth )
+		if ( !nDepthMode )
 		{
 			FogVolumeInfo_t fogInfo;
 			ComputeFogVolumeInfo( &fogInfo );

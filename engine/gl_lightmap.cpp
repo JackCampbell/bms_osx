@@ -26,6 +26,7 @@
 #include "lightcache.h"
 #include "cl_main.h"
 #include "materialsystem/imaterial.h"
+#include "utlsortvector.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -43,6 +44,7 @@ ConVar r_avglightmap( "r_avglightmap", "0", FCVAR_CHEAT | FCVAR_MATERIAL_SYSTEM_
 ConVar r_maxdlights( "r_maxdlights", "32" );
 extern ConVar r_unloadlightmaps;
 extern bool g_bHunkAllocLightmaps;
+extern void DeallocateLightingData( worldbrushdata_t *pBrushData );
 
 static int r_dlightvisible;
 static int r_dlightvisiblethisframe;
@@ -1322,15 +1324,153 @@ void CacheAndUnloadLightmapData()
 		// Copy just the 0-4 average color entries
 		Q_memcpy( pDest, pHdr, nHdrBytes );
 
-		// m_pSamples needs to point AFTER the average color data
+		// m_pSamples needs to stay pointing AFTER the average color data
+		// other code expects to back up and find it there
 		pDest += nHdrBytes;
 		pLighting->m_pSamples = (ColorRGBExp32*)pDest;
 	}
 
-	// Update the lightdata pointer
-	free( host_state.worldbrush->lightdata );
+	// discard previous and update the lightdata
+	DeallocateLightingData( host_state.worldbrush );
 	host_state.worldbrush->lightdata = (ColorRGBExp32*)pDestBase;
+
+	// track this specific hack
 	host_state.worldbrush->unloadedlightmaps = true;
+}
+
+class SurfaceLessFunc
+{
+public:
+	// ascending sort the lighting pointers
+	bool Less( const int &src1, const int &src2, void *pCtx )
+	{
+		msurfacelighting_t *pLighting = (msurfacelighting_t *)pCtx;
+		return ( ( ( uintp )pLighting[src1].m_pSamples ) < ( ( uintp )pLighting[src2].m_pSamples ) );
+	}
+};
+
+
+//-----------------------------------------------------------------------------
+// All lightmaps should have been uploaded, can now compact portions of all
+// the lighting data, fixup those surfaces, and decommit the unused portion
+// of the lighting data.
+//-----------------------------------------------------------------------------
+void DiscardStaticLightmapData()
+{
+	Assert( !g_bHunkAllocLightmaps );
+	if ( g_bHunkAllocLightmaps )
+	{
+		// for safety, can't discard if lighting data is hunk allocated
+		return;
+	}
+
+	worldbrushdata_t *pBrushData = host_state.worldbrush;
+	msurfacelighting_t *pLighting = pBrushData->surfacelighting;
+	int numSurfaces = pBrushData->numsurfaces;
+
+	if ( !numSurfaces || !pBrushData->m_pLightingDataStack )
+		return;
+
+	// sort all the surfaces lighting pointers
+	// want the pointers to be numerically ascending
+	int *pSurfaceIndexes = (int *)stackalloc( numSurfaces * sizeof( int ) );
+	CUtlSortVector< int, SurfaceLessFunc > surfaceSort( pSurfaceIndexes, numSurfaces );
+	surfaceSort.SetLessContext( pLighting );
+	for ( int i = 0; i < numSurfaces; i++ )
+	{
+		surfaceSort.InsertNoSort( i );
+	}
+	surfaceSort.RedoSort();
+
+	// for saftey, validate the pointers are sorted as expected, otherwise memory corruption
+	ColorRGBExp32 *pLast = pLighting[surfaceSort[0]].m_pSamples;
+	for ( int i = 1; i < numSurfaces; i++ )
+	{
+		ColorRGBExp32 *pCurrent = pLighting[surfaceSort[i]].m_pSamples;
+		if ( pCurrent && pLast && (uintp)pCurrent == (uintp)pLast )
+		{
+			// the lighting data pointers cannot be pointing to the same valid location
+			// abandon compaction, memory corruption would occur
+			DevMsg( "DiscardStaticLightmapData: Surface Lighting data aliased.\n" );
+			Assert( 0 );
+			return;
+		}
+		else if ( (uintp)pCurrent < (uintp)pLast )
+		{
+			// the lighting data pointers must be in ascending order
+			// abandon compaction, memory corruption would occur
+			DevMsg( "DiscardStaticLightmapData: Surface Lighting data out of order.\n" );
+			Assert( 0 );
+			return;
+		}
+		pLast = pCurrent;
+	}
+
+	// iterate through sorted surfaces, compacting surface lighting by shifting over discarded regions
+	ColorRGBExp32 *pTarget = pBrushData->lightdata;
+	for ( int i = 0; i < numSurfaces; i++ )
+	{
+		int nSortedIndex = surfaceSort[i];
+
+		SurfaceHandle_t surfID = SurfaceHandleFromIndex( nSortedIndex );
+
+		if ( !SurfHasLightmap( surfID ) )
+		{
+			// not a candidate
+			continue;
+		}
+
+		int offset = ComputeLightmapSize( surfID );
+		if ( SurfHasBumpedLightmaps( surfID ) )
+		{
+			offset *= ( NUM_BUMP_VECTS + 1 );
+		}
+
+		// count this surface's number of lightmaps
+		int nNumMaps;
+		for ( nNumMaps = 0; nNumMaps < MAXLIGHTMAPS && pLighting[nSortedIndex].m_nStyles[nNumMaps] != 255; nNumMaps++ )
+		{
+		}
+
+		if ( !nNumMaps )
+		{
+			// odd, marked for lightmaps, but no styles
+			// ignore
+			continue;
+		}
+
+		// account for the avgcolors
+		int nSurfaceLightSize = nNumMaps;
+		if ( nNumMaps > 1 && ( MSurf_Flags( surfID ) & SURFDRAW_HASLIGHTSYTLES ) )
+		{
+			// account for the lightmaps
+			nSurfaceLightSize += nNumMaps * offset;
+		}
+
+		// position the source properly
+		// the avgcolors are stored behind the lightmaps
+		ColorRGBExp32 *pSource = pLighting[nSortedIndex].m_pSamples - nNumMaps;
+		if ( pSource != pTarget )
+		{
+			memmove( pTarget, pSource, nSurfaceLightSize * sizeof( ColorRGBExp32 ) );
+
+			// fixup the surface to the new location
+			// the surface points to the data AFTER the avgcolors
+			pLighting[nSortedIndex].m_pSamples = pTarget + nNumMaps;
+		}
+	
+		// advance past
+		pTarget += nSurfaceLightSize;
+	}
+	
+	unsigned int nDynamicSize = (unsigned int)( (uintp)pTarget - (uintp)pBrushData->lightdata );
+
+	// shrink the original allocation in place
+	pBrushData->m_pLightingDataStack->FreeToAllocPoint( nDynamicSize );
+
+	const char *mapName = modelloader->GetName( host_state.worldmodel );
+	Msg( "(%s) Original Full Lighting Data:           %.2f MB\n", mapName, (float)pBrushData->m_nLightingDataSize / ( 1024.0f * 1024.0f ) );
+	Msg( "(%s) Reduced To Only Dynamic Lighting Data: %.2f MB\n", mapName, (float)nDynamicSize / ( 1024.0f * 1024.0f ) );
 }
 
 //sorts the surfaces in place
@@ -1377,7 +1517,7 @@ void R_RedownloadAllLightmaps()
 {
 #ifdef _DEBUG
 	static bool initializedBlockLights = false;
-	if (!initializedBlockLights)
+	if ( !initializedBlockLights )
 	{
 		memset( &blocklights[0][0][0], 0, MAX_LIGHTMAP_DIM_INCLUDING_BORDER * MAX_LIGHTMAP_DIM_INCLUDING_BORDER * (NUM_BUMP_VECTS + 1) * sizeof( Vector ) );
 		initializedBlockLights = true;
@@ -1386,18 +1526,18 @@ void R_RedownloadAllLightmaps()
 
 	double st = Sys_FloatTime();
 
-	bool bOnlyUseLightStyles = false;
-
-	if( r_dynamic.GetInt() == 0 )
-	{
-		bOnlyUseLightStyles = true;
-	}
-
-	// Can't build lightmaps if the source data has been dumped
-	CMatRenderContextPtr pRenderContext( materials );
-	ICallQueue *pCallQueue = pRenderContext->GetCallQueue();
 	if ( !host_state.worldbrush->unloadedlightmaps )
 	{		
+		bool bOnlyUseLightStyles = false;
+		if ( r_dynamic.GetInt() == 0 )
+		{
+			bOnlyUseLightStyles = true;
+		}
+
+		// Can't build lightmaps if the source data has been dumped
+		CMatRenderContextPtr pRenderContext( materials );
+		ICallQueue *pCallQueue = pRenderContext->GetCallQueue();
+
 		int iSurfaceCount = host_state.worldbrush->numsurfaces;
 		
 		SurfaceHandle_t *pSortedSurfaces = (SurfaceHandle_t *)stackalloc( sizeof( SurfaceHandle_t ) * iSurfaceCount );
@@ -1429,16 +1569,19 @@ void R_RedownloadAllLightmaps()
 		else
 			materials->EndUpdateLightmaps();		
 
-		if ( !g_bHunkAllocLightmaps && r_unloadlightmaps.GetInt() == 1 )
+		if ( !g_bHunkAllocLightmaps )
 		{
-			// Delete the lightmap data from memory
-			if ( !pCallQueue )
+			if ( r_unloadlightmaps.GetInt() == 1 )
 			{
-				CacheAndUnloadLightmapData();
-			}
-			else
-			{
-				pCallQueue->QueueCall( CacheAndUnloadLightmapData );
+				// Delete the lightmap data from memory
+				if ( !pCallQueue )
+				{
+					CacheAndUnloadLightmapData();
+				}
+				else
+				{
+					pCallQueue->QueueCall( CacheAndUnloadLightmapData );
+				}
 			}
 		}
 	}
@@ -1468,50 +1611,121 @@ void GL_RebuildLightmaps( void )
 #ifdef UPDATE_LIGHTSTYLES_EVERY_FRAME
 ConVar mat_updatelightstyleseveryframe( "mat_updatelightstyleseveryframe", "0" );
 #endif
-void FASTCALL R_RenderDynamicLightmaps ( dlight_t *pLights, ICallQueue *pCallQueue, SurfaceHandle_t surfID, const matrix3x4_t &xform )
+int __cdecl LightmapPageCompareFunc( const void *pElem0, const void *pElem1 )
 {
-	VPROF_BUDGET( "R_RenderDynamicLightmaps", VPROF_BUDGETGROUP_DLIGHT_RENDERING );
-	ASSERT_SURF_VALID( surfID );
+	const LightmapUpdateInfo_t *pSurf0 = (const LightmapUpdateInfo_t *)pElem0;
+	const LightmapUpdateInfo_t *pSurf1 = (const LightmapUpdateInfo_t *)pElem1;
+	int page0 = materialSortInfoArray[MSurf_MaterialSortID( (pSurf0->m_SurfHandle) )].lightmapPageID;
+	int page1 = materialSortInfoArray[MSurf_MaterialSortID( (pSurf1->m_SurfHandle) )].lightmapPageID;
+	return page0 - page1;
+}
 
-	int fSurfFlags = MSurf_Flags( surfID );
-
-	if( fSurfFlags & SURFDRAW_NOLIGHT )
-		return;
-
-	// check for lightmap modification
-	bool bChanged = false;
-	msurfacelighting_t *pLighting = SurfaceLighting( surfID );
-	if( fSurfFlags & SURFDRAW_HASLIGHTSYTLES )
+void R_BuildLightmapUpdateList()
+{
+	CMatRenderContextPtr pRenderContext( materials );
+	ICallQueue *pCallQueue = pRenderContext->GetCallQueue();
+	dlight_t *pLights = &cl_dlights[0];
+	// only do the copy when there are valid dlights to process and threading is on
+	if ( g_bActiveDlights && pCallQueue )
 	{
-#ifdef UPDATE_LIGHTSTYLES_EVERY_FRAME
-		if( mat_updatelightstyleseveryframe.GetBool() && ( pLighting->m_nStyles[0] != 0 || pLighting->m_nStyles[1] != 255 ) )
+		// keep a copy of the current dlight state around for the thread to work on 
+		// in parallel.  This way the main thread can continue to modify this state without
+		// generating any bad results
+		static dlight_t threadDlights[MAX_DLIGHTS*2];
+		static int threadFrameCount = 0;
+		pLights = &threadDlights[MAX_DLIGHTS*threadFrameCount];
+		Q_memcpy( pLights, cl_dlights, sizeof(dlight_t) * MAX_DLIGHTS );
+		threadFrameCount = (threadFrameCount+1) & 1;
+	}
+
+	qsort( g_LightmapUpdateList.Base(), g_LightmapUpdateList.Count(), sizeof(g_LightmapUpdateList.Element(0)), LightmapPageCompareFunc );
+	for ( int i = 0; i < g_LightmapUpdateList.Count(); i++ )
+	{
+		const LightmapUpdateInfo_t &info = g_LightmapUpdateList.Element(i);
+		if ( !pCallQueue )
 		{
-			bChanged = true;
+			R_BuildLightMapGuts( pLights, info.m_SurfHandle, g_LightmapTransformList[info.m_nTransformIndex].xform, 
+				info.m_nDlightMask, info.m_bNeedsBumpmap, info.m_bNeedsLightmap );
 		}
-#endif
-		for( int maps = 0; maps < MAXLIGHTMAPS && pLighting->m_nStyles[maps] != 255; maps++ )
+		else
 		{
-			if( d_lightstyleframe[pLighting->m_nStyles[maps]] > pLighting->m_nLastComputedFrame )
+			pCallQueue->QueueCall( R_BuildLightMapGuts, pLights, info.m_SurfHandle, RefToVal( g_LightmapTransformList[info.m_nTransformIndex].xform ), 
+				info.m_nDlightMask, info.m_bNeedsBumpmap, info.m_bNeedsLightmap );
+		}
+	}
+}
+
+void R_CheckForLightmapUpdates( SurfaceHandle_t surfID, int nTransformIndex )
+{
+	msurfacelighting_t *pLighting = SurfaceLighting( surfID );
+	if ( pLighting->m_nLastComputedFrame != r_framecount )
+	{
+		int nFlags = MSurf_Flags( surfID );
+
+		if( nFlags & SURFDRAW_NOLIGHT )
+			return;
+
+		// check for lightmap modification
+		bool bChanged = false;
+		if( nFlags & SURFDRAW_HASLIGHTSYTLES )
+		{
+#ifdef UPDATE_LIGHTSTYLES_EVERY_FRAME
+			if( mat_updatelightstyleseveryframe.GetBool() && ( pLighting->m_nStyles[0] != 0 || pLighting->m_nStyles[1] != 255 ) )
 			{
 				bChanged = true;
-				break;
+			}
+#endif
+			for( int maps = 0; maps < MAXLIGHTMAPS && pLighting->m_nStyles[maps] != 255; maps++ )
+			{
+				if( d_lightstyleframe[pLighting->m_nStyles[maps]] > pLighting->m_nLastComputedFrame )
+				{
+					bChanged = true;
+					break;
+				}
 			}
 		}
-	}
 
-	// was it dynamic this frame (pLighting->m_nDLightFrame == r_framecount) 
-	// or dynamic previously (pLighting->m_fDLightBits)
-	bool bDLightChanged = ( pLighting->m_nDLightFrame == r_framecount ) || pLighting->m_fDLightBits;
-	bool bOnlyUseLightStyles = false;
+		// was it dynamic this frame (pLighting->m_nDLightFrame == r_framecount) 
+		// or dynamic previously (pLighting->m_fDLightBits)
+		bool bDLightChanged = ( pLighting->m_nDLightFrame == r_framecount ) || pLighting->m_fDLightBits;
+		bool bOnlyUseLightStyles = false;
+		if ( r_dynamic.GetInt() == 0 )
+		{
+			bOnlyUseLightStyles = true;
+		}
+		else
+		{
+			bChanged |= bDLightChanged;
+		}
 
-	if( r_dynamic.GetInt() == 0 )
-	{
-		bOnlyUseLightStyles = true;
-		bDLightChanged = false;
-	}
+		if ( bChanged )
+		{
+			bool bNeedsBumpmap = SurfNeedsBumpedLightmaps( surfID );
+			bool bNeedsLightmap = SurfNeedsLightmap( surfID );
 
-	if ( bChanged || bDLightChanged )
-	{
-		R_BuildLightMap( pLights, pCallQueue, surfID, xform, bOnlyUseLightStyles );
+			if( !bNeedsBumpmap && !bNeedsLightmap )
+				return;
+
+			if( materialSortInfoArray )
+			{
+				int nSortID = MSurf_MaterialSortID( surfID );
+				Assert( nSortID >= 0 && nSortID < g_WorldStaticMeshes.Count() );
+				if (( materialSortInfoArray[nSortID].lightmapPageID == MATERIAL_SYSTEM_LIGHTMAP_PAGE_WHITE )	||
+					( materialSortInfoArray[nSortID].lightmapPageID == MATERIAL_SYSTEM_LIGHTMAP_PAGE_WHITE_BUMP ) )
+				{
+					return;
+				}
+			}
+			bool bDlightsInLightmap = bNeedsLightmap || bNeedsBumpmap;
+			unsigned int nDlightMask = R_UpdateDlightState( cl_dlights, surfID, g_LightmapTransformList[nTransformIndex].xform, bOnlyUseLightStyles, bDlightsInLightmap );
+
+
+			int nIndex = g_LightmapUpdateList.AddToTail();
+			g_LightmapUpdateList[nIndex].m_SurfHandle = surfID;
+			g_LightmapUpdateList[nIndex].m_nTransformIndex = nTransformIndex;
+			g_LightmapUpdateList[nIndex].m_nDlightMask= nDlightMask;
+			g_LightmapUpdateList[nIndex].m_bNeedsLightmap = bNeedsLightmap;
+			g_LightmapUpdateList[nIndex].m_bNeedsBumpmap = bNeedsBumpmap;
+		}
 	}
 }
