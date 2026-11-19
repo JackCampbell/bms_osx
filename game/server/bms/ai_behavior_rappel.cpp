@@ -141,8 +141,10 @@ void CAI_RappelBehavior::SetDescentSpeed()
 {
 	// Trace to the floor and see how close we're getting. Slow down if we're close.
 	// STOP if there's an NPC under us.
+	CTraceFilterSkipTwoEntities traceFilter( GetOuter(), GetOuter()->GetOwnerEntity(), COLLISION_GROUP_NONE );
+
 	trace_t tr;
-	AI_TraceLine( GetOuter()->GetAbsOrigin(), GetOuter()->GetAbsOrigin() - Vector( 0, 0, 8192 ), MASK_SHOT, GetOuter(), COLLISION_GROUP_NONE, &tr );
+	UTIL_TraceLine( GetOuter()->GetAbsOrigin(), m_vecRopeAnchor - Vector( 0, 0, m_flRopeLength ), MASK_SHOT, &traceFilter, &tr );
 
 	float flDist = fabs( GetOuter()->GetAbsOrigin().z - tr.endpos.z );
 
@@ -153,10 +155,28 @@ void CAI_RappelBehavior::SetDescentSpeed()
 		float factor;
 		factor = flDist / RAPPEL_DECEL_DIST;
 
-		speed = MAX( RAPPEL_MIN_SPEED, speed * factor );
+		float flMinSpeed = RAPPEL_MIN_SPEED;
+		if ( flDist < RAPPEL_MIN_SPEED && m_flRopeLength < 16384.0f )
+			flMinSpeed = flDist;
+
+		speed = MAX( flMinSpeed, speed * factor );
 	}
 
-	Vector vecNewVelocity = vec3_origin;
+	Vector vecNewVelocity( 0, 0, 0 );
+
+	if ( m_iOwnerAttachment >= 0 )
+	{
+		CAI_BaseNPC *pOwner = dynamic_cast< CAI_BaseNPC * >( GetOuter()->GetOwnerEntity() );
+		if ( pOwner )
+		{
+			pOwner->GetAttachment( m_iOwnerAttachment, vecNewVelocity );
+			vecNewVelocity -= GetOuter()->GetAbsOrigin();
+			VectorNormalize( vecNewVelocity );
+			vecNewVelocity.x = vecNewVelocity.x * 48.0f + GetOuter()->GetAbsVelocity().x * 0.85f;
+			vecNewVelocity.y = vecNewVelocity.y * 48.0f + GetOuter()->GetAbsVelocity().y * 0.85f;
+		}
+	}
+
 	vecNewVelocity.z = -speed;
 	GetOuter()->SetAbsVelocity( vecNewVelocity );
 }
