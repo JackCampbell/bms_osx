@@ -786,8 +786,8 @@ bool C_BaseAnimating::StartMdlDetailFx( const MdlDetailFxStart_t &start )
 	if ( start.nType != m_mdlDetailFx.nType || !m_mdlDetailFx.bActive )
 	{
 		ClearMdlDetailFx();
-		m_mdlDetailFx.bActive = true;
 		m_mdlDetailFx.bIntialized = false;
+		m_mdlDetailFx.bActive = true;
 		m_mdlDetailFx.nType = start.nType;
 	}
 
@@ -826,7 +826,7 @@ void C_BaseAnimating::CopyMdlDetailFx( C_BaseAnimating *pOther )
 	if ( !pOther )
 		return;
 
-	m_mdlDetailFx = *pOther->GetMdlDetailFx();
+	memcpy( &m_mdlDetailFx, pOther->GetMdlDetailFx(), sizeof( m_mdlDetailFx ) );
 	if ( IsRagdoll() )
 	{
 		m_mdlDetailFx.endTime = MDLDETAILFX_RAGDOLL_TIME + gpGlobals->curtime;
