@@ -11,16 +11,7 @@
 #endif
 
 #include "trains.h"
-
-//-----------------------------------------------------------------------------
-// Implemented by entities (env_tram_screen) that take over a train's controls
-//-----------------------------------------------------------------------------
-class CTramScreenListener
-{
-public:
-	virtual void OnControlChangeState( bool bEnabled ) = 0;
-	virtual bool OnTramControls( CBaseEntity *pControls ) = 0;
-};
+#include "env_tram_screen.h"
 
 class CBMS_FuncTrackTrain : public CFuncTrackTrain
 {

@@ -1,0 +1,28 @@
+diff --git a/game/server/bms/npc_nihi_portals.cpp b/game/server/bms/npc_nihi_portals.cpp
+index efa8ff44..8355e2a3 100644
+--- a/game/server/bms/npc_nihi_portals.cpp
++++ b/game/server/bms/npc_nihi_portals.cpp
+@@ -46,6 +46,11 @@ CNihiPortalsBase::CNihiPortalsBase()
+ 	SetModelName( AllocPooledString( PORTAL_MODEL ) );
+ }
+ 
++//-----------------------------------------------------------------------------
++CNihiPortalsBase::~CNihiPortalsBase()
++{
++}
++
+ //-----------------------------------------------------------------------------
+ void CNihiPortalsBase::Precache( void )
+ {
+diff --git a/game/server/bms/npc_nihi_portals.h b/game/server/bms/npc_nihi_portals.h
+index 75909c41..9b8bcf28 100644
+--- a/game/server/bms/npc_nihi_portals.h
++++ b/game/server/bms/npc_nihi_portals.h
+@@ -20,6 +20,7 @@ class CNihiPortalsBase : public CBaseAnimating
+ 
+ public:
+ 	CNihiPortalsBase();
++	~CNihiPortalsBase();
+ 
+ 	virtual void	Spawn( void );
+ 	virtual void	Precache( void );

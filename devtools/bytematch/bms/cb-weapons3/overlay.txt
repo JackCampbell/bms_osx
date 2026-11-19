@@ -1,1 +1,10 @@
-Working-tree overlays (other owners' files; never commit): game/server/trains.h from requests/cb-weapons3-trains-bmstracktrain-friend.patch (git apply it; needed by func_bm_tracktrain.cpp).
+Working-tree overlays (other owners' files; never commit). Apply with `git apply` from the tree root before building
+npc_nihi_teles / npc_nihi_animbeam; each is also a request patch in devtools/bytematch/bms/requests/:
+- cb-weapons3-npc3-teleprop-variant-string-t.patch (npc_nihilanth.h/.cpp, bms-cb-npc3): variant model fields are string_t,
+  the struct has a user-provided destructor (retail passes it by invisible reference). teles Shoot needs it.
+- cb-weapons3-npc2-nihiportals-outofline-dtor.patch (npc_nihi_portals.h/.cpp, bms-cb-npc2-r2): out-of-line
+  ~CNihiPortalsBase (teles destructors call it).
+- cb-weapons3-cb-ai-psychokinesis-inline-ctor.patch (attackcomponent_psychokinesis.h, bms-cb-ai-r3): inline constructor
+  nulling m_pPhysicsMotionController (teles constructor).
+- cb-weapons3-server-util-entitiesalongray-mask.patch (util.h/.cpp, bms-server-r2): partition-mask parameter on
+  UTIL_EntitiesAlongRay (animbeam MyThink; retail symbol takes an int).
