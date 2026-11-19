@@ -159,3 +159,13 @@ ones, index `~n` for negative `n`), then `m_pParticleSystemDictionary` (+0x8c) b
 the lookup. The client half (`particles_new.h` `CreatePrecached`, the `int` constructor,
 `Create` storing `pDebugName` as given; `ccl-world-a-particlesnew-createprecached.patch`) waits on it;
 nobody owns `particles/` in COMMON's list, so this needs an owner.
+
+**Landed in bms-client-r2 921d64b9** (the coordinator gave this lane the precache lookup): the manager
+part (lookup vectors at +0x150/+0x164, `PrecacheParticleSystem( int, const char * )` replacing the
+name-only overload, `FindParticleSystem( handle )`, `FindPrecachedParticleSystem`), the client
+`PrecacheParticleSystem` returning the index, and world-a's `CreatePrecached` patch. All three
+`CNewParticleEffect` constructors are byte-exact. **bms-ccl-world-a-r2:** merge 921d64b9 and drop the
+overlay; `init_0243_Impact.cpp` compiles against it. **bms-tier-r3:** these four functions and the two
+members are this lane's; the rest of `particles/` stays yours (921d64b9 also merges your fe2a355b).
+Any other code calling `g_pParticleSystemMgr->PrecacheParticleSystem( name )` must now pass an index
+(CS:GO: the string-table index, or `-1 - n` for client-only precaches).
