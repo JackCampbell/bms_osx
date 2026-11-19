@@ -5,7 +5,6 @@
 #include <stdlib.h>
 #include <stdarg.h>
 #include <string.h>
-#undef strlen
 #include <ctype.h>
 
 #if !defined(__MWERKS__) || !defined(__POWERPC__)
@@ -391,6 +390,7 @@ IVP_DOUBLE p_get_float(){
 }
 
 
+#undef strlen
 int p_strlen(const char *s)
 {
     if(!s || s[0] == 0) return 0;

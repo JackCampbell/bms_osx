@@ -654,13 +654,13 @@ void CXenHealingPylon::OnBeginState( const PylonState &prevState )
 		break;
 	}
 
-	if ( !m_bCanBeDamagedOnlyWhileHealing )
+	if ( m_bCanBeDamagedOnlyWhileHealing )
 	{
-		m_takedamage = IsAlive() ? DAMAGE_YES : DAMAGE_NO;
+		m_takedamage = ( m_iStateCurrent == PYLON_STATE_OPENED ) ? DAMAGE_YES : DAMAGE_NO;
 	}
 	else
 	{
-		m_takedamage = ( m_iStateCurrent == PYLON_STATE_OPENED ) ? DAMAGE_YES : DAMAGE_NO;
+		m_takedamage = IsAlive() ? DAMAGE_YES : DAMAGE_NO;
 	}
 
 	SetNextThink( ( m_iStateCurrent == PYLON_STATE_OPENED ) ? flCurTime + flTickInterval : TICK_NEVER_THINK );
@@ -1402,7 +1402,7 @@ float CXenShieldPanel::GetHealthAmountWithHealing( void ) const
 	if ( m_lifeState == LIFE_ALIVE )
 	{
 		float flHealingFraction = Min( ( gpGlobals->curtime - m_flLastHealingContextThinkTime ) / m_flHealingTickDelta, 1.0f );
-		flHealthFraction = Min( ( m_iHealth + flHealingFraction * m_iHealingPointsPerTick ) / GetMaxHealth(), 1.0f );
+		flHealthFraction = Min( ( flHealingFraction * m_iHealingPointsPerTick + m_iHealth ) / GetMaxHealth(), 1.0f );
 	}
 
 	return flHealthFraction;

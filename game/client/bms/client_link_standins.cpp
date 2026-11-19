@@ -33,15 +33,13 @@ STANDIN ::IInput *input = ( ::IInput * )&g_StandinInput;
 // in_joystick.cpp (retail input is Steam Input)
 STANDIN ConVar joy_autosprint( "joy_autosprint", "0", 0 );
 STANDIN ConVar joy_response_move_vehicle( "joy_response_move_vehicle", "6" );
-STANDIN void CInput::ControllerCommands( void ) {}
-STANDIN void CInput::Joystick_Advanced( void ) {}
-STANDIN void CInput::Joystick_SetSampleTime( float frametime ) {}
-STANDIN float CInput::Joystick_GetForward( void ) { return 0.0f; }
-STANDIN float CInput::Joystick_GetSide( void ) { return 0.0f; }
-STANDIN float CInput::Joystick_GetPitch( void ) { return 0.0f; }
-STANDIN float CInput::Joystick_GetYaw( void ) { return 0.0f; }
-STANDIN bool CInput::EnableJoystickMode() { return false; }
-STANDIN void CInput::JoyStickMove( float frametime, CUserCmd *cmd ) {}
+
+// in_steamcontroller.cpp (link 533)
+STANDIN void CInput::SetPreferredGameActionSet( GameActionSet_t action_set ) {}
+STANDIN GameActionSet_t CInput::GetPreferredGameActionSet() { return GAME_ACTION_SET_NONE; }
+STANDIN void CInput::SetGameActionSetFlags( GameActionSetFlags_t action_set_flags ) {}
+STANDIN bool CInput::IsSteamControllerActive() { return false; }
+STANDIN void CInput::SteamControllerMove( float frametime, CUserCmd *cmd ) {}
 
 // CBlackMesaPrediction, VClientPrediction002 and CBlackMesaMoveData (link 203)
 static CPrediction g_StandinPrediction;

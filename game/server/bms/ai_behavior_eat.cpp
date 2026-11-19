@@ -6,6 +6,13 @@
 
 #include "cbase.h"
 #include "ai_behavior_eat.h"
+#include "ai_navigator.h"
+#include "ai_moveprobe.h"
+#include "ai_motor.h"
+#include "ai_senses.h"
+#include "ai_memory.h"
+#include "soundent.h"
+#include "npcevent.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -16,36 +23,238 @@ int AE_EAT_GIB;
 //-----------------------------------------------------------------------------
 void CAI_EatBehavior::HandleAnimEvent( animevent_t *pEvent )
 {
+	if ( pEvent->Event() == AE_EAT_GIB )
+	{
+		if ( GetOuter()->GetHealth() < GetOuter()->GetMaxHealth() )
+		{
+			int iHealth = GetOuter()->GetHealth() - GetOuter()->GetMaxHealth();
+			GetOuter()->TakeHealth( iHealth > -10 ? iHealth : -10, DMG_GENERIC );
+		}
+
+		if ( m_hCorpse )
+		{
+			Vector vecMouth;
+			if ( !GetOuter()->GetAttachment( "mouth", vecMouth ) )
+			{
+				vecMouth = GetOuter()->GetAbsOrigin();
+			}
+
+			int iCorpseHealth = m_hCorpse->GetHealth();
+
+			Vector vecDir = m_hCorpse->GetAbsOrigin() - GetOuter()->GetAbsOrigin();
+			VectorNormalize( vecDir );
+			Vector vecForce = vecDir * ImpulseScale( 10, 4 );
+
+			CTakeDamageInfo info( GetOuter(), GetOuter(), 10.0f, DMG_ALWAYSGIB );
+			info.SetDamagePosition( vecMouth );
+			info.SetDamageForce( vecForce );
+			m_hCorpse->TakeDamage( info );
+
+			if ( iCorpseHealth <= 10 && m_hCorpse )
+			{
+				UTIL_Remove( m_hCorpse );
+			}
+		}
+		return;
+	}
+
 	BaseClass::HandleAnimEvent( pEvent );
 }
 
 //-----------------------------------------------------------------------------
 void CAI_EatBehavior::StartTask( const Task_t *pTask )
 {
-	BaseClass::StartTask( pTask );
+	switch ( pTask->iTask )
+	{
+	case TASK_GET_PATH_TO_CORPSE:
+		{
+			if ( m_hCorpse && !GetOuter()->IsUnreachable( m_hCorpse ) )
+			{
+				Vector vecGoal = m_hCorpse->GetAbsOrigin();
+
+				Vector vecMouth;
+				if ( GetOuter()->GetAttachment( "mouth", vecMouth ) )
+				{
+					Vector vecDir = GetOuter()->GetAbsOrigin() - m_hCorpse->GetAbsOrigin();
+					vecDir.z = 0;
+					VectorNormalize( vecDir );
+
+					Vector vecMouthDir = vecMouth - GetOuter()->GetAbsOrigin();
+					float flDist = VectorNormalize( vecMouthDir );
+					vecGoal += vecDir * flDist;
+				}
+
+				AIMoveTrace_t moveTrace;
+				GetOuter()->GetMoveProbe()->MoveLimit( NAV_GROUND, GetOuter()->GetAbsOrigin(), vecGoal, MASK_SOLID_BRUSHONLY, NULL, 0, 0, &moveTrace );
+				if ( GetOuter()->GetMoveProbe()->CheckStandPosition( moveTrace.vEndPosition, MASK_SOLID_BRUSHONLY ) )
+				{
+					if ( GetNavigator()->SetGoal( AI_NavGoal_t( GOALTYPE_LOCATION, moveTrace.vEndPosition ) ) )
+					{
+						GetNavigator()->SetArrivalDirection( m_hCorpse );
+						TaskComplete();
+						return;
+					}
+				}
+
+				DevWarning( 2, "m_hCorpse origin failed!!\n" );
+				GetOuter()->RememberUnreachable( m_hCorpse );
+				TaskFail( FAIL_NO_ROUTE );
+				return;
+			}
+
+			TaskFail( FAIL_NO_ROUTE );
+		}
+		break;
+
+	case TASK_EAT_CORPSE:
+		{
+			if ( m_hCorpse && !GetOuter()->IsUnreachable( m_hCorpse ) )
+			{
+				GetOuter()->SetActivity( ACT_EAT );
+				return;
+			}
+
+			TaskFail( FAIL_NO_ROUTE );
+		}
+		break;
+
+	case TASK_SET_NEXT_SNIFF:
+		m_flNextCorpseSniff = gpGlobals->curtime + pTask->flTaskData;
+		TaskComplete();
+		break;
+
+	default:
+		BaseClass::StartTask( pTask );
+		break;
+	}
 }
 
 //-----------------------------------------------------------------------------
 int CAI_EatBehavior::SelectSchedule( void )
 {
+	if ( HasCondition( COND_FOUND_CORPSE ) )
+		return SCHED_EAT_CORPSE;
+
+	if ( HasCondition( COND_SMELL_FOOD ) )
+		return SCHED_EAT_FOOD;
+
 	return BaseClass::SelectSchedule();
 }
 
 //-----------------------------------------------------------------------------
 void CAI_EatBehavior::RunTask( const Task_t *pTask )
 {
-	BaseClass::RunTask( pTask );
+	switch ( pTask->iTask )
+	{
+	case TASK_EAT_CORPSE:
+		{
+			if ( GetOuter()->IsActivityFinished() || !m_hCorpse )
+			{
+				CBaseEntity *pEntity = NULL;
+				while ( ( pEntity = gEntList.FindEntityInSphere( pEntity, GetOuter()->GetAbsOrigin(), 64 ) ) != NULL )
+				{
+					if ( !GetOuter()->FVisible( pEntity ) || GetOuter()->IsUnreachable( pEntity ) )
+						continue;
+
+					if ( pEntity->ClassMatches( "physics_prop_ragdoll" ) || pEntity->ClassMatches( "prop_ragdoll" ) )
+					{
+						m_hCorpse = pEntity;
+						GetMotor()->SetIdealYawAndUpdate( GetOuter()->CalcIdealYaw( m_hCorpse->GetAbsOrigin() ) );
+						GetOuter()->SetActivity( ACT_EAT );
+						return;
+					}
+				}
+
+				if ( GetOuter()->GetSquad() )
+				{
+					GetOuter()->VacateStrategySlot();
+				}
+
+				TaskComplete();
+			}
+		}
+		break;
+
+	default:
+		BaseClass::RunTask( pTask );
+		break;
+	}
 }
 
 //-----------------------------------------------------------------------------
 void CAI_EatBehavior::CheckForCorpses( void )
 {
+	if ( gpGlobals->curtime < m_flNextCorpseSniff )
+		return;
+
+	m_flNextCorpseSniff = gpGlobals->curtime + 2.0f;
+
+	ClearCondition( COND_FOUND_CORPSE );
+	ClearCondition( COND_SMELL_FOOD );
+
+	if ( GetOuter()->GetState() == NPC_STATE_COMBAT )
+		return;
+
+	if ( GetEnemy() )
+		return;
+
+	if ( GetOuter()->GetState() == NPC_STATE_SCRIPT )
+		return;
+
+	if ( !GetOuter()->IsInterruptable() )
+		return;
+
+	if ( gpGlobals->curtime - GetOuter()->GetEnemies()->LastTimeSeen( AI_UNKNOWN_ENEMY ) < 3.0f )
+		return;
+
+	if ( gpGlobals->curtime - GetOuter()->GetLastDamageTime() < 3.0f )
+		return;
+
+	if ( !m_hCorpse || GetOuter()->IsUnreachable( m_hCorpse ) )
+	{
+		m_hCorpse = NULL;
+
+		CBaseEntity *pEntity = NULL;
+		while ( ( pEntity = gEntList.FindEntityInSphere( pEntity, GetOuter()->GetAbsOrigin(), 512 ) ) != NULL )
+		{
+			if ( GetOuter()->IsUnreachable( pEntity ) )
+				continue;
+
+			if ( pEntity->ClassMatches( "physics_prop_ragdoll" ) || pEntity->ClassMatches( "prop_ragdoll" ) )
+				break;
+		}
+
+		if ( !pEntity )
+		{
+			GetOuter()->GetSenses()->Listen();
+
+			AISoundIter_t iter;
+			for ( CSound *pSound = GetOuter()->GetSenses()->GetFirstHeardSound( &iter ); pSound; pSound = GetOuter()->GetSenses()->GetNextHeardSound( &iter ) )
+			{
+				if ( !pSound->FIsSound() && pSound->IsSoundType( SOUND_CARCASS | SOUND_MEAT | SOUND_GARBAGE ) )
+				{
+					SetCondition( COND_SMELL_FOOD );
+					return;
+				}
+			}
+			return;
+		}
+
+		m_hCorpse = pEntity;
+	}
+
+	SetCondition( COND_FOUND_CORPSE );
 }
 
 //-----------------------------------------------------------------------------
 bool CAI_EatBehavior::CanSelectSchedule( void )
 {
-	return BaseClass::CanSelectSchedule();
+	if ( !GetOuter()->IsInterruptable() )
+		return false;
+
+	CheckForCorpses();
+
+	return HasCondition( COND_FOUND_CORPSE ) || HasCondition( COND_SMELL_FOOD );
 }
 
 AI_BEGIN_CUSTOM_SCHEDULE_PROVIDER( CAI_EatBehavior )

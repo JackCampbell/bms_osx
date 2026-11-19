@@ -150,6 +150,7 @@ public:
 	virtual void	OnDataChanged( DataUpdateType_t type );
 
 	void		UpdateGodRays( void );
+	void		UpdateGodRaysInline( void );
 
 	bool		m_bLightEnv;
 	float		m_fPushbackDist;
@@ -192,6 +193,7 @@ public:
 	virtual int				DrawModel( int flags );
 
 	void		SetupCookieTexture( void );
+	void		SetupCookieTextureInline( void );
 	void		UpdateLight( void );
 	void		UpdateGodRays( void );
 

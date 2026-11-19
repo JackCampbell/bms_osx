@@ -321,7 +321,7 @@ public:
 
 	CGodRaysSettings();
 
-	virtual int UpdateTransmitState() { return SetTransmitState( FL_EDICT_ALWAYS ); }
+	virtual int UpdateTransmitState() { return SetTransmitState( FL_EDICT_DONTSEND ); }
 	virtual void Spawn()
 	{
 		BaseClass::Spawn();
@@ -348,7 +348,7 @@ public:
 
 	CNewLightsSettings();
 
-	virtual int UpdateTransmitState() { return SetTransmitState( FL_EDICT_ALWAYS ); }
+	virtual int UpdateTransmitState() { return SetTransmitState( FL_EDICT_DONTSEND ); }
 	virtual void Spawn()
 	{
 		BaseClass::Spawn();
@@ -377,7 +377,7 @@ public:
 
 	CNewLightsSpawner();
 
-	virtual int UpdateTransmitState() { return SetTransmitState( FL_EDICT_ALWAYS ); }
+	virtual int UpdateTransmitState() { return SetTransmitState( FL_EDICT_CHANGED ); }
 	virtual void Spawn()
 	{
 		BaseClass::Spawn();

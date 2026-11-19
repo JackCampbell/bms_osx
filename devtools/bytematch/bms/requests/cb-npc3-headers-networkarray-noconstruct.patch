@@ -1,0 +1,17 @@
+diff --git a/public/networkvar.h b/public/networkvar.h
+index 7df6f24b..196af3a2 100644
+--- a/public/networkvar.h
++++ b/public/networkvar.h
+@@ -640,11 +640,7 @@ private:
+ 	class NetworkVar_##name \
+ 	{ \
+ 	public: \
+-		inline NetworkVar_##name() \
+-		{ \
+-			for ( int i = 0 ; i < count ; ++i ) \
+-				NetworkVarConstruct( m_Value[i] ); \
+-		} \
++		inline NetworkVar_##name() {} \
+ 		template <typename T> friend int ServerClassInit(T *);	\
+ 		const type& operator[]( int i ) const \
+ 		{ \

@@ -480,7 +480,7 @@ void CParticleSystemDefinition::ParseOperators(
 			const DmxElementUnpackStructure_t *pUnpack = flist[j]->GetUnpackStructure();
 			if ( pUnpack )
 			{
-				ops[i]->UnpackIntoStructure( pNewRef, flist[j]->GetClassSize(), pUnpack );
+				ops[i]->UnpackIntoStructure( pNewRef, pUnpack );
 			}
 			pNewRef->InitParams( this, pElement );
 			m_nAttributeReadMask |= pNewRef->GetReadAttributes();
@@ -535,7 +535,7 @@ void CParticleSystemDefinition::ParseChildren( CDmxElement *pElement )
 			continue;
 
 		int j = m_Children.AddToTail();
-		children[i]->UnpackIntoStructure( &m_Children[j], sizeof( m_Children[j] ), s_ChildrenInfoUnpack );
+		children[i]->UnpackIntoStructure( &m_Children[j], s_ChildrenInfoUnpack );
 		m_Children[j].m_bUseNameBasedLookup = !pChild->GetValue<bool>( "preventNameBasedLookup" );
 		if ( m_Children[j].m_bUseNameBasedLookup )
 		{
@@ -556,7 +556,7 @@ void CParticleSystemDefinition::Read( CDmxElement *pElement )
 {
 	m_Name = pElement->GetName();
 	CopyUniqueId( pElement->GetId(), &m_Id );
-	pElement->UnpackIntoStructure( this, sizeof( *this ), s_pParticleSystemDefinitionUnpack );
+	pElement->UnpackIntoStructure( this, s_pParticleSystemDefinitionUnpack );
 
 #ifndef SWDS												// avoid material/ texture load
 // NOTE: This makes a X appear for uncached particles.
@@ -2981,17 +2981,39 @@ bool CParticleSystemMgr::Init( IParticleSystemQuery *pQuery )
 //----------------------------------------------------------------------------------
 // Cache/uncache materials used by particle systems
 //----------------------------------------------------------------------------------
-void CParticleSystemMgr::PrecacheParticleSystem( const char *pName )
+void CParticleSystemMgr::PrecacheParticleSystem( int nStringNumber, const char *pName )
 {
 	if ( !pName || !pName[0] )
 	{
 		return;
 	}
 
-	CParticleSystemDefinition* pDef = FindParticleSystem( pName );
+	ParticleSystemHandle_t hParticleSystem = GetParticleSystemIndex( pName );
+
+	// Used to display an error system if the requested one isn't known from the manifest
+	if ( hParticleSystem == UTL_INVAL_SYMBOL )
+	{
+		Warning( "Attempted to precache unknown particle system \"%s\"!\n", pName );
+		hParticleSystem = GetParticleSystemIndex( "error" );
+	}
+
+	CParticleSystemDefinition* pDef = FindParticleSystem( hParticleSystem );
+
+	CUtlVector< ParticleSystemHandle_t > &lookup = ( nStringNumber >= 0 ) ? m_PrecacheLookup : m_ClientPrecacheLookup;
+	if ( nStringNumber < 0 )
+	{
+		nStringNumber = - nStringNumber - 1;
+	}
+	int nCountToAdd = nStringNumber + 1 - lookup.Count();
+	for ( int i = 0; i < nCountToAdd; ++i )
+	{
+		lookup.AddToTail( UTL_INVAL_SYMBOL );
+	}
+	lookup[ nStringNumber ] = hParticleSystem;
+
 	if ( !pDef )
 	{
-		Warning( "Attemped to precache unknown particle system \"%s\"!\n", pName );
+		Warning( "Attempted to precache unknown particle system \"%s\"!\n", pName );
 		return;
 	}
 
@@ -3000,21 +3022,24 @@ void CParticleSystemMgr::PrecacheParticleSystem( const char *pName )
 
 void CParticleSystemMgr::UncacheAllParticleSystems()
 {
-	if ( !m_pParticleSystemDictionary )
-		return;
+	m_PrecacheLookup.RemoveAll();
+	m_ClientPrecacheLookup.RemoveAll();
 
-	int nCount = m_pParticleSystemDictionary->Count();
-	for ( int i = 0; i < nCount; ++i )
+	if ( m_pParticleSystemDictionary )
 	{
-		m_pParticleSystemDictionary->GetParticleSystem( i )->Uncache();
+		int nCount = m_pParticleSystemDictionary->Count();
+		for ( int i = 0; i < nCount; ++i )
+		{
+			m_pParticleSystemDictionary->GetParticleSystem( i )->Uncache();
+		}
+
+		nCount = m_pParticleSystemDictionary->NameCount();
+		for ( ParticleSystemHandle_t h = 0; h < nCount; ++h )
+		{
+			m_pParticleSystemDictionary->FindParticleSystem( h )->Uncache();
+		}
 	}
 
-	nCount = m_pParticleSystemDictionary->NameCount();
-	for ( ParticleSystemHandle_t h = 0; h < nCount; ++h )
-	{
-		m_pParticleSystemDictionary->FindParticleSystem( h )->Uncache();
-	}
-	
 	// Flush sheets, as they can accumulate several MB of memory per map
 	FlushAllSheets();
 }
@@ -3273,6 +3298,24 @@ CParticleSystemDefinition* CParticleSystemMgr::FindParticleSystem( const char *p
 CParticleSystemDefinition* CParticleSystemMgr::FindParticleSystem( const DmObjectId_t& id )
 {
 	return m_pParticleSystemDictionary->FindParticleSystem( id );
+}
+
+CParticleSystemDefinition* CParticleSystemMgr::FindParticleSystem( ParticleSystemHandle_t hParticleSystem )
+{
+	return m_pParticleSystemDictionary->FindParticleSystem( hParticleSystem );
+}
+
+CParticleSystemDefinition* CParticleSystemMgr::FindPrecachedParticleSystem( int nPrecacheIndex )
+{
+	CUtlVector< ParticleSystemHandle_t > &lookup = ( nPrecacheIndex >= 0 ) ? m_PrecacheLookup : m_ClientPrecacheLookup;
+	if ( nPrecacheIndex < 0 )
+	{
+		nPrecacheIndex = - nPrecacheIndex - 1;
+	}
+
+	if ( nPrecacheIndex >= lookup.Count() )
+		return NULL;
+	return FindParticleSystem( lookup[nPrecacheIndex] );
 }
 
 
