@@ -18,6 +18,7 @@
 #include "tier0/vprof.h"
 #include "viewrender.h"
 #include "baseviewmodel_shared.h"
+#include "c_env_cascade_light.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -3679,5 +3680,112 @@ void CNewRenderer::DrawSpotLights( const CViewSetup &view, CMatRenderContextPtr 
 			m_pLightMesh2->Draw();
 			lights[j]->m_bDrawnThisFrame = false;
 		}
+	}
+}
+
+void CNewRenderer::RenderLightBuffer( CViewSetup &view, bool bMainView, int nPass, int nUnused, bool *pUnused )
+{
+	VPROF_BUDGET( "CNewRenderer::RenderLightBuffer", "DEFERRED_LIGHTS" );
+	UpdateWholeSceneStats();
+	m_GBufferState.m_bData0 = false;
+	DrawEditorSelection( view, bMainView, nPass );
+
+	CMatRenderContextPtr pRenderContext( materials );
+	pRenderContext->SetGBufferState( g_NewRenderer.m_GBufferState );
+
+	static ConVarRef nr_fps_spam( "nr_fps_spam" );
+	static NRPerfStats_t s_Stats( "LightBuffer RenderPass" );
+	static NRPerfStats_t s_StatsSecondary( "LightBuffer RenderPass SecondaryCam" );
+
+	float flAspectRatio = view.m_flAspectRatio;
+	if ( bMainView )
+	{
+		pRenderContext->SetGBufferTexDepth( m_GBufDepthRT );
+		pRenderContext->SetGBufferTexNormal( m_GBufNormal );
+		pRenderContext->SetGBufferTexLightRim( m_GBufWarp );
+		pRenderContext->SetGBufferShadowMap( m_ShadowMap );
+		if ( !m_bUnknown40c )
+			return;
+
+		if ( view.width != m_GBufLightDiff->GetActualWidth() || view.height != m_GBufLightDiff->GetActualHeight() )
+		{
+			DevMsg( "ERROR!! - Main View NewLights will only work with FullScreen RT - %d : %d : %d \n", view.width, view.height, nPass );
+			pRenderContext->SetGBufferMode( (GPU_GBUFFER_MODES_TYPE_T)2 );
+			pRenderContext->SetGBufferState( g_NewRenderer.m_GBufferState );
+			g_CascadeLightManager.DisableCSM( false );
+			return;
+		}
+
+		s_Stats.Start();
+		pRenderContext->PushRenderTargetAndViewport( m_GBufLightDiff, m_GBufDepth, 0, 0, view.width, view.height );
+		pRenderContext->SetRenderTargetEx( 1, m_GBufLightSpec );
+		pRenderContext->SetRenderTargetEx( 2, m_GBufLightRim );
+	}
+	else
+	{
+		pRenderContext->SetGBufferTexDepth( m_GBufDepthRT2 );
+		pRenderContext->SetGBufferTexNormal( m_GBufNormal2 );
+		pRenderContext->SetGBufferTexLightRim( m_GBufWarp2 );
+		pRenderContext->SetGBufferShadowMap( m_ShadowMap );
+		if ( !m_bUnknown40c )
+			return;
+
+		if ( view.width != m_GBufDepthRT2->GetActualWidth() || view.height != m_GBufDepthRT2->GetActualHeight() )
+		{
+			DevMsg( "ERROR!! - Secondary View NewLights RT SIZE MISMATCH VIEWSIZE - %d : %d : %d GBUFFER SIZE - %d : %d \n", view.width, view.height, nPass, m_GBufDepthRT2->GetActualWidth(), m_GBufDepthRT2->GetActualHeight() );
+			pRenderContext->SetGBufferMode( (GPU_GBUFFER_MODES_TYPE_T)2 );
+			pRenderContext->SetGBufferState( g_NewRenderer.m_GBufferState );
+			g_CascadeLightManager.DisableCSM( false );
+			return;
+		}
+
+		s_StatsSecondary.Start();
+		pRenderContext->PushRenderTargetAndViewport( m_GBufLightDiff2, m_GBufDepth2, 0, 0, view.width, view.height );
+		pRenderContext->SetRenderTargetEx( 1, m_GBufLightSpec2 );
+		pRenderContext->SetRenderTargetEx( 2, m_GBufLightRim2 );
+	}
+
+	pRenderContext->ClearColor4ub( 0, 0, 0, 0 );
+	pRenderContext->ClearBuffers( true, false, false );
+	pRenderContext->SetStencilEnable( false );
+	DrawPointLights( view, pRenderContext );
+	DrawSpotLights( view, pRenderContext );
+	pRenderContext->ClearBuffers( false, false, false );
+	pRenderContext->SetStencilEnable( false );
+	pRenderContext->CullMode( MATERIAL_CULLMODE_CCW );
+	pRenderContext->SetRenderTargetEx( 1, NULL );
+	pRenderContext->SetRenderTargetEx( 2, NULL );
+	pRenderContext->PopRenderTargetAndViewport();
+
+	if ( bMainView )
+	{
+		pRenderContext->SetGBufferTexDepth( m_GBufDepthRT );
+		pRenderContext->SetGBufferTexLightDiff( m_GBufLightDiff );
+		pRenderContext->SetGBufferTexLightSpec( m_GBufLightSpec );
+		pRenderContext->SetGBufferTexLightRim( m_GBufLightRim );
+		pRenderContext->SetGBufferTexLightDiffNeg( m_GBufLightDiff );
+	}
+	else
+	{
+		pRenderContext->SetGBufferTexDepth( m_GBufDepthRT2 );
+		pRenderContext->SetGBufferTexLightDiff( m_GBufLightDiff2 );
+		pRenderContext->SetGBufferTexLightSpec( m_GBufLightSpec2 );
+		pRenderContext->SetGBufferTexLightRim( m_GBufLightRim2 );
+		pRenderContext->SetGBufferTexLightDiffNeg( m_GBufLightDiff2 );
+		view.m_flAspectRatio = flAspectRatio;
+	}
+	pRenderContext->CullMode( MATERIAL_CULLMODE_CCW );
+
+	if ( bMainView )
+	{
+		s_Stats.End();
+		if ( nr_fps_spam.GetInt() > 0 )
+			DevMsg( " %s - ms : %g  Avg: %g \n", s_Stats.m_szName, s_Stats.m_flLast, s_Stats.m_flAvg );
+	}
+	else
+	{
+		s_StatsSecondary.End();
+		if ( nr_fps_spam.GetInt() > 0 )
+			DevMsg( " %s - ms : %g  Avg: %g \n", s_StatsSecondary.m_szName, s_StatsSecondary.m_flLast, s_StatsSecondary.m_flAvg );
 	}
 }
