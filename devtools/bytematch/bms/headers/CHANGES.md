@@ -87,6 +87,8 @@ engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
 | cb-world: `SendProxy_Color32ToInt32` link blocker (bms-cb-world-r2 78c358e9, coordinator note) | applied (43) | dt_send.o +1 exact |
 | small-studiobyteswap-order.md (bms-small-r2 016a18b8) | open | findings only: retail emits `ByteswapVVD` first; not investigated yet |
 | cb-npc3-headers-networkarray-noconstruct (bms-cb-npc3 2881cc90, blob e5652e0e) | applied (44) | server_srv +6 -0 on the five affected TUs, plus the requester's +2; retail client has no loop either |
+| engine-netmessages-signonstate-mapname (bms-engine-r3 worktree, uncommitted) | applied (45) | engine_srv +11 -0 on its seven TUs, header alone |
+| engine-cdll-int-slots-154-158 (bms-engine-r3 worktree, uncommitted) | applied with CS:GO names (45) | engine half in `requests/headers-cdll-slots-154-158-engine.patch` |
 
 ### CSoundParameters is 176 bytes
 
@@ -656,6 +658,30 @@ zeroing loop for it, while bms-client-r2's `c_baseplayer.o` (obj_r12, 7,682
 bytes) has the 12-byte-stride loop over +0x1190..+0x11a4, which with its
 padding is the 48-byte difference.
 
+### 45. `NET_SignonState::m_szMapName`; `VEngineClient015` slots 154 and 158
+
+bms-engine-r3's two requests for its `SetSignonState` / loading-plaque work.
+
+`common/netmessages.h`: retail engine_srv's `NET_SignonState` destructor
+(0x3bbf0) frees a `CUtlVector` whose memory pointer is at +0x18 and size at
++0x24, so the message carries a `CUtlVector< char > m_szMapName` after
+`m_nSpawnCount` (not networked; the engine lane fills it). Measured in tree
+`m` (bms-engine-r3 0f008080) on the seven engine_srv TUs that use the
+message, header alone: 932 -> 943 / 965 exact, +11 -0 (the three
+`NET_SignonState` destructors, `CUtlVector<char>` D1/D2,
+`CBaseClient::ConnectionStart`, `CHLTVClientState::SetSignonState`, and
+`WriteServerInfo` / `WriteSignonData` of the HLTV and replay recorders).
+Only engine files use `NET_SignonState`.
+
+`public/cdll_int.h`: the requester's bodies are CS:GO's, so the slots take
+CS:GO's names (Kisak-Strike 9cec48ae): 154 `bool DoesLevelContainWater()
+const` (`host_state.worldbrush->numleafwaterdata != 0`), 158 `const char
+*GetSaveDirName()` (`saverestore->GetSaveDir()`). No client code on any
+`bms-*` branch calls either slot. Engine half:
+`requests/headers-cdll-slots-154-158-engine.patch`; with it
+`cdll_engine_int.o` (engine.so) compiles and both bodies are
+instruction-identical to retail (0x2d9aa0, 0x2d9ad0).
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
@@ -667,6 +693,5 @@ padding is the 48-byte difference.
 - `IClientEntityList` (retail 10 slots, ours 9) and
   `IClientLeafSystemEngine` (5, ours 4): one extra unnamed slot each,
   position unknown.
-- `VEngineClient015` slots 152, 154, 156-158, 160-162 stay unnamed: their
-  retail bodies call unnamed engine functions or read globals, and CS:GO's
-  `IVEngineClient` tail is in a different order.
+- `VEngineClient015` slot 152 stays unnamed (empty body; the others are
+  named in 36, 37, 40 and 45).
