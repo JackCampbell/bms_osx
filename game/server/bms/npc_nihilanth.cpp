@@ -1624,6 +1624,75 @@ void CNPC_Nihilanth::LaunchTelePropAttack( void )
 	TelePropWave( nCount + 10, nCount, m_TelePropData.fRadius, m_TelePropData );
 }
 
+void CNPC_Nihilanth::LaunchRockBarrier1( void )
+{
+	DevMsg( "CNPC_Nihilanth::LaunchRockBarrier1 tickling dynamic prop \n" );
+
+	if ( m_pRockBarrier1 )
+	{
+		Vector vecOrigin = GetAbsOrigin();
+		if ( GetEnemy() )
+		{
+			const Vector &vecEnemy = GetEnemy()->GetAbsOrigin();
+			Vector vecDir = vecEnemy - GetAbsOrigin();
+			vecDir.z = 0;
+			VectorNormalize( vecDir );
+
+			QAngle angles;
+			VectorAngles( vecDir, angles );
+			m_pRockBarrier1->SetAbsAngles( angles );
+
+			vecOrigin.z = GetEnemy()->GetAbsOrigin().z;
+		}
+
+		m_pRockBarrier1->SetAbsOrigin( vecOrigin );
+		m_pRockBarrier1->PropSetSequence( m_pRockBarrier1->LookupSequence( "idle_before" ) );
+	}
+}
+
+void CNPC_Nihilanth::LaunchRockBarrier2( void )
+{
+	DevMsg( "CNPC_Nihilanth::LaunchRockBarrier2 tickling dynamic prop \n" );
+
+	if ( m_pRockBarrier2 )
+	{
+		Vector vecOrigin = GetAbsOrigin();
+		if ( GetEnemy() )
+		{
+			vecOrigin = GetEnemy()->GetAbsOrigin();
+		}
+
+		m_pRockBarrier2->SetAbsOrigin( vecOrigin );
+		m_pRockBarrier2->PropSetSequence( m_pRockBarrier1->LookupSequence( "cinephys" ) );
+	}
+}
+
+bool CNPC_Nihilanth::HealingEnter( void )
+{
+	m_bHealing = true;
+
+	bool bOpened = false;
+	for ( int i = 0; i < m_listPylons.Count(); i++ )
+	{
+		if ( m_listPylons[i] )
+		{
+			m_listPylons[i]->OpenCrystal();
+			bOpened = true;
+		}
+	}
+
+	if ( bOpened && m_pShield )
+	{
+		float flBoost = sk_nihi_shield_impact_recovery_rate_healing.GetFloat();
+		m_pShield->m_fHealingBoost = flBoost;
+		m_pShield->MahThink();
+	}
+
+	m_fHealTime = gpGlobals->curtime + sk_nihi_single_pylon_min_heal_time.GetFloat();
+	m_fHealDefendersTime = gpGlobals->curtime + sk_nihi_summon_heal_defenders_delay.GetFloat();
+	return bOpened;
+}
+
 //-----------------------------------------------------------------------------
 // Not yet written
 //-----------------------------------------------------------------------------
@@ -1643,10 +1712,7 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase1( void ) { return SCHED_NONE; }
 int CNPC_Nihilanth::SelectCombatSchedule_Phase2( void ) { return SCHED_NONE; }
 int CNPC_Nihilanth::SelectCombatSchedule_Phase3( void ) { return SCHED_NONE; }
 int CNPC_Nihilanth::SelectCombatSchedule_Phase4_Think( void ) { return SCHED_NONE; }
-void CNPC_Nihilanth::HealingEnter( void ) {}
 void CNPC_Nihilanth::ExecuteHealingFromPylons( void ) {}
-void CNPC_Nihilanth::LaunchRockBarrier1( void ) {}
-void CNPC_Nihilanth::LaunchRockBarrier2( void ) {}
 void CNPC_Nihilanth::LaunchEnergyBall( int iAttachment, BMDetenatorID iID ) {}
 void CNPC_Nihilanth::LaunchEnergyBallzPhase3( int iAttachment, int iIndex ) {}
 void CNPC_Nihilanth::LaunchBallzOut( void ) {}

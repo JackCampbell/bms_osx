@@ -324,7 +324,7 @@ public:
 
 	bool	CanHeal( void );
 	bool	IsThereAPylonWithOkCrystals( void );
-	void	HealingEnter( void );
+	bool	HealingEnter( void );
 	bool	HealingEnd( void );
 	void	ExecuteHealingFromPylons( void );
 
