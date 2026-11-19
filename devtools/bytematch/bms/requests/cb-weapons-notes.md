@@ -174,3 +174,26 @@ Retail `CRagdollProp` is 0xc30 bytes (ours 0xc2c). Retail's datadesc has
 the member before `m_ragdoll`; the matching `DEFINE_KEYFIELD( m_iszMimicName, FIELD_STRING,
 "MimicName" )` belongs in physics_prop_ragdoll.cpp's datadesc (position not checked).
 With it, item_healthkit.cpp's `CItem_HealthKitRagdoll` factory functions become exact.
+
+## bms-cb-world: `cb-weapons-player-spawn.patch` (game/server/bms/bms_player.h) — round 4
+
+Every earlier `cb-weapons-*` overlay request has landed (bms-server-r2, bms-cb-world-r2 3f595298). New:
+
+- Retail `+0x1310` is a float spawn time: `CBlackMesaPlayer::GetSpawnTime() const` returns it (x87 load of a float) and
+  `SharedSpawn` stores `gpGlobals->curtime` there. Our header has `int m_iLastKillStreak` at that offset; nothing uses it.
+  The patch renames it `float m_flSpawnTime`.
+- `UsesSpawnpointWeapons()`/`SetUsesSpawnpointWeapons(bool)` read and write a bool at `+0x1501` (padding after
+  `m_bHoldingUse` at `+0x1500`, before `m_persistentData` at `+0x1504`): `bool m_bUsesSpawnpointWeapons`.
+- Retail defines these in the class body (they are `bms_player_shared.cpp` tail COMDATs): `GetExpresser`,
+  `GetMultiplayerExpresser`, `GetSpawnTime`, `UsesSpawnpointWeapons`, `SetUsesSpawnpointWeapons`, `GetMaxBattery`
+  (100), `GetAutoBalanceScore`, `ModeWantsSpectatorGUI` (true), `SuspendUse`, and the four pain/drown sound getters.
+  `bms_player_shared.cpp` defines them out of line until the header has in-class bodies.
+- Declarations retail has that `bms_player_shared.cpp` will need: `CanSprint() const`, `StartWalking()`,
+  `StopWalking()`, `GetAnimEyeAngles()`, `GetLadderMove()`, `GetLadderEntity()`, `SetLadderEntity( CBaseEntity* )`,
+  `CanUseFlashlight() const`, `UpdateFlashlightImpulse()`, `GetTeamColor( Color& )`.
+
+## bms-server-r2: `CBasePlayer::StartUserMessageThrottling( const char **, int )` / `FinishUserMessageThrottling()`
+
+Crowbar added these to `CBasePlayer` (retail 0xa6d1d0 / 0xa6a870; not in SDK MP or the CS:GO tree).
+`CBlackMesaPlayer::ItemPostFrame` throttles `"Fade"` and `"Damage"` around `BaseClass::ItemPostFrame()` with a scope
+object whose destructor calls `FinishUserMessageThrottling`. Our `ItemPostFrame` omits it until the base has them.
