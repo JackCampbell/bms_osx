@@ -27,7 +27,18 @@ names the target and ours isn't among those names, or the same symbol at a diffe
 compare with clone numbers, `_ZL` and CSWTCH/__tcf numbering ignored, plus ctor/dtor aliases at one
 address. Unnamed retail targets aren't counted (only from a full .symtab). In stripped modules a
 map-named target counts only at the high tier (--high) and when its code doesn't also match our symbol's. Section-relative fields
-without a symbol aren't target-checked.
+without a symbol aren't target-checked. A section-relative GOTOFF address where an object ends and the next
+one starts names the next object, unless the code uses it as a one-past-the-end pointer (a `lea` whose
+register is next stepped by `sub`/`add` or compared, as in an atexit array destructor's loop): then it also
+passes as the end of the object before it, compared as start + size in retail.
+
+Pairing: a file-static function with several same-named retail copies (__tcf_N, clones, header statics) is
+tried against the copies nearest its own unit first (the retail addresses of the object's uniquely named
+functions), so a miss is reported against its own unit's copy. COMDAT copies that differ between objects
+follow the link: --linked if given, else a strong definition over weak ones, then an object retail links over
+one it doesn't. With a full retail .symtab, an object that defines strong functions none of which retail has,
+and whose static initializer retail lacks, is an archive member retail's link didn't pull (e.g. choreoobjects'
+sceneimage.o); its file-static functions aren't matched either.
 
 Literal check (on by default; --no-check-literals only for diagnostics): every GOTOFF field into one of
 the object's mergeable string/constant sections (.LC labels: string literals, float and SSE constants)
@@ -81,6 +92,7 @@ def load_retail(path, maps=(), min_conf=0.0, targets=False):
         text = e.get_section_by_name('.text')
         names = collections.defaultdict(list)
         conf = {}
+        full = False                                  # a .symtab with local functions (the _srv modules)
         for tn in ('.symtab', '.dynsym'):
             t = e.get_section_by_name(tn)
             if t is None:
@@ -91,9 +103,10 @@ def load_retail(path, maps=(), min_conf=0.0, targets=False):
                     if v not in names[sym.name]:
                         names[sym.name].append(v)
                     conf[v] = 1.0
+                    full |= tn == '.symtab' and sym['st_info']['bind'] == 'STB_LOCAL'
         for m in maps:
             load_map(m, names, conf, min_conf)
-        R = dict(text=text.data(), base=text['sh_addr'], segs=segs, names=names, conf=conf)
+        R = dict(text=text.data(), base=text['sh_addr'], segs=segs, names=names, conf=conf, full=full)
         if targets:
             R['T'] = retail_targets(e, names, conf)
         return R
@@ -262,6 +275,39 @@ def _sym_at(syms, x, exact):
     return None
 
 
+def _sym_end(syms, x):
+    """(name, size) of a sized symbol in one section that ends exactly at offset x (a one-past-the-end
+    address, e.g. an array destructor's loop bound)."""
+    for v, size, name in syms:
+        if size and v + size == x:
+            return name, size
+    return None
+
+
+def _end_pointers(code, start, offsets):
+    """The field offsets among `offsets` used as a one-past-the-end pointer: the field is a `lea`'s
+    displacement, and the register it loads is next read by a `sub`/`add` stepping it or a `cmp`, never
+    dereferenced or passed on (as an object's address is)."""
+    ins = list(_cs.disasm(code, start))
+    out = set()
+    for i, a in enumerate(ins):
+        k = a.address - start
+        hit = [o for o in offsets if k <= o < k + a.size]
+        if not hit or a.mnemonic != 'lea' or a.operands[0].type != capstone.x86.X86_OP_REG:
+            continue
+        r = a.operands[0].reg
+        for b in ins[i + 1:]:
+            read, written = b.regs_access()
+            if r in read:
+                if b.mnemonic == 'cmp' or (b.mnemonic in ('sub', 'add') and b.operands[0].type == capstone.x86.X86_OP_REG
+                                           and b.operands[0].reg == r):
+                    out.update(hit)
+                break
+            if r in written:
+                break
+    return out
+
+
 def obj_functions(path, refs=False):
     """STT_FUNCs with relocation-masked code. refs=True adds the masked fields the target check
     resolves: (offset, width, kind, symbol, offset into symbol), kind 'branch', 'gotoff' or 'got'."""
@@ -301,6 +347,7 @@ def obj_functions(path, refs=False):
             mask = bytearray(b'\x01' * size)
             fields = [] if refs else None
             consts = [] if refs else None
+            ends = {} if refs else None
             for off, typ, si in relocs[idx]:
                 if start <= off < start + size:
                     lo = off - start - (2 if typ in (R_386_GOT32, R_386_GOT32X) else 0)
@@ -314,7 +361,10 @@ def obj_functions(path, refs=False):
                             if c is not None:
                                 consts.append((off - start, c))
                             continue
-                        fields.append(_ref(s, typ, addend, off - start, bysec))
+                        fields.append(_ref(s, typ, addend, off - start, bysec, ends))
+            if ends:
+                keep = _end_pointers(code, start, ends)
+                ends = {k: v for k, v in ends.items() if k in keep}
             br = [] if refs else None
             mask_external_branches(code, mask, start, br)
             f = dict(name=sym.name, section=secname, size=size, code=code, mask=bytes(mask),
@@ -328,6 +378,7 @@ def obj_functions(path, refs=False):
                             fields.append((k, w, 'branch', t[0], 0))
                 f['refs'] = [r for r in fields if r]
                 f['literals'] = consts
+                f['ends'] = ends
             out.append(f)
         return out
 
@@ -372,9 +423,12 @@ def literal_misses(R, fn, rb):
     return bad
 
 
-def _ref(sym, typ, addend, k, bysec):
+def _ref(sym, typ, addend, k, bysec, ends=None):
     """One relocated field as (offset, 4, kind, symbol, offset into symbol), or None when it can't be
-    named (other relocation types, section-relative data without a covering symbol)."""
+    named (other relocation types, section-relative data without a covering symbol). A section-relative
+    GOTOFF address where a symbol ends may be that symbol's one-past-the-end: ends[k] = (symbol, size)
+    (obj_functions keeps it only for end-pointer uses), and when nothing starts there it is the field's
+    only name."""
     kind = {R_386_PC32: 'branch', R_386_PLT32: 'branch', R_386_GOTOFF: 'gotoff',
             R_386_GOT32: 'got', R_386_GOT32X: 'got'}.get(typ)
     if kind is None:
@@ -389,7 +443,13 @@ def _ref(sym, typ, addend, k, bysec):
     if kind == 'got':
         return (k, 4, kind, sym.name, 0) if sym.name and not sect else None
     if sect:
-        t = _sym_at(bysec[sym['st_shndx']], sym['st_value'] + addend, False)
+        x = sym['st_value'] + addend
+        t = _sym_at(bysec[sym['st_shndx']], x, False)
+        e = _sym_end(bysec[sym['st_shndx']], x)
+        if t is None and e is not None:
+            return (k, 4, kind, e[0], e[1])
+        if e is not None and ends is not None:
+            ends[k] = e
         return (k, 4, kind, t[0], t[1]) if t else None
     return (k, 4, kind, sym.name, addend) if sym.name else None
 
@@ -430,6 +490,11 @@ def target_misses(R, fn, addr, rb):
             base = (va - inner) & 0xffffffff
             if ours in T['at'].get(base, ()) or base in mine:
                 continue
+            end = fn.get('ends', {}).get(k)
+            if end is not None:
+                eb, en = (va - end[1]) & 0xffffffff, norm(end[0])
+                if en in T['at'].get(eb, ()) or eb in T['defs'].get(en, ()):
+                    continue
             c = _containing(T, va)                # ELF symbols only, so a hit is authoritative
             if any(norm(n) == ours for n, off in c):
                 bad.append((k, kind, f'{name}+{inner:#x}', _desc(T, va), 'offset'))
@@ -544,10 +609,27 @@ def linked_functions(path):
     return {k: v for k, v in out.items() if len(where[k]) == 1}
 
 
-def resolve_copies(fns, linked):
+def unlinked_objects(R, fns):
+    """Objects retail doesn't link (archive members its link didn't pull): with a full retail .symtab, an
+    object that defines strong global functions in its own .text, none of which retail has, and whose
+    static initializer (`_GLOBAL__sub_I_<file>`) retail doesn't have either."""
+    if not R.get('full'):
+        return set()
+    own, seen = set(), set()
+    for o, fn in fns:
+        if fn['bind'] == 'STB_GLOBAL' and fn['section'] == '.text':
+            own.add(o)
+        if (fn['bind'] == 'STB_GLOBAL' and fn['section'] == '.text'
+                or fn['name'].startswith('_GLOBAL__sub_I_')) and fn['name'] in R['names']:
+            seen.add(o)
+    return own - seen
+
+
+def resolve_copies(fns, linked, unlinked=frozenset()):
     """Global functions defined with different code in several objects (COMDAT copies compiled in different
     units): {name: index into fns of the copy to match}. With our linked module, the copy whose masked bytes
-    equal the one the link kept; otherwise the first copy, as before. Also returns counts."""
+    equal the one the link kept; otherwise the copy a link would take: a strong definition over weak ones,
+    an object retail links over one it doesn't (unlinked), then the first copy. Also returns counts."""
     groups = collections.defaultdict(list)
     for i, (o, fn) in enumerate(fns):
         if fn['bind'] != 'STB_LOCAL':
@@ -560,10 +642,13 @@ def resolve_copies(fns, linked):
         lb = linked.get(name)
         hit = [i for i in idx if lb is not None and len(lb) == fns[i][1]['size']
                and masked_eq(lb, fns[i][1]['code'], fns[i][1]['mask'])]
-        pick[name] = hit[0] if hit else idx[0]
+        pick[name] = hit[0] if hit else min(idx, key=lambda i: (fns[i][1]['bind'] != 'STB_GLOBAL',
+                                                                fns[i][0] in unlinked, i))
         if hit:
             c['linked'] += 1
             c['changed'] += hit[0] != idx[0]
+        elif pick[name] != idx[0]:
+            c['ranked'] += 1
     return pick, c
 
 
@@ -648,18 +733,37 @@ def main():
         linked, linked_note = None, '--linked none'
     else:
         linked, linked_note = a.linked, a.linked
-    pick, copies = resolve_copies(fns, linked_functions(linked) if linked else {})
+    unlinked = unlinked_objects(R, fns)
+    pick, copies = resolve_copies(fns, linked_functions(linked) if linked else {}, unlinked)
     if a.check_targets:
         R['T']['min_conf'] = a.high
         for i, (o, fn) in enumerate(fns):
             if fn['bind'] != 'STB_LOCAL' and pick.get(fn['name'], i) == i:
                 R['T']['ours'].setdefault(fn['name'], (fn['code'], fn['mask']))
+    # retail addresses of each object's uniquely named own functions: a file-static function with several
+    # same-named retail copies (__tcf_0, clones) is paired with the copy nearest its own unit first
+    anchors = collections.defaultdict(list)
+    for o, fn in fns:
+        if fn['bind'] == 'STB_GLOBAL' and fn['section'] == '.text' and len(R['names'].get(fn['name'], ())) == 1:
+            anchors[o].append(R['names'][fn['name']][0][0])
+    for v in anchors.values():
+        v.sort()
+
+    def dist(o, addr):
+        A = anchors[o]
+        j = bisect.bisect_left(A, addr)
+        return min(abs(A[k] - addr) for k in (j - 1, j) if 0 <= k < len(A))
     for i, (o, fn) in enumerate(fns):
+        if fn['bind'] == 'STB_LOCAL' and o in unlinked:
+            continue
         key = fn['name'] if fn['bind'] != 'STB_LOCAL' else (fn['name'], fn['code'], fn['mask'])
         if key in seen or pick.get(key, i) != i:
             continue
         seen[key] = True
+        near = (lambda v, o=o: dist(o, v[0])) if fn['bind'] == 'STB_LOCAL' and anchors.get(o) else None
         cands = R['names'].get(fn['name'], [])
+        if near and len(cands) > 1:
+            cands = sorted(cands, key=near)
         st, cls, at, key_at, wrong = 'unnamed', None, None, None, None
         if cands:
             st = 'named_diff'
@@ -682,7 +786,8 @@ def main():
             if wrong is not None and norm(fn['name']) != fn['name']:
                 # GCC numbers __tcf_N and clones per unit: the same-named retail copy can belong to
                 # another unit, so try the copies whose names differ only in that number
-                for addr, size in R['T']['fnorm'].get(norm(fn['name']), []):
+                more = R['T']['fnorm'].get(norm(fn['name']), [])
+                for addr, size in (sorted(more, key=near) if near else more):
                     rb = retail_bytes(R, addr, size)
                     if (rb is not None and (addr, size) not in cands and size == fn['size']
                             and masked_eq(rb, fn['code'], fn['mask'])):
@@ -691,6 +796,8 @@ def main():
                             st, at, key_at, wrong = 'exact', addr, (addr, size), None
                             unchecked.update(unk)
                             break
+                        if near and near((addr, size)) < near(wrong):
+                            wrong = (addr, size, bad)
             if wrong is not None:
                 at, key_at = wrong[0], wrong[:2]
                 cls = 'wrong_literal' if all(b[1] == 'literal' for b in wrong[2]) else 'wrong_target'
@@ -725,8 +832,11 @@ def main():
     if copies['differing']:
         print(f"COMDAT copies: {copies['differing']} global functions differ between objects; "
               + (f"{copies['linked']} resolved to the copy {linked} kept ({copies['changed']} not the first copy)"
-                 if linked else f'first copy matched ({linked_note}; pass --linked <our .so> to use the copy '
-                                f'our link kept)'))
+                 if linked else f'{linked_note}; pass --linked <our .so> to use the copy our link kept')
+              + f"; {copies['ranked']} others take a strong definition or a linked object's copy over the first")
+    if unlinked:
+        print(f"objects retail doesn't link (no own function in retail; their copies and statics not matched): "
+              + ', '.join(sorted(os.path.basename(o) for o in unlinked)))
     if a.check_targets:
         wt = [r for r in named if r['cls'] == 'wrong_target']
         print(f"target check: wrong_target={len(wt)} (masked bytes exact, a call/data target differs; "
