@@ -207,9 +207,7 @@ Return types of Black Mesa's brand-new virtuals were read from retail bodies; un
   `m_ragdoll` (0x4b0; ours is at 0x4ac, offsetof-checked), keyfield `MimicName` last in the datadesc.
   `CAI_CharacterSystem::OnEntityPreSpawned` reads it (public). The patch keeps the line count of both files.
 
-- `cb-ai-cb-world-botai-unknown96c-accessor.patch` (for bms-cb-world-r2, owner of `BotAI.h`): public
-  `bool GetUnknown96C() const` for the protected `m_bUnknown96C`. `CBotAttack::IsPossible` returns false when it
-  is set (retail reads byte +0x96c first). Name is a placeholder; rename freely.
-- Possible request for bms-server-r2: CS:GO's `inline int UTIL_PointContents( const Vector &vec, int contentsMask )`
-  in `util_shared.h` (retail swimmer calls `GetPointContents( v, CONTENTS_WATER, NULL )`); this lane calls
-  `enginetrace->GetPointContents` directly meanwhile.
+- Landed and retired: the `BotAI.h` +0x96c accessor (bms-cb-world-r2 482a059f, `IsMeleeAttacking()`) and the
+  two-argument `UTIL_PointContents` (bms-server-r2 15a32f1d).
+- Possible request for bms-server-r2 (`ai_hint.h`): Crowbar hint type 1200 (gargantua taunt spots); the taunt
+  behavior uses a file-local `HINT_GARGANTUA_TAUNT` meanwhile.
