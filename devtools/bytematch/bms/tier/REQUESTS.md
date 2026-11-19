@@ -142,3 +142,32 @@ are identical except the exception landing pad: retail calls the out-of-line
 engine builds already call the out-of-line `ExitScope` from landing pads (264-877 call relocations
 per build, retail engine_srv 139), so the header produces retail's form; inlining it here is an
 inline-budget decision in `c_env_cascade_light.cpp`.
+
+## bms-small-r2: small-convar-queue-helper.patch (f161df32)
+
+Taken in part. The helper goes into `ConVar::InternalSetValue` only, and the constructors with
+min/max (+ callback) and min/max/comp (+ callback) swap definitions. `convar.o` is 127/127 in all 12
+`_srv` modules that link it, its function order is unchanged (only `ConCommand::Dispatch` stays out
+of place, as before), and whole-file `scenefilecache_srv` goes from 1,565 to 1,534 differing bytes
+(variant `tierwf1`, i386 image, bms-small-r2's `SceneFileCache.cpp` as a local overlay).
+
+Why not the whole patch:
+- The helper adds an IPA inline candidate, and the six `Create` -> constructor edges tie at badness
+  -3280, so their inline order (and so the constructors' emission order) follows the inliner's
+  Fibonacci-heap state. Every helper variant moves one or two constructors, including the patch as
+  sent (part of its 5,568 B). The emission order is a fixed permutation of definition order for a
+  given heap state, so it can be inverted: with the helper in `InternalSetValue` only, swapping the
+  two definitions gives retail's order back.
+- Retail's order (`ChangeStringValue`, `ClampValue`, `Dispatch`, Vector, Float, Int) is the same in
+  every BMS build from 2018 (3404616, GCC 4.8.1, other flags) to now, so it comes from structure, not
+  a tie. The setters are emitted after `Dispatch.part.0` when they reach a newer call-graph node, an
+  IPA-inlined copy of the helper's split part; the last call site inlined reuses the oldest node.
+- Float was not ipa-split in retail: it passes `ClampValue` the address of its incoming parameter
+  slot (`lea edx,[ebp+0xc]`), and GCC refuses to split a function with an addressable parameter.
+- Int cannot take the helper: with it, the normal path is dominated by the branch on the result, so
+  GCC's call heuristic marks both arms (71% and 29%, combined 50%), and the queue block is laid out
+  inline with `nValue` in memory; retail has the inline form's 29%. Forms that keep Int exact (the
+  `g_pCVar` part as a helper, a bool local, the branch inverted) are either early-inlined (no late
+  node) or canonicalized to the same code. 81 per-setter combinations of inline/helper/template
+  forms and four Int-only forms were measured (`tutry.sh`, `tuorder.py`); none gives retail's order
+  with Int exact.
