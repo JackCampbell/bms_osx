@@ -346,8 +346,10 @@ const char *CBreakable::MaterialSound( Materials precacheMaterial )
 	{
 	case matWood:
 		return "Breakable.MatWood";
-	case matFlesh:
 	case matWeb:
+		return "sfx.xen.web_break";
+	case matFlesh:
+#line 347
 		return "Breakable.MatFlesh";
 	case matComputer:
 		return "Breakable.Computer";
