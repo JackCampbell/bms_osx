@@ -16,6 +16,9 @@ tracking). The patch files below stay for reference only.
 | Patch | Owner | Change | Evidence |
 |---|---|---|---|
 | `engine-savegame-version.patch` | bms-headers-r2 | `SAVEGAME_VERSION` 0x0073 -> 0x0766 (`public/savegame_version.h`) | Retail engine.so `CSaveRestore::SaveReadHeader` (0x40eb20) compares the save tag with 0x766, prints it as the expected version, and shows Crowbar's "Outdated save is incompatible" message box for tags below it. Only `host_saverestore.cpp` uses the macro in the engine; no game TU includes the header |
+| `engine-iprediction-version.patch` (not in `overlay.sh`) | bms-headers-r2 (client lanes follow through the macro) | `VCLIENT_PREDICTION_INTERFACE_VERSION` "VClientPrediction001" -> "VClientPrediction002" (`public/iprediction.h`) | Retail engine.so `ClientDLL_Init` requests `VClientPrediction002` and retail client.so exposes it; neither binary has the 001 string. Unmeasured: `ClientDLL_Init` (1,390 B retail, 1,446 ours) differs in more than the string |
+
+Also for bms-ui-r2 (no patch): retail `CSaveRestore::SaveReadHeader` calls the `vgui::MessageBox`'s `DoModal` through vtable +0x468; our `public/vgui_controls` headers put it at +0x464, one virtual earlier, so the function misses on that one displacement.
 
 **Session 9 (open; `overlay.sh` applies all three).** Found by bms-symbols-r3's literal check (`fnmatch_named.py --check-literals`):
 

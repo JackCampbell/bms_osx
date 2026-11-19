@@ -125,6 +125,8 @@ static ConVar con_enable("con_enable", "0", FCVAR_ARCHIVE, "Allows the console t
 static ConVar con_filter_enable ( "con_filter_enable","0", FCVAR_MATERIAL_SYSTEM_THREAD, "Filters console output based on the setting of con_filter_text. 1 filters completely, 2 displays filtered text brighter than other text." );
 static ConVar con_filter_text ( "con_filter_text","", FCVAR_MATERIAL_SYSTEM_THREAD, "Text with which to filter console spew. Set con_filter_enable 1 or 2 to activate." );
 static ConVar con_filter_text_out ( "con_filter_text_out","", FCVAR_MATERIAL_SYSTEM_THREAD, "Text with which to filter OUT of console spew. Set con_filter_enable 1 or 2 to activate." );
+static ConVar con_allowhidegameui( "con_allowhidegameui", "1", FCVAR_ARCHIVE, "Allows the console trigger gameui hide." );
+#line 128
 
 
 

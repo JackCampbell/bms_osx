@@ -2717,13 +2717,16 @@ void CL_SetSteamCrashComment()
 		latency = (int)( 1000.0f * cl.m_NetChannel->GetAvgLatency( FLOW_OUTGOING ) );
 	}
 
-	Q_snprintf( misc, sizeof( misc ), "skill:%i rate %i update %i cmd %i latency %i msec", 
+	extern ConVar skill_puzzle;
+	Q_snprintf( misc, sizeof( misc ), "skill:%i skill_puzzle:%i rate %i update %i cmd %i latency %i msec", 
 		skill.GetInt(),
+		skill_puzzle.GetInt(),
 		cl_rate->GetInt(),
 		(int)cl_updaterate->GetFloat(),
 		(int)cl_cmdrate->GetFloat(),
 		latency
 	);
+#line 2727
 
 	const char *pNetChannel = "Not Connected";
 	if ( cl.m_NetChannel )
