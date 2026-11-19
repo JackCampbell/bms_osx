@@ -283,14 +283,14 @@ void CNihiAnimeBeam::MyThink( void )
 			VectorNormalize( vecRight );
 			VectorNormalize( vecUp );
 
+			Vector vecOrigin = GetAbsOrigin();
 			float flRadius = sk_nihi_ff_damagebeam_rad.GetFloat();
 
 			Ray_t ray;
-			ray.Init( GetAbsOrigin(), GetAbsOrigin() + vecForward * m_fDamageLength, Vector( 0, -flRadius, -flRadius ), Vector( m_fDamageLength, flRadius, flRadius ) );
+			ray.Init( vecOrigin, vecOrigin + vecForward * m_fDamageLength, Vector( 0, -flRadius, -flRadius ), Vector( m_fDamageLength, flRadius, flRadius ) );
 
 			CBaseEntity *pList[256];
-			CFlaggedEntitiesEnum rayEnum( pList, 256, FL_CLIENT );
-			int nCount = UTIL_EntitiesAlongRay( ray, &rayEnum );
+			int nCount = UTIL_EntitiesAlongRay( pList, 256, ray, FL_CLIENT );
 			for ( int i = 0; i < nCount; i++ )
 			{
 				CBaseEntity *pEntity = pList[i];
