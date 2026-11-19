@@ -11,11 +11,12 @@ requests committed here: `headers-enginesound-engine.patch` (616c5284), `headers
 (9ee082b2), `headers-networkvar-engine.patch` (0f008080, together with the rest of CS:GO's local-transfer change
 tracking). The patch files below stay for reference only.
 
-**Session 9 (open; `overlay.sh` applies both).** Found by bms-symbols-r3's literal check (`fnmatch_named.py --check-literals`):
+**Session 9 (open; `overlay.sh` applies all three).** Found by bms-symbols-r3's literal check (`fnmatch_named.py --check-literals`):
 
 | Patch | Owner | Change | Evidence |
 |---|---|---|---|
 | `engine-bspfile-disp-lightmap-dim.patch` | bms-headers-r2 | `MAX_DISP_LIGHTMAP_DIM_WITHOUT_BORDER` 125 -> 253, `_INCLUDING_BORDER` 128 -> 256 (so `MAX_LIGHTMAP_DIM_*` too) | Retail `CCoreDispSurface::CalcLuxelCoords` (engine_srv 0x41600) clamps against 253.0f; retail engine.so `R_AddDynamicLights` (0x3bf160) steps between `blocklights` bump planes by 0x100000 = 256 x 256 x `sizeof( Vector4D )`. Measured: engine_srv +1 (`CalcLuxelCoords`), engine.so +2 (`CalcLuxelCoords`, `ProcessLightmapSampleBumped`), no losses in `builddisp`, `modelloader`, `disp`, `gl_lightmap`. Tools (vbsp/vrad) that cut displacement lightmaps use the same constant |
+| `engine-ivrenderview-depthmodes.patch` | bms-headers-r2 | `ERenderDepthMode` gains Black Mesa's modes 4-6 (names ours): `DEPTH_MODE_GBUFFER = 4`, `DEPTH_MODE_GBUFFER_FAST = 5`, `DEPTH_MODE_GBUFFER_FAST2 = 6` | Retail engine.so `Shader_SetChainTextureState` (0x3d20d0) binds normally for modes 0 and 4 (`DepthMode & ~4`), uses `g_pMaterialGBufferFast` for 5 and `g_pMaterialGBufferFast2` for 6; `Shader_DrawDynamicChain` (0x3d3190) switches on modes 0-6. bms-client-r2's `viewrender.cpp` calls `DrawOpaqueRenderables( (ERenderDepthMode)4 )` under the "GBUFFER" VPROF budget. The engine side is `engine/depthmode-overlay.patch` (applied by `overlay.sh`), committed once this lands. Nothing sizes arrays by `DEPTH_MODE_MAX`. Retail `R_DrawWorldLists` also tests Crowbar flags 0x4000 (G-buffer pass: `DEPTH_MODE_GBUFFER`), 0x200 (with `DRAWWORLDLISTS_DRAW_SHADOWDEPTH`) and 0x400/0x2000 (with 0x800); names to be settled with the client lanes |
 | `engine-budgetpanel-height.patch` | bms-headers-r2 | `budget_panel_height` default "384" -> "768" (`common/vgui/vgui_budgetpanelshared.cpp`) | Retail engine.so ConVar dump (`datatables/json/engine.json`) and the static initializer's literal; engine.so +1 (`_GLOBAL__sub_I_vgui_budgetpanelshared.cpp`) |
 
 **Session 8 (open; land both together, not in `overlay.sh` because the engine code is the same either way):**

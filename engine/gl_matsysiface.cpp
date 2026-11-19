@@ -629,7 +629,7 @@ void BuildMSurfaceVerts( const worldbrushdata_t *pBrushData, SurfaceHandle_t sur
 
 		if ( texCoords )
 		{
-			SurfComputeTextureCoordinate( ctx, surfID, vec, texCoords[i] );
+			SurfComputeTextureCoordinate( surfID, vec, texCoords[i].Base() );
 		}
 
 		//
@@ -722,7 +722,7 @@ void BuildBrushModelVertexArray(worldbrushdata_t *pBrushData, SurfaceHandle_t su
 		VectorCopy( vec, pVerts[i].m_Pos );
 
 		Vector2D uv;
-		SurfComputeTextureCoordinate( ctx, surfID, vec, pVerts[i].m_TexCoord );
+		SurfComputeTextureCoordinate( surfID, vec, pVerts[i].m_TexCoord.Base() );
 
 		// garymct: normalized (within space of surface) lightmap texture coordinates
 		SurfComputeLightmapCoordinate( ctx, surfID, vec, pVerts[i].m_LightmapCoord );

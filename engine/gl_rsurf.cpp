@@ -3458,7 +3458,7 @@ CBrushSurface::CBrushSurface( SurfaceHandle_t surfID ) : m_SurfaceID(surfID)
 //-----------------------------------------------------------------------------
 void CBrushSurface::ComputeTextureCoordinate( const Vector& worldPos, Vector2D& texCoord )
 {
-	SurfComputeTextureCoordinate( m_Ctx, m_SurfaceID, worldPos, texCoord );
+	SurfComputeTextureCoordinate( m_SurfaceID, worldPos, texCoord.Base() );
 }
 
 void CBrushSurface::ComputeLightmapCoordinate( const Vector& worldPos, Vector2D& lightmapCoord )

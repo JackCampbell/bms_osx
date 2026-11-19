@@ -1955,7 +1955,7 @@ void BuildMSurfaceVertexArrays( worldbrushdata_t *pBrushData, SurfaceHandle_t su
 		builder.Position3fv( vec.Base() );
 
 		Vector2D uv;
-		SurfComputeTextureCoordinate( ctx, surfID, vec, uv );
+		SurfComputeTextureCoordinate( surfID, vec, uv.Base() );
 		builder.TexCoord2fv( 0, uv.Base() );
 
 		// garymct: normalized (within space of surface) lightmap texture coordinates
@@ -2042,7 +2042,7 @@ void BuildMSurfaceVertexArrays( worldbrushdata_t *pBrushData, SurfaceHandle_t su
 		builder.Position3fv( vec.Base() );
 
 		Vector2D uv;
-		SurfComputeTextureCoordinate( ctx, surfID, vec, uv );
+		SurfComputeTextureCoordinate( surfID, vec, uv.Base() );
 		builder.TexCoord2fv( 0, uv.Base() );
 
 		// garymct: normalized (within space of surface) lightmap texture coordinates
@@ -2100,7 +2100,67 @@ void BuildMSurfaceVertexArrays( worldbrushdata_t *pBrushData, SurfaceHandle_t su
 		builder.AdvanceVertex();
 	}
 }
+
+void BuildMSurfaceVertexArraysGBuffer( worldbrushdata_t *pBrushData, SurfaceHandle_t surfID, float overbright, 
+							   CMeshBuilder &builder )
+{
+	SurfaceCtx_t ctx;
+	SurfSetupSurfaceContext( ctx, surfID );
+
+	byte flatColor[4] = { 255, 255, 255, 255 };
+
+	Vector tVect;
+	bool negate = false;
+	if ( MSurf_Flags( surfID ) & SURFDRAW_TANGENTSPACE )
+	{
+		negate = TangentSpaceSurfaceSetup( surfID, tVect );
+	}
+
+	for ( int i = 0; i < MSurf_VertCount( surfID ); i++ )
+	{
+		int vertIndex = pBrushData->vertindices[MSurf_FirstVertIndex( surfID ) + i];
+
+		Vector& vec = pBrushData->vertexes[vertIndex].position;
+		builder.Position3fv( vec.Base() );
+
+		Vector2D uv;
+		SurfComputeTextureCoordinate( surfID, vec, uv.Base() );
+		builder.TexCoord2fv( 0, uv.Base() );
+
+		Vector& normal = pBrushData->vertnormals[ pBrushData->vertnormalindices[MSurf_FirstVertNormal( surfID ) + i] ];
+		builder.Normal3fv( normal.Base() );
+
+		if ( MSurf_Flags( surfID ) & SURFDRAW_TANGENTSPACE )
+		{
+			Vector tangentS, tangentT;
+			TangentSpaceComputeBasis( tangentS, tangentT, normal, tVect, negate );
+			builder.TangentS3fv( tangentS.Base() );
+			builder.TangentT3fv( tangentT.Base() );
+		}
+
+		if ( !SurfaceHasDispInfo( surfID ) && 
+			 (MSurf_TexInfo( surfID )->texinfoFlags & TEXINFO_USING_BASETEXTURE2) )
+		{
+			static bool bWarned = false;
+			if ( !bWarned )
+			{
+				const char *pMaterialName = MSurf_TexInfo( surfID )->material->GetName();
+				bWarned = true;
+				Warning( "Warning: WorldTwoTextureBlend found on a non-displacement surface (material: %s). This wastes perf for no benefit.\n", pMaterialName );
+			}
+
+			builder.Color4ub( 255, 255, 255, 0 );
+		}
+		else
+		{
+			builder.Color3ubv( flatColor );
+		}
+
+		builder.AdvanceVertex();
+	}
+}
 #endif // NEWMESH
+#line 2104
 
 static int VertexCountForSurfaceList( const CMSurfaceSortList &list, const surfacesortgroup_t &group )
 {
@@ -2381,19 +2441,19 @@ void WorldStaticMeshDestroy( void )
 // Compute texture and lightmap coordinates
 //-----------------------------------------------------------------------------
 
-void SurfComputeTextureCoordinate( SurfaceCtx_t const& ctx, SurfaceHandle_t surfID, 
-									    Vector const& vec, Vector2D& uv )
+void SurfComputeTextureCoordinate( SurfaceHandle_t surfID, Vector const& vec, float * RESTRICT pUV )
 {
 	mtexinfo_t* pTexInfo = MSurf_TexInfo( surfID );
 
 	// base texture coordinate
-	uv.x = DotProduct (vec, pTexInfo->textureVecsTexelsPerWorldUnits[0].AsVector3D()) + 
+	float u = DotProduct (vec, pTexInfo->textureVecsTexelsPerWorldUnits[0].AsVector3D()) + 
 		pTexInfo->textureVecsTexelsPerWorldUnits[0][3];
-	uv.x /= pTexInfo->material->GetMappingWidth();
+	u /= pTexInfo->material->GetMappingWidth();
 
-	uv.y = DotProduct (vec, pTexInfo->textureVecsTexelsPerWorldUnits[1].AsVector3D()) + 
+	float v = DotProduct (vec, pTexInfo->textureVecsTexelsPerWorldUnits[1].AsVector3D()) + 
 		pTexInfo->textureVecsTexelsPerWorldUnits[1][3];
-	uv.y /= pTexInfo->material->GetMappingHeight();
+	v /= pTexInfo->material->GetMappingHeight();
+	pUV[0] = u; pUV[1] = v;
 }
 
 #if _DEBUG
