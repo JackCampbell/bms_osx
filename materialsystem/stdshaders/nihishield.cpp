@@ -18,13 +18,13 @@ BEGIN_VS_SHADER( nihishield, "Help for nihishield" )
 		SHADER_PARAM( ALBEDO, SHADER_PARAM_TYPE_TEXTURE, "shadertest/BaseTexture", "albedo (Base texture with no baked lighting)" )
 	END_SHADER_PARAMS
 
-	SHADER_INIT_PARAMS()
-	{
-	}
-
 	SHADER_FALLBACK
 	{
 		return 0;
+	}
+
+	SHADER_INIT_PARAMS()
+	{
 	}
 
 	SHADER_INIT

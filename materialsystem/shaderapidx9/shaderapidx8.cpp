@@ -5423,6 +5423,11 @@ void CShaderAPIDx8::CullMode( MaterialCullMode_t nCullMode )
 		nNewCullMode = D3DCULL_CW;
 		break;
 
+	case MATERIAL_CULLMODE_NONE:
+		// Culls nothing
+		nNewCullMode = D3DCULL_NONE;
+		break;
+
 	default:
 		Warning( "CullMode: invalid cullMode\n" );
 		return;
@@ -5931,10 +5936,10 @@ void CShaderAPIDx8::EnabledSRGBWrite( bool bEnabled )
 	{
 		UpdatePixelFogColorConstant();
 
-		if ( bEnabled && g_pHardwareConfig->NeedsShaderSRGBConversion() )
-			BindTexture( SHADER_SAMPLER15, m_hLinearToGammaTableTexture );
-		else
-			BindTexture( SHADER_SAMPLER15, m_hLinearToGammaTableIdentityTexture );
+		//if ( bEnabled && g_pHardwareConfig->NeedsShaderSRGBConversion() )
+		//	BindTexture( SHADER_SAMPLER15, m_hLinearToGammaTableTexture );
+		//else
+		//	BindTexture( SHADER_SAMPLER15, m_hLinearToGammaTableIdentityTexture );
 	}
 }
 
@@ -7919,6 +7924,12 @@ IDirect3DSurface* CShaderAPIDx8::GetTextureSurface( ShaderAPITextureHandle_t tex
 
 	// We'll be modifying this sucka
 	AssertValidTextureHandle( textureHandle );
+
+	if ( !m_Textures.IsValidIndex( textureHandle ) )
+	{
+		return NULL;
+	}
+
 	Texture_t &tex = GetTexture( textureHandle );
 	if ( !( tex.m_Flags & Texture_t::IS_ALLOCATED ) )
 	{
@@ -13416,20 +13427,7 @@ ITexture *CShaderAPIDx8::GetRenderTargetEx( int nRenderTargetID )
 
 float CShaderAPIDx8::GetLightMapScaleFactor( void ) const
 {
-	switch( HardwareConfig()->GetHDRType() )
-	{
-
-		case HDR_TYPE_FLOAT:
-			return 1.0;
-			break;
-
-		case HDR_TYPE_INTEGER:
-			return 16.0;
-
-		case HDR_TYPE_NONE:
-		default:
-			return GammaToLinearFullRange( 2.0 );	// light map scale
-	}
+	return HardwareConfig()->GetLightMapScaleFactor();
 }
 
 void CShaderAPIDx8::SetToneMappingScaleLinear( const Vector &scale )
