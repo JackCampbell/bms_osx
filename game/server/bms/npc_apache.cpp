@@ -40,12 +40,11 @@ ConVar sk_apache_50cal_dmg( "sk_apache_50cal_dmg", "7", 0 );
 
 class CTraceFilterChopper : public CTraceFilterSimple
 {
-public:
 	DECLARE_CLASS( CTraceFilterChopper, CTraceFilterSimple );
 
-	virtual bool ShouldHitEntity( IHandleEntity* a0, int a1 );
-
-private:
+public:
+	CTraceFilterChopper( const IHandleEntity *passentity, int collisionGroup );
+	virtual bool ShouldHitEntity( IHandleEntity *pServerEntity, int contentsMask );
 };
 
 class CNPC_Apache : public CAI_BaseHelicopter
@@ -157,9 +156,29 @@ static const char *pFollowerBoneNames[] =
 	"AH64.Fuselage",
 };
 
-bool CTraceFilterChopper::ShouldHitEntity( IHandleEntity* a0, int a1 )
+CTraceFilterChopper::CTraceFilterChopper( const IHandleEntity *passentity, int collisionGroup ) :
+	CTraceFilterSimple( passentity, collisionGroup )
 {
-	return BaseClass::ShouldHitEntity( a0, a1 );
+}
+
+bool CTraceFilterChopper::ShouldHitEntity( IHandleEntity *pServerEntity, int contentsMask )
+{
+	CBaseEntity *pEnt = static_cast<IServerUnknown*>(pServerEntity)->GetBaseEntity();
+	if ( pEnt )
+	{
+		if ( FClassnameIs( pEnt, "func_breakable" ) || 
+			 FClassnameIs( pEnt, "func_physbox" ) || 
+			 FClassnameIs( pEnt, "prop_physics" ) || 
+			 FClassnameIs( pEnt, "physics_prop" ) )
+		{
+			return false;
+		}
+
+		if ( pEnt->IsPlayer() )
+			return true;
+	}
+
+	return BaseClass::ShouldHitEntity( pServerEntity, contentsMask );
 }
 
 void CNPC_Apache::Spawn()
@@ -335,9 +354,14 @@ Vector CNPC_Apache::GetActualShootPosition( Vector const& a0 )
 	return BaseClass::GetActualShootPosition( a0 );
 }
 
-CBaseEntity * CNPC_Apache::FindTrackBlocker( Vector const& a0, Vector const& a1 )
+CBaseEntity *CNPC_Apache::FindTrackBlocker( const Vector &vecViewPoint, const Vector &vecTargetPos )
 {
-	return BaseClass::FindTrackBlocker( a0, a1 );
+	CTraceFilterChopper chopperFilter( this, COLLISION_GROUP_NONE );
+
+	trace_t	tr;
+	UTIL_TraceHull( vecViewPoint, vecTargetPos, -Vector(4,4,4), Vector(4,4,4), MASK_SHOT, &chopperFilter, &tr );
+
+	return ( tr.fraction != 1.0f ) ? tr.m_pEnt : NULL;
 }
 
 bool CNPC_Apache::ShouldUseFixedPatrolLogic()
