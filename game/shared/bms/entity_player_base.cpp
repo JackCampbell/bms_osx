@@ -1,0 +1,53 @@
+//========= Copyright Crowbar Collective, All rights reserved. ============//
+//
+// Purpose: Player-like character entity (entity_player_base)
+//
+//=============================================================================//
+
+#include "cbase.h"
+#include "entity_player_base.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+#define ENTITY_PLAYER_BASE_MODEL	"models/props_am/am_ams_bottom_base.mdl"
+
+IMPLEMENT_AUTO_LIST( IPlayerBaseAutoList );
+
+LINK_ENTITY_TO_CLASS( entity_player_base, CEntityPlayerBase );
+
+IMPLEMENT_SERVERCLASS_ST( CEntityPlayerBase, DT_EntityPlayerBase )
+END_SEND_TABLE()
+
+Class_T CEntityPlayerBase::Classify( void )
+{
+	return CLASS_PLAYER;
+}
+
+void CEntityPlayerBase::Precache( void )
+{
+	PrecacheModel( ENTITY_PLAYER_BASE_MODEL );
+}
+
+int CEntityPlayerBase::UpdateTransmitState( void )
+{
+	return SetTransmitState( FL_EDICT_ALWAYS );
+}
+
+void CEntityPlayerBase::Spawn( void )
+{
+	PrecacheModel( ENTITY_PLAYER_BASE_MODEL );
+	SetModel( ENTITY_PLAYER_BASE_MODEL );
+	SetModelScale( 0.5f );
+
+	SetSolid( SOLID_BBOX );
+	AddSolidFlags( FSOLID_NOT_STANDABLE );
+	SetMoveType( MOVETYPE_NONE );
+	SetCollisionGroup( COLLISION_GROUP_NPC );
+	m_iHealth = 9999999;
+
+	BaseClass::Spawn();
+
+	CollisionProp()->SetSurroundingBoundsType( USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS );
+	UpdateLastKnownArea();
+}

@@ -50,9 +50,9 @@ public:
 
 protected:
 	CUtlLinkedList< CHandle< CBaseAnimating >, unsigned short > m_GibLists[ BM_GIB_TYPE_COUNT ];
-	int m_nMaxGibCount[ BM_GIB_TYPE_COUNT ];
-	int m_nIdealGibCount[ BM_GIB_TYPE_COUNT ];
-	int m_nPerFrameGibRemovalCount[ BM_GIB_TYPE_COUNT ];
+	unsigned int m_nMaxGibCount[ BM_GIB_TYPE_COUNT ];
+	unsigned int m_nIdealGibCount[ BM_GIB_TYPE_COUNT ];
+	unsigned int m_nPerFrameGibRemovalCount[ BM_GIB_TYPE_COUNT ];
 };
 
 #endif // BMS_GIB_MANAGER_SHARED_H

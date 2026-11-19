@@ -135,6 +135,7 @@ public:
 	void			SetDetonateTimer( float flTime );
 	float			GetDamageRadius( void ) const { return m_flDamageRadius; }
 	void			SetDamageRadius( float flRadius ) { m_flDamageRadius = flRadius; }
+	BMDetenatorID	GetDetenatorID( void ) const { return (BMDetenatorID)m_nDetenatorID; }
 	void			SetTargetPos( const Vector &vecTarget );
 	Vector			GetTargetPos( void );
 
@@ -175,6 +176,9 @@ public:
 	DECLARE_CLASS( CBlackMesaBaseProjectile, CBlackMesaBaseDetonator );
 	DECLARE_SERVERCLASS();
 	DECLARE_DATADESC();
+
+	CBlackMesaBaseProjectile();
+	virtual ~CBlackMesaBaseProjectile();
 
 	virtual void	Spawn( void );
 	virtual void	Precache( void );

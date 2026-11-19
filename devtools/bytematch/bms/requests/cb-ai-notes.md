@@ -47,6 +47,15 @@ Patches in this directory are applied as an uncommitted overlay by
   condition moves up by one (retail `CAI_BaseNPC::InitDefaultConditionSR` ids).
 - (Withdrawn: the earlier `cb-ai-behaviorhost-debugflag.patch`. The unused byte at 0xe55 is
   `CAI_BaseZombie`'s own schedule loader: its `DEFINE_CUSTOM_AI` is the first member.)
+- `cb-ai-behaviorhost-no-debugflag.patch`: bms-server-r2 d8689950 applied the withdrawn request anyway
+  (`m_fDebugInCreateBehaviors` outside `#ifdef DEBUG`). It moves every `CAI_BehaviorHost<>` subclass's
+  members by one byte: retail `m_fIsTorso` is at 0xe56, ours 0xe57, and `ai_basezombie.cpp` drops from
+  94 to 59 exact functions. Please put the `#ifdef DEBUG` back. (The copy committed in dbbd03b0 was an
+  empty file; fixed after the drive outage.)
+- `cb-ai-detonator-damage-radius.patch` (for the owner of `game/shared/bms/bms_basedetenator.h`):
+  `GetDamageRadius`/`SetDamageRadius` and `GetDetenatorID` inline accessors. The copy committed in
+  9680b935 deleted the whole header; the fixed patch only adds the three lines. Don't apply the
+  9680b935..832ed3b7 version.
 - `cb-ai-dmg-flags.patch`: Black Mesa's damage bits from retail `s_damageClassNames` (filters.cpp):
   `DMG_FREEZE` 1<<4 where the SDK has `DMG_VEHICLE`, `DMG_SLOWFREEZE` 1<<22, `DMG_REMOVENORAGDOLL` 1<<23,
   `DMG_PLASMA` 1<<24, unnamed 1<<25, `DMG_DISSOLVE` 1<<26 .. `DMG_BUCKSHOT` 1<<29, `DMG_SNIPER` 1<<30.
@@ -157,7 +166,43 @@ Return types of Black Mesa's brand-new virtuals were read from retail bodies; un
   Retail also has `CNodeListFilterSimple` (out-of-line ctor in ai_network.cpp); `ai_basemarine.cpp` declares it and
   `INodeListFilter` locally until `ai_network.h` does.
 - `cb-ai-detonator-damage-radius.patch` (cb-weapons): `Get/SetDamageRadius` on `CBlackMesaBaseDetonator` (the marine's
-  failed alt-fire grenade scales `m_flDamageRadius`). `CBlackMesaBaseGrenade` has no header yet; the marine declares it.
+  failed alt-fire grenade scales `m_flDamageRadius`), and `GetDetenatorID()` (`CAI_BaseColleague::OnTakeDamage_Alive`
+  reads `m_nDetenatorID` at +0x4d4 of a detonator inflictor and compares it with `DETENATOR_TRIPMINE`).
+- `cb-ai-baseactor-expressiontime-protected.patch` (bms-server-r2): `CAI_BaseActor::m_flNextRandomExpressionTime` is
+  written by `CAI_BaseColleague::PlayScene`/`OnStartSpeaking`; the patch makes it protected (no layout change).
+- cb-npc1: `CNPC_AlienSlave` has no header; `ai_basecolleague.cpp` declares it locally (with one non-inline virtual so
+  its typeinfo stays external, as retail's GOT load shows). An `npc_alien_slave.h` would replace that.
+- Black Mesa's `mstudioevent_t` keeps the new-event-system id in the high 16 bits of `event` (same as
+  `animevent_t::Event()`); `CAI_BaseColleague::PrecacheModelComponents` reads it with a local helper. A
+  `mstudioevent_t::Event()` accessor in `public/studio.h` (bms-headers-r2) would be the natural home. `CBlackMesaBaseGrenade` has no header yet; the marine declares it.
 - `CGameSystemTacticalAwareness` (cb-world) has no header; the marine declares the two methods it calls.
 - Class_T 20 is what a floor turret returns (HL2's `CLASS_COMBINE` check in `SelectScheduleAttack`), 22 is the
   headcrab class (melee check). `UTIL_PointContents( vec, mask )` is a two-argument function in retail.
+
+## bms-cb-npc3 (Nihilanth; was addressed to bms-cb-npc2-r2)
+
+- `CAttackComponentBlastRain::Tick` (this lane) writes three `CNPC_Nihilanth` members when its last blast finishes:
+  an int at +0x1a6ac (decrement, clamped at 0) and, when it stayed >= 0, two ints at +0x1a67c and +0x1a684
+  (`-= 1.0f`). Please declare those members in `npc_nihilanth.h`; the blastrain TU only forward-declares
+  `CNPC_Nihilanth`. `BlastRainAttackConfiguration` (36 bytes: origin, delay min/max, charge min/max, damage,
+  damage radius, attack radius, ring spacing) is now defined in `attackcomponent_blastrain.h`.
+- The Nihilanth embeds `CAttackComponentPsychokinesis` at +0x1a758 (0x50 bytes, `attackcomponent_psychokinesis.h`).
+  That header also declares `IPsychokinesisEventListener` (slots 2/3: lifted/launched, `( CBaseEntity *, bool bSummoned )`;
+  names guessed) for the listener entities.
+
+## bms-cb-weapons2 (prop_physics_psychokinesis.cpp, prop_bonemerge.cpp)
+
+- `cb-ai-cb-weapons2-prop-physics-psychokinesis-header.patch` creates `game/server/bms/prop_physics_psychokinesis.h`
+  (`CPropPhysicsPsychokinesis : CPhysicsProp`, serverclass + datadesc, out-of-line virtual dtor, out-of-line
+  `IsGlowing() const`/`SetGlowing( bool )`, `CNetworkVar( bool, m_bIsGlowing )` at 0x709, sizeof 0x70c; retail's TU
+  has exactly those functions). `attackcomponent_psychokinesis.cpp` includes it; please commit it with your .cpp
+  (adjust freely, keep the class name, the member offset and `SetGlowing`).
+- `charactersystem.cpp` declares `void PropBoneMergeCreate( CBaseAnimating *, const char * )` and
+  `void PropBoneMergeRemoveAll( CBaseAnimating * )` locally (prop_bonemerge.cpp). A header from you is welcome;
+  the return types are guesses (not in the mangled names).
+
+## bms-server-r2 (physics_prop_ragdoll)
+
+- `cb-ai-ragdoll-mimicname.patch`: retail `CRagdollProp` has `string_t m_iszMimicName` at 0x4ac, immediately before
+  `m_ragdoll` (0x4b0; ours is at 0x4ac, offsetof-checked), keyfield `MimicName` last in the datadesc.
+  `CAI_CharacterSystem::OnEntityPreSpawned` reads it (public). The patch keeps the line count of both files.
