@@ -18,6 +18,10 @@
 #include "bitmap/tgaloader.h"
 #include "iachievementmgr.h"
 #include "tier1/fmtstr.h"
+#include "tier1/convar_serverbounded.h"
+#include "tier1/netadr.h"
+#include "game/client/iviewport.h"
+#include <algorithm>
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -116,7 +120,7 @@ public:
 	virtual void ShowCharacterPreview( const char *pModel, int nSkin, float flYaw, int x, int y, int w, int h );
 	virtual void HideCharacterPreview();
 	virtual void SendMessage( const char *pMessage );
-	virtual ProxyUIUInt64 GetWorkshopItemIdForFile( const char *pFileName );
+	virtual ProxyUIUInt64 GetWorkshopItemIdForFile( const char *pFileName, const char *pPathID );
 	virtual void ListWorkshopItems( int *pCount, ProxyUIWorkshopItem *pItems );
 	virtual void ListModEntries( int *pCount, ProxyUIModEntry *pEntries );
 };
@@ -125,8 +129,10 @@ static ProxyUIEngineClient s_ProxyUIEngineClient;
 IProxyUIEngineClient *g_pProxyUIEngineClient = &s_ProxyUIEngineClient;
 
 static CUtlString s_TeamState;
-static CUtlVector< CUtlString > s_PendingMessages;
-static CUtlString s_CharacterPreviewModel;
+static CUtlVector< CUtlString > s_ControllerBindingCommands;
+static CUtlString s_ControllerBindings;
+static bool s_bControllerBindingsRequested;
+static bool s_bTeamStateRequested;
 
 class CDlcImageDownload
 {
@@ -135,9 +141,13 @@ public:
 
 	void RequestAppDetails()
 	{
-		CFmtStr url( "https://store.steampowered.com/api/appdetails?appids=%u&filters=basic", m_nAppId );
+		SendRequest( CFmtStr( "https://store.steampowered.com/api/appdetails?appids=%u&filters=basic", m_nAppId ), &CDlcImageDownload::OnHTTPRequestCompleted );
+	}
+
+	void SendRequest( const char *pszURL, void ( CDlcImageDownload::*pfnCallback )( HTTPRequestCompleted_t *, bool ) )
+	{
 		ISteamHTTP *pHTTP = steamapicontext ? steamapicontext->SteamHTTP() : NULL;
-		HTTPRequestHandle hRequest = pHTTP ? pHTTP->CreateHTTPRequest( k_EHTTPMethodGET, url ) : INVALID_HTTPREQUEST_HANDLE;
+		HTTPRequestHandle hRequest = pHTTP ? pHTTP->CreateHTTPRequest( k_EHTTPMethodGET, pszURL ) : INVALID_HTTPREQUEST_HANDLE;
 		if ( hRequest == INVALID_HTTPREQUEST_HANDLE )
 		{
 			m_bFinished = true;
@@ -152,10 +162,11 @@ public:
 			return;
 		}
 
-		m_CallResult.Set( hCall, this, &CDlcImageDownload::OnHTTPRequestCompleted );
+		m_CallResult.Set( hCall, this, pfnCallback );
 	}
 
 	void OnHTTPRequestCompleted( HTTPRequestCompleted_t *pResult, bool bIOFailure );
+	void OnImageDownloaded( HTTPRequestCompleted_t *pResult, bool bIOFailure );
 
 	AppId_t m_nAppId;
 	bool m_bFinished;
@@ -571,9 +582,7 @@ static ProxyUICurrentServer_t s_CurrentServer;
 
 static AppId_t GetSteamAppID()
 {
-	if ( steamapicontext && steamapicontext->SteamUtils() )
-		return steamapicontext->SteamUtils()->GetAppID();
-	return 0;
+	return ( steamapicontext && steamapicontext->SteamUtils() ) ? steamapicontext->SteamUtils()->GetAppID() : 0;
 }
 static bool s_bServerHistoryChanged;
 
@@ -677,6 +686,139 @@ void ProxyUIEngineClient::ListVideoModes( int *pCount, ProxyUIVideoModeDescripti
 	}
 }
 
+void ProxyUIEngineClient::ListConsoleSuggestions( const char *pCommand, const char *pPartialArgument, char *pBuffer, int nBufferSize )
+{
+	ICvar *pCvar = BMSGameUI()->GetCvar();
+	memset( pBuffer, 0, nBufferSize );
+
+	CUtlString command( pCommand );
+	command.Trim();
+	const char *pszCommand = command.Get();
+	CUtlString partial( pPartialArgument );
+	partial.Trim();
+
+	CUtlVector< CUtlString > suggestions;
+	ConCommand *pConCommand = pCvar->FindCommand( pszCommand );
+	if ( pConCommand && pConCommand->CanAutoComplete() )
+	{
+		CUtlString full = command + " " + partial;
+		const char *pszFull = full.Get();
+		pConCommand->AutoCompleteSuggest( pszFull, suggestions );
+		for ( CUtlString &suggestion : suggestions )
+		{
+			suggestion = suggestion.Right( suggestion.Length() - V_strlen( pConCommand->GetName() ) - 1 );
+		}
+	}
+
+	std::sort( suggestions.begin(), suggestions.end(), []( const CUtlString &a, const CUtlString &b ) { return V_stricmp( a.Get(), b.Get() ) < 0; } );
+
+	for ( int i = 0; i < suggestions.Count(); i++ )
+	{
+		const char *pszSuggestion = suggestions[i].Get();
+		V_strncat( pBuffer, pszSuggestion, nBufferSize - V_strlen( pBuffer ) - V_strlen( pszSuggestion ) - 1 );
+		if ( i < suggestions.Count() - 1 )
+			V_strncat( pBuffer, "\n", nBufferSize - V_strlen( pBuffer ) - 2 );
+	}
+}
+
+void ProxyUIEngineClient::ListDirectoryEntries( const char *pWildCard, char *pBuffer, int nBufferSize, const char *pPathID )
+{
+	IFileSystem *pFileSystem = BMSGameUI()->GetFileSystem();
+	memset( pBuffer, 0, nBufferSize );
+
+	char szDirectory[MAX_PATH];
+	V_strncpy( szDirectory, pWildCard, sizeof( szDirectory ) );
+	V_StripFilename( szDirectory );
+
+	char szPath[MAX_PATH];
+	FileFindHandle_t hFind = FILESYSTEM_INVALID_FIND_HANDLE;
+	CUtlVector< CUtlString > entries;
+	for ( const char *pFileName = pFileSystem->FindFirstEx( pWildCard, pPathID, &hFind );
+		pFileName && hFind != FILESYSTEM_INVALID_FIND_HANDLE;
+		pFileName = pFileSystem->FindNext( hFind ) )
+	{
+		V_ComposeFileName( szDirectory, pFileName, szPath, sizeof( szPath ) );
+		entries.AddToTail( CUtlString( szPath ) );
+	}
+	pFileSystem->FindClose( hFind );
+
+	std::sort( entries.begin(), entries.end(), []( const CUtlString &a, const CUtlString &b ) { return V_stricmp( a.Get(), b.Get() ) < 0; } );
+
+	for ( int i = 0; i < entries.Count(); i++ )
+	{
+		char szEntry[2048];
+		V_strncpy( szEntry, entries[i].Get(), sizeof( szEntry ) - 1 );
+		for ( int j = 0; j < V_strlen( szEntry ); j++ )
+		{
+			if ( szEntry[j] == '\\' )
+				szEntry[j] = '/';
+		}
+
+		const char *pszName = strrchr( szEntry, '/' );
+		if ( pszName && ( !strcmp( pszName + 1, "." ) || !strcmp( pszName + 1, ".." ) ) )
+			continue;
+
+		V_strncat( pBuffer, szEntry, nBufferSize - V_strlen( pBuffer ) - V_strlen( szEntry ) - 1 );
+		if ( i < entries.Count() - 1 )
+			V_strncat( pBuffer, ":", nBufferSize - V_strlen( pBuffer ) - 2 );
+	}
+}
+
+void ProxyUIEngineClient::ListConsoleAutocompleteEntries( const char *pPartialCommand, char *pBuffer, int nBufferSize )
+{
+	ICvar *pCvar = BMSGameUI()->GetCvar();
+	memset( pBuffer, 0, nBufferSize );
+
+	CUtlString partial( pPartialCommand );
+	partial.Trim();
+	const char *pszPartial = partial.Get();
+
+	CUtlVector< CUtlString > entries;
+	for ( ConCommandBase *pCommand = pCvar->GetCommands(); pCommand; pCommand = pCommand->GetNext() )
+	{
+		if ( pCommand->IsFlagSet( FCVAR_DEVELOPMENTONLY ) || pCommand->IsFlagSet( FCVAR_HIDDEN ) )
+			continue;
+
+		if ( V_strnicmp( pszPartial, pCommand->GetName(), V_strlen( pszPartial ) ) )
+			continue;
+
+		if ( pCommand->IsCommand() )
+		{
+			entries.AddToTail( CUtlString( pCommand->GetName() ) );
+		}
+		else
+		{
+			ConVar *pVar = dynamic_cast< ConVar * >( pCommand );
+			ConVar_ServerBounded *pBounded = dynamic_cast< ConVar_ServerBounded * >( pVar );
+			char szEntry[1024];
+			if ( pBounded || pVar->IsFlagSet( FCVAR_NEVER_AS_STRING ) )
+			{
+				int intVal = pBounded ? pBounded->GetInt() : pVar->GetInt();
+				float floatVal = pBounded ? pBounded->GetFloat() : pVar->GetFloat();
+				if ( floatVal == intVal )
+					V_snprintf( szEntry, sizeof( szEntry ), "%s %d", pVar->GetName(), intVal );
+				else
+					V_snprintf( szEntry, sizeof( szEntry ), "%s %f", pVar->GetName(), floatVal );
+			}
+			else
+			{
+				V_snprintf( szEntry, sizeof( szEntry ), "%s %s", pVar->GetName(), pVar->GetString() );
+			}
+			entries.AddToTail( CUtlString( szEntry ) );
+		}
+	}
+
+	std::sort( entries.begin(), entries.end(), []( const CUtlString &a, const CUtlString &b ) { return V_stricmp( a.Get(), b.Get() ) < 0; } );
+
+	for ( int i = 0; i < entries.Count(); i++ )
+	{
+		const char *pszEntry = entries[i].Get();
+		V_strncat( pBuffer, pszEntry, nBufferSize - V_strlen( pBuffer ) - V_strlen( pszEntry ) - 1 );
+		if ( i < entries.Count() - 1 )
+			V_strncat( pBuffer, "\n", nBufferSize - V_strlen( pBuffer ) - 2 );
+	}
+}
+
 void ProxyUIEngineClient::LoadVTFImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData )
 {
 	IFileSystem *pFileSystem = BMSGameUI()->GetFileSystem();
@@ -772,6 +914,92 @@ void ProxyUIEngineClient::ListAchievementEntries( int *pCount, ProxyUIAchievemen
 		pEntry->count = pEntry->isAchieved ? pEntry->goal : pAchievement->GetCount();
 		pEntry->shouldHideUntilAchieved = pAchievement->ShouldHideUntilAchieved();
 	}
+}
+
+static bool GetHTTPResponseBody( HTTPRequestCompleted_t *pResult, bool bIOFailure, CUtlBuffer &buf )
+{
+	ISteamHTTP *pHTTP = steamapicontext->SteamHTTP();
+	bool bSuccess = !bIOFailure && pResult->m_bRequestSuccessful && pResult->m_eStatusCode == k_EHTTPStatusCode200OK &&
+		pResult->m_unBodySize > 0 && pResult->m_unBodySize <= 8 * 1024 * 1024;
+	if ( bSuccess )
+	{
+		buf.EnsureCapacity( pResult->m_unBodySize + 1 );
+		bSuccess = pHTTP->GetHTTPResponseBodyData( pResult->m_hRequest, (uint8 *)buf.Base(), pResult->m_unBodySize );
+		if ( bSuccess )
+			buf.SeekPut( CUtlBuffer::SEEK_HEAD, pResult->m_unBodySize );
+	}
+	pHTTP->ReleaseHTTPRequest( pResult->m_hRequest );
+	return bSuccess;
+}
+
+static bool GetHeaderImageURL( const char *pszJSON, CUtlString &url )
+{
+	const char *pKey = strstr( pszJSON, "\"header_image\"" );
+	if ( !pKey )
+		return false;
+
+	const char *pch = strchr( pKey + 14, '"' );
+	if ( !pch )
+		return false;
+
+	CUtlBuffer buf;
+	for ( ++pch; *pch != '"' && *pch; ++pch )
+	{
+		if ( *pch == '\\' )
+		{
+			if ( pch[1] != '/' )
+				return false;
+			++pch;
+		}
+		buf.PutChar( *pch );
+	}
+	buf.PutChar( 0 );
+	url = (const char *)buf.Base();
+
+	const char *pszURL = url.Get();
+	if ( V_strnicmp( pszURL, "https://", 8 ) )
+		return false;
+
+	pszURL += 8;
+	const char *pSlash = strchr( pszURL, '/' );
+	if ( !pSlash || pSlash - pszURL >= 256 )
+		return false;
+
+	char szHost[256];
+	V_strncpy( szHost, pszURL, pSlash - pszURL + 1 );
+	int nLen = strlen( szHost );
+	return ( nLen > 16 && !V_stricmp( szHost + nLen - 16, ".steamstatic.com" ) ) || !V_stricmp( szHost, "steamcdn-a.akamaihd.net" );
+}
+
+void CDlcImageDownload::OnImageDownloaded( HTTPRequestCompleted_t *pResult, bool bIOFailure )
+{
+	CUtlBuffer buf;
+	if ( GetHTTPResponseBody( pResult, bIOFailure, buf ) && buf.TellPut() > 3 )
+	{
+		const unsigned char *pData = (const unsigned char *)buf.Base();
+		if ( pData[0] == 0xFF && pData[1] == 0xD8 && pData[2] == 0xFF )
+		{
+			g_pFullFileSystem->CreateDirHierarchy( "cache/dlc", "MOD" );
+			g_pFullFileSystem->WriteFile( CFmtStr( "%s/%u.jpg", "cache/dlc", m_nAppId ), "MOD", buf );
+		}
+	}
+	m_bFinished = true;
+}
+
+void CDlcImageDownload::OnHTTPRequestCompleted( HTTPRequestCompleted_t *pResult, bool bIOFailure )
+{
+	CUtlBuffer buf;
+	CUtlString url;
+	if ( GetHTTPResponseBody( pResult, bIOFailure, buf ) )
+	{
+		buf.PutChar( 0 );
+		GetHeaderImageURL( (const char *)buf.Base(), url );
+	}
+
+	if ( url.IsEmpty() )
+		url = CFmtStr( "https://cdn.cloudflare.steamstatic.com/steam/apps/%u/header.jpg", m_nAppId );
+
+	SendRequest( url.Get(), &CDlcImageDownload::OnImageDownloaded );
 }
 
 static void RequestDlcImage( AppId_t nAppId )
@@ -901,4 +1129,566 @@ CON_COMMAND( bms_ui_controllerinfo, "Print the Steam Input state the UI picks bu
 		}
 	}
 	Msg( "ui controller type: '%s'\n", g_pProxyUIEngineClient->GetControllerType() );
+}
+
+struct SaveFileHeader_t
+{
+	char id[4];
+	int version;
+	int nBytesData;
+	int nSymbols;
+	int nBytesSymbols;
+};
+
+void ProxyUIEngineClient::ListSaveEntries( int *pCount, ProxyUISaveEntry *pEntries )
+{
+	if ( !pCount )
+		return;
+
+	IFileSystem *pFileSystem = BMSGameUI()->GetFileSystem();
+	CUtlVector< ProxyUISaveEntry > saves;
+	FileFindHandle_t hFind = FILESYSTEM_INVALID_FIND_HANDLE;
+	for ( const char *pFileName = pFileSystem->FindFirstEx( "save/*.sav", "MOD", &hFind );
+		pFileName && hFind != FILESYSTEM_INVALID_FIND_HANDLE;
+		pFileName = pFileSystem->FindNext( hFind ) )
+	{
+		if ( !V_strnicmp( pFileName, "__", 2 ) || !V_strnicmp( pFileName, "HLSave", 6 ) )
+			continue;
+
+		char szFileName[MAX_PATH];
+		V_snprintf( szFileName, sizeof( szFileName ), "save/%s", pFileName );
+		FileHandle_t hFile = pFileSystem->Open( szFileName, "rb", "MOD" );
+		if ( !hFile )
+			continue;
+
+		SaveFileHeader_t header;
+		pFileSystem->Read( &header, sizeof( header ), hFile );
+		if ( header.version == 0x766 && !V_strncmp( header.id, "JSAV", 4 ) )
+		{
+			CUtlBuffer symbols;
+			symbols.EnsureCapacity( header.nBytesSymbols );
+			symbols.SeekPut( CUtlBuffer::SEEK_HEAD, pFileSystem->Read( symbols.Base(), header.nBytesSymbols, hFile ) );
+
+			CUtlBuffer data;
+			data.EnsureCapacity( header.nBytesData );
+			data.SeekPut( CUtlBuffer::SEEK_HEAD, pFileSystem->Read( data.Base(), header.nBytesData, hFile ) );
+
+			CUtlVector< const char * > tokens;
+			tokens.AddMultipleToTail( header.nSymbols );
+			int nOffset = 0;
+			for ( int i = 0; i < tokens.Count(); i++ )
+			{
+				const char *pToken = (const char *)symbols.Base() + nOffset;
+				nOffset += strlen( pToken ) + 1;
+				tokens[i] = pToken;
+			}
+
+			data.GetShort();
+			if ( !V_stricmp( tokens[data.GetShort()], "GameHeader" ) )
+			{
+				ProxyUISaveEntry save;
+				memset( &save, 0, sizeof( save ) );
+				V_strncpy( save.fileName, pFileName, sizeof( save.fileName ) );
+				save.dateCreated = pFileSystem->GetFileTime( szFileName, "MOD" );
+				save.fileSize = pFileSystem->Size( hFile );
+
+				int nFields = data.GetInt();
+				for ( int i = 0; i < nFields; i++ )
+				{
+					short nFieldSize = data.GetShort();
+					const char *pFieldName = tokens[data.GetShort()];
+					if ( !V_stricmp( pFieldName, "comment" ) )
+					{
+						char szValue[4096];
+						data.GetStringManualCharCount( szValue, nFieldSize );
+						data.SeekGet( CUtlBuffer::SEEK_CURRENT, nFieldSize - V_strlen( szValue ) - 1 );
+						V_strncpy( save.comment, szValue, sizeof( save.comment ) );
+						int nMinutes, nSeconds;
+						sscanf( szValue, "%s %d:%d", save.chapter, &nMinutes, &nSeconds );
+						save.elapsedSeconds = nMinutes * 60 + nSeconds;
+					}
+					else if ( !V_stricmp( pFieldName, "mapName" ) )
+					{
+						char szValue[4096];
+						data.GetStringManualCharCount( szValue, nFieldSize );
+						data.SeekGet( CUtlBuffer::SEEK_CURRENT, nFieldSize - V_strlen( szValue ) - 1 );
+						V_strncpy( save.map, szValue, sizeof( save.map ) );
+					}
+					else if ( !V_stricmp( pFieldName, "skillLevel" ) && nFieldSize == 4 )
+					{
+						save.skillLevel = data.GetInt();
+					}
+					else if ( !V_stricmp( pFieldName, "skillPuzzleLevel" ) && nFieldSize == 4 )
+					{
+						save.skillPuzzleLevel = data.GetInt();
+					}
+					else
+					{
+						data.SeekGet( CUtlBuffer::SEEK_CURRENT, nFieldSize );
+					}
+				}
+				saves.AddToTail( save );
+			}
+		}
+		pFileSystem->Close( hFile );
+	}
+
+	if ( hFind != FILESYSTEM_INVALID_FIND_HANDLE )
+		pFileSystem->FindClose( hFind );
+
+	if ( pEntries )
+	{
+		memcpy( pEntries, saves.Base(), saves.Count() * sizeof( ProxyUISaveEntry ) );
+		int nCount = Min( saves.Count(), Max( 0, *pCount ) );
+		if ( nCount > 0 )
+			memcpy( pEntries, saves.Base(), nCount * sizeof( ProxyUISaveEntry ) );
+		*pCount = nCount;
+	}
+	else
+	{
+		*pCount = saves.Count();
+	}
+}
+
+class IWorkshop
+{
+public:
+	virtual void GetSubscribedAddons( CUtlVector< SteamUGCDetails_t > &addons ) = 0;
+};
+
+static bool HasVPKFiles( IFileSystem *pFileSystem, const char *pszDirectory )
+{
+	char szWildCard[MAX_PATH];
+	V_ComposeFileName( pszDirectory, "*.vpk", szWildCard, sizeof( szWildCard ) );
+	FileFindHandle_t hFind = FILESYSTEM_INVALID_FIND_HANDLE;
+	const char *pFileName = pFileSystem->FindFirst( szWildCard, &hFind );
+	if ( hFind != FILESYSTEM_INVALID_FIND_HANDLE )
+		pFileSystem->FindClose( hFind );
+	return pFileName != NULL;
+}
+
+static bool IsWorkshopItemMounted( PublishedFileId_t nPublishedFileId )
+{
+	ISteamUGC *pSteamUGC = SteamUGC();
+	if ( !pSteamUGC )
+		return false;
+
+	uint32 nState = pSteamUGC->GetItemState( nPublishedFileId );
+	if ( !( nState & k_EItemStateInstalled ) )
+		return false;
+
+	uint64 nSizeOnDisk = 0;
+	char szFolder[MAX_PATH];
+	uint32 nTimeStamp = 0;
+	if ( !pSteamUGC->GetItemInstallInfo( nPublishedFileId, &nSizeOnDisk, szFolder, sizeof( szFolder ), &nTimeStamp ) )
+		return false;
+
+	IFileSystem *pFileSystem = BMSGameUI()->GetFileSystem();
+	char szGameName[MAX_PATH];
+	V_FileBase( engine->GetGameDirectory(), szGameName, sizeof( szGameName ) );
+	bool bIsBaseGame = !V_stricmp( szGameName, "bms" );
+	if ( !pFileSystem->IsDirectory( szFolder ) )
+	{
+		if ( bIsBaseGame && ( nState & k_EItemStateLegacyItem ) )
+		{
+			if ( pFileSystem->FileExists( szFolder ) )
+				return true;
+		}
+		return false;
+	}
+
+	char szGameDirectory[MAX_PATH];
+	V_ComposeFileName( szFolder, szGameName, szGameDirectory, sizeof( szGameDirectory ) );
+	char szAddonInfo[MAX_PATH];
+	V_ComposeFileName( szFolder, "addoninfo.txt", szAddonInfo, sizeof( szAddonInfo ) );
+	if ( pFileSystem->FileExists( szAddonInfo ) )
+	{
+		bool bMounted = false;
+		KeyValues *pAddonInfo = new KeyValues( "AddonInfo" );
+		if ( pAddonInfo->LoadFromFile( pFileSystem, szAddonInfo ) )
+		{
+			for ( KeyValues *pKey = pAddonInfo->GetFirstSubKey(); pKey; pKey = pKey->GetNextKey() )
+			{
+				const char *pszDirectory = pKey->GetString( szGameName, NULL );
+				if ( pszDirectory )
+				{
+					int nLength = V_strlen( pszDirectory );
+					if ( nLength > 0 && pszDirectory[0] != '.' &&
+						!V_strnchr( pszDirectory, '\\', nLength ) && !V_strnchr( pszDirectory, '/', nLength ) && !V_strnchr( pszDirectory, ':', nLength ) &&
+						V_strlen( szFolder ) + nLength + 1 < MAX_PATH )
+					{
+						char szDirectory[MAX_PATH];
+						V_ComposeFileName( szFolder, pszDirectory, szDirectory, sizeof( szDirectory ) );
+						if ( pFileSystem->IsDirectory( szDirectory ) )
+							bMounted |= HasVPKFiles( pFileSystem, szDirectory );
+					}
+				}
+			}
+		}
+		pAddonInfo->deleteThis();
+		return bMounted;
+	}
+
+	if ( pFileSystem->IsDirectory( szGameDirectory ) )
+	{
+		char szGameInfo[MAX_PATH];
+		V_ComposeFileName( szGameDirectory, "gameinfo.txt", szGameInfo, sizeof( szGameInfo ) );
+		if ( pFileSystem->FileExists( szGameInfo ) )
+			return false;
+		return HasVPKFiles( pFileSystem, szGameDirectory );
+	}
+
+	if ( bIsBaseGame )
+		return HasVPKFiles( pFileSystem, szFolder );
+
+	return false;
+}
+
+void ProxyUIEngineClient::ListWorkshopItems( int *pCount, ProxyUIWorkshopItem *pItems )
+{
+	CUtlVector< SteamUGCDetails_t > addons;
+	IWorkshop *pWorkshop = BMSGameUI()->GetEngine()->GetWorkshop();
+	if ( pWorkshop )
+		pWorkshop->GetSubscribedAddons( addons );
+
+	if ( !pItems )
+	{
+		*pCount = addons.Count();
+		return;
+	}
+
+	int nCount = Min( addons.Count(), *pCount );
+	*pCount = nCount;
+	for ( int i = 0; i < nCount; i++ )
+	{
+		ProxyUIWorkshopItem *pItem = &pItems[i];
+		memset( pItem, 0, sizeof( *pItem ) );
+		pItem->id = addons[i].m_nPublishedFileId;
+		V_strncpy( pItem->title, addons[i].m_rgchTitle, sizeof( pItem->title ) );
+		pItem->isMounted = IsWorkshopItemMounted( addons[i].m_nPublishedFileId );
+	}
+}
+
+static void RemoveFavoriteServers( uint32 unIP, uint16 usConnectionPort, uint32 unFlags )
+{
+	ISteamMatchmaking *pMatchmaking = steamapicontext ? steamapicontext->SteamMatchmaking() : NULL;
+	if ( !pMatchmaking )
+		return;
+
+	for ( int i = pMatchmaking->GetFavoriteGameCount() - 1; i >= 0; i-- )
+	{
+		AppId_t nAppID;
+		uint32 nIP;
+		uint16 nConnPort;
+		uint16 nQueryPort;
+		uint32 unFavoriteFlags;
+		uint32 rTime32LastPlayedOnServer;
+		if ( !pMatchmaking->GetFavoriteGame( i, &nAppID, &nIP, &nConnPort, &nQueryPort, &unFavoriteFlags, &rTime32LastPlayedOnServer ) )
+			continue;
+
+		if ( nIP != unIP || nConnPort != usConnectionPort || !( unFavoriteFlags & unFlags ) )
+			continue;
+
+		if ( nAppID )
+		{
+			if ( !steamapicontext || !steamapicontext->SteamUtils() || nAppID != steamapicontext->SteamUtils()->GetAppID() )
+				continue;
+		}
+
+		pMatchmaking->RemoveFavoriteGame( nAppID, nIP, nConnPort, nQueryPort, unFlags );
+	}
+	s_bServerHistoryChanged = true;
+}
+
+static bool ParseServerAddress( const char *pszAddress, uint32 &unIP, uint16 &usPort )
+{
+	netadr_t adr;
+	if ( !pszAddress || !adr.SetFromString( pszAddress ) || !adr.GetIPHostByteOrder() || !adr.GetPort() )
+		return false;
+	unIP = adr.GetIPHostByteOrder();
+	usPort = adr.GetPort();
+	return true;
+}
+
+static void JoinTeam( int nTeam )
+{
+	BMSGameUI()->GetEngine()->ClientCmd( CFmtStr( "jointeam %d", nTeam ) );
+	if ( nTeam == TEAM_SPECTATOR && gViewPortInterface )
+		gViewPortInterface->ShowPanel( PANEL_SPECGUI, true );
+}
+
+void ProxyUIEngineClient::SendMessage( const char *pMessage )
+{
+	KeyValues *pMessageKV = ProxyUI_ParseMessage( pMessage );
+	if ( !pMessageKV )
+	{
+		DevWarning( "UI message is not a JSON object: %s\n", pMessage ? pMessage : "(null)" );
+		return;
+	}
+
+	const char *pszId = pMessageKV->GetString( "id", "" );
+	if ( !strcmp( pszId, "joinTeam" ) )
+	{
+		if ( pMessageKV->FindKey( "team" ) )
+			JoinTeam( pMessageKV->GetInt( "team" ) );
+	}
+	else if ( !strcmp( pszId, "teamStateRequested" ) )
+	{
+		s_bTeamStateRequested = true;
+	}
+	else if ( !strcmp( pszId, "favoriteServersRequested" ) )
+	{
+		s_bServerHistoryChanged = true;
+	}
+	else if ( !strcmp( pszId, "setServerFavorite" ) )
+	{
+		bool bIsFavorite = pMessageKV->GetBool( "isFavorite" );
+		int nQueryPort = pMessageKV->GetInt( "queryPort" );
+		const char *pszAddress = pMessageKV->GetString( "address", NULL );
+		ISteamMatchmaking *pMatchmaking = steamapicontext ? steamapicontext->SteamMatchmaking() : NULL;
+		uint32 unIP;
+		uint16 usPort;
+		if ( pMatchmaking && ParseServerAddress( pszAddress, unIP, usPort ) )
+		{
+			if ( bIsFavorite )
+			{
+				uint16 usQueryPort = ( nQueryPort > 0 && nQueryPort <= 65535 ) ? nQueryPort : usPort;
+				pMatchmaking->AddFavoriteGame( GetSteamAppID(), unIP, usPort, usQueryPort, k_unFavoriteFlagFavorite, time( NULL ) );
+				s_bServerHistoryChanged = true;
+			}
+			else
+			{
+				RemoveFavoriteServers( unIP, usPort, k_unFavoriteFlagFavorite );
+			}
+		}
+	}
+	else if ( !strcmp( pszId, "removeServerHistory" ) )
+	{
+		const char *pszAddress = pMessageKV->GetString( "address", NULL );
+		uint32 unIP;
+		uint16 usPort;
+		if ( ParseServerAddress( pszAddress, unIP, usPort ) )
+			RemoveFavoriteServers( unIP, usPort, k_unFavoriteFlagHistory );
+	}
+	else if ( !strcmp( pszId, "controllerBindingsRequested" ) )
+	{
+		KeyValues *pCommands = pMessageKV->FindKey( "commands" );
+		s_ControllerBindingCommands.Purge();
+		if ( pCommands )
+		{
+			for ( KeyValues *pCommand = pCommands->GetFirstValue(); pCommand; pCommand = pCommand->GetNextValue() )
+			{
+				const char *pszCommand = pCommand->GetString();
+				if ( *pszCommand )
+					s_ControllerBindingCommands.AddToTail( CUtlString( pszCommand ) );
+			}
+		}
+		s_bControllerBindingsRequested = s_ControllerBindingCommands.Count() > 0;
+		s_ControllerBindings.Clear();
+	}
+	else if ( !strcmp( pszId, "onScreenKeyboardRequested" ) )
+	{
+		ISteamUtils *pSteamUtils = BMSGameUI()->GetSteamUtils();
+		if ( pSteamUtils && ( pSteamUtils->IsSteamRunningOnSteamDeck() ||
+			( pSteamUtils->IsSteamInBigPictureMode() && pMessageKV->GetBool( "isControllerUsed" ) ) ) )
+		{
+			const char *pszMode = pMessageKV->GetString( "mode", "" );
+			EFloatingGamepadTextInputMode eMode = k_EFloatingGamepadTextInputModeModeSingleLine;
+			if ( !strcmp( pszMode, "multipleLines" ) )
+				eMode = k_EFloatingGamepadTextInputModeModeMultipleLines;
+			else if ( !strcmp( pszMode, "email" ) )
+				eMode = k_EFloatingGamepadTextInputModeModeEmail;
+			else if ( !strcmp( pszMode, "numeric" ) )
+				eMode = k_EFloatingGamepadTextInputModeModeNumeric;
+			if ( pSteamUtils->ShowFloatingGamepadTextInput( eMode, pMessageKV->GetInt( "x" ), pMessageKV->GetInt( "y" ), pMessageKV->GetInt( "width" ), pMessageKV->GetInt( "height" ) ) )
+				BMSGameUI()->ReleaseHeldKeys();
+			else
+				DevMsg( "Steam's on-screen keyboard did not open.\n" );
+		}
+	}
+	else if ( !strcmp( pszId, "setBackgroundBlur" ) )
+	{
+		GetProxyUIRootPanel()->SetBackgroundBlur( pMessageKV->GetBool( "isEnabled" ) );
+	}
+	else if ( !strcmp( pszId, "setCharacterPreviewOpacity" ) )
+	{
+		GetProxyUIRootPanel()->SetCharacterPreviewOpacity( pMessageKV->GetFloat( "opacity", 1.0f ) );
+	}
+	else
+	{
+		DevMsg( 2, "Unknown UI message \"%s\"\n", pszId );
+	}
+	pMessageKV->deleteThis();
+}
+
+void ProxyUIEngineClient::WriteHostMultiplayerSettings()
+{
+	CUtlVector< char * > cvars;
+	CUtlBuffer buf( 0, 0, CUtlBuffer::TEXT_BUFFER );
+	IFileSystem *pFileSystem = BMSGameUI()->GetFileSystem();
+	cvars.AddToTail( "hostname" );
+	cvars.AddToTail( "mp_timelimit" );
+	cvars.AddToTail( "mp_fraglimit" );
+	cvars.AddToTail( "mp_teamplay" );
+	cvars.AddToTail( "mp_forcerespawn" );
+	for ( int i = 0; i < cvars.Count(); i++ )
+	{
+		ConVar *pVar = BMSGameUI()->GetCvar()->FindVar( cvars[i] );
+		buf.Printf( "%s %s\n", pVar->GetName(), pVar->GetString() );
+	}
+
+	char szFileName[MAX_PATH];
+	V_snprintf( szFileName, sizeof( szFileName ), "cfg/%s", "server.cfg" );
+	if ( pFileSystem->FileExists( szFileName, "MOD" ) && !pFileSystem->IsFileWritable( szFileName, "MOD" ) )
+	{
+		ConMsg( "Config file %s is read-only!!\n", szFileName );
+		return;
+	}
+
+	char *pBuffer = new char[ buf.TellMaxPut() ];
+	memcpy( pBuffer, buf.Base(), buf.TellMaxPut() );
+	pFileSystem->AsyncWrite( szFileName, pBuffer, buf.TellMaxPut(), true );
+}
+
+static void AddModEntries( IFileSystem *pFileSystem, const char *pszDirectory, PublishedFileId_t nWorkshopId, const char *pszGameDirectory, CUtlVector< ProxyUIModEntry > &mods )
+{
+	if ( !pFileSystem->IsDirectory( pszDirectory ) )
+		return;
+
+	char szWildCard[MAX_PATH];
+	V_ComposeFileName( pszDirectory, "*", szWildCard, sizeof( szWildCard ) );
+	FileFindHandle_t hFind = FILESYSTEM_INVALID_FIND_HANDLE;
+	for ( const char *pszName = pFileSystem->FindFirst( szWildCard, &hFind ); pszName; pszName = pFileSystem->FindNext( hFind ) )
+	{
+		bool bIsDirectory = pFileSystem->FindIsDirectory( hFind );
+		if ( !strcmp( pszName, "." ) || !strcmp( pszName, ".." ) || !bIsDirectory )
+			continue;
+
+		if ( V_strlen( pszDirectory ) + V_strlen( pszName ) + 2 >= MAX_PATH )
+			continue;
+
+		char szModDirectory[MAX_PATH];
+		V_ComposeFileName( pszDirectory, pszName, szModDirectory, sizeof( szModDirectory ) );
+		if ( V_strlen( szModDirectory ) + 14 > sizeof( szModDirectory ) )
+			continue;
+
+		char szGameInfo[MAX_PATH];
+		V_ComposeFileName( szModDirectory, "gameinfo.txt", szGameInfo, sizeof( szGameInfo ) );
+		if ( !pFileSystem->FileExists( szGameInfo ) )
+			continue;
+
+		KeyValues *pGameInfo = new KeyValues( "GameInfo" );
+		if ( pGameInfo->LoadFromFile( pFileSystem, szGameInfo ) )
+		{
+			ProxyUIModEntry entry;
+			memset( &entry, 0, sizeof( entry ) );
+			entry.workshopId = nWorkshopId;
+			entry.isLocal = ( nWorkshopId == 0 );
+
+			char szAbsoluteModDirectory[MAX_PATH];
+			V_MakeAbsolutePath( szAbsoluteModDirectory, sizeof( szAbsoluteModDirectory ), szModDirectory );
+			char szAbsoluteGameDirectory[MAX_PATH];
+			V_MakeAbsolutePath( szAbsoluteGameDirectory, sizeof( szAbsoluteGameDirectory ), pszGameDirectory );
+			V_StripTrailingSlash( szAbsoluteModDirectory );
+			V_StripTrailingSlash( szAbsoluteGameDirectory );
+			entry.isActive = !strcmp( szAbsoluteModDirectory, szAbsoluteGameDirectory );
+
+			V_strncpy( entry.gameDirectory, szModDirectory, sizeof( entry.gameDirectory ) );
+			V_strncpy( entry.title, pGameInfo->GetString( "game", pszName ), sizeof( entry.title ) );
+			V_strncpy( entry.developer, pGameInfo->GetString( "developer", "" ), sizeof( entry.developer ) );
+			mods.AddToTail( entry );
+		}
+		pGameInfo->deleteThis();
+	}
+
+	if ( hFind != FILESYSTEM_INVALID_FIND_HANDLE )
+		pFileSystem->FindClose( hFind );
+}
+
+void ProxyUIEngineClient::ListModEntries( int *pCount, ProxyUIModEntry *pEntries )
+{
+	if ( !pCount )
+		return;
+
+	CUtlVector< ProxyUIModEntry > mods;
+	IFileSystem *pFileSystem = BMSGameUI()->GetFileSystem();
+	IVEngineClient *pEngine = BMSGameUI()->GetEngine();
+
+	char szGameDirectory[MAX_PATH];
+	V_MakeAbsolutePath( szGameDirectory, sizeof( szGameDirectory ), pEngine->GetGameDirectory() );
+	char szBaseDirectory[MAX_PATH] = {};
+	V_MakeAbsolutePath( szBaseDirectory, sizeof( szBaseDirectory ), pEngine->GetBaseDirectory() );
+	AddModEntries( pFileSystem, szBaseDirectory, 0, szGameDirectory, mods );
+
+	ISteamUGC *pSteamUGC = SteamUGC();
+	if ( pSteamUGC )
+	{
+		uint32 nItems = pSteamUGC->GetNumSubscribedItems();
+		if ( nItems )
+		{
+			CUtlVector< PublishedFileId_t > items;
+			items.SetCount( nItems );
+			nItems = pSteamUGC->GetSubscribedItems( items.Base(), nItems );
+			for ( uint32 i = 0; i < nItems; i++ )
+			{
+				PublishedFileId_t nPublishedFileId = items[i];
+				if ( !( pSteamUGC->GetItemState( nPublishedFileId ) & k_EItemStateInstalled ) )
+					continue;
+
+				uint64 nSizeOnDisk = 0;
+				char szFolder[MAX_PATH];
+				uint32 nTimeStamp = 0;
+				if ( !pSteamUGC->GetItemInstallInfo( nPublishedFileId, &nSizeOnDisk, szFolder, sizeof( szFolder ), &nTimeStamp ) )
+					continue;
+
+				if ( !pFileSystem->IsDirectory( szFolder ) )
+					continue;
+
+				AddModEntries( pFileSystem, szFolder, nPublishedFileId, szGameDirectory, mods );
+			}
+		}
+	}
+
+	if ( !pEntries )
+	{
+		*pCount = mods.Count();
+		return;
+	}
+
+	int nCount = Min( *pCount, mods.Count() );
+	for ( int i = 0; i < nCount; i++ )
+		pEntries[i] = mods[i];
+	*pCount = nCount;
+}
+
+ProxyUIUInt64 ProxyUIEngineClient::GetWorkshopItemIdForFile( const char *pFileName, const char *pPathID )
+{
+	ISteamUGC *pSteamUGC = SteamUGC();
+	if ( !pSteamUGC )
+		return 0;
+
+	char szFullPath[MAX_PATH * 2];
+	if ( !BMSGameUI()->GetFileSystem()->RelativePathToFullPath( pFileName, pPathID, szFullPath, sizeof( szFullPath ), FILTER_NONE, NULL ) )
+		return 0;
+
+	V_FixSlashes( szFullPath, '/' );
+
+	CUtlVector< PublishedFileId_t > items;
+	uint32 nItems = pSteamUGC->GetNumSubscribedItems();
+	items.SetCount( nItems );
+	items.SetCountNonDestructively( pSteamUGC->GetSubscribedItems( items.Base(), nItems ) );
+	for ( int i = 0; i < items.Count(); i++ )
+	{
+		uint64 nSizeOnDisk = 0;
+		char szFolder[MAX_PATH];
+		uint32 nTimeStamp = 0;
+		if ( !pSteamUGC->GetItemInstallInfo( items[i], &nSizeOnDisk, szFolder, sizeof( szFolder ), &nTimeStamp ) )
+			continue;
+
+		V_FixSlashes( szFolder, '/' );
+		V_AppendSlash( szFolder, sizeof( szFolder ) );
+		if ( !V_strnicmp( szFullPath, szFolder, V_strlen( szFolder ) ) )
+			return items[i];
+	}
+	return 0;
 }
