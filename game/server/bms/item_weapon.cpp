@@ -221,9 +221,8 @@ public:
 		BaseClass::Spawn();
 
 		m_takedamage = DAMAGE_YES;
-		int iHealth = sk_item_weapon_snark_hive_health.GetInt();
-		m_iMaxHealth = iHealth;
-		m_iHealth = iHealth;
+		m_iMaxHealth = sk_item_weapon_snark_hive_health.GetInt();
+		m_iHealth = m_iMaxHealth;
 	}
 
 	virtual void Precache( void )
@@ -277,9 +276,8 @@ public:
 	virtual void DoRespawn( void )
 	{
 		m_takedamage = DAMAGE_YES;
-		int iHealth = sk_item_weapon_snark_hive_health.GetInt();
-		m_iMaxHealth = iHealth;
-		m_iHealth = iHealth;
+		m_iMaxHealth = sk_item_weapon_snark_hive_health.GetInt();
+		m_iHealth = m_iMaxHealth;
 
 		BaseClass::DoRespawn();
 	}
