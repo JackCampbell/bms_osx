@@ -2804,6 +2804,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 		{
 			LaunchRockBarrier2();
 			m_flNextAttack = gpGlobals->curtime + 500.0f;
+			return SCHED_IDLE_STAND;
 		}
 		break;
 
@@ -2812,6 +2813,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 		{
 			LaunchRockBarrier1();
 			m_flNextAttack = gpGlobals->curtime + 500.0f;
+			return SCHED_IDLE_STAND;
 		}
 		break;
 	}
