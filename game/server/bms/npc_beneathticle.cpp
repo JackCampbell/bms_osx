@@ -4,6 +4,7 @@
 #include "particle_parse.h"
 #include "props.h"
 #include "ai_basenpc.h"
+#include "npcevent.h"
 #include "gib.h"
 #include "hl2_player.h"
 
@@ -54,6 +55,13 @@ public:
 	bool CanPickup( CBaseCombatCharacter *pBCC );
 	void ExtendTongue( float flLength );
 	void SpawnDeathGibs();
+	void LostPrey();
+	void BitePrey();
+
+	bool IsEnemyAPhysicsObject()
+	{
+		return GetEnemy() && !GetEnemy()->IsPlayer() && !GetEnemy()->MyNPCPointer() && ( GetEnemy()->GetMoveType() == MOVETYPE_VPHYSICS );
+	}
 
 	static const char *m_szGibNames[4];
 
@@ -76,7 +84,8 @@ private:
 	char	m_pad_e72[2];
 	float	m_flVictimHeight;	// 0xe74
 	CNetworkVar( EHANDLE, m_hPrey );	// 0xe78
-	char	m_pad_e7c[8];
+	float	m_flNextBloodTime;	// 0xe7c
+	int		m_nBloodColor;	// 0xe80
 	Vector	m_vecBloodPos;	// 0xe84
 	float	m_flLocalTimer;	// 0xe90
 	bool	m_bInterpTongueLen;	// 0xe94
@@ -139,9 +148,24 @@ Vector CNPC_Beneathticle::BodyTarget( Vector const& posSrc, bool bNoisy )
 	return GetAbsOrigin() + vecDir * 16;
 }
 
-void CNPC_Beneathticle::HandleAnimEvent( animevent_t* a0 )
+void CNPC_Beneathticle::HandleAnimEvent( animevent_t *pEvent )
 {
-	BaseClass::HandleAnimEvent( a0 );
+	int nEvent = pEvent->Event();
+	if ( nEvent == AE_BENEATHICLE_PUKEGIB )
+	{
+		CGib::SpawnSpecificGibs( this, 1, 50, 1, "models/gibs/hgibs_rib.mdl", 25 );
+	}
+	else if ( nEvent == AE_BENEATHICLE_BITE )
+	{
+		BitePrey();
+	}
+	else if ( nEvent == AE_BENEATHICLE_SPIT )
+	{
+	}
+	else
+	{
+		BaseClass::HandleAnimEvent( pEvent );
+	}
 }
 
 void CNPC_Beneathticle::PopulatePoseParameters()
@@ -204,6 +228,78 @@ void CNPC_Beneathticle::SpawnDeathGibs()
 	if ( !bDroppedAny )
 	{
 		CGib::SpawnSpecificGibs( this, 1, 32, 1, m_szGibNames[0], 25 );
+	}
+}
+
+void CNPC_Beneathticle::LostPrey()
+{
+	CBaseEntity * const pEnemy = GetEnemy();
+
+	if ( pEnemy )
+	{
+		PhysEnableEntityCollisions( this, pEnemy );
+		pEnemy->SetParent( NULL );
+
+		CBaseCombatCharacter *pVictim = GetEnemyCombatCharacterPointer();
+		if ( pVictim )
+		{
+			pVictim->DispatchInteraction( g_interactionBeneathicleVictimReleased, NULL, this );
+			pVictim->RemoveEFlags( EFL_IS_BEING_LIFTED_BY_BARNACLE );
+			pVictim->SetGroundEntity( NULL );
+		}
+		else if ( IsEnemyAPhysicsObject() )
+		{
+			pEnemy->RemoveEFlags( EFL_IS_BEING_LIFTED_BY_BARNACLE );
+		}
+	}
+
+	m_bPullingPrey = false;
+	SetEnemy( NULL );
+	m_hPrey.Set( NULL );
+}
+
+void CNPC_Beneathticle::BitePrey()
+{
+	CBaseCombatCharacter *pVictim = GetEnemyCombatCharacterPointer();
+	if ( !pVictim )
+		return;
+
+	EmitSound( "NPC_Barnacle.FinalBite" );
+
+	m_flVictimHeight = GetEnemy()->WorldAlignSize().z;
+
+	int iDamageType = DMG_SLASH | DMG_REMOVENORAGDOLL;
+	int nDamage;
+	if ( !pVictim->IsPlayer() )
+	{
+		iDamageType |= DMG_ALWAYSGIB;
+		nDamage = pVictim->m_iHealth;
+	}
+	else
+	{
+		nDamage = sk_beneathicle_bite_dmg_to_player.GetFloat();
+	}
+
+	pVictim->m_bForceServerRagdoll = false;
+	pVictim->TakeDamage( CTakeDamageInfo( this, this, nDamage, iDamageType | DMG_CRUSH ) );
+
+	if ( pVictim->IsPlayer() && pVictim->m_iHealth <= 0 )
+	{
+		LostPrey();
+		return;
+	}
+
+	m_flNextBloodTime = 0.0f;
+	m_nBloodColor = pVictim->BloodColor();
+	CollisionProp()->NormalizedToWorldSpace( Vector( 0.5f, 0.5f, 0.0f ), &m_vecBloodPos );
+
+	if ( m_nBloodColor == BLOOD_COLOR_RED )
+	{
+		DispatchParticleEffect( "barnacle_bite_red", PATTACH_POINT_FOLLOW, this, "innards" );
+	}
+	else if ( m_nBloodColor == BLOOD_COLOR_YELLOW || m_nBloodColor == BLOOD_COLOR_GREEN )
+	{
+		DispatchParticleEffect( "barnacle_bite_yellow", PATTACH_POINT_FOLLOW, this, "innards" );
 	}
 }
 
