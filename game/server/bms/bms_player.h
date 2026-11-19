@@ -381,8 +381,8 @@ public:
 	float					m_flNextRandomExpressionTime;
 	int						m_iHealthBeforeDamage;
 	CountdownTimer			m_PainSoundTimer;
-	CNetworkQAngle( m_recoilPunchAngles );
-	CNetworkVector( m_recoilPositionOffset );
+	CNetworkQAngleXYZ( m_recoilPunchAngles );
+	CNetworkVectorXYZ( m_recoilPositionOffset );
 	CNetworkVar( float, m_recoilStartTime );
 	CUtlVector< EHANDLE >	m_hTripmines;
 	bool					m_bHoldingUse;
