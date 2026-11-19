@@ -181,3 +181,10 @@
   canonicalises); the nested positive form is untested. Crossbow `GetISToggleActivity` (71 B) and
   `CheckRearmActivityState` differ in block order only. Frag/hive hand `PrimaryAttack`/`SecondaryAttack`/
   `ItemPostFrame` and hive hand `HornetAttack` are server stubs; the client bodies sit in CLIENT_DLL branches.
+- **owner of `game/shared/util_shared.{h,cpp}` (bms-server-r2):** the retail client has a prediction map for
+  `CountdownTimer` (and `CountdownTimerCSGO`) in link 160: `BEGIN_PREDICTION_DATA_NO_BASE( CountdownTimer )`
+  with `m_duration` (+0x4) and `m_timestamp` (+0x8) as `FTYPEDESC_INSENDTABLE` floats; the retail vtable has 4
+  slots (0x352740, 0x358ed0, 0x358ee0, 0x3526d0), consistent with `DECLARE_PREDICTABLE()` (its virtual
+  `GetPredDescMap`) next to `Now()`. The iron-sights client prediction table needs it:
+  `DEFINE_PRED_TYPEDESCRIPTION( m_IronsightTransitionTimer, CountdownTimer )` after the two bools, registered after
+  the datadesc (link 78's static initializer, 383 B, is missing until then).
