@@ -193,6 +193,9 @@ struct NIHIParams_t
 			arrAtksBlocked[NIHI_WT_ZAP] += flDelta;
 			break;
 		case NIHI_WT_MORTAR:
+			arrAtksBlocked[NIHI_WT_MORTAR] += flDelta;
+			arrAtksBlocked[NIHI_WT_SHOCKWAVE] += flDelta;
+			return;
 		case NIHI_WT_SHOCKWAVE:
 			arrAtksBlocked[NIHI_WT_MORTAR] += flDelta;
 			arrAtksBlocked[NIHI_WT_SHOCKWAVE] += flDelta;
@@ -204,6 +207,9 @@ struct NIHIParams_t
 			arrAtksBlocked[NIHI_WT_VORTEXSHIELD] += flDelta;
 			break;
 		case NIHI_WT_TELEKINESIS:
+			arrAtksBlocked[NIHI_WT_TELEKINESIS] += flDelta;
+			arrAtksBlocked[NIHI_WT_TELEPROPS] += flDelta;
+			return;
 		case NIHI_WT_TELEPROPS:
 			arrAtksBlocked[NIHI_WT_TELEKINESIS] += flDelta;
 			arrAtksBlocked[NIHI_WT_TELEPROPS] += flDelta;
