@@ -1,0 +1,3 @@
+# bms-render-gb: names for the G-buffer debug twins (mat_perf_test_shader draws; called from the main
+# GBProp/GBSkin draws when the context's m_bForceMinimal/m_bTexturedPolys/m_bOnePixelTextures is set)
+0x98460 _Z28DrawGBProp_GBuffer_DX9_DebugP13CBaseVSShaderPP12IMaterialVarP17IShaderDynamicAPIP13IShaderShadowbR27VertexLitGeneric_DX9_Vars_t23VertexCompressionType_tPP27CBasePerMaterialContextDatab
