@@ -226,3 +226,5 @@ No undecided patches. `reqscan.py` now also covers `particles/`.
 | `tier-particles-interpolated-rendering` | `public/particles/particles.h`, bms-headers-r2 | CS:GO's `CParticleCollection::IsUsingInterpolatedRendering()` without the `m_bFrozen` term (BMS has no `m_bFrozen`). Retail `CGeneralSpin::Operate` (client.so 0x7ef010) computes exactly `m_flTargetDrawTime < m_flCurTime && m_flTargetDrawTime >= m_flPrevSimTime && m_pPreviousAttributeMemory` right after the zero-rate return, as CS:GO's `bIsInterpolating`. | Needed by `tier/cgeneralspin-interpolating.patch` (this lane, not committed until the header lands): retail skips the whole spin loop while interpolating. Best form found (early `return` before the loop) has retail's frame and `this` register, 666 vs 658 B, not exact yet; no function gained or lost. |
 
 CValidatableThread question from bms-headers-r2 (studiobyteswap inline budget): ruled out, note `requests/tier-note-cvalidatablethread.md` (`5030fb7a`).
+
+Scan 12 (part 9): no undecided patches. `cb-weapons2-tier-utlbuffer-getuint64` (bms-cb-weapons2 617051a0) is the `CUtlBuffer::GetUint64()` request landed in `e37e8985` (part 7).
