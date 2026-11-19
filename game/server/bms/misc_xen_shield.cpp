@@ -89,26 +89,23 @@ public:
 		PYLON_STATE_COUNT
 	};
 
-	CXenHealingPylon()
+	CXenHealingPylon() :
+		m_flDangerRecoveryTime( 0.0f ),
+		m_iHealingBeamOriginAttachment( -1 ),
+		m_flHealingRequestDuration( 2.5f ),
+		m_flRecoveringFromDangerDuration( 2.5f ),
+		m_iHealingRequestPointsPerTick( 16 ),
+		m_flHealingRequestTickDelta( 0.125f ),
+		m_flHealingBeamSpreadRadius( 64.0f ),
+		m_flHealingBeamNoiseAmplitude( 4.0f ),
+		m_flHealingBeamStartingWidth( 2.0f ),
+		m_flHealingBeamEndingWidth( 8.0f ),
+		m_HealingBeamColor{ 255, 255, 255, 255 },
+		m_flLastPainTime( 0.0f ),
+		m_bCanBeDamagedOnlyWhileHealing( false ),
+		m_iStateCurrent( PYLON_STATE_NONE ),
+		m_bIsImmune( false )
 	{
-		m_flDangerRecoveryTime = 0.0f;
-		m_iHealingBeamOriginAttachment = -1;
-		m_flHealingRequestDuration = 2.5f;
-		m_flRecoveringFromDangerDuration = 2.5f;
-		m_iHealingRequestPointsPerTick = 16;
-		m_flHealingRequestTickDelta = 0.125f;
-		m_flHealingBeamSpreadRadius = 64.0f;
-		m_flHealingBeamNoiseAmplitude = 4.0f;
-		m_flHealingBeamStartingWidth = 2.0f;
-		m_flHealingBeamEndingWidth = 8.0f;
-		m_HealingBeamColor.r = 255;
-		m_HealingBeamColor.g = 255;
-		m_HealingBeamColor.b = 255;
-		m_HealingBeamColor.a = 255;
-		m_flLastPainTime = 0.0f;
-		m_bCanBeDamagedOnlyWhileHealing = false;
-		m_iStateCurrent = PYLON_STATE_NONE;
-		m_bIsImmune = false;
 	}
 
 	virtual void Spawn( void );
