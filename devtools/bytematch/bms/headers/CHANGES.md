@@ -81,6 +81,10 @@ engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
 | small-vtx-two-vertex-formats (bms-small-r2 016a18b8, blob 1b25656e) | applied (39) | studiorender_srv smoke crash fix; requester's numbers |
 | ccl-hud-engineclient-getworkshop (bms-ccl-hud ba29d028) | applied (40) | engine half in `requests/headers-getworkshop-engine.patch` |
 | ccl-hud-engineclient-basedirectory (bms-ccl-hud, blob 592de6f8) | applied (40) | same engine patch |
+| ccl-world-a-notes: `IEngineMixerClient001`, `OcclusionTracker001` (bms-ccl-world-a-r2 96bbf45b) | applied (41) | declarations moved to public headers unchanged |
+| ccl-world-a-clientclass-mapclassname (bms-ccl-world-a-r2) | already applied | `ClientClass::m_pMapClassname` landed with the integration-1 backlog |
+| render: nihi vortex shield field name (bms-render-r2 1f2091d0, report note) | applied (42) | rename only |
+| cb-world: `SendProxy_Color32ToInt32` link blocker (bms-cb-world-r2 78c358e9, coordinator note) | applied (43) | dt_send.o +1 exact |
 | small-studiobyteswap-order.md (bms-small-r2 016a18b8) | open | findings only: retail emits `ByteswapVVD` first; not investigated yet | the per-component offsets come from retail's `CNetworkQAngleXYZ m_angEyeAngles` (flag 3); CS:GO's plain vector keeps one change offset |
 
 ### CSoundParameters is 176 bytes
@@ -565,6 +569,14 @@ four-argument `AddPropOffsetToMap`), the engine lane's follow-up.
 bms-server-r2 measured its own version on its branch at +531 / -22
 (89.2 -> 91.2 %, bytes 70.3 -> 77.6 %).
 
+A/B on bms-server-r2 1983c07c (full server_srv builds, 785/785 TUs each):
+its request header as filed (CS:GO `DetectChange`) 22,496 / 24,666; the
+landed header 22,509 / 24,666 (91.3 %, bytes 78.0 %), +13 and nothing lost:
+`CBaseEntity::SetLocalOrigin`, `SetLocalVelocity`, `SetViewOffset`,
+`ApplyLocalVelocityImpulse`, `Teleport`, `SetModelIndex`, `Restore`, both
+constructors and destructors, `CC_Ent_Dump` and a `CModelSoundsCache`
+function.
+
 ### 39. VTX strip groups with either vertex layout (`optimize.h`)
 
 Black Mesa's VTX files mix the 11-byte `Vertex_t` (int `origMeshVertID`)
@@ -599,6 +611,32 @@ gets the engine's `CBlackMesaWorkshopBase`. Engine half:
 `requests/headers-getworkshop-engine.patch` (bms-engine-r3 0f008080);
 `CEngineClient::GetWorkshop` compiles to retail's instructions. Client callers
 can use it in place of the `Unknown160` placeholder.
+
+### 41. `public/engine/IEngineMixer.h`, `public/IOcclusionTracker.h`
+
+bms-ccl-world-a-r2's declarations from its TUs 240 and 265, unchanged:
+`IEngineMixerClient` / `IEngineMixerChannel` (engine.so RTTI
+`CEngineMixerClient`; client.so connects `IEngineMixerClient001` right after
+`IEngineSoundClient003`) and `IOcclusionTracker : IAppSystem`
+(`OcclusionTracker001`, exposed by client.so TU 265). The file names are
+guesses (no retail paths). New files only; nothing includes them yet.
+
+### 42. `GPU_NIHI_SHIELD_DATA_t::bSkipImpactPoints`
+
+bms-render-r2 (1f2091d0, lane-render.md Handoff): retail's
+nihi_vortex_Shield combo text reads `shieldState.bSkipImpactPoints`, so the
+first field (ours `m_bEnabled`) takes that name. No code on any `bms-*`
+branch reads the field; layout unchanged.
+
+### 43. CS:GO `SendProxy_Color32ToInt32` in `dt_send.cpp` / `dt_send.h`
+
+bms-cb-world-r2's `newlights.cpp` sends a `color32` through it, and retail
+server_srv has it in `dt_send.o` (0x403470, between
+`SendProxy_VectorXYToVectorXY` and `SendProxy_StringToString`, which is where
+CS:GO's source position after `SendProxy_Int32ToInt32` puts it). Kisak-Strike
+9cec48ae text. server_srv `dt_send.o`: 46 / 48 -> 47 / 49 exact, the new
+function exact, nothing else changed. bms-cb-world-r2 can drop its local
+declaration; server.so needs this for the link.
 
 ## Not done
 
