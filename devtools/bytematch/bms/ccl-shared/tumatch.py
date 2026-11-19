@@ -68,15 +68,15 @@ EXTRA_TUS = [(71, 'game/client/bms/tentacle_spine_solver.cpp')]
 NOT_FUNCTIONS = {0x2a3181}
 
 
-def lane_tus():
+def lane_tus(brief=None):
     out = []
-    for l in open(LIST):
+    for l in open(brief or LIST):
         if not l.strip():
             continue
         path, rest = l.split('\t', 1)
         link = int(re.search(r'link (\d+)', rest).group(1))
         out.append((link, RENAMED.get(link, path.strip())))
-    return sorted(out + EXTRA_TUS)
+    return sorted(out + ([] if brief else EXTRA_TUS))
 
 
 def names():
@@ -115,6 +115,7 @@ def main():
     ap.add_argument('--json')
     ap.add_argument('--tu', default='')
     ap.add_argument('--objdir', default=os.path.join(TREE, 'game', 'client', 'obj_ccls'))
+    ap.add_argument('--brief', help="another lane's TU list (briefs/crowbar-client-<lane>.txt) instead of ours")
     a = ap.parse_args()
     R = load_retail(RETAIL, maps=[MAP], targets=True)
     NM = names()
@@ -140,7 +141,7 @@ def main():
         man[link]['functions'] = sorted(moved + man[link]['functions'], key=lambda f: int(f[0], 16))
     tot = collections.Counter()
     out = []
-    for link, path in lane_tus():
+    for link, path in lane_tus(a.brief):
         if a.tu not in path:
             continue
         t = man[link]
