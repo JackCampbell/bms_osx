@@ -68,19 +68,10 @@ void CClientEntityList::Release( void )
 	while( iter != InvalidHandle() )
 	{
 		// Try to call release on anything we can.
-		IClientNetworkable *pNet = GetClientNetworkableFromHandle( iter );
-		if ( pNet )
+		C_BaseEntity *pEnt = GetBaseEntityFromHandle( iter );
+		if ( pEnt )
 		{
-			pNet->Release();
-		}
-		else
-		{
-			// Try to call release on anything we can.
-			IClientThinkable *pThinkable = GetClientThinkableFromHandle( iter );
-			if ( pThinkable )
-			{
-				pThinkable->Release();
-			}
+			pEnt->Release();
 		}
 		RemoveEntity( iter );
 
@@ -92,6 +83,7 @@ void CClientEntityList::Release( void )
 	m_iNumClientNonNetworkable = 0;
 	m_iMaxUsedServerIndex = -1;
 }
+#line 95
 
 IClientNetworkable* CClientEntityList::GetClientNetworkable( int entnum )
 {
@@ -203,12 +195,15 @@ void CClientEntityList::SetDeferDeletion( bool bDefer )
 	if ( bDefer )
 	{
 		m_nDeferDeletion++;
-		return;
 	}
+	else if ( --m_nDeferDeletion == 0 )
+	{
+		ProcessDeleteList();
+	}
+}
 
-	if ( --m_nDeferDeletion != 0 )
-		return;
-
+void CClientEntityList::ProcessDeleteList()
+{
 	int c = m_DeleteList.Count();
 	for ( int i = 0; i < c; i++ )
 	{

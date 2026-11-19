@@ -76,6 +76,8 @@
 
 // Projective textures
 #include "C_Env_Projected_Texture.h"
+#include "bms_player_markers.h"
+#line 79
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -904,7 +906,7 @@ void SetupCurrentView( const Vector &vecOrigin, const QAngle &angles, view_id_t 
 		pRenderContext->SetIntRenderingParameter( INT_RENDERPARM_WRITE_DEPTH_TO_DESTALPHA, ((viewID == VIEW_MAIN) || (viewID == VIEW_3DSKY)) ? 1 : 0 );
 	}
 #else
-	pRenderContext->SetIntRenderingParameter( INT_RENDERPARM_WRITE_DEPTH_TO_DESTALPHA, ((viewID == VIEW_MAIN) || (viewID == VIEW_3DSKY)) ? 1 : 0 );
+	pRenderContext->SetIntRenderingParameter( INT_RENDERPARM_WRITE_DEPTH_TO_DESTALPHA, ((viewID == VIEW_MAIN) || (viewID == VIEW_3DSKY) || (viewID == VIEW_BMS_9)) ? 1 : 0 );
 #endif
 }
 
@@ -923,7 +925,7 @@ bool IsMainView ( view_id_t id )
 #if defined(PORTAL)
 	return ( (id == VIEW_MAIN) || g_pPortalRender->IsPortalViewID( id ) );
 #else
-	return (id == VIEW_MAIN);
+	return (id == VIEW_MAIN) || (id == VIEW_BMS_9);
 #endif
 }
 
@@ -1852,7 +1854,10 @@ void CViewRender::RenderPlayerSprites()
 	tmZone( TELEMETRY_LEVEL0, TMZF_NONE, "%s", __FUNCTION__ );
 
 	GetClientVoiceMgr()->DrawHeadLabels();
+	TeamMarker()->Draw();
+	DominationMarker()->Draw();
 }
+#line 1806
 
 //-----------------------------------------------------------------------------
 // Sets up, cleans up the main 3D view
@@ -3510,8 +3515,8 @@ static inline void UpdateBrushModelLightmap( IClientRenderable *pEnt )
 void CRendering3dView::BuildRenderableRenderLists( int viewID )
 {
 	MDLCACHE_CRITICAL_SECTION();
-
-	if ( viewID != VIEW_SHADOW_DEPTH_TEXTURE )
+	bool bUpdateLightmaps = !( viewID == VIEW_SHADOW_DEPTH_TEXTURE || viewID == VIEW_SSAO || viewID == VIEW_GBUFFER );
+	if ( bUpdateLightmaps )
 	{
 		render->BeginUpdateLightmaps();
 	}
@@ -3522,7 +3527,7 @@ void CRendering3dView::BuildRenderableRenderLists( int viewID )
 
 	// For better sorting, find out the leaf *nearest* to the camera
 	// and render translucent objects as if they are in that leaf.
-	if( m_pMainView->ShouldDrawEntities() && ( viewID != VIEW_SHADOW_DEPTH_TEXTURE ) )
+	if( m_pMainView->ShouldDrawEntities() && bUpdateLightmaps )
 	{
 		ClientLeafSystem()->ComputeTranslucentRenderLeaf( 
 			info.m_LeafCount, info.m_pLeafList, info.m_pLeafFogVolume, m_pMainView->BuildRenderablesListsNumber(), viewID );
@@ -3535,7 +3540,7 @@ void CRendering3dView::BuildRenderableRenderLists( int viewID )
 		StudioStats_FindClosestEntity( m_pRenderablesList );
 	}
 
-	if ( viewID != VIEW_SHADOW_DEPTH_TEXTURE )
+	if ( bUpdateLightmaps )
 	{
 		// update lightmap on brush models if necessary
 		CClientRenderablesList::CEntry *pEntities = m_pRenderablesList->m_RenderGroups[RENDER_GROUP_OPAQUE_BRUSH];
@@ -3571,9 +3576,8 @@ void CRendering3dView::BuildRenderableRenderLists( int viewID )
 //-----------------------------------------------------------------------------
 //
 //-----------------------------------------------------------------------------
-void CRendering3dView::DrawWorld( float waterZAdjust )
+void CRendering3dView::DrawWorld( IMatRenderContext *pRenderContext, float waterZAdjust )
 {
-	CMatRenderContextPtr pRenderContext( materials );
 	VPROF_INCREMENT_COUNTER( "RenderWorld", 1 );
 	VPROF_BUDGET( "DrawWorld", VPROF_BUDGETGROUP_WORLD_RENDERING );
 	if( !r_drawopaqueworld.GetBool() )
@@ -4191,9 +4195,8 @@ void CRendering3dView::DrawOpaqueRenderables( ERenderDepthMode DepthMode )
 //-----------------------------------------------------------------------------
 // Renders all translucent world + detail objects in a particular set of leaves
 //-----------------------------------------------------------------------------
-void CRendering3dView::DrawTranslucentWorldInLeaves( bool bShadowDepth )
+void CRendering3dView::DrawTranslucentWorldInLeaves( IMatRenderContext *pRenderContext, bool bShadowDepth )
 {
-	CMatRenderContextPtr pRenderContext( materials );
 	VPROF_BUDGET( "CViewRender::DrawTranslucentWorldInLeaves", VPROF_BUDGETGROUP_WORLD_RENDERING );
 	const ClientWorldListInfo_t& info = *m_pWorldListInfo;
 	for( int iCurLeafIndex = info.m_LeafCount - 1; iCurLeafIndex >= 0; iCurLeafIndex-- )
@@ -4212,9 +4215,8 @@ void CRendering3dView::DrawTranslucentWorldInLeaves( bool bShadowDepth )
 //-----------------------------------------------------------------------------
 // Renders all translucent world + detail objects in a particular set of leaves
 //-----------------------------------------------------------------------------
-void CRendering3dView::DrawTranslucentWorldAndDetailPropsInLeaves( int iCurLeafIndex, int iFinalLeafIndex, int nEngineDrawFlags, int &nDetailLeafCount, LeafIndex_t* pDetailLeafList, bool bShadowDepth )
+void CRendering3dView::DrawTranslucentWorldAndDetailPropsInLeaves( IMatRenderContext *pRenderContext, int iCurLeafIndex, int iFinalLeafIndex, int nEngineDrawFlags, int &nDetailLeafCount, LeafIndex_t* pDetailLeafList, bool bShadowDepth )
 {
-	CMatRenderContextPtr pRenderContext( materials );
 	VPROF_BUDGET( "CViewRender::DrawTranslucentWorldAndDetailPropsInLeaves", VPROF_BUDGETGROUP_WORLD_RENDERING );
 	const ClientWorldListInfo_t& info = *m_pWorldListInfo;
 	for( ; iCurLeafIndex >= iFinalLeafIndex; iCurLeafIndex-- )
@@ -4462,6 +4464,8 @@ void CRendering3dView::DrawTranslucentRenderables( bool bInSkybox, bool bShadowD
 	}
 #endif
 
+	CMatRenderContextPtr pRenderContext( materials );
+
 	if ( !r_drawtranslucentworld.GetBool() )
 	{
 		DrawTranslucentRenderablesNoWorld( bInSkybox );
@@ -4498,7 +4502,7 @@ void CRendering3dView::DrawTranslucentRenderables( bool bInSkybox, bool bShadowD
 			int iThisLeaf = pEntities[iCurTranslucentEntity].m_iWorldListInfoLeaf;
 
 			// First draw the translucent parts of the world up to and including those in this leaf
-			DrawTranslucentWorldAndDetailPropsInLeaves( iPrevLeaf, iThisLeaf, nEngineDrawFlags, nDetailLeafCount, pDetailLeafList, bShadowDepth );
+			DrawTranslucentWorldAndDetailPropsInLeaves( pRenderContext, iPrevLeaf, iThisLeaf, nEngineDrawFlags, nDetailLeafCount, pDetailLeafList, bShadowDepth );
 
 			// We're traversing the leaf list backwards to get the appropriate sort ordering (back to front)
 			iPrevLeaf = iThisLeaf - 1;
@@ -4610,7 +4614,7 @@ void CRendering3dView::DrawTranslucentRenderables( bool bInSkybox, bool bShadowD
 	}
 
 	// Draw the rest of the surfaces in world leaves
-	DrawTranslucentWorldAndDetailPropsInLeaves( iPrevLeaf, 0, nEngineDrawFlags, nDetailLeafCount, pDetailLeafList, bShadowDepth );
+	DrawTranslucentWorldAndDetailPropsInLeaves( pRenderContext, iPrevLeaf, 0, nEngineDrawFlags, nDetailLeafCount, pDetailLeafList, bShadowDepth );
 
 	// Draw any queued-up detail props from previously visited leaves
 	DetailObjectSystem()->RenderTranslucentDetailObjects( CurrentViewOrigin(), CurrentViewForward(), CurrentViewRight(), CurrentViewUp(), nDetailLeafCount, pDetailLeafList );
@@ -4846,7 +4850,7 @@ void CSkyboxView::DrawInternal( view_id_t iSkyBoxViewID, bool bInvokePreAndPostR
 
 	g_pClientShadowMgr->ComputeShadowTextures( (*this), m_pWorldListInfo->m_LeafCount, m_pWorldListInfo->m_pLeafList );
 
-	DrawWorld( 0.0f );
+	DrawWorld( pRenderContext, 0.0f );
 
 	// Iterate over all leaves and render objects in those leaves
 	DrawOpaqueRenderables( DEPTH_MODE_NORMAL );
@@ -5004,7 +5008,7 @@ void CShadowDepthView::Setup( const CViewSetup &shadowViewIn, ITexture *pRenderT
 
 bool DrawingShadowDepthView( void ) //for easy externing
 {
-	return (CurrentViewID() == VIEW_SHADOW_DEPTH_TEXTURE);
+	return (CurrentViewID() == VIEW_SHADOW_DEPTH_TEXTURE) || (CurrentViewID() == VIEW_SSAO) || (CurrentViewID() == VIEW_GBUFFER);
 }
 
 bool DrawingMainView() //for easy externing
@@ -5064,7 +5068,7 @@ void CShadowDepthView::Draw()
 
 	{
 		VPROF_BUDGET( "DrawWorld", VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING );
-		DrawWorld( 0.0f );
+		DrawWorld( pRenderContext, 0.0f );
 	}
 
 	// Draw opaque and translucent renderables with appropriate override materials
@@ -5457,7 +5461,7 @@ void CBaseWorldView::DrawExecute( float waterHeight, view_id_t viewID, float wat
 
 	if ( m_DrawFlags & DF_DRAW_ENTITITES )
 	{
-		DrawWorld( waterZAdjust );
+		DrawWorld( pRenderContext, waterZAdjust );
 		DrawOpaqueRenderables( DepthMode );
 
 #ifdef TF_CLIENT_DLL
@@ -5473,7 +5477,7 @@ void CBaseWorldView::DrawExecute( float waterHeight, view_id_t viewID, float wat
 	}
 	else
 	{
-		DrawWorld( waterZAdjust );
+		DrawWorld( pRenderContext, waterZAdjust );
 
 #ifdef TF_CLIENT_DLL
 		bool bVisionOverride = ( localplayer_visionflags.GetInt() & ( 0x01 ) ); // Pyro-vision Goggles
@@ -5484,7 +5488,7 @@ void CBaseWorldView::DrawExecute( float waterHeight, view_id_t viewID, float wat
 		}
 #endif
 		// Draw translucent world brushes only, no entities
-		DrawTranslucentWorldInLeaves( false );
+		DrawTranslucentWorldInLeaves( pRenderContext, false );
 	}
 
 	// issue the pixel visibility tests for sub-views
@@ -5550,7 +5554,7 @@ void CBaseWorldView::SSAO_DepthPass()
 
 	{
 		VPROF_BUDGET( "DrawWorld", VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING );
-		DrawWorld( 0.0f );
+		DrawWorld( pRenderContext, 0.0f );
 	}
 
 	// Draw opaque and translucent renderables with appropriate override materials
