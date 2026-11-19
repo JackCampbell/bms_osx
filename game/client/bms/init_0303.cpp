@@ -157,8 +157,15 @@ void CHudLongJump::Paint()
 		return;
 
 	Color clrTeam;
-	if ( !g_pGameRules->IsTeamplay() || !BlackMesaMPTeamplayGameRules()->GetTeamColor( pPlayer->GetTeamNumber(), clrTeam ) )
+	if ( g_pGameRules->IsTeamplay() )
+	{
+		if ( !BlackMesaMPTeamplayGameRules()->GetTeamColor( pPlayer->GetTeamNumber(), clrTeam ) )
+			clrTeam = m_clrBright;
+	}
+	else
+	{
 		clrTeam = m_clrBright;
+	}
 
 	int wide, tall;
 	GetSize( wide, tall );
