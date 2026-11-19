@@ -1988,12 +1988,12 @@ void CParticleCollection::Simulate( float dt, bool updateBboxOnly )
 			{
 				//if delta+current > checkpoint then delta = checkpoint - current
 				flRemainingDt = m_pDef->m_flMaximumSimTime - m_flCurTime;
-				flRemainingDt = max( m_pDef->m_flMinimumSimTime, flRemainingDt );
+				flRemainingDt = MAX( m_pDef->m_flMinimumSimTime, flRemainingDt );
 			}
 			m_nDrawnFrames += 1;
 		}
 
-		flRemainingDt = min( flRemainingDt, 10 * flMaxDT );	// no more than 10 passes ever
+		flRemainingDt = MIN( flRemainingDt, 10 * flMaxDT );	// no more than 10 passes ever
 
 		m_flTargetDrawTime += flRemainingDt;
 
