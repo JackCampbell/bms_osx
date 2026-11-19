@@ -26,8 +26,6 @@ ConVar cl_tram_units( "cl_tram_units", "1", FCVAR_ARCHIVE, "1=KM/H : 2=MI/H", tr
 class C_BMS_FuncTrackTrain : public C_BaseEntity
 {
 public:
-	virtual bool HasTrainFlag( int nFlag );
-
 	int		m_pad[3];
 	float	m_flSpeed;			// 0x698
 	float	m_maxSpeed;			// 0x69c
@@ -66,7 +64,7 @@ class CTramControlScreen : public CVGuiScreenPanel
 public:
 	class CTrainButton : public vgui::Button
 	{
-		DECLARE_CLASS_SIMPLE( CTrainButton, vgui::Button );
+		typedef vgui::Button BaseClass;
 	public:
 		CTrainButton( vgui::Panel *pParent, const char *pName, const char *pText ) : BaseClass( pParent, pName, pText )
 		{
@@ -170,15 +168,14 @@ void CTramControlScreen::ApplySchemeSettings( vgui::IScheme *pScheme )
 			m_pTramSpeed->SetFont( vgui::scheme()->GetIScheme( hScheme )->GetFont( "TrainSpeed" ) );
 	}
 
-	m_nScreenTall = RoundFloatToInt( GetWide() * 0.075f );
-	m_nScreenWide = RoundFloatToInt( GetWide() * 0.075f );
+	m_nScreenWide = m_nScreenTall = RoundFloatToInt( GetWide() * 0.075f );
 	m_nScreenX = RoundFloatToInt( ( GetWide() - m_nScreenWide ) * 0.5f );
 	m_nScreenY = RoundFloatToInt( ( GetTall() - m_nScreenTall ) * 0.5f );
 
-	m_nStandByWide = RoundFloatToInt( GetWide() * 0.7f );
-	m_nStandByTall = RoundFloatToInt( GetTall() * 0.6f );
-	m_nStandByX = RoundFloatToInt( ( GetWide() - m_nStandByWide - 124 ) * 0.5f );
-	m_nStandByY = RoundFloatToInt( ( GetTall() - m_nStandByTall - 50 ) * 0.5f );
+	m_nScreenWide = RoundFloatToInt( GetWide() * 0.7f );
+	m_nScreenTall = RoundFloatToInt( GetTall() * 0.6f );
+	m_nScreenX = RoundFloatToInt( ( GetWide() - m_nScreenWide - 124 ) * 0.5f );
+	m_nScreenY = RoundFloatToInt( ( GetTall() - m_nScreenTall - 50 ) * 0.5f );
 
 	vgui::Panel::ApplySchemeSettings( pScheme );
 }
@@ -186,7 +183,7 @@ void CTramControlScreen::ApplySchemeSettings( vgui::IScheme *pScheme )
 vgui::Panel *CTramControlScreen::CreateControlByName( const char *controlName )
 {
 	if ( !Q_strcmp( controlName, "TrainButton" ) )
-		return new CTrainButton( this, "TrainButton", "" );
+		return new CTrainButton( NULL, "TrainButton", "" );
 
 	return BaseClass::CreateControlByName( controlName );
 }
@@ -228,7 +225,7 @@ void CTramControlScreen::OnTick()
 		m_nSpeed = (int)pTrain->m_flSpeed;
 	}
 
-	bool bOnline = !static_cast< C_TramScreen * >( GetEntity() )->GetTrain()->HasTrainFlag( 2 );
+	bool bOnline = !static_cast< C_TramScreen * >( GetEntity() )->GetTrain()->HasSpawnFlags( 2 );
 	if ( m_bOnline != bOnline )
 	{
 		m_bOnline = bOnline;
@@ -268,7 +265,7 @@ void CTramControlScreen::PostChildPaint()
 
 	if ( !m_bOnline && m_nStandByImageID >= 0 )
 	{
-		vgui::surface()->DrawSetColor( 255, 255, 255, 255 );
+		vgui::surface()->DrawSetColor( Color( 255, 255, 255, 255 ) );
 		vgui::surface()->DrawSetTexture( m_nStandByImageID );
 		vgui::surface()->DrawTexturedRect( m_nStandByX, m_nStandByY, m_nStandByX + m_nStandByWide, m_nStandByY + m_nStandByTall );
 	}
@@ -314,7 +311,7 @@ void CTramControlScreen::OnCommand( const char *command )
 
 	int nLevel = atoi( command + 5 );
 	C_BMS_FuncTrackTrain *pTrain = static_cast< C_TramScreen * >( GetEntity() )->GetTrain();
-	if ( pTrain && ( pTrain->HasTrainFlag( 2 ) || ( pTrain->HasTrainFlag( 4 ) && ( nLevel < m_nLevel || nLevel == TRAM_LEVEL_BACK ) ) ) )
+	if ( pTrain && ( pTrain->HasSpawnFlags( 2 ) || ( pTrain->HasSpawnFlags( 4 ) && ( nLevel < m_nLevel || nLevel == TRAM_LEVEL_BACK ) ) ) )
 		return;
 
 	IGameEvent *event = gameeventmanager->CreateEvent( "tram_accelerate" );
