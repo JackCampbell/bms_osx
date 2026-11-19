@@ -7,6 +7,7 @@
 
 #include "cbase.h"
 #include "bms_game_instance_data.h"
+#include "bms_viewmodel.h"
 #include "gamerules.h"
 #include "filesystem.h"
 #include "KeyValues.h"
@@ -176,8 +177,8 @@ void CAcceptablePlayerModels::LoadMultiplayerModels()
 				for ( KeyValues *pOverride = pSkin->GetFirstSubKey(); pOverride; pOverride = pOverride->GetNextKey() )
 				{
 					SBodygroupOverride bodygroupOverride;
-					bodygroupOverride.m_iszBodygroup = AllocPooledString( pOverride->GetName() );
-					bodygroupOverride.m_nValue = pOverride->GetInt();
+					bodygroupOverride.m_iszName = AllocPooledString( pOverride->GetName() );
+					bodygroupOverride.m_iValue = pOverride->GetInt();
 					overrides.AddToTail( bodygroupOverride );
 				}
 

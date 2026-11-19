@@ -17,11 +17,7 @@
 //-----------------------------------------------------------------------------
 // Player models
 //-----------------------------------------------------------------------------
-struct SBodygroupOverride
-{
-	string_t	m_iszBodygroup;
-	int			m_nValue;
-};
+struct SBodygroupOverride;
 
 struct S_VM_BodygroupOverride
 {
