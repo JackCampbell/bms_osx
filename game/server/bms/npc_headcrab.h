@@ -96,6 +96,7 @@ public:
 
 protected:
 	void HeadcrabInit();
+	FORCEINLINE void HeadcrabInitInline();
 
 	void Leap( const Vector &vecVel );
 
@@ -106,6 +107,7 @@ protected:
 	void Burrow( void );
 	void Unburrow( void );
 	void SetBurrowed( bool bBurrowed );
+	FORCEINLINE void SetBurrowedInline( bool bBurrowed );
 	void JumpFromCanister();
 
 	// Begins the climb from the canister
