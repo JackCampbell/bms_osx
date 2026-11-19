@@ -806,7 +806,7 @@ BEGIN_RECV_TABLE_NOBASE( C_BlackMesaPlayer, DT_BlackMesaLocalPlayerExclusive )
 END_RECV_TABLE()
 
 BEGIN_RECV_TABLE_NOBASE( C_BlackMesaPlayer, DT_BlackMesaNonLocalPlayerExclusive )
-	RecvPropVectorXY( RECVINFO_NAME( m_vecNetworkOrigin, m_vecOrigin ), 0, RecvProxy_BlackMesaPlayer_OriginXY ),
+	RecvPropVectorXY( RECVINFO_NAME( m_vecNetworkOrigin, m_vecOrigin ) ),
 	RecvPropFloat( RECVINFO_NAME( m_vecNetworkOrigin[2], m_vecOrigin[2] ) ),
 	RecvPropFloat( RECVINFO( m_angEyeAngles[0] ) ),
 	RecvPropFloat( RECVINFO( m_angEyeAngles[1] ) ),
