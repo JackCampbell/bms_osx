@@ -56,14 +56,14 @@ public:
 	// New virtuals of retail slots 408-421, not identified yet (named by retail address).
 	virtual void			Virtual_3b2ff0( void );
 	virtual void			Virtual_3b5950( void );
-	virtual void			Virtual_290a40( void );
-	virtual void			Virtual_28a580( void );
-	virtual void			Virtual_28a0b0( void );
-	virtual void			Virtual_289fe0( void );
-	virtual void			Virtual_28a5f0( void );
-	virtual void			Virtual_28a000( void );
-	virtual void			Virtual_28a6a0( void );
-	virtual void			Virtual_28a7c0( void );
+	virtual float			GetSpawnTime( void ) const;
+	virtual void			UpdateCollisionBounds( void );
+	virtual surfacedata_t	*GetLadderSurface( const Vector &origin );
+	virtual const QAngle	&GetAnimEyeAngles( void );
+	virtual Activity		TranslateActivity( Activity baseAct, bool *pRequired = NULL );
+	virtual bool			FlashlightIsOn( void );
+	virtual bool			FlashlightTurnOn( bool bPlaySound = false );
+	virtual void			FlashlightTurnOff( bool bPlaySound = false );
 	virtual void			Virtual_3b21a0( void );
 	virtual void			Virtual_3b2120( void );
 	virtual void			Virtual_3b0150( void );
@@ -85,7 +85,7 @@ public:
 	int						m_iUnknown1758;				// 0x1758
 	int						m_iUnknown175c;				// 0x175c
 	CNetworkVar( int, m_iSpawnCounter );				// 0x1760
-	int						m_iLastKillStreak;			// 0x1764
+	float					m_flSpawnTime;				// 0x1764
 	CNetworkVar( float, m_flLastTimeHitEnemyPlayer );	// 0x1768
 	CNetworkVar( bool, m_bIsSprinting );				// 0x176c
 	CNetworkHandle( C_BaseEntity, m_hLadder );			// 0x1770
@@ -135,5 +135,9 @@ inline C_BlackMesaPlayer *ToBlackMesaPlayer( C_BaseEntity *pEntity )
 
 // The local player, or the player it is spectating in first person.
 C_BasePlayer *GetLocalOrObservedPlayer( void );
+// The local player, or the player it is spectating in first person or chase mode.
+C_BasePlayer *GetLocalOrObservedOrChasedPlayer( void );
+bool IsLocalPlayerEntity( const C_BaseEntity *pEntity );
+bool IsLocalOrObservedPlayer( const C_BaseEntity *pEntity );
 
 #endif // C_BMS_PLAYER_H

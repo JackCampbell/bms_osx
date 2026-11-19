@@ -26,6 +26,32 @@ C_BasePlayer *GetLocalOrObservedPlayer( void )
 	return ToBasePlayer( pTarget );
 }
 
+//-----------------------------------------------------------------------------
+// Purpose: The local player, or the player it is spectating in first person or chase mode.
+//-----------------------------------------------------------------------------
+C_BasePlayer *GetLocalOrObservedOrChasedPlayer( void )
+{
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	if ( pPlayer && ( pPlayer->GetObserverMode() == OBS_MODE_IN_EYE || pPlayer->GetObserverMode() == OBS_MODE_CHASE ) )
+	{
+		C_BaseEntity *pTarget = pPlayer->GetObserverTarget();
+		if ( pTarget && pTarget->IsPlayer() )
+			return ToBasePlayer( pTarget );
+	}
+
+	return pPlayer;
+}
+
+bool IsLocalPlayerEntity( const C_BaseEntity *pEntity )
+{
+	return pEntity == C_BasePlayer::GetLocalPlayer();
+}
+
+bool IsLocalOrObservedPlayer( const C_BaseEntity *pEntity )
+{
+	return pEntity == GetLocalOrObservedPlayer();
+}
+
 bool C_BlackMesaPlayer::IsZooming( void )
 {
 	return m_bZooming;

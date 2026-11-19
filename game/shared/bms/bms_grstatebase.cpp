@@ -12,12 +12,16 @@
 
 CBM_GameRulesStateBase::~CBM_GameRulesStateBase()
 {
+#ifndef CLIENT_DLL
 	m_pGameRules = NULL;
+#endif
 }
 
 void CBM_GameRulesStateBase::Initialize( CGameRules *pGameRules )
 {
+#ifndef CLIENT_DLL
 	m_pGameRules = pGameRules;
+#endif
 }
 
 float CBM_GameRulesStateBase::GetIntermissionTime( void ) const
@@ -64,7 +68,10 @@ void CBM_GameRulesStateBase::SetTimeLeft( int nSeconds )
 	m_flStateDoneTime = gpGlobals->curtime + nSeconds;
 }
 
-CBM_GameRulesStateBase::CBM_GameRulesStateBase() : m_pGameRules( NULL )
+CBM_GameRulesStateBase::CBM_GameRulesStateBase()
+#ifndef CLIENT_DLL
+	: m_pGameRules( NULL )
+#endif
 {
 	m_nNextState = -1;
 	m_flStateDoneTime = 0.0f;
