@@ -438,28 +438,25 @@ void CNewRenderer::SetupRendererCaps()
 	int nQuality = clamp( nr_lights_quality.GetInt(), 2, 5 );
 	if ( !nr_dev_lights_quality_override.GetBool() )
 	{
-		switch ( nQuality )
+		if ( nQuality == 2 )
 		{
-		case 2:
 			nr_dev_gb_debug_type.SetValue( 3 );
 			nr_dev_gb_quality.SetValue( 0 );
 			nr_dev_lb_quality.SetValue( 0 );
-			break;
-		case 3:
+		}
+		else
+		{
 			nr_dev_gb_debug_type.SetValue( 4 );
-			nr_dev_gb_quality.SetValue( 1 );
-			nr_dev_lb_quality.SetValue( 1 );
-			break;
-		case 4:
-			nr_dev_gb_debug_type.SetValue( 4 );
-			nr_dev_gb_quality.SetValue( 1 );
-			nr_dev_lb_quality.SetValue( 1 );
-			break;
-		case 5:
-			nr_dev_gb_debug_type.SetValue( 4 );
-			nr_dev_gb_quality.SetValue( 1 );
-			nr_dev_lb_quality.SetValue( 1 );
-			break;
+			if ( nQuality == 3 )
+			{
+				nr_dev_gb_quality.SetValue( 1 );
+				nr_dev_lb_quality.SetValue( 1 );
+			}
+			else
+			{
+				nr_dev_gb_quality.SetValue( 1 );
+				nr_dev_lb_quality.SetValue( 1 );
+			}
 		}
 	}
 
@@ -471,16 +468,27 @@ void CNewRenderer::SetupRendererCaps()
 	m_nUnknown420 = MAX( 0, MIN( nLBQuality, 2 ) );
 
 	int nSecondary = 0;
-	m_bUnknown424 = nr_gbuffer_for_secondary_cams_enabled.GetBool();
-	if ( m_bUnknown424 )
+	m_bUnknown424 = false;
+	if ( nr_gbuffer_for_secondary_cams_enabled.GetBool() )
+	{
+		m_bUnknown424 = true;
 		nSecondary = nQuality;
+	}
 	if ( nQuality == 2 )
 		nSecondary--;
 	if ( nr_gbuffer_for_secondary_cams_quality.GetInt() >= 0 )
 		nSecondary = nr_gbuffer_for_secondary_cams_quality.GetInt();
 
+	nSecondary = clamp( nSecondary, 2, 5 );
+
 	switch ( nSecondary )
 	{
+	case 2:
+		m_bUnknown424 = true;
+		m_nSecondaryGBufferQuality = 1;
+		m_nUnknown42c = 0;
+		m_nUnknown430 = 0;
+		break;
 	case 3:
 		m_bUnknown424 = true;
 		m_nSecondaryGBufferQuality = 2;
@@ -523,19 +531,18 @@ void CNewRenderer::SetupRendererCaps()
 	point.m_bHasCookie = false;
 	for ( int i = 0; i < 6; i++ )
 	{
-		point.m_bFaceEnabled[i] = true;
-		newLightShadowFace_t &face = point.m_Faces[i];
-		face.m_flParams[1] = nr_shadow_biasdepth.GetFloat();
-		face.m_flParams[2] = nr_shadow_biasslope.GetFloat();
-		face.m_flParams[4] = 1.0f;
-		face.m_flParams[5] = point.m_flRange;
-		face.m_flParams[6] = 90.0f;
-		face.m_vecOrigin = point.m_vecOrigin;
-		face.m_angAngles = GetCubeFaceAngles( i );
-		face.m_nIndex = i;
-		face.m_nShadowType = NEWLIGHT_SHADOW_DYNAMIC;
-		face.m_nShadowRes = NEWLIGHT_SHADOWRES_HIGH;
-		face.m_flShadowRadius = m_flDefaultShadowRadius[2];
+		m_PointLight47c.m_bFaceEnabled[i] = true;
+		m_PointLight47c.m_Faces[i].m_flParams[1] = nr_shadow_biasdepth.GetFloat();
+		m_PointLight47c.m_Faces[i].m_flParams[2] = nr_shadow_biasslope.GetFloat();
+		m_PointLight47c.m_Faces[i].m_flParams[4] = 1.0f;
+		m_PointLight47c.m_Faces[i].m_flParams[5] = m_PointLight47c.m_flRange;
+		m_PointLight47c.m_Faces[i].m_flParams[6] = 90.0f;
+		m_PointLight47c.m_Faces[i].m_vecOrigin = m_PointLight47c.m_vecOrigin;
+		m_PointLight47c.m_Faces[i].m_angAngles = GetCubeFaceAngles( i );
+		m_PointLight47c.m_Faces[i].m_nIndex = i;
+		m_PointLight47c.m_Faces[i].m_nShadowType = NEWLIGHT_SHADOW_DYNAMIC;
+		m_PointLight47c.m_Faces[i].m_nShadowRes = NEWLIGHT_SHADOWRES_HIGH;
+		m_PointLight47c.m_Faces[i].m_flShadowRadius = m_flDefaultShadowRadius[2];
 	}
 
 	newLightSpot_t &spot = m_SpotLightbf8;
@@ -563,10 +570,9 @@ void CNewRenderer::SetupRendererCaps()
 
 	UpdateDebugLights();
 
-	for ( int i = 0; i < 3; i++ )
-	{
-		m_ShadowSlotRects[i][0].Init( 0.0f, 0.0f, 0.0f, 0.0f );
-	}
+	m_ShadowSlotRects[0][0].Init( 0.0f, 0.0f, 0.0f, 0.0f );
+	m_ShadowSlotRects[1][0].Init( 0.0f, 0.0f, 0.0f, 0.0f );
+	m_ShadowSlotRects[2][0].Init( 0.0f, 0.0f, 0.0f, 0.0f );
 	m_nShadowAtlasWidth = 0;
 	m_nShadowAtlasHeight = 0;
 	memset( m_vecShadowTexelOffset, 0, sizeof( m_vecShadowTexelOffset ) );
@@ -606,6 +612,9 @@ void CNewRenderer::SetupRendererCaps()
 	switch ( nr_shadow_quality.GetInt() )
 	{
 	case 2:
+		m_bUnknownd8b64 = true;
+		m_bUnknownd8b65 = false;
+		break;
 	case 3:
 		m_bUnknownd8b64 = true;
 		m_bUnknownd8b65 = false;
