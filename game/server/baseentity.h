@@ -1739,7 +1739,7 @@ public:
 #if !defined( NO_ENTITY_PREDICTION )
 	CNetworkVar( bool, m_bIsPlayerSimulated );
 	// Player who is driving my simulation
-	CHandle< CBasePlayer >			m_hPlayerSimulationOwner;
+	CNetworkHandle( CBasePlayer, m_hPlayerSimulationOwner );
 #endif
 
 	int								m_fDataObjectTypes;

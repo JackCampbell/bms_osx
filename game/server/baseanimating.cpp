@@ -263,7 +263,7 @@ IMPLEMENT_SERVERCLASS_ST(CBaseAnimating, DT_BaseAnimating)
 	SendPropFloat( SENDINFO( m_fadeMaxDist ), 0, SPROP_NOSCALE ),
 	SendPropFloat( SENDINFO( m_flFadeScale ), 0, SPROP_NOSCALE ),
 	SendPropInt( SENDINFO( m_nDeathFlags ), 2, SPROP_UNSIGNED ),
-	SendPropArray3( SENDINFO_ARRAY3( m_ModulationColors ), SendPropInt( SENDINFO_ARRAY( m_ModulationColors ), 32, SPROP_UNSIGNED ) ),
+	SendPropArray3( SENDINFO_ARRAY3( m_ModulationColors ), SendPropInt( SENDINFO_ARRAY( m_ModulationColors ), 32, SPROP_UNSIGNED, SendProxy_Color32ToInt ) ),
 
 END_SEND_TABLE()
 

@@ -100,10 +100,10 @@ void CTEShatterSurface::Test( const Vector& current_origin, const QAngle& curren
 }
 
 IMPLEMENT_SERVERCLASS_ST(CTEShatterSurface, DT_TEShatterSurface)
-	SendPropVector( SENDINFO(m_vecOrigin), -1, SPROP_COORD),
-	SendPropVector( SENDINFO(m_vecAngles), -1, SPROP_COORD),
-	SendPropVector( SENDINFO(m_vecForce), -1, SPROP_COORD),
-	SendPropVector( SENDINFO(m_vecForcePos), -1, SPROP_COORD),
+	SendPropVector( SENDINFO(m_vecOrigin), -1, SPROP_COORD_MP),
+	SendPropVector( SENDINFO(m_vecAngles), -1, SPROP_COORD_MP),
+	SendPropVector( SENDINFO(m_vecForce), -1, SPROP_COORD_MP),
+	SendPropVector( SENDINFO(m_vecForcePos), -1, SPROP_COORD_MP),
 	SendPropFloat( SENDINFO(m_flWidth), 0, SPROP_NOSCALE ),
 	SendPropFloat( SENDINFO(m_flHeight), 0, SPROP_NOSCALE ),
 	SendPropFloat( SENDINFO(m_flShardSize), 0, SPROP_NOSCALE ),

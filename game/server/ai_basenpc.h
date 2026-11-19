@@ -767,7 +767,9 @@ private:
 	CAI_Schedule *		m_pSchedule;
 	int					m_IdealSchedule;
 	AIScheduleState_t	m_ScheduleState;
+protected:
 	int					m_failSchedule;				// Schedule type to choose if current schedule fails
+private:
 	bool				m_bDoPostRestoreRefindPath;
 
 	bool				m_bUsingStandardThinkTime;

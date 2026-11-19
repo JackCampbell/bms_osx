@@ -599,7 +599,7 @@ public:
 	virtual int Unknown158() = 0;
 	virtual bool IsSecureServerAllowed() = 0;			// [Host_IsSecureServerAllowed]
 	virtual int Unknown160() = 0;
-	virtual int Unknown161() = 0;
+	virtual bool IsWindowedBorderlessMode() = 0;
 	virtual void *Unknown162() = 0;
 };
 

@@ -400,8 +400,8 @@ END_DATADESC()
 IMPLEMENT_SERVERCLASS_ST(CWorld, DT_WORLD)
 	SendPropStringT (SENDINFO(m_iszUnderWaterParticle) ),
 	SendPropFloat	(SENDINFO(m_flWaveHeight), 8, SPROP_ROUNDUP,	0.0f,	8.0f),
-	SendPropVector	(SENDINFO(m_WorldMins),	-1,	SPROP_COORD),
-	SendPropVector	(SENDINFO(m_WorldMaxs),	-1,	SPROP_COORD),
+	SendPropVector	(SENDINFO(m_WorldMins),	-1,	SPROP_COORD_MP),
+	SendPropVector	(SENDINFO(m_WorldMaxs),	-1,	SPROP_COORD_MP),
 	SendPropInt		(SENDINFO(m_bStartDark), 1, SPROP_UNSIGNED ),
 	SendPropFloat	(SENDINFO(m_flMaxOccludeeArea), 0, SPROP_NOSCALE ),
 	SendPropFloat	(SENDINFO(m_flMinOccluderArea), 0, SPROP_NOSCALE ),
