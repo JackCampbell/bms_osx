@@ -394,12 +394,15 @@ void CBlackMesaPlayer::StateEnter_ACTIVE(  )
 }
 
 //-----------------------------------------------------------------------------
+class CNPC_AlienSlave : public CAI_BaseNPC { public: virtual void Spawn(); bool IsPossessed() const; }; // npc_alien_slave.cpp
 Disposition_t CBlackMesaPlayer::IRelationType( CBaseEntity *pTarget )
 {
-	// TODO(decomp) needs CNPC_AlienSlave (declared only in npc_alienslave.cpp):
-	//	CNPC_AlienSlave *pSlave = dynamic_cast< CNPC_AlienSlave * >( pTarget );
-	//	if ( pSlave && !pSlave->IsPossessed() )
-	//		return D_LI;
+	CNPC_AlienSlave *pSlave = dynamic_cast< CNPC_AlienSlave * >( pTarget );
+	if ( pSlave )
+	{
+		if ( !pSlave->IsPossessed() )
+			return D_LI;
+	}
 	return BaseClass::IRelationType( pTarget );
 }
 
@@ -4299,11 +4302,41 @@ int CBlackMesaPlayer::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 }
 
 //-----------------------------------------------------------------------------
+#include "bms_basedetenator.h"
+#include "bms_weapon_base_thrown.h"
+
+// Declared in weapon_frag.cpp; the fields must keep its layout (+0x5b8, +0x5c0).
+class CWeapon_Frag : public CBlackMesaBaseWeaponThrown
+{
+public:
+	virtual int		GetWeaponID( void ) const;
+	float			GetFuseTime( void ) const;
+
+	float			m_flFuseTime;
+	bool			m_bIsThrowing;
+	float			m_flPrimeTime;
+};
+
 void CBlackMesaPlayer::Event_Killed( const CTakeDamageInfo &info )
 {
-	// TODO(decomp) retail first drops a live grenade when the active weapon is a primed
-	// weapon_frag (CBlackMesaBaseDetonator::Create( DETENATOR_FRAG, ... ) with the remaining
-	// fuse time); CWeapon_Frag is declared only in weapon_frag.cpp (weapons lane).
+	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
+	if ( pWeapon )
+	{
+		Activity nActivity = pWeapon->GetSequenceActivity( pWeapon->GetSequence() );
+		if ( pWeapon->GetWeaponID() == WEAPON_FRAG && ( nActivity == ACT_VM_PULLBACK_HIGH || nActivity == ACT_VM_PULLBACK_LOW ) )
+		{
+			CWeapon_Frag *pFrag = dynamic_cast< CWeapon_Frag * >( pWeapon );
+			if ( pFrag )
+			{
+				CBlackMesaBaseDetonator *pGrenade = CBlackMesaBaseDetonator::Create( DETENATOR_FRAG, Vector( 0, 0, 0 ), Vector( 0, 0, 0 ), this, NULL, CBlackMesaBaseDetonator::DETONATOR_THROW_ORIGIN_DEFAULT );
+				if ( pGrenade )
+				{
+					pFrag->m_flFuseTime = Max( pFrag->GetFuseTime() - ( gpGlobals->curtime - pFrag->m_flPrimeTime ), 0.0f );
+					pGrenade->SetDetonateTimer( pFrag->m_flFuseTime );
+				}
+			}
+		}
+	}
 
 	m_bHoldingUse = false;
 
