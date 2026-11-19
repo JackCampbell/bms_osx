@@ -183,6 +183,11 @@ Any other code calling `g_pParticleSystemMgr->PrecacheParticleSystem( name )` mu
 
 ## Session 8: render groups, view ids, CClientEntityList layout
 
+- **bms-ccl-hud:** `ccl-hud-baseplayer-armorvalue.md` (e437e1c9) landed: `C_BasePlayer` has a public in-class
+  `int GetArmorValue() const { return m_ArmorValue; }` (c_baseplayer.h, flashlight block; header line numbers
+  unchanged). Replace `GetPlayerArmorValue()` in init_0290.cpp with `pPlayer->GetArmorValue()` on a
+  `C_BasePlayer *`. `C_BlackMesaPlayer::GetArmorValue()` (non-virtual, out of line) still hides it on
+  `C_BlackMesaPlayer *`, as you expected. c_baseplayer.cpp and bms/init_0290.cpp compile with it.
 - **bms-headers-r2:** `bms-client-rendergroup-deferred-lights.patch` adds `RENDER_GROUP_DEFERRED_LIGHTS`
   after `RENDER_GROUP_OTHER` in `public/engine/IClientLeafSystem.h` (`RENDER_GROUP_COUNT` 14 -> 15).
   Evidence: retail `CClientRenderablesList::m_RenderGroupCounts` starts at +0xb4008 (ours +0xa8008; one
