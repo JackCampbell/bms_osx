@@ -1696,9 +1696,9 @@ void CNPC_Nihilanth::LaunchRockBarrier1( void )
 		Vector vecOrigin = GetAbsOrigin();
 		if ( GetEnemy() )
 		{
-			const Vector &vecEnemy = GetEnemy()->GetAbsOrigin();
-			Vector vecDir = vecEnemy - GetAbsOrigin();
-			vecDir.z = 0;
+			Vector vecEnemy = GetEnemy()->GetAbsOrigin();
+			const Vector &vecMyOrigin = GetAbsOrigin();
+			Vector vecDir( vecEnemy.x - vecMyOrigin.x, vecEnemy.y - vecMyOrigin.y, 0 );
 			VectorNormalize( vecDir );
 
 			QAngle angles;
@@ -3391,7 +3391,7 @@ void CNPC_Nihilanth::LaunchEnergyBall( int iAttachment, BMDetenatorID iID )
 	}
 
 	float flAngularSpeed;
-	if ( iID == DETENATOR_ELECTRIC_BALL_LARGE || iID == DETENATOR_ELECTRIC_BALL_LARGE_2 )
+	if ( iID == DETENATOR_ELECTRIC_BALL_LARGE_2 || iID == DETENATOR_ELECTRIC_BALL_LARGE )
 	{
 		flAngularSpeed = 750.0f;
 	}
@@ -3407,7 +3407,10 @@ void CNPC_Nihilanth::LaunchEnergyBall( int iAttachment, BMDetenatorID iID )
 	if ( GetEnemy() )
 	{
 		Vector vecEnemyOrigin = GetEnemy()->GetAbsOrigin();
-		Vector vecDir = vecEnemyPredicted + GetEnemy()->BodyTarget( vecPredicted, true ) - vecSrc - vecEnemyOrigin;
+		Vector vecDir = vecEnemyPredicted;
+		vecDir += GetEnemy()->BodyTarget( vecPredicted, true );
+		vecDir -= vecSrc;
+		vecDir -= vecEnemyOrigin;
 		VectorNormalize( vecDir );
 		vecDir += RandomVector( -5.0625f, 5.0625f );
 
@@ -3460,11 +3463,11 @@ void CNPC_Nihilanth::LaunchEnergyBallzPhase3( int iAttachment, int iIndex )
 	tempParams.m_pTarget = GetEnemy();
 	tempParams.m_vecVelocity = vec3_origin;
 
-	Vector vecUp, vecRight;
+	QAngle angDir;
 	Vector vecDir = tempParams.m_pTarget->GetAbsOrigin() - GetAbsOrigin();
 	VectorNormalize( vecDir );
-	QAngle angDir;
 	VectorAngles( vecDir, angDir );
+	Vector vecUp, vecRight;
 	AngleVectors( angDir, &vecDir, &vecRight, &vecUp );
 
 	switch ( iIndex )
@@ -4044,7 +4047,7 @@ bool CNPC_Nihilanth::TelePropGetNodesForCurrentAttackOnFace( Vector vecTarget, f
 	Vector vecOrigin = GetAbsOrigin();
 	Vector vecDir = vecTarget - vecOrigin;
 	vecDir.z = 0;
-	VectorNormalize( vecDir );
+	vecDir.NormalizeInPlace();
 
 	Vector vecPlayerForward = vec3_origin;
 	bool bCheckFOV = false;
@@ -4779,7 +4782,8 @@ void CNPC_Nihilanth::MortarsInternalSpawnSimple( Vector vecOrigin )
 	tempParams.m_fPredictionTime = 0;
 	tempParams.m_fVelocityTime = 0;
 	tempParams.m_vecVelocity = vec3_origin;
-	CNihiBallz::Shoot( this, vecOrigin, tempParams );
+	Vector vecSpawn = vecOrigin;
+	CNihiBallz::Shoot( this, vecSpawn, tempParams );
 }
 void CNPC_Nihilanth::LaunchTelekinesis( void )
 {

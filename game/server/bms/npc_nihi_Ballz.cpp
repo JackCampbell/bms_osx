@@ -204,15 +204,18 @@ Vector TeleProp_ProjectileSpeed( CBaseEntity *pEntity, const Vector &vecSrc, Vec
 	static ConVarRef sv_gravity( "sv_gravity" );
 
 	Vector vecDelta = vecTarget - vecSrc;
+	float flHeight = vecDelta.z;
 	vecDelta.z = 0.0f;
 	float flGravity = sv_gravity.GetFloat();
 	float flDist = vecDelta.Length();
 	VectorNormalize( vecDelta );
-	float flTime = sqrt( fabs( 2.0f * ( vecTarget.z - vecSrc.z ) ) / flGravity );
+	float flTime = sqrtf( fabs( 2.0f * flHeight ) / flGravity );
+	float flSpeed = ( flDist - flTime * flTime * 0.5f * flGravity ) / flTime;
 	float flMass = pEntity->VPhysicsGetObject()->GetMass();
 
 	static ConVar nihi_tp_magicmultiplier( "nihi_tp_magicmultiplier", "0.0035", 0 );
-	float flSpeed = fabs( ( flDist - flTime * flTime * 0.5f * flGravity ) / flTime * flMass * nihi_tp_magicmultiplier.GetFloat() );
+	float flMultiplier = nihi_tp_magicmultiplier.GetFloat();
+	flSpeed = fabs( flSpeed * flMass * flMultiplier );
 
 	Vector vecVelocity = vecDelta * flSpeed;
 	DevMsg( "TeleProp_ProjectileSpeed Speed - %f Velocity - %f %f %f \n", flSpeed, vecVelocity.x, vecVelocity.y, vecVelocity.z );
@@ -372,17 +375,12 @@ void CNihiBallz::Touch( CBaseEntity *pOther )
 	}
 
 	trace_t tr;
-	tr = trTouch;
+	memcpy( &tr, &trTouch, sizeof( trace_t ) );
 	if ( m_bTouched )
 		return;
 
 	switch ( myParams.ballType )
 	{
-	case 0:
-		EmitSound( "npc.nihilanth.fire_orb_impact" );
-		Explode( pOther, &tr );
-		break;
-
 	case 3:
 	case 4:
 		Explode( pOther, &tr );
@@ -397,6 +395,11 @@ void CNihiBallz::Touch( CBaseEntity *pOther )
 		// fall through
 	case 2:
 		m_bTouched = true;
+		break;
+
+	case 0:
+		EmitSound( "npc.nihilanth.fire_orb_impact" );
+		Explode( pOther, &tr );
 		break;
 	}
 }
