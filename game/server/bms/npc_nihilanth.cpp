@@ -3720,10 +3720,9 @@ void CNPC_Nihilanth::LaunchBeamSwipe( void )
 			float flPitchOffset = sk_nihi_bs_move_offset_pitch.GetFloat() * flRand * flScale;
 			float flYawOffset = sk_nihi_bs_move_offset_yaw.GetFloat() * flSign;
 
-			QAngle angBeam;
-			angBeam.x = angDir.x - flPitchOffset;
-			angBeam.y = angDir.y - flYawOffset * 0.75f;
-			angBeam.z = angDir.z;
+			QAngle angBeam = angDir;
+			angBeam.x -= flPitchOffset;
+			angBeam.y -= flYawOffset * 0.75f;
 			angBeam.x = AngleNormalizePositive( angBeam.x );
 			angBeam.y = AngleNormalizePositive( angBeam.y );
 
@@ -3786,10 +3785,9 @@ void CNPC_Nihilanth::LaunchBeamSwipe( void )
 			float flPitchOffset = sk_nihi_bs_move_offset_pitch_p3.GetFloat() * flScale;
 			float flYawOffset = sk_nihi_bs_move_offset_yaw.GetFloat() * flSign;
 
-			QAngle angBeam;
-			angBeam.x = angDir.x - flPitchOffset;
-			angBeam.y = angDir.y - flYawOffset * 0.75f;
-			angBeam.z = angDir.z;
+			QAngle angBeam = angDir;
+			angBeam.x -= flPitchOffset;
+			angBeam.y -= flYawOffset * 0.75f;
 			angBeam.x = AngleNormalizePositive( angBeam.x );
 			angBeam.y = AngleNormalizePositive( angBeam.y );
 
@@ -3807,9 +3805,7 @@ void CNPC_Nihilanth::LaunchBeamSwipe( void )
 			tempParams.m_pTarget = GetEnemy();
 			tempParams.m_fPredictionTime = 0;
 			tempParams.m_fVelocityTime = 0;
-			tempParams.m_vecVelocity.x = 0;
-			tempParams.m_vecVelocity.y = ( flYawOffset * 2 ) / tempParams.m_fExplosionDelay;
-			tempParams.m_vecVelocity.z = 0;
+			tempParams.m_vecVelocity = Vector( 0, ( flYawOffset * 2 ) / tempParams.m_fExplosionDelay, 0 );
 
 			if ( i == 0 )
 			{
@@ -3833,7 +3829,8 @@ void CNPC_Nihilanth::LaunchBeamSwipe( void )
 			QAngle angDown = angBeam;
 			for ( int j = 1; j <= nBottom; j++ )
 			{
-				angUp.x = AngleNormalizePositive( angUp.x + j * sk_nihi_bs_move_offset_pitch_p3.GetFloat() );
+				angUp.x += j * sk_nihi_bs_move_offset_pitch_p3.GetFloat();
+				angUp.x = AngleNormalizePositive( angUp.x );
 				pBall = CNihiBallz::Shoot( this, vecOrigin, tempParams );
 				if ( pBall )
 				{
@@ -3843,7 +3840,8 @@ void CNPC_Nihilanth::LaunchBeamSwipe( void )
 
 			for ( int j = 1; j <= nTop; j++ )
 			{
-				angDown.x = AngleNormalizePositive( angDown.x - sk_nihi_bs_move_offset_pitch_p3.GetFloat() * j );
+				angDown.x -= j * sk_nihi_bs_move_offset_pitch_p3.GetFloat();
+				angDown.x = AngleNormalizePositive( angDown.x );
 				pBall = CNihiBallz::Shoot( this, vecOrigin, tempParams );
 				if ( pBall )
 				{
