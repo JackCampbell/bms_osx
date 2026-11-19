@@ -1419,7 +1419,9 @@ void CXenShieldPanel::SetPanelColor( const Vector &vecColor )
 {
 	Vector vecNormalizedColor = vecColor;
 
-	float flMax = Max( Max( vecNormalizedColor.x, vecNormalizedColor.y ), vecNormalizedColor.z );
+	float flMax = vecNormalizedColor.x;
+	for ( int i = 1; i < 3; i++ )
+		flMax = Max( flMax, vecNormalizedColor[i] );
 	if ( flMax > 1.0f )
 	{
 		vecNormalizedColor /= flMax;
