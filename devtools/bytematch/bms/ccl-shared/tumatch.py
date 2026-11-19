@@ -57,8 +57,13 @@ RENAMED = {}
 # put them at the end of 22 (beam_shared). 42: BotAIAnimationLayer's three RecvProxies (end of 40).
 # 31: IBlackMesaRagdollManager's dtors and CBlackMesaRagdollManager's in-class getters (end of 30).
 # 55: C_FuncSimpleLadder's Spawn, two debug-overlay virtuals and YouForgot... (end of 54).
-MOVED = {24: (0x27e0d0, 0x27f420), 42: (0x29da90, 0x29dc50), 31: (0x2951f0, 0x295270),
+# 36: CBlackMesaKillStreaks' Name/Init/LevelInitPreEntity/LevelShutdownPreEntity (the manifest gave them to 32).
+# 71: init_0071's code (grab controller, CInterpolatedVarArray<Vector> instances), which the manifest
+# appended to 70 because 71 only had its static initializer.
+MOVED = {71: (0x2b79f0, 0x2bb810), 36: (0x2988b0, 0x2989d0), 24: (0x27e0d0, 0x27f420), 42: (0x29da90, 0x29dc50), 31: (0x2951f0, 0x295270),
          55: (0x2a4770, 0x2a47b0)}
+# TUs owned by the lane but not in the brief's list: 71 from 08:33 (COMMON.md Lanes).
+EXTRA_TUS = [(71, 'game/client/bms/tentacle_spine_solver.cpp')]
 
 
 def lane_tus():
@@ -69,7 +74,7 @@ def lane_tus():
         path, rest = l.split('\t', 1)
         link = int(re.search(r'link (\d+)', rest).group(1))
         out.append((link, RENAMED.get(link, path.strip())))
-    return out
+    return sorted(out + EXTRA_TUS)
 
 
 def names():

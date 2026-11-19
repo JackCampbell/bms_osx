@@ -43,6 +43,16 @@ $Project "Client (BMS)"
 				}
 			}
 		}
+		$File	"$SRCDIR\common\imageutils.cpp"
+		{
+			$Configuration
+			{
+				$Compiler
+				{
+					$Create/UsePrecompiledHeader	"Not Using Precompiled Headers"
+				}
+			}
+		}
 		$File	"$SRCDIR\game\shared\script_intro_shared.cpp"
 		$File	"hl2\c_barnacle.cpp"
 		$File	"hl2\c_env_starfield.cpp"
@@ -117,7 +127,7 @@ $Project "Client (BMS)"
 			$File	"bms\init_0068_WeaponParamDef.cpp"
 			$File	"$SRCDIR\game\shared\bms\prop_xen_healingpool.cpp"
 			$File	"$SRCDIR\game\shared\bms\prop_xen_pushpad.cpp"
-			$File	"bms\init_0071.cpp"
+			$File	"bms\tentacle_spine_solver.cpp"
 			$File	"$SRCDIR\game\shared\bms\te_bullet.cpp"
 			$File	"$SRCDIR\game\shared\bms\te_tau_beam.cpp"
 			$File	"$SRCDIR\game\shared\bms\trigger_gravity.cpp"
@@ -286,5 +296,11 @@ $Project "Client (BMS)"
 			$File	"bms\init_0547_le_config_selected_sphere_size.cpp"
 			$File	"bms\client_link_standins.cpp"
 		}
+	}
+
+	$Folder	"Link Libraries"
+	{
+		$Lib	"$LIBCOMMON/libjpeg"
+		$Lib	libpng
 	}
 }

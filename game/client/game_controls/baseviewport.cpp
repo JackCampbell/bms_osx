@@ -248,11 +248,11 @@ void CBaseViewport::CreateDefaultPanels( void )
 
 void CBaseViewport::UpdateAllPanels( void )
 {
-	int count = m_Panels.Count();
+	int count = m_UnorderedPanels.Count();
 
 	for (int i=0; i< count; i++ )
 	{
-		IViewPortPanel *p = m_Panels[i];
+		IViewPortPanel *p = m_UnorderedPanels[i];
 
 		if ( p->IsVisible() )
 		{
@@ -323,23 +323,23 @@ bool CBaseViewport::AddNewPanel( IViewPortPanel* pPanel, char const *pchDebugNam
 		return false;
 	}
 
-	m_Panels.AddToTail( pPanel );
+	m_Panels.Insert( pPanel->GetName(), pPanel );
 	pPanel->SetParent( GetVPanel() );
-	
+	m_UnorderedPanels.AddToTail( pPanel );
+
 	return true;
 }
 
 IViewPortPanel* CBaseViewport::FindPanelByName(const char *szPanelName)
 {
-	int count = m_Panels.Count();
+	int idx = m_Panels.Find( szPanelName );
+	if ( idx == m_Panels.InvalidIndex() )
+		return NULL;
 
-	for (int i=0; i< count; i++ )
-	{
-		if ( Q_strcmp(m_Panels[i]->GetName(), szPanelName) == 0 )
-			return m_Panels[i];
-	}
+	return m_Panels[ idx ];
 
-	return NULL;
+
+
 }
 
 void CBaseViewport::PostMessageToPanel( IViewPortPanel* pPanel, KeyValues *pKeyValues )
@@ -351,9 +351,9 @@ void CBaseViewport::PostMessageToPanel( const char *pName, KeyValues *pKeyValues
 {
 	if ( Q_strcmp( pName, PANEL_ALL ) == 0 )
 	{
-		for (int i=0; i< m_Panels.Count(); i++ )
+		for (int i=0; i< m_UnorderedPanels.Count(); i++ )
 		{
-			PostMessageToPanel( m_Panels[i], pKeyValues );
+			PostMessageToPanel( m_UnorderedPanels[i], pKeyValues );
 		}
 
 		return;
@@ -381,9 +381,9 @@ void CBaseViewport::ShowPanel( const char *pName, bool state )
 {
 	if ( Q_strcmp( pName, PANEL_ALL ) == 0 )
 	{
-		for (int i=0; i< m_Panels.Count(); i++ )
+		for (int i=0; i< m_UnorderedPanels.Count(); i++ )
 		{
-			ShowPanel( m_Panels[i], state );
+			ShowPanel( m_UnorderedPanels[i], state );
 		}
 
 		return;
@@ -464,10 +464,11 @@ IViewPortPanel* CBaseViewport::GetActivePanel( void )
 void CBaseViewport::RemoveAllPanels( void)
 {
 	g_lastPanel = NULL;
-	for ( int i=0; i < m_Panels.Count(); i++ )
+	for ( int i = 0; i < m_UnorderedPanels.Count(); ++i )
 	{
-		vgui::VPANEL vPanel = m_Panels[i]->GetVPanel();
-		vgui::ipanel()->DeletePanel( vPanel );
+		IViewPortPanel *p = m_UnorderedPanels[i];
+		vgui::VPANEL vPanel = p->GetVPanel();
+		if ( vPanel ) vgui::ipanel()->DeletePanel( vPanel ); else delete p;
 	}
 #ifndef _XBOX
 	if ( m_pBackGround )
@@ -476,10 +477,11 @@ void CBaseViewport::RemoveAllPanels( void)
 		m_pBackGround = NULL;
 	}
 #endif
-	m_Panels.Purge();
+	m_Panels.RemoveAll(); m_UnorderedPanels.RemoveAll();
 	m_pActivePanel = NULL;
 	m_pLastActivePanel = NULL;
 }
+#line 483
 
 CBaseViewport::~CBaseViewport()
 {
@@ -590,11 +592,11 @@ void CBaseViewport::OnThink()
 	m_pAnimController->UpdateAnimations( gpGlobals->curtime );
 #endif
 
-	int count = m_Panels.Count();
+	int count = m_UnorderedPanels.Count();
 
 	for (int i=0; i< count; i++ )
 	{
-		IViewPortPanel *panel = m_Panels[i];
+		IViewPortPanel *panel = m_UnorderedPanels[i];
 		if ( panel->NeedsUpdate() && panel->IsVisible() )
 		{
 			panel->Update();
