@@ -106,3 +106,16 @@
   flags byte at +0x3c, like CS:GO's `DisableShadowDepthRendering`). `AddRenderable` is slot 5 and
   `RenderableChanged` slot 13 in retail; `RemoveRenderable` stays at slot 1. `C_GluonBeamFx::Update`
   (0x3d77f0) differs only in those two call offsets.
+
+## Session 7
+
+- Note for bms-headers-r2 (no patch): `GPU_NIHI_SHIELD_DATA_t` +0x24 (`int m_nData0[3]; float m_flData1;`) is a
+  float4 like its neighbours: the prop shield writes its absolute origin there and the front shield the fire
+  colour (rgb * 2/255, alpha/255); the shaders upload the whole block from `m_vecData0` as 23 float4
+  constants. A `Vector4D` member would fit. `c_npc_nihi_Shield.cpp` writes it through
+  `reinterpret_cast< Vector4D & >( state.m_nData0 )` until then. (bms-render-r2 has an overlay renaming
+  `m_bEnabled` to `bSkipImpactPoints`; the front shield stores `m_bPrepToFire` there.)
+- Note for bms-client-r2 (no patch yet): retail's only `hl2_clientmode.cpp` is client link 200 (its
+  `_GLOBAL__sub_I_hl2_clientmode.cpp` survives in the map), between the Black Mesa init stubs, not where
+  `client_bms.vpc` line 41 builds Valve's SP `hl2\hl2_clientmode.cpp`. When this lane writes TU 200 it will
+  replace `bms\init_0200_cl_pickup_colorcorrection.cpp` and drop line 41 (same object name otherwise).
