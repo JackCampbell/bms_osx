@@ -305,6 +305,13 @@ public:
 	void					NotifyScriptsOfDeath( void );
 	void					DropAmmoBox( const CUtlVector< SDroppedAmmo > &ammo );
 	void					SimulateSprint( void );
+	bool					CanSprint( void ) const;
+	void					StartWalking( void );
+	void					StopWalking( void );
+	const QAngle			&GetAnimEyeAngles( void );
+	bool					CanUseFlashlight( void ) const;
+	void					UpdateFlashlightImpulse( void );
+	bool					GetTeamColor( Color &color );
 	void					SimulateRecoil( void );
 	void					ClearPlayUseDenySound( void );
 	LadderMove_t			*GetLadderMove( void );
