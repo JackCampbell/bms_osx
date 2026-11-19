@@ -134,30 +134,33 @@ enum XortState_t
 	XORT_STATE_DISPEL,
 };
 
-int AE_VORTIGAUNT_CLAW_LEFT;
-int AE_VORTIGAUNT_CLAW_RIGHT;
-int AE_VORTIGAUNT_ZAP_POWERUP;
-int AE_VORTIGAUNT_ZAP_SHOOT;
-int AE_VORTIGAUNT_ZAP_DONE;
-int AE_VORTIGAUNT_SWING_SOUND;
-int AE_VORTIGAUNT_SHOOT_SOUNDSTART;
-int AE_VORTIGAUNT_START_DISPEL;
-int AE_VORTIGAUNT_ACCEL_DISPEL;
-int AE_VORTIGAUNT_DISPEL;
-int AE_VORTIGAUNT_START_HEAL_GLOW;
+// defined in npc_alien_slave.cpp
+extern int AE_VORTIGAUNT_CLAW_LEFT;
+extern int AE_VORTIGAUNT_CLAW_RIGHT;
+extern int AE_VORTIGAUNT_ZAP_POWERUP;
+extern int AE_VORTIGAUNT_ZAP_SHOOT;
+extern int AE_VORTIGAUNT_ZAP_DONE;
+extern int AE_VORTIGAUNT_SWING_SOUND;
+extern int AE_VORTIGAUNT_SHOOT_SOUNDSTART;
+extern int AE_VORTIGAUNT_START_DISPEL;
+extern int AE_VORTIGAUNT_ACCEL_DISPEL;
+extern int AE_VORTIGAUNT_DISPEL;
+extern int ACT_VORTIGAUNT_DISPEL;
 
-Activity ACT_VORTIGAUNT_DISPEL;
-Activity ACT_VORTIGAUNT_CALL_FOR_HELP;
-Activity ACT_VORTIGAUNT_CHATTER;
-Activity ACT_IDLE_TO_SCARED;
-Activity ACT_SCARED_IDLE;
-Activity ACT_SCARED_IDLE_LOOPED;
-Activity ACT_SCARED_TO_IDLE;
-Activity ACT_VORT_DODGE_LEFT;
-Activity ACT_VORT_DODGE_RIGHT;
-Activity ACT_VORT_DODGE_LEFT_GESTURE;
-Activity ACT_VORT_DODGE_RIGHT_GESTURE;
-Activity ACT_TELEPORT_LAND;
+// defined in npc_xort.cpp
+extern int AE_VORTIGAUNT_START_HEAL_GLOW;
+extern int ACT_VORTIGAUNT_CALL_FOR_HELP;
+extern int ACT_VORTIGAUNT_CHATTER;
+extern int ACT_IDLE_TO_SCARED;
+extern int ACT_SCARED_IDLE;
+extern int ACT_SCARED_IDLE_LOOPED;
+extern int ACT_SCARED_TO_IDLE;
+extern int ACT_VORT_DODGE_LEFT;
+extern int ACT_VORT_DODGE_RIGHT;
+extern int ACT_TELEPORT_LAND;
+
+int ACT_VORT_DODGE_LEFT_GESTURE;
+int ACT_VORT_DODGE_RIGHT_GESTURE;
 
 //=============================================================================
 // CNPC_XortEB
@@ -172,7 +175,6 @@ public:
 	DECLARE_DATADESC();
 
 	CNPC_XortEB();
-	~CNPC_XortEB();
 
 	virtual void	Spawn( void );
 	virtual void	Precache( void );
@@ -351,7 +353,7 @@ private:
 	float					m_fDamageCallRadius;
 	float					m_flUnknown133c;
 	bool					m_bUnknown1340;
-	bool					m_bUnknown1341;
+	bool					m_bDeathCallDone;
 	int						m_nAlertCallEveryone;
 	float					m_fAlertCallRadius;
 	float					m_flUnknown134c;
@@ -456,7 +458,7 @@ CNPC_XortEB::CNPC_XortEB()
 	m_fDamageCallRadius = -1.0f;
 	m_flUnknown133c = 0;
 	m_bUnknown1340 = false;
-	m_bUnknown1341 = false;
+	m_bDeathCallDone = false;
 	m_nAlertCallEveryone = -1;
 	m_fAlertCallRadius = -1.0f;
 	m_flUnknown134c = 0;
@@ -491,10 +493,6 @@ CNPC_XortEB::CNPC_XortEB()
 	m_bCanFindHealingNodes = false;
 	m_bCanFindFearNodes = false;
 	m_fNoInterruptTimer = -1.0f;
-}
-
-CNPC_XortEB::~CNPC_XortEB()
-{
 }
 
 void CNPC_XortEB::InputDisableHealing( inputdata_t &inputdata )
@@ -685,7 +683,7 @@ int CNPC_XortEB::RangeAttack1Conditions( float flDot, float flDist )
 	if ( flDist > InnateRange1MaxRange() )
 		return COND_TOO_FAR_TO_ATTACK;
 
-	if ( flDot < 0.70710677f )
+	if ( flDot < 0.707106781187 )
 		return COND_NOT_FACING_ATTACK;
 
 	return COND_CAN_RANGE_ATTACK1;
@@ -740,13 +738,14 @@ void CNPC_XortEB::RunTask( const Task_t *pTask )
 
 bool CNPC_XortEB::ShouldPlayIdleSound( void )
 {
-	if ( !HasSpawnFlags( SF_NPC_GAG ) && gpGlobals->curtime >= m_flNextIdleSoundTime )
-	{
-		m_flNextIdleSoundTime = gpGlobals->curtime + RandomFloat( 3.0f, 6.0f );
-		return ( random->RandomInt( 0, 2 ) == 0 );
-	}
+	if ( HasSpawnFlags( SF_NPC_GAG ) )
+		return false;
 
-	return false;
+	if ( gpGlobals->curtime < m_flNextIdleSoundTime )
+		return false;
+
+	m_flNextIdleSoundTime = gpGlobals->curtime + RandomFloat( 3.0f, 6.0f );
+	return ( random->RandomInt( 0, 2 ) == 0 );
 }
 
 void CNPC_XortEB::TraceAttack( const CTakeDamageInfo &inputInfo, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator )
@@ -860,7 +859,7 @@ void CNPC_XortEB::InputInduceAfraidFromControllers( inputdata_t &inputdata )
 
 void CNPC_XortEB::AddFearPoints( int nPoints )
 {
-	if ( FStrEq( GetEntityName().ToCStr(), "v03" ) )
+	if ( !strcmp( GetEntityName().ToCStr(), "v03" ) )
 	{
 		Msg( "Xort(%s) Fear Points Changed by %d (%d)->(%d)\n", GetEntityName().ToCStr(), nPoints, m_nFearPoints, m_nFearPoints + nPoints );
 	}
@@ -993,7 +992,7 @@ bool CNPC_XortEB::TestAndSelectSideStepRandomly( void )
 bool CNPC_XortEB::TestSideStepDodge( Vector vecStart, Vector vecEnd )
 {
 	AIMoveTrace_t moveTrace;
-	GetMoveProbe()->MoveLimit( NAV_GROUND, vecStart, vecEnd, MASK_NPCSOLID, GetEnemy(), &moveTrace );
+	GetMoveProbe()->MoveLimit( NAV_GROUND, vecStart, vecEnd, MASK_NPCSOLID_BRUSHONLY, GetEnemy(), &moveTrace );
 	return !IsMoveBlocked( moveTrace );
 }
 
@@ -1048,8 +1047,8 @@ void CNPC_XortEB::DispelAttack( void )
 CNPC_XortEB::CBreakGlassFilter::CBreakGlassFilter( Ray_t &ray, CBaseEntity *pOwner, bool bDamageGlass )
 {
 	m_bDamageGlass = bDamageGlass;
-	m_hOwner = pOwner;
 	m_pRay = &ray;
+	m_hOwner = pOwner;
 }
 
 CAI_Hint *CNPC_XortEB::FindHealNode( float flRadius )
@@ -1134,11 +1133,23 @@ void CNPC_XortEB::CallForHelp( CBaseEntity *pAttacker, bool bDamage, bool bEvery
 
 int CNPC_XortEB::OnTakeDamage_Dying( const CTakeDamageInfo &info )
 {
+	if ( !m_bDeathCallDone )
+	{
+		IamInDangerCall( info.GetAttacker(), true, m_nDamageCall_IgnoreRadius > 0, m_fDamageCallRadius );
+		m_bDeathCallDone = true;
+	}
+
 	return BaseClass::OnTakeDamage_Dying( info );
 }
 
 int CNPC_XortEB::OnTakeDamage_Dead( const CTakeDamageInfo &info )
 {
+	if ( !m_bDeathCallDone )
+	{
+		IamInDangerCall( info.GetAttacker(), true, m_nDamageCall_IgnoreRadius > 0, m_fDamageCallRadius );
+		m_bDeathCallDone = true;
+	}
+
 	return BaseClass::OnTakeDamage_Dead( info );
 }
 
@@ -1160,6 +1171,7 @@ bool CNPC_XortEB::CreateBehaviors( void )
 void CNPC_XortEB::OnRestore( void )
 {
 	BaseClass::OnRestore();
+	SetUpDodges();
 }
 
 int CNPC_XortEB::OnTakeDamage_Alive( const CTakeDamageInfo &info )
@@ -1169,6 +1181,11 @@ int CNPC_XortEB::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 
 void CNPC_XortEB::Event_Killed( const CTakeDamageInfo &info )
 {
+	EntityMessageBegin( this, true );
+		WRITE_BYTE( 3 );
+		WRITE_LONG( entindex() );
+	MessageEnd();
+
 	BaseClass::Event_Killed( info );
 }
 
@@ -1204,6 +1221,8 @@ int CNPC_XortEB::SelectSchedule( void )
 
 void CNPC_XortEB::OnScheduleChange( void )
 {
+	StopLoopingSounds();
+
 	BaseClass::OnScheduleChange();
 }
 
@@ -1214,16 +1233,25 @@ int CNPC_XortEB::SelectFailSchedule( int failedSchedule, int failedTask, AI_Task
 
 bool CNPC_XortEB::IsInterruptable( void )
 {
+	if ( IsCurSchedule( SCHED_XORTEB_RANGE_ATTACK ) )
+		return false;
+
 	return BaseClass::IsInterruptable();
 }
 
 bool CNPC_XortEB::CanFlinch( void )
 {
+	if ( IsCurSchedule( SCHED_XORTEB_RANGE_ATTACK ) || IsCurSchedule( SCHED_MELEE_ATTACK1 ) || IsCurSchedule( SCHED_MELEE_ATTACK2 ) )
+		return false;
+
 	return BaseClass::CanFlinch();
 }
 
 bool CNPC_XortEB::FValidateHintType( CAI_Hint *pHint )
 {
+	if ( pHint->HintType() == HINT_XORT_FEAR_NODE || pHint->HintType() == HINT_XORT_HEAL_NODE )
+		return true;
+
 	return BaseClass::FValidateHintType( pHint );
 }
 
