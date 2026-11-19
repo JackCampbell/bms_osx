@@ -413,7 +413,8 @@ private:
 	void	SetupRendererCaps();
 	void	SetupDeferredLighting();
 	void	SetupShadowAtlas();
-	void	InitGBufferRenderTargets( IMaterialSystem *pMaterialSystem );
+	void	InitCustomRenderTargets( IMaterialSystem *pMaterialSystem );
+	void	ShutdownCustomRenderTargets();
 
 	// Shadow atlas: render targets and the free slot lists of each slot size
 	bool	InitShadowRenderTargets( IMaterialSystem *pMaterialSystem );
@@ -522,13 +523,15 @@ private:
 	float		m_flShadowRadiusHigh;			// 0xd8bc0
 	bool		m_bUnknownd8bc4;
 	IMesh		*m_pLightMesh0;					// 0xd8bc8
-	int			m_nLightMesh0Data[4];
-	byte		m_Unknownd8bdc[0x10];
+	IMaterial	*m_pPointLightMaterials[4];		// 0xd8bcc __GBLightPoint<n>: [shadowed | textured << 1]
+	IMaterial	*m_pPointLightInsideMaterials[4];	// 0xd8bdc __GBLightPointInside<n>
 	IMesh		*m_pLightMesh1;					// 0xd8bec
-	int			m_nLightMesh1Data[4];
-	byte		m_Unknownd8c00[0x18];
+	IMaterial	*m_pSpotLightMaterials[4];		// 0xd8bf0 __GBLightSpot<n>
+	IMaterial	*m_pSpotLightInsideMaterials[4];	// 0xd8c00 __GBLightSpotInside<n>
+	IMaterial	*m_pDebugModeMaterial;			// 0xd8c10 __GBLightDebugModeMat
+	IMaterial	*m_pFlashlightMaterial;			// 0xd8c14 __GBLightSpot_FlashLight[_Shadowed]
 	IMesh		*m_pLightMesh2;					// 0xd8c18
-	int			m_nUnknownd8c1c;
+	IMaterial	*m_pDepthCopyMaterial;			// 0xd8c1c __depthCopy0
 	KeyValues	*m_pLightPresets;				// 0xd8c20
 	byte		m_Unknownd8c24[0x48];
 
