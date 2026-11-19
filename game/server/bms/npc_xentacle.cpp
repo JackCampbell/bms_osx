@@ -57,14 +57,16 @@ public:
 
 	virtual float	GetZFromLevel( int iLevel ) const;
 
+	virtual bool	ShouldAttractAutoAim( CBaseEntity *pAimingEnt ) { return false; }
+
 	void			InputBecomeAwareOf( inputdata_t &inputdata );
 	void			InputStopBeingAwareOf( inputdata_t &inputdata );
 	void			InputScriptedAttack( inputdata_t &inputdata );
 
-	Vector			CaclulateIdealPositionForTarget( const Vector &vecTarget, int iLevel );
+	void			CaclulateIdealPositionForTarget( const Vector &vecTarget, int iLevel );
 	void			UpdateIdealPosition( void );
 	bool			IsInIdealPosition( void ) const;
-	bool			EvaluateNoisePosition( const Vector &vecNoise ) const;
+	Vector			EvaluateNoisePosition( const Vector &vecNoise ) const;
 
 private:
 	enum
@@ -78,8 +80,8 @@ private:
 
 	enum
 	{
-		TASK_XENTACLE_EVALUATE_NOISE_POSITION = NEXT_TASK,
-		TASK_XENTACLE_SELECT_RANDOM_TARGET,
+		TASK_XENTACLE_SELECT_RANDOM_TARGET = NEXT_TASK,
+		TASK_XENTACLE_EVALUATE_NOISE_POSITION,
 		TASK_XENTACLE_FACE_TARGET,
 		TASK_XENTACLE_STRIKE_TARGET,
 		TASK_XENTACLE_TAP_TARGET,
@@ -103,34 +105,6 @@ private:
 };
 
 LINK_ENTITY_TO_CLASS( npc_xentacle, CNPC_Xentacle );
-
-BEGIN_DATADESC( CNPC_Xentacle )
-	DEFINE_UTLVECTOR( m_potentialPreyList, FIELD_EHANDLE ),
-	DEFINE_FIELD( m_flNextBoredTime, FIELD_TIME ),
-	DEFINE_FIELD( m_flNextDamageCheckTime, FIELD_TIME ),
-	DEFINE_FIELD( m_vecIdealPosition, FIELD_VECTOR ),
-	DEFINE_FIELD( m_vecInitialOrigin, FIELD_VECTOR ),
-	DEFINE_INPUTFUNC( FIELD_STRING, "BecomeAwareOf", InputBecomeAwareOf ),
-	DEFINE_INPUTFUNC( FIELD_STRING, "StopBeingAwareOf", InputStopBeingAwareOf ),
-	DEFINE_INPUTFUNC( FIELD_STRING, "ScriptedAttack", InputScriptedAttack ),
-	DEFINE_KEYFIELD( m_iszTargetNames[0], FIELD_STRING, "target01" ),
-	DEFINE_KEYFIELD( m_iszTargetNames[1], FIELD_STRING, "target02" ),
-	DEFINE_KEYFIELD( m_iszTargetNames[2], FIELD_STRING, "target03" ),
-	DEFINE_KEYFIELD( m_iszTargetNames[3], FIELD_STRING, "target04" ),
-	DEFINE_KEYFIELD( m_iszTargetNames[4], FIELD_STRING, "target05" ),
-	DEFINE_KEYFIELD( m_iszTargetNames[5], FIELD_STRING, "target06" ),
-	DEFINE_KEYFIELD( m_iszTargetNames[6], FIELD_STRING, "target07" ),
-	DEFINE_KEYFIELD( m_iszTargetNames[7], FIELD_STRING, "target08" ),
-	DEFINE_KEYFIELD( m_iszTargetNames[8], FIELD_STRING, "target09" ),
-	DEFINE_KEYFIELD( m_iszTargetNames[9], FIELD_STRING, "target10" ),
-	DEFINE_KEYFIELD( m_iszTargetNames[10], FIELD_STRING, "target11" ),
-	DEFINE_KEYFIELD( m_iszTargetNames[11], FIELD_STRING, "target12" ),
-	DEFINE_KEYFIELD( m_iszTargetNames[12], FIELD_STRING, "target13" ),
-	DEFINE_KEYFIELD( m_iszTargetNames[13], FIELD_STRING, "target14" ),
-	DEFINE_KEYFIELD( m_iszTargetNames[14], FIELD_STRING, "target15" ),
-	DEFINE_KEYFIELD( m_iszTargetNames[15], FIELD_STRING, "target16" ),
-	DEFINE_UTLVECTOR( m_targetsList, FIELD_EHANDLE ),
-END_DATADESC()
 
 float CNPC_Xentacle::GetZFromLevel( int iLevel ) const
 {
@@ -244,27 +218,138 @@ int CNPC_Xentacle::OnTakeDamage( const CTakeDamageInfo &info )
 	return BaseClass::OnTakeDamage( newInfo );
 }
 
+static inline bool IsXentaclePositionValid( const Vector &vecPos )
+{
+	bool bValid = vecPos.IsValid();
+	return ( vecPos != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) && bValid );
+}
+
 void CNPC_Xentacle::HandleAnimEvent( animevent_t *pEvent )
 {
-	BaseClass::HandleAnimEvent( pEvent );
+	int nEvent = pEvent->Event();
+	if ( nEvent == AE_TENTACLE_STRIKE || nEvent == AE_TENTACLE_TAP )
+	{
+		Vector vecTip;
+		if ( GetAttachment( "Tip", vecTip ) )
+		{
+			float flRadius, flDamage;
+			if ( nEvent == AE_TENTACLE_TAP )
+			{
+				flDamage = 50.0f;
+				flRadius = 128.0f;
+			}
+			else
+			{
+				flDamage = 100.0f;
+				flRadius = 192.0f;
+			}
+
+			CTraceFilterWorldAndPropsOnly filter;
+			trace_t tr;
+			UTIL_TraceLine( vecTip + Vector( 0, 0, 32 ), vecTip - Vector( 0, 0, 64 ), MASK_SOLID_BRUSHONLY, &filter, &tr );
+
+			if ( tr.fraction < 1.0f )
+			{
+				UTIL_ImpactTrace( &tr, 1337.0f, DMG_CRUSH | DMG_SLASH | DMG_BLAST | DMG_ALWAYSGIB );
+				UTIL_ScreenShake( tr.endpos, 5.0f, 4.0f, 1.0f, 256.0f, SHAKE_START );
+
+				CTakeDamageInfo info( this, this, flDamage, DMG_CRUSH | DMG_SLASH | DMG_BLAST | DMG_ALWAYSGIB );
+				RadiusDamage( info, tr.endpos, flRadius, CLASS_NONE, this );
+
+				CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_DANGER | SOUND_CONTEXT_EXPLOSION, tr.endpos, 768, 0.25f, this );
+			}
+		}
+	}
+	else
+	{
+		BaseClass::HandleAnimEvent( pEvent );
+	}
 }
 
 void CNPC_Xentacle::InputStopBeingAwareOf( inputdata_t &inputdata )
 {
+	const char *pszName = inputdata.value.String();
+	CBaseEntity *pEntity = gEntList.FindEntityByName( NULL, pszName, this, inputdata.pActivator, inputdata.pCaller );
+	if ( pEntity )
+	{
+		m_potentialPreyList.FindAndRemove( pEntity );
+	}
 }
 
-Vector CNPC_Xentacle::CaclulateIdealPositionForTarget( const Vector &vecTarget, int iLevel )
+void CNPC_Xentacle::CaclulateIdealPositionForTarget( const Vector &vecTarget, int iLevel )
 {
-	return vecTarget;
+	Vector vecDir = GetAbsOrigin() - vecTarget;
+	vecDir.z = 0.0f;
+	vecDir.NormalizeInPlace();
+
+	m_vecIdealPosition = vecTarget + vecDir * 320.0f;
+	m_vecIdealPosition.z = vecTarget.z - GetZFromLevel( iLevel );
 }
 
 void CNPC_Xentacle::UpdateIdealPosition( void )
 {
+	if ( IsInIdealPosition() )
+	{
+		SetAbsVelocity( vec3_origin );
+		return;
+	}
+
+	Vector vecDelta = m_vecIdealPosition - GetAbsOrigin();
+	float flSpeed = MAX( vecDelta.Length() * 4.0f, 16.0f );
+	VectorNormalize( vecDelta );
+	SetAbsVelocity( vecDelta * flSpeed );
 }
 
 void CNPC_Xentacle::RunTask( const Task_t *pTask )
 {
-	BaseClass::RunTask( pTask );
+	switch ( pTask->iTask )
+	{
+	case TASK_XENTACLE_STRIKE_TARGET:
+	case TASK_XENTACLE_TAP_TARGET:
+		if ( IsActivityFinished() )
+		{
+			m_flNextBoredTime = gpGlobals->curtime + RandomFloat( 5.0f, 15.0f );
+			TaskComplete();
+		}
+		break;
+
+	case TASK_XENTACLE_FACE_TARGET:
+	case TASK_XENTACLE_HIDE:
+	case TASK_XENTACLE_SHOW:
+		{
+			float flYawDiff = AngleDiff( GetLocalAngles().y, GetMotor()->GetIdealYaw() );
+			UpdateIdealPosition();
+			float flYawScale = fabs( flYawDiff ) / 240.0f + 0.25f;
+			GetMotor()->SetYawSpeed( flYawScale * 33.75f );
+			GetMotor()->UpdateYaw();
+
+			if ( IsActivityFinished() && FacingIdeal() && IsInIdealPosition() )
+			{
+				TaskComplete();
+			}
+		}
+		break;
+
+	case TASK_TENTACLE_IDLE:
+		if ( gpGlobals->curtime > m_flNextSong )
+		{
+			if ( !HasSpawnFlags( SF_NPC_GAG ) )
+			{
+				EmitSound( XENTACLE_SING_SOUND );
+			}
+			m_flNextSong = gpGlobals->curtime + RandomFloat( 5.0f, 10.0f );
+		}
+
+		if ( IsActivityFinished() )
+		{
+			TaskComplete();
+		}
+		break;
+
+	default:
+		BaseClass::RunTask( pTask );
+		break;
+	}
 }
 
 bool CNPC_Xentacle::IsInIdealPosition( void ) const
@@ -272,27 +357,244 @@ bool CNPC_Xentacle::IsInIdealPosition( void ) const
 	return ( m_vecIdealPosition - GetAbsOrigin() ).LengthSqr() < 16.0f;
 }
 
-bool CNPC_Xentacle::EvaluateNoisePosition( const Vector &vecNoise ) const
+Vector CNPC_Xentacle::EvaluateNoisePosition( const Vector &vecNoise ) const
 {
-	return false;
+	Vector vecResult( VEC_T_NAN, VEC_T_NAN, VEC_T_NAN );
+
+	if ( IsXentaclePositionValid( vecNoise ) )
+	{
+		CTraceFilterWorldAndPropsOnly filter;
+
+		Vector vecStart = vecNoise;
+		Vector vecDelta = vecNoise - m_vecInitialOrigin;
+		vecDelta.z = 0.0f;
+		float flDist = vecDelta.Length();
+
+		if ( flDist < 240.0f )
+		{
+			Vector vecDir = vecDelta.Normalized();
+			vecStart.x = m_vecInitialOrigin.x + vecDir.x * 240.0f;
+			vecStart.y = m_vecInitialOrigin.y + vecDir.y * 240.0f;
+		}
+
+		if ( flDist > 400.0f )
+		{
+			Vector vecDir = vecDelta.Normalized();
+			vecStart.x = m_vecInitialOrigin.x + vecDir.x * 400.0f;
+			vecStart.y = m_vecInitialOrigin.y + vecDir.y * 400.0f;
+		}
+
+		trace_t tr;
+		UTIL_TraceLine( vecStart, vecStart - Vector( 0, 0, 128 ), MASK_SOLID_BRUSHONLY, &filter, &tr );
+
+		if ( tr.fraction < 1.0f )
+		{
+			vecResult = tr.endpos;
+
+			if ( vecResult.z - m_vecInitialOrigin.z < 0.0f )
+			{
+				vecResult.Invalidate();
+			}
+
+			if ( vecResult.z - m_vecInitialOrigin.z > 600.0f )
+			{
+				vecResult.Invalidate();
+			}
+		}
+	}
+
+	return vecResult;
 }
 
 void CNPC_Xentacle::InputScriptedAttack( inputdata_t &inputdata )
 {
+	const char *pszName = inputdata.value.String();
+	CBaseEntity *pTarget = gEntList.FindEntityByName( NULL, pszName, this, inputdata.pActivator, inputdata.pCaller );
+	if ( pTarget )
+	{
+		Vector vecPosition = EvaluateNoisePosition( pTarget->GetAbsOrigin() );
+		if ( IsXentaclePositionValid( vecPosition ) )
+		{
+			m_vSavePosition = vecPosition;
+			SetCondition( COND_WANT_SCRIPTED_ATTACK );
+		}
+	}
 }
 
 void CNPC_Xentacle::StartTask( const Task_t *pTask )
 {
-	BaseClass::StartTask( pTask );
+	switch ( pTask->iTask )
+	{
+	case TASK_XENTACLE_FACE_TARGET:
+	case TASK_XENTACLE_STRIKE_TARGET:
+	case TASK_XENTACLE_TAP_TARGET:
+		{
+			if ( IsXentaclePositionValid( m_vSavePosition ) )
+			{
+				int iLevel = GetLevelFromDeltaZ( m_vSavePosition.z - m_vecInitialOrigin.z );
+				const char *pszType = ( pTask->iTask == TASK_XENTACLE_STRIKE_TARGET ) ? "STRIKE" : ( ( pTask->iTask == TASK_XENTACLE_TAP_TARGET ) ? "TAP" : "STATIC" );
+
+				Activity activity = (Activity)GetOrCreateActivityID( UTIL_VarArgs( "ACT_TENTACLE_%s%i", pszType, iLevel ) );
+				if ( activity == ACT_INVALID )
+				{
+					TaskFail( FAIL_BAD_ACTIVITY );
+					return;
+				}
+
+				ResetActivity();
+				SetIdealActivity( activity );
+
+				if ( pTask->iTask == TASK_XENTACLE_FACE_TARGET )
+				{
+					CaclulateIdealPositionForTarget( m_vSavePosition, iLevel );
+					GetMotor()->SetIdealYaw( UTIL_VecToYaw( m_vSavePosition - GetAbsOrigin() ) );
+
+					if ( !HasSpawnFlags( SF_NPC_GAG ) )
+					{
+						EmitSound( XENTACLE_ALERT_SOUND );
+					}
+				}
+
+				m_iLevel = iLevel;
+			}
+			else
+			{
+				TaskFail( FAIL_BAD_POSITION );
+			}
+		}
+		break;
+
+	case TASK_XENTACLE_EVALUATE_NOISE_POSITION:
+		{
+			m_vSavePosition.Invalidate();
+
+			CSound *pSound = GetBestSound();
+			if ( pSound )
+			{
+				if ( pSound->SoundType() & ( SOUND_COMBAT | SOUND_PLAYER ) )
+				{
+					m_vSavePosition = EvaluateNoisePosition( pSound->GetSoundReactOrigin() );
+				}
+				else
+				{
+					Vector vecClosest;
+					vecClosest.Invalidate();
+					float flClosest = FLT_MAX;
+
+					for ( int i = 0; i < m_targetsList.Count(); i++ )
+					{
+						CBaseEntity *pTarget = m_targetsList[i];
+						if ( !pTarget )
+							continue;
+
+						Vector vecTarget = pTarget->GetAbsOrigin();
+						float flDist = ( pSound->GetSoundReactOrigin() - vecTarget ).Length();
+						if ( flDist < flClosest )
+						{
+							flClosest = flDist;
+							vecClosest = vecTarget;
+						}
+					}
+
+					m_vSavePosition = EvaluateNoisePosition( vecClosest );
+				}
+
+				if ( IsXentaclePositionValid( m_vSavePosition ) )
+				{
+					TaskComplete();
+					return;
+				}
+			}
+
+			TaskFail( FAIL_BAD_POSITION );
+		}
+		break;
+
+	case TASK_XENTACLE_HIDE:
+	case TASK_XENTACLE_SHOW:
+		{
+			Activity activity = (Activity)GetOrCreateActivityID( UTIL_VarArgs( "ACT_TENTACLE_%s", ( pTask->iTask == TASK_XENTACLE_HIDE ) ? "DIE" : "RESSURECT" ) );
+			if ( activity == ACT_INVALID )
+			{
+				TaskFail( FAIL_BAD_ACTIVITY );
+				return;
+			}
+
+			ResetActivity();
+			SetIdealActivity( activity );
+
+			m_iLevel = 3;
+			m_vecIdealPosition = m_vecInitialOrigin;
+		}
+		break;
+
+	case TASK_XENTACLE_SELECT_RANDOM_TARGET:
+		{
+			m_vSavePosition.Invalidate();
+
+			if ( m_targetsList.Count() )
+			{
+				CBaseEntity *pTarget = m_targetsList[ RandomInt( 0, m_targetsList.Count() - 1 ) ];
+				if ( pTarget )
+				{
+					m_vSavePosition = EvaluateNoisePosition( pTarget->GetAbsOrigin() );
+					if ( IsXentaclePositionValid( m_vSavePosition ) )
+					{
+						TaskComplete();
+						return;
+					}
+				}
+			}
+
+			TaskFail( FAIL_BAD_POSITION );
+		}
+		break;
+
+	default:
+		BaseClass::StartTask( pTask );
+		break;
+	}
 }
+
+BEGIN_DATADESC( CNPC_Xentacle )
+	DEFINE_UTLVECTOR( m_potentialPreyList, FIELD_EHANDLE ),
+	DEFINE_FIELD( m_flNextBoredTime, FIELD_TIME ),
+	DEFINE_FIELD( m_flNextDamageCheckTime, FIELD_TIME ),
+	DEFINE_FIELD( m_vecIdealPosition, FIELD_VECTOR ),
+	DEFINE_FIELD( m_vecInitialOrigin, FIELD_VECTOR ),
+	DEFINE_INPUTFUNC( FIELD_STRING, "BecomeAwareOf", InputBecomeAwareOf ),
+	DEFINE_INPUTFUNC( FIELD_STRING, "StopBeingAwareOf", InputStopBeingAwareOf ),
+	DEFINE_INPUTFUNC( FIELD_STRING, "ScriptedAttack", InputScriptedAttack ),
+	DEFINE_KEYFIELD( m_iszTargetNames[0], FIELD_STRING, "target01" ),
+	DEFINE_KEYFIELD( m_iszTargetNames[1], FIELD_STRING, "target02" ),
+	DEFINE_KEYFIELD( m_iszTargetNames[2], FIELD_STRING, "target03" ),
+	DEFINE_KEYFIELD( m_iszTargetNames[3], FIELD_STRING, "target04" ),
+	DEFINE_KEYFIELD( m_iszTargetNames[4], FIELD_STRING, "target05" ),
+	DEFINE_KEYFIELD( m_iszTargetNames[5], FIELD_STRING, "target06" ),
+	DEFINE_KEYFIELD( m_iszTargetNames[6], FIELD_STRING, "target07" ),
+	DEFINE_KEYFIELD( m_iszTargetNames[7], FIELD_STRING, "target08" ),
+	DEFINE_KEYFIELD( m_iszTargetNames[8], FIELD_STRING, "target09" ),
+	DEFINE_KEYFIELD( m_iszTargetNames[9], FIELD_STRING, "target10" ),
+	DEFINE_KEYFIELD( m_iszTargetNames[10], FIELD_STRING, "target11" ),
+	DEFINE_KEYFIELD( m_iszTargetNames[11], FIELD_STRING, "target12" ),
+	DEFINE_KEYFIELD( m_iszTargetNames[12], FIELD_STRING, "target13" ),
+	DEFINE_KEYFIELD( m_iszTargetNames[13], FIELD_STRING, "target14" ),
+	DEFINE_KEYFIELD( m_iszTargetNames[14], FIELD_STRING, "target15" ),
+	DEFINE_KEYFIELD( m_iszTargetNames[15], FIELD_STRING, "target16" ),
+	DEFINE_UTLVECTOR( m_targetsList, FIELD_EHANDLE ),
+END_DATADESC()
 
 void CNPC_Xentacle::InputBecomeAwareOf( inputdata_t &inputdata )
 {
-}
+	const char *pszName = inputdata.value.String();
+	CBaseEntity *pEntity = gEntList.FindEntityByName( NULL, pszName, this, inputdata.pActivator, inputdata.pCaller );
+	if ( !pEntity )
+		return;
 
-void CNPC_Xentacle::Activate( void )
-{
-	BaseClass::Activate();
+	if ( m_potentialPreyList.Find( pEntity ) == -1 )
+	{
+		m_potentialPreyList.AddToTail( pEntity );
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -387,3 +689,20 @@ AI_BEGIN_CUSTOM_NPC( npc_xentacle, CNPC_Xentacle )
 	)
 
 AI_END_CUSTOM_NPC()
+
+void CNPC_Xentacle::Activate( void )
+{
+	BaseClass::Activate();
+
+	for ( int i = 0; i < XENTACLE_NUM_TARGETS; i++ )
+	{
+		if ( m_iszTargetNames[i] == NULL_STRING )
+			continue;
+
+		CBaseEntity *pTarget = NULL;
+		while ( ( pTarget = gEntList.FindEntityByName( pTarget, m_iszTargetNames[i] ) ) != NULL )
+		{
+			m_targetsList.AddToTail( pTarget );
+		}
+	}
+}
