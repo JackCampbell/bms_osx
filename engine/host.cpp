@@ -4431,8 +4431,6 @@ bool Host_Changelevel( bool loadfromsavedgame, const char *mapname, const char *
 #endif
 
 #ifndef SWDS
-	SCR_BeginLoadingPlaque();
-
 	// stop sounds (especially looping!)
 	S_StopAllSounds(true);
 #endif
@@ -4446,6 +4444,10 @@ bool Host_Changelevel( bool loadfromsavedgame, const char *mapname, const char *
 	char szMapFile[MAX_PATH] = { 0 };
 	Q_strncpy( szMapName, mapname, sizeof( szMapName ) );
 	Host_DefaultMapFileName( szMapName, szMapFile, sizeof( szMapFile ) );
+
+#ifndef SWDS
+	SCR_BeginLoadingPlaque( szMapName );
+#endif
 
 	// Ask serverDLL to prepare this load
 	if ( g_iServerGameDLLVersion >= 10 )
@@ -4642,7 +4644,11 @@ bool Host_NewGame( char *mapName, bool loadGame, bool bBackgroundLevel, const ch
 	Q_strncpy( previousMapName, host_map.GetString(), sizeof( previousMapName ) );
 
 #ifndef SWDS
-	SCR_BeginLoadingPlaque();
+	if ( sv.GetMaxClients() > 1 )
+	{
+		EngineVGui()->EnabledProgressBarForNextLoad();
+	}
+	SCR_BeginLoadingPlaque( mapName, bBackgroundLevel );
 #endif
 
 	// The qualified name of the map, excluding path/extension

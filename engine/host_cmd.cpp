@@ -978,7 +978,7 @@ CON_COMMAND( reload, "Reload the most recent saved game (add setpos to jump to c
 	pSaveName = saverestore->FindRecentSave( name, sizeof( name ) );
 
 	// Put up loading plaque
-  	SCR_BeginLoadingPlaque();
+  	SCR_BeginLoadingPlaque( NULL, false, true );
 
 	Host_Disconnect( false );	// stop old game
 

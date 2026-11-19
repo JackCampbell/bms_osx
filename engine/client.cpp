@@ -351,7 +351,7 @@ bool CClientState::SetSignonState ( int state, int count, NET_SignonState *msg )
 				// start progress bar immediately for multiplayer level transitions
 				EngineVGui()->EnabledProgressBarForNextLoad();
 			}
-			SCR_BeginLoadingPlaque();
+			SCR_BeginLoadingPlaque( msg->m_szMapName.Base() );
 			if ( m_nMaxClients > 1 )
 			{
 				EngineVGui()->UpdateProgressBar(PROGRESS_CHANGELEVEL);

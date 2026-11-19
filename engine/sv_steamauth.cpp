@@ -1083,7 +1083,7 @@ bool CSteam3Server::IsMasterServerUpdaterSharingGameSocket()
 //-----------------------------------------------------------------------------
 // Purpose: Select Steam gameserver account to login to
 //-----------------------------------------------------------------------------
-void sv_setsteamaccount_f( const CCommand &args )
+static void sv_setsteamaccount_f( const CCommand &args )
 {
 	if ( Steam3Server().SteamGameServer() && Steam3Server().SteamGameServer()->BLoggedOn() )
 	{

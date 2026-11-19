@@ -68,6 +68,8 @@ typedef void *HDC;
 //-----------------------------------------------------------------------------
 
 void CL_GetBackgroundLevelName(char *pszBackgroundName, int bufSize, bool bMapName);
+float GetScreenAspect();
+bool StartupScreen_Draw( int nWidth, int nHeight );
 void ClientDLL_HudVidInit( void );
 
 ConVar cl_savescreenshotstosteam( "cl_savescreenshotstosteam", "0", FCVAR_HIDDEN, "Saves screenshots to the Steam's screenshot library" );
@@ -838,6 +840,14 @@ void CVideoMode_Common::DrawStartupGraphic()
     if ( IsX360() )
         return;
 
+	if ( StartupScreen_Draw( GetModeStereoWidth(), GetModeStereoHeight() ) )
+	{
+#ifdef DX_TO_GL_ABSTRACTION
+		g_pMaterialSystem->DoStartupShaderPreloading();
+#endif
+		return;
+	}
+
 	char debugstartup = CommandLine()->FindParm("-debugstartupscreen");
 
     SetupStartupGraphic();
@@ -882,6 +892,24 @@ void CVideoMode_Common::DrawStartupGraphic()
     int lw = m_pLoadingTexture->Width();
     int lh = m_pLoadingTexture->Height();
 
+	float flTexWide, flTexTall;
+	float flAspectRatio = GetScreenAspect();
+	if ( flAspectRatio > 1.7f && flAspectRatio < 1.8f )
+	{
+		flTexWide = 1920.0f;
+		flTexTall = 1080.0f;
+	}
+	else if ( flAspectRatio != 1.6f )
+	{
+		flTexWide = 1600.0f;
+		flTexTall = 1200.0f;
+	}
+	else
+	{
+		flTexWide = 1920.0f;
+		flTexTall = 1200.0f;
+	}
+
 	if (debugstartup)
 	{
 		for ( int repeat = 0; repeat<100000; repeat++)
@@ -904,7 +932,7 @@ void CVideoMode_Common::DrawStartupGraphic()
 				// stop sliding about
 				slide = 0;
 				
-				DrawScreenSpaceRectangle( pMaterial, 0, 0+slide, w, h-50, 0, 0, tw-1, th-1, tw, th, NULL,1,1,depth );
+				DrawScreenSpaceRectangle( pMaterial, 0, 0+slide, w, h-50, 0, 0, flTexWide-1, flTexTall-1, tw, th, NULL,1,1,depth );
 				DrawScreenSpaceRectangle( pLoadingMaterial, w-lw, h-lh+slide/2, lw, lh, 0, 0, lw-1, lh-1, lw, lh, NULL,1,1,depth-0.1 );
 			}
 
@@ -949,7 +977,7 @@ void CVideoMode_Common::DrawStartupGraphic()
 		{
 			pRenderContext->ClearColor3ub( 0, 0, 0 );
 			pRenderContext->ClearBuffers( true, true, true );
-			DrawScreenSpaceRectangle( pMaterial, 0, 0, w, h, 0, 0, tw-1, th-1, tw, th, NULL,1,1,depth );
+			DrawScreenSpaceRectangle( pMaterial, 0, 0, w, h, 0, 0, flTexWide-1, flTexTall-1, tw, th, NULL,1,1,depth );
 			DrawScreenSpaceRectangle( pLoadingMaterial, w-lw, h-lh, lw, lh, 0, 0, lw-1, lh-1, lw, lh, NULL,1,1,depth );
 			g_pMaterialSystem->SwapBuffers();
 		}
@@ -1659,6 +1687,7 @@ void CVideoMode_Common::TakeSnapshotTGA( const char *pFilename )
 			{
 				AddScreenshotToSteam( szPath, GetModeStereoWidth(), GetModeStereoHeight() );
 			}
+			Msg( "Wrote '%s': (%dx%d) TGA to %s\n", pFilename, GetModeStereoWidth(), GetModeStereoHeight(), szPath );
 		}
     }
 

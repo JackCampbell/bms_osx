@@ -574,15 +574,15 @@ public:
 	virtual bool	IsConnectedToVACSecureServer();
 	virtual void	Unknown152() {}
 	virtual void	DecayLights();
-	virtual bool	Unknown154() { return false; }
+	virtual bool	Unknown154() { return host_state.worldbrush->numleafwaterdata != 0; }
 	virtual bool	IsTransitioningToLoad();
 	virtual void	GetStartupImage( char *pOutBuffer, int nOutBufferSize );
 	virtual void	GetMainMenuBackgroundImage( char *pOutBuffer, int nOutBufferSize );
-	virtual int		Unknown158() { return 0; }
+	virtual int		Unknown158() { return (int)saverestore->GetSaveDir(); }
 	virtual bool	IsSecureServerAllowed();
 	virtual IWorkshop *GetWorkshop() { return g_pWorkshop; }
 	virtual bool	IsWindowedBorderlessMode() { return videomode->NoWindowBorder(); }
-	virtual void	*Unknown162() { return NULL; }
+	virtual const char *GetBaseDirectory() { return com_basedir; }
 
 	virtual float	GetPausedExpireTime( void ) OVERRIDE;
 
@@ -2173,7 +2173,7 @@ void CEngineClient::DecayLights()
 
 bool CEngineClient::IsTransitioningToLoad()
 {
-	return false;
+	return HostState_IsTransitioningToLoad();
 }
 
 void CEngineClient::GetStartupImage( char *pOutBuffer, int nOutBufferSize )

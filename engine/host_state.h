@@ -28,5 +28,7 @@ bool	HostState_IsShuttingDown();
 void	HostState_OnClientConnected();
 void	HostState_OnClientDisconnected();
 void	HostState_SetSpawnPoint(Vector &position, QAngle &angle);
+bool	HostState_IsTransitioningToLoad();
+const char	*HostState_GetNewLevel( void );
 
 #endif // HOST_STATE_H

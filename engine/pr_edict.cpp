@@ -74,7 +74,7 @@ void ED_ClearFreeEdictList()
 	g_FreeEdicts.ClearAll();
 }
 
-static void SpewEdicts()
+void SpewEdicts()
 {
 	CUtlMap< const char*, int > mapEnts;
 	mapEnts.SetLessFunc( StringLessThan );

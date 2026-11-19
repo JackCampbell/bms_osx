@@ -338,6 +338,7 @@ $Project "engine"
 		$File	"Session.cpp" [!$DEDICATED]
 		$File	"sound_shared.cpp"
 		$File	"spatialpartition.cpp"
+		$File	"startupscreen.cpp" [!$DEDICATED]
 		$File	"staticpropmgr.cpp"
 		$File	"$SRCDIR\public\studio.cpp"
 		$File	"sys_dll.cpp"

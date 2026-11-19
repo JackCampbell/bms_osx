@@ -3181,7 +3181,7 @@ static void LoadSaveGame( const char *savename )
 	}
 
 	// Put up loading plaque
-	SCR_BeginLoadingPlaque();
+	SCR_BeginLoadingPlaque( NULL, false, true );
 
 	Host_Disconnect( false );	// stop old game
 

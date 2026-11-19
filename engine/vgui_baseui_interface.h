@@ -88,6 +88,7 @@ public:
 	virtual void ActivateGameUI() = 0;
 	virtual bool HideGameUI() = 0;
 	virtual bool IsGameUIVisible() = 0;
+	virtual bool IsClientGameUI() = 0;
 
 	// console
 	virtual void ShowConsole() = 0;
@@ -98,7 +99,7 @@ public:
 	virtual void HideDebugSystem() = 0;
 
 	// level loading
-	virtual void OnLevelLoadingStarted() = 0;
+	virtual void OnLevelLoadingStarted( const char *levelName, bool bBackgroundLevel, bool bLocalLoad ) = 0;
 	virtual void OnLevelLoadingFinished() = 0;
 	virtual void NotifyOfServerConnect(const char *game, int IP, int connectionPort, int queryPort) = 0;
 	virtual void NotifyOfServerDisconnect() = 0;

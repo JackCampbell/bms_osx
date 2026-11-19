@@ -1081,15 +1081,25 @@ static void AllocateLightingData( worldbrushdata_t *pBrushData, int nSize )
 	pBrushData->unloadedlightmaps = false;
 }
 
-static void DeallocateLightingData( worldbrushdata_t *pBrushData )
+void DeallocateLightingData( worldbrushdata_t *pBrushData )
 {
 	if ( pBrushData && pBrushData->lightdata )
 	{
 		if ( !g_bHunkAllocLightmaps )
 		{
-			free( pBrushData->lightdata );
+			if ( pBrushData->m_pLightingDataStack && pBrushData->m_pLightingDataStack->GetSize() )
+			{
+				// the lighting data was placed in the memory stack
+				pBrushData->m_pLightingDataStack->Term();
+			}
+			else
+			{
+				free( pBrushData->lightdata );
+			}
 		}
+
 		pBrushData->lightdata = NULL;
+		pBrushData->m_nLightingDataSize = 0;
 	}
 }
 
@@ -4047,6 +4057,24 @@ static void Mod_ComputeBrushModelFlags( model_t *mod )
 	}
 }
 
+bool Mod_NeedsLightstyleUpdate( model_t *pModel )
+{
+#ifndef SWDS
+	if ( pModel->brush.nLightstyleCount != 0 )
+	{
+		byte *pLightstyles = g_ModelLoader.GetLightstyles( pModel );
+		int nCount = pModel->brush.nLightstyleCount;
+		int nLastComputed = pModel->brush.nLightstyleLastComputedFrame;
+		for( int i = 0; i < nCount; i++ )
+		{
+			if( d_lightstyleframe[pLightstyles[i]] > nLastComputed )
+				return true;
+		}
+	}
+#endif
+	return false;
+}
+
 
 //-----------------------------------------------------------------------------
 // Recomputes translucency for the model...
@@ -4237,6 +4265,37 @@ void Mod_SetMaterialVarFlag( model_t *pModel, unsigned int uiFlag, bool on )
 			if ( pMaterial )
 			{
 				pMaterial->SetMaterialVarFlag( flag, on );
+			}
+		}
+	}
+}
+
+void Mod_SetMaterialVarsVec4( IMaterialVar **ppVars, unsigned int nCount, float *pValue )
+{
+	for ( unsigned int i = 0; i < nCount; ++i )
+	{
+		ppVars[ i ]->SetVecValue( pValue[0], pValue[1], pValue[2], pValue[3] );
+	}
+}
+
+void Mod_SetMaterialVarVec4( model_t *pModel, const char *pVarName, float *pValue )
+{
+	IMaterial *pMaterials[ 128 ];
+	if ( pModel )
+	{
+		int materialCount = Mod_GetModelMaterials( pModel, ARRAYSIZE( pMaterials ), pMaterials );
+
+		for ( int i = 0; i < materialCount; ++i )
+		{
+			IMaterial *pMaterial = pMaterials[ i ];
+			if ( pMaterial )
+			{
+				bool bFound = false;
+				IMaterialVar *pVar = pMaterial->FindVar( pVarName, &bFound, true );
+				if ( bFound && pVar )
+				{
+					pVar->SetVecValue( pValue[0], pValue[1], pValue[2], pValue[3] );
+				}
 			}
 		}
 	}

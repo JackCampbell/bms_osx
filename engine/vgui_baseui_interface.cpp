@@ -118,6 +118,7 @@ extern CreateInterfaceFn g_AppSystemFactory;
 
 // functions to reference GameUI and GameConsole functions, from GameUI.dll
 IGameUI *staticGameUIFuncs = NULL;
+extern CreateInterfaceFn g_ClientFactory;
 IGameConsole *staticGameConsole = NULL;
 
 // cache some of the state we pass through to matsystemsurface, for visibility
@@ -297,6 +298,11 @@ public:
 	{
 		return m_GameUIFactory;
 	}
+
+	virtual bool IsClientGameUI()
+	{
+		return m_bClientGameUI;
+	}
 	
 	// handlers for game UI (main menu)
 	virtual void ActivateGameUI();
@@ -310,7 +316,7 @@ public:
 	virtual void ClearConsole();
 
 	// level loading
-	virtual void OnLevelLoadingStarted();
+	virtual void OnLevelLoadingStarted( const char *levelName, bool bBackgroundLevel, bool bLocalLoad );
 	virtual void OnLevelLoadingFinished();
 	virtual void NotifyOfServerConnect(const char *game, int IP, int connectionPort, int queryPort);
 	virtual void NotifyOfServerDisconnect();
@@ -435,6 +441,9 @@ private:
 	// game ui hiding control
 	bool					m_bNotAllowedToHideGameUI : 1;
 	bool					m_bNotAllowedToShowGameUI : 1;
+
+	// GameUI011 comes from client.dll unless -oldgameui
+	bool					m_bClientGameUI;
 
 	vgui::IInputInternal *m_pInputInternal;
 
@@ -562,12 +571,23 @@ bool CEngineVGui::SetVGUIDirectories()
 //-----------------------------------------------------------------------------
 void CEngineVGui::Init()
 {
-	COM_TimestampedLog( "Loading gameui.dll" );
+	const char *szDllName;
+	if ( !CommandLine()->FindParm( "-oldgameui" ) )
+	{
+		m_bClientGameUI = true;
+		szDllName = "client";
+		m_GameUIFactory = g_ClientFactory;
+	}
+	else
+	{
+		m_bClientGameUI = false;
 
-	// load the GameUI dll
-	const char *szDllName = "GameUI";
-	m_hStaticGameUIModule = g_pFileSystem->LoadModule(szDllName, "EXECUTABLE_PATH", true); // LoadModule() does a GetLocalCopy() call
-	m_GameUIFactory = Sys_GetFactory(m_hStaticGameUIModule);
+		// load the GameUI dll
+		szDllName = "GameUI";
+		COM_TimestampedLog( "Loading %s.dll", szDllName );
+		m_hStaticGameUIModule = g_pFileSystem->LoadModule(szDllName, "EXECUTABLE_PATH", true); // LoadModule() does a GetLocalCopy() call
+		m_GameUIFactory = Sys_GetFactory(m_hStaticGameUIModule);
+	}
 	if ( !m_GameUIFactory )
 	{
 		Error( "Could not load: %s\n", szDllName );
@@ -1253,7 +1273,7 @@ LoadingProgressDescription_t &GetProgressDescription(int eProgress)
 //-----------------------------------------------------------------------------
 // Purpose: transition handler
 //-----------------------------------------------------------------------------
-void CEngineVGui::OnLevelLoadingStarted()
+void CEngineVGui::OnLevelLoadingStarted( const char *levelName, bool bBackgroundLevel, bool bLocalLoad )
 {
 	if (!staticGameUIFuncs)
 		return;
@@ -1276,7 +1296,7 @@ void CEngineVGui::OnLevelLoadingStarted()
 	}
 
 	// we've starting loading a level/connecting to a server
-	staticGameUIFuncs->OnLevelLoadingStarted( "", sv.IsActive(), m_bShowProgressDialog );
+	staticGameUIFuncs->OnLevelLoadingStarted( levelName, bBackgroundLevel, m_bShowProgressDialog );
 
 	// reset progress bar timers
 	m_flLoadingStartTime = Plat_FloatTime();
@@ -1286,7 +1306,7 @@ void CEngineVGui::OnLevelLoadingStarted()
 	m_ProgressBias = 0;
 
 	// choose which progress bar to use
-	if (NET_IsMultiplayer())
+	if ( !bLocalLoad )
 	{
 		// we're connecting
 		g_pLoadingProgressDescriptions = g_RemoteConnectLoadingProgressDescriptions;

@@ -1,11 +1,12 @@
 #!/bin/bash
 # Working-tree overlay of this lane's open requests in other lanes' paths (none of it is committed
 # here). The numbers in lane-engine-r3.md are measured with it applied.
-# Currently empty: everything requested has landed in bms-headers-r2 (1df7bf14).
+# Open: engine-netmessages-signonstate-mapname.patch (bms-headers-r2; engine/ needs it to compile).
 # usage: overlay.sh        apply
 #        overlay.sh -R     revert
 cd "$(dirname "$0")/../../../.."
+P=devtools/bytematch/bms/requests/engine-netmessages-signonstate-mapname.patch
 if [ "${1:-}" = -R ]; then
-  echo "overlay reverted (empty)"; exit
+  git apply -R "$P" && echo "overlay reverted"; exit
 fi
-echo "overlay applied (empty)"
+git apply "$P" && echo "overlay applied"
