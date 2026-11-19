@@ -13,3 +13,4 @@ cb-npc3-cb-ai-blastrain-nihilanth-counters.patch
 cb-npc2-beam-damagetype.patch
 cb-npc2-cb-ai-motortracks.patch
 cb-npc2-cb-ai-baselandvehicle.patch
+cb-ai-cb-world-botai-unknown96c-accessor.patch
