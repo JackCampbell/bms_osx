@@ -691,14 +691,7 @@ CBlackMesaBaseDetonator::~CBlackMesaBaseDetonator()
 void CBlackMesaBaseDetonator::RemoveNotifier( CBaseEntity *pNotifier )
 {
 	EHANDLE hNotifier = pNotifier;
-	for ( int i = 0; i < m_DetenatorDeathNoticeList.Count(); i++ )
-	{
-		if ( m_DetenatorDeathNoticeList[i] == hNotifier.Get() )
-		{
-			m_DetenatorDeathNoticeList.FastRemove( i );
-			return;
-		}
-	}
+	m_DetenatorDeathNoticeList.FindAndFastRemove( hNotifier );
 }
 
 CBlackMesaBaseDetonator::CBlackMesaBaseDetonator()
@@ -726,13 +719,8 @@ CBlackMesaBaseDetonator::CBlackMesaBaseDetonator()
 void CBlackMesaBaseDetonator::AddNotifier( CBaseEntity *pNotifier )
 {
 	EHANDLE hNotifier = pNotifier;
-	for ( int i = 0; i < m_DetenatorDeathNoticeList.Count(); i++ )
-	{
-		if ( m_DetenatorDeathNoticeList[i] == hNotifier.Get() )
-			return;
-	}
-
-	m_DetenatorDeathNoticeList.AddToTail( pNotifier );
+	if ( !m_DetenatorDeathNoticeList.IsValidIndex( m_DetenatorDeathNoticeList.Find( hNotifier ) ) )
+		m_DetenatorDeathNoticeList.AddToTail( pNotifier );
 }
 
 int CBlackMesaBaseDetonator::ObjectCaps( void )
