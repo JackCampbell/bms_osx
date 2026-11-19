@@ -185,6 +185,7 @@ class NET_SignonState : public CNetMessage
 public:
 	int			m_nSignonState;			// See SIGNONSTATE_ defines
 	int			m_nSpawnCount;			// server spawn count (session number)
+	CUtlVector< char >	m_szMapName;	// not networked
 };
 
 

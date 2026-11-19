@@ -1274,6 +1274,11 @@ public:
 	int m_nPaddedActiveParticles;	// # of groups of 4 particles
 	float m_flCurTime;				// accumulated time
 
+	// support for simulating particles at < the frame rate and interpolating.
+	// for a system simulating at lower frame rate, flDrawTime will be < m_flCurTime and >=m_flPrevSimTime
+	float m_flPrevSimTime;									// the time of the previous sim
+	float m_flTargetDrawTime;										// the timestamp for drawing
+
 	int m_nActiveParticles;			// # of active particles
 	float m_flDt;
 	float m_flPreviousDt;
