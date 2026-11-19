@@ -1,0 +1,218 @@
+//========= Copyright Crowbar Collective, All rights reserved. ============//
+//
+// Purpose: Records multiplayer death positions and writes/reads them as heatmaps
+//
+//=============================================================================//
+
+#include "cbase.h"
+#include "igamesystem.h"
+#include "GameEventListener.h"
+#include "filesystem.h"
+#include "tier1/utlbuffer.h"
+#include "debugoverlay_shared.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+static ConVar bm_heatmap_enabled( "bm_heatmap_enabled", "0", FCVAR_REPLICATED );
+
+struct PlayerDeathInfo_t
+{
+	Vector vecPos;
+};
+
+class CBlackMesaHeatMap : public CBaseGameSystemPerFrame, public CGameEventListener
+{
+public:
+	virtual char const *Name();
+	virtual bool Init();
+	virtual void LevelInitPostEntity();
+	virtual void LevelShutdownPreEntity();
+	virtual void FrameUpdatePostEntityThink();
+
+	virtual void FireGameEvent( IGameEvent *event );
+
+	void Serialize( const char *pszFileName );
+	void Unserialize( const char *pszFileName );
+	void LogDeath( IGameEvent *event );
+
+private:
+	CUtlVector< PlayerDeathInfo_t > m_DeathInfo;
+};
+
+static CBlackMesaHeatMap s_BlackMesaHeatMap;
+
+char const *CBlackMesaHeatMap::Name()
+{
+	return "CBlackMesaHeatMap";
+}
+
+bool CBlackMesaHeatMap::Init()
+{
+	ListenForGameEvent( "player_death" );
+	return true;
+}
+
+void CBlackMesaHeatMap::LevelShutdownPreEntity()
+{
+}
+
+void CBlackMesaHeatMap::FrameUpdatePostEntityThink()
+{
+	if ( bm_heatmap_enabled.GetBool() )
+	{
+		for ( int i = 0; i < m_DeathInfo.Count(); i++ )
+		{
+			Vector vecStart = m_DeathInfo[i].vecPos;
+			Vector vecEnd( m_DeathInfo[i].vecPos.x, m_DeathInfo[i].vecPos.y, m_DeathInfo[i].vecPos.z + 50.0f );
+			NDebugOverlay::Line( vecStart, vecEnd, 255, 0, 255, false, 1.0f );
+		}
+	}
+}
+
+void CBlackMesaHeatMap::LevelInitPostEntity()
+{
+	m_DeathInfo.Purge();
+}
+
+CBlackMesaHeatMap *BlackMesaHeatMapSystem()
+{
+	return &s_BlackMesaHeatMap;
+}
+
+void CBlackMesaHeatMap::Serialize( const char *pszFileName )
+{
+	char szFileName[MAX_PATH];
+	if ( !pszFileName )
+	{
+		V_sprintf_safe( szFileName, "heatmaps/%s.%lf.hm", STRING( gpGlobals->mapname ), Plat_FloatTime() );
+	}
+	else
+	{
+		V_sprintf_safe( szFileName, "%s", pszFileName );
+	}
+
+	FileHandle_t hFile = filesystem->Open( szFileName, "w" );
+	if ( !hFile )
+	{
+		Warning( "Could not open a file handle to %s! Heatmaps not written.\n", szFileName );
+		return;
+	}
+
+	for ( int i = 0; i < m_DeathInfo.Count(); i++ )
+	{
+		char szLine[1024];
+		V_sprintf_safe( szLine, "%4.3f;%4.3f;%4.3f;\n", m_DeathInfo[i].vecPos.x, m_DeathInfo[i].vecPos.y, m_DeathInfo[i].vecPos.z );
+		filesystem->Write( szLine, strlen( szLine ), hFile );
+	}
+
+	filesystem->Close( hFile );
+}
+
+CON_COMMAND( bm_heatmap_unserialize, "Reads heatmap data in." )
+{
+	if ( g_pGameRules->IsMultiplayer() && bm_heatmap_enabled.GetBool() )
+	{
+		s_BlackMesaHeatMap.Unserialize( args.ArgC() < 2 ? NULL : args[1] );
+		return;
+	}
+
+	Warning( "Can't unserialize heatmaps if multiplayer isn't active and\t\t\t\tbm_heatmap_enabled isn't set to 1!\n" );
+}
+
+CON_COMMAND( bm_heatmap_serialize, "Flushes the heatmap cache to a file." )
+{
+	if ( g_pGameRules->IsMultiplayer() && bm_heatmap_enabled.GetBool() )
+	{
+		s_BlackMesaHeatMap.Serialize( args.ArgC() < 2 ? NULL : args[1] );
+		return;
+	}
+
+	Warning( "Can't serialize heatmaps if multiplayer isn't active and\t\t\tbm_heatmap_enabled isn't set to 1!\n" );
+}
+
+void CBlackMesaHeatMap::Unserialize( const char *pszFileName )
+{
+	char szFileName[MAX_PATH];
+	if ( !pszFileName )
+	{
+		const char *pszMapName = STRING( gpGlobals->mapname );
+		char szSearch[128];
+		V_sprintf_safe( szSearch, "heatmaps/%s*hm", pszMapName );
+
+		FileFindHandle_t findHandle;
+		const char *pszLatest = filesystem->FindFirstEx( szSearch, "GAME", &findHandle );
+		if ( pszLatest )
+		{
+			const char *pszFound;
+			while ( ( pszFound = filesystem->FindNext( findHandle ) ) != NULL )
+			{
+				pszLatest = pszFound;
+			}
+		}
+		filesystem->FindClose( findHandle );
+
+		if ( !pszLatest )
+		{
+			Warning( "Cannot unserialize heatmap data for %s. No heatmap data found.\n", pszMapName );
+			return;
+		}
+
+		V_sprintf_safe( szFileName, "heatmaps/%s", pszLatest );
+	}
+	else
+	{
+		V_sprintf_safe( szFileName, "%s", pszFileName );
+	}
+
+	CUtlBuffer buf( 0, 0, 0 );
+	if ( !filesystem->ReadFile( szFileName, "GAME", buf ) )
+	{
+		Warning( "Error occurred while reading %s. No heatmap data loaded.\n", szFileName );
+		return;
+	}
+
+	while ( buf.IsValid() )
+	{
+		char szLine[1024];
+		buf.GetLine( szLine, sizeof( szLine ) );
+		Msg( "Line: %s\n", szLine );
+
+		float x, y, z;
+		if ( sscanf( szLine, "%f;%f;%f;", &x, &y, &z ) == 3 )
+		{
+			PlayerDeathInfo_t info;
+			info.vecPos.Init( x, y, z );
+			m_DeathInfo.AddToTail( info );
+			Msg( "Stored off death info!\n" );
+		}
+		else
+		{
+			Warning( "Malformed heatmap data found in %s\n", szFileName );
+		}
+	}
+}
+
+void CBlackMesaHeatMap::LogDeath( IGameEvent *event )
+{
+	Msg( "Logging death of player %d\n", event->GetInt( "userid" ) );
+
+	PlayerDeathInfo_t info;
+	info.vecPos.x = event->GetFloat( "victim_x" );
+	info.vecPos.y = event->GetFloat( "victim_y" );
+	info.vecPos.z = event->GetFloat( "victim_z" );
+	m_DeathInfo.AddToTail( info );
+
+	Msg( "Death log count: %d\n", m_DeathInfo.Count() );
+}
+
+void CBlackMesaHeatMap::FireGameEvent( IGameEvent *event )
+{
+	if ( !g_pGameRules->IsMultiplayer() || !bm_heatmap_enabled.GetBool() || !event )
+		return;
+
+	if ( !strcmp( event->GetName(), "player_death" ) )
+	{
+		LogDeath( event );
+	}
+}
