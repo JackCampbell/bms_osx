@@ -1700,6 +1700,15 @@ directory first (client: `engine` vtable +0x90). The `#else` branch becomes `#el
 (same line count). Strict, int-4 snapshot 9ebdc881: GameUI imageutils.o 34 -> 35 / 35 (whole TU); client
 imageutils.o `.text` byte-identical.
 
+### 101. `QueuePanel`'s three timing floats protected (bms-ccl-hud `ccl-hud-headers-queuepanel-protected-timing.patch`)
+
+`m_flFadeDelay`, `m_flFadeTime`, `m_flShiftTime` get `protected:` so ccl-hud's and world-a's subclasses
+(TUs 251/295) can drop the `vgui_queuepanel.h` shim (`ccl-hud-world-a-queuepanel-header.patch`, optional,
+byte-neutral per ccl-hud). Layout-neutral: GCC keeps declaration order across access specifiers, and the class
+is already non-POD. The int-4 snapshot predates `public/vgui_controls/QueuePanel.h`, so no overlay compile.
+Also marks `engine-iprediction-version.patch` (91) and `engine-ivrenderview-buildworldlists-mode.patch` (90)
+blobs as seen.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
