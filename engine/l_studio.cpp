@@ -2126,14 +2126,17 @@ void CModelRender::DrawModelExecute( const DrawModelState_t &state, const ModelR
 		g_pStudioRender->UnlockFlexWeights();
 	}
 
-	// OPTIMIZE: Try to precompute part of this mess once a frame at the very least.
-	bool bUsesBumpmapping = ( g_pMaterialSystemHardwareConfig->GetDXSupportLevel() >= 80 ) && ( pInfo.pModel->flags & MODELFLAG_STUDIOHDR_USES_BUMPMAPPING );
-
 	bool bStaticLighting = ( state.m_drawFlags & STUDIORENDER_DRAW_STATIC_LIGHTING ) &&
 								( state.m_pStudioHdr->flags & STUDIOHDR_FLAGS_STATIC_PROP ) && 
-								( !bUsesBumpmapping ) && 
 								( pInfo.instance != MODEL_INSTANCE_INVALID ) &&
-								g_pMaterialSystemHardwareConfig->SupportsColorOnSecondStream();
+								g_pMaterialSystemHardwareConfig->SupportsColorOnSecondStream() &&
+								r_bakedvertexlit.GetBool();
+
+	if ( pInfo.instance != MODEL_INSTANCE_INVALID )
+	{
+		IHandleEntity *pProp = m_ModelInstances[pInfo.instance].m_pRenderable->GetIClientUnknown();
+		bStaticLighting = bStaticLighting && !StaticPropMgr()->PropHasBakedLightingDisabled( pProp );
+	}
 
 	bool bVertexLit = ( pInfo.pModel->flags & MODELFLAG_VERTEXLIT ) != 0;
 
