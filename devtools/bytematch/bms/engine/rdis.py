@@ -30,8 +30,12 @@ def main():
     names = sorted(R['names'])
     cs = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
     shown = 0
+    raw = re.match(r'@(0x[0-9a-f]+):(\d+)$', sys.argv[2])
+    if raw:
+        names = ['@']
+        R['names']['@'] = [(int(raw.group(1), 16), int(raw.group(2)))]
     for n in names:
-        if not pat.search(n):
+        if not raw and not pat.search(n):
             continue
         for a, s in R['names'][n]:
             if retail_bytes(R, a, s) is None:

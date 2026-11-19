@@ -97,7 +97,7 @@
 #endif
 
 #include "CBlackMesaWorkshopBase.h"
-
+#include "world.h"
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -574,11 +574,11 @@ public:
 	virtual bool	IsConnectedToVACSecureServer();
 	virtual void	Unknown152() {}
 	virtual void	DecayLights();
-	virtual bool	Unknown154() { return false; }
+	virtual bool	DoesLevelContainWater() const { return host_state.worldbrush->numleafwaterdata != 0; }
 	virtual bool	IsTransitioningToLoad();
 	virtual void	GetStartupImage( char *pOutBuffer, int nOutBufferSize );
 	virtual void	GetMainMenuBackgroundImage( char *pOutBuffer, int nOutBufferSize );
-	virtual int		Unknown158() { return 0; }
+	virtual const char *GetSaveDirName() { return saverestore->GetSaveDir(); }
 	virtual bool	IsSecureServerAllowed();
 	virtual IWorkshop *GetWorkshop() { return g_pWorkshop; }
 	virtual bool	IsWindowedBorderlessMode() { return videomode->NoWindowBorder(); }
@@ -2155,10 +2155,12 @@ bool CEngineClient::MapHasLightMapAlphaData( void )
 
 void CEngineClient::SolidMoved( IClientEntity *pSolidEnt, ICollideable *pSolidCollide, const Vector *pPrevAbsOrigin, bool accurateBboxTriggerChecks )
 {
+	CL_SolidMoved( pSolidEnt, pSolidCollide, pPrevAbsOrigin, accurateBboxTriggerChecks );
 }
 
 void CEngineClient::TriggerMoved( IClientEntity *pTriggerEnt, bool accurateBboxTriggerChecks )
 {
+	CL_TriggerMoved( pTriggerEnt, accurateBboxTriggerChecks );
 }
 
 bool CEngineClient::IsConnectedToVACSecureServer()
@@ -2173,7 +2175,7 @@ void CEngineClient::DecayLights()
 
 bool CEngineClient::IsTransitioningToLoad()
 {
-	return false;
+	return HostState_IsTransitioningToLoad();
 }
 
 void CEngineClient::GetStartupImage( char *pOutBuffer, int nOutBufferSize )

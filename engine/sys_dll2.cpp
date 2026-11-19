@@ -855,10 +855,10 @@ static eSteamInfoInit Sys_TryInitSteamInfo( void *pvAPI, SteamInfVersionInfo_t& 
 		// it accepts a steam_appid.txt in the root directory if the game is
 		// not started through Steam. So we create one there containing the
 		// current AppID
-		FILE *fh = fopen( "steam_appid.txt", "wb" );
+		FILE *fh = fopen( "steam_appid.txt", "w" );
 		if ( fh  )
 		{
-			CFmtStrN< 128 > strAppID( "%u\n", VerInfo.AppID );
+			CFmtStrN< 128 > strAppID( "%lu\n", VerInfo.AppID );
 
 			fwrite( strAppID.Get(), strAppID.Length() + 1, 1, fh );
 			fclose( fh );

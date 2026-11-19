@@ -17,12 +17,15 @@
 
 struct edict_t;
 class ICollideable;
+class IClientEntity;
 
 void SV_ClearWorld (void);
 // called after the world model has been loaded, before linking any entities
 
 void SV_SolidMoved( edict_t *pSolidEnt, ICollideable *pSolidCollide, const Vector *pPrevAbsOrigin, bool testSurroundingBoundsOnly );
 void SV_TriggerMoved( edict_t *pTriggerEnt, bool testSurroundingBoundsOnly );
+void CL_SolidMoved( IClientEntity *pSolidEnt, ICollideable *pSolidCollide, const Vector *pPrevAbsOrigin, bool accurateBboxTriggerChecks );
+void CL_TriggerMoved( IClientEntity *pTriggerEnt, bool accurateBboxTriggerChecks );
 
 // Needs to be called any time an entity changes origin, mins, maxs, or solid
 // flags ent->v.modified

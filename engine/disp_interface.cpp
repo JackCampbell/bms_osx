@@ -564,7 +564,21 @@ void DispInfo_BuildPrimLists( int nSortGroup, SurfaceHandle_t *pList, int listCo
 
 ConVar disp_dynamic( "disp_dynamic", "0" );
 
-void DispInfo_DrawPrimLists( ERenderDepthMode DepthMode )
+CON_COMMAND( print_disp_groups, "Prints displacement groups." )
+{
+	Msg( "There are %d displacement groups.\n", g_DispGroups.Count() );
+	for ( int i = 0; i < g_DispGroups.Count(); i++ )
+	{
+		CDispGroup *pGroup = g_DispGroups[i];
+		if ( pGroup )
+		{
+			Msg( "\tDisplacement group %d: (%d meshes) (%s material)\n", i, pGroup->m_Meshes.Count(), pGroup->m_pMaterial->GetName() );
+		}
+	}
+}
+#line 566
+
+void DispInfo_DrawPrimLists( IMatRenderContext *pRenderContext, ERenderDepthMode DepthMode )
 {
 #ifndef SWDS
 	VPROF("DispInfo_DrawPrimLists");
@@ -573,7 +587,7 @@ void DispInfo_DrawPrimLists( ERenderDepthMode DepthMode )
 
 	int nFullbright = g_pMaterialSystemConfig->nFullbright;
 
-	CMatRenderContextPtr pRenderContext( materials );
+
 
 	for( int iGroup=0; iGroup < nDispGroupsSize; iGroup++ )
 	{
@@ -789,9 +803,9 @@ void DispInfo_BatchDecals( CDispInfo **pVisibleDisps, int nVisibleDisps )
 //-----------------------------------------------------------------------------
 //
 //-----------------------------------------------------------------------------
-inline void DispInfo_DrawDecalMeshList( DecalMeshList_t &meshList )
+inline void DispInfo_DrawDecalMeshList( IMatRenderContext *pRenderContext, DecalMeshList_t &meshList )
 {
-	CMatRenderContextPtr pRenderContext( materials );
+
 
 	bool bMatFullbright = ( g_pMaterialSystemConfig->nFullbright == 1 );
 
@@ -814,10 +828,10 @@ inline void DispInfo_DrawDecalMeshList( DecalMeshList_t &meshList )
 	}
 }
 
-void DispInfo_DrawDecalsGroup( int iGroup, int iTreeType )
+void DispInfo_DrawDecalsGroup( IMatRenderContext *pRenderContext, int iGroup, int iTreeType )
 {
 #ifndef SWDS
-	CMatRenderContextPtr pRenderContext( materials );
+
 
 	DecalMeshList_t		meshList;
 	CMeshBuilder		meshBuilder;
@@ -897,7 +911,7 @@ void DispInfo_DrawDecalsGroup( int iGroup, int iTreeType )
 
 						// End the mesh building phase and render.
 						meshBuilder.End();
-						DispInfo_DrawDecalMeshList( meshList );
+						DispInfo_DrawDecalMeshList( pRenderContext, meshList );
 
 						// Reset.
 						bMeshInit = true;
@@ -989,13 +1003,13 @@ void DispInfo_DrawDecalsGroup( int iGroup, int iTreeType )
 		if ( !bMeshInit )
 		{
 			meshBuilder.End();
-			DispInfo_DrawDecalMeshList( meshList );
+			DispInfo_DrawDecalMeshList( pRenderContext, meshList );
 		}
 	}
 #endif
 }
 
-void DispInfo_DrawDecals( CDispInfo **visibleDisps, int nVisibleDisps )
+void DispInfo_DrawDecals( IMatRenderContext *pRenderContext, CDispInfo **visibleDisps, int nVisibleDisps )
 {
 #ifndef SWDS
 	VPROF( "DispInfo_DrawDecals" );
@@ -1003,13 +1017,13 @@ void DispInfo_DrawDecals( CDispInfo **visibleDisps, int nVisibleDisps )
 	int iGroup = 0;
 
 	// Draw world decals.
- 	DispInfo_DrawDecalsGroup( iGroup, PERMANENT_LIGHTMAP );
+ 	DispInfo_DrawDecalsGroup( pRenderContext, iGroup, PERMANENT_LIGHTMAP );
 
 	// Draw lightmapped non-world decals.
-	DispInfo_DrawDecalsGroup( iGroup, LIGHTMAP );
+	DispInfo_DrawDecalsGroup( pRenderContext, iGroup, LIGHTMAP );
 
 	// Draw non-lit(mod2x) decals.
-	DispInfo_DrawDecalsGroup( iGroup, NONLIGHTMAP );
+	DispInfo_DrawDecalsGroup( pRenderContext, iGroup, NONLIGHTMAP );
 #endif
 }
 
@@ -1407,7 +1421,7 @@ static void DispInfo_DrawDebugInformation( SurfaceHandle_t *pList, int listCount
 //-----------------------------------------------------------------------------
 // Renders all displacements in sorted order 
 //-----------------------------------------------------------------------------
-void DispInfo_RenderList( int nSortGroup, SurfaceHandle_t *pList, int listCount, bool bOrtho, unsigned long flags, ERenderDepthMode DepthMode )
+void DispInfo_RenderList( IMatRenderContext *pRenderContext, int nSortGroup, SurfaceHandle_t *pList, int listCount, bool bOrtho, unsigned long flags, ERenderDepthMode DepthMode )
 {
 #ifndef SWDS
 	if( !r_DrawDisp.GetInt() || !listCount )
@@ -1422,7 +1436,7 @@ void DispInfo_RenderList( int nSortGroup, SurfaceHandle_t *pList, int listCount,
 	DispInfo_BuildPrimLists( nSortGroup, pList, listCount, ( DepthMode != DEPTH_MODE_NORMAL ), visibleDisps, nVisibleDisps );
 
 	// Draw..
-	DispInfo_DrawPrimLists( DepthMode );
+	DispInfo_DrawPrimLists( pRenderContext, DepthMode );
 
 	// Skip the rest if this is a shadow depth map pass
 	if ( ( DepthMode != DEPTH_MODE_NORMAL ) )
@@ -1445,7 +1459,7 @@ void DispInfo_RenderList( int nSortGroup, SurfaceHandle_t *pList, int listCount,
 	g_pShadowMgr->RenderFlashlights( bFlashlightMask );
 
 	// Draw overlays
-	CMatRenderContextPtr pRenderContext( materials );
+
 	OverlayMgr()->RenderOverlays( pRenderContext, nSortGroup );
 
 	// Draw flashlight overlays	
@@ -1454,7 +1468,7 @@ void DispInfo_RenderList( int nSortGroup, SurfaceHandle_t *pList, int listCount,
 	  
 	// Draw decals
 	DispInfo_BatchDecals( visibleDisps, nVisibleDisps );
-	DispInfo_DrawDecals( visibleDisps, nVisibleDisps );
+	DispInfo_DrawDecals( pRenderContext, visibleDisps, nVisibleDisps );
 
 	// Draw flashlight decals
 	g_pShadowMgr->DrawFlashlightDecalsOnDisplacements( nSortGroup, visibleDisps, nVisibleDisps, bFlashlightMask );

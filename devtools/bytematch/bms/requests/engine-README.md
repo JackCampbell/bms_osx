@@ -11,6 +11,45 @@ requests committed here: `headers-enginesound-engine.patch` (616c5284), `headers
 (9ee082b2), `headers-networkvar-engine.patch` (0f008080, together with the rest of CS:GO's local-transfer change
 tracking). The patch files below stay for reference only.
 
+**Session 10 (open; `overlay.sh` applies it).** Found by the string-constant diff (`engine/strdiff.py`):
+
+| Patch | Owner | Change | Evidence |
+|---|---|---|---|
+| `engine-savegame-version.patch` | bms-headers-r2 | `SAVEGAME_VERSION` 0x0073 -> 0x0766 (`public/savegame_version.h`) | Retail engine.so `CSaveRestore::SaveReadHeader` (0x40eb20) compares the save tag with 0x766, prints it as the expected version, and shows Crowbar's "Outdated save is incompatible" message box for tags below it. Only `host_saverestore.cpp` uses the macro in the engine; no game TU includes the header |
+| `engine-iprediction-version.patch` (not in `overlay.sh`) | bms-headers-r2 (client lanes follow through the macro) | `VCLIENT_PREDICTION_INTERFACE_VERSION` "VClientPrediction001" -> "VClientPrediction002" (`public/iprediction.h`) | Retail engine.so `ClientDLL_Init` requests `VClientPrediction002` and retail client.so exposes it; neither binary has the 001 string. Unmeasured: `ClientDLL_Init` (1,390 B retail, 1,446 ours) differs in more than the string |
+
+Also for bms-ui-r2 (no patch): retail `CSaveRestore::SaveReadHeader` calls the `vgui::MessageBox`'s `DoModal` through vtable +0x468; our `public/vgui_controls` headers put it at +0x464, one virtual earlier, so the function misses on that one displacement.
+
+**Session 9 (open; `overlay.sh` applies all three).** Found by bms-symbols-r3's literal check (`fnmatch_named.py --check-literals`):
+
+| Patch | Owner | Change | Evidence |
+|---|---|---|---|
+| `engine-bspfile-disp-lightmap-dim.patch` | bms-headers-r2 | `MAX_DISP_LIGHTMAP_DIM_WITHOUT_BORDER` 125 -> 253, `_INCLUDING_BORDER` 128 -> 256 (so `MAX_LIGHTMAP_DIM_*` too) | Retail `CCoreDispSurface::CalcLuxelCoords` (engine_srv 0x41600) clamps against 253.0f; retail engine.so `R_AddDynamicLights` (0x3bf160) steps between `blocklights` bump planes by 0x100000 = 256 x 256 x `sizeof( Vector4D )`. Measured: engine_srv +1 (`CalcLuxelCoords`), engine.so +2 (`CalcLuxelCoords`, `ProcessLightmapSampleBumped`), no losses in `builddisp`, `modelloader`, `disp`, `gl_lightmap`. Tools (vbsp/vrad) that cut displacement lightmaps use the same constant |
+| `engine-ivrenderview-depthmodes.patch` | bms-headers-r2 | `ERenderDepthMode` gains Black Mesa's modes 4-6 (names ours): `DEPTH_MODE_GBUFFER = 4`, `DEPTH_MODE_GBUFFER_FAST = 5`, `DEPTH_MODE_GBUFFER_FAST2 = 6` | Retail engine.so `Shader_SetChainTextureState` (0x3d20d0) binds normally for modes 0 and 4 (`DepthMode & ~4`), uses `g_pMaterialGBufferFast` for 5 and `g_pMaterialGBufferFast2` for 6; `Shader_DrawDynamicChain` (0x3d3190) switches on modes 0-6. bms-client-r2's `viewrender.cpp` calls `DrawOpaqueRenderables( (ERenderDepthMode)4 )` under the "GBUFFER" VPROF budget. The engine side is `engine/depthmode-overlay.patch` (applied by `overlay.sh`), committed once this lands. Nothing sizes arrays by `DEPTH_MODE_MAX`. Retail `R_DrawWorldLists` also tests Crowbar flags 0x4000 (G-buffer pass: `DEPTH_MODE_GBUFFER`), 0x200 (with `DRAWWORLDLISTS_DRAW_SHADOWDEPTH`) and 0x400/0x2000 (with 0x800); names to be settled with the client lanes |
+| `engine-budgetpanel-height.patch` | bms-headers-r2 | `budget_panel_height` default "384" -> "768" (`common/vgui/vgui_budgetpanelshared.cpp`) | Retail engine.so ConVar dump (`datatables/json/engine.json`) and the static initializer's literal; engine.so +1 (`_GLOBAL__sub_I_vgui_budgetpanelshared.cpp`) |
+
+**Session 8 (open; land both together, not in `overlay.sh` because the engine code is the same either way):**
+
+| Patch | Owner | Change | Evidence |
+|---|---|---|---|
+| `engine-cdll-markentitiesastouching.patch` | bms-headers-r2 (engine half included) | `IBaseClientDLL` slot 79 `Unknown079( void *, void * )` is CS:GO's `MarkEntitiesAsTouching( IClientEntity *e1, IClientEntity *e2 )`; the `engine/world.cpp` hunk renames the two calls | Retail engine.so `CL_TriggerMoved` (0x55d2f0) calls `g_ClientDLL` vtable +0x13c with (touched entity, trigger entity); `engine/world.cpp` commits CS:GO's client trigger code calling it as `Unknown079` so the tree compiles before the header lands. `ICollideable::GetRequiredTriggerFlags`/`GetVPhysicsObject` and their `CCollisionProperty` bodies are already in (bms-headers-r2 5092d26f), so neither the headers nor the server lane needs to add anything for the trigger code |
+| `engine-client-markentitiesastouching.patch` | bms-client-r2 | `CHLClient::MarkEntitiesAsTouching` with CS:GO's body (Kisak-Strike 9cec48ae `game/client/cdll_client_int.cpp`), placed after `ReloadFilesInList` as in retail | Retail client.so 0x462500 (197 B, labelled `CHLClient::Unknown079`): ours compiles to the same 197 bytes (relocations only differ), checked with bms-ccl-shared's client command line. Without it the client stops compiling once the header lands. Slot 80 (0x465830, 44 B) calls `ParseParticleEffects( true, true )`; no CS:GO name found |
+
+**Session 7 (open; `overlay.sh` applies the first one):**
+
+| Patch | Owner | Change | Evidence |
+|---|---|---|---|
+| `engine-builddisp-adjustsurfpointdata.patch` | bms-headers-r2 | `CCoreDispSurface::AdjustSurfPointData` rotates the multiblend, alpha-blend and blend-colour arrays with the points (CS:GO text, Kisak-Strike 9cec48ae `public/builddisp.cpp`); the members were already ported in 092f7680 | Retail engine_srv 0x40fc0 is 1,118 bytes, ours 488; with the patch `builddisp.o` is 82/82 exact in engine_srv (it is in engine.so too) |
+| `engine-dt-send-changes-often-priority.patch` | bms-headers-r2 | `#define SENDPROP_CHANGES_OFTEN_PRIORITY ((byte)64)` next to `SENDPROP_DEFAULT_PRIORITY` (CS:GO `public/dt_send.h`) | Used by CS:GO's `SendTable_SortByPriority` (`engine/dt.cpp`, retail engine_srv 0xd4c00 compares against 0x40). `dt.cpp` defines it under `#ifndef` until this lands |
+| `engine-bspfile-lvlflags.patch` | bms-headers-r2 | Level flags 0x4/0x8/0x10 (CS:GO names) and Black Mesa's 0x20/0x40/0x1000/0x2000 (our names, after retail's globals `g_bCascadeShadowDataHasAlternateLayout`, `g_bDirectSunlightIsForAdditiveMode`, `g_bBakedStaticPropLightingWithStableOrthonormalBasis` and the `r_bakedvertexlit_rgbe` test) | Retail `Map_CheckFeatureFlags` (engine_srv 0x12d690) tests each bit. `modelloader.cpp` defines them under `#ifndef` until this lands |
+
+**Session 5 (open, applied in this worktree's build):**
+
+| Patch | Owner | Change | Evidence |
+|---|---|---|---|
+| `engine-netmessages-signonstate-mapname.patch` | bms-headers-r2 | `NET_SignonState` gains `CUtlVector<char> m_szMapName` after `m_nSpawnCount` (not serialized) | Retail engine_srv `NET_SignonState::~NET_SignonState` (0x3bbf0, 133 bytes) destroys a `CUtlVector<char>` at +0x18; `ReadFromBuffer`/`WriteToBuffer` only touch +0x10/+0x14. The server's new `CBaseClient::FillSignOnFullServerInfo` (0x92d40) appends `HostState_GetNewLevel()` and a NUL; the client's `CClientState::SetSignonState` passes `msg->m_szMapName.Base()` to `SCR_BeginLoadingPlaque` on `SIGNONSTATE_CHANGELEVEL` (engine.so 0x2dfdbc). Engine side committed here; the header line is the only change outside `engine/` |
+| `engine-cdll-int-slots-154-158.patch` | bms-headers-r2 (engine half included) | `IVEngineClient` slot 154 `bool HasLeafWaterData()`, slot 158 `const char *GetSaveDirectory()` (names ours) | engine.so 0x2d9aa0 returns `host_state.worldbrush->numleafwaterdata != 0` (+0x14 of `worldbrushdata_t`); 0x2d9ad0 returns `saverestore->GetSaveDir()` (GOT entry shared with `CEngineClient::GetMostRecentSaveGame`). Both bodies are committed under the current `Unknown154`/`Unknown158` names (with an `(int)` cast for 158) so the tree compiles before the header lands |
+
 | Patch | Owner | Status / change | Evidence |
 |---|---|---|---|
 | (note) `public/gametrace.h` | bms-headers-r2 | **keep e3234fc6 as landed; no change requested.** | Six functions changed when the SDK `CTraceListData` left the header (engine_srv `CUtlMemory<UtlLinkedListElem_t<ushort,ushort>,ushort>::Grow`, client `CVisibleFogVolumeQuery::FindVisibleFogVolume`, `CRS_Alloc`, `PSET_Alloc`, `ADSP_SetupAutoReverb`; `CM_TransformedBoxTrace` is a real `cmodel.cpp` difference). Putting the class back (renamed, so it doesn't clash with the engine's CS:GO class) restores five of them but loses more: whole modules engine_srv -22 (`CEngineRecipientFilter` x6, `CUtlMemory::Grow` instantiations, `CModAppSystemGroup::Create`) and engine.so net -27. On the 18 affected client TUs: landed header 1,546 found, full SDK class 1,510, entity-list half only 1,524, leaf-list half only 1,537. The losses move to TUs that use neither vector type, so this is GCC 4.8's per-TU inlining heuristics reacting to the extra inline template instantiations, not a missing retail class. Retail engine_srv has a single `CTraceListData` (the CS:GO one), and CS:GO's `gametrace.h` has no SDK class either |

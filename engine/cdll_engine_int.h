@@ -51,24 +51,7 @@ extern IClientReplay *g_pClientReplay;
 // Black Mesa client.dll interfaces. Only the slots the engine calls are known;
 // the method names are ours.
 //-----------------------------------------------------------------------------
-#define OCCLUSIONTRACKER_INTERFACE_VERSION	"OcclusionTracker001"
-
-class IOcclusionTracker
-{
-public:
-	virtual void Unknown0() = 0;
-	virtual void Unknown1() = 0;
-	virtual void Unknown2() = 0;
-	virtual void Unknown3() = 0;
-	virtual void Unknown4() = 0;
-	virtual void Unknown5() = 0;
-	virtual void Unknown6() = 0;
-	virtual void Unknown7() = 0;
-	virtual void Unknown8() = 0;
-	virtual void Unknown9() = 0;
-	virtual void OnSignonSpawn() = 0;
-	virtual void OnLevelShutdown() = 0;
-};
+#include "IOcclusionTracker.h"
 
 #define WORKSHOPIMPORTER_INTERFACE_VERSION	"WorkshopImporter001"
 
