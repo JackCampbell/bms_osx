@@ -58,75 +58,7 @@ struct PreviousTeam_t
 static bool g_bPreviousTeamsInitialized = false;
 static PreviousTeam_t g_sPreviousTeams[MAX_PLAYERS + 1];
 
-bool CBM_MP_GameRules::Damage_IsTimeBased( int iDmgType )
-{
-	return ( iDmgType & BM_DMG_TIMEBASED ) != 0;
-}
-
-bool CBM_MP_GameRules::Damage_ShouldGibCorpse( int iDmgType )
-{
-	return ( iDmgType & BM_DMG_GIBCORPSE ) != 0;
-}
-
-bool CBM_MP_GameRules::Damage_ShowOnHUD( int iDmgType )
-{
-	return ( iDmgType & BM_DMG_SHOWNHUD ) != 0;
-}
-
-bool CBM_MP_GameRules::Damage_NoPhysicsForce( int iDmgType )
-{
-	return ( iDmgType & BM_DMG_NOPHYSICSFORCE ) != 0;
-}
-
-bool CBM_MP_GameRules::Damage_ShouldNotBleed( int iDmgType )
-{
-	return ( iDmgType & BM_DMG_NOBLEED ) != 0;
-}
-
-int CBM_MP_GameRules::Damage_GetTimeBased( void )
-{
-	return BM_DMG_TIMEBASED;
-}
-
-int CBM_MP_GameRules::Damage_GetShouldGibCorpse( void )
-{
-	return BM_DMG_GIBCORPSE;
-}
-
-int CBM_MP_GameRules::Damage_GetShowOnHud( void )
-{
-	return BM_DMG_SHOWNHUD;
-}
-
-int CBM_MP_GameRules::Damage_GetNoPhysicsForce( void )
-{
-	return BM_DMG_NOPHYSICSFORCE;
-}
-
-int CBM_MP_GameRules::Damage_GetShouldNotBleed( void )
-{
-	return BM_DMG_NOBLEED;
-}
-
-bool CBM_MP_GameRules::IsSavingAllowed( void )
-{
-	return false;
-}
-
-bool CBM_MP_GameRules::FAllowFlashlight( void )
-{
-	return false;
-}
-
-bool CBM_MP_GameRules::GetOverrideColors( int iPlayer, color32 (&colors)[3] ) const
-{
-	return false;
-}
-
-void CBM_MP_GameRules::PlayerThink( CBasePlayer *pPlayer )
-{
-}
-
+#line 130
 int CBM_MP_GameRules::GetFragLimit( void ) const
 {
 	return fraglimit.GetInt();
@@ -1270,11 +1202,6 @@ void CBM_MP_GameRules::OnStateEnter( EBM_MP_GameRulesStates state )
 
 void CBM_MP_GameRules::OnStateLeave( EBM_MP_GameRulesStates state )
 {
-}
-
-bool CBM_MP_Coop_GameRules::IsCoOp( void )
-{
-	return true;
 }
 #endif // !CLIENT_DLL
 
