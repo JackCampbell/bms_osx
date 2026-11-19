@@ -1267,72 +1267,77 @@ static bool HasVPKFiles( IFileSystem *pFileSystem, const char *pszDirectory )
 
 static bool IsWorkshopItemMounted( PublishedFileId_t nPublishedFileId )
 {
+	bool bMounted = false;
 	ISteamUGC *pSteamUGC = SteamUGC();
-	if ( !pSteamUGC )
-		return false;
-
-	uint32 nState = pSteamUGC->GetItemState( nPublishedFileId );
-	if ( !( nState & k_EItemStateInstalled ) )
-		return false;
-
-	uint64 nSizeOnDisk = 0;
-	char szFolder[MAX_PATH];
-	uint32 nTimeStamp = 0;
-	if ( !pSteamUGC->GetItemInstallInfo( nPublishedFileId, &nSizeOnDisk, szFolder, sizeof( szFolder ), &nTimeStamp ) )
-		return false;
-
-	IFileSystem *pFileSystem = BMSGameUI()->GetFileSystem();
-	char szGameName[MAX_PATH];
-	V_FileBase( engine->GetGameDirectory(), szGameName, sizeof( szGameName ) );
-	bool bIsBaseGame = !V_stricmp( szGameName, "bms" );
-
-	if ( !pFileSystem->IsDirectory( szFolder ) )
-		return bIsBaseGame && ( nState & k_EItemStateLegacyItem ) && pFileSystem->FileExists( szFolder );
-
-	char szGameDirectory[MAX_PATH];
-	V_ComposeFileName( szFolder, szGameName, szGameDirectory, sizeof( szGameDirectory ) );
-	char szAddonInfo[MAX_PATH];
-	V_ComposeFileName( szFolder, "addoninfo.txt", szAddonInfo, sizeof( szAddonInfo ) );
-	if ( pFileSystem->FileExists( szAddonInfo ) )
+	if ( pSteamUGC )
 	{
-		KeyValues *pAddonInfo = new KeyValues( "AddonInfo" );
-		bool bMounted = false;
-		if ( pAddonInfo->LoadFromFile( pFileSystem, szAddonInfo ) )
+		uint32 nState = pSteamUGC->GetItemState( nPublishedFileId );
+		if ( nState & k_EItemStateInstalled )
 		{
-			for ( KeyValues *pKey = pAddonInfo->GetFirstSubKey(); pKey; pKey = pKey->GetNextKey() )
+			uint64 nSizeOnDisk = 0;
+			char szFolder[MAX_PATH];
+			uint32 nTimeStamp = 0;
+			if ( pSteamUGC->GetItemInstallInfo( nPublishedFileId, &nSizeOnDisk, szFolder, sizeof( szFolder ), &nTimeStamp ) )
 			{
-				const char *pszDirectory = pKey->GetString( szGameName, NULL );
-				if ( !pszDirectory )
-					continue;
+				IFileSystem *pFileSystem = BMSGameUI()->GetFileSystem();
+				char szGameName[MAX_PATH];
+				V_FileBase( engine->GetGameDirectory(), szGameName, sizeof( szGameName ) );
+				bool bIsBaseGame = !V_stricmp( szGameName, "bms" );
+				if ( pFileSystem->IsDirectory( szFolder ) )
+				{
+					char szGameDirectory[MAX_PATH];
+					V_ComposeFileName( szFolder, szGameName, szGameDirectory, sizeof( szGameDirectory ) );
+					char szAddonInfo[MAX_PATH];
+					V_ComposeFileName( szFolder, "addoninfo.txt", szAddonInfo, sizeof( szAddonInfo ) );
+					if ( pFileSystem->FileExists( szAddonInfo ) )
+					{
+						KeyValues *pAddonInfo = new KeyValues( "AddonInfo" );
+						if ( pAddonInfo->LoadFromFile( pFileSystem, szAddonInfo ) )
+						{
+							for ( KeyValues *pKey = pAddonInfo->GetFirstSubKey(); pKey; pKey = pKey->GetNextKey() )
+							{
+								const char *pszDirectory = pKey->GetString( szGameName, NULL );
+								if ( !pszDirectory )
+									continue;
 
-				int nLength = V_strlen( pszDirectory );
-				if ( nLength <= 0 || pszDirectory[0] == '.' ||
-					V_strnchr( pszDirectory, '\\', nLength ) || V_strnchr( pszDirectory, '/', nLength ) || V_strnchr( pszDirectory, ':', nLength ) )
-					continue;
+								int nLength = V_strlen( pszDirectory );
+								if ( nLength <= 0 || pszDirectory[0] == '.' ||
+									V_strnchr( pszDirectory, '\\', nLength ) || V_strnchr( pszDirectory, '/', nLength ) || V_strnchr( pszDirectory, ':', nLength ) )
+									continue;
 
-				if ( V_strlen( szFolder ) + nLength + 1 >= MAX_PATH )
-					continue;
+								if ( V_strlen( szFolder ) + nLength + 1 >= MAX_PATH )
+									continue;
 
-				char szDirectory[MAX_PATH];
-				V_ComposeFileName( szFolder, pszDirectory, szDirectory, sizeof( szDirectory ) );
-				if ( pFileSystem->IsDirectory( szDirectory ) )
-					bMounted |= HasVPKFiles( pFileSystem, szDirectory );
+								char szDirectory[MAX_PATH];
+								V_ComposeFileName( szFolder, pszDirectory, szDirectory, sizeof( szDirectory ) );
+								if ( pFileSystem->IsDirectory( szDirectory ) )
+									bMounted |= HasVPKFiles( pFileSystem, szDirectory );
+							}
+						}
+						pAddonInfo->deleteThis();
+					}
+					else if ( pFileSystem->IsDirectory( szGameDirectory ) )
+					{
+						char szGameInfo[MAX_PATH];
+						V_ComposeFileName( szGameDirectory, "gameinfo.txt", szGameInfo, sizeof( szGameInfo ) );
+						if ( pFileSystem->FileExists( szGameInfo ) )
+							bMounted = true;
+						else
+							bMounted = HasVPKFiles( pFileSystem, szGameDirectory );
+					}
+					else if ( bIsBaseGame )
+					{
+						bMounted = HasVPKFiles( pFileSystem, szFolder );
+					}
+				}
+				else if ( bIsBaseGame && ( nState & k_EItemStateLegacyItem ) )
+				{
+					bMounted = pFileSystem->FileExists( szFolder );
+				}
 			}
 		}
-		pAddonInfo->deleteThis();
-		return bMounted;
 	}
-
-	if ( pFileSystem->IsDirectory( szGameDirectory ) )
-	{
-		char szGameInfo[MAX_PATH];
-		V_ComposeFileName( szGameDirectory, "gameinfo.txt", szGameInfo, sizeof( szGameInfo ) );
-		if ( pFileSystem->FileExists( szGameInfo ) )
-			return true;
-		return HasVPKFiles( pFileSystem, szGameDirectory );
-	}
-
-	return bIsBaseGame && HasVPKFiles( pFileSystem, szFolder );
+	return bMounted;
 }
 
 void ProxyUIEngineClient::ListWorkshopItems( int *pCount, ProxyUIWorkshopItem *pItems )
