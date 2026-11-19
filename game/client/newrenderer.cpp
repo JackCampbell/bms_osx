@@ -3928,39 +3928,38 @@ void CNewRenderer::RenderShadows()
 			s_Stats.Start();
 
 			int nPasses = nr_shadow_max_passes_per_frame.GetInt();
-			int nMaxPasses = 1;
-			if ( nPasses > 0 )
-				nMaxPasses = Min( 50, nPasses );
-			if ( m_ShadowUpdateQueue.Count() < nMaxPasses )
-				nMaxPasses = m_ShadowUpdateQueue.Count();
-			for ( int i = 0; i < nMaxPasses; i++ )
+			int nMaxPasses = Clamp( nPasses, 1, 50 );
+			nMaxPasses = MIN( nMaxPasses, m_ShadowUpdateQueue.Count() );
+			if ( nMaxPasses > 0 )
 			{
-				newLightShadowFace_t *pFace = m_ShadowUpdateQueue[i];
-				RenderShadowFace( pFace, pFace->m_bState[0], pFace->m_bState[1], pFace->m_bState[2], pFace->m_bState[3], pFace->m_bState[4] );
-
-				pFace = m_ShadowUpdateQueue[i];
-				pFace->m_bNeedsUpdate = false;
-				pFace->m_nUpdateCount = 0;
-				if ( !pFace->m_bRendered )
+				for ( int i = 0; i < nMaxPasses; i++ )
 				{
-					switch ( pFace->m_nShadowType )
+					newLightShadowFace_t *pFace = m_ShadowUpdateQueue[i];
+					RenderShadowFace( pFace, pFace->m_bState[0], pFace->m_bState[1], pFace->m_bState[2], pFace->m_bState[3], pFace->m_bState[4] );
+
+					pFace = m_ShadowUpdateQueue[i];
+					pFace->m_bNeedsUpdate = false;
+					pFace->m_nUpdateCount = 0;
+					if ( !pFace->m_bRendered )
 					{
-					case NEWLIGHT_SHADOW_STATIONARY:
-						pFace->m_bState[0] = false;
-						pFace->m_bState[1] = false;
-						pFace->m_bState[2] = true;
-						pFace->m_bState[3] = false;
-						pFace->m_bState[4] = true;
-						break;
-					case NEWLIGHT_SHADOW_STATIC:
-						pFace->m_bState[0] = false;
-						pFace->m_bState[1] = false;
-						pFace->m_bState[2] = false;
-						pFace->m_bState[3] = false;
-						pFace->m_bState[4] = false;
-						break;
+						if ( pFace->m_nShadowType == NEWLIGHT_SHADOW_STATIONARY )
+						{
+							pFace->m_bState[0] = false;
+							pFace->m_bState[1] = false;
+							pFace->m_bState[2] = true;
+							pFace->m_bState[3] = false;
+							pFace->m_bState[4] = true;
+						}
+						if ( pFace->m_nShadowType == NEWLIGHT_SHADOW_STATIC )
+						{
+							pFace->m_bState[0] = false;
+							pFace->m_bState[1] = false;
+							pFace->m_bState[2] = false;
+							pFace->m_bState[3] = false;
+							pFace->m_bState[4] = false;
+						}
+						pFace->m_bRendered = true;
 					}
-					pFace->m_bRendered = true;
 				}
 			}
 			m_ShadowUpdateQueue.RemoveAll();
@@ -3980,8 +3979,12 @@ void CNewRenderer::RenderShadows()
 				DevMsg( " %s - ms : %g  Avg: %g \n", s_Stats.m_szName, s_Stats.m_flLast, s_Stats.m_flAvg );
 			return;
 		}
+		m_ShadowUpdateQueue.RemoveAll();
 	}
-	m_ShadowUpdateQueue.RemoveAll();
+	else
+	{
+		m_ShadowUpdateQueue.RemoveAll();
+	}
 }
 
 static void gb_point_spawn100( const CCommand &args )
