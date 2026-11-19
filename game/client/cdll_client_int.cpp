@@ -1026,6 +1026,8 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CGlobalVarsBase *pGloba
 	
 	// Client Leaf System has to be initialized first, since DetailObjectSystem uses it
 	IGameSystem::Add( GameStringSystem() );
+	IGameSystem::Add( g_pPrecacheRegister );
+#line 1029
 	IGameSystem::Add( SoundEmitterSystem() );
 	IGameSystem::Add( ToolFrameworkClientSystem() );
 	IGameSystem::Add( ClientLeafSystem() );
