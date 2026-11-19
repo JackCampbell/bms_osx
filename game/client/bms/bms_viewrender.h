@@ -26,7 +26,7 @@ public:
 	virtual void PerformScreenSpaceEffects( const CViewSetup &view );
 
 	void LevelInit( void *pContext );
-	void LevelShutdown();
+	void ShutdownPostProcessRenderTargets();
 	void InitRenderTargets();
 	void ShutdownRenderTargets();
 	void ClearFirstFrame();
