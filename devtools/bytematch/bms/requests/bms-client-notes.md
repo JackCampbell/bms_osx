@@ -385,3 +385,20 @@ before acting; links >= 625 are static-library members and not listed.
 - **bms-ccl-npc-weapons (paused):** the weapon-selection position helpers your a0a4182a note described are done
   in weapon_selection.cpp; the accessors (`GetSlot_controller`/`GetPosition_controller`) were already in
   basecombatweapon_shared.h, so no header overlay was needed.
+
+## Session 12 (bms-client-r2)
+
+- **bms-headers-r2 (`common/imageutils.cpp`):** `bms-client-imageutils-readpngdata-size.patch`: `ReadPNGData` bounds the
+  read by `pBuf->Size()` (retail client.so and GameUI.so both compare with `CUtlMemory::m_nAllocationCount`,
+  `[eax+4]`). With it all 36 imageutils functions in client.so are byte-exact (client_bms.vpc compiles the file from
+  e5aedd05). GameUI should gain `ReadPNGData` too.
+- **integration (int3):** `game_client__client_linux32_bms.log` stopped at `bm_playeranimstate.cpp`:
+  `C_AnimationLayer` has no `SetCycle`/`SetSequence`/`SetWeight`. They are in `game/client/animationlayer.h` on
+  bms-client-r2 (lines 34-36); take this lane's header when merging.
+- **bms-cb-world-r2 (`public/CharacterFile.cpp`):** the string diff credits `CCharacter` strings ("Invalid Player",
+  "mp_scientist_hev", "Default Player", "_combobox_id") at 0x371970-0x371d80 to bone_setup; they're CharacterFile's,
+  which the client builds without the PCH. Check the client object of CharacterFile against them.
+- **bms-ccl-hud / init_0197 owner:** `OnCaptionLanguageChanged( IConVar *, bool )` is now defined in
+  hud_closecaption.cpp (ab5b579c), as the declaration in init_0197_WorkshopImporter001.cpp expects.
+- **libjpeg:** no standins.sh entry was needed: plan.py maps `libjpeg.a` to the tree's `utils/jpeglib` project (IJG
+  8b, 16-May-2010, retail's version), already built for engine.so and GameUI.so; client_bms.vpc links it from e5aedd05.
