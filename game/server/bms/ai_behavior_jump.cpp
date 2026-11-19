@@ -59,18 +59,88 @@ bool CAI_JumpBehavior::CanSelectSchedule( void )
 //-----------------------------------------------------------------------------
 void CAI_JumpBehavior::GatherConditionsNotActive( void )
 {
-	BaseClass::GatherConditionsNotActive();
+	if ( m_flJumpRange > 0.0f && GetEnemy() && ( GetOuter()->GetFlags() & FL_ONGROUND ) && GetOuter()->FVisible( GetEnemy(), MASK_BLOCKLOS, NULL ) && ( GetEnemy()->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr() <= m_flJumpRange * m_flJumpRange )
+	{
+		trace_t tr;
+		UTIL_TraceEntity( GetOuter(), GetAbsOrigin(), GetAbsOrigin() + Vector( 0, 0, 1 ), GetOuter()->PhysicsSolidMaskForEntity(), &tr );
+
+		if ( tr.fraction >= 1.0f && !tr.allsolid && !tr.startsolid )
+		{
+			SetCondition( COND_BETTER_WEAPON_AVAILABLE );
+			SetCondition( COND_CAN_JUMP );
+		}
+	}
 }
 
 //-----------------------------------------------------------------------------
-void CAI_JumpBehavior::Jump( Vector  const * )
+bool CAI_JumpBehavior::Jump( const Vector *pvecTarget )
 {
+	GetOuter()->SetIdealActivity( ACT_GLIDE );
+
+	Vector vecJump;
+	if ( pvecTarget )
+	{
+		Vector vecMins = GetOuter()->CollisionProp()->OBBMins();
+		Vector vecMaxs = GetOuter()->CollisionProp()->OBBMaxs();
+		vecJump = VecCheckThrow( GetOuter(), GetOuter()->WorldSpaceCenter(), *pvecTarget, m_flJumpSpeed, 1.0f, &vecMins, &vecMaxs );
+	}
+	else
+	{
+		Vector vecForward, vecUp;
+		GetOuter()->GetVectors( &vecForward, NULL, &vecUp );
+		vecJump = vecForward + vecUp * 0.5f;
+		VectorNormalize( vecJump );
+		vecJump *= m_flJumpSpeed;
+	}
+
+	if ( vecJump.IsZero() )
+		return false;
+
+	SetCondition( COND_FLOATING_OFF_GROUND );
+	GetOuter()->SetGroundEntity( NULL );
+	GetOuter()->ApplyAbsVelocityImpulse( vecJump );
+	return true;
 }
 
 //-----------------------------------------------------------------------------
 void CAI_JumpBehavior::StartTask( const Task_t *pTask )
 {
-	BaseClass::StartTask( pTask );
+	switch ( pTask->iTask )
+	{
+	case TASK_JUMP_TO_ENEMY:
+		if ( GetEnemy() )
+		{
+			Vector vecEnemy = GetEnemy()->BodyTarget( GetAbsOrigin() );
+			if ( Jump( &vecEnemy ) )
+			{
+				GetOuter()->AlertSound();
+				break;
+			}
+		}
+		TaskFail( FAIL_NO_ENEMY );
+		break;
+
+	case TASK_JUMP_TO_TARGET:
+		if ( GetTarget() )
+		{
+			Vector vecTarget = GetTarget()->WorldSpaceCenter();
+			if ( Jump( &vecTarget ) )
+			{
+				GetOuter()->AlertSound();
+				break;
+			}
+		}
+		TaskFail( FAIL_NO_TARGET );
+		break;
+
+	case TASK_JUMP_FORWARD:
+		Jump( NULL );
+		break;
+
+	default:
+		BaseClass::StartTask( pTask );
+		break;
+	}
 }
 
 AI_BEGIN_CUSTOM_SCHEDULE_PROVIDER( CAI_JumpBehavior )
