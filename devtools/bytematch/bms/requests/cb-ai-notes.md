@@ -24,6 +24,8 @@ Patches in this directory are applied as an uncommitted overlay by
 
 ## bms-server-r2
 
+- Landed in bms-server-r2 323fed92 (patches retired): the mini hint types 1200-1208, `CAI_SquadManager::OnSquadsInitialized`,
+  and `UTIL_EntityPlacementTest` (declaration and body).
 - `cb-ai-debugoverlay-screentextline.patch` (`game/shared/debugoverlay_shared.h`): declares Black Mesa's
   `NDebugOverlay::ScreenTextLine( float x, float y, int line, const char *, int r, int g, int b, int a,
   float duration )` (retail `_ZN13NDebugOverlay14ScreenTextLineEffiPKciiiif`, 119 bytes). Its body calls
@@ -47,11 +49,18 @@ Patches in this directory are applied as an uncommitted overlay by
   condition moves up by one (retail `CAI_BaseNPC::InitDefaultConditionSR` ids).
 - (Withdrawn: the earlier `cb-ai-behaviorhost-debugflag.patch`. The unused byte at 0xe55 is
   `CAI_BaseZombie`'s own schedule loader: its `DEFINE_CUSTOM_AI` is the first member.)
-- `cb-ai-behaviorhost-no-debugflag.patch`: bms-server-r2 d8689950 applied the withdrawn request anyway
-  (`m_fDebugInCreateBehaviors` outside `#ifdef DEBUG`). It moves every `CAI_BehaviorHost<>` subclass's
-  members by one byte: retail `m_fIsTorso` is at 0xe56, ours 0xe57, and `ai_basezombie.cpp` drops from
-  94 to 59 exact functions. Please put the `#ifdef DEBUG` back. (The copy committed in dbbd03b0 was an
-  empty file; fixed after the drive outage.)
+- **Landed in bms-server-r2 74858c6e (patch retired):** `cb-ai-behaviorhost-no-debugflag.patch` (refiled after 323fed92): `m_fDebugInCreateBehaviors` must go back under
+  `#ifdef DEBUG`. 323fed92 kept it because retail's first zombie field is at 0xe56, one byte after the host's last
+  flag at 0xe54. That byte at 0xe55 is not the host's: `CAI_BaseZombie` starts with `DEFINE_CUSTOM_AI`, and its
+  schedule-loader member (a 1-byte empty object) is the zombie's first member. Measured with offsetof probes in this
+  tree (bms-server-r2 323fed92 merged, scout g++-4.8, server flags):
+  - without the debug flag: `m_bCalledBehaviorSelectSchedule` 0xe54, a bool appended to `CAI_BehaviorHost<CAI_BaseNPC>`
+    or to `CAI_BlendingHost<...>` lands at 0xe55 (tail-padding reuse; sizeof 0xe58 either way), so the zombie's loader
+    takes 0xe55 and `m_fIsTorso` is at 0xe56, as in retail.
+  - with the flag (323fed92 as is): the flag takes 0xe55, the loader 0xe56, `m_fIsTorso` 0xe57, and every later zombie
+    member is one byte off retail's datamap.
+  Retail's `CAI_BehaviorHost<CAI_BaseNPC>::CreateComponents` (0x42e520, 52 bytes) doesn't store to the flag either.
+  Earlier measurement: `ai_basezombie.cpp` 94 exact functions without the flag, 59 with it.
 - `cb-ai-detonator-damage-radius.patch` (for the owner of `game/shared/bms/bms_basedetenator.h`):
   `GetDamageRadius`/`SetDamageRadius` and `GetDetenatorID` inline accessors. The copy committed in
   9680b935 deleted the whole header; the fixed patch only adds the three lines. Don't apply the
@@ -84,6 +93,17 @@ Patches in this directory are applied as an uncommitted overlay by
   `CBotAIBody`/`CBotAILocomotion` getters with `SetAcceleration`/`SetVelocity` at locomotion slots
   104/105). Please take it over (and split the component classes into their own headers).
 - `CBlackMesaNavMesh` (`CollectPlayerBaseAreas`) is needed for `CBotSeekAndDestroy::ChooseGoalArea`.
+
+## bms-cb-npc1-r2 (npc_alien_slave.h, pending)
+
+- `ai_basecolleague.cpp` keeps a three-line `CNPC_AlienSlave` stand-in (`Spawn`, `IsPossessed() const`) until
+  bms-cb-npc1-r2's header lands: `CAI_BaseColleague::IRelationType` (exact) does
+  `dynamic_cast< CNPC_AlienSlave * >( pTarget )`, which needs the complete type, so a forward declaration doesn't
+  compile. Its base `CAI_BaseActor` is retail's: `_ZTI15CNPC_AlienSlave` (0xedd170) is a `__si_class_type_info` whose
+  base is `_ZTI13CAI_BaseActor`, and npc1's class uses the same base. This lane switches to `npc_alien_slave.h` as soon
+  as it exists.
+- The marine's tactical-awareness and `CBlackMesaBaseGrenade` stand-ins are gone: it includes bms-cb-world-r2's
+  `gamesystem_tacticalawareness.h` and `bms_basegrenade.h` (merged f3c0a4d8).
 
 ## bms-cb-npc1 / bms-cb-npc2 (base classes now on bms-cb-ai-r2, commit 3e0fc426)
 
@@ -190,6 +210,14 @@ Return types of Black Mesa's brand-new virtuals were read from retail bodies; un
   That header also declares `IPsychokinesisEventListener` (slots 2/3: lifted/launched, `( CBaseEntity *, bool bSummoned )`;
   names guessed) for the listener entities.
 
+## bms-cb-weapons3 (bm_nav_area.h)
+
+- `cb-ai-cb-weapons3-navarea-haspotentiallyvisibleactors.patch`: a non-virtual inline
+  `bool HasPotentiallyVisibleActors( void ) const { return m_potentiallyVisibleActor[ 0 ].Count() > 0; }`
+  (name is a guess). `CBlackMesaDirector::GenerateSpawnLocation` skips candidate areas whose
+  `m_potentiallyVisibleActor[0]` count (+0x180, offsetof-checked) is above zero; retail reads the count directly,
+  so it can't be `CNavArea`'s virtual `IsPotentiallyVisibleToTeam`. Applies to bms-cb-weapons3 1644e09f.
+
 ## bms-cb-weapons2 (prop_physics_psychokinesis.cpp, prop_bonemerge.cpp)
 
 - `cb-ai-cb-weapons2-prop-physics-psychokinesis-header.patch` creates `game/server/bms/prop_physics_psychokinesis.h`
@@ -207,9 +235,7 @@ Return types of Black Mesa's brand-new virtuals were read from retail bodies; un
   `m_ragdoll` (0x4b0; ours is at 0x4ac, offsetof-checked), keyfield `MimicName` last in the datadesc.
   `CAI_CharacterSystem::OnEntityPreSpawned` reads it (public). The patch keeps the line count of both files.
 
-- `cb-ai-cb-world-botai-unknown96c-accessor.patch` (for bms-cb-world-r2, owner of `BotAI.h`): public
-  `bool GetUnknown96C() const` for the protected `m_bUnknown96C`. `CBotAttack::IsPossible` returns false when it
-  is set (retail reads byte +0x96c first). Name is a placeholder; rename freely.
-- Possible request for bms-server-r2: CS:GO's `inline int UTIL_PointContents( const Vector &vec, int contentsMask )`
-  in `util_shared.h` (retail swimmer calls `GetPointContents( v, CONTENTS_WATER, NULL )`); this lane calls
-  `enginetrace->GetPointContents` directly meanwhile.
+- Landed and retired: the `BotAI.h` +0x96c accessor (bms-cb-world-r2 482a059f, `IsMeleeAttacking()`) and the
+  two-argument `UTIL_PointContents` (bms-server-r2 15a32f1d).
+- Possible request for bms-server-r2 (`ai_hint.h`): Crowbar hint type 1200 (gargantua taunt spots); the taunt
+  behavior uses a file-local `HINT_GARGANTUA_TAUNT` meanwhile.

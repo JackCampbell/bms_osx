@@ -17,7 +17,7 @@
 class CNPC_Barnacle;
 
 
-#define BARNACLE_PULL_SPEED			80
+#define BARNACLE_PULL_SPEED			96
 #define BARNACLE_KILL_VICTIM_DELAY	5 // how many seconds after pulling prey in to gib them. 
 
 // Tongue
@@ -29,10 +29,12 @@ class CNPC_Barnacle;
 
 #define	SF_BARNACLE_CHEAP_DEATH	(1<<16)	// Don't spawn as many gibs
 #define	SF_BARNACLE_AMBUSH	(1<<17)	// Start with tongue retracted and wait for input.
+#define	SF_BARNACLE_TONGUE_HITS_WATER	(1<<18)
+#define	SF_BARNACLE_NO_HEAD_GIB	(1<<19)
 
 // when true, causes the barnacle's visible tongue to offset
 // from the physical one when pulling the player.
-#define BARNACLE_USE_TONGUE_OFFSET 1
+#define BARNACLE_USE_TONGUE_OFFSET 0
 
 
 //-----------------------------------------------------------------------------
@@ -89,9 +91,9 @@ public:
 
 private:
 	void SetAltitude( float flAltitude );
+	void SprayBlood();
 	void SpawnDeathGibs( void );
 
-	void InitTonguePosition( void );
 	CBaseEntity* TongueTouchEnt ( float *pflLength );
 	void BarnacleThink ( void );
 	void SwallowPrey( void );
@@ -108,7 +110,6 @@ private:
 	// Spit out the prey; add physics force!
 	void SpitPrey();
 
-	void SprayBlood();
 
 	// What type of enemy do we have?
 	bool IsEnemyAPlayer();
@@ -227,6 +228,44 @@ inline bool CNPC_Barnacle::IsEnemyAnNPC()
 {
 	return !IsEnemyARagdoll() && (GetEnemy()->MyNPCPointer() != NULL);
 }
+
+// enumerate entities that match a set of edict flags into a static array
+class CTongueEntitiesEnum : public IPartitionEnumerator
+{
+public:
+	CTongueEntitiesEnum( CBaseEntity **pList, int listMax )
+	{
+		m_pList = pList;
+		m_nListMax = listMax;
+		m_nCount = 0;
+	}
+
+	// This gets called	by the enumeration methods with each element
+	// that passes the test.
+	virtual IterationRetval_t EnumElement( IHandleEntity *pHandleEntity )
+	{
+		CBaseEntity *pEntity = gEntList.GetBaseEntity( pHandleEntity->GetRefEHandle() );
+		if ( pEntity )
+		{
+			if ( !AddToList( pEntity ) )
+				return ITERATION_STOP;
+		}
+		return ITERATION_CONTINUE;
+	}
+	
+	int GetCount() { return m_nCount; }
+	bool AddToList( CBaseEntity *pEntity )
+	{
+		m_pList[m_nCount] = pEntity;
+		++m_nCount;
+		return ( m_nCount < m_nListMax );
+	}
+	
+private:
+	int				m_nListMax;
+	int				m_nCount;
+	CBaseEntity		**m_pList;
+};
 
 
 #endif // NPC_BARNACLE_H

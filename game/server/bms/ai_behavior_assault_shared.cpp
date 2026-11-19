@@ -782,7 +782,7 @@ bool CAI_AssaultBehavior::IsValidShootPosition( const Vector &vLocation, CAI_Nod
 		if( m_hAssaultPoint != NULL )
 		{
 			pCuePoint = m_hAssaultPoint;
-			flTolerance = m_hAssaultPoint->m_flAssaultPointTolerance;
+			flTolerance = m_hAssaultPoint->m_flAssaultPointTolerance * RandomFloat( 1.0f, 2.0f );
 		}
 	}
 
@@ -1610,6 +1610,11 @@ void CAI_AssaultGoal::InputBeginAssault( inputdata_t &inputdata )
 
 		if( pActor )
 		{
+			variant_t value;
+			value.SetString( m_RallyPoint );
+			if ( pActor->AcceptInput( "Assault", inputdata.pActivator, inputdata.pCaller, value, inputdata.nOutputID ) )
+				continue;
+
 			// Now use this actor to lookup the Behavior
 			CAI_AssaultBehavior *pBehavior;
 

@@ -275,8 +275,14 @@ void CAI_BaseHelicopter::InputSetHealth( inputdata_t &inputdata )
 {
 	int iNewHealth = inputdata.value.Int();
 
+	if ( iNewHealth <= m_iMaxHealth )
+	{
+		SetHealth( iNewHealth );
+		return;
+	}
+
 	SetHealth( iNewHealth );
-	if ( iNewHealth > GetMaxHealth() )
+	if ( iNewHealth > m_iMaxHealth )
 	{
 		SetMaxHealth( iNewHealth );
 	}
@@ -315,7 +321,7 @@ void CAI_BaseHelicopter::VPhysicsCollision( int index, gamevcollisionevent_t *pE
 	if ( !IsAlive() )
 	{
 		Vector vecDamagePos;
-		pEvent->pInternalData->GetContactPoint( vecDamagePos );
+		pEvent->pInternalData->GetSurfaceNormal( vecDamagePos );
 
 		CTakeDamageInfo info( pOther, pOther, 1.0f, DMG_BLAST );
 		CalculateExplosiveDamageForce( &info, vecDamagePos, GetAbsOrigin() );
@@ -334,17 +340,17 @@ void CAI_BaseHelicopter::ComputeRandomOffset()
 
 void CAI_BaseHelicopter::ComputeIdealPosition( Vector &vecPosition )
 {
-	if ( !HasSpawnFlags( SF_HELICOPTER_NO_RANDOM_OFFSET ) )
-	{
-		if ( gpGlobals->curtime >= m_flRandomOffsetTime )
-		{
-			ComputeRandomOffset();
-		}
-	}
-	else
+	if ( HasSpawnFlags( SF_HELICOPTER_NO_RANDOM_OFFSET ) )
 	{
 		m_vRandomOffset.Init();
 	}
+	else if ( gpGlobals->curtime >= m_flRandomOffsetTime )
+	{
+		ComputeRandomOffset();
+	}
+
+
+
 
 	if ( IsLeading() && GetEnemy() && IsOnPathTrack() )
 	{
@@ -353,14 +359,14 @@ void CAI_BaseHelicopter::ComputeIdealPosition( Vector &vecPosition )
 		return;
 	}
 
-	vecPosition = GetDesiredPosition() - GetAbsOrigin();
+	VectorSubtract( GetDesiredPosition(), GetAbsOrigin(), vecPosition );
 	float flDistToDesiredPosition = vecPosition.Length();
 
 	if ( flDistToDesiredPosition > GetSpeed() )
 	{
 		float flSpeed = GetSpeed();
 		float flCurrentSpeed = GetAbsVelocity().Length();
-		float flMaxSpeed = MIN( flCurrentSpeed + GetMaxAngularAccel().Length(), flSpeed );
+		float flMaxSpeed = Min( flCurrentSpeed + GetMaxAngularAccel().Length(), flSpeed );
 		vecPosition *= flMaxSpeed / flDistToDesiredPosition;
 	}
 	else if ( IsOnPathTrack() )
@@ -368,7 +374,7 @@ void CAI_BaseHelicopter::ComputeIdealPosition( Vector &vecPosition )
 		Vector vecDestVelocity;
 		ComputeNormalizedDestVelocity( &vecDestVelocity );
 		vecDestVelocity *= GetSpeed();
-		vecPosition += vecDestVelocity * ( 1.0f - flDistToDesiredPosition / GetSpeed() );
+		VectorMA( vecPosition, 1.0f - flDistToDesiredPosition / GetSpeed(), vecDestVelocity, vecPosition );
 	}
 
 	vecPosition += GetAbsOrigin() + m_vRandomOffset;
@@ -511,7 +517,7 @@ void CAI_BaseHelicopter::CreateRandomExplosion( int nCount )
 	if ( !GetModelPtr() )
 		return;
 
-	for ( int i = 0; i < MIN( nCount, GetModelPtr()->numbones() ); i++ )
+	for ( int i = 0; i < Min( nCount, GetModelPtr()->numbones() ); i++ )
 	{
 		CreateExplosion( false, Vector( 0, 0, 0 ) );
 	}
