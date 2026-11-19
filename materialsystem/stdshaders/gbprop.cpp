@@ -1021,7 +1021,7 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 
 		if ( bMorphing )
 		{
-			pShader->SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_10, VERTEX_SHADER_SHADER_SPECIFIC_CONST_11, SHADER_VERTEXTEXTURE_SAMPLER0, bIsDecal ? 1.0f : 0.0f );
+			pShader->SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_10, VERTEX_SHADER_SHADER_SPECIFIC_CONST_11, SHADER_VERTEXTEXTURE_SAMPLER0, ( unsigned int )bIsDecal );
 		}
 
 		if ( bAmbientOnly )	// Override optimal light state
@@ -1161,8 +1161,8 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			float vScreenParams[4];
 			vScreenParams[0] = 1.0f / viewport.m_nWidth;
 			vScreenParams[1] = 1.0f / viewport.m_nHeight;
-			vScreenParams[2] = ( 1.0f / viewport.m_nWidth ) * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
-			vScreenParams[3] = ( 1.0f / viewport.m_nHeight ) * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams[2] = vScreenParams[0] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams[3] = vScreenParams[1] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
 			DynamicCmdsOut.SetPixelShaderConstant( 22, vScreenParams );
 
 			float vSpecularColor[3] = { 0.0f, 0.0f, 0.0f };
@@ -1200,8 +1200,8 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			float vScreenParams[4];
 			vScreenParams[0] = 1.0f / viewport.m_nWidth;
 			vScreenParams[1] = 1.0f / viewport.m_nHeight;
-			vScreenParams[2] = ( 1.0f / viewport.m_nWidth ) * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
-			vScreenParams[3] = ( 1.0f / viewport.m_nHeight ) * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams[2] = vScreenParams[0] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams[3] = vScreenParams[1] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
 			DynamicCmdsOut.SetPixelShaderConstant( 22, vScreenParams );
 			DynamicCmdsOut.BindStandardTexture( SHADER_SAMPLER6, TEXTURE_BLACK );
 		}

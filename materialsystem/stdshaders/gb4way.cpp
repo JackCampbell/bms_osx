@@ -118,7 +118,7 @@ void DrawGB4Way_GBuffer( CBaseVSShader *pShader, IMaterialVar** params, IShaderD
 				CCommandBufferBuilder< CFixedCommandStorageBuffer< 5000 > > staticCmdsBuf;
 
 				staticCmdsBuf.SetVertexShaderConstant4( VERTEX_SHADER_SHADER_SPECIFIC_CONST_0,
-					bSeamlessMapping ? params[info.m_nSeamlessMappingScale]->GetFloatValue() : 0.0f, hasVertexColor, 0.0f, 0.0f );
+					bSeamlessMapping ? params[info.m_nSeamlessMappingScale]->GetFloatValue() : 0.0f, ( int )hasVertexColor, 0.0f, 0.0f );
 				staticCmdsBuf.End();
 				// now, copy buf
 				pContextData->m_pStaticCmds = new uint8[staticCmdsBuf.Size()];
@@ -160,7 +160,8 @@ void DrawGB4Way_GBuffer( CBaseVSShader *pShader, IMaterialVar** params, IShaderD
 
 			if ( bFullBlend )
 			{
-				float vBlendParams[32] = { 0 };
+				float vBlendParams[32];
+				memset( vBlendParams, 0, sizeof( vBlendParams ) );
 				if ( info.m_nTexture2uvScale != -1 )
 				{
 					params[ info.m_nTexture2uvScale ]->GetVecValue( &vBlendParams[ 0 ], 2 );
@@ -199,7 +200,7 @@ void DrawGB4Way_GBuffer( CBaseVSShader *pShader, IMaterialVar** params, IShaderD
 				vBlendParams[ 22 ] = clamp( GetFloatParam( info.m_nTexture3BlendStart, params, 0.0f ), 0.0f, 1.0f );
 				vBlendParams[ 23 ] = clamp( GetFloatParam( info.m_nTexture3BlendEnd, params, 1.0f ), 0.0f, 1.0f );
 
-				vBlendParams[ 24 ] = hasSSBump ? 2.0f : hasBump;
+				vBlendParams[ 24 ] = hasSSBump ? 2 : hasBump;
 				vBlendParams[ 25 ] = GetIntParam( info.m_nTexture3BlendMode, params );
 				vBlendParams[ 26 ] = GetIntParam( info.m_nTexture4BlendMode, params );
 
@@ -230,7 +231,7 @@ void DrawGB4Way_GBuffer( CBaseVSShader *pShader, IMaterialVar** params, IShaderD
 			}
 			else
 			{
-				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant4( 0, hasSSBump ? 2.0f : hasBump, 0.0f, 0.0f, 0.0f );
+				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant4( 0, hasSSBump ? 2 : hasBump, 0.0f, 0.0f, 0.0f );
 			}
 
 			if ( hasBump )
