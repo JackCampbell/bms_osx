@@ -792,6 +792,7 @@ float CBaseVSShader::GetAmbientLightCubeLuminance( )
 }
 
 #ifndef GAME_SHADER_DLL
+#if 0
 const char *CBaseVSShader::UnlitGeneric_ComputePixelShaderName( bool bMask,
 																bool bEnvmap,
 																bool bBaseTexture,
@@ -852,6 +853,8 @@ const char *CBaseVSShader::UnlitGeneric_ComputePixelShaderName( bool bMask,
 		return s_pPixelShaders[pshIndex];
 	}
 }
+#endif
+#line 855
 
 
 //-----------------------------------------------------------------------------
@@ -882,6 +885,7 @@ void CBaseVSShader::SetHWMorphVertexShaderState( int nDimConst, int nSubrectCons
 }
 
 
+#if 0
 //-----------------------------------------------------------------------------
 // Vertex shader unlit generic pass
 //-----------------------------------------------------------------------------
@@ -1521,6 +1525,8 @@ void CBaseVSShader::DrawWorldBumpedUsingVertexShader( int baseTextureVar, int ba
 			bBlendSpecular );
 	}
 }
+#endif
+#line 1524
 #endif // GAME_SHADER_DLL
 
 
@@ -1891,6 +1897,7 @@ void CBaseVSShader::DrawFlashlight_dx90( IMaterialVar** params, IShaderDynamicAP
 
 #endif
 
+#if 0
 void CBaseVSShader::InitParamsUnlitGeneric_DX8(
 		int baseTextureVar,
 		int detailScaleVar,
@@ -1990,6 +1997,8 @@ void CBaseVSShader::InitUnlitGeneric_DX8(
 			LoadTexture( envmapMaskVar );
 	}
 }
+#endif
+#line 1993
 #endif // GAME_SHADER_DLL
 
 #endif // !_STATIC_LINKED || STDSHADER_DX8_DLL_EXPORT

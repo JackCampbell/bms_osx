@@ -102,3 +102,6 @@
 0xf35c0 _ZN9Teeth_DX97CShader11DrawGBTeethEPP12IMaterialVarP17IShaderDynamicAPIP13IShaderShadow23VertexCompressionType_t
 # shaderlib: CS:GO's ITexture* overload of GetShaderAPITextureBindHandle (unnamed in the map; CSM atlas binds)
 0x14db60 _ZN11CBaseShader29GetShaderAPITextureBindHandleEP8ITextureii
+# BaseVSShader helpers retail keeps between SetAmbientCubeDynamicStateVertexShader and EvaluateBlendRequirements (unnamed in the map)
+0x51ca0 _ZN13CBaseVSShader28GetAmbientLightCubeLuminanceEv
+0x51cd0 _ZN13CBaseVSShader27SetHWMorphVertexShaderStateEii22VertexTextureSampler_tf
