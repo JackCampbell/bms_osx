@@ -23,7 +23,7 @@ for v in "$@"; do
     echo "cd $(echo "$line" | grep -oE 'PROJECTDIR=[^ ]+' | cut -d= -f2) && $line $v" >> "$script"
   done
 done
-docker run --rm --platform linux/amd64 -v "$SRC":/workspace/src -v "$OUT":/out "$IMAGE" \
+docker run --rm --platform linux/amd64 --cpus "${CPUS:-2}" -v "$SRC":/workspace/src -v "$OUT":/out "$IMAGE" \
   bash -c "for s in /out/v*.sh; do bash \$s 2>&1 | grep -E ' error' | head -3 || true; done" >&2
 i=0
 for v in "$@"; do
