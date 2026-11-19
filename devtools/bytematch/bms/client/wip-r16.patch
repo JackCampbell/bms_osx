@@ -285,6 +285,58 @@ index 24c156b8..69497a9e 100644
  			$File	"bms\init_0097_CWeapon_Tripmine.cpp"
  			$File	"bms\init_0108_cl_tree_sway_dir.cpp"
  			$File	"bms\init_0111.cpp"
+diff --git a/game/client/clientleafsystem.cpp b/game/client/clientleafsystem.cpp
+index fa3a0097..5e4e91f7 100644
+--- a/game/client/clientleafsystem.cpp
++++ b/game/client/clientleafsystem.cpp
+@@ -91,6 +91,7 @@ public:
+ // Methods of IClientLeafSystem
+ public:
+ 	
++	virtual void DisableShadowDepthRendering( ClientRenderHandle_t handle, bool bDisable );
+ 	virtual void AddRenderable( IClientRenderable* pRenderable, RenderGroup_t group );
+ 	virtual bool IsRenderableInPVS( IClientRenderable *pRenderable );
+ 	virtual void CreateRenderableHandle( IClientRenderable* pRenderable, bool bIsStaticProp );
+@@ -255,6 +256,7 @@ private:
+ 		unsigned short		m_FirstShadow;	// The first shadow caster that cast on it
+ 		short m_Area;	// -1 if the renderable spans multiple areas.
+ 		signed char			m_TranslucencyCalculatedView;
++		unsigned char		m_bDisableShadowDepthRendering : 1;	// Should we not render into the shadow depth map?
+ 	};
+ 
+ 	// The leaf contains an index into a list of renderables
+@@ -705,6 +707,18 @@ void CClientLeafSystem::EnableAlternateSorting( ClientRenderHandle_t handle, boo
+ //-----------------------------------------------------------------------------
+ // Add/remove renderable
+ //-----------------------------------------------------------------------------
++void CClientLeafSystem::DisableShadowDepthRendering( ClientRenderHandle_t handle, bool bDisable )
++{
++	if ( handle == INVALID_CLIENT_RENDER_HANDLE )
++		return;
++
++	RenderableInfo_t &info = m_Renderables[handle];
++	if ( bDisable != info.m_bDisableShadowDepthRendering )
++	{
++		info.m_bDisableShadowDepthRendering = bDisable;
++	}
++}
++
+ void CClientLeafSystem::AddRenderable( IClientRenderable* pRenderable, RenderGroup_t group )
+ {
+ 	// force a relink we we try to draw it for the first time
+diff --git a/game/client/clientleafsystem.h b/game/client/clientleafsystem.h
+index dd48ec0b..30a436ea 100644
+--- a/game/client/clientleafsystem.h
++++ b/game/client/clientleafsystem.h
+@@ -135,6 +135,8 @@ public:
+ abstract_class IClientLeafSystem : public IClientLeafSystemEngine, public IGameSystemPerFrame
+ {
+ public:
++	virtual void DisableShadowDepthRendering( ClientRenderHandle_t handle, bool bDisable ) = 0;
++
+ 	// Adds and removes renderables from the leaf lists
+ 	virtual void AddRenderable( IClientRenderable* pRenderable, RenderGroup_t group ) = 0;
+ 
 diff --git a/game/client/game_controls/spectatorgui.h b/game/client/game_controls/spectatorgui.h
 index b8b83255..d92ecca7 100644
 --- a/game/client/game_controls/spectatorgui.h
