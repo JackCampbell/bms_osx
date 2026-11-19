@@ -4,7 +4,7 @@
 # usage: tu.sh [-v] <name> [<name> ...]     name: npc_leech or npc_leech.cpp
 #   -v   list every function (status, ours/retail size) instead of only the summary
 # Objects: game/server/obj_npc3/<name>.o; JSON per TU: obj_logs/npc3/<name>.json.
-# Env: JOBS (parallel compiles, default 4), RETAIL, PY.
+# Env: JOBS (parallel compiles, default 4), RETAIL, PY, EXTRA (extra compiler flags, diagnostics only).
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../../.." && pwd)
@@ -24,7 +24,7 @@ for n in "$@"; do
   n=${n%.cpp}; n=${n##*/}; names+=("$n")
   c=${CMD//@OBJ@//workspace/src/game/server/obj_npc3/$n.o}
   c=${c//@SRC@//workspace/src/game/server/bms/$n.cpp}
-  echo "( $c > /workspace/src/obj_logs/npc3/$n.err 2>&1 || echo FAIL $n )" >> "$script"
+  echo "( $c ${EXTRA:-} > /workspace/src/obj_logs/npc3/$n.err 2>&1 || echo FAIL $n )" >> "$script"
 done
 # measurement-only header overlays (see overlay/README.md), mounted over the tree
 mounts=(); created=()

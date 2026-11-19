@@ -335,7 +335,7 @@ public:
 	int		SelectCombatSchedule_Phase2( void );
 	int		SelectCombatSchedule_Phase3( void );
 	int		SelectCombatSchedule_Phase4( void );
-	int		SelectCombatSchedule_Phase4_Think( void );
+	void	SelectCombatSchedule_Phase4_Think( void );
 
 	bool	CanHeal( void );
 	bool	IsThereAPylonWithOkCrystals( void );

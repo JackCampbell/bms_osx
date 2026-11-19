@@ -15,6 +15,7 @@
 #include "ai_schedule.h"
 #include "ai_hint.h"
 #include "ai_squad.h"
+#include "npc_xontroller.h"
 #include "ai_senses.h"
 #include "npcevent.h"
 #include "props.h"
@@ -55,18 +56,11 @@ private:
 	EHANDLE m_hTargetEntity;
 };
 
+bool CalculateRandomPointsInSphereFractal3( float flRadius, float flVariance, CUtlVector<Vector> &list );
+bool CalculateRandomPointsInSphereFractal4( float flRadius, float flVariance, CUtlVector<Vector> &list );
 bool CalculateRandomPointsInSphereFractal9( float flRadius, float flInnerVariance, float flOuterVariance, float flMinDist, CUtlVector<Vector> &list );
 bool CalculateRandomPointsInSphereFractal12( float flRadius, float flInnerVariance, float flOuterVariance, float flMinDist, CUtlVector<Vector> &list );
 bool CalculateRandomPointsInSphereFractal16( float flRadius, float flInnerVariance, float flOuterVariance, float flMinDist, CUtlVector<Vector> &list );
-
-// Declared in npc_xontroller.cpp; only its telekinesis selection is read here.
-class CNPC_Xontroller : public CAI_BaseNPC
-{
-public:
-	virtual ~CNPC_Xontroller();
-
-	CUtlVector<EHANDLE> &SelectedTelekinesisObjects( void ) { return *(CUtlVector<EHANDLE> *)( (byte *)this + 0xff0 ); }
-};
 
 extern ConVar sk_detenator_energy_max_speed;
 
@@ -2580,13 +2574,426 @@ void CNPC_Nihilanth::StartTask( const Task_t *pTask )
 		break;
 	}
 }
-int CNPC_Nihilanth::SelectCombatSchedule( void ) { return SCHED_NONE; }
+int CNPC_Nihilanth::SelectCombatSchedule( void )
+{
+	switch ( m_tNHState )
+	{
+	case NH_STATE_IDLE:
+		break;
+
+	case NH_STATE_PHASE1:
+		return SelectCombatSchedule_Phase1();
+
+	case NH_STATE_PHASE2:
+		return SelectCombatSchedule_Phase2();
+
+	case NH_STATE_PHASE3:
+		return SelectCombatSchedule_Phase3();
+
+	case NH_STATE_PHASE4:
+		return SelectCombatSchedule_Phase4();
+
+	case NH_STATE_HEAL:
+		myParams.Reset();
+		if ( gpGlobals->curtime > m_flNextAttack )
+		{
+			SetHealth( sk_nihi_hp_max.GetInt() / 2 );
+			if ( m_pShield )
+			{
+				m_pShield->SetHealth( sk_nihi_hp_shield.GetInt() / 2 );
+			}
+			m_flNextAttack = gpGlobals->curtime + 5.0f;
+			return SCHED_NIHILANTH_DRAW_HEALTH;
+		}
+		break;
+
+	case NH_STATE_ZAP1:
+		myParams.Reset();
+		if ( gpGlobals->curtime > m_flNextAttack )
+		{
+			m_flNextAttack = gpGlobals->curtime + 10.0f;
+			return SCHED_NIHILANTH_ZAP;
+		}
+		break;
+
+	case NH_STATE_ZAP2:
+		myParams.Reset();
+		if ( gpGlobals->curtime > m_flNextAttack )
+		{
+			m_flNextAttack = gpGlobals->curtime + 10.0f;
+			return SCHED_NIHILANTH_ZAP_P2;
+		}
+		break;
+
+	case NH_STATE_FINALFLASH:
+		myParams.Reset();
+		if ( gpGlobals->curtime > m_flNextAttack )
+		{
+			m_flNextAttack = gpGlobals->curtime + 1000.0f;
+			return SCHED_NIHILANTH_FINAL_FLASH;
+		}
+		break;
+
+	case NH_STATE_BALLZ1:
+		myParams.Reset();
+		if ( gpGlobals->curtime > m_flNextAttack )
+		{
+			m_flNextAttack = gpGlobals->curtime + 3.0f;
+			return SCHED_NIHILANTH_ENERGY_BALL_ATTACK;
+		}
+		break;
+
+	case NH_STATE_BALLZ2:
+		myParams.Reset();
+		if ( gpGlobals->curtime > m_flNextAttack )
+		{
+			m_flNextAttack = gpGlobals->curtime + 30.0f;
+			return SCHED_NIHILANTH_ENERGY_BALL_ATTACK_P2;
+		}
+		break;
+
+	case NH_STATE_BALLZ3:
+		myParams.Reset();
+		if ( gpGlobals->curtime > m_flNextAttack )
+		{
+			m_flNextAttack = gpGlobals->curtime + 20.0f;
+			return SCHED_NIHILANTH_ENERGY_BALL_ATTACK_P3;
+		}
+		break;
+
+	case NH_STATE_SHOCKWAVE:
+		myParams.Reset();
+		if ( gpGlobals->curtime > m_flNextAttack )
+		{
+			m_flNextAttack = gpGlobals->curtime + 40.0f;
+			return SCHED_NIHILANTH_SHOCKWAVE_ATTACK;
+		}
+		break;
+
+	case NH_STATE_MORTAR:
+	case NH_STATE_MORTAR_2:
+	case NH_STATE_MORTAR_3:
+		myParams.Reset();
+		if ( gpGlobals->curtime > m_flNextAttack )
+		{
+			m_flNextAttack = gpGlobals->curtime + 2500.0f;
+			return SCHED_NIHILANTH_MORTAR_SIMPLE;
+		}
+		break;
+
+	case NH_STATE_SUMMON:
+		myParams.Reset();
+		if ( gpGlobals->curtime > m_flNextAttack )
+		{
+			m_flNextAttack = gpGlobals->curtime + 500.0f;
+			return SCHED_NIHILANTH_SUMMON;
+		}
+		break;
+
+	case NH_STATE_VORTEXSHIELD:
+		myParams.Reset();
+		if ( gpGlobals->curtime > m_flNextAttack )
+		{
+			m_flNextAttack = gpGlobals->curtime + 500.0f;
+			return SCHED_NIHILANTH_VORTEX_SHIELD;
+		}
+		break;
+
+	case NH_STATE_TELE_PROPS:
+	case NH_STATE_TELEPROPS_2:
+	case NH_STATE_TELEPROPS_3:
+		myParams.Reset();
+		if ( gpGlobals->curtime > m_flNextAttack )
+		{
+			m_flNextAttack = gpGlobals->curtime + 600.0f;
+			return SCHED_NIHILANTH_TELE_PROP;
+		}
+		break;
+
+	case NH_STATE_BALLZOUT:
+		myParams.Reset();
+		if ( gpGlobals->curtime > m_flNextAttack )
+		{
+			m_flNextAttack = gpGlobals->curtime + 600.0f;
+			return SCHED_NIHILANTH_BALLZ_OUT;
+		}
+		break;
+
+	case NH_STATE_DROPMOON:
+		myParams.Reset();
+		if ( gpGlobals->curtime > m_flNextAttack )
+		{
+			m_flNextAttack = gpGlobals->curtime + 600.0f;
+			return SCHED_NIHILANTH_DROP_MOON;
+		}
+		break;
+
+	case NH_STATE_BEAMSWIPE:
+		myParams.Reset();
+		if ( gpGlobals->curtime > m_flNextAttack )
+		{
+			m_flNextAttack = gpGlobals->curtime + 600.0f;
+			return SCHED_NIHILANTH_BEAM_SWIPE;
+		}
+		break;
+
+	case NH_STATE_TELEKENESIS:
+		myParams.Reset();
+		if ( gpGlobals->curtime > m_flNextAttack )
+		{
+			m_flNextAttack = gpGlobals->curtime + 100.0f;
+			return SCHED_NIHILANTH_TELEKINESIS;
+		}
+		break;
+
+	case NH_STATE_SUMMON_2:
+		myParams.Reset();
+		if ( gpGlobals->curtime > m_flNextAttack )
+		{
+			m_flNextAttack = gpGlobals->curtime + 500.0f;
+			return SCHED_NIHILANTH_SUMMON;
+		}
+		break;
+
+	case NH_STATE_SUMMON_3:
+		myParams.Reset();
+		if ( gpGlobals->curtime > m_flNextAttack )
+		{
+			m_flNextAttack = gpGlobals->curtime + 500.0f;
+			return SCHED_NIHILANTH_SUMMON;
+		}
+		break;
+
+	case NH_STATE_ROCKBARRIER1:
+		if ( gpGlobals->curtime > m_flNextAttack )
+		{
+			LaunchRockBarrier1();
+			m_flNextAttack = gpGlobals->curtime + 500.0f;
+		}
+		break;
+
+	case NH_STATE_ROCKBARRIER2:
+		if ( gpGlobals->curtime > m_flNextAttack )
+		{
+			LaunchRockBarrier2();
+			m_flNextAttack = gpGlobals->curtime + 500.0f;
+		}
+		break;
+	}
+
+	return SCHED_IDLE_STAND;
+}
 int CNPC_Nihilanth::SelectCombatSchedule_Default( void )
 {
 	return SelectCombatSchedule_Phase3();
 }
-int CNPC_Nihilanth::SelectCombatSchedule_Phase1( void ) { return SCHED_NONE; }
-int CNPC_Nihilanth::SelectCombatSchedule_Phase2( void ) { return SCHED_NONE; }
+int CNPC_Nihilanth::SelectCombatSchedule_Phase1( void )
+{
+	if ( myParams.bCanFlinch )
+	{
+		myParams.bCanFlinch = false;
+		return SCHED_NIHILANTH_ENERGY_BALL_ATTACK_P3;
+	}
+
+	if ( HasCondition( COND_NIHI_INTERRUPT_HEAVY_DAMAGE ) )
+	{
+		ClearCondition( COND_SHIELD_DAMAGED_LIGHT );
+		ClearCondition( COND_SHIELD_DAMAGED_HEAVY );
+		myParams.bLatScheduleWasRelief = true;
+		myParams.nextFlinchTime = gpGlobals->curtime + sk_nihi_flinch_time_p1.GetFloat();
+		return SCHED_NIHILANTH_RELIEF_FLINCH;
+	}
+
+	if ( !myParams.bLatScheduleWasRelief && RandomInt( 0, 100 ) < 50 )
+	{
+		myParams.bLatScheduleWasRelief = true;
+		return RandomInt( 0, 3 ) == 2 ? SCHED_NIHILANTH_RELIEF_SCARED : SCHED_NIHILANTH_RELIEF_ANGER;
+	}
+
+	if ( HasCondition( COND_ATK_CAMPING_COUNTER ) )
+	{
+		myParams.playerHealingTime = gpGlobals->curtime + sk_nihi_camp_player_heal_threshold.GetFloat();
+		return SCHED_NIHILANTH_BALLZ_OUT;
+	}
+
+	myParams.bLatScheduleWasRelief = false;
+
+	int arrWeights[NIHI_WT_COUNT];
+	for ( int i = 0; i < NIHI_WT_COUNT; i++ )
+		arrWeights[i] = 0;
+
+	if ( HasCondition( COND_ATK_BALLZ ) )
+		arrWeights[NIHI_WT_BALLZ] += sk_nihi_p1_ballz_wt.GetInt();
+	if ( HasCondition( COND_ATK_ZAP ) )
+		arrWeights[NIHI_WT_ZAP] += sk_nihi_p1_zap_wt.GetInt();
+	if ( HasCondition( COND_ATK_MORTAR ) && myParams.lastsched != NIHI_WT_MORTAR )
+		arrWeights[NIHI_WT_MORTAR] += sk_nihi_p1_mortar_wt.GetInt();
+	if ( HasCondition( COND_ATK_SUMMON ) )
+		arrWeights[NIHI_WT_SUMMON] += sk_nihi_p1_summon_wt.GetInt();
+	if ( HasCondition( COND_ATK_SHOCKWAVE ) )
+		arrWeights[NIHI_WT_SHOCKWAVE] += sk_nihi_p1_shockwave_wt.GetInt();
+	if ( HasCondition( COND_ATK_TELEKENESIS ) )
+	{
+		if ( IsThereTelekinesisPropsInMap( MAKE_STRING( "phyxprop" ) ) && myParams.lastsched != NIHI_WT_TELEKINESIS )
+			arrWeights[NIHI_WT_TELEKINESIS] += sk_nihi_p1_tk_wt.GetInt();
+	}
+	if ( HasCondition( COND_ATK_TELEPORT_PROPS ) && myParams.lastsched != NIHI_WT_TELEPROPS )
+		arrWeights[NIHI_WT_TELEPROPS] += sk_nihi_p1_tp_wt.GetInt();
+
+	int arrRanges[NIHI_WT_COUNT];
+	int nTotal = 0;
+	for ( int i = 0; i < NIHI_WT_COUNT; i++ )
+	{
+		nTotal += arrWeights[i];
+		arrRanges[i] = nTotal;
+	}
+
+	int nRand = RandomInt( 0, nTotal );
+	int nSelected = -1;
+	for ( int i = 0; i < NIHI_WT_COUNT; i++ )
+	{
+		if ( nRand < arrRanges[i] )
+		{
+			nSelected = i;
+			break;
+		}
+	}
+
+	myParams.lastsched = nSelected;
+
+	switch ( nSelected )
+	{
+	case NIHI_WT_BALLZ:
+		return SCHED_NIHILANTH_ENERGY_BALL_ATTACK_P3;
+	case NIHI_WT_ZAP:
+		return SCHED_NIHILANTH_ZAP;
+	case NIHI_WT_MORTAR:
+		return SCHED_NIHILANTH_MORTAR_SIMPLE;
+	case NIHI_WT_SUMMON:
+		return SCHED_NIHILANTH_SUMMON;
+	case NIHI_WT_SHOCKWAVE:
+		return SCHED_NIHILANTH_SHOCKWAVE_ATTACK;
+	case NIHI_WT_TELEKINESIS:
+		return SCHED_NIHILANTH_TELEKINESIS;
+	case NIHI_WT_TELEPROPS:
+		return SCHED_NIHILANTH_TELE_PROP;
+	}
+
+	myParams.lastsched = -1;
+	return SCHED_NIHILANTH_BEAM_SWIPE;
+}
+int CNPC_Nihilanth::SelectCombatSchedule_Phase2( void )
+{
+	if ( m_bForceIdle )
+		return SCHED_IDLE_STAND;
+
+	if ( IsCurSchedule( SCHED_NIHILANTH_DRAW_HEALTH ) && HasCondition( COND_NIHILANTH_PYLON_KILLED ) )
+	{
+		myParams.bLatScheduleWasRelief = true;
+		myParams.arrAtks[NIHI_WT_HEALING].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_HEALING].fCoolDownMin;
+		myParams.arrAtks[NIHI_WT_HEALING].listTimes.AddToTail( gpGlobals->curtime + myParams.arrAtks[NIHI_WT_HEALING].fCoolDown );
+		ClearCondition( COND_NIHILANTH_PYLON_KILLED );
+		return SCHED_NIHILANTH_DRAW_HEALTH_INTERRUPT;
+	}
+
+	if ( HasCondition( COND_NIHI_INTERRUPT_HEAVY_DAMAGE ) )
+	{
+		myParams.bLatScheduleWasRelief = true;
+		myParams.nextFlinchTime = gpGlobals->curtime + sk_nihi_flinch_time_p2.GetFloat();
+		return SCHED_NIHILANTH_RELIEF_FLINCH;
+	}
+
+	if ( myParams.bPlayerDamaged && !myParams.bLatScheduleWasRelief )
+	{
+		myParams.bLatScheduleWasRelief = true;
+		return RandomInt( 0, 3 ) == 2 ? SCHED_NIHILANTH_RELIEF_SCARED : SCHED_NIHILANTH_RELIEF_ANGER;
+	}
+
+	if ( HasCondition( COND_ATK_CAMPING_COUNTER ) )
+	{
+		myParams.playerHealingTime = gpGlobals->curtime + sk_nihi_camp_player_heal_threshold.GetFloat();
+		return SCHED_NIHILANTH_BALLZ_OUT;
+	}
+
+	if ( m_bFirstHealInPhase2 ||
+		( ( HasCondition( COND_NIHI_INTERRUPT_NEED_HEAL_URGENT ) || HasCondition( COND_ATK_HEALING ) ) &&
+		  !IsCurSchedule( SCHED_NIHILANTH_DRAW_HEALTH ) && !IsCurSchedule( SCHED_NIHILANTH_DRAW_HEALTH_INTERRUPT ) && !IsCurSchedule( SCHED_NIHILANTH_SUMMON_AND_HEAL ) ) )
+	{
+		myParams.bLatScheduleWasRelief = true;
+		return SCHED_NIHILANTH_DRAW_HEALTH;
+	}
+
+	myParams.bLatScheduleWasRelief = false;
+
+	int arrWeights[NIHI_WT_COUNT];
+	for ( int i = 0; i < NIHI_WT_COUNT; i++ )
+		arrWeights[i] = 0;
+
+	if ( HasCondition( COND_ATK_BALLZ ) && myParams.lastsched != NIHI_WT_BALLZ )
+		arrWeights[NIHI_WT_BALLZ] += sk_nihi_p2_ballz_wt.GetInt();
+	if ( HasCondition( COND_ATK_MORTAR ) && myParams.lastsched != NIHI_WT_MORTAR )
+		arrWeights[NIHI_WT_MORTAR] += sk_nihi_p2_mortar_wt.GetInt();
+	if ( HasCondition( COND_ATK_SHOCKWAVE ) )
+		arrWeights[NIHI_WT_SHOCKWAVE] += sk_nihi_p2_shockwave_wt.GetInt();
+	if ( HasCondition( COND_ATK_BEAMSWIPE ) && myParams.lastsched != NIHI_WT_BEAMSWIPE )
+		arrWeights[NIHI_WT_BEAMSWIPE] += sk_nihi_p2_bswipe_wt.GetInt();
+	if ( HasCondition( COND_ATK_TELEKENESIS ) )
+	{
+		if ( IsThereTelekinesisPropsInMap( MAKE_STRING( "phyxprop" ) ) > 0 && myParams.lastsched != NIHI_WT_TELEKINESIS )
+		{
+			if ( m_listPylons.Count() < 1 && myParams.lastsched == NIHI_WT_SUMMON && RandomInt( 0, 100 ) < 60 )
+				return SCHED_NIHILANTH_TELEKINESIS;
+
+			arrWeights[NIHI_WT_TELEKINESIS] += sk_nihi_p2_tk_wt.GetInt();
+		}
+	}
+	if ( HasCondition( COND_ATK_TELEPORT_PROPS ) && myParams.lastsched != NIHI_WT_TELEPROPS )
+		arrWeights[NIHI_WT_TELEPROPS] += sk_nihi_p2_tp_wt.GetInt();
+
+	int arrRanges[NIHI_WT_COUNT];
+	int nTotal = 0;
+	for ( int i = 0; i < NIHI_WT_COUNT; i++ )
+	{
+		nTotal += arrWeights[i];
+		arrRanges[i] = nTotal;
+	}
+
+	int nRand = RandomInt( 0, nTotal );
+	int nSelected = -1;
+	for ( int i = 0; i < NIHI_WT_COUNT; i++ )
+	{
+		if ( nRand < arrRanges[i] )
+		{
+			nSelected = i;
+			break;
+		}
+	}
+
+	myParams.lastsched = nSelected;
+
+	switch ( nSelected )
+	{
+	case NIHI_WT_BALLZ:
+		return SCHED_NIHILANTH_ENERGY_BALL_ATTACK_P3;
+	case NIHI_WT_ZAP:
+		return SCHED_NIHILANTH_ZAP_P2;
+	case NIHI_WT_MORTAR:
+		return SCHED_NIHILANTH_MORTAR_SIMPLE_NOWAIT;
+	case NIHI_WT_SUMMON:
+		return SCHED_NIHILANTH_SUMMON;
+	case NIHI_WT_SHOCKWAVE:
+		return SCHED_NIHILANTH_SHOCKWAVE_ATTACK;
+	case NIHI_WT_TELEKINESIS:
+		return SCHED_NIHILANTH_TELEKINESIS;
+	case NIHI_WT_TELEPROPS:
+		return SCHED_NIHILANTH_TELE_PROP;
+	case NIHI_WT_BEAMSWIPE:
+		return SCHED_NIHILANTH_BEAM_SWIPE;
+	}
+
+	myParams.lastsched = -1;
+	return SCHED_NIHILANTH_BEAM_SWIPE;
+}
 int CNPC_Nihilanth::SelectCombatSchedule_Phase3( void )
 {
 	if ( m_bForceIdle )
@@ -2684,7 +3091,10 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase3( void )
 		return SCHED_NIHILANTH_FINAL_FLASH;
 	}
 
-	int arrWeights[NIHI_WT_COUNT] = { 0 };
+	int arrWeights[NIHI_WT_COUNT];
+	for ( int i = 0; i < NIHI_WT_COUNT; i++ )
+		arrWeights[i] = 0;
+
 	if ( HasCondition( COND_ATK_BALLZ ) && myParams.arrAtksBlocked[NIHI_WT_BALLZ] == 0 )
 		arrWeights[NIHI_WT_BALLZ] += sk_nihi_p3_ballz_wt.GetInt();
 	if ( HasCondition( COND_ATK_ZAP ) && myParams.lastsched != NIHI_WT_ZAP && myParams.arrAtksBlocked[NIHI_WT_ZAP] == 0 )
@@ -2777,7 +3187,102 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase3( void )
 	myParams.NotifyAttackInternal( NIHI_WT_BEAMSWIPE, true );
 	return RandomInt( 0, 100 ) > 29 ? SCHED_NIHILANTH_RELIEF_ANGER : SCHED_NIHILANTH_BEAM_SWIPE;
 }
-int CNPC_Nihilanth::SelectCombatSchedule_Phase4_Think( void ) { return SCHED_NONE; }
+void CNPC_Nihilanth::SelectCombatSchedule_Phase4_Think( void )
+{
+	if ( HasCondition( COND_ATK_CAMPING_COUNTER ) )
+	{
+		myParams.NotifyAttackInternal( NIHI_WT_CAMP, true );
+		myParams.playerHealingTime = gpGlobals->curtime + sk_nihi_camp_player_heal_threshold.GetFloat();
+		LaunchBallzOut();
+		return;
+	}
+
+	myParams.bLatScheduleWasRelief = false;
+
+	if ( IsCurSchedule( SCHED_NIHILANTH_MORTAR_SIMPLE ) && RandomInt( 0, 100 ) < 50 && NIHI_ATK_AVAILABLE( NIHI_WT_BARRIERS ) )
+	{
+		m_OnBarrierRequest.FireOutput( this, this );
+		return;
+	}
+
+	int arrWeights[NIHI_WT_COUNT];
+	for ( int i = 0; i < NIHI_WT_COUNT; i++ )
+		arrWeights[i] = 0;
+
+	if ( HasCondition( COND_ATK_MORTAR ) && myParams.lastsched != NIHI_WT_MORTAR && myParams.arrAtksBlocked[NIHI_WT_MORTAR] == 0 )
+		arrWeights[NIHI_WT_MORTAR] += sk_nihi_p4_mortar_wt.GetInt();
+	if ( HasCondition( COND_ATK_SHOCKWAVE ) && myParams.arrAtksBlocked[NIHI_WT_SHOCKWAVE] == 0 )
+		arrWeights[NIHI_WT_SHOCKWAVE] += sk_nihi_p4_shockwave_wt.GetInt();
+	if ( HasCondition( COND_ATK_TELEKENESIS ) && myParams.arrAtksBlocked[NIHI_WT_TELEKINESIS] == 0 )
+		arrWeights[NIHI_WT_TELEKINESIS] += sk_nihi_p4_tk_wt.GetInt();
+	if ( HasCondition( COND_ATK_TELEPORT_PROPS ) && myParams.lastsched != NIHI_WT_TELEPROPS && myParams.arrAtksBlocked[NIHI_WT_TELEPROPS] == 0 )
+		arrWeights[NIHI_WT_TELEPROPS] += sk_nihi_p4_tp_wt.GetInt();
+	if ( HasCondition( COND_ATK_CAMPING_COUNTER ) && myParams.lastsched != NIHI_WT_CAMP && myParams.arrAtksBlocked[NIHI_WT_CAMP] == 0 )
+		arrWeights[NIHI_WT_CAMP] += sk_nihi_p4_camp_wt.GetInt();
+
+	int arrRanges[NIHI_WT_COUNT];
+	int nTotal = 0;
+	for ( int i = 0; i < NIHI_WT_COUNT; i++ )
+	{
+		nTotal += arrWeights[i];
+		arrRanges[i] = nTotal;
+	}
+
+	int nRand = RandomInt( 0, nTotal );
+	int nSelected = -1;
+	for ( int i = 0; i < NIHI_WT_COUNT; i++ )
+	{
+		if ( nRand < arrRanges[i] )
+		{
+			nSelected = i;
+			break;
+		}
+	}
+
+	myParams.lastsched = nSelected;
+
+	switch ( nSelected )
+	{
+	case NIHI_WT_MORTAR:
+		if ( RandomInt( 0, 100 ) < 80 && NIHI_ATK_AVAILABLE( NIHI_WT_BARRIERS ) )
+		{
+			m_OnBarrierRequest.FireOutput( this, this );
+		}
+		myParams.NotifyAttackInternal( NIHI_WT_MORTAR, true );
+		myParams.nextAttackTime = gpGlobals->curtime;
+		LaunchMortars();
+		return;
+
+	case NIHI_WT_SHOCKWAVE:
+		myParams.NotifyAttackInternal( NIHI_WT_SHOCKWAVE, true );
+		myParams.nextAttackTime = gpGlobals->curtime + 1.0f;
+		LaunchShockwave();
+		return;
+
+	case NIHI_WT_TELEKINESIS:
+		LaunchTelekinesis();
+		return;
+
+	case NIHI_WT_TELEPROPS:
+		{
+			if ( RandomInt( 0, 100 ) < 40 && NIHI_ATK_AVAILABLE( NIHI_WT_BARRIERS ) )
+			{
+				m_OnBarrierRequest.FireOutput( this, this );
+			}
+			int nCount = RandomInt( m_TelePropData.nMin, m_TelePropData.nMax );
+			TelePropGatherNodes();
+			TelePropWave( nCount, nCount + 10, m_TelePropData.fRadius, m_TelePropData );
+		}
+		return;
+
+	case NIHI_WT_CAMP:
+		LaunchBallzOut();
+		return;
+	}
+
+	myParams.lastsched = -1;
+	LaunchBallzOut();
+}
 int CNPC_Nihilanth::ExecuteHealingFromPylons( void )
 {
 	int nResult = -1;
@@ -3766,7 +4271,173 @@ bool CNPC_Nihilanth::SummonProcessSpawnQueue( void )
 	m_fSummonNextSpawnTime = gpGlobals->curtime + m_fSummonTimeBetweenSpawns;
 	return m_nSummonSpawnSteps > 0;
 }
-void CNPC_Nihilanth::LaunchMortars( void ) {}
+void CNPC_Nihilanth::LaunchMortars( void )
+{
+	switch ( m_tNHState )
+	{
+	case NH_STATE_PHASE1:
+	case NH_STATE_MORTAR:
+		{
+			BlastRainAttackConfiguration config;
+			config.m_vecOrigin = GetEnemy() ? GetEnemy()->GetAbsOrigin() : GetAbsOrigin();
+			config.m_flDelayMin = sk_nihi_mortar_time_sleep_min.GetFloat();
+			config.m_flDelayMax = sk_nihi_mortar_time_sleep_max.GetFloat();
+			config.m_flChargeTimeMin = sk_nihi_mortar_time_warning_min.GetFloat();
+			config.m_flChargeTimeMax = sk_nihi_mortar_time_warning_max.GetFloat();
+			config.m_flDamage = sk_nihi_mortar_dmg_explode.GetFloat();
+			config.m_flDamageRadius = sk_nihi_mortar_dmg_radius.GetFloat();
+			float flRadius = sk_nihi_mortar_p1_spawn_radius.GetFloat();
+			config.m_flSpacing = flRadius * ( 1.0f - RandomFloat( 0.0f, 1.0f ) * sk_nihi_mortar_p1_spawn_radius_inner_variance.GetFloat() );
+			config.m_flAttackRadius = config.m_flSpacing * 3.0f + RandomFloat( -1.0f, 1.0f ) * sk_nihi_mortar_p1_spawn_radius_outer_variance.GetFloat();
+			m_AttackBlastRain.LaunchBlastRain( config, NULL );
+		}
+		break;
+
+	case NH_STATE_PHASE2:
+	case NH_STATE_MORTAR_2:
+		{
+			static CUtlVector<Vector> listMortarOffsets( 1024, 1024 );
+			static CUtlVector<Vector> listMortarOffsetsFinal( 1024, 1024 );
+			listMortarOffsets.RemoveAll();
+			listMortarOffsetsFinal.RemoveAll();
+
+			float flOuter2 = sk_nihi_mortar_p2_spawn_radius_outer2.GetFloat();
+			float flOuter2Variance = sk_nihi_mortar_p2_spawn_radius_outer2_variance.GetFloat();
+			bool bOk = CalculateRandomPointsInSphereFractal3( flOuter2, flOuter2Variance, listMortarOffsets );
+			float flRadius = sk_nihi_mortar_p2_spawn_radius.GetFloat();
+			float flOuter = sk_nihi_mortar_p2_spawn_radius.GetFloat() * 2;
+			listMortarOffsetsFinal.AddToTail( vec3_origin );
+
+			if ( !bOk )
+			{
+				Warning( "NIHI-LaunchMortars - Cannot calculate positions for mortars. \n" );
+			}
+			else
+			{
+				for ( int i = 0; i < listMortarOffsets.Count(); i++ )
+				{
+					LaunchMortarsInternal( listMortarOffsets[i], flOuter, sk_nihi_mortar_p2_spawn_radius_outer_variance.GetFloat(), flRadius, sk_nihi_mortar_p2_spawn_radius_inner_variance.GetFloat(), 0, listMortarOffsetsFinal );
+				}
+			}
+
+			BlastRainAttackConfiguration config;
+			config.m_vecOrigin = GetEnemy() ? GetEnemy()->GetAbsOrigin() : GetAbsOrigin();
+			config.m_flDelayMin = sk_nihi_mortar_time_sleep_min.GetFloat();
+			config.m_flDelayMax = sk_nihi_mortar_time_sleep_max.GetFloat();
+			config.m_flChargeTimeMin = sk_nihi_mortar_time_warning_min.GetFloat();
+			config.m_flChargeTimeMax = sk_nihi_mortar_time_warning_max.GetFloat();
+			config.m_flDamage = sk_nihi_mortar_dmg_explode.GetFloat();
+			config.m_flDamageRadius = sk_nihi_mortar_dmg_radius.GetFloat();
+			config.m_flAttackRadius = 0;
+			config.m_flSpacing = 0;
+			m_AttackBlastRain.LaunchBlastRainOnPoints( listMortarOffsetsFinal, config, 1, vec3_origin, NULL, false );
+		}
+		break;
+
+	case NH_STATE_PHASE3:
+	case NH_STATE_PHASE4:
+	case NH_STATE_MORTAR_3:
+		{
+			static CUtlVector<Vector> listMortarOffsets( 1024, 1024 );
+			static CUtlVector<Vector> listMortarOffsetsFinal( 1024, 1024 );
+			listMortarOffsets.RemoveAll();
+			listMortarOffsetsFinal.RemoveAll();
+
+			m_OnMortarPhasee3.FireOutput( this, this );
+
+			float flOuter2 = sk_nihi_mortar_p3_spawn_radius_outer2.GetFloat();
+			float flOuter2Variance = sk_nihi_mortar_p3_spawn_radius_outer2_variance.GetFloat();
+			bool bOk = CalculateRandomPointsInSphereFractal4( flOuter2, flOuter2Variance, listMortarOffsets );
+			float flRadius = sk_nihi_mortar_p3_spawn_radius.GetFloat();
+			float flOuter = sk_nihi_mortar_p3_spawn_radius_outer.GetFloat();
+
+			BlastRainAttackConfiguration config;
+			config.m_vecOrigin.Init();
+			LaunchMortarsInternal( config.m_vecOrigin, flOuter, sk_nihi_mortar_p3_spawn_radius_outer_variance.GetFloat(), flRadius, sk_nihi_mortar_p3_spawn_radius_inner_variance.GetFloat(), 2, listMortarOffsetsFinal );
+
+			if ( !bOk )
+			{
+				Warning( "NIHI-LaunchMortars - Cannot calculate positions for mortars. \n" );
+			}
+			else
+			{
+				for ( int i = 0; i < listMortarOffsets.Count(); i++ )
+				{
+					LaunchMortarsInternal( listMortarOffsets[i], flOuter, sk_nihi_mortar_p3_spawn_radius_outer_variance.GetFloat(), flRadius, sk_nihi_mortar_p3_spawn_radius_inner_variance.GetFloat(), 2, listMortarOffsetsFinal );
+				}
+			}
+
+			config.m_vecOrigin = GetAbsOrigin();
+
+			Vector vecDir;
+			int nMode = sk_nihi_mortar_spawn_pos_mode.GetInt();
+			if ( nMode == 1 )
+			{
+				Vector vecPredicted = GetAbsOrigin();
+				UTIL_PredictedPosition( GetEnemy(), sk_nihi_mortar_spawn_pos_prediction.GetFloat(), &vecPredicted );
+				config.m_vecOrigin = vecPredicted;
+				vecDir = config.m_vecOrigin - GetAbsOrigin();
+				VectorNormalize( vecDir );
+			}
+			else if ( nMode == 2 )
+			{
+				Vector vecEnemy = GetEnemy() ? GetEnemy()->GetAbsOrigin() : GetAbsOrigin();
+				vecDir = vecEnemy - GetAbsOrigin();
+				VectorNormalize( vecDir );
+				config.m_vecOrigin = GetAbsOrigin() + vecDir * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
+				float flPushDist = sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
+			}
+			else if ( nMode == 0 )
+			{
+				config.m_vecOrigin = GetEnemy() ? GetEnemy()->GetAbsOrigin() : GetAbsOrigin();
+				vecDir = config.m_vecOrigin - GetAbsOrigin();
+				VectorNormalize( vecDir );
+			}
+			else
+			{
+				Vector vecPredicted = GetAbsOrigin();
+				UTIL_PredictedPosition( GetEnemy(), sk_nihi_mortar_spawn_pos_prediction.GetFloat(), &vecPredicted );
+				vecDir = vecPredicted - GetAbsOrigin();
+				VectorNormalize( vecDir );
+				float flPushDist = sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
+				config.m_vecOrigin = GetAbsOrigin() + vecDir * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
+			}
+
+			config.m_flDelayMin = sk_nihi_mortar_time_sleep_min_p3.GetFloat();
+			config.m_flDelayMax = sk_nihi_mortar_time_sleep_max_p3.GetFloat();
+			config.m_flChargeTimeMin = sk_nihi_mortar_time_warning_min.GetFloat();
+			config.m_flChargeTimeMax = sk_nihi_mortar_time_warning_min.GetFloat();
+			config.m_flDamage = sk_nihi_mortar_dmg_explode.GetFloat();
+			config.m_flDamageRadius = sk_nihi_mortar_dmg_radius.GetFloat();
+			config.m_flAttackRadius = 0;
+			config.m_flSpacing = 0;
+
+			DevMsg( "Number of nihi mortars Requested - %d \n", listMortarOffsetsFinal.Count() );
+			m_AttackBlastRain.LaunchBlastRainOnPoints( listMortarOffsetsFinal, config, 1, vec3_origin, ( m_tNHState == NH_STATE_PHASE3 || m_tNHState == NH_STATE_PHASE4 ) ? this : NULL, true );
+
+			if ( sk_nihi_mortar_p3_spawn_3x.GetBool() )
+			{
+				Vector vecSide( 1, 1, 0 );
+				VectorNormalize( vecSide );
+				Vector vecLeft = GetAbsOrigin() + ( vecDir - vecSide ) * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
+				Vector vecRight = GetAbsOrigin() + ( vecDir + vecSide ) * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
+
+				config.m_vecOrigin = vecLeft;
+				m_AttackBlastRain.LaunchBlastRainOnPoints( listMortarOffsetsFinal, config, 1, vec3_origin, ( m_tNHState == NH_STATE_PHASE3 || m_tNHState == NH_STATE_PHASE4 ) ? this : NULL, true );
+				config.m_vecOrigin = vecRight;
+				m_AttackBlastRain.LaunchBlastRainOnPoints( listMortarOffsetsFinal, config, 1, vec3_origin, ( m_tNHState == NH_STATE_PHASE3 || m_tNHState == NH_STATE_PHASE4 ) ? this : NULL, true );
+			}
+		}
+		break;
+	}
+
+	float flSleep = sk_nihi_mortar_time_sleep_max.GetFloat();
+	float flWarning = sk_nihi_mortar_time_warning_max.GetFloat();
+	myParams.arrAtks[NIHI_WT_MORTAR].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_MORTAR].fCoolDownMin;
+	myParams.arrAtks[NIHI_WT_MORTAR].listTimes.AddToTail( gpGlobals->curtime + myParams.arrAtks[NIHI_WT_MORTAR].fCoolDown + flSleep + flWarning );
+	m_bCanMortar3 = false;
+	myParams.nextAttackTime = gpGlobals->curtime + 1.0f;
+}
 void CNPC_Nihilanth::LaunchMortarsInternal( Vector vecCenter, float flRadius, float flInnerVariance, float flOuterVariance, float flDamageRadius, int nType, CUtlVector<Vector> &list )
 {
 	CUtlVector<Vector> listPoints( 0, 16 );
@@ -3941,7 +4612,8 @@ bool CNPC_Nihilanth::IsPhysicsObjectAvailableToBeSelected( const CBaseEntity *pO
 			CNPC_Xontroller *pXontroller = dynamic_cast<CNPC_Xontroller *>( pEntity );
 			if ( pXontroller )
 			{
-				CUtlVector<EHANDLE> &list = pXontroller->SelectedTelekinesisObjects();
+				// m_selectedTelekinesisObjectsList (0xff0) until cb-npc3-npc2-xontroller-friend-nihilanth.patch lands
+				CUtlVector<EHANDLE> &list = *(CUtlVector<EHANDLE> *)( (byte *)pXontroller + 0xff0 );
 				for ( int i = 0; i < list.Count(); i++ )
 				{
 					if ( list[i] == pObject )
