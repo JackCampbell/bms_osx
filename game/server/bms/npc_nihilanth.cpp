@@ -4645,8 +4645,7 @@ void CNPC_Nihilanth::LaunchMortars( void )
 			float flOuter = sk_nihi_mortar_p3_spawn_radius_outer.GetFloat();
 
 			BlastRainAttackConfiguration config;
-			config.m_vecOrigin.Init();
-			LaunchMortarsInternal( config.m_vecOrigin, flOuter, sk_nihi_mortar_p3_spawn_radius_outer_variance.GetFloat(), flRadius, sk_nihi_mortar_p3_spawn_radius_inner_variance.GetFloat(), 2, listMortarOffsetsFinal );
+			LaunchMortarsInternal( Vector( 0, 0, 0 ), flOuter, sk_nihi_mortar_p3_spawn_radius_outer_variance.GetFloat(), flRadius, sk_nihi_mortar_p3_spawn_radius_inner_variance.GetFloat(), 2, listMortarOffsetsFinal );
 
 			if ( !bOk )
 			{
@@ -4712,8 +4711,8 @@ void CNPC_Nihilanth::LaunchMortars( void )
 			{
 				Vector vecSide( 1, 1, 0 );
 				VectorNormalize( vecSide );
-				Vector vecLeft = GetAbsOrigin() + ( vecDir - vecSide ) * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
-				Vector vecRight = GetAbsOrigin() + ( vecDir + vecSide ) * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
+				Vector vecLeft = GetAbsOrigin() + sk_nihi_mortar_spawn_pos_push_dist.GetFloat() * ( vecDir - vecSide );
+				Vector vecRight = GetAbsOrigin() + sk_nihi_mortar_spawn_pos_push_dist.GetFloat() * ( vecDir + vecSide );
 
 				config.m_vecOrigin = vecLeft;
 				m_AttackBlastRain.LaunchBlastRainOnPoints( listMortarOffsetsFinal, config, 1, vec3_origin, ( m_tNHState == NH_STATE_PHASE3 || m_tNHState == NH_STATE_PHASE4 ) ? this : NULL, true );
