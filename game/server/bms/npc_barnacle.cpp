@@ -26,7 +26,7 @@
 #include "combine_mine.h"
 #include "explode.h"
 #include "modelentities.h"
-
+#include "particle_parse.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -222,23 +222,23 @@ void CNPC_Barnacle::ComputeWorldSpaceSurroundingBox( Vector *pVecWorldMins, Vect
 //=========================================================
 void CNPC_Barnacle::HandleAnimEvent( animevent_t *pEvent )
 {
-	if ( pEvent->event== AE_BARNACLE_PUKEGIB )
+	int nEvent = pEvent->Event();
+	if ( nEvent == AE_BARNACLE_PUKEGIB )
 	{
-		CGib::SpawnSpecificGibs( this, 1, 50, 1, "models/gibs/hgibs_rib.mdl");
-		return;
+		CGib::SpawnSpecificGibs( this, 1, 50, 1, "models/gibs/hgibs_rib.mdl", 25 );
 	}
-	if ( pEvent->event == AE_BARNACLE_BITE )
+	else if ( nEvent == AE_BARNACLE_BITE )
 	{
 		BitePrey();
-		return;
 	}
-	if ( pEvent->event == AE_BARNACLE_SPIT )
+	else if ( nEvent == AE_BARNACLE_SPIT )
 	{
 		SpitPrey();
-		return;
 	}
-	
-	BaseClass::HandleAnimEvent( pEvent );
+	else
+	{
+		BaseClass::HandleAnimEvent( pEvent );
+	}
 }
 
 //=========================================================
@@ -615,10 +615,6 @@ bool CNPC_Barnacle::CanPickup( CBaseCombatCharacter *pBCC )
 	// in TongueTouchEnt. It just isn't an NPC or player and doesn't need further inspection.
 	if( !pBCC )
 		return true;
-
-	// Don't pickup turrets
-	if( FClassnameIs( pBCC, "npc_turret_floor" ) )
-		return false;
 
 	// Don't pick up a dead player or NPC
 	if( !pBCC->IsAlive() )
@@ -2099,6 +2095,10 @@ const impactdamagetable_t &CNPC_Barnacle::GetPhysicsImpactDamageTable( void )
 //=========================================================
 void CNPC_Barnacle::Precache()
 {
+	PrecacheParticleSystem( "barnacle_slime" );
+	PrecacheParticleSystem( "barnacle_bite_red" );
+	PrecacheParticleSystem( "barnacle_bite_yellow" );
+
 	PrecacheModel("models/barnacle.mdl");
 
 	// Precache all gibs
@@ -2172,12 +2172,12 @@ IterationRetval_t CTongueEntitiesEnum::EnumElement( IHandleEntity *pHandleEntity
 //-----------------------------------------------------------------------------
 // Barnacle must trace against only brushes and its last enemy
 //-----------------------------------------------------------------------------
-class CBarnacleTongueFilter : public CTraceFilterSimple
+class CTongueFilter : public CTraceFilterSimple
 {
-	DECLARE_CLASS( CBarnacleTongueFilter, CTraceFilterSimple );
+	DECLARE_CLASS( CTongueFilter, CTraceFilterSimple );
 
 public:
-	CBarnacleTongueFilter( CBaseEntity *pLastEnemy, const IHandleEntity *passedict, int collisionGroup ) : 
+	CTongueFilter( CBaseEntity *pLastEnemy, const IHandleEntity *passedict, int collisionGroup ) : 
 		CTraceFilterSimple( passedict, collisionGroup )
 	{
 		m_pLastEnemy = pLastEnemy;
@@ -2189,6 +2189,33 @@ public:
 		if ( pServerEntity == m_pLastEnemy )
 			return true;
 
+		CBaseEntity *pEntity = EntityFromEntityHandle( pServerEntity );
+
+		if ( pEntity )
+		{
+			if ( FStrEq( STRING( pEntity->m_iClassname ), "func_brush" ) )
+			{
+				CFuncBrush *pFuncBrush = assert_cast<CFuncBrush *>(pEntity);
+
+				if ( pFuncBrush->m_bInvertExclusion )
+				{
+					if ( pFuncBrush->m_iszExcludedClass == m_pBarnacle->m_iClassname )
+						return true;
+					else
+						return false;
+				}
+				else
+				{
+					if ( pFuncBrush->m_iszExcludedClass != m_pBarnacle->m_iClassname )
+						return false;
+				}
+			}
+
+			if ( pEntity->IsBSPModel() == false && pEntity->IsWorld() == false )
+			{
+				return false;
+			}
+		}
 
 		return BaseClass::ShouldHitEntity( pServerEntity, contentsMask );
 	}
@@ -2209,7 +2236,7 @@ CBaseEntity *CNPC_Barnacle::TongueTouchEnt ( float *pflLength )
 
 
 	// trace once to hit architecture and see if the tongue needs to change position.
-	CBarnacleTongueFilter tongueFilter( m_hLastSpitEnemy, this, COLLISION_GROUP_NONE );
+	CTongueFilter tongueFilter( m_hLastSpitEnemy, this, COLLISION_GROUP_NONE );
 	AI_TraceLine ( GetAbsOrigin(), GetAbsOrigin() - Vector ( 0 , 0 , 2048 ), 
 		iMask, &tongueFilter, &tr );
 	
