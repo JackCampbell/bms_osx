@@ -18,7 +18,7 @@ from fnmatch_client import load_retail, load_map, obj_functions, retail_bytes, m
 
 TREE = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
 RETAIL = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/client.so'
-MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map'
+MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3'
 MANIFEST = os.path.join(HERE, '..', 'manifest-client', 'client.manifest.json')
 sys.path.insert(0, HERE)
 from tus import lane_links  # noqa: E402
