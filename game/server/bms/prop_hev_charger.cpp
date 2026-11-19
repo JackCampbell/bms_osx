@@ -187,7 +187,8 @@ public:
 		CBasePlayer *pLocalPlayer = UTIL_GetLocalPlayer();
 		if ( pLocalPlayer && pLocalPlayer->IsAlive() )
 		{
-			bool bInRange = ( UTIL_GetLocalPlayer()->GetAbsOrigin() - GetAbsOrigin() ).Length() < m_flChargerRange;
+			const Vector &vecPlayer = UTIL_GetLocalPlayer()->GetAbsOrigin();
+			bool bInRange = ( vecPlayer - GetAbsOrigin() ).Length() < m_flChargerRange;
 			if ( m_bPlayerInRange != bInRange )
 			{
 				m_bPlayerInRange = bInRange;
