@@ -74,8 +74,8 @@ private:
 		nArmor = MAX( nArmor, 0 );
 
 		vgui::AnimationController *pController = vgui::GetAnimationController();
-		pController->StopAnimationSequence( this, "TextFGColor" );
-		pController->StopAnimationSequence( this, "TextBGColor" );
+		pController->CancelAnimation( this, "TextFGColor" );
+		pController->CancelAnimation( this, "TextBGColor" );
 
 		if ( nArmor < m_nWarnIfLessThan )
 		{
@@ -176,8 +176,8 @@ void CHudArmor::OnThink()
 		return;
 
 	vgui::AnimationController *pController = vgui::GetAnimationController();
-	pController->StopAnimationSequence( this, "TextFGColor" );
-	pController->StopAnimationSequence( this, "TextBGColor" );
+	pController->CancelAnimation( this, "TextFGColor" );
+	pController->CancelAnimation( this, "TextBGColor" );
 
 	if ( m_nWarnIfLessThan > nArmor )
 	{
