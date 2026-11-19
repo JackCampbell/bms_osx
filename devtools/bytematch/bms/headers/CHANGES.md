@@ -1527,6 +1527,13 @@ when only `UpdateFlashlightState` (earlier in `.text`) changes size (83). Compil
 matter (identical code from both images' `cc1plus`), and static libgcc/crt code is identical in both
 images. Per-module table and evidence: lane-headers-r2.md session 9.
 
+### 86. `VGUI_LOCALIZE_INTERFACE_VERSION` "Localize_001"
+
+bms-ui-r2 23728ea9 (`ui-ilocalize-version`): Black Mesa uses CS:GO's single localize interface.
+All 43 retail Linux modules carry `"Localize_001"` and none carries `"VGUI_Localize005"`.
+`public/interfaces/interfaces.h` already defines `LOCALIZE_INTERFACE_VERSION` with that string, so
+vgui2's expose and vgui_controls' lookup now name the same interface (one merged literal).
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
