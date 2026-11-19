@@ -245,7 +245,8 @@ void CBlackMesaBaseDetonator::CalculateTrackVelocity( const Vector &vecDir, Vect
 	flSpeed = MIN( flSpeed, flMaxSpeed );
 
 	Vector vecTargetDir = vecDir;
-	if ( vecTargetDir == Vector( FLT_MAX, FLT_MAX, FLT_MAX ) || !vecTargetDir.IsValid() )
+	bool bValid = vecDir.IsValid();
+	if ( vecDir == Vector( FLT_MAX, FLT_MAX, FLT_MAX ) || !bValid )
 	{
 		vecTargetDir = vecCurDir;
 	}
@@ -299,26 +300,31 @@ void CBlackMesaBaseDetonator::CalculateTrackTargetPosition( Vector &vecTarget )
 	{
 		vecTarget = pTarget->BodyTarget( GetAbsOrigin(), true );
 		InvalidateTargetPos();
-		return;
-	}
-
-	if ( m_vecTargetPos != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) && m_vecTargetPos.IsValid() && UseInitialTarget() )
-	{
-		vecTarget = m_vecTargetPos;
-		InvalidateTargetPos();
-		return;
-	}
-
-	const Vector &vecVelocity = GetAbsVelocity();
-	if ( vecVelocity != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) && vecVelocity.IsValid() )
-	{
-		vecTarget = GetAbsOrigin() + GetAbsVelocity() * 2.0f;
 	}
 	else
 	{
-		Vector vecForward;
-		AngleVectors( GetAbsAngles(), &vecForward );
-		vecTarget = GetAbsOrigin() + vecForward * 128.0f;
+		Vector vecInitialTarget = GetTargetPos();
+		bool bValid = vecInitialTarget.IsValid();
+		if ( vecInitialTarget != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) && bValid && UseInitialTarget() )
+		{
+			vecTarget = vecInitialTarget;
+			InvalidateTargetPos();
+		}
+		else
+		{
+			const Vector &vecVelocity = GetAbsVelocity();
+			bValid = vecVelocity.IsValid();
+			if ( vecVelocity == Vector( FLT_MAX, FLT_MAX, FLT_MAX ) || !bValid )
+			{
+				Vector vecForward;
+				AngleVectors( GetAbsAngles(), &vecForward );
+				vecTarget = GetAbsOrigin() + vecForward * 128.0f;
+			}
+			else
+			{
+				vecTarget = GetAbsOrigin() + GetAbsVelocity() * 2.0f;
+			}
+		}
 	}
 }
 
@@ -447,7 +453,8 @@ CBlackMesaBaseDetonator *CBlackMesaBaseDetonator::Create( BMDetenatorID iID, con
 	pDetonator->SetTargetPos( vecTarget );
 
 	Vector vecDir = vecTarget - vecOrigin;
-	if ( vecDir != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) && vecDir.IsValid() )
+	bool bValid = vecDir.IsValid();
+	if ( vecDir != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) && bValid )
 	{
 		QAngle angAngles;
 		VectorAngles( vecDir, angAngles );
@@ -494,7 +501,8 @@ CBlackMesaBaseDetonator *CBlackMesaBaseDetonator::Create( BMDetenatorID iID, con
 	if ( GenerateWeaponTracedBoneMergePositionDentenatorVersion( pDetonator, vecOrigin, angAngles, pLauncher ) )
 	{
 		Vector vecDir = vecTarget - vecOrigin;
-		if ( vecDir != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) && vecDir.IsValid() )
+		bool bValid = vecDir.IsValid();
+		if ( vecDir != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) && bValid )
 		{
 			VectorAngles( vecDir, angAngles );
 

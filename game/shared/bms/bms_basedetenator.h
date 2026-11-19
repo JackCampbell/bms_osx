@@ -174,6 +174,9 @@ public:
 	DECLARE_SERVERCLASS();
 	DECLARE_DATADESC();
 
+	CBlackMesaBaseProjectile();
+	virtual ~CBlackMesaBaseProjectile();
+
 	virtual void	Spawn( void );
 	virtual void	Precache( void );
 	virtual unsigned int PhysicsSolidMaskForEntity( void ) const;
