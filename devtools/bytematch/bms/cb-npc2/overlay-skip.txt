@@ -7,3 +7,4 @@ cb-npc2-networkvar-noconstruct.patch
 cb-ai-detonator-damage-radius.patch
 cb-npc2-beam-damagetype.patch
 cb-npc2-cb-ai-motortracks.patch
+cb-npc2-cb-ai-behaviortreehost-bodies.patch
