@@ -9,6 +9,7 @@
 #include "ai_behavior_standoff.h"
 #include "ai_behavior_force_leap.h"
 #include "ai_squadslot.h"
+#include "bms_basedetenator.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -19,6 +20,12 @@ extern ConVar sk_alien_grunt_hornet_min_range;
 extern ConVar sk_alien_grunt_hornet_max_range;
 extern ConVar sk_alien_grunt_melee_range;
 extern ConVar sk_alien_grunt_melee_jump_range;
+extern ConVar sk_alien_grunt_burst_interval_min;
+extern ConVar sk_alien_grunt_burst_interval_max;
+extern ConVar sk_alien_grunt_burst_shot_count_min;
+extern ConVar sk_alien_grunt_burst_shot_count_max;
+extern ConVar sk_alien_grunt_shot_rest_interval_min;
+extern ConVar sk_alien_grunt_shot_rest_interval_max;
 
 
 enum
@@ -69,6 +76,8 @@ public:
 	void ShoveHitWorldSound();
 	void ShoveHitEntitySound();
 	void RangeAttackSound();
+	void LightAttack( Vector vecSrc, QAngle angAngles );
+	void HeavyAttack( Vector vecSrc );
 	virtual const char* GetSquadSlotDebugName( int a0 );
 	virtual bool CreateBehaviors();
 
@@ -133,7 +142,7 @@ Class_T CNPC_AlienGruntElite::Classify()
 
 float CNPC_AlienGruntElite::GetIdealAccel() const
 {
-	return BaseClass::GetIdealAccel();
+	return GetIdealSpeed() * 2.0f;
 }
 
 void CNPC_AlienGruntElite::HandleAnimEvent( animevent_t* a0 )
@@ -166,18 +175,19 @@ void CNPC_AlienGruntElite::StartTask( Task_t const* a0 )
 
 void CNPC_AlienGruntElite::RunTask( Task_t const* a0 )
 {
-	if ( a0->iTask == TASK_MELEE_ATTACK2 )
+	switch ( a0->iTask )
 	{
+	case TASK_MELEE_ATTACK2:
 		AutoMovement();
 		if ( IsActivityFinished() )
 		{
 			TaskComplete();
 		}
+		break;
 	}
 
 	BaseClass::RunTask( a0 );
 }
-
 bool CNPC_AlienGruntElite::QueryHearSound( CSound* a0 )
 {
 	return BaseClass::QueryHearSound( a0 );
@@ -211,21 +221,31 @@ float CNPC_AlienGruntElite::MaxYawSpeed()
 void CNPC_AlienGruntElite::OnUpdateShotRegulator()
 {
 	BaseClass::OnUpdateShotRegulator();
+
+	CAI_ShotRegulator *pRegulator = GetShotRegulator();
+
+	float flBurstMin = sk_alien_grunt_burst_interval_min.GetFloat();
+	float flBurstMax = sk_alien_grunt_burst_interval_max.GetFloat();
+	pRegulator->SetBurstInterval( flBurstMin, flBurstMax );
+
+	float flShotsMin = sk_alien_grunt_burst_shot_count_min.GetFloat();
+	float flShotsMax = sk_alien_grunt_burst_shot_count_max.GetFloat();
+	pRegulator->SetBurstShotCountRange( flShotsMin, flShotsMax );
+
+	float flRestMin = sk_alien_grunt_shot_rest_interval_min.GetFloat();
+	float flRestMax = sk_alien_grunt_shot_rest_interval_max.GetFloat();
+	pRegulator->SetRestInterval( flRestMin, flRestMax );
 }
-
-int CNPC_AlienGruntElite::RangeAttack1Conditions( float a0, float a1 )
+int CNPC_AlienGruntElite::RangeAttack1Conditions( float flDot, float flDist )
 {
-	if ( !GetEnemy() )
-		return COND_NONE;
-
-	if ( a1 < InnateRange1MinRange() )
-		return COND_TOO_CLOSE_TO_ATTACK;
-
-	if ( a1 > InnateRange1MaxRange() )
-		return COND_TOO_FAR_TO_ATTACK;
-
-	if ( a0 < 0.8660254f )
+	if ( flDot < 0.65f )
 		return COND_NOT_FACING_ATTACK;
+
+	if ( flDist > sk_alien_grunt_hornet_max_range.GetFloat() )
+		return COND_ENEMY_TOO_FAR;
+
+	if ( flDist < sk_alien_grunt_hornet_min_range.GetFloat() )
+		return COND_NONE;
 
 	if ( GetShotRegulator()->IsInRestInterval() )
 		return COND_NONE;
@@ -233,9 +253,47 @@ int CNPC_AlienGruntElite::RangeAttack1Conditions( float a0, float a1 )
 	return COND_CAN_RANGE_ATTACK1;
 }
 
-int CNPC_AlienGruntElite::MeleeAttack1Conditions( float a0, float a1 )
+int CNPC_AlienGruntElite::MeleeAttack1Conditions( float flDot, float flDist )
 {
-	return BaseClass::MeleeAttack1Conditions( a0, a1 );
+	if ( flDot < 0.5f )
+		return COND_NONE;
+
+	if ( flDist > sk_alien_grunt_melee_range.GetFloat() )
+		return COND_NONE;
+
+	if ( GetEnemy() )
+	{
+		const Vector &vecMine = WorldSpaceCenter();
+		const Vector &vecEnemy = GetEnemy()->WorldSpaceCenter();
+		if ( fabs( vecEnemy.z - vecMine.z ) > 80.0f )
+			return COND_NONE;
+	}
+
+	return COND_CAN_MELEE_ATTACK1;
+}
+
+void CNPC_AlienGruntElite::LightAttack( Vector vecSrc, QAngle angAngles )
+{
+	AngularImpulse angImpulse = RandomAngularImpulse( -720, 720 );
+	CBlackMesaBaseDetonator::Create( DETENATOR_HORNET, vecSrc, angAngles, GetAbsVelocity(), angImpulse, this );
+}
+
+void CNPC_AlienGruntElite::HeavyAttack( Vector vecSrc )
+{
+	for ( int i = 0; i < 4; i++ )
+	{
+		AngularImpulse angImpulse = RandomAngularImpulse( -720, 720 );
+		Vector vecOffset( RandomFloat( -27, 27 ), RandomFloat( -27, 27 ), RandomFloat( -27, 27 ) );
+
+		Vector vecTarget = GetEnemy()->GetAbsOrigin();
+		vecTarget.z += 70.0f;
+
+		CBlackMesaBaseDetonator *pHornet = CBlackMesaBaseDetonator::Create( DETENATOR_HORNET, vecTarget + vecOffset, 400.0f, this, NULL );
+		pHornet->SetAbsOrigin( vecSrc );
+
+		variant_t emptyVariant;
+		pHornet->AcceptInput( "DisableSeeking", this, this, emptyVariant, 0 );
+	}
 }
 
 int CNPC_AlienGruntElite::MeleeAttack2Conditions( float a0, float a1 )
