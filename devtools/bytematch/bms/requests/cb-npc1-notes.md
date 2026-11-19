@@ -25,3 +25,9 @@ Patches in this directory named `cb-npc1-*.patch` (shared headers; npc1 measured
   `ApplyChargeDamage`). Both copies live in npc1 files.
 - Resolved by bms-cb-ai-r3 38e1cba7: `CAI_BaseMarine` 0x14a4, `CAI_BaseColleague` 0x1540,
   `CAI_FragEvadeBehavior` 0x18 (local pads removed).
+
+## For bms-server-r2: CLASS_ANTLION alias can go
+
+- bms-cb-npc1-r2 f4090f74: `npc_gonarch.cpp` now tests `CLASS_ICHTHYOSAUR` (value 25, same as the alias) in its
+  charge trace filter. No file in this lane's list uses `CLASS_ANTLION` any more, so the
+  `CLASS_ANTLION = CLASS_ICHTHYOSAUR` alias in `game/server/baseentity.h` can be removed.
