@@ -141,6 +141,9 @@ protected:
 	float		ScaleAxisValue( const float axisValue, const float axisThreshold );
 	virtual float JoyStickAdjustYaw( float flSpeed ) { return flSpeed; }
 	virtual void SteamControllerMove( float frametime, CUserCmd *cmd );
+	bool		InitializeSteamControllerGameActionSets();
+	void		SteamControllerJoystickLook( float frametime, QAngle &viewangles, CUserCmd *cmd );
+	void		SteamControllerGyroLook( float frametime, QAngle &viewangles, CUserCmd *cmd );
 
 	// Call this to get the cursor position. The call will be logged in the VCR file if there is one.
 	void		GetMousePos(int &x, int &y);
@@ -248,6 +251,12 @@ private:
 	float m_flPreviousJoystickPitch;
 	float m_flPreviousJoystickYaw;
 
+	// Steam controller stuff
+	int m_nControllerType[MAX_JOYSTICKS+MAX_STEAM_CONTROLLERS];
+	GameActionSet_t m_PreferredGameActionSet;
+	GameActionSetFlags_t m_GameActionSetFlags;
+	bool m_bSteamControllerGameActionsInitialized;
+
 	class CVerifiedUserCmd
 	{
 	public:
@@ -267,10 +276,9 @@ private:
 	CUtlVector< CEntityGroundContact > m_EntityGroundContact;
 #endif
 
-	GameActionSet_t m_PreferredGameActionSet;
-	GameActionSetFlags_t m_GameActionSetFlags;
-
-	bool m_bSteamControllerGameActionsInitialized;
+	// -inputdebug: Steam Input state on the console notify lines
+	bool m_bInputDebug;
+	int m_nInputDebugLine;
 };
 
 extern kbutton_t in_strafe;

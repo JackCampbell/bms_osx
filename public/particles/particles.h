@@ -375,6 +375,8 @@ public:
 	// *at any time* by the editor, so do not ever cache it.
 	CParticleSystemDefinition* FindParticleSystem( const char *pName );
 	CParticleSystemDefinition* FindParticleSystem( const DmObjectId_t& id );
+	CParticleSystemDefinition* FindParticleSystem( ParticleSystemHandle_t hParticleSystem );
+	CParticleSystemDefinition* FindPrecachedParticleSystem( int nPrecacheIndex );
 
 	void CommitProfileInformation( bool bCommit );			// call after simulation, if you want
 															// sim time recorded. if oyu pass
@@ -388,7 +390,7 @@ public:
 	void DumpProfileInformation( void );					// write particle_profile.csv
 
 	// Cache/uncache materials used by particle systems
-	void PrecacheParticleSystem( const char *pName );
+	void PrecacheParticleSystem( int nStringNumber, const char *pName );
 	void UncacheAllParticleSystems();
 
 	// Sets the last simulation time, used for particle system sleeping logic
@@ -476,6 +478,9 @@ private:
 	int		m_nParticleIndexCount;
 	int		m_nParticleVertexCount;
 	bool	m_bFrameWarningNeeded;
+
+	CUtlVector< ParticleSystemHandle_t > m_PrecacheLookup;
+	CUtlVector< ParticleSystemHandle_t > m_ClientPrecacheLookup;
 
 	friend class CParticleSystemDefinition;
 	friend class CParticleCollection;

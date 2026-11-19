@@ -243,6 +243,7 @@ private:
 	UtlSymId_t m_sPosition, m_sSize, m_sFgColor, m_sBgColor;
 	UtlSymId_t m_sXPos, m_sYPos, m_sWide, m_sTall;
 	UtlSymId_t m_sModelPos;
+	UtlSymId_t m_sVisible;
 
 	// file name
 	CUtlVector<UtlSymId_t>	m_ScriptFileNames;

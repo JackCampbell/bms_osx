@@ -30,6 +30,16 @@ $Project "Client (BMS)"
 		-$File	"hud_weapon.cpp"
 		-$File	"in_joystick.cpp"
 		-$File	"$SRCDIR\game\shared\weapon_parse.cpp"
+		$File	"$SRCDIR\public\CharacterFile.cpp"
+		{
+			$Configuration
+			{
+				$Compiler
+				{
+					$Create/UsePrecompiledHeader	"Not Using Precompiled Headers"
+				}
+			}
+		}
 		$File	"$SRCDIR\game\shared\script_intro_shared.cpp"
 		$File	"hl2\c_barnacle.cpp"
 		$File	"hl2\c_env_starfield.cpp"

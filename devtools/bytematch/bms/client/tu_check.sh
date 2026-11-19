@@ -6,7 +6,7 @@
 #   -k keeps the objects (prints the directory)
 #   -p rebuilds the precompiled header first (needed after editing a header it includes: GCC uses a
 #      stale .gch without checking header times); only allowed with SRC set to another tree
-# Env: NAME (container name, default bms-client-tucheck-$$), IMAGE, SRC (tree to compile, e.g. an
+# Env: NAME (container name, default bms-client-tucheck-$$), CPUS (default 2), IMAGE, SRC (tree to compile, e.g. an
 #      APFS clone holding obj_bms/<variant>/logs and the PCH; default: this tree), XFLAGS (extra
 #      compiler flags, e.g. "--param inline-unit-growth=200").
 set -euo pipefail
@@ -44,7 +44,7 @@ SCRIPT="$TMP/run.sh"
   echo 'exit $rc'
 } > "$SCRIPT"
 rc=0
-docker run --rm --name "${NAME:-bms-client-tucheck-$$}" --platform linux/amd64 \
+docker run --rm --cpus "${CPUS:-2}" --name "${NAME:-bms-client-tucheck-$$}" --platform linux/amd64 \
   -v "$SRC":/workspace/src "$IMAGE" bash "/workspace/src/game/client/$(basename "$TMP")/run.sh" || rc=$?
 ls -l "$TMP"/*.o 2>/dev/null | awk '{print $5, $NF}'
 if [ $KEEP = 1 ]; then echo "objects in $TMP"; else rm -rf "$TMP"; fi

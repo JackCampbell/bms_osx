@@ -899,6 +899,7 @@ private:
 	PHandle			m_pinSibling;
 	int				m_nProportionalMode = 0;	// base height for proportional values: 0 = 480, 1 = 1080
 
+protected:
 	CUtlString	m_sNavUpName;
 	PHandle		m_NavUp;
 
@@ -913,6 +914,8 @@ private:
 
 	CUtlString m_sNavToRelayName;
 	PHandle m_NavToRelay;
+
+private:
 
 	CUtlString m_sNavActivateName;
 	PHandle m_NavActivate;

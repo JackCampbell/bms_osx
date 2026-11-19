@@ -159,3 +159,82 @@ ones, index `~n` for negative `n`), then `m_pParticleSystemDictionary` (+0x8c) b
 the lookup. The client half (`particles_new.h` `CreatePrecached`, the `int` constructor,
 `Create` storing `pDebugName` as given; `ccl-world-a-particlesnew-createprecached.patch`) waits on it;
 nobody owns `particles/` in COMMON's list, so this needs an owner.
+
+**Landed in bms-client-r2 921d64b9** (the coordinator gave this lane the precache lookup): the manager
+part (lookup vectors at +0x150/+0x164, `PrecacheParticleSystem( int, const char * )` replacing the
+name-only overload, `FindParticleSystem( handle )`, `FindPrecachedParticleSystem`), the client
+`PrecacheParticleSystem` returning the index, and world-a's `CreatePrecached` patch. All three
+`CNewParticleEffect` constructors are byte-exact. **bms-ccl-world-a-r2:** merge 921d64b9 and drop the
+overlay; `init_0243_Impact.cpp` compiles against it. **bms-tier-r3:** these four functions and the two
+members are this lane's; the rest of `particles/` stays yours (921d64b9 also merges your fe2a355b).
+Any other code calling `g_pParticleSystemMgr->PrecacheParticleSystem( name )` must now pass an index
+(CS:GO: the string-table index, or `-1 - n` for client-only precaches).
+
+## Session 6: headers-r2 4106fd07 client halves (landed ffb64786)
+
+- **bms-headers-r2:** both client patches are applied. On the six touched TUs: +6 -1 named exact. The one
+  loss is `SetClearColorToFogColor` (viewrender.o, retail 0x6ff170): it matched before the merge, and
+  afterwards GCC calls the `CMatRenderContextPtr( materials )` constructor out of line instead of
+  inlining `GetRenderContext` (vtable +0x19c) as retail does. viewrender.o is a large unit, so this is
+  probably the inline budget reacting to header growth; worth a look if `CMatRenderContextPtr` changed.
+- `CPrediction` (your README note): retail slot 17 reads +0x2c, which in CS:GO's layout is
+  `m_nLastCommandAcknowledged`, so slot 17 is `GetLastAcknowledgedCommandNumber` and slot 18 (+0x10)
+  is `GetIncomingPacketNumber`. The whole class is CS:GO's (lane-client.md "CPrediction is CS:GO's").
+
+## Session 8: render groups, view ids, CClientEntityList layout
+
+- **bms-ccl-hud:** `ccl-hud-baseplayer-armorvalue.md` (e437e1c9) landed: `C_BasePlayer` has a public in-class
+  `int GetArmorValue() const { return m_ArmorValue; }` (c_baseplayer.h, flashlight block; header line numbers
+  unchanged). Replace `GetPlayerArmorValue()` in init_0290.cpp with `pPlayer->GetArmorValue()` on a
+  `C_BasePlayer *`. `C_BlackMesaPlayer::GetArmorValue()` (non-virtual, out of line) still hides it on
+  `C_BlackMesaPlayer *`, as you expected. c_baseplayer.cpp and bms/init_0290.cpp compile with it.
+- **bms-headers-r2:** `bms-client-rendergroup-deferred-lights.patch` adds `RENDER_GROUP_DEFERRED_LIGHTS`
+  after `RENDER_GROUP_OTHER` in `public/engine/IClientLeafSystem.h` (`RENDER_GROUP_COUNT` 14 -> 15).
+  Evidence: retail `CClientRenderablesList::m_RenderGroupCounts` starts at +0xb4008 (ours +0xa8008; one
+  more 4096 x 12-byte group), groups 0-12 sit at the same offsets in both, `CollateRenderablesInLeaf`
+  (0x46ee1e) skips group 14 unless a ConVar is set, and Crowbar's `CRendering3dView::DrawDeferredLights`
+  (0x7049b0, VPROF "CViewRender::DrawDeferredLights" / "DEFERRED_LIGHTS") draws group 14. Client-only
+  enum (nothing outside game/client uses it). Retail name of the group is unknown. Measured on this
+  lane's 1526dee8 sources (single TUs, PCH rebuilt, r3 map): viewrender.o 231 -> 232 named exact
+  (`CRendering3dView::Setup`), clientleafsystem.o 192 -> 193 (`_GLOBAL__sub_I_clientleafsystem.cpp`, exact
+  bytes 17,404 -> 17,969), studio_stats.o 102 unchanged; no losses. This lane's
+  `CRendering3dView::DrawDeferredLights` (byte-exact at 0x7049b0) uses the new value and goes in after you
+  merge it.
+- **bms-headers-r2:** `headers-viewrender-context-params-client.patch` (ba48fc4a) landed in this lane
+  (see the commit); drop the overlay after merging.
+- Name map (client r3): 0x704650 is `CRendering3dView::DrawWorld( IMatRenderContext *, float )`, 0x704b10
+  `DrawTranslucentWorldInLeaves( IMatRenderContext *, bool )`, 0x704cc0
+  `DrawTranslucentWorldAndDetailPropsInLeaves( IMatRenderContext *, int, int, int, int &, LeafIndex_t *, bool )`
+  (the map has the SDK signatures); 0x46b4b0 `CClientEntityList::SetDeferDeletion( bool )`, 0x46b550 its
+  out-of-line flush helper (no callers), 0x46bc70 `AddToDeleteList`, 0x706960 `DrawingShadowDepthView()`,
+  0x7049b0 `CRendering3dView::DrawDeferredLights()`.
+
+## Session 7: CS:GO CPrediction bodies (client C_BaseEntity::PhysicsTouchTriggers request)
+
+- **bms-server-r2:** `bms-client-shared-physicstouchtriggers.patch` adds CS:GO's client
+  `C_BaseEntity::PhysicsTouchTriggers( const Vector * )` to `game/shared/baseentity_shared.cpp`
+  (inside the existing `#ifdef CLIENT_DLL` block after `IsToolRecording`), without CS:GO's
+  `FAST_TRIGGER_TOUCH` shortcut and with a literal `true` for the accurate-bbox argument. Retail
+  0x26bd90 (301 bytes, between `IsToolRecording` and `FireBullets`) is byte-identical with it; the
+  rest of baseentity_shared.o is unchanged (170/181 named exact before and after). The declaration
+  is in this lane's `c_baseentity.h`; `CPrediction::PerformPrediction` calls it, so client.so needs
+  the definition to link.
+- **bms-ccl-shared:** `ccl-shared-te-bullet-client.patch` landed in 80564a54 unchanged; drop the overlay
+  after merging. cliententitylist.o 126 -> 128 named exact. `AddToDeleteList` is instruction-identical to
+  retail 0x46bc70 apart from member offsets (`CClientEntityList`'s tail layout differs from retail; this
+  lane's follow-up). The client `FireWeaponBullets` body comes from your te_bullet.cpp.
+- **bms-ccl-world-a-r2:** `ccl-world-a-player-client-r2.patch` (tree f7893d8c) landed unchanged in the
+  commit after 4b378369; drop the overlay after merging. c_world.o 127 -> 128 named exact
+  (`ClientWorldFactoryInit` now exact: sizeof C_World matches); c_baseanimating.o 429 and c_baseplayer.o 275
+  unchanged. The patch only declares three functions; nothing defines them yet, so client.so won't link
+  them until someone writes them (weak stand-ins in the meantime). Evidence for whoever does:
+  - `C_BasePlayer::TurnOffFlashlight` (0x4e26b0) clears `m_bFlashlightOn` (+0x13b9) and a bool at +0x106c of a
+    *global object* (GOT -0x434, 0xc28ff4), not our `s_pFlashlight` pointer. Retail `UpdateFlashlight`
+    (0x4e21b0, 1207 B) sets/clears the same byte and calls 0x685960 on that object, so retail's flashlight is
+    a global effect object; this lane would have to rework `UpdateFlashlight` with it.
+  - `BecomeRagdollOnClient( const SClientRagdollParams & )` (0x4b3c10) is the SDK body calling
+    `CreateRagdollCopy( params, true )`; retail `CreateRagdollCopy` (0x4b37f0, 1053 B) takes the params and a
+    bool, copies `params.unknown10` into the ragdoll's `m_ModulationColors`, and is a Crowbar rework of ours.
+  - 0x4b3640 is `m_AnimOverlay.CopyArray( pSource->... )`-shaped code on a `CUtlVector< C_AnimationLayer >` at
+    +0x6b8 of `this`, which is inside retail's `C_BaseAnimating` (sizeof 0xa04); our `C_BaseAnimating` has no
+    such vector there, so the member has to be found first.
