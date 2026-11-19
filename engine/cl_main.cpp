@@ -2279,6 +2279,147 @@ void CL_HudMessage( const char *pMessage )
 	}
 }
 
+#include "savegame_version.h"
+#include "eiface.h"
+
+struct SaveGameDescription_t
+{
+	char szShortName[64];
+	char szFileName[128];
+	char szMapName[32];
+	unsigned int iTimestamp;
+};
+
+static int SaveGameSortFunc( const void *lhs, const void *rhs )
+{
+	const SaveGameDescription_t *s1 = (const SaveGameDescription_t *)lhs;
+	const SaveGameDescription_t *s2 = (const SaveGameDescription_t *)rhs;
+
+	if (s1->iTimestamp < s2->iTimestamp)
+		return 1;
+	else if (s1->iTimestamp > s2->iTimestamp)
+		return -1;
+
+	return 0;
+}
+
+int SaveReadNameAndComment( FileHandle_t f, OUT_Z_CAP(nameSize) char *name, int nameSize, OUT_Z_CAP(commentSize) char *comment, int commentSize )
+{
+	int i, tag, size, tokenSize, tokenCount;
+	char *pSaveData, *pFieldName, **pTokenList;
+
+	name[0] = '\0';
+	comment[0] = '\0';
+
+	g_pFileSystem->Read( &tag, sizeof(int), f );
+	if ( tag != MAKEID('J','S','A','V') )
+	{
+		return 0;
+	}
+		
+	g_pFileSystem->Read( &tag, sizeof(int), f );
+	if ( tag != SAVEGAME_VERSION )
+	{
+		DevMsg( "Old save file detected!\n" );
+	}
+
+	g_pFileSystem->Read( &size, sizeof(int), f );
+	
+	g_pFileSystem->Read( &tokenCount, sizeof(int), f );	// These two ints are the token list
+	g_pFileSystem->Read( &tokenSize, sizeof(int), f );
+	size += tokenSize;
+
+	// Sanity Check.
+	if ( tokenCount < 0 || tokenCount > 1024*1024*32  )
+	{
+		return 0;
+	}
+
+	if ( tokenSize < 0 || tokenSize > 1024*1024*32  )
+	{
+		return 0;
+	}
+
+	pSaveData = (char *)new char[size];
+	g_pFileSystem->Read(pSaveData, size, f);
+
+	int nNumberOfFields;
+
+	char *pData;
+	int nFieldSize;
+	
+	pData = pSaveData;
+
+	// Allocate a table for the strings, and parse the table
+	if ( tokenSize > 0 )
+	{
+		pTokenList = new char *[tokenCount];
+
+		// Make sure the token strings pointed to by the pToken hashtable.
+		for( i=0; i<tokenCount; i++ )
+		{
+			pTokenList[i] = *pData ? pData : NULL;	// Point to each string in the pToken table
+			while( *pData++ );				// Find next token (after next null)
+		}
+	}
+	else
+		pTokenList = NULL;
+
+	// short, short (size, index of field name)
+	nFieldSize = *(short *)pData;
+	pData += sizeof(short);
+	pFieldName = pTokenList[ *(short *)pData ];
+
+	if (stricmp(pFieldName, "GameHeader"))
+	{
+		delete[] pSaveData;
+		return 0;
+	};
+
+	// int (fieldcount)
+	pData += sizeof(short);
+	nNumberOfFields = *(int*)pData;
+	pData += nFieldSize;
+
+	// Each field is a short (size), short (index of name), binary string of "size" bytes (data)
+	for (i = 0; i < nNumberOfFields; i++)
+	{
+		// Data order is:
+		// Size
+		// szName
+		// Actual Data
+
+		nFieldSize = *(short *)pData;
+		pData += sizeof(short);
+
+		pFieldName = pTokenList[ *(short *)pData ];
+		pData += sizeof(short);
+
+		if (!stricmp(pFieldName, "comment"))
+		{
+			int copySize = MAX(commentSize, nFieldSize);
+			Q_strncpy(comment, pData, copySize);
+		}
+		else if (!stricmp(pFieldName, "mapName"))
+		{
+			int copySize = MAX(nameSize, nFieldSize);
+			Q_strncpy(name, pData, copySize);
+		};
+
+		// Move to Start of next field.
+		pData += nFieldSize;
+	};
+
+	// Delete the string table we allocated
+	delete[] pTokenList;
+	delete[] pSaveData;
+	
+	if (strlen(name) > 0 && strlen(comment) > 0)
+		return 1;
+	
+	return 0;
+}
+#line 2282
 void CL_GetStartupImage( char *pOutBuffer, int nOutBufferSize )
 {
 	const char *pszSuffix = "";
@@ -2409,28 +2550,76 @@ bool CL_ShouldLoadBackgroundLevel( const CCommand &args )
 
 #define DEFAULT_BACKGROUND_NAME	"background01"
 
-int g_iRandomChapterIndex = -1;
-
 int CL_GetBackgroundLevelIndex( int nNumChapters )
 {
-	if ( g_iRandomChapterIndex != -1 )
-		return g_iRandomChapterIndex;
+	CUtlVector<SaveGameDescription_t> saveGames;
 
-	int iChapterIndex = sv_unlockedchapters.GetInt();
-	if ( iChapterIndex <= 0 )
+	char szDirectory[_MAX_PATH];
+	Q_snprintf( szDirectory, sizeof( szDirectory ), "save/*" );
+	Q_DefaultExtension( szDirectory, ".sav", sizeof( szDirectory ) );
+	Q_FixSlashes( szDirectory, '/' );
+
+	FileFindHandle_t handle;
+	const char *pFileName = g_pFileSystem->FindFirst( szDirectory, &handle );
+	if ( !pFileName )
+		return 1;
+
+	while ( pFileName )
 	{
-		// expected to be [1..N]
-		iChapterIndex = 1;
+		char szFileName[_MAX_PATH];
+		Q_snprintf( szFileName, sizeof( szFileName ), "save/%s", pFileName );
+		Q_FixSlashes( szFileName, '/' );
+
+		if ( !g_pFileSystem->FileExists( szFileName, "MOD" ) )
+		{
+			pFileName = g_pFileSystem->FindNext( handle );
+			continue;
+		}
+
+		SaveGameDescription_t save;
+		Q_strncpy( save.szFileName, szFileName, sizeof( save.szFileName ) );
+
+		FileHandle_t fh = g_pFileSystem->Open( szFileName, "rb", "MOD" );
+		if ( fh )
+		{
+			char szMapName[32];
+			char szComment[80];
+			int readok = SaveReadNameAndComment( fh, szMapName, sizeof( szMapName ), szComment, sizeof( szComment ) );
+			g_pFileSystem->Close( fh );
+			if ( readok )
+			{
+				Q_strncpy( save.szMapName, szMapName, sizeof( save.szMapName ) );
+				save.iTimestamp = g_pFileSystem->GetFileTime( szFileName );
+				saveGames.AddToTail( save );
+			}
+		}
+
+		pFileName = g_pFileSystem->FindNext( handle );
 	}
 
-	if ( sv_unlockedchapters.GetInt() >= ( nNumChapters-1 ) )
-	{
-		RandomSeed( Plat_MSTime() );
-		g_iRandomChapterIndex = iChapterIndex = RandomInt( 1, nNumChapters );
-	}
+	g_pFileSystem->FindClose( handle );
 
-	return iChapterIndex;
+	if ( !saveGames.Count() )
+		return 1;
+
+	qsort( saveGames.Base(), saveGames.Count(), sizeof( SaveGameDescription_t ), &SaveGameSortFunc );
+
+	int nChapter = 1;
+	KeyValues *pManifest = new KeyValues( "chapter_manifest.txt" );
+	pManifest->LoadFromFile( g_pFileSystem, "scripts/chapter_manifest.txt", "MOD" );
+	for ( KeyValues *pKey = pManifest->GetFirstSubKey(); pKey; pKey = pKey->GetNextKey() )
+	{
+		if ( strstr( saveGames[0].szMapName, pKey->GetName() ) )
+		{
+			nChapter = pKey->GetInt();
+			break;
+		}
+	}
+	pManifest->deleteThis();
+
+	return nChapter;
 }
+#line 2434
 
 //-----------------------------------------------------------------------------
 // Purpose: returns the name of the background level to load
@@ -2487,8 +2676,10 @@ void CL_GetBackgroundLevelName( char *pszBackgroundName, int bufSize, bool bMapN
 			pChapters = pChapters->GetNextKey();
 		}	
 
+		char szChapter[256] = { 0 };
+		serverGameDLL->GetSaveComment( szChapter, sizeof( szChapter ), 0.0f, 0.0f, true );
 		int nChapterToLoad = CL_GetBackgroundLevelIndex( nNumChapters );
-
+		sscanf( szChapter, "#BMS_Chapter%d", &nChapterToLoad );
 		// Find the chapter background with this index
 		char buf[4];
 		Q_snprintf( buf, sizeof(buf), "%d", nChapterToLoad );
@@ -2503,6 +2694,7 @@ void CL_GetBackgroundLevelName( char *pszBackgroundName, int bufSize, bool bMapN
 
 	pChapterFile->deleteThis();
 }
+#line 2506
 
 void CL_GetMainMenuBackgroundImage( char *pOutBuffer, int nOutBufferSize )
 {
