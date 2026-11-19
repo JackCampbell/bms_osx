@@ -103,7 +103,8 @@ void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 				}
 				ClampDetailBlendModeAndWarn( nDetailBlendMode, 0, 12 );
 
-				float flNoDetail = ( nDetailBlendMode == DETAIL_BLEND_MODE_NONE );
+				int nNoDetail = ( nDetailBlendMode == DETAIL_BLEND_MODE_NONE );
+				float flNoDetail = nNoDetail;
 				float flBaseAlphaEnvmapMask = ( !pContextData->m_bForceMinimal && IS_FLAG_SET( MATERIAL_VAR_BASEALPHAENVMAPMASK ) ) ? 1.0f : 0.0f;
 				float flBumpMode = hasSSBump ? 2 : hasBump;
 				staticCmdsBuf.SetPixelShaderConstant4( 11, flNoDetail, flBaseAlphaEnvmapMask, flBumpMode, ( int )( bHasBlendModulateTexture && hasBaseTexture2 ) );
