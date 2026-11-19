@@ -10,7 +10,7 @@ lib=$1
 fix=$HERE/$lib.fix
 [ -f "$fix" ] || { echo "$S/$lib.lnx.map"; exit 0; }
 out=$SRC/obj_logs/maps/$lib.lnx.map
-if [ ! -f "$out" ] || [ "$fix" -nt "$out" ] || [ "$S/$lib.lnx.map" -nt "$out" ]; then
+if [ ! -f "$out" ] || [ ! "$fix" -ot "$out" ] || [ "$S/$lib.lnx.map" -nt "$out" ]; then
   mkdir -p "$(dirname "$out")"
   "$SRC/devtools/bytematch/.venv-bms/bin/python" "$HERE/mergemap.py" "$S/$lib.lnx.map" "$fix" "$R/$lib.so" "$out.tmp" && mv "$out.tmp" "$out"
 fi
