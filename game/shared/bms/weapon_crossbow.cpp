@@ -194,7 +194,8 @@ bool CWeapon_Crossbow::IsOwnerInIronsightsClassic( void ) const
 bool CWeapon_Crossbow::ShouldDrawCrosshair( void )
 {
 	C_BlackMesaPlayer *pPlayer = ToBlackMesaPlayer( ToBasePlayer( GetOwner() ) );
-	if ( pPlayer && ( pPlayer->m_bIronSightsClassicZoom || g_pGameRules->IsMultiplayer() ) && InIronsights() )
+	bool bClassic = pPlayer && ( pPlayer->m_bIronSightsClassicZoom || g_pGameRules->IsMultiplayer() );
+	if ( bClassic && InIronsights() )
 		return true;
 
 	return !InIronsights();
@@ -287,8 +288,13 @@ Activity CWeapon_Crossbow::GetCrossbowRearmActivity( void ) const
 	if ( g_pGameRules->IsMultiplayer() || m_iClip1 <= 0 )
 		return ACT_VM_IDLE;
 
+#ifdef CLIENT_DLL
+	if ( InIronsights() && !( GetBlackMesaPlayer()->m_bIronSightsClassicZoom || g_pGameRules->IsMultiplayer() ) )
+		return ACT_CROSSBOW_BOLT_BACK_UNLOADED;
+#else
 	if ( InIronsights() )
 		return GetBlackMesaPlayer()->m_bIronSightsClassicZoom ? ACT_CROSSBOW_BOLT_BACK : ACT_CROSSBOW_BOLT_BACK_UNLOADED;
+#endif
 
 	return ACT_CROSSBOW_BOLT_BACK;
 }
@@ -406,8 +412,8 @@ void CWeapon_Crossbow::ClientThink( void )
 
 	if ( ShouldMuzzleFlash() )
 	{
-		m_bBoltAdvancing = true;
 		m_flLastAttackTime = gpGlobals->curtime;
+		m_bBoltAdvancing = true;
 		DisableMuzzleFlash();
 	}
 
@@ -684,12 +690,15 @@ void CWeapon_Crossbow::UpdateBoltAdvancePoseParam( void )
 		return;
 
 	float flCurrent = Studio_GetPoseParameter( pViewModel->GetModelPtr(), m_nBoltAdvancePoseParam, pViewModel->GetPoseParameter( m_nBoltAdvancePoseParam ) );
-	float flTarget = m_flBoltAdvanceTarget;
 	if ( !m_bBoltAdvanceSnap )
 	{
-		if ( fabs( flCurrent - flTarget ) <= 1.0f )
+		if ( fabs( flCurrent - m_flBoltAdvanceTarget ) > 1.0f )
 		{
-			float flValue = Approach( flTarget, flCurrent, sk_weapon_crossbow_bolt_advance_speed.GetFloat() * gpGlobals->frametime );
+			m_bBoltAdvanceSnap = true;
+		}
+		else
+		{
+			float flValue = Approach( m_flBoltAdvanceTarget, flCurrent, sk_weapon_crossbow_bolt_advance_speed.GetFloat() * gpGlobals->frametime );
 			m_flBoltAdvanceCurrent = pViewModel->SetPoseParameter( pViewModel->GetModelPtr(), m_nBoltAdvancePoseParam, flValue );
 			if ( m_flBoltAdvanceCurrent >= m_flBoltAdvanceTarget )
 			{
@@ -697,11 +706,9 @@ void CWeapon_Crossbow::UpdateBoltAdvancePoseParam( void )
 			}
 			return;
 		}
-
-		m_bBoltAdvanceSnap = true;
 	}
 
-	pViewModel->SetPoseParameter( pViewModel->GetModelPtr(), m_nBoltAdvancePoseParam, flTarget );
+	pViewModel->SetPoseParameter( pViewModel->GetModelPtr(), m_nBoltAdvancePoseParam, m_flBoltAdvanceTarget );
 	m_bBoltAdvanceSnap = false;
 	m_bBoltAdvancing = false;
 }

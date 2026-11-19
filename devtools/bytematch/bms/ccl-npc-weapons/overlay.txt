@@ -6,3 +6,4 @@ ccl-npc-weapons-iclientmode-layout-reloadscheme.patch
 ccl-npc-weapons-baseentity-hasspawnflags-public.patch
 ccl-npc-weapons-gluon-viewpunch-temporary.patch
 ccl-shared-gamerules-status-shared.patch
+ccl-npc-weapons-crossbow-primaryattack-toggle.patch
