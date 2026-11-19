@@ -44,6 +44,9 @@
 #include "script_intro.h"
 #include "ammodef.h"
 #include "bms_ragdoll_manager.h"
+#include "autoaimsystem.h"
+#include "info_observer_menu.h"
+#include "logic_playerproxy.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -394,15 +397,10 @@ void CBlackMesaPlayer::StateEnter_ACTIVE(  )
 }
 
 //-----------------------------------------------------------------------------
-class CNPC_AlienSlave : public CAI_BaseNPC { public: virtual void Spawn(); bool IsPossessed() const; }; // npc_alien_slave.cpp
 Disposition_t CBlackMesaPlayer::IRelationType( CBaseEntity *pTarget )
 {
-	CNPC_AlienSlave *pSlave = dynamic_cast< CNPC_AlienSlave * >( pTarget );
-	if ( pSlave )
-	{
-		if ( !pSlave->IsPossessed() )
-			return D_LI;
-	}
+	// TODO(decomp) retail likes unpossessed CNPC_AlienSlaves here; that needs npc_alien_slave.h
+	// (requests/cb-world-npc1-alien-slave-header.patch; then apply cb-world/pending/foreign-headers.patch).
 	return BaseClass::IRelationType( pTarget );
 }
 
@@ -2430,16 +2428,6 @@ CBaseEntity				* CBlackMesaPlayer::FindNearestObservableTarget( Vector vecOrigin
 }
 
 //-----------------------------------------------------------------------------
-// TODO(decomp) move to the header of info_observer_menu.cpp once that lane exists.
-//-----------------------------------------------------------------------------
-class CInfoObserverMenu : public CPointEntity
-{
-public:
-	DECLARE_CLASS( CInfoObserverMenu, CPointEntity );
-
-	int m_nID;
-};
-
 void CBlackMesaPlayer::FindInitialObserverTarget(  )
 {
 	if ( m_bHoldingUse && g_pGameRules->IsMultiplayer() )
@@ -2452,7 +2440,7 @@ void CBlackMesaPlayer::FindInitialObserverTarget(  )
 			CInfoObserverMenu *pObserverMenu = static_cast< CInfoObserverMenu * >( gEntList.FindEntityByClassname( NULL, "info_observer_menu" ) );
 			while ( pObserverMenu )
 			{
-				if ( pObserverMenu->m_nID == iIndex )
+				if ( pObserverMenu->m_iObserverId == iIndex )
 				{
 					m_hObserverTarget.Set( pObserverMenu );
 					SetFOV( this, 100 );
@@ -3231,44 +3219,6 @@ void CBlackMesaPlayer::Splash(  )
 }
 
 //-----------------------------------------------------------------------------
-// TODO(decomp) Black Mesa's CLogicPlayerProxy (0x45c bytes, m_hPlayer at 0x458)
-// lives in its own TU; move this to that header once the lane exists.
-//-----------------------------------------------------------------------------
-class CLogicPlayerProxy : public CLogicalEntity
-{
-	DECLARE_CLASS( CLogicPlayerProxy, CLogicalEntity );
-
-private:
-
-	DECLARE_DATADESC();
-
-public:
-
-	COutputEvent m_OnJump;
-	COutputEvent m_OnDuck;
-	COutputEvent m_OnUnDuck;
-	COutputEvent m_OnFlashlightOn;
-	COutputEvent m_OnFlashlightOff;
-	COutputEvent m_PlayerHasAmmo;
-	COutputEvent m_PlayerHasNoAmmo;
-	COutputEvent m_PlayerDied;
-	COutputEvent m_PlayerMissedAR2AltFire;
-
-	COutputInt m_RequestedPlayerHealth;
-
-	void InputRequestPlayerHealth( inputdata_t &inputdata );
-	void InputSetPlayerHealth( inputdata_t &inputdata );
-	void InputRequestAmmoState( inputdata_t &inputdata );
-	void InputEnableCappedPhysicsDamage( inputdata_t &inputdata );
-	void InputDisableCappedPhysicsDamage( inputdata_t &inputdata );
-
-	void Activate ( void );
-
-	bool PassesDamageFilter( const CTakeDamageInfo &info );
-
-	EHANDLE m_hPlayer;
-};
-
 CLogicPlayerProxy		* CBlackMesaPlayer::GetPlayerProxy(  )
 {
 	CLogicPlayerProxy *pProxy = dynamic_cast< CLogicPlayerProxy * >( m_hPlayerProxy.Get() );
@@ -3421,20 +3371,6 @@ void CBlackMesaPlayer::UpdateWeaponPosture(  )
 }
 
 //-----------------------------------------------------------------------------
-// TODO(decomp) move to the header of autoaimsystem.cpp once that lane exists.
-//-----------------------------------------------------------------------------
-class IAutoAimSystem
-{
-public:
-	virtual ~IAutoAimSystem() {}
-
-	virtual bool	IsAutoAimEnabled() const = 0;
-	virtual bool	IsAutoAimAllowed() const = 0;
-	virtual int		GetAutoAimMode() const = 0;
-	virtual float	GetAutoAimScale() const = 0;
-};
-
-extern IAutoAimSystem *AutoAimSystem();
 extern bool IsPlayerHoldingItem( CBaseEntity *pEntity );
 
 //-----------------------------------------------------------------------------
@@ -4304,43 +4240,10 @@ int CBlackMesaPlayer::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 }
 
 //-----------------------------------------------------------------------------
-#include "bms_basedetenator.h"
-#include "bms_weapon_base_thrown.h"
-
-// Declared in weapon_frag.cpp; the fields must keep its layout (+0x5b8, +0x5c0).
-class CWeapon_Frag : public CBlackMesaBaseWeaponThrown
-{
-public:
-	virtual int		GetWeaponID( void ) const;
-	float			GetFuseTime( void ) const;
-
-	float			m_flFuseTime;
-	bool			m_bIsThrowing;
-	float			m_flPrimeTime;
-};
-
 void CBlackMesaPlayer::Event_Killed( const CTakeDamageInfo &info )
 {
-	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
-	if ( pWeapon )
-	{
-		Activity nActivity = pWeapon->GetSequenceActivity( pWeapon->GetSequence() );
-		if ( pWeapon->GetWeaponID() == WEAPON_FRAG && ( nActivity == ACT_VM_PULLBACK_HIGH || nActivity == ACT_VM_PULLBACK_LOW ) )
-		{
-			CWeapon_Frag *pFrag = dynamic_cast< CWeapon_Frag * >( pWeapon );
-			if ( pFrag )
-			{
-				Vector vecVelocity( 0, 0, 0 );
-				Vector vecAngVelocity( 0, 0, 0 );
-				CBlackMesaBaseDetonator *pGrenade = CBlackMesaBaseDetonator::Create( DETENATOR_FRAG, vecVelocity, vecAngVelocity, this, NULL, CBlackMesaBaseDetonator::DETONATOR_THROW_ORIGIN_DEFAULT );
-				if ( pGrenade )
-				{
-					pFrag->m_flFuseTime = Max( pFrag->GetFuseTime() - ( gpGlobals->curtime - pFrag->m_flPrimeTime ), 0.0f );
-					pGrenade->SetDetonateTimer( pFrag->m_flFuseTime );
-				}
-			}
-		}
-	}
+	// TODO(decomp) retail first drops a primed CWeapon_Frag as a live grenade; that needs weapon_frag.h
+	// (requests/cb-world-weapons-frag-header.patch; then apply cb-world/pending/foreign-headers.patch).
 
 	m_bHoldingUse = false;
 

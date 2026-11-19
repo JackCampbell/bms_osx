@@ -15,42 +15,12 @@
 #include "world.h"
 #include "hl2_shareddefs.h"
 #include "bms_hitgroup_special.h"
+#include "mp_round_time.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
 class CXenShieldController;
-
-//-----------------------------------------------------------------------------
-// Trace filter that ignores static props and entities with the given name
-//-----------------------------------------------------------------------------
-class CTraceFilterTargetName : public CTraceFilterSimple
-{
-public:
-	CTraceFilterTargetName( const IHandleEntity *passentity, int collisionGroup, const char *pszTargetName )
-		: CTraceFilterSimple( passentity, collisionGroup )
-	{
-		m_pszTargetName = pszTargetName;
-	}
-
-	virtual bool ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask )
-	{
-		if ( staticpropmgr->IsStaticProp( pHandleEntity ) )
-			return false;
-
-		CBaseEntity *pEntity = EntityFromEntityHandle( pHandleEntity );
-		if ( !pEntity )
-			return false;
-
-		if ( pEntity->NameMatches( m_pszTargetName ) )
-			return false;
-
-		return CTraceFilterSimple::ShouldHitEntity( pHandleEntity, contentsMask );
-	}
-
-private:
-	const char *m_pszTargetName;
-};
 
 //-----------------------------------------------------------------------------
 // Healing request queued on a pylon
