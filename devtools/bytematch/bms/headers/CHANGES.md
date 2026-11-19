@@ -1588,6 +1588,15 @@ client.so carry only `VClientPrediction002` (engine_srv none). Users: engine cdl
 and client `init_0203_VClientPrediction002.cpp` (expose). Literal only: cdll_engine_int.o 186 / 195 and
 init_0203 100 / 113 before and after, `.rodata` now "002" in both.
 
+### 92. CSM shader mode 4 and `TEXTURE_CREATE_SHAREABLE` 0x8000 (bms-render-r2 e36a5b25, 38b7d98f)
+
+`CSMSHADERMODE_VERY_HIGH = 4` (name provisional): Crowbar's fifth quality level maps to shader mode 4 in
+retail `CHardwareConfig::GetCSMShaderMode`, which render-r2 writes with a cast today.
+`CSMSHADERMODE_TOTAL_MODES` becomes 5; nothing in any lane uses it. `TEXTURE_CREATE_SHAREABLE = 0x8000` joins
+`CreateTextureFlags_t` in `shaderapi/ishaderapi.h`; render-r2's local `#define` in texturedx8.h comes after its
+`ishaderapi.h` include, so both compile until it's dropped. render-r2's tree (live, c2a244ec+): shaderapidx8.o,
+hardwareconfig.o and texturedx8.o code identical (870 / 888, 123 / 124, 34 / 35).
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
