@@ -23,3 +23,6 @@
 # CDominationMarker::Init/Shutdown open the domination-marker file (TU 3, ccl-world-a): TU 3's initializer
 # constructs the CDominationMarker global and registers its destructor 0x23fcf0. TU 2 is Valve's steamid.cpp.
 0x23fbb0 0x23fcf0 3
+# CHudCredits::Clear/Init/ApplySchemeSettings ... C1 (0x3e71b0-0x3e8c90) are hl2/hud_credits.cpp (TU 249, bms-client-r2):
+# the map names them from hud_credits.o and the file continues with Create_CHudCredits, C2, ReadNames, Prepare*.
+0x3e71b0 0x3e8c90 249
