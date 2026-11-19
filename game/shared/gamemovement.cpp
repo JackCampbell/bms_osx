@@ -2956,11 +2956,11 @@ int CGameMovement::TryPlayerMove( Vector *pFirstDest, trace_t *pFirstTrace )
 	float fSlamVol = 0.0f;
 
 	float fLateralStoppingAmount = primal_velocity.Length2D() - mv->m_vecVelocity.Length2D();
-	if ( fLateralStoppingAmount > PLAYER_MAX_SAFE_FALL_SPEED * 2.0f )
+	if ( fLateralStoppingAmount > g_pGameRules->CalcMaxSafeFallSpeed() * 2.0f )
 	{
 		fSlamVol = 1.0f;
 	}
-	else if ( fLateralStoppingAmount > PLAYER_MAX_SAFE_FALL_SPEED )
+	else if ( fLateralStoppingAmount > g_pGameRules->CalcMaxSafeFallSpeed() )
 	{
 		fSlamVol = 0.85f;
 	}
@@ -4135,7 +4135,7 @@ void CGameMovement::CheckFalling( void )
 				player->m_Local.m_flFallVelocity = MAX( 0.1f, player->m_Local.m_flFallVelocity );
 			}
 
-			if ( player->m_Local.m_flFallVelocity > PLAYER_MAX_SAFE_FALL_SPEED )
+			if ( player->m_Local.m_flFallVelocity > g_pGameRules->CalcMaxSafeFallSpeed() )
 			{
 				//
 				// If they hit the ground going this fast they may take damage (and die).
@@ -4143,7 +4143,7 @@ void CGameMovement::CheckFalling( void )
 				bAlive = MoveHelper( )->PlayerFallingDamage();
 				fvol = 1.0;
 			}
-			else if ( player->m_Local.m_flFallVelocity > PLAYER_MAX_SAFE_FALL_SPEED / 2 )
+			else if ( player->m_Local.m_flFallVelocity > g_pGameRules->CalcMaxSafeFallSpeed() / 2 )
 			{
 				fvol = 0.85;
 			}
