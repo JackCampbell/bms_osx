@@ -101,8 +101,8 @@ void CTEBeamEntPoint::Test( const Vector& current_origin, const QAngle& current_
 IMPLEMENT_SERVERCLASS_ST(CTEBeamEntPoint, DT_TEBeamEntPoint)
 	SendPropInt( SENDINFO(m_nStartEntity), 24, SPROP_UNSIGNED ),
 	SendPropInt( SENDINFO(m_nEndEntity), 24, SPROP_UNSIGNED ),
-	SendPropVector( SENDINFO(m_vecStartPoint), -1, SPROP_COORD ),
-	SendPropVector( SENDINFO(m_vecEndPoint), -1, SPROP_COORD ),
+	SendPropVector( SENDINFO(m_vecStartPoint), -1, SPROP_COORD_MP ),
+	SendPropVector( SENDINFO(m_vecEndPoint), -1, SPROP_COORD_MP ),
 END_SEND_TABLE()
 
 

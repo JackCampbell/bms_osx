@@ -173,7 +173,7 @@ BEGIN_NETWORK_TABLE_NOBASE( CBeam, DT_Beam )
 	SendPropFloat	(SENDINFO(m_flHDRColorScale),	0, SPROP_NOSCALE, 0.0f, 100.0f ),
 	SendPropFloat	(SENDINFO(m_flFrame),		20, SPROP_ROUNDDOWN | SPROP_CHANGES_OFTEN,	0.0f,   256.0f),
 	SendPropInt		(SENDINFO(m_clrRender),		32,	SPROP_UNSIGNED | SPROP_CHANGES_OFTEN ),
-	SendPropVector	(SENDINFO(m_vecEndPos),		-1,	SPROP_COORD ),
+	SendPropVector	(SENDINFO(m_vecEndPos),		-1,	SPROP_COORD_MP ),
 #ifdef PORTAL
 	SendPropBool	(SENDINFO(m_bDrawInMainRender) ),
 	SendPropBool	(SENDINFO(m_bDrawInPortalRender) ),

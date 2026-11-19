@@ -76,8 +76,8 @@ void CTEImpact::Test( const Vector& current_origin, const Vector& current_normal
 
 //Server class implementation
 IMPLEMENT_SERVERCLASS_ST( CTEImpact, DT_TEImpact)
-	SendPropVector( SENDINFO( m_vecOrigin ), -1, SPROP_COORD ),
-	SendPropVector( SENDINFO( m_vecNormal ), -1, SPROP_COORD ),
+	SendPropVector( SENDINFO( m_vecOrigin ), -1, SPROP_COORD_MP ),
+	SendPropVector( SENDINFO( m_vecNormal ), -1, SPROP_COORD_MP ),
 	SendPropInt( SENDINFO( m_iType ), 32, SPROP_UNSIGNED ),
 END_SEND_TABLE()
 
