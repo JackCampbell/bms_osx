@@ -13,6 +13,8 @@
 #include "props.h"
 
 class CParticleSystem;
+class CNewLightPoint;
+class CBeam;
 
 struct NihiBallzParams_t
 {
@@ -90,11 +92,11 @@ public:
 	CNetworkVar( int, m_nNumShockwaves );
 	CNetworkVar( int, m_iShockwavesIndex );
 	CParticleSystem	*m_pParticleSystem;
-	EHANDLE			m_Light;
+	CHandle<CNewLightPoint> m_Light;
 	CNetworkVar( float, m_fMyRadius );
 	CNetworkVar( int, m_nBallTypeNum );
-	CBaseEntity		*m_pUnknown738;
-	CBaseEntity		*m_pUnknown73C;
+	CBeam			*m_pBeam1;
+	CBeam			*m_pBeam2;
 };
 
 #endif // NPC_NIHI_BALLZ_H
