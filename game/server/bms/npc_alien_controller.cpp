@@ -117,6 +117,9 @@ public:
 	float GetChosenThrowObjectLiftDuration() const;
 	void PlanNewAttackAltitude();
 	void DestoryMotionController();
+	bool ShouldAvoidPosition( const Vector &vecPos );
+	void UpdateMovementGesture( Activity activity, float flWeight );
+	void UpdateMovementGestureWeights();
 	bool ShouldIgnoreCurrentFailedTask();
 	void OnCurrentTaskComplete();
 	void OnCurrentTaskFailed();
@@ -324,6 +327,67 @@ void CNPC_AlienController::ComputeLinearVelocity( float const& a0 )
 	BaseClass::ComputeLinearVelocity( a0 );
 }
 
+bool CNPC_AlienController::ShouldAvoidPosition( const Vector &vecPos )
+{
+	if ( !GetCurrentTarget() )
+		return false;
+
+	Vector vecTarget = GetCurrentTarget()->GetAbsOrigin();
+	Vector vecOrigin = GetAbsOrigin();
+	Vector vecGoal = vecPos;
+
+	float flDist = ( vecGoal - vecTarget ).Length2D();
+	if ( flDist < sk_controller_enemy_avoidance_distance.GetFloat() )
+	{
+		DevMsg( 3, "Failed with distance: %f\n", flDist );
+		return true;
+	}
+
+	return ( vecOrigin - vecTarget ).Length2D() < ( vecOrigin - vecGoal ).Length2D();
+}
+
+void CNPC_AlienController::UpdateMovementGesture( Activity activity, float flWeight )
+{
+	if ( !IsPlayingGesture( activity ) )
+	{
+		int iLayer = AddGesture( activity );
+		if ( IsValidLayer( iLayer ) )
+		{
+			SetLayerWeight( iLayer, flWeight );
+			SetLayerPriority( iLayer, 20 );
+			SetLayerDuration( iLayer, FLT_MAX );
+			SetLayerLooping( iLayer, true );
+		}
+	}
+	else
+	{
+		SetLayerCycle( FindGestureLayer( activity ), 0 );
+		SetLayerWeight( FindGestureLayer( activity ), flWeight );
+	}
+}
+void CNPC_AlienController::UpdateMovementGestureWeights()
+{
+	if ( IsPlayingGesture( (Activity)ACT_CONTROLLER_ATTACK_BOTH ) || IsPlayingGesture( (Activity)ACT_CONTROLLER_ATTACK_HEAD ) || IsPlayingGesture( (Activity)ACT_CONTROLLER_ATTACK_HANDS ) ||
+		( GetTask() && GetTask()->iTask == TASK_CONTROLLER_OBJ_LIFT ) )
+	{
+		m_flFlightWeight[0] = Lerp( 0.3f, m_flFlightWeight[0], 0.0f );
+		m_flFlightWeight[1] = Lerp( 0.3f, m_flFlightWeight[1], 0.0f );
+		return;
+	}
+
+	Vector vecVelocity = GetAbsVelocity();
+	VectorNormalize( vecVelocity );
+
+	Vector vecForward, vecRight, vecUp;
+	GetVectors( &vecForward, &vecRight, &vecUp );
+
+	float flForward = fabs( DotProduct( vecVelocity, vecForward ) ) - fabs( DotProduct( vecVelocity, vecRight ) );
+	flForward = clamp( flForward, 0.0f, 1.0f );
+
+	m_flFlightWeight[0] = Lerp( 0.3f, m_flFlightWeight[0], flForward );
+	m_flFlightWeight[1] = Lerp( 0.3f, m_flFlightWeight[1], (float)fabs( DotProduct( vecVelocity, vecUp ) ) );
+}
+
 void CNPC_AlienController::UpdateAnimations()
 {
 	BaseClass::UpdateAnimations();
@@ -430,25 +494,33 @@ void CNPC_AlienController::DestoryMotionController()
 
 bool CNPC_AlienController::ShouldIgnoreCurrentFailedTask()
 {
-	if ( !IsCurSchedule( SCHED_CONTROLLER_TAKE_CONTROL_OVER_SLAVES ) )
-		return false;
-
-	int iTask = GetTask()->iTask;
-	return iTask != TASK_CONTROLLER_FIND_AND_SELECT_SLAVE && iTask != TASK_CONTROLLER_TAKE_OWNERSHIP_OVER_SELECTED_SLAVE;
+	bool bIgnore = false;
+	if ( IsCurSchedule( SCHED_CONTROLLER_TAKE_CONTROL_OVER_SLAVES ) )
+	{
+		int iTask = GetTask()->iTask;
+		bIgnore = iTask != TASK_CONTROLLER_FIND_AND_SELECT_SLAVE && iTask != TASK_CONTROLLER_TAKE_OWNERSHIP_OVER_SELECTED_SLAVE;
+	}
+	return bIgnore;
 }
-
 void CNPC_AlienController::OnCurrentTaskComplete()
 {
-	if ( GetTask()->iTask == TASK_CONTROLLER_OBJ_LIFT && m_hChosenThrowObj )
-		StopParticleEffects( m_hChosenThrowObj );
+	if ( GetTask()->iTask == TASK_CONTROLLER_OBJ_LIFT )
+	{
+		CBaseEntity *pObj = m_hChosenThrowObj;
+		if ( pObj )
+			StopParticleEffects( pObj );
+	}
 }
 
 void CNPC_AlienController::OnCurrentTaskFailed()
 {
-	if ( GetTask()->iTask == TASK_CONTROLLER_OBJ_LIFT && m_hChosenThrowObj )
-		StopParticleEffects( m_hChosenThrowObj );
+	if ( GetTask()->iTask == TASK_CONTROLLER_OBJ_LIFT )
+	{
+		CBaseEntity *pObj = m_hChosenThrowObj;
+		if ( pObj )
+			StopParticleEffects( pObj );
+	}
 }
-
 void CNPC_AlienController::TaskComplete()
 {
 	if ( GetTask()->iTask == TASK_CONTROLLER_OBJ_LIFT && m_hChosenThrowObj )
