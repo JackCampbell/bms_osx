@@ -59,26 +59,6 @@ class CBlackMesaBaseGrenade : public CBlackMesaBaseDetonator
 {
 };
 
-// Defined in ai_network.cpp; ai_network.h only forward-declares the filter interface.
-abstract_class INodeListFilter
-{
-public:
-	virtual bool	NodeIsValid( CAI_Node &node ) = 0;
-	virtual float	NodeDistanceSqr( CAI_Node &node ) = 0;
-};
-
-class CNodeListFilterSimple : public INodeListFilter
-{
-public:
-	CNodeListFilterSimple( const Vector &pos );
-
-	virtual bool	NodeIsValid( CAI_Node &node );
-	virtual float	NodeDistanceSqr( CAI_Node &node );
-
-private:
-	Vector			m_vecPos;
-};
-
 ConVar npc_marines_melee_dmg( "npc_marines_melee_dmg", "0", 0 );
 ConVar npc_marines_melee_viewpunch( "npc_marines_melee_viewpunch", "0", 0 );
 ConVar npc_marines_crouch( "npc_marines_crouch", "1", 0 );

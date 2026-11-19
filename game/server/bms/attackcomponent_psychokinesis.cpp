@@ -9,6 +9,7 @@
 #include "attackcomponent_psychokinesis.h"
 #include "baseanimating.h"
 #include "props.h"
+#include "prop_physics_psychokinesis.h"
 #include "particle_parse.h"
 #include "physics_shared.h"
 #include "saverestore_utlvector.h"
@@ -17,15 +18,6 @@
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
-// Defined in prop_physics_psychokinesis.cpp
-class CPropPhysicsPsychokinesis : public CPhysicsProp
-{
-public:
-	DECLARE_CLASS( CPropPhysicsPsychokinesis, CPhysicsProp );
-
-	void SetGlowing( bool bGlowing );
-};
 
 CUtlVector<CBaseEntity *> CAttackComponentPsychokinesis::s_SharedQueuedPsychokinesisObjectsList;
 
