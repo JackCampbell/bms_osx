@@ -137,7 +137,10 @@ int CNPC_Xentacle::SelectSchedule( void )
 	if ( HasCondition( COND_HEAR_PLAYER ) || HasCondition( COND_HEAR_DANGER ) || HasCondition( COND_HEAR_COMBAT ) || HasCondition( COND_HEAR_WORLD ) )
 		return SCHED_XENTACLE_REACT_TO_NOISE;
 
-	return ( gpGlobals->curtime > m_flNextBoredTime ) ? SCHED_XENTACLE_BORED : SCHED_XENTACLE_IDLE;
+	if ( gpGlobals->curtime > m_flNextBoredTime )
+		return SCHED_XENTACLE_BORED;
+
+	return SCHED_XENTACLE_IDLE;
 }
 
 int CNPC_Xentacle::SelectFailSchedule( int failedSchedule, int failedTask, AI_TaskFailureCode_t taskFailCode )

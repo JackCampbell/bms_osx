@@ -312,9 +312,10 @@ bool CNPC_Xontroller::OverrideMove( float flInterval )
 			}
 		}
 
-		for ( CEntitySphereQuery sphere( GetAbsOrigin(), 256.0f, FL_NPC | FL_FAKECLIENT | FL_CLIENT ); sphere.GetCurrentEntity(); sphere.NextEntity() )
+		CBaseEntity *pEntity;
+		for ( CEntitySphereQuery sphere( GetAbsOrigin(), 256.0f, FL_NPC | FL_FAKECLIENT | FL_CLIENT, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 		{
-			CBaseCombatCharacter *pBCC = dynamic_cast<CBaseCombatCharacter *>( sphere.GetCurrentEntity() );
+			CBaseCombatCharacter *pBCC = dynamic_cast<CBaseCombatCharacter *>( pEntity );
 			if ( pBCC && pBCC != this && !pBCC->IsMarkedForDeletion() && IRelationType( pBCC ) != D_HT )
 			{
 				float flRadius = pBCC->CollisionProp()->BoundingRadius();
@@ -632,12 +633,19 @@ bool CNPC_Xontroller::IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEnt
 //-----------------------------------------------------------------------------
 bool CNPC_Xontroller::IsPhysicsObjectAvailableToBeSelected( const CNPC_Xontroller *pSelector, const CBaseEntity *pObject, float flRadius ) const
 {
-	if ( !pSelector || !pObject || !pObject->VPhysicsGetObject() )
+	if ( !pSelector )
 		return false;
 
-	for ( CEntitySphereQuery sphere( pSelector->GetAbsOrigin(), flRadius, FL_NPC ); sphere.GetCurrentEntity(); sphere.NextEntity() )
+	if ( !pObject )
+		return false;
+
+	if ( !pObject->VPhysicsGetObject() )
+		return false;
+
+	CBaseEntity *pEntity;
+	for ( CEntitySphereQuery sphere( pSelector->GetAbsOrigin(), flRadius, FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 	{
-		CNPC_Xontroller *pOther = dynamic_cast<CNPC_Xontroller *>( sphere.GetCurrentEntity() );
+		CNPC_Xontroller *pOther = dynamic_cast<CNPC_Xontroller *>( pEntity );
 		if ( !pOther )
 			continue;
 
@@ -687,8 +695,9 @@ void CNPC_Xontroller::TelekinesisDelayRequest( void )
 
 	if ( IsValidLayer( iLayer ) )
 	{
+		float flCurTime = gpGlobals->curtime;
 		m_bIsTelekinesisActionDelayed = true;
-		m_flTelekinesisDelayRequestTime = gpGlobals->curtime;
+		m_flTelekinesisDelayRequestTime = flCurTime;
 		SetLayerPlaybackRate( iLayer, 0.0f );
 	}
 }
@@ -1030,9 +1039,10 @@ bool CNPC_Xontroller::MindControlSelectPawns( int nCount, float flRadius )
 	CHandle<CNPC_Xort> pawns[XONTROLLER_MAX_SELECTED];
 	int nPawns = 0;
 
-	for ( CEntitySphereQuery sphere( GetAbsOrigin(), flRadius, FL_NPC ); sphere.GetCurrentEntity(); sphere.NextEntity() )
+	CBaseEntity *pEntity;
+	for ( CEntitySphereQuery sphere( GetAbsOrigin(), flRadius, FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 	{
-		CNPC_Xort *pPawn = dynamic_cast<CNPC_Xort *>( sphere.GetCurrentEntity() );
+		CNPC_Xort *pPawn = dynamic_cast<CNPC_Xort *>( pEntity );
 		if ( !pPawn )
 			continue;
 
@@ -1081,9 +1091,9 @@ bool CNPC_Xontroller::TelekinesisSelectObjects( int nCount, float flMinimumWeigh
 	CHandle<CBaseEntity> objects[XONTROLLER_MAX_SELECTED];
 	int nObjects = 0;
 
-	for ( CEntitySphereQuery sphere( GetAbsOrigin(), flRadius ); sphere.GetCurrentEntity(); sphere.NextEntity() )
+	CBaseEntity *pObject;
+	for ( CEntitySphereQuery sphere( GetAbsOrigin(), flRadius, 0, PARTITION_ENGINE_SOLID_EDICTS ); ( pObject = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 	{
-		CBaseEntity *pObject = sphere.GetCurrentEntity();
 		if ( pObject->GetMoveType() != MOVETYPE_VPHYSICS )
 			continue;
 

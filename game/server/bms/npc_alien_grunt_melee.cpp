@@ -9,6 +9,7 @@
 #include "ai_behavior_standoff.h"
 #include "ai_behavior_force_leap.h"
 #include "ai_squadslot.h"
+#include "ai_squad.h"
 #include "ai_default.h"
 #include "ai_moveprobe.h"
 
@@ -391,9 +392,42 @@ int CNPC_AlienGrunt_Melee::MeleeAttack1Conditions( float flDot, float flDist )
 	return COND_CAN_MELEE_ATTACK1;
 }
 
-int CNPC_AlienGrunt_Melee::MeleeAttack2Conditions( float a0, float a1 )
+int CNPC_AlienGrunt_Melee::MeleeAttack2Conditions( float flDot, float flDist )
 {
-	return BaseClass::MeleeAttack2Conditions( a0, a1 );
+	if ( flDist < sk_mgrunt_melee_range.GetFloat() || flDist > sk_mgrunt_melee_jump_range.GetFloat() || flDot < 0.5f || !m_Timer1228.IsElapsed() )
+		return COND_NONE;
+
+	if ( GetSquad() && GetEnemy() )
+	{
+		float flMyDistSqr = ( GetAbsOrigin() - GetEnemy()->GetAbsOrigin() ).LengthSqr();
+
+		AISquadIter_t iter;
+		for ( CAI_BaseNPC *pSquadMember = GetSquad()->GetFirstMember( &iter ); pSquadMember; pSquadMember = GetSquad()->GetNextMember( &iter ) )
+		{
+			if ( pSquadMember->IsAlive() && pSquadMember != this )
+			{
+				if ( ( pSquadMember->GetAbsOrigin() - GetEnemy()->GetAbsOrigin() ).LengthSqr() < flMyDistSqr )
+					return COND_NONE;
+			}
+		}
+	}
+
+	if ( GetEnemy() )
+	{
+		const Vector &vecMine = WorldSpaceCenter();
+		const Vector &vecEnemy = GetEnemy()->WorldSpaceCenter();
+		Vector vecDir = vecEnemy - vecMine;
+		if ( fabs( vecDir.z ) > 80.0f )
+			return COND_NONE;
+
+		trace_t tr;
+		UTIL_TraceHull( WorldSpaceCenter(), WorldSpaceCenter() + vecDir * sk_mgrunt_melee_jump_range.GetFloat(), Vector( -8, -8, -8 ), Vector( 8, 8, 8 ), MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
+
+		if ( tr.m_pEnt != GetEnemy() )
+			return COND_NONE;
+	}
+
+	return COND_CAN_MELEE_ATTACK2;
 }
 
 float CNPC_AlienGrunt_Melee::InnateRange1MinRange()
