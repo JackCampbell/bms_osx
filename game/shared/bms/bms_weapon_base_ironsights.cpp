@@ -201,16 +201,22 @@ bool CBlackMesaBaseWeaponIronSights::ToggleIronSights( void )
 		if ( bMultiplayer || GetWeaponID() != WEAPON_CROSSBOW )
 		{
 			pPlayer->SetFOV( this, m_bIronSights ? (int)GetBlackMesaWpnData().m_flFovZoomIronsight : 0, flZoomTime );
+#ifndef CLIENT_DLL
 			pPlayer->ShowCrosshair( !m_bIronSights );
+#endif
 		}
 
 		if ( SkipAnimations() )
 		{
+#ifndef CLIENT_DLL
 			pPlayer->ShowViewModel( !m_bIronSights );
+#endif
 		}
 		else
 		{
+#ifndef CLIENT_DLL
 			pPlayer->ShowViewModel( true );
+#endif
 		}
 	}
 
@@ -292,13 +298,17 @@ void CBlackMesaBaseWeaponIronSights::ItemPostFrame( void )
 			{
 				m_bIronSightsScopePostprocess = true;
 				pPlayer->SetFOV( this, (int)GetBlackMesaWpnData().m_flFovZoomIronsight, flRemaining );
+#ifndef CLIENT_DLL
 				pPlayer->ShowCrosshair( false );
+#endif
 			}
 			else if ( !m_bIronSights && m_bIronSightsScopePostprocess )
 			{
 				m_bIronSightsScopePostprocess = false;
 				pPlayer->SetFOV( this, 0, GetBlackMesaWpnData().m_flFovZoomSpeed * 0.5f );
+#ifndef CLIENT_DLL
 				pPlayer->ShowCrosshair( true );
+#endif
 			}
 		}
 	}

@@ -207,7 +207,7 @@ void ProxyUI_SendTeamState();
 void ProxyUI_OnConnectToServer( uint32 unIP, int nConnectionPort, int nQueryPort );
 void ProxyUI_OnDisconnectFromServer();
 void ProxyUI_UpdateServerHistory();
-void ProxyUI_UpdateCharacterPreview();
+void ProxyUI_UpdateControllerBindings();
 
 class ProxyUIRootPanel : public vgui::Panel
 {
@@ -219,6 +219,8 @@ public:
 	void RequestKeyCapture();
 	void ShowCharacterPreview( const char *pModel, int nSkin, float flYaw, int x, int y, int w, int h );
 	void HideCharacterPreview();
+	void SetBackgroundBlur( bool bEnabled );
+	void SetCharacterPreviewOpacity( float flOpacity );
 };
 
 ProxyUIRootPanel *GetProxyUIRootPanel();

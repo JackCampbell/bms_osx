@@ -11,6 +11,13 @@
 #ifndef CLIENT_DLL
 #include "bms_player.h"
 #endif
+#ifdef CLIENT_DLL
+#include "c_bms_player.h"
+#include "bms_viewmodel.h"
+#include "iinput.h"
+#include "vgui/ISurface.h"
+#include "vgui_controls/Controls.h"
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -51,6 +58,14 @@ public:
 	{
 		m_bChargeComplete = false;
 		m_flChargeStartTime = 0;
+#ifdef CLIENT_DLL
+		m_pChargeEffect = NULL;
+		m_pChargeLoopEffect = NULL;
+		m_pFireEffect = NULL;
+		m_flCoilVelocity = 0.0f;
+		m_flCoilPosition = 0.0f;
+		m_flChargeLevel = 0.0f;
+#endif
 	}
 
 	~CWeapon_Tau()
@@ -123,10 +138,193 @@ public:
 		BaseClass::ItemPostFrame();
 	}
 
+#ifdef CLIENT_DLL
+	virtual bool	ShouldDrawCrosshair( void ) { return true; }
+	virtual float	GetChargeLevel( void ) const { return m_flChargeLevel; }
+
+	virtual void	DrawCrosshair( void )
+	{
+		vgui::surface()->DrawOutlinedCircle( ScreenWidth() / 2, ScreenHeight() / 2, XRES( 2 ), 16 );
+	}
+
+	virtual void	ClientThink( void )
+	{
+		if ( !GetBlackMesaViewModel( 0 ) || !gpGlobals->frametime )
+			return;
+
+		if ( !IsLocalPlayerEntity( GetBlackMesaPlayer() ) )
+			return;
+
+		if ( IsCarriedByLocalPlayer() && !IsActiveByLocalPlayer() )
+			return;
+
+		int iActivity = GetBlackMesaViewModel( 0 )->GetSequenceActivity( GetBlackMesaViewModel( 0 )->GetSequence() );
+		if ( iActivity != ACT_GAUSS_SPINCYCLE && iActivity != ACT_GAUSS_SPINCYCLE_NOAMMO )
+		{
+			m_flChargeLevel = Approach( 0.0f, m_flChargeLevel, gpGlobals->frametime );
+			m_flCoilVelocity = Approach( 0.0f, m_flCoilVelocity, gpGlobals->frametime * 0.65f * ( sk_weapon_tau_max_coil_speed.GetFloat() / sk_weapon_tau_full_charge_time.GetFloat() ) );
+		}
+		else
+		{
+			m_flChargeLevel = Approach( 1.0f, m_flChargeLevel, ( 1.0f / sk_weapon_tau_overcharge_time.GetFloat() ) * gpGlobals->frametime );
+			m_flCoilVelocity = Approach( sk_weapon_tau_max_coil_speed.GetFloat(), m_flCoilVelocity, ( sk_weapon_tau_max_coil_speed.GetFloat() / sk_weapon_tau_full_charge_time.GetFloat() ) * gpGlobals->frametime );
+		}
+
+		m_flCoilPosition = AngleNormalize( m_flCoilVelocity * gpGlobals->frametime + m_flCoilPosition );
+		GetBlackMesaViewModel( 0 )->SetPoseParameter( "gun_spin", m_flCoilPosition );
+	}
+
+	virtual void	OnDataChanged( DataUpdateType_t updateType )
+	{
+		BaseClass::OnDataChanged( updateType );
+
+		if ( updateType == DATA_UPDATE_CREATED )
+		{
+			SetNextClientThink( CLIENT_THINK_ALWAYS );
+		}
+	}
+
+	virtual bool	OnFireEvent( C_BaseViewModel *pViewModel, const Vector &origin, const QAngle &angles, int event, const char *options )
+	{
+		if ( event == 5003 )
+		{
+			m_flCoilVelocity -= sk_weapon_tau_idle_spin_speed.GetFloat();
+			return true;
+		}
+
+		return BaseClass::OnFireEvent( pViewModel, origin, angles, event, options );
+	}
+
+	virtual void	Release( void )
+	{
+		if ( m_pChargeEffect )
+		{
+			StopTauEffect( m_pChargeEffect );
+		}
+
+		if ( m_pChargeLoopEffect )
+		{
+			StopTauEffect( m_pChargeLoopEffect );
+		}
+
+		if ( m_pFireEffect )
+		{
+			StopTauEffect( m_pFireEffect );
+		}
+
+		BaseClass::Release();
+	}
+
+	virtual void	ReceiveMessage( int classID, bf_read &msg )
+	{
+		if ( classID != GetClientClass()->m_ClassID )
+		{
+			BaseClass::ReceiveMessage( classID, msg );
+			return;
+		}
+
+		switch ( msg.ReadByte() )
+		{
+		case 1:
+			StartTauEffect( m_pChargeEffect, "tau_charge" );
+			return;
+
+		case 2:
+			if ( m_pChargeEffect )
+			{
+				StopTauEffect( m_pChargeEffect );
+			}
+			return;
+
+		case 3:
+			StartTauEffect( m_pFireEffect, "tau_fire" );
+			return;
+
+		case 4:
+			StartTauEffect( m_pFireEffect, "tau_charge_fire" );
+			return;
+		}
+
+		if ( m_pChargeEffect )
+		{
+			StopTauEffect( m_pChargeEffect );
+		}
+
+		if ( m_pChargeLoopEffect )
+		{
+			StopTauEffect( m_pChargeLoopEffect );
+		}
+
+		if ( m_pFireEffect )
+		{
+			StopTauEffect( m_pFireEffect );
+		}
+	}
+
+	bool	UseViewModelEffects( void )
+	{
+		return C_BasePlayer::IsLocalPlayer( GetOwner() ) && !input->CAM_IsThirdPerson();
+	}
+
+	void	StopTauEffect( CNewParticleEffect *&pEffect )
+	{
+		if ( UseViewModelEffects() )
+		{
+			C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
+			if ( pViewModel )
+			{
+				pViewModel->ParticleProp()->StopEmission( pEffect );
+			}
+		}
+		else
+		{
+			ParticleProp()->StopEmission( pEffect );
+		}
+	}
+
+	void	StartTauEffect( CNewParticleEffect *&pEffect, const char *pszName )
+	{
+		CParticleProperty *pParticleProp;
+		const char *pszAttachment;
+		if ( UseViewModelEffects() )
+		{
+			C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
+			if ( !pViewModel )
+				return;
+
+			pParticleProp = pViewModel->ParticleProp();
+			if ( pEffect )
+			{
+				pParticleProp->StopEmission( pEffect );
+			}
+			pszAttachment = "Fire01";
+		}
+		else
+		{
+			pParticleProp = ParticleProp();
+			if ( pEffect )
+			{
+				pParticleProp->StopEmission( pEffect );
+			}
+			pszAttachment = "muzzle";
+		}
+
+		pEffect = pParticleProp->Create( pszName, PATTACH_POINT_FOLLOW, pszAttachment );
+	}
+#endif
+
 private:
 	CNetworkVar( float, m_flChargeStartTime );
 	CNetworkVar( bool, m_bChargeComplete );
 	CNetworkVar( float, m_flIntialCharge );
+#ifdef CLIENT_DLL
+	CNewParticleEffect	*m_pChargeEffect;
+	CNewParticleEffect	*m_pChargeLoopEffect;
+	CNewParticleEffect	*m_pFireEffect;
+	float			m_flCoilVelocity;
+	float			m_flCoilPosition;
+	float			m_flChargeLevel;
+#endif
 };
 
 IMPLEMENT_NETWORKCLASS_ALIASED( Weapon_Tau, DT_Weapon_Tau )
@@ -148,8 +346,13 @@ acttable_t	CWeapon_Tau::m_acttable[] =
 IMPLEMENT_ACTTABLE( CWeapon_Tau );
 
 BEGIN_DATADESC( CWeapon_Tau )
+#ifdef CLIENT_DLL
+	DEFINE_FIELD( m_flCoilVelocity, FIELD_FLOAT ),
+	DEFINE_FIELD( m_flCoilPosition, FIELD_FLOAT ),
+#else
 	DEFINE_FIELD( m_flChargeStartTime, FIELD_FLOAT ),
 	DEFINE_FIELD( m_bChargeComplete, FIELD_BOOLEAN ),
+#endif
 END_DATADESC()
 
 BEGIN_NETWORK_TABLE( CWeapon_Tau, DT_Weapon_Tau )
@@ -163,6 +366,14 @@ BEGIN_NETWORK_TABLE( CWeapon_Tau, DT_Weapon_Tau )
 	SendPropFloat( SENDINFO( m_flIntialCharge ), 0, SPROP_NOSCALE, 0.0f, 1.0f ),
 #endif
 END_NETWORK_TABLE()
+
+#ifdef CLIENT_DLL
+BEGIN_PREDICTION_DATA( CWeapon_Tau )
+	DEFINE_PRED_FIELD_TOL( m_flChargeStartTime, FIELD_FLOAT, FTYPEDESC_INSENDTABLE, 0.001f ),
+	DEFINE_PRED_FIELD( m_bChargeComplete, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_flIntialCharge, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+END_PREDICTION_DATA()
+#endif
 
 LINK_ENTITY_TO_CLASS( weapon_tau, CWeapon_Tau );
 

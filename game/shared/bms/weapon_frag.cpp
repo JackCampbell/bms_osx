@@ -12,6 +12,9 @@
 #ifndef CLIENT_DLL
 #include "bms_player.h"
 #endif
+#ifdef CLIENT_DLL
+#include "c_bms_player.h"
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -112,7 +115,9 @@ public:
 		BaseClass::UpdateOnRemove();
 	}
 
+#ifndef CLIENT_DLL
 	virtual void	Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator );
+#endif
 
 	float			GetFuseTime( void ) const;
 
@@ -185,10 +190,12 @@ void CC_Player_FragSwap( void )
 static ConCommand physswap( "swap_frag", CC_Player_FragSwap, "Automatically swaps the current weapon for the frag grenade and back again." );
 #endif
 
+#ifndef CLIENT_DLL
 void CWeapon_Frag::Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
 {
 	BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
 }
+#endif
 
 float CWeapon_Frag::GetFuseTime( void ) const
 {

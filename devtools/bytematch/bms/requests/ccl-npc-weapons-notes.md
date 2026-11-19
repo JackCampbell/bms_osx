@@ -82,3 +82,76 @@
   xortEB `ClientThink` (1,271 B each) become exact and nothing in my 37 TUs regresses. The rest of
   retail's 0x110-byte growth comes after `m_pDef` (`CNewParticleEffect::m_bRemove` is +0x1b5c in
   retail, +0x1a54 with this patch); the particles library itself must be rebuilt and checked with it.
+
+## Session 6 requests
+
+- `ccl-npc-weapons-particleprop-addcontrolpoint-matoffset.patch` (owner of `game/shared/particle_property.h`,
+  applies on top of world-a's `particleprop-create-matoffset`): CS:GO's trailing `matrix3x4_t *matOffset = NULL`
+  on both `CParticleProperty::AddControlPoint` overloads. Retail callers push the extra NULL (gonarch
+  `UpdateBleedingEffect` 0x3c4d00 is exact with it). Header only; `particle_property.cpp` still has to
+  take the argument.
+- `ccl-npc-weapons-baseanimating-mdldetailfx-methods.patch` (bms-client-r2, `c_baseanimating.h`):
+  `struct MdlDetailFxStart_t { short nType; float flDuration; }` and the non-virtual methods
+  `StartMdlDetailFx( const MdlDetailFxStart_t & )` (retail 0x4a3900: resets the state unless the same type is
+  active; `flDuration <= 0` picks a constant when +0x6a8 is set and the render FX is 0x17, otherwise
+  `cl_mdldetailfx_slime_time` for type 2 and `cl_mdldetailfx_blood_time` for the other types; sets
+  `endTime = curtime + duration`, returns true),
+  `SetMdlDetailFxTransform( const Vector & )` (0x4a3a50: `bIntialized = true`, s/t offset and scale, returns
+  true), `CopyMdlDetailFx( C_BaseAnimating *pOther )` (0x4a3a90: copies the 20 bytes from
+  `pOther->GetMdlDetailFx()`, then a +0x6a8 / render-FX 0x17 tail) and `ClearMdlDetailFx()` (0x4a3b30: zeroes
+  the struct). Bodies not written; TU 258 (`init_0258_cl_mdldetailfx_blood_time.cpp`) defines the
+  `cl_mdldetailfx_*` ConVars they read.
+- Note for bms-client-r2 (no patch): retail `IClientLeafSystem` has one more virtual before `AddRenderable`
+  (retail slot 4, 0x46df20, takes `(ClientRenderHandle_t, bool)` and sets/clears bit 0 of the renderable's
+  flags byte at +0x3c, like CS:GO's `DisableShadowDepthRendering`). `AddRenderable` is slot 5 and
+  `RenderableChanged` slot 13 in retail; `RemoveRenderable` stays at slot 1. `C_GluonBeamFx::Update`
+  (0x3d77f0) differs only in those two call offsets.
+
+## Session 7
+
+- Note for bms-headers-r2 (no patch): `GPU_NIHI_SHIELD_DATA_t` +0x24 (`int m_nData0[3]; float m_flData1;`) is a
+  float4 like its neighbours: the prop shield writes its absolute origin there and the front shield the fire
+  colour (rgb * 2/255, alpha/255); the shaders upload the whole block from `m_vecData0` as 23 float4
+  constants. A `Vector4D` member would fit. `c_npc_nihi_Shield.cpp` writes it through
+  `reinterpret_cast< Vector4D & >( state.m_nData0 )` until then. (bms-render-r2 has an overlay renaming
+  `m_bEnabled` to `bSkipImpactPoints`; the front shield stores `m_bPrepToFire` there.)
+- Note for bms-client-r2 (no patch yet): retail's only `hl2_clientmode.cpp` is client link 200 (its
+  `_GLOBAL__sub_I_hl2_clientmode.cpp` survives in the map), between the Black Mesa init stubs, not where
+  `client_bms.vpc` line 41 builds Valve's SP `hl2\hl2_clientmode.cpp`. When this lane writes TU 200 it will
+  replace `bms\init_0200_cl_pickup_colorcorrection.cpp` and drop line 41 (same object name otherwise).
+
+## Session 9 (weapon client parts)
+
+- **bms-ccl-shared (client_bms.vpc):** these shared weapon files now compile in the client (branch
+  bms-ccl-npc-weapons 802dc702, with this lane's overlay); please replace their stub lines:
+  slot 78 `bms\init_0078_CBlackMesaBaseWeaponIronSights.cpp` -> `$SRCDIR\game\shared\bms\bms_weapon_base_ironsights.cpp`,
+  79 -> `bms_weapon_base_melee.cpp`, 80 -> `bms_weapon_base_thrown.cpp`, 83 -> `weapon_357.cpp`,
+  84 -> `weapon_crossbow.cpp`, 85 -> `weapon_crowbar.cpp`, 86 -> `weapon_frag.cpp`, 87 -> `weapon_glock.cpp`,
+  88 -> `weapon_gluon_shared.cpp`, 91 -> `weapon_mp5.cpp`, 92 -> `weapon_rpg.cpp`, 93 -> `weapon_satchel.cpp`,
+  94 -> `weapon_shotgun.cpp`, 95 -> `weapon_snark.cpp`, 96 -> `weapon_tau.cpp`, 97 -> `weapon_tripmine.cpp`.
+  89 (headcrab) and 90 (hive hand) don't compile in the client yet.
+- **bms-ccl-shared (c_bms_player):** weapon code calls three TU 210 helpers, declared for now in
+  `bms_weapon_base.h` under CLIENT_DLL: `GetLocalOrObservedOrChasedPlayer()` (retail 0x3ae980: local player, or
+  its observer target in OBS_MODE_IN_EYE or OBS_MODE_CHASE), `IsLocalOrObservedPlayer( const C_BaseEntity * )`
+  (0x3aead0: `p == GetLocalOrObservedPlayer()`), `IsLocalPlayerEntity( const C_BaseEntity * )` (0x3aeaa0:
+  `p == C_BasePlayer::GetLocalPlayer()`). Rename freely when TU 210 defines them.
+- **bms-client-r2 (iinput.h):** retail `IInput` has no `ControllerCommands`, `Joystick_Advanced`,
+  `Joystick_SetSampleTime`, `Joystick_GetForward/Side/Pitch/Yaw`: retail CInput slots 0-35 are Init_All,
+  Shutdown_All, GetButtonBits, CreateMove, ExtraMouseSample, WriteUsercmdDeltaToBuffer, EncodeUserCmdToBuffer,
+  DecodeUserCmdFromBuffer, GetUserCmd, MakeWeaponSelection, KeyState, KeyEvent, FindKey, IN_SetSampleTime,
+  AccumulateMouse, ActivateMouse, DeactivateMouse, ClearStates, GetLookSpring, GetFullscreenMousePos,
+  SetFullscreenMousePos, ResetMouse, GetLastForwardMove, CAM_Think, CAM_IsThirdPerson (24, +0x60; ours +0x7c),
+  CAM_ToThirdPerson, CAM_ToFirstPerson, CAM_StartMouseMove, CAM_EndMouseMove, CAM_StartDistance, CAM_EndDistance,
+  CAM_InterceptingMouse, CAM_SetCameraThirdData, CAM_CameraThirdThink, CAM_ToOrthographic, CAM_IsOrthographic
+  (layouts lane's retail client.json, class CInput). Every Tau effect call site misses on this.
+- **bms-client-r2 (c_baseentity.h):** retail client `m_flGravity` is a network var: `SetGravity` compares and
+  calls slot 239 with `&m_flGravity` before storing (EjectBrass/EjectShell in link 77). Slots 238/239
+  (`UnknownVirtual238/239`) look like CS:GO's virtual `NetworkStateChanged()` / `NetworkStateChanged( void * )`.
+  Also `ccl-npc-weapons-baseentity-hasspawnflags-public.patch`: retail weapon code calls `HasSpawnFlags` on its
+  owner, so it is public.
+- **bms-cb-weapons-r3 (shared code, both builds):** `CBlackMesaBaseWeapon::Reload` passes anim event 1, not
+  `PLAYERANIMEVENT_RELOAD` (3) (server_srv 0x32c8e8 and client 0x2c8450). Retail server ctor never stores
+  `m_iMuzzleAttachment` and stores `m_bIsLowered` after `m_bFirstDeploy` (the client order in this lane's
+  CLIENT_DLL block). `ccl-npc-weapons-tau-ctor-order.patch`: `m_flChargeStartTime` before `m_bChargeComplete`.
+  The client bodies of `Deploy`, `MakeTracer` and `GetMuzzleAttachmentIndex` are in CLIENT_DLL branches; when
+  the server bodies are written, the shared prologue (button/fidget resets) can be merged.

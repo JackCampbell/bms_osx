@@ -1,0 +1,14 @@
+diff --git a/game/shared/bms/weapon_tau.cpp b/game/shared/bms/weapon_tau.cpp
+index c2558c87..0a85b1e4 100644
+--- a/game/shared/bms/weapon_tau.cpp
++++ b/game/shared/bms/weapon_tau.cpp
+@@ -56,8 +56,8 @@ public:
+ 
+ 	CWeapon_Tau()
+ 	{
+-		m_bChargeComplete = false;
+ 		m_flChargeStartTime = 0;
++		m_bChargeComplete = false;
+ #ifdef CLIENT_DLL
+ 		m_pChargeEffect = NULL;
+ 		m_pChargeLoopEffect = NULL;

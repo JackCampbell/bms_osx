@@ -191,3 +191,77 @@ slots. Please replace the placeholders with the real members.
 `CBlackMesaSpectatorGUI`) have `GetPreferredActionSet` at primary slot 251 after `GetResFile`
 (250); 246/247 are `GetTopBarHeight`/`GetBottomBarHeight`. Ours puts it at 246 after
 `ShowPanel`.
+
+## bms-client-r2 + bms-headers-r2: `IEngineMixerClient001` and `OcclusionTracker001` (session r2, after the drive outage)
+
+- `client.so` connects a Black Mesa engine interface `IEngineMixerClient001` right after
+  `IEngineSoundClient003` (retail 0x4615f0; the pointer is .bss 0xc745b4, 4 bytes before
+  `enginesound` at 0xc745b8; `gameeventmanager` is 0xc745a0). Its global is used only by TU 240 (the music
+  track manager), through the GOT, so it is a default-visibility global defined in
+  `cdll_client_int.cpp`: `IEngineMixerClient *enginemixer = NULL;` plus
+  `enginemixer = (IEngineMixerClient *)appSystemFactory( "IEngineMixerClient001", NULL )` with
+  the same failure handling as `enginesound`. Engine RTTI: `IEngineMixerClient`/`CEngineMixerClient`
+  (engine.so vtable at 0x3a7f00..: D1, D0, `GetChannel( int )` returns a new channel for indices
+  < 128, `FindChannel( const char *pszSound, int )`, `ReleaseChannel( IEngineMixerChannel * )`
+  deletes it) and `IEngineMixerChannel` (D1, D0, sample position, sample rate, a float rate,
+  sample count, `IsValid`). TU 240 declares both locally; a `public/engine/IEngineMixer.h`
+  with those declarations would let the engine lane implement them.
+- TU 265 exposes `OcclusionTracker001` (`IOcclusionTracker : IAppSystem`, virtual destructor,
+  then `LevelInit`, `LevelShutdown`, `BeginView( short, int, const VPlane &, bool )`, `EndView`,
+  `IsBoxVisible( short, int, const Vector &, const Vector & )`). The interface is declared in the
+  TU for now; whoever owns its callers (view/CSM code) should move it into a shared header.
+
+## Session r2, after integration 2 (bms-xengine 2f2fc03f)
+
+- Integration dropped `ccl-world-a-link-entity-mapclassname` and
+  `ccl-world-a-particleprop-create-matoffset` because only their header halves were present
+  (15 client TUs failed). Both are still needed: without them this lane loses five exact
+  functions (static initializers of TUs 211 and 267/268 that store `m_pMapClassname`, and the
+  `ClientThink`s of TUs 213/214 that pass a fifth `ParticleProp()->Create` argument). The lane
+  measures with its pre-merge versions of both headers as a local overlay
+  (`ccl-world-a/overlay/ccl-world-a-mapclassname-matoffset.patch`). What the complete fixes need:
+  - bms-server-r2 (`game/shared/particle_property.cpp`): the `int iAttachmentPoint` `Create`
+    takes `matrix3x4_t *vecOffsetMatrix = NULL` as its last parameter (retail callers push it;
+    the body can ignore it until the matrix use is decoded).
+  - bms-server-r2 / bms-client-r2 (`predictable_entity.h`): the client `LINK_ENTITY_TO_CLASS`
+    stores `#localName` into the class's `ClientClass::m_pMapClassname`, which requires a
+    `ClientClass` for every client `LINK_ENTITY_TO_CLASS` user. Classes without a network table
+    (client-only entities) need `LINK_ENTITY_TO_CLASS_CLIENTONLY` (no store), which retail's
+    static initializers also show.
+- TU 242 (decal trails) adds `game/client/bms/bms_decal_trail.h`: `CDecalTrail` (`Init(
+  material, decal )`, `Break()`, `AddTrace( trace_t & )`) is used twice by TU 237 (gluon, bms-ccl-npc-weapons)
+  and `DrawDecalTrails()` is called from `CBaseWorldView::DrawExecute` (bms-client-r2).
+- TU 256 (`MaterialCountdown` proxy) calls TU 51's out-of-line accessor at 0x2a2da0 (44 bytes:
+  `return list.Count() > 0 ? list[0] : NULL` over a global `CUtlVector<C_MaterialCountdown *>` at
+  .bss 0xc52058). `C_MaterialCountdown : C_BaseEntity` has `m_bActive` +0x68c, `m_bStarted` +0x68d,
+  `m_flEndTime` +0x690, `m_fLength` +0x694 (datatables `init_0051_DT_MaterialCountdown.cpp`). TU 256
+  declares the class and `C_MaterialCountdown *GetMaterialCountdown()` locally (bms-client-r2 owns TU 51).
+- TU 261 (`BMSPostProcessProxy`) reads five floats of the client mode returned by
+  `GetClientModeNormal()` (0x3a44d0, TU 200, bms-ccl-hud): noise strength +0x828, noise luminance
+  weight +0x85c, chromatic strength +0x890, lens distortion +0x8c4, cubic distortion +0x8f8 (0x34
+  apart, so probably the first float of five 0x34-byte members), next to the fade flag at +0x824
+  that TU 283 reads. Both TUs use layout stand-ins until `ClientModeBlackMesaNormal` exists.
+  The convars `mat_chromatic_damage_enable` and `mat_geiger_noise_enable` are TU 200's.
+- bms-headers-r2, `ccl-world-a-particlecollection-attribute-tables.patch` (applies after your
+  59c190ac `m_flPrevSimTime`/`m_flTargetDrawTime`): the rest of the 0x110 bytes retail's
+  `CParticleCollection` has over SDK 2013 (bms-ccl-npc-weapons' note). Everything up to
+  `m_nHighestCP` is only your 8 bytes off (retail control points at +0x60 with stride 0x44,
+  children list +0x1780, `m_nHighestCP` +0x17a0, from `CNewParticleEffect::SetControlPoint` at
+  0x6a1d70). The other 0x108 bytes are CS:GO's private attribute storage: `int
+  m_nAttributeMemorySize` before `m_pParticleMemory`, `uint8 *m_pPreviousAttributeMemory` after
+  `m_pConstantMemory`, and three `CParticleAttributeAddressTable`s (pointers[32] then strides[32],
+  for current, initial and previous-frame attributes) instead of SDK's four arrays (+0x100). The
+  patch is layout-only: it keeps the SDK member names and interleaves the arrays in CS:GO's
+  order, so nothing else has to change. With it `sizeof( CParticleCollection )` is 0x1b30 and
+  `CNewParticleEffect`'s renderable is at retail's +0x1b40 (`m_pDebugName` +0x1b58, the
+  dynamically-allocated flag +0x1b5c, `new CNewParticleEffect` 0x1ca0 bytes).
+- bms-client-r2, `ccl-world-a-particlesnew-createprecached.patch` (`particles_new.h`): CS:GO's
+  `CNewParticleEffect( CBaseEntity *pOwner, int nPrecacheIndex )` (retail 0x6a1490) and
+  `CreatePrecached()`, and `Create()` stores `pDebugName` as given (NULL by default; retail
+  stores 0 at +0x1b58 after `Create( owner, name )`). TU 243's impact particles use
+  `CreatePrecached` with the `PrecacheImpacts` indices.
+- bms-client-r2 (`fx_impact.h`/`fx_impact.cpp`): retail `ParseImpactData` (0x5d4d20) has a ninth
+  parameter, `float &flMagnitude` (from `CEffectData::m_flMagnitude` +0x3c) between `iMaterial`
+  and `iDamageType`, and `Impact` (0x5d3b70) takes it as `float flMagnitude` after `iMaterial`
+  (`Impact( vecOrigin, vecStart, iMaterial, flMagnitude, iDamageType, iHitbox, pEntity, tr,
+  nFlags, maxLODToDecal )`). TU 243 declares these signatures locally.
