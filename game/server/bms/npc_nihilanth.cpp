@@ -669,35 +669,8 @@ CNPC_Nihilanth::CNPC_Nihilanth()
 	m_fDamageThreshold = 0.0f;
 	m_bGodMode = false;
 
-	myParams.zone = 0;
-	myParams.lastsched = 0;
-	myParams.hpLostTracker = 0.0f;
-	myParams.lastHpLostTime = 0.0f;
 	m_tNHState = NH_STATE_IDLE;
-	myParams.distToEnemy = 0.0f;
-	myParams.bLatScheduleWasRelief = false;
-	myParams.shieldDmgTracker = 0.0f;
-	myParams.lastShieldDmgTime = 0.0f;
-	myParams.playerCampingMeter = 0.0f;
-	myParams.bPlayerInHealingPool = false;
-	myParams.playerHealingTime = 0.0f;
-	myParams.bPlayerDamaged = false;
-	myParams.lastPlayerDmgTime = -10.0f;
-	myParams.lastPlayerHP = -1.0f;
-	myParams.lastPlayerHPTime = 0.0f;
-	myParams.nextFlinchTime = -10.0f;
-	myParams.bCanFlinch = true;
-	myParams.nextAttackTime = 0.0f;
-
-	for ( int i = 0; i < NIHI_WT_COUNT; i++ )
-	{
-		myParams.arrAtks[i].fCoolDownMin = -1.0f;
-		myParams.arrAtks[i].nWeight = 0;
-		myParams.arrAtks[i].listTimes.RemoveAll();
-		myParams.arrAtksBlocked[i] = 0;
-		myParams._debug_AIP[i] = 0;
-		myParams.arrAtksPRobBuff[i] = 0;
-	}
+	myParams.Reset();
 
 	m_pLightL = NULL;
 	m_pLightR = NULL;
@@ -1143,6 +1116,131 @@ void CNPC_Nihilanth::Spawn( void )
 	}
 }
 
+inline void CNPC_Nihilanth::SummonClearData( void )
+{
+	m_listSummonTypes.RemoveAll();
+	m_listSummonNodes.RemoveAll();
+	m_listSummonNodesAir.RemoveAll();
+	m_fSummonNextSpawnTime = 0;
+	m_nSummonSpawned = 0;
+	m_nSummonAlive = 0;
+	m_listSummonSpawnQueue.RemoveAll();
+	m_nSummonQueued = 0;
+	m_nSummonMaxBeforeNextAttack = 0;
+	m_fSummonTimeDelayToIgnoreNPCCount = 0;
+	m_fSummonUnknown = 0;
+}
+
+#define NIHI_SUMMON_TYPE( name, air ) \
+	type.fMultiPushDist = sk_nihi_summon_wave_##name##_multi_push_dist.GetFloat(); \
+	type.bAir = air; \
+	type.fRadMin = sk_nihi_summon_wave_##name##_rad_min.GetFloat(); \
+	type.fRadMax = sk_nihi_summon_wave_##name##_rad_max.GetFloat(); \
+	type.nMin = sk_nihi_summon_wave_##name##_min.GetInt(); \
+	type.nMax = sk_nihi_summon_wave_##name##_max.GetInt(); \
+	type.nPerNode = sk_nihi_summon_wave_##name##_per_node.GetFloat(); \
+	m_listSummonTypes.AddToTail( type );
+
+void CNPC_Nihilanth::SetupSummonData( NIHILANT_STATE_T state )
+{
+	SummonClearData();
+
+	switch ( state )
+	{
+	case NH_STATE_PHASE1:
+	case NH_STATE_SUMMON:
+		{
+			SummonClearData();
+			m_nSummonMaxBeforeNextAttack = sk_nihi_summon_max_before_next_attack_p1.GetInt();
+			m_fSummonTimeDelayToIgnoreNPCCount = sk_nihi_summon_time_delay_to_ignore_npc_count_1.GetFloat();
+
+			NIHI_SUMMON_NPC_TYPE_t type;
+			NIHI_SUMMON_NPC_CLASS_t npc;
+			npc.fWeight = 100.0f;
+			npc.pszClassname = "npc_houndeye";
+			type.listClasses.AddToTail( npc );
+			NIHI_SUMMON_TYPE( he1, false );
+
+			if ( sk_nihi_summon_mix_type.GetInt() != 1 )
+			{
+				NIHI_SUMMON_NPC_TYPE_t type;
+				NIHI_SUMMON_NPC_CLASS_t npc;
+				npc.fWeight = 100.0f;
+				npc.pszClassname = "npc_bullsquid_melee";
+				type.listClasses.AddToTail( npc );
+				NIHI_SUMMON_TYPE( mbq1, false );
+			}
+		}
+		break;
+
+	case NH_STATE_PHASE2:
+	case NH_STATE_SUMMON_2:
+		{
+			SummonClearData();
+			m_nSummonMaxBeforeNextAttack = sk_nihi_summon_max_before_next_attack_p2.GetInt();
+			m_fSummonTimeDelayToIgnoreNPCCount = sk_nihi_summon_time_delay_to_ignore_npc_count_2.GetFloat();
+			sk_nihi_summon_mix_type.GetInt();
+
+			NIHI_SUMMON_NPC_TYPE_t type;
+			NIHI_SUMMON_NPC_CLASS_t npc;
+			npc.fWeight = 100.0f;
+			npc.pszClassname = "npc_houndeye";
+			type.listClasses.AddToTail( npc );
+			NIHI_SUMMON_TYPE( he1, false );
+		}
+		{
+			NIHI_SUMMON_NPC_TYPE_t type;
+			NIHI_SUMMON_NPC_CLASS_t npc;
+			npc.fWeight = 100.0f;
+			npc.pszClassname = "npc_xontroller";
+			type.listClasses.AddToTail( npc );
+			NIHI_SUMMON_TYPE( xc3, true );
+		}
+		break;
+
+	case NH_STATE_PHASE3:
+	case NH_STATE_SUMMON_3:
+		{
+			SummonClearData();
+			m_nSummonMaxBeforeNextAttack = sk_nihi_summon_max_before_next_attack_p3.GetInt();
+			m_fSummonTimeDelayToIgnoreNPCCount = sk_nihi_summon_time_delay_to_ignore_npc_count_3.GetFloat();
+
+			if ( sk_nihi_summon_mix_type.GetInt() == 0 )
+			{
+				NIHI_SUMMON_NPC_TYPE_t type;
+				NIHI_SUMMON_NPC_CLASS_t npc;
+				npc.fWeight = 30.0f;
+				npc.pszClassname = "npc_bullsquid";
+				type.listClasses.AddToTail( npc );
+				npc.fWeight = 70.0f;
+				npc.pszClassname = "npc_bullsquid_melee";
+				type.listClasses.AddToTail( npc );
+				NIHI_SUMMON_TYPE( bq3, false );
+			}
+			{
+				NIHI_SUMMON_NPC_TYPE_t type;
+				NIHI_SUMMON_NPC_CLASS_t npc;
+				npc.fWeight = 100.0f;
+				npc.pszClassname = "npc_xontroller";
+				type.listClasses.AddToTail( npc );
+				NIHI_SUMMON_TYPE( xc3, true );
+			}
+			{
+				NIHI_SUMMON_NPC_TYPE_t type;
+				NIHI_SUMMON_NPC_CLASS_t npc;
+				npc.fWeight = 50.0f;
+				npc.pszClassname = "npc_xen_grunt";
+				type.listClasses.AddToTail( npc );
+				npc.fWeight = 50.0f;
+				npc.pszClassname = "npc_alien_grunt_melee";
+				type.listClasses.AddToTail( npc );
+				NIHI_SUMMON_TYPE( gr3, false );
+			}
+		}
+		break;
+	}
+}
+
 #define NIHI_ATK( type, min, cd, cnt ) \
 	myParams.arrAtks[type].fCoolDownMin = min; \
 	myParams.arrAtks[type].fCoolDown = cd; \
@@ -1162,34 +1260,7 @@ void CNPC_Nihilanth::SetupStateData( void )
 {
 	ClearCondition( COND_NIHI_TAUNT );
 
-	myParams.distToEnemy = 0.0f;
-	myParams.zone = 0;
-	myParams.lastsched = 0;
-	myParams.hpLostTracker = 0.0f;
-	myParams.lastHpLostTime = 0.0f;
-	myParams.bLatScheduleWasRelief = false;
-	myParams.shieldDmgTracker = 0.0f;
-	myParams.lastShieldDmgTime = 0.0f;
-	myParams.playerCampingMeter = 0.0f;
-	myParams.bPlayerInHealingPool = false;
-	myParams.playerHealingTime = 0.0f;
-	myParams.bPlayerDamaged = false;
-	myParams.lastPlayerDmgTime = -10.0f;
-	myParams.lastPlayerHP = -1.0f;
-	myParams.lastPlayerHPTime = 0.0f;
-	myParams.nextFlinchTime = -10.0f;
-	myParams.bCanFlinch = true;
-	myParams.nextAttackTime = 0.0f;
-
-	for ( int i = 0; i < NIHI_WT_COUNT; i++ )
-	{
-		myParams.arrAtks[i].fCoolDownMin = -1.0f;
-		myParams.arrAtks[i].nWeight = 0;
-		myParams.arrAtks[i].listTimes.RemoveAll();
-		myParams.arrAtksBlocked[i] = 0;
-		myParams._debug_AIP[i] = 0;
-		myParams.arrAtksPRobBuff[i] = 0;
-	}
+	myParams.Reset();
 
 	SetupSummonData( NH_STATE_IDLE );
 
@@ -1342,7 +1413,6 @@ void CNPC_Nihilanth::UnRegisterPylon( CNPC_NihilanthPylon *pPylon ) {}
 void CNPC_Nihilanth::InputChangeInternalState( inputdata_t &inputdata ) {}
 void CNPC_Nihilanth::InputOnPhaseEnd( inputdata_t &inputdata ) {}
 void CNPC_Nihilanth::InputUnRegisterPylon( inputdata_t &inputdata ) {}
-void CNPC_Nihilanth::SetupSummonData( NIHILANT_STATE_T state ) {}
 void CNPC_Nihilanth::OnPhaseEnd( NIHILANT_STATE_T state ) {}
 int CNPC_Nihilanth::SelectCombatSchedule( void ) { return SCHED_NONE; }
 int CNPC_Nihilanth::SelectCombatSchedule_Default( void ) { return SCHED_NONE; }

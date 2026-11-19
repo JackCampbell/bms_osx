@@ -106,6 +106,38 @@ struct NIHIParams_t
 	int		_debug_AIP[NIHI_WT_COUNT];
 	int		arrAtksPRobBuff[NIHI_WT_COUNT];
 
+	void Reset( void )
+	{
+		distToEnemy = 0.0f;
+		zone = 0;
+		lastsched = 0;
+		hpLostTracker = 0.0f;
+		lastHpLostTime = 0.0f;
+		bLatScheduleWasRelief = false;
+		shieldDmgTracker = 0.0f;
+		lastShieldDmgTime = 0.0f;
+		playerCampingMeter = 0.0f;
+		bPlayerInHealingPool = false;
+		playerHealingTime = 0.0f;
+		bPlayerDamaged = false;
+		lastPlayerDmgTime = -10.0f;
+		lastPlayerHP = -1.0f;
+		lastPlayerHPTime = 0.0f;
+		nextFlinchTime = -10.0f;
+		bCanFlinch = true;
+		nextAttackTime = 0.0f;
+
+		for ( int i = 0; i < NIHI_WT_COUNT; i++ )
+		{
+			arrAtks[i].fCoolDownMin = -1.0f;
+			arrAtks[i].nWeight = 0;
+			arrAtks[i].listTimes.RemoveAll();
+			arrAtksBlocked[i] = 0;
+			_debug_AIP[i] = 0;
+			arrAtksPRobBuff[i] = 0;
+		}
+	}
+
 	void NotifyAttackInternal( NIHI_WT_TYPES_T type, bool bStarted )
 	{
 		float flDelta;
@@ -191,20 +223,20 @@ struct NIHI_TELEPROP_DATA_t
 
 struct NIHI_SUMMON_NPC_CLASS_t
 {
+	float		fWeight;
 	const char	*pszClassname;
-	int			nWeight;
 };
 
 struct NIHI_SUMMON_NPC_TYPE_t
 {
 	CUtlVectorFixed<NIHI_SUMMON_NPC_CLASS_t, 5> listClasses;
-	float		fRadMin;
+	float		fMultiPushDist;
 	bool		bAir;
+	float		fRadMin;
 	float		fRadMax;
 	int			nMin;
 	int			nMax;
 	int			nPerNode;
-	float		fMultiPushDist;
 };
 
 struct NIHI_SUMMON_SPAWN_NODE_t
@@ -330,6 +362,7 @@ public:
 	bool	SummonGetNodesForCurrentAttackAir( Vector vecCenter, float flRadMin, float flRadMax, int nCount, CUtlVector<Vector> &list );
 	void	SummonWaveNPC( int nMin, int nMax, int nPerNode, const NIHI_SUMMON_NPC_TYPE_t &type );
 	void	LaunchSummon( void );
+	void	SummonClearData( void );
 	bool	SummonProcessSpawnQueue( void );
 	bool	SummonCanDoNextAttack( float flDelay );
 
@@ -441,7 +474,9 @@ public:
 	int		m_nSummonAlive;
 	CUtlVectorFixed<NIHI_SUMMON_SPAWN_NODE_t, 1024> m_listSummonSpawnQueue;
 	int		m_nSummonQueued;
-	Vector	m_vecSummonCenter;
+	int		m_nSummonMaxBeforeNextAttack;
+	float	m_fSummonTimeDelayToIgnoreNPCCount;
+	float	m_fSummonUnknown;
 
 	IPhysicsMotionController *m_pPhysicsMotionController;
 	CUtlVector<EHANDLE> m_selectedTelekinesisObjectsList;
