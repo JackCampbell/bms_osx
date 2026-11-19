@@ -3789,3 +3789,91 @@ void CNewRenderer::RenderLightBuffer( CViewSetup &view, bool bMainView, int nPas
 			DevMsg( " %s - ms : %g  Avg: %g \n", s_StatsSecondary.m_szName, s_StatsSecondary.m_flLast, s_StatsSecondary.m_flAvg );
 	}
 }
+
+void CNewRenderer::RenderShadowFace( newLightShadowFace_t *pFace, bool bStatic, bool bFlag5, bool bClear, bool bFlags01, bool bFlag2 )
+{
+	if ( nr_debug_shadow_render_internal_disable.GetBool() )
+		return;
+	if ( pFace->m_nIndex < 0 )
+		return;
+
+	CMatRenderContextPtr pRenderContext( materials );
+
+	Vector4D vecRect, vecOffset;
+	switch ( pFace->m_nShadowRes )
+	{
+	case NEWLIGHT_SHADOWRES_HIGH:
+		vecRect = m_ShadowSlotRects[0][pFace->m_nIndex];
+		vecOffset = m_vecShadowTexelOffset[2];
+		break;
+	case NEWLIGHT_SHADOWRES_LOW:
+		vecRect = m_ShadowSlotRects[2][pFace->m_nIndex];
+		vecOffset = m_vecShadowTexelOffset[0];
+		break;
+	case NEWLIGHT_SHADOWRES_MEDIUM:
+		vecRect = m_ShadowSlotRects[1][pFace->m_nIndex];
+		vecOffset = m_vecShadowTexelOffset[1];
+		break;
+	default:
+		vecRect.Init();
+		vecOffset.Init();
+		break;
+	}
+	pFace->m_vecUnknown4c = vecRect + vecOffset;
+
+	CViewSetup shadowView;
+	shadowView.x = vecRect.x * m_nShadowAtlasWidth;
+	shadowView.y = vecRect.y * m_nShadowAtlasHeight;
+	shadowView.width = ( vecRect.z - vecRect.x ) * m_nShadowAtlasWidth;
+	shadowView.height = ( vecRect.z - vecRect.x ) * m_nShadowAtlasHeight;
+	shadowView.m_bRenderToSubrectOfLargerScreen = true;
+	shadowView.m_flAspectRatio = 1.0f;
+	shadowView.origin = pFace->m_vecOrigin;
+	shadowView.angles = pFace->m_angAngles;
+	shadowView.fov = nr_shadow_fov_overrite.GetFloat() < 0.0f ? pFace->m_flParams[6] : nr_shadow_fov_overrite.GetFloat();
+	shadowView.zNear = nr_shadow_nearz_overrite.GetFloat() < 0.0f ? pFace->m_flParams[4] : nr_shadow_nearz_overrite.GetFloat();
+	shadowView.zFar = nr_shadow_farz_overrite.GetFloat() < 0.0f ? pFace->m_flParams[5] : nr_shadow_farz_overrite.GetFloat();
+	shadowView.m_bDoBloomAndToneMapping = false;
+
+	VMatrix matView, matProj, matViewProj;
+	MatrixSetIdentity( matView );
+	MatrixSetIdentity( matProj );
+	MatrixSetIdentity( matViewProj );
+	shadowView.ComputeViewMatrices( &matView, &matProj, &matViewProj );
+	pFace->m_matShadow = matViewProj;
+
+	float flDepthBias = pFace->m_flParams[1];
+	float flSlopeBias = pFace->m_flParams[2];
+	if ( nr_shadow_biasoverwrite.GetInt() )
+	{
+		flDepthBias = nr_shadow_biasdepth.GetFloat();
+		flSlopeBias = nr_shadow_biasslope.GetFloat();
+	}
+
+	bool bFlag0 = bFlags01 && pFace->m_bFlags[0];
+	bool bFlag1 = m_bUnknownd8b64 && bFlags01 && pFace->m_bFlags[1];
+	bool bFlag2Face = m_bUnknownd8b65 && bFlag2 && pFace->m_bFlags[2];
+	bool bFlag4 = pFace->m_bFlags[3];
+
+	if ( bClear )
+	{
+		m_GBufferState.m_vecData2[0] = vecRect;
+		pRenderContext->SetGBufferState( m_GBufferState );
+		pRenderContext->SetGBufferTexDepth( m_ShadowMapStaticRT );
+		pRenderContext->PushRenderTargetAndViewport( m_ShadowMapRT, m_ShadowMap, shadowView.x, shadowView.y, shadowView.width, shadowView.height );
+		pRenderContext->ClearColor4ub( 255, 255, 255, 255 );
+		pRenderContext->ClearBuffers( true, true, true );
+		pRenderContext->CullMode( MATERIAL_CULLMODE_NONE );
+		pRenderContext->Bind( m_pDepthCopyMaterial );
+		m_pLightMesh2->Draw();
+		pRenderContext->PopRenderTargetAndViewport();
+		pRenderContext->CullMode( MATERIAL_CULLMODE_CCW );
+	}
+
+	pRenderContext->SetShadowDepthBiasFactors( flSlopeBias, flDepthBias );
+	if ( bStatic )
+		view->UpdateDeferredShadowDepthTexture( m_ShadowMapStaticRT, m_ShadowMap, shadowView, bFlag0, bFlag1, bFlag2Face, false, bFlag4, bFlag5, true, false );
+	else
+		view->UpdateDeferredShadowDepthTexture( m_ShadowMapRT, m_ShadowMap, shadowView, bFlag0, bFlag1, bFlag2Face, false, bFlag4, bFlag5, false, true );
+	pRenderContext->Flush( true );
+}

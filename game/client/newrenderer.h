@@ -558,6 +558,7 @@ private:
 	void	UpdatePointLights( const CViewSetup &view );
 	void	DrawPointLights( const CViewSetup &view, CMatRenderContextPtr &pRenderContext );
 	void	DrawSpotLights( const CViewSetup &view, CMatRenderContextPtr &pRenderContext );
+	void	RenderShadowFace( newLightShadowFace_t *pFace, bool bStatic, bool bFlag5, bool bClear, bool bFlags01, bool bFlag2 );
 	void	UpdateSpotLights( const CViewSetup &view );
 	void	SetupShadowAtlas();
 	void	ComputeShadowSlotRects();
