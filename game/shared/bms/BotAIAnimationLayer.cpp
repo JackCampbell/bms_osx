@@ -9,6 +9,7 @@
 #include "BotAIAnimationLayer.h"
 #include "BotAI.h"
 #include "BaseAnimatingOverlay.h"
+#include "Path/NextBotChasePath.h"
 #endif
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
