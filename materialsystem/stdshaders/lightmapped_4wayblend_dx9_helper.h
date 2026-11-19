@@ -142,12 +142,12 @@ public:
 	bool m_bFullyOpaque;
 	bool m_bFullyOpaqueWithoutAlphaTest;
 
-	// G-buffer quality state written by the GB4way passes (retail offsets 0x39c-0x3a0; names are ours)
-	bool m_bGBufferSimple;
-	bool m_bGBufferNoBump;
-	bool m_bGBufferNoSpecular;
-	bool m_bGBufferUnused;
-	bool m_bGBufferDebug;
+	// m_bOnePixelTextures is our name; the others come from retail's shader dump strings
+	bool m_bForceMinimal;
+	bool m_bForceSingleBump;
+	bool m_bOnePixelTextures;
+	bool m_bFastnormalHack;
+	bool m_bTexturedPolys;
 
 	void ResetStaticCmds( void )
 	{
@@ -161,11 +161,11 @@ public:
 	CLightmapped_4WayBlend_DX9_Context( void )
 	{
 		m_pStaticCmds = NULL;
-		m_bGBufferSimple = false;
-		m_bGBufferNoBump = false;
-		m_bGBufferNoSpecular = false;
-		m_bGBufferUnused = false;
-		m_bGBufferDebug = false;
+		m_bForceMinimal = false;
+		m_bForceSingleBump = false;
+		m_bOnePixelTextures = false;
+		m_bFastnormalHack = false;
+		m_bTexturedPolys = false;
 	}
 
 	~CLightmapped_4WayBlend_DX9_Context( void )
