@@ -177,8 +177,8 @@ void CAcceptablePlayerModels::LoadMultiplayerModels()
 				for ( KeyValues *pOverride = pSkin->GetFirstSubKey(); pOverride; pOverride = pOverride->GetNextKey() )
 				{
 					SBodygroupOverride bodygroupOverride;
-					bodygroupOverride.m_iszName = AllocPooledString( pOverride->GetName() );
-					bodygroupOverride.m_iValue = pOverride->GetInt();
+					bodygroupOverride.m_iszBodygroup = AllocPooledString( pOverride->GetName() );
+					bodygroupOverride.m_nValue = pOverride->GetInt();
 					overrides.AddToTail( bodygroupOverride );
 				}
 

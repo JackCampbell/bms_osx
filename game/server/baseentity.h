@@ -125,7 +125,6 @@ enum Class_T
 	NUM_AI_CLASSES,
 
 	CLASS_HEADCRAB = CLASS_ALIEN_PREY,
-	CLASS_ANTLION = CLASS_ICHTHYOSAUR,	// still used by bms/npc_gonarch.cpp; remove once its owner replaces it
 };
 
 #elif defined( HL1_DLL )
@@ -361,6 +360,10 @@ public:
 
 	static bool				m_bInDebugSelect;
 	static int				m_nDebugPlayer;
+	static bool				m_bNewLightEditorSelect;
+	static bool				m_bNewLightEditorSelect_Lock;
+	static bool				m_bNewXogEditorSelect;
+	static bool				m_bNewXogEditorSelect_Lock;
 
 protected:
 

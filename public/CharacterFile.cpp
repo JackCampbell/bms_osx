@@ -15,6 +15,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+#if defined( CLIENT_DLL ) || defined( GAME_DLL )
 #define CHARACTER_FLEX_CONVAR( name ) \
 	static ConVar cl_flex##name( "cl_flex_" #name, "0", FCVAR_USERINFO, "Flex value for " #name );
 
@@ -54,6 +55,7 @@ CHARACTER_FLEX_CONVAR( nost_height )
 CHARACTER_FLEX_CONVAR( nost_width )
 CHARACTER_FLEX_CONVAR( nose_tip )
 CHARACTER_FLEX_CONVAR( hairline_puff )
+#endif
 
 const char *CCharacter::COLOR_NAMES[CHARACTER_COLOR_COUNT] =
 {

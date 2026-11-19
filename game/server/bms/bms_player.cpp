@@ -43,6 +43,7 @@
 #include "point_camera.h"
 #include "script_intro.h"
 #include "ammodef.h"
+#include "bms_ragdoll_manager.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -2192,31 +2193,6 @@ bool CBlackMesaPlayer::IsIlluminatedByFlashlight( CBaseEntity *pEntity, float *f
 	return true;
 }
 
-//-----------------------------------------------------------------------------
-// TODO(decomp) move to the header of bms_ragdoll_manager.cpp once that lane exists.
-//-----------------------------------------------------------------------------
-enum eBlackMesaRagdollType
-{
-	BLACKMESA_RAGDOLL_NPC = 0,
-	BLACKMESA_RAGDOLL_PROP,
-	BLACKMESA_RAGDOLL_PLAYER,
-};
-
-class IBlackMesaRagdollManager
-{
-public:
-	virtual ~IBlackMesaRagdollManager() {}
-
-	virtual int		GetRagdollCount() const = 0;
-	virtual int		GetSimulatedRagdollCount() const = 0;
-	virtual bool	ShouldSuppressRagdollCreation( CBaseAnimating *pRagdoll, eBlackMesaRagdollType type ) = 0;
-	virtual void	AddRagdoll( CBaseAnimating *pRagdoll, eBlackMesaRagdollType type ) = 0;
-	virtual void	RemoveRagdoll( CBaseAnimating *pRagdoll, eBlackMesaRagdollType type ) = 0;
-	virtual void	SetMaxRagdollCount( int nCount ) = 0;
-};
-
-extern IBlackMesaRagdollManager *s_pBlackMesaRagdollManager;
-
 void CBlackMesaPlayer::CreateRagdollEntity( int nDeathFlags )
 {
 	if ( !g_pGameRules->IsMultiplayer() )
@@ -3714,10 +3690,10 @@ void CBlackMesaPlayer::ApplyCharacterBodyGroupOverrides( int nSkin, const SPlaye
 	const CCopyableUtlVector< SBodygroupOverride > &overrides = pData->m_BodygroupOverrides[nSkin];
 	for ( int i = 0; i < overrides.Count(); i++ )
 	{
-		int iBodygroup = FindBodygroupByName( STRING( overrides[i].m_iszName ) );
+		int iBodygroup = FindBodygroupByName( STRING( overrides[i].m_iszBodygroup ) );
 		if ( iBodygroup >= 0 )
 		{
-			SetBodygroup( iBodygroup, overrides[i].m_iValue );
+			SetBodygroup( iBodygroup, overrides[i].m_nValue );
 		}
 	}
 
@@ -3726,10 +3702,10 @@ void CBlackMesaPlayer::ApplyCharacterBodyGroupOverrides( int nSkin, const SPlaye
 		CCopyableUtlVector< SBodygroupOverride > teamOverrides = BlackMesaMPGameRules()->GetOverrideBodyGroups( STRING( pData->m_iszName ), GetTeamNumber() );
 		for ( int i = 0; i < teamOverrides.Count(); i++ )
 		{
-			int iBodygroup = FindBodygroupByName( STRING( teamOverrides[i].m_iszName ) );
+			int iBodygroup = FindBodygroupByName( STRING( teamOverrides[i].m_iszBodygroup ) );
 			if ( iBodygroup >= 0 )
 			{
-				SetBodygroup( iBodygroup, teamOverrides[i].m_iValue );
+				SetBodygroup( iBodygroup, teamOverrides[i].m_nValue );
 			}
 		}
 	}

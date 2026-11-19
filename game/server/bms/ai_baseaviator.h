@@ -334,7 +334,7 @@ void CAI_BaseAviator<BASE_NPC>::GetFaceDirection( Vector &vecPitchDir, Vector &v
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 template < class BASE_NPC >
-void CAI_BaseAviator<BASE_NPC>::GetAngleLimits( float &flPitch, float &flYaw, float &flRoll )
+inline void CAI_BaseAviator<BASE_NPC>::GetAngleLimits( float &flPitch, float &flYaw, float &flRoll )
 {
 	Vector vecForward, vecRight, vecUp;
 	this->GetVectors( &vecForward, &vecRight, &vecUp );

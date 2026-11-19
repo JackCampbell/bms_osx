@@ -77,6 +77,10 @@ extern ConVar sv_vehicle_autoaim_scale;
 // Init static class variables
 bool CBaseEntity::m_bInDebugSelect = false;	// Used for selection in debug overlays
 int CBaseEntity::m_nDebugPlayer = -1;		// Player doing the selection
+bool CBaseEntity::m_bNewLightEditorSelect = false;
+bool CBaseEntity::m_bNewLightEditorSelect_Lock = false;
+bool CBaseEntity::m_bNewXogEditorSelect = false;
+bool CBaseEntity::m_bNewXogEditorSelect_Lock = false;
 
 // This can be set before creating an entity to force it to use a particular edict.
 edict_t *g_pForceAttachEdict = NULL;

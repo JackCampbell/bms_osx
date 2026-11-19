@@ -639,26 +639,28 @@ void CXenHealingPylon::OnBeginState( const PylonState &prevState )
 	SetCycle( 0.0f );
 	ResetSequence( m_ArrayStateSequences[m_iStateCurrent] );
 
-	if ( m_iStateCurrent == PYLON_STATE_DYING )
+	switch ( m_iStateCurrent )
 	{
+	case PYLON_STATE_DYING:
 		m_lifeState = LIFE_DYING;
-	}
-	else if ( m_iStateCurrent == PYLON_STATE_DIED )
-	{
+		break;
+
+	case PYLON_STATE_DIED:
 		m_lifeState = LIFE_DEAD;
-	}
-	else
-	{
+		break;
+
+	default:
 		m_lifeState = LIFE_ALIVE;
+		break;
 	}
 
-	if ( !m_bCanBeDamagedOnlyWhileHealing )
+	if ( m_bCanBeDamagedOnlyWhileHealing )
 	{
-		m_takedamage = IsAlive() ? DAMAGE_YES : DAMAGE_NO;
+		m_takedamage = ( m_iStateCurrent == PYLON_STATE_OPENED ) ? DAMAGE_YES : DAMAGE_NO;
 	}
 	else
 	{
-		m_takedamage = ( m_iStateCurrent == PYLON_STATE_OPENED ) ? DAMAGE_YES : DAMAGE_NO;
+		m_takedamage = IsAlive() ? DAMAGE_YES : DAMAGE_NO;
 	}
 
 	SetNextThink( ( m_iStateCurrent == PYLON_STATE_OPENED ) ? flCurTime + flTickInterval : TICK_NEVER_THINK );
@@ -677,7 +679,8 @@ void CXenHealingPylon::OnEndState( const PylonState &newState )
 		FOR_EACH_VEC_BACK( m_HealingRequestsList, i )
 		{
 			XenPylonHealingRequestData &request = m_HealingRequestsList[i];
-			request.flTimeToStop += Max( request.flTimeToStart - request.flTimeRequested, 0.0f ) + SequenceDuration( m_ArrayStateSequences[PYLON_STATE_OPENING] );
+			float flDuration = SequenceDuration( m_ArrayStateSequences[PYLON_STATE_OPENING] );
+			request.flTimeToStop += Max( request.flTimeToStart - request.flTimeRequested, 0.0f ) + flDuration;
 		}
 	}
 }
@@ -1084,9 +1087,7 @@ bool CXenShieldController::ShouldSupressImpactEffects( void ) const
 void CXenShieldController::InputForceDegrade( inputdata_t &inputdata )
 {
 	CTakeDamageInfo info( GetWorldEntity(), GetWorldEntity(), 1449616.0f, DMG_BLAST );
-	Vector vecForce( 0.0f, 0.0f, 16.0f );
-	VectorNormalize( vecForce );
-	info.SetDamageForce( vecForce * 16.0f );
+	info.SetDamageForce( Vector( 0.0f, 0.0f, 16.0f ) );
 	info.SetDamagePosition( GetAbsOrigin() );
 
 	SetHealth( 0 );
@@ -1099,9 +1100,7 @@ void CXenShieldController::InputDestoyShieldCompletely( inputdata_t &inputdata )
 	m_HealingPylonsList.RemoveAll();
 
 	CTakeDamageInfo info( GetWorldEntity(), GetWorldEntity(), 1449616.0f, DMG_BLAST );
-	Vector vecForce( 0.0f, 0.0f, 16.0f );
-	VectorNormalize( vecForce );
-	info.SetDamageForce( vecForce * 16.0f );
+	info.SetDamageForce( Vector( 0.0f, 0.0f, 16.0f ) );
 	info.SetDamagePosition( GetAbsOrigin() );
 
 	SetHealth( 0 );
@@ -1403,7 +1402,7 @@ float CXenShieldPanel::GetHealthAmountWithHealing( void ) const
 	if ( m_lifeState == LIFE_ALIVE )
 	{
 		float flHealingFraction = Min( ( gpGlobals->curtime - m_flLastHealingContextThinkTime ) / m_flHealingTickDelta, 1.0f );
-		flHealthFraction = Min( ( m_iHealth + flHealingFraction * m_iHealingPointsPerTick ) / GetMaxHealth(), 1.0f );
+		flHealthFraction = Min( ( flHealingFraction * m_iHealingPointsPerTick + m_iHealth ) / GetMaxHealth(), 1.0f );
 	}
 
 	return flHealthFraction;
