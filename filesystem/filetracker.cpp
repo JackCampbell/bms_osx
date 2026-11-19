@@ -214,11 +214,11 @@ CFileTracker2::~CFileTracker2()
 void CFileTracker2::ShutdownAsync()
 {
 #ifdef SUPPORT_PACKED_STORE
-	m_bThreadShouldRun = false;
-	m_threadEventWorkToDo.Set();
-	// wait for it to die
-	if ( m_hWorkThread )
+	if ( m_bThreadShouldRun || m_hWorkThread )
 	{
+		m_bThreadShouldRun = false;
+		m_threadEventWorkToDo.Set();
+		// wait for it to die
 		ThreadJoin( m_hWorkThread );
 		ReleaseThreadHandle( m_hWorkThread );
 		m_hWorkThread = NULL;
