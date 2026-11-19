@@ -24,13 +24,9 @@
 #include "flashlight_ps11.inc"
 #endif
 
-#ifdef STDSHADER_DX9_DLL_EXPORT
 #include "lightmappedgeneric_flashlight_vs20.inc"
-#endif
-#ifdef STDSHADER_DX9_DLL_EXPORT
 #include "flashlight_ps20.inc"
 #include "flashlight_ps20b.inc"
-#endif
 #include "unlitgeneric_vs11.inc"
 #include "VertexLitGeneric_EnvmappedBumpmap_NoLighting_ps14.inc"
 #include "VertexLitGeneric_EnvmappedBumpmap_NoLighting.inc"
@@ -1607,7 +1603,6 @@ void CBaseVSShader::SetFlashlightVertexShaderConstants( bool bBump, int bumpTran
 #if SUPPORT_DX8
 #endif // support_dx8
 
-#ifdef STDSHADER_DX9_DLL_EXPORT
 void CBaseVSShader::DrawFlashlight_dx90( IMaterialVar** params, IShaderDynamicAPI *pShaderAPI, 
 										IShaderShadow* pShaderShadow, DrawFlashlight_dx90_Vars_t &vars )
 {
@@ -1624,7 +1619,14 @@ void CBaseVSShader::DrawFlashlight_dx90( IMaterialVar** params, IShaderDynamicAP
 	if ( bDetail )
 	{
 		nDetailBlendMode = GetIntParam( vars.m_nDetailTextureCombineMode, params );
-		nDetailBlendMode = nDetailBlendMode > 1 ? 1 : nDetailBlendMode;
+		ITexture *pDetailTexture = params[vars.m_nDetailVar]->GetTextureValue();
+		if ( pDetailTexture->GetFlags() & TEXTUREFLAGS_SSBUMP )
+		{
+			if ( vars.m_bBump )
+				nDetailBlendMode = 10;	// ssbump
+			else
+				nDetailBlendMode = 11;	// ssbump_nobump
+		}
 	}
 
 	if( pShaderShadow )
@@ -1662,7 +1664,7 @@ void CBaseVSShader::DrawFlashlight_dx90( IMaterialVar** params, IShaderDynamicAP
 
 		// Flashlight depth sampler
 		pShaderShadow->EnableTexture( SHADER_SAMPLER7, true );
-		pShaderShadow->SetShadowDepthFiltering( SHADER_SAMPLER7 );
+		//pShaderShadow->SetShadowDepthFiltering( SHADER_SAMPLER7 );
 
 		if( vars.m_bWorldVertexTransition )
 		{
@@ -1678,20 +1680,19 @@ void CBaseVSShader::DrawFlashlight_dx90( IMaterialVar** params, IShaderDynamicAP
 		if( bDetail )
 		{
 			pShaderShadow->EnableTexture( SHADER_SAMPLER8, true );				// detail sampler
-			if ( nDetailBlendMode != 0 ) //Not Mod2X
-				pShaderShadow->EnableSRGBRead( SHADER_SAMPLER8, true );
+			pShaderShadow->EnableSRGBRead( SHADER_SAMPLER8, IsSRGBDetailTexture( nDetailBlendMode ) );
 		}
 		
 		pShaderShadow->EnableSRGBWrite( true );
 
 		if( vars.m_bLightmappedGeneric )
 		{
-			lightmappedgeneric_flashlight_vs20_Static_Index	vshIndex;
-			vshIndex.SetWORLDVERTEXTRANSITION( vars.m_bWorldVertexTransition );
-			vshIndex.SetNORMALMAP( vars.m_bBump );
-			vshIndex.SetSEAMLESS( bSeamless );
-			vshIndex.SetDETAIL( bDetail );
-			pShaderShadow->SetVertexShader( "lightmappedgeneric_flashlight_vs20", vshIndex.GetIndex() );
+			DECLARE_STATIC_VERTEX_SHADER( lightmappedgeneric_flashlight_vs20 );
+			SET_STATIC_VERTEX_SHADER_COMBO( WORLDVERTEXTRANSITION, vars.m_bWorldVertexTransition );
+			SET_STATIC_VERTEX_SHADER_COMBO( NORMALMAP, vars.m_bBump );
+			SET_STATIC_VERTEX_SHADER_COMBO( SEAMLESS, bSeamless );
+			SET_STATIC_VERTEX_SHADER_COMBO( DETAIL, bDetail );
+			SET_STATIC_VERTEX_SHADER( lightmappedgeneric_flashlight_vs20 );
 
 			unsigned int flags = VERTEX_POSITION | VERTEX_NORMAL;
 			if( vars.m_bBump )
@@ -1726,26 +1727,26 @@ void CBaseVSShader::DrawFlashlight_dx90( IMaterialVar** params, IShaderDynamicAP
 		{
 			int nShadowFilterMode = g_pHardwareConfig->GetShadowFilterMode();
 
-			flashlight_ps20b_Static_Index	pshIndex;
-			pshIndex.SetNORMALMAP( nBumpMapVariant );
-			pshIndex.SetNORMALMAP2( bBump2 );
-			pshIndex.SetWORLDVERTEXTRANSITION( vars.m_bWorldVertexTransition );
-			pshIndex.SetSEAMLESS( bSeamless );
-			pshIndex.SetDETAILTEXTURE( bDetail );
-			pshIndex.SetDETAIL_BLEND_MODE( nDetailBlendMode );
-			pshIndex.SetFLASHLIGHTDEPTHFILTERMODE( nShadowFilterMode );
-			pShaderShadow->SetPixelShader( "flashlight_ps20b", pshIndex.GetIndex() );
+			DECLARE_STATIC_PIXEL_SHADER( flashlight_ps20b );
+			SET_STATIC_PIXEL_SHADER_COMBO( NORMALMAP, nBumpMapVariant );
+			SET_STATIC_PIXEL_SHADER_COMBO( NORMALMAP2, bBump2 );
+			SET_STATIC_PIXEL_SHADER_COMBO( WORLDVERTEXTRANSITION, vars.m_bWorldVertexTransition );
+			SET_STATIC_PIXEL_SHADER_COMBO( SEAMLESS, bSeamless );
+			SET_STATIC_PIXEL_SHADER_COMBO( DETAILTEXTURE, bDetail );
+			SET_STATIC_PIXEL_SHADER_COMBO( DETAIL_BLEND_MODE, nDetailBlendMode );
+			SET_STATIC_PIXEL_SHADER_COMBO( FLASHLIGHTDEPTHFILTERMODE, nShadowFilterMode );
+			SET_STATIC_PIXEL_SHADER( flashlight_ps20b );
 		}
 		else
 		{
-			flashlight_ps20_Static_Index	pshIndex;
-			pshIndex.SetNORMALMAP( nBumpMapVariant );
-			pshIndex.SetNORMALMAP2( bBump2 );
-			pshIndex.SetWORLDVERTEXTRANSITION( vars.m_bWorldVertexTransition );
-			pshIndex.SetSEAMLESS( bSeamless );
-			pshIndex.SetDETAILTEXTURE( bDetail );
-			pshIndex.SetDETAIL_BLEND_MODE( nDetailBlendMode );
-			pShaderShadow->SetPixelShader( "flashlight_ps20", pshIndex.GetIndex() );
+			DECLARE_STATIC_PIXEL_SHADER( flashlight_ps20 );
+			SET_STATIC_PIXEL_SHADER_COMBO( NORMALMAP, nBumpMapVariant );
+			SET_STATIC_PIXEL_SHADER_COMBO( NORMALMAP2, bBump2 );
+			SET_STATIC_PIXEL_SHADER_COMBO( WORLDVERTEXTRANSITION, vars.m_bWorldVertexTransition );
+			SET_STATIC_PIXEL_SHADER_COMBO( SEAMLESS, bSeamless );
+			SET_STATIC_PIXEL_SHADER_COMBO( DETAILTEXTURE, bDetail );
+			SET_STATIC_PIXEL_SHADER_COMBO( DETAIL_BLEND_MODE, nDetailBlendMode );
+			SET_STATIC_PIXEL_SHADER( flashlight_ps20 );
 		}
 		FogToBlack();
 	}
@@ -1895,7 +1896,6 @@ void CBaseVSShader::DrawFlashlight_dx90( IMaterialVar** params, IShaderDynamicAP
 	Draw();
 }
 
-#endif
 
 #if 0
 void CBaseVSShader::InitParamsUnlitGeneric_DX8(
@@ -2021,7 +2021,6 @@ void CBaseVSShader::HashShadow2DJitter( const float fJitterSeed, float *fU, floa
 
 void CBaseVSShader::DrawEqualDepthToDestAlpha( void )
 {
-#ifdef STDSHADER_DX9_DLL_EXPORT
 	if( g_pHardwareConfig->SupportsPixelShaders_2_b() )
 	{
 		bool bMakeActualDrawCall = false;
@@ -2047,7 +2046,4 @@ void CBaseVSShader::DrawEqualDepthToDestAlpha( void )
 		}
 		Draw( bMakeActualDrawCall );
 	}
-#else
-	Assert( 0 ); //probably just needs a shader update to the latest
-#endif
 }

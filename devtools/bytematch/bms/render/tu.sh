@@ -6,6 +6,7 @@
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=$(cd "$HERE/../../../.." && pwd)
 cd "$SRC"
+export PATH="$HERE/bin:$PATH"
 RB=${RB:-$SRC/devtools/bytematch/bms/linux}
 PY=$SRC/devtools/bytematch/.venv-bms/bin/python
 m=$1; shift

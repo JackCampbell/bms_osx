@@ -12,6 +12,7 @@
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=$(cd "$HERE/../../../.." && pwd)
 cd "$SRC"
+export PATH="$HERE/bin:$PATH"
 TAG=$1; shift
 MODS=${*:-togl shaderapidx9 dbg dx9}
 R=/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin
