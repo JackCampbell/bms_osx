@@ -56,7 +56,7 @@ if [ "${NO_OVERLAY:-0}" != 1 ]; then
     done < <(find "$root" -type f ! -name README.md)
   done
 fi
-docker run --rm --platform linux/amd64 -v "$TREE":/workspace/src ${mounts[@]+"${mounts[@]}"} "$IMAGE" \
+docker run --rm --name "cbnpc2-tu-$$" --platform linux/amd64 -v "$TREE":/workspace/src ${mounts[@]+"${mounts[@]}"} "$IMAGE" \
   bash -c "cat /workspace/src/obj_logs/npc2/compile.sh | xargs -d '\n' -P ${JOBS:-4} -I{} bash -c '{}'"
 # docker leaves empty mount points on the host for overlay files the tree doesn't have
 for rel in ${created[@]+"${created[@]}"}; do
