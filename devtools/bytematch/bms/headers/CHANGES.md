@@ -77,7 +77,9 @@ engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
 | bms-client-potterywheelpanel-layout (bms-client-r2 4e02d1a7) | applied (37) | CS:GO text; retail constructor stores fit |
 | ccl-hud-engineclient-windowedborderless (bms-ccl-hud c8bea60e) | applied (37) | engine half in `requests/headers-windowedborderless-engine.patch` |
 | server-r2-networkvar-flags (bms-server-r2 1983c07c, blob 0301f8f0) | applied (38), reconciled | `networkvar_vector.h` change offsets follow retail instead of CS:GO's text; CS:GO text kept in four comment/parameter spots |
-| cb-world-headers v2 (bms-cb-world-r2 c1a34c00: `CNetworkVectorBase::DetectChange( &out )`) | superseded by (38) | the per-component offsets come from retail's `CNetworkQAngleXYZ m_angEyeAngles` (flag 3); CS:GO's plain vector keeps one change offset |
+| cb-world-headers v2 (bms-cb-world-r2 c1a34c00: `CNetworkVectorBase::DetectChange( &out )`) | superseded by (38) |
+| small-vtx-two-vertex-formats (bms-small-r2 016a18b8, blob 1b25656e) | applied (39) | studiorender_srv smoke crash fix; requester's numbers |
+| small-studiobyteswap-order.md (bms-small-r2 016a18b8) | open | findings only: retail emits `ByteswapVVD` first; not investigated yet | the per-component offsets come from retail's `CNetworkQAngleXYZ m_angEyeAngles` (flag 3); CS:GO's plain vector keeps one change offset |
 
 ### CSoundParameters is 176 bytes
 
@@ -560,6 +562,22 @@ non-exact: retail's is CS:GO's `PropIndicesCollection_t` version (0x28d bytes,
 four-argument `AddPropOffsetToMap`), the engine lane's follow-up.
 bms-server-r2 measured its own version on its branch at +531 / -22
 (89.2 -> 91.2 %, bytes 70.3 -> 77.6 %).
+
+### 39. VTX strip groups with either vertex layout (`optimize.h`)
+
+Black Mesa's VTX files mix the 11-byte `Vertex_t` (int `origMeshVertID`)
+and the classic 9-byte `OriginalVertex_t` per strip group, selected by bit
+0x10 of `StripGroupHeader_t::flags`. Retail studiorender_srv tests that bit at
+every strip-group vertex read (`CountFlexedVertices` 0x851b8,
+`R_StudioBuildMorph` 0x85756, `BuildDecalBoneMap` 0x86338,
+`R_StudioCreateSingleMesh` 0x89910, `R_StudioBuildMeshGroup` 0x88003). Adds
+`STRIPGROUP_USES_INT_VERTEX_ID` (bms-small-r2's name; CS:GO has no 0x10),
+`pOriginalVertex`, `GetOrigMeshVertID` and `GetVertex`. Only an enum value and
+inline accessors, so nothing changes until callers use them. bms-small-r2's
+numbers with its studiorender callers: studiorender_srv objects 927 / 935
+exact (three of the five functions above exact), and integration 2's smoke
+subsets pass with our studiorender_srv. Engine, server and client code that
+reads `pStripGroup->pVertex( i )` should move to the accessors.
 
 ## Not done
 
