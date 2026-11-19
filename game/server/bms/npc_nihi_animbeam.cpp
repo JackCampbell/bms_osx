@@ -188,7 +188,7 @@ void CNihiAnimeBeam::MyThink( void )
 
 			if ( m_pLight )
 			{
-				m_pLight->m_bEnabled = true;
+				if ( !m_pLight->m_bEnabled ) m_pLight->m_bEnabled.GetForModify() = true;
 				DispatchParticleEffect( "nihilanth_attack_final_flash", GetAbsOrigin(), GetAbsAngles(), NULL );
 			}
 		}
@@ -329,10 +329,11 @@ void CNihiAnimeBeam::Spawn( void )
 
 	if ( m_pTarget )
 	{
-		Vector vecDir = GetAbsOrigin() - m_pTarget->GetAbsOrigin();
+		QAngle angles;
+		Vector vecTarget = m_pTarget->GetAbsOrigin();
+		Vector vecDir = GetAbsOrigin() - vecTarget;
 		VectorNormalize( vecDir );
 
-		QAngle angles;
 		VectorAngles( vecDir, Vector( 0, 0, 1 ), angles );
 		SetAbsAngles( angles );
 	}
@@ -367,7 +368,7 @@ void CNihiAnimeBeam::Spawn( void )
 	m_pLight->m_fRange = 99999.0f;
 	m_pLight->m_fIntensity = 99999.0f;
 	m_pLight->m_tLightType = 2;
-	m_pLight->m_bHasShadow = true;
+	if ( !m_pLight->m_bHasShadow ) m_pLight->m_bHasShadow.GetForModify() = true;
 	m_pLight->m_tShadowLod = 2;
 	m_pLight->m_fShadowRadius = -1.0f;
 	m_pLight->m_fNearZ = 1.0f;
@@ -375,7 +376,7 @@ void CNihiAnimeBeam::Spawn( void )
 	m_pLight->m_fSlopeDepthBias = 2.0f;
 	m_pLight->m_fNormalBias = 1.0f;
 	m_pLight->m_bLightnGodRayMode = 2;
-	m_pLight->m_bEnableGodRays = true;
+	if ( !m_pLight->m_bEnableGodRays ) m_pLight->m_bEnableGodRays.GetForModify() = true;
 	m_pLight->m_fDensity = 1.0f;
 	m_pLight->m_fWeight = 1.0f;
 	m_pLight->m_fDecay = 1.0f;
@@ -404,7 +405,7 @@ void CNihiAnimeBeam::Spawn( void )
 	m_pLight->m_fEll_RRF_ConstB = 0.03f;
 	m_pLight->m_fRotSpeed = 3.14f;
 	m_pLight->m_fRotPatternFreq = 100.0f;
-	m_pLight->m_bEnableWorldSpace = true;
+	if ( !m_pLight->m_bEnableWorldSpace ) m_pLight->m_bEnableWorldSpace.GetForModify() = true;
 
 	if ( m_pLight )
 	{
