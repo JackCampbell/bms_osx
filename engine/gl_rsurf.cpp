@@ -579,7 +579,7 @@ void Shader_DisplacementSurface( CWorldRenderList *pRenderList, SurfaceHandle_t 
 //-----------------------------------------------------------------------------
 void Shader_DrawSurfaceDynamic( IMatRenderContext *pRenderContext, SurfaceHandle_t surfID )
 {
-	tmZoneFiltered( TELEMETRY_LEVEL0, 50, TMZF_NONE, "%s %d", __FUNCTION__, surfID );
+	VPROF_BUDGET( __FUNCTION__, VPROF_BUDGETGROUP_DISPLACEMENT_RENDERING );
 
 	if( !SurfaceHasPrims( surfID ) )
 	{

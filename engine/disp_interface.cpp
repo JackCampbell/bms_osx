@@ -831,7 +831,7 @@ inline void DispInfo_DrawDecalMeshList( IMatRenderContext *pRenderContext, Decal
 void DispInfo_DrawDecalsGroup( IMatRenderContext *pRenderContext, int iGroup, int iTreeType )
 {
 #ifndef SWDS
-
+	VPROF( __FUNCTION__ );
 
 	DecalMeshList_t		meshList;
 	CMeshBuilder		meshBuilder;
