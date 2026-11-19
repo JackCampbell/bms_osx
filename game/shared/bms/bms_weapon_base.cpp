@@ -11,6 +11,7 @@
 #include "in_buttons.h"
 #include "gamerules.h"
 #include "particle_parse.h"
+#include "te_bullet.h"
 
 #ifdef CLIENT_DLL
 #include "c_bms_player.h"
@@ -18,6 +19,8 @@
 #include "bms_player.h"
 #include "bms_viewmodel.h"
 #include "igameevents.h"
+#include "ai_basenpc.h"
+#include "soundent.h"
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -197,7 +200,27 @@ void CBlackMesaBaseWeapon::Operator_ForceNPCFire( CBaseCombatCharacter *pOperato
 
 void CBlackMesaBaseWeapon::PrimaryAttackNPC( void )
 {
-	// TODO: retail 676 bytes
+#ifndef CLIENT_DLL
+	CAI_BaseNPC *pNPC = GetOwner()->MyNPCPointer();
+	if ( !pNPC )
+		return;
+
+	WeaponSound( SINGLE_NPC );
+
+	Vector vecShootOrigin = pNPC->Weapon_ShootPosition();
+	QAngle angShoot;
+	Vector vecShootDir = pNPC->GetActualShootTrajectory( vecShootOrigin );
+	VectorAngles( vecShootDir, angShoot );
+
+	FireWeaponBullets( pNPC, vecShootOrigin, angShoot, GetWeaponID(), WEAPON_ATTACK_PRIMARY, CBaseEntity::GetPredictionRandomSeed( true ) );
+
+	pNPC->DoMuzzleFlash();
+
+	CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_CONTEXT_GUNFIRE, pNPC->GetAbsOrigin(), SOUNDENT_VOLUME_MACHINEGUN, 0.2f, pNPC, SOUNDENT_CHANNEL_WEAPON, pNPC->GetEnemy() );
+
+	int iClip = m_iClip1 - 1;
+	m_iClip1.GetForModify() = iClip;
+#endif
 }
 
 const Vector &CBlackMesaBaseWeapon::GetBulletSpread( WeaponAttackMode_t mode ) const
@@ -287,7 +310,30 @@ bool CBlackMesaBaseWeapon::Lower( void )
 
 void CBlackMesaBaseWeapon::AddViewKick( WeaponAttackMode_t mode, float flScale )
 {
-	// TODO: retail 716 bytes
+	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+	if ( !pPlayer )
+		return;
+
+	const recoilParams_t &snap = GetBlackMesaWpnData().m_Attacks[mode].m_Recoil;
+	const recoilParams_t &offset = GetBlackMesaWpnData().m_Attacks[mode].m_Recoil;
+	const recoilParams_t &punch = GetBlackMesaWpnData().m_Attacks[mode].m_Recoil;
+
+	QAngle angPunch;
+	angPunch.x = SharedRandomFloat( "PunchPitch", punch.m_vecMinPunchAngles.x, punch.m_vecMaxPunchAngles.x ) * flScale;
+	angPunch.y = SharedRandomFloat( "PunchYaw", punch.m_vecMinPunchAngles.y, punch.m_vecMaxPunchAngles.y ) * flScale;
+	angPunch.z = SharedRandomFloat( "PunchRoll", punch.m_vecMinPunchAngles.z, punch.m_vecMaxPunchAngles.z ) * flScale;
+
+	QAngle angSnap;
+	angSnap.x = SharedRandomFloat( "SnapPitch", snap.m_vecMinSnapAngles.x, snap.m_vecMaxSnapAngles.x ) * flScale;
+	angSnap.y = SharedRandomFloat( "SnapYaw", snap.m_vecMinSnapAngles.y, snap.m_vecMaxSnapAngles.y ) * flScale;
+	angSnap.z = 0.0f;
+
+	Vector vecOffset;
+	vecOffset.x = SharedRandomFloat( "OffsetForward", offset.m_vecMinPunchOffset.x, offset.m_vecMaxPunchOffset.x ) * flScale;
+	vecOffset.y = SharedRandomFloat( "OffsetRight", offset.m_vecMinPunchOffset.y, offset.m_vecMaxPunchOffset.y ) * flScale;
+	vecOffset.z = SharedRandomFloat( "OffsetUp", offset.m_vecMinPunchOffset.z, offset.m_vecMaxPunchOffset.z ) * flScale;
+
+	pPlayer->IncrementRecoil( angPunch, angSnap, vecOffset );
 }
 
 CBlackMesaBaseWeapon::CBlackMesaBaseWeapon()
@@ -552,13 +598,35 @@ bool CBlackMesaBaseWeapon::Reload( void )
 
 void CBlackMesaBaseWeapon::UpdateButtons( void )
 {
-	// TODO: retail 1605 bytes
+	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+	if ( !pPlayer )
+		return;
+
+	if ( !m_bReleasedAttack1Button && !( pPlayer->m_nButtons & IN_ATTACK ) )
+		m_bReleasedAttack1Button = true;
+
+	if ( !m_bReleasedAttack2Button && !( pPlayer->m_nButtons & IN_ATTACK2 ) )
+		m_bReleasedAttack2Button = true;
+
+	if ( m_bHoldingAttack1Button && !( pPlayer->m_nButtons & IN_ATTACK ) )
+		m_bHoldingAttack1Button = false;
+
+	if ( m_bHoldingAttack2Button && !( pPlayer->m_nButtons & IN_ATTACK2 ) )
+		m_bHoldingAttack2Button = false;
 }
 
-bool CBlackMesaBaseWeapon::SendWeaponAnimResetAttack( Activity activity, float flRate )
+void CBlackMesaBaseWeapon::SendWeaponAnimResetAttack( Activity activity, float flRate )
 {
-	// TODO: retail 1383 bytes
-	return SendWeaponAnim( activity );
+	if ( !BaseClass::SendWeaponAnim( activity ) )
+		return;
+
+	if ( flRate <= 0.0f )
+		flRate = SequenceDuration();
+
+	m_flNextPrimaryAttack = gpGlobals->curtime + flRate;
+	m_flNextSecondaryAttack = gpGlobals->curtime + flRate;
+	SetWeaponIdleTime( m_flNextPrimaryAttack );
+	ResetFidgetTime();
 }
 
 void CBlackMesaBaseWeapon::ItemPreFrame( void )
@@ -596,8 +664,8 @@ void CBlackMesaBaseWeapon::ItemPostFrame( void )
 
 void CBlackMesaBaseWeapon::ItemBusyFrame( void )
 {
-	// TODO: retail 1613 bytes
 	BaseClass::ItemBusyFrame();
+	UpdateButtons();
 }
 
 void CBlackMesaBaseWeapon::MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int iTracerType )

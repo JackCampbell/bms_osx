@@ -135,3 +135,42 @@ takes `CBitVec<4096>` (`MAX_EDICT_BITS` 12, already requested from bms-headers).
 - `CBlackMesaPlayer::GetActiveBlackMesaWeapon() const` is defined (byte-exact on the server) in
   `game/shared/bms/bms_player_shared.cpp`; the client needs the same declaration in `c_bms_player.h`
   (server side: `requests/cb-weapons-player.patch`).
+
+## bms-server-r2: `cb-weapons-soundent.patch` (game/server/soundent.h)
+
+Black Mesa's sound-channel enum has one more entry than SDK MP and CS:GO, at index 2. Retail
+`CEntityFlame::FlameThink` passes 1 for `SOUNDENT_CHANNEL_REPEATING` and 3 for
+`SOUNDENT_CHANNEL_REPEATED_DANGER`; `CAI_BaseNPC::OnTakeDamage_Alive` passes 6 for
+`SOUNDENT_CHANNEL_INJURY` (SDK 5); `CBlackMesaBaseWeapon::PrimaryAttackNPC` passes 5 for
+`SOUNDENT_CHANNEL_WEAPON` and is byte-exact with the patch. The name of the new channel is a
+placeholder (`SOUNDENT_CHANNEL_BM_UNKNOWN2`). Every `InsertSound` call with a channel from
+`REPEATED_DANGER` on changes, so other server lanes should see gains too.
+
+## bms-cb-world: `cb-weapons-player.patch` adds `CBlackMesaPlayer::IncrementRecoil`
+
+`IncrementRecoil( const QAngle &angPunch, const QAngle &angSnap, const Vector &vecOffset )`
+(retail 0x2d80c0, bms_player_shared.cpp), called by `CBlackMesaBaseWeapon::AddViewKick`.
+
+## bms-cb-world: `cb-weapons-autoaimsystem.patch` (new game/server/bms/autoaimsystem.h)
+
+`autoaimsystem.cpp` is cb-world's and still empty, and there is no interface header.
+`CBM_SP_GameRules::ShouldAutoAim` (bm_sp_gamerules.cpp, byte-exact with this header) calls
+`AutoAimSystem()->IsAutoAimAllowed()` through vtable slot 3. The slot order is the
+`IAutoAimSystem` secondary vtable of `CAutoAimGameSystem` (offset 16): dtor, dtor,
+`IsAutoAimEnabled`, `IsAutoAimAllowed`, `GetAutoAimMode`, `GetAutoAimScale`, `Repopulate`,
+`GetBestAutoAimCandidate`, `GetAutoAimCandidates`, `GetAutoAimScore`. Return types of slots
+7 and 9 and the parameter names are guesses.
+
+## bms-cb-world: `cb-weapons-player.patch` adds `static bool m_bBlackMesaPlayerNeedsPrecache`
+
+Retail data symbol `CBlackMesaPlayer::m_bBlackMesaPlayerNeedsPrecache` (.data, 0xf97d80);
+`CBM_SP_GameRules::Precache` sets it. Its definition belongs in bms_player.cpp.
+
+## bms-server-r2: `cb-weapons-ragdoll-mimicname.patch` (game/server/physics_prop_ragdoll.h)
+
+Retail `CRagdollProp` is 0xc30 bytes (ours 0xc2c). Retail's datadesc has
+`m_iszMimicName` (FIELD_STRING, SAVE|KEY, key "MimicName") at +0x4ac, and every later field
+(`m_ragdoll` at +0x4b0 ... `m_ragdollMaxs` at +0xb10) sits 4 bytes after ours. The patch adds
+the member before `m_ragdoll`; the matching `DEFINE_KEYFIELD( m_iszMimicName, FIELD_STRING,
+"MimicName" )` belongs in physics_prop_ragdoll.cpp's datadesc (position not checked).
+With it, item_healthkit.cpp's `CItem_HealthKitRagdoll` factory functions become exact.
