@@ -196,7 +196,7 @@ public:
 	void	Flashlight( void );
 	void	UpdateFlashlight( void );
 	void	TurnOffFlashlight( void );
-
+	int		GetArmorValue() const { return m_ArmorValue; }
 	// Weapon selection code
 	virtual bool				IsAllowedToSwitchWeapons( void ) { return !IsObserver(); }
 	virtual C_BaseCombatWeapon	*GetActiveWeaponForSelection( void );
