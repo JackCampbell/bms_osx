@@ -31,31 +31,10 @@
 #include "newlights.h"
 #include "hl2_shareddefs.h"
 #include "bms_basedetenator.h"
+#include "misc_psychokinesis_projectile.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
-// Declared in misc_psychokinesis_projectile.cpp.
-class CPsychokinesisProjectile : public CBaseAnimating
-{
-public:
-	DECLARE_CLASS( CPsychokinesisProjectile, CBaseAnimating );
-	DECLARE_DATADESC();
-
-	virtual void Spawn();
-	virtual void Precache();
-	virtual void OnRestore();
-
-	void HomingThink();
-	void SetTargetEntity( CBaseEntity *pTarget );
-
-private:
-	void InitAssociatedEffects();
-	void PrepareToVanish();
-
-	float m_flSpawnTime;
-	EHANDLE m_hTargetEntity;
-};
 
 bool CalculateRandomPointsInSphereFractal3( float flRadius, float flVariance, CUtlVector<Vector> &list );
 bool CalculateRandomPointsInSphereFractal4( float flRadius, float flVariance, CUtlVector<Vector> &list );
