@@ -4636,11 +4636,11 @@ const impactdamagetable_t & CBlackMesaPlayer::GetPhysicsImpactDamageTable(  )
 //-----------------------------------------------------------------------------
 void CBlackMesaPlayer::WaterMove(  )
 {
-	if ( ( GetWaterLevel() != WL_Eyes || CanBreatheUnderwater() ) && m_AirFinished < gpGlobals->curtime )
+	if ( GetWaterLevel() != WL_Eyes || CanBreatheUnderwater() )
 	{
-		SpeakSeizeDrowning();
+		if ( m_AirFinished < gpGlobals->curtime )
+			SpeakSeizeDrowning();
 	}
-
 	BaseClass::WaterMove();
 }
 
