@@ -17,7 +17,6 @@ class CBlackMesaWorkshopClient : public CBlackMesaWorkshopBase
 public:
 	typedef CBlackMesaWorkshopBase BaseClass;
 
-	CBlackMesaWorkshopClient() : m_bDownloadingPreview( false ) {}
 
 	virtual bool Initialize();
 	virtual bool Shutdown();
@@ -40,7 +39,7 @@ private:
 	CUtlVector< PublishedFileId_t > m_MountedAddons;
 	CCallResult< CBlackMesaWorkshopClient, RemoteStorageDownloadUGCResult_t > m_CallResultDownloadPreview;
 	CUtlVector< UGCHandle_t > m_PreviewQueue;
-	bool m_bDownloadingPreview;
+	bool m_bDownloadingPreview = false;
 };
 
 #endif // CBLACKMESAWORKSHOPCLIENT_H

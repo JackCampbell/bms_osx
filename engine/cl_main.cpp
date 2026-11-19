@@ -71,10 +71,10 @@
 #if defined( REPLAY_ENABLED )
 #include "replay_internal.h"
 #endif
-
+#include "language.h"
 #include "igame.h"
 #include "gl_rmain.h"
-
+#include "CBlackMesaWorkshopClient.h"
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -2762,9 +2762,9 @@ static ConCommand startupmenu( "startupmenu", &CL_CheckToDisplayStartupMenus, "O
 ConVar cl_language( "cl_language", "english", FCVAR_USERINFO, "Language (from HKCU\\Software\\Valve\\Steam\\Language)" );
 void CL_InitLanguageCvar()
 {
-	if ( Steam3Client().SteamApps() )
+	if ( Steam3Client().SteamUtils() && IsLanguageSupportedBMS( Steam3Client().SteamUtils()->GetSteamUILanguage() ) )
 	{
-		cl_language.SetValue( Steam3Client().SteamApps()->GetCurrentGameLanguage() );
+		cl_language.SetValue( Steam3Client().SteamUtils()->GetSteamUILanguage() );
 	}
 	else
 	{
@@ -2820,6 +2820,12 @@ void CL_Init (void)
 	
 	CL_InitLanguageCvar();
 	CL_InitCloudSettingsCvar();
+
+	if ( !g_pWorkshop )
+	{
+		g_pWorkshop = new CBlackMesaWorkshopClient();
+		g_pWorkshop->Initialize();
+	}
 }
 
 //-----------------------------------------------------------------------------
