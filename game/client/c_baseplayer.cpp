@@ -1252,6 +1252,11 @@ void C_BasePlayer::TeamChange( int iNewTeam )
 }
 
 
+static inline bool IsReasonableVector( const Vector &vec )
+{
+	return vec.IsValid() & ( vec != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) );
+}
+
 //-----------------------------------------------------------------------------
 // Purpose: Turns the flashlight on and off and updates it as needed.
 //-----------------------------------------------------------------------------
@@ -1287,7 +1292,7 @@ void C_BasePlayer::UpdateFlashlight()
 		Vector vecForward, vecRight, vecUp;
 		Vector vecPos;
 		//Check to see if we have an externally specified flashlight origin, if not, use eye vectors/render origin
-		if ( pFlashlightPlayer->m_vecFlashlightOrigin != vec3_origin && pFlashlightPlayer->m_vecFlashlightOrigin.IsValid() && pFlashlightPlayer->m_vecFlashlightOrigin != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) )
+		if ( pFlashlightPlayer->m_vecFlashlightOrigin != vec3_origin && IsReasonableVector( pFlashlightPlayer->m_vecFlashlightOrigin ) )
 		{
 			vecPos = pFlashlightPlayer->m_vecFlashlightOrigin;
 			vecForward = pFlashlightPlayer->m_vecFlashlightForward;

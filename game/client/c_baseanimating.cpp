@@ -54,6 +54,9 @@
 #include "replay/replay_ragdoll.h"
 #include "studio_stats.h"
 #include "tier1/callqueue.h"
+#include "bms_gib_manager_client.h"
+#include "bms_ragdoll_manager.h"
+#line 57
 
 #ifdef TF_CLIENT_DLL
 #include "c_tf_player.h"
@@ -256,7 +259,7 @@ BEGIN_PREDICTION_DATA( C_BaseAnimating )
 
 END_PREDICTION_DATA()
 
-LINK_ENTITY_TO_CLASS_CLIENTONLY( client_ragdoll, C_ClientRagdoll );
+LINK_ENTITY_TO_CLASS_CLIENTONLY( client_ragdoll_legacy, C_ClientRagdoll );
 
 BEGIN_DATADESC( C_ClientRagdoll )
 	DEFINE_FIELD( m_bFadeOut, FIELD_BOOLEAN ),
@@ -293,13 +296,29 @@ C_ClientRagdoll::C_ClientRagdoll( bool bRestoring, bool fullInit )
 	m_bImportant = false;
 	m_bNoModelParticles = false;
 
-	SetClassname("client_ragdoll");
+	SetClassname("client_ragdoll_legacy");
 
-	if ( bRestoring == true )
+	m_gibParams.deathFlags = 0;
+	m_gibParams.ragdollType = 0;
+	m_gibParams.gibType = 0;
+	m_gibParams.health = 0;
+
+	if ( fullInit )
 	{
-		m_pRagdoll = new CRagdoll;
+		SetClassname("client_ragdoll_legacy");
+
+		if ( bRestoring == true )
+		{
+			m_pRagdoll = new CRagdoll;
+		}
 	}
 }
+
+C_ClientRagdoll *C_BaseAnimating::CreateClientRagdoll( bool bRestoring )
+{
+	return new C_ClientRagdoll( bRestoring );
+}
+#line 303
 
 void C_ClientRagdoll::OnSave( void )
 {
@@ -371,8 +390,12 @@ void C_ClientRagdoll::OnRestore( void )
 	
 	if ( m_bFadeOut == true )
 	{
-		s_RagdollLRU.MoveToTopOfLRU( this, m_bImportant );
+		if ( m_gibParams.ragdollType == 4 )
+			BlackMesaGibManager()->AddGib( this, m_gibParams.gibType );
+		else
+			s_pBlackMesaRagdollManager->AddRagdoll( this, (eBlackMesaRagdollType)m_gibParams.ragdollType );
 	}
+#line 376
 
 	NoteRagdollCreationTick( this );
 	
@@ -4648,23 +4671,45 @@ void C_BaseAnimating::CopyRagdollAnimationLayers( C_BaseAnimating *pSource )
 	}
 }
 
-C_BaseAnimating *C_BaseAnimating::CreateRagdollCopy( const SClientRagdollParams &params, bool bFlag )
+C_BaseAnimating *C_BaseAnimating::CreateRagdollCopy( const SClientRagdollParams &params, bool bHideSelf )
 {
-	//Adrian: We now create a separate entity that becomes this entity's ragdoll.
-	//That way the server side version of this entity can go away. 
-	//Plus we can hook save/restore code to these ragdolls so they don't fall on restore anymore.
-	C_ClientRagdoll *pRagdoll = new C_ClientRagdoll( false );
-	if ( pRagdoll == NULL )
+	if ( params.ragdollType == 4 )
+	{
+		if ( BlackMesaGibManager()->ShouldSuppressGib( this, params.gibType ) )
+		{
+			AddEffects( EF_NODRAW );
+			return NULL;
+		}
+	}
+	else if ( AddRagdollToFadeQueue() && s_pBlackMesaRagdollManager->ShouldSuppressRagdollCreation( this, (eBlackMesaRagdollType)params.ragdollType ) )
+	{
+		AddEffects( EF_NODRAW );
 		return NULL;
-
-	TermRopes();
+	}
 
 	const model_t *model = GetModel();
 	const char *pModelName = modelinfo->GetModelName( model );
+	if ( !pModelName || modelinfo->GetModelIndex( pModelName ) == -1 )
+		return NULL;
+
+	//Adrian: We now create a separate entity that becomes this entity's ragdoll.
+	//That way the server side version of this entity can go away. 
+	//Plus we can hook save/restore code to these ragdolls so they don't fall on restore anymore.
+	C_ClientRagdoll *pRagdoll = CreateClientRagdoll( false );
+	if ( pRagdoll == NULL )
+		return NULL;
+
+	if ( !pRagdoll->SetClientRagdollParams( params ) )
+	{
+		ClientEntityList().AddToDeleteList( pRagdoll );
+		return NULL;
+	}
+
+	TermRopes();
 
 	if ( pRagdoll->InitializeAsClientEntity( pModelName, RENDER_GROUP_OPAQUE_ENTITY ) == false )
 	{
-		pRagdoll->Release();
+		ClientEntityList().AddToDeleteList( pRagdoll );
 		return NULL;
 	}
 
@@ -4678,16 +4723,23 @@ C_BaseAnimating *C_BaseAnimating::CreateRagdollCopy( const SClientRagdollParams 
 	pRagdoll->IgniteRagdoll( this );
 	pRagdoll->TransferDissolveFrom( this );
 	pRagdoll->InitModelEffects();
+	pRagdoll->m_flModelScale = m_flModelScale;
 
 	if ( AddRagdollToFadeQueue() == true )
 	{
 		pRagdoll->m_bImportant = NPC_IsImportantNPC( this );
-		s_RagdollLRU.MoveToTopOfLRU( pRagdoll, pRagdoll->m_bImportant );
+		if ( params.ragdollType == 4 )
+			BlackMesaGibManager()->AddGib( pRagdoll, params.gibType );
+		else
+			s_pBlackMesaRagdollManager->AddRagdoll( pRagdoll, (eBlackMesaRagdollType)params.ragdollType );
 		pRagdoll->m_bFadeOut = true;
 	}
 
-	m_builtRagdoll = true;
-	AddEffects( EF_NODRAW );
+	if ( bHideSelf )
+	{
+		m_builtRagdoll = true;
+		AddEffects( EF_NODRAW );
+	}
 
 	if ( IsEffectActive( EF_NOSHADOW ) )
 	{
@@ -4706,6 +4758,7 @@ C_BaseAnimating *C_BaseAnimating::CreateRagdollCopy( const SClientRagdollParams 
 
 	pRagdoll->SetModelName( AllocPooledString(pModelName) );
 	pRagdoll->SetModelScale( GetModelScale() );
+	pRagdoll->CopyRagdollAnimationLayers( this );
 	return pRagdoll;
 }
 
@@ -4742,7 +4795,7 @@ C_BaseAnimating *C_BaseAnimating::BecomeRagdollOnClient( const SClientRagdollPar
 
 	if ( bInitBoneArrays )
 	{
-		bInitAsClient = pRagdoll->InitAsClientRagdoll( boneDelta0, boneDelta1, currentBones, boneDt );
+		bInitAsClient = pRagdoll->InitAsClientRagdoll( boneDelta0, boneDelta1, currentBones, boneDt, m_vecForce, m_nForceBone );
 	}
 
 	if ( !bInitAsClient || !bInitBoneArrays )
@@ -4757,7 +4810,7 @@ C_BaseAnimating *C_BaseAnimating::BecomeRagdollOnClient( const SClientRagdollPar
 }
 #line 4732
 
-bool C_BaseAnimating::InitAsClientRagdoll( const matrix3x4_t *pDeltaBones0, const matrix3x4_t *pDeltaBones1, const matrix3x4_t *pCurrentBonePosition, float boneDt, bool bFixedConstraints )
+bool C_BaseAnimating::InitAsClientRagdoll( const matrix3x4_t *pDeltaBones0, const matrix3x4_t *pDeltaBones1, const matrix3x4_t *pCurrentBonePosition, float boneDt, Vector vecForce, int nForceBone, bool bFixedConstraints )
 {
 	CStudioHdr *hdr = GetModelPtr();
 	if ( !hdr || m_pRagdoll || m_builtRagdoll )
@@ -4777,7 +4830,7 @@ bool C_BaseAnimating::InitAsClientRagdoll( const matrix3x4_t *pDeltaBones0, cons
 	// HACKHACK: force time to last interpolation position
 	m_flPlaybackRate = 1;
 	
-	m_pRagdoll = CreateRagdoll( this, hdr, m_vecForce, m_nForceBone, pDeltaBones0, pDeltaBones1, pCurrentBonePosition, boneDt, bFixedConstraints );
+	m_pRagdoll = CreateRagdoll( this, hdr, vecForce, nForceBone, pDeltaBones0, pDeltaBones1, pCurrentBonePosition, boneDt, bFixedConstraints );
 
 	// Cause the entity to recompute its shadow	type and make a
 	// version which only updates when physics state changes
@@ -4899,13 +4952,6 @@ void C_BaseAnimating::OnDataChanged( DataUpdateType_t updateType )
 		params.health = GetMaxHealth();
 		params.gibType = IsBaseCombatCharacter();
 		params.ragdollType = IsBaseCombatCharacter();
-		for ( int i = 0; i < 3; i++ )
-		{
-			params.unknown10[i][0] = 255;
-			params.unknown10[i][1] = 255;
-			params.unknown10[i][2] = 255;
-			params.unknown10[i][3] = 255;
-		}
 		BecomeRagdollOnClient( params );
 	}
 #line 4872
@@ -4965,6 +5011,24 @@ int C_BaseAnimating::LookupAttachment( const char *pAttachmentName )
 	// UNDONE: Make the server do this too to be consistent.
 	return Studio_FindAttachment( hdr, pAttachmentName ) + 1;
 }
+
+//-----------------------------------------------------------------------------
+// Reset any global fields that are dependant on the sequence
+//-----------------------------------------------------------------------------
+void C_BaseAnimating::OnSequenceChanged( int nPrevSequence, int nNewSequence )
+{ 
+	CStudioHdr *pStudioHdr = GetModelPtr();
+	// Assert( pStudioHdr );
+	if ( pStudioHdr )
+	{
+		m_bSequenceLoops = ((GetSequenceFlags( pStudioHdr, GetSequence() ) & STUDIO_LOOPING) != 0);
+		m_flGroundSpeed = GetSequenceGroundSpeed( pStudioHdr, GetSequence() );
+
+		// FIXME: why is this called here?  Nothing should have changed to make this nessesary
+		SetEventIndexForSequence( pStudioHdr->pSeqdesc( GetSequence() ) );
+	}
+}
+#line 4928
 
 //-----------------------------------------------------------------------------
 // Purpose: Get a random index of an attachment point with the specified substring in its name
@@ -5166,7 +5230,8 @@ void C_BaseAnimating::SetCycle( float flCycle )
 //-----------------------------------------------------------------------------
 void C_BaseAnimating::SetSequence( int nSequence )
 { 
-	if ( m_nSequence != nSequence )
+	int nPrevSequence = m_nSequence;
+	if ( nPrevSequence != nSequence )
 	{
 		/*
 		CStudioHdr *hdr = GetModelPtr();
@@ -5178,13 +5243,16 @@ void C_BaseAnimating::SetSequence( int nSequence )
 		*/
 
 		m_nSequence = nSequence; 
-		InvalidatePhysicsRecursive( ANIMATION_CHANGED );
+		InvalidatePhysicsRecursive( BOUNDS_CHANGED | SEQUENCE_CHANGED );
 		if ( m_bClientSideAnimation )
 		{
 			ClientSideAnimationChanged();
 		}
+
+		OnSequenceChanged( nPrevSequence, m_nSequence );
 	}
 }
+#line 5148
 
 
 //=========================================================
@@ -5262,6 +5330,12 @@ void C_BaseAnimating::StudioFrameAdvance()
 	}
 }
 
+int C_BaseAnimating::ExtractBbox( int sequence, Vector& mins, Vector& maxs )
+{
+	return ::ExtractBbox( GetModelPtr(), sequence, mins, maxs );
+}
+
+#line 5225
 float C_BaseAnimating::GetSequenceGroundSpeed( CStudioHdr *pStudioHdr, int iSequence )
 {
 	float t = SequenceDuration( pStudioHdr, iSequence );
@@ -6588,15 +6662,6 @@ void C_BaseAnimating::MoveBoneAttachments( C_BaseAnimating* attachTarget )
 			m_BoneAttachments.Remove(0);
 		}
 	}
-}
-
-C_ClientRagdoll *C_BaseAnimating::UnknownVirtual264( void )
-{
-	return NULL;
-}
-
-void C_BaseAnimating::UnknownVirtual271( int nOldSequence, int nNewSequence )
-{
 }
 
 bool C_ClientRagdoll::SetClientRagdollParams( const SClientRagdollParams &params )

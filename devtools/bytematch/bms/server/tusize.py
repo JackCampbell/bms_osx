@@ -38,9 +38,9 @@ for obj in a.objs:
     rf = {}
     for tu in tus:
         for f in tu['functions']:
-            if f[fi['phase']] != 'text' and f[fi['kind']] == 'comdat':
-                pass
-            rf[f[fi['name']]] = (f[fi['srv']], f[fi['size']], f[fi['phase']])
+            n = clean(f[fi['name']])
+            old = rf.get(n)
+            rf[n] = (old[0] if old else f[fi['srv']], f[fi['size']] + (old[1] if old else 0), f[fi['phase']])
     of = {}
     out = subprocess.run([NM, '-S', obj], capture_output=True, text=True).stdout
     for ln in out.splitlines():

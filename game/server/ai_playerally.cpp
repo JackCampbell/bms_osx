@@ -541,10 +541,25 @@ void CAI_PlayerAlly::PrescheduleThink( void )
 		TakeHealth( flHealthRegen, DMG_GENERIC );
 	}
 
-#ifdef HL2_EPISODIC
-	if ( (GetState() == NPC_STATE_IDLE || GetState() == NPC_STATE_ALERT) 
-		 && !HasCondition(COND_RECEIVED_ORDERS) && !IsInAScript() )
+
+	if ( (GetState() == NPC_STATE_IDLE || GetState() == NPC_STATE_ALERT || ( GetState() == NPC_STATE_SCRIPT && m_bCanSpeakWhileScripting ) ) 
+		 && !HasCondition(COND_RECEIVED_ORDERS) && ( !IsInAScript() || m_bCanSpeakWhileScripting ) && !GetExpresser()->IsSpeaking() )
 	{
+		if ( ( !m_hSpeechFilter || !m_hSpeechFilter->NeverSayHello() ) && !GetExpresser()->SpokeConcept( TLK_HELLO ) )
+		{
+			AISpeechSelection_t selection;
+			CBaseEntity *pTarget = FindSpeechTarget( AIST_PLAYERS );
+			if ( SelectSpeechResponse( TLK_HELLO, NULL, pTarget, &selection ) )
+			{
+				SetSpeechTarget( selection.hSpeechTarget );
+				SpeakDispatchResponse( selection.concept.c_str(), selection.Response );
+				GetExpresser()->SetSpokeConcept( TLK_HELLO, NULL );
+				DeferAllIdleSpeech( random->RandomFloat( 5, 10 ) );
+				return;
+			}
+		}
+
+#line 548
 		if ( m_flNextIdleSpeechTime && m_flNextIdleSpeechTime < gpGlobals->curtime )
 		{
 			AISpeechSelection_t selection;
@@ -553,15 +568,15 @@ void CAI_PlayerAlly::PrescheduleThink( void )
 			{
 				SetSpeechTarget( selection.hSpeechTarget );
 				SpeakDispatchResponse( selection.concept.c_str(), selection.Response );
-				m_flNextIdleSpeechTime = gpGlobals->curtime + RandomFloat( 20,30 );
+				m_flNextIdleSpeechTime = gpGlobals->curtime + RandomFloat( 10,20 );
 			}
 			else
 			{
-				m_flNextIdleSpeechTime = gpGlobals->curtime + RandomFloat( 10,20 );
+				m_flNextIdleSpeechTime = gpGlobals->curtime + RandomFloat( 5,10 );
 			}
 		}
 	}
-#endif // HL2_EPISODIC
+
 
 #endif // HL2_DLL
 }
@@ -655,7 +670,7 @@ bool CAI_PlayerAlly::SelectIdleSpeech( AISpeechSelection_t *pSelection )
 //-----------------------------------------------------------------------------
 bool CAI_PlayerAlly::SelectAlertSpeech( AISpeechSelection_t *pSelection )
 {
-#ifdef HL2_EPISODIC
+
 	CBasePlayer *pTarget = assert_cast<CBasePlayer *>(FindSpeechTarget( AIST_PLAYERS | AIST_FACING_TARGET ));
 	if ( pTarget )
 	{
@@ -669,7 +684,7 @@ bool CAI_PlayerAlly::SelectAlertSpeech( AISpeechSelection_t *pSelection )
 			}
 		}
 	}
-#endif
+
 
 	return SelectIdleSpeech( pSelection );
 }
@@ -739,7 +754,7 @@ bool CAI_PlayerAlly::SelectQuestionAndAnswerSpeech( AISpeechSelection_t *pSelect
 //-----------------------------------------------------------------------------
 void CAI_PlayerAlly::PostSpeakDispatchResponse( AIConcept_t concept, AI_Response &response )
 {
-#ifdef HL2_EPISODIC
+
 	CAI_AllySpeechManager *pSpeechManager = GetAllySpeechManager();
 	ConceptInfo_t *pConceptInfo	= pSpeechManager->GetConceptInfo( concept );
 	if ( pConceptInfo && (pConceptInfo->flags & AICF_QUESTION) && GetSpeechTarget() )
@@ -801,7 +816,7 @@ void CAI_PlayerAlly::PostSpeakDispatchResponse( AIConcept_t concept, AI_Response
 	}
 
 	m_hPotentialSpeechTarget = NULL;
-#endif // HL2_EPISODIC
+
 }
 
 //-----------------------------------------------------------------------------

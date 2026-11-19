@@ -20,6 +20,7 @@
 #include "steam/steamclientpublic.h"
 #include "prediction.h"
 #include "igamemovement.h"
+#include "bms_ragdoll_manager.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -61,10 +62,6 @@ STANDIN CAmmoDef *GetAmmoDef()
 // weapon_parse.cpp (retail reads weapon scripts through bm_params_weapons)
 STANDIN FileWeaponInfo_t::FileWeaponInfo_t() {}
 STANDIN void FileWeaponInfo_t::Parse( KeyValues *pKeyValuesData, const char *szWeaponName ) {}
-STANDIN bool ReadWeaponDataFromFileForSlot( IFileSystem* filesystem, const char *szWeaponName, WEAPON_FILE_INFO_HANDLE *phandle, const unsigned char *pICEKey ) { return false; }
-STANDIN FileWeaponInfo_t *GetFileWeaponInfoFromHandle( WEAPON_FILE_INFO_HANDLE handle ) { return NULL; }
-STANDIN WEAPON_FILE_INFO_HANDLE GetInvalidWeaponInfoHandle( void ) { return (WEAPON_FILE_INFO_HANDLE)-1; }
-STANDIN void PrecacheFileWeaponInfoDatabase( IFileSystem *filesystem, const unsigned char *pICEKey ) {}
 STANDIN KeyValues* ReadEncryptedKVFile( IFileSystem *filesystem, const char *szFilenameWithoutExtension, const unsigned char *pICEKey, bool bForceReadEncryptedFile ) { return NULL; }
 
 // hl2/fx_antlion.cpp
@@ -76,3 +73,6 @@ STANDIN void CAntlionGibManager::RemoveGib( C_BaseEntity *pEntity ) {}
 // steamid.cpp
 STANDIN bool CSteamID::SetFromStringStrict( const char *pchSteamID, EUniverse eDefaultUniverse ) { return false; }
 STANDIN bool CSteamID::SetFromSteam2String( const char *pchSteam2ID, EUniverse eUniverse ) { return false; }
+
+// game/shared/bms/bms_ragdoll_manager.cpp (client half, bms-ccl-shared)
+STANDIN IBlackMesaRagdollManager *s_pBlackMesaRagdollManager = NULL;

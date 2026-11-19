@@ -318,8 +318,23 @@ void CProjectedDecal::InputActivate( inputdata_t &inputdata )
 
 void CProjectedDecal::ProjectDecal( CRecipientFilter& filter )
 {
-	te->ProjectDecal( filter, 0.0, 
-		&GetAbsOrigin(), &GetAbsAngles(), m_flDistance, m_nTexture );
+	Vector vecForward;
+	GetVectors( &vecForward, NULL, NULL );
+
+	trace_t tr;
+	UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecForward * m_flDistance, HasSpawnFlags( 1 ) ? MASK_SOLID_BRUSHONLY : MASK_SOLID, this, COLLISION_GROUP_NONE, &tr );
+	if ( tr.fraction != 1.0 )
+	{
+		if ( tr.hitbox )
+		{
+			te->Decal( filter, 0.0, &tr.endpos, &tr.startpos, 0, tr.hitbox, m_nTexture );
+		}
+		else
+		{
+			te->WorldDecal( filter, 0.0, &tr.endpos, m_nTexture );
+		}
+	}
+#line 323
 }
 
 void CProjectedDecal::TriggerDecal ( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )

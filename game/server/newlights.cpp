@@ -88,8 +88,9 @@ void CC_NewLight_Picker_print_Selection()
 	if ( selectedNewLight->ClassMatches( "newlight_spot" ) )
 		pszType = "New Spot Light";
 
+	const Vector &vecOrigin = selectedNewLight->GetAbsOrigin();
 	Msg( "LightEditor>> Selected Light Type - %s  \n  Name - %s \n Position - %g %g %g", pszType, STRING( selectedNewLight->GetEntityName() ),
-		selectedNewLight->GetAbsOrigin().x, selectedNewLight->GetAbsOrigin().y, selectedNewLight->GetAbsOrigin().z );
+		vecOrigin.x, vecOrigin.y, vecOrigin.z );
 }
 
 static ConCommand le_editor_selection_clear( "le_editor_selection_clear", CC_NewLight_Picker_selection_clear, "Clears Light Selection", FCVAR_CHEAT );
@@ -737,10 +738,10 @@ void CNewLightPoint::TurnOff()
 
 void CNewLightPoint::Toggle()
 {
-	if ( m_bEnabled )
-		TurnOff();
-	else
+	if ( !m_bEnabled )
 		TurnOn();
+	else
+		TurnOff();
 }
 
 void CNewLightPoint::TurnOnGodRays()
@@ -1141,10 +1142,10 @@ void CNewLightSpot::TurnOff()
 
 void CNewLightSpot::Toggle()
 {
-	if ( m_bEnabled )
-		TurnOff();
-	else
+	if ( !m_bEnabled )
 		TurnOn();
+	else
+		TurnOff();
 }
 
 void CNewLightSpot::SetUpBBoxCone()

@@ -241,6 +241,7 @@ protected:
 	void			BuildShadowDepthRenderableRenderLists();
 
 	void			DrawWorld( IMatRenderContext *pRenderContext, float waterZAdjust );
+	void			DrawDeferredLights();
 
 	// Draws all opaque/translucent renderables in leaves that were rendered
 	void			DrawOpaqueRenderables( ERenderDepthMode DepthMode );
