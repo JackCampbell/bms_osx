@@ -31,6 +31,7 @@
 #include "engine/IStaticPropMgr.h"
 #include "particle_parse.h"
 #include "globalstate.h"
+#include "bms_game_instance_data.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -617,6 +618,7 @@ void CWorld::Precache( void )
 	InstallGameRules();
 	Assert( g_pGameRules );
 	g_pGameRules->Init();
+	GetBlackMesaGameInstanceData()->Init();
 
 	CSoundEnt::InitSoundEnt();
 
@@ -654,6 +656,7 @@ void CWorld::Precache( void )
 	W_Precache ();									// get weapon precaches
 	ClientPrecache();
 	g_pGameRules->Precache();
+	GetBlackMesaGameInstanceData()->Precache();
 	// precache all temp ent stuff
 	CBaseTempEntity::PrecacheTempEnts();
 
