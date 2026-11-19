@@ -18,7 +18,8 @@ Still outstanding: that delta, `ui-animationcontroller`, `ui-enginesound`, the `
 
 After bms-headers-r2 1f8ac8d2: slots 156/157, `ui-animationcontroller` and the `DrawPrintText` bool are in.
 headers-r2 keeps `IsInCommentaryMode` out of `IVEngineClient` (no retail slot-163 caller; no UI caller
-either), so `ui-engineclient015.patch` is retired. Only `ui-enginesound` is still outstanding.
+either), so `ui-engineclient015.patch` is retired. `ui-enginesound` landed in bms-headers-r2 5b0aa186
+(merged at 1df7bf14); only `ui-language-bms` (below) is still outstanding.
 
 New: `ui-language-bms.patch` (bms-headers-r2, `common/language.cpp`/`.h`) adds Crowbar's
 `GetBMSLanguageForVGUILocalizationName( const char * )` and `IsLanguageSupportedBMS( const char * )` after
