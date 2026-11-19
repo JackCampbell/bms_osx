@@ -103,7 +103,7 @@ public:
 	int		SelectCombatScheduleEvil_Brave( void );
 	int		SelectCombatScheduleEvil_Afraid( void );
 	int		SelectCombatScheduleEvilPossessed( void );
-	bool	TestAndSelectSideStepRandomly( void );
+	int		TestAndSelectSideStepRandomly( void );
 	bool	TestSideStepDodge( Vector vecStart, Vector vecEnd );
 	CAI_Hint *FindFearNode( float flRadius );
 	CAI_Hint *FindHealNode( float flRadius );
@@ -225,8 +225,8 @@ private:
 	int						m_nAlertCallEveryone;			// 0x1364
 	float					m_fAlertCallRadius;				// 0x1368
 	float					m_flUnknown136c;
-	float					m_flUnknown1370;
-	float					m_flUnknown1374;
+	float					m_flCooldownScale;
+	float					m_flDamageScale;
 	float					m_flAnimRateScale;
 	bool					m_bUnknown137c;
 	bool					m_bHealingEnabled;
@@ -247,7 +247,7 @@ private:
 	bool					m_bCanFindFearNodes;			// 0x13a4
 	string_t				m_szFearNodeGrpName;			// 0x13a8
 	string_t				m_szHealNodeGrpName;			// 0x13ac
-	int						m_nUnknown13b0;
+	CAI_Hint				*m_pXortHint;					// 0x13b0
 	COutputEvent			m_OnKilledByPlayer;				// 0x13b4
 };
 
