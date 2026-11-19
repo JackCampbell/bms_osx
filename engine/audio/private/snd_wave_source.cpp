@@ -2706,8 +2706,8 @@ void CAudioSourceCache::BuildCache( char const *pszSearchPath )
 	CUtlVector< CUtlString > vecFilenames;
 	AddFilesToList( vecFilenames, "sound", "soundcache_kludge", "wav" );
 
-	Msg( "Finding .mp3 files...\n");
-	AddFilesToList( vecFilenames, "sound", "soundcache_kludge", "mp3" );
+	Msg( "Finding .ogg files...\n");
+	AddFilesToList( vecFilenames, "sound", "soundcache_kludge", "ogg" );
 
 	Msg( "Found %d audio files.\n", vecFilenames.Count() );
 
@@ -2768,7 +2768,7 @@ void CAudioSourceCache::BuildCache( char const *pszSearchPath )
 		CAudioSourceCachedInfo::s_CurrentType = CAudioSource::AUDIO_SOURCE_WAV;
 		char szExt[ 10 ] = { 0 };
 		V_ExtractFileExtension( pszFilename, szExt, sizeof( szExt ) );
-		if ( V_stricmp( szExt, "mp3" ) == 0 )
+		if ( V_stricmp( szExt, "ogg" ) == 0 )
 		{
 			CAudioSourceCachedInfo::s_CurrentType = CAudioSource::AUDIO_SOURCE_MP3;
 		}

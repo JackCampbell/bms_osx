@@ -433,7 +433,7 @@ private:
 						if ( checkandcleanname )
 						{
 							if ( Q_stristr( com_token, ".wav" ) ||
-								 Q_stristr( com_token, ".mp3" ) )
+								 Q_stristr( com_token, ".ogg" ) )
 							{
 								// skip past the game/mod directory		   "hl2/sound/player/footstep.wav"
 								Q_FixSlashes(com_token);				// "hl2\sound\player\footstep.wav"

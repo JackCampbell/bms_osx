@@ -457,9 +457,9 @@ ConVar snd_visualize ("snd_visualize", "0", FCVAR_CHEAT, "Show sounds location i
 ConVar snd_pitchquality( "snd_pitchquality", "1", FCVAR_ARCHIVE );		// 1) use high quality pitch shifters
 
 // master volume
-static ConVar volume( "volume", "1.0", FCVAR_ARCHIVE | FCVAR_ARCHIVE_XBOX, "Sound volume", true, 0.0f, true, 1.0f );
+static ConVar volume( "volume", "1.0", FCVAR_ARCHIVE | FCVAR_ARCHIVE_XBOX, "Master sound volume", true, 0.0f, true, 1.0f );
 // user configurable music volume
-ConVar snd_musicvolume( "snd_musicvolume", "1.0", FCVAR_ARCHIVE | FCVAR_ARCHIVE_XBOX, "Music volume", true, 0.0f, true, 1.0f );	
+ConVar snd_musicvolume( "snd_musicvolume", "0.9", FCVAR_ARCHIVE | FCVAR_ARCHIVE_XBOX, "Music volume", true, 0.0f, true, 1.0f );	
 
 ConVar snd_mixahead( "snd_mixahead", "0.1", FCVAR_ARCHIVE );
 ConVar snd_mix_async( "snd_mix_async", "0" );
@@ -668,7 +668,7 @@ void VAudioInit()
 			g_pFileSystem->GetLocalCopy( "mss32.dll" );
 		}
 
-		g_pVAudioModule = FileSystem_LoadModule( "vaudio_miles" );
+		g_pVAudioModule = FileSystem_LoadModule( "vaudio_vorbis" );
 		if ( g_pVAudioModule )
 		{
 			CreateInterfaceFn vaudioFactory = Sys_GetFactory( g_pVAudioModule );
@@ -839,7 +839,7 @@ CSfxTable *S_FindName( const char *szName, int *pfInCache )
 	{
 		Q_strncpy( szBuff, pName, sizeof( szBuff ) );
 		int len = Q_strlen( szBuff )-4;
-		if ( len > 0 && !Q_strnicmp( szBuff+len, ".mp3", 4 ) )
+		if ( len > 0 && !Q_strnicmp( szBuff+len, ".ogg", 4 ) )
 		{
 			// convert unsupported .mp3 to .wav
 			Q_strcpy( szBuff+len, ".wav" );
@@ -1090,7 +1090,7 @@ void S_InternalReloadSound( CSfxTable *sfx )
 
 	char pExt[10];
 	Q_ExtractFileExtension( sfx->getname(), pExt, sizeof(pExt) );
-	int nSource = !Q_stricmp( pExt, "mp3" ) ? CAudioSource::AUDIO_SOURCE_MP3 : CAudioSource::AUDIO_SOURCE_WAV;
+	int nSource = !Q_stricmp( pExt, "ogg" ) ? CAudioSource::AUDIO_SOURCE_MP3 : CAudioSource::AUDIO_SOURCE_WAV;
 //	audiosourcecache->RebuildCacheEntry( nSource, sfx->IsPrecachedSound(), sfx );
 	audiosourcecache->GetInfo( nSource, sfx->IsPrecachedSound(), sfx ); // Do a size/date check and rebuild the cache entry if necessary.
 }

@@ -11,6 +11,13 @@ requests committed here: `headers-enginesound-engine.patch` (616c5284), `headers
 (9ee082b2), `headers-networkvar-engine.patch` (0f008080, together with the rest of CS:GO's local-transfer change
 tracking). The patch files below stay for reference only.
 
+**Session 9 (open; `overlay.sh` applies both).** Found by bms-symbols-r3's literal check (`fnmatch_named.py --check-literals`):
+
+| Patch | Owner | Change | Evidence |
+|---|---|---|---|
+| `engine-bspfile-disp-lightmap-dim.patch` | bms-headers-r2 | `MAX_DISP_LIGHTMAP_DIM_WITHOUT_BORDER` 125 -> 253, `_INCLUDING_BORDER` 128 -> 256 (so `MAX_LIGHTMAP_DIM_*` too) | Retail `CCoreDispSurface::CalcLuxelCoords` (engine_srv 0x41600) clamps against 253.0f; retail engine.so `R_AddDynamicLights` (0x3bf160) steps between `blocklights` bump planes by 0x100000 = 256 x 256 x `sizeof( Vector4D )`. Measured: engine_srv +1 (`CalcLuxelCoords`), engine.so +2 (`CalcLuxelCoords`, `ProcessLightmapSampleBumped`), no losses in `builddisp`, `modelloader`, `disp`, `gl_lightmap`. Tools (vbsp/vrad) that cut displacement lightmaps use the same constant |
+| `engine-budgetpanel-height.patch` | bms-headers-r2 | `budget_panel_height` default "384" -> "768" (`common/vgui/vgui_budgetpanelshared.cpp`) | Retail engine.so ConVar dump (`datatables/json/engine.json`) and the static initializer's literal; engine.so +1 (`_GLOBAL__sub_I_vgui_budgetpanelshared.cpp`) |
+
 **Session 8 (open; land both together, not in `overlay.sh` because the engine code is the same either way):**
 
 | Patch | Owner | Change | Evidence |

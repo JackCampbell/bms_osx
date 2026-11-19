@@ -1520,7 +1520,7 @@ void CClientState::CheckUpdatingSteamResources()
 						if ( !allowSoundDownloads )
 						{
 							Q_ExtractFileExtension( fname, extension, sizeof( extension ) );
-							if ( !Q_strcasecmp( extension, "wav" ) || !Q_strcasecmp( extension, "mp3" ) )
+							if ( !Q_strcasecmp( extension, "wav" ) || !Q_strcasecmp( extension, "ogg" ) )
 							{
 								continue;
 							}

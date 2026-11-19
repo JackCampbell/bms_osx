@@ -85,7 +85,7 @@ static CTextureReference g_PowerOfTwoFBTexture;
 static CTextureReference g_WaterReflectionTexture;
 static CTextureReference g_WaterRefractionTexture;
 static CTextureReference g_CameraTexture;
-static CTextureReference g_CameraTexture2;
+static CTextureReference m_CameraTexturePointEntity;
 static CTextureReference g_BuildCubemaps16BitTexture;
 static CTextureReference g_QuarterSizedFBTexture0;
 static CTextureReference g_QuarterSizedFBTexture1;
@@ -97,8 +97,8 @@ static CTextureReference g_EighthSizedFBTexture0;
 static CTextureReference g_EighthSizedFBTexture1;
 static CTextureReference g_SixteenthSizedFBTexture0;
 static CTextureReference g_SixteenthSizedFBTexture1;
-static CTextureReference g_ThirtySecondSizedFBTexture0;
-static CTextureReference g_ThirtySecondSizedFBTexture1;
+static CTextureReference g_32SizedFBTexture0;
+static CTextureReference g_32SizedFBTexture1;
 static CTextureReference g_TeenyFBTexture0;
 static CTextureReference g_TeenyFBTexture1;
 static CTextureReference g_TeenyFBTexture2;
@@ -1238,14 +1238,14 @@ void InitWellKnownRenderTargets( void )
 		g_QuarterSizedFBTexture2.Init( CreateSmallFBTexture( "_rt_SmallFB%d", 2, RT_SIZE_QUARTER_FRAME_BUFFER ) );
 		g_EighthSizedFBTexture0.Init( CreateSmallFBTexture( "_rt_Small8FB%d", 0, RT_SIZE_EIGHTH_FRAME_BUFFER ) );
 		g_SixteenthSizedFBTexture0.Init( CreateSmallFBTexture( "_rt_Small16FB%d", 0, RT_SIZE_SIXTEENTH_FRAME_BUFFER ) );
-		g_ThirtySecondSizedFBTexture0.Init( CreateSmallFBTexture( "_rt_Small32FB%d", 0, RT_SIZE_THIRTYSECOND_FRAME_BUFFER ) );
+		g_32SizedFBTexture0.Init( CreateSmallFBTexture( "_rt_Small32FB%d", 0, RT_SIZE_THIRTYSECOND_FRAME_BUFFER ) );
 
 		g_QuarterSizedFBTexture1.Init( CreateQuarterSizedFBTexture( 1, 0 ) );
 		g_HalfSizedFBTexture1.Init( CreateSmallFBTexture( "_rt_Small2FB%d", 1, RT_SIZE_HALF_FRAME_BUFFER ) );
 		g_QuarterSizedFBTexture3.Init( CreateSmallFBTexture( "_rt_SmallFB%d", 3, RT_SIZE_QUARTER_FRAME_BUFFER ) );
 		g_EighthSizedFBTexture1.Init( CreateSmallFBTexture( "_rt_Small8FB%d", 1, RT_SIZE_EIGHTH_FRAME_BUFFER ) );
 		g_SixteenthSizedFBTexture1.Init( CreateSmallFBTexture( "_rt_Small16FB%d", 1, RT_SIZE_SIXTEENTH_FRAME_BUFFER ) );
-		g_ThirtySecondSizedFBTexture1.Init( CreateSmallFBTexture( "_rt_Small32FB%d", 1, RT_SIZE_THIRTYSECOND_FRAME_BUFFER ) );
+		g_32SizedFBTexture1.Init( CreateSmallFBTexture( "_rt_Small32FB%d", 1, RT_SIZE_THIRTYSECOND_FRAME_BUFFER ) );
 	}
 
 	if ( IsPC() )
@@ -1279,7 +1279,7 @@ void InitWellKnownRenderTargets( void )
 		g_WaterReflectionTexture.Init( CreateWaterReflectionTexture() );
 		g_WaterRefractionTexture.Init( CreateWaterRefractionTexture() );
 		g_CameraTexture.Init( CreateCameraTexture() );
-		g_CameraTexture2.Init( CreateCameraTexture() );
+		m_CameraTexturePointEntity.Init( CreateCameraTexture() );
 	}
 
 	// End block in which all render targets should be allocated (kicking off an Alt-Tab type behavior)
@@ -1353,7 +1353,7 @@ void ShutdownWellKnownRenderTargets( void )
 		g_WaterReflectionTexture.Shutdown();
 		g_WaterRefractionTexture.Shutdown();
 		g_CameraTexture.Shutdown();
-		g_CameraTexture2.Shutdown();
+		m_CameraTexturePointEntity.Shutdown();
 	}
 #endif
 }

@@ -90,7 +90,7 @@ ConVar save_async( "save_async", "1" );
 ConVar save_disable( "save_disable", "0" );
 ConVar save_noxsave( "save_noxsave", "0" );
 
-ConVar save_screenshot( "save_screenshot", "1", 0, "0 = none, 1 = non-autosave, 2 = always" );
+ConVar save_screenshot( "save_screenshot", "2", 0, "0 = none, 1 = non-autosave, 2 = always" );
 
 ConVar save_spew( "save_spew", "0" );
 

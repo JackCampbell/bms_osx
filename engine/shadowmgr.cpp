@@ -108,19 +108,19 @@ struct ShadowClipState_t
 // ConVars (must be defined before CShadowMgr is instanced!)
 //-----------------------------------------------------------------------------
 ConVar r_shadows("r_shadows", "1");
-ConVar r_shadows_gamecontrol("r_shadows_gamecontrol", "-1", FCVAR_CHEAT );	// Shadow override controlled by game entities (shadow_controller)
+ConVar r_shadows_gamecontrol("r_shadows_gamecontrol", "0", FCVAR_CHEAT );	// Shadow override controlled by game entities (shadow_controller)
 static ConVar r_shadowwireframe("r_shadowwireframe", "0", FCVAR_CHEAT );
 static ConVar r_shadowids("r_shadowids", "0", FCVAR_CHEAT );
 static ConVar r_flashlightdrawsweptbbox( "r_flashlightdrawsweptbbox", "0" );
 static ConVar r_flashlightdrawfrustumbbox( "r_flashlightdrawfrustumbbox", "0" );
 static ConVar r_flashlightnodraw( "r_flashlightnodraw", "0" );
 
-static ConVar r_flashlightupdatedepth( "r_flashlightupdatedepth", "1" );
+static ConVar r_flashlightupdatedepth( "r_flashlightupdatedepth", "0" );
 static ConVar r_flashlightdrawdepth( "r_flashlightdrawdepth", "0" );
-static ConVar r_flashlightrenderworld(  "r_flashlightrenderworld", "1" );
-static ConVar r_flashlightrendermodels(  "r_flashlightrendermodels", "1" );
-static ConVar r_flashlightrender( "r_flashlightrender", "1" );
-static ConVar r_flashlightculldepth( "r_flashlightculldepth", "1" );
+static ConVar r_flashlightrenderworld(  "r_flashlightrenderworld", "0" );
+static ConVar r_flashlightrendermodels(  "r_flashlightrendermodels", "0" );
+static ConVar r_flashlightrender( "r_flashlightrender", "0" );
+static ConVar r_flashlightculldepth( "r_flashlightculldepth", "0" );
 ConVar r_flashlight_version2( "r_flashlight_version2", "0", FCVAR_CHEAT | FCVAR_DEVELOPMENTONLY );
 
 

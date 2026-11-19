@@ -453,7 +453,7 @@ bool CL_CheckCRCs( const char *pszMap )
 		if ( nSize != -1 )
 		{
 			COM_ExplainDisconnection( true, "Couldn't CRC map %s, disconnecting\n", pszMap);
-			Host_Error( "Bad map" );
+			Host_Error( "Bad Map" );
 		}
 		else
 		{
@@ -478,7 +478,7 @@ bool CL_CheckCRCs( const char *pszMap )
 			Warning( "Disconnect: BSP CRC failed!\n" );
 		}
 		COM_ExplainDisconnection( true, "Your map [%s] differs from the server's.\n", pszMap );
-		Host_Error( "Client's map differs from the server's" );
+		Host_Error( "Client's map differs from server's" );
 		return false;
 	}
 
