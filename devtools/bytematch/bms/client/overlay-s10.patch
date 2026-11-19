@@ -76,42 +76,26 @@ index dfdd7736d..2d7a31821 100644
  
  	// Light accumulation pass of a gbuffer view (CDepthViewNew::Draw); the last two arguments are unused
  	void	RenderLightBuffer( CViewSetup &view, bool bMainView, int nPass, int nUnused, bool *pUnused );
-diff --git a/game/shared/collisionproperty.cpp b/game/shared/collisionproperty.cpp
-index 0c94ffef7..d067f36a6 100644
---- a/game/shared/collisionproperty.cpp
-+++ b/game/shared/collisionproperty.cpp
-@@ -1122,11 +1122,8 @@ void CCollisionProperty::ComputeOBBBounds( Vector *pVecWorldMins, Vector *pVecWo
- //-----------------------------------------------------------------------------
- void CCollisionProperty::ComputeRotationExpandedSequenceBounds( Vector *pVecWorldMins, Vector *pVecWorldMaxs )
- {
--#ifdef CLIENT_DLL
--	ComputeOBBBounds( pVecWorldMins, pVecWorldMaxs );
--#else
- 	CBaseAnimating *pAnim = GetOuter()->GetBaseAnimating();
--	if ( !pAnim )
-+	if ( !pAnim || !pAnim->GetModelPtr() )
- 	{
- 		ComputeOBBBounds( pVecWorldMins, pVecWorldMaxs );
- 		return;
-@@ -1135,8 +1132,8 @@ void CCollisionProperty::ComputeRotationExpandedSequenceBounds( Vector *pVecWorl
- 	Vector mins, maxs;
- 	pAnim->ExtractBbox( pAnim->GetSequence(), mins, maxs );
- 
--	float flRadius = MAX( MAX( fabs( mins.x ), fabs( maxs.x ) ),
--					      MAX( fabs( mins.y ), fabs( maxs.y ) ) );
-+	float flRadius = MAX( MAX( FloatMakePositive( mins.x ), FloatMakePositive( maxs.x ) ),
-+					      MAX( FloatMakePositive( mins.y ), FloatMakePositive( maxs.y ) ) );
- 	mins.x = mins.y = -flRadius;
- 	maxs.x = maxs.y = flRadius;
- 
-@@ -1155,7 +1152,6 @@ void CCollisionProperty::ComputeRotationExpandedSequenceBounds( Vector *pVecWorl
- 
- 	VectorAdd( mins, GetCollisionOrigin(), *pVecWorldMins );
- 	VectorAdd( maxs, GetCollisionOrigin(), *pVecWorldMaxs );
--#endif
+diff --git a/game/shared/baseplayer_shared.cpp b/game/shared/baseplayer_shared.cpp
+index 67cbdf012..e560f1fb7 100644
+--- a/game/shared/baseplayer_shared.cpp
++++ b/game/shared/baseplayer_shared.cpp
+@@ -2084,13 +2084,13 @@ void CBasePlayer::UpdateUnderwaterState( void )
+ 	}
  }
  
- #line 1103
+-#ifndef CLIENT_DLL
++
+ void CBasePlayer::GetAimAngles( QAngle &angles )
+ {
+ 	angles = EyeAngles();
+ 	angles += m_Local.m_vecPunchAngle;
+ }
+-#endif
++
+ #line 2089
+ 
+ //-----------------------------------------------------------------------------
 diff --git a/vgui2/matsys_controls/potterywheelpanel.cpp b/vgui2/matsys_controls/potterywheelpanel.cpp
 index 60b3e1007..c96452b99 100644
 --- a/vgui2/matsys_controls/potterywheelpanel.cpp

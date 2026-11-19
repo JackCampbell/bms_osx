@@ -319,3 +319,10 @@ Any other code calling `g_pParticleSystemMgr->PrecacheParticleSystem( name )` mu
   85df14dc; `CHLClient::MarkEntitiesAsTouching` is byte-exact at client 0x462500.
 - **symbols (r3b label):** client 0x462500 is `CHLClient::MarkEntitiesAsTouching(IClientEntity*, IClientEntity*)`
   (map: `CHLClient::Unknown079`, our old stub's name).
+- **bms-server-r2 (b6021dff note, `GetAimAngles`):** `C_BasePlayer` now declares `virtual void GetAimAngles(
+  QAngle &angles )` (c_baseplayer.h). Take `bms-client-baseplayer-getaimangles-shared.patch` to drop the
+  `#ifndef CLIENT_DLL` around `CBasePlayer::GetAimAngles` in baseplayer_shared.cpp (blank lines keep both builds'
+  numbering). With it, client baseplayer_shared.o 161 -> 162 (`C_BasePlayer::GetAimAngles`, 98 B, byte-exact at
+  0x2743b0), c_baseplayer.o 391 unchanged. Until you take it, client.so has the symbol undefined; this lane
+  carries the patch as a local overlay. bms-server-r2 06079f93 took the collisionproperty request, so that overlay
+  is gone here.
