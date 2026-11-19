@@ -1421,7 +1421,7 @@ static void DispInfo_DrawDebugInformation( SurfaceHandle_t *pList, int listCount
 //-----------------------------------------------------------------------------
 // Renders all displacements in sorted order 
 //-----------------------------------------------------------------------------
-void DispInfo_RenderList( int nSortGroup, SurfaceHandle_t *pList, int listCount, bool bOrtho, unsigned long flags, ERenderDepthMode DepthMode )
+void DispInfo_RenderList( IMatRenderContext *pRenderContext, int nSortGroup, SurfaceHandle_t *pList, int listCount, bool bOrtho, unsigned long flags, ERenderDepthMode DepthMode )
 {
 #ifndef SWDS
 	if( !r_DrawDisp.GetInt() || !listCount )
@@ -1459,7 +1459,7 @@ void DispInfo_RenderList( int nSortGroup, SurfaceHandle_t *pList, int listCount,
 	g_pShadowMgr->RenderFlashlights( bFlashlightMask );
 
 	// Draw overlays
-	CMatRenderContextPtr pRenderContext( materials );
+
 	OverlayMgr()->RenderOverlays( pRenderContext, nSortGroup );
 
 	// Draw flashlight overlays	

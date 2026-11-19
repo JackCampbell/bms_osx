@@ -1727,11 +1727,11 @@ void AddProjectedTextureDecalsToList( CWorldRenderList *pRenderList, int nSortGr
 //-----------------------------------------------------------------------------
 // Draws all of the opaque non-displacement surfaces queued up previously
 //-----------------------------------------------------------------------------
-void Shader_DrawChains( const CWorldRenderList *pRenderList, int nSortGroup, bool bShadowDepth )
+void Shader_DrawChains( IMatRenderContext *pRenderContext, const CWorldRenderList *pRenderList, int nSortGroup, ERenderDepthMode DepthMode )
 {
-	tmZoneFiltered( TELEMETRY_LEVEL0, 50, TMZF_NONE, "%s", __FUNCTION__ );
+	VPROF( __FUNCTION__ );
 
-	CMatRenderContextPtr pRenderContext(materials);
+
 	Assert( !g_EngineRenderer->InLightmapUpdate() );
 	VPROF("Shader_DrawChains");
 	// Draw chains...
@@ -1743,13 +1743,13 @@ void Shader_DrawChains( const CWorldRenderList *pRenderList, int nSortGroup, boo
 	{
 		if ( g_VBAllocTracker )
 			g_VBAllocTracker->TrackMeshAllocations( "Shader_DrawChainsStatic" );
-		Shader_DrawChainsStatic( pRenderContext, pRenderList->m_SortList, nSortGroup, bShadowDepth ? DEPTH_MODE_SHADOW : DEPTH_MODE_NORMAL );
+		Shader_DrawChainsStatic( pRenderContext, pRenderList->m_SortList, nSortGroup, DepthMode );
 	}
 	else
 	{
 		if ( g_VBAllocTracker )
 			g_VBAllocTracker->TrackMeshAllocations( "Shader_DrawChainsDynamic" );
-		Shader_DrawChainsDynamic( pRenderContext, pRenderList->m_SortList, nSortGroup, bShadowDepth ? DEPTH_MODE_SHADOW : DEPTH_MODE_NORMAL );
+		Shader_DrawChainsDynamic( pRenderContext, pRenderList->m_SortList, nSortGroup, DepthMode );
 	}
 	if ( g_VBAllocTracker )
 		g_VBAllocTracker->TrackMeshAllocations( NULL );
@@ -1767,7 +1767,7 @@ void Shader_DrawChains( const CWorldRenderList *pRenderList, int nSortGroup, boo
 	}
 #endif
 
-	if ( bShadowDepth )	// Skip debug stuff in shadow depth map
+	if ( DepthMode != DEPTH_MODE_NORMAL )	// Skip debug stuff in shadow depth map
 		return;
 
 #ifdef USE_CONVARS
@@ -1790,7 +1790,7 @@ void Shader_DrawChains( const CWorldRenderList *pRenderList, int nSortGroup, boo
 //-----------------------------------------------------------------------------
 // Draws all of the opaque displacement surfaces queued up previously
 //-----------------------------------------------------------------------------
-void Shader_DrawDispChain( int nSortGroup, const CMSurfaceSortList &list, unsigned long flags, ERenderDepthMode DepthMode )
+void Shader_DrawDispChain( IMatRenderContext *pRenderContext, int nSortGroup, const CMSurfaceSortList &list, unsigned long flags, ERenderDepthMode DepthMode )
 {
 	VPROF_BUDGET( "Shader_DrawDispChain", VPROF_BUDGETGROUP_DISPLACEMENT_RENDERING );
 	tmZoneFiltered( TELEMETRY_LEVEL0, 50, TMZF_NONE, "%s", __FUNCTION__ );
@@ -1820,7 +1820,7 @@ void Shader_DrawDispChain( int nSortGroup, const CMSurfaceSortList &list, unsign
 		Assert(i==count);
 
 		// draw displacments, batch decals
-		DispInfo_RenderList( nSortGroup, pList, count, g_EngineRenderer->ViewGetCurrent().m_bOrtho, flags, DepthMode );
+		DispInfo_RenderList( pRenderContext, nSortGroup, pList, count, g_EngineRenderer->ViewGetCurrent().m_bOrtho, flags, DepthMode );
 		stackfree(pList);
 	}
 }
@@ -2068,9 +2068,9 @@ static ConVar r_flashlightrendermodels(  "r_flashlightrendermodels", "1" );
 //-----------------------------------------------------------------------------
 // Performs the shadow depth texture fill
 //-----------------------------------------------------------------------------
-static void Shader_WorldShadowDepthFill( CWorldRenderList *pRenderList, unsigned long flags )
+static void Shader_WorldShadowDepthFill( IMatRenderContext *pRenderContext, CWorldRenderList *pRenderList, unsigned long flags )
 {
-	tmZoneFiltered( TELEMETRY_LEVEL0, 50, TMZF_NONE, "%s", __FUNCTION__ );
+	VPROF( __FUNCTION__ );
 
 	// First, count the number of vertices + indices
 	int nVertexCount = 0;
@@ -2113,12 +2113,12 @@ static void Shader_WorldShadowDepthFill( CWorldRenderList *pRenderList, unsigned
 		MSL_FOREACH_GROUP_END()
 
 		// Draws opaque displacement surfaces along with shadows, overlays, flashlights, etc.
-		Shader_DrawDispChain( nSortGroup, pRenderList->m_DispSortList, flags, DepthMode );
+		if ( ( flags & DRAWWORLDLISTS_DRAW_SKIP_DISPLACEMENTS ) == 0 ) Shader_DrawDispChain( pRenderContext, nSortGroup, pRenderList->m_DispSortList, flags, DepthMode );
 	}
 	if ( nVertexCount == 0 )
 		return;
  
-	CMatRenderContextPtr pRenderContext( materials );
+
 
 	if ( DepthMode == DEPTH_MODE_SHADOW )
 	{
@@ -2214,7 +2214,7 @@ static void Shader_WorldShadowDepthFill( CWorldRenderList *pRenderList, unsigned
 //-----------------------------------------------------------------------------
 static void Shader_WorldGBufferFill( IMatRenderContext *pRenderContext, CWorldRenderList *pRenderList, unsigned long flags )
 {
-	VPROF( "Shader_WorldGBufferFill" );
+	VPROF( __FUNCTION__ );
 
 	// First, count the number of vertices + indices
 	int nVertexCount = 0;
@@ -2253,7 +2253,7 @@ static void Shader_WorldGBufferFill( IMatRenderContext *pRenderContext, CWorldRe
 
 		if ( ( flags & DRAWWORLDLISTS_DRAW_SKIP_DISPLACEMENTS ) == 0 )
 		{
-			Shader_DrawDispChain( nSortGroup, pRenderList->m_DispSortList, flags, DEPTH_MODE_GBUFFER_FAST );
+			Shader_DrawDispChain( pRenderContext, nSortGroup, pRenderList->m_DispSortList, flags, DEPTH_MODE_GBUFFER_FAST );
 		}
 	}
 	if ( nVertexCount == 0 )
@@ -2441,9 +2441,9 @@ static void Shader_WorldGBufferFill( IMatRenderContext *pRenderContext, CWorldRe
 //-----------------------------------------------------------------------------
 // Performs the z-fill
 //-----------------------------------------------------------------------------
-static void Shader_WorldZFill( CWorldRenderList *pRenderList, unsigned long flags )
+static void Shader_WorldZFill( IMatRenderContext *pRenderContext, CWorldRenderList *pRenderList, unsigned long flags )
 {
-	tmZoneFiltered( TELEMETRY_LEVEL0, 50, TMZF_NONE, "%s", __FUNCTION__ );
+	VPROF( __FUNCTION__ );
 
 	// First, count the number of vertices + indices
 	int nVertexCount = 0;
@@ -2481,7 +2481,7 @@ static void Shader_WorldZFill( CWorldRenderList *pRenderList, unsigned long flag
 		// worth it on the PC (I think!)
 		if ( bFastZRejectDisplacements )
 		{
-			Shader_DrawDispChain( nSortGroup, pRenderList->m_DispSortList, flags, true );
+			Shader_DrawDispChain( pRenderContext, nSortGroup, pRenderList->m_DispSortList, flags, true );
 		}
 #endif
 	}
@@ -2489,7 +2489,7 @@ static void Shader_WorldZFill( CWorldRenderList *pRenderList, unsigned long flag
 	if ( nVertexCount == 0 )
 		return;
 
-	CMatRenderContextPtr pRenderContext( materials );
+
 
 	pRenderContext->Bind( g_pMaterialWriteZ );
 	IMesh *pMesh = pRenderContext->GetDynamicMesh( false );
@@ -2570,7 +2570,7 @@ static void Shader_WorldEnd( IMatRenderContext *pRenderContext, CWorldRenderList
 
 	if ( flags & ( DRAWWORLDLISTS_DRAW_SHADOWDEPTH | DRAWWORLDLISTS_DRAW_SSAO ) )
 	{
-		Shader_WorldShadowDepthFill( pRenderList, flags );
+		Shader_WorldShadowDepthFill( pRenderContext, pRenderList, flags );
 		return;
 	}
 	if ( flags & ( DRAWWORLDLISTS_DRAW_GBUFFER_FAST | DRAWWORLDLISTS_DRAW_GBUFFER_FAST2 | DRAWWORLDLISTS_DRAW_GBUFFER_FAST3 ) )
@@ -2601,10 +2601,11 @@ static void Shader_WorldEnd( IMatRenderContext *pRenderContext, CWorldRenderList
 	}
 
 	// Perform the fast z-fill pass
+	bool bGBuffer = ( flags & DRAWWORLDLISTS_DRAW_GBUFFER ) != 0;
 	bool bFastZReject = (r_fastzreject.GetInt() != 0);
-	if ( bFastZReject )
+	if ( bFastZReject && !bGBuffer )
 	{
-		Shader_WorldZFill( pRenderList, flags );
+		Shader_WorldZFill( pRenderContext, pRenderList, flags );
 	}
 	
 	// Gotta draw each sort group
@@ -2631,47 +2632,50 @@ static void Shader_WorldEnd( IMatRenderContext *pRenderContext, CWorldRenderList
 		}
 
 		// Draws opaque displacement surfaces along with shadows, overlays, flashlights, etc.
-		Shader_DrawDispChain( nSortGroup, pRenderList->m_DispSortList, flags, DEPTH_MODE_NORMAL );
+		Shader_DrawDispChain( pRenderContext, nSortGroup, pRenderList->m_DispSortList, flags, bGBuffer ? DEPTH_MODE_GBUFFER : DEPTH_MODE_NORMAL );
 
 		// Draws opaque non-displacement surfaces
 		// This also add shadows to pRenderList->m_ShadowHandles.
-		Shader_DrawChains( pRenderList, nSortGroup, false );
-		AddProjectedTextureDecalsToList( pRenderList, nSortGroup );
-
-		// Adds shadows to render lists
-		for ( int j = pRenderList->m_ShadowHandles[nSortGroup].Count()-1; j >= 0; --j )
+		Shader_DrawChains( pRenderContext, pRenderList, nSortGroup, bGBuffer ? DEPTH_MODE_GBUFFER : DEPTH_MODE_NORMAL );
+		if ( !bGBuffer )
 		{
-			g_pShadowMgr->AddShadowsOnSurfaceToRenderList( pRenderList->m_ShadowHandles[nSortGroup].Element(j) );
+			AddProjectedTextureDecalsToList( pRenderList, nSortGroup );
+
+			// Adds shadows to render lists
+			for ( int j = pRenderList->m_ShadowHandles[nSortGroup].Count()-1; j >= 0; --j )
+			{
+				g_pShadowMgr->AddShadowsOnSurfaceToRenderList( pRenderList->m_ShadowHandles[nSortGroup].Element(j) );
+			}
+			pRenderList->m_ShadowHandles[nSortGroup].RemoveAll();
+
+			// Don't stencil or scissor the flashlight if we're rendering to an offscreen view
+			bool bFlashlightMask = !( (flags & DRAWWORLDLISTS_DRAW_REFRACTION ) || (flags & DRAWWORLDLISTS_DRAW_REFLECTION ));
+
+			// Set masking stencil bits for flashlights
+			g_pShadowMgr->SetFlashlightStencilMasks( bFlashlightMask );
+
+			// Draw shadows and flashlights on world surfaces
+			g_pShadowMgr->RenderFlashlights( bFlashlightMask );
+
+			// Render the fragments from the surfaces + displacements.
+			// FIXME: Actually, this call is irrelevant (for displacements) because it's done from
+			// within DrawDispChain currently, but that should change.
+			// We need to split out the disp decal rendering from DrawDispChain
+			// and do it after overlays are rendered....
+			OverlayMgr()->RenderOverlays( pRenderContext, nSortGroup );
+			g_pShadowMgr->DrawFlashlightOverlays( nSortGroup, bFlashlightMask );
+			OverlayMgr()->ClearRenderLists( nSortGroup );
+
+			// Draws decals lying on opaque non-displacement surfaces
+			DecalSurfaceDraw( pRenderContext, nSortGroup );
+
+			// Draw the flashlight lighting for the decals.
+			g_pShadowMgr->DrawFlashlightDecals( nSortGroup, bFlashlightMask );
+
+			// Draw RTT shadows
+			g_pShadowMgr->RenderShadows( );
+			g_pShadowMgr->ClearShadowRenderList();
 		}
-		pRenderList->m_ShadowHandles[nSortGroup].RemoveAll();
-
-		// Don't stencil or scissor the flashlight if we're rendering to an offscreen view
-		bool bFlashlightMask = !( (flags & DRAWWORLDLISTS_DRAW_REFRACTION ) || (flags & DRAWWORLDLISTS_DRAW_REFLECTION ));
-
-		// Set masking stencil bits for flashlights
-		g_pShadowMgr->SetFlashlightStencilMasks( bFlashlightMask );
-
-		// Draw shadows and flashlights on world surfaces
-		g_pShadowMgr->RenderFlashlights( bFlashlightMask );
-
-		// Render the fragments from the surfaces + displacements.
-		// FIXME: Actually, this call is irrelevant (for displacements) because it's done from
-		// within DrawDispChain currently, but that should change.
-		// We need to split out the disp decal rendering from DrawDispChain
-		// and do it after overlays are rendered....
-		OverlayMgr()->RenderOverlays( pRenderContext, nSortGroup );
-		g_pShadowMgr->DrawFlashlightOverlays( nSortGroup, bFlashlightMask );
-		OverlayMgr()->ClearRenderLists( nSortGroup );
-
-		// Draws decals lying on opaque non-displacement surfaces
-		DecalSurfaceDraw( pRenderContext, nSortGroup );
-
-		// Draw the flashlight lighting for the decals.
-		g_pShadowMgr->DrawFlashlightDecals( nSortGroup, bFlashlightMask );
-
-		// Draw RTT shadows
-		g_pShadowMgr->RenderShadows( );
-		g_pShadowMgr->ClearShadowRenderList();
 
 		if ( nSortGroup == MAT_SORT_GROUP_WATERSURFACE && waterZAdjust != 0.0f )
 		{
@@ -2680,6 +2684,7 @@ static void Shader_WorldEnd( IMatRenderContext *pRenderContext, CWorldRenderList
 		}
 	}
 }
+#line 2449
 
 
 //-----------------------------------------------------------------------------
@@ -2823,7 +2828,7 @@ void Shader_DrawTranslucentSurfaces( IMatRenderContext *pRenderContext, IWorldRe
 		}
 		MSL_FOREACH_SURFACE_IN_GROUP_END()
 
-		DispInfo_RenderList( i, surfaceList.Base(), surfaceList.Count(), g_EngineRenderer->ViewGetCurrent().m_bOrtho, flags, DEPTH_MODE_NORMAL );
+		DispInfo_RenderList( pRenderContext, i, surfaceList.Base(), surfaceList.Count(), g_EngineRenderer->ViewGetCurrent().m_bOrtho, flags, DEPTH_MODE_NORMAL );
 	}
 }
 
