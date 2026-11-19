@@ -168,27 +168,34 @@ public:
 		MessageEnd();
 #else
 		HandleEffect( 2 );
-		HandleEffect( bChargedShot ? 4 : 3 );
+		if ( bChargedShot )
+			HandleEffect( 4 );
+		else
+			HandleEffect( 3 );
 #endif
 	}
 
 	void	Discharge( CBlackMesaPlayer *pPlayer )
 	{
-#ifndef CLIENT_DLL
 		if ( pPlayer->GetWaterLevel() == WL_Eyes )
 		{
 			SendWeaponAnim( ACT_VM_IDLE );
+#ifndef CLIENT_DLL
 			RadiusDamage( CTakeDamageInfo( this, pPlayer, sk_weapon_tau_overcharge_damage.GetFloat(), DMG_SHOCK | DMG_CRUSH ), GetAbsOrigin(), sk_weapon_tau_overcharge_radius.GetFloat(), CLASS_NONE, NULL );
+#endif
 			SetNextPrimaryAttack( gpGlobals->curtime + 1.0f, false );
 			SetNextSecondaryAttack( gpGlobals->curtime + 1.0f, false );
 		}
 		else
 		{
+#ifndef CLIENT_DLL
 			CSoundEnt::InsertSound( SOUND_COMBAT, GetOwner()->GetAbsOrigin(), 500, 0.2f, GetOwner() );
 			RadiusDamage( CTakeDamageInfo( this, pPlayer, sk_weapon_tau_overcharge_damage.GetFloat(), DMG_SHOCK | DMG_CRUSH ), GetAbsOrigin(), sk_weapon_tau_overcharge_radius.GetFloat(), CLASS_NONE, NULL );
+#else
+			StartTauEffect( m_pChargeLoopEffect, "tau_charge_explode" );
+#endif
 			SendWeaponAnimResetAttack( ACT_VM_OVERCHARGE, 0.0f );
 		}
-#endif
 	}
 
 	void	Overcharge( CBlackMesaPlayer *pPlayer )
@@ -566,39 +573,41 @@ public:
 	{
 		switch ( iEffect )
 		{
+		default:
+			if ( m_pChargeEffect )
+			{
+				StopTauEffect( m_pChargeEffect );
+			}
+
+			if ( m_pChargeLoopEffect )
+			{
+				StopTauEffect( m_pChargeLoopEffect );
+			}
+
+			if ( m_pFireEffect )
+			{
+				StopTauEffect( m_pFireEffect );
+			}
+			break;
+
 		case 1:
 			StartTauEffect( m_pChargeEffect, "tau_charge" );
-			return;
+			break;
 
 		case 2:
 			if ( m_pChargeEffect )
 			{
 				StopTauEffect( m_pChargeEffect );
 			}
-			return;
+			break;
 
 		case 3:
 			StartTauEffect( m_pFireEffect, "tau_fire" );
-			return;
+			break;
 
 		case 4:
 			StartTauEffect( m_pFireEffect, "tau_charge_fire" );
-			return;
-		}
-
-		if ( m_pChargeEffect )
-		{
-			StopTauEffect( m_pChargeEffect );
-		}
-
-		if ( m_pChargeLoopEffect )
-		{
-			StopTauEffect( m_pChargeLoopEffect );
-		}
-
-		if ( m_pFireEffect )
-		{
-			StopTauEffect( m_pFireEffect );
+			break;
 		}
 	}
 
@@ -625,32 +634,26 @@ public:
 
 	void	StartTauEffect( CNewParticleEffect *&pEffect, const char *pszName )
 	{
-		CParticleProperty *pParticleProp;
-		const char *pszAttachment;
 		if ( UseViewModelEffects() )
 		{
 			C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
-			if ( !pViewModel )
-				return;
-
-			pParticleProp = pViewModel->ParticleProp();
-			if ( pEffect )
+			if ( pViewModel )
 			{
-				pParticleProp->StopEmission( pEffect );
+				if ( pEffect )
+				{
+					pViewModel->ParticleProp()->StopEmission( pEffect );
+				}
+				pEffect = pViewModel->ParticleProp()->Create( pszName, PATTACH_POINT_FOLLOW, "Fire01" );
 			}
-			pszAttachment = "Fire01";
 		}
 		else
 		{
-			pParticleProp = ParticleProp();
 			if ( pEffect )
 			{
-				pParticleProp->StopEmission( pEffect );
+				ParticleProp()->StopEmission( pEffect );
 			}
-			pszAttachment = "muzzle";
+			pEffect = ParticleProp()->Create( pszName, PATTACH_POINT_FOLLOW, "muzzle" );
 		}
-
-		pEffect = pParticleProp->Create( pszName, PATTACH_POINT_FOLLOW, pszAttachment );
 	}
 #endif
 
