@@ -303,6 +303,7 @@ public:
 	void SetDisableGbufferOnReflections( bool bEnable );
 
 	// Map light entities (C_NewLightPoint, C_NewLightSpot)
+	void AddPointLight( newLightPoint_t *pLight );
 	void RemovePointLight( newLightPoint_t *pLight );
 	void AddSpotLight( newLightSpot_t *pLight );
 	void RemoveSpotLight( newLightSpot_t *pLight );
