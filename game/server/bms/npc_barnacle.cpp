@@ -673,7 +673,7 @@ bool CNPC_Barnacle::CanPickup( CBaseCombatCharacter *pBCC )
 //-----------------------------------------------------------------------------
 // Allows the ragdoll to settle before biting it
 //-----------------------------------------------------------------------------
-bool CNPC_Barnacle::WaitForRagdollToSettle( float flBiteZOffset )
+inline bool CNPC_Barnacle::WaitForRagdollToSettle( float flBiteZOffset )
 {
 	Vector vecVictimPos = GetEnemy()->GetAbsOrigin();
 
@@ -743,7 +743,7 @@ bool CNPC_Barnacle::WaitForRagdollToSettle( float flBiteZOffset )
 //-----------------------------------------------------------------------------
 // Allows the physics prop to settle before biting it
 //-----------------------------------------------------------------------------
-bool CNPC_Barnacle::WaitForPhysicsObjectToSettle( float flBiteZOffset )
+inline bool CNPC_Barnacle::WaitForPhysicsObjectToSettle( float flBiteZOffset )
 {
 	--m_nShakeCount;
 	if ( m_nShakeCount & 0x1 )
@@ -773,7 +773,7 @@ bool CNPC_Barnacle::WaitForPhysicsObjectToSettle( float flBiteZOffset )
 //-----------------------------------------------------------------------------
 // Purpose: Make a horrific noise before we pull the prey stuck to our tongue up towards our mouth
 //-----------------------------------------------------------------------------
-void CNPC_Barnacle::PlayLiftingScream( float flBiteZOffset )
+inline void CNPC_Barnacle::PlayLiftingScream( float flBiteZOffset )
 {
 	if ( !m_bPlayedPullSound && m_flAltitude < (flBiteZOffset + 100) )
 	{
@@ -786,7 +786,7 @@ void CNPC_Barnacle::PlayLiftingScream( float flBiteZOffset )
 //-----------------------------------------------------------------------------
 // Purpose: Lift the prey stuck to our tongue up towards our mouth
 //-----------------------------------------------------------------------------
-void CNPC_Barnacle::PullEnemyTorwardsMouth( bool bAdjustEnemyOrigin )
+inline void CNPC_Barnacle::PullEnemyTorwardsMouth( bool bAdjustEnemyOrigin )
 {
 	CBaseEntity *pEnemy = GetEnemy();
 	if ( pEnemy->IsPlayer() && pEnemy->GetMoveType() == MOVETYPE_NOCLIP )
@@ -910,7 +910,7 @@ void CNPC_Barnacle::PullEnemyTorwardsMouth( bool bAdjustEnemyOrigin )
 //-----------------------------------------------------------------------------
 // Purpose:
 //-----------------------------------------------------------------------------
-void CNPC_Barnacle::UpdatePlayerConstraint( void )
+inline void CNPC_Barnacle::UpdatePlayerConstraint( void )
 {
 	// Check to see if the player's standing/ducking state has changed.
 	CBasePlayer *pPlayer = static_cast<CBasePlayer*>( GetEnemy() );
@@ -949,7 +949,7 @@ void CNPC_Barnacle::UpdatePlayerConstraint( void )
 //-----------------------------------------------------------------------------
 // Purpose: Lift the prey stuck to our tongue up towards our mouth
 //-----------------------------------------------------------------------------
-void CNPC_Barnacle::LiftPlayer( float flBiteZOffset )
+inline void CNPC_Barnacle::LiftPlayer( float flBiteZOffset )
 {
 	// Add an additional height for the player to avoid view clipping
 	flBiteZOffset += 25.0;
@@ -979,7 +979,7 @@ void CNPC_Barnacle::LiftPlayer( float flBiteZOffset )
 //-----------------------------------------------------------------------------
 // Purpose: Lift the prey stuck to our tongue up towards our mouth
 //-----------------------------------------------------------------------------
-void CNPC_Barnacle::LiftNPC( float flBiteZOffset )
+inline void CNPC_Barnacle::LiftNPC( float flBiteZOffset )
 {
 	// Necessary to make the NPCs not do things like talk
 	GetEnemy()->AddEFlags( EFL_IS_BEING_LIFTED_BY_BARNACLE );
@@ -1098,7 +1098,7 @@ void CNPC_Barnacle::LiftRagdoll( float flBiteZOffset )
 //-----------------------------------------------------------------------------
 // Purpose: Lift the prey stuck to our tongue up towards our mouth
 //-----------------------------------------------------------------------------
-void CNPC_Barnacle::LiftPhysicsObject( float flBiteZOffset )
+inline void CNPC_Barnacle::LiftPhysicsObject( float flBiteZOffset )
 {
 	CBaseEntity *pVictim = GetEnemy();
 
@@ -1216,7 +1216,7 @@ void CNPC_Barnacle::LiftPrey( void )
 //-----------------------------------------------------------------------------
 // Purpose: Attach a serverside ragdoll prop for the specified entity to our tongue
 //-----------------------------------------------------------------------------
-CRagdollProp *CNPC_Barnacle::AttachRagdollToTongue( CBaseAnimating *pAnimating )
+inline CRagdollProp *CNPC_Barnacle::AttachRagdollToTongue( CBaseAnimating *pAnimating )
 {
 	// Find his head bone
 	m_iGrabbedBoneIndex = -1;
@@ -1602,7 +1602,7 @@ void CNPC_Barnacle::BitePrey( void )
 //-----------------------------------------------------------------------------
 // Purpose: Slowly swallow the prey whole. Only used on humanoids.
 //-----------------------------------------------------------------------------
-void CNPC_Barnacle::SwallowPrey( void )
+inline void CNPC_Barnacle::SwallowPrey( void )
 {
 	if ( IsActivityFinished() )
 	{
@@ -1642,7 +1642,7 @@ void CNPC_Barnacle::SwallowPrey( void )
 //-----------------------------------------------------------------------------
 // Purpose: Remove the fake ragdoll and bring the actual enemy back in view
 //-----------------------------------------------------------------------------
-void CNPC_Barnacle::RemoveRagdoll( bool bDestroyRagdoll )
+inline void CNPC_Barnacle::RemoveRagdoll( bool bDestroyRagdoll )
 {
 	// Destroy the tongue tip constraint
   	if ( m_pConstraint )
@@ -1768,7 +1768,7 @@ void CNPC_Barnacle::InputTongueTipUpdated( inputdata_t &inputdata )
 //-----------------------------------------------------------------------------
 // Purpose: Update the positions of the tongue points
 //-----------------------------------------------------------------------------
-void CNPC_Barnacle::UpdateTongue( void )
+inline void CNPC_Barnacle::UpdateTongue( void )
 {
 	if ( m_hTongueTip == NULL )
 		return;
@@ -1789,7 +1789,7 @@ void CNPC_Barnacle::UpdateTongue( void )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-void CNPC_Barnacle::SpawnDeathGibs( void )
+inline void CNPC_Barnacle::SpawnDeathGibs( void )
 {
 	bool bDroppedAny = false;
 
