@@ -406,6 +406,17 @@ void CHudBootUpSequence::CreateActivationPanels()
 	}
 }
 
+FORCEINLINE void AddFilePanels( CBootUpSequenceFiles *pFiles )
+{
+	for ( int i = 0; i < pFiles->GetFilesToShow(); i++ )
+	{
+		char szPath[8];
+		V_snprintf( szPath, sizeof( szPath ), "#PATH%1i", i );
+		if ( g_pVGuiLocalize->Find( szPath ) )
+			pFiles->AddPanel( new ScrollTextLabel( NULL, g_pVGuiLocalize->Find( szPath ), 0, 0.0f, 10.0f, 1.0f, false ) );
+	}
+}
+
 void CHudBootUpSequence::CreateTextPanels()
 {
 	ScrollTextLabel *pTitle = new ScrollTextLabel( this, g_pVGuiLocalize->Find( "#TITLE" ), 0, 0.0f, 12.0f, 1.0f, true );
@@ -444,13 +455,7 @@ void CHudBootUpSequence::CreateTextPanels()
 		pFiles->ApplySettings( gHUD.m_pHudLayout->FindKey( "CBootUpSequenceFiles" ) );
 	pFiles->Start();
 
-	for ( int i = 0; i < pFiles->GetFilesToShow(); i++ )
-	{
-		char szPath[8];
-		V_snprintf( szPath, sizeof( szPath ), "#PATH%1i", i );
-		if ( g_pVGuiLocalize->Find( szPath ) )
-			pFiles->AddPanel( new ScrollTextLabel( NULL, g_pVGuiLocalize->Find( szPath ), 0, 0.0f, 10.0f, 1.0f, false ) );
-	}
+	AddFilePanels( pFiles );
 }
 
 void CHudBootUpSequence::Start()
