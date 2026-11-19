@@ -382,7 +382,7 @@ public:
 	bool	SummonCanDoNextAttack( float flDelay );
 
 	void	LaunchMortars( void );
-	void	LaunchMortarsInternal( Vector vecCenter, float flRadius, float flInnerVariance, float flOuterVariance, float flDamageRadius, int nCount, CUtlVector<Vector> &list );
+	void	LaunchMortarsInternal( Vector vecCenter, float flRadius, float flInnerVariance, float flOuterVariance, float flDamageRadius, int nType, CUtlVector<Vector> &list );
 	void	MortarsInternalSpawnSimple( Vector vecOrigin );
 
 	void	LaunchTelekinesis( void );
