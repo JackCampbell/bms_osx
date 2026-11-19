@@ -80,3 +80,8 @@ Create_CHudSecondaryPrimaryAmmo() 0x457840
 CHudBaseAmmo::Paint() 0x459850
 CHudBaseAmmo::OnThink() 0x45a410
 CHudBaseAmmo::Reset() 0x45a080
+CMortarControlScreen::DrawFullScreenTexture(int) 0x45bfe0
+CMortarControlScreen::DrawTextureAt(int, int, int) 0x45c090
+CMortarControlScreen::DrawFireButtonBackground(Color const&) 0x45c2e0
+CMortarControlScreen::GetTargetPosition(Vector*) 0x45c370
+CMortarControlScreen::FireMortar() 0x45c920

@@ -11,3 +11,6 @@
 # ProxyUIEngineClient's simple slots (wrappers over BMSGameUI()'s interfaces) follow C_PropWebBurnable's
 # constructor; the manifest gave them to link 274 (ccl-npc-weapons), but they open TU 275.
 0x3fe090 0x3ff3e0 275
+# CMortarControlScreen's out-of-line functions (destructor, Init, mouse handlers, draw helpers, Paint) follow the
+# ammo HUD's in-class functions; TU 309's initializer registers mortar_control_screen, so they open TU 309, not 308.
+0x45b690 0x45c370 309
