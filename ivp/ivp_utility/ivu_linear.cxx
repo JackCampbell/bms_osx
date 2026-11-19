@@ -95,7 +95,7 @@ IVP_DOUBLE IVP_U_Point::real_length()const{
 IVP_RETURN_TYPE IVP_U_Point::fast_normize(){
     IVP_DOUBLE length = this->quad_length();
     if (length< P_DOUBLE_EPS ) return IVP_FAULT;
-    IVP_DOUBLE f = IVP_Fast_Math::isqrt(length,2);
+    IVP_DOUBLE f = IVP_Inline_Math::isqrt_float(length);
     this->mult(f);
     return IVP_OK;
 }
@@ -129,7 +129,7 @@ IVP_DOUBLE IVP_U_Float_Point::real_length_plus_normize() {
 IVP_RETURN_TYPE IVP_U_Float_Point::fast_normize(){
     IVP_DOUBLE length = this->quad_length();
     if (length< P_DOUBLE_EPS ) return IVP_FAULT;
-    IVP_DOUBLE f = IVP_Fast_Math::isqrt(length,2);
+    IVP_DOUBLE f = IVP_Inline_Math::isqrt_float(length);
     this->mult(f);
     return IVP_OK;
 }
@@ -138,7 +138,7 @@ IVP_RETURN_TYPE IVP_U_Float_Point::fast_normize(){
 IVP_RETURN_TYPE IVP_U_Float_Point::normize(){
     IVP_DOUBLE length = this->quad_length();
     if (length< P_DOUBLE_EPS ) return IVP_FAULT;
-    IVP_DOUBLE f = IVP_Fast_Math::isqrt(length,2);
+    IVP_DOUBLE f = IVP_Inline_Math::isqrt_float(length);
     this->mult(f);
     return IVP_OK;
 }
