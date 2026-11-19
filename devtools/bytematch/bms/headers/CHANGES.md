@@ -83,6 +83,7 @@ engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
 | ccl-hud-engineclient-basedirectory (bms-ccl-hud, blob 592de6f8) | applied (40) | same engine patch |
 | ccl-world-a-notes: `IEngineMixerClient001`, `OcclusionTracker001` (bms-ccl-world-a-r2 96bbf45b) | applied (41) | declarations moved to public headers unchanged |
 | ccl-world-a-clientclass-mapclassname (bms-ccl-world-a-r2) | already applied | `ClientClass::m_pMapClassname` landed with the integration-1 backlog |
+| render: nihi vortex shield field name (bms-render-r2 1f2091d0, report note) | applied (42) | rename only |
 | small-studiobyteswap-order.md (bms-small-r2 016a18b8) | open | findings only: retail emits `ByteswapVVD` first; not investigated yet | the per-component offsets come from retail's `CNetworkQAngleXYZ m_angEyeAngles` (flag 3); CS:GO's plain vector keeps one change offset |
 
 ### CSoundParameters is 176 bytes
@@ -618,6 +619,13 @@ bms-ccl-world-a-r2's declarations from its TUs 240 and 265, unchanged:
 `IEngineSoundClient003`) and `IOcclusionTracker : IAppSystem`
 (`OcclusionTracker001`, exposed by client.so TU 265). The file names are
 guesses (no retail paths). New files only; nothing includes them yet.
+
+### 42. `GPU_NIHI_SHIELD_DATA_t::bSkipImpactPoints`
+
+bms-render-r2 (1f2091d0, lane-render.md Handoff): retail's
+nihi_vortex_Shield combo text reads `shieldState.bSkipImpactPoints`, so the
+first field (ours `m_bEnabled`) takes that name. No code on any `bms-*`
+branch reads the field; layout unchanged.
 
 ## Not done
 
