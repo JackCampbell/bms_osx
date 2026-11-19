@@ -411,8 +411,10 @@ public:
 
 private:
 	void	SetupRendererCaps();
+	void	UpdateDebugLights();
 	void	SetupDeferredLighting();
 	void	SetupShadowAtlas();
+	void	ComputeShadowSlotRects();
 	void	InitCustomRenderTargets( IMaterialSystem *pMaterialSystem );
 	void	ShutdownCustomRenderTargets();
 
@@ -438,7 +440,7 @@ private:
 	int			m_nGbufferOnSecondaryCams;		// 0x10
 	int			m_nGbufferOnRefractions;		// 0x14
 	int			m_nGbufferOnReflections;		// 0x18
-	byte		m_Unknown01c[4];
+	bool		m_bUnknown01c[4];
 	GPU_GBufferState_t m_GBufferState;			// 0x20
 	bool		m_bUnknown408;					// 0x408
 	bool		m_bUnknown409;					// 0x409
@@ -507,17 +509,14 @@ private:
 	CUtlVectorFixed< int, NEWRENDERER_MAX_SHADOW_SLOTS > m_FreeShadowSlotsMedium;	// 0xd7e88
 	CUtlVectorFixed< int, NEWRENDERER_MAX_SHADOW_SLOTS > m_FreeShadowSlotsLow;		// 0xd7f50
 	CUtlVectorFixed< newLightShadowFace_t *, NEWRENDERER_MAX_SHADOW_SLOTS * 3 + 1 > m_ShadowUpdateQueue;	// 0xd8018
-	struct UnknownBlock_t
-	{
-		int		m_nData[4];
-		byte	m_Data[0x2f0];
-	};
-	UnknownBlock_t m_Unknownd8264[3];			// 0xd8264
+	Vector4D	m_ShadowSlotRects[3][NEWRENDERER_MAX_SHADOW_SLOTS];	// 0xd8264 atlas UV rects: high, medium, low
 	bool		m_bUnknownd8b64;
 	bool		m_bUnknownd8b65;
 	int			m_nShadowAtlasWidth;			// 0xd8b68
 	int			m_nShadowAtlasHeight;			// 0xd8b6c
-	byte		m_Unknownd8b70[0x48];
+	Vector4D	m_vecShadowTexelOffset[3];		// 0xd8b70 half a texel of each slot size: low, medium, high
+	float		m_flShadowSlotSize[3];			// 0xd8ba0 pixels: low, medium, high
+	float		m_flShadowSlotUV[3];			// 0xd8bac
 	float		m_flShadowRadiusLow;			// 0xd8bb8
 	float		m_flShadowRadiusMedium;			// 0xd8bbc
 	float		m_flShadowRadiusHigh;			// 0xd8bc0
