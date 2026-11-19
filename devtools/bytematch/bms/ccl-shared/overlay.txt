@@ -1,3 +1,2 @@
 # request patches applied locally for measurement (devtools/bytematch/bms/requests/); ov.sh off before staging
 ccl-shared-team-predictableid-server-only.patch
-ccl-shared-te-bullet-client.patch
