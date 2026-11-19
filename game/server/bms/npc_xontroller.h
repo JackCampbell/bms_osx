@@ -36,6 +36,8 @@ class CNPC_Xontroller : public CNPC_Xontroller_BehaviorTreeHost, public IMotionE
 	DECLARE_SERVERCLASS();
 	DECLARE_DATADESC();
 
+	friend class CNPC_Nihilanth;
+
 public:
 	enum
 	{
