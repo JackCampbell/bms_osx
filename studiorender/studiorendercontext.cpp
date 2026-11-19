@@ -391,7 +391,7 @@ int CStudioRenderContext::CountFlexedVertices( mstudiomesh_t* pMesh, OptimizedMo
 	memset( pMeshIndexToGroupIndex, 0xFF, pMesh->pModel()->numvertices * sizeof(unsigned short) );
 	for ( int i = 0; i < pStripGroup->numVerts; ++i )
 	{
-		int nMeshVert = pStripGroup->pVertex(i)->origMeshVertID;
+		int nMeshVert = pStripGroup->GetOrigMeshVertID(i);
 		pMeshIndexToGroupIndex[ nMeshVert ] = (unsigned short)i;
 	}
 
@@ -744,15 +744,15 @@ void CStudioRenderContext::R_StudioBuildMeshGroup( const char *pModelName, bool 
 
 		for ( i = 0; i < pStripGroup->numVerts; ++i )
 		{
-			bool success;
+			bool success; OptimizedModel::Vertex_t vertex = pStripGroup->GetVertex( i );
 			switch ( compressionType )
 			{
 			case VERTEX_COMPRESSION_ON:
-				success = R_AddVertexToMesh<VERTEX_COMPRESSION_ON>( pModelName, bNeedsTangentSpace, meshBuilder, pStripGroup->pVertex(i), pMesh, vertData, hwSkin );
+				success = R_AddVertexToMesh<VERTEX_COMPRESSION_ON>( pModelName, bNeedsTangentSpace, meshBuilder, &vertex, pMesh, vertData, hwSkin );
 				break;
 			case VERTEX_COMPRESSION_NONE:
 			default:
-				success = R_AddVertexToMesh<VERTEX_COMPRESSION_NONE>( pModelName, bNeedsTangentSpace, meshBuilder, pStripGroup->pVertex(i), pMesh, vertData, hwSkin );
+				success = R_AddVertexToMesh<VERTEX_COMPRESSION_NONE>( pModelName, bNeedsTangentSpace, meshBuilder, &vertex, pMesh, vertData, hwSkin );
 				break;
 			}
 			if ( !success )
@@ -830,7 +830,7 @@ void CStudioRenderContext::R_StudioBuildMorph( studiohdr_t *pStudioHdr,
 	memset( pMeshIndexToGroupIndex, 0xFF, pMesh->pModel()->numvertices * sizeof(unsigned short) );
 	for ( int i = 0; i < pStripGroup->numVerts; ++i )
 	{
-		int nMeshVert = pStripGroup->pVertex(i)->origMeshVertID;
+		int nMeshVert = pStripGroup->GetOrigMeshVertID(i);
 		pMeshIndexToGroupIndex[ nMeshVert ] = (unsigned short)i;
 	}
 
@@ -1174,7 +1174,7 @@ void CStudioRenderContext::R_StudioCreateSingleMesh( studiohdr_t *pStudioHdr, st
 		int j;
 		for ( j = 0; j < pStripGroup->numVerts; ++j )
 		{
-			pMeshGroup->m_pGroupIndexToMeshIndex[j] = pStripGroup->pVertex(j)->origMeshVertID;
+			pMeshGroup->m_pGroupIndexToMeshIndex[j] = pStripGroup->GetOrigMeshVertID(j);
 		}
 
 		// Extra copies are for precaching...
@@ -1339,7 +1339,7 @@ void CStudioRenderContext::BuildDecalBoneMap( studiohdr_t *pStudioHdr, int *pUse
 	Assert( pVertData );
 	for ( int i = 0; i < pStripGroup->numVerts; ++i )
 	{
-		int nMeshVert = pStripGroup->pVertex( i )->origMeshVertID;
+		int nMeshVert = pStripGroup->GetOrigMeshVertID( i );
 		mstudioboneweight_t &boneWeight = pVertData->Vertex( nMeshVert )->m_BoneWeights;
 		int nBoneCount = boneWeight.numbones;
 		for ( int j = 0; j < nBoneCount; ++j )
