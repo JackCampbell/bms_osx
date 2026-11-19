@@ -850,6 +850,25 @@ eight ellipse/rotation floats and the alpha-disk / tone-map four). Sizes
 renames in ccl-world-b's patch (`m_flDepth`, `m_nSampleCount`, `m_bWorldSpace`,
 `m_matWorldSpace`, `m_flDensity`, `m_vecColorInner`) all exist as filed.
 
+shaderapidx9 as well (bms-render-r2 reported that `Vector4D` / `VMatrix`
+members cost it three functions, measured on its own header). bms-render-r2
+78ea3ea8's `shaderapidx8.cpp` in a detached checkout
+(`/Volumes/Expansion/mac-ports/blackmesa-work/headers-r2/r`), compiled with
+this branch's `imaterialsystem.h` varying only the two structs, matched
+through the shaderapidx9 name map:
+
+| Xog / god ray | `shaderapidx8.o` exact | bytes |
+|---|---:|---:|
+| landed: `float[4]` + `VMatrix` / named with `VMatrix`, `Vector`, `Vector4D` tail | **593 / 624** | 77.6 % |
+| render-r2's all-plain Xog (blob 2eebb743) / landed god ray | 590 / 624 | 68.9 % |
+| all-plain Xog / (48)'s god ray | 590 / 624 | 68.9 % |
+| (48): `Vector` + `int[125]` / (48) | 589 / 623 | 68.8 % |
+
+The landed version gains `ResetRenderState` (8,049 B),
+`CreateDepthTexture` and `SetVertexShaderStateSkinningMatrices` over the
+all-plain Xog. So it stays. render-r2's 593 / 624 baseline equals the landed
+number.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
