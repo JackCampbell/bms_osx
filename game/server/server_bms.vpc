@@ -253,6 +253,16 @@ $Project "Server (BMS)"
 				}
 			}
 		}
+		$File	"$SRCDIR\public\server_class.cpp"
+		{
+			$Configuration
+			{
+				$Compiler
+				{
+					$Create/UsePrecompiledHeader	"Not Using Precompiled Headers"
+				}
+			}
+		}
 		$File	"$SRCDIR\public\simple_physics.cpp"
 		{
 			$Configuration
