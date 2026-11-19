@@ -352,7 +352,7 @@ public:
 	virtual KeyValues* GetDebugTextureList() { return NULL; }
 	virtual int GetTextureMemoryUsed( TextureMemoryType eTextureMemory ) { return 0; }
 	virtual void *GetShareableTextureHandle( ShaderAPITextureHandle_t hTexture ) { return NULL; }
-	virtual bool CompareExchangeShareableTextureLock( ShaderAPITextureHandle_t hTexture, uint32 nExchange, uint32 nComparand ) { return false; }
+	virtual uint32 CompareExchangeShareableTextureLock( ShaderAPITextureHandle_t hTexture, uint32 nExchange, uint32 nComparand ) { return 0; }
 	virtual uint32 LoadShareableTextureLock( ShaderAPITextureHandle_t hTexture ) { return 0; }
 	virtual void ReleaseInternalShareableTextureLocks() {}
 
