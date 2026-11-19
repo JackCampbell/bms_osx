@@ -1,3 +1,5 @@
+diff --git a/engine/cdll_engine_int.cpp b/engine/cdll_engine_int.cpp
+index 399f0ebd..aad3f989 100644
 --- a/engine/cdll_engine_int.cpp
 +++ b/engine/cdll_engine_int.cpp
 @@ -96,7 +96,7 @@
@@ -9,12 +11,15 @@
  
  // memdbgon must be the last include file in a .cpp file!!!
  #include "tier0/memdbgon.h"
-@@ -580,7 +580,7 @@
+@@ -580,9 +580,9 @@ public:
  	virtual void	GetMainMenuBackgroundImage( char *pOutBuffer, int nOutBufferSize );
  	virtual int		Unknown158() { return 0; }
  	virtual bool	IsSecureServerAllowed();
 -	virtual int		Unknown160() { return 0; }
 +	virtual IWorkshop *GetWorkshop() { return g_pWorkshop; }
  	virtual bool	IsWindowedBorderlessMode() { return videomode->NoWindowBorder(); }
- 	virtual void	*Unknown162() { return NULL; }
+-	virtual void	*Unknown162() { return NULL; }
++	virtual const char *GetBaseDirectory() { return com_basedir; }
+ 
+ 	virtual float	GetPausedExpireTime( void ) OVERRIDE;
  
