@@ -43,7 +43,7 @@ enum
 //=========================================================
 enum
 {
-	SCHED_SENTRY_KNOCKED_OVER = LAST_BASE_SENTRY_SCHEDULE,
+	SCHED_SENTRY_KNOCKED_OVER = CAI_BaseSentry::NEXT_SCHEDULE,
 	SCHED_SENTRY_KNOCKED_OVER_WAIT,
 };
 

@@ -79,6 +79,7 @@ engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
 | server-r2-networkvar-flags (bms-server-r2 1983c07c, blob 0301f8f0) | applied (38), reconciled | `networkvar_vector.h` change offsets follow retail instead of CS:GO's text; CS:GO text kept in four comment/parameter spots |
 | cb-world-headers v2 (bms-cb-world-r2 c1a34c00: `CNetworkVectorBase::DetectChange( &out )`) | superseded by (38) |
 | small-vtx-two-vertex-formats (bms-small-r2 016a18b8, blob 1b25656e) | applied (39) | studiorender_srv smoke crash fix; requester's numbers |
+| ccl-hud-engineclient-getworkshop (bms-ccl-hud ba29d028) | applied (40) | engine half in `requests/headers-getworkshop-engine.patch` |
 | small-studiobyteswap-order.md (bms-small-r2 016a18b8) | open | findings only: retail emits `ByteswapVVD` first; not investigated yet | the per-component offsets come from retail's `CNetworkQAngleXYZ m_angEyeAngles` (flag 3); CS:GO's plain vector keeps one change offset |
 
 ### CSoundParameters is 176 bytes
@@ -578,6 +579,16 @@ numbers with its studiorender callers: studiorender_srv objects 927 / 935
 exact (three of the five functions above exact), and integration 2's smoke
 subsets pass with our studiorender_srv. Engine, server and client code that
 reads `pStripGroup->pVertex( i )` should move to the accessors.
+
+### 40. `VEngineClient015` slot 160 is `IWorkshop *GetWorkshop()`
+
+bms-ccl-hud's name, checked in retail engine.so: the slot-160 body (vtable
+entry 0xa6f648 -> 0x2d9b00) and `CVEngineServer::GetWorkshop` (0x52f2f0) are
+the same 24 bytes loading the same GOT slot (0xafdff4 - 0x884), so the client
+gets the engine's `CBlackMesaWorkshopBase`. Engine half:
+`requests/headers-getworkshop-engine.patch` (bms-engine-r3 0f008080);
+`CEngineClient::GetWorkshop` compiles to retail's instructions. Client callers
+can use it in place of the `Unknown160` placeholder.
 
 ## Not done
 
