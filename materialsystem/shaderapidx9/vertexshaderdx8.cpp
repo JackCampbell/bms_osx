@@ -79,6 +79,8 @@ typedef int SOCKET;
 
 // NOTE: This has to be the last file included!
 #include "tier0/memdbgon.h"
+// mapping from vcs file basename to shader combo semantics information.
+static CUtlStringMap<const ShaderComboSemantics_t *> s_ShaderComboInfoByName;
 
 
 // It currently includes windows.h and we don't want that.
@@ -2139,6 +2141,48 @@ void CShaderManager::DisassembleShader( ShaderLookup_t *pLookup, int dynamicComb
 #endif
 }
 
+// Convert from a static combo/dynamic combo back into the combo values and spew.
+void BitchAboutSkippedCombo( const char *pShaderName, int nStaticComboID, int nDynamicComboID )
+{
+	char path[MAX_PATH];
+	V_strncpy( path, pShaderName, MAX_PATH );
+	V_FileBase( path, path, MAX_PATH );
+	CUtlSymbol symbol;
+	symbol = s_ShaderComboInfoByName.Find( path );
+	if ( symbol == ( CUtlSymbol )UTL_INVAL_SYMBOL )
+	{
+		Warning( "Can't find combo info for skipped combo!  Tell a programmer!!!\n" );
+		return;
+	}
+
+	const ShaderComboSemantics_t *pSemantics = s_ShaderComboInfoByName[symbol];
+
+	Warning( "static combos: " );
+	for ( int i = 0; i < pSemantics->nStaticShaderComboArrayCount; i++ )
+	{
+		int comboSize = pSemantics->pStaticShaderComboArray[i].m_nComboMax - pSemantics->pStaticShaderComboArray[i].m_nComboMin + 1;
+		int comboVal = nStaticComboID % comboSize;
+		const char *pName = pSemantics->pStaticShaderComboArray[i].m_pComboName;
+		Warning( "%s=%d ", pName, comboVal );
+		nStaticComboID /= comboSize;
+	}
+	Warning( "\n" );
+
+	if ( nDynamicComboID != -1 )
+	{
+		Warning( "dynamic combos: " );
+		for ( int i = 0; i < pSemantics->nDynamicShaderComboArrayCount; i++ ) 
+		{
+			int comboSize = pSemantics->pDynamicShaderComboArray[i].m_nComboMax - pSemantics->pDynamicShaderComboArray[i].m_nComboMin + 1;
+			int comboVal = nDynamicComboID % comboSize;
+			const char *pName = pSemantics->pDynamicShaderComboArray[i].m_pComboName;
+			Warning( "%s=%d ", pName, comboVal );
+			nDynamicComboID /= comboSize;
+		}
+		Warning( "\n" );
+	}
+}
+
 //-----------------------------------------------------------------------------
 // Create dynamic combos
 //-----------------------------------------------------------------------------
@@ -3375,9 +3419,20 @@ void CShaderManager::SetVertexShader( VertexShader_t shader )
 	Assert( dxshader );
 
 #ifndef DYNAMIC_SHADER_COMPILE
-	if( !dxshader )
+	if ( !dxshader )
 	{
-		Error( "!!!!!Using invalid shader combo!!!!!  Consult a programmer and tell them to build debug materialsystem.dll and stdshader*.dll.  Run with \"mat_bufferprimitives 0\" and look for CMaterial in the call stack and see what m_pDebugName is.  You are likely using a shader combo that has been skipped.\n" );
+		static bool s_bFirst = true;
+
+		Warning( "*************************************************\n" );
+		Warning( "!!!!!Using invalid shader combo!!!!!  Consult a programmer and tell them to build debug materialsystem.dll and stdshader*.dll.  Run with \"mat_bufferprimitives 0\" and look for CMaterial in the call stack and see what m_pDebugName is.  You are likely using a shader combo that has been skipped.\n" );
+		Warning( "Shader: %s static: %d dynamic: %d\n", m_ShaderSymbolTable.String( vshLookup.m_Name ), vshLookup.m_nStaticIndex, m_nVertexShaderIndex );
+		BitchAboutSkippedCombo( m_ShaderSymbolTable.String( vshLookup.m_Name ), vshLookup.m_nStaticIndex, m_nVertexShaderIndex );
+		Warning( "*************************************************\n" );
+		if ( s_bFirst )
+		{
+			s_bFirst = false;
+		}
+		Assert( 0 );
 	}
 #endif
 
@@ -3476,6 +3531,22 @@ void CShaderManager::SetPixelShader( PixelShader_t shader )
 	}
 
 	AssertMsg( dxshader != INVALID_HARDWARE_SHADER, "Failed to set pixel shader." );
+	if ( dxshader == INVALID_HARDWARE_SHADER )
+	{
+		static bool s_bFirst = false;
+
+		Warning( "*************************************************\n" );
+		Warning( "!!!!!Using invalid pixel shader combo!!!!!  Consult a programmer and tell them to build debug materialsystem.dll and stdshader*.dll.  Run with \"mat_bufferprimitives 0\" and look for CMaterial in the call stack and see what m_pDebugName is.  You are likely using a shader combo that has been skipped.\n" );
+		Warning( "Shader: %s static: %d dynamic: %d\n", m_ShaderSymbolTable.String( pshLookup.m_Name ), pshLookup.m_nStaticIndex, m_nPixelShaderIndex );
+		BitchAboutSkippedCombo( m_ShaderSymbolTable.String( pshLookup.m_Name ), pshLookup.m_nStaticIndex, m_nPixelShaderIndex );
+		Warning( "*************************************************\n" );
+		if ( s_bFirst )
+		{
+			s_bFirst = false;
+		}
+		Assert( 0 );
+	}
+
 	SetPixelShaderState( dxshader );
 }
 
@@ -3782,8 +3853,6 @@ void	CShaderManager::DoStartupShaderPreloading()
 	}
 }
 #endif
-
-static CUtlStringMap<const ShaderComboSemantics_t *> s_ShaderComboInfoByName;
 
 void CShaderManager::AddShaderComboInformation( const ShaderComboSemantics_t *pSemantics )
 {
