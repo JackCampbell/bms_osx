@@ -6,8 +6,7 @@
 //=============================================================================//
 
 #include "cbase.h"
-#include "NextBot/C_NextBot.h"
-#include "BotAIAnimationLayer.h"
+#include "c_BotAI.h"
 #include "dt_utlvector_recv.h"
 #include "activitylist.h"
 
@@ -18,38 +17,8 @@ ConVar nb_stop( "nb_stop", "0", FCVAR_REPLICATED | FCVAR_CHEAT, "Stop all NextBo
 ConVar nb_debug_anim( "nb_debug_anim", "0", FCVAR_CHEAT );
 
 extern ConVar cl_showanimstate;
-extern int GetActivityFlags( Activity activity );
 
 EXTERN_RECV_TABLE( DT_BotAIAnimationLayer );
-
-class C_BotAI : public C_NextBotCombatCharacter
-{
-public:
-	DECLARE_CLASS( C_BotAI, C_NextBotCombatCharacter );
-	DECLARE_CLIENTCLASS();
-
-	C_BotAI();
-
-	virtual void UnknownVirtual80( bool bArg );
-	virtual CStudioHdr *OnNewModel();
-	virtual float GetInterpolationAmount( int flags );
-	virtual void UpdateClientSideAnimation();
-
-	bool HasActivityFlag( int nFlag ) const { return m_iActivity != ACT_INVALID && m_iActivity != ACT_RESET && ( GetActivityFlags( (Activity)m_iActivity ) & nFlag ); }
-
-	void UpdateMovementAnimation();
-	void UpdateSequenceAnimation( bool bVisible );
-
-	static void RecvProxy_SequenceStartTime( const CRecvProxyData *pData, void *pStruct, void *pOut );
-	static void ResizeClientAnimatedOverlay( void *pStruct, int offsetToUtlVector, int len );
-
-	int									m_iActivity;
-	float								m_sequenceStartTime;
-	bool								m_bSequenceChanged;
-	float								m_flLastUnknown80Time;
-	CUtlVector<CBotAIAnimationLayer>	m_clientAnimatedOverlay;
-	int									m_iMoveYawPoseParam;
-};
 
 void C_BotAI::RecvProxy_SequenceStartTime( const CRecvProxyData *pData, void *pStruct, void *pOut )
 {

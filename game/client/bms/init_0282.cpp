@@ -5,6 +5,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#include "iclientmode.h"
 #include "game/client/iviewport.h"
 #include "GameEventListener.h"
 #include "igameresources.h"
@@ -24,6 +25,8 @@
 #include "tier0/memdbgon.h"
 
 using namespace vgui;
+
+extern IClientMode *GetClientModeNormal();
 
 enum
 {
@@ -127,7 +130,7 @@ private:
 	int PaintPlayerRow( bool bPaint, ScoreboardPlayer_t *pPlayer, int iRow, int y, int wide, ScoreboardColumns_t &cols );
 	int PaintSpectators( bool bPaint, int y, int wide, ScoreboardColumns_t &cols );
 	void PaintScrollBar();
-	CAvatarImage *GetAvatar( int iPlayerIndex, int x, int y, int size, float flAlpha );
+	void DrawAvatar( int iPlayerIndex, int x, int y, int size, float flAlpha );
 
 	CBlackMesaScoreboardList *m_pPlayerList;
 	IViewPort		*m_pViewPort;
@@ -158,9 +161,7 @@ private:
 	int				m_iTexDominated;
 	int				m_iTexNemesis;
 	int				m_iTexVoice;
-	int				m_iTexFirst;
-	int				m_iTexSecond;
-	int				m_iTexThird;
+	int				m_iTexPlacement[3];
 
 	CUtlMap< CSteamID, CAvatarImage * > m_mapAvatars;
 };
@@ -178,6 +179,16 @@ static int LoadScoreboardTexture( const char *pszTexture )
 	int id = surface()->CreateNewTextureID();
 	surface()->DrawSetTextureFile( id, pszTexture, true, false );
 	return id;
+}
+
+FORCEINLINE void DrawScoreboardIcon( int iTexture, int x, int y, int size, const Color &clr )
+{
+	if ( iTexture == -1 )
+		return;
+
+	surface()->DrawSetTexture( iTexture );
+	surface()->DrawSetColor( BmsUI_FadeColor( clr ) );
+	surface()->DrawTexturedRect( x, y, x + size, y + size );
 }
 
 static int ScoreboardPlayerSortFunc( const ScoreboardPlayer_t *p1, const ScoreboardPlayer_t *p2 )
@@ -321,6 +332,31 @@ void CBlackMesaScoreboardDialog::GetColumns( int wide, ScoreboardColumns_t &cols
 	cols.m_iName = x + BmsUI_YRes( 38 ) + BmsUI_YRes( 14 );
 }
 
+FORCEINLINE Color ScoreboardHeaderColor( const Color &clr )
+{
+	return BmsUI_IsFading() ? Color( clr.r(), clr.g(), clr.b(), clr.a() * 0.5f ) : clr;
+}
+
+template < int N >
+FORCEINLINE void TruncateScoreboardText( vgui::HFont font, wchar_t ( &wszText )[N], int maxWide )
+{
+	const wchar_t *pszEllipsis = L"...";
+	int ellipsisWide = BmsUI_GetTextWide( font, pszEllipsis );
+	int len = MIN( V_wcslen( wszText ), N - 4 );
+	wszText[len] = 0;
+	while ( len > 0 && BmsUI_GetTextWide( font, wszText ) + ellipsisWide > maxWide )
+		wszText[--len] = 0;
+	V_wcsncat( wszText, pszEllipsis, N );
+}
+
+struct ScoreboardLabel_t
+{
+	const char		*m_pszToken;
+	const wchar_t	*m_pszDefault;
+	int				m_x;
+	bool			m_bRightAlign;
+};
+
 void CBlackMesaScoreboardDialog::Paint()
 {
 	if ( !m_hRowFont )
@@ -328,8 +364,108 @@ void CBlackMesaScoreboardDialog::Paint()
 
 	int wide = GetWide();
 	int tall = GetTall();
-	surface()->DrawSetColor( Color( 0, 0, 0, 200 ) );
+	int left = BmsUI_YRes( 32 );
+	int right = wide - BmsUI_YRes( 32 );
+	surface()->DrawSetColor( s_clrBackground );
 	surface()->DrawFilledRect( 0, 0, wide, tall );
+
+	int y = BmsUI_YRes( 22 );
+	wchar_t szTitle[128];
+	V_wcsncpy( szTitle, m_wszServerName, sizeof( szTitle ) );
+	if ( !szTitle[0] && GetClientModeNormal() )
+		V_wcsncpy( szTitle, GetClientModeNormal()->GetServerName(), sizeof( szTitle ) );
+
+	int maxWide = right - left;
+	if ( BmsUI_GetTextWide( m_hTitleFont, szTitle ) > maxWide )
+		TruncateScoreboardText( m_hTitleFont, szTitle, maxWide );
+	BmsUI_DrawText( m_hTitleFont, left, y, ScoreboardHeaderColor( s_clrHighlight ), szTitle );
+
+	y += surface()->GetFontTall( m_hTitleFont ) + BmsUI_YRes( 2 );
+
+	wchar_t szSubtitle[256];
+	szSubtitle[0] = 0;
+	if ( g_pGameRules && !g_pGameRules->IsCoOp() )
+	{
+		bool bTeamplay = g_pGameRules && g_pGameRules->IsTeamplay();
+		const wchar_t *pszMode = g_pVGuiLocalize->Find( bTeamplay ? "#ScoreBoard_TeamDeathmatch" : "#ScoreBoard_Deathmatch" );
+		V_wcsncpy( szSubtitle, pszMode ? pszMode : ( bTeamplay ? L"Team Deathmatch" : L"Deathmatch" ), sizeof( szSubtitle ) );
+	}
+
+	char szMap[96];
+	V_FileBase( engine->GetLevelName(), szMap, sizeof( szMap ) );
+
+	wchar_t szText[96];
+	if ( szMap[0] )
+	{
+		g_pVGuiLocalize->ConvertANSIToUnicode( szMap, szText, sizeof( szText ) );
+		if ( szSubtitle[0] )
+			V_wcsncat( szSubtitle, L" / ", ARRAYSIZE( szSubtitle ) );
+		V_wcsncat( szSubtitle, szText, ARRAYSIZE( szSubtitle ) );
+	}
+
+	if ( m_wszMapName[0] )
+	{
+		const wchar_t *pszNextMap = L"Next map: ";
+		int mapWide = BmsUI_GetTextWide( m_hSubtitleFont, m_wszMapName );
+		int nextMapWide = mapWide + BmsUI_GetTextWide( m_hSubtitleFont, pszNextMap );
+		int mapX = right - mapWide;
+		BmsUI_DrawText( m_hSubtitleFont, mapX - BmsUI_GetTextWide( m_hSubtitleFont, pszNextMap ), y, ScoreboardHeaderColor( s_clrRowLocal ), pszNextMap );
+		BmsUI_DrawText( m_hSubtitleFont, right - BmsUI_GetTextWide( m_hSubtitleFont, m_wszMapName ), y, ScoreboardHeaderColor( s_clrHighlight ), m_wszMapName );
+		maxWide = right - nextMapWide - BmsUI_YRes( 32 ) - left;
+	}
+
+	if ( BmsUI_GetTextWide( m_hSubtitleFont, szSubtitle ) > maxWide )
+		TruncateScoreboardText( m_hSubtitleFont, szSubtitle, maxWide );
+
+	int x = left;
+	for ( wchar_t *p = szSubtitle; *p; )
+	{
+		bool bSeparator = ( *p == L'/' );
+		wchar_t *pEnd = p + 1;
+		if ( !bSeparator )
+		{
+			while ( *pEnd && *pEnd != L'/' )
+				pEnd++;
+		}
+		V_wcsncpy( szText, p, ( pEnd - p + 1 ) * sizeof( wchar_t ) );
+		p = pEnd;
+
+		BmsUI_DrawText( m_hSubtitleFont, x, y, ScoreboardHeaderColor( bSeparator ? s_clrRowLocal : s_clrHighlight ), szText );
+		x += BmsUI_GetTextWide( m_hSubtitleFont, szText );
+	}
+
+	y += surface()->GetFontTall( m_hSubtitleFont ) + BmsUI_YRes( 22 );
+
+	ScoreboardColumns_t cols;
+	GetColumns( wide, cols );
+
+	ScoreboardLabel_t labels[] =
+	{
+		{ "#PlayerName", L"Name", cols.m_iName, false },
+		{ "#PlayerScore", L"Score", cols.m_iScore, true },
+		{ "#PlayerDeath", L"Deaths", cols.m_iDeaths, true },
+		{ "#PlayerPing", L"Ping", cols.m_iPing, true },
+	};
+
+	for ( int i = 0; i < ARRAYSIZE( labels ); i++ )
+	{
+		wchar_t szLabel[64];
+		const wchar_t *pszLabel = g_pVGuiLocalize->Find( labels[i].m_pszToken );
+		V_wcsncpy( szLabel, pszLabel ? pszLabel : labels[i].m_pszDefault, sizeof( szLabel ) );
+		for ( wchar_t *p = szLabel; *p; p++ )
+			*p = towupper( *p );
+
+		if ( labels[i].m_bRightAlign )
+			BmsUI_DrawText( m_hLabelFont, labels[i].m_x - BmsUI_GetTextWide( m_hLabelFont, szLabel ), y, BmsUI_FadeColor( s_clrTextFaint ), szLabel );
+		else
+			BmsUI_DrawText( m_hLabelFont, labels[i].m_x, y, BmsUI_FadeColor( s_clrTextFaint ), szLabel );
+	}
+
+	y += surface()->GetFontTall( m_hLabelFont ) + BmsUI_YRes( 8 );
+	int lineRight = wide - BmsUI_YRes( 16 );
+	int lineLeft = BmsUI_YRes( 16 );
+	surface()->DrawSetColor( BmsUI_FadeColor( s_clrSeparator ) );
+	surface()->DrawFilledRect( lineLeft, y, lineRight, y + 1 );
 }
 
 int CBlackMesaScoreboardDialog::GetHeaderTall()
@@ -340,16 +476,163 @@ int CBlackMesaScoreboardDialog::GetHeaderTall()
 
 int CBlackMesaScoreboardDialog::PaintSpectators( bool bPaint, int y, int wide, ScoreboardColumns_t &cols )
 {
-	return 0;
+	IGameResources *gr = GameResources();
+	int nSpectators = Max( m_HLTVSpectators, 0 ) + m_Spectators.Count();
+	if ( !gr || !nSpectators )
+		return 0;
+
+	int left = BmsUI_YRes( 32 );
+	int right = wide - BmsUI_YRes( 32 );
+	int lineTall = surface()->GetFontTall( m_hSmallFont ) + BmsUI_YRes( 4 );
+	int labelY = y + BmsUI_YRes( 18 );
+
+	wchar_t szLabel[64];
+	const wchar_t *pszLabel = g_pVGuiLocalize->Find( "#Spectators" );
+	V_wcsncpy( szLabel, pszLabel ? pszLabel : L"Spectators", sizeof( szLabel ) );
+	for ( wchar_t *p = szLabel; *p; p++ )
+		*p = towupper( *p );
+
+	wchar_t szCount[16];
+	V_snwprintf( szCount, ARRAYSIZE( szCount ), L"  %d", nSpectators );
+	V_wcsncat( szLabel, szCount, ARRAYSIZE( szLabel ) );
+
+	if ( bPaint )
+		BmsUI_DrawText( m_hLabelFont, left, labelY, BmsUI_FadeColor( s_clrTextFaint ), szLabel );
+
+	int nameY = labelY + surface()->GetFontTall( m_hLabelFont ) + BmsUI_YRes( 4 );
+	const wchar_t *pszSeparator = L",  ";
+	int separatorWide = BmsUI_GetTextWide( m_hSmallFont, pszSeparator );
+	int x = left;
+	int maxWide = right - left;
+	for ( int i = 0; i < m_Spectators.Count(); i++ )
+	{
+		char szName[32];
+		wchar_t wszName[36];
+		UTIL_MakeSafeName( gr->GetPlayerName( m_Spectators[i] ), szName, sizeof( szName ) );
+		g_pVGuiLocalize->ConvertANSIToUnicode( szName, wszName, sizeof( wszName ) );
+		if ( BmsUI_GetTextWide( m_hSmallFont, wszName ) > maxWide )
+			TruncateScoreboardText( m_hSmallFont, wszName, maxWide );
+
+		int nameWide = BmsUI_GetTextWide( m_hSmallFont, wszName );
+		bool bLast = ( i == m_Spectators.Count() - 1 );
+		int itemWide = nameWide + ( bLast ? 0 : separatorWide );
+		if ( x > left && x + itemWide > right )
+		{
+			x = left;
+			nameY += lineTall;
+		}
+
+		if ( bPaint && nameY + lineTall >= 0 && nameY <= m_pPlayerList->GetTall() )
+		{
+			Color clr = gr->IsLocalPlayer( m_Spectators[i] ) ? s_clrHighlight : s_clrTextDim;
+			BmsUI_DrawText( m_hSmallFont, x, nameY, BmsUI_FadeColor( clr ), wszName );
+			if ( !bLast )
+				BmsUI_DrawText( m_hSmallFont, x + nameWide, nameY, BmsUI_FadeColor( s_clrTextFaint ), pszSeparator );
+		}
+
+		x += itemWide;
+	}
+
+	if ( m_Spectators.Count() > 0 )
+		nameY += lineTall;
+
+	return nameY - y;
 }
 
 void CBlackMesaScoreboardDialog::PaintScrollBar()
 {
+	int listTall = m_pPlayerList->GetTall();
+	if ( listTall >= m_iContentTall || listTall <= 0 )
+		return;
+
+	int barWide = BmsUI_YRes( 3 );
+	int x = m_pPlayerList->GetWide() - BmsUI_YRes( 7 );
+	int thumbTall = MAX( BmsUI_YRes( 32 ), listTall * listTall / m_iContentTall );
+	int thumbY = ( listTall - thumbTall ) * m_iScrollOffset / ( m_iContentTall - listTall );
+	int right = x + barWide;
+
+	surface()->DrawSetColor( BmsUI_FadeColor( Color( 255, 255, 255, 25 ) ) );
+	surface()->DrawFilledRect( x, 0, right, listTall );
+
+	surface()->DrawSetColor( BmsUI_FadeColor( Color( 255, 255, 255, 110 ) ) );
+	surface()->DrawFilledRect( x, thumbY, right, thumbY + thumbTall );
 }
 
 int CBlackMesaScoreboardDialog::PaintTeamHeader( bool bPaint, int iTeam, int y, int wide, ScoreboardColumns_t &cols )
 {
-	return 0;
+	int headerTall = BmsUI_YRes( 54 );
+	if ( !bPaint || y + headerTall < 0 || y > m_pPlayerList->GetTall() )
+		return headerTall;
+
+	IGameResources *gr = GameResources();
+	Color clrTeam = BmsUI_GetTeamColor( iTeam, s_clrHighlight );
+	int lineTall = BmsUI_YRes( 2 );
+	int contentTall = headerTall - lineTall;
+
+	int logoSize = BmsUI_YRes( 38 );
+	DrawScoreboardIcon( iTeam == TEAM_HEV ? m_iTexLambda : m_iTexHECU, cols.m_iAvatar, y + ( contentTall - logoSize ) / 2, logoSize, Color( 255, 255, 255, 255 ) );
+
+	wchar_t szTeamName[64];
+	const wchar_t *pszTeamName = g_pVGuiLocalize->Find( iTeam == TEAM_HEV ? "#BMS_Team_HEV" : "#BMS_Team_HGrunt" );
+	if ( !pszTeamName )
+		pszTeamName = iTeam == TEAM_HEV ? L"Scientists" : L"Marines";
+	V_wcsncpy( szTeamName, pszTeamName, sizeof( szTeamName ) );
+
+	int nPlayers = 0;
+	int nDeaths = 0;
+	for ( int i = 0; i < m_Players.Count(); i++ )
+	{
+		if ( m_Players[i].m_iTeam != iTeam )
+			continue;
+		nDeaths += m_Players[i].m_iDeaths;
+		nPlayers++;
+	}
+
+	int textY = y + ( contentTall - surface()->GetFontTall( m_hTeamFont ) ) / 2;
+	BmsUI_DrawText( m_hTeamFont, cols.m_iName, textY, BmsUI_FadeColor( clrTeam ), szTeamName );
+
+	wchar_t szSubtitle[64];
+	{
+		wchar_t szCount[16];
+		V_snwprintf( szCount, ARRAYSIZE( szCount ), L"%d", nPlayers );
+
+		const wchar_t *pszFormat = g_pVGuiLocalize->Find( nPlayers == 1 ? "#ScoreBoard_Player" : "#ScoreBoard_Players" );
+		if ( pszFormat )
+		{
+			wchar_t szPlayers[128];
+			g_pVGuiLocalize->ConstructString( szPlayers, sizeof( szPlayers ), pszFormat, 2, L"", szCount );
+
+			const wchar_t *p = szPlayers;
+			while ( *p == L' ' || *p == L'-' || *p == 0x2013 || *p == 0x2014 )
+				p++;
+			V_wcsncpy( szSubtitle, p, sizeof( szSubtitle ) );
+		}
+		else
+		{
+			V_wcsncpy( szSubtitle, szCount, sizeof( szSubtitle ) );
+		}
+	}
+
+	int subtitleX = cols.m_iName + BmsUI_GetTextWide( m_hTeamFont, szTeamName ) + BmsUI_YRes( 12 );
+	int subtitleY = textY + surface()->GetFontTall( m_hTeamFont ) - surface()->GetFontTall( m_hSmallFont ) - BmsUI_YRes( 2 );
+	BmsUI_DrawText( m_hSmallFont, subtitleX, subtitleY, BmsUI_FadeColor( s_clrTextDim ), szSubtitle );
+
+	wchar_t szText[16];
+	V_snwprintf( szText, ARRAYSIZE( szText ), L"%d", gr ? gr->GetTeamScore( iTeam ) : 0 );
+	BmsUI_DrawText( m_hTeamFont, cols.m_iScore - BmsUI_GetTextWide( m_hTeamFont, szText ), textY, BmsUI_FadeColor( clrTeam ), szText );
+
+	Color clrDeaths( clrTeam.r(), clrTeam.g(), clrTeam.b(), clrTeam.a() * 0.55f );
+	V_snwprintf( szText, ARRAYSIZE( szText ), L"%d", nDeaths );
+	BmsUI_DrawText( m_hTeamFont, cols.m_iDeaths - BmsUI_GetTextWide( m_hTeamFont, szText ), textY, BmsUI_FadeColor( clrDeaths ), szText );
+
+	int lineY = y + contentTall;
+	int lineBottom = lineY + lineTall;
+	int right = wide - BmsUI_YRes( 16 );
+	int left = BmsUI_YRes( 16 );
+	surface()->DrawSetColor( BmsUI_FadeColor( Color( clrTeam.r(), clrTeam.g(), clrTeam.b(), 200 ) ) );
+	surface()->DrawFilledRect( left, lineY, right, lineBottom );
+
+	return headerTall;
 }
 
 void CBlackMesaScoreboardDialog::ApplySchemeSettings( vgui::IScheme *pScheme )
@@ -374,9 +657,9 @@ void CBlackMesaScoreboardDialog::ApplySchemeSettings( vgui::IScheme *pScheme )
 		m_iTexDominated = LoadScoreboardTexture( "vgui/icons/icon_dominated" );
 		m_iTexNemesis = LoadScoreboardTexture( "vgui/icons/icon_nemesis" );
 		m_iTexVoice = LoadScoreboardTexture( "vgui/icons/icon_voice_chat" );
-		m_iTexFirst = LoadScoreboardTexture( "vgui/icons/icon_placement_first" );
-		m_iTexSecond = LoadScoreboardTexture( "vgui/icons/icon_placement_second" );
-		m_iTexThird = LoadScoreboardTexture( "vgui/icons/icon_placement_third" );
+		m_iTexPlacement[0] = LoadScoreboardTexture( "vgui/icons/icon_placement_first" );
+		m_iTexPlacement[1] = LoadScoreboardTexture( "vgui/icons/icon_placement_second" );
+		m_iTexPlacement[2] = LoadScoreboardTexture( "vgui/icons/icon_placement_third" );
 	}
 
 	for ( int i = 0; i < m_mapAvatars.MaxElement(); i++ )
@@ -424,7 +707,7 @@ CBlackMesaScoreboardDialog::CBlackMesaScoreboardDialog( IViewPort *pViewPort ) :
 	m_iTexDominated = -1;
 	m_iTexNemesis = -1;
 	m_iTexVoice = -1;
-	m_iTexFirst = m_iTexSecond = m_iTexThird = -1;
+	m_iTexPlacement[0] = m_iTexPlacement[1] = m_iTexPlacement[2] = -1;
 	m_mapAvatars.SetLessFunc( DefLessFunc( CSteamID ) );
 
 	SetProportional( true );
@@ -530,14 +813,156 @@ void CBlackMesaScoreboardDialog::UpdatePlayerInfo()
 	}
 }
 
-CAvatarImage *CBlackMesaScoreboardDialog::GetAvatar( int iPlayerIndex, int x, int y, int size, float flAlpha )
+void CBlackMesaScoreboardDialog::DrawAvatar( int iPlayerIndex, int x, int y, int size, float flAlpha )
 {
-	return NULL;
+	if ( !steamapicontext || !steamapicontext->SteamUtils() )
+		return;
+
+	player_info_t pi;
+	if ( !engine->GetPlayerInfo( iPlayerIndex, &pi ) )
+		return;
+
+	if ( !pi.friendsID )
+		return;
+
+	CSteamID steamID( pi.friendsID, 1, steamapicontext->SteamUtils()->GetConnectedUniverse(), k_EAccountTypeIndividual );
+
+	CAvatarImage *pImage;
+	int idx = m_mapAvatars.Find( steamID );
+	if ( idx == m_mapAvatars.InvalidIndex() )
+	{
+		pImage = new CAvatarImage();
+		pImage->SetDrawFriend( false );
+		pImage->SetAvatarSteamID( steamID, size > 40 ? k_EAvatarSize64x64 : k_EAvatarSize32x32 );
+		m_mapAvatars.Insert( steamID, pImage );
+	}
+	else
+	{
+		pImage = m_mapAvatars[idx];
+		if ( !pImage )
+			return;
+	}
+
+	if ( BmsUI_IsFading() )
+		return;
+
+	pImage->SetAvatarSize( size, size );
+	pImage->SetPos( x, y );
+	pImage->Paint();
+
+	if ( pImage->IsValid() && flAlpha < 1.0f )
+	{
+		surface()->DrawSetColor( Color( 0, 0, 0, ( 1.0f - flAlpha ) * 255.0f ) );
+		surface()->DrawFilledRect( x, y, x + size, y + size );
+	}
 }
 
 int CBlackMesaScoreboardDialog::PaintPlayerRow( bool bPaint, ScoreboardPlayer_t *pPlayer, int iRow, int y, int wide, ScoreboardColumns_t &cols )
 {
-	return 0;
+	int rowTall = BmsUI_YRes( 32 );
+	if ( !bPaint )
+	{
+		if ( pPlayer->m_bLocalPlayer )
+			m_iLocalPlayerY = y;
+		return rowTall;
+	}
+
+	if ( y + rowTall < 0 || y > m_pPlayerList->GetTall() )
+		return rowTall;
+
+	bool bTeams = m_iNumTeamSections > 0;
+	Color clrTeam = bTeams ? BmsUI_GetTeamColor( pPlayer->m_iTeam, s_clrHighlight ) : s_clrHighlight;
+
+	int left = BmsUI_YRes( 16 );
+	int right = wide - BmsUI_YRes( 16 );
+	if ( pPlayer->m_bLocalPlayer )
+	{
+		surface()->DrawSetColor( BmsUI_FadeColor( Color( clrTeam.r(), clrTeam.g(), clrTeam.b(), 45 ) ) );
+		surface()->DrawFilledRect( left, y, right, y + rowTall );
+	}
+	else if ( iRow % 2 == 1 && !BmsUI_IsFading() )
+	{
+		surface()->DrawSetColor( BmsUI_FadeColor( s_clrRowShade ) );
+		surface()->DrawFilledRect( left, y, right, y + rowTall );
+	}
+
+	float flAlpha = ( pPlayer->m_bAlive || m_bIntermission ) ? 1.0f : 0.5f;
+	int textY = y + ( rowTall - surface()->GetFontTall( m_hRowFont ) ) / 2;
+
+	if ( !bTeams )
+	{
+		int rankSize = BmsUI_YRes( 24 );
+		int rankRight = cols.m_iAvatar - BmsUI_YRes( 12 );
+		int rank = pPlayer->m_iRank;
+		if ( m_bIntermission && rank >= 0 && rank <= 3 )
+		{
+			DrawScoreboardIcon( m_iTexPlacement[rank - 1], rankRight - rankSize, y + ( rowTall - rankSize ) / 2, rankSize, Color( 255, 255, 255, 255 ) );
+		}
+		else
+		{
+			const Color &clrRank = ( rank == 1 ) ? s_clrHighlight : s_clrTextFaint;
+			wchar_t szRank[16];
+			V_snwprintf( szRank, ARRAYSIZE( szRank ), L"%d", rank );
+			BmsUI_DrawText( m_hRowFont, rankRight - BmsUI_GetTextWide( m_hRowFont, szRank ), textY, BmsUI_FadeColor( clrRank ), szRank );
+		}
+	}
+
+	int avatarSize = BmsUI_YRes( 24 );
+	DrawAvatar( pPlayer->m_iIndex, cols.m_iAvatar + ( BmsUI_YRes( 38 ) - avatarSize ) / 2, y + ( rowTall - avatarSize ) / 2, avatarSize, flAlpha );
+
+	int iconSize = BmsUI_YRes( 20 );
+	int iconGap = BmsUI_YRes( 6 );
+	int iconStride = iconSize + iconGap;
+	int nIcons = pPlayer->m_bDeveloper + ( pPlayer->m_iStatusIcon != -1 );
+
+	wchar_t szName[36];
+	V_wcsncpy( szName, pPlayer->m_wszName, sizeof( szName ) );
+	int maxWide = cols.m_iNameEnd - cols.m_iName - nIcons * iconStride;
+	if ( BmsUI_GetTextWide( m_hRowFont, szName ) > maxWide )
+		TruncateScoreboardText( m_hRowFont, szName, maxWide );
+
+	const Color &clrName = bTeams ? clrTeam : ( pPlayer->m_bLocalPlayer ? s_clrHighlight : s_clrText );
+	BmsUI_DrawText( m_hRowFont, cols.m_iName, textY, BmsUI_FadeColor( Color( clrName.r(), clrName.g(), clrName.b(), clrName.a() * flAlpha ) ), szName );
+
+	int iconX = cols.m_iName + BmsUI_GetTextWide( m_hRowFont, szName ) + iconGap;
+	int iconY = y + ( rowTall - iconSize ) / 2;
+	if ( pPlayer->m_bDeveloper )
+	{
+		DrawScoreboardIcon( m_iTexDeveloper, iconX, iconY, iconSize, Color( 255, 255, 255, 255 ) );
+		iconX += iconStride;
+	}
+	if ( pPlayer->m_iStatusIcon != -1 )
+		DrawScoreboardIcon( pPlayer->m_iStatusIcon, iconX, iconY, iconSize, Color( 255, 255, 255, 255 ) );
+
+	wchar_t szText[16];
+	V_snwprintf( szText, ARRAYSIZE( szText ), L"%d", pPlayer->m_iScore );
+	BmsUI_DrawText( m_hRowFont, cols.m_iScore - BmsUI_GetTextWide( m_hRowFont, szText ), textY, BmsUI_FadeColor( s_clrText ), szText );
+
+	V_snwprintf( szText, ARRAYSIZE( szText ), L"%d", pPlayer->m_iDeaths );
+	BmsUI_DrawText( m_hRowFont, cols.m_iDeaths - BmsUI_GetTextWide( m_hRowFont, szText ), textY, BmsUI_FadeColor( s_clrTextDim ), szText );
+
+	if ( pPlayer->m_bFakePlayer )
+	{
+		BmsUI_DrawText( m_hRowFont, cols.m_iPing - BmsUI_GetTextWide( m_hRowFont, L"BOT" ), textY, BmsUI_FadeColor( s_clrTextFaint ), L"BOT" );
+	}
+	else
+	{
+		V_snwprintf( szText, ARRAYSIZE( szText ), L"%d", pPlayer->m_iPing );
+		BmsUI_DrawText( m_hRowFont, cols.m_iPing - BmsUI_GetTextWide( m_hRowFont, szText ), textY, BmsUI_FadeColor( s_clrTextDim ), szText );
+	}
+
+	CVoiceStatus *pVoiceMgr = GetClientVoiceMgr();
+	if ( !pVoiceMgr || pPlayer->m_bFakePlayer )
+		return rowTall;
+
+	int voiceSize = BmsUI_YRes( 20 );
+	int voiceY = y + ( rowTall - voiceSize ) / 2;
+	if ( !pPlayer->m_bLocalPlayer && pVoiceMgr->IsPlayerBlocked( pPlayer->m_iIndex ) )
+		DrawScoreboardIcon( m_iTexVoice, cols.m_iVoice, voiceY, voiceSize, s_clrDead );
+	else if ( pPlayer->m_bLocalPlayer ? pVoiceMgr->IsLocalPlayerSpeaking() : pVoiceMgr->IsPlayerSpeaking( pPlayer->m_iIndex ) )
+		DrawScoreboardIcon( m_iTexVoice, cols.m_iVoice, voiceY, voiceSize, s_clrText );
+
+	return rowTall;
 }
 
 int CBlackMesaScoreboardDialog::PaintRows( bool bPaint, int wide )

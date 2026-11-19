@@ -40,7 +40,7 @@ using namespace vgui;
 //-----------------------------------------------------------------------------
 // Purpose: Constructor
 //-----------------------------------------------------------------------------
-COptionsSubKeyboard::COptionsSubKeyboard(vgui::Panel *parent) : PropertyPage(parent, NULL)
+COptionsSubKeyboard::COptionsSubKeyboard(vgui::Panel *parent, const char *name) : PropertyPage(parent, name)
 {
 	memset( m_Bindings, 0, sizeof( m_Bindings ));
 

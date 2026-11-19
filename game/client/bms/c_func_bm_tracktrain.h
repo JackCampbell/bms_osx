@@ -10,24 +10,7 @@
 #pragma once
 #endif
 
-class C_FuncTrackTrain : public C_BaseEntity
-{
-public:
-	DECLARE_CLASS( C_FuncTrackTrain, C_BaseEntity );
-	DECLARE_CLIENTCLASS();
-
-public:
-	virtual void OnDataChanged( DataUpdateType_t updateType );
-	virtual bool GetSoundSpatialization( SpatializationInfo_t& info );
-
-	virtual bool IsBaseTrain( void ) const { return true; }
-
-
-private:
-	int m_nLongAxis;
-	float m_flRadius;
-	float m_flLineLength;
-};
+#include "c_func_tracktrain.h"
 
 class C_BMS_FuncTrackTrain : public C_FuncTrackTrain
 {

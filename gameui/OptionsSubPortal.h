@@ -30,7 +30,7 @@ class COptionsSubPortal : public vgui::PropertyPage
 	DECLARE_CLASS_SIMPLE( COptionsSubPortal, vgui::PropertyPage );
 
 public:
-	COptionsSubPortal(vgui::Panel *parent);
+	COptionsSubPortal(vgui::Panel *parent, const char *name);
 	~COptionsSubPortal();
 
 	virtual void OnResetData();

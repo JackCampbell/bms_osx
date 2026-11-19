@@ -25,6 +25,14 @@
 #ifdef CLIENT_DLL
 #define CBM_MP_GameRules C_BM_MP_GameRules
 #define CBM_MP_GameRulesProxy C_BM_MP_GameRulesProxy
+
+#define BM_DMG_TIMEBASED		0x7f8010
+#define BM_DMG_GIBCORPSE		0x20002441
+#define BM_DMG_SHOWNHUD			0x774118
+#define BM_DMG_NOPHYSICSFORCE	0x1
+#define BM_DMG_NOBLEED			0x120000
+
+extern ConVar fraglimit;
 #endif
 
 class CBlackMesaPlayer;
@@ -91,6 +99,24 @@ public:
 	CBM_MP_GameRules();
 	virtual ~CBM_MP_GameRules();
 
+#ifdef CLIENT_DLL
+	// CGameRules
+	virtual bool	Damage_IsTimeBased( int iDmgType ) { return ( iDmgType & BM_DMG_TIMEBASED ) != 0; }
+	virtual bool	Damage_ShouldGibCorpse( int iDmgType ) { return ( iDmgType & BM_DMG_GIBCORPSE ) != 0; }
+	virtual bool	Damage_ShowOnHUD( int iDmgType ) { return ( iDmgType & BM_DMG_SHOWNHUD ) != 0; }
+	virtual bool	Damage_NoPhysicsForce( int iDmgType ) { return ( iDmgType & BM_DMG_NOPHYSICSFORCE ) != 0; }
+	virtual bool	Damage_ShouldNotBleed( int iDmgType ) { return ( iDmgType & BM_DMG_NOBLEED ) != 0; }
+	virtual int		Damage_GetTimeBased( void ) { return BM_DMG_TIMEBASED; }
+	virtual int		Damage_GetShouldGibCorpse( void ) { return BM_DMG_GIBCORPSE; }
+	virtual int		Damage_GetShowOnHud( void ) { return BM_DMG_SHOWNHUD; }
+	virtual int		Damage_GetNoPhysicsForce( void ) { return BM_DMG_NOPHYSICSFORCE; }
+	virtual int		Damage_GetShouldNotBleed( void ) { return BM_DMG_NOBLEED; }
+
+	virtual bool	ShouldCollide( int collisionGroup0, int collisionGroup1 );
+	virtual bool	IsConnectedUserInfoChangeAllowed( CBasePlayer *pPlayer );
+	virtual float	CalcMaxSafeFallSpeed( void );
+	virtual void	ModifySentChat( char *pBuf, int iBufSize );
+#else
 	// CAutoGameSystemPerFrame
 	virtual void	LevelInitPostEntity( void );
 	virtual void	LevelShutdownPostEntity( void );
@@ -111,7 +137,6 @@ public:
 	virtual bool	IsConnectedUserInfoChangeAllowed( CBasePlayer *pPlayer );
 	virtual float	CalcMaxSafeFallSpeed( void );
 
-#ifndef CLIENT_DLL
 	virtual void	Precache( void );
 	virtual void	Think( void );
 	virtual bool	FAllowFlashlight( void );
@@ -137,11 +162,20 @@ public:
 	virtual void	GoToIntermission( void );
 #endif
 
+#ifdef CLIENT_DLL
+	// Client-only virtuals of retail slots 60/61, not identified yet (named by retail address).
+	virtual bool	Virtual_29a0b0( void ) { return false; }
+	virtual bool	Virtual_29a0c0( void ) { return false; }
+
+	virtual int		GetFragLimit( void ) const { return fraglimit.GetInt(); }
+	virtual bool	GetOverrideColors( int iPlayer, color32 (&colors)[3] ) const { return false; }
+#else
 	virtual int		GetFragLimit( void ) const;
 	virtual bool	GetOverrideColors( int iPlayer, color32 (&colors)[3] ) const;
+#endif
+	virtual void	GetPlayerPlacements( PlayerPlacements_t &placements );
 
 #ifndef CLIENT_DLL
-	virtual void	GetPlayerPlacements( PlayerPlacements_t &placements );
 	virtual void	Activate( void );
 	virtual void	RestoreWorld( void );
 	virtual void	State_Transition( EBM_MP_GameRulesStates newState );
@@ -176,7 +210,7 @@ public:
 	virtual void	UpdateTimeAnnouncements( void );
 	virtual void	ClearReconnectionInformation( void );
 	virtual void	BuildSpawnPointList( void );
-	virtual CBaseEntity *FindSpawnSpot( const SpawnPointList_t &spawnPoints, CBasePlayer *pPlayer );
+	virtual SSpawnPointProperties *FindSpawnSpot( const SpawnPointList_t &spawnPoints, CBasePlayer *pPlayer );
 	virtual int		IsEntityASpawnpoint( CBaseEntity *pEntity, bool &bIsSpawnpoint );
 #endif
 

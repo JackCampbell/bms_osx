@@ -5,13 +5,15 @@
 //=============================================================================//
 
 #include "cbase.h"
+#ifndef CLIENT_DLL
 #include "BotAIAnimationLayer.h"
 #include "BotAI.h"
 #include "BaseAnimatingOverlay.h"
-
+#include "Path/NextBotChasePath.h"
+#endif
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
+#ifndef CLIENT_DLL
 #define BOTAI_ANIMLAYER_NO_ORDER	6
 
 BEGIN_SEND_TABLE_NOBASE( CBotAIAnimationLayer, DT_BotAIAnimationLayer )
@@ -60,3 +62,4 @@ void CBotAIAnimationLayer::Update( CAnimationLayer *pLayer )
 
 	m_flLastUpdate = pLayer->m_flCycle;
 }
+#endif // !CLIENT_DLL

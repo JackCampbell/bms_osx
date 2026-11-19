@@ -1,0 +1,24 @@
+diff --git a/game/shared/bms/env_beam_team.cpp b/game/shared/bms/env_beam_team.cpp
+index 40769c68..5976b7b9 100644
+--- a/game/shared/bms/env_beam_team.cpp
++++ b/game/shared/bms/env_beam_team.cpp
+@@ -36,2 +36,3 @@ END_PREDICTION_DATA()
+ 
++#ifndef CLIENT_DLL
+ BEGIN_NETWORK_TABLE( CEnvBeamTeam, DT_EnvBeamTeamPredictableId )
+@@ -39,3 +40,2 @@ END_NETWORK_TABLE()
+ 
+-#ifndef CLIENT_DLL
+ BEGIN_DATADESC( CEnvBeamTeam )
+diff --git a/game/shared/bms/env_sprite_team.cpp b/game/shared/bms/env_sprite_team.cpp
+index 71fcebe3..7910924a 100644
+--- a/game/shared/bms/env_sprite_team.cpp
++++ b/game/shared/bms/env_sprite_team.cpp
+@@ -34,2 +34,3 @@ END_PREDICTION_DATA()
+ 
++#ifndef CLIENT_DLL
+ BEGIN_NETWORK_TABLE( CSpriteTeam, DT_SpriteTeamPredictableId )
+@@ -37,3 +38,2 @@ END_NETWORK_TABLE()
+ 
+-#ifndef CLIENT_DLL
+ BEGIN_DATADESC( CSpriteTeam )

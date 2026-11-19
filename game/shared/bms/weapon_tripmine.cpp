@@ -15,6 +15,10 @@
 #include "bms_basedetenator.h"
 #include "saverestore_utlvector.h"
 #endif
+#ifdef CLIENT_DLL
+#include "c_bms_player.h"
+#include "bms_viewmodel.h"
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -98,12 +102,16 @@ public:
 			return;
 
 		pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_PRIMARY );
+#ifndef CLIENT_DLL
 		pPlayer->m_PainSoundTimer.Invalidate();
+#endif
 
 		SendWeaponAnimResetAttack( ACT_VM_PRIMARYATTACK, 0.0f );
 		SetNextReload( gpGlobals->curtime + SequenceDuration() );
 
+#ifndef CLIENT_DLL
 		pPlayer->OnMyWeaponFired( this );
+#endif
 	}
 
 #ifndef CLIENT_DLL

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Decompile retail client.so functions with headless Ghidra (project imported with -noanalysis).
-# usage: dec.sh <out.c> 0xADDR [...]        or   dec.sh --tu <link index> <out.c>
+# usage: dec.sh <out.c> 0xADDR [...]        or   dec.sh --tu <out.c> <link index>
 # Ghidra 12.2 with arm64 natives (cb-npc1 lane build); project in $G/proj.
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../../.." && pwd)
