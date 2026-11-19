@@ -796,7 +796,7 @@ void CBlackMesaPlayerAnimState::RestartGesture( int iGestureSlot, Activity iGest
 #else
 	m_aGestureSlots[iGestureSlot].m_pAnimLayer->m_flCycle = 0.0f;
 #endif
-#line 790
+#line 795
 	m_aGestureSlots[iGestureSlot].m_pAnimLayer->m_flPrevCycle = 0.0f;
 }
 
@@ -1303,7 +1303,7 @@ void CBlackMesaPlayerAnimState::UpdateGestureLayer( CStudioHdr *pStudioHdr, Gest
 #else
 	pGesture->m_pAnimLayer->m_flCycle = flCycle;
 #endif
-#line 1292
+#line 1297
 
 	if( flCycle > 1.0f )
 	{
@@ -1322,7 +1322,7 @@ void CBlackMesaPlayerAnimState::UpdateGestureLayer( CStudioHdr *pStudioHdr, Gest
 #else
 			pGesture->m_pAnimLayer->m_flCycle = 1.0f;
 #endif
-#line 1306
+#line 1311
 		}
 	}
 
@@ -1349,7 +1349,7 @@ bool CBlackMesaPlayerAnimState::ShouldUpdateAnimState()
 	if ( GetBasePlayer()->IsDormant() )
 		return false;
 #endif
-#line 1328
+#line 1333
 	// By default, don't update their animation state when they're dead because they're
 	// either a ragdoll or they're not drawn.
 	return (GetBasePlayer()->IsAlive() || m_bDying);
