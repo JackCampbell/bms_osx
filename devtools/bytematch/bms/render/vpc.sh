@@ -5,7 +5,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=$(cd "$HERE/../../../.." && pwd)
 LB=$SRC/devtools/bytematch/bms/linux
-IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0}
+IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0}
 VPCBIN=${VPCBIN:-/Volumes/Expansion/mac-ports/blackmesa-work/build/vpc/vpc_linux_leak}
 PROJS=${*:-stdshader_dx9}
 plus=$(for p in $PROJS; do printf '+%s ' "$p"; done)

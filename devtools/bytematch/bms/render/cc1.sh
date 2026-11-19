@@ -14,6 +14,6 @@ cmd=$(echo "$cmd" | sed -E "s| -MMD -MP -MF [^ ]+ -MT [^ ]+||; s| -o [^ ]+\.o | 
 L=devtools/bytematch/bms/linux; mkdir -p obj_logs/cc1/$t
 docker run --rm --cpus "${CPUS:-2}" --name render-r2-cc1-$t-$$ --platform linux/amd64 -v "$PWD":/workspace/src \
   -v "$PWD/$L/fake_cpuinfo":/proc/cpuinfo:ro -v "$PWD/$L/image_env.sh":/image_env.sh:ro \
-  ${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0} \
+  ${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0} \
   bash -c ". /image_env.sh; cd /workspace/src/obj_logs/cc1/$t && cd /workspace/src/$P && $cmd $*" 2>&1 | grep -E 'error' | head
 ls obj_logs/cc1/$t
