@@ -599,19 +599,56 @@ bool CLagCompensationManager::BacktrackEntity( CBaseEntity *entity, float flTarg
 		restore->m_masterSequence = pAnimating->GetSequence();
 		restore->m_masterCycle = pAnimating->GetCycle();
 
-		pAnimating->SetSequence(record->m_masterSequence);
-		pAnimating->SetCycle(record->m_masterCycle);
-
-		// populate restore record's pose parameters
-		CStudioHdr *pHdr = pAnimating->GetModelPtr();
-		if ( pHdr )
+		bool interpolationAllowed = false;
+		if( prevRecord && (record->m_masterSequence == prevRecord->m_masterSequence) )
 		{
-			for( int i=0; i<pHdr->GetNumPoseParameters(); i++ )
-			{
-				restore->m_flPoseParameters[i] = pAnimating->GetPoseParameter( i );
+			// If the master state changes, all layers will be invalid too, so don't interp (ya know, interp barely ever happens anyway)
+			interpolationAllowed = true;
+		}
+		
+		////////////////////////
+		// First do the master settings
+		bool interpolatedMasters = false;
+		if( frac > 0.0f && interpolationAllowed )
+		{
+			interpolatedMasters = true;
+			pAnimating->SetSequence( Lerp( frac, record->m_masterSequence, prevRecord->m_masterSequence ) );
+			pAnimating->SetCycle( Lerp( frac, record->m_masterCycle, prevRecord->m_masterCycle ) );
 
-				// apply the record's pose parameter
-				pAnimating->SetPoseParameter( i, record->m_flPoseParameters[i] );
+			if( record->m_masterCycle > prevRecord->m_masterCycle )
+			{
+				// the older record is higher in frame than the newer, it must have wrapped around from 1 back to 0
+				// add one to the newer so it is lerping from .9 to 1.1 instead of .9 to .1, for example.
+				float newCycle = Lerp( frac, record->m_masterCycle, prevRecord->m_masterCycle + 1 );
+				pAnimating->SetCycle(newCycle < 1 ? newCycle : newCycle - 1 );// and make sure .9 to 1.2 does not end up 1.05
+			}
+			else
+			{
+				pAnimating->SetCycle( Lerp( frac, record->m_masterCycle, prevRecord->m_masterCycle ) );
+			}
+
+			CStudioHdr *pHdr = pAnimating->GetModelPtr();
+			if ( pHdr )
+			{
+				for( int i=0; i<pHdr->GetNumPoseParameters(); i++ )
+				{
+					//don't lerp pose params, just pick the closest
+					pAnimating->SetPoseParameter( i, record->m_flPoseParameters[i] );
+				}
+			}
+		}
+		if( !interpolatedMasters )
+		{
+			pAnimating->SetSequence(record->m_masterSequence);
+			pAnimating->SetCycle(record->m_masterCycle);
+
+			CStudioHdr *pHdr = pAnimating->GetModelPtr();
+			if ( pHdr )
+			{
+				for( int i=0; i<pHdr->GetNumPoseParameters(); i++ )
+				{
+					pAnimating->SetPoseParameter( i, record->m_flPoseParameters[i] );
+				}
 			}
 		}
 
@@ -632,12 +669,41 @@ bool CLagCompensationManager::BacktrackEntity( CBaseEntity *entity, float flTarg
 					restore->m_layerRecords[layerIndex].m_sequence = currentLayer->m_nSequence;
 					restore->m_layerRecords[layerIndex].m_weight = currentLayer->m_flWeight;
 
-					
-					currentLayer->m_flCycle = record->m_layerRecords[layerIndex].m_cycle;
-					currentLayer->m_nOrder = record->m_layerRecords[layerIndex].m_order;
-					currentLayer->m_nSequence = record->m_layerRecords[layerIndex].m_sequence;
-					currentLayer->m_flWeight = record->m_layerRecords[layerIndex].m_weight;
-					
+					bool interpolated = false;
+					if( (frac > 0.0f)  &&  interpolationAllowed )
+					{
+						LayerRecord &recordsLayerRecord = record->m_layerRecords[layerIndex];
+						LayerRecord &prevRecordsLayerRecord = prevRecord->m_layerRecords[layerIndex];
+						if( (recordsLayerRecord.m_order == prevRecordsLayerRecord.m_order)
+							&& (recordsLayerRecord.m_sequence == prevRecordsLayerRecord.m_sequence)
+							)
+						{
+							// We can't interpolate across a sequence or order change
+							interpolated = true;
+							if( recordsLayerRecord.m_cycle > prevRecordsLayerRecord.m_cycle )
+							{
+								// the older record is higher in frame than the newer, it must have wrapped around from 1 back to 0
+								// add one to the newer so it is lerping from .9 to 1.1 instead of .9 to .1, for example.
+								float newCycle = Lerp( frac, recordsLayerRecord.m_cycle, prevRecordsLayerRecord.m_cycle + 1 );
+								currentLayer->m_flCycle = newCycle < 1 ? newCycle : newCycle - 1;// and make sure .9 to 1.2 does not end up 1.05
+							}
+							else
+							{
+								currentLayer->m_flCycle = Lerp( frac, recordsLayerRecord.m_cycle, prevRecordsLayerRecord.m_cycle  );
+							}
+							currentLayer->m_nOrder = recordsLayerRecord.m_order;
+							currentLayer->m_nSequence = recordsLayerRecord.m_sequence;
+							currentLayer->m_flWeight = Lerp( frac, recordsLayerRecord.m_weight, prevRecordsLayerRecord.m_weight  );
+						}
+					}
+					if( !interpolated )
+					{
+						//Either no interp, or interp failed.  Just use record.
+						currentLayer->m_flCycle = record->m_layerRecords[layerIndex].m_cycle;
+						currentLayer->m_nOrder = record->m_layerRecords[layerIndex].m_order;
+						currentLayer->m_nSequence = record->m_layerRecords[layerIndex].m_sequence;
+						currentLayer->m_flWeight = record->m_layerRecords[layerIndex].m_weight;
+					}
 				}
 			}
 		}

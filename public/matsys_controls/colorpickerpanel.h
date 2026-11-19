@@ -151,11 +151,12 @@ public:
 	void	SetColor( int r, int g, int b, int a );
 	Color	GetColor( void ) { return m_CurrentColor; }
 
-private:
+protected:
 	MESSAGE_FUNC_PARAMS( OnPicked, "ColorPickerPicked", data );
 	MESSAGE_FUNC_PARAMS( OnPreview, "ColorPickerPreview", data );
 	MESSAGE_FUNC( OnCancelled, "ColorPickerCancel" );
 
+private:
 	void UpdateButtonColor();
 	Color m_CurrentColor;
 };

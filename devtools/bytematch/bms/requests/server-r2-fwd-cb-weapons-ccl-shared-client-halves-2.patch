@@ -1,0 +1,184 @@
+diff --git a/game/shared/bms/BotAIActivityFlags.cpp b/game/shared/bms/BotAIActivityFlags.cpp
+index fe49170c..988b041f 100644
+--- a/game/shared/bms/BotAIActivityFlags.cpp
++++ b/game/shared/bms/BotAIActivityFlags.cpp
+@@ -5,13 +5,13 @@
+ //=============================================================================//
+ 
+ #include "cbase.h"
+-#ifndef CLIENT_DLL
+ #include "BotAIActivityFlags.h"
++#ifndef CLIENT_DLL
+ #include "NextBot/NextBotEventResponderInterface.h"
+ #endif
+ // memdbgon must be the last include file in a .cpp file!!!
+ #include "tier0/memdbgon.h"
+-#ifndef CLIENT_DLL
++
+ int GetActivityFlags( Activity activity )
+ {
+ 	switch ( activity )
+@@ -24,4 +24,3 @@ int GetActivityFlags( Activity activity )
+ 		return BOTAI_ACTIVITY_FLAG_NONE;
+ 	}
+ }
+-#endif // !CLIENT_DLL
+diff --git a/game/shared/bms/bm_mp_coop_gamerules.cpp b/game/shared/bms/bm_mp_coop_gamerules.cpp
+index 64270b7b..4c0351d0 100644
+--- a/game/shared/bms/bm_mp_coop_gamerules.cpp
++++ b/game/shared/bms/bm_mp_coop_gamerules.cpp
+@@ -10,6 +10,11 @@
+ #include "bm_mp_teamplay_gamerules.h"
+ #include "coop/director.h"
+ #endif
++#ifdef CLIENT_DLL
++#include "bm_mp_coop_gamerules.h"
++#include "bm_mp_teamplay_gamerules.h"
++#endif
++#line 13
+ // memdbgon must be the last include file in a .cpp file!!!
+ #include "tier0/memdbgon.h"
+ #ifndef CLIENT_DLL
+@@ -116,3 +121,39 @@ void CBM_MP_Coop_GameRules::OnStateLeave( EBM_MP_GameRulesStates state )
+ 	}
+ }
+ #endif // !CLIENT_DLL
++
++#ifdef CLIENT_DLL
++REGISTER_GAMERULES_CLASS( CBM_MP_Coop_GameRules );
++
++BEGIN_NETWORK_TABLE_NOBASE( CBM_MP_Coop_GameRules, DT_BM_MP_Coop_GameRules )
++	RecvPropDataTable( "baseclass", 0, 0, &REFERENCE_RECV_TABLE( DT_BM_MP_GameRules ) ),
++END_NETWORK_TABLE()
++
++IMPLEMENT_NETWORKCLASS_ALIASED( BM_MP_Coop_GameRulesProxy, DT_BM_MP_Coop_GameRulesProxy )
++
++LINK_ENTITY_TO_CLASS( blackmesa_mp_coop_gamerules, CBM_MP_Coop_GameRulesProxy );
++
++void RecvProxy_BM_MP_Coop_GameRules( const RecvProp *pProp, void **pOut, void *pData, int objectID )
++{
++	CBM_MP_Coop_GameRules *pRules = (CBM_MP_Coop_GameRules *)BlackMesaMPTeamplayGameRules();
++	Assert( pRules );
++	*pOut = pRules;
++}
++
++BEGIN_RECV_TABLE( CBM_MP_Coop_GameRulesProxy, DT_BM_MP_Coop_GameRulesProxy )
++	RecvPropDataTable( "blackmesa_mp_coop_gamerules_data", 0, 0, &REFERENCE_RECV_TABLE( DT_BM_MP_Coop_GameRules ), RecvProxy_BM_MP_Coop_GameRules ),
++END_RECV_TABLE()
++
++CBM_MP_Coop_GameRules::~CBM_MP_Coop_GameRules()
++{
++}
++
++CBM_MP_Coop_GameRules::CBM_MP_Coop_GameRules()
++{
++}
++
++bool CBM_MP_Coop_GameRules::IsCoOp( void )
++{
++	return true;
++}
++#endif // CLIENT_DLL
+diff --git a/game/shared/bms/bm_mp_gamerules.cpp b/game/shared/bms/bm_mp_gamerules.cpp
+index 67fc5600..cbe79b24 100644
+--- a/game/shared/bms/bm_mp_gamerules.cpp
++++ b/game/shared/bms/bm_mp_gamerules.cpp
+@@ -24,6 +24,7 @@
+ #include "bm_mp_gamerules.h"
+ #include "igameresources.h"
+ #endif
++#line 23
+ // memdbgon must be the last include file in a .cpp file!!!
+ #include "tier0/memdbgon.h"
+ #ifndef CLIENT_DLL
+diff --git a/game/shared/bms/bm_mp_teamplay_gamerules.cpp b/game/shared/bms/bm_mp_teamplay_gamerules.cpp
+index 4dd23d8a..c55e6ad9 100644
+--- a/game/shared/bms/bm_mp_teamplay_gamerules.cpp
++++ b/game/shared/bms/bm_mp_teamplay_gamerules.cpp
+@@ -20,6 +20,7 @@
+ #include "filesystem.h"
+ #include "KeyValues.h"
+ #endif
++#line 17
+ // memdbgon must be the last include file in a .cpp file!!!
+ #include "tier0/memdbgon.h"
+ #ifndef CLIENT_DLL
+diff --git a/game/shared/bms/bm_sp_gamerules.cpp b/game/shared/bms/bm_sp_gamerules.cpp
+index 8e6c02ad..45091955 100644
+--- a/game/shared/bms/bm_sp_gamerules.cpp
++++ b/game/shared/bms/bm_sp_gamerules.cpp
+@@ -230,3 +230,16 @@ void CBM_SP_GameRules::Activate( void )
+ 	sv_turbophysics.SetValue( !V_strncmp( STRING( gpGlobals->mapname ), "bm_c0a0", 7 ) );
+ }
+ #endif
++
++#ifdef CLIENT_DLL
++void RecvProxy_BMSPGameRules( const RecvProp *pProp, void **pOut, void *pData, int objectID )
++{
++	CBM_SP_GameRules *pRules = BlackMesaSPGameRules();
++	Assert( pRules );
++	*pOut = pRules;
++}
++
++BEGIN_RECV_TABLE( CBM_SP_GameRulesProxy, DT_BM_SP_GameRulesProxy )
++	RecvPropDataTable( "blackmesa_sp_gamerules_data", 0, 0, &REFERENCE_RECV_TABLE( DT_BM_SP_GameRules ), RecvProxy_BMSPGameRules ),
++END_RECV_TABLE()
++#endif
+diff --git a/game/shared/bms/entity_player_base.cpp b/game/shared/bms/entity_player_base.cpp
+index a079d308..5598c66e 100644
+--- a/game/shared/bms/entity_player_base.cpp
++++ b/game/shared/bms/entity_player_base.cpp
+@@ -8,6 +8,9 @@
+ #ifndef CLIENT_DLL
+ #include "entity_player_base.h"
+ #endif
++#ifdef CLIENT_DLL
++#include "entity_player_base.h"
++#endif
+ // memdbgon must be the last include file in a .cpp file!!!
+ #include "tier0/memdbgon.h"
+ #ifndef CLIENT_DLL
+@@ -53,3 +56,10 @@ void CEntityPlayerBase::Spawn( void )
+ 	UpdateLastKnownArea();
+ }
+ #endif // !CLIENT_DLL
++
++#ifdef CLIENT_DLL
++IMPLEMENT_AUTO_LIST( IPlayerBaseAutoList );
++
++IMPLEMENT_CLIENTCLASS_DT( C_EntityPlayerBase, DT_EntityPlayerBase, CEntityPlayerBase )
++END_RECV_TABLE()
++#endif // CLIENT_DLL
+diff --git a/game/shared/bms/entity_player_base.h b/game/shared/bms/entity_player_base.h
+index deee68ad..a19f1d0f 100644
+--- a/game/shared/bms/entity_player_base.h
++++ b/game/shared/bms/entity_player_base.h
+@@ -10,7 +10,12 @@
+ #pragma once
+ #endif
+ 
++#ifdef CLIENT_DLL
++#include "c_basecombatcharacter.h"
++#define CEntityPlayerBase C_EntityPlayerBase
++#else
+ #include "basecombatcharacter.h"
++#endif
+ 
+ DECLARE_AUTO_LIST( IPlayerBaseAutoList );
+ 
+@@ -18,12 +23,14 @@ class CEntityPlayerBase : public CBaseCombatCharacter, public IPlayerBaseAutoLis
+ {
+ public:
+ 	DECLARE_CLASS( CEntityPlayerBase, CBaseCombatCharacter );
+-	DECLARE_SERVERCLASS();
++	DECLARE_NETWORKCLASS();
+ 
++#ifndef CLIENT_DLL
+ 	virtual int		UpdateTransmitState( void );
+ 	virtual void	Spawn( void );
+ 	virtual void	Precache( void );
+ 	virtual Class_T	Classify( void );
++#endif
+ };
+ 
+ #endif // ENTITY_PLAYER_BASE_H
