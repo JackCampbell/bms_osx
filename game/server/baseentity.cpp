@@ -1384,6 +1384,9 @@ void CBaseEntity::Activate( void )
 #ifdef HL1_DLL
 	ValidateEntityConnections();
 #endif //HL1_DLL
+
+	ClearRagdollSeparationAttemptCount();
+#line 1351
 }
 
 ////////////////////////////  old CBaseEntity stuff ///////////////////////////////////
@@ -2789,69 +2792,26 @@ extern ConVar ai_LOS_mode;
 //=========================================================
 bool CBaseEntity::FVisible( CBaseEntity *pEntity, int traceMask, CBaseEntity **ppBlocker )
 {
-	VPROF( "CBaseEntity::FVisible" );
+	VPROF( __FUNCTION__ );
 
-	if ( pEntity->GetFlags() & FL_NOTARGET )
-		return false;
+	Vector vecTarget = pEntity->EyePosition();
+	bool bVisible = FVisibleTrace( pEntity, vecTarget, traceMask, ppBlocker );
 
-#if HL1_DLL
-	// FIXME: only block LOS through opaque water
-	// don't look through water
-	if ((m_nWaterLevel != 3 && pEntity->m_nWaterLevel == 3) 
-		|| (m_nWaterLevel == 3 && pEntity->m_nWaterLevel == 0))
-		return false;
-#endif
-
-	Vector vecLookerOrigin = EyePosition();//look through the caller's 'eyes'
-	Vector vecTargetOrigin = pEntity->EyePosition();
-
-	trace_t tr;
-	if ( !IsXbox() && ai_LOS_mode.GetBool() )
+	Vector vecMins = pEntity->GetCollideable()->GetCollisionOrigin() + pEntity->GetCollideable()->OBBMins() * 0.9375f;
+	Vector vecMaxs = pEntity->GetCollideable()->GetCollisionOrigin() + pEntity->GetCollideable()->OBBMaxs() * 0.9375f;
+	if ( !bVisible )
 	{
-		UTIL_TraceLine(vecLookerOrigin, vecTargetOrigin, traceMask, this, COLLISION_GROUP_NONE, &tr);
-	}
-	else
-	{
-		// If we're doing an LOS search, include NPCs.
-		if ( traceMask == MASK_BLOCKLOS )
+		for ( int i = 0; i < 2; i++ )
 		{
-			traceMask = MASK_BLOCKLOS_AND_NPCS;
+			vecTarget = Vector( RandomFloat( vecMins.x, vecMaxs.x ), RandomFloat( vecMins.y, vecMaxs.y ), RandomFloat( vecMins.z, vecMaxs.z ) );
+			bVisible = FVisibleTrace( pEntity, vecTarget, traceMask, ppBlocker );
+			if ( bVisible )
+				break;
 		}
-
-		// Player sees through nodraw
-		if ( IsPlayer() )
-		{
-			traceMask &= ~CONTENTS_BLOCKLOS;
-		}
-
-		// Use the custom LOS trace filter
-		CTraceFilterLOS traceFilter( this, COLLISION_GROUP_NONE, pEntity );
-		UTIL_TraceLine( vecLookerOrigin, vecTargetOrigin, traceMask, &traceFilter, &tr );
-	}
-	
-	if (tr.fraction != 1.0 || tr.startsolid )
-	{
-		// If we hit the entity we're looking for, it's visible
-		if ( tr.m_pEnt == pEntity )
-			return true;
-
-		// Got line of sight on the vehicle the player is driving!
-		if ( pEntity && pEntity->IsPlayer() )
-		{
-			CBasePlayer *pPlayer = assert_cast<CBasePlayer*>( pEntity );
-			if ( tr.m_pEnt == pPlayer->GetVehicleEntity() )
-				return true;
-		}
-
-		if (ppBlocker)
-		{
-			*ppBlocker = tr.m_pEnt;
-		}
-
-		return false;// Line of sight is not established
 	}
 
-	return true;// line of sight is valid.
+	return bVisible;
+#line 2850
 }
 
 bool CBaseEntity::FVisibleTrace( CBaseEntity *pEntity, const Vector &vecTarget, int traceMask, CBaseEntity **ppBlocker )
@@ -3280,18 +3240,11 @@ int CBaseEntity::Restore( IRestore &restore )
 }
 
 
-//-----------------------------------------------------------------------------
-// handler to do stuff before you are saved
-//-----------------------------------------------------------------------------
-void CBaseEntity::OnSave( IEntitySaveUtils *pUtils )
+FORCEINLINE void ClampAbsOriginAndAngles( CBaseEntity *pEntity )
 {
-	// Here, we must force recomputation of all abs data so it gets saved correctly
-	// We can't leave the dirty bits set because the loader can't cope with it.
-	CalcAbsolutePosition();
-	CalcAbsoluteVelocity();
-
 	{
-		Vector vecOrigin = GetAbsOrigin();
+		Vector vecOrigin = pEntity->GetAbsOrigin();
+#line 3230
 		for ( int i = 0; i < 3; ++i )
 		{
 			if ( !IsFinite( vecOrigin[i] ) )
@@ -3299,11 +3252,11 @@ void CBaseEntity::OnSave( IEntitySaveUtils *pUtils )
 			else
 				vecOrigin[i] = Max( Min( vecOrigin[i], MAX_COORD_FLOAT - 0.0625f ), -( MAX_COORD_FLOAT - 0.0625f ) );
 		}
-		SetAbsOrigin( vecOrigin );
+		pEntity->SetAbsOrigin( vecOrigin );
 	}
 
 	{
-		QAngle angAbs = GetAbsAngles();
+		QAngle angAbs = pEntity->GetAbsAngles();
 		for ( int i = 0; i < 3; ++i )
 		{
 			if ( !IsFinite( angAbs[i] ) )
@@ -3317,8 +3270,21 @@ void CBaseEntity::OnSave( IEntitySaveUtils *pUtils )
 				angAbs[i] = flRemainder + nTurns * 360.0f;
 			}
 		}
-		SetAbsAngles( angAbs );
+		pEntity->SetAbsAngles( angAbs );
 	}
+}
+
+//-----------------------------------------------------------------------------
+// handler to do stuff before you are saved
+//-----------------------------------------------------------------------------
+void CBaseEntity::OnSave( IEntitySaveUtils *pUtils )
+{
+	// Here, we must force recomputation of all abs data so it gets saved correctly
+	// We can't leave the dirty bits set because the loader can't cope with it.
+	CalcAbsolutePosition();
+	CalcAbsoluteVelocity();
+
+	ClampAbsOriginAndAngles( this );
 #line 3227
 }
 
@@ -3327,18 +3293,8 @@ void CBaseEntity::OnSave( IEntitySaveUtils *pUtils )
 //-----------------------------------------------------------------------------
 void CBaseEntity::OnRestore()
 {
-#if defined( PORTAL ) || defined( HL2_EPISODIC ) || defined ( HL2_DLL ) || defined( HL2_LOSTCOAST )
-	// We had a short period during the 2013 beta where the FL_* flags had a bogus value near the top, so detect
-	// these bad saves and just give up. Only saves from the short beta period should have been effected.
-	if ( GetFlags() & FL_FAKECLIENT )
-	{
-		char szMsg[256];
-		V_snprintf( szMsg, sizeof(szMsg), "\nInvalid save, unable to load. Please run \"map %s\" to restart this level manually\n\n", gpGlobals->mapname.ToCStr() );
-		Msg( "%s", szMsg );
-		
-		engine->ServerCommand("wait;wait;disconnect;showconsole\n");
-	}
-#endif
+	ClampAbsOriginAndAngles( this );
+#line 3246
 
 	SimThink_EntityChanged( this );
 
@@ -3510,10 +3466,22 @@ void CBaseEntity::SetMoveType( MoveType_t val, MoveCollide_t moveCollide )
 		return;
 	}
 
+	if ( m_MoveType == MOVETYPE_NOCLIP && val != m_MoveType )
+	{
+		RemoveEFlags( EFL_NOCLIP_ACTIVE );
+	}
+
+#line 3417
 	// This is needed to the removal of MOVETYPE_FOLLOW:
 	// We can't transition from follow to a different movetype directly
 	// or the leaf code will break.
 	Assert( !IsEffectActive( EF_BONEMERGE ) );
+	if ( IsPushableMoveType(val) != IsPushableMoveType(m_MoveType) )
+	{
+		CollisionProp()->MarkPartitionHandleDirty();
+	}
+
+#line 3421
 	m_MoveType = val;
 	m_MoveCollide = moveCollide;
 
@@ -6780,9 +6748,13 @@ void CBaseEntity::DispatchResponse( const char *conceptName )
 	ModifyOrAppendCriteria( set );
 
 	// Append local player criteria to set,too
-	CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
-	if( pPlayer )
-		pPlayer->ModifyOrAppendPlayerCriteria( set );
+	if ( !g_pGameRules->IsMultiplayer() )
+	{
+		CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+		if( pPlayer )
+			pPlayer->ModifyOrAppendPlayerCriteria( set );
+	}
+#line 6653
 
 	// Now that we have a criteria set, ask for a suitable response
 	AI_Response result;
@@ -6796,6 +6768,11 @@ void CBaseEntity::DispatchResponse( const char *conceptName )
 	{
 	case RESPONSE_SPEAK:
 		EmitSound( szResponse );
+		break;
+
+	case RESPONSE_NONE:
+		Warning( "env_speaker %s failed to find response to criteria.\n", STRING( GetEntityName() ) );
+#line 6666
 		break;
 
 	case RESPONSE_SENTENCE:
