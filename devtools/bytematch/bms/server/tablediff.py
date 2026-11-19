@@ -40,12 +40,17 @@ def props(body):
 def int_defines():
     d = {}
     for root in ('public', 'game/shared', 'game/server'):
-        for f in glob.glob(os.path.join(TREE, root, '**/*.h'), recursive=True):
+        for f in glob.glob(os.path.join(TREE, root, '**/*.h'), recursive=True) + \
+                 glob.glob(os.path.join(TREE, root, '**/*.cpp'), recursive=True):
             try:
-                for m in re.finditer(r'^\s*#define\s+(\w+)\s+\(?\s*(\d+)\s*\)?\s*(?://.*)?$', open(f, encoding='latin-1').read(), re.M):
-                    d.setdefault(m.group(1), m.group(2))
+                s = open(f, encoding='latin-1').read()
             except OSError:
-                pass
+                continue
+            for m in re.finditer(r'^\s*#define\s+(\w+)\s+\(?\s*(\d+)\s*\)?\s*(?://.*)?$', s, re.M):
+                d.setdefault(m.group(1), m.group(2))
+            if f.endswith('.h'):
+                for m in re.finditer(r'^\s*([A-Z][A-Z0-9_]*_BITS)\s*=\s*(\d+)\s*,?\s*(?://.*)?$', s, re.M):
+                    d.setdefault(m.group(1), m.group(2))
     return d
 
 DEFS = None
@@ -55,6 +60,15 @@ def norm(p):
     if DEFS is None:
         DEFS = int_defines()
     p = re.sub(r'SendPropModelIndex\((SENDINFO\w*\([^()]*\))\)', r'SendPropInt(\1,13,0)', p)
+    # send-info spellings -> the generator's: SENDINFO(x), SENDINFO_VECTORELEM(x,i), SENDINFO_NAME(,a.b)
+    p = re.sub(r'SENDINFO(?:_VECTORELEM)?_NETVARFLAGS\(([^()]*),\d+\)', lambda m: ('SENDINFO_VECTORELEM(%s)' if ',' in m.group(1) else 'SENDINFO(%s)') % m.group(1), p)
+    p = re.sub(r'SENDINFO_STRUCTELEM\(\w+,([\w.]+),(\w+)\)', r'SENDINFO_NAME(,\1.\2)', p)
+    p = re.sub(r'SENDINFO_STRUCTARRAYELEM\(([\w.]+),(\d+)\)', r'SENDINFO_NAME(,\1[\2])', p)
+    p = re.sub(r'SENDINFO_NAME\(\w+,(\w+)\)', r'SENDINFO(\1)', p)
+    p = re.sub(r'SENDINFO_ARRAY\((\w+)\)', r'SENDINFO(\1)', p)
+    p = re.sub(r'SENDINFO_NOCHECK\((\w+)\[(\d+)\]\)', r'SENDINFO_VECTORELEM(\1,\2)', p)
+    p = re.sub(r'SENDINFO_NOCHECK\(([\w.\[\]]+)\)', lambda m: ('SENDINFO_NAME(,%s)' if '.' in m.group(1) else 'SENDINFO(%s)') % m.group(1), p)
+    p = re.sub(r'^(SendProp(?:Vector|Float)\(.*),0(?:\.0*)?f?,HIGH_DEFAULT\)$', r'\1)', p)
     p = re.sub(r'\b[A-Z_][A-Z0-9_]+\b', lambda m: DEFS.get(m.group(0), m.group(0)), p)
     p = re.sub(r'(?<![\w.])(-?\d+\.\d*|-?\.\d+)f?\b', lambda m: repr(float(m.group(1))), p)
     p = re.sub(r'(?<![\w.])(-?\d+)f\b', lambda m: repr(float(m.group(1))), p)
@@ -62,6 +76,7 @@ def norm(p):
         return '|'.join(sorted(m.group(0).split('|')))
     p = re.sub(r'[\w]+(?:\|[\w]+)+', sortflags, p)
     p = re.sub(r'^(SendPropInt\(SENDINFO\w*\([^()]*\),\d+),0\)$', r'\1)', p)
+    p = re.sub(r'^(SendPropInt\(SENDINFO\w*\([^()]*\),[^,()]+,[^,()]+,\w+),0\)$', r'\1)', p)
     return p
 
 def tables(paths):

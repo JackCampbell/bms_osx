@@ -261,8 +261,8 @@ CTEDust::~CTEDust( void )
 }
 
 IMPLEMENT_SERVERCLASS_ST( CTEDust, DT_TEDust )
-	SendPropFloat( SENDINFO(m_flSize), -1, SPROP_COORD ),
-	SendPropFloat( SENDINFO(m_flSpeed), -1, SPROP_COORD ),
+	SendPropFloat( SENDINFO(m_flSize), -1, SPROP_COORD_MP ),
+	SendPropFloat( SENDINFO(m_flSpeed), -1, SPROP_COORD_MP ),
 	SendPropVector( SENDINFO(m_vecDirection), 4, 0, -1.0f, 1.0f ), // cheap normal
 END_SEND_TABLE()
 
