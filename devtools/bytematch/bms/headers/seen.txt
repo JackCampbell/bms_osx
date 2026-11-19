@@ -105,3 +105,5 @@ f029e1fa41783c6855e035b883566412dabba781 ccl-world-b-godraystate.patch applied-m
 af5a0c51d884975f1cbd5794f91672fd18c2c6d0 ccl-hud-common-steamid-retail.patch applied-modified
 4e347df00d5bebe1a271faaa9676088a8194a060 ccl-hud-ivrenderview-push2dview-context.patch applied-modified
 03272dd0b990b1a95c15f784f4f622582333766a ccl-npc-weapons-richtext-textstream-accessors.patch applied
+d7f5cad3fffac7e5c59f0d3aa694b8b8108ad1e6 engine-netmessages-signonstate-mapname.patch applied-already-45
+8137dd898a7f6e75fde10a02d5a0ad13cffab385 engine-cdll-int-slots-154-158.patch superseded-by-45
