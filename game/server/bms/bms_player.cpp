@@ -167,7 +167,7 @@ IMPLEMENT_SERVERCLASS_ST_NOBASE( CBlackMesaRagdoll, DT_BlackMesaRagdoll )
 	SendPropInt( SENDINFO( m_nForceBone ), 8, 0 ),
 	SendPropVector( SENDINFO( m_vecForce ), -1, SPROP_NOSCALE ),
 	SendPropVector( SENDINFO( m_vecRagdollVelocity ) ),
-	SendPropInt( SENDINFO( m_iDeathPose ), ANIMATION_SEQUENCE_BITS, 0 ),
+	SendPropInt( SENDINFO( m_iDeathPose ), 13, 0 ),
 	SendPropInt( SENDINFO( m_iDeathFrame ), 5 ),
 	SendPropInt( SENDINFO( m_iTeamNum ), TEAMNUM_NUM_BITS, 0 ),
 	SendPropInt( SENDINFO( m_bClientSideAnimation ), 1, SPROP_UNSIGNED ),
@@ -1225,7 +1225,6 @@ int CBlackMesaPlayer::OnTakeDamage( const CTakeDamageInfo &inputInfo )
 		return 0;
 
 	// have suit diagnose the problem - ie: report damage type
-	int bitsDamage = inputInfo.GetDamageType();
 	int ffound = true;
 	int fmajor;
 	int fcritical;
@@ -1273,23 +1272,25 @@ int CBlackMesaPlayer::OnTakeDamage( const CTakeDamageInfo &inputInfo )
 		}
 	}
 
-	if ( info.GetDamage() > 0 && info.GetAttacker() )
+	if ( info.GetDamage() > 0 )
 	{
-		NotifyFriendsOfDamage( info.GetAttacker() );
+		if ( info.GetAttacker() )
+			NotifyFriendsOfDamage( info.GetAttacker() );
 	}
 
 	if ( info.GetDamageType() != DMG_GENERIC || info.GetAttacker() != this || info.GetInflictor() != this )
 	{
 		info.AdjustPlayerDamageTakenForSkillLevel();
-
-		if ( ( info.GetDamageType() & DMG_BLAST ) && g_pGameRules->IsMultiplayer() )
-		{
-			// blasts damage armor more.
-			flBonus *= 2;
-		}
 	}
 
 	float flHealthPrev = m_iHealth;
+	int bitsDamage = inputInfo.GetDamageType();
+
+	if ( ( info.GetDamageType() & DMG_BLAST ) && g_pGameRules->IsMultiplayer() )
+	{
+		// blasts damage armor more.
+		flBonus *= 2;
+	}
 
 	// print to console if the appropriate cvar is set
 	if ( player_debug_print_damage.GetBool() && info.GetDamage() > 0 )
@@ -1318,8 +1319,9 @@ int CBlackMesaPlayer::OnTakeDamage( const CTakeDamageInfo &inputInfo )
 		if ( flArmor > ArmorValue() )
 		{
 			flArmor = ArmorValue();
-			m_DmgSave = flArmor;
-			flNew = info.GetDamage() - flArmor / flBonus;
+			flArmor *= ( 1 / flBonus );
+			flNew = info.GetDamage() - flArmor;
+			m_DmgSave = ArmorValue();
 			SetArmorValue( 0 );
 		}
 		else
@@ -1487,10 +1489,10 @@ int CBlackMesaPlayer::OnTakeDamage( const CTakeDamageInfo &inputInfo )
 			flPunch = RandomFloat( -5, -7 );
 	}
 
-	float flForceScale = clamp( info.GetDamageForce().Length() / 2048.0f, 0.0625f, 16.0f );
+	float flForceScale = Max( Min( info.GetDamageForce().Length() / 2048.0f, 16.0f ), 0.0625f );
 
-	m_Local.m_vecPunchAngle.SetX( flPunch * sqrt( flForceScale ) );
-	m_Local.m_vecPunchAngle.SetY( RandomFloat( 1, -1 ) * sqrt( flForceScale ) );
+	m_Local.m_vecPunchAngle.SetX( flPunch * sqrtf( flForceScale ) );
+	m_Local.m_vecPunchAngle.SetY( RandomFloat( 1, -1 ) * sqrtf( flForceScale ) );
 
 	if ( fTookDamage && !ftrivial && fmajor && flHealthPrev >= 75 )
 	{
