@@ -1497,6 +1497,21 @@ function on the TU's layout and inline budget (shadowmgr still has 11 unmatched 
 154-byte `UpdateFlashlightState` shows the original file had the `memcpy` assignment.
 `c_env_projectedtexture.cpp` doesn't compile in client-r2's current tree, so it isn't measured.
 
+### 84. bms-engine-r3: displacement lightmap 253 / 256, `ERenderDepthMode` 4-6, budget panel height
+
+- `engine-bspfile-disp-lightmap-dim` (blob b6c81221): `MAX_DISP_LIGHTMAP_DIM_WITHOUT_BORDER` 253,
+  `_INCLUDING_BORDER` 256 (and so `MAX_LIGHTMAP_DIM_*`). Retail `CCoreDispSurface::CalcLuxelCoords`
+  clamps against 253.0f; engine.so `R_AddDynamicLights` steps `blocklights` bump planes by
+  256 x 256 x 16 bytes. Requester: engine_srv +1, engine.so +2, no losses in builddisp, modelloader,
+  disp, gl_lightmap. Other users are the map tools only (vbsp, vrad, hammer).
+- `engine-ivrenderview-depthmodes` (blob d57af2e1): `DEPTH_MODE_GBUFFER` 4, `DEPTH_MODE_GBUFFER_FAST`
+  5, `DEPTH_MODE_GBUFFER_FAST2` 6 (names ours), from retail `Shader_SetChainTextureState` /
+  `Shader_DrawDynamicChain`. Nothing uses `DEPTH_MODE_MAX`; engine-r3 commits its
+  `depthmode-overlay.patch` once this lands, and client-r2's `viewrender.cpp` can drop its
+  `(ERenderDepthMode)4` cast.
+- `engine-budgetpanel-height` (blob 959734cd): `budget_panel_height` default "768" (retail ConVar dump
+  and initializer literal). Requester: engine.so +1 (`_GLOBAL__sub_I_vgui_budgetpanelshared.cpp`).
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
