@@ -17,6 +17,7 @@ Misses with a named partner are classified:
   near         - mnemonic sequences differ by <= 10% (difflib ratio >= 0.9)
   different    - everything else
   wrong_target - masked bytes identical, but a masked field points at a different symbol in retail
+  wrong_literal - masked bytes and targets identical, but a string or constant it reads differs
 
 Target check (on by default; --no-check-targets only for diagnostics): every masked call/jump,
 GOTOFF and GOT-slot field of a masked-exact function is resolved on both sides, ours from the
@@ -26,7 +27,12 @@ names the target and ours isn't among those names, or the same symbol at a diffe
 compare with clone numbers, `_ZL` and CSWTCH/__tcf numbering ignored, plus ctor/dtor aliases at one
 address. Unnamed retail targets aren't counted (only from a full .symtab). In stripped modules a
 map-named target counts only at the high tier (--high) and when its code doesn't also match our symbol's. Section-relative fields
-without a symbol (string literals, constants) aren't checked.
+without a symbol aren't target-checked.
+
+Literal check (on by default; --no-check-literals only for diagnostics): every GOTOFF field into one of
+the object's mergeable string/constant sections (.LC labels: string literals, float and SSE constants)
+must address the same bytes in retail (a string up to its NUL, a constant over its entry size).
+With both checks a function is exact only if code, targets and literals all agree.
 """
 import sys, os, json, re, collections, difflib, argparse, bisect, struct
 from elftools.elf.elffile import ELFFile
@@ -327,28 +333,42 @@ def obj_functions(path, refs=False):
 
 
 def _literal(sec, x):
-    """Bytes a GOTOFF field addresses in a mergeable section: the string up to its NUL, or one
-    entsize-wide constant."""
+    """(bytes, is_string) a GOTOFF field addresses in a mergeable section: the string up to and including
+    its NUL, or one entsize-wide constant."""
     data, flags, ent = sec
     if not 0 <= x < len(data):
         return None
     if flags & 0x20:                              # SHF_STRINGS
         end = data.find(b'\0', x)
-        return bytes(data[x:end + 1]) if end >= 0 else None
-    return bytes(data[x:x + ent]) if ent and x + ent <= len(data) else None
+        return (bytes(data[x:end + 1]), True) if end >= 0 else None
+    return (bytes(data[x:x + ent]), False) if ent and x + ent <= len(data) else None
+
+
+def _lit_text(b, is_str):
+    if is_str:
+        return json.dumps(b.split(b'\0')[0].decode('latin-1'))[:80]
+    if len(b) == 8:
+        return '%.17g' % struct.unpack('<d', b)
+    if len(b) in (4, 16):
+        return '/'.join('%.9g' % v for v in struct.unpack('<%df' % (len(b) // 4), b))
+    return b.hex()
 
 
 def literal_misses(R, fn, rb):
-    """GOTOFF fields into string/constant pools whose retail bytes differ from ours."""
+    """GOTOFF fields into string/constant pools whose retail bytes differ from ours: (offset, 'literal',
+    ours, retail, 'bytes'), strings quoted, constants as float/double values."""
     T = R['T']
     bad = []
     if T['got'] is None:
         return bad
-    for k, c in fn['literals']:
+    for k, (c, is_str) in fn['literals']:
         va = (T['got'] + struct.unpack_from('<i', rb, k)[0]) & 0xffffffff
-        r = next((d[va - a:va - a + len(c)] for a, d in T['alloc'] if a <= va < a + len(d)), None)
+        sec = next(((a, d) for a, d in T['alloc'] if a <= va < a + len(d)), None)
+        o = va - sec[0] if sec else 0
+        r = sec[1][o:o + len(c)] if sec else None
         if r != c:
-            bad.append((k, 'literal', repr(c)[:60], repr(r)[:60] if r is not None else hex(va), 'bytes'))
+            shown = (sec[1][o:o + 200] if is_str else r) if sec else None
+            bad.append((k, 'literal', _lit_text(c, is_str), _lit_text(shown, is_str) if sec else hex(va), 'bytes'))
     return bad
 
 
@@ -547,6 +567,35 @@ def resolve_copies(fns, linked):
     return pick, c
 
 
+def find_linked(args):
+    """(path or None, note) for --linked auto: the single *.so the build left in an object directory
+    argument, when it keeps a .symtab and is no older than the objects next to it."""
+    sos = [os.path.join(a, f) for a in args if os.path.isdir(a) for f in sorted(os.listdir(a)) if f.endswith('.so')]
+    if len(sos) != 1:
+        return None, 'no linked module in the object dirs' if not sos else f'{len(sos)} .so files in the object dirs'
+    so = sos[0]
+    d = os.path.dirname(so)
+    newest = max((os.path.getmtime(os.path.join(d, f)) for f in os.listdir(d) if f.endswith('.o')), default=0)
+    if os.path.getmtime(so) < newest:
+        return None, f'{so} is older than its objects (relink, or pass --linked)'
+    with open(so, 'rb') as f:
+        if ELFFile(f).get_section_by_name('.symtab') is None:
+            return None, f'{so} has no .symtab'
+    return so, so
+
+
+def strict_exact(R, fn, addr, rb, literals=True):
+    """The metric's exact test for lane tools that pair functions themselves: masked bytes equal, and
+    (when R was loaded with targets=True and fn with obj_functions(refs=True)) no call/data target or
+    literal differs. Drop-in for masked_eq(rb, fn['code'], fn['mask']) at a known retail address."""
+    if len(rb) != fn['size'] or not masked_eq(rb, fn['code'], fn['mask']):
+        return False
+    if 'T' not in R or 'refs' not in fn:
+        return True
+    bad, _ = target_misses(R, fn, addr, rb)
+    return not bad and not (literals and literal_misses(R, fn, rb))
+
+
 def iter_objs(args):
     for a in args:
         if os.path.isdir(a):
@@ -572,26 +621,34 @@ def main():
     ap.add_argument('--no-check-targets', dest='check_targets', action='store_false',
                     help='diagnostics only: count masked-exact functions as exact even when a call, jump or '
                          'GOT-relative field points at a different symbol in retail')
-    ap.add_argument('--check-literals', action='store_true',
-                    help='also compare the string literals and constants (.LC pools) GOTOFF fields address; '
-                         'off by default (not part of the integrated metric)')
-    ap.add_argument('--linked', help='our linked module (unstripped): where objects carry different copies of a '
-                                     'global function (COMDAT), match the copy this link kept instead of the first')
+    ap.add_argument('--no-check-literals', dest='check_literals', action='store_false',
+                    help='diagnostics only: count a function exact even when a string literal or constant '
+                         '(.LC pools) it reads differs from retail\'s')
+    ap.add_argument('--check-literals', dest='check_literals', action='store_true', help=argparse.SUPPRESS)
+    ap.add_argument('--linked', default='auto',
+                    help='our linked module (unstripped): where objects carry different copies of a global function '
+                         '(COMDAT), match the copy this link kept instead of the first. Default auto: the one .so '
+                         'the build left in the object dirs, if it is no older than their objects; none: first copy')
     ap.add_argument('retail')
     ap.add_argument('objs', nargs='+')
     a = ap.parse_args()
-    R = load_retail(a.retail, a.retail_map, a.min_confidence, targets=a.check_targets)
+    refs = a.check_targets or a.check_literals
+    R = load_retail(a.retail, a.retail_map, a.min_confidence, targets=refs)
     seen = {}
     rows = []
     unchecked = collections.Counter()
 
     def check(fn, addr, rb):
-        if not a.check_targets:
-            return [], []
-        bad, unk = target_misses(R, fn, addr, rb)
+        bad, unk = target_misses(R, fn, addr, rb) if a.check_targets else ([], [])
         return bad + (literal_misses(R, fn, rb) if a.check_literals else []), unk
-    fns = [(o, fn) for o in iter_objs(a.objs) for fn in obj_functions(o, refs=a.check_targets)]
-    pick, copies = resolve_copies(fns, linked_functions(a.linked) if a.linked else {})
+    fns = [(o, fn) for o in iter_objs(a.objs) for fn in obj_functions(o, refs=refs)]
+    if a.linked == 'auto':
+        linked, linked_note = find_linked(a.objs)
+    elif a.linked == 'none':
+        linked, linked_note = None, '--linked none'
+    else:
+        linked, linked_note = a.linked, a.linked
+    pick, copies = resolve_copies(fns, linked_functions(linked) if linked else {})
     if a.check_targets:
         R['T']['min_conf'] = a.high
         for i, (o, fn) in enumerate(fns):
@@ -635,7 +692,8 @@ def main():
                             unchecked.update(unk)
                             break
             if wrong is not None:
-                at, key_at, cls = wrong[0], wrong[:2], 'wrong_target'
+                at, key_at = wrong[0], wrong[:2]
+                cls = 'wrong_literal' if all(b[1] == 'literal' for b in wrong[2]) else 'wrong_target'
             elif st != 'exact' and best is not None:
                 at, key_at = best[0], best[:2]
                 cls = ('sizediff_' if best[1] != fn['size'] else '') + classify(fn['code'], best[2])
@@ -666,8 +724,9 @@ def main():
           f"found_anywhere={len(anyf)}/{len(rows)} ({pct(len(anyf), len(rows)):.1f}%)")
     if copies['differing']:
         print(f"COMDAT copies: {copies['differing']} global functions differ between objects; "
-              + (f"{copies['linked']} resolved to the copy --linked kept ({copies['changed']} not the first copy)"
-                 if a.linked else 'first copy matched (pass --linked <our .so> to use the copy our link kept)'))
+              + (f"{copies['linked']} resolved to the copy {linked} kept ({copies['changed']} not the first copy)"
+                 if linked else f'first copy matched ({linked_note}; pass --linked <our .so> to use the copy '
+                                f'our link kept)'))
     if a.check_targets:
         wt = [r for r in named if r['cls'] == 'wrong_target']
         print(f"target check: wrong_target={len(wt)} (masked bytes exact, a call/data target differs; "
@@ -675,6 +734,12 @@ def main():
               + (', '.join(f'{k} {r} {n}' for (k, r), n in unchecked.most_common()) or 'none'))
     else:
         print('target check: off (--no-check-targets; masked-exact counts as exact)')
+    if a.check_literals:
+        wl = [r for r in named if r['cls'] == 'wrong_literal']
+        print(f"literal check: wrong_literal={len(wl)} (code and targets exact, a string or constant differs; "
+              f"listed in --json 'targets')")
+    else:
+        print('literal check: off (--no-check-literals; strings and constants not compared)')
     retail_funcs = {v for lst in R['names'].values() for v in lst}
     rb = sum(s for _, s in retail_funcs)
     print(f"retail funcs={len(retail_funcs)} bytes={rb}; exact-matched retail bytes={eb} ({pct(eb, rb):.1f}%)")

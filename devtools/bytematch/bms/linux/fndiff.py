@@ -5,7 +5,7 @@ usage: fndiff.py <retail.so> <obj.o> <symbol-regex> [max_lines]
 """
 import sys, re, itertools
 import capstone
-from fnmatch_named import load_retail, obj_functions, retail_bytes
+from fnmatch_named import load_retail, obj_functions, retail_bytes, target_misses, literal_misses
 
 cs = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
 
@@ -18,7 +18,7 @@ def main():
     R = load_retail(sys.argv[1])
     pat = re.compile(sys.argv[3])
     lim = int(sys.argv[4]) if len(sys.argv) > 4 else 80
-    for fn in obj_functions(sys.argv[2]):
+    for fn in obj_functions(sys.argv[2], refs=True):
         if not pat.search(fn['name']):
             continue
         code, mask = fn['code'], fn['mask']
@@ -29,6 +29,14 @@ def main():
             ndiff = sum(1 for k in range(len(code)) if mask[k] and code[k] != rb[k]) if same else None
             print(f"== {fn['name']} ours={fn['size']} retail={size} @{addr:#x}"
                   + (f" unmasked differing bytes={ndiff}" if same else ''))
+            if ndiff == 0:
+                if 'T' not in R:
+                    R = load_retail(sys.argv[1], targets=True)
+                bad = target_misses(R, fn, addr, rb)[0] + literal_misses(R, fn, rb)
+                for k, kind, ours, ret, basis in bad:
+                    print(f"! +{k:#x} {kind}: ours {ours} | retail {ret} ({basis})")
+                print('   not exact: the metric checks targets and literals' if bad else
+                      '   exact under the metric')
             # '*' marks a real difference; '~' an instruction that differs only in relocated fields
             for x, y in itertools.islice(itertools.zip_longest(a, b, fillvalue=(0, 0, '')), lim):
                 if x[2] == y[2]:
