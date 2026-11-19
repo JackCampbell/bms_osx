@@ -10,7 +10,7 @@ L=open(sys.argv[1]).read().split('\n')
 out=[];i=0
 while i<len(L):
     l=L[i]
-    if re.search(r"if \(\*\(char \*\)\((\w+) \+ 0x5c\) == '\\0'\) \{",l):
+    if re.search(r"if \((\*\(char \*\)\((\w+) \+ 0x5c\)|\w+\[0x5c\]) == '\\0'\) \{",l):
         d=0; j=i
         while True:
             d+=L[j].count('{')-L[j].count('}'); j+=1
