@@ -1763,7 +1763,7 @@ static void DrawPropShader_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 
 	bool bHasSelfIllum = !bHasFlashlight && IS_FLAG_SET( MATERIAL_VAR_SELFILLUM );
 
-	bool bCSMEnabled = g_pHardwareConfig->SupportsCascadedShadowMapping() && !bDisableCSMLookup && !bHasFlashlight;
+	bool bCSMAllowed = g_pHardwareConfig->SupportsCascadedShadowMapping() && !bDisableCSMLookup && !bHasFlashlight;
 
 	if ( pShader->IsSnapshotting() || (! pContextData ) || ( pContextData->m_bMaterialVarsChanged ) )
 	{
@@ -1777,7 +1777,7 @@ static void DrawPropShader_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 
 		if  ( pShader->IsSnapshotting() )
 		{
-			if ( bCSMEnabled )
+			if ( bCSMAllowed )
 			{
 				pShaderShadow->EnableTexture( SHADER_SAMPLER15, true );
 				pShaderShadow->EnableSRGBRead( SHADER_SAMPLER15, false );
@@ -2214,6 +2214,7 @@ static void DrawPropShader_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 			}
 
 			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant_W( 4, bHasDetailTexture ? info.m_nDetailTextureBlendFactor : info.m_nSelfIllumTint, fBlendFactor );
+			pContextData->m_SemiStaticCmdsOut.SetAmbientCubeDynamicStateVertexShader();
 			pContextData->m_SemiStaticCmdsOut.End();
 		}
 	}
@@ -2228,7 +2229,6 @@ static void DrawPropShader_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 		}
 
 		bool bFlashlightShadows = false;
-		LightState_t lightState = { 0, false, false, false };
 		if ( bHasFlashlight )
 		{
 			VMatrix worldToTexture;
@@ -2246,7 +2246,9 @@ static void DrawPropShader_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 
 			pShader->BindTexture( SHADER_SAMPLER7, state.m_pSpotlightTexture, state.m_nSpotlightTextureFrame );
 		}
-		else if ( bVertexLitGeneric )
+
+		LightState_t lightState = { 0, false, false, false, false };
+		if ( bVertexLitGeneric && !bHasFlashlight )
 		{
 			pShaderAPI->GetDX9LightState( &lightState );
 		}
@@ -2266,7 +2268,7 @@ static void DrawPropShader_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 				}
 			}
 			if ( !bHasDirectionalLight )
-				bCSMEnabled = false;
+				bCSMAllowed = false;
 		}
 
 		MaterialFogMode_t fogType = pShaderAPI->GetSceneFogMode();
@@ -2293,15 +2295,15 @@ static void DrawPropShader_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 			pShader->SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_10, VERTEX_SHADER_SHADER_SPECIFIC_CONST_11, SHADER_VERTEXTEXTURE_SAMPLER0 );
 		}
 
-		int nCSMEnabled = 0;
+		int bCSMEnabled = 0;
 		if ( bAmbientOnly )	// Override selected light combo to be ambient only
 		{
 			lightState.m_bAmbientLight = true;
 			lightState.m_bStaticLightVertex = false;
-			lightState.m_bStaticLightTexel = false;
+			lightState.m_bStaticLight = false;
 			lightState.m_nNumLights = 0;
 		}
-		else if ( bCSMEnabled )
+		else if ( bCSMAllowed )
 		{
 			ITexture *pDepthTextureAtlas = NULL;
 			const CascadedShadowMappingState_t &cascadeState = pShaderAPI->GetCascadedShadowMappingState( &pDepthTextureAtlas, false );
@@ -2310,7 +2312,7 @@ static void DrawPropShader_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 				DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER15, pDepthTextureAtlas, 0 );
 				Vector4D vCascadeParams( cascadeState.m_flData0, cascadeState.m_flData1, 0.0f, 0.0f );
 				DynamicCmdsOut.SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 2 );
-				nCSMEnabled = 1;
+				bCSMEnabled = 1;
 				DynamicCmdsOut.SetPixelShaderConstant( 66, vCascadeParams.Base(), 1 );
 			}
 		}
@@ -2359,7 +2361,7 @@ static void DrawPropShader_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 
 		DECLARE_DYNAMIC_PIXEL_SHADER( propshader_ps30_togl );
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( POM, bPom );
-		SET_DYNAMIC_PIXEL_SHADER_COMBO( CASCADED_SHADOW_MAPPING, nCSMEnabled );
+		SET_DYNAMIC_PIXEL_SHADER_COMBO( CASCADED_SHADOW_MAPPING, bCSMEnabled );
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( FLASHLIGHTSHADOWS, bFlashlightShadows );
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( NUM_LIGHTS, lightState.m_nNumLights );
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( AMBIENT_LIGHT, lightState.m_bAmbientLight ? 1 : 0 );
