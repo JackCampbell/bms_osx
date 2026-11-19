@@ -13,8 +13,21 @@ SO = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bi
 OBJDUMP = '/opt/homebrew/opt/llvm/bin/llvm-objdump'
 
 
+def symrange(path, sym):
+    # by address range: retail keeps .L jump-table labels in its symbol table, which end
+    # --disassemble-symbols early
+    nm = subprocess.run(['/opt/homebrew/opt/llvm/bin/llvm-nm', '-S', '--defined-only', path],
+                        capture_output=True, text=True).stdout
+    for l in nm.splitlines():
+        p = l.split()
+        if len(p) == 4 and p[3] == sym:
+            a, n = int(p[0], 16), int(p[1], 16)
+            return ['--start-address=%#x' % a, '--stop-address=%#x' % (a + n)]
+    return ['--disassemble-symbols=' + sym]
+
+
 def bag(path, sym, stack):
-    out = subprocess.run([OBJDUMP, '-d', '--no-show-raw-insn', '-M', 'intel', '--disassemble-symbols=' + sym, path],
+    out = subprocess.run([OBJDUMP, '-d', '--no-show-raw-insn', '-M', 'intel'] + symrange(path, sym) + [path],
                          capture_output=True, text=True).stdout.splitlines()
     c = collections.Counter()
     for l in out:
