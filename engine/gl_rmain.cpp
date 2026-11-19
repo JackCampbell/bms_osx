@@ -361,7 +361,7 @@ CRender::CRender()
 	m_iLightmapUpdateDepth = 0;
 }
 
-	
+extern bool g_RendererInLevel;
 //-----------------------------------------------------------------------------
 // Called when the engine is about to begin rendering for any reason
 //-----------------------------------------------------------------------------
@@ -375,13 +375,21 @@ void CRender::FrameBegin( void )
 		// FIXME: Why isn't this being done in DrawSceneBegin 
 		// or some other client-side simulation of state?
 		r_framecount++;
-		R_AnimateLight ();
-		R_PushDlights();
+		if ( g_RendererInLevel )
+		{
+			R_AnimateLight ();
+			R_PushDlights();
+		}
 
 		if (!r_norefresh.GetInt())
 		{
 			m_frameStartTime = Sys_FloatTime ();
 		}
+
+		g_LightmapTransformList.RemoveAll();
+		int index = g_LightmapTransformList.AddToTail();
+		g_LightmapTransformList[index].pModel = host_state.worldmodel;
+		SetIdentityMatrix( g_LightmapTransformList[index].xform );
 	}
 
 	UpdateStudioRenderConfig();
