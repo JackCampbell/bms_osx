@@ -6,7 +6,8 @@ a run of `replace` with equal lengths usually means register allocation, `insert
 missing or extra code. Offsets are function-relative.
 
 usage: mnemdiff.py <retail.so> <obj.o> <symbol-regex> [--ops] [--ctx N]
-  --ops   align on mnemonic + normalised operands (stricter; shows register differences)
+  --ops   align on mnemonic + operands (registers and member displacements kept; ebx-relative GOT
+          operands and values >= 0x1000 normalised)
 """
 import difflib, os, re, sys
 import capstone
@@ -18,8 +19,19 @@ cs.syntax = capstone.CS_OPT_SYNTAX_INTEL
 NUM = re.compile(r'0x[0-9a-f]+|\b\d+\b')
 
 
-def insns(code):
-    return [(i.address, i.mnemonic, NUM.sub('N', i.op_str)) for i in cs.disasm(code, 0)]
+GOT = re.compile(r'\[ebx(?: [+-] 0x[0-9a-f]+)?\]')
+BIG = re.compile(r'0x[0-9a-f]{4,}')
+
+
+def insns(code, keep_small=False):
+    out = []
+    for i in cs.disasm(code, 0):
+        ops = GOT.sub('[ebx+G]', i.op_str)
+        ops = BIG.sub('N', ops) if keep_small else NUM.sub('N', ops)
+        if i.mnemonic == 'call' or i.mnemonic.startswith('j'):
+            ops = NUM.sub('N', ops)
+        out.append((i.address, i.mnemonic, ops))
+    return out
 
 
 def main():
@@ -34,7 +46,7 @@ def main():
         if not pat.search(fn['name']):
             continue
         for addr, size in R['names'].get(fn['name'], []):
-            a, b = insns(fn['code']), insns(retail_bytes(R, addr, size))
+            a, b = insns(fn['code'], use_ops), insns(retail_bytes(R, addr, size), use_ops)
             key = (lambda x: (x[1], x[2])) if use_ops else (lambda x: x[1])
             print(f"== {fn['name']} ours={fn['size']} ({len(a)} insns) retail={size} ({len(b)} insns)")
             sm = difflib.SequenceMatcher(a=[key(x) for x in a], b=[key(x) for x in b], autojunk=False)
