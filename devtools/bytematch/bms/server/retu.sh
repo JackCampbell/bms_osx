@@ -26,7 +26,8 @@ for tu in "$@"; do
   echo "cd /workspace/src/game/server && $line" >> "$cmds"
   objs+=("$SRC/game/server/obj_$NEW/${tu%.*}.o"); bobjs+=("$SRC/game/server/obj_$BASE/${tu%.*}.o")
 done
-docker run --rm --platform linux/amd64 -v "$SRC":/workspace/src -v "$HERE/../linux/fake_cpuinfo":/proc/cpuinfo:ro "$IMAGE" \
+docker rm -f "sr2-retu-$NEW" >/dev/null 2>&1 || true
+docker run --rm --name "sr2-retu-$NEW" --platform linux/amd64 -v "$SRC":/workspace/src -v "$HERE/../linux/fake_cpuinfo":/proc/cpuinfo:ro "$IMAGE" \
   bash -c "tr '\n' '\0' < /workspace/src/obj_logs/retu_$$.cmds | xargs -0 -P ${JOBS:-4} -I{} bash -c '{}' 2>&1 | grep -E 'error|Error' | head -20" || true
 rm -f "$cmds"
 keep=(); bkeep=()

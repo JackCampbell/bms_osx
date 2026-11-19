@@ -1,0 +1,53 @@
+diff --git a/game/shared/bms/bms_shareddefs.cpp b/game/shared/bms/bms_shareddefs.cpp
+index c852b065..6071e70f 100644
+--- a/game/shared/bms/bms_shareddefs.cpp
++++ b/game/shared/bms/bms_shareddefs.cpp
+@@ -11,6 +11,10 @@
+ #include "voice_gamemgr.h"
+ #include "haptics/haptic_msgs.h"
+ #include "tier1/tokenset.h"
++#ifndef CLIENT_DLL
++#include "bms_basegrenade.h"
++#include "hl2_shareddefs.h"
++#endif
+ 
+ // memdbgon must be the last include file in a .cpp file!!!
+ #include "tier0/memdbgon.h"
+@@ -277,3 +281,37 @@ unsigned int ClassnameToDamageID( const char *pszClassname )
+ {
+ 	return s_damageClassNames->GetToken( pszClassname );
+ }
++
++#ifndef CLIENT_DLL
++CTraceFilterCollisionGrenades::CTraceFilterCollisionGrenades( const IHandleEntity *passentity, const IHandleEntity *passentity2 )
++	: m_pPassEnt( passentity ), m_pPassEnt2( passentity2 )
++{
++}
++
++bool CTraceFilterCollisionGrenades::ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask )
++{
++	if ( !PassServerEntityFilter( pHandleEntity, m_pPassEnt ) )
++		return false;
++
++	CBaseEntity *pEntity = EntityFromEntityHandle( pHandleEntity );
++	if ( pEntity )
++	{
++		if ( pEntity == m_pPassEnt2 )
++			return false;
++		if ( pEntity->GetCollisionGroup() == COLLISION_GROUP_PROJECTILE )
++			return false;
++		if ( pEntity->GetCollisionGroup() == BMSCOLLISION_GROUP_GRENADE )
++			return false;
++		if ( pEntity->GetCollisionGroup() == BMSCOLLISION_GROUP_PROJECTILE )
++			return false;
++		if ( pEntity->GetCollisionGroup() == COLLISION_GROUP_DEBRIS )
++			return false;
++		if ( pEntity->GetCollisionGroup() == COLLISION_GROUP_NONE )
++			return false;
++
++		return true;
++	}
++
++	return true;
++}
++#endif // !CLIENT_DLL

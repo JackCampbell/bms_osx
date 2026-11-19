@@ -16,6 +16,17 @@ headers-r2's `VEngineClient015`: it names slots 156/157 `GetStartupImage` / `Get
 appends slot 163 `IsInCommentaryMode` (engine.so `CEngineClient` has 164 slots; headers-r2 stops at 162).
 Still outstanding: that delta, `ui-animationcontroller`, `ui-enginesound`, the `ui-vgui-surface` bool.
 
+After bms-headers-r2 1f8ac8d2: slots 156/157, `ui-animationcontroller` and the `DrawPrintText` bool are in.
+headers-r2 keeps `IsInCommentaryMode` out of `IVEngineClient` (no retail slot-163 caller; no UI caller
+either), so `ui-engineclient015.patch` is retired. Only `ui-enginesound` is still outstanding.
+
+New: `ui-language-bms.patch` (bms-headers-r2, `common/language.cpp`/`.h`) adds Crowbar's
+`GetBMSLanguageForVGUILocalizationName( const char * )` and `IsLanguageSupportedBMS( const char * )` after
+`GetLanguageVGUILocalization` (engine_srv.so 0x2b6c0/0x2b750 with symbols; GameUI.so 0x1b7b60/0x1b7bf0). Both
+walk a 31-entry `ELanguage` table (English..Arabic, GameUI.so .rodata 0x488120) with a range-for by
+reference and compare `GetLanguageShortName( eLang )`. Byte-exact in GameUI's language.o (9/9); GameUI's
+`COptionsSubAudio::OnResetData` calls the first one.
+
 Round 2 requests (details in the lane report, /Volumes/Storage/sco/bms-survey/lane-ui-r2.md):
 
 | Patch | Owner | Why (retail evidence, build 26713286) |

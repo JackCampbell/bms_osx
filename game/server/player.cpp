@@ -7948,21 +7948,21 @@ void SendProxy_CropFlagsToPlayerFlagBitsLength( const SendProp *pProp, const voi
 			
 		SendPropInt			( SENDINFO( m_fOnTarget ), 2, SPROP_UNSIGNED ),
 
-		SendPropInt			( SENDINFO( m_nTickBase ), -1, SPROP_CHANGES_OFTEN ),
+		SendPropInt			( SENDINFO( m_nTickBase ), -1, SPROP_CHANGES_OFTEN, 0, SENDPROP_TICKBASE_PRIORITY ),
 		SendPropInt			( SENDINFO( m_nNextThinkTick ) ),
 
 		SendPropEHandle		( SENDINFO( m_hLastWeapon ) ),
 		SendPropEHandle		( SENDINFO( m_hGroundEntity ), SPROP_CHANGES_OFTEN ),
 
-		SendPropFloat		( SENDINFO_VECTORELEM(m_vecVelocity, 0), 32, SPROP_NOSCALE|SPROP_CHANGES_OFTEN ),
-		SendPropFloat		( SENDINFO_VECTORELEM(m_vecVelocity, 1), 32, SPROP_NOSCALE|SPROP_CHANGES_OFTEN ),
-		SendPropFloat		( SENDINFO_VECTORELEM(m_vecVelocity, 2), 32, SPROP_NOSCALE|SPROP_CHANGES_OFTEN ),
+		SendPropFloat		( SENDINFO_VECTORELEM(m_vecVelocity, 0), 32, SPROP_NOSCALE, 0, HIGH_DEFAULT, SendProxy_FloatToFloat, SENDPROP_PLAYER_VELOCITY_XY_PRIORITY ),
+		SendPropFloat		( SENDINFO_VECTORELEM(m_vecVelocity, 1), 32, SPROP_NOSCALE, 0, HIGH_DEFAULT, SendProxy_FloatToFloat, SENDPROP_PLAYER_VELOCITY_XY_PRIORITY ),
+		SendPropFloat		( SENDINFO_VECTORELEM(m_vecVelocity, 2), 32, SPROP_NOSCALE, 0, HIGH_DEFAULT, SendProxy_FloatToFloat, SENDPROP_PLAYER_VELOCITY_Z_PRIORITY ),
 
-#if PREDICTION_ERROR_CHECK_LEVEL > 1 
-		SendPropVector		( SENDINFO( m_vecBaseVelocity ), -1, SPROP_COORD ),
-#else
-		SendPropVector		( SENDINFO( m_vecBaseVelocity ), 20, 0, -1000, 1000 ),
-#endif
+		SendPropFloat		( SENDINFO_VECTORELEM(m_vecBaseVelocity, 0), 32, SPROP_NOSCALE, 0, HIGH_DEFAULT, SendProxy_FloatToFloat, SENDPROP_PLAYER_VELOCITY_XY_PRIORITY ),
+		SendPropFloat		( SENDINFO_VECTORELEM(m_vecBaseVelocity, 1), 32, SPROP_NOSCALE, 0, HIGH_DEFAULT, SendProxy_FloatToFloat, SENDPROP_PLAYER_VELOCITY_XY_PRIORITY ),
+		SendPropFloat		( SENDINFO_VECTORELEM(m_vecBaseVelocity, 2), 32, SPROP_NOSCALE, 0, HIGH_DEFAULT, SendProxy_FloatToFloat, SENDPROP_PLAYER_VELOCITY_Z_PRIORITY ),
+
+
 
 		SendPropEHandle		( SENDINFO( m_hConstraintEntity)),
 		SendPropVector		( SENDINFO( m_vecConstraintCenter), 0, SPROP_NOSCALE ),
@@ -7974,7 +7974,7 @@ void SendProxy_CropFlagsToPlayerFlagBitsLength( const SendProp *pProp, const voi
 
 		SendPropInt			( SENDINFO( m_nWaterLevel ), 2, SPROP_UNSIGNED ),
 		SendPropFloat		( SENDINFO( m_flLaggedMovementValue ), 0, SPROP_NOSCALE ),
-
+		SendPropFloat		( SENDINFO( m_AirFinished ), 0, SPROP_NOSCALE ),
 	END_SEND_TABLE()
 
 
@@ -8011,6 +8011,11 @@ void SendProxy_CropFlagsToPlayerFlagBitsLength( const SendProp *pProp, const voi
 		SendPropEHandle	(SENDINFO(m_hZoomOwner) ),
 		SendPropArray	( SendPropEHandle( SENDINFO_ARRAY( m_hViewModel ) ), m_hViewModel ),
 		SendPropString	(SENDINFO(m_szLastPlaceName) ),
+		SendPropVector	(SENDINFO(m_vecLadderNormal), 0, SPROP_NORMAL ),
+		SendPropInt		(SENDINFO(m_ladderSurfaceProps), 0, SPROP_UNSIGNED ),
+		SendPropEHandle	(SENDINFO( m_hViewEntity)),
+		SendPropBool	(SENDINFO( m_bShouldDrawPlayerWhileUsingViewEntity )),
+		SendPropInt		(SENDINFO( m_quickSwitchFire_originalWeapon ) ),
 
 #if defined USES_ECON_ITEMS
 		SendPropUtlVector( SENDINFO_UTLVECTOR( m_hMyWearables ), MAX_WEARABLES_SENT_FROM_SERVER, SendPropEHandle( NULL, 0 ) ),
@@ -8721,9 +8726,10 @@ void CBasePlayer::InitFogController( void )
 // Purpose: 
 // Input  : *pEntity - 
 //-----------------------------------------------------------------------------
-void CBasePlayer::SetViewEntity( CBaseEntity *pEntity ) 
+void CBasePlayer::SetViewEntity( CBaseEntity *pEntity, bool bShouldDrawPlayer /*= true*/ ) 
 { 
 	m_hViewEntity = pEntity; 
+	m_bShouldDrawPlayerWhileUsingViewEntity = bShouldDrawPlayer;
 
 	if ( m_hViewEntity )
 	{
@@ -9370,7 +9376,66 @@ void CBasePlayer::AdjustDrownDmg( int nAmount )
 	}
 }
 
+//-----------------------------------------------------------------------------
+// Purpose: Lets each player receive a user message at most once between
+//			StartUserMessageThrottling and FinishUserMessageThrottling
+//-----------------------------------------------------------------------------
+class CUserMessageThrottleMgr
+{
+public:
+	void Start( const char **ppszMessages, int nMessageCount );
+	void Finish();
+	bool ShouldThrottle( CBasePlayer *pPlayer, const char *pszMessage );
 
+private:
+	CUtlDict< CBitVec< ABSOLUTE_PLAYER_LIMIT >, int > m_Throttle;
+};
+
+static CUserMessageThrottleMgr g_UserMessageThrottleMgr;
+
+void CUserMessageThrottleMgr::Start( const char **ppszMessages, int nMessageCount )
+{
+	m_Throttle.RemoveAll();
+	for ( int i = 0; i < nMessageCount; i++ )
+	{
+		int idx = m_Throttle.Insert( ppszMessages[i] );
+		m_Throttle[idx].ClearAll();
+	}
+}
+
+void CUserMessageThrottleMgr::Finish()
+{
+	m_Throttle.RemoveAll();
+}
+
+bool CUserMessageThrottleMgr::ShouldThrottle( CBasePlayer *pPlayer, const char *pszMessage )
+{
+	int idx = m_Throttle.Find( pszMessage );
+	if ( idx == m_Throttle.InvalidIndex() )
+		return false;
+
+	int nBit = pPlayer->entindex() - 1;
+	if ( m_Throttle[idx].IsBitSet( nBit ) )
+		return true;
+
+	m_Throttle[idx].Set( nBit );
+	return false;
+}
+
+void CBasePlayer::StartUserMessageThrottling( const char **ppszMessages, int nMessageCount )
+{
+	g_UserMessageThrottleMgr.Start( ppszMessages, nMessageCount );
+}
+
+void CBasePlayer::FinishUserMessageThrottling()
+{
+	g_UserMessageThrottleMgr.Finish();
+}
+
+bool CBasePlayer::ShouldThrottleUserMessage( const char *pszMessage )
+{
+	return g_UserMessageThrottleMgr.ShouldThrottle( this, pszMessage );
+}
 
 #if !defined(NO_STEAM)
 //-----------------------------------------------------------------------------

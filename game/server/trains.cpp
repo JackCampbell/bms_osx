@@ -18,6 +18,7 @@
 #include "tier0/memdbgon.h"
 
 static void PlatSpawnInsideTrigger(edict_t *pevPlatform);
+extern int TrainSpeed(int iSpeed, int iMax);
 
 #define SF_PLAT_TOGGLE				0x0001
 
@@ -1261,6 +1262,7 @@ CFuncTrackTrain::CFuncTrackTrain()
 	m_flUnmodifiedDesiredSpeed = 0.0f;
 
 	m_bDamageChild = false;
+	m_pDriver = NULL;
 }
 
 
@@ -1444,21 +1446,41 @@ void CFuncTrackTrain::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TY
 	// player +USE
 	if ( useType == USE_SET )
 	{
-		float delta = value;
+		float flSpeed = 0;
 
-		delta = ((int)(m_flSpeed * 4) / (int)m_maxSpeed)*0.25 + 0.25 * delta;
-		if ( delta > 1 )
-			delta = 1;
-		else if ( delta < -0.25 )
-			delta = -0.25;
-		if ( m_spawnflags & SF_TRACKTRAIN_FORWARDONLY )
+		switch ( TrainSpeed( m_flSpeed, m_maxSpeed ) )
 		{
-			if ( delta < 0 )
-				delta = 0;
+		case TRAIN_NEUTRAL:
+			if ( value > 0 )
+				flSpeed = m_maxSpeed * 0.33f;
+			else if ( !HasSpawnFlags( SF_TRACKTRAIN_FORWARDONLY ) )
+				flSpeed = -m_maxSpeed * 0.33f;
+			break;
+		case TRAIN_SLOW:
+			if ( value > 0 )
+				flSpeed = m_maxSpeed * 0.66f;
+			break;
+		case TRAIN_MEDIUM:
+			if ( value > 0 )
+				flSpeed = m_maxSpeed;
+			else
+				flSpeed = m_maxSpeed * 0.33f;
+			break;
+		case TRAIN_FAST:
+			if ( value > 0 )
+				flSpeed = m_maxSpeed;
+			else
+				flSpeed = m_maxSpeed * 0.66f;
+			break;
+		case TRAIN_BACK:
+			if ( value <= 0 )
+				flSpeed = -m_maxSpeed * 0.33f;
+			break;
 		}
-		SetDirForward( delta >= 0 );
-		delta = fabs(delta);
-		SetSpeed( m_maxSpeed * delta );
+
+		SetDirForward( flSpeed >= 0 );
+		SetSpeed( fabs( flSpeed ), m_eVelocityType == TrainVelocity_LinearBlend );
+		m_pDriver = pActivator;
 	}
 }
 
