@@ -70,6 +70,9 @@ def run_match(job, py, resdir):
     cmd = [py, os.path.join(HERE, 'fnmatch_named.py'), '--quiet', '--no-search', '--json', out]
     for m in job['maps']:
         cmd += ['--retail-map', m]
+    linked = [os.path.join(d, f) for d in job['objdirs'] if os.path.isdir(d) for f in os.listdir(d) if f.endswith('.so')]
+    if job['kind'] == 'module' and len(linked) == 1:
+        cmd += ['--linked', linked[0]]
     cmd += [job['retail']] + job['objdirs']
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0:
