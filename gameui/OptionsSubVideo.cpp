@@ -391,32 +391,24 @@ public:
 		ConVarRef cl_csm_memoryusage( "cl_csm_memoryusage" );
 		m_pCSMDetail->GetItemCount();
 		ConVarRef r_flashlightdepthtexture( "r_flashlightdepthtexture" );
-		bool bShadowDepthTextures = r_flashlightdepthtexture.GetInt() && materials->SupportsShadowDepthTextures();
+		bool bShadowDepthTextures = r_flashlightdepthtexture.GetBool() && materials->SupportsShadowDepthTextures();
 		m_pCSMDetail->RemoveAll();
 		m_pCSMDetail->AddItem( "#gameui_disabled", NULL );
 		m_pCSMVram->RemoveAll();
-		if ( !bShadowDepthTextures )
-		{
-			m_pCSMDetail->ActivateItem( 0 );
-			m_pCSMVram->ActivateItem( 0 );
-		}
-		else
+		if ( bShadowDepthTextures )
 		{
 			m_pCSMDetail->AddItem( "#gameui_verylow", NULL );
 			m_pCSMDetail->AddItem( "#gameui_low", NULL );
 			m_pCSMDetail->AddItem( "#gameui_high", NULL );
 			ConVarRef mat_unlock_gfx_highend_unsupported( "mat_unlock_gfx_highend_unsupported" );
-			if ( !mat_unlock_gfx_highend_unsupported.GetInt() )
-			{
-				if ( cl_csm_qualitymode.GetInt() > 2 )
-				{
-					cl_csm_qualitymode.SetValue( 2 );
-				}
-			}
-			else
+			if ( mat_unlock_gfx_highend_unsupported.GetInt() )
 			{
 				m_pCSMDetail->AddItem( "#gameui_veryhigh", NULL );
 				m_pCSMDetail->AddItem( "#gameui_ultra", NULL );
+			}
+			else if ( cl_csm_qualitymode.GetInt() > 2 )
+			{
+				cl_csm_qualitymode.SetValue( 2 );
 			}
 			m_pCSMDetail->ActivateItem( cl_csm_qualitymode.GetInt() + 1 );
 
@@ -424,6 +416,11 @@ public:
 			m_pCSMVram->AddItem( "#gameui_medium", NULL );
 			m_pCSMVram->AddItem( "#gameui_high", NULL );
 			m_pCSMVram->ActivateItem( cl_csm_memoryusage.GetInt() );
+		}
+		else
+		{
+			m_pCSMDetail->ActivateItem( 0 );
+			m_pCSMVram->ActivateItem( 0 );
 		}
 
 		m_pDLQDetail = new ComboBox( this, "DLQDetail", 7, false );
@@ -548,6 +545,57 @@ public:
 		return 0;	// Didn't find what we're looking for, so no AA
 	}
 
+	void RefreshCSMCombos( bool bInit )
+	{
+		ConVarRef cl_csm_qualitymode( "cl_csm_qualitymode" );
+		ConVarRef cl_csm_memoryusage( "cl_csm_memoryusage" );
+		bool bWasEnabled = m_pCSMDetail->GetItemCount() > 1;
+		bool bEnabled;
+		if ( bInit )
+		{
+			ConVarRef r_flashlightdepthtexture( "r_flashlightdepthtexture" );
+			bEnabled = r_flashlightdepthtexture.GetBool() && materials->SupportsShadowDepthTextures();
+		}
+		else
+		{
+			bEnabled = m_pShadowDetail->GetActiveItem() == 2 && materials->SupportsShadowDepthTextures();
+		}
+
+		if ( !bInit && bWasEnabled == bEnabled )
+			return;
+
+		m_pCSMDetail->RemoveAll();
+		m_pCSMDetail->AddItem( "#gameui_disabled", NULL );
+		m_pCSMVram->RemoveAll();
+		if ( bEnabled )
+		{
+			m_pCSMDetail->AddItem( "#gameui_verylow", NULL );
+			m_pCSMDetail->AddItem( "#gameui_low", NULL );
+			m_pCSMDetail->AddItem( "#gameui_high", NULL );
+			ConVarRef mat_unlock_gfx_highend_unsupported( "mat_unlock_gfx_highend_unsupported" );
+			if ( mat_unlock_gfx_highend_unsupported.GetInt() )
+			{
+				m_pCSMDetail->AddItem( "#gameui_veryhigh", NULL );
+				m_pCSMDetail->AddItem( "#gameui_ultra", NULL );
+			}
+			else if ( cl_csm_qualitymode.GetInt() > 2 )
+			{
+				cl_csm_qualitymode.SetValue( 2 );
+			}
+			m_pCSMDetail->ActivateItem( cl_csm_qualitymode.GetInt() + 1 );
+
+			m_pCSMVram->AddItem( "#gameui_low", NULL );
+			m_pCSMVram->AddItem( "#gameui_medium", NULL );
+			m_pCSMVram->AddItem( "#gameui_high", NULL );
+			m_pCSMVram->ActivateItem( cl_csm_memoryusage.GetInt() );
+		}
+		else
+		{
+			m_pCSMDetail->ActivateItem( 0 );
+			m_pCSMVram->ActivateItem( 0 );
+		}
+	}
+
 	MESSAGE_FUNC_PTR( OnTextChanged, "TextChanged", panel )
 	{
 		if ( panel == m_pDXLevel && RequiresRestart() )
@@ -557,6 +605,10 @@ public:
 			box->AddActionSignalTarget( this );
 			box->SetCancelCommand(new KeyValues("ResetDXLevelCombo"));
 			box->DoModal();
+		}
+		else if ( panel == m_pShadowDetail )
+		{
+			RefreshCSMCombos( false );
 		}
 	}
 
@@ -583,7 +635,7 @@ public:
 		{
 			ConVarRef mat_hdr_level("mat_hdr_level");
 			Assert( mat_hdr_level.IsValid() );
-			m_pHDR->ActivateItem( clamp( mat_hdr_level.GetInt(), 0, 2 ) );
+			m_pHDR->ActivateItem( clamp( mat_hdr_level.GetInt(), 2, 3 ) );
 		}
 	}
 
@@ -774,14 +826,27 @@ public:
 
 		// Set the AA convars according to the menu item chosen
 		int nActiveAAItem = m_pAntialiasingMode->GetActiveItem();
-		ApplyChangesToConVar( "mat_antialias", m_nAAModes[nActiveAAItem].m_nNumSamples );
-		ApplyChangesToConVar( "mat_aaquality", m_nAAModes[nActiveAAItem].m_nQualityLevel );
+		if ( nActiveAAItem == 1 )
+		{
+			ApplyChangesToConVar( "mat_antialias", 0 );
+			ApplyChangesToConVar( "mat_aaquality", 0 );
+			ApplyChangesToConVar( "mat_fxaa_enabled", 1 );
+		}
+		else
+		{
+			ApplyChangesToConVar( "mat_antialias", 0 );
+			ApplyChangesToConVar( "mat_aaquality", 0 );
+			ApplyChangesToConVar( "mat_fxaa_enabled", 0 );
+		}
 
 		if( m_pHDR->IsEnabled() )
 		{
 			ConVarRef mat_hdr_level("mat_hdr_level");
 			Assert( mat_hdr_level.IsValid() );
-			mat_hdr_level.SetValue(m_pHDR->GetActiveItem());
+			if ( m_pHDR->GetActiveItem() == 1 )
+				mat_hdr_level.SetValue( 3 );
+			else
+				mat_hdr_level.SetValue( 2 );
 		}
 
 		if ( m_pShadowDetail->GetActiveItem() == 0 )						// Blobby shadows
@@ -800,7 +865,7 @@ public:
 			ApplyChangesToConVar( "r_flashlightdepthtexture", 1 );			// Turn on shadow depth textures
 		}
 
-		ApplyChangesToConVar( "mat_reducefillrate", ( m_pShaderDetail->GetActiveItem() > 0 ) ? 0 : 1 );
+		ApplyChangesToConVar( "mat_reducefillrate", 0 );
 
 		switch ( m_pWaterDetail->GetActiveItem() )
 		{
@@ -839,6 +904,105 @@ public:
 		{
 			pFOV->ApplyChanges();
 		}
+
+		RefreshCSMCombos( false );
+
+		ConVarRef cl_csm_enabled( "cl_csm_enabled" );
+		ApplyChangesToConVar( "cl_csm_enabled", m_pCSMDetail->GetActiveItem() != 0 );
+		if ( cl_csm_enabled.GetBool() )
+		{
+			ConVarRef mat_unlock_gfx_highend_unsupported( "mat_unlock_gfx_highend_unsupported" );
+			if ( !mat_unlock_gfx_highend_unsupported.GetBool() && m_pCSMDetail->GetActiveItem() > 3 )
+			{
+				m_pCSMDetail->ActivateItem( 3 );
+			}
+			ApplyChangesToConVar( "cl_csm_qualitymode", m_pCSMDetail->GetActiveItem() - 1 );
+			ApplyChangesToConVar( "cl_csm_memoryusage", m_pCSMVram->GetActiveItem() );
+		}
+
+		{
+			ConVarRef mat_unlock_gfx_highend_unsupported( "mat_unlock_gfx_highend_unsupported" );
+			if ( !mat_unlock_gfx_highend_unsupported.GetBool() && m_pDLQDetail->GetActiveItem() > 4 )
+			{
+				m_pDLQDetail->ActivateItem( 4 );
+			}
+			int nLightsQuality = m_pDLQDetail->GetActiveItem();
+			ApplyChangesToConVar( "nr_lights_quality", nLightsQuality );
+
+			ConVarRef r_4way_minimal_mode( "r_4way_minimal_mode" );
+			ConVarRef r_4way_minimal_mode_override( "r_4way_minimal_mode_override" );
+			ConVarRef r_4way_use_fast_normals( "r_4way_use_fast_normals" );
+			ConVarRef r_4way_use_fast_normals_override( "r_4way_use_fast_normals_override" );
+			int nDefaultMinimalMode = ( nLightsQuality < 3 ) ? 2 : 0;
+			int nMinimalMode = r_4way_minimal_mode_override.GetInt();
+			if ( nMinimalMode == -1 )
+			{
+				nMinimalMode = nDefaultMinimalMode;
+			}
+			int nFastNormals = r_4way_use_fast_normals_override.GetInt();
+			if ( nFastNormals == -1 )
+			{
+				nFastNormals = 1;
+			}
+			if ( r_4way_minimal_mode.GetInt() != nMinimalMode )
+			{
+				ApplyChangesToConVar( "r_4way_minimal_mode", nMinimalMode );
+			}
+			if ( r_4way_use_fast_normals.GetInt() != nFastNormals )
+			{
+				ApplyChangesToConVar( "r_4way_use_fast_normals", nFastNormals );
+			}
+		}
+
+		{
+			ConVarRef mat_unlock_gfx_highend_unsupported( "mat_unlock_gfx_highend_unsupported" );
+			if ( !mat_unlock_gfx_highend_unsupported.GetBool() && m_pDSQDetail->GetActiveItem() > 5 )
+			{
+				m_pDSQDetail->ActivateItem( 5 );
+			}
+		}
+		if ( m_pDSQDetail->GetActiveItem() == 0 )
+		{
+			ApplyChangesToConVar( "nr_shadow_active", 0 );
+			ApplyChangesToConVar( "nr_shadow_quality", 0 );
+			ApplyChangesToConVar( "nr_shadow_filter_quality", 0 );
+			ApplyChangesToConVar( "nr_shadow_max_passes_per_frame", 0 );
+		}
+		else if ( m_pDSQDetail->GetActiveItem() == 1 )
+		{
+			ApplyChangesToConVar( "nr_shadow_active", 666 );
+			ApplyChangesToConVar( "nr_shadow_quality", 1 );
+			ApplyChangesToConVar( "nr_shadow_filter_quality", 0 );
+			ApplyChangesToConVar( "nr_shadow_max_passes_per_frame", 10 );
+		}
+		else if ( m_pDSQDetail->GetActiveItem() == 2 )
+		{
+			ApplyChangesToConVar( "nr_shadow_active", 666 );
+			ApplyChangesToConVar( "nr_shadow_quality", 2 );
+			ApplyChangesToConVar( "nr_shadow_filter_quality", 1 );
+			ApplyChangesToConVar( "nr_shadow_max_passes_per_frame", 12 );
+		}
+		else if ( m_pDSQDetail->GetActiveItem() == 3 )
+		{
+			ApplyChangesToConVar( "nr_shadow_active", 666 );
+			ApplyChangesToConVar( "nr_shadow_quality", 3 );
+			ApplyChangesToConVar( "nr_shadow_filter_quality", 1 );
+			ApplyChangesToConVar( "nr_shadow_max_passes_per_frame", 16 );
+		}
+		else if ( m_pDSQDetail->GetActiveItem() == 4 )
+		{
+			ApplyChangesToConVar( "nr_shadow_active", 666 );
+			ApplyChangesToConVar( "nr_shadow_quality", 4 );
+			ApplyChangesToConVar( "nr_shadow_filter_quality", 2 );
+			ApplyChangesToConVar( "nr_shadow_max_passes_per_frame", 24 );
+		}
+		else
+		{
+			ApplyChangesToConVar( "nr_shadow_active", 0 );
+		}
+		ApplyChangesToConVar( "nr_shadow_res", 3 - m_pDSVram->GetActiveItem() );
+
+		engine->ClientCmd_Unrestricted( "savereloadaftersettingschange" );
 	}
 
 	virtual void OnResetData()
@@ -849,6 +1013,7 @@ public:
 		ConVarRef mat_trilinear( "mat_trilinear" );
 		ConVarRef mat_forceaniso( "mat_forceaniso" );
 		ConVarRef mat_antialias( "mat_antialias" );
+		ConVarRef mat_fxaa_enabled( "mat_fxaa_enabled" );
 		ConVarRef mat_aaquality( "mat_aaquality" );
 		ConVarRef mat_vsync( "mat_vsync" );
 		ConVarRef mat_queue_mode( "mat_queue_mode" );
@@ -882,7 +1047,10 @@ public:
 			m_pShadowDetail->ActivateItem( 0 );
 		}
 
-		m_pShaderDetail->ActivateItem( mat_reducefillrate.GetBool() ? 0 : 1 );
+		m_pCSMDetail->ActivateItem( r_flashlightdepthtexture.GetBool() ? ( ConVarRef( "cl_csm_enabled" ).GetBool() ? ConVarRef( "cl_csm_qualitymode" ).GetInt() + 1 : 0 ) : 0 );
+		m_pCSMVram->ActivateItem( ConVarRef( "cl_csm_memoryusage" ).GetInt() );
+
+		m_pShaderDetail->ActivateItem( 0 );
 		m_pHDR->ActivateItem(clamp(mat_hdr_level.GetInt(), 0, 2));
 
 		switch (mat_forceaniso.GetInt())
@@ -912,13 +1080,9 @@ public:
 			break;
 		}
 
-		// Map convar to item on AA drop-down
-		int nAASamples = mat_antialias.GetInt();
-		int nAAQuality = mat_aaquality.GetInt();
-		int nMSAAMode = FindMSAAMode( nAASamples, nAAQuality );
-		m_pAntialiasingMode->ActivateItem( nMSAAMode );
-	
-		m_pAntialiasingMode->SetEnabled( m_nNumAAModes > 1 );
+		int nFXAA = mat_fxaa_enabled.GetInt();
+		m_pAntialiasingMode->ActivateItem( nFXAA != 0 );
+		m_pAntialiasingMode->SetEnabled( true );
 
 #ifndef _X360
 		if ( r_waterforceexpensive.GetBool() )
@@ -1010,13 +1174,13 @@ public:
 	{
 		if ( GameUI().IsInLevel() )
 		{
+			KeyValues *pUserData = m_pDXLevel->GetActiveItemUserData();
 			if ( GameUI().IsInBackgroundLevel() )
 				return false;
 			if ( !GameUI().IsInMultiplayer() )
 				return false;
 
 			ConVarRef mat_dxlevel( "mat_dxlevel" );
-			KeyValues *pUserData = m_pDXLevel->GetActiveItemUserData();
 			Assert( pUserData );
 			if ( pUserData && mat_dxlevel.GetInt() != pUserData->GetInt("dxlevel") )
 			{
@@ -1234,7 +1398,7 @@ void COptionsSubVideo::PrepareResolutionList()
 	const MaterialSystem_Config_t &config = materials->GetCurrentConfigForVideoCard();
 
 	// Windowed is the last item in the combobox.
-	bool bWindowed = ( m_pWindowed->GetActiveItem() >= ( m_pWindowed->GetItemCount() - 1 ) );
+	bool bWindowed = m_pWindowed->GetActiveItem() > 0;
 	int desktopWidth, desktopHeight;
 	gameuifuncs->GetDesktopResolution( desktopWidth, desktopHeight );
 
@@ -1285,7 +1449,8 @@ void COptionsSubVideo::PrepareResolutionList()
 			}
 		}
 
-		GetResolutionName( plist, sz, sizeof( sz ), desktopWidth, desktopHeight );
+		char szResolution[256];
+		GetResolutionName( plist, szResolution, sizeof( szResolution ), desktopWidth, desktopHeight );
 
 		int itemID = -1;
 		int iAspectMode = GetScreenAspectMode( plist->width, plist->height );
@@ -1298,7 +1463,7 @@ void COptionsSubVideo::PrepareResolutionList()
 		// filter the list for those matching the current aspect
 		if ( iAspectMode == m_pAspectRatio->GetActiveItem() )
 		{
-			itemID = m_pMode->AddItem( sz, NULL);
+			itemID = m_pMode->AddItem( szResolution, NULL);
 		}
 
 		// try and find the best match for the resolution to be selected
@@ -1336,8 +1501,9 @@ void COptionsSubVideo::PrepareResolutionList()
 		}
 #endif
 
-		Q_snprintf( sz, ARRAYSIZE( sz ), "%d x %d", Width, Height );
-		m_pMode->SetText( sz );
+		char szResolution[256];
+		Q_snprintf( szResolution, ARRAYSIZE( szResolution ), "%d x %d", Width, Height );
+		m_pMode->SetText( szResolution );
 	}
 }
 
@@ -1549,7 +1715,8 @@ void COptionsSubVideo::OnApplyChanges()
 
 	// windowed
 	bool bConfigChanged = false;
-	bool windowed = ( m_pWindowed->GetActiveItem() == ( m_pWindowed->GetItemCount() - 1 ) ) ? true : false;
+	bool windowed = m_pWindowed->GetActiveItem() > 0;
+	bool borderless = m_pWindowed->GetActiveItem() > 1;
 	const MaterialSystem_Config_t &config = materials->GetCurrentConfigForVideoCard();
 
 	bool bVRMode = m_pVRMode->GetActiveItem() != 0;
@@ -1568,7 +1735,8 @@ void COptionsSubVideo::OnApplyChanges()
 	// make sure there is a change
 	if ( config.m_VideoMode.m_Width != width
 		|| config.m_VideoMode.m_Height != height
-		|| config.Windowed() != windowed )
+		|| config.Windowed() != windowed
+		|| config.NoWindowBorder() != borderless )
 	{
 		bConfigChanged = true;
 	}
@@ -1610,7 +1778,7 @@ void COptionsSubVideo::OnApplyChanges()
 	{
 		// set mode
 		char szCmd[ 256 ];
-		Q_snprintf( szCmd, sizeof( szCmd ), "mat_setvideomode %i %i %i\n", width, height, windowed ? 1 : 0 );
+		Q_snprintf( szCmd, sizeof( szCmd ), "mat_setvideomode %i %i %i %i\n", width, height, windowed ? 1 : 0, borderless ? 1 : 0 );
 		engine->ClientCmd_Unrestricted( szCmd );
 	}
 
