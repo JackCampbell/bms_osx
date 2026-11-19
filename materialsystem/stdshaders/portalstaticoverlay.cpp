@@ -34,9 +34,6 @@ SHADER_INIT_PARAMS()
 
 SHADER_FALLBACK
 {
-	if( !g_pHardwareConfig->SupportsVertexAndPixelShaders() )
-		return "PortalStaticOverlay_DX60";
-
 	return 0;
 }
 

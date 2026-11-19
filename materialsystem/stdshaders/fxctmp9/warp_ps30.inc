@@ -58,3 +58,23 @@ public:
 	}
 };
 #define shaderDynamicTest_warp_ps30 psh_forgot_to_set_dynamic_DISTORT_TYPE + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_warp_ps30[1] = 
+{
+	{ "DISTORT_TYPE", 0, 2 },
+};
+static const ShaderComboSemantics_t warp_ps30_combos =
+{
+	"warp_ps30", s_DynamicComboArray_warp_ps30, 1, NULL, 0 
+};
+
+class ConstructMe_warp_ps30
+{
+public:
+	ConstructMe_warp_ps30()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &warp_ps30_combos );
+	}
+};
+
+static ConstructMe_warp_ps30 s_ConstructMe_warp_ps30;

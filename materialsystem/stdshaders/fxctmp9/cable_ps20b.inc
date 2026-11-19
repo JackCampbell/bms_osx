@@ -110,3 +110,29 @@ public:
 	}
 };
 #define shaderDynamicTest_cable_ps20b psh_forgot_to_set_dynamic_PIXELFOGTYPE + psh_forgot_to_set_dynamic_WRITE_DEPTH_TO_DESTALPHA + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_cable_ps20b[2] = 
+{
+	{ "PIXELFOGTYPE", 0, 1 },
+	{ "WRITE_DEPTH_TO_DESTALPHA", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_cable_ps20b[1] = 
+{
+	{ "CONVERT_TO_SRGB", 0, 1 },
+};
+static const ShaderComboSemantics_t cable_ps20b_combos =
+{
+	"cable_ps20b", s_DynamicComboArray_cable_ps20b, 2, s_StaticComboArray_cable_ps20b, 1 
+};
+
+class ConstructMe_cable_ps20b
+{
+public:
+	ConstructMe_cable_ps20b()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &cable_ps20b_combos );
+	}
+};
+
+static ConstructMe_cable_ps20b s_ConstructMe_cable_ps20b;

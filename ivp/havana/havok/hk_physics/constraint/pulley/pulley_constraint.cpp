@@ -7,14 +7,14 @@
 #include <hk_physics/constraint/pulley/pulley_bp.h>
 #include <hk_physics/constraint/pulley/pulley_constraint.h>
 
-#ifdef HK_ARCH_PPC
+#if defined( HK_ARCH_PPC ) || defined( OSX )
 #include <stddef.h> // for size_t
 #endif
 
 class hk_Pulley_Work
 {
 	public:
-#ifdef HK_ARCH_PPC
+#if defined(HK_ARCH_PPC) || defined(GNUC)
 		static inline void *operator new (size_t size, void *addr){
 			return addr;
 		}
@@ -28,6 +28,7 @@ class hk_Pulley_Work
 
 		hk_VM_Query_Builder< hk_VMQ_Storage<1> > query_engine;
 		hk_real current_length;
+		hk_bool	skip_solve;
 };
 
 void hk_Pulley_Constraint::init_constraint( const void* vbp )
@@ -122,25 +123,49 @@ int hk_Pulley_Constraint::setup_and_step_constraint( hk_PSI_Info& pi, void *mem,
 
 	work.current_length = dir[0].normalize_with_length() + dir[1].normalize_with_length() - m_length;
 
-	query_engine.begin(1);
-
+	
+	if ( m_is_rigid || work.current_length >= 0 )
 	{
-		query_engine.begin_entries(1);
-		{
-			query_engine.add_linear( 0, HK_BODY_A, b0, translation_ws_ks[0], dir[0],  1.0f );
-			query_engine.add_linear( 0, HK_BODY_B, b1, translation_ws_ks[1], dir[1],  1.0f );
-		}
-		query_engine.commit_entries(1);
+		work.skip_solve = false;
 	}
-	query_engine.commit(HK_BODY_A, b0);
-	query_engine.commit(HK_BODY_B, b1);
+	else
+	{
+		// HACKHACK: Project the object to its next position.  If it violates the constraint at
+		// that time, then this frame will cross the inequality.  So solve anyway.  Note that
+		// this will effectively push the object toward the constraint, but that's a better 
+		// artifact than bouncing at the limit
+		hk_Vector3 translation_ws_ks_next[2];
 
-	hk_Dense_Matrix& mass_matrix = query_engine.get_vmq_storage().get_dense_matrix();
-	mass_matrix(0,0) = 1.0f / mass_matrix(0,0); // invert in place
+		translation_ws_ks_next[0]._set_transformed_pos( b0->get_transform_next_PSI(pi.get_delta_time()), m_translation_os_ks[0]);
+		translation_ws_ks_next[1]._set_transformed_pos( b1->get_transform_next_PSI(pi.get_delta_time()), m_translation_os_ks[1]);
 
-	{ // step
-		if ( m_is_rigid || work.current_length >= 0 )
+		hk_Vector3 dirSkip[2];
+		dirSkip[0].set_sub( m_worldspace_point[0], translation_ws_ks_next[0] );
+		dirSkip[1].set_sub( m_worldspace_point[1], translation_ws_ks_next[1] );
+		dirSkip[1]*=m_gearing;
+
+		float estLen = dirSkip[0].normalize_with_length() + dirSkip[1].normalize_with_length() - m_length;
+		work.skip_solve = ( estLen >= (m_length * 0.01f) ) ? false : true;
+	}
+	if ( !work.skip_solve )
+	{
+		query_engine.begin(1);
+
 		{
+			query_engine.begin_entries(1);
+			{
+				query_engine.add_linear( 0, HK_BODY_A, b0, translation_ws_ks[0], dir[0],  1.0f );
+				query_engine.add_linear( 0, HK_BODY_B, b1, translation_ws_ks[1], dir[1],  1.0f );
+			}
+			query_engine.commit_entries(1);
+		}
+		query_engine.commit(HK_BODY_A, b0);
+		query_engine.commit(HK_BODY_B, b1);
+
+		hk_Dense_Matrix& mass_matrix = query_engine.get_vmq_storage().get_dense_matrix();
+		mass_matrix(0,0) = 1.0f / mass_matrix(0,0); // invert in place
+
+		{ // step
 			hk_real *approaching_velocity = query_engine.get_vmq_storage().get_velocities();
 			hk_real delta_dist = tau_factor * m_tau * pi.get_inv_delta_time() * work.current_length - damp_factor * m_strength * approaching_velocity[0];
 
@@ -157,26 +182,29 @@ int hk_Pulley_Constraint::setup_and_step_constraint( hk_PSI_Info& pi, void *mem,
 void hk_Pulley_Constraint::step_constraint( hk_PSI_Info& pi, void *mem, hk_real tau_factor, hk_real damp_factor )
 {
 	hk_Pulley_Work &work = *(hk_Pulley_Work *)mem;
-	hk_VM_Query_Builder< hk_VMQ_Storage<1> > &query_engine = work.query_engine;
-
-	hk_real *approaching_velocity = query_engine.get_vmq_storage().get_velocities();
-	approaching_velocity[0] = 0.0f;
-
-	hk_Rigid_Body *b0 = get_rigid_body(0);
-	hk_Rigid_Body *b1 = get_rigid_body(1);
-
-	query_engine.update_velocities(HK_BODY_A, b0);
-	query_engine.update_velocities(HK_BODY_B, b1);
-	if ( m_is_rigid || work.current_length >= 0 )
+	if ( !work.skip_solve )
 	{
-		hk_real delta_dist = tau_factor * m_tau * pi.get_inv_delta_time() * work.current_length - damp_factor * m_strength * approaching_velocity[0];
+		hk_VM_Query_Builder< hk_VMQ_Storage<1> > &query_engine = work.query_engine;
 
-		hk_Vector3 impulses;
-		hk_Dense_Matrix& mass_matrix = query_engine.get_vmq_storage().get_dense_matrix();
-		impulses(0) = delta_dist * mass_matrix(0,0);
+		hk_real *approaching_velocity = query_engine.get_vmq_storage().get_velocities();
+		approaching_velocity[0] = 0.0f;
 
-		query_engine.apply_impulses( HK_BODY_A, b0, (hk_real *)&impulses(0) );
-		query_engine.apply_impulses( HK_BODY_B, b1, (hk_real *)&impulses(0) );
+		hk_Rigid_Body *b0 = get_rigid_body(0);
+		hk_Rigid_Body *b1 = get_rigid_body(1);
+
+		query_engine.update_velocities(HK_BODY_A, b0);
+		query_engine.update_velocities(HK_BODY_B, b1);
+
+		{
+			hk_real delta_dist = tau_factor * m_tau * pi.get_inv_delta_time() * work.current_length - damp_factor * m_strength * approaching_velocity[0];
+
+			hk_Vector3 impulses;
+			hk_Dense_Matrix& mass_matrix = query_engine.get_vmq_storage().get_dense_matrix();
+			impulses(0) = delta_dist * mass_matrix(0,0);
+
+			query_engine.apply_impulses( HK_BODY_A, b0, (hk_real *)&impulses(0) );
+			query_engine.apply_impulses( HK_BODY_B, b1, (hk_real *)&impulses(0) );
+		}
 	}
 }
 

@@ -27,7 +27,7 @@ SRC=${SRC:-$(cd "$HERE/../../../.." && pwd)}
 VAR=${1:?usage: build_tree.sh <variant> [id ...]}; shift
 OUT=${OUT:-$SRC/obj_bms}
 STANDINS=${STANDINS:-/Volumes/Expansion/mac-ports/blackmesa-work/build/standins}
-IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0}
+IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0}
 ARCH=${ARCH:--m32 -march=i686 -msse -mfpmath=sse}
 EXTRA=${EXTRA:--fPIC -finline-functions -fno-tree-vectorize}
 JOBS=${JOBS:-4}

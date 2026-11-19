@@ -285,3 +285,36 @@ public:
 	}
 };
 #define shaderDynamicTest_water_ps20b psh_forgot_to_set_dynamic_PIXELFOGTYPE + psh_forgot_to_set_dynamic_WRITE_DEPTH_TO_DESTALPHA + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_water_ps20b[2] = 
+{
+	{ "PIXELFOGTYPE", 0, 1 },
+	{ "WRITE_DEPTH_TO_DESTALPHA", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_water_ps20b[8] = 
+{
+	{ "CONVERT_TO_SRGB", 0, 1 },
+	{ "BASETEXTURE", 0, 1 },
+	{ "MULTITEXTURE", 0, 1 },
+	{ "REFLECT", 0, 1 },
+	{ "REFRACT", 0, 1 },
+	{ "ABOVEWATER", 0, 1 },
+	{ "BLURRY_REFRACT", 0, 1 },
+	{ "NORMAL_DECODE_MODE", 0, 0 },
+};
+static const ShaderComboSemantics_t water_ps20b_combos =
+{
+	"water_ps20b", s_DynamicComboArray_water_ps20b, 2, s_StaticComboArray_water_ps20b, 8 
+};
+
+class ConstructMe_water_ps20b
+{
+public:
+	ConstructMe_water_ps20b()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &water_ps20b_combos );
+	}
+};
+
+static ConstructMe_water_ps20b s_ConstructMe_water_ps20b;

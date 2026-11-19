@@ -1,0 +1,43 @@
+--- a/public/iclientrenderable.h	2026-11-18 07:23:51
++++ b/public/iclientrenderable.h	2026-11-18 07:23:51
+@@ -19,6 +19,7 @@
+ 
+ struct model_t;
+ struct matrix3x4_t;
++class IMaterialVar;
+ 
+ extern void DefaultRenderBoundsWorldspace( IClientRenderable *pRenderable, Vector &absMins, Vector &absMaxs );
+ 
+@@ -95,6 +96,7 @@
+ 
+ 	// Determine the color modulation amount
+ 	virtual void	GetColorModulation( float* color ) = 0;
++	virtual float	GetColorModulationAlpha( void ) = 0;
+ 
+ 	// Returns false if the entity shouldn't be drawn due to LOD. 
+ 	// (NOTE: This is no longer used/supported, but kept in the vtable for backwards compat)
+@@ -170,6 +172,8 @@
+ 	virtual void	RecordToolMessage() = 0;
+ 
+ 	virtual bool	IgnoresZBuffer( void ) const = 0;
++
++	virtual IMaterialVar **GetMaterialVarsToColorModulatate( unsigned int &nCount ) = 0;
+ };
+ 
+ 
+@@ -224,6 +228,7 @@
+ 		Assert(color);
+ 		color[0] = color[1] = color[2] = 1.0f;
+ 	}
++	virtual float	GetColorModulationAlpha( void ) { return 1.0f; }
+ 
+ 	// Should this object be able to have shadows cast onto it?
+ 	virtual bool	ShouldReceiveProjectedTextures( int flags ) 
+@@ -259,6 +264,7 @@
+ 
+ 	virtual void RecordToolMessage() {}
+ 	virtual bool IgnoresZBuffer( void ) const { return false; }
++	virtual IMaterialVar **GetMaterialVarsToColorModulatate( unsigned int &nCount ) { return NULL; }
+ 
+ // IClientUnknown implementation.
+ public:

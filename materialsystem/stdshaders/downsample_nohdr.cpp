@@ -15,16 +15,12 @@
 #include "tier0/memdbgon.h"
 
 
-static ConVar r_bloomtintr( "r_bloomtintr", "0.3" );
-static ConVar r_bloomtintg( "r_bloomtintg", "0.59" );
-static ConVar r_bloomtintb( "r_bloomtintb", "0.11" );
-static ConVar r_bloomtintexponent( "r_bloomtintexponent", "2.2" );
-
 BEGIN_VS_SHADER_FLAGS( Downsample_nohdr, "Help for Downsample_nohdr", SHADER_NOT_EDITABLE )
 
 	BEGIN_SHADER_PARAMS
 		SHADER_PARAM( BLOOMTINTENABLE, SHADER_PARAM_TYPE_INTEGER, "1", "" )
 		SHADER_PARAM( CSTRIKE, SHADER_PARAM_TYPE_INTEGER, "0", "" )
+		SHADER_PARAM( SINGLE_SAMPLE, SHADER_PARAM_TYPE_INTEGER, "0", "" )
 	END_SHADER_PARAMS
 
 	SHADER_INIT_PARAMS()

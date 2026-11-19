@@ -9,6 +9,8 @@
 #include <ivp_constraint_car.hxx>
 #include <ivp_template_constraint.hxx>
 
+
+#define TEST_STUCK_WHEEL 0
 //=============================================================================
 //
 // Car constraint object functions.
@@ -92,7 +94,7 @@ IVP_Constraint_Solver_Car::IVP_Constraint_Solver_Car( IVP_COORDINATE_INDEX right
     this->z_idx = forward;
     this->angle_sign = ( is_left_hand ) ? -1.0f : 1.0f;
 	
-    this->max_delta_speed = 80.0f * 3.0f;				// greater ??
+    this->max_delta_speed = 80.0f * 3.0f;
     this->local_translation_in_use = IVP_FALSE;
 
     // constraint_is_disabled is inited in Builder.
@@ -106,11 +108,14 @@ IVP_Constraint_Solver_Car::~IVP_Constraint_Solver_Car()
 	//delete silently
     IVP_Controller_Manager::remove_controller_from_environment( this, IVP_TRUE ); 
 
+	// JAY: This code doesn't create these objects, so why should it delete them?
+#if 0
     P_DELETE( body_object );
     for ( int app_nr = 0; app_nr < wheel_objects.len(); app_nr++ )
 	{
 		delete wheel_objects.element_at( app_nr );
     }
+#endif
     
     for ( int k = 0; k < wheel_objects.len(); k++ )
 	{
@@ -212,16 +217,17 @@ void IVP_Constraint_Solver_Car::do_simulation_controller_rotation( IVP_Event_Sim
 			tcb.init_reaction_solver_rotation_ws( core_B, core_A, &y_rot_axis_world2, &z_rot_axis_world2, NULL );
 			
 			//// invert matrix
-			IVP_DOUBLE ia1, ia2, ib1, ib2;
+			IVP_DOUBLE ia1 = 0, ia2 = 0, ib1 = 0, ib2 = 0;
 			IVP_RETURN_TYPE r;
 			IVP_U_Matrix3 &tpm = tcb.m_velocity_ds_f_impulse_ds;
 			
 			const IVP_DOUBLE tpm00 = tpm.get_elem( 0, 0 );
 			const IVP_DOUBLE tpm01 = tpm.get_elem( 0, 1 );
-			const IVP_DOUBLE tpm10 = tpm.get_elem( 1 ,0 );
+			//const IVP_DOUBLE tpm10 = tpm.get_elem( 1 ,0 );
 			const IVP_DOUBLE tpm11 = tpm.get_elem( 1, 1 );
-	  
+
 			r = IVP_Inline_Math::invert_2x2_matrix( tpm00, tpm01, tpm01 /*@@CB FIXME?*/,tpm11, &ia1, &ib1, &ia2, &ib2 );
+
 			if ( r == IVP_FAULT)
 			{
 				ivp_message("do_constraint_system: Couldn't invert rot matrix!\n");
@@ -255,203 +261,261 @@ void IVP_Constraint_Solver_Car::do_simulation_controller_rotation( IVP_Event_Sim
 // Purpose:
 //-----------------------------------------------------------------------------
 void IVP_Constraint_Solver_Car::do_simulation_controller( IVP_Event_Sim *es, 
-														  IVP_U_Vector<IVP_Core> * /*core_list*/ ) 
+														 IVP_U_Vector<IVP_Core> * /*core_list*/ ) 
 {
-    IVP_DOUBLE inv_dtime = es->i_delta_time;    
+	IVP_DOUBLE inv_dtime = es->i_delta_time;    
 
-    // Pushes body and appendices so that total impulse is the same
-    // and all parts will fulfil the specified constraints in next PSI
-    IVP_Constraint_Car_Object *body = body_object;
-    IVP_Core *core_B = body->get_core();
-    const IVP_U_Matrix *m_world_f_B = core_B->get_m_world_f_core_PSI();
+	// Pushes body and appendices so that total impulse is the same
+	// and all parts will fulfil the specified constraints in next PSI
+	IVP_Constraint_Car_Object *body = body_object;
+	IVP_Core *core_B = body->get_core();
+	const IVP_U_Matrix *m_world_f_B = core_B->get_m_world_f_core_PSI();
 
-    /*********** ROTATION ************/
+	/*********** ROTATION ************/
 	do_simulation_controller_rotation( es, core_B, m_world_f_B );
-      
-    /*********** TRANSLATION ************/
-//	move the below stuff into - do_simulation_controller_translation( );
 
-    IVP_DOUBLE *input_vec_ptr = this->co_matrix.desired_vector;
-    IVP_ASSERT( this->co_matrix.columns == wheel_objects.len() * 2 );
+	/*********** TRANSLATION ************/
+	//	move the below stuff into - do_simulation_controller_translation( );
 
-    int init_local_translation = 0;					// flag
-    int invalid_count= 0;							// for plan B removal
-    IVP_FLOAT delta_time = es->delta_time;
-    
-    // for all appendices
-    for(int app_cnt=0; app_cnt < wheel_objects.len(); app_cnt++){
-	IVP_Constraint_Car_Object *app = wheel_objects.element_at(app_cnt);
-	IVP_Core *core_A = app->get_core();
-	// core_A->ensure_core_to_be_in_simulation(); // already done for rotation
-	const IVP_U_Matrix *m_world_f_A = core_A->get_m_world_f_core_PSI();
-	
-	/**** translation divergence (after delta time) ***/
-	IVP_U_Point delta_speed_vec;
+	IVP_DOUBLE *input_vec_ptr = this->co_matrix.desired_vector;
+	IVP_ASSERT( this->co_matrix.columns == wheel_objects.len() * 2 );
+
+	int init_local_translation = 0;					// flag
+	int invalid_count= 0;							// for plan B removal
+	IVP_FLOAT delta_time = es->delta_time;
+	IVP_DOUBLE max_quad_speed = this->max_delta_speed*this->max_delta_speed;
+	// HACKHACK: Make the wheels more rigid for shadow controlled vehicles
+	if ( core_B->get_mass() >= 1e4f )
 	{
-	    // calc current positions in B
-	    IVP_U_Float_Point cur_pos_A_in_B;
-	    IVP_U_Float_Point cur_pos_B_in_B(app->target_position_bs.get_position());
-	    m_world_f_B->vimult4(&m_world_f_A->vv, &cur_pos_A_in_B); // takes center of app
+		max_quad_speed *= 2.75;
+	}
 
-	    // calc speed and rotspeed in B
-	    IVP_U_Float_Point surspeed_A_in_B;
-	    IVP_U_Float_Point surspeed_B_in_world;
-	    IVP_U_Float_Point surspeed_B_in_B;
+	// this is some code I'm testing for wheels that get stuck or teleported into solid
+	float speedEpsilon = 1e-4f;
+#if TEST_STUCK_WHEEL
+	if ( core_B->delta_world_f_core_psis.real_length() < 0.05f )
+	{
+		// car isn't moving much, so check for trapped wheels more aggressively
+		max_quad_speed *= 0.25f * 0.25f;
+		speedEpsilon = 1.0f;
+	}
+#endif
+	// for all appendices
+	for(int app_cnt=0; app_cnt < wheel_objects.len(); app_cnt++)
+	{
+		IVP_Constraint_Car_Object *app = wheel_objects.element_at(app_cnt);
+		IVP_Core *core_A = app->get_core();
+		// core_A->ensure_core_to_be_in_simulation(); // already done for rotation
+		const IVP_U_Matrix *m_world_f_A = core_A->get_m_world_f_core_PSI();
 
-	    m_world_f_B->vimult3(&core_A->speed, &surspeed_A_in_B); // takes app center speed
-	
-	    core_B->get_surface_speed(&cur_pos_B_in_B, &surspeed_B_in_world);
-	    m_world_f_B->vimult3(&surspeed_B_in_world, &surspeed_B_in_B);
+		/**** translation divergence (after delta time) ***/
+		IVP_U_Point delta_speed_vec;
+		{
+			// calc current positions in B
+			IVP_U_Float_Point cur_pos_A_in_B;
+			IVP_U_Float_Point cur_pos_B_in_B(app->target_position_bs.get_position());
+			m_world_f_B->vimult4(&m_world_f_A->vv, &cur_pos_A_in_B); // takes center of app
 
-	    // calc positions at next PSI in B
-	    IVP_U_Float_Point next_pos_A_in_B;
-	    IVP_U_Float_Point next_pos_B_in_B;
+			// calc speed and rotspeed in B
+			IVP_U_Float_Point surspeed_A_in_B;
+			IVP_U_Float_Point surspeed_B_in_world;
+			IVP_U_Float_Point surspeed_B_in_B;
 
-	    next_pos_A_in_B.add_multiple(&cur_pos_A_in_B, &surspeed_A_in_B, delta_time);
-	    next_pos_B_in_B.add_multiple(&cur_pos_B_in_B, &surspeed_B_in_B, delta_time);
-	
-	    // calc delta speed vec that has to be realized
-	    delta_speed_vec.subtract(&next_pos_A_in_B, &next_pos_B_in_B); 
-	    delta_speed_vec.mult(inv_dtime * 1.0f);
+			m_world_f_B->vimult3(&core_A->speed, &surspeed_A_in_B); // takes app center speed
 
-	    // difference too high?
-	    {
-		IVP_DOUBLE quad_speed = delta_speed_vec.quad_length();
-		if( quad_speed > (this->max_delta_speed*this->max_delta_speed)){
-		  invalid_count ++;
-		  // IVP_DOUBLE factor = this->max_delta_speed / delta_speed_vec.fast_real_length();
-		  // delta_speed_vec.mult(factor);
-		    psis_left_for_plan_B = 10;
-		  if(this->local_translation_in_use == IVP_FALSE){
-		    // switch to ball and socket local solution
-		    init_local_translation = 1;
-		    break;
-		  }
+			core_B->get_surface_speed(&cur_pos_B_in_B, &surspeed_B_in_world);
+			m_world_f_B->vimult3(&surspeed_B_in_world, &surspeed_B_in_B);
+
+			// calc positions at next PSI in B
+			IVP_U_Float_Point next_pos_A_in_B;
+			IVP_U_Float_Point next_pos_B_in_B;
+
+			next_pos_A_in_B.add_multiple(&cur_pos_A_in_B, &surspeed_A_in_B, delta_time);
+			next_pos_B_in_B.add_multiple(&cur_pos_B_in_B, &surspeed_B_in_B, delta_time);
+
+			// calc delta speed vec that has to be realized
+			delta_speed_vec.subtract(&next_pos_A_in_B, &next_pos_B_in_B); 
+			delta_speed_vec.mult(inv_dtime * 1.0f);
+
+			// difference too high?
+			{
+				IVP_DOUBLE quad_speed = delta_speed_vec.quad_length();
+				if( quad_speed > max_quad_speed )
+				{
+#if 1
+					// JAY: Using a ballsocket solver is causing huge stability problems
+					// just damp the movement
+					IVP_U_Point wheelTargetWS;
+					// update position to target
+					m_world_f_B->vmult4( &next_pos_B_in_B, &wheelTargetWS );
+					// recompute delta_speed_vec, clear accumulated bad velocity
+					// this effectively limits the velocity applied to A, but not the damping
+					delta_speed_vec.subtract(&cur_pos_A_in_B, &next_pos_B_in_B); 
+					delta_speed_vec.mult(inv_dtime * 1.0f);
+					delta_speed_vec.normize();
+					// HEURISTIC: the damping is already a large change in velocity
+					// so reduce the max speed applied here to 1/4th 
+					// This helps keep the system stable - if we remove this we'll need to compute the limit
+					// applied by the infinite damping and bound this side of the impulse accordingly
+					// 0.25 seems to guarantee that it's always small enough in testing to keep the system from exploding
+					const float factor = 0.25f;
+					delta_speed_vec.mult(this->max_delta_speed*factor);
+
+					core_A->speed.set_to_zero();
+					core_A->speed_change.set_to_zero();
+					IVP_DOUBLE speedTest = core_B->current_speed + core_B->max_surface_rot_speed;
+					if ( speedTest < speedEpsilon )
+					{
+						// moving slow, wheel separated, try teleport
+						// The slow speed test keeps the teleport from happening when the car is still reacting
+						// to some big force/speed/etc
+						IVP_U_Point wheelTargetWS;
+						IVP_U_Quat world_f_object;
+						app->real_object->get_quat_world_f_object_AT( &world_f_object, &wheelTargetWS );
+						// update position to target
+						m_world_f_B->vmult4( &next_pos_B_in_B, &wheelTargetWS );
+						app->real_object->beam_object_to_new_position( &world_f_object, &wheelTargetWS, IVP_TRUE );
+					}
+#else
+					invalid_count ++;
+					// IVP_DOUBLE factor = this->max_delta_speed / delta_speed_vec.fast_real_length();
+					// delta_speed_vec.mult(factor);
+					psis_left_for_plan_B = 10;
+					if(this->local_translation_in_use == IVP_FALSE){
+						// switch to ball and socket local solution
+						init_local_translation = 1;
+						break;
+					}
+#endif
+				}
+			}
 		}
-	    }
+
+		/**** add to input vector for matrix mult ***/
+		// supercar special solution without if's!
+		IVP_ASSERT(this->constraint_is_disabled[y_idx] == IVP_TRUE);
+		IVP_ASSERT(this->constraint_is_disabled[x_idx+3] == IVP_TRUE);
+		IVP_ASSERT(this->constraint_is_disabled[y_idx+3] == IVP_TRUE);
+		IVP_ASSERT(this->constraint_is_disabled[z_idx+3] == IVP_TRUE);
+		(*input_vec_ptr++) = delta_speed_vec.k[x_idx];
+		(*input_vec_ptr++) = delta_speed_vec.k[z_idx];	
 	}
 
-	/**** add to input vector for matrix mult ***/
-	// supercar special solution without if's!
-	IVP_ASSERT(this->constraint_is_disabled[y_idx] == IVP_TRUE);
-	IVP_ASSERT(this->constraint_is_disabled[x_idx+3] == IVP_TRUE);
-	IVP_ASSERT(this->constraint_is_disabled[y_idx+3] == IVP_TRUE);
-	IVP_ASSERT(this->constraint_is_disabled[z_idx+3] == IVP_TRUE);
-	(*input_vec_ptr++) = delta_speed_vec.k[x_idx];
-	(*input_vec_ptr++) = delta_speed_vec.k[z_idx];	
-    }
+	if(invalid_count == 0 && (this->local_translation_in_use==IVP_TRUE))
+	{
+		// switch back to regular translation
+		psis_left_for_plan_B--;
+		if (psis_left_for_plan_B <0){
+			int app_nr;
+			for(app_nr=0; app_nr< wheel_objects.len(); app_nr++){
+				P_DELETE(this->c_local_ballsocket[app_nr]);
+				this->c_local_ballsocket[app_nr] = NULL;
+			}
+			this->local_translation_in_use = IVP_FALSE;
+			IVP_IF(1){
+				printf("plan B deactivated.\n");
+			}
+		}
+	}
 
-    if(invalid_count == 0 && (this->local_translation_in_use==IVP_TRUE)){
-      // switch back to regular translation
-	psis_left_for_plan_B--;
-	if (psis_left_for_plan_B <0){
-	      int app_nr;
-	      for(app_nr=0; app_nr< wheel_objects.len(); app_nr++){
-		P_DELETE(this->c_local_ballsocket[app_nr]);
-		this->c_local_ballsocket[app_nr] = NULL;
-	      }
-	      this->local_translation_in_use = IVP_FALSE;
-	      IVP_IF(1){
-		printf("plan B deactivated.\n");
-	      }
-	}
-    }
-    
-    if(init_local_translation==IVP_TRUE){
-	IVP_IF(1){
-	    printf("plan B activated.\n");
-	}
+	if(init_local_translation==IVP_TRUE)
+	{
+		IVP_IF(1){
+			printf("plan B activated.\n");
+		}
 
 
 #if 1
-        // appendices are too far away -> start plan B (solve problem with local constraints)
-        init_local_translation = 0;
-	int app_nr;
-	for(app_nr=0; app_nr < wheel_objects.len(); app_nr++){
-	    IVP_Constraint_Car_Object *app = wheel_objects.element_at(app_nr);
-	    
-	    IVP_U_Matrix m_core_f_object;
-	    body->real_object->calc_m_core_f_object(&m_core_f_object);
-	    const IVP_U_Matrix *pm_ws_f_Bcs;
-	    IVP_U_Matrix m_ws_f_Aos;
-	    pm_ws_f_Bcs = body->real_object->get_core()->get_m_world_f_core_PSI();
-	    app->real_object->get_m_world_f_object_AT(&m_ws_f_Aos);
-	    
-	    // fill in template
-	    IVP_U_Point anchorB_Bos, anchorB_ws, anchorB_Aos;
-	    anchorB_Bos.set(app->target_position_bs.get_position());
-	    pm_ws_f_Bcs->vmult4(&anchorB_Bos, &anchorB_ws);
-	    m_ws_f_Aos.vimult4(&anchorB_ws, &anchorB_Aos);
-	    IVP_U_Point anchorA_Aos; anchorA_Aos.set_to_zero();
-	    
-	    IVP_Template_Constraint templ;
-	    templ.set_ballsocket_tense_Ros(app->real_object, &anchorA_Aos, body->real_object, &anchorB_Aos);
-	    
-	    IVP_Environment *env = core_B->get_environment();
-	    this->c_local_ballsocket[app_nr] = env->create_constraint(&templ);
-	}
-	this->local_translation_in_use = IVP_TRUE;
+		// appendices are too far away -> start plan B (solve problem with local constraints)
+		init_local_translation = 0;
+		int app_nr;
+		for(app_nr=0; app_nr < wheel_objects.len(); app_nr++){
+			IVP_Constraint_Car_Object *app = wheel_objects.element_at(app_nr);
+
+			IVP_U_Matrix m_core_f_object;
+			body->real_object->calc_m_core_f_object(&m_core_f_object);
+			const IVP_U_Matrix *pm_ws_f_Bcs;
+			IVP_U_Matrix m_ws_f_Aos;
+			pm_ws_f_Bcs = body->real_object->get_core()->get_m_world_f_core_PSI();
+			app->real_object->get_m_world_f_object_AT(&m_ws_f_Aos);
+
+			// fill in template
+			IVP_U_Point anchorB_Bos, anchorB_ws, anchorB_Aos;
+			anchorB_Bos.set(app->target_position_bs.get_position());
+			pm_ws_f_Bcs->vmult4(&anchorB_Bos, &anchorB_ws);
+			m_ws_f_Aos.vimult4(&anchorB_ws, &anchorB_Aos);
+			IVP_U_Point anchorA_Aos; anchorA_Aos.set_to_zero();
+
+			IVP_Template_Constraint templ;
+			templ.set_ballsocket_tense_Ros(app->real_object, &anchorA_Aos, body->real_object, &anchorB_Aos);
+
+			IVP_Environment *env = core_B->get_environment();
+			this->c_local_ballsocket[app_nr] = env->create_constraint(&templ);
+		}
+		this->local_translation_in_use = IVP_TRUE;
 #endif
-    }
+	}
 
 
 #if 0
-    {
-	int k;
-	printf("Inputvector:\n");
-	for(k=0; k<co_matrix.columns; k++){
-	    if(k%4 == 0)printf("(%d)", k);
-	    printf("%2.2f  ", co_matrix.desired_vector[k]);
+	{
+		int k;
+		printf("Inputvector:\n");
+		for(k=0; k<co_matrix.columns; k++){
+			if(k%4 == 0)printf("(%d)", k);
+			printf("%2.2f  ", co_matrix.desired_vector[k]);
+		}
+		printf("\n");
 	}
-	printf("\n");
-    }
 #endif
-    
-    // calc pushes that have to be performed
-    co_matrix.mult();
+
+	// calc pushes that have to be performed
+	co_matrix.mult();
 
 #if 0
-    {
-	int k;
-	printf("Outputvector:\n");
-	for(k=0; k<co_matrix.columns; k++){
-	    if(k%4 == 0)printf("(%d)", k);
-	    printf("%2.2f  ", co_matrix.result_vector[k]);
+	{
+		int k;
+		printf("Outputvector:\n");
+		for(k=0; k<co_matrix.columns; k++){
+			if(k%4 == 0)printf("(%d)", k);
+			printf("%2.2f  ", co_matrix.result_vector[k]);
+		}
+		printf("\n\n");
 	}
-	printf("\n\n");
-    }
 #endif    
 
-    if(this->local_translation_in_use == IVP_FALSE){
-	/*** now push objects ***/
-	IVP_DOUBLE *res_vec_ptr = this->co_matrix.result_vector;
-	int a_cnt;
-	for( a_cnt=0; a_cnt < wheel_objects.len(); a_cnt++){
-	    IVP_Constraint_Car_Object *app = wheel_objects.element_at(a_cnt);
-	    IVP_Core *core_A = app->get_core();
-	    const IVP_U_Matrix *m_world_f_A = core_A->get_m_world_f_core_PSI();
+	if(this->local_translation_in_use == IVP_FALSE)
+	{
+		/*** now push objects ***/
+		IVP_DOUBLE *res_vec_ptr = this->co_matrix.result_vector;
+		int a_cnt;
+		for( a_cnt=0; a_cnt < wheel_objects.len(); a_cnt++)
+		{
+			IVP_Constraint_Car_Object *app = wheel_objects.element_at(a_cnt);
+			IVP_Core *core_A = app->get_core();
+			const IVP_U_Matrix *m_world_f_A = core_A->get_m_world_f_core_PSI();
 
-	    //// translation push 
-	    IVP_U_Float_Point t_impulse_ws, t_impulse_bs;
-	    t_impulse_bs.k[x_idx] = res_vec_ptr[0];
-	    t_impulse_bs.k[y_idx] = 0.0f;
-	    t_impulse_bs.k[z_idx] = res_vec_ptr[1];
+			//// translation push 
+			IVP_U_Float_Point t_impulse_ws, t_impulse_bs;
+			t_impulse_bs.k[x_idx] = res_vec_ptr[0];
+			t_impulse_bs.k[y_idx] = 0.0f;
+			t_impulse_bs.k[z_idx] = res_vec_ptr[1];
 
-	    m_world_f_B->vmult3(&t_impulse_bs, &t_impulse_ws);
-	    res_vec_ptr += 2;
+			m_world_f_B->vmult3(&t_impulse_bs, &t_impulse_ws);
+			res_vec_ptr += 2;
 
-	    IVP_U_Point target_position_ws;
-	    m_world_f_B->vmult4(&app->target_position_bs.vv, &target_position_ws);
+			IVP_U_Point target_position_ws;
+			m_world_f_B->vmult4(&app->target_position_bs.vv, &target_position_ws);
 
-	    // body	
-	    core_B->push_core_ws(&target_position_ws, &t_impulse_ws);
+			// body	
+			core_B->push_core_ws(&target_position_ws, &t_impulse_ws);
 
-	    // appendix
-	    t_impulse_ws.mult(-1.0f);
-	    core_A->push_core_ws(&m_world_f_A->vv, &t_impulse_ws); // @@@OG use center push
+			// appendix
+			t_impulse_ws.mult(-1.0f);
+			core_A->push_core_ws(&m_world_f_A->vv, &t_impulse_ws); // @@@OG use center push
+		}
+		/*** translation done ***/
 	}
-	/*** translation done ***/
-    }
 }
 
 //-----------------------------------------------------------------------------
@@ -459,6 +523,11 @@ void IVP_Constraint_Solver_Car::do_simulation_controller( IVP_Event_Sim *es,
 //-----------------------------------------------------------------------------
 void IVP_Constraint_Solver_Car::core_is_going_to_be_deleted_event(IVP_Core *) 
 {
+	// these are going to delete themselves, so break the links
+    for ( int k = 0; k < wheel_objects.len(); k++ )
+	{
+		this->c_local_ballsocket[k] = NULL;
+    }
     P_DELETE_THIS( this );
 }
 
@@ -707,5 +776,16 @@ IVP_RETURN_TYPE IVP_Constraint_Solver_Car_Builder::calc_constraint_matrix()
 //  this->car_solver->co_matrix.print( "Pushing behavior matrix.\n" );
 
     return ret_val;
+}
+
+bool IsCarBody( IVP_Core *pCore )
+{
+	if ( pCore->car_wheel )
+	{
+		IVP_Real_Object *pCarBody = pCore->car_wheel->solver_car->body_object->real_object;
+		if ( pCarBody->get_core() == pCore )
+			return true;
+	}
+	return false;
 }
 

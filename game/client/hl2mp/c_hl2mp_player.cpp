@@ -292,15 +292,15 @@ bool C_HL2MP_Player::ShouldReceiveProjectedTextures( int flags )
 	return BaseClass::ShouldReceiveProjectedTextures( flags );
 }
 
-void C_HL2MP_Player::DoImpactEffect( trace_t &tr, int nDamageType )
+void C_HL2MP_Player::DoImpactEffect( trace_t &tr, float flDamage, int nDamageType )
 {
 	if ( GetActiveWeapon() )
 	{
-		GetActiveWeapon()->DoImpactEffect( tr, nDamageType );
+		GetActiveWeapon()->DoImpactEffect( tr, flDamage, nDamageType );
 		return;
 	}
 
-	BaseClass::DoImpactEffect( tr, nDamageType );
+	BaseClass::DoImpactEffect( tr, flDamage, nDamageType );
 }
 
 void C_HL2MP_Player::PreThink( void )
@@ -798,7 +798,7 @@ void C_HL2MPRagdoll::Interp_Copy( C_BaseAnimatingOverlay *pSourceEntity )
 	}
 }
 
-void C_HL2MPRagdoll::ImpactTrace( trace_t *pTrace, int iDamageType, const char *pCustomImpactName )
+void C_HL2MPRagdoll::ImpactTrace( trace_t *pTrace, float flDamage, int iDamageType, const char *pCustomImpactName )
 {
 	IPhysicsObject *pPhysicsObject = VPhysicsGetObject();
 

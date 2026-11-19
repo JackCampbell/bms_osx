@@ -110,3 +110,29 @@ public:
 	}
 };
 #define shaderDynamicTest_sprite_vs20 vsh_forgot_to_set_dynamic_DOWATERFOG + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_sprite_vs20[1] = 
+{
+	{ "DOWATERFOG", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_sprite_vs20[2] = 
+{
+	{ "VERTEXCOLOR", 0, 1 },
+	{ "SRGB", 0, 1 },
+};
+static const ShaderComboSemantics_t sprite_vs20_combos =
+{
+	"sprite_vs20", s_DynamicComboArray_sprite_vs20, 1, s_StaticComboArray_sprite_vs20, 2 
+};
+
+class ConstructMe_sprite_vs20
+{
+public:
+	ConstructMe_sprite_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &sprite_vs20_combos );
+	}
+};
+
+static ConstructMe_sprite_vs20 s_ConstructMe_sprite_vs20;

@@ -4,10 +4,11 @@
 # BlackMesaUI.so.debug), from a source tree at src/ui/. Qt is user-provided; it is
 # not rebuilt.
 #
-# Skeleton: the class headers here are generated from the retail .symtab
-# (devtools/bytematch/bms/ui/bmui_skeleton.py). BlackMesaEngineKeyCodes.cpp and
-# qrc_BlackMesaUI.cpp are named by retail static-initializer symbols; the other
-# .cpp names are proposals by class.
+# Built for matching with devtools/bytematch/bms/ui/bmui_build.sh (qmake linux-g++-32 release
+# flags, Qt 5.9.9 headers and moc). Classes not reconstructed yet keep their generated slot lists in
+# _skeleton/ (bmui_skeleton.py). BlackMesaEngineKeyCodes.cpp and qrc_BlackMesaUI.cpp are named by
+# retail static-initializer symbols; the other .cpp names are proposals by class. Retail moc output
+# shows BlackMesaUINetworkReply and BlackMesaUINetworkAccessManager share one header.
 
 TEMPLATE = lib
 TARGET = BlackMesaUI
@@ -21,8 +22,7 @@ HEADERS += \
 	BlackMesaUIRenderer.h \
 	BlackMesaQuickImageProvider.h \
 	BlackMesaUINetworkAccessManager.h \
-	BlackMesaUINetworkAccessManagerFactory.h \
-	BlackMesaUINetworkReply.h
+	IProxyUIEngineClient.h
 
 SOURCES += \
 	BlackMesaUIInstance.cpp \
@@ -30,7 +30,6 @@ SOURCES += \
 	BlackMesaUIRenderer.cpp \
 	BlackMesaQuickImageProvider.cpp \
 	BlackMesaUINetworkAccessManager.cpp \
-	BlackMesaUINetworkReply.cpp \
 	BlackMesaEngineKeyCodes.cpp
 
 RESOURCES += BlackMesaUI.qrc

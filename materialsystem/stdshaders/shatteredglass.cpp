@@ -72,12 +72,6 @@ BEGIN_VS_SHADER( ShatteredGlass,
 
 	SHADER_FALLBACK
 	{
-        // MMW Shattered Glass runs as a DX9 effect for 8.2 hardware
-        bool isDX9 = (g_pHardwareConfig->GetDXSupportLevel() >= 82);
-		if( !isDX9 )
-		{
-			return "ShatteredGlass_DX8";
-		}
 		return 0;
 	}
 

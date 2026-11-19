@@ -8,9 +8,11 @@
 #include <hk_math/densematrix_util.h>
 #include <hk_math/dense_vector.h>
 
-#if defined (IVP_VERSION_SDK) || defined (IVP_VERSION_EVAL) // IPION
 #include <ivp_environment.hxx>
-#endif // IPION
+
+// NOTE: This has to be the last file included!
+#include "tier0/memdbgon.h"
+
 
 hk_Breakable_Constraint::hk_Breakable_Constraint
 	(
@@ -60,8 +62,11 @@ void hk_Breakable_Constraint::init_breakable_constraint(const hk_Breakable_Const
 	m_linear_strength = bp->m_linear_strength;
 	m_angular_strength = bp->m_angular_strength;
 	m_is_broken = false;
-	m_bodyMassScale[0] = bp->m_bodyMassScale[0];
-	m_bodyMassScale[1] = bp->m_bodyMassScale[1];
+	for ( int i = 0; i < 2; i++ )
+	{
+		m_bodyMassScale[i] = bp->m_bodyMassScale[i];
+	}
+
 }
 
 void hk_Breakable_Constraint::write_to_blueprint( hk_Breakable_Constraint_BP *pOutBP )
@@ -69,8 +74,10 @@ void hk_Breakable_Constraint::write_to_blueprint( hk_Breakable_Constraint_BP *pO
 	pOutBP->m_real_constraint = m_real_constraint;
 	pOutBP->m_linear_strength = m_linear_strength;
 	pOutBP->m_angular_strength = m_angular_strength;
-	pOutBP->m_bodyMassScale[0] = m_bodyMassScale[0];
-	pOutBP->m_bodyMassScale[1] = m_bodyMassScale[1];
+	for ( int i = 0; i < 2; i++ )
+	{
+		pOutBP->m_bodyMassScale[i] = m_bodyMassScale[i];
+	}
 }
 
 int hk_Breakable_Constraint::get_vmq_storage_size()
@@ -79,16 +86,65 @@ int hk_Breakable_Constraint::get_vmq_storage_size()
 	return m_real_constraint->get_vmq_storage_size();
 }
 
-
+const float VPHYSICS_MAX_MASS = 1e4f;
 struct BreakableConstraintHelper
 {
-	BreakableConstraintHelper( hk_Rigid_Body* b )
+	BreakableConstraintHelper( hk_Rigid_Body* b, float massScale )
 		:	m_core(b->get_rigid_body_core()),
 			m_old_lin_vel(m_core->_get_linear_velocity()),
-			m_old_ang_vel(m_core->_get_spin())
+			m_old_ang_vel(m_core->_get_spin()),
+			m_pBody(b)
 	{
+		m_massScale = massScale;
+		if ( m_massScale != 1.0f && m_massScale > 0.0f && m_core->is_moveable() )
+		{
+			// apply mass scale
+			IVP_Core *pCore = m_pBody->get_core();
+			IVP_U_Float_Point *pRI = const_cast<IVP_U_Float_Point *>(pCore->get_rot_inertia());
+			IVP_U_Float_Point *pInvRI = const_cast<IVP_U_Float_Point *>(pCore->get_inv_rot_inertia());
+			CopyMass4( &m_oldRotInertia, *pRI );
+			CopyMass4( &m_oldInvRotInertia, *pInvRI );
+
+			float mass = m_core->get_mass();
+			float scaledMass = mass * massScale;
+			if ( scaledMass > VPHYSICS_MAX_MASS )
+			{
+				massScale = VPHYSICS_MAX_MASS / mass;
+			}
+			float invMassScale = 1.0f / massScale;
+			ScaleMass4( pRI, massScale );
+			ScaleMass4( pInvRI, invMassScale );
+		}
+		else
+		{
+			m_massScale = 1.0f;
+		}
 	}
 
+	void CopyMass4( IVP_U_Float_Point *out, const IVP_U_Float_Point &in )
+	{
+		out->set( &in );
+		out->hesse_val = in.hesse_val;
+	}
+
+	void ScaleMass4( IVP_U_Float_Point *mass, float scale )
+	{
+		mass->mult( scale );
+		mass->hesse_val *= scale;
+	}
+
+	~BreakableConstraintHelper()
+	{
+		if ( m_massScale != 1.0f && m_massScale > 0.0f )
+		{
+			IVP_Core *pCore = m_pBody->get_core();
+			// unapply mass scale
+			IVP_U_Float_Point *pRI = const_cast<IVP_U_Float_Point *>(pCore->get_rot_inertia());
+			IVP_U_Float_Point *pInvRI = const_cast<IVP_U_Float_Point *>(pCore->get_inv_rot_inertia());
+			CopyMass4( pRI, m_oldRotInertia );
+			CopyMass4( pInvRI, m_oldInvRotInertia );
+		}
+	}
 	bool breaks( hk_real linear_limit, hk_real angular_limit )
 	{
 		// reverse engineer the impulses and check their strength
@@ -112,6 +168,9 @@ struct BreakableConstraintHelper
 
 	void UnapplyConstraint()
 	{
+		if ( !m_core->is_moveable() )
+			return;
+
 		// restore old values on break
 		m_core->_get_linear_velocity() = m_old_lin_vel;
 		m_core->_get_spin() = m_old_ang_vel;
@@ -120,6 +179,11 @@ struct BreakableConstraintHelper
 	hk_Rigid_Body_Core* m_core;
 	hk_Vector3 m_old_lin_vel;
 	hk_Vector3 m_old_ang_vel;
+	float		m_massScale;
+	hk_Rigid_Body *m_pBody;
+	IVP_U_Float_Point	m_oldRotInertia;
+	IVP_U_Float_Point	m_oldInvRotInertia;
+	
 };
 
 
@@ -141,13 +205,9 @@ void hk_Breakable_Constraint::FireEventIfBroken()
 
 int	hk_Breakable_Constraint::setup_and_step_constraint( hk_PSI_Info& pi, void *mem, hk_real tau_factor, hk_real damp_factor )
 {
-	/*
-	 * TODO(crack); this is highly outdated and needs to handle linear and angular body mass constraints..
-	 */
-	//HK_ASSERT(0 && "Incomplete implementation");
 	m_is_broken = false;
-	BreakableConstraintHelper ss0( get_rigid_body(0) );
-	BreakableConstraintHelper ss1( get_rigid_body(1) );
+	BreakableConstraintHelper ss0( get_rigid_body(0), m_bodyMassScale[0] );
+	BreakableConstraintHelper ss1( get_rigid_body(1), m_bodyMassScale[1] );
 	
 	m_real_constraint->setup_and_step_constraint(pi, mem, tau_factor, damp_factor);
 
@@ -166,14 +226,10 @@ int	hk_Breakable_Constraint::setup_and_step_constraint( hk_PSI_Info& pi, void *m
 
 void hk_Breakable_Constraint::step_constraint( hk_PSI_Info& pi, void *mem, hk_real tau_factor, hk_real damp_factor )
 {
-	/*
-	 * TODO(crack); this is highly outdated and needs to handle linear and angular body mass constraints..
-	 */
-	//HK_ASSERT(0 && "Incomplete implementation");
 	//if( m_is_broken == false )
 	{
-		BreakableConstraintHelper ss0( get_rigid_body(0) );
-		BreakableConstraintHelper ss1( get_rigid_body(1) );
+		BreakableConstraintHelper ss0( get_rigid_body(0), m_bodyMassScale[0] );
+		BreakableConstraintHelper ss1( get_rigid_body(1), m_bodyMassScale[1] );
 
 		m_real_constraint->step_constraint(pi,mem,tau_factor,damp_factor);
 

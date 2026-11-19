@@ -25,9 +25,6 @@ BEGIN_VS_SHADER( Cloud_dx9, "Help for Cloud" )
 
 	SHADER_FALLBACK
 	{
-		if( g_pHardwareConfig->GetDXSupportLevel() < 90 )
-			return "Cloud_dx8";
-
 		return 0;
 	}
 

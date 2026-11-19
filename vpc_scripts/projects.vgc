@@ -113,6 +113,7 @@ $Project "client"
 	"game\client\client_cstrike.vpc"	[($WIN32||$POSIX) && $CSTRIKE]
 	"game\client\client_portal.vpc"		[($WIN32||$X360||$POSIX) && $PORTAL]
 	"game\client\client_hl2mp.vpc"		[($WIN32||$POSIX) && $HL2MP]
+	"game\client\client_bms.vpc"		[($WIN32||$POSIX) && $BMS]
 	"game\client\client_hl1.vpc"		[($WIN32||$POSIX) && $HL1]
 	"game\client\client_hl1mp.vpc"		[($WIN32||$POSIX) && $HL1MP]
 }
@@ -1174,6 +1175,11 @@ $Project "tier0"
 $Project "tier1"
 {
 	"tier1\tier1.vpc" 	[$WINDOWS || $X360||$POSIX]
+}
+
+$Project "interfaces"
+{
+	"interfaces\interfaces.vpc" 	[$WINDOWS || $X360||$POSIX]
 }
 
 $Project "tier2"

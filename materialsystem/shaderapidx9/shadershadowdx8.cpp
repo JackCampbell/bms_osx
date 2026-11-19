@@ -93,15 +93,6 @@ public:
 	// Back face culling
 	void EnableCulling( bool bEnable );
 	
-	// constant color
-	void EnableConstantColor( bool bEnable );
-
-	// Indicates we're going to light the model
-	void EnableLighting( bool bEnable );
-
-	// Indicates specular lighting is going to be used
-	void EnableSpecular( bool bEnable );
-
 	// Convert from linear to gamma color space on writes to frame buffer.
 	void EnableSRGBWrite( bool bEnable );
 
@@ -119,34 +110,8 @@ public:
 	virtual void SetVertexShader( const char* pFileName, int nStaticVshIndex );
 	virtual	void SetPixelShader( const char* pFileName, int nStaticPshIndex );
 
-	// Indicates we're going to be using the ambient cube
-	void EnableAmbientLightCubeOnStage0( bool bEnable );
-
-	// Activate/deactivate skinning
-	void EnableVertexBlend( bool bEnable );
-
 	// per texture unit stuff
-	void OverbrightValue( TextureStage_t stage, float value );
 	void EnableTexture( Sampler_t stage, bool bEnable );
-	void EnableTexGen( TextureStage_t stage, bool bEnable );
-	void TexGen( TextureStage_t stage, ShaderTexGenParam_t param );
-	void TextureCoordinate( TextureStage_t stage, int useCoord );
-
-	// alternate method of specifying per-texture unit stuff, more flexible and more complicated
-	// Can be used to specify different operation per channel (alpha/color)...
-	void EnableCustomPixelPipe( bool bEnable );
-	void CustomTextureStages( int stageCount );
-	void CustomTextureOperation( TextureStage_t stage, ShaderTexChannel_t channel,
-		ShaderTexOp_t op, ShaderTexArg_t arg1, ShaderTexArg_t arg2 );
-
-	// A simpler method of dealing with alpha modulation
-	void EnableAlphaPipe( bool bEnable );
-	void EnableConstantAlpha( bool bEnable );
-	void EnableVertexAlpha( bool bEnable );
-	void EnableTextureAlpha( TextureStage_t stage, bool bEnable );
-
-	// helper functions
-	void EnableSphereMapping( TextureStage_t stage, bool bEnable );
 
 	// Last call to be make before snapshotting
 	void ComputeAggregateShadowState( );
@@ -162,24 +127,14 @@ public:
 	void FogMode( ShaderFogMode_t fogMode );
 	void DisableFogGammaCorrection( bool bDisable );
 
-	void SetDiffuseMaterialSource( ShaderMaterialSource_t materialSource );
 	virtual void SetMorphFormat( MorphFormat_t flags );
+
+	virtual float GetLightMapScaleFactor( void ) const;
 
 	// Alpha to coverage
 	void EnableAlphaToCoverage( bool bEnable );
 
 private:
-	struct TextureStageState_t
-	{
-		int				m_TexCoordIndex;
-		int				m_TexCoordinate;
-		float			m_OverbrightVal;
-		ShaderTexArg_t	m_Arg[2][2];
-		ShaderTexOp_t	m_Op[2];
-		unsigned char	m_TexGenEnable:1;
-		unsigned char	m_TextureAlphaEnable:1;
-	};
-
 	struct SamplerState_t
 	{
 		bool m_TextureEnable : 1;
@@ -191,56 +146,15 @@ private:
 	// Computes the blend op
 	D3DBLENDOP BlendOpValue( ShaderBlendOp_t blendOp ) const;
 
-	// Configures the FVF vertex shader
-	void ConfigureFVFVertexShader( unsigned int flags );
-	void ConfigureCustomFVFVertexShader( unsigned int flags );
-
-	// Configures our texture indices
-	void ConfigureTextureCoordinates( unsigned int flags );
-
-	// Returns a blend value based on overbrighting
-	D3DTEXTUREOP OverbrightBlendValue( TextureStage_t stage );
-
-	// Sets the desired color and alpha op state
-	void DrawFlags( unsigned int flags );
-
 	// Computes a vertex format for the draw flags
 	VertexFormat_t FlagsToVertexFormat( int flags ) const;
-
-	// Indicates we've got a constant color specified
-	bool HasConstantColor() const;
-
-	// Configures the alpha pipe
-	void ConfigureAlphaPipe( unsigned int flags );
 
 	// returns true if we're using texture coordinates at a given stage
 	bool IsUsingTextureCoordinates( Sampler_t stage ) const;
 
-	// Recomputes the tex coord index
-	void RecomputeTexCoordIndex( TextureStage_t stage );
-
 
 	// State needed to create the snapshots
 	IMaterialSystemHardwareConfig* m_pHardwareConfig;
-	
-	// Separate alpha control?
-	bool		m_AlphaPipe;
-
-	// Constant color state
-	bool		m_HasConstantColor;
-	bool		m_HasConstantAlpha;
-
-	// Vertex color state
-	bool		m_HasVertexAlpha;
-
-	// funky custom method of specifying shader state
-	bool		m_CustomTextureStageState;
-
-	// Number of stages used by the custom pipeline
-	int			m_CustomTextureStages;
-
-	// Number of bones...
-	int			m_NumBlendVertices;
 
 	// Draw flags
 	int			m_DrawFlags;
@@ -272,8 +186,7 @@ private:
 	ShadowState_t m_ShadowState;
 	ShadowShaderState_t m_ShadowShaderState;
 
-	// State info stores with each texture stage
-	TextureStageState_t m_TextureStage[MAX_TEXTURE_STAGES];
+	// State info stores with each sampler
 	SamplerState_t m_SamplerState[MAX_SAMPLERS];
 };
 
@@ -300,10 +213,9 @@ IShaderShadowDX8* ShaderShadow()
 // Constructor, destructor
 //-----------------------------------------------------------------------------
 CShaderShadowDX8::CShaderShadowDX8( ) :
-	m_DrawFlags(0), m_pHardwareConfig(0), m_HasConstantColor(false)
+	m_pHardwareConfig(0)
 {	
 	memset( &m_ShadowState, 0, sizeof(m_ShadowState) );
-	memset( &m_TextureStage, 0, sizeof(m_TextureStage) );
 }
 
 CShaderShadowDX8::~CShaderShadowDX8()
@@ -321,23 +233,11 @@ void CShaderShadowDX8::Init( )
 	// Clear out the shadow state
 	memset( &m_ShadowState, 0, sizeof(m_ShadowState) );
 
-	// No funky custom methods..
-	m_CustomTextureStageState = false;
-
-	// No constant color modulation
-	m_HasConstantColor = false;
-	m_HasConstantAlpha = false;
-	m_HasVertexAlpha = false;
-
 	m_ShadowShaderState.m_ModulateConstantColor = false;
 
 	m_ShadowState.m_bDisableFogGammaCorrection = false;
 
-	// By default we're using fixed function
-	m_ShadowState.m_UsingFixedFunction = true;
-
-	// Lighting off by default
-	m_ShadowState.m_Lighting = false;
+	m_ShadowState.m_VertexBlendEnable = false;
 
 	// Pixel + vertex shaders
 	m_ShadowShaderState.m_VertexShader = INVALID_SHADER;
@@ -349,27 +249,7 @@ void CShaderShadowDX8::Init( )
 	// Drawing nothing..
 	m_DrawFlags = 0;
 
-	// No alpha control
-	m_AlphaPipe = false;
-
-	// Vertex blending
-	m_NumBlendVertices = 0;
-	m_ShadowState.m_VertexBlendEnable = false;
-
-	// NOTE: If you change these defaults, change the code in ComputeAggregateShadowState + CreateTransitionTableEntry
-	int i;
-	for (i = 0; i < MAX_TEXTURE_STAGES; ++i)
-	{
-		m_ShadowState.m_TextureStage[i].m_ColorOp	= D3DTOP_DISABLE;
-		m_ShadowState.m_TextureStage[i].m_ColorArg1 = D3DTA_TEXTURE;
-		m_ShadowState.m_TextureStage[i].m_ColorArg2 = (i == 0) ? D3DTA_DIFFUSE : D3DTA_CURRENT;
-		m_ShadowState.m_TextureStage[i].m_AlphaOp	= D3DTOP_DISABLE;
-		m_ShadowState.m_TextureStage[i].m_AlphaArg1 = D3DTA_TEXTURE;
-		m_ShadowState.m_TextureStage[i].m_AlphaArg2 = (i == 0) ? D3DTA_DIFFUSE : D3DTA_CURRENT;
-		m_ShadowState.m_TextureStage[i].m_TexCoordIndex = i;
-	}
-
-	for (i = 0; i < MAX_SAMPLERS; ++i)
+	for ( int i = 0; i < MAX_SAMPLERS; ++i )
 	{
 		m_ShadowState.m_SamplerState[i].m_TextureEnable = false;
 		m_ShadowState.m_SamplerState[i].m_SRGBReadEnable = false;
@@ -395,8 +275,6 @@ void CShaderShadowDX8::SetDefaultState()
 	EnableColorWrites( true );
 	EnableAlphaWrites( false );
 	EnableAlphaTest( false );
-	EnableLighting( false );
-	EnableConstantColor( false );
 	EnableBlending( false );
 	BlendFunc( SHADER_BLEND_ONE, SHADER_BLEND_ZERO );
 	BlendOp( SHADER_BLEND_OP_ADD );
@@ -409,20 +287,11 @@ void CShaderShadowDX8::SetDefaultState()
 	EnableCulling( true );
 	EnableAlphaToCoverage( false );
 	EnablePolyOffset( SHADER_POLYOFFSET_DISABLE );
-	EnableVertexBlend( false );
-	EnableSpecular( false );
 	EnableSRGBWrite( false );
-	DrawFlags( SHADER_DRAW_POSITION );
-	EnableCustomPixelPipe( false );
-	CustomTextureStages( 0 );
-	EnableAlphaPipe( false );
-	EnableConstantAlpha( false );
-	EnableVertexAlpha( false );
 	SetVertexShader( NULL, 0 );
 	SetPixelShader( NULL, 0 );
 	FogMode( SHADER_FOGMODE_DISABLED );
 	DisableFogGammaCorrection( false );
-	SetDiffuseMaterialSource( SHADER_MATERIALSOURCE_MATERIAL );
 	EnableStencil( false );
 	StencilFunc( SHADER_STENCILFUNC_ALWAYS );
 	StencilPassOp( SHADER_STENCILOP_KEEP );
@@ -439,18 +308,6 @@ void CShaderShadowDX8::SetDefaultState()
 	{
 		EnableTexture( (Sampler_t)i, false );
 		EnableSRGBRead( (Sampler_t)i, false );
-	}
-
-	int nTextureStageCount = HardwareConfig()->GetTextureStageCount();
-	for( i = 0; i < nTextureStageCount; i++ )
-	{
-		EnableTexGen( (TextureStage_t)i, false );
-		OverbrightValue( (TextureStage_t)i, 1.0f );
-		EnableTextureAlpha( (TextureStage_t)i, false );
-		CustomTextureOperation( (TextureStage_t)i, SHADER_TEXCHANNEL_COLOR, 
-			SHADER_TEXOP_DISABLE, SHADER_TEXARG_TEXTURE, SHADER_TEXARG_PREVIOUSSTAGE );
-		CustomTextureOperation( (TextureStage_t)i, SHADER_TEXCHANNEL_ALPHA, 
-			SHADER_TEXOP_DISABLE, SHADER_TEXARG_TEXTURE, SHADER_TEXARG_PREVIOUSSTAGE );
 	}
 }
 
@@ -757,64 +614,6 @@ void CShaderShadowDX8::EnableAlphaToCoverage( bool bEnable )
 
 
 //-----------------------------------------------------------------------------
-// Indicates we've got a constant color specified
-//-----------------------------------------------------------------------------
-bool CShaderShadowDX8::HasConstantColor() const
-{
-	return m_HasConstantColor;
-}
-
-void CShaderShadowDX8::EnableConstantColor( bool bEnable ) 
-{
-	m_HasConstantColor = bEnable;
-}
-
-
-//-----------------------------------------------------------------------------
-// A simpler method of dealing with alpha modulation
-//-----------------------------------------------------------------------------
-void CShaderShadowDX8::EnableAlphaPipe( bool bEnable )
-{
-	m_AlphaPipe = bEnable;
-}
-
-void CShaderShadowDX8::EnableConstantAlpha( bool bEnable )
-{
-	m_HasConstantAlpha = bEnable;
-}
-
-void CShaderShadowDX8::EnableVertexAlpha( bool bEnable )
-{
-	m_HasVertexAlpha = bEnable;
-}
-
-void CShaderShadowDX8::EnableTextureAlpha( TextureStage_t stage, bool bEnable )
-{
-	if ( stage < m_pHardwareConfig->GetSamplerCount() )
-	{
-		m_TextureStage[stage].m_TextureAlphaEnable = bEnable;
-	}
-}
-
-
-//-----------------------------------------------------------------------------
-// Indicates we're going to light the model
-//-----------------------------------------------------------------------------
-void CShaderShadowDX8::EnableLighting( bool bEnable )
-{
-	m_ShadowState.m_Lighting = bEnable;
-}
-
-
-//-----------------------------------------------------------------------------
-// Enables specular lighting (lighting has also got to be enabled)
-//-----------------------------------------------------------------------------
-void CShaderShadowDX8::EnableSpecular( bool bEnable )
-{
-	m_ShadowState.m_SpecularEnable = bEnable;
-}
-
-//-----------------------------------------------------------------------------
 // Enables auto-conversion from linear to gamma space on write to framebuffer.
 //-----------------------------------------------------------------------------
 void CShaderShadowDX8::EnableSRGBWrite( bool bEnable )
@@ -826,20 +625,6 @@ void CShaderShadowDX8::EnableSRGBWrite( bool bEnable )
 	else
 	{
 		m_ShadowState.m_SRGBWriteEnable = false;
-	}
-}
-
-//-----------------------------------------------------------------------------
-// Activate/deactivate skinning
-//-----------------------------------------------------------------------------
-void CShaderShadowDX8::EnableVertexBlend( bool bEnable )
-{
-	// Activate/deactivate skinning. Indexed blending is automatically
-	// enabled if it's available for this hardware. When blending is enabled,
-	// we allocate enough room for 3 weights (max allowed)
-	if ((m_pHardwareConfig->MaxBlendMatrices() > 0) || (!bEnable))
-	{
-		m_ShadowState.m_VertexBlendEnable = bEnable;
 	}
 }
 
@@ -904,130 +689,6 @@ void CShaderShadowDX8::SetShadowDepthFiltering( Sampler_t stage )
 
 
 //-----------------------------------------------------------------------------
-// Binds texture coordinates to a particular stage...
-//-----------------------------------------------------------------------------
-void CShaderShadowDX8::TextureCoordinate( TextureStage_t stage, int useTexCoord )
-{
-	if ( stage < m_pHardwareConfig->GetTextureStageCount() )
-	{
-		m_TextureStage[stage].m_TexCoordinate = useTexCoord;
-
-		// Need to recompute the texCoordIndex, since that's affected by this
-		RecomputeTexCoordIndex(stage);
-	}
-}
-
-
-//-----------------------------------------------------------------------------
-// Automatic texture coordinate generation
-//-----------------------------------------------------------------------------
-void CShaderShadowDX8::RecomputeTexCoordIndex( TextureStage_t stage )
-{
-	int texCoordIndex = m_TextureStage[stage].m_TexCoordinate;
-	if (m_TextureStage[stage].m_TexGenEnable)
-		texCoordIndex |= m_TextureStage[stage].m_TexCoordIndex;
-	m_ShadowState.m_TextureStage[stage].m_TexCoordIndex = texCoordIndex;
-}
-
-
-//-----------------------------------------------------------------------------
-// Automatic texture coordinate generation
-//-----------------------------------------------------------------------------
-void CShaderShadowDX8::EnableTexGen( TextureStage_t stage, bool bEnable )
-{
-	if ( stage >= m_pHardwareConfig->GetTextureStageCount() )
-	{
-		Assert( 0 );
-		return;
-	}
-
-	m_TextureStage[stage].m_TexGenEnable = bEnable;
-	RecomputeTexCoordIndex(stage);
-}
-
-//-----------------------------------------------------------------------------
-// Automatic texture coordinate generation
-//-----------------------------------------------------------------------------
-void CShaderShadowDX8::TexGen( TextureStage_t stage, ShaderTexGenParam_t param )
-{
-#ifdef FIXED_FUNCTION_PIPELINE
-	if ( stage >= m_pHardwareConfig->GetTextureStageCount() )
-		return;
-
-	switch( param )
-	{
-	case SHADER_TEXGENPARAM_OBJECT_LINEAR:
-		m_TextureStage[stage].m_TexCoordIndex = 0;	
-		break;	
-	case SHADER_TEXGENPARAM_EYE_LINEAR:
-		m_TextureStage[stage].m_TexCoordIndex = D3DTSS_TCI_CAMERASPACEPOSITION;
-		break;
-	case SHADER_TEXGENPARAM_SPHERE_MAP:
-		if ( m_pHardwareConfig->SupportsSpheremapping() )
-		{
-			m_TextureStage[stage].m_TexCoordIndex = D3DTSS_TCI_SPHEREMAP;
-		}
-		else
-		{
-			m_TextureStage[stage].m_TexCoordIndex = D3DTSS_TCI_CAMERASPACEREFLECTIONVECTOR;
-		}
-		break;
-	case SHADER_TEXGENPARAM_CAMERASPACEREFLECTIONVECTOR:
-		m_TextureStage[stage].m_TexCoordIndex = D3DTSS_TCI_CAMERASPACEREFLECTIONVECTOR;
-		break;
-	case SHADER_TEXGENPARAM_CAMERASPACENORMAL:
-		m_TextureStage[stage].m_TexCoordIndex = D3DTSS_TCI_CAMERASPACENORMAL;
-		break;
-	}
-
-	// Set the board state...
-	RecomputeTexCoordIndex(stage);
-#endif
-}
-
-
-//-----------------------------------------------------------------------------
-// Overbrighting
-//-----------------------------------------------------------------------------
-void CShaderShadowDX8::OverbrightValue( TextureStage_t stage, float value )
-{
-	if ( m_pHardwareConfig->SupportsOverbright() && 
-		( stage < m_pHardwareConfig->GetTextureStageCount() ) )
-	{
-		m_TextureStage[stage].m_OverbrightVal = value;
-	}
-}
-
-
-
-
-//-----------------------------------------------------------------------------
-// alternate method of specifying per-texture unit stuff, more flexible and more complicated
-// Can be used to specify different operation per channel (alpha/color)...
-//-----------------------------------------------------------------------------
-void CShaderShadowDX8::EnableCustomPixelPipe( bool bEnable )
-{
-	m_CustomTextureStageState = bEnable;
-}
-
-void CShaderShadowDX8::CustomTextureStages( int stageCount )
-{
-	m_CustomTextureStages = stageCount;
-	Assert( stageCount <= m_pHardwareConfig->GetTextureStageCount() );
-	if ( stageCount > m_pHardwareConfig->GetTextureStageCount() )
-		stageCount = m_pHardwareConfig->GetTextureStageCount();
-}
-
-void CShaderShadowDX8::CustomTextureOperation( TextureStage_t stage, 
-	ShaderTexChannel_t channel, ShaderTexOp_t op, ShaderTexArg_t arg1, ShaderTexArg_t arg2 )
-{
-	m_TextureStage[stage].m_Op[channel]= op;
-	m_TextureStage[stage].m_Arg[channel][0] = arg1;
-	m_TextureStage[stage].m_Arg[channel][1] = arg2;
-}
-
-
-//-----------------------------------------------------------------------------
 // Compute the vertex format from vertex descriptor flags
 //-----------------------------------------------------------------------------
 void CShaderShadowDX8::VertexShaderVertexFormat( unsigned int nFlags, 
@@ -1041,7 +702,6 @@ void CShaderShadowDX8::VertexShaderVertexFormat( unsigned int nFlags,
 	nFlags |= VERTEX_FORMAT_VERTEX_SHADER;
 	m_ShadowShaderState.m_VertexUsage = MeshMgr()->ComputeVertexFormat( nFlags, nTexCoordCount, 
 		pTexCoordDimensions, 0, nUserDataSize );
-	m_ShadowState.m_UsingFixedFunction = false;
 
 	// Avoid an error if vertex stream 0 is too narrow
 	if ( CVertexBufferBase::VertexFormatSize( m_ShadowShaderState.m_VertexUsage ) <= 16 )
@@ -1108,18 +768,6 @@ void CShaderShadowDX8::SetPixelShader( const char* pFileName, int nStaticPshInde
 inline bool CShaderShadowDX8::IsUsingTextureCoordinates( Sampler_t sampler ) const
 {
 	return m_SamplerState[sampler].m_TextureEnable;
-}
-
-inline D3DTEXTUREOP CShaderShadowDX8::OverbrightBlendValue( TextureStage_t stage )
-{
-	D3DTEXTUREOP colorop;
-	if (m_TextureStage[stage].m_OverbrightVal < 2.0F)
-		colorop = D3DTOP_MODULATE;
-	else if (m_TextureStage[stage].m_OverbrightVal < 4.0F)
-		colorop = D3DTOP_MODULATE2X;
-	else
-		colorop = D3DTOP_MODULATE4X;
-	return colorop;
 }
 
 static inline int ComputeArg( ShaderTexArg_t arg )
@@ -1213,358 +861,6 @@ static inline D3DTEXTUREOP ComputeOp( ShaderTexOp_t op )
 	return D3DTOP_MODULATE;
 }
 
-void CShaderShadowDX8::ConfigureCustomFVFVertexShader( unsigned int flags )
-{
-	int i;
-	for ( i = 0; i < m_CustomTextureStages; ++i)
-	{
-		m_ShadowState.m_TextureStage[i].m_ColorArg1 = ComputeArg( m_TextureStage[i].m_Arg[0][0] );
-		m_ShadowState.m_TextureStage[i].m_ColorArg2 = ComputeArg( m_TextureStage[i].m_Arg[0][1] );								
-		m_ShadowState.m_TextureStage[i].m_AlphaArg1 = ComputeArg( m_TextureStage[i].m_Arg[1][0] );
-		m_ShadowState.m_TextureStage[i].m_AlphaArg2 = ComputeArg( m_TextureStage[i].m_Arg[1][1] );
- 		m_ShadowState.m_TextureStage[i].m_ColorOp = ComputeOp( m_TextureStage[i].m_Op[0] );
-		m_ShadowState.m_TextureStage[i].m_AlphaOp = ComputeOp( m_TextureStage[i].m_Op[1] );
-	}
-
-	// Deal with texture stage 1 -> n
-	for ( i = m_CustomTextureStages; i < m_pHardwareConfig->GetTextureStageCount(); ++i )
-	{
-		m_ShadowState.m_TextureStage[i].m_ColorArg1 = D3DTA_TEXTURE;
-		m_ShadowState.m_TextureStage[i].m_ColorArg2 = D3DTA_CURRENT;
-		m_ShadowState.m_TextureStage[i].m_AlphaArg1 = D3DTA_TEXTURE;
-		m_ShadowState.m_TextureStage[i].m_AlphaArg2 = D3DTA_CURRENT;
- 		m_ShadowState.m_TextureStage[i].m_ColorOp = D3DTOP_DISABLE;
-		m_ShadowState.m_TextureStage[i].m_AlphaOp = D3DTOP_DISABLE;
-	}
-}
-
-
-//-----------------------------------------------------------------------------
-// Sets up the alpha texture stage state
-//-----------------------------------------------------------------------------
-void CShaderShadowDX8::ConfigureAlphaPipe( unsigned int flags )
-{
-	// Are we using color?
-	bool isUsingVertexAlpha = m_HasVertexAlpha && ((flags & SHADER_DRAW_COLOR) != 0);
-	bool isUsingConstantAlpha = m_HasConstantAlpha;
-
-	int lastTextureStage = m_pHardwareConfig->GetTextureStageCount() - 1;
-	while ( lastTextureStage >= 0 )
-	{
-		if ( m_TextureStage[lastTextureStage].m_TextureAlphaEnable )
-			break;
-		--lastTextureStage;
-	}
-
-	for ( int i = 0; i < m_pHardwareConfig->GetTextureStageCount(); ++i )
-	{
-		m_ShadowState.m_TextureStage[i].m_AlphaOp = D3DTOP_MODULATE;
-		if ( m_TextureStage[i].m_TextureAlphaEnable )
-		{
-			if (i == 0)
-			{
-				m_ShadowState.m_TextureStage[i].m_AlphaArg1 = D3DTA_TEXTURE;
-				m_ShadowState.m_TextureStage[i].m_AlphaArg2 = 
-					isUsingConstantAlpha ? D3DTA_TFACTOR : D3DTA_DIFFUSE;
-				if (!isUsingConstantAlpha && !isUsingVertexAlpha)
-					m_ShadowState.m_TextureStage[i].m_AlphaOp = D3DTOP_SELECTARG1;
-				if (isUsingConstantAlpha)
-					isUsingConstantAlpha = false;
-				else if (isUsingVertexAlpha)
-					isUsingVertexAlpha = false;
-			}
-			else
-			{
-				// Deal with texture stage 0
-				m_ShadowState.m_TextureStage[i].m_AlphaArg1 = D3DTA_TEXTURE;
-				m_ShadowState.m_TextureStage[i].m_AlphaArg2 = D3DTA_CURRENT;
-			}
-		}
-		else
-		{
-			// Blat out unused stages
-			if ((i > lastTextureStage) && !isUsingVertexAlpha && !isUsingConstantAlpha)
-			{
-				m_ShadowState.m_TextureStage[i].m_AlphaArg1 = D3DTA_TEXTURE;
-				m_ShadowState.m_TextureStage[i].m_AlphaArg2 = D3DTA_CURRENT;
-				m_ShadowState.m_TextureStage[i].m_AlphaOp = D3DTOP_DISABLE;
-				continue;
-			}
-
-			// No texture coordinates; try to fold in vertex or constant alpha
-			if (i == 0)
-			{
-				m_ShadowState.m_TextureStage[i].m_AlphaArg1 = D3DTA_TFACTOR;
-				m_ShadowState.m_TextureStage[i].m_AlphaArg2 = D3DTA_DIFFUSE;
-				if (isUsingVertexAlpha)
-				{
-					m_ShadowState.m_TextureStage[i].m_AlphaOp = 
-						isUsingConstantAlpha ? D3DTOP_MODULATE : D3DTOP_SELECTARG2;
-				}
-				else
-				{
-					m_ShadowState.m_TextureStage[i].m_AlphaOp = D3DTOP_SELECTARG1;
-				}
-				isUsingVertexAlpha = false;
-				isUsingConstantAlpha = false; 
-			}
-			else
-			{
-				m_ShadowState.m_TextureStage[i].m_AlphaArg1 = D3DTA_CURRENT;
-				if (isUsingConstantAlpha)
-				{
-					m_ShadowState.m_TextureStage[i].m_AlphaArg2 = D3DTA_TFACTOR;
-					isUsingConstantAlpha = false;
-				}
-				else if (isUsingVertexAlpha)
-				{
-					m_ShadowState.m_TextureStage[i].m_AlphaArg2 = D3DTA_DIFFUSE;
-					isUsingVertexAlpha = false;
-				}
-				else
-				{
-					m_ShadowState.m_TextureStage[i].m_AlphaArg2 = D3DTA_DIFFUSE;
-					m_ShadowState.m_TextureStage[i].m_AlphaOp = D3DTOP_SELECTARG1;
-				}
-			}
-		}
-	}
-}
-
-
-//-----------------------------------------------------------------------------
-// Sets up the texture stage state
-//-----------------------------------------------------------------------------
-void CShaderShadowDX8::ConfigureFVFVertexShader( unsigned int flags )
-{
-	// For non-modulation, we can't really use the path below...
-	if (m_CustomTextureStageState)
-	{
-		ConfigureCustomFVFVertexShader( flags );
-		return;
-	}
-
-	// Deal with texture stage 0
-	m_ShadowState.m_TextureStage[0].m_ColorArg1 = D3DTA_TEXTURE;
-	m_ShadowState.m_TextureStage[0].m_ColorArg2 = D3DTA_DIFFUSE;
-	m_ShadowState.m_TextureStage[0].m_AlphaArg1 = D3DTA_TEXTURE;
-	m_ShadowState.m_TextureStage[0].m_AlphaArg2 = D3DTA_DIFFUSE;
-
-	// Are we using color?
-	bool isUsingVertexColor = (flags & SHADER_DRAW_COLOR) != 0;
-	bool isUsingConstantColor = (flags & SHADER_HAS_CONSTANT_COLOR) != 0;
-
-	// Are we using texture coordinates?
-	if ( IsUsingTextureCoordinates( SHADER_SAMPLER0 ) )
-	{
-		if (isUsingVertexColor)
-		{
-			m_ShadowState.m_TextureStage[0].m_ColorOp = OverbrightBlendValue(SHADER_TEXTURE_STAGE0);
-			m_ShadowState.m_TextureStage[0].m_AlphaOp = D3DTOP_MODULATE;
-		}
-		else
-		{
-			// Just blend in the constant color here, and don't blend it in below
-			m_ShadowState.m_TextureStage[0].m_ColorArg2 = D3DTA_TFACTOR;
-			m_ShadowState.m_TextureStage[0].m_AlphaArg2 = D3DTA_TFACTOR;
-			isUsingConstantColor = false;
-
-			m_ShadowState.m_TextureStage[0].m_ColorOp = OverbrightBlendValue(SHADER_TEXTURE_STAGE0);
-			m_ShadowState.m_TextureStage[0].m_AlphaOp = D3DTOP_MODULATE;
-		}
-	}
-	else
-	{
-		// Are we using color?
-		if (isUsingVertexColor)
-		{
-			// Color, but no texture
-			if ( m_TextureStage[0].m_OverbrightVal < 2.0f )
-			{
-				// Use diffuse * constant color, if we have a constant color
-				if (isUsingConstantColor)
-				{
-					m_ShadowState.m_TextureStage[0].m_ColorArg1 = D3DTA_TFACTOR;
-					m_ShadowState.m_TextureStage[0].m_AlphaArg1 = D3DTA_TFACTOR;
-					m_ShadowState.m_TextureStage[0].m_ColorOp = OverbrightBlendValue((TextureStage_t)0);
-					m_ShadowState.m_TextureStage[0].m_AlphaOp = D3DTOP_MODULATE;
-
-					// This'll make sure we don't apply the constant color again below
-					isUsingConstantColor = false;
-				}
-				else
-				{
-					m_ShadowState.m_TextureStage[0].m_ColorOp = D3DTOP_SELECTARG2;
-					m_ShadowState.m_TextureStage[0].m_AlphaOp = D3DTOP_SELECTARG2;
-				}
-			}
-			else if (m_TextureStage[0].m_OverbrightVal < 4.0f)
-			{
-				// Produce diffuse + diffuse
-				m_ShadowState.m_TextureStage[0].m_ColorArg1 = D3DTA_DIFFUSE;
-				m_ShadowState.m_TextureStage[0].m_ColorOp = D3DTOP_ADD;
-				m_ShadowState.m_TextureStage[0].m_AlphaOp = D3DTOP_SELECTARG2;
-			}
-			else
-			{
-				// no 4x overbright yet!
-				Assert(0);
-			}
-		}
-		else
-		{
-			// No texture, no color
-			if (isUsingConstantColor)
-			{
-				m_ShadowState.m_TextureStage[0].m_ColorArg1 = D3DTA_TFACTOR;
-				m_ShadowState.m_TextureStage[0].m_AlphaArg1 = D3DTA_TFACTOR;
-				m_ShadowState.m_TextureStage[0].m_ColorOp = D3DTOP_SELECTARG1;
-				m_ShadowState.m_TextureStage[0].m_AlphaOp = D3DTOP_SELECTARG1;
-
-				// This'll make sure we don't apply the constant color again below
-				isUsingConstantColor = false;
-			}
-			else
-			{
-				// Deal with texture stage 0
-				m_ShadowState.m_TextureStage[0].m_ColorArg1 = D3DTA_TFACTOR;
-				m_ShadowState.m_TextureStage[0].m_AlphaArg1 = D3DTA_TFACTOR;
-				m_ShadowState.m_TextureStage[0].m_ColorOp = D3DTOP_SELECTARG1;
-				m_ShadowState.m_TextureStage[0].m_AlphaOp = D3DTOP_SELECTARG1;
-			}
-		}
-	}
-
-	// Deal with texture stage 1 -> n
-	int lastUsedTextureStage = 0;
-	for ( int i = 1; i < m_pHardwareConfig->GetTextureStageCount(); ++i )
-	{
-		m_ShadowState.m_TextureStage[i].m_ColorArg1 = D3DTA_TEXTURE;
-		m_ShadowState.m_TextureStage[i].m_ColorArg2 = D3DTA_CURRENT;
-		m_ShadowState.m_TextureStage[i].m_AlphaArg1 = D3DTA_TEXTURE;
-		m_ShadowState.m_TextureStage[i].m_AlphaArg2 = D3DTA_CURRENT;
-
-		// Not doing anything? Disable the stage
-		if ( !IsUsingTextureCoordinates( (Sampler_t)i ) )
-		{
-			if (m_TextureStage[i].m_OverbrightVal < 2.0f)
-			{
-				m_ShadowState.m_TextureStage[i].m_ColorOp = D3DTOP_DISABLE;
-				m_ShadowState.m_TextureStage[i].m_AlphaOp = D3DTOP_DISABLE;
-			}
-			else
-			{
-				// Here, we're modulating. Add in the constant color if we need to...
-				m_ShadowState.m_TextureStage[i].m_ColorArg1 = D3DTA_TFACTOR;
-				m_ShadowState.m_TextureStage[i].m_AlphaArg1 = D3DTA_TFACTOR;
-
-				m_ShadowState.m_TextureStage[i].m_ColorOp = OverbrightBlendValue((TextureStage_t)i);
-				m_ShadowState.m_TextureStage[i].m_AlphaOp = D3DTOP_MODULATE;
-
-				isUsingConstantColor = false;
-				lastUsedTextureStage = i;
-			}
-		}
-		else							  
-		{
-			// Here, we're modulating. Keep track of the last modulation stage,
-			// cause the constant color modulation comes in the stage after that
-			lastUsedTextureStage = i;
-			m_ShadowState.m_TextureStage[i].m_ColorOp = OverbrightBlendValue((TextureStage_t)i);
-			m_ShadowState.m_TextureStage[i].m_AlphaOp = D3DTOP_MODULATE;
-		}
-	}
-
-	// massive amounts of suck: gotta overbright here if we really
-	// wanted to overbright stage0 but couldn't because of the add.
-	// This isn't totally correct, but there's no way around putting it here
-	// because we can't texture out of stage2 on low or medium end hardware
-	m_ShadowShaderState.m_ModulateConstantColor = false;
-	if (isUsingConstantColor)
-	{
-		++lastUsedTextureStage;
-
-		if (isUsingConstantColor &&
-			(lastUsedTextureStage >= m_pHardwareConfig->GetTextureStageCount()))
-		{
-			// This is the case where we'd want to modulate in a particular texture
-			// stage, but we can't because there aren't enough. In this case, we're gonna
-			// need to do the modulation in the per-vertex color.
-			m_ShadowShaderState.m_ModulateConstantColor = true;
-		}
-		else
-		{
-			AssertOnce (lastUsedTextureStage < 2);
-				
-			// Here, we've got enough texture stages to do the modulation
-			m_ShadowState.m_TextureStage[lastUsedTextureStage].m_ColorArg1 = D3DTA_TFACTOR;
-			m_ShadowState.m_TextureStage[lastUsedTextureStage].m_ColorArg2 = D3DTA_CURRENT;
-			m_ShadowState.m_TextureStage[lastUsedTextureStage].m_AlphaArg1 = D3DTA_TFACTOR;
-			m_ShadowState.m_TextureStage[lastUsedTextureStage].m_AlphaArg2 = D3DTA_CURRENT;
-			m_ShadowState.m_TextureStage[lastUsedTextureStage].m_ColorOp = D3DTOP_MODULATE;
-			m_ShadowState.m_TextureStage[lastUsedTextureStage].m_AlphaOp = D3DTOP_MODULATE;
-		}
-	}
-
-	// Overwrite the alpha stuff if we asked to independently control it
-	if (m_AlphaPipe)
-	{
-		ConfigureAlphaPipe( flags );
-	}
-}
-
-
-//-----------------------------------------------------------------------------
-// Makes sure we report if we're getting garbage.
-//-----------------------------------------------------------------------------
-void CShaderShadowDX8::DrawFlags( unsigned int flags )
-{
-	m_DrawFlags = flags;
-	m_ShadowState.m_UsingFixedFunction = true;
-}
-
-
-//-----------------------------------------------------------------------------
-// Compute texture coordinates
-//-----------------------------------------------------------------------------
-void CShaderShadowDX8::ConfigureTextureCoordinates( unsigned int flags )
-{
-	// default...
-	for (int i = 0; i < m_pHardwareConfig->GetTextureStageCount(); ++i)
-	{
-		TextureCoordinate( (TextureStage_t)i, i );
-	}
-
-	if (flags & SHADER_DRAW_TEXCOORD0)
-	{
-		Assert( (flags & SHADER_DRAW_LIGHTMAP_TEXCOORD0) == 0 );
-		TextureCoordinate( SHADER_TEXTURE_STAGE0, 0 );
-	}
-	else if (flags & SHADER_DRAW_LIGHTMAP_TEXCOORD0)
-	{
-		TextureCoordinate( SHADER_TEXTURE_STAGE0, 1 );
-	}
-	else if (flags & SHADER_DRAW_SECONDARY_TEXCOORD0 ) 
-	{
-		TextureCoordinate( SHADER_TEXTURE_STAGE0, 2 );
-	}
-
-	if (flags & SHADER_DRAW_TEXCOORD1)
-	{
-		Assert( (flags & SHADER_DRAW_LIGHTMAP_TEXCOORD1) == 0 );
-		TextureCoordinate( SHADER_TEXTURE_STAGE1, 0 );
-	}
-	else if (flags & SHADER_DRAW_LIGHTMAP_TEXCOORD1)
-	{
-		TextureCoordinate( SHADER_TEXTURE_STAGE1, 1 );
-	}
-	else if (flags & SHADER_DRAW_SECONDARY_TEXCOORD1 ) 
-	{
-		TextureCoordinate( SHADER_TEXTURE_STAGE1, 2 );
-	}
-}
-
-
 //-----------------------------------------------------------------------------
 // Converts draw flags into vertex format
 //-----------------------------------------------------------------------------
@@ -1641,22 +937,11 @@ VertexFormat_t CShaderShadowDX8::FlagsToVertexFormat( int flags ) const
 //-----------------------------------------------------------------------------
 void CShaderShadowDX8::ComputeAggregateShadowState( )
 {
-	unsigned int flags = 0;
-
 	// Initialize the texture stage usage; this may get changed later
 	for (int i = 0; i < m_pHardwareConfig->GetSamplerCount(); ++i)
 	{
 		m_ShadowState.m_SamplerState[i].m_TextureEnable = 
 			IsUsingTextureCoordinates( (Sampler_t)i );
-
-		// Deal with the alpha pipe
-		if ( m_ShadowState.m_UsingFixedFunction && m_AlphaPipe )
-		{
-			if ( m_TextureStage[i].m_TextureAlphaEnable )
-			{
-				m_ShadowState.m_SamplerState[i].m_TextureEnable = true;
-			}
-		}
 	}
 
 	// Always use the same alpha src + dest if it's disabled
@@ -1711,86 +996,6 @@ void CShaderShadowDX8::ComputeAggregateShadowState( )
 			}
 		}
 	}
-	if ( m_ShadowState.m_UsingFixedFunction )
-	{
-		flags = m_DrawFlags;
-
-		// We need to take this bad boy into account
-		if (HasConstantColor())
-			flags |= SHADER_HAS_CONSTANT_COLOR;
-
-		// We need to take lighting into account..
-		if ( m_ShadowState.m_Lighting )
-			flags |= SHADER_DRAW_NORMAL;
-
-		if (m_ShadowState.m_Lighting)
-			flags |= SHADER_DRAW_COLOR;
-
-		// Look for inconsistency in the shadow state (can't have texgen &
-		// SHADER_DRAW_TEXCOORD or SHADER_DRAW_SECONDARY_TEXCOORD0 on the same stage)
-		if (flags & (SHADER_DRAW_TEXCOORD0 | SHADER_DRAW_SECONDARY_TEXCOORD0))
-		{
-			Assert( (m_ShadowState.m_TextureStage[0].m_TexCoordIndex & 0xFFFF0000) == 0 );
-		}
-		if (flags & (SHADER_DRAW_TEXCOORD1 | SHADER_DRAW_SECONDARY_TEXCOORD1))
-		{
-			Assert( (m_ShadowState.m_TextureStage[1].m_TexCoordIndex & 0xFFFF0000) == 0 );
-		}			
-		if (flags & (SHADER_DRAW_TEXCOORD2 | SHADER_DRAW_SECONDARY_TEXCOORD2))
-		{
-			Assert( (m_ShadowState.m_TextureStage[2].m_TexCoordIndex & 0xFFFF0000) == 0 );
-		}
-		if (flags & (SHADER_DRAW_TEXCOORD3 | SHADER_DRAW_SECONDARY_TEXCOORD3))
-		{
-			Assert( (m_ShadowState.m_TextureStage[3].m_TexCoordIndex & 0xFFFF0000) == 0 );
-		}
-
-		// Vertex usage has already been set for pixel + vertex shaders
-		m_ShadowShaderState.m_VertexUsage = FlagsToVertexFormat( flags );
-
-		// Configure the texture stages
-		ConfigureFVFVertexShader(flags);
-
-#if 0
-//#ifdef _DEBUG
-		// NOTE: This must be true for stateblocks to work
-		for ( i = 0; i < m_pHardwareConfig->GetTextureStageCount(); ++i )
-		{
-			if ( m_ShadowState.m_TextureStage[i].m_ColorOp == D3DTOP_DISABLE )
-			{
-				Assert( m_ShadowState.m_TextureStage[i].m_ColorArg1 == D3DTA_TEXTURE );
- 				Assert( m_ShadowState.m_TextureStage[i].m_ColorArg2 == ((i == 0) ? D3DTA_DIFFUSE : D3DTA_CURRENT) );
-			}
-
-			if ( m_ShadowState.m_TextureStage[i].m_AlphaOp == D3DTOP_DISABLE )
-			{
-				Assert( m_ShadowState.m_TextureStage[i].m_AlphaArg1 == D3DTA_TEXTURE );
- 				Assert( m_ShadowState.m_TextureStage[i].m_AlphaArg2 == ((i == 0) ? D3DTA_DIFFUSE : D3DTA_CURRENT) );
-			}
-		}
-#endif
-	}
-	else
-	{
-		// Pixel shaders, disable everything so as to prevent unnecessary state changes....
-		for ( int i = 0; i < m_pHardwareConfig->GetTextureStageCount(); ++i )
-		{
-			m_ShadowState.m_TextureStage[i].m_ColorArg1 = D3DTA_TEXTURE;
-			m_ShadowState.m_TextureStage[i].m_ColorArg2 = (i == 0) ? D3DTA_DIFFUSE : D3DTA_CURRENT;
-			m_ShadowState.m_TextureStage[i].m_AlphaArg1 = D3DTA_TEXTURE;
-			m_ShadowState.m_TextureStage[i].m_AlphaArg2 = (i == 0) ? D3DTA_DIFFUSE : D3DTA_CURRENT;
- 			m_ShadowState.m_TextureStage[i].m_ColorOp = D3DTOP_DISABLE;
-			m_ShadowState.m_TextureStage[i].m_AlphaOp = D3DTOP_DISABLE;
-			m_ShadowState.m_TextureStage[i].m_TexCoordIndex = i;
-		}
-		m_ShadowState.m_Lighting = false;
-		m_ShadowState.m_SpecularEnable = false;
-		m_ShadowState.m_VertexBlendEnable = false;
-		m_ShadowShaderState.m_ModulateConstantColor = false;
-	}
-
-	// Compute texture coordinates
-	ConfigureTextureCoordinates(flags);
 
 	// Alpha to coverage
 	if ( m_ShadowState.m_EnableAlphaToCoverage )
@@ -1801,6 +1006,11 @@ void CShaderShadowDX8::ComputeAggregateShadowState( )
 			m_ShadowState.m_EnableAlphaToCoverage = false;
 		}
 	}
+}
+
+float CShaderShadowDX8::GetLightMapScaleFactor( void ) const
+{
+	return g_pHardwareConfig->GetLightMapScaleFactor();
 }
 
 void CShaderShadowDX8::FogMode( ShaderFogMode_t fogMode )
@@ -1814,13 +1024,3 @@ void CShaderShadowDX8::DisableFogGammaCorrection( bool bDisable )
 	m_ShadowState.m_bDisableFogGammaCorrection = bDisable;
 }
 
-void CShaderShadowDX8::SetDiffuseMaterialSource( ShaderMaterialSource_t materialSource )
-{
-	COMPILE_TIME_ASSERT( ( int )D3DMCS_MATERIAL == ( int )SHADER_MATERIALSOURCE_MATERIAL );
-	COMPILE_TIME_ASSERT( ( int )D3DMCS_COLOR1 == ( int )SHADER_MATERIALSOURCE_COLOR1 );
-	COMPILE_TIME_ASSERT( ( int )D3DMCS_COLOR2 == ( int )SHADER_MATERIALSOURCE_COLOR2 );
-	Assert( materialSource == SHADER_MATERIALSOURCE_MATERIAL ||
-			materialSource == SHADER_MATERIALSOURCE_COLOR1 ||
-			materialSource == SHADER_MATERIALSOURCE_COLOR2 );
-	m_ShadowState.m_DiffuseMaterialSource = ( D3DMATERIALCOLORSOURCE )materialSource;
-}
