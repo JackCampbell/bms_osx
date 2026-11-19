@@ -25,7 +25,7 @@ static ConVar sv_ladder_autocenter( "sv_ladder_autocenter", "1", FCVAR_REPLICATE
 static ConVar sv_ladder_horizon( "sv_ladder_horizon", "-0.3", FCVAR_REPLICATED );
 
 #define USE_DISMOUNT_SPEED 100
-#ifndef CLIENT_DLL
+
 bool CHL2GameMovement::LadderMove( void )
 {
 	return LadderMove_HL2_Ladder() || LadderMove_HL1_Ladder();
@@ -1329,4 +1329,3 @@ bool CHL2GameMovement::CanAccelerate()
 
 	return true;
 }
-#endif // !CLIENT_DLL
