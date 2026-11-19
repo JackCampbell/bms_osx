@@ -1,0 +1,15 @@
+bms-cb-weapons3 -> bms-server-r2: retail CEntitySphereQuery has a 4-byte field between m_listCount and m_pList.
+Retail ctor (0xb49d80) passes m_pList = this+0xc to CFlaggedEntitiesEnum and stores the count at +4; +8 is never written
+(not in the 2018 leak or CS:GO). Every stack frame holding a sphere query is 4 bytes larger and the query is 8-aligned in retail.
+Measured: npc_xortEB IamInDangerCall exact with it (frame slots match); 46 server/shared files use CEntitySphereQuery.
+
+--- a/game/server/util.h	2026-11-19 00:32:52
++++ b/game/server/util.h	2026-11-19 00:32:52
+@@ -325,6 +325,7 @@
+ private:
+ 	int			m_listIndex;
+ 	int			m_listCount;
++	int			m_nUnused;
+ 	CBaseEntity *m_pList[MAX_SPHERE_QUERY];
+ };
+ 

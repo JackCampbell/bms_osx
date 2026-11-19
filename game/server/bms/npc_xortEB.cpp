@@ -1203,6 +1203,65 @@ void CNPC_XortEB::StartTask( const Task_t *pTask )
 
 void CNPC_XortEB::IamInDangerCall( CBaseEntity *pAttacker, bool bDamage, bool bEveryone, float flRadius )
 {
+	Remember( bits_MEMORY_PROVOKED );
+
+	int nRadiusCalled = 0;
+	int nSquadCalled = 0;
+
+	if ( pAttacker )
+	{
+		Vector vecAttackerPos = pAttacker->GetAbsOrigin();
+
+		if ( bEveryone )
+		{
+			CBaseEntity *pEntity;
+			for ( CEntitySphereQuery sphere( GetAbsOrigin(), m_fDamageCallRadius, FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+			{
+				CNPC_XortEB *pXort = dynamic_cast< CNPC_XortEB * >( pEntity );
+				if ( !pXort || pXort == this )
+					continue;
+
+				pXort->Remember( bits_MEMORY_PROVOKED );
+				pXort->UpdateEnemyMemory( pAttacker, vecAttackerPos );
+
+				if ( pAttacker->IsPlayer() )
+				{
+					if ( pXort->m_pSquad )
+					{
+						pXort->AddFearPoints( sk_xorteb_fp_squad_mem_death_in_vision.GetInt() );
+					}
+					else
+					{
+						pXort->AddFearPoints( sk_xorteb_fp_friendly_death_vision.GetInt() );
+					}
+				}
+
+				nRadiusCalled++;
+			}
+		}
+
+		if ( bDamage && m_pSquad )
+		{
+			AISquadIter_t iter;
+			for ( CAI_BaseNPC *pMember = m_pSquad->GetFirstMember( &iter ); pMember; pMember = m_pSquad->GetNextMember( &iter ) )
+			{
+				pMember->Remember( bits_MEMORY_PROVOKED );
+				pMember->UpdateEnemyMemory( pAttacker, vecAttackerPos );
+
+				CNPC_XortEB *pXort = dynamic_cast< CNPC_XortEB * >( pMember );
+				if ( pXort && pAttacker->IsPlayer() && pXort != this )
+				{
+					pXort->AddFearPoints( sk_xorteb_fp_squad_mem_death.GetInt() );
+					nSquadCalled++;
+				}
+			}
+
+			m_bUnknown136c = true;
+		}
+	}
+
+	char szText[256];
+	V_sprintf_safe( szText, "SquadMemberCalled - %d  InRadiusCalled - %d", nRadiusCalled, nSquadCalled );
 }
 
 void CNPC_XortEB::CallForHelp( CBaseEntity *pAttacker, bool bDamage, bool bEveryone, float flRadius )
@@ -1241,7 +1300,7 @@ void CNPC_XortEB::AliveDeadXortsInRadius( int &nAlive, int &nDead )
 	for ( CEntitySphereQuery sphere( GetAbsOrigin(), sk_xorteb_fear_deadalive_detect_rad.GetFloat(), FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 	{
 		CNPC_XortEB *pXort = dynamic_cast< CNPC_XortEB * >( pEntity );
-		if ( pXort == this || !pXort )
+		if ( !pXort || pXort == this )
 			continue;
 
 		if ( pXort->IsAlive() )
