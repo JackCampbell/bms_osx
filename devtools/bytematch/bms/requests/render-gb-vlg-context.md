@@ -11,6 +11,12 @@ retail's dump strings (`pContextData->m_bHasAlpha2Map`, `m_bMorphing`, `m_bTrees
 GB4way): same layout and constructor as the local class in vertexlitgeneric_dx9_helper.cpp
 (`m_bState0..9`).
 
+Field offsets (corrected at 29d3c73c from the DrawGBProp_DX9_Debug decompile, where each dump string
+sits next to the byte it prints): 0x330 `m_bForceMinimal`, 0x331 `m_bOnePixelTextures`, 0x332
+`m_bTexturedPolys`, 0x333 `m_bHasEnvmap`, 0x334 `m_bFullyOpaque` (no dump string; holds the forward
+draw's bFullyOpaque), 0x335 `m_bMorphing`, 0x336 `m_bPom`, 0x337 `m_bTreesSway`, 0x338 `m_bHasAlpha2Map`,
+0x339 `m_bHasBump`.
+
 Suggested change in vertexlitgeneric_dx9_helper.cpp (render-r2's file): drop the local class and
 `#include "gbprop_helper.h"`. Code generation is unchanged (identical layout and inline constructor);
 it only removes the duplicate definition. The same applies to `CSkin_DX9_Context` once gbskin.cpp lands
