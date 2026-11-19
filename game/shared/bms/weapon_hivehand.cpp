@@ -16,6 +16,9 @@
 #endif
 #ifdef CLIENT_DLL
 #include "c_bms_player.h"
+#include "bms_viewmodel.h"
+#include "vgui/ISurface.h"
+#include <vgui_controls/Controls.h>
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -41,16 +44,60 @@ public:
 
 	CWeapon_HiveHand()
 	{
+#ifndef CLIENT_DLL
 		m_flRegenAmmoTimer = 0;
 		m_iPhase = 0;
+#endif
 	}
 
 	virtual void	Precache( void )
 	{
+#ifndef CLIENT_DLL
 		UTIL_PrecacheOther( DetenatorIDToClassname( DETENATOR_HORNET ) );
+#endif
 		PrecacheParticleSystem( "weapon_hgun_vent_fire" );
 		BaseClass::Precache();
 	}
+
+#ifdef CLIENT_DLL
+	virtual bool	ShouldDrawCrosshair( void ) { return true; }
+
+	virtual void	DrawCrosshair( void )
+	{
+		int iCenterX = ScreenWidth() / 2;
+		int iCenterY = ScreenHeight() / 2;
+
+		for ( int iAngle = 45; iAngle < 405; iAngle += 90 )
+		{
+			float flRadians = DEG2RAD( iAngle );
+			float flSin = sinf( flRadians );
+			float flCos = cosf( flRadians );
+
+			int x1 = std::floor( flCos * 14.0f + ( iCenterX + 0.5f ) );
+			int y1 = std::floor( flSin * 14.0f + ( iCenterY + 0.5f ) );
+			int x2 = std::floor( flCos * 22.0f + ( iCenterX + 0.5f ) );
+			int y2 = std::floor( flSin * 22.0f + ( iCenterY + 0.5f ) );
+			vgui::surface()->DrawLine( x1, y1, x2, y2 );
+		}
+	}
+
+	virtual void	DoViewModelMuzzleEffects( CBlackMesaViewModel *pViewModel )
+	{
+		BaseClass::DoViewModelMuzzleEffects( pViewModel );
+
+		int iAttachment = LookupAttachment( "organL02" );
+		if ( iAttachment >= 0 )
+		{
+			DispatchParticleEffect( "weapon_hgun_vent_fire", PATTACH_POINT_FOLLOW, pViewModel, iAttachment, false );
+		}
+
+		iAttachment = LookupAttachment( "organR02" );
+		if ( iAttachment >= 0 )
+		{
+			DispatchParticleEffect( "weapon_hgun_vent_fire", PATTACH_POINT_FOLLOW, pViewModel, iAttachment, false );
+		}
+	}
+#endif
 
 	virtual int		GetWeaponID( void ) const;
 
@@ -82,8 +129,10 @@ public:
 			CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
 			if ( pPlayer )
 			{
+#ifndef CLIENT_DLL
 				SetThink( &CWeapon_HiveHand::RegenAmmoThink );
 				SetNextThink( m_flRegenAmmoTimer );
+#endif
 
 				StopSound( pPlayer->entindex(), "weapon_hivehand.Pickup" );
 				StopSound( pPlayer->entindex(), "weapon_hivehand.BackgroundLoop" );
@@ -118,6 +167,7 @@ public:
 	}
 #endif
 
+#ifndef CLIENT_DLL
 	void			RegenAmmo( void )
 	{
 		if ( m_iPrimaryAmmoType != -1 )
@@ -148,9 +198,33 @@ public:
 		RegenAmmo();
 		SetNextThink( m_flRegenAmmoTimer );
 	}
+#endif
 
 	void			HornetAttack( WeaponAttackMode_t mode )
 	{
+#ifdef CLIENT_DLL
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( !pPlayer )
+			return;
+
+		if ( mode == WEAPON_ATTACK_PRIMARY )
+		{
+			m_bHoldingAttack1Button = true;
+			SendWeaponAnim( ACT_VM_PRIMARYATTACK );
+		}
+		else
+		{
+			m_bHoldingAttack2Button = true;
+			SendWeaponAnim( ACT_VM_SECONDARYATTACK );
+		}
+
+		float flFireRate = GetFireRate( mode );
+		SetNextPrimaryAttack( gpGlobals->curtime + flFireRate, false );
+		SetNextSecondaryAttack( gpGlobals->curtime + flFireRate, false );
+		pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_PRIMARY );
+		WeaponSound( SINGLE );
+		AddViewKick( mode, 1.0f );
+#endif
 	}
 
 	virtual void	ItemPostFrame( void )
@@ -180,13 +254,17 @@ public:
 			}
 		}
 
+#ifndef CLIENT_DLL
 		RegenAmmo();
+#endif
 		WeaponIdle();
 	}
 
+#ifndef CLIENT_DLL
 private:
 	int				m_iPhase;
 	float			m_flRegenAmmoTimer;
+#endif
 };
 
 IMPLEMENT_NETWORKCLASS_ALIASED( Weapon_HiveHand, DT_Weapon_HiveHand )
@@ -210,9 +288,9 @@ IMPLEMENT_ACTTABLE( CWeapon_HiveHand );
 BEGIN_DATADESC( CWeapon_HiveHand )
 #ifndef CLIENT_DLL
 	DEFINE_THINKFUNC( RegenAmmoThink ),
-#endif
 	DEFINE_FIELD( m_iPhase, FIELD_INTEGER ),
 	DEFINE_FIELD( m_flRegenAmmoTimer, FIELD_TIME ),
+#endif
 END_DATADESC()
 
 BEGIN_NETWORK_TABLE( CWeapon_HiveHand, DT_Weapon_HiveHand )
