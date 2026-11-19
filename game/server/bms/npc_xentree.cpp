@@ -349,10 +349,16 @@ int CNPCXenTree::SelectSchedule( void )
 
 	m_flAttackYaw = 0;
 
-	if ( ( HasCondition( COND_LIGHT_DAMAGE ) || HasCondition( COND_HEAVY_DAMAGE ) ) && !IsCurSchedule( SCHED_HACKTREE_FLINCH ) )
-		return SCHED_HACKTREE_FLINCH;
+	if ( HasCondition( COND_LIGHT_DAMAGE ) || HasCondition( COND_HEAVY_DAMAGE ) )
+	{
+		if ( !IsCurSchedule( SCHED_HACKTREE_FLINCH ) )
+			return SCHED_HACKTREE_FLINCH;
+	}
 
-	return GetEnemy() ? SCHED_HACKTREE_ANNOYED : SCHED_HACKTREE_IDLE;
+	if ( GetEnemy() )
+		return SCHED_HACKTREE_ANNOYED;
+
+	return SCHED_HACKTREE_IDLE;
 }
 
 //-----------------------------------------------------------------------------
@@ -438,6 +444,8 @@ void CNPCXenTree::RunTask( const Task_t *pTask )
 {
 	VPROF_BUDGET( "CNPCXenTree::RunTask", VPROF_BUDGETGROUP_NPCS );
 
+	bool bTaskComplete = false;
+
 	switch ( pTask->iTask )
 	{
 	case TASK_HACKTREE_PLAY_IDLE:
@@ -448,7 +456,7 @@ void CNPCXenTree::RunTask( const Task_t *pTask )
 	case TASK_HACKTREE_PLAY_ANNOYED:
 		if ( IsActivityFinished() )
 		{
-			TaskComplete();
+			bTaskComplete = true;
 		}
 		break;
 
@@ -456,7 +464,7 @@ void CNPCXenTree::RunTask( const Task_t *pTask )
 		if ( IsActivityFinished() )
 		{
 			m_iRetractState = HACKTREE_STATE_RETRACTED;
-			TaskComplete();
+			bTaskComplete = true;
 		}
 		break;
 
@@ -464,17 +472,22 @@ void CNPCXenTree::RunTask( const Task_t *pTask )
 		if ( gpGlobals->curtime > m_flWakeTime )
 		{
 			m_iRetractState = HACKTREE_STATE_COMING_OUT;
-			TaskComplete();
+			bTaskComplete = true;
 		}
 		break;
 
 	case TASK_HACKTREE_COME_OUT_OF_RETRACT:
-		TaskComplete();
+		bTaskComplete = true;
 		break;
 
 	default:
 		BaseClass::RunTask( pTask );
 		break;
+	}
+
+	if ( bTaskComplete )
+	{
+		TaskComplete();
 	}
 }
 

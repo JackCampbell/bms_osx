@@ -20,17 +20,10 @@
 #include "bms_basedetenator.h"
 #include "fmtstr.h"
 #include "animation.h"
+#include "npc_alien_slave.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
-// Declared by cb-npc1's npc_alien_slave.cpp, which has no header yet.
-class CNPC_AlienSlave : public CAI_BaseActor
-{
-public:
-	virtual void Spawn( void );
-	bool IsPossessed() const;
-};
 
 #define SF_COLLEAGUE_PREVENT_FOLLOW		( 1 << 16 )
 #define SF_COLLEAGUE_SKIP_HELLO			( 1 << 17 )

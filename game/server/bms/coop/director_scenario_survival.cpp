@@ -11,23 +11,14 @@
 #include "coop/director_resource.h"
 #include "bm_mp_gamerules.h"
 #include "nav_mesh.h"
+#include "bm_nav_area.h"
+#include "bm_nav_mesh.h"
 #include "filesystem.h"
 #include "KeyValues.h"
 #include "vstdlib/random.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
-// Until cb-weapons' bm_nav_mesh.h / bm_nav_area.h exist
-class CBlackMesaNavArea : public CNavArea
-{
-};
-
-class CBlackMesaNavMesh : public CNavMesh
-{
-public:
-	void CollectPlayerBaseAreas( CUtlVector< CBlackMesaNavArea * > &areas ) const;
-};
 
 ConVar survival_wavecount( "survival_wavecount", "15", 0, "", true, 1.0f, true, 99.0f );
 ConVar survival_nextwavetime( "survival_nextwavetime", "15", 0, "", true, 15.0f, true, 60.0f );

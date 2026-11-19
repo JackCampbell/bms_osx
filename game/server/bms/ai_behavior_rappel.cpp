@@ -141,8 +141,10 @@ void CAI_RappelBehavior::SetDescentSpeed()
 {
 	// Trace to the floor and see how close we're getting. Slow down if we're close.
 	// STOP if there's an NPC under us.
+	CTraceFilterSkipTwoEntities traceFilter( GetOuter(), GetOuter()->GetOwnerEntity(), COLLISION_GROUP_NONE );
+
 	trace_t tr;
-	AI_TraceLine( GetOuter()->GetAbsOrigin(), GetOuter()->GetAbsOrigin() - Vector( 0, 0, 8192 ), MASK_SHOT, GetOuter(), COLLISION_GROUP_NONE, &tr );
+	UTIL_TraceLine( GetOuter()->GetAbsOrigin(), m_vecRopeAnchor - Vector( 0, 0, m_flRopeLength ), MASK_SHOT, &traceFilter, &tr );
 
 	float flDist = fabs( GetOuter()->GetAbsOrigin().z - tr.endpos.z );
 
@@ -153,10 +155,28 @@ void CAI_RappelBehavior::SetDescentSpeed()
 		float factor;
 		factor = flDist / RAPPEL_DECEL_DIST;
 
-		speed = MAX( RAPPEL_MIN_SPEED, speed * factor );
+		float flMinSpeed = RAPPEL_MIN_SPEED;
+		if ( flDist < RAPPEL_MIN_SPEED && m_flRopeLength < 16384.0f )
+			flMinSpeed = flDist;
+
+		speed = MAX( flMinSpeed, speed * factor );
 	}
 
-	Vector vecNewVelocity = vec3_origin;
+	Vector vecNewVelocity( 0, 0, 0 );
+
+	if ( m_iOwnerAttachment >= 0 )
+	{
+		CAI_BaseNPC *pOwner = dynamic_cast< CAI_BaseNPC * >( GetOuter()->GetOwnerEntity() );
+		if ( pOwner )
+		{
+			pOwner->GetAttachment( m_iOwnerAttachment, vecNewVelocity );
+			vecNewVelocity -= GetOuter()->GetAbsOrigin();
+			VectorNormalize( vecNewVelocity );
+			vecNewVelocity.x = vecNewVelocity.x * 48.0f + GetOuter()->GetAbsVelocity().x * 0.85f;
+			vecNewVelocity.y = vecNewVelocity.y * 48.0f + GetOuter()->GetAbsVelocity().y * 0.85f;
+		}
+	}
+
 	vecNewVelocity.z = -speed;
 	GetOuter()->SetAbsVelocity( vecNewVelocity );
 }
@@ -180,10 +200,6 @@ void CAI_RappelBehavior::StartTask( const Task_t *pTask )
 		BaseClass::StartTask( pTask );
 		break;
 
-	case TASK_RANGE_ATTACK1:
-		BaseClass::StartTask( pTask );
-		break;
-
 	case TASK_RAPPEL:
 		{
 			CreateZipline();
@@ -194,7 +210,7 @@ void CAI_RappelBehavior::StartTask( const Task_t *pTask )
 	case TASK_HIT_GROUND:
 		m_bOnGround = true;
 
-		if( GetOuter()->GetGroundEntity() != NULL && GetOuter()->GetGroundEntity()->IsNPC() && GetOuter()->GetGroundEntity()->m_iClassname == GetOuter()->m_iClassname )
+		if( GetOuter()->GetGroundEntity() != NULL && GetOuter()->GetGroundEntity()->IsNPC() && GetOuter()->GetGroundEntity()->m_iClassname == GetOuter()->m_iClassname && GetOuter()->GetCollisionGroup() != COLLISION_GROUP_NPC_SCRIPTED )
 		{
 			// Although I tried to get NPC's out from under me, I landed on one. Kill it, so long as it's the same type of character as me.
 			variant_t val;
@@ -318,17 +334,22 @@ void CAI_RappelBehavior::GatherConditions()
 //-----------------------------------------------------------------------------
 int CAI_RappelBehavior::SelectSchedule()
 {
-	int schedule = SCHED_RAPPEL;
 	if ( HasCondition( COND_BEGIN_RAPPEL ) )
 	{
 		m_bWaitingToRappel = false;
-	}
-	else if ( m_bWaitingToRappel )
-	{
-		schedule = SCHED_RAPPEL_WAIT;
+		return SCHED_RAPPEL;
 	}
 
-	return schedule;
+	if ( m_bWaitingToRappel )
+	{
+		return SCHED_RAPPEL_WAIT;
+	}
+	else
+	{
+		return SCHED_RAPPEL;
+	}
+	
+	return BaseClass::SelectSchedule();
 }
 
 //-----------------------------------------------------------------------------
@@ -340,16 +361,18 @@ void CAI_RappelBehavior::BeginRappel()
 
 	m_vecRopeAnchor = GetOuter()->GetAbsOrigin();
 
+	CTraceFilterSkipTwoEntities traceFilter( GetOuter(), GetOuter()->GetOwnerEntity(), COLLISION_GROUP_NONE );
+
 	trace_t tr;
 
-	UTIL_TraceEntity( GetOuter(), GetAbsOrigin(), GetAbsOrigin()-Vector(0,0,4096), MASK_SHOT, GetOuter(), COLLISION_GROUP_NONE, &tr );
+	UTIL_TraceEntity( GetOuter(), GetAbsOrigin(), m_vecRopeAnchor - Vector( 0, 0, m_flRopeLength ), MASK_SHOT, &traceFilter, &tr );
 
 	if( tr.m_pEnt != NULL && tr.m_pEnt->IsNPC() )
 	{
 		Vector forward;
 		GetOuter()->GetVectors( &forward, NULL, NULL );
 
-		CSoundEnt::InsertSound( SOUND_DANGER, tr.m_pEnt->EarPosition() - forward * 12.0f, 32.0f, 0.2f, GetOuter() );
+		CSoundEnt::InsertSound( SOUND_DANGER | SOUND_MOVE_AWAY, tr.m_pEnt->EarPosition() - forward * 12.0f, 32.0f, 0.2f, GetOuter() );
 	}
 }
 
@@ -391,7 +414,7 @@ void CAI_RappelBehavior::CreateZipline()
 	{
 		int attachment = GetOuter()->LookupAttachment( "zipline" );
 
-		if( attachment > 0 )
+		if( attachment != -1 )
 		{
 			CBeam *pBeam;
 			pBeam = CBeam::BeamCreate( "cable/cable.vmt", 1 );
@@ -400,7 +423,17 @@ void CAI_RappelBehavior::CreateZipline()
 			pBeam->SetEndWidth( 0.3 );
 
 			CAI_BaseNPC *pNPC = GetOuter();
-			pBeam->PointEntInit( pNPC->GetAbsOrigin() + Vector( 0, 0, 80 ), pNPC );
+			CAI_BaseNPC *pOwner = dynamic_cast< CAI_BaseNPC * >( pNPC->GetOwnerEntity() );
+			if ( pOwner && m_iOwnerAttachment >= 0 )
+			{
+				pBeam->EntsInit( pOwner, pNPC );
+				pBeam->SetStartAttachment( m_iOwnerAttachment );
+				pOwner->GetAttachment( m_iOwnerAttachment, m_vecRopeAnchor );
+			}
+			else
+			{
+				pBeam->PointEntInit( pNPC->GetAbsOrigin() + Vector( 0, 0, 80 ), pNPC );
+			}
 
 			pBeam->SetEndAttachment( attachment );
 

@@ -1,0 +1,11 @@
+diff --git a/game/shared/bms/bms_shareddefs.cpp b/game/shared/bms/bms_shareddefs.cpp
+index d622ee794..e6ca2f3db 100644
+--- a/game/shared/bms/bms_shareddefs.cpp
++++ b/game/shared/bms/bms_shareddefs.cpp
+@@ -780,5 +780,5 @@ const char *DamageIDToClassname( unsigned int iDamageID )
+ 
+ unsigned int ClassnameToDamageID( const char *pszClassname )
+ {
+-	return s_damageClassNames->GetToken( pszClassname );
++	return s_damageClassNames->GetTokenI( pszClassname );
+ }

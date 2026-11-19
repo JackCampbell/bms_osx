@@ -985,7 +985,7 @@ bool CBlackMesaBaseWeapon::Deploy( void )
 
 	if ( CanPlayPickupAnimation() )
 	{
-		float flNextAttack = gpGlobals->curtime + 0.1f;
+		float flNextAttack = gpGlobals->curtime + 0.1;
 		m_flNextPrimaryAttack = flNextAttack;
 		m_flNextSecondaryAttack = flNextAttack;
 
@@ -993,9 +993,10 @@ bool CBlackMesaBaseWeapon::Deploy( void )
 		pOwner->m_flNextAttack = flNextAttack;
 
 		BMWeaponID iWeaponID = (BMWeaponID)GetWeaponID();
-		pOwner->m_persistentData.NetworkStateChanged();
+		PlayerPersistentData_t &persistentData = pOwner->m_persistentData;
+		persistentData.NetworkStateChanged();
 		if ( iWeaponID < WEAPON_MAX )
-			pOwner->m_persistentData.m_bPlayedWeaponPickup[iWeaponID] = true;
+			persistentData.m_bPlayedWeaponPickup[iWeaponID] = true;
 	}
 
 	m_bFirstDeploy = false;

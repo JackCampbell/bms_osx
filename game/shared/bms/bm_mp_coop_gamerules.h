@@ -40,9 +40,11 @@ public:
 	CBM_MP_Coop_GameRules();
 	virtual ~CBM_MP_Coop_GameRules();
 
+#ifdef CLIENT_DLL
 	virtual bool	IsCoOp( void );
+#else
+	virtual bool	IsCoOp( void ) { return true; }
 
-#ifndef CLIENT_DLL
 	virtual void	Think( void );
 	virtual bool	FPlayerCanTakeDamage( CBasePlayer *pPlayer, CBaseEntity *pAttacker, const CTakeDamageInfo &info );
 	virtual int		PlayerRelationship( CBaseEntity *pPlayer, CBaseEntity *pTarget );
