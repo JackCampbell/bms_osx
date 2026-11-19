@@ -71,6 +71,11 @@ public:
 
 	void					Function_3b52c0( void );
 
+	LadderMove_t			*GetLadderMove( void ) { return &m_LadderMove; }
+	C_BaseEntity			*GetLadderEntity( void ) { return m_hLadder.Get(); }
+	void					SetLadderEntity( C_BaseEntity *pLadder ) { m_hLadder.Set( pLadder ); }
+	void					ClearPlayUseDenySound( void ) { m_bPlayUseDenySound = false; }
+
 public:
 	EHANDLE					m_hClosestNPC;				// 0x16cc
 	float					m_flSpeedMod;				// 0x16d0 cl_forwardspeed
