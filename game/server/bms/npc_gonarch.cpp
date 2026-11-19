@@ -3678,6 +3678,84 @@ void CNPC_Gonarch::ShockWaveAttack( void )
 	RadiusDamage( CTakeDamageInfo( this, this, 50, DMG_CLUB ), GetAbsOrigin(), flRange, CLASS_ALIEN_MONSTER, NULL );
 }
 
+bool CNPC_Gonarch::CalculateBallSpitLocation( int iAttachment, CBaseEntity *pTarget, Vector &vecSpitStart, Vector &vecSpitTarget, Vector &vecSpitVelocity )
+{
+	Vector vecStart = GetAbsOrigin();
+	Vector vecAttachment;
+	QAngle angAttachment;
+	if ( GetAttachment( iAttachment, vecAttachment, angAttachment ) )
+	{
+		vecStart = vecAttachment;
+	}
+	else
+	{
+		vecStart.z += 180.0f;
+	}
+
+	static Vector mins( -1, -1, -1 );
+	static Vector maxs( 1, 1, 1 );
+
+	float flSpeed = sk_gonarch_ballspit_speed.GetFloat();
+
+	float flHeight;
+	if ( myParams.m_flEnemyDist >= 3000 )
+	{
+		flHeight = clamp( myParams.m_flEnemyDist - 2200.0f, 0.0f, 2600.0f ) * 0.25f + 300.0f;
+	}
+	else
+	{
+		float flExtra = clamp( myParams.m_flEnemyDist - 1000.0f, 0.0f, 2500.0f );
+		flHeight = ( myParams.m_flEnemyDist >= sk_gonarch_ballspit_cone_change_dist.GetFloat() ? 35.0f : 50.0f ) + flExtra * 0.15f;
+	}
+
+	Vector vecTarget = pTarget->GetAbsOrigin();
+	if ( sk_gonarch_ballspit_prediction.GetBool() && RandomInt( 0, 100 ) < sk_gonarch_ballspit_prediction_chance.GetInt() )
+	{
+		float flPredictionTime = sk_gonarch_ballspit_prediction_time.GetFloat();
+		Vector vecVelocity = pTarget->GetAbsVelocity();
+		vecVelocity.z = 0;
+		vecTarget += vecVelocity * sk_gonarch_ballspit_prediction_time.GetFloat();
+	}
+
+	vecSpitStart = vecStart;
+	vecSpitTarget = vecTarget;
+	vecSpitTarget.z += flHeight;
+	vecSpitVelocity = VecCheckThrow( this, vecSpitStart, vecSpitTarget, flSpeed, UTIL_ScaleForGravity( 10 ), &mins, &maxs );
+
+	if ( vecSpitVelocity == vec3_origin )
+		return false;
+
+	return true;
+}
+
+bool CNPC_Gonarch::CalculateBallSpitLocation2( int iAttachment, CBaseEntity *pTarget, Vector &vecSpitStart, Vector &vecSpitTarget, Vector &vecSpitVelocity )
+{
+	Vector vecStart = GetAbsOrigin();
+	Vector vecAttachment;
+	QAngle angAttachment;
+	if ( GetAttachment( iAttachment, vecAttachment, angAttachment ) )
+	{
+		vecStart = vecAttachment;
+	}
+	else
+	{
+		vecStart.z += 180.0f;
+	}
+
+	static Vector mins( -1, -1, -1 );
+	static Vector maxs( 1, 1, 1 );
+
+	Vector vecTarget = pTarget->GetAbsOrigin();
+	vecSpitStart = vecStart;
+	vecSpitTarget = vecTarget;
+	vecSpitVelocity = VecCheckThrow( this, vecSpitStart + Vector( 0, 0, 10 ), vecSpitTarget, 1000.0f, UTIL_ScaleForGravity( 800 ), &mins, &maxs );
+
+	if ( vecSpitVelocity == vec3_origin )
+		return false;
+
+	return true;
+}
+
 bool CNPC_Gonarch::RememberFailedPhysicsTarget( CBaseEntity *pTarget )
 {
 	// Already in the list?
