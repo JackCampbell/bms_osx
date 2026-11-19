@@ -314,17 +314,13 @@ void CNPC_AlienController::HandleAnimEvent( animevent_t *pEvent )
 		{
 			pPhysObj->EnableDrag( false );
 			pPhysObj->SetVelocity( &vecVelocity, NULL );
-			pPhysObj->ApplyForceCenter( vecVelocity * pPhysObj->GetMass() );
+			pPhysObj->ApplyTorqueCenter( vecVelocity * pPhysObj->GetMass() );
 		}
 	}
 	else if ( nEvent == AE_NPC_BODYDROP_LIGHT )
 	{
 		animevent_t event = *pEvent;
-		if ( event.type & AE_TYPE_NEWEVENTSYSTEM )
-			reinterpret_cast< unsigned short * >( &event.event )[1] = NPC_EVENT_BODYDROP_LIGHT;
-		else
-			event.event = NPC_EVENT_BODYDROP_LIGHT;
-
+		event.Event( NPC_EVENT_BODYDROP_LIGHT );
 		BaseClass::HandleAnimEvent( &event );
 	}
 	else
@@ -373,62 +369,66 @@ int CNPC_AlienController::SelectSchedule()
 	if ( BehaviorSelectSchedule() )
 		return BaseClass::SelectSchedule();
 
-	CBaseEntity *pEnemy;
-	if ( RandomFloat( 0, 1 ) < sk_controller_random_object_lift_chance.GetFloat() && m_controlledAlienSlavesList.Count() == 0 && ( pEnemy = GetEnemy() ) != NULL )
+	if ( RandomFloat( 0, 1 ) < sk_controller_random_object_lift_chance.GetFloat() && m_controlledAlienSlavesList.Count() == 0 )
 	{
-		Vector vecEyes = GetAbsOrigin() + GetViewOffset();
-		Vector vecEnemyEyes = pEnemy->GetAbsOrigin() + pEnemy->GetViewOffset();
-
-		CBaseEntity *pCandidates[ MAX_SPHERE_QUERY ];
-		int nCandidates = 0;
-
-		CBaseEntity *pEnt;
-		for ( CEntitySphereQuery sphere( GetAbsOrigin(), 512, 0, PARTITION_ENGINE_SOLID_EDICTS ); ( pEnt = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+		CBaseEntity *pEnemy = GetEnemy();
+		if ( pEnemy )
 		{
-			if ( pEnt->GetMoveType() != MOVETYPE_VPHYSICS || !pEnt->VPhysicsGetObject() )
-				continue;
+			Vector vecEyes = GetAbsOrigin() + GetViewOffset();
+			Vector vecEnemyEyes = pEnemy->GetAbsOrigin() + pEnemy->GetViewOffset();
 
-			IPhysicsObject *pPhysObj = pEnt->VPhysicsGetObject();
-			float flMass = pPhysObj->GetMass();
-			if ( flMass > 120.0f || flMass < 10.0f )
-				continue;
+			CBaseEntity *pCandidates[ MAX_SPHERE_QUERY ];
+			int nCandidates = 0;
 
-			Vector vecCenter;
-			VectorTransform( pPhysObj->GetMassCenterLocalSpace(), pEnt->EntityToWorldTransform(), vecCenter );
-
-			Vector vecDir = vecCenter - vecEyes;
-			VectorNormalize( vecDir );
-
-			trace_t tr;
-			UTIL_TraceLine( vecEyes, vecEyes + vecDir * 8192, MASK_VISIBLE_AND_NPCS, this, COLLISION_GROUP_NONE, &tr );
-			if ( tr.m_pEnt != pEnt )
-				continue;
-
-			vecDir = vecEnemyEyes - vecCenter;
-			VectorNormalize( vecDir );
-
-			UTIL_TraceLine( vecCenter, vecCenter + vecDir * 8192, MASK_SHOT_HULL, pEnt, COLLISION_GROUP_NONE, &tr );
-			if ( tr.m_pEnt != pEnemy )
-				continue;
-
-			bool bTaken = false;
-			CBaseEntity *pOther;
-			for ( CEntitySphereQuery controllers( GetAbsOrigin(), 768, FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pOther = controllers.GetCurrentEntity() ) != NULL; controllers.NextEntity() )
+			CBaseEntity *pEnt;
+			for ( CEntitySphereQuery sphere( GetAbsOrigin(), 512, 0, PARTITION_ENGINE_SOLID_EDICTS ); ( pEnt = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 			{
-				CNPC_AlienController *pController = dynamic_cast< CNPC_AlienController * >( pOther );
-				if ( pController && pController->m_hChosenThrowObj == pEnt )
+				if ( pEnt->GetMoveType() == MOVETYPE_VPHYSICS && pEnt->VPhysicsGetObject() )
 				{
-					bTaken = true;
-					break;
+					IPhysicsObject *pPhysObj = pEnt->VPhysicsGetObject();
+					float flMass = pPhysObj->GetMass();
+					if ( flMass <= 120.0f && flMass >= 10.0f )
+					{
+						Vector vecCenter;
+						VectorTransform( pPhysObj->GetMassCenterLocalSpace(), pEnt->EntityToWorldTransform(), vecCenter );
+
+						Vector vecDir = vecCenter - vecEyes;
+						VectorNormalize( vecDir );
+
+						trace_t tr;
+						UTIL_TraceLine( vecEyes, vecEyes + vecDir * 8192, MASK_VISIBLE_AND_NPCS, this, COLLISION_GROUP_NONE, &tr );
+						if ( tr.m_pEnt == pEnt )
+						{
+							vecDir = vecEnemyEyes - vecCenter;
+							VectorNormalize( vecDir );
+
+							trace_t trEnemy;
+							UTIL_TraceLine( vecCenter, vecCenter + vecDir * 8192, MASK_SHOT_HULL, pEnt, COLLISION_GROUP_NONE, &trEnemy );
+							if ( trEnemy.m_pEnt == pEnemy )
+							{
+								bool bTaken = false;
+								CBaseEntity *pOther;
+								for ( CEntitySphereQuery controllers( GetAbsOrigin(), 768, FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pOther = controllers.GetCurrentEntity() ) != NULL; controllers.NextEntity() )
+								{
+									CNPC_AlienController *pController = dynamic_cast< CNPC_AlienController * >( pOther );
+									if ( pController && pController->m_hChosenThrowObj == pEnt )
+									{
+										bTaken = true;
+										break;
+									}
+								}
+
+								if ( !bTaken )
+									pCandidates[ nCandidates++ ] = pEnt;
+							}
+						}
+					}
 				}
 			}
 
-			if ( !bTaken )
-				pCandidates[ nCandidates++ ] = pEnt;
+			if ( nCandidates )
+				m_hChosenThrowObj = pCandidates[ RandomInt( 0, nCandidates - 1 ) ];
 		}
-
-		if ( nCandidates )
-			m_hChosenThrowObj = pCandidates[ RandomInt( 0, nCandidates - 1 ) ];
 	}
 
 	if ( m_hChosenThrowObj )
@@ -467,8 +467,7 @@ void CNPC_AlienController::StartTask( const Task_t *pTask )
 			Vector vecGoal = GetNavigator()->GetCurWaypointPos();
 			ValidateGoalPosition( vecGoal );
 
-			AI_NavGoal_t goal( GOALTYPE_LOCATION, vecGoal, ACT_FLY );
-			if ( GetNavigator()->SetGoal( goal ) )
+			if ( GetNavigator()->SetGoal( AI_NavGoal_t( GOALTYPE_LOCATION, vecGoal, ACT_FLY, AIN_HULL_TOLERANCE ) ) )
 			{
 				TaskComplete();
 				return;
@@ -554,8 +553,7 @@ void CNPC_AlienController::StartTask( const Task_t *pTask )
 			{
 				ValidateGoalPosition( vecCover );
 
-				AI_NavGoal_t goal( GOALTYPE_LOCATION, vecCover, ACT_FLY );
-				GetNavigator()->SetGoal( goal, AIN_NO_PATH_TASK_FAIL );
+				GetNavigator()->SetGoal( AI_NavGoal_t( GOALTYPE_LOCATION, vecCover, ACT_FLY, AIN_HULL_TOLERANCE ), AIN_NO_PATH_TASK_FAIL );
 				m_vSavePosition = vecCover;
 				m_flMoveWaitFinished = gpGlobals->curtime + pTask->flTaskData;
 			}
@@ -670,7 +668,8 @@ void CNPC_AlienController::RunTask( const Task_t *pTask )
 	{
 	case TASK_WAIT_FOR_MOVEMENT:
 		{
-			float flDist = ( GetNavigator()->GetGoalPos() - GetAbsOrigin() ).Length();
+			Vector vecDelta = GetNavigator()->GetGoalPos() - GetAbsOrigin();
+			float flDist = sqrt( DotProduct( vecDelta, vecDelta ) );
 			float flTimeout = clamp( sk_controller_wait_for_movement_timeout.GetFloat(), 0.0f, 60.0f );
 			if ( flDist < NAI_Hull::Width( GetHullType() ) * 1.5f || flDist < NAI_Hull::Height( GetHullType() ) * 1.5f || gpGlobals->curtime - m_flTaskTime >= flTimeout )
 			{
@@ -693,8 +692,7 @@ void CNPC_AlienController::RunTask( const Task_t *pTask )
 					Vector vecGoal = GetNavigator()->GetCurWaypointPos();
 					ValidateGoalPosition( vecGoal );
 
-					AI_NavGoal_t goal( GOALTYPE_LOCATION, vecGoal, ACT_FLY );
-					GetNavigator()->SetGoal( goal, AIN_NO_PATH_TASK_FAIL );
+					GetNavigator()->SetGoal( AI_NavGoal_t( GOALTYPE_LOCATION, vecGoal, ACT_FLY, AIN_HULL_TOLERANCE ), AIN_NO_PATH_TASK_FAIL );
 				}
 			}
 

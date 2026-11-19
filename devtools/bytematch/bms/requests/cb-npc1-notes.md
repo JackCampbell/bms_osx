@@ -42,3 +42,14 @@ Patches in this directory named `cb-npc1-*.patch` (shared headers; npc1 measured
 - Measured (bms-cb-npc1-r2, scout image): ai_basehelicopter tail 41 -> 42 of 49, npc_xontroller own 75 -> 76 of
   111, alien controller +2 own (`OverrideMove` and `ComputeIdealPosition` near instead of different); ai_baseflyer,
   npc_osprey, npc_protozoan, npc_apache unchanged.
+
+## For bms-server-r2: CS:GO `animevent_t` tail (`cb-npc1-server-animevent-csgo.patch`)
+
+- Retail's `animevent_t` is 28 bytes: the alien controller's `HandleAnimEvent` copies seven words when it remaps
+  `AE_NPC_BODYDROP_LIGHT` to `NPC_EVENT_BODYDROP_LIGHT`. CS:GO's struct (kisak `game/shared/npcevent.h`) ends with
+  `bool m_bHandledByScript` and has a `void Event( int )` setter that writes the high half under
+  `AE_TYPE_NEWEVENTSYSTEM`, which is exactly retail's store. The patch adds both to our struct (keeping `event` as one
+  int). With it the controller's `HandleAnimEvent` is exact; the other 28 npc1 TUs are unchanged.
+- Also for bms-cb-ai-r3: retail's `CAI_BaseFlyer::StartTask` (TASK_GET_PATH_TO_RANDOM_NODE) stores tolerance -2.0
+  (`AIN_HULL_TOLERANCE`) in its `AI_NavGoal_t`, and the goal is a temporary passed straight to `SetGoal()` (the
+  navigator pointer is loaded before the goal fields are filled); ours uses the 3-argument named local (tolerance -1).
