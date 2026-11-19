@@ -52,13 +52,6 @@ your side. Re-run the layout checker for it after merging.
   `DisableButtons`, so client prediction must see them too.
 - `CBeam::BeamDamage` default damage type is -1 (server-only body).
 
-## bms-cb-npc1-r2 (bms/npc_gonarch.cpp)
-
-The temporary `CLASS_ANTLION = CLASS_ICHTHYOSAUR` alias in baseentity.h stays until
-`npc_gonarch.cpp` stops using it: 987e6b73 still has `pEntity->Classify() == CLASS_ANTLION`
-at line 3238 (barnacle no longer needs it). Replace that with the retail class constant
-(ICHTHYOSAUR has the same value, 25) and tell this lane; the alias then goes.
-
 ## bms-cb-ai-r3 (bms/ai_behavior_assault_shared.cpp, bms/ai_basemarine.cpp)
 
 `CAI_AssaultBehavior` now has retail's 96-slot vtable (ai_behavior_assault.h: Crowbar made every
@@ -72,3 +65,34 @@ Take `server-r2-cb-ai-assault-shouldtakecover.patch`: the base body moves out of
 this lane's file; apply it with the rest and this lane will take the same line when it merges you.
 Still differing: `GetClassScheduleIdSpace`/`GetSchedulingErrorName` (retail reaches the
 schedule-id-space static through the GOT), `IsValidShootPosition`, `CAI_AssaultGoal::InputBeginAssault`.
+
+## bms-client-r2 (precacher)
+
+game/shared/precache_register.{h,cpp} are now CS:GO's resource precacher (Kisak 9cec48ae; retail
+client.so has the same CPrecacheRegister game system, LevelInitPreEntity 165 bytes with
+`materials->CacheUsedMaterials()`). The old macros now come from tier2/resourceprecacher.h and
+register `CResourcePrecacher` objects that only run through the game system. On the client:
+add `IGameSystem::Add( g_pPrecacheRegister );` in cdll_client_int.cpp (CS:GO does it in Init) and
+drop `CPrecacheRegister::Precache();` from c_world.cpp; a client-only no-op `Precache()` in the
+header keeps c_world.cpp compiling until then (remove it after, tell this lane).
+
+## bms-cb-world-r2 (game/shared/sessionmanager.cpp)
+
+gameinterface.cpp now calls `CSessionManagerHandler::CreateSingleton()` in DLLInit (after the
+heat-map game system, before ModEvents.res), `DestorySingleton()` in DLLShutdown and
+`GetSingleton()->ClientCommandKeyValues()` in `CServerGameClients::ClientCommandKeyValues`, as
+retail. The class is declared in game/shared/sessionmanager.h (new, this branch). Take
+`server-r2-cb-world-sessionmanager.patch` for your sessionmanager.cpp: sessionmanager.o 10 / 10
+exact (140-byte `CMemZeroOnNew` object, `KeyValues *[MAX_PLAYERS + 1]` "ClientSession" each with
+a "ModelData" subkey, destructor frees only element 0, empty ClientCommandKeyValues). Without it
+server.so does not link (`--no-undefined`).
+
+## bms-cb-weapons-r3 / bms-cb-weapons2 / bms-cb-weapons3 (game/server/bms/bm_heatmap.cpp)
+
+DLLInit now adds `IGameSystem::Add( BlackMesaHeatMapSystem() )` after SoundEmitterSystem
+(declared in gameinterface.cpp next to `SoundEmitterSystem()`, like the SDK). bm_heatmap.cpp is
+still an empty stub on every branch, so `BlackMesaHeatMapSystem()` is undefined at link time.
+Retail: `CBlackMesaHeatMap` (a per-frame game system with IGameEventListener2 at +4; Init,
+LevelInitPostEntity, LevelShutdownPreEntity, FrameUpdatePostEntityThink, Serialize/Unserialize,
+LogDeath, FireGameEvent, the `bm_heatmap_serialize`/`bm_heatmap_unserialize` commands), 0x601b40-0x602870
+plus `_GLOBAL__sub_I_bm_heatmap.cpp` (475 bytes).

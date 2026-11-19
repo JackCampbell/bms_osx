@@ -1103,7 +1103,7 @@ void CAI_Hint::Unlock( float delay )
 // Input  :
 // Output :
 //-----------------------------------------------------------------------------
-bool CAI_Hint::IsLockedBy(  CBaseEntity *pNPC )
+bool CAI_Hint::IsLockedBy(  CBaseEntity *pNPC ) const
 {
 	return (m_hHintOwner == pNPC);
 };
@@ -1113,7 +1113,7 @@ bool CAI_Hint::IsLockedBy(  CBaseEntity *pNPC )
 // Input  :
 // Output :
 //-----------------------------------------------------------------------------
-bool CAI_Hint::IsLocked( void )
+bool CAI_Hint::IsLocked( void ) const
 {
 	if (m_NodeData.iDisabled)
 	{
