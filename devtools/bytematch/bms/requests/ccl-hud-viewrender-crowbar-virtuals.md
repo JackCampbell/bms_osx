@@ -26,9 +26,23 @@ Retail slot order (ours matches through slot 32):
 CBlackMesaViewRender adds bools at 0x748/0x749, an int at 0x74c, a `CTextureReference` at 0x750 and a bool at 0x754.
 `CViewRender`'s four `CMaterialReference` members sit at 0x54c-0x558, `m_Frustum` at 0x6d4, `m_pActiveRenderer` at 0x734.
 
-`ccl-hud-viewrender-crowbar-virtuals.patch` is the minimum TU 206 needs to compile and match: slot 46's signature
-(virtual, protected, callers updated) and the slot 44 overload (forwarding body so client.so links). The slot
-positions of 33/34/42/43/48 still need declaring; TU 206 declares 42/43/48 in `CBlackMesaViewRender` for now.
+`ccl-hud-viewrender-crowbar-virtuals.patch` (updated 2026-11-19, session 8) now gives the full retail order, and
+with it TU 206 goes from 20 to 35 of 36 functions (`CViewRender` and `CBlackMesaViewRender` destructors,
+`GetFrustum`, `GetDrawFlags`, every member accessor):
+
+- `CViewRender` was 4 bytes short: retail has a Crowbar `bool` at 0x6cc, between `m_pCurrentlyDrawingEntity`
+  (0x6c8) and `m_BuildRenderableListsNumber` (0x6d0, incremented at 0x70444a). The constructor clears it
+  (0x701fe2, before the cheap-water floats) and the entity draw test at 0x7020eb returns its negation. Named
+  `m_bSkipEntities` here (name not recovered). With it `sizeof( CViewRender )` is retail's 0x748.
+- `IViewRender` slot 33 is `UpdateCSMShadowDepthTexture` with bms-client-r2's 78ffcb35 signature, and **slot 34 is a
+  second Crowbar function, not `GetReplayScreenshotSystem`**: 0x708930 takes `( ITexture *, ITexture *,
+  const CViewSetup &, 8 x bool )` (it saves eleven stack arguments, sets up a `CRendering3dView`, and stores
+  the eight bools on it). `FreezeFrame` is 35 and `GetReplayScreenshotSystem` 36 (0x3ac170, `return this + 4`).
+  bms-client-r2's current order (33 CSM, 34 `GetReplayScreenshotSystem`, 35 `FreezeFrame`) is one slot off from
+  34 on; the patch names slot 34 `UpdateCSMShadowDepthTextureEx`.
+- Slots 42/43/48 are declared in `CViewRender` as `ResetCrossbowScope()`, `RenderHudPostProcessing( const
+  CViewSetup & )` and `UpdateCascadedShadows( const CViewSetup & )` (TU 206's names) with empty bodies, which
+  retail has in view.cpp (0x6ed4c0-0x6ed4e0); the patch puts them at the end of viewrender.cpp for now.
 
 `ccl-hud-ivrenderview-push2dview-context.patch` (bms-headers-r2): `IVRenderView::Push2DView` (slot 41) and
 `PopView` (slot 42) take `IMatRenderContext *pRenderContext` first, as in CS:GO; retail TU 206 passes it. The

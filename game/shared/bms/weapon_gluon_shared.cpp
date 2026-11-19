@@ -58,8 +58,20 @@ BEGIN_NETWORK_TABLE( CWeapon_Gluon, DT_Weapon_Gluon )
 	SendPropFloat( SENDINFO( m_flStartFireTime ) ),
 	SendPropBool( SENDINFO( m_bHitSomething ) ),
 	SendPropBool( SENDINFO( m_bIsChargedByRadiation ) ),
+#else
+	RecvPropInt( RECVINFO( m_iFiringState ) ),
+	RecvPropFloat( RECVINFO( m_flStartFireTime ) ),
+	RecvPropBool( RECVINFO( m_bHitSomething ) ),
+	RecvPropBool( RECVINFO( m_bIsChargedByRadiation ) ),
 #endif
 END_NETWORK_TABLE()
+
+#ifdef CLIENT_DLL
+BEGIN_PREDICTION_DATA( CWeapon_Gluon )
+	DEFINE_FIELD( m_iFiringState, FIELD_INTEGER ),
+	DEFINE_FIELD( m_flStartFireTime, FIELD_FLOAT ),
+END_PREDICTION_DATA()
+#endif
 
 LINK_ENTITY_TO_CLASS( weapon_gluon, CWeapon_Gluon );
 
@@ -110,11 +122,11 @@ void CWeapon_Gluon::PrimaryAttack( void )
 		WeaponSound( SPECIAL1 );
 		m_iFiringState = GLUON_FIRE_STARTUP;
 		m_flStartFireTime = gpGlobals->curtime;
-#ifndef CLIENT_DLL
 		m_flNextDamageTime = 0.0f;
 		ResetGluonAmmo();
-#endif
+#ifndef CLIENT_DLL
 		m_bHitSomething = false;
+#endif
 		break;
 
 	case GLUON_FIRE_STARTUP:
@@ -133,10 +145,8 @@ void CWeapon_Gluon::PrimaryAttack( void )
 			UTIL_ScreenShake( vecSrc, 10.0f, 25.0f, 0.5f, 128.0f, SHAKE_START );
 
 			m_iFiringState = GLUON_FIRE_CHARGING;
-#ifndef CLIENT_DLL
 			m_flNextDamageTime = 0.0f;
 			TakeGluonAmmo();
-#endif
 		}
 		break;
 
@@ -151,9 +161,7 @@ void CWeapon_Gluon::PrimaryAttack( void )
 		{
 			CancelPrimaryAttack();
 		}
-#ifndef CLIENT_DLL
 		TakeGluonAmmo();
-#endif
 		break;
 	}
 }
@@ -222,11 +230,8 @@ void CWeapon_Gluon::CancelPrimaryAttack( void )
 	SetNextPrimaryAttack( gpGlobals->curtime + 0.25f, false );
 	m_iFiringState = GLUON_FIRE_OFF;
 	m_bHitSomething = false;
-
-#ifndef CLIENT_DLL
 	m_flNextDamageTime = 0.0f;
 	CancelPrimaryAttack_DLL();
-#endif
 }
 
 bool CWeapon_Gluon::IsFireState( int iState ) const
@@ -240,9 +245,7 @@ bool CWeapon_Gluon::FireGluonBeam( void )
 	if ( !pPlayer )
 		return false;
 
-#ifndef CLIENT_DLL
 	FireGluonBeam_DLL( pPlayer );
-#endif
 	return true;
 }
 
@@ -256,9 +259,7 @@ void CWeapon_Gluon::WeaponPerformGluonTrace( CBlackMesaPlayer *pPlayer, trace_t 
 	Vector vecForward, vecRight, vecUp;
 	AngleVectors( angAim, &vecForward, &vecRight, &vecUp );
 
-#ifndef CLIENT_DLL
 	WeaponPerformGluonTrace_DLL( vecForward, vecRight, vecUp );
-#endif
 
 	Vector vecSpread = sk_weapon_gluon_plr_spread.GetVector();
 

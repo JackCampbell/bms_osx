@@ -179,10 +179,37 @@ Return types of Black Mesa's brand-new virtuals were read from retail bodies; un
 - Class_T 20 is what a floor turret returns (HL2's `CLASS_COMBINE` check in `SelectScheduleAttack`), 22 is the
   headcrab class (melee check). `UTIL_PointContents( vec, mask )` is a two-argument function in retail.
 
-## bms-cb-npc2-r2 (Nihilanth)
+## bms-cb-npc3 (Nihilanth; was addressed to bms-cb-npc2-r2)
 
 - `CAttackComponentBlastRain::Tick` (this lane) writes three `CNPC_Nihilanth` members when its last blast finishes:
   an int at +0x1a6ac (decrement, clamped at 0) and, when it stayed >= 0, two ints at +0x1a67c and +0x1a684
-  (`-= 1.0f`). `LaunchBlastRain*` take `const BlastRainAttackConfiguration &` and a `CNPC_Nihilanth *`. Please
-  declare those members (and the configuration struct, if it lives in the Nihilanth header) so the component can
-  use them; the blastrain TU only forward-declares both for now.
+  (`-= 1.0f`). Please declare those members in `npc_nihilanth.h`; the blastrain TU only forward-declares
+  `CNPC_Nihilanth`. `BlastRainAttackConfiguration` (36 bytes: origin, delay min/max, charge min/max, damage,
+  damage radius, attack radius, ring spacing) is now defined in `attackcomponent_blastrain.h`.
+- The Nihilanth embeds `CAttackComponentPsychokinesis` at +0x1a758 (0x50 bytes, `attackcomponent_psychokinesis.h`).
+  That header also declares `IPsychokinesisEventListener` (slots 2/3: lifted/launched, `( CBaseEntity *, bool bSummoned )`;
+  names guessed) for the listener entities.
+
+## bms-cb-weapons2 (prop_physics_psychokinesis.cpp, prop_bonemerge.cpp)
+
+- `cb-ai-cb-weapons2-prop-physics-psychokinesis-header.patch` creates `game/server/bms/prop_physics_psychokinesis.h`
+  (`CPropPhysicsPsychokinesis : CPhysicsProp`, serverclass + datadesc, out-of-line virtual dtor, out-of-line
+  `IsGlowing() const`/`SetGlowing( bool )`, `CNetworkVar( bool, m_bIsGlowing )` at 0x709, sizeof 0x70c; retail's TU
+  has exactly those functions). `attackcomponent_psychokinesis.cpp` includes it; please commit it with your .cpp
+  (adjust freely, keep the class name, the member offset and `SetGlowing`).
+- `charactersystem.cpp` declares `void PropBoneMergeCreate( CBaseAnimating *, const char * )` and
+  `void PropBoneMergeRemoveAll( CBaseAnimating * )` locally (prop_bonemerge.cpp). A header from you is welcome;
+  the return types are guesses (not in the mangled names).
+
+## bms-server-r2 (physics_prop_ragdoll)
+
+- `cb-ai-ragdoll-mimicname.patch`: retail `CRagdollProp` has `string_t m_iszMimicName` at 0x4ac, immediately before
+  `m_ragdoll` (0x4b0; ours is at 0x4ac, offsetof-checked), keyfield `MimicName` last in the datadesc.
+  `CAI_CharacterSystem::OnEntityPreSpawned` reads it (public). The patch keeps the line count of both files.
+
+- `cb-ai-cb-world-botai-unknown96c-accessor.patch` (for bms-cb-world-r2, owner of `BotAI.h`): public
+  `bool GetUnknown96C() const` for the protected `m_bUnknown96C`. `CBotAttack::IsPossible` returns false when it
+  is set (retail reads byte +0x96c first). Name is a placeholder; rename freely.
+- Possible request for bms-server-r2: CS:GO's `inline int UTIL_PointContents( const Vector &vec, int contentsMask )`
+  in `util_shared.h` (retail swimmer calls `GetPointContents( v, CONTENTS_WATER, NULL )`); this lane calls
+  `enginetrace->GetPointContents` directly meanwhile.

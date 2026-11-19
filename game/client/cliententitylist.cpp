@@ -99,6 +99,11 @@ IClientNetworkable* CClientEntityList::GetClientNetworkable( int entnum )
 	return m_EntityCacheInfo[entnum].m_pNetworkable;
 }
 
+EntityCacheInfo_t *CClientEntityList::GetClientNetworkableArray()
+{
+	return m_EntityCacheInfo;
+}
+#line 102
 
 IClientEntity* CClientEntityList::GetClientEntity( int entnum )
 {

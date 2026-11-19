@@ -252,7 +252,7 @@ int C_PropNihilanthShield::DrawModel( int flags )
 	}
 	state.m_vecData0.Init( r, g, b, 1.0f );
 
-	Vector4D &vecOrigin = reinterpret_cast< Vector4D & >( state.m_nData0 );
+	Vector4D &vecOrigin = state.m_vecParams;
 	vecOrigin.AsVector3D() = GetAbsOrigin();
 
 	int nCount = m_nImpactCount;
@@ -282,7 +282,7 @@ int C_Nihilanth_Shield_Front::DrawModel( int flags )
 	state.m_vecData1.z = sk_nihi_vs_impact_max_rad.GetFloat();
 	state.m_vecData1.w = m_fPrepToFireRadius;
 
-	Vector4D &vecFireColor = reinterpret_cast< Vector4D & >( state.m_nData0 );
+	Vector4D &vecFireColor = state.m_vecParams;
 	vecFireColor.y = m_tShieldColorFire.g * 2.0f / 255.0f;
 	vecFireColor.z = m_tShieldColorFire.b * 2.0f / 255.0f;
 	vecFireColor.x = m_tShieldColorFire.r * 2.0f / 255.0f;

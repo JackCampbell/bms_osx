@@ -10,6 +10,10 @@
 
 #ifndef CLIENT_DLL
 #include "ai_basenpc.h"
+#else
+#include "c_bms_player.h"
+#include "vgui/ISurface.h"
+#include "vgui_controls/Controls.h"
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -53,6 +57,21 @@ public:
 	{
 		return BaseClass::Reload();
 	}
+
+#ifdef CLIENT_DLL
+	virtual void	DrawCrosshair( void )
+	{
+		C_BlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( !pPlayer )
+			return;
+
+		WeaponAttackMode_t mode = GetCurrentAttackMode();
+		const Vector &vecSpread = GetBulletSpread( mode );
+		int iSpreadX = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.x ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+		int iSpreadY = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.y ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+		vgui::surface()->DrawOutlinedCircle( ScreenWidth() / 2, ScreenHeight() / 2, MIN( iSpreadX, iSpreadY ), 32 );
+	}
+#endif
 
 	virtual void	PrimaryAttack( void )
 	{

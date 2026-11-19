@@ -1,0 +1,57 @@
+diff --git a/game/client/view.cpp b/game/client/view.cpp
+index d74d326e..fd24b45c 100644
+--- a/game/client/view.cpp
++++ b/game/client/view.cpp
+@@ -996,6 +996,25 @@ void CViewRender::WriteSaveGameScreenshot( const char *pFilename )
+ 	WriteSaveGameScreenshotOfSize( pFilename, SAVEGAME_SCREENSHOT_WIDTH, SAVEGAME_SCREENSHOT_HEIGHT );
+ }
+ 
++static FrustumCache_t s_FrustumCache;
++FrustumCache_t *FrustumCache( void )
++{
++	return &s_FrustumCache;
++}
++
++//-----------------------------------------------------------------------------
++// Purpose:
++//-----------------------------------------------------------------------------
++void FrustumCache_t::Add( const CViewSetup *pView, int iSlot )
++{
++	// Check for a valid view setup.
++	if ( !pView )
++		return;
++
++	// Create the perspective frustum.
++	GeneratePerspectiveFrustum( pView->origin, pView->angles, pView->zNear, pView->zFar, pView->fov, pView->m_flAspectRatio, m_Frustums[iSlot] );
++}
++
+ 
+ float ScaleFOVByWidthRatio( float fovDegrees, float ratio )
+ {
+diff --git a/game/client/viewrender.h b/game/client/viewrender.h
+index b130dc2b..4cb97433 100644
+--- a/game/client/viewrender.h
++++ b/game/client/viewrender.h
+@@ -182,6 +182,22 @@ protected:
+ 	CViewRender *m_pMainView;
+ };
+ 
++// Frustum cache.
++struct FrustumCache_t
++{
++	int			m_nFrameCount;
++	Frustum_t	m_Frustums[1];			// CS:GO: MAX_SPLITSCREEN_PLAYERS (1 without split screen)
++
++	FrustumCache_t() { m_nFrameCount = 0; }
++
++	bool IsValid( void ) { return ( m_nFrameCount == gpGlobals->framecount ); }
++	void SetUpdated( void ) { m_nFrameCount = gpGlobals->framecount; }
++
++	void Add( const CViewSetup *pView, int iSlot );
++};
++
++FrustumCache_t *FrustumCache( void );
++
+ //-----------------------------------------------------------------------------
+ // Base class for 3d views
+ //-----------------------------------------------------------------------------

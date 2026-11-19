@@ -6,54 +6,146 @@
 
 #include "cbase.h"
 #include "ai_behavior_taunt.h"
+#include "ai_hint.h"
+#include "ai_navigator.h"
+#include "ai_pathfinder.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// Crowbar's hint type for the gargantua's taunt spots
+const int HINT_GARGANTUA_TAUNT = 1200;
+
 //-----------------------------------------------------------------------------
 bool CAI_TauntBehavior::FValidateHintType( CAI_Hint *pHint )
 {
+	if ( pHint->HintType() == HINT_GARGANTUA_TAUNT )
+		return true;
+
 	return BaseClass::FValidateHintType( pHint );
 }
 
 //-----------------------------------------------------------------------------
 bool CAI_TauntBehavior::IsInterruptable( void )
 {
+	if ( IsCurSchedule( SCHED_GARGA_TAUNT ) )
+		return false;
+
 	return BaseClass::IsInterruptable();
 }
 
 //-----------------------------------------------------------------------------
 void CAI_TauntBehavior::StartTask( const Task_t *pTask )
 {
-	BaseClass::StartTask( pTask );
+	switch ( pTask->iTask )
+	{
+	case TASK_GET_PATH_TO_TAUNT:
+		{
+			CAI_Hint *pHint = GetHintNode();
+			if ( pHint )
+			{
+				Vector vecPos;
+				pHint->GetPosition( GetOuter(), &vecPos );
+				GetNavigator()->SetGoal( AI_NavGoal_t( vecPos, ACT_RUN ) );
+				GetNavigator()->SetArrivalActivity( ACT_IDLE );
+				GetNavigator()->SetArrivalDirection( pHint->GetDirection() );
+				return;
+			}
+		}
+		break;
+
+	case TASK_TAUNT_INDEFINITE:
+		{
+			CAI_Hint *pHint = GetHintNode();
+			if ( pHint && pHint->HintActivityName() != NULL_STRING )
+			{
+				GetOuter()->SetIdealActivity( (Activity)CAI_BaseNPC::GetOrCreateActivityID( STRING( pHint->HintActivityName() ) ) );
+				pHint->NPCStartedUsing( GetOuter() );
+				return;
+			}
+		}
+		break;
+
+	default:
+		BaseClass::StartTask( pTask );
+		return;
+	}
+
+	TaskFail( FAIL_NO_HINT_NODE );
 }
 
 //-----------------------------------------------------------------------------
 void CAI_TauntBehavior::RunTask( const Task_t *pTask )
 {
-	BaseClass::RunTask( pTask );
+	switch ( pTask->iTask )
+	{
+	case TASK_TAUNT_INDEFINITE:
+		if ( !GetOuter()->SequenceLoops() && GetOuter()->IsSequenceFinished() )
+		{
+			TaskComplete();
+		}
+		break;
+
+	default:
+		BaseClass::RunTask( pTask );
+		break;
+	}
 }
 
 //-----------------------------------------------------------------------------
 int CAI_TauntBehavior::SelectSchedule( void )
 {
+	CAI_Hint *pHint = GetNearestHintNode();
+	if ( pHint )
+	{
+		GetOuter()->SetHintNode( pHint );
+		return SCHED_GARGA_TAUNT;
+	}
+
 	return BaseClass::SelectSchedule();
 }
 
 //-----------------------------------------------------------------------------
-void CAI_TauntBehavior::GetNearestHintNode( void )
+CAI_Hint *CAI_TauntBehavior::GetNearestHintNode( void )
 {
+	if ( !GetEnemy() )
+		return NULL;
+
+	CHintCriteria hintCriteria;
+	hintCriteria.SetGroup( GetOuter()->GetHintGroup() );
+	hintCriteria.SetHintType( HINT_GARGANTUA_TAUNT );
+	hintCriteria.SetFlag( bits_HINT_NODE_NEAREST );
+
+	return CAI_HintManager::FindHint( NULL, GetEnemy()->GetAbsOrigin(), hintCriteria );
 }
 
 //-----------------------------------------------------------------------------
 bool CAI_TauntBehavior::CanSelectSchedule( void )
 {
-	return BaseClass::CanSelectSchedule();
+	if ( !GetNearestHintNode() )
+		return false;
+
+	if ( GetEnemy() && GetOuter()->IsUnreachable( GetEnemy() ) )
+		return true;
+
+	return HasCondition( COND_CHANGE_HINT );
 }
 
 //-----------------------------------------------------------------------------
 void CAI_TauntBehavior::GatherConditions( void )
 {
+	if ( IsCurSchedule( SCHED_GARGA_TAUNT ) && GetOuter()->SequenceLoops() )
+	{
+		if ( GetEnemy() )
+		{
+			if ( GetOuter()->GetPathfinder()->BuildRoute( GetAbsOrigin(), GetEnemy()->GetAbsOrigin(), GetEnemy(), 0 ) )
+				SetCondition( COND_CANCEL_TAUNT );
+		}
+
+		if ( GetNearestHintNode() != GetHintNode() )
+			SetCondition( COND_CHANGE_HINT );
+	}
+
 	BaseClass::GatherConditions();
 }
 

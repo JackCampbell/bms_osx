@@ -12,6 +12,15 @@
 
 #include "ai_behavior.h"
 
+class CSound;
+
+// sentence ids passed to CAI_BaseNPC::SpeakSentence (names guessed)
+enum
+{
+	FRAGEVADE_SENTENCE_ENEMY_GRENADE = 1100,
+	FRAGEVADE_SENTENCE_FRIENDLY_GRENADE = 1101,
+};
+
 class CAI_FragEvadeBehavior : public CAI_SimpleBehavior
 {
 	DECLARE_CLASS( CAI_FragEvadeBehavior, CAI_SimpleBehavior );
@@ -25,7 +34,7 @@ public:
 	void BuildScheduleTestBitsNotActive( void );
 	virtual int SelectSchedule( void );
 	virtual bool CanSelectSchedule( void );
-	void FindGrenadeCover( CSound*, Vector & );
+	bool FindGrenadeCover( CSound *pSound, Vector &vecCover );
 	virtual void StartTask( const Task_t *pTask );
 
 	enum

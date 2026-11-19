@@ -12,7 +12,7 @@ EXTRA=${EXTRA:--fPIC -finline-functions -fno-tree-vectorize}
 OWN=${OWN:-}
 objdir=./obj_${VAR}${SUF}
 targets=$(for t in "$@"; do printf '%s/%s.o ' "$objdir" "$t"; done)
-docker run --rm --name "hdr-r2-${VAR}-$$" --platform linux/amd64 -v "$SRC":/workspace/src \
+docker run --rm --cpus "${CPUS:-2}" --name "hdr-r2-${VAR}-$$" --platform linux/amd64 -v "$SRC":/workspace/src \
   -v "$SRC/devtools/bytematch/bms/linux/image_env.sh":/image_env.sh:ro "$IMAGE" bash -c "
   . /image_env.sh; cd /workspace/src/$PROJ && make -f $MAK -k -j${JOBS:-3} CFG=release VALVE_NO_AUTO_P4=1 MAKE_VERBOSE=1 \
     CC=gcc-4.8 CXX=g++-4.8 CCACHE= STEAM_RUNTIME_PATH=/usr OBJ_DIR=$objdir ARCH_FLAGS='$ARCH' \

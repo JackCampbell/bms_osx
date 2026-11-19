@@ -307,6 +307,9 @@ public:
 	void					SimulateSprint( void );
 	void					SimulateRecoil( void );
 	void					ClearPlayUseDenySound( void );
+	LadderMove_t			*GetLadderMove( void );
+	CBaseEntity				*GetLadderEntity( void );
+	void					SetLadderEntity( CBaseEntity *pLadder );
 	CLogicPlayerProxy		*GetPlayerProxy( void );
 	void					FirePlayerProxyOutput( const char *pszOutputName, variant_t variant, CBaseEntity *pActivator, CBaseEntity *pCaller );
 	void					UpdateFXVolume( void );

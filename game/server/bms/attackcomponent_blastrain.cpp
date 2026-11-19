@@ -6,10 +6,12 @@
 
 #include "cbase.h"
 #include "attackcomponent_blastrain.h"
+#include "npc_nihilanth.h"
 #include "particle_system.h"
 #include "particle_parse.h"
 #include "saverestore_utlvector.h"
 #include "world.h"
+#include <algorithm>
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -51,7 +53,14 @@ inline void CBlastRainSingleAttackController::Explode()
 		pParticles->StopParticleSystem();
 	}
 
-	DispatchParticleEffect( m_bPhase3 ? "nihilanth_attack_bullethell_zap_explode_phase3" : "nihilanth_attack_bullethell_zap_explode", m_vecObjectOrigin, vec3_angle );
+	if ( m_bPhase3 )
+	{
+		DispatchParticleEffect( "nihilanth_attack_bullethell_zap_explode_phase3", m_vecObjectOrigin, vec3_angle );
+	}
+	else
+	{
+		DispatchParticleEffect( "nihilanth_attack_bullethell_zap_explode", m_vecObjectOrigin, vec3_angle );
+	}
 
 	CBaseCombatCharacter *pParent = m_hParentCombatCharacter;
 	if ( pParent && !pParent->IsMarkedForDeletion() )
@@ -94,9 +103,11 @@ void CBlastRainSingleAttackController::ConfigureSingleAttackController( CBaseCom
 
 	m_hParentCombatCharacter = pParent;
 
-	m_ArrayStateTimeTargets[STATE_DELAY] = flCurTime + flDelay;
-	m_ArrayStateTimeTargets[STATE_CHARGE] = m_ArrayStateTimeTargets[STATE_DELAY] + flChargeTime;
-	m_ArrayStateTimeTargets[STATE_EXPLODE] = m_ArrayStateTimeTargets[STATE_CHARGE] + 2.5f;
+	float flDelayEnd = flCurTime + flDelay;
+	float flChargeEnd = flDelayEnd + flChargeTime;
+	m_ArrayStateTimeTargets[STATE_DELAY] = flDelayEnd;
+	m_ArrayStateTimeTargets[STATE_CHARGE] = flChargeEnd;
+	m_ArrayStateTimeTargets[STATE_EXPLODE] = flChargeEnd + 2.5f;
 
 	m_flDamageAmount = flDamage;
 	m_flDamageRadius = flRadius;
@@ -151,7 +162,14 @@ void CBlastRainSingleAttackController::OnBeginState( const State &state )
 			{
 				pParticles->KeyValue( "start_active", "1" );
 				pParticles->KeyValue( "flag_as_weather", "0" );
-				pParticles->KeyValue( "effect_name", m_bPhase3 ? "nihilanth_attack_bullethell_zap_pre_phase3" : "nihilanth_attack_bullethell_zap_pre" );
+				if ( m_bPhase3 )
+				{
+					pParticles->KeyValue( "effect_name", "nihilanth_attack_bullethell_zap_pre_phase3" );
+				}
+				else
+				{
+					pParticles->KeyValue( "effect_name", "nihilanth_attack_bullethell_zap_pre" );
+				}
 				pParticles->SetAbsOrigin( m_vecObjectOrigin );
 				pParticles->Precache();
 				DispatchSpawn( pParticles );
@@ -191,10 +209,10 @@ void CBlastRainSingleAttackController::Tick( float flFrameTime )
 {
 	bool bTimeUp = gpGlobals->curtime > m_ArrayStateTimeTargets[m_StateCurrent];
 
-	switch ( m_StateCurrent )
+	switch ( (unsigned int)m_StateCurrent )
 	{
 	case STATE_INIT:
-		GotoState( STATE_DELAY );
+		m_StateCurrent = STATE_DELAY;
 		break;
 
 	case STATE_DELAY:
@@ -203,18 +221,9 @@ void CBlastRainSingleAttackController::Tick( float flFrameTime )
 		break;
 
 	case STATE_CHARGE:
-		if ( !bTimeUp )
-			break;
-		m_StateCurrent = STATE_EXPLODE;
-		Explode();
-		// fall through
-
 	case STATE_EXPLODE:
 		if ( bTimeUp )
-		{
-			m_StateCurrent = STATE_FINISHED;
-			RemoveWarningEffect();
-		}
+			Terminate( true );
 		break;
 
 	default:
@@ -237,8 +246,7 @@ void CAttackComponentBlastRain::Tick( float flFrameTime )
 
 	if ( m_BlastRainSingleAttackControllersList.Count() == 0 && m_pNihi )
 	{
-		// Retail also updates three CNPC_Nihilanth counters here (+0x1a6ac, +0x1a67c, +0x1a684);
-		// cb-npc2's npc_nihilanth.h does not declare them yet.
+		m_pNihi->myParams.NotifyAttackInternal( NIHI_WT_MORTAR, false );
 		m_pNihi = NULL;
 	}
 }
@@ -259,10 +267,126 @@ void CAttackComponentBlastRain::EnsureEverythingReady()
 	PrecacheParticleSystem( "nihilanth_attack_bullethell_zap_explode_phase3" );
 }
 
-void CAttackComponentBlastRain::LaunchBlastRainOnPoints( const CUtlVector<Vector> &points, const BlastRainAttackConfiguration &config, int nCount, Vector vecCenter, CNPC_Nihilanth *pNihilanth, bool bPhase3 )
+void CAttackComponentBlastRain::LaunchBlastRainOnPoints( const CUtlVector<Vector> &points, const BlastRainAttackConfiguration &config, int nMode, Vector vecCenter, CNPC_Nihilanth *pNihilanth, bool bKeepAllPoints )
 {
+	EnsureEverythingReady();
+
+	CUtlVector<Vector> attackPoints;
+
+	switch ( nMode )
+	{
+	case 1:
+		{
+			Vector vecGround = config.m_vecOrigin;
+
+			trace_t tr;
+			UTIL_TraceLine( vecGround + Vector( 0, 0, 96 ), vecGround - Vector( 0, 0, MAX_COORD_INTEGER ), MASK_SOLID_BRUSHONLY, NULL, COLLISION_GROUP_NONE, &tr );
+			if ( tr.DidHit() )
+			{
+				vecGround = tr.endpos;
+			}
+
+			for ( int i = 0; i < points.Count(); i++ )
+			{
+				attackPoints.AddToTail( vecGround + points[i] );
+			}
+		}
+		break;
+
+	case 2:
+		{
+			Vector vecGround = config.m_vecOrigin;
+
+			trace_t tr;
+			UTIL_TraceLine( vecGround + Vector( 0, 0, 96 ), vecGround - Vector( 0, 0, MAX_COORD_INTEGER ), MASK_SOLID_BRUSHONLY, NULL, COLLISION_GROUP_NONE, &tr );
+			if ( tr.DidHit() )
+			{
+				vecGround = tr.endpos;
+			}
+
+			for ( int i = 0; i < points.Count(); i++ )
+			{
+				attackPoints.AddToTail( vecGround + points[i] );
+			}
+		}
+		break;
+
+	default:
+		attackPoints.AddVectorToTail( points );
+		break;
+	}
+
+	int nRemoved = 0;
+	for ( int i = attackPoints.Count() - 1; i >= 0; i-- )
+	{
+		Vector &vecPoint = attackPoints[i];
+
+		trace_t tr;
+		UTIL_TraceLine( vecPoint + Vector( 0, 0, 96 ), vecPoint - Vector( 0, 0, 4096 ), MASK_SOLID_BRUSHONLY, NULL, COLLISION_GROUP_NONE, &tr );
+		if ( tr.DidHit() )
+		{
+			float flHeightDiff = tr.endpos.z - vecPoint.z;
+			vecPoint.z = tr.endpos.z;
+			if ( abs( flHeightDiff ) > 64.0f && !bKeepAllPoints )
+			{
+				nRemoved++;
+				attackPoints.Remove( i );
+			}
+		}
+	}
+
+	std::random_shuffle( attackPoints.begin(), attackPoints.end() );
+
+	for ( int i = attackPoints.Count() - 1; i >= 0; i-- )
+	{
+		float flDelay = RandomFloat( config.m_flDelayMin, config.m_flDelayMax );
+		float flChargeTime = RandomFloat( config.m_flChargeTimeMin, config.m_flChargeTimeMax );
+
+		CBlastRainSingleAttackController controller;
+		controller.ConfigureSingleAttackController( GetParentCombatCharacter(), attackPoints[i], flDelay * ( i / 4 ), flChargeTime, config.m_flDamage, config.m_flDamageRadius, pNihilanth );
+		m_BlastRainSingleAttackControllersList.AddToTail( controller );
+	}
+
+	DevMsg( "Number of nihi mortars Fired - %d REMOVED - %d\n\n", m_BlastRainSingleAttackControllersList.Count(), nRemoved );
+
+	m_pNihi = pNihilanth;
 }
 
 void CAttackComponentBlastRain::LaunchBlastRain( const BlastRainAttackConfiguration &config, CNPC_Nihilanth *pNihilanth )
 {
+	Vector vecGround = config.m_vecOrigin;
+
+	trace_t tr;
+	UTIL_TraceLine( vecGround + Vector( 0, 0, 96 ), vecGround - Vector( 0, 0, MAX_COORD_INTEGER ), MASK_SOLID_BRUSHONLY, NULL, COLLISION_GROUP_NONE, &tr );
+	if ( tr.DidHit() )
+	{
+		vecGround = tr.endpos;
+	}
+
+	CUtlVector<Vector> points;
+
+	int nRings = ceilf( config.m_flAttackRadius / config.m_flSpacing );
+	for ( int iRing = 0; iRing < nRings; iRing++ )
+	{
+		float flRadius = iRing * config.m_flSpacing;
+		int nNumPoints = ceilf( ( flRadius * 2.0f * M_PI_F ) / config.m_flSpacing + FLT_EPSILON );
+		float flAngleStep = 2.0f * M_PI_F / nNumPoints;
+
+		for ( float flAngle = RandomFloat( 0.0f, 1.0f ) * 0.5f * flAngleStep; flAngle < 2.0f * M_PI_F; flAngle += flAngleStep )
+		{
+			Vector vecOffset( sinf( flAngle ) * flRadius, cosf( flAngle ) * flRadius, 0 );
+
+			float flJitterX = RandomFloat( 0.0078125f, 1.0f );
+			flJitterX *= ( RandomFloat( 0.0f, 1.0f ) < 0.5f ) ? -1.0f : 1.0f;
+			float flJitterY = RandomFloat( 0.0078125f, 1.0f );
+			flJitterY *= ( RandomFloat( 0.0f, 1.0f ) < 0.5f ) ? -1.0f : 1.0f;
+			Vector vecJitter( flJitterX, flJitterY, 0 );
+			float flJitter = RandomFloat( 0.0f, 1.0f ) * ( config.m_flSpacing * 0.5f );
+			VectorNormalize( vecJitter );
+
+			points.AddToTail( vecGround + vecOffset + vecJitter * flJitter );
+		}
+	}
+
+	LaunchBlastRainOnPoints( points, config, 0, vec3_origin, pNihilanth, false );
 }

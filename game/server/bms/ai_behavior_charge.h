@@ -18,16 +18,18 @@ class CAI_ChargeBehavior : public CAI_SimpleBehavior
 	DECLARE_DATADESC();
 
 public:
+	CAI_ChargeBehavior();
+
 	virtual const char *GetName() { return "Charge"; }
 
 	virtual int SelectSchedule( void );
 	virtual bool IsInterruptable( void );
 	virtual void StartTask( const Task_t *pTask );
-	void IsValidPath( void );
+	bool IsValidPath( void );
 	virtual bool CanSelectSchedule( void );
-	void IdealYawChargeUpdate( const Vector &vec );
+	void IdealYawChargeUpdate( const Vector &vecDir );
 	virtual void RunTask( const Task_t *pTask );
-	void ShouldProbeCollideAgainstEntity( CBaseEntity *pEntity );
+	bool ShouldProbeCollideAgainstEntity( CBaseEntity *pEntity );
 
 	enum
 	{
@@ -44,7 +46,7 @@ public:
 	DEFINE_CUSTOM_SCHEDULE_PROVIDER;
 
 private:
-	CStopwatchBase	m_flChargeTimer;
+	CSimpleStopwatch	m_flChargeTimer;
 };
 
 #endif // AI_BEHAVIOR_CHARGE_H

@@ -1259,6 +1259,81 @@ void CBaseFileSystem::AddMapPackFile( const char *pPath, const char *pPathID, Se
 		}
 	}
 
+	CPackedStoreFileHandle psHandle;
+	for ( int i = 0; i < c; i++ )
+	{
+		CPackedStoreRefCount *pVPK = m_SearchPaths[i].GetPackedStore();
+		if ( !pVPK )
+			continue;
+
+		psHandle = pVPK->OpenFile( pPath );
+		if ( psHandle )
+			break;
+	}
+
+	if ( psHandle )
+	{
+		// Get the .bsp file header
+		dheader_t header;
+		memset( &header, 0, sizeof(dheader_t) );
+		m_Stats.nBytesRead += psHandle.Read( &header, sizeof( header ) );
+		m_Stats.nReads++;
+
+		if ( header.ident != IDBSPHEADER || header.version < MINBSPVERSION || header.version > BSPVERSION )
+		{
+			return;
+		}
+
+		// Find the LUMP_PAKFILE offset
+		lump_t *packfile = &header.lumps[ LUMP_PAKFILE ];
+		if ( packfile->filelen <= sizeof( lump_t ) )
+		{
+			// It's empty or only contains a file header ( so there are no entries ), so don't add to search paths
+			return;
+		}
+
+		// Seek to correct position
+		psHandle.Seek( packfile->fileofs, FILESYSTEM_SEEK_HEAD );
+
+		CPackFile *pf = new CZipPackFile( this );
+
+		pf->m_bIsMapPath = true;
+		pf->m_hPackFileHandleFS = NULL;
+		pf->m_hPackFileHandleVPK = psHandle;
+
+		MEM_ALLOC_CREDIT();
+		pf->m_ZipName = fullpath;
+
+		if ( pf->Prepare( packfile->filelen, packfile->fileofs ) )
+		{
+			int nIndex;
+			if ( addType == PATH_ADD_TO_TAIL )
+			{
+				nIndex = m_SearchPaths.AddToTail();	
+			}
+			else
+			{
+				nIndex = m_SearchPaths.AddToHead();	
+			}
+
+			CSearchPath *sp = &m_SearchPaths[ nIndex ];
+
+			sp->SetPackFile( pf );
+			sp->m_storeId = g_iNextSearchPathID++;
+			sp->SetPath( g_PathIDTable.AddString( newPath ) );
+			sp->m_pPathIDInfo = FindOrAddPathIDInfo( g_PathIDTable.AddString( pPathID ), -1 );
+
+			pf->SetPath( sp->GetPath() );
+			pf->m_lPackFileTime = GetFileTime( newPath );
+
+			m_ZipFiles.AddToTail( pf );
+		}
+		else
+		{
+			delete pf;
+		}
+	}
+	else
 	{
 		FILE *fp = Trace_FOpen( fullpath, "rb", 0, NULL );
 		if ( !fp )

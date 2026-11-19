@@ -1,13 +1,11 @@
 diff --git a/game/shared/bms/bms_basedetenator.h b/game/shared/bms/bms_basedetenator.h
-index aac06343..40d1a80d 100644
+index b086cbd5..40d1a80d 100644
 --- a/game/shared/bms/bms_basedetenator.h
 +++ b/game/shared/bms/bms_basedetenator.h
-@@ -133,6 +133,9 @@ public:
- 	CBaseCombatCharacter *GetThrower( void ) const;
- 	void			SetThrower( CBaseCombatCharacter *pThrower );
+@@ -135,6 +135,7 @@ public:
  	void			SetDetonateTimer( float flTime );
-+	float			GetDamageRadius( void ) const { return m_flDamageRadius; }
-+	void			SetDamageRadius( float flRadius ) { m_flDamageRadius = flRadius; }
+ 	float			GetDamageRadius( void ) const { return m_flDamageRadius; }
+ 	void			SetDamageRadius( float flRadius ) { m_flDamageRadius = flRadius; }
 +	BMDetenatorID	GetDetenatorID( void ) const { return (BMDetenatorID)m_nDetenatorID; }
  	void			SetTargetPos( const Vector &vecTarget );
  	Vector			GetTargetPos( void );
