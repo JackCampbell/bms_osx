@@ -17,7 +17,18 @@ class CBaseCombatCharacter;
 class CParticleSystem;
 class CNPC_Nihilanth;
 
-struct BlastRainAttackConfiguration;
+struct BlastRainAttackConfiguration
+{
+	Vector	m_vecOrigin;
+	float	m_flDelayMin;
+	float	m_flDelayMax;
+	float	m_flChargeTimeMin;
+	float	m_flChargeTimeMax;
+	float	m_flDamage;
+	float	m_flDamageRadius;
+	float	m_flAttackRadius;
+	float	m_flSpacing;
+};
 
 //-----------------------------------------------------------------------------
 // One blast: waits, shows a warning effect, then explodes
@@ -39,6 +50,7 @@ public:
 		STATE_COUNT
 	};
 
+	CBlastRainSingleAttackController() { m_StateCurrent = STATE_INIT; }
 	virtual ~CBlastRainSingleAttackController() {}
 
 	void ConfigureSingleAttackController( CBaseCombatCharacter *pParent, const Vector &vecOrigin, float flDelay, float flChargeTime, float flDamage, float flRadius, bool bPhase3 );
@@ -80,7 +92,7 @@ public:
 	virtual void OnRestore();
 
 	void EnsureEverythingReady();
-	void LaunchBlastRainOnPoints( const CUtlVector<Vector> &points, const BlastRainAttackConfiguration &config, int nCount, Vector vecCenter, CNPC_Nihilanth *pNihilanth, bool bPhase3 );
+	void LaunchBlastRainOnPoints( const CUtlVector<Vector> &points, const BlastRainAttackConfiguration &config, int nMode, Vector vecCenter, CNPC_Nihilanth *pNihilanth, bool bKeepAllPoints );
 	void LaunchBlastRain( const BlastRainAttackConfiguration &config, CNPC_Nihilanth *pNihilanth );
 
 private:
