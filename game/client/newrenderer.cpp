@@ -375,10 +375,7 @@ CNewRenderer::CNewRenderer() : CAutoGameSystem( NULL ),
 	memset( &m_GBufferState, 0, sizeof( m_GBufferState ) );
 	for ( int i = 0; i < 3; i++ )
 	{
-		m_Unknownd8264[i].m_nData[0] = 0;
-		m_Unknownd8264[i].m_nData[1] = 0;
-		m_Unknownd8264[i].m_nData[2] = 0;
-		m_Unknownd8264[i].m_nData[3] = 0;
+		m_ShadowSlotRects[i][0].Init( 0.0f, 0.0f, 0.0f, 0.0f );
 	}
 	m_pLightMesh0 = NULL;
 	m_pLightMesh1 = NULL;
@@ -969,6 +966,112 @@ void CNewRenderer::ShutdownLightMeshes()
 		m_pLightPresets = NULL;
 	}
 	m_bLightMeshesReady = false;
+}
+
+void CNewRenderer::LevelShutdownPostEntity()
+{
+	DevMsg( "CNewRenderer::LevelShutdownPostEntity\n" );
+	ShutdownCustomRenderTargets();
+	ShutdownShadowRenderTargets();
+
+	CMatRenderContextPtr pRenderContext( materials );
+	if ( pRenderContext )
+		ShutdownLightMeshes();
+	ResetLightLists();
+	m_bUnknown416 = false;
+}
+
+void CNewRenderer::ComputeShadowSlotRects()
+{
+	for ( int i = 0; i < NEWRENDERER_MAX_SHADOW_SLOTS; i++ )
+	{
+		int x = i % 8;
+		int y = i / 8;
+		m_ShadowSlotRects[0][i].Init( x * 0.125f, y * 0.125f, ( x + 1 ) * 0.125f, ( y + 1 ) * 0.125f );
+	}
+	for ( int i = 0; i < NEWRENDERER_MAX_SHADOW_SLOTS; i++ )
+	{
+		int x = i % 8;
+		int y = i / 8;
+		m_ShadowSlotRects[1][i].Init( x * 0.0625f + 0.5f, y * 0.0625f + 0.5f, ( x + 1 ) * 0.0625f + 0.5f, ( y + 1 ) * 0.0625f + 0.5f );
+	}
+	for ( int i = 0; i < NEWRENDERER_MAX_SHADOW_SLOTS; i++ )
+	{
+		int x = i % 8;
+		int y = i / 8;
+		m_ShadowSlotRects[2][i].Init( x * 0.03125f + 0.75f, y * 0.03125f + 0.75f, ( x + 1 ) * 0.03125f + 0.75f, ( y + 1 ) * 0.03125f + 0.75f );
+	}
+}
+
+void CNewRenderer::SetupShadowAtlas()
+{
+	m_nNerf4Ways = 0;
+	m_nGbufferOnSecondaryCams = 0;
+	m_nGbufferOnRefractions = 0;
+	m_nGbufferOnReflections = 0;
+	m_bUnknown01c[0] = false;
+	m_bUnknown01c[1] = false;
+	m_bUnknown01c[2] = false;
+	m_bUnknown01c[3] = false;
+
+	if ( m_bShadowsEnabled )
+	{
+		float flScale = powf( 0.5f, (float)nr_shadow_res.GetInt() );
+		int nAtlasSize;
+		float flLow, flMedium, flHigh;
+		if ( nr_shadow_res_dkvk.GetBool() )
+		{
+			flHigh = 2048.0f;
+			nAtlasSize = 16384;
+			flMedium = 1024.0f;
+			flLow = 512.0f;
+		}
+		else
+		{
+			flLow = flScale * 256.0f;
+			nAtlasSize = (int)( flScale * 8192.0f );
+			flMedium = flScale * 512.0f;
+			flHigh = flScale * 1024.0f;
+		}
+		m_nShadowAtlasWidth = nAtlasSize;
+		m_nShadowAtlasHeight = nAtlasSize;
+		m_flShadowSlotUV[0] = 0.03125f;
+		m_flShadowSlotUV[1] = 0.0625f;
+		m_flShadowSlotUV[2] = 0.125f;
+		m_flShadowSlotSize[0] = flLow;
+		m_flShadowSlotSize[1] = flMedium;
+		m_flShadowSlotSize[2] = flHigh;
+		m_flShadowRadiusLow = nr_shadow_rad_Low.GetFloat() / m_nShadowAtlasWidth;
+		m_flShadowRadiusMedium = nr_shadow_rad_Med.GetFloat() / m_nShadowAtlasWidth;
+		m_flShadowRadiusHigh = nr_shadow_rad_High.GetFloat() / m_nShadowAtlasWidth;
+		float flHalfTexelLow = 0.5f / m_flShadowSlotSize[0];
+		float flHalfTexelMedium = 0.5f / m_flShadowSlotSize[1];
+		float flHalfTexelHigh = 0.5f / m_flShadowSlotSize[2];
+		m_vecShadowTexelOffset[0].Init( flHalfTexelLow, flHalfTexelLow, -flHalfTexelLow, -flHalfTexelLow );
+		m_vecShadowTexelOffset[1].Init( flHalfTexelMedium, flHalfTexelMedium, -flHalfTexelMedium, -flHalfTexelMedium );
+		m_vecShadowTexelOffset[2].Init( flHalfTexelHigh, flHalfTexelHigh, -flHalfTexelHigh, -flHalfTexelHigh );
+
+		for ( int i = 0; i < NEWRENDERER_MAX_SHADOW_SLOTS; i++ )
+			m_FreeShadowSlotsHigh.AddToTail( i );
+		for ( int i = 0; i < NEWRENDERER_MAX_SHADOW_SLOTS; i++ )
+			m_FreeShadowSlotsMedium.AddToTail( i );
+		for ( int i = 0; i < NEWRENDERER_MAX_SHADOW_SLOTS - 1; i++ )
+			m_FreeShadowSlotsLow.AddToTail( i );
+
+		ComputeShadowSlotRects();
+	}
+
+	for ( int i = 0; i < NEWRENDERER_MAX_CODE_LIGHTS; i++ )
+	{
+		m_CodePointLights[i].m_nPoolIndex = i;
+		m_FreeCodePointLights.AddToTail( i );
+	}
+	for ( int i = 0; i < NEWRENDERER_MAX_CODE_LIGHTS; i++ )
+	{
+		m_CodeSpotLights[i].m_nPoolIndex = i;
+		m_FreeCodeSpotLights.AddToTail( i );
+	}
+	m_bUnknown40a = true;
 }
 
 void CNewRenderer::SortShadowUpdateQueue()
