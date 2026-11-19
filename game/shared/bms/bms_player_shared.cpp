@@ -760,7 +760,7 @@ void CBlackMesaPlayer::UpdateFlashlightImpulse( void )
 	if ( FlashlightIsOn() )
 		FlashlightTurnOff( true );
 	else
-		FlashlightTurnOn();
+		FlashlightTurnOn( true );
 }
 
 bool CBlackMesaPlayer::GetTeamColor( Color &color )
@@ -1275,7 +1275,7 @@ Activity C_BlackMesaPlayer::TranslateActivity( Activity baseAct, bool *pRequired
 	return baseAct;
 }
 
-bool C_BlackMesaPlayer::FlashlightIsOn( void )
+int C_BlackMesaPlayer::FlashlightIsOn( void )
 {
 	return IsEffectActive( EF_DIMLIGHT );
 }
