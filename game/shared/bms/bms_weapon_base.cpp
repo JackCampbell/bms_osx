@@ -15,6 +15,7 @@
 
 #ifdef CLIENT_DLL
 #include "c_bms_player.h"
+#include "bms_viewmodel.h"
 #else
 #include "bms_player.h"
 #include "bms_viewmodel.h"
@@ -135,9 +136,11 @@ void CBlackMesaBaseWeapon::WeaponIdle( void )
 	SendWeaponAnim( GetIdleActivity() );
 }
 
+#ifndef CLIENT_DLL
 void CBlackMesaBaseWeapon::SecondaryAttackNPC( void )
 {
 }
+#endif
 
 bool CBlackMesaBaseWeapon::IsPredicted( void ) const
 {
@@ -198,6 +201,7 @@ void CBlackMesaBaseWeapon::Operator_ForceNPCFire( CBaseCombatCharacter *pOperato
 }
 #endif
 
+#ifndef CLIENT_DLL
 void CBlackMesaBaseWeapon::PrimaryAttackNPC( void )
 {
 #ifndef CLIENT_DLL
@@ -222,6 +226,7 @@ void CBlackMesaBaseWeapon::PrimaryAttackNPC( void )
 	m_iClip1.GetForModify() = iClip;
 #endif
 }
+#endif
 
 const Vector &CBlackMesaBaseWeapon::GetBulletSpread( WeaponAttackMode_t mode ) const
 {
@@ -266,6 +271,7 @@ void CBlackMesaBaseWeapon::OnSprintLeaved( void )
 	SendWeaponAnim( ACT_VM_SPRINT_LEAVE );
 }
 
+#ifndef CLIENT_DLL
 bool CBlackMesaBaseWeapon::CanPlayPickupAnimation( void ) const
 {
 	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
@@ -288,6 +294,7 @@ bool CBlackMesaBaseWeapon::CanPlayPickupAnimation( void ) const
 
 	return !V_strnicmp( STRING( gpGlobals->mapname ), "bm_c2a5e", 8 );
 }
+#endif
 
 bool CBlackMesaBaseWeapon::Ready( void )
 {
@@ -350,7 +357,14 @@ CBlackMesaBaseWeapon::CBlackMesaBaseWeapon()
 	m_bHoldingAttack2Button = false;
 	m_bIsLowered = false;
 	m_iMuzzleAttachment = -1;
+#ifndef CLIENT_DLL
 	m_bFirstDeploy = true;
+#endif
+#ifdef CLIENT_DLL
+	m_MuzzleLightColor.SetRawColor( 0 );
+	m_flMuzzleLightRadius = 0.0f;
+	m_flMuzzleLightDecay = 0.0f;
+#endif
 }
 
 bool CBlackMesaBaseWeapon::IsActivityAvailable( Activity activity )
@@ -764,6 +778,7 @@ float CBlackMesaBaseWeapon::GetMeleeForce( WeaponAttackMode_t mode ) const
 	return 0.0f;
 }
 
+#ifndef CLIENT_DLL
 float CBlackMesaBaseWeapon::GetShotSoundRadius( void )
 {
 	return 200.0f;
@@ -773,6 +788,7 @@ float CBlackMesaBaseWeapon::GetImpactSoundRadius( void )
 {
 	return 64.0f;
 }
+#endif
 
 WeaponAttackMode_t CBlackMesaBaseWeapon::GetCurrentAttackMode( void ) const
 {
@@ -783,3 +799,58 @@ int CBlackMesaBaseWeapon::GetSubType( void )
 {
 	return 0;
 }
+
+#ifdef CLIENT_DLL
+void C_BlackMesaBaseWeapon::DoViewModelMuzzleEffects( C_BlackMesaViewModel *pViewModel )
+{
+	int iAttachment = pViewModel->GetMuzzleAttachment();
+	if ( iAttachment >= 0 )
+	{
+		const char *pszEffect = GetBlackMesaWpnData().m_szMuzzleFlashFirstPerson;
+		if ( pszEffect && pszEffect[0] )
+		{
+			DispatchParticleEffect( pszEffect, PATTACH_POINT_FOLLOW, pViewModel, iAttachment, false );
+		}
+	}
+
+	if ( GetBlackMesaWpnData().m_bEjectBrassOnMuzzleflash )
+	{
+		if ( GetBlackMesaWpnData().m_szBrassEjectionModel[0] && pViewModel->GetEjectBrassAttachment() >= 0 )
+		{
+			Vector vecOrigin;
+			QAngle angAngles;
+			if ( pViewModel->GetAttachment( pViewModel->GetEjectBrassAttachment(), vecOrigin, angAngles ) )
+			{
+				EjectShell( vecOrigin, angAngles, true );
+			}
+		}
+	}
+}
+
+void C_BlackMesaBaseWeapon::DoWorldModelMuzzleEffects( void )
+{
+	if ( m_iMuzzleAttachment >= 0 )
+	{
+		const char *pszEffect = GetBlackMesaWpnData().m_szMuzzleFlashThirdPerson;
+		if ( pszEffect && pszEffect[0] )
+		{
+			DispatchParticleEffect( pszEffect, PATTACH_POINT_FOLLOW, this, m_iMuzzleAttachment, false );
+		}
+	}
+}
+
+void C_BlackMesaBaseWeapon::CreateMuzzleFlashLight( C_BaseAnimating *pEntity, int iAttachment )
+{
+	// TODO: retail 523 bytes
+}
+
+void C_BlackMesaBaseWeapon::EjectShell( const Vector &vecOrigin, const QAngle &angAngles, bool bViewModel )
+{
+	// TODO: retail 961 bytes
+}
+
+void C_BlackMesaBaseWeapon::EjectBrass( const Vector &vecOrigin, const QAngle &angAngles, int iType )
+{
+	// TODO: retail 1154 bytes
+}
+#endif

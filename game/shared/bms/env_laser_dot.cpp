@@ -10,6 +10,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+#ifndef CLIENT_DLL
 BEGIN_DATADESC( CEnvLaserDot )
 	DEFINE_FIELD( m_vecNormal, FIELD_VECTOR ),
 	DEFINE_FIELD( m_hTargetEnt, FIELD_EHANDLE ),
@@ -67,3 +68,4 @@ CEnvLaserDot::CEnvLaserDot()
 {
 	m_vecNormal.Init();
 }
+#endif // !CLIENT_DLL
