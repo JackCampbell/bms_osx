@@ -1154,6 +1154,21 @@ syntax-only compile against this header (the last two only stop on an
 unrelated missing `SetHWMorphVertexShaderState` define); the client patch
 isn't compile-tested.
 
+Audit (session 7, coordinator note: the script keys on receiver names, and
+bms-ccl-world-b had to rename `c_env_cascade_light.cpp` by hand, a file the
+generator never selected). Every `bms-*` branch grepped for the old names
+under any receiver (`(\.|->)m_nLight*|m_flLight*|m_vecData2|m_nData1-6|
+m_flData2-6|m_bData0|m_nSampleCount|m_bWorldSpace|m_bCascadedShadowMapping`):
+in bms-render-gb (9038dd47, patch merged) none are left; in bms-render-r2
+(67afbdd9) every hit is in the patch's 12 files under `state`,
+`cascadeState` or `lightState`, and the patched files keep none. Other hits
+are unrelated structs (Nihilanth `shieldState`, engine/tier0/input code),
+the CSM `m_flData0/1` and god-ray `m_flData1` that keep their names, and
+older copies of world-b's `newrenderer.cpp`/`newpostprocess.cpp` in branches
+that merge world-b. The render-r2 patch was regenerated against 67afbdd9
+(same 22 lines, no offsets); the generator now also reports old names under
+any receiver.
+
 `GPU_GBCsmData_t`: nothing in our tree reads or writes a member, so nothing
 to name it from.
 
@@ -1199,6 +1214,81 @@ the caller's TU (still 3 of 22 functions short), not the compare: CS:GO's
 `Set()` is ours apart from `NetworkParanoidUnequal`, which is plain `!=`
 for non-float types. Nothing to change in `networkvar.h`.
 
+### 71. `SetClearColorToFogColor`: client-side fix, no header change
+
+bms-client-r2 2cb3a477: after the IVRenderView render-context merge
+(ffb64786), viewrender.o calls `CMatRenderContextPtr( IMaterialSystem * )`
+out of line in `SetClearColorToFogColor` (ours 327 B, retail 0x6ff170 356 B,
+inlined). Tree `c` detached to bms-client-r2 0036ef1e, viewrender.cpp with
+r12's compile line (i386 image): `-fdump-ipa-inline-details` rejects that
+edge (badness -8016) with "inline-unit-growth limit reached", so the unit's
+budget is spent before it.
+
+Header forms don't fit retail. `CMatRenderContextPtr` and `CRefPtr` are
+CS:GO's text already (Kisak-Strike 9cec48a `imaterialsystem.h` identical).
+Per function, retail inlines the constructor in 16 viewrender functions and
+calls it out of line (0x2b20b0) in 13 others (`DrawClippedDepthBox`,
+`DrawOpaqueRenderable`, `PerformScreenOverlay` x3, `DrawViewModels`,
+`DrawOneMonitor`, ...), several of which are exact in ours. `FORCEINLINE`
+would inline all of them, so it can't reproduce retail
+(`headers/ctorsites.py` lists both sides).
+
+The budget goes to constructions retail doesn't have: retail's
+`CRendering3dView::DrawWorld` (0x704650) passes its incoming stack argument
+straight to `DrawWorldLists( pRenderContext, ... )`, and
+`DrawTranslucentWorldInLeaves` / `DrawTranslucentWorldAndDetailPropsInLeaves`
+construct no context either. That's CS:GO's
+`DrawWorld( IMatRenderContext *pRenderContext, float )` and the two
+`...InLeaves( IMatRenderContext *pRenderContext, ... )`, with CS:GO's
+function-scope context in `DrawTranslucentRenderables` (retail: three
+constructor calls there, ours two). `requests/headers-viewrender-context-params-client.patch`
+(bms-client-r2; viewrender.h/.cpp only, no other TU calls them; checked
+against 5dbaf649):
+
+| viewrender.o (bms-client-r2 0036ef1e) | exact / named | found |
+|---|---|---|
+| as is | 211 / 277 | 211 / 363 |
+| with the patch, map names updated to the new signatures | 214 / 277 | 214 / 362 |
+
+Gains `SetClearColorToFogColor`, `CViewRender::SetupVis`,
+`DrawTranslucentWorldInLeaves`; no losses;
+`DrawTranslucentWorldAndDetailPropsInLeaves` becomes a near miss. The client
+name map carries the three old mangled names (`...DrawWorldEf` etc.), which
+are our own; the symbols rerun should take the `IMatRenderContext` forms.
+
+### 72. `CParticleAttributeAddressTable` (CS:GO struct form)
+
+bms-tier-r3 `tier-particles-attribute-table-struct.patch` (blob e06463ef,
+REQUESTS.md part 8, 9121cf1b), landed early at the coordinator's request.
+Retail server_srv has `CParticleAttributeAddressTable::CopyParticleAttributes
+( int, int ) const` (0xbf2260, called by `MoveParticle` on the three
+tables), so (55)'s six flat arrays become CS:GO's struct with its
+`FORCEINLINE` accessors; the collection accessors take CS:GO's text, plus
+`GetAttributeMemory` / `GetPrevAttributeMemory` and the
+`CopyParticleAttributesToPreviousAttributes` declaration. Same layout (each
+struct is the old pointer and stride arrays in order). Applied as is apart
+from one trailing space.
+
+Only `particles/` uses these members or accessors (no game code on
+bms-client-r2, bms-server-r2 or the ccl branches), so it must merge with
+bms-tier-r3 1d6ca55b's `particles.cpp`; this branch's old `particles.cpp`
+no longer compiles against it. Requester's numbers: server_srv particles.o
+240 / 243 named exact, client.so particle TUs 1077 / 1082 high-confidence
+names (client particle library unmatched bytes 87 KB -> 3.7 KB).
+
+### 73. `SAVEGAME_VERSION` 0x766
+
+bms-gameui-basemod `gbm-savegame-version.patch` (blob aacb2396). Retail
+compares or stores 0x766 at every use: GameUI.so's two
+`SaveReadNameAndComment` readers (0x1f1940, 0x207c78), and engine.so
+`CSaveRestore::SaveGameSlot` (0x40c77e, the tag write),
+`CSaveRestore::SaveReadHeader` (0x40ebbd compare, 0x40ebce the warning's
+"expecting %i" argument) and a third reader at 0x311660. engine_srv has no
+save code and no 0x766. Engine host_saverestore.o (tree `m`, engine-r3
+0f008080): 165 / 177 named exact either way (`SaveReadHeader` 997 -> 1005 B,
+retail 1104, and `SaveGameSlot` still differ elsewhere); the immediates now
+match retail.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
@@ -1207,7 +1297,9 @@ for non-float types. Nothing to change in `networkvar.h`.
   (client.so, `CBlackMesaPrediction`) ends `IPrediction` at slot 14
   (`SetLocalViewAngles`), as ours does. After `InPrediction` (15) retail has
   three getters (16 `bool` at +0x18 = `IsFirstTimePredicted`, 17 `int` at
-  +0x2c = `GetIncomingPacketNumber`, 18 `int` at +0x10, new), 19 CS:GO's
+  +0x2c = CS:GO's `GetLastAcknowledgedCommandNumber`
+  (`m_nLastCommandAcknowledged`), 18 `int` at +0x10 =
+  `GetIncomingPacketNumber`; bms-client-r2 session 6 correction), 19 CS:GO's
   `CheckMovingGround( C_BasePlayer *, double frametime )` (0x6b57e0; tests
   `FL_ONGROUND` and `FL_BASEVELOCITY`), then `RunCommand`, `SetupMove`,
   `FinishMove`, `SetIdealPitch`, a virtual `CheckError( int )` (24) and

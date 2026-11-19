@@ -1026,6 +1026,37 @@ struct CParticleSIMDTransformation
 
 #define NUM_COLLISION_CACHE_MODES 4
 
+struct CParticleAttributeAddressTable
+{
+	float *m_pAttributes[MAX_PARTICLE_ATTRIBUTES];
+	size_t m_nFloatStrides[MAX_PARTICLE_ATTRIBUTES];
+
+	FORCEINLINE size_t Stride( int nAttr ) const
+	{
+		return m_nFloatStrides[nAttr];
+	}
+
+	FORCEINLINE float *Address( int nAttr ) const
+	{
+		return m_pAttributes[nAttr];
+	}
+
+	FORCEINLINE uint8 *ByteAddress( int nAttr ) const
+	{
+		return ( uint8 * ) m_pAttributes[nAttr];
+	}
+
+	FORCEINLINE float *FloatAttributePtr( int nAttribute, int nParticleNumber ) const
+	{
+		int block_ofs = nParticleNumber / 4;
+		return m_pAttributes[ nAttribute ] +
+			m_nFloatStrides[ nAttribute ] * block_ofs +
+			( nParticleNumber & 3 );
+	}
+
+	void CopyParticleAttributes( int nSrcIndex, int nDestIndex ) const;
+};
+
 //-----------------------------------------------------------------------------
 //
 // CParticleCollection
@@ -1201,6 +1232,16 @@ public:
 	// Used by particle system definitions to manage particle collection lists
 	void UnlinkFromDefList( );
 
+	FORCEINLINE uint8 const *GetPrevAttributeMemory( void ) const
+	{
+		return m_pPreviousAttributeMemory;
+	}
+
+	FORCEINLINE uint8 const *GetAttributeMemory( void ) const
+	{
+		return m_pParticleMemory;
+	}
+
 	CParticleCollection *GetNextCollectionUsingSameDef() { return m_pNextDef; }
 
 	CUtlReference< CSheet > m_Sheet;
@@ -1273,6 +1314,8 @@ private:
 
 	void LinkIntoDefList( );
 
+	void CopyParticleAttributesToPreviousAttributes( void ) const;
+
 public:
 	fltx4 m_fl4CurTime;										// accumulated time
 
@@ -1342,13 +1385,9 @@ private:
 	int m_nPerParticleUpdatedAttributeMask;
 	int m_nPerParticleReadInitialAttributeMask;				// What fields do operators want to see initial attribute values for?
 
-	// three attribute address tables (current, initial, previous frame), each pointers then strides
-	float *m_pParticleAttributes[MAX_PARTICLE_ATTRIBUTES];
-	size_t m_nParticleFloatStrides[MAX_PARTICLE_ATTRIBUTES];
-	float *m_pParticleInitialAttributes[MAX_PARTICLE_ATTRIBUTES];
-	size_t m_nParticleInitialFloatStrides[MAX_PARTICLE_ATTRIBUTES];
-	float *m_pPreviousFrameAttributes[MAX_PARTICLE_ATTRIBUTES];
-	size_t m_nPreviousFrameFloatStrides[MAX_PARTICLE_ATTRIBUTES];
+	CParticleAttributeAddressTable m_ParticleAttributes;
+	CParticleAttributeAddressTable m_ParticleInitialAttributes;
+	CParticleAttributeAddressTable m_PreviousFrameAttributes;
 
 	float *m_pConstantAttributes;
 
@@ -1503,8 +1542,8 @@ inline void CParticleCollection::SetNActiveParticles( int nCount )
 inline void CParticleCollection::SwapPosAndPrevPos( void )
 {
 	// strides better be the same!
-	Assert( m_nParticleFloatStrides[PARTICLE_ATTRIBUTE_XYZ] == m_nParticleFloatStrides[ PARTICLE_ATTRIBUTE_PREV_XYZ ] );
-	V_swap( m_pParticleAttributes[ PARTICLE_ATTRIBUTE_XYZ ], m_pParticleAttributes[ PARTICLE_ATTRIBUTE_PREV_XYZ ] );
+	Assert( m_ParticleAttributes.Stride( PARTICLE_ATTRIBUTE_XYZ ) == m_ParticleAttributes.Stride( PARTICLE_ATTRIBUTE_PREV_XYZ  ) );
+	V_swap( m_ParticleAttributes.m_pAttributes[ PARTICLE_ATTRIBUTE_XYZ ], m_ParticleAttributes.m_pAttributes[ PARTICLE_ATTRIBUTE_PREV_XYZ ] );
 }
 
 inline void CParticleCollection::LoanKillListTo( CParticleCollection *pBorrower ) const
@@ -1765,10 +1804,7 @@ inline float CParticleCollection::RandomVectorInUnitSphere( Vector *pVector )
 inline const float *CParticleCollection::GetFloatAttributePtr( int nAttribute, int nParticleNumber ) const
 {
 	Assert( nParticleNumber < m_nAllocatedParticles );
-	int block_ofs = nParticleNumber/4;
-	return m_pParticleAttributes[ nAttribute ] + 
-		m_nParticleFloatStrides[ nAttribute ] * block_ofs +
-		( nParticleNumber & 3 );
+	return m_ParticleAttributes.FloatAttributePtr( nAttribute, nParticleNumber );
 }
 
 inline int *CParticleCollection::GetIntAttributePtrForWrite( int nAttribute, int nParticleNumber )
@@ -1783,38 +1819,38 @@ inline const int *CParticleCollection::GetIntAttributePtr( int nAttribute, int n
 
 inline const fltx4 *CParticleCollection::GetM128AttributePtr( int nAttribute, size_t *pStrideOut ) const
 {
-	*(pStrideOut) = m_nParticleFloatStrides[ nAttribute ]/4;
-	return reinterpret_cast<fltx4 *>( m_pParticleAttributes[ nAttribute ] );
+	*(pStrideOut) = m_ParticleAttributes.Stride( nAttribute ) / 4;
+	return reinterpret_cast<fltx4 *>( m_ParticleAttributes.Address( nAttribute ) );
 }
 
 inline const FourInts *CParticleCollection::Get4IAttributePtr( int nAttribute, size_t *pStrideOut ) const
 {
-	*(pStrideOut) = m_nParticleFloatStrides[ nAttribute ]/4;
-	return reinterpret_cast<FourInts *>( m_pParticleAttributes[ nAttribute ] );
+	*(pStrideOut) = m_ParticleAttributes.Stride( nAttribute ) / 4;
+	return reinterpret_cast<FourInts *>( m_ParticleAttributes.Address( nAttribute ) );
 }
 
 inline const int32 *CParticleCollection::GetIntAttributePtr( int nAttribute, size_t *pStrideOut ) const
 {
-	*(pStrideOut) = m_nParticleFloatStrides[ nAttribute ];
-	return reinterpret_cast<int32 *>( m_pParticleAttributes[ nAttribute ] );
+	*(pStrideOut) = m_ParticleAttributes.Stride( nAttribute );
+	return reinterpret_cast<int32 *>( m_ParticleAttributes.Address( nAttribute ) );
 }
 
 inline const FourVectors *CParticleCollection::Get4VAttributePtr( int nAttribute, size_t *pStrideOut ) const
 {
-	*(pStrideOut) = m_nParticleFloatStrides[ nAttribute ]/12;
-	return reinterpret_cast<const FourVectors *>( m_pParticleAttributes[ nAttribute ] );
+	*(pStrideOut) = m_ParticleAttributes.Stride( nAttribute ) / 12;
+	return reinterpret_cast<const FourVectors *>( m_ParticleAttributes.Address( nAttribute ) );
 }
 
 inline FourVectors *CParticleCollection::Get4VAttributePtrForWrite( int nAttribute, size_t *pStrideOut ) 
 {
-	*(pStrideOut) = m_nParticleFloatStrides[ nAttribute ]/12;
-	return reinterpret_cast<FourVectors *>( m_pParticleAttributes[ nAttribute ] );
+	*( pStrideOut ) = m_ParticleAttributes.Stride( nAttribute ) / 12;
+	return reinterpret_cast<FourVectors *>( m_ParticleAttributes.Address( nAttribute ) );
 }
 
 inline const FourVectors *CParticleCollection::GetInitial4VAttributePtr( int nAttribute, size_t *pStrideOut ) const
 {
-	*(pStrideOut) = m_nParticleInitialFloatStrides[ nAttribute ]/12;
-	return reinterpret_cast<FourVectors *>( m_pParticleInitialAttributes[ nAttribute ] );
+	*(pStrideOut) = m_ParticleInitialAttributes.Stride( nAttribute )/12;
+	return reinterpret_cast<FourVectors *>( m_ParticleInitialAttributes.Address( nAttribute ) );
 }
 
 inline float *CParticleCollection::GetFloatAttributePtrForWrite( int nAttribute, int nParticleNumber )
@@ -1824,13 +1860,10 @@ inline float *CParticleCollection::GetFloatAttributePtrForWrite( int nAttribute,
 	Assert( !m_bIsRunningInitializers || ( m_nPerParticleInitializedAttributeMask & (1 << nAttribute) ) );
 	Assert( !m_bIsRunningOperators || ( m_nPerParticleUpdatedAttributeMask & (1 << nAttribute) ) );
 
-	Assert( m_nParticleFloatStrides[nAttribute] != 0 );
+	Assert( m_ParticleAttributes.Stride( nAttribute ) != 0 );
 
 	Assert( nParticleNumber < m_nAllocatedParticles );
-	int block_ofs = nParticleNumber/4;
-	return m_pParticleAttributes[ nAttribute ] + 
-		m_nParticleFloatStrides[ nAttribute ] * block_ofs +
-		( nParticleNumber & 3 );
+	return m_ParticleAttributes.FloatAttributePtr( nAttribute, nParticleNumber );
 }
 
 inline fltx4 *CParticleCollection::GetM128AttributePtrForWrite( int nAttribute, size_t *pStrideOut )
@@ -1841,49 +1874,47 @@ inline fltx4 *CParticleCollection::GetM128AttributePtrForWrite( int nAttribute, 
 	{
 		Assert( !m_bIsRunningInitializers || ( m_nPerParticleInitializedAttributeMask & (1 << nAttribute) ) );
 		Assert( !m_bIsRunningOperators || ( m_nPerParticleUpdatedAttributeMask & (1 << nAttribute) ) );
-		Assert( m_nParticleFloatStrides[nAttribute] != 0 );
+		Assert( m_ParticleAttributes.Stride( nAttribute ) != 0 );
 	}
 
-	*(pStrideOut) = m_nParticleFloatStrides[ nAttribute ]/4;
-	return reinterpret_cast<fltx4 *>( m_pParticleAttributes[ nAttribute ] );
+	*( pStrideOut ) = m_ParticleAttributes.Stride( nAttribute ) / 4;
+	return reinterpret_cast<fltx4 *>( m_ParticleAttributes.Address( nAttribute ) );
 }
 
 inline const float *CParticleCollection::GetInitialFloatAttributePtr( int nAttribute, int nParticleNumber ) const
 {
 	Assert( nParticleNumber < m_nAllocatedParticles );
-	int block_ofs = nParticleNumber / 4;
-	return m_pParticleInitialAttributes[ nAttribute ] + m_nParticleInitialFloatStrides[ nAttribute ] * block_ofs + ( nParticleNumber & 3 );
+	return m_ParticleInitialAttributes.FloatAttributePtr( nAttribute, nParticleNumber );
 }
 
 inline const fltx4 *CParticleCollection::GetInitialM128AttributePtr( int nAttribute, size_t *pStrideOut ) const
 {
-	*(pStrideOut) = m_nParticleInitialFloatStrides[ nAttribute ]/4;
-	return reinterpret_cast<fltx4 *>( m_pParticleInitialAttributes[ nAttribute ] );
+	*( pStrideOut ) = m_ParticleInitialAttributes.Stride( nAttribute ) / 4;
+	return reinterpret_cast<fltx4 *>( m_ParticleInitialAttributes.Address( nAttribute ) );
 }
 
 inline float *CParticleCollection::GetInitialFloatAttributePtrForWrite( int nAttribute, int nParticleNumber )
 {
 	Assert( nParticleNumber < m_nAllocatedParticles );
 	Assert( m_nPerParticleReadInitialAttributeMask & ( 1 << nAttribute ) );
-	int block_ofs = nParticleNumber / 4;
-	return m_pParticleInitialAttributes[ nAttribute ] + m_nParticleInitialFloatStrides[ nAttribute ] * block_ofs + ( nParticleNumber & 3 );
+	return m_ParticleInitialAttributes.FloatAttributePtr( nAttribute, nParticleNumber );
 }
 
 inline fltx4 *CParticleCollection::GetInitialM128AttributePtrForWrite( int nAttribute, size_t *pStrideOut )
 {
 	Assert( m_nPerParticleReadInitialAttributeMask & ( 1 << nAttribute ) );
-	*(pStrideOut) = m_nParticleInitialFloatStrides[ nAttribute ] / 4;
-	return reinterpret_cast<fltx4 *>( m_pParticleInitialAttributes[ nAttribute ] );
+	*( pStrideOut ) = m_ParticleInitialAttributes.Stride( nAttribute ) / 4;
+	return reinterpret_cast<fltx4 *>( m_ParticleInitialAttributes.Address( nAttribute ) );
 }
 
 // Used to make sure we're accessing valid memory
 inline bool CParticleCollection::IsValidAttributePtr( int nAttribute, const void *pPtr ) const
 {
-	if ( pPtr < m_pParticleAttributes[nAttribute] )
+	if ( pPtr < m_ParticleAttributes.Address( nAttribute ) )
 		return false;
 
-	size_t nArraySize = m_nParticleFloatStrides[nAttribute] * m_nAllocatedParticles / 4;
-	void *pMaxPtr = m_pParticleAttributes[nAttribute] + nArraySize;
+	size_t nArraySize = m_ParticleAttributes.Stride( nAttribute ) * m_nAllocatedParticles / 4;
+	void *pMaxPtr = m_ParticleAttributes.Address( nAttribute ) + nArraySize;
 	return ( pPtr <= pMaxPtr );
 }
 
