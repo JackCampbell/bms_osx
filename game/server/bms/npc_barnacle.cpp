@@ -1485,6 +1485,9 @@ You can use this stanza to try to counterplace the constraint on the player's he
 		pRagdoll->list[i].pObject->AddVelocity( &vecVelocity, NULL );
 	}
 
+	m_hRagdoll->SetOverlaySequence( ACT_GESTURE_BARNACLE_STRANGLE );
+	m_hRagdoll->SetBlendWeight( 1.0f );
+
 	// Now hide the actual enemy
 	pTouchEnt->AddEffects( EF_NODRAW );
 
@@ -1542,16 +1545,16 @@ void CNPC_Barnacle::BitePrey( void )
 	m_flVictimHeight = GetEnemy()->WorldAlignSize().z;
 
 	// Kill the victim instantly
-	int iDamageType = DMG_SLASH | DMG_ALWAYSGIB;
-	int nDamage; 
+	int iDamageType = DMG_SLASH;
+	float flDamage; 
 	if ( !pVictim->IsPlayer() )
 	{
 		iDamageType |= DMG_ALWAYSGIB;
-		nDamage = pVictim->m_iHealth; 
+		flDamage = pVictim->m_iHealth; 
 	}
 	else
 	{
-		nDamage = BARNACLE_BITE_DAMAGE_TO_PLAYER; 
+		flDamage = BARNACLE_BITE_DAMAGE_TO_PLAYER; 
 	}
 
 	if ( m_hRagdoll )
@@ -1561,10 +1564,10 @@ void CNPC_Barnacle::BitePrey( void )
 		m_hRagdoll->SetDamageEntity( NULL );
 	}
 
-	
-	// DMG_CRUSH because we don't wan't to impart physics forces
+	pVictim->m_bForceServerRagdoll = false;
 
-	pVictim->TakeDamage( CTakeDamageInfo( this, this, nDamage, iDamageType | DMG_CRUSH ) );
+	// DMG_CRUSH because we don't wan't to impart physics forces
+	pVictim->TakeDamage( CTakeDamageInfo( this, this, flDamage, iDamageType | DMG_CRUSH | DMG_REMOVENORAGDOLL ) );
 
 	m_cGibs = 3;
 
@@ -1597,6 +1600,49 @@ void CNPC_Barnacle::BitePrey( void )
 	m_hTongueTip->SetAbsVelocity( Vector(0,0,32) );
 
 	SetAltitude( (GetAbsOrigin().z - m_hTongueTip->GetAbsOrigin().z) );
+
+	// Because the victim is dead, remember the blood color
+	m_flNextBloodTime = 0.0f;
+	
+	// NOTE: This was too confusing to people with the more recognizable blood -- jdw
+	m_nBloodColor = pVictim->BloodColor(); 
+	CollisionProp()->NormalizedToWorldSpace( Vector( 0.5f, 0.5f, 0.0f ), &m_vecBloodPos );
+
+	// m_hRagdoll->SetOverlaySequence( ACT_DIE_BARNACLE_SWALLOW );
+	m_hRagdoll->SetBlendWeight( 0.0f );
+
+	if ( m_nBloodColor == BLOOD_COLOR_RED )
+	{
+		DispatchParticleEffect( "barnacle_bite_red", PATTACH_POINT_FOLLOW, this, "innards" );
+	}
+	else if ( m_nBloodColor == BLOOD_COLOR_YELLOW || m_nBloodColor == BLOOD_COLOR_GREEN )
+	{
+		DispatchParticleEffect( "barnacle_bite_yellow", PATTACH_POINT_FOLLOW, this, "innards" );
+	}
+	else
+	{
+		SprayBlood();
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+inline void CNPC_Barnacle::SprayBlood()
+{
+	if ( gpGlobals->curtime < m_flNextBloodTime )
+		return;
+
+	m_flNextBloodTime = gpGlobals->curtime + 0.2f;
+
+	Vector bloodDir = RandomVector( -1.0f, 1.0f );
+	bloodDir.z = -fabs( bloodDir.z );
+
+	Vector jitterPos = RandomVector( -8, 8 );
+	jitterPos.z = 0.0f;
+
+	UTIL_BloodSpray( m_vecBloodPos + jitterPos, Vector( 0,0,-1),
+		m_nBloodColor, RandomInt( 4, 8 ), RandomInt(0,2) == 0 ? FX_BLOODSPRAY_ALL : FX_BLOODSPRAY_CLOUD );
 }
 
 //-----------------------------------------------------------------------------
@@ -1637,6 +1683,8 @@ inline void CNPC_Barnacle::SwallowPrey( void )
 
 		m_flDigestFinish = gpGlobals->curtime + 10.0;
 	}
+
+	SprayBlood();
 }
 
 //-----------------------------------------------------------------------------
@@ -1657,6 +1705,8 @@ inline void CNPC_Barnacle::RemoveRagdoll( bool bDestroyRagdoll )
 		// Only destroy the ragdoll if told to. We might be just dropping
 		// the ragdoll because the target was killed on the way up.
 		m_hRagdoll->SetDamageEntity( NULL );
+		m_hRagdoll->SetThink( NULL );
+		m_hRagdoll->SetBlendWeight( 1.0f );
 		DetachAttachedRagdoll( m_hRagdoll );
 		if ( bDestroyRagdoll )
 		{
@@ -1839,6 +1889,8 @@ void CNPC_Barnacle::Event_Killed( const CTakeDamageInfo &info )
 		m_hRagdoll->RemoveSolidFlags( FSOLID_NOT_SOLID );
 		m_hRagdoll->SetCollisionGroup( COLLISION_GROUP_DEBRIS ); 
 		m_hRagdoll->RecheckCollisionFilter();
+		m_hRagdoll->SetThink( NULL );
+		m_hRagdoll->SetBlendWeight( 1.0f );
 	}
 	else
 	{

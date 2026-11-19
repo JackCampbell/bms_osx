@@ -89,6 +89,7 @@ public:
 
 private:
 	void SetAltitude( float flAltitude );
+	void SprayBlood();
 	void SpawnDeathGibs( void );
 
 	CBaseEntity* TongueTouchEnt ( float *pflLength );
