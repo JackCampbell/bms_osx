@@ -1289,6 +1289,23 @@ save code and no 0x766. Engine host_saverestore.o (tree `m`, engine-r3
 retail 1104, and `SaveGameSlot` still differ elsewhere); the immediates now
 match retail.
 
+### 74. ToGL `D3DFORMAT`: CS:GO's appended formats plus one at 0x27
+
+bms-render-r2 `render-d3dformat-enum.md` (f0cc580e, blob 6636b0e5). Retail
+libtogl's `{ value, name }` decode table (starting just before 0xc903c)
+read here: the original ordinals 0..0x1d are unchanged (`D3DFMT_INDEX32`
+0x1d), then `G16R16F` 0x21, `A2B10G10R10` 0x24, `A2R10G10B10` 0x25,
+`R16F` 0x26, `D32` 0x28; the FOURCC values are unchanged and `UNKNOWN`
+follows `ATI_1N` (0x31495442). That's CS:GO's "new d3d format enums" block
+(Kisak-Strike 9cec48a `public/bitmap/imageformat_declarations.h`,
+`D3DFMT_D24FS8` 0x1e .. `D3DFMT_R16F` 0x26) with one more entry before
+`D3DFMT_D32`; it's named `D3DFMT_UNNAMED_27` until a retail string turns up.
+
+No existing enumerator changes value and no Linux code uses the new names
+yet (shaderapidx9's `D3DFMT_D24FS8` uses are `_X360`-only), so nothing
+recompiles differently; bms-render-r2 measures libtogl `CreateTexture`
+(retail 0x2c430, 815 vs 927 B) when it writes the depth/stencil format lists.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
