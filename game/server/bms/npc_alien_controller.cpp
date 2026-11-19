@@ -12,6 +12,7 @@
 #include "physics_saverestore.h"
 #include "particle_parse.h"
 #include "movevars_shared.h"
+#include "npc_xort.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -31,8 +32,6 @@ ConVar sk_controller_random_object_lift_chance( "sk_controller_random_object_lif
 ConVar sk_controller_take_ownership_over_slaves_chance( "sk_controller_take_ownership_over_slaves_chance", "0.25", 0 );
 ConVar sk_controller_maximum_controlled_slaves_count( "sk_controller_maximum_controlled_slaves_count", "4", 0 );
 ConVar sk_controller_wait_for_movement_timeout( "sk_controller_wait_for_movement_timeout", "5.0", 0 );
-
-class CNPC_Xort;
 
 static int ACT_CONTROLLER_ATTACK_HANDS;
 static int ACT_CONTROLLER_ATTACK_HEAD;
@@ -127,6 +126,8 @@ public:
 	void OnCurrentTaskComplete();
 	void OnCurrentTaskFailed();
 	void TaskComplete();
+	bool CanTakeOwnershipOverSelectedSlave();
+	void TakeOwnershipOverSelectedSlave();
 
 	DEFINE_CUSTOM_AI;
 
@@ -144,7 +145,7 @@ private:
 	bool	m_bShootLeftHand;	// 0xf38
 	char	m_pad_f39[3];
 	float	m_flFlightAltitude;	// 0xf3c
-	EHANDLE	m_hSelectedSlave;	// 0xf40
+	CHandle< CNPC_Xort >	m_hSelectedSlave;	// 0xf40
 	CUtlVector< CHandle< CNPC_Xort > >	m_controlledAlienSlavesList;	// 0xf44
 	// sizeof 3928 (0xf58)
 };
@@ -190,9 +191,16 @@ int CNPC_AlienController::OnTakeDamage( const CTakeDamageInfo &info )
 	return BaseClass::OnTakeDamage( info );
 }
 
-void CNPC_AlienController::Event_Killed( CTakeDamageInfo const& a0 )
+void CNPC_AlienController::Event_Killed( const CTakeDamageInfo &info )
 {
-	BaseClass::Event_Killed( a0 );
+	BaseClass::Event_Killed( info );
+
+	for ( int i = 0; i < m_controlledAlienSlavesList.Count(); i++ )
+	{
+		CNPC_Xort *pSlave = m_controlledAlienSlavesList[i];
+		if ( pSlave && pSlave->IsAlive() )
+			pSlave->NotifyAboutAlienControllerOwnerRelease( this );
+	}
 }
 
 void CNPC_AlienController::UpdateOnRemove()
@@ -222,6 +230,13 @@ void CNPC_AlienController::PopulatePoseParameters()
 
 void CNPC_AlienController::GatherConditions()
 {
+	for ( int i = m_controlledAlienSlavesList.Count() - 1; i >= 0; i-- )
+	{
+		CNPC_Xort *pSlave = m_controlledAlienSlavesList[i];
+		if ( !pSlave || !pSlave->IsAlive() )
+			m_controlledAlienSlavesList.Remove( i );
+	}
+
 	BaseClass::GatherConditions();
 }
 
@@ -536,6 +551,21 @@ void CNPC_AlienController::PlanNewAttackAltitude()
 	m_flFlightAltitude = random->RandomFloat( 100, 400 );
 }
 
+bool CNPC_AlienController::CanTakeOwnershipOverSelectedSlave()
+{
+	if ( m_hSelectedSlave && m_hSelectedSlave->IsAlive() && m_hSelectedSlave->GetXortState() != CNPC_Xort::XORT_STATE_POSSESSED )
+		return m_controlledAlienSlavesList.Count() < sk_controller_maximum_controlled_slaves_count.GetInt();
+
+	return false;
+}
+void CNPC_AlienController::TakeOwnershipOverSelectedSlave()
+{
+	if ( CanTakeOwnershipOverSelectedSlave() )
+	{
+		m_hSelectedSlave->SetAlienControllerOwner( this );
+		m_controlledAlienSlavesList.AddToTail( m_hSelectedSlave );
+	}
+}
 void CNPC_AlienController::DestoryMotionController()
 {
 	if ( m_pPhysicsController )
