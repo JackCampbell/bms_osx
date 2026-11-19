@@ -24,6 +24,9 @@ CORR_MOD = {'render-shaderapidx9.fix': 'shaderapidx9', 'render-libtogl.fix': 'li
             'render-stdshader_dbg.fix': 'stdshader_dbg', 'render-stdshader_dx9.fix': 'stdshader_dx9',
             'render-gb-stdshader_dx9.fix': 'stdshader_dx9', 'dedicated-launcher.bytes.map': 'launcher',
             'dedicated-filesystem_stdio.bytes.map': 'filesystem_stdio'}
+# Bulk byte-proven exports from older objects (bms-dedicated f126ca86): they fill gaps but don't override
+# a byte-proven round-3 name (e.g. their `_GLOBAL__I_a` initializers predate the current build flags).
+BULK = '.bytes.map'
 TIER = lambda c: 'high' if c >= 0.9 else 'medium' if c >= 0.7 else 'low'
 
 
@@ -38,16 +41,19 @@ def proven(r):
 
 
 def corrections(mod):
-    """[(addr, name or None, source)] in application order (fix files, byte maps, then hand.tsv)."""
+    """[(addr, name or None, source)] in application order (fix files, byte maps, then hand.tsv); within a
+    file the last line for an address wins (as in bms-render's mergemap.py)."""
     out = []
     for p in sorted(glob.glob(os.path.join(HERE, 'corrections', '*'))):
         b = os.path.basename(p)
         if CORR_MOD.get(b) != mod:
             continue
+        last = {}
         for line in open(p):
             f = line.split('#', 1)[0].split()
             if len(f) >= 2 and f[0].startswith('0x'):
-                out.append((int(f[0], 16), f[1], b))
+                last[int(f[0], 16)] = f[1]
+        out += [(a, n, b) for a, n in last.items()]
     for line in open(os.path.join(HERE, 'corrections', 'hand.tsv')):
         if line.startswith('#') or not line.strip():
             continue
@@ -125,6 +131,9 @@ def post(mod):
             st['corr-agrees'] += 1
             if r['name'] != n:
                 set_name(r, n, max(r.get('confidence', 0), 0.99), 'lane-fix:' + src.split(':')[0], [f'name from {src}'])
+            continue
+        if proven(r) and src.endswith(BULK):
+            st['corr-bulk-skipped'] += 1
             continue
         if proven(r):
             conflicts.append(dict(addr=f'{a:#x}', correction=n, source=src, round3=r['name'],

@@ -22,6 +22,10 @@ import cref  # noqa: E402
 bmscfg.CREF['client'] = ('game/client', 'client_linux32_bms.mak')
 bmscfg.CREF['GameUI2'] = ('gameui2', 'GameUI2_linux32.mak')
 
+# Crowbar's GameUI2 source is still partial, so library code retail calls is missing from a normal link:
+# link its archives whole (round 2 used every library whole and nothing else).
+WHOLE_ARCHIVE = {'GameUI2'}
+
 if not getattr(cref, '_r3_patched', False):
     _parse = cref.parse
 
@@ -42,6 +46,9 @@ if not getattr(cref, '_r3_patched', False):
         sh, have, want = _link_script(mod, libidx)
         if '--allow-multiple-definition' not in sh:
             sh = sh.replace(' -static-libgcc ', ' -Wl,--allow-multiple-definition -static-libgcc ')
+        if mod in WHOLE_ARCHIVE:
+            sh = sh.replace('-Wl,--start-group', '-Wl,--whole-archive').replace('-Wl,--end-group',
+                                                                                 '-Wl,--no-whole-archive')
         return sh, have, want
 
     cref.link_script = _link_script_multi
