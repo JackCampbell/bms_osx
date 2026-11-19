@@ -671,40 +671,7 @@ void C_NewLightSpot::UpdateLight( void )
 	m_Light.m_flInnerAngle = DEG2RAD( theta );
 	m_Light.m_flUnknown4c = angularFallOff;
 
-	float flRadius = m_Light.m_flRange;
-	if ( !nr_debug_light_mesh_volumesize_large.GetBool() )
-	{
-		float flHalfAngle = m_Light.m_flOuterAngle * 0.5f;
-		if ( flHalfAngle >= DEG2RAD( 92.0f ) || flHalfAngle <= DEG2RAD( 88.0f ) )
-		{
-			float flSin, flCos;
-			SinCos( flHalfAngle + DEG2RAD( 1.0f ), &flSin, &flCos );
-			flRadius = ( m_Light.m_flRange / ( fabs( flCos ) + FLT_MIN ) ) * fabs( flSin ) + 1.0f;
-		}
-	}
-
-	m_Light.m_vecUnknown188 = m_Light.m_vecOrigin;
-	m_Light.m_vecUnknown194 = m_Light.m_vecOrigin;
-
-	Vector vecDir = m_Light.m_vecDirection;
-	VectorNormalize( vecDir );
-	Vector vecRight( -vecDir.y, vecDir.x, 0.0f );
-	VectorNormalize( vecRight );
-	VectorNormalize( vecRight );
-	Vector vecUp = CrossProduct( vecDir, vecRight );
-	vecRight *= flRadius;
-	vecUp *= flRadius;
-	Vector vecEnd = m_Light.m_vecOrigin + vecDir * m_Light.m_flRange;
-
-	AddPointToBounds( vecEnd + m_Light.m_vecOrigin, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
-	AddPointToBounds( m_Light.m_vecOrigin + vecRight + vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
-	AddPointToBounds( m_Light.m_vecOrigin + vecRight - vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
-	AddPointToBounds( m_Light.m_vecOrigin - vecRight + vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
-	AddPointToBounds( m_Light.m_vecOrigin - vecRight - vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
-	AddPointToBounds( vecEnd + vecRight + vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
-	AddPointToBounds( vecEnd + vecRight - vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
-	AddPointToBounds( vecEnd - vecRight + vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
-	AddPointToBounds( vecEnd - vecRight - vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
+	m_Light.ComputeBounds();
 
 	m_Light.m_Face.m_flParams[5] = m_fRange;
 	float flShadowFOV = m_fShadowFOV;
