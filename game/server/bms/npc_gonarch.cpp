@@ -7072,20 +7072,27 @@ void CNPC_Gonarch::SetHeavyDamageAnim( const Vector &vecSource )
 //-----------------------------------------------------------------------------
 void CNPC_Gonarch::TraceAttack( const CTakeDamageInfo &inputInfo, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator )
 {
+	m_bUnknown7680 = false;
+
 	CTakeDamageInfo info = inputInfo;
 
 	// Bullets are weak against us, buckshot less so
 	if ( info.GetDamageType() & DMG_BUCKSHOT )
 	{
-		info.ScaleDamage( 0.5f );
+		info.ScaleDamage( 0.75f );
 	}
 	else if ( info.GetDamageType() & DMG_BULLET )
 	{
 		info.ScaleDamage( 0.25f );
 	}
 
+	if ( ptr->hitgroup >= 4000 )
+	{
+		m_bUnknown7680 = true;
+		info.ScaleDamage( sk_gonarch_armoured_area_dmg_scale.GetFloat() );
+	}
 	// Make sure we haven't rounded down to a minimal amount
-	if ( info.GetDamage() < 1.0f )
+	else if ( info.GetDamage() < 1.0f )
 	{
 		info.SetDamage( 1.0f );
 	}
@@ -7225,7 +7232,8 @@ void CNPC_Gonarch::ChargeLookAhead( void )
 	GetVectors( &vecForward, NULL, NULL );
 	Vector vecTestPos = GetAbsOrigin() + ( vecForward * m_flGroundSpeed * 0.75 );
 	Vector testHullMins = GetHullMins();
-	testHullMins.z += (StepHeight() * 2);
+	Vector testHullMaxs = GetHullMaxs();
+	testHullMins.z += StepHeight();
 	TraceHull_SkipPhysics( GetAbsOrigin(), vecTestPos, testHullMins, GetHullMaxs(), MASK_SHOT_HULL, this, COLLISION_GROUP_NONE, &tr, VPhysicsGetObject()->GetMass() * 0.5 );
 
 	//NDebugOverlay::Box( tr.startpos, testHullMins, GetHullMaxs(), 0, 255, 0, true, 0.1f );
@@ -7373,6 +7381,8 @@ float CNPC_Gonarch::ChargeSteer( void )
 	//Offset by step height
 	Vector testHullMins = GetHullMins();
 	testHullMins.z += (StepHeight() * 2);
+	if ( testHullMins.z > GetHullMaxs().z )
+		testHullMins.z = 1.0f;
 
 	//Probe
 	TraceHull_SkipPhysics( GetAbsOrigin(), testPos, testHullMins, GetHullMaxs(), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr, VPhysicsGetObject()->GetMass() * 0.5f );
@@ -7887,16 +7897,16 @@ void CNPC_Gonarch::CalculateMortarFractalTargets( void )
 	for ( int i = 0; i < 360; i += 120 )
 	{
 		float flAngle = DEG2RAD( i + iOuterOffset );
-		float flOuterX = cos( flAngle ) * flOuter;
-		float flOuterY = flOuter * sin( flAngle );
+		float flOuterX = cosf( flAngle ) * flOuter;
+		float flOuterY = flOuter * sinf( flAngle );
 
 		int iInnerOffset = RandomInt( 0, 360 );
 		for ( int j = 0; j < 360; j += 120 )
 		{
 			flAngle = DEG2RAD( j + iInnerOffset );
 			Vector vecPos;
-			vecPos.x = cos( flAngle ) * flInner + flOuterX + vec3_origin.x;
-			vecPos.y = flInner * sin( flAngle ) + flOuterY + vec3_origin.y;
+			vecPos.x = cosf( flAngle ) * flInner + flOuterX + vec3_origin.x;
+			vecPos.y = flInner * sinf( flAngle ) + flOuterY + vec3_origin.y;
 			vecPos.z = vec3_origin.z;
 			m_Positions7724.AddToTail( vecPos );
 		}
@@ -8292,7 +8302,18 @@ void CNPC_Gonarch::ImpactShock( const Vector &origin, float radius, float magnit
 				CTakeDamageInfo info( this, this, adjustedDamage, DMG_BLAST );
 				CalculateExplosiveDamageForce( &info, (vecSpot - GetAbsOrigin()), GetAbsOrigin() );
 
+				UTIL_GetLocalPlayer();
+				UTIL_GetLocalPlayer();
+				if ( pEntity == UTIL_GetLocalPlayer() )
+				{
+					UTIL_GetLocalPlayer();
+					UTIL_GetLocalPlayer();
+				}
+
 				pEntity->VPhysicsTakeDamage( info );
+
+				UTIL_GetLocalPlayer();
+				UTIL_GetLocalPlayer();
 			}
 		}
 	}
@@ -8312,7 +8333,7 @@ void CNPC_Gonarch::ChargeDamage( CBaseEntity *pTarget )
 	if ( pPlayer != NULL )
 	{
 		//Kick the player angles
-		pPlayer->ViewPunch( QAngle( 20, 20, -30 ) );	
+		pPlayer->ViewPunch( UTIL_QAngleFromConVar( sk_gonarch_viewpunch_charge ) );	
 
 		Vector	dir = pPlayer->WorldSpaceCenter() - WorldSpaceCenter();
 		VectorNormalize( dir );
@@ -8334,6 +8355,14 @@ void CNPC_Gonarch::ChargeDamage( CBaseEntity *pTarget )
 
 	// Calculate the physics force
 	ApplyChargeDamage( this, pTarget, flDamage );
+
+	if ( pTarget == UTIL_GetLocalPlayer() )
+	{
+		if ( RandomInt( 0, 100 ) < 75 )
+		{
+			SetCondition( COND_GONARCH_TAUNT );
+		}
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -8417,7 +8446,7 @@ bool CNPC_Gonarch::OverrideMoveFacing( const AILocalMoveGoal_t &move, float flIn
 		Vector vecEnemyLKP = GetEnemyLKP();
 		
 		// Only start facing when we're close enough
-		if ( ( UTIL_DistApprox( vecEnemyLKP, GetAbsOrigin() ) < 512 ) || IsCurSchedule( SCHED_GONARCH_PATROL_RUN ) )
+		if ( UTIL_DistApprox( vecEnemyLKP, GetAbsOrigin() ) < 512 )
 		{
 			vecFacePosition = vecEnemyLKP;
 			pFaceTarget = GetEnemy();
@@ -8907,7 +8936,7 @@ BEGIN_DATADESC( CNPC_Gonarch )	// base CAI_BaseNPC
 	DEFINE_FIELD( m_iChargeMisses, FIELD_INTEGER ),	// +0x7670
 	DEFINE_FIELD( m_bDecidedNotToStop, FIELD_BOOLEAN ),	// +0x7674
 	DEFINE_FIELD( m_bFirstPlayerSpotted, FIELD_BOOLEAN ),	// +0x7675
-	DEFINE_ARRAY( m_vSpitVelocity, FIELD_VECTOR, 3 ),	// +0x75c8
+	DEFINE_AUTO_ARRAY( m_vSpitVelocity, FIELD_VECTOR ),	// +0x75c8
 	DEFINE_FIELD( m_hMortarSpitTarget, FIELD_EHANDLE ),	// +0x76c8
 	DEFINE_FIELD( m_vecMortarSpitTargetPos, FIELD_VECTOR ),	// +0x76cc
 	DEFINE_FIELD( m_hBallSpitTarget, FIELD_EHANDLE ),	// +0x76d8
@@ -8925,16 +8954,16 @@ BEGIN_DATADESC( CNPC_Gonarch )	// base CAI_BaseNPC
 	DEFINE_KEYFIELD( m_strTauntNODETargets, FIELD_STRING, "taunttargets" ),	// +0x79a4
 	DEFINE_KEYFIELD( m_strCoverTargetsHI, FIELD_STRING, "covertargetsHI" ),	// +0x79a8
 	DEFINE_KEYFIELD( m_strAttackTargetsHI, FIELD_STRING, "attacktargetsHI" ),	// +0x79ac
-	DEFINE_ARRAY( m_hCaveGlow, FIELD_CLASSPTR, 2 ),	// +0x79b0
+	DEFINE_AUTO_ARRAY( m_hCaveGlow, FIELD_CLASSPTR ),	// +0x79b0
 	DEFINE_OUTPUT( m_OnSummon, "OnSummon" ),	// +0x7928
 	DEFINE_OUTPUT( m_OnGonarchDeathPhase1, "OnGonarchDeathPhase1" ),	// +0x7940
 	DEFINE_OUTPUT( m_OnGonarchDeathPhase2, "OnGonarchDeathPhase2" ),	// +0x7958
 	DEFINE_OUTPUT( m_OnGonarchDeathPhase3, "OnGonarchDeathPhase3" ),	// +0x7970
-//	DEFINE_SOUNDPATCH( m_pGrowlHighSound ),	// +0x7988
-//	DEFINE_SOUNDPATCH( m_pGrowlLowSound ),	// +0x798c
-//	DEFINE_SOUNDPATCH( m_pGrowlIdleSound ),	// +0x7990
-//	DEFINE_SOUNDPATCH( m_pBreathSound ),	// +0x7994
-//	DEFINE_SOUNDPATCH( m_pConfusedSound ),	// +0x7998
+	DEFINE_SOUNDPATCH( m_pGrowlHighSound ),	// +0x7988
+	DEFINE_SOUNDPATCH( m_pGrowlLowSound ),	// +0x798c
+	DEFINE_SOUNDPATCH( m_pGrowlIdleSound ),	// +0x7990
+	DEFINE_SOUNDPATCH( m_pBreathSound ),	// +0x7994
+	DEFINE_SOUNDPATCH( m_pConfusedSound ),	// +0x7998
 	DEFINE_INPUTFUNC( FIELD_STRING, "SetShoveTarget", InputSetShoveTarget ),
 	DEFINE_INPUTFUNC( FIELD_STRING, "SetChargeTarget", InputSetChargeTarget ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "ClearChargeTarget", InputClearChargeTarget ),
