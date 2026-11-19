@@ -12,20 +12,19 @@ index 5929b4967..d49dcd598 100644
  
  extern ILoadingDisc *loadingdisc;
 diff --git a/game/client/input.h b/game/client/input.h
-index 91f60d329..4fe29e82a 100644
+index 032bd7e19..4fe29e82a 100644
 --- a/game/client/input.h
 +++ b/game/client/input.h
-@@ -141,6 +141,9 @@ protected:
- 	float		ScaleAxisValue( const float axisValue, const float axisThreshold );
+@@ -142,6 +142,8 @@ protected:
  	virtual float JoyStickAdjustYaw( float flSpeed ) { return flSpeed; }
  	virtual void SteamControllerMove( float frametime, CUserCmd *cmd );
-+	bool		InitializeSteamControllerGameActionSets();
+ 	bool		InitializeSteamControllerGameActionSets();
 +	void		SteamControllerJoystickLook( float frametime, QAngle &viewangles, CUserCmd *cmd );
 +	void		SteamControllerGyroLook( float frametime, QAngle &viewangles, CUserCmd *cmd );
  
  	// Call this to get the cursor position. The call will be logged in the VCR file if there is one.
  	void		GetMousePos(int &x, int &y);
-@@ -248,6 +251,12 @@ private:
+@@ -249,6 +251,12 @@ private:
  	float m_flPreviousJoystickPitch;
  	float m_flPreviousJoystickYaw;
  
@@ -38,7 +37,7 @@ index 91f60d329..4fe29e82a 100644
  	class CVerifiedUserCmd
  	{
  	public:
-@@ -267,10 +276,9 @@ private:
+@@ -268,10 +276,9 @@ private:
  	CUtlVector< CEntityGroundContact > m_EntityGroundContact;
  #endif
  

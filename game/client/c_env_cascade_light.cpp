@@ -1535,25 +1535,25 @@ void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSet
 			}
 
 			CascadedShadowMappingState_t &curParams = m_curState.m_CSMParallelSplit.GetLightState().m_SunLightShaderParams;
-			curParams.m_flData2 = flR;
-			curParams.m_flData3 = flG;
-			curParams.m_flData4 = flB;
-			curParams.m_flData5 = flIntensity;
+			curParams.m_vLightColor.x = flR;
+			curParams.m_vLightColor.y = flG;
+			curParams.m_vLightColor.z = flB;
+			curParams.m_vLightColor.w = flIntensity;
 			CascadedShadowMappingState_t &staticParams = staticLightState.m_SunLightShaderParams;
-			staticParams.m_flData2 = flR;
-			staticParams.m_flData3 = flG;
-			staticParams.m_flData4 = flB;
-			staticParams.m_flData5 = flIntensity;
+			staticParams.m_vLightColor.x = flR;
+			staticParams.m_vLightColor.y = flG;
+			staticParams.m_vLightColor.z = flB;
+			staticParams.m_vLightColor.w = flIntensity;
 		}
 
 		if ( !cl_csm_softshadow_override.GetBool() )
 		{
 			CascadedShadowMappingState_t &curParams = m_curState.m_CSMParallelSplit.GetLightState().m_SunLightShaderParams;
-			curParams.m_vecData0[0].z = curParams.m_vecData0[0].w = flLightRadius1;
-			curParams.m_vecData0[1].z = curParams.m_vecData0[1].w = flLightRadius2;
-			curParams.m_vecData0[2].z = curParams.m_vecData0[2].w = flLightRadius3;
+			curParams.m_vecCascadeNearFarRadius[0].z = curParams.m_vecCascadeNearFarRadius[0].w = flLightRadius1;
+			curParams.m_vecCascadeNearFarRadius[1].z = curParams.m_vecCascadeNearFarRadius[1].w = flLightRadius2;
+			curParams.m_vecCascadeNearFarRadius[2].z = curParams.m_vecCascadeNearFarRadius[2].w = flLightRadius3;
 			CascadedShadowMappingState_t &staticParams = staticLightState.m_SunLightShaderParams;
-			staticParams.m_vecData0[0].z = staticParams.m_vecData0[0].w = flLightRadius3;
+			staticParams.m_vecCascadeNearFarRadius[0].z = staticParams.m_vecCascadeNearFarRadius[0].w = flLightRadius3;
 		}
 
 		if ( cl_csm_capture_state.GetInt() )
@@ -1710,7 +1710,7 @@ void CCascadeLightManager::RenderShadowBuffer( const CViewSetup &viewSetup, bool
 	{
 		CascadedShadowMappingState_t &params = m_staticState.m_CSMParallelSplit.GetLightState().m_SunLightShaderParams;
 		params.m_bIsRenderingViewModels = false;
-		params.m_matData1 = *(VMatrix *)g_NewRenderer.m_GBufferState.m_nData4;
+		params.m_matData1 = g_NewRenderer.m_GBufferState.m_matProjectionToWorld;
 		params.m_flData0 = flScaleX;
 		params.m_flData1 = flScaleY;
 		pRenderContext->SetCascadedShadowMappingState( params, m_ShadowDepthTextureStatic );
@@ -1721,7 +1721,7 @@ void CCascadeLightManager::RenderShadowBuffer( const CViewSetup &viewSetup, bool
 	{
 		CascadedShadowMappingState_t &params = m_curState.m_CSMParallelSplit.GetLightState().m_SunLightShaderParams;
 		params.m_bIsRenderingViewModels = false;
-		params.m_matData1 = *(VMatrix *)g_NewRenderer.m_GBufferState.m_nData4;
+		params.m_matData1 = g_NewRenderer.m_GBufferState.m_matProjectionToWorld;
 		params.m_flData0 = flScaleX;
 		params.m_flData1 = flScaleY;
 		pRenderContext->SetCascadedShadowMappingState( params, m_ShadowDepthTexture );
@@ -1736,7 +1736,7 @@ void CCascadeLightManager::RenderShadowBuffer( const CViewSetup &viewSetup, bool
 		{
 			CascadedShadowMappingState_t &params = m_staticState.m_CSMParallelSplit.GetLightState().m_SunLightShaderParams;
 			params.m_bIsRenderingViewModels = false;
-			params.m_matData1 = *(VMatrix *)g_NewRenderer.m_GBufferState.m_nData5;
+			params.m_matData1 = g_NewRenderer.m_GBufferState.m_matData1;
 			params.m_flData0 = flScaleX;
 			params.m_flData1 = flScaleY;
 			pRenderContext->SetCascadedShadowMappingState( params, m_ShadowDepthTextureStatic );
@@ -1745,7 +1745,7 @@ void CCascadeLightManager::RenderShadowBuffer( const CViewSetup &viewSetup, bool
 		{
 			CascadedShadowMappingState_t &params = m_curState.m_CSMParallelSplit.GetLightState().m_SunLightShaderParams;
 			params.m_bIsRenderingViewModels = false;
-			params.m_matData1 = *(VMatrix *)g_NewRenderer.m_GBufferState.m_nData5;
+			params.m_matData1 = g_NewRenderer.m_GBufferState.m_matData1;
 			params.m_flData0 = flScaleX;
 			params.m_flData1 = flScaleY;
 			pRenderContext->SetCascadedShadowMappingState( params, m_ShadowDepthTexture );
@@ -1754,7 +1754,7 @@ void CCascadeLightManager::RenderShadowBuffer( const CViewSetup &viewSetup, bool
 		{
 			CascadedShadowMappingState_t &params = m_curViewModelState.m_CSMParallelSplit.GetLightState().m_SunLightShaderParams;
 			params.m_bIsRenderingViewModels = false;
-			params.m_matData1 = *(VMatrix *)g_NewRenderer.m_GBufferState.m_nData5;
+			params.m_matData1 = g_NewRenderer.m_GBufferState.m_matData1;
 			params.m_flData0 = flScaleX;
 			params.m_flData1 = flScaleY;
 			pRenderContext->SetCascadedShadowMappingState( params, m_ShadowDepthTexture );
