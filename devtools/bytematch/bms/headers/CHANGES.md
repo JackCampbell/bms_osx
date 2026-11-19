@@ -1709,6 +1709,19 @@ is already non-POD. The int-4 snapshot predates `public/vgui_controls/QueuePanel
 Also marks `engine-iprediction-version.patch` (91) and `engine-ivrenderview-buildworldlists-mode.patch` (90)
 blobs as seen.
 
+### 102. CS:GO multiblend surface props in `CDispCollTree::AABBTree_CopyDispData` (string-diff follow-up)
+
+Retail engine_srv 0x54eb0 (2,025 B; ours 1,841) tests `pDisp->GetFlags() & DISP_INFO_FLAG_HAS_MULTIBLEND`
+(`test byte [pDisp+0x303], 0x40`) and then sums the multiblend y/z/w weights of the three vertices (vertex +0x94,
++0x98, +0x9c at stride 0xe0) against 2.0f, as CS:GO does (Kisak-Strike 9cec48ae `public/dispcoll_common.cpp`).
+`SURFPROP3`/`SURFPROP4` don't fit the 5-bit `CDispCollTri::m_uiFlags`, so those ORs fold away and retail jumps
+straight to the `SURFACE` OR on those paths, as ours now does. Adds CS:GO's `CCoreDispInfo::GetFlags() const`
+and `GetMultiBlend( int, Vector4D & ) const` (builddisp.h), `DISPSURF_FLAG_SURFPROP3/4` and their `trace_t`
+tests (trace.h), and `DISP_MULTIBLEND_PROP_THRESHOLD` 2.0f (bspfile.h, on a blank line; the tree keeps the leak's
+`DISPTRI_TAG_REMOVE` at bit 5 where CS:GO has `DISPTRI_FLAG_SURFPROP3`). Strict, engine-r3 d8a6b175 export:
+engine_srv dispcoll_common.o 63 -> 64 / 64 (whole TU), builddisp.o 82 / 82 unchanged; engine.so dispcoll_common.o 63 -> 64 / 64 (whole TU), builddisp.o 82 / 82
+unchanged.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
