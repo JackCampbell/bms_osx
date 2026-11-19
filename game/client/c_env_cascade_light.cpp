@@ -1414,8 +1414,8 @@ void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSet
 		color32 lightColor = pLight->GetColor();
 		int lightColorScale = pLight->GetColorScale();
 		
-		float flMaxShadowDist = cl_csm_max_shadow_dist.GetFloat();
 		float flMaxStaticShadowDist = cl_csm_max_shadow_dist.GetFloat();
+		float flMaxShadowDist = cl_csm_max_shadow_dist.GetFloat();
 		if ( flMaxShadowDist <= 0.0f )
 		{
 			flMaxStaticShadowDist = pLight->GetMaxShadowDist();
@@ -1425,10 +1425,10 @@ void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSet
 			{
 				if ( pLight->m_bXenMap )
 				{
-					if ( nQualityMode == CSMQUALITY_HIGH )
-						flMaxShadowDist = MIN( flMaxStaticShadowDist, 1200.0f );
-					else
+					if ( nQualityMode != CSMQUALITY_HIGH )
 						flMaxShadowDist = MIN( flMaxStaticShadowDist, 1500.0f );
+					else
+						flMaxShadowDist = MIN( flMaxStaticShadowDist, 1200.0f );
 					flMaxStaticShadowDist = flMaxShadowDist;
 				}
 			}
@@ -1518,26 +1518,24 @@ void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSet
 			int nColor[3];
 			UTIL_StringToIntArray( nColor, 3, cl_csm_shadow_color.GetString() );
 			float flIntensity = cl_csm_shadow_color_intensity.GetFloat();
-			float flR = nColor[0] / 255.0f;
-			float flG = nColor[1] / 255.0f;
-			float flB = nColor[2] / 255.0f;
+			Vector vColor( nColor[0] / 255.0f, nColor[1] / 255.0f, nColor[2] / 255.0f );
 			if ( cl_csm_shadow_color_GAMMA.GetBool() )
 			{
-				flR = GammaToLinearFullRange( flR ) * flIntensity * 3.0f;
-				flG = GammaToLinearFullRange( flG ) * flIntensity * 3.0f;
-				flB = GammaToLinearFullRange( flB ) * flIntensity * 3.0f;
+				vColor.x = GammaToLinearFullRange( vColor.x ) * flIntensity * 3.0f;
+				vColor.y = GammaToLinearFullRange( vColor.y ) * flIntensity * 3.0f;
+				vColor.z = GammaToLinearFullRange( vColor.z ) * flIntensity * 3.0f;
 				flIntensity = 1.0f / g_pMaterialSystemHardwareConfig->GetLightMapScaleFactor();
 			}
 
 			CascadedShadowMappingState_t &curParams = m_curState.m_CSMParallelSplit.GetLightState().m_SunLightShaderParams;
-			curParams.m_vLightColor.x = flR;
-			curParams.m_vLightColor.y = flG;
-			curParams.m_vLightColor.z = flB;
+			curParams.m_vLightColor.x = vColor.x;
+			curParams.m_vLightColor.y = vColor.y;
+			curParams.m_vLightColor.z = vColor.z;
 			curParams.m_vLightColor.w = flIntensity;
 			CascadedShadowMappingState_t &staticParams = staticLightState.m_SunLightShaderParams;
-			staticParams.m_vLightColor.x = flR;
-			staticParams.m_vLightColor.y = flG;
-			staticParams.m_vLightColor.z = flB;
+			staticParams.m_vLightColor.x = vColor.x;
+			staticParams.m_vLightColor.y = vColor.y;
+			staticParams.m_vLightColor.z = vColor.z;
 			staticParams.m_vLightColor.w = flIntensity;
 		}
 
