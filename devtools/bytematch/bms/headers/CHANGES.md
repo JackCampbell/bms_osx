@@ -85,7 +85,8 @@ engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
 | ccl-world-a-clientclass-mapclassname (bms-ccl-world-a-r2) | already applied | `ClientClass::m_pMapClassname` landed with the integration-1 backlog |
 | render: nihi vortex shield field name (bms-render-r2 1f2091d0, report note) | applied (42) | rename only |
 | cb-world: `SendProxy_Color32ToInt32` link blocker (bms-cb-world-r2 78c358e9, coordinator note) | applied (43) | dt_send.o +1 exact |
-| small-studiobyteswap-order.md (bms-small-r2 016a18b8) | open | findings only: retail emits `ByteswapVVD` first; not investigated yet | the per-component offsets come from retail's `CNetworkQAngleXYZ m_angEyeAngles` (flag 3); CS:GO's plain vector keeps one change offset |
+| small-studiobyteswap-order.md (bms-small-r2 016a18b8) | open | findings only: retail emits `ByteswapVVD` first; not investigated yet |
+| cb-npc3-headers-networkarray-noconstruct (bms-cb-npc3 2881cc90, blob e5652e0e) | applied (44) | server_srv +6 -0 on the five affected TUs, plus the requester's +2; retail client has no loop either |
 
 ### CSoundParameters is 176 bytes
 
@@ -638,6 +639,23 @@ CS:GO's source position after `SendProxy_Int32ToInt32` puts it). Kisak-Strike
 function exact, nothing else changed. bms-cb-world-r2 can drop its local
 declaration; server.so needs this for the link.
 
+### 44. Network arrays don't construct their elements (`networkvar.h`)
+
+bms-cb-npc3's request: `CNetworkArray`'s constructor without the
+`NetworkVarConstruct` loop. (34) already made the scalar overloads empty, so
+the loop only remained for element types with their own non-empty overload
+(`Vector`, `QAngle`, `Quaternion`, `string_t`). Measured in tree `x`
+(bms-server-r2 1983c07c with this branch's 71ae94b4 headers) on the five
+server_srv TUs with such arrays, against `hr4p`'s objects: 698 -> 704 / 813,
++6 -0 (`CEnvScreenOverlay`, `CPlayerLocalData` and `CTEBeamSpline`
+constructors, C1 and C2 each); `physics_prop_ragdoll` and `player`
+unchanged. The requester measured +2 (Shield constructor, Front send table).
+Client: the only such array is `audioparams_t::localSound`; retail
+`C_BasePlayer::C_BasePlayer` (client.so 0x4e55d0, 7,634 bytes) has no
+zeroing loop for it, while bms-client-r2's `c_baseplayer.o` (obj_r12, 7,682
+bytes) has the 12-byte-stride loop over +0x1190..+0x11a4, which with its
+padding is the 48-byte difference.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
@@ -652,5 +670,3 @@ declaration; server.so needs this for the link.
 - `VEngineClient015` slots 152, 154, 156-158, 160-162 stay unnamed: their
   retail bodies call unnamed engine functions or read globals, and CS:GO's
   `IVEngineClient` tail is in a different order.
-- `CNetworkArray`: possibly `!=` and no construction too (cb-npc2); needs
-  a retail array store to confirm.
