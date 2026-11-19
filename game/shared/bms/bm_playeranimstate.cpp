@@ -587,7 +587,7 @@ void CBlackMesaPlayerAnimState::RestartMainSequence( void )
 // Purpose: 
 // Input  :  - 
 //-----------------------------------------------------------------------------
-void CBlackMesaPlayerAnimState::ClearAnimationState()
+FORCEINLINE void CBlackMesaPlayerAnimState::ClearAnimationStateInline()
 {
 	// Reset state.
 	m_bJumping = false;
@@ -607,6 +607,11 @@ void CBlackMesaPlayerAnimState::ClearAnimationState()
 		}
 		pPlayer->SetSequence( iSequence );
 	}
+}
+
+void CBlackMesaPlayerAnimState::ClearAnimationState()
+{
+	ClearAnimationStateInline();
 }
 
 //=============================================================================
@@ -1472,17 +1477,11 @@ void CBlackMesaPlayerAnimState::ComputePoseParam_MoveYaw( CStudioHdr *pStudioHdr
 				vecCurrentMoveYaw.x *= flSpeed / flMaxSpeed;
 				vecCurrentMoveYaw.y *= flSpeed / flMaxSpeed;
 			}
+		}
 
-			// Set the 9-way blend movement pose parameters.
-			GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveX, vecCurrentMoveYaw.x );
-			GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveY, vecCurrentMoveYaw.y );
-		}
-		else
-		{
-			// Set the 9-way blend movement pose parameters.
-			GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveX, 0.0f );
-			GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveY, 0.0f );
-		}
+		// Set the 9-way blend movement pose parameters.
+		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveX, vecCurrentMoveYaw.x );
+		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveY, vecCurrentMoveYaw.y );
 	}
 	else
 	{
@@ -1618,17 +1617,18 @@ void CBlackMesaPlayerAnimState::ComputePoseParam_AimYaw( CStudioHdr *pStudioHdr 
 	flAimYaw = AngleNormalize( flAimYaw );
 
 	// Set the aim yaw and save.
-	int iAimYaw = ( m_PoseParameterData.m_iAnimType == BM_ANIMTYPE_9WAY ) ? m_PoseParameterData.m_iAimYaw : m_PoseParameterData.m_iBodyYaw;
-	GetBasePlayer()->SetPoseParameter( pStudioHdr, iAimYaw, flAimYaw );
+	if ( m_PoseParameterData.m_iAnimType == BM_ANIMTYPE_9WAY ) GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iAimYaw, flAimYaw );
+	else GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iBodyYaw, flAimYaw );
 	m_DebugAnimData.m_flAimYaw	= flAimYaw;
 
 	// Turn off a force aim yaw - either we have already updated or we don't need to.
 	m_bForceAimYaw = false;
-
+#ifndef CLIENT_DLL
 	QAngle angle = GetBasePlayer()->GetAbsAngles();
 	angle[YAW] = m_flCurrentFeetYaw;
 
 	GetBasePlayer()->SetAbsAngles( angle );
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -2080,7 +2080,7 @@ void CBlackMesaPlayerAnimState::OnNewModel( void )
 {
 	m_bPoseParameterInit = false;
 	m_PoseParameterData.Init();
-	ClearAnimationState();
+	ClearAnimationStateInline();
 }
 
 //-----------------------------------------------------------------------------

@@ -21,7 +21,9 @@
 
 #ifdef CLIENT_DLL
 #include "cdll_client_int.h"
+#include "predictable_entity.h"
 #endif
+#line 25
 
 #ifdef PORTAL
 #include "portal_util_shared.h"
@@ -592,6 +594,10 @@ class CountdownTimer
 {
 public:
 	DECLARE_CLASS_NOBASE( CountdownTimer );
+#ifdef CLIENT_DLL
+	DECLARE_PREDICTABLE();
+#endif
+#line 595
 	DECLARE_EMBEDDED_NETWORKVAR();
 
 	CountdownTimer( void )

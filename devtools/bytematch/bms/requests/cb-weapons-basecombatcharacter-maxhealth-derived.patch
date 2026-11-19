@@ -1,0 +1,13 @@
+diff --git a/game/server/basecombatcharacter.h b/game/server/basecombatcharacter.h
+index d7b4880c2..e18944c3c 100644
+--- a/game/server/basecombatcharacter.h
++++ b/game/server/basecombatcharacter.h
+@@ -119,7 +119,7 @@ public:
+ 	DECLARE_SERVERCLASS();
+ 	DECLARE_DATADESC();
+ 	DECLARE_PREDICTABLE();
+-
++	IMPLEMENT_NETWORK_VAR_FOR_DERIVED( m_iMaxHealth );
+ public:
+ 
+ 	virtual void		Spawn( void );

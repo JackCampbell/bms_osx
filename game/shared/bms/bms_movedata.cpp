@@ -68,6 +68,7 @@ CBlackMesaMoveData::~CBlackMesaMoveData()
 
 CBlackMesaJumpData::CBlackMesaJumpData()
 {
+	m_flLastLongJumpBreakTime = 0.0f;
 	m_flNextLongJump = 0.0f;
 	m_flLongJumpMana = 100.0f;
 	m_bHasJumpModule = false;
@@ -76,7 +77,6 @@ CBlackMesaJumpData::CBlackMesaJumpData()
 	m_bCanAirBoost = false;
 	m_bCanDoubleJump = true;
 	m_flNextAirJump = 0.0f;
-	m_flLastLongJumpBreakTime = 0.0f;
 }
 
 bool CBlackMesaJumpData::JumpMotionBlur() const

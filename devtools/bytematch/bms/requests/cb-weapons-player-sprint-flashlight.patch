@@ -1,0 +1,16 @@
+--- a/game/server/bms/bms_player.h	2026-11-19 00:12:10
++++ b/game/server/bms/bms_player.h	2026-11-19 00:12:10
+@@ -305,6 +305,13 @@
+ 	void					NotifyScriptsOfDeath( void );
+ 	void					DropAmmoBox( const CUtlVector< SDroppedAmmo > &ammo );
+ 	void					SimulateSprint( void );
++	bool					CanSprint( void ) const;
++	void					StartWalking( void );
++	void					StopWalking( void );
++	const QAngle			&GetAnimEyeAngles( void );
++	bool					CanUseFlashlight( void ) const;
++	void					UpdateFlashlightImpulse( void );
++	bool					GetTeamColor( Color &color );
+ 	void					SimulateRecoil( void );
+ 	void					ClearPlayUseDenySound( void );
+ 	LadderMove_t			*GetLadderMove( void );

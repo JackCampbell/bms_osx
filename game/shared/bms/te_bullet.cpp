@@ -382,7 +382,7 @@ public:
 public:
 	CNetworkHandle( CBaseCombatCharacter, shooter );
 	CNetworkVector( origin );
-	CNetworkQAngle( angles );
+	CNetworkQAngleXYZ( angles );
 	CNetworkVar( int, weaponId );
 	CNetworkVar( int, seed );
 	CNetworkVar( int, attackMode );
