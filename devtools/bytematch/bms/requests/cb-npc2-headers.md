@@ -78,3 +78,28 @@ and the 27-entry Black Mesa `Class_T` (bms-server-r2), `MAX_EDICT_BITS` 12 (bms-
   (the osprey's override inlines the base call; the aviator copies in osprey/protozoan stay exact).
 - `BreakOrDropPlayerHeldItem( CBaseEntity *, CBaseEntity *, CTakeDamageInfo *, float )` (player_pickup.cpp) has no header
   declaration yet; npc_xen_grunt.cpp declares it locally (bms-server-r2: player_pickup.h would be the place).
+
+## cb-npc2-cb-ai-basesentry-loader-first.patch (for bms-cb-ai-r3)
+
+`ai_basesentry.h` from 53adeb5d puts `DEFINE_CUSTOM_AI` last (loader at 0xec8, sizeof 0xecc). Retail has the
+`CDefaultPlayerPickupVPhysics` base of `CNPC_Sentry_Ground` at 3784 = 0xec8
+(`_ZThn3784_N18CNPC_Sentry_Ground13OnPhysGunDropEP11CBasePlayer13PhysGunDrop_t`), and the factories say
+`npc_sentry_ground` 3808 / `npc_sentry_ceiling` 3812, so `CAI_BaseSentry` is 0xec8 with the loader in the padding
+at 0xe35 (first member, as in the earlier request). With the patch: npc_sentry_ground 33 -> 44/50,
+npc_sentry_ceiling 31 -> 32/35. The rest of the earlier `cb-npc2-cb-ai-basesentry.patch` is superseded by 53adeb5d.
+
+## cb-npc2-cb-ai-behaviortreehost-bodies.patch, round 5 (for bms-cb-ai-r3)
+
+The host is now complete apart from layout-level differences. Changes a host user must know:
+- The task enum is inside `CAI_BehaviorTreeHost<>` and starts at `BaseClass::NEXT_TASK` (retail
+  Xontroller `GetTaskID` returns 0x97.. because `CAI_BaseFlyer` adds `TASK_FLYER_UNKNOWN`; the Xen grunt's
+  start at 0x96). `LAST_BEHAVIORTREEHOST_TASK` is gone; derived classes use `BaseClass::NEXT_TASK`.
+- New host constructor allocates the root node with the host as outer (`CBehaviorTreeNodeNPCRootBase( HOST * )`);
+  the root's default constructor is `= default` so the factory value-initialises (CBehaviorTreeNodeNPCRootCreate exact).
+- `CBehaviorTreeNodeNPCTaskBase` gets a value constructor used by `TraverseKeyValuesNode`.
+- `TraverseKeyValuesNode`, `GetTaskID`, tree-name getters, secondary-script switch, Assault/ControlPointSet inputs,
+  `SetScriptedScheduleIgnoreConditions` written from retail; the static `g_BehaviorTreeParserCapabilityEntries`
+  table (30 entries) lives in the header as in retail (one copy per host TU).
+- Needs `cb-npc2-ai_schedule-parsehelpers-public.patch` (bms-server-r2): `CAI_SchedulesManager::GetMemoryID`,
+  `GetPathID`, `GetGoalID` public.
+Measured on npc_xen_grunt 82 -> 103/124 and npc_xontroller 0 -> 88/166.
