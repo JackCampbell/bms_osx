@@ -184,6 +184,12 @@ def post(mod):
     os.makedirs(OUT3, exist_ok=True)
     json.dump(rows, open(os.path.join(OUT3, f'{mod}.lnx.json'), 'w'), indent=0)
     target = bmscfg.lnx(mod)
+    # With a virtual base (every vgui panel) C1/C2 and D1/D2 are separate functions, so no alias where
+    # the twin has its own address.
+    home = collections.defaultdict(set)
+    for r in rows:
+        if r.get('name'):
+            home[r['name'].replace('#', '_')].add(r['address'])
     if '--no-publish' not in sys.argv:
         with open(os.path.join(PUB, f'{mod}.lnx.map.{TAG}'), 'w') as fp, \
                 open(os.path.join(PUB, f'{mod}.lnx.retail.map.{TAG}'), 'w') as fr:
@@ -194,6 +200,9 @@ def post(mod):
                     nm = r['name'].replace('#', '_')
                     ev = '; '.join(r.get('evidence', [])).replace('\t', ' ').replace('\n', ' ')
                     for k, a in enumerate(aliases(nm)):
+                        if k and home.get(a, {r['address']}) != {r['address']}:
+                            st['alias-skipped'] += 1
+                            continue
                         e = ev if not k else f'{nm} alias (GCC emits both at one address)'
                         fp.write(f"{r['address']}\t{a}\t{r['size']}\t{r['confidence']}\t{r['method']}\t{e}\n")
                         fr.write(f"{r['address']} {a} {r['size']}\n")
