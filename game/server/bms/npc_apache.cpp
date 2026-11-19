@@ -103,6 +103,7 @@ public:
 	void InputOmniscientOff( inputdata_t &inputdata );
 	void InputBlindfireOn( inputdata_t &inputdata );
 	void InputBlindfireOff( inputdata_t &inputdata );
+	void CreateWarningLight( int iLight, const char *pszAttachment );
 	void UpdateWarningLights( int iLevel );
 
 private:
@@ -492,6 +493,28 @@ Vector CNPC_Apache::GetMaxAngularAccel()
 void CNPC_Apache::IntializeBoneController()
 {
 	m_BoneFollowerManager.InitBoneFollowers( this, ARRAYSIZE( pFollowerBoneNames ), pFollowerBoneNames );
+}
+
+void CNPC_Apache::CreateWarningLight( int iLight, const char *pszAttachment )
+{
+	if ( m_hRocketWarningLight[iLight] || !pszAttachment || iLight < 0 || iLight > 1 )
+		return;
+
+	int iAttachment = LookupAttachment( pszAttachment );
+	if ( iAttachment < 0 )
+		return;
+
+	m_hRocketWarningLight[iLight] = CSprite::SpriteCreate( "sprites/glow1.vmt", vec3_origin, false );
+	if ( !m_hRocketWarningLight[iLight] )
+		return;
+
+	m_hRocketWarningLight[iLight]->SetScale( 1.0f );
+	m_hRocketWarningLight[iLight]->SetRenderMode( kRenderTransAdd );
+	m_hRocketWarningLight[iLight]->SetColor( 255, 32, 0 );
+	m_hRocketWarningLight[iLight]->SetBrightness( 255 );
+	m_hRocketWarningLight[iLight]->m_nRenderFX = kRenderFxNoDissipation;
+	m_hRocketWarningLight[iLight]->SetAttachment( this, iAttachment );
+	m_hRocketWarningLight[iLight]->SetGlowProxySize( 16.0f );
 }
 
 void CNPC_Apache::UpdateWarningLights( int iLevel )
