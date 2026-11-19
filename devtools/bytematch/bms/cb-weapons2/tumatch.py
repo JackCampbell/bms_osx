@@ -31,10 +31,17 @@ def released_files():
     return {l.strip() for l in block.splitlines() if l.strip()}
 
 
+# four world TUs taken over from bms-cb-world-r2 at 23:16, reported apart from groups A, C and D
+WORLD = ['game/server/bms/bms_mp_statistics.cpp', 'game/server/bms/env_xen_portal.cpp',
+         'game/server/bms/bms_pickup_controller.cpp', 'game/server/bms/misc_marionettist.cpp']
+
+
 def lane_files(lane='all'):
+    if lane == 'world':
+        return list(WORLD)
     files = [l.strip() for l in open(LIST) if l.strip()]
     if lane == 'all':
-        return files
+        return files + WORLD
     if lane == 'mine':
         gone = {l.strip() for l in open(LIST3) if l.strip()}
         return [f for f in files if f not in gone]
@@ -86,8 +93,9 @@ def main():
     ap.add_argument('-v', action='store_true')
     ap.add_argument('--miss', action='store_true')
     ap.add_argument('--list', action='store_true', help='print "0xADDR demangled" for decomp.sh and exit')
-    ap.add_argument('--lane', choices=('mine', 'all', 'kept', 'released'), default='mine',
-                    help='which files `all` means (default: SPLIT.md groups A, C and D; `all` is the whole brief list)')
+    ap.add_argument('--lane', choices=('mine', 'world', 'all', 'kept', 'released'), default='mine',
+                    help='which files `all` means (default: SPLIT.md groups A, C and D; `world`: the four world '
+                         'TUs; `all` is the whole brief list plus the world TUs)')
     ap.add_argument('tus', nargs='+')
     a = ap.parse_args()
     m = json.load(open(MANIFEST))
