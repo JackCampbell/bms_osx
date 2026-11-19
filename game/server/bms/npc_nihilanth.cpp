@@ -1169,21 +1169,40 @@ void CNPC_Nihilanth::SetupSummonData( NIHILANT_STATE_T state )
 			m_nSummonMaxBeforeNextAttack = sk_nihi_summon_max_before_next_attack_p1.GetInt();
 			m_fSummonTimeDelayToIgnoreNPCCount = sk_nihi_summon_time_delay_to_ignore_npc_count_1.GetFloat();
 
-			NIHI_SUMMON_NPC_TYPE_t type;
-			NIHI_SUMMON_NPC_CLASS_t npc;
-			npc.fWeight = 100.0f;
-			npc.iszClassname = MAKE_STRING( "npc_houndeye" );
-			type.listClasses.AddToTail( npc );
-			NIHI_SUMMON_TYPE( he1, false );
-
-			if ( sk_nihi_summon_mix_type.GetInt() != 1 )
+			if ( sk_nihi_summon_mix_type.GetInt() == 1 )
 			{
 				NIHI_SUMMON_NPC_TYPE_t type;
 				NIHI_SUMMON_NPC_CLASS_t npc;
 				npc.fWeight = 100.0f;
-				npc.iszClassname = MAKE_STRING( "npc_bullsquid_melee" );
+				npc.iszClassname = MAKE_STRING( "npc_houndeye" );
 				type.listClasses.AddToTail( npc );
-				NIHI_SUMMON_TYPE( mbq1, false );
+				NIHI_SUMMON_TYPE( he1, false );
+			}
+			else
+			{
+				{
+					NIHI_SUMMON_NPC_TYPE_t type;
+					NIHI_SUMMON_NPC_CLASS_t npc;
+					npc.fWeight = 100.0f;
+					npc.iszClassname = MAKE_STRING( "npc_houndeye" );
+					type.listClasses.AddToTail( npc );
+					NIHI_SUMMON_TYPE( he1, false );
+				}
+				{
+					NIHI_SUMMON_NPC_TYPE_t type;
+					NIHI_SUMMON_NPC_CLASS_t npc;
+					npc.fWeight = 100.0f;
+					npc.iszClassname = MAKE_STRING( "npc_bullsquid_melee" );
+					type.listClasses.AddToTail( npc );
+					type.fMultiPushDist = sk_nihi_summon_wave_mbq1_multi_push_dist.GetFloat();
+					type.nPerNode = sk_nihi_summon_wave_mbq1_per_node.GetFloat();
+					type.bAir = false;
+					type.fRadMin = sk_nihi_summon_wave_mbq1_rad_min.GetFloat();
+					type.fRadMax = sk_nihi_summon_wave_mbq1_rad_max.GetFloat();
+					type.nMin = sk_nihi_summon_wave_mbq1_min.GetInt();
+					type.nMax = sk_nihi_summon_wave_mbq1_max.GetInt();
+					m_listSummonTypes.AddToTail( type );
+				}
 			}
 		}
 		break;
@@ -1194,22 +1213,25 @@ void CNPC_Nihilanth::SetupSummonData( NIHILANT_STATE_T state )
 			SummonClearData();
 			m_nSummonMaxBeforeNextAttack = sk_nihi_summon_max_before_next_attack_p2.GetInt();
 			m_fSummonTimeDelayToIgnoreNPCCount = sk_nihi_summon_time_delay_to_ignore_npc_count_2.GetFloat();
-			sk_nihi_summon_mix_type.GetInt();
 
-			NIHI_SUMMON_NPC_TYPE_t type;
-			NIHI_SUMMON_NPC_CLASS_t npc;
-			npc.fWeight = 100.0f;
-			npc.iszClassname = MAKE_STRING( "npc_houndeye" );
-			type.listClasses.AddToTail( npc );
-			NIHI_SUMMON_TYPE( he1, false );
-		}
-		{
-			NIHI_SUMMON_NPC_TYPE_t type;
-			NIHI_SUMMON_NPC_CLASS_t npc;
-			npc.fWeight = 100.0f;
-			npc.iszClassname = MAKE_STRING( "npc_xontroller" );
-			type.listClasses.AddToTail( npc );
-			NIHI_SUMMON_TYPE( xc3, true );
+			if ( sk_nihi_summon_mix_type.GetInt() == 1 )
+			{
+				NIHI_SUMMON_NPC_TYPE_t type;
+				NIHI_SUMMON_NPC_CLASS_t npc;
+				npc.fWeight = 100.0f;
+				npc.iszClassname = MAKE_STRING( "npc_houndeye" );
+				type.listClasses.AddToTail( npc );
+				NIHI_SUMMON_TYPE( he1, false );
+			}
+			else
+			{
+				NIHI_SUMMON_NPC_TYPE_t type;
+				NIHI_SUMMON_NPC_CLASS_t npc;
+				npc.fWeight = 100.0f;
+				npc.iszClassname = MAKE_STRING( "npc_houndeye" );
+				type.listClasses.AddToTail( npc );
+				NIHI_SUMMON_TYPE( he1, false );
+			}
 		}
 		break;
 
@@ -1220,36 +1242,58 @@ void CNPC_Nihilanth::SetupSummonData( NIHILANT_STATE_T state )
 			m_nSummonMaxBeforeNextAttack = sk_nihi_summon_max_before_next_attack_p3.GetInt();
 			m_fSummonTimeDelayToIgnoreNPCCount = sk_nihi_summon_time_delay_to_ignore_npc_count_3.GetFloat();
 
-			if ( sk_nihi_summon_mix_type.GetInt() == 0 )
+			if ( sk_nihi_summon_mix_type.GetInt() == 1 )
 			{
-				NIHI_SUMMON_NPC_TYPE_t type;
-				NIHI_SUMMON_NPC_CLASS_t npc;
-				npc.fWeight = 30.0f;
-				npc.iszClassname = MAKE_STRING( "npc_bullsquid" );
-				type.listClasses.AddToTail( npc );
-				npc.fWeight = 70.0f;
-				npc.iszClassname = MAKE_STRING( "npc_bullsquid_melee" );
-				type.listClasses.AddToTail( npc );
-				NIHI_SUMMON_TYPE( bq3, false );
+				{
+					NIHI_SUMMON_NPC_TYPE_t type;
+					NIHI_SUMMON_NPC_CLASS_t npc;
+					npc.fWeight = 100.0f;
+					npc.iszClassname = MAKE_STRING( "npc_xontroller" );
+					type.listClasses.AddToTail( npc );
+					NIHI_SUMMON_TYPE( xc3, true );
+				}
+				{
+					NIHI_SUMMON_NPC_TYPE_t type;
+					NIHI_SUMMON_NPC_CLASS_t npc;
+					npc.fWeight = 100.0f;
+					npc.iszClassname = MAKE_STRING( "npc_xen_grunt" );
+					type.listClasses.AddToTail( npc );
+					NIHI_SUMMON_TYPE( gr3, false );
+				}
 			}
+			else
 			{
-				NIHI_SUMMON_NPC_TYPE_t type;
-				NIHI_SUMMON_NPC_CLASS_t npc;
-				npc.fWeight = 100.0f;
-				npc.iszClassname = MAKE_STRING( "npc_xontroller" );
-				type.listClasses.AddToTail( npc );
-				NIHI_SUMMON_TYPE( xc3, true );
-			}
-			{
-				NIHI_SUMMON_NPC_TYPE_t type;
-				NIHI_SUMMON_NPC_CLASS_t npc;
-				npc.fWeight = 50.0f;
-				npc.iszClassname = MAKE_STRING( "npc_xen_grunt" );
-				type.listClasses.AddToTail( npc );
-				npc.fWeight = 50.0f;
-				npc.iszClassname = MAKE_STRING( "npc_alien_grunt_melee" );
-				type.listClasses.AddToTail( npc );
-				NIHI_SUMMON_TYPE( gr3, false );
+				if ( sk_nihi_summon_mix_type.GetInt() == 0 )
+				{
+					NIHI_SUMMON_NPC_TYPE_t type;
+					NIHI_SUMMON_NPC_CLASS_t npc;
+					npc.fWeight = 30.0f;
+					npc.iszClassname = MAKE_STRING( "npc_bullsquid" );
+					type.listClasses.AddToTail( npc );
+					npc.fWeight = 70.0f;
+					npc.iszClassname = MAKE_STRING( "npc_bullsquid_melee" );
+					type.listClasses.AddToTail( npc );
+					NIHI_SUMMON_TYPE( bq3, false );
+				}
+				{
+					NIHI_SUMMON_NPC_TYPE_t type;
+					NIHI_SUMMON_NPC_CLASS_t npc;
+					npc.fWeight = 100.0f;
+					npc.iszClassname = MAKE_STRING( "npc_xontroller" );
+					type.listClasses.AddToTail( npc );
+					NIHI_SUMMON_TYPE( xc3, true );
+				}
+				{
+					NIHI_SUMMON_NPC_TYPE_t type;
+					NIHI_SUMMON_NPC_CLASS_t npc;
+					npc.fWeight = 50.0f;
+					npc.iszClassname = MAKE_STRING( "npc_xen_grunt" );
+					type.listClasses.AddToTail( npc );
+					npc.fWeight = 50.0f;
+					npc.iszClassname = MAKE_STRING( "npc_alien_grunt_melee" );
+					type.listClasses.AddToTail( npc );
+					NIHI_SUMMON_TYPE( gr3, false );
+				}
 			}
 		}
 		break;
@@ -1265,8 +1309,8 @@ void CNPC_Nihilanth::SetupSummonData( NIHILANT_STATE_T state )
 	{ \
 		NIHI_TELEPROP_PROP_VARIANT_t variant; \
 		variant.fWeight = mass; \
-		variant.pszModel = model; \
-		variant.pszPortalModel = "models/props_xen/c4a4/nihilanth_teleprop_portal.mdl"; \
+		variant.iszModel = MAKE_STRING( model ); \
+		variant.iszPortalModel = MAKE_STRING( "models/props_xen/c4a4/nihilanth_teleprop_portal.mdl" ); \
 		variant.fPortalScale = 100.0f; \
 		m_TelePropData.listVariants.AddToTail( variant ); \
 	}
@@ -4316,7 +4360,7 @@ void CNPC_Nihilanth::SummonWaveNPC( int nType, int nNodes, int nCount, const NIH
 		}
 		const NIHI_SUMMON_NPC_CLASS_t &npc = type.listClasses[iClass];
 
-		if ( iLast < 0 || i == 0 || m_listSummonSpawnQueue[iLast].listTypes.Count() >= nPerNode )
+		if ( i == 0 || iLast < 0 || m_listSummonSpawnQueue[iLast].listTypes.Count() >= nPerNode )
 		{
 			NIHI_SUMMON_SPAWN_NODE_t node;
 			node.vecPos = listNodes[iNode];
