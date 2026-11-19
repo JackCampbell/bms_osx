@@ -48,6 +48,10 @@ MOVE = {
     'CParamsDefinition<weaponParams_t>::': 'game/shared/bms/bm_params_weapons.cpp',
     'GetActivityFlags(': 'game/shared/bms/BotAIActivityFlags.cpp',
     'INextBotEventResponder::': 'game/shared/bms/BotAIActivityFlags.cpp',
+    'CGameMovement::TracePlayerBBox(': 'game/shared/bms/bms_gamemovement.cpp',
+    'CBlackMesaSharedGibManager::': 'game/shared/bms/bms_gib_manager_shared.cpp',
+    'CUtlMemory<UtlLinkedListElem_t<CHandle<CBaseAnimating>, unsigned short>, unsigned short>::Grow(':
+        'game/shared/bms/bms_gib_manager_shared.cpp',
 }
 
 

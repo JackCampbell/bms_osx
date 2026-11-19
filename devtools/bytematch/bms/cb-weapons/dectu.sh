@@ -14,7 +14,7 @@ mkdir -p "$G/scripts" "$G/dec" && cp "$S/DecompList.java" "$G/scripts/"
 for t in "$@"; do
   b=$(basename "$t" .cpp)
   "$P" "$HERE/tumatch.py" --list "$b" > "$G/dec/$b.lst"
-  JAVA_HOME=${JAVA_HOME:-/opt/homebrew/opt/openjdk} "$G/ghidra_12.2_PUBLIC/support/analyzeHeadless" "$G/proj" bms \
+  JAVA_HOME=${JAVA_HOME:-$(/usr/libexec/java_home -v 21)} "$G/ghidra_12.2_PUBLIC/support/analyzeHeadless" "$G/proj" bms \
     -process server_srv.so -noanalysis -readOnly -scriptPath "$G/scripts" \
     -postScript DecompList.java "$G/dec/$b.lst" "$G/dec/$b.c" > "$G/dec/$b.log" 2>&1 || tail -20 "$G/dec/$b.log"
   "$P" "$S/annotate.py" "$G/dec/$b.c" > "$G/dec/$b.c.tmp" && mv "$G/dec/$b.c.tmp" "$G/dec/$b.c"
