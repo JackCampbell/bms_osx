@@ -902,6 +902,13 @@ named exact, +27 -0, bytes 59.4 -> 69.0 % (all in `particles.o`:
 `CParticleCollection` bounds, translucency/batching queries, `Render`,
 `SkipToTime`, def-list linking, and `CParticleSystemMgr::CreateParticleCollection`
 / kill lists). Landed as filed with the comment shortened.
+Client sample afterwards (coordinator request), tree `c` (bms-int-3 + this
+branch 90739448), `particles_new`, `particle_property`, `c_particle_system`,
+`particlemgr`, `particles_simple`, `c_te_effect_dispatch`, `fx_impact`,
+`c_baseanimating` with and without the change: 680 -> 712 / 805 named exact,
++32 -0, found 879 -> 934 / 1044 (`CNewParticleEffect` control points,
+`Update`, `StopEmission`; `CParticleMgr` update/retire/sim-list functions;
+`CParticleProperty::StopEmission*`).
 
 ### 58. matsys_controls: `CPotteryWheelPanel::ResetView`, `CMDLPanel` bodygroups, colour picker handlers
 
