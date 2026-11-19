@@ -18,6 +18,8 @@
 #include "bms_shareddefs.h"
 
 class CNPC_NihilanthPylon;
+class CNewLightPoint;
+class CDynamicProp;
 
 enum NIHILANT_STATE_T
 {
@@ -64,8 +66,8 @@ enum NIHI_WT_TYPES_T
 	NIHI_WT_TELEKINESIS,
 	NIHI_WT_TELEPROPS,
 	NIHI_WT_CAMP,
-	NIHI_WT_BEAMSWIPE,
 	NIHI_WT_BARRIERS,
+	NIHI_WT_BEAMSWIPE,
 
 	NIHI_WT_COUNT
 };
@@ -74,7 +76,7 @@ struct NIHI_ATTACK_WT_t
 {
 	int		nWeight;
 	CUtlVectorFixed<float, 100> listTimes;
-	float	fLastTime;
+	float	fCoolDownMin;
 	float	fCoolDown;
 	int		nCount;
 };
@@ -146,8 +148,8 @@ struct NIHIParams_t
 			arrAtksBlocked[NIHI_WT_TELEKINESIS] += flDelta;
 			arrAtksBlocked[NIHI_WT_TELEPROPS] += flDelta;
 			return;
-		case NIHI_WT_BARRIERS:
-			arrAtksBlocked[NIHI_WT_BARRIERS] += flDelta;
+		case NIHI_WT_BEAMSWIPE:
+			arrAtksBlocked[NIHI_WT_BEAMSWIPE] += flDelta;
 			break;
 		default:
 			break;
@@ -174,7 +176,7 @@ struct NIHI_TELEPROP_SPAWN_t
 struct NIHI_TELEPROP_DATA_t
 {
 	bool		bUseFaceNodes;
-	float		fCountOnFace;
+	float		fRadius;
 	int			nMin;
 	int			nMax;
 	float		fTimeBetweenSpawns;
@@ -223,6 +225,7 @@ class CNPC_Nihilanth : public CAI_BaseFlyer, protected CEntityWithNihiShield, pu
 
 public:
 	CNPC_Nihilanth();
+	virtual ~CNPC_Nihilanth();
 
 	virtual void	Spawn( void );
 	virtual void	Precache( void );
@@ -468,8 +471,8 @@ public:
 	float	m_fHealDefendersTime;
 	bool	m_bFirstHealInPhase2;
 	CUtlVectorFixed<CNPC_NihilanthPylon *, 9> m_listPylons;
-	CBaseEntity *m_pRockBarrier1;
-	CBaseEntity *m_pRockBarrier2;
+	CDynamicProp *m_pRockBarrier1;
+	CDynamicProp *m_pRockBarrier2;
 	COutputEvent m_OnPhase2Enter;
 	COutputEvent m_OnPhase3Enter;
 	COutputEvent m_OnPhase4Enter;
@@ -482,8 +485,8 @@ public:
 	NIHIParams_t myParams;
 
 	int		m_tNHState;
-	CBaseEntity *m_pLightL;
-	CBaseEntity *m_pLightR;
+	CNewLightPoint *m_pLightL;
+	CNewLightPoint *m_pLightR;
 	int		m_arrBeamIndex[9];
 	float	m_flNextPossibleHealingRequestTime;
 	float	m_flLastHealingRequestTime;

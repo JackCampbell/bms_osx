@@ -19,6 +19,8 @@
 #include "eventlist.h"
 #include "activitylist.h"
 #include "IEffects.h"
+#include "newlights.h"
+#include "hl2_shareddefs.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -689,9 +691,9 @@ CNPC_Nihilanth::CNPC_Nihilanth()
 
 	for ( int i = 0; i < NIHI_WT_COUNT; i++ )
 	{
+		myParams.arrAtks[i].fCoolDownMin = -1.0f;
 		myParams.arrAtks[i].nWeight = 0;
 		myParams.arrAtks[i].listTimes.RemoveAll();
-		myParams.arrAtks[i].fLastTime = -1.0f;
 		myParams.arrAtksBlocked[i] = 0;
 		myParams._debug_AIP[i] = 0;
 		myParams.arrAtksPRobBuff[i] = 0;
@@ -978,7 +980,7 @@ void CNPC_Nihilanth::OnHoleDamage( const CTakeDamageInfo &info )
 
 int FunCompareVectors( const Vector *a, const Vector *b )
 {
-	return ( *b - g_tempVectorRef ).Length() < ( *a - g_tempVectorRef ).Length();
+	return ( *a - g_tempVectorRef ).Length() > ( *b - g_tempVectorRef ).Length();
 }
 
 void CNPC_Nihilanth::TraceAttack( const CTakeDamageInfo &inputInfo, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator )
@@ -1024,6 +1026,10 @@ int CNPC_Nihilanth::OnTakeDamage_Dying( const CTakeDamageInfo &info )
 	return BaseClass::OnTakeDamage_Dying( info );
 }
 
+CNPC_Nihilanth::~CNPC_Nihilanth()
+{
+}
+
 void CNPC_Nihilanth::RegisterPylon( CNPC_NihilanthPylon *pPylon )
 {
 	m_listPylons.AddToTail( pPylon );
@@ -1032,6 +1038,266 @@ void CNPC_Nihilanth::RegisterPylon( CNPC_NihilanthPylon *pPylon )
 bool CNPC_Nihilanth::IsThereAPylonWithOkCrystals( void )
 {
 	return false;
+}
+
+void CNPC_Nihilanth::Spawn( void )
+{
+	Precache();
+	SetModel( "models/xenians/nihilanth.mdl" );
+
+	BaseClass::Spawn();
+
+	SetMoveType( MOVETYPE_FLY );
+	SetSolid( SOLID_BBOX );
+	SetCollisionGroup( BMSCOLLISION_GROUP_NIHILANTH );
+	SetSolidFlags( FSOLID_NOT_STANDABLE );
+	SetAnimatedEveryTick( true );
+	SetHullType( (Hull_t)14 );
+	SetHullSizeNormal();
+
+	float flScale = sk_nihi_collision_scale.GetFloat();
+	UTIL_SetSize( this, Vector( -16 * flScale, -16 * flScale, -28 * flScale ), Vector( 16 * flScale, 16 * flScale, 38 * flScale ) );
+	CollisionProp()->SetSurroundingBoundsType( USE_HITBOXES );
+	UTIL_SetOrigin( this, GetAbsOrigin() - Vector( 0, 0, 64 ) );
+
+	m_iHealth = sk_nihi_hp_max.GetInt();
+	m_iMaxHealth = sk_nihi_hp_max.GetInt();
+	SetBloodColor( BLOOD_COLOR_YELLOW );
+	AddFlag( FL_NPC );
+	SetHintGroup( NULL_STRING );
+
+	CapabilitiesClear();
+	CapabilitiesAdd( bits_CAP_INNATE_RANGE_ATTACK1 | bits_CAP_FRIENDLY_DMG_IMMUNE );
+
+	SetViewOffset( Vector( 0, 0, 300 ) );
+	m_flFieldOfView = -1.0f;
+	SetDistLook( FLT_MAX );
+
+	NPCInit();
+
+	m_takedamage = DAMAGE_YES;
+	SetEnemy( UTIL_GetLocalPlayer() );
+	GetMotor()->SetMoveInterval( 0.001f );
+
+	m_pRockBarrier1 = dynamic_cast<CDynamicProp *>( CreateEntityByName( "prop_dynamic" ) );
+	if ( m_pRockBarrier1 )
+	{
+		m_pRockBarrier1->KeyValue( "fademindist", "-1" );
+		m_pRockBarrier1->KeyValue( "fademaxdist", "0" );
+		m_pRockBarrier1->KeyValue( "fadescale", "1" );
+		m_pRockBarrier1->KeyValue( "model", "models/props_xen/c4a4/nihilanth_groundrocks_alley.mdl" );
+	}
+	m_pRockBarrier1->SetAbsOrigin( GetAbsOrigin() - Vector( 0, 0, 1000 ) );
+	m_pRockBarrier1->Precache();
+	DispatchSpawn( m_pRockBarrier1 );
+	m_pRockBarrier1->Activate();
+
+	m_pRockBarrier2 = dynamic_cast<CDynamicProp *>( CreateEntityByName( "prop_dynamic" ) );
+	if ( m_pRockBarrier2 )
+	{
+		m_pRockBarrier2->KeyValue( "fademindist", "-1" );
+		m_pRockBarrier2->KeyValue( "fademaxdist", "0" );
+		m_pRockBarrier2->KeyValue( "fadescale", "1" );
+		m_pRockBarrier2->KeyValue( "model", "models/props_xen/c4a4/nihilanth_groundrocks_circle.mdl" );
+	}
+	m_pRockBarrier2->SetAbsOrigin( GetAbsOrigin() - Vector( 0, 0, 1000 ) );
+	m_pRockBarrier2->Precache();
+	DispatchSpawn( m_pRockBarrier2 );
+	m_pRockBarrier2->Activate();
+
+	SetupStateData();
+
+	m_AttackPsychokinesis.SetParentCombatCharacter( this );
+	m_AttackBlastRain.SetParentCombatCharacter( this );
+
+	ClearCondition( COND_NIHI_BREAK_FORCED_IDLE );
+
+	if ( !m_pLightL )
+	{
+		m_pLightL = (CNewLightPoint *)CreateEntityByName( "newlight_point" );
+		m_pLightL->SetParent( this, m_arrBeamIndex[0] );
+		m_pLightL->SetLocalOrigin( vec3_origin );
+		m_pLightL->m_tLightType = 2;
+		m_pLightL->m_tColor.SetR( 255 );
+		m_pLightL->m_tColor.SetG( 255 );
+		m_pLightL->m_tColor.SetB( 255 );
+		m_pLightL->m_tColor.SetA( 255 );
+		m_pLightL->m_fRange = 5000.0f;
+		m_pLightL->m_fIntensity = 4000.0f;
+		m_pLightL->m_bEnabled = false;
+	}
+
+	if ( !m_pLightR )
+	{
+		m_pLightR = (CNewLightPoint *)CreateEntityByName( "newlight_point" );
+		m_pLightR->SetParent( this, m_arrBeamIndex[1] );
+		m_pLightR->SetLocalOrigin( vec3_origin );
+		m_pLightR->m_tLightType = 2;
+		m_pLightR->m_tColor.SetR( 255 );
+		m_pLightR->m_tColor.SetG( 255 );
+		m_pLightR->m_tColor.SetB( 255 );
+		m_pLightR->m_tColor.SetA( 255 );
+		m_pLightR->m_fRange = 5000.0f;
+		m_pLightR->m_fIntensity = 4000.0f;
+		m_pLightR->m_bEnabled = false;
+	}
+}
+
+#define NIHI_ATK( type, min, cd, cnt ) \
+	myParams.arrAtks[type].fCoolDownMin = min; \
+	myParams.arrAtks[type].fCoolDown = cd; \
+	myParams.arrAtks[type].nCount = cnt;
+
+#define NIHI_TELEPROP_VARIANT( mass, model ) \
+	{ \
+		NIHI_TELEPROP_PROP_VARIANT_t variant; \
+		variant.fMass = mass; \
+		variant.pszModel = model; \
+		variant.pszPortalModel = "models/props_xen/c4a4/nihilanth_teleprop_portal.mdl"; \
+		variant.fPortalScale = 100.0f; \
+		m_TelePropData.listVariants.AddToTail( variant ); \
+	}
+
+void CNPC_Nihilanth::SetupStateData( void )
+{
+	ClearCondition( COND_NIHI_TAUNT );
+
+	myParams.distToEnemy = 0.0f;
+	myParams.zone = 0;
+	myParams.lastsched = 0;
+	myParams.hpLostTracker = 0.0f;
+	myParams.lastHpLostTime = 0.0f;
+	myParams.bLatScheduleWasRelief = false;
+	myParams.shieldDmgTracker = 0.0f;
+	myParams.lastShieldDmgTime = 0.0f;
+	myParams.playerCampingMeter = 0.0f;
+	myParams.bPlayerInHealingPool = false;
+	myParams.playerHealingTime = 0.0f;
+	myParams.bPlayerDamaged = false;
+	myParams.lastPlayerDmgTime = -10.0f;
+	myParams.lastPlayerHP = -1.0f;
+	myParams.lastPlayerHPTime = 0.0f;
+	myParams.nextFlinchTime = -10.0f;
+	myParams.bCanFlinch = true;
+	myParams.nextAttackTime = 0.0f;
+
+	for ( int i = 0; i < NIHI_WT_COUNT; i++ )
+	{
+		myParams.arrAtks[i].fCoolDownMin = -1.0f;
+		myParams.arrAtks[i].nWeight = 0;
+		myParams.arrAtks[i].listTimes.RemoveAll();
+		myParams.arrAtksBlocked[i] = 0;
+		myParams._debug_AIP[i] = 0;
+		myParams.arrAtksPRobBuff[i] = 0;
+	}
+
+	SetupSummonData( NH_STATE_IDLE );
+
+	switch ( m_tNHState )
+	{
+	case NH_STATE_PHASE1:
+		NIHI_ATK( NIHI_WT_BALLZ, 0, sk_nihi_p1_ballz_cd.GetFloat(), sk_nihi_p1_ballz_cnt.GetInt() );
+		NIHI_ATK( NIHI_WT_ZAP, 0, sk_nihi_p1_zap_cd.GetFloat(), sk_nihi_p1_zap_cnt.GetInt() );
+		NIHI_ATK( NIHI_WT_MORTAR, 0, sk_nihi_p1_mortar_cd.GetFloat(), sk_nihi_p1_mortar_cnt.GetInt() );
+		NIHI_ATK( NIHI_WT_SUMMON, sk_nihi_p1_summon_cd_min.GetFloat(), sk_nihi_p1_summon_cd.GetFloat(), sk_nihi_p1_summon_cnt.GetInt() );
+		NIHI_ATK( NIHI_WT_SHOCKWAVE, 0, sk_nihi_p1_shockwave_cd.GetFloat(), sk_nihi_p1_shockwave_cnt.GetInt() );
+		NIHI_ATK( NIHI_WT_HEALING, sk_nihi_p1_healing_cd_min.GetFloat(), FLT_MAX, 0 );
+		NIHI_ATK( NIHI_WT_TELEKINESIS, 0, sk_nihi_p1_tk_cd.GetFloat(), sk_nihi_p1_tk_cnt.GetFloat() );
+		NIHI_ATK( NIHI_WT_TELEPROPS, 0, sk_nihi_p1_tp_cd.GetFloat(), sk_nihi_p1_tp_cnt.GetInt() );
+		NIHI_ATK( NIHI_WT_CAMP, sk_nihi_p1_camp_cd_min.GetFloat(), sk_nihi_p1_camp_cd.GetFloat(), sk_nihi_p1_camp_cnt.GetInt() );
+		break;
+
+	case NH_STATE_PHASE2:
+		SetupSummonData( NH_STATE_PHASE1 );
+		NIHI_ATK( NIHI_WT_BALLZ, 0, sk_nihi_p2_ballz_cd.GetFloat(), sk_nihi_p2_ballz_cnt.GetInt() );
+		NIHI_ATK( NIHI_WT_ZAP, 0, sk_nihi_p2_zap_cd.GetFloat(), sk_nihi_p2_zap_cnt.GetInt() );
+		NIHI_ATK( NIHI_WT_MORTAR, sk_nihi_p2_mortar_cd_min.GetFloat(), sk_nihi_p2_mortar_cd.GetFloat(), sk_nihi_p2_mortar_cnt.GetInt() );
+		NIHI_ATK( NIHI_WT_SUMMON, sk_nihi_p2_summon_cd_min.GetFloat(), sk_nihi_p2_summon_cd.GetFloat(), sk_nihi_p2_summon_cnt.GetInt() );
+		NIHI_ATK( NIHI_WT_SHOCKWAVE, 0, sk_nihi_p2_shockwave_cd.GetFloat(), sk_nihi_p2_shockwave_cnt.GetInt() );
+		NIHI_ATK( NIHI_WT_HEALING, sk_nihi_p2_healing_cd_min.GetFloat(), sk_nihi_p2_healing_cd.GetFloat(), sk_nihi_p2_healing_cnt.GetInt() );
+		NIHI_ATK( NIHI_WT_TELEKINESIS, 0, sk_nihi_p2_tk_cd.GetFloat(), sk_nihi_p2_tk_cnt.GetFloat() );
+		NIHI_ATK( NIHI_WT_TELEPROPS, 0, sk_nihi_p2_tp_cd.GetFloat(), sk_nihi_p2_tp_cnt.GetInt() );
+		NIHI_ATK( NIHI_WT_CAMP, sk_nihi_p2_camp_cd_min.GetFloat(), sk_nihi_p2_camp_cd.GetFloat(), sk_nihi_p2_camp_cnt.GetInt() );
+		NIHI_ATK( NIHI_WT_BEAMSWIPE, sk_nihi_p2_bswipe_cd_min.GetFloat(), sk_nihi_p2_bswipe_cd.GetFloat(), sk_nihi_p2_bswipe_cnt.GetInt() );
+		break;
+
+	case NH_STATE_PHASE3:
+		NIHI_ATK( NIHI_WT_BALLZ, sk_nihi_p3_ballz_cd_min.GetFloat(), sk_nihi_p3_ballz_cd.GetFloat(), sk_nihi_p3_ballz_cnt.GetInt() );
+		NIHI_ATK( NIHI_WT_ZAP, sk_nihi_p3_zap_cd_min.GetFloat(), sk_nihi_p3_zap_cd.GetFloat(), sk_nihi_p3_zap_cnt.GetInt() );
+		NIHI_ATK( NIHI_WT_MORTAR, sk_nihi_p3_mortar_cd_min.GetFloat(), sk_nihi_p3_mortar_cd.GetFloat(), sk_nihi_p3_mortar_cnt.GetInt() );
+		NIHI_ATK( NIHI_WT_SHOCKWAVE, sk_nihi_p3_shockwave_cd_min.GetFloat(), sk_nihi_p3_shockwave_cd.GetFloat(), sk_nihi_p3_shockwave_cnt.GetInt() );
+		NIHI_ATK( NIHI_WT_VORTEXSHIELD, sk_nihi_p3_vs_cd_min.GetFloat() + sk_nihi_vs_time_gather.GetFloat() + sk_nihi_vs_time_prep_to_fire.GetFloat() + sk_nihi_vs_time_fire.GetFloat() + sk_nihi_vs_time_die.GetFloat(), sk_nihi_p3_vs_cd.GetFloat(), sk_nihi_p3_vs_cnt.GetInt() );
+		NIHI_ATK( NIHI_WT_TELEKINESIS, sk_nihi_p3_tk_cd_min.GetFloat(), sk_nihi_p3_tk_cd.GetFloat(), sk_nihi_p3_tk_cnt.GetInt() );
+		NIHI_ATK( NIHI_WT_TELEPROPS, sk_nihi_p3_tp_cd_min.GetFloat(), sk_nihi_p3_tp_cd.GetFloat(), sk_nihi_p3_tp_cnt.GetInt() );
+		NIHI_ATK( NIHI_WT_CAMP, sk_nihi_p3_camp_cd_min.GetFloat(), sk_nihi_p3_camp_cd.GetFloat(), sk_nihi_p3_camp_cnt.GetInt() );
+		NIHI_ATK( NIHI_WT_BARRIERS, sk_nihi_p3_barriers_min_cd.GetFloat(), 0, 0 );
+		NIHI_ATK( NIHI_WT_BEAMSWIPE, sk_nihi_p3_bswipe_cd_min.GetFloat(), sk_nihi_p3_bswipe_cd.GetFloat(), sk_nihi_p3_bswipe_cnt.GetInt() );
+		break;
+
+	case NH_STATE_PHASE4:
+		NIHI_ATK( NIHI_WT_MORTAR, sk_nihi_p4_mortar_cd_min.GetFloat(), sk_nihi_p4_mortar_cd.GetFloat(), sk_nihi_p4_mortar_cnt.GetInt() );
+		NIHI_ATK( NIHI_WT_SHOCKWAVE, sk_nihi_p4_shockwave_cd_min.GetFloat(), sk_nihi_p4_shockwave_cd.GetFloat(), sk_nihi_p4_shockwave_cnt.GetInt() );
+		NIHI_ATK( NIHI_WT_TELEKINESIS, sk_nihi_p4_tk_cd_min.GetFloat(), sk_nihi_p4_tk_cd.GetFloat(), sk_nihi_p4_tk_cnt.GetInt() );
+		NIHI_ATK( NIHI_WT_TELEPROPS, sk_nihi_p4_tp_cd_min.GetFloat(), sk_nihi_p4_tp_cd.GetFloat(), sk_nihi_p4_tp_cnt.GetInt() );
+		NIHI_ATK( NIHI_WT_CAMP, sk_nihi_p4_camp_cd_min.GetFloat(), sk_nihi_p4_camp_cd.GetFloat(), sk_nihi_p4_camp_cnt.GetInt() );
+		NIHI_ATK( NIHI_WT_BARRIERS, sk_nihi_p4_barriers_min_cd.GetFloat(), 0, 0 );
+		break;
+	}
+
+	m_TelePropData.bUseFaceNodes = false;
+	m_TelePropData.fRadius = FLT_MAX;
+	m_TelePropData.nMin = 0;
+	m_TelePropData.nMax = 0;
+	m_TelePropData.fTimeBetweenSpawns = 0;
+	m_TelePropData.fTimeToActivate = 0;
+	m_TelePropData.listVariants.RemoveAll();
+	m_TelePropData.listNodesOnFace.RemoveAll();
+	m_TelePropData.listNodes.RemoveAll();
+	m_TelePropData.listSpawnQueue.RemoveAll();
+	m_TelePropData.fNextSpawnTime = 0;
+	m_TelePropData.fCountOnFaceRatio = 0;
+
+	switch ( m_tNHState )
+	{
+	case NH_STATE_PHASE1:
+	case NH_STATE_PHASE2:
+	case NH_STATE_TELE_PROPS:
+	case NH_STATE_TELEPROPS_2:
+		m_TelePropData.nMin = sk_nihi_teleprop_p2_min.GetInt();
+		m_TelePropData.nMax = sk_nihi_teleprop_p2_max.GetInt();
+		m_TelePropData.fTimeBetweenSpawns = sk_nihi_teleprop_p2_time_to_activate.GetInt();
+		m_TelePropData.fTimeToActivate = sk_nihi_teleprop_p2_time_to_activate.GetInt();
+		m_TelePropData.fRadius = sk_nihi_teleprop_p2_rad.GetInt();
+		NIHI_TELEPROP_VARIANT( 33.0f, "models/props_vehicles/forklift01_phys.mdl" );
+		NIHI_TELEPROP_VARIANT( 33.0f, "models/props_vehicles/jeep01_phys.mdl" );
+		NIHI_TELEPROP_VARIANT( 34.0f, "models/props_vehicles/hummer_phys.mdl" );
+		break;
+
+	case NH_STATE_PHASE3:
+	case NH_STATE_TELEPROPS_3:
+		m_TelePropData.nMin = sk_nihi_teleprop_p3_min.GetInt();
+		m_TelePropData.nMax = sk_nihi_teleprop_p3_max.GetInt();
+		m_TelePropData.fTimeBetweenSpawns = sk_nihi_teleprop_p3_time_to_activate.GetInt();
+		m_TelePropData.fTimeToActivate = sk_nihi_teleprop_p3_time_to_activate.GetInt();
+		m_TelePropData.fRadius = sk_nihi_teleprop_p3_rad.GetInt();
+		m_TelePropData.fCountOnFaceRatio = sk_nihi_teleprop_p3_count_on_face.GetFloat();
+		NIHI_TELEPROP_VARIANT( 33.0f, "models/props_vehicles/abrams_phys.mdl" );
+		NIHI_TELEPROP_VARIANT( 33.0f, "models/props_vehicles/lav_phys.mdl" );
+		NIHI_TELEPROP_VARIANT( 34.0f, "models/props_industrial/shipping_crate_phys.mdl" );
+		break;
+
+	case NH_STATE_PHASE4:
+		m_TelePropData.nMin = sk_nihi_teleprop_p4_min.GetInt();
+		m_TelePropData.nMax = sk_nihi_teleprop_p4_max.GetInt();
+		m_TelePropData.fTimeBetweenSpawns = sk_nihi_teleprop_p4_time_to_activate.GetInt();
+		m_TelePropData.fTimeToActivate = sk_nihi_teleprop_p4_time_to_activate.GetInt();
+		m_TelePropData.fRadius = sk_nihi_teleprop_p4_rad.GetInt();
+		m_TelePropData.fCountOnFaceRatio = sk_nihi_teleprop_p4_count_on_face.GetFloat();
+		NIHI_TELEPROP_VARIANT( 33.0f, "models/props_vehicles/abrams_phys.mdl" );
+		NIHI_TELEPROP_VARIANT( 33.0f, "models/props_vehicles/lav_phys.mdl" );
+		NIHI_TELEPROP_VARIANT( 34.0f, "models/props_industrial/shipping_crate_phys.mdl" );
+		break;
+	}
 }
 
 void CNPC_Nihilanth::OnRestore( void )
@@ -1053,15 +1319,15 @@ bool CNPC_Nihilanth::FValidateHintType( CAI_Hint *pHint )
 	case 1207:
 	case 1208:
 		return true;
-	}
 
-	return BaseClass::FValidateHintType( pHint );
+	default:
+		return BaseClass::FValidateHintType( pHint );
+	}
 }
 
 //-----------------------------------------------------------------------------
 // Not yet written
 //-----------------------------------------------------------------------------
-void CNPC_Nihilanth::Spawn( void ) { BaseClass::Spawn(); }
 void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent ) { BaseClass::HandleAnimEvent( pEvent ); }
 int CNPC_Nihilanth::OnTakeDamage_Alive( const CTakeDamageInfo &info ) { return BaseClass::OnTakeDamage_Alive( info ); }
 void CNPC_Nihilanth::NPCThink( void ) { BaseClass::NPCThink(); }
@@ -1076,7 +1342,6 @@ void CNPC_Nihilanth::UnRegisterPylon( CNPC_NihilanthPylon *pPylon ) {}
 void CNPC_Nihilanth::InputChangeInternalState( inputdata_t &inputdata ) {}
 void CNPC_Nihilanth::InputOnPhaseEnd( inputdata_t &inputdata ) {}
 void CNPC_Nihilanth::InputUnRegisterPylon( inputdata_t &inputdata ) {}
-void CNPC_Nihilanth::SetupStateData( void ) {}
 void CNPC_Nihilanth::SetupSummonData( NIHILANT_STATE_T state ) {}
 void CNPC_Nihilanth::OnPhaseEnd( NIHILANT_STATE_T state ) {}
 int CNPC_Nihilanth::SelectCombatSchedule( void ) { return SCHED_NONE; }

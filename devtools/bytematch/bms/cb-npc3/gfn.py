@@ -20,6 +20,15 @@ def dtrel(m):
 def main():
     text = open(sys.argv[1], errors='replace').read()
     text = re.sub(r'\(int\)&__DT_REL\[0x([0-9a-f]+)\]\.(r_offset|r_info) \+ (\w+)', dtrel, text)
+    # inlined ConVar::GetFloat / GetInt: `if (cv.m_pParent == &cv) x = cv.m_Value ^ key; else x = cv.vcall();`
+    cv = re.compile(r'if \(\(undefined1 \*\)(\w+)\._28_4_ == \1\)\s*\{\s*([^=;{}]+?) = [^;{}]*\1\._(44|48)_4_[^;{}]*;\s*\}'
+                    r'\s*else\s*\{[^{}]*?\}')
+    text = cv.sub(lambda m: '%s = %s.%s();' % (m.group(2), m.group(1), 'GetFloat' if m.group(3) == '44' else 'GetInt'), text)
+    cv2 = re.compile(r'if \(\(undefined1 \*\)\w+ == (\w+)\)\s*\{\s*([^=;{}]+?) = [^;{}]*\1\._(44|48)_4_[^;{}]*;\s*\}'
+                     r'\s*else\s*\{[^{}]*?\}')
+    text = cv2.sub(lambda m: '%s = %s.%s();' % (m.group(2), m.group(1), 'GetFloat' if m.group(3) == '44' else 'GetInt'), text)
+    text = re.sub(r'(?m)^\s*\w+ = (?:\(\w+ \*\))?\w+\._28_4_;\n', '', text)
+    text = re.sub(r'\(int\)(fVar\d+)', r'\1', text)
     parts = re.split(r'(?m)^(?=// ==== 0x)', text)
     if sys.argv[2] == '--list':
         for p in parts:
