@@ -52,12 +52,15 @@ class Module:
         self.functions = []
         self.image_base = 0
         self.image_end = 0
+        self.got = None               # ELF i386 GOT address (value of the PIC register after the thunk/add)
         self.code = []                # [(vaddr, bytes, section name)] executable regions
         self.notes = []
         self.build_inputs = []
         self.debug_map = []           # Mach-O N_OSO: [(object path, mtime)] in link order
         self.obj_paths = {}           # function addr -> object path from the debug map
         self._names = {}              # addr -> [keys] for relocation-target resolution
+        self._sizes = {}              # addr -> symbol size, where the format records one
+        self._sized = None
         self._starts = None
 
     @property
@@ -69,13 +72,26 @@ class Module:
         """Absolute addresses cannot be told from small constants in images based at 0."""
         return self.image_base < 0x10000
 
-    def add_name(self, addr, key):
+    def add_name(self, addr, key, size=0):
         lst = self._names.setdefault(addr, [])
         if key not in lst:
             lst.append(key)
+        if size > self._sizes.get(addr, 0):
+            self._sizes[addr] = size
+            self._sized = None
 
     def resolve(self, addr):
         return self._names.get(addr, [])
+
+    def containing(self, addr):
+        """(names, offset) of the sized symbol whose extent holds `addr`, else None."""
+        if self._sized is None:
+            self._sized = sorted(self._sizes)
+        i = bisect.bisect_right(self._sized, addr) - 1
+        if i < 0:
+            return None
+        a = self._sized[i]
+        return (self._names[a], addr - a) if addr - a < self._sizes[a] else None
 
     def read(self, addr, size):
         for va, data, _ in self.code:

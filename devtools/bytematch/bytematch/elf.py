@@ -47,6 +47,9 @@ def load(path, data, member=None):
     if linked and alloc:
         mod.image_base = min(s['addr'] for s in alloc)
         mod.image_end = max(s['addr'] + s['size'] for s in alloc)
+        got = next((s for s in secs if s.get('name') == '.got.plt'), None) or next(
+            (s for s in secs if s.get('name') == '.got'), None)
+        mod.got = got['addr'] if got else None
     code_secs = [s for s in secs if s['type'] == 1 and s['flags'] & SHF_EXECINSTR and not s['name'].startswith('.plt')]
     code_idx = {s['index']: s for s in code_secs}
     for s in secs:
@@ -78,7 +81,7 @@ def load(path, data, member=None):
             if shndx == 0 or shndx >= 0xff00 or not name or typ == STT_SECTION:
                 continue
             va = va_of(shndx, value)
-            mod.add_name(va, canonical('elf', name))
+            mod.add_name(va, canonical('elf', name), size)
             if typ not in (STT_FUNC, STT_GNU_IFUNC) or shndx not in code_idx:
                 continue
             if (name, va) in seen:

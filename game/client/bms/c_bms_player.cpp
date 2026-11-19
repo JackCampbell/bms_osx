@@ -52,7 +52,6 @@ extern int g_nKillCamMode;
 extern float UTIL_WaterLevel( const Vector &position, float minz, float maxz );
 
 void SpawnBlood( Vector vecSpot, const Vector &vecDir, int bloodColor, float flDamage );
-void UTIL_ArmorImpact( const Vector &pos, const Vector &dir, int amount, C_BaseEntity *pEntity = NULL );
 
 static void cl_charactertype_changed( IConVar *pConVar, const char *pOldValue, float flOldValue );
 
@@ -127,12 +126,12 @@ public:
 
 			SClientRagdollParams params;
 			params.deathFlags = m_nDeathFlags;
+			params.health = pPlayer->GetMaxHealth();
 			params.ragdollType = 2;
 			params.gibType = 2;
-			params.health = pPlayer->GetMaxHealth();
 			memcpy( params.unknown10, m_ModulationColors, sizeof( params.unknown10 ) );
 
-			m_hClientRagdoll = pAnimating->BecomeRagdollOnClient( params );
+			m_hClientRagdoll = pAnimating->C_BaseAnimating::BecomeRagdollOnClient( params );
 			CopyRagdollAnimationLayers( pAnimating );
 		}
 
@@ -408,7 +407,7 @@ void C_BlackMesaPlayer::TraceAttack( const CTakeDamageInfo &info, const Vector &
 			CPASFilter filter( data.m_vOrigin );
 			te->DispatchEffect( filter, 0.0, data.m_vOrigin, "ArmorEnergyImpact", data );
 
-			UTIL_ArmorImpact( vecOrigin, -ptr->plane.normal, (int)info.GetDamage() );
+			UTIL_ArmorImpactEffect( vecOrigin, -ptr->plane.normal, (int)info.GetDamage() );
 			return;
 		}
 
@@ -420,7 +419,7 @@ void C_BlackMesaPlayer::TraceAttack( const CTakeDamageInfo &info, const Vector &
 	}
 }
 
-C_BaseAnimating *C_BlackMesaPlayer::BecomeRagdollOnClient( void )
+C_BaseAnimating *C_BlackMesaPlayer::BecomeRagdollOnClient( const SClientRagdollParams &params )
 {
 	return NULL;
 }
@@ -513,7 +512,7 @@ void C_BlackMesaPlayer::UpdateFlashlightEffects( void )
 					AngleVectors( angles, &vecForward, &vecRight, &vecUp );
 
 					trace_t tr;
-					UTIL_TraceLine( vecOrigin, vecOrigin + vecForward * r_flashlight_3rd_person_range.GetFloat(), MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
+					UTIL_TraceLine( vecOrigin, vecOrigin + vecForward * r_flashlight_3rd_person_range.GetFloat(), MASK_SHOT & ~CONTENTS_HITBOX, this, COLLISION_GROUP_NONE, &tr );
 
 					if ( !m_hFlashlightEffect )
 					{
@@ -781,9 +780,7 @@ void C_BlackMesaPlayer::AvoidPlayers( CUserCmd *pCmd )
 		VectorSubtract( pIntersectPlayer->WorldSpaceCenter(), vecBMPlayerCenter, vecDelta );
 
 		Vector vRad = pIntersectPlayer->WorldAlignMaxs() - pIntersectPlayer->WorldAlignMins();
-		vRad.z = 0;
-
-		flAvoidRadius = vRad.Length();
+		flAvoidRadius = vRad.Length2D();
 	}
 
 	float flPushStrength = RemapValClamped( vecDelta.Length(), flAvoidRadius, 0, 0, 256.0f ); //flPushScale;
@@ -849,7 +846,7 @@ void C_BlackMesaPlayer::AvoidPlayers( CUserCmd *pCmd )
 
 	// Don't push the player off a ledge.
 	trace_t tr;
-	CTraceFilterNoNPCsOrPlayer filter( this, COLLISION_GROUP_PLAYER_MOVEMENT );
+	CTraceFilterNoNPCsOrPlayer filter( NULL, COLLISION_GROUP_PLAYER_MOVEMENT );
 	Vector vecPush20 = vDirection * 20.0f;
 	UTIL_TraceHull( GetAbsOrigin() + vecPush20, GetAbsOrigin() - Vector( 0, 0, m_Local.m_flStepSize ) + vecPush20, GetPlayerMins(), GetPlayerMaxs(), MASK_PLAYERSOLID, &filter, &tr );
 	if ( !tr.DidHit() )
@@ -1104,7 +1101,7 @@ void C_BlackMesaPlayer::ResetFlexWeights( CStudioHdr *pStudioHdr )
 	m_iv_flexWeight.Reset();
 }
 
-inline ConVar *GetCharacterFlexConVar( int iFlex )
+inline ConVar *GetCharacterFlexConVarInline( int iFlex )
 {
 	static bool s_bInitialized = false;
 	static ConVar *s_pFlexConVars[36];
@@ -1154,6 +1151,11 @@ inline ConVar *GetCharacterFlexConVar( int iFlex )
 	}
 
 	return s_pFlexConVars[iFlex];
+}
+
+ConVar *GetCharacterFlexConVar( int iFlex )
+{
+	return GetCharacterFlexConVarInline( iFlex );
 }
 
 inline int GetCharacterFlexIndex( const char *pszFlexName )
@@ -1271,7 +1273,7 @@ void C_BlackMesaPlayer::UpdateCharacterFlexes( bool bFindControllers )
 	{
 		float flWeight;
 		ConVar *pConVar;
-		if ( IsLocalPlayer() && ( pConVar = GetCharacterFlexConVar( i ) ) != NULL )
+		if ( IsLocalPlayer() && ( pConVar = GetCharacterFlexConVarInline( i ) ) != NULL )
 		{
 			flWeight = pConVar->GetFloat();
 		}
@@ -1292,7 +1294,7 @@ static void CC_RandomizeCharacterFlexes( const CCommand &args )
 
 	for ( int i = 0; i < 36; i++ )
 	{
-		IConVar *pConVar = GetCharacterFlexConVar( i );
+		IConVar *pConVar = GetCharacterFlexConVarInline( i );
 		if ( pConVar )
 		{
 			float flValue = RandomFloat( 0.0f, 1.0f );
@@ -1706,7 +1708,7 @@ void C_BlackMesaPlayer::ApplyCharacterPreset( void )
 			int iFlex = GetCharacterFlexIndex( pStudioHdr->pFlexcontroller( i )->pszName() );
 			if ( iFlex >= 0 && iFlex < 36 )
 			{
-				ConVar *pConVar = GetCharacterFlexConVar( iFlex );
+				ConVar *pConVar = GetCharacterFlexConVarInline( iFlex );
 				if ( pConVar && fabs( flValue - pConVar->GetFloat() ) >= 0.001f )
 				{
 					pConVar->SetValue( flValue );
@@ -1761,7 +1763,7 @@ void C_BlackMesaPlayer::ClientPlayerRespawn( void )
 	{
 		float flWeight;
 		ConVar *pConVar;
-		if ( IsLocalPlayer() && ( pConVar = GetCharacterFlexConVar( i ) ) != NULL )
+		if ( IsLocalPlayer() && ( pConVar = GetCharacterFlexConVarInline( i ) ) != NULL )
 		{
 			flWeight = pConVar->GetFloat();
 		}
@@ -1794,7 +1796,7 @@ void C_BlackMesaPlayer::PreThink( void )
 
 const QAngle &C_BlackMesaPlayer::EyeAngles( void )
 {
-	if ( IsLocalPlayer() && !g_nKillCamMode )
+	if ( IsLocalPlayer( this ) && !g_nKillCamMode )
 	{
 		return BaseClass::EyeAngles();
 	}
