@@ -365,3 +365,23 @@ Measured (single TUs, r3 map, scout image): c_baseentity.o 563 -> 567 exact (+3,
 interpolatedvar.o 157 -> 160 (+3,105 B); client link 24 (this lane) `UpdateInterpolators`,
 `ResetGroundSpeed`, `NoteChanged` and `Interpolate( float, float )` exact (+6,686 B). Any client TU
 that inlines `NoteChanged` or the Hermite path should be re-measured.
+
+## bms-cb-weapons-r3: anim-state pose parameters (`ccl-world-a-playeranimstate-poseparams.patch`, session 11)
+
+Against `bm_playeranimstate.cpp` as of bms-ccl-shared b5cb1c69 (your 5aea1541 text plus their client blocks);
+your 2a9ab712 (OnNewModel) touches other lines, so it should apply alongside.
+
+- `ComputePoseParam_MoveYaw`: one pair of `SetPoseParameter( m_iMoveX/m_iMoveY, vecCurrentMoveYaw.x/.y )` after
+  `if ( bIsMoving ) { ... }` instead of SDK's pair in each arm; retail keeps the zero vector in a stack slot for
+  the not-moving path and jumps back into the shared pair. Client exact; server at retail size, 4 lines left
+  (x*x/y*y order in the inlined `CalcMovementSpeed`, whose out-of-line copy is exact).
+- `ComputePoseParam_AimYaw`: the pose index is chosen by an if/else around two `SetPoseParameter` calls (GCC
+  tail-merges them; retail branches after `AngleNormalize`), not a `?:` local. Server exact. The final
+  `SetAbsAngles( angle )` block is server-only (`#ifndef CLIENT_DLL`; the client's retail ends after
+  `m_bForceAimYaw = false`); client one alignment pad off.
+- Line numbers: the MoveYaw change is 6 lines shorter, so every later server line moves up 6 (no Assert after
+  line 856); the client `#line` directives in the patch carry the new numbers.
+- Tried without a gain (not in the patch): HL2MP's `HandleJumping` shape (nested if/else with the stores, one
+  `return true`) gets retail's middle and size-close (29 vs 61 lines) but makes the inlined copy in
+  `CalcMainActivity` 16 B longer on both builds; retail's out-of-line copy does not if-convert the float/start
+  store while its inlined copy does. `SetupPoseParameters` differs only in where the `ANIMTYPE_NONE` exit is placed.

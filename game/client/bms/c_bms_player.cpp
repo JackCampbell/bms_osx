@@ -126,12 +126,12 @@ public:
 
 			SClientRagdollParams params;
 			params.deathFlags = m_nDeathFlags;
+			params.health = pPlayer->GetMaxHealth();
 			params.ragdollType = 2;
 			params.gibType = 2;
-			params.health = pPlayer->GetMaxHealth();
 			memcpy( params.unknown10, m_ModulationColors, sizeof( params.unknown10 ) );
 
-			m_hClientRagdoll = pAnimating->BecomeRagdollOnClient( params );
+			m_hClientRagdoll = pAnimating->C_BaseAnimating::BecomeRagdollOnClient( params );
 			CopyRagdollAnimationLayers( pAnimating );
 		}
 
@@ -419,7 +419,7 @@ void C_BlackMesaPlayer::TraceAttack( const CTakeDamageInfo &info, const Vector &
 	}
 }
 
-C_BaseAnimating *C_BlackMesaPlayer::BecomeRagdollOnClient( void )
+C_BaseAnimating *C_BlackMesaPlayer::BecomeRagdollOnClient( const SClientRagdollParams &params )
 {
 	return NULL;
 }
