@@ -20,7 +20,7 @@
 #include <vgui_controls/Label.h>
 #include <vgui/ISurface.h>
 #include <KeyValues.h>
-#include "vgui_queuepanel.h"
+#include "vgui_controls/QueuePanel.h"
 #include <sstream>
 
 // memdbgon must be the last include file in a .cpp file!!!
