@@ -82,3 +82,27 @@
   xortEB `ClientThink` (1,271 B each) become exact and nothing in my 37 TUs regresses. The rest of
   retail's 0x110-byte growth comes after `m_pDef` (`CNewParticleEffect::m_bRemove` is +0x1b5c in
   retail, +0x1a54 with this patch); the particles library itself must be rebuilt and checked with it.
+
+## Session 6 requests
+
+- `ccl-npc-weapons-particleprop-addcontrolpoint-matoffset.patch` (owner of `game/shared/particle_property.h`,
+  applies on top of world-a's `particleprop-create-matoffset`): CS:GO's trailing `matrix3x4_t *matOffset = NULL`
+  on both `CParticleProperty::AddControlPoint` overloads. Retail callers push the extra NULL (gonarch
+  `UpdateBleedingEffect` 0x3c4d00 is exact with it). Header only; `particle_property.cpp` still has to
+  take the argument.
+- `ccl-npc-weapons-baseanimating-mdldetailfx-methods.patch` (bms-client-r2, `c_baseanimating.h`):
+  `struct MdlDetailFxStart_t { short nType; float flDuration; }` and the non-virtual methods
+  `StartMdlDetailFx( const MdlDetailFxStart_t & )` (retail 0x4a3900: resets the state unless the same type is
+  active; `flDuration <= 0` picks a constant when +0x6a8 is set and the render FX is 0x17, otherwise
+  `cl_mdldetailfx_slime_time` for type 2 and `cl_mdldetailfx_blood_time` for the other types; sets
+  `endTime = curtime + duration`, returns true),
+  `SetMdlDetailFxTransform( const Vector & )` (0x4a3a50: `bIntialized = true`, s/t offset and scale, returns
+  true), `CopyMdlDetailFx( C_BaseAnimating *pOther )` (0x4a3a90: copies the 20 bytes from
+  `pOther->GetMdlDetailFx()`, then a +0x6a8 / render-FX 0x17 tail) and `ClearMdlDetailFx()` (0x4a3b30: zeroes
+  the struct). Bodies not written; TU 258 (`init_0258_cl_mdldetailfx_blood_time.cpp`) defines the
+  `cl_mdldetailfx_*` ConVars they read.
+- Note for bms-client-r2 (no patch): retail `IClientLeafSystem` has one more virtual before `AddRenderable`
+  (retail slot 4, 0x46df20, takes `(ClientRenderHandle_t, bool)` and sets/clears bit 0 of the renderable's
+  flags byte at +0x3c, like CS:GO's `DisableShadowDepthRendering`). `AddRenderable` is slot 5 and
+  `RenderableChanged` slot 13 in retail; `RemoveRenderable` stays at slot 1. `C_GluonBeamFx::Update`
+  (0x3d77f0) differs only in those two call offsets.
