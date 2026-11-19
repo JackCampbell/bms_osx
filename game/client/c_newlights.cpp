@@ -88,7 +88,7 @@ void C_NewLightDir::Spawn( void )
 	SetSolid( SOLID_NONE );
 }
 
-inline void C_NewLightDir::UpdateGodRays( void )
+inline void C_NewLightDir::UpdateGodRaysInline( void )
 {
 	m_GodRays.m_bActive = m_bEnableGodRays;
 	if ( m_fPushbackDist < 1.0f )
@@ -122,9 +122,14 @@ inline void C_NewLightDir::UpdateGodRays( void )
 	m_GodRays.m_bUseToneMapRays = m_bUseToneMapRays;
 }
 
+void C_NewLightDir::UpdateGodRays( void )
+{
+	UpdateGodRaysInline();
+}
+
 void C_NewLightDir::ClientThink( void )
 {
-	UpdateGodRays();
+	UpdateGodRaysInline();
 	BaseClass::ClientThink();
 }
 
@@ -134,7 +139,7 @@ void C_NewLightDir::OnDataChanged( DataUpdateType_t type )
 	if ( type != DATA_UPDATE_CREATED )
 		return;
 
-	UpdateGodRays();
+	UpdateGodRaysInline();
 	g_NewPostProcess.AddGodRaysDir( &m_GodRays );
 	SetNextClientThink( CLIENT_THINK_ALWAYS );
 }
@@ -287,10 +292,10 @@ void C_NewLightPoint::Activate( void )
 	BaseClass::Activate();
 }
 
-void C_NewLightPoint::SetupCookieTexture( void )
+inline void C_NewLightPoint::SetupCookieTextureInline( void )
 {
-	m_Light.m_bFaceEnabled[0] = m_bShadowFaceX;
 	m_Light.m_nUnknown34[1] = m_tLightType;
+	m_Light.m_bFaceEnabled[0] = m_bShadowFaceX;
 	m_Light.m_bFaceEnabled[1] = m_bShadowFaceX_Minus;
 	m_Light.m_bFaceEnabled[2] = m_bShadowFaceY;
 	m_Light.m_bFaceEnabled[3] = m_bShadowFaceY_Minus;
@@ -325,6 +330,11 @@ void C_NewLightPoint::SetupCookieTexture( void )
 	{
 		m_Light.m_CookieTexture.Init( materials->FindTexture( texName, TEXTURE_GROUP_CLIENT_EFFECTS, true, 0 ) );
 	}
+}
+
+void C_NewLightPoint::SetupCookieTexture( void )
+{
+	SetupCookieTextureInline();
 }
 
 void C_NewLightPoint::UpdateLight( void )
@@ -440,7 +450,7 @@ void C_NewLightPoint::OnDataChanged( DataUpdateType_t type )
 	{
 		if ( m_bLightnGodRayMode == 0 || m_bLightnGodRayMode == 2 )
 		{
-			SetupCookieTexture();
+			SetupCookieTextureInline();
 			UpdateLight();
 			for ( int i = 0; i < 6; i++ )
 			{
