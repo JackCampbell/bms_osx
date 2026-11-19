@@ -17,8 +17,8 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-#ifndef CLIENT_DLL
 extern bool BlackMesaGlobalShouldCollide( int collisionGroup0, int collisionGroup1 );
+#ifndef CLIENT_DLL
 extern void BlackMesa_Relationship_Init( void );
 extern ConVar sv_turbophysics;
 #endif

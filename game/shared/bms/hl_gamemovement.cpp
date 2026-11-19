@@ -8,6 +8,9 @@
 #include "in_buttons.h"
 #include "utlrbtree.h"
 #include "hl2_shareddefs.h"
+#ifndef CLIENT_DLL
+#include "func_simpleladder.h"
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -16,14 +19,171 @@ static ConVar sv_autoladderdismount( "sv_autoladderdismount", "1", FCVAR_REPLICA
 static ConVar sv_ladderautomountdot( "sv_ladderautomountdot", "0.4", FCVAR_REPLICATED, "When auto-mounting a ladder by looking up its axis, this is the tolerance for looking now directly along the ladder axis." );
 
 static ConVar sv_ladder_useonly( "sv_ladder_useonly", "0", FCVAR_REPLICATED, "If set, ladders can only be mounted by pressing +USE" );
+static ConVar sv_ladder_mount_dot( "sv_ladder_mount_dot", "0.5", FCVAR_REPLICATED | FCVAR_CHEAT, "Minimum 2D dot product from player's view to a ladder to be able to grab it" );
+static ConVar sv_ladder_console_controls( "sv_ladder_console_controls", "0", FCVAR_REPLICATED, "Use absolute (up is always up and down always down) ladder controls." );
+static ConVar sv_ladder_autocenter( "sv_ladder_autocenter", "1", FCVAR_REPLICATED, "Auto-center players on ladders." );
+static ConVar sv_ladder_horizon( "sv_ladder_horizon", "-0.3", FCVAR_REPLICATED );
 
 #define USE_DISMOUNT_SPEED 100
+#ifndef CLIENT_DLL
+bool CHL2GameMovement::LadderMove( void )
+{
+	return LadderMove_HL2_Ladder() || LadderMove_HL1_Ladder();
+}
+
+bool CHL2GameMovement::LadderMove_HL1_Ladder( void )
+{
+	trace_t pm;
+	bool onFloor;
+	Vector floor;
+	Vector wishdir;
+	Vector end;
+
+	if ( player->GetMoveType() == MOVETYPE_NOCLIP )
+		return false;
+
+	if ( !GameHasLadders() )
+		return false;
+
+	// If I'm already moving on a ladder, use the previous ladder direction
+	if ( player->GetMoveType() == MOVETYPE_LADDER )
+	{
+		wishdir = -player->m_vecLadderNormal.Get();
+	}
+	else
+	{
+		// otherwise, use the direction player is attempting to move
+		if ( mv->m_flForwardMove || mv->m_flSideMove )
+		{
+			for (int i=0 ; i<3 ; i++)       // Determine x and y parts of velocity
+				wishdir[i] = m_vecForward[i]*mv->m_flForwardMove + m_vecRight[i]*mv->m_flSideMove;
+
+			VectorNormalize(wishdir);
+		}
+		else
+		{
+			// Player is not attempting to move, no ladder behavior
+			return false;
+		}
+	}
+
+	// wishdir points toward the ladder if any exists
+	VectorMA( mv->GetAbsOrigin(), LadderDistance(), wishdir, end );
+	TracePlayerBBox( mv->GetAbsOrigin(), end, LadderMask(), COLLISION_GROUP_PLAYER_MOVEMENT, pm );
+
+	// no ladder in that direction, return
+	if ( pm.fraction == 1.0f || !OnLadder( pm ) )
+		return false;
+
+	player->SetMoveType( MOVETYPE_LADDER );
+	player->SetMoveCollide( MOVECOLLIDE_DEFAULT );
+
+	player->m_vecLadderNormal = pm.plane.normal;
+
+	// On ladder, convert movement to be relative to the ladder
+
+	VectorCopy( mv->GetAbsOrigin(), floor );
+	floor[2] += GetPlayerMins()[2] - 1;
+
+	if( enginetrace->GetPointContents( floor ) == CONTENTS_SOLID || player->GetGroundEntity() != NULL )
+	{
+		onFloor = true;
+	}
+	else
+	{
+		onFloor = false;
+	}
+
+	player->SetGravity( 0 );
+
+	float climbSpeed = ClimbSpeed();
+
+	float forwardSpeed = 0, rightSpeed = 0;
+	if ( mv->m_nButtons & IN_BACK )
+		forwardSpeed -= climbSpeed;
+	
+	if ( mv->m_nButtons & IN_FORWARD )
+		forwardSpeed += climbSpeed;
+	
+	if ( mv->m_nButtons & IN_MOVELEFT )
+		rightSpeed -= climbSpeed;
+	
+	if ( mv->m_nButtons & IN_MOVERIGHT )
+		rightSpeed += climbSpeed;
+
+	if ( mv->m_nButtons & IN_JUMP )
+	{
+		player->SetMoveType( MOVETYPE_WALK );
+		player->SetMoveCollide( MOVECOLLIDE_DEFAULT );
+
+		VectorScale( pm.plane.normal, 270, mv->m_vecVelocity );
+	}
+	else
+	{
+		if ( forwardSpeed != 0 || rightSpeed != 0 )
+		{
+			Vector velocity, perp, cross, lateral, tmp;
+
+			// Calculate player's intended velocity
+			VectorScale( m_vecForward, forwardSpeed, velocity );
+			VectorMA( velocity, rightSpeed, m_vecRight, velocity );
+
+			// Perpendicular in the ladder plane
+			VectorCopy( vec3_origin, tmp );
+			tmp[2] = 1;
+			CrossProduct( tmp, pm.plane.normal, perp );
+			VectorNormalize( perp );
+
+			// decompose velocity into ladder plane
+			float normal = DotProduct( velocity, pm.plane.normal );
+
+			// This is the velocity into the face of the ladder
+			VectorScale( pm.plane.normal, normal, cross );
+
+			// This is the player's additional velocity
+			VectorSubtract( velocity, cross, lateral );
+
+			// This turns the velocity into the face of the ladder into velocity that
+			// is roughly vertically perpendicular to the face of the ladder.
+			// NOTE: It IS possible to face up and move down or face down and move up
+			// because the velocity is a sum of the directional velocity and the converted
+			// velocity through the face of the ladder -- by design.
+			CrossProduct( pm.plane.normal, perp, tmp );
+			VectorMA( lateral, -normal, tmp, mv->m_vecVelocity );
+
+			if ( onFloor && normal > 0 )	// On ground moving away from the ladder
+			{
+				VectorMA( mv->m_vecVelocity, MAX_CLIMB_SPEED, pm.plane.normal, mv->m_vecVelocity );
+			}
+		}
+		else
+		{
+			mv->m_vecVelocity.Init();
+		}
+	}
+	return true;
+}
 
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
 CHL2GameMovement::CHL2GameMovement()
 {
+}
+
+void CHL2GameMovement::ProcessMovement( CBasePlayer *pPlayer, CMoveData *pMove )
+{
+	m_pBlackMesaPlayer = static_cast< CBlackMesaPlayer * >( pPlayer );
+
+	BaseClass::ProcessMovement( pPlayer, pMove );
+
+	if ( !m_pBlackMesaPlayer->GetGroundEntity() )
+		return;
+
+	m_pBlackMesaPlayer->m_JumpData.m_bCanAirBoost = false;
+	m_pBlackMesaPlayer->m_JumpData.m_bCanDoubleJump = true;
+	m_pBlackMesaPlayer->m_JumpData.m_bIsPerformingLongJump = false;
+	m_pBlackMesaPlayer->m_JumpData.m_bIsPerformingJumpPadBoost = false;
 }
 
 //-----------------------------------------------------------------------------
@@ -58,7 +218,7 @@ void CHL2GameMovement::SwallowUseKey()
 	mv->m_nOldButtons |= IN_USE;
 	player->m_afButtonPressed &= ~IN_USE;
 
-	GetHL2Player()->m_bPlayUseDenySound = false;
+	m_pBlackMesaPlayer->ClearPlayUseDenySound();
 }
 
 #if !defined( CLIENT_DLL )
@@ -155,7 +315,7 @@ void CHL2GameMovement::StartForcedMove( bool mounting, float transit_speed, cons
 #if !defined( CLIENT_DLL )
 	if ( ladder )
 	{
-		ladder->PlayerGotOn( GetHL2Player() );
+		ladder->PlayerGotOn( m_pBlackMesaPlayer );
 
 		// If the Ladder only wants to be there for automount checking, abort now
 		if ( ladder->DontGetOnLadder() )
@@ -283,7 +443,43 @@ bool CHL2GameMovement::ContinueForcedMove()
 //-----------------------------------------------------------------------------
 bool CHL2GameMovement::OnLadder( trace_t &trace )
 {
-	return ( GetLadder() != NULL ) ? true : false;
+	if ( GetLadder() )
+		return true;
+
+	if ( trace.fraction >= 1.0f || !BaseClass::OnLadder( trace ) )
+		return false;
+
+	CFuncSimpleLadder *pSimpleLadder = dynamic_cast< CFuncSimpleLadder * >( trace.m_pEnt );
+	if ( pSimpleLadder )
+	{
+		Vector vecLadderNormal = pSimpleLadder->GetClimbableNormal();
+		Vector vecTraceNormal = trace.plane.normal;
+		if ( vecLadderNormal.z < 1.0f && vecTraceNormal.z < 1.0f )
+		{
+			vecLadderNormal.z = 0.0f;
+			vecTraceNormal.z = 0.0f;
+			VectorNormalize( vecLadderNormal );
+			VectorNormalize( vecTraceNormal );
+			if ( DotProduct( vecLadderNormal, vecTraceNormal ) < 0.9f )
+				return false;
+		}
+	}
+
+	if ( player->GetMoveType() != MOVETYPE_LADDER && player->GetGroundEntity() )
+	{
+		Vector vecForward;
+		AngleVectors( mv->m_vecAngles, &vecForward );
+		if ( fabs( vecForward.z ) == 1.0f )
+			return false;
+
+		Vector2D vecForward2D = vecForward.AsVector2D();
+		Vector2DNormalize( vecForward2D );
+		Vector2D vecToLadder = -trace.plane.normal.AsVector2D();
+		Vector2DNormalize( vecToLadder );
+		return DotProduct2D( vecForward2D, vecToLadder ) >= sv_ladder_mount_dot.GetFloat();
+	}
+
+	return true;
 }
 
 //-----------------------------------------------------------------------------
@@ -524,9 +720,9 @@ void CHL2GameMovement::FullLadderMove()
 {
 #if !defined( CLIENT_DLL )
 	CFuncLadder *ladder = GetLadder();
-	Assert( ladder );
 	if ( !ladder )
 	{
+		BaseClass::FullLadderMove();
 		return;
 	}
 
@@ -661,7 +857,7 @@ void CHL2GameMovement::FullLadderMove()
 			player->SetMoveType( MOVETYPE_WALK );
 			player->SetMoveCollide( MOVECOLLIDE_DEFAULT );
 			SetLadder( NULL );
-			GetHL2Player()->m_bPlayUseDenySound = false;
+			m_pBlackMesaPlayer->ClearPlayUseDenySound();
 
 			// Dismount with a bit of velocity in facing direction
 			VectorScale( m_vecForward, USE_DISMOUNT_SPEED, mv->m_vecVelocity );
@@ -881,7 +1077,7 @@ bool CHL2GameMovement::CheckLadderAutoMount( CFuncLadder *ladder, const Vector& 
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-bool CHL2GameMovement::LadderMove( void )
+bool CHL2GameMovement::LadderMove_HL2_Ladder( void )
 {
 
 	if ( player->GetMoveType() == MOVETYPE_NOCLIP )
@@ -907,7 +1103,7 @@ bool CHL2GameMovement::LadderMove( void )
 		 ( !ladder->IsEnabled() ||
 		 ( player->GetBaseVelocity().LengthSqr() > 1.0f ) ) )
 	{
-		GetHL2Player()->ExitLadder();
+		m_pBlackMesaPlayer->ExitLadder();
 		ladder = NULL;
 	}
 
@@ -916,7 +1112,7 @@ bool CHL2GameMovement::LadderMove( void )
 		Findladder( 64.0f, &bestLadder, bestOrigin, NULL );
 	}
 
-#if !defined (CLIENT_DLL)
+#if 0
 	if( !ladder && bestLadder && sv_ladder_useonly.GetBool() )
 	{
 		GetHL2Player()->DisplayLadderHudHint();
@@ -974,7 +1170,7 @@ bool CHL2GameMovement::LadderMove( void )
 	// Don't play the deny sound
 	if ( pressed_use )
 	{
-		GetHL2Player()->m_bPlayUseDenySound = false;
+		m_pBlackMesaPlayer->ClearPlayUseDenySound();
 	}
 
 	// Make sure we are on the ladder
@@ -1117,14 +1313,6 @@ bool CHL2GameMovement::LadderMove( void )
 
 void CHL2GameMovement::SetGroundEntity( trace_t *pm )
 {
-	CBaseEntity *newGround = pm ? pm->m_pEnt : NULL;
-
-	//Adrian: Special case for combine balls.
-	if ( newGround && newGround->GetCollisionGroup() == HL2COLLISION_GROUP_COMBINE_BALL_NPC )
-	{
-		return;
-	}
-
 	BaseClass::SetGroundEntity( pm );
 }
 
@@ -1141,12 +1329,4 @@ bool CHL2GameMovement::CanAccelerate()
 
 	return true;
 }
-
-
-#ifndef PORTAL	// Portal inherits from this but needs to declare it's own global interface
-	// Expose our interface.
-	static CHL2GameMovement g_GameMovement;
-	IGameMovement *g_pGameMovement = ( IGameMovement * )&g_GameMovement;
-
-	EXPOSE_SINGLE_INTERFACE_GLOBALVAR(CGameMovement, IGameMovement,INTERFACENAME_GAMEMOVEMENT, g_GameMovement );
-#endif
+#endif // !CLIENT_DLL

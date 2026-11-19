@@ -48,7 +48,9 @@ public:
 	float			GetRemainingTime( void ) const;
 
 protected:
+#ifndef CLIENT_DLL
 	CGameRules		*m_pGameRules;
+#endif
 
 	CNetworkVarForDerived( int, m_nNextState );
 	CNetworkVarForDerived( float, m_flStateDoneTime );

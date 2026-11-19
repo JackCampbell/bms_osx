@@ -137,11 +137,17 @@ public:
 	virtual void	GoToIntermission( void );
 #endif
 
+#ifdef CLIENT_DLL
+	// Client-only virtuals of retail slots 60/61, not identified yet (named by retail address).
+	virtual bool	Virtual_29a0b0( void ) { return false; }
+	virtual bool	Virtual_29a0c0( void ) { return false; }
+#endif
+
 	virtual int		GetFragLimit( void ) const;
 	virtual bool	GetOverrideColors( int iPlayer, color32 (&colors)[3] ) const;
+	virtual void	GetPlayerPlacements( PlayerPlacements_t &placements );
 
 #ifndef CLIENT_DLL
-	virtual void	GetPlayerPlacements( PlayerPlacements_t &placements );
 	virtual void	Activate( void );
 	virtual void	RestoreWorld( void );
 	virtual void	State_Transition( EBM_MP_GameRulesStates newState );

@@ -5,6 +5,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#ifndef CLIENT_DLL
 #include "bm_mp_teamplay_gamerules.h"
 #include "bms_player.h"
 #include "bms_shareddefs.h"
@@ -12,10 +13,16 @@
 #include "team.h"
 #include "filesystem.h"
 #include "KeyValues.h"
-
+#endif
+#ifdef CLIENT_DLL
+#include "bm_mp_teamplay_gamerules.h"
+#include "c_team.h"
+#include "filesystem.h"
+#include "KeyValues.h"
+#endif
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
+#ifndef CLIENT_DLL
 #define TEAM_MARINES	2
 #define TEAM_SCIENTISTS	3
 
@@ -567,3 +574,164 @@ int CBM_MP_Teamplay_GameRules::GetFallbackSpawnpointTeam( CBlackMesaPlayer *pPla
 {
 	return 0;
 }
+#endif // !CLIENT_DLL
+
+#ifdef CLIENT_DLL
+REGISTER_GAMERULES_CLASS( CBM_MP_Teamplay_GameRules );
+
+bool CBM_MP_Teamplay_GameRules::IsTeamplay( void )
+{
+	return true;
+}
+
+const char *CBM_MP_Teamplay_GameRules::GetGameDescription( void )
+{
+	return "Black Mesa: Team Deathmatch";
+}
+
+BEGIN_NETWORK_TABLE_NOBASE( CBM_MP_Teamplay_GameRules, DT_BM_MP_Teamplay_GameRules )
+	RecvPropDataTable( "baseclass", 0, 0, &REFERENCE_RECV_TABLE( DT_BM_MP_GameRules ) ),
+END_NETWORK_TABLE()
+
+IMPLEMENT_NETWORKCLASS_ALIASED( BM_MP_Teamplay_GameRulesProxy, DT_BM_MP_Teamplay_GameRulesProxy )
+
+LINK_ENTITY_TO_CLASS( blackmesa_mp_teamplay_gamerules, CBM_MP_Teamplay_GameRulesProxy );
+
+void RecvProxy_BM_MP_Teamplay_GameRules( const RecvProp *pProp, void **pOut, void *pData, int objectID )
+{
+	CBM_MP_Teamplay_GameRules *pRules = BlackMesaMPTeamplayGameRules();
+	Assert( pRules );
+	*pOut = pRules;
+}
+
+BEGIN_RECV_TABLE( CBM_MP_Teamplay_GameRulesProxy, DT_BM_MP_Teamplay_GameRulesProxy )
+	RecvPropDataTable( "blackmesa_mp_teamplay_gamerules_data", 0, 0, &REFERENCE_RECV_TABLE( DT_BM_MP_Teamplay_GameRules ), RecvProxy_BM_MP_Teamplay_GameRules ),
+END_RECV_TABLE()
+
+CBM_MP_Teamplay_GameRules::~CBM_MP_Teamplay_GameRules()
+{
+}
+
+bool CBM_MP_Teamplay_GameRules::GetTeamColor( int iTeam, Color &color ) const
+{
+	int iIndex = m_TeamColors.Find( iTeam );
+	if ( iIndex == m_TeamColors.InvalidIndex() )
+	{
+		DevWarning( 1, "Could not find HUD color for team %d.\n", iTeam );
+		return false;
+	}
+
+	color = m_TeamColors[iIndex].m_HudColor;
+	return true;
+}
+
+CBM_MP_Teamplay_GameRules::CBM_MP_Teamplay_GameRules()
+{
+	SetDefLessFunc( m_TeamColors );
+}
+
+bool CBM_MP_Teamplay_GameRules::GetOverrideColors( int iPlayer, color32 (&colors)[3] ) const
+{
+	int iIndex = m_TeamColors.Find( iPlayer );
+	if ( iIndex == m_TeamColors.InvalidIndex() )
+	{
+		DevWarning( 1, "GetOverrideColors() called with invalid team %d!\n", iPlayer );
+		return false;
+	}
+
+	const CBMTeamColors &teamColors = m_TeamColors[iIndex];
+
+	CUtlVector< const Color * > overrideColors;
+	overrideColors.AddToTail( &teamColors.m_OverrideColors[0] );
+	overrideColors.AddToTail( &teamColors.m_OverrideColors[1] );
+	overrideColors.AddToTail( &teamColors.m_OverrideColors[2] );
+
+	for ( int i = 0; i < overrideColors.Count(); i++ )
+	{
+		const Color &clr = *overrideColors[i];
+		colors[i].r = clr.r();
+		colors[i].g = clr.g();
+		colors[i].b = clr.b();
+		colors[i].a = clr.a();
+	}
+
+	return true;
+}
+
+bool CBM_MP_Teamplay_GameRules::ReadInTeamColors( void )
+{
+	KeyValues *pKV = new KeyValues( "TeamColors" );
+	bool bResult = true;
+
+	if ( pKV->LoadFromFile( filesystem, "cfg/teamplay_colors.txt", "GAME", true ) )
+	{
+		for ( int i = 0; i < 4; i++ )
+		{
+			C_Team *pTeam = GetGlobalTeam( i );
+			if ( !pTeam )
+			{
+				Warning( "Invalid team object for team %d.\n", i );
+				bResult = false;
+				break;
+			}
+
+			const char *pszTeamName = pTeam->Get_Name();
+			if ( !pszTeamName )
+			{
+				Warning( "Invalid team name for team %d.\n", i );
+				bResult = false;
+				break;
+			}
+
+			KeyValues *pTeamKV = pKV->FindKey( pszTeamName );
+			if ( !pTeamKV )
+			{
+				Warning( "No team color set found for team %s.\n", (const char *)pTeamKV );
+				bResult = false;
+				break;
+			}
+
+			KeyValues *pHudColor = pTeamKV->FindKey( "hud_color" );
+			KeyValues *pOverrideColor1 = pTeamKV->FindKey( "override_color1" );
+			KeyValues *pOverrideColor2 = pTeamKV->FindKey( "override_color2" );
+			KeyValues *pOverrideColor3 = pTeamKV->FindKey( "override_color3" );
+
+			CBMTeamColors teamColors;
+			teamColors.m_iTeam = i;
+
+			if ( pHudColor )
+				teamColors.m_HudColor = pHudColor->GetColor();
+			else
+				Warning( "Invalid HUD color for team %s.\n", pszTeamName );
+
+			if ( pOverrideColor1 )
+				teamColors.m_OverrideColors[0] = pOverrideColor1->GetColor();
+			else
+				Warning( "Invalid override color #1 for team %s.\n", pszTeamName );
+
+			if ( pOverrideColor2 )
+				teamColors.m_OverrideColors[1] = pOverrideColor2->GetColor();
+			else
+				Warning( "Invalid override color #2 for team %s.\n", pszTeamName );
+
+			if ( pOverrideColor3 )
+				teamColors.m_OverrideColors[2] = pOverrideColor3->GetColor();
+			else
+				Warning( "Invalid override color #3 for team %s.\n", pszTeamName );
+
+			m_TeamColors.Insert( i, teamColors );
+
+			DevMsg( 1, "Added color set for team %s.\n", pszTeamName );
+		}
+	}
+
+	pKV->deleteThis();
+	return bResult;
+}
+
+void CBM_MP_Teamplay_GameRules::LevelInitPostEntity( void )
+{
+	ReadInTeamColors();
+	BaseClass::LevelInitPostEntity();
+}
+#endif // CLIENT_DLL

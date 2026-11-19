@@ -5,6 +5,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#ifndef CLIENT_DLL
 #include "bm_mp_gamerules.h"
 #include "bm_mp_coop_gamerules.h"
 #include "bms_player.h"
@@ -18,10 +19,10 @@
 #include "bm_killstreak_announcer.h"
 #include "hltvdirector.h"
 #include "viewport_panel_names.h"
-
+#endif
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
+#ifndef CLIENT_DLL
 #define BM_DMG_TIMEBASED		0x7f8010
 #define BM_DMG_GIBCORPSE		0x20002441
 #define BM_DMG_SHOWNHUD			0x774118
@@ -853,3 +854,4 @@ bool CBM_MP_Coop_GameRules::IsCoOp( void )
 {
 	return true;
 }
+#endif // !CLIENT_DLL

@@ -235,3 +235,46 @@ as `bms_player.cpp` already expects, and the base member at +0x138 is `CBasePlay
 `extern IBlackMesaRagdollManager *s_pBlackMesaRagdollManager;` (defined in `bms_ragdoll_manager.cpp`). Please replace the
 local copy in `bms_player.cpp` (the `TODO(decomp)` block around line 2207) with `#include "bms_ragdoll_manager.h"`;
 `BLACKMESA_RAGDOLL_PLAYER` keeps its value 2.
+
+## Round 7: shared TUs now compile with CLIENT_DLL (for bms-ccl-shared, bms-ccl-npc-weapons)
+
+- Landed `ccl-shared-viewmodel-weapon-base-client-guards.patch` (7dfa6cce), on bms-ccl-npc-weapons' copies of
+  `bms_viewmodel.{h,cpp}` and `bms_weapon_base.{h,cpp}`.
+- Server-only code is now under `#ifndef CLIENT_DLL` in `env_laser_dot.{h,cpp}` (client.so has no `C_EnvLaserDot`),
+  `bm_mp_gamerules`, `bm_mp_teamplay_gamerules`, `bm_mp_coop_gamerules`, `bms_warmupstate`, `bms_roundstate`,
+  `bms_intermissionstate`, `BotAIActivityFlags`, `BotAIAnimationLayer`, `entity_player_base`, `entityinfosystem`,
+  `env_xbow_bolt_trail`, `te_bullet` (includes after `cbase.h` and the code after `memdbgon.h`; the client halves are
+  yours to add in `#ifdef CLIENT_DLL` blocks, and you may move shared headers out of the include guard).
+  `bm_sp_gamerules`: the `BlackMesaGlobalShouldCollide` declaration is outside the guard (shared `ShouldCollide`).
+- `bm_playeranimstate.cpp` still fails on the client in shared code: `bm_playeranimstate.h` forward-declares
+  `CBlackMesaPlayer`, so the client needs `#define CBlackMesaPlayer C_BlackMesaPlayer` (or a typedef) before that and a
+  complete `C_BlackMesaPlayer` in `c_bms_player.h`; the client `C_AnimationLayer` also lacks `m_nActivity`,
+  `m_nPriority`, `m_bSequenceFinished`. client.so contains `CBlackMesaPlayerAnimState`, so this is your client work;
+  only `BlackMesa_Relationship_Init` (server AI table) is guarded.
+- Tool: `cb-weapons/clientguard.py <file.cpp>` applies that guard pattern (reuses blank lines).
+
+## Round 7: game movement (bms-server-r2, bms-cb-world-r2, bms-ccl-shared)
+
+- `cb-weapons-gamemovement-inline.patch` (bms-server-r2, `game/shared/gamemovement.{h,cpp}`): Black Mesa has the CS:GO
+  `inline CGameMovement::TracePlayerBBox` in `gamemovement.h` (retail emits it as a COMDAT from `bms_gamemovement.cpp`,
+  1059 bytes, now exact there) and `GetAirSpeedCap()` reads `ConVarRef sv_airspeedcap( "sv_airspeedcap" )` (56 bytes,
+  exact). The out-of-line definition in `gamemovement.cpp` goes. Your `gamemovement.o` with the patch: 85 -> 86 exact,
+  nothing lost.
+- `cb-weapons-player-friend-bmsmovement.patch` (bms-server-r2, `game/server/player.h`): `friend class CBlackMesaGameMovement;`
+  next to `CHL2GameMovement` (it reads `m_pSurfaceData`, `m_afPhysicsFlags`, `m_flWaterJumpTime`, `m_flSwimSoundTime`).
+  The client `c_baseplayer.h` needs the same line once the client movement is built.
+- `cb-weapons-player-ladder.patch` (bms-cb-world-r2, `bms_player.h`): `GetLadderMove()`, `GetLadderEntity()`,
+  `SetLadderEntity( CBaseEntity * )` (non-virtual; bodies in `bms_player_shared.cpp`, retail 0x2d7b10..0x2d7da3).
+- `g_GameMovement` and the `GameMovement001` interface moved from `hl_gamemovement.cpp` to `bms_gamemovement.cpp`
+  (retail static init). Retail has no `g_pGameMovement` symbol, but `player_command.cpp` still uses it, so
+  `bms_gamemovement.cpp` keeps defining it.
+- New `game/shared/bms/hl_gamemovement.h` (found before the hl2 copy because it sits next to the .cpp): Black Mesa's
+  `CHL2GameMovement` has `CBlackMesaPlayer *m_pBlackMesaPlayer` at +0x78c (set in `ProcessMovement`, which also resets
+  the air boost / double jump / long jump / jump pad flags on the ground), `LadderMove_HL2_Ladder` and
+  `LadderMove_HL1_Ladder` virtuals (slots 78/79), and ladder helpers through the player accessors above.
+- For bms-ccl-shared (client movement): client.so has the same `CHL2GameMovement` (`ProcessMovement` 294 bytes). In this
+  branch `c_bms_player.h` has no `C_BlackMesaPlayer`, so the player-dependent bodies of `hl_gamemovement.cpp` and
+  `bms_gamemovement.cpp` and the inline ladder helpers in `hl_gamemovement.h` are under `#ifndef CLIENT_DLL`; the
+  ConVars stay shared. With your `C_BlackMesaPlayer` (it needs `m_JumpData`, `m_recoilPunchAngles`, `m_flViewRoll`,
+  `m_bAutoCrouchJump`, `m_flSwimSoundTime`, `GetLadderMove/GetLadderEntity/SetLadderEntity`, `DoAnimationEvent`) and the
+  friend line in `c_baseplayer.h`, lift those guards for the client.
