@@ -1545,6 +1545,20 @@ engine.so are still to be measured, and the CHANGES 83 shadowmgr numbers are to 
 snapshot (engine-r3 changed `gl_matsysiface.h` between those two compiles). Details:
 lane-headers-r2.md session 10.
 
+### 88. collisionutils `LineCircleIntersection` / `IntersectRayWithAACylinder`, dt_send `SendProxy_SendNonLocalDataTable` (int4 link blockers)
+
+Retail server_srv has both collision functions at the end of collisionutils.o (0x402ae0, 294 B;
+0x402c10, 1069 B) and the proxy right after `SendProxy_SendLocalDataTable` in dt_send.o (0x403220,
+95 B, registered: `__proxy_SendProxy_SendNonLocalDataTable` sits in dt_send's .bss). engine.so and
+client.so carry the same collision pair. Text: CS:GO's (Kisak-Strike 9cec48ae
+`public/collisionutils.cpp`; its tangent case and `-1e-6` bound are in retail, the SDK 2013
+hl2_player.cpp copy isn't) and SDK 2013's cs_player.cpp body for the proxy. bms_player.cpp's `extern`
+declaration still matches; cs/dod_player.cpp's copies aren't built for BMS.
+Measured (`ovmeasure.sh`, owners' trees, i386 `as`): server dt_send.o 47 -> 49 / 50; both new
+collision functions byte-identical to server_srv's; client collisionutils.o 48 -> 49 / 53 by name
+(the client map doesn't name the cylinder function). `FloatMakePositive` (bms-server-r2 note) is
+already `fabsf` in tier0/basetypes.h; nothing to add.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
