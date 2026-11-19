@@ -1,0 +1,16 @@
+--- a/engine/cdll_engine_int.cpp
++++ b/engine/cdll_engine_int.cpp
+@@ -574,11 +574,11 @@
+ 	virtual bool	IsConnectedToVACSecureServer();
+ 	virtual void	Unknown152() {}
+ 	virtual void	DecayLights();
+-	virtual bool	Unknown154() { return false; }
++	virtual bool	DoesLevelContainWater() const { return host_state.worldbrush->numleafwaterdata != 0; }
+ 	virtual bool	IsTransitioningToLoad();
+ 	virtual void	GetStartupImage( char *pOutBuffer, int nOutBufferSize );
+ 	virtual void	GetMainMenuBackgroundImage( char *pOutBuffer, int nOutBufferSize );
+-	virtual int		Unknown158() { return 0; }
++	virtual const char *GetSaveDirName() { return saverestore->GetSaveDir(); }
+ 	virtual bool	IsSecureServerAllowed();
+ 	virtual IWorkshop *GetWorkshop() { return g_pWorkshop; }
+ 	virtual bool	IsWindowedBorderlessMode() { return videomode->NoWindowBorder(); }
