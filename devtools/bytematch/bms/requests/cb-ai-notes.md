@@ -49,7 +49,7 @@ Patches in this directory are applied as an uncommitted overlay by
   condition moves up by one (retail `CAI_BaseNPC::InitDefaultConditionSR` ids).
 - (Withdrawn: the earlier `cb-ai-behaviorhost-debugflag.patch`. The unused byte at 0xe55 is
   `CAI_BaseZombie`'s own schedule loader: its `DEFINE_CUSTOM_AI` is the first member.)
-- `cb-ai-behaviorhost-no-debugflag.patch` (refiled after 323fed92): `m_fDebugInCreateBehaviors` must go back under
+- **Landed in bms-server-r2 74858c6e (patch retired):** `cb-ai-behaviorhost-no-debugflag.patch` (refiled after 323fed92): `m_fDebugInCreateBehaviors` must go back under
   `#ifdef DEBUG`. 323fed92 kept it because retail's first zombie field is at 0xe56, one byte after the host's last
   flag at 0xe54. That byte at 0xe55 is not the host's: `CAI_BaseZombie` starts with `DEFINE_CUSTOM_AI`, and its
   schedule-loader member (a 1-byte empty object) is the zombie's first member. Measured with offsetof probes in this
