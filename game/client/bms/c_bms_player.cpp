@@ -513,7 +513,7 @@ void C_BlackMesaPlayer::UpdateFlashlightEffects( void )
 					AngleVectors( angles, &vecForward, &vecRight, &vecUp );
 
 					trace_t tr;
-					UTIL_TraceLine( vecOrigin, vecOrigin + vecForward * r_flashlight_3rd_person_range.GetFloat(), MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
+					UTIL_TraceLine( vecOrigin, vecOrigin + vecForward * r_flashlight_3rd_person_range.GetFloat(), MASK_SHOT & ~CONTENTS_HITBOX, this, COLLISION_GROUP_NONE, &tr );
 
 					if ( !m_hFlashlightEffect )
 					{
