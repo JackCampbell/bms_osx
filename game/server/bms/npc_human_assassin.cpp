@@ -5,6 +5,7 @@
 #include "props.h"
 #include "ai_sentence.h"
 #include "ai_blended_movement.h"
+#include "ai_moveprobe.h"
 #include "ai_baseactor.h"
 #include "ai_behavior_assault.h"
 #include "ai_behavior_fragevade.h"
@@ -115,6 +116,7 @@ public:
 	virtual float GetJumpGravity() const;
 	virtual void OnRangeAttack1();
 	virtual void OnUpdateShotRegulator();
+	void CheckForceFlip();
 	virtual int MeleeAttack1Conditions( float a0, float a1 );
 	virtual bool CreateBehaviors();
 
@@ -261,6 +263,60 @@ CAI_Motor * CNPC_Human_Assassin::CreateMotor()
 void CNPC_Human_Assassin::GatherConditions()
 {
 	BaseClass::GatherConditions();
+	CheckForceFlip();
+}
+
+void CNPC_Human_Assassin::CheckForceFlip()
+{
+	ClearCondition( COND_ASSASSIN_FORCE_FLIP );
+
+	if ( gpGlobals->curtime < m_flFlipTime )
+		return;
+
+	if ( !HasCondition( COND_ENEMY_FACING_ME ) )
+		return;
+
+	if ( !HasCondition( COND_LIGHT_DAMAGE ) && !HasCondition( COND_HEAVY_DAMAGE ) )
+		return;
+
+	if ( !( GetFlags() & FL_ONGROUND ) || GetNavType() == NAV_JUMP )
+		return;
+
+	m_flFlipTime = gpGlobals->curtime + 1.0f;
+
+	Vector vecForward, vecRight;
+	GetVectors( &vecForward, &vecRight, NULL );
+
+	float flRand = RandomFloat( 0.0f, 1.0f );
+	float flInv = 1.0f - flRand;
+	if ( RandomInt( 0, 1 ) )
+		vecRight = -vecRight;
+
+	Vector vecDirs[4] =
+	{
+		vecRight,
+		-vecRight,
+		vecRight * flInv - vecForward * flRand,
+		-vecForward * flInv - vecRight * flRand,
+	};
+
+	for ( int i = ARRAYSIZE( vecDirs ) - 1; i >= 0; i-- )
+	{
+		trace_t tr;
+		UTIL_TraceHull( GetAbsOrigin(), GetAbsOrigin() + vecDirs[i] * 256.0f, NAI_Hull::Mins( GetHullType() ), NAI_Hull::Maxs( GetHullType() ), MASK_SHOT, this, GetCollisionGroup(), &tr );
+		if ( tr.fraction == 1.0f )
+		{
+			AIMoveTrace_t moveTrace;
+			GetMoveProbe()->MoveLimit( NAV_JUMP, GetAbsOrigin(), tr.endpos, MASK_NPCSOLID, GetEnemy(), 100.0f, 0, &moveTrace );
+			if ( IsMoveBlocked( moveTrace ) )
+				return;
+
+			SetCondition( COND_ASSASSIN_FORCE_FLIP );
+			m_vFlipSpot = moveTrace.vEndPosition;
+			m_vFlipVelocity = moveTrace.vJumpVelocity;
+			return;
+		}
+	}
 }
 
 void CNPC_Human_Assassin::PrescheduleThink()

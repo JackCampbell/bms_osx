@@ -40,12 +40,11 @@ ConVar sk_apache_50cal_dmg( "sk_apache_50cal_dmg", "7", 0 );
 
 class CTraceFilterChopper : public CTraceFilterSimple
 {
-public:
 	DECLARE_CLASS( CTraceFilterChopper, CTraceFilterSimple );
 
-	virtual bool ShouldHitEntity( IHandleEntity* a0, int a1 );
-
-private:
+public:
+	CTraceFilterChopper( const IHandleEntity *passentity, int collisionGroup );
+	virtual bool ShouldHitEntity( IHandleEntity *pServerEntity, int contentsMask );
 };
 
 class CNPC_Apache : public CAI_BaseHelicopter
@@ -157,9 +156,29 @@ static const char *pFollowerBoneNames[] =
 	"AH64.Fuselage",
 };
 
-bool CTraceFilterChopper::ShouldHitEntity( IHandleEntity* a0, int a1 )
+CTraceFilterChopper::CTraceFilterChopper( const IHandleEntity *passentity, int collisionGroup ) :
+	CTraceFilterSimple( passentity, collisionGroup )
 {
-	return BaseClass::ShouldHitEntity( a0, a1 );
+}
+
+bool CTraceFilterChopper::ShouldHitEntity( IHandleEntity *pServerEntity, int contentsMask )
+{
+	CBaseEntity *pEnt = static_cast<IServerUnknown*>(pServerEntity)->GetBaseEntity();
+	if ( pEnt )
+	{
+		if ( FClassnameIs( pEnt, "func_breakable" ) || 
+			 FClassnameIs( pEnt, "func_physbox" ) || 
+			 FClassnameIs( pEnt, "prop_physics" ) || 
+			 FClassnameIs( pEnt, "physics_prop" ) )
+		{
+			return false;
+		}
+
+		if ( pEnt->IsPlayer() )
+			return true;
+	}
+
+	return BaseClass::ShouldHitEntity( pServerEntity, contentsMask );
 }
 
 void CNPC_Apache::Spawn()
@@ -223,9 +242,26 @@ float CNPC_Apache::GetAutoAimRadius()
 	return 128.0f;
 }
 
-void CNPC_Apache::Event_Killed( CTakeDamageInfo const& a0 )
+void CNPC_Apache::Event_Killed( const CTakeDamageInfo &info )
 {
-	BaseClass::Event_Killed( a0 );
+	if ( m_pGunFiringSound )
+	{
+		CSoundEnvelopeController::GetController().SoundDestroy( m_pGunFiringSound );
+		m_pGunFiringSound = NULL;
+	}
+
+	if ( !m_pDangerCrashSound )
+	{
+		CPASAttenuationFilter filter( this, 0.8f );
+		CSoundEnvelopeController &controller = CSoundEnvelopeController::GetController();
+		m_pDangerCrashSound = controller.SoundCreate( filter, entindex(), "NPC_Apache.BadlyDamagedAlert" );
+		controller.Play( m_pDangerCrashSound, 1.0f, 100 );
+	}
+
+	UTIL_Remove( m_hRocketWarningLight[0] );
+	UTIL_Remove( m_hRocketWarningLight[1] );
+
+	BaseClass::Event_Killed( info );
 }
 
 void CNPC_Apache::StopLoopingSounds()
@@ -335,9 +371,14 @@ Vector CNPC_Apache::GetActualShootPosition( Vector const& a0 )
 	return BaseClass::GetActualShootPosition( a0 );
 }
 
-CBaseEntity * CNPC_Apache::FindTrackBlocker( Vector const& a0, Vector const& a1 )
+CBaseEntity *CNPC_Apache::FindTrackBlocker( const Vector &vecViewPoint, const Vector &vecTargetPos )
 {
-	return BaseClass::FindTrackBlocker( a0, a1 );
+	CTraceFilterChopper chopperFilter( this, COLLISION_GROUP_NONE );
+
+	trace_t	tr;
+	UTIL_TraceHull( vecViewPoint, vecTargetPos, -Vector(4,4,4), Vector(4,4,4), MASK_SHOT, &chopperFilter, &tr );
+
+	return ( tr.fraction != 1.0f ) ? tr.m_pEnt : NULL;
 }
 
 bool CNPC_Apache::ShouldUseFixedPatrolLogic()
@@ -426,6 +467,37 @@ void CNPC_Apache::InputDisableRocketBarrage( inputdata_t &inputdata )
 
 void CNPC_Apache::InputForceIncrementDamageEffectLevel( inputdata_t &inputdata )
 {
+	if ( inputdata.value.Int() )
+	{
+		m_iDamageLevel = 2;
+
+		if ( !m_pDangerCrashSound )
+		{
+			CPASAttenuationFilter filter( this, 0.8f );
+			CSoundEnvelopeController &controller = CSoundEnvelopeController::GetController();
+			m_pDangerCrashSound = controller.SoundCreate( filter, entindex(), "NPC_Apache.BadlyDamagedAlert" );
+			controller.Play( m_pDangerCrashSound, 1.0f, 100 );
+		}
+	}
+	else
+	{
+		m_iDamageLevel = clamp( m_iDamageLevel + 1, 0, 2 );
+	}
+
+	if ( m_iDamageLevel > 0 )
+	{
+		DispatchParticleEffect( "apache_main_smoke", PATTACH_POINT_FOLLOW, this, "Damage0" );
+
+		if ( m_iDamageLevel > 1 )
+		{
+			DispatchParticleEffect( "apache_tail_smoke", PATTACH_POINT_FOLLOW, this, "Damage1" );
+		}
+	}
+
+	if ( !HasSpawnFlags( 0x80000 ) )
+	{
+		m_sDamageTransition = m_iDamageLevel;
+	}
 }
 
 void CNPC_Apache::InputOmniscientOn( inputdata_t &inputdata )
