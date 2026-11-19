@@ -528,7 +528,9 @@ void CNPC_PlayerCompanion::DoCustomSpeechAI( void )
 	{
 		if ( m_SpeechWatch_PlayerLooking.Expired() )
 		{
-			SpeakIfAllowed( TLK_LOOK );
+			if ( !SpeakIfAllowed( TLK_VITALIDLE ) )
+				SpeakIfAllowed( TLK_LOOK );
+#line 532
 			m_SpeechWatch_PlayerLooking.Stop();
 		}
 	}

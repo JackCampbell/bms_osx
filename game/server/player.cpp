@@ -459,6 +459,11 @@ BEGIN_DATADESC( CBasePlayer )
 	// DEFINE_UTLVECTOR( m_vecPlayerSimInfo ),
 END_DATADESC()
 
+ConVar player_airtimer( "player_airtimer", "15", FCVAR_REPLICATED );
+ConVar player_drown_dmg_intial( "player_drown_dmg_intial", "5" );
+ConVar player_drown_dmg_step( "player_drown_dmg_step", "2" );
+#line 461
+
 int giPrecacheGrunt = 0;
 
 edict_t *CBasePlayer::s_PlayerEdict = NULL;
@@ -1935,20 +1940,10 @@ void CBasePlayer::SetAnimation( PLAYER_ANIM playerAnim )
 WaterMove
 ============
 */
-#ifdef HL2_DLL
-
-// test for HL2 drowning damage increase (aux power used instead)
-#define AIRTIME						7		// lung full of air lasts this many seconds
-#define DROWNING_DAMAGE_INITIAL		10
-#define DROWNING_DAMAGE_MAX			10
-
-#else
-
-#define AIRTIME						12		// lung full of air lasts this many seconds
-#define DROWNING_DAMAGE_INITIAL		2
-#define DROWNING_DAMAGE_MAX			5
-
-#endif
+#define AIRTIME						player_airtimer.GetFloat()		// lung full of air lasts this many seconds
+#define DROWNING_DAMAGE_INITIAL		player_drown_dmg_intial.GetInt()
+#define DROWNING_DAMAGE_MAX			player_drown_dmg_step.GetInt()
+#line 1952
 
 void CBasePlayer::WaterMove()
 {
@@ -1973,13 +1968,7 @@ void CBasePlayer::WaterMove()
 	{
 		// not underwater
 		
-		// play 'up for air' sound
-		
-		if (m_AirFinished < gpGlobals->curtime)
-		{
-			EmitSound( "Player.DrownStart" );
-		}
-
+#line 1983
 		m_AirFinished = gpGlobals->curtime + AIRTIME;
 		m_nDrownDmgRate = DROWNING_DAMAGE_INITIAL;
 
@@ -6030,6 +6019,8 @@ static ConCommand ch_createairboat( "ch_createairboat", CC_CH_CreateAirboat, "Sp
 //=========================================================
 void CBasePlayer::CheatImpulseCommands( int iImpulse )
 {
+	static ConVarRef cl_screenshotname( "cl_screenshotname" );
+#line 6033
 #if !defined( HLDEMO_BUILD )
 	if ( !sv_cheats->GetBool() )
 	{
@@ -6101,6 +6092,8 @@ void CBasePlayer::CheatImpulseCommands( int iImpulse )
 		GiveNamedItem( "weapon_rpg" );
 		GiveNamedItem( "weapon_357" );
 		GiveNamedItem( "weapon_crossbow" );
+		GiveNamedItem( "item_longjump" );
+#line 6104
 #ifdef HL2_EPISODIC
 		// GiveNamedItem( "weapon_magnade" );
 #endif
@@ -8705,7 +8698,7 @@ void CBasePlayer::HandleAnimEvent( animevent_t *pEvent )
 {
 	if ((pEvent->type & AE_TYPE_NEWEVENTSYSTEM) && (pEvent->type & AE_TYPE_SERVER))
 	{
-		if ( pEvent->event == AE_RAGDOLL )
+		if ( pEvent->Event() == AE_RAGDOLL )
 		{
 			// Convert to ragdoll immediately
 			CreateRagdollEntity();
@@ -9141,7 +9134,7 @@ private:
 	CUtlDict< CBitVec< ABSOLUTE_PLAYER_LIMIT >, int > m_Throttle;
 };
 
-static CUserMessageThrottleMgr g_UserMessageThrottleMgr;
+static CUserMessageThrottleMgr g_ThrottleMgr;
 
 void CUserMessageThrottleMgr::Start( const char **ppszMessages, int nMessageCount )
 {
@@ -9174,17 +9167,17 @@ bool CUserMessageThrottleMgr::ShouldThrottle( CBasePlayer *pPlayer, const char *
 
 void CBasePlayer::StartUserMessageThrottling( const char **ppszMessages, int nMessageCount )
 {
-	g_UserMessageThrottleMgr.Start( ppszMessages, nMessageCount );
+	g_ThrottleMgr.Start( ppszMessages, nMessageCount );
 }
 
 void CBasePlayer::FinishUserMessageThrottling()
 {
-	g_UserMessageThrottleMgr.Finish();
+	g_ThrottleMgr.Finish();
 }
 
 bool CBasePlayer::ShouldThrottleUserMessage( const char *pszMessage )
 {
-	return g_UserMessageThrottleMgr.ShouldThrottle( this, pszMessage );
+	return g_ThrottleMgr.ShouldThrottle( this, pszMessage );
 }
 
 #if !defined(NO_STEAM)

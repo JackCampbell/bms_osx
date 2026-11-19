@@ -85,6 +85,8 @@ BEGIN_DATADESC( CRopeKeyframe )
 	DEFINE_INPUTFUNC( FIELD_FLOAT,	"SetScrollSpeed",	InputSetScrollSpeed ),
 	DEFINE_INPUTFUNC( FIELD_VECTOR,	"SetForce",			InputSetForce ),
 	DEFINE_INPUTFUNC( FIELD_VOID,	"Break",			InputBreak ),
+	DEFINE_INPUTFUNC( FIELD_STRING,	"SetMaterial",		InputSetMaterial ),
+#line 88
 
 END_DATADESC()
 
@@ -255,6 +257,22 @@ CRopeKeyframe* CRopeKeyframe::CreateWithSecondPointDetached(
 	pRet->m_nSegments = clamp( numSegments, 2, ROPE_MAX_SEGMENTS );
 
 	return pRet;
+}
+
+void CRopeKeyframe::InputSetMaterial( inputdata_t &inputdata )
+{
+	const char *pszMaterial = inputdata.value.String();
+	if ( V_stristr( pszMaterial, ".vmt" ) )
+	{
+		SetMaterial( pszMaterial );
+	}
+	else
+	{
+		char szMaterial[512];
+		V_snprintf( szMaterial, sizeof( szMaterial ), "%s.vmt", pszMaterial );
+		SetMaterial( szMaterial );
+	}
+#line 258
 }
 
 void CRopeKeyframe::ActivateStartDirectionConstraints( bool bEnable )

@@ -193,6 +193,10 @@ BEGIN_DATADESC( CBreakable )
 
 END_DATADESC()
 
+IMPLEMENT_SERVERCLASS_ST( CBreakable, DT_Breakable )
+END_SEND_TABLE()
+#line 195
+
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
@@ -342,8 +346,10 @@ const char *CBreakable::MaterialSound( Materials precacheMaterial )
 	{
 	case matWood:
 		return "Breakable.MatWood";
-	case matFlesh:
 	case matWeb:
+		return "sfx.xen.web_break";
+	case matFlesh:
+#line 347
 		return "Breakable.MatFlesh";
 	case matComputer:
 		return "Breakable.Computer";

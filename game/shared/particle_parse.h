@@ -28,6 +28,9 @@ enum ParticleAttachment_t
 	PATTACH_WORLDORIGIN,			// Used for control points that don't attach to an entity
 
 	PATTACH_ROOTBONE_FOLLOW,		// Create at the root bone of the entity, and update to follow
+	PATTACH_CUSTOMORIGIN_FOLLOW,
+	PATTACH_EYES_FOLLOW,
+	PATTACH_OVERHEAD_FOLLOW,
 
 	MAX_PATTACH_TYPES,
 };

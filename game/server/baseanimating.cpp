@@ -27,6 +27,8 @@
 #include "datacache/idatacache.h"
 #include "smoke_trail.h"
 #include "props.h"
+#include "te_effect_dispatch.h"
+#line 30
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -1155,21 +1157,71 @@ void CBaseAnimating::DispatchAnimEvents ( CBaseAnimating *eventHandler )
 //-----------------------------------------------------------------------------
 void CBaseAnimating::HandleAnimEvent( animevent_t *pEvent )
 {
+	int nEvent = pEvent->Event();
+	
 	if ((pEvent->type & AE_TYPE_NEWEVENTSYSTEM) && (pEvent->type & AE_TYPE_SERVER))
 	{
-		if ( pEvent->event == AE_SV_PLAYSOUND )
+		if ( nEvent == AE_SV_PLAYSOUND )
 		{
 			EmitSound( pEvent->options );
 			return;
 		}
-		else if ( pEvent->event == AE_RAGDOLL )
+		else if ( nEvent == AE_RAGDOLL )
 		{
 			// Convert to ragdoll immediately
 			BecomeRagdollOnClient( vec3_origin );
 			return;
 		}
+		else if ( nEvent == AE_CL_ENABLE_BODYGROUP )
+		{
+			int index = FindBodygroupByName( pEvent->options );
+			if ( index >= 0 )
+			{
+				SetBodygroup( index, 1 );
+			}
+			return;
+		}
+		else if ( nEvent == AE_CL_DISABLE_BODYGROUP )
+		{
+			int index = FindBodygroupByName( pEvent->options );
+			if ( index >= 0 )
+			{
+				SetBodygroup( index, 0 );
+			}
+			return;
+		}
+		else if ( nEvent == AE_CL_BODYGROUP_SET_VALUE )
+		{
+			char szBodygroupName[256];
+			int value = 0;
+
+			char token[256];
+
+			const char *p = pEvent->options;
+
+			// Bodygroup Name
+			p = nexttoken( token, p, ' ' );
+			if ( token[0] )
+			{
+				Q_strncpy( szBodygroupName, token, sizeof( szBodygroupName ) );
+			}
+
+			// Get the desired value
+			p = nexttoken( token, p, ' ' );
+			if ( token[0] )
+			{
+				value = atoi( token );
+			}
+
+			int index = FindBodygroupByName( szBodygroupName );
+			if ( index >= 0 )
+			{
+				SetBodygroup( index, value );
+			}
+			return;
+		}
 #ifdef HL2_EPISODIC
-		else if ( pEvent->event == AE_SV_DUSTTRAIL )
+		else if ( nEvent == AE_SV_DUSTTRAIL )
 		{
 			char szAttachment[128];
 			float flDuration;
@@ -1208,14 +1260,14 @@ void CBaseAnimating::HandleAnimEvent( animevent_t *pEvent )
 	}
 
 	// Failed to find a handler
-	const char *pName = EventList_NameForIndex( pEvent->event );
+	const char *pName = EventList_NameForIndex( nEvent );
 	if ( pName)
 	{
 		DevWarning( 1, "Unhandled animation event %s for %s\n", pName, GetClassname() );
 	}
 	else
 	{
-		DevWarning( 1, "Unhandled animation event %d for %s\n", pEvent->event, GetClassname() );
+		DevWarning( 1, "Unhandled animation event %d for %s\n", nEvent, GetClassname() );
 	}
 }
 
@@ -1708,6 +1760,17 @@ void CBaseAnimating::Teleport( const Vector *newPosition, const QAngle *newAngle
 	InitStepHeightAdjust();
 }
 
+int CBaseAnimating::OnTakeDamage( const CTakeDamageInfo &info )
+{
+	if ( info.GetDamageType() & DMG_ACID )
+	{
+		ProcessDetailModelFx( this, 2 );
+	}
+
+	return BaseClass::OnTakeDamage( info );
+}
+
+#line 1761
 
 //-----------------------------------------------------------------------------
 // Purpose: build matrices first from the parent, then from the passed in arrays if the bone doesn't exist on the parent
@@ -1765,6 +1828,8 @@ void CBaseAnimating::BuildMatricesWithBoneMerge(
 
 ConVar sv_pvsskipanimation( "sv_pvsskipanimation", "1", FCVAR_ARCHIVE, "Skips SetupBones when npc's are outside the PVS" );
 ConVar ai_setupbones_debug( "ai_setupbones_debug", "0", 0, "Shows that bones that are setup every think" );
+ConVar sv_ignite_light_mode( "sv_ignite_light_mode", "2", 0, "0:OFF 1:OnlyMarines 2:AllNpcs 3:Everything" );
+#line 1818
 
 
 
@@ -3593,6 +3658,55 @@ bool CBaseAnimating::IsSequenceLooping( CStudioHdr *pStudioHdr, int iSequence )
 	return (::GetSequenceFlags( pStudioHdr, iSequence ) & STUDIO_LOOPING) != 0;
 }
 
+void CBaseAnimating::CloneModelFx( CBaseAnimating *pSource, CBaseAnimating *pTarget, bool bClone )
+{
+	if ( !pSource || !pTarget )
+		return;
+
+	CEffectData data;
+	data.m_nDamageType = pSource->entindex();
+	data.m_nEntIndex = pTarget->entindex();
+	data.m_nMaterial = bClone;
+	DispatchEffect( "DetailModelFxClone", data );
+
+	pSource->m_flNextDetailFx = gpGlobals->curtime + 1.0f;
+	pTarget->m_flNextDetailFx = gpGlobals->curtime + 1.0f;
+	pTarget->m_nLastDetailFX = pSource->m_nLastDetailFX;
+}
+
+void CBaseAnimating::ProcessDetailModelFx( CBaseAnimating *pEntity, int nType )
+{
+	if ( gpGlobals->curtime > pEntity->m_flNextDetailFx )
+	{
+		pEntity->m_nLastDetailFX = nType;
+		pEntity->m_flNextDetailFx = gpGlobals->curtime + 1.0f;
+
+		CEffectData data;
+		data.m_nEntIndex = pEntity->entindex();
+		data.m_nMaterial = nType;
+		DispatchEffect( "DetailModelFx", data );
+	}
+}
+
+void ForceModelDetailFX( void )
+{
+	CBasePlayer *pPlayer = UTIL_GetCommandClient();
+
+	trace_t tr;
+	Vector forward;
+	pPlayer->EyeVectors( &forward );
+	UTIL_TraceLine( pPlayer->EyePosition(), pPlayer->EyePosition() + forward * MAX_TRACE_LENGTH, MASK_SOLID, pPlayer, COLLISION_GROUP_NONE, &tr );
+	if ( tr.fraction != 1.0 && tr.m_pEnt && tr.m_pEnt->GetBaseAnimating() )
+	{
+		CBaseAnimating *pAnimating = tr.m_pEnt->GetBaseAnimating();
+		NOTE_UNUSED( pAnimating );
+		CBaseAnimating::ProcessDetailModelFx( tr.m_pEnt->GetBaseAnimating(), 2 );
+	}
+}
+
+ConCommand cc_ForceModelDetailFX( "ForceModelDetailFX", ForceModelDetailFX, "", FCVAR_CHEAT );
+
+#line 3646
 //-----------------------------------------------------------------------------
 // Purpose: model-change notification. Fires on dynamic load completion as well
 //-----------------------------------------------------------------------------

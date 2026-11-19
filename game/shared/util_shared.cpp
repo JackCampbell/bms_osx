@@ -28,6 +28,8 @@
 
 #ifdef CLIENT_DLL
 	#include "c_te_effect_dispatch.h"
+	#include "debugoverlay_shared.h"
+#line 31
 #else
 	#include "te_effect_dispatch.h"
 
@@ -174,7 +176,7 @@ Vector SharedRandomVector( const char *sharedname, float minVal, float maxVal, i
 {
 	Assert( CBaseEntity::GetPredictionRandomSeed() != -1 );
 
-	int seed = SeedFileLineHash( CBaseEntity::GetPredictionRandomSeed(), sharedname, additionalSeed );
+	int seed = SeedFileLineHash( CBaseEntity::GetPredictionRandomSeed( true ), sharedname, additionalSeed );
 	RandomSeed( seed );
 	// HACK:  Can't call RandomVector/Angle because it uses rand() not vstlib Random*() functions!
 	// Get a random vector.
@@ -189,7 +191,7 @@ QAngle SharedRandomAngle( const char *sharedname, float minVal, float maxVal, in
 {
 	Assert( CBaseEntity::GetPredictionRandomSeed() != -1 );
 
-	int seed = SeedFileLineHash( CBaseEntity::GetPredictionRandomSeed(), sharedname, additionalSeed );
+	int seed = SeedFileLineHash( CBaseEntity::GetPredictionRandomSeed( true ), sharedname, additionalSeed );
 	RandomSeed( seed );
 
 	// HACK:  Can't call RandomVector/Angle because it uses rand() not vstlib Random*() functions!
@@ -979,7 +981,7 @@ void UTIL_BloodImpact( const Vector &pos, const Vector &dir, int color, int amou
 	DispatchEffect( "bloodimpact", data );
 }
 
-bool UTIL_IsSpaceEmpty( CBaseEntity *pMainEnt, const Vector &vMin, const Vector &vMax )
+bool UTIL_IsSpaceEmpty( CBaseEntity *pMainEnt, const Vector &vMin, const Vector &vMax, trace_t *pTrace )
 {
 	Vector vHalfDims = ( vMax - vMin ) * 0.5f;
 	Vector vCenter = vMin + vHalfDims;
@@ -987,8 +989,130 @@ bool UTIL_IsSpaceEmpty( CBaseEntity *pMainEnt, const Vector &vMin, const Vector 
 	trace_t trace;
 	UTIL_TraceHull( vCenter, vCenter, -vHalfDims, vHalfDims, MASK_SOLID, pMainEnt, COLLISION_GROUP_NONE, &trace );
 
+	if ( pTrace )
+	{
+		memcpy( pTrace, &trace, sizeof( trace_t ) );
+	}
+
 	bool bClear = ( trace.fraction == 1 && trace.allsolid != 1 && (trace.startsolid != 1) );
 	return bClear;
+}
+
+bool UTIL_CanEntityFit( CBaseEntity *pEntity, const Vector &vOrigin, const Vector &vMins, const Vector &vMaxs )
+{
+	unsigned int mask = pEntity ? pEntity->PhysicsSolidMaskForEntity() : MASK_SOLID;
+
+	trace_t trace;
+	UTIL_TraceHull( vOrigin, vOrigin, vMins, vMaxs, mask, pEntity, COLLISION_GROUP_NONE, &trace );
+
+	return ( trace.fraction == 1 && trace.allsolid != 1 && (trace.startsolid != 1) );
+}
+
+bool UTIL_CanEntityFit( CBaseEntity *pEntity, const Vector &vOrigin, const Vector &vMins, const Vector &vMaxs, unsigned int mask, ITraceFilter *pFilter )
+{
+	trace_t trace;
+	UTIL_TraceHull( vOrigin, vOrigin, vMins, vMaxs, mask, pFilter, &trace );
+
+	return ( trace.fraction == 1 && trace.allsolid != 1 && (trace.startsolid != 1) );
+}
+
+Vector UTIL_DropToGround( CBaseEntity *pMainEnt, const Vector &vPos, const Vector &vMins, const Vector &vMaxs )
+{
+	trace_t trace;
+	UTIL_TraceHull( vPos, vPos + Vector( 0, 0, -500 ), vMins, vMaxs, MASK_SOLID, pMainEnt, COLLISION_GROUP_NONE, &trace );
+	return trace.endpos;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Find a spot near vOrigin where pMainEnt fits, sweeping out along each
+//			axis in steps of the entity's size, with a clear line from vOrigin.
+//-----------------------------------------------------------------------------
+bool UTIL_EntityPlacementTest( CBaseEntity *pMainEnt, const Vector &vOrigin, Vector &outPos, bool bDropToGround, unsigned int mask, ITraceFilter *pFilter, float flZTolerance )
+{
+	CTraceFilterSimple traceFilter( pMainEnt, COLLISION_GROUP_NONE );
+	if ( !pFilter )
+	{
+		pFilter = &traceFilter;
+	}
+
+	Vector mins, maxs;
+	if ( pMainEnt )
+	{
+		mins = pMainEnt->CollisionProp()->OBBMins();
+		maxs = pMainEnt->CollisionProp()->OBBMaxs();
+	}
+	else
+	{
+		mins = VEC_HULL_MIN;
+		maxs = VEC_HULL_MAX;
+	}
+
+	if ( flZTolerance > 0.0f )
+	{
+		mins -= Vector( flZTolerance, flZTolerance, flZTolerance );
+		maxs += Vector( flZTolerance, flZTolerance, flZTolerance );
+	}
+
+	// First test the starting origin.
+	if ( UTIL_CanEntityFit( pMainEnt, vOrigin, mins, maxs, mask, pFilter ) )
+	{
+		if ( bDropToGround )
+		{
+			outPos = UTIL_DropToGround( pMainEnt, vOrigin, mins, maxs );
+		}
+		else
+		{
+			outPos = vOrigin;
+		}
+		return true;
+	}
+
+	Vector vDims = maxs - mins;
+
+	// Keep branching out until we get too far.
+	int iCurIteration = 0;
+	int nMaxIterations = 15;
+
+	int offset = 0;
+	do
+	{
+		for ( int iDim=0; iDim < 3; iDim++ )
+		{
+			float flCurOffset = offset * vDims[iDim];
+
+			for ( int iSign=0; iSign < 2; iSign++ )
+			{
+				Vector vBase = vOrigin;
+				vBase[iDim] += (iSign*2-1) * flCurOffset;
+
+				if ( UTIL_CanEntityFit( pMainEnt, vBase, mins, maxs, mask, pFilter ) )
+				{
+					// Ensure that there is a clear line of sight from the spawnpoint entity to the actual spawn point.
+					trace_t tr;
+					UTIL_TraceLine( vOrigin, vBase, mask, pFilter, &tr );
+
+					if ( tr.fraction != 1.0 )
+					{
+						continue;
+					}
+
+					if ( bDropToGround )
+					{
+						outPos = UTIL_DropToGround( pMainEnt, vBase, mins, maxs );
+					}
+					else
+					{
+						outPos = vBase;
+					}
+					return true;
+				}
+			}
+		}
+
+		++offset;
+	} while ( iCurIteration++ < nMaxIterations );
+
+	return false;
 }
 
 void UTIL_StringToFloatArray( float *pVector, int count, const char *pString )
@@ -1101,6 +1225,18 @@ void UTIL_DecodeICE( unsigned char * buffer, int size, const unsigned char *key)
 }
 #endif
 
+// work-around since client header doesn't like inlined gpGlobals->curtime
+float IntervalTimer::Now( void ) const
+{
+	return gpGlobals->curtime;
+}
+
+// work-around since client header doesn't like inlined gpGlobals->curtime
+float CountdownTimerCSGO::Now( void ) const
+{
+	return gpGlobals->curtime;
+}
+
 BEGIN_DATADESC_NO_BASE( IntervalTimer )
 END_DATADESC()
 
@@ -1113,6 +1249,15 @@ BEGIN_RECV_TABLE_NOBASE( CountdownTimer, DT_CountdownTimer )
 	RecvPropFloat( RECVINFO( m_duration ) ),
 	RecvPropFloat( RECVINFO( m_timestamp ) ),
 END_RECV_TABLE()
+
+BEGIN_RECV_TABLE_NOBASE( CountdownTimerCSGO, DT_CountdownTimerCSGO )
+	RecvPropFloat(RECVINFO(m_duration)),
+	RecvPropFloat(RECVINFO(m_timestamp)),
+END_RECV_TABLE()
+BEGIN_PREDICTION_DATA_NO_BASE( CountdownTimerCSGO )
+	DEFINE_PRED_FIELD( m_duration, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_timestamp, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+END_PREDICTION_DATA()	
 #else
 BEGIN_SEND_TABLE_NOBASE( IntervalTimer, DT_IntervalTimer )
 	SendPropFloat( SENDINFO( m_timestamp ), 0, SPROP_NOSCALE ),
@@ -1122,19 +1267,259 @@ BEGIN_SEND_TABLE_NOBASE( CountdownTimer, DT_CountdownTimer )
 	SendPropFloat( SENDINFO( m_duration ), 0, SPROP_NOSCALE ),
 	SendPropFloat( SENDINFO( m_timestamp ), 0, SPROP_NOSCALE ),
 END_SEND_TABLE()
-#endif
 
-// work-around since client header doesn't like inlined gpGlobals->curtime
-float IntervalTimer::Now( void ) const
-{
-	return gpGlobals->curtime;
-}
+BEGIN_SEND_TABLE_NOBASE( CountdownTimerCSGO, DT_CountdownTimerCSGO )
+	SendPropFloat	(SENDINFO(m_duration), 0, SPROP_NOSCALE ),
+	SendPropFloat	(SENDINFO(m_timestamp), 0, SPROP_NOSCALE ),
+END_SEND_TABLE()
+#endif
 
 // work-around since client header doesn't like inlined gpGlobals->curtime
 float CountdownTimer::Now( void ) const
 {
 	return gpGlobals->curtime;
 }
+
+#ifdef CLIENT_DLL
+BEGIN_PREDICTION_DATA_NO_BASE( CountdownTimer )
+	DEFINE_PRED_FIELD( m_duration, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_timestamp, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+END_PREDICTION_DATA()
+#endif
+
+BEGIN_DATADESC( CTimeline )
+	DEFINE_ARRAY( m_flValues, FIELD_FLOAT, TIMELINE_ARRAY_SIZE ),
+	DEFINE_ARRAY( m_nValueCounts, FIELD_FLOAT, TIMELINE_ARRAY_SIZE ),
+	DEFINE_FIELD( m_nBucketCount, FIELD_INTEGER ),
+	DEFINE_FIELD( m_flInterval, FIELD_FLOAT ),
+	DEFINE_FIELD( m_flFinalValue, FIELD_FLOAT ),
+	DEFINE_FIELD( m_nCompressionType, FIELD_INTEGER ),
+	DEFINE_FIELD( m_bStopped, FIELD_BOOLEAN ),
+END_DATADESC()
+
+BEGIN_NETWORK_TABLE_NOBASE( CTimeline, DT_Timeline )
+#ifdef CLIENT_DLL
+	RecvPropArray3( RECVINFO_ARRAY( m_flValues ), RecvPropFloat( RECVINFO( m_flValues[0] ) ) ),
+	RecvPropArray3( RECVINFO_ARRAY( m_nValueCounts ), RecvPropFloat( RECVINFO( m_nValueCounts[0] ) ) ),
+	RecvPropInt( RECVINFO( m_nBucketCount ) ),
+	RecvPropFloat( RECVINFO( m_flInterval ) ),
+	RecvPropFloat( RECVINFO( m_flFinalValue ) ),
+	RecvPropInt( RECVINFO( m_nCompressionType ) ),
+	RecvPropBool( RECVINFO( m_bStopped ) ),
+#else
+	SendPropArray3( SENDINFO_ARRAY3( m_flValues ), SendPropFloat( SENDINFO_ARRAY( m_flValues ), 0, SPROP_NOSCALE ) ),
+	SendPropArray3( SENDINFO_ARRAY3( m_nValueCounts ), SendPropFloat( SENDINFO_ARRAY( m_nValueCounts ), 0, SPROP_NOSCALE ) ),
+	SendPropInt( SENDINFO( m_nBucketCount ), NumBitsForCount( TIMELINE_ARRAY_SIZE ), SPROP_UNSIGNED ),
+	SendPropFloat( SENDINFO( m_flInterval ), 0, SPROP_NOSCALE ),
+	SendPropFloat( SENDINFO( m_flFinalValue ), 0, SPROP_NOSCALE ),
+	SendPropInt( SENDINFO( m_nCompressionType ), -1, SPROP_UNSIGNED ),
+	SendPropBool( SENDINFO( m_bStopped ) ),
+#endif
+END_NETWORK_TABLE()
+
+void CTimeline::ClearValues( void )
+{
+	Invalidate();
+
+	for ( int i = 0; i < TIMELINE_ARRAY_SIZE; ++i )
+	{
+		m_flValues.Set( i, 0.0f );
+		m_nValueCounts.Set( i, 0 );
+	}
+	m_nBucketCount = 0;
+	m_flInterval = TIMELINE_INTERVAL_START;
+	m_flFinalValue = 0.0f;
+	m_bStopped = false;
+}
+
+void CTimeline::RecordValue( float flValue )
+{
+	if ( !HasStarted() || m_bStopped )
+		return;
+
+	int iBucket = GetCurrentBucket();
+
+	Assert( iBucket >= 0 );
+
+	while ( iBucket >= TIMELINE_ARRAY_SIZE )
+	{
+		Compress();
+		iBucket = GetCurrentBucket();
+	}
+
+	if ( iBucket >= m_nBucketCount )
+	{
+		m_nBucketCount = iBucket + 1;
+	}
+
+	m_flValues.GetForModify( iBucket ) += flValue;
+	m_nValueCounts.GetForModify( iBucket )++;
+
+	if ( m_nCompressionType == TIMELINE_COMPRESSION_SUM || 
+		 m_nCompressionType == TIMELINE_COMPRESSION_AVERAGE || 
+		 m_nCompressionType == TIMELINE_COMPRESSION_AVERAGE_BLEND )
+	{
+		// Fill in blank preceding entries
+		float flCurrentValue = m_flValues[ iBucket ] / m_nValueCounts[ iBucket ];
+
+		int iPrecedingBucket = iBucket - 1;
+
+		while ( iPrecedingBucket >= 0 && m_nValueCounts[ iPrecedingBucket ] <= 0 )
+		{
+			iPrecedingBucket--;
+		}
+
+		// Get the last logged value (or the current if this is the first)
+		float flPrecedingValue = flCurrentValue;
+
+		if ( iPrecedingBucket >= 0 )
+		{
+			// Last logged value
+			if ( m_nCompressionType == TIMELINE_COMPRESSION_SUM )
+			{
+				flPrecedingValue = m_flValues[ iPrecedingBucket ];
+
+				if ( m_nValueCounts[ iBucket ] == 1 )
+				{
+					// Sum in the previous bucket if this is the first value in this bucket
+					m_flValues.GetForModify( iBucket ) += flPrecedingValue;
+				}
+			}
+			else
+			{
+				flPrecedingValue = m_flFinalValue;
+			}
+		}
+
+		// Number of buckets for blending from old to new value
+		float flNumBuckets = ( iBucket - iPrecedingBucket ) + 1;
+
+		if ( flNumBuckets >= 3.0f )
+		{
+			if ( m_nCompressionType == TIMELINE_COMPRESSION_AVERAGE_BLEND )
+			{
+				// Blend empty values between preceding and current
+				float flInterpBucket = 1.0f;
+
+				for ( int i = iPrecedingBucket + 1; i < iBucket; ++i, flInterpBucket += 1.0f )
+				{
+					float flInterp = flInterpBucket / flNumBuckets;
+					m_flValues.Set( i, flPrecedingValue * ( 1.0f - flInterp ) + flCurrentValue * flInterp );
+					m_nValueCounts.Set( i, 1 );
+				}
+			}
+			else
+			{
+				// Set empty values to preceding value
+				for ( int i = iPrecedingBucket + 1; i < iBucket; ++i )
+				{
+					m_flValues.Set( i, flPrecedingValue );
+					m_nValueCounts.Set( i, 1 );
+				}
+			}
+		}
+	}
+
+	m_flFinalValue = flValue;
+}
+
+float CTimeline::GetValue( int i ) const
+{
+	Assert( i >= 0 && i < m_nBucketCount );
+
+	if ( i < 0 || i >= m_nBucketCount )
+	{
+		return 0.0f;
+	}
+
+	if ( m_nValueCounts[ i ] <= 0 )
+	{
+		return 0.0f;
+	}
+	else if ( i == 0 && m_nCompressionType == TIMELINE_COMPRESSION_SUM && m_nBucketCount > 1 )
+	{
+		// Aways start at 0 for sums!
+		return 0.0;
+	}
+	else
+	{
+		switch ( m_nCompressionType )
+		{
+		case TIMELINE_COMPRESSION_AVERAGE:
+		case TIMELINE_COMPRESSION_AVERAGE_BLEND:
+			return m_flValues[ i ] / m_nValueCounts[ i ];
+
+		case TIMELINE_COMPRESSION_SUM:
+		case TIMELINE_COMPRESSION_COUNT_PER_INTERVAL:
+		default:
+			return m_flValues[ i ];
+		}
+	}
+}
+
+float CTimeline::GetValueAtInterp( float fInterp ) const
+{
+	if ( fInterp <= 0.0f )
+	{
+		return GetValue( 0 );
+	}
+
+	if ( fInterp >= 1.0f )
+	{
+		if ( m_nCompressionType == TIMELINE_COMPRESSION_SUM || 
+			 m_nCompressionType == TIMELINE_COMPRESSION_COUNT_PER_INTERVAL )
+		{
+			return GetValue( Count() - 1 );
+		}
+		else
+		{
+			return m_flFinalValue;
+		}
+	}
+
+	float fBucket = fInterp * ( Count() - 1 );
+	int nBucket = fBucket;
+	fBucket -= nBucket;
+
+	float fValue = GetValue( nBucket );
+	float fNextValue = GetValue( nBucket + 1 );
+
+	return fValue * ( 1.0f - fBucket ) + fNextValue * fBucket;
+}
+
+void CTimeline::Compress( void )
+{
+	int i, j;
+
+	switch ( m_nCompressionType )
+	{
+	case TIMELINE_COMPRESSION_SUM:
+		for ( i = 0, j = 0; i < TIMELINE_ARRAY_SIZE; i += 2, ++j )
+		{
+			m_flValues.GetForModify( j ) = MAX( m_flValues[ i ], m_flValues[ i + 1 ] );
+			m_nValueCounts.GetForModify( j ) = m_nValueCounts[ i ] + m_nValueCounts[ i + 1 ];
+		}
+		break;
+
+	default:
+		for ( i = 0, j = 0; i < TIMELINE_ARRAY_SIZE; i += 2, ++j )
+		{
+			m_flValues.GetForModify( j ) = m_flValues[ i ] + m_flValues[ i + 1 ];
+			m_nValueCounts.GetForModify( j ) = m_nValueCounts[ i ] + m_nValueCounts[ i + 1 ];
+		}
+		break;
+	}
+
+	int nRemainingBytes = ( TIMELINE_ARRAY_SIZE - j ) * sizeof( m_flValues[0] );
+
+	memset( &( m_flValues.GetForModify( j ) ), 0, nRemainingBytes );
+	memset( &( m_nValueCounts.GetForModify( j ) ), 0, nRemainingBytes );
+
+	m_flInterval *= 2.0f;
+
+	m_nBucketCount = j;
+}
+#line 1260
 
 
 #ifdef CLIENT_DLL
@@ -1144,7 +1529,7 @@ float CountdownTimer::Now( void ) const
 	}
 #endif
 
-
+#ifdef CLIENT_DLL
 CBasePlayer *UTIL_PlayerBySteamID( const CSteamID &steamID )
 {
 	CSteamID steamIDPlayer;
@@ -1325,7 +1710,7 @@ CBasePlayer* UTIL_PlayerByUserId( int userID )
 
 	return NULL;
 }
-
+#endif
 char* ReadAndAllocStringValue( KeyValues *pSub, const char *pName, const char *pFilename )
 {
 	const char *pValue = pSub->GetString( pName, NULL );
@@ -1459,7 +1844,7 @@ const char *UTIL_GetRandomSoundFromEntry( const char* pszEntryName )
 
 	return pszEntryName;
 }
-
+#ifdef CLIENT_DLL
 /// Clamp and round float vals to int.  The values are in the 0...255 range.
 Color FloatRGBAToColor( float r, float g, float b, float a )
 {
@@ -1511,3 +1896,4 @@ EUniverse GetUniverse()
 	static EUniverse steamUniverse = GetSteamUtils()->GetConnectedUniverse();
 	return steamUniverse;
 }
+#endif

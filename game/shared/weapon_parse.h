@@ -12,9 +12,7 @@
 #endif
 
 #include "shareddefs.h"
-#ifdef GAME_DLL
 #include "bm_params_manager.h"
-#endif
 
 class IFileSystem;
 
@@ -167,8 +165,7 @@ public:
 
 };
 
-#ifdef GAME_DLL
-// The server looks weapons up in the gameplay params (scripts/gameplay/*.dmx); there is no weapon script database
+// Black Mesa looks weapons up in the gameplay params (scripts/gameplay/*.dmx); there is no weapon script database
 inline bool ReadWeaponDataFromFileForSlot( IFileSystem* filesystem, const char *szWeaponName, 
 	WEAPON_FILE_INFO_HANDLE *phandle, const unsigned char *pICEKey = NULL )
 {
@@ -184,18 +181,6 @@ inline WEAPON_FILE_INFO_HANDLE GetInvalidWeaponInfoHandle( void )
 inline void PrecacheFileWeaponInfoDatabase( IFileSystem *filesystem, const unsigned char *pICEKey )
 {
 }
-#else
-// The weapon parse function
-bool ReadWeaponDataFromFileForSlot( IFileSystem* filesystem, const char *szWeaponName, 
-	WEAPON_FILE_INFO_HANDLE *phandle, const unsigned char *pICEKey = NULL );
-
-// If weapon info has been loaded for the specified class name, this returns it.
-WEAPON_FILE_INFO_HANDLE LookupWeaponInfoSlot( const char *name );
-
-FileWeaponInfo_t *GetFileWeaponInfoFromHandle( WEAPON_FILE_INFO_HANDLE handle );
-WEAPON_FILE_INFO_HANDLE GetInvalidWeaponInfoHandle( void );
-void PrecacheFileWeaponInfoDatabase( IFileSystem *filesystem, const unsigned char *pICEKey );
-#endif
 
 
 // 
@@ -211,14 +196,12 @@ KeyValues* ReadEncryptedKVFile( IFileSystem *filesystem, const char *szFilenameW
 // Each game implements this. It can return a derived class and override Parse() if it wants.
 extern FileWeaponInfo_t* CreateWeaponInfo();
 
-#ifdef GAME_DLL
 #include "bm_params_weapons.h"
 
 inline weaponParams_t *GetFileWeaponInfoFromHandle( WEAPON_FILE_INFO_HANDLE handle )
 {
 	return static_cast< weaponParams_t * >( GetParamsManager()->GetParamsInstance( handle ) );
 }
-#endif
 
 
 #endif // WEAPON_PARSE_H

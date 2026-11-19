@@ -67,6 +67,22 @@ void CEnvHudHint::Precache( void )
 {
 }
 
+CON_COMMAND( dbg_hudhint, "Sends a hud hint text for debugging" )
+{
+	if ( args.ArgC() != 2 )
+	{
+		ConMsg( "dbg_hudhint <str>\n" );
+		return;
+	}
+
+	CReliableBroadcastRecipientFilter user;
+	UserMessageBegin( user, "KeyHintText" );
+	WRITE_BYTE( 1 );	// one message
+	WRITE_STRING( args[1] );
+	MessageEnd();
+#line 68
+}
+
 //-----------------------------------------------------------------------------
 // Purpose: Input handler for showing the message and/or playing the sound.
 //-----------------------------------------------------------------------------
