@@ -60,7 +60,7 @@ private:
 
 enum
 {
-	TASK_HECU_MARINE_SET_STANDING = LAST_SHARED_TASK + 22,	// 172
+	TASK_HECU_MARINE_SET_STANDING = CAI_BehaviorTreeHost<CAI_HazardousEnvironmentCombatUnitBase>::NEXT_TASK,	// 172
 };
 
 enum
