@@ -15,6 +15,7 @@
 #include "BaseAnimatingOverlay.h"
 #include "tier0/vprof.h"
 #include "collisionutils.h"
+#include "ai_basenpc.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -175,6 +176,22 @@ void CLagCompensationManager::FrameUpdatePostEntityThink()
 		if ( rbEntityList.Find( pAddEntity ) == rbEntityList.InvalidIndex() )
 		{
 			rbEntityList.Insert( pAddEntity );
+		}
+	}
+
+	// Add NPCs
+	if ( sv_unlag_npc.GetBool() )
+	{
+		for ( int i = 0; i < g_AI_Manager.NumAIs(); i++ )
+		{
+			CAI_BaseNPC *pNPC = g_AI_Manager.AccessAIs()[ i ];
+			if ( !pNPC )
+				continue;
+
+			if ( rbEntityList.Find( pNPC ) == rbEntityList.InvalidIndex() )
+			{
+				rbEntityList.Insert( pNPC );
+			}
 		}
 	}
 
@@ -428,8 +445,8 @@ bool CLagCompensationManager::BacktrackEntity( CBaseEntity *entity, float flTarg
 
 		ang  = Lerp( frac, record->m_vecAngles, prevRecord->m_vecAngles );
 		org  = Lerp( frac, record->m_vecOrigin, prevRecord->m_vecOrigin  );
-		mins = Lerp( frac, record->m_vecMins, prevRecord->m_vecMins  );
-		maxs = Lerp( frac, record->m_vecMaxs, prevRecord->m_vecMaxs );
+		mins = Lerp( frac, record->m_vecMinsPreScaled, prevRecord->m_vecMinsPreScaled  );
+		maxs = Lerp( frac, record->m_vecMaxsPreScaled, prevRecord->m_vecMaxsPreScaled );
 	}
 	else
 	{
@@ -437,8 +454,8 @@ bool CLagCompensationManager::BacktrackEntity( CBaseEntity *entity, float flTarg
 		// just copy these values since they are the best we have
 		ang  = record->m_vecAngles;
 		org  = record->m_vecOrigin;
-		mins = record->m_vecMins;
-		maxs = record->m_vecMaxs;
+		mins = record->m_vecMinsPreScaled;
+		maxs = record->m_vecMaxsPreScaled;
 	}
 
 	// See if this is still a valid position for us to teleport to
@@ -524,15 +541,15 @@ bool CLagCompensationManager::BacktrackEntity( CBaseEntity *entity, float flTarg
 	}
 
 	// Use absolute equality here
-	if ( ( mins != entity->WorldAlignMins() ) ||
-		 ( maxs != entity->WorldAlignMaxs() ) )
+	if ( ( mins != entity->CollisionProp()->OBBMinsPreScaled() ) ||
+		 ( maxs != entity->CollisionProp()->OBBMaxsPreScaled() ) )
 	{
 		flags |= LC_SIZE_CHANGED;
-		restore->m_vecMins = entity->WorldAlignMins() ;
-		restore->m_vecMaxs = entity->WorldAlignMaxs();
+		restore->m_vecMinsPreScaled = entity->CollisionProp()->OBBMinsPreScaled() ;
+		restore->m_vecMaxsPreScaled = entity->CollisionProp()->OBBMaxsPreScaled();
 		entity->SetSize( mins, maxs );
-		change->m_vecMins = mins;
-		change->m_vecMaxs = maxs;
+		change->m_vecMinsPreScaled = mins;
+		change->m_vecMaxsPreScaled = maxs;
 	}
 
 	// Note, do origin at end since it causes a relink into the k/d tree
@@ -668,10 +685,11 @@ void CLagCompensationManager::FinishLagCompensation( CBasePlayer *player )
 {
 	VPROF_BUDGET_FLAGS( "FinishLagCompensation", VPROF_BUDGETGROUP_OTHER_NETWORKING, BUDGETFLAG_CLIENT|BUDGETFLAG_SERVER );
 
-	m_isCurrentlyDoingCompensation = false;
-
 	if ( !m_bNeedToRestore )
+	{
+		m_isCurrentlyDoingCompensation = false;
 		return; // no entity was changed at all
+	}
 
 	// Iterate all active entities
 	FOR_EACH_MAP( m_CompensatedEntities, i )
@@ -690,6 +708,8 @@ void CLagCompensationManager::FinishLagCompensation( CBasePlayer *player )
 
 		RestoreEntityFromRecords( pEntity, restore, change, true );
 	}
+
+	m_isCurrentlyDoingCompensation = false;
 }
 
 void CLagCompensationManager::RecordDataIntoTrack( CBaseEntity *entity, LagRecordList *track, bool wantsAnims )
@@ -736,8 +756,8 @@ void CLagCompensationManager::RecordDataIntoTrack( CBaseEntity *entity, LagRecor
 	record.m_flSimulationTime	= entity->GetSimulationTime();
 	record.m_vecAngles			= entity->GetAbsAngles();
 	record.m_vecOrigin			= entity->GetAbsOrigin();
-	record.m_vecMaxs			= entity->WorldAlignMaxs();
-	record.m_vecMins			= entity->WorldAlignMins();
+	record.m_vecMinsPreScaled			= entity->CollisionProp()->OBBMinsPreScaled();
+	record.m_vecMaxsPreScaled			= entity->CollisionProp()->OBBMaxsPreScaled();
 
 	CBaseAnimating *pAnimating = entity->GetBaseAnimating();
 
@@ -783,11 +803,11 @@ void CLagCompensationManager::RestoreEntityFromRecords( CBaseEntity *entity, Lag
 
 		// see if simulation made any changes, if no, then do the restore, otherwise,
 		//  leave new values in
-		if ( entity->WorldAlignMins() == change->m_vecMins &&
-			entity->WorldAlignMaxs() == change->m_vecMaxs )
+		if ( entity->CollisionProp()->OBBMinsPreScaled() == change->m_vecMinsPreScaled &&
+			entity->CollisionProp()->OBBMaxsPreScaled() == change->m_vecMaxsPreScaled )
 		{
 			// Restore it
-			entity->SetSize( restore->m_vecMins, restore->m_vecMaxs );
+			entity->SetSize( restore->m_vecMinsPreScaled, restore->m_vecMaxsPreScaled );
 		}
 	}
 

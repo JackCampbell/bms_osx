@@ -13,7 +13,7 @@
 #include "tier0/memdbgon.h"
 
 static ConVar sk_mine_damage( "sk_mine_damage", "0", 0 );
-static ConVar sk_mine_bounds_xy( "sk_mine_bounds_xy", "1", 0 );
+ConVar sk_mine_bounds_xy( "sk_mine_bounds_xy", "1", 0 );
 static ConVar sk_mine_bounds_z( "sk_mine_bounds_z", "1", 0 );
 static ConVar sk_mine_damage_radius( "sk_mine_damage_radius", "0", 0 );
 
