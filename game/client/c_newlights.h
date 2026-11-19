@@ -15,17 +15,114 @@
 
 struct newGodRaysDir_t
 {
-	int			m_Data[0x58 / 4];
+	newGodRaysDir_t()
+	{
+		m_bActive = false;
+		m_vecDirection.Init( 0.0f, 0.0f, 0.0f );
+		m_flDensity = 1.0f;
+		m_flWeight = 1.0f;
+		m_flDecay = 1.0f;
+		m_flExposure = 2.5f;
+		m_flDistFactor = 1.0f;
+		m_flDiskRadius = 0.02f;
+		m_flDiskInnerSizePercent = 0.8f;
+		m_vecColorInner.Init( 0.6f, 0.8f, 1.0f );
+		m_vecColorOuter.Init( 1.0f, 1.0f, 0.6f );
+		m_vecColorRays.Init( 0.6f, 0.8f, 1.0f );
+		m_bUseToneMapRays = true;
+	}
+
+	bool		m_bActive;
+	Vector		m_vecDirection;
+	float		m_flDensity;
+	float		m_flWeight;
+	float		m_flDecay;
+	float		m_flExposure;
+	float		m_flDistFactor;
+	float		m_flDiskRadius;
+	float		m_flDiskInnerSizePercent;
+	Vector		m_vecColorInner;
+	Vector		m_vecColorOuter;
+	Vector		m_vecColorRays;
+	bool		m_bUseToneMapRays;
+	C_BaseEntity *m_pOwner;
 };
 
 struct newGodRaysPoint_t
 {
-	int			m_Data[0x88 / 4];
+	newGodRaysPoint_t()
+	{
+		m_bActive = false;
+		m_vecOrigin.Init( 0.0f, 0.0f, 0.0f );
+		m_vecColor.Init( 1.0f, 1.0f, 1.0f );
+		m_flExposure = 2.5f;
+		m_flDistFactor = 1.0f;
+		m_flDiskRadius = 0.02f;
+		m_vecColorInner.Init( 0.6f, 0.8f, 1.0f );
+		m_vecColorRays.Init( 0.6f, 0.8f, 1.0f );
+		m_flUnknown40 = 0.0f;
+		m_flUnknown44 = 1.0f;
+		m_vecColorOuter.Init( 1.0f, 1.0f, 0.6f );
+		m_bUnknown74 = false;
+		m_flAlphaDiskInner = 1.0f;
+		m_flAlphaDiskOuter = 1.0f;
+		m_bUseToneMapRays = true;
+		m_bUseToneMapDisk = true;
+	}
+
+	bool		m_bActive;
+	Vector		m_vecOrigin;
+	Vector		m_vecColor;
+	float		m_flExposure;
+	float		m_flDistFactor;
+	float		m_flDiskRadius;
+	Vector		m_vecColorInner;
+	Vector		m_vecColorRays;
+	float		m_flUnknown40;
+	float		m_flUnknown44;
+	Vector		m_vecColorOuter;
+	float		m_flUnknown54[8];
+	bool		m_bUnknown74;
+	float		m_flAlphaDiskInner;
+	float		m_flAlphaDiskOuter;
+	bool		m_bUseToneMapRays;
+	bool		m_bUseToneMapDisk;
+	C_BaseEntity *m_pOwner;
 };
 
 struct newGodRaysSpot_t
 {
-	int			m_Data[0x60 / 4];
+	newGodRaysSpot_t()
+	{
+		m_bActive = false;
+		m_vecOrigin.Init( 0.0f, 0.0f, 0.0f );
+		m_vecDirection.Init( 0.0f, 0.0f, 0.0f );
+		m_vecColor.Init( 1.0f, 1.0f, 1.0f );
+		m_flExposure = 2.5f;
+		m_flDistFactor = 1.0f;
+		m_flDiskRadius = 0.02f;
+		m_flUnknown34 = 0.8f;
+		m_vecColorInner.Init( 0.6f, 0.8f, 1.0f );
+		m_flUnknown44 = 1.0f;
+		m_flUnknown48 = 1.0f;
+		m_flUnknown4c = 0.6f;
+		m_vecColorOuter.Init( 0.6f, 0.8f, 1.0f );
+	}
+
+	bool		m_bActive;
+	Vector		m_vecOrigin;
+	Vector		m_vecDirection;
+	Vector		m_vecColor;
+	float		m_flExposure;
+	float		m_flDistFactor;
+	float		m_flDiskRadius;
+	float		m_flUnknown34;
+	Vector		m_vecColorInner;
+	float		m_flUnknown44;
+	float		m_flUnknown48;
+	float		m_flUnknown4c;
+	Vector		m_vecColorOuter;
+	C_BaseEntity *m_pOwner;
 };
 
 class C_NewLightDir : public C_BaseEntity
@@ -40,6 +137,8 @@ public:
 	virtual void	Release( void );
 	virtual void	ClientThink( void );
 	virtual void	OnDataChanged( DataUpdateType_t type );
+
+	void		UpdateGodRays( void );
 
 	bool		m_bLightEnv;
 	float		m_fPushbackDist;
@@ -80,6 +179,9 @@ public:
 	virtual bool			ShouldDraw() { return m_bEnabled; }
 	virtual RenderGroup_t	GetRenderGroup() { return RENDER_GROUP_COUNT; }
 	virtual int				DrawModel( int flags );
+
+	void		UpdateLight( void );
+	void		UpdateGodRays( void );
 
 	int			m_nUnknown68c;
 	bool		m_bLEditorSelected;
@@ -159,6 +261,10 @@ public:
 	virtual bool			ShouldDraw() { return m_bEnabled; }
 	virtual RenderGroup_t	GetRenderGroup() { return RENDER_GROUP_COUNT; }
 	virtual int				DrawModel( int flags );
+
+	void		SetupCookieTexture( void );
+	void		UpdateLight( void );
+	void		UpdateGodRays( void );
 
 	int			m_nUnknown68c;
 	bool		m_bLEditorSelected;
@@ -246,6 +352,8 @@ class C_NewRendererSettings : public C_BaseEntity
 public:
 	DECLARE_CLASS( C_NewRendererSettings, C_BaseEntity );
 	DECLARE_CLIENTCLASS();
+
+	C_NewRendererSettings();
 
 	virtual void	Spawn( void );
 	virtual void	OnDataChanged( DataUpdateType_t type );

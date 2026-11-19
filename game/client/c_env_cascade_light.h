@@ -142,6 +142,9 @@ public:
 	void BeginReflectionView();
 	void EndReflectionView();
 
+	void BeginRefractionView();
+	void EndRefractionView();
+
 	void DisableCSM( bool bUnused );
 	void RequestCSMActive();
 	bool GetUnknown992e() const;
@@ -187,7 +190,7 @@ private:
 			m_bValid = false;
 		}
 
-		void Update( const CViewSetup &viewSetup, const Vector &shadowDir, const color32 lightColor, const int lightColorScale, float flMaxShadowDist, float flMaxVisibleDist, uint nMaxCascadeSize, uint nAtlasFirstCascadeIndex, int nCSMQualityLevel, bool bSetAllCascadesToFirst );
+		void Update( const CViewSetup &viewSetup, const Vector &shadowDir, const color32 lightColor, const int lightColorScale, float flMaxShadowDist, float flMaxVisibleDist, uint nMaxCascadeSize, uint nAtlasFirstCascadeIndex, int nCSMQualityLevel, bool bSetAllCascadesToFirst, int nOnlyCascade = -1 );
 
 		bool IsValid() const { return m_CSMParallelSplit.IsValid() && m_CSMParallelSplit.GetLightState().m_nShadowCascadeSize; }
 		void Reset() { m_CSMParallelSplit.Reset(); }
@@ -204,7 +207,7 @@ private:
 		bool m_bValid;
 	};
 
-	void RenderViews( CFullCSMState &state,  bool bIncludeViewModels );
+	void RenderViews( CFullCSMState &state, bool bIncludeViewModels, int nOnlyCascade = -1 );
 
 	int m_nDepthTextureResolution;
 	int m_nUnknown10;
@@ -220,8 +223,8 @@ private:
 
 	bool m_bRenderTargetsAllocated;
 	CTextureReference m_ShadowDepthTexture;
-	CTextureReference m_DummyColorTexture;
 	CTextureReference m_ShadowDepthTextureStatic;
+	CTextureReference m_DummyColorTexture;
 	CTextureReference m_ShadowBufferTexture;
 
 	IMaterial *m_pMaterials[5];

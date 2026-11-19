@@ -47,6 +47,19 @@ def objname(path):
     return os.path.basename(path)[:-4] + '.o'
 
 
+def extra_objects():
+    """extraobjs.txt: "LINK OBJ" adds OBJ's functions to LINK (files without static initializers, which the
+    manifest can't see and merges into the preceding TU)."""
+    out = collections.defaultdict(list)
+    fn = os.path.join(HERE, 'extraobjs.txt')
+    if os.path.exists(fn):
+        for line in open(fn):
+            line = line.split('#')[0].split()
+            if len(line) == 2:
+                out[int(line[0])].append(line[1])
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--objdir', default=os.path.join(TREE, 'game', 'client', 'obj_hud'))
@@ -77,6 +90,7 @@ def main():
         for f in fl:
             if a.any or (f['section'] != '.text' and not f['section'].startswith('.text.startup')):
                 comdat[f['size']].append((fn, f))
+    extras = extra_objects()
     tot = collections.Counter()
     out = []
     for link, path in lane_links():
@@ -84,7 +98,9 @@ def main():
             continue
         t = tus[link]
         on = objname(path)
-        own = objs.get(on, [])
+        own = list(objs.get(on, []))
+        for xo in extras.get(link, []):
+            own += objs.get(xo, [])
         bysize = collections.defaultdict(list)
         for f in own:
             bysize[f['size']].append((on, f))
