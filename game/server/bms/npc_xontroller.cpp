@@ -683,7 +683,7 @@ void CNPC_Xontroller::TelekinesisDelayRequest( void )
 
 	int iThrowLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_THROW );
 	int iSmashLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH );
-	int iLayer = IsValidLayer( iThrowLayer ) ? iThrowLayer : iSmashLayer;
+	int iLayer = !IsValidLayer( iThrowLayer ) ? iSmashLayer : iThrowLayer;
 
 	if ( IsValidLayer( iLayer ) )
 	{
@@ -712,7 +712,7 @@ void CNPC_Xontroller::TelekinesisDelayTerminate( void )
 
 	int iThrowLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_THROW );
 	int iSmashLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH );
-	int iLayer = IsValidLayer( iThrowLayer ) ? iThrowLayer : iSmashLayer;
+	int iLayer = !IsValidLayer( iThrowLayer ) ? iSmashLayer : iThrowLayer;
 
 	if ( IsValidLayer( iLayer ) )
 	{
@@ -931,7 +931,7 @@ void CNPC_Xontroller::UpdateTelekinesisAvoidanceBroadcast( void )
 
 	int iThrowLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_THROW );
 	int iSmashLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH );
-	int iLayer = IsValidLayer( iThrowLayer ) ? iThrowLayer : iSmashLayer;
+	int iLayer = !IsValidLayer( iThrowLayer ) ? iSmashLayer : iThrowLayer;
 
 	if ( !IsValidLayer( iLayer ) )
 		return;
@@ -967,16 +967,16 @@ void CNPC_Xontroller::UpdateTelekinesisAvoidanceBroadcast( void )
 //-----------------------------------------------------------------------------
 void CNPC_Xontroller::RunTask( const Task_t *pTask )
 {
+	Activity activity;
+
 	switch ( pTask->iTask )
 	{
 	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_HANDS:
-		if ( !IsPlayingGesture( (Activity)ACT_XONTROLLER_ATTACK_HANDS ) )
-			TaskComplete();
+		activity = (Activity)ACT_XONTROLLER_ATTACK_HANDS;
 		break;
 
 	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_HEAD:
-		if ( !IsPlayingGesture( (Activity)ACT_XONTROLLER_ATTACK_HEAD ) )
-			TaskComplete();
+		activity = (Activity)ACT_XONTROLLER_ATTACK_HEAD;
 		break;
 
 	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_THROW_SELECTED_OBJECTS:
@@ -989,8 +989,7 @@ void CNPC_Xontroller::RunTask( const Task_t *pTask )
 
 		TelekinesisDelayUpdate();
 		UpdateTelekinesisAvoidanceBroadcast();
-		if ( !IsPlayingGesture( (Activity)ACT_XONTROLLER_TELEKINESIS_THROW ) )
-			TaskComplete();
+		activity = (Activity)ACT_XONTROLLER_TELEKINESIS_THROW;
 		break;
 
 	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_SMASH_SELECTED_OBJECTS:
@@ -1002,19 +1001,20 @@ void CNPC_Xontroller::RunTask( const Task_t *pTask )
 		}
 
 		TelekinesisDelayUpdate();
-		if ( !IsPlayingGesture( (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH ) )
-			TaskComplete();
+		activity = (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH;
 		break;
 
 	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_MIND_CONTROL_WAVE:
-		if ( !IsPlayingGesture( (Activity)ACT_XONTROLLER_MIND_CONTROL ) )
-			TaskComplete();
+		activity = (Activity)ACT_XONTROLLER_MIND_CONTROL;
 		break;
 
 	default:
 		BaseClass::RunTask( pTask );
-		break;
+		return;
 	}
+
+	if ( !IsPlayingGesture( activity ) )
+		TaskComplete();
 }
 
 //-----------------------------------------------------------------------------
