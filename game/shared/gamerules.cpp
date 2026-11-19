@@ -202,21 +202,36 @@ CBaseEntity *CGameRules::GetPlayerSpawnSpot( CBasePlayer *pPlayer )
 // checks if the spot is clear of players
 bool CGameRules::IsSpawnPointValid( CBaseEntity *pSpot, CBasePlayer *pPlayer, bool bCheckPVS )
 {
-	CBaseEntity *ent = NULL;
-
-	if ( !pSpot->IsTriggered( pPlayer ) )
+	bool bValid = pSpot->IsTriggered( pPlayer );
+	if ( bValid )
 	{
-		return false;
+		Vector vecMins = pPlayer->GetCollideable()->OBBMins() * 1.25f + pSpot->GetAbsOrigin();
+		Vector vecMaxs = pPlayer->GetCollideable()->OBBMaxs() * 1.25f + pSpot->GetAbsOrigin();
+
+		if ( bCheckPVS )
+		{
+			CBaseEntity *ent = NULL;
+			while ( ( ent = UTIL_EntitiesInPVS( pSpot, ent ) ) != NULL )
+			{
+				// if ent is a client, don't spawn in its view
+				if ( ent->IsPlayer() && ent->entindex() != pPlayer->entindex() )
+					return false;
+			}
+		}
+
+		CBaseEntity *pList[32];
+		CFlaggedEntitiesEnum boxEnum( pList, ARRAYSIZE( pList ), FL_CLIENT | FL_FAKECLIENT );
+		int count = UTIL_EntitiesInBox( vecMins, vecMaxs, &boxEnum );
+		for ( int i = 0; i < count; i++ )
+		{
+			// if ent is a client, don't spawn on 'em
+			if ( pList[i]->IsPlayer() && pList[i]->entindex() != pPlayer->entindex() )
+				return false;
+		}
 	}
 
-	for ( CEntitySphereQuery sphere( pSpot->GetAbsOrigin(), 128 ); (ent = sphere.GetCurrentEntity()) != NULL; sphere.NextEntity() )
-	{
-		// if ent is a client, don't spawn on 'em
-		if ( ent->IsPlayer() && ent != pPlayer )
-			return false;
-	}
-
-	return true;
+	return bValid;
+#line 220
 }
 
 //=========================================================
