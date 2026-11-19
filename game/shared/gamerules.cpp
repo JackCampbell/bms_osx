@@ -890,10 +890,10 @@ void CGameRules::ClientSettingsChanged( CBasePlayer *pPlayer )
 		pPlayer->SetHaptics( iHH != 0 );
 	}
 }
-
+#if 0
 CTacticalMissionManager *CGameRules::TacticalMissionManagerFactory( void )
 {
 	return new CTacticalMissionManager;
 }
-
+#endif
 #endif

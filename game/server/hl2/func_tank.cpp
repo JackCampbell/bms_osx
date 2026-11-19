@@ -2526,7 +2526,7 @@ void CFuncTankGun::Fire( int bulletCount, const Vector &barrelEnd, const Vector 
 	CFuncTank::Fire( bulletCount, barrelEnd, forward, pAttacker, bIgnoreSpread );
 }
 
-// #############################################################################
+#if 0 // not in retail: CFuncTankPulseLaser
 //   CFuncTankPulseLaser
 // #############################################################################
 class CFuncTankPulseLaser : public CFuncTankGun
@@ -2620,7 +2620,7 @@ void CFuncTankPulseLaser::Fire( int bulletCount, const Vector &barrelEnd, const 
 	}
 	CFuncTank::Fire( bulletCount, barrelEnd, vecForward, pAttacker, bIgnoreSpread );
 }
-
+#endif
 // #############################################################################
 //   CFuncTankLaser
 // #############################################################################
@@ -2722,7 +2722,7 @@ void CFuncTankLaser::Fire( int bulletCount, const Vector &barrelEnd, const Vecto
 		CFuncTank::Fire( bulletCount, barrelEnd, forward, this, bIgnoreSpread );
 	}
 }
-
+#if 0 // not in retail: CFuncTankRocket
 class CFuncTankRocket : public CFuncTank
 {
 public:
@@ -2770,7 +2770,7 @@ void CFuncTankRocket::Fire( int bulletCount, const Vector &barrelEnd, const Vect
 
 	CFuncTank::Fire( bulletCount, barrelEnd, forward, this, bIgnoreSpread );
 }
-
+#endif
 
 //-----------------------------------------------------------------------------
 // Airboat gun
@@ -3049,7 +3049,7 @@ void CFuncTankAirboatGun::Fire( int bulletCount, const Vector &barrelEnd, const 
 		m_flNextHeavyShotTime = gpGlobals->curtime + AIRBOAT_GUN_HEAVY_SHOT_INTERVAL; 
 	}
 }
-
+#if 0 // not in retail: CFuncTankAPCRocket
 
 //-----------------------------------------------------------------------------
 // APC Rocket 
@@ -3234,7 +3234,7 @@ void CFuncTankAPCRocket::InputDeathVolley( inputdata_t &inputdata )
 		m_bDying = true;
 	}
 }
-
+#endif
 
 //-----------------------------------------------------------------------------
 // Mortar shell
