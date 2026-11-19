@@ -1,0 +1,847 @@
+{
+ "client": {
+  "module": "client",
+  "own_funcs": 26829,
+  "own_bytes": 7467601,
+  "old_named": 19486,
+  "new_named": 24401,
+  "old_pct_bytes": 74.3,
+  "new_pct_bytes": 88.9,
+  "old_pct_bytes_high": 39.9,
+  "new_pct_bytes_high": 67.4,
+  "changed": 1066,
+  "wrong_proven": 666,
+  "classes": {
+   "added-proven": 2238,
+   "same-clone-number": 717,
+   "same": 17703,
+   "added": 2812,
+   "renamed-proven": 631,
+   "renamed": 300,
+   "dropped": 100,
+   "dropped-name-moved": 31,
+   "dropped-by-correction": 4
+  },
+  "class_bytes": {
+   "added-proven": 546542,
+   "same-clone-number": 174207,
+   "same": 5148888,
+   "added": 607290,
+   "renamed-proven": 93863,
+   "renamed": 68234,
+   "dropped": 50944,
+   "dropped-name-moved": 9791,
+   "dropped-by-correction": 2957
+  },
+  "old_label_check_vs_proven": {
+   "high:agree": 9448,
+   "medium:agree": 2185,
+   "medium:wrong": 205,
+   "high:wrong": 239,
+   "low:wrong": 187,
+   "low:agree": 449
+  },
+  "post": {
+   "corr-removed": 9,
+   "corr-applied": 69,
+   "corr-moved-away": 13,
+   "corr-agrees": 3,
+   "thunk-same": 1620,
+   "thunk-renamed": 67,
+   "thunk-target-unnamed": 78,
+   "thunk-added": 103,
+   "alias-skipped": 434
+  },
+  "conflicts": [
+   {
+    "addr": "0x28bda0",
+    "correction": "_ZN17C_BlackMesaPlayer21GetBlackMesaViewModelEi",
+    "source": "hand.tsv: symbols-corrections.md (bms-ccl-world-a-r2 72edac62): client name, not the server's CBlackMesaPlayer",
+    "round3": "_ZN16CBlackMesaPlayer21GetBlackMesaViewModelEi",
+    "round3_method": "srv-pool",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x3c5af0",
+    "correction": "_Z15ClientClassInitIN16DT_NPC_Nihilanth7ignoredEEiPT_",
+    "source": "hand.tsv: strict.py mapcheck (session 4): reads \"DT_NPC_Nihilanth\" (was labelled DT_NPC_Human_Assassin's)",
+    "round3": "_Z15ClientClassInitIN21DT_NPC_Human_Assassin7ignoredEEiPT_",
+    "round3_method": "cref-exact",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x28be00",
+    "correction": "_ZNK17C_BlackMesaPlayer15IsWeaponLoweredEv",
+    "source": "hand.tsv: symbols-corrections.md (bms-ccl-npc-weapons 174ab957): client function, not the server's CBlackMesaPlayer; ours is 71 vs 84 B, proven by its callers CalcGunLowering and ToggleIronSights passing with this name",
+    "round3": "_ZNK16CBlackMesaPlayer15IsWeaponLoweredEv",
+    "round3_method": "srv-pool",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x2c8450",
+    "correction": "_ZN21C_BlackMesaBaseWeapon6ReloadEv",
+    "source": "hand.tsv: symbols-corrections.md (bms-ccl-npc-weapons 174ab957): ours (obj_ccl/bms_weapon_base.o) passes here; the old label at 0x2cf1d0 (0.67) is something else",
+    "round3": "_ZN20CBlackMesaBaseWeapon6ReloadEv",
+    "round3_method": "srv-pool",
+    "why": "byte-proven round-3 name differs"
+   }
+  ]
+ },
+ "engine": {
+  "module": "engine",
+  "own_funcs": 18012,
+  "own_bytes": 5657157,
+  "old_named": 16409,
+  "new_named": 17117,
+  "old_pct_bytes": 90.8,
+  "new_pct_bytes": 93.4,
+  "old_pct_bytes_high": 51.9,
+  "new_pct_bytes_high": 67.9,
+  "changed": 214,
+  "wrong_proven": 159,
+  "classes": {
+   "same-clone-number": 547,
+   "same": 15648,
+   "added-proven": 406,
+   "added": 321,
+   "renamed-proven": 150,
+   "renamed": 45,
+   "dropped": 10,
+   "dropped-name-moved": 4,
+   "dropped-by-correction": 5
+  },
+  "class_bytes": {
+   "same-clone-number": 106407,
+   "same": 4969332,
+   "added-proven": 104060,
+   "added": 44534,
+   "renamed-proven": 33764,
+   "renamed": 23446,
+   "dropped": 3498,
+   "dropped-name-moved": 1012,
+   "dropped-by-correction": 31
+  },
+  "old_label_check_vs_proven": {
+   "high:agree": 10722,
+   "medium:agree": 1210,
+   "low:agree": 259,
+   "low:wrong": 59,
+   "high:wrong": 69,
+   "medium:wrong": 22
+  },
+  "post": {
+   "corr-agrees": 3,
+   "corr-removed": 5,
+   "corr-applied": 19,
+   "corr-moved-away": 1,
+   "thunk-same": 483,
+   "thunk-renamed": 45,
+   "thunk-added": 6,
+   "thunk-target-unnamed": 3,
+   "alias-skipped": 460
+  },
+  "conflicts": [
+   {
+    "addr": "0x4098c0",
+    "correction": "_Z11DataMapInitI11GAME_HEADEREP9datamap_tPT_",
+    "source": "hand.tsv: symbols-corrections.md (bms-engine-r3 2a54eb41): reads \"GAME_HEADER\" (swapped with SAVE_HEADER's)",
+    "round3": "_Z11DataMapInitI11SAVE_HEADEREP9datamap_tPT_",
+    "round3_method": "cref-exact",
+    "why": "byte-proven round-3 name differs"
+   }
+  ]
+ },
+ "GameUI": {
+  "module": "GameUI",
+  "own_funcs": 9092,
+  "own_bytes": 2781909,
+  "old_named": 7013,
+  "new_named": 8573,
+  "old_pct_bytes": 79.5,
+  "new_pct_bytes": 95.1,
+  "old_pct_bytes_high": 59.3,
+  "new_pct_bytes_high": 85.5,
+  "changed": 174,
+  "wrong_proven": 120,
+  "classes": {
+   "same": 6714,
+   "added": 547,
+   "added-proven": 1036,
+   "dropped": 18,
+   "renamed": 36,
+   "dropped-name-moved": 5,
+   "renamed-proven": 115,
+   "same-clone-number": 125
+  },
+  "class_bytes": {
+   "same": 2113216,
+   "added": 124624,
+   "added-proven": 312761,
+   "dropped": 2379,
+   "renamed": 11897,
+   "dropped-name-moved": 3117,
+   "renamed-proven": 49313,
+   "same-clone-number": 32414
+  },
+  "old_label_check_vs_proven": {
+   "high:agree": 3977,
+   "medium:agree": 950,
+   "high:wrong": 63,
+   "low:agree": 164,
+   "low:wrong": 36,
+   "medium:wrong": 16
+  },
+  "post": {
+   "corr-applied": 18,
+   "corr-moved-away": 3,
+   "thunk-same": 24,
+   "thunk-target-unnamed": 1,
+   "alias-skipped": 624
+  },
+  "conflicts": []
+ },
+ "GameUI2": {
+  "module": "GameUI2",
+  "own_funcs": 4283,
+  "own_bytes": 1108293,
+  "old_named": 3395,
+  "new_named": 4104,
+  "old_pct_bytes": 87.8,
+  "new_pct_bytes": 98.6,
+  "old_pct_bytes_high": 61.5,
+  "new_pct_bytes_high": 89.8,
+  "changed": 129,
+  "wrong_proven": 86,
+  "classes": {
+   "added": 277,
+   "added-proven": 449,
+   "same": 3199,
+   "renamed-proven": 85,
+   "same-clone-number": 67,
+   "renamed": 27,
+   "dropped": 16,
+   "dropped-name-moved": 1
+  },
+  "class_bytes": {
+   "added": 40935,
+   "added-proven": 81016,
+   "same": 939956,
+   "renamed-proven": 10003,
+   "same-clone-number": 15698,
+   "renamed": 4660,
+   "dropped": 2217,
+   "dropped-name-moved": 172
+  },
+  "old_label_check_vs_proven": {
+   "high:agree": 1626,
+   "low:wrong": 32,
+   "high:wrong": 49,
+   "low:agree": 119,
+   "medium:agree": 529,
+   "medium:wrong": 4
+  },
+  "post": {
+   "corr-applied": 3,
+   "corr-moved-away": 1,
+   "thunk-same": 17,
+   "alias-skipped": 200
+  },
+  "conflicts": [
+   {
+    "addr": "0x100f70",
+    "correction": "_ZN4vgui10MessageBox10GetAnimMapEv",
+    "source": "hand.tsv: strict.py mapcheck (session 4): reads \"MessageBox\" and ours passes here (the old label at 0x6c660 is a 101 B function)",
+    "round3": "_ZN14CMessageDialog10GetAnimMapEv",
+    "round3_method": "cref-exact",
+    "why": "byte-proven round-3 name differs"
+   }
+  ]
+ },
+ "ServerBrowser": {
+  "module": "ServerBrowser",
+  "own_funcs": 4800,
+  "own_bytes": 1287853,
+  "old_named": 4381,
+  "new_named": 4726,
+  "old_pct_bytes": 94.5,
+  "new_pct_bytes": 99.4,
+  "old_pct_bytes_high": 67.0,
+  "new_pct_bytes_high": 91.7,
+  "changed": 153,
+  "wrong_proven": 104,
+  "classes": {
+   "same": 4141,
+   "added": 116,
+   "added-proven": 235,
+   "renamed-proven": 104,
+   "same-clone-number": 87,
+   "renamed": 43,
+   "dropped": 6
+  },
+  "class_bytes": {
+   "same": 1182607,
+   "added": 18008,
+   "added-proven": 46304,
+   "renamed-proven": 8008,
+   "same-clone-number": 17294,
+   "renamed": 7894,
+   "dropped": 1202
+  },
+  "old_label_check_vs_proven": {
+   "high:agree": 2232,
+   "medium:agree": 662,
+   "medium:wrong": 30,
+   "low:agree": 117,
+   "low:wrong": 27,
+   "high:wrong": 47
+  },
+  "post": {
+   "corr-applied": 1,
+   "thunk-same": 57,
+   "thunk-renamed": 1,
+   "alias-skipped": 272
+  },
+  "conflicts": []
+ },
+ "vgui2": {
+  "module": "vgui2",
+  "own_funcs": 1352,
+  "own_bytes": 317944,
+  "old_named": 1221,
+  "new_named": 1291,
+  "old_pct_bytes": 91.7,
+  "new_pct_bytes": 96.8,
+  "old_pct_bytes_high": 75.7,
+  "new_pct_bytes_high": 91.7,
+  "changed": 27,
+  "wrong_proven": 22,
+  "classes": {
+   "same": 1154,
+   "dropped": 4,
+   "same-clone-number": 40,
+   "renamed-proven": 22,
+   "added": 17,
+   "added-proven": 57,
+   "renamed": 1
+  },
+  "class_bytes": {
+   "same": 280894,
+   "dropped": 709,
+   "same-clone-number": 6324,
+   "renamed-proven": 3684,
+   "added": 508,
+   "added-proven": 16408,
+   "renamed": 7
+  },
+  "old_label_check_vs_proven": {
+   "high:agree": 582,
+   "medium:agree": 57,
+   "high:wrong": 11,
+   "low:agree": 18,
+   "low:wrong": 9,
+   "medium:wrong": 2
+  },
+  "post": {
+   "corr-applied": 2,
+   "corr-moved-away": 1,
+   "thunk-same": 11
+  },
+  "conflicts": []
+ },
+ "vguimatsurface": {
+  "module": "vguimatsurface",
+  "own_funcs": 4532,
+  "own_bytes": 1235001,
+  "old_named": 4112,
+  "new_named": 4449,
+  "old_pct_bytes": 93.8,
+  "new_pct_bytes": 99.4,
+  "old_pct_bytes_high": 66.3,
+  "new_pct_bytes_high": 91.6,
+  "changed": 109,
+  "wrong_proven": 86,
+  "classes": {
+   "same": 3912,
+   "added": 100,
+   "added-proven": 243,
+   "renamed": 17,
+   "same-clone-number": 91,
+   "renamed-proven": 86,
+   "dropped": 6
+  },
+  "class_bytes": {
+   "same": 1121428,
+   "added": 17190,
+   "added-proven": 53522,
+   "renamed": 2881,
+   "same-clone-number": 19983,
+   "renamed-proven": 12628,
+   "dropped": 1202
+  },
+  "old_label_check_vs_proven": {
+   "high:agree": 2182,
+   "medium:agree": 561,
+   "low:agree": 115,
+   "high:wrong": 52,
+   "low:wrong": 29,
+   "medium:wrong": 5
+  },
+  "post": {
+   "thunk-same": 11
+  },
+  "conflicts": []
+ },
+ "inputsystem": {
+  "module": "inputsystem",
+  "own_funcs": 607,
+  "own_bytes": 136868,
+  "old_named": 500,
+  "new_named": 582,
+  "old_pct_bytes": 86.4,
+  "new_pct_bytes": 99.7,
+  "old_pct_bytes_high": 77.1,
+  "new_pct_bytes_high": 92.8,
+  "changed": 8,
+  "wrong_proven": 5,
+  "classes": {
+   "renamed": 3,
+   "same": 480,
+   "added": 28,
+   "added-proven": 54,
+   "same-clone-number": 12,
+   "renamed-proven": 5
+  },
+  "class_bytes": {
+   "renamed": 484,
+   "same": 115463,
+   "added": 4931,
+   "added-proven": 13211,
+   "same-clone-number": 1702,
+   "renamed-proven": 614
+  },
+  "old_label_check_vs_proven": {
+   "high:agree": 164,
+   "medium:agree": 16,
+   "low:agree": 7,
+   "low:wrong": 2,
+   "high:wrong": 3
+  },
+  "post": {
+   "corr-applied": 2,
+   "corr-moved-away": 1,
+   "thunk-same": 11
+  },
+  "conflicts": []
+ },
+ "launcher": {
+  "module": "launcher",
+  "own_funcs": 969,
+  "own_bytes": 270813,
+  "old_named": 833,
+  "new_named": 919,
+  "old_pct_bytes": 88.4,
+  "new_pct_bytes": 98.0,
+  "old_pct_bytes_high": 75.7,
+  "new_pct_bytes_high": 93.6,
+  "changed": 36,
+  "wrong_proven": 35,
+  "classes": {
+   "same": 767,
+   "added": 28,
+   "added-proven": 66,
+   "same-clone-number": 30,
+   "renamed-proven": 27,
+   "renamed": 1,
+   "dropped-name-moved": 8
+  },
+  "class_bytes": {
+   "same": 229822,
+   "added": 4090,
+   "added-proven": 22447,
+   "same-clone-number": 5035,
+   "renamed-proven": 3992,
+   "renamed": 7,
+   "dropped-name-moved": 502
+  },
+  "old_label_check_vs_proven": {
+   "high:agree": 295,
+   "medium:agree": 33,
+   "high:wrong": 9,
+   "low:agree": 9,
+   "low:wrong": 4,
+   "medium:wrong": 14
+  },
+  "post": {
+   "corr-agrees": 90,
+   "corr-bulk-skipped": 45,
+   "corr-applied": 25,
+   "corr-moved-away": 9,
+   "thunk-same": 11
+  },
+  "conflicts": []
+ },
+ "filesystem_stdio": {
+  "module": "filesystem_stdio",
+  "own_funcs": 2321,
+  "own_bytes": 652175,
+  "old_named": 1704,
+  "new_named": 1861,
+  "old_pct_bytes": 82.6,
+  "new_pct_bytes": 87.9,
+  "old_pct_bytes_high": 54.7,
+  "new_pct_bytes_high": 81.1,
+  "changed": 61,
+  "wrong_proven": 55,
+  "classes": {
+   "same": 1547,
+   "added": 73,
+   "added-proven": 101,
+   "same-clone-number": 96,
+   "renamed-proven": 42,
+   "dropped-name-moved": 13,
+   "dropped": 4,
+   "renamed": 2
+  },
+  "class_bytes": {
+   "same": 495193,
+   "added": 1278,
+   "added-proven": 35487,
+   "same-clone-number": 30152,
+   "renamed-proven": 10669,
+   "dropped-name-moved": 1902,
+   "dropped": 710,
+   "renamed": 177
+  },
+  "old_label_check_vs_proven": {
+   "high:agree": 808,
+   "medium:agree": 102,
+   "low:agree": 77,
+   "high:wrong": 10,
+   "medium:wrong": 13,
+   "low:wrong": 19
+  },
+  "post": {
+   "corr-agrees": 381,
+   "corr-bulk-skipped": 255,
+   "corr-applied": 98,
+   "corr-moved-away": 68,
+   "thunk-same": 153,
+   "thunk-renamed": 79,
+   "thunk-target-unnamed": 334,
+   "thunk-added": 418
+  },
+  "conflicts": []
+ },
+ "shaderapidx9": {
+  "module": "shaderapidx9",
+  "own_funcs": 2998,
+  "own_bytes": 720405,
+  "old_named": 2492,
+  "new_named": 2874,
+  "old_pct_bytes": 92.2,
+  "new_pct_bytes": 98.4,
+  "old_pct_bytes_high": 68.1,
+  "new_pct_bytes_high": 86.5,
+  "changed": 60,
+  "wrong_proven": 54,
+  "classes": {
+   "same": 2356,
+   "added": 163,
+   "added-proven": 219,
+   "renamed-proven": 54,
+   "same-clone-number": 76,
+   "renamed": 6
+  },
+  "class_bytes": {
+   "same": 636988,
+   "added": 15557,
+   "added-proven": 29080,
+   "renamed-proven": 7714,
+   "same-clone-number": 19416,
+   "renamed": 443
+  },
+  "old_label_check_vs_proven": {
+   "high:agree": 1113,
+   "medium:agree": 198,
+   "high:wrong": 19,
+   "low:wrong": 18,
+   "medium:wrong": 17,
+   "low:agree": 72
+  },
+  "post": {
+   "corr-agrees": 374,
+   "corr-applied": 10,
+   "corr-moved-away": 1,
+   "thunk-renamed": 8,
+   "thunk-same": 415
+  },
+  "conflicts": []
+ },
+ "stdshader_dx9": {
+  "module": "stdshader_dx9",
+  "own_funcs": 3222,
+  "own_bytes": 1287306,
+  "old_named": 2914,
+  "new_named": 3180,
+  "old_pct_bytes": 65.8,
+  "new_pct_bytes": 98.3,
+  "old_pct_bytes_high": 29.3,
+  "new_pct_bytes_high": 67.4,
+  "changed": 32,
+  "wrong_proven": 20,
+  "classes": {
+   "added-proven": 201,
+   "same": 2832,
+   "added": 69,
+   "dropped-by-correction": 2,
+   "same-clone-number": 50,
+   "renamed-proven": 17,
+   "renamed": 11,
+   "dropped-name-moved": 1,
+   "dropped": 1
+  },
+  "class_bytes": {
+   "added-proven": 168164,
+   "same": 815877,
+   "added": 260970,
+   "dropped-by-correction": 10931,
+   "same-clone-number": 5507,
+   "renamed-proven": 13438,
+   "renamed": 883,
+   "dropped-name-moved": 108,
+   "dropped": 821
+  },
+  "old_label_check_vs_proven": {
+   "medium:agree": 456,
+   "high:agree": 802,
+   "low:agree": 73,
+   "medium:wrong": 5,
+   "low:wrong": 9,
+   "high:wrong": 3
+  },
+  "post": {
+   "corr-agrees": 234,
+   "corr-applied": 16,
+   "corr-moved-away": 3,
+   "corr-removed": 3,
+   "thunk-same": 13,
+   "alias-skipped": 2
+  },
+  "conflicts": [
+   {
+    "addr": "0x55cc0",
+    "correction": "_ZN10CUtlVectorIPN11BlurFilterY12CShaderParamE10CUtlMemoryIS2_iEED2Ev",
+    "source": "render-stdshader_dx9.fix",
+    "round3": "_ZN10CUtlVectorIPN17blurcombine_final12CShaderParamE10CUtlMemoryIS2_iEED2Ev",
+    "round3_method": "cref-exact",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x56670",
+    "correction": "_ZN10CUtlVectorIPN17blurcombine_final12CShaderParamE10CUtlMemoryIS2_iEED2Ev",
+    "source": "render-stdshader_dx9.fix",
+    "round3": "_ZN10CUtlVectorIPN11BlurFilterX12CShaderParamE10CUtlMemoryIS2_iEED1Ev",
+    "round3_method": "cref-exact",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0xb0b30",
+    "correction": "_ZN10CUtlVectorIPN6grdisk12CShaderParamE10CUtlMemoryIS2_iEED2Ev",
+    "source": "render-stdshader_dx9.fix",
+    "round3": "_ZN10CUtlVectorIPN6grblur12CShaderParamE10CUtlMemoryIS2_iEED1Ev",
+    "round3_method": "cref-exact",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0xb1b80",
+    "correction": "_ZN10CUtlVectorIPN6grmask12CShaderParamE10CUtlMemoryIS2_iEED2Ev",
+    "source": "render-stdshader_dx9.fix",
+    "round3": "_ZN10CUtlVectorIPN7grfinal12CShaderParamE10CUtlMemoryIS2_iEED1Ev",
+    "round3_method": "cref-exact",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0xb4b10",
+    "correction": "_ZN10CUtlVectorIPN19hsl_filmgrain_pass112CShaderParamE10CUtlMemoryIS2_iEED2Ev",
+    "source": "render-stdshader_dx9.fix",
+    "round3": "_ZN10CUtlVectorIPN14HDRSelectRange12CShaderParamE10CUtlMemoryIS2_iEED1Ev",
+    "round3_method": "cref-exact",
+    "why": "byte-proven round-3 name differs"
+   }
+  ]
+ },
+ "stdshader_dbg": {
+  "module": "stdshader_dbg",
+  "own_funcs": 985,
+  "own_bytes": 251906,
+  "old_named": 874,
+  "new_named": 949,
+  "old_pct_bytes": 89.2,
+  "new_pct_bytes": 99.1,
+  "old_pct_bytes_high": 78.7,
+  "new_pct_bytes_high": 94.9,
+  "changed": 14,
+  "wrong_proven": 12,
+  "classes": {
+   "added-proven": 63,
+   "renamed-proven": 12,
+   "same": 848,
+   "dropped": 1,
+   "added": 13,
+   "renamed": 1,
+   "same-clone-number": 12
+  },
+  "class_bytes": {
+   "added-proven": 20293,
+   "renamed-proven": 5103,
+   "same": 217909,
+   "dropped": 59,
+   "added": 4610,
+   "renamed": 7,
+   "same-clone-number": 1647
+  },
+  "old_label_check_vs_proven": {
+   "medium:wrong": 6,
+   "high:agree": 220,
+   "medium:agree": 56,
+   "low:wrong": 4,
+   "high:wrong": 2,
+   "low:agree": 5
+  },
+  "post": {
+   "corr-agrees": 41,
+   "corr-applied": 3,
+   "thunk-same": 13
+  },
+  "conflicts": []
+ },
+ "libtogl": {
+  "module": "libtogl",
+  "own_funcs": 1516,
+  "own_bytes": 547930,
+  "old_named": 1400,
+  "new_named": 1443,
+  "old_pct_bytes": 95.1,
+  "new_pct_bytes": 97.9,
+  "old_pct_bytes_high": 63.7,
+  "new_pct_bytes_high": 76.3,
+  "changed": 15,
+  "wrong_proven": 14,
+  "classes": {
+   "same": 1339,
+   "added": 6,
+   "same-clone-number": 46,
+   "renamed-proven": 13,
+   "added-proven": 38,
+   "dropped-name-moved": 1,
+   "renamed": 1
+  },
+  "class_bytes": {
+   "same": 504111,
+   "added": 380,
+   "same-clone-number": 14085,
+   "renamed-proven": 2573,
+   "added-proven": 15156,
+   "dropped-name-moved": 108,
+   "renamed": 7
+  },
+  "old_label_check_vs_proven": {
+   "high:agree": 529,
+   "medium:agree": 44,
+   "high:wrong": 10,
+   "low:agree": 15,
+   "low:wrong": 3
+  },
+  "post": {
+   "corr-agrees": 17,
+   "corr-applied": 6,
+   "corr-moved-away": 1,
+   "thunk-same": 11,
+   "alias-skipped": 6
+  },
+  "conflicts": [
+   {
+    "addr": "0x552a0",
+    "correction": "_ZN17CGLMTextSectionerD2Ev",
+    "source": "render-libtogl.fix",
+    "round3": "_ZN10CUtlVectorIPFvP7IConVarPKcfE10CUtlMemoryIS5_iEED1Ev",
+    "round3_method": "cref-exact",
+    "why": "byte-proven round-3 name differs"
+   }
+  ]
+ },
+ "replay": {
+  "module": "replay",
+  "own_funcs": 3822,
+  "own_bytes": 1041178,
+  "old_named": 3692,
+  "new_named": 3711,
+  "old_pct_bytes": 99.4,
+  "new_pct_bytes": 99.6,
+  "old_pct_bytes_high": 73.9,
+  "new_pct_bytes_high": 79.0,
+  "changed": 9,
+  "wrong_proven": 8,
+  "classes": {
+   "same": 3530,
+   "added": 15,
+   "dropped": 1,
+   "same-clone-number": 153,
+   "renamed-proven": 8,
+   "added-proven": 5
+  },
+  "class_bytes": {
+   "same": 1015144,
+   "added": 1717,
+   "dropped": 664,
+   "same-clone-number": 18582,
+   "renamed-proven": 787,
+   "added-proven": 791
+  },
+  "old_label_check_vs_proven": {
+   "high:agree": 2931,
+   "medium:agree": 81,
+   "low:agree": 10,
+   "high:wrong": 5,
+   "low:wrong": 1,
+   "medium:wrong": 2
+  },
+  "post": {
+   "thunk-renamed": 26,
+   "thunk-same": 217,
+   "thunk-added": 1
+  },
+  "conflicts": []
+ },
+ "BlackMesaUI": {
+  "module": "BlackMesaUI",
+  "own_funcs": 362,
+  "own_bytes": 135621,
+  "old_named": 357,
+  "new_named": 357,
+  "old_pct_bytes": 99.9,
+  "new_pct_bytes": 99.9,
+  "old_pct_bytes_high": 99.9,
+  "new_pct_bytes_high": 99.9,
+  "changed": 0,
+  "wrong_proven": 0,
+  "classes": {
+   "same": 332,
+   "same-clone-number": 23,
+   "same-symbol-alias": 2
+  },
+  "class_bytes": {
+   "same": 131051,
+   "same-clone-number": 4175,
+   "same-symbol-alias": 320
+  },
+  "old_label_check_vs_proven": {
+   "high:agree": 357
+  },
+  "post": {
+   "thunk-same": 33,
+   "thunk-renamed": 1
+  },
+  "conflicts": []
+ }
+}

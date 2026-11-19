@@ -1,0 +1,82 @@
+{
+ "client": {
+  "renamed_proven": 616,
+  "signature_only": 265,
+  "other_function": 351
+ },
+ "engine": {
+  "renamed_proven": 141,
+  "signature_only": 14,
+  "other_function": 127
+ },
+ "GameUI": {
+  "renamed_proven": 114,
+  "signature_only": 23,
+  "other_function": 91
+ },
+ "GameUI2": {
+  "renamed_proven": 86,
+  "signature_only": 5,
+  "other_function": 81
+ },
+ "ServerBrowser": {
+  "renamed_proven": 104,
+  "signature_only": 35,
+  "other_function": 69
+ },
+ "vgui2": {
+  "renamed_proven": 20,
+  "signature_only": 4,
+  "other_function": 16
+ },
+ "vguimatsurface": {
+  "renamed_proven": 86,
+  "signature_only": 4,
+  "other_function": 82
+ },
+ "inputsystem": {
+  "renamed_proven": 5,
+  "signature_only": 2,
+  "other_function": 3
+ },
+ "launcher": {
+  "renamed_proven": 27,
+  "signature_only": 4,
+  "other_function": 23
+ },
+ "filesystem_stdio": {
+  "renamed_proven": 42,
+  "signature_only": 3,
+  "other_function": 39
+ },
+ "shaderapidx9": {
+  "renamed_proven": 52,
+  "signature_only": 5,
+  "other_function": 47
+ },
+ "stdshader_dx9": {
+  "renamed_proven": 17,
+  "signature_only": 5,
+  "other_function": 12
+ },
+ "stdshader_dbg": {
+  "renamed_proven": 12,
+  "signature_only": 4,
+  "other_function": 8
+ },
+ "libtogl": {
+  "renamed_proven": 13,
+  "signature_only": 2,
+  "other_function": 11
+ },
+ "replay": {
+  "renamed_proven": 8,
+  "signature_only": 0,
+  "other_function": 8
+ },
+ "BlackMesaUI": {
+  "renamed_proven": 0,
+  "signature_only": 0,
+  "other_function": 0
+ }
+}
