@@ -322,7 +322,7 @@ bool CClientState::SetSignonState ( int state, int count, NET_SignonState *msg )
 				// stop recording demo header
 				demorecorder->SetSignonState( SIGNONSTATE_SPAWN );
 
-				g_pOcclusionTracker->OnSignonSpawn();
+				g_pOcclusionTracker->LevelInit();
 			}
 			break;
 

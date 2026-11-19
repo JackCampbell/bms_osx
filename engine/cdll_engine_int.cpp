@@ -574,11 +574,11 @@ public:
 	virtual bool	IsConnectedToVACSecureServer();
 	virtual void	Unknown152() {}
 	virtual void	DecayLights();
-	virtual bool	Unknown154() { return host_state.worldbrush->numleafwaterdata != 0; }
+	virtual bool	DoesLevelContainWater() const { return host_state.worldbrush->numleafwaterdata != 0; }
 	virtual bool	IsTransitioningToLoad();
 	virtual void	GetStartupImage( char *pOutBuffer, int nOutBufferSize );
 	virtual void	GetMainMenuBackgroundImage( char *pOutBuffer, int nOutBufferSize );
-	virtual int		Unknown158() { return (int)saverestore->GetSaveDir(); }
+	virtual const char *GetSaveDirName() { return saverestore->GetSaveDir(); }
 	virtual bool	IsSecureServerAllowed();
 	virtual IWorkshop *GetWorkshop() { return g_pWorkshop; }
 	virtual bool	IsWindowedBorderlessMode() { return videomode->NoWindowBorder(); }
