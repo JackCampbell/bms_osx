@@ -522,7 +522,9 @@ void CHudMultiplayer::DrawTeamScore( int iTeam, bool bRightAlign, int x, int y, 
 
 	int tall = BmsUI_YRes( 40 );
 	int pad = BmsUI_YRes( 4 );
-	int xPos = bRightAlign ? x - tall : x;
+	int xPos = x;
+	if ( bRightAlign )
+		xPos -= tall;
 	surface()->DrawSetTexture( iTexture );
 	surface()->DrawSetColor( BmsUI_FadeColor( Color( 255, 255, 255, flAlpha * 255.0f ) ) );
 	surface()->DrawTexturedRect( xPos + pad, y + pad, xPos + tall - pad, y + tall - pad );

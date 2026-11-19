@@ -242,3 +242,26 @@ slots. Please replace the placeholders with the real members.
   apart, so probably the first float of five 0x34-byte members), next to the fade flag at +0x824
   that TU 283 reads. Both TUs use layout stand-ins until `ClientModeBlackMesaNormal` exists.
   The convars `mat_chromatic_damage_enable` and `mat_geiger_noise_enable` are TU 200's.
+- bms-headers-r2, `ccl-world-a-particlecollection-attribute-tables.patch` (applies after your
+  59c190ac `m_flPrevSimTime`/`m_flTargetDrawTime`): the rest of the 0x110 bytes retail's
+  `CParticleCollection` has over SDK 2013 (bms-ccl-npc-weapons' note). Everything up to
+  `m_nHighestCP` is only your 8 bytes off (retail control points at +0x60 with stride 0x44,
+  children list +0x1780, `m_nHighestCP` +0x17a0, from `CNewParticleEffect::SetControlPoint` at
+  0x6a1d70). The other 0x108 bytes are CS:GO's private attribute storage: `int
+  m_nAttributeMemorySize` before `m_pParticleMemory`, `uint8 *m_pPreviousAttributeMemory` after
+  `m_pConstantMemory`, and three `CParticleAttributeAddressTable`s (pointers[32] then strides[32],
+  for current, initial and previous-frame attributes) instead of SDK's four arrays (+0x100). The
+  patch is layout-only: it keeps the SDK member names and interleaves the arrays in CS:GO's
+  order, so nothing else has to change. With it `sizeof( CParticleCollection )` is 0x1b30 and
+  `CNewParticleEffect`'s renderable is at retail's +0x1b40 (`m_pDebugName` +0x1b58, the
+  dynamically-allocated flag +0x1b5c, `new CNewParticleEffect` 0x1ca0 bytes).
+- bms-client-r2, `ccl-world-a-particlesnew-createprecached.patch` (`particles_new.h`): CS:GO's
+  `CNewParticleEffect( CBaseEntity *pOwner, int nPrecacheIndex )` (retail 0x6a1490) and
+  `CreatePrecached()`, and `Create()` stores `pDebugName` as given (NULL by default; retail
+  stores 0 at +0x1b58 after `Create( owner, name )`). TU 243's impact particles use
+  `CreatePrecached` with the `PrecacheImpacts` indices.
+- bms-client-r2 (`fx_impact.h`/`fx_impact.cpp`): retail `ParseImpactData` (0x5d4d20) has a ninth
+  parameter, `float &flMagnitude` (from `CEffectData::m_flMagnitude` +0x3c) between `iMaterial`
+  and `iDamageType`, and `Impact` (0x5d3b70) takes it as `float flMagnitude` after `iMaterial`
+  (`Impact( vecOrigin, vecStart, iMaterial, flMagnitude, iDamageType, iHitbox, pEntity, tr,
+  nFlags, maxLODToDecal )`). TU 243 declares these signatures locally.
