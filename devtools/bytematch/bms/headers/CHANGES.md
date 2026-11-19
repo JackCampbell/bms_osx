@@ -1462,6 +1462,113 @@ behind pointers (`SetGpuCsmData`, `GetGpuCsmData`), so no other code changes.
 The two defines change no code by themselves; engine-r3 defines them under `#ifndef` until this
 lands and can drop those fallbacks after merging.
 
+### 82. `GPU_NIHI_SHIELD_DATA_t::m_vecParams` split, `IBaseClientDLL::MarkEntitiesAsTouching`
+
+- bms-tier-r3 63e1d548 (`tier-nihi-shield-params-vector`, blob 5c236ed6): +0x24 of
+  `GPU_NIHI_SHIELD_DATA_t` is a `Vector` plus a `float` (retail `GetNihiShieldState` copies three
+  dwords and one `movss` there). Requester: `shaderapiempty.o` 740 -> 741 / 741. No code in any lane
+  tree reads the member by name; the struct is only passed whole.
+- bms-engine-r3 331f4c9c (`engine-cdll-markentitiesastouching`, blob a9cbabd9), header hunk only:
+  `VClient018` slot 79 is CS:GO's `MarkEntitiesAsTouching( IClientEntity *, IClientEntity * )`
+  (retail engine.so `CL_TriggerMoved` calls `g_ClientDLL` +0x13c with the touched and trigger
+  entities). Lands together with engine-r3's `engine/world.cpp` hunk (same patch) and bms-client-r2's
+  `engine-client-markentitiesastouching.patch` (`CHLClient` body, 197 B like retail's); until both
+  owners merge, their trees keep compiling against the old `Unknown079` name.
+
+### 83. `FlashlightState_t::operator=` as `memcpy`
+
+bms-render-r2 a908e9a6 (`render-flashlightstate-memcpy-assign`, blob 4e77e77f): retail assigns
+`FlashlightState_t` as one block (`rep movsd` into a stack local in stdshader's
+`Draw_Eyes_Refract_Internal`; GCC's unknown-alignment memcpy expansion into `m_FlashlightState` in
+`CShaderAPIDx8::SetFlashlightStateEx`). Ours copied member by member because `Vector`'s user-declared
+`operator=` makes the implicit assignment non-trivial; a user-defined `operator=` calling `memcpy`
+gives both of retail's forms. The copy constructor stays implicit.
+
+Measured on the owners' trees with the header mounted over them (`hostas.sh` `OVERLAY`, i386 `as`):
+
+| TU | before | after |
+|---|---|---|
+| engine.so `shadowmgr.o` (engine-r3 25c4283e) | 150 / 161 | 149 / 161: `UpdateFlashlightState` 395 -> 154 B = retail and `SetNumWorldMaterialBuckets` exact; lost the `CShadowMgr` constructor (C1/C2 aliases: one 8-byte loop pad) and `CUtlLinkedList<FlashlightInfo_t>::RemoveAll` (now calls a helper instead of inlining it) |
+| client `clientshadowmgr.o`, `flashlighteffect.o`, `entity_client_tools.o` (client-r2) | 303 / 333, 99 / 130, 177 / 188 | unchanged |
+
+Requester: shaderapidx9 1761 -> 1762 named exact from the header alone, stdshader
+`eye_refract_helper.o` 5 / 5. The two shadowmgr losses are knock-on effects of a 241-byte smaller
+function on the TU's layout and inline budget (shadowmgr still has 11 unmatched functions); retail's
+154-byte `UpdateFlashlightState` shows the original file had the `memcpy` assignment.
+`c_env_projectedtexture.cpp` doesn't compile in client-r2's current tree, so it isn't measured.
+
+### 84. bms-engine-r3: displacement lightmap 253 / 256, `ERenderDepthMode` 4-6, budget panel height
+
+- `engine-bspfile-disp-lightmap-dim` (blob b6c81221): `MAX_DISP_LIGHTMAP_DIM_WITHOUT_BORDER` 253,
+  `_INCLUDING_BORDER` 256 (and so `MAX_LIGHTMAP_DIM_*`). Retail `CCoreDispSurface::CalcLuxelCoords`
+  clamps against 253.0f; engine.so `R_AddDynamicLights` steps `blocklights` bump planes by
+  256 x 256 x 16 bytes. Requester: engine_srv +1, engine.so +2, no losses in builddisp, modelloader,
+  disp, gl_lightmap. Other users are the map tools only (vbsp, vrad, hammer).
+- `engine-ivrenderview-depthmodes` (blob d57af2e1): `DEPTH_MODE_GBUFFER` 4, `DEPTH_MODE_GBUFFER_FAST`
+  5, `DEPTH_MODE_GBUFFER_FAST2` 6 (names ours), from retail `Shader_SetChainTextureState` /
+  `Shader_DrawDynamicChain`. Nothing uses `DEPTH_MODE_MAX`; engine-r3 commits its
+  `depthmode-overlay.patch` once this lands, and client-r2's `viewrender.cpp` can drop its
+  `(ERenderDepthMode)4` cast.
+- `engine-budgetpanel-height` (blob 959734cd): `budget_panel_height` default "768" (retail ConVar dump
+  and initializer literal). Requester: engine.so +1 (`_GLOBAL__sub_I_vgui_budgetpanelshared.cpp`).
+
+### 85. Assembler host per module: i386 everywhere (follow-up to 78)
+
+Same `.s` (compiled once in the amd64 image from the owners' trees) assembled with both images'
+`as` (`hostas.sh`), then classified per function against retail (`hostcmp.py`). Sample: 7.6 MB of
+code (server_srv 85 TUs, engine.so 38, engine_srv 56, client 29, shaderapidx9 19, libtogl 11). In
+every clean case (all earlier functions of the section match retail, or for stripped modules the same
+offset from the TU's first function) only the i386 `as` reproduces retail: 8 to 0 (server
+`collisionutils` x2 and `CBaseCombatCharacter::IsAbleToSee`; engine.so and client `collisionutils`;
+client `CMapOverview::DrawIcon`). The amd64-only matches (CHANGES 78's `CommitUserClipPlanes`,
+engine-r3's `cmodel` `CM_BoxTrace`, server `CAI_BaseNPC`/`CAI_Navigator`) all follow earlier code that
+differs from retail. On engine `shadowmgr` the constructor's matching image flips from i386 to amd64
+when only `UpdateFlashlightState` (earlier in `.text`) changes size (83). Compiler host doesn't
+matter (identical code from both images' `cc1plus`), and static libgcc/crt code is identical in both
+images. Per-module table and evidence: lane-headers-r2.md session 9.
+
+### 86. `VGUI_LOCALIZE_INTERFACE_VERSION` "Localize_001"
+
+bms-ui-r2 23728ea9 (`ui-ilocalize-version`): Black Mesa uses CS:GO's single localize interface.
+All 43 retail Linux modules carry `"Localize_001"` and none carries `"VGUI_Localize005"`.
+`public/interfaces/interfaces.h` already defines `LOCALIZE_INTERFACE_VERSION` with that string, so
+vgui2's expose and vgui_controls' lookup now name the same interface (one merged literal).
+
+### 87. Inline parameters: no tree-wide setting (partial; measurement only, no change)
+
+Frozen snapshots of the owners' trees, owner's compile line plus one `--param`, i386 `as`
+(`inlvar.sh`, `inlcmp.py`). 15 complete server_srv / datacache TUs, 5,353 functions exact at the
+defaults: `inline-unit-growth` 25 / 40 / 200 net -74 / -39 / -122, `max-inline-insns-auto=60` -173,
+`large-unit-insns=20000` -52, `large-function-growth=200` no change. Gains only in the TUs lanes
+flagged (cb-world `newlights`/`newxog`), losses in every complete Valve TU. engine_srv, client and
+engine.so are still to be measured, and the CHANGES 83 shadowmgr numbers are to be rechecked from a
+snapshot (engine-r3 changed `gl_matsysiface.h` between those two compiles). Details:
+lane-headers-r2.md session 10.
+
+### 88. collisionutils `LineCircleIntersection` / `IntersectRayWithAACylinder`, dt_send `SendProxy_SendNonLocalDataTable` (int4 link blockers)
+
+Retail server_srv has both collision functions at the end of collisionutils.o (0x402ae0, 294 B;
+0x402c10, 1069 B) and the proxy right after `SendProxy_SendLocalDataTable` in dt_send.o (0x403220,
+95 B, registered: `__proxy_SendProxy_SendNonLocalDataTable` sits in dt_send's .bss). engine.so and
+client.so carry the same collision pair. Text: CS:GO's (Kisak-Strike 9cec48ae
+`public/collisionutils.cpp`; its tangent case and `-1e-6` bound are in retail, the SDK 2013
+hl2_player.cpp copy isn't) and SDK 2013's cs_player.cpp body for the proxy. bms_player.cpp's `extern`
+declaration still matches; cs/dod_player.cpp's copies aren't built for BMS.
+Measured (`ovmeasure.sh`, owners' trees, i386 `as`): server dt_send.o 47 -> 49 / 50; both new
+collision functions byte-identical to server_srv's; client collisionutils.o 48 -> 49 / 53 by name
+(the client map doesn't name the cylinder function). `FloatMakePositive` (bms-server-r2 note) is
+already `fabsf` in tier0/basetypes.h; nothing to add.
+
+### 89. bms-engine-r3 94f1e3bb: `DRAWWORLDLISTS_*` flags read from retail client.so
+
+`engine-ivrenderview-depthmodes.patch`, flags hunk (the `ERenderDepthMode` 4-6 hunk landed in 84):
+`DRAWWORLDLISTS_DRAW_SSAO` 0x800 -> 0x200, plus `GBUFFER_FAST` 0x400, `GBUFFER_FAST2` 0x800,
+`SKIP_DISPLACEMENTS` 0x1000, `GBUFFER_FAST3` 0x2000, `GBUFFER` 0x4000 (names provisional, engine-r3's).
+engine-r3's committed gl_rsurf.cpp needs the names; its local copy of the header is byte-identical to
+this one, so engine objects are what engine-r3 already builds. Client (client-r2's tree): viewrender.o's
+two `0x807` immediates become retail's `0x207`; 304 / 383 exact before and after (those functions
+differ elsewhere). Other users: engine disp_interface.cpp (same header as engine-r3's).
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend

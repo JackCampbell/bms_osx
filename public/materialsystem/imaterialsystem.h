@@ -449,6 +449,12 @@ struct FlashlightState_t
 		m_fOrthoBottom = 1.0f;
 	}
 
+	FlashlightState_t &operator=( const FlashlightState_t &src )
+	{
+		memcpy( this, &src, sizeof( FlashlightState_t ) );
+		return *this;
+	}
+
 	Vector m_vecLightOrigin;
 	Quaternion m_quatOrientation;
 	float m_NearZ;
