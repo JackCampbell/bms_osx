@@ -1170,9 +1170,15 @@ static void FillD3DCaps9( const GLMRendererInfoFields &glmRendererInfo, D3DCAPS9
 
 	pCaps->TextureFilterCaps			=	D3DPTFILTERCAPS_MINFANISOTROPIC | D3DPTFILTERCAPS_MAGFANISOTROPIC;
 
-	pCaps->MaxTextureWidth				=	4096;
-	pCaps->MaxTextureHeight				=	4096;
-	pCaps->MaxVolumeExtent				=	1024;	//guesses
+	GLint nMaxTextureSize, nMax3DTextureSize;
+	gGL->glGetIntegerv( GL_MAX_TEXTURE_SIZE, &nMaxTextureSize );
+	gGL->glGetIntegerv( GL_MAX_3D_TEXTURE_SIZE, &nMax3DTextureSize );
+	pCaps->MaxTextureWidth				=	nMaxTextureSize;
+	pCaps->MaxTextureHeight				=	nMaxTextureSize;
+	pCaps->MaxVolumeExtent				=	nMax3DTextureSize;
+	Msg( "D3DCAPS9: MaxTextureWidth  - %d\n", pCaps->MaxTextureWidth );
+	Msg( "D3DCAPS9: MaxTextureHeight - %d\n", pCaps->MaxTextureHeight );
+	Msg( "D3DCAPS9: MaxVolumeExtent  - %d\n", pCaps->MaxVolumeExtent );
 
 	pCaps->MaxTextureAspectRatio		=	0;		// imply no limit on AR
 
@@ -1192,7 +1198,7 @@ static void FillD3DCaps9( const GLMRendererInfoFields &glmRendererInfo, D3DCAPS9
 
 	// start it out set to '2'.
 	// turn it off, if we're in GLSL mode but do not have native clip plane capability.
-	pCaps->MaxUserClipPlanes			=	2;		// assume good news
+	pCaps->MaxUserClipPlanes			=	6;		// assume good news
 
 	// is user asking for it to be off ?
 	if ( CommandLine()->CheckParm( "-nouserclip" ) )
@@ -1203,7 +1209,7 @@ static void FillD3DCaps9( const GLMRendererInfoFields &glmRendererInfo, D3DCAPS9
 	pCaps->MaxVertexBlendMatrices		=	0;		// see if anyone cares
 	pCaps->MaxVertexBlendMatrixIndex	=	0;		// see if anyone cares
 
-	pCaps->MaxPrimitiveCount			=	32768;	// guess
+	pCaps->MaxPrimitiveCount			=	0x200000;	// guess
 	pCaps->MaxStreams					=	D3D_MAX_STREAMS;		// guess
 
 	pCaps->VertexShaderVersion			=	0x300;	// model 3.0
@@ -1219,9 +1225,9 @@ static void FillD3DCaps9( const GLMRendererInfoFields &glmRendererInfo, D3DCAPS9
 	// pCaps->m_SupportsPixelShaders_2_b = ( ( caps.PixelShaderVersion & 0xffff ) >= 0x0200) && (caps.PS20Caps.NumInstructionSlots >= 512);
 	//pCaps->m_SupportsPixelShaders_2_b = 1;
 
-	pCaps->NumSimultaneousRTs					=	1;         // Will be at least 1
-	pCaps->MaxVertexShader30InstructionSlots	=	0; 
-	pCaps->MaxPixelShader30InstructionSlots		=	0;
+	pCaps->NumSimultaneousRTs					=	4;         // Will be at least 1
+	pCaps->MaxVertexShader30InstructionSlots	=	32768; 
+	pCaps->MaxPixelShader30InstructionSlots		=	32768;
 
 #if DX_TO_GL_ABSTRACTION
 	pCaps->FakeSRGBWrite			=	!glmRendererInfo.m_hasGammaWrites;

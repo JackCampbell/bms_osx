@@ -237,10 +237,20 @@ void GLMDebugPrintf( const char *pMsg, ... )
 	//$ TODO: Should this call Warning()?
 	//$ TODO: Should replace call these calls with Warning() / Msg() / DevMsg()?
 
+	static char s_szLastMsg[ 256 * 1024 ];
+	static char s_szMsg[ 256 * 1024 ];
+
 	va_list args;
 	va_start( args, pMsg );
-	vprintf( pMsg, args );
+	V_vsnprintf( s_szMsg, sizeof( s_szMsg ), pMsg, args );
 	va_end( args );
+
+	// repeated messages are only printed once
+	if ( strcmp( s_szMsg, s_szLastMsg ) )
+	{
+		Warning( "GLM Debug: %s", s_szMsg );
+		strcpy( s_szLastMsg, s_szMsg );
+	}
 }
 
 //===============================================================================
