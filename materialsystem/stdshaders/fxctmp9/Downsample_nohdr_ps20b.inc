@@ -108,3 +108,25 @@ public:
 	}
 };
 #define shaderDynamicTest_downsample_nohdr_ps20b 0
+
+static const ShaderComboInformation_t s_StaticComboArray_Downsample_nohdr_ps20b[3] = 
+{
+	{ "SRGB_ADAPTER", 0, 1 },
+	{ "CONVERT_TO_SRGB", 0, 1 },
+	{ "CSTRIKE", 0, 1 },
+};
+static const ShaderComboSemantics_t Downsample_nohdr_ps20b_combos =
+{
+	"Downsample_nohdr_ps20b", NULL, 0, s_StaticComboArray_Downsample_nohdr_ps20b, 3 
+};
+
+class ConstructMe_Downsample_nohdr_ps20b
+{
+public:
+	ConstructMe_Downsample_nohdr_ps20b()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &Downsample_nohdr_ps20b_combos );
+	}
+};
+
+static ConstructMe_Downsample_nohdr_ps20b s_ConstructMe_Downsample_nohdr_ps20b;

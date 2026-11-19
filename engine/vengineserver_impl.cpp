@@ -48,6 +48,7 @@
 #include "replay_internal.h"
 #include "replayserver.h"
 #include "replay/iserverengine.h"
+#include "CBlackMesaWorkshopBase.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -60,7 +61,6 @@ void SV_DetermineMulticastRecipients( bool usepas, const Vector& origin, CBitVec
 int MapList_ListMaps( const char *pszSubString, bool listobsolete, bool verbose, int maxcount, int maxitemlength, char maplist[][ COMMAND_COMPLETION_ITEM_LENGTH ] );
 
 extern CNetworkStringTableContainer *networkStringTableContainerServer;
-extern IWorkshop *g_pWorkshop;
 
 CSharedEdictChangeInfo g_SharedEdictChangeInfo;
 CSharedEdictChangeInfo *g_pSharedChangeInfo = &g_SharedEdictChangeInfo;

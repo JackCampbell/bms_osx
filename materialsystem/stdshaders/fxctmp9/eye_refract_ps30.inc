@@ -210,3 +210,33 @@ public:
 	}
 };
 #define shaderDynamicTest_eye_refract_ps30 psh_forgot_to_set_dynamic_NUM_LIGHTS + psh_forgot_to_set_dynamic_FLASHLIGHTSHADOWS + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_eye_refract_ps30[2] = 
+{
+	{ "NUM_LIGHTS", 0, 4 },
+	{ "FLASHLIGHTSHADOWS", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_eye_refract_ps30[5] = 
+{
+	{ "FLASHLIGHT", 0, 1 },
+	{ "LIGHTWARPTEXTURE", 0, 1 },
+	{ "SPHERETEXKILLCOMBO", 0, 1 },
+	{ "RAYTRACESPHERE", 0, 1 },
+	{ "FLASHLIGHTDEPTHFILTERMODE", 0, 2 },
+};
+static const ShaderComboSemantics_t eye_refract_ps30_combos =
+{
+	"eye_refract_ps30", s_DynamicComboArray_eye_refract_ps30, 2, s_StaticComboArray_eye_refract_ps30, 5 
+};
+
+class ConstructMe_eye_refract_ps30
+{
+public:
+	ConstructMe_eye_refract_ps30()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &eye_refract_ps30_combos );
+	}
+};
+
+static ConstructMe_eye_refract_ps30 s_ConstructMe_eye_refract_ps30;

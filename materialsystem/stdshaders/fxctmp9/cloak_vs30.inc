@@ -160,3 +160,31 @@ public:
 	}
 };
 #define shaderDynamicTest_cloak_vs30 vsh_forgot_to_set_dynamic_COMPRESSED_VERTS + vsh_forgot_to_set_dynamic_DOWATERFOG + vsh_forgot_to_set_dynamic_SKINNING + vsh_forgot_to_set_dynamic_MORPHING + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_cloak_vs30[4] = 
+{
+	{ "COMPRESSED_VERTS", 0, 1 },
+	{ "DOWATERFOG", 0, 1 },
+	{ "SKINNING", 0, 1 },
+	{ "MORPHING", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_cloak_vs30[1] = 
+{
+	{ "MODEL", 0, 1 },
+};
+static const ShaderComboSemantics_t cloak_vs30_combos =
+{
+	"cloak_vs30", s_DynamicComboArray_cloak_vs30, 4, s_StaticComboArray_cloak_vs30, 1 
+};
+
+class ConstructMe_cloak_vs30
+{
+public:
+	ConstructMe_cloak_vs30()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &cloak_vs30_combos );
+	}
+};
+
+static ConstructMe_cloak_vs30 s_ConstructMe_cloak_vs30;

@@ -1,0 +1,17 @@
+bms-render-r2 -> bms-headers-r2: VECTOR_RENDERPARM_WIND_DIRECTION (vector render parameter 10).
+
+Retail DepthWrite::OnDrawElements calls GetVectorRenderingParameter( 10 ) for the tree-sway wind
+direction (CS:GO's VECTOR_RENDERPARM_WIND_DIRECTION); 10 follows INT_RENDERPARM_DISTORTION_TYPE.
+
+diff --git a/public/renderparm.h b/public/renderparm.h
+index 4a0c7a97..5df17117 100644
+--- a/public/renderparm.h
++++ b/public/renderparm.h
+@@ -27,6 +27,7 @@ enum RenderParamVector_t
+ 	VECTOR_RENDERPARM_HMDWARP_GROW_ABOVEBELOW,
+ 	VECTOR_RENDERPARM_HMDWARP_ASPECT,
+ 	INT_RENDERPARM_DISTORTION_TYPE,
++	VECTOR_RENDERPARM_WIND_DIRECTION,
+ 
+ 	MAX_VECTOR_RENDER_PARMS = 20
+ };

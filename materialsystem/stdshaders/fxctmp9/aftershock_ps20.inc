@@ -31,3 +31,18 @@ public:
 	}
 };
 #define shaderDynamicTest_aftershock_ps20 0
+static const ShaderComboSemantics_t aftershock_ps20_combos =
+{
+	"aftershock_ps20", NULL, 0, NULL, 0 
+};
+
+class ConstructMe_aftershock_ps20
+{
+public:
+	ConstructMe_aftershock_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &aftershock_ps20_combos );
+	}
+};
+
+static ConstructMe_aftershock_ps20 s_ConstructMe_aftershock_ps20;

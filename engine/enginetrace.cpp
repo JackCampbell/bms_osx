@@ -1,11 +1,11 @@
-//========= Copyright Valve Corporation, All rights reserved. ============//
+//====== Copyright © 1996-2005, Valve Corporation, All rights reserved. =====//
 //
 // Purpose: 
 //
 // $Workfile:     $
 // $Date:         $
 // $NoKeywords: $
-//=============================================================================//
+//===========================================================================//
 
 #include "engine/IEngineTrace.h"
 #include "icliententitylist.h"
@@ -63,18 +63,15 @@ static CUtlVector<Ray_t> s_BenchmarkRays;
 #endif
 
 
-
 //-----------------------------------------------------------------------------
 // Implementation of IEngineTrace
 //-----------------------------------------------------------------------------
 abstract_class CEngineTrace : public IEngineTrace
 {
 public:
-	CEngineTrace() { m_pRootMoveParent = NULL; }
 	// Returns the contents mask at a particular world-space position
 	virtual int		GetPointContents( const Vector &vecAbsPosition, int contentsMask, IHandleEntity** ppEntity );
 	virtual int		GetPointContents_WorldOnly( const Vector &vecAbsPosition, int contentsMask );
-
 	virtual int		GetPointContents_Collideable( ICollideable *pCollide, const Vector &vecAbsPosition );
 
 	// Traces a ray against a particular edict
@@ -102,7 +99,7 @@ public:
 	virtual void	EnumerateEntities( const Vector &vecAbsMins, const Vector &vecAbsMaxs, IEntityEnumerator *pEnumerator );
 
 	// FIXME: Different versions for client + server. Eventually we need to make these go away
-	virtual void HandleEntityToCollideable( IHandleEntity *pHandleEntity, ICollideable **ppCollide, const char **ppDebugName ) = 0;
+	virtual ICollideable *HandleEntityToCollideable( IHandleEntity *pHandleEntity ) = 0;
 	virtual ICollideable *GetWorldCollideable() = 0;
 
 	// Traces a ray against a particular edict
@@ -112,15 +109,22 @@ public:
 	virtual int GetStatByIndex( int index, bool bClear );
 
 	//finds brushes in an AABB, prone to some false positives
-	virtual void GetBrushesInAABB( const Vector &vMins, const Vector &vMaxs, CBrushQuery &BrushQuery, int iContentsMask = 0xFFFFFFFF, int cmodelIndex = 0 ) { /* TODO bms-engine: EngineTrace004 */ }
-	void GetBrushesInAABB( const Vector &vMins, const Vector &vMaxs, CUtlVector<int> *pOutput, int iContentsMask = 0xFFFFFFFF );
+	virtual void GetBrushesInAABB( const Vector &vMins, const Vector &vMaxs, CBrushQuery &BrushQuery, int iContentsMask, int cmodelIndex );
+	virtual void GetBrushesInCollideable( ICollideable *pCollideable, CBrushQuery &BrushQuery );
 
 	//Creates a CPhysCollide out of all displacements wholly or partially contained in the specified AABB
 	virtual CPhysCollide* GetCollidableFromDisplacementsInAABB( const Vector& vMins, const Vector& vMaxs );
+	virtual int GetMeshesFromDisplacementsInAABB( const Vector& vMins, const Vector& vMaxs, virtualmeshlist_t *pOutputMeshes, int iMaxOutputMeshes );
 
-	//retrieve brush planes and contents, returns true if data is being returned in the output pointers, false if the brush doesn't exist
-	virtual bool GetBrushInfo( int iBrush, int &ContentsOut, BrushSideInfo_t *pBrushSideInfoOut, int iBrushSideInfoArraySize ) { /* TODO bms-engine: EngineTrace004 */ return false; }
-	bool GetBrushInfo( int iBrush, CUtlVector<Vector4D> *pPlanesOut, int *pContentsOut );
+	// gets the number of displacements in the world
+	virtual int GetNumDisplacements( );
+
+	// gets a specific diplacement mesh
+	virtual void GetDisplacementMesh( int nIndex, virtualmeshlist_t *pMeshTriList );
+
+	//retrieve brush planes and contents, returns zero if the brush doesn't exist, 
+	//returns positive number of sides filled out if the array can hold them all, negative number of slots needed to hold info if the array is too small
+	virtual int GetBrushInfo( int iBrush, int &ContentsOut, BrushSideInfo_t *pBrushSideInfoOut, int iBrushSideInfoArraySize );
 
 	virtual bool PointOutsideWorld( const Vector &ptTest ); //Tests a point to see if it's outside any playable area
 
@@ -128,14 +132,12 @@ public:
 	// Walks bsp to find the leaf containing the specified point
 	virtual int GetLeafContainingPoint( const Vector &ptTest );
 
-	// TODO bms-engine: EngineTrace004 methods are placeholders until reconstructed from retail
-	virtual int GetNumDisplacements() { return g_DispCollTreeCount; }
-	virtual void GetDisplacementMesh( int nIndex, virtualmeshlist_t *pMeshTriList ) {}
 	virtual ITraceListData *AllocTraceListData() { return new CTraceListData; }
-	virtual void FreeTraceListData( ITraceListData *pTraceData ) { delete pTraceData; }
-	virtual int GetSetDebugTraceCounter( int value, DebugTraceCounterBehavior_t behavior ) { return 0; }
-	virtual int GetMeshesFromDisplacementsInAABB( const Vector& vMins, const Vector& vMaxs, virtualmeshlist_t *pOutputMeshes, int iMaxOutputMeshes ) { return 0; }
-	virtual void GetBrushesInCollideable( ICollideable *pCollideable, CBrushQuery &BrushQuery ) {}
+	virtual void FreeTraceListData(ITraceListData *pTraceListData) { delete pTraceListData; }
+
+	/// Used only in debugging: get/set/clear/increment the trace debug counter. See comment below for details.
+	virtual int GetSetDebugTraceCounter( int value, DebugTraceCounterBehavior_t behavior );
+	virtual const char *GetDebugName( IHandleEntity *pHandleEntity ) = 0;
 
 private:
 	// FIXME: Different versions for client + server. Eventually we need to make these go away
@@ -172,15 +174,15 @@ private:
 	bool ClipTraceToTrace( trace_t &clipTrace, trace_t *pFinalTrace );
 private:
 	int m_traceStatCounters[NUM_TRACE_STAT_COUNTER];
-	const matrix3x4_t *m_pRootMoveParent;
-	friend void RayBench( const CCommand &args );
 
+	friend void RayBench( const CCommand &args );
 };
 
 class CEngineTraceServer : public CEngineTrace
 {
 private:
-	virtual void HandleEntityToCollideable( IHandleEntity *pEnt, ICollideable **ppCollide, const char **ppDebugName );
+	virtual ICollideable *HandleEntityToCollideable( IHandleEntity *pEnt );
+	virtual const char *GetDebugName( IHandleEntity *pHandleEntity );
 	virtual void SetTraceEntity( ICollideable *pCollideable, trace_t *pTrace );
 	virtual int SpatialPartitionMask() const;
 	virtual int SpatialPartitionTriggerMask() const;
@@ -191,11 +193,12 @@ public:
 	virtual ICollideable *GetCollideable( IHandleEntity *pEntity );
 };
 
-#ifndef SWDS
+#ifndef DEDICATED
 class CEngineTraceClient : public CEngineTrace
 {
 private:
-	virtual void HandleEntityToCollideable( IHandleEntity *pEnt, ICollideable **ppCollide, const char **ppDebugName );
+	virtual ICollideable *HandleEntityToCollideable( IHandleEntity *pEnt );
+	virtual const char *GetDebugName( IHandleEntity *pHandleEntity );
 	virtual void SetTraceEntity( ICollideable *pCollideable, trace_t *pTrace );
 	virtual int SpatialPartitionMask() const;
 	virtual int SpatialPartitionTriggerMask() const;
@@ -212,7 +215,7 @@ public:
 static CEngineTraceServer	s_EngineTraceServer;
 EXPOSE_SINGLE_INTERFACE_GLOBALVAR(CEngineTraceServer, IEngineTrace, INTERFACEVERSION_ENGINETRACE_SERVER, s_EngineTraceServer);
 
-#ifndef SWDS
+#ifndef DEDICATED
 static CEngineTraceClient	s_EngineTraceClient;
 EXPOSE_SINGLE_INTERFACE_GLOBALVAR(CEngineTraceClient, IEngineTrace, INTERFACEVERSION_ENGINETRACE_CLIENT, s_EngineTraceClient);
 #endif
@@ -221,14 +224,14 @@ EXPOSE_SINGLE_INTERFACE_GLOBALVAR(CEngineTraceClient, IEngineTrace, INTERFACEVER
 // Expose CVEngineServer to the engine.
 //-----------------------------------------------------------------------------
 IEngineTrace *g_pEngineTraceServer = &s_EngineTraceServer;
-#ifndef SWDS
+#ifndef DEDICATED
 IEngineTrace *g_pEngineTraceClient = &s_EngineTraceClient;
 #endif
 
 //-----------------------------------------------------------------------------
 // Client-server neutral method of getting at collideables
 //-----------------------------------------------------------------------------
-#ifndef SWDS
+#ifndef DEDICATED
 ICollideable *CEngineTraceClient::GetCollideable( IHandleEntity *pEntity )
 {
 	Assert( pEntity );
@@ -258,7 +261,7 @@ ICollideable *CEngineTraceServer::GetCollideable( IHandleEntity *pEntity )
 //-----------------------------------------------------------------------------
 // Spatial partition masks for iteration
 //-----------------------------------------------------------------------------
-#ifndef SWDS
+#ifndef DEDICATED
 int CEngineTraceClient::SpatialPartitionMask() const
 {
 	return PARTITION_CLIENT_SOLID_EDICTS;
@@ -270,10 +273,10 @@ int CEngineTraceServer::SpatialPartitionMask() const
 	return PARTITION_ENGINE_SOLID_EDICTS;
 }
 
-#ifndef SWDS
+#ifndef DEDICATED
 int CEngineTraceClient::SpatialPartitionTriggerMask() const
 {
-	return 0;
+	return PARTITION_CLIENT_TRIGGER_ENTITIES;
 }
 #endif
 
@@ -289,7 +292,7 @@ int CEngineTraceServer::SpatialPartitionTriggerMask() const
 class CPointContentsEnum : public IPartitionEnumerator
 {
 public:
-	CPointContentsEnum( CEngineTrace *pEngineTrace, const Vector &pos ) : m_Contents(CONTENTS_EMPTY) 
+	CPointContentsEnum( CEngineTrace *pEngineTrace, const Vector &pos, int contentsMask ) : m_Contents(CONTENTS_EMPTY), m_validMask(contentsMask)
 	{
 		m_pEngineTrace = pEngineTrace;
 		m_Pos = pos; 
@@ -300,13 +303,15 @@ public:
 		CEngineTrace *pEngineTrace,
 		ICollideable *pCollide, 
 		const Vector &vPos, 
+		int validMask,
 		int *pContents, 
 		ICollideable **pWorldCollideable )
 	{
 		// Deal with static props
 		// NOTE: I could have added static props to a different list and
 		// enumerated them separately, but that would have been less efficient
-		if ( StaticPropMgr()->IsStaticProp( pCollide->GetEntityHandle() ) )
+
+		if ( (validMask & CONTENTS_SOLID) && StaticPropMgr()->IsStaticProp( pCollide->GetEntityHandle() ) )
 		{
 			Ray_t ray;
 			trace_t trace;
@@ -335,7 +340,7 @@ public:
 			int contents = CM_TransformedPointContents( vPos, nHeadNode, 
 				pCollide->GetCollisionOrigin(), pCollide->GetCollisionAngles() );
 
-			if (contents != CONTENTS_EMPTY)
+			if (contents & validMask)
 			{
 				// Return the contents of the first thing we hit
 				*pContents = contents;
@@ -349,13 +354,11 @@ public:
 
 	IterationRetval_t EnumElement( IHandleEntity *pHandleEntity )
 	{
-		ICollideable *pCollide;
-		const char *pDbgName;
-		m_pEngineTrace->HandleEntityToCollideable( pHandleEntity, &pCollide, &pDbgName );
+		ICollideable *pCollide = m_pEngineTrace->HandleEntityToCollideable( pHandleEntity );
 		if (!pCollide)
 			return ITERATION_CONTINUE;
 
-		if ( CPointContentsEnum::TestEntity( m_pEngineTrace, pCollide, m_Pos, &m_Contents, &m_pCollide ) )
+		if ( CPointContentsEnum::TestEntity( m_pEngineTrace, pCollide, m_Pos, m_validMask, &m_Contents, &m_pCollide ) )
 			return ITERATION_STOP;
 		else
 			return ITERATION_CONTINUE;
@@ -385,7 +388,19 @@ public:
 private:
 	CEngineTrace *m_pEngineTrace;
 	Vector m_Pos;
+	int m_validMask;
 };
+
+
+//-----------------------------------------------------------------------------
+// Returns the world contents
+//-----------------------------------------------------------------------------
+int	CEngineTrace::GetPointContents_WorldOnly( const Vector &vecAbsPosition, int contentsMask )
+{
+	int nContents = CM_PointContents( vecAbsPosition, 0, contentsMask );
+
+	return nContents;
+}
 
 
 //-----------------------------------------------------------------------------
@@ -398,21 +413,15 @@ int	CEngineTrace::GetPointContents( const Vector &vecAbsPosition, int contentsMa
 	
 	m_traceStatCounters[TRACE_STAT_COUNTER_POINTCONTENTS]++;
 	// First check the collision model
-	int nContents = CM_PointContents( vecAbsPosition, 0 );
-	if ( nContents & MASK_CURRENT )
-	{
-		nContents = CONTENTS_WATER;
-	}
+	int nContents = CM_PointContents( vecAbsPosition, 0, contentsMask ) & contentsMask;
 	
 	if ( nContents != CONTENTS_SOLID )
 	{
-		CPointContentsEnum contentsEnum(this, vecAbsPosition);
+		CPointContentsEnum contentsEnum(this, vecAbsPosition, contentsMask);
 		SpatialPartition()->EnumerateElementsAtPoint( SpatialPartitionMask(),
 			vecAbsPosition, false, &contentsEnum );
 
 		int nEntityContents = contentsEnum.m_Contents;
-		if ( nEntityContents & MASK_CURRENT )
-			nContents = CONTENTS_WATER;
 		if ( nEntityContents != CONTENTS_EMPTY )
 		{
 			if (ppEntity)
@@ -433,22 +442,11 @@ int	CEngineTrace::GetPointContents( const Vector &vecAbsPosition, int contentsMa
 }
 
 
-int CEngineTrace::GetPointContents_WorldOnly( const Vector &vecAbsPosition, int contentsMask )
-{
-	int nContents = CM_PointContents( vecAbsPosition, 0 );
-	if ( nContents & MASK_CURRENT )
-	{
-		nContents = CONTENTS_WATER;
-	}
-	return nContents;
-}
-
-
 int CEngineTrace::GetPointContents_Collideable( ICollideable *pCollide, const Vector &vecAbsPosition )
 {
 	int contents = CONTENTS_EMPTY;
-	ICollideable *pDummy;
-	CPointContentsEnum::TestEntity( this, pCollide, vecAbsPosition, &contents, &pDummy );
+	ICollideable *pDummy = NULL;
+	CPointContentsEnum::TestEntity( this, pCollide, vecAbsPosition, MASK_ALL, &contents, &pDummy );
 	return contents;
 }
 
@@ -554,69 +552,193 @@ int CEngineTrace::GetStatByIndex( int index, bool bClear )
 
 
 
-static void FASTCALL GetBrushesInAABB_ParseLeaf( const Vector *pExtents, CCollisionBSPData *pBSPData, cleaf_t *pLeaf, CUtlVector<int> *pOutput, int iContentsMask, int *pCounters )
+
+class CSetupBrushQuery : public CBrushQuery
 {
-	for( unsigned int i = 0; i != pLeaf->numleafbrushes; ++i )
+public:
+	void Setup( int iCount, uint32 *pBrushes, int iMaxBrushSides, TraceInfo_t *pTraceInfo )
 	{
-		int iBrushNumber = pBSPData->map_leafbrushes[pLeaf->firstleafbrush + i];
-		cbrush_t *pBrush = &pBSPData->map_brushes[iBrushNumber];
+		m_iCount = iCount;
+		m_pBrushes = pBrushes;
+		m_iMaxBrushSides = iMaxBrushSides;
+		m_pData = pTraceInfo;
+		m_pReleaseFunc = CSetupBrushQuery::BrushQueryReleaseFunc;
+	}
 
-		if( pCounters[iBrushNumber] ) 
-			continue;
+	static void BrushQueryReleaseFunc( CBrushQuery *pBrushQuery )
+	{
+		TraceInfo_t *pTraceInfo = reinterpret_cast<TraceInfo_t *>(reinterpret_cast<CSetupBrushQuery *>(pBrushQuery)->m_pData);
+		EndTrace( pTraceInfo );
+	}
+};
 
-		pCounters[iBrushNumber] = 1;
+void CEngineTrace::GetBrushesInAABB( const Vector &vMins, const Vector &vMaxs, CBrushQuery &BrushQuery, int nContentsMask, int nCModelIndex )
+{
+	BrushQuery.ReleasePrivateData();
 
-		if( (pBrush->contents & iContentsMask) == 0 )
-			continue;
+	//similar to CM_BoxTraceAgainstLeafList() but tracking every brush we intersect
+	TraceInfo_t *pTraceInfo = BeginTrace();
 
-		if ( pBrush->IsBox() )
+	Vector vCenter = (vMins + vMaxs) * 0.5f;
+	Vector vExtents = vMaxs - vCenter;
+
+	CM_ClearTrace(&pTraceInfo->m_trace);
+	// Setup global trace data. (This is nasty! I hate this.)
+	pTraceInfo->m_bDispHit = false;
+	pTraceInfo->m_DispStabDir.Init();
+	pTraceInfo->m_contents = nContentsMask;
+	VectorCopy( vCenter, pTraceInfo->m_start );
+	VectorCopy( vCenter, pTraceInfo->m_end );
+	VectorMultiply( vExtents, -1.0f, pTraceInfo->m_mins );
+	VectorCopy( vExtents, pTraceInfo->m_maxs );
+	VectorCopy( vExtents, pTraceInfo->m_extents );
+	pTraceInfo->m_delta = vec3_origin;
+	pTraceInfo->m_invDelta = vec3_origin;
+	pTraceInfo->m_ispoint = false;
+	pTraceInfo->m_isswept = false;
+
+	int *pLeafList = (int *)stackalloc( pTraceInfo->m_pBSPData->numleafs * sizeof( int ) );
+	int iNumLeafs = CM_BoxLeafnums( vMins, vMaxs, pLeafList, pTraceInfo->m_pBSPData->numleafs, NULL, nCModelIndex );
+
+	TraceCounter_t *pVisitedBrushes = pTraceInfo->m_BrushCounters[0].Base();
+	Plat_FastMemset( pVisitedBrushes, 0, pTraceInfo->m_BrushCounters[0].Count() * sizeof(TraceCounter_t) );
+
+	TraceCounter_t *pKeepBrushes = pTraceInfo->m_BrushCounters[1].Base();
+	int iKeepBrushCount = 0;
+	int iMaxBrushSides = 0;
+
+	for( int iLeaf = 0; iLeaf != iNumLeafs; ++iLeaf )
+	{
+		cleaf_t *pLeaf = &pTraceInfo->m_pBSPData->map_leafs[pLeafList[iLeaf]];
+		for( int iBrushCounter = 0; iBrushCounter != pLeaf->numleafbrushes; ++iBrushCounter )
 		{
-			cboxbrush_t *pBox = &pBSPData->map_boxbrushes[pBrush->GetBox()];
-			if ( IsBoxIntersectingBox(pBox->mins, pBox->maxs, pExtents[0], pExtents[7]) )
-			{
-				pOutput->AddToTail(iBrushNumber);
-			}
-		}
-		else
-		{
-			unsigned int j;
-			for( j = 0; j != pBrush->numsides; ++j )
-			{
-				cplane_t *pPlane = pBSPData->map_brushsides[pBrush->firstbrushside + j].plane;
+			int iBrushNumber = pTraceInfo->m_pBSPData->map_leafbrushes[pLeaf->firstleafbrush + iBrushCounter];
 
-				if( (pExtents[pPlane->signbits].Dot( pPlane->normal ) - pPlane->dist) > 0.0f )
-					break; //the bounding box extent that was most likely to be encapsulated by the plane is outside the halfspace, brush not in bbox
-			}
+			if( pVisitedBrushes[iBrushNumber] > 0 )
+				continue;
 
-			if( j == pBrush->numsides )
-				pOutput->AddToTail( iBrushNumber ); //brush was most likely in bbox
+			pVisitedBrushes[iBrushNumber] = 1;
+
+			cbrush_t *pBrush = &pTraceInfo->m_pBSPData->map_brushes[iBrushNumber];
+
+			// only collide with objects you are interested in
+			if( !( pBrush->contents & nContentsMask ) )
+				continue;
+
+			CM_TestBoxInBrush( pTraceInfo, pBrush );
+
+			if ( pTraceInfo->m_trace.allsolid )
+			{
+				//store the brush
+				Assert( iKeepBrushCount < pTraceInfo->m_BrushCounters[0].Count() );
+
+				pKeepBrushes[iKeepBrushCount] = iBrushNumber;
+				++iKeepBrushCount;
+
+				int iSideCount = pBrush->IsBox() ? 6 : pBrush->numsides;
+
+				if( iSideCount > iMaxBrushSides )
+				{
+					iMaxBrushSides = iSideCount;
+				}
+
+				pTraceInfo->m_trace.allsolid = false; //clear the flag for re-use
+			}
 		}
 	}
+
+	
+	//Purposefully not ending the trace here!
+	//The CBrushQuery type holds onto the TraceInfo_t until it's destructed by whoever called us
+	//EndTrace( pTraceInfo );
+	((CSetupBrushQuery *)&BrushQuery)->Setup( iKeepBrushCount, pKeepBrushes, iMaxBrushSides, pTraceInfo );
 }
 
 
-void CEngineTrace::GetBrushesInAABB( const Vector &vMins, const Vector &vMaxs, CUtlVector<int> *pOutput, int iContentsMask )
+static void GetBrushesInCollideable_r( CCollisionBSPData *pBSPData, TraceCounter_t *pVisitedBrushes, TraceCounter_t **pKeepBrushes, int node )
 {
-	if( pOutput == NULL ) return;
-	CCollisionBSPData *pBSPData = GetCollisionBSPData();
-
-	Vector ptBBoxExtents[8]; //for fast plane checking
-	for( int i = 0; i != 8; ++i )
+	if ( node < 0 )
 	{
-		//set these up to be opposite that of cplane_t's signbits for it's normal
-		ptBBoxExtents[i].x = (i & (1<<0)) ? (vMaxs.x) : (vMins.x);
-		ptBBoxExtents[i].y = (i & (1<<1)) ? (vMaxs.y) : (vMins.y);
-		ptBBoxExtents[i].z = (i & (1<<2)) ? (vMaxs.z) : (vMins.z);
-	}	
+		int leafIndex = -1 - node;			
 
-	int *pLeafList = (int *)stackalloc( pBSPData->numleafs * 2 * sizeof( int ) ); // *2 just in case
-	int iNumLeafs = CM_BoxLeafnums( vMins, vMaxs, pLeafList, pBSPData->numleafs * 2, NULL );
+		// Add the solids in the "empty" leaf
+		for ( int i = 0; i < pBSPData->map_leafs[leafIndex].numleafbrushes; i++ )
+		{
+			int brushIndex = pBSPData->map_leafbrushes[pBSPData->map_leafs[leafIndex].firstleafbrush + i];
+			if( pVisitedBrushes[brushIndex] == 0 )
+			{
+				pVisitedBrushes[brushIndex] = 1;
+				**pKeepBrushes = brushIndex;
+				++(*pKeepBrushes);
+			}
+		}
+	}
+	else
+	{
+		cnode_t *pnode = &pBSPData->map_nodes[node];
 
-	CUtlVector<int> counters;
-	counters.SetSize( pBSPData->numbrushes );
-	memset( counters.Base(), 0, pBSPData->numbrushes * sizeof(int) );
-	for( int i = 0; i != iNumLeafs; ++i )
-		GetBrushesInAABB_ParseLeaf( ptBBoxExtents, pBSPData, &pBSPData->map_leafs[pLeafList[i]], pOutput, iContentsMask, counters.Base() );
+		GetBrushesInCollideable_r( pBSPData, pVisitedBrushes, pKeepBrushes, pnode->children[0] );
+		GetBrushesInCollideable_r( pBSPData, pVisitedBrushes, pKeepBrushes, pnode->children[1] );
+	}
+}
+
+void CEngineTrace::GetBrushesInCollideable( ICollideable *pCollideable, CBrushQuery &BrushQuery )
+{
+	BrushQuery.ReleasePrivateData();
+
+	//if( pCollideable->GetSolid() != SOLID_BSP )
+	//	return; //should anything other than SOLID_BSP be valid?
+
+	int nModelIndex = pCollideable->GetCollisionModelIndex();
+	cmodel_t *pCModel = CM_InlineModelNumber( nModelIndex - 1 );
+	if( pCModel == NULL )
+		return;
+
+	int nHeadNode = pCModel->headnode;
+
+	TraceInfo_t *pTraceInfo = BeginTrace();
+
+	CM_ClearTrace(&pTraceInfo->m_trace);
+	// Setup global trace data. (This is nasty! I hate this.)
+	pTraceInfo->m_bDispHit = false;
+	pTraceInfo->m_DispStabDir.Init();
+	pTraceInfo->m_contents = CONTENTS_EMPTY;
+	VectorCopy( vec3_origin, pTraceInfo->m_start );
+	VectorCopy( vec3_origin, pTraceInfo->m_end );
+	VectorCopy( vec3_origin, pTraceInfo->m_mins );
+	VectorCopy( vec3_origin, pTraceInfo->m_maxs );
+	VectorCopy( vec3_origin, pTraceInfo->m_extents );
+	pTraceInfo->m_delta = vec3_origin;
+	pTraceInfo->m_invDelta = vec3_origin;
+	pTraceInfo->m_ispoint = false;
+	pTraceInfo->m_isswept = false;
+
+	for( int i = 0; i != 2; ++i )
+	{
+		memset( pTraceInfo->m_BrushCounters[i].Base(), 0, pTraceInfo->m_BrushCounters[i].Count() * sizeof(TraceCounter_t) );
+	}
+	
+	TraceCounter_t *pKeepBrushes = pTraceInfo->m_BrushCounters[1].Base(); //will get modified by GetBrushesInCollideable_r
+	GetBrushesInCollideable_r( pTraceInfo->m_pBSPData, pTraceInfo->m_BrushCounters[0].Base(), &pKeepBrushes, nHeadNode );
+	int iKeepBrushCount = pKeepBrushes - pTraceInfo->m_BrushCounters[1].Base();
+	pKeepBrushes = pTraceInfo->m_BrushCounters[1].Base();
+
+	int iMaxBrushSides = 0;
+	for( int i = 0; i != iKeepBrushCount; ++i )
+	{
+		cbrush_t *pBrush = &pTraceInfo->m_pBSPData->map_brushes[pKeepBrushes[i]];
+		int iSideCount = pBrush->IsBox() ? 6 : pBrush->numsides;
+
+		if( iSideCount > iMaxBrushSides )
+		{
+			iMaxBrushSides = iSideCount;
+		}
+	}
+
+	//Purposefully not ending the trace here!
+	//The CBrushQuery type holds onto the TraceInfo_t until it's destructed by whoever called us
+	//EndTrace( pTraceInfo );
+	((CSetupBrushQuery *)&BrushQuery)->Setup( iKeepBrushCount, pKeepBrushes, iMaxBrushSides, pTraceInfo );
 }
 
 
@@ -638,7 +760,7 @@ CPhysCollide* CEngineTrace::GetCollidableFromDisplacementsInAABB( const Vector& 
 	// Get all the triangles for displacement surfaces in this box, add them to a polysoup
 	CPhysPolysoup *pDispCollideSoup = physcollision->PolysoupCreate();
 
-	// Count total triangles added to this poly soup- Can't support more than 65435.
+	// Count total triangles added to this poly soup- Can't support more than 65535.
 	int iTriCount = 0;
 
 	TraceInfo_t *pTraceInfo = BeginTrace();
@@ -653,9 +775,9 @@ CPhysCollide* CEngineTrace::GetCollidableFromDisplacementsInAABB( const Vector& 
 		cleaf_t curLeaf = pBSPData->map_leafs[ pLeafList[i] ];
 
 		// Test box against all displacements in the leaf.
-		for( int k = 0; k < curLeaf.dispCount; k++ )
+		for( int i = 0; i < curLeaf.dispCount; i++ )
 		{
-			int dispIndex = pBSPData->map_dispList[curLeaf.dispListStart + k];
+			int dispIndex = pBSPData->map_dispList[curLeaf.dispListStart + i];
 			CDispCollTree *pDispTree = &g_pDispCollTrees[dispIndex];
 		
 			// make sure we only check this brush once per trace/stab
@@ -710,9 +832,9 @@ CPhysCollide* CEngineTrace::GetCollidableFromDisplacementsInAABB( const Vector& 
 					return NULL;
 				}
 
-				Vector v0 = meshTriList.pVerts[ i0 ];
-				Vector v1 = meshTriList.pVerts[ i1 ];
-				Vector v2 = meshTriList.pVerts[ i2 ];
+				Vector &v0 = meshTriList.pVerts[ i0 ];
+				Vector &v1 = meshTriList.pVerts[ i1 ];
+				Vector &v2 = meshTriList.pVerts[ i2 ];
 
 				Assert ( v0.IsValid() && v1.IsValid() && v2.IsValid() );
 
@@ -725,9 +847,7 @@ CPhysCollide* CEngineTrace::GetCollidableFromDisplacementsInAABB( const Vector& 
 				}
  
 			}// triangle loop
-
-		}// for each displacement in leaf
-		
+		}// for each displacement in leaf		
 	}// for each leaf
 
 	EndTrace( pTraceInfo );
@@ -740,56 +860,153 @@ CPhysCollide* CEngineTrace::GetCollidableFromDisplacementsInAABB( const Vector& 
 	return pCollide;
 }
 
-bool CEngineTrace::GetBrushInfo( int iBrush, CUtlVector<Vector4D> *pPlanesOut, int *pContentsOut )
+
+//-----------------------------------------------------------------------------
+// Purpose: Used to copy the mesh information of all displacement surfaces in a specified box
+// Input  : vMins - min vector of the AABB
+//			vMaxs - max vector of the AABB
+//			pOutputMeshes - A preallocated array to store results
+//			iMaxOutputMeshes - The array size of pOutputMeshes
+// Output : Number of meshes written to pOutputMeshes
+//-----------------------------------------------------------------------------
+int CEngineTrace::GetMeshesFromDisplacementsInAABB( const Vector& vMins, const Vector& vMaxs, virtualmeshlist_t *pOutputMeshes, int iMaxOutputMeshes )
+{
+	int iMeshesWritten = 0;
+	CCollisionBSPData *pBSPData = GetCollisionBSPData();
+
+	int *pLeafList = (int *)stackalloc( pBSPData->numleafs * sizeof( int ) ); 
+	int iLeafCount = CM_BoxLeafnums( vMins, vMaxs, pLeafList, pBSPData->numleafs, NULL );
+
+	TraceInfo_t *pTraceInfo = BeginTrace();
+
+	TraceCounter_t *pCounters = pTraceInfo->GetDispCounters();
+	int count = pTraceInfo->GetCount();
+
+	// For each leaf in which the box lies, Get all displacements in that leaf and use their triangles to create the mesh
+	for ( int i = 0; i < iLeafCount; ++i )
+	{
+		// Current leaf
+		cleaf_t curLeaf = pBSPData->map_leafs[ pLeafList[i] ];
+
+		// Test box against all displacements in the leaf.
+		for( int i = 0; i < curLeaf.dispCount; i++ )
+		{
+			int dispIndex = pBSPData->map_dispList[curLeaf.dispListStart + i];
+			CDispCollTree *pDispTree = &g_pDispCollTrees[dispIndex];
+
+			// make sure we only check this brush once per trace/stab
+			if ( !pTraceInfo->Visit( pDispTree->m_iCounter, count, pCounters ) )
+				continue;
+
+			// If this displacement doesn't touch our test box, don't add it to the list.
+			if ( !IsBoxIntersectingBox( vMins, vMaxs, pDispTree->m_mins, pDispTree->m_maxs) )
+				continue;
+
+			// Get the triangle mesh for this displacement surface
+			pDispTree->GetVirtualMeshList( &pOutputMeshes[iMeshesWritten] );
+			++iMeshesWritten;
+			if( iMeshesWritten == iMaxOutputMeshes )
+			{
+				EndTrace( pTraceInfo );
+				return iMeshesWritten;
+			}
+		}// for each displacement in leaf
+	}// for each leaf
+
+	EndTrace( pTraceInfo );
+
+	return iMeshesWritten;
+}
+
+CON_COMMAND( disp_list_all_collideable, "List all collideable displacements" )
+{
+	int nPhysicsCollide = 0, nHullCollide = 0, nRayCollide = 0;
+	ConMsg( "Displacement list:\n" );
+	for ( int i = 0; i < g_DispCollTreeCount; ++ i )
+	{
+		CDispCollTree *pDispCollisionTree = &g_pDispCollTrees[ i ];
+		int nFlags = pDispCollisionTree->GetFlags();
+		Vector vMin, vMax;
+		pDispCollisionTree->GetBounds( vMin, vMax );
+		Vector vCenter = ( vMin + vMax ) * 0.5f;
+		ConMsg( "Displacement %3d, location ( % 10.2f % 10.2f % 10.2f ), collision flags: %s %s %s\n", 
+			i, vCenter.x, vCenter.y, vCenter.z,
+			( nFlags & CCoreDispInfo::SURF_NOPHYSICS_COLL ) ? "   Physics" : "NO Physics",
+			( nFlags & CCoreDispInfo::SURF_NOHULL_COLL ) ? "   Hull" : "NO Hull",
+			( nFlags & CCoreDispInfo::SURF_NORAY_COLL ) ? "   Ray" : "NO Ray" );
+
+		nPhysicsCollide += ( nFlags & CCoreDispInfo::SURF_NOPHYSICS_COLL ) ? 1 : 0;
+		nHullCollide += ( nFlags & CCoreDispInfo::SURF_NOHULL_COLL ) ? 1 : 0;
+		nRayCollide += ( nFlags & CCoreDispInfo::SURF_NORAY_COLL ) ? 1 : 0;
+	}
+	ConMsg( "Total displacements: %d\nCollision stats: %d with physics, %d with hull, %d with ray.\n", g_DispCollTreeCount, nPhysicsCollide, nHullCollide, nRayCollide );
+}
+
+
+
+int CEngineTrace::GetNumDisplacements( )
+{
+	return g_DispCollTreeCount;
+}
+
+
+void CEngineTrace::GetDisplacementMesh( int nIndex, virtualmeshlist_t *pMeshTriList )
+{
+	g_pDispCollTrees[ nIndex ].GetVirtualMeshList( pMeshTriList );
+}
+
+
+int CEngineTrace::GetBrushInfo( int iBrush, int &ContentsOut, BrushSideInfo_t *pBrushSideInfoOut, int iBrushSideInfoArraySize )
 {
 	CCollisionBSPData *pBSPData = GetCollisionBSPData();
 
 	if( iBrush < 0 || iBrush >= pBSPData->numbrushes )
-		return false;
+		return 0;
 
 	cbrush_t *pBrush = &pBSPData->map_brushes[iBrush];
-
-	if( pPlanesOut )
+	ContentsOut = pBrush->contents;
+	
+	if ( pBrush->IsBox() )
 	{
-		pPlanesOut->RemoveAll();
-		Vector4D p;
-		if ( pBrush->IsBox() )
-		{
-			cboxbrush_t *pBox = &pBSPData->map_boxbrushes[pBrush->GetBox()];
+		if( !pBrushSideInfoOut || (iBrushSideInfoArraySize < 6) )
+			return -6;
 
-			for ( int i = 0; i < 6; i++ )
-			{
-				p.Init(0,0,0,0);
-				if ( i < 3 )
-				{
-					p[i] = 1.0f;
-					p[3] = pBox->maxs[i];
-				}
-				else
-				{
-					p[i-3] = -1.0f;
-					p[3] = -pBox->mins[i-3];
-				}
-				pPlanesOut->AddToTail( p );
-			}
-		}
-		else
+		cboxbrush_t *pBox = &pBSPData->map_boxbrushes[pBrush->GetBox()];
+		for ( int i = 0; i < 6; i++ )
 		{
-			cbrushside_t *stopside = &pBSPData->map_brushsides[pBrush->firstbrushside];
-			// Note:  Don't do this in the [] since the final one on the last brushside will be past the end of the array end by one index
-			stopside += pBrush->numsides;
-			for( cbrushside_t *side = &pBSPData->map_brushsides[pBrush->firstbrushside]; side != stopside; ++side )
+			V_memset( &pBrushSideInfoOut[i].plane, 0, sizeof( pBrushSideInfoOut[i].plane ) );
+			int maskIndex = i;
+			if ( i < 3 )
 			{
-				Vector4D pVec( side->plane->normal.x, side->plane->normal.y, side->plane->normal.z, side->plane->dist );
-				pPlanesOut->AddToTail( pVec );
+				pBrushSideInfoOut[i].plane.normal[i] = 1.0f;
+				pBrushSideInfoOut[i].plane.dist = pBox->maxs[i];
+				maskIndex += 3;
 			}
+			else
+			{
+				pBrushSideInfoOut[i].plane.normal[i-3] = -1.0f;
+				pBrushSideInfoOut[i].plane.dist = -pBox->mins[i-3];
+			}
+			pBrushSideInfoOut[i].bevel = 0;
 		}
+		return 6;
 	}
+	else
+	{
+		if( !pBrushSideInfoOut || (iBrushSideInfoArraySize < pBrush->numsides) )
+			return -pBrush->numsides;
 
-	if( pContentsOut )
-		*pContentsOut = pBrush->contents;
-
-	return true;
+		cbrushside_t *stopside = &pBSPData->map_brushsides[pBrush->firstbrushside];
+		// Note:  Don't do this in the [] since the final one on the last brushside will be past the end of the array end by one index
+		stopside += pBrush->numsides;
+		for( cbrushside_t *side = &pBSPData->map_brushsides[pBrush->firstbrushside]; side != stopside; ++side )
+		{
+			pBrushSideInfoOut->plane = *side->plane;
+			pBrushSideInfoOut->bevel = side->bBevel;
+			++pBrushSideInfoOut;
+		}
+		return pBrush->numsides;
+	}
 }
 
 //Tests a point to see if it's outside any playable area
@@ -853,7 +1070,7 @@ public:
 		}
 
 		Assert( convexGameData <= m_pStudioHdr->numbones );
-		mstudiobone_t *pBone = m_pStudioHdr->pBone(convexGameData - 1);
+		const mstudiobone_t *pBone = m_pStudioHdr->pBone(convexGameData - 1);
 		return pBone->contents;
 	}
 
@@ -874,9 +1091,30 @@ bool CEngineTrace::ClipRayToVPhysics( const Ray_t &ray, unsigned int fMask, ICol
 
 	// use the vphysics model for rotated brushes and vphysics simulated objects
 	const model_t *pModel = pEntity->GetCollisionModel();
-
-	if ( !pModel )
+	if( !pModel )
+	{
+		IPhysicsObject *pPhysics = pEntity->GetVPhysicsObject();
+		if ( pPhysics )
+		{
+			const CPhysCollide *pSolid = pPhysics->GetCollide();
+			if ( pSolid )
+			{
+				physcollision->TraceBox( 
+					ray,
+					fMask,
+					NULL,
+					pSolid,
+					pEntity->GetCollisionOrigin(), 
+					pEntity->GetCollisionAngles(), 
+					pTrace );
+				return true;
+			}
+		}
+		Vector vecMins = pEntity->OBBMins( ), vecMaxs = pEntity->OBBMaxs();
+		Warning("CEngineTrace::ClipRayToVPhysics : no model; bbox {%g,%g,%g}-{%g,%g,%g}\n", vecMins.x,vecMins.y,vecMins.z, vecMaxs.x,vecMaxs.y,vecMaxs.z) ;
 		return false;
+	}						  
+
 
 	if ( pStudioHdr )
 	{
@@ -956,20 +1194,20 @@ bool CEngineTrace::ClipRayToBBox( const Ray_t &ray, unsigned int fMask, ICollide
 
 	VectorAligned vecAbsMins, vecAbsMaxs;
 	VectorAligned vecInvDelta;
-	// NOTE: If m_pRootMoveParent is set, then the boxes should be rotated into the root parent's space
-	if ( !ray.m_IsRay && m_pRootMoveParent )
+	// NOTE: If ray.m_pWorldAxisTransform is set, then the boxes should be rotated into the root parent's space
+	if ( !ray.m_IsRay && ray.m_pWorldAxisTransform )
 	{
 		Ray_t ray_l;
 
 		ray_l.m_Extents = ray.m_Extents;
 
-		VectorIRotate( ray.m_Delta, *m_pRootMoveParent, ray_l.m_Delta );
+		VectorIRotate( ray.m_Delta, *ray.m_pWorldAxisTransform, ray_l.m_Delta );
 		ray_l.m_StartOffset.Init();
-		VectorITransform( ray.m_Start, *m_pRootMoveParent, ray_l.m_Start );
+		VectorITransform( ray.m_Start, *ray.m_pWorldAxisTransform, ray_l.m_Start );
 
 		vecInvDelta = ray_l.InvDelta();
 		Vector localEntityOrigin;
-		VectorITransform( pEntity->GetCollisionOrigin(), *m_pRootMoveParent, localEntityOrigin );
+		VectorITransform( pEntity->GetCollisionOrigin(), *ray.m_pWorldAxisTransform, localEntityOrigin );
 		ray_l.m_IsRay = ray.m_IsRay;
 		ray_l.m_IsSwept = ray.m_IsSwept;
 
@@ -981,7 +1219,7 @@ bool CEngineTrace::ClipRayToBBox( const Ray_t &ray, unsigned int fMask, ICollide
 		{
 			Vector temp;
 			VectorCopy (pTrace->plane.normal, temp);
-			VectorRotate( temp, *m_pRootMoveParent, pTrace->plane.normal );
+			VectorRotate( temp, *ray.m_pWorldAxisTransform, pTrace->plane.normal );
 			VectorAdd( ray.m_Start, ray.m_StartOffset, pTrace->startpos );
 
 			if (pTrace->fraction == 1)
@@ -1029,7 +1267,7 @@ bool CEngineTrace::ClipRayToOBB( const Ray_t &ray, unsigned int fMask, ICollidea
 //-----------------------------------------------------------------------------
 // Main entry point for clipping rays to entities
 //-----------------------------------------------------------------------------
-#ifndef SWDS
+#ifndef DEDICATED
 void CEngineTraceClient::SetTraceEntity( ICollideable *pCollideable, trace_t *pTrace )
 {
 	if ( !pTrace->DidHit() )
@@ -1100,10 +1338,10 @@ void CEngineTrace::ClipRayToCollideable( const Ray_t &ray, unsigned int fMask, I
 		}
 	}
 
-	const matrix3x4_t *pOldRoot = m_pRootMoveParent;
+	const matrix3x4_t *pOldTransform = ray.m_pWorldAxisTransform;
 	if ( pEntity->GetSolidFlags() & FSOLID_ROOT_PARENT_ALIGNED )
 	{
-		m_pRootMoveParent = pEntity->GetRootParentToWorldTransform();
+		const_cast<Ray_t &>(ray).m_pWorldAxisTransform = pEntity->GetRootParentToWorldTransform();
 	}
 	bool bTraced = false;
 	bool bCustomPerformed = false;
@@ -1169,11 +1407,12 @@ void CEngineTrace::ClipRayToCollideable( const Ray_t &ray, unsigned int fMask, I
 	Vector vecOffset, vecEndTest;
 	VectorAdd( ray.m_Start, ray.m_StartOffset, vecOffset );
 	VectorMA( vecOffset, pTrace->fractionleftsolid, ray.m_Delta, vecEndTest );
-	Assert( VectorsAreEqual( vecEndTest, pTrace->startpos, 0.1f ) );
+	// <sergiy> changing this from absolute to relative error, because the vector lengths are often over 1000
+	Assert( ( vecEndTest - pTrace->startpos ).Length() < 0.01f + 0.001f * vecEndTest.Length() + pTrace->startpos.Length( ) ) ;
 	VectorMA( vecOffset, pTrace->fraction, ray.m_Delta, vecEndTest );
-	Assert( VectorsAreEqual( vecEndTest, pTrace->endpos, 0.1f ) );
+	Assert( ( vecEndTest - pTrace->endpos ).Length() < 0.01f + 0.001f * vecEndTest.Length() + pTrace->endpos.Length( ) ) ;
 #endif
-	m_pRootMoveParent = pOldRoot;
+	const_cast<Ray_t &>(ray).m_pWorldAxisTransform = pOldTransform;
 }
 
 
@@ -1290,66 +1529,87 @@ bool CEngineTrace::ClipTraceToTrace( trace_t &clipTrace, trace_t *pFinalTrace )
 	return false;
 }
 
+inline bool ShouldTestStaticProp( IHandleEntity *pHandleEntity )
+{
+#if defined( _GAMECONSOLE )
+	return pHandleEntity->m_bIsStaticProp;
+#else
+	return true;
+#endif
+}
 
 //-----------------------------------------------------------------------------
 // Converts a user id to a collideable + username
 //-----------------------------------------------------------------------------
-void CEngineTraceServer::HandleEntityToCollideable( IHandleEntity *pHandleEntity, ICollideable **ppCollide, const char **ppDebugName )
+ICollideable *CEngineTraceServer::HandleEntityToCollideable( IHandleEntity *pHandleEntity )
 {
-	*ppCollide = StaticPropMgr()->GetStaticProp( pHandleEntity );
-	if ( *ppCollide	)
+	ICollideable *pCollideable = NULL;
+	if ( ShouldTestStaticProp( pHandleEntity ) )
 	{
-		*ppDebugName = "static prop";
-		return;
+		pCollideable = StaticPropMgr()->GetStaticProp( pHandleEntity );
+		if ( pCollideable )
+			return pCollideable;
 	}
 
 	IServerUnknown *pServerUnknown = static_cast<IServerUnknown*>(pHandleEntity);
-	if ( !pServerUnknown || ! pServerUnknown->GetNetworkable())
+	if ( pServerUnknown )
 	{
-		*ppCollide = NULL;
-		*ppDebugName = "<null>";
-		return;
+		pCollideable = pServerUnknown->GetCollideable();
 	}
-
-	*ppCollide = pServerUnknown->GetCollideable();
-	*ppDebugName = pServerUnknown->GetNetworkable()->GetClassName();
+	return pCollideable;
 }
 
-#ifndef SWDS
-void CEngineTraceClient::HandleEntityToCollideable( IHandleEntity *pHandleEntity, ICollideable **ppCollide, const char **ppDebugName )
+const char *CEngineTraceServer::GetDebugName( IHandleEntity *pHandleEntity )
 {
-	*ppCollide = StaticPropMgr()->GetStaticProp( pHandleEntity );
-	if ( *ppCollide	)
+	if ( ShouldTestStaticProp( pHandleEntity ) && StaticPropMgr()->IsStaticProp(pHandleEntity) )
+		return "static prop";
+
+	IServerUnknown *pServerUnknown = static_cast<IServerUnknown*>(pHandleEntity);
+	if ( !pServerUnknown || !pServerUnknown->GetNetworkable())
+		return "<null>";
+
+	return pServerUnknown->GetNetworkable()->GetClassName();
+}
+
+#ifndef DEDICATED
+ICollideable *CEngineTraceClient::HandleEntityToCollideable( IHandleEntity *pHandleEntity )
+{
+	ICollideable *pCollideable = NULL;
+	if ( ShouldTestStaticProp( pHandleEntity ) )
 	{
-		*ppDebugName = "static prop";
-		return;
+		pCollideable = StaticPropMgr()->GetStaticProp( pHandleEntity );
+		if ( pCollideable )
+			return pCollideable;
 	}
+	IClientUnknown *pUnk = static_cast<IClientUnknown*>(pHandleEntity);
+	if ( pUnk )
+	{
+		pCollideable = pUnk->GetCollideable();
+	}
+
+	return pCollideable;
+}
+
+const char *CEngineTraceClient::GetDebugName( IHandleEntity *pHandleEntity )
+{
+	if ( ShouldTestStaticProp( pHandleEntity ) && StaticPropMgr()->IsStaticProp(pHandleEntity) )
+		return "static prop";
 
 	IClientUnknown *pUnk = static_cast<IClientUnknown*>(pHandleEntity);
 	if ( !pUnk )
-	{
-		*ppCollide = NULL;
-		*ppDebugName = "<null>";
-		return;
-	}
-	
-	*ppCollide = pUnk->GetCollideable();
-	*ppDebugName = "client entity";
+		return "<null>";
+
 	IClientNetworkable *pNetwork = pUnk->GetClientNetworkable();
-	if (pNetwork)
-	{
-		if (pNetwork->GetClientClass())
-		{
-			*ppDebugName = pNetwork->GetClientClass()->m_pNetworkName;
-		}
-	}
+	if (pNetwork && pNetwork->GetClientClass() )
+		return pNetwork->GetClientClass()->m_pNetworkName;
+	return "client entity";
 }
 #endif
 
 //-----------------------------------------------------------------------------
 // Returns the world collideable for trace setting
 //-----------------------------------------------------------------------------
-#ifndef SWDS
+#ifndef DEDICATED
 ICollideable *CEngineTraceClient::GetWorldCollideable()
 {
 	IClientEntity *pUnk = entitylist->GetClientEntity( 0 );
@@ -1371,7 +1631,7 @@ ICollideable *CEngineTraceServer::GetWorldCollideable()
 //-----------------------------------------------------------------------------
 void EngineTraceRenderRayCasts()
 {
-#if defined _DEBUG && !defined SWDS
+#if defined _DEBUG && !defined DEDICATED
 	if( debugrayenable.GetBool() && s_FrameRays.Count() > debugraylimit.GetInt() && !debugrayreset.GetInt() )
 	{
 		Warning( "m_FrameRays.Count() == %d\n", s_FrameRays.Count() );
@@ -1395,29 +1655,106 @@ void EngineTraceRenderRayCasts()
 #endif
 }
 
+static void ComputeRayBounds( const Ray_t &ray, Vector &mins, Vector &maxs )
+{
+	if ( ray.m_IsRay )
+	{
+		Vector start = ray.m_Start;
+		for ( int i = 0; i < 3; i++ )
+		{
+			if ( ray.m_Delta[i] > 0 )
+			{
+				maxs[i] = start[i] + ray.m_Delta[i];
+				mins[i] = start[i];
+			}
+			else
+			{
+				maxs[i] = start[i];
+				mins[i] = start[i] + ray.m_Delta[i];
+			}
+		}
+	}
+	else
+	{
+		Vector start = ray.m_Start;
+		for ( int i = 0; i < 3; i++ )
+		{
+			if ( ray.m_Delta[i] > 0 )
+			{
+				maxs[i] = start[i] + ray.m_Delta[i] + ray.m_Extents[i];
+				mins[i] = start[i] - ray.m_Extents[i];
+			}
+			else
+			{
+				maxs[i] = start[i] + ray.m_Extents[i];
+				mins[i] = start[i] + ray.m_Delta[i] - ray.m_Extents[i];
+			}
+		}
+	}
+}
+
+static bool IsBoxWithinBounds( const Vector &boxMins, const Vector &boxMaxs, const Vector &boundsMins, const Vector &bounsMaxs )
+{
+	if ( boxMaxs.x <= bounsMaxs.x && boxMins.x >= boundsMins.x &&
+		boxMaxs.y <= bounsMaxs.y && boxMins.y >= boundsMins.y &&
+		boxMaxs.z <= bounsMaxs.z && boxMins.z >= boundsMins.z )
+		return true;
+	return false;
+}
+
+
+bool CTraceListData::CanTraceRay( const Ray_t &ray )
+{
+	Vector rayMins, rayMaxs;
+	ComputeRayBounds( ray, rayMins, rayMaxs );
+	return IsBoxWithinBounds( rayMins, rayMaxs, m_mins, m_maxs );
+}
+
+// implementing members of CTraceListData
+IterationRetval_t CTraceListData::EnumElement( IHandleEntity *pHandleEntity )
+{
+	ICollideable *pCollideable = m_pEngineTrace->HandleEntityToCollideable( pHandleEntity );
+	// Check for error condition.
+	if ( !IsSolid( pCollideable->GetSolid(), pCollideable->GetSolidFlags() ) )
+	{
+		Assert( 0 );
+		if ( pCollideable->GetCollisionModel() )
+		{
+			Msg("%s in solid list (not solid) (%d, %04X) %.*s\n", m_pEngineTrace->GetDebugName(pHandleEntity), pCollideable->GetSolid(), pCollideable->GetSolidFlags(),
+				sizeof( pCollideable->GetCollisionModel()->strName ), pCollideable->GetCollisionModel()->strName.String() );
+		}
+		else
+		{
+			Msg("%s in solid list (not solid) (%d, %04X)\n", m_pEngineTrace->GetDebugName(pHandleEntity), pCollideable->GetSolid(), pCollideable->GetSolidFlags() );
+		}
+	}
+	else
+	{
+		if ( StaticPropMgr()->IsStaticProp( pHandleEntity ) )
+		{
+			int index = m_staticPropList.AddToTail();
+			m_staticPropList[index].pCollideable = pCollideable;
+			m_staticPropList[index].pEntity = pHandleEntity;
+		}
+		else
+		{
+			int index = m_entityList.AddToTail();
+			m_entityList[index].pCollideable = pCollideable;
+			m_entityList[index].pEntity = pHandleEntity;
+		}
+	}
+
+	return ITERATION_CONTINUE;
+}
 
 //-----------------------------------------------------------------------------
 // Purpose:
 //-----------------------------------------------------------------------------
 void CEngineTrace::SetupLeafAndEntityListRay( const Ray_t &ray, ITraceListData *pTraceData )
 {
-	CTraceListData &traceData = *static_cast<CTraceListData *>( pTraceData );
-	if ( !ray.m_IsSwept )
-	{
-		Vector vecMin, vecMax;
-		VectorSubtract( ray.m_Start, ray.m_Extents, vecMin );
-		VectorAdd( ray.m_Start, ray.m_Extents, vecMax );
-		SetupLeafAndEntityListBox( vecMin, vecMax, pTraceData );
-		return;
-	}
-
-	// Get the leaves that intersect the ray.
-	traceData.LeafCountReset();
-	CM_RayLeafnums( ray, traceData.m_aLeafList.Base(), traceData.LeafCountMax(), traceData.m_nLeafCount ); 
-
-	// Find all the entities in the voxels that intersect this ray.
-	traceData.EntityCountReset();
-	SpatialPartition()->EnumerateElementsAlongRay( SpatialPartitionMask(), ray, false, &traceData );
+	Vector mins, maxs;
+	ComputeRayBounds( ray, mins, maxs );
+	SetupLeafAndEntityListBox( mins, maxs, pTraceData );
 }
 
 //-----------------------------------------------------------------------------
@@ -1425,16 +1762,23 @@ void CEngineTrace::SetupLeafAndEntityListRay( const Ray_t &ray, ITraceListData *
 //-----------------------------------------------------------------------------
 void CEngineTrace::SetupLeafAndEntityListBox( const Vector &vecBoxMin, const Vector &vecBoxMax, ITraceListData *pTraceData )
 {
-	CTraceListData &traceData = *static_cast<CTraceListData *>( pTraceData );
+	VPROF("SetupLeafAndEntityListBox");
+	CTraceListData &traceData = *static_cast<CTraceListData *>(pTraceData);
+	traceData.Reset();
+	traceData.m_pEngineTrace = this;
+	// increase bounds slightly to catch exact cases
+	for ( int i = 0; i < 3; i++ )
+	{
+		traceData.m_mins[i] = vecBoxMin[i] - 1;
+		traceData.m_maxs[i] = vecBoxMax[i] + 1;
+	}
 	// Get the leaves that intersect this box.
-	int iTopNode = -1;
-	traceData.LeafCountReset();
-	traceData.m_nLeafCount = CM_BoxLeafnums( vecBoxMin, vecBoxMax, traceData.m_aLeafList.Base(), traceData.LeafCountMax(), &iTopNode );
-	
+	CM_GetTraceDataForBSP( traceData.m_mins, traceData.m_maxs, traceData );
 	// Find all entities in the voxels that intersect this box.
-	traceData.EntityCountReset();
-	SpatialPartition()->EnumerateElementsInBox( SpatialPartitionMask(), vecBoxMin, vecBoxMax, false, &traceData );
+	SpatialPartition()->EnumerateElementsInBox( SpatialPartitionMask(), traceData.m_mins, traceData.m_maxs, false, &traceData );
 }
+
+
 
 //-----------------------------------------------------------------------------
 // Purpose:
@@ -1443,10 +1787,15 @@ void CEngineTrace::SetupLeafAndEntityListBox( const Vector &vecBoxMin, const Vec
 void CEngineTrace::TraceRayAgainstLeafAndEntityList( const Ray_t &ray, ITraceListData *pTraceData,
 										             unsigned int fMask, ITraceFilter *pTraceFilter, trace_t *pTrace )
 {
-	CTraceListData &traceData = *static_cast<CTraceListData *>( pTraceData );
-	// Setup the trace data.
-	CM_ClearTrace ( pTrace );
-
+	VPROF("TraceRayAgainstLeafAndEntityList");
+	CTraceListData &traceData = *static_cast<CTraceListData *>(pTraceData);
+	Vector rayMins, rayMaxs;
+	ComputeRayBounds( ray, rayMins, rayMaxs );
+	if ( !IsBoxWithinBounds( rayMins, rayMaxs, traceData.m_mins, traceData.m_maxs ) )
+	{
+		TraceRay( ray, fMask, pTraceFilter, pTrace );
+		return;
+	}
 	// Make sure we have some kind of trace filter.
 	CTraceFilterHitAll traceFilter;
 	if ( !pTraceFilter )
@@ -1459,14 +1808,7 @@ void CEngineTrace::TraceRayAgainstLeafAndEntityList( const Ray_t &ray, ITraceLis
 	{
 		ICollideable *pCollide = GetWorldCollideable();
 
-		// Make sure the world entity is unrotated
-		// FIXME: BAH! The !pCollide test here is because of
-		// CStaticProp::PrecacheLighting.. it's occurring too early
-		// need to fix that later
-		Assert( !pCollide || pCollide->GetCollisionOrigin() == vec3_origin );
-		Assert( !pCollide || pCollide->GetCollisionAngles() == vec3_angle );
-
-		CM_BoxTraceAgainstLeafList( ray, traceData.m_aLeafList.Base(), traceData.LeafCount(), fMask, true, *pTrace );
+		CM_BoxTraceAgainstLeafList( ray, traceData, fMask, *pTrace );
 		SetTraceEntity( pCollide, pTrace );
 
 		// Blocked by the world or early out because we only are tracing against the world.
@@ -1475,72 +1817,86 @@ void CEngineTrace::TraceRayAgainstLeafAndEntityList( const Ray_t &ray, ITraceLis
 	}
 	else
 	{
+		// Setup the trace data.
+		CM_ClearTrace ( pTrace );
+
 		// Set initial start and endpos.  This is necessary if the world isn't traced against,
 		// because we may not trace against anything below.
 		VectorAdd( ray.m_Start, ray.m_StartOffset, pTrace->startpos );
 		VectorAdd( pTrace->startpos, ray.m_Delta, pTrace->endpos );
 	}
-
 	// Save the world collision fraction.
 	float flWorldFraction = pTrace->fraction;
+	float flWorldFractionLeftSolidScale = flWorldFraction;
 
-	// Create a ray that extends only until we hit the world and adjust the trace accordingly
+	// Create a ray that extends only until we hit the world
+	// and adjust the trace accordingly
 	Ray_t entityRay = ray;
-	VectorScale( entityRay.m_Delta, pTrace->fraction, entityRay.m_Delta );
 
-	// We know this is safe because if pTrace->fraction == 0, we would have exited above.
-	pTrace->fractionleftsolid /= pTrace->fraction;
- 	pTrace->fraction = 1.0;
+	if ( pTrace->fraction == 0 )
+	{
+		entityRay.m_Delta.Init();
+		flWorldFractionLeftSolidScale = pTrace->fractionleftsolid;
+		pTrace->fractionleftsolid = 1.0f;
+		pTrace->fraction = 1.0f;
+	}
+	else
+	{
+		// Explicitly compute end so that this computation happens at the quantization of
+		// the output (endpos).  That way we won't miss any intersections we would get
+		// by feeding these results back in to the tracer
+		// This is not the same as entityRay.m_Delta *= pTrace->fraction which happens 
+		// at a quantization that is more precise as m_Start moves away from the origin
+		Vector end;
+		VectorMA( entityRay.m_Start, pTrace->fraction, entityRay.m_Delta, end );
+		VectorSubtract(end, entityRay.m_Start, entityRay.m_Delta);
+		// We know this is safe because pTrace->fraction != 0
+		pTrace->fractionleftsolid /= pTrace->fraction;
+		pTrace->fraction = 1.0;
+	}
 
 	// Collide with entities.
 	bool bNoStaticProps = pTraceFilter->GetTraceType() == TRACE_ENTITIES_ONLY;
 	bool bFilterStaticProps = pTraceFilter->GetTraceType() == TRACE_EVERYTHING_FILTER_PROPS;
 
 	trace_t trace;
-	ICollideable *pCollideable;
-	const char *pDebugName;
-	for ( int iEntity = 0; iEntity < traceData.m_nEntityCount; ++iEntity )
+	Vector mins, maxs;
+	if ( !bNoStaticProps )
 	{
-		// Generate a collideable.
-		IHandleEntity *pHandleEntity = traceData.m_aEntityList[iEntity];
-		HandleEntityToCollideable( pHandleEntity, &pCollideable, &pDebugName );
-
-		// Check for error condition.
-		if ( !IsSolid( pCollideable->GetSolid(), pCollideable->GetSolidFlags() ) )
+		int propCount = traceData.m_staticPropList.Count();
+		for ( int iProp = 0; iProp < propCount && !pTrace->allsolid; iProp++ )
 		{
-			Assert( 0 );
-			Msg("%s in solid list (not solid)\n", pDebugName );
-			continue;
-		}
-
-		if ( !StaticPropMgr()->IsStaticProp( pHandleEntity ) )
-		{
-			if ( !pTraceFilter->ShouldHitEntity( pHandleEntity, fMask ) )
-				continue;
-		}
-		else
-		{
-			// FIXME: Could remove this check here by
-			// using a different spatial partition mask. Look into it
-			// if we want more speedups here.
-			if ( bNoStaticProps )
-				continue;
-
+			IHandleEntity *pHandleEntity = traceData.m_staticPropList[iProp].pEntity;
+			ICollideable *pCollideable = traceData.m_staticPropList[iProp].pCollideable;
 			if ( bFilterStaticProps )
 			{
 				if ( !pTraceFilter->ShouldHitEntity( pHandleEntity, fMask ) )
 					continue;
 			}
-		}
+			pCollideable->WorldSpaceSurroundingBounds( &mins, &maxs );
+			if ( !IsBoxIntersectingRay( mins, maxs, entityRay, DIST_EPSILON ) )
+				continue;
+			ClipRayToCollideable( entityRay, fMask, pCollideable, &trace );
 
+			// Make sure the ray is always shorter than it currently is
+			ClipTraceToTrace( trace, pTrace );
+		}
+	}
+	int entityCount = traceData.m_entityList.Count();
+	for ( int iEntity = 0; iEntity < entityCount && !pTrace->allsolid; ++iEntity )
+	{
+		IHandleEntity *pHandleEntity = traceData.m_entityList[iEntity].pEntity;
+		ICollideable *pCollideable = traceData.m_entityList[iEntity].pCollideable;
+		if ( !pTraceFilter->ShouldHitEntity( pHandleEntity, fMask ) )
+			continue;
+
+		pCollideable->WorldSpaceSurroundingBounds( &mins, &maxs );
+		if ( !IsBoxIntersectingRay( mins, maxs, entityRay, DIST_EPSILON ) )
+			continue;
 		ClipRayToCollideable( entityRay, fMask, pCollideable, &trace );
 
 		// Make sure the ray is always shorter than it currently is
 		ClipTraceToTrace( trace, pTrace );
-
-		// Stop if we're in allsolid
-		if ( pTrace->allsolid )
-			break;
 	}
 
 	// Fix up the fractions so they are appropriate given the original unclipped-to-world ray.
@@ -1549,14 +1905,21 @@ void CEngineTrace::TraceRayAgainstLeafAndEntityList( const Ray_t &ray, ITraceLis
 
 	if ( !ray.m_IsRay )
 	{
-		// Make sure no fractionleftsolid can be used with box sweeps.
+		// Make sure no fractionleftsolid can be used with box sweeps
 		VectorAdd( ray.m_Start, ray.m_StartOffset, pTrace->startpos );
 		pTrace->fractionleftsolid = 0;
+
+#ifdef _DEBUG
+		pTrace->fractionleftsolid = VEC_T_NAN;
+#endif
 	}
 }
 
 #if BENCHMARK_RAY_TEST
 
+ConVar ray_count_max("ray_count_max","8");
+ConVar ray_batch_extents("ray_batch_extents","96");
+ConVar ray_batch_iterations("ray_batch_iterations","20");
 CON_COMMAND( ray_save, "Save the rays" )
 {
 	int count = s_BenchmarkRays.Count();
@@ -1629,7 +1992,6 @@ CON_COMMAND_EXTERN( ray_bench, RayBench, "Time the rays" )
 				trace_t tr;
 				ICollideable *pCollideable;
 				int nCount = enumerator.Count();
-				const char *pDebugName = NULL;
 				//float flWorldFraction = trace.fraction;
 				if ( 0 )
 				{
@@ -1646,7 +2008,7 @@ CON_COMMAND_EXTERN( ray_bench, RayBench, "Time the rays" )
 						rayVsProp++;
 					else
 						boxVsProp++;
-					s_EngineTraceServer.HandleEntityToCollideable( pHandleEntity, &pCollideable, &pDebugName );
+					pCollideable = s_EngineTraceServer.HandleEntityToCollideable( pHandleEntity );
 					s_EngineTraceServer.ClipRayToCollideable( entityRay, MASK_SOLID, pCollideable, &tr );
 
 					// Make sure the ray is always shorter than it currently is
@@ -1681,12 +2043,17 @@ CON_COMMAND_EXTERN( ray_bench, RayBench, "Time the rays" )
 }
 #endif
 
+const int32 ALIGN16 g_ClearXYZSign[ 4 ] ALIGN16_POST = { 0x7fffffff, 0x7fffffff, 0x7fffffff, 0 };
+
 //-----------------------------------------------------------------------------
 // A version that simply accepts a ray (can work as a traceline or tracehull)
 //-----------------------------------------------------------------------------
 void CEngineTrace::TraceRay( const Ray_t &ray, unsigned int fMask, ITraceFilter *pTraceFilter, trace_t *pTrace )
 {	
-#if defined _DEBUG && !defined SWDS
+	// check ray extents for bugs
+	Assert(ray.m_Extents.x >=0 && ray.m_Extents.y >= 0 && ray.m_Extents.z >= 0);
+
+#if defined _DEBUG && !defined DEDICATED
 	if( debugrayenable.GetBool() )
 	{
 		s_FrameRays.AddToTail( ray );
@@ -1701,7 +2068,6 @@ void CEngineTrace::TraceRay( const Ray_t &ray, unsigned int fMask, ITraceFilter 
 	}
 #endif
 
-	tmZone( TELEMETRY_LEVEL1, TMZF_NONE, "%s:%d", __FUNCTION__, __LINE__ );
 	VPROF_INCREMENT_COUNTER( "TraceRay", 1 );
 	m_traceStatCounters[TRACE_STAT_COUNTER_TRACERAY]++;
 //	VPROF_BUDGET( "CEngineTrace::TraceRay", "Ray/Hull Trace" );
@@ -1724,8 +2090,11 @@ void CEngineTrace::TraceRay( const Ray_t &ray, unsigned int fMask, ITraceFilter 
 		// FIXME: BAH! The !pCollide test here is because of
 		// CStaticProp::PrecacheLighting.. it's occurring too early
 		// need to fix that later
-		Assert(!pCollide || pCollide->GetCollisionOrigin() == vec3_origin );
-		Assert(!pCollide || pCollide->GetCollisionAngles() == vec3_angle );
+
+		// Commenting this check out because Abs queries are not valid at the moment and we can't easily set them valid from Engine.dll,
+		// So having this assert enabled causes another assert to fire just for checking the origin / angles when abs queries are not valid.
+		//Assert(!pCollide || pCollide->GetCollisionOrigin() == vec3_origin );
+		//Assert(!pCollide || pCollide->GetCollisionAngles() == vec3_angle );
 
 		CM_BoxTrace( ray, 0, fMask, true, *pTrace );
 		SetTraceEntity( pCollide, pTrace );
@@ -1789,19 +2158,18 @@ void CEngineTrace::TraceRay( const Ray_t &ray, unsigned int fMask, ITraceFilter 
 
 	trace_t tr;
 	ICollideable *pCollideable;
-	const char *pDebugName;
 	int nCount = enumerator.Count();
 	for ( int i = 0; i < nCount; ++i )
 	{
 		// Generate a collideable
 		IHandleEntity *pHandleEntity = enumerator.m_EntityHandles[i];
-		HandleEntityToCollideable( pHandleEntity, &pCollideable, &pDebugName );
+		pCollideable = HandleEntityToCollideable( pHandleEntity );
 
 		// Check for error condition
 		if ( IsPC() && IsDebug() && !IsSolid( pCollideable->GetSolid(), pCollideable->GetSolidFlags() ) )
 		{
 			Assert( 0 );
-			Msg( "%s in solid list (not solid)\n", pDebugName );
+			Msg( "%s in solid list (not solid)\n", GetDebugName(pHandleEntity) );
 			continue;
 		}
 
@@ -1870,16 +2238,14 @@ void CEngineTrace::SweepCollideable( ICollideable *pCollide,
 		const Vector &vecAbsStart, const Vector &vecAbsEnd, const QAngle &vecAngles,
 		unsigned int fMask, ITraceFilter *pTraceFilter, trace_t *pTrace )
 {
-	const matrix3x4_t *pOldRoot = m_pRootMoveParent;
 	Ray_t ray;
 	Assert( vecAngles == vec3_angle );
+	ray.Init( vecAbsStart, vecAbsEnd, pCollide->OBBMins(), pCollide->OBBMaxs() );
 	if ( pCollide->GetSolidFlags() & FSOLID_ROOT_PARENT_ALIGNED )
 	{
-		m_pRootMoveParent = pCollide->GetRootParentToWorldTransform();
+		ray.m_pWorldAxisTransform = pCollide->GetRootParentToWorldTransform();
 	}
-	ray.Init( vecAbsStart, vecAbsEnd, pCollide->OBBMins(), pCollide->OBBMaxs() );
 	TraceRay( ray, fMask, pTraceFilter, pTrace );
-	m_pRootMoveParent = pOldRoot;
 }
 
 
@@ -1975,6 +2341,42 @@ public:
 
 };
 
+
+
+/// Used only in debugging: get/set/clear/increment the trace debug counter. See comment below for details.
+int CEngineTrace::GetSetDebugTraceCounter( int value, DebugTraceCounterBehavior_t behavior )
+{
+#ifdef THINK_TRACE_COUNTER_COMPILED
+	extern CTHREADLOCALINT g_DebugTracesRemainingBeforeTrap;
+	if ( DEBUG_THINK_TRACE_COUNTER_ALLOWED() )
+	{
+		const int retval = g_DebugTracesRemainingBeforeTrap;
+
+		switch ( behavior ) 
+		{
+		case kTRACE_COUNTER_SET: 
+			{
+				g_DebugTracesRemainingBeforeTrap = value;
+				break;
+			}
+		case kTRACE_COUNTER_INC:
+			{
+				g_DebugTracesRemainingBeforeTrap = value + g_DebugTracesRemainingBeforeTrap;
+				break;
+			}
+		}
+
+		return retval;
+	}
+	else
+	{
+		return 0;
+	}
+#else
+	return 0;
+#endif
+}
+
 #ifdef _DEBUG
 
 	//-----------------------------------------------------------------------------
@@ -2009,7 +2411,7 @@ public:
 			return;
 
 		QAngle test( 0, 45, 0 );
-	#ifndef SWDS
+	#ifndef DEDICATED
 		CDebugOverlay::AddBoxOverlay( pCollide->GetCollisionOrigin(),
 			pCollide->OBBMins(), pCollide->OBBMaxs(),
 			test /*pCollide->GetCollisionAngles()*/, 0, 0, 255, 128, 5.0f );
@@ -2026,7 +2428,7 @@ public:
 		r = bIntersect ? 255 : 0;
 		g = bIntersect ? 0 : 255;
 
-	#ifndef SWDS
+	#ifndef DEDICATED
 		CDebugOverlay::AddSweptBoxOverlay( tr.startpos, tr.endpos,
 			Vector( -10, -20, -10 ), Vector( 30, 30, 20 ), vec3_angle, r, g, b, a, 5.0 );
 	#endif

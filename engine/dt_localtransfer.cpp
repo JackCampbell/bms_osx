@@ -166,7 +166,7 @@ public:
 void BuildPropOffsetToIndexMap( CSendTablePrecalc *pPrecalc, const CStandardSendProxies *pSendProxies )
 {
 	CPropMapStack pmStack( pPrecalc, pSendProxies );
-	pmStack.Init();
+	pmStack.Init( false, false );
 	
 	for ( int i=0; i < pPrecalc->m_Props.Count(); i++ )
 	{
@@ -505,13 +505,13 @@ void LocalTransfer_TransferEntity(
 		// Setup the structure to traverse the source tree.
 		ErrorIfNot( pPrecalc, ("SendTable_Encode: Missing m_pPrecalc for SendTable %s.", pSendTable->m_pNetTableName) );
 		CServerDatatableStack serverStack( pPrecalc, (unsigned char*)pSrcEnt, objectID );
-		serverStack.Init( true );
+		serverStack.Init( true, true );
 
 		// Setup the structure to traverse the dest tree.
 		CRecvDecoder *pDecoder = pRecvTable->m_pDecoder;
 		ErrorIfNot( pDecoder, ("RecvTable_Decode: table '%s' missing a decoder.", pRecvTable->GetName()) );
 		CClientDatatableStack clientStack( pDecoder, (unsigned char*)pDestEnt, objectID );
-		clientStack.Init( true );
+		clientStack.Init( true, true );
 
 		// Cool. We can get away with just transferring a few.
 		for ( int iChanged=0; iChanged < nChangeOffsets; iChanged++ )
@@ -545,13 +545,13 @@ void LocalTransfer_TransferEntity(
 		CSendTablePrecalc *pPrecalc = pSendTable->m_pPrecalc;
 		ErrorIfNot( pPrecalc, ("SendTable_Encode: Missing m_pPrecalc for SendTable %s.", pSendTable->m_pNetTableName) );
 		CServerDatatableStack serverStack( pPrecalc, (unsigned char*)pSrcEnt, objectID );
-		serverStack.Init();
+		serverStack.Init( false, true );
 
 		// Setup the structure to traverse the dest tree.
 		CRecvDecoder *pDecoder = pRecvTable->m_pDecoder;
 		ErrorIfNot( pDecoder, ("RecvTable_Decode: table '%s' missing a decoder.", pRecvTable->GetName()) );
 		CClientDatatableStack clientStack( pDecoder, (unsigned char*)pDestEnt, objectID );
-		clientStack.Init();
+		clientStack.Init( false, true );
 
 		AddToPartialChangeEntsList( (edict_t*)pEdict - sv.edicts, false );
 

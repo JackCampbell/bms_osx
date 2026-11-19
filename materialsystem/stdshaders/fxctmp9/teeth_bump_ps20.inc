@@ -108,3 +108,25 @@ public:
 	}
 };
 #define shaderDynamicTest_teeth_bump_ps20 psh_forgot_to_set_dynamic_PIXELFOGTYPE + psh_forgot_to_set_dynamic_NUM_LIGHTS + psh_forgot_to_set_dynamic_AMBIENT_LIGHT + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_teeth_bump_ps20[3] = 
+{
+	{ "PIXELFOGTYPE", 0, 1 },
+	{ "NUM_LIGHTS", 0, 2 },
+	{ "AMBIENT_LIGHT", 0, 1 },
+};
+static const ShaderComboSemantics_t teeth_bump_ps20_combos =
+{
+	"teeth_bump_ps20", s_DynamicComboArray_teeth_bump_ps20, 3, NULL, 0 
+};
+
+class ConstructMe_teeth_bump_ps20
+{
+public:
+	ConstructMe_teeth_bump_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &teeth_bump_ps20_combos );
+	}
+};
+
+static ConstructMe_teeth_bump_ps20 s_ConstructMe_teeth_bump_ps20;

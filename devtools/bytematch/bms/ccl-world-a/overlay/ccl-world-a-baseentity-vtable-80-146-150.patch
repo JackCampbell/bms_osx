@@ -1,0 +1,70 @@
+diff --git a/game/client/c_baseentity.cpp b/game/client/c_baseentity.cpp
+index fb88037d..ad4bb5fb 100644
+--- a/game/client/c_baseentity.cpp
++++ b/game/client/c_baseentity.cpp
+@@ -2910,6 +2910,7 @@ CStudioHdr *C_BaseEntity::OnNewModel()
+ 	m_bValidatedOwner = false;
+ #endif
+ 
++	InvalidatePhysicsRecursive( 0x30 );
+ 	return NULL;
+ }
+ 
+@@ -6515,16 +6516,6 @@ bool C_BaseEntity::UnknownVirtual42( void )
+ 	return true;
+ }
+ 
+-int C_BaseEntity::UnknownVirtual146( void )
+-{
+-	InvalidatePhysicsRecursive( 0x30 );
+-	return 0;
+-}
+-
+-void C_BaseEntity::UnknownVirtual150( void )
+-{
+-}
+-
+ void C_BaseEntity::UnknownVirtual176( void )
+ {
+ }
+diff --git a/game/client/c_baseentity.h b/game/client/c_baseentity.h
+index 357766d1..5b0b1d2a 100644
+--- a/game/client/c_baseentity.h
++++ b/game/client/c_baseentity.h
+@@ -347,7 +347,7 @@ public:
+ 	// pvs info. NOTE: Do not override these!!
+ 	virtual void					SetDormant( bool bDormant );
+ 	virtual bool					IsDormant( void );
+-	virtual void					UnknownVirtual80( void ) {}
++	virtual void					UnknownVirtual80( bool bArg ) {}
+ 
+ 	// Tells the entity that it's about to be destroyed due to the client receiving
+ 	// an uncompressed update that's caused it to destroy all entities & recreate them.
+@@ -703,12 +703,12 @@ public:
+ 
+ 	// Set appropriate flags and store off data when these fields are about to change
+ 	virtual	void					OnLatchInterpolatedVariables( int flags );
+-	virtual int						UnknownVirtual146( void );
++	// Initialize things given a new model.
++	virtual CStudioHdr				*OnNewModel();
+ 	// For predictable entities, stores last networked value
+ 	void							OnStoreLastNetworkedValue();
+ 
+-	// Initialize things given a new model.
+-	virtual CStudioHdr				*OnNewModel();
++	virtual void					UnknownVirtual146( void ) {}
+ 	virtual void					OnNewParticleEffect( const char *pszParticleName, CNewParticleEffect *pNewParticleEffect );
+ 
+ 	bool							IsSimulatedEveryTick() const;
+@@ -718,9 +718,8 @@ public:
+ 
+ 	void							Interp_Reset( VarMapping_t *map );
+ 	virtual void					ResetLatched();
+-	virtual void					UnknownVirtual150( void );
+-	
+-	float							GetInterpolationAmount( int flags );
++	virtual float					GetInterpolationAmount( int flags );
++
+ 	float							GetLastChangeTime( int flags );
+ 
+ 	// Interpolate the position for rendering

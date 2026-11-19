@@ -1,0 +1,27 @@
+Request from bms-small-r2 to bms-headers: OverrideType_t with CS:GO's OVERRIDE_SELECTIVE and a
+fifth G-buffer value.
+
+Retail studiorender_srv.so (CStudioRender::GetDepthWriteMaterial, 0x81770, takes the override type
+as an int) picks m_pSSAODepthWrite for type 4, m_pGBFastPropWrite for type 5 and m_pDepthWrite
+otherwise, and R_StudioSetupSkinAndLighting sends every type above 2 there. CS:GO's enum
+(Kisak-Strike 9cec48a public/istudiorender.h) has OVERRIDE_SELECTIVE at 3 and
+OVERRIDE_SSAO_DEPTH_WRITE at 4, which fits; value 5 is Crowbar's (the name
+OVERRIDE_GBUFFER_WRITE is a guess after the m_pGBFast*PropWrite materials).
+Effect: lets studiorender's depth-write helpers compile with retail's values; studiorender_srv
+906 -> 910/935 together with the bms-small-r2 studiorender commit. Engine and client callers of
+ForcedMaterialOverride should be checked for the new SSAO value.
+
+diff --git a/public/istudiorender.h b/public/istudiorender.h
+index 2e7bf9d0..af7ac85c 100644
+--- a/public/istudiorender.h
++++ b/public/istudiorender.h
+@@ -148,7 +148,9 @@ enum OverrideType_t
+ 	OVERRIDE_NORMAL = 0,
+ 	OVERRIDE_BUILD_SHADOWS,
+ 	OVERRIDE_DEPTH_WRITE,
++	OVERRIDE_SELECTIVE,
+ 	OVERRIDE_SSAO_DEPTH_WRITE,
++	OVERRIDE_GBUFFER_WRITE,
+ };
+ 
+ 

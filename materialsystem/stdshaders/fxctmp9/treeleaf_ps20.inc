@@ -31,3 +31,18 @@ public:
 	}
 };
 #define shaderDynamicTest_treeleaf_ps20 0
+static const ShaderComboSemantics_t TreeLeaf_ps20_combos =
+{
+	"TreeLeaf_ps20", NULL, 0, NULL, 0 
+};
+
+class ConstructMe_TreeLeaf_ps20
+{
+public:
+	ConstructMe_TreeLeaf_ps20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &TreeLeaf_ps20_combos );
+	}
+};
+
+static ConstructMe_TreeLeaf_ps20 s_ConstructMe_TreeLeaf_ps20;

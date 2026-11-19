@@ -58,3 +58,23 @@ public:
 	}
 };
 #define shaderDynamicTest_debugdrawdepth_ps20b 0
+
+static const ShaderComboInformation_t s_StaticComboArray_DebugDrawDepth_ps20b[1] = 
+{
+	{ "CONVERT_TO_SRGB", 0, 1 },
+};
+static const ShaderComboSemantics_t DebugDrawDepth_ps20b_combos =
+{
+	"DebugDrawDepth_ps20b", NULL, 0, s_StaticComboArray_DebugDrawDepth_ps20b, 1 
+};
+
+class ConstructMe_DebugDrawDepth_ps20b
+{
+public:
+	ConstructMe_DebugDrawDepth_ps20b()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &DebugDrawDepth_ps20b_combos );
+	}
+};
+
+static ConstructMe_DebugDrawDepth_ps20b s_ConstructMe_DebugDrawDepth_ps20b;

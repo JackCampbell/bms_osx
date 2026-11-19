@@ -110,3 +110,29 @@ public:
 	}
 };
 #define shaderDynamicTest_core_vs20 vsh_forgot_to_set_dynamic_COMPRESSED_VERTS + vsh_forgot_to_set_dynamic_SKINNING + 0
+
+static const ShaderComboInformation_t s_DynamicComboArray_core_vs20[2] = 
+{
+	{ "COMPRESSED_VERTS", 0, 1 },
+	{ "SKINNING", 0, 1 },
+};
+
+static const ShaderComboInformation_t s_StaticComboArray_core_vs20[1] = 
+{
+	{ "MODEL", 0, 1 },
+};
+static const ShaderComboSemantics_t core_vs20_combos =
+{
+	"core_vs20", s_DynamicComboArray_core_vs20, 2, s_StaticComboArray_core_vs20, 1 
+};
+
+class ConstructMe_core_vs20
+{
+public:
+	ConstructMe_core_vs20()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &core_vs20_combos );
+	}
+};
+
+static ConstructMe_core_vs20 s_ConstructMe_core_vs20;
