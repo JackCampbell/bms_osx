@@ -1,5 +1,5 @@
 diff --git a/game/server/bms/bms_player.h b/game/server/bms/bms_player.h
-index acbb7665..24be1b9c 100644
+index acbb7665..68c88646 100644
 --- a/game/server/bms/bms_player.h
 +++ b/game/server/bms/bms_player.h
 @@ -19,6 +19,7 @@
@@ -19,3 +19,11 @@ index acbb7665..24be1b9c 100644
  
  	virtual bool			UsesSpawnpointWeapons() const;
  	virtual void			SetUsesSpawnpointWeapons( bool bUses );
+@@ -222,6 +225,7 @@ public:
+ 	bool					ApplyBattery( float flPower, bool bSilent );
+ 	void					DestroyRagdoll( void );
+ 	void					ClearRecoil( bool bClearPunch );
++	void					IncrementRecoil( const QAngle &angPunch, const QAngle &angSnap, const Vector &vecOffset );
+ 
+ 	void					InputForceDropPhysObjects( inputdata_t &data );
+ 	void					InputPerformForcedWeaponDeploy( inputdata_t &inputdata );

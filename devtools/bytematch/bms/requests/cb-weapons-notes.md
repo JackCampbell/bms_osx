@@ -135,3 +135,18 @@ takes `CBitVec<4096>` (`MAX_EDICT_BITS` 12, already requested from bms-headers).
 - `CBlackMesaPlayer::GetActiveBlackMesaWeapon() const` is defined (byte-exact on the server) in
   `game/shared/bms/bms_player_shared.cpp`; the client needs the same declaration in `c_bms_player.h`
   (server side: `requests/cb-weapons-player.patch`).
+
+## bms-server-r2: `cb-weapons-soundent.patch` (game/server/soundent.h)
+
+Black Mesa's sound-channel enum has one more entry than SDK MP and CS:GO, at index 2. Retail
+`CEntityFlame::FlameThink` passes 1 for `SOUNDENT_CHANNEL_REPEATING` and 3 for
+`SOUNDENT_CHANNEL_REPEATED_DANGER`; `CAI_BaseNPC::OnTakeDamage_Alive` passes 6 for
+`SOUNDENT_CHANNEL_INJURY` (SDK 5); `CBlackMesaBaseWeapon::PrimaryAttackNPC` passes 5 for
+`SOUNDENT_CHANNEL_WEAPON` and is byte-exact with the patch. The name of the new channel is a
+placeholder (`SOUNDENT_CHANNEL_BM_UNKNOWN2`). Every `InsertSound` call with a channel from
+`REPEATED_DANGER` on changes, so other server lanes should see gains too.
+
+## bms-cb-world: `cb-weapons-player.patch` adds `CBlackMesaPlayer::IncrementRecoil`
+
+`IncrementRecoil( const QAngle &angPunch, const QAngle &angSnap, const Vector &vecOffset )`
+(retail 0x2d80c0, bms_player_shared.cpp), called by `CBlackMesaBaseWeapon::AddViewKick`.
