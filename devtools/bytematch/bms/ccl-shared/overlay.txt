@@ -1,3 +1,5 @@
 # request patches applied locally for measurement (devtools/bytematch/bms/requests/); ov.sh off before staging
 ccl-shared-shareddefs-damageid-gettokeni.patch
 ccl-shared-killstreak-soundname-shared.patch
+ccl-shared-baseplayer-bmsgamemovement-friend.patch
+ccl-shared-baseplayer-bmsgamemovement-friend.patch
