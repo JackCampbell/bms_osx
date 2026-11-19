@@ -15,7 +15,7 @@ from lane import fm
 HERE = os.path.dirname(os.path.abspath(__file__))
 TREE = os.path.abspath(os.path.join(HERE, '../../../..'))
 OBJDUMP = '/opt/homebrew/opt/llvm/bin/llvm-objdump'
-CSV = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.csv'
+MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3'
 
 
 def ours(obj, rx):
@@ -76,11 +76,16 @@ def lane_names():
     return out
 
 
+def map_names():
+    # round-3 map: ADDR NAME SIZE CONFIDENCE METHOD EVIDENCE, tab separated, mangled names
+    rows = [l.split('\t', 2)[:2] for l in open(MAP) if l.startswith('0x')]
+    dem = subprocess.run(['c++filt'], input='\n'.join(n for a, n in rows), capture_output=True,
+                         text=True).stdout.splitlines()
+    return {int(a, 16): d for (a, _), d in zip(rows, dem)}
+
+
 def retail(addr):
-    names = {}
-    for row in csv.reader(open(CSV)):
-        if row and row[0].startswith('0x') and row[3]:
-            names[int(row[0], 16)] = row[3]
+    names = map_names()
     names.update(lane_names())
     names.update(plt_names())
     names = {k: re.sub(r'\(.*', '', v) for k, v in names.items()}

@@ -1393,9 +1393,9 @@ void C_BlackMesaPlayer::PerformClientSideObstacleAvoidance( CUserCmd *pCmd )
 
 	for ( int i = 0; i < c; i++ )
 	{
-		C_AI_BaseNPC *obj = dynamic_cast< C_AI_BaseNPC *>(avoid.GetObject( i ));
+		C_AI_BaseNPC *obj = static_cast< C_AI_BaseNPC *>( avoid.GetObject( i ) );
 
-		if( !obj )
+		if ( !obj || !obj->IsNPC() )
 			continue;
 
 		Vector vecToObject = obj->GetAbsOrigin() - GetAbsOrigin();
