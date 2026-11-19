@@ -608,18 +608,18 @@ void S_SoundInfo_f(void)
     Msg( "  Rate:         %d\n", g_AudioDevice->DeviceDmaSpeed() );
 	Msg( "total_channels: %d\n", total_channels);
 
-	if ( IsX360() )
-	{
-		// dump a glimpse of the mixing state
-		CChannelList list;
-		g_ActiveChannels.GetActiveChannels( list );
+	CChannelList list;
+	g_ActiveChannels.GetActiveChannels( list );
 
-		Msg( "\nActive Channels: (%d)\n", list.Count() );
-		for ( int i = 0; i < list.Count(); i++ )
-		{
-			channel_t *pChannel = list.GetChannel(i);
-			Msg( "%s (Mixer: 0x%p)\n", pChannel->sfx->GetFileName(), pChannel->pMixer );
-		}
+	Msg( "\nactive_channels: (%d)\n", list.Count() );
+	for ( int i = 0; i < list.Count(); i++ )
+	{
+		int nChannel = list.GetChannelIndex( i );
+		channel_t *pChannel = &channels[nChannel];
+		if ( !pChannel->sfx )
+			continue;
+
+		Msg( " %s %d %s\n", nChannel < MAX_DYNAMIC_CHANNELS ? "dynamic" : "static", nChannel, pChannel->sfx->GetFileName() );
 	}
 }
 
