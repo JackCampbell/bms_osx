@@ -464,7 +464,7 @@ inline void CPsychokinesisObjectController::BeginLaunch()
 
 	Vector vecVelocity( 0, 0, 0 );
 	AngularImpulse angVelocity( 135.0f, 11.25f, 1.40625f );
-	pPhysicsObject->SetVelocity( &vecVelocity, &angVelocity );
+	pPhysicsObject->SetVelocityInstantaneous( &vecVelocity, &angVelocity );
 
 	Vector vecMassCenter;
 	pPhysicsObject->LocalToWorld( &vecMassCenter, pPhysicsObject->GetMassCenterLocalSpace() );
@@ -575,7 +575,7 @@ void CPsychokinesisObjectController::OnBeginState( const State &state )
 				IPhysicsObject *pSummonedPhysicsObject = pSummoned->VPhysicsGetObject();
 				if ( pSummonedPhysicsObject )
 				{
-					pSummonedPhysicsObject->SetVelocity( &vecVelocity, &angVelocity );
+					pSummonedPhysicsObject->SetVelocityInstantaneous( &vecVelocity, &angVelocity );
 				}
 			}
 
@@ -780,10 +780,17 @@ void CPsychokinesisObjectController::Tick( float flFrameTime )
 			else
 			{
 				IPhysicsObject *pPhysicsObject = pObject->VPhysicsGetObject();
-				Vector vecContactPoint;
-				if ( !pPhysicsObject || pPhysicsObject->GetContactPoint( &vecContactPoint, NULL ) )
+				if ( !pPhysicsObject )
 				{
 					GotoState( STATE_FINISHED );
+				}
+				else
+				{
+					Vector vecContactPoint;
+					if ( pPhysicsObject->GetContactPoint( &vecContactPoint, NULL ) )
+					{
+						GotoState( STATE_FINISHED );
+					}
 				}
 			}
 		}
