@@ -398,7 +398,7 @@ private:
 int	CEngineTrace::GetPointContents_WorldOnly( const Vector &vecAbsPosition, int contentsMask )
 {
 	int nContents = CM_PointContents( vecAbsPosition, 0, contentsMask );
-
+	if ( nContents & MASK_CURRENT ) nContents = CONTENTS_WATER;
 	return nContents;
 }
 
@@ -414,14 +414,14 @@ int	CEngineTrace::GetPointContents( const Vector &vecAbsPosition, int contentsMa
 	m_traceStatCounters[TRACE_STAT_COUNTER_POINTCONTENTS]++;
 	// First check the collision model
 	int nContents = CM_PointContents( vecAbsPosition, 0, contentsMask ) & contentsMask;
-	
+	if ( nContents & MASK_CURRENT ) nContents = CONTENTS_WATER;
 	if ( nContents != CONTENTS_SOLID )
 	{
 		CPointContentsEnum contentsEnum(this, vecAbsPosition, contentsMask);
 		SpatialPartition()->EnumerateElementsAtPoint( SpatialPartitionMask(),
 			vecAbsPosition, false, &contentsEnum );
 
-		int nEntityContents = contentsEnum.m_Contents;
+		int nEntityContents = contentsEnum.m_Contents;	if ( nEntityContents & MASK_CURRENT ) nContents = CONTENTS_WATER;
 		if ( nEntityContents != CONTENTS_EMPTY )
 		{
 			if (ppEntity)

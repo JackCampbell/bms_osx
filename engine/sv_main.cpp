@@ -2137,7 +2137,7 @@ void SV_InitGameServerSteam()
 	if ( sv.IsMultiplayer() )
 	{
 		Steam3Server().Activate( CSteam3Server::eServerTypeNormal );
-		sv.SetQueryPortFromSteamServer();
+		sv.SetQueryPortFromSteamServer(); sv.UpdateTags();
 		if ( serverGameDLL && g_iServerGameDLLVersion >= 6 )
 		{
 			serverGameDLL->GameServerSteamAPIActivated();

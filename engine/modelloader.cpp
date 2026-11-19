@@ -950,7 +950,7 @@ void EnableHDR( bool bEnable )
 		((MaterialSystem_Config_t *)g_pMaterialSystemConfig)->SetFlag( MATSYS_VIDCFG_FLAGS_ENABLE_HDR, bEnable );
 		return;
 	}
-
+	materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
 	ShutdownWellKnownRenderTargets();
 	InitWellKnownRenderTargets();
 
