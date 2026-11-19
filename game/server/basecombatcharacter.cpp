@@ -47,7 +47,7 @@
 #include "weapon_physcannon.h"
 #include "hl2_gamerules.h"
 #endif
-
+#include "nav_pathfind.h"
 #ifdef PORTAL
 	#include "portal_util_shared.h"
 	#include "prop_portal_shared.h"
@@ -62,9 +62,9 @@ extern int	g_interactionBarnacleVictimReleased;
 #endif //HL2_DLL
 
 extern ConVar weapon_showproficiency;
-
+ConVar nav_in_combat_range( "nav_in_combat_range", "1024", FCVAR_CHEAT );
 ConVar ai_show_hull_attacks( "ai_show_hull_attacks", "0" );
-ConVar ai_force_serverside_ragdoll( "ai_force_serverside_ragdoll", "0" );
+ConVar ai_force_serverside_ragdolls( "ai_force_serverside_ragdolls", "0" );
 
 ConVar nb_last_area_update_tolerance( "nb_last_area_update_tolerance", "4.0", FCVAR_CHEAT, "Distance a character needs to travel in order to invalidate cached area" ); // 4.0 tested as sweet spot (for wanderers, at least). More resulted in little benefit, less quickly diminished benefit [7/31/2008 tom]
 
@@ -723,7 +723,7 @@ CBaseCombatCharacter::CBaseCombatCharacter( void )
 	// Default so that spawned entities have this set
 	m_impactEnergyScale = 1.0f;
 
-	m_bForceServerRagdoll = ai_force_serverside_ragdoll.GetBool();
+	m_bForceServerRagdoll = ai_force_serverside_ragdolls.GetBool();
 
 #ifdef GLOWS_ENABLE
 	m_bGlowEnabled.Set( false );
@@ -772,6 +772,11 @@ void CBaseCombatCharacter::Precache()
 	PrecacheScriptSound( "BaseCombatCharacter.CorpseGib" );
 	PrecacheScriptSound( "BaseCombatCharacter.StopWeaponSounds" );
 	PrecacheScriptSound( "BaseCombatCharacter.AmmoPickup" );
+	PrecacheScriptSound( "Flesh.Break" );
+	PrecacheParticleSystem( "corpse_bleedout_red" );
+	PrecacheParticleSystem( "corpse_bleedout_green" );
+	PrecacheParticleSystem( "corpse_bleedout_yellow" );
+#line 775
 
 	for ( int i = m_Relationship.Count() - 1; i >= 0 ; i--) 
 	{
@@ -1300,39 +1305,63 @@ CBaseEntity *CBaseCombatCharacter::CheckTraceHullAttack( const Vector &vStart, c
 
 bool  CBaseCombatCharacter::Event_Gibbed( const CTakeDamageInfo &info )
 {
-	bool fade = false;
-
-	if ( HasHumanGibs() )
-	{
-		ConVarRef violence_hgibs( "violence_hgibs" );
-		if ( violence_hgibs.IsValid() && violence_hgibs.GetInt() == 0 )
-		{
-			fade = true;
-		}
-	}
-	else if ( HasAlienGibs() )
-	{
-		ConVarRef violence_agibs( "violence_agibs" );
-		if ( violence_agibs.IsValid() && violence_agibs.GetInt() == 0 )
-		{
-			fade = true;
-		}
-	}
+	if ( IsPlayer() )
+		return false;
+#line 1321
 
 	m_takedamage	= DAMAGE_NO;
 	AddSolidFlags( FSOLID_NOT_SOLID );
 	m_lifeState		= LIFE_DEAD;
 
-	if ( fade )
+	EmitSound( "BaseCombatCharacter.BmsCorpseGib" );
+
+	if ( !m_bForceServerGibs )
 	{
-		CorpseFade();
-		return false;
+		m_nDeathFlags |= 1;
+
+		Vector forceVector = CalcDamageForceVector( info );
+		if ( !BecomeRagdoll( info, forceVector ) )
+		{
+			CorpseFade();
+			return false;
+		}
+		return true;
+	}
+
+	IPhysicsObject *pPhysics = VPhysicsGetObject();
+	Vector velocity;
+	AngularImpulse angVelocity;
+	Vector origin;
+	QAngle angles;
+	if ( pPhysics )
+	{
+		pPhysics->GetVelocity( &velocity, &angVelocity );
+		pPhysics->GetPosition( &origin, &angles );
+		pPhysics->RecheckCollisionFilter();
+#line 1330
 	}
 	else
 	{
-		AddEffects( EF_NODRAW ); // make the model invisible.
-		return CorpseGib( info );
+		velocity = GetAbsVelocity();
+		QAngleToAngularImpulse( GetLocalAngularVelocity(), angVelocity );
+		origin = GetAbsOrigin();
+		angles = GetAbsAngles();
 	}
+
+	breakablepropparams_t params( GetAbsOrigin(), GetAbsAngles(), velocity, angVelocity );
+	params.impactEnergyScale = m_impactEnergyScale;
+	params.defCollisionGroup = GetCollisionGroup();
+	if ( params.defCollisionGroup == COLLISION_GROUP_NONE )
+	{
+		params.defCollisionGroup = COLLISION_GROUP_INTERACTIVE;
+	}
+	params.defBurstScale = 100;
+	params.nGibType = BM_GIB_NPC;
+	PropBreakableCreateAll( GetModelIndex(), pPhysics, params, this, -1, false, true, true );
+
+	RemoveDeferred();
+	return true;
+#line 1336
 }
 
 
@@ -1626,7 +1655,7 @@ void CBaseCombatCharacter::Event_Killed( const CTakeDamageInfo &info )
 				pDroppedWeapon->Dissolve( NULL, gpGlobals->curtime, false, nDissolveType );
 			}
 		}
-#ifdef HL2_DLL
+#if 0
 		else if ( PlayerHasMegaPhysCannon() )
 		{
 			if ( pDroppedWeapon )
@@ -3598,4 +3627,74 @@ bool CBaseCombatCharacter::ShouldGib( const CTakeDamageInfo &info )
 		bShouldGib = BlackMesaGibManager()->ShouldGib( criteria );
 	}
 	return bShouldGib;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Call this when this character fires a weapon to allow other systems to react
+//-----------------------------------------------------------------------------
+void CBaseCombatCharacter::OnMyWeaponFired( CBaseCombatWeapon *weapon )
+{
+	m_weaponFiredTimer.Start();
+
+	if ( !g_pGameRules->IsMultiplayer() )
+		return;
+
+	// mark region as 'in combat'
+	if ( m_inCombatThrottleTimer.IsElapsed() )
+	{
+		// important to keep this at one second, so rate cvars make sense (units/sec)
+		m_inCombatThrottleTimer.Start( 1.0f );
+
+		// only search up/down StepHeight as a cheap substitute for line of sight
+		CUtlVector< CNavArea * > nearbyAreaVector;
+		CollectSurroundingAreas( &nearbyAreaVector, GetLastKnownArea(), nav_in_combat_range.GetFloat(), StepHeight, StepHeight );
+
+		for( int i=0; i<nearbyAreaVector.Count(); ++i )
+		{
+			nearbyAreaVector[i]->OnCombat();
+		}
+	}
+
+	TheNextBots().OnWeaponFired( this, weapon );
+}
+
+//-----------------------------------------------------------------------------
+/**
+ * Invoked (by UpdateLastKnownArea) when we enter a new nav area (or it is reset to NULL)
+ */
+void CBaseCombatCharacter::OnNavAreaChanged( CNavArea *enteredArea, CNavArea *leftArea )
+{
+	VPROF_BUDGET( "CBaseCombatCharacter::OnNavAreaChanged", "NextBot" );
+
+	if ( !IsAlive() )
+	{
+		return;
+	}
+
+	if ( leftArea )
+	{
+		// remove us from old visible set
+		NavAreaCollector wasVisible;
+		leftArea->ForAllPotentiallyVisibleAreas( wasVisible );
+
+		for( int i=0; i<wasVisible.m_area.Count(); ++i )
+		{
+			CNavArea *area = wasVisible.m_area[i];
+			area->RemovePotentiallyVisibleActor( this );
+		}
+	}
+
+
+	if ( enteredArea )
+	{
+		// add us to new visible set
+		NavAreaCollector isVisible;
+		enteredArea->ForAllPotentiallyVisibleAreas( isVisible );
+
+		for( int i=0; i<isVisible.m_area.Count(); ++i )
+		{
+			CNavArea *area = isVisible.m_area[i];
+			area->AddPotentiallyVisibleActor( this );
+		}
+	}
 }

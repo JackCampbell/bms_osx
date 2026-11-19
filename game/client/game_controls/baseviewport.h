@@ -12,6 +12,7 @@
 #include <game/client/iviewport.h>
 
 #include <utlqueue.h> // a vector based queue template to manage our VGUI menu queue
+#include "utldict.h"
 #include <vgui_controls/Frame.h>
 #include "vguitextwindow.h"
 #include "vgui/ISurface.h"
@@ -127,13 +128,17 @@ protected:
 	virtual void OnScreenSizeChanged(int iOldWide, int iOldTall);
 	void PostMessageToPanel( IViewPortPanel* pPanel, KeyValues *pKeyValues );
 
+public:
+	CUtlVector<IViewPortPanel*> &GetPanels() { return m_UnorderedPanels; }
+
 protected:
 	IGameUIFuncs*		m_GameuiFuncs; // for key binding details
 	IGameEventManager2*	m_GameEventManager;
 #ifndef _XBOX
 	CBackGroundPanel	*m_pBackGround;
 #endif
-	CUtlVector<IViewPortPanel*> m_Panels;
+	CUtlDict<IViewPortPanel*,int>	m_Panels;
+	CUtlVector< IViewPortPanel* >	m_UnorderedPanels;
 	
 	bool				m_bHasParent; // Used to track if child windows have parents or not.
 	bool				m_bInitialized;

@@ -2,7 +2,11 @@
 """Relocation-masked function matching of gcc objects against a stripped retail ELF.
 
 usage: fnmatch_client.py [--retail-map client.lnx.map] [--min-conf 0.9] [--json out.json]
-                         [--quiet] [--no-search] <retail.so> <obj.o|dir> [...]
+                         [--quiet] [--no-search] [--masked-only] <retail.so> <obj.o|dir> [...]
+
+Since the 06:55 strict metric this runs linux/fnmatch_named.py (masked bytes plus target and literal
+checks; same arguments, same JSON rows minus found_at/found_owner). --masked-only runs the old
+masked-bytes-only matcher below, for diagnostics; its helpers stay importable.
 
 Local copy of devtools/bytematch/bms/linux/fnmatch_named.py for client.so, which has no
 _srv twin. Names come from the symbol-port maps (symbols/out/<build>/client.lnx.map, tab
@@ -293,5 +297,18 @@ def main():
         print(f"  objects with every named function exact: {full}/{len(per)}")
 
 
+def strict_main():
+    """The metric: linux/fnmatch_named.py with its default checks (masked bytes, call/jump/GOT targets and
+    literals, --linked auto). This copy's main() only compares masked bytes; keep it for diagnostics
+    (--masked-only)."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'linux'))
+    import fnmatch_named
+    fnmatch_named.main()
+
+
 if __name__ == '__main__':
-    main()
+    if '--masked-only' in sys.argv:
+        sys.argv.remove('--masked-only')
+        main()
+    else:
+        strict_main()

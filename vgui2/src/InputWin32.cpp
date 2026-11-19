@@ -723,7 +723,7 @@ VPanel *CInputSystem::CalculateNewKeyFocus()
 				IsChildOfModalSubTree( (VPANEL)top ) &&
 				(!pRoot || top->HasParent( pRoot )) )
 			{
-				bool bIsVisible = top->IsVisible();
+				bool bIsVisible = true;
 				VPanel *p = top->GetParent();
 				// drill down the hierarchy checking that everything is visible
 				while(p && bIsVisible)

@@ -1,0 +1,40 @@
+--- a/blackmesaui/IProxyUIEngineClient.h	2026-11-18 21:20:59
++++ b/blackmesaui/IProxyUIEngineClient.h	2026-11-18 21:20:59
+@@ -195,7 +195,7 @@
+ 	virtual void ShowCharacterPreview( const char *pModel, int nSkin, float flYaw, int x, int y, int w, int h ) = 0;
+ 	virtual void HideCharacterPreview() = 0;
+ 	virtual void SendMessage( const char *pMessage ) = 0;
+-	virtual ProxyUIUInt64 GetWorkshopItemIdForFile( const char *pFileName ) = 0;
++	virtual ProxyUIUInt64 GetWorkshopItemIdForFile( const char *pFileName, const char *pPathID ) = 0;
+ 	virtual void ListWorkshopItems( int *pCount, ProxyUIWorkshopItem *pItems ) = 0;
+ 	virtual void ListModEntries( int *pCount, ProxyUIModEntry *pEntries ) = 0;
+ };
+--- a/blackmesaui/BlackMesaUIEngineClient.cpp
++++ b/blackmesaui/BlackMesaUIEngineClient.cpp
+@@ -675,7 +675,7 @@ QVariantList BlackMesaUIEngineClient::listWorkshopItems()
+ 		if ( isDirectory( campaignFile, "GAME" ) )
+ 			continue;
+ 
+-		quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( campaignFile.toLatin1().constData() );
++		quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( campaignFile.toLatin1().constData(), "GAME" );
+ 		if ( workshopItemId )
+ 			campaignItems.insert( workshopItemId );
+ 	}
+@@ -720,7 +720,7 @@ QVariantList BlackMesaUIEngineClient::listWorkshopMaps()
+ 		if ( mapNames.contains( mapName.toLower() ) )
+ 			continue;
+ 
+-		quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( mapFile.toLatin1().constData() );
++		quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( mapFile.toLatin1().constData(), "GAME" );
+ 		if ( !workshopItemId )
+ 			continue;
+ 
+@@ -781,7 +781,7 @@ QJsonArray BlackMesaUIEngineClient::listCampaignEntries()
+ 
+ 				if ( isImageMissing && !isOfficial )
+ 				{
+-					quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( campaignFile.toLatin1().constData() );
++					quint64 workshopItemId = m_pEngineClient->GetWorkshopItemIdForFile( campaignFile.toLatin1().constData(), "GAME" );
+ 					if ( workshopItemId )
+ 						workshopImageSource = workshopPreviewSource( workshopItemId );
+ 				}

@@ -31,6 +31,8 @@
 
 // Increment this to force rebuilding of all networks
 #define	 AINET_VERSION_NUMBER	37
+#define	 AINET_HULL_VERSION		0x24000
+#line 34
 
 //-----------------------------------------------------------------------------
 
@@ -261,6 +263,8 @@ void CAI_NetworkManager::SaveNetworkGraph( void )
 	// ---------------------------
 	buf.PutInt(AINET_VERSION_NUMBER);
 	buf.PutInt(gpGlobals->mapversion);
+	buf.PutInt(AINET_HULL_VERSION);
+#line 264
 
 	// -------------------------------
 	// Dump all the nodes to the file
@@ -574,7 +578,7 @@ void CAI_NetworkManager::LoadNetworkGraph( void )
 		// hack for shipped ep1 and hl2 maps
 		// they were rebuilt a week after they were actually shipped so allow the slightly
 		// older node graphs to load for these maps
-		if ( !V_stricmp( szLoweredGameDir, "hl2" ) || !V_stricmp( szLoweredGameDir, "episodic" ) )
+		if ( !V_stricmp( szLoweredGameDir, "hl2" ) )
 		{
 			bOK = true;
 		}
@@ -584,6 +588,14 @@ void CAI_NetworkManager::LoadNetworkGraph( void )
 			DevMsg( "AI node graph %s is out of date (map version changed)\n", szNrpFilename );
 			return;
 		}
+	}
+
+	int hullversion = buf.GetInt();
+	if ( hullversion != AINET_HULL_VERSION && !g_ai_norebuildgraph.GetBool() )
+	{
+		DevMsg( "AI node graph %s is out of date (hull version changed)\n", szNrpFilename );
+		return;
+#line 587
 	}
 
 	DevMsg( "Done version checks\n" );
@@ -983,7 +995,7 @@ bool CAI_NetworkManager::IsAIFileCurrent ( const char *szMapName )
 		Q_strncpy( szLoweredGameDir, pGameDir, sizeof( szLoweredGameDir ) );
 		Q_strlower( szLoweredGameDir );
 		
-		if ( !V_stricmp( szLoweredGameDir, "hl2" ) || !V_stricmp( szLoweredGameDir, "episodic" ) || !V_stricmp( szLoweredGameDir, "ep2" ) || !V_stricmp( szLoweredGameDir, "portal" ) || !V_stricmp( szLoweredGameDir, "lostcoast" )  || !V_stricmp( szLoweredGameDir, "hl1" ) )
+		if ( !V_stricmp( szLoweredGameDir, "bms" ) )
 		{
 			// we shipped good node graphs for our games
 			return true;

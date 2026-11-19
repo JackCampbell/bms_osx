@@ -17,8 +17,8 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-#ifndef CLIENT_DLL
 extern bool BlackMesaGlobalShouldCollide( int collisionGroup0, int collisionGroup1 );
+#ifndef CLIENT_DLL
 extern void BlackMesa_Relationship_Init( void );
 extern ConVar sv_turbophysics;
 #endif
@@ -229,4 +229,17 @@ void CBM_SP_GameRules::Activate( void )
 {
 	sv_turbophysics.SetValue( !V_strncmp( STRING( gpGlobals->mapname ), "bm_c0a0", 7 ) );
 }
+#endif
+
+#ifdef CLIENT_DLL
+void RecvProxy_BMSPGameRules( const RecvProp *pProp, void **pOut, void *pData, int objectID )
+{
+	CBM_SP_GameRules *pRules = BlackMesaSPGameRules();
+	Assert( pRules );
+	*pOut = pRules;
+}
+
+BEGIN_RECV_TABLE( CBM_SP_GameRulesProxy, DT_BM_SP_GameRulesProxy )
+	RecvPropDataTable( "blackmesa_sp_gamerules_data", 0, 0, &REFERENCE_RECV_TABLE( DT_BM_SP_GameRules ), RecvProxy_BMSPGameRules ),
+END_RECV_TABLE()
 #endif

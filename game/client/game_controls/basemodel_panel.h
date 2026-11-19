@@ -218,6 +218,8 @@ protected:
 	bool			m_bAllowFullManipulation;
 	bool			m_bApplyManipulators;
 	bool			m_bForcedCameraPosition;
+	int				m_iOverrideSequence;
+	float			m_flOverrideSequenceDuration;
 
 	// VGUI script accessible variables.
 	CPanelAnimationVar( bool, m_bStartFramed, "start_framed", "0" );

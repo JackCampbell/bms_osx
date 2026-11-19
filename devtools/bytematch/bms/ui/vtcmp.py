@@ -74,7 +74,7 @@ def main():
     ap.add_argument('--obj-cls', help='class name in the object if it differs (namespaces)')
     a = ap.parse_args()
     rc = json.load(open(os.path.join(LAYOUTS, a.module + '.json')))['classes'][a.cls]
-    raddrs = [int(x, 16) for x in rc['tables'][a.table]['addrs']]
+    raddrs = [int(x, 16) if x.startswith('0x') else 0 for x in rc['tables'][a.table]['addrs']]
     found = {}
     for p in a.res:
         for r in json.load(open(p)):

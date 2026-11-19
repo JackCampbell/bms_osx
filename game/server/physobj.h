@@ -76,6 +76,9 @@ public:
 	void InputDisableMotion( inputdata_t &inputdata );
 	void InputForceDrop( inputdata_t &inputdata );
 	void InputDisableFloating( inputdata_t &inputdata );
+	void InputEnablePhyscannonPickup( inputdata_t &inputdata );
+	void InputDisablePhyscannonPickup( inputdata_t &inputdata );
+#line 79
 
 	DECLARE_DATADESC();
 	

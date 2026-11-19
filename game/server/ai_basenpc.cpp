@@ -396,29 +396,7 @@ void CAI_BaseNPC::ClearAllSchedules(void)
 }
 
 // ==============================================================================
-
-//-----------------------------------------------------------------------------
-// Purpose:
-// Input  :
-// Output :
-//-----------------------------------------------------------------------------
-bool CAI_BaseNPC::Event_Gibbed( const CTakeDamageInfo &info )
-{
-	bool gibbed = CorpseGib( info );
-
-	if ( gibbed )
-	{
-		// don't remove players!
-		UTIL_Remove( this );
-		SetThink( NULL ); //We're going away, so don't think anymore.
-	}
-	else
-	{
-		CorpseFade();
-	}
-
-	return gibbed;
-}
+#line 422
 
 //=========================================================
 // GetFlinchActivity - determines the best type of flinch
@@ -4746,9 +4724,9 @@ void CAI_BaseNPC::GatherConditions( void )
 //-----------------------------------------------------------------------------
 void CAI_BaseNPC::PrescheduleThink( void )
 {
-#ifdef HL2_EPISODIC
+
 	CheckForScriptedNPCInteractions();
-#endif
+
 
 	// If we use weapons, and our desired weapon state is not the current, fix it
 	if( (CapabilitiesGet() & bits_CAP_USE_WEAPONS) && (m_iDesiredWeaponState == DESIREDWEAPONSTATE_HOLSTERED || m_iDesiredWeaponState == DESIREDWEAPONSTATE_UNHOLSTERED || m_iDesiredWeaponState == DESIREDWEAPONSTATE_HOLSTERED_DESTROYED ) )

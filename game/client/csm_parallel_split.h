@@ -65,15 +65,18 @@ struct SunLightState_t
 
 	ShadowFrustaDebugInfo_t m_DebugInfo[ MAX_SUN_LIGHT_SHADOW_CASCADE_SIZE ];
 
+	// Black Mesa: per-cascade flags for IViewRender::UpdateCSMShadowDepthTexture (meaning not recovered)
+	bool m_CascadeRenderFlags[ MAX_SUN_LIGHT_SHADOW_CASCADE_SIZE ][5];
+
 	float m_flActualMaxShadowDist;
 	float m_flZLerpStartDist;
 	float m_flZLerpEndDist;
 
-	// Black Mesa additions (static cascade); copied member by member by CFullCSMState's operator=.
-	float m_flUnknown[5];
-	bool m_bUnknown0;
-	int m_nUnknown[6];
-	bool m_bUnknown1;
+	// Black Mesa additions; copied member by member by CFullCSMState's operator=.
+	bool m_bStaticCascade;
+	Vector m_vecStaticBoundsMin;	// static cascade volume: env_cascade_light's manual bounds, or around the local player
+	Vector m_vecStaticBoundsMax;
+	bool m_bStaticBoundsValid;
 };
 
 struct SunLightViewState_t
@@ -102,7 +105,7 @@ public:
 	void Init( uint nMaxShadowBufferSize, uint nMaxCascadeSize, bool bStatic );
 	void Clear();
 	
-	bool Update( const SunLightViewState_t &viewState );
+	bool Update( const SunLightViewState_t &viewState, int nOnlyCascade = -1 );
 
 	bool IsValid() const { return m_bValid; }
 	inline void Reset() { m_bValid = false; }
@@ -115,7 +118,7 @@ public:
                     		
 private:
 	
-	void CalculateShadowFrustaParallelSplits( const CFrustum &sceneFrustum, uint &nOutCascadeSize, CFrustum *pOutFrustums, CVolumeCuller *pOutVolumeCullers, float &flOutActualMaxShadowDist, int nMaxCascadeSize, Vector vLightDir, float flMaxShadowDistance, float flMaxVisibleDistance, int nCSMQualityLevel, ShadowFrustaDebugInfo_t* pDebugInfo );
+	void CalculateShadowFrustaParallelSplits( const CFrustum &sceneFrustum, uint &nOutCascadeSize, CFrustum *pOutFrustums, CVolumeCuller *pOutVolumeCullers, float &flOutActualMaxShadowDist, int nMaxCascadeSize, Vector vLightDir, float flMaxShadowDistance, float flMaxVisibleDistance, int nCSMQualityLevel, ShadowFrustaDebugInfo_t* pDebugInfo, int nOnlyCascade );
 	uint ComputeCullingVolumePlanes( VPlane *pOutPlanes, Vector vDirToLight, const CFrustum &sceneFrustum, float flMaxDistBetweenAnyCasterAndReceiver );
 
 	void ComputeCascadeProjToTexMatrices( SunLightState_t &lightState );

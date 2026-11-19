@@ -30,7 +30,10 @@ public:
 	void ClientThink( void );
 
 protected:
+	bool		m_bUnknown68c;
+	bool		m_bOrientationFollowsViewer;
 	int			m_iEffectIndex;
+	int			m_nStopType;
 	bool		m_bActive;
 	bool		m_bOldActive;
 	float		m_flStartTime;	// Time at which the effect started
@@ -56,11 +59,13 @@ BEGIN_RECV_TABLE_NOBASE( C_ParticleSystem, DT_ParticleSystem )
 
 	RecvPropInt( RECVINFO( m_iEffectIndex ) ),
 	RecvPropBool( RECVINFO( m_bActive ) ),
+	RecvPropInt( RECVINFO( m_nStopType ) ),
 	RecvPropFloat( RECVINFO( m_flStartTime ) ),
 
 	RecvPropArray3( RECVINFO_ARRAY(m_hControlPointEnts), RecvPropEHandle( RECVINFO( m_hControlPointEnts[0] ) ) ),
 	RecvPropArray3( RECVINFO_ARRAY(m_iControlPointParents), RecvPropInt( RECVINFO(m_iControlPointParents[0]))), 
 	RecvPropBool( RECVINFO( m_bWeatherEffect ) ),
+	RecvPropBool( RECVINFO( m_bOrientationFollowsViewer ) ),
 END_RECV_TABLE();
 
 //-----------------------------------------------------------------------------

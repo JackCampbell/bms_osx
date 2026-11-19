@@ -93,7 +93,7 @@ IMPLEMENT_CLIENTCLASS_DT( C_Nihilanth_Shield_Front, DT_PropNihilanthShield_Front
 	RecvPropFloat( RECVINFO( m_fPrepToFireRadius ) ),
 	RecvPropArray3( RECVINFO_ARRAY( m_arrImpactPoints ), RecvPropVector( RECVINFO( m_arrImpactPoints[ 0 ] ) ) ),
 	RecvPropArray3( RECVINFO_ARRAY( m_arrImpactFactor ), RecvPropFloat( RECVINFO( m_arrImpactFactor[ 0 ] ) ) ),
-	RecvPropArray3( RECVINFO_ARRAY( m_arrImpactDmgType ), RecvPropInt( RECVINFO( m_arrImpactDmgType[ 0 ] ) ) ),
+	RecvPropArray3( RECVINFO_ARRAY( m_arrImpactDmgType ), RecvPropInt( RECVINFO( m_arrImpactFactor[ 0 ] ) ) ),
 	RecvPropInt( RECVINFO( m_nImpactCount ) ),
 END_RECV_TABLE()
 
@@ -227,16 +227,86 @@ void C_NihiBallz::ReceiveMessage( int classID, bf_read &msg )
 
 int C_PropNihilanthShield::DrawModel( int flags )
 {
-	// TODO: retail fills a 0x2b4-byte shield parameter block (impact points, HP fade,
-	// sk_nihi_shield_impact_solid_angle_threshold) for a Black Mesa IMatRenderContext
-	// method (vtable +0x1e4) before drawing; that interface is not in our headers.
+	static ConVarRef sk_nihi_shield_impact_solid_angle_threshold( "sk_nihi_shield_impact_solid_angle_threshold" );
+	float flCosThreshold = cosf( DEG2RAD( sk_nihi_shield_impact_solid_angle_threshold.GetFloat() ) );
+
+	CMatRenderContextPtr pRenderContext( materials );
+
+	GPU_NIHI_SHIELD_DATA_t state;
+	memset( &state, 0, sizeof( state ) );
+
+	float flHP = m_fHPFactorShield;
+	float flHigh = clamp( ( flHP - 0.5f ) * 2.0f, 0.0f, 1.0f );
+	float r, g, b;
+	if ( flHP < 0.5f )
+	{
+		r = 1.0f;
+		g = clamp( flHP * 2.0f, 0.0f, 1.0f );
+		b = 0.0f;
+	}
+	else
+	{
+		r = 1.0f - flHigh;
+		g = 1.0f - flHigh;
+		b = flHigh;
+	}
+	state.m_vecData0.Init( r, g, b, 1.0f );
+
+	Vector &vecOrigin = state.m_vecParams;
+	vecOrigin = GetAbsOrigin();
+
+	int nCount = m_nImpactCount;
+	for ( int i = 0; i < nCount; i++ )
+	{
+		Vector vecPoint = m_arrImpactPoints[i];
+		state.m_vecData2[i].Init( vecPoint.y, -vecPoint.x, vecPoint.z, m_arrImpactFactor[i] );
+	}
+	state.m_vecData1.w = nCount;
+	state.m_vecData1.x = flCosThreshold;
+
+	pRenderContext->SetNihiShieldState( state );
 	return BaseClass::DrawModel( flags );
 }
 
 int C_Nihilanth_Shield_Front::DrawModel( int flags )
 {
-	// TODO: as C_PropNihilanthShield::DrawModel, plus sk_nihi_vs_impact_max_rad and the
-	// shock/fire colours.
+	static ConVarRef sk_nihi_vs_impact_max_rad( "sk_nihi_vs_impact_max_rad" );
+
+	CMatRenderContextPtr pRenderContext( materials );
+
+	GPU_NIHI_SHIELD_DATA_t state;
+	memset( &state, 0, sizeof( state ) );
+
+	state.bSkipImpactPoints = m_bPrepToFire;
+	state.m_vecData0.Init( m_tShieldColor.r / 255.0f, m_tShieldColor.g / 255.0f, m_tShieldColor.b / 255.0f, m_tShieldColor.a / 255.0f );
+	state.m_vecData1.z = sk_nihi_vs_impact_max_rad.GetFloat();
+	state.m_vecData1.w = m_fPrepToFireRadius;
+
+	Vector &vecFireColor = state.m_vecParams;
+	vecFireColor.y = m_tShieldColorFire.g * 2.0f / 255.0f;
+	vecFireColor.z = m_tShieldColorFire.b * 2.0f / 255.0f;
+	vecFireColor.x = m_tShieldColorFire.r * 2.0f / 255.0f;
+
+	int nCount = MIN( m_nImpactCount, 20 );
+	state.m_flParamsW = m_tShieldColorFire.a / 255.0f;
+
+	color32 colFire;
+	UTIL_StringToColor32( &colFire, sk_nihi_vs_col_fire.GetString() );
+	Vector4D vecFire( colFire.r / 255.0f, colFire.g / 255.0f, colFire.b / 255.0f, 1.0f );
+
+	color32 colShock;
+	UTIL_StringToColor32( &colShock, sk_nihi_vs_col_shock.GetString() );
+	Vector4D vecShock( colShock.r / 255.0f, colShock.g / 255.0f, colShock.b / 255.0f, 1.0f );
+
+	for ( int i = 0; i < nCount; i++ )
+	{
+		Vector vecPoint = m_arrImpactPoints[i];
+		float flFactor = m_arrImpactFactor[i];
+		state.m_vecData2[i].Init( vecPoint.y, -vecPoint.x, vecPoint.z, sk_nihi_vs_impact_max_rad.GetFloat() * flFactor );
+		state.m_vecData3[i] = ( m_arrImpactDmgType[i] == 0 ) ? vecFire : vecShock;
+	}
+
+	pRenderContext->SetNihiShieldState( state );
 	return BaseClass::DrawModel( flags );
 }
 
@@ -250,8 +320,14 @@ C_PropNihilanthShield::C_PropNihilanthShield()
 
 C_Nihilanth_Shield_Front::C_Nihilanth_Shield_Front()
 {
-	m_tShieldColor.r = m_tShieldColor.g = m_tShieldColor.b = m_tShieldColor.a = 255;
-	m_tShieldColorFire.r = m_tShieldColorFire.g = m_tShieldColorFire.b = m_tShieldColorFire.a = 255;
+	m_tShieldColor.r = 255;
+	m_tShieldColor.g = 255;
+	m_tShieldColor.b = 255;
+	m_tShieldColor.a = 255;
+	m_tShieldColorFire.r = 255;
+	m_tShieldColorFire.g = 255;
+	m_tShieldColorFire.b = 255;
+	m_tShieldColorFire.a = 255;
 	m_bPrepToFire = false;
 	m_fPrepToFireRadius = 0.0f;
 	memset( m_arrImpactPoints, 0, sizeof( m_arrImpactPoints ) );

@@ -75,32 +75,32 @@ public:
 
 	virtual void FireGameEvent( IGameEvent *event )
 	{
-		if ( !m_pFuncTrain )
+		if ( !m_pFuncTrain.Get() )
 			return;
 
 		if ( strcmp( event->GetName(), "tram_accelerate" ) )
 			return;
 
-		if ( event->GetInt( "entindex", -1 ) != entindex() )
+		if ( entindex() != event->GetInt( "entindex", -1 ) )
 			return;
 
 		float flSpeed;
 		switch ( event->GetInt( "level", 1 ) )
 		{
 		case 2:
-			flSpeed = m_pFuncTrain->GetMaxSpeed() * 0.33;
+			flSpeed = m_pFuncTrain.Get()->GetMaxSpeed() * 0.33;
 			break;
 		case 3:
-			flSpeed = m_pFuncTrain->GetMaxSpeed() * 0.66;
+			flSpeed = m_pFuncTrain.Get()->GetMaxSpeed() * 0.66;
 			break;
 		case 4:
-			flSpeed = m_pFuncTrain->GetMaxSpeed();
+			flSpeed = m_pFuncTrain.Get()->GetMaxSpeed();
 			break;
 		case 5:
-			if ( m_pFuncTrain->HasSpawnFlags( SF_TRACKTRAIN_FORWARDONLY ) )
+			if ( m_pFuncTrain.Get()->HasSpawnFlags( SF_TRACKTRAIN_FORWARDONLY ) )
 				flSpeed = 0.0f;
 			else
-				flSpeed = -m_pFuncTrain->GetMaxSpeed() * 0.33;
+				flSpeed = -m_pFuncTrain.Get()->GetMaxSpeed() * 0.33;
 			break;
 		default:
 			flSpeed = 0.0f;
@@ -108,16 +108,16 @@ public:
 		}
 
 		variant_t value;
-		value.SetFloat( flSpeed / m_pFuncTrain->GetMaxSpeed() );
+		value.SetFloat( flSpeed / m_pFuncTrain.Get()->GetMaxSpeed() );
 
 		CBMS_FuncTrackTrain *pTrain = NULL;
 		if ( pTrain->GetTrainVelocityType() == TrainVelocity_LinearBlend )
 		{
-			m_pFuncTrain->AcceptInput( "SetSpeedDirAccel", this, this, value, 0 );
+			m_pFuncTrain.Get()->AcceptInput( "SetSpeedDirAccel", this, this, value, 0 );
 		}
 		else
 		{
-			m_pFuncTrain->AcceptInput( "SetSpeedDir", this, this, value, 0 );
+			m_pFuncTrain.Get()->AcceptInput( "SetSpeedDir", this, this, value, 0 );
 		}
 	}
 
@@ -151,14 +151,14 @@ public:
 		m_hTrainProp = dynamic_cast< CBaseAnimating * >( gEntList.FindEntityByName( NULL, STRING( m_strPropName ), this ) );
 		m_pFuncTrain = dynamic_cast< CBMS_FuncTrackTrain * >( gEntList.FindEntityByName( NULL, STRING( m_strFuncTrain ), this ) );
 
-		if ( !m_hTrainProp || !m_pFuncTrain )
+		if ( !m_hTrainProp || !m_pFuncTrain.Get() )
 			return;
 
 		int nLLAttachmentIndex = m_hTrainProp->LookupAttachment( "vgui_ll" );
 		int nURAttachmentIndex = m_hTrainProp->LookupAttachment( "vgui_ur" );
 		if ( nURAttachmentIndex <= 0 || nLLAttachmentIndex <= 0 )
 		{
-			AssertMsg1( false, "Tram prop %s has no vgui_ll/vgui_ur attachments!\n", STRING( m_hTrainProp->GetModelName() ) );
+			Warning( "WARNING:: Could not create tram screen as %s does not have proper attachments\n", STRING( m_hTrainProp->GetModelName() ) );
 			return;
 		}
 
@@ -186,9 +186,9 @@ public:
 		SetOwnerEntity( m_hTrainProp );
 		SetAttachmentIndex( nLLAttachmentIndex );
 
-		OnControlChangeState( !m_pFuncTrain->HasSpawnFlags( SF_TRACKTRAIN_NOCONTROL ) );
+		OnControlChangeState( !m_pFuncTrain.Get()->HasSpawnFlags( SF_TRACKTRAIN_NOCONTROL ) );
 
-		m_pFuncTrain->m_hTramScreenListener = this;
+		m_pFuncTrain.Get()->m_hTramScreenListener = this;
 		m_hTrainProp->SetCollisionGroup( COLLISION_GROUP_PASSABLE_DOOR );
 	}
 
@@ -196,7 +196,7 @@ private:
 	string_t							m_strFuncTrain;
 	string_t							m_strPropName;
 	CHandle< CBaseAnimating >			m_hTrainProp;
-	CNetworkHandle( CBMS_FuncTrackTrain, m_pFuncTrain );
+	CNetworkVar( CHandle< CBMS_FuncTrackTrain >, m_pFuncTrain );
 };
 
 BEGIN_DATADESC( CTramScreen )

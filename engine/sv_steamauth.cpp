@@ -60,28 +60,28 @@ ConVar sv_master_share_game_socket( "sv_master_share_game_socket", "1", 0,
 
 static char s_szTempMsgBuf[16000];
 
-static void MsgAndLog( const char *fmt, ... )
-{
-	va_list ap;
-	va_start(ap, fmt);
-	V_vsprintf_safe( s_szTempMsgBuf, fmt, ap );
-
-	// Does Log always print to the console?
-	//if ( !engine->IsDedicatedServer() )
-	//	Msg("%s", s_szTempMsgBuf );
-	Log("%s", s_szTempMsgBuf );
-}
-
 static void WarningAndLog( const char *fmt, ... )
 {
 	va_list ap;
 	va_start(ap, fmt);
 	V_vsprintf_safe( s_szTempMsgBuf, fmt, ap );
 
-	// Does Log always print to the console?
-	Warning("%s", s_szTempMsgBuf );
-	Log("%s", s_szTempMsgBuf );
+	if ( !sv.IsDedicated() )
+		Warning( "[STEAM] %s", s_szTempMsgBuf );
+	Log( "[STEAM] %s", s_szTempMsgBuf );
 }
+
+static void MsgAndLog( const char *fmt, ... )
+{
+	va_list ap;
+	va_start(ap, fmt);
+	V_vsprintf_safe( s_szTempMsgBuf, fmt, ap );
+
+	if ( !sv.IsDedicated() )
+		Msg( "[STEAM] %s", s_szTempMsgBuf );
+	Log( "[STEAM] %s", s_szTempMsgBuf );
+}
+#line 85
 
 
 //-----------------------------------------------------------------------------
@@ -169,12 +169,7 @@ void CSteam3Server::Activate( EServerType serverType )
 	}
 
 	m_unIP = INADDR_ANY;
-	m_usPort = 26900;
-
-	if ( CommandLine()->FindParm( "-steamport" ) )
-	{
-		m_usPort = CommandLine()->ParmValue( "-steamport", 26900 );
-	}
+	m_usPort = CommandLine()->ParmValue( "-steamport", 26900 );
 
 	ConVarRef ipname( "ip" );
 	if ( ipname.IsValid() )
@@ -186,12 +181,6 @@ void CSteam3Server::Activate( EServerType serverType )
 			m_unIP = ipaddr.GetIPHostByteOrder();
 		}
 	}
-
-	m_eServerMode = GetCurrentServerMode();
-	m_eServerType = serverType;
-
-	char gamedir[MAX_OSPATH];
-	Q_FileBase( com_gamedir, gamedir, sizeof( gamedir ) );
 
 	// Figure out the game port. If we're doing a SrcTV relay, then ignore the NS_SERVER port and don't tell Steam that we have a game server.
 	uint16 usGamePort = 0;
@@ -216,7 +205,12 @@ void CSteam3Server::Activate( EServerType serverType )
 		usMasterServerUpdaterPort = m_usPort;
 		m_QueryPort = m_usPort;
 	}
-#ifndef _X360
+
+	m_eServerMode = GetCurrentServerMode();
+	m_eServerType = serverType;
+
+	char gamedir[MAX_OSPATH];
+	Q_FileBase( com_gamedir, gamedir, sizeof( gamedir ) );
 
 	switch ( m_eServerMode )
 	{
@@ -236,30 +230,29 @@ void CSteam3Server::Activate( EServerType serverType )
 	}
 
 	SteamAPI_SetTryCatchCallbacks( false ); // We don't use exceptions, so tell steam not to use try/catch in callback handlers
-	if ( CommandLine()->FindParm("-hushsteam") || !SteamGameServer_Init(
+	bool bInitOK = SteamGameServer_Init(
 			m_unIP,
 			0,
 			usGamePort,
 			usMasterServerUpdaterPort,
 			m_eServerMode,
-			GetSteamInfIDVersionInfo().szVersionString ) )
+			GetSteamInfIDVersionInfo().szVersionString );
+	bool bContextOK = Init(); // Steam API context init
+	if ( !bInitOK || !bContextOK )
 	{
-steam_no_good:
-#if !defined( NO_STEAM )
-		WarningAndLog( "*********************************************************\n" );
-		WarningAndLog( "*\tUnable to load Steam support library.*\n" );
-		WarningAndLog( "*\tThis server will operate in LAN mode only.*\n" );
-		WarningAndLog( "*********************************************************\n" );
-#endif
+		WarningAndLog( "***********************************************************\n" );
+		WarningAndLog( "*              Unable to initialize Steam!                *\n" );
+		WarningAndLog( "***********************************************************\n" );
+		WarningAndLog( "* -----> This server will operate in LAN mode only <----- *\n" );
+		WarningAndLog( "***********************************************************\n" );
+		if ( !bInitOK )
+			WarningAndLog( "Steam Game Server API initialization failed.\n" );
+		if ( !bContextOK )
+			WarningAndLog( "Steam Game Server context initialization failed.\n" );
+		WarningAndLog( "\n" );
 		m_eServerMode = eServerModeNoAuthentication;
-		sv_lan.SetValue( true );
+		sv_lan.SetValue( false );
 		return;
-	}
-	Init(); // Steam API context init
-	if ( SteamGameServer() == NULL )
-	{
-		Assert( false );
-		goto steam_no_good;
 	}
 
 	// Note that SteamGameServer_InitSafe() calls SteamAPI_SetBreakpadAppID() for you, which is what we don't want if we wish
@@ -286,16 +279,13 @@ steam_no_good:
 	else
 	{
 		m_bWantsPersistentAccountLogon = true;
-		MsgAndLog( "Logging into Steam game server account\n" );
+		MsgAndLog( "Logging into Steam game server account.\n" );
 
 		// TODO: Change this to use just the token when the SDK is updated
 		SteamGameServer()->LogOn( m_sAccountToken );
 	}
-
-#endif
-
-	SendUpdatedServerDetails();
 }
+#line 299
 
 //-----------------------------------------------------------------------------
 // Purpose: set up the dedicated server's workshop content folder
@@ -375,9 +365,11 @@ void CSteam3Server::Shutdown()
 	m_bLogOnResult = false;
 	m_SteamIDGS = k_steamIDNotInitYetGS;
 	m_eServerMode = eServerModeInvalid;
-
+	m_bWorkshopInitialized = false;
+	m_vecSubscribedFileIDs.RemoveAll();
 	Clear(); // Steam API context shutdown
 }
+#line 381
 
 
 //-----------------------------------------------------------------------------
@@ -535,41 +527,61 @@ void CSteam3Server::OnLogonFailure( SteamServerConnectFailure_t *pLogonFailure )
 	if ( !BIsActive() )
 		return;
 
-	//bool bRetrying = false;
 	if ( !m_bLogOnResult )
 	{
-		if ( pLogonFailure->m_eResult == k_EResultServiceUnavailable )
+		char const *szFatalError = NULL;
+		switch ( pLogonFailure->m_eResult )
 		{
+		case k_EResultAccountNotFound:	// account not found
+			szFatalError = "*  Invalid Steam account token was specified.      *\n";
+			break;
+		case k_EResultGSLTDenied:		// a game server login token owned by this token's owner has been banned
+			szFatalError = "*  Steam account token specified was revoked.      *\n";
+			break;
+		case k_EResultGSOwnerDenied:	// game server owner is denied for other reason (account lock, community ban, vac ban, missing phone)
+			szFatalError = "*  Steam account token owner no longer eligible.   *\n";
+			break;
+		case k_EResultGSLTExpired:		// this game server login token was disused for a long time and was marked expired
+			szFatalError = "*  Steam account token has expired from inactivity.*\n";
+			break;
+		case k_EResultServiceUnavailable:
 			if ( !BLanOnly() )
 			{
 				MsgAndLog( "Connection to Steam servers successful (SU).\n" );
 			}
-		}
-		else
-		{
-			// we tried to be in secure mode but failed
-			// force into insecure mode
-			// eventually change this to set sv_lan as well
+			break;
+		default:
 			if ( !BLanOnly() )
 			{
-				WarningAndLog( "Could not establish connection to Steam servers.  (Result = %d)\n", pLogonFailure->m_eResult );
+				WarningAndLog( "Could not establish connection to Steam servers.\n" );
+			}
+			break;
+		}
 
-				// If this was a permanent failure, switch to anonymous
-				// TODO: Requires SDK update
-				/*if ( m_bWantsPersistentAccountLogon && ( pLogonFailure->m_eResult == k_EResultInvalidParam || pLogonFailure->m_eResult == k_EResultAccountNotFound ) )
-				{
-					WarningAndLog( "Invalid game server account token. Retrying Steam connection with anonymous logon\n" );
-
-					m_bWantsPersistentAccountLogon = false;
-					bRetrying = true;
-					SteamGameServer()->LogOnAnonymous();
-				}*/
+		if ( szFatalError )
+		{
+			if ( NET_IsDedicated() || sv.IsDedicated() )
+			{
+				WarningAndLog( "****************************************************\n" );
+				WarningAndLog( "*                FATAL ERROR                       *\n" );
+				WarningAndLog( "%s", szFatalError );
+				WarningAndLog( "*  Double-check your sv_setsteamaccount setting.   *\n" );
+				WarningAndLog( "*                                                  *\n" );
+				WarningAndLog( "*  To create a game server account go to           *\n" );
+				WarningAndLog( "*  http://steamcommunity.com/dev/managegameservers *\n" );
+				WarningAndLog( "*                                                  *\n" );
+				WarningAndLog( "****************************************************\n" );
+				Cbuf_AddText( "quit;" );
+				return;
+			}
+			if ( !BLanOnly() )
+			{
+				MsgAndLog( "Connection to Steam servers successful (%d).\n", pLogonFailure->m_eResult );
 			}
 		}
 	}
 
 	m_bLogOnResult = true;
-	//m_bLogOnResult = !bRetrying;
 }
 
 
@@ -582,6 +594,29 @@ void CSteam3Server::OnLoggedOff( SteamServersDisconnected_t *pLoggedOff )
 	if ( !BLanOnly() )
 	{
 		WarningAndLog( "Connection to Steam servers lost.  (Result = %d)\n", pLoggedOff->m_eResult );
+	}
+
+	if ( GetGSSteamID().BPersistentGameServerAccount() )
+	{
+		switch ( pLoggedOff->m_eResult )
+		{
+		case k_EResultLoggedInElsewhere:
+		case k_EResultLogonSessionReplaced:
+			WarningAndLog( "****************************************************\n" );
+			WarningAndLog( "*                                                  *\n" );
+			WarningAndLog( "*  Steam account token was reused elsewhere.       *\n" );
+			WarningAndLog( "*  Make sure you are using a separate account      *\n" );
+			WarningAndLog( "*  token for each game server that you operate.    *\n" );
+			WarningAndLog( "*                                                  *\n" );
+			WarningAndLog( "*  To create additional game server accounts go to *\n" );
+			WarningAndLog( "*  http://steamcommunity.com/dev/managegameservers *\n" );
+			WarningAndLog( "*                                                  *\n" );
+			WarningAndLog( "*  This game server instance will now shut down!   *\n" );
+			WarningAndLog( "*                                                  *\n" );
+			WarningAndLog( "****************************************************\n" );
+			Cbuf_AddText( "quit;\n" );
+			return;
+		}
 	}
 }
 
@@ -1083,7 +1118,7 @@ bool CSteam3Server::IsMasterServerUpdaterSharingGameSocket()
 //-----------------------------------------------------------------------------
 // Purpose: Select Steam gameserver account to login to
 //-----------------------------------------------------------------------------
-void sv_setsteamaccount_f( const CCommand &args )
+static void sv_setsteamaccount_f( const CCommand &args )
 {
 	if ( Steam3Server().SteamGameServer() && Steam3Server().SteamGameServer()->BLoggedOn() )
 	{

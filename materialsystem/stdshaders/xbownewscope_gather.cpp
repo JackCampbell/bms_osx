@@ -71,7 +71,7 @@ BEGIN_VS_SHADER_FLAGS( xbownewscope_gather, "Help for xbownewscope_gather", SHAD
 			BindTexture( SHADER_SAMPLER2, pShaderAPI->GetGodRayBlur(), 0 );
 
 			GPU_GBufferState_t state = pShaderAPI->GetGBufferState();
-			pShaderAPI->SetPixelShaderConstant( 10, state.m_vecData2[0].Base(), 1 );
+			pShaderAPI->SetPixelShaderConstant( 10, state.m_vecLightShadowRect[0].Base(), 1 );
 		}
 		Draw();
 	}

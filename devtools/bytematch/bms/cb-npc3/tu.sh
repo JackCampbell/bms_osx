@@ -4,7 +4,7 @@
 # usage: tu.sh [-v] <name> [<name> ...]     name: npc_leech or npc_leech.cpp
 #   -v   list every function (status, ours/retail size) instead of only the summary
 # Objects: game/server/obj_npc3/<name>.o; JSON per TU: obj_logs/npc3/<name>.json.
-# Env: JOBS (parallel compiles, default 4), RETAIL, PY.
+# Env: JOBS (parallel compiles, default 4), RETAIL, PY, FNM_OVERRIDE (matcher), EXTRA (extra compiler flags, diagnostics only).
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../../.." && pwd)
@@ -12,6 +12,11 @@ IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0}
 RETAIL=${RETAIL:-/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/server_srv.so}
 PY=${PY:-$TREE/devtools/bytematch/.venv-bms/bin/python}
 [ -x "$PY" ] || PY=/Users/yashsingh/.t3/worktrees/source-engine/t3-41e39ccd-5d351e312cfae4a8/devtools/bytematch/.venv-bms/bin/python
+# strict matcher (strict_exact: call/data targets and literals checked); until bms-xengine carries it, an
+# export of bms-symbols-r3's copy: git show bms-symbols-r3:devtools/bytematch/bms/linux/fnmatch_named.py
+FNM=$HERE/../linux/fnmatch_named.py
+grep -q 'def strict_exact' "$FNM" || FNM=$TREE/obj_logs/npc3/fnmatch_named_strict.py
+FNM=${FNM_OVERRIDE:-$FNM}
 VERBOSE=0
 [ "${1:-}" = "-v" ] && { VERBOSE=1; shift; }
 OBJ=$TREE/game/server/obj_npc3; LOG=$TREE/obj_logs/npc3
@@ -24,7 +29,7 @@ for n in "$@"; do
   n=${n%.cpp}; n=${n##*/}; names+=("$n")
   c=${CMD//@OBJ@//workspace/src/game/server/obj_npc3/$n.o}
   c=${c//@SRC@//workspace/src/game/server/bms/$n.cpp}
-  echo "( $c > /workspace/src/obj_logs/npc3/$n.err 2>&1 || echo FAIL $n )" >> "$script"
+  echo "( $c ${EXTRA:-} > /workspace/src/obj_logs/npc3/$n.err 2>&1 || echo FAIL $n )" >> "$script"
 done
 # measurement-only header overlays (see overlay/README.md), mounted over the tree
 mounts=(); created=()
@@ -56,8 +61,8 @@ if [ "${NO_OVERLAY:-0}" != 1 ]; then
     done < <(find "$root" -type f ! -name README.md)
   done
 fi
-docker run --rm --name bms-cbn3-tu-$$ --platform linux/amd64 -v "$TREE":/workspace/src ${mounts[@]+"${mounts[@]}"} "$IMAGE" \
-  bash -c "cat /workspace/src/obj_logs/npc3/compile.sh | xargs -d '\n' -P ${JOBS:-4} -I{} bash -c '{}'"
+docker run --rm --cpus ${CPUS:-2} --name bms-cbn3-tu-$$ --platform linux/amd64 -v "$TREE":/workspace/src ${mounts[@]+"${mounts[@]}"} "$IMAGE" \
+  bash -c "cat /workspace/src/obj_logs/npc3/compile.sh | xargs -d '\n' -P ${JOBS:-2} -I{} bash -c '{}'"
 # docker leaves empty mount points on the host for overlay files the tree doesn't have
 for rel in ${created[@]+"${created[@]}"}; do
   rm -f "$TREE/$rel"; d=$(dirname "$rel")
@@ -69,6 +74,6 @@ for n in "${names[@]}"; do
   fi
   "$PY" "$HERE/clonefix.py" "$OBJ/$n.o"
   printf '%-28s ' "$n"
-  "$PY" "$HERE/../linux/fnmatch_named.py" --quiet --no-search --json "$LOG/$n.json" "$RETAIL" "$OBJ/$n.o" | head -1
+  "$PY" "$FNM" --quiet --no-search --json "$LOG/$n.json" "$RETAIL" "$OBJ/$n.o" | head -1
   if [ $VERBOSE = 1 ]; then "$PY" "$HERE/fnlist.py" "$LOG/$n.json"; fi
 done

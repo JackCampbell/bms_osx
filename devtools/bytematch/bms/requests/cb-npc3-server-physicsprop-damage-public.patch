@@ -1,0 +1,14 @@
+diff --git a/game/server/props.h b/game/server/props.h
+index 96e8e6ea..4e6bdcf0 100644
+--- a/game/server/props.h
++++ b/game/server/props.h
+@@ -429,7 +429,8 @@ private:
+ 	bool		m_bThrownByPlayer;
+ 	bool		m_bFirstCollisionAfterLaunch;
+ 
+-	float		m_flPhysicsDamageScale;
++public:
++	float		m_flPhysicsDamageScale;		// set by the Nihilanth's telekinesis throw
+ 	float		m_flPhysicsDamageLimit;
+ 
+ protected:

@@ -137,7 +137,7 @@ public:
 	virtual void			SetHeadDirection( const Vector &vTargetPos, float flInterval );
 
 	void					UpdateBodyControl( void );
-	void					UpdateHeadControl( const Vector &vHeadTarget, float flHeadInfluence );
+	void					UpdateHeadControl( const Vector &vHeadTarget, float flHeadInfluence, float flInterval );
 	virtual	float			GetHeadDebounce( void ) { return 0.3; } // how much of previous head turn to use
 
 	virtual void			MaintainLookTargets( float flInterval );

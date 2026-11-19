@@ -51,7 +51,9 @@ public:
 	virtual ~CBM_MP_Teamplay_GameRules();
 
 	virtual void	LevelInitPostEntity( void );
+#ifndef CLIENT_DLL
 	virtual void	LevelShutdownPostEntity( void );
+#endif
 
 	virtual bool	IsTeamplay( void );
 
@@ -84,6 +86,10 @@ public:
 
 	virtual bool	GetTeamColor( int iTeam, Color &color ) const;
 	virtual bool	ReadInTeamColors( void );
+#ifdef CLIENT_DLL
+	virtual const char *GetGameDescription( void );
+#endif
+#ifndef CLIENT_DLL
 	virtual bool	ShouldBlockTeamChange( int iOldTeam, int iNewTeam ) const;
 	virtual int		GetTeamWithFewestPlayers( void ) const;
 	virtual int		GetHighestScoringTeam( void ) const;
@@ -94,6 +100,7 @@ public:
 	virtual void	CreateTeams( void );
 
 	int				m_iForcedWinningTeam;
+#endif
 	CUtlMap< int, CBMTeamColors, unsigned short > m_TeamColors;
 };
 

@@ -8,6 +8,7 @@
 #include "bms_basedetenator.h"
 #include "bms_shareddefs.h"
 #include "hl2_shareddefs.h"
+#ifndef CLIENT_DLL
 #include "soundent.h"
 #include "explode.h"
 #include "te.h"
@@ -17,9 +18,12 @@
 #include "saverestore_utlvector.h"
 
 extern short g_sModelIndexWExplosion;
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
+
+#ifndef CLIENT_DLL
 
 BEGIN_DATADESC( CBlackMesaBaseDetonator )
 	DEFINE_FIELD( m_hThrower, FIELD_EHANDLE ),
@@ -188,7 +192,7 @@ void CBlackMesaBaseDetonator::DetonateTrackThink( void )
 	}
 
 	trace_t tr;
-	UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecDir * m_flTrackLeadDistance * 4.0f, MASK_SOLID | MASK_WATER, this, COLLISION_GROUP_PROJECTILE, &tr );
+	UTIL_TraceHull( GetAbsOrigin(), GetAbsOrigin() + vecDir * m_flTrackLeadDistance * 4.0f, Vector( -4, -4, -4 ), Vector( 4, 4, 4 ), MASK_SOLID | MASK_WATER, this, COLLISION_GROUP_PROJECTILE, &tr );
 
 	if ( tr.surface.flags & SURF_SKY )
 	{
@@ -687,14 +691,7 @@ CBlackMesaBaseDetonator::~CBlackMesaBaseDetonator()
 void CBlackMesaBaseDetonator::RemoveNotifier( CBaseEntity *pNotifier )
 {
 	EHANDLE hNotifier = pNotifier;
-	for ( int i = 0; i < m_DetenatorDeathNoticeList.Count(); i++ )
-	{
-		if ( m_DetenatorDeathNoticeList[i] == hNotifier.Get() )
-		{
-			m_DetenatorDeathNoticeList.FastRemove( i );
-			return;
-		}
-	}
+	m_DetenatorDeathNoticeList.FindAndFastRemove( hNotifier );
 }
 
 CBlackMesaBaseDetonator::CBlackMesaBaseDetonator()
@@ -722,13 +719,8 @@ CBlackMesaBaseDetonator::CBlackMesaBaseDetonator()
 void CBlackMesaBaseDetonator::AddNotifier( CBaseEntity *pNotifier )
 {
 	EHANDLE hNotifier = pNotifier;
-	for ( int i = 0; i < m_DetenatorDeathNoticeList.Count(); i++ )
-	{
-		if ( m_DetenatorDeathNoticeList[i] == hNotifier.Get() )
-			return;
-	}
-
-	m_DetenatorDeathNoticeList.AddToTail( pNotifier );
+	if ( !m_DetenatorDeathNoticeList.IsValidIndex( m_DetenatorDeathNoticeList.Find( hNotifier ) ) )
+		m_DetenatorDeathNoticeList.AddToTail( pNotifier );
 }
 
 int CBlackMesaBaseDetonator::ObjectCaps( void )
@@ -805,3 +797,5 @@ int CBlackMesaBaseDetonator::GetDamageType( void ) const
 {
 	return m_nDamageType;
 }
+
+#endif // !CLIENT_DLL

@@ -31,6 +31,7 @@
 #include "engine/IStaticPropMgr.h"
 #include "particle_parse.h"
 #include "globalstate.h"
+#include "bms_game_instance_data.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -318,8 +319,23 @@ void CProjectedDecal::InputActivate( inputdata_t &inputdata )
 
 void CProjectedDecal::ProjectDecal( CRecipientFilter& filter )
 {
-	te->ProjectDecal( filter, 0.0, 
-		&GetAbsOrigin(), &GetAbsAngles(), m_flDistance, m_nTexture );
+	Vector vecForward;
+	GetVectors( &vecForward, NULL, NULL );
+
+	trace_t tr;
+	UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecForward * m_flDistance, HasSpawnFlags( 1 ) ? MASK_SOLID_BRUSHONLY : MASK_SOLID, this, COLLISION_GROUP_NONE, &tr );
+	if ( tr.fraction != 1.0 )
+	{
+		if ( tr.hitbox )
+		{
+			te->Decal( filter, 0.0, &tr.endpos, &tr.startpos, 0, tr.hitbox, m_nTexture );
+		}
+		else
+		{
+			te->WorldDecal( filter, 0.0, &tr.endpos, m_nTexture );
+		}
+	}
+#line 323
 }
 
 void CProjectedDecal::TriggerDecal ( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
@@ -460,6 +476,8 @@ CWorld* GetWorldEntity()
 
 CWorld::CWorld( )
 {
+	m_iszUnderWaterParticle = AllocPooledString( "underwater_default" );
+#line 463
 	AddEFlags( EFL_NO_AUTO_EDICT_ATTACH | EFL_KEEP_ON_RECREATE_ENTITIES );
 	NetworkProp()->AttachEdict( INDEXENT(RequiredEdictIndex()) );
 	ActivityList_Init();
@@ -578,6 +596,8 @@ const char *GetDefaultLightstyleString( int styleIndex )
 
 void CWorld::Precache( void )
 {
+	PrecacheParticleSystem( STRING( m_iszUnderWaterParticle.Get() ) );
+#line 581
 	g_WorldEntity = this;
 	g_fGameOver = false;
 	g_pLastSpawn = NULL;
@@ -598,16 +618,11 @@ void CWorld::Precache( void )
 	InstallGameRules();
 	Assert( g_pGameRules );
 	g_pGameRules->Init();
+	GetBlackMesaGameInstanceData()->Init();
 
 	CSoundEnt::InitSoundEnt();
 
-	// Only allow precaching between LevelInitPreEntity and PostEntity
-	CBaseEntity::SetAllowPrecache( true );
-	IGameSystem::LevelInitPreEntityAllSystems( STRING( GetModelName() ) );
-
-	// Create the player resource
-	g_pGameRules->CreateStandardEntities();
-
+#line 611
 	// UNDONE: Make most of these things server systems or precache_registers
 	// =================================================
 	//	Activities
@@ -617,6 +632,14 @@ void CWorld::Precache( void )
 
 	EventList_Free();
 	RegisterSharedEvents();
+
+	// Only allow precaching between LevelInitPreEntity and PostEntity
+	CBaseEntity::SetAllowPrecache( true );
+	IGameSystem::LevelInitPreEntityAllSystems( STRING( GetModelName() ) );
+
+	// Create the player resource
+	g_pGameRules->CreateStandardEntities();
+#line 620
 
 	InitBodyQue();
 // init sentence group playback stuff from sentences.txt.
@@ -633,6 +656,7 @@ void CWorld::Precache( void )
 	W_Precache ();									// get weapon precaches
 	ClientPrecache();
 	g_pGameRules->Precache();
+	GetBlackMesaGameInstanceData()->Precache();
 	// precache all temp ent stuff
 	CBaseTempEntity::PrecacheTempEnts();
 
@@ -647,8 +671,13 @@ void CWorld::Precache( void )
 		PrecacheModel( "models/gibs/hgibs.mdl" );
 	}
 
-	PrecacheScriptSound( "BaseEntity.EnterWater" );
-	PrecacheScriptSound( "BaseEntity.ExitWater" );
+	PrecacheScriptSound( "BaseEntity.EnterWater_3" );
+	PrecacheScriptSound( "BaseEntity.EnterWater_2" );
+	PrecacheScriptSound( "BaseEntity.EnterWater_1" );
+	PrecacheScriptSound( "BaseEntity.ExitWater_3" );
+	PrecacheScriptSound( "BaseEntity.ExitWater_2" );
+	PrecacheScriptSound( "BaseEntity.ExitWater_1" );
+#line 652
 
 //
 // Setup light animation tables. 'a' is total darkness, 'z' is maxbright.

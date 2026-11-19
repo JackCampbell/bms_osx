@@ -9,6 +9,9 @@
 #include "coop/director_scenario_survival.h"
 #include "NextBotManager.h"
 #include "nav_mesh.h"
+#include "nav_pathfind.h"
+#include "bm_nav_area.h"
+#include "entity_player_base.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -32,10 +35,6 @@ void CBlackMesaDirector::CreateScenario( void )
 CBlackMesaDirector::CBlackMesaDirector()
 {
 	m_szUnknown04[0] = '\0';
-
-
-
-
 
 
 
@@ -101,6 +100,72 @@ void CBlackMesaDirector::Update( float flFrameTime )
 //-----------------------------------------------------------------------------
 bool CBlackMesaDirector::GenerateSpawnLocation( ESpawnLocation eLocation, float flMaxRange, Vector &vecOrigin, QAngle &angAngles, CBaseEntity *pEntity, int nAttempts ) const
 {
+	CUtlVector< CBlackMesaNavArea * > startAreas;
+	CBlackMesaNavArea::m_nNextGameVistedIndex++;
+
+	switch ( eLocation )
+	{
+	case SPAWN_LOCATION_PLAYERS:
+		for ( int i = 1; i <= gpGlobals->maxClients; i++ )
+		{
+			CBasePlayer *pPlayer = UTIL_PlayerByIndex( i );
+			if ( pPlayer && pPlayer->IsAlive() && pPlayer->GetLastKnownArea() )
+			{
+				startAreas.AddToTail( static_cast< CBlackMesaNavArea * >( pPlayer->GetLastKnownArea() ) );
+			}
+		}
+		break;
+
+	case SPAWN_LOCATION_PLAYER_BASES:
+		for ( int i = 0; i < IPlayerBaseAutoList::AutoList().Count(); i++ )
+		{
+			CEntityPlayerBase *pBase = static_cast< CEntityPlayerBase * >( IPlayerBaseAutoList::AutoList()[i] );
+			startAreas.AddToTail( static_cast< CBlackMesaNavArea * >( pBase->GetLastKnownArea() ) );
+		}
+		break;
+	}
+
+	CUtlVector< CBlackMesaNavArea * > candidateAreas;
+	for ( int i = 0; i < startAreas.Count(); i++ )
+	{
+		CUtlVector< CNavArea * > nearbyAreas;
+		CollectSurroundingAreas( &nearbyAreas, startAreas[i], flMaxRange );
+
+		for ( int j = 0; j < nearbyAreas.Count(); j++ )
+		{
+			CBlackMesaNavArea *pArea = static_cast< CBlackMesaNavArea * >( nearbyAreas[j] );
+			if ( pArea && !pArea->IsGameVisited() )
+			{
+				pArea->MarkGameVisited();
+				if ( pArea->HasGameAttributes( 1 ) )
+					continue;
+				if ( pArea->HasPotentiallyVisibleActors() )
+					continue;
+				candidateAreas.AddToTail( pArea );
+			}
+		}
+	}
+
+	if ( candidateAreas.Count() )
+	{
+		for ( int i = 0; i < nAttempts; i++ )
+		{
+			int nIndex = (int)( RandomFloat( 0.0f, 1.0f ) * candidateAreas.Count() );
+			if ( nIndex >= candidateAreas.Count() )
+				nIndex = candidateAreas.Count() - 1;
+
+			CBlackMesaNavArea *pArea = candidateAreas[nIndex];
+			if ( !pArea )
+				continue;
+
+			if ( UTIL_EntityPlacementTest( pEntity, pArea->FindRandomSpot(), vecOrigin, false, MASK_NPCSOLID, NULL, 0.03125f ) )
+			{
+				angAngles = QAngle( 0, RandomFloat( 0.0f, 360.0f ), 0 );
+				return true;
+			}
+		}
+	}
+
 	return false;
 }
 

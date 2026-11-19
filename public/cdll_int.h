@@ -820,9 +820,11 @@ public:
 
 	virtual bool IsConnectedUserInfoChangeAllowed( IConVar *pCvar ) = 0;
 
-	// VClient018 (Black Mesa): slots 79 and 80 are not recovered yet (NNN = vtable slot);
+	// Called by the engine's client-side trigger code (CL_SolidMoved/CL_TriggerMoved)
+	virtual void			MarkEntitiesAsTouching( IClientEntity *e1, IClientEntity *e2 ) = 0;
+
+	// VClient018 (Black Mesa): slot 80 is not recovered yet (NNN = vtable slot);
 	// the engine's ClientDLL_DeleteNetworkedEntity hands the networkable to slot 81
-	virtual void			Unknown079( void *p1, void *p2 ) = 0;
 	virtual void			Unknown080() = 0;
 	virtual void			DeleteNetworkedEntity( IClientNetworkable *pNetworkable ) = 0;
 };

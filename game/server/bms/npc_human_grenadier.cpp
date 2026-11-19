@@ -27,6 +27,11 @@ public:
 	DECLARE_CLASS( CNPC_Human_Grenadier, CAI_BaseMarine );
 	DECLARE_DATADESC();
 
+	CNPC_Human_Grenadier()
+	{
+		m_bForceFireRPG = false;
+	}
+
 	virtual void Spawn();
 	virtual void Weapon_Drop( CBaseCombatWeapon* a0, Vector const* a1, Vector const* a2 );
 	virtual int TranslateSchedule( int a0 );
@@ -86,9 +91,40 @@ int CNPC_Human_Grenadier::TranslateSchedule( int scheduleType )
 	return BaseClass::TranslateSchedule( scheduleType );
 }
 
-void CNPC_Human_Grenadier::StartTask( Task_t const* a0 )
+void CNPC_Human_Grenadier::StartTask( const Task_t *pTask )
 {
-	BaseClass::StartTask( a0 );
+	switch ( pTask->iTask )
+	{
+	case TASK_SWITCH_WEAPON:
+		{
+			GiveWeapon( !strcmp( STRING( m_iszWeaponChoice ), "weapon_rpg" ) ? AllocPooledString( "weapon_mp5" ) : m_iszWeaponChoice );
+
+			GetActiveWeapon()->m_iClip1 = GetActiveWeapon()->GetMaxClip1();
+
+			ClearCondition( COND_LOW_PRIMARY_AMMO );
+			ClearCondition( COND_NO_PRIMARY_AMMO );
+			ClearCondition( COND_NO_SECONDARY_AMMO );
+
+			CapabilitiesAdd( bits_CAP_MOVE_SHOOT | bits_CAP_USE_SHOT_REGULATOR );
+			TaskComplete();
+		}
+		break;
+
+	case TASK_SELECT_RPG:
+		if ( !FClassnameIs( GetActiveWeapon(), "weapon_rpg" ) )
+			SelectWeapon();
+
+		TaskComplete();
+		break;
+
+	case TASK_SHOOT_RPG_AT_TARGET:
+		m_bForceFireRPG = false;
+		break;
+
+	default:
+		BaseClass::StartTask( pTask );
+		break;
+	}
 }
 
 bool CNPC_Human_Grenadier::Crouch()

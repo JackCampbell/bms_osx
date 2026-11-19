@@ -186,6 +186,7 @@ public:
 	char					m_labelName[1024];
 	int						m_labelIndex;
 	int						m_labelCombo;
+	char					m_szLabelHash[28];		// MD5_ToBase36 of label name, index and combo
 };	
 
 //===============================================================================

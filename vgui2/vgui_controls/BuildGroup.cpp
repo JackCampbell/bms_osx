@@ -49,7 +49,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include <tier0/memdbgon.h>
 
-ConVar vgui_cache_res_files( "vgui_cache_res_files", "1" );
+ConVar vgui_cache_res_files( "vgui_cache_res_files", "1", 0, "If set to 1, will VGUI cache resource files instead of loading them from disk." );
 
 using namespace vgui;
 
@@ -858,16 +858,9 @@ void BuildGroup::PanelAdded(Panel *panel)
 
 	PHandle temp;
 	temp = panel;
-	int c = _panelDar.Count();
-	for ( int i = 0; i < c; ++i )
-	{
-		if ( _panelDar[ i ] == temp )
-		{
-			return;
-		}
-	}
 	_panelDar.AddToTail(temp);
 }
+#line 871
 
 //-----------------------------------------------------------------------------
 // Purpose: loads the control settings from file
@@ -892,6 +885,7 @@ void BuildGroup::LoadControlSettings(const char *controlResourceName, const char
 			int nIndex = m_dictCachedResFiles.Find( controlResourceName );
 			if ( nIndex != m_dictCachedResFiles.InvalidIndex() )
 			{
+				DevMsg( 2, "Found %s in resource file cache.\n", controlResourceName );
 				rDat = m_dictCachedResFiles[nIndex];
 				bUsingPrecachedSourceKeys = true;
 				bDeleteKeys = false;
@@ -919,10 +913,6 @@ void BuildGroup::LoadControlSettings(const char *controlResourceName, const char
 			if ( !bSuccess )
 			{
 				bSuccess = rDat->LoadFromFile( g_pFullFileSystem, controlResourceName, "vgui" );
-			}
-			if ( !bSuccess )
-			{
-				bSuccess = rDat->LoadFromFile( g_pFullFileSystem, controlResourceName, "BSP" );
 			}
 			// only allow to load loose files when using insecure mode
 			if ( !bSuccess && CommandLine()->FindParm( "-insecure" ) )

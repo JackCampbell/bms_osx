@@ -60,6 +60,9 @@ using namespace vgui;
 #include "BenchmarkDialog.h"
 #include "LoadCommentaryDialog.h"
 #include "ControllerDialog.h"
+#include "AddonDialog.h"
+#include "CharacterDialog.h"
+#include "bms_steamoverlay.h"
 #include "BonusMapsDatabase.h"
 #include "engine/IEngineSound.h"
 #include "bitbuf.h"
@@ -880,7 +883,11 @@ static const char *g_rgValidCommands[] =
 	"QuitNoConfirm",
 	"ResumeGame",
 	"Disconnect",
+	"OpenCharacterDialog",
+	"OpenWorkshopDialog",
+	"OpenAddonDialog",
 };
+#line 887
 
 static void CC_GameMenuCommand( const CCommand &args )
 {
@@ -1672,9 +1679,9 @@ void CBasePanel::ApplySchemeSettings(IScheme *pScheme)
 			m_pGameMenuButtons[i]->SetFont(pClientScheme->GetFont("ClientTitleFont", true));
 			m_iGameTitlePos.AddToTail( coord() );
 			m_iGameTitlePos[i].x = atoi(pClientScheme->GetResourceString( CFmtStr( "Main.Title%d.X", i+1 ) ) );
-			m_iGameTitlePos[i].x = scheme()->GetProportionalScaledValue( m_iGameTitlePos[i].x );
+			m_iGameTitlePos[i].x = scheme()->GetProportionalScaledValue( GetProportionalMode(), m_iGameTitlePos[i].x );
 			m_iGameTitlePos[i].y = atoi(pClientScheme->GetResourceString( CFmtStr( "Main.Title%d.Y", i+1 ) ) );
-			m_iGameTitlePos[i].y = scheme()->GetProportionalScaledValue( m_iGameTitlePos[i].y );
+			m_iGameTitlePos[i].y = scheme()->GetProportionalScaledValue( GetProportionalMode(), m_iGameTitlePos[i].y );
 
 			if ( GameUI().IsConsoleUI() )
 				m_iGameTitlePos[i].x += MAIN_MENU_INDENT_X360;
@@ -1689,12 +1696,12 @@ void CBasePanel::ApplySchemeSettings(IScheme *pScheme)
 #endif // CS_BETA
 
 		m_iGameMenuPos.x = atoi(pClientScheme->GetResourceString("Main.Menu.X"));
-		m_iGameMenuPos.x = scheme()->GetProportionalScaledValue( m_iGameMenuPos.x );
+		m_iGameMenuPos.x = scheme()->GetProportionalScaledValue( GetProportionalMode(), m_iGameMenuPos.x );
 		m_iGameMenuPos.y = atoi(pClientScheme->GetResourceString("Main.Menu.Y"));
-		m_iGameMenuPos.y = scheme()->GetProportionalScaledValue( m_iGameMenuPos.y );
+		m_iGameMenuPos.y = scheme()->GetProportionalScaledValue( GetProportionalMode(), m_iGameMenuPos.y );
 
 		m_iGameMenuInset = atoi(pClientScheme->GetResourceString("Main.BottomBorder"));
-		m_iGameMenuInset = scheme()->GetProportionalScaledValue( m_iGameMenuInset );
+		m_iGameMenuInset = scheme()->GetProportionalScaledValue( GetProportionalMode(), m_iGameMenuInset );
 	}
 	else
 	{
@@ -1898,6 +1905,18 @@ void CBasePanel::RunMenuCommand(const char *command)
 	else if ( !Q_stricmp( command, "OpenNewGameDialog" ) )
 	{
 		OnOpenNewGameDialog();
+	}
+	else if ( !Q_stricmp( command, "OpenCharacterDialog" ) )
+	{
+		OnOpenCharacterDialog();
+	}
+	else if ( !Q_stricmp( command, "OpenWorkshopDialog" ) )
+	{
+		OnOpenWorkshopDialog();
+	}
+	else if ( !Q_stricmp( command, "OpenAddonDialog" ) )
+	{
+		OnOpenAddonDialog();
 	}
 	else if ( !Q_stricmp( command, "OpenLoadGameDialog" ) )
 	{
@@ -2201,6 +2220,10 @@ void CBasePanel::RunMenuCommand(const char *command)
 #endif
 		}
 	}
+	else if ( !Q_stricmp( command, "OpenReportPlayerDialog" ) )
+	{
+		OnOpenReportPlayerDialog();
+	}
 	else
 	{
 		BaseClass::OnCommand( command);
@@ -2257,7 +2280,9 @@ bool CBasePanel::IsPromptableCommand( const char *command )
 		 !Q_stricmp( command, "OpenLoadCommentaryDialog" ) ||
          !Q_stricmp( command, "OpenLoadSingleplayerCommentaryDialog" ) ||
          !Q_stricmp( command, "OpenAchievementsDialog" ) ||
-
+		 !Q_stricmp( command, "OpenCharacterDialog" ) ||
+		 !Q_stricmp( command, "OpenWorkshopDialog" ) ||
+		 !Q_stricmp( command, "OpenAddonDialog" ) ||
          //=============================================================================
          // HPE_BEGIN:
          // [dwenger] Use cs-specific achievements dialog
@@ -2974,6 +2999,48 @@ void CBasePanel::OnOpenDisconnectConfirmationDialog()
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+void CBasePanel::OnOpenCharacterDialog()
+{
+	if ( !m_hCharacterDialog.Get() )
+	{
+		m_hCharacterDialog = new CCharacterDialog( this );
+		PositionDialog( m_hCharacterDialog );
+	}
+	m_hCharacterDialog->Activate();
+}
+
+void CBasePanel::OnOpenWorkshopDialog()
+{
+	if ( !( steamapicontext && steamapicontext->SteamUser() && steamapicontext->SteamUtils() && steamapicontext->SteamFriends() && steamapicontext->SteamUtils()->IsOverlayEnabled() ) )
+		return;
+
+	EUniverse eUniverse = BMS_GetSteamUniverse();
+	if ( eUniverse == k_EUniverseInvalid )
+		return;
+
+	const char *pszPrefix = ( eUniverse == k_EUniverseBeta ) ? "beta" : "www";
+	char szURL[MAX_PATH];
+	V_snprintf( szURL, sizeof( szURL ), "http://%s.steamcommunity.com/workshop/browse?appid=%d", pszPrefix, steamapicontext->SteamUtils()->GetAppID() );
+	steamapicontext->SteamFriends()->ActivateGameOverlayToWebPage( szURL );
+}
+
+void CBasePanel::OnOpenAddonDialog()
+{
+	if ( !m_hAddonDialog.Get() )
+	{
+		m_hAddonDialog = new CAddonDialog( this );
+		PositionDialog( m_hAddonDialog );
+	}
+	m_hAddonDialog->Activate();
+}
+
+void CBasePanel::OnOpenModsDialog()
+{
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
 void CBasePanel::OnOpenNewGameDialog(const char *chapter )
 {
 	if ( !m_hNewGameDialog.Get() )
@@ -3236,6 +3303,16 @@ void CBasePanel::OnOpenAchievementsDialog()
 		PositionDialog(m_hAchievementsDialog);
 	}
 	m_hAchievementsDialog->Activate();
+}
+
+void CBasePanel::OnOpenReportPlayerDialog()
+{
+	if ( !m_hReportPlayerDialog.Get() )
+	{
+		m_hReportPlayerDialog = new CReportPlayerDialog( this );
+		PositionDialog( m_hReportPlayerDialog );
+	}
+	m_hReportPlayerDialog->Activate();
 }
 
 //=============================================================================

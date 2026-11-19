@@ -125,6 +125,8 @@
 #define MAX_ZIP_SIZE	(1024 * 1024 * 16 )
 
 extern ConVar	skill;
+extern ConVar	skill_puzzle;
+#line 128
 extern float g_fFramesPerSecond;
 
 static ConVar bugreporter_includebsp( "bugreporter_includebsp", "1", 0, "Include .bsp for internal bug submissions." );
@@ -1830,8 +1832,9 @@ void CBugUIPanel::OnSubmit()
 	ConVarRef ai_strong_optimizations( "ai_strong_optimizations" );
 
 	char misc[ 1024 ];
-	Q_snprintf( misc, sizeof( misc ), "Convars:\n\tskill:  %i\n\tnet:  rate %i update %i cmd %i latency %i msec\n\thost_thread_mode:  %i\n\tsv_alternateticks:  %i\n\tai_strong_optimizations:  %i\n", 
+	Q_snprintf( misc, sizeof( misc ), "Convars:\n\tskill:  %i\n\tskill_puzzle:  %i\n\tnet:  rate %i update %i cmd %i latency %i msec\n\thost_thread_mode:  %i\n\tsv_alternateticks:  %i\n\tai_strong_optimizations:  %i\n", 
 		skill.GetInt(),
+		skill_puzzle.GetInt(),
 		cl_rate->GetInt(),
 		(int)cl_updaterate->GetFloat(),
 		(int)cl_cmdrate->GetFloat(),
@@ -1840,6 +1843,7 @@ void CBugUIPanel::OnSubmit()
 		sv_alternateticks.GetInt(),
 		ai_strong_optimizations.GetInt()
 	);
+#line 1843
 
 	if ( cl.IsActive() && g_ServerGlobalVariables.mapversion != 0 && host_state.worldmodel )
 	{

@@ -1,0 +1,13 @@
+diff --git a/game/shared/predictable_entity.h b/game/shared/predictable_entity.h
+index eee3846f..e37f6e32 100644
+--- a/game/shared/predictable_entity.h
++++ b/game/shared/predictable_entity.h
+@@ -153,7 +153,7 @@ class SendTable;
+ 	public:																	\
+ 		C##localName##Foo( void )											\
+ 		{																	\
+-			GetClassMap().Add( #localName, #className, sizeof( className ),	\
++			GetClassMap().Add( #localName, V_STRINGIFY( className ), sizeof( className ),	\
+ 				&C##className##Factory );									\
+ 			LINK_ENTITY_CLIENTCLASS( className ).m_pMapClassname = #localName;	\
+ 		}																	\

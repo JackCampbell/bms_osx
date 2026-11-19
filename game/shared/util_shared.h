@@ -21,7 +21,9 @@
 
 #ifdef CLIENT_DLL
 #include "cdll_client_int.h"
+#include "predictable_entity.h"
 #endif
+#line 25
 
 #ifdef PORTAL
 #include "portal_util_shared.h"
@@ -571,7 +573,7 @@ public:
 		return (Now() - m_timestamp > duration) ? true : false;
 	}
 
-private:
+protected:
 	CNetworkVar( float, m_timestamp );
 	float Now( void ) const;		// work-around since client header doesn't like inlined gpGlobals->curtime
 };
@@ -592,6 +594,10 @@ class CountdownTimer
 {
 public:
 	DECLARE_CLASS_NOBASE( CountdownTimer );
+#ifdef CLIENT_DLL
+	DECLARE_PREDICTABLE();
+#endif
+#line 595
 	DECLARE_EMBEDDED_NETWORKVAR();
 
 	CountdownTimer( void )
@@ -689,5 +695,288 @@ Color LerpColor( const Color &c0, const Color &c1, float t );
 
 // Global econ-level helper functionality.
 EUniverse GetUniverse();
+
+//--------------------------------------------------------------------------------------------------------------
+/**
+ * Simple class for counting down a short interval of time.
+ * Upon creation, the timer is invalidated.  Invalidated countdown timers are considered to have elapsed.
+ */
+class CountdownTimerCSGO
+{
+public:
+#ifdef CLIENT_DLL
+	DECLARE_PREDICTABLE();
+#endif
+	DECLARE_CLASS_NOBASE( CountdownTimerCSGO );
+	DECLARE_EMBEDDED_NETWORKVAR();
+
+	CountdownTimerCSGO( void )
+	{
+		m_timestamp = -1.0f;
+		m_duration = 0.0f;
+	}
+
+	void Reset( void )
+	{
+		m_timestamp = Now() + m_duration;
+	}		
+
+	void Start( float duration )
+	{
+		m_timestamp = Now() + duration;
+		m_duration = duration;
+	}
+
+	void StartFromTime( float startTime, float duration )
+	{
+		m_timestamp = startTime + duration;
+		m_duration = duration;
+	}
+
+	void Invalidate( void )
+	{
+		m_timestamp = -1.0f;
+	}		
+
+	bool HasStarted( void ) const
+	{
+		return (m_timestamp > 0.0f);
+	}
+
+	bool IsElapsed( void ) const
+	{
+		return (Now() > m_timestamp);
+	}
+
+	float GetElapsedTime( void ) const
+	{
+		return Now() - m_timestamp + m_duration;
+	}
+
+	float GetRemainingTime( void ) const
+	{
+		return (m_timestamp - Now());
+	}
+
+	float GetTargetTime() const
+	{
+		return m_timestamp;
+	}
+
+	/// return original countdown time
+	float GetCountdownDuration( void ) const
+	{
+		return (m_timestamp > 0.0f) ? m_duration : 0.0f;
+	}
+	
+	/// 1.0 for newly started, 0.0 for elapsed
+	float GetRemainingRatio( void ) const
+	{
+		if ( HasStarted() )
+		{
+			float left = GetRemainingTime() / m_duration;
+			if ( left < 0.0f )
+				return 0.0f;
+			if ( left > 1.0f )
+				return 1.0f;
+			return left;
+		}
+		
+		return 0.0f;
+	}
+
+	float GetElapsedRatio() const
+	{
+		if ( HasStarted() )
+		{
+			float elapsed = GetElapsedTime() / m_duration;
+			if ( elapsed < 0.0f )
+				return 0.0f;
+			if ( elapsed > 1.0f )
+				return 1.0f;
+			return elapsed;
+		}
+
+		return 1.0f;
+	}
+
+	// Usage:
+	//    Declaration: CountdownTimerCSGO mTimer;
+	//    Think function:
+	//        while(mTimer.RunEvery( timerInterval ))
+	//        {
+	//			  do fixed-rate stuff
+	//        }
+	//
+	//        nextThinkTime = min(nextThinkTime, mTimer.GetTargetTime());
+	//
+	// This avoids 'losing' ticks on a repeating timer when
+	// the think rate is not a multiple of the timer duration,
+	// especially since SetNextThink rounds ticks up/down, causing
+	// even a timer that is running exactly at the think rate of
+	// the underlying class to not elapse correctly.
+	// 
+	// It also makes sure that ticks are never lost
+	bool RunEvery( float amount = -1.0f )
+	{
+		// First call starts the timer
+		if(!HasStarted())
+		{
+			if(amount > 0.0f)
+				Start( amount );
+
+			return false;
+		}
+
+		if( IsElapsed() )
+		{
+			if ( amount > 0.0f )
+				m_duration = amount;
+
+			m_timestamp += m_duration;
+			return true;
+		}
+
+		return false;
+	}
+
+	// Same as RunEvery() but only returns true once per 'tick', then guarantees being non-elapsed.
+	// Useful when "do fixed rate stuff" is idempotent, like updating something to match
+	// the current time.
+	bool Interval( float amount = -1.0f )
+	{
+		// First call starts the timer
+		if ( !HasStarted() )
+		{
+			if ( amount > 0.0f )
+				Start( amount );
+
+			return false;
+		}
+
+		if ( IsElapsed() )
+		{
+			if ( amount > 0.0f )
+				m_duration = amount;
+
+			m_timestamp += m_duration;
+
+			// If we are still expired, add a multiple of the interval 
+			// until we become non-elapsed
+			float remaining = GetRemainingTime();
+			if ( remaining < 0.0f)
+			{
+				float numIntervalsRequired = -floorf( remaining / m_duration );
+				m_timestamp += m_duration * numIntervalsRequired;
+			}
+
+			// We should no longer be elapsed
+			Assert( !IsElapsed() );
+
+			return true;
+		}
+
+		return false;
+	}
+
+private:
+	CNetworkVar( float, m_duration );
+	CNetworkVar( float, m_timestamp );
+	float Now( void ) const;		// work-around since client header doesn't like inlined gpGlobals->curtime
+};
+
+#ifdef CLIENT_DLL
+EXTERN_RECV_TABLE(DT_CountdownTimerCSGO);
+#else
+EXTERN_SEND_TABLE(DT_CountdownTimerCSGO);
+#endif
+
+//--------------------------------------------------------------------------------------------------------------
+/**
+* Simple class for tracking change in values over time.
+*/
+#define TIMELINE_ARRAY_SIZE 64
+#define TIMELINE_INTERVAL_START 0.25f
+
+enum TimelineCompression_t
+{
+	TIMELINE_COMPRESSION_SUM,
+	TIMELINE_COMPRESSION_COUNT_PER_INTERVAL,
+	TIMELINE_COMPRESSION_AVERAGE,
+	TIMELINE_COMPRESSION_AVERAGE_BLEND,
+
+	TIMELINE_COMPRESSION_TOTAL
+};
+
+class CTimeline : public IntervalTimer
+{
+public:
+	DECLARE_DATADESC();
+	DECLARE_CLASS( CTimeline, IntervalTimer );
+	DECLARE_EMBEDDED_NETWORKVAR();
+
+	CTimeline( void )
+	{
+		ClearValues();
+	}
+
+	void ClearValues( void );
+	void ClearAndStart( void ) { ClearValues(); Start(); }
+	void StopRecording( void ) { m_bStopped = true; }
+	void RecordValue( float flValue );
+	void RecordFinalValue( float flValue ) { RecordValue( flValue ); StopRecording(); }
+
+	int Count( void ) const
+	{
+		return m_nBucketCount;
+	}
+
+	float GetValue( int i ) const;
+
+	float GetValueAtInterp( float fInterp ) const;
+
+	float GetValueTime( int i ) const
+	{
+		Assert( i >= 0 && i < m_nBucketCount );
+		return static_cast<float>( i ) * m_flInterval;
+	}
+
+	float GetInterval( void ) const
+	{
+		return m_flInterval;
+	}
+
+	void SetCompressionType( TimelineCompression_t nCompressionType )
+	{
+		m_nCompressionType = nCompressionType;
+	}
+
+	TimelineCompression_t GetCompressionType( void ) const
+	{
+		return m_nCompressionType;
+	}
+
+private:
+	int GetCurrentBucket( void )
+	{
+		return static_cast<float>( Now() - m_timestamp ) / m_flInterval;
+	}
+
+	void Compress( void );
+
+	CNetworkArray( float, m_flValues, TIMELINE_ARRAY_SIZE );
+	CNetworkArray( int, m_nValueCounts, TIMELINE_ARRAY_SIZE );
+	CNetworkVar( int, m_nBucketCount );
+	CNetworkVar( float, m_flInterval );
+	CNetworkVar( float, m_flFinalValue );
+	CNetworkVar( TimelineCompression_t, m_nCompressionType );
+	CNetworkVar( bool, m_bStopped );
+};
+
+#ifdef CLIENT_DLL
+EXTERN_RECV_TABLE(DT_Timeline);
+#else
+EXTERN_SEND_TABLE(DT_Timeline);
+#endif
 
 #endif // UTIL_SHARED_H

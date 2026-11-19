@@ -200,12 +200,13 @@ void CCreateMultiplayerGameServerPage::LoadMaps( const char *pszPathID )
 			*ext = 0;
 		}
 
-		//!! hack: strip out single player HL maps
-		// this needs to be specified in a seperate file
-		if ( !stricmp( ModInfo().GetGameName(), "Half-Life" ) && ( mapname[0] == 'c' || mapname[0] == 't') && mapname[2] == 'a' && mapname[1] >= '0' && mapname[1] <= '5' )
-		{
+		if ( !Q_stricmp( mapname, "credits" ) )
 			goto nextFile;
-		}
+
+		if ( !Q_strncmp( "map", "bm_c", 3 ) )
+			goto nextFile;
+
+
 
 		// strip out maps that shouldn't be displayed
 		if ( hiddenMaps )

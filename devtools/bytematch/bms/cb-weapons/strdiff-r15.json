@@ -1,0 +1,12 @@
+{
+ "game/shared/bms/bm_mp_gamerules.cpp": [
+  {
+   "function": "CBM_MP_GameRules::SetupPreservedEntList()",
+   "kind": "paired",
+   "retail_only": [],
+   "ours_only": [
+    "ai_hint"
+   ]
+  }
+ ]
+}

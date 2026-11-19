@@ -9,7 +9,7 @@
 #include "engine/IEngineSound.h"
 #include "tier1/fmtstr.h"
 #include "mathlib/mathlib.h"
-
+#include "mathlib/vector4d.h"
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -87,17 +87,18 @@ void CMainMenuMusic::SetVolume( float flVolume )
 
 void CMainMenuMusic::FadeVolume( float flStartVolume, float flTargetVolume, float flFadeTime )
 {
-	if ( !IsPlaying() )
+	if ( IsPlaying() )
+	{
+		m_bFading = true;
+		m_flFadeElapsed = 0.0f;
+		m_flStartVolume = flStartVolume;
+		m_flTargetVolume = flTargetVolume;
+		m_flFadeTime = flFadeTime;
+	}
+	else
 	{
 		m_bFading = false;
-		return;
 	}
-
-	m_bFading = true;
-	m_flFadeElapsed = 0.0f;
-	m_flStartVolume = flStartVolume;
-	m_flTargetVolume = flTargetVolume;
-	m_flFadeTime = flFadeTime;
 }
 
 bool CMainMenuMusic::Play( float flStartVolume, float flTargetVolume, float flFadeTime )

@@ -38,6 +38,11 @@ public:
 	DECLARE_CLASS( CFunc50Cal, CFuncTank );
 	DECLARE_DATADESC();
 
+	CFunc50Cal()
+	{
+		m_spread = 2;
+	}
+
 	virtual void MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int iTracerType );
 	void InputStopFiring( inputdata_t &inputdata );
 	virtual void OnStartControlled();
@@ -76,9 +81,10 @@ void CFunc50Cal::MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int 
 
 void CFunc50Cal::InputStopFiring( inputdata_t &inputdata )
 {
-	if ( m_hDynamicProp && m_iIdleSeq != -1 )
+	CDynamicProp *pProp = m_hDynamicProp;
+	if ( pProp && m_iIdleSeq != -1 )
 	{
-		m_hDynamicProp->ResetSequence( m_iIdleSeq );
+		pProp->ResetSequence( m_iIdleSeq );
 	}
 }
 
@@ -200,13 +206,13 @@ void CFunc50Cal::Think()
 		float flFraction = clamp( ( gpGlobals->curtime - m_flReturnStartTime ) * FUNC50CAL_RETURN_SPEED, 0.0f, 1.0f );
 		SetLocalAngles( Lerp( flFraction, GetLocalAngles(), m_angStartAngles ) );
 
-		if ( flFraction == 1.0f )
+		if ( flFraction != 1.0f )
 		{
-			m_bReturning = false;
+			SetNextThink( gpGlobals->curtime + gpGlobals->frametime );
 		}
 		else
 		{
-			SetNextThink( gpGlobals->curtime + gpGlobals->frametime );
+			m_bReturning = false;
 		}
 	}
 }
