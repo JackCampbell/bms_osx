@@ -1342,6 +1342,22 @@ inline IPhysics* destructors (D0/D1 for all nine interfaces). Remaining
 candidate: tier0 `threadtools.h`'s `CValidatableThread` (tier-r3's file).
 `headers/fnalign.py` is the aligned instruction diff used here.
 
+### 76. `vgui::ListViewPanel` single-selection mode, `CCvarSlider::SetupSlider` without the ConVar clamp
+
+bms-ui-r2 db809a81: `ui-listviewpanel-bms` (blob fdf6a8dd) adds Crowbar's
+`SetSingleSelectionMode( bool )` / `IsSingleSelectionMode()` right after
+`SetSingleSelectedItem` (retail GameUI slots 234/235), an `ApplySettings`
+override and `bool m_bSingleSelectionMode` (0x1d8, retail size 0x1dc); the
+bodies are in bms-ui-r2's `ListViewPanel.cpp`, so the two land together.
+`ui-cvarslider-bms` (blob eeb287c4): retail `CCvarSlider::SetupSlider`
+(GameUI 0x1add90, 295 B) has no `ConVarRef` min/max clamp. Measured in tree
+`u` (detached bms-ui-r2 db809a81, its `GameUI_linux32.mak`) against GameUI.so
+with the r3 map: `cvarslider.o` 36 -> 40 / 42 exact, +4 -0 (`SetupSlider`,
+`ApplySettings`, both constructors); `ListViewPanel.o` with the header
+67 / 73 named exact (only the "after" side compiles with bms-ui-r2's
+sources). The rebased `ui-matsys-controls-bms` (blob 37af2522) is already in
+from (66).
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
