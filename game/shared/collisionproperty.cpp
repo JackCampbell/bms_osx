@@ -1100,6 +1100,65 @@ void CCollisionProperty::ComputeCollisionSurroundingBox( bool bUseVPhysics, Vect
 }
 
   
+
+//-----------------------------------------------------------------------------
+// Computes the surrounding collision bounds based on the current sequence box
+//-----------------------------------------------------------------------------
+void CCollisionProperty::ComputeOBBBounds( Vector *pVecWorldMins, Vector *pVecWorldMaxs )
+{
+	bool bUseVPhysics = false;
+	if ( ( GetSolid() == SOLID_VPHYSICS ) && ( GetOuter()->GetMoveType() == MOVETYPE_VPHYSICS ) )
+	{
+		// UNDONE: This may not be necessary any more.
+		IPhysicsObject *pPhysics = GetOuter()->VPhysicsGetObject();
+		bUseVPhysics = pPhysics && pPhysics->IsAsleep();
+	}
+	ComputeCollisionSurroundingBox( bUseVPhysics, pVecWorldMins, pVecWorldMaxs );
+}
+
+
+//-----------------------------------------------------------------------------
+// Computes the surrounding collision bounds from the current sequence box
+//-----------------------------------------------------------------------------
+void CCollisionProperty::ComputeRotationExpandedSequenceBounds( Vector *pVecWorldMins, Vector *pVecWorldMaxs )
+{
+#ifdef CLIENT_DLL
+	ComputeOBBBounds( pVecWorldMins, pVecWorldMaxs );
+#else
+	CBaseAnimating *pAnim = GetOuter()->GetBaseAnimating();
+	if ( !pAnim )
+	{
+		ComputeOBBBounds( pVecWorldMins, pVecWorldMaxs );
+		return;
+	}
+
+	Vector mins, maxs;
+	pAnim->ExtractBbox( pAnim->GetSequence(), mins, maxs );
+
+	float flRadius = MAX( MAX( fabs( mins.x ), fabs( maxs.x ) ),
+					      MAX( fabs( mins.y ), fabs( maxs.y ) ) );
+	mins.x = mins.y = -flRadius;
+	maxs.x = maxs.y = flRadius;
+
+	// Add bloat to account for gesture sequences
+	Vector vecBloat( 6, 6, 0 );
+	mins -= vecBloat;
+	maxs += vecBloat;
+	ASSERT_COORD( m_vecSurroundingMins );
+	ASSERT_COORD( m_vecSurroundingMaxs );
+	// NOTE: This is necessary because the server doesn't know how to blend
+	// animations together. Therefore, we have to just pick a box that can
+	// surround all of our potential sequences. This should be something we
+	// should be able to compute @ tool time instead, however.
+	VectorMin( mins, m_vecSurroundingMins, mins );
+	VectorMax( maxs, m_vecSurroundingMaxs, maxs );
+
+	VectorAdd( mins, GetCollisionOrigin(), *pVecWorldMins );
+	VectorAdd( maxs, GetCollisionOrigin(), *pVecWorldMaxs );
+#endif
+}
+
+#line 1103
 //-----------------------------------------------------------------------------
 // Computes the surrounding collision bounds based on whatever algorithm we want...
 //-----------------------------------------------------------------------------
@@ -1117,22 +1176,19 @@ void CCollisionProperty::ComputeSurroundingBox( Vector *pVecWorldMins, Vector *p
 	switch( m_nSurroundType )
 	{
 	case USE_OBB_COLLISION_BOUNDS:
-		{
-			Assert( GetSolid() != SOLID_CUSTOM );
-			bool bUseVPhysics = false;
-			if ( ( GetSolid() == SOLID_VPHYSICS ) && ( GetOuter()->GetMoveType() == MOVETYPE_VPHYSICS ) )
-			{
-				// UNDONE: This may not be necessary any more.
-				IPhysicsObject *pPhysics = GetOuter()->VPhysicsGetObject();
-				bUseVPhysics = pPhysics && pPhysics->IsAsleep();
-			}
-			ComputeCollisionSurroundingBox( bUseVPhysics, pVecWorldMins, pVecWorldMaxs );
-		}
+		Assert( GetSolid() != SOLID_CUSTOM );
+		ComputeOBBBounds( pVecWorldMins, pVecWorldMaxs );
+#line 1131
 		break;
 
 	case USE_BEST_COLLISION_BOUNDS:
 		Assert( GetSolid() != SOLID_CUSTOM );
 		ComputeCollisionSurroundingBox( (GetSolid() == SOLID_VPHYSICS), pVecWorldMins, pVecWorldMaxs );
+		break;
+
+	case USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS:
+		ComputeRotationExpandedSequenceBounds( pVecWorldMins, pVecWorldMaxs );
+#line 1136
 		break;
 
 	case USE_COLLISION_BOUNDS_NEVER_VPHYSICS:
@@ -1320,6 +1376,42 @@ void CCollisionProperty::DestroyPartitionHandle()
 }
 
 
+
+uint CCollisionProperty::ComputeServerPartitionMask( )
+{
+	uint nMask = 0;
+#ifndef CLIENT_DLL
+	// Don't bother with deleted things
+	// don't add the world
+	if ( m_pOuter->edict() && m_pOuter->entindex() != 0 )
+	{
+
+		// Make sure it's in the list of all entities
+		bool bIsSolid = IsSolid() || IsSolidFlagSet(FSOLID_TRIGGER);
+		if ( bIsSolid || m_pOuter->IsEFlagSet(EFL_USE_PARTITION_WHEN_NOT_SOLID) )
+		{
+			nMask |= PARTITION_ENGINE_NON_STATIC_EDICTS;
+		}
+
+		if ( bIsSolid )
+		{
+			// Insert it into the appropriate lists.
+			// We have to continually reinsert it because its solid type may have changed
+			if ( !IsSolidFlagSet(FSOLID_NOT_SOLID) )
+			{
+				nMask |= PARTITION_ENGINE_SOLID_EDICTS;
+			}
+			if ( IsSolidFlagSet(FSOLID_TRIGGER) )
+			{
+				nMask |=	PARTITION_ENGINE_TRIGGER_EDICTS;
+			}
+		}
+	}
+#endif
+	return nMask;
+}
+
+#line 1323
 //-----------------------------------------------------------------------------
 // Updates the spatial partition
 //-----------------------------------------------------------------------------
@@ -1330,41 +1422,11 @@ void CCollisionProperty::UpdateServerPartitionMask( )
 	if ( handle == PARTITION_INVALID_HANDLE )
 		return;
 
+	uint nMask = ComputeServerPartitionMask();
 	// Remove it from whatever lists it may be in at the moment
 	// We'll re-add it below if we need to.
-	partition->Remove( handle );
-
-	// Don't bother with deleted things
-	if ( !m_pOuter->edict() )
-		return;
-
-	// don't add the world
-	if ( m_pOuter->entindex() == 0 )
-		return;		
-
-	// Make sure it's in the list of all entities
-	bool bIsSolid = IsSolid() || IsSolidFlagSet(FSOLID_TRIGGER);
-	if ( bIsSolid || m_pOuter->IsEFlagSet(EFL_USE_PARTITION_WHEN_NOT_SOLID) )
-	{
-		partition->Insert( PARTITION_ENGINE_NON_STATIC_EDICTS, handle );
-	}
-
-	if ( !bIsSolid )
-		return;
-
-	// Insert it into the appropriate lists.
-	// We have to continually reinsert it because its solid type may have changed
-	SpatialPartitionListMask_t mask = 0;
-	if ( !IsSolidFlagSet(FSOLID_NOT_SOLID) )
-	{
-		mask |=	PARTITION_ENGINE_SOLID_EDICTS;
-	}
-	if ( IsSolidFlagSet(FSOLID_TRIGGER) )
-	{
-		mask |=	PARTITION_ENGINE_TRIGGER_EDICTS;
-	}
-	Assert( mask != 0 );
-	partition->Insert( mask, handle );
+	::partition->RemoveAndInsert( ~0, nMask, handle );
+#line 1368
 #endif
 }
 

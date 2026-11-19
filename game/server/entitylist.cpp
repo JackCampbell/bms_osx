@@ -1036,6 +1036,44 @@ CBaseEntity *CGlobalEntityList::FindEntityClassNearestFacing( const Vector &orig
 	return best_ent;
 }
 
+CBaseEntity *CGlobalEntityList::FindEntityClassNearestFacingTwoNames( const Vector &origin, const Vector &facing, float threshold, char *classname, char *classname2 )
+{
+	float bestDot = threshold;
+	CBaseEntity *best_ent = NULL;
+
+	const CEntInfo *pInfo = FirstEntInfo();
+
+	for ( ;pInfo; pInfo = pInfo->m_pNext )
+	{
+		CBaseEntity *ent = (CBaseEntity *)pInfo->m_pEntity;
+		if ( !ent )
+		{
+			DevWarning( "NULL entity in global entity list!\n" );
+			continue;
+		}
+
+		// Make vector to entity
+		Vector	to_ent = (ent->GetAbsOrigin() - origin);
+
+		VectorNormalize( to_ent );
+		float dot = DotProduct (facing , to_ent );
+		if (dot > bestDot) 
+		{
+			if ( FClassnameIs( ent, classname ) || FClassnameIs( ent, classname2 ) )
+			{
+				// Ignore if worldspawn
+				if (!FClassnameIs( ent, "worldspawn" )  && !FClassnameIs( ent, "soundent")) 
+				{
+					bestDot	= dot;
+					best_ent = ent;
+				}
+			}
+		}
+	}
+	return best_ent;
+}
+
+#line 1039
 
 //-----------------------------------------------------------------------------
 // Purpose: Find the nearest entity along the facing direction from the given origin

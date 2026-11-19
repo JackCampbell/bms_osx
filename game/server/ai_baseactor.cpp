@@ -910,7 +910,7 @@ void CAI_BaseActor::UpdateBodyControl( )
 static ConVar scene_clamplookat( "scene_clamplookat", "1", FCVAR_NONE, "Clamp head turns to a max of 20 degrees per think." );
 
 
-void CAI_BaseActor::UpdateHeadControl( const Vector &vHeadTarget, float flHeadInfluence )
+void CAI_BaseActor::UpdateHeadControl( const Vector &vHeadTarget, float flHeadInfluence, float flInterval )
 {
 	float flTarget;
 	float flLimit;
@@ -1011,9 +1011,9 @@ void CAI_BaseActor::UpdateHeadControl( const Vector &vHeadTarget, float flHeadIn
 	float s0 = 1.0 - flHeadInfluence + GetHeadDebounce() * flHeadInfluence;
 	float s1 = (1.0 - s0);
 	// limit velocity of head turns
-	m_goalHeadCorrection.x = UTIL_Approach( m_goalHeadCorrection.x * s0 + vTargetAngles.x * s1, m_goalHeadCorrection.x, 10.0 );
-	m_goalHeadCorrection.y = UTIL_Approach( m_goalHeadCorrection.y * s0 + vTargetAngles.y * s1, m_goalHeadCorrection.y, 30.0 );
-	m_goalHeadCorrection.z = UTIL_Approach( m_goalHeadCorrection.z * s0 + vTargetAngles.z * s1, m_goalHeadCorrection.z, 10.0 );
+	m_goalHeadCorrection.x = Approach( m_goalHeadCorrection.x * s0 + vTargetAngles.x * s1, m_goalHeadCorrection.x, flInterval * 100.0f );
+	m_goalHeadCorrection.y = Approach( m_goalHeadCorrection.y * s0 + vTargetAngles.y * s1, m_goalHeadCorrection.y, flInterval * 300.0f );
+	m_goalHeadCorrection.z = Approach( m_goalHeadCorrection.z * s0 + vTargetAngles.z * s1, m_goalHeadCorrection.z, flInterval * 100.0f );
 
 	/*
 	if ( (m_debugOverlays & OVERLAY_NPC_SELECTED_BIT) )
@@ -1592,7 +1592,7 @@ void CAI_BaseActor::MaintainLookTargets( float flInterval )
 	// turn head toward target
 	if (bValidHeadTarget)
 	{
-		UpdateHeadControl( vEyePosition + vHead * 100, flHeadInfluence );
+		UpdateHeadControl( vEyePosition + vHead * 100, flHeadInfluence, flInterval );
 		m_goalHeadDirection = vHead;
 		m_goalHeadInfluence = flHeadInfluence;
 	}
@@ -1604,7 +1604,7 @@ void CAI_BaseActor::MaintainLookTargets( float flInterval )
 		m_goalHeadInfluence = MAX( m_goalHeadInfluence - 0.2, 0 );
 
 		VectorNormalize( m_goalHeadDirection );
-		UpdateHeadControl( vEyePosition + m_goalHeadDirection * 100, m_goalHeadInfluence );
+		UpdateHeadControl( vEyePosition + m_goalHeadDirection * 100, m_goalHeadInfluence, flInterval );
 		// NDebugOverlay::Line( vEyePosition, vEyePosition + m_goalHeadDirection * 100, 255,0,0, false, 0.1);
 	}
 

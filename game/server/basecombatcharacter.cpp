@@ -47,7 +47,7 @@
 #include "weapon_physcannon.h"
 #include "hl2_gamerules.h"
 #endif
-
+#include "nav_pathfind.h"
 #ifdef PORTAL
 	#include "portal_util_shared.h"
 	#include "prop_portal_shared.h"
@@ -62,9 +62,9 @@ extern int	g_interactionBarnacleVictimReleased;
 #endif //HL2_DLL
 
 extern ConVar weapon_showproficiency;
-
+ConVar nav_in_combat_range( "nav_in_combat_range", "1024", FCVAR_CHEAT );
 ConVar ai_show_hull_attacks( "ai_show_hull_attacks", "0" );
-ConVar ai_force_serverside_ragdoll( "ai_force_serverside_ragdoll", "0" );
+ConVar ai_force_serverside_ragdolls( "ai_force_serverside_ragdolls", "0" );
 
 ConVar nb_last_area_update_tolerance( "nb_last_area_update_tolerance", "4.0", FCVAR_CHEAT, "Distance a character needs to travel in order to invalidate cached area" ); // 4.0 tested as sweet spot (for wanderers, at least). More resulted in little benefit, less quickly diminished benefit [7/31/2008 tom]
 
@@ -723,7 +723,7 @@ CBaseCombatCharacter::CBaseCombatCharacter( void )
 	// Default so that spawned entities have this set
 	m_impactEnergyScale = 1.0f;
 
-	m_bForceServerRagdoll = ai_force_serverside_ragdoll.GetBool();
+	m_bForceServerRagdoll = ai_force_serverside_ragdolls.GetBool();
 
 #ifdef GLOWS_ENABLE
 	m_bGlowEnabled.Set( false );
@@ -3598,4 +3598,74 @@ bool CBaseCombatCharacter::ShouldGib( const CTakeDamageInfo &info )
 		bShouldGib = BlackMesaGibManager()->ShouldGib( criteria );
 	}
 	return bShouldGib;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Call this when this character fires a weapon to allow other systems to react
+//-----------------------------------------------------------------------------
+void CBaseCombatCharacter::OnMyWeaponFired( CBaseCombatWeapon *weapon )
+{
+	m_weaponFiredTimer.Start();
+
+	if ( !g_pGameRules->IsMultiplayer() )
+		return;
+
+	// mark region as 'in combat'
+	if ( m_inCombatThrottleTimer.IsElapsed() )
+	{
+		// important to keep this at one second, so rate cvars make sense (units/sec)
+		m_inCombatThrottleTimer.Start( 1.0f );
+
+		// only search up/down StepHeight as a cheap substitute for line of sight
+		CUtlVector< CNavArea * > nearbyAreaVector;
+		CollectSurroundingAreas( &nearbyAreaVector, GetLastKnownArea(), nav_in_combat_range.GetFloat(), StepHeight, StepHeight );
+
+		for( int i=0; i<nearbyAreaVector.Count(); ++i )
+		{
+			nearbyAreaVector[i]->OnCombat();
+		}
+	}
+
+	TheNextBots().OnWeaponFired( this, weapon );
+}
+
+//-----------------------------------------------------------------------------
+/**
+ * Invoked (by UpdateLastKnownArea) when we enter a new nav area (or it is reset to NULL)
+ */
+void CBaseCombatCharacter::OnNavAreaChanged( CNavArea *enteredArea, CNavArea *leftArea )
+{
+	VPROF_BUDGET( "CBaseCombatCharacter::OnNavAreaChanged", "NextBot" );
+
+	if ( !IsAlive() )
+	{
+		return;
+	}
+
+	if ( leftArea )
+	{
+		// remove us from old visible set
+		NavAreaCollector wasVisible;
+		leftArea->ForAllPotentiallyVisibleAreas( wasVisible );
+
+		for( int i=0; i<wasVisible.m_area.Count(); ++i )
+		{
+			CNavArea *area = wasVisible.m_area[i];
+			area->RemovePotentiallyVisibleActor( this );
+		}
+	}
+
+
+	if ( enteredArea )
+	{
+		// add us to new visible set
+		NavAreaCollector isVisible;
+		enteredArea->ForAllPotentiallyVisibleAreas( isVisible );
+
+		for( int i=0; i<isVisible.m_area.Count(); ++i )
+		{
+			CNavArea *area = isVisible.m_area[i];
+			area->AddPotentiallyVisibleActor( this );
+		}
+	}
 }
