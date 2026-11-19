@@ -38,16 +38,17 @@ void DrawGB4Way_GBuffer( CBaseVSShader *pShader, IMaterialVar** params, IShaderD
 			pContextData->m_bTexturedPolys = ( mat_perf_test_shader.GetInt() == 4 );
 
 			int nMinimalMode = ( r_4way_minimal_mode_override.GetInt() == -1 ) ? r_4way_minimal_mode.GetBool() : r_4way_minimal_mode_override.GetInt();
+			bool bForceSingleBump = false;
 			if ( pContextData->m_bTexturedPolys || nMinimalMode > 0 || mat_perf_test_shader.GetInt() == 1 || mat_perf_test_shader.GetInt() == 3 )
 			{
 				pContextData->m_bForceMinimal = true;
-				pContextData->m_bForceSingleBump = false;
 			}
 			else
 			{
 				pContextData->m_bForceMinimal = false;
-				pContextData->m_bForceSingleBump = r_4way_force_single_bump.GetBool();
+				bForceSingleBump = r_4way_force_single_bump.GetBool();
 			}
+			pContextData->m_bForceSingleBump = bForceSingleBump;
 
 			pContextData->m_bOnePixelTextures = ( mat_perf_test_shader.GetInt() == 2 || mat_perf_test_shader.GetInt() == 3 );
 		}
@@ -320,16 +321,17 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 			int nFastNormals = ( r_4way_use_fast_normals_override.GetInt() == -1 ) ? r_4way_use_fast_normals.GetBool() : r_4way_use_fast_normals_override.GetInt();
 			NOTE_UNUSED( nFastNormals );
 			int nMinimalMode = ( r_4way_minimal_mode_override.GetInt() == -1 ) ? r_4way_minimal_mode.GetBool() : r_4way_minimal_mode_override.GetInt();
+			bool bForceSingleBump = false;
 			if ( pContextData->m_bTexturedPolys || nMinimalMode > 1 || mat_perf_test_shader.GetInt() == 1 || mat_perf_test_shader.GetInt() == 3 )
 			{
 				pContextData->m_bForceMinimal = true;
-				pContextData->m_bForceSingleBump = false;
 			}
 			else
 			{
 				pContextData->m_bForceMinimal = false;
-				pContextData->m_bForceSingleBump = r_4way_force_single_bump.GetBool();
+				bForceSingleBump = r_4way_force_single_bump.GetBool();
 			}
+			pContextData->m_bForceSingleBump = bForceSingleBump;
 			pContextData->m_bFastnormalHack = false;
 
 			pContextData->m_bOnePixelTextures = ( mat_perf_test_shader.GetInt() == 2 || mat_perf_test_shader.GetInt() == 3 );
