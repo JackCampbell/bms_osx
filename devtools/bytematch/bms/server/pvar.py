@@ -4,8 +4,8 @@
 usage: pvar.py <tu path> <variants.py> <function regex> [--keep]
 
 variants.py defines OLD (text in the TU) and VARS (list of replacement texts; '' entries are skipped,
-put OLD itself first to get the baseline). Every variant is written next to the TU as
-<base>__pv<i>.cpp (with `#line 1 "<tu>"` so __FILE__ and line numbers stay the TU's), all are compiled in
+put OLD itself first to get the baseline). Every variant is written as <tu dir>/pv<pid>_<i>/<tu name> (same
+basename, so _GLOBAL__sub_I_<name> pairs; `#line 1 "<tu>"` keeps __FILE__ and line numbers; -iquote <tu dir>), all are compiled in
 one `docker run --rm --cpus $CPUS` with the TU's logged command (obj_logs/server_cmds.log, i386 scout
 image), and each object is scored with the strict matcher (obj_logs/s16/fnmatch_strict.py
 --check-literals). Prints, per variant, the TU's exact count and the status and size of the functions
@@ -52,12 +52,15 @@ def main():
     for i, v in enumerate(ns['VARS']):
         if v == '':
             continue
-        p = '%s/%s__pv%d_%d.cpp' % (os.path.dirname(tu), base, os.getpid(), i)
+        vd = '%s/pv%d_%d' % (os.path.dirname(tu), os.getpid(), i)
+        os.makedirs(SRC + '/' + vd, exist_ok=True)
+        p = '%s/%s' % (vd, name)
         open(SRC + '/' + p, 'w').write('#line 1 "%s"\n' % cpath + orig.replace(ns['OLD'], v))
         srcs.append(p)
         o = '%s/%s_v%d.o' % (od, base, i)
         objs.append((i, o))
-        c = re.sub(r' -MMD -MP -MF \S+ -MT \S+ -o \S+ -c \S+', ' -o /workspace/src/%s -c /workspace/src/%s' % (o, p), line)
+        c = re.sub(r' -MMD -MP -MF \S+ -MT \S+ -o \S+ -c \S+', ' -iquote /workspace/src/%s -o /workspace/src/%s -c /workspace/src/%s'
+                   % (os.path.dirname(tu), o, p), line)
         assert c != line, 'command shape not recognised'
         cmds.append(c)
     with open(SRC + '/' + od + '/cmds.txt', 'w') as f:
@@ -87,6 +90,7 @@ def main():
     finally:
         for p in srcs:
             os.remove(SRC + '/' + p)
+            os.rmdir(os.path.dirname(SRC + '/' + p))
         if not keep:
             subprocess.run(['rm', '-rf', SRC + '/' + od])
         else:
