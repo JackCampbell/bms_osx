@@ -161,12 +161,12 @@ inline void C_NPC_AlienSlave::ReceiveMessage( int classID, bf_read &msg )
 				}
 
 				Vector forward, right, up;
-				AngleVectors( GetLocalAngles(), &forward, &right, &up );
-				Vector vecSrc = GetLocalOrigin() + up * 36 + right * flSide * 16 + forward * 32;
+				AngleVectors( GetAbsAngles(), &forward, &right, &up );
+				Vector vecSrc = GetAbsOrigin() + up * 36 + right * flSide * 16 + forward * 32;
 
+				trace_t *pBestTrace = NULL;
 				float flDist = 1.0f;
 				trace_t tr;
-				trace_t *pBestTrace = NULL;
 				for ( int j = 0; j < 4; j++ )
 				{
 					Vector vecAim = forward * random->RandomFloat( -1, 1 ) + right * flSide * random->RandomFloat( 0, 1 ) + up * random->RandomFloat( -1, -0.25 );
