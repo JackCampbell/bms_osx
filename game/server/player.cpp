@@ -4883,6 +4883,17 @@ void CBasePlayer::InitialSpawn( void )
 }
 
 //-----------------------------------------------------------------------------
+// Purpose: Lets derived players adjust a given item before / after it spawns
+//-----------------------------------------------------------------------------
+void CBasePlayer::GiveNamedItemPreSpawn( CBaseEntity *pItem, bool bForce )
+{
+}
+
+void CBasePlayer::GiveNamedItemPostSpawn( CBaseEntity *pItem, bool bForce )
+{
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: Called everytime the player respawns
 //-----------------------------------------------------------------------------
 void CBasePlayer::Spawn( void )

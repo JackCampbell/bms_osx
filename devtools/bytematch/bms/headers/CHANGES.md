@@ -66,6 +66,7 @@ engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
 | CS:GO CTraceListData for EngineTrace004 (bms-engine-r3) | applied (36) | engine-gametrace-tracelistdata: the class stays engine-internal (f30fbcb2), `gametrace.h` keeps `ITraceListData` only |
 | engine-ienginetrace-getbrushinfo, engine-dt-send-netvar-flags (bms-engine-r3 cf383645) | applied (36) | flags patch fixes the changelevel crash; first half of the network-var port |
 | ui-engineclient015 (update), ui-vgui-surface (`DrawPrintText` bool), ui-animationcontroller (bms-ui-r2) | applied (36) | same text as integration 2 |
+| ui-engineclient015 rebased (bms-ui-r2 de8ae04f) | slots 156/157 already in (36); `IsInCommentaryMode` slot rejected again | no retail module calls `IVEngineClient` slot 163: the only `call *0x28c` sites in client, GameUI and GameUI2 are vgui_controls `Panel` code (`Panel` slot 163); it stays a `CEngineClient` virtual, same vtable |
 | ui-enginesound (bms-ui-r2) | waiting for the engine side (36) | integration 2 dropped it twice: `CEngineSoundClient/Server` still return void; header plus engine in `headers-enginesound-engine.patch` |
 | cb-ai-debugoverlay-persist (bms-cb-ai-r3), cb-weapons-dmxloader header part (bms-cb-weapons-r2) | applied (36) | `dmxloader/dmxelement.cpp` part is bms-tier-r3's |
 | ccl-world-a-iefx-bms-order (bms-ccl-world-a 41031430) | applied (36) | retail `CVEfx` has 7 interface slots |
