@@ -396,29 +396,7 @@ void CAI_BaseNPC::ClearAllSchedules(void)
 }
 
 // ==============================================================================
-
-//-----------------------------------------------------------------------------
-// Purpose:
-// Input  :
-// Output :
-//-----------------------------------------------------------------------------
-bool CAI_BaseNPC::Event_Gibbed( const CTakeDamageInfo &info )
-{
-	bool gibbed = CorpseGib( info );
-
-	if ( gibbed )
-	{
-		// don't remove players!
-		UTIL_Remove( this );
-		SetThink( NULL ); //We're going away, so don't think anymore.
-	}
-	else
-	{
-		CorpseFade();
-	}
-
-	return gibbed;
-}
+#line 422
 
 //=========================================================
 // GetFlinchActivity - determines the best type of flinch
