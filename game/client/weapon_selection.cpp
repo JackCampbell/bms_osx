@@ -600,6 +600,17 @@ C_BaseCombatWeapon *CBaseHudWeaponSelection::GetFirstPos( int iSlot )
 	return pFirstWeapon;
 }
 
+// In console buckets mode weapons sit in their controller slots
+static inline int GetHudSlot( C_BaseCombatWeapon *pWeapon )
+{
+	return ( HUDTYPE_PLUS == hud_fastswitch.GetInt() ) ? pWeapon->GetSlot_controller() : pWeapon->GetSlot();
+}
+
+static inline int GetHudPosition( C_BaseCombatWeapon *pWeapon )
+{
+	return ( HUDTYPE_PLUS == hud_fastswitch.GetInt() ) ? pWeapon->GetPosition_controller() : pWeapon->GetPosition();
+}
+#line 603
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
@@ -620,12 +631,12 @@ C_BaseCombatWeapon *CBaseHudWeaponSelection::GetNextActivePos( int iSlot, int iS
 		if ( !pWeapon )
 			continue;
 
-		if ( CanBeSelectedInHUD( pWeapon ) && pWeapon->GetSlot() == iSlot )
+		if ( CanBeSelectedInHUD( pWeapon ) && GetHudSlot( pWeapon ) == iSlot )
 		{
 			// If this weapon is lower in the slot than the current lowest, and above our desired position, it's our new winner
-			if ( pWeapon->GetPosition() <= iLowestPosition && pWeapon->GetPosition() >= iSlotPos )
+			if ( GetHudPosition( pWeapon ) <= iLowestPosition && GetHudPosition( pWeapon ) >= iSlotPos )
 			{
-				iLowestPosition = pWeapon->GetPosition();
+				iLowestPosition = GetHudPosition( pWeapon );
 				pNextWeapon = pWeapon;
 			}
 		}
@@ -654,11 +665,11 @@ C_BaseCombatWeapon *CBaseHudWeaponSelection::GetPrevActivePos( int iSlot, int iS
 		if ( !pWeapon )
 			continue;
 
-		if ( CanBeSelectedInHUD( pWeapon ) && pWeapon->GetSlot() == iSlot )
+		if ( CanBeSelectedInHUD( pWeapon ) && GetHudSlot( pWeapon ) == iSlot )
 		{
-			if ( pWeapon->GetPosition() >= iHighestPosition && pWeapon->GetPosition() <= iSlotPos )
+			if ( GetHudPosition( pWeapon ) >= iHighestPosition && GetHudPosition( pWeapon ) <= iSlotPos )
 			{
-				iHighestPosition = pWeapon->GetPosition();
+				iHighestPosition = GetHudPosition( pWeapon );
 				pPrevWeapon = pWeapon;
 			}
 		}
