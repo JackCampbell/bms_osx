@@ -61,6 +61,7 @@ class CFuncTrackTrain : public CBaseEntity
 	DECLARE_SERVERCLASS();
 
 	friend class CBasePropTrain;
+	friend class CBMS_FuncTrackTrain;
 
 public:
 	CFuncTrackTrain();
