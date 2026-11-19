@@ -83,8 +83,8 @@ void CTEEnergySplash::Test( const Vector& current_origin, const QAngle& current_
 }
 
 IMPLEMENT_SERVERCLASS_ST_NOBASE( CTEEnergySplash, DT_TEEnergySplash)
-	SendPropVector( SENDINFO(m_vecPos), -1, SPROP_COORD),
-	SendPropVector( SENDINFO(m_vecDir), -1, SPROP_COORD),
+	SendPropVector( SENDINFO(m_vecPos), -1, SPROP_COORD_MP),
+	SendPropVector( SENDINFO(m_vecDir), -1, SPROP_COORD_MP),
 	SendPropInt( SENDINFO(m_bExplosive), 1, SPROP_UNSIGNED),
 END_SEND_TABLE()
 

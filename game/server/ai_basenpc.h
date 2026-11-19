@@ -767,7 +767,9 @@ private:
 	CAI_Schedule *		m_pSchedule;
 	int					m_IdealSchedule;
 	AIScheduleState_t	m_ScheduleState;
+protected:
 	int					m_failSchedule;				// Schedule type to choose if current schedule fails
+private:
 	bool				m_bDoPostRestoreRefindPath;
 
 	bool				m_bUsingStandardThinkTime;
@@ -821,7 +823,6 @@ public:
 	// Return "true" to signal a schedule interrupt is desired
 	virtual bool OnBehaviorChangeStatus(  CAI_BehaviorBase *pBehavior, bool fCanFinishSchedule ) { return false; }
 
-private:
 	virtual CAI_BehaviorBase **	AccessBehaviors() 	{ return NULL; }
 	virtual int					NumBehaviors()		{ return 0; }
 

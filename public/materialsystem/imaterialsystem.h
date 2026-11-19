@@ -1255,7 +1255,7 @@ struct GPU_XogState_t
 
 struct GPU_NIHI_SHIELD_DATA_t
 {
-	bool m_bEnabled;
+	bool bSkipImpactPoints;
 	Vector4D m_vecData0;
 	Vector4D m_vecData1;
 	int m_nData0[3];

@@ -192,27 +192,35 @@ template<typename T>
 FORCEINLINE void NetworkVarConstruct( T &x ) {}
 FORCEINLINE void NetworkVarConstruct( color32_s &x ) {}
 
-template< class Type, class Changer >
-class CNetworkVarBase
+class CNetworkVarFlagsBase
 {
 public:
-	inline CNetworkVarBase()
+	// A combination of NETWORKVAR_ flags. SendProps store these for additional information
+	// about what kind of CNetworkVar the SendProp is linked to.
+	static FORCEINLINE int GetNetworkVarFlags() { return 0; }
+};
+
+template< class Type, class Changer >
+class CNetworkVarBase : public CNetworkVarFlagsBase
+{
+public:
+	CNetworkVarBase()
 	{
 	}
 
 	template< class C >
-	const Type& operator=( const C &val ) 
+	FORCEINLINE const Type& operator=( const C &val ) 
 	{ 
 		return Set( ( const Type )val ); 
 	}
 	
 	template< class C >
-	const Type& operator=( const CNetworkVarBase< C, Changer > &val ) 
+	FORCEINLINE const Type& operator=( const CNetworkVarBase< C, Changer > &val ) 
 	{ 
 		return Set( ( const Type )val.m_Value ); 
 	}
 	
-	const Type& Set( const Type &val )
+	FORCEINLINE const Type& Set( const Type &val )
 	{
 		if ( m_Value != val )
 		{
@@ -222,66 +230,66 @@ public:
 		return m_Value;
 	}
 	
-	Type& GetForModify()
+	FORCEINLINE Type& GetForModify()
 	{
 		NetworkStateChanged();
 		return m_Value;
 	}
 
 	template< class C >
-	const Type& operator+=( const C &val ) 
+	FORCEINLINE const Type& operator+=( const C &val ) 
 	{
 		return Set( m_Value + ( const Type )val ); 
 	}
 
 	template< class C >
-	const Type& operator-=( const C &val ) 
+	FORCEINLINE const Type& operator-=( const C &val ) 
 	{
 		return Set( m_Value - ( const Type )val ); 
 	}
 	
 	template< class C >
-	const Type& operator/=( const C &val ) 
+	FORCEINLINE const Type& operator/=( const C &val ) 
 	{
 		return Set( m_Value / ( const Type )val ); 
 	}
 	
 	template< class C >
-	const Type& operator*=( const C &val ) 
+	FORCEINLINE const Type& operator*=( const C &val ) 
 	{
 		return Set( m_Value * ( const Type )val ); 
 	}
 	
 	template< class C >
-	const Type& operator^=( const C &val ) 
+	FORCEINLINE const Type& operator^=( const C &val ) 
 	{
 		return Set( m_Value ^ ( const Type )val ); 
 	}
 
 	template< class C >
-	const Type& operator|=( const C &val ) 
+	FORCEINLINE const Type& operator|=( const C &val ) 
 	{
 		return Set( m_Value | ( const Type )val ); 
 	}
 
-	const Type& operator++()
+	FORCEINLINE const Type& operator++()
 	{
 		return (*this += 1);
 	}
 
-	Type operator--()
+	FORCEINLINE Type operator--()
 	{
 		return (*this -= 1);
 	}
 	
-	Type operator++( int ) // postfix version..
+	FORCEINLINE Type operator++( int ) // postfix version..
 	{
 		Type val = m_Value;
 		(*this += 1);
 		return val;
 	}
 
-	Type operator--( int ) // postfix version..
+	FORCEINLINE Type operator--( int ) // postfix version..
 	{
 		Type val = m_Value;
 		(*this -= 1);
@@ -292,22 +300,22 @@ public:
 	// CNetworkVarBase<unsigned char> = 0x1
 	// (it warns about converting from an int to an unsigned char).
 	template< class C >
-	const Type& operator&=( const C &val ) 
+	FORCEINLINE const Type& operator&=( const C &val ) 
 	{	
 		return Set( m_Value & ( const Type )val ); 
 	}
 
-	operator const Type&() const 
+	FORCEINLINE operator const Type&() const 
 	{
 		return m_Value; 
 	}
 	
-	const Type& Get() const 
+	FORCEINLINE const Type& Get() const 
 	{
 		return m_Value; 
 	}
 	
-	const Type* operator->() const 
+	FORCEINLINE const Type* operator->() const 
 	{
 		return &m_Value; 
 	}
@@ -315,11 +323,21 @@ public:
 	Type m_Value;
 
 protected:
-	inline void NetworkStateChanged()
+	FORCEINLINE void NetworkStateChanged()
 	{
 		Changer::NetworkStateChanged( this );
 	}
+
+	FORCEINLINE void NetworkStateChanged( void *pVar )
+	{
+		Changer::NetworkStateChanged( this, pVar );
+	}
 };
+
+
+
+#include "networkvar_vector.h"
+
 
 
 template< class Type, class Changer >
@@ -371,91 +389,7 @@ protected:
 };
 
 
-// Network vector wrapper.
-template< class Type, class Changer >
-class CNetworkVectorBase : public CNetworkVarBase< Type, Changer >
-{
-public:
-	inline void Init( float ix=0, float iy=0, float iz=0 ) 
-	{
-		SetX( ix );
-		SetY( iy );
-		SetZ( iz );
-	}
-	
-	const Type& operator=( const Type &val ) 
-	{ 
-		return CNetworkVarBase< Type, Changer >::Set( val ); 
-	}
-
-	const Type& operator=( const CNetworkVectorBase<Type,Changer> &val ) 
-	{ 
-		return CNetworkVarBase<Type,Changer>::Set( val.m_Value );
-	}
-
-	inline float GetX() const { return CNetworkVectorBase<Type,Changer>::m_Value.x; }
-	inline float GetY() const { return CNetworkVectorBase<Type,Changer>::m_Value.y; }
-	inline float GetZ() const { return CNetworkVectorBase<Type,Changer>::m_Value.z; }
-	inline float operator[]( int i ) const { return CNetworkVectorBase<Type,Changer>::m_Value[i]; }
-
-	inline void SetX( float val ) { DetectChange( CNetworkVectorBase<Type,Changer>::m_Value.x, val ); }
-	inline void SetY( float val ) { DetectChange( CNetworkVectorBase<Type,Changer>::m_Value.y, val ); }
-	inline void SetZ( float val ) { DetectChange( CNetworkVectorBase<Type,Changer>::m_Value.z, val ); }
-	inline void Set( int i, float val ) { DetectChange( CNetworkVectorBase<Type,Changer>::m_Value[i], val ); }
-
-	bool operator==( const Type &val ) const 
-	{ 
-		return CNetworkVectorBase<Type,Changer>::m_Value == (Type)val; 
-	}
-
-	bool operator!=( const Type &val ) const 
-	{
-		return CNetworkVectorBase<Type,Changer>::m_Value != (Type)val; 
-	}
-
-	const Type operator+( const Type &val ) const 
-	{
-		return CNetworkVectorBase<Type,Changer>::m_Value + val; 
-	}
-
-	const Type operator-( const Type &val ) const
-	{ 
-		return CNetworkVectorBase<Type,Changer>::m_Value - val; 
-	}
-
-	const Type operator*( const Type &val ) const
-	{
-		return CNetworkVectorBase<Type,Changer>::m_Value * val; 
-	}
-
-	const Type& operator*=( float val )
-	{
-		return CNetworkVarBase< Type, Changer >::Set( CNetworkVectorBase<Type,Changer>::m_Value * val );
-	}
-
-	const Type operator*( float val ) const
-	{
-		return CNetworkVectorBase<Type,Changer>::m_Value * val; 
-	}
-
-	const Type operator/( const Type &val ) const
-	{
-		return CNetworkVectorBase<Type,Changer>::m_Value / val; 
-	}
-
-private:
-	inline void DetectChange( float &out, float in ) 
-	{
-		if ( out != in ) 
-		{
-			CNetworkVectorBase<Type,Changer>::NetworkStateChanged();
-			out = in;
-		}
-	}
-};
-
-
-// Network vector wrapper.
+// Network quaternion wrapper.
 template< class Type, class Changer >
 class CNetworkQuaternionBase : public CNetworkVarBase< Type, Changer >
 {
@@ -627,11 +561,6 @@ private:
 		NETWORK_VAR_START( type, name ) \
 		NETWORK_VAR_END( type, name, CNetworkVarBase, NetworkStateChanged_##name )
 
-	#define CNetworkVectorForDerived( name ) \
-		virtual void NetworkStateChanged_##name() {} \
-		virtual void NetworkStateChanged_##name( void *pVar ) {} \
-		CNetworkVectorInternal( Vector, name, NetworkStateChanged_##name )
-		
 	#define CNetworkHandleForDerived( type, name ) \
 		virtual void NetworkStateChanged_##name() {} \
 		virtual void NetworkStateChanged_##name( void *pVar ) {} \
@@ -663,14 +592,6 @@ private:
 
 
 
-// Vectors + some convenient helper functions.
-#define CNetworkVector( name ) CNetworkVectorInternal( Vector, name, NetworkStateChanged )
-#define CNetworkQAngle( name ) CNetworkVectorInternal( QAngle, name, NetworkStateChanged )
-
-#define CNetworkVectorInternal( type, name, stateChangedFn ) \
-	NETWORK_VAR_START( type, name ) \
-	NETWORK_VAR_END( type, name, CNetworkVectorBase, stateChangedFn )
-
 #define CNetworkQuaternion( name ) \
 	NETWORK_VAR_START( Quaternion, name ) \
 	NETWORK_VAR_END( Quaternion, name, CNetworkQuaternionBase, NetworkStateChanged )
@@ -685,7 +606,7 @@ private:
 	class NetworkVar_##name; \
 	friend class NetworkVar_##name; \
 	typedef ThisClass MakeANetworkVar_##name; \
-	class NetworkVar_##name \
+	class NetworkVar_##name : public CNetworkVarFlagsBase\
 	{ \
 	public: \
 		NetworkVar_##name() { m_Value[0] = '\0'; } \
@@ -704,6 +625,7 @@ private:
 	private: \
 		char m_Value[length]; \
 	}; \
+	typedef NetworkVar_##name NetworkVarType_##name; \
 	NetworkVar_##name name;
 
 
@@ -718,11 +640,7 @@ private:
 	class NetworkVar_##name \
 	{ \
 	public: \
-		inline NetworkVar_##name() \
-		{ \
-			for ( int i = 0 ; i < count ; ++i ) \
-				NetworkVarConstruct( m_Value[i] ); \
-		} \
+		inline NetworkVar_##name() {} \
 		template <typename T> friend int ServerClassInit(T *);	\
 		const type& operator[]( int i ) const \
 		{ \
@@ -777,14 +695,20 @@ private:
 		template <typename T> friend int ServerClassInit(T *);
 
 
-#define NETWORK_VAR_END( type, name, base, stateChangedFn ) \
+// pChangedPtr could be the Y or Z component of a vector, so possibly != to pNetworkVar.
+#define NETWORK_VAR_END( networkVarType, networkVarName, baseClassName, stateChangedFn ) \
 	public: \
-		static inline void NetworkStateChanged( void *ptr ) \
+		static inline void NetworkStateChanged( void *pNetworkVar, void *pChangedPtr ) \
 		{ \
-			CHECK_USENETWORKVARS ((ThisClass*)(((char*)ptr) - MyOffsetOf(ThisClass,name)))->stateChangedFn( ptr ); \
+			CHECK_USENETWORKVARS ((ThisClass*)(((char*)pNetworkVar) - MyOffsetOf(ThisClass,networkVarName)))->stateChangedFn( pChangedPtr ); \
+		} \
+		static inline void NetworkStateChanged( void *pNetworkVar ) \
+		{ \
+			NetworkStateChanged( pNetworkVar, pNetworkVar ); \
 		} \
 	}; \
-	base< type, NetworkVar_##name > name;
+	typedef baseClassName< networkVarType, NetworkVar_##networkVarName > NetworkVarType_##networkVarName; \
+	baseClassName< networkVarType, NetworkVar_##networkVarName > networkVarName;
 
 
 

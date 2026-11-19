@@ -333,6 +333,11 @@ inline int UTIL_PointContents( const Vector &vec )
 	return enginetrace->GetPointContents( vec );
 }
 
+inline int UTIL_PointContents( const Vector &vec, int contentsMask )
+{
+	return enginetrace->GetPointContents( vec, contentsMask );
+}
+
 // Sweeps against a particular model, using collision rules 
 void UTIL_TraceModel( const Vector &vecStart, const Vector &vecEnd, const Vector &hullMin, 
 					  const Vector &hullMax, CBaseEntity *pentModel, int collisionGroup, trace_t *ptr );
@@ -350,6 +355,7 @@ bool		UTIL_ShouldShowBlood( int bloodColor );
 void		UTIL_BloodDrips( const Vector &origin, const Vector &direction, int color, int amount, CBaseEntity *pEntity = NULL );
 
 void		UTIL_BloodImpact( const Vector &pos, const Vector &dir, int color, int amount, CBaseEntity *pEntity = NULL );
+void		UTIL_ArmorImpactEffect( const Vector &origin, const Vector &direction, int amount, CBaseEntity *pEntity = NULL );
 void		UTIL_BloodDecalTrace( trace_t *pTrace, int bloodColor );
 void		UTIL_DecalTrace( trace_t *pTrace, char const *decalName );
 bool		UTIL_IsSpaceEmpty( CBaseEntity *pMainEnt, const Vector &vMin, const Vector &vMax );

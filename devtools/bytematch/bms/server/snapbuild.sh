@@ -14,7 +14,7 @@ cd "$TREE"
 for d in common public game devtools thirdparty; do cp -cR "$d" "$SNAP/"; done
 cp -cR utils/common utils/lzma "$SNAP/utils/"
 find "$SNAP/game" -maxdepth 3 -type d -name 'obj_*' -prune -exec rm -rf {} +
-export DOCKER_NAME=${DOCKER_NAME:-sr2-$VAR} PATH="$HERE/dockername:$PATH"
+export DOCKER_NAME=${DOCKER_NAME:-sr2-${VAR#sr2-}} PATH="$HERE/dockername:$PATH"
 docker rm -f "$DOCKER_NAME" >/dev/null 2>&1 || true
 JOBS=${JOBS:-6} SRC="$SNAP" LOGS="$TREE/obj_logs" "$TREE/devtools/bytematch/bms/linux/build_batch.sh" "$VAR" "game/server:$MAK"
 rm -rf "$TREE/game/server/obj_$VAR"

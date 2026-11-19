@@ -4283,5 +4283,8 @@ int CAI_MarineAssaultBehavior::TranslateSchedule( int scheduleType )
 
 bool CAI_MarineAssaultBehavior::ShouldTakeCoverFromSound( CSound *pSound )
 {
-	return false;
+	if ( pSound->SoundContext() & SOUND_CONTEXT_MORTAR )
+		return false;
+
+	return BaseClass::ShouldTakeCoverFromSound( pSound );
 }

@@ -98,7 +98,7 @@ void CTEDynamicLight::Test( const Vector& current_origin, const QAngle& current_
 }
 
 IMPLEMENT_SERVERCLASS_ST(CTEDynamicLight, DT_TEDynamicLight)
-	SendPropVector( SENDINFO(m_vecOrigin), -1, SPROP_COORD),
+	SendPropVector( SENDINFO(m_vecOrigin), -1, SPROP_COORD_MP),
 	SendPropInt( SENDINFO(r), 8, SPROP_UNSIGNED ),
 	SendPropInt( SENDINFO(g), 8, SPROP_UNSIGNED ),
 	SendPropInt( SENDINFO(b), 8, SPROP_UNSIGNED ),

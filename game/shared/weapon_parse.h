@@ -12,6 +12,9 @@
 #endif
 
 #include "shareddefs.h"
+#ifdef GAME_DLL
+#include "bm_params_manager.h"
+#endif
 
 class IFileSystem;
 
@@ -45,7 +48,39 @@ typedef enum {
 	NUM_SHOOT_SOUND_TYPES,
 } WeaponSound_t;
 
+#ifdef GAME_DLL
+inline int GetWeaponSoundFromString( const char *pszString )
+{
+	static const char *pWeaponSoundCategories[ NUM_SHOOT_SOUND_TYPES ] = 
+	{
+		"empty",
+		"single_shot",
+		"single_shot_npc",
+		"double_shot",
+		"double_shot_npc",
+		"burst",
+		"reload",
+		"reload_npc",
+		"melee_miss",
+		"melee_hit",
+		"melee_hit_world",
+		"special1",
+		"special2",
+		"special3",
+		"taunt",
+		"deploy"
+	};
+
+	for ( int i = EMPTY; i < NUM_SHOOT_SOUND_TYPES; i++ )
+	{
+		if ( !Q_stricmp(pszString,pWeaponSoundCategories[i]) )
+			return (WeaponSound_t)i;
+	}
+	return -1;
+}
+#else
 int GetWeaponSoundFromString( const char *pszString );
+#endif
 
 #define MAX_SHOOT_SOUNDS	16			// Maximum number of shoot sounds per shoot type
 
@@ -132,6 +167,24 @@ public:
 
 };
 
+#ifdef GAME_DLL
+// The server looks weapons up in the gameplay params (scripts/gameplay/*.dmx); there is no weapon script database
+inline bool ReadWeaponDataFromFileForSlot( IFileSystem* filesystem, const char *szWeaponName, 
+	WEAPON_FILE_INFO_HANDLE *phandle, const unsigned char *pICEKey = NULL )
+{
+	*phandle = GetParamsManager()->GetParamsInstanceHandle( szWeaponName );
+	return ( *phandle != GetParamsManager()->GetInvalidInstanceHandle() );
+}
+
+inline WEAPON_FILE_INFO_HANDLE GetInvalidWeaponInfoHandle( void )
+{
+	return GetParamsManager()->GetInvalidInstanceHandle();
+}
+
+inline void PrecacheFileWeaponInfoDatabase( IFileSystem *filesystem, const unsigned char *pICEKey )
+{
+}
+#else
 // The weapon parse function
 bool ReadWeaponDataFromFileForSlot( IFileSystem* filesystem, const char *szWeaponName, 
 	WEAPON_FILE_INFO_HANDLE *phandle, const unsigned char *pICEKey = NULL );
@@ -142,6 +195,7 @@ WEAPON_FILE_INFO_HANDLE LookupWeaponInfoSlot( const char *name );
 FileWeaponInfo_t *GetFileWeaponInfoFromHandle( WEAPON_FILE_INFO_HANDLE handle );
 WEAPON_FILE_INFO_HANDLE GetInvalidWeaponInfoHandle( void );
 void PrecacheFileWeaponInfoDatabase( IFileSystem *filesystem, const unsigned char *pICEKey );
+#endif
 
 
 // 
@@ -156,6 +210,15 @@ KeyValues* ReadEncryptedKVFile( IFileSystem *filesystem, const char *szFilenameW
 
 // Each game implements this. It can return a derived class and override Parse() if it wants.
 extern FileWeaponInfo_t* CreateWeaponInfo();
+
+#ifdef GAME_DLL
+#include "bm_params_weapons.h"
+
+inline weaponParams_t *GetFileWeaponInfoFromHandle( WEAPON_FILE_INFO_HANDLE handle )
+{
+	return static_cast< weaponParams_t * >( GetParamsManager()->GetParamsInstance( handle ) );
+}
+#endif
 
 
 #endif // WEAPON_PARSE_H
