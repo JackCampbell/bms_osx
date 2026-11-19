@@ -1,0 +1,41 @@
+diff --git a/game/client/iviewrender.h b/game/client/iviewrender.h
+index 73701010..5c030a09 100644
+--- a/game/client/iviewrender.h
++++ b/game/client/iviewrender.h
+@@ -136,6 +136,8 @@ public:
+ 	virtual bool		UpdateShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView ) = 0;
+ 	// Black Mesa: cascaded shadow map depth views; the six flags are stored on the depth view (meaning not recovered)
+ 	virtual bool		UpdateCSMShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView, bool bFlag0, bool bFlag1, bool bFlag2, bool bFlag3, bool bFlag4, bool bDynamic ) = 0;
++	// Black Mesa: deferred renderer shadow depth views (flashlight; retail CViewRender 0x708930)
++	virtual bool		UpdateDeferredShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView, bool bFlag0, bool bFlag1, bool bFlag2, bool bFlag3, bool bFlag4, bool bFlag5, bool bFlag6, bool bFlag7 ) = 0;
+ 
+ 	virtual IReplayScreenshotSystem *GetReplayScreenshotSystem() = 0;
+ 
+diff --git a/game/client/viewrender.cpp b/game/client/viewrender.cpp
+index ac327614..dcb016bb 100644
+--- a/game/client/viewrender.cpp
++++ b/game/client/viewrender.cpp
+@@ -1313,6 +1313,11 @@ bool CViewRender::UpdateCSMShadowDepthTexture( ITexture *pRenderTarget, ITexture
+ {
+ 	return UpdateShadowDepthTexture( pRenderTarget, pDepthTexture, shadowView );
+ }
++
++bool CViewRender::UpdateDeferredShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView, bool bFlag0, bool bFlag1, bool bFlag2, bool bFlag3, bool bFlag4, bool bFlag5, bool bFlag6, bool bFlag7 )
++{
++	return UpdateShadowDepthTexture( pRenderTarget, pDepthTexture, shadowView );
++}
+ #line 1310
+ 
+ //-----------------------------------------------------------------------------
+diff --git a/game/client/viewrender.h b/game/client/viewrender.h
+index b130dc2b..b40ef61e 100644
+--- a/game/client/viewrender.h
++++ b/game/client/viewrender.h
+@@ -414,6 +414,7 @@ public:
+ 
+ 	virtual bool		UpdateShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView );
+ 	virtual bool		UpdateCSMShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView, bool bFlag0, bool bFlag1, bool bFlag2, bool bFlag3, bool bFlag4, bool bDynamic );
++	virtual bool		UpdateDeferredShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView, bool bFlag0, bool bFlag1, bool bFlag2, bool bFlag3, bool bFlag4, bool bFlag5, bool bFlag6, bool bFlag7 );
+ 
+ 	int GetBaseDrawFlags() { return m_BaseDrawFlags; }
+ 	virtual bool ShouldForceNoVis()  { return m_bForceNoVis; }
