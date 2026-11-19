@@ -772,6 +772,11 @@ void CBaseCombatCharacter::Precache()
 	PrecacheScriptSound( "BaseCombatCharacter.CorpseGib" );
 	PrecacheScriptSound( "BaseCombatCharacter.StopWeaponSounds" );
 	PrecacheScriptSound( "BaseCombatCharacter.AmmoPickup" );
+	PrecacheScriptSound( "Flesh.Break" );
+	PrecacheParticleSystem( "corpse_bleedout_red" );
+	PrecacheParticleSystem( "corpse_bleedout_green" );
+	PrecacheParticleSystem( "corpse_bleedout_yellow" );
+#line 775
 
 	for ( int i = m_Relationship.Count() - 1; i >= 0 ; i--) 
 	{
@@ -1300,39 +1305,63 @@ CBaseEntity *CBaseCombatCharacter::CheckTraceHullAttack( const Vector &vStart, c
 
 bool  CBaseCombatCharacter::Event_Gibbed( const CTakeDamageInfo &info )
 {
-	bool fade = false;
-
-	if ( HasHumanGibs() )
-	{
-		ConVarRef violence_hgibs( "violence_hgibs" );
-		if ( violence_hgibs.IsValid() && violence_hgibs.GetInt() == 0 )
-		{
-			fade = true;
-		}
-	}
-	else if ( HasAlienGibs() )
-	{
-		ConVarRef violence_agibs( "violence_agibs" );
-		if ( violence_agibs.IsValid() && violence_agibs.GetInt() == 0 )
-		{
-			fade = true;
-		}
-	}
+	if ( IsPlayer() )
+		return false;
+#line 1321
 
 	m_takedamage	= DAMAGE_NO;
 	AddSolidFlags( FSOLID_NOT_SOLID );
 	m_lifeState		= LIFE_DEAD;
 
-	if ( fade )
+	EmitSound( "BaseCombatCharacter.BmsCorpseGib" );
+
+	if ( !m_bForceServerGibs )
 	{
-		CorpseFade();
-		return false;
+		m_nDeathFlags |= 1;
+
+		Vector forceVector = CalcDamageForceVector( info );
+		if ( !BecomeRagdoll( info, forceVector ) )
+		{
+			CorpseFade();
+			return false;
+		}
+		return true;
+	}
+
+	IPhysicsObject *pPhysics = VPhysicsGetObject();
+	Vector velocity;
+	AngularImpulse angVelocity;
+	Vector origin;
+	QAngle angles;
+	if ( pPhysics )
+	{
+		pPhysics->GetVelocity( &velocity, &angVelocity );
+		pPhysics->GetPosition( &origin, &angles );
+		pPhysics->RecheckCollisionFilter();
+#line 1330
 	}
 	else
 	{
-		AddEffects( EF_NODRAW ); // make the model invisible.
-		return CorpseGib( info );
+		velocity = GetAbsVelocity();
+		QAngleToAngularImpulse( GetLocalAngularVelocity(), angVelocity );
+		origin = GetAbsOrigin();
+		angles = GetAbsAngles();
 	}
+
+	breakablepropparams_t params( GetAbsOrigin(), GetAbsAngles(), velocity, angVelocity );
+	params.impactEnergyScale = m_impactEnergyScale;
+	params.defCollisionGroup = GetCollisionGroup();
+	if ( params.defCollisionGroup == COLLISION_GROUP_NONE )
+	{
+		params.defCollisionGroup = COLLISION_GROUP_INTERACTIVE;
+	}
+	params.defBurstScale = 100;
+	params.nGibType = BM_GIB_NPC;
+	PropBreakableCreateAll( GetModelIndex(), pPhysics, params, this, -1, false, true, true );
+
+	RemoveDeferred();
+	return true;
+#line 1336
 }
 
 

@@ -600,6 +600,17 @@ C_BaseCombatWeapon *CBaseHudWeaponSelection::GetFirstPos( int iSlot )
 	return pFirstWeapon;
 }
 
+// In console buckets mode weapons sit in their controller slots
+static inline int GetHudSlot( C_BaseCombatWeapon *pWeapon )
+{
+	return ( HUDTYPE_PLUS == hud_fastswitch.GetInt() ) ? pWeapon->GetSlot_controller() : pWeapon->GetSlot();
+}
+
+static inline int GetHudPosition( C_BaseCombatWeapon *pWeapon )
+{
+	return ( HUDTYPE_PLUS == hud_fastswitch.GetInt() ) ? pWeapon->GetPosition_controller() : pWeapon->GetPosition();
+}
+#line 603
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
@@ -620,16 +631,49 @@ C_BaseCombatWeapon *CBaseHudWeaponSelection::GetNextActivePos( int iSlot, int iS
 		if ( !pWeapon )
 			continue;
 
-		if ( CanBeSelectedInHUD( pWeapon ) && pWeapon->GetSlot() == iSlot )
+		if ( CanBeSelectedInHUD( pWeapon ) && GetHudSlot( pWeapon ) == iSlot )
 		{
 			// If this weapon is lower in the slot than the current lowest, and above our desired position, it's our new winner
-			if ( pWeapon->GetPosition() <= iLowestPosition && pWeapon->GetPosition() >= iSlotPos )
+			if ( GetHudPosition( pWeapon ) <= iLowestPosition && GetHudPosition( pWeapon ) >= iSlotPos )
 			{
-				iLowestPosition = pWeapon->GetPosition();
+				iLowestPosition = GetHudPosition( pWeapon );
 				pNextWeapon = pWeapon;
 			}
 		}
 	}
 
 	return pNextWeapon;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: returns the highest weapon in the slot at or below the given position
+//-----------------------------------------------------------------------------
+C_BaseCombatWeapon *CBaseHudWeaponSelection::GetPrevActivePos( int iSlot, int iSlotPos )
+{
+	if ( iSlotPos >= MAX_WEAPON_POSITIONS || iSlot >= MAX_WEAPON_SLOTS )
+		return NULL;
+
+	int iHighestPosition = 0;
+	C_BaseCombatWeapon *pPrevWeapon = NULL;
+
+	C_BasePlayer *player = C_BasePlayer::GetLocalPlayer();
+	if ( !player )
+		return NULL;
+	for ( int i = 0; i < MAX_WEAPONS; i++ )
+	{
+		C_BaseCombatWeapon *pWeapon = player->GetWeapon( i );
+		if ( !pWeapon )
+			continue;
+
+		if ( CanBeSelectedInHUD( pWeapon ) && GetHudSlot( pWeapon ) == iSlot )
+		{
+			if ( GetHudPosition( pWeapon ) >= iHighestPosition && GetHudPosition( pWeapon ) <= iSlotPos )
+			{
+				iHighestPosition = GetHudPosition( pWeapon );
+				pPrevWeapon = pWeapon;
+			}
+		}
+	}
+
+	return pPrevWeapon;
 }

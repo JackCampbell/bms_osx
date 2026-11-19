@@ -13,6 +13,8 @@
 #include "movehelper_server.h"
 #include "shake.h"				// For screen fade constants
 #include "engine/IEngineSound.h"
+#include "particle_parse.h"
+#line 16
 
 //=============================================================================
 // HPE_BEGIN
@@ -359,11 +361,13 @@ void CMoveHelperServer::Con_NPrintf( int idx, char const* pFormat, ...)
 //-----------------------------------------------------------------------------
 bool CMoveHelperServer::PlayerFallingDamage( void )
 {
-	float flFallDamage = g_pGameRules->FlPlayerFallDamage( m_pHostPlayer );	
+	extern ConVar sv_falldamagescale;
+	float flFallDamage = g_pGameRules->FlPlayerFallDamage( m_pHostPlayer ) * sv_falldamagescale.GetFloat();
+#line 363
 	if ( flFallDamage > 0 )
 	{
 		m_pHostPlayer->TakeDamage( CTakeDamageInfo( GetContainingEntity(INDEXENT(0)), GetContainingEntity(INDEXENT(0)), flFallDamage, DMG_FALL ) ); 
-		StartSound( m_pHostPlayer->GetAbsOrigin(), "Player.FallDamage" );
+		StartSound( m_pHostPlayer->GetAbsOrigin(), m_pHostPlayer->GetFallPainSound() );
 
         //=============================================================================
         // HPE_BEGIN:
@@ -386,6 +390,16 @@ bool CMoveHelperServer::PlayerFallingDamage( void )
         //=============================================================================
 
     }
+	else
+	{
+		CSingleUserRecipientFilter filter( m_pHostPlayer );
+		filter.MakeReliable();
+		UserMessageBegin( filter, "TakeNoFallDamage" );
+		MessageEnd();
+
+		DispatchParticleEffect( "fall_shockwave", m_pHostPlayer->GetAbsOrigin(), m_pHostPlayer->GetAbsAngles(), m_pHostPlayer );
+	}
+#line 389
 
 	if ( m_pHostPlayer->m_iHealth <= 0 )
 	{

@@ -4605,24 +4605,70 @@ void PrecacheInstancedScene( char const *pszScene )
 		g_pFullFileSystem->Size( pszScene );
 	}
 
-	// verify existence, cache is pre-populated, should be there
-	SceneCachedData_t sceneData;
-	if ( !scenefilecache->GetSceneCachedData( pszScene, &sceneData ) )
+	SceneCachedData_t sceneData = { 0, 0, -1 };
+
+	char loadfile[ MAX_PATH ];
+	Q_strncpy( loadfile, pszScene, sizeof( loadfile ) );
+	Q_SetExtension( loadfile, ".vcd", sizeof( loadfile ) );
+	Q_FixSlashes( loadfile );
+
+	void *pBuffer = NULL;
+	if ( filesystem->ReadFileEx( loadfile, NULL, &pBuffer, true ) )
 	{
-		// Scenes are sloppy and don't always exist.
-		// A scene that is not in the pre-built cache image, but on disk, is a true error.
-		if ( developer.GetInt() && ( IsX360() && ( g_pFullFileSystem->GetDVDMode() != DVDMODE_STRICT ) && g_pFullFileSystem->FileExists( pszScene, "GAME" ) ) )
+		g_TokenProcessor.SetBuffer( (char *)pBuffer );
+		CChoreoScene *pScene = ChoreoLoadScene( loadfile, NULL, &g_TokenProcessor, Scene_Printf );
+		if ( pScene )
 		{
-			Warning( "PrecacheInstancedScene: Missing scene '%s' from scene image cache.\nRebuild scene image cache!\n", pszScene );
+			unsigned int msecs = (unsigned int)( pScene->FindStopTime() * 1000.0f + 0.5f );
+
+			for ( int i = 0; i < pScene->GetNumEvents(); i++ )
+			{
+				CChoreoEvent *pEvent = pScene->GetEvent( i );
+				if ( !pEvent )
+					continue;
+
+				switch ( pEvent->GetType() )
+				{
+				default:
+					break;
+				case CChoreoEvent::SPEAK:
+					{
+						CBaseEntity::PrecacheScriptSound( pEvent->GetParameters() );
+
+						if ( pEvent->GetCloseCaptionType() == CChoreoEvent::CC_MASTER && 
+							 pEvent->GetNumSlaves() > 0 )
+						{
+							char tok[ CChoreoEvent::MAX_CCTOKEN_STRING ];
+							if ( pEvent->GetPlaybackCloseCaptionToken( tok, sizeof( tok ) ) )
+							{
+								CBaseEntity::PrecacheScriptSound( tok );
+							}
+						}
+					}
+					break;
+				}
+			}
+
+			SceneCachedData_t cachedData = { msecs, 0, -1 };
+			scenefilecache->DynamicAddCache( loadfile, &cachedData );
+
+			delete pScene;
 		}
 	}
-	else
+	else if ( scenefilecache->GetSceneCachedData( pszScene, &sceneData ) )
+#line 4620
 	{
 		for ( int i = 0; i < sceneData.numSounds; ++i )
 		{
 			short stringId = scenefilecache->GetSceneCachedSound( sceneData.sceneId, i );
 			CBaseEntity::PrecacheScriptSound( scenefilecache->GetSceneString( stringId ) );
 		}
+	}
+
+	if ( pBuffer )
+	{
+		delete[] (char *)pBuffer;
+#line 4626
 	}
 
 	g_pStringTableClientSideChoreoScenes->AddString( CBaseEntity::IsServer(), pszScene );

@@ -1446,6 +1446,22 @@ it) constructs its CSM GPU data member: two bools, four floats, an identity
 matrix, then eight floats. Elsewhere in our tree the struct only appears
 behind pointers (`SetGpuCsmData`, `GetGpuCsmData`), so no other code changes.
 
+### 81. bms-engine-r3 25c4283e: `AdjustSurfPointData`, level flags, changes-often priority
+
+- `engine-builddisp-adjustsurfpointdata`: CS:GO's `CCoreDispSurface::AdjustSurfPointData`
+  (Kisak-Strike 9cec48ae `public/builddisp.cpp`) also rotates the multiblend, alpha-blend and
+  blend-colour arrays. Retail engine_srv 0x40fc0 is 1,118 B (ours 488). Measured here (single TU,
+  engine-r3's `engine_linux32_srv.mak`): `builddisp.o` 82 / 82 exact, 46,577 / 46,577 B against
+  engine_srv (requester's baseline 81 / 82); both scout images' `as` give the same object. Only the
+  engine (engine.so, engine_srv) builds this file among the shipped Linux modules.
+- `engine-bspfile-lvlflags`: level flags 0x4 / 0x8 / 0x10 (CS:GO names) and Black Mesa's 0x20 /
+  0x40 / 0x1000 / 0x2000 (names from retail's globals), tested by retail `Map_CheckFeatureFlags`.
+- `engine-dt-send-changes-often-priority`: `SENDPROP_CHANGES_OFTEN_PRIORITY` 64 (CS:GO
+  `dt_send.h`), compared by retail `SendTable_SortByPriority`.
+
+The two defines change no code by themselves; engine-r3 defines them under `#ifndef` until this
+lands and can drop those fallbacks after merging.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
