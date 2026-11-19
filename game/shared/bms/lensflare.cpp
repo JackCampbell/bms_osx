@@ -805,7 +805,7 @@ enum LensflareShape_t
 
 struct LensflareData_t
 {
-	LensflareData_t( const char *pszTexture, const Vector &vecIntensity, const Vector &vecSizes, const char *pszParams, color32 color )
+	LensflareData_t( const char *pszTexture, const Vector &vecIntensity, const Vector &vecSizes, const char *pszParams, const color32 &color )
 	{
 		m_pszTexture = pszTexture;
 		m_vecIntensity = vecIntensity;
@@ -872,6 +872,7 @@ private:
 	void DrawFlareQuad( IMaterial *pMaterial, int x, int y, int w, int h, const color32 &color, float flAngle );
 	void DrawFlare( float flBrightness, Vector vecOrigin, LensflareData_t *pFlare, const Vector2D &vecScreen );
 	float GetFlareVisibility( CEngineSprite *pSprite, const Vector &vecOrigin );
+	void DrawLensflareSprite( IMatRenderContext *pRenderContext, const model_t *model, const Vector &origin, const Vector &vecCamera, C_BaseEntity *attachedto, int attachmentindex );
 	float SpriteAspect( CEngineSprite *pSprite );
 
 public:
@@ -1450,7 +1451,8 @@ bool C_Lensflare::ParseFlareParams( LensflareData_t *pFlare )
 
 	for ( int i = 0; i < nLength; i++ )
 	{
-		if ( pszParams[i] == ' ' )
+		char c = pszParams[i];
+		if ( c == ' ' )
 		{
 			if ( bInToken )
 			{
@@ -1460,13 +1462,21 @@ bool C_Lensflare::ParseFlareParams( LensflareData_t *pFlare )
 		}
 		else
 		{
-			if ( !bInToken )
+			if ( bInToken )
+			{
+				if ( nTokens > 4 )
+					return false;
+				if ( nChar > 14 )
+					return false;
+			}
+			else
+			{
+				if ( nTokens > 4 )
+					return false;
 				nChar = 0;
+			}
 
-			if ( nTokens > 4 || nChar > 14 )
-				return false;
-
-			szTokens[nTokens][nChar] = pszParams[i];
+			szTokens[nTokens][nChar] = c;
 			szTokens[nTokens][nChar + 1] = '\0';
 			nChar++;
 			bInToken = true;
@@ -1535,7 +1545,7 @@ void LensflareWorldToScreen( const Vector &vecWorld, const Vector2D &vecScreen, 
 {
 	CMatRenderContextPtr pRenderContext( materials );
 
-	VMatrix matViewProj, matProj, matView;
+	VMatrix matView, matProj, matViewProj;
 	pRenderContext->GetMatrix( MATERIAL_VIEW, &matView );
 	pRenderContext->GetMatrix( MATERIAL_PROJECTION, &matProj );
 	MatrixMultiply( matProj, matView, matViewProj );
@@ -1544,18 +1554,18 @@ void LensflareWorldToScreen( const Vector &vecWorld, const Vector2D &vecScreen, 
 	Vector4D vecClip;
 	Vector4DMultiply( matViewProj, vecIn, vecClip );
 
-	vecOut.x = vecScreen.x * 0.5f * ( vecClip.x / vecClip.w + 1.0f );
-	vecOut.y = vecScreen.y - vecScreen.y * 0.5f * ( vecClip.y / vecClip.w + 1.0f );
+	vecOut.Init( vecScreen.x * 0.5f * ( vecClip.x / vecClip.w + 1.0f ), vecScreen.y - vecScreen.y * 0.5f * ( vecClip.y / vecClip.w + 1.0f ) );
 }
 
-void LensflareRotatePoint( Vector2D vecCenter, float flAngle, Vector2D &vecPoint, Vector2D &vecOut )
+void LensflareRotatePoint( float flCenterX, float flCenterY, float flAngle, Vector2D &vecPoint, Vector2D &vecOut )
 {
 	float s, c;
-	SinCos( flAngle, &s, &c );
+	sincosf( flAngle, &s, &c );
 
-	float x = vecPoint.x;
-	vecPoint.x = c * ( x - vecCenter.x ) + vecCenter.x - s * ( vecPoint.y - vecCenter.y );
-	vecPoint.y = ( x - vecCenter.x ) * s + ( vecPoint.y - vecCenter.y ) * c + vecCenter.y;
+	float dx = vecPoint.x - flCenterX;
+	float dy = vecPoint.y - flCenterY;
+	vecPoint.x = c * dx + flCenterX - s * dy;
+	vecPoint.y = dx * s + dy * c + flCenterY;
 	vecOut = vecPoint;
 }
 
@@ -1590,14 +1600,14 @@ void C_Lensflare::DrawFlareQuad( IMaterial *pMaterial, int x, int y, int w, int 
 	float flBottom = -2.0f * ( ( y + h ) - 0.5f ) / vh + 1.0f;
 	float flTop = -2.0f * ( y - 0.5f ) / vh + 1.0f;
 
-	Vector2D vecCenter( flLeft + ( flRight - flLeft ) * 0.5f, flBottom );
+	float flCenterX = flLeft + ( flRight - flLeft ) * 0.5f;
 	float flHeight = flTop - flBottom;
 
 	for ( int i = 0; i < 4; i++ )
 	{
 		Vector2D vecPoint( ( i == 0 || i == 3 ) ? flLeft : flRight, ( i & 2 ) ? flBottom : flTop );
 		Vector2D vecRotated;
-		LensflareRotatePoint( vecCenter, flAngle, vecPoint, vecRotated );
+		LensflareRotatePoint( flCenterX, flBottom, flAngle, vecPoint, vecRotated );
 
 		meshBuilder.Position3f( vecRotated.x, vecRotated.y, 0.0f );
 		meshBuilder.Color4ubv( (const unsigned char *)&color );
@@ -1737,6 +1747,73 @@ float C_Lensflare::GetFlareVisibility( CEngineSprite *pSprite, const Vector &vec
 	return PixelVisibility_FractionVisible( params, &m_queryHandle );
 }
 
+FORCEINLINE void C_Lensflare::DrawLensflareSprite( IMatRenderContext *pRenderContext, const model_t *model, const Vector &origin, const Vector &vecCamera, C_BaseEntity *attachedto, int attachmentindex )
+{
+	CEngineSprite *psprite = ( CEngineSprite * )modelinfo->GetModelExtraData( model );
+	if ( !psprite )
+		return;
+
+	Vector effect_origin;
+	VectorCopy( origin, effect_origin );
+
+	// Use attachment point
+	if ( attachedto )
+	{
+		C_BaseEntity *ent = attachedto->GetBaseEntity();
+		if ( ent )
+		{
+			// don't draw viewmodel effects in reflections
+			if ( CurrentViewID() == VIEW_REFLECTION )
+			{
+				int group = ent->GetRenderGroup();
+				if ( group == RENDER_GROUP_VIEW_MODEL_TRANSLUCENT || group == RENDER_GROUP_VIEW_MODEL_OPAQUE )
+					return;
+			}
+			QAngle temp;
+			ent->GetAttachment( attachmentindex, effect_origin, temp );
+		}
+	}
+
+	float blend = render->GetBlend();
+	float flVisibility = GetFlareVisibility( psprite, effect_origin );
+	blend *= flVisibility;
+	render->SetBlend( blend );
+	if ( blend <= 0.0f )
+		return;
+
+	float flStyle = CNewRenderer::GetLightStyleValue( m_iFlareStyle );
+
+	int nUnusedWidth, nUnusedHeight;
+	pRenderContext->GetRenderTargetDimensions( nUnusedWidth, nUnusedHeight );
+
+	float flAttenuation;
+	if ( m_flFlareAttenuation <= 0.0001f )
+	{
+		flAttenuation = 1.0f;
+	}
+	else
+	{
+		flAttenuation = 1.0f - origin.DistTo( vecCamera ) / m_flFlareAttenuation;
+		if ( flAttenuation < 0.0f )
+			return;
+	}
+
+	int nWidth, nHeight;
+	pRenderContext->GetRenderTargetDimensions( nWidth, nHeight );
+	Vector2D vecScreen( nWidth, nHeight );
+
+	MaterialHeightClipMode_t nClipMode = pRenderContext->GetHeightClipMode();
+	pRenderContext->SetHeightClipMode( MATERIAL_HEIGHTCLIPMODE_DISABLE );
+
+	for ( int i = 0; i < m_Flares.Count(); i++ )
+	{
+		if ( m_Flares[i].m_bEnabled )
+			DrawFlare( flStyle * flVisibility * flAttenuation, origin, &m_Flares[i], vecScreen );
+	}
+
+	pRenderContext->SetHeightClipMode( nClipMode );
+}
+
 int C_Lensflare::DrawLensflare( int flags )
 {
 	VPROF_BUDGET( "CLensflare::DrawModel", VPROF_BUDGETGROUP_PARTICLE_RENDERING );
@@ -1789,70 +1866,7 @@ int C_Lensflare::DrawLensflare( int flags )
 		return 0;
 	}
 
-	const model_t *pModel = GetModel();
-	C_BaseEntity *pAttached = m_hAttachedToEntity;
-	int nAttachment = m_nAttachment;
-	CEngineSprite *pSprite = ( CEngineSprite * )modelinfo->GetModelExtraData( pModel );
-	if ( !pSprite )
-		return 0;
-
-	Vector vecPos = vecOrigin;
-	if ( pAttached )
-	{
-		C_BaseEntity *pEnt = pAttached->GetBaseEntity();
-		if ( pEnt )
-		{
-			if ( CurrentViewID() == VIEW_REFLECTION )
-			{
-				RenderGroup_t nGroup = pEnt->GetRenderGroup();
-				if ( nGroup == RENDER_GROUP_VIEW_MODEL_TRANSLUCENT || nGroup == RENDER_GROUP_VIEW_MODEL_OPAQUE )
-					return 0;
-			}
-
-			QAngle dummyAngles;
-			pEnt->GetAttachment( nAttachment, vecPos, dummyAngles );
-		}
-	}
-
-	float flBlend = render->GetBlend();
-	float flVisibility = GetFlareVisibility( pSprite, vecPos );
-	flBlend *= flVisibility;
-	render->SetBlend( flBlend );
-
-	if ( flBlend > 0.0f )
-	{
-		float flStyle = CNewRenderer::GetLightStyleValue( m_iFlareStyle );
-
-		int nUnusedWidth, nUnusedHeight;
-		pRenderContext->GetRenderTargetDimensions( nUnusedWidth, nUnusedHeight );
-
-		float flAttenuation;
-		if ( m_flFlareAttenuation <= 0.0001f )
-		{
-			flAttenuation = 1.0f;
-		}
-		else
-		{
-			flAttenuation = 1.0f - vecOrigin.DistTo( vecCamera ) / m_flFlareAttenuation;
-			if ( flAttenuation < 0.0f )
-				return 0;
-		}
-
-		int nWidth, nHeight;
-		pRenderContext->GetRenderTargetDimensions( nWidth, nHeight );
-		Vector2D vecScreen( nWidth, nHeight );
-
-		MaterialHeightClipMode_t nClipMode = pRenderContext->GetHeightClipMode();
-		pRenderContext->SetHeightClipMode( MATERIAL_HEIGHTCLIPMODE_DISABLE );
-
-		for ( int i = 0; i < m_Flares.Count(); i++ )
-		{
-			if ( m_Flares[i].m_bEnabled )
-				DrawFlare( flStyle * flVisibility * flAttenuation, vecOrigin, &m_Flares[i], vecScreen );
-		}
-
-		pRenderContext->SetHeightClipMode( nClipMode );
-	}
+	DrawLensflareSprite( pRenderContext, GetModel(), vecOrigin, vecCamera, m_hAttachedToEntity, m_nAttachment );
 
 	return 0;
 }
