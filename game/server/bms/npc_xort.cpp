@@ -448,10 +448,7 @@ void CNPC_Xort::PainSound( const CTakeDamageInfo &info )
 
 int CNPC_Xort::RangeAttack1Conditions( float flDot, float flDist )
 {
-	if ( gpGlobals->curtime < m_flNextZapTime )
-		return COND_NONE;
-
-	if ( IsCurSchedule( SCHED_SCENE_GENERIC ) )
+	if ( ( m_bDisableSpells && m_nXortState != XORT_STATE_POSSESSED ) || gpGlobals->curtime < m_flNextZapTime || IsCurSchedule( SCHED_SCENE_GENERIC ) )
 		return COND_NONE;
 
 	if ( flDist <= 70 )
@@ -479,7 +476,7 @@ Vector CNPC_Xort::BodyTarget( const Vector &posSrc, bool bNoisy )
 
 int CNPC_Xort::MeleeAttack2Conditions( float flDot, float flDist )
 {
-	if ( gpGlobals->curtime < m_flNextDispelTime )
+	if ( ( m_bDisableSpells && m_nXortState != XORT_STATE_POSSESSED ) || gpGlobals->curtime < m_flNextDispelTime )
 		return COND_NONE;
 
 	if ( flDist > sk_xort_dispel_range.GetFloat() )
@@ -492,19 +489,26 @@ void CNPC_Xort::RunTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{
-	case TASK_GET_PATH_TO_ENEMY_LOS:
+	case TASK_XORT_DODGE_LEFT:
+		AutoMovement();
+		if ( IsActivityFinished() )
 		{
-			Task_t lkpTask = { TASK_GET_PATH_TO_ENEMY_LKP_LOS, pTask->flTaskData };
-			RunTask( &lkpTask );
+			TaskComplete();
 		}
 		break;
 
-	case TASK_XORT_DODGE_LEFT:
 	case TASK_XORT_DODGE_RIGHT:
 		AutoMovement();
 		if ( IsActivityFinished() )
 		{
 			TaskComplete();
+		}
+		break;
+
+	case TASK_GET_PATH_TO_ENEMY_LOS:
+		{
+			Task_t lkpTask = { TASK_GET_PATH_TO_ENEMY_LKP_LOS, pTask->flTaskData };
+			RunTask( &lkpTask );
 		}
 		break;
 
@@ -1408,37 +1412,37 @@ CAI_Hint *CNPC_Xort::FindHealNode( float flRadius )
 		hintCriteria.SetGroup( m_szHealNodeGrpName );
 	}
 
-	CUtlVector< CAI_Hint * > hintList;
-	if ( CAI_HintManager::FindAllHints( this, GetAbsOrigin(), hintCriteria, &hintList ) <= 0 )
-		return NULL;
-
 	CAI_Hint *pBestHint = NULL;
-	CAI_Hint *pNearestHint = NULL;
-	float flBestDistSqr = FLT_MAX;
-	float flNearestDistSqr = FLT_MAX;
 
-	for ( int i = 0; i < hintList.Count(); i++ )
+	CUtlVector< CAI_Hint * > hintList;
+	if ( CAI_HintManager::FindAllHints( this, GetAbsOrigin(), hintCriteria, &hintList ) > 0 )
 	{
-		CAI_Hint *pHint = hintList[i];
-		if ( IsUnreachable( pHint ) )
-			continue;
+		CAI_Hint *pNearestHint = NULL;
+		float flBestDistSqr = FLT_MAX;
+		float flNearestDistSqr = FLT_MAX;
 
-		float flDistSqr = ( pHint->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr();
-		if ( flDistSqr < flNearestDistSqr )
+		for ( CAI_Hint *pHint : hintList )
 		{
-			pNearestHint = pHint;
-			flNearestDistSqr = flDistSqr;
+			if ( IsUnreachable( pHint ) )
+				continue;
+
+			float flDistSqr = ( pHint->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr();
+			if ( flDistSqr < flNearestDistSqr )
+			{
+				pNearestHint = pHint;
+				flNearestDistSqr = flDistSqr;
+			}
+
+			if ( !pHint->IsLocked() && flDistSqr < flBestDistSqr )
+			{
+				pBestHint = pHint;
+				flBestDistSqr = flDistSqr;
+			}
 		}
 
-		if ( !pHint->IsLocked() && flDistSqr < flBestDistSqr )
-		{
-			pBestHint = pHint;
-			flBestDistSqr = flDistSqr;
-		}
+		if ( !pBestHint )
+			pBestHint = pNearestHint;
 	}
-
-	if ( !pBestHint )
-		pBestHint = pNearestHint;
 
 	return pBestHint;
 }
@@ -2175,7 +2179,7 @@ bool CNPC_Xort::IsInterruptable( void )
 
 bool CNPC_Xort::CanFlinch( void )
 {
-	if ( IsCurSchedule( SCHED_XORT_RANGE_ATTACK ) || IsCurSchedule( SCHED_MELEE_ATTACK1 ) || IsCurSchedule( SCHED_MELEE_ATTACK2 ) )
+	if ( IsCurSchedule( SCHED_XORT_RANGE_ATTACK ) || IsCurSchedule( SCHED_MELEE_ATTACK1 ) || IsCurSchedule( SCHED_MELEE_ATTACK2 ) || m_nXortState == XORT_STATE_POSSESSED )
 		return false;
 
 	return BaseClass::CanFlinch();
