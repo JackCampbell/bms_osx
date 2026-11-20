@@ -100,8 +100,9 @@ void TE_DynamicLight( IRecipientFilter& filter, float delay,
 	CodeLightDieTime( pLight ) = gpGlobals->curtime + time;
 	if ( radius != 0.0f && decay != 0.0f )
 	{
+		double flFadeTime = (double)radius / (double)decay;
 		pLight->m_Fades[1].m_bActive = true;
-		pLight->m_Fades[1].m_flValue = -flIntensity / ( (double)radius / decay );
+		pLight->m_Fades[1].m_flValue = -flIntensity / flFadeTime;
 		pLight->m_Fades[1].m_flMax = 0.0f;
 		pLight->m_Fades[1].m_flMin = flIntensity;
 	}
