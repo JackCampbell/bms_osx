@@ -893,7 +893,7 @@ private:
 	bool	m_bNeedDamageThresholdEvent;	// 0x79c1
 	float	m_fDamageThreshold;	// 0x79c4
 	COutputEvent	m_OnDamageThreshold;	// 0x79c8
-	CNetworkVar( char, m_iBleedingLevel );	// 0x79e0
+	CNetworkVar( uint8, m_iBleedingLevel );	// 0x79e0
 
 protected:
 	int m_poseThrow;	// 0x79e4
@@ -4780,8 +4780,7 @@ int CNPC_Gonarch::SelectScheduleHealingIsland( bool bForceCover )
 			m_flNextHeavyFlinchTime = flCurTime + sk_gonarch_flinch_cooldown.GetFloat();
 			return SCHED_GONARCH_PHYSICS_DAMAGE_HEAVY;
 		}
-
-		if ( flCurTime > m_flNextRoarTime )
+		else if ( flCurTime > m_flNextRoarTime )
 		{
 			m_flNextRoarTime = flCurTime + sk_gonarch_flinch_quick_cooldown.GetFloat();
 			return SCHED_GONARCH_PHYSICS_DAMAGE_HEAVY_QUICK;
@@ -5556,23 +5555,23 @@ bool CNPC_Gonarch::CalculateBallSpitLocation( int iAttachment, CBaseEntity *pTar
 	float flSpeed = sk_gonarch_ballspit_speed.GetFloat();
 
 	float flHeight;
-	if ( myParams.m_flEnemyDist >= 3000 )
+	if ( myParams.m_flEnemyDist < 3000 )
 	{
-		flHeight = clamp( myParams.m_flEnemyDist - 2200.0f, 0.0f, 2600.0f ) * 0.25f + 300.0f;
+		float flExtra = clamp( myParams.m_flEnemyDist - 1000.0f, 0.0f, 2500.0f ) * 0.15f;
+		flHeight = ( myParams.m_flEnemyDist < sk_gonarch_ballspit_cone_change_dist.GetFloat() ? 50.0f : 35.0f ) + flExtra;
 	}
 	else
 	{
-		float flExtra = clamp( myParams.m_flEnemyDist - 1000.0f, 0.0f, 2500.0f );
-		flHeight = ( myParams.m_flEnemyDist >= sk_gonarch_ballspit_cone_change_dist.GetFloat() ? 35.0f : 50.0f ) + flExtra * 0.15f;
+		flHeight = clamp( myParams.m_flEnemyDist - 2200.0f, 0.0f, 2600.0f ) * 0.25f + 300.0f;
 	}
 
 	Vector vecTarget = pTarget->GetAbsOrigin();
 	if ( sk_gonarch_ballspit_prediction.GetBool() && RandomInt( 0, 100 ) < sk_gonarch_ballspit_prediction_chance.GetInt() )
 	{
 		float flPredictionTime = sk_gonarch_ballspit_prediction_time.GetFloat();
-		Vector vecVelocity = pTarget->GetAbsVelocity();
-		vecVelocity.z = 0;
-		vecTarget += vecVelocity * sk_gonarch_ballspit_prediction_time.GetFloat();
+		float flTime = sk_gonarch_ballspit_prediction_time.GetFloat();
+		const Vector &v = pTarget->GetAbsVelocity();
+		vecTarget += Vector( v.x, v.y, 0 ) * flTime;
 	}
 
 	vecSpitStart = vecStart;
@@ -5634,29 +5633,29 @@ bool CNPC_Gonarch::CalculateBallWaveLocation( int iAttachment, CBaseEntity *pTar
 	float flSpeed = sk_gonarch_ballspitwave_speed.GetFloat();
 
 	float flHeight;
-	if ( myParams.m_flEnemyDist >= 3000 )
+	if ( myParams.m_flEnemyDist < 3000 )
 	{
-		flHeight = clamp( myParams.m_flEnemyDist - 2200.0f, 0.0f, 2200.0f ) * 0.2f + 300.0f;
+		float flExtra = clamp( myParams.m_flEnemyDist - 1000.0f, 0.0f, 2100.0f ) * 0.15f;
+		flHeight = ( myParams.m_flEnemyDist < sk_gonarch_ballspit_cone_change_dist.GetFloat() ? 50.0f : 35.0f ) + flExtra;
 	}
 	else
 	{
-		float flExtra = clamp( myParams.m_flEnemyDist - 1000.0f, 0.0f, 2100.0f );
-		flHeight = ( myParams.m_flEnemyDist >= sk_gonarch_ballspit_cone_change_dist.GetFloat() ? 35.0f : 50.0f ) + flExtra * 0.15f;
+		flHeight = clamp( myParams.m_flEnemyDist - 2200.0f, 0.0f, 2200.0f ) * 0.2f + 300.0f;
 	}
 
 	Vector vecTarget = pTarget->GetAbsOrigin();
 	if ( sk_gonarch_ballspit_prediction.GetBool() && RandomInt( 0, 100 ) < sk_gonarch_ballspit_prediction_chance.GetInt() )
 	{
 		float flPredictionTime = sk_gonarch_ballspit_prediction_time.GetFloat();
-		Vector vecVelocity = pTarget->GetAbsVelocity();
-		vecVelocity.z = 0;
-		vecTarget += vecVelocity * sk_gonarch_ballspit_prediction_time.GetFloat();
+		float flTime = sk_gonarch_ballspit_prediction_time.GetFloat();
+		const Vector &v = pTarget->GetAbsVelocity();
+		vecTarget += Vector( v.x, v.y, 0 ) * flTime;
 	}
 
 	vecSpitStart = vecStart;
 	vecSpitTarget = vecTarget;
 	vecSpitTarget.z += flHeight;
-	vecSpitVelocity = VecCheckThrow( this, vecSpitStart, vecSpitTarget, flSpeed, UTIL_ScaleForGravity( 10 ), &mins, &maxs );
+	vecSpitVelocity = VecCheckThrow( this, vecSpitStart, vecTarget + Vector( 0, 0, flHeight ), flSpeed, UTIL_ScaleForGravity( 10 ), &mins, &maxs );
 
 	if ( vecSpitVelocity == vec3_origin )
 		return false;
@@ -5685,9 +5684,10 @@ bool CNPC_Gonarch::CalculateBallWaveLocation2( int iAttachment, CBaseEntity *pTa
 	if ( sk_gonarch_ballspit_prediction.GetBool() && RandomInt( 0, 100 ) < sk_gonarch_ballspit_prediction_chance.GetInt() )
 	{
 		float flPredictionTime = sk_gonarch_ballspit_prediction_time.GetFloat();
-		Vector vecVelocity = pTarget->GetAbsVelocity();
-		vecVelocity.z = 0;
-		vecTarget += vecVelocity * sk_gonarch_ballspit_prediction_time.GetFloat();
+		float flTime = sk_gonarch_ballspit_prediction_time.GetFloat();
+		const Vector &vecVelocity = pTarget->GetAbsVelocity();
+		vecTarget.x += vecVelocity.x * flTime;
+		vecTarget.y += vecVelocity.y * flTime;
 	}
 
 	vecSpitStart = vecStart;
@@ -5798,7 +5798,7 @@ void CNPC_Gonarch::LaunchBallSpit( void )
 	}
 
 	CBaseEntity *pEnemy = GetEnemy();
-	Vector vecEnemyOrigin = pEnemy->GetAbsOrigin();
+	const Vector &vecEnemyOrigin = pEnemy->GetAbsOrigin();
 	myParams.m_flEnemyDist = ( vecEnemyOrigin - GetAbsOrigin() ).Length();
 #line 5794
 
