@@ -833,8 +833,7 @@ void CXenHealingPylon::RequestHealingForEntity( CBaseEntity *pEntity, int iAttac
 //-----------------------------------------------------------------------------
 void CXenHealingPylon::InputRequestHealingForEntity( inputdata_t &inputdata )
 {
-	string_t iszValue = inputdata.value.StringID();
-	if ( inputdata.value.FieldType() != FIELD_STRING || iszValue == NULL_STRING )
+	if ( inputdata.value.StringID() == NULL_STRING )
 		return;
 
 	char szToken[1024];
@@ -845,7 +844,7 @@ void CXenHealingPylon::InputRequestHealingForEntity( inputdata_t &inputdata )
 	V_strncpy( szEntityName, szToken, sizeof( szEntityName ) );
 
 	pszInput = engine->ParseFile( pszInput, szToken, sizeof( szToken ) );
-	if ( !V_stricmp( szToken, "attachment" ) )
+	if ( !V_stricmp( "attachment", szToken ) )
 	{
 		pszInput = engine->ParseFile( pszInput, szToken, sizeof( szToken ) );
 		V_stricmp( szToken, ":" );
