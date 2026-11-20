@@ -735,7 +735,7 @@ static C_BaseEntity *BreakModelCreateRagdoll( C_BaseAnimating *pOwner, breakmode
 }
 
 CBaseEntity *BreakModelCreateSingle( CBaseEntity *pOwner, breakmodel_t *pModel, const Vector &position, 
-	const QAngle &angles, const Vector &velocity, const AngularImpulse &angVelocity, int nSkin, const breakablepropparams_t &params )
+	const QAngle &angles, const Vector &velocity, const AngularImpulse &angVelocity, int nSkin, const breakablepropparams_t &params, bool bNoGibManager = false )
 {
 	C_BaseAnimating *pOwnerAnim = pOwner ? pOwner->GetBaseAnimating() : NULL;
 	if ( !pOwnerAnim )
