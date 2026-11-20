@@ -702,8 +702,8 @@ static inline bool ShouldQueueMaterialThreadSet( const ConVar *pVar )
 //-----------------------------------------------------------------------------
 static inline float XorFloat( float flValue, const ConVar *pVar )
 {
-	int nValue = *(int *)&flValue ^ (int)pVar;
-	return *(float *)&nValue;
+	*(int *)&flValue ^= (int)pVar;
+	return flValue;
 }
 
 static inline int XorInt( int nValue, const ConVar *pVar )
@@ -803,6 +803,22 @@ bool ConVar::InternalSetVectorFromString( const char *value )
 	{
 		float vecValue[3];
 		int nCount = sscanf( value, "%f %f %f", &vecValue[0], &vecValue[1], &vecValue[2] );
+#ifdef _MSC_VER
+		switch ( nCount )
+		{
+		case 1:
+			vecValue[1] = vecValue[2] = vecValue[0];
+			break;
+		case 2:
+			vecValue[2] = 0.0f;
+			break;
+		default:
+			vecValue[2] = 0.0f;
+			vecValue[1] = 0.0f;
+			vecValue[0] = 0.0f;
+			break;
+		}
+#else
 		if ( nCount == 1 )
 		{
 			vecValue[1] = vecValue[2] = vecValue[0];
@@ -820,6 +836,8 @@ bool ConVar::InternalSetVectorFromString( const char *value )
 				break;
 			}
 		}
+#endif
+#line 824
 
 		ClampValue( vecValue[0] );
 		ClampValue( vecValue[1] );
@@ -946,9 +964,9 @@ bool ConVar::ClampValue( float& value )
 //-----------------------------------------------------------------------------
 void ConVar::InternalSetVectorValue( const Vector &value )
 {
-	if ( XorFloat( m_Value.m_vecValue.x, this ) == value.x &&
-		 XorFloat( m_Value.m_vecValue.y, this ) == value.y &&
-		 XorFloat( m_Value.m_vecValue.z, this ) == value.z )
+	if ( value.x == XorFloat( m_Value.m_vecValue.x, this ) &&
+		 value.y == XorFloat( m_Value.m_vecValue.y, this ) &&
+		 value.z == XorFloat( m_Value.m_vecValue.z, this ) )
 		return;
 
 	if ( IsFlagSet( FCVAR_MATERIAL_THREAD_MASK ) )
