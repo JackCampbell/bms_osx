@@ -244,7 +244,12 @@ private:
 	bool m_bEnabled = false;
 	bool m_bPumpEnabled = false;
 	bool m_bIsPolling = false;
-	HWND m_hAttachedHWnd;
+#ifdef POSIX
+	typedef uintp AttachedHWnd_t;
+#else
+	typedef HWND AttachedHWnd_t;
+#endif
+	AttachedHWnd_t m_hAttachedHWnd;
 
 	// Current button state
 	InputState_t m_InputState[INPUT_STATE_COUNT];
@@ -283,14 +288,6 @@ private:
 
 	IVEngineServer *m_pEngineServer = NULL;
 	double m_flPollingTime = 0.0;
-};
-
-class CInputSystemLinux32 : public CInputSystem
-{
-public:
-	virtual ~CInputSystemLinux32() {}
-	virtual InitReturnVal_t Init() { return CInputSystem::Init(); }
-	virtual void Shutdown() { CInputSystem::Shutdown(); }
 };
 
 #endif // INPUTSYSTEM_H
