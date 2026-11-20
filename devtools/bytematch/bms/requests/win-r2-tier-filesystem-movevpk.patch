@@ -21,15 +21,3 @@ index b99be3ccf..1e11a64ab 100644
  			m_SearchPaths.Remove( i );
  
  			int idx = ( addType == PATH_ADD_TO_TAIL ) ? m_SearchPaths.AddToTail( searchPath ) : m_SearchPaths.AddToHead( searchPath );
-@@ -1262,7 +1270,12 @@ void CBaseFileSystem::AddMapPackFile( const char *pPath, const char *pPathID, Se
- 	CPackedStoreFileHandle psHandle;
- 	for ( int i = 0; i < c; i++ )
- 	{
-+#ifdef _MSC_VER
-+		CPackedStore *pVPK = m_SearchPaths[i].GetPackedStore();
-+#else
- 		CPackedStoreRefCount *pVPK = m_SearchPaths[i].GetPackedStore();
-+#endif
-+#line 1266
- 		if ( !pVPK )
- 			continue;
