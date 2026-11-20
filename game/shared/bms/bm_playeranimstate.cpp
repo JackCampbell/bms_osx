@@ -1139,11 +1139,10 @@ float CBlackMesaPlayerAnimState::GetCurrentMaxGroundSpeed()
 
 	float flSpeed = sv_speed_mp.GetFloat();
 	if ( GetBasePlayer()->m_Local.m_bDucking || GetBasePlayer()->m_Local.m_bDucked )
-	{
-		flSpeed *= sv_speed_crouch_crop.GetFloat();
-	}
+		return flSpeed * sv_speed_crouch_crop.GetFloat();
 
 	return flSpeed;
+#line 1147
 }
 
 //-----------------------------------------------------------------------------
