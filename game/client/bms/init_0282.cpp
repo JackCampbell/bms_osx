@@ -779,6 +779,14 @@ CBlackMesaScoreboardDialog::CBlackMesaScoreboardDialog( IViewPort *pViewPort ) :
 	ListenForGameEvent( "nextlevel" );
 }
 
+static inline void AssignPlayerRanks( CUtlVector< ScoreboardPlayer_t > &players )
+{
+	for ( int i = 0; i < players.Count(); i++ )
+	{
+		players[i].m_iRank = ( i > 0 && players[i].m_iScore == players[i - 1].m_iScore ) ? players[i - 1].m_iRank : ( i + 1 );
+	}
+}
+
 void CBlackMesaScoreboardDialog::UpdatePlayerInfo()
 {
 	m_Players.RemoveAll();
@@ -836,33 +844,17 @@ void CBlackMesaScoreboardDialog::UpdatePlayerInfo()
 		g_pVGuiLocalize->ConvertANSIToUnicode( szName, player.m_wszName, sizeof( player.m_wszName ) );
 	}
 
-	if ( m_Players.Count() > 1 )
-		m_Players.Sort( ScoreboardPlayerSortFunc );
-
-	for ( int i = 0; i < m_Players.Count(); i++ )
-	{
-		if ( i > 0 && m_Players[i].m_iScore == m_Players[i - 1].m_iScore )
-			m_Players[i].m_iRank = m_Players[i - 1].m_iRank;
-		else
-			m_Players[i].m_iRank = i + 1;
-	}
+	m_Players.Sort( ScoreboardPlayerSortFunc );
+	AssignPlayerRanks( m_Players );
 
 	if ( g_pGameRules && g_pGameRules->IsTeamplay() )
 	{
 		int iLocalTeam = pLocalPlayer ? pLocalPlayer->GetTeamNumber() : 0;
 		int iHEVScore = gr->GetTeamScore( TEAM_HEV );
 		int iHECUScore = gr->GetTeamScore( TEAM_HECU );
-		bool bHECUFirst = iHEVScore < iHECUScore || ( iLocalTeam == TEAM_HECU && iHEVScore == iHECUScore );
-		if ( bHECUFirst )
-		{
-			m_iTeamOrder[0] = TEAM_HECU;
-			m_iTeamOrder[1] = TEAM_HEV;
-		}
-		else
-		{
-			m_iTeamOrder[0] = TEAM_HEV;
-			m_iTeamOrder[1] = TEAM_HECU;
-		}
+		bool bHECUFirst = ( iHEVScore < iHECUScore ) || ( iHEVScore == iHECUScore && iLocalTeam == TEAM_HECU );
+		m_iTeamOrder[0] = bHECUFirst ? TEAM_HECU : TEAM_HEV;
+		m_iTeamOrder[1] = bHECUFirst ? TEAM_HEV : TEAM_HECU;
 		m_iNumTeamSections = 2;
 	}
 }
