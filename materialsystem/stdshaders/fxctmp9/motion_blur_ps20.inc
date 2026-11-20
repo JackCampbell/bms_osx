@@ -2,7 +2,7 @@
 class motion_blur_ps20_Static_Index
 {
 public:
-	motion_blur_ps20_Static_Index( )
+	motion_blur_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -39,7 +39,7 @@ public:
 #endif
 	}
 public:
-	motion_blur_ps20_Dynamic_Index()
+	motion_blur_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bQUALITY = false;

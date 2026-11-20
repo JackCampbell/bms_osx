@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	gbskin_vs30_togl_Static_Index( )
+	gbskin_vs30_togl_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bSEAMLESS = false;
@@ -129,7 +129,7 @@ public:
 #endif
 	}
 public:
-	gbskin_vs30_togl_Dynamic_Index()
+	gbskin_vs30_togl_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bCOMPRESSED_VERTS = false;

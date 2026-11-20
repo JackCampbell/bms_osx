@@ -2,7 +2,7 @@
 class shadowmodel_ps20_Static_Index
 {
 public:
-	shadowmodel_ps20_Static_Index( )
+	shadowmodel_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class shadowmodel_ps20_Dynamic_Index
 {
 public:
-	shadowmodel_ps20_Dynamic_Index()
+	shadowmodel_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

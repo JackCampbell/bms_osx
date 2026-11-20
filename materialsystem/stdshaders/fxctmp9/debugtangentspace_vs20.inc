@@ -2,7 +2,7 @@
 class debugtangentspace_vs20_Static_Index
 {
 public:
-	debugtangentspace_vs20_Static_Index( )
+	debugtangentspace_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -81,7 +81,7 @@ public:
 #endif
 	}
 public:
-	debugtangentspace_vs20_Dynamic_Index()
+	debugtangentspace_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bCOMPRESSED_VERTS = false;

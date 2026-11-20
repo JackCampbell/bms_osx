@@ -2,7 +2,7 @@
 class depthcopy_vs30_Static_Index
 {
 public:
-	depthcopy_vs30_Static_Index( )
+	depthcopy_vs30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class depthcopy_vs30_Dynamic_Index
 {
 public:
-	depthcopy_vs30_Dynamic_Index()
+	depthcopy_vs30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

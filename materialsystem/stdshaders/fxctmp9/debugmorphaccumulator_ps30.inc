@@ -2,7 +2,7 @@
 class debugmorphaccumulator_ps30_Static_Index
 {
 public:
-	debugmorphaccumulator_ps30_Static_Index( )
+	debugmorphaccumulator_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class debugmorphaccumulator_ps30_Dynamic_Index
 {
 public:
-	debugmorphaccumulator_ps30_Dynamic_Index()
+	debugmorphaccumulator_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

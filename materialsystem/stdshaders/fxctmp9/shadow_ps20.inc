@@ -2,7 +2,7 @@
 class shadow_ps20_Static_Index
 {
 public:
-	shadow_ps20_Static_Index( )
+	shadow_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -39,7 +39,7 @@ public:
 #endif
 	}
 public:
-	shadow_ps20_Dynamic_Index()
+	shadow_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bPIXELFOGTYPE = false;

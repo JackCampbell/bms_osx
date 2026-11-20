@@ -170,7 +170,7 @@ public:
 #endif
 	}
 public:
-	refract_ps20_Static_Index( )
+	refract_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bBLUR = false;
@@ -241,7 +241,7 @@ public:
 #endif
 	}
 public:
-	refract_ps20_Dynamic_Index()
+	refract_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bPIXELFOGTYPE = false;

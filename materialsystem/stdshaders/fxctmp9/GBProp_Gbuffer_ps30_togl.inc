@@ -65,7 +65,7 @@ public:
 #endif
 	}
 public:
-	gbprop_gbuffer_ps30_togl_Static_Index( )
+	gbprop_gbuffer_ps30_togl_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bALPHACLIP = true;
@@ -91,7 +91,7 @@ public:
 		return ( 8 * m_nALPHACLIP ) + ( 16 * m_nNEW_SPECMAP ) + ( 48 * m_nALPHATEST2 ) + 0;
 	}
 };
-#define shaderStaticTest_gbprop_gbuffer_ps30_togl psh_forgot_to_set_static_NEW_SPECMAP + psh_forgot_to_set_static_ALPHATEST2 + 0
+#define shaderStaticTest_gbprop_gbuffer_ps30_togl psh_forgot_to_set_static_NEW_SPECMAP + psh_forgot_to_set_static_ALPHATEST2 + psh_forgot_to_set_static_ALPHACLIP + 0
 class gbprop_gbuffer_ps30_togl_Dynamic_Index
 {
 private:
@@ -137,7 +137,7 @@ public:
 #endif
 	}
 public:
-	gbprop_gbuffer_ps30_togl_Dynamic_Index()
+	gbprop_gbuffer_ps30_togl_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bPOM = false;

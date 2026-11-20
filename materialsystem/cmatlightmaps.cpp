@@ -1611,8 +1611,14 @@ void CMatLightmaps::LightmapBitsToPixelWriter_LDR( float* pFloatImage, int pLigh
 		{
 			unsigned char color[4];
 			ColorSpace::LinearToLightmap( color, pSrc );
-			float flAlphaScale = HardwareConfig()->GetCSMAccurateBlending() ? 85.0f : 255.0f;
-			color[3] =  RoundFloatToByte( flAlphaScale * pSrc[3] );
+			if ( HardwareConfig()->GetCSMAccurateBlending() )
+			{
+				color[3] = RoundFloatToByte( ( pSrc[3] * 255.0f ) / 3.0f );
+			}
+			else
+			{
+				color[3] = RoundFloatToByte( pSrc[3] * 255.0f );
+			}
 			m_LightmapPixelWriter.WritePixel( color[0], color[1], color[2], color[3] );
 
 			if ( pfmOut )

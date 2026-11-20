@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	lightmappedreflective_vs20_Static_Index( )
+	lightmappedreflective_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bBASETEXTURE = false;
@@ -45,7 +45,7 @@ public:
 class lightmappedreflective_vs20_Dynamic_Index
 {
 public:
-	lightmappedreflective_vs20_Dynamic_Index()
+	lightmappedreflective_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

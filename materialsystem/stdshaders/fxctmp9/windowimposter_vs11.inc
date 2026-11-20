@@ -2,7 +2,7 @@
 class windowimposter_vs11_Static_Index
 {
 public:
-	windowimposter_vs11_Static_Index( )
+	windowimposter_vs11_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -39,7 +39,7 @@ public:
 #endif
 	}
 public:
-	windowimposter_vs11_Dynamic_Index()
+	windowimposter_vs11_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bDOWATERFOG = false;

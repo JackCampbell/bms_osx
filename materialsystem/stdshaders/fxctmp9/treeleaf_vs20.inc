@@ -44,7 +44,7 @@ public:
 #endif
 	}
 public:
-	treeleaf_vs20_Static_Index( )
+	treeleaf_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bHALFLAMBERT = false;
@@ -133,7 +133,7 @@ public:
 #endif
 	}
 public:
-	treeleaf_vs20_Dynamic_Index()
+	treeleaf_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bDYNAMIC_LIGHT = false;

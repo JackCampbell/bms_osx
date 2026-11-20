@@ -2515,15 +2515,15 @@ void D3DToGL::Handle_TEX( uint32 dwToken, bool bIsTexLDL )
 			V_snprintf( szExtra, sizeof( szExtra ), ".%c", GetSwizzleComponent( pSrc0Reg, 3 ) );
 			V_strncat( szLOD, szExtra, sizeof( szLOD ) );
 
-			if ( !bIsTexLDD )
-			{
-				PrintToBufWithIndents( *m_pBufALUCode, "%s = %s( %s, %s, %s );\n", pDestReg, bIsShadowSampler ? "shadow2DLod" : "texture2DLod", pSrc1Reg, sCoordVar.String(), szLOD );
-			}
-			else
+			if ( bIsTexLDD )
 			{
 				CUtlString sDDX = EnsureNumSwizzleComponents( pSrc2Reg, 2 );
 				CUtlString sDDY = EnsureNumSwizzleComponents( pSrc3Reg, 2 );
 				PrintToBufWithIndents( *m_pBufALUCode, "%s = %s( %s, %s, %s, %s );\n", pDestReg, bIsShadowSampler ? "shadow2DGradARB" : "texture2DGradARB", pSrc1Reg, sCoordVar.String(), sDDX.String(), sDDY.String() );
+			}
+			else
+			{
+				PrintToBufWithIndents( *m_pBufALUCode, "%s = %s( %s, %s, %s );\n", pDestReg, bIsShadowSampler ? "shadow2DLod" : "texture2DLod", pSrc1Reg, sCoordVar.String(), szLOD );
 			}
 		}
 		else if ( bIsShadowSampler )

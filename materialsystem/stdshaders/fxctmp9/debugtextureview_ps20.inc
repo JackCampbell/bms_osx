@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	debugtextureview_ps20_Static_Index( )
+	debugtextureview_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bSHOWALPHA = false;
@@ -66,7 +66,7 @@ public:
 #endif
 	}
 public:
-	debugtextureview_ps20_Dynamic_Index()
+	debugtextureview_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bISCUBEMAP = false;

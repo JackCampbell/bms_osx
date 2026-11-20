@@ -2,7 +2,7 @@
 class fillrate_ps20_Static_Index
 {
 public:
-	fillrate_ps20_Static_Index( )
+	fillrate_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class fillrate_ps20_Dynamic_Index
 {
 public:
-	fillrate_ps20_Dynamic_Index()
+	fillrate_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

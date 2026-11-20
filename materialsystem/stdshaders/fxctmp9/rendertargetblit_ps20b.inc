@@ -2,7 +2,7 @@
 class rendertargetblit_ps20b_Static_Index
 {
 public:
-	rendertargetblit_ps20b_Static_Index( )
+	rendertargetblit_ps20b_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class rendertargetblit_ps20b_Dynamic_Index
 {
 public:
-	rendertargetblit_ps20b_Dynamic_Index()
+	rendertargetblit_ps20b_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

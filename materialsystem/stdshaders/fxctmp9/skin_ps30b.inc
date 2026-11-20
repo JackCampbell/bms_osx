@@ -233,7 +233,7 @@ public:
 #endif
 	}
 public:
-	skin_ps30b_Static_Index( )
+	skin_ps30b_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bCUBEMAP = false;
@@ -358,7 +358,7 @@ public:
 #endif
 	}
 public:
-	skin_ps30b_Dynamic_Index()
+	skin_ps30b_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bWRITEWATERFOGTODESTALPHA = false;

@@ -498,7 +498,11 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
 			SET_STATIC_VERTEX_SHADER( skin_vs30 );
 
 			int psh_forgot_to_set_static_RIMLIGHT = 0;
+#if defined( DX_TO_GL_ABSTRACTION )
 			DECLARE_STATIC_PIXEL_SHADER( skin_ps30_togl );
+#else
+			DECLARE_STATIC_PIXEL_SHADER( skin_ps30 );
+#endif
 			SET_STATIC_PIXEL_SHADER_COMBO( FLASHLIGHT, bHasFlashlight );
 			SET_STATIC_PIXEL_SHADER_COMBO( SELFILLUM,  bHasSelfIllum && !bHasFlashlight );
 			SET_STATIC_PIXEL_SHADER_COMBO( SELFILLUMFRESNEL,  bHasSelfIllumFresnel && !bHasFlashlight );
@@ -514,7 +518,11 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
 			SET_STATIC_PIXEL_SHADER_COMBO( FASTPATH_NOBUMP, pContextData->m_bFastPath );
 			SET_STATIC_PIXEL_SHADER_COMBO( BLENDTINTBYBASEALPHA, bBlendTintByBaseAlpha );
 			SET_STATIC_PIXEL_SHADER_COMBO( CASCADED_SHADOW_MAPPING, bCSMEnabled );
+#if defined( DX_TO_GL_ABSTRACTION )
 			SET_STATIC_PIXEL_SHADER( skin_ps30_togl );
+#else
+			SET_STATIC_PIXEL_SHADER( skin_ps30 );
+#endif
 		}
 #endif
 
@@ -808,7 +816,11 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
 			SET_DYNAMIC_VERTEX_SHADER( skin_vs30 );
 
 			int psh_forgot_to_set_dynamic_PHONG_USE_EXPONENT_FACTOR = 0;
+#if defined( DX_TO_GL_ABSTRACTION )
 			DECLARE_DYNAMIC_PIXEL_SHADER( skin_ps30_togl );
+#else
+			DECLARE_DYNAMIC_PIXEL_SHADER( skin_ps30 );
+#endif
 			SET_DYNAMIC_PIXEL_SHADER_COMBO( POM, bPom );
 			SET_DYNAMIC_PIXEL_SHADER_COMBO( NUM_LIGHTS, lightState.m_nNumLights );
 			SET_DYNAMIC_PIXEL_SHADER_COMBO( WRITEWATERFOGTODESTALPHA, bWriteWaterFogToAlpha );
@@ -817,7 +829,11 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
 			SET_DYNAMIC_PIXEL_SHADER_COMBO( FLASHLIGHTSHADOWS, bFlashlightShadows );
 			SET_DYNAMIC_PIXEL_SHADER_COMBO( CSM_MODE, nCSMMode );
 			SET_DYNAMIC_PIXEL_SHADER_COMBO( CSM_DEFERRED, nCSMDerred );
+#if defined( DX_TO_GL_ABSTRACTION )
 			SET_DYNAMIC_PIXEL_SHADER( skin_ps30_togl );
+#else
+			SET_DYNAMIC_PIXEL_SHADER( skin_ps30 );
+#endif
 
 			bool bUnusedTexCoords[3] = { false, false, !pShaderAPI->IsHWMorphingEnabled() || !bIsDecal };
 			pShaderAPI->MarkUnusedVertexFields( 0, 3, bUnusedTexCoords );

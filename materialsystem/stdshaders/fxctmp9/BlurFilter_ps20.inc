@@ -2,7 +2,7 @@
 class blurfilter_ps20_Static_Index
 {
 public:
-	blurfilter_ps20_Static_Index( )
+	blurfilter_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class blurfilter_ps20_Dynamic_Index
 {
 public:
-	blurfilter_ps20_Dynamic_Index()
+	blurfilter_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

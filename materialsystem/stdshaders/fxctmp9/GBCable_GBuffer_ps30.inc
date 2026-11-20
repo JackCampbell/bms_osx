@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	gbcable_gbuffer_ps30_Static_Index( )
+	gbcable_gbuffer_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bALPHACLIP = false;
@@ -66,7 +66,7 @@ public:
 #endif
 	}
 public:
-	gbcable_gbuffer_ps30_Dynamic_Index()
+	gbcable_gbuffer_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bGBUFFER_QUALITY = false;

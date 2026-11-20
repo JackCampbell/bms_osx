@@ -317,7 +317,7 @@ public:
 #endif
 	}
 public:
-	gbskin_debug_ps30_togl_Static_Index( )
+	gbskin_debug_ps30_togl_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bCUBEMAP = false;
@@ -542,7 +542,7 @@ public:
 #endif
 	}
 public:
-	gbskin_debug_ps30_togl_Dynamic_Index()
+	gbskin_debug_ps30_togl_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bSTATIC_LIGHTING = false;

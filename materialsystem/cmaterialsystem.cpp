@@ -1927,6 +1927,7 @@ void CMaterialSystem::ReadConfigFromConVars( MaterialSystem_Config_t *pConfig )
 		// so that we will start up on the main display. Once
 		// VR overrides the adapter the only place we can go
 		// full screen is on the HMD.
+		pConfig->SetFlag( MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER, false );
 		pConfig->SetFlag( MATSYS_VIDCFG_FLAGS_WINDOWED, true );
 	}
 }

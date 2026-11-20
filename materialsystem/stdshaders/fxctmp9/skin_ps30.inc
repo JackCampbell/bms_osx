@@ -317,7 +317,7 @@ public:
 #endif
 	}
 public:
-	skin_ps30_Static_Index( )
+	skin_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bCONVERT_TO_SRGB = false;
@@ -391,7 +391,7 @@ public:
 		return ( 2560 * m_nCONVERT_TO_SRGB ) + ( 2560 * m_nCUBEMAP ) + ( 5120 * m_nSELFILLUM ) + ( 10240 * m_nSELFILLUMFRESNEL ) + ( 20480 * m_nFLASHLIGHT ) + ( 40960 * m_nLIGHTWARPTEXTURE ) + ( 81920 * m_nPHONGWARPTEXTURE ) + ( 163840 * m_nWRINKLEMAP ) + ( 327680 * m_nDETAIL_BLEND_MODE ) + ( 2293760 * m_nDETAILTEXTURE ) + ( 4587520 * m_nRIMLIGHT ) + ( 9175040 * m_nFLASHLIGHTDEPTHFILTERMODE ) + ( 27525120 * m_nFASTPATH_NOBUMP ) + ( 55050240 * m_nBLENDTINTBYBASEALPHA ) + ( 110100480 * m_nCASCADED_SHADOW_MAPPING ) + 0;
 	}
 };
-#define shaderStaticTest_skin_ps30 psh_forgot_to_set_static_CONVERT_TO_SRGB + psh_forgot_to_set_static_CUBEMAP + psh_forgot_to_set_static_SELFILLUM + psh_forgot_to_set_static_SELFILLUMFRESNEL + psh_forgot_to_set_static_FLASHLIGHT + psh_forgot_to_set_static_LIGHTWARPTEXTURE + psh_forgot_to_set_static_PHONGWARPTEXTURE + psh_forgot_to_set_static_WRINKLEMAP + psh_forgot_to_set_static_DETAIL_BLEND_MODE + psh_forgot_to_set_static_DETAILTEXTURE + psh_forgot_to_set_static_RIMLIGHT + psh_forgot_to_set_static_FLASHLIGHTDEPTHFILTERMODE + psh_forgot_to_set_static_FASTPATH_NOBUMP + psh_forgot_to_set_static_BLENDTINTBYBASEALPHA + 0
+#define shaderStaticTest_skin_ps30 psh_forgot_to_set_static_CONVERT_TO_SRGB + psh_forgot_to_set_static_CUBEMAP + psh_forgot_to_set_static_SELFILLUM + psh_forgot_to_set_static_SELFILLUMFRESNEL + psh_forgot_to_set_static_FLASHLIGHT + psh_forgot_to_set_static_LIGHTWARPTEXTURE + psh_forgot_to_set_static_PHONGWARPTEXTURE + psh_forgot_to_set_static_WRINKLEMAP + psh_forgot_to_set_static_DETAIL_BLEND_MODE + psh_forgot_to_set_static_DETAILTEXTURE + psh_forgot_to_set_static_RIMLIGHT + psh_forgot_to_set_static_FLASHLIGHTDEPTHFILTERMODE + psh_forgot_to_set_static_FASTPATH_NOBUMP + psh_forgot_to_set_static_BLENDTINTBYBASEALPHA + psh_forgot_to_set_static_CASCADED_SHADOW_MAPPING + 0
 class skin_ps30_Dynamic_Index
 {
 private:
@@ -584,7 +584,7 @@ public:
 #endif
 	}
 public:
-	skin_ps30_Dynamic_Index()
+	skin_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bWRITEWATERFOGTODESTALPHA = false;
@@ -634,7 +634,7 @@ public:
 		return ( 1 * m_nWRITEWATERFOGTODESTALPHA ) + ( 2 * m_nPIXELFOGTYPE ) + ( 4 * m_nNUM_LIGHTS ) + ( 20 * m_nWRITE_DEPTH_TO_DESTALPHA ) + ( 40 * m_nFLASHLIGHTSHADOWS ) + ( 80 * m_nPHONG_USE_EXPONENT_FACTOR ) + ( 160 * m_nCSM_MODE ) + ( 640 * m_nCSM_DEFERRED ) + ( 1280 * m_nPOM ) + 0;
 	}
 };
-#define shaderDynamicTest_skin_ps30 psh_forgot_to_set_dynamic_WRITEWATERFOGTODESTALPHA + psh_forgot_to_set_dynamic_PIXELFOGTYPE + psh_forgot_to_set_dynamic_NUM_LIGHTS + psh_forgot_to_set_dynamic_WRITE_DEPTH_TO_DESTALPHA + psh_forgot_to_set_dynamic_FLASHLIGHTSHADOWS + psh_forgot_to_set_dynamic_PHONG_USE_EXPONENT_FACTOR + 0
+#define shaderDynamicTest_skin_ps30 psh_forgot_to_set_dynamic_WRITEWATERFOGTODESTALPHA + psh_forgot_to_set_dynamic_PIXELFOGTYPE + psh_forgot_to_set_dynamic_NUM_LIGHTS + psh_forgot_to_set_dynamic_WRITE_DEPTH_TO_DESTALPHA + psh_forgot_to_set_dynamic_FLASHLIGHTSHADOWS + psh_forgot_to_set_dynamic_PHONG_USE_EXPONENT_FACTOR + psh_forgot_to_set_dynamic_CSM_MODE + psh_forgot_to_set_dynamic_CSM_DEFERRED + psh_forgot_to_set_dynamic_POM + 0
 
 static const ShaderComboInformation_t s_DynamicComboArray_skin_ps30[9] = 
 {

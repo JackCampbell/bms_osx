@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	eyes_flashlight_ps30_Static_Index( )
+	eyes_flashlight_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bFLASHLIGHTDEPTHFILTERMODE = false;
@@ -87,7 +87,7 @@ public:
 #endif
 	}
 public:
-	eyes_flashlight_ps30_Dynamic_Index()
+	eyes_flashlight_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bPIXELFOGTYPE = false;

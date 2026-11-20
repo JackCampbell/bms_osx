@@ -12,7 +12,7 @@ src, out, which, what, order = sys.argv[1:6]
 text = open(src).read()
 m = re.search(r'class (\w+)_%s_Index\n\{\n' % which, text)
 start = m.end()
-ctor = re.search(r'public:\n\t\w+_%s_Index\( \)\n\t\{\n' % which, text[start:])
+ctor = re.search(r'public:\n\t\w+_%s_Index\([^)]*\)\n\t\{\n' % which, text[start:])
 cstart, cbody = start + ctor.start(), start + ctor.end()
 cend = text.index('\n\t}\n', cbody)
 chunks = re.split(r'(?=private:\n\tint m_n)', text[start:cstart])

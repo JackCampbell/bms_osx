@@ -128,7 +128,7 @@ public:
 #endif
 	}
 public:
-	watercheap_ps30_Static_Index( )
+	watercheap_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bMULTITEXTURE = false;
@@ -212,7 +212,7 @@ public:
 #endif
 	}
 public:
-	watercheap_ps30_Dynamic_Index()
+	watercheap_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bHDRENABLED = false;

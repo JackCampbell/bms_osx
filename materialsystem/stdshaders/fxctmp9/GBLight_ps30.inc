@@ -86,7 +86,7 @@ public:
 #endif
 	}
 public:
-	gblight_ps30_Static_Index( )
+	gblight_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bLIGHT_TYPE = false;
@@ -267,7 +267,7 @@ public:
 #endif
 	}
 public:
-	gblight_ps30_Dynamic_Index()
+	gblight_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bLIGHTBUFFER_QUALITY = false;

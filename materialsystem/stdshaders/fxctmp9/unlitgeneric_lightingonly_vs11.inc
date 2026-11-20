@@ -1,7 +1,7 @@
 class unlitgeneric_lightingonly_vs11_Static_Index
 {
 public:
-	unlitgeneric_lightingonly_vs11_Static_Index()
+	unlitgeneric_lightingonly_vs11_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -59,7 +59,7 @@ public:
 #endif
 	}
 public:
-	unlitgeneric_lightingonly_vs11_Dynamic_Index()
+	unlitgeneric_lightingonly_vs11_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bDOWATERFOG = false;

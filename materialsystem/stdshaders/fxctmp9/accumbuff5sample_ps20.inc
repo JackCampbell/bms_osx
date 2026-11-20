@@ -2,7 +2,7 @@
 class accumbuff5sample_ps20_Static_Index
 {
 public:
-	accumbuff5sample_ps20_Static_Index( )
+	accumbuff5sample_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class accumbuff5sample_ps20_Dynamic_Index
 {
 public:
-	accumbuff5sample_ps20_Dynamic_Index()
+	accumbuff5sample_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

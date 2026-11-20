@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	cloak_blended_pass_vs20_Static_Index( )
+	cloak_blended_pass_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bBUMPMAP = false;
@@ -87,7 +87,7 @@ public:
 #endif
 	}
 public:
-	cloak_blended_pass_vs20_Dynamic_Index()
+	cloak_blended_pass_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bCOMPRESSED_VERTS = false;

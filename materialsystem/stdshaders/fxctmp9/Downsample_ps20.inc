@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	downsample_ps20_Static_Index( )
+	downsample_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bNEW_VER = true;
@@ -41,11 +41,11 @@ public:
 		return ( 1 * m_nNEW_VER ) + 0;
 	}
 };
-#define shaderStaticTest_downsample_ps20 0
+#define shaderStaticTest_downsample_ps20 psh_forgot_to_set_static_NEW_VER + 0
 class downsample_ps20_Dynamic_Index
 {
 public:
-	downsample_ps20_Dynamic_Index()
+	downsample_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

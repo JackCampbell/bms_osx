@@ -2,7 +2,7 @@
 class grblur_ps20_Static_Index
 {
 public:
-	grblur_ps20_Static_Index( )
+	grblur_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class grblur_ps20_Dynamic_Index
 {
 public:
-	grblur_ps20_Dynamic_Index()
+	grblur_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

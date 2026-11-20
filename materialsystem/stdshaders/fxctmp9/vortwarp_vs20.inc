@@ -44,7 +44,7 @@ public:
 #endif
 	}
 public:
-	vortwarp_vs20_Static_Index( )
+	vortwarp_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bHALFLAMBERT = false;
@@ -154,7 +154,7 @@ public:
 #endif
 	}
 public:
-	vortwarp_vs20_Dynamic_Index()
+	vortwarp_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bCOMPRESSED_VERTS = false;

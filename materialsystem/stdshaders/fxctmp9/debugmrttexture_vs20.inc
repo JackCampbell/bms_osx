@@ -2,7 +2,7 @@
 class debugmrttexture_vs20_Static_Index
 {
 public:
-	debugmrttexture_vs20_Static_Index( )
+	debugmrttexture_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class debugmrttexture_vs20_Dynamic_Index
 {
 public:
-	debugmrttexture_vs20_Dynamic_Index()
+	debugmrttexture_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

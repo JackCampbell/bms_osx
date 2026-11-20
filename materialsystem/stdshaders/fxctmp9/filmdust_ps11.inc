@@ -2,7 +2,7 @@
 class filmdust_ps11_Static_Index
 {
 public:
-	filmdust_ps11_Static_Index( )
+	filmdust_ps11_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class filmdust_ps11_Dynamic_Index
 {
 public:
-	filmdust_ps11_Dynamic_Index()
+	filmdust_ps11_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

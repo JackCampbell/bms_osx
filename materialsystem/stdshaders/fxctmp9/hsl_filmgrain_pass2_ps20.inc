@@ -2,7 +2,7 @@
 class hsl_filmgrain_pass2_ps20_Static_Index
 {
 public:
-	hsl_filmgrain_pass2_ps20_Static_Index( )
+	hsl_filmgrain_pass2_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class hsl_filmgrain_pass2_ps20_Dynamic_Index
 {
 public:
-	hsl_filmgrain_pass2_ps20_Dynamic_Index()
+	hsl_filmgrain_pass2_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

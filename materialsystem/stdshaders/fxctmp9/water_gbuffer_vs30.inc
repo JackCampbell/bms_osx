@@ -2,7 +2,7 @@
 class water_gbuffer_vs30_Static_Index
 {
 public:
-	water_gbuffer_vs30_Static_Index( )
+	water_gbuffer_vs30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class water_gbuffer_vs30_Dynamic_Index
 {
 public:
-	water_gbuffer_vs30_Dynamic_Index()
+	water_gbuffer_vs30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

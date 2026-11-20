@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	grfinal_ps30_Static_Index( )
+	grfinal_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bLIGHT_TYPE = false;
@@ -66,7 +66,7 @@ public:
 #endif
 	}
 public:
-	grfinal_ps30_Dynamic_Index()
+	grfinal_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bWORLDSPACE = false;

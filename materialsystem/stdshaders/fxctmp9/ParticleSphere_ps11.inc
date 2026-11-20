@@ -2,7 +2,7 @@
 class particlesphere_ps11_Static_Index
 {
 public:
-	particlesphere_ps11_Static_Index( )
+	particlesphere_ps11_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class particlesphere_ps11_Dynamic_Index
 {
 public:
-	particlesphere_ps11_Dynamic_Index()
+	particlesphere_ps11_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()
