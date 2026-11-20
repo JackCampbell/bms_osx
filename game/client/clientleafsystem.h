@@ -143,8 +143,6 @@ public:
 abstract_class IClientLeafSystem : public IClientLeafSystemEngine, public IGameSystemPerFrame
 {
 public:
-	virtual void DisableShadowDepthRendering( ClientRenderHandle_t handle, bool bDisable ) = 0;
-
 	// Adds and removes renderables from the leaf lists
 	virtual void AddRenderable( IClientRenderable* pRenderable, RenderGroup_t group ) = 0;
 
