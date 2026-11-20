@@ -142,3 +142,110 @@ are identical except the exception landing pad: retail calls the out-of-line
 engine builds already call the out-of-line `ExitScope` from landing pads (264-877 call relocations
 per build, retail engine_srv 139), so the header produces retail's form; inlining it here is an
 inline-budget decision in `c_env_cascade_light.cpp`.
+
+## bms-small-r2: small-convar-queue-helper.patch (f161df32)
+
+Taken in part. The helper goes into `ConVar::InternalSetValue` only, and the constructors with
+min/max (+ callback) and min/max/comp (+ callback) swap definitions. `convar.o` is 127/127 in all 12
+`_srv` modules that link it, its function order is unchanged (only `ConCommand::Dispatch` stays out
+of place, as before), and whole-file `scenefilecache_srv` goes from 1,565 to 1,534 differing bytes
+(variant `tierwf1`, i386 image, bms-small-r2's `SceneFileCache.cpp` as a local overlay).
+
+Why not the whole patch:
+- The helper adds an IPA inline candidate, and the six `Create` -> constructor edges tie at badness
+  -3280, so their inline order (and so the constructors' emission order) follows the inliner's
+  Fibonacci-heap state. Every helper variant moves one or two constructors, including the patch as
+  sent (part of its 5,568 B). The emission order is a fixed permutation of definition order for a
+  given heap state, so it can be inverted: with the helper in `InternalSetValue` only, swapping the
+  two definitions gives retail's order back.
+- Retail's order (`ChangeStringValue`, `ClampValue`, `Dispatch`, Vector, Float, Int) is the same in
+  every BMS build from 2018 (3404616, GCC 4.8.1, other flags) to now, so it comes from structure, not
+  a tie. The setters are emitted after `Dispatch.part.0` when they reach a newer call-graph node, an
+  IPA-inlined copy of the helper's split part; the last call site inlined reuses the oldest node.
+- Float was not ipa-split in retail: it passes `ClampValue` the address of its incoming parameter
+  slot (`lea edx,[ebp+0xc]`), and GCC refuses to split a function with an addressable parameter.
+- Int cannot take the helper: with it, the normal path is dominated by the branch on the result, so
+  GCC's call heuristic marks both arms (71% and 29%, combined 50%), and the queue block is laid out
+  inline with `nValue` in memory; retail has the inline form's 29%. Forms that keep Int exact (the
+  `g_pCVar` part as a helper, a bool local, the branch inverted) are either early-inlined (no late
+  node) or canonicalized to the same code. 81 per-setter combinations of inline/helper/template
+  forms and four Int-only forms were measured (`tutry.sh`, `tuorder.py`); none gives retail's order
+  with Int exact.
+
+## bms-small-r2: small-keyvalues-color-note.md (016a18b8)
+
+Taken, and it closes most of the long-standing `KeyValues.o` inline-budget gap. Two retail-backed
+changes in `tier1/KeyValues.cpp`:
+- `RecursiveSaveToFile` writes `TYPE_COLOR` like `TYPE_FLOAT`, with `char buf[48]` and
+  `"%d %d %d %d"` over `m_Color[0..3]` (retail engine_srv `SaveKeyToFile.part.66` 0x1ec608 and
+  `SaveToFile` twice; retail has no TODO string). TF2 and CS:GO both keep the TODO there.
+- `RecursiveLoadFromBuffer` reads the overflow flag before the float scan, and the scan is
+  `strtof` (retail 0x1f0092: `strtol`, `errno == ERANGE`, then `strtof`, the module's only
+  `strtof` call). TF2, CS:GO and the leak call `(float)strtod` before the `errno` read.
+
+`KeyValues.o` against engine_srv: 104/119 to 118/121 (retail's `SaveKeyToFile.part.66` split now
+appears too). tier1 engine 980/995 to 994/997, dedicated 714/731 to 728/733 (+15 each); lost
+`FromString`, which now calls the `KeyValues(const char*)` constructor where retail inlines it: the
+unit stops at 12997 of 13000 (`inline-unit-growth`) and that edge needs 15. Remaining:
+`FromString`, `SaveToFile` (4740 vs 4836) and `SaveKeyToFile.part.66` (3080 vs 3096, jump targets
+and `ecx`/`edx` swaps), and `GetPtr` is emitted before `IsEmpty` (retail after). Raising the growth
+limit to 31-33% makes it worse, so it is the last few inline choices, not headroom.
+
+## Scan 10 (2026-11-18 22:20, after merging bms-xengine 2f2fc03f / integration 2)
+
+`reqscan.py` now also covers `dmxloader/` and `public/dmxloader/` (the lane's round-3 paths). All
+23 patches that touch the older paths were already decided above. One patch was new to this lane:
+
+| Patch (branch) | Files in scope | Decision | Evidence / effect |
+|---|---|---|---|
+| `cb-weapons-dmxloader` (bms-cb-weapons-r2 d8f31c0c, now on most branches) | `public/dmxloader/dmxelement.h`, `dmxloader/dmxelement.cpp` | Header half landed through bms-headers-r2. The `dmxelement.cpp` stub (applied by integration, f1320318) is replaced by the reconstruction below. | |
+| `tier-dmxloader-unpack-retail` (new, this lane) | `public/dmxloader/dmxelement.h` (bms-headers-r2), `particles/particles.cpp` (this lane since the coordinator assigned `particles/` to it) | `particles/` half committed by this lane; header half with bms-headers-r2. Needed by this lane's `dmxelement.cpp`, which does not compile without it. | Retail server_srv has only `UnpackIntoStructure( void*, const DmxElementUnpackStructure_t*, const char* )` (0xbc3a80, 905 B) and `AddAttributesFromStructure( const void*, const DmxElementUnpackStructure_t* )` (0xbc4220, 650 B); no size-taking forms. `CParticleSystemDefinition::ParseChildren` passes a NULL suffix (default argument). With the patch: dmxloader in server_srv 272/280 to 274/279 (89,622 to 91,177 exact B), `dmxelement.o` 45/45; particles `particles.o`+`psheet.o` 152 to 158 (`Read`, `Write`, `ParseChildren`, `ParseOperators`, `WriteChildren`, `WriteOperators`), 0 lost; engine_srv unchanged. |
+
+## Scan 11 (part 6) and the `InsertBefore` question
+
+No undecided patches. `reqscan.py` now also covers `particles/`.
+
+| Item | Files | Decision | Evidence / effect |
+|---|---|---|---|
+| `CUtlVector::InsertBefore` as `inline` (coordinator, from bms-cb-ai-r3) | `public/tier1/utlvector.h` | **Rejected.** | Both overloads `inline`, 157 TUs recompiled on integration 2's tree (`hdrtry.sh ib2`, `hdrmeas.py`): **−610 exact functions, +38/−648**, in all 12 `_srv` modules (server_srv −297, engine_srv −67, libvstdlib_srv −35, materialsystem_srv −35, dedicated_srv −33, datacache_srv −28, studiorender_srv −26, vphysics_srv −23, soundemittersystem_srv −22, scenefilecache_srv −20, replay_srv −19, shaderapiempty_srv −5; table in `tier/data/insertbefore-inline.txt`). The losses include retail's own out-of-line `InsertBefore( int, const T& )` copies, which `inline` lets GCC inline everywhere (the `max-inline-insns-single` limit applies instead of `-auto`), so retail's declaration is not `inline`. That also rules out `inline` on that overload alone. CS:GO's `utlvector.h` agrees (both are plain templates). |
+
+## Part 8: particles (outgoing requests)
+
+| Patch (this lane) | Files, owner | Why | Effect (measured with it applied) |
+|---|---|---|---|
+| `tier-particles-attribute-table-struct` | `public/particles/particles.h`, bms-headers-r2 | Their `a74677ba` has retail's layout as six flat arrays. Retail has `CParticleAttributeAddressTable::CopyParticleAttributes(int,int) const` (server_srv 0xbf2260; `MoveParticle` calls it on the three tables), so the tables are CS:GO's struct with its `FORCEINLINE` accessors; the collection accessors become CS:GO's text, plus `GetAttributeMemory`/`GetPrevAttributeMemory` and the `CopyParticleAttributesToPreviousAttributes` declaration. Same layout and same inline code as theirs. | Needed by this lane's `particles.cpp` (`1d6ca55b`). server_srv particles.o 240/243; client.so particle TUs 1077/1082 high-confidence names. |
+| `tier-particle-parse-manifest` | `game/shared/particle_parse.cpp`, bms-server-r2 | Retail defines both `GetParticleManifest` overloads in particles.o (0xbfd690, 0xbfd8b0) and none in particle_parse.o; `particles.cpp` now has them, so the game copy has to go (duplicate definition when server.so/client.so link). `#line 82` keeps the later lines. | particles.o +2 (both exact). |
+
+## Part 9: particles (outgoing request)
+
+`tier-particles-attribute-table-struct` landed (bms-headers-r2 `872f4a76`, merged in `95ff50d4`; identical to this lane's overlay apart from one trailing space).
+
+| Patch (this lane) | Files, owner | Why | Effect (measured with it applied) |
+|---|---|---|---|
+| `tier-particles-m128-write-no-hushasserts` | `public/particles/particles.h`, bms-headers-r2 | `CParticleCollection::GetM128AttributePtrForWrite` wraps its three `Assert`s in `if ( !HushAsserts() )` (TF2/leak text). `HushAsserts` is a real tier0 call in release builds, so every inlined use calls it. CS:GO's accessor has the bare `Assert`s. Ours had 30 `HushAsserts` call sites in the particle objects; retail client.so has 2 in the particle range, both the source-level ones in `builtin_particle_render_ops.cpp` (`C_OP_RenderSpritesTrail::Render` 0x804050, `C_OP_RenderSprites::RenderSpriteCard` 0x80a1c3). | See part 9 in lane-tier.md. |
+| `tier-particles-interpolated-rendering` | `public/particles/particles.h`, bms-headers-r2 | CS:GO's `CParticleCollection::IsUsingInterpolatedRendering()` without the `m_bFrozen` term (BMS has no `m_bFrozen`). Retail `CGeneralSpin::Operate` (client.so 0x7ef010) computes exactly `m_flTargetDrawTime < m_flCurTime && m_flTargetDrawTime >= m_flPrevSimTime && m_pPreviousAttributeMemory` right after the zero-rate return, as CS:GO's `bIsInterpolating`. | Needed by `tier/cgeneralspin-interpolating.patch` (this lane, not committed until the header lands): retail skips the whole spin loop while interpolating. Best form found (early `return` before the loop) has retail's frame and `this` register, 666 vs 658 B, not exact yet; no function gained or lost. |
+
+CValidatableThread question from bms-headers-r2 (studiobyteswap inline budget): ruled out, note `requests/tier-note-cvalidatablethread.md` (`5030fb7a`).
+
+Scan 12 (part 9): no undecided patches. `cb-weapons2-tier-utlbuffer-getuint64` (bms-cb-weapons2 617051a0) is the `CUtlBuffer::GetUint64()` request landed in `e37e8985` (part 7).
+
+## Part 10
+
+Both part 9 requests landed in bms-headers-r2 `912396b2` (CHANGES 77), merged in `882b098a` (and `3e080a4e` in `e711959b`). The `CGeneralSpin` half is committed (`0fc26fda`) and `tier/cgeneralspin-interpolating.patch` is gone.
+
+Scan 13 (part 10): no undecided patches.
+
+| Patch (this lane) | Files, owner | Why | Effect (measured with it applied) |
+|---|---|---|---|
+| `tier-nihi-shield-params-vector` | `public/materialsystem/imaterialsystem.h`, bms-headers-r2 | `GPU_NIHI_SHIELD_DATA_t` +0x24 as `Vector m_vecParams; float m_flParamsW;`. bms-headers-r2 `3b834820` (CHANGES 46) made it one `Vector4D` and saw no metric change, but the fresh `tfr1` build shows it costs `CShaderAPIEmpty::GetNihiShieldState` (integration 2 had it exact with `int[3]` + `float`). Retail shaderapiempty_srv 0x9e90 copies the static dummy state with movss for +0x4..+0x20 (two `Vector4D`s, user copy constructor), plain dword moves for +0x24/+0x28/+0x2c and movss for +0x30: a trivially copyable `Vector` then a `float`, which also fits their origin/colour reading. Same size and offsets; client code that wrote `.w` uses `m_flParamsW`. | shaderapiempty.o vs shaderapiempty_srv: 740/741 -> 741/741. |
+
+Note for bms-server-r2 (coordinator question): `requests/tier-note-callqueue.md` (`12af51e0`); `tslist.h`/`callqueue.h` need no change.
+
+Scan 14 (part 11): `reqscan.py` now also covers the paths this lane took over (`vpklib/`, `bitmap/`, `ivp/`, `vphysics/`, `datacache/`, `studiorender/`, `scenefilecache/`, `soundemittersystem/`, `materialsystem/shaderapiempty/`). Four patches had no entry:
+
+| Patch | Files, from | Decision |
+|---|---|---|
+| `small-vpklib-crypto` | `vpklib/vpklib.vpc`, bms-small-r2 (on bms-cb-weapons2) | **Landed.** `common/crypto.cpp` in vpklib's "Crypto" folder ahead of `simplebitstring.cpp` (retail dedicated_srv links crypto.o between packedstore.o and simplebitstring.o); the lane's generated makefile already had it and crypto.o is exact there. |
+| `matsys-bitmap` | `bitmap/imageformat.cpp`, bms-cb-ai-r3's copy | Same text as `04e08697`'s `D3DFormatToImageFormat` (the patch reverse-applies); nothing more to do. |
+| `headers-lightstate-staticlight-tier` | `materialsystem/shaderapiempty/shaderapiempty.cpp`, bms-ccl-npc-weapons | Already in the tree (`e59fae7c`, the `LightState_t::m_bStaticLight` rename). |
+| `render-shareable-lock-shaderapiempty` | `materialsystem/shaderapiempty/shaderapiempty.cpp`, bms-render-r2 | Landed as `f3f7ed3f` (`CompareExchangeShareableTextureLock` returns `uint32`); the patch no longer applies because the tree has it. |
