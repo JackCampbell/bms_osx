@@ -62,9 +62,19 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 
 	bool bHasPhong = (info.m_nPhong != -1) && ( params[info.m_nPhong]->GetIntValue() != 0 );
 	bool bHasSpecularExponentTexture = (info.m_nPhongExponentTexture != -1) && params[info.m_nPhongExponentTexture]->IsTexture();
+#ifdef _MSC_VER
+	float fBlendFactor = ( info.m_nDetailTextureBlendFactor == -1 ) ? 1.0f : params[info.m_nDetailTextureBlendFactor]->GetFloatValue();
+	bool bHasDetailTexture = !bHasWebShader && IsTextureSet( info.m_nDetail, params );
+	int nDetailBlendMode = 0;
+	if ( bHasDetailTexture )
+	{
+		nDetailBlendMode = GetIntParam( info.m_nDetailTextureCombineMode, params );
+	}
+#else
 	float fBlendFactor = GetFloatParam( info.m_nDetailTextureBlendFactor, params, 1.0 );
 	bool bHasDetailTexture = !bHasWebShader && IsTextureSet( info.m_nDetail, params );
 	int nDetailBlendMode = bHasDetailTexture ? GetIntParam( info.m_nDetailTextureCombineMode, params ) : 0;
+#endif
 	bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL ) != 0;
 	bool bIsAlphaTested = IS_FLAG_SET( MATERIAL_VAR_ALPHATEST ) != 0;
 	bool bHasSelfIllum = IS_FLAG_SET( MATERIAL_VAR_SELFILLUM ) != 0;
@@ -328,6 +338,21 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 		}
 
 		{
+#ifdef _MSC_VER
+			float vWarpIndices[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+			if ( info.m_nWarpIndexDiff != -1 )
+			{
+				vWarpIndices[0] = params[info.m_nWarpIndexDiff]->GetIntValue() + 2;
+			}
+			if ( GetIntParam( info.m_nHalfLambertGBufferOff, params, 0 ) <= 0 )
+			{
+				vWarpIndices[0] += 64.0f;
+			}
+			if ( info.m_nWarpIndexSpec != -1 )
+			{
+				vWarpIndices[1] = params[info.m_nWarpIndexSpec]->GetIntValue() + 1;
+			}
+#else
 			float flWarpIndex = 0.0f;
 			if ( info.m_nWarpIndexDiff != -1 )
 			{
@@ -347,6 +372,7 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 			vWarpIndices[1] = flWarpIndexSpec;
 			vWarpIndices[2] = 0.0f;
 			vWarpIndices[3] = 0.0f;
+#endif
 			DynamicCmdsOut.SetPixelShaderConstant( 99, vWarpIndices, 1 );
 		}
 
@@ -378,10 +404,19 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 		pShader->SetModulationPixelShaderDynamicState_LinearColorSpace( 1 );
 		DynamicCmdsOut.SetPixelShaderConstant_W( 0, info.m_nSelfIllumTint, fBlendFactor );
 
+#ifdef _MSC_VER
+		bool bAlphaPhongMask = ( info.m_nBaseMapAlphaPhongMask != -1 ) && ( params[info.m_nBaseMapAlphaPhongMask]->GetIntValue() != 0 );
+		float vParams27[4];
+		vParams27[0] = ( float )( int )bAlphaPhongMask;
+		vParams27[1] = 0.0f;
+		vParams27[2] = 0.0f;
+		vParams27[3] = 0.0f;
+#else
 		float flAlphaPhongMask = 0.0f;
 		if ( ( info.m_nBaseMapAlphaPhongMask != -1 ) && ( params[info.m_nBaseMapAlphaPhongMask]->GetIntValue() != 0 ) )
 			flAlphaPhongMask = 1.0f;
 		float vParams27[4] = { flAlphaPhongMask, 0.0f, 0.0f, 0.0f };
+#endif
 		DynamicCmdsOut.SetPixelShaderConstant( 27, vParams27, 1 );
 
 		// Pack Phong exponent in with the eye position
@@ -423,7 +458,11 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 		if ( bHasRimLight && (info.m_nRimLightPower != -1) )
 		if ( params[info.m_nRimLightPower]->IsDefined() )
 		{
+#ifdef _MSC_VER
+			vSpecularTint[3] = max( params[info.m_nRimLightPower]->GetFloatValue(), 1.0f );
+#else
 			vSpecularTint[3] = MAX( params[info.m_nRimLightPower]->GetFloatValue(), 1.0f );
+#endif
 		}
 
 		if ( info.m_nPhongFresnelRanges != -1 )
@@ -888,7 +927,7 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER8, info.m_nEnvmap, info.m_nEnvmapFrame );
 		}
 
-		LightState_t lightState = { 0, false, false, false, false };
+		LightState_t lightState = { 0 };
 		pShaderAPI->GetDX9LightState( &lightState );
 
 		bool bHasEnvmap = params[info.m_nEnvmap]->IsTexture();
@@ -1049,7 +1088,9 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		}
 
 		static ConVarRef r_nr_deferred_AA_fix_multiplier( "r_nr_deferred_AA_fix_multiplier" );
-		if ( nGBufferMode == 0 )
+		switch ( nGBufferMode )
+		{
+		case 0:
 		{
 			ShaderViewport_t viewport;
 			pShaderAPI->GetViewports( &viewport, 1 );
@@ -1066,8 +1107,9 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 				DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER5, pShaderAPI->GetGBufferTexLightSpec(), 0 );
 				DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER6, pShaderAPI->GetGBufferTexLightRim(), 0 );
 			}
+			break;
 		}
-		else if ( nGBufferMode == 1 )
+		case 1:
 		{
 			Vector4D vGBufferParams( 0.694f, 0.0f, 0.0f, bIsRenderingViewModels ? 64.0f : 0.0f );
 			if ( bIsAlphaTested && ( info.m_nAlphaTestReference != -1 ) )
@@ -1076,8 +1118,9 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 				vGBufferParams.x = params[info.m_nAlphaTestReference]->GetFloatValue() - 0.006f;
 			}
 			DynamicCmdsOut.SetPixelShaderConstant( 15, vGBufferParams.Base(), 1 );
+			break;
 		}
-		else
+		default:
 		{
 			ShaderViewport_t viewport;
 			pShaderAPI->GetViewports( &viewport, 1 );
@@ -1088,6 +1131,8 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			vScreenParams.w = vScreenParams.y * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
 			DynamicCmdsOut.SetPixelShaderConstant( 15, vScreenParams.Base(), 1 );
 			DynamicCmdsOut.BindStandardTexture( SHADER_SAMPLER4, TEXTURE_BLACK );
+			break;
+		}
 		}
 
 		pShader->SetModulationPixelShaderDynamicState_LinearColorSpace( 1 );
@@ -1175,8 +1220,7 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		}
 
 		// Get the rim light power (goes in w of Phong tint)
-		if ( bHasRimLight )
-		if ( (info.m_nRimLightPower != -1) && params[info.m_nRimLightPower]->IsDefined() )
+		if ( bHasRimLight && (info.m_nRimLightPower != -1) && params[info.m_nRimLightPower]->IsDefined() )
 		{
 			vSpecularTint[3] = params[info.m_nRimLightPower]->GetFloatValue();
 			vSpecularTint[3] = max(vSpecularTint[3], 1.0f);	// Make sure this is at least 1

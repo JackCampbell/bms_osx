@@ -229,7 +229,9 @@ void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 			int nVertexColor = 0;
 			if ( IS_FLAG_SET( MATERIAL_VAR_VERTEXCOLOR ) )
 			{
-				nVertexColor = ( hasBaseTexture2 || hasBump2 ) ? 2 : 1;
+				nVertexColor = 1;
+				if ( hasBaseTexture2 || hasBump2 )
+					nVertexColor = 2;
 			}
 			pContextData->m_SemiStaticCmdsOut.SetVertexShaderConstant4( VERTEX_SHADER_SHADER_SPECIFIC_CONST_4,
 				( int )bSeamlessMapping, params[info.m_nSeamlessMappingScale]->GetFloatValue(), ( int )pContextData->m_bVertexShaderFastPath, nVertexColor );
@@ -609,13 +611,13 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 				}
 
 				pShaderShadow->EnableTexture( SHADER_SAMPLER1, true );
-				if( g_pHardwareConfig->GetHDRType() == HDR_TYPE_NONE )
+				if( g_pHardwareConfig->GetHDRType() != HDR_TYPE_NONE )
 				{
-					pShaderShadow->EnableSRGBRead( SHADER_SAMPLER1, true );
+					pShaderShadow->EnableSRGBRead( SHADER_SAMPLER1, false );
 				}
 				else
 				{
-					pShaderShadow->EnableSRGBRead( SHADER_SAMPLER1, false );
+					pShaderShadow->EnableSRGBRead( SHADER_SAMPLER1, true );
 				}
 
 				if( hasEnvmap )
@@ -998,7 +1000,9 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 		LightState_t lightState = { 0, false, false, false, false };
 		pShaderAPI->GetDX9LightState( &lightState );
 
-		bool bCSMEnabled = !pContextData->m_bTexturedPolys && nGBufferMode != 2 && g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping();
+		bool bCSMEnabled = false;
+		if ( !pContextData->m_bTexturedPolys && nGBufferMode != 2 )
+			bCSMEnabled = g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping();
 
 		if( hasEnvmap )
 		{
