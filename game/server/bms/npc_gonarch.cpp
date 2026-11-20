@@ -2318,18 +2318,17 @@ int CNPC_Gonarch::SelectSchedule()
 	case GONARCHSTATE_INTRO:
 		if ( !m_bUnknown7678 )
 		{
-			float flDist = EnemyDistance( UTIL_GetLocalPlayer() );
-			if ( flDist < 1600.0f )
+			if ( EnemyDistance( UTIL_GetLocalPlayer() ) < 1600.0f )
 			{
 				m_bUnknown7678 = true;
 				return SelectScheduleIntro();
 			}
+			return SCHED_IDLE_STAND;
 		}
-		else
-		{
-			return SelectScheduleIntro();
-		}
-		return SCHED_IDLE_STAND;
+		return SelectScheduleIntro();
+
+	case GONARCHSTATE_PHASE1_MAPA:
+		return SelectScheduleDefault();
 
 	case GONARCHSTATE_PHASE2_CHASEMAP:
 		return SelectScheduleChase();
@@ -2363,6 +2362,10 @@ int CNPC_Gonarch::SelectSchedule()
 		}
 		return SCHED_GONARCH_IDLE_INTERRUPTABLE;
 
+	case GONARCHSTATE_SUMMON:
+		m_iNumLiveCrabs = 0;
+		return SCHED_GONARCH_SUMMON;
+
 	case GONARCHSTATE_CHASE:
 		if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
 			return SCHED_GONARCH_MELEE_ATTACK1;
@@ -2371,10 +2374,6 @@ int CNPC_Gonarch::SelectSchedule()
 			return SCHED_GONARCH_CHASE_ENEMY_TOLERANCE;
 
 		return SCHED_GONARCH_TAUNT;
-
-	case GONARCHSTATE_SUMMON:
-		m_iNumLiveCrabs = 0;
-		return SCHED_GONARCH_SUMMON;
 
 	case GONARCHSTATE_MORTAR:
 		if ( gpGlobals->curtime > m_fSpecialInterruptTime )
@@ -2415,30 +2414,31 @@ int CNPC_Gonarch::SelectSchedule()
 			criteria.vecCenter = GetAbsOrigin();
 
 			CBaseEntity *pTarget = FindPhysicsObjectTarget( criteria );
-			if ( pTarget == NULL && GetEnemy() )
+			if ( pTarget == NULL )
 			{
+				if ( !GetEnemy() )
+					return SCHED_IDLE_STAND;
+
 				// Use the same criteria, but search near the target instead of us
 				criteria.vecCenter = GetEnemy()->GetAbsOrigin();
 				pTarget = FindPhysicsObjectTarget( criteria );
+				if ( pTarget == NULL )
+					return SCHED_IDLE_STAND;
 			}
 
 			// If we found one, we'll want to attack it
-			if ( pTarget )
+			m_hPhysicsTarget = pTarget;
+			SetCondition( COND_GONARCH_PHYSICS_TARGET );
+			m_vecPhysicsTargetStartPos = m_hPhysicsTarget->WorldSpaceCenter();
+
+			// Tell any squadmates I'm going for this item so they don't as well
+			if ( GetSquad() != NULL )
 			{
-				m_hPhysicsTarget = pTarget;
-				SetCondition( COND_GONARCH_PHYSICS_TARGET );
-				m_vecPhysicsTargetStartPos = m_hPhysicsTarget->WorldSpaceCenter();
-
-				// Tell any squadmates I'm going for this item so they don't as well
-				if ( GetSquad() != NULL )
-				{
-					GetSquad()->BroadcastInteraction( g_interactionGonarchFoundPhysicsObject, (void *)((CBaseEntity *)m_hPhysicsTarget), this );
-				}
-
-				return SCHED_GONARCH_PHYSICS_ATTACK;
+				GetSquad()->BroadcastInteraction( g_interactionGonarchFoundPhysicsObject, (void *)((CBaseEntity *)m_hPhysicsTarget), this );
 			}
+
+			return SCHED_GONARCH_PHYSICS_ATTACK;
 		}
-		return SCHED_IDLE_STAND;
 
 	case GONARCHSTATE_MORTARSPAM:
 		if ( gpGlobals->curtime > m_fSpecialInterruptTime )
@@ -4609,9 +4609,9 @@ int CNPC_Gonarch::SelectScheduleFinalArena3()
 			}
 			else
 			{
-				if ( !m_bStayStaionaryFinalArena3 )
-					return SCHED_ESTABLISH_LINE_OF_FIRE;
-				return SCHED_GONARCH_ROAR_QUICK;
+				if ( m_bStayStaionaryFinalArena3 )
+					return SCHED_GONARCH_ROAR_QUICK;
+				return SCHED_ESTABLISH_LINE_OF_FIRE;
 			}
 		}
 		else
@@ -4650,44 +4650,43 @@ int CNPC_Gonarch::SelectScheduleFinalArena3()
 	}
 
 	int nRandom = RandomInt( 0, nTotal );
-	int iSelected = -1;
 	for ( int i = 0; i < GON_ATK_COUNT; i++ )
 	{
 		if ( nRandom < iCumulative[i] )
 		{
-			iSelected = i;
+			myParams.m_iUnknown08 = i;
+
+			switch ( i )
+			{
+			case GON_ATK_SUMMON:
+				return SCHED_GONARCH_SUMMON;
+
+			case GON_ATK_SPIT:
+				if ( m_bStayStaionaryFinalArena3 )
+					return SCHED_GONARCH_SPIT_MORTAR_ACID_STATIONARY;
+				return SCHED_GONARCH_SPIT_MORTAR_ACID;
+
+			case GON_ATK_3:
+				return SCHED_GONARCH_CHASE_ENEMY_TOLERANCE;
+
+			case GON_ATK_6:
+				myParams.m_AttackTimers[GON_ATK_6].DoAttack( 0 );
+				return SCHED_GONARCH_ROAR;
+
+			case GON_ATK_7:
+				return SCHED_ESTABLISH_LINE_OF_FIRE;
+
+			case GON_ATK_8:
+				return SCHED_GONARCH_TAKE_COVER_FROM_ENEMY;
+
+			case GON_ATK_CHASE:
+				return SCHED_GONARCH_CHASE_ENEMY_TOLERANCE_TIMER;
+			}
 			break;
 		}
 	}
 
-	myParams.m_iUnknown08 = iSelected;
-
-	switch ( iSelected )
-	{
-	case GON_ATK_SUMMON:
-		return SCHED_GONARCH_SUMMON;
-
-	case GON_ATK_SPIT:
-		if ( m_bStayStaionaryFinalArena3 )
-			return SCHED_GONARCH_SPIT_MORTAR_ACID_STATIONARY;
-		return SCHED_GONARCH_SPIT_MORTAR_ACID;
-
-	case GON_ATK_3:
-		return SCHED_GONARCH_CHASE_ENEMY_TOLERANCE;
-
-	case GON_ATK_6:
-		myParams.m_AttackTimers[GON_ATK_6].DoAttack( 0 );
-		return SCHED_GONARCH_ROAR;
-
-	case GON_ATK_7:
-		return SCHED_ESTABLISH_LINE_OF_FIRE;
-
-	case GON_ATK_8:
-		return SCHED_GONARCH_TAKE_COVER_FROM_ENEMY;
-
-	case GON_ATK_CHASE:
-		return SCHED_GONARCH_CHASE_ENEMY_TOLERANCE_TIMER;
-	}
+	myParams.m_iUnknown08 = -1;
 
 	if ( !m_bStayStaionaryFinalArena3 )
 	{
