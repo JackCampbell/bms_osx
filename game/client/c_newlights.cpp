@@ -708,10 +708,13 @@ void C_NewLightSpot::UpdateLight( void )
 	{
 		angles.x = -angles.x;
 	}
-	Vector vecForward;
-	AngleVectors( QAngle( angles.x, angles.y, 0.0f ), &vecForward );
+	QAngle angTemp( angles.x, angles.y, 0.0f );
+	{
+		Vector vecForward;
+		AngleVectors( angTemp, &vecForward );
+		m_Light.m_vecDirection = vecForward.Normalized();
+	}
 	m_Light.m_Face.m_angAngles.Init( angles.x, angles.y, 0.0f );
-	m_Light.m_vecDirection = vecForward.Normalized();
 	m_Light.m_Face.m_vecOrigin = m_Light.m_vecOrigin;
 	m_Light.m_flOuterAngle = DEG2RAD( phi );
 	m_Light.m_flInnerAngle = DEG2RAD( theta );
@@ -720,12 +723,7 @@ void C_NewLightSpot::UpdateLight( void )
 	m_Light.ComputeBounds();
 
 	m_Light.m_Face.m_flParams[5] = m_fRange;
-	float flShadowFOV = m_fShadowFOV;
-	if ( flShadowFOV <= 0.001f )
-	{
-		flShadowFOV = phi;
-	}
-	m_Light.m_Face.m_flParams[6] = flShadowFOV;
+	m_Light.m_Face.m_flParams[6] = ( m_fShadowFOV > 0.001f ) ? m_fShadowFOV : phi;
 
 	if ( m_Light.m_bHasCookie )
 	{
