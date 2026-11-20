@@ -891,7 +891,7 @@ void CSteam3Server::NotifyClientDisconnect( CBaseClient *client )
 	if ( !client || !BIsActive() || !client->IsConnected() || !client->m_SteamID.IsValid() )
 		return;
 
-	SteamGameServer()->SendUserDisconnect_DEPRECATED( client->m_SteamID );
+	SteamGameServer()->EndAuthSession( client->m_SteamID );
 	if ( client->m_SteamID.GetEAccountType() == k_EAccountTypeAnonGameServer )
 	{
 		// Clear the steam ID, as it was a dummy one that should not be used again
