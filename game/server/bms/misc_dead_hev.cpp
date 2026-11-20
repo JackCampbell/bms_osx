@@ -46,8 +46,8 @@ private:
 };
 
 BEGIN_DATADESC( CMiscDeadHEV )
-	DEFINE_FUNCTION( TouchHEV ),
-	DEFINE_FUNCTION( DeferredInitializationThink ),
+	DEFINE_ENTITYFUNC( TouchHEV ),
+	DEFINE_THINKFUNC( DeferredInitializationThink ),
 	DEFINE_FIELD( m_hLightSprite, FIELD_EHANDLE ),
 	DEFINE_KEYFIELD( m_spriteColor, FIELD_COLOR32, "spritecolor" ),
 	DEFINE_KEYFIELD( m_lightColor, FIELD_COLOR32, "lightcolor" ),
@@ -172,5 +172,7 @@ void CMiscDeadHEV::ShutdownHEV( void )
 // Retail layout (server_srv.so 26713286: constructor, DeferredInitializationThink)
 class CMiscDeadHEVLayoutCheck
 {
+#ifdef POSIX
 	static_assert( sizeof( CMiscDeadHEV ) == 0xc70, "" );
+#endif
 };

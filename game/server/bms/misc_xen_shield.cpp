@@ -70,12 +70,17 @@ public:
 		m_flHealingBeamNoiseAmplitude( 4.0f ),
 		m_flHealingBeamStartingWidth( 2.0f ),
 		m_flHealingBeamEndingWidth( 8.0f ),
+#ifndef _MSC_VER
 		m_HealingBeamColor{ 255, 255, 255, 255 },
+#endif
 		m_flLastPainTime( 0.0f ),
 		m_bCanBeDamagedOnlyWhileHealing( false ),
 		m_iStateCurrent( PYLON_STATE_NONE ),
 		m_bIsImmune( false )
 	{
+#ifdef _MSC_VER
+		m_HealingBeamColor.r = 255; m_HealingBeamColor.g = 255; m_HealingBeamColor.b = 255; m_HealingBeamColor.a = 255;
+#endif
 	}
 
 	virtual void Spawn( void );
