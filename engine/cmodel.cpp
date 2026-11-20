@@ -354,20 +354,18 @@ cmodel_t *CM_LoadMap( const char *name, bool allowReusePrevious, unsigned *check
 //-----------------------------------------------------------------------------
 vcollide_t* CM_VCollideForModel( int modelindex, const model_t* pModel )
 {
-	if ( pModel )
+	switch( pModel->type )
 	{
-		switch( pModel->type )
-		{
-		case mod_brush:
-			return CM_GetVCollide( modelindex-1 );
-		case mod_studio:
-			Assert( modelloader->IsLoaded( pModel ) );
-			return g_pMDLCache->GetVCollide( pModel->studio );
-		}
+	case mod_brush:
+		return CM_GetVCollide( modelindex-1 );
+	case mod_studio:
+		Assert( modelloader->IsLoaded( pModel ) );
+		return g_pMDLCache->GetVCollide( pModel->studio );
 	}
 
 	return 0;
 }
+#line 371
 
 
 
@@ -2879,15 +2877,11 @@ int	CM_BoxVisible( const Vector& mins, const Vector& maxs, const byte *visbits, 
 		int cluster = CM_LeafCluster( leafList[i] );
 		int offset = cluster>>3;
 
-		if ( offset == -1 )
-		{
-			return false;
-		}
-
-		if ( offset > vissize || offset < 0 )
+		if ( offset > vissize )
 		{
 			Sys_Error( "CM_BoxVisible:  cluster %i, offset %i out of bounds %i\n", cluster, offset, vissize );
 		}
+#line 2891
 
 		if (visbits[cluster>>3] & (1<<(cluster&7)))
 		{
