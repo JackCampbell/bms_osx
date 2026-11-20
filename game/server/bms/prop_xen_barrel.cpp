@@ -151,7 +151,7 @@ public:
 				m_pLight->m_tColor.SetB( flColor[2] );
 				m_pLight->m_tColor.SetA( flColor[3] );
 				m_pLight->m_fIntensity = sk_xen_barrel_light_intensity.GetFloat();
-				m_pLight->m_fRange = m_fLightRadius;
+				m_pLight->m_fRange.Set( m_fLightRadius );
 				m_pLight->m_iStyle = sk_xen_barrel_light_style.GetInt();
 				m_pLight->m_tLightType = 2;
 				m_pLight->m_bHasShadow = false;
@@ -174,7 +174,7 @@ public:
 				m_pLight->m_tColor.SetB( flColor[2] );
 				m_pLight->m_tColor.SetA( flColor[3] );
 				m_pLight->m_fIntensity = sk_xen_barrel_light_intensity_interloper.GetFloat();
-				m_pLight->m_fRange = m_fLightRadius;
+				m_pLight->m_fRange.Set( m_fLightRadius );
 				m_pLight->m_iStyle = sk_xen_barrel_light_style_interloper.GetInt();
 				m_pLight->m_tLightType = 2;
 				m_pLight->m_bHasShadow = false;

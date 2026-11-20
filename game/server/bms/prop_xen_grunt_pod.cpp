@@ -458,7 +458,7 @@ void CXenGruntPod::UpdateEntityCollisionsWith( const char *pszEntityName, bool b
 
 	string_t *pBegin = m_IgnoreCollisionWithTargetEntityNamesList.begin();
 	string_t *pEnd = m_IgnoreCollisionWithTargetEntityNamesList.end();
-	string_t *pFound = std::find_if( pBegin, pEnd, [pszEntityName]( string_t iszName ) { return !V_stricmp( STRING( iszName ), pszEntityName ); } );
+	string_t *pFound = std::find_if( pBegin, pEnd, [pszEntityName]( const string_t &iszName ) { return !V_stricmp( STRING( iszName ), pszEntityName ); } );
 
 	int nIndex = ( pFound != pEnd ) ? pFound - pBegin : -1;
 	if ( bEnable )

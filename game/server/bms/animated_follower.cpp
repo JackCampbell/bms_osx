@@ -110,17 +110,21 @@ public:
 		CalcClosestPointOnAABB( vecWorldMins, vecWorldMaxs, GetAbsOrigin(), vecClosest );
 		SetAbsOrigin( vecClosest );
 
-		matrix3x4_t boneToWorld, worldToBone, localTransform;
+		matrix3x4_t boneToWorld, localTransform;
 		pParent->GetBoneTransform( m_nBone, boneToWorld );
-		MatrixInvert( boneToWorld, worldToBone );
-		ConcatTransforms( worldToBone, EntityToWorldTransform(), localTransform );
+		const matrix3x4_t &entToWorld = EntityToWorldTransform();
+		{
+			matrix3x4_t worldToBone;
+			MatrixInvert( boneToWorld, worldToBone );
+			ConcatTransforms( worldToBone, entToWorld, localTransform );
+		}
 
-		QAngle angLocal;
 		Vector vecLocal;
+		QAngle angLocal;
 		MatrixAngles( localTransform, angLocal, vecLocal );
 
-		m_qAngleBoneLocalSpace = angLocal;
-		m_vOriginBoneLocalSpace = vecLocal;
+		m_qAngleBoneLocalSpace.Set( angLocal );
+		m_vOriginBoneLocalSpace.Set( vecLocal );
 
 		FollowEntity( pParent, true );
 		SetOwnerEntity( pParent );
