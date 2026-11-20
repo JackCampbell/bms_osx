@@ -16,7 +16,8 @@
 	#include "gamerules.h"
 	#include "game.h"
 	#include "items.h"
-
+	#include "autoaimsystem.h"
+#line 20
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -310,14 +311,14 @@ bool CSingleplayRules::Damage_ShouldNotBleed( int iDmgType )
 	//=========================================================
 	bool CSingleplayRules::AllowAutoTargetCrosshair( void )
 	{
-		return ( IsSkillLevel(SKILL_EASY) );
+		return AutoAimSystem()->IsAutoAimAllowed();
 	}
 
 	//=========================================================
 	//=========================================================
 	int	CSingleplayRules::GetAutoAimMode()
 	{
-		return sk_autoaim_mode.GetInt();
+		return AutoAimSystem()->GetAutoAimMode();
 	}
 
 	//=========================================================
