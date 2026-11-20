@@ -914,22 +914,26 @@ void CNPC_XenGrunt::StartTask( const Task_t *pTask )
 	switch ( pTask->iTask )
 	{
 	case TASK_XEN_GRUNT_RANGE_ATTACK1_SWARM_DISABLE:
-		if ( m_bIsSwarmingEnabled )
+		if ( !m_bIsSwarmingEnabled )
 		{
-			m_bIsSwarmingEnabled = false;
-			OnUpdateShotRegulator();
-			GetShotRegulator()->Reset( true );
+			TaskComplete();
+			return;
 		}
+		m_bIsSwarmingEnabled = false;
+		OnUpdateShotRegulator();
+		GetShotRegulator()->Reset( true );
 		TaskComplete();
 		break;
 
 	case TASK_XEN_GRUNT_RANGE_ATTACK1_SWARM_ENABLE:
-		if ( !m_bIsSwarmingEnabled )
+		if ( m_bIsSwarmingEnabled )
 		{
-			m_bIsSwarmingEnabled = true;
-			OnUpdateShotRegulator();
-			GetShotRegulator()->Reset( true );
+			TaskComplete();
+			return;
 		}
+		m_bIsSwarmingEnabled = true;
+		OnUpdateShotRegulator();
+		GetShotRegulator()->Reset( true );
 		TaskComplete();
 		break;
 

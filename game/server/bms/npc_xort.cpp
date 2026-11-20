@@ -197,9 +197,16 @@ float CNPC_Xort::SequenceDuration( CStudioHdr *pStudioHdr, int iSequence )
 		return BaseClass::SequenceDuration( pStudioHdr, iSequence ) * m_flAnimRateScale;
 	}
 
-	if ( GetActivity() == ACT_RANGE_ATTACK1 && sk_xort_charge_time.GetFloat() > 0.0f )
+	switch ( GetActivity() )
 	{
-		return BaseClass::SequenceDuration( pStudioHdr, iSequence ) * m_flAnimRateScale * sk_xort_charge_time.GetFloat();
+	case ACT_RANGE_ATTACK1:
+		if ( sk_xort_charge_time.GetFloat() > 0.0f )
+		{
+			float flBase = BaseClass::SequenceDuration( pStudioHdr, iSequence );
+			float flCharge = sk_xort_charge_time.GetFloat();
+			return ( flBase * m_flAnimRateScale ) * flCharge;
+		}
+		break;
 	}
 
 	return BaseClass::SequenceDuration( pStudioHdr, iSequence );
@@ -500,22 +507,19 @@ void CNPC_Xort::NPCThink( void )
 
 bool CNPC_Xort::InnateWeaponLOSCondition( const Vector &ownerPos, const Vector &targetPos, bool bSetConditions )
 {
-	Vector vecShootPos = ownerPos + GetViewOffset();
-
 	Ray_t ray;
-	ray.Init( vecShootPos, targetPos );
+	ray.Init( ownerPos + GetViewOffset(), targetPos );
 	CBreakGlassFilter filter( ray, this, false );
 
 	trace_t tr;
-	UTIL_TraceHull( vecShootPos, targetPos, Vector( -2, -2, -2 ), Vector( 2, 2, 2 ), MASK_SHOT, &filter, &tr );
+	UTIL_TraceHull( ray.m_Start, targetPos, Vector( -2, -2, -2 ), Vector( 2, 2, 2 ), MASK_SHOT, &filter, &tr );
 
-	CBaseEntity *pHitEntity = tr.m_pEnt;
-	if ( pHitEntity == GetEnemy() || tr.fraction == 1.0 || IsPlayerHoldingItem( pHitEntity ) )
+	if ( tr.m_pEnt == GetEnemy() || tr.fraction == 1.0 || IsPlayerHoldingItem( tr.m_pEnt ) )
 		return true;
 
-	if ( pHitEntity && pHitEntity->MyCombatCharacterPointer() )
+	if ( tr.m_pEnt && tr.m_pEnt->MyCombatCharacterPointer() )
 	{
-		if ( IRelationType( pHitEntity ) == D_HT )
+		if ( IRelationType( tr.m_pEnt ) == D_HT )
 			return true;
 
 		if ( bSetConditions )
@@ -526,7 +530,7 @@ bool CNPC_Xort::InnateWeaponLOSCondition( const Vector &ownerPos, const Vector &
 	else if ( bSetConditions )
 	{
 		SetCondition( COND_WEAPON_SIGHT_OCCLUDED );
-		SetEnemyOccluder( pHitEntity );
+		SetEnemyOccluder( tr.m_pEnt );
 	}
 
 	return false;
@@ -618,10 +622,10 @@ void CNPC_Xort::ChangeXortState( XORT_STATE_TYPE eState, bool bForce )
 	case XORT_STATE_EVIL:
 		if ( !bForce && eState == XORT_STATE_NEUTRAL )
 		{
-			if ( gpGlobals->curtime - m_flUnknown1340 >= sk_xort_controlled_to_passive_dmg_time_threshold_from_player.GetFloat() && !HasMemory( bits_MEMORY_PROVOKED ) )
-				eState = (XORT_STATE_TYPE)m_arrHateRelationOverrides[CLASS_PLAYER];
-			else
+			if ( gpGlobals->curtime - m_flUnknown1340 < sk_xort_controlled_to_passive_dmg_time_threshold_from_player.GetFloat() || HasMemory( bits_MEMORY_PROVOKED ) )
 				eState = XORT_STATE_EVIL;
+			else
+				eState = (XORT_STATE_TYPE)m_arrHateRelationOverrides[CLASS_PLAYER];
 		}
 		break;
 
@@ -638,12 +642,23 @@ void CNPC_Xort::ChangeXortState( XORT_STATE_TYPE eState, bool bForce )
 
 	m_nXortState = eState;
 
-	if ( eState == XORT_STATE_EVIL )
+	switch ( eState )
 	{
+	case XORT_STATE_NEUTRAL:
+		V_memset( m_arrHateRelationOverrides, 0, sizeof( m_arrHateRelationOverrides ) );
 		SetState( NPC_STATE_IDLE );
-	}
-	else if ( eState == XORT_STATE_POSSESSED )
-	{
+
+		EntityMessageBegin( this, true );
+			WRITE_BYTE( 2 );
+			WRITE_LONG( entindex() );
+		MessageEnd();
+		break;
+
+	case XORT_STATE_EVIL:
+		SetState( NPC_STATE_IDLE );
+		break;
+
+	case XORT_STATE_POSSESSED:
 		SetSchedule( SCHED_XORT_POSSESS_ENTER );
 		SetState( NPC_STATE_COMBAT );
 		m_flCooldownScale = sk_xort_possessed_cooldown_multiplier.GetFloat();
@@ -652,16 +667,7 @@ void CNPC_Xort::ChangeXortState( XORT_STATE_TYPE eState, bool bForce )
 
 		m_fPossesBreakAttempTime = gpGlobals->curtime + ( ( m_fPossesBreakCooldownOVerride > 0.001f ) ? m_fPossesBreakCooldownOVerride : sk_xort_possession_break_attempt_cooldown.GetFloat() ) + RandomFloat( 0, 1 );
 		EmitSound( "sfx.scripted.vort_mindcontrol01" );
-	}
-	else if ( eState == XORT_STATE_NEUTRAL )
-	{
-		memset( m_arrHateRelationOverrides, 0, sizeof( m_arrHateRelationOverrides ) );
-		SetState( NPC_STATE_IDLE );
-
-		EntityMessageBegin( this, true );
-			WRITE_BYTE( 2 );
-			WRITE_LONG( entindex() );
-		MessageEnd();
+		break;
 	}
 }
 
@@ -1676,16 +1682,18 @@ void CNPC_Xort::AliveDeadXortsInRadius( int &nAlive, int &nDead )
 	for ( CEntitySphereQuery sphere( GetAbsOrigin(), sk_xort_fear_deadalive_detect_rad.GetFloat(), FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 	{
 		CNPC_Xort *pXort = dynamic_cast< CNPC_Xort * >( pEntity );
-		if ( pXort == this || !pXort )
+		if ( pXort == this )
+			continue;
+		if ( !pXort )
 			continue;
 
-		if ( pXort->IsAlive() )
+		if ( !pXort->IsAlive() )
 		{
-			nAlive++;
+			nDead++;
 		}
 		else
 		{
-			nDead++;
+			nAlive++;
 		}
 	}
 
@@ -2604,8 +2612,8 @@ int CNPC_Xort::SelectCombatScheduleNeutral( void )
 		if ( HasCondition( COND_XORT_CAN_SEARCH_FOR_HEAL ) && RandomInt( 0, 100 ) < 50 )
 			return SCHED_XORT_RUN_TO_HEAL_NODE;
 
-		if ( ( ( HasCondition( COND_HEAVY_DAMAGE ) && m_nFearLevel > 1 ) || ( HasCondition( COND_LIGHT_DAMAGE ) && m_nFearLevel > 1 ) ) &&
-			!HasCondition( COND_CAN_MELEE_ATTACK1 ) && RandomInt( 0, 100 ) < 50 )
+		if ( ( HasCondition( COND_HEAVY_DAMAGE ) && m_nFearLevel > 1 ) || ( HasCondition( COND_LIGHT_DAMAGE ) && m_nFearLevel > 1 ) )
+		if ( !HasCondition( COND_CAN_MELEE_ATTACK1 ) && RandomInt( 0, 100 ) < 50 )
 		{
 			m_failSchedule = SCHED_RUN_FROM_ENEMY;
 			return SCHED_TAKE_COVER_FROM_ENEMY;

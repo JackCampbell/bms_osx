@@ -435,7 +435,7 @@ void CNPC_Xontroller::ComputeIdealPosition( Vector &vecIdeal )
 		BaseClass::ComputeIdealPosition( vecIdeal );
 	}
 
-	if ( !vecIdeal.IsValid() || vecIdeal == Vector( FLT_MAX, FLT_MAX, FLT_MAX ) )
+	if ( !vecIdeal.IsValid() )
 	{
 		vecIdeal = GetAbsOrigin();
 		vecIdeal.z += TableCos( gpGlobals->curtime * 8.0f ) * 192.0f;

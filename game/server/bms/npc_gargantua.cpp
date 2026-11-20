@@ -433,7 +433,8 @@ int CNPC_Gargantua::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 			info.SetDamage( 0 );
 	}
 
-	if ( ( info.GetDamageType() & DMG_BLAST ) && CanFlinch() )
+	if ( ( info.GetDamageType() & DMG_BLAST ) )
+	if ( CanFlinch() )
 	{
 		Activity flinchActivity = GetFlinchActivity( false, true );
 		if ( HaveSequenceForActivity( flinchActivity ) )
@@ -444,7 +445,9 @@ int CNPC_Gargantua::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 		}
 	}
 
-	if ( !sk_gargantua_debug_allow_death.GetBool() && info.GetDamage() != 0 && m_iHealth - info.GetDamage() <= 0 )
+	if ( !sk_gargantua_debug_allow_death.GetBool() )
+	if ( info.GetDamage() != 0 )
+	if ( m_iHealth - info.GetDamage() <= 0 )
 	{
 		m_OnWishToDie.FireOutput( info.GetAttacker(), this );
 		m_iHealth = 1;
@@ -494,22 +497,27 @@ int CNPC_Gargantua::SelectSchedule()
 
 int CNPC_Gargantua::SelectFailSchedule( int a0, int a1, int a2 )
 {
-	if ( a2 == FAIL_NO_ROUTE || a0 == SCHED_CHASE_ENEMY )
-		return SCHED_ESTABLISH_LINE_OF_FIRE;
-
-	if ( a0 == SCHED_ESTABLISH_LINE_OF_FIRE )
+	if ( a2 != FAIL_NO_ROUTE )
 	{
-		CBaseEntity *pEnemy = GetEnemy();
-		if ( pEnemy )
+		if ( a0 == SCHED_CHASE_ENEMY )
+			return SCHED_ESTABLISH_LINE_OF_FIRE;
+
+		if ( a0 == SCHED_ESTABLISH_LINE_OF_FIRE )
 		{
-			RememberUnreachable( pEnemy );
+			CBaseEntity *pEnemy = GetEnemy();
+			if ( pEnemy )
+			{
+				RememberUnreachable( pEnemy );
+			}
+
+			if ( BehaviorSelectSchedule() )
+				return BaseClass::SelectSchedule();
 		}
 
-		if ( BehaviorSelectSchedule() )
-			return BaseClass::SelectSchedule();
+		return BaseClass::SelectFailSchedule( a0, a1, a2 );
 	}
 
-	return BaseClass::SelectFailSchedule( a0, a1, a2 );
+	return SCHED_ESTABLISH_LINE_OF_FIRE;
 }
 
 int CNPC_Gargantua::TranslateSchedule( int a0 )

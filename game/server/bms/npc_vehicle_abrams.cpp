@@ -817,7 +817,11 @@ void CNPC_Abrams::RunAI()
 {
 	if ( m_pEngineSP )
 	{
-		CSoundEnvelopeController::GetController().SoundChangeVolume( m_pEngineSP, fpmax( GetAbsVelocity().LengthSqr() / ( GetIdealSpeed() * GetIdealSpeed() ), 0.5f ), 0 );
+		const Vector &vecVel = GetAbsVelocity();
+		float flVelSqr = vecVel.Length2DSqr() + vecVel.z * vecVel.z;
+		float flS1 = GetIdealSpeed();
+		float flS2 = GetIdealSpeed();
+		CSoundEnvelopeController::GetController().SoundChangeVolume( m_pEngineSP, fpmax( flVelSqr / ( flS1 * flS2 ), 0.5f ), 0 );
 	}
 
 	if ( m_bEnableMiniguns && IsAlive() && GetEnemy() && GetEnemy()->IsAlive() )

@@ -170,7 +170,7 @@ FORCEINLINE void CAI_AssassinMotor::ReCloakInline( float flTime, bool bDecloak )
 void CAI_AssassinMotor::MoveJumpStart( const Vector &velocity )
 {
 	m_vecJumpVelocity = velocity;
-	m_flJumpSpeed = VectorLength( velocity );
+	m_flJumpSpeed = FastSqrt( velocity.LengthSqr() );
 
 	// take the npc off the ground and throw them in the air
 	SetSmoothedVelocity( velocity );
@@ -182,7 +182,7 @@ void CAI_AssassinMotor::MoveJumpStart( const Vector &velocity )
 	SetPoseParameter( GetOuter()->LookupPoseMoveYaw(), AngleDiff( UTIL_VecToYaw( m_vecJumpVelocity ), GetOuter()->GetLocalAngles().y ) );
 
 	const Vector &vecLand = GetOuter()->GetNavigator()->GetPath()->CurWaypointPos();
-	m_flJumpTime = Vector2DLength( ( GetAbsOrigin() - vecLand ).AsVector2D() ) / Vector2DLength( m_vecJumpVelocity.AsVector2D() );
+	m_flJumpTime = ( GetAbsOrigin() - vecLand ).Length2D() / m_vecJumpVelocity.Length2D();
 
 	ReCloakInline( sk_human_assassin_decloak_flip.GetFloat() * m_flJumpTime, false );
 
@@ -639,7 +639,7 @@ void CNPC_Human_Assassin::StartTask( const Task_t *pTask )
 		{
 			BaseClass::StartTask( pTask );
 
-			float flDecloakTime = sk_human_assassin_decloak_melee.GetFloat() * SequenceDuration( GetSequence() );
+			float flDecloakTime = SequenceDuration( GetSequence() ) * sk_human_assassin_decloak_melee.GetFloat();
 			if ( flDecloakTime > 0 && ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() >= 3 ) )
 			{
 				EntityMessageBegin( this, true );
@@ -782,11 +782,7 @@ void CNPC_Human_Assassin::RunTask( const Task_t *pTask )
 
 bool CNPC_Human_Assassin::IsInterruptable()
 {
-	if ( BaseClass::IsInterruptable() )
-		return true;
-
-	Activity activity = GetActivity();
-	return ( activity == ACT_ASSASSIN_FLIP_PISTOL_JUMP || activity == ACT_ASSASSIN_FLIP_PISTOL_GLIDE || activity == ACT_ASSASSIN_FLIP_PISTOL_LAND || activity == ACT_ASSASSIN_FLIP_PISTOL );
+	return BaseClass::IsInterruptable() ? true : ( GetActivity() == ACT_ASSASSIN_FLIP_PISTOL_JUMP || GetActivity() == ACT_ASSASSIN_FLIP_PISTOL_GLIDE || GetActivity() == ACT_ASSASSIN_FLIP_PISTOL_LAND || GetActivity() == ACT_ASSASSIN_FLIP_PISTOL );
 }
 
 void CNPC_Human_Assassin::BuildScheduleTestBits()

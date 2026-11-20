@@ -173,7 +173,8 @@ void CNPC_Lav::RunAI()
 {
 	if ( m_pEngineSP )
 	{
-		float flVelSqr = GetAbsVelocity().LengthSqr();
+		const Vector &vecVel = GetAbsVelocity();
+		float flVelSqr = vecVel.Length2DSqr() + vecVel.z * vecVel.z;
 		float flS1 = GetIdealSpeed();
 		float flS2 = GetIdealSpeed();
 		CSoundEnvelopeController::GetController().SoundChangeVolume( m_pEngineSP, fpmax( flVelSqr / ( flS1 * flS2 ), 0.5f ), 0 );
@@ -188,7 +189,7 @@ void CNPC_Lav::RunAI()
 		{
 			SetTargetPosition( GetEnemyLKP() );
 
-			if ( GetShotRegulator()->ShouldShoot() && m_angAimDelta.IsValid() && m_angAimDelta.Length() <= 0.25f )
+			if ( GetShotRegulator()->ShouldShoot() && m_angAimDelta.IsValid() && Vector( m_angAimDelta.x, m_angAimDelta.y, m_angAimDelta.z ).Length() <= 0.25f )
 			{
 				if ( FInViewCone( GetEnemyLKP() ) )
 				{
