@@ -446,14 +446,9 @@ void CHudChat::OnTick( void )
 vgui::ScrollBar *CHudChat::GetScrollBar( void )
 {
 	CHudChatHistory *pHistory = GetChatHistory();
-	if ( pHistory )
-	{
-		vgui::Panel *pChild = pHistory->FindChildByName( "ScrollBar" );
-		if ( pChild )
-			return dynamic_cast< vgui::ScrollBar * >( pChild );
-	}
-
-	return NULL;
+	if ( !pHistory )
+		return NULL;
+	return dynamic_cast< vgui::ScrollBar * >( pHistory->FindChildByName( "ScrollBar" ) );
 }
 
 void CHudChat::PaintScrollBar( float flAlpha, const Color &clrHighlight )
@@ -646,7 +641,8 @@ void CHudChat::MsgFunc_SayText2( bf_read &msg )
 	g_pVGuiLocalize->ConvertUnicodeToANSI( ConvertCRtoNL( szBuf[5] ), ansiString, sizeof( ansiString ) );
 
 	const char *pszToken = untranslated_msg_text[0] == '#' ? &untranslated_msg_text[1] : untranslated_msg_text;
-	if ( client && !V_strnicmp( pszToken, "BMS_Chat_", 9 ) )
+	bool bBmsChat = ( client > 0 && !V_strnicmp( pszToken, "BMS_Chat_", 9 ) );
+	if ( bBmsChat )
 	{
 		if ( bWantsToChat )
 		{
@@ -657,7 +653,7 @@ void CHudChat::MsgFunc_SayText2( bf_read &msg )
 		if ( BmsUI_IsDeveloper( client ) && m_hBmsChatFont )
 		{
 			// leave room for the developer icon after the name
-			int nSpaceWide = Max( 1, vgui::surface()->GetCharacterWidth( m_hBmsChatFont, ' ' ) );
+			int nSpaceWide = MAX( 1, vgui::surface()->GetCharacterWidth( m_hBmsChatFont, ' ' ) );
 			int nIconWide = GetAvatarSize() + BmsUI_YRes( 4 ) * 2;
 
 			wchar_t wszName[256];
