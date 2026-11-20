@@ -422,19 +422,22 @@ bool CNPC_Bullsquid::OnObstructionPreSteer( AILocalMoveGoal_t* a0, float a1, AIM
 
 int CNPC_Bullsquid::RangeAttack1Conditions( float a0, float a1 )
 {
-	if ( GetEnemy() && GetEnemy()->Classify() == CLASS_ALIEN_PREY )
+	CBaseEntity *pEnemy = GetEnemy();
+	if ( pEnemy && pEnemy->Classify() == CLASS_ALIEN_PREY )
 		return COND_NONE;
 
 	if ( a0 < 0.45 )
 		return COND_NOT_FACING_ATTACK;
 
-	if ( a1 < InnateRange1MinRange() )
-		return COND_NONE;
+	if ( a1 >= InnateRange1MinRange() )
+	{
+		if ( a1 > InnateRange1MaxRange() )
+			return COND_TOO_FAR_TO_ATTACK;
 
-	if ( a1 > InnateRange1MaxRange() )
-		return COND_TOO_FAR_TO_ATTACK;
+		return COND_CAN_RANGE_ATTACK1;
+	}
 
-	return COND_CAN_RANGE_ATTACK1;
+	return COND_NONE;
 }
 
 int CNPC_Bullsquid::MeleeAttack1Conditions( float a0, float a1 )

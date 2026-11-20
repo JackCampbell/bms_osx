@@ -244,8 +244,9 @@ int CNPC_HazardousEnvironmentCombatUnit::OnTakeDamage( const CTakeDamageInfo &in
 		m_flAccumulatedDamage = 0;
 	}
 
+	float flScale = !( info.GetDamageType() & ( DMG_SHOCK | DMG_SONIC | DMG_ENERGYBEAM ) ) ? 1.0f : 0.703125f;
 	m_flLastTakeDamageTime = flCurTime;
-	m_flAccumulatedDamage += info.GetDamage() * ( ( info.GetDamageType() & ( DMG_SHOCK | DMG_SONIC | DMG_ENERGYBEAM ) ) ? 0.703125f : 1.0f );
+	m_flAccumulatedDamage += flScale * info.GetDamage();
 
 	return BaseClass::OnTakeDamage( info );
 }
