@@ -626,17 +626,16 @@ void CBlackMesaPlayer::StopWalking( void )
 	{
 		SetMaxSpeed( sv_speed_sprint.GetFloat() );
 	}
-	else if ( !sv_always_run.GetBool() )
+	else if ( sv_always_run.GetBool() )
 	{
-		SetMaxSpeed( sv_speed_run.GetFloat() );
-	}
-	else if ( !m_Local.m_bWearingSuit )
-	{
-		SetMaxSpeed( sv_speed_run.GetFloat() );
+		if ( m_Local.m_bWearingSuit )
+			SetMaxSpeed( sv_speed_sprint.GetFloat() );
+		else
+			SetMaxSpeed( sv_speed_run.GetFloat() );
 	}
 	else
 	{
-		SetMaxSpeed( sv_speed_sprint.GetFloat() );
+		SetMaxSpeed( sv_speed_run.GetFloat() );
 	}
 
 	m_bIsWalking = false;
@@ -1022,8 +1021,8 @@ const char *CBlackMesaPlayer::GetDrownContinueSound( void )
 #ifdef CLIENT_DLL
 
 //-----------------------------------------------------------------------------
-// Purpose: Third-person animation events. The local player predicts its own
-//			primary attack and grenade events.
+// Purpose: Third-person animation events. A predicted player has already
+//			played its own primary attack and grenade events.
 //-----------------------------------------------------------------------------
 class C_TEPlayerAnimEvent : public C_BaseTempEntity
 {
@@ -1037,10 +1036,10 @@ public:
 		if ( pPlayer && !pPlayer->IsDormant() )
 		{
 			int iEvent = m_iEvent;
-			if ( !pPlayer->IsLocalPlayer() || ( iEvent != PLAYERANIMEVENT_ATTACK_PRIMARY && iEvent != PLAYERANIMEVENT_ATTACK_GRENADE ) )
-			{
-				pPlayer->DoAnimationEvent( (PlayerAnimEvent_t)iEvent, m_nData );
-			}
+			if ( pPlayer->GetPredictable() && ( iEvent == PLAYERANIMEVENT_ATTACK_PRIMARY || iEvent == PLAYERANIMEVENT_ATTACK_GRENADE ) )
+				return;
+
+			pPlayer->DoAnimationEvent( (PlayerAnimEvent_t)iEvent, m_nData );
 		}
 	}
 
