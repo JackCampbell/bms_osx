@@ -426,47 +426,6 @@ void CNihiBallz::MyThink( void )
 
 	switch ( myParams.ballType )
 	{
-	case 3:
-	case 4:
-		if ( myParams.m_pTarget )
-		{
-			Vector vecTarget = myParams.m_pTarget->GetAbsOrigin() + myParams.m_pTarget->GetViewOffset();
-			if ( myParams.m_fPredictionTime > 0.0001f )
-			{
-				UTIL_PredictedPosition( myParams.m_pTarget, myParams.m_fPredictionTime, &vecTarget );
-			}
-
-			Vector vecDelta = vecTarget - GetAbsOrigin();
-			float flSpeed = vecDelta.Length() / myParams.m_fVelocityTime;
-			if ( flSpeed >= 3200.0f )
-			{
-				flSpeed = 3200.0f;
-			}
-			VectorNormalize( vecDelta );
-			SetAbsVelocity( vecDelta * flSpeed );
-		}
-		else
-		{
-			SetAbsVelocity( myParams.m_vecVelocity );
-		}
-		m_bBallActive = true;
-		// fall through
-
-	default:
-		SetThink( NULL );
-		SetNextThink( TICK_NEVER_THINK );
-		return;
-
-	case 1:
-		if ( gpGlobals->curtime > m_fTimeToExplode )
-		{
-			Explode( NULL, NULL );
-			return;
-		}
-		RadiusDamage( CTakeDamageInfo( GetOwnerEntity(), GetOwnerEntity(), myParams.m_fDOTDamage * 0.1f, DMG_SHOCK ),
-			GetAbsOrigin(), myParams.m_fDOTDamageRadius, CLASS_ALIEN_MONSTER, GetOwnerEntity() );
-		break;
-
 	case 2:
 		if ( gpGlobals->curtime > m_fTimeToExplode )
 		{
@@ -509,12 +468,51 @@ void CNihiBallz::MyThink( void )
 				{
 					DevMsg( "ShockWAVE Damaged Player \n" );
 				}
-				pList[i]->TakeDamage( CTakeDamageInfo( GetOwnerEntity(), GetOwnerEntity(), myParams.m_fExplosionDmg, DMG_BURN ) );
+				CTakeDamageInfo info( GetOwnerEntity(), GetOwnerEntity(), myParams.m_fExplosionDmg, DMG_BURN );
+				pList[i]->TakeDamage( info );
 				VectorNormalize( vecDelta );
 				pList[i]->ApplyAbsVelocityImpulse( sk_nihi_shockwave_wave_force.GetFloat() * vecDelta.Normalized() );
 			}
 		}
 		break;
+
+	case 1:
+		if ( gpGlobals->curtime > m_fTimeToExplode )
+		{
+			Explode( NULL, NULL );
+			return;
+		}
+		RadiusDamage( CTakeDamageInfo( GetOwnerEntity(), GetOwnerEntity(), myParams.m_fDOTDamage * 0.1f, DMG_SHOCK ),
+			GetAbsOrigin(), myParams.m_fDOTDamageRadius, CLASS_ALIEN_MONSTER, GetOwnerEntity() );
+		break;
+
+	case 3:
+	case 4:
+		if ( myParams.m_pTarget )
+		{
+			Vector vecTarget = myParams.m_pTarget->GetAbsOrigin() + myParams.m_pTarget->GetViewOffset();
+			if ( myParams.m_fPredictionTime > 0.0001f )
+			{
+				UTIL_PredictedPosition( myParams.m_pTarget, myParams.m_fPredictionTime, &vecTarget );
+			}
+
+			Vector vecDelta = vecTarget - GetAbsOrigin();
+			float flSpeed = vecDelta.Length() / myParams.m_fVelocityTime;
+			if ( flSpeed >= 3200.0f )
+			{
+				flSpeed = 3200.0f;
+			}
+			VectorNormalize( vecDelta );
+			SetAbsVelocity( vecDelta * flSpeed );
+		}
+		else
+		{
+			SetAbsVelocity( myParams.m_vecVelocity );
+		}
+		m_bBallActive = true;
+		SetThink( NULL );
+		SetNextThink( TICK_NEVER_THINK );
+		return;
 
 	case 5:
 		{
@@ -608,18 +606,17 @@ void CNihiBallz::MyThink( void )
 					Explode( NULL, NULL );
 					return;
 				}
-
-				if ( !myParams.m_pTarget )
-					return;
-
-				if ( !GetOwnerEntity()->IsAlive() )
-					return;
-
-				Vector vecTarget = myParams.m_pTarget->GetAbsOrigin();
-				Vector vecDelta = GetAbsOrigin() - vecTarget;
-				if ( sqrtf( DotProduct( vecDelta, vecDelta ) ) < myParams.m_fDOTDamageRadius )
+				else
 				{
-					myParams.m_pTarget->TakeDamage( CTakeDamageInfo( this, this, myParams.m_fDOTDamage, DMG_BURN ) );
+					if ( myParams.m_pTarget && GetOwnerEntity()->IsAlive() )
+					{
+						Vector vecTarget = myParams.m_pTarget->GetAbsOrigin();
+						Vector vecDelta = GetAbsOrigin() - vecTarget;
+						if ( sqrtf( DotProduct( vecDelta, vecDelta ) ) < myParams.m_fDOTDamageRadius )
+						{
+							myParams.m_pTarget->TakeDamage( CTakeDamageInfo( this, this, myParams.m_fDOTDamage, DMG_BURN ) );
+						}
+					}
 				}
 				return;
 			}
@@ -715,7 +712,9 @@ void CNihiBallz::MyThink( void )
 					static NihiBallzParams_t tempParams;
 
 					Vector vecDir = ( myParams.m_pTarget->GetAbsOrigin() - GetAbsOrigin() ).Normalized();
-					float flYawOffset = ( m_iShockwavesIndex % 2 == 1 ) ? 0.0f : 8.0f;
+					float flYawOffset = 8.0f;
+					if ( m_iShockwavesIndex % 2 == 1 )
+						flYawOffset = 0.0f;
 					QAngle angles;
 					VectorAngles( vecDir, angles );
 					float flStartYaw = flYawOffset + angles.y - 90.0f;
@@ -782,6 +781,11 @@ void CNihiBallz::MyThink( void )
 			m_fMyRadius += 0.0028f;
 		}
 		return;
+	default:
+		SetThink( NULL );
+		SetNextThink( TICK_NEVER_THINK );
+		return;
+
 	}
 
 	if ( GetModel() )
