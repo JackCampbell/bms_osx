@@ -5,6 +5,7 @@
 //===========================================================================//
 
 
+#include "tier1/KeyValues.h"
 #include "OptionsSubKeyboard.h"
 #include "EngineInterface.h"
 #include "vcontrolslistpanel.h"
@@ -786,26 +787,7 @@ public:
 		hud_fastswitch.SetValue( GetControlInt( "FastSwitchCheck", 0 ) );
 
 		PostMessage( GetParent(), new KeyValues( "PropagateKeyboardAdvancedOptions" ) );
-
-		KeyValues *pPropagate = new KeyValues( "PropagateKeyboardAdvancedOptions" );
-		Panel *pParent = GetParent();
-		Panel *pSheet = pParent->GetParent();
-		if ( pSheet )
-		{
-			int nCount = pSheet->GetChildCount();
-			for ( int i = 0; i < nCount; i++ )
-			{
-				Panel *pChild = pSheet->GetChild( i );
-				if ( pChild == pParent || !pChild )
-					continue;
-
-				if ( dynamic_cast< PropertyPage * >( pChild ) )
-				{
-					pParent->PostMessage( pChild->GetVPanel(), pPropagate->MakeCopy() );
-				}
-			}
-		}
-		pPropagate->deleteThis();
+		GetParent()->PostMessageToAllSiblingsOfType< PropertyPage >( new KeyValues( "PropagateKeyboardAdvancedOptions" ) );
 	}
 #line 800
 
