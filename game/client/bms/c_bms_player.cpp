@@ -470,7 +470,7 @@ void C_BlackMesaPlayer::ReleaseFlashlight( void )
 
 void C_BlackMesaPlayer::UpdateFlashlightEffects( void )
 {
-	if ( this == C_BasePlayer::GetLocalPlayer() )
+	if ( C_BasePlayer::GetLocalPlayer() == this )
 	{
 		if ( !IsEffectActive( EF_DIMLIGHT ) )
 		{
@@ -540,7 +540,7 @@ void C_BlackMesaPlayer::UpdateFlashlightEffects( void )
 						pLight->m_vecColor.y = GammaToLinearFullRange( 200.0f / 255.0f );
 						pLight->m_vecColor.z = GammaToLinearFullRange( 200.0f / 255.0f );
 						pLight->m_flMaxDist = 256.0f;
-						CodeLightDieTime( pLight ) = gpGlobals->curtime + 0.1f;
+						CodeLightDieTime( pLight ) = gpGlobals->curtime + 0.1;
 						g_NewRenderer.AddCodeLight( pLight );
 					}
 					return;
@@ -846,8 +846,7 @@ void C_BlackMesaPlayer::AvoidPlayers( CUserCmd *pCmd )
 	// Don't push the player off a ledge.
 	trace_t tr;
 	CTraceFilterNoNPCsOrPlayer filter( NULL, COLLISION_GROUP_PLAYER_MOVEMENT );
-	Vector vecPush20 = vDirection * 20.0f;
-	UTIL_TraceHull( GetAbsOrigin() + vecPush20, GetAbsOrigin() - Vector( 0, 0, m_Local.m_flStepSize ) + vecPush20, GetPlayerMins(), GetPlayerMaxs(), MASK_PLAYERSOLID, &filter, &tr );
+	UTIL_TraceHull( GetAbsOrigin() + vDirection * 20.0f, GetAbsOrigin() + vDirection * 20.0f - Vector( 0, 0, m_Local.m_flStepSize ), GetPlayerMins(), GetPlayerMaxs(), MASK_PLAYERSOLID, &filter, &tr );
 	if ( !tr.DidHit() )
 		return;
 
@@ -1897,9 +1896,11 @@ void C_BlackMesaPlayer::BuildTransformations( CStudioHdr *pStudioHdr, Vector *po
 
 	if ( !GetGroundEntity() )
 	{
-		Vector vecHullOffset = ( VEC_DUCK_HULL_MAX_SCALED( this ) - VEC_DUCK_HULL_MIN_SCALED( this ) ) - ( VEC_HULL_MAX_SCALED( this ) - VEC_HULL_MIN_SCALED( this ) );
+		Vector vecHullMin = VEC_HULL_MIN_SCALED( this );
+		Vector vecHullMax = VEC_HULL_MAX_SCALED( this );
+		Vector vecDuckHullMin = VEC_DUCK_HULL_MIN_SCALED( this );
+		Vector vecDuckHullMax = VEC_DUCK_HULL_MAX_SCALED( this );
 
-		float flFraction;
 		if ( GetFlags() & FL_DUCKING )
 		{
 			if ( !m_bDuckJumping )
@@ -1909,36 +1910,30 @@ void C_BlackMesaPlayer::BuildTransformations( CStudioHdr *pStudioHdr, Vector *po
 
 			m_bDuckJumping = true;
 			m_flDuckJumpTime = gpGlobals->curtime;
-
-			flFraction = 1.0f - MIN( gpGlobals->curtime - m_flDuckJumpStartTime, 0.15f ) / 0.15f;
-			m_flDuckJumpFraction = flFraction;
-			if ( flFraction == 0.0f )
-				goto done;
+			m_flDuckJumpFraction = 1.0f - MIN( gpGlobals->curtime - m_flDuckJumpStartTime, 0.15f ) / 0.15f;
 		}
-		else
+		else if ( m_bDuckJumping )
 		{
-			if ( !m_bDuckJumping )
-				goto done;
-
-			flFraction = MIN( gpGlobals->curtime - m_flDuckJumpTime, 0.15f ) / 0.15f - 1.0f;
-			m_flDuckJumpFraction = flFraction;
-			if ( flFraction == 0.0f )
+			m_flDuckJumpFraction = MIN( gpGlobals->curtime - m_flDuckJumpTime, 0.15f ) / 0.15f - 1.0f;
+			if ( m_flDuckJumpFraction == 0.0f )
 			{
 				m_bDuckJumping = false;
-				goto done;
 			}
 		}
 
-		for ( int i = 0; i < pStudioHdr->numbones(); i++ )
+		if ( m_bDuckJumping && m_flDuckJumpFraction != 0.0f )
 		{
-			if ( !( pStudioHdr->boneFlags( i ) & boneMask ) )
-				continue;
+			Vector vecOffset = ( ( vecHullMax - vecHullMin ) - ( vecDuckHullMax - vecDuckHullMin ) ) * m_flDuckJumpFraction;
+			for ( int i = 0; i < pStudioHdr->numbones(); i++ )
+			{
+				if ( !( pStudioHdr->boneFlags( i ) & boneMask ) )
+					continue;
 
-			matrix3x4_t &bone = GetBoneForWrite( i );
-			Vector vecBonePos;
-			MatrixGetColumn( bone, 3, vecBonePos );
-			vecBonePos += vecHullOffset * flFraction;
-			MatrixSetColumn( vecBonePos, 3, bone );
+				matrix3x4_t &bone = GetBoneForWrite( i );
+				Vector vecBonePos;
+				MatrixGetColumn( bone, 3, vecBonePos );
+				MatrixSetColumn( vecBonePos - vecOffset, 3, bone );
+			}
 		}
 	}
 	else if ( m_bDuckJumping )
@@ -1946,6 +1941,5 @@ void C_BlackMesaPlayer::BuildTransformations( CStudioHdr *pStudioHdr, Vector *po
 		m_bDuckJumping = false;
 	}
 
-done:
 	m_BoneAccessor.SetWritableBones( BONE_USED_BY_ANYTHING );
 }

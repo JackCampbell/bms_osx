@@ -415,17 +415,16 @@ void BmsUI_DrawTitleAndText( const BmsUIStyle_t &style, int x, int y, int tall, 
 
 	int titleTall = surface()->GetFontTall( style.m_hLabelFont );
 	int gap = BmsUI_YRes( 4 );
-	int textTall = surface()->GetFontTall( style.m_hNameFont );
-	y += ( tall - ( titleTall + gap + textTall ) ) / 2;
+	int totalTall = titleTall + gap + surface()->GetFontTall( style.m_hNameFont );
+	y += ( tall - totalTall ) / 2;
 
 	BmsUI_DrawText( style.m_hLabelFont, x, y, BmsUI_FadeColor( clrTitle ), wszTitle );
 
 	wchar_t wszText[128];
 	V_wcsncpy( wszText, pwszText, sizeof( wszText ) );
-	for ( int len = wcslen( wszText ); len > 0; )
+	int len = wcslen( wszText );
+	while ( len > 0 && x + BmsUI_GetTextWide( style.m_hNameFont, wszText ) > maxX )
 	{
-		if ( x + BmsUI_GetTextWide( style.m_hNameFont, wszText ) <= maxX )
-			break;
 		wszText[--len] = 0;
 	}
 
