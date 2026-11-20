@@ -2134,11 +2134,7 @@ void CBlackMesaPlayerAnimState::Update( float eyeYaw, float eyePitch )
 		{
 			bool bIsMoving = false;
 			float flRate = CalcMovementPlaybackRate( &bIsMoving );
-			if ( !bIsMoving )
-			{
-				flRate = 1.0f;
-			}
-			GetBasePlayer()->SetPlaybackRate( flRate );
+			GetBasePlayer()->SetPlaybackRate( bIsMoving ? flRate : 1.0f );
 		}
 
 		GetBasePlayer()->SetLocalAngles( QAngle( 0, m_flCurrentFeetYaw, 0 ) );

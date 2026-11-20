@@ -556,9 +556,9 @@ CBlackMesaViewModel *CBlackMesaPlayer::GetBlackMesaViewModel( int iViewModel )
 bool CBlackMesaPlayer::IsWeaponLowered( void ) const
 {
 	CBaseCombatWeapon *pWeapon = BaseClass::GetActiveWeapon();
-	if ( pWeapon && pWeapon->IsBaseCombatWeapon() )
-		static_cast< CBlackMesaBaseWeapon * >( pWeapon )->CanLower();
-
+	if ( !pWeapon || !pWeapon->IsBaseCombatWeapon() )
+		return false;
+	static_cast< CBlackMesaBaseWeapon * >( pWeapon )->CanLower();
 	return false;
 }
 
@@ -821,22 +821,22 @@ void CBlackMesaPlayer::SimulateRecoil( void )
 
 #endif
 #line 684
-	if ( gpGlobals->curtime - m_recoilStartTime < 0.1f )
-		return;
-
-	float flDecayRates[3] = { 16.0f, 16.0f, 160.0f };
-
-	for ( int i = 0; i < 3; i++ )
+	if ( gpGlobals->curtime - m_recoilStartTime >= 0.1f )
 	{
-		if ( fabs( m_recoilPunchAngles[i] ) > 0.001f )
-			m_recoilPunchAngles.Set( i, Approach( 0.0f, m_recoilPunchAngles[i], flDecayRates[i] * gpGlobals->frametime ) );
-		else
-			m_recoilPunchAngles.Set( i, 0.0f );
+		float flDecayRates[3] = { 16.0f, 16.0f, 160.0f };
 
-		if ( fabs( m_recoilPositionOffset[i] ) > 0.001f )
-			m_recoilPositionOffset.Set( i, Approach( 0.0f, m_recoilPositionOffset[i], flDecayRates[i] * gpGlobals->frametime ) );
-		else
-			m_recoilPositionOffset.Set( i, 0.0f );
+		for ( int i = 0; i < 3; i++ )
+		{
+			if ( fabs( m_recoilPunchAngles[i] ) > 0.001f )
+				m_recoilPunchAngles.Set( i, Approach( 0.0f, m_recoilPunchAngles[i], flDecayRates[i] * gpGlobals->frametime ) );
+			else
+				m_recoilPunchAngles.Set( i, 0.0f );
+
+			if ( fabs( m_recoilPositionOffset[i] ) > 0.001f )
+				m_recoilPositionOffset.Set( i, Approach( 0.0f, m_recoilPositionOffset[i], flDecayRates[i] * gpGlobals->frametime ) );
+			else
+				m_recoilPositionOffset.Set( i, 0.0f );
+		}
 	}
 }
 #line 703

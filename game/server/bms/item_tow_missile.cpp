@@ -32,9 +32,9 @@ public:
 			CUtlVector< CBaseEntity * > list;
 			GetAllInHierarchy( pOther, list );
 
+			variant_t emptyVariant;
 			for ( int i = 0; i < list.Count(); i++ )
 			{
-				variant_t emptyVariant;
 				if ( list[i]->AcceptInput( "ReloadTOW", this, this, emptyVariant, 0 ) )
 				{
 					if ( GetFlags() & ( FL_ONFIRE | FL_DISSOLVING ) )
