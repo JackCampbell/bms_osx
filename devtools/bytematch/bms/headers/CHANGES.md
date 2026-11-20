@@ -2087,6 +2087,39 @@ Linux verification (FASTAS + i386 `as`, strict `.r3e` for stripped modules):
 
 Total **+4 strict exact, 0 regressions**.
 
+### 126. `public/engine/IClientLeafSystem.h`: `DisableShadowDepthRendering` at slot 4 (intake `engine-iclientleafsystem-disable-shadow-depth.patch`)
+
+From `bms-engine-r3` (`b08fe9ac6`): adds `virtual void DisableShadowDepthRendering( ClientRenderHandle_t handle, bool
+bDisable ) = 0;` at slot 4 (`+0x10`) of `IClientLeafSystemEngine`. Retail `engine.so`
+`CStaticPropMgr::UpdatePropVisibility` (`0x4e4a90`) calls `clientleafsystem` vtable slot 4 with
+`(prop.RenderHandle(), (prop.m_FlagsEx & STATIC_PROP_FLAGS_EX_DISABLE_CSM) != 0)`, and `bms-client-r2` already
+implements `CClientLeafSystem::DisableShadowDepthRendering( ClientRenderHandle_t, bool )` at slot 4 (`client.so
+0x46df20`). Closes the open `IClientLeafSystemEngine` slot-4 item from `Not done` (`layouts/delta.csv:77`
+`slots 4->5`).
+
+Non-breaking for client branches: `IClientLeafSystem` inherits `IClientLeafSystemEngine` and already declares the
+identical pure-virtual at `game/client/clientleafsystem.h:146`, so the derived declaration cleanly overrides slot 4
+with zero vtable or code change in `CClientLeafSystem`. Optional cleanup patch emitted for `bms-client-r2`:
+`requests/headers-iclientleafsystem-client.patch` (removes the redundant pure-virtual at line 146).
+
+Linux verification (FASTAS + i386 `as`, strict `.r3e`, `same.sh`):
+- `engine.so` header alone (`bms-engine-r3 b08fe9ac6` files on `er3`): `staticpropmgr.o` and `cdll_engine_int.o`
+  both `dis_same sym_same`.
+- `engine.so` with `bms-engine-r3`'s `wip-staticpropmgr-visibility.patch`: `staticpropmgr.o` **254 -> 256 / 256
+  named exact (+2, 100.0% whole TU**: `CStaticPropMgr::LevelInitClient`, `CStaticPropMgr::RestoreStaticProps`).
+- `engine_srv.so` with `wip-staticpropmgr-visibility.patch`: `staticpropmgr.o` **255 / 255 -> 255 / 255**
+  (`dis_same sym_same sec_same`, 251 non-debug sections).
+- `client.so` (int-4 `9ebdc881`):
+  - Transitional (duplicate `game/client/clientleafsystem.h` line kept): `clientleafsystem.o` **`dis_same`**
+    (`203 / 244` strict `.r3e`, only `_ZTV23IClientLeafSystemEngine` grows `0x18 -> 0x1c` to retail's 5 slots;
+    `CClientLeafSystem` vtable & code unchanged); `c_baseentity.o` (661 non-debug sections, `596 / 649`) and
+    `cdll_client_int.o` (`259 / 281`) both **`dis_same sym_same sec_same`**.
+  - Migrated (with `headers-iclientleafsystem-client.patch` removing the duplicate line): `clientleafsystem.o`
+    (**`dis_same sym_same sec_same`** vs transitional, `203 / 244`) and `c_baseentity.o` (**`dis_same sym_same
+    sec_same`** vs base).
+
+0 regressions.
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
@@ -2100,14 +2133,8 @@ Total **+4 strict exact, 0 regressions**.
   `FL_ONGROUND` and `FL_BASEVELOCITY`), then `RunCommand`, `SetupMove`,
   `FinishMove`, `SetIdealPitch`, a virtual `CheckError( int )` (24) and
   `_Update`. Note for bms-client-r2 in the requests README.
-- `IClientLeafSystemEngine` (5 slots, ours 4): the extra one is slot 4
-  (client.so 0x46df20), `( ClientRenderHandle_t, bool )`: returns on the
-  invalid handle, else sets bit 0 of the byte at +0x3c of the 0x44-byte
-  `RenderableInfo_t` when it differs (no counter, unlike CS:GO's setters).
-  `CollateRenderablesInLeaf` (0x46eb60) reads that bit under setup flag 4.
-  Candidates from CS:GO's interface: `DisableShadowDepthRendering`,
-  `DisableCSMRendering`, `RenderInFastReflections` (same shape). No direct
-  caller found in client.so or engine.so; not named yet.
+- `IClientLeafSystemEngine` slot 4: resolved as `DisableShadowDepthRendering`
+  (see 126).
 - `IClientEntityList` slot 9: see (62).
 - `VEngineClient015` slot 152 stays unnamed (empty body; the others are
   named in 36, 37, 40 and 45).
