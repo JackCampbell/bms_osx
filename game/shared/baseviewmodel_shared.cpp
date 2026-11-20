@@ -557,7 +557,7 @@ static void RecvProxy_Weapon( const CRecvProxyData *pData, void *pStruct, void *
 }
 #endif
 
-#if !defined( CLIENT_DLL )
+#if 0 // BMS: retail does not register viewmodel in baseviewmodel_shared.cpp
 LINK_ENTITY_TO_CLASS( viewmodel, CBaseViewModel );
 #endif
 IMPLEMENT_NETWORKCLASS_ALIASED( BaseViewModel, DT_BaseViewModel )

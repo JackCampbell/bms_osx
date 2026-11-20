@@ -1059,7 +1059,7 @@ bool CBaseAnimating::HasAnimEvent( int nSequence, int nEvent )
 	int index = 0;
 	while ( ( index = GetAnimationEvent( pstudiohdr, nSequence, &event, 0.0f, 1.0f, index ) ) != 0 )
 	{
-		if ( event.event == nEvent )
+		if ( event.Event() == nEvent )
 		{
 			return true;
 		}
@@ -3729,17 +3729,16 @@ void CBaseAnimating::CloneModelFx( CBaseAnimating *pSource, CBaseAnimating *pTar
 
 void CBaseAnimating::ProcessDetailModelFx( CBaseAnimating *pEntity, int nType )
 {
-	float flCurTime = gpGlobals->curtime;
-	if ( flCurTime <= pEntity->m_flNextDetailFx )
-		return;
+	if ( gpGlobals->curtime > pEntity->m_flNextDetailFx )
+	{
+		pEntity->m_nLastDetailFX = nType;
+		pEntity->m_flNextDetailFx = gpGlobals->curtime + 1.0f;
 
-	pEntity->m_nLastDetailFX = nType;
-	pEntity->m_flNextDetailFx = flCurTime + 1.0f;
-
-	CEffectData data;
-	data.m_nEntIndex = pEntity->entindex();
-	data.m_nMaterial = nType;
-	DispatchEffect( "DetailModelFx", data );
+		CEffectData data;
+		data.m_nEntIndex = pEntity->entindex();
+		data.m_nMaterial = nType;
+		DispatchEffect( "DetailModelFx", data );
+	}
 #line 3689
 }
 
