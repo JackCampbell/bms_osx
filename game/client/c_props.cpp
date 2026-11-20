@@ -10,6 +10,7 @@
 #include "c_physicsprop.h"
 #include "c_physbox.h"
 #include "c_props.h"
+#include "physics.h"
 
 #define CPhysBox C_PhysBox
 #define CPhysicsProp C_PhysicsProp
@@ -151,15 +152,7 @@ void C_BasePropDoor::OnDataChanged( DataUpdateType_t type )
 {
 	BaseClass::OnDataChanged( type );
 
-	if ( type == DATA_UPDATE_CREATED )
-	{
-		SetSolid(SOLID_VPHYSICS);
-		VPhysicsInitShadow( false, false );
-	}
-	else if ( VPhysicsGetObject() )
-	{
-		VPhysicsGetObject()->UpdateShadow( GetAbsOrigin(), GetAbsAngles(), false, TICK_INTERVAL );
-	}
+	VPhysicsShadowDataChanged( type == DATA_UPDATE_CREATED, this );
 }
 
 bool C_BasePropDoor::TestCollision( const Ray_t &ray, unsigned int mask, trace_t& trace )

@@ -165,11 +165,14 @@ void CMultiplyProxy::OnBind( void *pC_BaseEntity )
 	{
 	case MATERIAL_VAR_TYPE_VECTOR:
 		{
-			Vector a, b, c;
-			m_pSrc1->GetVecValue( a.Base(), vecSize ); 
-			m_pSrc2->GetVecValue( b.Base(), vecSize ); 
-			VectorMultiply( a, b, c );
-			m_pResult->SetVecValue( c.Base(), vecSize );
+			float a[8], b[8], c[8];
+			m_pSrc1->GetVecValue( a, vecSize ); 
+			m_pSrc2->GetVecValue( b, vecSize ); 
+			for ( int i = 0; i < vecSize; ++i )
+			{
+				c[i] = a[i] * b[i];
+			}
+			m_pResult->SetVecValue( c, vecSize );
 		}
 		break;
 
