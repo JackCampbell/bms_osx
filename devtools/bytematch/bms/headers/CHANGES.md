@@ -2298,6 +2298,27 @@ Non-breaking, standalone. Linux verification (FASTAS + i386 `as`, `--rm --cpus 2
 
 0 regressions across non-`saverestore` callers; **+8 net strict exact (+3,876 B)** across `server_srv.so` and `client.so`.
 
+### 134. `public/materialsystem/materialsystem_config.h`: move `SetFlag( MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER, false )` after `RESIZING` (intake `win-r1-headers-matsys-config-noborder-order.patch`)
+
+From `bms-win-r1` (`f9090270f`, blob `105c796c079edb711007b8fe9e5f01c98308d331`): moves
+`SetFlag( MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER, false );` in `MaterialSystem_Config_t::MaterialSystem_Config_t()` from
+after `MATSYS_VIDCFG_FLAGS_VR_MODE` to immediately after `MATSYS_VIDCFG_FLAGS_RESIZING` (matching retail's flag
+initialization order; fixes `g_config` dyninit 40 B exact -> `mat_stub.obj` FULL TU on Windows `materialsystem.dll`).
+
+Landed unguarded, non-breaking, standalone. Linux verification (FASTAS + i386 `as`, `--rm --cpus 2`, `same.sh`, strict `.r3f`, `snap/int4` & `snap/er3`):
+- `engine.so` `client.o`: **82 -> 83 / 87 (+1 strict exact, -0, +1,863 B, 18,995 -> 20,858 / 23,640 B, 80.4% -> 88.2%)** —
+  bonus Linux win! Deterministically verified across repeated compiles (`base == base2`, `new == new2`): shifting the
+  `SetFlag` order aligns GCC 4.8's stack spill-slot assignment (`-0x2cc`/`-0x2c4`/`-0x2c8`) in
+  `CClientState::ConsistencyCheck(bool)` (+1,863 B) with retail `engine.so` byte-for-byte.
+- `materialsystem_srv.so`: `cmaterialsystem.o` (790 non-debug sections, `476 / 488`) and `mat_stub.o` (1,681 non-debug
+  sections, `959 / 959`, 100.0% whole TU) both **`dis_same sym_same sec_same`**.
+- `replay.so`: `cl_replaymoviemanager.o` (189 non-debug sections, `117 / 117`, 100.0% whole TU) **`dis_same sym_same sec_same`**.
+- `engine.so`: `matsys_interface.o` (87 non-debug sections, `63 / 68`) **`dis_same sym_same sec_same`**.
+- `GameUI.so`: `BasePanel.o` (730 non-debug sections, `271 / 271`, 100.0% whole TU), `Options.o` (784 non-debug sections,
+  `133 / 144`), and `OptionsSubVideo.o` (401 non-debug sections, `78 / 82`) all **`dis_same sym_same sec_same`**.
+
+0 regressions; **+1 strict exact (+1,863 B)** on Linux `engine.so` `client.o`.
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
