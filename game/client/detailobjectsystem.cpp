@@ -184,10 +184,9 @@ public:
 	virtual float *				GetRenderClipPlane() { return NULL; }
 	virtual int					GetSkin() { return 0; }
 	virtual void				RecordToolMessage() {}
-	virtual IMaterialVar		**GetMaterialVarsToColorModulatate( unsigned int &nCount ) { return NULL; }
-
 	void GetColorModulation( float* color );
 	virtual float				GetColorModulationAlpha() { return 1.0f; }
+	virtual IMaterialVar		**GetMaterialVarsToColorModulatate( unsigned int &nCount ) { return NULL; }
 
 	// Computes the render angles for screen alignment
 	void ComputeAngles( void );

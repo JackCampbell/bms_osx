@@ -1279,9 +1279,6 @@ void C_RopeKeyframe::OnDataChanged( DataUpdateType_t updateType )
 
 	m_bNewDataThisFrame = true;
 
-	if( updateType != DATA_UPDATE_CREATED )
-		return;
-
 	// Figure out the material name.
 	char str[512];
 	const model_t *pModel = modelinfo->GetModel( m_iRopeMaterialModelIndex );
@@ -1299,7 +1296,32 @@ void C_RopeKeyframe::OnDataChanged( DataUpdateType_t updateType )
 		Q_strncpy( str, "asdf", sizeof( str ) );
 	}
 	
-	FinishInit( str );
+	if ( updateType == DATA_UPDATE_CREATED )
+	{
+		FinishInit( str );
+	}
+	else
+	{
+		m_pMaterial = materials->FindMaterial( str, TEXTURE_GROUP_OTHER );
+		if ( m_pMaterial )
+			m_TextureHeight = m_pMaterial->GetMappingHeight();
+		else
+			m_TextureHeight = 1;
+
+		char backName[512];
+		Q_snprintf( backName, sizeof( backName ), "%s_back", str );
+
+		m_pBackMaterial = materials->FindMaterial( backName, TEXTURE_GROUP_OTHER, false );
+		if ( IsErrorMaterial( m_pBackMaterial ) )
+			m_pBackMaterial = NULL;
+
+		if ( m_pBackMaterial )
+		{
+			m_pBackMaterial->IncrementReferenceCount();
+			m_pBackMaterial->GetMappingWidth();
+		}
+	}
+#line 1303
 }
 
 

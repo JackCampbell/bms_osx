@@ -66,7 +66,7 @@ public:
 	CBoundedCvar_InterpRatio() :
 	  ConVar_ServerBounded( "cl_interp_ratio", 
 		  "2.0", 
-		  FCVAR_USERINFO | FCVAR_NOT_CONNECTED, 
+		  FCVAR_USERINFO | FCVAR_NOT_CONNECTED | FCVAR_ARCHIVE, 
 		  "Sets the interpolation amount (final amount is cl_interp_ratio / cl_updaterate)." )
 	  {
 	  }
@@ -99,7 +99,7 @@ class CBoundedCvar_Interp : public ConVar_ServerBounded
 public:
 	CBoundedCvar_Interp() :
 	  ConVar_ServerBounded( "cl_interp", 
-		  "0.1", 
+		  "0.03125", 
 		  FCVAR_USERINFO | FCVAR_NOT_CONNECTED, 
 		  "Sets the interpolation amount (bounded on low side by server interp ratio settings).", true, 0.0f, true, 0.5f )
 	  {
@@ -123,6 +123,19 @@ public:
 static CBoundedCvar_Interp cl_interp_var;
 ConVar_ServerBounded *cl_interp = &cl_interp_var;
 
+CON_COMMAND_F( reset_network_cvars, "Resets the network cvars", FCVAR_DONTRECORD )
+{
+	cl_interp_ratio_var.SetValue( cl_interp_ratio_var.GetDefault() );
+	cl_predict_var.SetValue( cl_predict_var.GetDefault() );
+	cl_interp_var.SetValue( cl_interp_var.GetDefault() );
+	if ( g_pCVar->FindVar( "cl_updaterate" ) )
+		g_pCVar->FindVar( "cl_updaterate" )->SetValue( g_pCVar->FindVar( "cl_updaterate" )->GetDefault() );
+	if ( g_pCVar->FindVar( "cl_cmdrate" ) )
+		g_pCVar->FindVar( "cl_cmdrate" )->SetValue( g_pCVar->FindVar( "cl_cmdrate" )->GetDefault() );
+	if ( g_pCVar->FindVar( "rate" ) )
+		g_pCVar->FindVar( "rate" )->SetValue( g_pCVar->FindVar( "rate" )->GetDefault() );
+}
+#line 125
 float GetClientInterpAmount()
 {
 	static const ConVar *pUpdateRate = g_pCVar->FindVar( "cl_updaterate" );

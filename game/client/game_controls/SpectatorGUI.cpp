@@ -12,6 +12,7 @@
 #include <KeyValues.h>
 
 #include "spectatorgui.h"
+#include "iinput.h"
 
 #include <vgui/IScheme.h>
 #include <vgui/ILocalize.h>
@@ -454,6 +455,11 @@ CSpectatorGUI::~CSpectatorGUI()
 //-----------------------------------------------------------------------------
 // Purpose: Sets the colour of the top and bottom bars
 //-----------------------------------------------------------------------------
+const char *CSpectatorGUI::GetResFile( void )
+{
+	return ::input->IsSteamControllerActive() ? "Resource/UI/Spectator_SC.res" : "Resource/UI/Spectator.res";
+}
+
 void CSpectatorGUI::ApplySchemeSettings(IScheme *pScheme)
 {
 	KeyValues *pConditions = NULL;
