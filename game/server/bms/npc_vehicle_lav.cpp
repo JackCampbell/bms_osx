@@ -363,13 +363,14 @@ AIMotorMoveResult_t CAI_MotorTires::MoveGroundExecute( const AILocalMoveGoal_t &
 		iLayer = GetOuter()->AddGesture( (Activity)ACT_DRIVE, false );
 		GetOuter()->SetLayerDuration( iLayer, FLT_MAX );
 		GetOuter()->SetLayerLooping( iLayer, true );
-		if ( iLayer == -1 )
-			return result;
 	}
 
-	float flPlaybackRate = GetCurVel().Length() / sk_lav_ground_speed.GetFloat();
-	GetOuter()->SetLayerPriority( iLayer, 100 );
-	GetOuter()->SetLayerPlaybackRate( iLayer, flPlaybackRate );
+	if ( iLayer != -1 )
+	{
+		float flPlaybackRate = VectorLength( GetCurVel() ) / sk_lav_ground_speed.GetFloat();
+		GetOuter()->SetLayerPriority( iLayer, 100 );
+		GetOuter()->SetLayerPlaybackRate( iLayer, flPlaybackRate );
+	}
 
 	return result;
 }

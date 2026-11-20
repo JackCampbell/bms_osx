@@ -861,12 +861,12 @@ void CNPC_XenGrunt::UpdateEnemyGunDirectionAvoidance()
 void CNPC_XenGrunt::AddJumpCooldown( bool bForce )
 {
 	float flCurTime = gpGlobals->curtime;
-	if ( !bForce && m_flNextJumpAvailableTime >= flCurTime )
-		return;
-
-	float flMinCooldown = sk_xen_grunt_jump_cooldown_minimum.GetFloat();
-	float flMaxCooldown = sk_xen_grunt_jump_cooldown_maximum.GetFloat();
-	m_flNextJumpAvailableTime = flCurTime + RandomFloat( flMinCooldown, flMaxCooldown );
+	if ( bForce || flCurTime > m_flNextJumpAvailableTime )
+	{
+		float flMinCooldown = sk_xen_grunt_jump_cooldown_minimum.GetFloat();
+		float flMaxCooldown = sk_xen_grunt_jump_cooldown_maximum.GetFloat();
+		m_flNextJumpAvailableTime = flCurTime + RandomFloat( flMinCooldown, flMaxCooldown );
+	}
 }
 
 //-----------------------------------------------------------------------------

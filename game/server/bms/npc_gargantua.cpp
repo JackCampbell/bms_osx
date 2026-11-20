@@ -613,30 +613,42 @@ float CNPC_Gargantua::InnateRange1MaxRange()
 
 bool CNPC_Gargantua::ShouldProbeCollideAgainstEntity( CBaseEntity *pEntity )
 {
-	if ( ( pEntity->GetMoveType() == MOVETYPE_VPHYSICS || pEntity->IsNPC() ) && !pEntity->IsPlayer() && pEntity->m_takedamage == DAMAGE_YES )
+	if ( pEntity->GetMoveType() == MOVETYPE_VPHYSICS || pEntity->IsNPC() )
 	{
-		float flCrushDistance = sk_gargantua_crush_distance.GetFloat();
-		if ( ( pEntity->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr() <= flCrushDistance * flCrushDistance )
+		if ( !pEntity->IsPlayer() && pEntity->m_takedamage == DAMAGE_YES )
 		{
-			Vector vecDir = pEntity->GetAbsOrigin() - GetAbsOrigin();
-			vecDir.NormalizeInPlace();
+			float flCrushDistance = sk_gargantua_crush_distance.GetFloat();
+			if ( ( pEntity->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr() <= flCrushDistance * flCrushDistance )
+			{
+				Vector vecDir = pEntity->GetAbsOrigin() - GetAbsOrigin();
+				vecDir.NormalizeInPlace();
 
-			Vector vecForward, vecRight, vecUp;
-			AngleVectors( GetAbsAngles(), &vecForward, &vecRight, &vecUp );
+				Vector vecForward, vecRight, vecUp;
+				AngleVectors( GetAbsAngles(), &vecForward, &vecRight, &vecUp );
 
-			float flDot = DotProduct( vecDir, vecRight );
-			if ( fabs( flDot ) <= 0.15f )
-				vecDir = ( RandomInt( 0, 1 ) ) ? -vecRight : vecRight;
-			else if ( flDot < 0 )
-				vecDir = vecRight;
-			else
-				vecDir = -vecRight;
+				float flDot = DotProduct( vecDir, vecRight );
+				if ( fabs( flDot ) <= 0.15f )
+				{
+					if ( RandomInt( 0, 1 ) )
+						vecDir = vecRight * -1.0f;
+					else
+						vecDir = vecRight;
+				}
+				else if ( flDot < 0 )
+				{
+					vecDir = vecRight;
+				}
+				else
+				{
+					vecDir = vecRight * -1.0f;
+				}
 
-			CTakeDamageInfo info( this, this, vecDir, pEntity->GetAbsOrigin(), pEntity->m_iHealth, DMG_CRUSH | DMG_ALWAYSGIB );
-			CalculateExplosiveDamageForce( &info, vecDir, pEntity->GetAbsOrigin() );
-			pEntity->TakeDamage( info );
+				CTakeDamageInfo info( this, this, vecDir, pEntity->GetAbsOrigin(), pEntity->m_iHealth, DMG_CRUSH | DMG_ALWAYSGIB );
+				CalculateExplosiveDamageForce( &info, vecDir, pEntity->GetAbsOrigin() );
+				pEntity->TakeDamage( info );
+			}
+			return false;
 		}
-		return false;
 	}
 
 	return BaseClass::ShouldProbeCollideAgainstEntity( pEntity );

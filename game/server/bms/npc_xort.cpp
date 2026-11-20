@@ -488,13 +488,11 @@ void CNPC_Xort::NPCThink( void )
 {
 	if ( m_bHealingEnabled )
 	{
-		float flRegen = sk_xort_health_regen_rate.GetFloat() * gpGlobals->frametime + m_flHealthRegenAccum;
-		int nRegen = (int)flRegen;
+		m_flHealthRegenAccum += sk_xort_health_regen_rate.GetFloat() * gpGlobals->frametime;
+		int nRegen = (int)m_flHealthRegenAccum;
+		m_flHealthRegenAccum -= nRegen;
 		int nNewHealth = nRegen + m_iHealth;
-		m_flHealthRegenAccum = flRegen - nRegen;
-		if ( nNewHealth >= GetMaxHealth() )
-			nNewHealth = GetMaxHealth();
-		m_iHealth = nNewHealth;
+		m_iHealth = MIN( nNewHealth, GetMaxHealth() );
 	}
 
 	BaseClass::NPCThink();

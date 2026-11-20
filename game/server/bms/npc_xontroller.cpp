@@ -1455,8 +1455,10 @@ void CNPC_Xontroller::Activate( void )
 {
 	BaseClass::Activate();
 
-	std::stable_sort( std::begin( m_strPreferredPawnsGroups ), std::end( m_strPreferredPawnsGroups ), []( string_t strFirst, string_t strSecond ) { return strFirst != NULL_STRING; } );
-	m_iPreferredPawnsGroupsCount = std::find( std::begin( m_strPreferredPawnsGroups ), std::end( m_strPreferredPawnsGroups ), NULL_STRING ) - std::begin( m_strPreferredPawnsGroups );
+	string_t *pBegin = m_strPreferredPawnsGroups;
+	string_t *pEnd = m_strPreferredPawnsGroups + ARRAYSIZE( m_strPreferredPawnsGroups );
+	std::stable_sort( pBegin, pEnd, []( string_t strFirst, string_t strSecond ) { return strFirst != NULL_STRING; } );
+	m_iPreferredPawnsGroupsCount = std::find( pBegin, pEnd, NULL_STRING ) - pBegin;
 }
 
 static const char *s_pszTelekinesisThrowScript =
