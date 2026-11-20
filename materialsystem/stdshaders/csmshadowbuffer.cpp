@@ -71,27 +71,27 @@ BEGIN_VS_SHADER( csmShadowBuffer, "Help for csmShadowBuffer" )
 			SET_STATIC_PIXEL_SHADER_COMBO( CSM_MODE, nCSMMode );
 			SET_STATIC_PIXEL_SHADER( csmshadowbuffer_ps30 );
 		}
-		if ( pShaderAPI && g_pConfig->bEditMode )
-			return;
-
-		DYNAMIC_STATE
+		if ( !pShaderAPI || !g_pConfig->bEditMode )
 		{
-			ITexture *pDepthTextureAtlas = NULL;
-			const CascadedShadowMappingState_t &cascadeState = pShaderAPI->GetCascadedShadowMappingState( &pDepthTextureAtlas, false );
-			pShaderAPI->SetPixelShaderConstant( 65, cascadeState.m_vLightDir.Base(), 33 );
-
-			if ( g_pHardwareConfig->GetDXSupportLevel() >= 95 )
+			DYNAMIC_STATE
 			{
-				DECLARE_DYNAMIC_VERTEX_SHADER( csmshadowbuffer_vs30 );
-				SET_DYNAMIC_VERTEX_SHADER( csmshadowbuffer_vs30 );
+				ITexture *pDepthTextureAtlas = NULL;
+				const CascadedShadowMappingState_t &cascadeState = pShaderAPI->GetCascadedShadowMappingState( &pDepthTextureAtlas, false );
+				pShaderAPI->SetPixelShaderConstant( 65, cascadeState.m_vLightDir.Base(), 33 );
 
-				DECLARE_DYNAMIC_PIXEL_SHADER( csmshadowbuffer_ps30 );
-				SET_DYNAMIC_PIXEL_SHADER( csmshadowbuffer_ps30 );
+				if ( g_pHardwareConfig->GetDXSupportLevel() >= 95 )
+				{
+					DECLARE_DYNAMIC_VERTEX_SHADER( csmshadowbuffer_vs30 );
+					SET_DYNAMIC_VERTEX_SHADER( csmshadowbuffer_vs30 );
+
+					DECLARE_DYNAMIC_PIXEL_SHADER( csmshadowbuffer_ps30 );
+					SET_DYNAMIC_PIXEL_SHADER( csmshadowbuffer_ps30 );
+				}
+
+				BindTexture( SHADER_SAMPLER0, pShaderAPI->GetGBufferTexDepth(), -1 );
+				BindTexture( SHADER_SAMPLER1, pDepthTextureAtlas, -1 );
 			}
-
-			BindTexture( SHADER_SAMPLER0, pShaderAPI->GetGBufferTexDepth(), -1 );
-			BindTexture( SHADER_SAMPLER1, pDepthTextureAtlas, -1 );
+			Draw();
 		}
-		Draw();
 	}
 END_SHADER

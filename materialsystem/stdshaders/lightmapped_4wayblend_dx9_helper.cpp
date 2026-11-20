@@ -778,11 +778,7 @@ void DrawLightmapped_4WayBlend_DX9( CBaseVSShader *pShader, IMaterialVar** param
 		int nFixedLightingMode = pShaderAPI->GetIntRenderingParameter( INT_RENDERPARM_ENABLE_FIXED_LIGHTING );
 		ClampFixedLightingAndWarn( nFixedLightingMode, 0, 1 );
 
-		bool bVertexShaderFastPath = pContextData->m_bVertexShaderFastPath;
-		if( nFixedLightingMode && bSeamlessMapping )
-		{
-			bVertexShaderFastPath = false;
-		}
+		bool bVertexShaderFastPath = ( nFixedLightingMode && bSeamlessMapping ) ? false : pContextData->m_bVertexShaderFastPath;
 
 		if ( nFixedLightingMode == 3 )
 		{
@@ -834,8 +830,8 @@ void DrawLightmapped_4WayBlend_DX9( CBaseVSShader *pShader, IMaterialVar** param
 
 		float envmapContrast = params[info.m_nEnvmapContrast]->GetFloatValue();
 
-		bool bCSMEnabled = false;
-		if ( pShaderAPI->IsCascadedShadowMapping() && g_pHardwareConfig->SupportsCascadedShadowMapping() && !g_pConfig->bEditMode && !pShader->CanUseEditorMaterials() )
+		bool bCSMEnabled = pShaderAPI->IsCascadedShadowMapping() && g_pHardwareConfig->SupportsCascadedShadowMapping() && !g_pConfig->bEditMode && !pShader->CanUseEditorMaterials();
+		if ( bCSMEnabled )
 		{
 			ITexture *pDepthTextureAtlas = NULL;
 			const CascadedShadowMappingState_t &cascadeState = pShaderAPI->GetCascadedShadowMappingState( &pDepthTextureAtlas, true );
@@ -845,7 +841,10 @@ void DrawLightmapped_4WayBlend_DX9( CBaseVSShader *pShader, IMaterialVar** param
 				Vector4D vCascadeParams( cascadeState.m_flData0, cascadeState.m_flData1, 0.0f, 0.0f );
 				DynamicCmdsOut.SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 2 );
 				DynamicCmdsOut.SetPixelShaderConstant( 66, vCascadeParams.Base(), 1 );
-				bCSMEnabled = true;
+			}
+			else
+			{
+				bCSMEnabled = false;
 			}
 		}
 
