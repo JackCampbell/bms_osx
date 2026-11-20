@@ -370,7 +370,7 @@ bool CBaseFlex::ClearSceneEvent( CSceneEventInfo *info, bool fastKill, bool canc
 			// Tracker 15420:  Issue stopsound if we need to cut this short...
 			if ( canceled )
 			{
-				StopSound( info->m_pEvent->GetParameters() );
+				StopSound( entindex(), CHAN_VOICE, info->m_pEvent->GetParameters() );
 
 #if 1 // HL2_EPISODIC
 				// If we were holding the semaphore because of this speech, release it
