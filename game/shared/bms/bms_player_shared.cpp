@@ -888,12 +888,21 @@ CBlackMesaPlayer::CBlackMesaPlayer() : BaseClass(),
 	m_flAutoAimLockTime( -1.0f )
 {
 	m_bIsSprinting = false;
+#ifdef _MSC_VER
+	m_bSprintEnabled = true;
+#else
 	if ( !m_bSprintEnabled )
 		m_bSprintEnabled.GetForModify() = true;
+#endif
 	m_hLadder.Set( NULL );
 	m_iSpawnCounter = 0;
+#ifdef _MSC_VER
+	m_bFlashlightEnabled = true;
+#else
 	if ( !m_bFlashlightEnabled )
 		m_bFlashlightEnabled.GetForModify() = true;
+#endif
+#line 895
 	m_hDeathCamera = NULL;
 	m_nPlayerState = STATE_CONNECTING;
 
@@ -931,7 +940,7 @@ CBlackMesaPlayer::CBlackMesaPlayer() : BaseClass(),
 
 	SetContextThink( &CBlackMesaPlayer::PlayerThink, gpGlobals->curtime, "PlayerThink" );
 
-	for ( int i = 0; i <= MAX_PLAYERS; i++ )
+	for ( int i = 0; i < MAX_PLAYERS + 1; i++ )
 	{
 		m_bPlayerDominated.GetForModify( i ) = false;
 		m_bPlayerDominatingMe.GetForModify( i ) = false;
@@ -1198,12 +1207,21 @@ C_BlackMesaPlayer::C_BlackMesaPlayer() :
 	m_iv_recoilPositionOffset( "CBlackMesaPlayer::m_iv_recoilPositionOffset" )
 {
 	m_bIsSprinting = false;
+#ifdef _MSC_VER
+	m_bSprintEnabled = true;
+#else
 	if ( !m_bSprintEnabled )
 		m_bSprintEnabled.GetForModify() = true;
+#endif
 	m_hLadder.Set( NULL );
 	m_iSpawnCounter = 0;
+#ifdef _MSC_VER
+	m_bFlashlightEnabled = true;
+#else
 	if ( !m_bFlashlightEnabled )
 		m_bFlashlightEnabled.GetForModify() = true;
+#endif
+#line 1207
 	m_hDeathCamera = NULL;
 	m_nPlayerState = 4;
 
