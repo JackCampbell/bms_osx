@@ -470,15 +470,25 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		bool bHasRimMaskMap = false;
 		if ( !pContextData->m_bForceMinimal )
 		{
-			bHasSpecularExponentTexture = (info.m_nPhongExponentTexture != -1) && params[info.m_nPhongExponentTexture]->IsTexture();
-			bHasPhongTintMap = bHasSpecularExponentTexture && (info.m_nPhongAlbedoTint != -1) && ( params[info.m_nPhongAlbedoTint]->GetIntValue() != 0 );
+			if ( (info.m_nPhongExponentTexture != -1) && params[info.m_nPhongExponentTexture]->IsTexture() )
+			{
+				bHasSpecularExponentTexture = true;
+				if ( (info.m_nPhongAlbedoTint != -1) && ( params[info.m_nPhongAlbedoTint]->GetIntValue() != 0 ) )
+					bHasPhongTintMap = true;
+			}
 			if ( bHasPhong )
 			{
-				bHasDiffuseWarp = (info.m_nDiffuseWarpTexture != -1) && params[info.m_nDiffuseWarpTexture]->IsTexture();
-				bHasPhongWarp = (info.m_nPhongWarpTexture != -1) && params[info.m_nPhongWarpTexture]->IsTexture();
+				if ( (info.m_nDiffuseWarpTexture != -1) && params[info.m_nDiffuseWarpTexture]->IsTexture() )
+					bHasDiffuseWarp = true;
+				if ( (info.m_nPhongWarpTexture != -1) && params[info.m_nPhongWarpTexture]->IsTexture() )
+					bHasPhongWarp = true;
 			}
-			bHasRimLight = r_rimlight.GetBool() && bHasPhong && (info.m_nRimLight != -1) && ( params[info.m_nRimLight]->GetIntValue() != 0 );
-			bHasRimMaskMap = bHasSpecularExponentTexture && bHasRimLight && (info.m_nRimMask != -1) && ( params[info.m_nRimMask]->GetIntValue() != 0 );
+			if ( r_rimlight.GetBool() && bHasPhong && (info.m_nRimLight != -1) && ( params[info.m_nRimLight]->GetIntValue() != 0 ) )
+			{
+				bHasRimLight = true;
+				if ( bHasSpecularExponentTexture && (info.m_nRimMask != -1) && ( params[info.m_nRimMask]->GetIntValue() != 0 ) )
+					bHasRimMaskMap = true;
+			}
 		}
 		pContextData->m_flRimMaskControl = bHasRimMaskMap ? params[info.m_nRimMask]->GetFloatValue() : 0.0f;
 		bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL );
