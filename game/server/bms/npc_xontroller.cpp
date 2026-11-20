@@ -920,11 +920,8 @@ void CNPC_Xontroller::NotifyAboutTelekinesisObject( const CBaseEntity *pObject, 
 {
 	CSoundEnt::InsertSound( SOUND_DANGER | SOUND_PHYSICS_DANGER | SOUND_MOVE_AWAY, GetAbsOrigin(), (int)( GetMaxSpeed() * 1.5f ), m_flTelekinesisAvoidanceCheckSpan * 4.0f, this );
 
-	Vector vecObjectDir = vecTarget - pObject->WorldSpaceCenter();
-	VectorNormalize( vecObjectDir );
-
-	Vector vecToMe = EyePosition() - pObject->WorldSpaceCenter();
-	VectorNormalize( vecToMe );
+	Vector vecObjectDir = ( vecTarget - pObject->WorldSpaceCenter() ).Normalized();
+	Vector vecToMe = ( EyePosition() - pObject->WorldSpaceCenter() ).Normalized();
 
 	QAngle angObject;
 	VectorAngles( vecObjectDir, angObject );
@@ -932,13 +929,8 @@ void CNPC_Xontroller::NotifyAboutTelekinesisObject( const CBaseEntity *pObject, 
 	Vector vecRight, vecUp;
 	AngleVectors( angObject, NULL, &vecRight, &vecUp );
 
-	float flUp = RandomFloat( -1.0f, 1.0f );
-	float flRight = RandomFloat( -1.0f, 1.0f );
-	Vector vecSide = vecRight * flRight + vecUp * flUp;
-	VectorNormalize( vecSide );
-
-	Vector vecAway = vecToMe - vecObjectDir;
-	VectorNormalize( vecAway );
+	Vector vecSide = ( vecRight * RandomFloat( -1.0f, 1.0f ) + vecUp * RandomFloat( -1.0f, 1.0f ) ).Normalized();
+	Vector vecAway = ( vecToMe - vecObjectDir ).Normalized();
 
 	ExecuteAvoidanceInDirection( RandomFloat( 0.0f, 1.0f ) < 0.5f ? vecAway : vecSide );
 }
