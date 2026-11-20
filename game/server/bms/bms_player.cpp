@@ -1627,7 +1627,9 @@ bool CBlackMesaPlayer::WantsLagCompensationOnEntity( const CBaseEntity *pEntity,
 {
 	// No need to lag compensate at all if we're not attacking in this command and
 	// we haven't attacked recently.
-	if ( !( pCmd->buttons & ( IN_ATTACK | IN_ATTACK2 ) ) && ( pCmd->command_number - m_iLastWeaponFireUsercmd > bm_lagcompensation_max_usercmds.GetInt() ) )
+	bool bAttacking = ( pCmd->buttons & ( IN_ATTACK | IN_ATTACK2 ) ) != 0;
+	bool bTooOld = ( pCmd->command_number - m_iLastWeaponFireUsercmd ) > bm_lagcompensation_max_usercmds.GetInt();
+	if ( !bAttacking && bTooOld )
 		return false;
 
 	// If this entity hasn't been transmitted to us and acked, then don't bother lag compensating it.
@@ -1642,7 +1644,7 @@ bool CBlackMesaPlayer::WantsLagCompensationOnEntity( const CBaseEntity *pEntity,
 	float flMaxSpeed;
 	if ( pEntity->IsPlayer() )
 	{
-		flMaxSpeed = ToBasePlayer( const_cast< CBaseEntity * >( pEntity ) )->MaxSpeed();
+		flMaxSpeed = static_cast< const CBasePlayer * >( pEntity )->MaxSpeed();
 	}
 	else
 	{
@@ -1670,7 +1672,7 @@ bool CBlackMesaPlayer::WantsLagCompensationOnEntity( const CBaseEntity *pEntity,
 	AngleVectors( pCmd->viewangles, &vForward );
 
 	Vector vDiff = vHisOrigin - vMyOrigin;
-	VectorNormalize( vDiff );
+	vDiff.NormalizeInPlace();
 
 	float flCosAngle = 0.707107f;	// 45 degree angle
 	if ( vForward.Dot( vDiff ) < flCosAngle )
@@ -2024,25 +2026,22 @@ extern ConVar sv_speed_sprint;
 
 void CBlackMesaPlayer::OnAutoRunChanged( bool bAutoRun )
 {
-	if ( g_pGameRules->IsMultiplayer() )
-		return;
-
-	if ( m_bIsWalking )
+	if ( g_pGameRules->IsMultiplayer() || m_bIsWalking )
 		return;
 
 	if ( m_nButtons & ( IN_DUCK | IN_SPEED ) )
 		return;
 
-	if ( bAutoRun )
+	if ( !bAutoRun )
+	{
+		SetMaxSpeed( sv_speed_run.GetFloat() );
+	}
+	else
 	{
 		if ( !IsSuitEquipped() )
 			return;
 
 		SetMaxSpeed( sv_speed_sprint.GetFloat() );
-	}
-	else
-	{
-		SetMaxSpeed( sv_speed_run.GetFloat() );
 	}
 }
 
@@ -3640,9 +3639,9 @@ void CBlackMesaPlayer::ApplyCharacterBodyGroupOverrides( int nSkin, const SPlaye
 		}
 	}
 
-	if ( g_pGameRules && g_pGameRules->IsMultiplayer() && BlackMesaMPGameRules() )
+	if ( BlackMesaMPGameRules() )
 	{
-		CCopyableUtlVector< SBodygroupOverride > teamOverrides = BlackMesaMPGameRules()->GetOverrideBodyGroups( STRING( pData->m_iszName ), GetTeamNumber() );
+		const CCopyableUtlVector< SBodygroupOverride > &teamOverrides = BlackMesaMPGameRules()->GetOverrideBodyGroups( STRING( pData->m_iszName ), GetTeamNumber() );
 		for ( int i = 0; i < teamOverrides.Count(); i++ )
 		{
 			int iBodygroup = FindBodygroupByName( STRING( teamOverrides[i].m_iszBodygroup ) );
