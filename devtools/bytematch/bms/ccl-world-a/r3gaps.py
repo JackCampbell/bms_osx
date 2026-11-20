@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare the lane's manifest function lists with a round-3 name map.
 
-usage: r3gaps.py [map]   (default: client.lnx.map.r3c)
+usage: r3gaps.py [map]   (default: client.lnx.map.r3d)
 
 For each lane TU, prints r3 map entries inside the TU's address range that the lane's function list
 lacks (new boundaries the old map hid), lane functions r3 doesn't start a function at, and r3 names
@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lane  # noqa: E402
 
 MAP = sys.argv[1] if len(sys.argv) > 1 else \
-    '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3c'
+    '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3d'
 r3 = {}
 for line in open(MAP):
     if line.startswith('#'):
