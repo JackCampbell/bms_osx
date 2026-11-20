@@ -723,16 +723,12 @@ void CNewLightPoint::Spawn()
 
 	if ( nr_light_spot_bbox_optimizie.GetInt() == 3 )
 	{
-		Vector vecMax( 16.0f, 16.0f, 16.0f );
-		Vector vecMin( -16.0f, -16.0f, -16.0f );
-		SetCollisionBounds( vecMin, vecMax );
+		SetCollisionBounds( Vector( -16.0f, -16.0f, -16.0f ), Vector( 16.0f, 16.0f, 16.0f ) );
 	}
 	else
 	{
 		float flSize = MIN( m_fRange, 8191.0f );
-		Vector vecMax( flSize, flSize, flSize );
-		Vector vecMin( -flSize, -flSize, -flSize );
-		SetCollisionBounds( vecMin, vecMax );
+		SetCollisionBounds( Vector( -flSize, -flSize, -flSize ), Vector( flSize, flSize, flSize ) );
 	}
 
 	SetThink( &CNewLightPoint::ThinkLight );
@@ -903,7 +899,8 @@ void CNewLightPoint::ThinkLight()
 
 	if ( m_pTargetSettings )
 	{
-		m_flTransitionFraction = powf( ( gpGlobals->curtime - m_flTransitionStart ) / m_pTargetSettings->m_fTimeToChangeInSec, nr_light_settings_transition_exp.GetFloat() );
+		float flElapsed = gpGlobals->curtime - m_flTransitionStart;
+		m_flTransitionFraction = powf( flElapsed / m_pTargetSettings->m_fTimeToChangeInSec, nr_light_settings_transition_exp.GetFloat() );
 		m_StartSettings.Change( this, &m_pTargetSettings->mySettings, m_flTransitionFraction );
 		if ( m_flTransitionFraction <= 1.0f )
 		{
@@ -943,9 +940,10 @@ void CNewLightPoint::ThinkLight()
 
 	if ( m_bLEditorSelected )
 	{
-		float vals[3];
+		float vals[4];
 		UTIL_StringToFloatArray( vals, 3, le_light_Pos.GetString() );
-		selectedNewLight->SetAbsOrigin( Vector( vals[0], vals[1], vals[2] ) );
+		Vector vecPos( vals[0], vals[1], vals[2] );
+		SetAbsOrigin( vecPos );
 		m_fRange = le_light_Range.GetFloat();
 
 		color32 col;
@@ -1364,7 +1362,8 @@ void CNewLightSpot::ThinkLight()
 
 	if ( m_pTargetSettings )
 	{
-		m_flTransitionFraction = powf( ( gpGlobals->curtime - m_flTransitionStart ) / m_pTargetSettings->m_fTimeToChangeInSec, nr_light_settings_transition_exp.GetFloat() );
+		float flElapsed = gpGlobals->curtime - m_flTransitionStart;
+		m_flTransitionFraction = powf( flElapsed / m_pTargetSettings->m_fTimeToChangeInSec, nr_light_settings_transition_exp.GetFloat() );
 		m_StartSettings.Change( this, &m_pTargetSettings->mySettings, m_flTransitionFraction );
 		if ( m_flTransitionFraction <= 1.0f )
 		{
@@ -1385,9 +1384,10 @@ void CNewLightSpot::ThinkLight()
 
 	if ( m_bLEditorSelected )
 	{
-		float vals[3];
+		float vals[4];
 		UTIL_StringToFloatArray( vals, 3, le_light_Pos.GetString() );
-		selectedNewLight->SetAbsOrigin( Vector( vals[0], vals[1], vals[2] ) );
+		Vector vecPos( vals[0], vals[1], vals[2] );
+		SetAbsOrigin( vecPos );
 		m_fRange = le_light_Range.GetFloat();
 
 		color32 col;
@@ -1422,7 +1422,7 @@ void CNewLightSpot::ThinkLight()
 			VectorAngles( -vecDir, angles );
 			le_light_angles.SetValue( Vector( angles.x, angles.y, angles.z ) );
 		}
-		selectedNewLight->SetAbsAngles( angles );
+		SetAbsAngles( angles );
 
 		theta = le_light_innerangle.GetFloat();
 		phi = le_light_outerangle.GetFloat();
@@ -1479,23 +1479,23 @@ void CGodRaysSettings::InputApplySettings( inputdata_t &inputdata )
 	if ( !pEntity )
 		return;
 
-	if ( m_nLightType == 0 )
+	switch ( m_nLightType )
 	{
+	case 0:
 		if ( pEntity->ClassMatches( "newlight_dir" ) )
 			static_cast< CNewLightDir * >( pEntity )->ChangeSettingsGodRays( this );
 		else
 			Msg( "ERROR - Entity Targeted by TargetName is not  NewDirLight. Invalid Class Type. " );
-	}
-	else if ( m_nLightType == 1 )
-	{
+		break;
+	case 1:
 		if ( pEntity->ClassMatches( "newlight_point" ) )
 			static_cast< CNewLightPoint * >( pEntity )->ChangeSettingsGodRays( this );
 		else
 			Msg( "ERROR - Entity Targeted by TargetName is not  NewPointLight. Invalid Class Type. " );
-	}
-	else
-	{
+		break;
+	default:
 		Msg( "ERROR - INVALID Light Type." );
+		break;
 	}
 }
 
@@ -1544,8 +1544,9 @@ void CNewLightsSettings::InputApplySettings( inputdata_t &inputdata )
 	CBaseEntity *pEntity = NULL;
 	while ( ( pEntity = gEntList.FindEntityByName( pEntity, STRING( m_szNameTarget ), this ) ) != NULL )
 	{
-		if ( m_nLightType == 0 )
+		switch ( m_nLightType )
 		{
+		case 0:
 			if ( pEntity->ClassMatches( "newlight_point" ) )
 			{
 				CNewLightPoint *pLight = dynamic_cast< CNewLightPoint * >( pEntity );
@@ -1556,9 +1557,8 @@ void CNewLightsSettings::InputApplySettings( inputdata_t &inputdata )
 			{
 				Msg( "ERROR - Entity Targeted by TargetName is not  NewPointLight. Invalid Class Type. " );
 			}
-		}
-		else if ( m_nLightType == 1 )
-		{
+			break;
+		case 1:
 			if ( pEntity->ClassMatches( "newlight_spot" ) )
 			{
 				CNewLightSpot *pLight = dynamic_cast< CNewLightSpot * >( pEntity );
@@ -1569,10 +1569,10 @@ void CNewLightsSettings::InputApplySettings( inputdata_t &inputdata )
 			{
 				Msg( "ERROR - Entity Targeted by TargetName is not  NewSpotLight. Invalid Class Type. " );
 			}
-		}
-		else
-		{
+			break;
+		default:
 			Msg( "ERROR - INVALID Light Type." );
+			break;
 		}
 	}
 }

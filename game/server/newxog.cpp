@@ -418,9 +418,12 @@ void CNewXogGlobal::ThinkLight()
 	if ( m_bLEditorSelected )
 	{
 		if ( xe_force_enable.GetBool() )
-			m_bEnabled = true;
+		{
+			if ( !m_bEnabled )
+				m_bEnabled.GetForModify() = true;
+		}
 
-		float vals[3];
+		float vals[4];
 		UTIL_StringToFloatArray( vals, 3, xe_sky_col.GetString() );
 		m_skyColorTop.SetR( vals[0] );
 		m_skyColorTop.SetG( vals[1] );
@@ -444,14 +447,19 @@ void CNewXogGlobal::ThinkLight()
 		m_htZEnd = xe_height_z_end.GetFloat();
 		m_htZColStart = xe_height_col_start.GetFloat();
 		m_htZColEnd = xe_height_col_end.GetFloat();
+		Vector vec;
 		UTIL_StringToFloatArray( vals, 3, xe_noise1_speed.GetString() );
-		m_noise1ScrollSpeed = Vector( vals[0], vals[1], vals[2] );
+		vec.x = vals[0]; vec.y = vals[1]; vec.z = vals[2];
+		m_noise1ScrollSpeed = vec;
 		UTIL_StringToFloatArray( vals, 3, xe_noise1_tiling.GetString() );
-		m_noise1Tiling = Vector( vals[0], vals[1], vals[2] );
+		vec.x = vals[0]; vec.y = vals[1]; vec.z = vals[2];
+		m_noise1Tiling = vec;
 		UTIL_StringToFloatArray( vals, 3, xe_noise2_speed.GetString() );
-		m_noise2ScrollSpeed = Vector( vals[0], vals[1], vals[2] );
+		vec.x = vals[0]; vec.y = vals[1]; vec.z = vals[2];
+		m_noise2ScrollSpeed = vec;
 		UTIL_StringToFloatArray( vals, 3, xe_noise2_tiling.GetString() );
-		m_noise2Tiling = Vector( vals[0], vals[1], vals[2] );
+		vec.x = vals[0]; vec.y = vals[1]; vec.z = vals[2];
+		m_noise2Tiling = vec;
 		m_noiseContrast = xe_noise_contrast.GetFloat();
 		m_noiseMultiplier = xe_noise_multiplier.GetFloat();
 
@@ -907,9 +915,12 @@ void CNewXogVolume::ThinkLight()
 	if ( m_bLEditorSelected )
 	{
 		if ( xe_force_enable.GetBool() )
-			m_bEnabled = true;
+		{
+			if ( !m_bEnabled )
+				m_bEnabled.GetForModify() = true;
+		}
 
-		float vals[3];
+		float vals[4];
 		m_iColorMode = xe_col_grad_type.GetInt();
 		UTIL_StringToFloatArray( vals, 3, xe_col_top.GetString() );
 		m_colorTop.SetR( vals[0] );
@@ -928,14 +939,19 @@ void CNewXogVolume::ThinkLight()
 		m_htZEnd = xe_height_z_end.GetFloat();
 		m_htZColStart = xe_height_col_start.GetFloat();
 		m_htZColEnd = xe_height_col_end.GetFloat();
+		Vector vec;
 		UTIL_StringToFloatArray( vals, 3, xe_noise1_speed.GetString() );
-		m_noise1ScrollSpeed = Vector( vals[0], vals[1], vals[2] );
+		vec.x = vals[0]; vec.y = vals[1]; vec.z = vals[2];
+		m_noise1ScrollSpeed = vec;
 		UTIL_StringToFloatArray( vals, 3, xe_noise1_tiling.GetString() );
-		m_noise1Tiling = Vector( vals[0], vals[1], vals[2] );
+		vec.x = vals[0]; vec.y = vals[1]; vec.z = vals[2];
+		m_noise1Tiling = vec;
 		UTIL_StringToFloatArray( vals, 3, xe_noise2_speed.GetString() );
-		m_noise2ScrollSpeed = Vector( vals[0], vals[1], vals[2] );
+		vec.x = vals[0]; vec.y = vals[1]; vec.z = vals[2];
+		m_noise2ScrollSpeed = vec;
 		UTIL_StringToFloatArray( vals, 3, xe_noise2_tiling.GetString() );
-		m_noise2Tiling = Vector( vals[0], vals[1], vals[2] );
+		vec.x = vals[0]; vec.y = vals[1]; vec.z = vals[2];
+		m_noise2Tiling = vec;
 		m_noiseContrast = xe_noise_contrast.GetFloat();
 		m_noiseMultiplier = xe_noise_multiplier.GetFloat();
 
