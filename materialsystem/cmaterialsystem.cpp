@@ -61,12 +61,7 @@ ConVar mat_requires_rt_alloc_first( "mat_requires_rt_alloc_first", "0", FCVAR_HI
 // Make sure this convar gets created before videocfg.lib is initialized, so it can be driven by dxsupport.cfg
 static ConVar mat_tonemapping_occlusion_use_stencil( "mat_tonemapping_occlusion_use_stencil", "0" );
 
-#ifdef DX_TO_GL_ABSTRACTION
-// In GL mode, we currently require mat_dxlevel to be between 90-95
 static ConVar mat_dxlevel( "mat_dxlevel", "95", 0, "", true, 90, true, 95, NULL );
-#else
-static ConVar mat_dxlevel( "mat_dxlevel", "0", 0, "Current DirectX Level. Competitive play requires at least mat_dxlevel 90", false, 0, false, 0, true, 90, false, 0, NULL  );
-#endif
 
 IMaterialInternal *g_pErrorMaterial = NULL;
 
