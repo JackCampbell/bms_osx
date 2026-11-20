@@ -95,6 +95,23 @@ public:
 	}
 
 private:
+	void UpdateTeamColors()
+	{
+		C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
+		Color clr;
+		if ( !pPlayer )
+			return;
+
+		pPlayer->GetTeamColor( clr );
+		m_cClipFGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cClipFGColor.a() );
+		m_cClipBGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cClipBGColor.a() );
+		m_cReserveFGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cReserveFGColor.a() );
+		m_cReserveBGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cReserveBGColor.a() );
+		m_cNormalTextFGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cNormalTextFGColor.a() );
+		m_cNormalBrightTextFGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cNormalBrightTextFGColor.a() );
+		m_cNormalTextBGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cNormalTextBGColor.a() );
+	}
+
 	void ResetValues()
 	{
 		m_nClipAmmo = -1;
@@ -320,25 +337,8 @@ void CHudBaseAmmo::Paint()
 void CHudBaseAmmo::Reset()
 {
 	if ( g_pGameRules && g_pGameRules->IsTeamplay() )
-	{
-		C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
-		Color clr;
-		if ( !pPlayer )
-			return;
-		{
-			pPlayer->GetTeamColor( clr );
-			m_cClipFGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cClipFGColor.a() );
-			m_cClipBGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cClipBGColor.a() );
-			m_cReserveFGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cReserveFGColor.a() );
-			m_cReserveBGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cReserveBGColor.a() );
-			m_cNormalTextFGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cNormalTextFGColor.a() );
-			m_cNormalBrightTextFGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cNormalBrightTextFGColor.a() );
-			m_cNormalTextBGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cNormalTextBGColor.a() );
-		}
-		return;
-	}
-
-	if ( gHUD.m_pHudLayout && gHUD.m_pHudLayout->FindKey( CHudElement::GetName() ) )
+		UpdateTeamColors();
+	else if ( gHUD.m_pHudLayout && gHUD.m_pHudLayout->FindKey( CHudElement::GetName() ) )
 		ApplySettings( gHUD.m_pHudLayout->FindKey( CHudElement::GetName() ) );
 }
 
