@@ -975,22 +975,19 @@ void CNPC_XortEB::TraceAttack( const CTakeDamageInfo &inputInfo, const Vector &v
 
 bool CNPC_XortEB::InnateWeaponLOSCondition( const Vector &ownerPos, const Vector &targetPos, bool bSetConditions )
 {
-	Vector vecShootPos = ownerPos + GetViewOffset();
-
 	Ray_t ray;
-	ray.Init( vecShootPos, targetPos );
+	ray.Init( ownerPos + GetViewOffset(), targetPos );
 	CBreakGlassFilter filter( ray, this, false );
 
 	trace_t tr;
-	UTIL_TraceHull( vecShootPos, targetPos, Vector( -2, -2, -2 ), Vector( 2, 2, 2 ), MASK_SHOT, &filter, &tr );
+	UTIL_TraceHull( ray.m_Start, targetPos, Vector( -2, -2, -2 ), Vector( 2, 2, 2 ), MASK_SHOT, &filter, &tr );
 
-	CBaseEntity *pHitEntity = tr.m_pEnt;
-	if ( pHitEntity == GetEnemy() || tr.fraction == 1.0 || IsPlayerHoldingItem( pHitEntity ) )
+	if ( tr.m_pEnt == GetEnemy() || tr.fraction == 1.0 || IsPlayerHoldingItem( tr.m_pEnt ) )
 		return true;
 
-	if ( pHitEntity && pHitEntity->MyCombatCharacterPointer() )
+	if ( tr.m_pEnt && tr.m_pEnt->MyCombatCharacterPointer() )
 	{
-		if ( IRelationType( pHitEntity ) == D_HT )
+		if ( IRelationType( tr.m_pEnt ) == D_HT )
 			return true;
 
 		if ( bSetConditions )
@@ -1001,7 +998,7 @@ bool CNPC_XortEB::InnateWeaponLOSCondition( const Vector &ownerPos, const Vector
 	else if ( bSetConditions )
 	{
 		SetCondition( COND_WEAPON_SIGHT_OCCLUDED );
-		SetEnemyOccluder( pHitEntity );
+		SetEnemyOccluder( tr.m_pEnt );
 	}
 
 	return false;
@@ -1369,20 +1366,20 @@ bool CNPC_XortEB::TestAndSelectSideStepRandomly_Gesture( void )
 	Vector vecOrigin = GetAbsOrigin();
 	Vector vecEnd = vecOrigin + vecRight * nDirection * flDist;
 
-	int nActivity;
+	int nActivity = -1;
 	if ( TestSideStepDodge( vecOrigin, vecEnd ) )
 	{
-		nActivity = ( nDirection == 1 ) ? ACT_VORT_DODGE_RIGHT_GESTURE : ACT_VORT_DODGE_LEFT_GESTURE;
-	}
-	else
-	{
-		nActivity = -1;
+		nActivity = ACT_VORT_DODGE_RIGHT_GESTURE;
+		if ( nDirection != 1 )
+			nActivity = ACT_VORT_DODGE_LEFT_GESTURE;
 	}
 
 	vecEnd = vecOrigin - vecRight * nDirection * flDist;
 	if ( TestSideStepDodge( vecOrigin, vecEnd ) )
 	{
-		nActivity = ( nDirection == 1 ) ? ACT_VORT_DODGE_RIGHT_GESTURE : ACT_VORT_DODGE_LEFT_GESTURE;
+		nActivity = ACT_VORT_DODGE_RIGHT_GESTURE;
+		if ( nDirection != 1 )
+			nActivity = ACT_VORT_DODGE_LEFT_GESTURE;
 	}
 
 	m_DodgeGes_nLastRight = 0;
@@ -1400,7 +1397,7 @@ bool CNPC_XortEB::TestAndSelectSideStepRandomly_Gesture( void )
 	}
 
 	AddGesture( (Activity)nActivity, sk_xorteb_dodge_gesture_time.GetFloat(), true );
-	m_DodgeGes_Slots.AddToTail( g_pGameRules->IsSkillLevel( SKILL_HARD ) ? gpGlobals->curtime + sk_xorteb_dodge_gesture_cd_hard.GetFloat() : gpGlobals->curtime + sk_xorteb_dodge_gesture_cd.GetFloat() );
+	m_DodgeGes_Slots.AddToTail( !g_pGameRules->IsSkillLevel( SKILL_HARD ) ? gpGlobals->curtime + sk_xorteb_dodge_gesture_cd.GetFloat() : gpGlobals->curtime + sk_xorteb_dodge_gesture_cd_hard.GetFloat() );
 	m_DodgeGes_PlayTime = gpGlobals->curtime + sk_xorteb_dodge_gesture_time.GetFloat();
 	m_DodgeGes_TimeMovement = sk_xorteb_dodge_gesture_time_movement.GetFloat();
 	return true;
@@ -1518,19 +1515,15 @@ void CNPC_XortEB::NPCThink( void )
 
 	float flCurTime = gpGlobals->curtime;
 
-	if ( m_DodgeGes_Slots.Count() > 0 && m_DodgeGes_Slots[0] <= flCurTime )
+	int i = 0;
+	for ( ; i < m_DodgeGes_Slots.Count(); i++ )
 	{
-		int nExpired = 0;
-		for ( int i = 0; i < m_DodgeGes_Slots.Count(); i++ )
-		{
-			if ( m_DodgeGes_Slots[i] > flCurTime )
-				break;
-			nExpired++;
-		}
-		if ( nExpired > 0 )
-		{
-			m_DodgeGes_Slots.RemoveMultipleFromHead( nExpired );
-		}
+		if ( m_DodgeGes_Slots[i] > flCurTime )
+			break;
+	}
+	if ( i > 0 )
+	{
+		m_DodgeGes_Slots.RemoveMultipleFromHead( i );
 	}
 
 	if ( flCurTime > m_DodgeGes_PlayTime )
@@ -2097,10 +2090,10 @@ CAI_Hint *CNPC_XortEB::FindHealNode( float flRadius )
 		hintCriteria.SetGroup( m_szHealNodeGrpName );
 	}
 
-	CAI_Hint *pBestHint = NULL;
 	CUtlVector< CAI_Hint * > hintList;
 	if ( CAI_HintManager::FindAllHints( this, GetAbsOrigin(), hintCriteria, &hintList ) > 0 )
 	{
+		CAI_Hint *pBestHint = NULL;
 		CAI_Hint *pNearestHint = NULL;
 		float flBestDistSqr = FLT_MAX;
 		float flNearestDistSqr = FLT_MAX;
@@ -2110,7 +2103,7 @@ CAI_Hint *CNPC_XortEB::FindHealNode( float flRadius )
 			if ( IsUnreachable( pHint ) )
 				continue;
 
-			float flDistSqr = pHint->GetAbsOrigin().DistToSqr( GetAbsOrigin() );
+			float flDistSqr = ( pHint->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr();
 			if ( flDistSqr < flNearestDistSqr )
 			{
 				pNearestHint = pHint;
@@ -2126,9 +2119,11 @@ CAI_Hint *CNPC_XortEB::FindHealNode( float flRadius )
 
 		if ( !pBestHint )
 			pBestHint = pNearestHint;
+
+		return pBestHint;
 	}
 
-	return pBestHint;
+	return NULL;
 }
 
 void CNPC_XortEB::Activate( void )
@@ -2183,7 +2178,7 @@ void CNPC_XortEB::StartTask( const Task_t *pTask )
 				}
 			}
 
-			Vector2D vecShot2D( m_vShotDirection.x, m_vShotDirection.y );
+			Vector2D vecShot2D = m_vShotDirection.AsVector2D();
 			Vector2DNormalize( vecShot2D );
 
 			if ( DotProduct2D( vecShot2D, BodyDirection2D().AsVector2D() ) < flCone )
@@ -2196,17 +2191,28 @@ void CNPC_XortEB::StartTask( const Task_t *pTask )
 		break;
 
 	case TASK_XORTEB_FIND_FEAR_NODE:
-	case TASK_XORTEB_FIND_HEAL_NODE:
 		{
-			if ( pTask->iTask == TASK_XORTEB_FIND_FEAR_NODE )
+			m_pFoundHint = FindFearNode( sk_xorteb_fear_node_search_rad.GetFloat() );
+			if ( !m_pFoundHint )
 			{
-				m_pFoundHint = FindFearNode( sk_xorteb_fear_node_search_rad.GetFloat() );
-			}
-			else
-			{
-				m_pFoundHint = FindHealNode( sk_xorteb_fear_node_search_rad.GetFloat() );
+				TaskFail( FAIL_NO_HINT_NODE );
+				return;
 			}
 
+			AI_NavGoal_t goal( GOALTYPE_LOCATION, m_pFoundHint->GetAbsOrigin(), ACT_RUN );
+			if ( !GetNavigator()->SetGoal( goal ) )
+			{
+				TaskFail( FAIL_NO_ROUTE );
+				return;
+			}
+
+			TaskComplete();
+		}
+		break;
+
+	case TASK_XORTEB_FIND_HEAL_NODE:
+		{
+			m_pFoundHint = FindHealNode( sk_xorteb_fear_node_search_rad.GetFloat() );
 			if ( !m_pFoundHint )
 			{
 				TaskFail( FAIL_NO_HINT_NODE );
@@ -2260,7 +2266,7 @@ void CNPC_XortEB::StartTask( const Task_t *pTask )
 	case TASK_XORTEB_DISABLE_RUNAWAY_INTERRUPTS:
 		m_fNoInterruptTimer = gpGlobals->curtime + sk_xorteb_interrupt_disable_time.GetFloat();
 		TaskComplete();
-		break;
+		return;
 
 	case TASK_XORTEB_ENABLE_RUNAWAY_INTERRUPTS:
 		m_fNoInterruptTimer = -1.0f;
@@ -2641,22 +2647,18 @@ void CNPC_XortEB::GatherConditions( void )
 			{
 				float flCurTime = gpGlobals->curtime;
 
-				if ( m_DodgeMain_Slots.Count() > 0 && m_DodgeMain_Slots[0] <= flCurTime )
+				int i = 0;
+				for ( ; i < m_DodgeMain_Slots.Count(); i++ )
 				{
-					int nExpired = 0;
-					for ( int i = 0; i < m_DodgeMain_Slots.Count(); i++ )
-					{
-						if ( m_DodgeMain_Slots[i] > flCurTime )
-							break;
-						nExpired++;
-					}
-					if ( nExpired > 0 )
-					{
-						m_DodgeMain_Slots.RemoveMultipleFromHead( nExpired );
-					}
+					if ( m_DodgeMain_Slots[i] > flCurTime )
+						break;
+				}
+				if ( i > 0 )
+				{
+					m_DodgeMain_Slots.RemoveMultipleFromHead( i );
 				}
 
-				if ( m_DodgeMain_Slots.Count() < m_DodgeMain_nMaxSlots && flCurTime > m_DodgeMain_CheckTime )
+				if ( m_DodgeMain_nMaxSlots > m_DodgeMain_Slots.Count() && flCurTime > m_DodgeMain_CheckTime )
 				{
 					if ( UpdateEnemyGunDirectionAvoidance( false, flCurTime, sk_xorteb_dodge_chance_main.GetInt() ) )
 					{
@@ -2689,8 +2691,14 @@ void CNPC_XortEB::GatherConditions( void )
 
 			if ( nEnemies >= sk_xorteb_dispel_evil_forced_num_enemy_threshold.GetInt() )
 			{
-				bool bDispelling = IsCurSchedule( SCHED_MELEE_ATTACK2 ) || IsCurSchedule( SCHED_XORTEB_DISPEL_ATTACK ) || IsCurSchedule( SCHED_XORTEB_DISPEL_ATTACK_NOFACING );
-				if ( !bDispelling || nEnemies / 2 >= sk_xorteb_dispel_evil_forced_num_enemy_threshold.GetInt() )
+				if ( IsCurSchedule( SCHED_MELEE_ATTACK2 ) || IsCurSchedule( SCHED_XORTEB_DISPEL_ATTACK ) || IsCurSchedule( SCHED_XORTEB_DISPEL_ATTACK_NOFACING ) )
+				{
+					if ( nEnemies / 2 >= sk_xorteb_dispel_evil_forced_num_enemy_threshold.GetInt() )
+					{
+						SetCondition( COND_XORTEB_FORCE_DISPEL );
+					}
+				}
+				else
 				{
 					SetCondition( COND_XORTEB_FORCE_DISPEL );
 				}
