@@ -523,25 +523,33 @@ void CBlackMesaBaseWeapon::OnSprintLeaved( void )
 #ifndef CLIENT_DLL
 bool CBlackMesaBaseWeapon::CanPlayPickupAnimation( void ) const
 {
-	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
-	if ( !pPlayer )
-		return false;
+	CBaseEntity *pOwner = GetOwner();
+	if ( pOwner && pOwner->IsPlayer() )
+	{
+		CBlackMesaPlayer *pPlayer = static_cast< CBlackMesaPlayer * >( pOwner );
+		if ( pPlayer->GetForcedWeaponDeployID() == GetWeaponID() )
+			return true;
 
-	if ( pPlayer->GetForcedWeaponDeployID() == GetWeaponID() )
-		return true;
+		if ( !m_bFirstDeploy )
+			return false;
 
-	if ( !m_bFirstDeploy || g_pGameRules->IsMultiplayer() || gEvilImpulse101 )
-		return false;
+		if ( !g_pGameRules->IsMultiplayer() && !gEvilImpulse101 )
+		{
+			BMWeaponID iWeaponID = (BMWeaponID)GetWeaponID();
+			PlayerPersistentData_t &data = pPlayer->m_persistentData;
+			data.NetworkStateChanged();
+			if ( iWeaponID < WEAPON_MAX && data.m_bPlayedWeaponPickup[iWeaponID] )
+				return false;
 
-	BMWeaponID iWeaponID = (BMWeaponID)GetWeaponID();
-	pPlayer->m_persistentData.NetworkStateChanged();
-	if ( iWeaponID < WEAPON_MAX && pPlayer->m_persistentData.m_bPlayedWeaponPickup[iWeaponID] )
-		return false;
+			if ( GetWeaponID() != WEAPON_HIVEHAND )
+				return true;
 
-	if ( GetWeaponID() != WEAPON_GLOCK )
-		return true;
+			return !V_strnicmp( STRING( gpGlobals->mapname ), "bm_c2a5e", 8 );
+		}
+	}
 
-	return !V_strnicmp( STRING( gpGlobals->mapname ), "bm_c2a5e", 8 );
+	return false;
+#line 545
 }
 #endif
 

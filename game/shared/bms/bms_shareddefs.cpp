@@ -647,44 +647,45 @@ bool GenerateWeaponTracedBoneMergePositionDentenatorVersion( CBaseAnimating *pEn
 
 CBaseAnimating *CreateWeaponTracedBoneMergeEntity( const char *pszClassname, CBaseAnimating *pOwner )
 {
-	if ( !pOwner )
-		return NULL;
-
-	CBaseEntity *pEntity = CreateEntityByName( pszClassname );
-	if ( !pEntity )
-		return NULL;
-
-	CBaseAnimating *pAnimating = pEntity->GetBaseAnimating();
-	if ( !pAnimating )
+	if ( pOwner )
 	{
-		UTIL_RemoveImmediate( pEntity );
-		return NULL;
-	}
+		CBaseEntity *pEntity = CreateEntityByName( pszClassname );
+		if ( pEntity )
+		{
+			CBaseAnimating *pAnimating = pEntity->GetBaseAnimating();
+			if ( pAnimating )
+			{
+				pAnimating->SetOwnerEntity( pOwner );
+				pAnimating->SetAbsOrigin( pOwner->GetAbsOrigin() );
+				pAnimating->SetAbsAngles( pOwner->GetAbsAngles() );
+				DispatchSpawn( pAnimating );
 
-	pAnimating->SetOwnerEntity( pOwner );
-	pAnimating->SetAbsOrigin( pOwner->GetAbsOrigin() );
-	pAnimating->SetAbsAngles( pOwner->GetAbsAngles() );
-	DispatchSpawn( pAnimating );
-
-	Vector vecOrigin;
-	QAngle angAngles;
-	if ( !GenerateWeaponTracedBoneMergePosition( pAnimating, vecOrigin, angAngles, pOwner ) )
-	{
-		UTIL_RemoveImmediate( pAnimating );
-		return NULL;
+				QAngle angAngles;
+				Vector vecOrigin;
+				if ( GenerateWeaponTracedBoneMergePosition( pAnimating, vecOrigin, angAngles, pOwner ) )
+				{
+					if ( pAnimating->VPhysicsGetObject() )
+					{
+						pAnimating->VPhysicsGetObject()->SetPosition( vecOrigin, angAngles, true );
+					}
+					else
+					{
+						pAnimating->SetAbsOrigin( vecOrigin );
+						pAnimating->SetAbsAngles( angAngles );
+					}
+				}
+				else
+				{
+					UTIL_RemoveImmediate( pAnimating );
+					pAnimating = NULL;
+				}
+				return pAnimating;
+			}
+			UTIL_RemoveImmediate( pEntity );
+		}
 	}
-
-	if ( pAnimating->VPhysicsGetObject() )
-	{
-		pAnimating->VPhysicsGetObject()->SetPosition( vecOrigin, angAngles, true );
-	}
-	else
-	{
-		pAnimating->SetAbsOrigin( vecOrigin );
-		pAnimating->SetAbsAngles( angAngles );
-	}
-
-	return pAnimating;
+	return NULL;
+#line 690
 }
 #endif // !CLIENT_DLL
 
