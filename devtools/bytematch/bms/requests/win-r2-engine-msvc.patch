@@ -1,0 +1,37 @@
+From: bms-win-r2
+To: bms-engine-r3
+Subject: engine: two tiny MSVC 2013 Windows compile fixes (spatialpartition.cpp, CBlackMesaWorkshopClient.cpp)
+
+1. engine/spatialpartition.cpp:2526: `CTHREADLOCALINT g_DebugTracesRemainingBeforeTrap(0);`
+   On Windows, CTHREADLOCALINT expands to `CThreadLocalInt<int>` (which only has a default
+   constructor that zero-initializes via TlsAlloc, no `(int)` constructor). Removing `(0)`
+   (or guarding `#ifdef WIN32`) fixes MSVC C2664; on Linux (`__thread int`), zero-init is
+   identical.
+2. engine/CBlackMesaWorkshopClient.cpp: listed under client_pch.h `/Yu` in engine.vpc, so
+   Linux GCC force-included `client_pch.h` (`CUtlBuffer`, `CommandLine()`), whereas MSVC
+   requires `#include "client_pch.h"` at the top of the TU.
+
+--- a/engine/spatialpartition.cpp
++++ b/engine/spatialpartition.cpp
+@@ -2523,7 +2523,11 @@
+ 
+ #ifdef THINK_TRACE_COUNTER_COMPILED
+ ConVar think_trace_limit( "think_trace_limit", "0", FCVAR_CHEAT | FCVAR_DEVELOPMENTONLY, "Break into the debugger if this many or more traces are performed in a single think function. Negative numbers mean that the same think function may be broken into many times (once per [x] may traces), positive numbers mean each think will break only once." );
++#ifdef WIN32
++CTHREADLOCALINT g_DebugTracesRemainingBeforeTrap;
++#else
+ CTHREADLOCALINT g_DebugTracesRemainingBeforeTrap(0);
++#endif
+ #endif
+ 
+ //-----------------------------------------------------------------------------
+--- a/engine/CBlackMesaWorkshopClient.cpp
++++ b/engine/CBlackMesaWorkshopClient.cpp
+@@ -4,6 +4,7 @@
+ //
+ //===========================================================================//
+ 
++#include "client_pch.h"
+ #include "CBlackMesaWorkshopClient.h"
+ #include "cl_steamauth.h"
+ #include "common.h"

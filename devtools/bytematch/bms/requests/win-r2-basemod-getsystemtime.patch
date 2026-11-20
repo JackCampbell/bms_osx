@@ -5,17 +5,22 @@ Subject: gameui/BlackMesa/BlackMesaBasePanel.cpp: guard <sys/time.h> and use Get
 BlackMesaBasePanel.cpp currently has an unguarded `#include <sys/time.h>` and calls
 `gettimeofday()`, which breaks MSVC 2013 Windows builds. Retail GameUI.dll imports
 KERNEL32!GetSystemTime for this path (the L4D2/CS:GO BaseModPanel `#ifdef WIN32` pattern).
+Uses `#include "winlite.h"` + `#undef CreateWindow` so Windows.h macros don't collide with
+`CBlackMesaBasePanel::CreateWindow`.
 
 On Linux/POSIX this patch is a 100% no-op (exact same tokens and line numbers via `#line`).
 
 --- a/gameui/BlackMesa/BlackMesaBasePanel.cpp
 +++ b/gameui/BlackMesa/BlackMesaBasePanel.cpp
-@@ -31,7 +31,12 @@
+@@ -31,7 +31,15 @@
  #include "filesystem.h"
  #include "KeyValues.h"
  
 +#ifdef WIN32
-+#include <windows.h>
++#include "winlite.h"
++#ifdef CreateWindow
++#undef CreateWindow
++#endif
 +#else
  #include <sys/time.h>
 +#endif
@@ -23,7 +28,7 @@ On Linux/POSIX this patch is a 100% no-op (exact same tokens and line numbers vi
  
  // memdbgon must be the last include file in a .cpp file!!!
  #include "tier0/memdbgon.h"
-@@ -897,9 +902,16 @@
+@@ -897,9 +905,16 @@
  	// did we find any?
  	if ( fileNames.Count() > 0 )
  	{
