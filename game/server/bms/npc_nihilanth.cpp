@@ -2196,13 +2196,14 @@ void CNPC_Nihilanth::UnRegisterPylon( CNPC_NihilanthPylon *pPylon )
 void CNPC_Nihilanth::InputUnRegisterPylon( inputdata_t &inputdata )
 {
 	CNPC_NihilanthPylon *pPylon = (CNPC_NihilanthPylon *)inputdata.value.Entity().Get();
-	if ( !pPylon )
+	if ( pPylon )
+	{
+		UnRegisterPylon( pPylon );
+	}
+	else
 	{
 		Warning( "NIHI - I/O UnRegisterPylon Called with wrong param" );
-		return;
 	}
-
-	UnRegisterPylon( pPylon );
 }
 
 void CNPC_Nihilanth::InputChangeInternalState( inputdata_t &inputdata )
