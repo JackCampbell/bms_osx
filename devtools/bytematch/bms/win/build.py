@@ -30,6 +30,8 @@ JENKINS_LINK = os.path.join(PREFIX, "drive_c/Jenkins/workspace/bms_win32/src")
 EXTRA_DEFINES = ["RAD_TELEMETRY_DISABLED"]
 # Per project: Valve's tree had the Xbox 360 XDK's win32 headers (bitmap/ImageByteSwap.cpp); we don't.
 PROJECT_DEFINES = {"bitmap": ["NO_X360_XDK"]}
+# Per project: compiler flag replacements where retail VPCs differ from the leak (ivp_physics uses /Ob2).
+PROJECT_CL_REPLACE = {"ivp_physics": {"/Ob1": "/Ob2"}}
 # Per file: extra cl switches (measurement aids only).
 FILE_CL = {}
 # Sources the VPCs list for Windows that retail doesn't contain: retail inputsystem.dll imports
@@ -38,8 +40,7 @@ SKIP_SOURCES = {"inputsystem/novint.cpp", "inputsystem/joystick_sdl.cpp"}
 # Windows-only fixes to other lanes' files, waiting in their request patches: applied for the
 # duration of a build.py run and reverted afterwards.
 OVERLAYS = [
-    "devtools/bytematch/bms/requests/win-r1-ivp-scoped-precision-msvc.patch",
-    "devtools/bytematch/bms/requests/win-r1-ivp-msvc-fixes.patch",
+    "devtools/bytematch/bms/requests/win-r1-ivp-win-layouts.patch",
     "devtools/bytematch/bms/requests/win-r1-inputsystem-poll-platform-win32.patch",
     "devtools/bytematch/bms/requests/win-r1-stdshaders-inc-combocheck.patch",
     "devtools/bytematch/bms/requests/win-r1-imaterialsystem-min-dxlevel-90.patch",
@@ -211,7 +212,8 @@ class Builder:
             if want and os.path.basename(s["path"]) not in want and s["path"] not in want:
                 continue
             if s["lang"] in ("c++", "c"):
-                cl = s.get("cl", m["cl"]) + FILE_CL.get(s["path"], [])
+                rep = PROJECT_CL_REPLACE.get(name, {})
+                cl = [rep.get(x, x) for x in s.get("cl", m["cl"])] + FILE_CL.get(s["path"], [])
                 defs = s.get("defines", m["defines"]) + EXTRA_DEFINES + PROJECT_DEFINES.get(name, [])
                 incs = s.get("includes", m["includes"])
                 pch = s.get("pch")
