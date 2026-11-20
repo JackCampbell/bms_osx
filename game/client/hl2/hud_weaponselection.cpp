@@ -33,7 +33,7 @@ class CHudWeaponSelection : public CBaseHudWeaponSelection, public vgui::Panel
 	DECLARE_CLASS_SIMPLE( CHudWeaponSelection, vgui::Panel );
 
 public:
-	CHudWeaponSelection( const char *pElementName ) : CBaseHudWeaponSelection( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), "CHudWeaponSelection" )
+	CHudWeaponSelection( const char *pElementName ) : CBaseHudWeaponSelection( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName )
 	{
 		SetHiddenBits( HIDEHUD_HEALTH | HIDEHUD_PLAYERDEAD | HIDEHUD_NEEDSUIT );
 		UnregisterForRenderGroup( "nopostprocess" );
