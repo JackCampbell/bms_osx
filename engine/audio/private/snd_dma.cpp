@@ -606,7 +606,7 @@ void S_SoundInfo_f(void)
     Msg( "  Samples:      %d\n", g_AudioDevice->DeviceSampleCount() );
     Msg( "  Bits/Sample:  %d\n", g_AudioDevice->DeviceSampleBits() );
     Msg( "  Rate:         %d\n", g_AudioDevice->DeviceDmaSpeed() );
-	Msg( "total_channels: %d\n", total_channels);
+	Msg( "total_channels:  %d\n", total_channels);
 
 	CChannelList list;
 	g_ActiveChannels.GetActiveChannels( list );
