@@ -4250,17 +4250,3 @@ AI_BEGIN_CUSTOM_NPC( npc_cai_basemarine, CAI_BaseMarine )
 	)
 
 AI_END_CUSTOM_NPC()
-
-
-int CAI_MarineAssaultBehavior::TranslateSchedule( int scheduleType )
-{
-	return BaseClass::TranslateSchedule( scheduleType );
-}
-
-bool CAI_MarineAssaultBehavior::ShouldTakeCoverFromSound( CSound *pSound )
-{
-	if ( pSound->SoundContext() & SOUND_CONTEXT_MORTAR )
-		return false;
-
-	return BaseClass::ShouldTakeCoverFromSound( pSound );
-}
