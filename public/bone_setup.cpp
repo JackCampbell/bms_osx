@@ -1793,27 +1793,22 @@ void InitPose(
 	int boneMask 
 	)
 {
-	if (!pStudioHdr->pLinearBones())
+	if( mstudiolinearbone_t *pLinearBones = pStudioHdr->pLinearBones() )
 	{
-		for (int i = 0; i < pStudioHdr->numbones(); i++)
+		int numBones = pStudioHdr->numbones();
+
+		memcpy( q, (((byte *)pLinearBones) + pLinearBones->quatindex), sizeof( Quaternion ) * numBones );
+		memcpy( pos, (((byte *)pLinearBones) + pLinearBones->posindex), sizeof( Vector ) * numBones );
+	}
+	else
+	{
+		for( int i = 0; i < pStudioHdr->numbones(); i++ )
 		{
-			if (pStudioHdr->boneFlags(  i ) & boneMask ) 
+			if( pStudioHdr->boneFlags(  i ) & boneMask )  
 			{
 				mstudiobone_t *pbone = pStudioHdr->pBone( i );
 				pos[i] = pbone->pos;
 				q[i] = pbone->quat;
-			}
-		}
-	}
-	else
-	{
-		mstudiolinearbone_t *pLinearBones = pStudioHdr->pLinearBones();
-		for (int i = 0; i < pStudioHdr->numbones(); i++)
-		{
-			if (pStudioHdr->boneFlags(  i ) & boneMask ) 
-			{
-				pos[i] = pLinearBones->pos(i);
-				q[i] = pLinearBones->quat(i);
 			}
 		}
 	}
@@ -2409,6 +2404,12 @@ void CBoneSetup::AccumulatePose(
 {
 	Vector		pos2[MAXSTUDIOBONES];
 	QuaternionAligned	q2[MAXSTUDIOBONES];
+
+	if ( !IsFinite( cycle ) )
+	{
+		DevWarning( 2, "%s: Non-finite cycle detected in pose: %f!\n", __FUNCTION__, cycle );
+		cycle = 0.0f;
+	}
 
 	Assert( flWeight >= 0.0f && flWeight <= 1.0f );
 	// This shouldn't be necessary, but the Assert should help us catch whoever is screwing this up
