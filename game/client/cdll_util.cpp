@@ -36,7 +36,7 @@ ConVar localplayer_visionflags( "localplayer_visionflags", "0", FCVAR_DEVELOPMEN
 //-----------------------------------------------------------------------------
 // ConVars
 //-----------------------------------------------------------------------------
-#ifdef _DEBUG
+#if 1 // def _DEBUG
 
 ConVar r_FadeProps( "r_FadeProps", "1" );
 
@@ -283,18 +283,18 @@ float UTIL_WaterLevel( const Vector &position, float minz, float maxz )
 	Vector midUp = position;
 	midUp.z = minz;
 
-	if ( !(UTIL_PointContents(midUp) & MASK_WATER) )
+	if ( !(UTIL_PointContents(midUp, MASK_WATER) & MASK_WATER) )
 		return minz;
 
 	midUp.z = maxz;
-	if ( UTIL_PointContents(midUp) & MASK_WATER )
+	if ( UTIL_PointContents(midUp, MASK_WATER) & MASK_WATER )
 		return maxz;
 
 	float diff = maxz - minz;
 	while (diff > 1.0)
 	{
 		midUp.z = minz + diff/2.0;
-		if ( UTIL_PointContents(midUp) & MASK_WATER )
+		if ( UTIL_PointContents(midUp, MASK_WATER) & MASK_WATER )
 		{
 			minz = midUp.z;
 		}
@@ -1076,7 +1076,7 @@ unsigned char UTIL_ComputeEntityFade( C_BaseEntity *pEntity, float flMinDist, fl
 	if ( g_MakingDevShots || cl_leveloverview.GetFloat() > 0 )
 		return 255;
 
-#ifdef _DEBUG
+#if 1 // def _DEBUG
 	if ( r_FadeProps.GetBool() )
 #endif
 	{
