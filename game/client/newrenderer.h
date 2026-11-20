@@ -373,7 +373,7 @@ inline void newLightSpot_t::ComputeBounds()
 		if ( flHalfAngle <= DEG2RAD( 88.0f ) || flHalfAngle >= DEG2RAD( 92.0f ) )
 		{
 			float flAngle = flHalfAngle + DEG2RAD( 1.0f );
-			flRadius = ( m_flRange / ( fabsf( cosf( flAngle ) ) + FLT_MIN ) ) * fabsf( sinf( flAngle ) ) + 1.0f;
+			flRadius = ( flRadius / ( fabsf( cosf( flAngle ) ) + FLT_MIN ) ) * fabsf( sinf( flAngle ) ) + 1.0f;
 		}
 	}
 
