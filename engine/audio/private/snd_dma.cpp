@@ -125,6 +125,8 @@ channel_t   channels[MAX_CHANNELS];
 
 int	total_channels;
 CActiveChannels g_ActiveChannels;
+static int nShowDynamicChannelMax = 0;
+static int nShowStaticChannelMax = 0;
 static double g_LastSoundFrame = 0.0f;		// last full frame of sound
 static double g_LastMixTime = 0.0f;			// last time we did mixing
 static float g_EstFrameTime = 0.1f;			// estimated frame time running average
@@ -619,7 +621,7 @@ void S_SoundInfo_f(void)
 		if ( !pChannel->sfx )
 			continue;
 
-		Msg( " %s %d %s\n", nChannel < MAX_DYNAMIC_CHANNELS ? "dynamic" : "static", nChannel, pChannel->sfx->GetFileName() );
+		Msg( "  %s %d %s\n", nChannel < MAX_DYNAMIC_CHANNELS ? "dynamic" : "static", nChannel, pChannel->sfx->GetFileName() );
 	}
 }
 
@@ -4607,6 +4609,11 @@ void SND_Spatialize(channel_t *ch)
 
 	gain *= scale;
 
+	if ( !fmusicsound )
+	{
+		gain *= snd_fxvolume.GetFloat();
+	}
+
 	// save spatialized volume and mixgroupid for display later
 
 	ch->last_mixgroupid = last_mixgroupid;
@@ -5952,6 +5959,8 @@ void S_StopAllSounds( bool bClear )
 		return;
 
 	total_channels = MAX_DYNAMIC_CHANNELS;	// no statics
+	nShowDynamicChannelMax = 0;
+	nShowStaticChannelMax = 0;
 
 	CChannelList list;
 	g_ActiveChannels.GetActiveChannels( list );
@@ -6404,9 +6413,6 @@ CON_COMMAND( snd_dumpclientsounds, "Dump sounds to VXConsole" )
 {
 	S_DumpClientSounds();
 }
-
-static int nShowDynamicChannelMax = 0;
-static int nShowStaticChannelMax = 0;
 
 void DEBUG_ShowChannelCount( void )
 {
