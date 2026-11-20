@@ -40,22 +40,13 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 		}
 
 		bool bHasBaseTexture = (info.m_nBaseTexture != -1) && params[info.m_nBaseTexture]->IsTexture();
-		bool bHasBump = false;
-		bool bHasBaseTextureWrinkle = false;
-		bool bHasBumpWrinkle = false;
-		if ( !pContextData->m_bForceMinimal )
-		{
-			bHasBump = (info.m_nBumpmap != -1) && params[info.m_nBumpmap]->IsTexture();
-			bHasBaseTextureWrinkle = bHasBaseTexture &&
-				(info.m_nWrinkle != -1) && params[info.m_nWrinkle]->IsTexture() &&
-				(info.m_nStretch != -1) && params[info.m_nStretch]->IsTexture();
-			if ( bHasBump )
-			{
-				bHasBumpWrinkle =
-					(info.m_nNormalWrinkle != -1) && params[info.m_nNormalWrinkle]->IsTexture() &&
-					(info.m_nNormalStretch != -1) && params[info.m_nNormalStretch]->IsTexture();
-			}
-		}
+		bool bHasBump = !pContextData->m_bForceMinimal && (info.m_nBumpmap != -1) && params[info.m_nBumpmap]->IsTexture();
+		bool bHasBaseTextureWrinkle = bHasBaseTexture && !pContextData->m_bForceMinimal &&
+			(info.m_nWrinkle != -1) && params[info.m_nWrinkle]->IsTexture() &&
+			(info.m_nStretch != -1) && params[info.m_nStretch]->IsTexture();
+		bool bHasBumpWrinkle = bHasBump && !pContextData->m_bForceMinimal &&
+			(info.m_nNormalWrinkle != -1) && params[info.m_nNormalWrinkle]->IsTexture() &&
+			(info.m_nNormalStretch != -1) && params[info.m_nNormalStretch]->IsTexture();
 
 		bool bHasPhong = (info.m_nPhong != -1) && ( params[info.m_nPhong]->GetIntValue() != 0 );
 		bool bHasSpecularExponentTexture = !pContextData->m_bForceMinimal && (info.m_nPhongExponentTexture != -1) && params[info.m_nPhongExponentTexture]->IsTexture();

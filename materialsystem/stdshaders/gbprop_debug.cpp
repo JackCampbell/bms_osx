@@ -94,12 +94,8 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 
 		bool bHasVertexAlpha = bVertexLitGeneric ? false : IS_FLAG_SET( MATERIAL_VAR_VERTEXALPHA );
 
-		int nTreeSwayMode = 0;
-		if ( !pContextData->m_bTreesSway )
-		{
-			nTreeSwayMode = GetIntParam( info.m_nTreeSway, params, 0 );
-			nTreeSwayMode = clamp( nTreeSwayMode, 0, 2 );
-		}
+		int nTreeSwayMode = pContextData->m_bTreesSway ? 0 : GetIntParam( info.m_nTreeSway, params, 0 );
+		nTreeSwayMode = clamp( nTreeSwayMode, 0, 2 );
 
 		if ( pShaderShadow )
 		{

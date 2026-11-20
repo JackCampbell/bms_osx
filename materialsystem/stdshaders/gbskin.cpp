@@ -66,8 +66,8 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 	bool bHasDetailTexture = !bHasWebShader && IsTextureSet( info.m_nDetail, params );
 	int nDetailBlendMode = bHasDetailTexture ? GetIntParam( info.m_nDetailTextureCombineMode, params ) : 0;
 	bool bHasSelfIllum = IS_FLAG_SET( MATERIAL_VAR_SELFILLUM ) != 0;
-	bool bIsAlphaTested = IS_FLAG_SET( MATERIAL_VAR_ALPHATEST ) != 0;
 	bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL ) != 0;
+	bool bIsAlphaTested = IS_FLAG_SET( MATERIAL_VAR_ALPHATEST ) != 0;
 
 	float flPhongExponentFactor =  ( info.m_nPhongExponentFactor != -1 ) ? GetFloatParam( info.m_nPhongExponentFactor, params ) : 0.0f;
 	const bool bHasPhongExponentFactor = flPhongExponentFactor != 0.0f;
@@ -85,7 +85,7 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 		pShaderShadow->EnableTexture( SHADER_SAMPLER7, true );		// Specular exponent map
 		pShaderShadow->EnableTexture( SHADER_SAMPLER3, true );		// Normal map
 
-		if ( !bHasBaseTextureWrinkle && !bHasBumpWrinkle && IsTextureSet( info.m_nHeightMap, params ) )
+		if ( IsTextureSet( info.m_nHeightMap, params ) && !bHasBaseTextureWrinkle && !bHasBumpWrinkle )
 		{
 			pShaderShadow->EnableTexture( SHADER_SAMPLER9, true );
 			pShaderShadow->EnableSRGBRead( SHADER_SAMPLER9, false );
@@ -326,7 +326,11 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 			{
 				flWarpIndexSpec = params[info.m_nWarpIndexSpec]->GetIntValue() + 1;
 			}
-			float vWarpIndices[4] = { flWarpIndex, flWarpIndexSpec, 0.0f, 0.0f };
+			float vWarpIndices[4];
+			vWarpIndices[0] = flWarpIndex;
+			vWarpIndices[1] = flWarpIndexSpec;
+			vWarpIndices[2] = 0.0f;
+			vWarpIndices[3] = 0.0f;
 			DynamicCmdsOut.SetPixelShaderConstant( 99, vWarpIndices, 1 );
 		}
 
@@ -353,14 +357,8 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 		pShader->SetModulationPixelShaderDynamicState_LinearColorSpace( 1 );
 		DynamicCmdsOut.SetPixelShaderConstant_W( 0, info.m_nSelfIllumTint, fBlendFactor );
 
-		{
-			float vParams[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-			if ( ( info.m_nBaseMapAlphaPhongMask != -1 ) && ( params[info.m_nBaseMapAlphaPhongMask]->GetIntValue() != 0 ) )
-			{
-				vParams[0] = 1.0f;
-			}
-			DynamicCmdsOut.SetPixelShaderConstant( 27, vParams, 1 );
-		}
+		float vParams27[4] = { ( ( info.m_nBaseMapAlphaPhongMask != -1 ) && ( params[info.m_nBaseMapAlphaPhongMask]->GetIntValue() != 0 ) ) ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f };
+		DynamicCmdsOut.SetPixelShaderConstant( 27, vParams27, 1 );
 
 		// Pack Phong exponent in with the eye position
 		float vEyePos_SpecExponent[4];
@@ -399,7 +397,11 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 			}
 		}
 		{
-			float vWebParams[4] = { 0.0f, flWebBurn, 0.0f, 0.0f };
+			float vWebParams[4];
+			vWebParams[0] = 0.0f;
+			vWebParams[1] = flWebBurn;
+			vWebParams[2] = 0.0f;
+			vWebParams[3] = 0.0f;
 			DynamicCmdsOut.SetPixelShaderConstant( 13, vWebParams, 1 );
 		}
 
