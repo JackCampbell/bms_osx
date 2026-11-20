@@ -457,7 +457,7 @@ private:
 // Purpose: Return ConVar value as a float
 // Output : float
 //-----------------------------------------------------------------------------
-inline float ConVar::GetFloat( void ) const
+FORCEINLINE_CVAR float ConVar::GetFloat( void ) const
 {
 	if ( m_pParent == this )
 	{
@@ -478,7 +478,7 @@ inline float ConVar::GetFloat( void ) const
 // Purpose: Return ConVar value as an int
 // Output : int
 //-----------------------------------------------------------------------------
-inline int ConVar::GetInt( void ) const 
+FORCEINLINE_CVAR int ConVar::GetInt( void ) const 
 {
 	if ( m_pParent == this )
 #ifdef _MSC_VER
@@ -494,7 +494,7 @@ inline int ConVar::GetInt( void ) const
 // Purpose: Return ConVar value as a vector
 // Output : Vector
 //-----------------------------------------------------------------------------
-inline Vector ConVar::GetVector( void ) const 
+FORCEINLINE_CVAR Vector ConVar::GetVector( void ) const 
 {
 	if ( m_pParent == this )
 	{
