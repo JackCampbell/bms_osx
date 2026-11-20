@@ -60,7 +60,9 @@ void CBotAIAnimationLayer::Update( CAnimationLayer *pLayer )
 		( !m_bLooping && pLayer->m_flCycle < m_flLastUpdate ) )
 	{
 		m_nSequence = pLayer->m_nSequence;
-		m_nOrder = pLayer->m_nOrder;
+		if ( m_nOrder.Get() != pLayer->m_nOrder )
+			m_nOrder = pLayer->m_nOrder;
+#line 64
 		m_bLooping = pLayer->m_bLooping;
 		m_flStartTime = gpGlobals->curtime;
 	}

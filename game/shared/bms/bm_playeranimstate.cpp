@@ -1439,7 +1439,7 @@ void CBlackMesaPlayerAnimState::ComputePoseParam_MoveYaw( CStudioHdr *pStudioHdr
 	if ( m_PoseParameterData.m_iAnimType == BM_ANIMTYPE_9WAY )
 	{
 		// Get the current speed the character is running.
-		bool bIsMoving;
+		bool bIsMoving = false;
 		float flSpeed = CalcMovementSpeed( &bIsMoving );
 
 		// Setup the 9-way blend parameters based on our speed and direction.

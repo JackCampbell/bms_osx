@@ -83,7 +83,7 @@ public:
 						{
 							nPrimaryAmmo = GetAmmoCount();
 						}
-						else if ( iAmmoID == pParams->m_nSecondaryAmmoType )
+						if ( iAmmoID == pParams->m_nSecondaryAmmoType )
 						{
 							nSecondaryAmmo = GetAmmoCount();
 						}
