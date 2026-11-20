@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Lane total over the file list: exact functions/bytes per retail TU from the tu.sh JSONs.
 
-usage: metric.py [--list FILE]      (default list: files.txt, the lane's current TUs: the brief minus the
+usage: metric.py [--list FILE] [--dir JSONDIR]      (default list: files.txt, the lane's current TUs: the brief minus the
                                      SPLIT.md releases, plus the three TUs taken from cb-npc1-r2 at 03:40)
 Reads obj_logs/npc2/<tu>.json (written by tu.sh); TUs without a JSON count as unmatched.
 Startup functions (_GLOBAL__sub_I_*) are excluded, as in fnlist.py.
@@ -26,6 +26,9 @@ def main():
     lst = LIST
     if '--list' in sys.argv:
         lst = sys.argv[sys.argv.index('--list') + 1]
+    jdir = os.path.join(TREE, 'obj_logs', 'npc2')
+    if '--dir' in sys.argv:
+        jdir = sys.argv[sys.argv.index('--dir') + 1]
     names = [os.path.basename(l.strip()) for l in open(lst) if l.strip()]
     d = json.load(open(MANIFEST))
     ff = d['function_fields']
@@ -36,7 +39,7 @@ def main():
         fs = [dict(zip(ff, f)) for f in tus[n]['functions']]
         fs = [f for f in fs if f['kind'] != 'startup'
               and not any(x in (f['dem'] or f['name']) for x in EXCLUDE.get(n, ()))]
-        js = os.path.join(TREE, 'obj_logs', 'npc2', n[:-4] + '.json')
+        js = os.path.join(jdir, n[:-4] + '.json')
         st = {r['name']: r['status'] for r in json.load(open(js))} if os.path.exists(js) else {}
         ex = [f for f in fs if st.get(f['name']) == 'exact']
         nb, eb = sum(f['size'] for f in fs), sum(f['size'] for f in ex)

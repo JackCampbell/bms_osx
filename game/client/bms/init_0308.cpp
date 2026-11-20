@@ -67,6 +67,33 @@ public:
 	virtual void OnThink();
 	virtual void Paint();
 
+	void BootUp()
+	{
+		AnimationController *pController = GetAnimationController();
+		if ( !pController )
+			return;
+
+		m_nClipAmmo = 99;
+		m_nClipMaxAmmo = 99;
+		m_nReserveMaxAmmo = 99;
+		m_nReserveAmmo = 99;
+		m_bBootingUp = 1.0f;
+
+		pController->QueueAnimationCommand( this, "clipammo", 0.0f, 0.1f, 3.0f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "reserveammo", 0.0f, 0.1f, 3.0f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "bootingup", 0.0f, 0.0f, 5.0f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "clipammo", -1.0f, 3.1f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "reserveammo", -1.0f, 3.1f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "clipmaxammo", -1.0f, 3.1f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "reservemaxammo", -1.0f, 3.1f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "ClipFGColor", m_cWarnBrightTextFGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "ClipFGColor", m_cWarnTextFGColor, 0.1f, 1.2f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "ClipBGColor", m_cWarnTextBGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "ReserveFGColor", m_cWarnBrightTextFGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "ReserveFGColor", m_cWarnTextFGColor, 0.1f, 1.2f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "ReserveBGColor", m_cWarnTextBGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+	}
+
 private:
 	void ResetValues()
 	{
@@ -169,6 +196,17 @@ public:
 
 DECLARE_HUDELEMENT( CHudWeaponPrimaryAmmo );
 DECLARE_HUDELEMENT( CHudSecondaryPrimaryAmmo );
+
+void HudAmmoBootUp()
+{
+	CHudBaseAmmo *pPrimary = GET_HUDELEMENT( CHudWeaponPrimaryAmmo );
+	CHudBaseAmmo *pSecondary = GET_HUDELEMENT( CHudSecondaryPrimaryAmmo );
+
+	if ( pPrimary )
+		pPrimary->BootUp();
+	if ( pSecondary )
+		pSecondary->BootUp();
+}
 
 void CHudBaseAmmo::Paint()
 {

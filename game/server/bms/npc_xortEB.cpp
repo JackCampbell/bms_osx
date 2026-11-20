@@ -1108,18 +1108,18 @@ void CNPC_XortEB::Spawn( void )
 	AddSolidFlags( FSOLID_NOT_STANDABLE );
 	SetHullType( HULL_WIDE_HUMAN );
 	SetHullSizeNormal();
-	m_flFieldOfView = -0.4f;
+	m_flFieldOfView = -0.7f;
 	SetBloodColor( BLOOD_COLOR_GREEN );
 	m_iHealth = sk_xorteb_health.GetFloat();
 	SetViewOffset( Vector( 0, 0, 64 ) );
 	m_HackedGunPos = Vector( 0, 0, 48 );
 
-	CapabilitiesAdd( bits_CAP_MOVE_GROUND | bits_CAP_MOVE_JUMP | bits_CAP_DOORS_GROUP );
-	CapabilitiesAdd( bits_CAP_INNATE_RANGE_ATTACK1 | bits_CAP_INNATE_MELEE_ATTACK1 | bits_CAP_INNATE_MELEE_ATTACK2 | bits_CAP_TURN_HEAD );
 	CapabilitiesAdd( bits_CAP_SQUAD | bits_CAP_NO_HIT_SQUADMATES | bits_CAP_FRIENDLY_DMG_IMMUNE );
+	CapabilitiesAdd( bits_CAP_MOVE_GROUND | bits_CAP_INNATE_RANGE_ATTACK1 | bits_CAP_INNATE_MELEE_ATTACK1 | bits_CAP_INNATE_MELEE_ATTACK2 );
+	CapabilitiesAdd( bits_CAP_TURN_HEAD | bits_CAP_ANIMATEDFACE | bits_CAP_AIM_GUN );
 
 	m_flEyeIntegRate = 0.6f;
-	m_takedamage = DAMAGE_AIM;
+	m_takedamage = DAMAGE_YES;
 	CollisionProp()->SetSurroundingBoundsType( USE_HITBOXES );
 
 	NPCInit();
@@ -1150,8 +1150,13 @@ void CNPC_XortEB::Spawn( void )
 
 	m_nXortStateInitial = m_nXortState;
 
-	m_nHealBreakThreshold = RandomInt( sk_xorteb_health.GetFloat() * sk_xorteb_healing_break_threshold_min.GetFloat(), sk_xorteb_health.GetFloat() * sk_xorteb_healing_break_threshold_max.GetFloat() );
-	m_nHealSearchThreshold = RandomInt( sk_xorteb_health.GetFloat() * sk_xorteb_healing_search_threshold_min.GetFloat(), sk_xorteb_health.GetFloat() * sk_xorteb_healing_search_threshold_max.GetFloat() );
+	int nBreakMin = sk_xorteb_healing_break_threshold_min.GetFloat() * sk_xorteb_health.GetFloat();
+	int nBreakMax = sk_xorteb_healing_break_threshold_max.GetFloat() * sk_xorteb_health.GetFloat();
+	m_nHealBreakThreshold = RandomInt( nBreakMin, nBreakMax );
+
+	int nSearchMin = sk_xorteb_healing_search_threshold_min.GetFloat() * sk_xorteb_health.GetFloat();
+	int nSearchMax = sk_xorteb_healing_search_threshold_max.GetFloat() * sk_xorteb_health.GetFloat();
+	m_nHealSearchThreshold = RandomInt( nSearchMin, nSearchMax );
 	m_nFearPoints = ( m_nFearLevel + 3 ) * 100 - 300;
 
 	ResetDodges_Gesture();

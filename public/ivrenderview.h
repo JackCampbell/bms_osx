@@ -46,7 +46,12 @@ enum
 	DRAWWORLDLISTS_DRAW_SHADOWDEPTH				= 0x040,
 	DRAWWORLDLISTS_DRAW_REFRACTION				= 0x080,
 	DRAWWORLDLISTS_DRAW_REFLECTION				= 0x100,
-	DRAWWORLDLISTS_DRAW_SSAO					= 0x800,
+	DRAWWORLDLISTS_DRAW_SSAO					= 0x200,
+	DRAWWORLDLISTS_DRAW_GBUFFER_FAST			= 0x400,
+	DRAWWORLDLISTS_DRAW_GBUFFER_FAST2			= 0x800,
+	DRAWWORLDLISTS_DRAW_SKIP_DISPLACEMENTS		= 0x1000,
+	DRAWWORLDLISTS_DRAW_GBUFFER_FAST3			= 0x2000,
+	DRAWWORLDLISTS_DRAW_GBUFFER					= 0x4000,
 };
 
 enum
@@ -230,7 +235,7 @@ public:
 	// the first portal we're looking out of is a water portal, so our view effectively originates under the water.
 	virtual IWorldRenderList * CreateWorldList() = 0;
 
-	virtual void			BuildWorldLists( IWorldRenderList *pList, WorldListInfo_t* pInfo, int iForceFViewLeaf, const VisOverrideData_t* pVisData = NULL, bool bShadowDepth = false, float *pReflectionWaterHeight = NULL ) = 0;
+	virtual void			BuildWorldLists( IWorldRenderList *pList, WorldListInfo_t* pInfo, int iForceFViewLeaf, const VisOverrideData_t* pVisData = NULL, int nDepthMode = 0, float *pReflectionWaterHeight = NULL ) = 0;
 	virtual void			DrawWorldLists( IMatRenderContext *pRenderContext, IWorldRenderList *pList, unsigned long flags, float waterZAdjust ) = 0;
 
 	// Optimization for top view

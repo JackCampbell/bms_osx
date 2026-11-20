@@ -1,0 +1,13 @@
+diff --git a/game/shared/Multiplayer/multiplayer_animstate.h b/game/shared/Multiplayer/multiplayer_animstate.h
+index a3c7937ae..3074bbe86 100644
+--- a/game/shared/Multiplayer/multiplayer_animstate.h
++++ b/game/shared/Multiplayer/multiplayer_animstate.h
+@@ -170,7 +170,7 @@ public:
+ 	DECLARE_CLASS_NOBASE( CMultiPlayerAnimState );
+ 
+ 	// Creation/Destruction
+-	CMultiPlayerAnimState() {}
++	CMultiPlayerAnimState();
+ 	CMultiPlayerAnimState( CBasePlayer *pPlayer, MultiPlayerMovementData_t &movementData );
+ 	virtual ~CMultiPlayerAnimState();
+ 

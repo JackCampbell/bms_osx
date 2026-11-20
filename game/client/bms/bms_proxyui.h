@@ -201,6 +201,7 @@ KeyValues *ProxyUI_ParseMessage( const char *pszMessage );
 
 // ProxyUIEngineClient's file (link 275).
 IProxyUIEngineClient *GetProxyUIEngineClient();
+bool ProxyUI_IsOldGameUI();
 void ProxyUI_RequestTeamSelection();
 void ProxyUI_SendMessage( ProxyUIMessage &message );
 void ProxyUI_SendTeamState();

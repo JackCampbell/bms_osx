@@ -431,23 +431,7 @@ void SplashCallback( const CEffectData &data )
 DECLARE_CLIENT_EFFECT( "watersplash", SplashCallback );
 
 
-//-----------------------------------------------------------------------------
-// Purpose: 
-// Input  : &data - 
-//-----------------------------------------------------------------------------
-void GunshotSplashCallback( const CEffectData &data )
-{
-	if ( data.m_fFlags & FX_WATER_IN_SLIME )
-	{
-		FX_GunshotSlimeSplash( data.m_vOrigin, Vector(0,0,1), data.m_flScale );
-	}
-	else
-	{
-		FX_GunshotSplash( data.m_vOrigin, Vector(0,0,1), data.m_flScale );
-	}
-}
-
-DECLARE_CLIENT_EFFECT( "gunshotsplash", GunshotSplashCallback );
+#line 451
 
 //-----------------------------------------------------------------------------
 // Purpose: 

@@ -1563,8 +1563,11 @@ void CBlackMesaPlayer::StartAdmireGlovesAnimation(  )
 	MDLCACHE_CRITICAL_SECTION();
 
 	CBaseViewModel *pViewModel = GetViewModel( 0 );
-	if ( !pViewModel || GetActiveWeapon() )
+	if ( !pViewModel )
 		return;
+	if ( GetActiveWeapon() )
+		return;
+#line 1568
 
 	pViewModel->SetWeaponModel( "models/weapons/v_hands.mdl", NULL );
 	ShowViewModel( true );

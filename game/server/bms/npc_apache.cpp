@@ -349,7 +349,7 @@ void CNPC_Apache::StopLoopingSounds()
 
 void CNPC_Apache::MakeTracer( Vector const& a0, CGameTrace const& a1, int a2 )
 {
-	BaseClass::MakeTracer( a0, a1, a2 );
+	CBaseEntity::MakeTracer( a0, a1, a2 );
 }
 
 bool CNPC_Apache::FVisible( CBaseEntity *pEntity, int traceMask, CBaseEntity **ppBlocker )

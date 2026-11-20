@@ -41,3 +41,9 @@
 # exact there); the manifest appended them to TU 280. Found by the string diff ("TE_BrassEjectManager"): our TU 280
 # functions of the same sizes matched them only with masking, the literal check fails them.
 0x415f00 0x415f30 281
+# The boot-up sequence's phase-3 target (finds CHudWeaponSelection, runs BootingUp/BootUpSlot) follows CHudPlayerInformation's
+# functions but opens hl2/hud_weaponselection.cpp (TU 307, bms-ccl-npc-weapons): HudWeaponSelectionBootUp.
+0x450cb0 0x450d90 307
+# The phase-4 target (finds CHudWeaponPrimaryAmmo and CHudSecondaryPrimaryAmmo) follows hud_weaponselection.cpp's
+# functions but opens the ammo HUD's TU 308: HudAmmoBootUp.
+0x4558d0 0x456070 308

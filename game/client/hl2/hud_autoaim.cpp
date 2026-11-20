@@ -17,20 +17,31 @@
 #include "vgui_controls/Panel.h"
 #include "vgui/ISurface.h"
 #include "iviewrender.h"
+#include "c_bms_player.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-ConVar hud_draw_active_reticle("hud_draw_active_reticle", "0" );
+ConVar hud_draw_active_reticle("hud_draw_active_reticle", "1", FCVAR_ARCHIVE );
 ConVar hud_draw_fixed_reticle("hud_draw_fixed_reticle", "0", FCVAR_ARCHIVE );
-ConVar hud_autoaim_scale_icon( "hud_autoaim_scale_icon", "0" );
-ConVar hud_autoaim_method( "hud_autoaim_method", "1" );
+ConVar hud_autoaim_scale_icon( "hud_autoaim_scale_icon", "0", FCVAR_ARCHIVE );
+ConVar hud_autoaim_method( "hud_autoaim_method", "1", FCVAR_ARCHIVE );
 
 ConVar hud_reticle_scale("hud_reticle_scale", "1.0" );
 ConVar hud_reticle_minalpha( "hud_reticle_minalpha", "125" );
 ConVar hud_reticle_maxalpha( "hud_reticle_maxalpha", "255" );
 ConVar hud_alpha_speed("hud_reticle_alpha_speed", "700" );
-ConVar hud_magnetism("hud_magnetism", "0.3" );
+ConVar hud_magnetism("hud_magnetism", "0.3", FCVAR_ARCHIVE );
+
+ConVar sk_autoaim_enabled( "sk_autoaim_enabled", "0", FCVAR_ARCHIVE | FCVAR_REPLICATED );
+ConVar sk_autoaim_mode( "sk_autoaim_mode", "1", FCVAR_ARCHIVE | FCVAR_REPLICATED );
+ConVar sk_autoaim_scale1( "sk_autoaim_scale1", "5.0", FCVAR_ARCHIVE | FCVAR_REPLICATED );
+ConVar sk_autoaim_scale2( "sk_autoaim_scale2", "3.0", FCVAR_ARCHIVE | FCVAR_REPLICATED );
+ConVar sk_autoaim_scale3( "sk_autoaim_scale3", "0.0", FCVAR_ARCHIVE | FCVAR_REPLICATED );
+ConVar sk_autoaim_magnetism1( "sk_autoaim_magnetism1", "5.0", FCVAR_ARCHIVE | FCVAR_REPLICATED );
+ConVar sk_autoaim_magnetism2( "sk_autoaim_magnetism2", "3.0", FCVAR_ARCHIVE | FCVAR_REPLICATED );
+ConVar sk_autoaim_magnetism3( "sk_autoaim_magnetism3", "0.0", FCVAR_ARCHIVE | FCVAR_REPLICATED );
+#line 34
 
 enum 
 {
@@ -146,19 +157,23 @@ void CHUDAutoAim::VidInit( void )
 //-----------------------------------------------------------------------------
 bool CHUDAutoAim::ShouldDraw( void )
 {	
-#ifndef HL1_CLIENT_DLL
-	C_BaseHLPlayer *pLocalPlayer = (C_BaseHLPlayer *)C_BasePlayer::GetLocalPlayer();
-	if ( pLocalPlayer )
-	{
-		if( !pLocalPlayer->m_HL2Local.m_bDisplayReticle )
-		{
-			return false;
-		}
-	}
-#endif
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	if ( !pPlayer || !pPlayer->IsPlayer() )
+		return false;
+
+	if ( ToBlackMesaPlayer( pPlayer )->IsWeaponLowered() )
+		return false;
+
+	if ( gpGlobals->maxClients > 1 )
+		return false;
+
+	ConVarRef autoaim_enabled( "sk_autoaim_enabled" );
+	if ( !autoaim_enabled.IsValid() || !autoaim_enabled.GetBool() )
+		return false;
 
 	return ( (hud_draw_fixed_reticle.GetBool() || hud_draw_active_reticle.GetBool()) && CHudElement::ShouldDraw() && !engine->IsDrawingLoadingImage() );
 }
+#line 162
 
 #define AUTOAIM_ALPHA_UP_SPEED		1000
 #define AUTOAIM_ALPHA_DOWN_SPEED	300
