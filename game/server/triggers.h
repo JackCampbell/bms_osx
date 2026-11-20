@@ -71,8 +71,8 @@ public:
 	virtual bool PassesTriggerFilters(CBaseEntity *pOther);
 	virtual void StartTouch(CBaseEntity *pOther);
 	virtual void EndTouch(CBaseEntity *pOther);
-	virtual void OnStartTouchAll( CBaseEntity *pOther ) {}
-	virtual void OnEndTouchAll( CBaseEntity *pOther ) {}
+	virtual void OnStartTouchAll( CBaseEntity *pOther );
+	virtual void OnEndTouchAll( CBaseEntity *pOther );
 	virtual bool IsTouching( CBaseEntity *pOther ) const;
 
 	CBaseEntity *GetTouchedEntityOfType( const char *sClassName );
