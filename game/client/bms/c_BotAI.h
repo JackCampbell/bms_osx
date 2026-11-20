@@ -28,7 +28,12 @@ public:
 	virtual float GetInterpolationAmount( int flags );
 	virtual void UpdateClientSideAnimation();
 
-	bool HasActivityFlag( int nFlag ) const { return m_iActivity != ACT_INVALID && m_iActivity != ACT_RESET && ( GetActivityFlags( (Activity)m_iActivity ) & nFlag ); }
+	bool HasActivityFlag( int nFlag ) const
+	{
+		if ( m_iActivity == ACT_INVALID || m_iActivity == ACT_RESET )
+			return false;
+		return ( GetActivityFlags( (Activity)m_iActivity ) & nFlag ) != 0;
+	}
 
 	void UpdateMovementAnimation();
 	void UpdateSequenceAnimation( bool bVisible );

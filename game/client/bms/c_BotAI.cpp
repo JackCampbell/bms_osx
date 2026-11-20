@@ -86,7 +86,7 @@ void C_BotAI::UpdateMovementAnimation()
 		if ( iMoveYaw )
 		{
 			Vector vecDir = vecVelocity;
-			VectorNormalize( vecDir );
+			vecDir.NormalizeInPlace();
 
 			QAngle angDir;
 			VectorAngles( vecDir, angDir );
@@ -94,8 +94,8 @@ void C_BotAI::UpdateMovementAnimation()
 		}
 	}
 
-	float flGroundSpeed = GetGroundSpeed();
 	float flSpeed = vecVelocity.Length();
+	float flGroundSpeed = GetGroundSpeed();
 
 	if ( HasActivityFlag( 0x10 ) )
 	{
@@ -103,16 +103,14 @@ void C_BotAI::UpdateMovementAnimation()
 		return;
 	}
 
-	if ( !HasActivityFlag( 0x01 ) )
+	if ( HasActivityFlag( 0x01 ) || flGroundSpeed >= flSpeed || flGroundSpeed <= 0.0f || !( GetFlags() & FL_ONGROUND ) )
 	{
-		if ( flGroundSpeed < flSpeed && 0.0f < flGroundSpeed && ( GetFlags() & FL_ONGROUND ) )
-		{
-			m_flPlaybackRate = clamp( flSpeed / flGroundSpeed, -4.0f, 4.0f );
-			return;
-		}
+		m_flPlaybackRate = 1.0f;
 	}
-
-	m_flPlaybackRate = 1.0f;
+	else
+	{
+		m_flPlaybackRate = clamp( flSpeed / flGroundSpeed, -4.0f, 4.0f );
+	}
 }
 
 CStudioHdr *C_BotAI::OnNewModel()
