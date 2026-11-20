@@ -1479,7 +1479,7 @@ void *CMatSystemSurface::GetTextureShareableHandle( int id )
 	return TextureDictionary()->GetShareableHandle( id );
 }
 
-bool CMatSystemSurface::CompareExchangeTextureShareableLock( int id, uint32 nExpected, uint32 nDesired )
+uint32 CMatSystemSurface::CompareExchangeTextureShareableLock( int id, uint32 nExpected, uint32 nDesired )
 {
 	return TextureDictionary()->CompareExchangeShareableTextureLock( id, nExpected, nDesired );
 }
