@@ -381,7 +381,12 @@ void chLightsSettings_t::SetUpFromLight( CNewLightSpot *pLight )
 
 void chLightsSettings_t::Change( CNewLightPoint *pLight, chLightsSettings_t *pTarget, float flFraction )
 {
+#ifdef _MSC_VER
+	if ( flFraction > 1.0f )
+		flFraction = 1.0f;
+#else
 	flFraction = MIN( flFraction, 1.0f );
+#endif
 	if ( flFraction > 0.999f )
 	{
 		if ( pLight->m_bEnabled != pTarget->m_bEnabled )
@@ -402,7 +407,12 @@ void chLightsSettings_t::Change( CNewLightPoint *pLight, chLightsSettings_t *pTa
 
 void chLightsSettings_t::Change( CNewLightSpot *pLight, chLightsSettings_t *pTarget, float flFraction )
 {
+#ifdef _MSC_VER
+	if ( flFraction > 1.0f )
+		flFraction = 1.0f;
+#else
 	flFraction = MIN( flFraction, 1.0f );
+#endif
 	if ( flFraction > 0.999f )
 	{
 		if ( pLight->m_bEnabled != pTarget->m_bEnabled )
@@ -454,7 +464,12 @@ void GodRaysSettings_t::SetUpFromLight( CNewLightPoint *pLight )
 
 void GodRaysSettings_t::ChangeDir( CNewLightDir *pLight, GodRaysSettings_t *pTarget, float flFraction )
 {
+#ifdef _MSC_VER
+	if ( flFraction > 1.0f )
+		flFraction = 1.0f;
+#else
 	flFraction = MIN( flFraction, 1.0f );
+#endif
 	if ( flFraction > 0.999f )
 		pLight->m_bEnableGodRays = pTarget->m_bEnableGodRays;
 
@@ -478,7 +493,12 @@ void GodRaysSettings_t::ChangeDir( CNewLightDir *pLight, GodRaysSettings_t *pTar
 
 void GodRaysSettings_t::ChangePoint( CNewLightPoint *pLight, GodRaysSettings_t *pTarget, float flFraction )
 {
+#ifdef _MSC_VER
+	if ( flFraction > 1.0f )
+		flFraction = 1.0f;
+#else
 	flFraction = MIN( flFraction, 1.0f );
+#endif
 	if ( flFraction > 0.999f )
 	{
 		if ( pLight->m_bEnableGodRays != pTarget->m_bEnableGodRays )
@@ -904,15 +924,15 @@ void CNewLightPoint::ThinkLight()
 		float flElapsed = gpGlobals->curtime - m_flTransitionStart;
 		m_flTransitionFraction = powf( flElapsed / m_pTargetSettings->m_fTimeToChangeInSec, nr_light_settings_transition_exp.GetFloat() );
 		m_StartSettings.Change( this, &m_pTargetSettings->mySettings, m_flTransitionFraction );
-		if ( m_flTransitionFraction <= 1.0f )
-		{
-			SetNextThink( gpGlobals->curtime + 0.016f );
-			m_bThinking = true;
-		}
-		else
+		if ( m_flTransitionFraction > 1.0f )
 		{
 			m_pTargetSettings = NULL;
 			m_flTransitionStart = 0;
+		}
+		else
+		{
+			SetNextThink( gpGlobals->curtime + 0.016f );
+			m_bThinking = true;
 		}
 	}
 
@@ -920,18 +940,18 @@ void CNewLightPoint::ThinkLight()
 	{
 		m_flGodRaysTransitionFraction = ( gpGlobals->curtime - m_flGodRaysTransitionStart ) / m_pGodRaysTargetSettings->m_fTimeToChangeInSec;
 		m_GodRaysStartSettings.ChangePoint( this, &m_pGodRaysTargetSettings->mySettings, m_flGodRaysTransitionFraction );
-		if ( m_flGodRaysTransitionFraction <= 1.0f )
+		if ( m_flGodRaysTransitionFraction > 1.0f )
+		{
+			m_pGodRaysTargetSettings = NULL;
+			m_flGodRaysTransitionStart = 0;
+		}
+		else
 		{
 			if ( !m_bThinking )
 			{
 				SetNextThink( gpGlobals->curtime + 0.016f );
 				m_bThinking = true;
 			}
-		}
-		else
-		{
-			m_pGodRaysTargetSettings = NULL;
-			m_flGodRaysTransitionStart = 0;
 		}
 	}
 
@@ -1365,15 +1385,15 @@ void CNewLightSpot::ThinkLight()
 		float flElapsed = gpGlobals->curtime - m_flTransitionStart;
 		m_flTransitionFraction = powf( flElapsed / m_pTargetSettings->m_fTimeToChangeInSec, nr_light_settings_transition_exp.GetFloat() );
 		m_StartSettings.Change( this, &m_pTargetSettings->mySettings, m_flTransitionFraction );
-		if ( m_flTransitionFraction <= 1.0f )
-		{
-			SetNextThink( gpGlobals->curtime + 0.016f );
-			m_bThinking = true;
-		}
-		else
+		if ( m_flTransitionFraction > 1.0f )
 		{
 			m_pTargetSettings = NULL;
 			m_flTransitionStart = 0;
+		}
+		else
+		{
+			SetNextThink( gpGlobals->curtime + 0.016f );
+			m_bThinking = true;
 		}
 	}
 
