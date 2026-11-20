@@ -18,7 +18,10 @@
 #include "saverestore_utlvector.h"
 
 extern short g_sModelIndexWExplosion;
+#else
+#include "c_bms_player.h"
 #endif
+#line 22
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -764,51 +767,52 @@ void CBlackMesaBaseDetonator::AddNotifier( CBaseEntity *pNotifier )
 
 void C_BlackMesaBaseDetonator::CheckNearMiss( void )
 {
-	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
 	if ( !pPlayer || !pPlayer->IsAlive() )
 		return;
 
-	if ( !m_pAttachedTo && GetMoveType() != MOVETYPE_NONE )
+	if ( m_pAttachedTo || GetMoveType() == MOVETYPE_NONE )
 	{
-		Vector vecPlayer = pPlayer->GetAbsOrigin();
-		Vector vecStart = GetAbsOrigin();
-		Vector vecForward;
-		AngleVectors( GetAbsAngles(), &vecForward );
-		Vector vecEnd = GetAbsOrigin() + vecForward * 200.0f;
-
-		float flDistStart = vecStart.DistToSqr( vecPlayer );
-		float flDistEnd = vecEnd.DistToSqr( vecPlayer );
-		if ( flDistEnd > flDistStart )
-		{
-			m_bNearMissPlayed = true;
-			return;
-		}
-		Vector vecClosest;
-		float flDist;
-		CalcClosestPointOnLineSegment( vecPlayer, vecStart, vecEnd, vecClosest, &flDist );
-		flDist = vecPlayer.DistTo( vecClosest );
-		if ( flDist > 128.0f )
-			return;
-
 		m_bNearMissPlayed = true;
-		SetNextClientThink( CLIENT_THINK_NEVER );
-
-		trace_t tr;
-		UTIL_TraceLine( vecStart, vecStart + vecForward * 400.0f, CONTENTS_SOLID | CONTENTS_MONSTER | CONTENTS_HITBOX, this, COLLISION_GROUP_NONE, &tr );
-		if ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid )
-			return;
-
-		float flDuration = 0.0f;
-		EmitSound_t params;
-		params.m_pSoundName = "Projectiles.Nearmiss";
-		params.m_pflSoundDuration = &flDuration;
-
-		CSingleUserRecipientFilter filter( pPlayer );
-		EmitSound( filter, pPlayer->entindex(), params );
 		return;
 	}
 
+	Vector vecPlayer = pPlayer->GetAbsOrigin();
+	Vector vecStart = GetAbsOrigin();
+	Vector vecForward;
+	AngleVectors( GetAbsAngles(), &vecForward );
+	Vector vecEnd = GetAbsOrigin() + vecForward * 200.0f;
+
+	float flDistStart = vecStart.DistToSqr( vecPlayer );
+	float flDistEnd = vecEnd.DistToSqr( vecPlayer );
+	if ( flDistEnd > flDistStart )
+	{
+		m_bNearMissPlayed = true;
+		return;
+	}
+	Vector vecClosest;
+	float flDist;
+	CalcClosestPointOnLineSegment( vecPlayer, vecStart, vecEnd, vecClosest, &flDist );
+	flDist = vecPlayer.DistTo( vecClosest );
+	if ( flDist > 128.0f )
+		return;
+
 	m_bNearMissPlayed = true;
+	SetNextClientThink( CLIENT_THINK_NEVER );
+
+	trace_t tr;
+	UTIL_TraceLine( vecStart, vecStart + vecForward * 400.0f, CONTENTS_SOLID | CONTENTS_MONSTER | CONTENTS_HITBOX, this, COLLISION_GROUP_NONE, &tr );
+	if ( tr.DidHit() )
+		return;
+
+	float flDuration = 0.0f;
+	EmitSound_t params;
+	params.m_flSoundTime = 0;
+	params.m_pSoundName = "Projectiles.Nearmiss";
+	params.m_pflSoundDuration = &flDuration;
+
+	CSingleUserRecipientFilter filter( pPlayer );
+	EmitSound( filter, pPlayer->entindex(), params );
 }
 
 void C_BlackMesaBaseDetonator::ClientThink( void )
