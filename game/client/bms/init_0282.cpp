@@ -995,18 +995,10 @@ int CBlackMesaScoreboardDialog::PaintRows( bool bPaint, int wide )
 	ScoreboardColumns_t cols;
 	GetColumns( wide, cols );
 
-	int scroll, y;
-	if ( bPaint )
-	{
-		scroll = m_iScrollOffset;
-		y = BmsUI_YRes( 6 ) - scroll;
-	}
-	else
-	{
-		y = BmsUI_YRes( 6 );
+	int scroll = bPaint ? m_iScrollOffset : 0;
+	int y = BmsUI_YRes( 6 ) - scroll;
+	if ( !bPaint )
 		m_iLocalPlayerY = -1;
-		scroll = 0;
-	}
 
 	if ( m_iNumTeamSections > 0 )
 	{
@@ -1016,15 +1008,15 @@ int CBlackMesaScoreboardDialog::PaintRows( bool bPaint, int wide )
 			if ( t > 0 )
 				y += BmsUI_YRes( 18 );
 
-			y += PaintTeamHeader( bPaint, iTeam, y, wide, cols ) + BmsUI_YRes( 4 );
+			y += PaintTeamHeader( bPaint, iTeam, y, wide, cols );
+			y += BmsUI_YRes( 4 );
 
 			int iRow = 0;
 			for ( int i = 0; i < m_Players.Count(); i++ )
 			{
 				if ( m_Players[i].m_iTeam != iTeam )
 					continue;
-				y += PaintPlayerRow( bPaint, &m_Players[i], iRow, y, wide, cols );
-				iRow++;
+				y += PaintPlayerRow( bPaint, &m_Players[i], iRow++, y, wide, cols );
 			}
 		}
 	}
@@ -1034,7 +1026,8 @@ int CBlackMesaScoreboardDialog::PaintRows( bool bPaint, int wide )
 			y += PaintPlayerRow( bPaint, &m_Players[i], i, y, wide, cols );
 	}
 
-	y += PaintSpectators( bPaint, y, wide, cols ) + BmsUI_YRes( 6 );
+	y += PaintSpectators( bPaint, y, wide, cols );
+	y += BmsUI_YRes( 6 );
 
 	if ( bPaint )
 		PaintScrollBar();

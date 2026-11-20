@@ -67,6 +67,7 @@ private:
 	}
 
 	CPanelAnimationVar( Color, m_cCrosshairColor, "CrosshairColor", "Orange" );
+	bool			ShouldDrawForPlayer();
 	bool			m_bAimingAtEnemy;
 };
 
@@ -105,23 +106,19 @@ void CHudCrosshair::ApplySchemeSettings( IScheme *scheme )
 //-----------------------------------------------------------------------------
 bool CHudCrosshair::ShouldDraw( void )
 {
-	if ( !GetClientModeNormal()->ShouldDrawCrosshair() )
+	if ( !GetClientModeNormal()->ShouldDrawCrosshair() ||
+		engine->IsDrawingLoadingImage() ||
+		engine->IsPaused() ||
+		!hud_crosshair_enable.GetInt() )
 		return false;
 
-	if ( engine->IsDrawingLoadingImage() )
-		return false;
+	return ShouldDrawForPlayer();
+}
 
-	if ( engine->IsPaused() )
-		return false;
-
-	if ( !hud_crosshair_enable.GetInt() )
-		return false;
-
+inline bool CHudCrosshair::ShouldDrawForPlayer()
+{
 	C_BasePlayer* pPlayer = C_BasePlayer::GetLocalPlayer();
-	if ( !pPlayer )
-		return false;
-
-	if ( !pPlayer->IsAlive() )
+	if ( !pPlayer || !pPlayer->IsAlive() )
 		return false;
 
 	C_BaseCombatWeapon *pWeapon = pPlayer->GetActiveWeapon();

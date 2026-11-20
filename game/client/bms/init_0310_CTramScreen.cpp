@@ -131,6 +131,16 @@ public:
 	}
 
 private:
+	void OnLevelCommand( const char *command );
+	void UpdateButtons()
+	{
+		for ( int i = TRAM_LEVEL_NEUTRAL; i <= TRAM_LEVEL_COUNT; i++ )
+		{
+			if ( m_pLevelButtons[i - 1] )
+				m_pLevelButtons[i - 1]->m_bSelected = ( i == m_nLevel );
+		}
+	}
+
 	CInterpolatedValue	m_Fade;
 	int					m_nLevel;
 	int					m_nSpeed;
@@ -192,21 +202,21 @@ void CTramControlScreen::OnTick()
 {
 	BaseClass::OnTick();
 
-	C_TramScreen *pScreen = static_cast< C_TramScreen * >( GetEntity() );
-	if ( !pScreen )
+	if ( !GetEntity() )
 		return;
 
-	C_BMS_FuncTrackTrain *pTrain = pScreen->GetTrain();
+	C_BMS_FuncTrackTrain *pTrain = static_cast< C_TramScreen * >( GetEntity() )->GetTrain();
 	if ( pTrain )
 	{
 		int nDesired = (int)pTrain->m_flDesiredSpeed;
+		float flMaxSpeed = pTrain->m_maxSpeed;
 		int nLevel = TRAM_LEVEL_BACK;
 		if ( nDesired >= 0 )
 		{
 			nLevel = TRAM_LEVEL_NEUTRAL;
 			if ( nDesired != 0 )
 			{
-				float flFraction = (float)nDesired / (float)(int)pTrain->m_maxSpeed;
+				float flFraction = (float)nDesired / (float)(int)flMaxSpeed;
 				if ( flFraction < 0.33 )
 					nLevel = TRAM_LEVEL_SLOW;
 				else if ( flFraction < 0.66 )
@@ -219,11 +229,7 @@ void CTramControlScreen::OnTick()
 		if ( m_nLevel != nLevel )
 		{
 			m_nLevel = nLevel;
-			for ( int i = TRAM_LEVEL_NEUTRAL; i <= TRAM_LEVEL_COUNT; i++ )
-			{
-				if ( m_pLevelButtons[i - 1] )
-					m_pLevelButtons[i - 1]->m_bSelected = ( i == m_nLevel );
-			}
+			UpdateButtons();
 		}
 		m_nSpeed = (int)pTrain->m_flSpeed;
 	}
@@ -305,19 +311,28 @@ void CTramControlScreen::OnCommand( const char *command )
 	if ( !Q_strcmp( command, "build" ) )
 	{
 		ActivateBuildMode();
-		return;
 	}
-
-	if ( Q_strncmp( command, "Level ", 6 ) )
+	else if ( !Q_strncmp( command, "Level ", 6 ) )
+	{
+		OnLevelCommand( command );
+	}
+	else
 	{
 		BaseClass::OnCommand( command );
-		return;
 	}
+}
 
+inline void CTramControlScreen::OnLevelCommand( const char *command )
+{
 	int nLevel = atoi( command + 5 );
 	C_BMS_FuncTrackTrain *pTrain = static_cast< C_TramScreen * >( GetEntity() )->GetTrain();
-	if ( pTrain && ( pTrain->HasSpawnFlags( 2 ) || ( pTrain->HasSpawnFlags( 4 ) && ( nLevel < m_nLevel || nLevel == TRAM_LEVEL_BACK ) ) ) )
-		return;
+	if ( pTrain )
+	{
+		if ( pTrain->HasSpawnFlags( 2 ) )
+			return;
+		if ( pTrain->HasSpawnFlags( 4 ) && ( nLevel < m_nLevel || nLevel == TRAM_LEVEL_BACK ) )
+			return;
+	}
 
 	IGameEvent *event = gameeventmanager->CreateEvent( "tram_accelerate" );
 	if ( event )
