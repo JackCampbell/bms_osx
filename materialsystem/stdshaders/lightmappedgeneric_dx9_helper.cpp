@@ -742,7 +742,9 @@ void DrawLightmappedGeneric_DX9_Internal(CBaseVSShader *pShader, IMaterialVar** 
 
 			pContextData->m_SemiStaticCmdsOut.SetVertexShaderConstant( VERTEX_SHADER_MODULATION_COLOR, color );
 
-			color[3] = ( ( IS_PARAM_DEFINED( info.m_nAlpha2 ) && params[ info.m_nAlpha2 ]->GetFloatValue() > 0.0f ) ? params[ info.m_nAlpha2 ]->GetFloatValue() : 1.0f ) * color[3];
+			float flAlpha2 = ( IS_PARAM_DEFINED( info.m_nAlpha2 ) && params[ info.m_nAlpha2 ]->GetFloatValue() > 0.0f ) ? params[ info.m_nAlpha2 ]->GetFloatValue() : 1.0f;
+			flAlpha2 *= color[3];
+			color[3] = flAlpha2;
 			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 12, color );
 			
 			if ( hasDetailTexture )
@@ -1465,7 +1467,7 @@ void DrawLightmappedGeneric_DX9_New( CBaseVSShader *pShader, IMaterialVar** para
 				pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER12, info.m_nDetail, info.m_nDetailFrame );
 			}
 
-			if( hasNormalMapAlphaEnvmapMask || hasBump )
+			if( hasBump || hasNormalMapAlphaEnvmapMask )
 			{
 				if( !g_pConfig->m_bFastNoBump )
 				{
@@ -1581,9 +1583,11 @@ void DrawLightmappedGeneric_DX9_New( CBaseVSShader *pShader, IMaterialVar** para
 			Vector4D vOrigin, vBoxMin, vBoxMax;
 			if ( !params[info.m_nEnvmap]->GetLocalParallaxCubemapVolume( vOrigin.AsVector3D(), vBoxMin.AsVector3D(), vBoxMax.AsVector3D() ) )
 			{
-				if ( ( info.m_nEnvmapParallaxOrigin >= 0 ) && params[info.m_nEnvmapParallaxOrigin]->IsDefined() )
+				if ( info.m_nEnvmapParallaxOrigin >= 0 )
+				if ( params[info.m_nEnvmapParallaxOrigin]->IsDefined() )
 					params[info.m_nEnvmapParallaxOrigin]->GetVecValue( vOrigin.Base(), 3 );
-				if ( ( info.m_nEnvmapParallaxBoxMin >= 0 ) && params[info.m_nEnvmapParallaxBoxMin]->IsDefined() )
+				if ( info.m_nEnvmapParallaxBoxMin >= 0 )
+				if ( params[info.m_nEnvmapParallaxBoxMin]->IsDefined() )
 					params[info.m_nEnvmapParallaxBoxMin]->GetVecValue( vBoxMin.Base(), 3 );
 				if ( ( info.m_nEnvmapParallaxBoxMax >= 0 ) && params[info.m_nEnvmapParallaxBoxMax]->IsDefined() )
 					params[info.m_nEnvmapParallaxBoxMax]->GetVecValue( vBoxMax.Base(), 3 );
@@ -1639,7 +1643,7 @@ void DrawLightmappedGeneric_DX9(CBaseVSShader *pShader, IMaterialVar** params,
 	int nGBufferMode;
 	if ( pShader->IsSnapshotting() )
 	{
-		if ( bUsingGBuffer && bIsTranslucent )
+		if ( bIsTranslucent && bUsingGBuffer )
 			return;
 		nGBufferMode = 2;
 	}

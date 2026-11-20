@@ -824,7 +824,11 @@ void CMatLightmaps::BumpedLightmapBitsToPixelWriter_LDR( float* pFloatImage, flo
 			}
 			else
 			{
-				color[0][3] = color[1][3] = color[2][3] = color[3][3] = RoundFloatToByte( pFloatImage[srcTexelOffset+3] * 255.0f );
+				unsigned char alpha = RoundFloatToByte( pFloatImage[srcTexelOffset+3] * 255.0f );
+				color[0][3] = alpha;
+				color[1][3] = alpha;
+				color[2][3] = alpha;
+				color[3][3] = alpha;
 			}
 			m_LightmapPixelWriter.WritePixelNoAdvance( color[0][0], color[0][1], color[0][2], color[0][3] );
 
@@ -1784,10 +1788,17 @@ void CMatLightmaps::LightmapBitsToPixelWriter_HDRI( float* RESTRICT pFloatImage,
 				r = ColorSpace::LinearFloatToCorrectedShort( pSrc[0] );
 				g = ColorSpace::LinearFloatToCorrectedShort( pSrc[1] );
 				b = ColorSpace::LinearFloatToCorrectedShort( pSrc[2] );
+#ifdef _MSC_VER
+				if ( HardwareConfig()->GetCSMAccurateBlending() )
+					a = ColorSpace::LinearToUnsignedShort( pSrc[3] * ( 1.0f / 3.0f ), 16 );
+				else
+					a = ColorSpace::LinearToUnsignedShort( pSrc[3], 16 );
+#else
 				if ( !HardwareConfig()->GetCSMAccurateBlending() )
 					a = ColorSpace::LinearToUnsignedShort( pSrc[3], 16 );
 				else
 					a = ColorSpace::LinearToUnsignedShort( pSrc[3] * ( 1.0f / 3.0f ), 16 );
+#endif
 
 				float toFloat = ( 1.0f / ( float )( 1 << 16 ) );
 
@@ -1829,10 +1840,17 @@ void CMatLightmaps::LightmapBitsToPixelWriter_HDRI( float* RESTRICT pFloatImage,
 				r = ColorSpace::LinearFloatToCorrectedShort( pSrc[0] );
 				g = ColorSpace::LinearFloatToCorrectedShort( pSrc[1] );
 				b = ColorSpace::LinearFloatToCorrectedShort( pSrc[2] );
+#ifdef _MSC_VER
+				if ( HardwareConfig()->GetCSMAccurateBlending() )
+					a = ColorSpace::LinearToUnsignedShort( pSrc[3] * ( 1.0f / 3.0f ), 16 );
+				else
+					a = ColorSpace::LinearToUnsignedShort( pSrc[3], 16 );
+#else
 				if ( !HardwareConfig()->GetCSMAccurateBlending() )
 					a = ColorSpace::LinearToUnsignedShort( pSrc[3], 16 );
 				else
 					a = ColorSpace::LinearToUnsignedShort( pSrc[3] * ( 1.0f / 3.0f ), 16 );
+#endif
 
 #if ( defined( USE_32BIT_LIGHTMAPS_ON_360 ) )
 				if( IsX360() )

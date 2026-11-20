@@ -253,11 +253,16 @@ BEGIN_VS_SHADER_FLAGS( Engine_Post_dx9, "Engine post-processing effects (softwar
 				aaEnabled = 1;
 			}
 
+#ifdef _MSC_VER
+			float fxaaVertConst[4] = { -0.5f * dX, -0.5f * dY, 0.5f * dX, 0.5f * dY };
+			pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_1, fxaaVertConst );
+#else
 			fxaaConst[0] = -0.5f * dX;
 			fxaaConst[1] = -0.5f * dY;
 			fxaaConst[2] = 0.5f * dX;
 			fxaaConst[3] = 0.5f * dY;
 			pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_1, fxaaConst );
+#endif
 
 			if ( g_pHardwareConfig->GetDXSupportLevel() >= 95 )
 			{

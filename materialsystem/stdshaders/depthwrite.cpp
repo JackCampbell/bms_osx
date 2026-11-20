@@ -175,9 +175,17 @@ BEGIN_VS_SHADER_FLAGS( DepthWrite, "Help for Depth Write", SHADER_NOT_EDITABLE )
 			ShaderViewport_t viewport;
 			pShaderAPI->GetViewports( &viewport, 1 );
 
+#ifdef _MSC_VER
+			Vector4D vParms;
+			vParms.x = 0.694f;
+			vParms.y = viewport.m_flMinZ;
+			vParms.z = viewport.m_flMaxZ;
+			vParms.w = 0.0f;
+#else
 			float vParms[4] = { 0.694f, 0.0f, 0.0f, 0.0f };
 			vParms[1] = viewport.m_flMinZ;
 			vParms[2] = viewport.m_flMaxZ;
+#endif
 
 			if ( bAlphaClip )
 			{
@@ -192,7 +200,11 @@ BEGIN_VS_SHADER_FLAGS( DepthWrite, "Help for Depth Write", SHADER_NOT_EDITABLE )
 				vParms[0] = -9000.0f;
 			}
 
+#ifdef _MSC_VER
+			pShaderAPI->SetPixelShaderConstant( 0, vParms.Base(), 4 );
+#else
 			pShaderAPI->SetPixelShaderConstant( 0, vParms, ARRAYSIZE( vParms ) );
+#endif
 		}	// DYNAMIC_STATE
 
 		Draw( );

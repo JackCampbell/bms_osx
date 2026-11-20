@@ -7947,7 +7947,7 @@ IDirect3DSurface* CShaderAPIDx8::GetTextureSurface( ShaderAPITextureHandle_t tex
 	// We'll be modifying this sucka
 	AssertValidTextureHandle( textureHandle );
 
-	if ( !m_Textures.IsValidIndex( textureHandle ) )
+	if ( !TextureIsAllocated( textureHandle ) )
 	{
 		return NULL;
 	}

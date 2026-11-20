@@ -48,7 +48,7 @@ BEGIN_VS_SHADER_FLAGS( Downsample_nohdr, "Help for Downsample_nohdr", SHADER_NOT
 
 	SHADER_DRAW
 	{
-		int bSingleSample = ( SINGLE_SAMPLE != -1 ) && ( params[SINGLE_SAMPLE]->GetIntValue() > 0 );
+		int bSingleSample = GetIntParam( SINGLE_SAMPLE, params, 0 ) > 0;
 
 		SHADOW_STATE
 		{
@@ -142,8 +142,7 @@ BEGIN_VS_SHADER_FLAGS( Downsample_nohdr, "Help for Downsample_nohdr", SHADER_NOT
 			}
 			pShaderAPI->SetPixelShaderConstant( 0, flPixelShaderParams, 1 );
 
-			float flThreshold[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-			flThreshold[0] = r_bloom_nextgen_threshold.GetFloat();
+			float flThreshold[4] = { r_bloom_nextgen_threshold.GetFloat(), 0.0f, 0.0f, 0.0f };
 			if ( nextGenBloom.m_bUseCustomBloomNextGen_Threshold )
 			{
 				flThreshold[0] = nextGenBloom.m_fCustomBloomNextGen_Threshold;

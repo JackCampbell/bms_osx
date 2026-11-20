@@ -497,12 +497,12 @@ BEGIN_VS_SHADER( Teeth_DX9, "Help for Teeth_DX9" )
 				static ConVarRef r_nr_deferred_AA_fix_multiplier( "r_nr_deferred_AA_fix_multiplier" );
 				ShaderViewport_t viewport;
 				pShaderAPI->GetViewports( &viewport, 1 );
-				float vLightBufferParams[4];
+				Vector4D vLightBufferParams;
 				vLightBufferParams[0] = 1.0f / viewport.m_nWidth;
 				vLightBufferParams[1] = 1.0f / viewport.m_nHeight;
-				vLightBufferParams[2] = r_nr_deferred_AA_fix_multiplier.GetFloat() * ( 0.5f * vLightBufferParams[0] );
-				vLightBufferParams[3] = r_nr_deferred_AA_fix_multiplier.GetFloat() * ( 0.5f * vLightBufferParams[1] );
-				pShaderAPI->SetPixelShaderConstant( 22, vLightBufferParams, 1 );
+				vLightBufferParams[2] = r_nr_deferred_AA_fix_multiplier.GetFloat() * 0.5f * vLightBufferParams[0];
+				vLightBufferParams[3] = r_nr_deferred_AA_fix_multiplier.GetFloat() * 0.5f * vLightBufferParams[1];
+				pShaderAPI->SetPixelShaderConstant( 22, vLightBufferParams.Base(), 1 );
 				BindTexture( SHADER_SAMPLER6, pShaderAPI->GetGBufferTexLightDiffNeg() );
 			}
 
@@ -516,9 +516,9 @@ BEGIN_VS_SHADER( Teeth_DX9, "Help for Teeth_DX9" )
 			SET_DYNAMIC_VERTEX_SHADER( gbteeth_vs30 );
 
 			{
-				Vector4D vSpecExponent;
+				float vSpecExponent[4];
 				vSpecExponent[3] = params[PHONGEXPONENT]->GetFloatValue();
-				pShaderAPI->SetPixelShaderConstant( PSREG_EYEPOS_SPEC_EXPONENT, vSpecExponent.Base(), 1 );
+				pShaderAPI->SetPixelShaderConstant( PSREG_EYEPOS_SPEC_EXPONENT, vSpecExponent, 1 );
 			}
 
 			DECLARE_DYNAMIC_PIXEL_SHADER( gbteeth_ps30 );
