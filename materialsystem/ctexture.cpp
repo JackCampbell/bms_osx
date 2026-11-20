@@ -1306,6 +1306,46 @@ void CTexture::ApplyRenderTargetSizeMode( int &width, int &height, ImageFormat f
 		}
 		break;
 
+		case (RenderTargetSizeMode_t)10:
+		{
+			MaterialSystem()->GetRenderTargetFrameBufferDimensions( width, height );
+			width = width / 2;
+			height = height / 2;
+		}
+		break;
+
+		case (RenderTargetSizeMode_t)14:
+		{
+			MaterialSystem()->GetRenderTargetFrameBufferDimensions( width, height );
+			width = width / 4;
+			height = height / 4;
+		}
+		break;
+
+		case (RenderTargetSizeMode_t)11:
+		{
+			MaterialSystem()->GetRenderTargetFrameBufferDimensions( width, height );
+			width = width / 8;
+			height = height / 8;
+		}
+		break;
+
+		case (RenderTargetSizeMode_t)12:
+		{
+			MaterialSystem()->GetRenderTargetFrameBufferDimensions( width, height );
+			width = width / 16;
+			height = height / 16;
+		}
+		break;
+
+		case (RenderTargetSizeMode_t)13:
+		{
+			MaterialSystem()->GetRenderTargetFrameBufferDimensions( width, height );
+			width = width / 32;
+			height = height / 32;
+		}
+		break;
+
 		case RT_SIZE_OFFSCREEN:
 		{
 			int fbWidth, fbHeight;
@@ -1388,46 +1428,6 @@ void CTexture::ApplyRenderTargetSizeMode( int &width, int &height, ImageFormat f
 				height = SmallestPowerOfTwoGreaterOrEqual( nUnpaddedHeight ); 
 			}
 			break;
-
-		case (RenderTargetSizeMode_t)10:
-		{
-			MaterialSystem()->GetRenderTargetFrameBufferDimensions( width, height );
-			width = width / 2;
-			height = height / 2;
-		}
-		break;
-
-		case (RenderTargetSizeMode_t)14:
-		{
-			MaterialSystem()->GetRenderTargetFrameBufferDimensions( width, height );
-			width = width / 4;
-			height = height / 4;
-		}
-		break;
-
-		case (RenderTargetSizeMode_t)11:
-		{
-			MaterialSystem()->GetRenderTargetFrameBufferDimensions( width, height );
-			width = width / 8;
-			height = height / 8;
-		}
-		break;
-
-		case (RenderTargetSizeMode_t)13:
-		{
-			MaterialSystem()->GetRenderTargetFrameBufferDimensions( width, height );
-			width = width / 32;
-			height = height / 32;
-		}
-		break;
-
-		case (RenderTargetSizeMode_t)12:
-		{
-			MaterialSystem()->GetRenderTargetFrameBufferDimensions( width, height );
-			width = width / 16;
-			height = height / 16;
-		}
-		break;
 
 		default:
 		{

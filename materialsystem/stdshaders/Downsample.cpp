@@ -108,8 +108,8 @@ BEGIN_VS_SHADER_FLAGS( Downsample, "Help for Downsample", SHADER_NOT_EDITABLE )
 			if ( bNewVer )
 			{
 				GPU_GBufferState_t state = pShaderAPI->GetGBufferState();
-				dX = 1.0f / state.m_vecLightShadowRect[0].x;
-				dY = 1.0f / state.m_vecLightShadowRect[0].y;
+				dX = 1.0f / state.m_Light.m_vecLightShadowRect[0].x;
+				dY = 1.0f / state.m_Light.m_vecLightShadowRect[0].y;
 				float vOffsets[8] = { -dX, -dY, dX, -dY, -dX, dY, dX, dY };
 				pShaderAPI->SetPixelShaderConstant( 8, vOffsets, 2 );
 
