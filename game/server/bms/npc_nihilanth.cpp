@@ -5552,8 +5552,7 @@ bool CNPC_Nihilanth::TelekinesisSelectObjects( int nCount, float flMinimumWeight
 	int nObjects = 0;
 
 	CBaseEntity *pObject;
-	CEntitySphereQuery sphere( GetAbsOrigin(), flRadius );
-	for ( ; ( pObject = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+	for ( CEntitySphereQuery sphere( GetAbsOrigin(), flRadius ); ( pObject = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 	{
 		if ( pObject->GetMoveType() != MOVETYPE_VPHYSICS )
 			continue;
@@ -5563,21 +5562,18 @@ bool CNPC_Nihilanth::TelekinesisSelectObjects( int nCount, float flMinimumWeight
 			continue;
 
 		float flMass = pPhysics->GetMass();
-		if ( flMass <= flMaximumWeight )
+		if ( flMass >= flMinimumWeight && flMass <= flMaximumWeight )
 		{
-			if ( flMass >= flMinimumWeight )
+			if ( IsMassCenterOfPhysicsObjectVisibleAtOffset( this, pObject, Vector( 0.0f, 0.0f, 0.0f ) ) )
 			{
-				if ( !IsMassCenterOfPhysicsObjectVisibleAtOffset( this, pObject, Vector( 0.0f, 0.0f, 0.0f ) ) )
-					continue;
-
-				if ( bVisibleToEnemy && !IsMassCenterOfPhysicsObjectVisibleAtOffset( GetEnemy(), pObject, Vector( 0.0f, 0.0f, 256.0f ) ) )
-					continue;
-
-				if ( !IsPhysicsObjectAvailableToBeSelected( pObject, flRadius * 1.5f ) )
-					continue;
-
-				objects[nObjects] = pObject;
-				nObjects++;
+				if ( !bVisibleToEnemy || IsMassCenterOfPhysicsObjectVisibleAtOffset( GetEnemy(), pObject, Vector( 0.0f, 0.0f, 256.0f ) ) )
+				{
+					if ( IsPhysicsObjectAvailableToBeSelected( pObject, flRadius * 1.5f ) )
+					{
+						objects[nObjects] = pObject;
+						nObjects++;
+					}
+				}
 			}
 		}
 	}

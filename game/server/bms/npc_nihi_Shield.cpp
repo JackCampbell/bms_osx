@@ -383,81 +383,59 @@ int CPropNihilanthShield::OnTakeDamage( const CTakeDamageInfo &info )
 	Vector vecOrigin = GetAbsOrigin();
 	Vector vecLocal = vecPos - vecOrigin;
 
+	matrix3x4_t matEntity = EntityToWorldTransform();
+	VMatrix matInv;
+	if ( !MatrixInverseGeneral( VMatrix( matEntity ), matInv ) )
 	{
-		matrix3x4_t matEntity = EntityToWorldTransform();
-		VMatrix matInv;
-		VMatrix matWorld( matEntity );
-		if ( !MatrixInverseGeneral( matWorld, matInv ) )
-		{
-			Warning( "CPropNihilanthShield::OnTakeDamage - INVERSE MATRIX FAILED!!! \n" );
-		}
-		VectorTransform( vecPos.Base(), matInv.As3x4(), vecLocal.Base() );
+		Warning( "CPropNihilanthShield::OnTakeDamage - INVERSE MATRIX FAILED!!! \n" );
 	}
+	VectorTransform( vecPos.Base(), matInv.As3x4(), vecLocal.Base() );
 	Vector vecDir = vecLocal;
 	VectorNormalize( vecDir );
 
 	float flCosThreshold = cos( DEG2RAD( sk_nihi_shield_impact_solid_angle_threshold.GetFloat() ) );
-	float flFactor;
 
-	if ( m_nImpactCount > 0 )
+	int iBest = -1;
+	float flBest = FLT_MAX;
+	for ( int i = 0; i < m_nImpactCount; i++ )
 	{
-		int iBest = -1;
-		float flBest = FLT_MAX;
-		for ( int i = 0; i < m_nImpactCount; i++ )
+		float flDot = DotProduct( m_arrImpactPoints[i], vecDir );
+		if ( flDot > flCosThreshold && ( flDot < flBest || iBest == -1 ) )
 		{
-			float flDot = DotProduct( m_arrImpactPoints[i], vecDir );
-			if ( flDot > flCosThreshold && ( flDot < flBest || iBest == -1 ) )
-			{
-				flBest = flDot;
-				iBest = i;
-			}
+			flBest = flDot;
+			iBest = i;
 		}
+	}
 
-		flFactor = Max( Min( newInfo.GetDamage() * sk_nihi_shield_impact_factor_per_dmg.GetFloat(), 1.32f ), 0.0f );
+	float flFactor = Max( Min( newInfo.GetDamage() * sk_nihi_shield_impact_factor_per_dmg.GetFloat(), 1.32f ), 0.0f );
 
-		if ( iBest != -1 )
+	if ( iBest >= 0 )
+	{
+		float flDot = DotProduct( vecDir, m_arrImpactPoints[iBest] );
+		float flWeakSpot = RemapValClamped( flDot, 1.0f, flCosThreshold, 1.0f, 0.0f );
+		flWeakSpot *= m_arrImpactFactor[iBest];
+		newInfo.ScaleDamage( ( sk_nihi_shield_impact_weakspot_dmg_scale.GetFloat() - 0.1f ) * clamp( flWeakSpot, 0.0f, 1.0f ) + 1.1f );
+
+		float flNewFactor = m_arrImpactFactor[iBest];
+		if ( info.GetDamageType() & DMG_ENERGYBEAM )
 		{
-			float flDot = DotProduct( vecDir, m_arrImpactPoints[iBest] );
-			float flWeakSpot;
-			if ( flCosThreshold == 1.0f )
-			{
-				flWeakSpot = ( flDot >= 1.0f ) ? 0.0f : 1.0f;
-			}
-			else
-			{
-				flWeakSpot = 1.0f - clamp( ( flDot - 1.0f ) / ( flCosThreshold - 1.0f ), 0.0f, 1.0f );
-			}
-
-			flWeakSpot *= m_arrImpactFactor[iBest];
-			newInfo.ScaleDamage( ( sk_nihi_shield_impact_weakspot_dmg_scale.GetFloat() - 0.1f ) * clamp( flWeakSpot, 0.0f, 1.0f ) + 1.1f );
-
-			float flNewFactor = m_arrImpactFactor[iBest];
-			if ( info.GetDamageType() & DMG_ENERGYBEAM )
-			{
-				flFactor *= 0.8f;
-				flNewFactor = Max( Min( flNewFactor + flFactor, 1.32f ), 0.0f );
-			}
-			else
-			{
-				flNewFactor = Max( Min( flFactor + flNewFactor, 1.32f ), 0.0f );
-			}
-			m_arrImpactFactor.Set( iBest, flNewFactor );
-
-			int nResult = BaseClass::OnTakeDamage( newInfo );
-			UpdateMyHPFactor();
-			return nResult;
+			flFactor *= 0.8f;
+			flNewFactor = Max( Min( flNewFactor + flFactor, 1.32f ), 0.0f );
 		}
+		else
+		{
+			flNewFactor = Max( Min( flFactor + flNewFactor, 1.32f ), 0.0f );
+		}
+		m_arrImpactFactor.Set( iBest, flNewFactor );
 	}
 	else
 	{
-		flFactor = Max( Min( newInfo.GetDamage() * sk_nihi_shield_impact_factor_per_dmg.GetFloat(), 1.32f ), 0.0f );
-	}
-
-	if ( m_nImpactCount < NIHI_SHIELD_MAX_IMPACTS )
-	{
-		m_arrImpactPoints.Set( m_nImpactCount, vecDir );
-		m_arrImpactFactor.Set( m_nImpactCount, flFactor );
-		m_nImpactCount = m_nImpactCount + 1;
+		if ( m_nImpactCount < NIHI_SHIELD_MAX_IMPACTS )
+		{
+			m_arrImpactPoints.Set( m_nImpactCount, vecDir );
+			m_arrImpactFactor.Set( m_nImpactCount, flFactor );
+			m_nImpactCount = m_nImpactCount + 1;
+		}
 	}
 
 	int nResult = BaseClass::OnTakeDamage( newInfo );
