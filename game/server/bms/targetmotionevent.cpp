@@ -75,7 +75,7 @@ IMotionEvent::simresult_e CTargetMotionEvent::Simulate( IPhysicsMotionController
 	}
 
 	float flSpeed = VectorNormalize( linear );
-	flSpeed = MIN( flSpeed, m_flAirSpeed );
+	flSpeed = Min( flSpeed, m_flAirSpeed );
 	linear *= flInvDeltaTime;
 	linear *= flSpeed;
 

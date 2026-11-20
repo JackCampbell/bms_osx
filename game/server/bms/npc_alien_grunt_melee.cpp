@@ -380,64 +380,64 @@ float CNPC_AlienGrunt_Melee::GetIdealAccel() const
 void CNPC_AlienGrunt_Melee::HandleAnimEvent( animevent_t* pEvent )
 {
 	int nEvent = pEvent->Event();
-	if ( m_NPCState != NPC_STATE_DEAD )
+	if ( m_NPCState == NPC_STATE_DEAD )
 	{
-		if ( nEvent == AE_MGRUNT_CHARGE_EARLYOUT )
-			return;
-
-		if ( nEvent == AE_MGRUNT_CHARGE_HIT )
-		{
-			UTIL_ScreenShake( GetAbsOrigin(), 32.0f, 4.0f, 1.0f, 512, SHAKE_START );
-			EmitSound( "NPC_Gonarch.HitHard" );
-
-			Vector	startPos = GetAbsOrigin();
-			float	checkSize = ( CollisionProp()->BoundingRadius() + 8.0f );
-			Vector	endPos = startPos + ( BodyDirection3D() * checkSize );
-
-			CTraceFilterCharge traceFilter( this, COLLISION_GROUP_NONE, this );
-
-			Ray_t ray;
-			ray.Init( startPos, endPos, GetHullMins(), GetHullMaxs() );
-
-			trace_t tr;
-			enginetrace->TraceRay( ray, MASK_SHOT, &traceFilter, &tr );
-
-			if ( g_debug_mgrunt_charge.GetInt() == 1 )
-			{
-				Vector hullMaxs = GetHullMaxs();
-				hullMaxs.x += checkSize;
-
-				NDebugOverlay::BoxDirection( startPos, GetHullMins(), hullMaxs, BodyDirection2D(), 100, 255, 255, 20, 1.0f );
-			}
-
-			if ( m_hChargeTarget && m_hChargeTarget->IsAlive() == false )
-			{
-				m_hChargeTarget = NULL;
-				m_hChargeTargetPosition = NULL;
-			}
-
-			// Cause a shock wave from this point which will distrupt nearby physics objects
-			ImpactShock( tr.endpos, 200, 500 );
-			return;
-		}
-
-		if ( nEvent != AE_AGRUNT_RANGE_ATTACK1 )
-		{
-			if ( nEvent == AE_AGRUNT_MELEE_ATTACK_HIGH )
-			{
-				MeleeAttack( false );
-				return;
-			}
-
-			if ( nEvent == AE_AGRUNT_MELEE_ATTACK_LOW )
-			{
-				MeleeAttack( true );
-				return;
-			}
-		}
+		BaseClass::HandleAnimEvent( pEvent );
+		return;
 	}
 
-	BaseClass::HandleAnimEvent( pEvent );
+	if ( nEvent == AE_MGRUNT_CHARGE_EARLYOUT )
+	{
+	}
+	else if ( nEvent == AE_MGRUNT_CHARGE_HIT )
+	{
+		UTIL_ScreenShake( GetAbsOrigin(), 32.0f, 4.0f, 1.0f, 512, SHAKE_START );
+		EmitSound( "NPC_Gonarch.HitHard" );
+
+		Vector	startPos = GetAbsOrigin();
+		float	checkSize = ( CollisionProp()->BoundingRadius() + 8.0f );
+		Vector	endPos = startPos + ( BodyDirection3D() * checkSize );
+
+		CTraceFilterCharge traceFilter( this, COLLISION_GROUP_NONE, this );
+
+		Ray_t ray;
+		ray.Init( startPos, endPos, GetHullMins(), GetHullMaxs() );
+
+		trace_t tr;
+		enginetrace->TraceRay( ray, MASK_SHOT, &traceFilter, &tr );
+
+		if ( g_debug_mgrunt_charge.GetInt() == 1 )
+		{
+			Vector hullMaxs = GetHullMaxs();
+			hullMaxs.x += checkSize;
+
+			NDebugOverlay::BoxDirection( startPos, GetHullMins(), hullMaxs, BodyDirection2D(), 100, 255, 255, 20, 1.0f );
+		}
+
+		if ( m_hChargeTarget && m_hChargeTarget->IsAlive() == false )
+		{
+			m_hChargeTarget = NULL;
+			m_hChargeTargetPosition = NULL;
+		}
+
+		// Cause a shock wave from this point which will distrupt nearby physics objects
+		ImpactShock( tr.endpos, 200, 500 );
+	}
+	else if ( nEvent == AE_AGRUNT_RANGE_ATTACK1 )
+	{
+	}
+	else if ( nEvent == AE_AGRUNT_MELEE_ATTACK_HIGH )
+	{
+		MeleeAttack( false );
+	}
+	else if ( nEvent == AE_AGRUNT_MELEE_ATTACK_LOW )
+	{
+		MeleeAttack( true );
+	}
+	else
+	{
+		BaseClass::HandleAnimEvent( pEvent );
+	}
 }
 
 Vector CNPC_AlienGrunt_Melee::GetAttackSpread( CBaseCombatWeapon* a0, CBaseEntity* a1 )
@@ -467,13 +467,10 @@ int CNPC_AlienGrunt_Melee::SelectCombatSchedule()
 	if ( !GetEnemy() )
 		return SCHED_MGRUNT_PATROL;
 
-	if ( HasCondition( COND_MGRUNT_CAN_CHARGE ) )
+	if ( HasCondition( COND_MGRUNT_CAN_CHARGE ) && random->RandomInt( 0, 100 ) < sk_mgrunt_charge_chance.GetFloat() )
 	{
-		if ( random->RandomInt( 0, 100 ) < sk_mgrunt_charge_chance.GetFloat() )
-		{
-			Msg( "MGrunt->(%s): %s - HP - %d \n", "MGRUNT SelectCombatSchedule", "SCHED_MGRUNT_CHARGE", m_iHealth.Get() );
-			return SCHED_MGRUNT_CHARGE;
-		}
+		Msg( "MGrunt->(%s): %s - HP - %d \n", "MGRUNT SelectCombatSchedule", "SCHED_MGRUNT_CHARGE", m_iHealth.Get() );
+		return SCHED_MGRUNT_CHARGE;
 	}
 
 	if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) || HasCondition( COND_CAN_MELEE_ATTACK2 ) )
@@ -545,11 +542,14 @@ int CNPC_AlienGrunt_Melee::SelectSchedule()
 		m_flChargeCooldownTime = gpGlobals->curtime + sk_mgrunt_charge_cooldown.GetFloat();
 	}
 
-	if ( BehaviorSelectSchedule() )
-		return BaseClass::SelectSchedule();
-
-	if ( m_NPCState == NPC_STATE_COMBAT )
-		return SelectCombatSchedule();
+	if ( !BehaviorSelectSchedule() )
+	{
+		switch ( m_NPCState )
+		{
+		case NPC_STATE_COMBAT:
+			return SelectCombatSchedule();
+		}
+	}
 
 	return BaseClass::SelectSchedule();
 }
@@ -1207,9 +1207,9 @@ void CNPC_AlienGrunt_Melee::MeleeAttack( bool bLow )
 				SpawnBlood( vecAttachment, g_vecAttackDir, pHurt->BloodColor(), sk_mgrunt_melee_dmg.GetFloat() );
 			}
 
-			if ( pHurt->IsPlayer() )
+			CBasePlayer *pPlayer = ToBasePlayer( pHurt );
+			if ( pPlayer )
 			{
-				CBasePlayer *pPlayer = static_cast<CBasePlayer *>( pHurt );
 				pPlayer->ViewPunch( UTIL_QAngleFromConVar( bLow ? sk_alien_grunt_melee_viewpunch_lowattack : sk_alien_grunt_melee_viewpunch ) );
 				pPlayer->VelocityPunch( vecForward + vecRight );
 				UTIL_ScreenShake( pPlayer->GetAbsOrigin(), 100.0f, 1.5f, 1.0f, 2.0f, SHAKE_START );

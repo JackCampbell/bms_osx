@@ -264,10 +264,13 @@ int CNPC_AlienGrunt::SelectCombatSchedule()
 }
 int CNPC_AlienGrunt::SelectSchedule()
 {
-	if ( BehaviorSelectSchedule() || m_NPCState != NPC_STATE_COMBAT )
-		return BaseClass::SelectSchedule();
+	if ( !BehaviorSelectSchedule() )
+	{
+		if ( m_NPCState == NPC_STATE_COMBAT )
+			return SelectCombatSchedule();
+	}
 
-	return SelectCombatSchedule();
+	return BaseClass::SelectSchedule();
 }
 
 void CNPC_AlienGrunt::StartTask( Task_t const* a0 )

@@ -602,7 +602,8 @@ void CBaseHeadcrab::JumpAttack( bool bRandomJump, const Vector &vecPos, bool bTh
 //-----------------------------------------------------------------------------
 void CBaseHeadcrab::HandleAnimEvent( animevent_t *pEvent )
 {
-	if ( pEvent->event == AE_HEADCRAB_JUMPATTACK )
+	int nEvent = pEvent->Event();
+	if ( nEvent == AE_HEADCRAB_JUMPATTACK )
 	{
 		// Ignore if we're in mid air
 		if ( m_bMidJump )
@@ -634,7 +635,7 @@ void CBaseHeadcrab::HandleAnimEvent( animevent_t *pEvent )
 		return;
 	}
 	
-	if ( pEvent->event == AE_HEADCRAB_CEILING_DETACH )
+	if ( nEvent == AE_HEADCRAB_CEILING_DETACH )
 	{
 		SetMoveType( MOVETYPE_STEP );
 		RemoveFlag( FL_ONGROUND );
@@ -643,7 +644,7 @@ void CBaseHeadcrab::HandleAnimEvent( animevent_t *pEvent )
 		SetAbsVelocity( Vector ( 0, 0, -128 ) );
 		return;
 	}
-	if ( pEvent->event == AE_HEADCRAB_JUMP_TELEGRAPH )
+	if ( nEvent == AE_HEADCRAB_JUMP_TELEGRAPH )
 	{
 		TelegraphSound();
 
@@ -660,7 +661,7 @@ void CBaseHeadcrab::HandleAnimEvent( animevent_t *pEvent )
 		return;
 	}
 
-	if ( pEvent->event == AE_HEADCRAB_BURROW_IN )
+	if ( nEvent == AE_HEADCRAB_BURROW_IN )
 	{
 		EmitSound( "NPC_Headcrab.BurrowIn" );
 		CreateDust();
@@ -668,13 +669,13 @@ void CBaseHeadcrab::HandleAnimEvent( animevent_t *pEvent )
 		return;
 	}
 
-	if ( pEvent->event == AE_HEADCRAB_BURROW_IN_FINISH )
+	if ( nEvent == AE_HEADCRAB_BURROW_IN_FINISH )
 	{
 		SetBurrowed( true );
 		return;
 	}
 
-	if ( pEvent->event == AE_HEADCRAB_BURROW_OUT )
+	if ( nEvent == AE_HEADCRAB_BURROW_OUT )
 	{
 		Assert( m_bBurrowed );
 		if ( m_bBurrowed )
@@ -2577,6 +2578,7 @@ void CBabyCrab::JumpAttack( bool bRandomJump, const Vector &vecPos, bool bThrown
 		}
 
 		height += additionalHeight;
+		height = MIN( height, 20.0f );
 
 		// NOTE: This equation here is from vf^2 = vi^2 + 2*a*d
 		float speed = sqrt( 2 * gravity * height );
@@ -2608,7 +2610,7 @@ void CBabyCrab::JumpAttack( bool bRandomJump, const Vector &vecPos, bool bThrown
 		//
 		Vector forward, up;
 		AngleVectors( GetLocalAngles(), &forward, NULL, &up );
-		vecJumpVel = Vector( forward.x, forward.y, up.z ) * 350;
+		vecJumpVel = Vector( forward.x, forward.y, up.z * 0.25f ) * 350;
 	}
 
 	AttackSound();
@@ -2796,6 +2798,58 @@ void CBabyCrab::StartTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{
+	case TASK_HEADCRAB_HOP_OFF_NPC:
+		{
+			CBaseEntity *ground = GetGroundEntity();
+			if( ground )
+			{
+				// If jumping off of a physics object that the player is holding, create a 
+				// solver to prevent the headcrab from colliding with that object for a 
+				// short time.
+				if( ground && ground->VPhysicsGetObject() )
+				{
+					if( ground->VPhysicsGetObject()->GetGameFlags() & FVPHYSICS_PLAYER_HELD )
+					{
+						NPCPhysics_CreateSolver( this, ground, true, 0.5 );
+					}
+				}
+
+
+				Vector vecJumpDir; 
+
+				// Jump in some random direction. This way if the person I'm standing on is
+				// against a wall, I'll eventually get away.
+				
+				vecJumpDir.z = 0;
+				vecJumpDir.x = 0;
+				vecJumpDir.y = 0;
+				
+				while( vecJumpDir.x == 0 && vecJumpDir.y == 0 )
+				{
+					vecJumpDir.x = random->RandomInt( -1, 1 ); 
+					vecJumpDir.y = random->RandomInt( -1, 1 );
+				}
+
+				vecJumpDir.NormalizeInPlace();
+
+				SetGroundEntity( NULL );
+				
+				if( HasHeadroom() )
+				{
+					// Bump up
+					MoveOrigin( Vector( 0, 0, 1 ) );
+				}
+				
+				SetAbsVelocity( vecJumpDir * 100 + Vector( 0, 0, 100 ) );
+			}
+			else
+			{
+				// *shrug* I guess they're gone now. Or dead.
+				TaskComplete();
+			}
+		}
+		break;
+
 	case TASK_HEADCRAB_HOP_ASIDE:
 		{
 			Vector vecDir, vecForward, vecRight;
@@ -2882,58 +2936,6 @@ void CBabyCrab::StartTask( const Task_t *pTask )
 			else
 			{
 				TaskFail( "No enemy" );
-			}
-		}
-		break;
-
-	case TASK_HEADCRAB_HOP_OFF_NPC:
-		{
-			CBaseEntity *ground = GetGroundEntity();
-			if( ground )
-			{
-				// If jumping off of a physics object that the player is holding, create a 
-				// solver to prevent the headcrab from colliding with that object for a 
-				// short time.
-				if( ground && ground->VPhysicsGetObject() )
-				{
-					if( ground->VPhysicsGetObject()->GetGameFlags() & FVPHYSICS_PLAYER_HELD )
-					{
-						NPCPhysics_CreateSolver( this, ground, true, 0.5 );
-					}
-				}
-
-
-				Vector vecJumpDir; 
-
-				// Jump in some random direction. This way if the person I'm standing on is
-				// against a wall, I'll eventually get away.
-				
-				vecJumpDir.z = 0;
-				vecJumpDir.x = 0;
-				vecJumpDir.y = 0;
-				
-				while( vecJumpDir.x == 0 && vecJumpDir.y == 0 )
-				{
-					vecJumpDir.x = random->RandomInt( -1, 1 ); 
-					vecJumpDir.y = random->RandomInt( -1, 1 );
-				}
-
-				vecJumpDir.NormalizeInPlace();
-
-				SetGroundEntity( NULL );
-				
-				if( HasHeadroom() )
-				{
-					// Bump up
-					MoveOrigin( Vector( 0, 0, 1 ) );
-				}
-				
-				SetAbsVelocity( vecJumpDir * 100 + Vector( 0, 0, 100 ) );
-			}
-			else
-			{
-				// *shrug* I guess they're gone now. Or dead.
-				TaskComplete();
 			}
 		}
 		break;
@@ -4000,7 +4002,8 @@ void CBlackHeadcrab::JumpFlinch( const Vector *pvecDir )
 //-----------------------------------------------------------------------------
 void CBlackHeadcrab::HandleAnimEvent( animevent_t *pEvent )
 {
-	if ( pEvent->event == AE_POISONHEADCRAB_FOOTSTEP )
+	int nEvent = pEvent->Event();
+	if ( nEvent == AE_POISONHEADCRAB_FOOTSTEP )
 	{
 		bool walk = ( GetActivity() == ACT_WALK );   // ? 1.0 : 0.6; !!cgreen! old code had bug
 
@@ -4016,7 +4019,7 @@ void CBlackHeadcrab::HandleAnimEvent( animevent_t *pEvent )
 		return;
 	}
 
-	if ( pEvent->event == AE_HEADCRAB_JUMP_TELEGRAPH )
+	if ( nEvent == AE_HEADCRAB_JUMP_TELEGRAPH )
 	{
 		EmitSound( "NPC_BlackHeadcrab.Telegraph" );
 
@@ -4033,7 +4036,7 @@ void CBlackHeadcrab::HandleAnimEvent( animevent_t *pEvent )
 		return;
 	}
 
-	if ( pEvent->event == AE_POISONHEADCRAB_THREAT_SOUND )
+	if ( nEvent == AE_POISONHEADCRAB_THREAT_SOUND )
 	{
 		EmitSound( "NPC_BlackHeadcrab.Threat" );
 		EmitSound( "NPC_BlackHeadcrab.Alert" );
@@ -4041,7 +4044,7 @@ void CBlackHeadcrab::HandleAnimEvent( animevent_t *pEvent )
 		return;
 	}
 
-	if ( pEvent->event == AE_POISONHEADCRAB_FLINCH_HOP )
+	if ( nEvent == AE_POISONHEADCRAB_FLINCH_HOP )
 	{
 		//
 		// Hop in a random direction, then run and hide. If we're already running

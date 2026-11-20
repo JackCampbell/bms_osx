@@ -212,7 +212,13 @@ int CNPC_Ichthyosaur::SelectFailSchedule( int failedSchedule, int failedTask, in
 
 int CNPC_Ichthyosaur::TranslateSchedule( int scheduleType )
 {
-	return ( gpGlobals->curtime < GetNextAttack() && scheduleType == SCHED_ICH_MELEE_ATTACK1 ) ? SCHED_ICH_CIRCLE_ENEMY : BaseClass::TranslateSchedule( scheduleType );
+	if ( GetNextAttack() > gpGlobals->curtime )
+	{
+		if ( scheduleType == SCHED_ICH_MELEE_ATTACK1 )
+			return SCHED_ICH_CIRCLE_ENEMY;
+	}
+
+	return BaseClass::TranslateSchedule( scheduleType );
 }
 
 void CNPC_Ichthyosaur::DeathSound( const CTakeDamageInfo &info )
@@ -328,9 +334,7 @@ void CNPC_Ichthyosaur::SetPoses( const float &flInterval )
 	Vector vecForward, vecUp, vecRight;
 	GetVectors( &vecForward, &vecRight, &vecUp );
 
-	bool bValid = vecVelocity.IsValid();
-	if ( vecVelocity != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) )
-	if ( bValid )
+	if ( vecVelocity.IsValid() )
 	{
 		flSide += ( DotProduct( vecVelocity, vecRight ) / GetLinearAccel().y - m_vecUnknown18.y / GetMaxAngularAccel().y ) * -20.0f;
 		flUp += ( DotProduct( vecVelocity, vecUp ) / GetLinearAccel().z - m_vecUnknown18.x / GetMaxAngularAccel().x ) * -20.0f;
@@ -342,11 +346,11 @@ void CNPC_Ichthyosaur::SetPoses( const float &flInterval )
 	if ( GetIdealActivity() == ACT_RUN )
 	{
 		float flMin = Max( GetMaxSpeedRatio(), 0.05f );
-		m_flPlaybackRate = clamp( DotProduct( vecVelocity, vecForward ), flMin, 1.0f );
+		SetPlaybackRate( clamp( DotProduct( vecVelocity, vecForward ), flMin, 1.0f ) );
 	}
 	else
 	{
-		m_flPlaybackRate = 1.0f;
+		SetPlaybackRate( 1.0f );
 	}
 }
 

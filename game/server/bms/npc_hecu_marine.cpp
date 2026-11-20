@@ -511,18 +511,16 @@ void CNPC_HazardousEnvironmentCombatUnit::LocalNavigatorCheckForObstacles( float
 
 	m_flNextObstacleCheckTime = flCurTime + RandomFloat( 0.125f, 0.5f );
 
-	CAI_Squad *pSquad = GetSquad();
-	if ( pSquad )
+	if ( GetSquad() )
 	{
 		AISquadIter_t iter;
-		for ( CAI_BaseNPC *pMember = pSquad->GetFirstMember( &iter ); pMember; pMember = pSquad->GetNextMember( &iter ) )
+		for ( CAI_BaseNPC *pMember = GetSquad()->GetFirstMember( &iter ); pMember; pMember = GetSquad()->GetNextMember( &iter ) )
 		{
 			if ( !pMember->IsAlive() || pMember == this )
 				continue;
 
 			float flRadius = pMember->CollisionProp()->BoundingRadius() * 1.125f;
-			Vector vecPos = pMember->GetAbsOrigin() + pMember->GetAbsVelocity() * flInterval;
-			GetLocalNavigator()->AddObstacle( vecPos, flRadius, AIMST_AVOID_NPC );
+			GetLocalNavigator()->AddObstacle( pMember->GetAbsOrigin() + pMember->GetAbsVelocity() * flInterval, flRadius, AIMST_AVOID_NPC );
 		}
 	}
 

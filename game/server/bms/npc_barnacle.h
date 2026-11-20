@@ -109,6 +109,7 @@ private:
 
 	// Spit out the prey; add physics force!
 	void SpitPrey();
+	inline void SpitPreyInline();
 
 
 	// What type of enemy do we have?
@@ -143,6 +144,7 @@ private:
 	void InputDropTongue( inputdata_t &inputdata );
 	void InputSetDropTongueSpeed( inputdata_t &inputdata );
 	void DropTongue( void );
+	void InitTonguePosition( void );
 
 
 

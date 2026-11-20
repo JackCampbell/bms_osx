@@ -260,10 +260,13 @@ int CNPC_AlienGruntElite::SelectCombatSchedule()
 
 int CNPC_AlienGruntElite::SelectSchedule()
 {
-	if ( BehaviorSelectSchedule() || m_NPCState != NPC_STATE_COMBAT )
-		return BaseClass::SelectSchedule();
+	if ( !BehaviorSelectSchedule() )
+	{
+		if ( m_NPCState == NPC_STATE_COMBAT )
+			return SelectCombatSchedule();
+	}
 
-	return SelectCombatSchedule();
+	return BaseClass::SelectSchedule();
 }
 
 void CNPC_AlienGruntElite::StartTask( Task_t const* a0 )
@@ -393,14 +396,10 @@ void CNPC_AlienGruntElite::HeavyAttack( Vector vecSrc )
 		AngularImpulse angImpulse = RandomAngularImpulse( -720, 720 );
 		Vector vecOffset( RandomFloat( -27, 27 ), RandomFloat( -27, 27 ), RandomFloat( -27, 27 ) );
 
-		Vector vecTarget = GetEnemy()->GetAbsOrigin();
-		vecTarget.z += 70.0f;
-
-		CBlackMesaBaseDetonator *pHornet = CBlackMesaBaseDetonator::Create( DETENATOR_HORNET, vecTarget + vecOffset, 400.0f, this, NULL );
+		CBlackMesaBaseDetonator *pHornet = CBlackMesaBaseDetonator::Create( DETENATOR_HORNET, vecOffset + Vector( 0, 0, 70 ) + GetEnemy()->GetAbsOrigin(), 400.0f, this, NULL );
 		pHornet->SetAbsOrigin( vecSrc );
 
-		variant_t emptyVariant;
-		pHornet->AcceptInput( "DisableSeeking", this, this, emptyVariant, 0 );
+		pHornet->AcceptInput( "DisableSeeking", this, this, variant_t(), 0 );
 	}
 }
 
@@ -474,9 +473,9 @@ void CNPC_AlienGruntElite::MeleeAttack( bool bLow )
 				SpawnBlood( vecAttachment, g_vecAttackDir, pHurt->BloodColor(), sk_alien_grunt_melee_dmg.GetFloat() );
 			}
 
-			if ( pHurt->IsPlayer() )
+			CBasePlayer *pPlayer = ToBasePlayer( pHurt );
+			if ( pPlayer )
 			{
-				CBasePlayer *pPlayer = static_cast<CBasePlayer *>( pHurt );
 				pPlayer->ViewPunch( UTIL_QAngleFromConVar( bLow ? sk_alien_grunt_melee_viewpunch_lowattack : sk_alien_grunt_melee_viewpunch ) );
 				pPlayer->VelocityPunch( vecForward + vecRight + Vector( 0, 0, 650 ) );
 				UTIL_ScreenShake( pPlayer->GetAbsOrigin(), 100.0f, 1.5f, 1.0f, 2.0f, SHAKE_START );

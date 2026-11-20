@@ -175,7 +175,9 @@ void CAI_BaseHelicopter::InputMoveSpecifiedSpeed( inputdata_t &inputdata )
 	}
 	else
 	{
-		vecVelocity = m_vecIdealDirection * inputdata.value.Float();
+		float flSpeed = inputdata.value.Float();
+		vecVelocity = m_vecIdealDirection;
+		vecVelocity *= flSpeed;
 	}
 
 	SetAbsVelocity( vecVelocity );
@@ -252,10 +254,10 @@ bool CAI_BaseHelicopter::ShouldGib( const CTakeDamageInfo &info )
 	if ( GetMotionTarget() )
 		return false;
 
-	if ( IsEFlagSet( EFL_IS_BEING_LIFTED_BY_BARNACLE ) || ( GetFlags() & FL_TRANSRAGDOLL ) || m_nRenderFX == kRenderFxRagdoll )
+	if ( IsEFlagSet( EFL_IS_BEING_LIFTED_BY_BARNACLE ) || ( GetFlags() & FL_TRANSRAGDOLL ) || m_nRenderFX == kRenderFxRagdoll || IsEFlagSet( EFL_KILLME ) )
 		return false;
 
-	return !IsMarkedForDeletion();
+	return true;
 }
 
 void CAI_BaseHelicopter::SetTransmit( CCheckTransmitInfo *pInfo, bool bAlways )
@@ -357,14 +359,16 @@ void CAI_BaseHelicopter::ComputeIdealPosition( Vector &vecPosition )
 		return;
 	}
 
-	vecPosition = GetDesiredPosition() - GetAbsOrigin();
-	float flDistToDesiredPosition = vecPosition.Length();
+	VectorSubtract( GetDesiredPosition(), GetAbsOrigin(), vecPosition );
+	float flDistToDesiredPosition = sqrtf( vecPosition.LengthSqr() );
 
 	if ( flDistToDesiredPosition > GetSpeed() )
 	{
 		float flSpeed = GetSpeed();
-		float flCurrentSpeed = GetAbsVelocity().Length();
-		float flMaxSpeed = Min( flCurrentSpeed + GetMaxAngularAccel().Length(), flSpeed );
+		const Vector &vVel = GetAbsVelocity();
+		float flCurrentSpeed = sqrtf( vVel.x * vVel.x + vVel.z * vVel.z + vVel.y * vVel.y );
+		const Vector &vAcc = GetMaxAngularAccel();
+		float flMaxSpeed = Min( flCurrentSpeed + sqrtf( vAcc.x * vAcc.x + vAcc.z * vAcc.z + vAcc.y * vAcc.y ), flSpeed );
 		vecPosition *= flMaxSpeed / flDistToDesiredPosition;
 	}
 	else if ( IsOnPathTrack() )
@@ -482,7 +486,8 @@ void CAI_BaseHelicopter::InputMoveTopSpeed( inputdata_t &inputdata )
 	}
 	else
 	{
-		vecVelocity = flSpeed * m_vecIdealDirection;
+		vecVelocity = m_vecIdealDirection;
+		vecVelocity *= flSpeed;
 	}
 
 	SetAbsVelocity( vecVelocity );
@@ -661,7 +666,8 @@ void Chopper_CreateChunk( CBaseEntity *pChopper, const Vector &vecChunkPos, cons
 
 void CAI_BaseHelicopter::CreateExplosion( bool bChunks, Vector vecPosition )
 {
-	if ( vecPosition.IsZero() && GetModelPtr() )
+	if ( vecPosition.IsZero() )
+	if ( GetModelPtr() )
 	{
 		matrix3x4_t matBone;
 		GetBoneTransform( random->RandomInt( 0, GetModelPtr()->numbones() ), matBone );
@@ -741,10 +747,10 @@ BEGIN_DATADESC( CAI_BaseHelicopter )	// base CAI_TrackPather
 	DEFINE_FIELD( m_hCurTarget, FIELD_EHANDLE ),	// +0xf00
 END_DATADESC()
 
+LINK_ENTITY_TO_CLASS( info_target_helicoptercrash, CTargetHelicopterCrash );	// sizeof 896
+
 BEGIN_DATADESC( CTargetHelicopterCrash )	// base CBaseEntity
 	DEFINE_INPUTFUNC( FIELD_VOID, "FireCrashOutput", InputFireCrashOutput ),
 	DEFINE_OUTPUT( m_OnCrashed, "OnCrashed" ),	// +0x368
 END_DATADESC()
-
-LINK_ENTITY_TO_CLASS( info_target_helicoptercrash, CTargetHelicopterCrash );	// sizeof 896
 

@@ -91,7 +91,13 @@ public:
 	virtual bool OnInsufficientStopDist( AILocalMoveGoal_t* a0, float a1, AIMoveResult_t* a2 );
 	void InputAssault( inputdata_t &inputdata );
 
-	bool CanSpit( const Vector &vecTarget, Vector *pvecToss )
+	Vector GetMouthPos()
+	{
+		Vector vecMouth;
+		return GetAttachment( "mouth", vecMouth ) ? vecMouth : EyePosition();
+	}
+
+	bool CanSpit( const Vector &vecTarget, Vector *pvecToss = NULL )
 	{
 		static Vector mins( -1, -1, -1 );
 		static Vector maxs( 1, 1, 1 );
@@ -99,14 +105,18 @@ public:
 		float flGravity = UTIL_ScaleForGravity( sk_detenator_spit_gravity.GetFloat() );
 		float flSpeed = sk_bullsquid_spit_speed.GetFloat();
 
-		Vector vecMouth;
-		Vector vecSpitPos = GetAttachment( "mouth", vecMouth ) ? vecMouth : EyePosition();
+		Vector vecSpitPos = GetMouthPos();
 
-		*pvecToss = VecCheckThrow( this, vecSpitPos, vecTarget, flSpeed, flGravity, &mins, &maxs );
-		if ( pvecToss->IsZero() )
-			return false;
-
-		return true;
+		if ( pvecToss )
+		{
+			*pvecToss = VecCheckThrow( this, vecSpitPos, vecTarget, flSpeed, flGravity, &mins, &maxs );
+			return !pvecToss->IsZero();
+		}
+		else
+		{
+			Vector vecToss = VecCheckThrow( this, vecSpitPos, vecTarget, flSpeed, flGravity, &mins, &maxs );
+			return !vecToss.IsZero();
+		}
 	}
 
 	DEFINE_CUSTOM_AI;
@@ -214,9 +224,7 @@ void CNPC_Bullsquid::HandleAnimEvent( animevent_t* pEvent )
 
 					float flSpitAmount = sk_bullsquid_spit_amount.GetFloat();
 
-					Vector vecMouth;
-					Vector vecSrc = GetAttachment( "mouth", vecMouth ) ? vecMouth : EyePosition();
-					vecSrc.z += 5.0f;
+					Vector vecSrc = GetMouthPos() + Vector( 0, 0, 5 );
 
 					QAngle angAngles = RandomAngle( 0, 360 );
 					AngularImpulse angImpulse = RandomAngularImpulse( -720, 720 );
@@ -553,17 +561,16 @@ bool CNPC_Bullsquid::InnateWeaponLOSCondition( Vector const& ownerPos, Vector co
 		}
 	}
 
-	Vector vecToss;
-	if ( !CanSpit( targetPos, &vecToss ) )
+	if ( CanSpit( targetPos ) )
 	{
-		if ( bSetConditions )
-		{
-			SetCondition( COND_WEAPON_SIGHT_OCCLUDED );
-		}
-		return false;
+		return BaseClass::InnateWeaponLOSCondition( ownerPos, targetPos, bSetConditions );
+	}
+	else if ( bSetConditions )
+	{
+		SetCondition( COND_WEAPON_SIGHT_OCCLUDED );
 	}
 
-	return BaseClass::InnateWeaponLOSCondition( ownerPos, targetPos, bSetConditions );
+	return false;
 }
 
 bool CNPC_Bullsquid::CreateBehaviors()

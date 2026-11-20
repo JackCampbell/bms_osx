@@ -109,22 +109,25 @@ void CNPC_Houndeye::Spawn()
 	{
 		m_eHoundeyeType = HOUNDEYE_SUICIDE;
 	}
-	else if ( FClassnameIs( this, "npc_houndeye_knockback" ) )
+	if ( FClassnameIs( this, "npc_houndeye_knockback" ) )
 	{
 		m_eHoundeyeType = HOUNDEYE_KNOCKBACK;
 	}
 
-	if ( m_eHoundeyeType == HOUNDEYE_SUICIDE )
+	switch ( m_eHoundeyeType )
 	{
-		SetModel( "models/xenians/houndeye_suicide.mdl" );
-	}
-	else if ( m_eHoundeyeType == HOUNDEYE_KNOCKBACK )
-	{
-		SetModel( "models/xenians/houndeye_knockback.mdl" );
-	}
-	else
-	{
+	case 0:
 		SetModel( "models/xenians/houndeye.mdl" );
+		break;
+	case HOUNDEYE_SUICIDE:
+		SetModel( "models/xenians/houndeye_suicide.mdl" );
+		break;
+	case HOUNDEYE_KNOCKBACK:
+		SetModel( "models/xenians/houndeye_knockback.mdl" );
+		break;
+	default:
+		SetModel( "models/xenians/houndeye.mdl" );
+		break;
 	}
 
 	SetMoveType( MOVETYPE_STEP );
@@ -213,48 +216,52 @@ void CNPC_Houndeye::StartTouch( CBaseEntity* a0 )
 	}
 }
 
+static inline void HoundeyeSuicide( CNPC_Houndeye *pSelf )
+{
+	CTakeDamageInfo info( GetWorldEntity(), GetWorldEntity(), Vector( 0, 0, 1024 ), pSelf->GetAbsOrigin(), 8192.0f, DMG_ALWAYSGIB | DMG_SONIC | DMG_SHOCK | DMG_BLAST );
+	pSelf->TakeDamage( info );
+}
+
 void CNPC_Houndeye::HandleAnimEvent( animevent_t* a0 )
 {
-	if ( a0->Event() == AE_HOUND_PRE_RANGE_ATTACK1 )
+	int nEvent = a0->Event();
+	if ( nEvent == AE_HOUND_PRE_RANGE_ATTACK1 )
 	{
-		if ( m_eHoundeyeType == HOUNDEYE_SUICIDE )
+		switch ( m_eHoundeyeType )
 		{
-			CTakeDamageInfo info( GetWorldEntity(), GetWorldEntity(), Vector( 0, 0, 1024 ), GetAbsOrigin(), 8192.0f, DMG_ALWAYSGIB | DMG_SONIC | DMG_SHOCK | DMG_BLAST );
-			TakeDamage( info );
-		}
-		else if ( m_eHoundeyeType == HOUNDEYE_KNOCKBACK )
-		{
+		case HOUNDEYE_SUICIDE:
+			HoundeyeSuicide( this );
+			break;
+		case HOUNDEYE_KNOCKBACK:
 			m_flNextIdleSound = gpGlobals->curtime + 0.4f;
 			EmitSound( "npc_houndeye_knockback.Charge" );
-		}
-		else if ( m_eHoundeyeType == 0 )
-		{
+			break;
+		case 0:
 			m_flNextIdleSound = gpGlobals->curtime + 0.4f;
 			EmitSound( "npc_houndeye.Charge" );
+			break;
 		}
-		return;
 	}
-
-	if ( a0->Event() == AE_HOUND_RANGE_ATTACK1 )
+	else if ( nEvent == AE_HOUND_RANGE_ATTACK1 )
 	{
-		if ( m_eHoundeyeType == HOUNDEYE_SUICIDE )
+		switch ( m_eHoundeyeType )
 		{
-			CTakeDamageInfo info( GetWorldEntity(), GetWorldEntity(), Vector( 0, 0, 1024 ), GetAbsOrigin(), 8192.0f, DMG_ALWAYSGIB | DMG_SONIC | DMG_SHOCK | DMG_BLAST );
-			TakeDamage( info );
-		}
-		else if ( m_eHoundeyeType == HOUNDEYE_KNOCKBACK )
-		{
+		case HOUNDEYE_SUICIDE:
+			HoundeyeSuicide( this );
+			break;
+		case HOUNDEYE_KNOCKBACK:
 			Knockback();
-		}
-		else if ( m_eHoundeyeType == 0 )
-		{
+			break;
+		case 0:
 			DoSonicBlast( 1.0f );
+			break;
 		}
 		m_fLastBlastAttack = gpGlobals->curtime;
-		return;
 	}
-
-	BaseClass::HandleAnimEvent( a0 );
+	else
+	{
+		BaseClass::HandleAnimEvent( a0 );
+	}
 }
 
 int CNPC_Houndeye::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )

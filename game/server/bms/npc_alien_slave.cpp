@@ -90,7 +90,7 @@ void CNPC_AlienSlave::Spawn()
 	NPCInit();
 
 	m_bIsPossessed = !m_bIsInitiallyPassive;
-	memset( m_bIsInFearOfClass, 0, sizeof( m_bIsInFearOfClass ) );
+	V_memset( m_bIsInFearOfClass, 0, sizeof( m_bIsInFearOfClass ) );
 
 	if ( !m_bIsPossessed )
 	{
@@ -493,7 +493,7 @@ int CNPC_AlienSlave::SelectFailSchedule( int failedSchedule, int failedTask, AI_
 {
 	if ( GetEnemy() )
 	{
-		if ( failedSchedule == SCHED_TAKE_COVER_FROM_ENEMY || failedSchedule == SCHED_BACK_AWAY_FROM_ENEMY )
+		if ( failedSchedule == SCHED_BACK_AWAY_FROM_ENEMY || failedSchedule == SCHED_TAKE_COVER_FROM_ENEMY )
 		{
 			if ( GetSenses()->CanSeeEntity( GetEnemy() ) )
 				return SCHED_VORTIGAUNT_RANGE_ATTACK;

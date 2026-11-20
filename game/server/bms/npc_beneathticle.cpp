@@ -38,6 +38,7 @@ class CNPC_Beneathticle : public CAI_BaseNPC
 {
 public:
 	CNPC_Beneathticle();
+	~CNPC_Beneathticle();
 	DECLARE_CLASS( CNPC_Beneathticle, CAI_BaseNPC );
 	DECLARE_SERVERCLASS();
 	DECLARE_DATADESC();
@@ -221,6 +222,10 @@ Class_T CNPC_Beneathticle::Classify()
 	return CLASS_BARNACLE;
 }
 
+CNPC_Beneathticle::~CNPC_Beneathticle()
+{
+}
+
 Vector CNPC_Beneathticle::BodyTarget( Vector const& posSrc, bool bNoisy )
 {
 	Vector vecDir = GetAbsOrigin() - posSrc;
@@ -278,51 +283,6 @@ void CNPC_Beneathticle::LostPrey()
 	m_hPrey.Set( NULL );
 }
 
-void CNPC_Beneathticle::BitePrey()
-{
-	CBaseCombatCharacter *pVictim = GetEnemyCombatCharacterPointer();
-	if ( !pVictim )
-		return;
-
-	EmitSound( "NPC_Barnacle.FinalBite" );
-
-	m_flVictimHeight = GetEnemy()->WorldAlignSize().z;
-
-	int iDamageType = DMG_SLASH | DMG_REMOVENORAGDOLL;
-	int nDamage;
-	if ( !pVictim->IsPlayer() )
-	{
-		iDamageType |= DMG_ALWAYSGIB;
-		nDamage = pVictim->m_iHealth;
-	}
-	else
-	{
-		nDamage = sk_beneathicle_bite_dmg_to_player.GetFloat();
-	}
-
-	pVictim->m_bForceServerRagdoll = false;
-	pVictim->TakeDamage( CTakeDamageInfo( this, this, nDamage, iDamageType | DMG_CRUSH ) );
-
-	if ( pVictim->IsPlayer() && pVictim->m_iHealth <= 0 )
-	{
-		LostPrey();
-		return;
-	}
-
-	m_flNextBloodTime = 0.0f;
-	m_nBloodColor = pVictim->BloodColor();
-	CollisionProp()->NormalizedToWorldSpace( Vector( 0.5f, 0.5f, 0.0f ), &m_vecBloodPos );
-
-	if ( m_nBloodColor == BLOOD_COLOR_RED )
-	{
-		DispatchParticleEffect( "barnacle_bite_red", PATTACH_POINT_FOLLOW, this, "innards" );
-	}
-	else if ( m_nBloodColor == BLOOD_COLOR_YELLOW || m_nBloodColor == BLOOD_COLOR_GREEN )
-	{
-		DispatchParticleEffect( "barnacle_bite_yellow", PATTACH_POINT_FOLLOW, this, "innards" );
-	}
-}
-
 void CNPC_Beneathticle::Event_Killed( const CTakeDamageInfo &info )
 {
 	SendOnKilledGameEvent( info );
@@ -357,6 +317,52 @@ void CNPC_Beneathticle::Event_Killed( const CTakeDamageInfo &info )
 	SetThink ( &CNPC_Beneathticle::WaitTillDead );
 
 	m_bIsGlowing = false;
+}
+
+void CNPC_Beneathticle::BitePrey()
+{
+	CBaseCombatCharacter *pVictim = GetEnemyCombatCharacterPointer();
+	if ( !pVictim )
+		return;
+
+	EmitSound( "NPC_Barnacle.FinalBite" );
+
+	m_flVictimHeight = GetEnemy()->WorldAlignSize().z;
+
+	int iDamageType = DMG_SLASH | DMG_REMOVENORAGDOLL;
+	int nDamage;
+	if ( !pVictim->IsPlayer() )
+	{
+		iDamageType |= DMG_ALWAYSGIB;
+		nDamage = pVictim->m_iHealth;
+	}
+	else
+	{
+		nDamage = sk_beneathicle_bite_dmg_to_player.GetFloat();
+	}
+
+	pVictim->m_bForceServerRagdoll = false;
+	pVictim->TakeDamage( CTakeDamageInfo( this, this, nDamage, iDamageType | DMG_CRUSH ) );
+
+	if ( !pVictim->IsPlayer() || pVictim->m_iHealth > 0 )
+	{
+		m_flNextBloodTime = 0.0f;
+		m_nBloodColor = pVictim->BloodColor();
+		CollisionProp()->NormalizedToWorldSpace( Vector( 0.5f, 0.5f, 0.0f ), &m_vecBloodPos );
+
+		if ( m_nBloodColor == BLOOD_COLOR_RED )
+		{
+			DispatchParticleEffect( "barnacle_bite_red", PATTACH_POINT_FOLLOW, this, "innards" );
+		}
+		else if ( m_nBloodColor == BLOOD_COLOR_YELLOW || m_nBloodColor == BLOOD_COLOR_GREEN )
+		{
+			DispatchParticleEffect( "barnacle_bite_yellow", PATTACH_POINT_FOLLOW, this, "innards" );
+		}
+	}
+	else
+	{
+		LostPrey();
+	}
 }
 
 bool CNPC_Beneathticle::CanPickup( CBaseCombatCharacter *pBCC )
@@ -442,19 +448,20 @@ CBaseEntity *CNPC_Beneathticle::TongueTouchEnt( float &flLength )
 
 void CNPC_Beneathticle::UpdateTongue()
 {
-	if ( !m_bInterpTongueLen )
+	if ( m_bInterpTongueLen )
+	{
+		float flLength = Lerp( ( gpGlobals->curtime - m_flInterpStartTime ) / m_flInterpDuration, m_flInterpStartLength, (float)m_flTongueLength );
+		SetPoseParameter( m_poseTongueHeight, flLength );
+		m_vWaterSurface.GetForModify().z = GetAbsOrigin().z + flLength;
+
+		if ( gpGlobals->curtime >= m_flInterpStartTime + m_flInterpDuration )
+		{
+			m_bInterpTongueLen = false;
+		}
+	}
+	else
 	{
 		SetPoseParameter( m_poseTongueHeight, m_flTongueLength );
-		return;
-	}
-
-	float flLength = Lerp( ( gpGlobals->curtime - m_flInterpStartTime ) / m_flInterpDuration, m_flInterpStartLength, (float)m_flTongueLength );
-	SetPoseParameter( m_poseTongueHeight, flLength );
-	m_vWaterSurface.GetForModify().z = GetAbsOrigin().z + flLength;
-
-	if ( gpGlobals->curtime >= m_flInterpStartTime + m_flInterpDuration )
-	{
-		m_bInterpTongueLen = false;
 	}
 }
 
@@ -574,7 +581,9 @@ void CNPC_Beneathticle::PullPrey()
 {
 	float dt = gpGlobals->curtime - GetLastThink();
 	m_flLocalTimer += dt;
-	m_flTongueLength -= fabsf( sinf( m_flLocalTimer * 5.0f ) ) * dt * m_flBeneathiclePullSpeed;
+	float flPull = fabsf( sinf( m_flLocalTimer * 5.0f ) );
+	flPull *= m_flBeneathiclePullSpeed * dt;
+	m_flTongueLength -= flPull;
 
 	CBaseEntity *pEnemy = GetEnemy();
 	float flTongueTip = GetAbsOrigin().z + m_flTongueLength;
@@ -583,7 +592,7 @@ void CNPC_Beneathticle::PullPrey()
 	UTIL_SetOrigin( pEnemy, vecStrike );
 	GetAttachment( m_nStrikeAttachment, vecStrike );
 
-	if ( fabs( vecStrike.z - 8.0f - flTongueTip ) < sk_beneathicle_strike_distance.GetFloat() )
+	if ( fabs( vecStrike.z - flTongueTip - 8.0f ) < sk_beneathicle_strike_distance.GetFloat() )
 	{
 		m_bPullingPrey = false;
 		SetActivity( (Activity)ACT_BENEATHICLE_BITE_PLAYER );
@@ -602,19 +611,17 @@ void CNPC_Beneathticle::BeneathicleThink()
 
 	if ( GetEnemy() )
 	{
-		if ( GetEnemy()->IsAlive() )
-		{
-			if ( m_bPullingPrey )
-			{
-				PullPrey();
-			}
-		}
-		else
+		if ( !GetEnemy()->IsAlive() )
 		{
 			m_bPullingPrey = false;
 			SetEnemy( NULL );
 			m_hPrey.Set( NULL );
 			return;
+		}
+
+		if ( m_bPullingPrey )
+		{
+			PullPrey();
 		}
 	}
 	else
