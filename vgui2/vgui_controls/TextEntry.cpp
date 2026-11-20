@@ -3746,7 +3746,7 @@ void TextEntry::ApplySettings( KeyValues *inResourceData )
 	SetAllowNonAsciiCharacters(inResourceData->GetInt("unicode", 0));
 	SelectAllOnFirstFocus(inResourceData->GetInt("selectallonfirstfocus", 0));
 	SetWrap( inResourceData->GetBool( "wrapContents", false ) );
-	SetMultiline( _wrap || inResourceData->GetBool( "multiline", false ) );
+	SetMultiline( _wrap ? true : inResourceData->GetBool( "multiline", false ) );
 }
 #line 3749
 

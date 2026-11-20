@@ -1144,9 +1144,9 @@ static FORCEINLINE double GetProportionalScale( int nProportionalMode, int rootT
 
 static FORCEINLINE int ProportionalRound( double flValue )
 {
-	flValue += 0.5;
-	flValue += 6755399441055744.0;
-	return *(int *)&flValue;
+	volatile union { double d; int i[2]; } u;
+	u.d = flValue + 0.5 + 6755399441055744.0;
+	return u.i[0];
 }
 #else
 static inline double GetProportionalScale( int nProportionalMode, int rootTall )
