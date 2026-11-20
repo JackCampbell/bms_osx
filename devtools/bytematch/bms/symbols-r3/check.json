@@ -1,0 +1,130 @@
+[
+ {
+  "map": "/Volumes/Storage/sco/bms-survey/symbols/out/26713286/BlackMesaUI.lnx.retail.map.r3",
+  "module": "/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin/BlackMesaUI.so",
+  "map_entries": 396,
+  "funcs_listed": null,
+  "selfdiff": "scope=all functions=363 exact=363 masked=0 differs=0 missing=0 matched=363 (100.0%) bytes 135613/135613 (100.0%)",
+  "ok": true
+ },
+ {
+  "map": "/Volumes/Storage/sco/bms-survey/symbols/out/26713286/GameUI.lnx.retail.map.r3",
+  "module": "/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin/GameUI.so",
+  "map_entries": 10061,
+  "funcs_listed": null,
+  "selfdiff": "scope=all functions=9065 exact=9065 masked=0 differs=0 missing=0 matched=9065 (100.0%) bytes 2801667/2801667 (100.0%)",
+  "ok": true
+ },
+ {
+  "map": "/Volumes/Storage/sco/bms-survey/symbols/out/26713286/GameUI2.lnx.retail.map.r3",
+  "module": "/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin/GameUI2.so",
+  "map_entries": 4548,
+  "funcs_listed": null,
+  "selfdiff": "scope=all functions=4161 exact=4161 masked=0 differs=0 missing=0 matched=4161 (100.0%) bytes 1109421/1109421 (100.0%)",
+  "ok": true
+ },
+ {
+  "map": "/Volumes/Storage/sco/bms-survey/symbols/out/26713286/ServerBrowser.lnx.retail.map.r3",
+  "module": "/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin/ServerBrowser.so",
+  "map_entries": 5248,
+  "funcs_listed": null,
+  "selfdiff": "scope=all functions=4782 exact=4782 masked=0 differs=0 missing=0 matched=4782 (100.0%) bytes 1297166/1297166 (100.0%)",
+  "ok": true
+ },
+ {
+  "map": "/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.retail.map.r3",
+  "module": "/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/client.so",
+  "map_entries": 27009,
+  "funcs_listed": null,
+  "selfdiff": "scope=all functions=24803 exact=24803 masked=0 differs=0 missing=0 matched=24803 (100.0%) bytes 6761730/6761730 (100.0%)",
+  "ok": true
+ },
+ {
+  "map": "/Volumes/Storage/sco/bms-survey/symbols/out/26713286/engine.lnx.retail.map.r3",
+  "module": "/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin/engine.so",
+  "map_entries": 22478,
+  "funcs_listed": null,
+  "selfdiff": "scope=all functions=20939 exact=20939 masked=0 differs=0 missing=0 matched=20939 (100.0%) bytes 6265243/6265243 (100.0%)",
+  "ok": true
+ },
+ {
+  "map": "/Volumes/Storage/sco/bms-survey/symbols/out/26713286/filesystem_stdio.lnx.retail.map.r3",
+  "module": "/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin/filesystem_stdio.so",
+  "map_entries": 4912,
+  "funcs_listed": null,
+  "selfdiff": "scope=all functions=4309 exact=4309 masked=0 differs=0 missing=0 matched=4309 (100.0%) bytes 998462/998462 (100.0%)",
+  "ok": true
+ },
+ {
+  "map": "/Volumes/Storage/sco/bms-survey/symbols/out/26713286/inputsystem.lnx.retail.map.r3",
+  "module": "/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin/inputsystem.so",
+  "map_entries": 673,
+  "funcs_listed": null,
+  "selfdiff": "scope=all functions=638 exact=638 masked=0 differs=0 missing=0 matched=638 (100.0%) bytes 153456/153456 (100.0%)",
+  "ok": true
+ },
+ {
+  "map": "/Volumes/Storage/sco/bms-survey/symbols/out/26713286/launcher.lnx.retail.map.r3",
+  "module": "/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin/launcher.so",
+  "map_entries": 1060,
+  "funcs_listed": null,
+  "selfdiff": "scope=all functions=975 exact=975 masked=0 differs=0 missing=0 matched=975 (100.0%) bytes 282445/282445 (100.0%)",
+  "ok": true
+ },
+ {
+  "map": "/Volumes/Storage/sco/bms-survey/symbols/out/26713286/libtogl.lnx.retail.map.r3",
+  "module": "/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin/libtogl.so",
+  "map_entries": 1599,
+  "funcs_listed": null,
+  "selfdiff": "scope=all functions=1497 exact=1497 masked=0 differs=0 missing=0 matched=1497 (100.0%) bytes 552625/552625 (100.0%)",
+  "ok": true
+ },
+ {
+  "map": "/Volumes/Storage/sco/bms-survey/symbols/out/26713286/replay.lnx.retail.map.r3",
+  "module": "/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin/replay.so",
+  "map_entries": 4817,
+  "funcs_listed": null,
+  "selfdiff": "scope=all functions=4555 exact=4555 masked=0 differs=0 missing=0 matched=4555 (100.0%) bytes 1326238/1326238 (100.0%)",
+  "ok": true
+ },
+ {
+  "map": "/Volumes/Storage/sco/bms-survey/symbols/out/26713286/shaderapidx9.lnx.retail.map.r3",
+  "module": "/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin/shaderapidx9.so",
+  "map_entries": 3061,
+  "funcs_listed": null,
+  "selfdiff": "scope=all functions=2933 exact=2933 masked=0 differs=0 missing=0 matched=2933 (100.0%) bytes 726268/726268 (100.0%)",
+  "ok": true
+ },
+ {
+  "map": "/Volumes/Storage/sco/bms-survey/symbols/out/26713286/stdshader_dbg.lnx.retail.map.r3",
+  "module": "/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin/stdshader_dbg.so",
+  "map_entries": 1041,
+  "funcs_listed": null,
+  "selfdiff": "scope=all functions=1001 exact=1001 masked=0 differs=0 missing=0 matched=1001 (100.0%) bytes 260260/260260 (100.0%)",
+  "ok": true
+ },
+ {
+  "map": "/Volumes/Storage/sco/bms-survey/symbols/out/26713286/stdshader_dx9.lnx.retail.map.r3",
+  "module": "/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin/stdshader_dx9.so",
+  "map_entries": 3427,
+  "funcs_listed": null,
+  "selfdiff": "scope=all functions=3234 exact=3234 masked=0 differs=0 missing=0 matched=3234 (100.0%) bytes 1275749/1275749 (100.0%)",
+  "ok": true
+ },
+ {
+  "map": "/Volumes/Storage/sco/bms-survey/symbols/out/26713286/vgui2.lnx.retail.map.r3",
+  "module": "/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin/vgui2.so",
+  "map_entries": 1450,
+  "funcs_listed": null,
+  "selfdiff": "scope=all functions=1347 exact=1347 masked=0 differs=0 missing=0 matched=1347 (100.0%) bytes 324877/324877 (100.0%)",
+  "ok": true
+ },
+ {
+  "map": "/Volumes/Storage/sco/bms-survey/symbols/out/26713286/vguimatsurface.lnx.retail.map.r3",
+  "module": "/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin/vguimatsurface.so",
+  "map_entries": 4865,
+  "funcs_listed": null,
+  "selfdiff": "scope=all functions=4505 exact=4505 masked=0 differs=0 missing=0 matched=4505 (100.0%) bytes 1244683/1244683 (100.0%)",
+  "ok": true
+ }
+]

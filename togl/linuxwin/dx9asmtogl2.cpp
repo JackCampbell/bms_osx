@@ -876,7 +876,7 @@ void D3DToGL::PrintUsageAndIndexToString( uint32 dwToken, char* strUsageUsageInd
 			{
 				// .xy = position in viewport coordinates
 				// .z  = depth
-				V_snprintf( strUsageUsageIndexName, nBufLen, "gl_FragCoord" );
+				V_snprintf( strUsageUsageIndexName, nBufLen, "togl_screenSpacePixelLocation" );
 			}
 			
 			break;
@@ -919,7 +919,7 @@ void D3DToGL::PrintUsageAndIndexToString( uint32 dwToken, char* strUsageUsageInd
 //			if ( fSemanticFlags & SEMANTIC_OUTPUT )
 //				V_snprintf( strUsageUsageIndexName, nBufLen, dwUsageIndex != 0 ? "gl_BackColor" : "gl_FrontColor" );
 //			else
-			V_snprintf( strUsageUsageIndexName, nBufLen, dwUsageIndex != 0 ? "gl_SecondaryColor" : "gl_Color" );
+			V_snprintf( strUsageUsageIndexName, nBufLen, "ocT%d", dwUsageIndex );
 			
 			break;
 		case D3DDECLUSAGE_FOG:
@@ -1449,7 +1449,7 @@ void D3DToGL::PrintParameterToString ( uint32 dwToken, uint32 dwSourceOrDest, ch
 			break;
 		case D3DSPR_MISCTYPE:
 			Assert( dwRegNum == 0 ); // So far, we know that MISC[0] is gl_FragCoord (aka vPos in DX ASM parlance), but we don't know about any other MISC registers
-			V_snprintf( buff, sizeof( buff ), "gl_FragCoord" );
+			V_snprintf( buff, sizeof( buff ), "togl_screenSpacePixelLocation" );
 			strcat_s( pRegisterName, nBufLen, buff );
 			break;
 		case D3DSPR_LABEL:
@@ -1787,7 +1787,7 @@ void D3DToGL::Handle_DCL()
 		else if ( GetRegType( dwRegToken ) == D3DSPR_SAMPLER )
 		{
 			// We can support vertex texturing if necessary, but I can't find a use case in any branch. (HW morphing in L4D2 isn't enabled, and the comments indicate that r_hwmorph isn't compatible with mat_queue_mode anyway, and CS:GO/DoTA don't use vertex shader texturing.)
-			TranslationError();
+
 
 			int nRegNum = dwRegToken & D3DSP_REGNUM_MASK;
 			switch ( TextureType( dwToken ) )
@@ -1859,12 +1859,13 @@ void D3DToGL::Handle_DCL()
 				Assert( m_DeclaredInputs[dwRegNum] == UNDECLARED_INPUT );
 				m_DeclaredInputs[dwRegNum] = dwToken;
 								
-				if ( ( dwUsage != D3DDECLUSAGE_COLOR ) && ( dwUsage != D3DDECLUSAGE_TEXCOORD ) )
+				if ( dwUsage == D3DDECLUSAGE_COLOR )
 				{
-					TranslationError(); // Not supported yet, but can be if we need it.
+					char buf[256];
+					V_snprintf( buf, sizeof( buf ), "varying vec4 ocT%d;\n", dwUsageIndex );
+					StrcatToHeaderCode( buf );
 				}
-
-				if ( dwUsage == D3DDECLUSAGE_TEXCOORD )
+				else if ( dwUsage == D3DDECLUSAGE_TEXCOORD )
 				{
 					char buf[256];
 					if ( m_nCentroidMask & ( 0x00000001 << dwUsageIndex ) )
@@ -2379,8 +2380,23 @@ void D3DToGL::Handle_DP2ADD()
 	// This is a 2D dot product, so we only want two entries from the middle components.
 	CUtlString sArg0 = EnsureNumSwizzleComponents( pSrc0Reg, 2 );
 	CUtlString sArg1 = EnsureNumSwizzleComponents( pSrc1Reg, 2 );
+	CUtlString sArg2 = EnsureNumSwizzleComponents( pSrc2Reg, 1 );
 
-	PrintToBufWithIndents( *m_pBufALUCode, "%s = dot( %s, %s ) + %s;\n", pDestReg, sArg0.String(), sArg1.String(), pSrc2Reg );
+	int nDestComponents = 4;
+	const char *pDestDot = strchr( pDestReg, '.' );
+	if ( pDestDot )
+	{
+		nDestComponents = V_strlen( pDestDot + 1 );
+	}
+
+	if ( nDestComponents == 1 )
+	{
+		PrintToBufWithIndents( *m_pBufALUCode, "%s = dot( %s, %s ) + %s;\n", pDestReg, sArg0.String(), sArg1.String(), sArg2.String() );
+	}
+	else
+	{
+		PrintToBufWithIndents( *m_pBufALUCode, "%s = vec%d( dot( %s, %s ) + %s );\n", pDestReg, nDestComponents, sArg0.String(), sArg1.String(), sArg2.String() );
+	}
 		
 	// If the _SAT instruction modifier is used, then do a saturate here.
 	if ( nDestToken & D3DSPDM_SATURATE )
@@ -2475,6 +2491,16 @@ void D3DToGL::Handle_TEX( uint32 dwToken, bool bIsTexLDL )
 	
 	Assert( (dwSrc1Token & D3DSP_REGNUM_MASK) < ARRAYSIZE( m_dwSamplerTypes ) );
 	uint32 nSamplerType = m_dwSamplerTypes[dwSrc1Token & D3DSP_REGNUM_MASK];
+
+	// texldd: two more source registers with the gradients
+	const bool bIsTexLDD = ( dwToken == D3DSIO_TEXLDD ) && bIsTexLDL;
+	char pSrc2Reg[64], pSrc3Reg[64];
+	if ( bIsTexLDD )
+	{
+		PrintParameterToString( GetNextToken(), SRC_REGISTER, pSrc2Reg, sizeof( pSrc2Reg ), false, NULL );
+		PrintParameterToString( GetNextToken(), SRC_REGISTER, pSrc3Reg, sizeof( pSrc3Reg ), false, NULL );
+	}
+
 	if ( nSamplerType == SAMPLER_TYPE_2D )
 	{
 		const bool bIsShadowSampler = ( ( 1 << ( (int) ( dwSrc1Token & D3DSP_REGNUM_MASK ) ) ) & m_nShadowDepthSamplerMask ) != 0;
@@ -2489,7 +2515,16 @@ void D3DToGL::Handle_TEX( uint32 dwToken, bool bIsTexLDL )
 			V_snprintf( szExtra, sizeof( szExtra ), ".%c", GetSwizzleComponent( pSrc0Reg, 3 ) );
 			V_strncat( szLOD, szExtra, sizeof( szLOD ) );
 
-			PrintToBufWithIndents( *m_pBufALUCode, "%s = %s( %s, %s, %s );\n", pDestReg, bIsShadowSampler ? "shadow2DLod" : "texture2DLod", pSrc1Reg, sCoordVar.String(), szLOD );
+			if ( !bIsTexLDD )
+			{
+				PrintToBufWithIndents( *m_pBufALUCode, "%s = %s( %s, %s, %s );\n", pDestReg, bIsShadowSampler ? "shadow2DLod" : "texture2DLod", pSrc1Reg, sCoordVar.String(), szLOD );
+			}
+			else
+			{
+				CUtlString sDDX = EnsureNumSwizzleComponents( pSrc2Reg, 2 );
+				CUtlString sDDY = EnsureNumSwizzleComponents( pSrc3Reg, 2 );
+				PrintToBufWithIndents( *m_pBufALUCode, "%s = %s( %s, %s, %s, %s );\n", pDestReg, bIsShadowSampler ? "shadow2DGradARB" : "texture2DGradARB", pSrc1Reg, sCoordVar.String(), sDDX.String(), sDDY.String() );
+			}
 		}
 		else if ( bIsShadowSampler )
 		{
@@ -2565,7 +2600,7 @@ void D3DToGL::StrcatToAttribCode( const char *pBuf )
 
 void D3DToGL::Handle_TexLDD( uint32 nInstruction )
 {
-	TranslationError(); // Not supported yet, but can be if we need it.
+	Handle_TEX( D3DSIO_TEXLDD, true );
 }
 
 
@@ -2636,9 +2671,6 @@ void D3DToGL::HandleBinaryOp_GLSL( uint32 nInstruction )
 	int nARLComp1 = ARL_DEST_NONE;
 	CUtlString sParam3 = GetParameterString( GetNextToken(), SRC_REGISTER, false, &nARLComp1 );
 
-	// This optionally inserts a move from our dummy address register to the .x component of the real one
-	InsertMoveFromAddressRegister( m_pBufALUCode, nARLComp0, nARLComp1 );
-
 	// Since DP3 and DP4 have a scalar as the dest and vectors as the src, don't screw with the swizzle specifications.
 	if ( nInstruction == D3DSIO_DP3 )
 	{
@@ -2656,6 +2688,16 @@ void D3DToGL::HandleBinaryOp_GLSL( uint32 nInstruction )
 		sParam2 = EnsureNumSwizzleComponents( sParam2, 4 );
 		sParam3 = EnsureNumSwizzleComponents( sParam3, 4 );
 	}
+	else if ( nInstruction == D3DSIO_CRS )
+	{
+		sParam2 = EnsureNumSwizzleComponents( sParam2, 3 );
+		sParam3 = EnsureNumSwizzleComponents( sParam3, 3 );
+	}
+	else if ( nInstruction == D3DSIO_POW )
+	{
+		sParam2 = EnsureNumSwizzleComponents( sParam2, 1 );
+		sParam3 = EnsureNumSwizzleComponents( sParam3, 1 );
+	}
 	else
 	{
 		sParam2 = FixGLSLSwizzle( sParam1, sParam2 );
@@ -2667,6 +2709,29 @@ void D3DToGL::HandleBinaryOp_GLSL( uint32 nInstruction )
 	{
 		// These all look like x = y op z
 		PrintToBufWithIndents( *m_pBufALUCode, "%s = %s %s %s;\n", sParam1.String(), sParam2.String(), GetGLSLOperatorString( nInstruction ), sParam3.String() );
+	}
+	else if ( nInstruction == D3DSIO_POW )
+	{
+		int nDestComponents = 4;
+		const char *pDestDot = strchr( sParam1.String(), '.' );
+		if ( pDestDot )
+		{
+			nDestComponents = V_strlen( pDestDot + 1 );
+		}
+
+		if ( nDestComponents == 1 )
+		{
+			PrintToBufWithIndents( *m_pBufALUCode, "%s = togl_pow( %s, %s );\n", sParam1.String(), sParam2.String(), sParam3.String() );
+		}
+		else
+		{
+			PrintToBufWithIndents( *m_pBufALUCode, "%s = vec%d( togl_pow( %s, %s ) );\n", sParam1.String(), nDestComponents, sParam2.String(), sParam3.String() );
+		}
+	}
+	else if ( ( nInstruction == D3DSIO_DST ) || ( nInstruction == D3DSIO_CRS ) )
+	{
+		const char *pDestSwizzle = GetSwizzleDot( sParam1.String() );
+		PrintToBufWithIndents( *m_pBufALUCode, "%s = %s( %s, %s )%s;\n", sParam1.String(), ( nInstruction == D3DSIO_CRS ) ? "cross" : "dst", sParam2.String(), sParam3.String(), pDestSwizzle ? pDestSwizzle : "" );
 	}
 	else
 	{
@@ -2800,14 +2865,10 @@ void D3DToGL::Handle_NRM()
 	PrintParameterToString( GetNextToken(), DST_REGISTER, pDestReg, sizeof( pDestReg ), false, NULL );
 	int nARLSrcComp = ARL_DEST_NONE;
 	PrintParameterToString( GetNextToken(), SRC_REGISTER, pSrc0Reg, sizeof( pSrc0Reg ), false, &nARLSrcComp );
-	
-	if ( nARLSrcComp != -1 )
-	{
-		InsertMoveFromAddressRegister( m_pBufALUCode, nARLSrcComp, -1, -1 );
-	}
 
-	CUtlString sSrc = EnsureNumSwizzleComponents( pSrc0Reg, 3 );
-	PrintToBufWithIndents( *m_pBufALUCode, "%s = normalize( %s );\n", pDestReg, sSrc.String() );
+	CUtlString sSrc = EnsureNumSwizzleComponents( pSrc0Reg, 4 );
+	const char *pDestSwizzle = GetSwizzleDot( pDestReg );
+	PrintToBufWithIndents( *m_pBufALUCode, "%s = togl_nrm( %s )%s;\n", pDestReg, sSrc.String(), pDestSwizzle ? pDestSwizzle : "" );
 }
 
 void D3DToGL::Handle_UnaryOp( uint32 nInstruction )
@@ -2824,7 +2885,7 @@ void D3DToGL::Handle_UnaryOp( uint32 nInstruction )
 	}
 	else if ( nInstruction == D3DSIO_RSQ )
 	{
-		PrintToBufWithIndents( *m_pBufALUCode, "%s = inversesqrt( %s );\n", sParam1.String(), sParam2.String() );
+		PrintToBufWithIndents( *m_pBufALUCode, "%s = togl_rsq( %s );\n", sParam1.String(), sParam2.String() );
 	}
 	else if ( nInstruction == D3DSIO_RCP )
 	{
@@ -2840,16 +2901,24 @@ void D3DToGL::Handle_UnaryOp( uint32 nInstruction )
 	}
 	else if ( nInstruction == D3DSIO_LOG )	// d3d 'log' is log base 2
 	{
-		PrintToBufWithIndents( *m_pBufALUCode, "%s = log2( %s );\n", sParam1.String(), sParam2.String() );
+		PrintToBufWithIndents( *m_pBufALUCode, "%s = togl_log( %s );\n", sParam1.String(), sParam2.String() );
 	}
 	else if ( nInstruction == D3DSIO_ABS )	// rbarris did this one, Jason please check
 	{
 		PrintToBufWithIndents( *m_pBufALUCode, "%s = abs( %s );\n", sParam1.String(), sParam2.String() );
 	}
+	else if ( nInstruction == D3DSIO_DSX )
+	{
+		PrintToBufWithIndents( *m_pBufALUCode, "%s = dFdx( %s );\n", sParam1.String(), sParam2.String() );
+	}
+	else if ( nInstruction == D3DSIO_DSY )
+	{
+		PrintToBufWithIndents( *m_pBufALUCode, "%s = dFdy( %s );\n", sParam1.String(), sParam2.String() );
+	}
 	else if ( nInstruction == D3DSIO_MOVA )
 	{
 		m_bDeclareAddressReg = true;
-		PrintToBufWithIndents( *m_pBufALUCode, "%s = %s;\n", sParam1.String(), sParam2.String() );
+		PrintToBufWithIndents( *m_pBufALUCode, "%s = roundEven( %s );\n", sParam1.String(), sParam2.String() );
 			
 		if ( !m_bGenerateBoneUniformBuffer )
 		{
@@ -2934,14 +3003,13 @@ void D3DToGL::WriteGLSLOutputVariableAssignments()
 			uint32 dwUsage = ( dwToken & D3DSP_DCL_USAGE_MASK );
 			uint32 dwUsageIndex = ( dwToken & D3DSP_DCL_USAGEINDEX_MASK ) >> D3DSP_DCL_USAGEINDEX_SHIFT;
 
-			if ( ( dwUsage == D3DDECLUSAGE_FOG ) || ( dwUsage == D3DDECLUSAGE_PSIZE ) )
-			{
-				TranslationError(); // Not supported yet, but can be if we need it.
-			}
-
 			if ( dwUsage == D3DDECLUSAGE_COLOR )
 			{
-				PrintToBufWithIndents( *m_pBufALUCode, "%s = oTempT%d;\n", dwUsageIndex ? "gl_FrontSecondaryColor" : "gl_FrontColor", i );
+				char buf[256];
+				V_snprintf( buf, sizeof( buf ), "varying vec4 ocT%d;\n", dwUsageIndex );
+				StrcatToHeaderCode( buf );
+
+				PrintToBufWithIndents( *m_pBufALUCode, "ocT%d = oTempT%d;\n", dwUsageIndex, i );
 			}
 			else if ( dwUsage == D3DDECLUSAGE_TEXCOORD )
 			{
@@ -2979,7 +3047,7 @@ void D3DToGL::WriteGLSLInputVariableAssignments()
 
 		if ( dwUsage == D3DDECLUSAGE_COLOR )
 		{
-			PrintToBufWithIndents( *m_pBufAttribCode, "vec4 oTempT%d = %s;\n", i, dwUsageIndex ? "gl_SecondaryColor" : "gl_Color" );
+			PrintToBufWithIndents( *m_pBufAttribCode, "vec4 oTempT%d = ocT%d;\n", i, dwUsageIndex );
 		}
 		else if ( dwUsage == D3DDECLUSAGE_TEXCOORD )
 		{
@@ -3192,7 +3260,7 @@ int D3DToGL::TranslateShader( uint32* code, CUtlBuffer *pBufDisassembledCode, bo
 	// If pixel shader
 	const char *glslExtText = "#extension GL_ARB_shader_texture_lod : require\n";//m_bUseBindlessTexturing ? "#extension GL_NV_bindless_texture : require\n" : "";
 	// 7ls
-	const char *glslVersionText = m_bUseBindlessTexturing ? "330 compatibility" : "120";
+	const char *glslVersionText = "330 compatibility";
 
 	if ( ( dwToken & 0xFFFF0000 ) == 0xFFFF0000 )
 	{
@@ -3211,7 +3279,20 @@ int D3DToGL::TranslateShader( uint32* code, CUtlBuffer *pBufDisassembledCode, bo
 		
 		m_bVertexShader = true;
 	}
-	
+
+	// GLSL helpers for D3D semantics GLSL lacks (D3D's rsq/log of 0, pow with a negative base, nrm of a zero vector)
+	StrcatToHeaderCode( "#define togl_screenSpacePixelLocation ( vec4 ( gl_FragCoord.xy - vec2( 0.5, 0.5 ), gl_FragCoord.zw ) )\n\n" );
+	PrintToBuf( *m_pBufHeaderCode, "float togl_rsq(float x) { float v = abs(x); return v == 0.0 ? %s : inversesqrt(v); }\n", m_bVertexShader ? "3.402823466e+38" : "uintBitsToFloat(0x7F800000u)" );
+	StrcatToHeaderCode( "vec2 togl_rsq(vec2 v) { return vec2(togl_rsq(v.x), togl_rsq(v.y)); }\n" );
+	StrcatToHeaderCode( "vec3 togl_rsq(vec3 v) { return vec3(togl_rsq(v.x), togl_rsq(v.y), togl_rsq(v.z)); }\n" );
+	StrcatToHeaderCode( "vec4 togl_rsq(vec4 v) { return vec4(togl_rsq(v.x), togl_rsq(v.y), togl_rsq(v.z), togl_rsq(v.w)); }\n\n" );
+	StrcatToHeaderCode( "float togl_log(float x) { float v = abs(x); return v == 0.0 ? -3.402823466e+38 : log2(v); }\n" );
+	StrcatToHeaderCode( "vec2 togl_log(vec2 v) { return vec2(togl_log(v.x), togl_log(v.y)); }\n" );
+	StrcatToHeaderCode( "vec3 togl_log(vec3 v) { return vec3(togl_log(v.x), togl_log(v.y), togl_log(v.z)); }\n" );
+	StrcatToHeaderCode( "vec4 togl_log(vec4 v) { return vec4(togl_log(v.x), togl_log(v.y), togl_log(v.z), togl_log(v.w)); }\n\n" );
+	StrcatToHeaderCode( "float togl_pow(float x, float y) { if (y == 0.0) return 1.0; return pow(abs(x), y); }\n\n" );
+	StrcatToHeaderCode( "vec4 togl_nrm(vec4 v) { float lsqr = dot(v.xyz, v.xyz); return v * (lsqr == 0.0 ? 3.402823466e+38 : inversesqrt(lsqr)); }\n\n" );
+
 	*bVertexShader = m_bVertexShader;
 	
 	m_bGenerateBoneUniformBuffer = m_bVertexShader && ((options & D3DToGL_OptionGenerateBoneUniformBuffer) != 0);

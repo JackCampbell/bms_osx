@@ -338,6 +338,7 @@ public:
 	const QAngle			&EyeAngles( );
 	void					EyePositionAndVectors( Vector *pPosition, Vector *pForward, Vector *pRight, Vector *pUp );
 	virtual const QAngle	&LocalEyeAngles();		// Direction of eyes
+	virtual void			GetAimAngles( QAngle &angles ) { angles = EyeAngles(); angles += m_Local.m_vecPunchAngle; }
 	void					EyeVectors( Vector *pForward, Vector *pRight = NULL, Vector *pUp = NULL );
 	void					CacheVehicleView( void );	// Calculate and cache the position of the player in the vehicle
 
@@ -516,9 +517,10 @@ public:
 	virtual void			QuickSwitchFire_Step1( void );
 	virtual void			QuickSwitchFire_Step2( void );
 	virtual CBaseEntity		*GiveNamedItem( const char *szName, int iSubType = 0, int iPrimaryAmmo = -1, int iSecondaryAmmo = -1, bool bForce = false );
-	virtual void			GiveNamedItemPreSpawn( CBaseEntity *pItem, bool bForce ) {}
-	virtual void			GiveNamedItemPostSpawn( CBaseEntity *pItem, bool bForce ) {}
+	virtual void			GiveNamedItemPreSpawn( CBaseEntity *pItem, bool bForce );
+	virtual void			GiveNamedItemPostSpawn( CBaseEntity *pItem, bool bForce );
 	void					EnableControl(bool fControl);
+	void					SetDuckEnabled( bool bEnabled );
 	virtual void			CheckTrainUpdate( void );
 	void					AbortReload( void );
 
@@ -567,7 +569,7 @@ public:
 	virtual bool			ShouldAutoaim( void );
 	void					SetTargetInfo( Vector &vecSrc, float flDist );
 
-	void					SetViewEntity( CBaseEntity *pEntity );
+	void					SetViewEntity( CBaseEntity *pEntity, bool bShouldDrawPlayer = true );
 	CBaseEntity				*GetViewEntity( void ) { return m_hViewEntity; }
 
 	virtual void			ForceClientDllUpdate( void );  // Forces all client .dll specific data to be resent to client.
@@ -785,6 +787,10 @@ public:
 	//----------------------------
 	// Steam handling
 	bool		GetSteamID( CSteamID *pID );
+
+	void		StartUserMessageThrottling( const char **ppszMessages, int nMessageCount );
+	void		FinishUserMessageThrottling();
+	bool		ShouldThrottleUserMessage( const char *pszMessage );
 	uint64		GetSteamIDAsUInt64( void );
 #endif
 
@@ -1057,8 +1063,10 @@ private:
 	// from edict_t
 	// CBasePlayer doesn't send this but CCSPlayer does.
 	CNetworkVarForDerived( int, m_ArmorValue );
-	float					m_AirFinished;
+protected:
+	CNetworkVar( float, m_AirFinished );
 	float					m_PainFinished;
+private:
 
 	// player locking
 	int						m_iPlayerLocked;
@@ -1092,10 +1100,10 @@ private:
 	float					m_flWaterJumpTime;  // used to be called teleport_time
 	Vector					m_vecWaterJumpVel;
 	int						m_nImpulse;
-	int						m_ladderSurfaceProps;
+	CNetworkVar( int, m_ladderSurfaceProps );
 	float					m_flSwimSoundTime;
 	bool					m_bHasWalkMovedSinceLastJump;
-	Vector					m_vecLadderNormal;
+	CNetworkVector( m_vecLadderNormal );
 
 	float					m_flFlashTime;
 	int						m_nDrownDmgRate;		// Drowning damage in points per second without air.
@@ -1135,8 +1143,8 @@ private:
 
 	bool					m_bPlayerUnderwater;
 
-	EHANDLE					m_hViewEntity;
-	bool					m_bShouldDrawPlayerWhileUsingViewEntity;
+	CNetworkHandle( CBaseEntity, m_hViewEntity );
+	CNetworkVar( bool, m_bShouldDrawPlayerWhileUsingViewEntity );
 
 	// Movement constraints
 	CNetworkHandle( CBaseEntity, m_hConstraintEntity );
@@ -1159,6 +1167,7 @@ protected:
 	friend class CHL1GameMovement;
 	friend class CCSGameMovement;	
 	friend class CHL2GameMovement;
+	friend class CBlackMesaGameMovement;
 	friend class CDODGameMovement;
 	friend class CPortalGameMovement;
 	
@@ -1349,6 +1358,11 @@ inline void CBasePlayer::SetTouchedPhysics( bool bTouch )
 inline bool CBasePlayer::TouchedPhysics( void )			
 { 
 	return m_touchedPhysObject; 
+}
+
+inline void CBasePlayer::SetDuckEnabled( bool bEnabled ) 
+{ 
+	m_bDuckEnabled = bEnabled; 
 }
 
 

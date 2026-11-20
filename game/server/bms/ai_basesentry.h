@@ -1,6 +1,6 @@
 //========= Copyright Crowbar Collective, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: Base class of the deployable gun turrets
 //
 //=============================================================================//
 
@@ -12,36 +12,17 @@
 
 #include "ai_basenpc.h"
 
-//=========================================================
-// schedules
-//=========================================================
-enum
-{
-	SCHED_SENTRY_DEPLOY = LAST_SHARED_SCHEDULE,
-	SCHED_SENTRY_REDEPLOY,
-	SCHED_SENTRY_RETIRE,
-	SCHED_SENTRY_SCAN,
-	SCHED_SENTRY_SCAN_AND_CLOSE,
-	SCHED_SENTRY_TARGET,
-	SCHED_SENTRY_WAIT_DEPLOYED,
-	SCHED_SENTRY_WAIT_RETIRED,
+class SmokeTrail;
 
-	LAST_BASE_SENTRY_SCHEDULE,
-};
+extern Activity ACT_SENTRY_CLOSE;
+extern Activity ACT_SENTRY_CLOSED_IDLE;
+extern Activity ACT_SENTRY_FIRE;
+extern Activity ACT_SENTRY_OPEN;
+extern Activity ACT_SENTRY_OPEN_IDLE;
 
-//=========================================================
-// tasks
-//=========================================================
-enum
-{
-	TASK_SENTRY_RETRACT = LAST_SHARED_TASK,
-	TASK_SENTRY_DEPLOY,
-	TASK_SENTRY_RESET,
-	TASK_SENTRY_SCAN,
-	TASK_SENTRY_TARGET,
-
-	LAST_BASE_SENTRY_TASK,
-};
+#define SF_SENTRY_START_RETIRED		( 1 << 16 )
+#define SF_SENTRY_NEVER_RETIRE		( 1 << 17 )
+#define SF_SENTRY_NO_SHOOTING		( 1 << 18 )
 
 class CAI_BaseSentry : public CAI_BaseNPC
 {
@@ -53,23 +34,23 @@ public:
 	virtual void Spawn();
 	virtual void Activate();
 	virtual Class_T Classify();
-	virtual void Event_Killed( CTakeDamageInfo const& a0 );
+	virtual void Event_Killed( const CTakeDamageInfo &info );
 	virtual void UpdateOnRemove();
-	virtual void MakeTracer( Vector const& a0, CGameTrace const& a1, int a2 );
-	virtual bool FInViewCone( Vector const& a0 );
-	virtual bool HandleInteraction( int a0, void* a1, CBaseCombatCharacter* a2 );
+	virtual void MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int iTracerType );
+	virtual bool FInViewCone( const Vector &vecSpot );
+	virtual bool HandleInteraction( int interactionType, void *data, CBaseCombatCharacter *sourceEnt );
 	virtual Vector EyeDirection2D();
 	virtual bool CanBecomeServerRagdoll();
-	virtual Vector GetAttackSpread( CBaseCombatWeapon* a0, CBaseEntity* a1 );
+	virtual Vector GetAttackSpread( CBaseCombatWeapon *pWeapon, CBaseEntity *pTarget );
 	virtual void NPCThink();
 	virtual void RunAI();
 	virtual int SelectSchedule();
-	virtual void StartTask( Task_t const* a0 );
-	virtual void RunTask( Task_t const* a0 );
+	virtual void StartTask( const Task_t *pTask );
+	virtual void RunTask( const Task_t *pTask );
 	virtual void RemoveIgnoredConditions();
-	virtual void UpdateEfficiency( bool a0 );
-	virtual bool IsValidEnemy( CBaseEntity* a0 );
-	virtual void AimGun( float a0 );
+	virtual void UpdateEfficiency( bool bInPVS );
+	virtual bool IsValidEnemy( CBaseEntity *pEnemy );
+	virtual void AimGun( float flInterval );
 	virtual void OnUpdateShotRegulator();
 	virtual void DeploySound();
 	virtual void RetractSound();
@@ -79,11 +60,6 @@ public:
 	virtual void ShootSound();
 	virtual float GetMotorSpeed();
 	virtual float GetScanPitch();
-	void InputDeploy( inputdata_t &inputdata );
-	void InputRetire( inputdata_t &inputdata );
-	void InputToggle( inputdata_t &inputdata );
-	void InputDisableShooting( inputdata_t &inputdata );
-	void InputEnableShooting( inputdata_t &inputdata );
 
 	bool IsDeployed() const;
 	bool IsRetired() const;
@@ -91,6 +67,34 @@ public:
 	bool IsAimGunFinished() const;
 	Vector GetTargetPos( int iAttachment );
 	void SetAimingGun( bool bAiming );
+
+	void InputDeploy( inputdata_t &inputdata );
+	void InputRetire( inputdata_t &inputdata );
+	void InputToggle( inputdata_t &inputdata );
+	void InputDisableShooting( inputdata_t &inputdata );
+	void InputEnableShooting( inputdata_t &inputdata );
+
+	enum
+	{
+		SCHED_SENTRY_DEPLOY = BaseClass::NEXT_SCHEDULE,
+		SCHED_SENTRY_REDEPLOY,
+		SCHED_SENTRY_RETIRE,
+		SCHED_SENTRY_SCAN,
+		SCHED_SENTRY_SCAN_AND_CLOSE,
+		SCHED_SENTRY_TARGET,
+		SCHED_SENTRY_WAIT_DEPLOYED,
+		SCHED_SENTRY_WAIT_RETIRED,
+		NEXT_SCHEDULE,
+
+		TASK_SENTRY_RETRACT = BaseClass::NEXT_TASK,
+		TASK_SENTRY_DEPLOY,
+		TASK_SENTRY_RESET,
+		TASK_SENTRY_SCAN,
+		TASK_SENTRY_TARGET,
+		NEXT_TASK,
+
+		NEXT_CONDITION = BaseClass::NEXT_CONDITION,
+	};
 
 protected:
 	COutputEvent	m_OnDeploy;	// 0xe38
@@ -107,7 +111,7 @@ protected:
 	int	m_iPitch;	// 0xe88
 	int	m_iYaw;	// 0xe8c
 	int	m_iAmmoType;	// 0xe90
-	EHANDLE	m_hSmoke;	// 0xe94
+	CHandle<SmokeTrail>	m_hSmoke;	// 0xe94
 	QAngle	m_angDelta;	// 0xe98
 	QAngle	m_angLocalTarget;	// 0xea4
 	QAngle	m_angWorldTarget;	// 0xeb0

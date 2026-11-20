@@ -91,20 +91,19 @@ static C_BaseEntity *FindPredictableByGameClass( const char *classname )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-CPrediction::CPrediction( void )
+CPrediction::CPrediction( void ) : m_SavedVars( true )
 {
 #if !defined( NO_ENTITY_PREDICTION )
 	m_bInPrediction = false;
-	m_bFirstTimePredicted = false;
-
-	m_nIncomingPacketNumber = 0;
-	m_flIdealPitch = 0.0f;
 
 	m_nPreviousStartFrame = -1;
+	m_nIncomingPacketNumber = 0;
 
-	m_nCommandsPredicted = 0;
-	m_nServerCommandsAcknowledged = 0;
-	m_bPreviousAckHadErrors = false;
+	m_bPlayerOriginTypedescriptionSearched = false;
+	m_bEnginePaused = false;
+	m_pPDumpPanel = NULL;
+
+	m_flLastServerWorldTimeStamp = -1.0f;
 #endif
 }
 
@@ -115,7 +114,8 @@ CPrediction::~CPrediction( void )
 void CPrediction::Init( void )
 {
 #if !defined( NO_ENTITY_PREDICTION )
-	m_bOldCLPredictValue = cl_predict->GetInt();
+	m_bOldCLPredictValue = cl_predict->GetBool();
+	m_pPDumpPanel = GetPDumpPanel();
 #endif
 }
 
@@ -278,8 +278,8 @@ void CPrediction::ReinitPredictables( void )
 void CPrediction::OnReceivedUncompressedPacket( void )
 {
 #if !defined( NO_ENTITY_PREDICTION )
-	m_nCommandsPredicted = 0;
-	m_nServerCommandsAcknowledged = 0;
+	m_Split.m_nCommandsPredicted = 0;
+	m_Split.m_nServerCommandsAcknowledged = 0;
 	m_nPreviousStartFrame = -1;
 #endif
 }
@@ -433,8 +433,8 @@ void CPrediction::PostNetworkDataReceived( int commands_acknowledged )
 	//	gpGlobals->tickcount,
 	//	commands_acknowledged - 1 );
 
-	m_nServerCommandsAcknowledged += commands_acknowledged;
-	m_bPreviousAckHadErrors = false;
+	m_Split.m_nServerCommandsAcknowledged += commands_acknowledged;
+	m_Split.m_bPreviousAckHadErrors = false;
 
 	bool entityDumped = false;
 
@@ -469,9 +469,9 @@ void CPrediction::PostNetworkDataReceived( int commands_acknowledged )
 
 			if ( ent->GetPredictable() )
 			{
-				if ( ent->PostNetworkDataReceived( m_nServerCommandsAcknowledged ) )
+				if ( ent->PostNetworkDataReceived( m_Split.m_nServerCommandsAcknowledged ) )
 				{
-					m_bPreviousAckHadErrors = true;
+					m_Split.m_bPreviousAckHadErrors = true;
 				}
 			}
 
@@ -519,7 +519,7 @@ void CPrediction::PostNetworkDataReceived( int commands_acknowledged )
 				ShouldDumpEntity( ent ) )
 			{
 				entityDumped = true;
-				dump->DumpEntity( ent, m_nServerCommandsAcknowledged );
+				dump->DumpEntity( ent, m_Split.m_nServerCommandsAcknowledged );
 			}
 #endif
 		}
@@ -553,7 +553,7 @@ void CPrediction::PostNetworkDataReceived( int commands_acknowledged )
 
 		if ( error_check )
 		{
-			CheckError( m_nServerCommandsAcknowledged );
+			CheckError( m_Split.m_nServerCommandsAcknowledged );
 		}
 	}
 
@@ -568,7 +568,7 @@ void CPrediction::PostNetworkDataReceived( int commands_acknowledged )
 			C_BaseEntity *ent = ClientEntityList().GetBaseEntity( dumpentindex );
 			if ( ent )
 			{
-				dump->DumpEntity( ent, m_nServerCommandsAcknowledged );
+				dump->DumpEntity( ent, m_Split.m_nServerCommandsAcknowledged );
 				entityDumped = true;
 			}
 		}
@@ -581,8 +581,8 @@ void CPrediction::PostNetworkDataReceived( int commands_acknowledged )
 			ReinitPredictables();
 		}
 
-		m_nCommandsPredicted = 0;
-		m_nServerCommandsAcknowledged = 0;
+		m_Split.m_nCommandsPredicted = 0;
+		m_Split.m_nServerCommandsAcknowledged = 0;
 		m_nPreviousStartFrame = -1;
 	}
 
@@ -823,6 +823,34 @@ void CPrediction::RunPostThink( C_BasePlayer *player )
 #endif
 }
 
+void CPrediction::CheckMovingGround( C_BasePlayer *player, double frametime )
+{
+	CBaseEntity	    *groundentity;
+
+	if ( player->GetFlags() & FL_ONGROUND )
+	{
+		groundentity = player->GetGroundEntity();
+		if ( groundentity && ( groundentity->GetFlags() & FL_CONVEYOR) )
+		{
+			Vector vecNewVelocity;
+			groundentity->GetGroundVelocityToApply( vecNewVelocity );
+			if ( player->GetFlags() & FL_BASEVELOCITY )
+			{
+				vecNewVelocity += player->GetBaseVelocity();
+			}
+			player->SetBaseVelocity( vecNewVelocity );
+			player->AddFlag( FL_BASEVELOCITY );
+		}
+	}
+
+	if ( !( player->GetFlags() & FL_BASEVELOCITY ) )
+	{
+		// Apply momentum (add in half of the previous frame of velocity first)
+		player->ApplyAbsVelocityImpulse( (1.0 + ( frametime * 0.5 )) * player->GetBaseVelocity() );
+		player->SetBaseVelocity( vec3_origin );
+	}
+}
+
 //-----------------------------------------------------------------------------
 // Purpose: Predicts a single movement command for player
 // Input  : *moveHelper - 
@@ -876,7 +904,7 @@ void CPrediction::RunCommand( C_BasePlayer *player, CUserCmd *ucmd, IMoveHelper 
 	player->UpdateButtonState( ucmd->buttons );
 
 // TODO
-//	CheckMovingGround( player, ucmd->frametime );
+	CheckMovingGround( player, gpGlobals->frametime );
 
 // TODO
 //	g_pMoveData->m_vecOldAngles = player->pl.v_angle;
@@ -994,13 +1022,13 @@ void CPrediction::SetIdealPitch ( C_BasePlayer *player, const Vector& origin, co
 	
 	if (!dir)
 	{
-		m_flIdealPitch = 0;
+		m_Split.m_flIdealPitch = 0;
 		return;
 	}
 	
 	if (steps < 2)
 		return;
-	m_flIdealPitch = -dir * cl_idealpitchscale.GetFloat();
+	m_Split.m_flIdealPitch = -dir * cl_idealpitchscale.GetFloat();
 #endif
 }
 
@@ -1388,14 +1416,14 @@ int CPrediction::ComputeFirstCommandToExecute( bool received_new_world_update, i
 	//  last command we created for this very frame since we probably wouldn't have had any errors without 
 	//  being notified by the server of such a case.
 	// NOTE:  received_new_world_update only gets set to false if cl_pred_optimize >= 1
-	if ( !received_new_world_update || !m_nServerCommandsAcknowledged )
+	if ( !received_new_world_update || !m_Split.m_nServerCommandsAcknowledged )
 	{
 		// this is where we would normally start
 		int start = incoming_acknowledged + 1;
 		// outgoing_command is where we really want to start
 		skipahead = MAX( 0, ( outgoing_command - start ) );
 		// Don't start past the last predicted command, though, or we'll get prediction errors
-		skipahead = MIN( skipahead, m_nCommandsPredicted  );
+		skipahead = MIN( skipahead, m_Split.m_nCommandsPredicted  );
 
 		// Always restore since otherwise we might start prediction using an "interpolated" value instead of a purely predicted value
 		RestoreEntityToPredictedFrame( skipahead - 1 );
@@ -1409,9 +1437,9 @@ int CPrediction::ComputeFirstCommandToExecute( bool received_new_world_update, i
 	else
 	{
 #ifdef STAGING_ONLY	
-		int nPredictedLimit = cl_pred_optimize_prefer_server_data.GetBool() ? m_nCommandsPredicted - 1 : m_nCommandsPredicted;
+		int nPredictedLimit = cl_pred_optimize_prefer_server_data.GetBool() ? m_Split.m_nCommandsPredicted - 1 : m_Split.m_nCommandsPredicted;
 #else
-		int nPredictedLimit = m_nCommandsPredicted;		
+		int nPredictedLimit = m_Split.m_nCommandsPredicted;		
 #endif // STAGING_ONLY
 		// Otherwise, there is a second optimization, wherein if we did receive an update, but no
 		//  values differed (or were outside their epsilon) and the server actually acknowledged running
@@ -1419,30 +1447,30 @@ int CPrediction::ComputeFirstCommandToExecute( bool received_new_world_update, i
 		//  shift the # of commands worth of intermediate state off of front the intermediate state array, and
 		//  only predict the usercmd from the latest render frame.
 		if ( cl_pred_optimize.GetInt() >= 2 && 
-			!m_bPreviousAckHadErrors && 
-			m_nCommandsPredicted > 0 && 
-			m_nServerCommandsAcknowledged <= nPredictedLimit )
+			!m_Split.m_bPreviousAckHadErrors && 
+			m_Split.m_nCommandsPredicted > 0 && 
+			m_Split.m_nServerCommandsAcknowledged <= nPredictedLimit )
 		{
 			// Copy all of the previously predicted data back into entity so we can skip repredicting it
 			// This is the final slot that we previously predicted
-			RestoreEntityToPredictedFrame( m_nCommandsPredicted - 1 );
+			RestoreEntityToPredictedFrame( m_Split.m_nCommandsPredicted - 1 );
 
 			// Shift intermediate state blocks down by # of commands ack'd
-			ShiftIntermediateDataForward( m_nServerCommandsAcknowledged, m_nCommandsPredicted );
+			ShiftIntermediateDataForward( m_Split.m_nServerCommandsAcknowledged, m_Split.m_nCommandsPredicted );
 			
 			// Only predict new commands (note, this should be the same number that we could compute
 			//  above based on outgoing_command - incoming_acknowledged - 1
-			skipahead = ( m_nCommandsPredicted - m_nServerCommandsAcknowledged );
+			skipahead = ( m_Split.m_nCommandsPredicted - m_Split.m_nServerCommandsAcknowledged );
 
 			//Msg( "%i/%i optimize2, skip to %i restore from slot %i\n", 
 			//	gpGlobals->framecount,
 			//	gpGlobals->tickcount,
 			//	skipahead,
-			//	m_nCommandsPredicted - 1 );
+			//	m_Split.m_nCommandsPredicted - 1 );
 		}
 		else
 		{
-			if ( m_bPreviousAckHadErrors )
+			if ( m_Split.m_bPreviousAckHadErrors )
 			{
 				C_BasePlayer *pLocalPlayer = C_BasePlayer::GetLocalPlayer();
 				
@@ -1471,9 +1499,9 @@ int CPrediction::ComputeFirstCommandToExecute( bool received_new_world_update, i
 	destination_slot += skipahead;
 
 	// Always reset these values now that we handled them
-	m_nCommandsPredicted			= 0;
-	m_bPreviousAckHadErrors			= false;
-	m_nServerCommandsAcknowledged	= 0;
+	m_Split.m_nCommandsPredicted			= 0;
+	m_Split.m_bPreviousAckHadErrors			= false;
+	m_Split.m_nServerCommandsAcknowledged	= 0;
 #endif
 	return destination_slot;
 }
@@ -1543,7 +1571,7 @@ bool CPrediction::PerformPrediction( bool received_new_world_update, C_BasePlaye
 
 
 		// Is this the first time predicting this
-		m_bFirstTimePredicted = !cmd->hasbeenpredicted;
+		m_Split.m_bFirstTimePredicted = !cmd->hasbeenpredicted;
 
 		// Set globals appropriately
 		float curtime		= ( localPlayer->m_nTickBase ) * TICK_INTERVAL;
@@ -1559,7 +1587,7 @@ bool CPrediction::PerformPrediction( bool received_new_world_update, C_BasePlaye
 		// Store intermediate data into appropriate slot
 		StorePredictionResults( i - 1 ); // Note that I starts at 1
 
-		m_nCommandsPredicted = i;
+		m_Split.m_nCommandsPredicted = i;
 
 		if ( current_command == outgoing_command )
 		{
@@ -1580,9 +1608,9 @@ bool CPrediction::PerformPrediction( bool received_new_world_update, C_BasePlaye
 		/*
 		Msg( "%i/%i Predicted command %i tickbase == %i first %s\n", 
 			gpGlobals->framecount, gpGlobals->tickcount,
-			m_nCommandsPredicted,
+			m_Split.m_nCommandsPredicted,
 			localPlayer->m_nTickBase,
-			m_bFirstTimePredicted ? "yes" : "no" );
+			m_Split.m_bFirstTimePredicted ? "yes" : "no" );
 		*/
 
 		// Mark that we issued any needed sounds, of not done already
@@ -1594,9 +1622,9 @@ bool CPrediction::PerformPrediction( bool received_new_world_update, C_BasePlaye
 
 //	Msg( "%i : predicted %i commands forward, %i ack'd last frame, had errors %s\n", 
 //		gpGlobals->tickcount, 
-//		m_nCommandsPredicted, 
-//		m_nServerCommandsAcknowledged,
-//		m_bPreviousAckHadErrors ? "true" : "false" );
+//		m_Split.m_nCommandsPredicted, 
+//		m_Split.m_nServerCommandsAcknowledged,
+//		m_Split.m_bPreviousAckHadErrors ? "true" : "false" );
 
 
 	m_bInPrediction = false;
@@ -1721,9 +1749,18 @@ void CPrediction::_Update( bool received_new_world_update, bool validframe,
 bool CPrediction::IsFirstTimePredicted( void ) const
 {
 #if !defined( NO_ENTITY_PREDICTION )
-	return m_bFirstTimePredicted;
+	return m_Split.m_bFirstTimePredicted;
 #else
 	return false;
+#endif
+}
+
+int CPrediction::GetLastAcknowledgedCommandNumber( void ) const
+{
+#if !defined( NO_ENTITY_PREDICTION )
+	return m_Split.m_nLastCommandAcknowledged;
+#else
+	return 0;
 #endif
 }
 

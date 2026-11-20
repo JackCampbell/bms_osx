@@ -44,7 +44,7 @@ class COptionsSubMultiplayer : public vgui::PropertyPage
 	DECLARE_CLASS_SIMPLE( COptionsSubMultiplayer, vgui::PropertyPage );
 
 public:
-	COptionsSubMultiplayer(vgui::Panel *parent);
+	COptionsSubMultiplayer(vgui::Panel *parent, const char *name);
 	~COptionsSubMultiplayer();
 
 	virtual vgui::Panel *CreateControlByName(const char *controlName);
@@ -94,6 +94,8 @@ private:
 
 	// --- client download filter
 	vgui::ComboBox	*m_pDownloadFilterCombo;
+	vgui::ComboBox	*m_pAnnouncerCombo;
+	vgui::ComboBox	*m_pAnnouncerStateCombo;
 
 	// Begin Spray Import Functions
 	ConversionErrorType WriteSprayVMT(const char *vtfPath);

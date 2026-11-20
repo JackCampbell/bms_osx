@@ -374,10 +374,13 @@ int CCoreDispSurface::FindSurfPointStartIndex( void )
 //-----------------------------------------------------------------------------
 void CCoreDispSurface::AdjustSurfPointData( void )
 {
-	Vector tmpPoints[4];
-	Vector tmpNormals[4];
-	Vector2D tmpTexCoords[4];
-	float  tmpAlphas[4];
+	Vector		tmpPoints[4];
+	Vector		tmpNormals[4];
+	Vector2D	tmpTexCoords[4];
+	float		tmpAlphas[4];
+	Vector4D	tmpMultiBlend[ 4 ];
+	Vector4D	tmpAlphaBlend[ 4 ];
+	Vector		tmpBlendColor[ 4 ][ MAX_MULTIBLEND_CHANNELS ];
 
 	int i;
 	for( i = 0; i < QUAD_POINT_COUNT; i++ )
@@ -387,6 +390,12 @@ void CCoreDispSurface::AdjustSurfPointData( void )
 		Vector2DCopy( m_TexCoords[i], tmpTexCoords[i] );
 
 		tmpAlphas[i] = m_Alphas[i];
+		tmpMultiBlend[ i ] = m_MultiBlends[ i ];
+		tmpAlphaBlend[ i ] = m_AlphaBlends[ i ];
+		for( int j = 0; j < MAX_MULTIBLEND_CHANNELS; j++ )
+		{
+			tmpBlendColor[ i ][ j ] = m_vBlendColors[ i ][ j ];
+		}
 	}
 
 	for( i = 0; i < QUAD_POINT_COUNT; i++ )
@@ -395,7 +404,13 @@ void CCoreDispSurface::AdjustSurfPointData( void )
 		VectorCopy( tmpNormals[(i+m_PointStartIndex)%4], m_Normals[i] );
 		Vector2DCopy( tmpTexCoords[(i+m_PointStartIndex)%4], m_TexCoords[i] );
 
-		m_Alphas[i] = tmpAlphas[i];
+		m_Alphas[i] = tmpAlphas[i];	// is this correct?
+		m_MultiBlends[ i ] = tmpMultiBlend[ (i+m_PointStartIndex)%4 ];
+		m_AlphaBlends[ i ] = tmpAlphaBlend[ (i+m_PointStartIndex)%4 ];
+		for( int j = 0; j < MAX_MULTIBLEND_CHANNELS; j++ )
+		{
+			m_vBlendColors[ i ][ j ] = tmpBlendColor[ ( i + m_PointStartIndex ) % 4 ][ j ];
+		}
 	}
 }
 

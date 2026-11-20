@@ -430,9 +430,9 @@ IMPLEMENT_NETWORKCLASS_ALIASED( FuncLadder, DT_FuncLadder );
 
 BEGIN_NETWORK_TABLE( CFuncLadder, DT_FuncLadder )
 #if !defined( CLIENT_DLL )
-	SendPropVector( SENDINFO( m_vecPlayerMountPositionTop ), SPROP_COORD ),
-	SendPropVector( SENDINFO( m_vecPlayerMountPositionBottom ), SPROP_COORD ),
-	SendPropVector( SENDINFO( m_vecLadderDir ), SPROP_COORD ),
+	SendPropVector( SENDINFO( m_vecPlayerMountPositionTop ), SPROP_COORD_MP ),
+	SendPropVector( SENDINFO( m_vecPlayerMountPositionBottom ), SPROP_COORD_MP ),
+	SendPropVector( SENDINFO( m_vecLadderDir ), SPROP_COORD_MP ),
 	SendPropBool( SENDINFO( m_bFakeLadder ) ),
 //	SendPropStringT( SENDINFO(m_surfacePropName) ),
 #else

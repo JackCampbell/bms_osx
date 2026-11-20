@@ -182,6 +182,22 @@ protected:
 	CViewRender *m_pMainView;
 };
 
+// Frustum cache.
+struct FrustumCache_t
+{
+	int			m_nFrameCount;
+	Frustum_t	m_Frustums[1];			// CS:GO: MAX_SPLITSCREEN_PLAYERS (1 without split screen)
+
+	FrustumCache_t() { m_nFrameCount = 0; }
+
+	bool IsValid( void ) { return ( m_nFrameCount == gpGlobals->framecount ); }
+	void SetUpdated( void ) { m_nFrameCount = gpGlobals->framecount; }
+
+	void Add( const CViewSetup *pView, int iSlot );
+};
+
+FrustumCache_t *FrustumCache( void );
+
 //-----------------------------------------------------------------------------
 // Base class for 3d views
 //-----------------------------------------------------------------------------
@@ -257,6 +273,19 @@ protected:
 	CClientRenderablesList *m_pRenderablesList;
 	ClientWorldListInfo_t *m_pWorldListInfo;
 	ViewCustomVisibility_t *m_pCustomVisibility;
+
+	// Black Mesa: 256 inline entries at +0x170, read by the translucent passes; names not recovered
+	struct UnknownEntry_t
+	{
+		UnknownEntry_t() : m_pUnknown0( NULL ), m_bUnknown4( false ), m_bUnknown5( false ), m_bUnknown6( false ) {}
+
+		void *m_pUnknown0;
+		bool m_bUnknown4;
+		bool m_bUnknown5;
+		bool m_bUnknown6;
+	};
+	CUtlVectorFixedGrowable< UnknownEntry_t, 256 > m_UnknownEntries;
+	bool m_bUnknownFlags[16];
 };
 
 
@@ -364,6 +393,8 @@ public:
 	virtual void	RenderPlayerSprites();
 	virtual void	Render2DEffectsPreHUD( const CViewSetup &view );
 	virtual void	Render2DEffectsPostHUD( const CViewSetup &view );
+	virtual void	ResetCrossbowScope( const CViewSetup &view );
+	virtual void	RenderHudPostProcessing( const CViewSetup &view );
 
 
 	void			DisableFog( void );
@@ -399,7 +430,10 @@ public:
 	virtual C_BaseEntity *GetCurrentlyDrawingEntity();
 	virtual void		  SetCurrentlyDrawingEntity( C_BaseEntity *pEnt );
 
-	virtual bool		UpdateShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView );
+	virtual bool		UpdateShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView, bool bRenderWorldAndObjects = true, bool bRenderViewModels = false );
+	virtual bool		UpdateCSMShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView, bool bFlag0, bool bFlag1, bool bFlag2, bool bFlag3, bool bFlag4, bool bDynamic );
+	virtual bool		UpdateDeferredShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView, bool bFlag0, bool bFlag1, bool bFlag2, bool bFlag3, bool bFlag4, bool bFlag5, bool bFlag6, bool bFlag7 );
+	virtual bool		UpdateDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &depthView, bool bRenderWorldAndObjects, bool bRenderViewModels );
 
 	int GetBaseDrawFlags() { return m_BaseDrawFlags; }
 	virtual bool ShouldForceNoVis()  { return m_bForceNoVis; }
@@ -423,6 +457,8 @@ public:
 	{
 		m_UnderWaterOverlayMaterial.Init( pMaterial );
 	}
+
+	void SetScopePostProcessActive( bool bActive ) { m_bScopePostProcessActive = bActive; }
 private:
 	int				m_BuildWorldListsNumber;
 
@@ -440,7 +476,9 @@ private:
 	bool			ShouldDrawViewModel( bool drawViewmodel );
 	void			DrawViewModels( const CViewSetup &view, bool drawViewmodel );
 
-	void			PerformScreenSpaceEffects( int x, int y, int w, int h );
+protected:
+	virtual void	PerformScreenSpaceEffects( const CViewSetup &view );
+private:
 
 	// Overlays
 	void			SetScreenOverlayMaterial( IMaterial *pMaterial );
@@ -453,6 +491,10 @@ private:
 	void			DrawWorldAndEntities( bool drawSkybox, const CViewSetup &view, int nClearFlags, ViewCustomVisibility_t *pCustomVisibility = NULL );
 
 	virtual void			ViewDrawScene_Intro( const CViewSetup &view, int nClearFlags, const IntroData_t &introData );
+
+protected:
+	virtual void	UpdateCascadedShadows( const CViewSetup &view );
+private:
 
 #ifdef PORTAL 
 	// Intended for use in the middle of another ViewDrawScene call, this allows stencils to be drawn after opaques but before translucents are drawn in the main view.
@@ -508,6 +550,7 @@ private:
 	friend class CPortalRender; //portal drawing needs muck with views in weird ways
 	friend class CPortalRenderable;
 #endif
+	bool			m_bScopePostProcessActive;	// Black Mesa: crossbow scope post-process drawn this frame (hides the view model)
 	int				m_BuildRenderableListsNumber;
 
 	friend class CBase3dView;

@@ -33,11 +33,17 @@ public:
 	virtual int TranslateSchedule( int a0 );
 	virtual void StartTask( Task_t const* a0 );
 	virtual void RunTask( Task_t const* a0 );
-	virtual void UpdateEfficiency( bool a0 );
+	virtual void UpdateEfficiency( bool bInPVS );
 	virtual void AimGun( float a0 );
 	virtual bool CurrentWeaponLOSCondition( Vector const& a0, bool a1 );
 	virtual float GetGunSpeed() const = 0;
 	virtual void OnUpdateTurret( float a0 );
+
+	enum
+	{
+		SCHED_LAND_VEHICLE_IDLE_WALK = LAST_SHARED_SCHEDULE,
+		NEXT_SCHEDULE,
+	};
 
 	void SetTargetPosition( const Vector &vecTarget );
 	void ClearTargetPosition();

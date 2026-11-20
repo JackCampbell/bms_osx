@@ -13,6 +13,9 @@
 #include "ai_basenpc.h"
 #include "bms_player.h"
 #endif
+#ifdef CLIENT_DLL
+#include "c_bms_player.h"
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -57,14 +60,18 @@ public:
 			return;
 
 		pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_PRIMARY );
+#ifndef CLIENT_DLL
 		pPlayer->m_PainSoundTimer.Invalidate();
+#endif
 
 		SendWeaponAnim( ACT_VM_THROW );
 		SetNextPrimaryAttack( gpGlobals->curtime + 0.25f, false );
 		SetNextReload( gpGlobals->curtime + SequenceDuration() );
 		WeaponSound( SINGLE );
 
+#ifndef CLIENT_DLL
 		pPlayer->OnMyWeaponFired( this );
+#endif
 	}
 
 	virtual void	SecondaryAttack( void )
@@ -77,14 +84,18 @@ public:
 			return;
 
 		pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_PRIMARY );
+#ifndef CLIENT_DLL
 		pPlayer->m_PainSoundTimer.Invalidate();
+#endif
 
 		SendWeaponAnim( ACT_VM_SECONDARYATTACK );
 		WeaponSound( SINGLE );
 		SetNextSecondaryAttack( gpGlobals->curtime + 0.25f, false );
 		SetNextReload( gpGlobals->curtime + SequenceDuration() );
 
+#ifndef CLIENT_DLL
 		pPlayer->OnMyWeaponFired( this );
+#endif
 	}
 
 #ifndef CLIENT_DLL

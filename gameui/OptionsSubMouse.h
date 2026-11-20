@@ -32,7 +32,7 @@ class COptionsSubMouse : public vgui::PropertyPage
 	DECLARE_CLASS_SIMPLE( COptionsSubMouse, vgui::PropertyPage );
 
 public:
-	COptionsSubMouse(vgui::Panel *parent);
+	COptionsSubMouse(vgui::Panel *parent, const char *name);
 	~COptionsSubMouse();
 
 	virtual void OnResetData();
@@ -48,9 +48,12 @@ protected:
 		OnControlModified( panel );
 	}
 
-	void UpdateSensitivityLabel();
 	void UpdateAccelerationLabel();
-	void UpdateJoystickPanels();
+	void UpdateSensitivityLabel();
+	void UpdateJoystickYawLabel();
+	void UpdateJoystickPitchLabel();
+	void UpdateGyroYawLabel();
+	void UpdateGyroPitchLabel();
 
 private:
 	CCvarNegateCheckButton		*m_pReverseMouseCheckBox;
@@ -58,21 +61,27 @@ private:
 	CCvarToggleCheckButton		*m_pMouseRawCheckBox;
 	vgui::CheckButton			*m_pMouseAccelerationCheckBox;
 
-	CCvarToggleCheckButton		*m_pJoystickCheckBox;
-	CCvarToggleCheckButton		*m_pJoystickSouthpawCheckBox;
-	CCvarToggleCheckButton		*m_pQuickInfoCheckBox;
-	CCvarToggleCheckButton		*m_pReverseJoystickCheckBox;
+	CCvarSlider					*m_pMouseAccelExponentSlider;
+	vgui::TextEntry             *m_pMouseAccelExponentLabel;
 
 	CCvarSlider					*m_pMouseSensitivitySlider;
     vgui::TextEntry             *m_pMouseSensitivityLabel;
 
-	CCvarSlider					*m_pMouseAccelExponentSlider;
-	vgui::TextEntry             *m_pMouseAccelExponentLabel;
-
-	CCvarSlider					*m_pJoyYawSensitivitySlider;
 	vgui::Label					*m_pJoyYawSensitivityPreLabel;
-	CCvarSlider					*m_pJoyPitchSensitivitySlider;
+	CCvarSlider					*m_pJoyYawSensitivitySlider;
+	vgui::TextEntry				*m_pJoyYawSensitivityLabel;
 	vgui::Label					*m_pJoyPitchSensitivityPreLabel;
+	CCvarSlider					*m_pJoyPitchSensitivitySlider;
+	vgui::TextEntry				*m_pJoyPitchSensitivityLabel;
+
+	vgui::Label					*m_pGyroYawSensitivityPreLabel;
+	CCvarSlider					*m_pGyroYawSensitivitySlider;
+	vgui::TextEntry				*m_pGyroYawSensitivityLabel;
+	vgui::Label					*m_pGyroPitchSensitivityPreLabel;
+	CCvarSlider					*m_pGyroPitchSensitivitySlider;
+	vgui::TextEntry				*m_pGyroPitchSensitivityLabel;
+
+	CCvarToggleCheckButton		*m_pAutoAimCheckBox;
 };
 
 

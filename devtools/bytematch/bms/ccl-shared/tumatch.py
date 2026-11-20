@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Per-TU match of the lane's client objects against the retail functions the client manifest
+assigns to each TU (briefs/crowbar-client-shared.txt).
+
+usage: tumatch.py [--list|--misses] [--json out] [--tu SUBSTR] [--objdir DIR]
+
+client.so is stripped and most Crowbar functions have no map name, so a retail function counts
+as "found" when any function of any object in OBJDIR has the same size and relocation-masked
+bytes identical to retail (fnmatch_named's masking). Names for the listing come from, in order:
+names.tsv next to this script (ADDR<TAB>mangled name, assigned while writing the code), the
+symbols lane's client.lnx.map, and retail vtable slots (layouts lane). A miss whose name one of
+our functions defines is classified (same_ops / near / different) against that function.
+"""
+import argparse, collections, json, os, re, subprocess, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', 'client'))
+from fnmatch_client import load_retail, obj_functions, retail_bytes, classify  # noqa: E402
+
+TREE = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
+RETAIL = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/client.so'
+MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map'
+VT = '/Volumes/Storage/sco/bms-survey/layouts-scratch/retail/client.json'
+LIST = '/Volumes/Storage/sco/bms-survey/briefs/crowbar-client-shared.txt'
+MANIFEST = os.path.join(TREE, 'devtools/bytematch/bms/manifest-client/client.manifest.json')
+CLONE = re.compile(r'\.(part|isra|constprop)\.\d+')
+
+
+def masked_eq(rb, code, mask):
+    return len(rb) == len(code) and all(m == 0 or a == b for a, b, m in zip(rb, code, mask))
+
+
+RENAMED = {}
+
+# Retail ranges the manifest's segmentation gave to a neighbouring TU: link -> [lo, hi).
+# 24: RestartMainSequence (0x27e0e0) to the anim state's first manifest function; the manifest
+# put them at the end of 22 (beam_shared).
+MOVED = {24: (0x27e0d0, 0x27f420)}
+
+
+def lane_tus():
+    out = []
+    for l in open(LIST):
+        if not l.strip():
+            continue
+        path, rest = l.split('\t', 1)
+        link = int(re.search(r'link (\d+)', rest).group(1))
+        out.append((link, RENAMED.get(link, path.strip())))
+    return out
+
+
+def names():
+    nm = {}
+    for line in open(MAP):
+        if line.startswith('#') or not line.strip():
+            continue
+        f = line.rstrip('\n').split('\t')
+        nm.setdefault(int(f[0], 16), (f[1], float(f[3]) if len(f) > 3 and f[3] else 1.0))
+    vt = json.load(open(VT))['classes']
+    for cls, c in vt.items():
+        for t in c.get('tables', []):
+            for i, (a, s) in enumerate(zip(t['addrs'], t['slots'])):
+                if a and a.startswith('0x'):
+                    v = int(a, 16)
+                    if v not in nm or nm[v][1] < 0.9:
+                        nm[v] = (f'{cls}::slot{i}' if s.startswith('sub_') else s, 0.5 if s.startswith('sub_') else 0.8)
+    p = os.path.join(HERE, 'names.tsv')
+    if os.path.exists(p):
+        for line in open(p):
+            if line.strip() and not line.startswith('#'):
+                a, n = line.rstrip('\n').split('\t')[:2]
+                nm[int(a, 16)] = (n, 2.0)
+    return nm
+
+
+def demangle(ns):
+    r = subprocess.run(['c++filt'], input='\n'.join(ns), capture_output=True, text=True)
+    return r.stdout.split('\n')
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--list', action='store_true')
+    ap.add_argument('--misses', action='store_true')
+    ap.add_argument('--json')
+    ap.add_argument('--tu', default='')
+    ap.add_argument('--objdir', default=os.path.join(TREE, 'game', 'client', 'obj_ccls'))
+    a = ap.parse_args()
+    R = load_retail(RETAIL)
+    NM = names()
+    bysize = collections.defaultdict(list)
+    byname = collections.defaultdict(list)
+    for fn in sorted(os.listdir(a.objdir)):
+        if fn.endswith('.o'):
+            for f in obj_functions(os.path.join(a.objdir, fn)):
+                f['obj'] = fn
+                bysize[f['size']].append(f)
+                byname[f['name']].append(f)
+                byname[CLONE.sub(r'.\1', f['name'])].append(f)
+    man = {t['link_index']: t for t in json.load(open(MANIFEST))['tus']}
+    for link, (lo, hi) in MOVED.items():
+        moved = [f for t in man.values() for f in t['functions'] if lo <= int(f[0], 16) < hi]
+        for t in man.values():
+            t['functions'] = [f for f in t['functions'] if not lo <= int(f[0], 16) < hi]
+        man[link]['functions'] = sorted(moved + man[link]['functions'], key=lambda f: int(f[0], 16))
+    tot = collections.Counter()
+    out = []
+    for link, path in lane_tus():
+        if a.tu not in path:
+            continue
+        t = man[link]
+        c = collections.Counter()
+        rows = []
+        for addr_s, size, mname, conf, ev in t['functions']:
+            addr = int(addr_s, 16)
+            rb = retail_bytes(R, addr, size)
+            hit = next((f for f in bysize.get(size, []) if masked_eq(rb, f['code'], f['mask'])), None)
+            n, nc = NM.get(addr, (mname, conf or 0))
+            st, cls = ('exact', hit['name']) if hit else ('missing', '')
+            if not hit and n:
+                cand = byname.get(n) or byname.get(CLONE.sub(r'.\1', n))
+                if cand:
+                    of = cand[0]
+                    st = 'diff'
+                    cls = ('sizediff_' if of['size'] != size else '') + classify(of['code'], rb) + f' ours={of["size"]}'
+            c['n'] += 1
+            c['b'] += size
+            if hit:
+                c['x'] += 1
+                c['xb'] += size
+            rows.append(dict(addr=addr_s, size=size, status=st, cls=cls, name=n or '', ev=ev))
+        tot.update(c)
+        full = c['n'] == c['x']
+        print(f"{link:4} {os.path.basename(path):44} {c['x']:4}/{c['n']:<4} {c['xb']:7}/{c['b']:<7}{'  FULL' if full else ''}")
+        if a.list or a.misses:
+            sel = [r for r in rows if a.list or r['status'] != 'exact']
+            dm = demangle([r['name'] if r['status'] != 'exact' or not r['cls'] else r['cls'] for r in sel])
+            for r, d in zip(sel, dm):
+                print(f"    {r['addr']} {r['size']:6} {r['status']:7} {r['cls'][:40] if r['status'] != 'exact' else '':40} {d}")
+        out.append(dict(link=link, file=path, counts=dict(c), rows=rows))
+    n, x, b, xb = tot['n'], tot['x'], tot['b'], tot['xb']
+    print(f"TOTAL {x}/{n} fns ({100.0 * x / max(n, 1):.1f}%) {xb}/{b} B ({100.0 * xb / max(b, 1):.1f}%) | "
+          f"full TUs {sum(1 for o in out if o['counts']['n'] == o['counts'].get('x', 0))}/{len(out)}")
+    if a.json:
+        json.dump(out, open(a.json, 'w'), indent=0)
+
+
+if __name__ == '__main__':
+    main()

@@ -148,6 +148,10 @@ public:
 	virtual bool	IsInfoPanelAllowed() = 0;
 	virtual void	InfoPanelDisplayed() = 0;
 	virtual bool	IsHTMLInfoPanelAllowed() = 0;
+
+	// Black Mesa (CS:GO-era IClientMode): retail slots 48/49, inline empty in every client mode
+	virtual void	Layout( bool bForce ) {}
+	virtual void	ReloadScheme() {}
 };	
 
 extern IClientMode *g_pClientMode;

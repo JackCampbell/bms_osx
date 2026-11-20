@@ -1681,6 +1681,9 @@ class GLMContext
 		void *							m_ctx;
 #endif
 		bool							m_bUseBoneUniformBuffers; // if true, we use two uniform buffers for vertex shader constants vs. one
+		bool							m_bForceBoneUniformsEveryDraw;
+		bool							m_bForceGenericUniformsEveryDraw;
+		bool							m_bForceAllVertexUniformsEveryDraw;
 
 		// texture form table
 		CGLMTexLayoutTable				*m_texLayoutTable;
@@ -2084,7 +2087,7 @@ FORCEINLINE void GLMContext::SetProgramParametersF( EGLMProgramType type, uint b
 				firstDirty = DXABSTRACT_VS_FIRST_BONE_SLOT;
 			}
 
-			int nNumActualBones = ( firstDirty + slotCount ) - DXABSTRACT_VS_FIRST_BONE_SLOT;
+			int nNumActualBones = highWater - DXABSTRACT_VS_FIRST_BONE_SLOT;
 			m_programParamsF[kGLMVertexProgram].m_dirtySlotHighWaterBone = MAX( m_programParamsF[kGLMVertexProgram].m_dirtySlotHighWaterBone, nNumActualBones );
 		}
 		else
@@ -2098,7 +2101,7 @@ FORCEINLINE void GLMContext::SetProgramParametersF( EGLMProgramType type, uint b
 			}
 			else if ( firstDirty >= DXABSTRACT_VS_FIRST_BONE_SLOT )
 			{
-				m_programParamsF[kGLMVertexProgram].m_dirtySlotHighWaterBone = DXABSTRACT_VS_LAST_BONE_SLOT + 1;
+				m_programParamsF[kGLMVertexProgram].m_dirtySlotHighWaterBone = maxBoneSlots;
 
 				m_programParamsF[kGLMVertexProgram].m_firstDirtySlotNonBone = MIN( m_programParamsF[kGLMVertexProgram].m_firstDirtySlotNonBone, DXABSTRACT_VS_FIRST_BONE_SLOT );
 				m_programParamsF[kGLMVertexProgram].m_dirtySlotHighWaterNonBone = MAX( m_programParamsF[kGLMVertexProgram].m_dirtySlotHighWaterNonBone, highWater - maxBoneSlots );
@@ -2207,6 +2210,21 @@ FORCEINLINE void GLMContext::SetSamplerTex( int sampler, CGLMTex *tex )
 			else
 			{
 				gGL->glBindMultiTextureEXT( GL_TEXTURE0 + sampler, tex->m_texGLTarget, tex->m_texName );
+			}
+
+			GLenum dataFormat = tex->m_layout->m_format->m_glDataFormat;
+			if ( dataFormat == GL_DEPTH_STENCIL_EXT || dataFormat == GL_DEPTH_COMPONENT )
+			{
+				if ( !m_samplers[sampler].m_samp.m_packed.m_compareMode )
+				{
+					m_samplers[sampler].m_samp.m_packed.m_compareMode = 1;
+					SetSamplerDirty( sampler );
+				}
+			}
+			else if ( m_samplers[sampler].m_samp.m_packed.m_compareMode )
+			{
+				m_samplers[sampler].m_samp.m_packed.m_compareMode = 0;
+				SetSamplerDirty( sampler );
 			}
 		}
 	

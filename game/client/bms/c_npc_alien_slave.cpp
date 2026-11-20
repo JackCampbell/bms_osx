@@ -123,7 +123,7 @@ void C_NPC_AlienSlave::ClientThink( void )
 //-----------------------------------------------------------------------------
 // Purpose: Receive messages from the server
 //-----------------------------------------------------------------------------
-void C_NPC_AlienSlave::ReceiveMessage( int classID, bf_read &msg )
+inline void C_NPC_AlienSlave::ReceiveMessage( int classID, bf_read &msg )
 {
 	// Is the message for a sub-class?
 	if ( classID != GetClientClass()->m_ClassID )

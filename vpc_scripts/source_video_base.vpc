@@ -45,6 +45,8 @@ $Configuration
 		
 		$PreprocessorDefinitions		"$BASE;GL_GLEXT_PROTOTYPES;DX_TO_GL_ABSTRACTION"			[$GL]
 		$PreprocessorDefinitions		"$BASE;USE_SDL"										[$SDL]
-                $AdditionalIncludeDirectories		"$BASE;$SRCDIR\thirdparty\SDL2"					[$SDL || $DEDICATED]
+		// thirdparty\SDL2 (SDL 2.0.3) is on the include path of togl and shaderapidx9 only; other projects
+		// still build against the image's SDL headers until they are measured with 2.0.3.
+//                $AdditionalIncludeDirectories		"$BASE;$SRCDIR\thirdparty\SDL2"					[$SDL || $DEDICATED]
 	}
 }

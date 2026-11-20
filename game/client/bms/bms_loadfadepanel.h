@@ -19,43 +19,35 @@
 
 class KeyValues;
 
+const char *GetLoadingScreenImageSuffix();
+
 class CBlackMesaLoadFadePanel : public vgui::Frame, public IViewPortPanel
 {
 	DECLARE_CLASS_SIMPLE( CBlackMesaLoadFadePanel, vgui::Frame );
 
 public:
 	CBlackMesaLoadFadePanel( vgui::Panel *pParent, const char *pName, const char *pResFile );
+	virtual ~CBlackMesaLoadFadePanel();
 
 	virtual void SetData( KeyValues *data ) {}
 	virtual void Reset() {}
 	virtual void Update();
 	virtual bool NeedsUpdate( void ) { return false; }
 	virtual bool HasInputElements( void ) { return true; }
-	virtual void ShowPanel( bool bShow )
-	{
-		if ( BaseClass::IsVisible() == bShow )
-			return;
-
-		if ( bShow )
-		{
-			Update();
-			SetMouseInputEnabled( true );
-		}
-		else
-		{
-			SetVisible( false );
-			SetMouseInputEnabled( false );
-		}
-	}
+	virtual void ShowPanel( bool bShow );
 
 	vgui::VPANEL GetVPanel( void ) { return BaseClass::GetVPanel(); }
-	virtual bool IsVisible() { return BaseClass::IsVisible(); }
-	virtual void SetParent( vgui::VPANEL parent ) { BaseClass::SetParent( parent ); }
+	void SetFirstUpdate( bool bFirstUpdate ) { m_bFirstUpdate = bFirstUpdate; }
+	float GetLoadFadeTime();
+	virtual bool IsVisible();
+	virtual void SetParent( vgui::VPANEL parent );
 
 protected:
-	virtual void ApplySchemeSettings( vgui::IScheme *pScheme ) { BaseClass::ApplySchemeSettings( pScheme ); }
-	virtual void OnThink() { BaseClass::OnThink(); }
-	virtual void PerformLayout() { BaseClass::PerformLayout(); }
+	virtual void ApplySchemeSettings( vgui::IScheme *pScheme );
+	virtual void OnThink();
+	virtual void PerformLayout();
+
+	void ShowLoadingProgress();
 
 	void LoadMapInfo( const char *pszMapName );
 	const char *GetRandomKeyName( KeyValues *pKV );

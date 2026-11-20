@@ -82,10 +82,14 @@ def pairs_for(path, R, rtti):
                 manual[name] = int(addr, 16)
     fns = obj_functions(path)
     dn = dict(zip([f['name'] for f in fns], demangle([f['name'] for f in fns])))
+    clone = lambda s: re.sub(r'\.(part|isra|constprop)\.\d+', r'.\1', s)
+    manual.update({clone(k): v for k, v in list(manual.items())})
     for f in fns:
         n = f['name']
-        if n in manual or dn[n] in manual:
-            pairs[n] = (manual.get(n, manual.get(dn[n])), 'manual')
+        for k in (n, dn[n], clone(n)):
+            if k in manual:
+                pairs[n] = (manual[k], 'manual')
+                break
     for cls, tables in our_vtables(path).items():
         rc = rtti.get(cls)
         if not rc:

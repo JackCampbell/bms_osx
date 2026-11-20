@@ -125,7 +125,6 @@ enum Class_T
 	NUM_AI_CLASSES,
 
 	CLASS_HEADCRAB = CLASS_ALIEN_PREY,
-	CLASS_ANTLION = CLASS_ICHTHYOSAUR,	// only for the relocated SDK copy bms/npc_barnacle.cpp until its owner replaces it
 };
 
 #elif defined( HL1_DLL )
@@ -361,6 +360,10 @@ public:
 
 	static bool				m_bInDebugSelect;
 	static int				m_nDebugPlayer;
+	static bool				m_bNewLightEditorSelect;
+	static bool				m_bNewLightEditorSelect_Lock;
+	static bool				m_bNewXogEditorSelect;
+	static bool				m_bNewXogEditorSelect_Lock;
 
 protected:
 
@@ -1697,7 +1700,7 @@ private:
 	int				m_nPushEnumCount;
 
 	Vector			m_vecAbsOrigin;
-	CNetworkVectorForDerived( m_vecVelocity );
+	CNetworkVectorXYZForDerived( m_vecVelocity );
 	
 	//Adrian
 	CNetworkVar( unsigned char, m_iTextureFrameIndex );
@@ -1714,12 +1717,12 @@ private:
 
 	QAngle			m_angAbsRotation;
 
-	CNetworkVector( m_vecOrigin );
-	CNetworkQAngle( m_angRotation );
+	CNetworkVectorXY_SeparateZ( m_vecOrigin );
+	CNetworkQAngleXYZ( m_angRotation );
 	CBaseHandle m_RefEHandle;
 
 	// was pev->view_ofs ( FIXME:  Move somewhere up the hierarch, CBaseAnimating, etc. )
-	CNetworkVectorForDerived( m_vecViewOffset );
+	CNetworkVectorXYZForDerived( m_vecViewOffset );
 
 private:
 	// dynamic model state tracking
@@ -1739,7 +1742,7 @@ public:
 #if !defined( NO_ENTITY_PREDICTION )
 	CNetworkVar( bool, m_bIsPlayerSimulated );
 	// Player who is driving my simulation
-	CHandle< CBasePlayer >			m_hPlayerSimulationOwner;
+	CNetworkHandle( CBasePlayer, m_hPlayerSimulationOwner );
 #endif
 
 	int								m_fDataObjectTypes;
@@ -2020,11 +2023,16 @@ FORCEINLINE bool NamesMatch( const char *pszQuery, string_t nameToMatch )
 	return false;
 }
 
+inline bool CBaseEntity::ClassMatchesComplex( const char *pszClassOrWildcard )
+{
+	return NamesMatch( pszClassOrWildcard, m_iClassname );
+}
+
 inline bool CBaseEntity::ClassMatches( const char *pszClassOrWildcard )
 {
 	if ( IDENT_STRINGS(m_iClassname, pszClassOrWildcard ) )
 		return true;
-	return NamesMatch( pszClassOrWildcard, m_iClassname );
+	return ClassMatchesComplex( pszClassOrWildcard );
 }
 
 inline const char* CBaseEntity::GetClassname()
@@ -2037,7 +2045,7 @@ inline bool CBaseEntity::ClassMatches( string_t nameStr )
 {
 	if ( IDENT_STRINGS(m_iClassname, nameStr ) )
 		return true;
-	return NamesMatch( STRING(nameStr), m_iClassname );
+	return ClassMatchesComplex( STRING(nameStr) );
 }
 
 inline int CBaseEntity::GetSpawnFlags( void ) const

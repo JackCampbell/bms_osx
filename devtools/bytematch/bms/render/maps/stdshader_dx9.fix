@@ -264,3 +264,9 @@
 0x4cac0 _GLOBAL__sub_I_shaderlib_cvar.cpp
 # Crowbar prop-shader draw (no caller in retail: the wrapper call folds away after IPA)
 0x101db0 _ZL18DrawPropShader_DX9P13CBaseVSShaderPP12IMaterialVarP17IShaderDynamicAPIP13IShaderShadowbbR27VertexLitGeneric_DX9_Vars_t23VertexCompressionType_tPP27CBasePerMaterialContextData
+# CBaseVSShader functions the r3 map leaves unnamed (vertexlitgeneric_flashlight_vs11/flashlight_ps20 strings; size 316 = ours; called at the end of the lightmapped draws)
+0x52110 _ZN13CBaseVSShader19DrawFlashlight_dx90EPP12IMaterialVarP17IShaderDynamicAPIP13IShaderShadowRNS_26DrawFlashlight_dx90_Vars_tE
+0x53860 _ZN13CBaseVSShader25DrawEqualDepthToDestAlphaEv
+# nihishield: retail defines SHADER_FALLBACK before SHADER_INIT_PARAMS (7-byte return-0 first, then the empty 5-byte init); r3b labelled them by our old order
+0xcd370 _ZNK10nihishield7CShader17GetFallbackShaderEPP12IMaterialVar	# was _ZN10nihishield7CShader18OnInitShaderParamsEPP12IMaterialVarPKc
+0xcd380 _ZN10nihishield7CShader18OnInitShaderParamsEPP12IMaterialVarPKc	# was _ZNK10nihishield7CShader17GetFallbackShaderEPP12IMaterialVar

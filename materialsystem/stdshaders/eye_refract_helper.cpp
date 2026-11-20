@@ -87,6 +87,11 @@ void InitParams_Eyes_Refract( CBaseVSShader *pShader, IMaterialVar** params, con
 	{
 		params[info.m_nCorneaBumpStrength]->SetFloatValue( kDefaultCorneaBumpStrength );
 	}
+
+	if ( ( info.m_nWarpIndexDiff != -1 ) && !params[info.m_nWarpIndexDiff]->IsDefined() )
+	{
+		params[info.m_nWarpIndexDiff]->SetIntValue( -2 );
+	}
 }
 
 void Init_Eyes_Refract( CBaseVSShader *pShader, IMaterialVar** params, Eye_Refract_Vars_t &info )
@@ -170,7 +175,6 @@ void Draw_Eyes_Refract_Internal( CBaseVSShader *pShader, IMaterialVar** params, 
 				if ( bDrawFlashlightAdditivePass == true )
 				{
 					pShaderShadow->EnableTexture( SHADER_SAMPLER6, true );	// Shadow depth map
-					pShaderShadow->SetShadowDepthFiltering( SHADER_SAMPLER6 );
 					pShaderShadow->EnableTexture( SHADER_SAMPLER7, true );	// Noise map
 				}
 			}

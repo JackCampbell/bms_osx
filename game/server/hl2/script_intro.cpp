@@ -64,8 +64,8 @@ BEGIN_DATADESC(CScriptIntro)
 END_DATADESC()
 
 IMPLEMENT_SERVERCLASS_ST( CScriptIntro, DT_ScriptIntro )
-	SendPropVector(SENDINFO(m_vecCameraView), -1, SPROP_COORD),
-	SendPropVector(SENDINFO(m_vecCameraViewAngles), -1, SPROP_COORD),
+	SendPropVector(SENDINFO(m_vecCameraView), -1, SPROP_COORD_MP),
+	SendPropVector(SENDINFO(m_vecCameraViewAngles), -1, SPROP_COORD_MP),
 	SendPropInt( SENDINFO( m_iBlendMode ), 5 ),
 	SendPropInt( SENDINFO( m_iNextBlendMode ), 5 ),
 	SendPropFloat( SENDINFO( m_flNextBlendTime ), 10 ),

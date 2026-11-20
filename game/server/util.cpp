@@ -288,9 +288,9 @@ int UTIL_EntitiesInBox( const Vector &mins, const Vector &maxs, CFlaggedEntities
 	return pEnum->GetCount();
 }
 
-int UTIL_EntitiesAlongRay( const Ray_t &ray, CFlaggedEntitiesEnum *pEnum )
+int UTIL_EntitiesAlongRay( const Ray_t &ray, CFlaggedEntitiesEnum *pEnum, int nPartitionMask )
 {
-	partition->EnumerateElementsAlongRay( PARTITION_ENGINE_NON_STATIC_EDICTS, ray, false, pEnum );
+	partition->EnumerateElementsAlongRay( nPartitionMask, ray, false, pEnum );
 	return pEnum->GetCount();
 }
 
@@ -1008,7 +1008,7 @@ void UTIL_ScreenFadeWrite( const ScreenFade_t &fade, CBaseEntity *pEntity )
 {
 	if ( !pEntity || !pEntity->IsNetClient() )
 		return;
-
+	if ( ((CBasePlayer *)pEntity)->ShouldThrottleUserMessage( "Fade" ) ) return;
 	CSingleUserRecipientFilter user( (CBasePlayer *)pEntity );
 	user.MakeReliable();
 
@@ -2733,6 +2733,38 @@ void LoadAndSpawnEntities_ParseEntKVBlockHelper( CBaseEntity *pNode, KeyValues *
 }
 
 //-----------------------------------------------------------------------------
+// Return the closest living player to the given position, and the distance to it
+//-----------------------------------------------------------------------------
+CBasePlayer *UTIL_GetClosestPlayer( const Vector &pos, float *distance )
+{
+	CBasePlayer *closePlayer = NULL;
+	float closeDistSq = 999999999999.9f;
+
+	for ( int i = 1; i <= gpGlobals->maxClients; ++i )
+	{
+		CBasePlayer *player = UTIL_PlayerByIndex( i );
+
+		if ( !player || FNullEnt( player->edict() ) )
+			continue;
+
+		if ( !player->IsAlive() )
+			continue;
+
+		float distSq = ( player->WorldSpaceCenter() - pos ).LengthSqr();
+		if ( distSq < closeDistSq )
+		{
+			closeDistSq = distSq;
+			closePlayer = player;
+		}
+	}
+	
+	if ( distance )
+		*distance = (float)sqrt( closeDistSq );
+
+	return closePlayer;
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: Loads and parses a file and spawns entities defined in it.
 //-----------------------------------------------------------------------------
 bool UTIL_LoadAndSpawnEntitiesFromScript( CUtlVector <CBaseEntity*> &entities, const char *pScriptFile, const char *pBlock, bool bActivate )
@@ -2909,6 +2941,59 @@ void UTIL_BoundToWorldSize( Vector *pVecPos )
 	{
 		(*pVecPos)[ i ] = clamp( (*pVecPos)[ i ], MIN_COORD_FLOAT, MAX_COORD_FLOAT );
 	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Finds a prop by name in a send table or any table it includes
+//-----------------------------------------------------------------------------
+SendProp *UTIL_FindSendProp( SendTable *pTable, const char *pszPropName )
+{
+	for ( int i = 0, nProps = pTable->GetNumProps(); i < nProps; i++ )
+	{
+		SendProp *pProp = pTable->GetProp( i );
+		const char *pszName = pProp->m_pVarName;
+		DevMsg( 3, "Prop name is %s\n", pszName );
+		if ( pszName && !strcmp( pProp->m_pVarName, pszPropName ) )
+			return pProp;
+
+		if ( pProp->GetDataTable() )
+		{
+			SendProp *pFound = UTIL_FindSendProp( pProp->GetDataTable(), pszPropName );
+			if ( pFound )
+				return pFound;
+		}
+	}
+
+	return NULL;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Turns a send prop into an exclude prop for pszExcludeDTName, or back
+//-----------------------------------------------------------------------------
+bool UTIL_ToggleSendProp( const char *pszExcludeDTName, SendProp *pProp, bool bEnable )
+{
+	if ( !pszExcludeDTName || !pszExcludeDTName[0] || !pProp )
+		return false;
+
+	if ( !bEnable )
+	{
+		pProp->m_pExcludeDTName = pszExcludeDTName;
+		pProp->SetFlags( pProp->GetFlags() | SPROP_EXCLUDE );
+	}
+	else
+	{
+		pProp->m_pExcludeDTName = NULL;
+		pProp->SetFlags( pProp->GetFlags() & ~SPROP_EXCLUDE );
+	}
+	return true;
+}
+
+bool UTIL_ToggleSendProp( SendTable *pTable, const char *pszExcludeDTName, const char *pszPropName, bool bEnable )
+{
+	if ( !pszExcludeDTName || !pszExcludeDTName[0] || !pszPropName || !pszPropName[0] || !pTable )
+		return false;
+
+	return UTIL_ToggleSendProp( pszExcludeDTName, UTIL_FindSendProp( pTable, pszPropName ), bEnable );
 }
 
 //=============================================================================

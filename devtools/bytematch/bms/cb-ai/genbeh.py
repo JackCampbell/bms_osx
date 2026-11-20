@@ -225,11 +225,11 @@ def main():
         for key in ('SCHED_', 'TASK_', 'COND_'):
             decl[key].sort(key=lambda n: values.get(n, 0))
         for i, s in enumerate(decl['SCHED_']):
-            w('\t\t%s%s,' % (s, ' = BaseClass::NEXT_SCHEDULE' if i == 0 else ''))
+            w('\t\t%s%s,\t// %s' % (s, ' = BaseClass::NEXT_SCHEDULE' if i == 0 else '', hex(values[s]) if s in values else '?'))
         w('\t\tNEXT_SCHEDULE%s,' % ('' if decl['SCHED_'] else ' = BaseClass::NEXT_SCHEDULE'))
         w('')
         for i, s in enumerate(decl['TASK_']):
-            w('\t\t%s%s,' % (s, ' = BaseClass::NEXT_TASK' if i == 0 else ''))
+            w('\t\t%s%s,\t// %s' % (s, ' = BaseClass::NEXT_TASK' if i == 0 else '', hex(values[s]) if s in values else '?'))
         w('\t\tNEXT_TASK%s,' % ('' if decl['TASK_'] else ' = BaseClass::NEXT_TASK'))
         w('')
         for i, s in enumerate(decl['COND_']):

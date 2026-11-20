@@ -279,7 +279,7 @@ public:
 	virtual bool			HasHumanGibs( void );
 	virtual bool			HasAlienGibs( void );
 	virtual bool			ShouldKnowOfVictimsDeath( CBaseEntity *pVictim ) { return false; }
-	virtual bool			ShouldGib( const CTakeDamageInfo &info ) { return false; }	// Always ragdoll, unless specified by the leaf class
+	virtual bool			ShouldGib( const CTakeDamageInfo &info );
 	virtual void			FireWeaponBullets( const Vector &vecOrigin, const QAngle &vecAngles, int iWeaponID, int iMode, int iSeed );
 
 	float GetDamageAccumulator() { return m_flDamageAccumulator; }
