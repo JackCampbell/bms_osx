@@ -96,13 +96,7 @@ void HybridButton::OnKeyCodePressed( KeyCode code )
 
 	if ( ( localCode == KEY_XBUTTON_A ) )
 	{
-		bool bEnabled = true;
 		if ( !IsEnabled() )
-		{
-			bEnabled = false;
-		}
-
-		if ( !bEnabled )
 		{
 			vgui::surface()->PlaySound( "player/suit_denydevice.wav" );
 			return;
@@ -260,11 +254,11 @@ void HybridButton::OnCursorEntered()
 //=============================================================================
 void HybridButton::SetOpen()
 {
-	if ( m_isOpen )
-		return;
-	m_isOpen = true;
-
-	::PostMessageToAllSiblingsOfType< HybridButton >( this, new KeyValues( "OnSiblingHybridButtonOpened" ) );
+	if ( !m_isOpen )
+	{
+		m_isOpen = true;
+		::PostMessageToAllSiblingsOfType< HybridButton >( this, new KeyValues( "OnSiblingHybridButtonOpened" ) );
+	}
 }
 
 //=============================================================================
