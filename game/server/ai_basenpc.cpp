@@ -769,7 +769,7 @@ int CAI_BaseNPC::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 		}
 	}
 
-	if( (info.GetDamageType() & DMG_CRUSH) && !(info.GetDamageType() & DMG_PHYSGUN) && info.GetDamage() >= MIN_PHYSICS_FLINCH_DAMAGE )
+	if( (info.GetDamageType() & DMG_CRUSH) && info.GetDamage() >= MIN_PHYSICS_FLINCH_DAMAGE )
 	{
 		SetCondition( COND_PHYSICS_DAMAGE );
 	}
@@ -8204,7 +8204,7 @@ void CAI_BaseNPC::HandleAnimEvent( animevent_t *pEvent )
 			EmitSound( "AI_BaseNPC.BodyDrop_Heavy" );
 		}
 		break;
-
+	case AE_NPC_BODYDROP_LIGHT:
 	case NPC_EVENT_BODYDROP_LIGHT:
 		if ( GetFlags() & FL_ONGROUND )
 		{
