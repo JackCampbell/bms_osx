@@ -533,24 +533,24 @@ void CNPC_AlienGruntElite::RangeAttack()
 
 	Vector vecSrc;
 	QAngle angAngles;
-	if ( !GetAttachment( MUZZLE_ATTACHMENT_NAME, vecSrc, angAngles ) )
-		return;
-
-	if ( !m_Timer1218.IsElapsed() )
-		return;
-
-	if ( RandomFloat( 0, 1 ) > 0.8f )
+	if ( GetAttachment( MUZZLE_ATTACHMENT_NAME, vecSrc, angAngles ) )
 	{
-		ThrowSnark();
-		m_Timer1218.Start( 1.0f );
-	}
-	else
-	{
-		m_Timer1218.Start( 0.25f );
-		LightAttack( vecSrc, angAngles );
-	}
+		if ( !m_Timer1218.IsElapsed() )
+			return;
 
-	RangeAttackSound();
+		if ( RandomFloat( 0, 1 ) > 0.8f )
+		{
+			ThrowSnark();
+			m_Timer1218.Start( 1.0f );
+		}
+		else
+		{
+			m_Timer1218.Start( 0.25f );
+			LightAttack( vecSrc, angAngles );
+		}
+
+		RangeAttackSound();
+	}
 }
 
 const char* CNPC_AlienGruntElite::GetSquadSlotDebugName( int a0 )

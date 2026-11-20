@@ -270,7 +270,7 @@ void CNPC_HazardousEnvironmentCombatUnit::StartTouch( CBaseEntity *pOther )
 		Vector vecForce = pOther->EyePosition() - EyePosition();
 		VectorNormalize( vecForce );
 		vecForce *= flSpeed;
-		float flDamage = MIN( vecForce.Length() * 0.02f, 50.0f );
+		float flDamage = Min( vecForce.Length() * 0.02f, 50.0f );
 		if ( flDamage > 10.0f )
 		{
 			CTakeDamageInfo info( this, this, vecForce, EyePosition(), flDamage, DMG_CRUSH );

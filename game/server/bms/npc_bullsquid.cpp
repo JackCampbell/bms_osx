@@ -324,7 +324,8 @@ int CNPC_Bullsquid::SelectFailSchedule( int a0, int a1, int a2 )
 			return SCHED_SQUID_BASH;
 	}
 
-	if ( GetEnemy() && a0 == SCHED_ESTABLISH_LINE_OF_FIRE )
+	if ( GetEnemy() )
+	if ( a0 == SCHED_ESTABLISH_LINE_OF_FIRE )
 	{
 		if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
 			return SCHED_MELEE_ATTACK1;
