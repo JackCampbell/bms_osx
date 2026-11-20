@@ -282,25 +282,24 @@ HybridButton::State HybridButton::GetCurrentState()
 //=============================================================================
 void HybridButton::Paint()
 {
-	bool bDrawText, bDrawBlur, bPulse;
+	bool bPulse = false;
+	bool bDrawBlur = false;
+	bool bDrawText = true;
 	State curState = GetCurrentState();
 	switch ( curState )
 	{
 	case Focus:
-		bDrawText = true;
-		bDrawBlur = true;
 		bPulse = true;
+		bDrawBlur = true;
+		bDrawText = true;
 		break;
 	case Disabled:
 	case FocusDisabled:
-		bDrawText = ( m_hTextBlurFont == 0 );
-		bDrawBlur = true;
 		bPulse = false;
+		bDrawBlur = true;
+		bDrawText = ( m_hTextBlurFont == 0 );
 		break;
 	default:
-		bDrawText = true;
-		bDrawBlur = false;
-		bPulse = false;
 		break;
 	}
 
@@ -325,7 +324,7 @@ void HybridButton::Paint()
 		Color blurColor = state.m_TextColor;
 		if ( bDrawText )
 		{
-			int alpha = 30;
+			unsigned char alpha = 30;
 			if ( bPulse )
 			{
 				alpha = 60 + sin( Plat_FloatTime() * 4.0 ) * 30.0;
