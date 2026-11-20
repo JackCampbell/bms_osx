@@ -599,6 +599,10 @@ CNPC_Nihilanth::CNPC_Nihilanth() :
 	m_fDamageThreshold = 0.0f;
 	m_bGodMode = false;
 
+	myParams.zone = 0;
+	myParams.lastsched = 0;
+	myParams.hpLostTracker = 0.0f;
+	myParams.lastHpLostTime = 0.0f;
 	m_tNHState = NH_STATE_IDLE;
 	myParams.Reset();
 
@@ -4960,7 +4964,7 @@ void CNPC_Nihilanth::SummonWaveNPC( int nType, int nNodes, int nCount, const NIH
 		Warning( "Nihilanth:SummonWaveNPC -> Insuffient Nodes Required : ( %d ) Needed : ( %d ) \n", listNodes.Count(), nNodes );
 	}
 
-	int nPerNode = MIN( type.nPerNode, 5 );
+	int nPerNode = Min( 5, type.nPerNode );
 	int iNode = 0;
 	int iLast = m_SummonData.m_listSummonSpawnQueue.Count() - 1;
 	for ( int i = 0; i < nCount; i++ )
