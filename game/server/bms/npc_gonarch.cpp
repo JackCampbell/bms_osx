@@ -4072,19 +4072,10 @@ int CNPC_Gonarch::SelectScheduleChase()
 		}
 		else
 		{
-			bool bCharge;
-			if ( myParams.m_flEnemyDist <= 2000 )
-			{
-				bCharge = HasCondition( COND_GONARCH_CAN_CHARGE );
-			}
-			else
-			{
-				GON_ATK_STATE_t &charge = myParams.m_AttackTimers[GON_ATK_CHARGE];
-				bCharge = HasCondition( COND_GONARCH_CAN_CHARGE ) ||
-						  ( gpGlobals->curtime >= charge.m_flNextAttackTime && ( charge.m_nMaxInWindow <= 0 || charge.m_AttackTimes.Count() < charge.m_nMaxInWindow ) );
-			}
-
-			if ( bCharge )
+			GON_ATK_STATE_t &charge = myParams.m_AttackTimers[GON_ATK_CHARGE];
+			if ( myParams.m_flEnemyDist > 2000
+				? ( HasCondition( COND_GONARCH_CAN_CHARGE ) || ( charge.m_flNextAttackTime <= gpGlobals->curtime && ( charge.m_nMaxInWindow <= 0 || charge.m_AttackTimes.Count() < charge.m_nMaxInWindow ) ) )
+				: HasCondition( COND_GONARCH_CAN_CHARGE ) )
 			{
 				iWeights[GON_ATK_CHARGE] += dev_gnwt_Charge.GetInt();
 			}
@@ -4113,8 +4104,6 @@ int CNPC_Gonarch::SelectScheduleChase()
 				return SCHED_GONARCH_CHARGE_QUICK;
 
 			case GON_ATK_3:
-				return SCHED_GONARCH_CHASE_ENEMY_TOLERANCE;
-
 			case GON_ATK_CHASE:
 				return SCHED_GONARCH_CHASE_ENEMY_TOLERANCE;
 
