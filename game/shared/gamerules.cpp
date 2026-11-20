@@ -285,6 +285,11 @@ void CGameRules::RefreshSkillData ( bool forceUpdate )
 
 	SetSkillLevel( skill.IsValid() ? skill.GetInt() : 1 );
 
+	ConVarRef skill_puzzle( "skill_puzzle" );
+
+	SetSkillPuzzleLevel( skill_puzzle.IsValid() ? skill_puzzle.GetInt() : 1 );
+#line 287
+
 #ifdef HL2_DLL
 	// HL2 current only uses one skill config file that represents MEDIUM skill level and
 	// synthesizes EASY and HARD. (sjb)
@@ -878,7 +883,7 @@ void CGameRules::ClientSettingsChanged( CBasePlayer *pPlayer )
 	if ( pszFov )
 	{
 		int iFov = atoi(pszFov);
-		iFov = clamp( iFov, 75, 90 );
+		iFov = (int)clamp( (float)iFov, 20.0f, MAX_FOV );
 		pPlayer->SetDefaultFOV( iFov );
 	}
 
