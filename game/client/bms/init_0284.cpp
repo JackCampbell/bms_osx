@@ -99,7 +99,9 @@ void CBlackMesaSpectatorGUI::DrawSpectatedPlayer( int x, int y, int wide, int ta
 	{
 		IGameResources *gr = GameResources();
 		int iTarget = GetSpectatorTarget();
-		if ( iTarget <= 0 || !gr || iTarget > gpGlobals->maxClients || !gr->IsConnected( iTarget ) )
+		if ( iTarget <= 0 )
+			return;
+		if ( !gr || iTarget > gpGlobals->maxClients || !gr->IsConnected( iTarget ) )
 			return;
 
 		Color clrTitle = BmsUI_GetTeamColor( gr->GetTeam( iTarget ), g_clrBmsUIOrange );
@@ -122,10 +124,15 @@ void CBlackMesaSpectatorGUI::DrawSpectatedPlayer( int x, int y, int wide, int ta
 		BmsUI_DrawBackground( x, y, wide, tall );
 
 		const char *pszMode = NULL;
-		if ( iMode == OBS_MODE_FIXED )
+		switch ( iMode )
+		{
+		case OBS_MODE_FIXED:
 			pszMode = "#Spec_Mode2";
-		else if ( iMode == OBS_MODE_ROAMING )
+			break;
+		case OBS_MODE_ROAMING:
 			pszMode = "#Spec_Mode5";
+			break;
+		}
 
 		BmsUI_DrawTitleAndText( m_Style, x + BmsUI_YRes( 26 ), y, tall, x + wide, "#BMS_Spec_Spectating", g_clrBmsUIOrange,
 			BmsUI_Localize( pszMode ), g_clrBmsUIWhite );
