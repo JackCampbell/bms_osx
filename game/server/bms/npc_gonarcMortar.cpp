@@ -225,19 +225,22 @@ Vector VecCheckSplatToss2( CBaseEntity *pEnt, const Vector &vecSpot1, Vector vec
 	{
 		float flRise = flApex - vecSpot1.z;
 		float flFallTime = sqrt( flFall / flGravity );
+		float flVelZ;
 		if ( flTime > flFallTime )
 		{
 			float flRiseTime = flTime - flFallTime;
-			vecVelocity.z = flGravity * 0.5f * flRiseTime + flRise / flRiseTime;
+			float flTerm = flGravity * 0.5f * flRiseTime;
+			flVelZ = flTerm + flRise / flRiseTime;
 		}
 		else
 		{
-			vecVelocity.z = flRise / flTime - flTime * 0.5f * flGravity;
+			flVelZ = flRise / flTime - flTime * 0.5f * flGravity;
 		}
 
 		VectorNormalize( vecToss );
 		vecVelocity.x = vecToss.x * flSpeed;
 		vecVelocity.y = vecToss.y * flSpeed;
+		vecVelocity.z = flVelZ;
 		return vecVelocity;
 	}
 

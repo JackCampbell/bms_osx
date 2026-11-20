@@ -173,21 +173,29 @@ void CNPC_Lav::RunAI()
 {
 	if ( m_pEngineSP )
 	{
-		float flVolume = GetAbsVelocity().LengthSqr() / ( GetIdealSpeed() * GetIdealSpeed() );
-		CSoundEnvelopeController::GetController().SoundChangeVolume( m_pEngineSP, fpmax( flVolume, 0.5f ), 0 );
+		float flVelSqr = GetAbsVelocity().LengthSqr();
+		float flS1 = GetIdealSpeed();
+		float flS2 = GetIdealSpeed();
+		CSoundEnvelopeController::GetController().SoundChangeVolume( m_pEngineSP, fpmax( flVelSqr / ( flS1 * flS2 ), 0.5f ), 0 );
 	}
 
-	if ( IsAlive() && GetEnemy() && GetEnemy()->IsAlive() && gpGlobals->curtime - GetEnemyLastTimeSeen() <= 4.0f )
+	if ( IsAlive() && GetEnemy() && GetEnemy()->IsAlive() )
 	{
-		SetTargetPosition( GetEnemyLKP() );
-
-		if ( GetShotRegulator()->ShouldShoot() && m_angAimDelta.IsValid() && m_angAimDelta.Length() <= 0.25f )
+		if ( gpGlobals->curtime - GetEnemyLastTimeSeen() > 4.0f )
 		{
-			if ( FInViewCone( GetEnemyLKP() ) )
+		}
+		else
+		{
+			SetTargetPosition( GetEnemyLKP() );
+
+			if ( GetShotRegulator()->ShouldShoot() && m_angAimDelta.IsValid() && m_angAimDelta.Length() <= 0.25f )
 			{
-				m_flLastAttackTime = gpGlobals->curtime;
-				AddGesture( ACT_GESTURE_RANGE_ATTACK1 );
-				GetShotRegulator()->OnFiredWeapon();
+				if ( FInViewCone( GetEnemyLKP() ) )
+				{
+					m_flLastAttackTime = gpGlobals->curtime;
+					AddGesture( ACT_GESTURE_RANGE_ATTACK1 );
+					GetShotRegulator()->OnFiredWeapon();
+				}
 			}
 		}
 	}

@@ -399,18 +399,20 @@ void CNPC_Gargantua::MeleeAttack( bool bRight )
 			}
 			else if ( pHurt->GetMoveType() == MOVETYPE_VPHYSICS )
 			{
-				if ( pHurt->VPhysicsGetObject() && pHurt->VPhysicsGetObject()->IsMoveable() &&
-					pHurt->VPhysicsGetObject() && ( pHurt->VPhysicsGetObject()->GetGameFlags() & FVPHYSICS_PLAYER_HELD ) )
+				if ( pHurt->VPhysicsGetObject() && pHurt->VPhysicsGetObject()->IsMoveable() )
 				{
-					CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pHurt );
-					if ( pProp )
+					if ( pHurt->VPhysicsGetObject() && ( pHurt->VPhysicsGetObject()->GetGameFlags() & FVPHYSICS_PLAYER_HELD ) )
 					{
-						CTakeDamageInfo info( this, this, sk_gargantua_melee_dmg.GetFloat(), DMG_CLUB );
-						pProp->Break( this, info );
-					}
-					else
-					{
-						Pickup_ForcePlayerToDropThisObject( pHurt );
+						CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pHurt );
+						if ( pProp )
+						{
+							CTakeDamageInfo info( this, this, sk_gargantua_melee_dmg.GetFloat(), DMG_CLUB );
+							pProp->Break( this, info );
+						}
+						else
+						{
+							Pickup_ForcePlayerToDropThisObject( pHurt );
+						}
 					}
 				}
 			}
