@@ -732,7 +732,8 @@ void C_NewLightSpot::UpdateLight( void )
 	{
 		VMatrix matView;
 		MatrixSetIdentity( matView );
-		QAngle angCookie( m_Light.m_Face.m_angAngles.x, m_Light.m_Face.m_angAngles.y, angles.z );
+		QAngle angCookie = m_Light.m_Face.m_angAngles;
+		angCookie.z = angles.z;
 		matView.SetupMatrixOrgAngles( m_Light.m_Face.m_vecOrigin, angCookie );
 		VMatrix matProj;
 		MatrixSetIdentity( matProj );
@@ -940,9 +941,7 @@ void C_NewLightSpawner::Release( void )
 
 void C_NewLightSpawner::ClientThink( void )
 {
-	int nToCreate = m_nNumLights - m_nLightsCreated;
-	if ( nToCreate > 100 )
-		nToCreate = 100;
+	int nToCreate = MIN( m_nNumLights - m_nLightsCreated, 100 );
 	Vector vecForward = m_vecSpawnDir_Forward;
 	VectorNormalize( vecForward );
 	Vector vecRight = m_vecSpawnDir_Right;

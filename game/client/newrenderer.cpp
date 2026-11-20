@@ -872,41 +872,40 @@ void CNewRenderer::InitCustomRenderTargets( IMaterialSystem *pMaterialSystem )
 		fmtRim = IMAGE_FORMAT_UNKNOWN;
 		break;
 	case 4:
-		if ( nQuality == 4 )
+		switch ( nQuality )
 		{
-			fmtDepth = fmtDepth16;
-			fmtNormal = fmtNormal64;
-			fmtWarp = fmtWarpRGB;
-			fmtDiff = fmtDiff16;
-			fmtSpec = fmtNormal32;
-			fmtRim = fmtDiff10;
-		}
-		else if ( nQuality == 5 )
-		{
-			fmtDepth = fmtDepth32;
-			fmtNormal = fmtNormal64;
-			fmtWarp = fmtWarpRGB;
-			fmtDiff = fmtDiff16;
-			fmtSpec = fmtNormal32;
-			fmtRim = fmtDiff16;
-		}
-		else if ( nQuality == 3 )
-		{
+		case 3:
 			fmtDepth = fmtDepth16;
 			fmtNormal = fmtWarpARGB;
 			fmtWarp = fmtWarpRGB;
 			fmtDiff = fmtDiff16;
 			fmtSpec = fmtNormal32;
 			fmtRim = fmtDiff10;
-		}
-		else
-		{
+			break;
+		case 4:
+			fmtDepth = fmtDepth16;
+			fmtNormal = fmtNormal64;
+			fmtWarp = fmtWarpRGB;
+			fmtDiff = fmtDiff16;
+			fmtSpec = fmtNormal32;
+			fmtRim = fmtDiff10;
+			break;
+		case 5:
+			fmtDepth = fmtDepth32;
+			fmtNormal = fmtNormal64;
+			fmtWarp = fmtWarpRGB;
+			fmtDiff = fmtDiff16;
+			fmtSpec = fmtNormal32;
+			fmtRim = fmtDiff16;
+			break;
+		default:
 			fmtDepth = IMAGE_FORMAT_UNKNOWN;
 			fmtNormal = IMAGE_FORMAT_UNKNOWN;
 			fmtWarp = IMAGE_FORMAT_UNKNOWN;
 			fmtDiff = IMAGE_FORMAT_UNKNOWN;
 			fmtSpec = IMAGE_FORMAT_UNKNOWN;
 			fmtRim = IMAGE_FORMAT_UNKNOWN;
+			break;
 		}
 		break;
 	default:
@@ -3609,10 +3608,8 @@ void CNewRenderer::DrawSpotLights( const CViewSetup &view, CMatRenderContextPtr 
 
 	if ( gb_spot_debug_enabled.GetBool() )
 	{
-		if ( bShadows && gb_spot_shadow_debug_enabled.GetBool() )
-			pRenderContext->Bind( m_pSpotLightInsideMaterials[1] );
-		else
-			pRenderContext->Bind( m_pSpotLightInsideMaterials[0] );
+		bool bDbgShad = bShadows && gb_spot_shadow_debug_enabled.GetBool();
+		pRenderContext->Bind( bDbgShad ? m_pSpotLightInsideMaterials[1] : m_pSpotLightInsideMaterials[0] );
 		memcpy( &m_GBufferState.m_vecLightCenter, &m_SpotLightbf8.m_ShaderData, sizeof( newLightShaderData_t ) );
 		pRenderContext->SetGBufferState( m_GBufferState );
 		m_pLightMesh2->Draw();
@@ -3820,13 +3817,13 @@ void CNewRenderer::RenderShadowFace( newLightShadowFace_t *pFace, bool bStatic, 
 		vecRect = m_ShadowSlotRects[2][pFace->m_nIndex];
 		vecOffset = m_vecShadowTexelOffset[0];
 		break;
-	case NEWLIGHT_SHADOWRES_MEDIUM:
-		vecRect = m_ShadowSlotRects[1][pFace->m_nIndex];
-		vecOffset = m_vecShadowTexelOffset[1];
-		break;
 	case NEWLIGHT_SHADOWRES_HIGH:
 		vecRect = m_ShadowSlotRects[0][pFace->m_nIndex];
 		vecOffset = m_vecShadowTexelOffset[2];
+		break;
+	case NEWLIGHT_SHADOWRES_MEDIUM:
+		vecRect = m_ShadowSlotRects[1][pFace->m_nIndex];
+		vecOffset = m_vecShadowTexelOffset[1];
 		break;
 	default:
 		vecRect.Init();
@@ -3847,12 +3844,11 @@ void CNewRenderer::RenderShadowFace( newLightShadowFace_t *pFace, bool bStatic, 
 	shadowView.fov = nr_shadow_fov_overrite.GetFloat() < 0.0f ? pFace->m_flParams[6] : nr_shadow_fov_overrite.GetFloat();
 	shadowView.zNear = nr_shadow_nearz_overrite.GetFloat() < 0.0f ? pFace->m_flParams[4] : nr_shadow_nearz_overrite.GetFloat();
 	shadowView.zFar = nr_shadow_farz_overrite.GetFloat() < 0.0f ? pFace->m_flParams[5] : nr_shadow_farz_overrite.GetFloat();
-	shadowView.m_bDoBloomAndToneMapping = false;
-
 	VMatrix matView, matProj, matViewProj;
 	MatrixSetIdentity( matView );
 	MatrixSetIdentity( matProj );
 	MatrixSetIdentity( matViewProj );
+	shadowView.m_bDoBloomAndToneMapping = false;
 	shadowView.ComputeViewMatrices( &matView, &matProj, &matViewProj );
 	pFace->m_matShadow = matViewProj;
 
