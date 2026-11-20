@@ -1950,11 +1950,11 @@ bool CTexture::AllocateShaderAPITextures()
 	}
 	
 	bool bIsFloat = ( m_ImageFormat == IMAGE_FORMAT_RGBA16161616F ) || ( m_ImageFormat == IMAGE_FORMAT_R32F ) || 
-					( m_ImageFormat == IMAGE_FORMAT_RGB323232F ) || ( m_ImageFormat == IMAGE_FORMAT_RGBA32323232F ) ||
-					( m_ImageFormat == IMAGE_FORMAT_R16F ) || ( m_ImageFormat == IMAGE_FORMAT_G16R16F );
+					( m_ImageFormat == IMAGE_FORMAT_R16F ) || ( m_ImageFormat == IMAGE_FORMAT_G16R16F ) ||
+					( m_ImageFormat == IMAGE_FORMAT_RGB323232F ) || ( m_ImageFormat == IMAGE_FORMAT_RGBA32323232F );
 	
 	// Don't do sRGB on floating point textures
-	if ( !bIsFloat && ( m_nFlags & TEXTUREFLAGS_SRGB ) )
+	if ( ( m_nFlags & TEXTUREFLAGS_SRGB ) && !bIsFloat )
 	{
 		nCreateFlags |= TEXTURE_CREATE_SRGB;	// for Posix/GL only
 	}
@@ -3745,8 +3745,8 @@ bool CTexture::IsDepthTextureFormat( ImageFormat fmt )
 			 ( m_ImageFormat == IMAGE_FORMAT_D24S8 ) ||
 			 ( m_ImageFormat == IMAGE_FORMAT_D24X8 ) ||
 			 ( m_ImageFormat == IMAGE_FORMAT_D16_SHADOW ) ||
-			 ( m_ImageFormat == IMAGE_FORMAT_D24S8_SHADOW ) ||
 			 ( m_ImageFormat == IMAGE_FORMAT_D32_SHADOW ) ||
+			 ( m_ImageFormat == IMAGE_FORMAT_D24S8_SHADOW ) ||
 			 ( m_ImageFormat == IMAGE_FORMAT_D24X8_SHADOW ) );
 }
 
