@@ -185,6 +185,11 @@ public:
 		m_pPhase = NULL;
 	}
 
+	virtual ~CHudBootUpSequence()
+	{
+		ClearPanels();
+	}
+
 	virtual void Init();
 	virtual void LevelShutdown();
 	virtual bool ShouldDraw() { return !m_bFinished; }
