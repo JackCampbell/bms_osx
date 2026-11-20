@@ -154,38 +154,38 @@ void CBaseCharger::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE 
 	if ( m_flNextUse > gpGlobals->curtime )
 		return;
 
-	if ( m_bOn && HasCharge() && ChargeEntity( pActivator ) )
+	if ( !m_bOn || !HasCharge() || !ChargeEntity( pActivator ) )
 	{
-		StartCharging();
-
-		if ( !HasCharge() )
-		{
-			TurnOff();
-
-			if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
-			{
-				variant_t value;
-				value.SetFloat( m_flInitialCharge );
-				g_EventQueue.CancelEventOn( this, "Fill" );
-				g_EventQueue.AddEvent( this, "Fill", value, sk_charger_refill_delay.GetFloat(), this, this );
-			}
-
-			m_OnEmpty.FireOutput( pActivator, this );
-		}
-		else
-		{
-			m_OnUse.FireOutput( pActivator, this );
-		}
-
-		SetThink( &CBaseCharger::StopCharging );
-		SetNextThink( gpGlobals->curtime + 0.102f );
-		m_flNextUse = gpGlobals->curtime + 0.051f;
+		SetImpuseUse();
+		DenySound();
+		m_flNextUse = gpGlobals->curtime + 1.0f;
 		return;
 	}
 
-	SetImpuseUse();
-	DenySound();
-	m_flNextUse = gpGlobals->curtime + 1.0f;
+	StartCharging();
+
+	if ( HasCharge() )
+	{
+		m_OnUse.FireOutput( pActivator, this );
+	}
+	else
+	{
+		TurnOff();
+
+		if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+		{
+			variant_t value;
+			value.SetFloat( m_flInitialCharge );
+			g_EventQueue.CancelEventOn( this, "Fill" );
+			g_EventQueue.AddEvent( this, "Fill", value, sk_charger_refill_delay.GetFloat(), this, this );
+		}
+
+		m_OnEmpty.FireOutput( pActivator, this );
+	}
+
+	SetThink( &CBaseCharger::StopCharging );
+	SetNextThink( gpGlobals->curtime + 0.102f );
+	m_flNextUse = gpGlobals->curtime + 0.051f;
 }
 
 void CBaseCharger::TurnOn( void )
