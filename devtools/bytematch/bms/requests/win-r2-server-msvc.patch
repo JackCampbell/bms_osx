@@ -11,38 +11,6 @@ index bea973185..6ef38da70 100644
  	DEFINE_INPUTFUNC( FIELD_VOID, "EnableFollow", InputEnableFollow ),
  	DEFINE_INPUTFUNC( FIELD_VOID, "DisableFollow", InputDisableFollow ),
  	DEFINE_INPUTFUNC( FIELD_VOID, "CeaseFollowing", InputCeaseFollowing ),
-diff --git a/game/server/bms/env_tram_screen.cpp b/game/server/bms/env_tram_screen.cpp
-index 8ae28e1a0..aa950239f 100644
---- a/game/server/bms/env_tram_screen.cpp
-+++ b/game/server/bms/env_tram_screen.cpp
-@@ -216,6 +216,10 @@ END_SEND_TABLE()
- // Retail layout (server_srv.so 26713286: factory, KeyValue, InputAttachScreenToPropTrain)
- class CTramScreenLayoutCheck
- {
-+#ifdef POSIX
- 	static_assert( sizeof( CTramScreen ) == 0x3a8, "" );
-+#endif
-+#ifdef POSIX
- 	static_assert( offsetof( CBMS_FuncTrackTrain, m_hTramScreenListener ) == 0x440, "" );
-+#endif
- };
-diff --git a/game/server/bms/env_xen_portal.cpp b/game/server/bms/env_xen_portal.cpp
-index 0428a601b..1619eb69b 100644
---- a/game/server/bms/env_xen_portal.cpp
-+++ b/game/server/bms/env_xen_portal.cpp
-@@ -522,6 +522,12 @@ END_DATADESC()
- 
- LINK_ENTITY_TO_CLASS( env_xen_portal_template, CEnv_XenPortalTemplate );
- 
-+#ifdef POSIX
- COMPILE_TIME_ASSERT( sizeof( CEnv_XenPortalEffect ) == 904 );
-+#endif
-+#ifdef POSIX
- COMPILE_TIME_ASSERT( sizeof( CEnv_XenPortalMaker ) == 1116 );
-+#endif
-+#ifdef POSIX
- COMPILE_TIME_ASSERT( sizeof( CEnv_XenPortalTemplate ) == 1124 );
-+#endif
 diff --git a/game/server/bms/npc_beneathticle.cpp b/game/server/bms/npc_beneathticle.cpp
 index 7234bdd78..f31463e27 100644
 --- a/game/server/bms/npc_beneathticle.cpp
@@ -198,19 +166,6 @@ index 2ebff510e..ca2f8d75b 100644
  END_DATADESC()
  
  LINK_ENTITY_TO_CLASS( prop_nihi_shield, CPropNihilanthShield );
-diff --git a/game/server/bms/npc_nihi_teles.cpp b/game/server/bms/npc_nihi_teles.cpp
-index 037db1352..5b64109f7 100644
---- a/game/server/bms/npc_nihi_teles.cpp
-+++ b/game/server/bms/npc_nihi_teles.cpp
-@@ -21,7 +21,7 @@ BEGIN_DATADESC( CNihiPortalsTeleProp )
- 	DEFINE_FIELD( m_fTimePropHover, FIELD_FLOAT ),
- 	DEFINE_FIELD( m_pMyTeleProp, FIELD_CLASSPTR ),
- 	DEFINE_FIELD( m_bHoldingTeleprop, FIELD_BOOLEAN ),
--	DEFINE_FUNCTION( MyThink ),
-+	DEFINE_THINKFUNC( MyThink ),
- END_DATADESC()
- 
- IMPLEMENT_SERVERCLASS_ST( CNihiPortalsTeleProp, DT_NihiPortalsTeleProp )
 diff --git a/game/server/bms/npc_nihilanth_pylon.cpp b/game/server/bms/npc_nihilanth_pylon.cpp
 index 1559703dd..ef3af95c9 100644
 --- a/game/server/bms/npc_nihilanth_pylon.cpp
@@ -239,32 +194,6 @@ index 28271f4b6..16cd7746c 100644
  	DEFINE_FIELD( m_hOwner, FIELD_EHANDLE ),
  	DEFINE_FIELD( m_fLifeTime, FIELD_FLOAT ),
  END_DATADESC()
-diff --git a/game/server/bms/prop_hev_charger.cpp b/game/server/bms/prop_hev_charger.cpp
-index 11caab911..10a20d949 100644
---- a/game/server/bms/prop_hev_charger.cpp
-+++ b/game/server/bms/prop_hev_charger.cpp
-@@ -467,7 +467,7 @@ BEGIN_DATADESC( CPropChargerBase )
- 	DEFINE_OUTPUT( m_OnStartCharging, "OnStartCharging" ),
- 	DEFINE_OUTPUT( m_OnStopCharging, "OnStopCharging" ),
- 	DEFINE_OUTPUT( m_OnFinishedCharging, "OnFinishedCharging" ),
--	DEFINE_FUNCTION( ChargerThink ),
-+	DEFINE_THINKFUNC( ChargerThink ),
- END_DATADESC()
- 
- IMPLEMENT_SERVERCLASS_ST( CPropChargerBase, DT_PropChargerBase )
-diff --git a/game/server/bms/prop_trains.cpp b/game/server/bms/prop_trains.cpp
-index 48456e5a7..bd2483c7f 100644
---- a/game/server/bms/prop_trains.cpp
-+++ b/game/server/bms/prop_trains.cpp
-@@ -437,7 +437,7 @@ BEGIN_DATADESC( CBasePropTrain )
- 	DEFINE_KEYFIELD( m_bTrainDisabled, FIELD_BOOLEAN, "bTrainDisabled" ),
- 	DEFINE_FIELD( m_hNotificationLight, FIELD_EHANDLE ),
- 	DEFINE_FIELD( m_pPointL, FIELD_CLASSPTR ),
--	DEFINE_FUNCTION( TrainThink ),
-+	DEFINE_THINKFUNC( TrainThink ),
- 	DEFINE_INPUTFUNC( FIELD_VOID, "ClearParent", InputClearParent ),
- 	DEFINE_INPUTFUNC( FIELD_VOID, "InputMesaTrainOFF", InputMesaTrainOFF ),
- 	DEFINE_INPUTFUNC( FIELD_VOID, "InputMesaTrainON", InputMesaTrainON ),
 diff --git a/game/shared/bms/bms_player_shared.cpp b/game/shared/bms/bms_player_shared.cpp
 index 17b55edbc..e43e7efaf 100644
 --- a/game/shared/bms/bms_player_shared.cpp
@@ -278,18 +207,6 @@ index 17b55edbc..e43e7efaf 100644
  	DEFINE_EMBEDDED( m_persistentData ),
  	DEFINE_INPUTFUNC( FIELD_VOID, "ForceDropPhysObjects", InputForceDropPhysObjects ),
  	DEFINE_INPUTFUNC( FIELD_STRING, "PerformForcedWeaponDeploy", InputPerformForcedWeaponDeploy ),
-diff --git a/game/server/bms/bm_heatmap.cpp b/game/server/bms/bm_heatmap.cpp
---- a/game/server/bms/bm_heatmap.cpp
-+++ b/game/server/bms/bm_heatmap.cpp
-@@ -75,7 +75,7 @@ void CBlackMesaHeatMap::LevelInitPostEntity()
- 	m_DeathInfo.Purge();
- }
- 
--CBlackMesaHeatMap *BlackMesaHeatMapSystem()
-+IGameSystem *BlackMesaHeatMapSystem()
- {
- 	return &s_BlackMesaHeatMap;
- }
 diff --git a/game/shared/bms/weapon_crossbow.cpp b/game/shared/bms/weapon_crossbow.cpp
 --- a/game/shared/bms/weapon_crossbow.cpp
 +++ b/game/shared/bms/weapon_crossbow.cpp
