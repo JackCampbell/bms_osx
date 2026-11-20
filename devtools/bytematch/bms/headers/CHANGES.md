@@ -2319,6 +2319,30 @@ Landed unguarded, non-breaking, standalone. Linux verification (FASTAS + i386 `a
 
 0 regressions; **+1 strict exact (+1,863 B)** on Linux `engine.so` `client.o`.
 
+### 135. `public/raytrace.h` & `public/vgui_controls/Panel.h`: `virtual ~RayTracingEnvironment() {}` and `#ifdef KEYVALUES_H` for `PostMessageToAllSiblingsOfType` (intake `win-r2-headers-raytrace-panel.patch`)
+
+From `bms-win-r2` (`4d1199daa`, blob `2177572865ed8b6828f229244a022f358d8d743a`):
+1. `public/raytrace.h`: adds `virtual ~RayTracingEnvironment() {}` (Windows `vrad_dll.dll` / tool layout & vtable match;
+   zero Linux shipping `.so` modules link `raytrace.a`).
+2. `public/vgui_controls/Panel.h`: changes `#if 0` -> `#ifdef KEYVALUES_H` around the inline template definition of
+   `Panel::PostMessageToAllSiblingsOfType<S>( KeyValues *, float )` so callers that include `KeyValues.h` before
+   `Panel.h` (e.g. `bms-ui-r2` / `GameUI` `OptionsSubKeyboard` / `win-r2-ui-gameui-sectionedlist.patch`) can instantiate it.
+
+Landed unguarded, non-breaking, standalone. Linux verification (FASTAS + i386 `as`, `--rm --cpus 2`, `same.sh`, strict `.r3f`, `snap/int4` & `snap/er3`):
+- `raytrace`: `trace2.o` (30 non-debug sections; `.LFB4736 -> .LFB4740` confirms new destructor parsed) and `trace3.o`
+  (21 non-debug sections) both **`dis_same sym_same sec_same`** (`raytrace.cpp` has a pre-existing unrelated
+  `BoxSurfaceArea` redefinition vs `mathlib.h:1007` in both base and new; `raytrace.a` is not linked into any Linux
+  retail `.so`).
+- `vgui_controls` (vs retail `GameUI.so` `.r3f`): `Panel.o` (690 non-debug sections, `569 / 573`; `.LFB6591 -> .LFB6592`
+  confirms `#ifdef KEYVALUES_H` template body parsed), `PropertyPage.o` (128 secs, `27 / 27`, 100.0%),
+  `SectionedListPanel.o` (290 secs, `148 / 149`), and `AnimationController.o` (184 secs, `103 / 105`) all
+  **`dis_same sym_same sec_same`**.
+- `GameUI.so` (`.r3f`): `BasePanel.o` (730 secs, `271 / 271`, 100.0%), `OptionsSubKeyboard.o` (233 secs, `61 / 62`),
+  and `Options.o` (784 secs, `133 / 144`) all **`dis_same sym_same sec_same`**.
+- `engine.so` (`.r3f`): `vgui_basepanel.o` (62 secs, `18 / 18`, 100.0%) **`dis_same sym_same sec_same`**.
+
+0 regressions.
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
