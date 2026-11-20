@@ -342,11 +342,12 @@ void CNewLightDir::ThinkGodRays()
 		if ( m_flTransitionFraction <= 1.0f )
 		{
 			SetNextThink( gpGlobals->curtime + 0.016f );
-			return;
 		}
-
-		m_pTargetSettings = NULL;
-		m_flTransitionStart = 0;
+		else
+		{
+			m_pTargetSettings = NULL;
+			m_flTransitionStart = 0;
+		}
 	}
 }
 
@@ -832,13 +833,21 @@ void CNewLightPoint::InputSetColor( inputdata_t &inputdata )
 
 void CNewLightPoint::OnNewLightSelectedFromPicker()
 {
-	m_bLEditorSelected = true;
+	if ( !m_bLEditorSelected )
+		m_bLEditorSelected.GetForModify() = true;
 	selectedNewLight = this;
 
 	le_light_Pos.SetValue( GetAbsOrigin() );
 	le_light_Range.SetValue( m_fRange );
-	le_light_ColAmbient.SetValue( Vector( m_tColorAmbient.GetR(), m_tColorAmbient.GetG(), m_tColorAmbient.GetB() ) );
-	le_light_Col.SetValue( Vector( m_tColor.GetR(), m_tColor.GetG(), m_tColor.GetB() ) );
+	Vector vecColor;
+	vecColor.x = m_tColorAmbient.GetR();
+	vecColor.y = m_tColorAmbient.GetG();
+	vecColor.z = m_tColorAmbient.GetB();
+	le_light_ColAmbient.SetValue( vecColor );
+	vecColor.x = m_tColor.GetR();
+	vecColor.y = m_tColor.GetG();
+	vecColor.z = m_tColor.GetB();
+	le_light_Col.SetValue( vecColor );
 	le_light_Intensity.SetValue( m_fIntensity );
 	le_light_SpecMul.SetValue( m_fSpecMultiplier );
 	le_light_lightstyle.SetValue( m_iStyle );
@@ -1163,65 +1172,72 @@ void CNewLightSpot::SetUpBBoxCone()
 
 	if ( nr_light_spot_bbox_optimizie.GetInt() == 3 )
 	{
-		SetCollisionBounds( Vector( -16, -16, -16 ), Vector( 16, 16, 16 ) );
+		Vector vecMin( -16, -16, -16 );
+		Vector vecMax( 16, 16, 16 );
+		SetCollisionBounds( vecMin, vecMax );
+		return;
 	}
-	else if ( nr_light_spot_bbox_optimizie.GetInt() == 0 )
+	if ( nr_light_spot_bbox_optimizie.GetInt() == 0 )
 	{
 		float flSize = MIN( m_fRange, 8191.0f );
-		SetCollisionBounds( Vector( -flSize, -flSize, -flSize ), Vector( flSize, flSize, flSize ) );
+		Vector vecMin( -flSize, -flSize, -flSize );
+		Vector vecMax( flSize, flSize, flSize );
+		SetCollisionBounds( vecMin, vecMax );
+		return;
 	}
-	else if ( nr_light_spot_bbox_optimizie.GetInt() == 1 )
+	if ( nr_light_spot_bbox_optimizie.GetInt() == 1 )
 	{
 		float flSize = MIN( m_fRange, 8191.0f );
-		SetCollisionBounds( Vector( 0, -flSize, -flSize ), Vector( flSize, flSize, flSize ) );
+		Vector vecMin( 0, -flSize, -flSize );
+		Vector vecMax( flSize, flSize, flSize );
+		SetCollisionBounds( vecMin, vecMax );
+		return;
 	}
-	else
+
+	float flRange = m_fRange;
+	float flRadius = flRange;
+	if ( !nr_light_spot_mesh_volumesize_large.GetBool() )
 	{
-		float flRange = m_fRange;
-		float flRadius = flRange;
-		if ( !nr_light_spot_mesh_volumesize_large.GetBool() )
+		float flHalfAngle = DEG2RAD( phi * 0.5f );
+		if ( flHalfAngle <= DEG2RAD( 88.0f ) || flHalfAngle >= DEG2RAD( 92.0f ) )
 		{
-			float flHalfAngle = DEG2RAD( phi * 0.5f );
-			if ( flHalfAngle >= DEG2RAD( 92.0f ) || flHalfAngle <= DEG2RAD( 88.0f ) )
-			{
-				float s, c;
-				SinCos( flHalfAngle + DEG2RAD( 1.0f ), &s, &c );
-				flRadius = fabs( s ) * ( flRange / ( fabs( c ) + FLT_MIN ) ) + 1.0f;
-			}
+			float s, c;
+			SinCos( flHalfAngle + DEG2RAD( 1.0f ), &s, &c );
+			flRadius = fabs( s ) * ( flRange / ( fabs( c ) + FLT_MIN ) ) + 1.0f;
 		}
-
-		Vector vecPos = vec3_origin;
-		Vector vecMins = vecPos;
-		Vector vecMaxs = vecPos;
-
-		QAngle angles = GetAbsAngles();
-		if ( !m_bReverseDir )
-			angles.x = -angles.x;
-		angles.z = 0;
-
-		Vector vecForward;
-		AngleVectors( angles, &vecForward );
-		VectorNormalize( vecForward );
-		Vector vecDir = vecForward;
-		VectorNormalize( vecDir );
-		Vector vecRight( -vecDir.y, vecDir.x, 0 );
-		VectorNormalize( vecRight );
-		VectorNormalize( vecRight );
-		Vector vecUp = CrossProduct( vecDir, vecRight ) * flRadius;
-		vecRight *= flRadius;
-
-		Vector vecEnd = vecPos + vecDir * flRange;
-		AddPointToBounds( vecPos + vecEnd, vecMins, vecMaxs );
-		AddPointToBounds( vecPos + vecRight + vecUp, vecMins, vecMaxs );
-		AddPointToBounds( vecPos + vecRight - vecUp, vecMins, vecMaxs );
-		AddPointToBounds( vecPos - vecRight + vecUp, vecMins, vecMaxs );
-		AddPointToBounds( vecPos - vecRight - vecUp, vecMins, vecMaxs );
-		AddPointToBounds( vecEnd + vecRight + vecUp, vecMins, vecMaxs );
-		AddPointToBounds( vecEnd + vecRight - vecUp, vecMins, vecMaxs );
-		AddPointToBounds( vecEnd - vecRight + vecUp, vecMins, vecMaxs );
-		AddPointToBounds( vecEnd - vecRight - vecUp, vecMins, vecMaxs );
-		SetCollisionBounds( vecMins, vecMaxs );
 	}
+
+	Vector vecPos = vec3_origin;
+	Vector vecMins = vecPos;
+	Vector vecMaxs = vecPos;
+
+	const QAngle &absAng = GetAbsAngles();
+	QAngle angles( absAng.x, absAng.y, 0.0f );
+	if ( !m_bReverseDir )
+		angles.x = -angles.x;
+
+	Vector vecForward;
+	AngleVectors( angles, &vecForward );
+	VectorNormalize( vecForward );
+	Vector vecDir = vecForward;
+	VectorNormalize( vecDir );
+	Vector vecRight( -vecDir.y, vecDir.x, 0 );
+	VectorNormalize( vecRight );
+	VectorNormalize( vecRight );
+	Vector vecUp = CrossProduct( vecDir, vecRight ) * flRadius;
+	vecRight *= flRadius;
+
+	Vector vecEnd = vecPos + vecDir * flRange;
+	AddPointToBounds( vecPos + vecEnd, vecMins, vecMaxs );
+	AddPointToBounds( vecPos + vecRight + vecUp, vecMins, vecMaxs );
+	AddPointToBounds( vecPos + vecRight - vecUp, vecMins, vecMaxs );
+	AddPointToBounds( vecPos - vecRight + vecUp, vecMins, vecMaxs );
+	AddPointToBounds( vecPos - vecRight - vecUp, vecMins, vecMaxs );
+	AddPointToBounds( vecEnd + vecRight + vecUp, vecMins, vecMaxs );
+	AddPointToBounds( vecEnd + vecRight - vecUp, vecMins, vecMaxs );
+	AddPointToBounds( vecEnd - vecRight + vecUp, vecMins, vecMaxs );
+	AddPointToBounds( vecEnd - vecRight - vecUp, vecMins, vecMaxs );
+	SetCollisionBounds( vecMins, vecMaxs );
 }
 
 void CNewLightSpot::InputFixRotationBugDueToTram( inputdata_t &inputdata )
@@ -1295,24 +1311,35 @@ void CNewLightSpot::InputSetColor( inputdata_t &inputdata )
 
 void CNewLightSpot::OnNewLightSelectedFromPicker()
 {
-	m_bLEditorSelected = true;
+	if ( !m_bLEditorSelected )
+		m_bLEditorSelected.GetForModify() = true;
 	selectedNewLight = this;
 
 	le_light_Pos.SetValue( GetAbsOrigin() );
 	le_light_Range.SetValue( m_fRange );
-	le_light_ColAmbient.SetValue( Vector( m_tColorAmbient.GetR(), m_tColorAmbient.GetG(), m_tColorAmbient.GetB() ) );
-	le_light_Col.SetValue( Vector( m_tColor.GetR(), m_tColor.GetG(), m_tColor.GetB() ) );
+	Vector vecColor;
+	vecColor.x = m_tColorAmbient.GetR();
+	vecColor.y = m_tColorAmbient.GetG();
+	vecColor.z = m_tColorAmbient.GetB();
+	le_light_ColAmbient.SetValue( vecColor );
+	vecColor.x = m_tColor.GetR();
+	vecColor.y = m_tColor.GetG();
+	vecColor.z = m_tColor.GetB();
+	le_light_Col.SetValue( vecColor );
 	le_light_Intensity.SetValue( m_fIntensity );
 	le_light_SpecMul.SetValue( m_fSpecMultiplier );
 	le_light_lightstyle.SetValue( m_iStyle );
 
-	Vector vecAngles( GetAbsAngles().x, GetAbsAngles().y, GetAbsAngles().z );
-	le_light_angles.SetValue( vecAngles );
-	QAngle angles( vecAngles.x, vecAngles.y, vecAngles.z );
+	vecColor.x = GetAbsAngles().x;
+	vecColor.y = GetAbsAngles().y;
+	vecColor.z = GetAbsAngles().z;
+	le_light_angles.SetValue( vecColor );
 	Vector vecDir;
+	QAngle angles( vecColor.x, vecColor.y, vecColor.z );
 	AngleVectors( angles, &vecDir );
-	VectorNormalize( vecDir );
-	le_light_dir.SetValue( -vecDir );
+	vecDir.NormalizeInPlace();
+	vecDir = -vecDir;
+	le_light_dir.SetValue( vecDir );
 
 	le_light_innerangle.SetValue( theta );
 	le_light_outerangle.SetValue( phi );
