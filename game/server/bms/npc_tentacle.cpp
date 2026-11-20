@@ -156,7 +156,7 @@ bool CNPC_Tentacle::QueryHearSound( CSound *pSound )
 			return false;
 	}
 
-	if ( pSound->m_hOwner && FClassnameIs( pSound->m_hOwner, GetClassname() ) )
+	if ( pSound->m_hOwner && pSound->m_hOwner->ClassMatches( m_iClassname ) )
 		return false;
 
 	return BaseClass::QueryHearSound( pSound );
