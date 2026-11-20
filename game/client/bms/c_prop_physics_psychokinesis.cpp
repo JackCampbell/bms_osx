@@ -55,7 +55,7 @@ EXPOSE_INTERFACE( CMaterialProxyPsychokinesisCharge, IMaterialProxy, "Psychokine
 void CMaterialProxyPsychokinesisCharge::OnBind( void *pC_BaseEntity )
 {
 	C_BaseAnimating *pAnimating = BindArgToEntity( pC_BaseEntity )->GetBaseAnimating();
-	if ( !pAnimating || !NamesMatch( "prop_physics_psychokinesis", pAnimating->GetClassname() ) )
+	if ( !pAnimating || !FClassnameIs( pAnimating, "prop_physics_psychokinesis" ) )
 	{
 		SetFloatResult( 0.0f );
 		return;
