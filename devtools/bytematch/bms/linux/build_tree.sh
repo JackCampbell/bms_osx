@@ -42,6 +42,16 @@ mkdir -p "$V/lib" "$V/game" "$V/logs"
 python3 "$HERE/plan.py" --src "$SRC" "$@" > "$V/plan.tsv"
 [ -d "$STANDINS/lib" ] && cp -R "$STANDINS/lib/." "$V/lib/"
 . "$HERE/standin_mounts.sh"
+# FASTAS=1: cc1plus runs natively (Rosetta) in the amd64 image and gcc assembles with the i386 image's
+# `as` 2.22 from $I386AS (as.bin + its i386 libs; retail's jump relaxation); the i386 image runs under
+# qemu, about 4x slower. Code and data sections are byte-identical; .debug_line differs by gcc's
+# include-dir path. Compile only: the amd64 image's 32-bit libgcc isn't retail's, so link afterwards
+# with a normal (i386) run.
+if [ "${FASTAS:-0}" = 1 ]; then
+  [ "$TARGET" = objs ] || { echo "FASTAS=1 needs TARGET=objs; link with a normal run" >&2; exit 1; }
+  IMAGE=registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0
+  MOUNTS+=(-v "${I386AS:-/Volumes/Expansion/mac-ports/blackmesa-work/int4/i386as}":/i386as:ro -e COMPILER_PATH=/i386as)
+fi
 echo "build $VAR: $(grep -c . "$V/plan.tsv") projects, JOBS=$JOBS TARGET=$TARGET STD=$STD; logs in $V/logs"
 start=$(date +%s)
 docker run --rm --platform linux/amd64 --cpus "${CPUS:-4}" --name "${CNAME:-${CONTAINER_PREFIX:-bms-tree}}-$VAR-$$" \

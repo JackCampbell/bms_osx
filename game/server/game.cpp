@@ -51,7 +51,7 @@ ConVar	allowNPCs( "mp_allowNPCs","1", FCVAR_NOTIFY );
 const ConVar	*g_pDeveloper = NULL;
 
 
-ConVar suitvolume( "suitvolume", "0.25", FCVAR_ARCHIVE );
+ConVar suitvolume( "suitvolume", "0.25", FCVAR_ARCHIVE | FCVAR_REPLICATED );
 
 class CGameDLL_ConVarAccessor : public IConCommandBaseAccessor
 {

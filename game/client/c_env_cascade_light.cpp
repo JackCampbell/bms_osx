@@ -1336,7 +1336,7 @@ Vector CCascadeLightManager::GetShadowDirection()
 // bSetup indicates whether to execute once per frame setup code, do this in the buildlist (1st pass) pass only
 // Needed since this will get called twice on PS3 if 2 pass drawing is on
 // bSetup = true otherwise
-void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSetup, bool bSetup )
+void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSetup )
 {
 	m_bUnknown992e = false;
 
@@ -1435,10 +1435,10 @@ void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSet
 				if ( pLight->m_bXenMap )
 				{
 					if ( nQualityMode != CSMQUALITY_HIGH )
-						flMaxShadowDist = MIN( flMaxStaticShadowDist, 1500.0f );
+						flMaxStaticShadowDist = MIN( 1500.0f, flMaxStaticShadowDist );
 					else
-						flMaxShadowDist = MIN( flMaxStaticShadowDist, 1200.0f );
-					flMaxStaticShadowDist = flMaxShadowDist;
+						flMaxStaticShadowDist = MIN( 1200.0f, flMaxStaticShadowDist );
+					flMaxShadowDist = flMaxStaticShadowDist;
 				}
 			}
 			else if ( nQualityMode == CSMQUALITY_VERY_LOW )
@@ -1526,26 +1526,19 @@ void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSet
 		{
 			int nColor[3];
 			UTIL_StringToIntArray( nColor, 3, cl_csm_shadow_color.GetString() );
-			float flIntensity = cl_csm_shadow_color_intensity.GetFloat();
-			Vector vColor( nColor[0] / 255.0f, nColor[1] / 255.0f, nColor[2] / 255.0f );
+			Vector4D vColor( nColor[0] / 255.0f, nColor[1] / 255.0f, nColor[2] / 255.0f, cl_csm_shadow_color_intensity.GetFloat() );
 			if ( cl_csm_shadow_color_GAMMA.GetBool() )
 			{
-				vColor.x = GammaToLinearFullRange( vColor.x ) * flIntensity * 3.0f;
-				vColor.y = GammaToLinearFullRange( vColor.y ) * flIntensity * 3.0f;
-				vColor.z = GammaToLinearFullRange( vColor.z ) * flIntensity * 3.0f;
-				flIntensity = 1.0f / g_pMaterialSystemHardwareConfig->GetLightMapScaleFactor();
+				vColor.x = GammaToLinearFullRange( vColor.x ) * vColor.w * 3.0f;
+				vColor.y = GammaToLinearFullRange( vColor.y ) * vColor.w * 3.0f;
+				vColor.z = GammaToLinearFullRange( vColor.z ) * vColor.w * 3.0f;
+				vColor.w = 1.0f / g_pMaterialSystemHardwareConfig->GetLightMapScaleFactor();
 			}
 
 			CascadedShadowMappingState_t &curParams = m_curState.m_CSMParallelSplit.GetLightState().m_SunLightShaderParams;
-			curParams.m_vLightColor.x = vColor.x;
-			curParams.m_vLightColor.y = vColor.y;
-			curParams.m_vLightColor.z = vColor.z;
-			curParams.m_vLightColor.w = flIntensity;
+			curParams.m_vLightColor = vColor;
 			CascadedShadowMappingState_t &staticParams = staticLightState.m_SunLightShaderParams;
-			staticParams.m_vLightColor.x = vColor.x;
-			staticParams.m_vLightColor.y = vColor.y;
-			staticParams.m_vLightColor.z = vColor.z;
-			staticParams.m_vLightColor.w = flIntensity;
+			staticParams.m_vLightColor = vColor;
 		}
 
 		if ( !cl_csm_softshadow_override.GetBool() )
@@ -1855,8 +1848,8 @@ void CCascadeLightManager::RenderViews( CCascadeLightManager::CFullCSMState &sta
 			// The view->camera matrix only has 0,-1,1 values so it shouldn't affect precision.
 			shadowView.m_matCustomViewMatrix = ( g_matViewToCameraMatrix * VMatrix( cascadeFrustum.GetView() ) ).As3x4();
 
-			shadowView.m_matCustomProjMatrix = cascadeFrustum.GetProj();
 			shadowView.m_bCustomProjMatrix = true;
+			shadowView.m_matCustomProjMatrix = cascadeFrustum.GetProj();
 		}
 
 		cascadeFrustum.GetClipSpaceBounds( shadowView.m_OrthoLeft, shadowView.m_OrthoBottom, shadowView.m_OrthoRight, shadowView.m_OrthoTop );
@@ -1925,7 +1918,7 @@ void CCascadeLightManager::RenderViews( CCascadeLightManager::CFullCSMState &sta
 		// Render to the shadow depth texture with appropriate view
 		if ( !lightState.m_bStaticCascade )
 		{
-			const bool *pFlags = lightState.m_CascadeRenderFlags[ bIncludeViewModels ? 0 : nCascadeIndex ];
+			const bool *pFlags = bIncludeViewModels ? lightState.m_CascadeRenderFlags[0] : lightState.m_CascadeRenderFlags[nCascadeIndex];
 			view->UpdateCSMShadowDepthTexture( m_DummyColorTexture, m_ShadowDepthTexture, shadowView, pFlags[0], pFlags[1], pFlags[2], pFlags[3], pFlags[4], true );
 		}
 		else
@@ -2081,20 +2074,24 @@ bool CCascadeLightManager::InitRenderTargets()
 		break;
 
 	case CSMQUALITY_LOW:
-		if ( nMemoryUsage == 1 )
+		switch ( nMemoryUsage )
 		{
-			m_nDepthTextureResolution = 1536;
-			m_nUnknown10 = 2048;
-		}
-		else if ( nMemoryUsage == 2 )
-		{
-			m_nDepthTextureResolution = 2048;
-			m_nUnknown10 = 4096;
-		}
-		else
-		{
+		case 0:
 			m_nDepthTextureResolution = 1024;
 			m_nUnknown10 = 2048;
+			break;
+		case 1:
+			m_nDepthTextureResolution = 1536;
+			m_nUnknown10 = 2048;
+			break;
+		case 2:
+			m_nDepthTextureResolution = 2048;
+			m_nUnknown10 = 4096;
+			break;
+		default:
+			m_nDepthTextureResolution = 1024;
+			m_nUnknown10 = 2048;
+			break;
 		}
 		m_nUnknown9938 = 1;
 		m_bUnknown993c = true;
@@ -2113,20 +2110,24 @@ bool CCascadeLightManager::InitRenderTargets()
 		break;
 
 	case CSMQUALITY_MEDIUM:
-		if ( nMemoryUsage == 1 )
+		switch ( nMemoryUsage )
 		{
-			m_nDepthTextureResolution = 1536;
-			m_nUnknown10 = 2048;
-		}
-		else if ( nMemoryUsage == 2 )
-		{
-			m_nDepthTextureResolution = 2048;
-			m_nUnknown10 = 4096;
-		}
-		else
-		{
+		case 0:
 			m_nDepthTextureResolution = 1024;
 			m_nUnknown10 = 2048;
+			break;
+		case 1:
+			m_nDepthTextureResolution = 1536;
+			m_nUnknown10 = 2048;
+			break;
+		case 2:
+			m_nDepthTextureResolution = 2048;
+			m_nUnknown10 = 4096;
+			break;
+		default:
+			m_nDepthTextureResolution = 1024;
+			m_nUnknown10 = 2048;
+			break;
 		}
 		m_nUnknown9938 = 1;
 		m_bUnknown993c = true;
@@ -2146,25 +2147,24 @@ bool CCascadeLightManager::InitRenderTargets()
 		break;
 
 	case CSMQUALITY_HIGH:
-		if ( nMemoryUsage == 1 )
+		switch ( nMemoryUsage )
 		{
-			m_nDepthTextureResolution = 2048;
-			m_nUnknown10 = 4096;
-		}
-		else if ( nMemoryUsage == 2 )
-		{
-			m_nDepthTextureResolution = 4096;
-			m_nUnknown10 = 4096;
-		}
-		else if ( nMemoryUsage == 0 )
-		{
+		case 0:
 			m_nDepthTextureResolution = 1536;
 			m_nUnknown10 = 2048;
-		}
-		else
-		{
+			break;
+		case 1:
+			m_nDepthTextureResolution = 2048;
+			m_nUnknown10 = 4096;
+			break;
+		case 2:
+			m_nDepthTextureResolution = 4096;
+			m_nUnknown10 = 4096;
+			break;
+		default:
 			m_nDepthTextureResolution = 1024;
 			m_nUnknown10 = 2048;
+			break;
 		}
 		m_nUnknown9938 = 4;
 		m_bUnknown993c = true;
@@ -2188,25 +2188,24 @@ bool CCascadeLightManager::InitRenderTargets()
 		break;
 
 	case 4:
-		if ( nMemoryUsage == 1 )
+		switch ( nMemoryUsage )
 		{
-			m_nDepthTextureResolution = 2048;
-			m_nUnknown10 = 0;
-		}
-		else if ( nMemoryUsage == 2 )
-		{
-			m_nDepthTextureResolution = 4096;
-			m_nUnknown10 = 0;
-		}
-		else if ( nMemoryUsage == 0 )
-		{
+		case 0:
 			m_nDepthTextureResolution = 1536;
 			m_nUnknown10 = 0;
-		}
-		else
-		{
+			break;
+		case 1:
+			m_nDepthTextureResolution = 2048;
+			m_nUnknown10 = 0;
+			break;
+		case 2:
+			m_nDepthTextureResolution = 4096;
+			m_nUnknown10 = 0;
+			break;
+		default:
 			m_nDepthTextureResolution = 1024;
 			m_nUnknown10 = 2048;
+			break;
 		}
 		m_nUnknown9938 = 4;
 		m_bUnknown993c = false;
@@ -2283,8 +2282,9 @@ bool CCascadeLightManager::InitRenderTargets()
 
 	int nBackBufferWidth, nBackBufferHeight;
 	materials->GetBackBufferDimensions( nBackBufferWidth, nBackBufferHeight );
-	m_ShadowBufferTexture.Init( materials->CreateNamedRenderTargetTextureEx( "_rt_CSMShadowBuffer", nBackBufferWidth, nBackBufferHeight, RT_SIZE_FULL_FRAME_BUFFER,
-		materials->GetBackBufferFormat(), MATERIAL_RT_DEPTH_SHARED, TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT, CREATERENDERTARGETFLAGS_NOEDRAM ) );
+	ImageFormat shadowBufferFormat = materials->GetGbuffer_DepthRT_16();
+	m_ShadowBufferTexture.Init( materials->CreateNamedRenderTargetTextureEx2( "_rt_CSMShadowBuffer", nBackBufferWidth, nBackBufferHeight, RT_SIZE_FULL_FRAME_BUFFER,
+		shadowBufferFormat, MATERIAL_RT_DEPTH_SEPARATE, TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT, CREATERENDERTARGETFLAGS_NOEDRAM ) );
 
 	materials->EndRenderTargetAllocation();
 
@@ -2327,5 +2327,5 @@ CSMQualityMode_t CCascadeLightManager::GetCSMQualityMode()
 	if ( materials->GetCurrentConfigForVideoCard().m_nUnknown1 < nQualityMode )
 		cl_csm_qualitymode.SetValue( materials->GetCurrentConfigForVideoCard().m_nUnknown1 );
 
-	return CSMQUALITY_TOTAL_MODES;
+	return (CSMQualityMode_t)clamp( nQualityMode, (int)CSMQUALITY_TOTAL_MODES, (int)CSMQUALITY_TOTAL_MODES );
 }

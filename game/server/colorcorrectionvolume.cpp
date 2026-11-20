@@ -170,12 +170,18 @@ bool CColorCorrectionVolume::PassesTriggerFilters( CBaseEntity *pEntity )
 
 void CColorCorrectionVolume::StartTouch( CBaseEntity *pEntity )
 {
+	if ( !PassesTriggerFilters( pEntity ) )
+		return;
+
 	m_LastEnterTime = gpGlobals->curtime;
 	m_LastEnterWeight = m_Weight;
 }
 
 void CColorCorrectionVolume::EndTouch( CBaseEntity *pEntity )
 {
+	if ( !PassesTriggerFilters( pEntity ) )
+		return;
+
 	m_LastExitTime = gpGlobals->curtime;
 	m_LastExitWeight = m_Weight;
 }

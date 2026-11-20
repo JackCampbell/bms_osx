@@ -237,28 +237,28 @@ void CBasePlayer::QuickSwitchFire_Step1( void )
 	if ( m_nButtons & IN_QUICKFRAG )
 	{
 		CBaseCombatWeapon *pWeapon = GetActiveWeapon();
-		if ( pWeapon->GetWeaponID() == WEAPON_FRAG )
-		{
-			m_nButtons |= IN_ATTACK;
-		}
-		else
+		if ( pWeapon->GetWeaponID() != WEAPON_FRAG )
 		{
 			m_quickSwitchFire_originalWeapon = pWeapon->GetWeaponID() + 1;
 			SelectItem( "weapon_frag" );
+		}
+		else
+		{
+			m_nButtons |= IN_ATTACK;
 		}
 	}
 
 	if ( m_nButtons & IN_QUICKTRIPMINE )
 	{
 		CBaseCombatWeapon *pWeapon = GetActiveWeapon();
-		if ( pWeapon->GetWeaponID() == WEAPON_TRIPMINE )
-		{
-			m_nButtons |= IN_ATTACK;
-		}
-		else
+		if ( pWeapon->GetWeaponID() != WEAPON_TRIPMINE )
 		{
 			m_quickSwitchFire_originalWeapon = pWeapon->GetWeaponID() + 1;
 			SelectItem( "weapon_tripmine" );
+		}
+		else
+		{
+			m_nButtons |= IN_ATTACK;
 		}
 	}
 }
@@ -687,13 +687,13 @@ void CBasePlayer::UpdateStepSound( surfacedata_t *psurface, const Vector &vecOri
 			iSkipStep = 0;
 		}
 		psurface = physprops->GetSurfaceData( physprops->GetSurfaceIndex( "wade" ) );
-		fvol = 0.65;
+		fvol = bWalking ? 0.8f : 1.0f;
 		SetStepSoundTime( STEPSOUNDTIME_WATER_KNEE, bWalking );
 	}
 	else if ( GetWaterLevel() == WL_Feet )
 	{
 		psurface = physprops->GetSurfaceData( physprops->GetSurfaceIndex( "water" ) );
-		fvol = bWalking ? 0.2 : 0.5;
+		fvol = bWalking ? 0.8f : 1.0f;
 
 		SetStepSoundTime( STEPSOUNDTIME_WATER_FOOT, bWalking );
 	}
@@ -704,38 +704,9 @@ void CBasePlayer::UpdateStepSound( surfacedata_t *psurface, const Vector &vecOri
 
 		SetStepSoundTime( STEPSOUNDTIME_NORMAL, bWalking );
 
-		switch ( psurface->game.material )
-		{
-		default:
-		case CHAR_TEX_CONCRETE:						
-			fvol = bWalking ? 0.2 : 0.5;
-			break;
-
-		case CHAR_TEX_METAL:	
-			fvol = bWalking ? 0.2 : 0.5;
-			break;
-
-		case CHAR_TEX_DIRT:
-			fvol = bWalking ? 0.25 : 0.55;
-			break;
-
-		case CHAR_TEX_VENT:	
-			fvol = bWalking ? 0.4 : 0.7;
-			break;
-
-		case CHAR_TEX_GRATE:
-			fvol = bWalking ? 0.2 : 0.5;
-			break;
-
-		case CHAR_TEX_TILE:	
-			fvol = bWalking ? 0.2 : 0.5;
-			break;
-
-		case CHAR_TEX_SLOSH:
-			fvol = bWalking ? 0.2 : 0.5;
-			break;
-		}
+		fvol = bWalking ? 0.8f : 1.0f;
 	}
+#line 739
 	
 	// play the sound
 	// 65% volume if ducking
@@ -1923,9 +1894,6 @@ void CBasePlayer::SharedSpawn()
 	m_nRenderFX = kRenderFxNone;
 	m_flNextAttack	= gpGlobals->curtime;
 	m_flMaxspeed		= 0.0f;
-
-	MDLCACHE_CRITICAL_SECTION();
-	SetSequence( SelectWeightedSequence( ACT_IDLE ) );
 
 	if ( GetFlags() & FL_DUCKING ) 
 		SetCollisionBounds( VEC_DUCK_HULL_MIN, VEC_DUCK_HULL_MAX );

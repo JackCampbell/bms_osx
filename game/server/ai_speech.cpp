@@ -509,8 +509,11 @@ bool CAI_Expresser::Speak( AIConcept_t concept, const char *modifiers /*= NULL*/
 	bool spoke = SpeakDispatchResponse( concept, response, filter );
 	if ( pszOutResponseChosen )
 	{
-        const char *szResponse = response.GetResponsePtr();
-        Q_strncpy( pszOutResponseChosen, szResponse, bufsize );
+		if ( spoke )
+		{
+			const char *szResponse = response.GetResponsePtr();
+			Q_strncpy( pszOutResponseChosen, szResponse, bufsize );
+		}
 	}
 	
 	return spoke;
@@ -603,8 +606,6 @@ void CAI_Expresser::BlockSpeechUntil( float time )
 void CAI_Expresser::NoteSpeaking( float duration, float delay )
 {
 	duration += delay;
-	
-	GetSink()->OnStartSpeaking();
 
 	if ( duration <= 0 )
 	{
@@ -617,7 +618,10 @@ void CAI_Expresser::NoteSpeaking( float duration, float delay )
 		m_flStopTalkTime = gpGlobals->curtime + duration;
 	}
 
+	GetSink()->OnStartSpeaking();
+
 	m_flStopTalkTimeWithoutDelay = m_flStopTalkTime - delay;
+#line 622
 
 	SpeechMsg( GetOuter(), "NoteSpeaking( %f, %f ) (stop at %f)\n", duration, delay, m_flStopTalkTime );
 

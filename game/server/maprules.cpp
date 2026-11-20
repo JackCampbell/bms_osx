@@ -572,6 +572,8 @@ void CGamePlayerHurt::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TY
 // Flag: USE Only
 
 #define SF_PLAYEREQUIP_USEONLY			0x0001
+#define SF_PLAYEREQUIP_STRIPFIRST		0x0002
+#define SF_PLAYEREQUIP_STRIPSUIT		0x0004
 #define MAX_EQUIP		32
 
 class CGamePlayerEquip : public CRulePointEntity
@@ -630,7 +632,7 @@ bool CGamePlayerEquip::KeyValue( const char *szKeyName, const char *szValue )
 
 				m_weaponNames[i] = AllocPooledString(tmp);
 				m_weaponCount[i] = atoi(szValue);
-				m_weaponCount[i] = MAX(1,m_weaponCount[i]);
+				m_weaponCount[i] = MAX(0,m_weaponCount[i]);
 				return true;
 			}
 		}
@@ -653,19 +655,26 @@ void CGamePlayerEquip::Touch( CBaseEntity *pOther )
 
 void CGamePlayerEquip::EquipPlayer( CBaseEntity *pEntity )
 {
-	CBasePlayer *pPlayer = ToBasePlayer(pEntity);
-
-	if ( !pPlayer )
+	if ( !pEntity->IsPlayer() )
 		return;
+
+	CBasePlayer *pPlayer = (CBasePlayer *)pEntity;
+
+	if ( HasSpawnFlags( SF_PLAYEREQUIP_STRIPFIRST ) )
+	{
+		pPlayer->RemoveAllItems( HasSpawnFlags( SF_PLAYEREQUIP_STRIPSUIT ) );
+	}
+	else if ( HasSpawnFlags( SF_PLAYEREQUIP_STRIPSUIT ) )
+	{
+		pPlayer->RemoveSuit();
+	}
 
 	for ( int i = 0; i < MAX_EQUIP; i++ )
 	{
 		if ( !m_weaponNames[i] )
 			break;
-		for ( int j = 0; j < m_weaponCount[i]; j++ )
-		{
- 			pPlayer->GiveNamedItem( STRING(m_weaponNames[i]) );
-		}
+
+		pPlayer->GiveNamedItem( STRING(m_weaponNames[i]) );
 	}
 }
 

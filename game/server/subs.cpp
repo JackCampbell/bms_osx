@@ -60,7 +60,9 @@ END_DATADESC()
 
 
 // These are the new entry points to entities. 
+#if 0 // Black Mesa registers info_player_deathmatch in info_multiplayer_spawn.cpp
 LINK_ENTITY_TO_CLASS(info_player_deathmatch,CBaseDMStart);
+#endif
 LINK_ENTITY_TO_CLASS(info_player_start,CPointEntity);
 LINK_ENTITY_TO_CLASS(info_landmark,CPointEntity);
 
@@ -130,12 +132,6 @@ enum togglemovetypes_t
 	MOVE_TOGGLE_ANGULAR = 2,
 };
 
-IMPLEMENT_SERVERCLASS_ST( CBaseToggle, DT_BaseToggle )
-	SendPropVector( SENDINFO( m_vecFinalDest ) ),
-	SendPropInt( SENDINFO( m_movementType ) ),
-	SendPropFloat( SENDINFO( m_flMoveTargetTime ) ),
-END_SEND_TABLE()
-
 // Global Savedata for Toggle
 BEGIN_DATADESC( CBaseToggle )
 
@@ -156,6 +152,12 @@ BEGIN_DATADESC( CBaseToggle )
 	DEFINE_FIELD( m_movementType, FIELD_INTEGER ),	// Linear or angular movement? (togglemovetypes_t)
 
 END_DATADESC()
+
+IMPLEMENT_SERVERCLASS_ST( CBaseToggle, DT_BaseToggle )
+	SendPropVector( SENDINFO( m_vecFinalDest ) ),
+	SendPropInt( SENDINFO( m_movementType ) ),
+	SendPropFloat( SENDINFO( m_flMoveTargetTime ) ),
+END_SEND_TABLE()
 
 
 CBaseToggle::CBaseToggle()

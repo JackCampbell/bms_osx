@@ -289,6 +289,8 @@ BEGIN_DATADESC( CBasePlayer )
 	DEFINE_FIELD( m_vecCameraPVSOrigin, FIELD_POSITION_VECTOR ),
 
 	DEFINE_FIELD( m_hUseEntity, FIELD_EHANDLE ),
+	DEFINE_FIELD( m_bDuckEnabled, FIELD_BOOLEAN ),
+#line 292
 	DEFINE_FIELD( m_iTrain, FIELD_INTEGER ),
 	DEFINE_FIELD( m_iRespawnFrames, FIELD_FLOAT ),
 	DEFINE_FIELD( m_afPhysicsFlags, FIELD_INTEGER ),
@@ -382,8 +384,10 @@ BEGIN_DATADESC( CBasePlayer )
 	DEFINE_FIELD( m_vecWaterJumpVel, FIELD_VECTOR ),
 	DEFINE_FIELD( m_nImpulse, FIELD_INTEGER ),
 	DEFINE_FIELD( m_flSwimSoundTime, FIELD_TIME ),
+	DEFINE_FIELD( m_bHasWalkMovedSinceLastJump, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_vecLadderNormal, FIELD_VECTOR ),
-
+	DEFINE_FIELD( m_ladderSurfaceProps, FIELD_INTEGER ),
+#line 387
 	DEFINE_FIELD( m_flFlashTime, FIELD_TIME ),
 	DEFINE_FIELD( m_nDrownDmgRate, FIELD_INTEGER ),
 	DEFINE_FIELD( m_iSuicideCustomKillFlags, FIELD_INTEGER ),
@@ -415,7 +419,9 @@ BEGIN_DATADESC( CBasePlayer )
 	DEFINE_FIELD( m_flOldPlayerViewOffsetZ, FIELD_FLOAT ),
 	DEFINE_FIELD( m_bPlayerUnderwater, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_hViewEntity, FIELD_EHANDLE ),
-
+	DEFINE_FIELD( m_bShouldDrawPlayerWhileUsingViewEntity, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_quickSwitchFire_originalWeapon, FIELD_INTEGER ),
+#line 419
 	DEFINE_FIELD( m_hConstraintEntity, FIELD_EHANDLE ),
 	DEFINE_FIELD( m_vecConstraintCenter, FIELD_VECTOR ),
 	DEFINE_FIELD( m_flConstraintRadius, FIELD_FLOAT ),
@@ -625,6 +631,8 @@ CBasePlayer::CBasePlayer( )
 	m_bDuckToggled = false;
 	m_bPhysicsWasFrozen = false;
 
+	m_bDuckEnabled = true;
+
 	// Used to mask off buttons
 	m_afButtonDisabled = 0;
 	m_afButtonForced = 0;
@@ -642,6 +650,9 @@ CBasePlayer::CBasePlayer( )
 	m_flMovementTimeForUserCmdProcessingRemaining = 0.0f;
 
 	m_flLastObjectiveTime = -1.f;
+	m_bHasWalkMovedSinceLastJump = false;
+	m_quickSwitchFire_originalWeapon = -1;
+#line 651
 }
 
 CBasePlayer::~CBasePlayer( )
@@ -759,13 +770,8 @@ bool CBasePlayer::WantsLagCompensationOnEntity( const CBaseEntity *pEntity, cons
 
 	// get max distance player could have moved within max lag compensation time, 
 	// multiply by 1.5 to to avoid "dead zones"  (sqrt(2) would be the exact value)
-	float maxspeed;
-	CBasePlayer *pPlayer = ToBasePlayer( (CBaseEntity*)pEntity );
-	if ( pPlayer )
-		maxspeed = pPlayer->MaxSpeed();
-	else
-		maxspeed = 600;
-	float maxDistance = 1.5 * maxspeed * sv_maxunlag.GetFloat();
+	float maxDistance = ( pEntity->IsPlayer() ? ( 1.5 * ToBasePlayer( (CBaseEntity*)pEntity )->MaxSpeed() ) : ( 1.5 * 600.0 ) ) * sv_maxunlag.GetFloat();
+#line 775
 
 	// If the player is within this distance, lag compensate them in case they're running past us.
 	if ( vHisOrigin.DistTo( vMyOrigin ) < maxDistance )
@@ -984,7 +990,7 @@ void CBasePlayer::TraceAttack( const CTakeDamageInfo &inputInfo, const Vector &v
 		if ( bShouldBleed )
 #endif
 		{
-			SpawnBlood(ptr->endpos, vecDir, BloodColor(), info.GetDamage());// a little surface blood.
+			UTIL_BloodDrips( ptr->endpos, vecDir, BloodColor(), info.GetDamage(), this );// a little surface blood.
 			TraceBleed( info.GetDamage(), vecDir, ptr, info.GetDamageType() );
 		}
 
@@ -1188,7 +1194,7 @@ int CBasePlayer::OnTakeDamage( const CTakeDamageInfo &inputInfo )
 	m_lastDamageAmount = info.GetDamage();
 
 	// Armor. 
-	if (m_ArmorValue && !(info.GetDamageType() & (DMG_FALL | DMG_DROWN | DMG_POISON | DMG_RADIATION)) )// armor doesn't protect against fall or drown damage!
+	if (m_ArmorValue && !(info.GetDamageType() & (DMG_FALL | DMG_DROWN | DMG_POISON)) )// armor doesn't protect against fall or drown damage!
 	{
 		float flNew = info.GetDamage() * flRatio;
 
@@ -1689,7 +1695,10 @@ void CBasePlayer::Event_Killed( const CTakeDamageInfo &info )
 		Hints()->ResetHintTimers();
 	}
 
+	DeathSound( info );
+
 	g_pGameRules->PlayerKilled( this, info );
+#line 1700
 
 	gamestats->Event_PlayerKilled( this, info );
 
@@ -1732,6 +1741,8 @@ void CBasePlayer::Event_Killed( const CTakeDamageInfo &info )
 
 	pl.deadflag = true;
 	AddSolidFlags( FSOLID_NOT_SOLID );
+	m_takedamage = DAMAGE_NO;
+#line 1741
 	// force contact points to get flushed if no longer valid
 	// UNDONE: Always do this on RecheckCollisionFilter() ?
 	IPhysicsObject *pObject = VPhysicsGetObject();
@@ -2638,31 +2649,16 @@ bool CBasePlayer::SetObserverTarget(CBaseEntity *target)
 		return false;
 	
 	// set new target
-	m_hObserverTarget.Set( target ); 
+	m_hObserverTarget = target;
 
 	// reset fov to default
 	SetFOV( this, 0 );	
 	
 	if ( m_iObserverMode == OBS_MODE_ROAMING )
 	{
-		Vector	dir, end;
-		Vector	start = target->EyePosition();
-		
-		QAngle ang = target->EyeAngles();
-		ang.z = 0; // PASSTIME no view roll when spectating ball
-
-		AngleVectors( ang, &dir );
-		VectorNormalize( dir );
-		VectorMA( start, -64.0f, dir, end );
-
-		Ray_t ray;
-		ray.Init( start, end, VEC_DUCK_HULL_MIN	, VEC_DUCK_HULL_MAX );
-
-		trace_t	tr;
-		UTIL_TraceRay( ray, MASK_PLAYERSOLID, target, COLLISION_GROUP_PLAYER_MOVEMENT, &tr );
-
-		JumptoPosition( tr.endpos, ang );
+		JumptoPosition( target->GetAbsOrigin(), target->EyeAngles() );
 	}
+#line 2672
 	
 	return true;
 }
@@ -4430,6 +4426,7 @@ void CBasePlayer::UpdatePlayerSound ( void )
 		pSound->SetSoundOrigin( GetAbsOrigin() );
 		pSound->m_iType = SOUND_PLAYER;
 		pSound->m_iVolume = iVolume;
+		pSound->m_hOwner = this;
 	}
 
 	// Below are a couple of useful little bits that make it easier to visualize just how much noise the 
@@ -4993,12 +4990,15 @@ void CBasePlayer::Spawn( void )
 
 	m_Local.m_bDucked = false;// This will persist over round restart if you hold duck otherwise. 
 	m_Local.m_bDucking = false;
+	m_bDuckEnabled = true;
     SetViewOffset( VEC_VIEW_SCALED( this ) );
 	Precache();
 	
 	m_bitsDamageType = 0;
 	m_bitsHUDDamage = -1;
 	SetPlayerUnderwater( false );
+	m_quickSwitchFire_originalWeapon = -1;
+#line 4994
 
 	m_iTrain = TRAIN_NEW;
 	
@@ -5078,8 +5078,6 @@ void CBasePlayer::Spawn( void )
 
 	// track where we are in the nav mesh
 	UpdateLastKnownArea();
-
-	m_weaponFiredTimer.Invalidate();
 }
 
 void CBasePlayer::Activate( void )
@@ -5695,7 +5693,17 @@ CBaseEntity	*CBasePlayer::GiveNamedItem( const char *pszName, int iSubType, int 
 		pWeapon->SetSubType( iSubType );
 	}
 
+	GiveNamedItemPreSpawn( pent, bForce );
 	DispatchSpawn( pent );
+	GiveNamedItemPostSpawn( pent, bForce );
+
+	if ( pWeapon )
+	{
+		if ( iPrimaryAmmo >= 0 )
+			pWeapon->SetPrimaryAmmoCount( iPrimaryAmmo );
+		if ( iSecondaryAmmo >= 0 )
+			pWeapon->SetSecondaryAmmoCount( iSecondaryAmmo );
+	}
 
 	if ( pent != NULL && !(pent->IsMarkedForDeletion()) ) 
 	{
@@ -5703,6 +5711,7 @@ CBaseEntity	*CBasePlayer::GiveNamedItem( const char *pszName, int iSubType, int 
 	}
 
 	return pent;
+#line 5698
 }
 
 //-----------------------------------------------------------------------------
@@ -5888,19 +5897,8 @@ void CBasePlayer::ImpulseCommands( )
 	int iImpulse = (int)m_nImpulse;
 	switch (iImpulse)
 	{
-	case 100:
-        // temporary flashlight for level designers
-        if ( FlashlightIsOn() )
-		{
-			FlashlightTurnOff();
-		}
-        else 
-		{
-			FlashlightTurnOn();
-		}
-		break;
-
 	case 200:
+#line 5895
 		if ( sv_cheats->GetBool() )
 		{
 			CBaseCombatWeapon *pWeapon;
@@ -6472,9 +6470,9 @@ bool CBasePlayer::ClientCommand( const CCommand &args )
 			 args.ArgC() == 6 )
 		{
 			Vector origin;
-			origin.x = atof( args[1] );
-			origin.y = atof( args[2] );
-			origin.z = atof( args[3] );
+			origin.x = clamp( (float)atof( args[1] ), MIN_COORD_FLOAT, MAX_COORD_FLOAT );
+			origin.y = clamp( (float)atof( args[2] ), MIN_COORD_FLOAT, MAX_COORD_FLOAT );
+			origin.z = clamp( (float)atof( args[3] ), MIN_COORD_FLOAT, MAX_COORD_FLOAT );
 
 			QAngle angle;
 			angle.x = atof( args[4] );
@@ -6960,7 +6958,7 @@ QAngle CBasePlayer::AutoaimDeflection( Vector &vecSrc, autoaim_params_t &params 
 
 	CBaseEntity *pEntHit = tr.m_pEnt;
 
-	if ( pEntHit && pEntHit->m_takedamage != DAMAGE_NO && pEntHit->GetHealth() > 0 )
+	if ( !IsPlayerHoldingItem( pEntHit ) && pEntHit && pEntHit->m_takedamage != DAMAGE_NO && pEntHit->GetHealth() > 0 )
 	{
 		// don't look through water
 		if (!((GetWaterLevel() != 3 && pEntHit->GetWaterLevel() == 3) || (GetWaterLevel() == 3 && pEntHit->GetWaterLevel() == 0)))
@@ -7002,7 +7000,7 @@ QAngle CBasePlayer::AutoaimDeflection( Vector &vecSrc, autoaim_params_t &params 
 	}
 
 	bestent = AutoAimSystem()->GetBestAutoAimCandidate( this, bestdir, params.m_fMaxDist, params.m_fScale );
-	if ( bestent )
+	if ( bestent && !IsPlayerHoldingItem( bestent ) )
 	{
 		QAngle bestang;
 
@@ -7020,7 +7018,7 @@ QAngle CBasePlayer::AutoaimDeflection( Vector &vecSrc, autoaim_params_t &params 
 		// Autoaim detected a target for us. Aim automatically at its bodytarget.
 		params.m_hAutoAimEntity.Set(bestent);
 		params.m_vecAutoAimDir = bestdir;
-		params.m_vecAutoAimPoint = bestent->BodyTarget( vecSrc, false );
+		params.m_vecAutoAimPoint = bestent->GetAutoAimCenter();
 		params.m_bAutoAimAssisting = true;
 
 		return bestang;
@@ -9005,7 +9003,7 @@ const QAngle CPlayerInfo::GetLocalAngles( void )
 	}
 	else
 	{
-		return QAngle();
+		return QAngle( 0, 0, 0 );
 	}
 }
 

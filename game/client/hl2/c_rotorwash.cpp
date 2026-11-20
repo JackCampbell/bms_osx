@@ -256,6 +256,7 @@ void C_RotorWashEmitter::ClientThink( void )
 	{
 		// Get our x,y on the unit circle
 		SinCos( yaw, &vecForward.y, &vecForward.x );
+		vecForward.z = 0.0f;
 		
 		// Increment ahead
 		yaw += yawIncr;

@@ -72,8 +72,6 @@ public:
 
 	virtual void LevelInitPreEntity()
 	{
-		m_flNextNameLockCheckTime = 0.f;
-		m_flNextKickCheckTime = 0.f;
 	}
 
 	virtual void FrameUpdatePostEntityThink( void )

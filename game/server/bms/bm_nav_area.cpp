@@ -261,7 +261,7 @@ struct GameAttributeLookup
 	unsigned int attribute;
 };
 
-static GameAttributeLookup s_GameAttributeTable[] =
+static GameAttributeLookup gameAttributeTable[] =
 {
 	{ "PLAYER_BASE", 1 },
 
@@ -296,12 +296,12 @@ static int GameAttributeAutocomplete( const char *input, char commands[ COMMAND_
 	int partialArgLength = Q_strlen( partialArg );
 
 	int count = 0;
-	for( unsigned int i=0; s_GameAttributeTable[i].name && count < COMMAND_COMPLETION_MAXITEMS; ++i )
+	for( unsigned int i=0; gameAttributeTable[i].name && count < COMMAND_COMPLETION_MAXITEMS; ++i )
 	{
-		if ( !Q_strnicmp( s_GameAttributeTable[i].name, partialArg, partialArgLength ) )
+		if ( !Q_strnicmp( gameAttributeTable[i].name, partialArg, partialArgLength ) )
 		{
 			// Add to the autocomplete array
-			Q_snprintf( commands[ count++ ], COMMAND_COMPLETION_ITEM_LENGTH, "%s %s", command, s_GameAttributeTable[i].name );
+			Q_snprintf( commands[ count++ ], COMMAND_COMPLETION_ITEM_LENGTH, "%s %s", command, gameAttributeTable[i].name );
 		}
 	}
 
@@ -311,11 +311,11 @@ static int GameAttributeAutocomplete( const char *input, char commands[ COMMAND_
 
 static unsigned int NameToGameAttribute( const char *name )
 {
-	for( unsigned int i=0; s_GameAttributeTable[i].name; ++i )
+	for( unsigned int i=0; gameAttributeTable[i].name; ++i )
 	{
-		if ( !Q_stricmp( s_GameAttributeTable[i].name, name ) )
+		if ( !Q_stricmp( gameAttributeTable[i].name, name ) )
 		{
-			return s_GameAttributeTable[i].attribute;
+			return gameAttributeTable[i].attribute;
 		}
 	}
 

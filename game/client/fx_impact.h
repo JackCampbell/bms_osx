@@ -14,7 +14,7 @@
 #include "istudiorender.h"
 
 // Parse the impact data from the server's data block
-C_BaseEntity *ParseImpactData( const CEffectData &data, Vector *vecOrigin, Vector *vecStart, Vector *vecShotDir, short &nSurfaceProp, int &iMaterial, int &iDamageType, int &iHitbox );
+C_BaseEntity *ParseImpactData( const CEffectData &data, Vector *vecOrigin, Vector *vecStart, Vector *vecShotDir, short &nSurfaceProp, int &iMaterial, float &flMagnitude, int &iDamageType, int &iHitbox );
 
 // Get the decal name to use based on an impact with the specified entity, surface material, and damage type
 char const *GetImpactDecal( C_BaseEntity *pEntity, int iMaterial, int iDamageType );
@@ -27,7 +27,7 @@ enum
 	IMPACT_REPORT_RAGDOLL_IMPACTS = 0x2,
 };
 
-bool Impact( Vector &vecOrigin, Vector &vecStart, int iMaterial, int iDamageType, int iHitbox, C_BaseEntity *pEntity, trace_t &tr, int nFlags = 0, int maxLODToDecal = ADDDECAL_TO_ALL_LODS );
+bool Impact( Vector &vecOrigin, Vector &vecStart, int iMaterial, float flMagnitude, int iDamageType, int iHitbox, C_BaseEntity *pEntity, trace_t &tr, int nFlags = 0, int maxLODToDecal = ADDDECAL_TO_ALL_LODS );
 
 // Flags for PerformCustomEffects
 enum
@@ -53,7 +53,7 @@ class CRagdollEnumerator : public IPartitionEnumerator
 {
 public:
 	// Forced constructor
-	CRagdollEnumerator( Ray_t& shot, int iDamageType );
+	CRagdollEnumerator( Ray_t& shot, float flMagnitude, int iDamageType );
 
 	// Actual work code
 	virtual IterationRetval_t EnumElement( IHandleEntity *pHandleEntity );
@@ -63,6 +63,7 @@ public:
 private:
 	Ray_t			m_rayShot;
 	int				m_iDamageType;
+	float			m_flMagnitude;
 	bool			m_bHit;
 };
 

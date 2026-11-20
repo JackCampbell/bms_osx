@@ -470,13 +470,14 @@ void CNPCMaker::MakeNPC( void )
 	pent->SetOwnerEntity( this );
 	DispatchActivate( pent );
 
+	SpawnScheduleCheck( pent );
+
 	if ( m_ChildTargetName != NULL_STRING )
 	{
 		// if I have a netname (overloaded), give the child NPC that name as a targetname
 		pent->SetName( m_ChildTargetName );
 	}
 
-	SpawnScheduleCheck( pent );
 	ChildPostSpawn( pent );
 
 	m_nLiveChildren++;// count this NPC

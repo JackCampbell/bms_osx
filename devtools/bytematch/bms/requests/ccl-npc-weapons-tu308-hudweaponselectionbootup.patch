@@ -1,0 +1,78 @@
+diff --git a/game/client/bms/init_0308.cpp b/game/client/bms/init_0308.cpp
+index 80cc5e02c..5cd5783a3 100644
+--- a/game/client/bms/init_0308.cpp
++++ b/game/client/bms/init_0308.cpp
+@@ -67,6 +67,8 @@ public:
+ 	virtual void OnThink();
+ 	virtual void Paint();
+ 
++	friend void HudWeaponSelectionBootUp();
++
+ private:
+ 	void ResetValues()
+ 	{
+@@ -167,6 +169,64 @@ public:
+ 	virtual bool IsPrimary() { return false; }
+ };
+ 
++void HudWeaponSelectionBootUp()
++{
++	CHudBaseAmmo *pPrimary = (CHudBaseAmmo *)gHUD.FindElement( "CHudWeaponPrimaryAmmo" );
++	CHudBaseAmmo *pSecondary = (CHudBaseAmmo *)gHUD.FindElement( "CHudSecondaryPrimaryAmmo" );
++
++	if ( pPrimary )
++	{
++		AnimationController *pController = GetAnimationController();
++		if ( pController )
++		{
++			pPrimary->m_nClipAmmo = 99;
++			pPrimary->m_nClipMaxAmmo = 99;
++			pPrimary->m_nReserveMaxAmmo = 99;
++			pPrimary->m_nReserveAmmo = 99;
++			pPrimary->m_bBootingUp = 1.0f;
++			pController->QueueAnimationCommand( pPrimary, "clipammo", 0, 0.1f, 3.0f, AnimationController::INTERPOLATOR_LINEAR );
++			pController->QueueAnimationCommand( pPrimary, "reserveammo", 0, 0.1f, 3.0f, AnimationController::INTERPOLATOR_LINEAR );
++			pController->QueueAnimationCommand( pPrimary, "bootingup", 0, 0.0f, 5.0f, AnimationController::INTERPOLATOR_LINEAR );
++			pController->QueueAnimationCommand( pPrimary, "clipammo", -1, 3.1f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
++			pController->QueueAnimationCommand( pPrimary, "reserveammo", -1, 3.1f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
++			pController->QueueAnimationCommand( pPrimary, "clipmaxammo", -1, 3.1f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
++			pController->QueueAnimationCommand( pPrimary, "reservemaxammo", -1, 3.1f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
++			pController->QueueAnimationCommand( pPrimary, "ClipFGColor", pPrimary->m_cWarnBrightTextFGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
++			pController->QueueAnimationCommand( pPrimary, "ClipFGColor", pPrimary->m_cWarnTextFGColor, 0.1f, 1.2f, AnimationController::INTERPOLATOR_LINEAR );
++			pController->QueueAnimationCommand( pPrimary, "ClipBGColor", pPrimary->m_cWarnTextBGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
++			pController->QueueAnimationCommand( pPrimary, "ReserveFGColor", pPrimary->m_cWarnBrightTextFGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
++			pController->QueueAnimationCommand( pPrimary, "ReserveFGColor", pPrimary->m_cWarnTextFGColor, 0.1f, 1.2f, AnimationController::INTERPOLATOR_LINEAR );
++			pController->QueueAnimationCommand( pPrimary, "ReserveBGColor", pPrimary->m_cWarnTextBGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
++		}
++	}
++
++	if ( pSecondary )
++	{
++		AnimationController *pController = GetAnimationController();
++		if ( pController )
++		{
++			pSecondary->m_nClipAmmo = 99;
++			pSecondary->m_nClipMaxAmmo = 99;
++			pSecondary->m_nReserveMaxAmmo = 99;
++			pSecondary->m_nReserveAmmo = 99;
++			pSecondary->m_bBootingUp = 1.0f;
++			pController->QueueAnimationCommand( pSecondary, "clipammo", 0, 0.1f, 3.0f, AnimationController::INTERPOLATOR_LINEAR );
++			pController->QueueAnimationCommand( pSecondary, "reserveammo", 0, 0.1f, 3.0f, AnimationController::INTERPOLATOR_LINEAR );
++			pController->QueueAnimationCommand( pSecondary, "bootingup", 0, 0.0f, 5.0f, AnimationController::INTERPOLATOR_LINEAR );
++			pController->QueueAnimationCommand( pSecondary, "clipammo", -1, 3.1f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
++			pController->QueueAnimationCommand( pSecondary, "reserveammo", -1, 3.1f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
++			pController->QueueAnimationCommand( pSecondary, "clipmaxammo", -1, 3.1f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
++			pController->QueueAnimationCommand( pSecondary, "reservemaxammo", -1, 3.1f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
++			pController->QueueAnimationCommand( pSecondary, "ClipFGColor", pSecondary->m_cWarnBrightTextFGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
++			pController->QueueAnimationCommand( pSecondary, "ClipFGColor", pSecondary->m_cWarnTextFGColor, 0.1f, 1.2f, AnimationController::INTERPOLATOR_LINEAR );
++			pController->QueueAnimationCommand( pSecondary, "ClipBGColor", pSecondary->m_cWarnTextBGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
++			pController->QueueAnimationCommand( pSecondary, "ReserveFGColor", pSecondary->m_cWarnBrightTextFGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
++			pController->QueueAnimationCommand( pSecondary, "ReserveFGColor", pSecondary->m_cWarnTextFGColor, 0.1f, 1.2f, AnimationController::INTERPOLATOR_LINEAR );
++			pController->QueueAnimationCommand( pSecondary, "ReserveBGColor", pSecondary->m_cWarnTextBGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
++		}
++	}
++}
++
+ DECLARE_HUDELEMENT( CHudWeaponPrimaryAmmo );
+ DECLARE_HUDELEMENT( CHudSecondaryPrimaryAmmo );
+ 

@@ -46,6 +46,7 @@ ConceptInfo_t g_ConceptInfos[] =
 	{ 	TLK_STARE,			SPEECH_IDLE, 		-1,		-1,		-1,		-1,		180,	 0,		AICF_DEFAULT | AICF_TARGET_PLAYER, },
 	{ 	TLK_LOOK,			SPEECH_PRIORITY, 	-1,		-1,		-1,		-1,		-1,		-1,		AICF_DEFAULT | AICF_TARGET_PLAYER, },
 	{ 	TLK_HELLO,			SPEECH_IDLE, 		5,		10,		-1,		-1,		-1,		-1,		AICF_DEFAULT | AICF_SPEAK_ONCE | AICF_PROPAGATE_SPOKEN | AICF_TARGET_PLAYER,	},
+	{ 	TLK_VITALIDLE,		SPEECH_IDLE, 		-1,		-1,		-1,		-1,		-1,		-1,		AICF_DEFAULT | AICF_TARGET_PLAYER,	},
 	{ 	TLK_PHELLO,			SPEECH_IDLE, 		-1,		-1,		-1,		-1,		-1,		-1,		AICF_DEFAULT | AICF_SPEAK_ONCE | AICF_PROPAGATE_SPOKEN | AICF_TARGET_PLAYER,	},
 	{ 	TLK_HELLO_NPC,		SPEECH_IDLE, 		5,		10,		-1,		-1,		-1,		-1,		AICF_DEFAULT | AICF_QUESTION | AICF_SPEAK_ONCE,	},
 	{ 	TLK_PIDLE,			SPEECH_IDLE, 		-1,		-1,		-1,		-1,		-1,		-1,		AICF_DEFAULT,	},
@@ -125,6 +126,10 @@ ConceptInfo_t g_ConceptInfos[] =
 
 	// Passenger behaviour
 	{ TLK_PASSENGER_NEW_RADAR_CONTACT,		SPEECH_IMPORTANT,	-1,		-1,		-1,		-1,		-1,		-1,		AICF_DEFAULT,	},	
+	{ "TLK_FRIENDLYFIRE",					SPEECH_IMPORTANT,	-1,		-1,		-1,		-1,		-1,		-1,		AICF_DEFAULT,	},
+	{ TLK_DEATH,							SPEECH_IMPORTANT,	-1,		-1,		-1,		-1,		-1,		-1,		AICF_DEFAULT,	},
+	{ "TLK_NEW_ENEMY",						SPEECH_IMPORTANT,	-1,		-1,		-1,		-1,		15,		30,		AICF_DEFAULT,	},
+#line 126
 };
 
 //-----------------------------------------------------------------------------
@@ -457,30 +462,27 @@ void CAI_PlayerAlly::GatherEnemyConditions( CBaseEntity *pEnemy )
 #ifdef HL2_DLL
 		if ( HasCondition( COND_SEE_ENEMY ) && ( pEnemy->Classify() != CLASS_BULLSEYE ) )
 		{
-			if( Classify() == CLASS_PLAYER_ALLY_VITAL && hl2_episodic.GetBool() )
-			{
-				CBasePlayer *pPlayer = AI_GetSinglePlayer();
+			CBasePlayer *pPlayer = AI_GetSinglePlayer();
 
-				if( pPlayer )
+			if( pPlayer )
+			{
+				// If I can see the player, and the player would see this enemy if he turned around...
+				if( !pPlayer->FInViewCone(pEnemy) && FVisible( pPlayer ) && pPlayer->FVisible(pEnemy) )
 				{
-				
-					// If I can see the player, and the player would see this enemy if he turned around...
-					if( !pPlayer->FInViewCone(pEnemy) && FVisible( pPlayer ) && pPlayer->FVisible(pEnemy) )
+					Vector2D vecPlayerView = pPlayer->EyeDirection2D().AsVector2D();
+					Vector2D vecToEnemy = ( pEnemy->GetAbsOrigin() - pPlayer->GetAbsOrigin() ).AsVector2D();
+					Vector2DNormalize( vecToEnemy );
+					
+					if( DotProduct2D(vecPlayerView, vecToEnemy) <= -0.75 )
 					{
-						Vector2D vecPlayerView = pPlayer->EyeDirection2D().AsVector2D();
-						Vector2D vecToEnemy = ( pEnemy->GetAbsOrigin() - pPlayer->GetAbsOrigin() ).AsVector2D();
-						Vector2DNormalize( vecToEnemy );
-						
-						if( DotProduct2D(vecPlayerView, vecToEnemy) <= -0.75 )
-						{
-							SpeakIfAllowed( TLK_WATCHOUT, "dangerloc:behind" );
-							return;
-						}
+						SpeakIfAllowed( TLK_WATCHOUT, "dangerloc:behind" );
+						return;
 					}
 				}
 			}
 			SpeakIfAllowed( TLK_STARTCOMBAT );
 		}
+#line 489
 #else
 		if ( HasCondition( COND_SEE_ENEMY ) )
 		{
@@ -708,25 +710,8 @@ bool CAI_PlayerAlly::SelectAlertSpeech( AISpeechSelection_t *pSelection )
 
 bool CAI_PlayerAlly::SelectInterjection()
 {
-	if ( HasPendingSpeech() )
-		return false;
-
-	if ( HasCondition(COND_RECEIVED_ORDERS) )
-		return false;
-
-	if ( GetState() == NPC_STATE_IDLE || GetState() == NPC_STATE_ALERT )
-	{
-		AISpeechSelection_t selection;
-
-		if ( SelectIdleSpeech( &selection ) )
-		{
-			SetSpeechTarget( selection.hSpeechTarget );
-			SpeakDispatchResponse( selection.concept.c_str(), selection.Response );
-			return true;
-		}
-	}
-
 	return false;
+#line 736
 }
 
 //-----------------------------------------------------------------------------
@@ -739,7 +724,7 @@ bool CAI_PlayerAlly::SelectPlayerUseSpeech()
 		if ( Speak( TLK_USE ) )
 			DeferAllIdleSpeech();
 		else
-			return Speak( ( !GetExpresser()->SpokeConcept( TLK_HELLO ) ) ? TLK_HELLO : TLK_IDLE );
+			return Speak( TLK_IDLE );
 	}	
 	return false;
 }
@@ -838,7 +823,10 @@ void CAI_PlayerAlly::PostSpeakDispatchResponse( AIConcept_t concept, AI_Response
 //-----------------------------------------------------------------------------
 bool CAI_PlayerAlly::SelectQuestionFriend( CBaseEntity *pFriend, AISpeechSelection_t *pSelection )
 {
-	if ( !ShouldSpeakRandom( TLK_QUESTION, 3 ) )
+	if ( !pFriend->IsNPC() )
+		return false;
+
+	if ( !ShouldSpeakRandom( TLK_QUESTION, 2 ) || static_cast<CAI_BaseNPC *>( pFriend )->HasMemory( bits_MEMORY_PROVOKED ) || !FVisible( pFriend ) || !FInViewCone( pFriend ) || pFriend->GetAbsOrigin().DistToSqr( GetAbsOrigin() ) > Square( sv_npc_friend_talk_maxdist.GetFloat() ) )
 		return false;
 
 	// Tell the response rules who we're trying to question
@@ -966,17 +954,6 @@ int CAI_PlayerAlly::SelectNonCombatSpeech( AISpeechSelection_t *pSelection )
 //-----------------------------------------------------------------------------
 int CAI_PlayerAlly::SelectNonCombatSpeechSchedule()
 {
-	if ( !HasPendingSpeech() )
-	{
-		AISpeechSelection_t selection;
-
-		if ( SelectNonCombatSpeech( &selection ) )
-		{
-			SetSpeechTarget( selection.hSpeechTarget );
-			SetPendingSpeech( selection.concept.c_str(), selection.Response );
-		}
-	}
-	
 	if ( HasPendingSpeech() )
 	{
 		if ( m_TimePendingSet == gpGlobals->curtime || IsAllowedToSpeak( m_PendingConcept.c_str() ) )
@@ -984,6 +961,7 @@ int CAI_PlayerAlly::SelectNonCombatSpeechSchedule()
 	}
 	
 	return SCHED_NONE;
+#line 975
 } 
 
 //-----------------------------------------------------------------------------
@@ -1048,6 +1026,8 @@ void CAI_PlayerAlly::StartTask( const Task_t *pTask )
 	case TASK_TALKER_SPEAK_PENDING:
 		if ( !m_PendingConcept.empty() )
 		{
+			AI_Response *pResponse = new AI_Response;
+			*pResponse = m_PendingResponse;
 			SpeakDispatchResponse( m_PendingConcept.c_str(), m_PendingResponse );
 			m_PendingConcept.erase();
 			TaskComplete();
@@ -1238,7 +1218,9 @@ bool CAI_PlayerAlly::CreateVPhysics()
 //-----------------------------------------------------------------------------
 void CAI_PlayerAlly::PainSound( const CTakeDamageInfo &info )
 {
-	SpeakIfAllowed( TLK_WOUND );
+	if ( m_iHealth - info.GetDamage() > 0.0f )
+		SpeakIfAllowed( TLK_WOUND );
+#line 1248
 }
 
 //-----------------------------------------------------------------------------
@@ -1307,10 +1289,7 @@ bool CAI_PlayerAlly::IsValidSpeechTarget( int flags, CBaseEntity *pEntity )
 	if ( pNPC )
 	{
 		// If not a NPC for some reason, or in a script.
-		if ( (pNPC->m_NPCState == NPC_STATE_SCRIPT || pNPC->m_NPCState == NPC_STATE_PRONE))
-			return false;
-
-		if ( pNPC->IsInAScript() )
+		if ( ( ( pNPC->IsInAScript() || pNPC->m_NPCState == NPC_STATE_SCRIPT ) && !m_bCanSpeakWhileScripting ) || pNPC->m_NPCState == NPC_STATE_PRONE )
 			return false;
 
 		// Don't bother people who don't want to be bothered
@@ -1460,7 +1439,9 @@ bool CAI_PlayerAlly::IsOkToSpeak( ConceptCategory_t category, bool fRespondingTo
 
 	if ( category == SPEECH_IDLE )
 	{
-		if ( GetState() != NPC_STATE_IDLE && GetState() != NPC_STATE_ALERT )
+		if ( HasMemory( bits_MEMORY_PROVOKED ) )
+			return false;
+		if ( !m_bCanSpeakWhileScripting && GetState() != NPC_STATE_IDLE && GetState() != NPC_STATE_ALERT )
 			return false;
 		if ( GetSpeechFilter() && GetSpeechFilter()->GetIdleModifier() < 0.001 )
 			return false;
@@ -1474,7 +1455,15 @@ bool CAI_PlayerAlly::IsOkToSpeak( ConceptCategory_t category, bool fRespondingTo
 	{
 		// if someone else is talking, don't speak
 		if ( !GetExpresser()->SemaphoreIsAvailable( this ) )
-			return false;
+		{
+			CBaseEntity *pOwner = g_AIFriendliesTalkSemaphore.GetOwner();
+			if ( pOwner )
+			{
+				float flDist = sv_npc_talker_maxdist.GetFloat();
+				if ( ( WorldSpaceCenter() - pOwner->WorldSpaceCenter() ).LengthSqr() <= Square( flDist ) && FVisible( pOwner ) )
+					return false;
+			}
+		}
 
 		if ( fRespondingToPlayer )
 		{
@@ -1664,6 +1653,9 @@ void CAI_PlayerAlly::OnStartSpeaking()
 	{
 		GetExpresser()->SetSpokeConcept( TLK_HELLO, NULL );
 	}
+
+	m_flNextIdleSpeechTime = GetExpresser()->GetTimeSpeechComplete() + RandomFloat( 10.0f, 15.0f );
+#line 1673
 }
 
 //-----------------------------------------------------------------------------

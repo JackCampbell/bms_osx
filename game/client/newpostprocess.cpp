@@ -13,6 +13,7 @@
 #include "iviewrender.h"
 #include "viewrender.h"
 #include "gamerules.h"
+#include "c_bms_player.h"
 #include "bms_weapon_base.h"
 #include "c_lensflare.h"
 #include "materialsystem/imaterialsystem.h"
@@ -192,9 +193,9 @@ void CNewPostProcess::ResetLevelState()
 	m_bUnknown331 = false;
 	for ( int i = 0; i < 4; i++ )
 	{
-		m_pGRMaterials[i] = NULL;
-		m_pGRMaterials[i + 1] = NULL;
-		m_pGRMaterials[i + 2] = NULL;
+		m_pGRMaskMaterials[i] = NULL;
+		m_pGRBlurMaterials[i] = NULL;
+		m_pGRFinalMaterials[i] = NULL;
 	}
 	m_pGRDiskMaterial = NULL;
 	m_pMaterial480 = NULL;
@@ -244,7 +245,6 @@ bool CNewPostProcess::InitEverything()
 	Msg( "CNewPostProcess::InitEVerything\n" );
 
 	CMatRenderContextPtr pRenderContext( materials );
-	CMeshBuilder meshBuilder;
 	if ( m_bActive )
 	{
 		if ( !pRenderContext )
@@ -252,6 +252,7 @@ bool CNewPostProcess::InitEverything()
 
 		if ( !m_pMeshes49c[0] )
 		{
+			CMeshBuilder meshBuilder;
 			m_pMeshes49c[0] = pRenderContext->CreateStaticMesh( VERTEX_POSITION | VERTEX_TEXCOORD_SIZE( 0, 2 ), TEXTURE_GROUP_RENDER_TARGET );
 			meshBuilder.Begin( m_pMeshes49c[0], MATERIAL_QUADS, 1 );
 			meshBuilder.SetCompressionType( VERTEX_COMPRESSION_NONE );
@@ -736,7 +737,7 @@ void CNewPostProcess::DrawXog( NewXogParams_t *pParams, const bool *pFlags, bool
 		}
 		else
 		{
-			if ( pParams->m_nType == XOG_TYPE_SKYONLY )
+			if ( pParams->m_nType <= XOG_TYPE_SKYONLY )
 			{
 				pRenderContext->PushRenderTargetAndViewport( m_Texture6dc, g_NewRenderer.m_GBufDepth, 0, 0, (int)flWidth, (int)flHeight );
 				pRenderContext->ClearColor4ub( 0, 0, 0, 255 );
@@ -769,9 +770,9 @@ CNewPostProcess::CNewPostProcess() : CAutoGameSystem( NULL )
 	m_bUnknown331 = false;
 	for ( int i = 0; i < 4; i++ )
 	{
-		m_pGRMaterials[i] = NULL;
-		m_pGRMaterials[i + 1] = NULL;
-		m_pGRMaterials[i + 2] = NULL;
+		m_pGRMaskMaterials[i] = NULL;
+		m_pGRBlurMaterials[i] = NULL;
+		m_pGRFinalMaterials[i] = NULL;
 	}
 	m_pGRDiskMaterial = NULL;
 	m_pMaterial480 = NULL;
@@ -830,18 +831,18 @@ void CNewPostProcess::InitializeCustomRenderTargets( IMaterialSystem *pMaterialS
 		if ( i == 0 )
 		{
 			KeyValues *pKeyValues = new KeyValues( "grmask" );
-			m_pGRMaterials[0] = g_pMaterialSystem->FindProceduralMaterial( s_szGRMask[0], TEXTURE_GROUP_OTHER, pKeyValues );
-			m_pGRMaterials[0]->IncrementReferenceCount();
+			m_pGRMaskMaterials[0] = g_pMaterialSystem->FindProceduralMaterial( s_szGRMask[0], TEXTURE_GROUP_OTHER, pKeyValues );
+			m_pGRMaskMaterials[0]->IncrementReferenceCount();
 
 			pKeyValues = new KeyValues( "grblur" );
-			m_pGRMaterials[1] = g_pMaterialSystem->FindProceduralMaterial( s_szGRBlur[0], TEXTURE_GROUP_OTHER, pKeyValues );
-			m_pGRMaterials[1]->IncrementReferenceCount();
+			m_pGRBlurMaterials[0] = g_pMaterialSystem->FindProceduralMaterial( s_szGRBlur[0], TEXTURE_GROUP_OTHER, pKeyValues );
+			m_pGRBlurMaterials[0]->IncrementReferenceCount();
 		}
 
 		KeyValues *pKeyValues = new KeyValues( "grfinal" );
 		pKeyValues->SetInt( "$LightType", i );
-		m_pGRMaterials[2 + i] = g_pMaterialSystem->FindProceduralMaterial( s_szGRFinal[i], TEXTURE_GROUP_OTHER, pKeyValues );
-		m_pGRMaterials[2 + i]->IncrementReferenceCount();
+		m_pGRFinalMaterials[i] = g_pMaterialSystem->FindProceduralMaterial( s_szGRFinal[i], TEXTURE_GROUP_OTHER, pKeyValues );
+		m_pGRFinalMaterials[i]->IncrementReferenceCount();
 	}
 
 	KeyValues *pKeyValues = new KeyValues( "grdisk" );
@@ -993,16 +994,16 @@ void CNewPostProcess::ShutdownCustomRenderTargets()
 	{
 		if ( i == 0 )
 		{
-			m_pGRMaterials[0]->DecrementReferenceCount();
-			m_pGRMaterials[0] = NULL;
-			m_pGRMaterials[1]->DecrementReferenceCount();
-			m_pGRMaterials[1] = NULL;
+			m_pGRMaskMaterials[0]->DecrementReferenceCount();
+			m_pGRMaskMaterials[0] = NULL;
+			m_pGRBlurMaterials[0]->DecrementReferenceCount();
+			m_pGRBlurMaterials[0] = NULL;
 		}
 	}
 	for ( int i = 0; i < 4; i++ )
 	{
-		m_pGRMaterials[2 + i]->DecrementReferenceCount();
-		m_pGRMaterials[2 + i] = NULL;
+		m_pGRFinalMaterials[i]->DecrementReferenceCount();
+		m_pGRFinalMaterials[i] = NULL;
 	}
 	m_pGRDiskMaterial->DecrementReferenceCount();
 	m_pGRDiskMaterial = NULL;
@@ -1195,10 +1196,10 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 	if ( !m_bUnknown330 || np_quality.GetInt() <= 0 )
 	{
 		bool bScope = false;
-		C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+		C_BlackMesaPlayer *pPlayer = static_cast< C_BlackMesaPlayer * >( GetLocalOrObservedPlayer() );
 		if ( pPlayer )
 		{
-			C_BlackMesaBaseWeapon *pWeapon = static_cast< C_BlackMesaBaseWeapon * >( pPlayer->GetActiveWeapon() );
+			C_BlackMesaBaseWeapon *pWeapon = pPlayer->GetActiveBlackMesaWeapon();
 			if ( pWeapon && pWeapon->Has3DScope() && pWeapon->InIronsights() && !*( (bool *)pPlayer + 0x17e4 ) &&
 				!g_pGameRules->IsMultiplayer() && pWeapon->InIronsightsScopePostprocess() )
 			{
@@ -1234,17 +1235,19 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 		for ( int i = 0; i < m_GodRaysDir.Count(); i++ )
 		{
 			newGodRaysDir_t *pRays = m_GodRaysDir[i];
-			if ( !pRays->m_bActive )
-				continue;
+			if ( pRays->m_bActive )
+			{
 
-			float flAngles[3];
-			UTIL_StringToFloatArray( flAngles, 3, np_gr_angles.GetString() );
+			float flColor[4];
+			UTIL_StringToFloatArray( flColor, 3, np_gr_angles.GetString() );
 			static_cast< C_NewLightDir * >( pRays->m_pOwner )->UpdateGodRays();
 
 			Vector vecPos;
 			if ( np_gr_override_angles.GetInt() )
 			{
-				QAngle angRays( -flAngles[0], flAngles[1], 0.0f );
+				QAngle angRays( flColor[0], flColor[1], flColor[2] );
+				angRays.x = -angRays.x;
+				angRays.z = 0.0f;
 				Vector vecForward;
 				AngleVectors( angRays, &vecForward );
 				vecPos = vecForward * -np_gr_pushbackdistance.GetFloat();
@@ -1254,7 +1257,8 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 				vecPos = pRays->m_vecDirection;
 			}
 
-			Vector4D vecScreen( matWorldToProjection[0][0] * vecPos.x + matWorldToProjection[0][1] * vecPos.y + matWorldToProjection[0][2] * vecPos.z + matWorldToProjection[0][3], matWorldToProjection[1][0] * vecPos.x + matWorldToProjection[1][1] * vecPos.y + matWorldToProjection[1][2] * vecPos.z + matWorldToProjection[1][3], matWorldToProjection[2][0] * vecPos.x + matWorldToProjection[2][1] * vecPos.y + matWorldToProjection[2][2] * vecPos.z + matWorldToProjection[2][3], matWorldToProjection[3][0] * vecPos.x + matWorldToProjection[3][1] * vecPos.y + matWorldToProjection[3][2] * vecPos.z + matWorldToProjection[3][3] );
+			Vector4D vecScreen;
+			matWorldToProjection.V4Mul( Vector4D( vecPos.x, vecPos.y, vecPos.z, 1.0f ), vecScreen );
 			if ( vecScreen.z < 0.0f )
 				continue;
 			float flDepth = vecScreen.z / vecScreen.w;
@@ -1265,8 +1269,8 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 			else
 				flX = vecScreen.x / vecScreen.w;
 			m_GodRayState.m_flScreenX = ( flX + 1.0f ) * 0.5f;
-			m_GodRayState.m_flDepth = 1.0f;
 			m_GodRayState.m_flScreenY = ( 1.0f - flY ) * 0.5f;
+			m_GodRayState.m_flDepth = 1.0f;
 
 			if ( np_gr_override.GetInt() > 0 )
 			{
@@ -1277,7 +1281,6 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 				m_GodRayState.m_flRadius = np_gr_radius.GetFloat();
 				m_GodRayState.m_flDistFactor = np_gr_distfactor.GetFloat();
 
-				float flColor[4];
 				UTIL_StringToFloatArray( flColor, 4, np_gr_col_rays.GetString() );
 				m_GodRayState.m_vecColorRays.x = GammaToLinearFullRange( flColor[0] / 255.0f );
 				m_GodRayState.m_vecColorRays.y = GammaToLinearFullRange( flColor[1] / 255.0f );
@@ -1310,7 +1313,7 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 				m_GodRayState.m_vecColorInner = pRays->m_vecColorInner;
 				m_GodRayState.m_flInnerRadius = pRays->m_flDiskInnerSizePercent * m_GodRayState.m_flRadius;
 				m_GodRayState.m_vecColorOuter = pRays->m_vecColorOuter;
-				m_GodRayState.m_flOuterWidth = m_GodRayState.m_flRadius - pRays->m_flDiskInnerSizePercent * m_GodRayState.m_flRadius;
+				m_GodRayState.m_flOuterWidth = m_GodRayState.m_flRadius - m_GodRayState.m_flInnerRadius;
 			}
 
 			m_GodRayState._nBlurSampleCombo = np_gr_quality_sample_count.GetInt();
@@ -1324,7 +1327,7 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 			pRenderContext->ClearColor4ub( 255, 255, 255, 255 );
 			pRenderContext->CullMode( MATERIAL_CULLMODE_NONE );
 			pRenderContext->ClearBuffers( true, false );
-			pRenderContext->Bind( m_pGRMaterials[0] );
+			pRenderContext->Bind( m_pGRMaskMaterials[0] );
 			m_pMeshes49c[0]->Draw();
 			pRenderContext->PopRenderTargetAndViewport();
 
@@ -1332,10 +1335,10 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 			pRenderContext->SetGodRayMask( m_Texture490 );
 			pRenderContext->SetGodRayBlur( m_Textures494[1] );
 			pRenderContext->PushRenderTargetAndViewport( m_Textures494[1] );
-			pRenderContext->Bind( m_pGRMaterials[1] );
+			pRenderContext->Bind( m_pGRBlurMaterials[0] );
 			m_pMeshes49c[0]->Draw();
 			pRenderContext->PopRenderTargetAndViewport();
-			for ( int j = 1; j < nPasses; j++ )
+			for ( int j = 0; j < nPasses - 1; j++ )
 			{
 				if ( i % 2 == 0 )
 				{
@@ -1349,15 +1352,17 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 					pRenderContext->SetGodRayBlur( m_Textures494[1] );
 					pRenderContext->PushRenderTargetAndViewport( m_Textures494[1] );
 				}
-				pRenderContext->Bind( m_pGRMaterials[1] );
+				pRenderContext->Bind( m_pGRBlurMaterials[0] );
 				m_pMeshes49c[0]->Draw();
 				pRenderContext->PopRenderTargetAndViewport();
 			}
 
 			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget() );
-			pRenderContext->Bind( m_pGRMaterials[4] );
+			pRenderContext->Bind( m_pGRFinalMaterials[2] );
 			m_pMeshes49c[0]->Draw();
 			pRenderContext->PopRenderTargetAndViewport();
+			break;
+			}
 		}
 	}
 
@@ -1376,10 +1381,11 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 
 			static_cast< C_NewLightPoint * >( pRays->m_pOwner )->UpdateGodRays();
 
-			const Vector &vecPos = pRays->m_vecOrigin;
-			float flW = matWorldToProjection[3][0] * vecPos.x + matWorldToProjection[3][1] * vecPos.y + matWorldToProjection[3][2] * vecPos.z + matWorldToProjection[3][3];
-			float flY = ( matWorldToProjection[1][0] * vecPos.x + matWorldToProjection[1][1] * vecPos.y + matWorldToProjection[1][2] * vecPos.z + matWorldToProjection[1][3] ) / flW;
-			float flDepth = ( matWorldToProjection[2][0] * vecPos.x + matWorldToProjection[2][1] * vecPos.y + matWorldToProjection[2][2] * vecPos.z + matWorldToProjection[2][3] ) / flW;
+			Vector vecPos( pRays->m_vecOrigin );
+			Vector4D vecScreen;
+			matWorldToProjection.V4Mul( Vector4D( vecPos.x, vecPos.y, vecPos.z, 1.0f ), vecScreen );
+			float flY = vecScreen.y / vecScreen.w;
+			float flDepth = vecScreen.z / vecScreen.w;
 			float flX;
 			if ( flDepth < 0.0f )
 			{
@@ -1388,11 +1394,11 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 			}
 			else
 			{
-				flX = ( matWorldToProjection[0][0] * vecPos.x + matWorldToProjection[0][1] * vecPos.y + matWorldToProjection[0][2] * vecPos.z + matWorldToProjection[0][3] ) / flW;
+				flX = vecScreen.x / vecScreen.w;
 			}
 			m_GodRayState.m_flScreenX = ( flX + 1.0f ) * 0.5f;
-			m_GodRayState.m_flDepth = flDepth;
 			m_GodRayState.m_flScreenY = ( 1.0f - flY ) * 0.5f;
+			m_GodRayState.m_flDepth = flDepth;
 
 			if ( pRays->m_bEnableWorldSpace )
 			{
@@ -1450,7 +1456,7 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 			pRenderContext->ClearColor4ub( 255, 255, 255, 255 );
 			pRenderContext->CullMode( MATERIAL_CULLMODE_NONE );
 			pRenderContext->ClearBuffers( true, false );
-			pRenderContext->Bind( m_pGRMaterials[0] );
+			pRenderContext->Bind( m_pGRMaskMaterials[0] );
 			m_pMeshes49c[0]->Draw();
 			pRenderContext->PopRenderTargetAndViewport();
 
@@ -1458,10 +1464,10 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 			pRenderContext->SetGodRayMask( m_Texture490 );
 			pRenderContext->SetGodRayBlur( m_Textures494[1] );
 			pRenderContext->PushRenderTargetAndViewport( m_Textures494[1] );
-			pRenderContext->Bind( m_pGRMaterials[1] );
+			pRenderContext->Bind( m_pGRBlurMaterials[0] );
 			m_pMeshes49c[0]->Draw();
 			pRenderContext->PopRenderTargetAndViewport();
-			for ( int j = 1; j < nPasses; j++ )
+			for ( int j = 0; j < nPasses - 1; j++ )
 			{
 				if ( i % 2 == 0 )
 				{
@@ -1475,13 +1481,14 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 					pRenderContext->SetGodRayBlur( m_Textures494[1] );
 					pRenderContext->PushRenderTargetAndViewport( m_Textures494[1] );
 				}
-				pRenderContext->Bind( m_pGRMaterials[1] );
+				pRenderContext->Bind( m_pGRBlurMaterials[0] );
 				m_pMeshes49c[0]->Draw();
 				pRenderContext->PopRenderTargetAndViewport();
 			}
 
 			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget() );
-			pRenderContext->Bind( m_pGRMaterials[pRays->m_nGodRaysType > 0 ? 5 : 2] );
+			int nMatIdx = pRays->m_nGodRaysType > 0 ? 3 : 0;
+			pRenderContext->Bind( m_pGRFinalMaterials[nMatIdx] );
 			m_pMeshes49c[0]->Draw();
 			pRenderContext->PopRenderTargetAndViewport();
 		}
@@ -1502,33 +1509,34 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 		float flFPS = 1000.0f / s_FPSStats.m_flLast;
 		float flWidth = view.width;
 		float flHeight = view.height;
-		float flSize;
 		if ( flFPS > 120.0f )
 		{
 			m_GodRayState.m_vecColorInner.Init( 1.0f, 1.0f, 1.0f );
 			m_GodRayState.m_flInnerRadius = 0.9f;
-			flSize = 0.1f;
+			flWidth *= 0.1f;
+			flHeight *= 0.1f;
 		}
 		else if ( flFPS > 59.0f )
 		{
 			m_GodRayState.m_vecColorInner.Init( 0.0f, 1.0f, 0.0f );
 			m_GodRayState.m_flInnerRadius = 0.5f;
-			flSize = 0.1f;
+			flWidth *= 0.1f;
+			flHeight *= 0.1f;
 		}
 		else if ( flFPS > 29.0f )
 		{
 			m_GodRayState.m_vecColorInner.Init( 1.0f, 1.0f, 0.0f );
 			m_GodRayState.m_flInnerRadius = 0.4f;
-			flSize = 0.2f;
+			flWidth *= 0.2f;
+			flHeight *= 0.2f;
 		}
 		else
 		{
 			m_GodRayState.m_vecColorInner.Init( 1.0f, 0.0f, 0.0f );
 			m_GodRayState.m_flInnerRadius = 0.16f;
-			flSize = 0.25f;
+			flWidth *= 0.25f;
+			flHeight *= 0.25f;
 		}
-		flWidth *= flSize;
-		flHeight *= flSize;
 
 		pRenderContext->SetGodRayState( m_GodRayState );
 		pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget() );
@@ -1539,10 +1547,10 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 	if ( pFlags[4] && pFlags[9] )
 	{
 		bool bScope = false;
-		C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+		C_BlackMesaPlayer *pPlayer = static_cast< C_BlackMesaPlayer * >( GetLocalOrObservedPlayer() );
 		if ( pPlayer )
 		{
-			C_BlackMesaBaseWeapon *pWeapon = static_cast< C_BlackMesaBaseWeapon * >( pPlayer->GetActiveWeapon() );
+			C_BlackMesaBaseWeapon *pWeapon = pPlayer->GetActiveBlackMesaWeapon();
 			if ( pWeapon && pWeapon->Has3DScope() && pWeapon->InIronsights() && !*( (bool *)pPlayer + 0x17e4 ) &&
 				!g_pGameRules->IsMultiplayer() && pWeapon->InIronsightsScopePostprocess() )
 			{
@@ -1594,7 +1602,7 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 				0, 0, m_nUnknown6e0[1] - 1, m_nUnknown6e0[2] - 1, m_nUnknown6e0[1], m_nUnknown6e0[2] );
 			pRenderContext->PopRenderTargetAndViewport();
 
-			g_NewRenderer.m_GBufferState.m_vecLightShadowRect[0].Init( 0.0f, 0.0f, 0.0f, 0.0f );
+			g_NewRenderer.m_GBufferState.m_Light.m_vecLightShadowRect[0].Init( 0.0f, 0.0f, 0.0f, 0.0f );
 			pRenderContext->SetGBufferState( g_NewRenderer.m_GBufferState );
 			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget() );
 			pRenderContext->SetGBufferTexDepth( m_Texture700 );
@@ -1606,7 +1614,7 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 			pRenderContext->PopRenderTargetAndViewport();
 
 			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget() );
-			g_NewRenderer.m_GBufferState.m_vecLightShadowRect[0].Init( x / flWidth, y / flHeight, flSize / flWidth, flSize / flHeight );
+			g_NewRenderer.m_GBufferState.m_Light.m_vecLightShadowRect[0].Init( x / flWidth, y / flHeight, flSize / flWidth, flSize / flHeight );
 			pRenderContext->SetGBufferState( g_NewRenderer.m_GBufferState );
 			pRenderContext->SetGodRayBackBuffer( m_Texture48c );
 			pRenderContext->SetGodRayMask( m_Texture6f4 );
@@ -1615,16 +1623,20 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 			m_pMeshes49c[0]->Draw();
 			pRenderContext->PopRenderTargetAndViewport();
 
-			int nSize = (int)flSize;
-			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget(), x, y, nSize, nSize );
+			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget(), x, y, (int)flSize, (int)flSize );
 			pRenderContext->SetGBufferTexDepth( m_Texture6ec );
 			pRenderContext->Bind( m_pMaterial488 );
 			m_pMeshes49c[0]->Draw();
 			pRenderContext->PopRenderTargetAndViewport();
-		}
 
-		if ( pView )
-			pView->SetScopePostProcessActive( bScope );
+			if ( pView )
+				pView->SetScopePostProcessActive( true );
+		}
+		else
+		{
+			if ( pView )
+				pView->SetScopePostProcessActive( false );
+		}
 	}
 
 	pRenderContext->CullMode( MATERIAL_CULLMODE_CCW );

@@ -23,7 +23,7 @@ PY=$SRC/devtools/bytematch/.venv-bms/bin/python
 # bms-xengine carries it; FNM=<path> overrides
 S3=$SRC/obj_logs/fnmatch_named_strict.py
 FNM=${FNM:-$( [ -f "$S3" ] && echo "$S3" || echo "$RB/fnmatch_named.py" )}
-export SRC JOBS=${JOBS:-3}
+export SRC JOBS=${JOBS:-2} FASTAS=${FASTAS:-1}
 
 build() { [ -n "$NOBUILD" ] && return; rm -rf "$1/obj_$2"; "$RB/build_batch.sh" "$2" "$1:$3"
   grep -E ' error:' "obj_logs/build_$(echo $1 | tr / _)_$2.log" | sed 's|/workspace/src/||' | sort -u | head -15; }

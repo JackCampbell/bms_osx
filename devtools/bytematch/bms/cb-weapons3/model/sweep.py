@@ -234,8 +234,12 @@ def compile_all(files, tree, cmdfile, a):
         f.write(''.join(p + '\n' for p in pre))
         f.write("cat %s/%s | xargs -d '\\n' -P %s -I{} bash -c '{}'\n" % (MOUNT, os.path.relpath(script, tree),
                                                                       os.environ.get('JOBS', '3')))
+    fa = []
+    if os.environ.get('FASTAS') == '1':  # amd64 image's cc1plus + the i386 image's as 2.22 (identical code)
+        fa = ['-v', '%s:/i386as:ro' % os.environ.get('I386AS', '/Volumes/Expansion/mac-ports/blackmesa-work/int4/i386as'),
+              '-e', 'COMPILER_PATH=/i386as']
     subprocess.run(['docker', 'run', '--rm', '--cpus', str(os.environ.get('CPUS', '2')), '--name', name,
-                    '--platform', 'linux/amd64', '-v', '%s:%s' % (tree, MOUNT), a.image, 'bash',
+                    '--platform', 'linux/amd64', '-v', '%s:%s' % (tree, MOUNT)] + fa + [a.image, 'bash',
                     '%s/%s' % (MOUNT, os.path.relpath(driver, tree))], stdout=subprocess.DEVNULL)
     os.remove(script)
     os.remove(driver)

@@ -69,6 +69,8 @@ public:
 };
 
 
+class CVolumeCuller;
+
 //-----------------------------------------------------------------------------
 // Used by CollateRenderablesInLeaf
 //-----------------------------------------------------------------------------
@@ -81,14 +83,20 @@ struct SetupRenderInfo_t
 	int m_nRenderFrame;
 	int m_nDetailBuildFrame;	// The "render frame" for detail objects
 	float m_flRenderDistSq;
+	int m_nViewID;
+	mutable const CVolumeCuller *m_pCSMVolumeCuller;
 	bool m_bDrawDetailObjects : 1;
 	bool m_bDrawTranslucentObjects : 1;
+	bool m_bCSMView : 1;
 
 	SetupRenderInfo_t()
 	{
+		m_pCSMVolumeCuller = NULL;
 		m_bDrawDetailObjects = true;
 		m_bDrawTranslucentObjects = true;
+		m_bCSMView = false;
 	}
+#line 93
 };
 
 
@@ -135,8 +143,6 @@ public:
 abstract_class IClientLeafSystem : public IClientLeafSystemEngine, public IGameSystemPerFrame
 {
 public:
-	virtual void DisableShadowDepthRendering( ClientRenderHandle_t handle, bool bDisable ) = 0;
-
 	// Adds and removes renderables from the leaf lists
 	virtual void AddRenderable( IClientRenderable* pRenderable, RenderGroup_t group ) = 0;
 

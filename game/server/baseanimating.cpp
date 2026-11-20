@@ -383,7 +383,11 @@ void CBaseAnimating::OnRestore()
 	BaseClass::OnRestore();
 
 	if ( m_nSequence != -1 && GetModelPtr() && !IsValidSequence( m_nSequence ) )
+	{
+		InvalidatePhysicsRecursive( SEQUENCE_CHANGED );
 		m_nSequence = 0;
+	}
+#line 388
 
 	m_flEstIkFloor = GetLocalOrigin().z;
 	PopulatePoseParameters();
@@ -945,7 +949,14 @@ bool CBaseAnimating::IsValidSequence( int iSequence )
 void CBaseAnimating::SetSequence( int nSequence )
 {
 	Assert( nSequence == 0 || IsDynamicModelLoading() || ( GetModelPtr( ) && ( nSequence < GetModelPtr( )->GetNumSeq() ) && ( GetModelPtr( )->GetNumSeq() < (1 << ANIMATION_SEQUENCE_BITS) ) ) );
+	int nOldSequence = m_nSequence;
 	m_nSequence = nSequence;
+	if ( nOldSequence != m_nSequence )
+	{
+		InvalidatePhysicsRecursive( SEQUENCE_CHANGED );
+		OnSequenceChanged( nOldSequence, m_nSequence );
+	}
+#line 949
 }
 
 //=========================================================
@@ -1048,7 +1059,7 @@ bool CBaseAnimating::HasAnimEvent( int nSequence, int nEvent )
 	int index = 0;
 	while ( ( index = GetAnimationEvent( pstudiohdr, nSequence, &event, 0.0f, 1.0f, index ) ) != 0 )
 	{
-		if ( event.event == nEvent )
+		if ( event.Event() == nEvent )
 		{
 			return true;
 		}
@@ -1828,7 +1839,6 @@ void CBaseAnimating::BuildMatricesWithBoneMerge(
 
 ConVar sv_pvsskipanimation( "sv_pvsskipanimation", "1", FCVAR_ARCHIVE, "Skips SetupBones when npc's are outside the PVS" );
 ConVar ai_setupbones_debug( "ai_setupbones_debug", "0", 0, "Shows that bones that are setup every think" );
-ConVar sv_ignite_light_mode( "sv_ignite_light_mode", "2", 0, "0:OFF 1:OnlyMarines 2:AllNpcs 3:Everything" );
 #line 1818
 
 
@@ -2728,6 +2738,9 @@ bool CBaseAnimating::TestCollision( const Ray_t &ray, unsigned int fContentsMask
 	if ( GetModelScale() != 1.0f )
 	{
 		IPhysicsObject *pPhysObject = VPhysicsGetObject();
+		if ( !pPhysObject )
+			return false;
+
 		Vector vecPosition;
 		QAngle vecAngles;
 		pPhysObject->GetPosition( &vecPosition, &vecAngles );
@@ -2736,6 +2749,7 @@ bool CBaseAnimating::TestCollision( const Ray_t &ray, unsigned int fContentsMask
 		
 		return tr.DidHit();
 	}
+#line 2739
 
 	if ( IsSolidFlagSet( FSOLID_CUSTOMRAYTEST ))
 	{
@@ -3436,6 +3450,8 @@ void CBaseAnimating::RefreshCollisionBounds( void )
 	CollisionProp()->RefreshScaledCollisionBounds();
 }
 
+ConVar sv_ignite_light_mode( "sv_ignite_light_mode", "2", 0, "0:OFF 1:OnlyMarines 2:AllNpcs 3:Everything" );
+
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 void CBaseAnimating::Ignite( float flFlameLifetime, bool bNPCOnly, float flSize, bool bCalledByLevelDesigner )
@@ -3451,9 +3467,10 @@ void CBaseAnimating::Ignite( float flFlameLifetime, bool bNPCOnly, float flSize,
 		return;
 	}
 
+	CAI_BaseNPC *pNPC = NULL;
 	if( bIsNPC == true && bCalledByLevelDesigner == false )
 	{
-		CAI_BaseNPC *pNPC = MyNPCPointer();
+		pNPC = MyNPCPointer();
 
 		if ( pNPC && pNPC->AllowedToIgnite() == false )
 			 return;
@@ -3465,7 +3482,27 @@ void CBaseAnimating::Ignite( float flFlameLifetime, bool bNPCOnly, float flSize,
 		pFlame->SetLifetime( flFlameLifetime );
 		AddFlag( FL_ONFIRE );
 
+		switch ( sv_ignite_light_mode.GetInt() )
+		{
+		case 1:
+			if ( pNPC && bIsNPC && pNPC->Classify() == CLASS_HUMAN_MILITARY )
+			{
+				pFlame->AddEffects( EF_BRIGHTLIGHT );
+			}
+			break;
+		case 2:
+			if ( bIsNPC )
+			{
+				pFlame->AddEffects( EF_BRIGHTLIGHT );
+			}
+			break;
+		case 3:
+			pFlame->AddEffects( EF_BRIGHTLIGHT );
+			break;
+		}
+
 		SetEffectEntity( pFlame );
+#line 3469
 
 		if ( flSize > 0.0f )
 		{
@@ -3527,6 +3564,23 @@ bool CBaseAnimating::Dissolve( const char *pMaterialName, float flStartTime, boo
 	// Can't dissolve twice
 	if ( IsDissolving() )
 		return false;
+
+	if ( nDissolveType != ENTITY_DISSOLVE_NORMAL )
+	{
+		if ( nDissolveType == ENTITY_DISSOLVE_CORE )
+		{
+			SetThink( &CBaseEntity::SUB_FadeOut );
+			SetNextThink( gpGlobals->curtime + 0.1f );
+			return true;
+		}
+		else if ( nDissolveType == 4 )
+		{
+			SetThink( &CBaseEntity::SUB_Remove );
+			SetNextThink( gpGlobals->curtime + 0.1f );
+			return true;
+		}
+	}
+#line 3530
 
 	bool bRagdollCreated = false;
 	CEntityDissolve *pDissolve = CEntityDissolve::Create( this, pMaterialName, flStartTime, nDissolveType, &bRagdollCreated );
@@ -3686,6 +3740,7 @@ void CBaseAnimating::ProcessDetailModelFx( CBaseAnimating *pEntity, int nType )
 		data.m_nMaterial = nType;
 		DispatchEffect( "DetailModelFx", data );
 	}
+#line 3689
 }
 
 void ForceModelDetailFX( void )
@@ -3704,7 +3759,7 @@ void ForceModelDetailFX( void )
 	}
 }
 
-ConCommand cc_ForceModelDetailFX( "ForceModelDetailFX", ForceModelDetailFX, "", FCVAR_CHEAT );
+ConCommand cc_ForceModelDetailFX( "ForceModelDetailFX", ForceModelDetailFX, 0, FCVAR_CHEAT );
 
 #line 3646
 //-----------------------------------------------------------------------------

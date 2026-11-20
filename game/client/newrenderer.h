@@ -366,14 +366,15 @@ extern ConVar nr_debug_light_mesh_volumesize_large;
 // Bounding box of the cone (m_vecUnknown188/m_vecUnknown194)
 inline void newLightSpot_t::ComputeBounds()
 {
-	float flRadius = m_flRange;
+	float flRange = m_flRange;
+	float flRadius = flRange;
 	if ( !nr_debug_light_mesh_volumesize_large.GetBool() )
 	{
 		float flHalfAngle = m_flOuterAngle * 0.5f;
-		if ( flHalfAngle >= DEG2RAD( 92.0f ) || flHalfAngle <= DEG2RAD( 88.0f ) )
+		if ( flHalfAngle <= DEG2RAD( 88.0f ) || flHalfAngle >= DEG2RAD( 92.0f ) )
 		{
 			float flAngle = flHalfAngle + DEG2RAD( 1.0f );
-			flRadius = ( m_flRange / ( fabs( cosf( flAngle ) ) + FLT_MIN ) ) * fabs( sinf( flAngle ) ) + 1.0f;
+			flRadius = ( flRange / ( fabsf( cosf( flAngle ) ) + FLT_MIN ) ) * fabsf( sinf( flAngle ) ) + 1.0f;
 		}
 	}
 
@@ -381,16 +382,16 @@ inline void newLightSpot_t::ComputeBounds()
 	m_vecUnknown194 = m_vecOrigin;
 
 	Vector vecDir = m_vecDirection;
-	VectorNormalize( vecDir );
+	vecDir.NormalizeInPlace();
 	Vector vecRight( -vecDir.y, vecDir.x, 0.0f );
 	VectorNormalize( vecRight );
 	VectorNormalize( vecRight );
 	Vector vecUp = CrossProduct( vecDir, vecRight );
-	vecRight *= flRadius;
-	vecUp *= flRadius;
-	Vector vecEnd = m_vecOrigin + vecDir * m_flRange;
+	Vector vecEnd = m_vecOrigin + vecDir * flRange;
 
 	AddPointToBounds( vecEnd + m_vecOrigin, m_vecUnknown188, m_vecUnknown194 );
+	vecRight *= flRadius;
+	vecUp *= flRadius;
 	AddPointToBounds( m_vecOrigin + vecRight + vecUp, m_vecUnknown188, m_vecUnknown194 );
 	AddPointToBounds( m_vecOrigin + vecRight - vecUp, m_vecUnknown188, m_vecUnknown194 );
 	AddPointToBounds( m_vecOrigin - vecRight + vecUp, m_vecUnknown188, m_vecUnknown194 );
@@ -544,7 +545,7 @@ public:	friend class CBaseWorldView;
 	static void UpdateWholeSceneStats();
 
 	// Shadow atlas updates of the frame (CViewRender::RenderView)
-	void	RenderShadows();
+	void	RenderShadows( const CViewSetup &view );
 
 	// Flashlight shadow map (IViewRender::UpdateDeferredShadowDepthTexture)
 	void	RenderFlashlightShadowMap();
@@ -553,7 +554,7 @@ public:	friend class CBaseWorldView;
 	void	UpdateFlashlight( const Vector &vecPos, C_BasePlayer *pPlayer, const Vector &vecForward, const Vector &vecRight, const Vector &vecUp );
 
 private:
-	friend class CNewPostProcess; friend class CBlackMesaViewRender;
+	friend class CNewPostProcess; friend class CBlackMesaViewRender; friend class CViewRender;
 
 	void	SetupRendererCaps();
 	void	UpdateDebugLights();

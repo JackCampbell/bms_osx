@@ -7,6 +7,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=$(cd "$HERE/../../../.." && pwd)
 cd "$SRC"
 export PATH="$HERE/bin:$PATH"
+export FASTAS=${FASTAS:-1}
 RB=${RB:-$SRC/devtools/bytematch/bms/linux}
 PY=$SRC/devtools/bytematch/.venv-bms/bin/python
 # strict matcher (target + literal checks): bms-symbols-r3's fnmatch_named.py, exported to obj_logs until
@@ -27,7 +28,7 @@ t=""; objs=""
 for x in "$@"; do x=${x%.cpp}; x=${x%.o}; rm -f "$P/obj_$V/$x.o"; t="$t obj_$V/$x.o"; objs="$objs $P/obj_$V/$x.o"; done
 mkdir -p obj_logs/tu
 log=obj_logs/tu/render_$m.log
-TARGET="$t" JOBS=${JOBS:-3} MAKEVARS="ARCH_FLAGS='-m32 -march=i686 -msse -mfpmath=sse' BASE_CXXFLAGS=-std=gnu++11" \
+TARGET="$t" JOBS=${JOBS:-2} MAKEVARS="ARCH_FLAGS='-m32 -march=i686 -msse -mfpmath=sse' BASE_CXXFLAGS=-std=gnu++11" \
   "$RB/build_proj.sh" "$SRC" "$P" "$M" "$V" $own -fPIC -finline-functions -fno-tree-vectorize > "$log" 2>&1
 grep -E ' error:' "$log" | sed 's|/workspace/src/||' | sort -u | head -40
 ok=""

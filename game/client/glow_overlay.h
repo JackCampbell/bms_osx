@@ -111,6 +111,7 @@ protected:
 	float			m_flGlowObstructionScale;	
 	bool			m_bCacheGlowObstruction;			// Flags to cache obstruction scales
 	bool			m_bCacheSkyObstruction;				// Used in IFM poster rendering
+	bool			m_bUpdateObstruction;
 
 private:
 	short			m_bActivated;

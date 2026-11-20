@@ -1095,6 +1095,12 @@ void CEngineAPI::SetStartupInfo( StartupInfo_t &info )
 #if !defined( SWDS )
 	// turn on the Steam3 API early so we can query app data up front
 	TRACEINIT( Steam3Client().Activate(), Steam3Client().Shutdown() );
+	if ( !SteamAPI_IsSteamRunning() )
+	{
+		Error( "Steam is not running. Please launch Steam before attempting to run Black Mesa." );
+		return;
+	}
+#line 1098
 #endif
 
 	// Needs to be done prior to init material system config
@@ -1131,28 +1137,8 @@ void CEngineAPI::SetStartupInfo( StartupInfo_t &info )
 				DevMsg( "Enabling whitelist file tracking in filesystem...\n" );
 				g_pFileSystem->EnableWhitelistFileTracking( true, false, false );
 			}
-
-			m_bSupportsVR = modinfo->GetInt( "supportsvr" ) > 0 && CommandLine()->CheckParm( "-vr" );
-			if ( m_bSupportsVR )
-			{
-				// This also has to happen before CreateGameWindow to know where to put
-				// the window and how big to make it
-				if ( InitVR() )
-				{
-					if ( Steam3Client().SteamUtils() )
-					{
-						if ( Steam3Client().SteamUtils()->IsSteamRunningInVR() && g_pSourceVR->IsHmdConnected() )
-						{
-							int nForceVRAdapterIndex = g_pSourceVR->GetVRModeAdapter();
-							materials->SetAdapter( nForceVRAdapterIndex, 0 );
-
-							g_pSourceVR->SetShouldForceVRMode();
-						}
-					}
-				}
-			}
-
 		}
+#line 1155
 		modinfo->deleteThis();
 	}
 }

@@ -47,7 +47,7 @@ public:
 	void SetHideUntilAchieved( bool bHide ) { m_bHideUntilAchieved = bHide; }
 	void SetStoreProgressInSteam( bool bStoreProgressInSteam ) { m_bStoreProgressInSteam = bStoreProgressInSteam; }
 	bool StoreProgressInSteam() { return m_bStoreProgressInSteam; }
-	virtual bool ShouldShowProgressNotification() { return true; }
+	virtual bool ShouldShowProgressNotification() { return false; }
 	virtual void OnPlayerStatsUpdate() {}
 
 	virtual bool ShouldSaveWithGame();

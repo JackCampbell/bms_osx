@@ -98,11 +98,11 @@ void CParamsManager::InitInstances( const char *pszPath, bool bReload )
 {
 	if ( bReload )
 	{
-		Msg( "Reloading %s Params\n", m_nGameMode ? "MultiPlayer" : "SinglePlayer" );
+		Msg( "Reloading %s Params\n", !m_nGameMode ? "SinglePlayer" : "MultiPlayer" );
 	}
 	else
 	{
-		Msg( "Init %s Params\n", m_nGameMode ? "MultiPlayer" : "SinglePlayer" );
+		Msg( "Init %s Params\n", !m_nGameMode ? "SinglePlayer" : "MultiPlayer" );
 		DestoryInstances();
 	}
 

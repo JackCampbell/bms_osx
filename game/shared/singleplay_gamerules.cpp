@@ -16,7 +16,8 @@
 	#include "gamerules.h"
 	#include "game.h"
 	#include "items.h"
-
+	#include "autoaimsystem.h"
+#line 20
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -55,7 +56,7 @@ int	CSingleplayRules::Damage_GetShouldGibCorpse( void )
 //-----------------------------------------------------------------------------
 int CSingleplayRules::Damage_GetShowOnHud( void )
 {
-	int iDamage = ( DMG_POISON | DMG_ACID | DMG_DROWN | DMG_BURN | DMG_SLOWBURN | DMG_NERVEGAS | DMG_RADIATION | DMG_SHOCK );
+	int iDamage = ( DMG_POISON | DMG_ACID | DMG_DROWN | DMG_BURN | DMG_SLOWBURN | DMG_NERVEGAS | DMG_RADIATION | DMG_SHOCK | DMG_FREEZE );
 	return iDamage;
 }
 
@@ -64,10 +65,9 @@ int CSingleplayRules::Damage_GetShowOnHud( void )
 //-----------------------------------------------------------------------------
 int	CSingleplayRules::Damage_GetNoPhysicsForce( void )
 {
-	int iTimeBasedDamage = Damage_GetTimeBased();
-	int iDamage = ( DMG_FALL | DMG_BURN | DMG_PLASMA | DMG_DROWN | iTimeBasedDamage | DMG_CRUSH | DMG_PHYSGUN | DMG_PREVENT_PHYSICS_FORCE );
-	return iDamage;
+	return 0;
 }
+#line 73
 
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -109,7 +109,7 @@ bool CSingleplayRules::Damage_ShouldGibCorpse( int iDmgType )
 bool CSingleplayRules::Damage_ShowOnHUD( int iDmgType )
 {
 	// Damage types that have client HUD art.
-	return ( ( iDmgType & ( DMG_POISON | DMG_ACID | DMG_DROWN | DMG_BURN | DMG_SLOWBURN | DMG_NERVEGAS | DMG_RADIATION | DMG_SHOCK ) ) != 0 );
+	return ( ( iDmgType & ( DMG_POISON | DMG_ACID | DMG_DROWN | DMG_BURN | DMG_SLOWBURN | DMG_NERVEGAS | DMG_RADIATION | DMG_SHOCK | DMG_FREEZE ) ) != 0 );
 }
 
 //-----------------------------------------------------------------------------
@@ -119,10 +119,9 @@ bool CSingleplayRules::Damage_ShowOnHUD( int iDmgType )
 //-----------------------------------------------------------------------------
 bool CSingleplayRules::Damage_NoPhysicsForce( int iDmgType )
 {
-	// Damage types that don't have to supply a physics force & position.
-	int iTimeBasedDamage = Damage_GetTimeBased();
-	return ( ( iDmgType & ( DMG_FALL | DMG_BURN | DMG_PLASMA | DMG_DROWN | iTimeBasedDamage | DMG_CRUSH | DMG_PHYSGUN | DMG_PREVENT_PHYSICS_FORCE ) ) != 0 );
+	return false;
 }
+#line 127
 
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -286,8 +285,8 @@ bool CSingleplayRules::Damage_ShouldNotBleed( int iDmgType )
 	{
 		// subtract off the speed at which a player is allowed to fall without being hurt,
 		// so damage will be based on speed beyond that, not the entire fall
-		pPlayer->m_Local.m_flFallVelocity -= PLAYER_MAX_SAFE_FALL_SPEED;
-		return pPlayer->m_Local.m_flFallVelocity * DAMAGE_FOR_FALL_SPEED;
+		pPlayer->m_Local.m_flFallVelocity -= g_pGameRules->CalcMaxSafeFallSpeed();
+		return pPlayer->m_Local.m_flFallVelocity * 100.0f / ( PLAYER_FATAL_FALL_SPEED - g_pGameRules->CalcMaxSafeFallSpeed() );
 	}
 
 	//=========================================================
@@ -310,14 +309,14 @@ bool CSingleplayRules::Damage_ShouldNotBleed( int iDmgType )
 	//=========================================================
 	bool CSingleplayRules::AllowAutoTargetCrosshair( void )
 	{
-		return ( IsSkillLevel(SKILL_EASY) );
+		return AutoAimSystem()->IsAutoAimAllowed();
 	}
 
 	//=========================================================
 	//=========================================================
 	int	CSingleplayRules::GetAutoAimMode()
 	{
-		return sk_autoaim_mode.GetInt();
+		return AutoAimSystem()->GetAutoAimMode();
 	}
 
 	//=========================================================

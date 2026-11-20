@@ -1998,6 +1998,306 @@ Rechecked under the strict matcher (FASTAS + i386 `as`, `.r3d`, int-4 `9ebdc881`
 
 Decision: **rejected / do not land**. Keep `public/gametrace.h` without SDK `CTraceListData`.
 
+### 121. Windows `filesystem_init.cpp` and `haptic_utils.cpp` fixes (intake `win-r2-headers-win-fixes.patch`)
+
+From `bms-win-r2` (`2830927a1`):
+- `public/filesystem_init.cpp`: drop the dead Win32 `_access` / `filesystem_steam.dll` fallback in
+  `FileSystem_GetFileSystemDLLName` (`#if 0 // !defined( _X360 ) && !defined( POSIX )`). Retail Windows
+  `launcher.dll` (`0x10001900`) returns `FS_OK` immediately after formatting `filesystem_stdio.dll`, matching the
+  existing POSIX skip.
+- `public/haptics/haptic_utils.cpp`: `ConnectHaptics` disables Falcon DLL loading and instantiates
+  `CHapticsStubbed` directly (`pFalconModule = 0; haptics = new CHapticsStubbed;`), matching retail Windows
+  `client.dll` (47 B exact). `haptic_utils.cpp` is compiled only under `[$WIN32]`.
+
+Linux verification (FASTAS + i386 `as`, `same.sh`): `filesystem_init.o` in `launcher` (int-4 `9ebdc881`),
+`dedicated_srv` (int-4 `9ebdc881`), and `engine_srv` (er3 `0e6e729a0`) is 100% byte-identical (`dis_same sym_same
+sec_same`, 51 non-debug sections in all three); `haptic_utils.cpp` is not built on Linux. 0 regressions.
+
+### 122. `RenderTargetSizeMode_t` modes 10-14 and `TEXTUREFLAGS_SHAREABLE` (`bms-render-r2 56baaba8e` note)
+
+- `public/materialsystem/imaterialsystem.h`: adds Crowbar's five fractional framebuffer render-target size modes to
+  `enum RenderTargetSizeMode_t` using the exact names already used by `engine/matsys_interface.cpp`:
+  `RT_SIZE_HALF_FRAME_BUFFER = 10` (`/2`), `RT_SIZE_EIGHTH_FRAME_BUFFER = 11` (`/8`),
+  `RT_SIZE_SIXTEENTH_FRAME_BUFFER = 12` (`/16`), `RT_SIZE_THIRTYSECOND_FRAME_BUFFER = 13` (`/32`),
+  `RT_SIZE_QUARTER_FRAME_BUFFER = 14` (`/4`), with `#line 566` keeping downstream `Assert` line numbers intact.
+- `public/vtf/vtf.h`: adds `TEXTUREFLAGS_SHAREABLE = 0x10000000` as an alias alongside
+  `TEXTUREFLAGS_UNUSED_10000000 = 0x10000000` (with `#line 76`), so existing callers (`materialsystem/ctexture.cpp`,
+  `vguimatsurface/TextureDictionary.cpp`) continue to compile without breakage while new callers can use
+  `TEXTUREFLAGS_SHAREABLE`.
+
+Linux verification (FASTAS + i386 `as`, `same.sh`): `materialsystem_srv` `cmaterialsystem.o` (790), `ctexture.o`
+(overlaid from `bms-render-r2 56baaba8e`, 333), `texturemanager.o` (556), `engine.so` `matsys_interface.o` (87,
+compiles cleanly alongside its local `#define RT_SIZE_*`), and `vguimatsurface.so` `TextureDictionary.o` (81) are
+all 100% byte-identical (`dis_same sym_same sec_same`). 0 regressions.
+
+### 123. `IMatRenderContext::BindLocalCubemap` default origin (`bms-client-r2` `bms-client-notes.md` note)
+
+`public/materialsystem/imaterialsystem.h`: adds default second parameter `= Vector( -32768.0f, -32768.0f, -32768.0f )`
+to `IMatRenderContext::BindLocalCubemap( ITexture *pTexture, const Vector &vecOrigin = Vector( -32768.0f, -32768.0f,
+-32768.0f ) ) = 0` (matching retail `basemodelpanel.cpp::Paint`, `modelloader.cpp`, `init_0276`). Non-breaking: all
+existing 2-arg callers are unchanged. Linux verification (FASTAS + i386 `as`, `same.sh`): `engine.so` `l_studio.o`
+(283) and `modelloader.o` (228), `client.so` `basemodelpanel.o` (497) are all 100% byte-identical (`dis_same sym_same
+sec_same`). 0 regressions.
+
+### 124. `GPU_GBufferState_t` embeds named `GPU_GBufferLight_t` substruct (intake `win-r2-gbufferstate-substruct.md`)
+
+`public/materialsystem/imaterialsystem.h`: extracts bytes `+0x80..+0x33f` (`m_vecLightCenter..m_flLightNormalBias`,
+`sizeof == 0x2c0`, matching `newLightShaderData_t`) into a named `struct GPU_GBufferLight_t` embedded as
+`GPU_GBufferLight_t m_Light;` inside `GPU_GBufferState_t`, with `#line 1256` preserving downstream `Assert` line
+numbers. On Windows (`bms-win-r2 2830927a1`), MSVC emits the exact out-of-line 640 B copy constructor at `0x100019e0`
+and 229 B `GPU_GBufferState_t` copy constructor at `0x10001c60`, taking `shaderapiempty.dll` from 619/620 to
+**621/621 (100.0% B, `102,400 == 102,400 +0 B` whole file)**.
+
+**MUST LAND TOGETHER** with the 3 paired caller patches (only 7 files tree-wide touch `GPU_GBufferState_t`'s light
+members):
+- `requests/headers-gbufferlight-render-r2.patch` (`bms-render-r2 56baaba8e`: `Downsample.cpp`, `copyshader.cpp`,
+  `depthcopy.cpp`, `xbownewscope_gather.cpp`)
+- `requests/headers-gbufferlight-render-gb.patch` (`bms-render-gb de31b6d9e`: `gblight.cpp`)
+- `requests/headers-gbufferlight-ccl-world-b.patch` (`bms-ccl-world-b d93d48c6f`: `newrenderer.cpp`,
+  `newpostprocess.cpp`)
+
+Linux verification (FASTAS + i386 `as`, strict `.r3e`, `same.sh`):
+- `shaderapiempty_srv` `shaderapiempty.o` (int-4 `9ebdc881`): **`dis_same sym_same sec_same` (835 non-debug sections)**.
+- `shaderapidx9` `shaderapidx8.o` (rr2 `d8123adcf`): **0/1,000 raw machine-code byte diffs**, strict `.r3e`
+  `875 / 883` -> `875 / 883` (0 regressions; only `.text` ordering of unrelated selection/stencil functions shifted).
+- `materialsystem_srv` (rr2 `d8123adcf`): `cmatnullrendercontext.o` (540, 240/240) and `mat_stub.o` (1,681, 959/959)
+  `dis_same sym_same sec_same`; `cmatrendercontext.o` **0/421 raw byte diffs** (369/379 -> 369/379);
+  `cmatqueuedrendercontext.o` **898/903 -> 901/903 (+3 net strict exact**: +4 gained `ClearBuffers`, `ClearColor3ub`,
+  `SetAmbientLight`, `ClearBuffersObeyStencilEx`, -1 `SetCurrentMaterialInternal`).
+- `stdshader_dx9` (rr2 `d8123adcf`, with paired caller edits): `copyshader.o` (90), `depthcopy.o` (86),
+  `Downsample.o` (88), `gblight.o` (89), `gbprop.o` (56), `gbskin.o` (56), `xbownewscope_gather.o` (84) — all 7
+  **`dis_same sym_same sec_same`**.
+- `client` (int-4 `9ebdc881`, with paired caller edits): `newrenderer.o` (353) and `newpostprocess.o` (349) — both
+  **`dis_same sym_same sec_same`**.
+
+### 125. `common/language.cpp`: rename static `s_BMSLanguages` -> `EBMS_SupportedLangauges_All` (intake `engine-language-bms-array-name.patch`)
+
+From `bms-engine-r3` (`b08fe9ac6`): retail `engine_srv.so` (`0x2544c0`) and `server_srv.so` (`0xc0b1a0`) name the
+file-static language table `_ZL27EBMS_SupportedLangauges_All` (Crowbar's typo spelling). Renaming `s_BMSLanguages` ->
+`EBMS_SupportedLangauges_All` is internal-linkage only (non-breaking, line numbers preserved) and clears the last 2
+`wrong_target` misses in `engine_srv.so` (and the same 2 in `server_srv.so`).
+
+Linux verification (FASTAS + i386 `as`, strict `.r3e` for stripped modules):
+- `engine_srv.so` `language.o` (er3): 7 -> **9 / 9** named exact (**+2**, 100% whole TU:
+  `GetBMSLanguageForVGUILocalizationName`, `IsLanguageSupportedBMS`; `engine_srv` `wrong_target` 2 -> 0).
+- `server_srv.so` `language.o` (int-4): 7 -> **9 / 9** named exact (**+2**, 100% whole TU:
+  `GetBMSLanguageForVGUILocalizationName`, `IsLanguageSupportedBMS`).
+- `engine.so` (er3, `.r3e`), `client.so` (int-4, `.r3e`), `GameUI.so` (int-4, `.r3e`) `language.o`: all **9 / 9 ->
+  9 / 9** (`dis_same`).
+
+Total **+4 strict exact, 0 regressions**.
+
+### 126. `public/engine/IClientLeafSystem.h`: `DisableShadowDepthRendering` at slot 4 (intake `engine-iclientleafsystem-disable-shadow-depth.patch`)
+
+From `bms-engine-r3` (`b08fe9ac6`): adds `virtual void DisableShadowDepthRendering( ClientRenderHandle_t handle, bool
+bDisable ) = 0;` at slot 4 (`+0x10`) of `IClientLeafSystemEngine`. Retail `engine.so`
+`CStaticPropMgr::UpdatePropVisibility` (`0x4e4a90`) calls `clientleafsystem` vtable slot 4 with
+`(prop.RenderHandle(), (prop.m_FlagsEx & STATIC_PROP_FLAGS_EX_DISABLE_CSM) != 0)`, and `bms-client-r2` already
+implements `CClientLeafSystem::DisableShadowDepthRendering( ClientRenderHandle_t, bool )` at slot 4 (`client.so
+0x46df20`). Closes the open `IClientLeafSystemEngine` slot-4 item from `Not done` (`layouts/delta.csv:77`
+`slots 4->5`).
+
+Non-breaking for client branches: `IClientLeafSystem` inherits `IClientLeafSystemEngine` and already declares the
+identical pure-virtual at `game/client/clientleafsystem.h:146`, so the derived declaration cleanly overrides slot 4
+with zero vtable or code change in `CClientLeafSystem`. Optional cleanup patch emitted for `bms-client-r2`:
+`requests/headers-iclientleafsystem-client.patch` (removes the redundant pure-virtual at line 146).
+
+Linux verification (FASTAS + i386 `as`, strict `.r3e`, `same.sh`):
+- `engine.so` header alone (`bms-engine-r3 b08fe9ac6` files on `er3`): `staticpropmgr.o` and `cdll_engine_int.o`
+  both `dis_same sym_same`.
+- `engine.so` with `bms-engine-r3`'s `wip-staticpropmgr-visibility.patch`: `staticpropmgr.o` **254 -> 256 / 256
+  named exact (+2, 100.0% whole TU**: `CStaticPropMgr::LevelInitClient`, `CStaticPropMgr::RestoreStaticProps`).
+- `engine_srv.so` with `wip-staticpropmgr-visibility.patch`: `staticpropmgr.o` **255 / 255 -> 255 / 255**
+  (`dis_same sym_same sec_same`, 251 non-debug sections).
+- `client.so` (int-4 `9ebdc881`):
+  - Transitional (duplicate `game/client/clientleafsystem.h` line kept): `clientleafsystem.o` **`dis_same`**
+    (`203 / 244` strict `.r3e`, only `_ZTV23IClientLeafSystemEngine` grows `0x18 -> 0x1c` to retail's 5 slots;
+    `CClientLeafSystem` vtable & code unchanged); `c_baseentity.o` (661 non-debug sections, `596 / 649`) and
+    `cdll_client_int.o` (`259 / 281`) both **`dis_same sym_same sec_same`**.
+  - Migrated (with `headers-iclientleafsystem-client.patch` removing the duplicate line): `clientleafsystem.o`
+    (**`dis_same sym_same sec_same`** vs transitional, `203 / 244`) and `c_baseentity.o` (**`dis_same sym_same
+    sec_same`** vs base).
+
+0 regressions.
+
+### 127. `bms-client-r2 290963b51` non-blocking header constants (`PARTITION_CLIENT_IK_ATTACHMENT`, `EF_NOSHADOWDEPTH`, `STUDIO_GBUFFER{,_FAST}`)
+
+From `bms-client-r2` (`290963b51`, `bms-client-notes.md` session 22):
+- `public/ispatialpartition.h`: adds `PARTITION_CLIENT_IK_ATTACHMENT = (1 << 9)` (`0x200`; `PARTITION_ALL_CLIENT_EDICTS`
+  unchanged).
+- `public/const.h`: adds `EF_NOSHADOWDEPTH = 0x4000` after `EF_MAX_BITS = 10` (`EF_MAX_BITS` remains 10, verified
+  against retail `datatables/json/server_srv.json`: `DT_BaseEntity::m_fEffects`, `DT_BaseViewModel::m_fEffects`, and
+  `DT_TEPhysicsProp::m_nEffects` all send 10 bits).
+- `public/model_types.h`: adds `STUDIO_GBUFFER_FAST 0x02000000` and `STUDIO_GBUFFER 0x04000000` alongside
+  `STUDIO_GENERATE_STATS` (`0x01000000`), `STUDIO_SSAODEPTHTEXTURE` (`0x08000000`), and `STUDIO_SHADOWDEPTHTEXTURE`
+  (`0x40000000`) (the note mentioned `ivmodelrender.h`, but `STUDIO_*` draw flags live in `public/model_types.h`, which
+  `c_baseentity.cpp` and `l_studio.cpp` already include).
+
+Zero macro/enum collisions across all `bms-*` branches; none of the three headers contain `Assert`s. Non-breaking.
+Linux verification (FASTAS + i386 `as`, `same.sh`, strict `.r3e`):
+- `server_srv.so` (int-4): `baseentity.o` (853 non-debug sections) and `te_physicsprop.o` (50 non-debug sections) both
+  **`dis_same sym_same sec_same`**.
+- `client.so` (int-4): `c_baseentity.o` (661 non-debug sections, `596 / 649`) and `cdll_client_int.o` (`259 / 281`)
+  both **`dis_same sym_same sec_same`**.
+- `engine.so` (er3): `l_studio.o` (`147 / 155`) **`dis_same sym_same`**.
+
+0 regressions.
+
+### 128. `public/cdll_int.h`: `Key_LookupBindingList` / `Key_LookupBindingListExact` return `void` (intake `engine-cdll-int-key-lookup-binding-list-void.patch`)
+
+From `bms-engine-r3` (`b08fe9ac6`): changes `IVEngineClient013::Key_LookupBindingList` and
+`Key_LookupBindingListExact` return types from `int` to `void`, matching retail `engine.so`
+`CEngineClient::Key_LookupBindingList` (`0x2d5e20`, 49 B) and `Key_LookupBindingListExact` (`0x2d5e90`, 49 B),
+which are direct void forwarders to `::Key_LookupBindingList` / `::Key_LookupBindingListExact` in `engine/keys.cpp`
+(`keys.o` 28/28).
+
+All callers tree-wide audited across all `bms-*` branches:
+- Only subclass of `IVEngineClient` / `IVEngineClient013`: `CEngineClient` in `engine/cdll_engine_int.cpp`.
+- Only caller outside `engine/`: `game/client/bms/init_0275_bms_ui_controllerinfo.cpp`
+  (`ProxyUIEngineClient::KeyLookupBindingList` / `KeyLookupBindingListExact`), which already returns `void` and
+  discards the return value. Zero callers use the `int` return value.
+
+**MUST LAND TOGETHER** with `requests/headers-key-lookup-binding-list-engine.patch` (matches `bms-engine-r3
+b08fe9ac6`'s `wip-cdll-key-lookup-binding-list.patch`, requires `bms-engine-r3 b08fe9ac6`'s `engine/keys.{h,cpp}`);
+without it `CEngineClient` fails to compile with a conflicting return type.
+
+Linux verification (FASTAS + i386 `as`, strict `.r3e`, `same.sh`):
+- `engine.so` `cdll_engine_int.o` (`bms-engine-r3 b08fe9ac6` + `wip-cdll-key-lookup-binding-list.patch`): **190 ->
+  192 / 194 named exact (+2**: `CEngineClient::Key_LookupBindingList` 49 B, `Key_LookupBindingListExact` 49 B).
+- `client.so` (int-4 `9ebdc881`): `init_0275_bms_ui_controllerinfo.o` (356 non-debug sections, `246 / 266`) and
+  `cdll_client_int.o` (`259 / 281`) both **`dis_same sym_same sec_same`**.
+
+0 regressions.
+
+Note: `bms-ccl-hud f021d7d99:devtools/bytematch/bms/requests/ccl-hud-common-steamid-retail.patch` (blob
+`af5a0c51d884975f1cbd5794f91672fd18c2c6d0`) was re-audited: already landed verbatim in CHANGES 59 (`d41d7ee00`) and
+already identical across `bms-headers-r2`, `bms-xengine`, `bms-int-5`, `bms-ccl-hud`, `bms-engine-r3`, and
+`bms-client-r2` (`git apply --check -R` exact). Verified on current HEAD: `engine_srv` `steamid.o` **8 / 8** strict
+exact, `engine.so` `steamid.o` **8 / 8** strict exact (`.r3e`), `client.so` `init_0002.o` all named `CSteamID`
+methods exact (`server_srv` does not compile `common/steamid.cpp`).
+
+### 129. `public/bone_setup.cpp`: `anim_3wayblend` `ConVarRef` outside `CLIENT_DLL`/`GAME_DLL` (intake `win-r2-headers-bone-setup-3wayblend.patch`)
+
+From `bms-win-r2` (`f79ea5856`, blob `654b8591a3e2f945007576b8e503eabbd7bf0d6b`): defines `anim_3wayblend` as
+`static ConVar` only when `CLIENT_DLL` or `GAME_DLL` is defined, and as `static ConVarRef` otherwise (with
+`#line 1841` preserving downstream line numbers). Refined with `bIgnoreMissing = true` (`static ConVarRef
+anim_3wayblend( "anim_3wayblend", true );`), matching BOTH retail Linux `GameUI.so` (`_GLOBAL__sub_I_bone_setup.cpp`
+`0x1a65b1`: `movl $0x1, 0x8(%esp)` -> `_ZN9ConVarRefC1EPKcb` `0x2afb40`) and retail Windows `GameUI.dll`
+(`0x100444d0`: `push 1; push "anim_3wayblend"; call ConVarRef::ConVarRef(const char*, bool)` `0x100e0630`).
+
+Non-breaking. Linux verification (FASTAS + i386 `as`, `same.sh`, strict `.r3f`, `snap/int4`):
+- `GameUI.so` `bone_setup.o`: **150 -> 154 / 154 named exact (+4 strict exact, +7,794 B, 100.0% whole TU)**:
+  - `_GLOBAL__sub_I_bone_setup.cpp` (+393 B; without `true`, 385 B vs retail 393 B stayed `named_diff`)
+  - `CalcPoseSingle` (+5,085 B)
+  - `Studio_IKSequenceError` (+1,918 B)
+  - `Studio_FindRandomAttachment` (+398 B)
+- `server_srv.so` `bone_setup.o`: **160 / 160 -> 160 / 160** (**`dis_same sym_same sec_same`**, 102 non-debug sections).
+- `client.so` `bone_setup.o`: **160 / 160 -> 160 / 160** (**`dis_same sym_same sec_same`**, 102 non-debug sections).
+
+0 regressions.
+
+### 130. `public/materialsystem/materialsystem_config.h`: `SetFlag( MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER, false )` (intake `win-r2-headers-matsys-config-noborder.patch`)
+
+From `bms-win-r2` (`f79ea5856`, blob `20c9a1d955f72ca6db8f222e6a095147feeccd88`): initializes
+`MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER` to `false` in `MaterialSystem_Config_t::MaterialSystem_Config_t()` (right
+after `MATSYS_VIDCFG_FLAGS_VR_MODE`). Fixes `MaterialSystem_Config_t::MaterialSystem_Config_t` on Windows
+(`replay.dll` 1,502/1,502 = 100.0% B) and ALSO improves Linux `replay.so`!
+
+Non-breaking. Linux verification (FASTAS + i386 `as`, `same.sh`, strict `.r3f`, `snap/int4` & `snap/er3`):
+- `replay.so` `cl_replaymoviemanager.o`: **115 -> 117 / 117 named exact (+2 strict exact, +1,904 B, 100.0% whole TU)**:
+  - `CReplayMovieManager::CReplayMovieManager()` `C1` (+952 B) & `C2` (+952 B).
+- `materialsystem_srv.so`: `cmaterialsystem.o` (790 non-debug sections, `476 / 488`) and `mat_stub.o` (1,681 non-debug
+  sections, `959 / 959`) both **`dis_same sym_same sec_same`**.
+- `engine.so`: `client.o` (114 non-debug sections, `82 / 87`) and `matsys_interface.o` (87 non-debug sections,
+  `63 / 68`) both **`dis_same sym_same sec_same`**.
+- `GameUI.so`: `BasePanel.o` (730 non-debug sections, `271 / 271`), `Options.o` (784 non-debug sections, `133 / 144`),
+  and `OptionsSubVideo.o` (401 non-debug sections, `78 / 82`) all **`dis_same sym_same sec_same`**.
+
+0 regressions.
+
+### 131. `public/p4lib/ip4.h`: `IP4` vtable `VP4001` slot order (`SetOpenFileChangeList` slot 46, `SetFileType` slot 47; intake `win-r1-headers-ip4-vtable.patch`)
+
+From `bms-win-r1` (`3358730e5`, blob `0ed29e91e46dcde9322288ee694abd1390909f0a`): moves `SetOpenFileChangeList` from
+slot 21 (`+0x54`) to slot 46 (`+0xb8`, after `GetLastError` at slot 45 / `+0xb4`) and `SetFileType` from slot 45
+(`+0xb4`) to slot 47 (`+0xbc`), matching Black Mesa's `VP4001` interface ABI (Vitaliy's original `VP4001` had
+`SetOpenFileChangeList` appended at the end; SDK 2013 MP's `VP4002` moved it to slot 21 and inserted `SetFileType`
+before `GetFileListUsingClientSpec`).
+
+Confirmed directly against retail Linux `engine.so` `tier2/p4helpers.o` (`0x61ccb0`-`0x61cf10`):
+- `CP4File::Edit()` (`0x61ccb0`, `CP4File` vtable slot 2 at file offset `0xac6770`): calls `IP4` `+0x58` (`OpenFileForEdit`, slot 22; was `+0x5c`).
+- `CP4File::Add()` (`0x61cd00`, `CP4File` vtable slot 3 at file offset `0xac6774`): calls `IP4` `+0x54` (`OpenFileForAdd`, slot 21; was `+0x58`).
+- `CP4File::Revert()` (`0x61cd50`): calls `IP4` `+0x64` (`RevertFile`, slot 25; was `+0x68`).
+- `CP4File::IsFileInPerforce()` (`0x61cda0`): calls `IP4` `+0x7c` (`IsFileInPerforce`, slot 31; was `+0x80`, 75 B -> 72 B).
+- `CP4File::SetFileType(const CUtlString&)` (`0x61cdf0`): calls `IP4` `+0xbc` (`SetFileType`, slot 47; was `+0xb4`).
+- `CP4Factory::SetOpenFileChangeList(const char*)` (`0x61ced0`): calls `IP4` `+0xb8` (`SetOpenFileChangeList`, slot 46; was `+0x54`, 59 B -> 62 B).
+
+Symbols note (`engine.lnx.retail.map.r3f`): `0x61ccb0` (`_ZN7CP4File4EditEv`) and `0x61cd00` (`_ZN7CP4File3AddEv`) are
+swapped in `.r3f` because our old `ip4.h` gave `Add()` `+0x58` (matching retail `Edit()`). Retail's `CP4File` vtable
+at `0xac6768` (`D1=0x61cc40`, `D0=0x61cc70`, `Edit=0x61ccb0`, `Add=0x61cd00`, `Revert=0x61cd50`, `IsFileInPerforce=0x61cda0`,
+`SetFileType=0x61cdf0`) confirms the swap.
+
+Non-breaking, standalone. Linux verification (FASTAS + i386 `as`, `same.sh`, strict `.r3f`, `snap/int4` & `snap/er3`):
+- `tier2/p4helpers.o` vs retail Linux `engine.so`:
+  - With `.r3f` `Edit`/`Add` swap corrected: **19 -> 25 / 25 named exact (+6 strict exact, +455 B, 100.0% whole TU)**
+    (`CP4File::Edit` 75 B, `CP4File::Add` 75 B, `CP4File::Revert` 75 B, `CP4File::IsFileInPerforce` 72 B,
+    `CP4File::SetFileType` 96 B, `CP4Factory::SetOpenFileChangeList` 62 B).
+  - Raw unfixed `.r3f` map: **20 -> 23 / 25** (+4 exact, -1 false-positive swapped `Add` at `0x61ccb0`).
+  - `tier2_linux32_srv.mak` `p4helpers.o`: identical shift, compiles cleanly.
+- `materialsystem`: `ctexture.o` in both `materialsystem_srv` (`240 / 246`, 333 non-debug sections) and
+  `materialsystem.so` (333 non-debug sections): **`dis_same sym_same sec_same`**.
+- `engine.so`: `cl_texturelistpanel.o` (`173 / 173`, 449 non-debug sections) and `gl_matsysiface.o` (`46 / 48`, 63
+  non-debug sections): **`dis_same sym_same sec_same`** (`engine_srv` does not compile either TU).
+- `launcher.so`: `launcher.o` (`60 / 60`, 133 non-debug sections): **`dis_same sym_same sec_same`**.
+- `matsys_controls`: `mdlpicker.o` (274 non-debug sections): **`dis_same sym_same sec_same`**.
+- `vgui_controls`: `FileOpenStateMachine.o`, `PerforceFileExplorer.o`, `PerforceFileList.o`, `perforcefilelistframe.o`
+  all compile cleanly with updated `IP4` vtable offsets (not linked into any retail Linux `.so`).
+
+0 regressions.
+
+### 132. `public/builddisp.cpp`: duplicate `m_Alphas[i] = tmpAlphas[i];` in `CCoreDispSurface::AdjustSurfPointData` (intake `win-r2-headers-builddisp-adjustsurf.patch`)
+
+From `bms-win-r2` (`45fd50bf8`, blob `4bd11f6d57429f61c44c2c3ecb7b18642b939cac`): adds the duplicate
+`m_Alphas[i] = tmpAlphas[i];` line in `CCoreDispSurface::AdjustSurfPointData` (line 408, inside `#pragma optimize( "g", off )`
+from lines 176-2262). Under MSVC with global optimizations disabled, this emits the second store present in retail
+Windows `engine.dll` (+1,305 B exact). Landed unguarded because GCC 4.8 ignores `#pragma optimize( "g", off )` and
+eliminates the redundant store, producing byte-identical Linux objects.
+
+Non-breaking, standalone. Linux verification (FASTAS + i386 `as`, `same.sh`, strict `.r3f`, `snap/er3`):
+- `engine_srv.so` `builddisp.o`: **`dis_same sym_same sec_same`** (40 non-debug sections), **82 / 82** strict exact
+  (**46,577 / 46,577 B**, 100.0% whole TU).
+- `engine.so` `builddisp.o` (`.r3f`): **`dis_same sym_same sec_same`** (40 non-debug sections), **82 / 82** strict exact
+  (**46,577 / 46,577 B**, 100.0% whole TU).
+- `client.so` and `server_srv.so` do not compile `public/builddisp.cpp` (only `engine` builds it on Linux; `hammer_dll`,
+  `vbsp`, and `vrad_dll` also compile it on Windows).
+
+0 regressions.
+
+### 133. `public/saverestoretypes.h`: SDK 2013 MP `CSaveRestoreSegment::_rotr` loop on non-Windows (intake `server-r2-saverestoretypes-rotr.patch`)
+
+From `bms-server-r2` (`6d79347e2`, blob `7227a8123bbb680244e1bbb2d8d82d781f07dd58`): restores the SDK 2013 MP (`0d8dceea`)
+`#ifndef _WIN32` `#undef _rotr` member `CSaveRestoreSegment::_rotr( unsigned val, int shift )` loop in `public/saverestoretypes.h`,
+dropping `<x86intrin.h>`, the Clang fallback `_rotr`, and `COMPILE_TIME_ASSERT( sizeof( unsigned int ) == 4 );` in `HashString`.
+Windows (`_WIN32`) still uses MSVC's `_rotr` intrinsic untouched.
+
+Non-breaking, standalone. Linux verification (FASTAS + i386 `as`, `--rm --cpus 2`, `same.sh`, strict `.r3f`, `snap/int4` & `snap/er3`):
+- `server_srv.so` `saverestore.o`:
+  - With `bms-server-r2 6d79347e2` `game/shared/saverestore.cpp`: **203 -> 206 / 209 (+3 net strict exact, +6 -3, +799 B,
+    41,973 -> 42,772 / 43,921 B, 95.7% -> 97.4%)**. Gained all 6 prior misses (`CSave::WriteHeader` 336 B, `CRestore::ReadFields`
+    864 B, `CRestore::ReadInterval` 235 B, `CRestore::ReadQuaternion` 227 B, `CRestore::ReadFloat` 179 B, `CRestore::ReadShort` 227 B);
+    3 unit-size inline-budget shifts (`CSaveRestoreBlockSet::WriteSaveHeaders` 791 -> 783 B with out-of-line
+    `CUtlMemory<SaveRestoreBlockHeader_t>::Purge` 75 B, `CRestore::ReadVector` 243 -> 187 B, `CRestore::ReadInt` 235 -> 179 B).
+  - With `snap/int4` `game/shared/saverestore.cpp`: **202 -> 205 / 209 (+3 net strict exact, +6 -3, +799 B, 93.9% -> 95.7%)** (same 6 gained, same 3 unit-size shifts).
+- `client.so` `saverestore.o` (`snap/int4`, `.r3f`): **291 -> 296 / 307 (+5 strict exact, -0, +3,077 B, 35,621 -> 38,698 / 39,787 B,
+  88.8% -> 97.3%)** — bonus win! Gained: `CSave::WriteHeader` (336 B), `CSave::WriteGameField` (789 B), `CRestore::ReadFields`
+  (864 B), `CRestore::ReadString` (176 B), `CRestore::ReadGameField` (912 B).
+- All other `saverestoretypes.h` includers tested across all 4 modules are **`dis_same sym_same sec_same`** (0 regressions):
+  - `engine_srv.so` (`snap/er3`): `host.o` (50 non-debug secs), `sv_main.o` (280 secs) (`engine_srv` does not compile `host_saverestore.cpp`).
+  - `engine.so` (`snap/er3`): `host_saverestore.o` (416 secs), `host.o` (241 secs), `sv_main.o` (292 secs).
+  - `server_srv.so` (`snap/int4`): `saverestore_gamedll.o` (23 secs), `physics_saverestore.o` (337 secs), `triggers.o` (1,358 secs), `gameinterface.o` (608 secs).
+  - `client.so` (`snap/int4`): `cdll_client_int.o` (408 secs), `physics_saverestore.o` (461 secs), `view_effects.o` (295 secs).
+
+0 regressions across non-`saverestore` callers; **+8 net strict exact (+3,876 B)** across `server_srv.so` and `client.so`.
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
@@ -2011,14 +2311,8 @@ Decision: **rejected / do not land**. Keep `public/gametrace.h` without SDK `CTr
   `FL_ONGROUND` and `FL_BASEVELOCITY`), then `RunCommand`, `SetupMove`,
   `FinishMove`, `SetIdealPitch`, a virtual `CheckError( int )` (24) and
   `_Update`. Note for bms-client-r2 in the requests README.
-- `IClientLeafSystemEngine` (5 slots, ours 4): the extra one is slot 4
-  (client.so 0x46df20), `( ClientRenderHandle_t, bool )`: returns on the
-  invalid handle, else sets bit 0 of the byte at +0x3c of the 0x44-byte
-  `RenderableInfo_t` when it differs (no counter, unlike CS:GO's setters).
-  `CollateRenderablesInLeaf` (0x46eb60) reads that bit under setup flag 4.
-  Candidates from CS:GO's interface: `DisableShadowDepthRendering`,
-  `DisableCSMRendering`, `RenderInFastReflections` (same shape). No direct
-  caller found in client.so or engine.so; not named yet.
+- `IClientLeafSystemEngine` slot 4: resolved as `DisableShadowDepthRendering`
+  (see 126).
 - `IClientEntityList` slot 9: see (62).
 - `VEngineClient015` slot 152 stays unnamed (empty body; the others are
   named in 36, 37, 40 and 45).

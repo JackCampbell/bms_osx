@@ -317,7 +317,7 @@ bool CPhysicsPushedEntities::SpeculativelyCheckPush( PhysicsPushedInfo_t &info, 
 			}
 		}
 		pBlocker->SetAbsOrigin( pushDestPosition );
-		DevMsg(1, "Ignoring player blocking train!\n");
+		//DevMsg(1, "Ignoring player blocking train!\n");
 		return true;
 	}
 	else
@@ -668,7 +668,6 @@ public:
 			return ITERATION_CONTINUE;
 
 		// Mark it as seen
-		pCheck->m_nPushEnumCount = s_nEnumCount;
 		m_pPushedEntities->AddEntity( pCheck );
 
 		return ITERATION_CONTINUE;
@@ -730,13 +729,11 @@ private:
 		if ( !pCheck->IsSolid() )
 			return NULL;
 
-		if ( pCheck->GetMoveType() == MOVETYPE_PUSH || 
-			 pCheck->GetMoveType() == MOVETYPE_NONE || 
-			 pCheck->GetMoveType() == MOVETYPE_VPHYSICS ||
-			 pCheck->GetMoveType() == MOVETYPE_NOCLIP )
-		{
+		int nMovetype = pCheck->GetMoveType();
+		if ( !IsPushableMoveType( nMovetype ) )
 			return NULL;
-		}
+
+		pCheck->m_nPushEnumCount = s_nEnumCount;
 
 		bool bCollide = false;
 		for ( int i = 0; i < m_collisionGroupCount; i++ )
@@ -803,7 +800,7 @@ void CPhysicsPushedEntities::GenerateBlockingEntityList()
 
 		Vector vecAbsMins, vecAbsMaxs;
 		pPusher->CollisionProp()->WorldSpaceAABB( &vecAbsMins, &vecAbsMaxs );
-		partition->EnumerateElementsInBox( PARTITION_ENGINE_NON_STATIC_EDICTS, vecAbsMins, vecAbsMaxs, false, &blockerEnum );
+		partition->EnumerateElementsInBox( PARTITION_ENGINE_PUSHABLE, vecAbsMins, vecAbsMaxs, false, &blockerEnum );
 
 		//Go back throught the generated list.
 	}
@@ -843,7 +840,7 @@ void CPhysicsPushedEntities::GenerateBlockingEntityListAddBox( const Vector &vec
 			}
 		}
 
-		partition->EnumerateElementsInBox( PARTITION_ENGINE_NON_STATIC_EDICTS, vecAbsMins, vecAbsMaxs, false, &blockerEnum );
+		partition->EnumerateElementsInBox( PARTITION_ENGINE_PUSHABLE, vecAbsMins, vecAbsMaxs, false, &blockerEnum );
 
 		//Go back throught the generated list.
 	}
@@ -857,7 +854,7 @@ void CPhysicsPushedEntities::GenerateBlockingEntityListAddBox( const Vector &vec
 //-----------------------------------------------------------------------------
 void CPhysicsPushedEntities::SetupAllInHierarchy( CBaseEntity *pRoot )
 {
-	if (!pRoot)
+	if (!pRoot || pRoot->CollisionProp()->GetPartitionHandle() == PARTITION_INVALID_HANDLE)
 		return;
 
 	VPROF("CPhysicsPushedEntities::SetupAllInHierarchy");
@@ -875,6 +872,8 @@ void CPhysicsPushedEntities::SetupAllInHierarchy( CBaseEntity *pRoot )
 	{
 		for ( CBaseEntity *pChild = pEntity->FirstMoveChild(); pChild != NULL; pChild = pChild->NextMovePeer() )
 		{
+			if ( pChild->CollisionProp()->GetPartitionHandle() == PARTITION_INVALID_HANDLE )
+				continue;
 			i = m_rgPusher.AddToTail();
 			m_rgPusher[i].m_pEntity = pChild;
 		}
@@ -1206,9 +1205,10 @@ int CBaseEntity::PhysicsTryMove( float flTime, trace_t *steptrace )
 
 		// run the impact function
 		PhysicsImpact( trace.m_pEnt, trace );
+		Vector vecCurrentVelocity = GetAbsVelocity();
 		// Removed by the impact function
 		if ( IsMarkedForDeletion() || IsEdictFree() )
-			break;		
+			break;
 	
 		time_left -= time_left * trace.fraction;
 		
@@ -1222,9 +1222,15 @@ int CBaseEntity::PhysicsTryMove( float flTime, trace_t *steptrace )
 		VectorCopy (trace.plane.normal, planes[numplanes]);
 		numplanes++;
 
-		// modify original_velocity so it parallels all of the clip planes
-		if ( GetMoveType() == MOVETYPE_WALK && (!(GetFlags() & FL_ONGROUND) || GetFriction()!=1) )	// relfect player velocity
+		// if physics impact or entity's touch function changed our velocity, then update to use that
+		if ( GetAbsVelocity() != vecCurrentVelocity )
 		{
+			vecAbsVelocity = GetAbsVelocity();
+			original_velocity = GetAbsVelocity();
+		}		
+		else if ( GetMoveType() == MOVETYPE_WALK && (!(GetFlags() & FL_ONGROUND) || GetFriction()!=1) )	// reflect player velocity
+		{
+			// modify original_velocity so it parallels all of the clip planes
 			for ( i = 0; i < numplanes; i++ )
 			{
 				if ( planes[i][2] > 0.7  )
@@ -1657,19 +1663,22 @@ void CBaseEntity::PhysicsCustom()
 	Vector move;
 	VectorSubtract( vecNewPosition, GetAbsOrigin(), move );
 
-	// move origin
-	trace_t trace;
-	PhysicsPushEntity( move, &trace );
+	if ( move.LengthSqr() > 1e-6f )
+	{
+		// move origin
+		trace_t trace;
+		PhysicsPushEntity( move, &trace );
 
-	PhysicsCheckVelocity();
+		PhysicsCheckVelocity();
 
-	if (trace.allsolid)
-	{	
-		// entity is trapped in another solid
-		// UNDONE: does this entity needs to be removed?
-		SetAbsVelocity(vec3_origin);
-		SetLocalAngularVelocity(vec3_angle);
-		return;
+		if (trace.allsolid)
+		{	
+			// entity is trapped in another solid
+			// UNDONE: does this entity needs to be removed?
+			SetAbsVelocity(vec3_origin);
+			SetLocalAngularVelocity(vec3_angle);
+			return;
+		}
 	}
 	
 	if (IsEdictFree())
@@ -1979,6 +1988,7 @@ void CBaseEntity::PhysicsStepRunTimestep( float timestep )
 	//   swimming monsters who are in the water
 	inwater = PhysicsCheckWater();
 
+	float fFallingSpeed = GetAbsVelocity()[2];
 	bool isfalling = false;
 
 	if ( !wasonground )
@@ -2060,6 +2070,12 @@ void CBaseEntity::PhysicsStepRunTimestep( float timestep )
 	if (!( GetFlags() & FL_ONGROUND ) && isfalling)
 	{
 		PhysicsAddHalfGravity( timestep );
+	}
+
+	// if we were falling before and now we're on the ground..
+	if ( isfalling && GetFlags() & FL_ONGROUND )	
+	{
+		PhysicsLandedOnGround( fFallingSpeed );
 	}
 }
 
