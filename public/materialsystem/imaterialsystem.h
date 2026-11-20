@@ -562,8 +562,13 @@ enum RenderTargetSizeMode_t
 	RT_SIZE_FULL_FRAME_BUFFER_ROUNDED_UP=6, // Same size as the frame buffer, rounded up if necessary for systems that can't do non-power of two textures.
 	RT_SIZE_REPLAY_SCREENSHOT = 7,	// Rounded down to power of 2, essentially...
 	RT_SIZE_LITERAL = 8,			// Use the size passed in. Don't clamp it to the frame buffer size. Really.
-	RT_SIZE_LITERAL_PICMIP = 9		// Use the size passed in, don't clamp to the frame buffer size, but do apply picmip restrictions.
-
+	RT_SIZE_LITERAL_PICMIP = 9,		// Use the size passed in, don't clamp to the frame buffer size, but do apply picmip restrictions.
+	RT_SIZE_HALF_FRAME_BUFFER = 10,			// frame_buffer / 2
+	RT_SIZE_EIGHTH_FRAME_BUFFER = 11,		// frame_buffer / 8
+	RT_SIZE_SIXTEENTH_FRAME_BUFFER = 12,	// frame_buffer / 16
+	RT_SIZE_THIRTYSECOND_FRAME_BUFFER = 13,	// frame_buffer / 32
+	RT_SIZE_QUARTER_FRAME_BUFFER = 14		// frame_buffer / 4
+#line 566
 };
 
 typedef void (*MaterialBufferReleaseFunc_t)( );

@@ -2013,6 +2013,23 @@ Linux verification (FASTAS + i386 `as`, `same.sh`): `filesystem_init.o` in `laun
 `dedicated_srv` (int-4 `9ebdc881`), and `engine_srv` (er3 `0e6e729a0`) is 100% byte-identical (`dis_same sym_same
 sec_same`, 51 non-debug sections in all three); `haptic_utils.cpp` is not built on Linux. 0 regressions.
 
+### 122. `RenderTargetSizeMode_t` modes 10-14 and `TEXTUREFLAGS_SHAREABLE` (`bms-render-r2 56baaba8e` note)
+
+- `public/materialsystem/imaterialsystem.h`: adds Crowbar's five fractional framebuffer render-target size modes to
+  `enum RenderTargetSizeMode_t` using the exact names already used by `engine/matsys_interface.cpp`:
+  `RT_SIZE_HALF_FRAME_BUFFER = 10` (`/2`), `RT_SIZE_EIGHTH_FRAME_BUFFER = 11` (`/8`),
+  `RT_SIZE_SIXTEENTH_FRAME_BUFFER = 12` (`/16`), `RT_SIZE_THIRTYSECOND_FRAME_BUFFER = 13` (`/32`),
+  `RT_SIZE_QUARTER_FRAME_BUFFER = 14` (`/4`), with `#line 566` keeping downstream `Assert` line numbers intact.
+- `public/vtf/vtf.h`: adds `TEXTUREFLAGS_SHAREABLE = 0x10000000` as an alias alongside
+  `TEXTUREFLAGS_UNUSED_10000000 = 0x10000000` (with `#line 76`), so existing callers (`materialsystem/ctexture.cpp`,
+  `vguimatsurface/TextureDictionary.cpp`) continue to compile without breakage while new callers can use
+  `TEXTUREFLAGS_SHAREABLE`.
+
+Linux verification (FASTAS + i386 `as`, `same.sh`): `materialsystem_srv` `cmaterialsystem.o` (790), `ctexture.o`
+(overlaid from `bms-render-r2 56baaba8e`, 333), `texturemanager.o` (556), `engine.so` `matsys_interface.o` (87,
+compiles cleanly alongside its local `#define RT_SIZE_*`), and `vguimatsurface.so` `TextureDictionary.o` (81) are
+all 100% byte-identical (`dis_same sym_same sec_same`). 0 regressions.
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
