@@ -129,16 +129,20 @@ void CAI_BaseSwimmer::ValidateGoalPosition( Vector &vecGoal )
 	if ( UTIL_PointContents( vecGoal, CONTENTS_WATER ) & CONTENTS_WATER )
 	{
 		ValidateGoalPosition( vecGoal );
-		return;
 	}
-
-	if ( !HasCondition( COND_ENEMY_UNREACHABLE ) && GetEnemy() )
+	else
 	{
-		SetEnemy( NULL );
-		SetCondition( COND_ENEMY_UNREACHABLE );
-	}
+		if ( !HasCondition( COND_ENEMY_UNREACHABLE ) )
+		{
+			if ( GetEnemy() )
+			{
+				SetEnemy( NULL );
+				SetCondition( COND_ENEMY_UNREACHABLE );
+			}
+		}
 
-	vecGoal = GetAbsOrigin();
+		vecGoal = GetAbsOrigin();
+	}
 }
 
 void CAI_BaseSwimmer::ApplyVelocity( Vector &vecVelocity )

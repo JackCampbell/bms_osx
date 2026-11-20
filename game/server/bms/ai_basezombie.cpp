@@ -191,33 +191,6 @@ CAI_BaseZombie::CAngryZombieCounter g_AngryZombieCounter( "CAngryZombieCounter" 
 
 //=========================================================
 //=========================================================
-BEGIN_DATADESC( CAI_BaseZombie )
-
-	DEFINE_INPUTFUNC( FIELD_VOID, "BecomeTorso", InputBecomeTorso ),
-	DEFINE_SOUNDPATCH( m_pMoanSound ),
-	DEFINE_FIELD( m_fIsTorso, FIELD_BOOLEAN ),
-	DEFINE_FIELD( m_fIsHeadless, FIELD_BOOLEAN ),
-	DEFINE_FIELD( m_flNextFlinch, FIELD_TIME ),
-	DEFINE_FIELD( m_bHeadShot, FIELD_BOOLEAN ),
-	DEFINE_FIELD( m_flBurnDamage, FIELD_FLOAT ),
-	DEFINE_FIELD( m_flBurnDamageResetTime, FIELD_TIME ),
-	DEFINE_FIELD( m_hPhysicsEnt, FIELD_EHANDLE ),
-	DEFINE_FIELD( m_flNextMoanSound, FIELD_TIME ),
-	DEFINE_FIELD( m_flNextSwat, FIELD_TIME ),
-	DEFINE_FIELD( m_flNextSwatScan, FIELD_TIME ),
-	DEFINE_FIELD( m_crabHealth, FIELD_FLOAT ),
-	DEFINE_FIELD( m_flMoanPitch, FIELD_FLOAT ),
-	DEFINE_FIELD( m_iMoanSound, FIELD_INTEGER ),
-	DEFINE_FIELD( m_hObstructor, FIELD_EHANDLE ),
-	DEFINE_FIELD( m_bIsSlumped, FIELD_BOOLEAN ),
-	DEFINE_FIELD( m_hBlockingDoor, FIELD_EHANDLE ),
-	DEFINE_FIELD( m_flDoorBashYaw, FIELD_FLOAT ),
-	DEFINE_EMBEDDED( m_DurationDoorBash ),
-	DEFINE_EMBEDDED( m_NextTimeToStartDoorBash ),
-
-END_DATADESC()
-
-
 //LINK_ENTITY_TO_CLASS( base_zombie, CAI_BaseZombie );
 
 //---------------------------------------------------------
@@ -3034,6 +3007,31 @@ AI_BEGIN_CUSTOM_NPC( base_zombie, CAI_BaseZombie )
 
 AI_END_CUSTOM_NPC()
 
+BEGIN_DATADESC( CAI_BaseZombie )
+
+	DEFINE_INPUTFUNC( FIELD_VOID, "BecomeTorso", InputBecomeTorso ),
+	DEFINE_SOUNDPATCH( m_pMoanSound ),
+	DEFINE_FIELD( m_fIsTorso, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_fIsHeadless, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_flNextFlinch, FIELD_TIME ),
+	DEFINE_FIELD( m_bHeadShot, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_flBurnDamage, FIELD_FLOAT ),
+	DEFINE_FIELD( m_flBurnDamageResetTime, FIELD_TIME ),
+	DEFINE_FIELD( m_hPhysicsEnt, FIELD_EHANDLE ),
+	DEFINE_FIELD( m_flNextMoanSound, FIELD_TIME ),
+	DEFINE_FIELD( m_flNextSwat, FIELD_TIME ),
+	DEFINE_FIELD( m_flNextSwatScan, FIELD_TIME ),
+	DEFINE_FIELD( m_crabHealth, FIELD_FLOAT ),
+	DEFINE_FIELD( m_flMoanPitch, FIELD_FLOAT ),
+	DEFINE_FIELD( m_iMoanSound, FIELD_INTEGER ),
+	DEFINE_FIELD( m_hObstructor, FIELD_EHANDLE ),
+	DEFINE_FIELD( m_bIsSlumped, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_hBlockingDoor, FIELD_EHANDLE ),
+	DEFINE_FIELD( m_flDoorBashYaw, FIELD_FLOAT ),
+	DEFINE_EMBEDDED( m_DurationDoorBash ),
+	DEFINE_EMBEDDED( m_NextTimeToStartDoorBash ),
+
+END_DATADESC()
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 void CAI_BaseZombie::InputBecomeTorso( inputdata_t &inputdata )
