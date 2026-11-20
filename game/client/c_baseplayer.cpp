@@ -416,7 +416,9 @@ BEGIN_PREDICTION_DATA( C_BasePlayer )
 
 END_PREDICTION_DATA()
 
+#if 0
 LINK_ENTITY_TO_CLASS( player, C_BasePlayer );
+#endif
 
 // -------------------------------------------------------------------------------- //
 // Functions.
@@ -479,6 +481,7 @@ C_BasePlayer::~C_BasePlayer()
 	{
 		s_pLocalPlayer = NULL;
 	}
+	TurnOffFlashlight();
 }
 
 
@@ -491,8 +494,8 @@ void C_BasePlayer::Spawn( void )
 	ClearFlags();
 	AddFlag( FL_CLIENT );
 
-	m_afButtonDisabled = 0;
 	m_afButtonForced = 0;
+	m_afButtonDisabled = 0;
 
 	int effects = GetEffects() & EF_NOSHADOW;
 	SetEffects( effects );
@@ -952,9 +955,12 @@ void C_BasePlayer::PostDataUpdate( DataUpdateType_t updateType )
 		ResetLatched();
 	}
 
-	if ( updateType == DATA_UPDATE_CREATED && IsLocalPlayer() )
+	if ( updateType == DATA_UPDATE_CREATED )
 	{
-		UnknownVirtual318();
+		if ( IsLocalPlayer() )
+		{
+			UnknownVirtual318();
+		}
 	}
 
 	m_flLastNetworkTimeStamp = engine->GetLastTimeStamp();
@@ -1035,16 +1041,7 @@ void C_BasePlayer::OnDataChanged( DataUpdateType_t updateType )
 			{
 				// Don't add to ammo pickup if the ammo doesn't do it
 				const FileWeaponInfo_t *pWeaponData = gWR.GetWeaponFromAmmo(i);
-
-				if ( !pWeaponData || !( pWeaponData->iFlags & ITEM_FLAG_NOAMMOPICKUPS ) )
-				{
-					// We got more ammo for this ammo index. Add it to the ammo history
-					CHudHistoryResource *pHudHR = GET_HUDELEMENT( CHudHistoryResource );
-					if( pHudHR )
-					{
-						pHudHR->AddToHistory( HISTSLOT_AMMO, i, abs(GetAmmoCount(i) - m_iOldAmmo[i]) );
-					}
-				}
+				(void)pWeaponData;
 			}
 		}
 
@@ -1197,16 +1194,6 @@ bool C_BasePlayer::CreateMove( float flInputSampleTime, CUserCmd *pCmd )
 	}
 	else 
 	{
-#ifndef _X360
-		if ( joy_autosprint.GetBool() )
-#endif
-		{
-			if ( input->KeyState( &in_joyspeed ) != 0.0f )
-			{
-				pCmd->buttons |= IN_SPEED;
-			}
-		}
-
 		CBaseCombatWeapon *pWeapon = GetActiveWeapon();
 		if ( pWeapon )
 		{
@@ -1252,11 +1239,6 @@ void C_BasePlayer::TeamChange( int iNewTeam )
 }
 
 
-static inline bool IsReasonableVector( const Vector &vec )
-{
-	return vec.IsValid() & ( vec != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) );
-}
-
 //-----------------------------------------------------------------------------
 // Purpose: Turns the flashlight on and off and updates it as needed.
 //-----------------------------------------------------------------------------
@@ -1292,7 +1274,7 @@ void C_BasePlayer::UpdateFlashlight()
 		Vector vecForward, vecRight, vecUp;
 		Vector vecPos;
 		//Check to see if we have an externally specified flashlight origin, if not, use eye vectors/render origin
-		if ( pFlashlightPlayer->m_vecFlashlightOrigin != vec3_origin && IsReasonableVector( pFlashlightPlayer->m_vecFlashlightOrigin ) )
+		if ( pFlashlightPlayer->m_vecFlashlightOrigin != vec3_origin && pFlashlightPlayer->m_vecFlashlightOrigin.IsValid() )
 		{
 			vecPos = pFlashlightPlayer->m_vecFlashlightOrigin;
 			vecForward = pFlashlightPlayer->m_vecFlashlightForward;
@@ -1314,8 +1296,8 @@ void C_BasePlayer::TurnOffFlashlight( void )
 {
 	if ( m_bFlashlightOn )
 	{
-		m_bFlashlightOn = false;
 		g_NewRenderer.m_SpotLight1068.m_bActive = false;
+		m_bFlashlightOn = false;
 	}
 }
 #line 1290
@@ -1345,12 +1327,6 @@ void C_BasePlayer::AddEntity( void )
 	// and then, when it ges time to render and it shouldn't still do the render with
 	// STUDIO_EVENTS set so that its attachment points will get updated even if not
 	// in third person?
-
-	// Add in water effects
-	if ( IsLocalPlayer() )
-	{
-		CreateWaterEffects();
-	}
 
 	// If set to invisible, skip. Do this before resetting the entity pointer so it has 
 	// valid data to decide whether it's visible.
@@ -2110,16 +2086,6 @@ void C_BasePlayer::PostThink( void )
 
 	if ( IsAlive())
 	{
-		// Need to do this on the client to avoid prediction errors
-		if ( GetFlags() & FL_DUCKING )
-		{
-			SetCollisionBounds( VEC_DUCK_HULL_MIN, VEC_DUCK_HULL_MAX );
-		}
-		else
-		{
-			SetCollisionBounds( VEC_HULL_MIN, VEC_HULL_MAX );
-		}
-		
 		if ( !CommentaryModeShouldSwallowInput( this ) )
 		{
 			// do weapon stuff
@@ -2406,10 +2372,12 @@ void C_BasePlayer::PhysicsSimulate( void )
 	}
 
 	// Run the next command
+	MoveHelper()->SetHost( this );
 	prediction->RunCommand( 
 		this, 
 		&ctx->cmd, 
 		MoveHelper() );
+	MoveHelper()->SetHost( NULL );
 #endif
 }
 
