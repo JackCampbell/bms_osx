@@ -1838,16 +1838,19 @@ void CNPC_XortEB::ZapBeam( void )
 	Vector vecAim;
 	vecAim = m_vShotDirection;
 
-	if ( GetEnemy() && FVisible( GetEnemy(), MASK_BLOCKLOS, NULL ) )
+	if ( GetEnemy() )
 	{
-		float flCone = sk_xorteb_zap_cone_2ndTest.GetFloat();
-		Vector vecShootDir = GetShootEnemyDir( vecSrc, GetEnemy()->IsPlayer() );
-		Vector2D vecShootDir2D = vecShootDir.AsVector2D();
-		Vector2DNormalize( vecShootDir2D );
-		if ( DotProduct2D( vecShootDir2D, BodyDirection2D().AsVector2D() ) >= flCone &&
-			 DotProduct2D( vecShootDir2D, vecAim.AsVector2D() ) >= flCone )
+		if ( FVisible( GetEnemy(), MASK_BLOCKLOS, NULL ) )
 		{
-			vecAim = vecShootDir;
+			float flCone = sk_xorteb_zap_cone_2ndTest.GetFloat();
+			Vector vecShootDir = GetShootEnemyDir( vecSrc, GetEnemy()->IsPlayer() );
+			Vector2D vecShootDir2D = vecShootDir.AsVector2D();
+			Vector2DNormalize( vecShootDir2D );
+			if ( DotProduct2D( vecShootDir2D, BodyDirection2D().AsVector2D() ) >= flCone &&
+				 DotProduct2D( vecShootDir2D, vecAim.AsVector2D() ) >= flCone )
+			{
+				vecAim = vecShootDir;
+			}
 		}
 	}
 
@@ -1885,7 +1888,7 @@ void CNPC_XortEB::ZapBeam( void )
 
 		CTakeDamageInfo dmgInfo( this, this, sk_xorteb_dmg_zap.GetFloat() * m_flDispelDamageScale, DMG_SHOCK );
 		dmgInfo.SetDamagePosition( tr.endpos );
-		dmgInfo.SetDamageForce( 5 * 100 * 12 * vecAim );
+		dmgInfo.SetDamageForce( vecAim * ( 10 * 100 * 12 ) );
 
 		if ( !BreakOrDropPlayerHeldItem( this, pEntity, &dmgInfo, 0 ) )
 		{
@@ -1894,8 +1897,7 @@ void CNPC_XortEB::ZapBeam( void )
 				color32 green = { 0, 128, 0, 64 };
 				UTIL_ScreenFade( pEntity, green, 0.35f, 0.1f, FFADE_IN );
 
-				float flPunch = RandomInt( 5, 10 );
-				pEntity->ViewPunch( QAngle( vecAim.y * flPunch, vecAim.z * flPunch, vecAim.x * flPunch ) );
+				pEntity->ViewPunch( QAngle( vecAim.y, vecAim.z, vecAim.x ) * RandomInt( 5, 10 ) );
 			}
 			else if ( !pEntity->IsWorld() )
 			{
