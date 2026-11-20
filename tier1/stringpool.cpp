@@ -18,21 +18,21 @@
 // Purpose: Comparison function for string sorted associative data structures
 //-----------------------------------------------------------------------------
 
-bool StrLess( const char * const &pszLeft, const char * const &pszRight )
+bool StrLessInsensitive( const char * const &pszLeft, const char * const &pszRight )
 {
-	return ( Q_stricmp( pszLeft, pszRight) < 0 );
+	return ( V_stricmp( pszLeft, pszRight) < 0 );
 }
 
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 
-bool StrLessCaseSensitive( const char * const &pszLeft, const char * const &pszRight )
+bool StrLessSensitive( const char * const &pszLeft, const char * const &pszRight )
 {
-	return ( strcmp( pszLeft, pszRight ) < 0 );
+	return ( V_strcmp( pszLeft, pszRight ) < 0 );
 }
 
 CStringPool::CStringPool( StringPoolCase_t caseSensitivity )
-  : m_Strings( 32, 256, caseSensitivity == StringPoolCaseInsensitive ? StrLess : StrLessCaseSensitive )
+  : m_Strings( 32, 256, caseSensitivity == StringPoolCaseInsensitive ? StrLessInsensitive : StrLessSensitive )
 {
 }
 
@@ -56,7 +56,7 @@ unsigned int CStringPool::Count() const
 //-----------------------------------------------------------------------------
 const char * CStringPool::Find( const char *pszValue )
 {
-	unsigned short i = m_Strings.Find(pszValue);
+	CStrSet::IndexType_t i = m_Strings.Find(pszValue);
 	if ( m_Strings.IsValidIndex(i) )
 		return m_Strings[i];
 
@@ -67,16 +67,14 @@ const char * CStringPool::Allocate( const char *pszValue )
 {
 	char	*pszNew;
 
-	unsigned short i 	= m_Strings.Find(pszValue);
+	CStrSet::IndexType_t i 	= m_Strings.Find(pszValue);
 	bool		   bNew = (i == m_Strings.InvalidIndex());
 
 	if ( !bNew )
 		return m_Strings[i];
 
 	pszNew = strdup( pszValue );
-
-	if ( bNew )
-		m_Strings.Insert( pszNew );
+	m_Strings.Insert( pszNew );
 
 	return pszNew;
 }
@@ -86,7 +84,7 @@ const char * CStringPool::Allocate( const char *pszValue )
 
 void CStringPool::FreeAll()
 {
-	unsigned short i = m_Strings.FirstInorder();
+	CStrSet::IndexType_t i = m_Strings.FirstInorder();
 	while ( i != m_Strings.InvalidIndex() )
 	{
 		free( (void *)m_Strings[i] );
