@@ -41,7 +41,7 @@ public:
 	const char * Find( const char *pszValue );
 
 protected:
-	typedef CUtlRBTree<const char *, int> CStrSet;
+	typedef CUtlRBTree<const char *, unsigned int> CStrSet;
 
 	CStrSet m_Strings;
 };
