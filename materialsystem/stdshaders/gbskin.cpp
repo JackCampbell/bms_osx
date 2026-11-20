@@ -606,8 +606,10 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		// Normal map
 		pShaderShadow->EnableTexture( SHADER_SAMPLER3, true );		// Normal map
 
-		if ( ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture() )
-		if ( !bHasBaseTextureWrinkle && !bHasBumpWrinkle )
+		if ( ( info.m_nHeightMap != -1 ) )
+		if ( params[info.m_nHeightMap]->IsTexture() )
+		if ( !bHasBaseTextureWrinkle )
+		if ( !bHasBumpWrinkle )
 		{
 			pShaderShadow->EnableTexture( SHADER_SAMPLER9, true );
 			pShaderShadow->EnableSRGBRead( SHADER_SAMPLER9, false );
@@ -1151,14 +1153,16 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		}
 
 		// Get the rim light power (goes in w of Phong tint)
-		if ( bHasRimLight && (info.m_nRimLightPower != -1) && params[info.m_nRimLightPower]->IsDefined() )
+		if ( bHasRimLight )
+		if ( (info.m_nRimLightPower != -1) && params[info.m_nRimLightPower]->IsDefined() )
 		{
 			vSpecularTint[3] = params[info.m_nRimLightPower]->GetFloatValue();
 			vSpecularTint[3] = max(vSpecularTint[3], 1.0f);	// Make sure this is at least 1
 		}
 
 		// Get the rim boost (goes in w of flashlight position)
-		if ( bHasRimLight && (info.m_nRimLightBoost != -1) && params[info.m_nRimLightBoost]->IsDefined() )
+		if ( bHasRimLight && (info.m_nRimLightBoost != -1) )
+		if ( params[info.m_nRimLightBoost]->IsDefined() )
 		{
 			vRimBoost[3] = params[info.m_nRimLightBoost]->GetFloatValue();
 		}
