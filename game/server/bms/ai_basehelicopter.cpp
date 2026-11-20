@@ -478,13 +478,13 @@ void CAI_BaseHelicopter::InputMoveTopSpeed( inputdata_t &inputdata )
 	if ( m_flIdealDistance < 1e-3 )
 	{
 		GetVectors( &vecVelocity, NULL, NULL );
+		vecVelocity *= flSpeed;
 	}
 	else
 	{
-		vecVelocity = m_vecIdealDirection;
+		vecVelocity = flSpeed * m_vecIdealDirection;
 	}
 
-	vecVelocity *= flSpeed;
 	SetAbsVelocity( vecVelocity );
 }
 
@@ -545,11 +545,11 @@ void CAI_BaseHelicopter::Event_Killed( const CTakeDamageInfo &info )
 
 	CreateRandomExplosion( 4 );
 
-	float flRadius = CollisionProp()->BoundingRadius();
-	SetCollisionBounds( -Vector( flRadius, flRadius, flRadius ), Vector( flRadius, flRadius, flRadius ) );
-
 	objectparams_t params = g_PhysDefaultObjectParams;
 	params.pGameData = static_cast<void *>( this );
+
+	float flRadius = CollisionProp()->BoundingRadius();
+	SetCollisionBounds( -Vector( flRadius, flRadius, flRadius ), Vector( flRadius, flRadius, flRadius ) );
 
 	IPhysicsObject *pPhysicsObject = physenv->CreateSphereObject( flRadius, 0, WorldSpaceCenter(), GetAbsAngles(), &params, false );
 	if ( !pPhysicsObject )
