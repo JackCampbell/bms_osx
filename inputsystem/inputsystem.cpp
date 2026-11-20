@@ -26,9 +26,11 @@ static void initKeymap(void);
 //-----------------------------------------------------------------------------
 // Singleton instance
 //-----------------------------------------------------------------------------
-static CInputSystemLinux32 g_InputSystem;
+#if !defined( LINUX )
+static CInputSystem g_InputSystem;
 EXPOSE_SINGLE_INTERFACE_GLOBALVAR( CInputSystem, IInputSystem, 
 						INPUTSYSTEM_INTERFACE_VERSION, g_InputSystem );
+#endif
 
 
 //-----------------------------------------------------------------------------
@@ -370,7 +372,7 @@ void CInputSystem::ClearInputState()
 //-----------------------------------------------------------------------------
 void CInputSystem::AttachToWindow( void* hWnd )
 {
-	if ( m_hAttachedHWnd != hWnd )
+	if ( m_hAttachedHWnd != (AttachedHWnd_t)hWnd )
 	{
 		if ( m_hAttachedHWnd )
 		{
@@ -378,7 +380,7 @@ void CInputSystem::AttachToWindow( void* hWnd )
 			return;
 		}
 
-		m_hAttachedHWnd = (HWND)hWnd;
+		m_hAttachedHWnd = (AttachedHWnd_t)hWnd;
 
 		// New window, clear input state
 		ClearInputState();
@@ -543,7 +545,32 @@ bool MapCocoaVirtualKeyToButtonCode( int nCocoaVirtualKeyCode, ButtonCode_t *pOu
 	return true;
 }
 
+#elif defined( PLATFORM_WINDOWS_PC )
+void CInputSystem::PollInputState_Platform()
+{
+	if ( m_bPumpEnabled )
+	{
+		// Poll mouse + keyboard
+		MSG msg;
+		while ( PeekMessage( &msg, NULL, 0, 0, PM_REMOVE ) )
+		{
+			if ( msg.message == WM_QUIT )
+			{
+				PostEvent( IE_Quit, m_nLastSampleTick );
+				break;
+			}
+
+			TranslateMessage( &msg );
+			DispatchMessage( &msg );
+		}
+
+		// NOTE: Under some implementations of Win9x, 
+		// dispatching messages can cause the FPU control word to change
+		SetupFPUControlWord();
+	}
+}
 #endif // USE_SDL
+#line 840
 
 
 //-----------------------------------------------------------------------------
