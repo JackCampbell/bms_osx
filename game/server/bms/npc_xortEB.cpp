@@ -770,9 +770,12 @@ float CNPC_XortEB::SequenceDuration( CStudioHdr *pStudioHdr, int iSequence )
 		return BaseClass::SequenceDuration( pStudioHdr, iSequence ) * m_flAnimRateScale;
 	}
 
-	if ( GetActivity() == ACT_RANGE_ATTACK1 && sk_xorteb_charge_time.GetFloat() > 0.0f )
+	switch ( GetActivity() )
 	{
-		return BaseClass::SequenceDuration( pStudioHdr, iSequence ) * sk_xorteb_charge_time.GetFloat() * m_flAnimRateScale;
+	case ACT_RANGE_ATTACK1:
+		if ( sk_xorteb_charge_time.GetFloat() > 0.0f )
+			return BaseClass::SequenceDuration( pStudioHdr, iSequence ) * sk_xorteb_charge_time.GetFloat() * m_flAnimRateScale;
+		break;
 	}
 
 	return BaseClass::SequenceDuration( pStudioHdr, iSequence );
@@ -2365,16 +2368,19 @@ void CNPC_XortEB::AliveDeadXortsInRadius( int &nAlive, int &nDead )
 	for ( CEntitySphereQuery sphere( GetAbsOrigin(), sk_xorteb_fear_deadalive_detect_rad.GetFloat(), FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 	{
 		CNPC_XortEB *pXort = dynamic_cast< CNPC_XortEB * >( pEntity );
-		if ( !pXort || pXort == this )
+		if ( pXort == this )
 			continue;
 
-		if ( pXort->IsAlive() )
+		if ( !pXort )
+			continue;
+
+		if ( !pXort->IsAlive() )
 		{
-			nAlive++;
+			nDead++;
 		}
 		else
 		{
-			nDead++;
+			nAlive++;
 		}
 	}
 
