@@ -371,10 +371,7 @@ inline void newLightSpot_t::ComputeBounds()
 	if ( !nr_debug_light_mesh_volumesize_large.GetBool() )
 	{
 		float flHalfAngle = m_flOuterAngle * 0.5f;
-		if ( flHalfAngle > DEG2RAD( 88.0f ) && flHalfAngle < DEG2RAD( 92.0f ) )
-		{
-		}
-		else
+		if ( flHalfAngle <= DEG2RAD( 88.0f ) || flHalfAngle >= DEG2RAD( 92.0f ) )
 		{
 			float flAngle = flHalfAngle + DEG2RAD( 1.0f );
 			flRadius = ( flRange / ( fabsf( cosf( flAngle ) ) + FLT_MIN ) ) * fabsf( sinf( flAngle ) ) + 1.0f;

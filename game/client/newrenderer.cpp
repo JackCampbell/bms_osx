@@ -848,13 +848,6 @@ void CNewRenderer::InitCustomRenderTargets( IMaterialSystem *pMaterialSystem )
 		fmtRim = IMAGE_FORMAT_UNKNOWN;
 		break;
 	case 1:
-		fmtDepth = fmtDepth16;
-		fmtNormal = fmtNormal32;
-		fmtWarp = IMAGE_FORMAT_UNKNOWN;
-		fmtDiff = fmtDiff10;
-		fmtSpec = IMAGE_FORMAT_UNKNOWN;
-		fmtRim = IMAGE_FORMAT_UNKNOWN;
-		break;
 	case 2:
 		fmtDepth = fmtDepth16;
 		fmtNormal = fmtNormal32;
@@ -930,13 +923,6 @@ void CNewRenderer::InitCustomRenderTargets( IMaterialSystem *pMaterialSystem )
 		fmtRim2 = IMAGE_FORMAT_UNKNOWN;
 		break;
 	case 1:
-		fmtDepth2 = fmtDepth16;
-		fmtNormal2 = fmtNormal32;
-		fmtWarp2 = IMAGE_FORMAT_UNKNOWN;
-		fmtDiff2 = fmtDiff10;
-		fmtSpec2 = IMAGE_FORMAT_UNKNOWN;
-		fmtRim2 = IMAGE_FORMAT_UNKNOWN;
-		break;
 	case 2:
 		fmtDepth2 = fmtDepth16;
 		fmtNormal2 = fmtNormal32;
