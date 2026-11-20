@@ -710,10 +710,7 @@ static C_BaseEntity *BreakModelCreateRagdoll( C_BaseAnimating *pOwner, breakmode
 	{
 		if ( vecVel.IsZero( 0.01f ) )
 		{
-			vecVel = Vector(
-				( (float)rand() / 32767.0f ) * 1332.0f - 666.0f,
-				( (float)rand() / 32767.0f ) * 1332.0f - 666.0f,
-				( (float)rand() / 32767.0f ) * 1332.0f - 666.0f );
+			vecVel.Random( -666.0f, 666.0f );
 		}
 
 		float flLen = vecVel.NormalizeInPlace();
@@ -735,7 +732,7 @@ static C_BaseEntity *BreakModelCreateRagdoll( C_BaseAnimating *pOwner, breakmode
 }
 
 CBaseEntity *BreakModelCreateSingle( CBaseEntity *pOwner, breakmodel_t *pModel, const Vector &position, 
-	const QAngle &angles, const Vector &velocity, const AngularImpulse &angVelocity, int nSkin, const breakablepropparams_t &params )
+	const QAngle &angles, const Vector &velocity, const AngularImpulse &angVelocity, int nSkin, const breakablepropparams_t &params, bool bNoGibManager = false )
 {
 	C_BaseAnimating *pOwnerAnim = pOwner ? pOwner->GetBaseAnimating() : NULL;
 	if ( !pOwnerAnim )

@@ -710,6 +710,15 @@ struct SClientRagdollParams
 		}
 	}
 
+	SClientRagdollParams( int _ragdollType, int _gibType, float _health, int _deathFlags, const color32 *pColors )
+	{
+		ragdollType = _ragdollType;
+		gibType = _gibType;
+		health = _health;
+		deathFlags = _deathFlags;
+		memcpy( unknown10, pColors, sizeof( unknown10 ) );
+	}
+
 	int ragdollType;
 	int gibType;
 	float health;
