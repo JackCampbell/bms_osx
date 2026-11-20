@@ -92,6 +92,10 @@ ClientClass *ClientDLL_GetAllClasses( void )
 	return g_pClientClassHead;
 }
 
+void ClientDLL_DeleteNetworkedEntity( class IClientNetworkable *pEnt )
+{
+}
+
 #define LIGHT_MIN_LIGHT_VALUE 0.03f
 
 float ComputeLightRadius( dworldlight_t *pLight, bool bIsHDR )
