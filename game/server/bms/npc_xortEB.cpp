@@ -1397,7 +1397,10 @@ bool CNPC_XortEB::TestAndSelectSideStepRandomly_Gesture( void )
 	}
 
 	AddGesture( (Activity)nActivity, sk_xorteb_dodge_gesture_time.GetFloat(), true );
-	m_DodgeGes_Slots.AddToTail( !g_pGameRules->IsSkillLevel( SKILL_HARD ) ? gpGlobals->curtime + sk_xorteb_dodge_gesture_cd.GetFloat() : gpGlobals->curtime + sk_xorteb_dodge_gesture_cd_hard.GetFloat() );
+	if ( g_pGameRules->IsSkillLevel( SKILL_HARD ) )
+		m_DodgeGes_Slots.AddToTail( gpGlobals->curtime + sk_xorteb_dodge_gesture_cd_hard.GetFloat() );
+	else
+		m_DodgeGes_Slots.AddToTail( gpGlobals->curtime + sk_xorteb_dodge_gesture_cd.GetFloat() );
 	m_DodgeGes_PlayTime = gpGlobals->curtime + sk_xorteb_dodge_gesture_time.GetFloat();
 	m_DodgeGes_TimeMovement = sk_xorteb_dodge_gesture_time_movement.GetFloat();
 	return true;
@@ -1631,13 +1634,7 @@ int CNPC_XortEB::SelectCombatScheduleEvil( void )
 	if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
 		return SCHED_MELEE_ATTACK1;
 
-	if ( HasCondition( COND_WEAPON_PLAYER_IN_SPREAD ) )
-		return SCHED_ESTABLISH_LINE_OF_FIRE;
-
-	if ( HasCondition( COND_WEAPON_BLOCKED_BY_FRIEND ) )
-		return SCHED_ESTABLISH_LINE_OF_FIRE;
-
-	if ( HasCondition( COND_WEAPON_SIGHT_OCCLUDED ) )
+	if ( HasCondition( COND_WEAPON_PLAYER_IN_SPREAD ) || HasCondition( COND_WEAPON_BLOCKED_BY_FRIEND ) || HasCondition( COND_WEAPON_SIGHT_OCCLUDED ) )
 		return SCHED_ESTABLISH_LINE_OF_FIRE;
 
 	if ( GetShotRegulator()->IsInRestInterval() )
@@ -1781,17 +1778,20 @@ int CNPC_XortEB::SelectCombatSchedule( void )
 {
 	if ( HasCondition( COND_XORTEB_CAN_DODGEMAIN ) )
 	{
-		if ( IsCurSchedule( SCHED_XORTEB_DOGE_MAIN ) )
-		{
-			m_DodgeMain_nPrevSchedule = 0;
-		}
-		else
+		if ( !IsCurSchedule( SCHED_XORTEB_DOGE_MAIN ) )
 		{
 			m_DodgeMain_nPrevSchedule = GetCurSchedule() ? GetCurSchedule()->GetId() : 0;
 		}
+		else
+		{
+			m_DodgeMain_nPrevSchedule = 0;
+		}
 
 		ClearCondition( COND_XORTEB_CAN_DODGEMAIN );
-		m_DodgeMain_Slots.AddToTail( g_pGameRules->IsSkillLevel( SKILL_HARD ) ? gpGlobals->curtime + sk_xorteb_dodge_cd_hard.GetFloat() : gpGlobals->curtime + sk_xorteb_dodge_cd.GetFloat() );
+		if ( g_pGameRules->IsSkillLevel( SKILL_HARD ) )
+			m_DodgeMain_Slots.AddToTail( gpGlobals->curtime + sk_xorteb_dodge_cd_hard.GetFloat() );
+		else
+			m_DodgeMain_Slots.AddToTail( gpGlobals->curtime + sk_xorteb_dodge_cd.GetFloat() );
 		return SCHED_XORTEB_DOGE_MAIN;
 	}
 
@@ -1804,10 +1804,10 @@ int CNPC_XortEB::SelectCombatSchedule( void )
 	if ( m_nFearLevel < 0 )
 		return SelectCombatScheduleEvil_Brave();
 
-	if ( m_nFearLevel == 0 )
-		return SelectCombatScheduleEvil();
+	if ( m_nFearLevel > 0 )
+		return SelectCombatScheduleEvil_Afraid();
 
-	return SelectCombatScheduleEvil_Afraid();
+	return SelectCombatScheduleEvil();
 }
 
 CAI_Hint *CNPC_XortEB::FindFearNode( float flRadius )
