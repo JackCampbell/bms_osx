@@ -402,16 +402,14 @@ void C_BlackMesaPlayer::TraceAttack( const CTakeDamageInfo &info, const Vector &
 			CEffectData data;
 			data.m_vNormal = ptr->startpos - ptr->endpos;
 			VectorNormalize( data.m_vNormal );
-			data.m_vOrigin = ptr->endpos + data.m_vNormal * 5.0f;
+			VectorMA( ptr->endpos, 5.0f, data.m_vNormal, data.m_vOrigin );
 
 			CPASFilter filter( data.m_vOrigin );
 			te->DispatchEffect( filter, 0.0, data.m_vOrigin, "ArmorEnergyImpact", data );
 
 			UTIL_ArmorImpactEffect( vecOrigin, -ptr->plane.normal, (int)info.GetDamage() );
-			return;
 		}
-
-		if ( blood != DONT_BLEED )
+		else if ( blood != DONT_BLEED )
 		{
 			SpawnBlood( vecOrigin, vecDir, blood, info.GetDamage() );
 			TraceBleed( info.GetDamage(), vecDir, ptr, info.GetDamageType() );
@@ -1041,15 +1039,15 @@ void C_BlackMesaPlayer::UpdateAutoAimView( void )
 		break;
 	}
 
+	QAngle angTarget;
+	QAngle angView;
 	QAngle angEyes = EyeAngles();
 
 	Vector vecDir = m_vecAutoAimPoint - EyePosition();
-	VectorNormalize( vecDir );
+	vecDir.NormalizeInPlace();
 
-	QAngle angTarget;
 	VectorAngles( vecDir, angTarget );
 
-	QAngle angView;
 	InterpolateAngles( angEyes, angTarget, angView, flMagnetism * gpGlobals->frametime );
 
 	Vector vecForward;
@@ -1107,7 +1105,7 @@ void C_BlackMesaPlayer::ResetFlexWeights( CStudioHdr *pStudioHdr )
 	m_iv_flexWeight.Reset();
 }
 
-inline ConVar *GetCharacterFlexConVarInline( int iFlex )
+inline ConVar *GetCharacterFlexConVar( int iFlex )
 {
 	static bool s_bInitialized = false;
 	static ConVar *s_pFlexConVars[36];
@@ -1157,11 +1155,6 @@ inline ConVar *GetCharacterFlexConVarInline( int iFlex )
 	}
 
 	return s_pFlexConVars[iFlex];
-}
-
-ConVar *GetCharacterFlexConVar( int iFlex )
-{
-	return GetCharacterFlexConVarInline( iFlex );
 }
 
 inline int GetCharacterFlexIndex( const char *pszFlexName )
@@ -1277,18 +1270,17 @@ void C_BlackMesaPlayer::UpdateCharacterFlexes( bool bFindControllers )
 
 	for ( int i = 0; i < 36; i++ )
 	{
-		float flWeight;
-		ConVar *pConVar;
-		if ( IsLocalPlayer() && ( pConVar = GetCharacterFlexConVarInline( i ) ) != NULL )
+		if ( IsLocalPlayer() )
 		{
-			flWeight = pConVar->GetFloat();
-		}
-		else
-		{
-			flWeight = m_flCharacterFlexData[i];
+			ConVar *pConVar = GetCharacterFlexConVar( i );
+			if ( pConVar )
+			{
+				SetFlexWeight( m_CharacterFlexControllers[i], pConVar->GetFloat() );
+				continue;
+			}
 		}
 
-		SetFlexWeight( m_CharacterFlexControllers[i], flWeight );
+		SetFlexWeight( m_CharacterFlexControllers[i], m_flCharacterFlexData[i] );
 	}
 }
 
@@ -1300,7 +1292,7 @@ static void CC_RandomizeCharacterFlexes( const CCommand &args )
 
 	for ( int i = 0; i < 36; i++ )
 	{
-		IConVar *pConVar = GetCharacterFlexConVarInline( i );
+		IConVar *pConVar = GetCharacterFlexConVar( i );
 		if ( pConVar )
 		{
 			float flValue = RandomFloat( 0.0f, 1.0f );
@@ -1308,20 +1300,7 @@ static void CC_RandomizeCharacterFlexes( const CCommand &args )
 		}
 	}
 
-	pPlayer->m_iv_flexWeight.Reset();
-
-	for ( int i = 0; i < 36; i++ )
-	{
-		ConVar *pConVar;
-		if ( !pPlayer->IsLocalPlayer() || ( pConVar = GetCharacterFlexConVar( i ) ) == NULL )
-		{
-			pPlayer->SetFlexWeight( pPlayer->m_CharacterFlexControllers[i], pPlayer->m_flCharacterFlexData[i] );
-		}
-		else
-		{
-			pPlayer->SetFlexWeight( pPlayer->m_CharacterFlexControllers[i], pConVar->GetFloat() );
-		}
-	}
+	pPlayer->UpdateCharacterFlexes( false );
 }
 
 //-----------------------------------------------------------------------------
@@ -1710,12 +1689,13 @@ void C_BlackMesaPlayer::ApplyCharacterPreset( void )
 	{
 		for ( LocalFlexController_t i = LocalFlexController_t( 0 ); i < pStudioHdr->numflexcontrollers(); i++ )
 		{
+			const char *pszName = pStudioHdr->pFlexcontroller( i )->pszName();
 			float flValue = character.GetFlexControl( i );
-			int iFlex = GetCharacterFlexIndex( pStudioHdr->pFlexcontroller( i )->pszName() );
-			if ( iFlex >= 0 && iFlex < 36 )
+			int iFlex = GetCharacterFlexIndex( pszName );
+			ConVar *pConVar = GetCharacterFlexConVar( iFlex );
+			if ( pConVar )
 			{
-				ConVar *pConVar = GetCharacterFlexConVarInline( iFlex );
-				if ( pConVar && fabs( flValue - pConVar->GetFloat() ) >= 0.001f )
+				if ( fabs( flValue - pConVar->GetFloat() ) >= 0.01f )
 				{
 					pConVar->SetValue( flValue );
 				}
@@ -1763,23 +1743,7 @@ void C_BlackMesaPlayer::ClientPlayerRespawn( void )
 
 	UpdateVisibility();
 	DestroyBoneAttachments();
-	m_iv_flexWeight.Reset();
-
-	for ( int i = 0; i < 36; i++ )
-	{
-		float flWeight;
-		ConVar *pConVar;
-		if ( IsLocalPlayer() && ( pConVar = GetCharacterFlexConVarInline( i ) ) != NULL )
-		{
-			flWeight = pConVar->GetFloat();
-		}
-		else
-		{
-			flWeight = m_flCharacterFlexData[i];
-		}
-
-		SetFlexWeight( m_CharacterFlexControllers[i], flWeight );
-	}
+	UpdateCharacterFlexes( false );
 }
 
 void C_BlackMesaPlayer::UnknownVirtual318( void )
