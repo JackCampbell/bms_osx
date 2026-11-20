@@ -165,6 +165,8 @@ void CHudArmor::ApplySchemeSettings( vgui::IScheme *pScheme )
 		UpdateTeamColors();
 }
 
+static inline int CheckArmorWarnNeg( bool b );
+
 void CHudArmor::OnThink()
 {
 	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
@@ -179,7 +181,7 @@ void CHudArmor::OnThink()
 	pController->CancelAnimation( this, "TextFGColor" );
 	pController->CancelAnimation( this, "TextBGColor" );
 
-	if ( m_nWarnIfLessThan > nArmor )
+	if ( CheckArmorWarnNeg( m_nWarnIfLessThan <= nArmor ) < 0 )
 	{
 		if ( nArmor < 1 )
 		{
@@ -203,6 +205,8 @@ void CHudArmor::OnThink()
 
 	m_iArmor = nArmor;
 }
+
+static inline int CheckArmorWarnNeg( bool b ) { return b ? 0 : -1; }
 
 void CHudArmor::Paint()
 {
