@@ -94,11 +94,6 @@ void Cmd_ShowtriggersToggle_f( const CCommand &args )
 
 static ConCommand showtriggers_toggle( "showtriggers_toggle", Cmd_ShowtriggersToggle_f, "Toggle show triggers", FCVAR_CHEAT );
 
-IMPLEMENT_SERVERCLASS_ST( CBaseTrigger, DT_BaseTrigger )
-	SendPropBool( SENDINFO( m_bClientSidePredicted ) ),
-	SendPropInt( SENDINFO( m_spawnflags ), -1, SPROP_NOSCALE ),
-END_SEND_TABLE()
-
 // Global Savedata for base trigger
 BEGIN_DATADESC( CBaseTrigger )
 
@@ -128,8 +123,12 @@ BEGIN_DATADESC( CBaseTrigger )
 
 END_DATADESC()
 
-
 LINK_ENTITY_TO_CLASS( trigger, CBaseTrigger );
+
+IMPLEMENT_SERVERCLASS_ST( CBaseTrigger, DT_BaseTrigger )
+	SendPropBool( SENDINFO( m_bClientSidePredicted ) ),
+	SendPropInt( SENDINFO( m_spawnflags ), -1, SPROP_NOSCALE ),
+END_SEND_TABLE()
 
 
 CBaseTrigger::CBaseTrigger()
@@ -2474,7 +2473,9 @@ void CTriggerPush::DrawDebugGeometryOverlays()
 }
 
 
+#if 0 // not in retail server triggers.o
 LINK_ENTITY_TO_CLASS( info_teleport_destination, CPointEntity );
+#endif
 
 
 //-----------------------------------------------------------------------------
