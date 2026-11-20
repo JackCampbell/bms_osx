@@ -1688,27 +1688,25 @@ HRESULT IDirect3D9::CheckDepthStencilMatch(UINT Adapter,D3DDEVTYPE DeviceType,D3
 	{
 		case	D3DFMT_X8R8G8B8:
 		{
-			if ( (DepthStencilFormat == D3DFMT_D24S8) || (DepthStencilFormat == D3DFMT_D24X8) || (DepthStencilFormat == D3DFMT_D32) )
-			{
-				if ( RenderTargetFormat == D3DFMT_A8R8G8B8 )
-					result = S_OK;
-				if ( RenderTargetFormat == D3DFMT_A32B32G32R32F )
-					result = S_OK;
-				if ( RenderTargetFormat == D3DFMT_A16B16G16R16F )
-					result = S_OK;
-				if ( RenderTargetFormat == D3DFMT_A2R10G10B10 )
-					result = S_OK;
-				if ( RenderTargetFormat == D3DFMT_A2B10G10R10 )
-					result = S_OK;
-				if ( RenderTargetFormat == D3DFMT_R16F )
-					result = S_OK;
-				if ( RenderTargetFormat == D3DFMT_R32F )
-					result = S_OK;
-				if ( RenderTargetFormat == D3DFMT_G16R16F )
-					result = S_OK;
-				if ( RenderTargetFormat == D3DFMT_UNNAMED_27 )
-					result = S_OK;
-			}
+			bool bDepthOk = (DepthStencilFormat == D3DFMT_D24S8) || (DepthStencilFormat == D3DFMT_D24X8) || (DepthStencilFormat == D3DFMT_D32);
+			if ( (RenderTargetFormat == D3DFMT_A8R8G8B8) && bDepthOk )
+				result = S_OK;
+			if ( (RenderTargetFormat == D3DFMT_A32B32G32R32F) && bDepthOk )
+				result = S_OK;
+			if ( (RenderTargetFormat == D3DFMT_A16B16G16R16F) && bDepthOk )
+				result = S_OK;
+			if ( (RenderTargetFormat == D3DFMT_A2R10G10B10) && bDepthOk )
+				result = S_OK;
+			if ( (RenderTargetFormat == D3DFMT_A2B10G10R10) && bDepthOk )
+				result = S_OK;
+			if ( (RenderTargetFormat == D3DFMT_R16F) && bDepthOk )
+				result = S_OK;
+			if ( (RenderTargetFormat == D3DFMT_R32F) && bDepthOk )
+				result = S_OK;
+			if ( (RenderTargetFormat == D3DFMT_G16R16F) && bDepthOk )
+				result = S_OK;
+			if ( (RenderTargetFormat == D3DFMT_UNNAMED_27) && bDepthOk )
+				result = S_OK;
 		}
 		break;
 	}

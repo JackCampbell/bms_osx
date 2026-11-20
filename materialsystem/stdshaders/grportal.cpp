@@ -141,13 +141,12 @@ BEGIN_VS_SHADER_FLAGS( grportal, "Help for grportal", SHADER_NOT_EDITABLE )
 			else
 				BindTexture( SHADER_SAMPLER0, TEXTURE_WHITE, 0 );
 
-			if ( TEX_CUBE != -1 && params[TEX_CUBE]->IsTexture() )
+			if ( IsTextureSet( TEX_CUBE, params ) )
 				BindTexture( SHADER_SAMPLER1, TEX_CUBE, 0 );
 			else
 				BindTexture( SHADER_SAMPLER1, TEXTURE_BLACK, 0 );
 
-			float vConsts[28];
-			memset( vConsts, 0, sizeof( vConsts ) );
+			float vConsts[28] = { 0 };
 
 			vConsts[1] = GetFloatParam( WAVES_SIZE_INNER_CORE, params );
 			vConsts[0] = 1.0f - vConsts[1];
