@@ -300,14 +300,8 @@ public:
 		Assert(pTmpPhysics);
 		m_pEntity = pEntity;
 		m_pPhysics = m_pEntity->VPhysicsGetObject();
-		if ( m_pPhysics )
-		{
-			m_pEntity->VPhysicsSwapObject( pTmpPhysics );
-		}
-		else
-		{
-			m_pEntity->VPhysicsSetObject( pTmpPhysics );
-		}
+		m_pEntity->m_pPhysicsObject = pTmpPhysics;
+#line 311
 	}
 	~CPhysicsSwapTemp()
 	{
