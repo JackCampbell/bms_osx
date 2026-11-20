@@ -437,7 +437,7 @@ BEGIN_DATADESC( CBasePropTrain )
 	DEFINE_KEYFIELD( m_bTrainDisabled, FIELD_BOOLEAN, "bTrainDisabled" ),
 	DEFINE_FIELD( m_hNotificationLight, FIELD_EHANDLE ),
 	DEFINE_FIELD( m_pPointL, FIELD_CLASSPTR ),
-	DEFINE_FUNCTION( TrainThink ),
+	DEFINE_THINKFUNC( TrainThink ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "ClearParent", InputClearParent ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "InputMesaTrainOFF", InputMesaTrainOFF ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "InputMesaTrainON", InputMesaTrainON ),

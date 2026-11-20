@@ -85,38 +85,7 @@ public:
 
 	void InputPress( inputdata_t &inputdata )
 	{
-		float flVoxDelay;
-		string_t strVox;
-
-		if ( m_bLocked )
-		{
-			if ( m_strLockedUseSound != NULL_STRING )
-				EmitSound( STRING( m_strLockedUseSound ) );
-
-			flVoxDelay = m_flDelayVoxLockedSound;
-			strVox = m_strLockedUseVox;
-			m_flNextPlayerUseSound = gpGlobals->curtime + m_flNextLockedUse;
-			m_OnUseLocked.FireOutput( this, this );
-		}
-		else
-		{
-			if ( m_strUnlockedUseSound != NULL_STRING )
-				EmitSound( STRING( m_strUnlockedUseSound ) );
-
-			flVoxDelay = m_flDelayVoxUnlockedSound;
-			strVox = m_strUnlockedUseVox;
-			m_flNextPlayerUseSound = gpGlobals->curtime + m_flNextUnlockedUse;
-			m_OnUseUnlocked.FireOutput( this, this );
-		}
-
-		g_EventQueue.CancelEventOn( this, "PlayVoxSound" );
-
-		if ( strVox != NULL_STRING )
-		{
-			variant_t value;
-			value.SetString( strVox );
-			g_EventQueue.AddEvent( this, "PlayVoxSound", value, flVoxDelay, NULL, NULL );
-		}
+		Press();
 	}
 
 	void InputUnlock( inputdata_t &inputdata )
@@ -157,44 +126,18 @@ public:
 
 	virtual void Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
 	{
-		if ( pActivator && pActivator->IsPlayer() && gpGlobals->curtime > m_flNextPlayerUseSound )
+		if ( pActivator && pActivator->IsPlayer() )
 		{
-			float flVoxDelay;
-			string_t strVox;
-
-			if ( !m_bLocked )
+			if ( gpGlobals->curtime > m_flNextPlayerUseSound )
 			{
-				if ( m_strUnlockedUseSound != NULL_STRING )
-					EmitSound( STRING( m_strUnlockedUseSound ) );
-
-				flVoxDelay = m_flDelayVoxUnlockedSound;
-				strVox = m_strUnlockedUseVox;
-				m_flNextPlayerUseSound = gpGlobals->curtime + m_flNextUnlockedUse;
-				m_OnUseUnlocked.FireOutput( this, this );
-			}
-			else
-			{
-				if ( m_strLockedUseSound != NULL_STRING )
-					EmitSound( STRING( m_strLockedUseSound ) );
-
-				flVoxDelay = m_flDelayVoxLockedSound;
-				strVox = m_strLockedUseVox;
-				m_flNextPlayerUseSound = gpGlobals->curtime + m_flNextLockedUse;
-				m_OnUseLocked.FireOutput( this, this );
-			}
-
-			g_EventQueue.CancelEventOn( this, "PlayVoxSound" );
-
-			if ( strVox != NULL_STRING )
-			{
-				variant_t value;
-				value.SetString( strVox );
-				g_EventQueue.AddEvent( this, "PlayVoxSound", value, flVoxDelay, NULL, NULL );
+				Press();
 			}
 		}
 
 		BaseClass::Use( pActivator, pCaller, useType, value );
 	}
+
+	inline void Press( void );
 
 private:
 	COutputEvent	m_OnLocked;
@@ -245,3 +188,39 @@ BEGIN_DATADESC( CProp_RetinalScanner )
 END_DATADESC()
 
 LINK_ENTITY_TO_CLASS( prop_retinalscanner, CProp_RetinalScanner );
+
+inline void CProp_RetinalScanner::Press( void )
+{
+	float flVoxDelay;
+	string_t strVox;
+
+	if ( m_bLocked )
+	{
+		if ( m_strLockedUseSound != NULL_STRING )
+			EmitSound( STRING( m_strLockedUseSound ) );
+
+		flVoxDelay = m_flDelayVoxLockedSound;
+		strVox = m_strLockedUseVox;
+		m_flNextPlayerUseSound = gpGlobals->curtime + m_flNextLockedUse;
+		m_OnUseLocked.FireOutput( this, this );
+	}
+	else
+	{
+		if ( m_strUnlockedUseSound != NULL_STRING )
+			EmitSound( STRING( m_strUnlockedUseSound ) );
+
+		flVoxDelay = m_flDelayVoxUnlockedSound;
+		strVox = m_strUnlockedUseVox;
+		m_flNextPlayerUseSound = gpGlobals->curtime + m_flNextUnlockedUse;
+		m_OnUseUnlocked.FireOutput( this, this );
+	}
+
+	g_EventQueue.CancelEventOn( this, "PlayVoxSound" );
+
+	if ( strVox != NULL_STRING )
+	{
+		variant_t value;
+		value.SetString( strVox );
+		g_EventQueue.AddEvent( this, "PlayVoxSound", value, flVoxDelay, NULL, NULL );
+	}
+}

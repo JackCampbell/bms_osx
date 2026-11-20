@@ -117,60 +117,59 @@ void CNihiAnimeBeam::UpdateDirectionFromTarget( CBaseEntity *pTarget, bool bSmoo
 {
 	static ConVarRef sk_nihi_ff_tracking_speed( "sk_nihi_ff_tracking_speed" );
 
-	if ( !pTarget )
+	if ( pTarget )
 	{
+		QAngle angles = GetAbsAngles();
+		Vector vecForward, vecUp, vecRight;
+		AngleVectors( angles, &vecForward, &vecRight, &vecUp );
+		VectorNormalize( vecForward );
+		VectorNormalize( vecRight );
+		VectorNormalize( vecUp );
+
+		Vector vecTarget = pTarget->GetAbsOrigin();
+		if ( pTarget->IsPlayer() )
+		{
+			vecTarget = pTarget->EyePosition();
+		}
+
+		Vector vecDir = vecTarget - GetAbsOrigin();
+		VectorNormalize( vecDir );
+
+		if ( bSmooth )
+		{
+			Vector vecDelta = vecDir - vecForward;
+			float flDist = vecDelta.Length();
+			float flStep = sk_nihi_ff_tracking_speed.GetFloat() * 0.01f;
+			if ( flDist <= flStep )
+				flStep = flDist;
+
+			VectorNormalize( vecDelta );
+			vecDir = vecForward + vecDelta * flStep;
+			VectorNormalize( vecDir );
+		}
+
+		QAngle angDir;
+		VectorAngles( vecDir, angDir );
+		SetAbsAngles( angDir );
+
 		if ( m_pBeamTracker )
 		{
-			if ( GetOwnerEntity() )
-			{
-				QAngle angles = GetAbsAngles();
-				Vector vecForward, vecRight, vecUp;
-				AngleVectors( angles, &vecForward, &vecRight, &vecUp );
-			}
-
-			Vector vecEyes = pTarget->EyePosition();
-			m_pBeamTracker->SetEndPos( vecEyes - Vector( 0, 0, 20 ) );
+			m_pBeamTracker->SetEndPos( vecTarget + Vector( 0, 0, -20 ) );
 			m_pBeamTracker->RelinkBeam();
 		}
-		return;
 	}
-
-	QAngle angles = GetAbsAngles();
-	Vector vecForward, vecUp, vecRight;
-	AngleVectors( angles, &vecForward, &vecRight, &vecUp );
-	VectorNormalize( vecForward );
-	VectorNormalize( vecRight );
-	VectorNormalize( vecUp );
-
-	Vector vecTarget = pTarget->GetAbsOrigin();
-	if ( pTarget->IsPlayer() )
+	else if ( m_pBeamTracker )
 	{
-		vecTarget = pTarget->EyePosition();
-	}
+		if ( GetOwnerEntity() )
+		{
+			QAngle angles = GetAbsAngles();
+			Vector vecForward, vecUp, vecRight;
+			AngleVectors( angles, &vecForward, &vecRight, &vecUp );
+			VectorNormalize( vecForward );
+		}
 
-	Vector vecDir = vecTarget - GetAbsOrigin();
-	VectorNormalize( vecDir );
-
-	if ( bSmooth )
-	{
-		Vector vecDelta = vecDir - vecForward;
-		float flDist = vecDelta.Length();
-		float flStep = sk_nihi_ff_tracking_speed.GetFloat() * 0.01f;
-		if ( flDist <= flStep )
-			flStep = flDist;
-
-		VectorNormalize( vecDelta );
-		vecDir = vecForward + vecDelta * flStep;
-		VectorNormalize( vecDir );
-	}
-
-	QAngle angDir;
-	VectorAngles( vecDir, angDir );
-	SetAbsAngles( angDir );
-
-	if ( m_pBeamTracker )
-	{
-		m_pBeamTracker->SetEndPos( vecTarget + Vector( 0, 0, -20 ) );
+		Vector vecEyes = pTarget->EyePosition();
+		m_pBeamTracker->SetEndPos( vecEyes - Vector( 0, 0, 20 ) );
 		m_pBeamTracker->RelinkBeam();
 	}
 }

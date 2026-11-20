@@ -117,6 +117,8 @@ unsigned int CBlackMesaNavArea::GetGameAttributeFromString( const char *pszName 
 }
 
 
+static inline void DrawOtherAttrQuad( unsigned int flags, const Vector &nw, const Vector &ne, const Vector &sw, const Vector &se, bool bNoDepthTest );
+
 //------------------------------------------------------------------------------------------------
 /**
  * Draw the game attributes of this area for debugging & editing
@@ -151,10 +153,9 @@ void CBlackMesaNavArea::DrawAttributeFlags( void ) const
 		NDebugOverlay::Triangle( nw, se, ne, 200, 0, 200, 50, bNoDepthTest, NDEBUG_PERSIST_TILL_NEXT_SERVER );
 		NDebugOverlay::Triangle( se, nw, sw, 200, 0, 200, 50, bNoDepthTest, NDEBUG_PERSIST_TILL_NEXT_SERVER );
 	}
-	else if ( HasGameAttributes( 0xFFFF ) )
+	else
 	{
-		NDebugOverlay::Triangle( nw, se, ne, 50, 50, 75, 50, bNoDepthTest, NDEBUG_PERSIST_TILL_NEXT_SERVER );
-		NDebugOverlay::Triangle( se, nw, sw, 50, 50, 75, 50, bNoDepthTest, NDEBUG_PERSIST_TILL_NEXT_SERVER );
+		DrawOtherAttrQuad( m_nGameAttributeFlags, nw, ne, sw, se, bNoDepthTest );
 	}
 
 	NDebugOverlay::Line( nw, ne, 100, 75, 0, bNoDepthTest, NDEBUG_PERSIST_TILL_NEXT_SERVER );
@@ -163,11 +164,20 @@ void CBlackMesaNavArea::DrawAttributeFlags( void ) const
 	NDebugOverlay::Line( se, ne, 100, 75, 0, bNoDepthTest, NDEBUG_PERSIST_TILL_NEXT_SERVER );
 }
 
+static inline void DrawOtherAttrQuad( unsigned int flags, const Vector &nw, const Vector &ne, const Vector &sw, const Vector &se, bool bNoDepthTest )
+{
+	if ( flags & 0xFFFF )
+	{
+		NDebugOverlay::Triangle( nw, se, ne, 50, 50, 75, 50, bNoDepthTest, NDEBUG_PERSIST_TILL_NEXT_SERVER );
+		NDebugOverlay::Triangle( se, nw, sw, 50, 50, 75, 50, bNoDepthTest, NDEBUG_PERSIST_TILL_NEXT_SERVER );
+	}
+}
+
 
 //--------------------------------------------------------------------------------------------------------
 void CBlackMesaNavArea::AddPotentiallyVisibleActor( CBaseCombatCharacter *who )
 {
-	if ( who == NULL || !who->IsPlayer() )
+	if ( !ToBasePlayer( who ) )
 		return;
 
 	if ( m_potentiallyVisibleActor[ 0 ].Find( who ) == m_potentiallyVisibleActor[ 0 ].InvalidIndex() )
@@ -180,10 +190,11 @@ void CBlackMesaNavArea::AddPotentiallyVisibleActor( CBaseCombatCharacter *who )
 //--------------------------------------------------------------------------------------------------------
 void CBlackMesaNavArea::RemovePotentiallyVisibleActor( CBaseCombatCharacter *who )
 {
-	if ( who == NULL || !who->IsPlayer() )
+	CBasePlayer *pPlayer = ToBasePlayer( who );
+	if ( !pPlayer )
 		return;
 
-	m_potentiallyVisibleActor[ 0 ].FindAndFastRemove( who );
+	m_potentiallyVisibleActor[ 0 ].FindAndFastRemove( pPlayer );
 }
 
 
@@ -234,16 +245,21 @@ bool FloodSelectCollector::operator() ( CNavArea *baseArea )
 	if ( m_excludedAttributes && area->HasGameAttributes( m_excludedAttributes ) )
 		return false;
 
-	if ( m_maxRange > 0.0f && m_start->GetCenter().DistToSqr( area->GetCenter() ) > m_maxRange * m_maxRange )
-		return false;
+	if ( m_maxRange > 0.0f )
+	{
+		Vector d = m_start->GetCenter() - area->GetCenter();
+		if ( d.y*d.y + d.z*d.z + d.x*d.x > m_maxRange * m_maxRange )
+			return false;
+	}
 
 	int tolerance = nav_flood_select_tolerance.GetInt();
 	if ( tolerance > 0 )
 	{
-		if ( (int)area->GetCenter().z > (int)( m_start->GetCenter().z + tolerance ) )
+		float ftol = tolerance;
+		if ( (int)area->GetCenter().z > (int)( m_start->GetCenter().z + ftol ) )
 			return false;
 
-		if ( (int)area->GetCenter().z < (int)( m_start->GetCenter().z - tolerance ) )
+		if ( (int)area->GetCenter().z < (int)( m_start->GetCenter().z - ftol ) )
 			return false;
 	}
 
