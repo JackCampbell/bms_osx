@@ -723,18 +723,21 @@ IMaterial *Shader_SetChainTextureState( IMatRenderContext *pRenderContext, Surfa
 		int nAlphaTest = (int) pSurfaceMaterial->IsAlphaTested();
 		int nNoCull = (int) pSurfaceMaterial->IsTwoSided();
 
-		IMaterial *pDepthWriteMaterial = g_pMaterialDepthWrite[ nAlphaTest ][ nNoCull ];
-		if ( DepthMode == DEPTH_MODE_GBUFFER_FAST )
+		IMaterial *pDepthWriteMaterial;
+		switch ( DepthMode )
 		{
-			pDepthWriteMaterial = g_pMaterialGBufferFast[ nAlphaTest ][ nNoCull ];
-		}
-		else if ( DepthMode == DEPTH_MODE_GBUFFER_FAST2 )
-		{
-			pDepthWriteMaterial = g_pMaterialGBufferFast2[ nAlphaTest ][ nNoCull ];
-		}
-		else if ( DepthMode == DEPTH_MODE_SSA0 )
-		{
+		case DEPTH_MODE_SSA0:
 			pDepthWriteMaterial = g_pMaterialSSAODepthWrite[ nAlphaTest ][ nNoCull ];
+			break;
+		case DEPTH_MODE_GBUFFER_FAST:
+			pDepthWriteMaterial = g_pMaterialGBufferFast[ nAlphaTest ][ nNoCull ];
+			break;
+		case DEPTH_MODE_GBUFFER_FAST2:
+			pDepthWriteMaterial = g_pMaterialGBufferFast2[ nAlphaTest ][ nNoCull ];
+			break;
+		default:
+			pDepthWriteMaterial = g_pMaterialDepthWrite[ nAlphaTest ][ nNoCull ];
+			break;
 		}
 
 		if ( nAlphaTest == 1 )
@@ -4762,21 +4765,20 @@ void CBrushBatchRender::DrawOpaqueBrushModel( IMatRenderContext *pRenderContext,
 				int nAlphaTest = (int) batch.pMaterial->IsAlphaTested();
 				int nNoCull = (int) batch.pMaterial->IsTwoSided();
 				IMaterial *pDepthWriteMaterial;
-				if ( DepthMode == DEPTH_MODE_GBUFFER_FAST )
+				switch ( DepthMode )
 				{
-					pDepthWriteMaterial = g_pMaterialGBufferFast[nAlphaTest][nNoCull];
-				}
-				else if ( DepthMode == DEPTH_MODE_GBUFFER_FAST2 )
-				{
-					pDepthWriteMaterial = g_pMaterialGBufferFast2[nAlphaTest][nNoCull];
-				}
-				else if ( DepthMode == DEPTH_MODE_SSA0 )
-				{
+				case DEPTH_MODE_SSA0:
 					pDepthWriteMaterial = g_pMaterialSSAODepthWrite[nAlphaTest][nNoCull];
-				}
-				else
-				{
+					break;
+				case DEPTH_MODE_GBUFFER_FAST:
+					pDepthWriteMaterial = g_pMaterialGBufferFast[nAlphaTest][nNoCull];
+					break;
+				case DEPTH_MODE_GBUFFER_FAST2:
+					pDepthWriteMaterial = g_pMaterialGBufferFast2[nAlphaTest][nNoCull];
+					break;
+				default:
 					pDepthWriteMaterial = g_pMaterialDepthWrite[nAlphaTest][nNoCull];
+					break;
 				}
 
 				if ( nAlphaTest == 1 )
