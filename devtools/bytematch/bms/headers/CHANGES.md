@@ -2143,6 +2143,39 @@ Linux verification (FASTAS + i386 `as`, `same.sh`, strict `.r3e`):
 
 0 regressions.
 
+### 128. `public/cdll_int.h`: `Key_LookupBindingList` / `Key_LookupBindingListExact` return `void` (intake `engine-cdll-int-key-lookup-binding-list-void.patch`)
+
+From `bms-engine-r3` (`b08fe9ac6`): changes `IVEngineClient013::Key_LookupBindingList` and
+`Key_LookupBindingListExact` return types from `int` to `void`, matching retail `engine.so`
+`CEngineClient::Key_LookupBindingList` (`0x2d5e20`, 49 B) and `Key_LookupBindingListExact` (`0x2d5e90`, 49 B),
+which are direct void forwarders to `::Key_LookupBindingList` / `::Key_LookupBindingListExact` in `engine/keys.cpp`
+(`keys.o` 28/28).
+
+All callers tree-wide audited across all `bms-*` branches:
+- Only subclass of `IVEngineClient` / `IVEngineClient013`: `CEngineClient` in `engine/cdll_engine_int.cpp`.
+- Only caller outside `engine/`: `game/client/bms/init_0275_bms_ui_controllerinfo.cpp`
+  (`ProxyUIEngineClient::KeyLookupBindingList` / `KeyLookupBindingListExact`), which already returns `void` and
+  discards the return value. Zero callers use the `int` return value.
+
+**MUST LAND TOGETHER** with `requests/headers-key-lookup-binding-list-engine.patch` (matches `bms-engine-r3
+b08fe9ac6`'s `wip-cdll-key-lookup-binding-list.patch`, requires `bms-engine-r3 b08fe9ac6`'s `engine/keys.{h,cpp}`);
+without it `CEngineClient` fails to compile with a conflicting return type.
+
+Linux verification (FASTAS + i386 `as`, strict `.r3e`, `same.sh`):
+- `engine.so` `cdll_engine_int.o` (`bms-engine-r3 b08fe9ac6` + `wip-cdll-key-lookup-binding-list.patch`): **190 ->
+  192 / 194 named exact (+2**: `CEngineClient::Key_LookupBindingList` 49 B, `Key_LookupBindingListExact` 49 B).
+- `client.so` (int-4 `9ebdc881`): `init_0275_bms_ui_controllerinfo.o` (356 non-debug sections, `246 / 266`) and
+  `cdll_client_int.o` (`259 / 281`) both **`dis_same sym_same sec_same`**.
+
+0 regressions.
+
+Note: `bms-ccl-hud f021d7d99:devtools/bytematch/bms/requests/ccl-hud-common-steamid-retail.patch` (blob
+`af5a0c51d884975f1cbd5794f91672fd18c2c6d0`) was re-audited: already landed verbatim in CHANGES 59 (`d41d7ee00`) and
+already identical across `bms-headers-r2`, `bms-xengine`, `bms-int-5`, `bms-ccl-hud`, `bms-engine-r3`, and
+`bms-client-r2` (`git apply --check -R` exact). Verified on current HEAD: `engine_srv` `steamid.o` **8 / 8** strict
+exact, `engine.so` `steamid.o` **8 / 8** strict exact (`.r3e`), `client.so` `init_0002.o` all named `CSteamID`
+methods exact (`server_srv` does not compile `common/steamid.cpp`).
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
