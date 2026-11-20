@@ -345,11 +345,12 @@ Vector CCharacterPreview::GetEyePosition()
 //-----------------------------------------------------------------------------
 void CCharacterPreview::LookAtFace( bool bAnimate )
 {
+	Vector vecEyes;
 	CStudioHdr studioHdr( g_pMDLCache->GetStudioHdr( GetMDLHandle() ), NULL );
 	if ( !studioHdr.IsValid() )
 		return;
 
-	Vector vecEyes = GetEyePosition();
+	vecEyes = GetEyePosition();
 	m_pCameraTween->Start( Vector( vecEyes.x - 128.0f, vecEyes.y, vecEyes.z ), QAngle( 0, 180, 0 ), 4 );
 	m_pLayerFade->FadeTo( 1.0f, m_nLayerSequence );
 }
