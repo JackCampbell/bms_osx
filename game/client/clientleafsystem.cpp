@@ -625,6 +625,7 @@ void CClientLeafSystem::NewRenderable( IClientRenderable* pRenderable, RenderGro
 	}
 
 	info.m_pRenderable = pRenderable;
+	info.m_bDisableShadowDepthRendering = false;
 	info.m_RenderFrame = -1;
 	info.m_RenderFrame2 = -1;
 	info.m_TranslucencyCalculated = -1;
