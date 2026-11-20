@@ -2099,10 +2099,7 @@ bool CNPC_Nihilanth::HealingEnd( void )
 
 bool CNPC_Nihilanth::SummonCanDoNextAttack( float flTime )
 {
-	if ( m_nSummonQueued < m_nSummonMaxBeforeNextAttack )
-		return true;
-
-	return flTime > m_fSummonIgnoreCountTime;
+	return ( m_nSummonQueued < m_nSummonMaxBeforeNextAttack || flTime > m_fSummonIgnoreCountTime );
 }
 
 void CNPC_Nihilanth::OnPhaseEnd( NIHILANT_STATE_T state )
@@ -2943,7 +2940,21 @@ void CNPC_Nihilanth::GatherConditions( void )
 		myParams.playerCampingMeter += gpGlobals->frametime * 10.0f;
 	}
 
-	myParams.RemoveExpiredTimes( gpGlobals->curtime );
+	NIHI_ATTACK_WT_t *pAtks = myParams.arrAtks;
+	for ( int i = 0; i < NIHI_WT_COUNT; i++ )
+	{
+		float flCurTime = gpGlobals->curtime;
+		int nExpired;
+		for ( nExpired = 0; nExpired < pAtks[i].listTimes.Count(); nExpired++ )
+		{
+			if ( pAtks[i].listTimes[nExpired] > flCurTime )
+				break;
+		}
+		if ( nExpired > 0 )
+		{
+			pAtks[i].listTimes.RemoveMultipleFromHead( nExpired );
+		}
+	}
 
 	CBaseEntity *pEnemy = GetEnemy();
 	int nOldZone = myParams.zone;
@@ -2980,9 +2991,9 @@ void CNPC_Nihilanth::GatherConditions( void )
 		{
 			myParams.bPlayerDamaged = true;
 			myParams.lastPlayerDmgTime = gpGlobals->curtime + sk_nihi_player_dmg_time_threshold.GetFloat();
+			myParams.lastPlayerHP = GetEnemy()->m_iHealth;
 			flDamage += myParams.lastPlayerHPTime;
 			myParams.lastPlayerHPTime = flDamage;
-			myParams.lastPlayerHP = GetEnemy()->m_iHealth;
 
 			if ( m_tNHState == NH_STATE_PHASE3 && flDamage > sk_nihi_player_dmg_threshold.GetFloat() )
 			{
@@ -2994,8 +3005,8 @@ void CNPC_Nihilanth::GatherConditions( void )
 		else if ( myParams.bPlayerDamaged && gpGlobals->curtime > myParams.lastPlayerDmgTime )
 		{
 			myParams.bPlayerDamaged = false;
-			myParams.lastPlayerHPTime = 0;
 			myParams.lastPlayerHP = GetEnemy()->m_iHealth;
+			myParams.lastPlayerHPTime = 0;
 		}
 	}
 
@@ -3014,7 +3025,7 @@ void CNPC_Nihilanth::GatherConditions( void )
 	{
 		if ( m_bFirstHealInPhase2 || ( CanHeal() && NIHI_ATK_AVAILABLE( NIHI_WT_HEALING ) ) )
 		{
-			if ( m_iHealth < GetMaxHealth() * sk_nihi_hp_before_trying_to_heal_2.GetFloat() )
+			if ( GetHealth() < GetMaxHealth() * sk_nihi_hp_before_trying_to_heal_2.GetFloat() )
 			{
 				SetCondition( COND_NIHI_INTERRUPT_NEED_HEAL_URGENT );
 			}
@@ -5212,16 +5223,16 @@ void CNPC_Nihilanth::LaunchMortars( void )
 			float flOuter = sk_nihi_mortar_p2_spawn_radius.GetFloat() * 2;
 			listMortarOffsetsFinal.AddToTail( vec3_origin );
 
-			if ( !bOk )
-			{
-				Warning( "NIHI-LaunchMortars - Cannot calculate positions for mortars. \n" );
-			}
-			else
+			if ( bOk )
 			{
 				for ( int i = 0; i < listMortarOffsets.Count(); i++ )
 				{
 					LaunchMortarsInternal( listMortarOffsets[i], flOuter, sk_nihi_mortar_p2_spawn_radius_outer_variance.GetFloat(), flRadius, sk_nihi_mortar_p2_spawn_radius_inner_variance.GetFloat(), 0, listMortarOffsetsFinal );
 				}
+			}
+			else
+			{
+				Warning( "NIHI-LaunchMortars - Cannot calculate positions for mortars. \n" );
 			}
 
 			BlastRainAttackConfiguration config;
@@ -5329,8 +5340,8 @@ void CNPC_Nihilanth::LaunchMortars( void )
 			{
 				Vector vecSide( 1, 1, 0 );
 				VectorNormalize( vecSide );
-				Vector vecLeft = GetAbsOrigin() + sk_nihi_mortar_spawn_pos_push_dist.GetFloat() * ( vecDir - vecSide );
-				Vector vecRight = GetAbsOrigin() + sk_nihi_mortar_spawn_pos_push_dist.GetFloat() * ( vecDir + vecSide );
+				Vector vecLeft = ( vecDir - vecSide ) * sk_nihi_mortar_spawn_pos_push_dist.GetFloat() + GetAbsOrigin();
+				Vector vecRight = ( vecDir + vecSide ) * sk_nihi_mortar_spawn_pos_push_dist.GetFloat() + GetAbsOrigin();
 
 				config.m_vecOrigin = vecLeft;
 				m_AttackBlastRain.LaunchBlastRainOnPoints( listMortarOffsetsFinal, config, 1, vec3_origin, ( m_tNHState == NH_STATE_PHASE3 || m_tNHState == NH_STATE_PHASE4 ) ? this : NULL, true );

@@ -63,7 +63,7 @@ BEGIN_DATADESC( CPropNihilanthShield )
 	DEFINE_FIELD( m_nImpactCount, FIELD_INTEGER ),
 	DEFINE_FIELD( m_fHPFactorShield, FIELD_FLOAT ),
 	DEFINE_FIELD( m_fHealingBoost, FIELD_FLOAT ),
-	DEFINE_FUNCTION( MahThink ),
+	DEFINE_THINKFUNC( MahThink ),
 END_DATADESC()
 
 IMPLEMENT_SERVERCLASS_ST( CPropNihilanthShield, DT_PropNihilanthShield )
@@ -99,7 +99,7 @@ BEGIN_DATADESC( CNihilanth_Shield_Front )
 	DEFINE_ARRAY( m_arrImpactDmgType, FIELD_INTEGER, NIHI_SHIELD_MAX_IMPACTS ),
 	DEFINE_ARRAY( m_arrImpactDmg, FIELD_FLOAT, NIHI_SHIELD_MAX_IMPACTS ),
 	DEFINE_FIELD( m_nImpactCount, FIELD_INTEGER ),
-	DEFINE_FUNCTION( MahThink ),
+	DEFINE_THINKFUNC( MahThink ),
 END_DATADESC()
 
 LINK_ENTITY_TO_CLASS( prop_nihi_shield, CPropNihilanthShield );
