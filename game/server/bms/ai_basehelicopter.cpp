@@ -216,7 +216,7 @@ void CAI_BaseHelicopter::InputSelfDestruct( inputdata_t &inputdata )
 	}
 }
 
-CBaseEntity *CAI_BaseHelicopter::FindNearestCrashPoint()
+void CAI_BaseHelicopter::FindNearestCrashPoint()
 {
 	float flNearestDistSqr = MAX_TRACE_LENGTH * MAX_TRACE_LENGTH;
 
@@ -235,8 +235,6 @@ CBaseEntity *CAI_BaseHelicopter::FindNearestCrashPoint()
 			}
 		}
 	}
-
-	return NULL;
 }
 
 void CAI_BaseHelicopter::StartNPC()
@@ -334,7 +332,7 @@ void CAI_BaseHelicopter::VPhysicsCollision( int index, gamevcollisionevent_t *pE
 
 void CAI_BaseHelicopter::ComputeRandomOffset()
 {
-	m_vRandomOffset = RandomVector( -25.0f, 25.0f );
+	m_vRandomOffset.Random( -25.0f, 25.0f );
 	m_flRandomOffsetTime = gpGlobals->curtime + 1.0f;
 }
 
@@ -359,7 +357,7 @@ void CAI_BaseHelicopter::ComputeIdealPosition( Vector &vecPosition )
 		return;
 	}
 
-	VectorSubtract( GetDesiredPosition(), GetAbsOrigin(), vecPosition );
+	vecPosition = GetDesiredPosition() - GetAbsOrigin();
 	float flDistToDesiredPosition = vecPosition.Length();
 
 	if ( flDistToDesiredPosition > GetSpeed() )
@@ -439,6 +437,7 @@ void CAI_BaseHelicopter::Spawn()
 	CapabilitiesAdd( bits_CAP_SQUAD );
 
 	BaseClass::Spawn();
+	SetBoneCacheFlags( BCF_NO_ANIMATION_SKIP );
 }
 
 void CAI_BaseHelicopter::InputEnableRotorWash( inputdata_t &inputdata )
@@ -479,13 +478,13 @@ void CAI_BaseHelicopter::InputMoveTopSpeed( inputdata_t &inputdata )
 	if ( m_flIdealDistance < 1e-3 )
 	{
 		GetVectors( &vecVelocity, NULL, NULL );
+		vecVelocity *= flSpeed;
 	}
 	else
 	{
-		vecVelocity = m_vecIdealDirection;
+		vecVelocity = flSpeed * m_vecIdealDirection;
 	}
 
-	vecVelocity *= flSpeed;
 	SetAbsVelocity( vecVelocity );
 }
 
@@ -546,11 +545,11 @@ void CAI_BaseHelicopter::Event_Killed( const CTakeDamageInfo &info )
 
 	CreateRandomExplosion( 4 );
 
-	float flRadius = CollisionProp()->BoundingRadius();
-	SetCollisionBounds( -Vector( flRadius, flRadius, flRadius ), Vector( flRadius, flRadius, flRadius ) );
-
 	objectparams_t params = g_PhysDefaultObjectParams;
 	params.pGameData = static_cast<void *>( this );
+
+	float flRadius = CollisionProp()->BoundingRadius();
+	SetCollisionBounds( -Vector( flRadius, flRadius, flRadius ), Vector( flRadius, flRadius, flRadius ) );
 
 	IPhysicsObject *pPhysicsObject = physenv->CreateSphereObject( flRadius, 0, WorldSpaceCenter(), GetAbsAngles(), &params, false );
 	if ( !pPhysicsObject )

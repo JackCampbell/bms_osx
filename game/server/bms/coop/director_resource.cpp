@@ -42,7 +42,7 @@ CDirectorResource::CDirectorResource()
 
 
 
-
+#line 46 "/workspace/src/game/server/bms/coop/director_resource.cpp"
 	AssertFatal( g_pDirectorResource == nullptr );
 	g_pDirectorResource = this;
 

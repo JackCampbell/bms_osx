@@ -121,7 +121,7 @@ void CAI_BehaviorHeal::OnHealTarget( CBaseEntity *pTarget )
 
 	int iMaxHealth = pTarget->GetMaxHealth();
 	float flNewHealth = floor( pTarget->GetHealth() + m_flAmount + 0.5f );
-	pTarget->SetHealth( MIN( iMaxHealth, (int)flNewHealth ) );
+	pTarget->SetHealth( Min( iMaxHealth, (int)flNewHealth ) );
 	pTarget->RemoveFlag( FL_ATCONTROLS );
 	GetOuter()->SetTarget( NULL );
 }

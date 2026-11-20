@@ -18,6 +18,8 @@ class CAI_ChaseBehavior : public CAI_SimpleBehavior
 	DECLARE_DATADESC();
 
 public:
+	CAI_ChaseBehavior() : m_bIsActive( false ) {}
+
 	virtual const char *GetName() { return "Chase"; }
 
 	virtual int SelectSchedule( void );
