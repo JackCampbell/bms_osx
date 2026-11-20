@@ -93,7 +93,41 @@ public:
 
 private:
 	void CreateBeam();
-	bool IsOutOfAmmo() { return m_bHackedByPlayer && GetAmmoCount( m_iAmmoType ) <= 0; }
+	void KeepUpright()
+	{
+		if ( !m_hKeepUpright )
+		{
+			m_hKeepUpright = CreateKeepUpright( GetAbsOrigin(), vec3_angle, this, 45.0f, true );
+			if ( m_hKeepUpright )
+			{
+				variant_t emptyVariant;
+				g_EventQueue.AddEvent( m_hKeepUpright, "Kill", emptyVariant, 3.0f, this, this );
+			}
+		}
+	}
+	bool IsOutOfAmmo()
+	{
+		if ( !m_bHackedByPlayer )
+			return false;
+
+		return GetAmmoCount( m_iAmmoType ) <= 0;
+	}
+	bool IsUpright()
+	{
+		Vector vecUp;
+		GetVectors( NULL, NULL, &vecUp );
+		return vecUp.z >= 0.5f;
+	}
+	int GetDesiredSkin()
+	{
+		if ( !IsAlive() || !IsUpright() )
+			return 3;
+
+		if ( !IsOutOfAmmo() )
+			return m_bHackedByPlayer;
+
+		return 2;
+	}
 
 	bool			m_bHackedByPlayer;
 	EHANDLE			m_hKeepUpright;
@@ -325,12 +359,10 @@ int CNPC_Sentry_Ground::OnTakeDamage( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 Class_T CNPC_Sentry_Ground::Classify()
 {
-	Vector vecUp;
-	GetVectors( NULL, NULL, &vecUp );
-	if ( DotProduct( vecUp, Vector( 0, 0, 1 ) ) < 0.5f || ( m_bHackedByPlayer && GetAmmoCount( m_iAmmoType ) <= 0 ) )
-		return CLASS_NONE;
+	if ( IsUpright() && !IsOutOfAmmo() )
+		return BaseClass::Classify();
 
-	return BaseClass::Classify();
+	return CLASS_NONE;
 }
 
 //-----------------------------------------------------------------------------
@@ -362,14 +394,9 @@ void CNPC_Sentry_Ground::GatherConditions()
 //-----------------------------------------------------------------------------
 void CNPC_Sentry_Ground::OnPhysGunDrop( CBasePlayer *pPhysGunUser, PhysGunDrop_t Reason )
 {
-	if ( Reason == DROPPED_BY_PLAYER && !m_hKeepUpright )
+	if ( Reason == DROPPED_BY_PLAYER )
 	{
-		m_hKeepUpright = CreateKeepUpright( GetAbsOrigin(), vec3_angle, this, 45.0f, true );
-		if ( m_hKeepUpright )
-		{
-			variant_t emptyVariant;
-			g_EventQueue.AddEvent( m_hKeepUpright, "Kill", emptyVariant, 3.0f, this, this );
-		}
+		KeepUpright();
 	}
 }
 
@@ -378,22 +405,7 @@ void CNPC_Sentry_Ground::RunAI()
 {
 	BaseClass::RunAI();
 
-	int nSkin;
-	Vector vecUp;
-	if ( !IsAlive() || ( GetVectors( NULL, NULL, &vecUp ), vecUp.z < 0.5f ) )
-	{
-		nSkin = 3;
-	}
-	else if ( IsOutOfAmmo() )
-	{
-		nSkin = 2;
-	}
-	else
-	{
-		nSkin = m_bHackedByPlayer;
-	}
-
-	m_nSkin = nSkin;
+	m_nSkin = GetDesiredSkin();
 }
 
 //-----------------------------------------------------------------------------
@@ -471,15 +483,7 @@ void CNPC_Sentry_Ground::Spawn()
 
 	BaseClass::Spawn();
 
-	if ( !m_hKeepUpright )
-	{
-		m_hKeepUpright = CreateKeepUpright( GetAbsOrigin(), vec3_angle, this, 45.0f, true );
-		if ( m_hKeepUpright )
-		{
-			variant_t emptyVariant;
-			g_EventQueue.AddEvent( m_hKeepUpright, "Kill", emptyVariant, 3.0f, this, this );
-		}
-	}
+	KeepUpright();
 
 	CreateBeam();
 

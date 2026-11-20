@@ -59,8 +59,8 @@ private:
 LINK_ENTITY_TO_CLASS( npc_snark, CNPC_Snark );
 
 BEGIN_DATADESC( CNPC_Snark )
-	DEFINE_FUNCTION( SnarkExplode ),
-	DEFINE_FUNCTION( SnarkPreExplode ),
+	DEFINE_THINKFUNC( SnarkExplode ),
+	DEFINE_THINKFUNC( SnarkPreExplode ),
 	DEFINE_FIELD( m_hOwner, FIELD_EHANDLE ),
 	DEFINE_FIELD( m_fLifeTime, FIELD_FLOAT ),
 END_DATADESC()
