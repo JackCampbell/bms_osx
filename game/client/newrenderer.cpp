@@ -1701,93 +1701,108 @@ bool CNewRenderer::AllocPointShadowSlots( newLightPoint_t *pLight, int nSlots )
 {
 	switch ( pLight->m_Faces[0].m_nShadowRes )
 	{
-	case NEWLIGHT_SHADOWRES_LOW:
-		if ( nSlots > m_FreeShadowSlotsLow.Count() )
-		{
-			for ( int i = 0; i < 6; i++ )
-			{
-				pLight->m_Faces[i].m_nShadowType = NEWLIGHT_SHADOW_NONE;
-			}
-			Warning( "ShadowMap Slot Allocation for PointLight FAILED!!!!!!!! \n ResType: LOW  FreeSlots: %d Requested: %d \n", m_FreeShadowSlotsLow.Count(), nSlots );
-			return false;
-		}
-
-		for ( int i = 0; i < 6; i++ )
-		{
-			if ( pLight->m_Faces[i].m_nShadowType > NEWLIGHT_SHADOW_NONE )
-			{
-				pLight->m_Faces[i].m_nIndex = m_FreeShadowSlotsLow[0];
-				m_FreeShadowSlotsLow.Remove( 0 );
-				pLight->m_Faces[i].m_angAngles = GetCubeFaceAngles( i );
-				if ( pLight->m_Faces[i].m_flShadowRadius < 0.0f )
-					pLight->m_Faces[i].m_flShadowRadius = m_flDefaultShadowRadius[0];
-				else
-					pLight->m_Faces[i].m_flShadowRadius = pLight->m_Faces[i].m_flShadowRadius / (float)m_nShadowAtlasWidth;
-			}
-			else
-			{
-				ClearShadowSlot( &pLight->m_Faces[i] );
-			}
-		}
-		return true;
 	case NEWLIGHT_SHADOWRES_HIGH:
-		if ( nSlots > m_FreeShadowSlotsHigh.Count() )
+	{
+		if ( m_FreeShadowSlotsHigh.Count() >= nSlots )
 		{
+			newLightShadowFace_t *pFaces = pLight->m_Faces;
 			for ( int i = 0; i < 6; i++ )
 			{
-				pLight->m_Faces[i].m_nShadowType = NEWLIGHT_SHADOW_NONE;
+				if ( pFaces[i].m_nShadowType > NEWLIGHT_SHADOW_NONE )
+				{
+					pFaces[i].m_nIndex = m_FreeShadowSlotsHigh[0];
+					m_FreeShadowSlotsHigh.Remove( 0 );
+					QAngle ang = GetCubeFaceAngles( i );
+					pFaces[i].m_angAngles.x = ang.x;
+					pFaces[i].m_angAngles.y = ang.y;
+					pFaces[i].m_angAngles.z = ang.z;
+					if ( pFaces[i].m_flShadowRadius < 0.0f )
+						pFaces[i].m_flShadowRadius = m_flDefaultShadowRadius[2];
+					else
+						pFaces[i].m_flShadowRadius = pFaces[i].m_flShadowRadius / (float)m_nShadowAtlasWidth;
+				}
+				else
+				{
+					ClearShadowSlot( &pFaces[i] );
+				}
 			}
-			Warning( "ShadowMap Slot Allocation for PointLight FAILED!!!!!!!! \n ResType: HIGH  FreeSlots: %d Requested: %d \n", m_FreeShadowSlotsHigh.Count(), nSlots );
-			return false;
+			return true;
 		}
-
 		for ( int i = 0; i < 6; i++ )
 		{
-			if ( pLight->m_Faces[i].m_nShadowType > NEWLIGHT_SHADOW_NONE )
-			{
-				pLight->m_Faces[i].m_nIndex = m_FreeShadowSlotsHigh[0];
-				m_FreeShadowSlotsHigh.Remove( 0 );
-				pLight->m_Faces[i].m_angAngles = GetCubeFaceAngles( i );
-				if ( pLight->m_Faces[i].m_flShadowRadius < 0.0f )
-					pLight->m_Faces[i].m_flShadowRadius = m_flDefaultShadowRadius[2];
-				else
-					pLight->m_Faces[i].m_flShadowRadius = pLight->m_Faces[i].m_flShadowRadius / (float)m_nShadowAtlasWidth;
-			}
-			else
-			{
-				ClearShadowSlot( &pLight->m_Faces[i] );
-			}
+			pLight->m_Faces[i].m_nShadowType = NEWLIGHT_SHADOW_NONE;
 		}
-		return true;
+		Warning( "ShadowMap Slot Allocation for PointLight FAILED!!!!!!!! \n ResType: HIGH  FreeSlots: %d Requested: %d \n", m_FreeShadowSlotsHigh.Count(), nSlots );
+		return false;
+	}
 	case NEWLIGHT_SHADOWRES_MEDIUM:
-		if ( nSlots > m_FreeShadowSlotsMedium.Count() )
+	{
+		if ( m_FreeShadowSlotsMedium.Count() >= nSlots )
 		{
+			newLightShadowFace_t *pFaces = pLight->m_Faces;
 			for ( int i = 0; i < 6; i++ )
 			{
-				pLight->m_Faces[i].m_nShadowType = NEWLIGHT_SHADOW_NONE;
+				if ( pFaces[i].m_nShadowType > NEWLIGHT_SHADOW_NONE )
+				{
+					pFaces[i].m_nIndex = m_FreeShadowSlotsMedium[0];
+					m_FreeShadowSlotsMedium.Remove( 0 );
+					QAngle ang = GetCubeFaceAngles( i );
+					pFaces[i].m_angAngles.x = ang.x;
+					pFaces[i].m_angAngles.y = ang.y;
+					pFaces[i].m_angAngles.z = ang.z;
+					if ( pFaces[i].m_flShadowRadius < 0.0f )
+						pFaces[i].m_flShadowRadius = m_flDefaultShadowRadius[1];
+					else
+						pFaces[i].m_flShadowRadius = pFaces[i].m_flShadowRadius / (float)m_nShadowAtlasWidth;
+				}
+				else
+				{
+					ClearShadowSlot( &pFaces[i] );
+				}
 			}
-			Warning( "ShadowMap Slot Allocation for PointLight FAILED!!!!!!!! \n ResType: Medium  FreeSlots: %d Requested: %d \n", m_FreeShadowSlotsMedium.Count(), nSlots );
-			return false;
+			return true;
 		}
-
 		for ( int i = 0; i < 6; i++ )
 		{
-			if ( pLight->m_Faces[i].m_nShadowType > NEWLIGHT_SHADOW_NONE )
-			{
-				pLight->m_Faces[i].m_nIndex = m_FreeShadowSlotsMedium[0];
-				m_FreeShadowSlotsMedium.Remove( 0 );
-				pLight->m_Faces[i].m_angAngles = GetCubeFaceAngles( i );
-				if ( pLight->m_Faces[i].m_flShadowRadius < 0.0f )
-					pLight->m_Faces[i].m_flShadowRadius = m_flDefaultShadowRadius[1];
-				else
-					pLight->m_Faces[i].m_flShadowRadius = pLight->m_Faces[i].m_flShadowRadius / (float)m_nShadowAtlasWidth;
-			}
-			else
-			{
-				ClearShadowSlot( &pLight->m_Faces[i] );
-			}
+			pLight->m_Faces[i].m_nShadowType = NEWLIGHT_SHADOW_NONE;
 		}
-		return true;
+		Warning( "ShadowMap Slot Allocation for PointLight FAILED!!!!!!!! \n ResType: Medium  FreeSlots: %d Requested: %d \n", m_FreeShadowSlotsMedium.Count(), nSlots );
+		return false;
+	}
+	case NEWLIGHT_SHADOWRES_LOW:
+	{
+		if ( m_FreeShadowSlotsLow.Count() >= nSlots )
+		{
+			newLightShadowFace_t *pFaces = pLight->m_Faces;
+			for ( int i = 0; i < 6; i++ )
+			{
+				if ( pFaces[i].m_nShadowType > NEWLIGHT_SHADOW_NONE )
+				{
+					pFaces[i].m_nIndex = m_FreeShadowSlotsLow[0];
+					m_FreeShadowSlotsLow.Remove( 0 );
+					QAngle ang = GetCubeFaceAngles( i );
+					pFaces[i].m_angAngles.x = ang.x;
+					pFaces[i].m_angAngles.y = ang.y;
+					pFaces[i].m_angAngles.z = ang.z;
+					if ( pFaces[i].m_flShadowRadius < 0.0f )
+						pFaces[i].m_flShadowRadius = m_flDefaultShadowRadius[0];
+					else
+						pFaces[i].m_flShadowRadius = pFaces[i].m_flShadowRadius / (float)m_nShadowAtlasWidth;
+				}
+				else
+				{
+					ClearShadowSlot( &pFaces[i] );
+				}
+			}
+			return true;
+		}
+		for ( int i = 0; i < 6; i++ )
+		{
+			pLight->m_Faces[i].m_nShadowType = NEWLIGHT_SHADOW_NONE;
+		}
+		Warning( "ShadowMap Slot Allocation for PointLight FAILED!!!!!!!! \n ResType: LOW  FreeSlots: %d Requested: %d \n", m_FreeShadowSlotsLow.Count(), nSlots );
+		return false;
+	}
 	default:
 		for ( int i = 0; i < 6; i++ )
 		{
