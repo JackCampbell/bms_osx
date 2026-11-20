@@ -80,6 +80,24 @@ ITexture *GetCameraTexture( void )
 	return s_pCameraTexture;
 }
 
+static CTextureReference s_pCameraPointCamTexture;
+ITexture *GetCameraPointCamTexture( void )
+{
+	if ( !s_pCameraPointCamTexture )
+	{
+		materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
+		materials->BeginRenderTargetAllocation();
+		s_pCameraPointCamTexture.Init( materials->CreateNamedRenderTargetTextureEx2( "_rt_CameraPointCam", 1, 1, RT_SIZE_FULL_FRAME_BUFFER,
+			materials->GetBackBufferFormat(), MATERIAL_RT_DEPTH_SHARED, 0, CREATERENDERTARGETFLAGS_HDR | CREATERENDERTARGETFLAGS_MAPPINGISRTSIZE ) );
+		materials->EndRenderTargetAllocation();
+		materials->FinishRenderTargetAllocation();
+		AddReleaseFunc();
+	}
+
+	return s_pCameraPointCamTexture;
+}
+#line 82
+
 //=============================================================================
 // Full Frame Depth Texture
 //=============================================================================
