@@ -653,8 +653,8 @@ LINK_ENTITY_TO_CLASS( npc_vortigaunt, CNPC_XortEB );
 // Purpose: 
 //-----------------------------------------------------------------------------
 CNPC_XortEB::CNPC_XortEB()
+	: m_nXortState( XORT_STATE_EVIL )
 {
-	m_nXortState.GetForModify() = XORT_STATE_EVIL;
 	m_flNextPainSoundTime = 0;
 	m_nFearLevel = -1;
 	m_flDistToEnemy = 0;
