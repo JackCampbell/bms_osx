@@ -433,7 +433,8 @@ int CNPC_Gargantua::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 			info.SetDamage( 0 );
 	}
 
-	if ( ( info.GetDamageType() & DMG_BLAST ) && CanFlinch() )
+	if ( ( info.GetDamageType() & DMG_BLAST ) )
+	if ( CanFlinch() )
 	{
 		Activity flinchActivity = GetFlinchActivity( false, true );
 		if ( HaveSequenceForActivity( flinchActivity ) )
@@ -444,7 +445,9 @@ int CNPC_Gargantua::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 		}
 	}
 
-	if ( !sk_gargantua_debug_allow_death.GetBool() && info.GetDamage() != 0 && m_iHealth - info.GetDamage() <= 0 )
+	if ( !sk_gargantua_debug_allow_death.GetBool() )
+	if ( info.GetDamage() != 0 )
+	if ( m_iHealth - info.GetDamage() <= 0 )
 	{
 		m_OnWishToDie.FireOutput( info.GetAttacker(), this );
 		m_iHealth = 1;
