@@ -345,7 +345,7 @@ public:
 			if ( m_tMyState != XEN_BARREL_STATE_EXPLODE )
 			{
 				PropSetSequence( m_nSeqExplode );
-				SetCycle( 0 );
+				if ( GetCycle() != 0.0f ) SetCycle( 0.0f );
 				ResetSequenceInfo();
 				m_tMyState = XEN_BARREL_STATE_EXPLODE;
 			}

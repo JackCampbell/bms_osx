@@ -26,26 +26,36 @@ ConVar gib_ragdoll_energy_chance( "gib_ragdoll_energy_chance", "0.075", FCVAR_AR
 
 #define RAGDOLL_COORD_MAX	16383.9375f
 
-static FORCEINLINE Vector ClampRagdollCoord( const Vector &vecIn )
+static inline void ClampCoordAxis( float &flVal )
+{
+	if ( !IsFinite( flVal ) )
+	{
+		flVal = -RAGDOLL_COORD_MAX;
+		return;
+	}
+	flVal = Max( Min( flVal, RAGDOLL_COORD_MAX ), -RAGDOLL_COORD_MAX );
+}
+
+static inline Vector ClampRagdollCoord( const Vector &vecIn )
 {
 	Vector vecOut = vecIn;
 	for ( int i = 0; i < 3; i++ )
 	{
-		if ( !IsFinite( vecOut[i] ) )
-			vecOut[i] = -RAGDOLL_COORD_MAX;
-		else
-			vecOut[i] = Max( Min( vecOut[i], RAGDOLL_COORD_MAX ), -RAGDOLL_COORD_MAX );
+		ClampCoordAxis( vecOut[i] );
 	}
 	return vecOut;
 }
 
-static FORCEINLINE void ClampGibForce( Vector &vecForce )
+static inline Vector ClampGibForce( const Vector &vecForce )
 {
-	if ( vecForce.IsValid() && vecForce.Length() > 0.0f )
-		vecForce = vecForce.Normalized() * MIN( vecForce.Length(), 65536.0f );
-	else
-		vecForce = vec3_origin;
+	if ( !vecForce.IsValid() )
+		return vec3_origin;
+	if ( vecForce.Length() > 0.0f )
+		return vecForce.Normalized() * MIN( vecForce.Length(), 65536.0f );
+	return vec3_origin;
 }
+
+static inline void ApplyRagdollGibForce( IPhysicsObject *pPhys, const CTakeDamageInfo &info );
 
 
 BEGIN_DATADESC( CPropBreakableRagdoll )
@@ -325,26 +335,7 @@ void CPropBreakableRagdoll::RagdollBreakNormal( const CTakeDamageInfo &info, con
 		IPhysicsObject *pPhys = pBreakable->VPhysicsGetObject();
 		if ( pPhys )
 		{
-			Vector vecDamagePos = ClampRagdollCoord( info.GetDamagePosition() );
-
-			Vector vecPos;
-			pPhys->GetPosition( &vecPos, NULL );
-			vecPos = ClampRagdollCoord( vecPos );
-
-			Vector vecForce = vecPos - vecDamagePos;
-
-			float flDamage = info.GetDamage();
-			bool bBlast = ( info.GetDamageType() & DMG_BLAST ) != 0;
-			bool bBuckshot = ( info.GetDamageType() & DMG_BUCKSHOT ) != 0;
-			float flMinForce = RandomFloat( 1024, 2048 );
-			float flForce = ( bBlast ? 32.0f : 128.0f ) * flDamage;
-			float flMultiplier = bBuckshot ? RandomFloat( 2, 4 ) : 1.0f;
-			flForce = fpmax( flMultiplier * flForce, flMinForce );
-
-			VectorNormalize( vecForce );
-			vecForce *= flForce;
-			ClampGibForce( vecForce );
-			pPhys->ApplyForceOffset( vecForce, vecPos );
+			ApplyRagdollGibForce( pPhys, info );
 		}
 	}
 
@@ -352,6 +343,30 @@ void CPropBreakableRagdoll::RagdollBreakNormal( const CTakeDamageInfo &info, con
 	{
 		EmitSound( "Flesh.Break" );
 	}
+}
+
+static inline void ApplyRagdollGibForce( IPhysicsObject *pPhys, const CTakeDamageInfo &info )
+{
+	Vector vecDamagePos = ClampRagdollCoord( info.GetDamagePosition() );
+
+	Vector vecPos;
+	pPhys->GetPosition( &vecPos, NULL );
+	vecPos = ClampRagdollCoord( vecPos );
+
+	Vector vecForce = vecPos - vecDamagePos;
+
+	bool bBlast = ( info.GetDamageType() & DMG_BLAST ) != 0;
+	float flDamage = info.GetDamage();
+	bool bBuckshot = ( info.GetDamageType() & DMG_BUCKSHOT ) != 0;
+	float flMinForce = RandomFloat( 1024, 2048 );
+	float flForce = ( bBlast ? 32.0f : 128.0f ) * flDamage;
+	float flMultiplier = bBuckshot ? RandomFloat( 2, 4 ) : 1.0f;
+	flForce = fpmax( flMultiplier * flForce, flMinForce );
+
+	VectorNormalize( vecForce );
+	vecForce *= flForce;
+	vecForce = ClampGibForce( vecForce );
+	pPhys->ApplyForceOffset( vecForce, vecPos );
 }
 
 //-----------------------------------------------------------------------------

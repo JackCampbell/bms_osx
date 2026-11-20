@@ -199,6 +199,7 @@ public:
 	virtual Disposition_t IRelationType( CBaseEntity *pTarget );
 	virtual Vector	GetAttackSpread( CBaseCombatWeapon *pWeapon, CBaseEntity *pTarget );
 	virtual void	NPCThink( void );
+	inline void	ApplyDodgeImpulse( const Vector &vecImpulse );
 	virtual void	GatherConditions( void );
 	virtual void	PrescheduleThink( void );
 	virtual void	OnScheduleChange( void );
@@ -1539,12 +1540,20 @@ void CNPC_XortEB::NPCThink( void )
 
 			Vector vecOrigin = GetAbsOrigin();
 			float flSpeed = sk_xorteb_dodge_move_speed.GetFloat();
-			Vector vecImpulse = vecRight * ( nDirection * sk_xorteb_dodge_move_speed.GetFloat() );
-			vecImpulse += GetAbsVelocity();
-			SetAbsVelocity( vecImpulse );
+			ApplyDodgeImpulse( vecRight * ( nDirection * sk_xorteb_dodge_move_speed.GetFloat() ) );
 			m_DodgeGes_TimeMovement = -1.0f;
 		}
 	}
+}
+
+inline void CNPC_XortEB::ApplyDodgeImpulse( const Vector &vecImpulse )
+{
+	const Vector &vel = GetAbsVelocity();
+	Vector out;
+	out.y = vel.y + vecImpulse.y;
+	out.x = vel.x + vecImpulse.x;
+	out.z = vel.z + vecImpulse.z;
+	SetAbsVelocity( out );
 }
 
 int CNPC_XortEB::SelectCombatScheduleEvil( void )
@@ -1800,7 +1809,17 @@ int CNPC_XortEB::SelectCombatSchedule( void )
 
 CAI_Hint *CNPC_XortEB::FindFearNode( float flRadius )
 {
-	return FindFearNodeInline( flRadius );
+	CHintCriteria hintCriteria;
+	hintCriteria.SetHintType( HINT_XORT_FEAR_NODE );
+	hintCriteria.SetFlag( 0 );
+	hintCriteria.AddIncludePosition( GetAbsOrigin(), flRadius );
+
+	if ( m_szFearNodeGrpName != NULL_STRING && strlen( STRING( m_szFearNodeGrpName ) ) > 1 )
+	{
+		hintCriteria.SetGroup( m_szFearNodeGrpName );
+	}
+
+	return CAI_HintManager::FindHintRandom( this, GetAbsOrigin(), hintCriteria );
 }
 
 FORCEINLINE CAI_Hint *CNPC_XortEB::FindFearNodeInline( float flRadius )
