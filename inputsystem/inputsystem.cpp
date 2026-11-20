@@ -26,9 +26,11 @@ static void initKeymap(void);
 //-----------------------------------------------------------------------------
 // Singleton instance
 //-----------------------------------------------------------------------------
-static CInputSystemLinux32 g_InputSystem;
+#if !defined( LINUX )
+static CInputSystem g_InputSystem;
 EXPOSE_SINGLE_INTERFACE_GLOBALVAR( CInputSystem, IInputSystem, 
 						INPUTSYSTEM_INTERFACE_VERSION, g_InputSystem );
+#endif
 
 
 //-----------------------------------------------------------------------------
@@ -370,7 +372,7 @@ void CInputSystem::ClearInputState()
 //-----------------------------------------------------------------------------
 void CInputSystem::AttachToWindow( void* hWnd )
 {
-	if ( m_hAttachedHWnd != hWnd )
+	if ( m_hAttachedHWnd != (AttachedHWnd_t)hWnd )
 	{
 		if ( m_hAttachedHWnd )
 		{
@@ -378,7 +380,7 @@ void CInputSystem::AttachToWindow( void* hWnd )
 			return;
 		}
 
-		m_hAttachedHWnd = (HWND)hWnd;
+		m_hAttachedHWnd = (AttachedHWnd_t)hWnd;
 
 		// New window, clear input state
 		ClearInputState();
