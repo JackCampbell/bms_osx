@@ -464,11 +464,8 @@ void CInputSystem::ActivateSteamControllerActionSetForSlot( int nSlot, GameActio
 
 		m_pSteamInput->ActivateActionSet( STEAM_INPUT_HANDLE_ALL_CONTROLLERS, g_GameActionSets[eActionSet].handle );
 	}
-	else
+	else if ( nSlot < m_nNumControllers )
 	{
-		if ( nSlot >= m_nNumControllers )
-			return;
-
 		if ( m_CurrentActionSet[nSlot] != eActionSet )
 		{
 			bChangedActionSet = true;
