@@ -699,7 +699,7 @@ int CNPC_AlienSlave::MeleeAttack2Conditions( float flDot, float flDist )
 
 float CNPC_AlienSlave::InnateRange1MaxRange()
 {
-	return BaseClass::InnateRange1MaxRange();
+	return 262144.0f;
 }
 
 bool CNPC_AlienSlave::InnateWeaponLOSCondition( const Vector &ownerPos, const Vector &targetPos, bool bSetConditions )

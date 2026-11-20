@@ -31,9 +31,9 @@ void PropBoneMergeRemoveAll( CBaseAnimating *pParent );
 class CAI_CharacterSystem : public CAutoGameSystem, public IEntityListener
 {
 public:
-	CAI_CharacterSystem() : CAutoGameSystem( "CAI_CharacterSystem" )
+	CAI_CharacterSystem() : CAutoGameSystem( "CAI_CharacterSystem" ), m_pCharacterManifest( NULL )
 	{
-		m_pCharacterManifest = NULL;
+		// keep line numbers aligned with retail DevMsg __LINE__s
 		SetDefLessFunc( m_TemplateCharacters );
 		m_bHasWorkshopAddons = false;
 	}

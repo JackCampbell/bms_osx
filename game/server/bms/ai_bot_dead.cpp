@@ -17,7 +17,7 @@ ActionResult< CBotAI > CBotDead::OnStart( CBotAI *me, Action< CBotAI > *priorAct
 	if ( me->IsDebugging( NEXTBOT_DEBUG_ALL ) )
 	{
 		NDebugOverlay::Cross3D( m_damageInfo.GetDamagePosition(), 2.0f, 255, 0, 0, true, 10.0f );
-		NDebugOverlay::HorzArrow( m_damageInfo.GetDamagePosition(), m_damageInfo.GetDamagePosition() + 211109360.0f * m_damageInfo.GetDamageForce(), 2.0f, 255, 255, 0, 255, true, 10.0f );
+		NDebugOverlay::HorzArrow( m_damageInfo.GetDamagePosition(), m_damageInfo.GetDamagePosition() + 0.002f * m_damageInfo.GetDamageForce(), 2.0f, 255, 255, 0, 255, true, 10.0f );
 	}
 
 	if ( me->m_lifeState == LIFE_ALIVE )

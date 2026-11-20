@@ -250,6 +250,7 @@ public:
 	bool HasMultipleTrains( void ){ return m_bMultipleTrains; }
 
 	virtual int		GetBonusRoundTime( bool bFinal = false );
+	virtual int		GetPostMatchPeriod();
 
 #if defined(TF_CLIENT_DLL) || defined(TF_DLL)
 
@@ -547,6 +548,7 @@ private:
 public:
 	virtual void	OnPreDataChanged( DataUpdateType_t updateType );
 	virtual void	OnDataChanged( DataUpdateType_t updateType );
+	virtual void	Update( float frametime );
 	virtual void	HandleOvertimeBegin(){}
 	virtual void	GetTeamGlowColor( int nTeam, float &r, float &g, float &b ){ r = 0.76f; g = 0.76f; b = 0.76f; }
 

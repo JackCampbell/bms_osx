@@ -136,7 +136,7 @@ envelopePoint_t envZombieMoanIgnited[] =
 // After taking damage, ignore further damage for n seconds. This keeps the zombie
 // from being interrupted while.
 //
-#define ZOMBIE_FLINCH_DELAY			3
+#define ZOMBIE_FLINCH_DELAY			1
 
 
 #define ZOMBIE_BURN_TIME		10 // If ignited, burn for this many seconds
@@ -1437,8 +1437,8 @@ void CAI_BaseZombie::PoundSound()
 	}
 
 	// Otherwise fall through to the default sound.
-	CPASAttenuationFilter filter( this,"NPC_BaseZombie.PoundDoor" );
-	EmitSound( filter, entindex(),"NPC_BaseZombie.PoundDoor" );
+	CPASAttenuationFilter filter( this,"npc_zombie.PoundDoor" );
+	EmitSound( filter, entindex(),"npc_zombie.PoundDoor" );
 }
 
 //-----------------------------------------------------------------------------
@@ -2821,7 +2821,7 @@ AI_BEGIN_CUSTOM_NPC( base_zombie, CAI_BaseZombie )
 	//=========================================================
 	// ChaseEnemy
 	//=========================================================
-#ifdef HL2_EPISODIC
+#if 1 // BMS: uses episodic chase schedule (COND_HEAVY_DAMAGE)
 	DEFINE_SCHEDULE
 	(
 		SCHED_ZOMBIE_CHASE_ENEMY,

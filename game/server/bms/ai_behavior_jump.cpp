@@ -59,7 +59,8 @@ bool CAI_JumpBehavior::CanSelectSchedule( void )
 //-----------------------------------------------------------------------------
 void CAI_JumpBehavior::GatherConditionsNotActive( void )
 {
-	if ( m_flJumpRange > 0.0f && GetEnemy() && ( GetOuter()->GetFlags() & FL_ONGROUND ) && GetOuter()->FVisible( GetEnemy(), MASK_BLOCKLOS, NULL ) && ( GetEnemy()->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr() <= m_flJumpRange * m_flJumpRange )
+	if ( m_flJumpRange > 0.0f )
+	if ( GetEnemy() && ( GetOuter()->GetFlags() & FL_ONGROUND ) && GetOuter()->FVisible( GetEnemy(), MASK_BLOCKLOS, NULL ) && ( GetEnemy()->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr() <= m_flJumpRange * m_flJumpRange )
 	{
 		trace_t tr;
 		UTIL_TraceEntity( GetOuter(), GetAbsOrigin(), GetAbsOrigin() + Vector( 0, 0, 1 ), GetOuter()->PhysicsSolidMaskForEntity(), &tr );
