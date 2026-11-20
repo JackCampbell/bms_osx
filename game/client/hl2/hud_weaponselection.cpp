@@ -205,7 +205,7 @@ public:
 			return;
 
 		// Don't try and read past our possible number of slots
-		if ( iSlot >= MAX_WEAPON_SLOTS )
+		if ( iSlot > MAX_WEAPON_SLOTS )
 			return;
 
 		// Make sure the player's allowed to switch weapons

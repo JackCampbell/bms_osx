@@ -290,51 +290,52 @@ void ClientModeBlackMesaNormal::UpdateGeiger( float flFrameTime )
 
 void ClientModeBlackMesaNormal::UpdatePostProcess( void )
 {
-	if ( g_pMaterialSystemHardwareConfig->GetDXSupportLevel() >= 90 && GetLocalOrObservedPlayer() )
+	if ( g_pMaterialSystemHardwareConfig->GetDXSupportLevel() < 90 )
 	{
-		float flFrameTime = MAX( gpGlobals->frametime, 1e-6f );
-		UpdateGeiger( flFrameTime );
-
 		for ( int i = BMS_POSTPROCESS_COUNT - 1; i >= 0; i-- )
 		{
-			PostProcessChannel_t &channel = m_PostProcess[i];
-
-			channel.m_flValue = 0.0f;
-			for ( int j = 0; j < channel.m_Values.Count(); j++ )
-			{
-				channel.m_flValue += channel.m_Values[j];
-			}
-
-			for ( int j = channel.m_Fades.Count() - 1; j >= 0; j-- )
-			{
-				PostProcessFade_t &fade = channel.m_Fades[j];
-				fade.m_flTimeLeft -= flFrameTime;
-
-				float flValue;
-				if ( fade.m_flDuration == 0.0f )
-				{
-					flValue = fade.m_flTimeLeft < 0.0f ? fade.m_flEnd : fade.m_flStart;
-				}
-				else
-				{
-					flValue = Lerp( clamp( fade.m_flTimeLeft / fade.m_flDuration, 0.0f, 1.0f ), fade.m_flEnd, fade.m_flStart );
-				}
-
-				channel.m_flValue = MAX( flValue, channel.m_flValue );
-
-				if ( fade.m_flTimeLeft <= 0.0f )
-				{
-					channel.m_Fades.FastRemove( j );
-				}
-			}
+			m_PostProcess[i].m_Fades.RemoveAll();
+			m_PostProcess[i].m_Values.RemoveAll();
 		}
 		return;
 	}
 
+	if ( !GetLocalOrObservedPlayer() )
+	{
+		for ( int i = BMS_POSTPROCESS_COUNT - 1; i >= 0; i-- )
+		{
+			m_PostProcess[i].m_Fades.RemoveAll();
+			m_PostProcess[i].m_Values.RemoveAll();
+		}
+		return;
+	}
+
+	float flFrameTime = MAX( gpGlobals->frametime, 1e-6f );
+	UpdateGeiger( flFrameTime );
+
 	for ( int i = BMS_POSTPROCESS_COUNT - 1; i >= 0; i-- )
 	{
-		m_PostProcess[i].m_Fades.RemoveAll();
-		m_PostProcess[i].m_Values.RemoveAll();
+		PostProcessChannel_t &channel = m_PostProcess[i];
+
+		channel.m_flValue = 0.0f;
+		for ( int j = channel.m_Values.Count() - 1; j >= 0; j-- )
+		{
+			channel.m_flValue += channel.m_Values[j];
+		}
+
+		for ( int j = channel.m_Fades.Count() - 1; j >= 0; j-- )
+		{
+			channel.m_Fades[j].m_flTimeLeft -= flFrameTime;
+
+			float flCur = channel.m_flValue;
+			float flFade = RemapValClamped( channel.m_Fades[j].m_flTimeLeft, 0.0f, channel.m_Fades[j].m_flDuration, channel.m_Fades[j].m_flEnd, channel.m_Fades[j].m_flStart );
+			channel.m_flValue = MAX( flFade, flCur );
+
+			if ( channel.m_Fades[j].m_flTimeLeft <= 0.0f )
+			{
+				channel.m_Fades.FastRemove( j );
+			}
+		}
 	}
 }
 
@@ -404,6 +405,15 @@ void ClientModeBlackMesaNormal::LevelShutdown( void )
 	m_MedkitCCInterp.Init( 0.0f, 0.0f, 0.0f );
 }
 
+template< typename T, typename THandler >
+static inline void ForEachVec( const CUtlVector< T > &vec, THandler handler )
+{
+	FOR_EACH_VEC( vec, i )
+	{
+		handler( vec[i] );
+	}
+}
+
 void ClientModeBlackMesaNormal::Update()
 {
 	UpdatePickupFades();
@@ -416,49 +426,57 @@ void ClientModeBlackMesaNormal::Update()
 	// Pick the Steam Controller action set from the visible UI
 	if ( ::input->IsSteamControllerActive() )
 	{
-		bool bSpectatorActive = false;
-		bool bMenuActive = false;
-		bool bHudActive = false;
+		bool bNeedMenu = false;
+		bool bNeedHUD = false;
+		bool bNeedSpectator = false;
 
-		for ( int i = 0; i < m_pViewport->GetPanels().Count(); ++i )
-		{
-			IViewPortPanel *pPanel = m_pViewport->GetPanels()[i];
+		ForEachVec( m_pViewport->GetPanels(), [&]( IViewPortPanel *pPanel ) {
 			if ( pPanel && pPanel->IsVisible() )
 			{
-				GameActionSet_t actionSet = pPanel->GetPreferredActionSet();
-				if ( actionSet == GAME_ACTION_SET_MENUCONTROLS )
-					bMenuActive = true;
-				else if ( actionSet == GAME_ACTION_SET_IN_GAME_HUD )
-					bHudActive = true;
-				else if ( actionSet == GAME_ACTION_SET_SPECTATOR )
-					bSpectatorActive = true;
+				auto actionset = pPanel->GetPreferredActionSet();
+				if ( actionset == GAME_ACTION_SET_MENUCONTROLS )
+				{
+					bNeedMenu = true;
+				}
+				else if ( actionset == GAME_ACTION_SET_IN_GAME_HUD )
+				{
+					bNeedHUD = true;
+				}
+				else if ( actionset == GAME_ACTION_SET_SPECTATOR )
+				{
+					bNeedSpectator = true;
+				}
 			}
-		}
+		} );
 
-		for ( int i = 0; i < gHUD.m_HudList.Count(); ++i )
-		{
-			CHudElement *pElement = gHUD.m_HudList[i];
+		ForEachVec( gHUD.m_HudList, [&]( CHudElement *pElement ) {
 			if ( pElement && pElement->IsActive() )
 			{
-				GameActionSet_t actionSet = pElement->GetPreferredActionSet();
-				if ( actionSet == GAME_ACTION_SET_MENUCONTROLS )
-					bMenuActive = true;
-				else if ( actionSet == GAME_ACTION_SET_IN_GAME_HUD )
-					bHudActive = true;
-				else if ( actionSet == GAME_ACTION_SET_SPECTATOR )
-					bSpectatorActive = true;
+				auto actionset = pElement->GetPreferredActionSet();
+				if ( actionset == GAME_ACTION_SET_MENUCONTROLS )
+				{
+					bNeedMenu = true;
+				}
+				else if ( actionset == GAME_ACTION_SET_IN_GAME_HUD )
+				{
+					bNeedHUD = true;
+				}
+				else if ( actionset == GAME_ACTION_SET_SPECTATOR )
+				{
+					bNeedSpectator = true;
+				}
 			}
-		}
+		} );
 
-		if ( !engine->IsInGame() || !engine->IsConnected() || enginevgui->IsGameUIVisible() || bMenuActive )
+		if ( !engine->IsInGame() || !engine->IsConnected() || enginevgui->IsGameUIVisible() || bNeedMenu )
 		{
 			::input->SetPreferredGameActionSet( GAME_ACTION_SET_MENUCONTROLS );
 		}
-		else if ( bHudActive )
+		else if ( bNeedHUD )
 		{
 			::input->SetPreferredGameActionSet( GAME_ACTION_SET_IN_GAME_HUD );
 		}
-		else if ( bSpectatorActive || ( pLocalPlayer && pLocalPlayer->GetTeamNumber() == TEAM_SPECTATOR ) )
+		else if ( bNeedSpectator || ( pLocalPlayer && pLocalPlayer->GetTeamNumber() == TEAM_SPECTATOR ) )
 		{
 			::input->SetPreferredGameActionSet( GAME_ACTION_SET_SPECTATOR );
 		}
