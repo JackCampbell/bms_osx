@@ -618,8 +618,6 @@ void CNPC_Houndeye::Knockback()
 					pPlayer->OnDamagedByExplosion( info );
 			}
 		}
-
-		pEntity->TakeDamage( info );
 	}
 
 	EmitSound( "npc_houndeye.Blast" );

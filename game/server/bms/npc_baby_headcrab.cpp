@@ -796,7 +796,18 @@ void CBaseHeadcrab::RunTask( const Task_t *pTask )
 					// delay attacking for a while so we don't just repeatedly leap
 					// at the enemy from a bad location.
 					m_bAttackFailed = false;
-					m_flNextAttack = gpGlobals->curtime + 1.2f;
+					if ( Classify() == CLASS_BABYCRAB )
+					{
+						m_flNextAttack = gpGlobals->curtime + 1.0f;
+					}
+					else
+					{
+						m_flNextAttack = gpGlobals->curtime + 1.2f;
+					}
+				}
+				else if ( Classify() == CLASS_BABYCRAB )
+				{
+					m_flNextAttack = gpGlobals->curtime + 2.5f;
 				}
 			}
 			break;
@@ -1912,7 +1923,7 @@ int CBaseHeadcrab::SelectSchedule( void )
 		return SCHED_HEADCRAB_BURROW_WAIT;
 	}
 
-	if( HasCondition( COND_HEADCRAB_IN_WATER ) )
+	if( HasCondition( COND_HEADCRAB_IN_WATER ) && Classify() != CLASS_BABYCRAB )
 	{
 		// No matter what, drown in water
 		return SCHED_HEADCRAB_DROWN;
@@ -2109,7 +2120,7 @@ void CBaseHeadcrab::ClearBurrowPoint( const Vector &origin )
 	UTIL_ScreenShake( origin, 1.0f, 80.0f, 1.0f, 256.0f, SHAKE_START );
 
 	//Iterate on all entities in the vicinity.
-	for ( CEntitySphereQuery sphere( origin, 128 ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+	for ( CEntitySphereQuery sphere( origin, 128, 0, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 	{
 		if ( pEntity->m_takedamage != DAMAGE_NO && pEntity->Classify() != CLASS_PLAYER && pEntity->VPhysicsGetObject() )
 		{
@@ -3010,7 +3021,7 @@ int CBabyCrab::SelectSchedule( void )
 		return SCHED_HEADCRAB_BURROW_WAIT;
 	}
 
-	if( HasCondition( COND_HEADCRAB_IN_WATER ) )
+	if( HasCondition( COND_HEADCRAB_IN_WATER ) && Classify() != CLASS_BABYCRAB )
 	{
 		// No matter what, drown in water
 		return SCHED_HEADCRAB_DROWN;
@@ -3080,7 +3091,7 @@ int CBabyCrab::SelectSchedule( void )
 		}
 	}
 
-	int nSchedule = BaseClass::SelectSchedule();
+	int nSchedule = CAI_BaseNPC::SelectSchedule();
 	if ( nSchedule == SCHED_SMALL_FLINCH )
 	{
 		 m_flNextFlinchTime = gpGlobals->curtime + random->RandomFloat( 1, 3 );

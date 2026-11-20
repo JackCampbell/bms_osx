@@ -533,7 +533,7 @@ void CNPC_HazardousEnvironmentCombatUnit::LocalNavigatorCheckForObstacles( float
 
 		float flRadius = pBCC->CollisionProp()->BoundingRadius() * 1.125f;
 		Vector vecPos = pBCC->GetAbsOrigin() + pBCC->GetAbsVelocity() * flInterval;
-		GetLocalNavigator()->AddObstacle( vecPos, flRadius, AIMST_AVOID_DANGER );
+		GetLocalNavigator()->AddObstacle( vecPos, flRadius, AIMST_AVOID_NPC );
 	}
 }
 
