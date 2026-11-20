@@ -95,11 +95,11 @@ void CGrenade_ApacheRPG::Init( const Vector &vecVelocity, const Vector &vecAngVe
 	SetThink( &CBlackMesaBaseDetonator::DetonateTrackThink );
 	SetTouch( &CBlackMesaBaseDetonator::ExplodeTouch );
 
-	int iHealth = sk_detenator_apache_rpg_health.GetInt();
-	if ( iHealth >= 0 )
+	int iHealth = clamp( sk_detenator_apache_rpg_health.GetInt(), 0, 100 );
+	if ( iHealth > 0 )
 	{
 		m_takedamage = DAMAGE_YES;
-		m_iHealth = MAX( iHealth, 100 );
+		m_iHealth = iHealth;
 	}
 
 	DispatchParticleEffect( "grenade_apache_rpg_trail", PATTACH_ABSORIGIN_FOLLOW, this );
@@ -113,6 +113,7 @@ void CGrenade_ApacheRPG::Init( const Vector &vecVelocity, const Vector &vecAngVe
 	}
 	else
 	{
+		Vector vecDir;
 		CBaseEntity *pAimer = pThrower ? static_cast< CBaseEntity * >( pThrower ) : this;
 		AngleVectors( pAimer->GetAbsAngles(), &vecDir );
 	}
@@ -127,8 +128,7 @@ void CGrenade_ApacheRPG::OnRestore( void )
 	if ( m_pfnThink != static_cast< BASEPTR >( &CBlackMesaBaseDetonator::DetonateTrackThink ) )
 		return;
 
-	bool bValid = m_vecLastKnownTargetPosition.IsValid();
-	if ( m_vecLastKnownTargetPosition == Vector( FLT_MAX, FLT_MAX, FLT_MAX ) || !bValid || m_vecLastKnownTargetPosition.IsZero() )
+	if ( !m_vecLastKnownTargetPosition.IsValid() || m_vecLastKnownTargetPosition.IsZero() )
 	{
 		Vector vecForward;
 		AngleVectors( GetAbsAngles(), &vecForward );
