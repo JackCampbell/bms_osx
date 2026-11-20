@@ -189,7 +189,7 @@ void CEnvBeam::Spawn( void )
 		if ( !GetEntityName() || FBitSet(m_spawnflags, SF_BEAM_STARTON) )
 		{
 			SetThink( &CEnvBeam::StrikeThink );
-			SetNextThink( gpGlobals->curtime + 1.0f );
+			SetNextThink( gpGlobals->curtime + RandomFloat( 0.0f, 1.0f ) );
 		}
 	}
 

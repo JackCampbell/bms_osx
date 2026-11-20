@@ -30,39 +30,16 @@ Defines the engine's interface to the voice code.
 
 
 //! Initialize the voice code.
-bool Voice_Init( const char *pCodec, int nSampleRate );
+bool Voice_Init( const char *pCodec );
 
 //! Inits voice with defaults if it is not initialized normally, e.g. for local mixer use.
 void Voice_ForceInit();
-
-//! Get the default sample rate to use for this codec
-inline int Voice_GetDefaultSampleRate( const char *pCodec ) // Inline for DEDICATED builds
-{
-	// Use legacy lower rate for speex
-	if ( Q_stricmp( pCodec, "vaudio_speex" ) == 0 )
-	{
-		return VOICE_OUTPUT_SAMPLE_RATE_LOW;
-	}
-	else if ( Q_stricmp( pCodec, "steam" ) == 0 )
-	{
-		return 0; // For the steam codec, 0 passed to voice_init means "use optimal steam voice rate"
-	}
-
-	// Use high sample rate by default for other codecs.
-	return VOICE_OUTPUT_SAMPLE_RATE_HIGH;
-}
 
 //! Shutdown the voice code.
 void Voice_Deinit();
 
 //! Returns true if the client has voice enabled
 bool Voice_Enabled( void );
-
-//! The codec voice was initialized with. Empty string if voice is not initialized.
-const char *Voice_ConfiguredCodec();
-
-//! The sample rate voice was initialized with. -1 if voice is not initialized.
-int Voice_ConfiguredSampleRate();
 
 //! Returns true if the user can hear themself speak.
 bool Voice_GetLoopback();

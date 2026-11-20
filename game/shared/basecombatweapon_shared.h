@@ -336,7 +336,7 @@ public:
 	virtual const WeaponProficiencyInfo_t *GetProficiencyValues();
 
 	// Autoaim
-	virtual float			GetMaxAutoAimDeflection() { return 0.99f; }
+	virtual float			GetMaxAutoAimDeflection() { return 0.9921875f; }
 	virtual float			WeaponAutoAimScale() { return 1.0f; } // allows a weapon to influence the perceived size of the target's autoaim radius.
 
 	// TF Sprinting functions

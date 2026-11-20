@@ -643,16 +643,16 @@ bool UTIL_ToggleSendProp( SendTable *pTable, const char *pszExcludeDTName, const
 // Classnames the map compiler or engine consume, so they have no entity factory
 inline bool UTIL_IsEngineOnlyEntity( const char *pClassName )
 {
-	bool bEngineOnly = false;
+	bool bWarn = true;
 	if ( !V_stricmp( pClassName, "env_cubemap" ) )
-		bEngineOnly = true;
+		bWarn = false;
 	if ( !V_stricmp( pClassName, "func_detail" ) )
-		bEngineOnly = true;
+		bWarn = false;
 	if ( !V_stricmp( pClassName, "func_remove" ) )
-		bEngineOnly = true;
+		bWarn = false;
 	if ( !V_stricmp( pClassName, "info_overlay" ) )
-		bEngineOnly = true;
-	return bEngineOnly;
+		bWarn = false;
+	return !bWarn;
 }
 
 #endif // UTIL_H

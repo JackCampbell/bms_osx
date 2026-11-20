@@ -1,5 +1,19 @@
 # Note for bms-ccl-hud: retail 0x4558d0 is TU 308's ammo HUD boot-up (not TU 307's)
 
+**WITHDRAWN (session 17): don't apply `ccl-npc-weapons-tu308-hudweaponselectionbootup.patch`.** My session 16
+reading of TU 291's boot table was one phase off. The table at 0x98e158 (indexed by the phase at +0x230, read at
+0x42a226) sends phase 3 to 0x450cb0 and phase 4 to 0x4558d0. 0x450cb0 (214 B) looks up "CHudWeaponSelection" and
+runs its "BootingUp"/"BootUpSlot" animations, so it is the real `HudWeaponSelectionBootUp`, now written in
+`hl2/hud_weaponselection.cpp` (TU 307, exact). 0x4558d0 is bms-ccl-hud's `HudAmmoBootUp` (f2817244, exact), which
+supersedes the patch below.
+
+Session 16: written as `ccl-npc-weapons-tu308-hudweaponselectionbootup.patch` (against bms-ccl-hud
+bfa2172f's `init_0308.cpp`, which bms-int-4 also has). It keeps the caller's name
+`HudWeaponSelectionBootUp`, calls `QueueAnimationCommand` (retail 0x835b20/0x835cc0, not
+`RunAnimationCommand` as sketched below) and stores the 99s one per statement in retail's order. Strict:
+byte-exact (1,945 B); the rest of TU 308 unchanged (67/83, 16,639 B). Retail's factories register
+both reserve vars as `"reserveammo"` too, so the duplicate name below is retail's and stays.
+
 The client manifest puts 0x4558d0 (1,945 B) at the end of TU 307 (`hl2/hud_weaponselection.cpp`),
 but it belongs to TU 308 (`init_0308.cpp`, ammo HUD):
 

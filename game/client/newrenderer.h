@@ -370,10 +370,10 @@ inline void newLightSpot_t::ComputeBounds()
 	if ( !nr_debug_light_mesh_volumesize_large.GetBool() )
 	{
 		float flHalfAngle = m_flOuterAngle * 0.5f;
-		if ( flHalfAngle >= DEG2RAD( 92.0f ) || flHalfAngle <= DEG2RAD( 88.0f ) )
+		if ( flHalfAngle <= DEG2RAD( 88.0f ) || flHalfAngle >= DEG2RAD( 92.0f ) )
 		{
 			float flAngle = flHalfAngle + DEG2RAD( 1.0f );
-			flRadius = ( m_flRange / ( fabs( cosf( flAngle ) ) + FLT_MIN ) ) * fabs( sinf( flAngle ) ) + 1.0f;
+			flRadius = ( flRadius / ( fabsf( cosf( flAngle ) ) + FLT_MIN ) ) * fabsf( sinf( flAngle ) ) + 1.0f;
 		}
 	}
 
@@ -386,11 +386,11 @@ inline void newLightSpot_t::ComputeBounds()
 	VectorNormalize( vecRight );
 	VectorNormalize( vecRight );
 	Vector vecUp = CrossProduct( vecDir, vecRight );
-	vecRight *= flRadius;
-	vecUp *= flRadius;
 	Vector vecEnd = m_vecOrigin + vecDir * m_flRange;
 
 	AddPointToBounds( vecEnd + m_vecOrigin, m_vecUnknown188, m_vecUnknown194 );
+	vecRight *= flRadius;
+	vecUp *= flRadius;
 	AddPointToBounds( m_vecOrigin + vecRight + vecUp, m_vecUnknown188, m_vecUnknown194 );
 	AddPointToBounds( m_vecOrigin + vecRight - vecUp, m_vecUnknown188, m_vecUnknown194 );
 	AddPointToBounds( m_vecOrigin - vecRight + vecUp, m_vecUnknown188, m_vecUnknown194 );
@@ -553,7 +553,7 @@ public:	friend class CBaseWorldView;
 	void	UpdateFlashlight( const Vector &vecPos, C_BasePlayer *pPlayer, const Vector &vecForward, const Vector &vecRight, const Vector &vecUp );
 
 private:
-	friend class CNewPostProcess;
+	friend class CNewPostProcess; friend class CBlackMesaViewRender;
 
 	void	SetupRendererCaps();
 	void	UpdateDebugLights();

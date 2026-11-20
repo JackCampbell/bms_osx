@@ -289,6 +289,8 @@ BEGIN_DATADESC( CBasePlayer )
 	DEFINE_FIELD( m_vecCameraPVSOrigin, FIELD_POSITION_VECTOR ),
 
 	DEFINE_FIELD( m_hUseEntity, FIELD_EHANDLE ),
+	DEFINE_FIELD( m_bDuckEnabled, FIELD_BOOLEAN ),
+#line 292
 	DEFINE_FIELD( m_iTrain, FIELD_INTEGER ),
 	DEFINE_FIELD( m_iRespawnFrames, FIELD_FLOAT ),
 	DEFINE_FIELD( m_afPhysicsFlags, FIELD_INTEGER ),
@@ -382,8 +384,10 @@ BEGIN_DATADESC( CBasePlayer )
 	DEFINE_FIELD( m_vecWaterJumpVel, FIELD_VECTOR ),
 	DEFINE_FIELD( m_nImpulse, FIELD_INTEGER ),
 	DEFINE_FIELD( m_flSwimSoundTime, FIELD_TIME ),
+	DEFINE_FIELD( m_bHasWalkMovedSinceLastJump, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_vecLadderNormal, FIELD_VECTOR ),
-
+	DEFINE_FIELD( m_ladderSurfaceProps, FIELD_INTEGER ),
+#line 387
 	DEFINE_FIELD( m_flFlashTime, FIELD_TIME ),
 	DEFINE_FIELD( m_nDrownDmgRate, FIELD_INTEGER ),
 	DEFINE_FIELD( m_iSuicideCustomKillFlags, FIELD_INTEGER ),
@@ -415,7 +419,9 @@ BEGIN_DATADESC( CBasePlayer )
 	DEFINE_FIELD( m_flOldPlayerViewOffsetZ, FIELD_FLOAT ),
 	DEFINE_FIELD( m_bPlayerUnderwater, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_hViewEntity, FIELD_EHANDLE ),
-
+	DEFINE_FIELD( m_bShouldDrawPlayerWhileUsingViewEntity, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_quickSwitchFire_originalWeapon, FIELD_INTEGER ),
+#line 419
 	DEFINE_FIELD( m_hConstraintEntity, FIELD_EHANDLE ),
 	DEFINE_FIELD( m_vecConstraintCenter, FIELD_VECTOR ),
 	DEFINE_FIELD( m_flConstraintRadius, FIELD_FLOAT ),
@@ -1188,7 +1194,7 @@ int CBasePlayer::OnTakeDamage( const CTakeDamageInfo &inputInfo )
 	m_lastDamageAmount = info.GetDamage();
 
 	// Armor. 
-	if (m_ArmorValue && !(info.GetDamageType() & (DMG_FALL | DMG_DROWN | DMG_POISON | DMG_RADIATION)) )// armor doesn't protect against fall or drown damage!
+	if (m_ArmorValue && !(info.GetDamageType() & (DMG_FALL | DMG_DROWN | DMG_POISON)) )// armor doesn't protect against fall or drown damage!
 	{
 		float flNew = info.GetDamage() * flRatio;
 
@@ -2638,31 +2644,16 @@ bool CBasePlayer::SetObserverTarget(CBaseEntity *target)
 		return false;
 	
 	// set new target
-	m_hObserverTarget.Set( target ); 
+	m_hObserverTarget = target;
 
 	// reset fov to default
 	SetFOV( this, 0 );	
 	
 	if ( m_iObserverMode == OBS_MODE_ROAMING )
 	{
-		Vector	dir, end;
-		Vector	start = target->EyePosition();
-		
-		QAngle ang = target->EyeAngles();
-		ang.z = 0; // PASSTIME no view roll when spectating ball
-
-		AngleVectors( ang, &dir );
-		VectorNormalize( dir );
-		VectorMA( start, -64.0f, dir, end );
-
-		Ray_t ray;
-		ray.Init( start, end, VEC_DUCK_HULL_MIN	, VEC_DUCK_HULL_MAX );
-
-		trace_t	tr;
-		UTIL_TraceRay( ray, MASK_PLAYERSOLID, target, COLLISION_GROUP_PLAYER_MOVEMENT, &tr );
-
-		JumptoPosition( tr.endpos, ang );
+		JumptoPosition( target->GetAbsOrigin(), target->EyeAngles() );
 	}
+#line 2672
 	
 	return true;
 }
@@ -6472,9 +6463,9 @@ bool CBasePlayer::ClientCommand( const CCommand &args )
 			 args.ArgC() == 6 )
 		{
 			Vector origin;
-			origin.x = atof( args[1] );
-			origin.y = atof( args[2] );
-			origin.z = atof( args[3] );
+			origin.x = clamp( (float)atof( args[1] ), MIN_COORD_FLOAT, MAX_COORD_FLOAT );
+			origin.y = clamp( (float)atof( args[2] ), MIN_COORD_FLOAT, MAX_COORD_FLOAT );
+			origin.z = clamp( (float)atof( args[3] ), MIN_COORD_FLOAT, MAX_COORD_FLOAT );
 
 			QAngle angle;
 			angle.x = atof( args[4] );
@@ -6960,7 +6951,7 @@ QAngle CBasePlayer::AutoaimDeflection( Vector &vecSrc, autoaim_params_t &params 
 
 	CBaseEntity *pEntHit = tr.m_pEnt;
 
-	if ( pEntHit && pEntHit->m_takedamage != DAMAGE_NO && pEntHit->GetHealth() > 0 )
+	if ( !IsPlayerHoldingItem( pEntHit ) && pEntHit && pEntHit->m_takedamage != DAMAGE_NO && pEntHit->GetHealth() > 0 )
 	{
 		// don't look through water
 		if (!((GetWaterLevel() != 3 && pEntHit->GetWaterLevel() == 3) || (GetWaterLevel() == 3 && pEntHit->GetWaterLevel() == 0)))
@@ -7002,7 +6993,7 @@ QAngle CBasePlayer::AutoaimDeflection( Vector &vecSrc, autoaim_params_t &params 
 	}
 
 	bestent = AutoAimSystem()->GetBestAutoAimCandidate( this, bestdir, params.m_fMaxDist, params.m_fScale );
-	if ( bestent )
+	if ( bestent && !IsPlayerHoldingItem( bestent ) )
 	{
 		QAngle bestang;
 
@@ -7020,7 +7011,7 @@ QAngle CBasePlayer::AutoaimDeflection( Vector &vecSrc, autoaim_params_t &params 
 		// Autoaim detected a target for us. Aim automatically at its bodytarget.
 		params.m_hAutoAimEntity.Set(bestent);
 		params.m_vecAutoAimDir = bestdir;
-		params.m_vecAutoAimPoint = bestent->BodyTarget( vecSrc, false );
+		params.m_vecAutoAimPoint = bestent->GetAutoAimCenter();
 		params.m_bAutoAimAssisting = true;
 
 		return bestang;

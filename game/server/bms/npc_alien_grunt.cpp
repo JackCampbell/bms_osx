@@ -413,7 +413,7 @@ int CNPC_AlienGrunt::MeleeAttack1Conditions( float flDot, float flDist )
 
 int CNPC_AlienGrunt::MeleeAttack2Conditions( float flDot, float flDist )
 {
-	if ( flDist < sk_alien_grunt_melee_range.GetFloat() || flDist > sk_alien_grunt_melee_jump_range.GetFloat() || flDot < 0.5f || !m_Timer120c.IsElapsed() )
+	if ( flDist < sk_alien_grunt_melee_range.GetFloat() || flDist > sk_alien_grunt_melee_jump_range.GetFloat() || flDot < 0.79335334f || !m_Timer120c.IsElapsed() )
 		return COND_NONE;
 
 	if ( GetSquad() && GetEnemy() )

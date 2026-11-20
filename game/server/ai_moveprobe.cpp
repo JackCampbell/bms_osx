@@ -484,6 +484,11 @@ bool CAI_MoveProbe::TestGroundMove( const Vector &vecActualStart, const Vector &
 	{
 		return true;
 	}
+	if ( !IsFinite( pMoveTrace->flTotalDist ) )
+	{
+		return false;
+	}
+#line 487
 	
 	// If it starts hanging over an edge, tough it out until it's not
 	// This allows us to blow an NPC in an invalid region + allow him to walk out

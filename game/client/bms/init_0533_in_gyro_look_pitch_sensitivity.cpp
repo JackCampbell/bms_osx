@@ -406,7 +406,9 @@ void CInput::SteamControllerMove( float frametime, CUserCmd *cmd )
 	}
 	s_nLastSteamControllerCount = nControllers;
 
-	if ( !inputsystem->IsSteamControllerActive() || !inputsystem->IsSteamControllerConnected() )
+	if ( !inputsystem->IsSteamInputActive() )
+		return;
+	if ( !inputsystem->IsSteamControllerActive() )
 		return;
 
 	// Initialize action handles if we haven't successfully done so already.
@@ -414,12 +416,13 @@ void CInput::SteamControllerMove( float frametime, CUserCmd *cmd )
 	{
 		m_bSteamControllerGameActionsInitialized = InitializeSteamControllerGameActionSets();
 		if ( !m_bSteamControllerGameActionsInitialized )
-		{
 			return;
-		}
+		inputsystem->ActivateSteamControllerActionSet( m_PreferredGameActionSet );
 	}
-
-	inputsystem->ActivateSteamControllerActionSet( m_PreferredGameActionSet );
+	else
+	{
+		inputsystem->ActivateSteamControllerActionSet( m_PreferredGameActionSet );
+	}
 
 	QAngle	viewangles;
 	engine->GetViewAngles( viewangles );
@@ -518,5 +521,5 @@ void CInput::SetGameActionSetFlags( GameActionSetFlags_t action_set_flags )
 
 bool CInput::IsSteamControllerActive()
 {
-	return m_bSteamControllerGameActionsInitialized && inputsystem->IsSteamControllerConnected();
+	return m_bSteamControllerGameActionsInitialized && inputsystem->IsSteamControllerActive();
 }

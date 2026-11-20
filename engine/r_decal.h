@@ -165,6 +165,7 @@ void DrawDecalsOnSingleSurface( IMatRenderContext *pRenderContext, SurfaceHandle
 
 void R_DecalReSortMaterials( void );
 void R_DecalFlushDestroyList( void );
+void R_DecalAddToDestroyList( decal_t *pDecal );
 
 extern VMatrix g_BrushToWorldMatrix;
 #include "tier0/memdbgoff.h"

@@ -897,12 +897,7 @@ bool CBaseFlex::CheckSceneEventCompletion( CSceneEventInfo *info, float currentt
 void CBaseFlex::ProcessSceneEvents( void )
 {
 	VPROF( "CBaseFlex::ProcessSceneEvents" );
-	// slowly decay to netural expression
-	for ( LocalFlexController_t i = LocalFlexController_t(0); i < GetNumFlexControllers(); i++)
-	{
-		SetFlexWeight( i, GetFlexWeight( i ) * 0.95 );
-	}
-
+#line 906
 	bool bHasForegroundEvents = false;
 	// Iterate SceneEvents and look for active slots
 	for ( int i = 0; i < m_SceneEvents.Count(); i++ )
