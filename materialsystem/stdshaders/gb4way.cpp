@@ -505,6 +505,10 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 				DECLARE_STATIC_PIXEL_SHADER( gb4way_ps30_togl );
 #else
 				DECLARE_STATIC_PIXEL_SHADER( gb4way_ps30 );
+				int nMossMode = GetIntParam( info.m_nMossEnable, params );
+				int nSpecMode = GetIntParam( info.m_nSpecmapMode, params );
+				SET_STATIC_PIXEL_SHADER_COMBO( MOSS, bHasMoss ? nMossMode : 0 );
+				SET_STATIC_PIXEL_SHADER_COMBO( NEW_SPECMAP, bHasSpecMap ? nSpecMode : 0 );
 #endif
 				SET_STATIC_PIXEL_SHADER_COMBO( BUMPMAP, bumpmap_variant );
 				SET_STATIC_PIXEL_SHADER_COMBO( BUMPMAP_COUNT, bumpCount );
@@ -521,10 +525,6 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 				int psh_forgot_to_set_static_NEW_SPECMAP = 0;
 				SET_STATIC_PIXEL_SHADER( gb4way_ps30_togl );
 #else
-				int nMossMode = GetIntParam( info.m_nMossEnable, params );
-				int nSpecMode = GetIntParam( info.m_nSpecmapMode, params );
-				SET_STATIC_PIXEL_SHADER_COMBO( MOSS, bHasMoss ? nMossMode : 0 );
-				SET_STATIC_PIXEL_SHADER_COMBO( NEW_SPECMAP, bHasSpecMap ? nSpecMode : 0 );
 				SET_STATIC_PIXEL_SHADER( gb4way_ps30 );
 #endif
 
@@ -825,6 +825,7 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 		}
 
 		static ConVarRef r_nr_deferred_AA_fix_multiplier( "r_nr_deferred_AA_fix_multiplier" );
+#if defined( DX_TO_GL_ABSTRACTION )
 		if ( nGBufferMode == 0 )
 		{
 			ShaderViewport_t viewport;
@@ -853,6 +854,39 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 			DynamicCmdsOut.SetPixelShaderConstant( 6, vScreenParams.Base(), 1 );
 			DynamicCmdsOut.BindStandardTexture( SHADER_SAMPLER10, TEXTURE_BLACK );
 		}
+#else
+		if ( nGBufferMode != 0 )
+		{
+			if ( nGBufferMode != 1 )
+			{
+				ShaderViewport_t viewport;
+				pShaderAPI->GetViewports( &viewport, 1 );
+				Vector4D vScreenParams;
+				vScreenParams.x = 1.0f / viewport.m_nWidth;
+				vScreenParams.y = 1.0f / viewport.m_nHeight;
+				vScreenParams.z = vScreenParams.x * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+				vScreenParams.w = vScreenParams.y * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+				DynamicCmdsOut.SetPixelShaderConstant( 6, vScreenParams.Base(), 1 );
+				DynamicCmdsOut.BindStandardTexture( SHADER_SAMPLER10, TEXTURE_BLACK );
+			}
+		}
+		else
+		{
+			ShaderViewport_t viewport;
+			pShaderAPI->GetViewports( &viewport, 1 );
+			Vector4D vScreenParams;
+			vScreenParams.x = 1.0f / viewport.m_nWidth;
+			vScreenParams.y = 1.0f / viewport.m_nHeight;
+			vScreenParams.z = vScreenParams.x * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams.w = vScreenParams.y * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			DynamicCmdsOut.SetPixelShaderConstant( 18, vScreenParams.Base(), 1 );
+			DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER10, pShaderAPI->GetGBufferTexLightDiff(), 0 );
+			if ( nLightBufferQuality )
+			{
+				DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER11, pShaderAPI->GetGBufferTexLightSpec(), 0 );
+			}
+		}
+#endif
 
 		DynamicCmdsOut.End();
 		pShaderAPI->ExecuteCommandBuffer( DynamicCmdsOut.Base() );

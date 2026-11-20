@@ -324,6 +324,14 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 		}
 
 		{
+#ifdef _MSC_VER
+			int nHalfLambert = pShaderAPI->GetGBufferState().m_bEnabled ? 64 : 0;
+			Vector4D vGBufferParams;
+			vGBufferParams.x = 0.694f;
+			vGBufferParams.y = 0.0f;
+			vGBufferParams.z = 0.0f;
+			vGBufferParams.w = ( float )nHalfLambert;
+#else
 			GPU_GBufferState_t state = pShaderAPI->GetGBufferState();
 			float flHalfLambert = 0.0f;
 			if ( state.m_bEnabled )
@@ -333,6 +341,7 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			vGBufferParams.y = 0.0f;
 			vGBufferParams.z = 0.0f;
 			vGBufferParams.w = flHalfLambert;
+#endif
 			if ( IS_FLAG_SET( MATERIAL_VAR_ALPHATEST ) )
 			{
 				if ( ( info.m_nAlphaTestReference != -1 ) )
@@ -681,6 +690,8 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			DECLARE_STATIC_PIXEL_SHADER( gbskin_debug_ps30_togl );
 #else
 			DECLARE_STATIC_PIXEL_SHADER( gbskin_debug_ps30 );
+			SET_STATIC_PIXEL_SHADER_COMBO( RIMLIGHT, bHasRimLight );
+			SET_STATIC_PIXEL_SHADER_COMBO( MOSS, bHasMoss ? nMossEnable : 0 );
 #endif
 			SET_STATIC_PIXEL_SHADER_COMBO( POM, bPom );
 			SET_STATIC_PIXEL_SHADER_COMBO( SELFILLUM, bHasSelfIllum );
@@ -701,8 +712,6 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			int psh_forgot_to_set_static_MOSS = 0;
 			SET_STATIC_PIXEL_SHADER( gbskin_debug_ps30_togl );
 #else
-			SET_STATIC_PIXEL_SHADER_COMBO( RIMLIGHT, bHasRimLight );
-			SET_STATIC_PIXEL_SHADER_COMBO( MOSS, bHasMoss ? nMossEnable : 0 );
 			SET_STATIC_PIXEL_SHADER( gbskin_debug_ps30 );
 #endif
 
@@ -1102,6 +1111,7 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		DECLARE_DYNAMIC_VERTEX_SHADER( gbskin_debug_vs30_togl );
 #else
 		DECLARE_DYNAMIC_VERTEX_SHADER( gbskin_debug_vs30 );
+		SET_DYNAMIC_VERTEX_SHADER_COMBO( STATIC_LIGHTING, lightState.m_bStaticLightVertex );
 #endif
 		SET_DYNAMIC_VERTEX_SHADER_COMBO( SKINNING, numBones > 0 );
 		SET_DYNAMIC_VERTEX_SHADER_COMBO( MORPHING, pShaderAPI->IsHWMorphingEnabled() );
@@ -1110,7 +1120,6 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		int vsh_forgot_to_set_dynamic_STATIC_LIGHTING = 0;
 		SET_DYNAMIC_VERTEX_SHADER( gbskin_debug_vs30_togl );
 #else
-		SET_DYNAMIC_VERTEX_SHADER_COMBO( STATIC_LIGHTING, lightState.m_bStaticLightVertex );
 		SET_DYNAMIC_VERTEX_SHADER( gbskin_debug_vs30 );
 #endif
 
@@ -1118,6 +1127,8 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		DECLARE_DYNAMIC_PIXEL_SHADER( gbskin_debug_ps30_togl );
 #else
 		DECLARE_DYNAMIC_PIXEL_SHADER( gbskin_debug_ps30 );
+		SET_DYNAMIC_PIXEL_SHADER_COMBO( STATIC_LIGHTING, !pContextData->m_bTexturedPolys && lightState.m_bStaticLightVertex );
+		SET_DYNAMIC_PIXEL_SHADER_COMBO( PHONG_USE_EXPONENT_FACTOR, pContextData->m_bHasPhongExponentFactor );
 #endif
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( LIGHTBUFFER_QUALITY, nLightBufferQuality );
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( WRITEWATERFOGTODESTALPHA, !pContextData->m_bTexturedPolys && bWriteWaterFogToAlpha );
@@ -1129,8 +1140,6 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		int psh_forgot_to_set_dynamic_PHONG_USE_EXPONENT_FACTOR = 0;
 		SET_DYNAMIC_PIXEL_SHADER( gbskin_debug_ps30_togl );
 #else
-		SET_DYNAMIC_PIXEL_SHADER_COMBO( STATIC_LIGHTING, !pContextData->m_bTexturedPolys && lightState.m_bStaticLightVertex );
-		SET_DYNAMIC_PIXEL_SHADER_COMBO( PHONG_USE_EXPONENT_FACTOR, pContextData->m_bHasPhongExponentFactor );
 		SET_DYNAMIC_PIXEL_SHADER( gbskin_debug_ps30 );
 #endif
 
