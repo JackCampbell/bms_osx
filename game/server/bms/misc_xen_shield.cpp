@@ -1436,16 +1436,15 @@ void CXenShieldPanel::HealingContextThink( void )
 {
 	const float flCurTime = gpGlobals->curtime;
 
-	if ( IsAlive() )
-	{
-		SetHealth( Min( GetMaxHealth(), m_iHealingPointsPerTick + m_iHealth ) );
-		m_flLastHealingContextThinkTime = flCurTime;
-		SetContextThink( &CXenShieldPanel::HealingContextThink, flCurTime + m_flHealingTickDelta, "Healing" );
-	}
-	else
+	if ( !IsAlive() )
 	{
 		SetContextThink( NULL, TICK_NEVER_THINK, "Healing" );
+		return;
 	}
+
+	SetHealth( Min( GetMaxHealth(), m_iHealingPointsPerTick + m_iHealth ) );
+	m_flLastHealingContextThinkTime = flCurTime;
+	SetContextThink( &CXenShieldPanel::HealingContextThink, m_flHealingTickDelta + flCurTime, "Healing" );
 }
 
 //-----------------------------------------------------------------------------
