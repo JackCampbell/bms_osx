@@ -2513,14 +2513,15 @@ void Mod_LoadCubemapSamples( void )
 	lh.GetMap()->m_nCubemapSamples = count;
 
 	bool bHDR = g_pMaterialSystemHardwareConfig->GetHDRType() != HDR_TYPE_NONE;
-	int nCreateFlags = bHDR ? 0 : TEXTUREFLAGS_SRGB;
 
 	// We have separate HDR versions of the textures.  In order to deal with this,
 	// we have blahenvmap.hdr.vtf and blahenvmap.vtf.
 	char *pHDRExtension = "";
+	int nCreateFlags = TEXTUREFLAGS_SRGB;
 	if( bHDR )
 	{
 		pHDRExtension = ".hdr";
+		nCreateFlags = 0;
 	}
 
 	for ( i=0 ; i<count ; i++, in++, out++)
@@ -4184,9 +4185,6 @@ void Mod_RecomputeTranslucency( model_t* mod, int nSkin, int nBody, void /*IClie
 			{
 				if ( pMaterials[i] != NULL )
 				{
-					// Bind material first so all material proxies execute
-					CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
-					pRenderContext->Bind( pMaterials[i], pClientRenderable );
 					bool bIsTranslucent = pMaterials[i]->IsTranslucent();
 
 					if ( bIsTranslucent )
