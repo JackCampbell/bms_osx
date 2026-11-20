@@ -57,6 +57,16 @@ if [ -d /override ]; then
         echo "$n -> ${dst#$S/} $(md5sum < "$f" | cut -c1-32)" >> $O/overrides.txt
     done
 fi
+if [ -d /dbg ]; then
+    for f in /dbg/*.so.dbg; do
+        [ -f "$f" ] || continue
+        n=$(basename "$f")
+        case $n in
+            server.so.dbg|server_srv.so.dbg|client.so.dbg) ln -sf "$f" "$S/bms/bin/$n" ;;
+            *) ln -sf "$f" "$S/bin/$n" ;;
+        esac
+    done
+fi
 
 if [ -f /plugin/smokeplugin.so ]; then
     # The retail filesystem's LoadModule prefixes the search-path ID instead
@@ -104,7 +114,10 @@ cp -f $S/bms/console.log $O/console.log 2>/dev/null
 for c in $S/*.core $S/core $S/core.*; do
     [ -f "$c" ] || continue
     echo "SMOKE_INNER: core $(basename "$c")"
+    dbg_arg=()
+    [ -d /dbg ] && dbg_arg=(-ex "set debug-file-directory /dbg")
     gdb -batch -nx \
+        ${dbg_arg[@]+"${dbg_arg[@]}"} \
         -ex "set solib-search-path $S/bin:$S/bms/bin" \
         -ex "echo \n=== crashing thread\n" -ex "bt 40" \
         -ex "echo \n=== registers\n" -ex "info registers" \

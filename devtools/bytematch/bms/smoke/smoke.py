@@ -148,7 +148,8 @@ def ensure_build(args):
         if archive.wait() != 0:
             sys.exit("smoke: git archive failed")
     print("smoke: building smoke plugin and qemu shim")
-    subprocess.run(["docker", "run", "--rm", "--network", "none", "--platform", "linux/amd64",
+    subprocess.run(["docker", "run", "--rm", "--cpus", "2", "--name", "bms-smoke-build-%d" % os.getpid(),
+                    "--network", "none", "--platform", "linux/amd64",
                     "-v", HERE + ":/harness:ro", "-v", sdk + ":/sdk:ro",
                     "-v", args.retail + ":/retail:ro", "-v", cache + ":/build",
                     args.image, "/harness/plugin/build.sh"], check=True)
@@ -157,6 +158,7 @@ def ensure_build(args):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--override", help="directory of rebuilt .so files to swap in")
+    ap.add_argument("--dbg", help="directory of .so.dbg files for gdb backtraces")
     ap.add_argument("--out", help="output directory (default: <cache>/../runs/<timestamp>)")
     ap.add_argument("--steps", default=os.path.join(HERE, "steps", "default.steps"))
     ap.add_argument("--map", default="credits", help="map to boot (default credits)")
@@ -188,15 +190,17 @@ def main():
     stamp = time.strftime("%Y%m%d-%H%M%S")
     out = os.path.abspath(args.out or os.path.join(os.path.dirname(args.cache), "runs", stamp))
     os.makedirs(out, exist_ok=True)
-    name = "bms-smoke-%s-%d" % (stamp, os.getpid())
+    name = "%s-%s-%d" % (os.environ.get("CNAME", "bms-smoke"), stamp, os.getpid())
 
-    cmd = ["docker", "run", "-i", "--rm", "--name", name, "--platform", "linux/amd64",
+    cmd = ["docker", "run", "-i", "--rm", "--cpus", "2", "--name", name, "--platform", "linux/amd64",
            "-v", args.retail + ":/retail:ro", "-v", args.content + ":/content:ro",
            "-v", HERE + ":/harness:ro", "-v", args.cache + ":/plugin:ro", "-v", out + ":/out"]
     if not args.network:
         cmd += ["--network", "none"]
     if args.override:
         cmd += ["-v", os.path.abspath(args.override) + ":/override:ro"]
+    if args.dbg:
+        cmd += ["-v", os.path.abspath(args.dbg) + ":/dbg:ro"]
     if args.keep_core:
         cmd += ["-e", "SMOKE_KEEP_CORE=1"]
     if args.no_shim:
