@@ -22,7 +22,7 @@ public:
 
 	void			BuildBones( Vector *pPos, Quaternion *pQ );
 
-	Vector			m_vecPoints[TENTACLE_SPINE_MAX_POINTS];
+	vec_t			m_vecPoints[TENTACLE_SPINE_MAX_POINTS][3];
 	float			m_flUnused;
 	int				m_nBones;
 	int				m_nTipPoint;
@@ -48,8 +48,8 @@ void CTentacleSpineSolver::BuildBones( Vector *pPos, Quaternion *pQ )
 	Vector vecRight, vecUp;
 	QAngle angles;
 
-	Vector *pPoints = m_vecPoints;
-	VectorVectors( pPoints[m_nTipPoint] - m_vecPoints[0], vecRight, vecUp );
+	Vector *pPoints = (Vector *)m_vecPoints;
+	VectorVectors( pPoints[m_nTipPoint] - pPoints[0], vecRight, vecUp );
 
 	Vector *pCurr = pPoints;
 	for ( int i = 0; i < m_nBones; i++ )
@@ -57,7 +57,7 @@ void CTentacleSpineSolver::BuildBones( Vector *pPos, Quaternion *pQ )
 		VectorCopy( *pCurr, vecPoint );
 		VectorITransform( vecPoint, matParent, pPos[i] );
 
-		Vector *pNext = &m_vecPoints[i + 1];
+		Vector *pNext = &pPoints[i + 1];
 		vecForward = *pNext - vecPoint;
 		VectorNormalize( vecForward );
 
