@@ -85,7 +85,7 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 		pShaderShadow->EnableTexture( SHADER_SAMPLER7, true );		// Specular exponent map
 		pShaderShadow->EnableTexture( SHADER_SAMPLER3, true );		// Normal map
 
-		if ( ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture() && !bHasBaseTextureWrinkle && !bHasBumpWrinkle )
+		if ( !bHasBaseTextureWrinkle && !bHasBumpWrinkle && IsTextureSet( info.m_nHeightMap, params ) )
 		{
 			pShaderShadow->EnableTexture( SHADER_SAMPLER9, true );
 			pShaderShadow->EnableSRGBRead( SHADER_SAMPLER9, false );
@@ -363,8 +363,7 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 		}
 
 		// Pack Phong exponent in with the eye position
-		float vEyePos_SpecExponent[4], vFresnelRanges_SpecBoost[4] = {1, 0.5, 1, 1};
-		float vSpecularTint[4] = {1, 1, 1, 4};
+		float vEyePos_SpecExponent[4];
 		pShaderAPI->GetWorldSpaceCameraPosition( vEyePos_SpecExponent );
 
 		// If we have a phong exponent factor, then use that as a multiplier against the texture.
@@ -403,6 +402,9 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 			float vWebParams[4] = { 0.0f, flWebBurn, 0.0f, 0.0f };
 			DynamicCmdsOut.SetPixelShaderConstant( 13, vWebParams, 1 );
 		}
+
+		float vFresnelRanges_SpecBoost[4] = {1, 0.5, 1, 1};
+		float vSpecularTint[4] = {1, 1, 1, 4};
 
 		if ( bHasRimLight && (info.m_nRimLightPower != -1) && params[info.m_nRimLightPower]->IsDefined() )
 		{
