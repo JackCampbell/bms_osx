@@ -195,19 +195,20 @@ void CAI_BaseSentry::AimGun( float flInterval )
 	m_angDelta.y = AngleDistance( clamp( m_angLocalTarget.y, m_flMinYaw, m_flMaxYaw ), flYaw );
 	m_angDelta.z = 0;
 
-	if ( IsAimGunFinished() )
+	if ( !IsAimGunFinished() )
+	{
+		SetAimingGun( true );
+
+		flSpeed *= flInterval;
+		SetPoseParameter( m_iPitch, flPitch + clamp( m_angDelta.x, -flSpeed, flSpeed ) );
+		SetPoseParameter( m_iYaw, flYaw + clamp( m_angDelta.y, -flSpeed, flSpeed ) );
+
+		GetAttachment( m_iMuzzle, m_vecMuzzle );
+	}
+	else
 	{
 		SetAimingGun( false );
-		return;
 	}
-
-	SetAimingGun( true );
-
-	flSpeed *= flInterval;
-	SetPoseParameter( m_iPitch, flPitch + clamp( m_angDelta.x, -flSpeed, flSpeed ) );
-	SetPoseParameter( m_iYaw, flYaw + clamp( m_angDelta.y, -flSpeed, flSpeed ) );
-
-	GetAttachment( m_iMuzzle, m_vecMuzzle );
 }
 
 //-----------------------------------------------------------------------------
@@ -308,6 +309,9 @@ void CAI_BaseSentry::Event_Killed( const CTakeDamageInfo &info )
 		}
 	}
 
+	m_angDelta.Init();
+	m_angLocalTarget.Invalidate();
+
 	BaseClass::Event_Killed( info );
 }
 
@@ -370,17 +374,17 @@ void CAI_BaseSentry::RunTask( const Task_t *pTask )
 		}
 		break;
 
-	case TASK_SENTRY_RESET:
-		if ( IsAimGunFinished() )
-		{
-			TaskComplete();
-		}
-		break;
-
 	case TASK_SENTRY_SCAN:
 		if ( IsAimGunFinished() )
 		{
 			PingSound();
+			TaskComplete();
+		}
+		break;
+
+	case TASK_SENTRY_RESET:
+		if ( IsAimGunFinished() )
+		{
 			TaskComplete();
 		}
 		break;
@@ -393,7 +397,8 @@ void CAI_BaseSentry::RunTask( const Task_t *pTask )
 				Vector vecPredicted;
 				UTIL_PredictedPosition( pEnemy, 0.15, &vecPredicted );
 
-				Vector vecTarget = vecPredicted + pEnemy->BodyTarget( EyePosition(), false ) - pEnemy->GetAbsOrigin() - EyePosition();
+				Vector vecOffset = pEnemy->BodyTarget( EyePosition(), false ) - pEnemy->GetAbsOrigin();
+				Vector vecTarget = vecPredicted + vecOffset - EyePosition();
 				VectorAngles( vecTarget, m_angWorldTarget );
 				m_angLocalTarget = TransformAnglesToLocalSpace( m_angWorldTarget, EntityToWorldTransform() );
 
