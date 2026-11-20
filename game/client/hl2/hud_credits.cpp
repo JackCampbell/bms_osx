@@ -32,6 +32,8 @@ struct creditname_t
 	float flTimeAdd;
 	float flTimeStart;
 	int iSlot;
+	int iFlags;
+#line 35
 };
 
 #define CREDITS_FILE "scripts/credits.txt"
@@ -215,12 +217,22 @@ void CHudCredits::ReadNames( KeyValues *pKeyValue )
 	while ( pKVNames )
 	{
 		creditname_t Credits;
-		V_strcpy_safe( Credits.szCreditName, pKVNames->GetName() );
+		memset( &Credits, 0, sizeof( Credits ) );
+		const char *pszName = pKVNames->GetName();
+		if ( pszName )
+		{
+			if ( pszName[0] == '?' )
+				Credits.iFlags |= 1;
+			else if ( pszName[0] == '!' )
+				Credits.iFlags |= 6;
+		}
+		V_strcpy_safe( Credits.szCreditName, pszName );
 		V_strcpy_safe( Credits.szFontName, pKeyValue->GetString( Credits.szCreditName, "Default" ) );
 
 		m_CreditsList.AddToTail( Credits );
 		pKVNames = pKVNames->GetNextKey();
 	}
+#line 224
 }
 
 void CHudCredits::ReadParams( KeyValues *pKeyValue )
@@ -273,6 +285,8 @@ void CHudCredits::DrawOutroCreditsName( void )
 	GetHudSize(iWidth, iTall);
 	SetSize( iWidth, iTall );
 
+	creditname_t *pPrevCredit = NULL;
+
 	for ( int i = 0; i < m_CreditsList.Count(); i++ )
 	{
 		creditname_t *pCredit = &m_CreditsList[i];
@@ -282,6 +296,21 @@ void CHudCredits::DrawOutroCreditsName( void )
 
 		vgui::HScheme scheme = vgui::scheme()->GetScheme( "ClientScheme" );
 		vgui::HFont m_hTFont = vgui::scheme()->GetIScheme(scheme)->GetFont( pCredit->szFontName, true );
+
+		const char *pszName = pCredit->szCreditName;
+		if ( pszName[0] == '!' || pszName[0] == '?' )
+			pszName++;
+
+		wchar_t unicode[256];
+
+		if ( pszName[0] == '#' )
+		{
+			g_pVGuiLocalize->ConstructString( unicode, sizeof(unicode), g_pVGuiLocalize->Find(pszName), 0 );
+		}
+		else
+		{
+			g_pVGuiLocalize->ConvertANSIToUnicode( pCredit->szCreditName, unicode, sizeof( unicode ) );
+		}
 
 		int iFontTall = surface()->GetFontTall ( m_hTFont );
 
@@ -335,29 +364,40 @@ void CHudCredits::DrawOutroCreditsName( void )
 		{
 			pCredit->flYPos -= gpGlobals->frametime * ( (float)g_iCreditsPixelHeight / m_flScrollTime );
 		}
+
+		if ( ( pCredit->iFlags & 4 ) && pPrevCredit && pPrevCredit->bActive )
+		{
+			pCredit->bActive = true;
+		}
 		
 		if ( pCredit->bActive == false )
-			 continue;
+		{
+			pPrevCredit = pCredit;
+			continue;
+		}
 			
 		surface()->DrawSetTextFont( m_hTFont );
 		surface()->DrawSetTextColor( cColor[0], cColor[1], cColor[2], cColor[3]  );
-		
-		wchar_t unicode[256];
-		
-		if ( pCredit->szCreditName[0] == '#' )
+
+		int iStringWidth = GetStringPixelWidth( unicode, m_hTFont );
+
+		float flY = ( ( pCredit->iFlags & 4 ) && pPrevCredit ) ? pPrevCredit->flYPos : pCredit->flYPos;
+		if ( pCredit->iFlags & 1 )
 		{
-			g_pVGuiLocalize->ConstructString( unicode, sizeof(unicode), g_pVGuiLocalize->Find(pCredit->szCreditName), 0 );
+			surface()->DrawSetTextPos( ( iWidth / 2 ) - iStringWidth - ( iWidth / 60 ), flY );
+		}
+		else if ( pCredit->iFlags & 2 )
+		{
+			surface()->DrawSetTextPos( ( iWidth / 2 ) + ( iWidth / 60 ), flY );
 		}
 		else
 		{
-			g_pVGuiLocalize->ConvertANSIToUnicode( pCredit->szCreditName, unicode, sizeof( unicode ) );
+			surface()->DrawSetTextPos( ( iWidth / 2 ) - ( iStringWidth / 2 ), flY );
 		}
-
-		int iStringWidth = GetStringPixelWidth( unicode, m_hTFont ); 
-
-		surface()->DrawSetTextPos( ( iWidth / 2 ) - ( iStringWidth / 2 ), pCredit->flYPos );
 		surface()->DrawUnicodeString( unicode );
+		pPrevCredit = pCredit;
 	}
+#line 362
 }
 
 void CHudCredits::DrawLogo( void )
@@ -418,18 +458,8 @@ void CHudCredits::DrawLogo( void )
 
 	char szLogoFont[64];
 
-	if ( IsXbox() )
-	{
-		Q_snprintf( szLogoFont, sizeof( szLogoFont ), "WeaponIcons_Small" );
-	}
-	else if ( hl2_episodic.GetBool() )
-	{
-		Q_snprintf( szLogoFont, sizeof( szLogoFont ), "ClientTitleFont" );
-	}
-	else
-	{
-		Q_snprintf( szLogoFont, sizeof( szLogoFont ), "WeaponIcons" );
-	}
+	Q_snprintf( szLogoFont, sizeof( szLogoFont ), "ClientTitleFont_LOGO" );
+#line 434
 
 	vgui::HScheme scheme = vgui::scheme()->GetScheme( "ClientScheme" );
 	vgui::HFont m_hTFont = vgui::scheme()->GetIScheme(scheme)->GetFont( szLogoFont );
@@ -626,7 +656,9 @@ void CHudCredits::PrepareLine( vgui::HFont hFont, char const *pchLine )
 
 void CHudCredits::PrepareOutroCredits( void )
 {
+	g_pVGuiLocalize->AddFile( "resource/credits_%language%.txt", "GAME", true );
 	PrepareCredits( "OutroCreditsNames" );
+#line 630
 	
 	if ( m_CreditsList.Count() == 0 )
 		 return;
@@ -637,6 +669,7 @@ void CHudCredits::PrepareOutroCredits( void )
 	SetSize( iWidth, iTall );
 
 	int iHeight = iTall;
+	creditname_t *pPrevCredit = NULL;
 
 	for ( int i = 0; i < m_CreditsList.Count(); i++ )
 	{
@@ -651,10 +684,15 @@ void CHudCredits::PrepareOutroCredits( void )
 		pCredit->flYPos = iHeight;
 		pCredit->bActive = false;
 
-		iHeight += surface()->GetFontTall ( m_hTFont ) + m_flSeparation;
+		if ( !pPrevCredit || !( pCredit->iFlags & 4 ) )
+		{
+			iHeight += surface()->GetFontTall ( m_hTFont ) + m_flSeparation;
+		}
 
 		PrepareLine( m_hTFont, pCredit->szCreditName );
+		pPrevCredit = pCredit;
 	}
+#line 658
 
 	SetActive( true );
 
