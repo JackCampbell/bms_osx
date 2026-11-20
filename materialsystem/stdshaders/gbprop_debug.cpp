@@ -319,10 +319,14 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			}
 			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant4( 0, ( int )bHasDetailTexture, nDetailBlendMode, flSpecularInBaseAlpha, fBlendFactor );
 
-			float vSpecularColor[3] = { 0.0f, 0.0f, 0.0f };
+			float vSpecularColor[3];
 			if ( info.m_nSpecularColor != -1 )
 			{
 				params[info.m_nSpecularColor]->GetVecValue( vSpecularColor, 3 );
+			}
+			else
+			{
+				vSpecularColor[0] = vSpecularColor[1] = vSpecularColor[2] = 0.0f;
 			}
 			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant4( 67, vSpecularColor[0], vSpecularColor[1], vSpecularColor[2],
 				GetFloatParam( info.m_nSpecularGloss, params, 0.0f ) );
@@ -720,6 +724,8 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			DECLARE_STATIC_PIXEL_SHADER( gbprop_debug_ps30_togl );
 #else
 			DECLARE_STATIC_PIXEL_SHADER( gbprop_debug_ps30 );
+			SET_STATIC_PIXEL_SHADER_COMBO( MOSS, bHasMoss ? nMossEnable : 0 );
+			SET_STATIC_PIXEL_SHADER_COMBO( NEW_SPECMAP, bHasSpecMap ? nSpecMode : 0 );
 #endif
 			SET_STATIC_PIXEL_SHADER_COMBO( POM, pContextData->m_bPom );
 			SET_STATIC_PIXEL_SHADER_COMBO( BUMPMAP, pContextData->m_bHasBump );
@@ -743,8 +749,6 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			int psh_forgot_to_set_static_NEW_SPECMAP = 0;
 			SET_STATIC_PIXEL_SHADER( gbprop_debug_ps30_togl );
 #else
-			SET_STATIC_PIXEL_SHADER_COMBO( MOSS, bHasMoss ? nMossEnable : 0 );
-			SET_STATIC_PIXEL_SHADER_COMBO( NEW_SPECMAP, bHasSpecMap ? nSpecMode : 0 );
 			SET_STATIC_PIXEL_SHADER( gbprop_debug_ps30 );
 #endif
 
@@ -1086,6 +1090,7 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		DECLARE_DYNAMIC_VERTEX_SHADER( gbprop_debug_vs30_togl );
 #else
 		DECLARE_DYNAMIC_VERTEX_SHADER( gbprop_debug_vs30 );
+		SET_DYNAMIC_VERTEX_SHADER_COMBO( STATIC_LIGHTING, lightState.m_bStaticLightVertex );
 #endif
 		SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, ( int ) vertexCompression );
 		SET_DYNAMIC_VERTEX_SHADER_COMBO( SKINNING, numBones > 0 );
@@ -1094,7 +1099,6 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		int vsh_forgot_to_set_dynamic_STATIC_LIGHTING = 0;
 		SET_DYNAMIC_VERTEX_SHADER( gbprop_debug_vs30_togl );
 #else
-		SET_DYNAMIC_VERTEX_SHADER_COMBO( STATIC_LIGHTING, lightState.m_bStaticLightVertex );
 		SET_DYNAMIC_VERTEX_SHADER( gbprop_debug_vs30 );
 #endif
 
@@ -1102,6 +1106,7 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		DECLARE_DYNAMIC_PIXEL_SHADER( gbprop_debug_ps30_togl );
 #else
 		DECLARE_DYNAMIC_PIXEL_SHADER( gbprop_debug_ps30 );
+		SET_DYNAMIC_PIXEL_SHADER_COMBO( STATIC_LIGHTING, !pContextData->m_bTexturedPolys && lightState.m_bStaticLightVertex );
 #endif
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( CASCADED_SHADOW_MAPPING, bCSMEnabled );
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( LIGHTBUFFER_QUALITY, nLightBufferQuality );
@@ -1109,7 +1114,6 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		int psh_forgot_to_set_dynamic_STATIC_LIGHTING = 0;
 		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbprop_debug_ps30_togl );
 #else
-		SET_DYNAMIC_PIXEL_SHADER_COMBO( STATIC_LIGHTING, !pContextData->m_bTexturedPolys && lightState.m_bStaticLightVertex );
 		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbprop_debug_ps30 );
 #endif
 
