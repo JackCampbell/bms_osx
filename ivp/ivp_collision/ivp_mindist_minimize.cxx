@@ -307,10 +307,12 @@ IVP_MRC_TYPE IVP_Mindist::recalc_mindist()
 	    return res;
 	}
 	default:
+#line 304
 	    CORE;
 	    break;
 	}
 	CORE;	
+#line 314
     }	// while
     CORE;
 }

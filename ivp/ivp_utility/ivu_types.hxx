@@ -49,7 +49,12 @@
 #if defined(NDEBUG) + defined(DEBUG) != 1
        Exactly DEBUG or NDEBUG has to be defined, check Makefile
 #endif
+#ifdef _MSC_VER
+#include "tier0/dbg.h"
+#else
 extern "C" void Error( const char *pMsg, ... );
+#endif
+#line 53
 #define CORE Error( "IVP Failed at %s %d\n", __FILE__, __LINE__ )
 
 #if defined (PSXII)
