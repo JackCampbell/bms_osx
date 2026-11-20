@@ -625,10 +625,10 @@ void CNPC_Xort::ChangeXortState( XORT_STATE_TYPE eState, bool bForce )
 	case XORT_STATE_EVIL:
 		if ( !bForce && eState == XORT_STATE_NEUTRAL )
 		{
-			if ( gpGlobals->curtime - m_flUnknown1340 >= sk_xort_controlled_to_passive_dmg_time_threshold_from_player.GetFloat() && !HasMemory( bits_MEMORY_PROVOKED ) )
-				eState = (XORT_STATE_TYPE)m_arrHateRelationOverrides[CLASS_PLAYER];
-			else
+			if ( gpGlobals->curtime - m_flUnknown1340 < sk_xort_controlled_to_passive_dmg_time_threshold_from_player.GetFloat() || HasMemory( bits_MEMORY_PROVOKED ) )
 				eState = XORT_STATE_EVIL;
+			else
+				eState = (XORT_STATE_TYPE)m_arrHateRelationOverrides[CLASS_PLAYER];
 		}
 		break;
 
@@ -645,12 +645,23 @@ void CNPC_Xort::ChangeXortState( XORT_STATE_TYPE eState, bool bForce )
 
 	m_nXortState = eState;
 
-	if ( eState == XORT_STATE_EVIL )
+	switch ( eState )
 	{
+	case XORT_STATE_NEUTRAL:
+		V_memset( m_arrHateRelationOverrides, 0, sizeof( m_arrHateRelationOverrides ) );
 		SetState( NPC_STATE_IDLE );
-	}
-	else if ( eState == XORT_STATE_POSSESSED )
-	{
+
+		EntityMessageBegin( this, true );
+			WRITE_BYTE( 2 );
+			WRITE_LONG( entindex() );
+		MessageEnd();
+		break;
+
+	case XORT_STATE_EVIL:
+		SetState( NPC_STATE_IDLE );
+		break;
+
+	case XORT_STATE_POSSESSED:
 		SetSchedule( SCHED_XORT_POSSESS_ENTER );
 		SetState( NPC_STATE_COMBAT );
 		m_flCooldownScale = sk_xort_possessed_cooldown_multiplier.GetFloat();
@@ -659,16 +670,7 @@ void CNPC_Xort::ChangeXortState( XORT_STATE_TYPE eState, bool bForce )
 
 		m_fPossesBreakAttempTime = gpGlobals->curtime + ( ( m_fPossesBreakCooldownOVerride > 0.001f ) ? m_fPossesBreakCooldownOVerride : sk_xort_possession_break_attempt_cooldown.GetFloat() ) + RandomFloat( 0, 1 );
 		EmitSound( "sfx.scripted.vort_mindcontrol01" );
-	}
-	else if ( eState == XORT_STATE_NEUTRAL )
-	{
-		memset( m_arrHateRelationOverrides, 0, sizeof( m_arrHateRelationOverrides ) );
-		SetState( NPC_STATE_IDLE );
-
-		EntityMessageBegin( this, true );
-			WRITE_BYTE( 2 );
-			WRITE_LONG( entindex() );
-		MessageEnd();
+		break;
 	}
 }
 
