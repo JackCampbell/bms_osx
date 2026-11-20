@@ -225,14 +225,11 @@ bool ClientModeBlackMesaNormal::IsPostProcessActive( void )
 
 void ClientModeBlackMesaNormal::OnPlayerDamaged( void )
 {
-	PostProcessFade_t flash = { 0.3f, 0.3f, 1.0f, 0.0f };
-	m_PostProcess[BMS_POSTPROCESS_DAMAGE_FLASH].m_Fades.AddToTail( flash );
-
-	PostProcessFade_t shiftX = { 0.3f, 0.3f, RandomFloat( -0.15f, 0.15f ), 0.0f };
-	m_PostProcess[BMS_POSTPROCESS_DAMAGE_SHIFT_X].m_Fades.AddToTail( shiftX );
-
-	PostProcessFade_t shiftY = { 0.3f, 0.3f, RandomFloat( -0.15f, 0.15f ), 0.0f };
-	m_PostProcess[BMS_POSTPROCESS_DAMAGE_SHIFT_Y].m_Fades.AddToTail( shiftY );
+	m_PostProcess[BMS_POSTPROCESS_DAMAGE_FLASH].m_Fades.AddToTail( { 0.3f, 0.3f, 1.0f, 0.0f } );
+	float flX = RandomFloat( -0.15f, 0.15f );
+	m_PostProcess[BMS_POSTPROCESS_DAMAGE_SHIFT_X].m_Fades.AddToTail( { 0.3f, 0.3f, flX, 0.0f } );
+	float flY = RandomFloat( -0.15f, 0.15f );
+	m_PostProcess[BMS_POSTPROCESS_DAMAGE_SHIFT_Y].m_Fades.AddToTail( { 0.3f, 0.3f, flY, 0.0f } );
 }
 
 //-----------------------------------------------------------------------------
