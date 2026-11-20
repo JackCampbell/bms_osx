@@ -1879,6 +1879,25 @@ materialsystem from a bms-render-r2 d8123adcf export, the rest from the int-4 9e
 
 Total +9 strict exact, 0 losses.
 
+### 112. CS:GO index constructor arguments in `DECLARE_*_SHADER` (intake `win-r1-stdshaders-index-ctor-args.md`)
+
+`public/shaderlib/cshader.h`: `DECLARE_STATIC_{PIXEL,VERTEX}_SHADER` construct `shader ## _Static_Index` with
+`( pShaderShadow, params )` and `DECLARE_DYNAMIC_{PIXEL,VERTEX}_SHADER` construct `shader ## _Dynamic_Index` with
+`( pShaderAPI )`, as CS:GO's `cshader.h` and `fxc_prep.pl` do (Kisak-Strike 9cec48ae). bms-win-r1 (229959a3a): in
+retail Windows `stdshader_dx9.dll` every out-of-line `*_Static_Index` constructor ends in `ret 8` and every
+`*_Dynamic_Index` one takes one argument; with argument-less constructors 41 of 58 static and 9 of 14 dynamic
+constructors miss, and every `Draw*` caller misses by the pushes (about 150-200 KB). bms-render-r2 owns the
+generated headers: `requests/headers-render-stdshaders-index-ctor-args.patch` (all 515 `fxctmp9` constructors,
+`gen_inc.py`, `incorder.py`, two direct index objects in `eyes_dx8_dx9_helper.cpp`, CS:GO's
+`SetSpriteCommonShadowState( unsigned int, IMaterialVar **params )` in `sprite_dx9.cpp`). **Both halves must land
+in the same merge.** Linux, every stdshader_dx9 (138) and stdshader_dbg (7) TU on a bms-render-r2 d8123adcf
+export with the patch (FASTAS + i386 `as`, strict, `.r3d`): 143 objects have identical disassembly, relocations,
+symbols and non-debug sections; `sprite_dx9.o` 33/34 -> 33/33 named with `OnDrawElements` exact (8,309 B) and
+35/35 functions found in retail (the 821 B `SetSpriteCommonDynamicState` is now out of line as retail's at
+0xefa60); `spritecard.o` 20/21 unchanged (two stack slots swap in its non-exact function). Symbols: stdshader_dx9
+0xef6b0 is `Sprite_DX9::CShader::SetSpriteCommonShadowState(unsigned int, IMaterialVar**)`, 0xefa60 (821 B)
+`SetSpriteCommonDynamicState(unsigned int)`. `headers/incctor.py` rewrites a directory of headers.
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
