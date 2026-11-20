@@ -514,7 +514,7 @@ void CNPC_AlienGrunt::MeleeAttack( bool bLow )
 			{
 				CBasePlayer *pPlayer = static_cast<CBasePlayer *>( pHurt );
 				pPlayer->ViewPunch( UTIL_QAngleFromConVar( bLow ? sk_alien_grunt_melee_viewpunch_lowattack : sk_alien_grunt_melee_viewpunch ) );
-				pPlayer->VelocityPunch( vecForward + vecRight + Vector( 0, 0, 650 ) );
+				pPlayer->VelocityPunch( vecForward + vecRight );
 				UTIL_ScreenShake( pPlayer->GetAbsOrigin(), 100.0f, 1.5f, 1.0f, 2.0f, SHAKE_START );
 			}
 			else if ( pHurt->GetMoveType() == MOVETYPE_VPHYSICS && pHurt->VPhysicsGetObject() )
