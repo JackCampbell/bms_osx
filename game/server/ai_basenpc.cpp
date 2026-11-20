@@ -11869,6 +11869,10 @@ bool CAI_BaseNPC::CineCleanup()
 			// UNDONE: THIS SHOULD ONLY HAPPEN IF WE ACTUALLY PLAYED THE SEQUENCE.
 			Vector oldOrigin = GetLocalOrigin();
 
+			if ( !IsEntityPositionReasonable( new_origin ) )
+				return false;
+#line 11871
+
 			// UNDONE: ugly hack.  Don't move NPC if they don't "seem" to move
 			// this really needs to be done with the AX,AY,etc. flags, but that aren't consistantly
 			// being set, so animations that really do move won't be caught.

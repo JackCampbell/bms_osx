@@ -803,7 +803,7 @@ void CPhysicsPushedEntities::GenerateBlockingEntityList()
 
 		Vector vecAbsMins, vecAbsMaxs;
 		pPusher->CollisionProp()->WorldSpaceAABB( &vecAbsMins, &vecAbsMaxs );
-		partition->EnumerateElementsInBox( (1 << 10) /* PARTITION_ENGINE_PUSHABLE */, vecAbsMins, vecAbsMaxs, false, &blockerEnum );
+		partition->EnumerateElementsInBox( PARTITION_ENGINE_PUSHABLE, vecAbsMins, vecAbsMaxs, false, &blockerEnum );
 
 		//Go back throught the generated list.
 	}
@@ -843,7 +843,7 @@ void CPhysicsPushedEntities::GenerateBlockingEntityListAddBox( const Vector &vec
 			}
 		}
 
-		partition->EnumerateElementsInBox( (1 << 10) /* PARTITION_ENGINE_PUSHABLE */, vecAbsMins, vecAbsMaxs, false, &blockerEnum );
+		partition->EnumerateElementsInBox( PARTITION_ENGINE_PUSHABLE, vecAbsMins, vecAbsMaxs, false, &blockerEnum );
 
 		//Go back throught the generated list.
 	}

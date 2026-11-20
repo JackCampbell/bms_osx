@@ -578,7 +578,7 @@ void CAI_NetworkManager::LoadNetworkGraph( void )
 		// hack for shipped ep1 and hl2 maps
 		// they were rebuilt a week after they were actually shipped so allow the slightly
 		// older node graphs to load for these maps
-		if ( !V_stricmp( szLoweredGameDir, "hl2" ) )
+		if ( !V_stricmp( szLoweredGameDir, "hl2" ) || !V_stricmp( szLoweredGameDir, "episodic" ) )
 		{
 			bOK = true;
 		}
@@ -595,10 +595,8 @@ void CAI_NetworkManager::LoadNetworkGraph( void )
 	{
 		DevMsg( "AI node graph %s is out of date (hull version changed)\n", szNrpFilename );
 		return;
-#line 587
 	}
-
-	DevMsg( "Done version checks\n" );
+#line 590
 
 	// ----------------------------------------
 	// Get the network size and allocate space
@@ -1123,6 +1121,13 @@ void CAI_NetworkManager::DelayedInit( void )
 
 			DevMsg( "Node Graph out of Date. Rebuilding... (%d, %d, %d)\n", (int)m_bDontSaveGraph, (int)!CAI_NetworkManager::NetworksLoaded(), (int) engine->IsInEditMode() );
 			UTIL_CenterPrintAll( "Node Graph out of Date. Rebuilding...\n" );
+			DevMsg( "Node Graph out of Date. Rebuilding... (%d, %d, %d)\n", (int)m_bDontSaveGraph, (int)!CAI_NetworkManager::NetworksLoaded(), (int) engine->IsInEditMode() );
+			UTIL_CenterPrintAll( "Node Graph out of Date. Rebuilding...\n" );
+			DevMsg( "Node Graph out of Date. Rebuilding... (%d, %d, %d)\n", (int)m_bDontSaveGraph, (int)!CAI_NetworkManager::NetworksLoaded(), (int) engine->IsInEditMode() );
+			UTIL_CenterPrintAll( "Node Graph out of Date. Rebuilding...\n" );
+			DevMsg( "Node Graph out of Date. Rebuilding... (%d, %d, %d)\n", (int)m_bDontSaveGraph, (int)!CAI_NetworkManager::NetworksLoaded(), (int) engine->IsInEditMode() );
+			UTIL_CenterPrintAll( "Node Graph out of Date. Rebuilding...\n" );
+#line 1126
 			m_bNeedGraphRebuild = true;
 			g_pAINetworkManager->SetNextThink( gpGlobals->curtime + 1 );
 			return;
