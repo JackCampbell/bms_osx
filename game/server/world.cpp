@@ -326,13 +326,13 @@ void CProjectedDecal::ProjectDecal( CRecipientFilter& filter )
 	UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecForward * m_flDistance, HasSpawnFlags( 1 ) ? MASK_SOLID_BRUSHONLY : MASK_SOLID, this, COLLISION_GROUP_NONE, &tr );
 	if ( tr.fraction != 1.0 )
 	{
-		if ( tr.hitbox )
+		if ( !tr.hitbox )
 		{
-			te->Decal( filter, 0.0, &tr.endpos, &tr.startpos, 0, tr.hitbox, m_nTexture );
+			te->WorldDecal( filter, 0.0, &tr.endpos, m_nTexture );
 		}
 		else
 		{
-			te->WorldDecal( filter, 0.0, &tr.endpos, m_nTexture );
+			te->Decal( filter, 0.0, &tr.endpos, &tr.startpos, 0, tr.hitbox, m_nTexture );
 		}
 	}
 #line 323
@@ -618,7 +618,7 @@ void CWorld::Precache( void )
 	InstallGameRules();
 	Assert( g_pGameRules );
 	g_pGameRules->Init();
-	GetBlackMesaGameInstanceData()->Init();
+	GetBlackMesaGameInstanceData().Init();
 
 	CSoundEnt::InitSoundEnt();
 
@@ -656,7 +656,7 @@ void CWorld::Precache( void )
 	W_Precache ();									// get weapon precaches
 	ClientPrecache();
 	g_pGameRules->Precache();
-	GetBlackMesaGameInstanceData()->Precache();
+	GetBlackMesaGameInstanceData().Precache();
 	// precache all temp ent stuff
 	CBaseTempEntity::PrecacheTempEnts();
 

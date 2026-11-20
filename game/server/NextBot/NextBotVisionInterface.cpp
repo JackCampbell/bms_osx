@@ -489,6 +489,11 @@ void IVision::UpdateKnownEntities( void )
 		if ( watcher )
 		{
 			CBaseEntity *subject = watcher->GetObserverTarget();
+			if ( nb_debug_known_entities.GetInt() > 1 )
+			{
+				subject = GetBot()->GetEntity();
+			}
+#line 492
 
 			if ( subject && GetBot()->IsSelf( subject ) )
 			{

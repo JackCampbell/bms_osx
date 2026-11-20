@@ -234,7 +234,7 @@ enum CastVote
 
 #define MAX_PLACE_NAME_LENGTH		18
 
-#define MAX_FOV						90
+#define MAX_FOV						120.0f
 
 //===================================================================================================================
 // Team Defines
@@ -326,6 +326,9 @@ enum
 	ENTITY_DISSOLVE_ELECTRICAL,
 	ENTITY_DISSOLVE_ELECTRICAL_LIGHT,
 	ENTITY_DISSOLVE_CORE,
+	ENTITY_DISSOLVE_BMS_CORE = 5,	// Black Mesa; names unknown (retail has no strings for them), 4 unused
+	ENTITY_DISSOLVE_GLUON = 6,
+#line 329
 
 	// NOTE: Be sure to up the bits if you make more dissolve types
 	ENTITY_DISSOLVE_BITS = 3
@@ -907,7 +910,7 @@ enum
 #ifdef GAME_HAS_NO_USE_KEY
 #define COMMENTARY_BUTTONS		(IN_ATTACK | IN_ATTACK2 | IN_USE)
 #else
-#define COMMENTARY_BUTTONS		(IN_USE)
+#define COMMENTARY_BUTTONS		(IN_ATTACK | IN_ATTACK2 | IN_USE)
 #endif
 
 #define TEAM_TRAIN_MAX_TEAMS			4

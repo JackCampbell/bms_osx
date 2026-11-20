@@ -106,7 +106,7 @@ void CDominationMarker::Draw()
 		VectorNormalize( vecRight );
 
 		color32 color = GetDominationMarkerColor();
-		float flSize = g_flPlayerMarkerSize;
+		float flSize = g_flHeadIconSize;
 		Vector vecUp( 0.0f, 0.0f, 1.0f );
 
 		pRenderContext->Bind( pMaterial );

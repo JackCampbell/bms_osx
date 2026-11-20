@@ -966,12 +966,17 @@ void CBaseDoor::DoorGoUp( void )
 	// filter them out and leave a client stuck with looping door sounds!
 	if ( !HasSpawnFlags(SF_DOOR_SILENT ) )
 	{
+		if ( m_toggle_state == TS_GOING_DOWN )
+		{
+			StopMovingSound();
+		}
 		// If we're not moving already, start the moving noise
-		if ( m_toggle_state != TS_GOING_UP && m_toggle_state != TS_GOING_DOWN )
+		if ( m_toggle_state != TS_GOING_UP )
 		{
 			StartMovingSound();
 		}
 	}
+#line 975
 
 	m_toggle_state = TS_GOING_UP;
 	
@@ -1080,12 +1085,17 @@ void CBaseDoor::DoorGoDown( void )
 {
 	if ( !HasSpawnFlags( SF_DOOR_SILENT ) )
 	{
+		if ( m_toggle_state == TS_GOING_UP )
+		{
+			StopMovingSound();
+		}
 		// If we're not moving already, start the moving noise
-		if ( m_toggle_state != TS_GOING_UP && m_toggle_state != TS_GOING_DOWN )
+		if ( m_toggle_state != TS_GOING_DOWN )
 		{
 			StartMovingSound();
 		}
 	}
+#line 1089
 	
 #ifdef DOOR_ASSERT
 	ASSERT(m_toggle_state == TS_AT_TOP);

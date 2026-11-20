@@ -4,7 +4,9 @@
 //
 //=============================================================================//
 
-#include "cbase.h"
+#include "tier0/platform.h"
+#include "tier1/strtools.h"
+#include "tier1/utlvector.h"
 #include "bms_proxyui.h"
 #include "KeyValues.h"
 #include "rapidjson/document.h"

@@ -12,6 +12,7 @@
 #endif
 
 #include "mathlib/vector.h"
+#include "tier1/convar.h"
 
 #define MAXLOCALLIGHTS 4
 
@@ -22,6 +23,11 @@ FORWARD_DECLARE_HANDLE( LightCacheHandle_t );
 struct LightingState_t;
 
 typedef Vector AmbientCube_t[6];
+
+//-----------------------------------------------------------------------------
+// Adds a world light to the ambient cube
+//-----------------------------------------------------------------------------
+void AddWorldLightToAmbientCube( dworldlight_t* pWorldLight, const Vector &vecLightingOrigin, AmbientCube_t &ambientCube, bool bNoLightCull = false );
 
 struct LightingState_t
 {
@@ -48,7 +54,7 @@ struct LightingState_t
 		return false;
 	}
 
-	void AddLocalLight( dworldlight_t *pLocalLight )
+	void AddLocalLight( dworldlight_t *pLocalLight, const Vector &vecLightingOrigin )
 	{
 		if ( numlights >= MAXLOCALLIGHTS )
 			return;
@@ -59,13 +65,31 @@ struct LightingState_t
 		}
 		locallight[numlights] = pLocalLight;
 		numlights++;
+
+		// HACK for shipping: This isn't great to do in general, 
+		// but it's only used by code that is called to set decal lighting state. 
+		// It's not great since we may well be putting a strong light into the
+		// ambient cube; a sort a higher level could fix this, but it's pretty complex
+		// to do this and we want to limit risk
+
+		// Prevent the total number of local lights from exceeding the max we can deal with
+		extern ConVar r_worldlights;
+		int nWorldLights = MIN( MAXLOCALLIGHTS, r_worldlights.GetInt() );
+		if ( numlights < nWorldLights )
+		{
+			locallight[numlights] = pLocalLight;
+			numlights++;
+			return;
+		}
+
+		AddWorldLightToAmbientCube( pLocalLight, vecLightingOrigin, r_boxcolor );
 	}
 
-	void AddAllLocalLights( const LightingState_t &src )
+	void AddAllLocalLights( const LightingState_t &src, const Vector &vecLightingOrigin )
 	{
 		for ( int i = 0; i < src.numlights; i++ )
 		{
-			AddLocalLight( src.locallight[i] );
+			AddLocalLight( src.locallight[i], vecLightingOrigin );
 		}
 	}
 
@@ -144,11 +168,6 @@ bool ComputeVertexLightingFromSphericalSamples( const Vector& vecVertex,
 bool StaticLightCacheAffectedByDynamicLight( LightCacheHandle_t handle );
 bool StaticLightCacheAffectedByAnimatedLightStyle( LightCacheHandle_t handle );
 bool StaticLightCacheNeedsSwitchableLightUpdate( LightCacheHandle_t handle );
-
-//-----------------------------------------------------------------------------
-// Adds a world light to the ambient cube
-//-----------------------------------------------------------------------------
-void AddWorldLightToAmbientCube( dworldlight_t* pWorldLight, const Vector &vecLightingOrigin, AmbientCube_t &ambientCube );
 
 void InitDLightGlobals( int nMapVersion );
 

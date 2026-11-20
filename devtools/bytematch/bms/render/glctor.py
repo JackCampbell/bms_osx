@@ -48,7 +48,7 @@ def entries(code, base=0):
 
 def main():
     M = Mod('libtogl')
-    ad = next(a for a, n in M.names.items() if n == SYM)
+    ad = next(a for a, n in M.names.items() if n in (SYM, SYM.replace('C2Ev', 'C1Ev')))
     r = entries(M.read(ad, M.sizes[ad]), ad)
     o = next(f for f in obj_functions(sys.argv[1]) if f['name'] == SYM)
     ours = entries(o['code'])

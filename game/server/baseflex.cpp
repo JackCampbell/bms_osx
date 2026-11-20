@@ -372,7 +372,7 @@ bool CBaseFlex::ClearSceneEvent( CSceneEventInfo *info, bool fastKill, bool canc
 			{
 				StopSound( info->m_pEvent->GetParameters() );
 
-#ifdef HL2_EPISODIC
+#if 1 // HL2_EPISODIC
 				// If we were holding the semaphore because of this speech, release it
 				CAI_BaseActor *pBaseActor = dynamic_cast<CAI_BaseActor*>(this);
 				if ( pBaseActor )
@@ -897,12 +897,7 @@ bool CBaseFlex::CheckSceneEventCompletion( CSceneEventInfo *info, float currentt
 void CBaseFlex::ProcessSceneEvents( void )
 {
 	VPROF( "CBaseFlex::ProcessSceneEvents" );
-	// slowly decay to netural expression
-	for ( LocalFlexController_t i = LocalFlexController_t(0); i < GetNumFlexControllers(); i++)
-	{
-		SetFlexWeight( i, GetFlexWeight( i ) * 0.95 );
-	}
-
+#line 906
 	bool bHasForegroundEvents = false;
 	// Iterate SceneEvents and look for active slots
 	for ( int i = 0; i < m_SceneEvents.Count(); i++ )
@@ -1835,15 +1830,17 @@ bool CBaseFlex::ProcessGestureSceneEvent( CSceneEventInfo *info, CChoreoScene *s
 		// fade out/in if npc is moving
 		if (!info->m_bIsGesture)
 		{
+			float flDelta = GetAnimTimeInterval() * 2.0f;
 			if (IsMoving())
 			{
-				info->m_flWeight = MAX( info->m_flWeight - 0.2, 0.0 );
+				info->m_flWeight = MAX( info->m_flWeight - flDelta, 0.0f );
 			}
 			else
 			{
-				info->m_flWeight = MIN( info->m_flWeight + 0.2, 1.0 );
+				info->m_flWeight = MIN( info->m_flWeight + flDelta, 1.0f );
 			}
 		}
+#line 1842
 
 		// 3x^2-2x^3
 		float spline = 3 * info->m_flWeight * info->m_flWeight - 2 * info->m_flWeight * info->m_flWeight * info->m_flWeight;

@@ -1,0 +1,35 @@
+diff --git a/game/shared/bms/lensflare.cpp b/game/shared/bms/lensflare.cpp
+index 07cab3967..95cb2244e 100644
+--- a/game/shared/bms/lensflare.cpp
++++ b/game/shared/bms/lensflare.cpp
+@@ -1387,22 +1387,24 @@ void C_Lensflare::DrawFlareQuad( IMaterial *pMaterial, int x, int y, int w, int
+ 	pRenderContext->LoadIdentity();
+ 
+ 	pRenderContext->Bind( pMaterial );
+-	IMesh *pMesh = pRenderContext->GetDynamicMesh( true );
+-
+ 	CMeshBuilder meshBuilder;
++	IMesh *pMesh = pRenderContext->GetDynamicMesh( true );
+ 	meshBuilder.Begin( pMesh, MATERIAL_QUADS, 1 );
+ 
++	float flLeft = x - 0.5f;
+ 	float flRight = ( x + w ) - 0.5f;
++	float flTop = y - 0.5f;
++	float flBottom = ( y + h ) - 0.5f;
+ 
+ 	int vx, vy, vw, vh;
+ 	pRenderContext->GetViewport( vx, vy, vw, vh );
+ 
+ 	flRight = 2.0f * flRight / vw - 1.0f;
+-	float flLeft = 2.0f * ( x - 0.5f ) / vw - 1.0f;
+-	float flBottom = -2.0f * ( ( y + h ) - 0.5f ) / vh + 1.0f;
+-	float flTop = -2.0f * ( y - 0.5f ) / vh + 1.0f;
++	flLeft = 2.0f * flLeft / vw - 1.0f;
++	flBottom = -2.0f * flBottom / vh + 1.0f;
++	flTop = -2.0f * flTop / vh + 1.0f;
+ 
+-	float flCenterX = flLeft + ( flRight - flLeft ) * 0.5f;
++	float flCenterX = flLeft + ( flRight - flLeft ) * 0.5;
+ 	float flHeight = flTop - flBottom;
+ 
+ 	for ( int i = 0; i < 4; i++ )

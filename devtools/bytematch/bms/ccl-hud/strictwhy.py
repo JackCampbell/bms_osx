@@ -17,8 +17,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--objdir', default=os.path.join(T.TREE, 'game', 'client', 'obj_hud3'))
     ap.add_argument('--tu', type=int, action='append', default=[])
+    ap.add_argument('--map', default=T.MAP)
     a = ap.parse_args()
-    R = load_retail(T.RETAIL, maps=[T.MAP], targets=True)
+    R = load_retail(T.RETAIL, maps=[a.map], targets=True)
     tus = {t['link_index']: t for t in json.load(open(T.MANIFEST))['tus']}
     T.apply_boundaries(tus)
     extras = T.extra_objects()

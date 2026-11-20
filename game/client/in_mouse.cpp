@@ -28,6 +28,9 @@
 #include "tier1/convar_serverbounded.h"
 #include "cam_thirdperson.h"
 #include "inputsystem/iinputsystem.h"
+#include "bms_weapon_base.h"
+#include "bms_shareddefs.h"
+#include "c_bms_player.h"
 
 #if defined( _X360 )
 #include "xbox/xbox_win32stubs.h"
@@ -83,13 +86,14 @@ extern ConVar thirdperson_platformer;
 
 static ConVar m_filter( "m_filter","0", FCVAR_ARCHIVE, "Mouse filtering (set this to 1 to average the mouse over 2 frames)." );
 ConVar sensitivity( "sensitivity","3", FCVAR_ARCHIVE, "Mouse sensitivity.", true, 0.0001f, true, 10000000 );
+ConVar sensitivity_IronSightMultiplier( "sensitivity_IronSightMultiplier","0.50", FCVAR_ARCHIVE, "Mouse sensitivity.", true, 0.0001f, true, 10000000 );
 
 static ConVar m_side( "m_side","0.8", FCVAR_ARCHIVE, "Mouse side factor." );
 static ConVar m_yaw( "m_yaw","0.022", FCVAR_ARCHIVE, "Mouse yaw factor." );
 static ConVar m_forward( "m_forward","1", FCVAR_ARCHIVE, "Mouse forward factor." );
 
 static ConVar m_customaccel( "m_customaccel", "0", FCVAR_ARCHIVE, "Custom mouse acceleration:"
-	"\n0: custom accelaration disabled"
+	"\n0: custom acceleration disabled"
 	"\n1: mouse_acceleration = min(m_customaccel_max, pow(raw_mouse_delta, m_customaccel_exponent) * m_customaccel_scale + sensitivity)"
 	"\n2: Same as 1, with but x and y sensitivity are scaled by m_pitch and m_yaw respectively."
 	"\n3: mouse_acceleration = pow(raw_mouse_delta, m_customaccel_exponent - 1) * sensitivity"
@@ -102,7 +106,7 @@ static ConVar m_mousespeed( "m_mousespeed", "1", FCVAR_ARCHIVE, "Windows mouse a
 static ConVar m_mouseaccel1( "m_mouseaccel1", "0", FCVAR_ARCHIVE, "Windows mouse acceleration initial threshold (2x movement).", true, 0, false, 0.0f );
 static ConVar m_mouseaccel2( "m_mouseaccel2", "0", FCVAR_ARCHIVE, "Windows mouse acceleration secondary threshold (4x movement).", true, 0, false, 0.0f );
 
-static ConVar m_rawinput( "m_rawinput", "0", FCVAR_ARCHIVE, "Use Raw Input for mouse input.");
+static ConVar m_rawinput( "m_rawinput", "1", FCVAR_ARCHIVE, "Use Raw Input for mouse input.");
 
 #if DEBUG
 ConVar cl_mouselook( "cl_mouselook", "1", FCVAR_ARCHIVE, "Set to 1 to use mouse for look, 0 for keyboard look." );
@@ -398,8 +402,20 @@ void CInput::ScaleMouse( float *x, float *y )
 	float mx = *x;
 	float my = *y;
 
+	float flSensitivityMultiplier = 1.0f;
+	C_BlackMesaPlayer *pPlayer = ToBlackMesaPlayer( C_BasePlayer::GetLocalPlayer() );
+	if ( pPlayer )
+	{
+		C_BlackMesaBaseWeapon *pWeapon = pPlayer->GetActiveBlackMesaWeapon();
+		if ( pWeapon && pWeapon->InIronsights() && pWeapon->GetWeaponID() == WEAPON_CROSSBOW )
+		{
+			flSensitivityMultiplier = sensitivity_IronSightMultiplier.GetFloat();
+		}
+	}
+
 	float mouse_sensitivity = ( gHUD.GetSensitivity() != 0 ) 
 		?  gHUD.GetSensitivity() : sensitivity.GetFloat();
+	mouse_sensitivity *= flSensitivityMultiplier;
 
 	if ( m_customaccel.GetInt() == 1 ||  m_customaccel.GetInt() == 2 ) 
 	{ 
@@ -669,6 +685,11 @@ void CInput::MouseMove( CUserCmd *cmd )
 
 		// Latch accumulated mouse movements and reset accumulators
 		GetAccumulatedMouseDeltasAndResetAccumulators( &mx, &my );
+
+		if ( m_bInputDebug )
+		{
+			engine->Con_NPrintf( m_nInputDebugLine++, "Mouse delta: %f, %f", mx, my );
+		}
 
 		// Filter, etc. the delta values and place into mouse_x and mouse_y
 		GetMouseDelta( mx, my, &mouse_x, &mouse_y );

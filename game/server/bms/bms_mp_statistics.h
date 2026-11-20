@@ -13,7 +13,7 @@
 #include "igamesystem.h"
 #include "GameEventListener.h"
 #include "utlmap.h"
-#include "utlsortvector.h"
+#include "UtlSortVector.h"
 #include "utlstring.h"
 
 struct PlayerStatistics

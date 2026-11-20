@@ -213,7 +213,7 @@ void CAI_ScriptedSequence::Spawn( void )
 	if ( !GetEntityName() || ( m_spawnflags & SF_SCRIPT_START_ON_SPAWN ) )
 	{
 		StartThink();
-		SetNextThink( gpGlobals->curtime + 1.0f );
+		SetNextThink( gpGlobals->curtime );
 
 		//
 		// If we have a name, wait for a BeginSequence input to play the

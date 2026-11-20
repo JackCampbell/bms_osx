@@ -1,0 +1,12 @@
+diff --git a/game/client/bms/c_bms_player.h b/game/client/bms/c_bms_player.h
+index bafabd26b..a024b543b 100644
+--- a/game/client/bms/c_bms_player.h
++++ b/game/client/bms/c_bms_player.h
+@@ -205,7 +205,6 @@ inline C_BlackMesaPlayer *ToBlackMesaPlayer( C_BaseEntity *pEntity )
+ 	return static_cast< C_BlackMesaPlayer * >( pEntity );
+ }
+ 
+-C_BlackMesaPlayer *GetLocalBlackMesaPlayer( void );
+ // The local player, or the player it is spectating in first person.
+ C_BasePlayer *GetLocalOrObservedPlayer( void );
+ // The local player, or the player it is spectating in first person or chase mode.

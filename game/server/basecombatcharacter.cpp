@@ -724,6 +724,8 @@ CBaseCombatCharacter::CBaseCombatCharacter( void )
 	m_impactEnergyScale = 1.0f;
 
 	m_bForceServerRagdoll = ai_force_serverside_ragdolls.GetBool();
+	m_bForceServerGibs = false;
+#line 728
 
 #ifdef GLOWS_ENABLE
 	m_bGlowEnabled.Set( false );
@@ -760,6 +762,9 @@ void CBaseCombatCharacter::Spawn( void )
 	// not standing on a nav area yet
 	ClearLastKnownArea();
 
+	m_weaponFiredTimer.Invalidate();
+	m_inCombatThrottleTimer.Invalidate();
+#line 763
 }
 
 //-----------------------------------------------------------------------------
@@ -1500,85 +1505,19 @@ bool CBaseCombatCharacter::BecomeRagdollBoogie( CBaseEntity *pKiller, const Vect
 //-----------------------------------------------------------------------------
 bool CBaseCombatCharacter::BecomeRagdoll( const CTakeDamageInfo &info, const Vector &forceVector )
 {
-	if ( (info.GetDamageType() & DMG_VEHICLE) && !g_pGameRules->IsMultiplayer() )
+	if ( IsNPC() && m_bForceServerRagdoll && CanBecomeServerRagdoll() )
 	{
-		CTakeDamageInfo info2 = info;
-		info2.SetDamageForce( forceVector );
-		Vector pos = info2.GetDamagePosition();
-		float flAbsMinsZ = GetAbsOrigin().z + WorldAlignMins().z;
-		if ( (pos.z - flAbsMinsZ) < 24 )
-		{
-			// HACKHACK: Make sure the vehicle impact is at least 2ft off the ground
-			pos.z = flAbsMinsZ + 24;
-			info2.SetDamagePosition( pos );
-		}
+		//Fix up the force applied to server side ragdolls. This fixes magnets not affecting them.
+		CTakeDamageInfo newinfo = info;
+		newinfo.SetDamageForce( forceVector );
 
-// UNDONE: Put in a real sound cue here, don't do this bogus hack anymore
-#if 0
-		Vector soundOrigin = info.GetDamagePosition();
-		CPASAttenuationFilter filter( soundOrigin );
-
-		EmitSound_t ep;
-		ep.m_nChannel = CHAN_STATIC;
-		ep.m_pSoundName = "NPC_MetroPolice.HitByVehicle";
-		ep.m_flVolume = 1.0f;
-		ep.m_SoundLevel = SNDLVL_NORM;
-		ep.m_pOrigin = &soundOrigin;
-
-		EmitSound( filter, SOUND_FROM_WORLD, ep );
-#endif
-		// in single player create ragdolls on the server when the player hits someone
-		// with their vehicle - for more dramatic death/collisions
-		CBaseEntity *pRagdoll = CreateServerRagdoll( this, m_nForceBone, info2, COLLISION_GROUP_INTERACTIVE_DEBRIS, true );
-		FixupBurningServerRagdoll( pRagdoll );
-		RemoveDeferred();
-		return true;
-	}
-
-	//Fix up the force applied to server side ragdolls. This fixes magnets not affecting them.
-	CTakeDamageInfo newinfo = info;
-	newinfo.SetDamageForce( forceVector );
-
-#ifdef HL2_EPISODIC
-	// Burning corpses are server-side in episodic, if we're in darkness mode
-	if ( IsOnFire() && HL2GameRules()->IsAlyxInDarknessMode() )
-	{
-		CBaseEntity *pRagdoll = CreateServerRagdoll( this, m_nForceBone, newinfo, COLLISION_GROUP_DEBRIS );
-		FixupBurningServerRagdoll( pRagdoll );
-		RemoveDeferred();
-		return true;
-	}
-#endif
-
-#ifdef HL2_DLL	
-
-	bool bMegaPhyscannonActive = false;
-#if !defined( HL2MP )
-	bMegaPhyscannonActive = HL2GameRules()->MegaPhyscannonActive();
-#endif // !HL2MP
-
-	// Mega physgun requires everything to be a server-side ragdoll
-	if ( m_bForceServerRagdoll == true || ( ( bMegaPhyscannonActive == true ) && !IsPlayer() && Classify() != CLASS_PLAYER_ALLY_VITAL && Classify() != CLASS_PLAYER_ALLY ) )
-	{
-		if ( CanBecomeServerRagdoll() == false )
-			return false;
-
-		//FIXME: This is fairly leafy to be here, but time is short!
 		CBaseEntity *pRagdoll = CreateServerRagdoll( this, m_nForceBone, newinfo, COLLISION_GROUP_INTERACTIVE_DEBRIS, true );
+#line 1504
 		FixupBurningServerRagdoll( pRagdoll );
-		PhysSetEntityGameFlags( pRagdoll, FVPHYSICS_NO_SELF_COLLISIONS );
-		RemoveDeferred();
-
-		return true;
-	}
-
-	if( hl2_episodic.GetBool() && Classify() == CLASS_PLAYER_ALLY_VITAL )
-	{
-		CreateServerRagdoll( this, m_nForceBone, newinfo, COLLISION_GROUP_INTERACTIVE_DEBRIS, true );
 		RemoveDeferred();
 		return true;
 	}
-#endif //HL2_DLL
+#line 1553
 
 	return BecomeRagdollOnClient( forceVector );
 }
@@ -1592,6 +1531,16 @@ Killed
 void CBaseCombatCharacter::Event_Killed( const CTakeDamageInfo &info )
 {
 	extern ConVar npc_vphysics;
+
+	if ( info.GetAttacker() )
+	{
+		CBaseCombatCharacter *pKiller = info.GetAttacker()->MyCombatCharacterPointer();
+		if ( pKiller && pKiller->ShouldKnowOfVictimsDeath( this ) )
+		{
+			pKiller->DeathNotice( this );
+		}
+	}
+#line 1566
 
 	// Advance life state to dying
 	m_lifeState = LIFE_DYING;
@@ -1634,6 +1583,12 @@ void CBaseCombatCharacter::Event_Killed( const CTakeDamageInfo &info )
 		g_EventQueue.AddEvent( info.GetAttacker(), "KilledNPC", 0.3, this, this );
 	}
 	SendOnKilledGameEvent( info );
+
+	if ( info.GetDamageCustom() == 3 )
+	{
+		m_nDeathFlags |= 2;
+	}
+#line 1608
 
 	// Ragdoll unless we've gibbed
 	if ( ShouldGib( info ) == false )
@@ -1945,7 +1900,7 @@ void CBaseCombatCharacter::Weapon_Drop( CBaseCombatWeapon *pWeapon, const Vector
 	{
 		Vector vThrowPos = Weapon_ShootPosition() - Vector(0,0,12);
 
-		if( UTIL_PointContents(vThrowPos) & CONTENTS_SOLID )
+		if( UTIL_PointContents(vThrowPos, CONTENTS_SOLID) & CONTENTS_SOLID )
 		{
 			Msg("Weapon spawning in solid!\n");
 		}
@@ -2080,6 +2035,9 @@ void CBaseCombatCharacter::SetLightingOriginRelative( CBaseEntity *pLightingOrig
 //-----------------------------------------------------------------------------
 void CBaseCombatCharacter::Weapon_Equip( CBaseCombatWeapon *pWeapon )
 {
+	bool bSuppressSound = pWeapon->HasSpawnFlags( SF_WEAPON_NO_PICKUP_SOUND );
+
+#line 2054
 	// Add the weapon to my weapon inventory
 	for (int i=0;i<MAX_WEAPONS;i++) 
 	{
@@ -2096,44 +2054,35 @@ void CBaseCombatCharacter::Weapon_Equip( CBaseCombatWeapon *pWeapon )
 	// ----------------------
 	//  Give Primary Ammo
 	// ----------------------
-	// If gun doesn't use clips, just give ammo
-	if (pWeapon->GetMaxClip1() == -1)
-	{
-#ifdef HL2_DLL
-		if( FStrEq(STRING(gpGlobals->mapname), "d3_c17_09") && FClassnameIs(pWeapon, "weapon_rpg") && pWeapon->NameMatches("player_spawn_items") )
-		{
-			// !!!HACK - Don't give any ammo with the spawn equipment RPG in d3_c17_09. This is a chapter
-			// start and the map is way to easy if you start with 3 RPG rounds. It's fine if a player conserves
-			// them and uses them here, but it's not OK to start with enough ammo to bypass the snipers completely.
-			GiveAmmo( 0, pWeapon->m_iPrimaryAmmoType); 
-		}
-		else
-#endif // HL2_DLL
-		GiveAmmo(pWeapon->GetDefaultClip1(), pWeapon->m_iPrimaryAmmoType); 
-	}
 	// If default ammo given is greater than clip
 	// size, fill clips and give extra ammo
-	else if (pWeapon->GetDefaultClip1() >  pWeapon->GetMaxClip1() )
+	if ( pWeapon->GetMaxClip1() != -1 )
+	if ( pWeapon->GetDefaultClip1() > pWeapon->GetMaxClip1() )
 	{
 		pWeapon->m_iClip1 = pWeapon->GetMaxClip1();
-		GiveAmmo( (pWeapon->GetDefaultClip1() - pWeapon->GetMaxClip1()), pWeapon->m_iPrimaryAmmoType); 
+		GiveAmmo( (pWeapon->GetDefaultClip1() - pWeapon->GetMaxClip1()), pWeapon->m_iPrimaryAmmoType, bSuppressSound ); 
 	}
+
+	// Give the ammo the weapon carries
+	int iPrimaryAmmo = Max( 0, pWeapon->GetPrimaryAmmoCount() );
+	int iPrimaryGiven = GiveAmmo( iPrimaryAmmo, pWeapon->m_iPrimaryAmmoType, bSuppressSound );
+	pWeapon->SetPrimaryAmmoCount( Max( 0, iPrimaryAmmo - iPrimaryGiven ) );
+#line 2092
 
 	// ----------------------
 	//  Give Secondary Ammo
 	// ----------------------
-	// If gun doesn't use clips, just give ammo
-	if (pWeapon->GetMaxClip2() == -1)
-	{
-		GiveAmmo(pWeapon->GetDefaultClip2(), pWeapon->m_iSecondaryAmmoType); 
-	}
-	// If default ammo given is greater than clip
-	// size, fill clips and give extra ammo
-	else if ( pWeapon->GetDefaultClip2() > pWeapon->GetMaxClip2() )
+	if ( pWeapon->GetMaxClip2() != -1 )
+	if ( pWeapon->GetDefaultClip2() > pWeapon->GetMaxClip2() )
 	{
 		pWeapon->m_iClip2 = pWeapon->GetMaxClip2();
-		GiveAmmo( (pWeapon->GetDefaultClip2() - pWeapon->GetMaxClip2()), pWeapon->m_iSecondaryAmmoType); 
+		GiveAmmo( (pWeapon->GetDefaultClip2() - pWeapon->GetMaxClip2()), pWeapon->m_iSecondaryAmmoType, bSuppressSound ); 
 	}
+
+	int iSecondaryAmmo = Max( 0, pWeapon->GetSecondaryAmmoCount() );
+	int iSecondaryGiven = GiveAmmo( iSecondaryAmmo, pWeapon->m_iSecondaryAmmoType, bSuppressSound );
+	pWeapon->SetSecondaryAmmoCount( Max( 0, iSecondaryAmmo - iSecondaryGiven ) );
+#line 2108
 
 	pWeapon->Equip( this );
 
@@ -2430,12 +2379,6 @@ int CBaseCombatCharacter::OnTakeDamage( const CTakeDamageInfo &info )
 		retVal = OnTakeDamage_Alive( info );
 		if ( m_iHealth <= 0 )
 		{
-			IPhysicsObject *pPhysics = VPhysicsGetObject();
-			if ( pPhysics )
-			{
-				pPhysics->EnableCollisions( false );
-			}
-			
 			bool bGibbed = false;
 
 			Event_Killed( info );
@@ -2451,6 +2394,7 @@ int CBaseCombatCharacter::OnTakeDamage( const CTakeDamageInfo &info )
 				Event_Dying( info );
 			}
 		}
+#line 2401
 		return retVal;
 		break;
 
@@ -2472,6 +2416,26 @@ int CBaseCombatCharacter::OnTakeDamage( const CTakeDamageInfo &info )
 
 int CBaseCombatCharacter::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 {
+	float flDamage = info.GetDamage();
+	if ( ( info.GetDamageType() & DMG_CRUSH ) && info.GetInflictor() )
+	{
+		CPhysicsProp *pProp = dynamic_cast< CPhysicsProp * >( info.GetInflictor() );
+		if ( pProp )
+		{
+			flDamage *= pProp->m_flPhysicsDamageScale;
+			if ( pProp->m_flPhysicsDamageLimit > 0 )
+			{
+				flDamage = MIN( flDamage, pProp->m_flPhysicsDamageLimit );
+			}
+		}
+	}
+
+	if ( info.GetDamageType() & DMG_ACID )
+	{
+		ProcessDetailModelFx( this, 2 );
+	}
+
+#line 2446
 	// grab the vector of the incoming attack. ( pretend that the inflictor is a little lower than it really is, so the body will tend to fly upward a bit).
 	Vector vecDir = vec3_origin;
 	if (info.GetInflictor())
@@ -2486,8 +2450,8 @@ int CBaseCombatCharacter::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	if ( m_takedamage != DAMAGE_EVENTS_ONLY )
 	{
 		// Separate the fractional amount of damage from the whole
-		float flFractionalDamage = info.GetDamage() - floor( info.GetDamage() );
-		float flIntegerDamage = info.GetDamage() - flFractionalDamage;
+		float flFractionalDamage = flDamage - floor( flDamage );
+		float flIntegerDamage = flDamage - flFractionalDamage;
 
 		// Add fractional damage to the accumulator
 		m_flDamageAccumulator += flFractionalDamage;
@@ -2782,11 +2746,22 @@ Vector CBaseCombatCharacter::Weapon_ShootPosition( )
 
 	AngleVectors( GetAbsAngles(), &forward, &right, &up );
 
-	Vector vecSrc = GetAbsOrigin() 
+	Vector vecHackedSrc = GetAbsOrigin() 
 					+ forward * m_HackedGunPos.y 
 					+ right * m_HackedGunPos.x 
 					+ up * m_HackedGunPos.z;
 
+	Vector vecSrc = vecHackedSrc;
+#line 2761
+	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
+	if ( pWeapon && IsNPC() )
+	{
+		if ( !pWeapon->GetAttachment( "muzzle", vecSrc ) )
+			vecSrc = vecHackedSrc;
+#line 2767
+	}
+
+#line 2761
 	return vecSrc;
 }
 
@@ -2846,17 +2821,7 @@ bool CBaseCombatCharacter::Weapon_IsOnGround( CBaseCombatWeapon *pWeapon )
 CBaseEntity *CBaseCombatCharacter::Weapon_FindUsable( const Vector &range )
 {
 	bool bConservative = false;
-
-#ifdef HL2_DLL
-	if( hl2_episodic.GetBool() && !GetActiveWeapon() )
-	{
-		// Unarmed citizens are conservative in their weapon finding
-		if ( Classify() != CLASS_PLAYER_ALLY_VITAL )
-		{
-			bConservative = true;
-		}
-	}
-#endif
+#line 2831
 
 	CBaseCombatWeapon *weaponList[64];
 	CBaseCombatWeapon *pBestWeapon = NULL;
@@ -3048,15 +3013,7 @@ float CBaseCombatCharacter::CalculatePhysicsStressDamage( vphysics_objectstress_
 
 void CBaseCombatCharacter::ApplyStressDamage( IPhysicsObject *pPhysics, bool bRequireLargeObject )
 {
-#ifdef HL2_DLL
-	if( Classify() == CLASS_PLAYER_ALLY || Classify() == CLASS_PLAYER_ALLY_VITAL )
-	{
-		// Bypass stress completely for allies and vitals.
-		if( hl2_episodic.GetBool() )
-			return;
-	}
-#endif//HL2_DLL
-
+#line 3031
 	vphysics_objectstress_t stressOut;
 	float damage = CalculatePhysicsStressDamage( &stressOut, pPhysics );
 	if ( damage > 0 )
@@ -3110,16 +3067,10 @@ void CBaseCombatCharacter::VPhysicsShadowCollision( int index, gamevcollisioneve
 
 	// Player can't damage himself if he's was physics attacker *on this frame*
 	// which can occur owing to ordering issues it appears.
-	float flOtherAttackerTime = 0.0f;
+	if ( this == pOther->HasPhysicsAttacker( 0.0f ) )
+		return;
 
-#if defined( HL2_DLL ) && !defined( HL2MP )
-	if ( HL2GameRules()->MegaPhyscannonActive() == true )
-	{
-		flOtherAttackerTime = 1.0f;
-	}
-#endif // HL2_DLL && !HL2MP
-
-	if ( this == pOther->HasPhysicsAttacker( flOtherAttackerTime ) )
+	if ( pOther->BloodColor() != DONT_BLEED && pOther->GetBaseAnimating() && pOther->GetBaseAnimating()->IsRagdoll() )
 		return;
 
 	int damageType = 0;
@@ -3134,38 +3085,11 @@ void CBaseCombatCharacter::VPhysicsShadowCollision( int index, gamevcollisioneve
 	// REVISIT: Maybe resolve this collision on death with a different (not approximately infinite like AABB tensor)
 	// inertia tensor to get torque?
 	Vector damageForce = pEvent->postVelocity[index] * pEvent->pObjects[index]->GetMass() * phys_impactforcescale.GetFloat();
-	
-	IServerVehicle *vehicleOther = pOther->GetServerVehicle();
-	if ( vehicleOther )
-	{
-		CBaseCombatCharacter *pPassenger = vehicleOther->GetPassenger();
-		if ( pPassenger != NULL )
-		{
-			// flag as vehicle damage
-			damageType |= DMG_VEHICLE;
-			// if hit by vehicle driven by player, add some upward velocity to force
-			float len = damageForce.Length();
-			damageForce.z += len*phys_upimpactforcescale.GetFloat();
-			//Msg("Force %.1f / %.1f\n", damageForce.Length(), damageForce.z );
-
-			if ( pPassenger->IsPlayer() )
-			{
-				CBasePlayer *pPlayer = assert_cast<CBasePlayer *>(pPassenger);
-				if( damage >= GetMaxHealth() )
-				{
-					pPlayer->RumbleEffect( RUMBLE_357, 0, RUMBLE_FLAG_RESTART );
-				}
-				else
-				{
-					pPlayer->RumbleEffect( RUMBLE_PISTOL, 0, RUMBLE_FLAG_RESTART );
-				}
-			}
-		}
-	}
 
 	Vector damagePos;
 	pEvent->pInternalData->GetContactPoint( damagePos );
 	CTakeDamageInfo dmgInfo( pOther, pOther, damageForce, damagePos, damage, damageType );
+#line 3130
 
 	// FIXME: is there a better way for physics objects to keep track of what root entity responsible for them moving?
 	CBasePlayer *pPlayer = pOther->HasPhysicsAttacker( 1.0 );
@@ -3606,7 +3530,6 @@ float CBaseCombatCharacter::GetTimeSinceLastInjury( int team /*= TEAM_ANY */ ) c
 //-----------------------------------------------------------------------------
 bool CBaseCombatCharacter::ShouldGib( const CTakeDamageInfo &info )
 {
-	bool bShouldGib = false;
 	if ( PropBreakablePrecacheAll( GetModelName() ) > 0 )
 	{
 		SBlackMesaGibCriteria criteria = { this, info.GetDamage(), m_iHealth - info.GetDamage(), info.GetDamageType() };
@@ -3624,9 +3547,10 @@ bool CBaseCombatCharacter::ShouldGib( const CTakeDamageInfo &info )
 				return false;
 		}
 
-		bShouldGib = BlackMesaGibManager()->ShouldGib( criteria );
+		return BlackMesaGibManager()->ShouldGib( criteria );
 	}
-	return bShouldGib;
+	return false;
+#line 3591
 }
 
 //-----------------------------------------------------------------------------

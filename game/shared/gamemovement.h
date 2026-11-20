@@ -136,7 +136,8 @@ protected:
 	{
 		GROUND = 0,
 		STUCK,
-		LADDER
+		LADDER,
+		LADDER_WEDGE
 	} IntervalType_t;
 
 	virtual int		GetCheckInterval( IntervalType_t type );

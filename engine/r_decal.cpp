@@ -662,7 +662,7 @@ void R_DecalFlushDestroyList( void )
 	s_pDecalDestroyList = NULL;
 }
 
-static void R_DecalAddToDestroyList( decal_t *pDecal )
+void R_DecalAddToDestroyList( decal_t *pDecal )
 {
 	if ( !pDecal->pDestroyList )
 	{

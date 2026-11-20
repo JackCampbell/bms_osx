@@ -171,7 +171,7 @@ bool CHudMultiplayer::ShouldDraw()
 	if ( g_pGameRules->IsCoOp() && !g_pDirectorResource )
 		return false;
 
-	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
 	if ( !pPlayer )
 		return false;
 
@@ -188,7 +188,7 @@ void CHudMultiplayer::DrawText( const wchar_t *pText, int nLength, HFont font, c
 
 bool CHudMultiplayer::GetTimerText( wchar_t *pszOut, int &nSeconds )
 {
-	C_BlackMesaPlayer *pPlayer = GetLocalBlackMesaPlayer();
+	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
 	CBM_MP_GameRules *pRules = BlackMesaMPGameRules();
 	pszOut[0] = 0;
 	nSeconds = 0;
@@ -245,7 +245,7 @@ void CHudMultiplayer::GetStatusText( wchar_t *pszOut, int nOutSize, const Color 
 
 void CHudMultiplayer::PaintCoopStatus()
 {
-	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
 	CBM_MP_GameRules *pRules = BlackMesaMPGameRules();
 	if ( !pPlayer || !pRules )
 		return;
@@ -625,7 +625,7 @@ void CHudMultiplayer::PaintDeathmatchScores( int xLeft, int xRight, int y )
 
 void CHudMultiplayer::PaintDeathmatch()
 {
-	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
 	CBM_MP_GameRules *pRules = BlackMesaMPGameRules();
 	if ( !pPlayer || !pRules || BmsUI_IsGameUIVisible() )
 		return;
@@ -692,7 +692,7 @@ void CHudMultiplayer::PaintDeathmatch()
 
 void CHudMultiplayer::PaintCoop()
 {
-	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
 	CBM_MP_GameRules *pRules = BlackMesaMPGameRules();
 	if ( !pPlayer || !pRules || !g_pDirectorResource )
 		return;
