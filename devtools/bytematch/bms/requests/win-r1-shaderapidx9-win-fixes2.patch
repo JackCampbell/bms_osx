@@ -27,8 +27,8 @@
  #else
  	if ( ( m_Caps.m_VendorID == VENDORID_NVIDIA ) || ( m_Caps.m_VendorID == VENDORID_INTEL ) )
  #endif
-@@ -1518,6 +1518,9 @@
- 	// Crowbar's fifth quality level (4) has its own shader mode 4; neither is in the public enums yet
+@@ -1515,6 +1515,9 @@
+ 	// Crowbar's fifth quality level (4) maps to CSMSHADERMODE_VERY_HIGH (4)
  	switch ( (int)nQualityLevel )
  	{
 +	case CSMQUALITY_VERY_LOW:
@@ -36,7 +36,7 @@
 +		return CSMSHADERMODE_LOW_OR_VERY_LOW;
  	case CSMQUALITY_MEDIUM: return CSMSHADERMODE_MEDIUM;
  	case CSMQUALITY_HIGH: return CSMSHADERMODE_HIGH;
- 	case 4: return (CSMShaderMode_t)4;
+ 	case 4: return CSMSHADERMODE_VERY_HIGH;
 diff --git a/materialsystem/shaderapidx9/shaderapidx8.cpp b/materialsystem/shaderapidx9/shaderapidx8.cpp
 index 6d15796a1..3840305ce 100644
 --- a/materialsystem/shaderapidx9/shaderapidx8.cpp

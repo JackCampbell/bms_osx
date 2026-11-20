@@ -41,16 +41,10 @@ SKIP_SOURCES = set()
 # duration of a build.py run and reverted afterwards.
 OVERLAYS = [
     "devtools/bytematch/bms/requests/win-r1-ivp-win-layouts.patch",
-    "devtools/bytematch/bms/requests/win-r1-stdshaders-inc-combocheck.patch",
-    "devtools/bytematch/bms/requests/win-r1-imaterialsystem-min-dxlevel-90.patch",
-    "devtools/bytematch/bms/requests/win-r1-pixelwriter-r16f-order.patch",
-    "devtools/bytematch/bms/requests/win-r1-shaderapidx9-win-fixes.patch",
     "devtools/bytematch/bms/requests/win-r1-shaderapidx9-win-fixes2.patch",
     "devtools/bytematch/bms/requests/win-r1-convar-xorfloat-inplace.patch",
     "devtools/bytematch/bms/requests/win-r1-convar-accessors-win.patch",
     "devtools/bytematch/bms/requests/win-r1-materialsystem-win-fixes.patch",
-    "devtools/bytematch/bms/requests/win-r1-cshader-index-ctor-args.patch",
-    "devtools/bytematch/bms/requests/win-r1-stdshaders-inc-ctor-args.patch",
     "devtools/bytematch/bms/requests/win-r1-stdshaders-gb-win-nontogl.patch",
     "devtools/bytematch/bms/requests/win-r1-stdshaders-win-nontogl.patch",
 ]
@@ -216,6 +210,8 @@ class Builder:
             if s["lang"] in ("c++", "c"):
                 rep = PROJECT_CL_REPLACE.get(name, {})
                 cl = [rep.get(x, x) for x in s.get("cl", m["cl"])] + FILE_CL.get(s["path"], [])
+                if not self.a.zi:
+                    cl = ["/Z7" if x == "/Zi" else x for x in cl]
                 defs = s.get("defines", m["defines"]) + EXTRA_DEFINES + PROJECT_DEFINES.get(name, [])
                 incs = s.get("includes", m["includes"])
                 pch = s.get("pch")
@@ -246,25 +242,32 @@ class Builder:
         order.sort(key=lambda k: 0 if k[3] == "create" else 1)
         for key in order:
             cl, defs, incs, pch, pch_hdr, pch_file = key
-            files = groups[key]
-            args = ["/nologo", "/c"] + list(cl)
-            if len(files) > 1 and self.a.jobs > 1:
-                args.append("/MP%d" % min(self.a.jobs, len(files)))
-                if "/Zi" in cl and "/FS" not in cl:
-                    args.append("/FS")
-            args += ["/D" + d for d in defs if d]
-            args += ["/I" + (relto(proj, i) or ".") for i in incs]
-            if pch:
-                hdr = pch_hdr or m.get("pch_header")
-                pf = (pch_file or m.get("pch_file") or "$(IntDir)/%s.pch" % name).replace("$(IntDir)/", "Release\\").replace("$(IntDir)", "Release").replace("/", "\\")
-                args += ["/Yc" + hdr if pch == "create" else "/Yu" + hdr, "/Fp" + pf]
-                os.makedirs(os.path.dirname(os.path.normpath(os.path.join(REPO, proj, pf.replace("\\", "/")))), exist_ok=True)
-            args += ["/FoRelease\\", "/FdRelease\\vc120.pdb", "/errorReport:none"]
-            args += [relto(proj, f) for f in files]
-            rc, dt = run_in(proj, "cl", args, log)
-            print("  cl %d file(s)%s rc=%d %.0fs" % (len(files), " [pch %s]" % pch if pch else "", rc, dt))
-            if rc:
-                failed += files
+            all_files = groups[key]
+            chunk_sz = len(all_files) if pch == "create" else max(1, self.a.chunk)
+            for i in range(0, len(all_files), chunk_sz):
+                files = all_files[i:i + chunk_sz]
+                args = ["/nologo", "/c"] + list(cl)
+                if len(files) > 1 and self.a.jobs > 1:
+                    args.append("/MP%d" % min(self.a.jobs, len(files)))
+                    if "/Zi" in cl and "/FS" not in cl:
+                        args.append("/FS")
+                args += ["/D" + d for d in defs if d]
+                args += ["/I" + (relto(proj, inc) or ".") for inc in incs]
+                if pch:
+                    hdr = pch_hdr or m.get("pch_header")
+                    pf = (pch_file or m.get("pch_file") or "$(IntDir)/%s.pch" % name).replace("$(IntDir)/", "Release\\").replace("$(IntDir)", "Release").replace("/", "\\")
+                    args += ["/Yc" + hdr if pch == "create" else "/Yu" + hdr, "/Fp" + pf]
+                    os.makedirs(os.path.dirname(os.path.normpath(os.path.join(REPO, proj, pf.replace("\\", "/")))), exist_ok=True)
+                args += ["/FoRelease\\", "/errorReport:none"]
+                if self.a.zi:
+                    args.append("/FdRelease\\vc120.pdb")
+                args += [relto(proj, f) for f in files]
+                rc, dt = run_in(proj, "cl", args, log)
+                tag = " [pch %s]" % pch if pch else ""
+                prog = " (%d/%d)" % (min(i + len(files), len(all_files)), len(all_files)) if len(all_files) > chunk_sz else ""
+                print("  cl %d file(s)%s%s rc=%d %.0fs" % (len(files), tag, prog, rc, dt), flush=True)
+                if rc:
+                    failed += files
         return failed
 
     def build(self, name, dep=False):
@@ -379,8 +382,10 @@ def main():
     ap.add_argument("--deps-existing", action="store_true", help="archive/link $Lib projects from their existing objects")
     ap.add_argument("--reuse-deps", action="store_true", help="reuse existing $Lib/.lib outputs without archiving/linking deps")
     ap.add_argument("--clean", action="store_true")
+    ap.add_argument("--chunk", type=int, default=25, help="max files per cl invocation")
+    ap.add_argument("--zi", action="store_true", help="use /Zi + mspdbsrv instead of /Z7 (15x slower under wine)")
     a = ap.parse_args()
-    a.jobs = min(a.jobs, 4)
+    a.jobs = min(a.jobs, 2)
     if os.path.realpath(JENKINS_LINK) != os.path.realpath(REPO):
         sys.exit("%s must link to %s (ln -sfn %s %s)" % (JENKINS_LINK, REPO, REPO, JENKINS_LINK))
     # One build per prefix at a time: the wineserver -k after links (mspdbsrv) would kill another run's tools.

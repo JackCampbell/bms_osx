@@ -428,8 +428,8 @@ index 37d30034c..635d728bf 100644
 +		DECLARE_DYNAMIC_VERTEX_SHADER( gbskin_vs30 );
 +#endif
  		SET_DYNAMIC_VERTEX_SHADER_COMBO( STATIC_LIGHTING, nVertexShaderStaticLightingVariant );
-@@ -959,5 +995,13 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
- 		SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, (int)vertexCompression );
+@@ -955,5 +991,13 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
+ 		SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, ( int ) vertexCompression );
 +#if defined( DX_TO_GL_ABSTRACTION )
  		SET_DYNAMIC_VERTEX_SHADER_CMD( DynamicCmdsOut, gbskin_vs30_togl );
 +#else
