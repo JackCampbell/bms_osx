@@ -1,0 +1,25 @@
+diff --git a/game/shared/bms/bms_shareddefs.cpp b/game/shared/bms/bms_shareddefs.cpp
+index 494d99a61..8e2b7c6c9 100644
+--- a/game/shared/bms/bms_shareddefs.cpp
++++ b/game/shared/bms/bms_shareddefs.cpp
+@@ -474,14 +474,14 @@ bool GetBoneMergePosition( CBaseAnimating *pEntity, Vector *pOrigin, QAngle *pAn
+ 
+ 	if ( !pFollow )
+ 	{
+-		if ( !pEntity->IsFollowingEntity() )
+-			return false;
+-
+-		pFollow = pEntity->GetFollowedEntity()->GetBaseAnimating();
+-		if ( !pFollow )
+-			return false;
++		if ( pEntity->IsFollowingEntity() )
++			pFollow = pEntity->GetFollowedEntity()->GetBaseAnimating();
+ 	}
+ 
++	if ( !pFollow )
++		return false;
++
++
+ 	CStudioHdr *pFollowHdr = pFollow->GetModelPtr();
+ 	CStudioHdr *pHdr = pEntity->GetModelPtr();
+ 
