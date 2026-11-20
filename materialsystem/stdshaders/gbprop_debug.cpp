@@ -319,10 +319,14 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			}
 			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant4( 0, ( int )bHasDetailTexture, nDetailBlendMode, flSpecularInBaseAlpha, fBlendFactor );
 
-			float vSpecularColor[3] = { 0.0f, 0.0f, 0.0f };
+			float vSpecularColor[3];
 			if ( info.m_nSpecularColor != -1 )
 			{
 				params[info.m_nSpecularColor]->GetVecValue( vSpecularColor, 3 );
+			}
+			else
+			{
+				vSpecularColor[0] = vSpecularColor[1] = vSpecularColor[2] = 0.0f;
 			}
 			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant4( 67, vSpecularColor[0], vSpecularColor[1], vSpecularColor[2],
 				GetFloatParam( info.m_nSpecularGloss, params, 0.0f ) );
