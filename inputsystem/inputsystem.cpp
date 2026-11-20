@@ -871,7 +871,7 @@ void CInputSystem::PollInputState_Platform()
 //-----------------------------------------------------------------------------
 void CInputSystem::DrawDebugOverlay()
 {
-	const char *pszInputSource;
+	const char *pszInputSource = "None";
 	switch ( m_nLastInputSource )
 	{
 	case INPUT_SOURCE_KEYBOARD_MOUSE:
@@ -879,9 +879,6 @@ void CInputSystem::DrawDebugOverlay()
 		break;
 	case INPUT_SOURCE_CONTROLLER:
 		pszInputSource = "Controller";
-		break;
-	default:
-		pszInputSource = "None";
 		break;
 	}
 
@@ -904,15 +901,15 @@ void CInputSystem::DrawDebugOverlay()
 	if ( !hActionSet )
 		return;
 
-	const char *pszActionSet;
+	const char *pszActionSet = "None";
 	if ( hActionSet == GetActionSetHandle( GAME_ACTION_SET_MENUCONTROLS ) )
 		pszActionSet = "MenuControls";
 	else if ( hActionSet == GetActionSetHandle( GAME_ACTION_SET_FPSCONTROLS ) )
 		pszActionSet = "FPSControls";
 	else if ( hActionSet == GetActionSetHandle( GAME_ACTION_SET_IN_GAME_HUD ) )
 		pszActionSet = "InGameHUD";
-	else
-		pszActionSet = ( hActionSet != GetActionSetHandle( GAME_ACTION_SET_SPECTATOR ) ) ? "None" : "Spectator";
+	else if ( hActionSet == GetActionSetHandle( GAME_ACTION_SET_SPECTATOR ) )
+		pszActionSet = "Spectator";
 
 	m_pEngineServer->Con_NPrintf( 11, "  Current action set: %s", pszActionSet );
 }
@@ -923,9 +920,13 @@ void CInputSystem::DrawDebugOverlay()
 //-----------------------------------------------------------------------------
 CInputSystem::CInputSystem()
 {
+	m_StartupTimeTick = 0;
+	m_nLastSampleTick = 0;
+	m_nLastPollTick = 0;
 	m_bEnabled = true;
 	m_bPumpEnabled = true;
 	m_bIsPolling = false;
+	m_nPollCount = 0;
 	m_hAttachedHWnd = 0;
 
 	memset( m_ControllerHandles, 0, sizeof( m_ControllerHandles ) );
