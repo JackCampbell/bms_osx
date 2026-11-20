@@ -1758,7 +1758,7 @@ FORCEINLINE bool NamesMatch( const char *pszQuery, const char *pszNameToMatch )
 		return (!pszQuery || *pszQuery == 0 || *pszQuery == '*');
 
 	// If the pointers are identical, we're identical
-	if ( pszNameToMatch == pszQuery )
+	if ( pszQuery == pszNameToMatch )
 		return true;
 
 	while ( *pszNameToMatch && *pszQuery )
@@ -1791,9 +1791,6 @@ FORCEINLINE bool NamesMatch( const char *pszQuery, const char *pszNameToMatch )
 inline bool FClassnameIs( C_BaseEntity *pEntity, const char *szClassname )
 { 
 	Assert( pEntity );
-	if ( pEntity == NULL )
-		return false;
-
 	return NamesMatch( szClassname, pEntity->GetClassname() );
 }
 
