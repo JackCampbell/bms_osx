@@ -3272,11 +3272,11 @@ void CNewRenderer::RenderFlashlightShadowMap()
 
 	CViewSetup shadowView;
 	Vector4D vecRect = face.m_vecUnknown4c;
-	int nSize = ( vecRect.z - vecRect.x ) * 1024.0f;
+	float flSize = vecRect.z - vecRect.x;
 	shadowView.x = vecRect.x * 1024.0f;
 	shadowView.y = vecRect.y * 1024.0f;
-	shadowView.width = nSize;
-	shadowView.height = nSize;
+	shadowView.width = flSize * 1024.0f;
+	shadowView.height = flSize * 1024.0f;
 	shadowView.m_flAspectRatio = 1.0f;
 	shadowView.origin = face.m_vecOrigin;
 	shadowView.angles = face.m_angAngles;
