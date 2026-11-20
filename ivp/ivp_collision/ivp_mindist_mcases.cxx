@@ -65,6 +65,8 @@ IVP_MRC_TYPE IVP_Mindist_Minimize_Solver::p_minimize_PF(const IVP_Compact_Edge *
 	}
     }
     IVP_ASSERT(min_edge);
+    if ( !min_edge )
+	return IVP_MRC_BACKSIDE;
     return p_minimize_PK( P, min_edge, m_cache_P, m_cache_F);   // s val in range
 }
 
@@ -408,6 +410,8 @@ IVP_MRC_TYPE IVP_Mindist_Minimize_Solver::p_minimize_Leave_KK(const IVP_Compact_
 							      IVP_Cache_Ledge_Point *m_cache_K,
 							      IVP_Cache_Ledge_Point *m_cache_L)
 {
+    IVP_FLOAT val;
+#line 411
     if(--P_Finish_Counter < 0){
 	if( check_loop_hash(IVP_ST_EDGE, K, IVP_ST_EDGE, L) ){
 	    // we had this situation before: end
@@ -425,7 +429,7 @@ IVP_MRC_TYPE IVP_Mindist_Minimize_Solver::p_minimize_Leave_KK(const IVP_Compact_
 	IVP_U_Point diff_l_k;
 	diff_l_k.subtract(kkin.L_Los[0], &kkin.K_Los[0]);
 
-	IVP_FLOAT val = diff_l_k.dot_product(&kkin.cross_KL_Los);
+	val = diff_l_k.dot_product(&kkin.cross_KL_Los);
 	IVP_DOUBLE HH = kkin.cross_KL_Los.quad_length();
 
 	side = (*( unsigned int *)&val)>>31;
@@ -796,7 +800,7 @@ IVP_MRC_TYPE IVP_Mindist_Minimize_Solver::p_minimize_PP(const IVP_Compact_Edge *
 	    const IVP_U_Float_Point *tp_next_os = IVP_CLS.give_object_coords(e,m_cache_Pm);
 	    IVP_DOUBLE grad = Pm_P_Pmos.dot_product(tp_next_os) - dist;
 	    if (grad > 0) {
-		IVP_DOUBLE i_len = IVP_Inline_Math::isqrt_float( tp_next_os->quad_distance_to(Pm_Pmos));
+		IVP_DOUBLE i_len = IVP_Inline_Math::isqrt_float( tp_next_os->quad_distance_to(Pm_Pmos) + 1e-18f );
 		grad *= i_len;
 		if(grad > s_grad_max){	// search for greatest step to walk
 			// now we found a new smax _value, check for espilon

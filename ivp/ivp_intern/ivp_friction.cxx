@@ -1508,7 +1508,9 @@ void IVP_Friction_System::split_friction_system(IVP_Core *split_father)
 		    if(!found_mine)
 		    {
 			IVP_IF(1) { printf("removing_dist that doesnt belong to sys\n"); }
+#line 1520
 			CORE;
+#line 1512
 		    }
 		    fr_sys->remove_dist_from_system(fr_dist);
 		    new_fr_sys->add_dist_to_system(fr_dist);

@@ -37,7 +37,7 @@ class hk_Ball_Socket_Constraint : public hk_Constraint
 			return 3;
 		}
 
-		inline hk_Vector3 get_transform(int x) const
+		const hk_Vector3 &get_transform(int x) const
 		{
 			return m_translation_os_ks[x];
 		}
