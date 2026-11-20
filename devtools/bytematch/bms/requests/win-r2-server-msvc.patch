@@ -43,50 +43,6 @@ index 0428a601b..1619eb69b 100644
 +#ifdef POSIX
  COMPILE_TIME_ASSERT( sizeof( CEnv_XenPortalTemplate ) == 1124 );
 +#endif
-diff --git a/game/server/bms/misc_dead_hev.cpp b/game/server/bms/misc_dead_hev.cpp
-index 8602b4085..29570ad85 100644
---- a/game/server/bms/misc_dead_hev.cpp
-+++ b/game/server/bms/misc_dead_hev.cpp
-@@ -46,8 +46,8 @@ private:
- };
- 
- BEGIN_DATADESC( CMiscDeadHEV )
--	DEFINE_FUNCTION( TouchHEV ),
--	DEFINE_FUNCTION( DeferredInitializationThink ),
-+	DEFINE_ENTITYFUNC( TouchHEV ),
-+	DEFINE_THINKFUNC( DeferredInitializationThink ),
- 	DEFINE_FIELD( m_hLightSprite, FIELD_EHANDLE ),
- 	DEFINE_KEYFIELD( m_spriteColor, FIELD_COLOR32, "spritecolor" ),
- 	DEFINE_KEYFIELD( m_lightColor, FIELD_COLOR32, "lightcolor" ),
-@@ -172,5 +172,7 @@ void CMiscDeadHEV::ShutdownHEV( void )
- // Retail layout (server_srv.so 26713286: constructor, DeferredInitializationThink)
- class CMiscDeadHEVLayoutCheck
- {
-+#ifdef POSIX
- 	static_assert( sizeof( CMiscDeadHEV ) == 0xc70, "" );
-+#endif
- };
-diff --git a/game/server/bms/misc_xen_shield.cpp b/game/server/bms/misc_xen_shield.cpp
-index 1c68ddbb3..342ea6880 100644
---- a/game/server/bms/misc_xen_shield.cpp
-+++ b/game/server/bms/misc_xen_shield.cpp
-@@ -70,12 +70,15 @@ public:
- 		m_flHealingBeamNoiseAmplitude( 4.0f ),
- 		m_flHealingBeamStartingWidth( 2.0f ),
- 		m_flHealingBeamEndingWidth( 8.0f ),
--		m_HealingBeamColor{ 255, 255, 255, 255 },
- 		m_flLastPainTime( 0.0f ),
- 		m_bCanBeDamagedOnlyWhileHealing( false ),
- 		m_iStateCurrent( PYLON_STATE_NONE ),
- 		m_bIsImmune( false )
- 	{
-+		m_HealingBeamColor.r = 255;
-+		m_HealingBeamColor.g = 255;
-+		m_HealingBeamColor.b = 255;
-+		m_HealingBeamColor.a = 255;
- 	}
- 
- 	virtual void Spawn( void );
 diff --git a/game/server/bms/npc_beneathticle.cpp b/game/server/bms/npc_beneathticle.cpp
 index 7234bdd78..f31463e27 100644
 --- a/game/server/bms/npc_beneathticle.cpp
@@ -138,10 +94,9 @@ index 7c8569a75..e2a1aded6 100644
  	DEFINE_FIELD( m_flFlockNextSoundTime, FIELD_TIME ),
  	DEFINE_FIELD( m_flTempVar, FIELD_FLOAT ),
 diff --git a/game/server/bms/npc_hecu_marine.cpp b/game/server/bms/npc_hecu_marine.cpp
-index dbbfd9cd2..b7d3decd8 100644
 --- a/game/server/bms/npc_hecu_marine.cpp
 +++ b/game/server/bms/npc_hecu_marine.cpp
-@@ -778,7 +778,9 @@ END_DATADESC()
+@@ -792,7 +792,9 @@ END_DATADESC()
  
  LINK_ENTITY_TO_CLASS( npc_hecu_marine, CNPC_HazardousEnvironmentCombatUnit );	// sizeof 4292
  
@@ -149,8 +104,8 @@ index dbbfd9cd2..b7d3decd8 100644
  COMPILE_TIME_ASSERT( sizeof( CNPC_HazardousEnvironmentCombatUnit ) == 0x10c4 );
 +#endif
  
- AI_BEGIN_CUSTOM_NPC( npc_hecu_marine, CNPC_HazardousEnvironmentCombatUnit )
- 
+ BEGIN_DATADESC( CAI_HazardousEnvironmentCombatUnitMotor )	// base CAI_BlendedMotor
+ END_DATADESC()
 diff --git a/game/server/bms/npc_human_commander.cpp b/game/server/bms/npc_human_commander.cpp
 index 8accb3105..292244b1c 100644
 --- a/game/server/bms/npc_human_commander.cpp
@@ -310,46 +265,6 @@ index 48456e5a7..bd2483c7f 100644
  	DEFINE_INPUTFUNC( FIELD_VOID, "ClearParent", InputClearParent ),
  	DEFINE_INPUTFUNC( FIELD_VOID, "InputMesaTrainOFF", InputMesaTrainOFF ),
  	DEFINE_INPUTFUNC( FIELD_VOID, "InputMesaTrainON", InputMesaTrainON ),
-diff --git a/game/server/effects.cpp b/game/server/effects.cpp
-index af3dc4d24..1c5ff979f 100644
---- a/game/server/effects.cpp
-+++ b/game/server/effects.cpp
-@@ -1562,7 +1562,7 @@ public:
- 	DECLARE_SERVERCLASS();
- 
- private:
--#ifdef POSIX
-+#if defined(POSIX) || (defined(_MSC_VER) && _MSC_VER >= 1800)
- 	CEnvWindShared m_EnvWindShared; // FIXME - fails to compile as networked var due to operator= problem
- #else
- 	CNetworkVarEmbedded( CEnvWindShared, m_EnvWindShared );
-diff --git a/game/server/env_cascade_light.cpp b/game/server/env_cascade_light.cpp
-index dff4a2b48..33027a86d 100644
---- a/game/server/env_cascade_light.cpp
-+++ b/game/server/env_cascade_light.cpp
-@@ -599,5 +599,9 @@ void CCSMVolume::Spawn( void )
- {
- }
- 
-+#ifdef POSIX
- COMPILE_TIME_ASSERT( sizeof( CCascadeLight ) == 1016 );
-+#endif
-+#ifdef POSIX
- COMPILE_TIME_ASSERT( sizeof( CCSMVolume ) == 884 );
-+#endif
-diff --git a/game/server/props.cpp b/game/server/props.cpp
-index 30728da8c..5653efbfa 100644
---- a/game/server/props.cpp
-+++ b/game/server/props.cpp
-@@ -6420,7 +6420,7 @@ BEGIN_DATADESC( CDynamicProp_PlayerTouch )
- 	DEFINE_KEYFIELD( m_szSoundOnBreak, FIELD_STRING, "m_szSoundOnBreak" ),
- 	DEFINE_KEYFIELD( m_fGluonDmgMultiplier, FIELD_FLOAT, "fGluonDmgMultiplier" ),
- 	DEFINE_FIELD( m_fHealthWTF, FIELD_INTEGER ),
--	DEFINE_FUNCTION( BreakablePropTouch_PlayerTouch ),
-+	DEFINE_ENTITYFUNC( BreakablePropTouch_PlayerTouch ),
- 	DEFINE_INPUTFUNC( FIELD_FLOAT, "InputChangePlayerTouchDamge", InputChangePlayerTouchDamge ),
- END_DATADESC()
- 
 diff --git a/game/shared/bms/bms_player_shared.cpp b/game/shared/bms/bms_player_shared.cpp
 index 17b55edbc..e43e7efaf 100644
 --- a/game/shared/bms/bms_player_shared.cpp

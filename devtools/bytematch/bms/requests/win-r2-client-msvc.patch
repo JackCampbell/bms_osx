@@ -34,11 +34,10 @@ index 5aeffcc79..486f5ed9b 100644
  inline C_BlackMesaPlayer *ToBlackMesaPlayer( C_BasePlayer *pPlayer )
  {
 diff --git a/game/client/bms/init_0218_CInfoObserverMenu.cpp b/game/client/bms/init_0218_CInfoObserverMenu.cpp
-index 2dd75eafe..e82feaacb 100644
 --- a/game/client/bms/init_0218_CInfoObserverMenu.cpp
 +++ b/game/client/bms/init_0218_CInfoObserverMenu.cpp
-@@ -237,5 +237,9 @@ void C_LoadingScreenGenerator::GenerateImage( int nAspect )
- 		delete[] pResized;
+@@ -262,5 +262,9 @@
+ 	}
  }
  
 +#ifdef POSIX
