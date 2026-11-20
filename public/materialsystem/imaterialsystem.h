@@ -1234,10 +1234,8 @@ struct GPU_GBCsmData_t
 // the copy constructor (CShaderAPIEmpty::GetGBufferState) moves both as dwords.
 // 0x80-0x33f is the current deferred light (the client copies its
 // newLightShaderData_t there); gblight uploads 0xa0-0x3df as 52 pixel constants.
-struct GPU_GBufferState_t
+struct GPU_GBufferLight_t
 {
-	VMatrix m_matData0;
-	VMatrix m_matWorldToProjection;			// CNewRenderer::UpdatePerCamera
 	Vector m_vecLightCenter;
 	float m_flLight0;
 	Vector m_vecLightExtents;
@@ -1258,6 +1256,14 @@ struct GPU_GBufferState_t
 	float m_flLightShadowRadius[6];
 	float m_flLightAngularFalloff;
 	float m_flLightNormalBias;
+};
+
+struct GPU_GBufferState_t
+{
+	VMatrix m_matData0;
+	VMatrix m_matWorldToProjection;			// CNewRenderer::UpdatePerCamera
+	GPU_GBufferLight_t m_Light;
+#line 1256
 	float m_flInvViewWidth;
 	float m_flInvViewHeight;
 	float m_flData4;
