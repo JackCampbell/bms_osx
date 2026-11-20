@@ -509,8 +509,7 @@ void CNihiBallz::MyThink( void )
 				{
 					DevMsg( "ShockWAVE Damaged Player \n" );
 				}
-				CBaseEntity *pOwner = GetOwnerEntity();
-				pList[i]->TakeDamage( CTakeDamageInfo( pOwner, pOwner, myParams.m_fExplosionDmg, DMG_BURN ) );
+				pList[i]->TakeDamage( CTakeDamageInfo( GetOwnerEntity(), GetOwnerEntity(), myParams.m_fExplosionDmg, DMG_BURN ) );
 				VectorNormalize( vecDelta );
 				pList[i]->ApplyAbsVelocityImpulse( sk_nihi_shockwave_wave_force.GetFloat() * vecDelta.Normalized() );
 			}
@@ -650,7 +649,7 @@ void CNihiBallz::MyThink( void )
 			angles.y = AngleNormalizePositive( angles.y );
 			SetAbsAngles( angles );
 
-			Vector vecForward, vecRight, vecUp;
+			Vector vecForward, vecUp, vecRight;
 			AngleVectors( angles, &vecForward, &vecRight, &vecUp );
 
 			trace_t tr;
@@ -725,10 +724,10 @@ void CNihiBallz::MyThink( void )
 					for ( int i = 0; i < 11; i++ )
 					{
 						float flYaw = (int)( i * 16.0f + flStartYaw );
-						float flSin = sinf( DEG2RAD( flYaw ) );
 						float flCos = cosf( DEG2RAD( flYaw ) );
+						float flSin = sinf( DEG2RAD( flYaw ) );
 
-						Vector vecPos = GetAbsOrigin() + Vector( flCos * 600.0f, flSin * 600.0f, 0 );
+						Vector vecPos = GetAbsOrigin() + Vector( flCos, flSin, 0.0f ) * 600.0f;
 						Vector vecVelocity = vecPos - GetAbsOrigin();
 						vecVelocity.z = 0;
 						VectorNormalize( vecVelocity );
@@ -753,22 +752,19 @@ void CNihiBallz::MyThink( void )
 
 					EmitSound( "npc.nihilanth.shockwave_attack" );
 					EmitSound( "npc.nihilanth.shockwave_attack2" );
-					m_iShockwavesIndex = m_iShockwavesIndex + 1;
+					m_iShockwavesIndex++;
 					if ( m_iShockwavesIndex < m_nNumShockwaves )
 					{
 						m_fTimeToExplode = gpGlobals->curtime + myParams.m_fVelocityTime;
 					}
 					DispatchParticleEffect( "nihilanth_attack_shockwave_pre", GetAbsOrigin(), vec3_angle );
 					EmitSound( "npc.nihilanth.shockwave_start" );
-					if ( m_iShockwavesIndex < m_nNumShockwaves )
-						break;
-				}
-				else
-				{
-					break;
 				}
 			}
-			Explode( NULL, NULL );
+			if ( m_iShockwavesIndex >= m_nNumShockwaves )
+			{
+				Explode( NULL, NULL );
+			}
 		}
 		break;
 
