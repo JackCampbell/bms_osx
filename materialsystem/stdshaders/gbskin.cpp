@@ -240,9 +240,12 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 			{
 				pContextData->m_SemiStaticCmdsOut.SetVertexShaderTextureScaledTransform( VERTEX_SHADER_SHADER_SPECIFIC_CONST_4, info.m_nBaseTextureTransform, info.m_nDetailScale );
 			}
+			pContextData->m_SemiStaticCmdsOut.End();
 		}
-
-		pContextData->m_SemiStaticCmdsOut.End();
+		else
+		{
+			pContextData->m_SemiStaticCmdsOut.End();
+		}
 	}
 
 	if ( pShaderAPI )

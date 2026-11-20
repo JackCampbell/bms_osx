@@ -38,46 +38,36 @@ void DrawGB4Way_GBuffer( CBaseVSShader *pShader, IMaterialVar** params, IShaderD
 			pContextData->m_bTexturedPolys = ( mat_perf_test_shader.GetInt() == 4 );
 
 			int nMinimalMode = ( r_4way_minimal_mode_override.GetInt() == -1 ) ? r_4way_minimal_mode.GetBool() : r_4way_minimal_mode_override.GetInt();
-			bool bForceSingleBump = false;
-			if ( pContextData->m_bTexturedPolys || nMinimalMode > 0 || mat_perf_test_shader.GetInt() == 1 || mat_perf_test_shader.GetInt() == 3 )
-			{
-				pContextData->m_bForceMinimal = true;
-			}
-			else
-			{
-				pContextData->m_bForceMinimal = false;
-				bForceSingleBump = r_4way_force_single_bump.GetBool();
-			}
-			pContextData->m_bForceSingleBump = bForceSingleBump;
+			pContextData->m_bForceMinimal = pContextData->m_bTexturedPolys || nMinimalMode >= 1 || mat_perf_test_shader.GetInt() == 1 || mat_perf_test_shader.GetInt() == 3;
+			pContextData->m_bForceSingleBump = !pContextData->m_bForceMinimal && r_4way_force_single_bump.GetBool();
 
 			pContextData->m_bOnePixelTextures = ( mat_perf_test_shader.GetInt() == 2 || mat_perf_test_shader.GetInt() == 3 );
 		}
 
 		int nSpecMode = 0;
-		bool bHasSpecMap = false;
-		bool bShouldUseBump = false;
 		if ( !pContextData->m_bForceMinimal )
 		{
 			nSpecMode = GetIntParam( info.m_nSpecmapMode, params );
-			bHasSpecMap = nSpecMode && ( info.m_nSpecmapTexture != -1 ) && params[info.m_nSpecmapTexture]->IsTexture();
-			bShouldUseBump = g_pConfig->UseBumpmapping();
 		}
-		if ( !bShouldUseBump && params[info.m_nForceBumpEnable]->GetIntValue() )
-			bShouldUseBump = true;
-		bool hasBump = bShouldUseBump && params[info.m_nBumpmap]->IsTexture();
+		bool bHasSpecMap = nSpecMode && ( info.m_nSpecmapTexture != -1 ) && params[info.m_nSpecmapTexture]->IsTexture();
+		bool bShouldUseBump = ( !pContextData->m_bForceMinimal && g_pConfig->UseBumpmapping() ) || ( params[info.m_nForceBumpEnable]->GetIntValue() != 0 );
+		bool hasBump = params[info.m_nBumpmap]->IsTexture() && bShouldUseBump;
 		bool hasSSBump = hasBump && ( info.m_nSelfShadowedBumpFlag != -1 ) && ( params[info.m_nSelfShadowedBumpFlag]->GetIntValue() );
 		bool hasBump2 = params[info.m_nBasenormalmap2]->IsDefined() && hasBump && !pContextData->m_bForceSingleBump;
 		bool hasBump3 = params[info.m_nBasenormalmap3]->IsDefined() && hasBump && hasBump2;
 		bool hasBump4 = params[info.m_nBasenormalmap4]->IsDefined() && hasBump && hasBump3;
 
-		if ( !hasBump )
+		if ( hasBump )
+		{
+			if ( !hasBump2 )
+			{
+				pContextData->m_bForceSingleBump = true;
+			}
+		}
+		else
 		{
 			pContextData->m_bForceMinimal = true;
 			pContextData->m_bForceSingleBump = false;
-		}
-		else if ( !hasBump2 )
-		{
-			pContextData->m_bForceSingleBump = true;
 		}
 
 		bool bFullBlend = !pContextData->m_bForceMinimal && !pContextData->m_bForceSingleBump && params[info.m_nBaseTexture]->IsTexture();
@@ -130,11 +120,12 @@ void DrawGB4Way_GBuffer( CBaseVSShader *pShader, IMaterialVar** params, IShaderD
 
 			if ( pShaderShadow )
 			{
-				unsigned int flags = VERTEX_POSITION | VERTEX_NORMAL | VERTEX_SPECULAR | VERTEX_TANGENT_S | VERTEX_TANGENT_T;
+				unsigned int flags = VERTEX_POSITION | VERTEX_NORMAL | VERTEX_TANGENT_S | VERTEX_TANGENT_T;
 				if ( hasVertexColor )
 				{
 					flags |= VERTEX_COLOR;
 				}
+				flags |= VERTEX_SPECULAR;
 				pShaderShadow->VertexShaderVertexFormat( flags, 1, 0, 0 );
 
 				DECLARE_STATIC_VERTEX_SHADER( gb4way_gbuffer_vs30 );
@@ -225,19 +216,19 @@ void DrawGB4Way_GBuffer( CBaseVSShader *pShader, IMaterialVar** params, IShaderD
 				}
 				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 0, vBlendParams, 8 );
 
-				if ( !pContextData->m_bOnePixelTextures )
-				{
-					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER4, info.m_nBaseTexture, info.m_nBaseTextureFrame );
-					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER5, info.m_nBaseTexture2, info.m_nBaseTexture2Frame );
-					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER6, info.m_nBaseTexture3, info.m_nBaseTexture3Frame );
-					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER7, info.m_nBaseTexture4, info.m_nBaseTexture4Frame );
-				}
-				else
+				if ( pContextData->m_bOnePixelTextures )
 				{
 					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER4, TEXTURE_WHITE );
 					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER5, TEXTURE_WHITE );
 					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER6, TEXTURE_WHITE );
 					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER7, TEXTURE_WHITE );
+				}
+				else
+				{
+					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER4, info.m_nBaseTexture, info.m_nBaseTextureFrame );
+					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER5, info.m_nBaseTexture2, info.m_nBaseTexture2Frame );
+					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER6, info.m_nBaseTexture3, info.m_nBaseTexture3Frame );
+					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER7, info.m_nBaseTexture4, info.m_nBaseTexture4Frame );
 				}
 			}
 			else
@@ -247,20 +238,7 @@ void DrawGB4Way_GBuffer( CBaseVSShader *pShader, IMaterialVar** params, IShaderD
 
 			if ( hasBump )
 			{
-				if ( !pContextData->m_bOnePixelTextures )
-				{
-					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER0, info.m_nBumpmap, info.m_nBumpFrame );
-					if ( !pContextData->m_bForceSingleBump )
-					{
-						if ( hasBump2 )
-							pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER1, info.m_nBasenormalmap2, info.m_nBasenormalmap2frame );
-						if ( hasBump3 )
-							pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER2, info.m_nBasenormalmap3, info.m_nBasenormalmap3frame );
-						if ( hasBump4 )
-							pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER3, info.m_nBasenormalmap4, info.m_nBasenormalmap4frame );
-					}
-				}
-				else
+				if ( pContextData->m_bOnePixelTextures )
 				{
 					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER0, TEXTURE_NORMALMAP_FLAT );
 					if ( !pContextData->m_bForceSingleBump )
@@ -273,17 +251,30 @@ void DrawGB4Way_GBuffer( CBaseVSShader *pShader, IMaterialVar** params, IShaderD
 							pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER3, TEXTURE_NORMALMAP_FLAT );
 					}
 				}
+				else
+				{
+					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER0, info.m_nBumpmap, info.m_nBumpFrame );
+					if ( !pContextData->m_bForceSingleBump )
+					{
+						if ( hasBump2 )
+							pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER1, info.m_nBasenormalmap2, info.m_nBasenormalmap2frame );
+						if ( hasBump3 )
+							pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER2, info.m_nBasenormalmap3, info.m_nBasenormalmap3frame );
+						if ( hasBump4 )
+							pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER3, info.m_nBasenormalmap4, info.m_nBasenormalmap4frame );
+					}
+				}
 			}
 
 			if ( bHasSpecMap )
 			{
-				if ( !pContextData->m_bOnePixelTextures )
+				if ( pContextData->m_bOnePixelTextures )
 				{
-					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER8, info.m_nSpecmapTexture, -1 );
+					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER8, TEXTURE_WHITE );
 				}
 				else
 				{
-					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER8, TEXTURE_WHITE );
+					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER8, info.m_nSpecmapTexture, -1 );
 				}
 			}
 
