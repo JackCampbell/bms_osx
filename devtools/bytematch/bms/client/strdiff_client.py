@@ -18,7 +18,7 @@ import capstone
 HERE = os.path.dirname(os.path.abspath(__file__))
 TREE = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
 RETAIL = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/client.so'
-MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3b'
+MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3d'
 MANIFEST = os.path.join(TREE, 'devtools/bytematch/bms/manifest-client/client.manifest.json')
 BRIEFS = '/Volumes/Storage/sco/bms-survey/briefs'
 LANES = {'hud': 'bms-ccl-hud', 'npc-weapons': 'bms-ccl-npc-weapons', 'shared': 'bms-ccl-shared',
