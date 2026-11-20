@@ -1328,11 +1328,13 @@ int CXenShieldPanel::OnTakeDamage( const CTakeDamageInfo &info )
 {
 	const float flCurTime = gpGlobals->curtime;
 
-	if ( !IsAlive() || flCurTime < m_flTimeOfIntroToHappen )
+	if ( !IsAlive() )
+		return 0;
+	if ( flCurTime < m_flTimeOfIntroToHappen )
 		return 0;
 
 	CTakeDamageInfo newInfo = info;
-	newInfo.ScaleDamage( GetDamageMultiplier() );
+	newInfo.SetDamage( info.GetDamage() * GetDamageMultiplier() );
 	GetShieldController()->TakeDamage( newInfo );
 
 	m_iHealth = Max( m_iHealth - (int)info.GetDamage(), 0 );
