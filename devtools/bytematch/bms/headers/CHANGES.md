@@ -1998,6 +1998,78 @@ Rechecked under the strict matcher (FASTAS + i386 `as`, `.r3d`, int-4 `9ebdc881`
 
 Decision: **rejected / do not land**. Keep `public/gametrace.h` without SDK `CTraceListData`.
 
+### 121. Windows `filesystem_init.cpp` and `haptic_utils.cpp` fixes (intake `win-r2-headers-win-fixes.patch`)
+
+From `bms-win-r2` (`2830927a1`):
+- `public/filesystem_init.cpp`: drop the dead Win32 `_access` / `filesystem_steam.dll` fallback in
+  `FileSystem_GetFileSystemDLLName` (`#if 0 // !defined( _X360 ) && !defined( POSIX )`). Retail Windows
+  `launcher.dll` (`0x10001900`) returns `FS_OK` immediately after formatting `filesystem_stdio.dll`, matching the
+  existing POSIX skip.
+- `public/haptics/haptic_utils.cpp`: `ConnectHaptics` disables Falcon DLL loading and instantiates
+  `CHapticsStubbed` directly (`pFalconModule = 0; haptics = new CHapticsStubbed;`), matching retail Windows
+  `client.dll` (47 B exact). `haptic_utils.cpp` is compiled only under `[$WIN32]`.
+
+Linux verification (FASTAS + i386 `as`, `same.sh`): `filesystem_init.o` in `launcher` (int-4 `9ebdc881`),
+`dedicated_srv` (int-4 `9ebdc881`), and `engine_srv` (er3 `0e6e729a0`) is 100% byte-identical (`dis_same sym_same
+sec_same`, 51 non-debug sections in all three); `haptic_utils.cpp` is not built on Linux. 0 regressions.
+
+### 122. `RenderTargetSizeMode_t` modes 10-14 and `TEXTUREFLAGS_SHAREABLE` (`bms-render-r2 56baaba8e` note)
+
+- `public/materialsystem/imaterialsystem.h`: adds Crowbar's five fractional framebuffer render-target size modes to
+  `enum RenderTargetSizeMode_t` using the exact names already used by `engine/matsys_interface.cpp`:
+  `RT_SIZE_HALF_FRAME_BUFFER = 10` (`/2`), `RT_SIZE_EIGHTH_FRAME_BUFFER = 11` (`/8`),
+  `RT_SIZE_SIXTEENTH_FRAME_BUFFER = 12` (`/16`), `RT_SIZE_THIRTYSECOND_FRAME_BUFFER = 13` (`/32`),
+  `RT_SIZE_QUARTER_FRAME_BUFFER = 14` (`/4`), with `#line 566` keeping downstream `Assert` line numbers intact.
+- `public/vtf/vtf.h`: adds `TEXTUREFLAGS_SHAREABLE = 0x10000000` as an alias alongside
+  `TEXTUREFLAGS_UNUSED_10000000 = 0x10000000` (with `#line 76`), so existing callers (`materialsystem/ctexture.cpp`,
+  `vguimatsurface/TextureDictionary.cpp`) continue to compile without breakage while new callers can use
+  `TEXTUREFLAGS_SHAREABLE`.
+
+Linux verification (FASTAS + i386 `as`, `same.sh`): `materialsystem_srv` `cmaterialsystem.o` (790), `ctexture.o`
+(overlaid from `bms-render-r2 56baaba8e`, 333), `texturemanager.o` (556), `engine.so` `matsys_interface.o` (87,
+compiles cleanly alongside its local `#define RT_SIZE_*`), and `vguimatsurface.so` `TextureDictionary.o` (81) are
+all 100% byte-identical (`dis_same sym_same sec_same`). 0 regressions.
+
+### 123. `IMatRenderContext::BindLocalCubemap` default origin (`bms-client-r2` `bms-client-notes.md` note)
+
+`public/materialsystem/imaterialsystem.h`: adds default second parameter `= Vector( -32768.0f, -32768.0f, -32768.0f )`
+to `IMatRenderContext::BindLocalCubemap( ITexture *pTexture, const Vector &vecOrigin = Vector( -32768.0f, -32768.0f,
+-32768.0f ) ) = 0` (matching retail `basemodelpanel.cpp::Paint`, `modelloader.cpp`, `init_0276`). Non-breaking: all
+existing 2-arg callers are unchanged. Linux verification (FASTAS + i386 `as`, `same.sh`): `engine.so` `l_studio.o`
+(283) and `modelloader.o` (228), `client.so` `basemodelpanel.o` (497) are all 100% byte-identical (`dis_same sym_same
+sec_same`). 0 regressions.
+
+### 124. `GPU_GBufferState_t` embeds named `GPU_GBufferLight_t` substruct (intake `win-r2-gbufferstate-substruct.md`)
+
+`public/materialsystem/imaterialsystem.h`: extracts bytes `+0x80..+0x33f` (`m_vecLightCenter..m_flLightNormalBias`,
+`sizeof == 0x2c0`, matching `newLightShaderData_t`) into a named `struct GPU_GBufferLight_t` embedded as
+`GPU_GBufferLight_t m_Light;` inside `GPU_GBufferState_t`, with `#line 1256` preserving downstream `Assert` line
+numbers. On Windows (`bms-win-r2 2830927a1`), MSVC emits the exact out-of-line 640 B copy constructor at `0x100019e0`
+and 229 B `GPU_GBufferState_t` copy constructor at `0x10001c60`, taking `shaderapiempty.dll` from 619/620 to
+**621/621 (100.0% B, `102,400 == 102,400 +0 B` whole file)**.
+
+**MUST LAND TOGETHER** with the 3 paired caller patches (only 7 files tree-wide touch `GPU_GBufferState_t`'s light
+members):
+- `requests/headers-gbufferlight-render-r2.patch` (`bms-render-r2 56baaba8e`: `Downsample.cpp`, `copyshader.cpp`,
+  `depthcopy.cpp`, `xbownewscope_gather.cpp`)
+- `requests/headers-gbufferlight-render-gb.patch` (`bms-render-gb de31b6d9e`: `gblight.cpp`)
+- `requests/headers-gbufferlight-ccl-world-b.patch` (`bms-ccl-world-b d93d48c6f`: `newrenderer.cpp`,
+  `newpostprocess.cpp`)
+
+Linux verification (FASTAS + i386 `as`, strict `.r3e`, `same.sh`):
+- `shaderapiempty_srv` `shaderapiempty.o` (int-4 `9ebdc881`): **`dis_same sym_same sec_same` (835 non-debug sections)**.
+- `shaderapidx9` `shaderapidx8.o` (rr2 `d8123adcf`): **0/1,000 raw machine-code byte diffs**, strict `.r3e`
+  `875 / 883` -> `875 / 883` (0 regressions; only `.text` ordering of unrelated selection/stencil functions shifted).
+- `materialsystem_srv` (rr2 `d8123adcf`): `cmatnullrendercontext.o` (540, 240/240) and `mat_stub.o` (1,681, 959/959)
+  `dis_same sym_same sec_same`; `cmatrendercontext.o` **0/421 raw byte diffs** (369/379 -> 369/379);
+  `cmatqueuedrendercontext.o` **898/903 -> 901/903 (+3 net strict exact**: +4 gained `ClearBuffers`, `ClearColor3ub`,
+  `SetAmbientLight`, `ClearBuffersObeyStencilEx`, -1 `SetCurrentMaterialInternal`).
+- `stdshader_dx9` (rr2 `d8123adcf`, with paired caller edits): `copyshader.o` (90), `depthcopy.o` (86),
+  `Downsample.o` (88), `gblight.o` (89), `gbprop.o` (56), `gbskin.o` (56), `xbownewscope_gather.o` (84) — all 7
+  **`dis_same sym_same sec_same`**.
+- `client` (int-4 `9ebdc881`, with paired caller edits): `newrenderer.o` (353) and `newpostprocess.o` (349) — both
+  **`dis_same sym_same sec_same`**.
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
