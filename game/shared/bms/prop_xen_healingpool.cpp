@@ -395,7 +395,7 @@ void C_PropXenHealPool::ClientThink( void )
 
 	Vector vecPlayer = pPlayer->GetAbsOrigin();
 	float flDist = ( vecPlayer - GetAbsOrigin() ).Length();
-	float flWeight = Clamp( ( flDist - 10.0f ) / 90.0f, 0.0f, 1.0f );
+	float flWeight = Min( Max( ( flDist - 10.0f ) / 90.0f, 0.0f ), 1.0f );
 	g_pColorCorrectionMgr->SetColorCorrectionWeight( m_CCHandle, 1.0f - flWeight );
 
 	BaseClass::ClientThink();

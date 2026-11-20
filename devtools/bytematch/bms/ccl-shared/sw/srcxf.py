@@ -255,6 +255,10 @@ def count_params(lines, i):
 
 def find_method(lines, spec):
     """-> (head line, open-brace line, close-brace line) of the definition"""
+    want_line = None
+    if '@' in spec:
+        spec, ln = spec.rsplit('@', 1)
+        want_line = int(ln) - 1
     cls, meth, npar = parse_spec(spec)
     name = re.escape(meth)
     if meth.endswith('operator'):
@@ -286,6 +290,8 @@ def find_method(lines, spec):
             out.append((k, br[0], br[1]))
     if not out:
         raise SystemExit('method %s not found' % spec)
+    if want_line is not None:
+        return min(out, key=lambda r: abs(r[0] - want_line))
     if len(out) > 1:
         print('note: %d definitions match %s, using line %d' % (len(out), spec, out[0][0] + 1), file=sys.stderr)
     return out[0]
