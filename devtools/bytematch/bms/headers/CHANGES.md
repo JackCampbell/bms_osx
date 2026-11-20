@@ -1823,6 +1823,99 @@ strict): `libvstdlib_srv` 15/15, `engine_srv` 15/15, `dedicated_srv` 15/15, `Gam
 disassembly, relocations, and `.text`/`.rodata`/`.data`/`.eh_frame` are byte-identical in all four modules.
 Provenance: `/Volumes/Storage/sco/source-sdk-2013` `0d8dceea:mp/src/public/tier0/memoverride.cpp`.
 
+### 108. `CBaseBudgetPanel::PerformLayout`: loop-local `int x` and `float y`
+
+Retail `engine.so` `0x2007b0` (1,517 B) keeps the time-label loop's `x` (`int x = ...`) and FPS-label loop's
+`y` (`float y = ...`) as loop-local variables rather than writing back to the outer address-taken `int x, y`
+from `GetPos( x, y )`. Keeping `y` a `float` also preserves float subtraction in
+`( int )( budgetHistoryHeight - y - 1 - labelHeight * 0.5f )` as in retail (`subss` instead of `cvttss2si` +
+integer `sub` + `cvtsi2ss`). Strict (`int-4` 9ebdc881 snapshot, FASTAS, i386 `as`, r3c): `engine.so`
+`vgui_basebudgetpanel.o` 39 -> 40 / 40 named (10,467 -> 11,984 / 11,984 B, 100.0% whole TU;
+`CBaseBudgetPanel::PerformLayout` exact).
+
+### 109. `CNetworkVarBase` value constructor (intake `cb-weapons3-headers-networkvar-value-ctor.patch`)
+
+`explicit FORCEINLINE CNetworkVarBase( const Type &val ) : m_Value( val ) { NetworkStateChanged(); }` in
+`public/networkvar.h`. Retail's `CNPC_XortEB` and `CNPC_Xort` constructors initialise `m_nXortState` in the
+member-initializer list: a store plus `NetworkStateChanged()` with no compare against the old value, before the
+later members are constructed. `explicit` keeps `?:` with `operator const Type&()` unambiguous (e.g.
+`CountdownTimer::GetCountdownDuration`). The constructor is only reached by a `m_x( val )` initializer, which
+didn't compile before, so existing code is unchanged. Measured with FASTAS + i386 `as` and the strict matcher
+(symbols-r3 `c99eb1367`, `.r3d` client map):
+- `bms-cb-weapons3` 02a81f126 `npc_xortEB.o` with `CNPC_XortEB::CNPC_XortEB() : m_nXortState( XORT_STATE_EVIL )`
+  (cb-weapons3 lands that line): 520 -> **522 / 547** (C1/C2 constructors exact, exact bytes 57,516 -> 61,040,
+  +3,524 B), no other status change.
+- Header alone, `int-4` 9ebdc881: server_srv `bms_player`, `baseentity`, `player`, `baseanimating`,
+  `basecombatweapon_shared`, `team`, `baseplayer_shared`, `npc_xortEB` (2,857 exact) and client.so
+  `c_baseentity`, `c_baseplayer`, `c_baseanimating`, `c_bms_player`, `c_basecombatweapon`,
+  `basecombatweapon_shared`, `c_team` (2,554 exact) unchanged; disassembly, relocations, symbol tables
+  and every non-debug section byte-identical (only DWARF offsets and local label numbers move).
+
+### 110. `ABSOLUTE_MINIMUM_DXLEVEL` 90 on every platform (intake `win-r1-imaterialsystem-min-dxlevel-90.patch`)
+
+`public/materialsystem/imaterialsystem.h` defines `ABSOLUTE_MINIMUM_DXLEVEL 90` unconditionally (the 2018 leak
+had 80 off POSIX), with `#line 80` keeping the following line numbers. bms-win-r1 (229959a3a): retail Windows
+`shaderapidx9.dll` clamps to 90 in `SetMode`, `OnAdapterSet` and `GetClosestActualDXLevel`. Linux already had 90,
+so Linux objects can't change; measured anyway (FASTAS + i386 `as`, bms-render-r2 d8123adcf export):
+`shaderapidx9` `shaderapidx8`, `shaderdevicebase`, `shaderdevicedx8`, `hardwareconfig` and `materialsystem_srv`
+`cmaterialsystem` (every `ABSOLUTE_MINIMUM_DXLEVEL` user) have identical disassembly, relocations, symbol tables
+and non-debug sections.
+
+### 111. `CPixelWriter::SetPixelMemory` case order (intake `win-r1-pixelwriter-r16f-order.patch`)
+
+`IMAGE_FORMAT_R16F` moves right after `R32F` and `RGBA32323232F` after `G16R16F` (bms-win-r1 229959a3a: retail
+Windows `LockTexture` is exact with it). The case order sets GCC's jump-table block layout in every inlined
+`SetPixelMemory`. Strict (FASTAS + i386 `as`, symbols-r3 `c99eb1367` `.r3d` maps; shaderapidx9 and
+materialsystem from a bms-render-r2 d8123adcf export, the rest from the int-4 9ebdc881 snapshot):
+- `shaderapidx9` `texturedx8.o` 34 -> **35 / 35** (`LockTexture`; whole TU).
+- `materialsystem_srv` `ctexture.o` 240 -> **241 / 246** (`CTexture::SaveToFile`), `morph.o` 114 -> **115 / 115**
+  (`CMorph::RegenerateTextureBits`; whole TU), `texturemanager.o` 239 -> **242 / 244** (`RegenerateTextureBits`
+  of `CSolidTexture`, `CCheckerboardTexture`, `CSignedNormalizationCubemap`).
+- `studiorender_srv` `r_studioflex.o` 20 -> **21 / 21** (`CGlintTextureRegenerator::RegenerateTextureBits`; whole TU).
+- `GameUI` `colorpickerpanel.o` 110 -> **112 / 112** (`CColorZPreview`/`CColorXYPreview::RegenerateTextureBits`).
+- Unchanged: `engine.so` `colorcorrectionpanel.o` 472 / 473, `vguimatsurface` `TextureDictionary.o` 49 / 52,
+  `GameUI` `proceduraltexturepanel.o` 33 / 33; byte-identical: `shaderapidx8`, `cmaterialsystem`,
+  `cmatlightmaps`, `shaderapiempty_srv`, `FontTextureCache`, `bitmap`.
+
+Total +9 strict exact, 0 losses.
+
+### 112. CS:GO index constructor arguments in `DECLARE_*_SHADER` (intake `win-r1-stdshaders-index-ctor-args.md`)
+
+`public/shaderlib/cshader.h`: `DECLARE_STATIC_{PIXEL,VERTEX}_SHADER` construct `shader ## _Static_Index` with
+`( pShaderShadow, params )` and `DECLARE_DYNAMIC_{PIXEL,VERTEX}_SHADER` construct `shader ## _Dynamic_Index` with
+`( pShaderAPI )`, as CS:GO's `cshader.h` and `fxc_prep.pl` do (Kisak-Strike 9cec48ae). bms-win-r1 (229959a3a): in
+retail Windows `stdshader_dx9.dll` every out-of-line `*_Static_Index` constructor ends in `ret 8` and every
+`*_Dynamic_Index` one takes one argument; with argument-less constructors 41 of 58 static and 9 of 14 dynamic
+constructors miss, and every `Draw*` caller misses by the pushes (about 150-200 KB). bms-render-r2 owns the
+generated headers: `requests/headers-render-stdshaders-index-ctor-args.patch` (all 515 `fxctmp9` constructors,
+`gen_inc.py`, `incorder.py`, two direct index objects in `eyes_dx8_dx9_helper.cpp`, CS:GO's
+`SetSpriteCommonShadowState( unsigned int, IMaterialVar **params )` in `sprite_dx9.cpp`). **Both halves must land
+in the same merge.** Linux, every stdshader_dx9 (138) and stdshader_dbg (7) TU on a bms-render-r2 d8123adcf
+export with the patch (FASTAS + i386 `as`, strict, `.r3d`): 143 objects have identical disassembly, relocations,
+symbols and non-debug sections; `sprite_dx9.o` 33/34 -> 33/33 named with `OnDrawElements` exact (8,309 B) and
+35/35 functions found in retail (the 821 B `SetSpriteCommonDynamicState` is now out of line as retail's at
+0xefa60); `spritecard.o` 20/21 unchanged (two stack slots swap in its non-exact function). Symbols: stdshader_dx9
+0xef6b0 is `Sprite_DX9::CShader::SetSpriteCommonShadowState(unsigned int, IMaterialVar**)`, 0xefa60 (821 B)
+`SetSpriteCommonDynamicState(unsigned int)`. `headers/incctor.py` rewrites a directory of headers.
+
+### 113. `PARTITION_ENGINE_PUSHABLE` (intake `server-r2-ispatialpartition-pushable.patch`)
+
+CS:GO's `PARTITION_ENGINE_PUSHABLE = (1 << 10)` in `public/ispatialpartition.h`. bms-server-r2 (38e625101): retail
+`CPhysicsPushedEntities::GenerateBlockingEntityList` / `GenerateBlockingEntityListAddBox` pass 0x400; its
+`physics_main.cpp` passes `(1 << 10)` until it can use the name. An enum addition, so no code changes: engine_srv
+`spatialpartition.o` (er3 0e6e729a0 export) and server_srv `physics_main.o` (int-4 9ebdc881) have identical
+disassembly, relocations, symbols and non-debug sections (FASTAS + i386 `as`).
+
+### 114. `StaticPropLumpV10_t` (intake `engine-gamebspfile-staticprop-v10.patch`)
+
+`public/gamebspfile.h`: the 72-byte `StaticPropLumpV10_t` (V6 plus `m_Flags` and the lightmap resolution, before
+`m_DiffuseModulation`/`m_FlagsEx`), `StaticPropLump_t::operator=( V10 )` chained through V6, and
+`operator=( V4 )` defaulting `m_DiffuseModulation` to 255 before `STATIC_PROP_NO_PER_TEXEL_LIGHTING`. bms-engine-r3
+(0e6e729a0) reads lump versions 7/10 as V10 and 11 as `StaticPropLump_t` in its `wip-staticpropmgr-v10.patch`.
+Strict (FASTAS + i386 `as`, er3 0e6e729a0 export, `.r3d`): with the engine change `staticpropmgr.o` 250 -> **251 / 255**
+in engine_srv and 250 -> **251 / 256** in engine.so (`CStaticPropMgr::UnserializeModels`, 3,220 B); header alone
+250 / 255 and 250 / 256 (no loss); client.so `detailobjectsystem.o` (int-4 9ebdc881) byte-identical.
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
