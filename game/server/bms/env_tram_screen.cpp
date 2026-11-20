@@ -78,46 +78,45 @@ public:
 		if ( !m_pFuncTrain.Get() )
 			return;
 
-		if ( strcmp( event->GetName(), "tram_accelerate" ) )
-			return;
-
-		if ( entindex() != event->GetInt( "entindex", -1 ) )
-			return;
-
-		float flSpeed;
-		switch ( event->GetInt( "level", 1 ) )
+		if ( !strcmp( "tram_accelerate", event->GetName() ) )
 		{
-		case 2:
-			flSpeed = m_pFuncTrain.Get()->GetMaxSpeed() * 0.33;
-			break;
-		case 3:
-			flSpeed = m_pFuncTrain.Get()->GetMaxSpeed() * 0.66;
-			break;
-		case 4:
-			flSpeed = m_pFuncTrain.Get()->GetMaxSpeed();
-			break;
-		case 5:
-			if ( m_pFuncTrain.Get()->HasSpawnFlags( SF_TRACKTRAIN_FORWARDONLY ) )
-				flSpeed = 0.0f;
-			else
-				flSpeed = -m_pFuncTrain.Get()->GetMaxSpeed() * 0.33;
-			break;
-		default:
-			flSpeed = 0.0f;
-			break;
-		}
+			if ( entindex() == event->GetInt( "entindex", -1 ) )
+			{
+				float flSpeed;
+				switch ( event->GetInt( "level", 1 ) )
+				{
+				case 2:
+					flSpeed = m_pFuncTrain.Get()->GetMaxSpeed() * 0.33;
+					break;
+				case 3:
+					flSpeed = m_pFuncTrain.Get()->GetMaxSpeed() * 0.66;
+					break;
+				case 4:
+					flSpeed = m_pFuncTrain.Get()->GetMaxSpeed();
+					break;
+				case 5:
+					if ( m_pFuncTrain.Get()->HasSpawnFlags( SF_TRACKTRAIN_FORWARDONLY ) )
+						flSpeed = 0.0f;
+					else
+						flSpeed = -m_pFuncTrain.Get()->GetMaxSpeed() * 0.33;
+					break;
+				default:
+					flSpeed = 0.0f;
+					break;
+				}
 
-		variant_t value;
-		value.SetFloat( flSpeed / m_pFuncTrain.Get()->GetMaxSpeed() );
+				variant_t value;
+				value.SetFloat( flSpeed / m_pFuncTrain.Get()->GetMaxSpeed() );
 
-		CBMS_FuncTrackTrain *pTrain = NULL;
-		if ( pTrain->GetTrainVelocityType() == TrainVelocity_LinearBlend )
-		{
-			m_pFuncTrain.Get()->AcceptInput( "SetSpeedDirAccel", this, this, value, 0 );
-		}
-		else
-		{
-			m_pFuncTrain.Get()->AcceptInput( "SetSpeedDir", this, this, value, 0 );
+				if ( m_pFuncTrain.Get()->GetTrainVelocityType() == TrainVelocity_LinearBlend )
+				{
+					m_pFuncTrain.Get()->AcceptInput( "SetSpeedDirAccel", this, this, value, 0 );
+				}
+				else
+				{
+					m_pFuncTrain.Get()->AcceptInput( "SetSpeedDir", this, this, value, 0 );
+				}
+			}
 		}
 	}
 
