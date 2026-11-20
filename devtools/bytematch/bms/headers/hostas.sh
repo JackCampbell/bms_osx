@@ -29,7 +29,7 @@ cmd=\$(mk -B -n /tmp/obj_x/\$b.o 2>/dev/null | grep 'g++-4.8' | tail -1 | grep -
   | sed -e "s| -o [^ ]*| -S -o /out/\$b.s.tmp|" -e 's| -MMD.*-MT [^ ]*||')
 [ -n "\$cmd" ] || { echo "no command for \$b"; exit 0; }
 eval \$cmd 2>&1 | grep -E 'error' | head -3
-[ -s /out/\$b.s.tmp ] && mv /out/\$b.s.tmp /out/\$b.s
+if [ -s /out/\$b.s.tmp ] && tail -1 /out/\$b.s.tmp | grep -q GNU-stack; then mv /out/\$b.s.tmp /out/\$b.s; else echo "failed \$b (no complete .s)"; rm -f /out/\$b.s.tmp; fi
 EOF
   docker run --rm --name "hdr-r2-hostcc-$$" --cpus "${CPUS:-2}" --platform linux/amd64 \
     -v "$W":/workspace/src:ro "${mounts[@]}" -v "$OUT":/out -w "/workspace/src/$PROJ" "${CC_IMAGE:-$A64}" bash -c "
