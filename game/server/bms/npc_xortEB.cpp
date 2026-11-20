@@ -1014,7 +1014,7 @@ void CNPC_XortEB::InputAddFearPoints( inputdata_t &inputdata )
 
 bool CNPC_XortEB::CBreakGlassFilter::ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask )
 {
-	CBaseEntity *pEntity = EntityFromEntityHandle( pHandleEntity );
+	CBaseEntity *pEntity = gEntList.GetBaseEntity( pHandleEntity->GetRefEHandle() );
 	if ( !pEntity )
 		return false;
 
@@ -2088,37 +2088,36 @@ CAI_Hint *CNPC_XortEB::FindHealNode( float flRadius )
 		hintCriteria.SetGroup( m_szHealNodeGrpName );
 	}
 
-	CUtlVector< CAI_Hint * > hintList;
-	if ( CAI_HintManager::FindAllHints( this, GetAbsOrigin(), hintCriteria, &hintList ) <= 0 )
-		return NULL;
-
 	CAI_Hint *pBestHint = NULL;
-	CAI_Hint *pNearestHint = NULL;
-	float flBestDistSqr = FLT_MAX;
-	float flNearestDistSqr = FLT_MAX;
-
-	for ( int i = 0; i < hintList.Count(); i++ )
+	CUtlVector< CAI_Hint * > hintList;
+	if ( CAI_HintManager::FindAllHints( this, GetAbsOrigin(), hintCriteria, &hintList ) > 0 )
 	{
-		CAI_Hint *pHint = hintList[i];
-		if ( IsUnreachable( pHint ) )
-			continue;
+		CAI_Hint *pNearestHint = NULL;
+		float flBestDistSqr = FLT_MAX;
+		float flNearestDistSqr = FLT_MAX;
 
-		float flDistSqr = ( pHint->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr();
-		if ( flDistSqr < flNearestDistSqr )
+		for ( CAI_Hint *pHint : hintList )
 		{
-			pNearestHint = pHint;
-			flNearestDistSqr = flDistSqr;
+			if ( IsUnreachable( pHint ) )
+				continue;
+
+			float flDistSqr = pHint->GetAbsOrigin().DistToSqr( GetAbsOrigin() );
+			if ( flDistSqr < flNearestDistSqr )
+			{
+				pNearestHint = pHint;
+				flNearestDistSqr = flDistSqr;
+			}
+
+			if ( !pHint->IsLocked() && flDistSqr < flBestDistSqr )
+			{
+				pBestHint = pHint;
+				flBestDistSqr = flDistSqr;
+			}
 		}
 
-		if ( !pHint->IsLocked() && flDistSqr < flBestDistSqr )
-		{
-			pBestHint = pHint;
-			flBestDistSqr = flDistSqr;
-		}
+		if ( !pBestHint )
+			pBestHint = pNearestHint;
 	}
-
-	if ( !pBestHint )
-		pBestHint = pNearestHint;
 
 	return pBestHint;
 }
@@ -2762,44 +2761,43 @@ int CNPC_XortEB::SelectFailSchedule( int failedSchedule, int failedTask, AI_Task
 {
 	int nSchedule = BaseClass::SelectFailSchedule( failedSchedule, failedTask, taskFailCode );
 
-	if ( GetEnemy() && ( failedSchedule == SCHED_TAKE_COVER_FROM_ENEMY || failedSchedule == SCHED_XORTEB_TAKE_COVER || failedSchedule == SCHED_BACK_AWAY_FROM_ENEMY ) )
+	if ( GetEnemy() )
 	{
-		if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
-			return SCHED_MELEE_ATTACK1;
-
-		if ( ( m_nFearLevel == 1 && RandomInt( 0, 100 ) < 50 ) || ( m_nFearLevel > 1 && RandomInt( 0, 100 ) < 70 ) )
+		if ( failedSchedule == SCHED_TAKE_COVER_FROM_ENEMY || failedSchedule == SCHED_XORTEB_TAKE_COVER || failedSchedule == SCHED_BACK_AWAY_FROM_ENEMY )
 		{
-			if ( m_bHasFearNodes )
+			if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
+				return SCHED_MELEE_ATTACK1;
+
+			if ( ( m_nFearLevel == 1 && RandomInt( 0, 100 ) < 50 ) || ( m_nFearLevel > 1 && RandomInt( 0, 100 ) < 70 ) )
 			{
-				m_failSchedule = SCHED_XORTEB_WET_MY_PANTS;
-				return SCHED_XORTEB_RUN_TO_FEAR_HINT_NODE;
+				if ( m_bHasFearNodes )
+				{
+					m_failSchedule = SCHED_XORTEB_WET_MY_PANTS;
+					return SCHED_XORTEB_RUN_TO_FEAR_HINT_NODE;
+				}
 			}
-		}
 
-		float flBaseChance = sk_xorteb_cornered_force_dispel_chance.GetInt();
-		float flExtraChance = sk_xorteb_cornered_force_dispel_chance.GetInt();
-		float flFearScale;
-		if ( m_nFearLevel < -3 )
-		{
-			flFearScale = 3.0f;
-		}
-		else if ( m_nFearLevel < 0 )
-		{
-			flFearScale = -m_nFearLevel;
-		}
-		else
-		{
-			flFearScale = 1.0f;
-		}
+			double flBaseChance = sk_xorteb_cornered_force_dispel_chance.GetInt();
+			double flExtraChance = sk_xorteb_cornered_force_dispel_chance.GetInt();
+			double flFearScale = 1.0;
+			if ( m_nFearLevel < -3 )
+			{
+				flFearScale = 3.0;
+			}
+			else if ( m_nFearLevel < 0 )
+			{
+				flFearScale = -(double)m_nFearLevel;
+			}
 
-		if ( HasCondition( COND_CAN_MELEE_ATTACK2 ) )
-		{
-			if ( m_flDistToEnemy < sk_xorteb_dispel_range.GetFloat() && ( m_nFearLevel < -1 || RandomInt( 0, 100 ) < (int)( flFearScale * flExtraChance + flBaseChance ) ) )
-				return SCHED_MELEE_ATTACK2;
-		}
+			if ( HasCondition( COND_CAN_MELEE_ATTACK2 ) )
+			{
+				if ( m_flDistToEnemy < sk_xorteb_dispel_range.GetFloat() && ( m_nFearLevel < -1 || (int)( flFearScale * flExtraChance + flBaseChance ) > RandomInt( 0, 100 ) ) )
+					return SCHED_MELEE_ATTACK2;
+			}
 
-		if ( m_nFearLevel > 0 )
-			return SCHED_RUN_FROM_ENEMY;
+			if ( m_nFearLevel > 0 )
+				return SCHED_RUN_FROM_ENEMY;
+		}
 	}
 
 	if ( nSchedule != SCHED_FAIL )
