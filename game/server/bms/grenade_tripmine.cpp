@@ -295,7 +295,7 @@ void CGrenade_Tripmine::Init( const Vector &vecVelocity, const Vector &vecAngVel
 	trace_t tr;
 	UTIL_TraceLine( vecOrigin, vecOrigin + vecForward * -8, MASK_SOLID, &filter, &tr );
 
-	if ( tr.fraction >= 1.0f && !tr.allsolid && !tr.startsolid )
+	if ( !tr.DidHit() )
 	{
 		Detonate();
 		return;
