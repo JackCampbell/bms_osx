@@ -398,6 +398,7 @@ void CNPC_Human_Assassin::FireBullets( const FireBulletsInfo_t &info )
 	CEffectData data;
 	data.m_vStart = info.m_vecSrc;
 	data.m_vOrigin = info.m_vecSrc + info.m_vecDirShooting * 2048;
+	data.m_fFlags = TRACER_FLAG_WHIZ;
 	DispatchEffect( "TracerSound", data );
 
 	BaseClass::FireBullets( modinfo );
@@ -406,7 +407,7 @@ void CNPC_Human_Assassin::FireBullets( const FireBulletsInfo_t &info )
 float CNPC_Human_Assassin::GetIdealSpeed() const
 {
 	Activity activity = const_cast<CNPC_Human_Assassin *>( this )->GetActivity();
-	if ( activity == ACT_RUN || activity == ACT_RUN_AIM_PISTOL )
+	if ( activity == ACT_RUN_AIM_PISTOL || activity == ACT_RUN )
 		return BaseClass::GetIdealSpeed() * 0.75f;
 
 	return BaseClass::GetIdealSpeed();

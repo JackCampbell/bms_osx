@@ -1149,7 +1149,8 @@ int CNPC_Xort::SelectCombatScheduleEvil_Brave( void )
 	}
 
 	float flBraveness = clamp( -(float)m_nFearLevel, 0.0f, 4.0f );
-	if ( !IsCurSchedule( SCHED_CHASE_ENEMY ) && RandomInt( 0, 100 ) < (int)( flBraveness * 10.0 + 60.0 ) )
+	int nChance = (int)( flBraveness * 10.0f + 60.0f );
+	if ( !IsCurSchedule( SCHED_CHASE_ENEMY ) && RandomInt( 0, 100 ) < nChance )
 		return SCHED_CHASE_ENEMY;
 
 	return SCHED_TAKE_COVER_FROM_ENEMY;
@@ -1690,8 +1691,8 @@ void CNPC_Xort::IamInDangerCall( CBaseEntity *pAttacker, bool bDamage, bool bEve
 {
 	Remember( bits_MEMORY_PROVOKED );
 
-	int nSquadCalled = 0;
 	int nRadiusCalled = 0;
+	int nSquadCalled = 0;
 
 	if ( pAttacker )
 	{
@@ -1756,7 +1757,7 @@ void CNPC_Xort::IamInDangerCall( CBaseEntity *pAttacker, bool bDamage, bool bEve
 	}
 
 	char szText[256];
-	V_sprintf_safe( szText, "SquadMemberCalled - %d  InRadiusCalled - %d", nSquadCalled, nRadiusCalled );
+	V_sprintf_safe( szText, "SquadMemberCalled - %d  InRadiusCalled - %d", nRadiusCalled, nSquadCalled );
 }
 
 void CNPC_Xort::CallForHelp( CBaseEntity *pAttacker, bool bDamage, bool bEveryone, float flRadius )

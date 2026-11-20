@@ -193,8 +193,7 @@ IMotionEvent::simresult_e CNPC_Xontroller::Simulate( IPhysicsMotionController *p
 	angular.Init();
 
 	linear.z += 600.0f;
-	if ( !m_bIsTelekinesisActionDelayed )
-		linear.z += m_flTelekinesisLiftForce;
+	linear.z += m_bIsTelekinesisActionDelayed ? 0.0f : m_flTelekinesisLiftForce;
 
 	Vector vecVelocity;
 	pObject->GetVelocity( &vecVelocity, NULL );

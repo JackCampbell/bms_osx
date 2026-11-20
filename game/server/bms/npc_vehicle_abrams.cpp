@@ -603,12 +603,12 @@ void CNPC_Abrams::HandleAnimEvent( animevent_t *pEvent )
 //-----------------------------------------------------------------------------
 void CAI_MotorAbramsTracks::PlayMovingSounds()
 {
-	if ( m_pTreadsSP )
-		return;
-
-	CPASAttenuationFilter filter( GetOuter(), "npc_sounds_abrams.Treads" );
-	m_pTreadsSP = CSoundEnvelopeController::GetController().SoundCreate( filter, GetOuter()->entindex(), "npc_sounds_abrams.Treads" );
-	CSoundEnvelopeController::GetController().Play( m_pTreadsSP, 1.0f, 100.0f );
+	if ( !m_pTreadsSP )
+	{
+		CPASAttenuationFilter filter( GetOuter(), "npc_sounds_abrams.Treads" );
+		m_pTreadsSP = CSoundEnvelopeController::GetController().SoundCreate( filter, GetOuter()->entindex(), "npc_sounds_abrams.Treads" );
+		CSoundEnvelopeController::GetController().Play( m_pTreadsSP, 1.0f, 100.0f );
+	}
 }
 
 //-----------------------------------------------------------------------------

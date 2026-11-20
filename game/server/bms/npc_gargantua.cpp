@@ -511,7 +511,7 @@ int CNPC_Gargantua::SelectFailSchedule( int a0, int a1, int a2 )
 
 int CNPC_Gargantua::TranslateSchedule( int a0 )
 {
-	if ( a0 == SCHED_ALERT_FACE || a0 == SCHED_ALERT_STAND )
+	if ( a0 == SCHED_ALERT_STAND || a0 == SCHED_ALERT_FACE )
 		return SCHED_GARGANTUA_PATROL;
 
 	return BaseClass::TranslateSchedule( a0 );
