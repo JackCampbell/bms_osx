@@ -276,17 +276,19 @@ void CBlackMesaBasePanel::OnLevelLoadingFinished()
 	m_bLevelLoading = false;
 	m_bLoadingFromBackgroundMap = false;
 
-	if ( m_iFadeImageID != -1 && GameUI().IsInBackgroundLevel() )
+	if ( m_iFadeImageID == -1 )
 	{
-		m_flFadeStartTime = Plat_FloatTime();
+		StartFade( -1, 0.0f, 0.0f );
+		return;
 	}
-	else
+
+	if ( !GameUI().IsInBackgroundLevel() )
 	{
-		m_iFadeImageID = -1;
-		m_flFadeStartTime = Plat_FloatTime();
-		m_flFadeHoldTime = 0.0f;
-		m_flFadeOutTime = 0.0f;
+		StartFade( -1, 0.0f, 0.0f );
+		return;
 	}
+
+	m_flFadeStartTime = Plat_FloatTime();
 }
 
 //=============================================================================
