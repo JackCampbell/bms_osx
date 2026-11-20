@@ -93,7 +93,7 @@ private:
 
 	struct PostProcessMgr_t
 	{
-		PostProcessMgr_t()
+		FORCEINLINE PostProcessMgr_t()
 		{
 			Clear();
 		}
