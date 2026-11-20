@@ -168,12 +168,10 @@ void ProxyUICharacterPreview::SetupLights( IMatRenderContext *pRenderContext )
 	MatrixGetColumn( cameraToWorld, 2, vecUp );
 
 	LightDesc_t lights[ ARRAYSIZE( s_PreviewLights ) ];
-	for ( int i = 0; i < ARRAYSIZE( s_PreviewLights ); ++i )
+	for ( int i = 0; i < 3; i++ )
 	{
 		const Vector &dir = s_PreviewLights[i].m_vecDirection;
-		Vector vecDirection = vecForward * dir.x + vecLeft * dir.y + vecUp * dir.z;
-		VectorNormalize( vecDirection );
-		lights[i].InitDirectional( vecDirection, s_PreviewLights[i].m_vecColor );
+		lights[i].InitDirectional( ( vecForward * dir.x + vecLeft * dir.y + vecUp * dir.z ).Normalized(), s_PreviewLights[i].m_vecColor );
 		pRenderContext->SetLight( i, lights[i] );
 	}
 
