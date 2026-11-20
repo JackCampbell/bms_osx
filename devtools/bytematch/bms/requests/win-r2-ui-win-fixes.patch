@@ -161,3 +161,29 @@ diff --git a/vguimatsurface/MatSystemSurface.cpp b/vguimatsurface/MatSystemSurfa
  #elif OSX
  	
  	FSRef ref;
+diff --git a/gameui/OptionsSubVideo.cpp b/gameui/OptionsSubVideo.cpp
+--- a/gameui/OptionsSubVideo.cpp
++++ b/gameui/OptionsSubVideo.cpp
+@@ -1334,7 +1334,9 @@ COptionsSubVideo::COptionsSubVideo(vgui::Panel *parent) : PropertyPage(parent, N
+ 	m_pWindowed = new vgui::ComboBox( this, "DisplayModeCombo", 6, false );
+ 
+ 	m_pWindowed->AddItem( "#GameUI_Fullscreen", NULL );
+ 	m_pWindowed->AddItem( "#GameUI_Windowed", NULL );
++	m_pWindowed->AddItem( "#GameUI_WindowNoBorder", NULL );
++#line 1338
+ #endif
+ 
+ 	LoadControlSettings("Resource\\OptionsSubVideo.res");
+@@ -1602,7 +1604,11 @@ void COptionsSubVideo::OnResetData()
+ 
+     m_pWindowed->ActivateItem( ItemIndex );
+ #else
+-    m_pWindowed->ActivateItem( config.Windowed() ? 1 : 0 );
++    if ( config.NoWindowBorder() )
++        m_pWindowed->ActivateItem( 2 );
++    else
++        m_pWindowed->ActivateItem( config.Windowed() ? 1 : 0 );
++#line 1606
+ #endif
+ 
+ 	// reset gamma control

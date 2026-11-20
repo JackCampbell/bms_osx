@@ -20,3 +20,24 @@ diff --git a/public/filesystem_init.cpp b/public/filesystem_init.cpp
  
  		// Use filsystem_steam if it exists?
  		#if defined( OSX ) || defined( LINUX )
+diff --git a/public/haptics/haptic_utils.cpp b/public/haptics/haptic_utils.cpp
+--- a/public/haptics/haptic_utils.cpp
++++ b/public/haptics/haptic_utils.cpp
+@@ -99,5 +99,9 @@ static CSysModule *pFalconModule =0;
+ void ConnectHaptics(CreateInterfaceFn appFactory)
+ {
++#if 1 // Black Mesa retail disables Falcon haptics DLL loading on Windows
++	pFalconModule = 0;
++	haptics = new CHapticsStubbed;
++#else
+ 	bool success = false;
+ 	// NVNT load haptics module
+ 	pFalconModule = Sys_LoadModule( HAPTICS_TEST_PREFIX HAPTICS_DLL_NAME );
+@@ -136,6 +140,7 @@ void ConnectHaptics(CreateInterfaceFn appFactory)
+ 		Assert( (void*)haptics == inputsystem->GetHapticsInterfaceAddress() );
+ 	}
+ 	HookHapticMessages();
++#endif
+ }
+ 
+ void DisconnectHaptics()
