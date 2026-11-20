@@ -45,8 +45,10 @@ IMPLEMENT_ACTTABLE( CWeapon_Frag );
 IMPLEMENT_NETWORKCLASS_ALIASED( Weapon_Frag, DT_Weapon_Frag )
 
 BEGIN_DATADESC( CWeapon_Frag )
+#ifndef CLIENT_DLL
 	DEFINE_FIELD( m_flFuseTime, FIELD_FLOAT ),
 	DEFINE_FIELD( m_flPrimeTime, FIELD_FLOAT ),
+#endif
 END_DATADESC()
 
 BEGIN_NETWORK_TABLE( CWeapon_Frag, DT_Weapon_Frag )
@@ -58,6 +60,12 @@ BEGIN_NETWORK_TABLE( CWeapon_Frag, DT_Weapon_Frag )
 	SendPropBool( SENDINFO( m_bIsThrowing ) ),
 #endif
 END_NETWORK_TABLE()
+
+#ifdef CLIENT_DLL
+BEGIN_PREDICTION_DATA( CWeapon_Frag )
+	DEFINE_PRED_FIELD_TOL( m_flPrimeTime, FIELD_FLOAT, FTYPEDESC_INSENDTABLE, 0.001f ),
+END_PREDICTION_DATA()
+#endif
 
 LINK_ENTITY_TO_CLASS( weapon_frag, CWeapon_Frag );
 

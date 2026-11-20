@@ -1,0 +1,4 @@
+*.o
+*.err
+__pycache__/
+runs/

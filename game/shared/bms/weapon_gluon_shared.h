@@ -63,10 +63,10 @@ public:
 		m_nSeed = nSeed;
 	}
 
-	float Sample( void )
+	float Sample( float flFrameTime )
 	{
 		float flValue = GluonNoise( m_nTime + m_nSeed ) * m_flAmplitude;
-		m_nTime += RoundFloatToInt( gpGlobals->frametime * m_flFrequency * 65536.0f );
+		m_nTime += RoundFloatToInt( flFrameTime * m_flFrequency * 65536.0f );
 		return flValue;
 	}
 

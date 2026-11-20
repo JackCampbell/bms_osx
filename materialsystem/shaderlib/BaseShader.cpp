@@ -342,6 +342,11 @@ ShaderAPITextureHandle_t CBaseShader::GetShaderAPITextureBindHandle( int nTextur
 	return GetShaderSystem()->GetShaderAPITextureBindHandle( pTextureVar->GetTextureValue(), nFrame, nTextureChannel );
 }
 
+ShaderAPITextureHandle_t CBaseShader::GetShaderAPITextureBindHandle( ITexture *pTexture, int nFrame, int nTextureChannel )
+{
+	return GetShaderSystem()->GetShaderAPITextureBindHandle( pTexture, nFrame, nTextureChannel );
+}
+
 
 //-----------------------------------------------------------------------------
 // Four different flavors of BindTexture(), handling the two-sampler
@@ -829,184 +834,6 @@ void CBaseShader::SingleTextureLightmapBlendMode( )
 
 
 //-----------------------------------------------------------------------------
-// Loads the identity transform into a matrix
-//-----------------------------------------------------------------------------
-void CBaseShader::LoadIdentity( MaterialMatrixMode_t matrixMode )
-{
-	Assert( !IsSnapshotting() );
-
-	s_pShaderAPI->MatrixMode( matrixMode );
-	s_pShaderAPI->LoadIdentity( );
-}
-
-
-//-----------------------------------------------------------------------------
-// Loads the camera to world transform into a matrix
-//-----------------------------------------------------------------------------
-void CBaseShader::LoadCameraToWorldTransform( MaterialMatrixMode_t matrixMode )
-{
-	s_pShaderAPI->MatrixMode( matrixMode );
-	s_pShaderAPI->LoadCameraToWorld();
-}
-
-void CBaseShader::LoadCameraSpaceSphereMapTransform( MaterialMatrixMode_t matrixMode )
-{
-	static float mat[4][4] = 
-	{
-		{ 0.5f,  0.0f, 0.0f, 0.0f },
-		{ 0.0f, -0.5f, 0.0f, 0.0f },
-		{ 0.0f,  0.0f, 0.0f, 0.0f },
-		{ 0.5f, -0.5f, 0.0f, 1.0f },
-	};
-
-	s_pShaderAPI->MatrixMode( matrixMode );
-	s_pShaderAPI->LoadMatrix( (float*)mat );
-}
-
-
-//-----------------------------------------------------------------------------
-//
-// Sets a texture translation transform
-//
-//-----------------------------------------------------------------------------
-void CBaseShader::SetFixedFunctionTextureTranslation( MaterialMatrixMode_t textureTransform, int translationVar )
-{
-	Assert( !IsSnapshotting() );
-
-	// handle scrolling of base texture
-	Vector2D vDelta( 0, 0 );
-
-	if (translationVar != -1)
-	{
-		s_ppParams[translationVar]->GetVecValue( vDelta.Base(), 2 );
-	}
-
-	if( vDelta[0] != 0.0f || vDelta[1] != 0.0f )
-	{
-		s_pShaderAPI->MatrixMode( textureTransform );
-
-		// only do the upper 3x3 since this is a 2D matrix
-		float mat[16];
-		mat[0] = 1.0f;		mat[1] = 0.0f;		mat[2] = 0.0f;
-		mat[4] = 0.0f;		mat[5] = 1.0f;		mat[6] = 0.0f;
-		mat[8] = vDelta[0]; mat[9] = vDelta[1]; mat[10] = 1.0f;
-
-		// Better set the stuff we don't set with some sort of value!
-		mat[3] = mat[7] = mat[11] = 0;
-		mat[12] = mat[13] = mat[14] = 0;
-		mat[15] = 1;
-
-		s_pShaderAPI->LoadMatrix( mat );
-	}
-	else
-	{
-		LoadIdentity( textureTransform );
-	}
-}
-
-void CBaseShader::SetFixedFunctionTextureScale( MaterialMatrixMode_t textureTransform, int scaleVar )
-{
-	Assert( !IsSnapshotting() );
-
-	// handle scrolling of base texture
-	Vector2D vScale;
-	s_ppParams[scaleVar]->GetVecValue( vScale.Base(), 2 );
-	if( vScale[0] != 0.0f || vScale[1] != 0.0f )
-	{
-		s_pShaderAPI->MatrixMode( textureTransform );
-
-		// only do the upper 3x3 since this is a 2D matrix
-		float mat[16];
-		mat[0] = vScale[0];	mat[1] = 0.0f;		mat[2] = 0.0f;
-		mat[4] = 0.0f;		mat[5] = vScale[1];	mat[6] = 0.0f;
-		mat[8] = 0.0f;		mat[9] = 0.0f;		mat[10] = 1.0f;
-
-		// Better set the stuff we don't set with some sort of value!
-		mat[3] = mat[7] = mat[11] = 0;
-		mat[12] = mat[13] = mat[14] = 0;
-		mat[15] = 1;
-
-		s_pShaderAPI->LoadMatrix( mat );
-	}
-	else
-	{
-		LoadIdentity( textureTransform );
-	}
-}
-
-void CBaseShader::SetFixedFunctionTextureTransform( MaterialMatrixMode_t textureTransform, int transformVar )
-{
-	Assert( !IsSnapshotting() );
-
-	IMaterialVar* pTransformationVar = s_ppParams[transformVar];
-	if (pTransformationVar && (pTransformationVar->GetType() == MATERIAL_VAR_TYPE_MATRIX))
-	{
-		s_pShaderAPI->MatrixMode( textureTransform );
-
-		const VMatrix &transformation = pTransformationVar->GetMatrixValue();
-
-		// only do the upper 3x3 since this is a 2D matrix
-		float mat[16];
-		mat[0] = transformation[0][0];	mat[1] = transformation[1][0];	mat[2] = transformation[3][0];
-		mat[4] = transformation[0][1];	mat[5] = transformation[1][1];	mat[6] = transformation[3][1];
-		mat[8] = transformation[0][3];	mat[9] = transformation[1][3];	mat[10] = transformation[3][3];
-
-		// Better set the stuff we don't set with some sort of value!
-		mat[3] = mat[7] = mat[11] = 0;
-		mat[12] = mat[13] = mat[14] = 0;
-		mat[15] = 1;
-
-		s_pShaderAPI->LoadMatrix( mat );
-	}
-	else
-	{
-		LoadIdentity( textureTransform );
-	}
-}
-
-void CBaseShader::SetFixedFunctionTextureScaledTransform( MaterialMatrixMode_t textureTransform, 
-													   int transformVar, int scaleVar )
-{
-	Assert( !IsSnapshotting() );
-
-	float mat[16];
-	IMaterialVar* pTransformationVar = s_ppParams[transformVar];
-	if (pTransformationVar && (pTransformationVar->GetType() == MATERIAL_VAR_TYPE_MATRIX))
-	{
-		Vector2D scale( 1, 1 );
-		IMaterialVar* pScaleVar = s_ppParams[scaleVar];
-		if (pScaleVar)
-		{
-			if (pScaleVar->GetType() == MATERIAL_VAR_TYPE_VECTOR)
-				pScaleVar->GetVecValue( scale.Base(), 2 );
-			else if (pScaleVar->IsDefined())
-				scale[0] = scale[1] = pScaleVar->GetFloatValue();
-		}
-
-		s_pShaderAPI->MatrixMode( textureTransform );
-
-		const VMatrix &transformation = pTransformationVar->GetMatrixValue();
-
-		// only do the upper 3x3 since this is a 2D matrix
-		mat[0] = transformation[0][0] * scale[0]; mat[1] = transformation[1][0] * scale[0]; mat[2] = transformation[3][0] * scale[0];
-		mat[4] = transformation[0][1] * scale[1]; mat[5] = transformation[1][1] * scale[1]; mat[6] = transformation[3][1] * scale[1];
-		mat[8] = transformation[0][3];	mat[9] = transformation[1][3];	mat[10] = transformation[3][3];
-
-		// Better set the stuff we don't set with some sort of value!
-		mat[3] = mat[7] = mat[11] = 0;
-		mat[12] = mat[13] = mat[14] = 0;
-		mat[15] = 1;
-
-		s_pShaderAPI->LoadMatrix( mat );
-	}
-	else
-	{
-		SetFixedFunctionTextureScale( textureTransform, scaleVar );
-	}
-}
-
-
-//-----------------------------------------------------------------------------
 //
 // Helper methods for fog
 //
@@ -1093,57 +920,6 @@ void CBaseShader::DefaultFog( void )
 	}
 }
 
-
-void CBaseShader::SetDynamicEnvMappingState( int envMapVar, int envMapMaskVar, 
-	int baseTextureVar, int envMapFrameVar, int envMapMaskFrameVar, int frameVar,  
-	int maskOffsetVar, int maskScaleVar, int tintVar )
-{
-	Assert( !IsSnapshotting() );
-
-	IMaterialVar** params = s_ppParams;
-	int varFlags = params[FLAGS]->GetIntValue();
-
-	if( (varFlags & MATERIAL_VAR_ENVMAPSPHERE) == 0 )
-	{
-		if ( (varFlags & MATERIAL_VAR_ENVMAPCAMERASPACE) == 0 )
-		{
-			LoadCameraToWorldTransform( MATERIAL_TEXTURE0 );
-		}
-		else
-		{
-			LoadIdentity( MATERIAL_TEXTURE0 );
-		}
-	}
-	else
-	{
-		LoadCameraSpaceSphereMapTransform( MATERIAL_TEXTURE0 );
-	}
-
-	BindTexture( SHADER_SAMPLER0, envMapVar, envMapFrameVar );
-
-	if (params[envMapMaskVar]->IsTexture())
-	{
-		SetFixedFunctionTextureScaledTransform( MATERIAL_TEXTURE1, 
-			maskOffsetVar, maskScaleVar );
-		BindTexture( SHADER_SAMPLER1, envMapMaskVar, envMapMaskFrameVar );
-	}
-	else if (varFlags & MATERIAL_VAR_BASEALPHAENVMAPMASK)
-	{
-		SetFixedFunctionTextureScaledTransform( MATERIAL_TEXTURE1, 
-			maskOffsetVar, maskScaleVar );
-		BindTexture( SHADER_SAMPLER1, baseTextureVar, frameVar );
-	}
-
-	SetModulationDynamicState( tintVar );
-}
-
-
-void CBaseShader::CleanupDynamicStateFixedFunction( )
-{
-	Assert( !IsSnapshotting() );
-	LoadIdentity( MATERIAL_TEXTURE0 );
-}
-
 bool CBaseShader::UsingFlashlight( IMaterialVar **params ) const
 {
 	if( IsSnapshotting() )
@@ -1178,24 +954,6 @@ bool CBaseShader::UsingGBuffer( IMaterialVar **params ) const
 	{
 		return s_pShaderAPI->GetGBufferMode() == GPU_GBUFFER_MODE_ON;
 	}
-}
-
-void CBaseShader::SetFlashlightFixedFunctionTextureTransform( MaterialMatrixMode_t matrix )
-{
-	VMatrix worldToTexture;
-	s_pShaderAPI->GetFlashlightState( worldToTexture );
-
-	VMatrix worldToView, viewToWorld, viewToTexture;
-	s_pShaderAPI->GetMatrix( MATERIAL_VIEW, &worldToView[0][0] );
-	// The matrix that we get back from the shader api is transposed. . . yuck.
-	MatrixTranspose( worldToView, worldToView );
-	MatrixInverseGeneral( worldToView, viewToWorld );
-	MatrixMultiply( worldToTexture, viewToWorld, viewToTexture );
-
-	s_pShaderAPI->MatrixMode( matrix );
-	// tranpose before going into the shaderapi. . . suck
-	MatrixTranspose( viewToTexture, viewToTexture );
-	s_pShaderAPI->LoadMatrix( &viewToTexture[0][0] );
 }
 
 bool CBaseShader::IsHDREnabled( void )

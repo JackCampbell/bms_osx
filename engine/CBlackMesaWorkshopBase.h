@@ -47,14 +47,14 @@ public:
 	virtual ~CBlackMesaWorkshopBase();
 
 	virtual bool Initialize();
-	virtual void Shutdown() = 0;
+	virtual bool Shutdown() = 0;
 	virtual void RunFrame() = 0;
 
 	virtual void OnQuerySusbcribedAddons( SteamUGCQueryCompleted_t *pResult, bool bIOFailure );
 
 	virtual void OnFileSubscribed( RemoteStoragePublishedFileSubscribed_t *pParam ) = 0;
 	virtual void OnFileUnsubscribed( RemoteStoragePublishedFileUnsubscribed_t *pParam ) = 0;
-	virtual void OnSubscribedAddonQueried( uint32 nItemState, const char *pszInstallFolder, UGCQueryHandle_t hQuery, SteamUGCDetails_t *pDetails ) = 0;
+	virtual bool OnSubscribedAddonQueried( uint32 nItemState, const char *pszInstallFolder, UGCQueryHandle_t hQuery, SteamUGCDetails_t *pDetails ) = 0;
 
 	virtual void AddVPKSearchPath( const char *pszVPK ) const;
 	virtual bool MountVPKsInPath( const char *pszPath ) const;

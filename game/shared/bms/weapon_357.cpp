@@ -77,6 +77,11 @@ IMPLEMENT_NETWORKCLASS_ALIASED( Weapon_357, DT_Weapon_357 )
 BEGIN_NETWORK_TABLE( CWeapon_357, DT_Weapon_357 )
 END_NETWORK_TABLE()
 
+#ifdef CLIENT_DLL
+BEGIN_PREDICTION_DATA( CWeapon_357 )
+END_PREDICTION_DATA()
+#endif
+
 LINK_ENTITY_TO_CLASS( weapon_357, CWeapon_357 );
 
 acttable_t	CWeapon_357::m_acttable[] = 

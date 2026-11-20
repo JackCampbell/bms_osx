@@ -26,12 +26,17 @@ BEGIN_NETWORK_TABLE( CBlackMesaBaseWeaponThrown, DT_BlackMesaBaseWeaponThrown )
 #endif
 END_NETWORK_TABLE()
 
-BEGIN_PREDICTION_DATA( CBlackMesaBaseWeaponThrown )
-END_PREDICTION_DATA()
-
 BEGIN_DATADESC( CBlackMesaBaseWeaponThrown )
+#ifndef CLIENT_DLL
 	DEFINE_FIELD( m_flNextReload, FIELD_FLOAT ),
+#endif
 END_DATADESC()
+
+BEGIN_PREDICTION_DATA( CBlackMesaBaseWeaponThrown )
+#ifdef CLIENT_DLL
+	DEFINE_PRED_FIELD( m_flNextReload, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+#endif
+END_PREDICTION_DATA()
 
 bool CBlackMesaBaseWeaponThrown::CanLower( void )
 {

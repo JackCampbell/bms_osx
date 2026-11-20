@@ -2084,13 +2084,13 @@ void CBasePlayer::UpdateUnderwaterState( void )
 	}
 }
 
-#ifndef CLIENT_DLL
+
 void CBasePlayer::GetAimAngles( QAngle &angles )
 {
 	angles = EyeAngles();
 	angles += m_Local.m_vecPunchAngle;
 }
-#endif
+
 #line 2089
 
 //-----------------------------------------------------------------------------

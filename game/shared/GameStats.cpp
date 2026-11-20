@@ -36,7 +36,9 @@ extern const ConVar *sv_cheats;
 #if !defined(NO_STEAM)
 #include "steam/steam_api.h"
 #endif
+#include "inputsystem/iinputsystem.h"
 #endif
+#line 40
 
 
 #if !defined(NO_STEAM) && defined(CLIENT_DLL)
@@ -1183,12 +1185,15 @@ bool CBaseGameStats_Driver::AddBaseDataForSend( KeyValues *pKV, StatSendType_t s
 			int mapTime = gpGlobals->realtime - m_flLevelStartTime;
 			pKV->SetInt( "MapTime", mapTime );
 
+			pKV->SetBool( "SteamControllerActive", g_pInputSystem->IsSteamControllerActive() );
+
 			AddLoadTimeMainMenu(pKV);
 			AddLoadTimeMap(pKV);
 			
 			return true;
 		}
 #endif
+#line 1188
 		break;
 	}
 
@@ -1227,7 +1232,17 @@ void CBaseGameStats_Driver::ResetData()
 	pKV->SetUint64( "CPUFeatures1", cpu.m_nFeatures[ 1 ] );
 	pKV->SetUint64( "CPUFeatures2", cpu.m_nFeatures[ 2 ] );
 	pKV->SetInt( "NumCores", cpu.m_nPhysicalProcessors );
-
+	
+	// Capture memory stats as well.
+	MemoryInformation memInfo;
+	if ( GetMemoryInformation( &memInfo ) )
+	{
+		pKV->SetInt( "PhysicalRamMbTotal",     memInfo.m_nPhysicalRamMbTotal );
+		pKV->SetInt( "PhysicalRamMbAvailable", memInfo.m_nPhysicalRamMbAvailable );
+		pKV->SetInt( "VirtualRamMbTotal",      memInfo.m_nVirtualRamMbTotal );
+		pKV->SetInt( "VirtualRamMbAvailable",  memInfo.m_nVirtualRamMbAvailable );
+	}
+			
 	MaterialAdapterInfo_t gpu;
 	materials->GetDisplayAdapterInfo( materials->GetCurrentAdapter(), gpu );
 
@@ -1252,6 +1267,7 @@ void CBaseGameStats_Driver::ResetData()
 
 	engine->SetGamestatsData( m_pGamestatsData );
 #endif
+#line 1251
 
 #if defined(CSTRIKE_DLL) && defined(CLIENT_DLL)
 	// reset perf buffer for next map

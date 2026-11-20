@@ -154,8 +154,8 @@ void CTauBeam::ProgressBeam( trace_t &tr, const Vector &vecDir, float flCharge, 
 		return;
 	}
 
-	int iContents = enginetrace->GetPointContents( tr.endpos );
-	unsigned short nSurfaceFlags = tr.surface.flags;
+	bool bHitWater = ( enginetrace->GetPointContents( tr.endpos ) & MASK_WATER ) != 0;
+	bool bHitSky = ( tr.surface.flags & ( SURF_SKY | SURF_WARP | SURF_NODRAW | SURF_HINT | SURF_SKIP ) ) != 0;
 
 	if ( tr.DidHitNonWorldEntity() )
 	{
@@ -174,17 +174,19 @@ void CTauBeam::ProgressBeam( trace_t &tr, const Vector &vecDir, float flCharge, 
 
 		for ( int i = 0; i <= iBeams; i++ )
 		{
-			Vector vecSpread( rand() * ( flSpreadMax - flSpreadMin ) / VALVE_RAND_MAX + flSpreadMin,
-							  rand() * ( flSpreadMax - flSpreadMin ) / VALVE_RAND_MAX + flSpreadMin,
-							  rand() * ( flSpreadMax - flSpreadMin ) / VALVE_RAND_MAX + flSpreadMin );
+			Vector vecSpread;
+			vecSpread.x = rand() * ( flSpreadMax - flSpreadMin ) / VALVE_RAND_MAX + flSpreadMin;
+			vecSpread.y = rand() * ( flSpreadMax - flSpreadMin ) / VALVE_RAND_MAX + flSpreadMin;
+			vecSpread.z = rand() * ( flSpreadMax - flSpreadMin ) / VALVE_RAND_MAX + flSpreadMin;
 			VectorNormalize( vecSpread );
 
 			Vector vecSplitDir = manipulator.ApplySpread( vecSpread );
 			Vector vecStart = tr.endpos + vecSplitDir * 20.0f;
+			Vector vecEnd = vecStart + vecSplitDir * 128.0f;
 
 			trace_t trSplit;
 			CTraceFilterTauBeamExclude filter( tr.m_pEnt, COLLISION_GROUP_NONE );
-			UTIL_TraceLine( vecStart, vecStart + vecSplitDir * 128.0f, TAU_BEAM_MASK, &filter, &trSplit );
+			UTIL_TraceLine( vecStart, vecEnd, TAU_BEAM_MASK, &filter, &trSplit );
 
 			ApplyDamage( trSplit, vecSplitDir, flCharge );
 
@@ -197,7 +199,7 @@ void CTauBeam::ProgressBeam( trace_t &tr, const Vector &vecDir, float flCharge, 
 		return;
 	}
 
-	if ( ( iContents & MASK_WATER ) || ( nSurfaceFlags & ( SURF_SKY | SURF_WARP | SURF_NODRAW | SURF_HINT | SURF_SKIP ) ) )
+	if ( bHitWater || bHitSky )
 		return;
 
 	if ( ShouldReflect( tr, vecDir, flCharge ) )
@@ -257,21 +259,23 @@ CTauBeam::CTauBeam( int iPlayerIndex, const Vector &vecOrigin, const QAngle &ang
 
 bool CTauBeam::ShouldReflect( const trace_t &tr, const Vector &vecDir, float flCharge )
 {
-	if ( !tr.DidHitWorld() && tr.m_pEnt->m_takedamage != DAMAGE_NO )
-		return false;
+	if ( tr.DidHitWorld() || tr.m_pEnt->m_takedamage == DAMAGE_NO )
+	{
+		float flDot = -DotProduct( tr.plane.normal, vecDir );
+		if ( flDot < 0.5f )
+		{
+			Vector vecReflect = vecDir + tr.plane.normal * ( flDot * 2.0f );
+			VectorNormalize( vecReflect );
 
-	float flDot = -DotProduct( vecDir, tr.plane.normal );
-	if ( flDot >= 0.5f )
-		return false;
+			trace_t trReflect;
+			UTIL_TraceLine( tr.endpos, tr.endpos + vecReflect * MAX_TRACE_LENGTH, TAU_BEAM_MASK, m_pPlayer, COLLISION_GROUP_NONE, &trReflect );
 
-	Vector vecReflect = vecDir + tr.plane.normal * ( flDot * 2.0f );
-	VectorNormalize( vecReflect );
+			ProgressBeam( trReflect, vecReflect, flCharge * 0.8f, false, false );
+			return true;
+		}
+	}
 
-	trace_t trReflect;
-	UTIL_TraceLine( tr.endpos, tr.endpos + vecReflect * MAX_TRACE_LENGTH, TAU_BEAM_MASK, m_pPlayer, COLLISION_GROUP_NONE, &trReflect );
-
-	ProgressBeam( trReflect, vecReflect, flCharge * 0.8f, false, false );
-	return true;
+	return false;
 }
 
 bool CTauBeam::ShouldPenetrate( const trace_t &tr, const Vector &vecDir, float flCharge, bool bUnused )
@@ -282,32 +286,43 @@ bool CTauBeam::ShouldPenetrate( const trace_t &tr, const Vector &vecDir, float f
 		debugoverlay->AddLineOverlay( tr.startpos, tr.endpos, 0, 255, 0, true, 5.0f );
 	}
 
-	if ( !tr.DidHit() || !tr.DidHitWorld() )
-		return false;
-
-	Vector vecStart = tr.endpos + vecDir * 2.0f;
-
-	trace_t trExit;
-	UTIL_TraceLine( vecStart, vecStart + vecDir * MAX_TRACE_LENGTH, TAU_BEAM_MASK, NULL, &trExit );
-
-	if ( developer.GetInt() > 1 )
+	bool bPenetrated = false;
+	if ( tr.DidHit() )
 	{
-		debugoverlay->AddTextOverlay( trExit.startpos, 5.0f, "Trace #2.." );
-		debugoverlay->AddLineOverlay( trExit.startpos, trExit.endpos, 255, 255, 0, true, 5.0f );
+		bPenetrated = tr.DidHitWorld();
 	}
 
-	float flMaxDepth = sk_weapon_tau_beam_penetration_depth.GetFloat();
-	float flDepth = floorf( ( tr.endpos - trExit.startpos ).Length() );
-	if ( flDepth > flMaxDepth )
-		return false;
+	if ( bPenetrated )
+	{
+		Vector vecStart = tr.endpos + vecDir * 2.0f;
 
-	ApplyRadiusDamage( tr.endpos, tr.plane.normal, flCharge );
-	ApplyRadiusDamage( trExit.startpos, trExit.plane.normal, flCharge );
+		trace_t trExit;
+		UTIL_TraceLine( vecStart, vecStart + vecDir * MAX_TRACE_LENGTH, TAU_BEAM_MASK, NULL, &trExit );
 
-	trace_t trSplit;
-	V_memcpy( &trSplit, &tr, sizeof( trace_t ) );
-	ProgressBeam( trSplit, vecDir, flCharge, false, true );
-	return true;
+		if ( developer.GetInt() > 1 )
+		{
+			debugoverlay->AddTextOverlay( trExit.startpos, 5.0f, "Trace #2.." );
+			debugoverlay->AddLineOverlay( trExit.startpos, trExit.endpos, 255, 255, 0, true, 5.0f );
+		}
+
+		float flMaxDepth = sk_weapon_tau_beam_penetration_depth.GetFloat();
+		float flDepth = floor( ( tr.endpos - trExit.startpos ).Length() );
+		if ( flDepth <= flMaxDepth )
+		{
+			ApplyRadiusDamage( tr.endpos, tr.plane.normal, flCharge );
+			ApplyRadiusDamage( trExit.startpos, trExit.plane.normal, flCharge );
+
+			trace_t trSplit;
+			V_memcpy( &trSplit, &tr, sizeof( trace_t ) );
+			ProgressBeam( trSplit, vecDir, flCharge, false, true );
+		}
+		else
+		{
+			bPenetrated = false;
+		}
+	}
+
+	return bPenetrated;
 }
 
 bool CTraceFilterTauBeamExclude::ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask )

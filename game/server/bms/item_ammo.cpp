@@ -81,7 +81,7 @@ void CAmmoPickup::SendItemEvent( CBaseEntity *pPlayer )
 		virtual int GetAmmoCount( void ) const; \
 		virtual int GetAmmoID( void ) const; \
 	}; \
-	LINK_ENTITY_TO_CLASS( entityName, className ); \
+	LINK_ENTITY_TO_CLASS( item_##entityName, className ); \
 	int className::GetItemID( void ) const { return itemID; } \
 	int className::GetAmmoCount( void ) const { return sk_item_##entityName##_pickup.GetInt(); } \
 	int className::GetAmmoID( void ) const { return ammoID; }

@@ -8,6 +8,7 @@
 
 #include "cbase.h"
 #include "bms_shareddefs.h"
+#include "hl2_shareddefs.h"
 #line 10
 #include "gamestringpool.h"
 #include "mapentities_shared.h"
@@ -531,6 +532,73 @@ void DrawAllDebugOverlays( void )
 			}
 		}
 	}
+
+	if ( CBaseEntity::m_bNewLightEditorSelect )
+	{
+		CBasePlayer *pPlayer = UTIL_PlayerByIndex( CBaseEntity::m_nNewLightEditorPlayer );
+		if ( pPlayer )
+		{
+			CBaseEntity *pEntity = FindPickerEntityNewLight( pPlayer );
+			if ( pEntity )
+			{
+				pEntity->DrawDebugTextOverlays();
+				pEntity->DrawBBoxOverlay();
+				pEntity->SendDebugPivotOverlay();
+				if ( CBaseEntity::m_bNewLightEditorSelect_Lock )
+				{
+					pEntity->OnNewLightSelectedFromPicker();
+					CBaseEntity::m_bNewLightEditorSelect_Lock = false;
+					CBaseEntity::m_bNewLightEditorSelect = false;
+				}
+			}
+			else if ( CBaseEntity::m_bNewLightEditorSelect_Lock )
+			{
+				Msg( "LIGHT_EDITOR>> ERROR - Trying to LOCK A NULL LIGHT ENTITY ?? \n" );
+				CBaseEntity::m_bNewLightEditorSelect_Lock = false;
+				CBaseEntity::m_bNewLightEditorSelect = false;
+			}
+		}
+		else
+		{
+			Msg( "LIGHT_EDITOR>> ERROR - NULL Player ?? \n" );
+			CBaseEntity::m_bNewLightEditorSelect_Lock = false;
+			CBaseEntity::m_bNewLightEditorSelect = false;
+		}
+	}
+
+	if ( CBaseEntity::m_bNewXogEditorSelect )
+	{
+		CBasePlayer *pPlayer = UTIL_PlayerByIndex( 1 );
+		if ( pPlayer )
+		{
+			CBaseEntity *pEntity = FindPickerEntityNewXog( pPlayer );
+			if ( pEntity )
+			{
+				pEntity->DrawDebugTextOverlays();
+				pEntity->DrawBBoxOverlay();
+				pEntity->SendDebugPivotOverlay();
+				if ( CBaseEntity::m_bNewXogEditorSelect_Lock )
+				{
+					pEntity->OnNewXogSelectedFromPicker();
+					CBaseEntity::m_bNewXogEditorSelect_Lock = false;
+					CBaseEntity::m_bNewXogEditorSelect = false;
+				}
+			}
+			else if ( CBaseEntity::m_bNewXogEditorSelect_Lock )
+			{
+				Msg( "XOG_EDITOR>> ERROR - Trying to LOCK A NULL LIGHT ENTITY ?? \n" );
+				CBaseEntity::m_bNewXogEditorSelect_Lock = false;
+				CBaseEntity::m_bNewXogEditorSelect = false;
+			}
+		}
+		else
+		{
+			Msg( "XOG_EDITOR>> ERROR - NULL Player ?? \n" );
+			CBaseEntity::m_bNewXogEditorSelect_Lock = false;
+			CBaseEntity::m_bNewXogEditorSelect = false;
+		}
+	}
+#line 439
 
 	// --------------------------------------------------------
 	//  Draw debug overlay lines 

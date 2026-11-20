@@ -7,7 +7,7 @@ L=${SRC:-$(cd "$HERE/../../../.." && pwd)}
 RES=${RES:-/Volumes/Storage/sco/bms-survey/engine-r3-scratch/res}
 PY=${PY:-$L/devtools/bytematch/.venv-bms/bin/python}
 RETAIL=/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin/engine.so
-MAP=${MAP:-/Volumes/Storage/sco/bms-survey/symbols/out/26713286/engine.lnx.map}
+MAP=${MAP:-/Volumes/Storage/sco/bms-survey/symbols/out/26713286/engine.lnx.map.r3}
 V=$1; B=$2
 mkdir -p "$RES"
 "$PY" "$L/devtools/bytematch/bms/linux/fnmatch_named.py" --quiet ${NOSEARCH:+--no-search} \

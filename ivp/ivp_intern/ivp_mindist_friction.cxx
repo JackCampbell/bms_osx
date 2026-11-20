@@ -471,7 +471,11 @@ void IVP_Contact_Point::recalc_friction_s_vals(){
 	    delta_velocity_ws.subtract(&dh);
 
 	    IVP_U_Float_Point hp; hp.set_pairwise_mult( &info->contact_cross_nomal_cs[1], core1->get_inv_rot_inertia());
-	    info->inv_virtual_mass += info->contact_cross_nomal_cs[1].dot_product( & hp) + core1->get_inv_mass();
+		float addVirtualMass = (info->contact_cross_nomal_cs[1].dot_product( & hp) + core1->get_inv_mass());
+#if FRICTION_MASS_SCALE
+		addVirtualMass *= info->invMassScale[1];
+#endif
+	    info->inv_virtual_mass += addVirtualMass;
 	}else{
 	    info->contact_point_cs[1].set_to_zero();
 	    info->contact_cross_nomal_cs[1].set_to_zero();

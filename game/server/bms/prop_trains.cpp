@@ -176,36 +176,37 @@ public:
 				return;
 			}
 
-			if ( fabs( m_hTrain->GetDesiredSpeed() ) > 0.001f )
+			if ( fabs( m_hTrain->GetDesiredSpeed() ) <= 0.001f )
+				return;
+
+			m_bEmergencyStopActive = false;
+
+			if ( m_hTrain->m_pDriver->GetGroundEntity() == m_hTrain )
+				return;
+
+			if ( m_hTrain->m_pDriver->GetGroundEntity() == this )
+				return;
+
+			const Vector &vecDriver = m_hTrain->m_pDriver->GetAbsOrigin();
+			if ( ( vecDriver - GetAbsOrigin() ).LengthSqr() <= 128.0f * 128.0f )
+				return;
+
+			if ( m_hTrain->GetTrainVelocityType() == TrainVelocity_LinearBlend )
 			{
-				m_bEmergencyStopActive = false;
+				DispatchParticleEffect( "TramSparks", PATTACH_ABSORIGIN, this );
+				m_hTrain->EmitSound( "OarTram.EmergencyStop" );
 
-				if ( m_hTrain->m_pDriver->GetGroundEntity() == m_hTrain )
-					return;
-
-				if ( m_hTrain->m_pDriver->GetGroundEntity() != this )
-				{
-					if ( ( m_hTrain->m_pDriver->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr() > 128.0f * 128.0f )
-					{
-						if ( m_hTrain->GetTrainVelocityType() == TrainVelocity_LinearBlend )
-						{
-							DispatchParticleEffect( "TramSparks", PATTACH_ABSORIGIN, this );
-							m_hTrain->EmitSound( "OarTram.EmergencyStop" );
-
-							variant_t emptyVariant;
-							m_hTrain->AcceptInput( "SetEmergencyStop", this, this, emptyVariant, 0 );
-						}
-						else
-						{
-							variant_t value;
-							value.SetFloat( 0.0f );
-							m_hTrain->AcceptInput( "SetSpeedDir", this, this, value, 0 );
-						}
-
-						m_bEmergencyStopActive = true;
-					}
-				}
+				variant_t emptyVariant;
+				m_hTrain->AcceptInput( "SetEmergencyStop", this, this, emptyVariant, 0 );
 			}
+			else
+			{
+				variant_t value;
+				value.SetFloat( 0.0f );
+				m_hTrain->AcceptInput( "SetSpeedDir", this, this, value, 0 );
+			}
+
+			m_bEmergencyStopActive = true;
 		}
 	}
 
@@ -240,7 +241,7 @@ public:
 			m_pPointL->m_tColor.SetG( color.g() );
 			m_pPointL->m_tColor.SetB( color.b() );
 			if ( !m_pPointL->m_bEnabled )
-				m_pPointL->m_bEnabled = true;
+				m_pPointL->m_bEnabled.GetForModify() = true;
 		}
 	}
 
@@ -300,7 +301,7 @@ public:
 				m_pPointL->m_tColor.SetG( color.g() );
 				m_pPointL->m_tColor.SetB( color.b() );
 				if ( !m_pPointL->m_bEnabled )
-					m_pPointL->m_bEnabled = true;
+					m_pPointL->m_bEnabled.GetForModify() = true;
 			}
 		}
 		else if ( !g_pGameRules->IsMultiplayer() )

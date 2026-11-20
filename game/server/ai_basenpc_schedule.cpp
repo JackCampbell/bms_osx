@@ -2213,7 +2213,16 @@ void CAI_BaseNPC::StartTask( const Task_t *pTask )
 			goal.dest = pPlayer->WorldSpaceCenter();
 			goal.pTarget = pPlayer;
 
-			GetNavigator()->SetGoal( goal );
+			if ( GetNavigator()->SetGoal( goal ) )
+			{
+				TaskComplete();
+			}
+			else
+			{
+				DevWarning( 2, "TASK_GET_PATH_TO_PLAYER Failed!\n" );
+				TaskFail( FAIL_NO_ROUTE );
+			}
+#line 2217
 			break;
 		}
 

@@ -48,10 +48,6 @@ CBlackMesaDirector::CBlackMesaDirector()
 
 
 
-
-
-
-
 	AssertFatal( g_pDirector == nullptr );
 	g_pDirector = this;
 }

@@ -1,0 +1,13 @@
+diff --git a/materialsystem/shaderapiempty/shaderapiempty.cpp b/materialsystem/shaderapiempty/shaderapiempty.cpp
+index 3894f496..b26d129a 100644
+--- a/materialsystem/shaderapiempty/shaderapiempty.cpp
++++ b/materialsystem/shaderapiempty/shaderapiempty.cpp
+@@ -968,7 +968,7 @@ public:
+ 
+ 	// Shareable textures
+ 	virtual void *GetShareableTextureHandle( ShaderAPITextureHandle_t hTexture ) { return NULL; }
+-	virtual bool CompareExchangeShareableTextureLock( ShaderAPITextureHandle_t hTexture, uint32 nExchange, uint32 nComparand ) { return false; }
++	virtual uint32 CompareExchangeShareableTextureLock( ShaderAPITextureHandle_t hTexture, uint32 nExchange, uint32 nComparand ) { return 0; }
+ 	virtual uint32 LoadShareableTextureLock( ShaderAPITextureHandle_t hTexture ) { return 0; }
+ 	virtual void ReleaseInternalShareableTextureLocks() {}
+ 

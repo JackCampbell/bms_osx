@@ -1,1 +1,4 @@
-Working-tree overlays (other owners' files; never commit): game/server/trains.h from requests/cb-weapons3-trains-bmstracktrain-friend.patch (git apply it; needed by func_bm_tracktrain.cpp).
+No working-tree overlays as of session 5 (all request patches landed and were merged: bms-cb-npc3 teleprop
+variant string_t + destructor, bms-cb-npc2-r2 out-of-line ~CNihiPortalsBase, bms-cb-ai-r3 inline
+CAttackComponentPsychokinesis constructor, bms-server-r2 UTIL_EntitiesAlongRay partition mask and the
+CEntitySphereQuery 4-byte field before m_pList). Build the lane TUs straight from the branch.

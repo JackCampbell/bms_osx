@@ -48,6 +48,7 @@ public:
 	unsigned int GetGameAttributes( void ) const { return m_nGameAttributeFlags; }
 
 	void ClearAllPotentiallyVisibleActors( void );
+	bool HasPotentiallyVisibleActors( void ) const { return m_potentiallyVisibleActor[ 0 ].Count() > 0; }
 
 	bool IsGameVisited( void ) const { return m_nGameVisitedIndex == m_nNextGameVistedIndex; }
 	void MarkGameVisited( void ) { m_nGameVisitedIndex = m_nNextGameVistedIndex; }

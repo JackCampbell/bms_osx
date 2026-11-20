@@ -155,7 +155,7 @@ IMPLEMENT_CLIENTCLASS_DT(C_CascadeLight, DT_CascadeLight, CCascadeLight)
 	RecvPropBool(RECVINFO(m_bXenMap) ),
 END_RECV_TABLE()
 
-LINK_ENTITY_TO_CLASS(env_cascade_light, C_CascadeLight); static struct CCascadeLightMapClassname { CCascadeLightMapClassname() { __g_C_CascadeLightClientClass.m_pMapClassname = "env_cascade_light"; } } g_CascadeLightMapClassname; // CS:GO's LINK_ENTITY_TO_CLASS stores the map class name
+LINK_ENTITY_TO_CLASS(env_cascade_light, C_CascadeLight);
 
 C_CascadeLight *C_CascadeLight::m_pCascadeLight;
 
@@ -537,18 +537,21 @@ void CDebugPrimRenderer2D::RenderScreenspaceDepthTexture( float sx, float sy, fl
 			
 	float flInvZRange = 1.0f / ( zHi - zLo );
 
-	IMaterialVar *c0_x = pMaterial->FindVar( "$c0_x", NULL, false );
+	static unsigned int nC0XCache = 0;
+	IMaterialVar *c0_x = pMaterial->FindVarFast( "$c0_x", &nC0XCache );
 	c0_x->SetFloatValue( flInvZRange );	
 
-	IMaterialVar *c0_y = pMaterial->FindVar( "$c0_y", NULL, false );
+	static unsigned int nC0YCache = 0;
+	IMaterialVar *c0_y = pMaterial->FindVarFast( "$c0_y", &nC0YCache );
 	c0_y->SetFloatValue( -zLo * flInvZRange );
 
-	IMaterialVar *c0_z = pMaterial->FindVar( "$c0_z", NULL, false );
+	static unsigned int nC0ZCache = 0;
+	IMaterialVar *c0_z = pMaterial->FindVarFast( "$c0_z", &nC0ZCache );
 	c0_z->SetFloatValue( 0.0f );
 
-	bool bFound = false;
-	IMaterialVar *pMatVar = pMaterial->FindVar( "$basetexture", &bFound, false );
-	if ( bFound && pMatVar )
+	static unsigned int nBaseTextureCache = 0;
+	IMaterialVar *pMatVar = pMaterial->FindVarFast( "$basetexture", &nBaseTextureCache );
+	if ( pMatVar )
 	{
 		if ( pMatVar->GetTextureValue() != depthTex )
 		{
@@ -609,14 +612,20 @@ void CDebugPrimRenderer2D::RenderDebugLines2D( uint nNumLines, const CDebugLine 
 	if ( !pMaterial ) 
 		return;
 
-	IMaterialVar *c0_x = pMaterial->FindVar( "$c0_x", NULL, false );
-	c0_x->SetFloatValue( 1.0f );	
+	static unsigned int nC0XCache = 0;
+	IMaterialVar *c0_x = pMaterial->FindVarFast( "$c0_x", &nC0XCache );
+	if ( c0_x )
+		c0_x->SetFloatValue( 1.0f );	
 
-	IMaterialVar *c0_y = pMaterial->FindVar( "$c0_y", NULL, false );
-	c0_y->SetFloatValue( 1.0f );
+	static unsigned int nC0YCache = 0;
+	IMaterialVar *c0_y = pMaterial->FindVarFast( "$c0_y", &nC0YCache );
+	if ( c0_y )
+		c0_y->SetFloatValue( 1.0f );
 
-	IMaterialVar *c0_z = pMaterial->FindVar( "$c0_z", NULL, false );
-	c0_z->SetFloatValue( 1.0f );
+	static unsigned int nC0ZCache = 0;
+	IMaterialVar *c0_z = pMaterial->FindVarFast( "$c0_z", &nC0ZCache );
+	if ( c0_z )
+		c0_z->SetFloatValue( 1.0f );
 
 	CMatRenderContextPtr pRenderContext( materials );
 	pRenderContext->Bind( pMaterial );
@@ -1846,8 +1855,8 @@ void CCascadeLightManager::RenderViews( CCascadeLightManager::CFullCSMState &sta
 			// The view->camera matrix only has 0,-1,1 values so it shouldn't affect precision.
 			shadowView.m_matCustomViewMatrix = ( g_matViewToCameraMatrix * VMatrix( cascadeFrustum.GetView() ) ).As3x4();
 
-			shadowView.m_bCustomProjMatrix = true;
 			shadowView.m_matCustomProjMatrix = cascadeFrustum.GetProj();
+			shadowView.m_bCustomProjMatrix = true;
 		}
 
 		cascadeFrustum.GetClipSpaceBounds( shadowView.m_OrthoLeft, shadowView.m_OrthoBottom, shadowView.m_OrthoRight, shadowView.m_OrthoTop );

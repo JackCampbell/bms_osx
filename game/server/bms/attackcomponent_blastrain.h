@@ -86,6 +86,7 @@ public:
 	DECLARE_CLASS( CAttackComponentBlastRain, CAttackComponentBase );
 	DECLARE_DATADESC();
 
+	CAttackComponentBlastRain() : m_pNihi( NULL ) {}
 	virtual ~CAttackComponentBlastRain();
 
 	virtual void Tick( float flFrameTime );

@@ -421,3 +421,19 @@ engine's lookup of the interface uses the same macro.
   destructors, 0x40b980 Activate, 0x40b9b0 Hide, 0x40b9e0 Clear, 0x40ba30 ConsoleState_t ctor, 0x40ba50 ctor, and the
   factory 0x40b8b0 `__CreateProxyGameConsoleIGameConsole_interface`. The static initializer misses strict until relabelled.
 - 0x33bfe0 `CBlackMesaKillStreaks::LoadVoicePack(char const*)`, 0x33c430 `CBlackMesaKillStreaks::LoadTeamVoicePack(int)`.
+
+### Session 13: GetLocalBlackMesaPlayer is a static member only (int4 undef triage, class C)
+
+Retail has one copy of the body (0x3ae8e0, TU 210, 46 direct callers), so only one spelling exists. No binary on any
+branch names it; the static member is the original header declaration and matches every Valve analogue
+(`C_HL2MP_Player::GetLocalHL2MPPlayer`, `C_CSPlayer::GetLocalCSPlayer`, `C_TFPlayer::GetLocalTFPlayer`). TU 210 now
+defines `C_BlackMesaPlayer::GetLocalBlackMesaPlayer()` only, and TUs 238/305 call it.
+
+- `ccl-world-a-player-getlocal-static-only.patch` (bms-ccl-shared, `c_bms_player.h`): drop the free declaration.
+- `ccl-world-a-npcw-getlocal-static.patch` (bms-ccl-npc-weapons, `hl2_clientmode.cpp` TU 200, `hud_itempickup.cpp`
+  TU 302): call the static member; drop the local `extern`s. Without it those two TUs reference the free function,
+  which nobody defines any more. Byte-neutral: only the three call relocations change (checked with objdump -dr,
+  i386 image).
+- bms-symbols-r3 label: 0x3ae8e0 `C_BlackMesaPlayer::GetLocalBlackMesaPlayer()` (unnamed in r3b).
+- 0x67ff30 `CNewRenderer::FreeCodePointLight`, 0x67ff70 `CNewRenderer::AddCodeLight`, 0x680360
+  `CNewRenderer::RemoveCodeLight` (link 546, bms-ccl-world-b's newrenderer.cpp; called from TU 267).

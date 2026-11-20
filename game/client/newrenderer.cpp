@@ -1984,7 +1984,7 @@ newCodeLight_Point_t *CNewRenderer::CreateCodePointLight( int nQualityLevel )
 		DevMsg( "CodeSpotLight - Procedural Lights ARE OFF \n" );
 		return NULL;
 	}
-	if ( m_nProceduralLightQuality < nQualityLevel )
+	if ( nQualityLevel > m_nProceduralLightQuality )
 	{
 		DevMsg( 2, "CodeSpotLight - Procedural Lights Quality LEvel TOO LOW \n" );
 		return NULL;
@@ -2051,7 +2051,7 @@ void CNewRenderer::AddCodeLight( newCodeLight_Point_t *pLight )
 		newLightShadowFace_t &face = pLight->m_Faces[i];
 		face.m_pPointLight = pLight;
 		if ( !pLight->m_bFaceEnabled[i] )
-			face.m_nShadowType = NEWLIGHT_SHADOW_NONE;
+			pLight->m_Faces[i].m_nShadowType = NEWLIGHT_SHADOW_NONE;
 		switch ( face.m_nShadowType )
 		{
 		case NEWLIGHT_SHADOW_STATIONARY:
@@ -2092,7 +2092,7 @@ void CNewRenderer::AddCodeLight( newCodeLight_Point_t *pLight )
 			nShadowedFaces++;
 	}
 
-	if ( nShadowedFaces )
+	if ( nShadowedFaces > 0 )
 	{
 		pLight->m_bShadowSlotsAssigned = AllocPointShadowSlots( pLight, nShadowedFaces );
 		if ( nr_debug_shadow_print_indices_assignment.GetBool() )
@@ -2216,7 +2216,7 @@ newCodeLight_Spot_t *CNewRenderer::CreateCodeSpotLight( int nQualityLevel )
 		DevMsg( "CodeSpotLight - Procedural Lights ARE OFF \n" );
 		return NULL;
 	}
-	if ( m_nProceduralLightQuality < nQualityLevel )
+	if ( nQualityLevel > m_nProceduralLightQuality )
 	{
 		DevMsg( 2, "CodeSpotLight - Procedural Lights Quality LEvel TOO LOW \n" );
 		return NULL;
@@ -3814,10 +3814,6 @@ void CNewRenderer::RenderShadowFace( newLightShadowFace_t *pFace, bool bStatic, 
 	Vector4D vecRect, vecOffset;
 	switch ( pFace->m_nShadowRes )
 	{
-	case NEWLIGHT_SHADOWRES_HIGH:
-		vecRect = m_ShadowSlotRects[0][pFace->m_nIndex];
-		vecOffset = m_vecShadowTexelOffset[2];
-		break;
 	case NEWLIGHT_SHADOWRES_LOW:
 		vecRect = m_ShadowSlotRects[2][pFace->m_nIndex];
 		vecOffset = m_vecShadowTexelOffset[0];
@@ -3825,6 +3821,10 @@ void CNewRenderer::RenderShadowFace( newLightShadowFace_t *pFace, bool bStatic, 
 	case NEWLIGHT_SHADOWRES_MEDIUM:
 		vecRect = m_ShadowSlotRects[1][pFace->m_nIndex];
 		vecOffset = m_vecShadowTexelOffset[1];
+		break;
+	case NEWLIGHT_SHADOWRES_HIGH:
+		vecRect = m_ShadowSlotRects[0][pFace->m_nIndex];
+		vecOffset = m_vecShadowTexelOffset[2];
 		break;
 	default:
 		vecRect.Init();
@@ -3838,8 +3838,8 @@ void CNewRenderer::RenderShadowFace( newLightShadowFace_t *pFace, bool bStatic, 
 	shadowView.y = vecRect.y * m_nShadowAtlasHeight;
 	shadowView.width = ( vecRect.z - vecRect.x ) * m_nShadowAtlasWidth;
 	shadowView.height = ( vecRect.z - vecRect.x ) * m_nShadowAtlasHeight;
-	shadowView.m_bRenderToSubrectOfLargerScreen = true;
 	shadowView.m_flAspectRatio = 1.0f;
+	shadowView.m_bRenderToSubrectOfLargerScreen = true;
 	shadowView.origin = pFace->m_vecOrigin;
 	shadowView.angles = pFace->m_angAngles;
 	shadowView.fov = nr_shadow_fov_overrite.GetFloat() < 0.0f ? pFace->m_flParams[6] : nr_shadow_fov_overrite.GetFloat();
@@ -3892,6 +3892,7 @@ void CNewRenderer::RenderShadowFace( newLightShadowFace_t *pFace, bool bStatic, 
 
 void CNewRenderer::RenderShadows()
 {
+	int nPasses;
 	CMatRenderContextPtr pRenderContext( materials );
 	static int s_nFrames;
 
@@ -3927,7 +3928,7 @@ void CNewRenderer::RenderShadows()
 			static NRPerfStats_t s_Stats( "ShadowPass" );
 			s_Stats.Start();
 
-			int nPasses = nr_shadow_max_passes_per_frame.GetInt();
+			nPasses = nr_shadow_max_passes_per_frame.GetInt();
 			int nMaxPasses = Clamp( nPasses, 1, 50 );
 			nMaxPasses = MIN( nMaxPasses, m_ShadowUpdateQueue.Count() );
 			if ( nMaxPasses > 0 )

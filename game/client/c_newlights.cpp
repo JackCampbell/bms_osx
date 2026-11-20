@@ -84,7 +84,7 @@ C_NewLightDir::C_NewLightDir()
 
 void C_NewLightDir::Spawn( void )
 {
-	MarkMessageReceived();
+	BaseClass::Spawn();
 	SetSolid( SOLID_NONE );
 }
 
@@ -282,7 +282,7 @@ C_NewLightPoint::C_NewLightPoint() :
 
 void C_NewLightPoint::Spawn( void )
 {
-	MarkMessageReceived();
+	BaseClass::Spawn();
 	SetSolid( SOLID_NONE );
 	SetRenderMode( kRenderNone );
 }
@@ -622,7 +622,7 @@ C_NewLightSpot::C_NewLightSpot() :
 
 void C_NewLightSpot::Spawn( void )
 {
-	MarkMessageReceived();
+	BaseClass::Spawn();
 	SetSolid( SOLID_NONE );
 	SetRenderMode( kRenderNone );
 }
@@ -671,12 +671,15 @@ void C_NewLightSpot::SetupCookieTexture( void )
 	face.m_flShadowRadius = m_fShadowRadius;
 
 	m_Light.m_bHasCookie = bTexLight;
-	if ( bTexLight && !m_Light.m_CookieTexture.IsValid() )
+	if ( bTexLight )
 	{
-		int nFlags = TEXTUREFLAGS_ANISOTROPIC;
-		if ( !bTexCookieScrollMode )
-			nFlags |= TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT;
-		m_Light.m_CookieTexture.Init( materials->FindTexture( texName, TEXTURE_GROUP_CLIENT_EFFECTS, true, nFlags ) );
+		if ( !m_Light.m_CookieTexture.IsValid() )
+		{
+			int nFlags = TEXTUREFLAGS_ANISOTROPIC;
+			if ( !bTexCookieScrollMode )
+				nFlags |= TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT;
+			m_Light.m_CookieTexture.Init( materials->FindTexture( texName, TEXTURE_GROUP_CLIENT_EFFECTS, true, nFlags ) );
+		}
 	}
 }
 
@@ -912,7 +915,7 @@ C_NewLightSpawner::C_NewLightSpawner()
 
 void C_NewLightSpawner::Spawn( void )
 {
-	MarkMessageReceived();
+	BaseClass::Spawn();
 	SetSolid( SOLID_NONE );
 	SetNextClientThink( CLIENT_THINK_ALWAYS );
 
@@ -1017,5 +1020,5 @@ void C_NewRendererSettings::OnDataChanged( DataUpdateType_t type )
 
 void C_NewRendererSettings::Spawn( void )
 {
-	MarkMessageReceived();
+	BaseClass::Spawn();
 }

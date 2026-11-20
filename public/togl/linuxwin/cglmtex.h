@@ -458,6 +458,17 @@ struct GLMTexSamplingParams
 
 //===============================================================================
 
+struct GLMTexSharedHandle_t
+{
+	void					*m_pContext;		// launcher's main GL context
+	void					*m_pDisplay;		// X11 Display *
+	unsigned long			m_window;			// X11 Window
+	uint					m_nReserved;
+	GLuint					m_texName;
+};
+
+//===============================================================================
+
 class CGLMTex
 {
 
@@ -542,6 +553,8 @@ protected:
 	CGLMTex					*m_pPrevTex;
 	CGLMTex					*m_pNextTex;
 #endif
+
+	GLMTexSharedHandle_t	m_sharedHandle;	// handed out through IDirect3DDevice9::CreateTexture's pSharedHandle
 };
 
 #endif
