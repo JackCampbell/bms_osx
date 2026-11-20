@@ -11,6 +11,16 @@
 #include "tier0/memdbgon.h"
 
 //-----------------------------------------------------------------------------
+CBehaviorTreeNodeSafePointerSaveRestoreOperations::~CBehaviorTreeNodeSafePointerSaveRestoreOperations()
+{
+	FOR_EACH_MAP( m_Factories, i )
+	{
+		free( (void *)m_Factories.Key( i ) );
+	}
+	m_Factories.RemoveAll();
+}
+
+//-----------------------------------------------------------------------------
 void CBehaviorTreeNodeSafePointerSaveRestoreOperations::Save( const SaveRestoreFieldInfo_t &fieldInfo, ISave *pSave )
 {
 	CBehaviorTreeNodeBase *pNode = *(CBehaviorTreeNodeSafePointer *)fieldInfo.pField;

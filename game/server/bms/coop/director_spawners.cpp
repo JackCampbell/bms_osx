@@ -44,17 +44,22 @@ bool CDirectorAIBotSpawner::Init( KeyValues *pKeyValues )
 //-----------------------------------------------------------------------------
 IDirectorSpawner *DirectorSpawner::ParseSpawner( KeyValues *pKeyValues )
 {
-	if ( pKeyValues )
-	{
-		const char *pszName = pKeyValues->GetName();
-		if ( pszName && !V_stricmp( pszName, "AIBot" ) )
-		{
-			CDirectorAIBotSpawner *pSpawner = new CDirectorAIBotSpawner;
-			if ( pSpawner->Init( pKeyValues ) )
-				return pSpawner;
+	if ( !pKeyValues )
+		return NULL;
 
+	const char *pszName = pKeyValues->GetName();
+	if ( !pszName )
+		return NULL;
+
+	if ( !V_stricmp( pszName, "AIBot" ) )
+	{
+		CDirectorAIBotSpawner *pSpawner = new CDirectorAIBotSpawner();
+		if ( !pSpawner->Init( pKeyValues ) )
+		{
 			delete pSpawner;
+			pSpawner = NULL;
 		}
+		return pSpawner;
 	}
 
 	return NULL;
@@ -64,17 +69,19 @@ IDirectorSpawner *DirectorSpawner::ParseSpawner( KeyValues *pKeyValues )
 //-----------------------------------------------------------------------------
 bool CDirectorAIBotSpawner::Spawn( const Vector &vecOrigin, const QAngle &angAngles, DirectorSpawnObjectList_t &spawned )
 {
-	if ( m_iszClassName == NULL_STRING )
-		return false;
+	if ( m_iszClassName != NULL_STRING )
+	{
+		CBaseEntity *pEntity = CreateEntityByName( STRING( m_iszClassName ) );
+		if ( pEntity )
+		{
+			pEntity->SetAbsOrigin( vecOrigin );
+			pEntity->SetAbsAngles( angAngles );
+			pEntity->Spawn();
 
-	CBaseEntity *pEntity = CreateEntityByName( STRING( m_iszClassName ) );
-	if ( !pEntity )
-		return false;
+			spawned.AddToTail( std::make_shared< CDirectorSpawnObject >( pEntity ) );
+			return true;
+		}
+	}
 
-	pEntity->SetAbsOrigin( vecOrigin );
-	pEntity->SetAbsAngles( angAngles );
-	pEntity->Spawn();
-
-	spawned.AddToTail( std::make_shared< CDirectorSpawnObject >( pEntity ) );
-	return true;
+	return false;
 }
