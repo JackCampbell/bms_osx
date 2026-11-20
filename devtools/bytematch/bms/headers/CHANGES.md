@@ -1851,6 +1851,16 @@ didn't compile before, so existing code is unchanged. Measured with FASTAS + i38
   `basecombatweapon_shared`, `c_team` (2,554 exact) unchanged; disassembly, relocations, symbol tables
   and every non-debug section byte-identical (only DWARF offsets and local label numbers move).
 
+### 110. `ABSOLUTE_MINIMUM_DXLEVEL` 90 on every platform (intake `win-r1-imaterialsystem-min-dxlevel-90.patch`)
+
+`public/materialsystem/imaterialsystem.h` defines `ABSOLUTE_MINIMUM_DXLEVEL 90` unconditionally (the 2018 leak
+had 80 off POSIX), with `#line 80` keeping the following line numbers. bms-win-r1 (229959a3a): retail Windows
+`shaderapidx9.dll` clamps to 90 in `SetMode`, `OnAdapterSet` and `GetClosestActualDXLevel`. Linux already had 90,
+so Linux objects can't change; measured anyway (FASTAS + i386 `as`, bms-render-r2 d8123adcf export):
+`shaderapidx9` `shaderapidx8`, `shaderdevicebase`, `shaderdevicedx8`, `hardwareconfig` and `materialsystem_srv`
+`cmaterialsystem` (every `ABSOLUTE_MINIMUM_DXLEVEL` user) have identical disassembly, relocations, symbol tables
+and non-debug sections.
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
