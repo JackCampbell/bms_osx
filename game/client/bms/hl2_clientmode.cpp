@@ -150,17 +150,18 @@ static ClientModeBlackMesaNormal g_ClientModeNormal;
 
 float ClientModeBlackMesaNormal::GetViewModelFOV( void )
 {
-	if ( v_viewmodel_fov.GetFloat() < 0.0f )
-	{
-		C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
-		C_BlackMesaBaseWeapon *pWeapon = pPlayer ? pPlayer->GetActiveBlackMesaWeapon() : NULL;
-		if ( !pWeapon )
-			return 75.0f;
+	if ( v_viewmodel_fov.GetFloat() >= 0.0f )
+		return v_viewmodel_fov.GetFloat();
 
-		return BmsGetWeaponFov( pWeapon );
+	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
+	if ( pPlayer )
+	{
+		C_BlackMesaBaseWeapon *pWeapon = pPlayer->GetActiveBlackMesaWeapon();
+		if ( pWeapon )
+			return BmsGetWeaponFov( pWeapon );
 	}
 
-	return v_viewmodel_fov.GetFloat();
+	return 75.0f;
 }
 
 void __MsgFunc_Geiger( bf_read &msg )
