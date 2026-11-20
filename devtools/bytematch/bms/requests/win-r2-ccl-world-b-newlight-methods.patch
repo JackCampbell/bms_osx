@@ -1,0 +1,67 @@
+diff --git a/game/client/newrenderer.h b/game/client/newrenderer.h
+index 98cea0200..6e3f4e128 100644
+--- a/game/client/newrenderer.h
++++ b/game/client/newrenderer.h
+@@ -148,6 +148,34 @@ struct newLightPoint_t
+ 
+ 	virtual void Reset();
+ 
++	void SetOrigin( Vector vecOrigin )
++	{
++		m_vecOrigin = vecOrigin;
++		for ( int i = 0; i < 6; i++ )
++		{
++			*reinterpret_cast< Vector * >( reinterpret_cast< byte * >( this ) + 0x70 + i * sizeof( newLightShadowFace_t ) ) = m_vecOrigin;
++		}
++	}
++
++	void EnableShadows()
++	{
++		for ( int i = 0; i < 6; i++ )
++		{
++			m_bFaceEnabled[i] = true;
++		}
++
++		for ( int i = 0; i < 6; i++ )
++		{
++			newLightShadowFace_t &face = m_Faces[i];
++			*reinterpret_cast< Vector * >( reinterpret_cast< byte * >( this ) + 0x70 + i * sizeof( newLightShadowFace_t ) ) = m_vecOrigin;
++			face.m_nShadowType = m_bFaceEnabled[i] ? m_nUnknown34[1] + 1 : 0;
++			face.m_flParams[4] = 10.0f;
++			face.m_flParams[5] = m_flRange;
++			face.m_flParams[6] = 90.0f;
++			m_bFaceEnabled[i] = m_Faces[i].m_nShadowType > 0;
++		}
++	}
++
+ 	bool		m_bActive;
+ 	Vector		m_vecOrigin;
+ 	float		m_flRange;
+@@ -180,6 +208,27 @@ struct newLightSpot_t
+ 
+ 	void	ComputeBounds();
+ 
++	void EnableShadow()
++	{
++		newLightShadowFace_t &face = m_Face;
++		face.m_flParams[4] = 1.0f;
++		face.m_vecOrigin = m_vecOrigin;
++		face.m_nShadowType = m_nUnknown60 + 1;
++		face.m_flParams[6] = 90.0f;
++		face.m_flParams[5] = m_flRange;
++	}
++
++	void SetOriginAngles( Vector vecOrigin, QAngle angles )
++	{
++		m_vecOrigin = vecOrigin;
++		Vector vecForward;
++		AngleVectors( angles, &vecForward );
++		vecForward.NormalizeInPlace();
++		m_vecDirection = vecForward;
++		m_Face.m_vecOrigin = m_vecOrigin;
++		m_Face.m_angAngles = angles;
++	}
++
+ 	bool		m_bActive;
+ 	Vector		m_vecOrigin;
+ 	float		m_flRange;

@@ -1,0 +1,196 @@
+diff --git a/game/server/newlights.cpp b/game/server/newlights.cpp
+index a53871e50..95e88ef9a 100644
+--- a/game/server/newlights.cpp
++++ b/game/server/newlights.cpp
+@@ -381,7 +381,8 @@ void chLightsSettings_t::SetUpFromLight( CNewLightSpot *pLight )
+ 
+ void chLightsSettings_t::Change( CNewLightPoint *pLight, chLightsSettings_t *pTarget, float flFraction )
+ {
+-	flFraction = MIN( flFraction, 1.0f );
++	if ( flFraction > 1.0f )
++		flFraction = 1.0f;
+ 	if ( flFraction > 0.999f )
+ 	{
+ 		if ( pLight->m_bEnabled != pTarget->m_bEnabled )
+@@ -402,7 +403,8 @@ void chLightsSettings_t::Change( CNewLightPoint *pLight, chLightsSettings_t *pTa
+ 
+ void chLightsSettings_t::Change( CNewLightSpot *pLight, chLightsSettings_t *pTarget, float flFraction )
+ {
+-	flFraction = MIN( flFraction, 1.0f );
++	if ( flFraction > 1.0f )
++		flFraction = 1.0f;
+ 	if ( flFraction > 0.999f )
+ 	{
+ 		if ( pLight->m_bEnabled != pTarget->m_bEnabled )
+@@ -454,7 +456,8 @@ void GodRaysSettings_t::SetUpFromLight( CNewLightPoint *pLight )
+ 
+ void GodRaysSettings_t::ChangeDir( CNewLightDir *pLight, GodRaysSettings_t *pTarget, float flFraction )
+ {
+-	flFraction = MIN( flFraction, 1.0f );
++	if ( flFraction > 1.0f )
++		flFraction = 1.0f;
+ 	if ( flFraction > 0.999f )
+ 		pLight->m_bEnableGodRays = pTarget->m_bEnableGodRays;
+ 
+@@ -478,7 +481,8 @@ void GodRaysSettings_t::ChangeDir( CNewLightDir *pLight, GodRaysSettings_t *pTar
+ 
+ void GodRaysSettings_t::ChangePoint( CNewLightPoint *pLight, GodRaysSettings_t *pTarget, float flFraction )
+ {
+-	flFraction = MIN( flFraction, 1.0f );
++	if ( flFraction > 1.0f )
++		flFraction = 1.0f;
+ 	if ( flFraction > 0.999f )
+ 	{
+ 		if ( pLight->m_bEnableGodRays != pTarget->m_bEnableGodRays )
+@@ -904,15 +908,15 @@ void CNewLightPoint::ThinkLight()
+ 		float flElapsed = gpGlobals->curtime - m_flTransitionStart;
+ 		m_flTransitionFraction = powf( flElapsed / m_pTargetSettings->m_fTimeToChangeInSec, nr_light_settings_transition_exp.GetFloat() );
+ 		m_StartSettings.Change( this, &m_pTargetSettings->mySettings, m_flTransitionFraction );
+-		if ( m_flTransitionFraction <= 1.0f )
++		if ( m_flTransitionFraction > 1.0f )
+ 		{
+-			SetNextThink( gpGlobals->curtime + 0.016f );
+-			m_bThinking = true;
++			m_pTargetSettings = NULL;
++			m_flTransitionStart = 0;
+ 		}
+ 		else
+ 		{
+-			m_pTargetSettings = NULL;
+-			m_flTransitionStart = 0;
++			SetNextThink( gpGlobals->curtime + 0.016f );
++			m_bThinking = true;
+ 		}
+ 	}
+ 
+@@ -920,7 +924,12 @@ void CNewLightPoint::ThinkLight()
+ 	{
+ 		m_flGodRaysTransitionFraction = ( gpGlobals->curtime - m_flGodRaysTransitionStart ) / m_pGodRaysTargetSettings->m_fTimeToChangeInSec;
+ 		m_GodRaysStartSettings.ChangePoint( this, &m_pGodRaysTargetSettings->mySettings, m_flGodRaysTransitionFraction );
+-		if ( m_flGodRaysTransitionFraction <= 1.0f )
++		if ( m_flGodRaysTransitionFraction > 1.0f )
++		{
++			m_pGodRaysTargetSettings = NULL;
++			m_flGodRaysTransitionStart = 0;
++		}
++		else
+ 		{
+ 			if ( !m_bThinking )
+ 			{
+@@ -928,11 +937,6 @@ void CNewLightPoint::ThinkLight()
+ 				m_bThinking = true;
+ 			}
+ 		}
+-		else
+-		{
+-			m_pGodRaysTargetSettings = NULL;
+-			m_flGodRaysTransitionStart = 0;
+-		}
+ 	}
+ 
+ 	if ( selectedNewLight != this )
+@@ -1365,15 +1369,15 @@ void CNewLightSpot::ThinkLight()
+ 		float flElapsed = gpGlobals->curtime - m_flTransitionStart;
+ 		m_flTransitionFraction = powf( flElapsed / m_pTargetSettings->m_fTimeToChangeInSec, nr_light_settings_transition_exp.GetFloat() );
+ 		m_StartSettings.Change( this, &m_pTargetSettings->mySettings, m_flTransitionFraction );
+-		if ( m_flTransitionFraction <= 1.0f )
++		if ( m_flTransitionFraction > 1.0f )
+ 		{
+-			SetNextThink( gpGlobals->curtime + 0.016f );
+-			m_bThinking = true;
++			m_pTargetSettings = NULL;
++			m_flTransitionStart = 0;
+ 		}
+ 		else
+ 		{
+-			m_pTargetSettings = NULL;
+-			m_flTransitionStart = 0;
++			SetNextThink( gpGlobals->curtime + 0.016f );
++			m_bThinking = true;
+ 		}
+ 	}
+ 
+diff --git a/game/server/newxog.cpp b/game/server/newxog.cpp
+index 0b110cc31..31577d3e9 100644
+--- a/game/server/newxog.cpp
++++ b/game/server/newxog.cpp
+@@ -398,15 +398,15 @@ void CNewXogGlobal::ThinkLight()
+ 		float flElapsed = gpGlobals->curtime - m_flTransitionStart;
+ 		m_flTransitionFraction = powf( flElapsed / m_pTargetSettings->m_fTimeToChangeInSec, xe_settings_transition_exp.GetFloat() );
+ 		m_StartSettings.Change( this, &m_pTargetSettings->mySettings, m_flTransitionFraction );
+-		if ( m_flTransitionFraction <= 1.0f )
++		if ( m_flTransitionFraction > 1.0f )
+ 		{
+-			SetNextThink( gpGlobals->curtime + 0.016f );
+-			m_bThinking = true;
++			m_pTargetSettings = NULL;
++			m_flTransitionStart = 0;
+ 		}
+ 		else
+ 		{
+-			m_pTargetSettings = NULL;
+-			m_flTransitionStart = 0;
++			SetNextThink( gpGlobals->curtime + 0.016f );
++			m_bThinking = true;
+ 		}
+ 	}
+ 
+@@ -419,7 +419,7 @@ void CNewXogGlobal::ThinkLight()
+ 	{
+ 		if ( xe_force_enable.GetBool() )
+ 		{
+-			if ( !m_bEnabled )
++			if ( m_bEnabled != true )
+ 				m_bEnabled.GetForModify() = true;
+ 		}
+ 
+@@ -500,7 +500,8 @@ void chXOGSettings_t::SetUpFromXogEntity( CNewXogGlobal *pXog )
+ 
+ void chXOGSettings_t::Change( CNewXogGlobal *pXog, chXOGSettings_t *pTarget, float flFraction )
+ {
+-	flFraction = MIN( flFraction, 1.0f );
++	if ( flFraction > 1.0f )
++		flFraction = 1.0f;
+ 	if ( flFraction > 0.999f )
+ 	{
+ 		if ( pXog->m_bEnabled != pTarget->m_bEnabled )
+@@ -558,7 +559,8 @@ void chXOGSettings_t::SetUpFromXogEntity( CNewXogVolume *pXog )
+ 
+ void chXOGSettings_t::Change( CNewXogVolume *pXog, chXOGSettings_t *pTarget, float flFraction )
+ {
+-	flFraction = MIN( flFraction, 1.0f );
++	if ( flFraction > 1.0f )
++		flFraction = 1.0f;
+ 	if ( flFraction > 0.999f )
+ 	{
+ 		if ( pXog->m_bEnabled != pTarget->m_bEnabled )
+@@ -895,15 +897,15 @@ void CNewXogVolume::ThinkLight()
+ 		float flElapsed = gpGlobals->curtime - m_flTransitionStart;
+ 		m_flTransitionFraction = powf( flElapsed / m_pTargetSettings->m_fTimeToChangeInSec, xe_settings_transition_exp.GetFloat() );
+ 		m_StartSettings.Change( this, &m_pTargetSettings->mySettings, m_flTransitionFraction );
+-		if ( m_flTransitionFraction <= 1.0f )
++		if ( m_flTransitionFraction > 1.0f )
+ 		{
+-			SetNextThink( gpGlobals->curtime + 0.016f );
+-			m_bThinking = true;
++			m_pTargetSettings = NULL;
++			m_flTransitionStart = 0;
+ 		}
+ 		else
+ 		{
+-			m_pTargetSettings = NULL;
+-			m_flTransitionStart = 0;
++			SetNextThink( gpGlobals->curtime + 0.016f );
++			m_bThinking = true;
+ 		}
+ 	}
+ 
+@@ -916,7 +918,7 @@ void CNewXogVolume::ThinkLight()
+ 	{
+ 		if ( xe_force_enable.GetBool() )
+ 		{
+-			if ( !m_bEnabled )
++			if ( m_bEnabled != true )
+ 				m_bEnabled.GetForModify() = true;
+ 		}
+ 

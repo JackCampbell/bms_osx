@@ -1,0 +1,48 @@
+diff --git a/game/server/bms/npc_gargantua.cpp b/game/server/bms/npc_gargantua.cpp
+index 8aba51ec0..f023d1e4f 100644
+--- a/game/server/bms/npc_gargantua.cpp
++++ b/game/server/bms/npc_gargantua.cpp
+@@ -131,7 +131,9 @@ public:
+ 	void InputPush( inputdata_t &inputdata );
+ 
+ private:
++#ifdef POSIX
+ 	char	m_pad_lead[1172 - sizeof( CBaseTrigger )];
++#endif
+ 	EHANDLE	m_hGargantua;	// 0x494
+ 	float	m_flPushTime;	// 0x498 (unsaved)
+ 	// sizeof 1180 (0x49c)
+diff --git a/game/server/bms/npc_gonarcMortar.h b/game/server/bms/npc_gonarcMortar.h
+index 46f37dd6f..66da56ec6 100644
+--- a/game/server/bms/npc_gonarcMortar.h
++++ b/game/server/bms/npc_gonarcMortar.h
+@@ -57,7 +57,9 @@ public:
+ 	static CBMortar *Shoot( CBaseEntity *pOwner, Vector vecStart, Vector vecVelocity, MortarParams_t params );
+ 
+ private:
++#ifdef POSIX
+ 	char	m_pad_lead[1192 - sizeof( CBaseAnimating )];
++#endif
+ 	float	m_flDmgTime;		// 0x4a8
+ 	float	m_flMagnitude;		// 0x4ac
+ 	float	m_flRadius;			// 0x4b0
+@@ -87,7 +89,9 @@ public:
+ 	static CBSpitWave *Shoot( CBaseEntity *pOwner, Vector vecStart, Vector vecVelocity, float flDamage, float flRadius );
+ 
+ private:
++#ifdef POSIX
+ 	char	m_pad_lead[1192 - sizeof( CBaseAnimating )];
++#endif
+ 	float	m_flDmgTime;	// 0x4a8
+ 	float	m_flDamage;	// 0x4ac
+ 	float	m_flRadius;	// 0x4b0
+@@ -108,7 +112,9 @@ public:
+ 	virtual void Spawn() {}
+ 
+ private:
++#ifdef POSIX
+ 	char	m_pad_lead[872 - sizeof( CBaseEntity )];
++#endif
+ 	float	m_fSizeX;	// 0x368
+ 	// sizeof 876 (0x36c)
+ };
