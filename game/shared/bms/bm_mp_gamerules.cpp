@@ -429,14 +429,16 @@ void CBM_MP_GameRules::RespawnPlayers( void ) const
 
 bool CBM_MP_GameRules::ClientCommand( CBaseEntity *pEdict, const CCommand &args )
 {
-	if ( BaseClass::ClientCommand( pEdict, args ) )
-		return true;
+	bool bHandled = true;
+	if ( !BaseClass::ClientCommand( pEdict, args ) )
+	{
+		CBlackMesaPlayer *pPlayer = static_cast< CBlackMesaPlayer * >( pEdict );
+		if ( !pPlayer || !pPlayer->ClientCommand( args ) )
+			bHandled = false;
+	}
 
-	CBlackMesaPlayer *pPlayer = static_cast< CBlackMesaPlayer * >( pEdict );
-	if ( pPlayer && pPlayer->ClientCommand( args ) )
-		return true;
-
-	return false;
+	return bHandled;
+#line 440
 }
 
 void CBM_MP_GameRules::GoToIntermission( void )
@@ -558,46 +560,48 @@ CBaseEntity *CBM_MP_GameRules::GetPlayerSpawnSpot( CBasePlayer *pPlayer )
 	int iTeam = pPlayer->GetTeamNumber();
 	int iFallbackTeam = GetFallbackSpawnpointTeam( ToBlackMesaPlayer( pPlayer ) );
 
-	SSpawnPointProperties *pProperties;
-	if ( m_SpawnPoints[iTeam].Count() )
+	SSpawnPointProperties *pProperties = NULL;
+	if ( m_SpawnPoints[iTeam].Count() > 0 )
 	{
 		pProperties = FindSpawnSpot( m_SpawnPoints[iTeam], pPlayer );
 	}
-	else
+	else if ( iFallbackTeam >= 0 )
 	{
-		if ( iFallbackTeam < 0 )
-			return NULL;
-
 		if ( !m_SpawnPoints[iFallbackTeam].Count() )
 		{
 			DevMsg( 1, "Could not find spawnpoint for player %s!\n", pPlayer->GetPlayerName() );
-			return NULL;
 		}
-
-		pProperties = FindSpawnSpot( m_SpawnPoints[iFallbackTeam], pPlayer );
+		else
+		{
+			pProperties = FindSpawnSpot( m_SpawnPoints[iFallbackTeam], pPlayer );
+		}
 	}
 
-	if ( !pProperties )
-		return NULL;
+	CBaseEntity *pSpawnSpot = NULL;
+	if ( pProperties )
+	{
+		pSpawnSpot = pProperties->m_pSpawnPoint;
+		if ( pSpawnSpot )
+		{
+			CInfoMultiplayerSpawn *pSpawn = dynamic_cast< CInfoMultiplayerSpawn * >( pSpawnSpot );
+			if ( pSpawn )
+			{
+				pPlayer->SetLocalOrigin( pSpawn->GetAbsOrigin() + Vector( 0, 0, 1 ) );
+				pPlayer->SetAbsVelocity( vec3_origin );
+				pPlayer->SetLocalAngles( pSpawn->GetLocalAngles() );
+				pPlayer->m_Local.m_vecPunchAngle = vec3_angle;
+				pPlayer->m_Local.m_vecPunchAngleVel = vec3_angle;
+				pPlayer->SnapEyeAngles( pSpawn->GetLocalAngles() );
 
-	CBaseEntity *pSpawnSpot = pProperties->m_pSpawnPoint;
-	if ( !pSpawnSpot )
-		return NULL;
+				pSpawn->OnPlayerSpawned( ToBlackMesaPlayer( pPlayer ) );
+			}
+		}
 
-	CInfoMultiplayerSpawn *pSpawn = dynamic_cast< CInfoMultiplayerSpawn * >( pSpawnSpot );
-	if ( !pSpawn )
-		return pSpawnSpot;
+		pSpawnSpot = pProperties->m_pSpawnPoint;
+	}
 
-	pPlayer->SetLocalOrigin( pSpawn->GetAbsOrigin() + Vector( 0, 0, 1 ) );
-	pPlayer->SetAbsVelocity( vec3_origin );
-	pPlayer->SetLocalAngles( pSpawn->GetLocalAngles() );
-	pPlayer->m_Local.m_vecPunchAngle = vec3_angle;
-	pPlayer->m_Local.m_vecPunchAngleVel = vec3_angle;
-	pPlayer->SnapEyeAngles( pSpawn->GetLocalAngles() );
-
-	pSpawn->OnPlayerSpawned( ToBlackMesaPlayer( pPlayer ) );
-
-	return pProperties->m_pSpawnPoint;
+	return pSpawnSpot;
+#line 601
 }
 
 void *SendProxy_BM_MP_GameRules( const SendProp *pProp, const void *pStructBase, const void *pData, CSendProxyRecipients *pRecipients, int objectID )
