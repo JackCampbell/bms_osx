@@ -514,6 +514,15 @@ void C_BaseAnimatingOverlay::AccumulateLayers( IBoneSetup &boneSetup, Vector pos
 
 extern mstudioevent_t *GetEventIndexForSequence( mstudioseqdesc_t &seqdesc );
 
+static FORCEINLINE int OverlayStudioEventGet( const mstudioevent_t &ev )
+{
+	if ( ev.type & AE_TYPE_NEWEVENTSYSTEM )
+	{
+		return reinterpret_cast< const unsigned short * >( &ev.event )[0];
+	}
+	return ev.event;
+}
+
 void C_BaseAnimatingOverlay::DoAnimationEvents( CStudioHdr *pStudioHdr )
 {
 	if ( !pStudioHdr || !pStudioHdr->SequencesAvailable() )
@@ -598,7 +607,7 @@ void C_BaseAnimatingOverlay::DoAnimationEvents( CStudioHdr *pStudioHdr )
 				}
 					
 					
-				FireEvent( GetAbsOrigin(), GetAbsAngles(), pevent[ i ].event, pevent[ i ].pszOptions() );
+				FireEvent( GetAbsOrigin(), GetAbsAngles(), OverlayStudioEventGet( pevent[i] ), pevent[ i ].pszOptions() );
 			}
 
 			// Necessary to get the next loop working
@@ -629,7 +638,7 @@ void C_BaseAnimatingOverlay::DoAnimationEvents( CStudioHdr *pStudioHdr )
 						gpGlobals->curtime );
 				}
 
-				FireEvent( GetAbsOrigin(), GetAbsAngles(), pevent[ i ].event, pevent[ i ].pszOptions() );
+				FireEvent( GetAbsOrigin(), GetAbsAngles(), OverlayStudioEventGet( pevent[i] ), pevent[ i ].pszOptions() );
 			}
 		}
 

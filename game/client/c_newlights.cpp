@@ -671,12 +671,15 @@ void C_NewLightSpot::SetupCookieTexture( void )
 	face.m_flShadowRadius = m_fShadowRadius;
 
 	m_Light.m_bHasCookie = bTexLight;
-	if ( bTexLight && !m_Light.m_CookieTexture.IsValid() )
+	if ( bTexLight )
 	{
-		int nFlags = TEXTUREFLAGS_ANISOTROPIC;
-		if ( !bTexCookieScrollMode )
-			nFlags |= TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT;
-		m_Light.m_CookieTexture.Init( materials->FindTexture( texName, TEXTURE_GROUP_CLIENT_EFFECTS, true, nFlags ) );
+		if ( !m_Light.m_CookieTexture.IsValid() )
+		{
+			int nFlags = TEXTUREFLAGS_ANISOTROPIC;
+			if ( !bTexCookieScrollMode )
+				nFlags |= TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT;
+			m_Light.m_CookieTexture.Init( materials->FindTexture( texName, TEXTURE_GROUP_CLIENT_EFFECTS, true, nFlags ) );
+		}
 	}
 }
 
@@ -708,8 +711,7 @@ void C_NewLightSpot::UpdateLight( void )
 	Vector vecForward;
 	AngleVectors( QAngle( angles.x, angles.y, 0.0f ), &vecForward );
 	m_Light.m_Face.m_angAngles.Init( angles.x, angles.y, 0.0f );
-	m_Light.m_vecDirection = vecForward;
-	VectorNormalize( m_Light.m_vecDirection );
+	m_Light.m_vecDirection = vecForward.Normalized();
 	m_Light.m_Face.m_vecOrigin = m_Light.m_vecOrigin;
 	m_Light.m_flOuterAngle = DEG2RAD( phi );
 	m_Light.m_flInnerAngle = DEG2RAD( theta );
@@ -729,7 +731,8 @@ void C_NewLightSpot::UpdateLight( void )
 	{
 		VMatrix matView;
 		MatrixSetIdentity( matView );
-		QAngle angCookie( m_Light.m_Face.m_angAngles.x, m_Light.m_Face.m_angAngles.y, angles.z );
+		QAngle angCookie = m_Light.m_Face.m_angAngles;
+		angCookie.z = angles.z;
 		matView.SetupMatrixOrgAngles( m_Light.m_Face.m_vecOrigin, angCookie );
 		VMatrix matProj;
 		MatrixSetIdentity( matProj );
@@ -937,25 +940,26 @@ void C_NewLightSpawner::Release( void )
 
 void C_NewLightSpawner::ClientThink( void )
 {
-	int nToCreate = m_nNumLights - m_nLightsCreated;
-	if ( nToCreate > 100 )
-		nToCreate = 100;
-	Vector vecForward = m_vecSpawnDir_Forward;
-	VectorNormalize( vecForward );
-	Vector vecRight = m_vecSpawnDir_Right;
-	VectorNormalize( vecRight );
-	Vector vecOrigin = GetAbsOrigin();
+	int nToCreate = MIN( m_nNumLights - m_nLightsCreated, 100 );
+	Vector vecForward;
+	vecForward = m_vecSpawnDir_Forward.Normalized();
+	Vector vecRight;
+	vecRight = m_vecSpawnDir_Right.Normalized();
+	Vector vecOrigin;
+	vecOrigin = GetAbsOrigin();
 
 	Msg( "NewLightsSpawner >>>> Creating %d Lights out of %d ....\n", nToCreate, m_nNumLights );
 	for ( int i = 0; i < nToCreate; i++ )
 	{
 		int n = i + m_nLightsCreated;
+		int nCol = n % m_nNumLightsInRow;
+		int nRow = n / m_nNumLightsInRow;
 		m_pLights[n] = g_NewRenderer.CreateCodePointLight( 0 );
 		if ( !m_pLights[n] )
 			continue;
 
 		m_pLights[n]->m_bActive = true;
-		m_pLights[n]->m_vecOrigin = vecOrigin + vecRight * m_fRowSpacing * ( n % m_nNumLightsInRow ) + vecForward * m_fColSpacing * ( n / m_nNumLightsInRow );
+		m_pLights[n]->m_vecOrigin = vecForward * m_fColSpacing * nRow + vecRight * m_fRowSpacing * nCol + vecOrigin;
 		m_pLights[n]->m_flRange = m_fLightRange;
 		if ( m_bRandomColor )
 		{
@@ -970,9 +974,13 @@ void C_NewLightSpawner::ClientThink( void )
 		m_pLights[n]->m_flMaxDist = m_fLightIntensity;
 		m_pLights[n]->m_nUnknown34[1] = 0;
 		m_pLights[n]->m_bHasCookie = false;
-		float flRange = m_pLights[n]->m_flRange;
-		m_pLights[n]->m_vecUnknown498 = m_pLights[n]->m_vecOrigin - Vector( flRange, flRange, flRange );
-		m_pLights[n]->m_vecUnknown4a4 = m_pLights[n]->m_vecOrigin + Vector( flRange, flRange, flRange );
+		{
+			newLightPoint_t *pL = m_pLights[n];
+			Vector vecPos = pL->m_vecOrigin;
+			float flRange = pL->m_flRange;
+			pL->m_vecUnknown498 = vecPos - Vector( flRange, flRange, flRange );
+			pL->m_vecUnknown4a4 = vecPos + Vector( flRange, flRange, flRange );
+		}
 		g_NewRenderer.AddCodeLight( m_pLights[n] );
 	}
 	Msg( "NewLightsSpawner >>>> %d Lights Created!! \n", m_nNumLights );

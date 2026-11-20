@@ -41,6 +41,7 @@ END_DATADESC()
 
 CAI_MoveAndShootOverlay::CAI_MoveAndShootOverlay() : m_bMovingAndShooting(false), m_initialDelay(0)
 {
+	m_flAnimDelay = RandomFloat( 0.125f, 0.28125f );
 	m_flSuspendUntilTime = MOVESHOOT_DO_NOT_SUSPEND;
 	m_bNoShootWhileMove = false;
 }
@@ -105,6 +106,14 @@ bool CAI_MoveAndShootOverlay::CanAimAtEnemy()
 		result = true;
 	}
 
+	if ( pOuter->GetSuppressionPoint().IsValid() )
+	{
+		if ( pOuter->WeaponLOSCondition( pOuter->GetLocalOrigin(), pOuter->GetSuppressionPoint(), false ) )
+		{
+			result = true;
+		}
+	}
+
 	// If we don't have a weapon, stop
 	// This catches NPCs who holster their weapons while running
 	if ( !HasAvailableRangeAttack() )
@@ -157,12 +166,38 @@ void CAI_MoveAndShootOverlay::UpdateMoveShootActivity( bool bMoveAimAtEnemy )
 	if ( curActivity != newActivity )
 	{
 		// Transitioning, wait a bit
-		GetOuter()->GetShotRegulator()->FireNoEarlierThan( gpGlobals->curtime + 0.3f );
+		GetOuter()->GetShotRegulator()->FireNoEarlierThan( gpGlobals->curtime + m_flAnimDelay );
 		GetOuter()->GetNavigator()->SetMovementActivity( newActivity );
 	}
 }
 
 //-------------------------------------
+
+static FORCEINLINE bool CanShootSuppressionPoint( CAI_MoveAndShootOverlay *pOverlay, CAI_BaseNPC *pOuter, const Vector &vecSuppressionPoint )
+{
+	if ( !vecSuppressionPoint.IsValid() )
+		return false;
+
+	Vector vecEyePos = pOuter->EyePosition();
+	Vector vecForward;
+	AngleVectors( pOuter->EyeAngles(), &vecForward, NULL, NULL );
+	Vector vecToTarget = vecSuppressionPoint - vecEyePos;
+	float flDist = VectorNormalize( vecToTarget );
+	float flDot = DotProduct( vecForward, vecToTarget );
+
+	int condition = COND_NONE;
+	CBaseCombatWeapon *pWeapon = pOuter->GetActiveWeapon();
+	bool bWeaponIsReady = ( pWeapon && !pOuter->IsWeaponStateChanging() );
+	if ( ( pOverlay->GetOuter()->CapabilitiesGet() & bits_CAP_WEAPON_RANGE_ATTACK1 ) && bWeaponIsReady )
+	{
+		condition = pWeapon->WeaponRangeAttack1Condition( flDot, flDist );
+	}
+	else if ( pOverlay->GetOuter()->CapabilitiesGet() & bits_CAP_INNATE_RANGE_ATTACK1 )
+	{
+		condition = pOuter->RangeAttack1Conditions( flDot, flDist );
+	}
+	return ( condition == COND_CAN_RANGE_ATTACK1 );
+}
 
 void CAI_MoveAndShootOverlay::RunShootWhileMove()
 {
@@ -226,10 +261,12 @@ void CAI_MoveAndShootOverlay::RunShootWhileMove()
 		bIsReloading = pOuter->IsPlayingGesture( activity );
 	}
 
+	Vector vecSuppressionPoint = pOuter->GetSuppressionPoint();
+
 	if ( !bIsReloading && HasAvailableRangeAttack() )
 	{
 		// time to fire?
-		if ( pOuter->HasCondition( COND_CAN_RANGE_ATTACK1, false ) )
+		if ( pOuter->HasCondition( COND_CAN_RANGE_ATTACK1, false ) || CanShootSuppressionPoint( this, pOuter, vecSuppressionPoint ) )
 		{
 			if ( pOuter->GetShotRegulator()->IsInRestInterval() )
 			{
@@ -254,7 +291,7 @@ void CAI_MoveAndShootOverlay::RunShootWhileMove()
 		}
 		else if ( pOuter->HasCondition( COND_NO_PRIMARY_AMMO, false ) )
 		{
-			if ( pOuter->GetNavigator()->GetPathTimeToGoal() > 1.0 )
+			if ( pOuter->GetNavigator()->GetPathTimeToGoal() > 0.5f )
 			{
 				activity = pOuter->TranslateActivity( ACT_GESTURE_RELOAD );
 				if ( activity != ACT_INVALID && GetOuter()->HaveSequenceForActivity( activity ) )
@@ -264,8 +301,14 @@ void CAI_MoveAndShootOverlay::RunShootWhileMove()
 	}
 
 	// try to keep facing towards the last known position of the enemy
-	Vector vecEnemyLKP = pOuter->GetEnemyLKP();
-	pOuter->AddFacingTarget( pOuter->GetEnemy(), vecEnemyLKP, 1.0, 0.8 );
+	if ( pOuter->HasCondition( COND_ENEMY_OCCLUDED, false ) && vecSuppressionPoint.IsValid() )
+	{
+		pOuter->AddFacingTarget( vecSuppressionPoint, 1.0f, 0.75f );
+	}
+	else
+	{
+		pOuter->AddFacingTarget( pOuter->GetEnemy(), pOuter->GetEnemyLKP(), 1.0f, 0.875f );
+	}
 }
 
 

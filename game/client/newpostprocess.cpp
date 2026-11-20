@@ -244,6 +244,7 @@ bool CNewPostProcess::InitEverything()
 	Msg( "CNewPostProcess::InitEVerything\n" );
 
 	CMatRenderContextPtr pRenderContext( materials );
+	CMeshBuilder meshBuilder;
 	if ( m_bActive )
 	{
 		if ( !pRenderContext )
@@ -251,8 +252,6 @@ bool CNewPostProcess::InitEverything()
 
 		if ( !m_pMeshes49c[0] )
 		{
-			CMeshBuilder meshBuilder;
-
 			m_pMeshes49c[0] = pRenderContext->CreateStaticMesh( VERTEX_POSITION | VERTEX_TEXCOORD_SIZE( 0, 2 ), TEXTURE_GROUP_RENDER_TARGET );
 			meshBuilder.Begin( m_pMeshes49c[0], MATERIAL_QUADS, 1 );
 			meshBuilder.SetCompressionType( VERTEX_COMPRESSION_NONE );
@@ -737,7 +736,7 @@ void CNewPostProcess::DrawXog( NewXogParams_t *pParams, const bool *pFlags, bool
 		}
 		else
 		{
-			if ( pParams->m_nType == XOG_TYPE_SKYONLY )
+			if ( pParams->m_nType <= XOG_TYPE_SKYONLY )
 			{
 				pRenderContext->PushRenderTargetAndViewport( m_Texture6dc, g_NewRenderer.m_GBufDepth, 0, 0, (int)flWidth, (int)flHeight );
 				pRenderContext->ClearColor4ub( 0, 0, 0, 255 );
@@ -865,65 +864,54 @@ void CNewPostProcess::InitializeCustomRenderTargets( IMaterialSystem *pMaterialS
 
 	for ( int i = 0; i < 2; i++ )
 	{
-		if ( i == 0 )
+		for ( int j = 0; j < 5; j++ )
 		{
-			for ( int j = 0; j < 5; j++ )
-			{
-				pKeyValues = new KeyValues( "gbxog" );
-				pKeyValues->SetInt( "$XOG_TYPE", j );
-				pKeyValues->SetInt( "$XOG_BLEND_TYPE", 0 );
+			pKeyValues = new KeyValues( "gbxog" );
+			pKeyValues->SetInt( "$XOG_TYPE", j );
+			pKeyValues->SetInt( "$XOG_BLEND_TYPE", i );
+			if ( i == 0 )
 				m_pMaterials6b0[0][j] = g_pMaterialSystem->FindProceduralMaterial( s_szGBXog[j], TEXTURE_GROUP_OTHER, pKeyValues );
-				m_pMaterials6b0[i][j]->IncrementReferenceCount();
-			}
-		}
-		else
-		{
-			for ( int j = 0; j < 5; j++ )
-			{
-				pKeyValues = new KeyValues( "gbxog" );
-				pKeyValues->SetInt( "$XOG_TYPE", j );
-				pKeyValues->SetInt( "$XOG_BLEND_TYPE", 1 );
+			else
 				m_pMaterials6b0[1][j] = g_pMaterialSystem->FindProceduralMaterial( s_szGBXogBlend[j], TEXTURE_GROUP_OTHER, pKeyValues );
-				m_pMaterials6b0[i][j]->IncrementReferenceCount();
-			}
+			m_pMaterials6b0[i][j]->IncrementReferenceCount();
 		}
 	}
 
-	bool bOK = true;
+	bool bFailed = false;
 	m_Texture490.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_lsMask", 1, 1, RT_SIZE_FULL_FRAME_BUFFER, IMAGE_FORMAT_R16F, MATERIAL_RT_DEPTH_NONE,
 		TEXTUREFLAGS_TRILINEAR | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT, CREATERENDERTARGETFLAGS_NOEDRAM ) );
 	if ( !m_Texture490.IsValid() )
 	{
 		Msg( "Cant Initiate lsMask \n" );
-		bOK = false;
+		bFailed = true;
 	}
 	m_Textures494[0].Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_lsBlur0", 1, 1, RT_SIZE_FULL_FRAME_BUFFER, IMAGE_FORMAT_R16F, MATERIAL_RT_DEPTH_NONE,
 		TEXTUREFLAGS_TRILINEAR | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT, CREATERENDERTARGETFLAGS_NOEDRAM ) );
 	if ( !m_Textures494[0].IsValid() )
 	{
 		Msg( "Cant Initiate lsBlur 0 \n" );
-		bOK = false;
+		bFailed = true;
 	}
 	m_Textures494[1].Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_lsBlur1", 1, 1, RT_SIZE_FULL_FRAME_BUFFER, IMAGE_FORMAT_R16F, MATERIAL_RT_DEPTH_NONE,
 		TEXTUREFLAGS_TRILINEAR | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT, CREATERENDERTARGETFLAGS_NOEDRAM ) );
 	if ( !m_Textures494[1].IsValid() )
 	{
 		Msg( "Cant Initiate lsBlur 1 \n" );
-		bOK = false;
+		bFailed = true;
 	}
 	m_Texture48c.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_lsScene", 1, 1, RT_SIZE_FULL_FRAME_BUFFER, IMAGE_FORMAT_RGB888, MATERIAL_RT_DEPTH_NONE,
 		TEXTUREFLAGS_TRILINEAR | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT, CREATERENDERTARGETFLAGS_NOEDRAM ) );
 	if ( !m_Texture48c.IsValid() )
 	{
 		Msg( "Cant Initiate lsBlur \n" );
-		bOK = false;
+		bFailed = true;
 	}
 	m_Texture6dc.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_gbXog", 1, 1, RT_SIZE_FULL_FRAME_BUFFER, IMAGE_FORMAT_RGBA8888, MATERIAL_RT_DEPTH_NONE,
 		TEXTUREFLAGS_TRILINEAR | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT, CREATERENDERTARGETFLAGS_NOEDRAM ) );
 	if ( !m_Texture6dc.IsValid() )
 	{
 		Msg( "Cant Initiate Xog RT \n" );
-		bOK = false;
+		bFailed = true;
 	}
 
 	int nWidth = 0, nHeight = 0;
@@ -935,40 +923,40 @@ void CNewPostProcess::InitializeCustomRenderTargets( IMaterialSystem *pMaterialS
 	if ( !m_Texture6ec.IsValid() )
 	{
 		Msg( "Cant Initiate TexScopeRGB \n" );
-		bOK = false;
+		bFailed = true;
 	}
 	m_Texture6f0.Init( "dev/XbowNew_scope_normal", TEXTURE_GROUP_CLIENT_EFFECTS, true );
 	if ( !m_Texture6f0.IsValid() )
 	{
 		Msg( "Cant Initiate TexScopeDistortTex \n" );
-		bOK = false;
+		bFailed = true;
 	}
 	m_Texture6f4.Init( "dev/XbowNewStencil", TEXTURE_GROUP_CLIENT_EFFECTS, true );
 	if ( !m_Texture6f4.IsValid() )
 	{
 		Msg( "Cant Initiate TexScopeStencil \n" );
-		bOK = false;
+		bFailed = true;
 	}
 	m_Texture6f8.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_xbow_scene_small", m_nUnknown6e0[1], m_nUnknown6e0[2], RT_SIZE_NO_CHANGE, IMAGE_FORMAT_RGBA8888, MATERIAL_RT_DEPTH_NONE,
 		TEXTUREFLAGS_TRILINEAR | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT, CREATERENDERTARGETFLAGS_NOEDRAM ) );
 	if ( !m_Texture6f8.IsValid() )
 	{
 		Msg( "Cant Initiate _rt_xbow_scene_small \n" );
-		bOK = false;
+		bFailed = true;
 	}
 	m_Texture6fc.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_xbow_scene_blurX", m_nUnknown6e0[1], m_nUnknown6e0[2], RT_SIZE_NO_CHANGE, IMAGE_FORMAT_RGBA8888, MATERIAL_RT_DEPTH_NONE,
 		TEXTUREFLAGS_TRILINEAR | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT, CREATERENDERTARGETFLAGS_NOEDRAM ) );
 	if ( !m_Texture6fc.IsValid() )
 	{
 		Msg( "Cant Initiate _rt_xbow_scene_blurX \n" );
-		bOK = false;
+		bFailed = true;
 	}
 	m_Texture700.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_xbow_scene_blurY", m_nUnknown6e0[1], m_nUnknown6e0[2], RT_SIZE_NO_CHANGE, IMAGE_FORMAT_RGBA8888, MATERIAL_RT_DEPTH_NONE,
 		TEXTUREFLAGS_TRILINEAR | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT, CREATERENDERTARGETFLAGS_NOEDRAM ) );
 	if ( !m_Texture700.IsValid() )
 	{
 		Msg( "Cant Initiate _rt_xbow_scene_blurY \n" );
-		bOK = false;
+		bFailed = true;
 	}
 
 	pKeyValues = new KeyValues( "Downsample" );
@@ -985,8 +973,8 @@ void CNewPostProcess::InitializeCustomRenderTargets( IMaterialSystem *pMaterialS
 	m_pMaterials704[3] = materials->FindMaterial( "dev/blurfiltery_scope", TEXTURE_GROUP_OTHER, true );
 	m_pMaterials704[3]->IncrementReferenceCount();
 
-	m_bUnknown32d = bOK;
-	m_bUnknown330 = bOK;
+	m_bUnknown32d = !bFailed;
+	m_bUnknown330 = !bFailed;
 }
 
 void CNewPostProcess::ShutdownCustomRenderTargets()
@@ -1606,7 +1594,7 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 				0, 0, m_nUnknown6e0[1] - 1, m_nUnknown6e0[2] - 1, m_nUnknown6e0[1], m_nUnknown6e0[2] );
 			pRenderContext->PopRenderTargetAndViewport();
 
-			g_NewRenderer.m_GBufferState.m_vecLightShadowRect[0].Init( 0.0f, 0.0f, 0.0f, 0.0f );
+			g_NewRenderer.m_GBufferState.m_Light.m_vecLightShadowRect[0].Init( 0.0f, 0.0f, 0.0f, 0.0f );
 			pRenderContext->SetGBufferState( g_NewRenderer.m_GBufferState );
 			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget() );
 			pRenderContext->SetGBufferTexDepth( m_Texture700 );
@@ -1618,7 +1606,7 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 			pRenderContext->PopRenderTargetAndViewport();
 
 			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget() );
-			g_NewRenderer.m_GBufferState.m_vecLightShadowRect[0].Init( x / flWidth, y / flHeight, flSize / flWidth, flSize / flHeight );
+			g_NewRenderer.m_GBufferState.m_Light.m_vecLightShadowRect[0].Init( x / flWidth, y / flHeight, flSize / flWidth, flSize / flHeight );
 			pRenderContext->SetGBufferState( g_NewRenderer.m_GBufferState );
 			pRenderContext->SetGodRayBackBuffer( m_Texture48c );
 			pRenderContext->SetGodRayMask( m_Texture6f4 );

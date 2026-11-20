@@ -2509,7 +2509,7 @@ void CClientShadowMgr::BuildRenderToTextureShadow( IClientRenderable* pRenderabl
 	Vector boxSize;
 	VectorSubtract( maxs, mins, boxSize );
 	
-	Vector yvec;
+	Vector yvec( 0.0f, 0.0f, 0.0f );
 	float fProjMax = 0.0f;
 	for( int i = 0; i != 3; ++i )
 	{
@@ -2937,9 +2937,12 @@ void CClientShadowMgr::PreRender()
 	if ( !r_shadows.GetBool() )
 		return;
 
-	if ( !r_shadowrendertotexture.GetBool() || r_shadows_gamecontrol_forceblobs.GetBool() )
+	bool bRenderToTextureActive = r_shadowrendertotexture.GetBool();
+	if ( bRenderToTextureActive )
+		bRenderToTextureActive = !r_shadows_gamecontrol_forceblobs.GetBool();
+	if ( m_RenderToTextureActive )
 	{
-		if ( m_RenderToTextureActive )
+		if ( !bRenderToTextureActive )
 		{
 			materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
 			ShutdownRenderToTextureShadows();
@@ -2948,13 +2951,16 @@ void CClientShadowMgr::PreRender()
 			return;
 		}
 	}
-	else if ( !m_RenderToTextureActive )
+	else
 	{
-		materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
-		InitRenderToTextureShadows();
-		materials->FinishRenderTargetAllocation();
-		UpdateAllShadows();
-		return;
+		if ( bRenderToTextureActive )
+		{
+			materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
+			InitRenderToTextureShadows();
+			materials->FinishRenderTargetAllocation();
+			UpdateAllShadows();
+			return;
+		}
 	}
 
 	m_bUpdatingDirtyShadows = true;
