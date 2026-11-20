@@ -317,6 +317,9 @@ void CBaseEntity::ParseMapData( CEntityMapData *mapData )
 		} 
 		while ( mapData->GetNextKey(keyName, value) );
 	}
+#ifndef CLIENT_DLL
+	OnParseMapDataFinished();
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -1446,13 +1449,14 @@ IPhysicsObject *CBaseEntity::VPhysicsInitShadow( bool allowPhysicsMovement, bool
 	{
 		pPhysicsObject = PhysModelCreate( this, GetModelIndex(), origin, angles, pSolid );
 	}
-	if ( !pPhysicsObject )
-		return NULL;
-
-	VPhysicsSetObject( pPhysicsObject );
-	// UNDONE: Tune these speeds!!!
-	pPhysicsObject->SetShadow( 1e4, 1e4, allowPhysicsMovement, allowPhysicsRotation );
-	pPhysicsObject->UpdateShadow( origin, angles, false, 0 );
+	if ( pPhysicsObject )
+	{
+		VPhysicsSetObject( pPhysicsObject );
+		// UNDONE: Tune these speeds!!!
+		pPhysicsObject->SetShadow( 1e4, 1e4, allowPhysicsMovement, allowPhysicsRotation );
+		pPhysicsObject->UpdateShadow( origin, angles, false, 0 );
+		CollisionRulesChanged();
+	}
 	return pPhysicsObject;
 }
 
@@ -2392,7 +2396,11 @@ void CBaseEntity::TraceBleed( float flDamage, const Vector &vecDir, trace_t *ptr
 	if (flDamage == 0)
 		return;
 
+#ifdef CLIENT_DLL
 	if (! (bitsDamageType & (DMG_CRUSH | DMG_BULLET | DMG_SLASH | DMG_BLAST | DMG_CLUB | DMG_AIRBOAT)))
+#else
+	if (! (bitsDamageType & (DMG_CRUSH | DMG_BULLET | DMG_SLASH | DMG_BLAST | DMG_CLUB)))
+#endif
 		return;
 
 	// make blood decal on the wall!
@@ -2434,7 +2442,11 @@ void CBaseEntity::TraceBleed( float flDamage, const Vector &vecDir, trace_t *ptr
 		cCount = 4;
 	}
 
+#ifdef CLIENT_DLL
 	float flTraceDist = (bitsDamageType & DMG_AIRBOAT) ? 384 : 172;
+#else
+	float flTraceDist = 172;
+#endif
 	for ( i = 0 ; i < cCount ; i++ )
 	{
 		vecTraceDir = vecDir * -1;// trace in the opposite direction the shot came from (the direction the shot is going)
