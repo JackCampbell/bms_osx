@@ -574,20 +574,18 @@ int CAI_BaseColleague::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 			PlayerInfractionAnyalizer( subInfo );
 
 			// Find the nearest colleague who saw it and can complain
-			float flNearestDistSqr = Square( 500 );
 			CAI_BaseColleague *pNearest = NULL;
+			float flNearestDistSqr = Square( 500 );
 			for ( int i = 0; i < g_AI_Manager.NumAIs(); i++ )
 			{
 				CAI_BaseColleague *pColleague = dynamic_cast< CAI_BaseColleague * >( g_AI_Manager.AccessAIs()[i] );
-				if ( pColleague == this )
-					continue;
-				if ( !pColleague )
+				if ( !pColleague || pColleague == this )
 					continue;
 
-				if ( pColleague->IsAlive() )
-				if ( pColleague->FVisible( this, MASK_BLOCKLOS ) && !pColleague->IsScripting() && pColleague->IsOkToSpeak( SPEECH_IMPORTANT ) )
+				if ( pColleague->IsAlive() && pColleague->FVisible( this, MASK_BLOCKLOS ) && !pColleague->IsScripting() && pColleague->IsOkToSpeak( SPEECH_IMPORTANT ) )
 				{
-					float flDistSqr = subInfo.GetAttacker()->GetAbsOrigin().DistToSqr( pColleague->GetAbsOrigin() );
+					Vector vDiff = subInfo.GetAttacker()->GetAbsOrigin() - pColleague->GetAbsOrigin();
+					float flDistSqr = DotProduct( vDiff, vDiff );
 					if ( flDistSqr < flNearestDistSqr )
 					{
 						flNearestDistSqr = flDistSqr;
@@ -655,10 +653,7 @@ void CAI_BaseColleague::InputEnableGeneralIdles( inputdata_t &inputdata )
 //-----------------------------------------------------------------------------
 void CAI_BaseColleague::PlayerInfractionAnyalizer( const CTakeDamageInfo &info )
 {
-	if ( IsScripting() )
-		return;
-
-	if ( !info.GetAttacker() || !info.GetAttacker()->IsPlayer() )
+	if ( IsScripting() || !info.GetAttacker() || !info.GetAttacker()->IsPlayer() )
 		return;
 
 	if ( GetEnemy() )

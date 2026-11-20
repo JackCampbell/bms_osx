@@ -1318,7 +1318,7 @@ CBaseEntity *CAI_BaseZombie::ClawAttack( float flDist, int iDamage, QAngle &qaVi
 	// Trace out a cubic section of our hull and see what we hit.
 	//
 	Vector vecMins = GetHullMins();
-	Vector vecMaxs = GetHullMaxs();
+	Vector vecMaxs; vecMaxs = GetHullMaxs();
 	vecMins.z = vecMins.x;
 	vecMaxs.z = vecMaxs.x;
 
@@ -1382,7 +1382,7 @@ CBaseEntity *CAI_BaseZombie::ClawAttack( float flDist, int iDamage, QAngle &qaVi
 
 			case ZOMBIE_BLOOD_BOTH_HANDS:
 				if( GetAttachment( "blood_left", vecBloodPos ) )
-					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), MIN( iDamage, 30 ) );
+					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), Min( iDamage, 30 ) );
 
 				if( GetAttachment( "blood_right", vecBloodPos ) )
 					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), MIN( iDamage, 30 ) );

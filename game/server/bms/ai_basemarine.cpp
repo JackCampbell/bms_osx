@@ -39,7 +39,7 @@
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-FORCEINLINE bool IsValidPoint( const Vector &v ) { bool bValid = v.IsValid(); return v != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) && bValid; }
+FORCEINLINE bool IsValidPoint( const Vector &v ) { return v.IsValid(); }
 
 
 
@@ -500,7 +500,8 @@ bool CAI_BaseMarine::MovementCost( int moveType, const Vector &vecStart, const V
 
 		flCost += ( pEnemy == GetEnemy() ? 1.0f : 0.375f ) * flPenalty;
 
-		if ( flPenalty > 3072.0f && RandomFloat( 0.0f, 1.0f ) < ( flPenalty - 4097.0f ) * ( 3.5f / 4096.0f ) + 1.0f )
+		if ( flPenalty > 3072.0f )
+		if ( RandomFloat( 0.0f, 1.0f ) < ( flPenalty - 4097.0f ) * ( 3.5f / 4096.0f ) + 1.0f )
 		{
 			flCost = FLT_MAX;
 			break;
@@ -1036,7 +1037,8 @@ bool CAI_BaseMarine::PickTacticalLookTarget( AILookTargetArgs_t *pArgs )
 	Vector vecSuppressionPoint = GetSuppressionPoint();
 	bool bEnemyIsValidHeadTarget = false;
 
-	if ( pEnemy && ValidHeadTarget( pEnemy->EyePosition() ) )
+	if ( pEnemy )
+	if ( ValidHeadTarget( pEnemy->EyePosition() ) )
 	{
 		if ( FVisible( pEnemy ) )
 		{
@@ -1099,7 +1101,7 @@ int CAI_BaseMarine::SelectFlinchSchedule()
 	bool bPhysicsDamage = HasCondition( COND_PHYSICS_DAMAGE );
 	bool bRepeatedDamage = HasCondition( COND_REPEATED_DAMAGE );
 
-	if ( !bHeavyDamage && !bLightDamage && !bRepeatedDamage && !bPhysicsDamage )
+	if ( !bLightDamage && !bHeavyDamage && !bPhysicsDamage && !bRepeatedDamage )
 		return SCHED_NONE;
 
 	if ( bHeavyDamage || ( bRepeatedDamage && !HasMemory( bits_MEMORY_FLINCHED ) ) )
@@ -1241,7 +1243,8 @@ int CAI_BaseMarine::MeleeAttack1Conditions ( float flDot, float flDist )
 		return COND_NONE;
 
 	// Check Z
-	if ( GetEnemy() && fabs(GetEnemy()->GetAbsOrigin().z - GetAbsOrigin().z) > 64 )
+	if ( GetEnemy() )
+	if ( fabs(GetEnemy()->GetAbsOrigin().z - GetAbsOrigin().z) > 64 )
 		return COND_NONE;
 
 	if ( GetEnemy() && GetEnemy()->Classify() == CLASS_UNKNOWN_22 )
@@ -1286,7 +1289,8 @@ void CAI_BaseMarine::Event_Killed( const CTakeDamageInfo &info )
 {
 	// if I was killed before I could finish throwing my grenade, drop
 	// a grenade item that the player can retrieve.
-	if( GetActivity() == ACT_RANGE_ATTACK2 && m_iLastAnimEventHandled != COMBINE_AE_GREN_TOSS )
+	if ( GetActivity() == ACT_RANGE_ATTACK2 )
+	if ( m_iLastAnimEventHandled != COMBINE_AE_GREN_TOSS )
 	{
 		// Drop the grenade as an item.
 		Vector vecStart;
@@ -1980,7 +1984,8 @@ bool CAI_BaseMarine::CanAltFireEnemy( bool bUseFreeKnowledge )
 	if ( !IsCommander() )
 		return false;
 
-	if ( GetActiveWeapon() && strcmp( GetActiveWeapon()->GetClassname(), "weapon_mp5" ) )
+	if ( GetActiveWeapon() )
+	if ( strcmp( GetActiveWeapon()->GetClassname(), "weapon_mp5" ) )
 		return false;
 
 	if ( gpGlobals->curtime < m_flNextAltFireTime )
@@ -2528,7 +2533,8 @@ void CAI_BaseMarine::ExecuteLambdaExpressionForEachMarine( std::function<void( C
 		for ( CAI_BaseNPC *pSquadmate = pSquad->GetFirstMember( &iter ); pSquadmate; pSquadmate = pSquad->GetNextMember( &iter ) )
 		{
 			CAI_BaseMarine *pMarine = dynamic_cast<CAI_BaseMarine *>( pSquadmate );
-			if ( pMarine && pMarine->IsAlive() && !pMarine->IsMarkedForDeletion() && marines.Find( pMarine ) == -1 )
+			if ( pMarine && pMarine->IsAlive() && !pMarine->IsMarkedForDeletion() )
+			if ( marines.Find( pMarine ) == -1 )
 				marines.AddToTail( pMarine );
 		}
 	}
@@ -2537,7 +2543,8 @@ void CAI_BaseMarine::ExecuteLambdaExpressionForEachMarine( std::function<void( C
 	for ( CEntitySphereQuery sphere( GetAbsOrigin(), flRadius, FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 	{
 		CAI_BaseMarine *pMarine = dynamic_cast<CAI_BaseMarine *>( pEntity );
-		if ( pMarine && pMarine->IsAlive() && !pMarine->IsMarkedForDeletion() && marines.Find( pMarine ) == -1 )
+		if ( pMarine && pMarine->IsAlive() && !pMarine->IsMarkedForDeletion() )
+		if ( marines.Find( pMarine ) == -1 )
 			marines.AddToTail( pMarine );
 	}
 

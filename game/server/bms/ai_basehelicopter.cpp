@@ -254,10 +254,10 @@ bool CAI_BaseHelicopter::ShouldGib( const CTakeDamageInfo &info )
 	if ( GetMotionTarget() )
 		return false;
 
-	if ( IsEFlagSet( EFL_IS_BEING_LIFTED_BY_BARNACLE ) || ( GetFlags() & FL_TRANSRAGDOLL ) || m_nRenderFX == kRenderFxRagdoll )
+	if ( IsEFlagSet( EFL_IS_BEING_LIFTED_BY_BARNACLE ) || ( GetFlags() & FL_TRANSRAGDOLL ) || m_nRenderFX == kRenderFxRagdoll || IsEFlagSet( EFL_KILLME ) )
 		return false;
 
-	return !IsEFlagSet( EFL_KILLME );
+	return true;
 }
 
 void CAI_BaseHelicopter::SetTransmit( CCheckTransmitInfo *pInfo, bool bAlways )
@@ -359,14 +359,16 @@ void CAI_BaseHelicopter::ComputeIdealPosition( Vector &vecPosition )
 		return;
 	}
 
-	vecPosition = GetDesiredPosition() - GetAbsOrigin();
-	float flDistToDesiredPosition = vecPosition.Length();
+	VectorSubtract( GetDesiredPosition(), GetAbsOrigin(), vecPosition );
+	float flDistToDesiredPosition = sqrtf( vecPosition.LengthSqr() );
 
 	if ( flDistToDesiredPosition > GetSpeed() )
 	{
 		float flSpeed = GetSpeed();
-		float flCurrentSpeed = GetAbsVelocity().Length();
-		float flMaxSpeed = Min( flCurrentSpeed + GetMaxAngularAccel().Length(), flSpeed );
+		const Vector &vVel = GetAbsVelocity();
+		float flCurrentSpeed = sqrtf( vVel.x * vVel.x + vVel.z * vVel.z + vVel.y * vVel.y );
+		const Vector &vAcc = GetMaxAngularAccel();
+		float flMaxSpeed = Min( flCurrentSpeed + sqrtf( vAcc.x * vAcc.x + vAcc.z * vAcc.z + vAcc.y * vAcc.y ), flSpeed );
 		vecPosition *= flMaxSpeed / flDistToDesiredPosition;
 	}
 	else if ( IsOnPathTrack() )
@@ -745,10 +747,10 @@ BEGIN_DATADESC( CAI_BaseHelicopter )	// base CAI_TrackPather
 	DEFINE_FIELD( m_hCurTarget, FIELD_EHANDLE ),	// +0xf00
 END_DATADESC()
 
+LINK_ENTITY_TO_CLASS( info_target_helicoptercrash, CTargetHelicopterCrash );	// sizeof 896
+
 BEGIN_DATADESC( CTargetHelicopterCrash )	// base CBaseEntity
 	DEFINE_INPUTFUNC( FIELD_VOID, "FireCrashOutput", InputFireCrashOutput ),
 	DEFINE_OUTPUT( m_OnCrashed, "OnCrashed" ),	// +0x368
 END_DATADESC()
-
-LINK_ENTITY_TO_CLASS( info_target_helicoptercrash, CTargetHelicopterCrash );	// sizeof 896
 
