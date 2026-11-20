@@ -130,7 +130,7 @@ bool CHL2GameMovement::LadderMove_HL1_Ladder( void )
 			// Perpendicular in the ladder plane
 			VectorCopy( vec3_origin, tmp );
 			tmp[2] = 1;
-			CrossProduct( tmp, pm.plane.normal, perp );
+			perp = tmp.Cross( pm.plane.normal );
 			VectorNormalize( perp );
 
 			// decompose velocity into ladder plane
