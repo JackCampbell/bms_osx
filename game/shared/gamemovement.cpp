@@ -4652,7 +4652,7 @@ void CGameMovement::Duck( void )
 		// DUCK
 		if ( ( mv->m_nButtons & IN_DUCK ) || bDuckJump )
 		{
-			if ( bUnducking && !bDuckJump && player->m_Local.m_bDuckFlag )
+			if ( bUnducking && !bDuckJump && player->m_Local.m_bDuckFlag == true )
 			{
 				// Invert time if pressed again before fully unducked
 				float unduckMilliseconds = 1000.0f * TIME_TO_UNDUCK;
@@ -4666,7 +4666,7 @@ void CGameMovement::Duck( void )
 			}
 			player->m_Local.m_bDuckFlag = false;
 			// Have the duck button pressed, but the player currently isn't in the duck position.
-			if ( ( buttonsPressed & IN_DUCK ) && !bDuckJump && !bInDuck && !bDuckJumpTime )
+			if ( ( buttonsPressed & IN_DUCK ) && !bInDuck && !bDuckJump && !bDuckJumpTime )
 			{
 				player->m_Local.m_flDucktime = GAMEMOVEMENT_DUCK_TIME;
 				player->m_Local.m_bDucking = true;

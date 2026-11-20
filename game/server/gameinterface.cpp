@@ -568,7 +568,7 @@ void DrawAllDebugOverlays( void )
 
 	if ( CBaseEntity::m_bNewXogEditorSelect )
 	{
-		CBasePlayer *pPlayer = UTIL_PlayerByIndex( 1 );
+		CBasePlayer *pPlayer = UTIL_PlayerByIndex( CBaseEntity::m_bNewXogEditorSelect );
 		if ( pPlayer )
 		{
 			CBaseEntity *pEntity = FindPickerEntityNewXog( pPlayer );
