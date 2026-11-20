@@ -562,6 +562,22 @@ before acting; links >= 625 are static-library members and not listed.
 - **bms-headers-r2 (`public/ispatialpartition.h`, `public/const.h`, `public/engine/ivmodelrender.h`):** `PARTITION_CLIENT_IK_ATTACHMENT = (1 << 9)` (`0x200`), `EF_NOSHADOWDEPTH = 0x4000`, `STUDIO_GBUFFER = 0x4000000`, `STUDIO_GBUFFER_FAST = 0x2000000` (all verified exact in `c_baseentity.cpp` using literals for now to avoid PCH churn).
 - **bms-server-r2 (`game/shared/shareddefs.h`):** `COMMENTARY_BUTTONS` in retail client `c_point_commentary_node.cpp` is `(IN_ATTACK | IN_ATTACK2 | IN_USE)` (`0x821`, currently overridden locally in `c_point_commentary_node.cpp` for 100% exact match).
 
+## Session 23 (client `.r3e` map labels & cross-lane notes)
+
+- **symbols (client `.r3e` map, all verified byte-exact in this lane's objects from 2026-11-20):**
+  - `0x46b120` (23 B): `_ZN17CClientEntityList10SetDormantEib` (unnamed in `.r3e`; `cliententitylist.o` passes strict as `unnamed+F`).
+  - `0x4c22b0` (194 B): `_ZN12C_BaseEntity13OnDataChangedE16DataUpdateType_t` (`.r3e` labels `0x4c22b0` as `ReceiveMessage` and `0x308e80` as `OnDataChanged`; `c_baseentity.o` passes strict on `OnDataChanged` 194 B as `named_diff+F`).
+  - `0x4ce300` (284 B): `_ZN12C_BaseEntity15InitPredictableEP12C_BasePlayer` (1-arg CS:GO signature; `.r3e` has 0-arg `...Ev`; `c_baseentity.o` passes strict as `unnamed+F`).
+  - `0x4ce6d0` (532 B): `_ZN12C_BaseEntity24OnSimulationTimeChangingEff` (unnamed in `.r3e`, right before `RecvProxy_SimulationTime` `0x4ce8f0`).
+  - `0x4d3280` (1,051 B) & `0x4d2520` (1,051 B): `CInterpolatedVarArrayBase<Vector, false>::NoteChanged(float, float, bool)` and `CInterpolatedVarArrayBase<QAngle, false>::NoteChanged(float, float, bool)` (unnamed in `.r3e`; `c_baseentity.o` passes strict as `unnamed+F`).
+  - `0x4e3090` (72 B): `_ZN12C_BasePlayer13IsLocalPlayerEPK12C_BaseEntity` (`.r3e` mislabels `C_BaseEntity::UpdatePartitionListEntry`; verified by `C_BaseEntity::PostDataUpdate` 1,375 B exact).
+  - `0x726510` (154 B) vs `0x7265b0` (154 B): `_Z20__CmdFunc_PrevWeaponv` and `_Z20__CmdFunc_NextWeaponv` are swapped in `.r3e` (`weapon_selection.o` passes strict on both as `named_diff+F`).
+  - `0x4782d0` (218 B) vs `0x4783b0` (168 B): `CClientShadowMgr::RemoveAllShadowsFromReceiver` (218 B, `named_diff+F`) vs `AddToDirtyShadowList` (168 B, `named_diff+F`) swapped in `.r3e`.
+- **Coordinator steer items triaged (2026-11-20):**
+  - `bms-win-r2 2830927a1` (`win-r2-client-msvc.patch`): checked the 2 new additions (`init_0278_ui_leaveserver.cpp`, `init_0308.cpp`) plus `hl2mp/hud_deathnotice.cpp`; 0 hunks belong to `bms-client-r2` (all belong to `bms-ccl-hud` / `bms-ccl-shared`).
+  - `bms-ccl-npc-weapons 5bc3487a2` (`ForEachPanel` / `ForEachHudElement`): landed in `8f067d6b5` (`game/client/game_controls/baseviewport.h` + `game/client/hud.h`), verified 0 regressions on `baseviewport.o` (183/192) and `hud.o` (213/222).
+  - `bms-headers-r2 8d34838cf` (CHANGES 126-128: header constants + `IClientLeafSystemEngine::DisableShadowDepthRendering` + `Key_LookupBindingList`): deferred merge because ancestor `54171afcd` (`GPU_GBufferLight_t`, CHANGES 124) requires landing simultaneously with `bms-ccl-world-b`'s `newrenderer`/`newpostprocess` patch; our local literal/redeclaration equivalents remain byte-identical until integration.
+
 
 
 
