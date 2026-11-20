@@ -288,18 +288,22 @@ Activity CWeapon_Crossbow::GetPrimaryAttackActivity( void )
 
 Activity CWeapon_Crossbow::GetCrossbowRearmActivity( void ) const
 {
-	if ( g_pGameRules->IsMultiplayer() || m_iClip1 <= 0 )
+	if ( g_pGameRules->IsMultiplayer() )
+		return ACT_VM_IDLE;
+
+	if ( m_iClip1 <= 0 )
 		return ACT_VM_IDLE;
 
 #ifdef CLIENT_DLL
 	if ( InIronsights() && !( GetBlackMesaPlayer()->m_bIronSightsClassicZoom || g_pGameRules->IsMultiplayer() ) )
 		return ACT_CROSSBOW_BOLT_BACK_UNLOADED;
 #else
-	if ( InIronsights() )
-		return GetBlackMesaPlayer()->m_bIronSightsClassicZoom ? ACT_CROSSBOW_BOLT_BACK : ACT_CROSSBOW_BOLT_BACK_UNLOADED;
+	if ( InIronsights() && !GetBlackMesaPlayer()->m_bIronSightsClassicZoom )
+		return ACT_CROSSBOW_BOLT_BACK_UNLOADED;
 #endif
 
 	return ACT_CROSSBOW_BOLT_BACK;
+#line 304
 }
 
 Activity CWeapon_Crossbow::GetISToggleActivity( void ) const
@@ -567,11 +571,12 @@ bool CWeapon_Crossbow::Deploy( void )
 		}
 	}
 
-	int nSkin = g_pGameRules->IsMultiplayer() ? 1 : 0;
-	if ( pViewModel->m_nSkin != nSkin )
-		pViewModel->m_nSkin.GetForModify() = nSkin;
+	bool bMP = g_pGameRules->IsMultiplayer();
+	if ( pViewModel->m_nSkin != (int)bMP )
+		pViewModel->m_nSkin = (int)bMP;
 
 	return bRet;
+#line 575
 }
 #endif
 
@@ -580,7 +585,7 @@ void CWeapon_Crossbow::WeaponIdle( void )
 	if ( !HasWeaponIdleTimeElapsed() )
 		return;
 
-	CheckRearmActivityStateInline();
+	CheckRearmActivityState();
 
 	if ( IsLowered() )
 	{
@@ -642,9 +647,9 @@ void CWeapon_Crossbow::ItemPostFrame( void )
 	if ( !pPlayer )
 		return;
 
-	if ( ( pPlayer->m_nButtons & IN_ATTACK2 ) && m_bNeedsToRearm )
+	if ( pPlayer->m_nButtons & IN_ATTACK2 )
 	{
-		CheckRearmActivityStateInline();
+		CheckRearmActivityState();
 
 		if ( m_bNeedsToRearm )
 		{
