@@ -349,6 +349,7 @@ void C_ClientRagdoll::OnRestore( void )
 	{
 		m_bReleaseRagdoll = true;
 		m_pRagdoll = NULL;
+		cl_entitylist->AddToDeleteList( this );
 		Assert( !"Attempted to restore a ragdoll without physobjects!" );
 		return;
 	}
@@ -662,7 +663,7 @@ void C_ClientRagdoll::ClientThink( void )
 	if ( m_bReleaseRagdoll == true )
 	{
 		DestroyBoneAttachments();
-		Release();
+		cl_entitylist->AddToDeleteList( this );
 		return;
 	}
 
@@ -673,7 +674,10 @@ void C_ClientRagdoll::ClientThink( void )
 		Vector origin = m_pRagdoll->GetRagdollOrigin();
 		m_pRagdoll->GetRagdollBounds( vMins, vMaxs );
 
-		debugoverlay->AddBoxOverlay( origin, vMins, vMaxs, QAngle( 0, 0, 0 ), 0, 255, 0, 16, 0 );
+		if ( debugoverlay )
+		{
+			debugoverlay->AddBoxOverlay( origin, vMins, vMaxs, QAngle( 0, 0, 0 ), 0, 255, 0, 16, 0 );
+		}
 	}
 
 	HandleAnimatedFriction();
@@ -726,10 +730,7 @@ void C_ClientRagdoll::Release( void )
 {
 	C_BaseEntity *pChild = GetEffectEntity();
 
-	if ( pChild && pChild->IsMarkedForDeletion() == false )
-	{
-		pChild->Release();
-	}
+	cl_entitylist->AddToDeleteList( pChild );
 
 	if ( GetThinkHandle() != INVALID_THINK_HANDLE )
 	{
@@ -785,9 +786,9 @@ bool C_BaseAnimating::StartMdlDetailFx( const MdlDetailFxStart_t &start )
 {
 	if ( start.nType != m_mdlDetailFx.nType || !m_mdlDetailFx.bActive )
 	{
-		ClearMdlDetailFx();
-		m_mdlDetailFx.bIntialized = false;
+		V_memset( &m_mdlDetailFx, 0, sizeof( m_mdlDetailFx ) );
 		m_mdlDetailFx.bActive = true;
+		m_mdlDetailFx.bIntialized = false;
 		m_mdlDetailFx.nType = start.nType;
 	}
 
@@ -798,13 +799,20 @@ bool C_BaseAnimating::StartMdlDetailFx( const MdlDetailFxStart_t &start )
 		{
 			flDuration = MDLDETAILFX_RAGDOLL_TIME;
 		}
-		else if ( m_mdlDetailFx.nType == 2 )
-		{
-			flDuration = cl_mdldetailfx_slime_time.GetFloat();
-		}
 		else
 		{
-			flDuration = cl_mdldetailfx_blood_time.GetFloat();
+			switch ( m_mdlDetailFx.nType )
+			{
+			case 1:
+				flDuration = cl_mdldetailfx_blood_time.GetFloat();
+				break;
+			case 2:
+				flDuration = cl_mdldetailfx_slime_time.GetFloat();
+				break;
+			default:
+				flDuration = cl_mdldetailfx_blood_time.GetFloat();
+				break;
+			}
 		}
 	}
 
@@ -848,6 +856,7 @@ C_BaseAnimating::C_BaseAnimating() :
 	m_iv_flPoseParameter( "C_BaseAnimating::m_iv_flPoseParameter" ),
 	m_iv_flEncodedController("C_BaseAnimating::m_iv_flEncodedController")
 {
+	Q_memset( &m_mdlDetailFx, 0, sizeof( m_mdlDetailFx ) );
 	m_vecForce.Init();
 	m_nForceBone = -1;
 	
@@ -855,7 +864,7 @@ C_BaseAnimating::C_BaseAnimating() :
 
 	m_nPrevSequence = -1;
 	m_nRestoreSequence = -1;
-	m_pRagdoll		= NULL; Q_memset( &m_mdlDetailFx, 0, sizeof( m_mdlDetailFx ) );
+	m_pRagdoll		= NULL;
 	m_builtRagdoll = false;
 	m_hitboxBoneCacheHandle = 0;
 	int i;
@@ -910,7 +919,9 @@ C_BaseAnimating::C_BaseAnimating() :
 
 	m_bDynamicModelAllowed = false;
 	m_bDynamicModelPending = false;
-	m_bResetSequenceInfoOnLoad = false; m_bModelEffectsInitialized = false;
+	m_bResetSequenceInfoOnLoad = false;
+	m_bModelEffectsInitialized = false;
+	m_bInitModelEffects = false;
 
 	Q_memset(&m_mouth, 0, sizeof(m_mouth));
 	m_flCycle = 0;
@@ -1057,12 +1068,12 @@ void C_BaseAnimating::UpdateRelevantInterpolatedVars()
 void C_BaseAnimating::AddBaseAnimatingInterpolatedVars()
 {
 	AddVar( m_flEncodedController, &m_iv_flEncodedController, LATCH_ANIMATION_VAR, true );
-	AddVar( m_flPoseParameter, &m_iv_flPoseParameter, LATCH_ANIMATION_VAR, true );
-	
+
 	int flags = LATCH_ANIMATION_VAR;
 	if ( m_bClientSideAnimation )
 		flags |= EXCLUDE_AUTO_INTERPOLATE;
-		
+
+	AddVar( m_flPoseParameter, &m_iv_flPoseParameter, flags, true );
 	AddVar( &m_flCycle, &m_iv_flCycle, flags, true );
 }
 
@@ -1552,7 +1563,7 @@ void C_BaseAnimating::DelayedInitModelEffects( void )
 void C_BaseAnimating::TermRopes()
 {
 	FOR_EACH_LL( m_Ropes, i )
-		m_Ropes[i]->Release();
+		cl_entitylist->AddToDeleteList( m_Ropes[i] );
 
 	m_Ropes.Purge();
 }
@@ -2012,6 +2023,9 @@ void C_BaseAnimating::MaintainSequenceTransitions( IBoneSetup &boneSetup, float 
 		m_nPrevNewSequenceParity = m_nNewSequenceParity;
 		return;
 	}
+
+	if ( IsPlayer() )
+		return;
 
 	m_SequenceTransitioner.CheckForSequenceChange( 
 		boneSetup.GetStudioHdr(),
@@ -3369,10 +3383,25 @@ int C_BaseAnimating::DrawModel( int flags )
 			extraFlags |= STUDIO_SSAODEPTHTEXTURE;
 		}
 
-		if ( ( flags & ( STUDIO_SSAODEPTHTEXTURE | STUDIO_SHADOWDEPTHTEXTURE ) ) == 0 &&
+		if ( flags & 0x04000000 )
+		{
+			extraFlags |= 0x04000000;
+		}
+
+		if ( flags & 0x02000000 )
+		{
+			extraFlags |= 0x02000000;
+		}
+
+		if ( ( flags & ( STUDIO_SSAODEPTHTEXTURE | STUDIO_SHADOWDEPTHTEXTURE | 0x04000000 | 0x02000000 ) ) == 0 &&
 			g_pStudioStatsEntity != NULL && g_pStudioStatsEntity == GetClientRenderable() )
 		{
 			extraFlags |= STUDIO_GENERATE_STATS;
+		}
+
+		if ( flags & STUDIO_NO_OVERRIDE_FOR_ATTACH )
+		{
+			extraFlags |= STUDIO_NO_OVERRIDE_FOR_ATTACH;
 		}
 
 		// Necessary for lighting blending
@@ -3587,6 +3616,7 @@ extern ConVar muzzleflash_light;
 
 void C_BaseAnimating::ProcessMuzzleFlashEvent()
 {
+#if 0
 	// If we have an attachment, then stick a light on it.
 	if ( muzzleflash_light.GetBool() )
 	{
@@ -3609,6 +3639,7 @@ void C_BaseAnimating::ProcessMuzzleFlashEvent()
 			el->color.exponent = 5;
 		}
 	}
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -3669,11 +3700,11 @@ void C_BaseAnimating::DoAnimationEvents( CStudioHdr *pStudioHdr )
 
 	mstudioseqdesc_t &seqdesc = pStudioHdr->pSeqdesc( nSeqNum );
 
-	if (seqdesc.numevents == 0)
-		return;
-
 	// Forces anim event indices to get set and returns pEvent(0);
 	mstudioevent_t *pevent = GetEventIndexForSequence( seqdesc );
+
+	if (seqdesc.numevents == 0)
+		return;
 
 	if ( watch )
 	{
@@ -3807,6 +3838,8 @@ void C_BaseAnimating::DoAnimationEvents( CStudioHdr *pStudioHdr )
 //-----------------------------------------------------------------------------
 bool C_BaseAnimating::DispatchMuzzleEffect( const char *options, bool isFirstPerson )
 {
+	return false;
+#if 0
 	const char	*p = options;
 	char		token[128];
 	int			weaponType = 0;
@@ -3884,6 +3917,7 @@ bool C_BaseAnimating::DispatchMuzzleEffect( const char *options, bool isFirstPer
 	tempents->MuzzleFlash( weaponType, GetRefEHandle(), attachmentIndex, isFirstPerson );
 
 	return true;
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -5150,6 +5184,12 @@ void C_BaseAnimating::OnDataChanged( DataUpdateType_t updateType )
 		}
 	}
 
+	int iSequence = GetSequence();
+	if ( iSequence != m_nPrevSequence )
+	{
+		OnSequenceChanged( m_nPrevSequence, iSequence );
+	}
+
 	// If there's a significant change, make sure the shadow updates
 	if ( modelchanged || (GetSequence() != m_nPrevSequence))
 	{
@@ -5169,11 +5209,7 @@ void C_BaseAnimating::OnDataChanged( DataUpdateType_t updateType )
 	// build a ragdoll if necessary
 	if ( m_nRenderFX == kRenderFxRagdoll && !m_builtRagdoll )
 	{
-		SClientRagdollParams params;
-		params.deathFlags = m_nDeathFlags;
-		params.health = GetMaxHealth();
-		params.gibType = IsBaseCombatCharacter();
-		params.ragdollType = IsBaseCombatCharacter();
+		SClientRagdollParams params( IsBaseCombatCharacter(), IsBaseCombatCharacter(), GetMaxHealth(), m_nDeathFlags );
 		BecomeRagdollOnClient( params );
 	}
 #line 4872
@@ -5297,9 +5333,8 @@ unsigned int C_BaseAnimating::ComputeClientSideAnimationFlags()
 void C_BaseAnimating::UpdateClientSideAnimation()
 {
 	// Update client side animation
-	if ( m_bClientSideAnimation )
+	if ( m_bClientSideAnimation && m_ClientSideAnimationListHandle != INVALID_CLIENTSIDEANIMATION_LIST_HANDLE )
 	{
-		Assert( m_ClientSideAnimationListHandle != INVALID_CLIENTSIDEANIMATION_LIST_HANDLE );
 		if ( GetSequence() != -1 )
 		{
 			// latch old values
@@ -5307,10 +5342,6 @@ void C_BaseAnimating::UpdateClientSideAnimation()
 			// move frame forward
 			FrameAdvance( 0.0f ); // 0 means to use the time we last advanced instead of a constant
 		}
-	}
-	else
-	{
-		Assert( m_ClientSideAnimationListHandle == INVALID_CLIENTSIDEANIMATION_LIST_HANDLE );
 	}
 }
 
@@ -5419,10 +5450,14 @@ bool C_BaseAnimating::TestHitboxes( const Ray_t &ray, unsigned int fContentsMask
 //-----------------------------------------------------------------------------
 float C_BaseAnimating::GetSequenceCycleRate( CStudioHdr *pStudioHdr, int iSequence )
 {
-	if ( !pStudioHdr )
-		return 0.0f;
+	float t = SequenceDuration( pStudioHdr, iSequence );
 
-	return Studio_CPS( pStudioHdr, pStudioHdr->pSeqdesc(iSequence), iSequence, m_flPoseParameter );
+	if ( t == 0.0f )
+	{
+		return 1.0f / 0.1f;
+	}
+
+	return 1.0f / t;
 }
 
 float C_BaseAnimating::GetAnimTimeInterval( void ) const
@@ -5713,6 +5748,8 @@ float C_BaseAnimating::FrameAdvance( float flInterval )
 	}
 
 	SetCycle( flNewCycle );
+	InvalidatePhysicsRecursive( ANIMATION_CHANGED );
+	m_flGroundSpeed = GetSequenceGroundSpeed( hdr, GetSequence() );
 
 	return flInterval;
 }
@@ -5760,7 +5797,7 @@ bool C_BaseAnimating::IsSequenceLooping( CStudioHdr *pStudioHdr, int iSequence )
 
 float C_BaseAnimating::SequenceDuration( CStudioHdr *pStudioHdr, int iSequence )
 {
-	if ( !pStudioHdr )
+	if ( !pStudioHdr || !pStudioHdr->SequencesAvailable() )
 	{
 		return 0.1f;
 	}
@@ -5986,7 +6023,7 @@ int C_BaseAnimating::SelectWeightedSequenceFromModifiers( Activity activity, CUt
 int C_BaseAnimating::LookupPoseParameter( CStudioHdr *pstudiohdr, const char *szName )
 {
 	if ( !pstudiohdr )
-		return 0;
+		return -1;
 
 	for (int i = 0; i < pstudiohdr->GetNumPoseParameters(); i++)
 	{
@@ -6852,7 +6889,7 @@ void C_BaseAnimating::DestroyBoneAttachments()
 		C_BaseAnimating *pAttachment = GetBoneAttachment(0);
 		if ( pAttachment )
 		{
-			pAttachment->Release();
+			cl_entitylist->AddToDeleteList( pAttachment );
 		}
 		else
 		{
