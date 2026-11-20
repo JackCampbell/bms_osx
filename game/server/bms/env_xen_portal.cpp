@@ -57,7 +57,6 @@ public:
 		BaseClass::Spawn();
 
 		AddEFlags( EFL_FORCE_CHECK_TRANSMIT );
-		DispatchUpdateTransmitState();
 
 		if ( !HasSpawnFlags( SF_XENPORTAL_NO_SOUND ) && m_iszSound != NULL_STRING )
 		{

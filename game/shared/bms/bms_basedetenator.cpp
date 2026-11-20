@@ -172,35 +172,36 @@ void CBlackMesaBaseDetonator::DetonateTrackThink( void )
 		vecDir.Invalidate();
 	}
 
-	if ( flDist >= m_flTrackLeadDistance )
+	if ( flDist < m_flTrackLeadDistance )
 	{
-		Vector vecVelocity;
-		CalculateTrackVelocity( vecDir, vecVelocity );
+		trace_t tr;
+		UTIL_TraceHull( GetAbsOrigin(), GetAbsOrigin() + vecDir * m_flTrackLeadDistance * 4.0f, Vector( -4, -4, -4 ), Vector( 4, 4, 4 ), MASK_SOLID | MASK_WATER, this, COLLISION_GROUP_PROJECTILE, &tr );
 
-		QAngle angAngles;
-		VectorAngles( vecVelocity, angAngles );
-		SetAbsAngles( angAngles );
-		SetAbsVelocity( vecVelocity );
-
-		if ( GetWaterLevel() == 3 )
+		if ( tr.surface.flags & SURF_SKY )
 		{
-			UTIL_BubbleTrail( GetAbsOrigin() - GetAbsVelocity() * 0.1f, GetAbsOrigin(), 4 );
+			UTIL_Remove( this );
+			return;
 		}
 
-		SetNextThink( gpGlobals->curtime + 0.0625f );
+		Explode( &tr );
 		return;
 	}
 
-	trace_t tr;
-	UTIL_TraceHull( GetAbsOrigin(), GetAbsOrigin() + vecDir * m_flTrackLeadDistance * 4.0f, Vector( -4, -4, -4 ), Vector( 4, 4, 4 ), MASK_SOLID | MASK_WATER, this, COLLISION_GROUP_PROJECTILE, &tr );
+	Vector vecVelocity;
+	CalculateTrackVelocity( vecDir, vecVelocity );
 
-	if ( tr.surface.flags & SURF_SKY )
+	QAngle angAngles;
+	VectorAngles( vecVelocity, angAngles );
+	SetAbsAngles( angAngles );
+	SetAbsVelocity( vecVelocity );
+
+	if ( GetWaterLevel() == 3 )
 	{
-		UTIL_Remove( this );
-		return;
+		UTIL_BubbleTrail( GetAbsOrigin() - GetAbsVelocity() * 0.1f, GetAbsOrigin(), 4 );
 	}
 
-	Explode( &tr );
+	SetNextThink( gpGlobals->curtime + 0.0625f );
+#line 205
 }
 
 void CBlackMesaBaseDetonator::DetonateThink( void )
@@ -222,7 +223,7 @@ void CBlackMesaBaseDetonator::DetonateThink( void )
 		if ( GetWaterType() > 0 )
 		{
 			const Vector &vecVelocity = GetAbsVelocity();
-			SetAbsVelocity( vecVelocity - vecVelocity * ( gpGlobals->frametime * 4.0f ) );
+			SetAbsVelocity( vecVelocity - ( gpGlobals->frametime * 4.0f ) * vecVelocity );
 		}
 	}
 
