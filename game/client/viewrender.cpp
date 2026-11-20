@@ -4897,13 +4897,13 @@ void CRendering3dView::DrawTranslucentRenderables( bool bInSkybox, bool bShadowD
 	}
 #endif
 
-	CMatRenderContextPtr pRenderContext( materials );
-
 	if ( !r_drawtranslucentworld.GetBool() )
 	{
 		DrawTranslucentRenderablesNoWorld( bInSkybox );
 		return;
 	}
+
+	CMatRenderContextPtr pRenderContext( materials );
 
 	VPROF_BUDGET( "CViewRender::DrawTranslucentRenderables", "DrawTranslucentRenderables" );
 	int iPrevLeaf = info.m_LeafCount - 1;
