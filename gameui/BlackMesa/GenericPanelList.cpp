@@ -23,6 +23,15 @@
 
 using namespace vgui;
 
+enum UISound_t
+{
+	UISOUND_CLICK = 0,
+	UISOUND_CLICKRELEASE,
+	UISOUND_FOCUS,
+	UISOUND_DENY,
+};
+void PlayUISound( UISound_t UISound );
+
 
 //just passes all navigation up to it's parent
 class Panel_PassNavigationToParent : public vgui::Panel
@@ -368,7 +377,7 @@ bool GenericPanelList::SelectPanelItem( unsigned short index, SEARCH_DIRECTION d
 
 			if ( !bSuppressSelectionSound )
 			{
-				vgui::surface()->PlaySound( "UI/buttonrollover.wav" );
+				PlayUISound( UISOUND_FOCUS );
 			}
 			
 
@@ -593,7 +602,9 @@ void GenericPanelList::PerformLayout()
 //=============================================================================
 void GenericPanelList::PaintBackground()
 {
-	BaseClass::PaintBackground();
+	int wide, tall;
+	GetSize( wide, tall );
+	CBlackMesaBasePanel::DrawBorderedRect( BORDER_INNER, 0, 0, wide, tall );
 }
 
 //=============================================================================
@@ -992,7 +1003,7 @@ void GenericPanelList::ElevatorScroll( bool bScrollUp )
 		int iFirstVisi = GetFirstVisibleItemNumber( true );
 		if( ( 0 != iFirstVisi ) ) 
 		{
-			vgui::surface()->PlaySound( "UI/buttonrollover.wav" );
+			PlayUISound( UISOUND_FOCUS );
 			
 			ScrollToPanelItem( iFirstVisi - 1 );		
 
@@ -1001,7 +1012,7 @@ void GenericPanelList::ElevatorScroll( bool bScrollUp )
 		}
 		else
 		{
-			vgui::surface()->PlaySound( "player/suit_denydevice.wav" );
+			PlayUISound( UISOUND_DENY );
 		}
 	}
 	else 
@@ -1009,7 +1020,7 @@ void GenericPanelList::ElevatorScroll( bool bScrollUp )
 		int lastVisi = GetLastVisibleItemNumber( true );
 		if( GetPanelItemCount() - 1 > lastVisi ) 
 		{
-			vgui::surface()->PlaySound( "UI/buttonrollover.wav" );
+			PlayUISound( UISOUND_FOCUS );
 
 			ScrollToPanelItem( lastVisi + 1 );
 
@@ -1018,7 +1029,7 @@ void GenericPanelList::ElevatorScroll( bool bScrollUp )
 		}
 		else
 		{
-			vgui::surface()->PlaySound( "player/suit_denydevice.wav" );
+			PlayUISound( UISOUND_DENY );
 		}
 	}
 }
@@ -1163,14 +1174,6 @@ void GenericPanelList::RelinkNavigation( void )
 }
 
 //=============================================================================
-enum UISound_t
-{
-	UISOUND_CLICK = 0,
-	UISOUND_CLICKRELEASE,
-	UISOUND_FOCUS,
-	UISOUND_DENY,
-};
-
 void PlayUISound( UISound_t UISound )
 {
 	const char *pSound = NULL;
