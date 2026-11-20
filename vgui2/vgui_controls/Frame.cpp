@@ -1019,6 +1019,34 @@ void Frame::MoveToCenterOfScreen()
 	SetPos((ww - GetWide()) / 2, (wt - GetTall()) / 2);
 }
 
+#ifdef _MSC_VER
+static FORCEINLINE double GetProportionalScale( int nProportionalMode, int rootTall )
+{
+	double scale;
+	switch ( nProportionalMode )
+	{
+	case 0:
+		scale = 0.00208333333; break;
+	case 1:
+		scale = 0.00092592592; break;
+	default:
+		scale = 0.0; break;
+	}
+	return scale * rootTall;
+}
+
+static FORCEINLINE int ProportionalRound( double flValue )
+{
+	flValue += 0.5;
+	flValue += 6755399441055744.0;
+	return *(int *)&flValue;
+}
+
+static FORCEINLINE int GetProportionalNormalizedValue( int nProportionalMode, int rootTall, int scaledValue )
+{
+	return ProportionalRound( (double)scaledValue / GetProportionalScale( nProportionalMode, rootTall ) );
+}
+#else
 static inline double GetProportionalScale( int nProportionalMode, int rootTall )
 {
 	double flTall = rootTall;
@@ -1046,6 +1074,7 @@ static inline int GetProportionalNormalizedValue( int nProportionalMode, int roo
 	double scale = GetProportionalScale( nProportionalMode, rootTall );
 	return ProportionalRound( flValue / scale );
 }
+#endif
 
 #line 1022
 

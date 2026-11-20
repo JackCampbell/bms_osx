@@ -1642,7 +1642,12 @@ AnimationController::Value_t AnimationController::GetValue(ActiveAnimation_t& an
 	}
 	else if ( var == m_sVisible )
 	{
+#ifdef _MSC_VER
+		val.a = (float)( panel->IsVisible() ? 1 : 0 );
+#else
 		val.a = panel->IsVisible() ? 1.0f : 0.0f;
+#endif
+#line 1646
 	}
 	else
 	{
@@ -1743,7 +1748,15 @@ void AnimationController::SetValue(ActiveAnimation_t& anim, Panel *panel, UtlSym
 	}
 	else if (var == m_sVisible)
 	{
+#ifdef _MSC_VER
+		bool bVisible = true;
+		if ( value.a == 0.0f )
+			bVisible = false;
+		panel->SetVisible( bVisible );
+#else
 		panel->SetVisible( value.a != 0.0f );
+#endif
+#line 1747
 	}
 	else
 	{

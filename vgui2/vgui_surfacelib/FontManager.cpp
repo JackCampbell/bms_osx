@@ -4,6 +4,10 @@
 //
 //=====================================================================================//
 
+#ifdef WIN32
+#include <windows.h>
+#endif
+#line 7
 #include <locale.h>
 #include "vgui_surfacelib/BitmapFont.h"
 #include "vgui_surfacelib/FontManager.h"
@@ -645,8 +649,12 @@ const char *CFontManager::GetFallbackFontName(const char *windowsFontName)
 const char *CFontManager::GetForeignFallbackFontName()
 {
 #ifdef WIN32
-	// tahoma has all the necessary characters for asian/russian languages for winXP/2K+
-	return "Tahoma";
+	OSVERSIONINFO osvi;
+	ZeroMemory( &osvi, sizeof( OSVERSIONINFO ) );
+	osvi.dwOSVersionInfoSize = sizeof( OSVERSIONINFO );
+	GetVersionEx( &osvi );
+	int bIsWindows7OrLater = ( osvi.dwMajorVersion > 6 ) || ( ( osvi.dwMajorVersion == 6 ) && ( osvi.dwMinorVersion >= 1 ) );
+	return bIsWindows7OrLater ? "Segoe UI" : "Tahoma";
 #elif defined(OSX)
 	return "Helvetica";
 #elif defined(LINUX)
