@@ -2920,11 +2920,7 @@ void CClientShadowMgr::PreRender()
 			}
 			else
 			{
-				if ( m_bDepthTextureActive && !bDepthTextureActive )		// Turning off shadow depth texturing
-				{
-					ShutdownDepthTextureShadows();
-				}
-				else if ( bDepthTextureActive && !m_bDepthTextureActive)	// Turning on shadow depth mapping
+				if ( bDepthTextureActive && !m_bDepthTextureActive )	// Turning on shadow depth mapping
 				{
 					materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
 					InitDepthTextureShadows();
@@ -2941,20 +2937,22 @@ void CClientShadowMgr::PreRender()
 	if ( !r_shadows.GetBool() )
 		return;
 
-	bool bRenderToTextureActive = r_shadowrendertotexture.GetBool() && !r_shadows_gamecontrol_forceblobs.GetBool();
-	if ( bRenderToTextureActive != m_RenderToTextureActive )
+	if ( !r_shadowrendertotexture.GetBool() || r_shadows_gamecontrol_forceblobs.GetBool() )
 	{
-		materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
 		if ( m_RenderToTextureActive )
 		{
+			materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
 			ShutdownRenderToTextureShadows();
+			materials->FinishRenderTargetAllocation();
+			UpdateAllShadows();
+			return;
 		}
-		else
-		{
-			InitRenderToTextureShadows();
-		}
+	}
+	else if ( !m_RenderToTextureActive )
+	{
+		materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
+		InitRenderToTextureShadows();
 		materials->FinishRenderTargetAllocation();
-
 		UpdateAllShadows();
 		return;
 	}
@@ -3565,6 +3563,9 @@ void CClientShadowMgr::AddShadowToReceiver( ClientShadowHandle_t handle,
 void CClientShadowMgr::RemoveAllShadowsFromReceiver( 
 					IClientRenderable* pRenderable, ShadowReceiver_t type )
 {
+	if ( !pRenderable )
+		return;
+
 	// Don't bother if this renderable doesn't receive shadows
 	if ( !pRenderable->ShouldReceiveProjectedTextures( SHADOW_FLAGS_PROJECTED_TEXTURE_TYPE_MASK ) )
 		return;
