@@ -96,33 +96,30 @@ void C_NPC_PlantLight::OnDataChanged( DataUpdateType_t updateType )
 
 int C_NPC_PlantLight::DrawModel( int flags )
 {
-	if ( !BaseClass::DrawModel( flags ) )
-		return 0;
-
-	if ( !IsAlive() || !IsBoneAccessAllowed() )
-		return 0;
-
-	Vector vecLight;
-	GetAttachment( LookupAttachment( "light" ), vecLight );
-
-	if ( m_pLight )
+	if ( BaseClass::DrawModel( flags ) && IsAlive() && IsBoneAccessAllowed() )
 	{
-		Vector vecJitter( rand() % 1, rand() % 1, rand() % 1 );
-		CodeLightSetOrigin( m_pLight, vecLight + vecJitter + Vector( 4, 4, 4 ) );
-		m_pLight->m_flMaxDist = m_intensityCurrent;
-	}
+		Vector vecLight;
+		GetAttachment( LookupAttachment( "light" ), vecLight );
 
-	if ( m_intensityCurrent > 0 )
-	{
-		CMatRenderContextPtr pRenderContext( materials );
-		pRenderContext->Bind( m_GlowMaterial, this );
+		if ( m_pLight )
+		{
+			Vector vecJitter( rand() % 1, rand() % 1, rand() % 1 );
+			CodeLightSetOrigin( m_pLight, vecLight + vecJitter + Vector( 4, 4, 4 ) );
+			m_pLight->m_flMaxDist = m_intensityCurrent;
+		}
 
-		color32 color;
-		color.r = m_LightColor.r();
-		color.g = m_LightColor.g();
-		color.b = m_LightColor.b();
-		color.a = (int)RemapVal( m_intensityCurrent, 0.0f, m_intensityTargeted, 0.0f, 255.0f );
-		DrawSprite( vecLight, m_flGlowScale * 64.0f, m_flGlowScale * 64.0f, color );
+		if ( m_intensityCurrent > 0 )
+		{
+			CMatRenderContextPtr pRenderContext( materials );
+			pRenderContext->Bind( m_GlowMaterial, this );
+
+			color32 color;
+			color.r = m_LightColor.r();
+			color.g = m_LightColor.g();
+			color.b = m_LightColor.b();
+			color.a = (int)RemapVal( m_intensityCurrent, 0.0f, m_intensityTargeted, 0.0f, 255.0f );
+			DrawSprite( vecLight, m_flGlowScale * 64.0f, m_flGlowScale * 64.0f, color );
+		}
 	}
 
 	return 0;

@@ -61,7 +61,7 @@ PRECACHE_REGISTER_END()
 
 bool C_BlackMesaClientRagdoll::SetClientRagdollParams( const SClientRagdollParams &params )
 {
-	m_gibParams = params;
+	memcpy( &m_gibParams, &params, sizeof( SClientRagdollParams ) );
 	return true;
 }
 
@@ -77,7 +77,7 @@ int C_BlackMesaClientRagdoll::Restore( IRestore &restore )
 
 static inline bool IsReasonableVector( const Vector &vec )
 {
-	return vec.IsValid() & ( vec != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) );
+	return vec.IsValid();
 }
 
 static inline void ClampCoord( float &flValue )
@@ -205,35 +205,38 @@ void C_BlackMesaClientRagdoll::BloodPoolThink( void )
 	if ( GetAbsVelocity().LengthSqr() >= 1.0f )
 		return;
 
-	if ( UTIL_IsGroundLevel( 32.0f, GetAbsOrigin(), 32.0f, MASK_SOLID_BRUSHONLY, this, false ) )
+	if ( !UTIL_IsGroundLevel( 32.0f, GetAbsOrigin(), 32.0f, MASK_SOLID_BRUSHONLY, this, false ) )
 	{
-		trace_t tr;
-		UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() - Vector( 0, 0, 32 ), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_DEBRIS, &tr );
+		m_fNextBloodThink = -1.0f;
+		return;
+	}
 
-		if ( !tr.startsolid && tr.fraction != 1.0f && tr.DidHitWorld() )
+	trace_t tr;
+	UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() - Vector( 0, 0, 32 ), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_DEBRIS, &tr );
+
+	if ( !tr.startsolid && tr.fraction != 1.0f && tr.DidHitWorld() )
+	{
+		QAngle angles;
+		VectorAngles( tr.plane.normal, angles );
+		Vector vecPosition = tr.endpos;
+
+		int nBloodType = GetRagdollBloodType( m_pRagdoll->GetRagdoll() );
+		switch ( nBloodType )
 		{
-			QAngle angles;
-			VectorAngles( tr.plane.normal, angles );
-			Vector vecPosition = tr.endpos;
-
-			int nBloodType = GetRagdollBloodType( m_pRagdoll->GetRagdoll() );
-			if ( nBloodType == 1 )
-			{
-				DispatchParticleEffect( "corpse_bleedout_green", vecPosition, angles, this );
-			}
-			else if ( nBloodType == 2 )
-			{
-				DispatchParticleEffect( "corpse_bleedout_yellow", vecPosition, angles, this );
-			}
-			else
-			{
-				DispatchParticleEffect( "corpse_bleedout_red", vecPosition, angles, this );
-			}
-
-			m_fNextBloodThink = -1.0f;
-			m_bCanCreateBloodPool = false;
-			return;
+		case 1:
+			DispatchParticleEffect( "corpse_bleedout_green", vecPosition, angles, this );
+			break;
+		case 2:
+			DispatchParticleEffect( "corpse_bleedout_yellow", vecPosition, angles, this );
+			break;
+		default:
+			DispatchParticleEffect( "corpse_bleedout_red", vecPosition, angles, this );
+			break;
 		}
+
+		m_fNextBloodThink = -1.0f;
+		m_bCanCreateBloodPool = false;
+		return;
 	}
 
 	m_fNextBloodThink = -1.0f;
