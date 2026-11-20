@@ -282,8 +282,13 @@ void CAI_BaseZombie::IdleSound( void )
 		return;
 	}
 
-	if ( !m_ActBusyBehavior.IsInsideActBusy() || m_ActBusyBehavior.IsStopBusying() )
-		EmitSound( "npc_zombie.Idle" );
+	if ( IsSlumped() )
+	{
+		// Sleeping zombies are quiet.
+		return;
+	}
+
+	EmitSound( "npc_zombie.Idle" );
 }
 
 
