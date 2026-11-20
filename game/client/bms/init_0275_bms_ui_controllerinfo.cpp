@@ -26,6 +26,11 @@
 #include <algorithm>
 
 // memdbgon must be the last include file in a .cpp file!!!
+#ifdef WIN32
+#undef time
+#include <time.h>
+#define time(x) ((uint32)_time64(x))
+#endif
 #include "tier0/memdbgon.h"
 
 class ProxyUIEngineClient : public IProxyUIEngineClient
@@ -771,7 +776,11 @@ void ProxyUI_UpdateControllerBindings()
 		wchar_t wszGlyph[] = { BmsUI_GetControllerGlyph( origin ), 0 };
 		char szGlyph[8] = {};
 		if ( wszGlyph[0] )
+			#ifdef WIN32
+			Q_UnicodeToUTF8( wszGlyph, szGlyph, sizeof( szGlyph ) );
+#else
 			Q_UTF32ToUTF8( wszGlyph, szGlyph, sizeof( szGlyph ) );
+#endif
 		const char *pszDescription = pSteamInput->GetStringForActionOrigin( origin );
 
 		message.BeginObject( pszCommand );

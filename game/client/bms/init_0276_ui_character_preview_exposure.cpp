@@ -115,15 +115,18 @@ KeyValues *ProxyUI_FindCharacter( const char *pName )
 
 int ProxyUI_GetCharacterSkinCount( KeyValues *pCharacter )
 {
+	if ( !pCharacter )
+		return 1;
+
+	MDLHandle_t hMDL = mdlcache->FindMDL( pCharacter->GetString( "model", "models/error.mdl" ) );
 	int nSkins = 1;
-	if ( pCharacter )
+	if ( !mdlcache->IsErrorModel( hMDL ) )
 	{
-		MDLHandle_t hMDL = mdlcache->FindMDL( pCharacter->GetString( "model", "models/error.mdl" ) );
-		studiohdr_t *pStudioHdr = !mdlcache->IsErrorModel( hMDL ) ? mdlcache->GetStudioHdr( hMDL ) : NULL;
-		int nCount = pStudioHdr ? MAX( pStudioHdr->numskinfamilies, 1 ) : 1;
-		mdlcache->Release( hMDL );
-		nSkins = nCount;
+		studiohdr_t *pStudioHdr = mdlcache->GetStudioHdr( hMDL );
+		if ( pStudioHdr && pStudioHdr->numskinfamilies > 0 )
+			nSkins = pStudioHdr->numskinfamilies;
 	}
+	mdlcache->Release( hMDL );
 	return nSkins;
 }
 

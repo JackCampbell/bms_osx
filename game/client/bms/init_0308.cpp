@@ -348,7 +348,7 @@ void CHudBaseAmmo::OnThink()
 	if ( !pPlayer )
 		return;
 
-	C_BaseCombatWeapon *pWeapon = pPlayer->GetActiveBlackMesaWeapon();
+	C_BaseCombatWeapon *pWeapon = (C_BaseCombatWeapon *)pPlayer->GetActiveBlackMesaWeapon();
 	if ( pWeapon != m_hWeapon.Get() )
 	{
 		if ( m_bBootingUp == 0.0f )

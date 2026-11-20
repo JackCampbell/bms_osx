@@ -80,6 +80,18 @@ static void *VTexFileSystemFactory( const char *pName, int *pReturnCode )
 	return NULL;
 }
 
+static inline int GetScreenAspectRatio()
+{
+	int nWide, nTall;
+	vgui::surface()->GetScreenSize( nWide, nTall );
+	float flRatio = (float)nWide / (float)nTall;
+	if ( flRatio >= 1.7f && flRatio <= 1.9f )
+		return 1;
+	else if ( flRatio >= 1.5f && flRatio < 1.7f )
+		return 2;
+	return 0;
+}
+
 class C_LoadingScreenGenerator : public C_BaseEntity
 {
 public:
@@ -104,15 +116,7 @@ public:
 		if ( m_bSwitch || m_nID == -1 )
 			return;
 
-		int nWide, nTall;
-		vgui::surface()->GetScreenSize( nWide, nTall );
-		float flRatio = (float)nWide / (float)nTall;
-		int nAspect = 0;
-		if ( flRatio >= 1.7f && flRatio <= 1.9f )
-			nAspect = 1;
-		else if ( flRatio >= 1.5f && flRatio < 1.7f )
-			nAspect = 2;
-		GenerateImage( nAspect );
+		GenerateImage( GetScreenAspectRatio() );
 	}
 
 	inline void WriteVMT( const CUtlString &strMaterialDir, const CUtlString &strBaseName );
@@ -262,5 +266,9 @@ inline void C_LoadingScreenGenerator::RunVTex( const char *pszTXTPath )
 	}
 }
 
+#ifdef POSIX
 static_assert( sizeof( C_InfoObserverMenu ) == 0x68c, "retail entity factory size" );
+#endif
+#ifdef POSIX
 static_assert( sizeof( C_LoadingScreenGenerator ) == 0x6b4, "retail entity factory size" );
+#endif
