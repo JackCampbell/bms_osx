@@ -1045,7 +1045,9 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 11, vConstScaleBiasExp );
 			}
 
-			if( bHasDiffuseWarp && !bHasFlashlight && !bHasSelfIllumFresnel )
+			if( bHasDiffuseWarp )
+			if( !bHasFlashlight )
+			if( !bHasSelfIllumFresnel )
 			{
 				if ( r_lightwarpidentity.GetBool() )
 				{
